@@ -1,0 +1,16 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Builds / exports
+build/
+*.pck
+*.zip
+
+# Blender scratch
+*.blend1
+*.blend2
+__pycache__/
+
+# OS / editor noise
+.DS_Store
