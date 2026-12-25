@@ -1,0 +1,662 @@
+{
+  "Vesicle_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Vesicle_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Vesicle_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Vesicle_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Vesicle_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Keel_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Keel_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Keel_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Keel_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Keel_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Fault_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Fault_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Fault_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Fault_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Fault_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Shard_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Shard_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Shard_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Shard_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Shard_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Scree_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Scree_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Scree_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Scree_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Scree_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Flake_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Flake_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Flake_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Flake_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Flake_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Spire_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Spire_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Spire_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Spire_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Spire_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Melt_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Melt_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Melt_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Melt_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Melt_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Ilmenite",
+    "uv": 1
+  },
+  "Rift_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Rift_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Rift_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Rift_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Rift_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Chip_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Chip_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Chip_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Chip_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Chip_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Cap_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Cap_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Cap_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Cap_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Cap_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Anorthosite",
+    "uv": 1
+  },
+  "Split_6": {
+    "triangles": 20480,
+    "vertices": 10242,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Split_5": {
+    "triangles": 5120,
+    "vertices": 2562,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Split_4": {
+    "triangles": 1280,
+    "vertices": 642,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Split_3": {
+    "triangles": 320,
+    "vertices": 162,
+    "dimensions": [
+      2.0,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  },
+  "Split_2": {
+    "triangles": 80,
+    "vertices": 42,
+    "dimensions": [
+      1.902,
+      2.0,
+      2.0
+    ],
+    "mineral": "Breccia",
+    "uv": 1
+  }
+}

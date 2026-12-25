@@ -18,3 +18,5 @@ The wrapper keeps development data under `~/.cache/lunar-frontier`. Set `LF_CACH
 `tools/templates.sh` verifies the official Godot export template archive using the published SHA-512 digest and installs only the Linux and Windows x86-64 templates into the private tool cache. Built packages live outside source control.
 
 The `art/` tree contains editable originals and generation tools. The engine consumes exports in `assets/`. Keep source masters separate from runtime imports. See each asset family's instructions for reproduction.
+
+The current surface study uses a fixed camera. See [capture instructions](art/terrain/README.md). The campaign is in development.
