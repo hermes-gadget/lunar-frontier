@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Use isolated editor state, imports and player saves for reproducible development.
+set -eu
+project="$(cd "$(dirname "$0")/.." && pwd)"
+cache="${LF_CACHE:-$HOME/.cache/lunar-frontier}"
+export XDG_DATA_HOME="$cache/data" XDG_CACHE_HOME="$cache/cache" XDG_CONFIG_HOME="$cache/config"
+mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
+exec "${GODOT:-godot}" --path "$project" "$@"

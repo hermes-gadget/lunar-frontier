@@ -14,3 +14,15 @@ __pycache__/
 
 # OS / editor noise
 .DS_Store
+
+# Local player data and production artifacts
+/godot/app_userdata/
+/builds/
+/dist/
+/captures/
+/.tokensave/
+.env
+*.blend[0-9]*
+*.blend@
+*.tmp
+*.part

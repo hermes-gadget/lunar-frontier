@@ -1,27 +1,20 @@
 # Lunar Frontier
 
-Godot 4.8 project — local scaffold (no game design committed yet).
+Build a permanent foothold on the Moon. Step out of the lander, establish power in the low polar Sun and turn the first ice haul into a working industrial settlement. Your final payload will fuel a Mars expedition.
 
-## Layout
+This is an original offline, first-person PC game in production. See [current progress](docs/PRODUCTION.md), [game design](docs/DESIGN.md), [assets](docs/ASSETS.md) and [verification](docs/QA.md).
 
-- `scenes/` — Godot scenes (`scenes/main.tscn` is the main scene)
-- `scripts/` — GDScript sources
-- `assets/` — imported in-engine assets (textures, audio, models)
-- `art/` — Blender / source art working files
-- `shaders/` — custom shaders
+## Development
 
-## Run
+Use Godot 4.8 stable for the game and Blender 4.5.18 LTS for editable source art. Run from the project directory on Linux.
 
-```bash
-godot --path ~/projects/lunar-frontier          # run the game
-godot --path ~/projects/lunar-frontier -e       # open the editor
-godot --headless --path ~/projects/lunar-frontier --quit   # boot check
+```sh
+tools/lf --headless --import
+tools/lf
 ```
 
-Blender 4.5.18 LTS is available via `blender` (and the `blender-mcp-host` unit on
-`localhost:9876`), Godot 4.8 via `godot`.
+The wrapper keeps development data under `~/.cache/lunar-frontier`. Set `LF_CACHE` to a different absolute directory to work with a separate profile. On either OS, open `project.godot` directly in Godot 4.8 to use the regular editor profile.
 
-## Status
+`tools/templates.sh` verifies the official Godot export template archive using the published SHA-512 digest and installs only the Linux and Windows x86-64 templates into the private tool cache. Built packages live outside source control.
 
-- [x] Project scaffold (Godot 4.8, GL Compatibility renderer)
-- [ ] Game design / gameplay — TBD
+The `art/` tree contains editable originals and generation tools. The engine consumes exports in `assets/`. Keep source masters separate from runtime imports. See each asset family's instructions for reproduction.

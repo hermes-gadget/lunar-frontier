@@ -1,0 +1,31 @@
+# Lunar Frontier · field manual
+
+## The promise
+
+Drive home along the track you surveyed. See the next load crossing the ridge without you. The press has finished making wall panels while you were away. Beyond the windows of an airlock you installed, someone has turned on the lights.
+
+The first-person expedition spans a fictional six-kilometre polar district. EVA, cockpit, chase and local survey-mast cameras keep projects grounded in a place the player knows. A fresh sandbox opens all construction options and can waive costs. Campaign worlds remain playable after launch.
+
+## Five construction orders
+
+| Order | Work | Unlock |
+|---|---|---|
+| First Light | Unfold Shearwater 07 at Landing Bench. Harness Sun Saddle, connect Kiln Quarry and press 12 structural cassettes. The first three form a rover ramp. | Kestrel and thermal survey kit |
+| Beneath the Ice | Return with ice from Cold Cut. Purify water and finish the pressure wing. | Inez, dispatch |
+| The Long Road | Establish life support and a working unmanned haul through Switchback Pass or over its rim. | Sam, freight exchange |
+| Long Shadow | Use Glass Flats and Far Spur for processing. Make cryogenic hardware and prove power resilience. | Noor, launch works |
+| Beyond the Moon | Sustain the crew and fuel a tanker at Departure Terrace. | Mars departure and continued play |
+
+The target is three to five hours for a first campaign. Progress through deliveries and working systems. Keep several useful jobs available during construction. Credit earlier work and expose the next demand before the present one completes. Give each intermediate product a recurring use.
+
+## Engineering principles
+
+* Let players diagnose flow in the world. The stopped carrier, full hopper and gap before the press should tell the same story as the inspection panel. Printed chevrons align on coupled sockets.
+* Teach one drive, then allow a player to register the corridor, adjust a segment, validate stops and dispatch a hauler. Preserve cargo ownership from reservation through delivery.
+* Keep gravity at 1.62 m/s². The suit limits takeoff impulse. Soft landings, low traction, loaded chassis inertia and dust arcs matter. Exterior sound reaches the player through suit, radio and physical contact.
+* Forecast low sunlight and moving terrain shadows on a compressed clock. Protect habitation. Provide rescue, lander emergency power and time advance with interruptible events.
+* Avoid repeated busywork through reusable assemblies, upgrade-in-place, precise placement, deconstruction refunds and accessible local stores.
+
+### References
+
+[Moon measurements](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) and [polar illumination](https://science.nasa.gov/svs/lunar-south-pole-illumination-with-earth-and-sun/) inform the physical setting. The region, calendar and industrial processes are designed for play. [Factory progression](https://factorio.com/blog/post/fff-284) and [exploration and onboarding](https://www.unrealengine.com/developer-interviews/how-satisfactory-is-combining-crafting-gunplay-and-vehicles-into-one-ambitious-building-simulator?lang=en-US) inform the pacing.
