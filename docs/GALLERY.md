@@ -1,6 +1,6 @@
 # Lunar Frontier · Rook Highlands
 
-These frames came from the Godot game on High. The gameplay views show the pilot’s instruments. Exterior shots use development cameras. The [field guide](FIELD_GUIDE.md) explains the controls.
+These frames came from the Godot game on High, with a separate Ultra set below. The gameplay views show the pilot’s instruments. Exterior shots use development cameras. The [field guide](FIELD_GUIDE.md) explains the controls.
 
 ## The first shift
 
@@ -59,6 +59,23 @@ Sam checks the nursery while Noor heads to the optics station. You can stop in t
 ![Harrier and the Mars transfer ship in lunar orbit](../captures/expedition/departure/high-020_meet.jpg)
 
 ![The transfer ship departs above the Moon](../captures/expedition/departure/high-039_away.jpg)
+
+</details>
+
+## A closer look on Ultra
+
+Open these images at 2560 × 1440 to see the tread blocks, individual cable connections and workshop details. The [capture guide](FOOTAGE.md#ultra-stills) lists all nine original PNG frames in the local handoff.
+
+| Tern on its outbound run | Landing Bench |
+|---|---|
+| [![Tern’s four axles in the low Sun](../captures/expedition/ultra/ultra-tern.jpg)](../captures/expedition/ultra/ultra-tern.jpg) | [![Cables, solar banks and production line](../captures/expedition/ultra/ultra-settlement.jpg)](../captures/expedition/ultra/ultra-settlement.jpg) |
+
+<details>
+<summary>See the late campaign on Ultra</summary>
+
+![Three specialists sharing the field laboratory](../captures/expedition/ultra/ultra-laboratory.jpg)
+
+![Halcyon begins the transfer burn](../captures/expedition/ultra/ultra-departure.jpg)
 
 </details>
 

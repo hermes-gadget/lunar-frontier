@@ -829,6 +829,12 @@ An independent checkout arrived at Hearth 10.75 s earlier in colony time than th
 * From step 07 the revised driver recognised the warning at 3,821.50 s, reset the contactor from Hearth, waited for sunlight and finished 69 operations. Steps 08 and 09 passed 33 and 42 checks respectively.
 * From the interrupted step 08 save, the Low graphical run reached the protective stop. The [service panel](../captures/expedition/campaign/low-furnace-reset.jpg) showed a 15 s remote check and retained the batch at 97%. The [road freight panel](../captures/expedition/campaign/low-recovered-dispatch.jpg) then showed Tern 61 outbound to Cold Cut. All 63 checks passed. The test used the original unmodified save and the existing service controls.
 
+### Ultra gallery
+
+Rendered the [nine-frame set](FOOTAGE.md#ultra-stills) with Vulkan Forward+ on llvmpipe at 2560 × 1440. All seven runs exited normally. The PNGs were distinct, decoded at the requested resolution and matched their checksums in the finished archive. Reviewed the ramp, rail, three views of the moving Tern, settlement, three-person watch, tower clearance and departure burn. The tread and suspension remain aligned in the [close view](../captures/expedition/ultra/ultra-tern.jpg).
+
+The existing R01 verbose texture-format diagnostic appeared once per run. The stills establish framing and legibility. Check temporal stability and performance on the target GPU.
+
 ### Gameplay trailers
 
 Reviewed decoded contact sheets from the two trailers and the full showcase. The [shot and sound guide](FOOTAGE.md) describes the in-engine capture, development cameras, time changes and audio mix. These timings are playback rates.

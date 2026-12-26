@@ -2,7 +2,7 @@
 
 | ID | Observation | Next check |
 |---|---|---|
-| D01 | Xvfb OpenGL backend could not change VSync | Surface the effective mode and test on physical hardware |
+| D01 | Xvfb OpenGL backend could not change VSync. Current Display and benchmark reports show the mode returned by the backend | Compare requested and effective modes on physical hardware |
 | V01 | Native Windows execution unavailable here | Test the Windows export on Windows |
 | V02 | No physical game controller attached | Synthetic settings and archive navigation checked. Repeat on a physical gamepad |
 | V03 | Local Vulkan is software rendered | Run the [native benchmarks](BENCHMARK.md) on Fedora RTX 4060 Ti and on Windows |

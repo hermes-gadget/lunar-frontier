@@ -39,6 +39,30 @@ LF_TRIAL=tests/visual/showcase.gd LF_SIZE=1920x1080 \
     tools/replay.sh /tmp/lf-lift --quality=high --take=ignition --start=829 --length=1
 ```
 
+## Ultra stills
+
+`dist/Lunar-Frontier-Ultra-1440p.zip` includes nine original Godot PNGs and their SHA-256 checksums. [Four examples](GALLERY.md#a-closer-look-on-ultra) are available as JPEGs. The truck views sample frames 582, 629 and 676 of one drive. These are separate renders on Ultra. The films use High.
+
+Reproduce the PNGs from the repository root on Linux after the import above. The first sample positions the camera. The following samples warm up temporal antialiasing before writing the selected frames.
+
+```bash
+stills="$(mktemp -d /tmp/lf-stills-XXXXXXXX)"
+while read -r take first count frame; do
+    LF_SIZE=2560x1440 LF_TRIAL=tests/visual/showcase.gd \
+        tools/replay.sh "$stills" --quality=ultra --take="$take" \
+        --start="$first" --length="$count" --every="$((frame-first))" --render-from="$frame" || break
+done <<'SHOTS'
+ramp 4 152 118
+rail 175 158 273
+tern 535 150 582
+yard 140 118 212
+watch 267 109 342
+ignition 593 126 664
+ignition 2460 120 2553
+SHOTS
+printf '%s\n' "$stills"
+```
+
 ## What the films show
 
 The [capture script](../tests/visual/showcase.gd) runs the actual game. At a fixed 60 simulation steps per second, every second step produces a 1920 × 1080 High frame. Rendering time on the development machine can greatly exceed playback time. Use the [benchmark](BENCHMARK.md) for performance measurements.
