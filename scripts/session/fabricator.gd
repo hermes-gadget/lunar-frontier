@@ -85,7 +85,7 @@ func operating() -> bool:
 
 
 func can_repeat() -> bool:
-	return mode not in ["","reclaim","hearth","crew_wing","workshop"]
+	return mode not in ["","reclaim","hearth","crew_wing","workshop","launch","gallery"]
 
 
 func _exit_tree() -> void:
@@ -156,6 +156,9 @@ func equip(kind: String, from := 0) -> void:
 			for mineral: String in Catalog.SEAMS:
 				if not yard.sandbox and Catalog.Book.RULES[mineral][1]>yard.phase: continue
 				site_hints.append({"position":yard.field.site(Catalog.SEAMS[mineral]),"name":Catalog.noun(mineral)})
+		elif kind=="launch":
+			site_hints.append({"position":yard.field.site(Yard.RangeSite.SITE),"name":"Departure Terrace"})
+		elif kind=="gallery":site_hints=Yard.RangeSite.hints(yard,yard.closest("launch",Vector3.ZERO))
 		elif kind=="hearth" and yard.closest("hearth",SETTLEMENT,60.)==0:
 			site_hints.append({"position":yard.field.ground(Foundation.xz(SETTLEMENT)),"name":"Landing Bench"})
 		elif kind=="solar": site_hints.append({"position":yard.field.site("Sun Saddle"),"name":"Sun Saddle"})
@@ -409,9 +412,10 @@ func _site() -> void:
 		if mode=="hearth" and not site_hints.is_empty() and Foundation.xz(point-SETTLEMENT).length()<4.75:
 			point=SETTLEMENT
 			snapped="Landing Bench"
-		if mode=="digger":
+		if mode in ["digger","launch","gallery"]:
 			for hint: Dictionary in site_hints:
-				if Foundation.xz(point-hint.position).length()<2.5:
+				var gap:=6. if mode!="digger" else 2.5
+				if Foundation.xz(point-hint.position).length()<gap and (aerial!=0 or game.actor.position.distance_to(hint.position)<=Yard.MAX_REACH):
 					point=hint.position
 					snapped=hint.name
 					break
@@ -469,7 +473,7 @@ func _site() -> void:
 	if valid and Catalog.CARDS[mode].get("rail",false) and mode!="digger":
 		_rail_guide()
 	if valid:
-		var supplied:=yard.from_rover(mode,plan.position)
+		var supplied:=yard.from_rover(mode,plan.position,plan.yaw)
 		if not supplied.is_empty():
 			var warning:="From Kestrel   %.0f kg"%Line.mass(supplied)
 			detail=warning if detail.is_empty() else detail+"    /    "+warning

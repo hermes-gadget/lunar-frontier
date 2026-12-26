@@ -80,7 +80,7 @@ def launch_data():
         arm_travel=X_TRAVEL,carriage_travel=TROLLEY,telescopic_travel=OVERHANG,
         fuel_boom_stroke=COUPLE,entrance_height=INSPECT_Y,
         inspection_ramp=dict(start=L01['StepIn'],end=L01['StepOut'],width=1.616,
-            rotation_z_degrees=round(-degrees(atan(INSPECT_Y/(LANDING_X-RAMP_X))),6)))
+            rotation_z_degrees=round(degrees(atan(INSPECT_Y/(LANDING_X-RAMP_X))),6)))
 
 
 G_FLOOR=.64

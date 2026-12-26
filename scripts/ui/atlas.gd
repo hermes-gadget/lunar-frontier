@@ -87,6 +87,17 @@ func reset_navigation() -> void:
 	_drag=false
 
 
+func _marked(item:Dictionary) -> bool:
+	# The field desk and freight dispatch use shorter labels for the
+	# same installation. Their station ID survives a save and reload.
+	if chart.unit_id>0:return item.id==chart.unit_id
+	return chart.waypoint!="" and chart.waypoint==item.label
+
+
+static func _freight_site(kind:String) -> bool:
+	return kind=="launch" or Catalog.CARDS[kind].get("rail",false)
+
+
 func open() -> void:
 	game.show_panel(self)
 	show()
@@ -94,13 +105,13 @@ func open() -> void:
 	_history=chart.history.paths()
 	_span_generation=""
 	_rebuild()
-	var pick:=clampi(selected,0,_list.size()-1)
+	var pick:=clampi(selected,0,maxi(0,_list.size()-1))
 	if chart.waypoint:
 		for i in _list.size():
-			if _list[i].label==chart.waypoint: pick=i
+			if _marked(_list[i]): pick=i
 	clear_page(pick)
 	_reveal_focus()
-	if height<1500. and (pick>=_list.size() or _list[pick].label!=chart.waypoint):
+	if height<1500. and (pick>=_list.size() or not _marked(_list[pick])):
 		focus=flat(game.actor.position)
 		_cursor_free=true
 	elif height<1500. and pick<_list.size():focus=flat(_list[pick].position)
@@ -160,12 +171,15 @@ func _rebuild() -> void:
 	if tab>=3:
 		for u:Dictionary in game.yard.units.values():
 			var info:Dictionary=Catalog.CARDS[u.kind]
-			if tab==4 and not info.get("rail",false):continue
+			if tab==4 and not _freight_site(u.kind):continue
+			# Kestrel must dock at the ramp of a rotated L01, well away
+			# from the footprint centre used for the foundation and grid.
+			var stop:=Catalog.receiving(u.kind,u.position,u.yaw)
 			var title:String=info.name+"  ·  %02d"%u.id
 			var text:String=Line.STATUS.get(u.duty,u.duty)
 			if tab==3: text+="    /    %+.2f kW"%u.flow
 			_list.append({"label":title,"name":"%02d    /    "%u.id+info.name,"id":u.id,
-				"detail":text,"guide":info.note,"position":u.position,"tone":OKAY if u.powered else WARN})
+				"detail":text,"guide":info.note,"position":stop,"tone":OKAY if u.powered else WARN})
 	selected=clampi(selected,0,maxi(0,_list.size()-1))
 	_first=clampi(_first,0,maxi(0,_list.size()-9))
 
@@ -250,7 +264,7 @@ func accept(id:String="", where:=Vector2.ZERO) -> void:
 			elif id.is_empty() and (_cursor_free or _list.is_empty()): _pin(focus)
 			elif selected>=0 and selected<_list.size():
 				var target:Dictionary=_list[selected]
-				if chart.waypoint==target.label:
+				if _marked(target):
 					chart.clear()
 					tip("Marker removed.")
 					effect()
@@ -377,7 +391,7 @@ func _draw() -> void:
 	x+=hint_key(Vector2(x,bottom.y),"RS","WASD","Pan")
 	x+=hint_key(Vector2(x,bottom.y),"LT / RT","Wheel","Zoom")
 	var button:=Rect2(_frame.end.x-463.,bottom.y-25.,292.,50.)
-	var cap:="Place pin" if _cursor_free or _list.is_empty() else ("Clear marker" if chart.waypoint==_list[selected].label else "Track site")
+	var cap:="Place pin" if _cursor_free or _list.is_empty() else ("Clear marker" if _marked(_list[selected]) else "Track site")
 	action_button(button,("A   " if inputs.pad else "Enter   ")+cap,"pin",true)
 	if cap=="Place pin": areas[-1].id=""
 	action_button(Rect2(_frame.end.x-151.,bottom.y-25.,151.,50.),"Back","back")
@@ -397,7 +411,7 @@ func _list_view() -> void:
 		draw_rect(box,Color("243f4d") if active else Color(.035,.088,.125,.94))
 		if active: line(box.position,box.position+Vector2.DOWN*box.size.y,COPPER,3.)
 		var c:=Vector2(box.position.x+24.,box.get_center().y)
-		var pinned:bool=chart.waypoint==item.label
+		var pinned:=_marked(item)
 		var visited:bool=item.get("recovered",false) or chart.surveyed.has(item.label) or item.id!=0 or item.label==Map.ROVER
 		var tint:Color=COPPER if pinned else item.tone
 		pip(c,8.,tint,pinned or visited)
@@ -591,7 +605,7 @@ func _map() -> void:
 		for u:Dictionary in stations.values():
 			var p:=_point(flat(u.position))
 			if not grid.grow(-14.).has_point(p):continue
-			if tab==4 and not Catalog.CARDS[u.kind].get("rail",false):continue
+			if tab==4 and not _freight_site(u.kind):continue
 			var size_m:Vector2=Catalog.CARDS[u.kind].size
 			var bounds:=Rect2(p-(size_m*area_scale)*.5,size_m*area_scale)
 			if bounds.size.x>7. and grid.grow(-12.).encloses(bounds):
@@ -641,7 +655,7 @@ func _tag(index:int, active:bool) -> void:
 	if card.get("vehicle",false):return
 	var p:=_point(flat(card.position))
 	if not grid.grow(-12.).has_point(p):return
-	var tone:Color=COPPER if active or chart.waypoint==card.label else card.tone
+	var tone:Color=COPPER if active or _marked(card) else card.tone
 	if tab<=2 and Map.SITES.has(card.label) and Map.SITES[card.label][2]!="" and area_scale>.85:
 		var span_m:float=Catalog.SEAM_RADIUS*area_scale
 		if grid.grow(-span_m-1.).has_point(p):

@@ -8,7 +8,7 @@ const Yard := preload("res://scripts/sim/yard.gd")
 const SHELVES := ["Field kit","Habitation","Power","Processing","Freight"]
 const GROUPS := [
 	["hearth","solar","battery","mast","depot","digger","press","wire","rail","reclaim"],
-	["hearth","crew_wing","workshop","mast","launch"],
+	["hearth","crew_wing","workshop","mast","launch","gallery"],
 	["solar","battery","wire","thermal","cell","pylon","receiver","fission","helios","iris"],
 	["digger","press","purifier","smelter","assembler","electrolyser","cold"],
 	["depot","rail","junction","dispatch","overpass","wire","reclaim"]]

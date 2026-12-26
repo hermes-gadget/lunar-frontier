@@ -78,6 +78,14 @@ const CARDS := {
 		"height":7.23,"kw":.06,"priority":2,"unlock":3,"art":"overpass/overpass","capacity":6,"rail":true,
 		"parts":{"railstock":1,"drive":1,"truss":1},
 		"note":"Carry six pallets over a road. Centre the raised span on the lane and connect power at the intake."},
+	"launch":{"name":"Departure apron","code":"L01","cost":22,"size":Vector2(26,26),
+		"height":15.46,"kw":3.6,"priority":2,"unlock":5,"art":"launchpad/launch",
+		"parts":{"pad":2,"truss":2,"railstock":1,"motor":1,"breaker":1},
+		"note":"Raise the launch tower at Departure Terrace. Park by the inspection ramp. Allow 19.6 kW for final conditioning."},
+	"gallery":{"name":"Observation gallery","code":"G01","cost":7,"size":Vector2(13,12.6),
+		"offset":Vector2(0,-.778),"height":4.32,"kw":2.4,"priority":0,"unlock":5,"art":"launchpad/gallery",
+		"parts":{"air_loop":1,"glass":3,"seal_kit":1},
+		"note":"Choose a clear bench 180–420 m from L01. The gallery faces the tanker. Power the airlock and supervise departure inside."},
 	"cold":{"name":"Cryogenic plant","code":"P09","cost":10,"size":Vector2(5,4),
 		"height":5.39,"kw":13.,"priority":3,"unlock":5,"art":"freight/cold","capacity":32,"rail":true,
 		"parts":{"cryoloop":1,"valves":1},
@@ -124,7 +132,14 @@ static func crate(key: String, low := false) -> String:
 
 # Long installations have an operator station and feed point well away
 # from their geometric centre. Distances to them are measured in world space.
+static func receiving(kind:String,at:Vector3,yaw:float) -> Vector3:
+	if kind=="launch":return at+Vector3(-5.83,.90,-9.115).rotated(Vector3.UP,yaw)
+	return at
+
+
 static func panel(u:Dictionary) -> Vector3:
+	if u.get("kind","")=="launch":return u.position+Vector3(-5.83,2.172,-8.316).rotated(Vector3.UP,u.yaw)
+	if u.get("kind","")=="gallery":return u.position+Vector3(0,1.661,3.588).rotated(Vector3.UP,u.yaw)
 	if u.get("kind","")=="iris":return u.position+Vector3(-.29,1.24,-4.79).rotated(Vector3.UP,u.yaw)
 	if u.get("kind","")=="helios":return u.position+Vector3(-.13,1.06,-.87).rotated(Vector3.UP,u.yaw)
 	if u.get("kind","")=="overpass":
@@ -133,6 +148,8 @@ static func panel(u:Dictionary) -> Vector3:
 
 
 static func power_point(u:Dictionary) -> Vector3:
+	if u.kind=="launch":return u.position+Vector3(10.09,.843,-4.733).rotated(Vector3.UP,u.yaw)
+	if u.kind=="gallery":return u.position+Vector3(-1.933,.785,-3.94).rotated(Vector3.UP,u.yaw)
 	if u.kind=="iris":return u.position+Vector3(.62,.87,-4.84).rotated(Vector3.UP,u.yaw)
 	if u.kind=="helios":return u.position+Vector3(.24,.76,-.92).rotated(Vector3.UP,u.yaw)
 	if u.kind=="overpass":

@@ -25,7 +25,7 @@ Choose **New expedition** and **Campaign**. Use E or the controller's X button t
 
 Use B or Y to browse the field kit. Choose a plate with Enter or A. Aim at the surface and place with the left mouse button or X. Cancel with the right mouse button or B. G surveys the surroundings. Establish Hearth, two solar arrays, a battery, relay and depot. Reach Kiln Quarry to extract regolith. Link the mine to the habitat circuit with a power lead and feed a press with a sled conveyor. One frame pays for one span. You can dismantle misplaced equipment to recover its cost.
 
-Inspect the press with E or X. Use the field desk (Tab or View) to check the order or advance the shift. Collect the new frames from the press, return to Hearth and use **Deliver cargo**. Three newly pressed frames release the rover. Twelve complete the first order and open the ice survey. Later orders are in production.
+Inspect the press with E or X. Use the field desk (Tab or View) to check the order or advance the shift. Collect the new frames from the press, return to Hearth and use **Deliver cargo**. Three newly pressed frames release the rover. Twelve complete the first order and open the ice survey. Four more orders follow.
 
 Use Q or LB for the tool wheel and M or D-pad up for the region map. Mark Cold Cut to start the first ice run. The [field guide](docs/FIELD_GUIDE.md) covers preparing for the trip, the build kit, freight, grid controls, process index and navigation.
 
@@ -37,7 +37,7 @@ Order **Road exchange and Tern** in the depot's Installation parts menu. Build a
 
 To carry a conveyor across the road, centre a **Sled crossing** on a straight section and connect both ends with S12. Use the cabinet beside the blue end to inspect or pause the six-pallet rack. See [clearances and freight controls](docs/ROUTES.md).
 
-The fourth order needs silica from Glass Flats and ilmenite from Far Spur. Demonstrate auxiliary supply on the inhabited grid, then use the relay to request the optics package from the depot. See [Long Shadow](docs/FIELD_GUIDE.md#long-shadow). Park near the lab, walk inside through Hearth and deliver at W03 to unlock **Beyond the Moon**. The flight sequence is still in production.
+The fourth order needs silica from Glass Flats and ilmenite from Far Spur. Demonstrate auxiliary supply on the inhabited grid, then use the relay to request the optics package from the depot. See [Long Shadow](docs/FIELD_GUIDE.md#long-shadow). Park near the lab, walk inside through Hearth and deliver at W03 to unlock **Beyond the Moon**. Use the six-tool workshop to prepare [two consignments](docs/FIELD_GUIDE.md#beyond-the-moon) for Departure Terrace. Build L01 and its observation gallery and deliver at the apron. The flight sequence is still in production.
 
 Use WASD or the left stick to move, the mouse or right stick to look, Shift or left-stick click to sprint, and Space or A to jump or brake. E or X also boards the rover. V or D-pad down switches views. Hold the right mouse button or gamepad B to check behind Kestrel. Esc or Menu pauses the expedition. Use the pause menu for manual saves and settings. F5 saves quickly and F9 twice restores that slot.
 

@@ -165,3 +165,8 @@ The cabin recordings now include six more working exchanges. [Radio sources](../
 ### C16 Iris
 
 The [collector master and rebuild](../art/iris/README.md) include the tracking assembly, counterweights, linear lift, capture collar and service panel. The [clearances and socket survey](../assets/iris/iris.json) describe a 133,500-triangle near model and a 6,252-triangle distance model. The power and heat bars follow separate simulation values. The collar follows the optical head at both detail levels, including a telephoto view from a neighbouring ridge.
+
+
+## Working flight site
+
+The [L01 ramp and inspection platform](../art/launchpad/README.md) and [G01 gallery](../art/launchpad) use their original export manifests for contact geometry. Rebuild their field-kit plates with `tools/plates.gd`. The gallery optical axis turns to the actual built apron. The inspection stand is a separate delivery position. [L01 and G01 in play](../captures/expedition/observatory).

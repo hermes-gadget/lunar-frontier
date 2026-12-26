@@ -68,7 +68,9 @@ func tick(dt:=1./60.) -> void:
 			# Finish a trip to fixed equipment at the point of use. Without
 			# this, driving away after delivery plots a new trip back to the
 			# same depot. Hand-placed map pins and moving targets persist.
-			var base:Vector3=game.yard.units[unit_id].position
+			var site:Dictionary=game.yard.units[unit_id]
+			var base:=Catalog.receiving(site.kind,site.position,site.get("yaw",0.))
+			if site.kind=="launch":point=base
 			var docked:bool=game.pilot.driving and game.pilot.rover.speed_mps<.45 and game.pilot.rover.position.distance_to(base)<12.
 			if docked or (not game.pilot.driving and feet.distance_to(base)<6.5):clear()
 	if not waypoint.is_empty():_follow(dt)
@@ -91,6 +93,9 @@ func set_marker(label:String, pos:Vector3, id:=0) -> void:
 	waypoint=label
 	point=pos
 	unit_id=id
+	if id>0 and game.yard.units.has(id) and game.yard.units[id].kind=="launch":
+		var site:Dictionary=game.yard.units[id]
+		point=Catalog.receiving(site.kind,site.position,site.yaw)
 	_end_guidance()
 	game.report("Waypoint   /   "+label,"The visor will guide you there.")
 

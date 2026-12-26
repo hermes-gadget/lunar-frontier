@@ -100,11 +100,17 @@ func station() -> int:
 	return yard.closest(stage().target,Vector3.ZERO)
 
 
-func pickup_list(id:int) -> Dictionary:
+func pickup_list(id:int,cold:=false) -> Dictionary:
 	var list:={}
 	if postflight or yard.sandbox or not yard.units.has(id):return list
 	var store:Dictionary=yard.units[id]
 	if store.has("owner") or store.kind not in ["depot","dispatch"]:return list
+	if yard.phase==5:
+		var need:=flight_load(cold)
+		for k:String in need:
+			var n:=mini(need[k],store.stock.get(k,0))
+			if n>0:list[k]=n
+		return list
 	for item:String in stage().goods:
 		var units:=pending(item)-int(yard.truck.get(item,0))-int(yard.pack.get(item,0))
 		if item=="frame":
@@ -112,6 +118,31 @@ func pickup_list(id:int) -> Dictionary:
 		units=mini(units,store.stock.get(item,0))
 		if units>0:list[item]=units
 	return list
+
+
+func range_parts(outstanding:=true) -> Dictionary:
+	var kit:={}
+	for kind:String in ["launch","gallery"]:
+		if outstanding and yard.closest(kind,Vector3.ZERO):continue
+		var parts:Dictionary=Catalog.CARDS[kind].parts
+		Line.add(kit,parts)
+	if outstanding:
+		# The EVA pack and vehicle can each hold part of one kit.
+		for k:String in kit.keys():
+			kit[k]-=int(yard.pack.get(k,0))+int(yard.truck.get(k,0))
+			if kit[k]<=0:kit.erase(k)
+	return kit
+
+
+func flight_load(cold:bool) -> Dictionary:
+	# Keep the two cargoes independent. A kit and a vehicle may need the
+	# same intermediate part so plan them together before any tool runs.
+	var shipment:={} if cold else range_parts()
+	for k:String in STAGES[4].goods:
+		if k.ends_with("_liquid")!=cold:continue
+		var amount:=pending(k)-int(yard.truck.get(k,0))-int(yard.pack.get(k,0))
+		if amount>0:shipment[k]=amount
+	return shipment
 
 
 func ready_to_travel() -> bool:
@@ -124,9 +155,9 @@ func ready_to_travel() -> bool:
 	return total>0
 
 
-func load_order(id:int, feet:Vector3, rover:Vector3) -> int:
+func load_order(id:int, feet:Vector3, rover:Vector3,cold:=false) -> int:
 	last_error=""
-	var list:=pickup_list(id)
+	var list:=pickup_list(id,cold)
 	if list.is_empty():
 		last_error="No outstanding cargo to load here."
 		return 0
@@ -143,7 +174,8 @@ func load_order(id:int, feet:Vector3, rover:Vector3) -> int:
 
 func _nearby(id: int, feet: Vector3, rover: Vector3) -> Array:
 	var stores: Array=[]
-	var p: Vector3=yard.units[id].position
+	var site:Dictionary=yard.units[id]
+	var p:=Catalog.receiving(site.kind,site.position,site.get("yaw",0.))
 	if p.distance_to(feet)>12.: return stores
 	stores.append(yard.pack)
 	if p.distance_to(rover)<=yard.DOCK_RADIUS: stores.append(yard.truck)

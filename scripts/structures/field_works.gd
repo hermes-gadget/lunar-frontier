@@ -7,6 +7,7 @@ const Catalog := preload("res://scripts/sim/catalog.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Pressure := preload("res://scripts/sim/pressure.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
+const RangeWorks:=preload("res://scripts/structures/launch_site.gd")
 const Annex := preload("res://scripts/structures/annex.gd")
 const Tern := preload("res://scripts/vehicles/tern.gd")
 const Iris:=preload("res://scripts/structures/iris.gd")
@@ -22,6 +23,7 @@ const Freight := preload("res://scripts/structures/freight.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
 const PROJECTION := preload("res://shaders/projection.gdshader")
 var yard: Yard
+var operations:RefCounted
 var quality := 1
 var rigs := {}
 var trucks:={}
@@ -57,11 +59,12 @@ func resolution(detail: int) -> void:
 	for obj:Node3D in rigs.values():
 		var footing:=obj.get_node_or_null("RegolithContact") as Footing
 		if footing:footing.set_quality(quality)
-		if obj is Receiver or obj is Helios or obj is Iris or obj is Overpass:obj.set_quality(quality)
+		if obj is Receiver or obj is Helios or obj is Iris or obj is Overpass or obj is RangeWorks:obj.set_quality(quality)
 		elif obj is Plant and obj.handler:obj.handler.set_quality(quality)
 
 
 static func assembly(kind: String, mineral: String, physical: bool) -> Node3D:
+	if kind in ["launch","gallery"]:return RangeWorks.make(kind,physical)
 	if kind=="helios":return Helios.make(physical)
 	if kind=="iris":return Iris.make(physical)
 	if kind=="receiver":return Receiver.make(physical)
@@ -86,7 +89,7 @@ func _install(u: Dictionary) -> void:
 	obj.set_meta("work_id",u.id)
 	rigs[u.id]=obj
 	add_child(obj)
-	if obj is Overpass or obj is Helios or obj is Iris:obj.set_quality(quality)
+	if obj is Overpass or obj is Helios or obj is Iris or obj is RangeWorks:obj.set_quality(quality)
 	if obj is Receiver:
 		obj.set_quality(quality)
 		_track_orbit(obj,u,0.)
@@ -220,6 +223,10 @@ func _sync() -> void:
 		if not rigs.has(u.id): _install(u)
 		if u.kind=="depot":rigs[u.id].berth(yard.fleet.berths.has(u.id),quality)
 		if u.get("parent",0)!=0: next_rooms[u.parent]=u.id
+	var gallery:=yard.closest("gallery",Vector3.ZERO)
+	if gallery:
+		var launch:=yard.closest("launch",Vector3.ZERO)
+		if launch:rigs[gallery].aim_scope(rigs[launch].socket("TankerAim"))
 	for wire: Dictionary in yard.leads.values():
 		if not wires.has(wire.id): _join(wire)
 	for link: Dictionary in yard.lines.values():
@@ -271,6 +278,10 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 		if not obj.visible: obj.show()
 		if u.kind in Yard.HABITABLE:
 			_room(u,obj,feet,dt)
+		elif obj is RangeWorks:
+			obj.set_power(u.powered)
+			var receipts:Dictionary=operations.delivered if operations and yard.phase==5 and not yard.sandbox else {}
+			obj.show_load(receipts,u.powered,operations!=null and operations.postflight,u.get("conditioning",false))
 		elif obj is Iris:
 			var now:=yard.time+yard._accum
 			var progress:=1.-maxf(0.,u.deploy-yard._accum)/Yard.ERECT.iris
@@ -316,7 +327,10 @@ func _room(u: Dictionary, obj: Node3D, feet: Vector3, dt: float) -> void:
 	if message!="": door_status=message
 	var c: Dictionary=u.lock
 	var lamp_power: bool=u.powered or (u.enabled and c.backup>0. and u.deploy<=0.)
-	if obj is Hearth:
+	if obj is RangeWorks:
+		obj.set_doors(c.inner,c.outer)
+		obj.set_power(lamp_power)
+	elif obj is Hearth:
 		if obj.is_powered!=lamp_power: obj.set_power(lamp_power)
 		obj.set_doors(c.inner,c.outer,c.rear)
 		obj.set_crew(residents)
@@ -354,7 +368,7 @@ func aim(camera: Camera3D, operator: CharacterBody3D, reach:=9., include_lines:=
 	for entries: Dictionary in [yard.caches,yard.units]:
 		for u: Dictionary in entries.values():
 			var pos: Vector3=u.position+Vector3.UP*(1.51 if u.has("kind") else .43)
-			if u.get("kind","") in ["overpass","iris","helios"]:pos=Catalog.panel(u)
+			if u.get("kind","") in ["overpass","iris","helios","launch","gallery"]:pos=Catalog.panel(u)
 			var d: float=pos.distance_to(src)
 			if d>reach or d<.04: continue
 			var score:=1.-fwd.dot(src.direction_to(pos))+.000004*d

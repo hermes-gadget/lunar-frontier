@@ -263,7 +263,15 @@ func _cargo() -> void:
 		return
 	if truck and game.pilot.unlocked:
 		var list:=orders.pickup_list(unit_id)
-		if not list.is_empty():
+		if yard.phase==5:
+			if not list.is_empty():
+				entry("manifest","Load flight hardware","%.0f kg"%Line.mass(list),COPPER,
+					"Load both installation kits and dry tanker parts available here. Bring 29 frames separately for L01 and G01.")
+			var cold:=orders.pickup_list(unit_id,true)
+			if not cold.is_empty():
+				entry("manifest:cold","Load propellants","%.0f kg"%Line.mass(cold),COPPER,
+					"Load the remaining liquid oxygen and hydrogen available here. Dry hardware stays behind.")
+		elif not list.is_empty():
 			entry("manifest","Load current order","%.0f kg"%Line.mass(list),COPPER,
 				"Load outstanding goods that fit in Kestrel, up to the order quantities. Leaves the rest here.")
 	if not cache and unit.kind in ["depot","dispatch"] and (not truck or game.pilot.unlocked):
@@ -609,7 +617,7 @@ func activate(key: String) -> void:
 			if not game.pilot.unlocked or game.pilot.rover.speed_mps>.5:
 				say("Park Kestrel at this depot first.")
 				return
-			var n:=orders.load_order(unit_id,game.actor.position,game.pilot.rover.position)
+			var n:=orders.load_order(unit_id,game.actor.position,game.pilot.rover.position,arg=="cold")
 			if n==0:say(orders.last_error)
 			else:
 				effect("submit")

@@ -100,6 +100,8 @@ var _jump := false
 var _operate := false
 var _scan := false
 var _lens := 0.
+var scope_ready:=false
+var scope_view:=0.
 var _tool_trigger:=false
 var _turn := 0.
 var _warn_level := 0
@@ -137,6 +139,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	add_child(relics)
 	relics.setup(self)
 	add_child(camp)
+	camp.operations=orders
 	camp.setup(yard,level)
 	add_child(crew)
 	crew.setup(camp)
@@ -434,7 +437,7 @@ func _physics_process(dt: float) -> void:
 	_scan = false
 	if not pilot.driving:
 		var control:=free_look and fabricator.aerial==0
-		if control: actor.look(inputs.look(dt,1.-_lens*.71))
+		if control: actor.look(inputs.look(dt,(1.-_lens*.71)*(1.-scope_view)))
 		actor.travel(dt,inputs.walk() if control else Vector2.ZERO,
 			control and inputs.sprint(),control and _jump,inputs.held("slow"))
 	_jump = false
@@ -478,6 +481,8 @@ func _physics_process(dt: float) -> void:
 
 
 func _view(dt: float) -> void:
+	scope_ready=false
+	if fabricator.aerial!=0 or pilot.driving or camp.zone!="gallery":scope_view=0.
 	if fabricator.aerial!=0:
 		fabricator.survey_camera(dt,free_look)
 	elif pilot.driving:
@@ -490,6 +495,14 @@ func _view(dt: float) -> void:
 		camera.transform = actor.eye_transform()
 		var opening := 1.-smoothstep(2.3,4.2,arrival.hatch)
 		camera.fov = lerpf(lerpf(fov,minf(fov,58.),opening),16.,smoothstep(0.,1.,_lens))
+		if camp.zone=="gallery":
+			var gallery:Works.RangeWorks=camp.rigs[camp.cabin]
+			scope_ready=gallery.at_scope(camera.transform)
+			scope_view=move_toward(scope_view,1. if scope_ready and focus else 0.,dt*4.)
+			if scope_view>0.:
+				var travel:=smoothstep(0.,1.,scope_view)
+				camera.transform=camera.transform.interpolate_with(gallery.sight_camera,travel)
+				camera.fov=lerpf(camera.fov,gallery.sight_fov,travel)
 
 
 func _life_support(dt: float) -> void:

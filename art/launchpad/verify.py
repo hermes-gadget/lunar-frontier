@@ -162,7 +162,21 @@ def release(geo,nodes,scene):
     print('All four feet at 1.200 m. Bell and 12.2 m ascent shaft clear')
 
 
-def inspection(geo,nodes):
+def inspection(geo,nodes,info):
+    # Check both *top* edges in Godot coordinates. A ramp can be in the
+    # right place and have the correct length while its angle is reversed.
+    boxes={b['name']:b for b in info['godot_collision_boxes']}
+    ramp=boxes['InspectionRamp']
+    tilt=ramp['rotation_degrees'][2]
+    assert tilt==flight.launch_data()['inspection_ramp']['rotation_z_degrees']
+    for suffix in ('-1','1'):
+        assert boxes['InspectionRampRail'+suffix]['rotation_degrees'][2]==tilt
+    a=np.radians(tilt)
+    long=np.array([np.cos(a),np.sin(a),0.])
+    normal=np.array([-np.sin(a),np.cos(a),0.])
+    top=np.array(ramp['centre'])+normal*ramp['size'][1]*.5
+    for sign,point in [(-1,'StepIn'),(1,'StepOut')]:
+        assert np.linalg.norm(top+sign*long*ramp['size'][0]*.5-nodes[point])<1e-5,point
     c=Clearance(geo)
     # Walking path at grade, across the switchback and in front of the desk.
     c.clear([-7.77,.941,-11.23],[-2.937,3.,-10.41])
@@ -185,7 +199,7 @@ def launch(geo,nodes,info):
     carrier=elevator(geo,nodes,scene)
     loader(geo,nodes,scene,carrier)
     release(geo,nodes,scene)
-    inspection(geo,nodes)
+    inspection(geo,nodes,info)
 
 
 def lobby(geo,nodes,info):

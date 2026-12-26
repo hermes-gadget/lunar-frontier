@@ -216,7 +216,7 @@ func _workshop() -> void:
 		entry("supply","Check supplies",task.status,OKAY if task.raw.is_empty() else WARN)
 		entry("line","Inspect machines","%d tools"%task.edges.size(),TEXT)
 		if task.completed:
-			entry("release","Finish order","Release machines",OKAY,"Leave products at this depot and return the tools to their previous processes.")
+			entry("release","Finish order","Release machines",OKAY,"Return the tools to their previous processes. Take completed kits before another order uses their parts.")
 		else:
 			entry("abort","Stop work" if confirm<clock else "Confirm stop","Release machines",WARN,
 				"Returns reserved inputs at their current positions. Recover any moving loads from cases along the track.")
@@ -225,8 +225,18 @@ func _workshop() -> void:
 			entry("item:"+k,Catalog.noun(k),"%d  /  %d"%[n,task.goal[k]],OKAY if n>=task.goal[k] else SUB,
 				"Target quantity in this depot. Select to review the process.")
 		return
+	var flight:=yard.phase==5 and not yard.sandbox and not orders.postflight
+	if flight:
+		for cold:bool in [false,true]:
+			var goal:Dictionary=orders.flight_load(cold)
+			if not goal.is_empty():
+				entry("cryogens" if cold else "flight","Propellant run" if cold else "Flight hardware",
+					"%.0f kg"%Line.mass(goal),OKAY,
+					"Liquefy the remaining oxygen and hydrogen. Take them to the inspection ramp." if cold else
+					"Make both site kits and the dry tanker parts together. Bring 22 frames for L01 and 7 for G01.")
 	if not _goods.is_empty():
-		entry("stage",orders.stage().name,"Review order",COPPER,
+		entry("stage","Tanker cargo only" if flight else orders.stage().name,"Review order",TEXT if flight else COPPER,
+			"All remaining dry and liquid cargo. Excludes site kits. Split the load between trips." if flight else
 			"Prepare all outstanding cargo using stock at this depot. No stock is reserved until you confirm.")
 	if Line.RECIPES.has(orders.focused) and Line.RECIPES[orders.focused].machine!="digger" and Line.RECIPES[orders.focused].phase<=_phase() and yard.research_lock(orders.focused)=="":
 		entry("pin","Pinned process",Catalog.noun(Line.RECIPES[orders.focused].output.keys()[0]),OKAY,
@@ -314,6 +324,9 @@ func _products() -> void:
 
 func _kits() -> void:
 	help="Prepare the installation hardware in one operation. Structural frames are collected separately."
+	if yard.unlocked("launch"):
+		entry("range","Apron and gallery","29 frames   +   12 parts",COPPER,
+			"Make both kits in one order. The air loop and launch table each need a motor. Collect the finished kits before starting other work.")
 	if yard.unlocked("dispatch"):
 		entry("roadkit","Road exchange and Tern","9 frames   +   3 parts",COPPER,
 			"Make the drive kit, rail stock and motor at one workshop. Collect nine structural frames for the exchange.")
@@ -334,6 +347,9 @@ func activate(key:String) -> void:
 		return
 	match code:
 		"stage":_prepare(_stage(),orders.stage().name,false)
+		"range":_prepare(orders.range_parts(false),"Apron and gallery",false)
+		"flight":_prepare(orders.flight_load(false),"Flight hardware",false)
+		"cryogens":_prepare(orders.flight_load(true),"Propellant run",false)
 		"methods":_focus_method(_branches.keys()[0])
 		"apply":
 			choices[_part]=part

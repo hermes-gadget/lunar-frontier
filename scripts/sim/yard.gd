@@ -5,6 +5,7 @@ extends RefCounted
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Region := preload("res://scripts/world/region.gd")
 const Foundation := preload("res://scripts/sim/foundation.gd")
+const RangeSite:=preload("res://scripts/sim/flight_range.gd")
 const Power := preload("res://scripts/sim/grid.gd")
 const Generator := preload("res://scripts/sim/generators.gd")
 const Pressure := preload("res://scripts/sim/pressure.gd")
@@ -29,8 +30,9 @@ const DOCK_RADIUS := 12.
 const TAILGATE_RADIUS := 8.
 const FRAME_RADIUS := 22.
 const ERECT := {"hearth":5.2,"solar":3.65,"mast":3.4,"press":3.2,"digger":3.2,
-	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"overpass":6.85,"iris":10.2,"receiver":6.8,"fission":12.}
-const HABITABLE := ["hearth","crew_wing","workshop"]
+	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"overpass":6.85,"iris":10.2,"receiver":6.8,"fission":12.,
+	"launch":12.,"gallery":7.}
+const HABITABLE := ["hearth","crew_wing","workshop","gallery"]
 signal changed(reason: String, id: int)
 signal produced(unit: int, output: Dictionary)
 signal sent(sender: int, receiver: int, kind: String)
@@ -173,7 +175,8 @@ func parts_stock(at: Vector3) -> Array:
 
 # Warn in the placement preview before drawing from the cargo bay. Keep
 # loaded deliveries intact whenever local and portable supply will do.
-func from_rover(kind:String,at:Vector3) -> Dictionary:
+func from_rover(kind:String,at:Vector3,yaw:=0.) -> Dictionary:
+	at=Catalog.receiving(kind,at,yaw)
 	var load_items:={}
 	if unlimited or truck.is_empty() or not in_reach(at):return load_items
 	var card:Dictionary=Catalog.CARDS[kind]
@@ -282,6 +285,9 @@ func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_
 	var spec: Dictionary = Catalog.CARDS[kind]
 	var obs := _obstacles+avoid
 	var dock := {}
+	var apron:=closest("launch",point) if _was_built.has("launch") else 0
+	var gallery:=closest("gallery",point) if _was_built.has("gallery") else 0
+	if kind=="gallery" and apron:yaw=RangeSite.bearing(point,units[apron].position)
 	if spec.has("collar"):
 		dock=socket_for(kind,point)
 		if not dock.is_empty():
@@ -293,6 +299,13 @@ func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_
 					break
 	var info := survey.plan(kind,point,yaw,obs,not dock.is_empty())
 	info.parent=dock.get("id",0)
+	info.receiving=Catalog.receiving(kind,info.position,info.yaw)
+	if kind in ["launch","gallery"] or (apron and gallery):
+		var reason:=RangeSite.placement(field,units,info,apron,gallery)
+		if reason!="":
+			info.ok=false
+			info.message=reason
+			return info
 	if spec.has("collar") and dock.is_empty():
 		info.ok=false
 		info.message="Aim at a free rear collar on "+Catalog.noun(spec.collar)+"."
@@ -310,7 +323,7 @@ func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_
 			info.message="Wait for Tern %02d to clear the work area."%waiting
 			return info
 	var separation := keep_clear(kind,info.position)
-	var needed := missing(spec.get("parts",{}),info.position)
+	var needed := missing(spec.get("parts",{}),info.receiving)
 	if not unlocked(kind):
 		info.message="Requires phase %d." % Catalog.CARDS[kind].unlock
 		info.ok=false
@@ -323,7 +336,7 @@ func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_
 	elif check_price and not needed.is_empty():
 		info.message="Bring "+needed+"."
 		info.ok=false
-	elif check_price and not unlimited and available_frames(info.position)<Catalog.CARDS[kind].cost:
+	elif check_price and not unlimited and available_frames(info.receiving)<Catalog.CARDS[kind].cost:
 		info.message="Not enough build frames within reach."
 		info.ok=false
 	return info
@@ -334,7 +347,7 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 	var plan := preview(kind,p,yaw,avoid)
 	if not plan.ok: return reject(plan.message)
 	var spec: Dictionary = Catalog.CARDS[kind]
-	var cost := spend(spec.cost,plan.position)
+	var cost := spend(spec.cost,plan.receiving)
 	if cost<0: return -1
 	var id := new_id()
 	var u := {"id":id,"kind":kind,"position":plan.position,"yaw":plan.yaw,"mineral":plan.mineral,
@@ -343,7 +356,7 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 		"flow":0.,"energy":0.,"sun_kw":0.,"light_note":"","bus":id,"running":false,
 		"stock":{},"batch":{},"in_process":false,"phase":0.,"shaft":0.,"batches":0,
 		"pressure":0.,"age":0.,"home":false,"parent":plan.parent,
-		"parts":consume(spec.get("parts",{}),plan.position)}
+		"parts":consume(spec.get("parts",{}),plan.receiving)}
 	if kind=="cell": u.work_kj=0.
 	if kind=="cold": u.recipe="oxygen_liquid"
 	if kind=="fission": u.heat=0.
@@ -512,6 +525,7 @@ func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
 		var u: Dictionary = units[id]
 		if fleet.berths.has(id):return reject("Recover Tern %02d before removing its stop."%fleet.berths[id])
 		if collar(id)>0: return reject("Remove the attached pressure wing first.")
+		if u.kind=="launch" and closest("gallery",u.position):return reject("Recover the observation gallery first.")
 		var check := Foundation.collision_area(u)
 		if u.kind=="overpass" and _under_span(check):
 			return reject("Wait for the truck to clear the crossing.")
@@ -663,7 +677,10 @@ func improve(id: int) -> int:
 
 func _balance(dt: float) -> void:
 	_gates=Feed.collect(self)
-	for u: Dictionary in units.values(): Line.want(u)
+	for u: Dictionary in units.values():
+		Line.want(u)
+		if u.kind=="launch" and u.get("conditioning",false) and Power.available(u):
+			u.draw+=RangeSite.CHILL_KW
 	for line: Dictionary in lines.values():
 		if not line.has("owner"):Line.demand_line(line,units[line.a],units[line.b],_gates.get(line.id,{}))
 	for task:Dictionary in jobs.values():Work.demand(self,task)

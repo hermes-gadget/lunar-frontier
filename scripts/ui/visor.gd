@@ -60,7 +60,10 @@ func refresh(dt: float) -> void:
 func _draw() -> void:
 	if not field: return
 	layout()
-	if not compact:
+	if field.scope_view>.66:
+		aft.hide()
+		_scope()
+	elif not compact:
 		if guidance_enabled: _draw_mission()
 		if _inset():
 			_show_inset()
@@ -70,7 +73,7 @@ func _draw() -> void:
 		_readouts()
 		_draw_messages()
 	else:aft.hide()
-	_center()
+	if field.scope_view<=.66:_center()
 	if captions and not subtitle.is_empty():
 		var size_px := roundi(25*caption_scale)
 		var leading := ceilf(1.34*size_px)
@@ -107,6 +110,31 @@ func _show_inset() -> void:
 	aft.position=(box.position*units).round()
 	aft.size=(size_px*units).round()
 	aft.show()
+
+
+func _scope() -> void:
+	var site=field.camp.rigs[field.camp.cabin]
+	var label:="G01    /    RANGE"
+	var right:="%03d  m     %+.1f°"%[roundi(site.sight_distance),rad_to_deg(site.sight_angle)]
+	var left:=Vector2(margin+18.,margin+18.)
+	var side:=Vector2(span.x-left.x,left.y)
+	draw_rect(Rect2(left-Vector2(18,27),Vector2(269,54)),DARK)
+	draw_rect(Rect2(side-Vector2(260,27),Vector2(278,54)),DARK)
+	copy(left,label,22,color_warn,SMALL)
+	copy(side,right,22,PAPER,SMALL,1.)
+	var r:=Vector2(span.y*.28,span.y*.38)
+	for x:float in [-1.,1.]:
+		for y:float in [-1.,1.]:
+			var corner:=center+r*Vector2(x,y)
+			for d:Vector2 in [Vector2(x,0.),Vector2(0.,y)]:
+				line(corner+d,corner-d*32.,Color(INK,.64),5.)
+				line(corner,corner-d*31.,PAPER,2.)
+		for i in range(-8,9):
+			var a:=center+Vector2(x*(r.x+30.),float(i)*r.y/10.)
+			line(a,a+Vector2(x*(23. if i%4==0 else 9.),0),Color(INK,.75),4.)
+			line(a,a+Vector2(x*(23. if i%4==0 else 9.),0),color_warn if i==0 else PAPER,2.)
+	var note:=controls.hint("action")+"    Release focus"
+	copy(Vector2(center.x,span.y-margin-10.),note,21,PAPER,strong,.5,true)
 
 
 func _draw_mission() -> void:
@@ -315,6 +343,12 @@ func _center() -> void:
 	var text_size := 24
 	var w := measure(offer,text_size,strong)+tag_width(cap)+51.
 	var prompt_y:=span.y-214. if field.colleague else center.y+106.
+	if field.scope_ready:
+		prompt_y=span.y-165.
+		var guide:="Hold "+controls.hint("action")+" for telescope"
+		var extent:=measure(guide,22,strong)
+		draw_rect(Rect2(center.x-extent*.5-17.,prompt_y+67.,extent+34.,48.),DARK)
+		copy(Vector2(center.x,prompt_y+91.),guide,22,color_ok,strong,.5)
 	var rect := Rect2(center.x-w*.5,prompt_y,w,64.)
 	draw_rect(rect,SHADE)
 	var mid := rect.position+Vector2(14.,32)

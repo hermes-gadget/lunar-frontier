@@ -178,3 +178,11 @@
 
 * A remapped confirm could also place the tool on the frame the book closed. A partial trigger could start salvage, and held inputs could keep adjusting the map or projection after leaving the screen. Gate trigger presses and clear held adjustments on context changes. Regression covers 60 input cases.
 * Strong horizon stabilisation could point the resting view at cabin fittings on large slopes. Follow the grade near the limits of the physical window. The downhill check exposed a ceiling legend facing away from the driver. Turned the type in the Blender model and rechecked both fields of view.
+
+
+## Departure Terrace
+
+* The collision ramp descended toward a raised platform. Matched the +Z rotation to the inclined deck, verified the plane against both end edges and walked up to the panel.
+* Using the centre of the 26 m slab as a delivery socket made legal truck parking impractical. L01 budgets kits and accepts hardware at the inspection stand. The 12 m limit is tested just inside and outside it.
+* Independent kit orders could spend a motor reserved for the tower. The dry consignment requests both kits and all six dry parts together. The combined tanker order previously obscured this option and the quick load omitted the kits. Both work and load screens now lead with separate consignments and recognise split inventories.
+* The gallery bore missed at other elevations. Both the barrel and the view now pivot at the optical axis and use the constructed apron as their target.

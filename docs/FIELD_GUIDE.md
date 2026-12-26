@@ -249,3 +249,16 @@ Open **Links** and switch off the last incoming conveyor. Cargo already aboard i
 In **Station → Intake limits**, use left and right to adjust the selected line. Confirm changes the step size. **Keep free** reserves space for work and manual deposits. Each mineral line shows stock here, inbound freight and the target. Zero closes that line. A custom target remains in force even during a work order.
 
 Automatic targets start at 24 loads of each raw material and leave 18 spaces available. Expanded depots increase both. The automatic target rises for an active order. Dedicated outbound mine depots may fill with their export. **Fill completely** clears your limits and removes the reserve. **Restore defaults** resumes automatic control. Tightening a limit leaves all existing stock intact. A truck already part loaded may need its departure minimum lowered before it can leave.
+
+
+## Beyond the Moon
+
+Bring the six tools online at one depot. Check the pantry before a long run. The workshop needs access to your press, purifier, furnace, precision cell, electrolyser and cryoplant. Give the depot space for work in progress. Move finished frames into your construction stock and keep excess feed in another Harbor. If the purifier frosts up, service it at the station or through the relay. Work resumes with the same batch.
+
+**Flight hardware** groups the L01 and G01 kits with the engine, two tanks, adapter, guidance and transfer assembly. This budgets the motor for the apron alongside the one used in the gallery's air loop. Take the order at **Cargo → Use Kestrel → Load flight hardware** before running other work on that line. The full shipment weighs 1,018 kg. Bring another 29 frames for the two buildings, plus frames for power and any additional equipment.
+
+**Propellant run** produces 24 loads each of liquid oxygen and liquid hydrogen, 864 kg in all. Take these separately with **Load propellants**. The tanker cargo order on its own excludes both installation kits. Stock in your suit, parts aboard the rover and goods already delivered reduce the corresponding requests.
+
+From the landing bench, head southeast toward Departure Terrace. Join a T12 to the last pylon from **Station** before you pass the 1.4 km limit. Place the apron within 55 m of the terrace marker. Park outside the slab and within 12 m of the console by the short ramp. If you leave the orientation unchanged, the inspection platform is on the north side toward the west corner. Walk up the ramp, turn right, then turn right again to inspect the panel. Deliver dry components and liquids here.
+
+The map offers clear views for G01. Choose a shelf 180–420 m from the apron. Check that the terrain and any new installations leave a clear view of the tanker. The window turns toward L01 as you place the building. Supply power and walk into the airlock. Stand at the eyepiece and hold the primary trigger to sight the tanker.

@@ -36,7 +36,11 @@ static func cycle(u: Dictionary, feet: Vector3, connected: bool, dt: float, crew
 	var near: bool = absf(feet.x)<1.34 and feet.y>-.12 and feet.y<3.64 and u.deploy<=0.
 	var opening := connected and (crew_open or (near and absf(feet.z-REAR)<2.58))
 	c.rear=move_toward(c.rear,float(opening),dt*speed)
-	if u.kind!="hearth": return ""
+	if u.kind=="gallery":
+		# Match the shorter G01 lock to the established interlock zones.
+		# Its door sills are 2.76 m apart, centred at local Z -2.22 m.
+		feet.z=(feet.z+2.22)*((INNER-OUTER)/2.76)+(OUTER+INNER)*.5
+	elif u.kind!="hearth":return ""
 	var previous: int = c.request
 	var room := near and feet.z>-11.1 and feet.z<-2.5
 	if not room:

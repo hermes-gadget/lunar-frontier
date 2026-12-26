@@ -332,7 +332,7 @@ func _draw() -> void:
 	if tool.ghost and not tool.plan.is_empty():
 		var angle:=roundi(fposmod(-rad_to_deg(tool.plan.yaw),360.))
 		var d: float=tool.plan.position.distance_to(field.actor.position)
-		var price: String="FREE" if yard.unlimited else "%d / %d frames"%[info.cost,yard.available_frames(tool.plan.position)]
+		var price: String="FREE" if yard.unlimited else "%d / %d frames"%[info.cost,yard.available_frames(tool.plan.receiving)]
 		copy(p+Vector2(8,77),"%03d°     %.1f m     %s"%[angle,d,price],19,SUB,SMALL)
 	var h:=(173. if tool.detail!="" else 139.)+extra
 	var box:=Rect2(center.x-w*.5,span.y-h-margin*.63,w,h)

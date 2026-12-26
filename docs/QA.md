@@ -354,3 +354,11 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 ## Depot intake
 
 * Ran 15 suites including 6,437 road, 84 policy and 18 console checks. Reproduced a full depot, a Tern waiting with a load, a mixed line with incoming reservations, a live requisition and a dedicated ice export. All 23,723 assertions passed. Console actions used injected controller input. See [low preset captures](../captures/expedition/intake).
+
+
+## Two freight runs and gallery access
+
+* Continued the campaign after the second Far Spur delivery. The six machines projected 330 operations and 219 slots against 216 available. Collected frames, moved 20 additional ice loads to a second, upgraded depot and cleared a purifier frost fault over the relay. 331 operations and 3,798 transfers delivered the first consignment. Loaded 1,018 kg via individual kit actions, then repeated from the preceding save with the combined load. The new action picked up all 18 units in one transaction. See [workshop, cargo and map captures](../captures/expedition/consignment).
+* Returned three watch supply sets, on foot, before the cold run. A harvest restored supplies. The same workshop completed 83 operations and 1,012 transfers, producing the 864 kg shipment without consuming anything aboard the truck. Kept three crew supplied and the watch steady for 180 seconds.
+* A separate sandbox fitting provided batteries and relocated the player to each construction site. Built through the catalogue, approached both facilities on foot and used the panel, airlock, telescope and return route. All four surveyed benches passed 40 checks each, plus a rendered Low and High run on the ridge. [Apron and gallery](../captures/expedition/observatory).
+* The map now matches the inspection ramp even with rotated foundations and short desk labels. Measured a 10.82 m marker error before correction and 0 m after. The suggested road ended 9.44 m from the receiving point. 43 survey checks include construction accounting, both truck manifests and duplicate delivery prevention. 14 map checks cover shifted bearings and labels.
