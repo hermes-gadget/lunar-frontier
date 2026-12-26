@@ -31,9 +31,10 @@ func exercise() -> void:
 	check(game.actor.rail_step!=Vector3.ZERO,"A braces the engineer without a sprint")
 	if failed:return
 	tap(KEY_F5)
-	await tick(61)
+	await tick(32)
+	await face(centre)
 	capture("vault")
-	await tick(96)
+	await tick(122)
 	var landed:Vector3=game.actor.position
 	print("Beyond guideway ",landed)
 	check(landed.z<centre.z-.95 and game.actor.is_on_floor(),"Clear the installed rail")

@@ -782,7 +782,9 @@ func describe(r: Rect2) -> void:
 				var estimate:="%d   %s"%[forecast,Catalog.noun(unit.mineral)]
 				strip(p+Vector2(0,257 if truck else 298),w,"Order %02d estimate"%(yard.phase+1),estimate,COPPER,21)
 				if not truck:top+=41.
-		if stores.is_empty(): copy(p+Vector2(0,top+11),"No cargo carried",22,SUB)
+		if stores.is_empty():
+			var empty_hold:="No other cargo" if not truck and yard.frames>0 else "No cargo carried"
+			copy(p+Vector2(0,top+11),empty_hold,22,SUB)
 		else:
 			var i:=0
 			for item in stores:

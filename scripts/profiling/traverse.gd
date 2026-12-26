@@ -79,6 +79,7 @@ func _next() -> void:
 	panel.stage="%02d/%02d"%[index+1,cases.size()]
 	panel.label=Scenario.CASES[stage.id][0]
 	panel.mode=stage.id
+	panel.visor=app.world.visor
 	panel.current="Warmup"
 	panel.fraction=0.
 	panel.show()

@@ -349,6 +349,8 @@
 
 ### Launch review
 
+* **Fixed in the benchmark.** At 960 × 540 the progress strip obscured the order card. It now uses the visor's scale and the lower edge of the measured card. The construction and flight strips retain dedicated positions. The column for the preset and percentage uses the rendered text width.
+
 * **Fixed in the capture camera.** The Tern jumped at 18 seconds and again during the late cutaway. The camera sampled the dispatch schedule at 4 Hz while the truck already moved between updates. Following the rendered chassis removes the periodic jump. The edit retains each captured Tern frame exactly once per shot. The [motion check](../tools/check_tern_motion.py) covers both Ignition cuts, the gameplay trailer and the showcase.
 
 * **Fixed.** In the High countdown capture the eyepiece stayed at the tower angle as the tracking camera tilted up. Part of the scope rim entered near frame 804 and covered the top of Harrier before the cut at frame 835. Both short films omit this range. The tracking change moves the Blender optic on its bearings, follows Harrier from the moving eyepiece and parks the telescope back on the launch pad. All 104 checks passed in a resumed campaign with drawing disabled and again on High. The [61 m frame](../captures/expedition/launch_tracking/high-015_climb.jpg) shows the nose clear of the rim.

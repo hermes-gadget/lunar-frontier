@@ -1,6 +1,7 @@
 extends SceneTree
 ## A cheap guard for the workload and reported metrics. Run the real
 ## packaged route separately to exercise presentation, device and file I/O.
+const Indicator:=preload("res://scripts/profiling/indicator.gd")
 const Record:=preload("res://scripts/profiling/flight_recorder.gd")
 const Scenario:=preload("res://scripts/profiling/scenarios.gd")
 const Archive:=preload("res://scripts/storage/archive.gd")
@@ -17,6 +18,14 @@ func check(ok:bool,task:String) -> void:
 
 
 func _initialize() -> void:
+	var indicator:=Indicator.new()
+	var card:=Rect2(29.,35.,545.,134.)
+	var right:=Rect2(1412.,43.,464.,98.)
+	check(indicator.anchor([card,right]).y>card.end.y,"Put benchmark below the order instead of covering it")
+	check(indicator.anchor([right]).y==indicator.margin,"Right-hand radio notice leaves room on the left")
+	indicator.mode="ignition"
+	check(indicator.anchor([]).y==89.,"Leave the launch time and call sign clear")
+	indicator.free()
 	var values:=PackedFloat64Array()
 	check(Record.distribution(values).is_empty(),"No GPU samples is not a zero duration")
 	values.append(12.25)
