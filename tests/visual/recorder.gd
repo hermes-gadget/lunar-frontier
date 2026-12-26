@@ -1,4 +1,4 @@
-extends "res://tests/visual/workshop.gd"
+extends "res://tests/visual/south_gate.gd"
 ## Resume an actual visit to one of the three surveyed regions. All motion,
 ## scanning, construction and cargo recovery go through normal player input.
 const Logbook:=preload("res://scripts/sim/polar_archive.gd")

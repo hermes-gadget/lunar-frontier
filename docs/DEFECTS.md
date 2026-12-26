@@ -166,3 +166,9 @@
 ## Six-tool campaign workshop
 
 * The return from the new cryoplant ran into a rock between the line and the yard. Routed the replay around the north side of the obstruction. The same route worked on Low with the boulder still in place. The operator used the power, supplies and navigation available on the saved campaign.
+
+
+## Returning to a mine
+
+* Far Spur was easy to reach on first discovery. Returning after setting up the auger introduced a sharp turn near the stop, with insufficient space for the steering lock. Fit a tangent arc to the last corner only when the full swept path clears the terrain and installations. Replayed from the same departure save and stopped 0.66 m from the destination. The advisory, survey, dispatch and map checks passed.
+* **Open** · Automated incoming stock can occupy an entire expanded Harbor during an expedition. Workshop 22 could receive none of eight ilmenite loads at mission time 16,415 s. Cargo stays aboard. Reproduced on the second return from Far Spur.

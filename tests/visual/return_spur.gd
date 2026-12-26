@@ -37,7 +37,7 @@ func leave_freight(item:String) -> void:
 		await tick(42)
 	check(not game.pilot.driving,"Dismount after hauling "+item)
 	if failed:return
-	print("Exit position ",game.actor.position," cargo ",y.truck," work ",y.jobs[shop].status)
+	print("Exit position ",game.actor.position," cargo ",y.truck," work ",y.jobs.get(shop,{}).get("status","idle"))
 	if game.actor.position.z< -36.:
 		await head_to(-3.,-38.)
 	else:
@@ -60,7 +60,7 @@ func leave_freight(item:String) -> void:
 		await tick(4)
 		check(y.truck.is_empty(),"Repeated deposit must not collect an unrelated pallet")
 	await tick(35)
-	print("Deposit ",game.terminal.message,"  ",y.truck,"  ",y.jobs[shop].raw)
+	print("Deposit ",game.terminal.message,"  ",y.truck,"  ",y.jobs.get(shop,{}).get("raw",{}))
 	capture("receive_"+item)
 	if not failed:await dismiss()
 	check(not y.truck.has(item) and rover.load_kg==0.,"Deposit all of the "+item)

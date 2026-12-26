@@ -269,6 +269,44 @@ func _extend() -> void:
 			break
 		cost-=_surface(_raw[index-1],_raw[index])
 	var b:=_raw[best]
+	if best==_raw.size()-2 and _round_stop(a,b,_raw[-1]):
+		_cursor=best+1
+		return
+	_record(a,b)
+	_cursor=best
+
+
+func _round_stop(a:Vector2,b:Vector2,c:Vector2) -> bool:
+	# A survey cell on the far side of the goal can leave less than a
+	# wheelbase for the final turn. Fit a tangent arc on both clear legs.
+	var incoming:=a.direction_to(b)
+	var outgoing:=b.direction_to(c)
+	var bend:=incoming.angle_to(outgoing)
+	if absf(bend)<deg_to_rad(60.) or absf(bend)>deg_to_rad(145.):return false
+	var approach:=minf(a.distance_to(b),b.distance_to(c))
+	var normal:=Vector2(-incoming.y,incoming.x)*signf(bend)
+	var slices:=ceili(absf(bend)/deg_to_rad(18.))
+	for radius:float in [11.,9.,7.5,6.2]:
+		var run:=radius*tan(absf(bend)*.5)
+		if run>approach-.65:continue
+		var entry:=b-incoming*run
+		var pivot:=entry+normal*radius
+		var line:=PackedVector2Array([a,entry])
+		for i in range(1,slices+1):
+			line.append(pivot+(entry-pivot).rotated(bend*float(i)/slices))
+		line.append(c)
+		var clear:=true
+		for i in line.size()-1:
+			if is_inf(_surface(line[i],line[i+1],true)):
+				clear=false
+				break
+		if not clear:continue
+		for i in line.size()-1:_record(line[i],line[i+1])
+		return true
+	return false
+
+
+func _record(a:Vector2,b:Vector2) -> void:
 	var n:=ceili(a.distance_to(b)/3.)
 	var bend:=0.
 	if nodes.size()>1:
@@ -286,7 +324,6 @@ func _extend() -> void:
 		path.append(v)
 	travel_time+=bend*4.
 	nodes.append(b)
-	_cursor=best
 
 
 func _pace_profile() -> void:

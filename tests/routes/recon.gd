@@ -82,6 +82,18 @@ func _run() -> void:
 	for dest:String in ["Cold Cut","Glass Flats","Far Spur","Switchback Pass","Departure Terrace"]:
 		trial(Vector2(10,27),dest)
 	trial(Vector2(-1164.886,-466.2292),"Far Spur")
+	# Returning after the mine is operating used to draw a 99° final
+	# turn across the stopping distance of a loaded six-wheel truck.
+	var pit:=[{"position":field.ground(Vector2(-1841.,1729.)),"size":Vector2(5.,5.)},
+		{"position":field.ground(Vector2(-1840.,1721.)),"size":Vector2(3.,2.)},
+		{"position":field.ground(Vector2(-1848.,1716.)),"size":Vector2(6.,4.)}]
+	trial(Vector2(-25.57922,41.59387),"Far Spur",pit)
+	for i in range(maxi(1,guide.nodes.size()-6),guide.nodes.size()-1):
+		var p:=guide.nodes[i]
+		var next:=p.direction_to(guide.nodes[i+1])
+		if p.distance_to(guide.destination)>16.:continue
+		check(absf(guide.nodes[i-1].direction_to(p).angle_to(next))<deg_to_rad(55.),"Gentle stopping arc")
+		check(not guide.clearance.hit(p,next),"Clear the pit power gear on approach")
 	trial(Vector2(-1856.562,1706.621),"Landing Bench")
 	trial(Vector2(45,-28),"Glass Flats")
 	trial(Vector2(45.54815,-31.20995),"Glass Flats")

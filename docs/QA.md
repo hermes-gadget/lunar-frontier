@@ -324,3 +324,10 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 * Reviewed Noor’s arrival on Low. Paid the workshop for a cryoloop and valves through 27 operations and 319 transfers. Walked from the rear of W03 through both collars. Took the 76 kg P09 kit at Harbor, deployed it next to electrolysis and completed the sixth conveyor. Passed the same 23 checks headless and on Low. The new order screen listed all six connected tools and the 54 remaining flight goods.
 * Started **Resupply the watch** at the same depot. The order used five operations and 61 transfers. Took a full set of 122 kg, entered Hearth, stored the supplies at Life support and lit the second tray. Passed 36 checks headless and on Low. [Work and pantry evidence](../captures/expedition/provisions).
 * Rejected incomplete transfers, overfill, distant pickups and repeated submissions. Tested a load split between operator and vehicle. Life support, yard accounting, the pressure lock and active jobs passed 64, 651, 753,307 and 2,351 checks respectively.
+
+
+## The second trip to Far Spur
+
+* Left Hearth after resupplying the watch. Drove to the working pit from the south, with a new curve around the installed equipment. The final stop was 0.66 m from the chart marker. The odometer read 23.502 km.
+* Found Plover using the scanner. Walked to the archive, read the field log and recovered the radioisotope spare and the alternative cladding process. The same visit passed 18 checks apiece on [Low and High](../captures/expedition/excursion).
+* Returned to the pit on foot, took eight ilmenite loads, boarded Kestrel and drove back to Landing Bench. Parked at the depot with 1,008 kg on board, 22.52 kWh in reserve and 26.575 km on the odometer. The first attempt to deposit the ore exposed a full workshop. Its 216 slots were occupied, 160 by incoming ore and ice. Both the cargo and stored stock remained intact.
