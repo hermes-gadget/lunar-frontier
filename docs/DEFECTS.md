@@ -232,3 +232,8 @@
 * The opening prompt showed only the three-frame unlock while Hearth requested twelve. Both stages now appear together and the player can choose either wait target. One replay read the old Stop row between the physics update and the next menu draw. It now verifies the refreshed clock controls on that next frame.
 * Tab used to advance pages in the field desk. It now closes it, as does View. Page controls remain available on Q/E and the shoulders. The relay instructions distinguish changing view during construction from toggling the visor.
 * The Linux display harness parsed a bare M as a malformed mouse vector. Mouse motion now needs a colon and the M key reaches the game.
+
+### Light at the edge of the bench
+
+* **Fixed at close range.** Distant terrain tiles had disabled shadow casting. The grid could be producing zero solar power while sunlight fell on the array. Re-enabled those casters and corrected the shallow depth used by soft shadows on Ultra.
+* **Open.** From above the camp, buildings beyond the last directional cascade can appear lit while the ground around them is in shadow. Especially visible on Low at 80 m.

@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D relief : filter_linear, repeat_disable;
 uniform bool traffic = false;
+uniform float cascade_range = 0.;
 uniform sampler2D sole_map : filter_linear, repeat_disable;
 uniform sampler2D lane_map : filter_linear, repeat_disable;
 uniform vec4 sole_rect;
@@ -65,12 +66,14 @@ void vertex() {
 	ground_pos = vec3(xz.x, level, xz.y);
 	// Coarse terrain occlusion continues beyond the directional shadow cascades.
 	float shadow = 0.0;
-	float t = 138.0;
-	for (int i = 0; i < 20; i++) {
-		vec2 coord = xz + t * sun_vector.xz;
-		float dh = elevation(coord) - level - sun_vector.y * t;
-		shadow = max(shadow, smoothstep(-0.0035, 0.004, dh / t));
-		t *= 1.21;
+	if (!IN_SHADOW_PASS) {
+		float t = 138.0;
+		for (int i = 0; i < 20; i++) {
+			vec2 coord = xz + t * sun_vector.xz;
+			float dh = elevation(coord) - level - sun_vector.y * t;
+			shadow = max(shadow, smoothstep(-0.0035, 0.004, dh / t));
+			t *= 1.21;
+		}
 	}
 	horizon = shadow;
 }
@@ -159,7 +162,10 @@ void fragment() {
 	// Footprints change local albedo, not emissive brightness. At night a
 	// headlamp illuminates the same disturbed grains as the moving Sun.
 	soil *= 1.0-.38*track.r-.09*track.b+.36*track.g;
-	ALBEDO = soil * mix(1.0, .17, horizon) * packing;
+	// Preserve ambient light and the hue of headlamps on nearby
+	// terrain. Only blend in coarse occlusion as cascades fade out.
+	float distant = cascade_range>0. ? smoothstep(cascade_range*.79,cascade_range,range_m) : 1.;
+	ALBEDO = soil * mix(1.0, .17, horizon*distant) * packing;
 	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21 - crystal*.29 - flash*.31 - track.b*.08, .24, 1.0);
 	SPECULAR = .14+.29*crystal;
 	METALLIC = iron*flank*.19;

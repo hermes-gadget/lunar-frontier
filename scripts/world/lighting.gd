@@ -62,17 +62,22 @@ func setup(ground_material: ShaderMaterial, quality := 2) -> void:
 	sun.directional_shadow_split_2 = .149
 	sun.directional_shadow_split_3 = .405
 	sun.directional_shadow_blend_splits = true
-	sun.directional_shadow_pancake_size = 128
 	add_child(sun)
 	set_quality(quality)
 	set_phase(0)
 
 
-func set_quality(level: int) -> void:
+func set_quality(level: int, cast_sun:=true) -> void:
 	contacts.enabled = level>=2 and not compatibility
 	sun.directional_shadow_max_distance = [80.,133.,220.,300.][clampi(level,0,3)]
+	sun.shadow_enabled=cast_sun
+	surface.set_shader_parameter("cascade_range",sun.directional_shadow_max_distance if cast_sun else 0.)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.light_angular_distance = .53 if level >= 3 and not compatibility else .0
+	var penumbra:=level>=3 and not compatibility
+	# PCSS needs the original depths of mountain blockers. Flattening
+	# them at the 128 m plane can leave a sunlit patch inside a crater.
+	sun.directional_shadow_pancake_size=4096. if penumbra else 128.
+	sun.light_angular_distance = .53 if penumbra else .0
 	env.glow_enabled = level >= 1
 	env.ssao_enabled = level >= 1
 	env.ssil_enabled = level >= 3 and not compatibility

@@ -117,8 +117,9 @@ func _pick(x: int, z: int, side: int, keep: Dictionary) -> void:
 	chunk.custom_aabb = AABB(Vector3(0,low-extra,0), Vector3(1,high-low+2*extra,1))
 	chunk.position = Vector3(x,0,z)
 	chunk.scale = Vector3(size,1,size)
-	if side>256:
-		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A large tile can shade a nearby instrument from more than a
+	# kilometre away. Let the directional frustum cull the casters.
+	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(chunk)
 	_chunks[key] = chunk
 
