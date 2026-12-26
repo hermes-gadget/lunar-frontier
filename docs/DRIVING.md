@@ -1,5 +1,7 @@
 # Driving the Kestrel S6
 
+Board on the driver's left. If you see the [service panel](../captures/expedition/boarding/low-001_service.jpg), walk around the nose and face the [orange-edged steps](../captures/expedition/boarding/low-002_steps.jpg) between the wheels. Use the interaction shown on the visor to [take the seat](../captures/expedition/boarding/low-003_aboard.jpg). Deliver the first three locally pressed frames at Hearth to release the transport lock.
+
 The rover uses a Jolt rigid body. Each wheel samples five points on its tread against layer 1. The contact at the highest effective elevation supplies a terrain normal and a lever arm about the loaded centre of mass. Precharged struts extend into hollows and build pressure against progressive bump stops. Motor torque, brake demand and lateral correction share each wheel's grip. Angular momentum, gravity and collisions move the chassis during jumps.
 
 ## Integration

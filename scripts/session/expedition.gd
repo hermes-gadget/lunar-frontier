@@ -692,6 +692,7 @@ func _feedback(dt: float) -> void:
 	elif visor.offer.is_empty() and camp.cabin and camp.zone!="airlock":
 		visor.offer="Open "+Catalog.noun(yard.units[camp.cabin].kind).to_lower()+" console"
 	if visor.offer.is_empty() and not pilot.driving: visor.offer=pilot.offer()
+	visor.show_steps=visor.offer.is_empty() and pilot.facing_service_panel()
 	visor.active_key = "use"
 	visor.nav = arrival.visited
 	visor.show_meters = arrival.hatch>.7

@@ -237,3 +237,8 @@
 
 * **Fixed at close range.** Distant terrain tiles had disabled shadow casting. The grid could be producing zero solar power while sunlight fell on the array. Re-enabled those casters and corrected the shallow depth used by soft shadows on Ultra.
 * **Open.** From above the camp, buildings beyond the last directional cascade can appear lit while the ground around them is in shadow. Especially visible on Low at 80 m.
+
+
+### Kestrel entry
+
+* **Fixed.** The right service panel looked enough like a door for an independent player to get stuck looking for an interaction. The visor now points to the steps when the player looks at that panel. Only the driver's side has a boarding prompt.

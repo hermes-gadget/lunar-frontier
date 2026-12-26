@@ -91,6 +91,17 @@ func offer() -> String:
 	return ""
 
 
+func facing_service_panel() -> bool:
+	if driving or rover.basis.y.y<.49:return false
+	var p:=rover.to_local(actor.position)
+	var entry:=rover.art.entry.position
+	# The service panel is opposite the gull-wing on the starboard side.
+	if p.x<.9 or p.x>4.8 or absf(p.z-entry.z)>2.4 or absf(p.y-entry.y)>1.8:return false
+	var gaze:=actor.eye_transform()
+	var door:=rover.to_global(Vector3(.64,1.55,entry.z))
+	return (-gaze.basis.z).dot(gaze.origin.direction_to(door))>.42
+
+
 func toggle_seat() -> void:
 	if driving:
 		if rover.basis.y.y<.49:

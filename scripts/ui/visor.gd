@@ -6,6 +6,7 @@ var controls: InputDeck
 var field: Node3D
 var guidance := {}
 var offer := ""
+var show_steps:=false
 var active_key := "use"
 var status := ""
 var hint := ""
@@ -338,7 +339,15 @@ func _center() -> void:
 		draw_rect(badge,SHADE)
 		draw_rect(Rect2(badge.position,Vector2(4,48)),color_ok)
 		copy(badge.position+Vector2(18,24),duty,22,PAPER,strong)
-	if offer.is_empty(): return
+	if offer.is_empty():
+		if show_steps:
+			var steps:="Kestrel    /    Boarding steps on the other side"
+			var width:=measure(steps,23,strong)+44.
+			var place:=Rect2(center.x-width*.5,center.y+107.,width,57.)
+			draw_rect(place,SHADE)
+			draw_rect(Rect2(place.position,Vector2(4.,57.)),color_warn)
+			copy(place.get_center(),steps,23,PAPER,strong,.5)
+		return
 	var cap := controls.hint(active_key)
 	var text_size := 24
 	var w := measure(offer,text_size,strong)+tag_width(cap)+51.
