@@ -22,13 +22,14 @@ void fragment() {
 	float hidden = smoothstep(.06,.34,surface.z/max(surface.w,0.00001)-VERTEX.z);
 	float y = world.y-elevation;
 	float n = clamp(y/height,0.0,1.0);
-	float edge = pow(1.0-max(dot(normalize(NORMAL),VIEW),0.0),2.6);
+	float edge = pow(1.0-clamp(dot(normalize(NORMAL),VIEW),0.0,1.0),1.65);
 	float alias = clamp(fwidth(y)*8.0,0.0,1.0);
 	float grid = (1.0-smoothstep(.02,.12,abs(fract(y*3.0+.5)-.5)))*(1.0-alias);
 	float scan = max(0.0,1.0-abs(n-fract(TIME*.24)*1.28+.14)*22.0);
 	float shade = dot(normalize(NORMAL),normalize(vec3(-.61,.64,.36)))*.5+.5;
-	ALBEDO = signal_color.rgb*(.19+.46*shade+.41*edge+.19*grid+.55*scan);
-	float front = clamp(.16+.44*edge+.1*grid+.14*scan,.16,.78);
+	// Dark fill under lit ribs remains legible against a sunlit rim.
+	ALBEDO = signal_color.rgb*(.085+.38*shade+.86*edge+.36*grid+.56*scan);
+	float front = clamp(.265+.53*edge+.14*grid+.16*scan,.265,.92);
 	float beyond = .021+.18*edge+.17*grid;
 	ALPHA = mix(front,beyond,hidden);
 }

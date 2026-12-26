@@ -265,8 +265,19 @@ func _cargo() -> void:
 	if crowded and unit.kind in ["depot","dispatch"] and unit.level<3 and (yard.phase>=2 or yard.sandbox):
 		entry("boost","Expand storage to %d"%[info.capacity*(unit.level+1)],"%d frames"%(unit.level+1),OKAY,
 			"Expand the pallet racks at the depot. Existing cargo and workshop reservations stay in place.")
+	var space:float=(Yard.TRUCK_LIMIT if truck else Yard.PACK_LIMIT)-Line.mass(yard.truck if truck else yard.pack)
 	for item: String in unit.stock:
-		entry("take:"+item,"Take   ·   "+Catalog.noun(item),"%d in stock"%unit.stock[item],OKAY)
+		var n:int=unit.stock[item]
+		var kg:float=Catalog.CARGO[item].kg
+		var can:int=n if item=="frame" and not truck else mini(n,floori(space/kg))
+		var partial:bool=can<mini(n,PILE[count])
+		var value:="%d in stock"%n
+		var note:="%.0f kg per load. %.0f kg free."%[kg,space]
+		if item=="frame" and not truck:note="Collect into your portable frame kit. Takes no freight space."
+		if partial:
+			value=("%d of %d fit"%[can,n]) if can else ("%.0f kg short"%(kg-space))
+			note+=" Leave excess stock here or make room first."
+		entry("take:"+item,"Take   ·   "+Catalog.noun(item),value,WARN if partial else OKAY,note)
 	if rows.is_empty():
 		empty="No stock to transfer. This station will list eligible items from your pack or the parked rover."
 		if not cache and unit.kind=="digger":empty="Miner output empty. New loads will appear here as the cutter runs."

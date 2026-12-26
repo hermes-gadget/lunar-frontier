@@ -128,3 +128,9 @@
 ### After departure
 
 * The desk could retain an old objective after the flight flag changed. Invalidated the cached order text when entering free play. Postflight fixtures pass. The handoff from the live launch remains under construction.
+
+
+### Glass Flats
+
+* Stacked site hints concealed the nearest mining target at the edge of the screen. Construction now indicates the nearest seam. The region map retains every destination.
+* The cargo row implied that all ten loads of ilmenite would fit in Kestrel. It now previews the transferable quantity and the exact shortfall for the next load.

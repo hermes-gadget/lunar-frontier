@@ -219,19 +219,21 @@ func _rover_guide() -> void:
 	# windscreen marks, stopping at the first patch of obscuring relief.
 	var track:PackedVector3Array=trip.guide.path
 	var showing:=0
-	for i in range(trip.progress+4,mini(track.size()-1,trip.progress+31)):
-		if i%7!=0:continue
-		var at:=track[i]+Vector3.UP*.67
+	for i in range(trip.progress+3,mini(track.size()-1,trip.progress+28)):
+		if i%5!=0:continue
+		var at:=track[i]+Vector3.UP*.93
 		if camera.is_position_behind(at):continue
 		if field.field.covers_ray(camera.position,at,3.):break
 		var mark:=camera.unproject_position(at)/units
 		if not Rect2(65.,p.y+97.,span.x-130.,span.y-p.y-284.).has_point(mark):continue
 		var heading_to:=Vector2.UP
-		var tangent:=camera.unproject_position(track[i+1]+Vector3.UP*.67)/units-mark
+		var tangent:=camera.unproject_position(track[i+1]+Vector3.UP*.93)/units-mark
 		if tangent.length()>1.:heading_to=Vector2.UP.lerp(tangent.normalized(),.38).normalized()
-		var r:=clampf(16.-camera.position.distance_to(at)*.11,6.,14.)
-		chevron(mark,heading_to,r,Color(INK,.78),5.)
-		chevron(mark,heading_to,r,Color(OKAY,1.-.14*showing),2.8)
+		var r:=clampf(19.-camera.position.distance_to(at)*.14,7.,16.)
+		var bend:bool=trip.turn_distance>0. and absf(trip.guide.metres[i]-trip.guide.metres[trip.progress]-trip.turn_distance)<7.8
+		if bend:heading_to=Vector2.RIGHT*signf(trip.turn)
+		chevron(mark,heading_to,r,Color(INK,.95),7.5)
+		chevron(mark,heading_to,r,Color(color_warn if bend else OKAY,1.-.11*showing),3.9)
 		showing+=1
 		if showing>=4:break
 

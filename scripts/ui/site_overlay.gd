@@ -177,9 +177,13 @@ func _overlay() -> void:
 			var p: Vector3=yard.units[tool.nearest].position
 			_segment(p+Vector3.UP*1.48,tool.plan.position+Vector3.UP*1.48,OKAY)
 			_label(p+Vector3.UP*2.05,"Link  "+tool.tag(tool.nearest),OKAY)
-		for site in tool.site_hints:
-			if field.actor.position.distance_to(site.position)>4.:
-				var d: float=field.actor.position.distance_to(site.position)
+		# The atlas lists all remote sources. At the work site, put a single
+		# bearing on the nearest valid seam or collar. Several sites behind
+		# the camera would otherwise collapse onto the same edge chevron.
+		var site:=nearest_site(tool.site_hints,field.actor.position)
+		if not site.is_empty():
+			var d:float=field.actor.position.distance_to(site.position)
+			if d>4. and (tool.mode!="solar" or d<350.):
 				field_marker(site.position,site.name+"   "+distance_text(d),WARN)
 	if tool.link_path.size()>1:
 		_arrows(tool.link_path,(OKAY if tool.valid else (ERROR if tool.target>0 and tool.target!=tool.selected else WARN)),true)
@@ -209,6 +213,17 @@ func _overlay() -> void:
 				_label(site+Vector3.UP*3.,Catalog.noun(item),Catalog.CARGO[item].tone)
 		for c: Dictionary in yard.caches.values():
 			_label(c.position+Vector3.UP*1.62,"Returned stock",OKAY)
+
+
+static func nearest_site(sites:Array,feet:Vector3) -> Dictionary:
+	var hint:Dictionary={}
+	var best:=INF
+	for option:Dictionary in sites:
+		var distance:=feet.distance_squared_to(option.position)
+		if distance<best:
+			best=distance
+			hint=option
+	return hint
 
 
 func field_marker(at: Vector3, title: String, tint: Color) -> void:

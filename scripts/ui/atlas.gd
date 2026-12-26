@@ -505,13 +505,30 @@ func _rover_line() -> void:
 	var spacing:=floori(13./maxf(.005,area_scale*2.6))
 	var stride:=clampi(spacing,1,6)
 	var cursor:=chart.progress
-	var next_arrow:=31.
+	var trace:=PackedVector2Array()
+	var prev:=first
 	while cursor<trail.size()-1:
 		cursor=mini(cursor+stride,trail.size()-1)
-		var last:=_point(flat(trail[cursor]))
+		var next:=_point(flat(trail[cursor]))
+		trace.append(next)
+		_connect(prev,next,Color("090e13"),7.)
+		prev=next
+	var next_arrow:=31.
+	var stripe:=0.
+	for last:Vector2 in trace:
 		var d:=first.distance_to(last)
-		_connect(first,last,INK,5.5)
-		_connect(first,last,COPPER,2.6)
+		_connect(first,last,Color("ff993c"),3.6)
+		if d<.01:continue
+		# Carry the stripe phase between terrain samples. This keeps the
+		# route visible over both rust-red slopes and deep shadows.
+		var pos:=0.
+		while pos<d:
+			var end:=minf(d,pos+19.-stripe)
+			if stripe<7.:
+				_connect(first.lerp(last,pos/d),first.lerp(last,minf(end,pos+7.-stripe)/d),Color("fff3c9"),1.65)
+			stripe=fposmod(stripe+end-pos,19.)
+			if stripe>18.999:stripe=0.
+			pos=end
 		if next_arrow<d:
 			var sign_at:=first.lerp(last,next_arrow/d)
 			if grid.grow(-16.).has_point(sign_at):

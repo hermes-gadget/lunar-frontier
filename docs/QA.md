@@ -267,3 +267,10 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 * Tested an isolated postflight fixture in the main scene. Ran 3,068 monitor checks, 72 checks against the working yard and 32 through the field desk. Seven local captures in `captures/expedition/postflight` include controller activation, pause, resume, two receivers 2,491 m apart, the 25.15 → 27.47 kW redistribution, F5 and F9. This fixture supplies the completed departure. A full campaign must still confirm the transition.
 * Replayed a 918 m two-way run with hardware and returned minerals. Upgraded A04 loading took 6 s. Verified equal tray progress at 4.50 and 3.90 kW and a second pair of optics at 25.33 and 28 kW with matching predictions. Rechecked 5,544 downlink, 53 provisions, 5,331 route, 669 habitat, 490 truck and 30 interrupted session assertions against the integration.
 * `python3 -B tests/commissions/check.py --panel` covers the isolated instrument with mouse and navigation inputs down to 800 × 600.
+
+
+### East and west pits
+
+* At Far Spur the installed M01 called for service during collection. Reversed the screen and filled the hold. Tested stock previews with ten 126 kg loads, took eight and deliberately attempted a ninth. The terminal displayed a 34 kg shortage and retained both spare pallets. Passed 40 checks in the session at High.
+* Used a 1,280 × 720 Low replay of **Glass Flats** to identify stacked bearings from distant seams on the edge of the screen. Replaced these with the nearest working face and checked the new placement preview. Plot and grade overlays also ran at Low. At High and Low the field engineer built a miner in terrain shadow with a reserve bank, connected Kestrel's inverter and loaded 13 pallets of sand. The earlier 10-pallet limit was the size of the miner hopper. Filling the final three required a second transfer.
+* Local captures in `captures/expedition/pits` cover the live weight display, visor, map, placement preview, rover and terminal. The reported energy remaining and the rover cargo are from a paying campaign.

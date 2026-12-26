@@ -55,8 +55,15 @@ func open_pit() -> void:
 	await tick(36)
 	capture("first_cut")
 	if failed:return
-	for i in 6:
-		if u.stock.get("ilmenite",0)>=9:break
+	for i in 9:
+		if y.condition.target==pit:
+			if not await inspect_near(pit):return
+			if not await on_row("maintain"):return
+			await tick(12)
+			check(not u.fault and not y.condition.target,"Clean the active cutter at the mine")
+			capture("screen")
+			await dismiss()
+		if u.stock.get("ilmenite",0)>=10:break
 		await skip(60)
 		print("Pit ",u.stock,"  ",u.powered,"  ",u.duty,"  ",game.provisions.status(),"  ",game.shift.reason)
 		if failed:return
@@ -73,7 +80,13 @@ func open_pit() -> void:
 	check(y.truck.get("ilmenite",0)==8 and rover.load_kg==1008.,"Fill the deck by mass")
 	if failed:return
 	check(u.stock.has("ilmenite"),"Surplus retained")
+	var panel=game.terminal
+	check(panel.rows[panel.selected].value.contains("kg short"),"Shortfall visible")
 	capture("weight")
+	pad(JOY_BUTTON_A)
+	await tick(12)
+	check(y.truck.ilmenite==8 and u.stock.has("ilmenite"),"Ninth load rejected")
+	capture("over_weight")
 	await dismiss()
 	await face(rover.position+Vector3.UP*1.9)
 	await tick(31)
