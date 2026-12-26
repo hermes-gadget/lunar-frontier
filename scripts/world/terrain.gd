@@ -5,6 +5,7 @@ extends Node3D
 
 const Region = preload("res://scripts/world/region.gd")
 const MATERIAL := preload("res://shaders/regolith.gdshader")
+const BRECCIA := preload("res://assets/terrain/breccia.png")
 const GRAIN := preload("res://assets/terrain/fines.png")
 const BANDS := preload("res://assets/terrain/ejecta.png")
 const CELL := 128
@@ -44,6 +45,7 @@ func setup(field: Region, quality := 2, underfoot := false) -> void:
 	region.set_meta(&"regolith_surface",weakref(self))
 	material.set_shader_parameter("relief", region.texture())
 	material.set_shader_parameter("grain", GRAIN)
+	material.set_shader_parameter("breccia", BRECCIA)
 	material.set_shader_parameter("deposit", BANDS)
 	var labels:Dictionary={"frozen":"Cold Cut","glassy":"Glass Flats","basalt":"Switchback Pass","titanium":"Far Spur","silts":"Kiln Quarry"}
 	for key:String in labels:

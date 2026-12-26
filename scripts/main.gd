@@ -14,6 +14,7 @@ const MATERIALS := [
 	"res://assets/terrain/clasts.glb",
 	"res://assets/terrain/fines.png",
 	"res://assets/terrain/ejecta.png",
+	"res://assets/terrain/breccia.png",
 	"res://assets/terrain/home.png",
 	"res://assets/lander/shearwater_07.glb",
 	"res://assets/hands/echo.glb",

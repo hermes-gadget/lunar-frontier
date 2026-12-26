@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -39,36 +40,36 @@ def exercise(temp, args):
         target.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(ROOT / name, target)
 
-    def scripts(group, names):
-        for stem in names.split():
-            copy("scripts/" + group + "/" + stem + ".gd")
+    # Build the minimal copy from the scripts that actually run. An old
+    # hand-maintained list silently fell behind new rover and route imports.
+    def dependencies(entry):
+        if (project / entry).exists():
+            return
+        copy(entry)
+        for name in re.findall(r'res://([\w./-]+\.(?:gd|gdshaderinc|gdshader|ttf|png|json))["\']',
+                               (ROOT / entry).read_text()):
+            if name.endswith((".gd", ".gdshaderinc", ".gdshader")):
+                dependencies(name)
+            elif not (project / name).exists():
+                copy(name)
 
-    scripts("sim", "catalog process_book foundation crossing guideway")
-    scripts("routes", "alignment clearance profile road survey tracks traffic")
-    scripts("world", "region")
-    scripts("vehicles", "hauler_art")
     for i in range(4):
         copy("assets/terrain/polar_%d.lfh" % i)
-    copy("tests/overpass/geometry.gd")
+    for path in (ROOT / "assets/relics").glob("*.json"):
+        copy(path.relative_to(ROOT))
+    (project / "tests/overpass").mkdir(parents=True)
     (project / "tests/overpass/arc.json").write_text(json.dumps(list(survey())))
+    dependencies("tests/overpass/geometry.gd")
     if args.drive or args.plates:
-        copy("scripts/structures/overpass.gd")
-        scripts("world", "terrain")
-        scripts("structures", "solid sled freight footing")
-        scripts("vehicles", "kestrel kestrel_art ridge_assist")
-        for name in ("shaders/regolith.gdshader", "assets/terrain/fines.png",
-                     "assets/terrain/ejecta.png", "assets/overpass/overpass.json",
-                     "assets/footings/contacts.json", "assets/identity/transit.ttf"):
-            copy(name)
         for name in ("industry/sled", "industry/ore", "industry/ice", "industry/cassette"):
             for suffix in (".glb", "_far.glb"):
                 copy("assets/" + name + suffix)
-        for name in ("overpass/overpass", "rover/kestrel_s6"):
+        for name in ("overpass/overpass", "rover/kestrel_s6", "weighbridge/gauge"):
             copy("assets/" + name + ".glb")
     if args.drive:
-        copy("tests/overpass/drive.gd")
+        dependencies("tests/overpass/drive.gd")
     if args.plates:
-        copy("tests/overpass/plates.gd")
+        dependencies("tests/overpass/plates.gd")
         copy("assets/hauler/tern_h8.glb")
     (project / "project.godot").write_text(
         'config_version=5\n[application]\nconfig/name="Sled crossing"\n'

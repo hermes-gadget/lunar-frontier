@@ -235,13 +235,17 @@ func _protected(p: Vector2, size: float) -> bool:
 	return false
 
 
-func _pose(p: Vector2, size: float, variant: int, rng: RandomNumberGenerator) -> Array:
+func _pose(p: Vector2, size: float, variant: int, rng: RandomNumberGenerator, loose := false) -> Array:
 	var tilt := Basis(Vector3.UP,rng.randf_range(-PI,PI)) * Basis(Vector3.FORWARD,rng.randf_range(-.32,.32))
-	var orientation := Basis(Quaternion(Vector3.UP,field.up(p.x,p.y,maxf(1.,size*.36)))) * tilt
+	var normal := field.up(p.x,p.y,maxf(1.,size*.36))
+	var orientation := Basis(Quaternion(Vector3.UP,normal)) * tilt
 	var origin := field.ground(p)
 	var high: float = meshes[variant*GROUP].get_aabb().size.y
 	origin.y += size * high * rng.randf_range(-.09,.18)
 	var luma: float = ALBEDOS[variant]*rng.randf_range(.73,1.1)
+	# Loose gravel collects below the headwall. Finish all random draws
+	# so the remaining chips and embedded boulders stay where they were.
+	if loose and normal.y < .73:return []
 	return [Transform3D(orientation.scaled(Vector3.ONE*size),origin),variant,Color(luma*1.015,luma,luma*.98)]
 
 
@@ -264,8 +268,8 @@ func _loose_gravel(center: Vector2, records: Dictionary) -> void:
 				var size := rng.randf()
 				size = .024 + .324 * pow(size,5.)
 				var id := rng.randi_range(0,11)
-				var record := _pose(pt,size,id,rng)
-				if size < b*.0026:
+				var record := _pose(pt,size,id,rng,true)
+				if size < b*.0026 or record.is_empty():
 					continue
 				var detail := 1 if b < 15. and size>.12 and _quality>0 else 0
 				var mesh_index := id*GROUP+detail

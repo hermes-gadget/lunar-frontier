@@ -6,7 +6,7 @@
 | V01 | Native Windows execution unavailable here | Test the Windows export on Windows |
 | V02 | No physical game controller attached | Synthetic settings and archive navigation checked. Repeat on a physical gamepad |
 | V03 | Local Vulkan is software rendered | Run the [native benchmarks](BENCHMARK.md) on Fedora RTX 4060 Ti and on Windows |
-| A01 | Near-ground banding and ridge grid corrected. Steep crater walls show stretched detail | Inspect steep walls from the cockpit |
+| A01 | Corrected banding, ridge grid and stretched rock on steep crater walls. Added a separate exposed rock layer | Inspect fine crack stability at speed on hardware |
 | A02 | Revised Kestrel number and pressure glass passed the original glare angle, a ±12° sweep and cockpit replay | Recheck in motion under hardware TAA |
 | A03 | Main Kestrel service and boarding marks are legible on Low. Secondary barcodes still break up at distance | Preserve redundant visor prompts |
 | T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |

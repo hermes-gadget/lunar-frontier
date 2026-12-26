@@ -98,6 +98,24 @@ func wall(location:Vector2,phase:float,label:String) -> void:
 	capture(label+"_wide")
 
 
+func landscapes() -> void:
+	valley.lighting.set_phase(.038)
+	await observe(Vector3(44.,17.26,65.),Vector3(10.,6.76,-21.),44.)
+	capture("landing")
+	var bed:=field.site("Cold Cut")
+	valley.lighting.set_phase(.84)
+	await observe(bed+Vector3(45.,91.,62.),bed+Vector3(10,40.,-181.),51.)
+	capture("basin")
+	var rim:=field.site("Switchback Pass")
+	valley.lighting.set_phase(.68)
+	await observe(rim+Vector3(64.,29.,-86.),rim+Vector3(-118.,66.,-245.),61.)
+	capture("climb")
+	var east:=field.site("Glass Flats")
+	valley.lighting.set_phase(.13)
+	await observe(east+Vector3(-67.,66.,45.),east+Vector3(-218.,31.,84.),54.)
+	capture("walls")
+
+
 func _run() -> void:
 	for option in OS.get_cmdline_user_args():
 		if option.begins_with("--frames="):
@@ -121,9 +139,16 @@ func _run() -> void:
 	eye.near=.04
 	eye.far=8200.
 	eye.current=true
+	var rock:Texture2D=valley.terrain.material.get_shader_parameter("breccia")
+	if not rock or rock.get_size()!=Vector2(2048,2048):fail("Missing scarp texture")
+	if captures and rock:
+		var packed:=rock.get_image()
+		if not packed or not packed.has_mipmaps() or packed.detect_alpha()!=Image.ALPHA_BLEND:
+			fail("Scarp texture lost its mip chain or cavities")
 	await grazed()
 	await wall(Vector2(-1563,1556),.607,"spur")
 	await wall(Vector2(-676,-937),.87,"cut")
 	await wall(Vector2(1035,-1229),.12,"glass")
+	await landscapes()
 	print("Surface shadows and scarps. Errors ",failed)
 	quit(int(failed>0))

@@ -9,6 +9,7 @@ uniform vec4 sole_rect;
 uniform vec4 lane_rect;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D deposit : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D breccia : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float micro = 1.0;
 uniform float terrain_bias = .0014;
 uniform float albedo_level = 0.205;
@@ -87,6 +88,72 @@ vec3 impression(vec2 xz,inout vec3 n,float dist) {
 	return mix(trail,mark,detail);
 }
 
+// Three neighbours in a triangular lattice. They use the same world
+// derivatives so the UV offsets cannot create mip seams between cells.
+vec2 boulder_phase(vec2 id) {
+	vec3 k=fract(vec3(id.x,id.y,id.x+id.y)*vec3(.14927,.08631,.13337));
+	k+=dot(k,k.zyx+23.51);
+	return fract((k.xx+k.yz)*k.zy);
+}
+
+vec4 weathered(vec2 uv,vec2 du,vec2 dv) {
+	vec2 p = vec2(uv.x-.577350269*uv.y,1.15470054*uv.y)*1.39;
+	vec2 f = fract(p);
+	vec2 cell = floor(p);
+	float twist = 1.;
+	if (f.x+f.y>1.) {
+		cell += 1.;
+		twist = -1.;
+		f = 1.-f;
+	}
+	vec3 w = vec3(1.-f.x-f.y,f);
+	w = w*w*w;
+	w /= dot(w,vec3(1.));
+	vec2 axis=vec2(twist,0.);
+	vec4 a=textureGrad(breccia,uv+boulder_phase(cell),du,dv);
+	vec4 b=textureGrad(breccia,uv+boulder_phase(cell+axis),du,dv);
+	vec4 c=textureGrad(breccia,uv+boulder_phase(cell+axis.yx),du,dv);
+	return w.x*a + w.y*b + w.z*c;
+}
+
+// Slope exposure replaces the overhead soil projection on fresh breaks.
+// X-facing and Z-facing relief keep a constant texel pitch up the wall.
+// Blend in world space and remove the component along the host normal.
+vec4 scarp(vec3 p,vec3 base,vec3 mantle,vec3 mottling,inout vec3 n, float range_m) {
+	float grade = 1.0 - base.y * base.y;
+	float broken = grade + (mantle.r-.48)*.21 + (mottling.y - .42) * .23 + (mottling.b - .5) * .11;
+	float coverage = smoothstep(.175,.57,broken);
+	vec3 q = p + (mottling - .5) * .028 + (mantle.bgr - .5) * .27;
+	vec3 dx = dFdx(q);
+	vec3 dy = dFdy(q);
+	if (coverage < .001) return vec4(0.);
+	vec2 axis = base.xz * base.xz;
+	axis *= axis;
+	float x = smoothstep(.03,.97,axis.x / max(.00001,axis.x+axis.y));
+	// Two areas of the same impact breccia intersect at different scales.
+	// The broad breaks extend across several tens of metres.
+	vec3 large = q * .025 + vec3(.32,.61,.57);
+	vec4 band_z = x>=1. ? vec4(.5) : weathered(large.xy,dx.xy*.025,dy.xy*.025);
+	vec4 band_x = x<=0. ? vec4(.5) : weathered(large.zy,dx.zy*.025,dy.zy*.025);
+	vec4 wide = mix(band_z,band_x,x);
+	vec4 face_z = x>=1. ? vec4(.5) : weathered(q.xy*.1,dx.xy*.1,dy.xy*.1);
+	vec4 face_x = x<=0. ? vec4(.5) : weathered(q.zy*.1,dx.zy*.1,dy.zy*.1);
+	vec4 face = mix(face_z,face_x,x);
+	// Narrow runs of loose fines soften the smaller fractures. A dust
+	// veil follows the fall line and fades on the steepest ledges.
+	float drape = smoothstep(.435,.595,mottling.g*.62 + wide.b*.26 + face.b*.12);
+	drape *= mix(.87,.36,smoothstep(.45,.94,grade));
+	vec2 a = (face_z.rg-.5) * 1.52 + (band_z.rg-.5) * .82;
+	vec2 b = (face_x.rg-.5) * 1.52 + (band_x.rg-.5) * .82;
+	vec3 facets = mix(vec3(a,0.),vec3(0.,b.yx),x);
+	facets -= base*dot(facets,base);
+	n += facets * coverage * (1.-drape*.55) * mix(1.,.44,smoothstep(28.,260.,range_m));
+	float reflectance = max(.25,1. + (face.b-.512)*1.57 + (wide.b-.51)*1.42);
+	reflectance *= mix(.16,1.,wide.a*mix(face.a,1.,drape));
+	vec3 rock = mix(vec3(.22,.225,.245),vec3(.68,.67,.656),smoothstep(.17,.78,mantle.r*.75+wide.b*.25));
+	return vec4(rock * reflectance,coverage);
+}
+
 void fragment() {
 	vec2 xz = ground_pos.xz;
 	vec3 marbling = texture(deposit, xz / 372.0).rgb;
@@ -114,14 +181,16 @@ void fragment() {
 		packing = UV2.x;
 		micro_n *= clamp(packing + .15, .52, 1.0);
 	}
+	vec4 cliff = scarp(ground_pos,n,marbling,clay,n,range_m);
 	vec3 track = vec3(0.);
 	if (traffic && UV2.y < 1.5) track = impression(xz,n,range_m);
-	n.xz += micro_n * micro*(1.-.48*track.b);
+	n.xz += micro_n * micro*(1.-.48*track.b)*(1.-.58*cliff.a);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float dust = (mix(fines.b,silt.b,streak) - .505) * .86 + (pumice.b - .51) * .62;
 	float minerals = dot(marbling - 0.5, vec3(.46,.21,-.07)) + (clay.r - 0.5) * .21;
 	vec3 soil = mix(vec3(.83,.816,.81),vec3(1.10,1.04,.97),slope);
 	soil *= albedo_level * max(.20,1.0 + dust + minerals);
+	soil = mix(soil,cliff.rgb * albedo_level * max(.43,1.+minerals*.82+dust*.26),cliff.a);
 	// A bed follows the broad dust strata, with a ragged perimeter.
 	// This layer is reflective only. A lamp is needed in the cold trap.
 	float wear = (clay.g-.5)*22. + dust*3.8;
@@ -149,7 +218,8 @@ void fragment() {
 	soil *= 1.0-.38*track.r-.09*track.b+.36*track.g;
 	ALBEDO = soil * packing;
 	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21 - crystal*.29 - flash*.31 - track.b*.08, .24, 1.0);
-	grain_specular = .14+.29*crystal;
+	ROUGHNESS -= cliff.a*.087;
+	grain_specular = .14+.29*crystal+.058*cliff.a;
 	SPECULAR = grain_specular;
 	METALLIC = iron*flank*.19;
 }

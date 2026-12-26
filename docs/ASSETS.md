@@ -20,6 +20,7 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 |---|---|---|
 | polar_0–3 | 37,761,025 height samples at 1 m spacing, adaptive 24/32/64 subdivision patches | region.py |
 | fines, ejecta | Two 2048 × 2048 RGB surface masks | surfaces.py |
+| breccia | 2048 × 2048 linear RGBA, broken rock faces at two scales with signed normal, albedo and cavity data | [Original fracture synthesis](../art/terrain/breccia.py) |
 | home | 2048 × 1024 RGB Earth map, approximate coastlines and clouds | surfaces.py |
 | clasts | Twelve 20,480-triangle source rocks and 5,120/1,280/320/80 triangle variants with UVs | [Blender generator](../art/terrain/outcrops.py) and [geometry counts](../art/terrain/outcrops.json) |
 
