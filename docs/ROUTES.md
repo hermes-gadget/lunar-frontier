@@ -48,3 +48,10 @@ Values are from the specified simulation fixtures, not wall-clock performance me
 ## Crossing the service lane
 
 The S13 reserves a 48 × 4 m construction pad. Route clearance uses separate pier envelopes and the raised section. A straight road can pass below the centre. Keep stops and jack positions outside the rack. When grading changes under a live road, the path is fitted again and traffic positions keep their progress in both directions. See the [rig, physical test and reference drawings](../art/overpass/README.md).
+
+
+## Finding a first path
+
+Place a marker on the regional map. The computer estimates a drive in short steps across the live terrain, with six precomputed distance fields to guide the search around major basins. It checks ground steepness, footprints and clasts. It can suggest a place to stop short of an occupied site. The vehicle still needs space to turn and brake. Follow the visor marks, adjust for nearby hazards and recheck the route after construction. The course has no authority to record wheel tracks or sign a Tern service.
+
+On the campaign drive from Switchback to Far Spur, the route estimate was 3.65 km and 2.1 kWh. The odometer advanced about 3.66 km and Kestrel used 1.73 kWh. On the separate return to Landing Bench, the deck carried 1,008 kg. Consumption was about 2.21 kWh including the turn and the final approach to the workshop. Treat these as examples, since terrain, line, load, driving and reserve use all matter.

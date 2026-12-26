@@ -21,7 +21,7 @@ const ACTIONS := {
 	"left": ["Rotate left", KEY_Z, JOY_BUTTON_DPAD_LEFT],
 	"right": ["Rotate right", KEY_R, JOY_BUTTON_DPAD_RIGHT],
 	"action": ["Use tool", -MOUSE_BUTTON_LEFT, -1],
-	"back": ["Put away", -MOUSE_BUTTON_RIGHT, JOY_BUTTON_B],
+	"back": ["Put away / rear view", -MOUSE_BUTTON_RIGHT, JOY_BUTTON_B],
 	"pause": ["Pause", KEY_ESCAPE, JOY_BUTTON_START],
 }
 const PAD_LABELS := {
@@ -57,6 +57,10 @@ var buttons: Dictionary = {}
 var run_toggle := false
 var _run_latched := false
 var _mouse := Vector2.ZERO
+# Dedicated drive demand survives a switch of prompt glyphs. The vertical
+# stick belongs to walking, never to the Kestrel throttle.
+var _keys_drive:=Vector2.ZERO
+var _triggers:Dictionary[int,Vector2]={}
 
 
 func configure(remaps: Dictionary = {}, gamepad: Dictionary = {}) -> void:
@@ -122,11 +126,40 @@ func observe(event: InputEvent, capture_look: bool) -> void:
 		pad = false
 		if capture_look:
 			_mouse += event.screen_relative
+	if capture_look:_drive_event(event)
 	if capture_look and pressed(event,"run") and (pad or run_toggle):
 		_run_latched = not _run_latched
 
 
+func _drive_event(event:InputEvent) -> void:
+	if event is InputEventJoypadMotion:
+		if event.axis not in [JOY_AXIS_TRIGGER_RIGHT,JOY_AXIS_TRIGGER_LEFT]:return
+		var demand:Vector2=_triggers.get(event.device,Vector2.ZERO)
+		var channel:=0 if event.axis==JOY_AXIS_TRIGGER_RIGHT else 1
+		demand[channel]=clampf((event.axis_value-deadzone)/maxf(.01,1.-deadzone),0.,1.)
+		_triggers[event.device]=demand
+	elif event is InputEventKey or event is InputEventMouseButton:
+		if event.is_echo():return
+		if event.is_action(id("north")):_keys_drive.x=float(event.is_pressed())
+		elif event.is_action(id("south")):_keys_drive.y=float(event.is_pressed())
+
+
+func pad_connection(id_num:int,connected:bool) -> void:
+	_triggers.erase(id_num)
+	if not connected and id_num==device:
+		pad=false
+		_run_latched=false
+
+
+func drive_demand() -> float:
+	var pressure:=_keys_drive
+	for analog:Vector2 in _triggers.values():pressure=pressure.max(analog)
+	return pressure.x-pressure.y
+
+
 func clear() -> void:
+	_keys_drive=Vector2.ZERO
+	_triggers.clear()
 	_mouse = Vector2.ZERO
 	_run_latched = false
 

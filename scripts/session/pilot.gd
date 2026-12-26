@@ -175,10 +175,7 @@ func _control(inputs: Controls, dt: float) -> void:
 	var axis := inputs.walk()
 	steering = axis.x
 	brake = 1. if inputs.held("jump") else 0.
-	var demand := -axis.y
-	if inputs.pad:
-		demand = Input.get_action_strength(&"lf_action")-Input.get_action_strength(&"lf_slow")
-	throttle = clampf(demand,-1.,1.)
+	throttle=inputs.drive_demand()
 	if charge<=0.:
 		throttle = 0.
 	if (absf(rover.position.x)>region_limit() or absf(rover.position.z)>region_limit()):

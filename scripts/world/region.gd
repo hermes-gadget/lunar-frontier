@@ -18,6 +18,7 @@ const SITES := {
 }
 
 var _heights: PackedFloat32Array
+var ranges:=PackedByteArray()
 var _surface: Image
 var _texture: Texture2D
 var _untouched: Dictionary[int,float] = {}
@@ -40,6 +41,13 @@ func read() -> bool:
 	var cpu := Image.create_from_data(SPAN, SPAN, false, Image.FORMAT_RH, buf)
 	cpu.convert(Image.FORMAT_RF)
 	_heights = cpu.get_data().to_float32_array()
+	# Advisory distances for rover guidance. Height and collision queries
+	# remain independent of these estimates.
+	var survey:="res://assets/terrain/traverse.lfh"
+	if FileAccess.file_exists(survey):
+		const size:=751*751*6*2
+		var maps:=FileAccess.get_file_as_bytes(survey).decompress(size,FileAccess.COMPRESSION_DEFLATE)
+		if maps.size()==size:ranges=maps
 	return _heights.size() == SPAN * SPAN
 
 

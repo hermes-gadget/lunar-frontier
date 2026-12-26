@@ -331,7 +331,7 @@ func _draw() -> void:
 	_frame=Rect2(center-.5*window,window)
 	var origin:=_frame.position
 	var w:=window.x
-	title_bar("Rook Highlands","POLAR SURVEY     /     %.2f KM DRIVEN"%chart.kilometres,origin,w)
+	title_bar("Rook Highlands","DIRECT DISTANCES     /     %.2f KM DRIVEN"%chart.kilometres,origin,w)
 	tab_bar(Rect2(origin+Vector2.DOWN*79.,Vector2(w,53)),TABS,tab)
 	var map_height:=window.y-251.
 	var list_width:=clampf(w*.297,436.,510.)
@@ -406,12 +406,15 @@ func _list_view() -> void:
 		guide=row.guide
 		title=row.detail.to_upper()
 		if not chart.open_label(row.label): title+="   /   PHASE %d"%Map.SITES[row.label][3]
+	if not chart.waypoint.is_empty() and at.distance_to(flat(chart.point))<2.:
+		var trip:=chart.drive_note()
+		if not trip.is_empty():guide=trip
 	var offset:=at-flat(game.actor.position)
 	var bearing:=posmod(roundi(rad_to_deg(atan2(offset.x,-offset.y))),360)
 	var level:=chart.field.height(at.x,at.y)
-	var slope:=rad_to_deg(chart.field.up(at.x,at.y).angle_to(Vector3.UP))
+	var slope:=100.*tan(chart.field.up(at.x,at.y).angle_to(Vector3.UP))
 	clipped(p+Vector2.DOWN*31.,title,20,cards.size.x,OKAY,SMALL)
-	copy(p+Vector2.DOWN*68.,"%03d°    /    %+.1f m    /    %.1f° grade"%[bearing,level,slope],21,PAPER,strong)
+	copy(p+Vector2.DOWN*68.,"%03d°    /    %+.1f m    /    Site %.0f%%"%[bearing,level,slope],21,PAPER,strong)
 	paragraph(p+Vector2.DOWN*108.,guide,21,cards.size.x-1.,TEXT,null,1.22)
 	if not chart.waypoint.is_empty():
 		action_button(Rect2(p+Vector2.DOWN*176.,Vector2(cards.size.x,42.)),("Y    " if inputs.pad else "C    ")+"Clear    ·    "+chart.waypoint,"remove")
@@ -492,6 +495,33 @@ func _freight_markers() -> void:
 			break
 
 
+func _rover_line() -> void:
+	var guide:=chart.guide
+	var trail:=guide.path
+	if chart.progress>=trail.size()-1:return
+	var here:=_point(flat(game.pilot.rover.position))
+	var first:=_point(flat(trail[chart.progress]))
+	_connect(here,first,COPPER,2.5)
+	var spacing:=floori(13./maxf(.005,area_scale*2.6))
+	var stride:=clampi(spacing,1,6)
+	var cursor:=chart.progress
+	var next_arrow:=31.
+	while cursor<trail.size()-1:
+		cursor=mini(cursor+stride,trail.size()-1)
+		var last:=_point(flat(trail[cursor]))
+		var d:=first.distance_to(last)
+		_connect(first,last,INK,5.5)
+		_connect(first,last,COPPER,2.6)
+		if next_arrow<d:
+			var sign_at:=first.lerp(last,next_arrow/d)
+			if grid.grow(-16.).has_point(sign_at):
+				chevron(sign_at,first.direction_to(last),7.,INK,5.)
+				chevron(sign_at,first.direction_to(last),7.,PAPER,2.3)
+			next_arrow+=76.
+		next_arrow-=d
+		first=last
+
+
 func _map() -> void:
 	var stations:Dictionary=game.yard.units
 	var suit:=_point(flat(game.actor.position))
@@ -537,7 +567,9 @@ func _map() -> void:
 	if tab==4 or height<720.:_freight_routes()
 	if chart.waypoint:
 		var pin:=_point(flat(chart.point))
-		_connect(suit,pin,Color(COPPER,.66),1.55)
+		if chart.guide.state==Map.Guidance.READY and chart.guide.nodes.size()>1:
+			_rover_line()
+		else:_connect(suit,pin,Color(COPPER,.66),1.55)
 		if grid.grow(-24.).has_point(pin):
 			pip(pin,19.,INK)
 			pip(pin,18.,COPPER)

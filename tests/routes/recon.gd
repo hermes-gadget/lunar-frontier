@@ -1,0 +1,81 @@
+extends SceneTree
+## Route search belongs to the visor. It can never fabricate Tern wheel
+## evidence. Exercise both directions and every distant deposit on real data.
+const Guide:=preload("res://scripts/routes/recon.gd")
+const Survey:=preload("res://scripts/routes/survey.gd")
+const Field:=preload("res://scripts/world/region.gd")
+const Geology:=preload("res://scripts/world/geology.gd")
+const Foundation:=preload("res://scripts/sim/foundation.gd")
+var field:=Field.new()
+var rocks:=Geology.new()
+var guide:=Guide.new()
+var survey:=Survey.new()
+var checks:=0
+var failed:=0
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func check(ok:bool,note:String) -> void:
+	checks+=1
+	if not ok:
+		failed+=1
+		if failed<=12:push_error(note)
+
+
+func trial(origin:Vector2,dest:String,buildings:=[]) -> void:
+	var goal:=Vector2(field.SITES[dest])
+	var before:=survey.snapshot()
+	guide.begin(origin,goal,Foundation.RESERVES+buildings)
+	check(guide.pending(),"Route requested")
+	guide.advance(0)
+	check(guide.pending(),"Nonblocking on first frame")
+	var passes:=0
+	while guide.pending() and passes<44000:
+		guide.advance(1000)
+		passes+=1
+	print("Plan ",origin," to ",dest,"   ",guide.total()," m   grade ",guide.peak,"  ",guide.examined," nodes")
+	check(guide.state==Guide.READY,"Guide available to "+dest)
+	if guide.state!=Guide.READY:return
+	check(guide.nodes[0]==origin and guide.nodes[-1].distance_to(goal)<=30.,"Advisory endpoints")
+	check(guide.total()>=origin.distance_to(goal)-30. and guide.total()<origin.distance_to(goal)*2.3,"Plausible detour")
+	check(guide.path.size()==guide.metres.size() and guide.metres[0]==0.,"Mileage samples")
+	check(guide.consumption(1008.)>guide.consumption(0.) and guide.consumption(0.)>0.,"Payload changes range")
+	check(guide.pace.size()==guide.path.size() and guide.pace[-1]<=2.,"Decelerate on arrival")
+	for i in range(1,guide.path.size()):
+		var v:=guide.pace[i-1]
+		var ahead:=guide.pace[i]
+		var braking:=(v*v-ahead*ahead)/(2.*(guide.metres[i]-guide.metres[i-1]))
+		check(v>0. and v<=9. and braking<=1.121,"Braking envelope")
+		var p:=guide.path[i]
+		check(guide.metres[i]>guide.metres[i-1] and p.distance_to(guide.path[i-1])<4.1,"Continuous trail")
+		check(absf(p.y-field.height(p.x,p.z))<.002,"Grade follows the actual field")
+	check(survey.snapshot()==before,"Planning cannot sign a route")
+
+
+func _run() -> void:
+	check(field.read(),"Height field")
+	check(field.ranges.size()==751*751*6*2,"Six landmark charts")
+	root.add_child(rocks)
+	rocks.prepare(field,0)
+	guide.setup(field,rocks)
+	survey.setup(field,rocks)
+	for dest:String in ["Cold Cut","Glass Flats","Far Spur","Switchback Pass","Departure Terrace"]:
+		trial(Vector2(10,27),dest)
+	trial(Vector2(-1164.886,-466.2292),"Far Spur")
+	trial(Vector2(-1856.562,1706.621),"Landing Bench")
+	trial(Vector2(45,-28),"Glass Flats")
+	trial(Vector2(45.54815,-31.20995),"Glass Flats")
+	guide.begin(Vector2(80,0),Vector2(2980,0),[])
+	check(guide.state==Guide.NO_ROUTE and not guide.pending(),"Keep suggested routes inside the rover zone")
+	guide.begin(Vector2.ZERO,Vector2(900,900),[{"position":Vector3.ZERO,"size":Vector2(200,200)}])
+	while guide.pending():guide.advance()
+	check(guide.state==Guide.NO_ROUTE,"No exit from a blocked cell")
+	guide.begin(Vector2.ZERO,Vector2(600,600),[])
+	guide.cancel()
+	guide.advance()
+	check(guide.state==Guide.IDLE and guide.path.is_empty(),"Cancellation forgets geometry")
+	print("Advisory course. Checks ",checks,"  Errors ",failed)
+	quit(int(failed>0))

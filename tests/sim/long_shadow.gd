@@ -96,6 +96,14 @@ func _run() -> void:
 	cue("Restart the conveyor")
 	yard.jobs[depot].status="Check power at Vacuum furnace 09"
 	cue("Restore workshop power")
+	yard.jobs[depot].raw={"silica":3,"ilmenite":3}
+	yard.jobs[depot].stall=""
+	cue("Glass Flats")
+	check("Far Spur" in mission.guidance(HOME,"Far Spur").title,"Repin immediately without waiting for the clock")
+	cue("Far Spur",terrain.site("Far Spur"))
+	yard.truck={"ilmenite":3}
+	cue("Supply the workshop")
+	check("ilmenite" in mission.guidance(HOME,"Glass Flats").note,"Return the loaded order first")
 	yard.jobs.erase(depot)
 	yard.truck=Orders.STAGES[3].goods.duplicate()
 	cue("Deliver at")

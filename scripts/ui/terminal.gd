@@ -226,14 +226,25 @@ func _cargo() -> void:
 			var target:=" Kestrel within 12 m of the site to build." if truck else " these parts to the build site."
 			entry("pickkit:"+kind,verb+"   ·   "+card.code+" installation kit","%.0f kg"%Line.mass(card.parts),COPPER,
 				card.name+". The kit takes all required hardware. Bring %d frames separately. "%card.cost+("Park" if truck else "Carry")+target)
-	for item: String in unit.stock:
-		entry("take:"+item,"Take   ·   "+Catalog.noun(item),"%d in stock"%unit.stock[item],OKAY)
 	var hold: Dictionary=(yard.truck if truck else yard.pack).duplicate()
 	if not truck and yard.frames>0: hold.frame=yard.frames
+	var crowded:=false
 	if not cache:
 		for item: String in hold:
 			if hold[item]>0 and Line.accepts(unit,item):
-				entry("put:"+item,"Deposit   ·   "+Catalog.noun(item),"%d carried"%hold[item],COPPER)
+				var room:=Line.room(unit,item)
+				var shortfall:bool=room<mini(hold[item],PILE[count])
+				crowded=crowded or shortfall
+				var amount:String="%d of %d fit"%[room,hold[item]] if shortfall else "%d carried"%hold[item]
+				var prompt:="Free storage or reduce the transfer quantity." if shortfall else ""
+				if shortfall and unit.kind in ["depot","dispatch"] and unit.level<3 and (yard.phase>=2 or yard.sandbox):
+					prompt="Free storage or expand the depot below. Excess cargo will stay on board."
+				entry("put:"+item,"Deposit   ·   "+Catalog.noun(item),amount,WARN if shortfall else COPPER,prompt)
+	if crowded and unit.kind in ["depot","dispatch"] and unit.level<3 and (yard.phase>=2 or yard.sandbox):
+		entry("boost","Expand storage to %d"%[info.capacity*(unit.level+1)],"%d frames"%(unit.level+1),OKAY,
+			"Expand the pallet racks at the depot. Existing cargo and workshop reservations stay in place.")
+	for item: String in unit.stock:
+		entry("take:"+item,"Take   ·   "+Catalog.noun(item),"%d in stock"%unit.stock[item],OKAY)
 	if rows.is_empty():
 		empty="No stock to transfer. This station will list eligible items from your pack or the parked rover."
 		if not cache and unit.kind=="digger":empty="Miner output empty. New loads will appear here as the cutter runs."
@@ -352,11 +363,15 @@ func _exchange(take: bool, item: String, all:=false) -> void:
 	var actor_pos: Vector3=game.actor.position
 	var rover_pos: Vector3=game.pilot.rover.position
 	var qty: int=PILE[-1] if all else PILE[count]
+	var available:int=unit.stock.get(item,0) if take else (yard.truck if by_truck else yard.pack).get(item,0)
+	if not take and not by_truck and item=="frame":available=yard.frames
 	var n:=yard.take(unit_id,item,actor_pos,rover_pos,by_truck,qty) if take else yard.put(unit_id,item,actor_pos,rover_pos,by_truck,qty)
 	if n<0:
 		say(yard.last_error)
 		return
 	var feedback:=("Collected  " if take else "Deposited  ")+Catalog.freight(item,n)
+	if n<mini(qty,available):
+		feedback+="   ·   %s full, %d remain"%["Payload" if take else "Storage",available-n]
 	effect("submit")
 	tip(feedback)
 	if not yard.caches.has(unit_id) and cache:
@@ -491,14 +506,21 @@ func describe(r: Rect2) -> void:
 		bar(p+Vector2(0,177),w,kg/limit)
 		strip(p+Vector2(0,216),w,"Transfer range","Ready" if ready else "Move closer",OKAY if ready else WARN)
 		if not truck: strip(p+Vector2(0,257),w,"Portable build frames",str(yard.frames))
-		if stores.is_empty(): copy(p+Vector2(0,321),"No cargo carried",22,SUB)
+		var top:=310.
+		if not cache and unit.kind in ["depot","dispatch"]:
+			var space:=Line.room(unit,"ice")
+			var booked:int=unit.get("road_reserved",0)
+			var label:="Depot space" if booked==0 else "After %d reserved"%booked
+			strip(p+Vector2(0,257 if truck else 298),w,label,"%d / %d free"%[space,Line.capacity(unit)],OKAY if space else WARN)
+			if not truck:top+=41.
+		if stores.is_empty(): copy(p+Vector2(0,top+11),"No cargo carried",22,SUB)
 		else:
 			var i:=0
 			for item in stores:
-				if i>=floori((h-390.)/33.):
-					copy(p+Vector2(0,310+i*33),"+%d more lines in field desk"%(stores.size()-i),20,SUB)
+				if i>=floori((h-top-80.)/33.):
+					copy(p+Vector2(0,top+i*33),"+%d more lines in field desk"%(stores.size()-i),20,SUB)
 					break
-				strip(p+Vector2(0,310+i*33),w,Catalog.noun(item),str(stores[item]),Catalog.CARGO[item].tone,21)
+				strip(p+Vector2(0,top+i*33),w,Catalog.noun(item),str(stores[item]),Catalog.CARGO[item].tone,21)
 				i+=1
 		options(r,"Transfer    /    "+quantity())
 		return

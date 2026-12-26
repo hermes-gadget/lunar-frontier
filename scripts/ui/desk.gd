@@ -115,7 +115,7 @@ func _order() -> void:
 	action_word="Process index"
 	var open_world:bool=yard.sandbox or orders.postflight
 	_goals=orders.requirements() if not open_world else []
-	_guidance=orders.guidance(game.actor.position) if game.arrival.deployed() else game.arrival.guidance()
+	_guidance=orders.guidance(game.actor.position,game.chart.waypoint) if game.arrival.deployed() else game.arrival.guidance()
 	if not game.arrival.deployed():
 		entry("close","Return to the landing site","Shearwater",OKAY,"Use the hatch and crane, then unpack both field crates.")
 	elif not open_world:
@@ -422,7 +422,7 @@ func describe(r:Rect2) -> void:
 						var eta:float=game.shift.sun_eta-yard.time
 						strip(p+Vector2(0,514),w,"Grid %02d"%b.id,game.shift.light_status(b),tint)
 						if eta>0.:
-							strip(p+Vector2(0,552),w,"Next light estimate","Within %d min"%ceili(eta/60.),TEXT)
+							strip(p+Vector2(0,552),w,"Next light estimate","~%d s at 24×"%ceili(eta/game.shift.SPEED),TEXT)
 				else:strip(p+Vector2(0,424),w,"Build frames pressed",str(yard.printed.get("frame",0)))
 			else:
 				var note:String=game.shift.unsafe()

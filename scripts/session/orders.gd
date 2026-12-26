@@ -49,6 +49,7 @@ var hint: Dictionary={}
 var last_error := ""
 var _calculated:=-1.
 var _last_serial:=-1
+var _target_site:=""
 var _last_goal := ""
 var _suggested := ""
 
@@ -492,7 +493,21 @@ func _manufacture(feet:Vector3,hub:int) -> Dictionary:
 		if provisions and provisions.lamps and provisions.harvests and provisions.stock.nutrient==0 and not provisions.growing:
 			note=job.status+". The idle nursery uses 1.86 kW. Switch off grow lights in Life support."
 		return _directive("Restore workshop power",note,_location(affected))
-	for item:String in job.raw:
+	# Keep a player's chosen haul foremost when several ingredients are
+	# missing. A manifest ready to unload takes priority over a new detour.
+	var needed:Array=job.raw.keys()
+	var preferred:=""
+	for item:String in needed:
+		if not Catalog.SEAMS.has(item):continue
+		var label:String=Catalog.SEAMS[item]
+		if yard.truck.get(item,0)+yard.pack.get(item,0)>0:
+			preferred=item
+			break
+		if label==_target_site or feet.distance_to(yard.field.site(label))<110.:preferred=item
+	if preferred:
+		needed.erase(preferred)
+		needed.push_front(preferred)
+	for item:String in needed:
 		if not Catalog.SEAMS.has(item):continue
 		var site_name:String=Catalog.SEAMS[item]
 		var source:=yard.field.site(site_name)
@@ -674,8 +689,9 @@ func _shadow(feet:Vector3) -> Dictionary:
 	return _manufacture(feet,hub)
 
 
-func guidance(feet: Vector3) -> Dictionary:
-	if _calculated==yard.time and _last_serial==yard.revision: return hint
+func guidance(feet: Vector3,marker:="") -> Dictionary:
+	if _calculated==yard.time and _last_serial==yard.revision and marker==_target_site:return hint
+	_target_site=marker
 	_calculated=yard.time
 	_last_serial=yard.revision
 	if yard.sandbox or postflight:

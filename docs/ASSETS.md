@@ -134,3 +134,9 @@ The [contact survey](../art/footings/README.md) reads the original glTF support 
 * [Rook Highlands orbital survey](../art/orbit/README.md) covers the landing region in four generated elevation and detail maps. The largest spans 2,359 km at 768 m spacing, with two finer maps and the live settlement relief resolving the launch site. The curved mesh ranges from 168 × 96 to 640 × 323 sectors and rings. Each chart is original to this project.
 * [Ship exhaust and apron ejecta](../art/plume/README.md) use local coordinates from the flight masters. The jets follow actual valves and engine commands. Surface ejecta fall under lunar gravity. The four steering jets and the orbital main engines use a separate vacuum effect.
 * `tools/check.sh orbit/rig plume/rig visual/flight_deck` checked 880 orbital, 12,463 exhaust and 1,022 deck assertions. Reviewed Godot shots of the limb, close approach, berthing alignment, engine bells, departure, and apron at ignition and liftoff. The test scenes position the vehicles directly. The campaign flight needs a separate acceptance run.
+
+
+### Driver displays and relief
+
+* [Kestrel optics](../art/instruments/README.md) add a rear camera, mirrored display, hitch guides and driven cockpit gauges to the original Blender pressure shell. The reverse camera excludes its own monitor layer. Test both the mounted display and visor inset.
+* Run `python3 art/terrain/traverse.py` after generating the relief. Six compact distance charts in `assets/terrain/traverse.lfh` guide the topographic search. Near obstacles and grading use the live ground. This build step requires Python 3 and NumPy.

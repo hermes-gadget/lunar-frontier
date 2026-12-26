@@ -25,6 +25,10 @@ Check your balance on the Power tab. Use **Face the Sun** on each Sundial before
 
 Open the map, find Cold Cut and mark it. The valley begins beyond your first quarry to the northwest. Ease off the accelerator over crests. Check the Slopes layer before committing to a descent. Your map records the line you actually drive. If you lose sight of the rover, look for it on Topography.
 
+The map lists straight-line distances. A gold course on the map shows a possible drive. The card below lists the road distance, estimated energy, steepest grade and expected remaining charge. Allow extra for steep climbs and detours. The visor draws a few markers in front of you. When an amber speed appears, brake early. A loaded rover can slide past a turn on a steep descent. Once there, look for a clear spot to park. Use the white line you actually drove to plan freight.
+
+In the cab, hold the right mouse button or B for the rear camera. It also starts when you back up. The corner inset keeps the view in sight if the passenger screen falls outside your field of view. Use the steering stick for direction and the triggers for forward and reverse.
+
 Headlights switch on in deep terrain shadow. Press F or click the right stick for manual control. Restore automatic headlights from Shift clock. When you leave Kestrel in darkness, your suit light switches on.
 
 Park within 12 m of the miner. Add a bank close to it. At the miner, select **Power from Kestrel**. The orange lead now supplies up to 3.2 kW. The inverter keeps 6 kWh for driving. Time spent charging the bank allows the miner to run after you leave. For permanent service, use the map to choose sunlit benches uphill. Run cables up to 185 m between installations, or transmit power across a valley after unlocking pylons.
@@ -72,7 +76,7 @@ With a site tool in hand, Change view opens a nearby powered mast. Pan with move
 
 **Installations** lists remote controls. Your handset can reach a relay up to 370 m away. Masts can pass messages up to 2.2 km over clear terrain. Ridge lines can block these paths. Equipment connected by a closed power circuit also shares data. Approach an isolated machine to operate it locally.
 
-**Cargo** on a machine can move one load, a stack or everything that fits. X switches between the field pack and the vehicle. Approach within 10 m on foot, or park within 12 m when loading Kestrel. The field kit tracks structural frames separately. The rack shows the heaviest class of freight in Kestrel, and the inventory tab lists each item and its mass.
+**Cargo** on a machine can move one load, a stack or everything that fits. X switches between the field pack and the vehicle. The depot lists the amount you can unload, allowing for Tern reservations. If space is tight, move stock elsewhere or use **Expand storage** while standing at the depot. A Harbor holds 72, 144 or 216 loads. Approach within 10 m on foot, or park within 12 m when loading Kestrel. The field kit tracks structural frames separately. The rack shows the heaviest class of freight in Kestrel, and the inventory tab lists each item and its mass.
 
 **Power** shows current consumption, storage and a rolling 12-minute forecast. The copper line marks demand. Open a breaker to isolate a branch. Essential loads get power before flexible ones. A new generation shortfall interrupts time advance. The clock also returns to normal on low suit reserve, completion of the selected work or a new order.
 

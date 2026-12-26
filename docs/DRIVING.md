@@ -49,3 +49,8 @@ An occasional Jolt job-pool wait warning appeared during accelerated multithread
 A direct chord to Cold Cut crosses a steep oblique rim near X −335, Z −405. The first unassisted test rolled there. Preview braking reduced flight but could still leave the body at an unsafe bank. A route through **X −368, Z −335** avoids that face. Query Y from the current terrain. The two-leg survey measures roughly 927 m, only 11 m longer than the chord.
 
 The trial requested 12.5 m/s outbound and 10 m/s on return, with preview braking reaching about 5 m/s near the steepest transitions. It reached 11.0 and 9.16 m/s respectively. The dry crossing took 117.9 s and the loaded return 130.2 s in simulation. Both parked within 0.5 m of the goal and retained at least one wheel contact throughout. Allow four metres of lateral tracking error around this test line plus vehicle width. Freight routing should check actual obstacle clearance and choose slow approaches near crests.
+
+
+## Watching the tailgate
+
+The [instruments](../art/instruments/README.md) update the physical displays with speed, direction and gear. Reverse demand or a held rear view enables a single camera over the cargo bed. The visor and the passenger display share that texture. Switching views, parking and closing overlays release the controls. Taking a look with the mouse while pressing an analogue trigger preserves the trigger travel. The game also drops held inputs on focus or controller loss.

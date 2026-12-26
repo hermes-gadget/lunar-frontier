@@ -27,12 +27,16 @@ var guidance_enabled := true
 var pulses := true
 var color_ok := OKAY
 var color_warn := COPPER
+var aft:=TextureRect.new()
 
 
 func setup(world: Node3D, input: InputDeck) -> void:
 	field = world
 	controls = input
 	name = "Visor"
+	aft.name="AftCamera"
+	aft.hide()
+	add_child(aft)
 
 
 func notify(title: String, note := "", duration := 4.8) -> void:
@@ -58,11 +62,14 @@ func _draw() -> void:
 	layout()
 	if not compact:
 		if guidance_enabled: _draw_mission()
-		if nav:
+		if _inset():
+			_show_inset()
+		elif nav:
 			_navigation()
 			_draw_markers()
 		_readouts()
 		_draw_messages()
+	else:aft.hide()
 	_center()
 	if captions and not subtitle.is_empty():
 		var size_px := roundi(25*caption_scale)
@@ -80,6 +87,28 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO,span),Color(.005,.009,.015,1.-smoothstep(.0,.75,exposure)))
 
 
+func _inset() -> bool:
+	if field.instruments.rear_active:
+		# A normal 16:9 view can read the in-cab display directly. Expose
+		# the shared texture if the display is cropped, or on a manual hold.
+		var fov_limit:=clampf(94.-(span.x/span.y-1.)*38.,62.,89.)
+		if controls.held("back") or field.camera.fov<fov_limit or absf(field.pilot.yaw)>.19 or field.pilot.pitch>-.09:
+			return true
+	aft.hide()
+	return false
+
+
+func _show_inset() -> void:
+	var w:=minf(482.,span.x*.25)
+	var size_px:=Vector2(w,w*.5)
+	var box:=Rect2(Vector2(center.x-w*.5,margin*.48),size_px)
+	draw_rect(box.grow(6.),DARK)
+	draw_rect(box.grow(2.),color_ok,false,2.)
+	aft.position=(box.position*units).round()
+	aft.size=(size_px*units).round()
+	aft.show()
+
+
 func _draw_mission() -> void:
 	if guidance.is_empty(): return
 	var left := Vector2(margin,margin+13.)
@@ -89,6 +118,8 @@ func _draw_mission() -> void:
 	var lines := wrap_text(guidance.note,22,w-18.)
 	var h := 87.+lines.size()*29.
 	if contrast: draw_rect(Rect2(left-Vector2(24,24),Vector2(w+50.,h+30.)),DARK)
+	elif field.camp.cabin or field.pilot.driving:
+		draw_rect(Rect2(left-Vector2(27,22),Vector2(w+36.,h+8.)),Color(.004,.012,.019,.74))
 	else:
 		veil(Rect2(0,0,w*1.40+margin,margin+h*1.94),Vector2.ZERO,.79)
 	line(left+Vector2(-16,-10),left+Vector2(-16,12),color_warn,5.)
@@ -126,6 +157,9 @@ func _navigation() -> void:
 
 func _draw_markers() -> void:
 	var from: Vector3 = field.actor.position
+	if field.chart.guided:
+		_rover_guide()
+		return
 	if field.chart.waypoint!="":
 		var guide:Vector3=field.chart.point+Vector3.UP*1.7
 		var distance:=guide.distance_to(from)
@@ -137,6 +171,69 @@ func _draw_markers() -> void:
 	var d := target.distance_to(from)
 	if d<2.0: return
 	marker(target,distance_text(d),color_warn,field.chart.waypoint=="")
+
+
+func _rover_guide() -> void:
+	var trip=field.chart
+	var destination:String=trip.waypoint
+	var camera:Camera3D=field.camera
+	var p:=Vector2(center.x,margin+69.)
+	var w:=clampf(span.x*.275,294.,425.)
+	var card:=Rect2(p-Vector2(w*.5,19),Vector2(w,70))
+	draw_rect(card,Color(.005,.011,.016,.84))
+	draw_rect(Rect2(card.position,Vector2(3.,card.size.y)),OKAY)
+	var left:=Vector2(card.position.x+16.,p.y)
+	var right:=Vector2(card.end.x-16.,p.y)
+	var km:=distance_text(trip.remaining)
+	clipped(left,destination,21,w-49.-measure(km,20,SMALL),PAPER,strong)
+	copy(right,km,20,OKAY,SMALL,1.)
+	var target:Vector3=trip.toward
+	var ahead:Vector3=camera.to_local(target)
+	var heading:=atan2(ahead.x,-ahead.z)
+	var chassis:Node3D=field.pilot.rover
+	var nose:=Vector2(-chassis.basis.z.x,-chassis.basis.z.z).normalized()
+	var path_heading:=Vector2(target.x-chassis.position.x,target.z-chassis.position.z).normalized()
+	var upcoming:String="Follow the markers"
+	var bearing:=Vector2.UP.rotated(heading)
+	var tint:=Color(OKAY,.91)
+	if trip.offset>10.:
+		upcoming="Rejoin track    /    "+distance_text(trip.offset)
+		tint=color_warn
+	elif nose.dot(path_heading)<-.20:
+		upcoming="Turn around when clear"
+		tint=color_warn
+	elif trip.guide.pace[trip.progress]+.25<chassis.speed_mps:
+		var speed:float=trip.guide.pace[trip.progress]
+		var action:="Brake"
+		if trip.turn_distance>0. and trip.turn_distance<44.:
+			action="Right" if trip.turn>0. else "Left"
+		upcoming="%s   /   %.1f m/s"%[action,speed]
+		tint=color_warn
+	elif trip.turn_distance>0.:
+		upcoming=("Bend right" if trip.turn>0. else "Bend left")+"    /    "+distance_text(trip.turn_distance)
+		tint=color_warn if trip.turn_distance<31. else PAPER
+	elif trip.remaining<60.:upcoming="Approaching site"
+	chevron(left+Vector2(7,30),bearing,8.,OKAY,3.5)
+	clipped(left+Vector2(32,30),upcoming,19,w-68.,tint,SMALL)
+	# The centre tape keeps its bearing over a crest. Project at most four
+	# windscreen marks, stopping at the first patch of obscuring relief.
+	var track:PackedVector3Array=trip.guide.path
+	var showing:=0
+	for i in range(trip.progress+4,mini(track.size()-1,trip.progress+31)):
+		if i%7!=0:continue
+		var at:=track[i]+Vector3.UP*.67
+		if camera.is_position_behind(at):continue
+		if field.field.covers_ray(camera.position,at,3.):break
+		var mark:=camera.unproject_position(at)/units
+		if not Rect2(65.,p.y+97.,span.x-130.,span.y-p.y-284.).has_point(mark):continue
+		var heading_to:=Vector2.UP
+		var tangent:=camera.unproject_position(track[i+1]+Vector3.UP*.67)/units-mark
+		if tangent.length()>1.:heading_to=Vector2.UP.lerp(tangent.normalized(),.38).normalized()
+		var r:=clampf(16.-camera.position.distance_to(at)*.11,6.,14.)
+		chevron(mark,heading_to,r,Color(INK,.78),5.)
+		chevron(mark,heading_to,r,Color(OKAY,1.-.14*showing),2.8)
+		showing+=1
+		if showing>=4:break
 
 
 func marker(at: Vector3, label: String, tint: Color, offscreen: bool) -> void:
@@ -229,7 +326,7 @@ func _readouts() -> void:
 			var speed: float = field.pilot.rover.forward_mps
 			copy(origin,"%.1f M/S" % absf(speed),29,PAPER,DISPLAY,0.,true)
 			var assisted: bool = field.pilot.rover.assist_active
-			copy(origin+Vector2(177,0),("BRAKE ASSIST" if assisted else ("R" if speed<-.18 else "D")),
+			copy(origin+Vector2(177,0),("BRAKE ASSIST" if assisted else field.instruments.gear_code),
 					19,color_warn if assisted else OKAY,SMALL,0.,true)
 		else:
 			_gauge(origin-Vector2(0,39),"O2",field.oxygen,color_ok)
@@ -241,8 +338,10 @@ func _readouts() -> void:
 	if field.pilot.driving:
 		ctl = {"camera":"View","use":"Dismount"}
 		if not field.pilot.chase:
+			ctl["back"]="Rear view"
 			remote=Vector2(span.x-margin,span.y-25.)
 			var length:=measure("View",21,strong)+measure("Dismount",21,strong)+tag_width(controls.hint("camera"),18)+tag_width(controls.hint("use"),18)+81.
+			length+=measure("Rear view",21,strong)+tag_width(controls.hint("back"),18)+39.
 			draw_rect(Rect2(remote-Vector2(length,21.),Vector2(length+16.,42.)),SHADE)
 	elif field.frames>0 or field.arrival.deployed():
 		ctl["build"]="Build"

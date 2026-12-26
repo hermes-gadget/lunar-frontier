@@ -3,7 +3,7 @@ extends "res://tests/visual/lander_pickup.gd"
 ## buffer, jump the live belt and reverse out of the service lane.
 
 
-func reach_quarry() -> void:
+func reach_quarry(required:=21) -> void:
 	if game.actor.position.x> -17.:
 		await head_to(-6.,-29.)
 		if failed:return
@@ -44,7 +44,7 @@ func reach_quarry() -> void:
 	if failed or not await inspect_near(press):return
 	if not await on_row("take:frame"):return
 	await dismiss()
-	check(game.frames>=21,"Frames for F40 and T12")
+	check(game.frames>=required,"Collect build frames for the expedition")
 	print("From quarry ",game.frames,"   ",game.actor.position)
 	if not failed:await save_session()
 

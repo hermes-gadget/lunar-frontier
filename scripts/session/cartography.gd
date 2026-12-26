@@ -2,6 +2,7 @@ class_name PolarSurvey
 extends RefCounted
 ## Exploration and route evidence share the same physical traversal. A pin
 ## is a navigation aid. It cannot create a corresponding driving sample.
+const Guidance:=preload("res://scripts/routes/recon.gd")
 const History:=preload("res://scripts/routes/survey.gd")
 const Geography:=preload("res://scripts/world/region.gd")
 const Catalog:=preload("res://scripts/sim/catalog.gd")
@@ -27,16 +28,28 @@ var unit_id:=0
 var kilometres:=0.
 var _last_drive:=Vector3.INF
 var _last_scan:=Vector3.INF
+var guide:=Guidance.new()
+var guided:=false
+var progress:=0
+var remaining:=0.
+var offset:=0.
+var toward:=Vector3.ZERO
+var turn:=0.
+var turn_distance:=0.
+var _topology:=-1
+var _sample_position:=Vector3.INF
+var _retry:=0.
 
 
 func setup(world:Node) -> void:
 	game=world
 	field=world.field
 	history=world.yard.fleet.history
+	guide.setup(field,world.yard.rocks)
 	surveyed["Landing Bench"]=0.
 
 
-func tick() -> void:
+func tick(dt:=1./60.) -> void:
 	var feet:Vector3=game.actor.position
 	if game.pilot.driving:
 		var p:Vector3=game.pilot.rover.position
@@ -50,6 +63,7 @@ func tick() -> void:
 	elif unit_id and game.yard.fleet.lines.has(unit_id):
 		point=game.yard.fleet.pose(game.yard.fleet.lines[unit_id]).origin
 	elif unit_id and not game.yard.units.has(unit_id):clear()
+	if not waypoint.is_empty():_follow(dt)
 	if feet.distance_squared_to(_last_scan)<9.: return
 	_last_scan=feet
 	for location:String in SITES:
@@ -69,12 +83,14 @@ func set_marker(label:String, pos:Vector3, id:=0) -> void:
 	waypoint=label
 	point=pos
 	unit_id=id
+	_end_guidance()
 	game.report("Waypoint   /   "+label,"The visor will guide you there.")
 
 
 func clear() -> void:
 	waypoint=""
 	unit_id=0
+	_end_guidance()
 
 
 func break_trace() -> void:
@@ -93,5 +109,88 @@ func restore(data:Dictionary) -> void:
 	unit_id=data.get("site",0)
 	kilometres=data.get("km",0.)
 	history.restore(data.get("trail",{}))
+	_end_guidance()
 	_last_drive=Vector3.INF
 	_last_scan=Vector3.INF
+
+
+func _end_guidance() -> void:
+	guide.cancel()
+	_topology=-1
+	_sample_position=Vector3.INF
+	guided=false
+	remaining=0.
+	progress=0
+	_retry=0
+
+
+func _follow(dt:float) -> void:
+	var pilot=game.pilot
+	guided=false
+	if not pilot.unlocked or waypoint==ROVER or game.yard.fleet.lines.has(unit_id):return
+	var vehicle:Vector3=pilot.rover.position
+	var here:=Vector2(vehicle.x,vehicle.z)
+	var goal:=Vector2(point.x,point.z)
+	var distance:=here.distance_to(goal)
+	if distance<28. or (distance<90. and guide.state==Guidance.IDLE):
+		if guide.state!=Guidance.IDLE:_end_guidance()
+		return
+	_retry=maxf(0.,_retry-dt)
+	if _topology!=game.yard.revision or (not _retry and (
+			guide.state==Guidance.NO_ROUTE and here.distance_to(guide.start)>20.
+			or guide.state==Guidance.READY and offset>28.)):
+		guide.begin(here,goal,game.yard.obstacles())
+		_topology=game.yard.revision
+		progress=0
+		_retry=2.4
+		_sample_position=Vector3.INF
+		remaining=0.
+	if guide.pending():guide.advance()
+	if guide.state!=Guidance.READY or guide.path.size()<2:return
+	if vehicle.distance_squared_to(_sample_position)>.45:
+		_sample_position=vehicle
+		_update_direction(vehicle)
+	guided=pilot.driving and remaining>20. and offset<44.
+
+
+func _update_direction(vehicle:Vector3) -> void:
+	var minimum:=INF
+	var nearest:=progress
+	var path:=guide.path
+	for i in range(maxi(0,progress-20),mini(path.size(),progress+22)):
+		var error:=path[i].distance_squared_to(vehicle)
+		if error<minimum:
+			nearest=i
+			minimum=error
+	progress=nearest
+	offset=sqrt(minimum)
+	remaining=guide.total()-guide.metres[nearest]+offset
+	turn_distance=0.
+	turn=0.
+	# Give the pilot enough warning to slow a loaded Kestrel. Ignore
+	# small corrections on a rolling grade and vertices under the wheels.
+	var last:=mini(path.size()-4,nearest+36)
+	for i in range(nearest+2,last):
+		var incoming:Vector3=path[i]-path[maxi(0,i-3)]
+		var outgoing:Vector3=path[i+3]-path[i]
+		var angle:=Vector2(incoming.x,incoming.z).angle_to(Vector2(outgoing.x,outgoing.z))
+		if absf(angle)>.32:
+			turn_distance=guide.metres[i]-guide.metres[nearest]
+			turn=angle
+			break
+	var lookahead:=clampi(roundi(6.+game.pilot.rover.speed_mps*.70),7,15)
+	if turn_distance>0. and turn_distance<26.:lookahead=6
+	if offset>11.:lookahead=4
+	toward=path[mini(path.size()-1,nearest+lookahead)]
+
+
+func drive_note() -> String:
+	if guide.pending():return "Surveying the terrain…"
+	if guide.state==Guidance.NO_ROUTE:return "No clear route     /     Direct bearing"
+	if guide.state!=Guidance.READY:return ""
+	var load_kg:float=game.pilot.rover.load_kg
+	var energy:=guide.consumption(load_kg)*remaining/maxf(1.,guide.total())
+	var left:=roundi(100.*(game.pilot.charge-energy)/game.pilot.BATTERY)
+	var reserve:="~%d%% on arrival"%left if left>0 else "Recharge before driving"
+	return "By road   %.2f km   /   ~%.1f kWh\nPeak %d%%   /   %s"%[
+		remaining*.001,energy,roundi(guide.peak*100.),reserve]

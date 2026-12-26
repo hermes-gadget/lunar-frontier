@@ -45,6 +45,7 @@ var _landing_notified := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
+	Input.joy_connection_changed.connect(controls.pad_connection)
 	add_child(audio)
 	options.load_player()
 	options.apply_input(controls)

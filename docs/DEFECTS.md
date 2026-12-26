@@ -112,3 +112,9 @@
 
 
 * The T12 status read like one connection after linking two separate spans. It now labels the aggregate length and loss. The F40 heat gauge labels the current percentage and marks the governor limit. Workshop reviews name the finished order quantity separately from incoming raw loads.
+
+
+* The visor kept asking for silica on a deliberate trip for ilmenite. A selected missing deposit now takes priority. Any missing supply aboard takes precedence on the return leg.
+* Route suggestions originally failed to reach the occupied landing pad. Stop short of the footprint, compute guidance using the rover nose and signal when to slow down before a descending corner. Tested on the approach from Far Spur and at the sharp bend north of Glass Flats.
+* The player had to scroll past a full workshop inventory to see the receiving action. Put eligible deposits first and show how much will fit. When eight loads arrive at a depot with room for two, offer rack expansion on the Cargo page. A partial transfer leaves the remainder where it was.
+* Changing the last input device could cancel the throttle, or vertical steering-stick motion could accelerate the rover. Gear and speed now follow the physical vehicle. Drive controls clear on menu entry, focus loss and controller disconnection.

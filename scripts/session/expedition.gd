@@ -8,6 +8,7 @@ const Lander := preload("res://scripts/structures/lander.gd")
 const EVA := preload("res://scripts/actors/eva.gd")
 const Arrival := preload("res://scripts/session/arrival.gd")
 const Pilot := preload("res://scripts/session/pilot.gd")
+const Instruments:=preload("res://scripts/vehicles/instruments.gd")
 const HUD := preload("res://scripts/ui/visor.gd")
 const Controls := preload("res://scripts/input/bindings.gd")
 const Mix := preload("res://scripts/audio/mix.gd")
@@ -76,6 +77,7 @@ var panel: Control
 var target:=0
 var colleague:Routines.Watch
 var visor := HUD.new()
+var instruments:=Instruments.new()
 var inputs: Controls
 var audio: Mix
 var quality := 2
@@ -179,6 +181,8 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	add_child(layer)
 	layer.add_child(visor)
 	visor.setup(self,inputs)
+	add_child(instruments)
+	if instruments.setup(pilot.rover,level):instruments.bind_inset(visor.aft)
 	add_child(fabricator)
 	fabricator.setup(self)
 	fabricator.placed.connect(func(_id:int):hands.event(&"place"))
@@ -430,8 +434,10 @@ func _physics_process(dt: float) -> void:
 			control and inputs.sprint(),control and _jump,inputs.held("slow"))
 	_jump = false
 	pilot.tick(dt,inputs,free_look)
+	var in_cab:=free_look and pilot.driving and not pilot.chase and not fabricator.operating()
+	instruments.sample(dt,in_cab,pilot.throttle,in_cab and inputs.held("back"))
 	services.tick(dt)
-	chart.tick()
+	chart.tick(dt)
 	arrival.advance(dt,actor.position)
 	var passed:=shift.scale(dt)
 	if arrival.deployed():
@@ -439,7 +445,7 @@ func _physics_process(dt: float) -> void:
 		yard.parked=pilot.rover.position if pilot.unlocked and pilot.rover.speed_mps<=.5 else Vector3.INF
 		yard.fleet.boots=Vector3.INF if pilot.driving else actor.position
 		yard.tick(passed)
-		crew.advance(passed,camera.position,actor.position)
+		crew.advance(passed,actor.eye_transform().origin if fabricator.aerial else camera.position,actor.position)
 		_crew_stores(passed)
 		orders.monitor(passed,actor.position,pilot.driving,provisions.supplied and provisions.operational)
 		camp.update(passed,camera.position,actor.position)
@@ -617,7 +623,7 @@ func _feedback(dt: float) -> void:
 	visor.order = orders.title()
 	visor.guidance = arrival.guidance()
 	if visor.guidance.is_empty():
-		visor.guidance = orders.guidance(actor.position)
+		visor.guidance = orders.guidance(actor.position,chart.waypoint)
 	visor.hint = camp.door_status
 	visor.subsystem = ""
 	if frames>0 and not pilot.driving:
