@@ -1,0 +1,65 @@
+{
+  "model": "ore",
+  "glb": "assets/industry/ore.glb",
+  "source": "art/industry/ore.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Full-detail geometry. Use ore_far.glb for distant instances.",
+  "godot_aabb": [
+    [
+      -0.37065,
+      0.0,
+      -0.532
+    ],
+    [
+      0.37065,
+      0.83908,
+      0.532
+    ]
+  ],
+  "godot_markers": [
+    "Base",
+    "Pickup"
+  ],
+  "motion": {},
+  "mesh": {
+    "bytes": 6332268,
+    "triangles": 10204,
+    "vertices": 12464,
+    "nodes": {
+      "OreCrate": [
+        0,
+        0,
+        0
+      ],
+      "OreAggregate": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ],
+      "Pickup": [
+        0,
+        0.894,
+        0
+      ]
+    },
+    "surfaces": 17,
+    "materials": 17,
+    "normal_mapped_materials": 12,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM",
+      "LFI_Basalt_N",
+      "LFI_Basalt_ORM"
+    ]
+  }
+}

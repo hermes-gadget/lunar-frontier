@@ -1,0 +1,60 @@
+{
+  "model": "rail_far",
+  "glb": "assets/industry/rail_far.glb",
+  "source": "art/industry/rail_far.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Independent single-surface distant mesh groups for MultiMesh.",
+  "godot_aabb": [
+    [
+      -0.512,
+      0.0,
+      -1.0
+    ],
+    [
+      0.512,
+      1.05,
+      1.0
+    ]
+  ],
+  "godot_markers": [
+    "RailStart",
+    "RailEnd"
+  ],
+  "motion": {
+    "RailSupport": "Scale local Y independently, preserving the crown."
+  },
+  "mesh": {
+    "bytes": 34580,
+    "triangles": 264,
+    "vertices": 502,
+    "nodes": {
+      "RailSpan": [
+        0,
+        0,
+        0
+      ],
+      "RailSupport": [
+        0,
+        0.746,
+        0
+      ],
+      "RailStart": [
+        0,
+        1.05,
+        1
+      ],
+      "RailEnd": [
+        0,
+        1.05,
+        -1
+      ]
+    },
+    "surfaces": 2,
+    "materials": 1,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  }
+}

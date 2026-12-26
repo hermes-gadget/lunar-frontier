@@ -1,0 +1,47 @@
+{
+  "model": "ice_far",
+  "glb": "assets/industry/ice_far.glb",
+  "source": "art/industry/ice_far.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Independent single-surface distant mesh groups for MultiMesh.",
+  "godot_aabb": [
+    [
+      -0.3545,
+      0.0,
+      -0.518
+    ],
+    [
+      0.3545,
+      1.0055,
+      0.518
+    ]
+  ],
+  "godot_markers": [
+    "Base"
+  ],
+  "motion": {},
+  "mesh": {
+    "bytes": 45716,
+    "triangles": 576,
+    "vertices": 678,
+    "nodes": {
+      "IceDrums": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ]
+    },
+    "surfaces": 1,
+    "materials": 1,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  }
+}

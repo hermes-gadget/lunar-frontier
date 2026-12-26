@@ -1,0 +1,1175 @@
+{
+  "source": "art/works/field_utilities.blend",
+  "generator": "art/works/build.py",
+  "blender": "4.5.18 LTS",
+  "coordinates": "Godot metres, up +Y, controls toward -Z. Positive X is the depot transport direction.",
+  "origin": "Original Lunar Frontier models, mechanical assemblies, wafer pattern, signage and PBR maps. DejaVu Sans and Mono rasterized labels.",
+  "lod": "Full authored meshes. Generate secondary mesh LOD during import.",
+  "models": {
+    "solar": {
+      "asset": "assets/works/solar.glb",
+      "sha256": "be3cb01b126c4e92164787779bbb4f213a286432c047e2c25b250a3e7618b1d8",
+      "bytes": 9037932,
+      "footprint_xz_m": [
+        6,
+        4
+      ],
+      "min_xyz_m": [
+        -2.83056,
+        0.0,
+        -1.806
+      ],
+      "max_xyz_m": [
+        2.83056,
+        4.47562,
+        1.729
+      ],
+      "triangles": 43074,
+      "meshes": 9,
+      "surfaces": 85,
+      "materials": 16,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "field_signs": [
+          2048,
+          2048
+        ],
+        "sw07_blanket_n": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_grain": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_orm": [
+          1024,
+          1024
+        ],
+        "field_wafers": [
+          1024,
+          2048
+        ]
+      },
+      "nodes": [
+        {
+          "name": "SolarAnchor",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -0.538,
+            1.05,
+            -1.806
+          ],
+          "position_local_m": [
+            -0.538,
+            1.05,
+            -1.806
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -0.538,
+              1.05,
+              -1.806
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            0.538,
+            1.05,
+            -1.806
+          ],
+          "position_local_m": [
+            0.538,
+            1.05,
+            -1.806
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              0.538,
+              1.05,
+              -1.806
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.284,
+            -1.502
+          ],
+          "position_local_m": [
+            0.0,
+            1.284,
+            -1.502
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "SolarPitch",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            3.118,
+            0.325
+          ],
+          "position_local_m": [
+            0.0,
+            3.118,
+            0.325
+          ],
+          "control": {
+            "axis": "X",
+            "stowed_deg": 0,
+            "deployed_deg": 17
+          }
+        },
+        {
+          "name": "InnerLeft",
+          "parent": "SolarPitch",
+          "pivot_m": [
+            -0.539,
+            3.19022,
+            0.08879
+          ],
+          "position_local_m": [
+            -0.539,
+            0.0,
+            -0.247
+          ],
+          "control": {
+            "axis": "Y",
+            "stowed_deg": -90,
+            "deployed_deg": 0
+          }
+        },
+        {
+          "name": "OuterLeft",
+          "parent": "InnerLeft",
+          "pivot_m": [
+            -1.739,
+            3.16975,
+            0.15573
+          ],
+          "position_local_m": [
+            -1.2,
+            0.0,
+            0.07
+          ],
+          "control": {
+            "axis": "Y",
+            "stowed_deg": -180,
+            "deployed_deg": 0
+          }
+        },
+        {
+          "name": "InnerRight",
+          "parent": "SolarPitch",
+          "pivot_m": [
+            0.539,
+            3.19022,
+            0.08879
+          ],
+          "position_local_m": [
+            0.539,
+            0.0,
+            -0.247
+          ],
+          "control": {
+            "axis": "Y",
+            "stowed_deg": 90,
+            "deployed_deg": 0
+          }
+        },
+        {
+          "name": "OuterRight",
+          "parent": "InnerRight",
+          "pivot_m": [
+            1.739,
+            3.16975,
+            0.15573
+          ],
+          "position_local_m": [
+            1.2,
+            0.0,
+            0.07
+          ],
+          "control": {
+            "axis": "Y",
+            "stowed_deg": 180,
+            "deployed_deg": 0
+          }
+        }
+      ]
+    },
+    "battery": {
+      "asset": "assets/works/battery.glb",
+      "sha256": "8cefda45fae325eea321ae333c3dc45d7c9223f2209c7ff6ea641609539f4876",
+      "bytes": 8027900,
+      "footprint_xz_m": [
+        3,
+        2
+      ],
+      "min_xyz_m": [
+        -1.4645,
+        0.0,
+        -0.985
+      ],
+      "max_xyz_m": [
+        1.4645,
+        2.57243,
+        0.9305
+      ],
+      "triangles": 44758,
+      "meshes": 14,
+      "surfaces": 91,
+      "materials": 15,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "field_signs": [
+          2048,
+          2048
+        ],
+        "sw07_blanket_n": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_grain": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_orm": [
+          1024,
+          1024
+        ]
+      },
+      "nodes": [
+        {
+          "name": "BatteryPallet",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -1.221,
+            1.05,
+            -0.985
+          ],
+          "position_local_m": [
+            -1.221,
+            1.05,
+            -0.985
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -1.221,
+              1.05,
+              -0.985
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            1.221,
+            1.05,
+            -0.985
+          ],
+          "position_local_m": [
+            1.221,
+            1.05,
+            -0.985
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              1.221,
+              1.05,
+              -0.985
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "Cell1",
+          "parent": null,
+          "pivot_m": [
+            -0.742,
+            0.574,
+            -0.007
+          ],
+          "position_local_m": [
+            -0.742,
+            0.574,
+            -0.007
+          ],
+          "control": "Removable service cassette. Withdraw forward with the bank isolated."
+        },
+        {
+          "name": "Cell2",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.574,
+            -0.007
+          ],
+          "position_local_m": [
+            0.0,
+            0.574,
+            -0.007
+          ],
+          "control": "Removable service cassette. Withdraw forward with the bank isolated."
+        },
+        {
+          "name": "Cell3",
+          "parent": null,
+          "pivot_m": [
+            0.742,
+            0.574,
+            -0.007
+          ],
+          "position_local_m": [
+            0.742,
+            0.574,
+            -0.007
+          ],
+          "control": "Removable service cassette. Withdraw forward with the bank isolated."
+        },
+        {
+          "name": "ReserveBus",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "Charge1",
+          "parent": null,
+          "pivot_m": [
+            -0.444,
+            1.528,
+            -0.948
+          ],
+          "position_local_m": [
+            -0.444,
+            1.528,
+            -0.948
+          ],
+          "control": "Toggle visibility from left to right as charge fills."
+        },
+        {
+          "name": "Charge2",
+          "parent": null,
+          "pivot_m": [
+            -0.222,
+            1.528,
+            -0.948
+          ],
+          "position_local_m": [
+            -0.222,
+            1.528,
+            -0.948
+          ],
+          "control": "Toggle visibility from left to right as charge fills."
+        },
+        {
+          "name": "Charge3",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.528,
+            -0.948
+          ],
+          "position_local_m": [
+            0.0,
+            1.528,
+            -0.948
+          ],
+          "control": "Toggle visibility from left to right as charge fills."
+        },
+        {
+          "name": "Charge4",
+          "parent": null,
+          "pivot_m": [
+            0.222,
+            1.528,
+            -0.948
+          ],
+          "position_local_m": [
+            0.222,
+            1.528,
+            -0.948
+          ],
+          "control": "Toggle visibility from left to right as charge fills."
+        },
+        {
+          "name": "Charge5",
+          "parent": null,
+          "pivot_m": [
+            0.444,
+            1.528,
+            -0.948
+          ],
+          "position_local_m": [
+            0.444,
+            1.528,
+            -0.948
+          ],
+          "control": "Toggle visibility from left to right as charge fills."
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.508,
+            0.841
+          ],
+          "position_local_m": [
+            0.0,
+            1.508,
+            0.841
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "Radiator",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.894,
+            0.576
+          ],
+          "position_local_m": [
+            0.0,
+            1.894,
+            0.576
+          ],
+          "control": {
+            "axis": "X",
+            "deployed_deg": 32,
+            "stowed_deg": 0
+          }
+        }
+      ]
+    },
+    "mast": {
+      "asset": "assets/works/mast.glb",
+      "sha256": "566227c7176f2fca0e1aa0a412218b52d5599b5c87d3947c2f95b9678fe906db",
+      "bytes": 7615376,
+      "footprint_xz_m": [
+        3,
+        3
+      ],
+      "min_xyz_m": [
+        -1.445,
+        0.0,
+        -1.274
+      ],
+      "max_xyz_m": [
+        1.445,
+        6.32069,
+        1.465
+      ],
+      "triangles": 37868,
+      "meshes": 10,
+      "surfaces": 91,
+      "materials": 18,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_n": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_grain": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_orm": [
+          1024,
+          1024
+        ],
+        "field_signs": [
+          2048,
+          2048
+        ]
+      },
+      "nodes": [
+        {
+          "name": "SurveyTripod",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -0.235,
+            1.05,
+            -1.274
+          ],
+          "position_local_m": [
+            -0.235,
+            1.05,
+            -1.274
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -0.235,
+              1.05,
+              -1.274
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            0.235,
+            1.05,
+            -1.274
+          ],
+          "position_local_m": [
+            0.235,
+            1.05,
+            -1.274
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              0.235,
+              1.05,
+              -1.274
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.342,
+            -1.066
+          ],
+          "position_local_m": [
+            0.0,
+            1.342,
+            -1.066
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "OuterStage",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "MiddleStage",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            2.41,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            2.41,
+            -0.0
+          ],
+          "control": {
+            "axis": "Y",
+            "deployed_offset_m": 0,
+            "stowed_offset_m": -0.947,
+            "stage": "late"
+          }
+        },
+        {
+          "name": "TopStage",
+          "parent": "MiddleStage",
+          "pivot_m": [
+            0.0,
+            3.502,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            1.092,
+            -0.0
+          ],
+          "control": {
+            "axis": "Y",
+            "deployed_offset_m": 0,
+            "stowed_offset_m": -0.89,
+            "stage": "early"
+          }
+        },
+        {
+          "name": "Azimuth",
+          "parent": "TopStage",
+          "pivot_m": [
+            0.0,
+            4.583,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            1.081,
+            -0.0
+          ],
+          "control": {
+            "axis": "Y",
+            "deployed_deg": 0,
+            "stowed_deg": 0,
+            "range_deg": [
+              -180,
+              180
+            ]
+          }
+        },
+        {
+          "name": "Rangefinder",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "Elevation",
+          "parent": "Azimuth",
+          "pivot_m": [
+            0.0,
+            5.086,
+            0.129
+          ],
+          "position_local_m": [
+            0.0,
+            0.503,
+            0.129
+          ],
+          "control": {
+            "axis": "X",
+            "deployed_deg": 24,
+            "stowed_deg": 77,
+            "range_deg": [
+              12,
+              77
+            ]
+          }
+        }
+      ]
+    },
+    "depot": {
+      "asset": "assets/works/depot.glb",
+      "sha256": "979a01b54c948675b8b5117dd8816597840e319188b0a2cf188a1298ab8f259b",
+      "bytes": 9889580,
+      "footprint_xz_m": [
+        5,
+        4
+      ],
+      "min_xyz_m": [
+        -2.5,
+        0.0,
+        -1.9985
+      ],
+      "max_xyz_m": [
+        2.5,
+        3.336,
+        1.9985
+      ],
+      "triangles": 80852,
+      "meshes": 18,
+      "surfaces": 140,
+      "materials": 16,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "field_signs": [
+          2048,
+          2048
+        ],
+        "sw07_blanket_n": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_grain": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_orm": [
+          1024,
+          1024
+        ]
+      },
+      "nodes": [
+        {
+          "name": "DepotPallet",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "RailLeft",
+          "parent": null,
+          "pivot_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_input",
+            "position_m": [
+              -2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              -1.0,
+              -0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "RailRight",
+          "parent": null,
+          "pivot_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_output",
+            "position_m": [
+              2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              1.0,
+              0.0,
+              -0.0
+            ]
+          }
+        },
+        {
+          "name": "DepotFrame",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "InputHousing",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "InRearGate",
+          "parent": null,
+          "pivot_m": [
+            -2.326,
+            1.792,
+            1.13
+          ],
+          "position_local_m": [
+            -2.326,
+            1.792,
+            1.13
+          ],
+          "control": {
+            "axis": "Z",
+            "stowed_offset_m": -0.756,
+            "deployed_offset_m": 0
+          }
+        },
+        {
+          "name": "InFrontGate",
+          "parent": null,
+          "pivot_m": [
+            -2.326,
+            1.792,
+            -1.13
+          ],
+          "position_local_m": [
+            -2.326,
+            1.792,
+            -1.13
+          ],
+          "control": {
+            "axis": "Z",
+            "stowed_offset_m": 0.756,
+            "deployed_offset_m": 0
+          }
+        },
+        {
+          "name": "OutputHousing",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "OutRearGate",
+          "parent": null,
+          "pivot_m": [
+            2.326,
+            1.792,
+            1.13
+          ],
+          "position_local_m": [
+            2.326,
+            1.792,
+            1.13
+          ],
+          "control": {
+            "axis": "Z",
+            "stowed_offset_m": -0.756,
+            "deployed_offset_m": 0
+          }
+        },
+        {
+          "name": "OutFrontGate",
+          "parent": null,
+          "pivot_m": [
+            2.326,
+            1.792,
+            -1.13
+          ],
+          "position_local_m": [
+            2.326,
+            1.792,
+            -1.13
+          ],
+          "control": {
+            "axis": "Z",
+            "stowed_offset_m": 0.756,
+            "deployed_offset_m": 0
+          }
+        },
+        {
+          "name": "HarborRoof",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            2.692,
+            -1.923
+          ],
+          "position_local_m": [
+            0.0,
+            2.692,
+            -1.923
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "StockRearLeft",
+          "parent": null,
+          "pivot_m": [
+            -1.008,
+            1.037,
+            1.287
+          ],
+          "position_local_m": [
+            -1.008,
+            1.037,
+            1.287
+          ],
+          "control": "Show or hide this storage cassette to represent fill."
+        },
+        {
+          "name": "StockFrontLeft",
+          "parent": null,
+          "pivot_m": [
+            -1.008,
+            1.037,
+            -1.287
+          ],
+          "position_local_m": [
+            -1.008,
+            1.037,
+            -1.287
+          ],
+          "control": "Show or hide this storage cassette to represent fill."
+        },
+        {
+          "name": "StockRearRight",
+          "parent": null,
+          "pivot_m": [
+            1.008,
+            1.037,
+            1.287
+          ],
+          "position_local_m": [
+            1.008,
+            1.037,
+            1.287
+          ],
+          "control": "Show or hide this storage cassette to represent fill."
+        },
+        {
+          "name": "StockFrontRight",
+          "parent": null,
+          "pivot_m": [
+            1.008,
+            1.037,
+            -1.287
+          ],
+          "position_local_m": [
+            1.008,
+            1.037,
+            -1.287
+          ],
+          "control": "Show or hide this storage cassette to represent fill."
+        }
+      ]
+    }
+  },
+  "source_bytes": 9545687
+}

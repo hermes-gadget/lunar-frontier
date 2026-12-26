@@ -1,0 +1,154 @@
+{
+  "model": "press",
+  "glb": "assets/industry/press.glb",
+  "source": "art/industry/press.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Full-resolution source. Additional LODs depend on Godot import.",
+  "godot_aabb": [
+    [
+      -2.5,
+      0.0,
+      -1.94947
+    ],
+    [
+      2.5,
+      4.81402,
+      1.996
+    ]
+  ],
+  "godot_markers": [
+    "RailLeft",
+    "RailRight",
+    "RailStation",
+    "LoadPad",
+    "PowerPort",
+    "OperatorPanel",
+    "Anvil",
+    "HeatSource"
+  ],
+  "motion": {
+    "PressBlank": "Toggle for a live workpiece. Do not raise with Platen.",
+    "Platen": "Drive local Y from the rest position down by 0.479 m. Use one shared phase for Platen and both pistons.",
+    "PistonLeft": "Drive local Y from the rest position down by 0.479 m. Use one shared phase for Platen and both pistons.",
+    "PistonRight": "Drive local Y from the rest position down by 0.479 m. Use one shared phase for Platen and both pistons."
+  },
+  "mesh": {
+    "bytes": 8134516,
+    "triangles": 101040,
+    "vertices": 93686,
+    "nodes": {
+      "PressSaddle": [
+        0,
+        0,
+        0
+      ],
+      "PressFrame": [
+        0,
+        0,
+        0
+      ],
+      "PressAnvil": [
+        0,
+        0,
+        0
+      ],
+      "PressBlank": [
+        0,
+        1.444,
+        -1.264
+      ],
+      "Platen": [
+        0,
+        2.043,
+        -1.264
+      ],
+      "PistonLeft": [
+        -0.428,
+        2.438,
+        -1.264
+      ],
+      "PistonRight": [
+        0.428,
+        2.438,
+        -1.264
+      ],
+      "PressHeadstock": [
+        0,
+        0,
+        0
+      ],
+      "PressStatus": [
+        0,
+        0,
+        0
+      ],
+      "PressFurnace": [
+        0,
+        0,
+        0
+      ],
+      "PressHeat": [
+        0,
+        0,
+        0
+      ],
+      "PressServices": [
+        0,
+        0,
+        0
+      ],
+      "RailLeft": [
+        -2.5,
+        1.05,
+        0
+      ],
+      "RailRight": [
+        2.5,
+        1.05,
+        0
+      ],
+      "RailStation": [
+        0,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "PowerPort": [
+        1.91,
+        0.961,
+        1.9785
+      ],
+      "OperatorPanel": [
+        2.024,
+        1.863,
+        -1.792
+      ],
+      "Anvil": [
+        0,
+        1.444,
+        -1.264
+      ],
+      "HeatSource": [
+        0,
+        1.801,
+        -1.227
+      ]
+    },
+    "surfaces": 115,
+    "materials": 27,
+    "normal_mapped_materials": 12,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  }
+}

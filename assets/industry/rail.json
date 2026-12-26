@@ -1,0 +1,65 @@
+{
+  "model": "rail",
+  "glb": "assets/industry/rail.glb",
+  "source": "art/industry/rail.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Full-detail geometry. Use rail_far.glb for distant instances.",
+  "godot_aabb": [
+    [
+      -0.539,
+      0.0,
+      -1.0
+    ],
+    [
+      0.539,
+      1.05,
+      1.0
+    ]
+  ],
+  "godot_markers": [
+    "RailStart",
+    "RailEnd"
+  ],
+  "motion": {
+    "RailSupport": "Optional local Y extension about crown to fit terrain. Keep span at Y 1.05."
+  },
+  "mesh": {
+    "bytes": 3275212,
+    "triangles": 5692,
+    "vertices": 6252,
+    "nodes": {
+      "RailSpan": [
+        0,
+        0,
+        0
+      ],
+      "RailSupport": [
+        0,
+        0.746,
+        0
+      ],
+      "RailStart": [
+        0,
+        1.05,
+        1
+      ],
+      "RailEnd": [
+        0,
+        1.05,
+        -1
+      ]
+    },
+    "surfaces": 22,
+    "materials": 14,
+    "normal_mapped_materials": 10,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  }
+}

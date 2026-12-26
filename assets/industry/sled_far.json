@@ -1,0 +1,53 @@
+{
+  "model": "sled_far",
+  "glb": "assets/industry/sled_far.glb",
+  "source": "art/industry/sled_far.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Independent single-surface distant mesh groups for MultiMesh.",
+  "godot_aabb": [
+    [
+      -0.602,
+      1.046,
+      -0.758
+    ],
+    [
+      0.602,
+      1.5665,
+      0.758
+    ]
+  ],
+  "godot_markers": [
+    "LoadPad",
+    "TrackContact"
+  ],
+  "motion": {},
+  "mesh": {
+    "bytes": 47504,
+    "triangles": 472,
+    "vertices": 716,
+    "nodes": {
+      "ShuttleCradle": [
+        0,
+        0,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "TrackContact": [
+        0,
+        1.05,
+        0
+      ]
+    },
+    "surfaces": 1,
+    "materials": 1,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "model": "ice",
+  "glb": "assets/industry/ice.glb",
+  "source": "art/industry/ice.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Full-detail geometry. Use ice_far.glb for distant instances.",
+  "godot_aabb": [
+    [
+      -0.37065,
+      0.0,
+      -0.532
+    ],
+    [
+      0.37065,
+      1.023,
+      0.532
+    ]
+  ],
+  "godot_markers": [
+    "Base",
+    "Pickup"
+  ],
+  "motion": {},
+  "mesh": {
+    "bytes": 3352500,
+    "triangles": 8852,
+    "vertices": 7622,
+    "nodes": {
+      "IceDrums": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ],
+      "Pickup": [
+        0,
+        1.025,
+        0
+      ]
+    },
+    "surfaces": 13,
+    "materials": 13,
+    "normal_mapped_materials": 10,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  }
+}

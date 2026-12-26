@@ -1,0 +1,169 @@
+{
+  "model": "digger",
+  "glb": "assets/industry/digger.glb",
+  "source": "art/industry/digger.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Full-resolution source. Additional LODs depend on Godot import.",
+  "godot_aabb": [
+    [
+      -2.5,
+      -0.067,
+      -2.4705
+    ],
+    [
+      2.5,
+      4.64313,
+      2.478
+    ]
+  ],
+  "godot_markers": [
+    "RailLeft",
+    "RailRight",
+    "RailStation",
+    "LoadPad",
+    "PowerPort",
+    "OperatorPanel",
+    "DrillContact",
+    "CutterContact",
+    "HopperMouth",
+    "Discharge"
+  ],
+  "motion": {
+    "Auger": "Local Y rotary drive. Nominal angular speed 1.85 radians per second.",
+    "CutterWheel": "Local Z sweep, starting at 0.89 radians per second. One rigid impeller.",
+    "DiggerGateLeft": "−0.397 m on local X at discharge.",
+    "DiggerGateRight": "+0.397 m on local X at discharge.",
+    "DiggerHopperLoad": "Visible while buffer holds material. Hide once the final batch leaves the gate."
+  },
+  "mesh": {
+    "bytes": 11128252,
+    "triangles": 100418,
+    "vertices": 99532,
+    "nodes": {
+      "DiggerSaddle": [
+        0,
+        0,
+        0
+      ],
+      "DiggerHousing": [
+        0,
+        0,
+        0
+      ],
+      "DiggerStatus": [
+        0,
+        0,
+        0
+      ],
+      "Auger": [
+        -1.098,
+        0,
+        -1.842
+      ],
+      "DiggerHeadstock": [
+        0,
+        0,
+        0
+      ],
+      "CutterWheel": [
+        0.746,
+        0.9,
+        -1.802
+      ],
+      "DiggerCrusher": [
+        0,
+        0,
+        0
+      ],
+      "DiggerHopper": [
+        0,
+        0,
+        0
+      ],
+      "DiggerGateLeft": [
+        0.332,
+        2.648,
+        0
+      ],
+      "DiggerGateRight": [
+        0.736,
+        2.648,
+        0
+      ],
+      "DiggerHopperLoad": [
+        0.534,
+        3.384,
+        0
+      ],
+      "DiggerSpoil": [
+        0,
+        0,
+        0
+      ],
+      "RailLeft": [
+        -2.5,
+        1.05,
+        0
+      ],
+      "RailRight": [
+        2.5,
+        1.05,
+        0
+      ],
+      "RailStation": [
+        0,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "PowerPort": [
+        1.91,
+        0.961,
+        2.4785
+      ],
+      "OperatorPanel": [
+        2.021,
+        1.284,
+        -1.545
+      ],
+      "DrillContact": [
+        -1.098,
+        0.018,
+        -1.842
+      ],
+      "CutterContact": [
+        0.746,
+        0.024,
+        -1.802
+      ],
+      "HopperMouth": [
+        0.534,
+        3.91,
+        0
+      ],
+      "Discharge": [
+        0.534,
+        2.521,
+        0
+      ]
+    },
+    "surfaces": 95,
+    "materials": 27,
+    "normal_mapped_materials": 18,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM",
+      "LFI_Basalt_N",
+      "LFI_Basalt_ORM"
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "model": "sled",
+  "glb": "assets/industry/sled.glb",
+  "source": "art/industry/sled.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Full-detail geometry. Use sled_far.glb for distant instances.",
+  "godot_aabb": [
+    [
+      -0.618,
+      1.03679,
+      -0.78696
+    ],
+    [
+      0.618,
+      1.5705,
+      0.78696
+    ]
+  ],
+  "godot_markers": [
+    "LoadPad",
+    "TrackContact"
+  ],
+  "motion": {
+    "SledFrontRoller": "Local X roll = −distance / 0.095 radians for travel toward −Z.",
+    "SledRearRoller": "Local X roll = −distance / 0.095 radians for travel toward −Z."
+  },
+  "mesh": {
+    "bytes": 3716832,
+    "triangles": 16064,
+    "vertices": 14156,
+    "nodes": {
+      "ShuttleCradle": [
+        0,
+        0,
+        0
+      ],
+      "SledFrontRoller": [
+        0,
+        1.145,
+        -0.482
+      ],
+      "SledRearRoller": [
+        0,
+        1.145,
+        0.482
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "TrackContact": [
+        0,
+        1.05,
+        0
+      ]
+    },
+    "surfaces": 26,
+    "materials": 18,
+    "normal_mapped_materials": 9,
+    "embedded_1024_png": [
+      "LFI_Machine_N",
+      "LFI_Machine_ORM",
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM"
+    ]
+  }
+}

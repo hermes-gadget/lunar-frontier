@@ -1,0 +1,1505 @@
+{
+  "source": "art/volatiles/volatile_line.blend",
+  "generator": "art/volatiles/build.py",
+  "blender": "4.5.18 LTS",
+  "coordinates": "Godot in metres, Y up. Utility controls face \u2212Z. Flow at stationary machines along +X. Sled payload long axis Z.",
+  "origin": "Lunar Frontier original industrial designs, procedural materials and lettering atlas. DejaVu Sans and Mono for raster labels.",
+  "lod": "Standalone one-surface, texture-free far models for sled payloads. Full-detail utility meshes allow secondary imported mesh LOD.",
+  "models": {
+    "purifier": {
+      "asset": "assets/volatiles/purifier.glb",
+      "sha256": "92da5b59518fabf2503b03f8972b810beb2a42654fb925327f93be001ed66d36",
+      "bytes": 9432100,
+      "footprint_xz_m": [
+        5.0,
+        4.0
+      ],
+      "min_xyz_m": [
+        -2.5,
+        0.0,
+        -1.993
+      ],
+      "max_xyz_m": [
+        2.5,
+        4.5175,
+        1.986971
+      ],
+      "triangles": 67754,
+      "meshes": 15,
+      "surfaces": 90,
+      "materials": 20,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "volatile_stencil": [
+          2048,
+          2048
+        ],
+        "sw07_blanket_n": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_grain": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_orm": [
+          1024,
+          1024
+        ]
+      },
+      "nodes": [
+        {
+          "name": "Saddle",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.998,
+            1.062,
+            -1.908
+          ],
+          "position_local_m": [
+            0.998,
+            1.062,
+            -1.908
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "RailLeft",
+          "parent": null,
+          "pivot_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_input",
+            "position_m": [
+              -2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              -1.0,
+              -0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "RailRight",
+          "parent": null,
+          "pivot_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_output",
+            "position_m": [
+              2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              1.0,
+              0.0,
+              -0.0
+            ]
+          }
+        },
+        {
+          "name": "BearingCradle",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "Drum",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            3.682,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            3.682,
+            -0.0
+          ],
+          "control": {
+            "axis": "X",
+            "mode": "continuous",
+            "cycle_deg": 360
+          }
+        },
+        {
+          "name": "WaterManifold",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "Level1",
+          "parent": null,
+          "pivot_m": [
+            0.773,
+            1.7389,
+            -1.894
+          ],
+          "position_local_m": [
+            0.773,
+            1.7389,
+            -1.894
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Level2",
+          "parent": null,
+          "pivot_m": [
+            0.773,
+            1.8227,
+            -1.894
+          ],
+          "position_local_m": [
+            0.773,
+            1.8227,
+            -1.894
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Level3",
+          "parent": null,
+          "pivot_m": [
+            0.773,
+            1.9065,
+            -1.894
+          ],
+          "position_local_m": [
+            0.773,
+            1.9065,
+            -1.894
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Level4",
+          "parent": null,
+          "pivot_m": [
+            0.773,
+            1.9903,
+            -1.894
+          ],
+          "position_local_m": [
+            0.773,
+            1.9903,
+            -1.894
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Level5",
+          "parent": null,
+          "pivot_m": [
+            0.773,
+            2.0741,
+            -1.894
+          ],
+          "position_local_m": [
+            0.773,
+            2.0741,
+            -1.894
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Bypass",
+          "parent": null,
+          "pivot_m": [
+            1.186,
+            2.133,
+            -1.891
+          ],
+          "position_local_m": [
+            1.186,
+            2.133,
+            -1.891
+          ],
+          "control": "Valve handwheel. Rotate around the shaft, limited to a quarter turn."
+        }
+      ]
+    },
+    "electrolyser": {
+      "asset": "assets/volatiles/electrolyser.glb",
+      "sha256": "31a8eb2b43e1c7e61a408779c1a1087ba00518a7fc07482a45bc6157417a2d2c",
+      "bytes": 6834736,
+      "footprint_xz_m": [
+        5.0,
+        4.0
+      ],
+      "min_xyz_m": [
+        -2.5,
+        0.0,
+        -1.993
+      ],
+      "max_xyz_m": [
+        2.5,
+        5.239411,
+        1.9746
+      ],
+      "triangles": 67744,
+      "meshes": 22,
+      "surfaces": 105,
+      "materials": 20,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "volatile_stencil": [
+          2048,
+          2048
+        ]
+      },
+      "nodes": [
+        {
+          "name": "Saddle",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.998,
+            1.062,
+            -1.908
+          ],
+          "position_local_m": [
+            0.998,
+            1.062,
+            -1.908
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "RailLeft",
+          "parent": null,
+          "pivot_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_input",
+            "position_m": [
+              -2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              -1.0,
+              -0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "RailRight",
+          "parent": null,
+          "pivot_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_output",
+            "position_m": [
+              2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              1.0,
+              0.0,
+              -0.0
+            ]
+          }
+        },
+        {
+          "name": "OxygenBank",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "HydrogenBank",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PlateStack",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "RearValve",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.891,
+            1.864
+          ],
+          "position_local_m": [
+            0.0,
+            1.891,
+            1.864
+          ],
+          "control": "Valve handwheel. Rotate around the shaft, limited to a quarter turn."
+        },
+        {
+          "name": "Diverter",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.891,
+            -1.864
+          ],
+          "position_local_m": [
+            0.0,
+            1.891,
+            -1.864
+          ],
+          "control": "Valve handwheel. Rotate around the shaft, limited to a quarter turn."
+        },
+        {
+          "name": "O2Level1",
+          "parent": null,
+          "pivot_m": [
+            -0.535,
+            1.7249,
+            -1.899
+          ],
+          "position_local_m": [
+            -0.535,
+            1.7249,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "O2Level2",
+          "parent": null,
+          "pivot_m": [
+            -0.535,
+            1.8087,
+            -1.899
+          ],
+          "position_local_m": [
+            -0.535,
+            1.8087,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "O2Level3",
+          "parent": null,
+          "pivot_m": [
+            -0.535,
+            1.8925,
+            -1.899
+          ],
+          "position_local_m": [
+            -0.535,
+            1.8925,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "O2Level4",
+          "parent": null,
+          "pivot_m": [
+            -0.535,
+            1.9763,
+            -1.899
+          ],
+          "position_local_m": [
+            -0.535,
+            1.9763,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "O2Level5",
+          "parent": null,
+          "pivot_m": [
+            -0.535,
+            2.0601,
+            -1.899
+          ],
+          "position_local_m": [
+            -0.535,
+            2.0601,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "H2Level1",
+          "parent": null,
+          "pivot_m": [
+            0.509,
+            1.7249,
+            -1.899
+          ],
+          "position_local_m": [
+            0.509,
+            1.7249,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "H2Level2",
+          "parent": null,
+          "pivot_m": [
+            0.509,
+            1.8087,
+            -1.899
+          ],
+          "position_local_m": [
+            0.509,
+            1.8087,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "H2Level3",
+          "parent": null,
+          "pivot_m": [
+            0.509,
+            1.8925,
+            -1.899
+          ],
+          "position_local_m": [
+            0.509,
+            1.8925,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "H2Level4",
+          "parent": null,
+          "pivot_m": [
+            0.509,
+            1.9763,
+            -1.899
+          ],
+          "position_local_m": [
+            0.509,
+            1.9763,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "H2Level5",
+          "parent": null,
+          "pivot_m": [
+            0.509,
+            2.0601,
+            -1.899
+          ],
+          "position_local_m": [
+            0.509,
+            2.0601,
+            -1.899
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "PumpCarriage",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            3.316,
+            -1.067
+          ],
+          "position_local_m": [
+            0.0,
+            3.316,
+            -1.067
+          ],
+          "control": {
+            "axis": "X",
+            "mode": "oscillate",
+            "min_m": -0.431,
+            "max_m": 0.431
+          }
+        }
+      ]
+    },
+    "thermal": {
+      "asset": "assets/volatiles/thermal.glb",
+      "sha256": "94805251e289021ef7122a17c3a164fb2171b3ff7bda3c624b13723c9d84b0d1",
+      "bytes": 11388544,
+      "footprint_xz_m": [
+        5.0,
+        4.0
+      ],
+      "min_xyz_m": [
+        -2.5,
+        0.0,
+        -1.993
+      ],
+      "max_xyz_m": [
+        2.5,
+        5.716992,
+        1.9746
+      ],
+      "triangles": 109224,
+      "meshes": 24,
+      "surfaces": 108,
+      "materials": 19,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "volatile_stencil": [
+          2048,
+          2048
+        ],
+        "sw07_blanket_n": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_grain": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_orm": [
+          1024,
+          1024
+        ]
+      },
+      "nodes": [
+        {
+          "name": "Saddle",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.998,
+            1.062,
+            -1.908
+          ],
+          "position_local_m": [
+            0.998,
+            1.062,
+            -1.908
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "RailLeft",
+          "parent": null,
+          "pivot_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_input",
+            "position_m": [
+              -2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              -1.0,
+              -0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "RailRight",
+          "parent": null,
+          "pivot_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_output",
+            "position_m": [
+              2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              1.0,
+              0.0,
+              -0.0
+            ]
+          }
+        },
+        {
+          "name": "ThermalSupport",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "RearVane1",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.468,
+            1.789
+          ],
+          "position_local_m": [
+            0.0,
+            1.468,
+            1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": 59
+          }
+        },
+        {
+          "name": "RearVane2",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.692,
+            1.789
+          ],
+          "position_local_m": [
+            0.0,
+            1.692,
+            1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": 59
+          }
+        },
+        {
+          "name": "RearVane3",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.916,
+            1.789
+          ],
+          "position_local_m": [
+            0.0,
+            1.916,
+            1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": 59
+          }
+        },
+        {
+          "name": "RearVane4",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            2.14,
+            1.789
+          ],
+          "position_local_m": [
+            0.0,
+            2.14,
+            1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": 59
+          }
+        },
+        {
+          "name": "RearVane5",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            2.364,
+            1.789
+          ],
+          "position_local_m": [
+            0.0,
+            2.364,
+            1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": 59
+          }
+        },
+        {
+          "name": "Level1",
+          "parent": null,
+          "pivot_m": [
+            -1.411,
+            1.7509,
+            -1.939
+          ],
+          "position_local_m": [
+            -1.411,
+            1.7509,
+            -1.939
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Level2",
+          "parent": null,
+          "pivot_m": [
+            -1.411,
+            1.8347,
+            -1.939
+          ],
+          "position_local_m": [
+            -1.411,
+            1.8347,
+            -1.939
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Level3",
+          "parent": null,
+          "pivot_m": [
+            -1.411,
+            1.9185,
+            -1.939
+          ],
+          "position_local_m": [
+            -1.411,
+            1.9185,
+            -1.939
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Level4",
+          "parent": null,
+          "pivot_m": [
+            -1.411,
+            2.0023,
+            -1.939
+          ],
+          "position_local_m": [
+            -1.411,
+            2.0023,
+            -1.939
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Level5",
+          "parent": null,
+          "pivot_m": [
+            -1.411,
+            2.0861,
+            -1.939
+          ],
+          "position_local_m": [
+            -1.411,
+            2.0861,
+            -1.939
+          ],
+          "control": "Hide when stored amount falls below this band. Bands count from lowest at 1."
+        },
+        {
+          "name": "Bypass",
+          "parent": null,
+          "pivot_m": [
+            1.398,
+            1.936,
+            -1.927
+          ],
+          "position_local_m": [
+            1.398,
+            1.936,
+            -1.927
+          ],
+          "control": "Valve handwheel. Rotate around the shaft, limited to a quarter turn."
+        },
+        {
+          "name": "FrontVane1",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.468,
+            -1.789
+          ],
+          "position_local_m": [
+            0.0,
+            1.468,
+            -1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": -59
+          }
+        },
+        {
+          "name": "FrontVane2",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.692,
+            -1.789
+          ],
+          "position_local_m": [
+            0.0,
+            1.692,
+            -1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": -59
+          }
+        },
+        {
+          "name": "FrontVane3",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            1.916,
+            -1.789
+          ],
+          "position_local_m": [
+            0.0,
+            1.916,
+            -1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": -59
+          }
+        },
+        {
+          "name": "FrontVane4",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            2.14,
+            -1.789
+          ],
+          "position_local_m": [
+            0.0,
+            2.14,
+            -1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": -59
+          }
+        },
+        {
+          "name": "FrontVane5",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            2.364,
+            -1.789
+          ],
+          "position_local_m": [
+            0.0,
+            2.364,
+            -1.789
+          ],
+          "control": {
+            "axis": "X",
+            "closed_deg": 0,
+            "open_deg": -59
+          }
+        },
+        {
+          "name": "ThermalAccumulators",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "water": {
+      "asset": "assets/volatiles/water.glb",
+      "sha256": "c9d92306f95621f10d9faee6edd94b68cdc71e46509528a31226aa96b3cc72ff",
+      "bytes": 926344,
+      "footprint_xz_m": [
+        0.74,
+        1.064
+      ],
+      "min_xyz_m": [
+        -0.361,
+        0.0,
+        -0.5295
+      ],
+      "max_xyz_m": [
+        0.361,
+        0.928,
+        0.5295
+      ],
+      "triangles": 4026,
+      "meshes": 1,
+      "surfaces": 8,
+      "materials": 8,
+      "maps": {
+        "volatile_stencil": [
+          2048,
+          2048
+        ]
+      },
+      "nodes": [
+        {
+          "name": "WaterLoad",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "oxygen": {
+      "asset": "assets/volatiles/oxygen.glb",
+      "sha256": "9633d0df7177817e67cd07f18d7a72c8e35746c7b9a6456d88071b04d6ccfd5a",
+      "bytes": 920204,
+      "footprint_xz_m": [
+        0.74,
+        1.064
+      ],
+      "min_xyz_m": [
+        -0.357,
+        0.0,
+        -0.5295
+      ],
+      "max_xyz_m": [
+        0.357,
+        0.886,
+        0.5295
+      ],
+      "triangles": 3966,
+      "meshes": 1,
+      "surfaces": 11,
+      "materials": 11,
+      "maps": {
+        "volatile_stencil": [
+          2048,
+          2048
+        ]
+      },
+      "nodes": [
+        {
+          "name": "OxygenLoad",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "hydrogen": {
+      "asset": "assets/volatiles/hydrogen.glb",
+      "sha256": "849f3ffef1b5de86214efc97d1ef036aa79b9a21fe8f4512343e9fdcf41d71e8",
+      "bytes": 984688,
+      "footprint_xz_m": [
+        0.74,
+        1.064
+      ],
+      "min_xyz_m": [
+        -0.357,
+        0.0,
+        -0.5295
+      ],
+      "max_xyz_m": [
+        0.357,
+        1.007,
+        0.5295
+      ],
+      "triangles": 5194,
+      "meshes": 1,
+      "surfaces": 9,
+      "materials": 9,
+      "maps": {
+        "volatile_stencil": [
+          2048,
+          2048
+        ]
+      },
+      "nodes": [
+        {
+          "name": "HydrogenLoad",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "water_far": {
+      "asset": "assets/volatiles/water_far.glb",
+      "sha256": "d2acfca3e19dd2b0582aa2aa70fa18bd4e5462e4b8301be7163593181c946703",
+      "bytes": 11040,
+      "triangles": 212,
+      "meshes": 1,
+      "materials": 1,
+      "surfaces": 1,
+      "maps": {},
+      "min_xyz_m": [
+        -0.357,
+        0.0,
+        -0.5295
+      ],
+      "max_xyz_m": [
+        0.357,
+        0.885,
+        0.5295
+      ],
+      "nodes": [
+        {
+          "name": "WaterFar",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "oxygen_far": {
+      "asset": "assets/volatiles/oxygen_far.glb",
+      "sha256": "0ccc0ddd37c3b30380c7f2b3e67c0ca86f826f82ef45a463f1761148ef693e6a",
+      "bytes": 16300,
+      "triangles": 416,
+      "meshes": 1,
+      "materials": 1,
+      "surfaces": 1,
+      "maps": {},
+      "min_xyz_m": [
+        -0.357,
+        0.0,
+        -0.5295
+      ],
+      "max_xyz_m": [
+        0.357,
+        0.8845,
+        0.5295
+      ],
+      "nodes": [
+        {
+          "name": "OxygenFar",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "hydrogen_far": {
+      "asset": "assets/volatiles/hydrogen_far.glb",
+      "sha256": "a9d8473a599d2abbbc96c47189cf459cef38a02870e5d7bbb4cc42c1478d19bd",
+      "bytes": 36588,
+      "triangles": 856,
+      "meshes": 1,
+      "materials": 1,
+      "surfaces": 1,
+      "maps": {},
+      "min_xyz_m": [
+        -0.357,
+        0.0,
+        -0.5295
+      ],
+      "max_xyz_m": [
+        0.357,
+        1.0045,
+        0.5295
+      ],
+      "nodes": [
+        {
+          "name": "HydrogenFar",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    }
+  },
+  "source_bytes": 9269041
+}

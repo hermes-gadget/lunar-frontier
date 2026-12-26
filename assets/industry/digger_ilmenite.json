@@ -1,0 +1,40 @@
+{
+  "model": "digger_ilmenite",
+  "glb": "assets/industry/digger_ilmenite.glb",
+  "source": "art/industry/digger_ilmenite.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Full-resolution source. Additional LODs depend on Godot import.",
+  "godot_aabb": [
+    [
+      -2.3685,
+      1.414,
+      -2.244
+    ],
+    [
+      2.418,
+      4.219,
+      2.296
+    ]
+  ],
+  "godot_markers": [],
+  "motion": {},
+  "mesh": {
+    "bytes": 142408,
+    "triangles": 2690,
+    "vertices": 2508,
+    "nodes": {
+      "DiggerIlmenitePlates": [
+        0,
+        0,
+        0
+      ]
+    },
+    "surfaces": 5,
+    "materials": 5,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  }
+}

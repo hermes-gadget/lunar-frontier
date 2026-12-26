@@ -1,0 +1,728 @@
+{
+  "name": "Tern H8 autonomous freight carrier",
+  "revision": 3,
+  "blender": "4.5.18 LTS",
+  "generator": "art/hauler/tern.py",
+  "source": "art/hauler/tern_h8.blend",
+  "runtime": "assets/hauler/tern_h8.glb",
+  "provenance": "Original modelling, stencils, rig, parametric UVs and seeded PBR materials made for Lunar Frontier. Shares procedural tools with Kestrel S6. No third-party art.",
+  "source_bytes": 4378899,
+  "runtime_bytes": 27102384,
+  "geometry": {
+    "unique_meshes": 88,
+    "mesh_instances": 102,
+    "unique_triangles": 340012,
+    "unique_split_vertices": 329550,
+    "scene_triangles": 594876,
+    "scene_split_vertices": 606654,
+    "scene_surfaces": 604,
+    "by_instance": {
+      "Carrier_FL": 2148,
+      "Carrier_FR": 2148,
+      "Carrier_RL": 2148,
+      "Carrier_RR": 2148,
+      "BreachShield": 28080,
+      "Beams_1": 1772,
+      "CylinderGuide_1": 2632,
+      "CrossSlide_1": 5916,
+      "LiftTable_1": 1060,
+      "DriveScrew_1": 4648,
+      "Extension_1": 376,
+      "Manifest_01": 48,
+      "Pod_01": 9946,
+      "Manifest_02": 72,
+      "Pod_02": 9946,
+      "Manifest_03": 72,
+      "Pod_03": 9946,
+      "CargoInterface_1": 5612,
+      "Cradle_1": 1064,
+      "Transfer_1": 188,
+      "LockJaw_1LA": 1138,
+      "LockJaw_1LF": 1138,
+      "LockJaw_1RA": 1138,
+      "LockJaw_1RF": 1138,
+      "Beams_2": 1772,
+      "CylinderGuide_2": 2632,
+      "CrossSlide_2": 5916,
+      "LiftTable_2": 1060,
+      "DriveScrew_2": 4648,
+      "Extension_2": 376,
+      "Manifest_04": 48,
+      "Pod_04": 9946,
+      "Manifest_05": 64,
+      "Pod_05": 9946,
+      "Manifest_06": 72,
+      "Pod_06": 9946,
+      "CargoInterface_2": 5608,
+      "Cradle_2": 1088,
+      "Transfer_2": 188,
+      "LockJaw_2LA": 1138,
+      "LockJaw_2LF": 1138,
+      "LockJaw_2RA": 1138,
+      "LockJaw_2RF": 1138,
+      "Beams_3": 1772,
+      "CylinderGuide_3": 2632,
+      "CrossSlide_3": 5916,
+      "LiftTable_3": 1060,
+      "DriveScrew_3": 4648,
+      "Extension_3": 376,
+      "Manifest_07": 44,
+      "Pod_07": 9946,
+      "Manifest_08": 96,
+      "Pod_08": 9946,
+      "Manifest_09": 68,
+      "Pod_09": 9946,
+      "CargoInterface_3": 5620,
+      "Cradle_3": 1088,
+      "Transfer_3": 188,
+      "LockJaw_3LA": 1138,
+      "LockJaw_3LF": 1138,
+      "LockJaw_3RA": 1138,
+      "LockJaw_3RF": 1138,
+      "Reel": 21612,
+      "WindingGear": 11272,
+      "FairleadFrame": 20624,
+      "JackMount_FL": 752,
+      "JackMount_FR": 752,
+      "JackMount_RL": 752,
+      "JackMount_RR": 752,
+      "Longerons": 23464,
+      "NavigationHead": 12536,
+      "JackHousing_FL": 2404,
+      "Actuator1_FL": 664,
+      "Actuator2_FL": 664,
+      "Pad_FL": 1828,
+      "JackHousing_FR": 2404,
+      "Actuator1_FR": 664,
+      "Actuator2_FR": 664,
+      "Pad_FR": 1828,
+      "JackHousing_RL": 2404,
+      "Actuator1_RL": 664,
+      "Actuator2_RL": 664,
+      "Pad_RL": 1828,
+      "JackHousing_RR": 2404,
+      "Actuator1_RR": 664,
+      "Actuator2_RR": 664,
+      "Pad_RR": 1828,
+      "PowerWedge": 24370,
+      "ReelBay": 2440,
+      "Guidance": 1696,
+      "ServiceBridge": 2376,
+      "Spine": 4512,
+      "Wheel_1L": 29216,
+      "Wheel_1R": 29216,
+      "Wheel_2L": 29216,
+      "Wheel_2R": 29216,
+      "Wheel_3L": 29216,
+      "Wheel_3R": 29216,
+      "Wheel_4L": 29216,
+      "Wheel_4R": 29216,
+      "TetherPlug": 488,
+      "TetherSection": 228
+    },
+    "material_names": [
+      "H8_Alert",
+      "H8_Amber",
+      "H8_Aqua",
+      "H8_Aramid",
+      "H8_Beacon",
+      "H8_Bone",
+      "H8_Carbon",
+      "H8_Ceramic",
+      "H8_Copper",
+      "H8_Dust",
+      "H8_Exchange",
+      "H8_Graphite",
+      "H8_Gunmetal",
+      "H8_Iron",
+      "H8_Lamp",
+      "H8_MLI",
+      "H8_Nickel",
+      "H8_Ochre",
+      "H8_Optic",
+      "H8_Petrol",
+      "H8_Porcelain",
+      "H8_Readout",
+      "H8_Seal",
+      "H8_Titanium",
+      "H8_Void"
+    ]
+  },
+  "lod": "Author mesh resolution at LOD0. Additional LODs and shadow meshes are an engine import decision.",
+  "collision": "Art rig only. External path simulation, collision and terrain queries.",
+  "uv0": "Signed dominant-axis projection, repeating metre-scale tiles.",
+  "texture_seed": 181866,
+  "textures": {
+    "assets/hauler/textures/h8_abrasion_2k.png": {
+      "pixels": [
+        2048,
+        2048
+      ],
+      "space": "sRGB"
+    },
+    "assets/hauler/textures/h8_rolled_normal.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color"
+    },
+    "assets/hauler/textures/h8_ceramic_rm.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color"
+    },
+    "assets/hauler/textures/h8_machined_rm.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color"
+    },
+    "assets/hauler/textures/h8_tread_rm.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color"
+    },
+    "assets/hauler/textures/h8_wrapper_normal.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color"
+    },
+    "assets/hauler/textures/h8_wrapper_rm.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color"
+    }
+  },
+  "coordinates": "Godot +X right, +Y up, -Z forward. Root centred at grade. Units are metres.",
+  "aabb": {
+    "min": [
+      -2.14491,
+      -0.00027,
+      -3.77135
+    ],
+    "max": [
+      2.14491,
+      3.952,
+      3.72693
+    ],
+    "size": [
+      4.28982,
+      3.95227,
+      7.49829
+    ]
+  },
+  "markers": {
+    "Apron_L": [
+      -1.986,
+      2.363,
+      2.946
+    ],
+    "Apron_R": [
+      1.986,
+      2.363,
+      2.946
+    ],
+    "Beam_L": [
+      -1.176,
+      1.902,
+      -3.786
+    ],
+    "Beam_R": [
+      1.176,
+      1.902,
+      -3.786
+    ],
+    "Bogie_FL": [
+      -1.194,
+      0.972,
+      -1.74
+    ],
+    "Bogie_FR": [
+      1.194,
+      0.972,
+      -1.74
+    ],
+    "Bogie_RL": [
+      -1.194,
+      0.972,
+      1.74
+    ],
+    "Bogie_RR": [
+      1.194,
+      0.972,
+      1.74
+    ],
+    "Cargo_01": [
+      -0.873,
+      2.065,
+      -1.032
+    ],
+    "Cargo_02": [
+      0.0,
+      2.065,
+      -1.032
+    ],
+    "Cargo_03": [
+      0.873,
+      2.065,
+      -1.032
+    ],
+    "Cargo_04": [
+      -0.873,
+      2.065,
+      0.367
+    ],
+    "Cargo_05": [
+      0.0,
+      2.065,
+      0.367
+    ],
+    "Cargo_06": [
+      0.873,
+      2.065,
+      0.367
+    ],
+    "Cargo_07": [
+      -0.873,
+      2.065,
+      1.766
+    ],
+    "Cargo_08": [
+      0.0,
+      2.065,
+      1.766
+    ],
+    "Cargo_09": [
+      0.873,
+      2.065,
+      1.766
+    ],
+    "Dock_1": [
+      0.0,
+      1.713,
+      -1.032
+    ],
+    "Dock_2": [
+      0.0,
+      1.713,
+      0.367
+    ],
+    "Dock_3": [
+      0.0,
+      1.713,
+      1.766
+    ],
+    "Drum": [
+      0.0,
+      2.417,
+      2.945
+    ],
+    "Fairlead": [
+      0.0,
+      1.486,
+      3.577
+    ],
+    "Lift_1": [
+      0.0,
+      1.713,
+      -1.032
+    ],
+    "Lift_2": [
+      0.0,
+      1.713,
+      0.367
+    ],
+    "Lift_3": [
+      0.0,
+      1.713,
+      1.766
+    ],
+    "Lock_1LA": [
+      -1.788,
+      1.697,
+      -0.559
+    ],
+    "Lock_1LF": [
+      -1.788,
+      1.697,
+      -1.505
+    ],
+    "Lock_1RA": [
+      1.788,
+      1.697,
+      -0.559
+    ],
+    "Lock_1RF": [
+      1.788,
+      1.697,
+      -1.505
+    ],
+    "Lock_2LA": [
+      -1.788,
+      1.697,
+      0.84
+    ],
+    "Lock_2LF": [
+      -1.788,
+      1.697,
+      -0.106
+    ],
+    "Lock_2RA": [
+      1.788,
+      1.697,
+      0.84
+    ],
+    "Lock_2RF": [
+      1.788,
+      1.697,
+      -0.106
+    ],
+    "Lock_3LA": [
+      -1.788,
+      1.697,
+      2.239
+    ],
+    "Lock_3LF": [
+      -1.788,
+      1.697,
+      1.293
+    ],
+    "Lock_3RA": [
+      1.788,
+      1.697,
+      2.239
+    ],
+    "Lock_3RF": [
+      1.788,
+      1.697,
+      1.293
+    ],
+    "Outrigger_FL": [
+      -1.927,
+      1.544,
+      -1.74
+    ],
+    "Outrigger_FR": [
+      1.927,
+      1.544,
+      -1.74
+    ],
+    "Outrigger_RL": [
+      -1.927,
+      1.544,
+      1.74
+    ],
+    "Outrigger_RR": [
+      1.927,
+      1.544,
+      1.74
+    ],
+    "Pallet_1": [
+      0.0,
+      2.065,
+      -1.032
+    ],
+    "Pallet_2": [
+      0.0,
+      2.065,
+      0.367
+    ],
+    "Pallet_3": [
+      0.0,
+      2.065,
+      1.766
+    ],
+    "Ram1_FL": [
+      -1.927,
+      1.254,
+      -1.74
+    ],
+    "Ram1_FR": [
+      1.927,
+      1.254,
+      -1.74
+    ],
+    "Ram1_RL": [
+      -1.927,
+      1.254,
+      1.74
+    ],
+    "Ram1_RR": [
+      1.927,
+      1.254,
+      1.74
+    ],
+    "Ram2_FL": [
+      -1.927,
+      1.207,
+      -1.74
+    ],
+    "Ram2_FR": [
+      1.927,
+      1.207,
+      -1.74
+    ],
+    "Ram2_RL": [
+      -1.927,
+      1.207,
+      1.74
+    ],
+    "Ram2_RR": [
+      1.927,
+      1.207,
+      1.74
+    ],
+    "Scanner": [
+      0.628,
+      3.426,
+      -2.107
+    ],
+    "Shoe_FL": [
+      -1.927,
+      0.974,
+      -1.74
+    ],
+    "Shoe_FR": [
+      1.927,
+      0.974,
+      -1.74
+    ],
+    "Shoe_RL": [
+      -1.927,
+      0.974,
+      1.74
+    ],
+    "Shoe_RR": [
+      1.927,
+      0.974,
+      1.74
+    ],
+    "StageA_1": [
+      0.0,
+      1.713,
+      -1.032
+    ],
+    "StageA_2": [
+      0.0,
+      1.713,
+      0.367
+    ],
+    "StageA_3": [
+      0.0,
+      1.713,
+      1.766
+    ],
+    "StageB_1": [
+      0.0,
+      1.713,
+      -1.032
+    ],
+    "StageB_2": [
+      0.0,
+      1.713,
+      0.367
+    ],
+    "StageB_3": [
+      0.0,
+      1.713,
+      1.766
+    ],
+    "Steer_1L": [
+      -1.714,
+      0.694,
+      -2.61
+    ],
+    "Steer_1R": [
+      1.714,
+      0.694,
+      -2.61
+    ],
+    "Steer_2L": [
+      -1.714,
+      0.694,
+      -0.87
+    ],
+    "Steer_2R": [
+      1.714,
+      0.694,
+      -0.87
+    ],
+    "Steer_3L": [
+      -1.714,
+      0.694,
+      0.87
+    ],
+    "Steer_3R": [
+      1.714,
+      0.694,
+      0.87
+    ],
+    "Steer_4L": [
+      -1.714,
+      0.694,
+      2.61
+    ],
+    "Steer_4R": [
+      1.714,
+      0.694,
+      2.61
+    ],
+    "Suspension_1L": [
+      -1.714,
+      0.694,
+      -2.61
+    ],
+    "Suspension_1R": [
+      1.714,
+      0.694,
+      -2.61
+    ],
+    "Suspension_2L": [
+      -1.714,
+      0.694,
+      -0.87
+    ],
+    "Suspension_2R": [
+      1.714,
+      0.694,
+      -0.87
+    ],
+    "Suspension_3L": [
+      -1.714,
+      0.694,
+      0.87
+    ],
+    "Suspension_3R": [
+      1.714,
+      0.694,
+      0.87
+    ],
+    "Suspension_4L": [
+      -1.714,
+      0.694,
+      2.61
+    ],
+    "Suspension_4R": [
+      1.714,
+      0.694,
+      2.61
+    ],
+    "TernH8": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "TetherPlug": [
+      0.0,
+      1.486,
+      3.577
+    ],
+    "TetherSection": [
+      0.0,
+      1.486,
+      3.577
+    ],
+    "Tow": [
+      0.0,
+      0.925,
+      3.612
+    ],
+    "Wheel_1L": [
+      -1.714,
+      0.694,
+      -2.61
+    ],
+    "Wheel_1R": [
+      1.714,
+      0.694,
+      -2.61
+    ],
+    "Wheel_2L": [
+      -1.714,
+      0.694,
+      -0.87
+    ],
+    "Wheel_2R": [
+      1.714,
+      0.694,
+      -0.87
+    ],
+    "Wheel_3L": [
+      -1.714,
+      0.694,
+      0.87
+    ],
+    "Wheel_3R": [
+      1.714,
+      0.694,
+      0.87
+    ],
+    "Wheel_4L": [
+      -1.714,
+      0.694,
+      2.61
+    ],
+    "Wheel_4R": [
+      1.714,
+      0.694,
+      2.61
+    ],
+    "Work_L": [
+      -1.274,
+      3.322,
+      -2.512
+    ],
+    "Work_R": [
+      1.274,
+      3.322,
+      -2.512
+    ]
+  },
+  "wheel_radius": 0.694,
+  "axles_z": [
+    -2.61,
+    -0.87,
+    0.87,
+    2.61
+  ],
+  "wheel_x": [
+    -1.714,
+    1.714
+  ],
+  "visual_suspension_delta": [
+    -0.16,
+    0.069
+  ],
+  "visual_steering_limit_rad": 0.167,
+  "transfer": {
+    "min_jack_to_spinning_wheel_m": 0.00971,
+    "tire_to_outer_rail_at_bump_m": 0.01973,
+    "folded_lock_to_slide_m": 0.0125,
+    "pad_bottom_deployed_m": 0.0,
+    "pod_x_gap_m": 0.102,
+    "pod_z_gap_m": 0.343,
+    "pad_centre_spacing_m": [
+      5.558,
+      3.48
+    ],
+    "outbound_pallet_centre_m": 3.692,
+    "maximum_side_reach_m": 5.281,
+    "level_apron_example": {
+      "fixed_mass_kg": 4200.0,
+      "moving_mass_kg": 2200.0,
+      "lateral_margin_m": 1.50987,
+      "longitudinal_margin_m": 1.13294,
+      "assumptions": "Single extended loaded table. Empty other bays, zero acceleration, level apron and centred dry chassis. No dynamic stability model."
+    }
+  }
+}

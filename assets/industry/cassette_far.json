@@ -1,0 +1,47 @@
+{
+  "model": "cassette_far",
+  "glb": "assets/industry/cassette_far.glb",
+  "source": "art/industry/cassette_far.blend",
+  "generator": "art/industry/generate.py",
+  "provenance": "Original procedural solids, sections, UVs, stencils and seeded coating maps. No external assets.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "lod": "Independent single-surface distant mesh groups for MultiMesh.",
+  "godot_aabb": [
+    [
+      -0.359,
+      0.0,
+      -0.518
+    ],
+    [
+      0.359,
+      0.816,
+      0.518
+    ]
+  ],
+  "godot_markers": [
+    "Base"
+  ],
+  "motion": {},
+  "mesh": {
+    "bytes": 42852,
+    "triangles": 396,
+    "vertices": 648,
+    "nodes": {
+      "CassetteStack": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ]
+    },
+    "surfaces": 1,
+    "materials": 1,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  }
+}
