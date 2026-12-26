@@ -169,6 +169,9 @@ func _rebuild() -> void:
 					"detail":"G01   /   %s   ·   %.0f m to L01"%["Tower side" if v.behind else "Clear view",v.distance],
 					"guide":"The service tower will hide part of Harrier until liftoff. Select another shelf for a clear view." if v.behind else
 					"Site for the observation gallery. Bring seven frames, a gallery kit and 2.4 kW. Select G01 near the marker."})
+	# Preserve a signal across all three terrain layers. Power and freight
+	# remain dedicated to the visible networks.
+	if tab<3:
 		for key:String in game.yard.archives.logbook:
 			var relics=game.relics
 			var recovered:bool=game.yard.archives.ready(key)
@@ -201,9 +204,18 @@ func back() -> void:
 
 func change_tab(by:int) -> void:
 	var previous:=tab
+	var old_label:String=_list[selected].label if selected>=0 and selected<_list.size() else ""
 	tab=posmod(tab+by,TABS.size())
 	_rebuild()
-	clear_page(selected if previous<3 and tab<3 else 0)
+	var choice:=0
+	if previous<3 and tab<3:
+		choice=clampi(selected,0,maxi(0,_list.size()-1))
+		if not old_label.is_empty():
+			for i in _list.size():
+				if _list[i].label==old_label:
+					choice=i
+					break
+	clear_page(choice)
 	_cursor_free=false
 	_first=0
 	_reveal_focus()

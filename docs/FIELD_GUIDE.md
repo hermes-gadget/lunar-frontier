@@ -219,7 +219,7 @@ Warnings return the shift clock to normal speed. Open the **Order** page of the 
 
 ### Recovering a survey recorder
 
-On the approaches to Cold Cut, Switchback Pass and Far Spur, watch for the amber signal from an old expedition. Once received, the marker stays in the map. Select it there or press Scan near the signal to track it. Come within 18 m with a clear view, scan again and approach the yellow hatch on foot. Use the recorder to recover its process notes and a sealed R04 Helios generator.
+On the approaches to Cold Cut, Switchback Pass and Far Spur, watch for the amber signal from an old expedition. The map keeps each signal on Topography, Slopes and Sunlight. Select it there or press Scan near the signal to track it. Come within 18 m with a clear view, scan again and approach the yellow hatch on foot. Use the recorder to recover its process notes and a sealed R04 Helios generator.
 
 | Machine | New process | Benefit |
 |---|---|---|

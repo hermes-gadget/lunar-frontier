@@ -89,7 +89,7 @@ func _visible(obj:Rig,to:Vector3) -> bool:
 
 func _signal(key:String) -> void:
 	if book.record(key,Archive.CONTACT):
-		game.report("Survey signal   /   "+label(key),"Old recorder nearby. Open the region map to track the signal.")
+		game.report("Survey signal   /   "+label(key),"Recorder nearby. See Topography on the map or scan to mark it.")
 		game.audio.one("scan","Interface",-4.,.72)
 	if _spoken.has(key) or book.ready(key):return
 	var team:int=game.orders.residents

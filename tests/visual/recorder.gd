@@ -65,6 +65,20 @@ func approach() -> void:
 		var pos:int=game.atlas.selected-game.atlas._first
 		check(pos>=0 and pos<9 and not game.atlas._cursor_free,"Show selected recorder in the visible list")
 		capture("signal")
+		for i in 2:
+			tap(KEY_E)
+			await tick(4)
+			check(game.atlas.tab==i+1 and game.atlas._list[game.atlas.selected].label==game.chart.waypoint,"Track the same signal across terrain layers")
+		capture("sunlight")
+		pad(JOY_BUTTON_B)
+		await tick(4)
+		tap(KEY_M)
+		await tick(9)
+		check(game.atlas.tab==2 and game.atlas._list[game.atlas.selected].label==game.chart.waypoint,"Reopen Sunlight with a selected recorder")
+		for i in 2:
+			pad(JOY_BUTTON_LEFT_SHOULDER)
+			await tick(5)
+		check(game.atlas.tab==0 and game.atlas._list[game.atlas.selected].label==game.chart.waypoint,"Return to Topography by controller")
 		pad(JOY_BUTTON_B)
 		await tick(9)
 		if failed:return
@@ -100,7 +114,12 @@ func approach() -> void:
 
 func return_sample() -> void:
 	var y=game.yard
+	var panels:Array[Rect2]=[Rect2(1404.,44.,464.,110.),Rect2(1404.,167.,464.,138.)]
+	check(game.overlay.masks_text(Rect2(1752.,207.,137.,36.),panels),"Reserve the recovered log against Frozen feed")
+	check(not game.overlay.masks_text(Rect2(1752.,342.,137.,36.),panels),"Keep unobstructed survey results")
 	var prior:int=y.field_spares()
+	tap(KEY_G)
+	await tick(5)
 	pad(JOY_BUTTON_X)
 	await tick(22)
 	capture("cassette")
@@ -113,6 +132,11 @@ func return_sample() -> void:
 	await tick(20)
 	check(y.field_spares()==prior+1,"Inspect without repeating the reward")
 	capture("field_log")
+	if captures and (selection.is_empty() or "field_log" in selection):
+		check(game.visor.keep_clear.size()>=2 and game.overlay.visible,"Reserve visor space during the active scan")
+		for title:Rect2 in game.overlay.titles:
+			for box:Rect2 in game.visor.keep_clear:
+				check(not title.intersects(box),"No survey label covers a message")
 	await save_session()
 	var record:Dictionary=root_app.archive.read("quick")
 	check(record.state.yard.archives[key_id]==Logbook.RECOVERED,"Archive state retained")

@@ -243,3 +243,9 @@
 ### Kestrel entry
 
 * **Fixed.** The right service panel looked enough like a door for an independent player to get stuck looking for an interaction. The visor now points to the steps when the player looks at that panel. Only the driver's side has a boarding prompt.
+
+
+### Recorder visibility
+
+* **Fixed.** H03 appeared only on Topography after discovery. The survey map now keeps recorders on all terrain layers and preserves the selected recorder by its name when the list changes.
+* **Fixed.** The scan could print a deposit name over the recorder transcript. Visor text reserves space in the survey layer. The route lines and outlines are drawn underneath.

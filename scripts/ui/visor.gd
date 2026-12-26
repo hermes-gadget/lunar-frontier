@@ -16,6 +16,7 @@ var nav := true
 var exposure := 0.
 var pulse := 0.
 var messages: Array[Dictionary] = []
+var keep_clear: Array[Rect2]=[]
 var show_meters := true
 var compact := false
 var contrast := false
@@ -61,6 +62,7 @@ func refresh(dt: float) -> void:
 func _draw() -> void:
 	if not field: return
 	layout()
+	keep_clear.clear()
 	if field.scope_view>.66:
 		aft.hide()
 		_scope()
@@ -82,6 +84,7 @@ func _draw() -> void:
 		var wrap_lines := wrap_text(subtitle,size_px,width-66.,strong)
 		var pos := Vector2(center.x,span.y-165.-leading*wrap_lines.size())
 		var panel := Rect2(pos.x-width*.5,pos.y-24,width,56+leading*wrap_lines.size())
+		keep_clear.append(panel)
 		draw_rect(panel,DARK)
 		copy(pos,speaker,19,color_ok,SMALL,.5)
 		for phrase in wrap_lines:
@@ -146,6 +149,7 @@ func _draw_mission() -> void:
 	var title_size := 33 if measure(title,33,strong)<w else 28
 	var lines := wrap_text(guidance.note,22,w-18.)
 	var h := 87.+lines.size()*29.
+	keep_clear.append(Rect2(left-Vector2(24,24),Vector2(w+50.,h+30.)))
 	if contrast: draw_rect(Rect2(left-Vector2(24,24),Vector2(w+50.,h+30.)),DARK)
 	elif field.camp.cabin or field.pilot.driving:
 		draw_rect(Rect2(left-Vector2(27,22),Vector2(w+36.,h+8.)),Color(.004,.012,.019,.74))
@@ -423,6 +427,7 @@ func _draw_messages() -> void:
 		var lines := wrap_text(m.note,21,420.) if m.note else PackedStringArray()
 		var h := 54.+lines.size()*28.
 		var rect := Rect2(p.x-464.,p.y-24.,464.,h)
+		keep_clear.append(rect)
 		draw_rect(rect,SHADE)
 		line(rect.end-Vector2(0,h),rect.end,color_ok,4.)
 		copy(p-Vector2(21,-1),m.title,23,PAPER,strong,1.)

@@ -19,6 +19,8 @@ var titles: Array[Rect2]=[]
 func setup(game: Node) -> void:
 	field=game
 	name="Site telemetry"
+	# Leave the visor and its captions above surveyed lines and outlines.
+	z_index=-1
 	tool=game.fabricator
 	yard=game.yard
 	camera=game.camera
@@ -90,6 +92,12 @@ func _arrows(points: PackedVector3Array, tint: Color, directed := true) -> void:
 		d-=run
 
 
+static func masks_text(r:Rect2,panels:Array[Rect2]) -> bool:
+	for block in panels:
+		if r.grow(7.).intersects(block):return true
+	return false
+
+
 func _label(at: Vector3, text: String, tint: Color, force := false) -> void:
 	if camera.is_position_behind(at): return
 	var point:=_project(at)
@@ -100,6 +108,7 @@ func _label(at: Vector3, text: String, tint: Color, force := false) -> void:
 		var gap:=119. if not field.visor.status.is_empty() else 79.
 		point.y=maxf(point.y,(field.visor.margin+gap)*field.visor.units/units+18.)
 	var r:=Rect2(point.x-w*.5,point.y-18,w,36)
+	if field.visor.visible and masks_text(r,field.visor.keep_clear):return
 	if not force:
 		for used in titles:
 			if r.intersects(used): return
