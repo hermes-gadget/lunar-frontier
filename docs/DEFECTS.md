@@ -190,3 +190,9 @@
 
 * The helmet light washed out the tower's gauges near the inspection panel. Reuse the pick ray to reduce lamp intensity at arm's length. Verified the filled cargo scale at 0.87 m on Low and High.
 * The input replay paused by pressing Escape after the delivery had already closed the console. Removed this extra input and reloaded the actual receipt. The approach now walks around the rail gate and the truck.
+
+
+## Display and input fixes
+
+* Previously a rejected or timed-out display change could leave the game on an unwanted monitor or with the wrong sync mode and cap. Reproduced eight display failures. Restore the effective previous window, including its monitor and frame limits. Handle absent displays, oversize modes and failed writes.
+* Corrected twenty binding failures, conflicting button assignments, slider capture after cancel and reset access. An overwrite warning could move the selection from slot six to slot two. Cancelling now keeps the chosen slot. Passed controller and pointer replay on 16:9 and 4:3.

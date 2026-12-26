@@ -17,6 +17,7 @@ const ACTIVITIES := ["Off","Low","Medium","High","Ultra"]
 const PROFILE := {
 	"scale":[75,90,100,100],
 	"upscale":[0,1,0,0],
+	"sharpen":[50,50,50,50],
 	"antialias":[1,2,3,3],
 	"aniso":[1,2,3,4],
 	"shadow":[1,2,3,4],
@@ -34,7 +35,7 @@ const PROFILE := {
 }
 const DEFAULTS := {
 	"preset":2,"window":0,"resolution":7,"screen":0,"v_sync":1,"cap":0,"counter":false,
-	"exposure":100,"sharpen":50,"fov":71,"motion":80,"horizon":45,"assist":true,
+	"exposure":100,"fov":71,"motion":80,"horizon":45,"assist":true,
 	"invert":false,"mouse":100,"stick":100,"deadzone":16,"toggle_sprint":false,
 	"subtitles":true,"caption_size":100,"ui_scale":100,"contrast":false,
 	"color_mode":0,"flashes":true,"tips":true,"autosave":2,"rumble":60,
@@ -146,6 +147,9 @@ var _has_screen := false
 
 func defaults() -> void:
 	data = DEFAULTS.duplicate()
+	if _has_screen:
+		data.screen=DisplayServer.get_primary_screen()
+		data.resolution=_fit_window(data.resolution,data.screen,true)
 	for k: String in AUDIO_KEYS:
 		data[k] = roundi(Audio.FACTORY[k]*100)
 	set_preset(2)
@@ -157,6 +161,19 @@ func set_preset(p: int) -> void:
 	data.preset = clampi(p,0,3)
 	for k: String in PROFILE:
 		data[k] = PROFILE[k][data.preset]
+
+
+func _fit_window(index:int,screen:int,startup:=false) -> int:
+	if not _has_screen:return index
+	var available:=DisplayServer.screen_get_usable_rect(screen).size
+	if startup:available.y-=52
+	var best:=0
+	for i in SIZES.size():
+		var size:Vector2i=SIZES[i]
+		if size.x>available.x or size.y>available.y:continue
+		if i==index:return i
+		if size.x*size.y>SIZES[best].x*SIZES[best].y:best=i
+	return best
 
 
 func load_player() -> void:
@@ -176,38 +193,39 @@ func load_player() -> void:
 					_assign_saved(k,saved[k])
 			remaps = _read_bindings(saved.get("keys"),false)
 			pad = _read_bindings(saved.get("pad"),true)
-	elif _has_screen:
-		var available := DisplayServer.screen_get_usable_rect().size
-		if available.y<1115 or available.x<1930:
-			for n in range(SIZES.size()-1,-1,-1):
-				if SIZES[n].x<=available.x and SIZES[n].y<available.y-52:
-					data.resolution = n
-					break
+	# A saved laptop or desktop can now have a different usable area.
+	if data.window==0:data.resolution=_fit_window(data.resolution,data.screen)
 	mark()
 	if preview or safe:
 		set_preset(0)
 		data.window = 0
-		data.resolution = 2
+		if safe and _has_screen:data.screen=DisplayServer.get_primary_screen()
+		data.resolution = _fit_window(2,data.screen)
 	if preview:
 		data.scale = 55
 		data.v_sync = 0
 		data.cap = 0
 	for arg in args:
-		if arg.begins_with("--quality="):
+		if not safe and arg.begins_with("--quality="):
 			var value := TIERS.find(arg.trim_prefix("--quality=").capitalize())
 			if value!=-1: set_preset(value)
 
 
 func _read_bindings(source: Variant, controller: bool) -> Dictionary:
 	var bindings := {}
-	if not source is Dictionary: return bindings
+	if not source is Dictionary or source.is_empty(): return bindings
+	# Restore through the same swaps as the live screen. A sparse or
+	# damaged file cannot unbind Pause or steal a stick or trigger.
+	for action:String in Inputs.ACTIONS:
+		bindings[action]=Inputs.ACTIONS[action][2 if controller else 1]
+	var used:={}
 	for action: String in Inputs.ACTIONS:
 		var code = source.get(action)
 		if typeof(code) not in [TYPE_INT,TYPE_FLOAT]: continue
-		if controller and int(code)>=-1 and int(code)<JOY_BUTTON_MAX:
-			bindings[action]=int(code)
-		elif not controller and code!=0 and code>=-9 and code<0x02000000:
-			bindings[action]=int(code)
+		if not is_finite(code) or code!=int(code):continue
+		if used.has(int(code)) or not Inputs.assignable(action,int(code),controller):continue
+		used[int(code)]=true
+		Inputs.swap_binding(bindings,action,int(code))
 	return bindings
 
 
@@ -215,7 +233,7 @@ func _assign_saved(key: String, value: Variant) -> void:
 	if data[key] is bool:
 		if value is bool: data[key]=value
 		return
-	if typeof(value) not in [TYPE_INT,TYPE_FLOAT]: return
+	if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(value): return
 	var limit := limits(key)
 	data[key] = clampi(int(value),limit[0],limit[1])
 
@@ -310,11 +328,41 @@ func video_dirty() -> bool:
 	return false
 
 
-func test_display(win: Window) -> void:
-	if not video_dirty(): return
-	_old_video = {"mode":win.mode,"size":win.size,"monitor":win.current_screen,"pos":win.position}
+func display_issue(win:Window=null) -> String:
+	if _has_screen:monitor_count=maxi(1,DisplayServer.get_screen_count())
+	if data.screen<0 or data.screen>=monitor_count:return "Display unavailable. Select a connected monitor."
+	if data.window<0 or data.window>=MODES.size():return "Choose an available display mode."
+	if data.resolution<0 or data.resolution>=SIZES.size():return "Choose an available window size."
+	if not _has_screen:return ""
+	if data.window==0:
+		var area:=DisplayServer.screen_get_usable_rect(data.screen)
+		var size:Vector2i=SIZES[data.resolution]
+		if size.x>area.size.x or size.y>area.size.y:
+			return "This window exceeds the usable display. Choose a smaller size."
+		if win and win.size!=size:return "The display could not use that size. Choose a smaller window."
+	if win and (win.mode!=MODES[data.window] or win.current_screen!=data.screen):
+		return "Display mode unavailable. The previous mode was restored."
+	return ""
+
+
+func _reset_video() -> void:
+	for k:String in VIDEO:data[k]=previous[k]
+	if data.screen>=monitor_count:
+		data.screen=DisplayServer.get_primary_screen() if _has_screen else 0
+		data.resolution=_fit_window(data.resolution,data.screen)
+
+
+func test_display(win: Window) -> String:
+	if not video_dirty(): return ""
+	var issue:=display_issue()
+	if issue!="":
+		_reset_video()
+		return issue
+	_old_video = {"mode":win.mode,"size":win.size,"monitor":win.current_screen,"pos":win.position,
+		"fps":Engine.max_fps,"sync":actual_sync}
 	trial_remaining = 15.
 	display(win,true)
+	return ""
 
 
 func confirm_display() -> void:
@@ -324,19 +372,31 @@ func confirm_display() -> void:
 
 func revert_display(win: Window) -> void:
 	if _old_video.is_empty(): return
+	Engine.max_fps=_old_video.fps
 	if _has_screen:
+		monitor_count=maxi(1,DisplayServer.get_screen_count())
 		win.mode = Window.MODE_WINDOWED
-		win.current_screen = _old_video.monitor
-		win.size = _old_video.size
-		win.position = _old_video.pos
-		win.mode = _old_video.mode
-	for k: String in VIDEO: data[k]=previous[k]
+		if _old_video.monitor>=0 and _old_video.monitor<monitor_count:
+			win.current_screen = _old_video.monitor
+			win.size = _old_video.size
+			win.position = _old_video.pos
+			win.mode = _old_video.mode
+		else:
+			win.current_screen=DisplayServer.get_primary_screen()
+			var area:=DisplayServer.screen_get_usable_rect(win.current_screen)
+			win.size=SIZES[2].min(area.size)
+			win.position=area.position+(area.size-win.size)/2
+		if DisplayServer.window_get_vsync_mode()!=_old_video.sync:
+			DisplayServer.window_set_vsync_mode(_old_video.sync as DisplayServer.VSyncMode)
+		actual_sync=DisplayServer.window_get_vsync_mode()
+	_reset_video()
 	confirm_display()
 
 
 func display(win: Window, force := false) -> void:
 	if not _has_screen: return
-	var manual := "--keep-window" in OS.get_cmdline_user_args() or "--resolution" in OS.get_cmdline_args() or "--fullscreen" in OS.get_cmdline_args()
+	var args:=OS.get_cmdline_args()
+	var manual := "--keep-window" in OS.get_cmdline_user_args() or "--resolution" in args or "--fullscreen" in args or "--windowed" in args
 	if force or not (manual or preview):
 		win.mode = Window.MODE_WINDOWED
 		win.current_screen = clampi(data.screen,0,monitor_count-1)
@@ -347,7 +407,8 @@ func display(win: Window, force := false) -> void:
 			win.position = area.position + (area.size-win.size)/2
 		else:
 			win.mode = MODES[data.window]
-	refresh_sync()
+	# A mode trial should not change the frame cap or VSync until Apply.
+	if _old_video.is_empty():refresh_sync()
 
 
 func refresh_sync() -> void:

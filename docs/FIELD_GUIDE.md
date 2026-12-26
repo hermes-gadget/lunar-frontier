@@ -262,3 +262,10 @@ Bring the six tools online at one depot. Check the pantry before a long run. The
 From the landing bench, head southeast toward Departure Terrace. Join a T12 to the last pylon from **Station** before you pass the 1.4 km limit. Place the apron within 55 m of the terrace marker. Park outside the slab and within 12 m of the console by the short ramp. If you leave the orientation unchanged, the inspection platform is on the north side toward the west corner. Walk up the ramp, turn right, then turn right again to inspect the panel. Deliver dry components and liquids here.
 
 The map offers clear views for G01. Choose a shelf 180–420 m from the apron. Check that the terrain and any new installations leave a clear view of the tanker. The window turns toward L01 as you place the building. Supply power and walk into the airlock. Stand at the eyepiece and hold the primary trigger to sight the tanker.
+
+
+## Display and controls
+
+Open **Settings** from the title or the pause menu. Select a graphics preset, then adjust individual features. Apply to keep the changes. A new display mode has a 15 second confirmation timer. If the screen goes blank, wait for the previous mode to return. To start in a conservative window without changing the saved preferences, add `-- --safe-video` to the game command.
+
+To change a control, select its keyboard or pad column and press the replacement button. Assigning an occupied control swaps the two actions. Use **F1** or **Y** to reset all categories, then apply to save. Back out of a slider before closing the panel. The discard prompt lets you leave the previous preferences intact.

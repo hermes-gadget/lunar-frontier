@@ -97,12 +97,12 @@ func intercept(event: InputEvent) -> bool:
 
 func move_focus(direction: Vector2i) -> void:
 	if not _confirm_type.is_empty():
-		choose(1-selected)
+		choose(int(direction.x>0 or direction.y>0))
 		return
 	if page=="new" and direction.x!=0:
-		if _tabs[selected]=="mode": _select_scheme(1-_scheme)
-		elif _tabs[selected]=="unlimited":
-			_unlimited=not _unlimited
+		if _tabs[selected]=="mode" and _scheme!=int(direction.x>0): _select_scheme(int(direction.x>0))
+		elif _tabs[selected]=="unlimited" and _unlimited!=(direction.x>0):
+			_unlimited=direction.x>0
 			effect()
 		return
 	if _tabs.is_empty() or direction.y==0: return
@@ -142,6 +142,9 @@ func accept(target := "", _point := Vector2.ZERO) -> void:
 		if target in ["","yes"]:
 			var pending := _confirm_type
 			_confirm_type=""
+			# The owner can reject a write or a load. A retry must never
+			# target the button index that happened to mean "Confirm".
+			clear_page(_before_dialog)
 			effect("submit")
 			command.emit(pending,_arg)
 		return
@@ -303,6 +306,7 @@ func _new_game() -> void:
 		var switch := Rect2(start.x,y-34.,r.size.x,68.)
 		area(switch,"unlimited",1)
 		draw_rect(switch,Color("233844") if selected==1 else NAVY)
+		if selected==1:line(switch.position,switch.position+Vector2(0,switch.size.y),COPPER,4.)
 		copy(Vector2(switch.position.x+28,y),"Unlimited construction materials",24,PAPER,strong)
 		copy(Vector2(switch.end.x-28,y),"ON" if _unlimited else "OFF",23,COPPER if _unlimited else TEXT,SMALL,1.)
 	else:
@@ -334,13 +338,13 @@ func _slots() -> void:
 	var top := r.position+Vector2(0.,107.)
 	_capacity=maxi(4,floori((r.size.y-210.)/93.))
 	var row_h := (r.size.y-210.)/_capacity
-	_scroll()
+	if _confirm_type.is_empty():_scroll()
 	if _entries.is_empty():
 		copy(top+Vector2(0,54),"No saved colonies found.",28,SUB)
 	for i in range(_top,mini(_top+_capacity,_entries.size())):
 		var slot := _entries[i]
 		var k: String = slot.key
-		var hot := i==selected
+		var hot := i==(selected if _confirm_type.is_empty() else _before_dialog)
 		var box := Rect2(top+Vector2(0,(i-_top)*row_h),Vector2(r.size.x-16,row_h-6.))
 		area(box,k,i)
 		draw_rect(box,Color("233b49") if hot else NAVY)
@@ -388,8 +392,11 @@ func _confirm_box() -> void:
 	line(box.position,box.position+Vector2(126,0),COPPER,5.)
 	var desc: Array = CONFIRM[_confirm_type]
 	var body: String = desc[1]
+	var heading:String=desc[0]
+	if _confirm_type=="save":heading="Overwrite %s?" % Archive.NAMES[_arg]
+	if _confirm_type=="load":heading="Load %s?" % Archive.NAMES[_arg]
 	if _confirm_type=="quit" and parent_page=="title": body="Close the game and return to the desktop."
-	copy(box.position+Vector2(44,62),desc[0],35,PAPER,strong)
+	copy(box.position+Vector2(44,62),heading,35,PAPER,strong)
 	paragraph(box.position+Vector2(44,132),body,25,732.,SUB)
 	action_button(Rect2(box.end-Vector2(553,106),Vector2(220,63)),"Cancel","cancel",selected==0,0)
 	action_button(Rect2(box.end-Vector2(311,106),Vector2(267,63)),desc[2],"yes",selected==1,1)

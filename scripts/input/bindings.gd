@@ -106,14 +106,32 @@ static func id(op: String) -> StringName:
 	return StringName("lf_"+op)
 
 
-func rebind(op: String, code: int, controller: bool) -> void:
-	var group := buttons if controller else keys
+static func assignable(op:String,code:int,controller:bool) -> bool:
+	if not ACTIONS.has(op) or op=="pause":return false
+	if controller:
+		return ACTIONS[op][2]>=0 and code>=0 and code<JOY_BUTTON_MAX and code not in [JOY_BUTTON_START,JOY_BUTTON_GUIDE]
+	if code<0:return MOUSE_LABELS.has(-code)
+	if code in [KEY_ESCAPE,KEY_F5,KEY_F9,KEY_F12]:return false
+	# The saved value is a physical key, never a modifier mask or a
+	# typed Unicode character. Reject unknown codes before creating events.
+	if code>=KEY_ESCAPE and code<=KEY_JIS_KANA:return true
+	if code>=KEY_KP_MULTIPLY and code<=KEY_KP_9:return true
+	if code<KEY_SPACE or code>0xff:return false
+	return OS.find_keycode_from_string(OS.get_keycode_string(code as Key))==code
+
+
+static func swap_binding(group:Dictionary,op:String,code:int) -> void:
 	var previous: int = group[op]
 	for other: String in group:
 		if group[other] == code:
 			group[other] = previous
 			break
 	group[op] = code
+
+
+func rebind(op: String, code: int, controller: bool) -> void:
+	if not assignable(op,code,controller):return
+	swap_binding(buttons if controller else keys,op,code)
 	configure(keys,buttons)
 	clear()
 

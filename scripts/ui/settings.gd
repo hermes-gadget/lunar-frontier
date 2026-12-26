@@ -62,15 +62,18 @@ func _process(dt: float) -> void:
 func move_focus(direction: Vector2i) -> void:
 	if not modal.is_empty():
 		if modal!="bind":
-			choice=1-choice
-			effect()
+			var target:=int(direction.x>0 or direction.y>0)
+			if choice!=target:
+				choice=target
+				effect()
 		return
 	if direction.y!=0:
 		choose(wrapi(selected+direction.y,0,rows.size()))
 		_scroll()
 	elif section==5:
-		bind_pad = not bind_pad
-		effect()
+		if bind_pad!=(direction.x>0):
+			bind_pad=direction.x>0
+			effect()
 	else: _shift(rows[selected],direction.x)
 
 
@@ -126,9 +129,19 @@ func intercept(event: InputEvent) -> bool:
 			elif event is InputEventMouseButton and event.button_index in Inputs.MOUSE_LABELS:
 				code = -event.button_index
 			else: return true
-		inputs.rebind(bound_to,code,bind_pad)
-		prefs.remaps = inputs.keys.duplicate()
-		prefs.pad = inputs.buttons.duplicate()
+		if not Inputs.assignable(bound_to,code,bind_pad):
+			tip("Choose another control.")
+			return true
+		var bindings:Dictionary=inputs.buttons if bind_pad else inputs.keys
+		var other=bindings.find_key(code)
+		message=""
+		if bindings[bound_to]!=code:
+			inputs.rebind(bound_to,code,bind_pad)
+			prefs.remaps = inputs.keys.duplicate()
+			prefs.pad = inputs.buttons.duplicate()
+			if other!=null:
+				var name_after:String=inputs.pad_name(other) if bind_pad else inputs.key_name(other)
+				tip("%s moved to %s." % [Inputs.ACTIONS[other][0],name_after])
 		_end_modal()
 		effect("submit")
 		return true
@@ -165,9 +178,7 @@ func accept(id := "", point := Vector2.ZERO) -> void:
 					interface_scale = 1.
 					_end_modal()
 					tip("Defaults restored. Apply to keep them.")
-				"video":
-					prefs.confirm_display()
-					_commit()
+				"video": _commit()
 			effect("submit")
 		return
 	if id=="back": back(); return
@@ -207,6 +218,7 @@ func back() -> void:
 
 func _confirm(id: String) -> void:
 	message = ""
+	_drag=""
 	_held=Vector2i.ZERO
 	choice=0
 	modal=id
@@ -232,19 +244,30 @@ func _rollback() -> void:
 func secondary() -> void:
 	if not modal.is_empty() or _saving: return
 	if prefs.video_dirty():
-		prefs.test_display(get_window())
+		var issue:=prefs.test_display(get_window())
+		if not issue.is_empty():
+			tip(issue)
+			return
 		_trial_end = Time.get_ticks_msec()+15000
 		_confirm("video")
 	else: _commit()
 
 
 func _commit() -> void:
+	if modal=="video":
+		var issue:=prefs.display_issue(get_window())
+		if issue!="":
+			_rollback()
+			tip(issue)
+			return
 	_saving = true
 	if not prefs.write():
+		prefs.revert_display(get_window())
 		tip("Unable to write your settings. Check free disk space.")
 		_saving=false
 		_end_modal()
 		return
+	prefs.confirm_display()
 	prefs.refresh_sync()
 	prefs.apply_mix(audio)
 	prefs.apply_input(inputs)
@@ -301,7 +324,7 @@ func _draw() -> void:
 	down.x += hint_key(down,"LB / RB","Q / E","Category")
 	if width>1310.: down.x += hint_key(down,"D-pad","Arrows","Change")
 	down.x += hint_key(down,"X","X","Apply")
-	action_button(Rect2(box.end.x-657,foot,205,57),"Reset all","defaults")
+	action_button(Rect2(box.end.x-657,foot,205,57),"Y   Reset all" if inputs.pad else "F1   Reset all","defaults")
 	action_button(Rect2(box.end.x-431,foot,176,57),back_label,"back")
 	var apply_label := "Use for session" if prefs.preview or prefs.safe else "Apply settings"
 	action_button(Rect2(box.end.x-234,foot,234,57),apply_label,"apply",true)
@@ -374,13 +397,14 @@ func _detail(r: Rect2) -> void:
 			body="This feature needs the Forward+ renderer."
 		if k=="antialias": body="FSR 2 already handles temporal antialiasing."
 		if k=="sharpen": body="Choose FSR with 3D resolution below 100% to adjust sharpening."
+	# Never hide a rejected change behind a long help paragraph.
+	if modal.is_empty() and not message.is_empty():
+		paragraph(p,message,22,r.size.x,WARN,strong)
+		return
 	p.y=paragraph(p,body,22,r.size.x,SUB)+30.
 	var data_point := Vector2(p.x,r.end.y-144.)
 	if data_point.y<p.y: return
 	line(data_point,data_point+Vector2(r.size.x,0.),BORDER)
-	if modal.is_empty() and not message.is_empty():
-		paragraph(data_point+Vector2(0,33.),message,22,r.size.x,WARN,strong)
-		return
 	copy(data_point+Vector2(0,33.),"CURRENT DISPLAY",18,SUB,SMALL)
 	copy(data_point+Vector2(0,68.),"%d × %d    /    VSync %s" % [get_window().size.x,
 		get_window().size.y,Options.CHOICES.v_sync[prefs.actual_sync]],20,PAPER,strong)
