@@ -298,6 +298,46 @@ func _opening(feet: Vector3) -> Dictionary:
 	return _directive("Collect build frames","Inspect the press and take the finished frames into the field kit.",_location(press))
 
 
+func _ice(feet:Vector3) -> Dictionary:
+	var cut:=yard.field.site("Cold Cut")
+	var rig:=yard.closest("digger",cut,48.)
+	var press:=yard.closest("press",Vector3.ZERO)
+	var hearth:=yard.closest("hearth",Vector3.ZERO)
+	var nearby:=feet.distance_to(cut)<130.
+	var collected:=int(yard.truck.get("ice",0))+int(yard.pack.get("ice",0))
+	var returned:=int(yard.printed.get("water",0))+int(delivered.get("ice",0))
+	if not visited.has("Cold Cut"):
+		if not rig and press and yard.frames<4 and feet.distance_to(yard.units[press].position)<216.:
+			return _directive("Pack for Cold Cut","Collect more frames at the press. Four buy a miner and bank. Realign both arrays before a long shift.",_location(press))
+		return _directive("Drive to Cold Cut","Take Kestrel beyond the quarry. Brake before the descent and park on the flat ice seam.",cut+Vector3.UP*1.6)
+	if not rig and not returned and collected<2:
+		return _directive("Drill the ice","Place a surface miner within 12 m of the parked rover. Solar power is scarce on the trench floor.",cut,"digger")
+	if rig and not returned and (nearby or collected==0):
+		var u:Dictionary=yard.units[rig]
+		if collected>=9:
+			return _directive("Climb out of Cold Cut","Take the ice to Landing Bench. The service lead retracts as you leave. Park beside your depot.",yard.field.site("Landing Bench")+Vector3.UP*2.)
+		if not u.powered and u.deploy<=0. and u.stock.get("ice",0)<9-collected:
+			return _directive("Supply the dark mine","Park within 12 m and inspect the miner. Choose Power from Kestrel. Add a bank to keep mining after you leave.",_location(rig))
+		if u.stock.get("ice",0)<9-collected:
+			return _directive("Fill the hold   %d / 9"%[collected+int(u.stock.get("ice",0))],"Use the shift clock to advance production. Nine loads cover this order. A tenth fits on the deck.",_location(rig))
+		return _directive("Load Kestrel","Open Cargo at the miner. Select Use Kestrel and take the frozen feed. Leave the bank connected.",_location(rig))
+	if not hearth:return _directive("Restore Hearth","Fit a pressure station to receive the order.",RECOMMENDED,"hearth")
+	if collected>=2 and feet.distance_to(yard.units[hearth].position)>148.:
+		return _directive("Return the ice","Drive to Landing Bench. Park within 12 m of the depot to unload.",_location(hearth,3.))
+	var refinery:=yard.closest("purifier",feet)
+	if not refinery:
+		var depot:=yard.closest("depot",feet)
+		return _directive("Set up ice processing","Keep two frozen loads intact for Hearth. Build an ice purifier with room for a press, furnace and precision cell.",_location(depot) if depot else _home(hearth),"purifier")
+	if not yard.printed.has("water"):
+		return _directive("Produce clean water","Deposit frozen feed at the purifier or supply it by conveyor. Check power if the cycle stalls.",_location(refinery))
+	var room:=yard.closest("crew_wing",feet)
+	if not room:
+		return _directive("A room for Inez","Snap crew quarters to the rear collar of Hearth. Add generation for the workshop and furnace.",_location(hearth,3.),"crew_wing")
+	if not has_power("crew_wing"):
+		return _directive("Power the crew quarters","Check the collar breaker and supply an extra 1.45 kW for the room.",_location(room))
+	return _directive("Supply the crew wing","Plan the remaining goods at the field desk. Deliver finished parts, water and two frozen loads at Hearth.",_home(hearth))
+
+
 func guidance(feet: Vector3) -> Dictionary:
 	if _calculated==yard.time and _last_serial==yard.revision: return hint
 	_calculated=yard.time
@@ -305,10 +345,10 @@ func guidance(feet: Vector3) -> Dictionary:
 	if yard.sandbox or postflight:
 		hint=_directive("Open operations","Use Build for installations and the region map to choose a resource site.")
 	elif yard.phase==1: hint=_opening(feet)
+	elif yard.phase==2: hint=_ice(feet)
 	else:
 		var marker:=Vector3.INF
-		if yard.phase==2 and not visited.has("Cold Cut"): marker=yard.field.site("Cold Cut")
-		elif yard.phase==3 and consignments==0: marker=yard.field.site("Switchback Pass")
+		if yard.phase==3 and consignments==0: marker=yard.field.site("Switchback Pass")
 		elif yard.phase==4:
 			marker=yard.field.site("Glass Flats" if not yard.printed.has("silica") else "Far Spur")
 		elif yard.phase==5: marker=yard.field.site("Departure Terrace")

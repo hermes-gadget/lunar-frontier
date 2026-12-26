@@ -49,5 +49,5 @@
 
 ### Cold Cut
 
-* **E01 open.** The arrival view from the cab in deep shade is difficult to read with the lamps off. Check automatic lamp control on entry to deep shadow and preserve manual override.
-* **E02 open.** A solar preview in the trench can deliver zero power for most of a shift. A local exposure sweep at this phase of the clock found no position with predictable sunlight for the next few minutes on gentle terrain within one lead. Support an initial temporary electrical hookup and help the player trace a permanent route uphill.
+* **E01 resolved.** The unlit descent was difficult to read. Reviewed the same descent and dismount with automatic illumination on Low. The pilot switch overrides the sensor and that choice is saved.
+* **E02 resolved.** The first solar opportunity was too far up the grade. An exposure sweep found no reliable site at arrival among 3,069 gentle samples within 190 m. Added an inverter, a visible service cable and reserve charging for initial outposts. The mine now runs away from direct sunlight on the same campaign and further cable construction keeps it supplied.

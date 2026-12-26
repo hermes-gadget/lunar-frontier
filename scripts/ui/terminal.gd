@@ -7,6 +7,7 @@ const TAB_STOCK:=1
 const TAB_GRID:=2
 const TAB_CONNECTIONS:=3
 const PRIORITY:=["Essential","High","Normal","Flexible"]
+const Reel:=preload("res://scripts/sim/shore.gd")
 var unit_id:=0
 var unit: Dictionary={}
 var info: Dictionary={}
@@ -128,6 +129,7 @@ func _operations() -> void:
 	if k=="solar":
 		entry("align","Face the Sun","%.2f kW peak"%Grid.SOLAR_PEAK,OKAY,
 			"Realign the panel for the current solar azimuth. Keep the folded footprint clear.")
+	if game.services.in_range(unit_id):_inverter()
 	if info.get("rail",false):
 		entry("rail","Start conveyor","From this socket",TEXT,"Send products from here to an intake. Orange points out, blue points in.")
 	entry("wire","Add power lead","From this socket",TEXT,"Select another installation to connect both grids.")
@@ -168,6 +170,27 @@ func _cargo() -> void:
 			empty+="\n\nCurrent intake needs "+quantities(Line.recipe(unit).input)+"."
 
 
+func _inverter() -> void:
+	var reel:Reel=yard.grid.service
+	if not game.services.in_range(unit_id):
+		if game.pilot.unlocked:
+			entry("rover:1","Kestrel power lead","Park within 12 m",SUB,"Connect a parked rover to supply this grid or recharge from surplus.")
+		return
+	if reel.station!=0 and reel.station!=unit_id:
+		entry("view:"+str(reel.station),"Kestrel connected","View "+game.fabricator.tag(reel.station),OKAY,
+			"Retract the existing connection before moving the reel.")
+		return
+	if reel.station==unit_id:
+		entry("rover:0","Retract Kestrel lead","%+.2f kW"%reel.flow,COPPER,
+			"Kestrel holds %.2f kWh. Driving away also retracts the cable."%reel.charge)
+	if reel.mode!=Reel.SOURCE:
+		entry("rover:1","Power from Kestrel","3.2 kW   /   %.1f kWh"%reel.charge,OKAY,
+			"Use traction power to run equipment and fill reserve banks. Kestrel keeps six kWh for the drive home.")
+	if reel.mode!=Reel.SINK:
+		entry("rover:2","Charge Kestrel","%.1f / 44 kWh"%reel.charge,TEXT,
+			"Take up to 7.2 kW of surplus generation after local loads and banks. Drive away to disconnect.")
+
+
 func _power() -> void:
 	if cache: return
 	var bus:=yard.grid.bus_for(unit_id)
@@ -177,6 +200,7 @@ func _power() -> void:
 	if k not in ["battery","solar","thermal","fission","cell"]:
 		entry("priority","Change priority",PRIORITY[unit.priority],OKAY)
 	entry("wire","Add power lead","185 m  /  1.4 km",TEXT)
+	_inverter()
 	for edge_id: int in yard.adjacent(unit_id,yard.leads):
 		var edge: Dictionary=yard.leads[edge_id]
 		var peer: int=edge.a if edge.a!=unit_id else edge.b
@@ -263,6 +287,10 @@ func activate(key: String) -> void:
 		say("Relay contact lost. Restore the link or approach the installation.")
 		return
 	match verb:
+		"rover":
+			var message_text:String=game.services.plug(unit_id,peer)
+			if message_text!="":say(message_text)
+			else:tip(["Service lead retracted.","Supplying grid from Kestrel.","Charging from available surplus."][peer])
 		"switch": yard.toggle(unit_id)
 		"toggle":
 			if confirm=="edge:"+arg:

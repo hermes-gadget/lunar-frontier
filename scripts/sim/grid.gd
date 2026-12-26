@@ -6,6 +6,7 @@ const Catalog := preload("res://scripts/sim/catalog.gd")
 const Generators := preload("res://scripts/sim/generators.gd")
 const Region := preload("res://scripts/world/region.gd")
 const Lighting := preload("res://scripts/world/lighting.gd")
+const Inverter := preload("res://scripts/sim/shore.gd")
 const CYCLE := 2160.
 const WIRE_LIMIT := 185.
 const RECHECK := 3.
@@ -22,6 +23,7 @@ var _next_sun := -1.
 var _revision := 0
 var _forecast: Dictionary = {}
 var _field_units := {}
+var service:=Inverter.new()
 
 
 static func cycle(s: float) -> float:
@@ -59,6 +61,7 @@ func _head(i: int) -> int:
 
 func rebuild(units: Dictionary, leads: Dictionary) -> void:
 	_field_units=units
+	if not units.has(service.station):service.unplug()
 	nets.clear()
 	parent.clear()
 	_forecast.clear()
@@ -75,7 +78,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 		u.bus=head
 		if not nets.has(head):
 			nets[head]={"id":head,"members":[],"loads":[],"arrays":[],"banks":[],"leads":0,
-				"cells":[],"landers":[],"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,
+				"cells":[],"landers":[],"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,"rover":0.,
 				"length":0.,"loss":0.,"generation":0.,"request":0.,"served":0.,"absent":0.,
 				"charge":0.,"capacity":0.,"balance":0.,"storage_flow":0.,"waste":0.,"shed":[]}
 		var bus: Dictionary = nets[head]
@@ -160,6 +163,7 @@ static func available(u: Dictionary) -> bool:
 
 func dispatch(now: float, dt: float) -> void:
 	refresh_panels(now)
+	service.flow=0.
 	var vector := sun(now)
 	for net: Dictionary in nets.values():
 		_supply(net,dt,vector)
@@ -179,6 +183,9 @@ func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 	net.solar=total
 	var firm := 0.
 	var charge_rate := 0.
+	var connected:bool=service.mode!=Inverter.OPEN and parent.get(service.station,-1)==net.id
+	net.rover=0.
+	if connected:firm+=service.limit(dt)*(1.-net.loss)
 	for u: Dictionary in net.landers:
 		u.powered=available(u)
 		u.limit=Generators.thermal_rating(u.get("heat",0.)) if u.powered else 0.
@@ -236,6 +243,12 @@ func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 		Generators.update_lander(u,kw,vector,dt)
 		net.firm+=kw*(1.-net.loss)
 		total+=kw*(1.-net.loss)
+	# When explicitly in supply mode the rover can also fill local reserves.
+	# Solar and fixed generation always get first call on this demand.
+	if connected and service.mode==Inverter.SOURCE:
+		var kw:=service.supply((served+charge_rate-total)/(1.-net.loss),dt)
+		net.rover=kw*(1.-net.loss)
+		total+=net.rover
 	var residual := total-served
 	var flow := 0.
 	for b: Dictionary in net.banks:
@@ -271,6 +284,14 @@ func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 		if u.powered: net.reserve_kj+=Generators.reserve_kj(u)
 		residual+=kw*(1.-net.loss)
 		total+=kw*(1.-net.loss)
+	# Charging Kestrel is interruptible. Never consume reserve cells or
+	# hydrogen for this optional load, even when no sunlight is forecast.
+	if connected and service.mode==Inverter.SINK:
+		var take:=service.absorb(residual,dt)
+		net.rover=-take
+		requested+=take
+		served+=take
+		residual-=take
 	net.generation=total
 	net.request=requested
 	net.served=served
@@ -284,11 +305,12 @@ func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 
 func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array:
 	if bus.is_empty(): return []
-	var key := "%d/%d/%.3f/%.3f" % [bus.id,count,spacing,bus.request]
+	var key := "%d/%d/%.3f/%.3f/%d" % [bus.id,count,spacing,bus.request,service.serial]
 	if _forecast.has(key): return _forecast[key]
 	var values: Array = []
 	var level: float = bus.charge
-	var demand: float = bus.request
+	var demand: float = bus.request+minf(0.,bus.rover)
+	var mobile:float=service.available_kwh()*3600.*(1.-bus.loss) if parent.get(service.station,-1)==bus.id else 0.
 	var fuel: float = bus.reserve_kj*(1.-bus.loss)
 	var heat := {}
 	for lander: Dictionary in bus.landers: heat[lander.id]=lander.get("heat",0.)
@@ -308,6 +330,10 @@ func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array
 			if n>0:
 				heat[u.id]=Generators.thermal_step(heat[u.id],load,Generators.cooling_capacity(u,sun(s)),spacing)
 			power+=load*(1.-bus.loss)
+		if mobile>0.:
+			var take:=minf(maxf(0.,demand-power),minf(Inverter.OUTPUT*(1.-bus.loss),mobile/spacing))
+			power+=take
+			if n>0:mobile-=take*spacing
 		var remaining := power-demand
 		if n>0:
 			# Integrate rate limits in priority order, including the useful

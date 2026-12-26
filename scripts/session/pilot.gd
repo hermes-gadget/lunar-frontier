@@ -5,10 +5,11 @@ const Suit := preload("res://scripts/actors/eva.gd")
 const Controls := preload("res://scripts/input/bindings.gd")
 const Mix := preload("res://scripts/audio/mix.gd")
 const Region := preload("res://scripts/world/region.gd")
+const Inverter := preload("res://scripts/sim/shore.gd")
 
 const PARK := Vector3(-10.55,.043,-3.7)
 const EXIT_LIMIT := .48
-const BATTERY := 44.0
+const BATTERY := Inverter.CAPACITY
 
 signal alert(message: String)
 signal board(value: bool)
@@ -20,6 +21,7 @@ var driving := false
 var chase := false
 var unlocked := false
 var headlamps := false
+var automatic_lighting:=true
 var yaw := 0.
 var pitch := -.145
 var door := 0.
@@ -27,7 +29,10 @@ var door_timer := 0.
 var throttle := 0.
 var steering := 0.
 var brake := 0.
-var charge := BATTERY
+var service:=Inverter.new()
+var charge: float:
+	get:return service.charge
+	set(value):service.charge=clampf(value,0.,BATTERY)
 var _spring := .0
 var _chase_anchor := Vector3.ZERO
 var _cam_heading := 0.
@@ -47,7 +52,8 @@ func setup(parent: Node3D, operator: Suit, audio_mix: Mix, region: Region, quali
 func record() -> Dictionary:
 	return {"frame":rover.transform,"v":rover.linear_velocity,"spin":rover.angular_velocity,
 			"cleared":unlocked,"charge":charge,"chase":chase,"seat":driving,
-			"lights":headlamps,"yaw":yaw,"pitch":pitch,"load":rover.load_kg}
+			"lights":headlamps,"yaw":yaw,"pitch":pitch,"load":rover.load_kg,
+			"plug":service.station,"inverter":service.mode,"auto_lamps":automatic_lighting}
 
 
 func restore(data: Dictionary) -> void:
@@ -55,9 +61,11 @@ func restore(data: Dictionary) -> void:
 	rover.set_load(data.load)
 	unlocked = data.cleared
 	charge = data.charge
+	service.attach(data.get("plug",0),data.get("inverter",0))
 	chase = data.chase
 	driving = data.seat
 	headlamps = data.lights
+	automatic_lighting=data.get("auto_lamps",true)
 	yaw = data.yaw
 	pitch = data.pitch
 	rover.set_lights(headlamps)
@@ -151,7 +159,12 @@ func toggle_camera() -> void:
 
 
 func toggle_lights() -> void:
-	headlamps = not headlamps
+	automatic_lighting=false
+	set_beams(not headlamps)
+
+
+func set_beams(enabled:bool) -> void:
+	headlamps=enabled
 	rover.set_lights(headlamps)
 
 

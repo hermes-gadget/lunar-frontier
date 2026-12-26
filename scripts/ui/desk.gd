@@ -189,6 +189,8 @@ func _shift() -> void:
 	for n in [30,60,180,300,600]:
 		entry("time:"+str(n),"Advance shift",("%d min"%(n/60)) if n>=60 else "30 s",TEXT)
 	if game.pilot.unlocked:
+		entry("auto_lamps","Automatic headlights","On" if game.pilot.automatic_lighting else "Off",TEXT,
+			"Use terrain shade to operate Kestrel’s headlights. The headlight switch returns control to the driver.")
 		entry("jacks","Right Kestrel","Recovery jacks",TEXT,"Stop the rover before raising it. The lifting system keeps the load secured.")
 	entry("rescue","Confirm return" if confirm=="rescue" else "Recover to lander","Keep inventory",WARN,
 		"Return the engineer to Shearwater with the field pack. The rover stays where it is.")
@@ -221,6 +223,9 @@ func activate(key:String) -> void:
 		"until": game.shift.start(300.,"frame",id)
 		"time": game.shift.start(id)
 		"stop": game.shift.stop("Returned to normal speed.")
+		"auto_lamps":
+			game.pilot.automatic_lighting=not game.pilot.automatic_lighting
+			effect("select")
 		"jacks":
 			if game.pilot.recover(): say("Kestrel upright. Cargo secured.")
 			else: say("Unable to deploy jacks here. Check speed and clear space.")

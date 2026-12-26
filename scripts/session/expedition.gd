@@ -28,6 +28,8 @@ const Radio := preload("res://scripts/sim/radio.gd")
 const Survey := preload("res://scripts/session/cartography.gd")
 const Atlas := preload("res://scripts/ui/atlas.gd")
 const Wheel := preload("res://scripts/ui/wheel.gd")
+const Services:=preload("res://scripts/session/utilities.gd")
+var services:=Services.new()
 
 signal screen_requested(id: String)
 signal pointer_requested(show: bool)
@@ -141,6 +143,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	lamp.shadow_enabled = level>1
 	valley.update_view(camera.position,actor.position)
 	pilot.setup(self,actor,audio,field,level)
+	services.setup(self)
 	pilot.unlocked = creative
 	pilot.alert.connect(func(note: String) -> void: report("Kestrel S6",note))
 	pilot.board.connect(_seated)
@@ -282,6 +285,7 @@ func _seated(inside: bool) -> void:
 	if inside:
 		pilot.reset_gaze()
 		pilot.tick(0.,inputs,false)
+	else:services.dismounted()
 	camera.reset_physics_interpolation()
 
 
@@ -347,6 +351,7 @@ func _physics_process(dt: float) -> void:
 			control and inputs.sprint(),control and _jump,inputs.held("slow"))
 	_jump = false
 	pilot.tick(dt,inputs,free_look)
+	services.tick(dt)
 	chart.tick()
 	arrival.advance(dt,actor.position)
 	var passed:=shift.scale(dt)

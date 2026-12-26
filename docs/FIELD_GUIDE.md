@@ -25,6 +25,12 @@ Check your balance on the Power tab. Use **Face the Sun** on each Sundial before
 
 Open the map, find Cold Cut and mark it. The valley begins beyond your first quarry to the northwest. Ease off the accelerator over crests. Check the Slopes layer before committing to a descent. Your map records the line you actually drive. If you lose sight of the rover, look for it on Topography.
 
+Headlights switch on in deep terrain shadow. Press F or click the right stick for manual control. Restore automatic headlights from Shift clock. When you leave Kestrel in darkness, your suit light switches on.
+
+Park within 12 m of the miner. Add a bank close to it. At the miner, select **Power from Kestrel**. The orange lead now supplies up to 3.2 kW. The inverter keeps 6 kWh for driving. Time spent charging the bank allows the miner to run after you leave. For permanent service, use the map to choose sunlit benches uphill. Run cables up to 185 m between installations, or transmit power across a valley after unlocking pylons.
+
+Open Cargo at the miner, choose **Use Kestrel** and take the frozen feed. The 1,100 kg deck takes ten loads. Keep two for delivery at Hearth. Park near a battery or other grid connection at home. Select **Charge Kestrel** to draw up to 7.2 kW of available surplus. Essential loads and stationary storage get first claim. Driving off automatically reels in the cable.
+
 ## Survey tools
 
 Tap Q or LB to browse the wheel. Move either stick or the mouse to a sector, then confirm. For a quick selection, hold Q or LB as you point and release to equip the tool. The eight choices change when you sit down in Kestrel.

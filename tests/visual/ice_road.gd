@@ -206,6 +206,7 @@ func drive(points:PackedVector2Array, label:String, limit:=258) -> bool:
 		var toward:=clampf(error*3.3,-1.,1.)
 		var terrain_speed:=8.15 if marks[marker].distance_to(marks[marker+1])>82. else 5.25
 		if absf(error)>.25:terrain_speed=4.05
+		if label=="return" and marker<9:terrain_speed=2.82
 		var goal:=minf(terrain_speed,sqrt(2.0*maxf(left-.4,0.)))
 		var delta:=goal-speed
 		if left<1.75 or stopping:
@@ -261,6 +262,12 @@ func reach_ice() -> void:
 	if failed:return
 	if "--board-only" in OS.get_cmdline_user_args():return
 	if not await drive(ice_points(),"out"):return
+	check(game.pilot.headlamps,"Automatic lights in the trench")
+	tap(KEY_F)
+	await tick(48)
+	check(not game.pilot.headlamps and not game.pilot.automatic_lighting,"Driver can override darkness sensor")
+	tap(KEY_F)
+	await tick(4)
 	check(game.orders.visited.has("Cold Cut"),"Drive requirement")
 	check(game.chart.surveyed.has("Cold Cut") and game.chart.kilometres>.86,"Record rover survey")
 	pad(JOY_BUTTON_DPAD_UP)
@@ -271,6 +278,7 @@ func reach_ice() -> void:
 	tap(KEY_E)
 	await tick(44)
 	check(not game.pilot.driving,"Exit Kestrel at ice")
+	check(game.lamp.visible,"Work light on in trench")
 	print("Cold Cut dismount ",game.actor.position)
 	capture("ice_walk")
 	tap(KEY_F5)
