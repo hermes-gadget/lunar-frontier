@@ -9,6 +9,7 @@ const Pressure := preload("res://scripts/sim/pressure.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
 const Annex := preload("res://scripts/structures/annex.gd")
 const Tern := preload("res://scripts/vehicles/tern.gd")
+const Receiver:=preload("res://scripts/structures/receiver.gd")
 const Plant := preload("res://scripts/structures/plant.gd")
 const Lead := preload("res://scripts/structures/lead.gd")
 const Track := preload("res://scripts/structures/track.gd")
@@ -34,6 +35,7 @@ var cabin := 0
 var pressure := 0.
 var door_status := ""
 var _focus := Vector3.ZERO
+var _optical_shade:={}
 
 
 func setup(data: Yard, detail: int) -> void:
@@ -48,9 +50,12 @@ func resolution(detail: int) -> void:
 	if quality==detail: return
 	quality=detail
 	for t: Track in tracks.values(): t.set_detail(quality)
+	for obj:Node3D in rigs.values():
+		if obj is Receiver:obj.set_quality(quality)
 
 
 static func assembly(kind: String, mineral: String, physical: bool) -> Node3D:
+	if kind=="receiver":return Receiver.make(physical)
 	if kind=="hearth":
 		var home:=Hearth.new()
 		home.make()
@@ -71,6 +76,9 @@ func _install(u: Dictionary) -> void:
 	obj.set_meta("work_id",u.id)
 	rigs[u.id]=obj
 	add_child(obj)
+	if obj is Receiver:
+		obj.set_quality(quality)
+		_track_orbit(obj,u,0.)
 	if u.kind=="junction":
 		var car:=Sled.new()
 		car.name="Deck"
@@ -151,6 +159,7 @@ func _prune(nodes: Dictionary, state: Dictionary) -> void:
 
 
 func _edited(reason: String, _id: int) -> void:
+	if reason in ["restore","install","remove"]:_optical_shade.clear()
 	if reason=="turn":
 		var panel: Node3D=rigs[_id]
 		panel.rotation.y=yard.units[_id].yaw
@@ -218,6 +227,20 @@ func _sync() -> void:
 		if not parcels.has(cache.id): _parcel(cache)
 
 
+func _track_orbit(rig:Receiver,u:Dictionary,dt:float) -> void:
+	var now:=yard.time+yard._accum
+	var aim:=Yard.Power.Meridian.from_head(u.position,now)
+	if not u.enabled or u.deploy>0. or aim.normalized().y<0.:aim=Vector3.ZERO
+	var local:=rig.basis.inverse()*aim
+	var sample:Dictionary=_optical_shade.get(u.id,{})
+	if sample.is_empty() or absf(now-sample.time)>Yard.Power.RECHECK:
+		var light:=Yard.Power.sun(now)
+		var exposed:=yard.field.sun_visible(u.position+Vector3.UP*2.5,light)
+		sample={"time":now,"level":.15 if exposed else 1.}
+		_optical_shade[u.id]=sample
+	rig.set_link(local,u.get("link",0),sample.level,dt)
+
+
 func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 	_focus=eye
 	zone=""
@@ -234,6 +257,8 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 		if not obj.visible: obj.show()
 		if u.kind in Yard.HABITABLE:
 			_room(u,obj,feet,dt)
+		elif obj is Receiver:
+			_track_orbit(obj,u,dt)
 		elif distance<202500.:
 			var spin: float = u.shaft
 			var phase: float=u.phase

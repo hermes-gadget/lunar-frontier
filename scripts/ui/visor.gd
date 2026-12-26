@@ -104,6 +104,9 @@ func _navigation() -> void:
 	var yaw := rad_to_deg(atan2(dir.x,-dir.z))
 	var tape := Vector2(center.x,margin+13.)
 	var radius := minf(205.,span.x*.129)
+	if field.camp.cabin:
+		veil(Rect2(tape-Vector2(radius+22.,35.),Vector2(radius+22.,70.)),Vector2(1.,.5),.72)
+		veil(Rect2(tape-Vector2(0.,35.),Vector2(radius+22.,70.)),Vector2(0.,.5),.72)
 	var heads := ["N","NE","E","SE","S","SW","W","NW"]
 	for tick in range(roundi(yaw/5.)-9,roundi(yaw/5.)+10):
 		var bearing := tick*5

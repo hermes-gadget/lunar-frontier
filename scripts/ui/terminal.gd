@@ -2,6 +2,9 @@ class_name InstallationConsole
 extends "res://scripts/ui/instrument.gd"
 ## One live panel per operator. Transfers are always committed at the local
 ## endpoint by the simulation, including when opened from a survey mast.
+const Meridian:=preload("res://scripts/sim/meridian.gd")
+const RelayScope:=preload("res://scripts/structures/relay_scope.gd")
+var _scope:RelayScope
 const TAB_MAIN:=0
 const TAB_STOCK:=1
 const TAB_GRID:=2
@@ -19,6 +22,17 @@ var _until:=0.
 var pick_filter:=0
 
 
+func _process(dt:float) -> void:
+	super._process(dt)
+	if visible and tab==TAB_MAIN and not cache and unit.get("kind","")=="receiver" and unit.get("link",0)==Meridian.LINK:
+		if not _scope:
+			_scope=RelayScope.new()
+			add_child(_scope)
+			_scope.initialise()
+		_scope.track(unit.position,yard.time+yard._accum)
+	elif _scope and _scope.visible_link:_scope.standby()
+
+
 func open(id: int, at:=0) -> void:
 	unit_id=id
 	unit=yard.units.get(id,yard.caches.get(id,{}))
@@ -34,6 +48,7 @@ func open(id: int, at:=0) -> void:
 
 
 func jump(index: int) -> void:
+	if game.shift.until_pass:game.shift.stop("Returned to normal speed.")
 	if cache: return
 	confirm=""
 	pick_filter=0
@@ -89,6 +104,9 @@ func secondary() -> void:
 
 
 func back() -> void:
+	if game.shift.until_pass:
+		game.shift.stop("Returned to normal speed.")
+		return
 	if pick_filter:
 		pick_filter=0
 		clear_page()
@@ -147,7 +165,20 @@ func _operations() -> void:
 	if k=="solar":
 		entry("align","Face the Sun","%.2f kW peak"%Grid.SOLAR_PEAK,OKAY,
 			"Realign the panel for the current solar azimuth. Keep the folded footprint clear.")
+	if k in Grid.CELLS:
+		entry("protect","Reserve bank","Fill first   /   use last" if unit.get("protected",false) else "Normal",OKAY,
+			"Charge reserve banks before ordinary ones. They discharge last, or assist when faster loads need both. Banks with equal priority use installation order.")
 	if k=="pylon":_trunks()
+	if k=="receiver":
+		if game.shift.until_pass:
+			entry("stop","Return to normal speed","Stop",COPPER,"Back also exits accelerated time.")
+			return
+		var pass_data:=Meridian.window(unit.position,yard.time)
+		if unit.enabled and unit.link!=Meridian.LINK:
+			entry("pass","Wait for link",("In %d s"%ceili(pass_data.until)) if not pass_data.open else "Searching",OKAY,
+				"Allow ordinary production to go offline while waiting for power. Stops for essential loads, suit and crew warnings.")
+		entry("beam","Request power", "Priority   ×2" if unit.priority_beam else "Equal share",COPPER,
+			"All sites share one 28 kW transmitter. Give this receiver twice the share of a normal site, up to 16 kW.")
 	if game.services.in_range(unit_id):_inverter()
 	if info.get("rail",false):
 		entry("rail","Start conveyor","From this socket",TEXT,"Send products from here to an intake. Orange points out, blue points in.")
@@ -225,7 +256,7 @@ func _power() -> void:
 	help="Essential loads run first. Breakers can isolate a branch without removing its cable. Forecast uses the current demand."
 	var k: String=unit.kind
 	entry("switch","Disconnect installation" if unit.enabled else "Enable installation","%+.2f kW"%unit.flow,OKAY if unit.powered else WARN)
-	if k not in ["battery","solar","thermal","fission","cell"]:
+	if k not in ["battery","solar","thermal","fission","cell","receiver"]:
 		entry("priority","Change priority",PRIORITY[unit.priority],OKAY)
 	entry("wire","Add power lead","185 m  /  1.4 km",TEXT)
 	_inverter()
@@ -325,6 +356,9 @@ func activate(key: String) -> void:
 	var verb:=key.get_slice(":",0)
 	var arg:=key.get_slice(":",1)
 	var peer:=arg.to_int()
+	if verb=="stop":
+		game.shift.stop("Returned to normal speed.")
+		return
 	if remote and not cache and not game.can_reach(unit_id):
 		say("Relay contact lost. Restore the link or approach the installation.")
 		return
@@ -347,6 +381,12 @@ func activate(key: String) -> void:
 			var message_text:String=game.services.plug(unit_id,peer)
 			if message_text!="":say(message_text)
 			else:tip(["Service lead retracted.","Supplying grid from Kestrel.","Charging from available surplus."][peer])
+		"protect":
+			if yard.protect_bank(unit_id):tip("Fill first, use last." if unit.protected else "Normal charging order.")
+		"pass":game.shift.wait_for_pass(unit_id)
+		"beam":
+			if yard.assign_beam(unit_id):
+				tip("Priority share requested." if unit.priority_beam else "Equal share requested.")
 		"switch": yard.toggle(unit_id)
 		"toggle":
 			if confirm=="edge:"+arg:
@@ -496,7 +536,14 @@ func describe(r: Rect2) -> void:
 		else:
 			strip(p+Vector2(0,234),w,"Stored","%.2f / %.2f kWh"%[unit.energy,Grid.charge_limit(unit)])
 			bar(p+Vector2(0,269),w,Line.fill(unit))
-		graph(Rect2(p+Vector2(0,308),Vector2(w,h-325)),bus)
+		if unit.kind in Grid.CELLS and unit.powered:
+			strip(p+Vector2(0,313),w,"Charge order   /   draw order","%d    /    %d"%[
+				Grid.queue_at(bus,unit_id),Grid.queue_at(bus,unit_id,true)])
+			strip(p+Vector2(0,352),w,"Conversion efficiency","%.1f%%"%(Grid.CELLS[unit.kind].efficiency*100.))
+			graph(Rect2(p+Vector2(0,391),Vector2(w,h-405)),bus)
+		else:graph(Rect2(p+Vector2(0,308),Vector2(w,h-325)),bus)
+	elif unit.kind=="receiver":
+		_downlink(r)
 	elif unit.kind=="pylon":
 		var live:=0
 		var held:=0
@@ -527,6 +574,75 @@ func describe(r: Rect2) -> void:
 			strip(p+Vector2(0,239),w,"Storage","%d / %d"%[Line.count(unit.stock),Line.capacity(unit)])
 			bar(p+Vector2(0,270),w,Line.fill(unit))
 		paragraph(p+Vector2(0,315),info.note,22,w,SUB)
+
+
+func _downlink(r:Rect2) -> void:
+	var p:=r.position
+	var w:=r.size.x
+	var now:=yard.time
+	var link:=Meridian.from_head(unit.position,now)
+	var window:=Meridian.window(unit.position,now)
+	var az:=posmod(roundi(rad_to_deg(atan2(link.x,-link.z))),360)
+	var el:=rad_to_deg(asin(link.normalized().y))
+	var timer:=ceili(window.remaining if window.open else window.until)
+	strip(p+Vector2(0,230),w,"Contact left" if window.open else "Next contact","%02d min   %02d s"%[timer/60,timer%60],OKAY)
+	strip(p+Vector2(0,267),w,"Relay bearing   /   elevation","%03d°    /    %+.1f°"%[az,el])
+	strip(p+Vector2(0,304),w,"Slant range","%.0f km"%(link.length()*.001))
+	var detail:="Clear above 15°"
+	if unit.get("blind","")!="":detail=unit.blind
+	elif unit.link==Meridian.LINK:detail="%d online   /   %.1f kW peak"%[unit.channels,Meridian.LINK_KW]
+	elif unit.acquire>.0 and unit.enabled:detail="Acquiring   %.1f s"%unit.acquire
+	strip(p+Vector2(0,341),w,"District link",detail,WARN if unit.get("blind","")!="" else TEXT)
+	if game.shift.until_pass:
+		bar(p+Vector2(0,366),w,1.-game.shift.remaining/game.shift.period)
+	var scope:=Rect2(p+Vector2(0.,388.),Vector2(w,r.size.y-404.))
+	draw_rect(scope,Color("03080c"))
+	if _scope and _scope.visible_link and _scope.ready_frame:
+		var size_scope:=Vector2(w,w*.375)
+		if size_scope.y>scope.size.y:size_scope*=scope.size.y/size_scope.y
+		draw_texture_rect(_scope.get_texture(),Rect2(scope.get_center()-size_scope*.5,size_scope),false)
+		copy(scope.position+Vector2(15.,27.),"OPTICAL    /    LIVE",17,OKAY,SMALL)
+		for i in [-1.,1.]:
+			var mark:=Vector2(0.,i*scope.size.y*.32)
+			line(scope.get_center()+mark,scope.get_center()+mark*.72,Color(OKAY,.58),2.)
+		copy(scope.end-Vector2(15.,14.),"O11   •   GUIDE CAMERA",16,SUB,SMALL,1.)
+	else:_pass_plot(scope,window,now)
+	draw_rect(scope,Color(BORDER,.56),false,1.)
+
+
+func _pass_plot(r:Rect2,window:Dictionary,now:float) -> void:
+	var site:Vector3=unit.position
+	var p:=r.position
+	var w:=r.size.x
+	var h:=r.size.y
+	var left_edge:=p.x+61.
+	var width:=w-84.
+	var base:=r.end.y-39.
+	var step:=(h-86.)/90.
+	copy(p+Vector2(15.,28.),"ELEVATION    /    MERIDIAN",17,OKAY,SMALL)
+	copy(p+Vector2(w-15.,28.),"%d S PASS"%roundi(window.duration),17,PAPER,SMALL,1.)
+	for degrees:float in [15.,45.,75.]:
+		var y:=base-step*degrees
+		var tint:=COPPER if degrees==15. else FAINT
+		line(Vector2(left_edge,y),Vector2(left_edge+width,y),Color(tint,.37))
+		copy(Vector2(left_edge-9.,y+6.),"%d°"%degrees,16,tint,SMALL,1.)
+	var path:=PackedVector2Array()
+	var begin:float=window.peak-60.
+	for i in 121:
+		var el:=rad_to_deg(Meridian.elevation(site,begin+i))
+		var x:=left_edge+width*i/120.
+		var y:=base-maxf(0.,el)*step
+		if el>=15.:line(Vector2(x,base-step*15.),Vector2(x,y),Color(OKAY,.1),width/120.+.1)
+		path.append(Vector2(x,y))
+	draw_polyline(path,OKAY,2.25,true)
+	if now>begin and now<begin+120.:
+		var x:=left_edge+width*(now-begin)/120.
+		line(Vector2(x,base),Vector2(x,p.y+45.),PAPER,1.)
+		pip(Vector2(x,base-maxf(0.,rad_to_deg(Meridian.elevation(site,now)))*step),5.,PAPER,true)
+	for i in 3:
+		var time:int=roundi(begin+60.*i)
+		copy(Vector2(left_edge+width*i*.5,base+24.),"%02d:%02d"%[posmod(time/60,60),posmod(time,60)],17,SUB,SMALL,i*.5)
+
 
 
 func _process_readout(r: Rect2) -> void:

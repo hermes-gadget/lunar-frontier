@@ -7,6 +7,7 @@ const Generators := preload("res://scripts/sim/generators.gd")
 const Region := preload("res://scripts/world/region.gd")
 const Lighting := preload("res://scripts/world/lighting.gd")
 const Inverter := preload("res://scripts/sim/shore.gd")
+const Meridian:=preload("res://scripts/sim/meridian.gd")
 const CYCLE := 2160.
 const WIRE_LIMIT := 185.
 const RECHECK := 3.
@@ -16,6 +17,7 @@ const CELLS := {
 	"thermal":{"capacity":4.35,"input":4.4,"output":5.9,"efficiency":.66}
 }
 const ARRAY_CENTER := Vector3(0,3.10,.325)
+var receivers:Array=[]
 var field: Region
 var nets := {}
 var parent := {}
@@ -61,6 +63,7 @@ func _head(i: int) -> int:
 
 func rebuild(units: Dictionary, leads: Dictionary) -> void:
 	_field_units=units
+	receivers.clear()
 	if not units.has(service.station):service.unplug()
 	nets.clear()
 	parent.clear()
@@ -78,12 +81,15 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 		u.bus=head
 		if not nets.has(head):
 			nets[head]={"id":head,"members":[],"loads":[],"arrays":[],"banks":[],"leads":0,
-				"cells":[],"landers":[],"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,"rover":0.,
+				"cells":[],"landers":[],"receivers":[],"orbital":0.,"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,"rover":0.,
 				"length":0.,"loss":0.,"generation":0.,"request":0.,"served":0.,"absent":0.,
 				"charge":0.,"capacity":0.,"balance":0.,"storage_flow":0.,"waste":0.,"shed":[]}
 		var bus: Dictionary = nets[head]
 		bus.members.append(u.id)
 		if u.kind=="solar": bus.arrays.append(u)
+		elif u.kind=="receiver":
+			bus.receivers.append(u)
+			receivers.append(u)
 		elif u.kind=="cell": bus.cells.append(u)
 		elif u.kind=="fission": bus.landers.append(u)
 		elif u.kind in CELLS: bus.banks.append(u)
@@ -98,7 +104,28 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 	for bus: Dictionary in nets.values():
 		bus.loss=minf(.22,(bus.length-bus.trunk)*.00019+bus.trunk*.000028)
 		bus.loads.sort_custom(_earlier)
-		bus.banks.sort_custom(_earlier)
+		bus.banks.sort_custom(_first_charge)
+		bus.draw_order=range(bus.banks.size())
+		bus.draw_order.sort_custom(func(a:int,b:int)->bool:
+			var x:Dictionary=bus.banks[a]
+			var y:Dictionary=bus.banks[b]
+			if x.get("protected",false)!=y.get("protected",false):return not x.get("protected",false)
+			return x.id<y.id)
+
+
+static func _first_charge(x:Dictionary,y:Dictionary) -> bool:
+	if x.get("protected",false)!=y.get("protected",false):return x.get("protected",false)
+	return x.id<y.id
+
+
+static func queue_at(bus:Dictionary,bank_id:int,drain:=false) -> int:
+	var n:=0
+	for i in bus.banks.size():
+		var unit:Dictionary=bus.banks[bus.draw_order[i] if drain else i]
+		if not available(unit):continue
+		n+=1
+		if unit.id==bank_id:return n
+	return 0
 
 
 func bus_for(id: int) -> Dictionary:
@@ -169,15 +196,23 @@ static func available(u: Dictionary) -> bool:
 	return u.enabled and not u.get("fault",false) and u.get("deploy",0.)<=0.
 
 
+func invalidate_forecast() -> void:
+	_forecast.clear()
+
+
 func dispatch(now: float, dt: float) -> void:
 	refresh_panels(now)
+	if not receivers.is_empty():
+		for u:Dictionary in receivers:
+			if available(u):u.acquire=maxf(0.,u.get("acquire",0.)-dt)
+		Meridian.distribute(receivers,now,_blocker,0.,true)
 	service.flow=0.
 	var vector := sun(now)
 	for net: Dictionary in nets.values():
-		_supply(net,dt,vector)
+		_supply(net,dt,vector,service)
 
 
-func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
+func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> void:
 	var total := 0.
 	var dt_h := maxf(dt,.0001)/3600.
 	var discharge := 0.
@@ -189,11 +224,17 @@ func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 		total+=p.flow
 	total*=1.-net.loss
 	net.solar=total
+	net.orbital=0.
+	for u:Dictionary in net.receivers:
+		u.powered=available(u)
+		u.flow=u.optical_kw if u.powered else 0.
+		net.orbital+=u.flow*(1.-net.loss)
+	total+=net.orbital
 	var firm := 0.
 	var charge_rate := 0.
-	var connected:bool=service.mode!=Inverter.OPEN and parent.get(service.station,-1)==net.id
+	var connected:bool=lead.mode!=Inverter.OPEN and parent.get(lead.station,-1)==net.id
 	net.rover=0.
-	if connected:firm+=service.limit(dt)*(1.-net.loss)
+	if connected:firm+=lead.limit(dt)*(1.-net.loss)
 	for u: Dictionary in net.landers:
 		u.powered=available(u)
 		u.limit=Generators.thermal_rating(u.get("heat",0.)) if u.powered else 0.
@@ -253,13 +294,15 @@ func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 		total+=kw*(1.-net.loss)
 	# When explicitly in supply mode the rover can also fill local reserves.
 	# Solar and fixed generation always get first call on this demand.
-	if connected and service.mode==Inverter.SOURCE:
-		var kw:=service.supply((served+charge_rate-total)/(1.-net.loss),dt)
+	if connected and lead.mode==Inverter.SOURCE:
+		var kw:=lead.supply((served+charge_rate-total)/(1.-net.loss),dt)
 		net.rover=kw*(1.-net.loss)
 		total+=net.rover
 	var residual := total-served
 	var flow := 0.
-	for b: Dictionary in net.banks:
+	var drain:=residual<0.
+	for i in net.banks.size():
+		var b:Dictionary=net.banks[net.draw_order[i] if drain else i]
 		if not b.powered: continue
 		var spec: Dictionary = CELLS[b.kind]
 		var before: float = b.energy
@@ -294,8 +337,8 @@ func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 		total+=kw*(1.-net.loss)
 	# Charging Kestrel is interruptible. Never consume reserve cells or
 	# hydrogen for this optional load, even when no sunlight is forecast.
-	if connected and service.mode==Inverter.SINK:
-		var take:=service.absorb(residual,dt)
+	if connected and lead.mode==Inverter.SINK:
+		var take:=lead.absorb(residual,dt)
 		net.rover=-take
 		requested+=take
 		served+=take
@@ -311,63 +354,47 @@ func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 	net.waste=maxf(0.,residual)
 
 
+func _project_receivers(net:Dictionary,now:float,elapsed:float) -> void:
+	# A receiver on another bus still takes a share of the utility.
+	if net.receivers.is_empty():return
+	var table:=Meridian.distribute(receivers,now+elapsed,_blocker,elapsed)
+	for u:Dictionary in net.receivers:
+		u.optical_kw=table[u.id].kw if table.has(u.id) else 0.
+
+
 func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array:
-	if bus.is_empty(): return []
-	var key := "%d/%d/%.3f/%.3f/%d" % [bus.id,count,spacing,bus.request,service.serial]
-	if _forecast.has(key): return _forecast[key]
-	var values: Array = []
-	var level: float = bus.charge
-	var demand: float = bus.request+minf(0.,bus.rover)
-	var mobile:float=service.available_kwh()*3600.*(1.-bus.loss) if parent.get(service.station,-1)==bus.id else 0.
-	var fuel: float = bus.reserve_kj*(1.-bus.loss)
-	var heat := {}
-	for lander: Dictionary in bus.landers: heat[lander.id]=lander.get("heat",0.)
-	for n in count+1:
-		var s := now+n*spacing
-		var power := 0.
-		for panel: Dictionary in bus.arrays:
-			if not available(panel): continue
-			var measurement := panel_at(panel.position,panel.yaw,s,panel.id)
-			power+=measurement.kw*panel.get("multiplier",1.)
-		power*=1.-bus.loss
-		var direct := power
-		for u: Dictionary in bus.landers:
-			if not available(u): continue
-			var peak := Generators.thermal_rating(heat[u.id])
-			var load := minf(maxf(0.,demand-power)/(1.-bus.loss),peak)
-			if n>0:
-				heat[u.id]=Generators.thermal_step(heat[u.id],load,Generators.cooling_capacity(u,sun(s)),spacing)
-			power+=load*(1.-bus.loss)
-		if mobile>0.:
-			var take:=minf(maxf(0.,demand-power),minf(Inverter.OUTPUT*(1.-bus.loss),mobile/spacing))
-			power+=take
-			if n>0:mobile-=take*spacing
-		var remaining := power-demand
-		if n>0:
-			# Integrate rate limits in priority order, including the useful
-			# conversion loss of each class of store.
-			var bank_rate := 0.
-			var intake_loss := 0.
-			for bank: Dictionary in bus.banks:
-				if not available(bank): continue
-				var spec: Dictionary=CELLS[bank.kind]
-				var rate: float=(spec.input if remaining>0. else spec.output)*bank.get("multiplier",1.)
-				bank_rate+=rate
-				intake_loss+=rate*(1.-spec.efficiency)
-			if remaining>0.:
-				var gain := minf(remaining,bank_rate)*(1.-intake_loss/maxf(.00001,bank_rate))
-				level=minf(bus.capacity,level+gain*spacing/3600.)
-			elif remaining<0.:
-				var used := minf(-remaining,minf(level*3600./spacing,bank_rate))
-				level=maxf(0.,level-used*spacing/3600.)
-				remaining+=used
-				for c: Dictionary in bus.cells:
-					if not available(c) or fuel<=0. or remaining>=0.: continue
-					var out := minf(-remaining,minf(fuel/spacing,Generators.CELL_KW*(1.-bus.loss)))
-					fuel-=out*spacing
-					remaining+=out
-					power+=out
-		values.append({"time":s,"power":power,"reserve":level,"demand":demand,
-			"sun":direct,"fuel":fuel,"shed":bus.absent>.01 if n==0 else remaining<-.01})
+	if bus.is_empty() or spacing<=0.:return []
+	var demand:float=bus.request+minf(0.,bus.rover)
+	var key := "%d/%d/%.3f/%.3f/%d" % [bus.id,count,spacing,demand,service.serial]
+	if _forecast.has(key):return _forecast[key]
+	# Use the same dispatch, intake limits, thermal model and priority order
+	# as the live district. A copy protects real stores and reaction feed.
+	var net:=bus.duplicate(true)
+	var lead:=Inverter.new()
+	lead.attach(service.station,service.mode)
+	lead.charge=service.charge
+	var values: Array = [{"time":now,"power":net.generation,"reserve":net.charge,"demand":demand,
+		"sun":net.solar,"orbital":net.orbital,"fuel":net.reserve_kj*(1.-net.loss),"shed":net.absent>.01}]
+	var steps:=maxi(1,ceili(spacing/(1.5 if net.receivers.size() else 7.5)))
+	var dt:=spacing/steps
+	for n in range(1,count+1):
+		var s:=now+n*spacing
+		var outage:=false
+		var power:=0.
+		var beam:=0.
+		# Terrain rays dominate forecasting time. Sample the slow Sun at
+		# each graph point, then integrate faster passes within each bin.
+		for panel:Dictionary in net.arrays:
+			if not available(panel):continue
+			panel.sun_kw=panel_at(panel.position,panel.yaw,s,panel.id).kw*panel.get("multiplier",1.)
+		for step in steps:
+			var elapsed:=n*spacing-(steps-step-.5)*dt
+			_project_receivers(net,now,elapsed)
+			_supply(net,dt,sun(now+elapsed),lead)
+			power+=net.generation
+			beam+=net.orbital
+			if net.absent>.01:outage=true
+		values.append({"time":s,"power":power/steps,"reserve":net.charge,"demand":demand,
+			"sun":net.solar,"orbital":beam/steps,"fuel":net.reserve_kj*(1.-net.loss),"shed":outage})
 	_forecast[key]=values
 	return values

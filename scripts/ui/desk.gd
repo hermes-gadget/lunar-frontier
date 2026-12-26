@@ -167,7 +167,7 @@ func _sites() -> void:
 	empty="No matching installations. Build a relay to inspect equipment on connected grids."
 	for u:Dictionary in yard.units.values():
 		var k:String=u.kind
-		var power:bool=k in ["battery","solar","thermal","cell","pylon","fission"]
+		var power:bool=k in ["battery","solar","thermal","cell","pylon","fission","receiver"]
 		if filter==1 and not power: continue
 		if filter==2 and Line.recipe(u).is_empty(): continue
 		if filter==3 and k not in Yard.HABITABLE: continue
@@ -223,7 +223,7 @@ func _stores() -> void:
 func _power() -> void:
 	action_word="Shift clock"
 	footer="Grid"
-	help="The copper line shows current demand. The forecast applies terrain shadows, storage, heat limits and fuel reserves."
+	help="Copper marks demand. The forecast includes terrain shadows, orbital passes, storage, fuel and heat limits."
 	empty="Build a power source to begin a forecast."
 	if chosen_bus.is_empty(): return
 	for id:int in chosen_bus.members:
@@ -243,6 +243,11 @@ func _shift() -> void:
 		var goal:=3 if yard.printed.get("frame",0)<3 else 12
 		entry("until:"+str(goal),"Wait for build frames","%d / %d"%[yard.printed.get("frame",0),goal],OKAY,
 			"Interrupts at the target or after five minutes of colony time. The press needs quarry feed and a steady power supply.")
+	var panel:int=game.shift.sunrise_site()
+	if panel:
+		var bus:=yard.grid.bus_for(panel)
+		entry("sun","Wait for sunlight","Grid %02d"%bus.id,OKAY,
+			"Wait up to 15 min for %.1f kW of steady solar output. Production may pause. Stops if essential loads lose power."%game.shift.solar_target(bus))
 	for n in [30,60,180,300,600]:
 		entry("time:"+str(n),"Advance shift",("%d min"%(n/60)) if n>=60 else "30 s",TEXT)
 	if game.pilot.unlocked:
@@ -288,6 +293,7 @@ func activate(key:String) -> void:
 		"work": game.workshop.open(id)
 		"dispatch": game.dispatch.open(id)
 		"until": game.shift.start(300.,"frame",id)
+		"sun":game.shift.wait_for_sun()
 		"time": game.shift.start(id)
 		"stop": game.shift.stop("Returned to normal speed.")
 		"auto_lamps":
@@ -382,12 +388,13 @@ func describe(r:Rect2) -> void:
 			header(p,w,"Power system","Grid %02d"%chosen_bus.id if not chosen_bus.is_empty() else "No circuit")
 			if chosen_bus.is_empty(): return
 			var b:=chosen_bus
-			strip(p+Vector2(0,144),w,"Solar","%.2f kW"%b.solar,OKAY)
-			strip(p+Vector2(0,182),w,"Fission and fuel cells","%.2f kW"%(b.firm+b.backup),OKAY)
-			strip(p+Vector2(0,220),w,"Demand","%.2f kW"%b.request,COPPER)
-			strip(p+Vector2(0,258),w,"Storage","%.2f / %.2f kWh"%[b.charge,b.capacity])
-			strip(p+Vector2(0,296),w,"Unserved","%.2f kW"%b.absent,WARN if b.absent>.01 else PAPER)
-			graph(Rect2(p+Vector2(0,351),Vector2(w,h-435)),b)
+			strip(p+Vector2(0,143),w,"Solar","%.2f kW"%b.solar,OKAY)
+			strip(p+Vector2(0,175),w,"Fission   /   fuel cells","%.2f   /   %.2f kW"%[b.firm,b.backup],OKAY)
+			strip(p+Vector2(0,207),w,"Meridian   /   Kestrel","%.2f   /   %+.2f kW"%[b.orbital,b.rover],OKAY)
+			strip(p+Vector2(0,239),w,"Demand","%.2f kW"%b.request,COPPER)
+			strip(p+Vector2(0,271),w,"Storage","%.2f / %.2f kWh"%[b.charge,b.capacity])
+			strip(p+Vector2(0,303),w,"Unserved","%.2f kW"%b.absent,WARN if b.absent>.01 else PAPER)
+			graph(Rect2(p+Vector2(0,339),Vector2(w,h-423)),b)
 			options(r,"Grid    %d / %d"%[grid_index+1,yard.grid.nets.size()])
 		SHIFT:
 			var speed:bool=game.shift.remaining>0.
@@ -400,7 +407,19 @@ func describe(r:Rect2) -> void:
 			if speed:
 				strip(p+Vector2(0,325),w,"Wait remaining","%d s at 24×"%ceili(game.shift.remaining/game.shift.SPEED),OKAY)
 				bar(p+Vector2(0,357),w,1.-game.shift.remaining/game.shift.period)
-				strip(p+Vector2(0,424),w,"Build frames pressed",str(yard.printed.get("frame",0)))
+				if game.shift.until_sun:
+					var b:=yard.grid.bus_for(game.shift.until_sun)
+					if not b.is_empty():
+						var goal:float=game.shift.solar_target(b)
+						var tint:=WARN if b.solar<goal else OKAY
+						strip(p+Vector2(0,400),w,"Solar   /   target","%.1f / %.1f kW"%[b.solar,goal],tint)
+						strip(p+Vector2(0,438),w,"Storage","%.2f kWh"%b.charge)
+						strip(p+Vector2(0,476),w,"Loads on hold",str(b.shed.size()),WARN if b.shed.size()>0 else PAPER)
+						var eta:float=game.shift.sun_eta-yard.time
+						strip(p+Vector2(0,514),w,"Grid %02d"%b.id,game.shift.light_status(b),tint)
+						if eta>0.:
+							strip(p+Vector2(0,552),w,"Next light estimate","Within %d min"%ceili(eta/60.),TEXT)
+				else:strip(p+Vector2(0,424),w,"Build frames pressed",str(yard.printed.get("frame",0)))
 			else:
 				var note:String=game.shift.unsafe()
 				paragraph(p+Vector2(0,338),note if note!="" else "The low Sun closes a circuit around the site every 36 minutes of colony time. Check each grid forecast before waiting through a long shadow.",22,w,WARN if note!="" else TEXT)

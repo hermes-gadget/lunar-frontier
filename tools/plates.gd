@@ -10,7 +10,7 @@ const ANGLES := {"dispatch":Vector3(-.58,.61,1.),"cold":Vector3(.68,.48,-1.),
 	"digger":Vector3(.74,.5,-1.),"press":Vector3(-.82,.45,-1.),
 	"hearth":Vector3(1.,.54,-.60),"crew_wing":Vector3(1.,.49,-.50),
 	"workshop":Vector3(-1.,.48,-.48),"cell":Vector3(.56,.36,-1.),
-	"fission":Vector3(-.68,.48,-1.),"pylon":Vector3(.43,.34,-1.)}
+	"receiver":Vector3(.64,.45,-1.),"fission":Vector3(-.68,.48,-1.),"pylon":Vector3(.43,.34,-1.)}
 var view := Camera3D.new()
 var stage := Node3D.new()
 var selection := PackedStringArray()

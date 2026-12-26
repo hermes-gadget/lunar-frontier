@@ -14,6 +14,7 @@ const Work:=preload("res://scripts/sim/work_orders.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
 const Pantry:=preload("res://scripts/sim/provisions.gd")
 const Fleet:=preload("res://scripts/routes/fleet.gd")
+const Meridian:=preload("res://scripts/sim/meridian.gd")
 const MANUAL := ["slot1","slot2","slot3","slot4","slot5","slot6"]
 const AUTOS := ["auto1","auto2","auto3"]
 const ALL := ["quick","auto1","auto2","auto3","slot1","slot2","slot3","slot4","slot5","slot6"]
@@ -112,7 +113,11 @@ static func _yard(data: Variant) -> bool:
 				if not _stock(record.batch) or not _stock(record.get("parts",{})): return false
 				if record.has("recipe") and (not Book.RULES.has(record.recipe) or Book.RULES[record.recipe][0]!=record.kind): return false
 				if record.has("crew_kw") and (not record.crew_kw is float or not is_finite(record.crew_kw) or record.crew_kw<0. or record.crew_kw>2.):return false
-				if not record.get("canopy",true) is bool:return false
+				if not record.get("canopy",true) is bool or not record.get("protected",false) is bool:return false
+				if record.kind=="receiver":
+					if not record.get("priority_beam") is bool:return false
+					if not record.get("acquire") is float or not is_finite(record.acquire):return false
+					if record.acquire<0. or record.acquire>Meridian.MIN_FIX:return false
 				if record.kind=="digger" and not Catalog.SEAMS.has(record.mineral): return false
 				if Catalog.CARDS[record.kind].has("collar"):
 					var earlier: int=record.get("parent",0)

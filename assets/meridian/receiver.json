@@ -1,0 +1,317 @@
+{
+  "model": "receiver",
+  "glb": "assets/meridian/receiver.glb",
+  "source": "art/meridian/receiver.blend",
+  "generator": "art/meridian/build.py",
+  "provenance": "Original geometry, stroke signs and seeded coating textures.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "motion": {
+    "Azimuth": "Yaw about local Godot +Y through a complete turn.",
+    "Elevation": "Absolute Godot local X elevation, 15 through 90 degrees."
+  },
+  "parents": {
+    "Elevation": "Azimuth",
+    "YokeMarks": "Azimuth",
+    "FaceMarks": "Elevation",
+    "Sightline": "Elevation",
+    "GuideCamera": "Elevation"
+  },
+  "markers": [
+    "PowerPort",
+    "DataPort",
+    "OperatorPanel",
+    "OperatorStand",
+    "StatusLamp",
+    "FieldLight",
+    "ServiceLight",
+    "HeadCentre",
+    "GuideCamera",
+    "Sightline"
+  ],
+  "sha256": "931ba271a785f2cd248fa6614d5d22f60d306c657e75a8d99ae7bac33ac155b8",
+  "mesh": {
+    "bytes": 9213228,
+    "triangles": 110204,
+    "vertices": 115666,
+    "nodes": {
+      "Pedestal": [
+        0,
+        0,
+        0
+      ],
+      "WaitLamp": [
+        0,
+        0,
+        0
+      ],
+      "SeekLamp": [
+        0,
+        0,
+        0
+      ],
+      "LinkLamp": [
+        0,
+        0,
+        0
+      ],
+      "DarkMarks": [
+        0,
+        0,
+        0
+      ],
+      "FaceMarks": [
+        0,
+        0,
+        0
+      ],
+      "GuideCamera": [
+        -1.238,
+        1.071,
+        -0.501
+      ],
+      "Sightline": [
+        0,
+        0,
+        -0.146
+      ],
+      "Elevation": [
+        0,
+        2.818,
+        0
+      ],
+      "YokeMarks": [
+        0,
+        0,
+        0
+      ],
+      "Azimuth": [
+        0,
+        1.962,
+        0
+      ],
+      "PowerPort": [
+        -1.1,
+        1.05,
+        -2.83
+      ],
+      "DataPort": [
+        1.1,
+        1.05,
+        -2.83
+      ],
+      "OperatorPanel": [
+        0,
+        1.311,
+        -2.749
+      ],
+      "OperatorStand": [
+        0,
+        0,
+        -3.701
+      ],
+      "StatusLamp": [
+        0,
+        1.543,
+        -2.733
+      ],
+      "FieldLight": [
+        0,
+        1.606,
+        -2.793
+      ],
+      "ServiceLight": [
+        0,
+        1.652,
+        1.53
+      ],
+      "HeadCentre": [
+        0,
+        4.78,
+        0
+      ]
+    },
+    "surfaces": 75,
+    "materials": 46,
+    "normal_mapped_materials": 20,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  },
+  "footprint_xz": [
+    6.0,
+    6.0
+  ],
+  "height_budget": 7.25,
+  "pivot_y": 4.78,
+  "slew_y": 1.962,
+  "limits_degrees": [
+    15.0,
+    90.0
+  ],
+  "park_degrees": 28.0,
+  "fixed_sockets": {
+    "PowerPort": [
+      -1.1,
+      1.05,
+      -2.83
+    ],
+    "DataPort": [
+      1.1,
+      1.05,
+      -2.83
+    ],
+    "OperatorPanel": [
+      0.0,
+      1.311,
+      -2.749
+    ],
+    "OperatorStand": [
+      0.0,
+      0.0,
+      -3.701
+    ],
+    "StatusLamp": [
+      0.0,
+      1.543,
+      -2.733
+    ],
+    "FieldLight": [
+      0.0,
+      1.606,
+      -2.793
+    ],
+    "ServiceLight": [
+      0.0,
+      1.652,
+      1.53
+    ],
+    "HeadCentre": [
+      0.0,
+      4.78,
+      0.0
+    ]
+  },
+  "godot_collision": [
+    {
+      "name": "MovingEnvelope",
+      "centre": [
+        0.0,
+        4.5835,
+        0.0
+      ],
+      "radius": 2.876,
+      "height": 5.333
+    },
+    {
+      "name": "SlewBase",
+      "centre": [
+        0.0,
+        0.968,
+        0.0
+      ],
+      "radius": 1.709,
+      "height": 1.936
+    },
+    {
+      "name": "Switchboard",
+      "centre": [
+        0.0,
+        0.911,
+        -2.109
+      ],
+      "size": [
+        3.277,
+        1.822,
+        1.638
+      ]
+    },
+    {
+      "name": "Outrigger",
+      "centre": [
+        0.0,
+        0.443,
+        -1.015
+      ],
+      "size": [
+        4.103,
+        0.886,
+        1.399
+      ]
+    },
+    {
+      "name": "RearLeg",
+      "centre": [
+        0.0,
+        0.591,
+        1.982
+      ],
+      "size": [
+        1.193,
+        1.182,
+        1.702
+      ]
+    },
+    {
+      "name": "WestFoot",
+      "centre": [
+        -2.03,
+        0.375,
+        -1.312
+      ],
+      "radius": 0.498,
+      "height": 0.75
+    },
+    {
+      "name": "EastFoot",
+      "centre": [
+        2.03,
+        0.375,
+        -1.312
+      ],
+      "radius": 0.498,
+      "height": 0.75
+    }
+  ],
+  "statuses": {
+    "WAIT": "WaitLamp",
+    "SEEK": "SeekLamp",
+    "LINK": "LinkLamp"
+  },
+  "control": {
+    "Azimuth": "Absolute local Y yaw. Zero faces local -Z.",
+    "Elevation": "Absolute local X angle. The front normal starts on -Z before elevation.",
+    "DarkMarks": "Independent low-power service lights in shadow.",
+    "Sightline": "Aim along this child marker\u2019s local -Z axis."
+  },
+  "measurements": {
+    "godot_aabb": [
+      [
+        -2.847860308644844,
+        0.0,
+        -2.8844997882843018
+      ],
+      [
+        2.847860308644844,
+        6.952715465094199,
+        2.847860308644844
+      ]
+    ],
+    "moving_radius_m": 2.847860308644844,
+    "moving_y": [
+      1.9659999485015869,
+      6.952715465094199
+    ],
+    "elevation_axis_y": [
+      2.6010179941692,
+      6.952715465094199
+    ],
+    "fixed_max_y": 1.96589994430542,
+    "vertical_bearing_gap_m": 0.00010000419616695844,
+    "fork_to_head_lower_bound_m": 0.012704342402154012,
+    "shaft_to_bore_lower_bound_m": 0.020878923089184598
+  }
+}

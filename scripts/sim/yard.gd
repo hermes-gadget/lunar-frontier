@@ -22,7 +22,7 @@ const DOCK_RADIUS := 12.
 const TAILGATE_RADIUS := 8.
 const FRAME_RADIUS := 22.
 const ERECT := {"hearth":5.2,"solar":3.65,"mast":3.4,"press":3.2,"digger":3.2,
-	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"fission":12.}
+	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"receiver":6.8,"fission":12.}
 const HABITABLE := ["hearth","crew_wing","workshop"]
 signal changed(reason: String, id: int)
 signal produced(unit: int, output: Dictionary)
@@ -273,6 +273,9 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 	if kind=="cell": u.work_kj=0.
 	if kind=="cold": u.recipe="oxygen_liquid"
 	if kind=="fission": u.heat=0.
+	if kind=="receiver":
+		u.acquire=Power.Meridian.MIN_FIX
+		u.priority_beam=false
 	if kind in HABITABLE: Pressure.prime(u)
 	if kind=="junction": Turnout.initialise(u)
 	units[id]=u
@@ -391,6 +394,7 @@ func toggle(id: int) -> bool:
 	if units.has(id):
 		var u: Dictionary = units[id]
 		u.enabled=not u.enabled
+		if u.kind=="receiver":u.acquire=Power.Meridian.MIN_FIX
 		if u.has("owner"):jobs[u.owner].dirty=true
 		reason="switch"
 	elif leads.has(id):
@@ -504,6 +508,25 @@ func align_panel(id: int, avoid: Array=[]) -> bool:
 	u.deploy=1.5
 	rebuild(true)
 	changed.emit("turn",id)
+	return true
+
+
+func protect_bank(id:int) -> bool:
+	if not units.has(id) or units[id].kind not in Power.CELLS:return false
+	var u:Dictionary=units[id]
+	u.protected=not u.get("protected",false)
+	rebuild()
+	changed.emit("reserve",id)
+	return true
+
+
+func assign_beam(id:int) -> bool:
+	if not units.has(id) or units[id].kind!="receiver":return false
+	var receiver:Dictionary=units[id]
+	receiver.priority_beam=not receiver.get("priority_beam",false)
+	grid.invalidate_forecast()
+	_balance(0.)
+	changed.emit("beam",id)
 	return true
 
 

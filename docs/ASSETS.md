@@ -113,3 +113,8 @@ The linked manifests record the dimensions, mesh and texture details for each Bl
 ### Working hauler
 
 The in-game [Tern rig](../scripts/vehicles/tern.gd) uses the Blender wheel, bay and jack transforms. Physical product meshes replace the inspection loads. The A04 spreader, twin cables, latches, input sled and sliding bay all follow the same simulation time. Near the depot the parked vehicle keeps its heading on both legs. The operator can walk up to its hull and inspect a schedule.
+
+
+### Meridian optical utility
+
+[Editable receiver and relay](../art/meridian/README.md) include the ground unit’s two motor assemblies, six collector pairs, articulated head, instrument lamps, rear heat exchangers and the orbiting transmitter. The [ground manifest](../assets/meridian/receiver.json) counts 110,204 triangles. The [transmitter](../assets/meridian/relay.json) uses 34,244. The telescope has its own camera world centred on the spacecraft. Wings track the local Sun, while the viewing direction, slant range and optical link use the same orbital state as the power solver. The viewer renders only on the receiving station’s open instrument page.

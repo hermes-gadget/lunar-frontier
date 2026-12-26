@@ -92,3 +92,10 @@
 * The orange primary lead ran across the open lane under the loaded tyres. The lead now follows a shallow protected trench under the swept road, and exits along its shoulders. The wire view still shows electrical continuity.
 * Harbor's extended lift exceeded the time allowed by the archive validator. Each saved transfer now uses its own loading equipment's cycle limit. A recovery at 8.75 s of a 9.5 s Harbor cycle restored the same pallet.
 * Independent review found the near column and crossbeam obscured the handoff in the rig study. Moved the comparison camera to the open side of the gantry. Both the gripper and receiving table are visible in transit.
+
+
+### Supply gaps
+
+* With Kestrel feeding Hearth through an extended trunk, two losses of the same industrial load stopped ordinary waiting within four seconds. Added a targeted sunlight wait. It keeps the warning for essential loads and advances through ordinary industrial interruptions. Verified the recovery during the 69-cycle Tern order.
+* Graphs initially averaged a complete Meridian pass before applying the battery limit. This overestimated one bank’s stored energy by about 48%. The projection now runs the actual dispatch against isolated copies at intervals of 1.5 seconds or less on these grids.
+* The telescope could show the previous framebuffer on its first redraw. It now primes one frame before exposing the texture and stops updating after leaving the panel.

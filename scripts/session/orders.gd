@@ -15,7 +15,7 @@ const STAGES := [
 		"reward":"Inez, dispatch, field lab, transmission, rock storage, electrolysis and fuel cells"},
 	{"name":"The Long Road","target":"crew_wing","goods":{"air_loop":1,"grow_bed":1,"oxygen":4,"water":6,"blanket":2,"railstock":1},
 		"goal":"Register a route and run a supply trip by Tern. Staff the lab, cycle air and unpack the nursery.",
-		"reward":"Sam, advanced optics, heat management, guidance systems and surface fission"},
+		"reward":"Sam, advanced optics, guidance, surface fission and orbital power"},
 	{"name":"Long Shadow","target":"workshop","goods":{"glass":6,"titanium":4,"valves":2,"lenses":2,"tracking_kit":1,"cryoloop":1},
 		"goal":"Set up industrial supply from Glass Flats and Far Spur. Demonstrate backup generation with the crew online.",
 		"reward":"Noor, cryogenic processing, flight assembly and Departure Terrace"},
@@ -270,7 +270,7 @@ func monitor(dt: float, position: Vector3, driving: bool, supplied: bool) -> voi
 	if yard.phase>=4 and backup<60. and continuous():
 		for net: Dictionary in yard.grid.nets.values():
 			if provisions and yard.units[provisions.lab].bus!=net.id:continue
-			if net.firm+net.backup>.04 and net.served>.25:
+			if net.firm+net.backup+net.orbital>.04 and net.served>.25:
 				backup=minf(60.,backup+dt)
 				break
 	if yard.phase==5:

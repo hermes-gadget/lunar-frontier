@@ -1,0 +1,105 @@
+{
+  "model": "relay",
+  "glb": "assets/meridian/relay.glb",
+  "source": "art/meridian/relay.blend",
+  "generator": "art/meridian/build.py",
+  "provenance": "Original geometry, stroke signs and seeded coating textures.",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "motion": {
+    "Steering": "Tip optical axis from local -Z through 22 degrees both ways.",
+    "PortWing": "Absolute local X roll about the solar wing spar.",
+    "StarboardWing": "Absolute local X roll about the solar wing spar."
+  },
+  "parents": {
+    "TransmitOptic": "Steering"
+  },
+  "markers": [
+    "TransmitOptic"
+  ],
+  "sha256": "7cdd14a6d66b6799cbaa7a209332b34c9566fdd7f9dc078b8e8a657bbf5f553e",
+  "mesh": {
+    "bytes": 1871352,
+    "triangles": 34244,
+    "vertices": 34287,
+    "nodes": {
+      "Truss": [
+        0,
+        0,
+        0
+      ],
+      "TransmitOptic": [
+        0,
+        0,
+        -1.756
+      ],
+      "Steering": [
+        0,
+        0,
+        -2.219
+      ],
+      "PortWing": [
+        -2.473,
+        0,
+        0
+      ],
+      "StarboardWing": [
+        2.473,
+        0,
+        0
+      ]
+    },
+    "surfaces": 43,
+    "materials": 20,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  },
+  "from_ground": "Observe the -Z end of the bus from the surface.",
+  "steering_z": -2.219,
+  "wing_x": 2.473,
+  "solar_area_m2": 255.26592000000002,
+  "control": {
+    "PortWing": "Rotate the entire wing about local +X to face the light.",
+    "StarboardWing": "Match the port wing about local +X.",
+    "Steering": "Small two-axis optical head. Use local -Z forward."
+  },
+  "limits_degrees": {
+    "PortWing": [
+      -180.0,
+      180.0
+    ],
+    "StarboardWing": [
+      -180.0,
+      180.0
+    ],
+    "Steering": {
+      "yaw": [
+        -22.0,
+        22.0
+      ],
+      "elevation": [
+        -22.0,
+        22.0
+      ]
+    }
+  },
+  "measurements": {
+    "swept_box": [
+      [
+        -21.800999114990233,
+        -5.958499908447266,
+        -4.606055203580782
+      ],
+      [
+        21.800999114990233,
+        5.958499908447266,
+        4.606055203580782
+      ]
+    ],
+    "wing_radius_m": 4.606055203580782,
+    "wing_hub_clearance_m": 0.004500101089477404,
+    "steering_cone_deg": 30.720460517018143,
+    "socket_clearance_m": 0.011499938178417435,
+    "optic_clearance_m": 0.01565903768994037
+  }
+}

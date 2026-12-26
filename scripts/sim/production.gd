@@ -14,7 +14,8 @@ const STATUS := {"off":"Isolated","deploy":"Deploying","ready":"Online","making"
 	"draining":"Supplying grid","charged":"At capacity","waiting":"On standby","broken":"Line blocked",
 	"generating":"Supplying grid","standby":"On standby","reacting":"Consuming gases",
 	"hot":"Heat limited","water_full":"Drain water","fuel":"Supply hydrogen and oxygen",
-	"moving":"Transferring","blocked":"Awaiting outlet"}
+	"moving":"Transferring","blocked":"Awaiting outlet","seeking":"Acquiring",
+	"obstructed":"View blocked","standby_pass":"Between passes","receiving":"Receiving"}
 const BULK := ["depot","junction","dispatch"]
 const MIN_IDLE := .047
 const SLED_INTERVAL := 3.25
@@ -135,6 +136,11 @@ static func step(u: Dictionary, dt: float, net: Dictionary) -> bool:
 		return false
 	if u.kind in ["fission","cell"]:
 		u.duty=Generators.condition(u)
+	elif u.kind=="receiver":
+		if u.link==Grid.Meridian.LINK:u.duty="receiving"
+		elif u.blind!="":u.duty="obstructed"
+		elif u.link==Grid.Meridian.SEEK:u.duty="seeking"
+		else:u.duty="standby_pass"
 	elif u.kind=="solar":
 		if u.sun_kw<.001: u.duty="shadow"
 	elif u.kind in Grid.CELLS:

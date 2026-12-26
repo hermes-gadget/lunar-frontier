@@ -373,6 +373,12 @@ func _site() -> void:
 		var later:=yard.grid.panel_at(plan.position,plan.yaw,yard.time+300.)
 		detail="Now  %.2f kW      +5 min  %.2f kW"%[s.kw,later.kw]
 		if valid and s.reason!="": note=s.reason
+	elif mode=="receiver":
+		var window:=Grid.Meridian.window(plan.position,yard.time)
+		var ray:=Grid.Meridian.from_head(plan.position,window.peak).normalized()
+		var issue:=yard.grid._blocker(plan.position+Grid.Meridian.HEAD,ray,-1)
+		detail="Current pass   /   %.0f s left"%window.remaining if window.open else "Next pass in %.0f s   /   %.0f s link"%[window.until,window.duration]
+		if issue!="":note="Peak blocked   /   "+issue
 	elif mode=="digger" and plan.mineral!="":
 		var time: float=Catalog.Book.RULES[plan.mineral][2]
 		detail="%s    /    %.1f per min"%[Catalog.noun(plan.mineral),60./time]

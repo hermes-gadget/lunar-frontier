@@ -14,6 +14,10 @@ var until_item:=""
 var until_total:=0
 var until_job:=0
 var until_truck:=0
+var until_sun:=0
+var sun_eta:=0.
+var until_pass:=0
+var _steady:=0.
 var _phase:=1
 var _idle:=0.
 
@@ -37,7 +41,8 @@ func _ready(id:int,product:String) -> void:
 
 
 func _power_gap(bus: int) -> void:
-	if remaining>0.: stop("Grid %02d cannot serve all loads."%bus)
+	if remaining<=0. or until_sun or until_pass:return
+	stop("Grid %02d cannot serve all loads."%bus)
 
 
 func _produced(_id: int, output: Dictionary) -> void:
@@ -55,6 +60,10 @@ func stop(report: String="") -> void:
 	until_item=""
 	until_job=0
 	until_truck=0
+	until_sun=0
+	sun_eta=0.
+	until_pass=0
+	_steady=0.
 	_idle=0.
 	if report!="":
 		game.audio.one("select","Interface")
@@ -91,12 +100,87 @@ func start(seconds: float, item:="", amount:=0) -> bool:
 	return true
 
 
+# An intentional wait through a supply gap leaves ordinary lines shed.
+# Check every step so a worsening outage on the same bus still stops us.
+func _critical() -> String:
+	for b:Dictionary in yard.grid.nets.values():
+		for id:int in b.shed:
+			var u:Dictionary=yard.units[id]
+			if u.priority<=1:
+				return "Grid %02d lost %s %02d. Check essential loads."%[b.id,Catalog.noun(u.kind),id]
+	return ""
+
+
+func sunrise_site() -> int:
+	var nearest:=yard.closest("solar",game.actor.position,INF,true)
+	if not nearest:return 0
+	var bus:=yard.grid.bus_for(nearest)
+	if bus.solar>=solar_target(bus):return 0
+	return nearest
+
+
+func solar_target(bus:Dictionary) -> float:
+	var n:=0
+	for u:Dictionary in bus.arrays:
+		if u.powered:n+=1
+	return minf(4.6,n*1.1)
+
+
+func wait_for_sun() -> void:
+	var id:=sunrise_site()
+	if not id or not start(900.):return
+	until_sun=id
+	# Report an approximate first opening, then use real dispatch for the
+	# stop. A narrow sunbeam found by a sample may not last six seconds.
+	var bus:=yard.grid.bus_for(id)
+	var goal:=solar_target(bus)
+	for i in range(1,16):
+		var at:=yard.time+60.*i
+		var output:=0.
+		for panel:Dictionary in bus.arrays:
+			if not panel.powered:continue
+			output+=yard.grid.panel_at(panel.position,panel.yaw,at,panel.id).kw*panel.get("multiplier",1.)
+		if output*(1.-bus.loss)>=goal:
+			sun_eta=at
+			break
+
+
+func light_status(bus:Dictionary) -> String:
+	for panel:Dictionary in bus.arrays:
+		if not panel.powered:continue
+		if panel.light_note:return panel.light_note
+	return "Weak light" if bus.solar<solar_target(bus) else "In sunlight"
+
+
+func wait_for_pass(id:int) -> void:
+	if not yard.units.has(id) or yard.units[id].kind!="receiver":return
+	if start(780.):until_pass=id
+
+
+func _generation(dt:float) -> void:
+	var alert:=_critical()
+	if not alert.is_empty():
+		stop(alert)
+	elif until_sun:
+		var b:=yard.grid.bus_for(until_sun)
+		if b.is_empty() or not yard.units[until_sun].powered:
+			stop("Array unavailable. Check isolation.")
+			return
+		_steady=_steady+dt if b.solar>=solar_target(b) else 0.
+		if _steady>=6.:stop("Grid %02d is back in sunlight. Check array alignment."%b.id)
+	elif until_pass:
+		var u:Dictionary=yard.units.get(until_pass,{})
+		if u.is_empty() or not u.enabled:stop("Meridian receiver isolated.")
+		elif u.link==Yard.Power.Meridian.LINK:stop("Meridian link acquired. Receiving %.1f kW."%u.flow)
+
+
 func scale(dt: float) -> float:
 	if remaining<=0.: return dt
 	var trouble:=unsafe()
 	if game.panel==null: stop()
 	elif not trouble.is_empty(): stop(trouble)
 	elif yard.phase!=_phase: stop("Order complete.")
+	elif until_sun or until_pass:_generation(minf(remaining,minf(.5,dt*SPEED)))
 	elif until_truck:
 		var freight:Dictionary=yard.fleet.lines.get(until_truck,{})
 		if freight.is_empty() or not freight.enabled:stop("Resume the route before waiting.")
@@ -113,5 +197,8 @@ func scale(dt: float) -> float:
 	if game.pilot.driving:
 		game.pilot.charge=maxf(0.,game.pilot.charge-maxf(0.,passed-dt)*.84/3600.)
 	remaining=maxf(.000001,remaining-passed)
-	if remaining<=.00001: stop("Shift advanced.")
+	if remaining<=.00001:
+		if until_sun:stop("Sunlight still too weak. Check array alignment and the forecast.")
+		elif until_pass:stop("No link this pass. Check the view from the receiver.")
+		else:stop("Shift advanced.")
 	return passed
