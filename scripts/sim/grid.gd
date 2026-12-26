@@ -261,6 +261,7 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 	var total := 0.
 	var dt_h := maxf(dt,.0001)/3600.
 	var discharge := 0.
+	var rated_discharge:=0.
 	var cap := 0.
 	var level := 0.
 	for p: Dictionary in net.arrays:
@@ -319,10 +320,15 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 		var spec: Dictionary = CELLS[b.kind]
 		var rate: float = spec.output*b.get("multiplier",1.)
 		charge_rate+=minf(spec.input*b.get("multiplier",1.),(charge_limit(b)-b.energy)/(dt_h*spec.efficiency))
+		rated_discharge+=rate
 		discharge+=minf(rate,b.energy/dt_h)
 		level+=b.energy
 		cap+=charge_limit(b)
 	var possible := total+firm+discharge+backup+heat_limit+sunlight_held
+	# A bank can run dry or hit its inverter rating. Record both limits
+	# before dispatch so the engineer can distinguish the two at a cut.
+	net.available_kw=possible
+	net.charged_kw=possible+maxf(0.,rated_discharge-discharge)
 	var requested := 0.
 	var served := 0.
 	net.shed.clear()

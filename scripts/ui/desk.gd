@@ -4,6 +4,7 @@ extends "res://scripts/ui/instrument.gd"
 ## range. Deliveries still have to be carried to the order terminal.
 const Bill:=preload("res://scripts/sim/bill.gd")
 const Archive:=preload("res://scripts/storage/archive.gd")
+const Review:=preload("res://scripts/session/shift_review.gd")
 const ORDER:=0
 const SITES:=1
 const STORES:=2
@@ -11,6 +12,8 @@ const SUPPLY:=3
 const SHIFT:=4
 const PARTIES:=["Field pack","Kestrel S6","All stores"]
 const FILTERS:=["All units","Power","Industry","Habitation","Freight","Off line"]
+var review:=Review.new()
+var chart_storage:=false
 var where:=0
 var filter:=0
 var grid_index:=0
@@ -26,6 +29,8 @@ var _local_order: Dictionary={}
 
 
 func open(at:=ORDER) -> void:
+	review.cancel()
+	chart_storage=false
 	tabs=["Order","Installations","Inventory","Power","Shift clock"]
 	heading="Field desk"
 	transferring=false
@@ -35,6 +40,7 @@ func open(at:=ORDER) -> void:
 
 
 func jump(index:int) -> void:
+	review.cancel()
 	if game.shift.remaining>0.: game.shift.stop("Returned to normal speed.")
 	transferring=false
 	confirm=""
@@ -51,6 +57,11 @@ func shift(by:int) -> void:
 				return
 			where=posmod(where+by,PARTIES.size())
 		SUPPLY:
+			if review.network:
+				if review.result:
+					chart_storage=not chart_storage
+					effect()
+				return
 			if yard.grid.nets.is_empty(): return
 			grid_index=posmod(grid_index+by,yard.grid.nets.size())
 		_:
@@ -77,6 +88,13 @@ func intercept(event:InputEvent) -> bool:
 
 
 func back() -> void:
+	if review.network:
+		review.cancel()
+		first=0
+		clear_page()
+		refill()
+		effect("back")
+		return
 	if transferring:
 		transferring=false
 		refill()
@@ -99,7 +117,9 @@ func back() -> void:
 func secondary() -> void:
 	if tab==ORDER: game.open_recipe(0,orders.focused)
 	elif tab==SITES: game.open_screen("build")
-	elif tab==SUPPLY: jump(SHIFT)
+	elif tab==SUPPLY:
+		if review.network:study()
+		else:jump(SHIFT)
 	elif tab==STORES:
 		if transferring or (where<2 and _tailgate()):
 			transferring=not transferring
@@ -250,11 +270,17 @@ func _stores() -> void:
 
 
 func _power() -> void:
+	if review.network:
+		if review.network==chosen_bus.get("id",0):
+			_study_rows()
+			return
+		review.cancel()
 	action_word="Shift clock"
 	footer="Grid"
 	help="Copper marks current demand. The forecast holds it steady and models terrain shadows, passes, storage and heat limits."
 	empty="Build a power source to begin a forecast."
 	if chosen_bus.is_empty(): return
+	entry("study","Study next cycle","36 minutes",OKAY,"Try equipment and storage changes without touching the live grid. Red bands show when a circuit would lose power.")
 	var aim:=yard.alignment(chosen_bus)
 	var suggest:bool=aim.gain>=Grid.ALIGN_THRESHOLD
 	if suggest and chosen_bus.absent>.04:
@@ -309,6 +335,15 @@ func activate(key:String) -> void:
 	var arg:=key.get_slice(":",1)
 	var id:=arg.to_int()
 	match op:
+		"study":study()
+		"trial":
+			if review.result:
+				for i in review.result.cases.size():
+					if review.result.cases[i].key==arg:
+						if selected==i:chart_storage=not chart_storage
+						choose(i)
+						effect("select")
+						break
 		"commissions": game.projects.open()
 		"crew": game.household.open()
 		"need": game.open_recipe(0,"",true)
@@ -438,6 +473,9 @@ func describe(r:Rect2) -> void:
 				paragraph(p+Vector2(0,210),"Station bins and salvage on the surface. Excludes loads in transit, carried freight and material already in a machine cycle.",22,w)
 			options(r,PARTIES[where])
 		SUPPLY:
+			if review.network:
+				_draw_study(r)
+				return
 			header(p,w,"Power system","Grid %02d"%chosen_bus.id if not chosen_bus.is_empty() else "No circuit")
 			if chosen_bus.is_empty(): return
 			var b:=chosen_bus
@@ -482,3 +520,130 @@ func describe(r:Rect2) -> void:
 			else:
 				var note:String=game.shift.unsafe()
 				paragraph(p+Vector2(0,338),note if note!="" else "The low Sun closes a circuit around the site every 36 minutes of colony time. Check each grid forecast before waiting through a long shadow.",22,w,WARN if note!="" else TEXT)
+
+
+# The 12-minute graph stays live. Open the longer study explicitly so
+# a large factory never has to forecast a whole cycle on every redraw.
+func _notification(what:int) -> void:
+	if what==NOTIFICATION_VISIBILITY_CHANGED and review and review.network and not is_visible_in_tree():
+		review.cancel()
+
+
+func _exit_tree() -> void:
+	review.cancel()
+
+
+func _process(dt:float) -> void:
+	if review.network:
+		if not visible:review.cancel()
+		else:review.poll()
+	super._process(dt)
+
+
+func study() -> void:
+	if chosen_bus.is_empty():return
+	review.begin(yard.grid,chosen_bus,yard.time,5 if yard.sandbox else yard.phase)
+	first=0
+	clear_page()
+	effect("submit")
+
+
+func _study_rows() -> void:
+	if not review.result:
+		empty="Testing steady loads through a complete sweep of the Sun. Back returns to the live grid."
+		return
+	action_word="Refresh"
+	footer="Chart"
+	for row:Dictionary in review.result.cases:
+		var value:="No outage" if row.cut<0. else "Cut at +"+_minutes(row.cut)
+		var tone:=OKAY if row.cut<0. else WARN
+		var follow:=""
+		match row.cause:
+			"Low charge":follow="Build up reserves before the cut."
+			"Output limit":follow="Reduce simultaneous loads or increase output."
+			"Rover reserve":follow="Kestrel keeps 6 kWh for driving."
+			"No supply":follow="Provide a second source."
+			"Restart delay":follow="Wait for the contactors to reset."
+			_:follow="No outages at this load."
+		entry("trial:"+row.key,row.title,value,tone,row.note+" "+follow)
+
+
+static func _minutes(seconds:float) -> String:
+	var whole:=roundi(seconds)
+	return "%02d:%02d"%[whole/60,whole%60]
+
+
+func _chart(r:Rect2,row:Dictionary) -> void:
+	var samples:Array=row.trace
+	var demand:=0.
+	var high:=maxf(1.,row.capacity) if chart_storage else 1.
+	if not chart_storage:
+		for point:Dictionary in samples:
+			high=maxf(high,maxf(point.power,point.demand))
+			demand=maxf(demand,point.demand)
+		high=ceilf(high*1.06)
+	var p:=r.position
+	var w:=r.size.x
+	var label:="STORAGE   /   kWh" if chart_storage else "GENERATION   /   kW"
+	copy(p,label,18,OKAY,SMALL)
+	var info:="No banks" if row.capacity<=0. else "%.2f kWh minimum"%row.minimum
+	if not chart_storage:info="%.2f kW demand"%demand
+	copy(p+Vector2.RIGHT*w,info,20,TEXT if chart_storage else COPPER,strong,1.)
+	var top:=p+Vector2(46.,27.)
+	w-=46.
+	var h:=r.size.y-55.
+	for i in 5:
+		var a:=top+Vector2.DOWN*h*i*.25
+		line(a,a+Vector2.RIGHT*w,Color(BORDER,.42))
+		if i%2==0:
+			var value:=high*(1.-i*.25)
+			copy(a-Vector2(8.,0.),("%.1f" if value<10. and chart_storage else "%.0f")%value,16,SUB,SMALL,1.)
+	var width:=w/samples.size()
+	var points:=PackedVector2Array()
+	var requested:=PackedVector2Array()
+	for i in samples.size():
+		var spot:Dictionary=samples[i]
+		var amount:float=spot.charge if chart_storage else spot.power
+		var x:float=width*(i+.5)
+		if spot.shed>0.:
+			draw_rect(Rect2(top+Vector2.RIGHT*width*i,Vector2(width+.35,h)),Color(ERROR,.22))
+		else:
+			draw_rect(Rect2(top+Vector2(x-width*.39,h*(1.-amount/high)),Vector2(width*.78,h*amount/high)),Color(OKAY,.1))
+		points.append(top+Vector2(x,h*(1.-amount/high)))
+		requested.append(top+Vector2(x,h*(1.-spot.demand/high)))
+	draw_polyline(points,OKAY,3.,true)
+	if not chart_storage:
+		for i in range(0,requested.size()-1,2):line(requested[i],requested[i+1],COPPER,2.6)
+	for i in 5:
+		var x:=i*.25
+		var note:="Start" if i==0 else "+%d min"%(9*i)
+		copy(top+Vector2(w*x,h+24.),note,18,SUB,SMALL,x)
+
+
+func _draw_study(r:Rect2) -> void:
+	var p:=r.position
+	var w:=r.size.x
+	var h:=r.size.y
+	var code:="Grid %02d   /   36 minutes"%review.network
+	var result:=review.result
+	if not result or not review.result.done or rows.is_empty():
+		header(p,w,code,"Tracing sunlight")
+		bar(p+Vector2.DOWN*189.,w,review.ratio)
+		copy(p+Vector2.DOWN*232.,"%d%%    /    Forecast only"%floori(review.ratio*100.),23,TEXT,strong)
+		paragraph(p+Vector2.DOWN*295.,"This uses a copy of the grid. Power draw, light exposure and stores keep changing on the real settlement.",22,w,SUB)
+		return
+	var row:Dictionary=result.cases[clampi(selected,0,result.cases.size()-1)]
+	header(p,w,code+"   /   From "+Archive.duration(result.started),row.title)
+	var shed:bool=row.cut>=0.
+	var first_loss:String=row.first if shed else "None"
+	var amount:String="%.2f kWh"%row.loss_kwh
+	strip(p+Vector2.DOWN*139.,w,"First to lose power",first_loss,WARN if shed else OKAY,21)
+	strip(p+Vector2.DOWN*175.,w,"Outages   /   unmet",_minutes(row.total)+"   /   "+amount,WARN if shed else PAPER,21)
+	strip(p+Vector2.DOWN*211.,w,"Start   /   end","%.2f   /   %.2f kWh"%[row.energy,row.end],PAPER,21)
+	strip(p+Vector2.DOWN*247.,w,"Solar   /   dark","%.2f kWh   /   %s"%[result.sun_kwh,_minutes(result.dark_seconds)] if not result.sky.arrays.is_empty() else "No panels",PAPER,21)
+	if shed:
+		strip(p+Vector2.DOWN*283.,w,"First cut   /   +"+_minutes(row.cut),row.cause,ERROR,21)
+	else:
+		strip(p+Vector2.DOWN*283.,w,"Unused generation","%.2f kWh"%row.wasted,OKAY,21)
+	_chart(Rect2(p+Vector2.DOWN*331.,Vector2(w,h-426.)),row)
+	options(r,"Stored energy" if chart_storage else "Generation   /   demand")

@@ -86,6 +86,13 @@ With a site tool in hand, Change view opens a nearby powered mast. Pan with move
 
 **Shift clock** advances wait times at up to 24 times normal speed. Stop the rover or finish the airlock cycle first. Time advance consumes actual reserves. Use Back once to stop advancing. The same tab has recovery controls for a stuck vehicle or suit.
 
+On the Power tab, select a grid and open **Study next cycle**. Its time stamp is the start of a 36-minute estimate. The colony keeps running while you read. Refresh after moving a panel, changing a load or bringing in more fuel.
+
+* **Current demand** holds today's draw steady. **Full production** runs enabled processing and extraction machines together. **Essential circuits** keeps the two highest priority groups.
+* Highlight a proposed change to test an empty store or an extra machine on a short lead. The study assumes the machine runs continuously. For example, an apron outage at +33 minutes still leaves room for a 30-second checkout now.
+* The solid line shows generation and the dashed line shows demand. Banks can cover the gap. Red strips mark half-minutes with an interruption. Select a row with Enter or A, or use the left and right controls, to switch to stored energy.
+* **Low charge** means there is enough inverter capacity if the banks refill. **Output limit** means a full bank still cannot cover every load. Check the first machine to drop out before adding storage. The estimate draws from the fuel and traction energy you already have. It assumes no resupply or repairs.
+
 ## Saves
 
 The pause menu has manual slots. F5 writes a quick save. Press F9 twice to reload it. The game also rotates three automatic slots when autosave is enabled. A valid older generation is kept in case a write is interrupted.

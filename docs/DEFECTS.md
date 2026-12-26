@@ -255,3 +255,9 @@
 ### Rollover
 
 * **Fixed.** A player who overturned Kestrel on the return from Cold Cut had a working jack control labelled Dismount. The in-seat prompt, proximity interaction and control now share the same vehicle orientation test.
+
+
+### Reading the full shift
+
+* **Fixed.** A power trace alone could not explain why a grid with charge remaining shed a furnace. The estimate now records available output at the first cut and compares it with the same circuit at full charge. It also checks for a restart delay or the rover's driving reserve.
+* **Model limit.** The 36-minute study samples at three-second intervals, assumes constant equipment demand and no new supplies, and labels its start time. A cut time is an estimate. Use the live grid for individual starts and stops.
