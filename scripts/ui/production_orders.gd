@@ -269,6 +269,10 @@ func _products() -> void:
 
 func _kits() -> void:
 	help="Prepare the installation hardware in one operation. Structural frames are collected separately."
+	if yard.unlocked("dispatch"):
+		entry("roadkit","Road exchange and Tern","9 frames   +   3 parts",COPPER,
+			"Make the drive kit, rail stock and motor at one workshop. Collect nine structural frames for the exchange.")
+		entry("veh","Tern drive kit","1 part",OKAY,"Produce the vehicle kit for an existing exchange.")
 	for key:String in Catalog.CARDS:
 		var card:Dictionary=Catalog.CARDS[key]
 		if card.has("parts") and yard.unlocked(key):
@@ -287,6 +291,8 @@ func activate(key:String) -> void:
 		"stage":_prepare(_stage(),orders.stage().name,false)
 		"pin":_recipe(orders.focused)
 		"make":_recipe(part)
+		"roadkit":_prepare({"railstock":1,"motor":1,"hauler":1},"Road exchange and Tern",true)
+		"veh":_prepare({"hauler":1},"Tern drive kit",true)
 		"kit":_prepare(Catalog.CARDS[part].parts,Catalog.noun(part),true)
 		"products":jump(PRODUCT)
 		"kits":jump(KIT)

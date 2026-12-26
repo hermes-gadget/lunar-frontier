@@ -286,11 +286,17 @@ func _directive(label: String, note: String, at:=Vector3.INF, tool: String="") -
 
 
 func _location(id: int, h:=1.64) -> Vector3:
+	if not yard.units.has(id):return RECOMMENDED
 	return yard.units[id].position+Vector3.UP*h
 
 
 func _home(id: int) -> Vector3:
+	if not yard.units.has(id):return RECOMMENDED
 	var u: Dictionary=yard.units[id]
+	for i in 3:
+		var parent:int=u.get("parent",0)
+		if not parent or not yard.units.has(parent):break
+		u=yard.units[parent]
 	return u.position+Vector3(0,1.9,-8.98).rotated(Vector3.UP,u.yaw)
 
 
@@ -425,6 +431,143 @@ func _ice(feet:Vector3) -> Dictionary:
 	return _directive("Supply the crew wing","Plan the remaining goods at the field desk. Deliver finished parts, water and two frozen loads at Hearth.",_home(hearth))
 
 
+func _frame_source(feet:Vector3) -> int:
+	var ready:=0
+	var radius:=INF
+	for u:Dictionary in yard.units.values():
+		if u.kind not in ["press","depot","dispatch"] or u.has("owner"):continue
+		if u.stock.get("frame",0)<1:continue
+		var d:float=u.position.distance_to(feet)
+		if d<radius:
+			radius=d
+			ready=u.id
+	return ready
+
+
+func _workshop_at(feet:Vector3) -> int:
+	var hub:=0
+	var tools:=0
+	for u:Dictionary in yard.units.values():
+		if u.kind not in ["depot","dispatch"]:continue
+		var count:int=yard.Work.inspect(yard,u.id).edges.size()
+		if count>tools:
+			tools=count
+			hub=u.id
+	return hub if hub else yard.closest("depot",feet)
+
+
+func _deliveries(feet:Vector3,hub:int) -> Dictionary:
+	var goal:=station()
+	if not goal:return {}
+	if ready_to_travel():
+		return _directive("Deliver at "+Catalog.noun(stage().target),"Park within 12 m of the receiving room. Walk through Hearth to the order terminal.",_home(goal))
+	if hub and yard.jobs.has(hub) and yard.jobs[hub].completed and not pickup_list(hub).is_empty():
+		return _directive("Collect the order","Park within 12 m. Use Cargo at the depot, choose Kestrel and load the order. Make several trips if needed.",_location(hub))
+	if feet.distance_to(_location(goal))<10.:
+		for item:String in stage().goods:
+			if pending(item)>0 and yard.pack.has(item):return _directive("Present cargo","Use the order terminal to deliver what you have. Partial loads count.",_location(goal))
+	return {}
+
+
+func _manufacture(feet:Vector3,hub:int) -> Dictionary:
+	var site:Dictionary=yard.units[hub]
+	var job:Dictionary=yard.jobs.get(hub,{})
+	if job.is_empty():
+		return _directive("Prepare "+stage().name,"Use Work orders at the head of the machine row. Review the ingredients, then start the order.",_location(hub))
+	if job.completed:return _directive("Check the delivery","Collect the products and release the row in Work orders to start a new batch.",_location(hub))
+	if not job.missing.is_empty():
+		var kind:String=job.missing[0]
+		return _directive("Extend the machine row","Use a conveyor to connect the "+Catalog.noun(kind).to_lower()+" to the last tool. Keep each station powered.",_location(job.nodes.back()),kind)
+	for item:String in job.raw:
+		if not Catalog.SEAMS.has(item):continue
+		var site_name:String=Catalog.SEAMS[item]
+		var source:=yard.field.site(site_name)
+		var held:int=yard.truck.get(item,0)+yard.pack.get(item,0)
+		if held:
+			return _directive("Supply the workshop","Unload "+Catalog.noun(item).to_lower()+" at the depot. Park Kestrel within 12 m to transfer directly.",_location(hub))
+		var miner:=yard.closest("digger",source,60.)
+		if miner:
+			var drill:Dictionary=yard.units[miner]
+			if not drill.enabled and not drill.stock.get(item,0):
+				return _directive("Restart extraction","The miner at "+site_name+" is switched off. Restore it at the local console or a powered relay.",_location(miner))
+			var served:=false
+			for link:Dictionary in yard.lines.values():
+				if link.a==miner and link.b==hub and link.enabled and drill.powered:served=true
+			if served:continue
+		for u:Dictionary in yard.units.values():
+			if u.id!=hub and u.kind in ["depot","dispatch"] and u.stock.has(item) and not yard.jobs.has(u.id):
+				return _directive("Transfer "+Catalog.noun(item).to_lower(),"Collect the waiting load at "+Catalog.noun(u.kind)+". Deliver it to the workshop depot by hand, rover or conveyor.",_location(u.id))
+		if miner and feet.distance_to(source)<110.:
+			var pick:Dictionary=yard.units[miner]
+			if not pick.powered and not pick.stock.has(item):
+				return _directive("Power the mine","Connect a local supply or park Kestrel within 12 m and select its service lead at the miner.",_location(miner))
+			return _directive("Collect "+Catalog.noun(item).to_lower(),"Load at the miner or its depot. Allow "+str(job.raw[item])+" pallets for this order.",_location(miner))
+		return _directive("Supply from "+site_name,"The workshop needs "+Catalog.freight(item,job.raw[item])+". Use a local mine and haul the loads to the depot.",source+Vector3.UP*1.5,"digger")
+	if not site.powered or not job.get("stall","").is_empty() and job.stall!="idle":
+		return _directive("Workshop waiting",job.status+". Check power, supplies and the last machine in the row.",_location(hub))
+	return _directive("Processing   %d / %d"%[job.turns,job.total],"Inspect the depot to advance to the next interruption, or work on the rest of your network.",_location(hub))
+
+
+func _road(feet:Vector3) -> Dictionary:
+	var room:=station()
+	if not room:return _directive("Restore the crew quarters","Extend the rear collar of Hearth. Keep the pressurised connection to the lab.",_location(yard.closest("hearth",feet)),"crew_wing")
+	var lab:=yard.collar(room)
+	var hub:=_workshop_at(feet)
+	var field:=yard.field.site("Cold Cut")
+	var dock:=yard.closest("depot",field,100.)
+	var rig:=yard.closest("digger",field,60.)
+	var source:=_frame_source(feet)
+	var task:Dictionary=yard.jobs.get(hub,{})
+	var plant:=yard.closest("dispatch",Vector3.ZERO)
+	if not hub:
+		return _directive("Establish a workshop","Build a depot and connect a press, purifier, furnace and precision cell by conveyor.",_home(room),"depot")
+	if not lab and feet.distance_to(field)>145.:
+		if source and yard.available_frames(yard.units[room].position)<10:
+			return _directive("Collect frames for the lab","Ten structural frames buy a W03. Start work on the road exchange while the frame line runs.",_location(source))
+		return _directive("A workshop for Inez","Extend the free rear collar of C02 with a field lab. Allow 2.64 kW for its equipment.",_location(room,3.),"workshop")
+	if not consignments:
+		if not yard.fleet.lines.is_empty():
+			var service:Dictionary=yard.fleet.lines.values()[0]
+			var station_id:=yard.fleet.where(service)
+			if not service.enabled or service.warned:
+				return _directive("Check Tern %02d"%service.id,service.status+". Open Road freight at either stop. Check the charger and the handling equipment.",_location(station_id))
+			if service.status.begins_with("Waiting for"):
+				return _directive("Supply Tern %02d"%service.id,service.status+". Feed the bay by conveyor or deposit cargo. Check the minimum load in Manifest.",_location(station_id))
+			return _directive("Tern %02d   /   %s"%[service.id,service.status],"Use Service to wait for a delivery. The crew needs the first loaded run to reach its other stop.",yard.fleet.pose(service).origin+Vector3.UP*4.)
+		if feet.distance_to(field)<110.:
+			if not rig:
+				return _directive("Open the ice seam","Place a miner and power it before building the return depot.",field,"digger")
+			if not dock:
+				var u:Dictionary=yard.units[rig]
+				return _directive("A loading stop at Cold Cut","Build a Harbor depot 9 m beyond the mine outlet. Keep 10 m clear along its marked front for the truck.",u.position+Vector3.RIGHT.rotated(Vector3.UP,u.yaw)*9.,"depot")
+			if not yard.units[dock].powered:
+				return _directive("Power the loading stop","Connect the depot to a bank or use two T12 pylons to reach a working supply up to 1.4 km away.",_location(dock),"wire")
+			var connected:=false
+			for link:Dictionary in yard.lines.values():
+				if link.a==rig:connected=true
+			if not connected:
+				return _directive("Load the return bay","Connect the miner to Harbor. Keep some ice in Kestrel if the workshop needs it for the drive kit.",_location(rig),"rail")
+		if not plant:
+			if not task.is_empty() and task.goal.has("hauler") and not task.completed:
+				return _manufacture(feet,hub)
+			if yard.missing(Catalog.CARDS.dispatch.parts,yard.units[hub].position)!="":
+				return _directive("Build the road set","At your workshop depot choose Work orders, Installation parts, then Road exchange and Tern. Keep 9 frames for the gantry.",_location(hub))
+			if yard.frames<9 and source:return _directive("Prepare nine frames","Collect frames at the press. The drive kit and installation parts can stay at a depot within 22 m of the site.",_location(source))
+			return _directive("Raise the road exchange","Build A04 within 22 m of the parts depot and near your earlier drive. Aim its open lane along the approach.",_location(hub),"dispatch")
+		if not yard.fleet.kit(plant):
+			return _directive("Supply the Tern drive kit","Order a drive kit in Installation parts. Store it within 22 m of A04 or carry it to the control panel.",_location(hub))
+		if not dock:
+			return _directive("Prepare an ice shuttle","Set up a depot on the ice route or choose any other freight stop. Pass within 30 m of both stops in Kestrel.",field+Vector3.UP*1.5)
+		return _directive("Commission a Tern","Inspect Road freight at A04. Select the mine depot, check the survey and set the return load before signing.",_location(plant))
+	if not continuous(true):
+		if lab and provisions and (provisions.stock.water==0 or provisions.stock.oxygen==0):
+			return _directive("Replenish the crew","Use Life support to stock water and oxygen. Keep the quarters and lab pressurised.",_home(room))
+		return _directive("Staff the field lab","Keep Hearth, quarters, the lab and relay powered. Wait for Inez to reach the lab and check air pressure.",_location(lab if lab else room))
+	var cargo:=_deliveries(feet,hub)
+	if not cargo.is_empty():return cargo
+	return _manufacture(feet,hub)
+
+
 func guidance(feet: Vector3) -> Dictionary:
 	if _calculated==yard.time and _last_serial==yard.revision: return hint
 	_calculated=yard.time
@@ -433,10 +576,10 @@ func guidance(feet: Vector3) -> Dictionary:
 		hint=_directive("Open operations","Use Build for installations and the region map to choose a resource site.")
 	elif yard.phase==1: hint=_opening(feet)
 	elif yard.phase==2: hint=_ice(feet)
+	elif yard.phase==3: hint=_road(feet)
 	else:
 		var marker:=Vector3.INF
-		if yard.phase==3 and consignments==0: marker=yard.field.site("Switchback Pass")
-		elif yard.phase==4:
+		if yard.phase==4:
 			marker=yard.field.site("Glass Flats" if not yard.printed.has("silica") else "Far Spur")
 		elif yard.phase==5: marker=yard.field.site("Departure Terrace")
 		hint=_directive(stage().name,stage().goal,marker)

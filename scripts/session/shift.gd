@@ -13,6 +13,7 @@ var reason:=""
 var until_item:=""
 var until_total:=0
 var until_job:=0
+var until_truck:=0
 var _phase:=1
 var _idle:=0.
 
@@ -53,6 +54,7 @@ func stop(report: String="") -> void:
 	reason=report
 	until_item=""
 	until_job=0
+	until_truck=0
 	_idle=0.
 	if report!="":
 		game.audio.one("select","Interface")
@@ -95,6 +97,10 @@ func scale(dt: float) -> float:
 	if game.panel==null: stop()
 	elif not trouble.is_empty(): stop(trouble)
 	elif yard.phase!=_phase: stop("Order complete.")
+	elif until_truck:
+		var freight:Dictionary=yard.fleet.lines.get(until_truck,{})
+		if freight.is_empty() or not freight.enabled:stop("Resume the route before waiting.")
+		elif not freight.road.ok or freight.warned:stop(freight.status)
 	elif until_job:
 		var run:Dictionary=yard.jobs.get(until_job,{})
 		if run.is_empty() or run.completed:stop("Workshop stopped.")

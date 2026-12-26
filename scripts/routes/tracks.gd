@@ -54,6 +54,10 @@ func clear_start() -> void:
 	_selected = -1
 
 
+func armed(at: Vector2) -> bool:
+	return _selected >= 0 and _anchor.distance_to(at) <= CAPTURE
+
+
 func paths() -> Array[PackedVector2Array]:
 	var trails:Array[PackedVector2Array]=[]
 	var first:=0
@@ -113,7 +117,7 @@ func between(a: Vector2, b: Vector2) -> PackedVector2Array:
 	# Group each visit to an apron. Keep its closest sample, and the newest
 	# complete trip. A later partial trip must not erase a successful delivery.
 	var capture := minf(CAPTURE, a.distance_to(b) * 0.34)
-	var selected := _selected >= 0 and _anchor.distance_to(a) <= CAPTURE
+	var selected := armed(a)
 	var window := Vector2i(-1, -1)
 	var last_end := -1
 	var here := -1

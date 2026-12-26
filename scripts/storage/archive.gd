@@ -13,6 +13,7 @@ const Book := preload("res://scripts/sim/process_book.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
 const Pantry:=preload("res://scripts/sim/provisions.gd")
+const Fleet:=preload("res://scripts/routes/fleet.gd")
 const MANUAL := ["slot1","slot2","slot3","slot4","slot5","slot6"]
 const AUTOS := ["auto1","auto2","auto3"]
 const ALL := ["quick","auto1","auto2","auto3","slot1","slot2","slot3","slot4","slot5","slot6"]
@@ -126,7 +127,7 @@ static func _yard(data: Variant) -> bool:
 					if not car is Dictionary or not Catalog.CARGO.has(car.get("item")): return false
 					if not car.get("s") is float or not is_finite(car.s): return false
 			elif category=="leads" and not record.has_all(["closed","mode"]): return false
-	return Work.valid(data)
+	return Work.valid(data) and Fleet.valid(data)
 
 
 static func _valid(state: Dictionary) -> bool:

@@ -129,3 +129,15 @@ The Echo S14 unfolds for surveys. The pulse travels with the needle. You can hid
 
 
 Use **Sound → Radio** for crew voices. Use **Access → Radio subtitles** and **Caption size** for text. Opening a field panel holds a conversation until you can see the visor again.
+
+
+### The Long Road
+
+* Extend crew quarters with the W03 lab. Collect ten frames for it. Link the two existing power grids with a T12 at each end if you intend to keep the ice mine running from home. Connect the nearest local loads to each tower and link the towers with the line controls. Allow 1.4 km per trunk.
+* Open **Work orders → Installation parts → Road exchange and Tern** at the workshop depot. Keep the precision cell and furnace powered, supply any extra ice and make nine frames for the gantry. Check the power forecast before advancing the clock.
+* Place the A04 exchange within 22 m of its parts depot or carry the parts yourself. Rotate the open lane to point down the road. Keep Kestrel off the lane and make sure you can stand outside the tray's sweep to operate it.
+* To bring home ice, build a Harbor at the ice mine. Connect the orange output on the miner to the depot with a conveyor. Leave the long side of the depot free for the truck. Use your earlier drive if it passed within 30 m of both sites.
+* At the exchange choose **Road freight**. Select the far stop to check the grade and approach. Mark a problem spot on the visor, or adjust a waypoint with the pointer, keyboard or D-pad. The surveyor checks that the revised line still follows your drive.
+* Set **Run empty** at home and **Frozen feed** at the mine. Start with a minimum of three loads. Choose a lower charging limit if the grid has little spare generation. Sign with a drive kit at the exchange, on your person at the site or in a local store.
+* Use the Freight layer of the map to find the orange route. The Service page lists both stops, its load and its next arrival. A Tern can be paused at a loading stop. To free the route permanently, choose **Retire vehicle** twice and recover any remaining freight at the marker.
+* Add an electrolyser to the end of the workshop row and plan **The Long Road** at the depot. The thermal blankets need basalt from Switchback Pass. Deliver the finished supplies to the C02 terminal through Hearth.

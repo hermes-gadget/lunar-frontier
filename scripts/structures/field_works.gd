@@ -8,6 +8,7 @@ const Line := preload("res://scripts/sim/production.gd")
 const Pressure := preload("res://scripts/sim/pressure.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
 const Annex := preload("res://scripts/structures/annex.gd")
+const Tern := preload("res://scripts/vehicles/tern.gd")
 const Plant := preload("res://scripts/structures/plant.gd")
 const Lead := preload("res://scripts/structures/lead.gd")
 const Track := preload("res://scripts/structures/track.gd")
@@ -18,6 +19,7 @@ const PROJECTION := preload("res://shaders/projection.gdshader")
 var yard: Yard
 var quality := 1
 var rigs := {}
+var trucks:={}
 var wires := {}
 var tracks := {}
 var parcels := {}
@@ -109,7 +111,7 @@ func _join(wire: Dictionary) -> void:
 	add_child(harness)
 	var src:=Lead.terminal(rigs[a.id],a.kind,b.position,wire.mode=="trunk")
 	var dest:=Lead.terminal(rigs[b.id],b.kind,a.position,wire.mode=="trunk")
-	harness.make(src,dest,yard.field,quality)
+	harness.make(src,dest,yard.field,quality,null,yard.fleet.traffic)
 	harness.set_meta("work_id",wire.id)
 	wires[wire.id]=harness
 
@@ -160,9 +162,22 @@ func _edited(reason: String, _id: int) -> void:
 			wires.erase(wire)
 		_sync()
 	if reason=="restore":
-		for collection in [rigs,wires,tracks,parcels]: _prune(collection,{})
+		for collection in [rigs,wires,tracks,parcels,trucks]: _prune(collection,{})
 		effects.clear()
-	if reason in ["install","restore","wire","rail","remove","improve","release"]: _sync()
+	if reason in ["schedule","retire"]:
+		# Keep the cable continuous through each ground crossing without
+		# rebuilding lead meshes on the untouched side of the region.
+		for wire:int in wires.keys():
+			var lead:Lead=wires[wire]
+			if reason=="schedule" and not lead.requires_trench(yard.fleet.traffic):continue
+			if reason=="retire" and lead.buried.is_empty():continue
+			remove_child(lead)
+			lead.queue_free()
+			wires.erase(wire)
+	if reason=="retire" and trucks.has(_id):
+		var bay:int=trucks[_id].cradle
+		if bay and rigs.has(bay):rigs[bay].gantry(Tern.IDLE,0.)
+	if reason in ["install","restore","wire","rail","remove","improve","release","schedule","retire"]: _sync()
 	if reason=="transfer":
 		if parcels.has(_id):
 			parcels[_id].queue_free()
@@ -175,6 +190,7 @@ func _sync() -> void:
 	_prune(wires,yard.leads)
 	_prune(tracks,yard.lines)
 	_prune(parcels,yard.caches)
+	_prune(trucks,yard.fleet.lines)
 	next_rooms.clear()
 	for id in effects.keys():
 		if not yard.units.has(id): effects.erase(id)
@@ -190,6 +206,14 @@ func _sync() -> void:
 			old.queue_free()
 			tracks.erase(link.id)
 		if not tracks.has(link.id): _rail(link)
+	for task:Dictionary in yard.fleet.lines.values():
+		if trucks.has(task.id):continue
+		var truck:=Tern.new()
+		add_child(truck)
+		truck.make(task.id,quality)
+		trucks[task.id]=truck
+		truck.sample(yard.fleet,task,rigs,_focus,yard._accum,quality)
+		truck.reset_physics_interpolation()
 	for cache: Dictionary in yard.caches.values():
 		if not parcels.has(cache.id): _parcel(cache)
 
@@ -221,7 +245,7 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 				var rule := Line.recipe(u)
 				if not rule.is_empty(): phase=minf(1.,phase+extra/rule.time)
 			var water:float=float(u.stock.get("water",0))/Catalog.CARDS.cell.capacity if u.kind=="cell" else 0.
-			obj.sample(spin,phase,u.running,Line.fill(u),Line.light(u),Line.fill(u,true),water,Line.recipe_id(u))
+			obj.sample(spin,phase,u.running,Line.fill(u),Line.light(u),Line.fill(u,true),water,"lifting" if u.get("road_lift",false) else Line.recipe_id(u))
 			if u.kind=="junction":
 				var pose:=Turnout.pose(u,yard._accum)
 				obj.set_route(pose.angle,u.merge,pose.port if u.powered else "")
@@ -234,6 +258,8 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 	for line: Dictionary in yard.lines.values():
 		var obj: Track=tracks[line.id]
 		obj.display(line,yard._accum,eye)
+	for task:Dictionary in yard.fleet.lines.values():
+		trucks[task.id].sample(yard.fleet,task,rigs,eye,yard._accum,quality)
 
 
 func _room(u: Dictionary, obj: Node3D, feet: Vector3, dt: float) -> void:
@@ -260,7 +286,7 @@ func _room(u: Dictionary, obj: Node3D, feet: Vector3, dt: float) -> void:
 		pressure=c.chamber if zone=="airlock" else u.pressure
 
 
-func aim(camera: Camera3D, operator: CharacterBody3D, reach:=9., include_lines:=false) -> int:
+func aim(camera: Camera3D, operator: CharacterBody3D, reach:=9., include_lines:=false, include_vehicles:=false) -> int:
 	var src:=camera.global_position
 	var fwd: Vector3 = -camera.global_basis.z
 	var query:=PhysicsRayQueryParameters3D.create(src,src+fwd*reach,1,[operator.get_rid()])
@@ -268,6 +294,7 @@ func aim(camera: Camera3D, operator: CharacterBody3D, reach:=9., include_lines:=
 	if not hit.is_empty():
 		var node: Node=hit.collider
 		while is_instance_valid(node) and node!=self:
+			if include_vehicles and node.has_meta("truck_id"):return node.get_meta("truck_id")
 			if node.has_meta("work_id"):
 				var id: int=node.get_meta("work_id")
 				if not yard.lines.has(id) or include_lines: return id

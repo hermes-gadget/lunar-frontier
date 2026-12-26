@@ -23,6 +23,7 @@ const Orders := preload("res://scripts/session/orders.gd")
 const Terminal := preload("res://scripts/ui/terminal.gd")
 const Desk := preload("res://scripts/ui/desk.gd")
 const ProcessIndex := preload("res://scripts/ui/processes.gd")
+const RoadPanel:=preload("res://scripts/ui/dispatch.gd")
 const WorkshopPanel:=preload("res://scripts/ui/production_orders.gd")
 const Clock := preload("res://scripts/session/shift.gd")
 const Radio := preload("res://scripts/sim/radio.gd")
@@ -65,6 +66,7 @@ var terminal:=Terminal.new()
 var desk:=Desk.new()
 var processes:=ProcessIndex.new()
 var workshop:=WorkshopPanel.new()
+var dispatch:=RoadPanel.new()
 var shift:=Clock.new()
 var network:=Radio.new()
 var chart:=Survey.new()
@@ -119,6 +121,9 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	provisions.alert.connect(_crew_alert)
 	orders.setup(yard)
 	orders.provisions=provisions
+	yard.fleet.signed.connect(_schedule)
+	yard.fleet.unloaded.connect(_on_delivery)
+	yard.fleet.alert.connect(_freight_attention)
 	orders.announced.connect(report)
 	orders.unlocked.connect(_unlocked)
 	orders.requisition.connect(_requisition)
@@ -183,7 +188,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	build_book.setup(self)
 	build_book.closed.connect(close_panel)
 	build_book.chosen.connect(equip)
-	for page in [terminal,desk,processes,workshop,atlas,wheel,household]:
+	for page in [terminal,desk,processes,workshop,atlas,wheel,household,dispatch]:
 		layer.add_child(page)
 		page.setup(self)
 	ready_to_play = true
@@ -281,6 +286,32 @@ func _requisition() -> void:
 		report("Kestrel released","The transport lock is off. Board at the driver's hatch.")
 		milestone.emit("rover")
 	audio.one("submit","Interface")
+
+
+func _schedule(_id:int) -> void:
+	orders.registered+=1
+	if not crew.team.is_empty():channel.offer("inez_dispatch")
+	audio.one("lock","Machinery",-2.)
+
+
+func _freight_attention(id:int,note:String) -> void:
+	var title:="Tern %02d"%id
+	if shift.remaining>0.:shift.stop(title+"   /   "+note)
+	elif panel:panel.tip(title+"   /   "+note,5.)
+	else:report(title,note)
+
+
+func _on_delivery(id:int,station:int,cargo:Dictionary) -> void:
+	var task:Dictionary=yard.fleet.lines[id]
+	var n:=Line.count(cargo)
+	orders.consignments+=1
+	var label:="Tern %02d   /   %s"%[id,fabricator.tag(station)]
+	var note:=Catalog.freight(cargo.keys()[0],n) if cargo.size()==1 else "%d mixed pallets"%n
+	if shift.remaining>0. and (shift.until_truck==id or (not shift.until_truck and task.journeys==1)):
+		shift.stop(label+"   /   "+note)
+	elif panel:panel.tip(label+"   /   "+note)
+	else:report(label,note)
+	audio.one("submit","Interface",-3.,.87)
 
 
 func _crew_alert(subject:String,note:String) -> void:
@@ -399,6 +430,8 @@ func _physics_process(dt: float) -> void:
 	arrival.advance(dt,actor.position)
 	var passed:=shift.scale(dt)
 	if arrival.deployed():
+		yard.fleet.rover=pilot.rover.position
+		yard.fleet.boots=Vector3.INF if pilot.driving else actor.position
 		yard.tick(passed)
 		crew.advance(passed,camera.position,actor.position)
 		_crew_stores(passed)
@@ -414,7 +447,7 @@ func _physics_process(dt: float) -> void:
 	hands.sample(dt,actor,fabricator.operating(),show_hands and not pilot.driving and fabricator.aerial==0 and _lens<.5,actor.view_motion)
 	colleague=null
 	if free_look and not fabricator.operating() and not pilot.driving and (not yard.units.is_empty() or not yard.caches.is_empty()):
-		target=camp.aim(camera,actor)
+		target=camp.aim(camera,actor,9.,false,true)
 		colleague=crew.nearby(camera,actor)
 	else: target=0
 	valley.update_view(camera.position,actor.position)
@@ -520,7 +553,8 @@ func interact() -> void:
 		return
 	if target!=0:
 		hands.event(&"reach")
-		inspect(target)
+		if yard.fleet.lines.has(target):dispatch.open(yard.fleet.lines[target].a)
+		else:inspect(target)
 		return
 	if camp.cabin and camp.zone!="airlock":
 		inspect(camp.cabin)
@@ -561,6 +595,8 @@ func _feedback(dt: float) -> void:
 	visor.offer = arrival.offer(actor.position)
 	if colleague:
 		visor.offer="Check in with "+colleague.call_name if camp.zone!="airlock" else ""
+	elif visor.offer.is_empty() and yard.fleet.lines.has(target):
+		visor.offer="Tern %02d    /    %s"%[target,yard.fleet.lines[target].status]
 	elif visor.offer.is_empty() and yard.units.has(target):
 		var u: Dictionary=yard.units[target]
 		visor.offer=Catalog.noun(u.kind)+"    /    "+Line.STATUS.get(u.duty,u.duty)

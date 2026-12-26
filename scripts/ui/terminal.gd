@@ -127,6 +127,10 @@ func _operations() -> void:
 		var task:Dictionary=yard.jobs.get(unit_id,{})
 		entry("work","Work orders",task.get("status","Set up workshop"),COPPER,
 			"Connect a row of machines by conveyor. The depot sends out each input and brings finished material back.")
+	if k=="dispatch" or yard.fleet.berths.has(unit_id):
+		var serial:int=yard.fleet.berths.get(unit_id,0)
+		entry("dispatch","Road freight","Tern %02d"%serial if serial else "Survey",OKAY,
+			"Use Kestrel wheel tracks to set a route. Assign a Tern to shuttle up to nine pallets each way.")
 	if unit.has("owner"):
 		entry("work","View work order","Depot %02d"%unit.owner,COPPER,
 			"Return to the depot to manage this machine. Its current inputs are reserved.")
@@ -330,6 +334,7 @@ func activate(key: String) -> void:
 			if not game.provisions.in_reach(unit_id):say("No occupied rooms in range.")
 			elif game.provisions.toggle_store(unit_id):tip("Restocking the quarters from this depot.")
 			else:tip("Automatic restocking disabled.")
+		"dispatch":game.dispatch.open(unit_id)
 		"work":
 			var control:int=unit.get("owner",unit_id)
 			if game.can_reach(control):game.workshop.open(control)

@@ -12,6 +12,7 @@ const Way := preload("res://scripts/sim/guideway.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
+const Fleet:=preload("res://scripts/routes/fleet.gd")
 const STEP := .25
 const PACK_LIMIT := 135.
 const TRUCK_LIMIT := 1100.
@@ -36,6 +37,7 @@ var grid := Power.new()
 var units := {}
 var leads := {}
 var jobs:={}
+var fleet:=Fleet.new()
 var lines := {}
 var caches := {}
 var pack := {}
@@ -59,6 +61,7 @@ var _was_built := {}
 func setup(region: Region, geology, creative := false, waive := false) -> void:
 	field=region
 	survey.setup(region,geology)
+	fleet.setup(self,geology)
 	grid.field=region
 	sandbox=creative
 	unlimited=creative and waive
@@ -120,7 +123,7 @@ func available_frames(at: Vector3) -> int:
 	var amount := frames
 	for u: Dictionary in units.values():
 		if u.has("owner"):continue
-		if u.kind in ["depot","press"] and at.distance_to(u.position)<=FRAME_RADIUS:
+		if u.kind in ["depot","press","dispatch"] and at.distance_to(u.position)<=FRAME_RADIUS:
 			amount+=int(u.stock.get("frame",0))
 	return amount
 
@@ -200,7 +203,7 @@ func spend(quantity: int, at: Vector3) -> int:
 	for unit: Dictionary in units.values():
 		if left<=0: break
 		if unit.has("owner"):continue
-		if unit.kind not in ["depot","press"] or at.distance_to(unit.position)>FRAME_RADIUS: continue
+		if unit.kind not in ["depot","press","dispatch"] or at.distance_to(unit.position)>FRAME_RADIUS: continue
 		left-=Line.move(unit.stock,spent,"frame",left)
 	frames-=left
 	return quantity
@@ -227,6 +230,11 @@ func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_
 		info.message="Aim at a free rear collar on "+Catalog.noun(spec.collar)+"."
 		return info
 	if not info.ok: return info
+	var road:=fleet.traffic.occupied(info.center,info.yaw,info.size)
+	if road>0:
+		info.ok=false
+		info.message="Leave room for Tern %02d. Move the site off its route."%road
+		return info
 	var separation := keep_clear(kind,info.position)
 	var needed := missing(spec.get("parts",{}),info.position)
 	if not unlocked(kind):
@@ -346,6 +354,7 @@ func between(src:Dictionary,dst:Dictionary) -> Dictionary:
 			var path:=Way.plan(src,dst,field,output,input)
 			if path.ok:
 				var clear:=survey.track_clear(path,rest)
+				if clear.ok:clear=fleet.traffic.track(path)
 				if not clear.ok:
 					clear.points=path.points
 					path=clear
@@ -421,6 +430,7 @@ func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
 	var ground_changed := false
 	if units.has(id):
 		var u: Dictionary = units[id]
+		if fleet.berths.has(id):return reject("Recover Tern %02d before removing its stop."%fleet.berths[id])
 		if collar(id)>0: return reject("Remove the attached pressure wing first.")
 		var check := Foundation.collision_area(u)
 		if Foundation.inside(suit,check,.2) or Foundation.inside(rover,check,1.9):
@@ -532,6 +542,7 @@ func _balance(dt: float) -> void:
 	for line: Dictionary in lines.values():
 		if not line.has("owner"):Line.demand_line(line,units[line.a],units[line.b])
 	for task:Dictionary in jobs.values():Work.demand(self,task)
+	fleet.demand()
 	grid.dispatch(time,dt)
 	if dt<=0.:
 		for u: Dictionary in units.values():
@@ -579,6 +590,7 @@ func _step(dt: float) -> void:
 		_advance_line(line,dt)
 	for line: Dictionary in delayed: _advance_line(line,dt)
 	for task:Dictionary in jobs.values():Work.step(self,task,dt)
+	fleet.step(dt)
 	for bus: Dictionary in grid.nets.values():
 		if bus.absent>.04:
 			if not _active_gaps.has(bus.id):
@@ -696,13 +708,14 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 
 func snapshot() -> Dictionary:
 	return {"units":units.duplicate(true),"leads":leads.duplicate(true),"lines":lines.duplicate(true),
-		"jobs":jobs.duplicate(true),
+		"jobs":jobs.duplicate(true),"fleet":fleet.snapshot(),
 		"printed":printed.duplicate(),"shipped":shipped.duplicate(),"pack":pack.duplicate(),"truck":truck.duplicate(),
 		"counts":count,"phase":phase,"clock":time,"remainder":_accum,"frames":frames,
 		"known":_was_built.duplicate(),"caches":caches.duplicate(true)}
 
 
 func restore(state: Dictionary) -> void:
+	fleet.clear()
 	units=state.units.duplicate(true)
 	leads=state.leads.duplicate(true)
 	lines=state.lines.duplicate(true)
@@ -721,4 +734,6 @@ func restore(state: Dictionary) -> void:
 	_was_built=state.known.duplicate()
 	_active_gaps.clear()
 	rebuild(true)
+	fleet.restore(state.get("fleet",[]))
+	_balance(0.)
 	changed.emit("restore",0)

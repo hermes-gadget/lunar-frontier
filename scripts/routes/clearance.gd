@@ -15,6 +15,7 @@ class Box:
 	var right: Vector2
 	var back: Vector2
 	var half: Vector2
+	var portal := false
 	var rock := false
 	var id := 0
 
@@ -71,13 +72,21 @@ func buildings(obstacles: Array) -> void:
 		box.center = Vector2(p.x, p.z)
 		box.right = Vector2(cos(yaw), -sin(yaw))
 		box.back = Vector2(-box.right.y, box.right.x)
-		_anchors.append(box)
+		if item.get("portal", false):
+			# A04 anchors are supplied at the chassis datum. Two jambs,
+			# supplied separately, bound the open lane.
+			box.portal = true
+			_anchors.append(box)
+			continue
+		if item.get("berth", true):
+			_anchors.append(box)
 		_insert(box, _buildings)
 
 
 func depot(at: Vector2) -> Box:
 	for box in _anchors:
-		if (box.center - box.back * APRON).distance_squared_to(at) < 0.04:
+		var p := box.center if box.portal else box.center - box.back * APRON
+		if p.distance_squared_to(at) < 0.04:
 			return box
 	return null
 

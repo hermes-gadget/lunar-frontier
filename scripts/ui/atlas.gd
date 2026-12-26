@@ -101,6 +101,23 @@ func open() -> void:
 	effect("submit")
 
 
+func road_overview(serial:int,origin:int) -> void:
+	tab=4
+	open()
+	var initial:=flat(game.yard.units[origin].position)
+	var bounds:=Rect2(initial,Vector2.ZERO)
+	if serial and game.yard.fleet.lines.has(serial):
+		var line_data:Dictionary=game.yard.fleet.lines[serial]
+		for p:Vector3 in line_data.road.points:bounds=bounds.expand(flat(p))
+	else:
+		for path in _history:
+			for p:Vector2 in path:bounds=bounds.expand(p)
+	focus=bounds.get_center()
+	height=clampf(maxf(bounds.size.y,bounds.size.x*.86)*1.32+21.,MIN_SPAN,MAX_SPAN)
+	_cursor_free=true
+	_span_generation=""
+
+
 func _rebuild() -> void:
 	_list.clear()
 	if tab<3:
@@ -421,6 +438,35 @@ func _trail() -> void:
 		draw_polyline(path,OKAY,2.2,true)
 
 
+func _freight_routes() -> void:
+	for rig:Dictionary in game.yard.fleet.lines.values():
+		var hue:=COPPER if rig.enabled and not rig.warned else ERROR
+		var points:PackedVector3Array=rig.road.points
+		var stride:=maxi(1,floori(points.size()/240.))
+		for i in range(0,points.size()-1,stride):
+			var a:=_point(flat(points[i]))
+			var b:=_point(flat(points[mini(points.size()-1,i+stride)]))
+			_connect(a,b,INK,5.5)
+			_connect(a,b,hue,3.)
+		var pose:Transform3D=game.yard.fleet.pose(rig)
+		var p:=_point(flat(pose.origin))
+		if not grid.grow(-17.).has_point(p):continue
+		var fwd:=flat(pose.basis.z).normalized()*(1. if rig.reverse else -1.)
+		pip(p,14.,INK,true)
+		chevron(p,fwd,8.,hue,3.)
+		if tab!=4:continue
+		var tag:="Tern %02d"%rig.id
+		var w:=measure(tag,18,strong)+21.
+		for offset:Vector2 in [Vector2(20.,-17.),Vector2(-w-20.,-17.),Vector2(-w*.5,-52.)]:
+			var box:=Rect2(p+offset,Vector2(w,34.))
+			if not grid.grow(-6.).encloses(box):continue
+			if labels.any(func(other:Rect2)->bool:return other.intersects(box)):continue
+			labels.append(box)
+			draw_rect(box,INK)
+			copy(box.get_center(),tag,18,hue,strong,.5)
+			break
+
+
 func _map() -> void:
 	var stations:Dictionary=game.yard.units
 	var suit:=_point(flat(game.actor.position))
@@ -463,6 +509,7 @@ func _map() -> void:
 	if tab>=3:
 		labels.append(Rect2(suit-Vector2(18,18),Vector2(36,36)))
 		labels.append(Rect2(_point(flat(game.pilot.rover.position))-Vector2(10,10),Vector2(20,20)))
+	if tab==4 or height<720.:_freight_routes()
 	if chart.waypoint:
 		var pin:=_point(flat(chart.point))
 		_connect(suit,pin,Color(COPPER,.66),1.55)
@@ -550,7 +597,7 @@ func _scale_and_key() -> void:
 		var p:=corner+Vector2.RIGHT*n*.5*j
 		line(p,p+Vector2.UP*8.,PAPER,2.)
 	copy(corner+Vector2.UP*25.,distance_text(distance),19,PAPER,SMALL,0.,true)
-	var hint:String=["NORTH UP    /    RELIEF","RUST    /    STEEP GROUND","GOLD    /    CURRENT SUN EXPOSURE","ORANGE    /    LIVE CABLE","TEAL    /    SURVEYED DRIVE"][tab]
+	var hint:String=["NORTH UP    /    RELIEF","RUST    /    STEEP GROUND","GOLD    /    CURRENT SUN EXPOSURE","ORANGE    /    LIVE CABLE","TEAL    /    DRIVE        ORANGE    /    TERN"][tab]
 	copy(grid.position+Vector2(23.,28.),hint,18,TEXT,SMALL,0.,true)
 	var c:=Vector2(grid.end.x-79.,grid.end.y-50.)
 	action_button(Rect2(c.x-252.,c.y,116.,40.),"Overview","overview")

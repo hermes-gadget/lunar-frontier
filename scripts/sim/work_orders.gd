@@ -289,6 +289,9 @@ static func _arrive(yard,task:Dictionary,car:Dictionary,station:int) -> void:
 static func _travel(yard,task:Dictionary,i:int,dt:float) -> void:
 	var e:Dictionary=yard.lines[task.edges[i]]
 	e.running=false
+	if yard.units[e.a].get("road_lift",false):
+		e.duty="waiting"
+		return
 	if not e.enabled:
 		e.duty="off"
 		return

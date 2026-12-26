@@ -148,6 +148,11 @@ func _order() -> void:
 				entry("work:"+str(u.id),"Work orders   /   "+game.fabricator.tag(u.id),
 					yard.jobs.get(u.id,{}).get("status","Set up workshop"),COPPER,
 					"Operate the machines on this depot’s conveyor. Supply incoming freight at the depot.")
+				if u.kind=="dispatch" or yard.fleet.berths.has(u.id):
+					var serial:int=yard.fleet.berths.get(u.id,0)
+					entry("dispatch:"+str(u.id),"Road freight   /   "+game.fabricator.tag(u.id),
+						"Tern %02d"%serial if serial else "Survey",OKAY,
+						"Commission and manage a freight vehicle on a road you drove in Kestrel.")
 		entry("wait","Advance time","24×",OKAY,"Review upcoming demand or wait until the next production target.")
 		entry("build","Construction","Catalogue",TEXT)
 	if yard.sandbox:
@@ -281,6 +286,7 @@ func activate(key:String) -> void:
 			if not game.can_reach(id): say("No signal. Approach the site or link both grids to survey relays.")
 			else: game.terminal.open(id,2 if op=="power" else 0)
 		"work": game.workshop.open(id)
+		"dispatch": game.dispatch.open(id)
 		"until": game.shift.start(300.,"frame",id)
 		"time": game.shift.start(id)
 		"stop": game.shift.stop("Returned to normal speed.")

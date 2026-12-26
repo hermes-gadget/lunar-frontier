@@ -108,3 +108,8 @@ Original Blender sources and measured clearances are in [the freight kit](../art
 | [S13 crossing](../art/overpass/README.md) | 217,222 | [Approaches and span](../assets/overpass/overpass.json), 48 m between ports and 49.282 m of rail |
 
 The linked manifests record the dimensions, mesh and texture details for each Blender master. Harrier, Halcyon and the site pieces export separately. The runtime addresses the same named sockets used in the geometric checks.
+
+
+### Working hauler
+
+The in-game [Tern rig](../scripts/vehicles/tern.gd) uses the Blender wheel, bay and jack transforms. Physical product meshes replace the inspection loads. The A04 spreader, twin cables, latches, input sled and sliding bay all follow the same simulation time. Near the depot the parked vehicle keeps its heading on both legs. The operator can walk up to its hull and inspect a schedule.

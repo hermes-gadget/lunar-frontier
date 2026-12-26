@@ -11,8 +11,8 @@ The first-person expedition spans a fictional six-kilometre polar district. EVA,
 | Order | Work | Unlock |
 |---|---|---|
 | First Light | Unfold Shearwater 07 at Landing Bench. Harness Sun Saddle, connect Kiln Quarry and press 12 structural cassettes. The first three form a rover ramp. | Kestrel and thermal survey kit |
-| Beneath the Ice | Return with ice from Cold Cut. Purify water and finish the pressure wing. | Inez, dispatch |
-| The Long Road | Establish life support and a working unmanned haul through Switchback Pass or over its rim. | Sam, freight exchange |
+| Beneath the Ice | Return with ice from Cold Cut. Purify water and finish the pressure wing. | Inez, road exchange, fuel cells and transmission |
+| The Long Road | Establish life support, ship cargo on a route you drove and use basalt from Switchback Pass for insulation. | Sam, advanced optics and the surface power lander |
 | Long Shadow | Use Glass Flats and Far Spur for processing. Make cryogenic hardware and prove power resilience. | Noor, launch works |
 | Beyond the Moon | Sustain the crew and fuel a tanker at Departure Terrace. | Mars departure and continued play |
 

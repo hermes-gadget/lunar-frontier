@@ -126,7 +126,21 @@ func _ports(info: Dictionary) -> void:
 		_label(port+Vector3.UP*.72,"C / AUX" if letter=="C" else ("IN" if inlet else "OUT"),ink)
 
 
+func _freight() -> void:
+	for service:Dictionary in yard.fleet.lines.values():
+		var hue:=COPPER if service.enabled and not service.warned else WARN
+		var path:PackedVector3Array=service.road.points
+		var stride:=7
+		for i in range(0,path.size()-1,stride):
+			if path[i].distance_squared_to(camera.position)>44521.:continue
+			_segment(path[i]+Vector3.UP*.32,path[mini(path.size()-1,i+stride)]+Vector3.UP*.32,Color(hue,.65),2.8)
+		var p:Vector3=yard.fleet.pose(service).origin
+		if p.distance_squared_to(camera.position)<44521.:
+			_label(p+Vector3.UP*5.26,"Tern %02d    %s"%[service.id,service.status],hue)
+
+
 func _overlay() -> void:
+	if scan>0. or tool.aerial or tool.mode=="rail":_freight()
 	for line_data: Dictionary in yard.lines.values():
 		if tool.mode not in ["reclaim","rail"] and not scan>0. and not tool.aerial: continue
 		if camera.position.distance_squared_to(yard.units[line_data.a].position)>80000.: continue

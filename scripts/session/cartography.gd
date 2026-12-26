@@ -19,7 +19,7 @@ const WAYPOINT:="Field pin"
 const ROVER:="Kestrel S6"
 var game:Node
 var field:Geography
-var history:=History.new()
+var history:History
 var surveyed:Dictionary={}
 var waypoint:=""
 var point:=Vector3.ZERO
@@ -32,7 +32,7 @@ var _last_scan:=Vector3.INF
 func setup(world:Node) -> void:
 	game=world
 	field=world.field
-	history.setup(world.field,world.valley.geology)
+	history=world.yard.fleet.history
 	surveyed["Landing Bench"]=0.
 
 

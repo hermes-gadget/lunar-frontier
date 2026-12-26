@@ -77,7 +77,7 @@ static func delivers(u: Dictionary, item: String) -> bool:
 static func room(u: Dictionary, item: String) -> int:
 	if not accepts(u,item): return 0
 	var cap:=capacity(u)
-	if u.kind in BULK: return maxi(0,cap-count(u.stock))
+	if u.kind in BULK: return maxi(0,cap-count(u.stock)-int(u.get("road_reserved",0)))
 	# Keep distinct input and output bins so excess feed cannot prevent
 	# a finished batch from clearing the tool.
 	return maxi(0,cap-int(u.stock.get(item,0)))
@@ -222,6 +222,9 @@ static func demand_line(line: Dictionary, a: Dictionary, b: Dictionary) -> void:
 
 static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float) -> String:
 	line.running=false
+	if a.get("road_lift",false) or b.get("road_lift",false):
+		line.duty="waiting"
+		return ""
 	if not line.enabled:
 		line.duty="off"
 		return ""

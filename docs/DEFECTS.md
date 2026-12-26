@@ -84,3 +84,11 @@
 * Replaced the repeating dark contact pattern on distant slopes at High and Ultra. Inspect temporal stability during real-time driving on the target GPU.
 * The survey pulse now opens a gap over the dial using its animated needle pivot. The placement report follows the live lead connection and calls a new building deploying during installation. E can still inspect a deploying station.
 * The supplies list identifies the source of meals. When there is no nearby depot the restocking row shows both its off state and its working radius.
+
+
+### Road service
+
+* A moving Tern tray pulled the lifting jaws away from the cargo. The beam now travels between the rack and the fully extended target irrespective of tray motion. Cut power, observed the load held and restored the same transfer.
+* The orange primary lead ran across the open lane under the loaded tyres. The lead now follows a shallow protected trench under the swept road, and exits along its shoulders. The wire view still shows electrical continuity.
+* Harbor's extended lift exceeded the time allowed by the archive validator. Each saved transfer now uses its own loading equipment's cycle limit. A recovery at 8.75 s of a 9.5 s Harbor cycle restored the same pallet.
+* Independent review found the near column and crossbeam obscured the handoff in the rig study. Moved the comparison camera to the open side of the gantry. Both the gripper and receiving table are visible in transit.

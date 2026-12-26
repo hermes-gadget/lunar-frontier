@@ -10,12 +10,22 @@ The [route solver](../scripts/routes/survey.gd) can place the two depots after t
 * Construct tangent arcs using the wheelbase and steering limit. Check the swept body, corner swing and jack clearances against projected hulls of the original rocks. The road may move slightly within its surveyed corridor to miss a rock. A player structure blocks the road until moved or a correction is requested. Check the result against both directions of the survey, including points between pins.
 * Sample eight contact positions at intervals below one metre. Fit a support plane. Reject excessive grade, bank, steep loading pads and unsupported routes. At crests, corners and stops limit speed for available traction under 1.62 m/s². The same profile provides wheel travel, steering and pose for visual playback. The autonomous timetable is a kinematic model. The Kestrel itself is a physically simulated body.
 
+## A two-way schedule
+
+The home stop is the through lane of A04. Its centre runs 1.2 m left of the origin in local coordinates. At Harbor the loading face runs across the building, parallel to the rail. Look down the lane when choosing a site. If parking at the mine involved a tight turn, the surveyor can refit the approach inside the final 58 m. Every candidate still has to pass the original evidence and wheel clearance tests. The cyan grade trace uses the actual surveyed heights.
+
+A drive kit supplies one bidirectional Tern. Each leg runs empty, picks any free product or accepts a single named product. At least one leg must be loaded. Select a minimum of one, three, six or nine units. It still picks up additional available cargo until all nine positions are full. An incoming pallet reserves space in the destination. A crane holds the load on power failure, a full stop keeps the remaining cargo on the truck, and a workshop keeps its claim on unfinished stock.
+
+A complete road holds a traffic signal while a Tern is travelling. Crossing roads take turns in departure order. Parallel routes can travel together. Kestrel or the engineer can interrupt a departure by blocking the lane. Power leads are trenched where the lane crosses the ground run. On retirement the kit and any remaining cargo stay at the truck's last position.
+
+The route budget includes rolling resistance, continuous auxiliaries and the height climbed under lunar gravity. At most 32% of downhill work is returned. The schedule reserves charge for both legs and 0.12 kWh of margin. A 4.8 kWh truck can recharge at either exchange at 1.35, 4.8 or 9.6 kW with 92% efficiency. The standard Harbor dock has no charger. It transfers one pallet in 9.5 seconds at 680 W. The A04 hoist takes 6.5 seconds at 1.95 kW. A high charging ceiling can shed the very loading stop the Tern needs.
+
 ## Reproduction
 
 Run the following from the project root after import.
 
 ```sh
-tools/check.sh routes/history routes/survey routes/region routes/crossing
+tools/check.sh routes/history routes/survey routes/region routes/crossing routes/dispatch visual/tern visual/roadboard
 tools/lf --headless --fixed-fps 60 --single-threaded-scene -s tests/routes/crossing.gd -- --regional
 ```
 

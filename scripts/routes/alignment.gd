@@ -14,6 +14,7 @@ var path := PackedVector2Array()
 var corrections := 0
 var issue := {}
 var _clearance: Clearance
+const PORTAL_STRAIGHT := 10.65
 
 
 func controls(trip: PackedVector2Array, a: Vector2, b: Vector2, tolerance := 1.35) -> PackedVector2Array:
@@ -65,24 +66,26 @@ func _berth(line: PackedVector2Array) -> PackedVector2Array:
 	var depot := _clearance.depot(start)
 	if depot == null:
 		return line
+	var forward := depot.back if depot.portal else depot.right
+	var straight := PORTAL_STRAIGHT if depot.portal else 0.
 	# Find a tangent compatible with the adjoining surveyed leg. Keep the
 	# first useful waypoint, skipping only the yard manoeuvres close to it.
 	for i in range(1, line.size()):
 		var target := line[i] - start
-		var axis := depot.right if depot.right.dot(target) >= 0.0 else -depot.right
-		if absf(axis.angle_to(target)) < 0.01 and i == 1:
+		var axis := forward if forward.dot(target) >= 0.0 else -forward
+		if absf(axis.angle_to(target)) < 0.01 and i == 1 and (not depot.portal or target.length() > straight):
 			return line
-		var d := 1.25
-		while d < minf(37.0, target.length() * 0.6):
+		var d := 1.25 + straight
+		while d < minf(37.0 + straight, target.length() * (0.82 if depot.portal else 0.60)):
 			var next := target - axis * d
 			var turn := absf(axis.angle_to(next))
 			var take := RADIUS * tan(turn * 0.5)
-			if d >= take + 0.85 and next.length() > take + 0.85:
+			if d >= take + 0.85 + straight and next.length() > take + 0.85:
 				var result := PackedVector2Array([start, start + axis * d])
 				result.append_array(line.slice(i))
 				return result
 			d += 0.5
-		if target.length() >= 54.0:
+		if target.length() >= 54.0 + straight:
 			break
 	_reject("apron", "Widen the approach along the loading face.", start, depot.id)
 	return PackedVector2Array()
@@ -117,8 +120,13 @@ func _round(line: PackedVector2Array) -> bool:
 			angles[i] = turn
 			cuts[i] = RADIUS * tan(absf(turn) * 0.5)
 	var spare := PackedFloat32Array()
+	var head := _clearance.depot(line[0])
+	var tail := _clearance.depot(line[-1])
 	for i in n - 1:
 		var room := line[i].distance_to(line[i + 1]) - cuts[i] - cuts[i + 1]
+		# Never widen a corner by taking its tangent inside an exchange.
+		if i == 0 and head and head.portal: room -= PORTAL_STRAIGHT
+		if i == n - 2 and tail and tail.portal: room -= PORTAL_STRAIGHT
 		if room < -0.01:
 			var at := i if cuts[i] > cuts[i + 1] else i + 1
 			return _reject("turn", "Widen this bend to a 17 m radius.", line[at])

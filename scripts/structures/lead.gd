@@ -28,6 +28,8 @@ var cable_length := 0.
 var glow: StandardMaterial3D
 var contact_a: Vector3
 var contact_b: Vector3
+var buried:=PackedInt32Array()
+var ground_run:=PackedVector3Array()
 
 
 static func terminal(machine: Node3D, kind: String, toward: Vector3, trunk:=false) -> Transform3D:
@@ -49,12 +51,12 @@ static func terminal(machine: Node3D, kind: String, toward: Vector3, trunk:=fals
 			nose=machine.global_basis.x*(1. if side else -1.)
 		_:
 			point=machine.socket("PowerPort")
-			if kind in ["digger","press","smelter","assembler"]: nose=-nose
+			if kind in ["digger","press","smelter","assembler","dispatch"]: nose=-nose
 			if kind=="junction": nose=machine.global_basis.x
 	return Transform3D(Basis.looking_at(nose,up),point)
 
 
-func make(a: Transform3D, b: Transform3D, region: Region, detail := 2, vehicle:Node3D=null) -> void:
+func make(a: Transform3D, b: Transform3D, region: Region, detail := 2, vehicle:Node3D=null, traffic=null) -> void:
 	name="DC trunk"
 	var from := a.origin
 	var to := b.origin
@@ -81,6 +83,17 @@ func make(a: Transform3D, b: Transform3D, region: Region, detail := 2, vehicle:N
 		var p := start.lerp(finish,t)+side*slack*smoothstep(0.,.15,minf(t,1.-t))
 		p.y=region.height(p.x,p.z)+RADIUS-.005
 		points.append(p)
+	if traffic:
+		ground_run=points.slice(head.size()-1)
+		for j in ground_run.size():
+			var p:=ground_run[j]
+			var depth:=cover(traffic,p)
+			# The protected conduit enters the ground on each shoulder.
+			# Keep both the bright sleeve and retaining rings below regolith.
+			if depth>0.:
+				var idx:=j+head.size()-1
+				points[idx].y-=depth
+				buried.append(j)
 	tail.reverse()
 	points.append_array(PackedVector3Array(tail))
 	var front := -a.basis.z
@@ -131,6 +144,21 @@ func make(a: Transform3D, b: Transform3D, region: Region, detail := 2, vehicle:N
 	indices.clear()
 	visibility_range_end=220.+length*.6
 	visibility_range_end_margin=12.
+
+
+static func cover(traffic,p:Vector3) -> float:
+	if traffic.blocks.is_empty():return 0.
+	var dot:=Vector2(p.x,p.z)
+	if traffic.touch(dot,Vector2.RIGHT,Vector2(.24,.24)):return .26
+	if traffic.touch(dot,Vector2.RIGHT,Vector2(.68,.68)):return .13
+	return 0.
+
+
+func requires_trench(traffic) -> bool:
+	if traffic.blocks.is_empty():return false
+	for p:Vector3 in ground_run:
+		if cover(traffic,p)>0.:return true
+	return false
 
 
 func _service_loop(socket:Transform3D,truck:Node3D,finish:Vector3,field:Region) -> Array[Vector3]:

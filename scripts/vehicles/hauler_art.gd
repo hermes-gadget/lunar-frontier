@@ -175,7 +175,7 @@ func slot_transform(index: int) -> Transform3D:
 	return slots[index].global_transform
 
 
-func set_transfer(bay: int, progress: float, side := -1) -> void:
+func set_transfer(bay: int, progress: float, side := -1, reach:=SLIDE*2.) -> void:
 	# One table per exchange. 0 = secure, 1 = presented at the dock. Reverse to
 	# retrieve the tray after the caller has transferred inventory and visuals.
 	var t := clampf(progress, 0.0, 1.0)
@@ -183,7 +183,7 @@ func set_transfer(bay: int, progress: float, side := -1) -> void:
 	var suffix := str(bay + 1)
 	var clear := smoothstep(0.19, 0.34, t)
 	var rise := smoothstep(0.30, 0.43, t) * (1.0 - smoothstep(0.84, 1.0, t))
-	var slide := smoothstep(0.44, 0.83, t) * SLIDE * (-1.0 if side < 0 else 1.0)
+	var slide := smoothstep(0.44, 0.83, t) * .5 * clampf(reach,0.,SLIDE*2.) * (-1.0 if side < 0 else 1.0)
 	for letter: String in SIDES:
 		_nodes["Lock_" + suffix + letter + "A"].rotation.x = -PI * 0.5 * clear
 		_nodes["Lock_" + suffix + letter + "F"].rotation.x = PI * 0.5 * clear

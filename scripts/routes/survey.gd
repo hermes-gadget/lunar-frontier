@@ -9,6 +9,7 @@ const Alignment := preload("res://scripts/routes/alignment.gd")
 const Profile := preload("res://scripts/routes/profile.gd")
 
 var last_issue := {}
+var proposal := {}
 var _field: Region
 var _tracks := Tracks.new()
 var _clearance := Clearance.new()
@@ -33,6 +34,10 @@ func select_start(position: Vector3) -> void:
 
 func clear_start() -> void:
 	_tracks.clear_start()
+
+
+func armed(at: Vector3) -> bool:
+	return _tracks.armed(_xz(at))
 
 
 func paths() -> Array[PackedVector2Array]:
@@ -62,6 +67,7 @@ func suggested_approach(position: Vector3, yaw: float, toward: Vector3) -> Vecto
 
 func trace(from: Vector3, to: Vector3, obstacles: Array = []) -> PackedVector3Array:
 	last_issue = {}
+	proposal = {}
 	var a := _xz(from)
 	var b := _xz(to)
 	var trip := _tracks.between(a, b)
@@ -77,12 +83,15 @@ func trace(from: Vector3, to: Vector3, obstacles: Array = []) -> PackedVector3Ar
 	var raw := Alignment.new().controls(trip, a, b)
 	var proof := Tracks.simplify(trip, .65)
 	var first := _plan(raw,obstacles,proof,false)
-	if not first.ok and first.code in ["turn","rock","grade","bank"]:
+	proposal=first
+	if not first.ok and first.code in ["turn","rock","grade","bank","apron","building"]:
 		for tolerance: float in [.68,2.3,3.6,.39,1.04,4.8]:
 			var reduced := Alignment.new().controls(trip,a,b,tolerance)
 			if reduced==raw: continue
 			var plan := _plan(reduced,obstacles,proof,false)
-			if plan.ok: return plan.waypoints
+			if plan.ok:
+				proposal=plan
+				return plan.waypoints
 	last_issue={}
 	return _ground(raw)
 
