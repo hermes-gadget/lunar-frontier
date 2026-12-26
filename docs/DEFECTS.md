@@ -9,7 +9,7 @@
 | A01 | Corrected banding, ridge grid and stretched rock on steep crater walls. Added a separate exposed rock layer | Inspect fine crack stability at speed on hardware |
 | A02 | Revised Kestrel number and pressure glass passed the original glare angle, a ±12° sweep and cockpit replay | Recheck in motion under hardware TAA |
 | A03 | Main Kestrel service and boarding marks are legible on Low. Secondary barcodes still break up at distance | Preserve redundant visor prompts |
-| T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |
+| T01 | Jolt sometimes waits for a free job under accelerated physics, including on a standalone single sphere | [Timing controls](QA.md#t01--isolating-the-jolt-warning) reproduced it only at high simulation rates. Recheck the retail log on both target systems |
 | A04 | Ground banding corrected on Low and Medium. Ultra over-darkening corrected in the same survey | Check moving cascade boundaries on the RTX GPU |
 | R01 | The verbose Vulkan binding format diagnostic reproduces with TAA on a stock sphere and appeared in a Medium upscaling capture | Check native TAA stability on hardware and retest with future engine patches |
 | P07 | A new rig can miss static parts in a capture drawn in the same tick as instantiation | Resolved in the fitting test by waiting for transform submission. Repeat after building in play |

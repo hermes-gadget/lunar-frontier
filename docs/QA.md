@@ -597,3 +597,38 @@ The [hardware comparison route](BENCHMARK.md) uses a copy of the fifth-order cam
 * The earlier ice-haul save stopped at 31 of 35 operations, 212 transfers and a full suit when Grid 19 began shedding. On restoring that state, Grid 01 had no loads shed. Grid 19 comprised just an extractor and a bank. The miner required another 0.047 kW.
 * Repeated the same drive, four-tool line, quickload, shade recovery and crew wing. The waiting engineer stayed at Hearth. After 281 transfers the depot reported 35 of 35. The exact six goods in the manifest weighed 596 kg. Kestrel parked 6.80 m from Hearth. The receiving test then followed Inez aboard and through a second save and reload.
 * `tools/check.sh sim/outage visual/meridian visual/iris visual/power visual/roadboard` includes separate circuits at opposite ends of a job and road, repeated losses of an essential load, a powered wait for an orbital pass and a solar recovery. The tests passed 494, 21, 26, 437 and 44 checks.
+
+
+### T01 · Isolating the Jolt warning
+
+The message about exhausting the physics job pool also occurs on a clean Godot 4.8 project with a single sphere, a plane and no game code. A blank scene alone did not reproduce it. The warning depends on timing. All active trials settled to the same 0.499635 m sphere height.
+
+| Standalone case | Physics ticks | Wall time | Job wait reported |
+|---|---:|---:|---|
+| Empty, fixed clock | 16,000 | 0.077 s | No |
+| One awake body, single-threaded scene, fixed clock | 16,000 | 5.418 s | Yes |
+| One awake body, ordinary scene threads, fixed clock | 16,000 | 5.958 s | Yes |
+| Fixed clock with a 500 µs yield each step | 16,000 | 20.23 s | No |
+| Ordinary clock at 60 Hz | 3,600 | 59.999 s | No |
+
+To repeat in isolation from the repository root on Linux, use the same Godot 4.8 executable as the game.
+
+```sh
+trial=$(mktemp -d)
+cp tests/diagnostics/jolt.gd "$trial/"
+cat > "$trial/project.godot" <<'EOF'
+config_version=5
+[application]
+config/name="Physics timing control"
+config/features=PackedStringArray("4.8","Forward Plus")
+[physics]
+common/physics_ticks_per_second=60
+3d/physics_engine="Jolt Physics"
+EOF
+godot --path "$trial" --headless --disable-render-loop --fixed-fps 60 --single-threaded-scene -s jolt.gd -- 16000 active 0
+godot --path "$trial" --headless --disable-render-loop --max-fps 60 -s jolt.gd -- 3600 active 0
+```
+
+With the project itself, run `tools/lf --headless --disable-render-loop --max-fps 60 -s tests/vehicles/polar.gd` and repeat with `--fixed-fps 60` in place of the frame cap. On the pre-brake-adjustment reference, the 927 m drives to Cold Cut and back took 122.9 and 131.9 simulated seconds in both trials. Outbound was empty, inbound carried 1,100 kg. Wall times for the pair were 261.962 s and 21.575 s respectively. Both passed without a job wait. These are physics checks. Rendering was disabled.
+
+The [Godot 4.8 Jolt allocator](https://github.com/godotengine/godot/blob/4.8-stable/modules/jolt_physics/spaces/jolt_job_system.cpp) attempts to reclaim completed work when a slot is unavailable. The controls isolate an engine timing condition. They cannot exclude waits in the shipping game on another machine. Retain the exact warning, keep game timing intact and check the engine log on native hardware.
