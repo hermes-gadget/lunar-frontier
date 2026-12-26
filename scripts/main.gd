@@ -359,4 +359,12 @@ func shutdown(status := 0) -> void:
 	var finish := Time.get_ticks_msec()+121
 	while Time.get_ticks_msec()<finish:
 		await get_tree().process_frame
+	# Godot 4.8 can stall during worker shutdown with low-priority jobs still
+	# queued after a cold render. Let a marker reach the front of that queue
+	# before quitting. Keep pumping frames so workers can ask the main thread
+	# for resources, then collect the completed task.
+	var marker:=WorkerThreadPool.add_task(func(): pass, false, "Finish pending work")
+	while not WorkerThreadPool.is_task_completed(marker):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(marker)
 	get_tree().quit(status)

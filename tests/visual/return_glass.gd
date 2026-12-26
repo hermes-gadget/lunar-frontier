@@ -33,7 +33,10 @@ func glass_delivery() -> void:
 	if rover.load_kg==0. and rover.position.length()<100.:return
 	check(rover.load_kg==1092.,"Return west with a full load")
 	if rover.position.distance_to(game.field.site("Glass Flats"))<32.:await leave_flats()
-	if not failed and rover.position.length()>30.:await west_rim()
+	# A quicksave made after parking can be 40 m from the map origin.
+	# Plot a return only when the cargo is outside Harbor's receiving range.
+	if not failed and rover.position.distance_to(game.yard.units[shop].position)>game.yard.DOCK_RADIUS:
+		await west_rim()
 	if not failed:await leave_freight("silica")
 	if not failed:current()
 

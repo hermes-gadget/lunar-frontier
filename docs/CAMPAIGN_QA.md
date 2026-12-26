@@ -21,6 +21,8 @@ A separate graphical Low run started at the [hatch](../captures/expedition/campa
 
 The final player clock read 2 h 40 min 24 s. The settlement clock had advanced 8 h 22 min 23 s including accelerated shifts. Neither measures wall time, player decision time or first-time campaign length.
 
+On a clean checkout of `4fef98f`, another complete run with drawing disabled passed 2,657 checks in one continuous sequence. The audit verified all 48 saves and no warnings. The final colony had three residents, 45 installations, 16 deliveries, 32.07 km driven, five receipts and an active free-play save. This run predates the [worker shutdown change](QA.md#quitting-with-work-still-queued).
+
 ## Lessons from the drive
 
 * An earlier return from Cold Cut put the furnace under load during the eclipse. The warning stopped the clock at operation 50 of 69. The replay now opens the [remote contactor check](../captures/expedition/campaign/low-furnace-reset.jpg), keeps the two iron and one carbon in the batch, waits for sunlight again and verifies completion before [dispatching Tern](../captures/expedition/campaign/low-recovered-dispatch.jpg). Both the active warning and the protective stop on a reloaded save passed.

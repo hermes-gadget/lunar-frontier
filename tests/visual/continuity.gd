@@ -8,6 +8,26 @@ func check(ok: bool, note: String) -> void:
 	if not ok: fail(note)
 
 
+static func background_job(started: Semaphore) -> void:
+	started.post()
+	OS.delay_msec(180)
+
+
+func quit_under_load() -> void:
+	# Model low-priority work submitted by a last-minute cold render. Keep it
+	# running beyond the audio drain and always join our own jobs before exit.
+	var started:=Semaphore.new()
+	var jobs:Array[int]=[]
+	for i in OS.get_processor_count()+2:
+		jobs.append(WorkerThreadPool.add_task(background_job.bind(started)))
+	await root_app.shutdown(int(failed>0))
+	var dispatched:=0
+	while started.try_wait():dispatched+=1
+	for id in jobs:WorkerThreadPool.wait_for_task_completion(id)
+	print("Background jobs dispatched at quit ",dispatched," / ",jobs.size())
+	check(dispatched==jobs.size(),"Quit with jobs still queued")
+
+
 func quickload() -> void:
 	tap(KEY_F9)
 	tap(KEY_F9)
@@ -94,5 +114,6 @@ func _run() -> void:
 	check(not disk.save("slot1",state,"Landing Bench","06"),"Preserve newer format")
 	check(FileAccess.get_file_as_bytes(path).size()==original.size(),"Newer format untouched")
 	check(disk.duration(15487.)=="04:18:07","Play time")
+	await quit_under_load()
 	print("Interrupted operations, save integrity, versions. Checks ",checks,"  Errors ",failed)
-	await root_app.shutdown(int(failed>0))
+	if failed:quit(1)

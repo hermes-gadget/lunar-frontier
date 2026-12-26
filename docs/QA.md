@@ -829,6 +829,18 @@ An independent checkout arrived at Hearth 10.75 s earlier in colony time than th
 * From step 07 the revised driver recognised the warning at 3,821.50 s, reset the contactor from Hearth, waited for sunlight and finished 69 operations. Steps 08 and 09 passed 33 and 42 checks respectively.
 * From the interrupted step 08 save, the Low graphical run reached the protective stop. The [service panel](../captures/expedition/campaign/low-furnace-reset.jpg) showed a 15 s remote check and retained the batch at 97%. The [road freight panel](../captures/expedition/campaign/low-recovered-dispatch.jpg) then showed Tern 61 outbound to Cold Cut. All 63 checks passed. The test used the original unmodified save and the existing service controls.
 
+### Quitting with work still queued
+
+Two Low X11 visits stopped responding after the silica and ilmenite deliveries. Both had printed successful cargo checks. Neither produced a successful exit receipt. Both long drives passed on repeat from the last verified predecessor. A separate diagnostic used copies of the pre-unload saves, without crediting these shorter runs as campaign progress.
+
+* Without drawing, the short visits deposited 13 loads of silica sand and eight of ilmenite, then exited. Restoring the silica approach also exposed a test error. Kestrel was about 40 m from the map origin but inside Harbor's 12 m receiving radius. The replay now uses the distance to the depot to decide whether to drive again.
+* With Vulkan, the silica diagnostic got through audio shutdown, the quit request and the scene finalizer. It then timed out before the usual XR shutdown line. This narrows the interval but does not identify the blocked native thread. See the [scene teardown](https://github.com/godotengine/godot/blob/4.8-stable/scene/main/scene_tree.cpp#L796-L823) and [engine cleanup order](https://github.com/godotengine/godot/blob/4.8-stable/main/main.cpp#L4905-L4942).
+* The worker pool checks both queues when workers become idle at shutdown. A backlog is a plausible trigger. [Godot worker pool](https://github.com/godotengine/godot/blob/4.8-stable/core/object/worker_thread_pool.cpp#L537-L557), [upstream hang report](https://github.com/godotengine/godot/issues/126038).
+* In a separate copy, a low-priority marker submitted **after** the normal audio drain took 521 ms to finish at Harbor. That process exited normally. The second handover finished the same check in less than a millisecond. The game now continues processing frames until the marker finishes, then collects it before quitting.
+* The [continuity regression](../tests/visual/continuity.gd) submits 14 low-priority tasks on this 12-worker host. The old exit reached quit with only three started. The amended exit saw all 14 started on each of three runs. All 31 save, recovery and shutdown checks passed each time.
+
+* The production code with the marker and no diagnostic hooks passed both graphical deliveries from the isolated pre-unload copies. The silica delivery passed 10 checks and ilmenite passed 11. The engine logged XR teardown and exited with status zero both times. Releasing the scene earlier also worked in isolation. Only the worker check covers the regression without changing the normal scene lifetime.
+
 ### A depot in the Linux executable
 
 The native probe accepts the verified delivery at Glass Flats or Far Spur. With the extracted Linux export from `665e84a`, the first Glass Flats trial reopened the correct position, then timed out waiting for the second process to exit. That trial did not pass. It had no image of the last confirmation.
