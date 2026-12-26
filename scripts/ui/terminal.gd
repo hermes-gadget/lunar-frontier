@@ -177,6 +177,9 @@ func _operations() -> void:
 			if yard.phase==1:
 				note="Send up to %d frames to Hearth now. Deliver 3 to release Kestrel and 12 in total to complete First Light."%amount if amount else \
 					"Bring newly pressed frames here. The first 3 release Kestrel. First Light needs 12 frames in total."
+			if not amount:
+				var pickup:=orders.pickup_hint(unit_id,"",game.pilot.rover.position)
+				if not pickup.is_empty():note=pickup
 			entry("deliver","Deliver cargo","Ready nearby   %d / %d"%[amount,need],COPPER if amount else SUB,note)
 		entry("order","View order",orders.stage().name,OKAY)
 	if game.provisions.crew_room(unit_id) and game.provisions.enrolled:
@@ -252,6 +255,26 @@ static func process_name(rule: Dictionary) -> String:
 	return rule.name if rule.name else Catalog.noun(rule.output.keys()[0])
 
 
+func _cargo_lift(cold:bool) -> void:
+	var quote:=orders.lift(unit_id,truck,cold)
+	if not quote.available:return
+	var label:="Load current order"
+	if yard.phase==5:label="Load propellants" if cold else "Load flight hardware"
+	var container:="Kestrel" if truck else "your pack"
+	var split:bool=quote.count<quote.available
+	var kg:=Line.mass(quote.load)
+	var quantity:="%.0f kg"%kg if truck or not quote.load.has("frame") else "%d frames"%quote.load.frame
+	var suggestion:="Load the remaining order here into %s. Leave spare stock in place."%container
+	if split:
+		quantity="%d / %d fit"%[quote.count,quote.available]
+		suggestion="Load %.0f kg into %s. Deliver this batch, then return for the rest."%[kg,container]
+	if yard.phase==5 and not cold:suggestion+=" Bring build frames separately."
+	if not quote.count:
+		quantity="No room"
+		suggestion="Unload Kestrel first." if truck else "Unload your pack or switch to Kestrel for heavier cargo."
+	entry("manifest:cold" if cold else "manifest",label,quantity,COPPER if quote.count else WARN,suggestion)
+
+
 func _cargo() -> void:
 	footer="Quantity"
 	action_word="Use field pack" if truck else "Use Kestrel"
@@ -265,20 +288,9 @@ func _cargo() -> void:
 	if not cache and unit.kind=="junction":
 		empty="The turntable locks its load during transfer. Collect it at the next station."
 		return
-	if truck and game.pilot.unlocked:
-		var list:=orders.pickup_list(unit_id)
-		if yard.phase==5:
-			if not list.is_empty():
-				entry("manifest","Load flight hardware","%.0f kg"%Line.mass(list),COPPER,
-					"Load both installation kits and dry tanker parts available here. Bring 29 frames separately for L01 and G01.")
-			var cold:=orders.pickup_list(unit_id,true)
-			if not cold.is_empty():
-				entry("manifest:cold","Load propellants","%.0f kg"%Line.mass(cold),COPPER,
-					"Load the remaining liquid oxygen and hydrogen available here. Dry hardware stays behind.")
-		elif not list.is_empty():
-			entry("manifest","Load current order","%.0f kg"%Line.mass(list),COPPER,
-				"Load outstanding goods that fit in Kestrel, up to the order quantities. Leaves the rest here.")
 	if not cache and unit.kind in ["depot","dispatch"] and (not truck or game.pilot.unlocked):
+		_cargo_lift(false)
+		if yard.phase==5:_cargo_lift(true)
 		if not yard.sandbox and orders.residents>=2 and Line.has_all(unit.stock,Yard.WATCH_PACK):
 			entry("watch_pack","Load watch supplies" if truck else "Take watch supplies","%.0f kg"%Line.mass(Yard.WATCH_PACK),OKAY,
 				"Collect two water pallets, oxygen and a nutrient kit. At any occupied room select Life support, then Supplies.")
@@ -641,14 +653,16 @@ func activate(key: String) -> void:
 				effect("submit")
 				tip("%s kit loaded into %s. %d parts."%[Catalog.CARDS[arg].code,"Kestrel" if truck else "field pack",n])
 		"manifest":
-			if not game.pilot.unlocked or game.pilot.rover.speed_mps>.5:
+			if truck and (not game.pilot.unlocked or game.pilot.rover.speed_mps>.5):
 				say("Park Kestrel at this depot first.")
 				return
-			var n:=orders.load_order(unit_id,game.actor.position,game.pilot.rover.position,arg=="cold")
+			var n:=orders.load_order(unit_id,game.actor.position,game.pilot.rover.position,arg=="cold",truck)
 			if n==0:say(orders.last_error)
 			else:
 				effect("submit")
-				tip("Loaded %d units into Kestrel. %s"%[n,orders.last_error])
+				var dest:="Kestrel" if truck else "your pack"
+				var more:bool=orders.lift(unit_id,truck,arg=="cold").available>0
+				tip("Loaded %d into %s."%[n,dest]+(" More at the depot." if more else ""))
 		"take","put": _exchange(verb=="take",arg,tab!=TAB_STOCK)
 		"filter":
 			pick_filter=peer
@@ -728,7 +742,7 @@ func describe(r: Rect2) -> void:
 		var kg:=Line.mass(stores)
 		var limit:=Yard.TRUCK_LIMIT if truck else Yard.PACK_LIMIT
 		var here: Vector3=game.pilot.rover.position if truck else game.actor.position
-		var ready: bool=here.distance_to(unit.position)<=(Yard.DOCK_RADIUS if truck else 10.)
+		var ready: bool=here.distance_to(unit.position)<=(Yard.DOCK_RADIUS if truck else Yard.PACK_RADIUS)
 		header(p,w,code,"Kestrel hold" if truck else "Field pack")
 		strip(p+Vector2(0,147),w,"Payload","%.0f  /  %.0f kg"%[kg,limit])
 		bar(p+Vector2(0,177),w,kg/limit)

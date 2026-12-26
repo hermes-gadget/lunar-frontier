@@ -115,7 +115,7 @@ func pickup_list(id:int,cold:=false) -> Dictionary:
 	for item:String in stage().goods:
 		var units:=pending(item)-int(yard.truck.get(item,0))-int(yard.pack.get(item,0))
 		if item=="frame":
-			units=mini(units,int(yard.printed.get("frame",0))-int(delivered.get("frame",0))-int(yard.truck.get(item,0)))
+			units=mini(units,int(yard.printed.get("frame",0))-int(delivered.get("frame",0))-int(yard.truck.get(item,0)))-yard.frames
 		units=mini(units,store.stock.get(item,0))
 		if units>0:list[item]=units
 	return list
@@ -156,32 +156,112 @@ func ready_to_travel() -> bool:
 	return total>0
 
 
-func load_order(id:int, feet:Vector3, rover:Vector3,cold:=false) -> int:
-	last_error=""
+# Quote a single lift in manifest order. Leave overweight cases in place
+# and keep looking for smaller items that fit the remaining payload.
+func lift(id:int,by_truck:=true,cold:=false) -> Dictionary:
 	var list:=pickup_list(id,cold)
-	if list.is_empty():
+	var capacity:=Yard.TRUCK_LIMIT if by_truck else Yard.PACK_LIMIT
+	var free:=capacity-Line.mass(yard.truck if by_truck else yard.pack)
+	var loadout:={}
+	for item:String in list:
+		if item=="frame" and not by_truck:
+			loadout.frame=list.frame
+			continue
+		var kg:float=Catalog.CARGO[item].kg
+		var n:=mini(list[item],floori(free/kg))
+		if n>0:
+			loadout[item]=n
+			free-=kg*n
+	return {"load":loadout,"available":Line.count(list),"count":Line.count(loadout)}
+
+
+func load_order(id:int, feet:Vector3, rover:Vector3,cold:=false,by_truck:=true) -> int:
+	last_error=""
+	var ticket:=lift(id,by_truck,cold)
+	if not ticket.available:
 		last_error="No outstanding cargo to load here."
 		return 0
-	if rover.distance_to(yard.units[id].position)>Yard.DOCK_RADIUS:
-		last_error="Park Kestrel within 12 m of the depot."
+	var here:=rover if by_truck else feet
+	if here.distance_to(yard.units[id].position)>(Yard.DOCK_RADIUS if by_truck else Yard.PACK_RADIUS):
+		last_error="Park Kestrel within 12 m of the depot." if by_truck else "Move within 10 m to load your pack."
+		return 0
+	if not ticket.count:
+		last_error="Unload Kestrel first." if by_truck else "Unload your pack or switch to Kestrel."
 		return 0
 	var total:=0
-	for item:String in list:
-		var sent:=yard.take(id,item,feet,rover,true,list[item])
+	for item:String in ticket.load:
+		var sent:=yard.take(id,item,feet,rover,by_truck,ticket.load[item])
 		if sent>0:total+=sent
 		else:last_error=yard.last_error
 	return total
+
+
+static func dock_distance(metres:float) -> float:
+	# Never display 12.0 for a point just outside the 12 m limit.
+	var rounded:=snappedf(metres,.1)
+	return rounded if metres<=Yard.DOCK_RADIUS else maxf(rounded,Yard.DOCK_RADIUS+.1)
+
+
+func dock_preview(plan:Dictionary) -> Dictionary:
+	# Draw the range at either end of a possible order connection, even if
+	# the engineer builds the depot first. The apron uses its feed point.
+	if plan.is_empty() or yard.sandbox or postflight:return {}
+	var target_kind:String=stage().target
+	var placing_store:bool=plan.kind in ["depot","dispatch"]
+	if not placing_store and plan.kind!=target_kind:return {}
+	var nearest:={}
+	var best:=55.
+	for unit:Dictionary in yard.units.values():
+		if placing_store:
+			if unit.kind!=target_kind:continue
+		elif unit.kind not in ["depot","dispatch"]:continue
+		var receiver:Dictionary=unit if placing_store else plan
+		var store:Dictionary=plan if placing_store else unit
+		var at:=Catalog.receiving(receiver.kind,receiver.position,receiver.yaw)
+		var gap:=at.distance_to(store.position)
+		if gap>=best:continue
+		best=gap
+		nearest={"id":unit.id,"at":at if placing_store else store.position,"gap":gap,
+			"metres":dock_distance(gap),"direct":gap<=Yard.DOCK_RADIUS,"code":Catalog.CARDS[unit.kind].code}
+	return nearest
+
+
+func pickup_hint(id:int,only:="",parked:=Vector3.INF) -> String:
+	if not target(id):return ""
+	var receiver:Dictionary=yard.units[id]
+	var at:=Catalog.receiving(receiver.kind,receiver.position,receiver.get("yaw",0.))
+	if parked.is_finite() and at.distance_to(parked)>Yard.DOCK_RADIUS:
+		for item:String in stage().goods:
+			if only!="" and only!=item:continue
+			if pending(item)>0 and yard.truck.get(item,0)>0:
+				return "Kestrel holds requested cargo. Park within 12 m of the receiving point."
+	var best:=INF
+	var near:Dictionary
+	for u:Dictionary in yard.units.values():
+		if u.kind not in ["depot","dispatch"] or u.has("owner"):continue
+		var gap:=at.distance_to(u.position)
+		if gap<=Yard.DOCK_RADIUS or gap>=best:continue
+		for item:String in stage().goods:
+			if only!="" and only!=item:continue
+			if pending(item)>0 and u.stock.get(item,0)>0:
+				if item=="frame" and yard.printed.get("frame",0)<=delivered.get("frame",0):continue
+				best=gap
+				near=u
+				break
+	if near.is_empty():return ""
+	var label:="%.1f m"%dock_distance(best) if best<1000. else "%.2f km"%(best*.001)
+	return "%s %02d is %s away. Collection range is 12 m. Load the order in Cargo."%[Catalog.CARDS[near.kind].code,near.id,label]
 
 
 func _nearby(id: int, feet: Vector3, rover: Vector3) -> Array:
 	var stores: Array=[]
 	var site:Dictionary=yard.units[id]
 	var p:=Catalog.receiving(site.kind,site.position,site.get("yaw",0.))
-	if p.distance_to(feet)>12.: return stores
+	if p.distance_to(feet)>Yard.DOCK_RADIUS: return stores
 	stores.append(yard.pack)
 	if p.distance_to(rover)<=yard.DOCK_RADIUS: stores.append(yard.truck)
 	for u: Dictionary in yard.units.values():
-		if u.kind in ["depot","dispatch"] and p.distance_to(u.position)<yard.DOCK_RADIUS: stores.append(u.stock)
+		if u.kind in ["depot","dispatch"] and not u.has("owner") and p.distance_to(u.position)<=yard.DOCK_RADIUS: stores.append(u.stock)
 		if u.id==id and u.kind=="launch": stores.append(u.stock)
 	return stores
 
@@ -228,7 +308,8 @@ func deliver(id: int, feet: Vector3, rover: Vector3, only := "") -> int:
 			left-=n
 		received+=qty-left
 	if received==0:
-		last_error="No requested cargo nearby. Bring a pack, a loaded rover or a stocked depot."
+		last_error=pickup_hint(id,only,rover)
+		if last_error.is_empty():last_error="Bring the requested goods in your pack or park Kestrel within 12 m."
 		return 0
 	_calculated=-1.
 	yard.changed.emit("transfer",id)

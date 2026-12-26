@@ -128,7 +128,11 @@ P09 draws 13 kW per cooling run before upgrades. Separate oxygen and hydrogen se
 
 ### Carrying an order
 
-A rover within 12 m of the depot can collect the outstanding part of the active order. Use **Cargo → Use Kestrel → Load current order**. The depot can answer over a working relay while the rover stays parked beside it. A full truck leaves the excess in the depot. Each pickup accounts for earlier deliveries and current contents of the rover. Ordinary Take and Deposit still work one item at a time.
+While placing a depot or road exchange near an active order, look for the dashed 12 m ring. **Direct** means the receiving terminal can collect from the depot. **Carry** means you need to bring the goods to the terminal yourself. Power leads and relay contact do not extend that circle. On the launch apron it centres on the receiving stand.
+
+Stand within 10 m of the depot and select **Cargo → Load current order**. The field pack takes as many requested items as fit, skipping anything too heavy. Deliver the batch at the order terminal and repeat. If nothing fits, unload first or bring Kestrel.
+
+A rover within 12 m of the depot can collect the outstanding part of the active order. Use **Cargo → Use Kestrel → Load current order**. The depot can answer over a working relay while the rover stays parked beside it. A full truck leaves the excess in the depot. Each pickup accounts for earlier deliveries and what's already in your pack and the rover. Ordinary Take and Deposit still work one item at a time.
 
 Within 8 m of the parked vehicle, use **Field desk → Inventory**. Select Field pack or Kestrel and choose **Transfer cargo**. Set a quantity with left or right. Load moves material to the truck. Take moves it into your pack. A field pack carries 135 kg and Kestrel carries 1,100 kg. Structural frames travel as credits in the field kit and as 142 kg cassettes in the truck.
 

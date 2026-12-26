@@ -27,6 +27,7 @@ const TRUCK_LIMIT := 1100.
 const BELT_PRICE := 1
 const MAX_REACH := 29.
 const DOCK_RADIUS := 12.
+const PACK_RADIUS := 10.
 const TAILGATE_RADIUS := 8.
 const FRAME_RADIUS := 22.
 const ERECT := {"hearth":5.2,"solar":3.65,"mast":3.4,"press":3.2,"digger":3.2,
@@ -870,7 +871,7 @@ func take(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := fals
 	if source.has("owner"):return reject("Inputs reserved by depot %02d."%source.owner)
 	if source.get("kind","") in ["junction","overpass"]: return reject("Wait for the pallet at its destination.")
 	var cargo: Dictionary = source.stock
-	var range_limit := DOCK_RADIUS if by_truck else 10.
+	var range_limit := DOCK_RADIUS if by_truck else PACK_RADIUS
 	var position := truck_at if by_truck else p
 	if position.distance_to(source.position)>range_limit:
 		return reject("Move closer to the loading point.")
@@ -899,7 +900,7 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 	var target: Dictionary = units[id]
 	if target.has("owner"):return reject("Deliver materials at depot %02d."%target.owner)
 	if target.kind in ["junction","overpass"]: return reject("Use a connected sled conveyor.")
-	if (truck_at if by_truck else p).distance_to(target.position)>(DOCK_RADIUS if by_truck else 10.):
+	if (truck_at if by_truck else p).distance_to(target.position)>(DOCK_RADIUS if by_truck else PACK_RADIUS):
 		return reject("Move closer to the receiving station.")
 	if not Line.accepts(target,item): return reject("Receiver has no inlet for this material.")
 	var can := mini(n,Line.room(target,item))

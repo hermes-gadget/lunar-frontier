@@ -261,3 +261,9 @@
 
 * **Fixed.** A power trace alone could not explain why a grid with charge remaining shed a furnace. The estimate now records available output at the first cut and compares it with the same circuit at full charge. It also checks for a restart delay or the rover's driving reserve.
 * **Model limit.** The 36-minute study samples at three-second intervals, assumes constant equipment demand and no new supplies, and labels its start time. A cut time is an estimate. Use the live grid for individual starts and stops.
+
+
+### Depot reach
+
+* **Fixed.** Both the engineer and the warehouse could be within reach of a player, while the warehouse lay outside Hearth's transfer radius. The preview draws the receiver's actual radius at the projected height. The terminal points out a loaded depot beyond the circle. Exactly 12 m now qualifies on both sides of the handoff.
+* **Fixed.** The shortcut to load outstanding goods previously required Kestrel. The field pack can now collect a partial load. A boundary test caught the preview subtracting previously held frames after applying the stock limit. It subtracts those frames before the limit now.

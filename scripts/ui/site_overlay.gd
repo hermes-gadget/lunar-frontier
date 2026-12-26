@@ -148,7 +148,26 @@ func _freight() -> void:
 			_label(p+Vector3.UP*5.26,"Tern %02d    %s"%[service.id,service.status],hue)
 
 
-func _overlay() -> void:
+# The actual receiving limit is a 3D distance. Show the horizontal
+# section through the projected foundation so the rim agrees on slopes.
+func _dock_range(dock:Dictionary) -> void:
+	var facing:=tool.mode in ["depot","dispatch"]
+	var p:Vector3=tool.plan.position if facing else tool.plan.receiving
+	var center_point:Vector3=dock.at
+	var radial:=Yard.DOCK_RADIUS*Yard.DOCK_RADIUS-pow(p.y-center_point.y,2.)
+	if radial<=0.:return
+	var tint:=Color(field.visor.color_ok if dock.direct else WARN,.72)
+	var start:=center_point
+	start.y=p.y+.23
+	var radius:=sqrt(radial)
+	var step:=TAU/64.
+	for i in range(0,64,2):
+		var a:=start+Vector3.RIGHT.rotated(Vector3.UP,step*i)*radius
+		var b:=start+Vector3.RIGHT.rotated(Vector3.UP,step*(i+1.3))*radius
+		_segment(a,b,tint,2.6)
+
+
+func _overlay(dock:Dictionary) -> void:
 	if not tool.boulder.is_empty():
 		var p:=_project(tool.boulder.contact)
 		var r:=41.-7.*clampf(tool.hold/tool.hold_duration,0.,1.)
@@ -176,6 +195,7 @@ func _overlay() -> void:
 	if tool.ghost and not tool.plan.is_empty():
 		var color: Color=field.visor.color_ok if tool.valid else ERROR
 		_outline(tool.plan,color)
+		if not dock.is_empty():_dock_range(dock)
 		for future in tool.next_hints:
 			_outline(future,Color(OKAY if future.ok else WARN,.76),true)
 			_label(future.center+Vector3.UP*1.37,Catalog.noun(future.kind),OKAY if future.ok else WARN)
@@ -308,7 +328,8 @@ func _draw() -> void:
 	interface_scale=field.visor.interface_scale
 	layout()
 	titles.clear()
-	_overlay()
+	var dock:Dictionary=field.orders.dock_preview(tool.plan) if tool.ghost else {}
+	_overlay(dock)
 	if not tool.operating(): return
 	draw_circle(center,4.,INK)
 	draw_circle(center,2.3,PAPER)
@@ -334,6 +355,7 @@ func _draw() -> void:
 	var info:=Book.spec(tool.mode)
 	var tint: Color=field.visor.color_ok if tool.valid else WARN
 	var r:=Rect2(margin-14.,margin-10.,442.,119. if tool.ghost else 92.)
+	if not dock.is_empty():r.size.y+=34.
 	draw_rect(r,DARK)
 	line(r.position,r.position+Vector2(0,r.size.y),COPPER,4.)
 	copy(p+Vector2(8,3),info.code+"    /    SITE TOOLS",18,COPPER,SMALL)
@@ -343,6 +365,10 @@ func _draw() -> void:
 		var d: float=tool.plan.position.distance_to(field.actor.position)
 		var price: String="FREE" if yard.unlimited else "%d / %d frames"%[info.cost,yard.available_frames(tool.plan.receiving)]
 		copy(p+Vector2(8,77),"%03d°     %.1f m     %s"%[angle,d,price],19,SUB,SMALL)
+		if not dock.is_empty():
+			var method:="Direct" if dock.direct else "Carry"
+			var message:="%s   /   %s %02d    %.1f / 12 m"%[method,dock.code,dock.id,dock.metres]
+			copy(p+Vector2(8,111),message,19,field.visor.color_ok if dock.direct else WARN,SMALL)
 	var h:=(173. if tool.detail!="" else 139.)+extra
 	var box:=Rect2(center.x-w*.5,span.y-h-margin*.63,w,h)
 	draw_rect(box,DARK)
