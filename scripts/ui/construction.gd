@@ -39,6 +39,7 @@ static func available(kind: String) -> bool:
 
 
 func setup(world: Node) -> void:
+	preview_delay=.16
 	field=world
 	data=world.yard
 	attach(world.inputs,world.audio)
@@ -79,6 +80,10 @@ func change_tab(direction: int) -> void:
 func move_focus(step: Vector2i) -> void:
 	if step.y!=0: choose(posmod(selected+step.y,page.size()))
 	elif step.x!=0: change_tab(step.x)
+
+
+func scroll_list(step:int) -> void:
+	if not page.is_empty():choose(clampi(selected+step,0,page.size()-1))
 
 
 func back() -> void:
@@ -180,7 +185,9 @@ func _draw() -> void:
 		clipped(mid+Vector2(123,0),item.name,23,slot.x-248.,SUB if later else PAPER,strong)
 		copy(mid+Vector2(slot.x-37,0),"PH %02d"%item.unlock if later else _price(item),19,
 			WARN if later or (item.cost>funds and not data.unlimited) else TEXT,SMALL,1.)
-		area(rect,"item:"+entry,i)
+		area(rect.grow_individual(0,2.,0,2.),"item:"+entry,i)
+		if _pointed==i and hovered=="item:"+entry:
+			draw_rect(rect,Color(OKAY,.46),false,1.7)
 	var detail:=Rect2(list_start+Vector2(list_width+32.,0),
 		Vector2(inside-list_width-32.,PAGESIZE*row_height-4.))
 	_detail(detail,key,info,locked)

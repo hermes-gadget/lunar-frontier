@@ -38,7 +38,7 @@ const DEFAULTS := {
 	"exposure":100,"fov":71,"motion":80,"horizon":45,"assist":true,
 	"invert":false,"mouse":100,"stick":100,"deadzone":16,"toggle_sprint":false,
 	"subtitles":true,"caption_size":100,"ui_scale":100,"contrast":false,
-	"color_mode":0,"flashes":true,"tips":true,"autosave":2,"rumble":60,
+	"color_mode":0,"flashes":true,"objectives":1,"autosave":2,"rumble":60,
 	"metric":0,"headphone":false,"view_hands":true
 }
 const SECTIONS := ["Display","Graphics","Sound","Play","Access","Bindings"]
@@ -46,7 +46,7 @@ const DISPLAY_KEYS := ["screen","window","resolution","v_sync","cap","counter","
 const QUALITY_KEYS := ["preset","scale","upscale","sharpen","antialias","aniso","shadow","contact",
 	"debris","relief","detail","particles","ao","indirect","reflection","bloom","deband","lights"]
 const AUDIO_KEYS := ["Master","Music","Interface","Suit","Vehicles","Machinery","Radio"]
-const PLAY_KEYS := ["mouse","stick","deadzone","invert","toggle_sprint","assist","rumble","autosave","tips"]
+const PLAY_KEYS := ["mouse","stick","deadzone","invert","toggle_sprint","assist","rumble","autosave","objectives"]
 const ACCESS_KEYS := ["ui_scale","contrast","color_mode","subtitles","caption_size","motion","horizon","flashes","view_hands"]
 const RANGES := {
 	"scale":[40,150,5,"%"], "exposure":[65,150,5,"%"], "sharpen":[0,100,5,"%"],
@@ -55,6 +55,7 @@ const RANGES := {
 	"rumble":[0,100,5,"%"],"ui_scale":[80,125,5,"%"],"caption_size":[85,145,5,"%"]
 }
 const CHOICES := {
+	"objectives":["Off","Order only","Step by step"],
 	"window":["Windowed","Borderless","Exclusive"],
 	"v_sync":["Off","On","Adaptive","Mailbox"],
 	"preset":NAMES,
@@ -76,7 +77,7 @@ const LABELS := {
 	"reflection":"Screen-space reflections","bloom":"Bright lens glow","deband":"Debanding","lights":"Local lighting",
 	"mouse":"Mouse sensitivity","stick":"Look stick speed","deadzone":"Stick dead zone","invert":"Invert vertical look",
 	"toggle_sprint":"Toggle keyboard sprint","assist":"Crest braking assist","rumble":"Controller vibration",
-	"autosave":"Periodic saving","tips":"Field guidance","ui_scale":"Interface size",
+	"autosave":"Periodic saving","objectives":"Field guidance","ui_scale":"Interface size",
 	"contrast":"High contrast panels","color_mode":"Status colours","subtitles":"Radio subtitles",
 	"caption_size":"Caption size","motion":"Helmet movement","horizon":"Cabin stabilisation","flashes":"Light pulses",
 	"view_hands":"First-person suit"
@@ -99,7 +100,7 @@ const DESCRIPTIONS := {
 	"deadzone":"Raise this value if the view or your boots drift when you let go of the sticks.",
 	"invert":"Reverse up and down on the mouse and right stick.",
 	"rumble":"Choose the strength of feedback for supported controllers. Zero disables vibration.",
-	"tips":"Show the next steps in the current order on your visor. Full details remain in the field desk.",
+	"objectives":"Choose a clear visor, just the order and scanner, or step-by-step hints. Details remain at the field desk.",
 	"ui_scale":"Adjust text and instrument size. Panels adapt to fit the available screen area.",
 	"contrast":"Make the backgrounds behind visor readouts more opaque in bright sunlight.",
 	"color_mode":"Change the colours used for operating and warning states. Labels remain visible in every mode.",
@@ -189,6 +190,7 @@ func load_player(clean_session:=false) -> void:
 	if FileAccess.file_exists(STORE):
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(STORE))
 		if saved is Dictionary:
+			if not saved.has("objectives") and saved.get("tips",true)==false:data.objectives=0
 			for k: String in data:
 				if saved.has(k):
 					_assign_saved(k,saved[k])
@@ -507,7 +509,8 @@ func world_effects(world: Node, force := false) -> void:
 	world.visor.contrast = data.contrast
 	world.visor.captions = data.subtitles
 	world.visor.caption_scale = data.caption_size*.01
-	world.visor.guidance_enabled = data.tips
+	world.visor.guidance_enabled = data.objectives==2
+	world.visor.order_enabled = data.objectives>0
 	world.visor.pulses = data.flashes
 	world.visor.interface_scale = data.ui_scale*.01
 	world.visor.color_ok = [Color("8fe6da"),Color("6cc5ff"),Color("a8f6c1")][data.color_mode]

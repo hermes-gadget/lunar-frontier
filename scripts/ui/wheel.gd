@@ -10,7 +10,7 @@ const MAP:={"build":["Construction","Open the field kit and choose a site tool."
 	"desk":["Field desk","Orders, inventory, power and the shift clock."],
 	"recipes":["Processes","Trace components back to their ingredients."],
 	"reclaim":["Dismantle","Recover equipment and structural frames."],
-	"scan":["Survey pulse","Read the local slope and identify nearby equipment."],
+	"scan":["Material scanner","Pick a mineral and send a prospecting pulse."],
 	"lamps":["Headlamps","Toggle Kestrel’s front lighting."],
 	"view":["Drive camera","Switch between cab and chase views."],
 	"cargo":["Kestrel load","Review freight mass and remaining capacity."],
@@ -125,7 +125,7 @@ func accept(_id:String="",_point:=Vector2.ZERO) -> void:
 		"desk":game.open_screen("log")
 		"aerial":game.fabricator.use_mast()
 		"recipes":game.open_recipe(0,game.orders.focused)
-		"scan":game.survey()
+		"scan":game.open_screen("materials")
 		"lamps":game.pilot.toggle_lights()
 		"view":game.pilot.toggle_camera()
 		"cargo":

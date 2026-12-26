@@ -670,3 +670,13 @@ The [route display](../captures/expedition/route_display/low-012_guidance.jpg) p
 The integrated High replay of the power fittings finished without errors. Inspect the [two outlets](../captures/expedition/contacts/high-001_paired.jpg), [bank](../captures/expedition/contacts/high-006_cold.jpg) and [vehicle connection](../captures/expedition/contacts/high-016_service.jpg).
 
 On the integrated candidate, 123 distinct headless regressions from `tools/check.sh` passed in isolated profiles. The updated nursery hint also passed the revised life support test. The independent session and the multi-hour input replay have separate evidence because the latter uses known routes.
+
+
+## Manual prospecting and inventory
+
+* The [material wheel](../captures/expedition/prospecting/low-020_receiver.jpg) passed 544 checks from a new Low campaign. The test used a key hold, shoulder hold and release, directional selection, number keys and a mouse click. [The ice return](../captures/expedition/prospecting/low-022_ice_signal.jpg) leaves Cold Cut unvisited. At the [quarry rim](../captures/expedition/prospecting/low-026_rim.jpg) the contour follows local heights. The test also saved a selected material and waypoint, reloaded and checked that a repeat pulse left a manually selected destination intact.
+* `sim/veins` passed 666 checks across 15 deposits. Each rig was placed using the ordinary slope, obstruction and mineral checks, connected to a half-charged test bank and run for 85 simulated seconds. All 15 produced the expected cargo. A fresh empty bank did not power the miner.
+* [Kestrel](../captures/expedition/prospecting/low-001_holds.jpg) and [depot inventory](../captures/expedition/prospecting/low-006_depot.jpg) passed 18 Low graphical checks and 16 headless checks. The fixture supplies initial cargo. Inputs moved two cassettes, verified 284 kg more on the truck, opened recipes, returned the rack by Shift-click, dragged one hydrogen cylinder, moved tiles by controller and saved and restored. A distant transfer preserved all stock.
+* Menu selection passed 18 Low graphical checks and 10 headless checks, including scroll clamping, list dragging, triggers and pointer targets. See the [installation list](../captures/expedition/prospecting/menu-002_installations.jpg) and [selected process](../captures/expedition/prospecting/menu-006_pinned.jpg).
+
+Run `tools/check.sh sim/veins visual/menu_focus visual/pack visual/prospect` to repeat the headless checks. For mouse coverage use `LF_TRIAL=tests/visual/pack.gd LF_SIZE=1280x720 tools/replay.sh /tmp/lf-inventory --quality=low` and repeat with the other visual scripts.

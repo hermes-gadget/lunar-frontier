@@ -30,9 +30,11 @@ var left:=Rect2()
 var right:=Rect2()
 var main_width:=.42
 var want_input:=true
+var _paging:=Vector2.ZERO
 
 
 func setup(world: Node) -> void:
+	preview_delay=.16
 	game=world
 	yard=game.yard
 	orders=game.orders
@@ -88,6 +90,56 @@ func move_focus(d: Vector2i) -> void:
 	elif d.x: shift(d.x)
 
 
+func scroll_list(step:int) -> void:
+	if not want_input or rows.is_empty():return
+	if rows.size()<=PAGE:
+		choose(clampi(selected+step,0,rows.size()-1))
+		return
+	var anchor:=selected-first
+	var top:=right.position.y+_index_height()
+	if right.has_point(pointer) and pointer.y>=top and pointer.y<right.end.y-95.:
+		anchor=clampi(floori((pointer.y-top)/_row_height()),0,PAGE-1)
+	pan_to(first+step,anchor)
+
+
+func pan_to(start:int,anchor:int) -> void:
+	if rows.is_empty():return
+	first=clampi(start,0,maxi(0,rows.size()-PAGE))
+	choose(clampi(first+anchor,0,rows.size()-1))
+
+
+func page_button(direction:int) -> void:
+	pan_to(first+direction*PAGE,selected-first)
+
+
+func reset_navigation() -> void:
+	super.reset_navigation()
+	_paging=Vector2.ZERO
+
+
+func feed(event:InputEvent) -> void:
+	if visible and is_visible_in_tree() and want_input and rows.size()>PAGE:
+		if event is InputEventKey and event.pressed:
+			var key:Key=event.keycode if event.keycode!=KEY_NONE else event.physical_keycode
+			if key in [KEY_HOME,KEY_END]:
+				_clear_pointer()
+				choose(0 if key==KEY_HOME else rows.size()-1)
+				return
+			if event.shift_pressed and key in [KEY_UP,KEY_DOWN]:
+				_clear_pointer()
+				page_button(-1 if key==KEY_UP else 1)
+				return
+		if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
+			var idx:=int(event.axis==JOY_AXIS_TRIGGER_RIGHT)
+			if event.axis_value<.25:_paging[idx]=0.
+			if event.axis_value>.65 and _paging[idx]==0.:
+				_paging[idx]=1.
+				_clear_pointer()
+				page_button(1 if idx else -1)
+			return
+	super.feed(event)
+
+
 func shift(by: int) -> void:
 	change_tab(by)
 
@@ -126,7 +178,7 @@ func accept(key: String="", _point:=Vector2.ZERO) -> void:
 		shift(1 if key=="more" else -1)
 		return
 	if key=="prev" or key=="next":
-		choose(clampi(selected+(PAGE if key=="next" else -PAGE),0,rows.size()-1))
+		page_button(1 if key=="next" else -1)
 		return
 	if not want_input: return
 	if key.is_empty() and selected<rows.size(): key=rows[selected].id
@@ -141,7 +193,17 @@ func accept(key: String="", _point:=Vector2.ZERO) -> void:
 
 func _process(dt: float) -> void:
 	if not visible: return
+	# Production can add or remove rows while the operator is reading.
+	# Preserve the highlighted action and its location in the viewport.
+	var before:=rows[selected].id as String if selected<rows.size() else ""
+	var anchor:=selected-first
 	refill()
+	if not before.is_empty() and (selected>=rows.size() or rows[selected].id!=before):
+		for i in rows.size():
+			if rows[i].id==before:
+				selected=i
+				first=clampi(i-anchor,0,maxi(0,rows.size()-PAGE))
+				break
 	update_nav(dt)
 
 
@@ -171,7 +233,7 @@ func _draw() -> void:
 	var bottom:=Vector2(top.x,shell.end.y-55.)
 	line(bottom-Vector2(0,40),bottom+Vector2(w,-40))
 	var x:=bottom.x
-	x+=hint_key(Vector2(x,bottom.y),"LB / RB","Q / E","Page")
+	x+=hint_key(Vector2(x,bottom.y),"LB / RB","Q / E","Tabs")
 	if want_input:
 		x+=hint_key(Vector2(x,bottom.y),"D-pad","W / S","Select")
 		x+=hint_key(Vector2(x,bottom.y),"A","Enter","Use")
@@ -187,34 +249,54 @@ func _draw() -> void:
 	elif message!="": draw_note()
 
 
+func _index_height() -> float:
+	return 53. if rows.size()>PAGE else 0.
+
+
+func _row_height() -> float:
+	return (right.size.y-_index_height()-95.)/PAGE
+
+
+func _list_index(r:Rect2) -> void:
+	var y:=r.position.y+21.
+	var width:=r.size.x
+	var buttons:=width-300.
+	var range_text:="%02d – %02d   /   %02d"%[first+1,mini(rows.size(),first+PAGE),rows.size()]
+	copy(Vector2(r.position.x,y),range_text,20,OKAY,SMALL)
+	var shortcut:="LT / RT" if inputs.pad else "Shift + ↑↓"
+	if buttons>328.:copy(Vector2(r.position.x+buttons-24.,y),shortcut,19,SUB,strong,1.)
+	action_button(Rect2(r.end.x-300.,y-21.,144.,43.),"Previous","prev",false,-1,first>0)
+	action_button(Rect2(r.end.x-144.,y-21.,144.,43.),"Next","next",false,-1,first+PAGE<rows.size())
+
+
+func _list_origin(r:Rect2) -> Vector2:
+	return r.position+Vector2.DOWN*_index_height()
+
+
 func _draw_rows(r: Rect2) -> void:
 	if rows.is_empty():
 		paragraph(r.position+Vector2(0,22),empty,23,r.size.x,SUB)
 		return
-	var row:=(r.size.y-95.)/PAGE
-	var width:=r.size.x-(33. if rows.size()>PAGE else 0.)
+	if rows.size()>PAGE:_list_index(r)
+	var row:=_row_height()
+	var origin:=_list_origin(r)
+	var width:=r.size.x-(54. if rows.size()>PAGE else 0.)
 	for i in range(first,mini(first+PAGE,rows.size())):
 		var row_i:=rows[i]
-		var box:=Rect2(r.position+Vector2.DOWN*(i-first)*row,Vector2(width,row-5.))
+		var box:=Rect2(origin+Vector2.DOWN*(i-first)*row,Vector2(width,row-5.))
 		var active:=i==selected
 		draw_rect(box,Color("203c4d") if active else Color("101e29"))
-		area(box,row_i.id,i)
+		# Include the inter-row gutter so clicks don't disappear between buttons.
+		area(box.grow_individual(0,2.5,0,2.5),row_i.id,i)
+		if hovered==row_i.id and _pointed==i:
+			draw_rect(box,Color(OKAY,.42),false,1.7)
 		var mid:=box.position+Vector2(22.,box.size.y*.5)
 		if active: line(box.position+Vector2(1,1),box.position+Vector2(1,box.size.y-1),COPPER,4.)
 		var gap:=measure(row_i.value,20,strong)+72.
 		clipped(mid,row_i.label,23,width-gap,PAPER if active else TEXT,strong)
 		copy(Vector2(box.end.x-20.,mid.y),row_i.value,20,row_i.tint,strong,1.)
 	if rows.size()>PAGE:
-		var top:=Vector2(r.end.x-12.,r.position.y+13.)
-		var h:=row*PAGE-31.
-		area(Rect2(top-Vector2(16,16),Vector2(32,h*.5+16)),"prev")
-		area(Rect2(top+Vector2(-16,h*.5),Vector2(32,h*.5+18)),"next")
-		chevron(top,Vector2.UP,8.,SUB,2.5)
-		chevron(top+Vector2.DOWN*h,Vector2.DOWN,8.,SUB,2.5)
-		var track:=h-51.
-		line(top+Vector2.DOWN*25,top+Vector2.DOWN*(h-26),NAVY,5.)
-		var pos:=top+Vector2.DOWN*(25.+track*first/rows.size())
-		line(pos,pos+Vector2.DOWN*(track*PAGE/rows.size()),COPPER,4.)
+		scrollbar(Rect2(r.end.x-46.,origin.y,46.,row*PAGE-5.),first,PAGE,rows.size())
 	if not message.is_empty():return
 	var text: String=rows[selected].note
 	if text=="": text=help
@@ -254,8 +336,9 @@ func options(r: Rect2, label: String) -> void:
 	copy(bx.get_center(),label,22,PAPER,strong,.5)
 	for to_left in [true,false]:
 		var id:="less" if to_left else "more"
-		var cx:=bx.position.x+26. if to_left else bx.end.x-26.
-		var hitbox:=Rect2(cx-23.,bx.position.y,46.,bx.size.y)
+		var cx:=bx.position.x+36. if to_left else bx.end.x-36.
+		var hitbox:=Rect2(cx-36.,bx.position.y,72.,bx.size.y)
+		draw_rect(hitbox,Color("2c4d5f") if hovered==id else Color("1c3647"))
 		area(hitbox,id)
 		chevron(Vector2(cx,bx.get_center().y),Vector2.LEFT if to_left else Vector2.RIGHT,8.,COPPER if hovered==id else TEXT,3.)
 

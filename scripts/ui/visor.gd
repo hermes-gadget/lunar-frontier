@@ -25,7 +25,9 @@ var subtitle := ""
 var speaker := ""
 var captions := true
 var caption_scale := 1.
-var guidance_enabled := true
+var guidance_enabled := false
+var order_enabled:=true
+const OBJECTIVES:=["Power Hearth","Supply the crew quarters","Open a freight route","Sustain auxiliary power","Launch a lunar tanker"]
 var pulses := true
 var color_ok := OKAY
 var color_warn := COPPER
@@ -67,7 +69,10 @@ func _draw() -> void:
 		aft.hide()
 		_scope()
 	elif not compact:
-		if guidance_enabled: _draw_mission()
+		if guidance_enabled or (order_enabled and not field.arrival.deployed()):
+			_draw_mission()
+		elif order_enabled or field.scanner.delay>0. or field.scanner.echo>0.:
+			_draw_contract()
 		if _inset():
 			_show_inset()
 		elif nav:
@@ -141,6 +146,84 @@ func _scope() -> void:
 	copy(Vector2(center.x,span.y-margin-10.),note,21,PAPER,strong,.5,true)
 
 
+func _draw_contract() -> void:
+	var sensor=field.scanner
+	var a:=Vector2(margin,margin+12.)
+	var show_task:bool=not field.creative and not field.orders.postflight and order_enabled
+	var active:bool=sensor.tracking() or sensor.delay>0.
+	var accent:Color=sensor.tone() if active else color_warn
+	var title:=order if order_enabled else "MATERIAL SCANNER"
+	var second:=""
+	var footer:="Hold "+controls.hint("survey")+"  Materials      "+controls.hint("log")+"  Orders"
+	if active:
+		title="SCANNING    /    "+sensor.label().to_upper() if sensor.delay>0. else sensor.label().to_upper()+"    /    "+sensor._site.to_upper()
+		if sensor.delay>0.:second="Listening for a return"
+		else:
+			var d:float=sensor.range_m()
+			second="Within deposit" if d<=sensor.Catalog.SEAM_RADIUS else "%03d°    /    %s"%[sensor.bearing(),distance_text(d)]
+			if d<=sensor.Catalog.SEAM_RADIUS:second+="    /    %.0f m to edge"%(sensor.Catalog.SEAM_RADIUS-d)
+		footer=controls.hint("survey")+"  Pulse      Hold "+controls.hint("survey")+"  Materials"
+	elif show_task:
+		var total:=0
+		var delivered:=0
+		for key:String in field.orders.stage().goods:
+			var need:int=field.orders.stage().goods[key]
+			total+=need
+			delivered+=need-field.orders.pending(key)
+		second="%s    %d/%d"%[OBJECTIVES[clampi(field.yard.phase-1,0,4)],delivered,total]
+	var w:=minf(span.x*.34,516.)
+	var h:=80. if second.is_empty() else 118.
+	var card:=Rect2(a-Vector2(18,25),Vector2(w+16.,h))
+	keep_clear.append(card.grow(7.))
+	draw_rect(card,DARK if contrast else Color(.005,.017,.027,.80))
+	line(card.position,card.position+Vector2.DOWN*card.size.y,accent,4.)
+	clipped(a,title,20,w-18.,accent,SMALL)
+	if second!="":clipped(a+Vector2(0,37),second,27,w-18.,PAPER,strong)
+	clipped(a+Vector2(0,h-42.),footer,21,w-18.,TEXT)
+	if sensor.delay>0.:
+		line(card.end-Vector2.RIGHT*card.size.x,card.end-Vector2.RIGHT*card.size.x*(sensor.delay/sensor.span_time),accent,3.)
+
+
+func _pulse_ring(t:float,tint:Color) -> void:
+	var cam:Camera3D=field.camera
+	var start:Vector3=field.scanner.origin()
+	var r:=1.2+64.*t*t
+	var last:=Vector2.ZERO
+	var alpha:=.78*(1.-smoothstep(.55,1.18,t))
+	for i in 97:
+		var here:=Vector2(start.x,start.z)+Vector2.UP.rotated(TAU*i/96.)*r
+		var p:Vector3=field.field.ground(here)+Vector3.UP*.27
+		if cam.to_local(p).z>=-.75:
+			last=Vector2.ZERO
+			continue
+		var screen:=cam.unproject_position(p)/units
+		if last!=Vector2.ZERO:
+			line(last,screen,Color(tint,alpha*.22),9.)
+			line(last,screen,Color(tint,alpha),2.5)
+		last=screen
+
+
+func _deposit(tint:Color) -> void:
+	var cam:Camera3D=field.camera
+	var rim:PackedVector3Array=field.scanner.perimeter()
+	var ray:=cam.global_basis.z
+	var view:=Rect2(Vector2.ZERO,span)
+	var previous:Vector2
+	var valid:=false
+	for i in range(rim.size()+1):
+		var at:=rim[i%rim.size()]
+		if ray.dot(at-cam.global_position)> -1.2:
+			valid=false
+			continue
+		var pixel:=cam.unproject_position(at)/units
+		if valid and (view.has_point(previous) or view.has_point(pixel)):
+			line(previous,pixel,Color(INK,.74),5.)
+			line(previous,pixel,Color(tint,.83),2.2)
+			if i%8==0:pip(pixel,6.,tint)
+		previous=pixel
+		valid=true
+
+
 func _draw_mission() -> void:
 	if guidance.is_empty(): return
 	var left := Vector2(margin,margin+13.)
@@ -184,12 +267,32 @@ func _navigation() -> void:
 			var ht := 7 if bearing%15==0 else 3
 			line(p+Vector2.UP*ht,p+Vector2.DOWN*ht,Color(INK,fade_alpha*.8),4.)
 			line(p+Vector2.UP*ht,p+Vector2.DOWN*ht,color,2.)
+	var scanner=field.scanner
+	if scanner.echo>0.:
+		var used:=[]
+		for result:Dictionary in scanner.hits:
+			if not result.pinged:continue
+			var delta:Vector3=result.point-scanner.origin()
+			var angle:=wrapf(rad_to_deg(atan2(delta.x,-delta.z))-yaw,-180.,180.)
+			var x:=radius*clampf(angle/40.,-1.,1.)
+			var y:=29.
+			for off:Vector2 in used:
+				if absf(x-off.x)<19.:y=maxf(y,off.y+16.)
+			used.append(Vector2(x,y))
+			var at:=tape+Vector2(x,y)
+			var colour:Color=scanner.tone()
+			pip(at,9.,INK,true)
+			if absf(angle)>40.:chevron(at,Vector2.RIGHT*signf(angle),6.,colour,2.7)
+			else:pip(at,6.,colour,true)
 	chevron(tape+Vector2.DOWN*26,Vector2.UP,5.,color_warn,3.)
 	if not status.is_empty(): copy(tape+Vector2.DOWN*59,status,18,PAPER,SMALL,.5,true)
 
 
 func _draw_markers() -> void:
 	var from: Vector3 = field.actor.position
+	var scanner=field.scanner
+	if scanner.age>0. and scanner.age<1.18 and pulses and not field.camp.cabin and scanner.hits.size()>0:
+		_pulse_ring(scanner.age,scanner.tone())
 	if field.chart.guided:
 		_rover_guide()
 		return
@@ -198,6 +301,26 @@ func _draw_markers() -> void:
 		if signal_at.is_finite() and from.distance_to(signal_at)>2.:
 			marker(signal_at,field.relics.label(field.relics.nearby)+"    "+distance_text(signal_at.distance_to(from)),color_ok,true)
 			return
+	var sensor=field.scanner
+	if sensor.tracking() and (sensor.echo>0. or field.chart.waypoint==sensor._site):
+		var d:float=sensor.range_m()
+		if d<127. and not field.camp.cabin:_deposit(sensor.tone())
+		if sensor.echo>0.:
+			var seen:Array[Vector2]=[]
+			for i in sensor.hits.size():
+				var contact:Dictionary=sensor.hits[i]
+				var pin:Vector3=contact.point+Vector3.UP*2.6
+				if not contact.pinged or field.camera.is_position_behind(pin):continue
+				var pixel:Vector2=field.camera.unproject_position(pin)/units
+				var crowd:=false
+				for other in seen:
+					if absf(pixel.x-other.x)<190. and absf(pixel.y-other.y)<72.:crowd=true
+				seen.append(pixel)
+				if i and not crowd:
+					marker(pin,distance_text(pin.distance_to(from)),sensor.tone(),false)
+		if d>3.:
+			marker(sensor.position_of_seam()+Vector3.UP*1.65,sensor.label()+"   "+distance_text(d),sensor.tone(),true)
+		return
 	if field.chart.waypoint!="":
 		var guide:Vector3=field.chart.point+Vector3.UP*1.7
 		if field.chart.road_rock and guide.distance_to(from)<38.:
@@ -206,7 +329,8 @@ func _draw_markers() -> void:
 		if distance>2.:
 			marker(guide,field.chart.waypoint+"    "+distance_text(distance),OKAY,true)
 		if not guidance.has("at") or guide.distance_to(guidance.at)<12.: return
-	if not guidance.has("at"): return
+	if not guidance_enabled and field.arrival.deployed():return
+	if field.chart.waypoint!="" or not guidance.has("at"): return
 	var target: Vector3 = guidance.at
 	var d := target.distance_to(from)
 	if d<2.0: return
@@ -322,6 +446,8 @@ func marker(at: Vector3, label: String, tint: Color, offscreen: bool) -> void:
 	pip(point,13,Color(INK,.94),true)
 	pip(point,10,tint)
 	draw_circle(point,2.8,tint,true,-1.,true)
+	var half:=measure(label,20,strong)*.5+12.
+	point.x=clampf(point.x,half,span.x-half)
 	copy(point+Vector2.DOWN*33,label,20,PAPER,strong,.5,true)
 
 
@@ -445,6 +571,7 @@ func _readouts() -> void:
 			draw_rect(Rect2(remote-Vector2(length,21.),Vector2(length+16.,42.)),SHADE)
 	elif field.frames>0 or field.arrival.deployed():
 		ctl["build"]="Build"
+		ctl["right" if controls.pad else "inventory"]="Inventory"
 	for item: String in ctl:
 		var label: String = ctl[item]
 		copy(remote,label,21,PAPER,strong,1.,true)

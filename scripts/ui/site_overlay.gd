@@ -305,11 +305,8 @@ func _overlay(dock:Dictionary) -> void:
 			else: nameplate+="    "+Line.STATUS.get(u.duty,"")
 		_label(world,nameplate,ink,key)
 	if scan>0.:
-		for item in Catalog.SEAMS:
-			var site: Vector3=yard.field.site(Catalog.SEAMS[item])
-			if field.actor.position.distance_to(site)>850.: continue
-			if yard.sandbox or Catalog.Book.RULES[item][1]<=yard.phase:
-				_label(site+Vector3.UP*3.,Catalog.noun(item),Catalog.CARGO[item].tone)
+		# A local equipment pulse never reveals the entire mineral map.
+		# The selected resource has its own delayed echoes on the visor.
 		for c: Dictionary in yard.caches.values():
 			_label(c.position+Vector3.UP*1.62,"Returned stock",OKAY)
 

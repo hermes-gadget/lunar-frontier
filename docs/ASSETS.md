@@ -217,3 +217,8 @@ The passenger display uses the live region chart and nearby obstacle bounds. For
 ### Power leads
 
 The [editable cable fittings](../art/cables/README.md) have their own Blender file, generator, export, port pivots and in-engine checks. The five pieces make up both the small connectors and the high-voltage saddles. The cable jacket follows the port swivel and the clearance-aware span. Rebuild with the commands in the linked asset sheet.
+
+
+### Portable cargo
+
+The [inventory sheet](../assets/identity/cargo.png) shows the same cases used on the freight line. Eighteen models share a 5 × 4 atlas. Rebuild with `blender -b --factory-startup --threads 2 --python-exit-code 1 -P art/cargo/inventory.py`. The [Blender generator](../art/cargo/inventory.py) imports the authored GLBs, fits their projected bounds into the cells and renders the cases with transparent backgrounds. The scanner wheel and terrain contour are drawn by the game from the selected material, camera and sampled elevations.

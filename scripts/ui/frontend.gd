@@ -110,6 +110,22 @@ func move_focus(direction: Vector2i) -> void:
 	_scroll()
 
 
+func scroll_list(step:int) -> void:
+	if not _confirm_type.is_empty() or _tabs.is_empty():return
+	if page in ["save","load"] and _entries.size()>_capacity:
+		pan_to(_top+step,selected-_top)
+	else:choose(clampi(selected+step,0,_tabs.size()-1))
+
+
+func pan_to(start:int,anchor:int) -> void:
+	_top=clampi(start,0,maxi(0,_entries.size()-_capacity))
+	choose(clampi(_top+anchor,0,_entries.size()-1))
+
+
+func page_button(direction:int) -> void:
+	pan_to(_top+direction*_capacity,selected-_top)
+
+
 func _scroll() -> void:
 	_top = clampi(_top,maxi(0,selected-_capacity+1),mini(selected,maxi(0,_entries.size()-_capacity)))
 
@@ -256,7 +272,7 @@ func _menu() -> void:
 		var hot := selected==i and _confirm_type.is_empty()
 		var mid := origin+Vector2(0,row*i)
 		var rect := Rect2(mid-Vector2(0,row*.46),Vector2(width,row*.92))
-		area(rect,id,i)
+		area(Rect2(mid-Vector2(0,row*.5),Vector2(width,row)),id,i)
 		if hot:
 			var p := rect.position
 			draw_colored_polygon(PackedVector2Array([p,Vector2(rect.end.x-19,p.y),
@@ -345,8 +361,8 @@ func _slots() -> void:
 		var slot := _entries[i]
 		var k: String = slot.key
 		var hot := i==(selected if _confirm_type.is_empty() else _before_dialog)
-		var box := Rect2(top+Vector2(0,(i-_top)*row_h),Vector2(r.size.x-16,row_h-6.))
-		area(box,k,i)
+		var box := Rect2(top+Vector2(0,(i-_top)*row_h),Vector2(r.size.x-(54. if _entries.size()>_capacity else 0.),row_h-6.))
+		area(box.grow_individual(0.,3.,0.,3.),k,i)
 		draw_rect(box,Color("233b49") if hot else NAVY)
 		if hot: line(box.position,box.position+Vector2(0,box.size.y),COPPER,4.)
 		var p := Vector2(box.position.x+24.,box.get_center().y)
@@ -360,8 +376,7 @@ func _slots() -> void:
 		else:
 			copy(p+Vector2(214,0),"Unreadable file" if slot.exists else "Empty",22,ERROR if slot.exists else FAINT)
 	if _entries.size()>_capacity:
-		var step := (r.size.y-210.)/_entries.size()
-		draw_rect(Rect2(Vector2(r.end.x-5,top.y+_top*step),Vector2(4,_capacity*step)),COPPER)
+		scrollbar(Rect2(r.end.x-46.,top.y,46.,row_h*_capacity-6.),_top,_capacity,_entries.size())
 	action_button(Rect2(r.position.x,r.end.y-60,187,60),"Back","back")
 	copy(r.end-Vector2(0,30),"Select a slot to save" if page=="save" else "Select a colony to resume",21,SUB,null,1.)
 

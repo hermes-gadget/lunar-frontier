@@ -1024,7 +1024,7 @@ func _process_readout(r: Rect2) -> void:
 			strip(p+Vector2(0,y),w,Catalog.noun(item),"%d  /  %d"%[n,rule.input[item]],OKAY if n>=rule.input[item] else WARN,21)
 			y+=33.
 	else:
-		strip(p+Vector2(0,y),w,"Seam",Catalog.SEAMS.get(unit.mineral,""))
+		strip(p+Vector2(0,y),w,"Seam",Catalog.outcrop_name(yard.field,unit.mineral,unit.position) if unit.mineral in Catalog.SEAMS else "")
 		y+=40.
 	y+=15.
 	copy(p+Vector2(0,y),"OUTPUT    /    STORED",18,SUB,SMALL)

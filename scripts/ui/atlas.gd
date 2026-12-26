@@ -243,6 +243,22 @@ func _reveal_focus() -> void:
 	elif selected>=_first+9: _first=selected-8
 
 
+func scroll_list(step:int) -> void:
+	if _list.is_empty():return
+	if _list.size()<=9:choose(clampi(selected+step,0,_list.size()-1))
+	else:pan_to(_first+step,selected-_first)
+
+
+func pan_to(start:int,anchor:int) -> void:
+	if _list.is_empty():return
+	_first=clampi(start,0,maxi(0,_list.size()-9))
+	choose(clampi(_first+anchor,0,_list.size()-1))
+
+
+func page_button(direction:int) -> void:
+	pan_to(_first+9*direction,selected-_first)
+
+
 func move_focus(step:Vector2i) -> void:
 	if step.y and not _list.is_empty(): choose(posmod(selected+step.y,_list.size()))
 	elif step.x: zoom_at(grid.get_center(),.68 if step.x>0 else 1.47)
@@ -422,14 +438,14 @@ func _draw() -> void:
 
 func _list_view() -> void:
 	var card_h:=(cards.size.y-234.)/9.
-	var arrow_width:=29. if _list.size()>9 else 0.
+	var arrow_width:=49. if _list.size()>9 else 0.
 	if _list.is_empty():
 		paragraph(cards.position+Vector2.DOWN*22.,"No installations to show on this layer. Power and freight lines appear here as the colony grows.",24,cards.size.x,SUB)
 	for i in range(_first,mini(_first+9,_list.size())):
 		var item:Dictionary=_list[i]
 		var box:=Rect2(cards.position+Vector2.DOWN*(i-_first)*card_h,Vector2(cards.size.x-arrow_width,card_h-4.))
 		var active:=i==selected and not _cursor_free
-		area(box,"place:"+str(i),i)
+		area(box.grow_individual(0,2.,0,2.),"place:"+str(i),i)
 		draw_rect(box,Color("243f4d") if active else Color(.035,.088,.125,.94))
 		if active: line(box.position,box.position+Vector2.DOWN*box.size.y,COPPER,3.)
 		var c:=Vector2(box.position.x+24.,box.get_center().y)
@@ -443,14 +459,7 @@ func _list_view() -> void:
 		clipped(c+Vector2.RIGHT*23.,item.name,22,box.size.x-measure(value,20,SMALL)-90.,col,strong)
 		copy(Vector2(box.end.x-17.,c.y),value,20,SUB,SMALL,1.)
 	if arrow_width:
-		for i in 2:
-			var b:=Rect2(cards.end.x-25.,cards.position.y+(card_h*9.-44.)*i,25.,44.)
-			area(b,"next" if i else "prev")
-			chevron(b.get_center(),Vector2.DOWN if i else Vector2.UP,7.,COPPER,2.)
-		var travel:=card_h*9.-100.
-		var start:=Vector2(cards.end.x-12.,cards.position.y+49.)
-		line(start,start+Vector2.DOWN*travel,NAVY,5.)
-		line(start+Vector2.DOWN*(travel*_first/_list.size()),start+Vector2.DOWN*(travel*(_first+9)/_list.size()),COPPER,4.)
+		scrollbar(Rect2(cards.end.x-44.,cards.position.y,44.,card_h*9.-4.),_first,9,_list.size())
 	var p:=Vector2(cards.position.x,cards.end.y-218.)
 	line(p,p+Vector2.RIGHT*cards.size.x,BORDER)
 	var at:=focus

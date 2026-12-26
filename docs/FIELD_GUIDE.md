@@ -41,6 +41,22 @@ Park within 12 m of the miner. Add a bank close to it. At the miner, select **Po
 
 Open Cargo at the miner, choose **Use Kestrel** and take the frozen feed. The 1,100 kg deck takes ten loads. Keep two for delivery at Hearth. Park near a battery or other grid connection at home. Select **Charge Kestrel** to draw up to 7.2 kW of available surplus. Essential loads and stationary storage get first claim. Driving off automatically reels in the cable.
 
+## Prospecting
+
+The visor starts with the order after both crates are unpacked. **Settings → Play → Field guidance** changes it to Step by step or Off. Open the field desk whenever you want the detailed brief. A marker you place yourself takes priority.
+
+Hold **G** or **RB**, aim the mouse or a stick, then release over a mineral. You can also release without aiming and choose a spoke with the D-pad, arrows or keys 1–5. Click, press Enter or press A to pulse. Tap G or RB to repeat. **X** in the selector sends the pulse and pins the closest return. Use the region map to clear a pin. A normal pulse leaves your destination intact. In construction the same survey button still controls automatic links.
+
+The first return is closest. Watch the compass for the other two bearings. Temporal spacing, pitch and controller feedback distinguish the returns. Turn toward a signal to read the distance. As you approach, watch the illuminated ground contour. Set a surface miner on clear ground inside the 26 m radius. Banks need a charge before they can run an isolated miner. Finding a deposit by radio leaves its visit and production objectives open.
+
+Each resource has one charted landmark and two outcrops. The outcrops let you choose between a nearby haul, sharing a power trunk with another mine, and refining at a remote camp. Some lie well away from the usual driving line. Survey the terrain before committing to a route. Technology still gates extraction.
+
+## Player inventory
+
+Press **I** or **D-pad right** outside construction. The pack holds 135 kg. The frame rack is separate. A cassette moved to the rover counts against its 1,100 kg deck limit. Stand within 8 m of parked Kestrel or within 10 m of a store. Cycle nearby holds with Q/E or the bumpers. In the cab, park before handling cargo.
+
+Select a stack with a click or the directional controls. Use the quantity buttons, minus and equals, or stick clicks to split it. F or Y switches between one and all. Enter or A moves that amount. Dragging a stack across uses the amount selected. Double-click or Shift-click moves as much as fits. Use X for the item's recipes. T or View sorts by weight or name. The transfer updates the physical stock immediately. Use the field desk for settlement totals and any relay operations.
+
 ## Survey tools
 
 Stand within 36 m of a powered relay and choose **Survey mast** from the tool wheel. While placing an installation, V or D-pad down also opens the elevated view. On foot with no construction tool, that same input toggles the visor.
@@ -60,7 +76,8 @@ The region map faces north. Compare terrain and current sunlight with the power 
 | Interact | E | X |
 | Focus view | Hold left mouse | Hold RT |
 | Lamp | F | Right stick click |
-| Survey pulse | G | RB |
+| Pulse or hold to pick a material | G | RB |
+| Player inventory outside construction | I | D-pad right |
 | Tool wheel | Q | LB |
 | Region map | M | D-pad up |
 | Build | B | Y |

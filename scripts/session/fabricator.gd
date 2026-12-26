@@ -157,7 +157,8 @@ func equip(kind: String, from := 0) -> void:
 		if kind=="digger":
 			for mineral: String in Catalog.SEAMS:
 				if not yard.sandbox and Catalog.Book.RULES[mineral][1]>yard.phase: continue
-				site_hints.append({"position":yard.field.site(Catalog.SEAMS[mineral]),"name":Catalog.noun(mineral)})
+				for seam in Catalog.deposits(yard.field,mineral):
+					site_hints.append({"position":seam,"name":Catalog.noun(mineral)})
 		elif kind=="launch":
 			site_hints.append({"position":yard.field.site(Yard.RangeSite.SITE),"name":"Departure Terrace"})
 		elif kind=="gallery":site_hints=Yard.RangeSite.hints(yard,yard.closest("launch",Vector3.ZERO))

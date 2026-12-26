@@ -23,6 +23,8 @@ The `art/` tree contains editable originals and generation tools. The engine con
 
 ## Current playable checkpoint
 
+After unloading you set the route. **Hold G or RB** to pick a material on the scanner wheel. Aim and release to pulse. Tap to repeat. Each material gives three mineable returns. **I or D-pad right** opens your inventory outside construction. In **Settings → Play → Field guidance** choose Order only, Step by step or Off.
+
 Choose **New expedition** and **Campaign**. Use E or the controller's X button to cycle the departure hatch. Walk down the ramp, turn right and follow the visor to the crane. Open both field crates. Sandbox starts with the hatch open, crates unloaded and the Kestrel available to drive.
 
 Use B or Y to browse the field kit. Choose a plate with Enter or A. Aim at the surface and place with the left mouse button or X. Cancel with the right mouse button or B. G surveys the surroundings. Once the relay has power, select Survey mast on the tool wheel or use V or D-pad down while building. Establish Hearth, two solar arrays, a battery, relay and depot. Reach Kiln Quarry to extract regolith. Link the mine to the habitat circuit with a power lead and feed a press with a sled conveyor. One frame pays for one span. You can dismantle misplaced equipment to recover its cost.

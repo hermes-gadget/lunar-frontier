@@ -108,6 +108,29 @@ const PORT_OFFSET := 2.50
 const RAIL_TIP := Vector3(PORT_OFFSET,RAIL_HEIGHT,0.)
 const SEAMS := {"ore":"Kiln Quarry","ice":"Cold Cut","basalt":"Switchback Pass","silica":"Glass Flats","ilmenite":"Far Spur"}
 const SEAM_RADIUS := 26.
+# Secondary outcrops sit on measured construction ground. No additional
+# map landmark is awarded merely for detecting an unvisited outcrop.
+const OUTCROPS:={
+	"ore":[Vector2(586,708),Vector2(-1248,1378)],
+	"ice":[Vector2(-759,-763),Vector2(356,-1286)],
+	"basalt":[Vector2(-1542,-252),Vector2(1080,963)],
+	"silica":[Vector2(1430,-1434),Vector2(-1806,1567)],
+	"ilmenite":[Vector2(-2310,1370),Vector2(2261,-1445)]
+}
+
+
+static func deposits(field:RefCounted,key:String) -> PackedVector3Array:
+	var points:=PackedVector3Array([field.site(SEAMS[key])])
+	for xz:Vector2 in OUTCROPS[key]:points.append(field.ground(xz))
+	return points
+
+
+static func outcrop_name(field:RefCounted,key:String,point:Vector3) -> String:
+	var positions:=deposits(field,key)
+	var best:=0
+	for i in range(1,positions.size()):
+		if point.distance_squared_to(positions[i])<point.distance_squared_to(positions[best]):best=i
+	return SEAMS[key] if best==0 else "%s   /   %02d"%[noun(key),best+1]
 
 
 static func _inventory() -> Dictionary:

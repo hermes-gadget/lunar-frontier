@@ -323,3 +323,10 @@
 * **Fixed.** A P06 waiting for excess generation gives the operator the station number and the full-rate override. Its temporary wait keeps the input and work already spent.
 
 * **Fixed.** While Sam was checking in, a tray on standby suggested turning on grow lights that were already on. Life support now explains check-in, room pressure, pantry space, missing ingredients and time to harvest. The simulation passed 68 life-support checks.
+
+
+### Field controls
+
+* **Fixed.** Pointer travel across rows could replace a selection on the way to a different control. The long lists now allow deliberate hover, direct clicks, page controls and scrollbar dragging. Wheel movement stops at the ends. In settings, focus the label or adjust the value directly.
+* **Changed after player feedback.** The visor lets players choose how much help to receive. After unloading it defaults to the current order. Prospecting works on foot and from the rover. Inventory has independent hold and quantity controls.
+* **Test correction.** At 1280 × 720 an input replay sent virtual coordinates as physical pixels. The prospecting and inventory tests now transform pointer positions through the viewport and exercise the clicked item by its identity.

@@ -77,6 +77,22 @@ func move_focus(direction: Vector2i) -> void:
 	else: _shift(rows[selected],direction.x)
 
 
+func scroll_list(step:int) -> void:
+	if not modal.is_empty() or rows.is_empty():return
+	if rows.size()<=capacity:choose(clampi(selected+step,0,rows.size()-1))
+	else:pan_to(first+step,selected-first)
+
+
+func pan_to(start:int,anchor:int) -> void:
+	if not modal.is_empty():return
+	first=clampi(start,0,maxi(0,rows.size()-capacity))
+	choose(clampi(first+anchor,0,rows.size()-1))
+
+
+func page_button(direction:int) -> void:
+	pan_to(first+direction*capacity,selected-first)
+
+
 func _scroll() -> void:
 	first = clampi(first,maxi(0,selected-capacity+1),mini(selected,maxi(0,rows.size()-capacity)))
 
@@ -188,6 +204,9 @@ func accept(id := "", point := Vector2.ZERO) -> void:
 		set_section(int(id.get_slice(":",1)))
 		effect()
 		return
+	# The label inspects a setting. Only the value, arrows, slider and
+	# individual binding buttons can edit it.
+	if id=="row":return
 	var k: String = rows[selected]
 	if section==5:
 		if id=="pad": bind_pad=true
@@ -313,10 +332,7 @@ func _draw() -> void:
 		var rect := Rect2(start+Vector2(0,height*(i-first)),Vector2(row_width,height-2.))
 		_row(rect,rows[i],i)
 	if rows.size()>capacity:
-		var scroll_track := Rect2(start.x+row_width+13.,start.y,3.,open_area)
-		draw_rect(scroll_track,Color(BORDER,.56))
-		var size_per := open_area/rows.size()
-		draw_rect(Rect2(scroll_track.position+Vector2(0,first*size_per),Vector2(3,capacity*size_per)),COPPER)
+		scrollbar(Rect2(start.x+row_width+4.,start.y,44.,open_area-2.),first,capacity,rows.size())
 	_detail(Rect2(start+Vector2(row_width+54,0),Vector2(width-row_width-54,open_area)))
 	line(Vector2(origin.x,foot-18),Vector2(box.end.x,foot-18),BORDER)
 	var down := Vector2(origin.x,foot+26)
@@ -344,14 +360,14 @@ func _row(r: Rect2, k: String, index: int) -> void:
 	var caption: String = Inputs.ACTIONS[k][0] if section==5 else Options.LABELS.get(k,k)
 	var base := Vector2(r.position.x+22,r.get_center().y)
 	copy(base,caption,23,tint,strong if active else typeface)
-	area(r,"row",index)
+	area(r.grow_individual(0.,1.,0.,1.),"row",index)
 	if section==5:
 		for col in 2:
 			var button := Rect2(r.end.x-448.+col*219.,r.position.y+7.,207.,r.size.y-14.)
 			if active and bind_pad==bool(col): draw_rect(button,COPPER,false,1.65)
 			var text := inputs.pad_name(k) if col==1 else inputs.key_name(k)
 			if col==1: text="Pad   "+text
-			area(button,"pad" if col==1 else "key",index)
+			area(button.grow_individual(3.,7.,3.,7.),"pad" if col==1 else "key",index)
 			copy(button.get_center(),text,21,PAPER if active else SUB,strong,.5)
 		return
 	var is_slider := k in Options.RANGES or k in Options.AUDIO_KEYS
@@ -367,17 +383,22 @@ func _row(r: Rect2, k: String, index: int) -> void:
 		if t>0: line(a,cap,COPPER if active else SUB,4.)
 		draw_circle(cap,6.,tint,true,-1.,true)
 		if enabled:
-			area(slider,"range",index)
+			area(Rect2(slider.position.x,r.position.y,width,r.size.y),"range",index)
 			_sizes[k]=slider
 		copy(Vector2(r.end.x-43,base.y),prefs.formatted(k),21,tint,strong,1.)
 	else:
 		var mid := Vector2(r.end.x-204,base.y)
 		copy(mid,prefs.formatted(k),22,COPPER if active and enabled else tint,strong,.5)
 		if enabled:
+			area(Rect2(mid-Vector2(130.,r.size.y*.5),Vector2(260.,r.size.y)),"cycle",index)
 			for side: float in [-1.,1.]:
 				var pos := mid+Vector2(side*167.,0)
-				chevron(pos,Vector2.RIGHT*side,7.25,tint if active else FAINT,2.4)
-				area(Rect2(pos-Vector2(32,24),Vector2(64,48)),"less" if side<0 else "more",index)
+				var id:="less" if side<0 else "more"
+				var click:=Rect2(Vector2(pos.x-37.,r.position.y),Vector2(74.,r.size.y))
+				var hot:=hovered==id and _pointed==index
+				if hot or active:draw_rect(click.grow(-5.),Color("305264") if hot else NAVY)
+				chevron(pos,Vector2.RIGHT*side,8.,COPPER if hot else (tint if active else SUB),2.4)
+				area(click,id,index)
 
 
 func _detail(r: Rect2) -> void:

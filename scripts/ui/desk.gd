@@ -200,6 +200,9 @@ func _order() -> void:
 						"Commission and manage a freight vehicle on a road you drove in Kestrel.")
 		entry("wait","Advance time","24×",OKAY,"Review upcoming demand or wait until the next production target.")
 		entry("build","Construction","Catalogue",TEXT)
+		entry("inventory","Player inventory","Open pack",OKAY)
+		entry("materials","Material scanner","Find a deposit",OKAY,
+			"Choose a resource to survey the terrain and mark a deposit.")
 	if yard.sandbox:
 		entry("infinite","Unlimited materials","On" if yard.unlimited else "Off",OKAY,
 			"Waive construction cost. All production and power requirements stay active.")
@@ -346,6 +349,8 @@ func activate(key:String) -> void:
 						break
 		"commissions": game.projects.open()
 		"crew": game.household.open()
+		"inventory": game.open_screen("inventory")
+		"materials": game.open_screen("materials")
 		"need": game.open_recipe(0,"",true)
 		"pin": game.open_recipe(0,orders.focused)
 		"how": game.open_recipe(0,Bill.source_for(arg))

@@ -99,7 +99,7 @@ func open_label(label:String) -> bool:
 	return not SITES.has(label) or game.creative or game.yard.phase>=SITES[label][3]
 
 
-func set_marker(label:String, pos:Vector3, id:=0) -> void:
+func set_marker(label:String, pos:Vector3, id:=0, announce:=true) -> void:
 	road_rock=null
 	waypoint=label
 	point=pos
@@ -108,7 +108,7 @@ func set_marker(label:String, pos:Vector3, id:=0) -> void:
 		var site:Dictionary=game.yard.units[id]
 		point=Catalog.receiving(site.kind,site.position,site.yaw)
 	_end_guidance()
-	game.report("Waypoint   /   "+label,"The visor will guide you there.")
+	if announce:game.report("Waypoint   /   "+label,"The visor will guide you there.")
 
 
 func clear() -> void:

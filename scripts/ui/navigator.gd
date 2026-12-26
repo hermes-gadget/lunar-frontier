@@ -17,6 +17,17 @@ var message_t := 0.
 var _held := Vector2i.ZERO
 var _repeat_at := 0.
 var _last_mouse := Vector2(-100,-100)
+# A list with contextual actions can preview on a deliberate hover. Moving
+# across other rows on the way to a button must leave its target intact.
+var preview_delay:=0.
+var _pointed:=-1
+var _preview_at:=-1.
+var _rail:=Rect2()
+var _thumb:=Rect2()
+var _grab:=-1.
+var _range:=0
+var _row_anchor:=0
+var _wheel_remainder:=0.
 
 
 func attach(controls: Inputs, mixer: Audio) -> void:
@@ -32,6 +43,16 @@ func attach(controls: Inputs, mixer: Audio) -> void:
 func reset_navigation() -> void:
 	# Releases in a child page or pause screen never reach the old page.
 	_held = Vector2i.ZERO
+	_clear_pointer()
+	_grab=-1.
+	_wheel_remainder=0.
+
+
+func _clear_pointer() -> void:
+	hovered=""
+	_pointed=-1
+	_preview_at=-1.
+	_last_mouse=Vector2(-100,-100)
 
 
 func close_shortcut(event: InputEvent, op: String, reserved: Array = []) -> bool:
@@ -63,6 +84,11 @@ func _process(dt: float) -> void:
 func update_nav(dt: float) -> void:
 	clock += dt
 	page_time += dt
+	if _preview_at>=0. and clock>=_preview_at:
+		_preview_at=-1.
+		var item:=hit(pointer)
+		if item.get("id","")==hovered and item.get("i",-1)==_pointed:
+			choose(_pointed)
 	if message_t>0.:
 		message_t -= dt
 		if message_t<=0.: message = ""
@@ -75,8 +101,7 @@ func update_nav(dt: float) -> void:
 func clear_page(at := 0) -> void:
 	page_time = 0.
 	selected = at
-	hovered = ""
-	_held = Vector2i.ZERO
+	reset_navigation()
 	areas.clear()
 	queue_redraw()
 
@@ -148,8 +173,71 @@ func _controller_axis(axis: JoyAxis, value: float) -> void:
 		move_focus(direction)
 
 
+func scroll_list(step:int) -> void:
+	# A wheel never wraps from the first item to the last. Subclasses
+	# with a viewport pan their list and keep the same row under the mouse.
+	move_focus(Vector2i.DOWN*signi(step))
+
+
+func pan_to(_first:int,_anchor:int) -> void:
+	pass
+
+
+func page_button(direction:int) -> void:
+	scroll_list(direction)
+
+
+func scrollbar(box:Rect2,top:int,capacity:int,total:int) -> void:
+	# All dimensions are in this canvas's units, including pointer hits.
+	var extent:=box.size.x
+	var centre:=box.get_center().x
+	_rail=box.grow_individual(0,-extent,0,-extent)
+	_range=maxi(0,total-capacity)
+	var h:=maxf(36.,_rail.size.y*capacity/total)
+	var y:=_rail.position.y+(_rail.size.y-h)*top/maxi(_range,1)
+	_thumb=Rect2(box.position.x,y,extent,h)
+	if _grab<0.:_row_anchor=selected-top
+	draw_rect(Rect2(centre-3.,_rail.position.y,6.,_rail.size.y),NAVY)
+	area(_rail,"scroll-track")
+	area(_thumb,"scroll-thumb")
+	var active:=hovered=="scroll-thumb" or _grab>=0.
+	draw_rect(Rect2(centre-7.,y,14.,h),PAPER if active else COPPER)
+	for i in 2:
+		var slot:=Rect2(box.position+Vector2.DOWN*(box.size.y-extent)*i,Vector2.ONE*extent)
+		var id:="scroll-prev" if i==0 else "scroll-next"
+		area(slot,id)
+		draw_rect(slot,Color("285063") if hovered==id else NAVY)
+		chevron(slot.get_center(),Vector2.UP if i==0 else Vector2.DOWN,8.,PAPER,2.5)
+
+
+func _drag_list(at:Vector2) -> void:
+	var t:=(at.y-_rail.position.y-_grab)/maxf(1.,_rail.size.y-_thumb.size.y)
+	pan_to(roundi(clampf(t,0.,1.)*_range),_row_anchor)
+
+
+func _pointer_action(item:Dictionary) -> void:
+	match item.id:
+		"scroll-prev":scroll_list(-1)
+		"scroll-next":scroll_list(1)
+		"scroll-thumb":_grab=pointer.y-_thumb.position.y
+		"scroll-track":
+			_grab=_thumb.size.y*.5
+			_drag_list(pointer)
+		_:
+			if item.i>=0:choose(item.i)
+			accept(item.id,pointer)
+
+
 func feed(event: InputEvent) -> void:
 	if not visible or not is_visible_in_tree(): return
+	if _grab>=0.:
+		if event is InputEventMouseMotion:
+			pointer=event.position/units
+			_drag_list(pointer)
+			return
+		if event is InputEventMouseButton:
+			if not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:_grab=-1.
+			return
 	if intercept(event): return
 	if event is InputEventMouseMotion:
 		if _last_mouse.distance_to(event.position)<.6: return
@@ -157,25 +245,38 @@ func feed(event: InputEvent) -> void:
 		pointer = event.position/units
 		var item := hit(pointer)
 		hovered = item.get("id","")
-		if item.get("i",-1)>=0: choose(item.i)
+		_pointed=item.get("i",-1)
+		_preview_at=-1.
+		if _pointed>=0 and _pointed!=selected:
+			_held=Vector2i.ZERO
+			if preview_delay>0.:_preview_at=clock+preview_delay
+			else:choose(_pointed)
 		return
 	if event is InputEventMouseButton:
 		if not event.pressed: return
+		_held=Vector2i.ZERO
+		_preview_at=-1.
 		pointer=event.position/units
 		if event.button_index==MOUSE_BUTTON_RIGHT: back()
-		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN: move_focus(Vector2i.DOWN)
-		elif event.button_index==MOUSE_BUTTON_WHEEL_UP: move_focus(Vector2i.UP)
+		elif event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+			var direction:=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+			if _wheel_remainder*direction<0.:_wheel_remainder=0.
+			_wheel_remainder+=direction*(event.factor if event.factor>0. else 1.)
+			var step:=int(_wheel_remainder)
+			if step:
+				_wheel_remainder-=step
+				scroll_list(step)
+				_clear_pointer()
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			var item := hit(pointer)
-			if not item.is_empty():
-				if item.i>=0: selected = item.i
-				accept(item.id,pointer)
+			if not item.is_empty():_pointer_action(item)
 		return
 	if event is InputEventJoypadMotion:
+		if absf(event.axis_value)>.55 and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:_clear_pointer()
 		_controller_axis(event.axis,event.axis_value)
 		return
 	if not event.is_pressed(): return
-	hovered = ""
+	_clear_pointer()
 	if event is InputEventJoypadButton:
 		match event.button_index:
 			JOY_BUTTON_DPAD_UP: move_focus(Vector2i.UP)

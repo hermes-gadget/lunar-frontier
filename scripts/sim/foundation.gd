@@ -95,8 +95,8 @@ func blocker(center: Vector3, yaw: float, size: Vector2, others: Array, clearanc
 
 func veins(point: Vector3) -> String:
 	for mineral: String in Catalog.SEAMS:
-		var site := field.site(Catalog.SEAMS[mineral])
-		if xz(point-site).length()<=Catalog.SEAM_RADIUS: return mineral
+		for site in Catalog.deposits(field,mineral):
+			if xz(point-site).length()<=Catalog.SEAM_RADIUS:return mineral
 	return ""
 
 

@@ -30,6 +30,8 @@ const WorkshopPanel:=preload("res://scripts/ui/production_orders.gd")
 const Clock := preload("res://scripts/session/shift.gd")
 const Radio := preload("res://scripts/sim/radio.gd")
 const Survey := preload("res://scripts/session/cartography.gd")
+const Inventory:=preload("res://scripts/ui/inventory.gd")
+const Scanner:=preload("res://scripts/ui/material_scanner.gd")
 const Atlas := preload("res://scripts/ui/atlas.gd")
 const Wheel := preload("res://scripts/ui/wheel.gd")
 const Services:=preload("res://scripts/session/utilities.gd")
@@ -82,6 +84,8 @@ var chart:=Survey.new()
 var relics:=preload("res://scripts/session/survey_sites.gd").new()
 var atlas:=Atlas.new()
 var wheel:=Wheel.new()
+var scanner:=Scanner.new()
+var inventory:=Inventory.new()
 var panel: Control
 var target:=0
 var colleague:Routines.Watch
@@ -110,6 +114,7 @@ var free_look := true
 var _jump := false
 var _operate := false
 var _scan := false
+var _scan_time:=-1.
 var _lens := 0.
 var scope_ready:=false
 var scope_view:=0.
@@ -219,7 +224,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	build_book.setup(self)
 	build_book.closed.connect(close_panel)
 	build_book.chosen.connect(equip)
-	for page in [terminal,desk,processes,workshop,atlas,wheel,household,dispatch,projects]:
+	for page in [terminal,desk,processes,workshop,atlas,wheel,scanner,inventory,household,dispatch,projects]:
 		layer.add_child(page)
 		page.setup(self)
 	ready_to_play = true
@@ -244,6 +249,7 @@ func show_panel(which: Control) -> void:
 	_jump=false
 	_operate=false
 	_scan=false
+	_scan_time=-1.
 	inputs.clear()
 	pointer_requested.emit(true)
 
@@ -277,6 +283,12 @@ func open_screen(key: String) -> bool:
 	match key:
 		"map":
 			atlas.open()
+			return true
+		"inventory":
+			inventory.open()
+			return true
+		"materials":
+			scanner.open()
 			return true
 		"wheel":
 			wheel.open()
@@ -444,7 +456,10 @@ func input(event: InputEvent) -> void:
 	if inputs.pressed(event,"use"):
 		_operate = true
 	elif inputs.pressed(event,"survey"):
-		_scan = true
+		_scan_time=0.
+	elif inputs.released(event,"survey") and _scan_time>=0.:
+		_scan=true
+		_scan_time=-1.
 	elif inputs.pressed(event,"light"):
 		if pilot.driving: pilot.toggle_lights()
 		else: lamp.visible = not lamp.visible
@@ -464,6 +479,8 @@ func input(event: InputEvent) -> void:
 		else:
 			visor.compact = not visor.compact
 	elif inputs.pressed(event,"map"): screen_requested.emit("map")
+	elif inputs.pressed(event,"inventory") or (event is InputEventJoypadButton and inputs.pressed(event,"right") and not fabricator.operating()):
+		screen_requested.emit("inventory")
 	elif inputs.pressed(event,"log"): screen_requested.emit("log")
 	elif inputs.pressed(event,"build"): screen_requested.emit("build")
 	elif inputs.pressed(event,"wheel"): screen_requested.emit("wheel")
@@ -486,8 +503,14 @@ func _physics_process(dt: float) -> void:
 		return
 	if free_look and _operate:
 		interact()
-	if free_look and _scan:
-		survey()
+	if free_look and _scan_time>=0.:
+		_scan_time+=dt
+		if _scan_time>=Scanner.HOLD:
+			if not fabricator.operating():scanner.open(true)
+			else:_scan=true
+			_scan_time=-1.
+	if free_look and _scan:survey()
+	scanner.tick(dt)
 	_operate = false
 	_scan = false
 	if not pilot.driving:
@@ -688,6 +711,9 @@ func survey() -> void:
 	inputs.rumble(.23,.08,.13)
 	audio.one("scan","Interface")
 	if relics.survey():return
+	if arrival.deployed() or scanner.resource_id!="":
+		scanner.sound_out(false,false)
+		return
 	var closest := ""
 	var d := INF
 	for label: String in field.SITES:
@@ -756,7 +782,7 @@ func snapshot() -> Dictionary:
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
 		"imprints":tracks.maps.snapshot(),
-		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),
+		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),"material":scanner.resource_id,
 		"watch":crew.snapshot(),"channel":channel.snapshot(),"pantry":provisions.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
@@ -778,6 +804,7 @@ func restore(data: Dictionary) -> void:
 	lamp.visible = body.lamp
 	pilot.restore(data.pilot)
 	chart.restore(data.get("map",{}))
+	scanner.restore(data.get("material",""))
 	if data.has("yard"):
 		yard.restore(data.yard)
 		if data.has("orders"):
