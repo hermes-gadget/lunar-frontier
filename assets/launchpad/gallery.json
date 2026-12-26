@@ -1,0 +1,1289 @@
+{
+  "model": "gallery",
+  "glb": "assets/launchpad/gallery.glb",
+  "source": "art/launchpad/gallery.blend",
+  "generator": "art/launchpad/site_build.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original lunar launch facilities, stroke signage and seeded PBR material maps.",
+  "godot_aabb": [
+    [
+      -6.4865,
+      -0.126794,
+      -7.019504
+    ],
+    [
+      6.4865,
+      4.3195,
+      5.463926
+    ]
+  ],
+  "godot_markers": [
+    "StepIn",
+    "StepOut",
+    "OuterEntry",
+    "LockCentre",
+    "InnerEntry",
+    "GallerySpawn",
+    "ScopeStand",
+    "ScopeEye",
+    "ScopeAim",
+    "OperatorPanel",
+    "PowerPort",
+    "StatusLamp",
+    "CabinLightL",
+    "CabinLightR",
+    "GalleryOuterInside",
+    "GalleryInnerOutside",
+    "LockLight",
+    "GalleryOuterOutside",
+    "CutoffPanel",
+    "CutoffStand",
+    "GalleryInnerInside",
+    "Instrument-1",
+    "Instrument1",
+    "OpticalAxis",
+    "SeatSight",
+    "EyeSight",
+    "WorkSight",
+    "ApproachSight",
+    "SeatRelay",
+    "EyeRelay",
+    "WorkRelay",
+    "ApproachRelay"
+  ],
+  "motion": {
+    "GalleryOuterLeft": "Move by -0.974 m on X after equalisation. Pair both leaves.",
+    "GalleryOuterRight": "Move by 0.974 m on X after equalisation. Pair both leaves.",
+    "GalleryInnerLeft": "Move by -0.974 m on X after equalisation. Pair both leaves.",
+    "GalleryInnerRight": "Move by 0.974 m on X after equalisation. Pair both leaves.",
+    "CutoffButton": "Move the red button inward 33 mm along -Z after lifting the guard.",
+    "CutoffGuard": "Raise the hinged red cage toward the operator before the button can travel."
+  },
+  "mesh": {
+    "bytes": 17121976,
+    "triangles": 213051,
+    "vertices": 206794,
+    "nodes": {
+      "GalleryDeck": [
+        0,
+        0,
+        0
+      ],
+      "GalleryWall": [
+        0,
+        0,
+        0
+      ],
+      "GalleryGlass": [
+        0,
+        0,
+        0
+      ],
+      "GalleryBerm": [
+        0,
+        0,
+        0
+      ],
+      "GalleryRoof": [
+        0,
+        0,
+        0
+      ],
+      "GalleryLight": [
+        0,
+        0,
+        0
+      ],
+      "GalleryApproach": [
+        0,
+        0,
+        0
+      ],
+      "GalleryLock": [
+        0,
+        0,
+        0
+      ],
+      "GalleryGuide": [
+        0,
+        0,
+        0
+      ],
+      "GalleryStatus": [
+        0,
+        0,
+        0
+      ],
+      "GalleryOuterLeft": [
+        -0.463,
+        1.7945,
+        -3.6
+      ],
+      "GalleryOuterRight": [
+        0.463,
+        1.7945,
+        -3.6
+      ],
+      "GalleryThreshold": [
+        0,
+        0,
+        0
+      ],
+      "GalleryOuterSignal": [
+        0,
+        0,
+        0
+      ],
+      "GalleryInnerLeft": [
+        -0.463,
+        1.7945,
+        -0.84
+      ],
+      "GalleryInnerRight": [
+        0.463,
+        1.7945,
+        -0.84
+      ],
+      "CutoffCabinet": [
+        0,
+        0,
+        0
+      ],
+      "CutoffLight": [
+        0,
+        0,
+        0
+      ],
+      "CutoffButton": [
+        -1.631,
+        1.968,
+        -0.305
+      ],
+      "CutoffGuard": [
+        -1.631,
+        2.189,
+        -0.34
+      ],
+      "GalleryInnerSignal": [
+        0,
+        0,
+        0
+      ],
+      "GalleryDesk": [
+        0,
+        0,
+        0
+      ],
+      "RangeStand": [
+        0,
+        0,
+        0
+      ],
+      "GalleryOptic": [
+        0,
+        0,
+        0
+      ],
+      "RangeSeats": [
+        0,
+        0,
+        0
+      ],
+      "RangeFlight": [
+        0,
+        0,
+        0
+      ],
+      "RangeStores": [
+        0,
+        0,
+        0
+      ],
+      "RangeNotes": [
+        0,
+        0,
+        0
+      ],
+      "RangeHeadset": [
+        0,
+        0,
+        0
+      ],
+      "RangePrint": [
+        0,
+        0,
+        0
+      ],
+      "StepIn": [
+        0,
+        0,
+        -6.96
+      ],
+      "StepOut": [
+        0,
+        0.64,
+        -3.96
+      ],
+      "OuterEntry": [
+        0,
+        0.64,
+        -3.6
+      ],
+      "LockCentre": [
+        0,
+        0.64,
+        -2.22
+      ],
+      "InnerEntry": [
+        0,
+        0.64,
+        -0.84
+      ],
+      "GallerySpawn": [
+        0,
+        0.64,
+        0.125
+      ],
+      "ScopeStand": [
+        0,
+        0.64,
+        2.793
+      ],
+      "ScopeEye": [
+        0,
+        2.292,
+        3.177
+      ],
+      "ScopeAim": [
+        0,
+        2.503,
+        13.177
+      ],
+      "OperatorPanel": [
+        0,
+        1.661,
+        3.588
+      ],
+      "PowerPort": [
+        -1.933,
+        0.785,
+        -3.94
+      ],
+      "StatusLamp": [
+        1.928,
+        3.953,
+        -3.354
+      ],
+      "CabinLightL": [
+        -2.123,
+        3.226,
+        1.407
+      ],
+      "CabinLightR": [
+        2.123,
+        3.226,
+        1.407
+      ],
+      "GalleryOuterInside": [
+        1.082,
+        1.841,
+        -2.506
+      ],
+      "GalleryInnerOutside": [
+        1.082,
+        1.841,
+        -1.934
+      ],
+      "LockLight": [
+        0,
+        2.939,
+        -2.22
+      ],
+      "GalleryOuterOutside": [
+        -1.631,
+        1.933,
+        -4.059
+      ],
+      "CutoffPanel": [
+        -1.631,
+        1.968,
+        -0.281
+      ],
+      "CutoffStand": [
+        -1.631,
+        0.64,
+        0.547
+      ],
+      "GalleryInnerInside": [
+        1.631,
+        1.933,
+        -0.381
+      ],
+      "Instrument-1": [
+        -1.241,
+        2.09,
+        3.641
+      ],
+      "Instrument1": [
+        1.241,
+        2.09,
+        3.641
+      ],
+      "OpticalAxis": [
+        0,
+        2.305,
+        3.806
+      ],
+      "SeatSight": [
+        -2.735,
+        1.106,
+        3.027
+      ],
+      "EyeSight": [
+        -2.735,
+        1.91,
+        3.027
+      ],
+      "WorkSight": [
+        -2.735,
+        1.56,
+        3.528
+      ],
+      "ApproachSight": [
+        -1.766,
+        0.64,
+        2.838
+      ],
+      "SeatRelay": [
+        2.735,
+        1.106,
+        3.027
+      ],
+      "EyeRelay": [
+        2.735,
+        1.91,
+        3.027
+      ],
+      "WorkRelay": [
+        2.735,
+        1.56,
+        3.528
+      ],
+      "ApproachRelay": [
+        1.766,
+        0.64,
+        2.838
+      ]
+    },
+    "surfaces": 301,
+    "materials": 44,
+    "normal_mapped_materials": 26,
+    "embedded_1024_png": [
+      "LFI_Machine_N",
+      "LFI_Machine_ORM",
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Basalt_N",
+      "LFI_Basalt_ORM"
+    ]
+  },
+  "axes": {
+    "GalleryOuterLeft": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        -0.974,
+        0.0
+      ]
+    },
+    "GalleryOuterRight": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        0.0,
+        0.974
+      ]
+    },
+    "GalleryInnerLeft": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        -0.974,
+        0.0
+      ]
+    },
+    "GalleryInnerRight": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        0.0,
+        0.974
+      ]
+    },
+    "CutoffButton": {
+      "kind": "translate",
+      "axis": "Z",
+      "range": [
+        -0.033,
+        0.0
+      ]
+    },
+    "CutoffGuard": {
+      "kind": "rotate",
+      "axis": "X",
+      "range": [
+        -1.72,
+        0.0
+      ]
+    }
+  },
+  "operating_states": {
+    "GalleryLight": "Warm cabin light strips. Pair with CabinLightL and CabinLightR.",
+    "GalleryGuide": "Warm lock light strips. Pair with LockLight.",
+    "GalleryStatus": "Operating bars and caged beacon. Bind per instance for idle, active or fault.",
+    "GalleryOuterSignal": "Open indication for the equalised side of the pressure lock.",
+    "CutoffLight": "Red side lamps for the active hold or cut-off circuit.",
+    "GalleryInnerSignal": "Open indication for the equalised side of the pressure lock.",
+    "GalleryOptic": "Physical scope rim, visible in normal view. Optional in optical tracking view."
+  },
+  "godot_collision_boxes": [
+    {
+      "name": "GalleryFloor",
+      "centre": [
+        0.0,
+        0.3199999928474426,
+        1.899999976158142
+      ],
+      "size": [
+        9.639,
+        0.64,
+        5.812
+      ]
+    },
+    {
+      "name": "RearWall-1",
+      "centre": [
+        -3.401,
+        2.029,
+        -0.84
+      ],
+      "size": [
+        2.517,
+        3.285,
+        0.508
+      ]
+    },
+    {
+      "name": "RearWall1",
+      "centre": [
+        3.401,
+        2.029,
+        -0.84
+      ],
+      "size": [
+        2.517,
+        3.285,
+        0.508
+      ]
+    },
+    {
+      "name": "Glazing",
+      "centre": [
+        0,
+        2.471,
+        4.64
+      ],
+      "size": [
+        9.291,
+        2.046,
+        0.203
+      ]
+    },
+    {
+      "name": "WindowSill",
+      "centre": [
+        0,
+        1.064,
+        4.64
+      ],
+      "size": [
+        9.32,
+        0.842,
+        0.498
+      ]
+    },
+    {
+      "name": "WindowLintel",
+      "centre": [
+        0,
+        3.568,
+        4.64
+      ],
+      "size": [
+        9.458,
+        0.294,
+        0.519
+      ]
+    },
+    {
+      "name": "CrewWall-1",
+      "centre": [
+        -4.625,
+        2.0980000495910645,
+        1.899999976158142
+      ],
+      "size": [
+        0.521,
+        3.128,
+        5.68
+      ]
+    },
+    {
+      "name": "CrewWall1",
+      "centre": [
+        4.625,
+        2.0980000495910645,
+        1.899999976158142
+      ],
+      "size": [
+        0.521,
+        3.128,
+        5.68
+      ]
+    },
+    {
+      "name": "FillBase-1",
+      "centre": [
+        -5.572000026702881,
+        0.722000002861023,
+        1.899999976158142
+      ],
+      "size": [
+        1.697,
+        1.413,
+        5.845
+      ]
+    },
+    {
+      "name": "FillShoulder-1",
+      "centre": [
+        -5.334000110626221,
+        2.117000102996826,
+        1.899999976158142
+      ],
+      "size": [
+        1.21,
+        1.469,
+        5.884
+      ]
+    },
+    {
+      "name": "FillBase1",
+      "centre": [
+        5.572000026702881,
+        0.722000002861023,
+        1.899999976158142
+      ],
+      "size": [
+        1.697,
+        1.413,
+        5.845
+      ]
+    },
+    {
+      "name": "FillShoulder1",
+      "centre": [
+        5.334000110626221,
+        2.117000102996826,
+        1.899999976158142
+      ],
+      "size": [
+        1.21,
+        1.469,
+        5.884
+      ]
+    },
+    {
+      "name": "Roof",
+      "centre": [
+        0.0,
+        3.9059998989105225,
+        1.899999976158142
+      ],
+      "size": [
+        10.435,
+        0.776,
+        6.538
+      ]
+    },
+    {
+      "name": "FrontHood",
+      "centre": [
+        0,
+        3.869,
+        5.096
+      ],
+      "size": [
+        10.17,
+        0.427,
+        0.484
+      ]
+    },
+    {
+      "name": "GalleryRamp",
+      "centre": [
+        0.0,
+        0.2652323842048645,
+        -5.4483160972595215
+      ],
+      "size": [
+        1.894,
+        0.112,
+        3.0675071295194463
+      ],
+      "rotation_degrees": [
+        -12.042575,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "GalleryRampRail-1",
+      "centre": [
+        0.9139999747276306,
+        0.8327358961105347,
+        -5.462503910064697
+      ],
+      "size": [
+        0.099,
+        1.046,
+        3.0675071295194463
+      ],
+      "rotation_degrees": [
+        -12.042575,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "GalleryRampRail1",
+      "centre": [
+        -0.9139999747276306,
+        0.8327358961105347,
+        -5.462503910064697
+      ],
+      "size": [
+        0.099,
+        1.046,
+        3.0675071295194463
+      ],
+      "rotation_degrees": [
+        -12.042575,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "LockFloor",
+      "centre": [
+        0,
+        0.32,
+        -2.355
+      ],
+      "size": [
+        4.308,
+        0.64,
+        3.21
+      ]
+    },
+    {
+      "name": "LockSide-1",
+      "centre": [
+        -1.715999960899353,
+        1.88100004196167,
+        -2.2200000286102295
+      ],
+      "size": [
+        0.921,
+        2.764,
+        2.231
+      ]
+    },
+    {
+      "name": "LockControls-1",
+      "centre": [
+        -1.192,
+        1.923,
+        -2.22
+      ],
+      "size": [
+        0.25,
+        0.978,
+        2.196
+      ]
+    },
+    {
+      "name": "LockSide1",
+      "centre": [
+        1.715999960899353,
+        1.88100004196167,
+        -2.2200000286102295
+      ],
+      "size": [
+        0.921,
+        2.764,
+        2.231
+      ]
+    },
+    {
+      "name": "LockControls1",
+      "centre": [
+        1.192,
+        1.923,
+        -2.22
+      ],
+      "size": [
+        0.25,
+        0.978,
+        2.196
+      ]
+    },
+    {
+      "name": "LockRoof",
+      "centre": [
+        0,
+        3.389,
+        -2.22
+      ],
+      "size": [
+        4.284,
+        0.549,
+        2.377
+      ]
+    },
+    {
+      "name": "GalleryOuterLeft",
+      "centre": [
+        -0.463,
+        1.7945000000000002,
+        -3.6
+      ],
+      "size": [
+        0.926,
+        2.316,
+        0.189
+      ],
+      "driver": "GalleryOuterLeft"
+    },
+    {
+      "name": "GalleryOuterRight",
+      "centre": [
+        0.463,
+        1.7945000000000002,
+        -3.6
+      ],
+      "size": [
+        0.926,
+        2.316,
+        0.189
+      ],
+      "driver": "GalleryOuterRight"
+    },
+    {
+      "name": "GalleryOuterPanel",
+      "centre": [
+        -1.63100004196167,
+        1.9580000638961792,
+        -3.943999767303467
+      ],
+      "size": [
+        0.434,
+        0.687,
+        0.233
+      ]
+    },
+    {
+      "name": "GalleryOuterFrame-1",
+      "centre": [
+        -1.531,
+        1.942,
+        -3.6
+      ],
+      "size": [
+        1.25,
+        3.231,
+        0.528
+      ]
+    },
+    {
+      "name": "GalleryOuterFrame1",
+      "centre": [
+        1.531,
+        1.942,
+        -3.6
+      ],
+      "size": [
+        1.25,
+        3.231,
+        0.528
+      ]
+    },
+    {
+      "name": "GalleryOuterHeader",
+      "centre": [
+        0,
+        3.251,
+        -3.6
+      ],
+      "size": [
+        2.139,
+        0.6,
+        0.528
+      ]
+    },
+    {
+      "name": "GalleryInnerLeft",
+      "centre": [
+        -0.463,
+        1.7945000000000002,
+        -0.84
+      ],
+      "size": [
+        0.926,
+        2.316,
+        0.189
+      ],
+      "driver": "GalleryInnerLeft"
+    },
+    {
+      "name": "GalleryInnerRight",
+      "centre": [
+        0.463,
+        1.7945000000000002,
+        -0.84
+      ],
+      "size": [
+        0.926,
+        2.316,
+        0.189
+      ],
+      "driver": "GalleryInnerRight"
+    },
+    {
+      "name": "CutoffBox",
+      "centre": [
+        -1.63100004196167,
+        1.9819999933242798,
+        -0.24199998378753662
+      ],
+      "size": [
+        0.548,
+        0.953,
+        0.68
+      ]
+    },
+    {
+      "name": "GalleryInnerPanel",
+      "centre": [
+        1.63100004196167,
+        1.9580000638961792,
+        -0.4959999918937683
+      ],
+      "size": [
+        0.434,
+        0.687,
+        0.233
+      ]
+    },
+    {
+      "name": "GalleryInnerFrame-1",
+      "centre": [
+        -1.531,
+        1.942,
+        -0.84
+      ],
+      "size": [
+        1.25,
+        3.231,
+        0.528
+      ]
+    },
+    {
+      "name": "GalleryInnerFrame1",
+      "centre": [
+        1.531,
+        1.942,
+        -0.84
+      ],
+      "size": [
+        1.25,
+        3.231,
+        0.528
+      ]
+    },
+    {
+      "name": "GalleryInnerHeader",
+      "centre": [
+        0,
+        3.251,
+        -0.84
+      ],
+      "size": [
+        2.139,
+        0.6,
+        0.528
+      ]
+    },
+    {
+      "name": "RangeApron",
+      "centre": [
+        0.0,
+        1.2410000562667847,
+        3.9570000171661377
+      ],
+      "size": [
+        4.226,
+        0.151,
+        1.074
+      ]
+    },
+    {
+      "name": "RangeDesk",
+      "centre": [
+        0.0,
+        1.3639999628067017,
+        3.9570000171661377
+      ],
+      "size": [
+        8.62,
+        0.129,
+        1.123
+      ]
+    },
+    {
+      "name": "RangeReturn-1",
+      "centre": [
+        -3.8350000381469727,
+        1.2410000562667847,
+        3.9570000171661377
+      ],
+      "size": [
+        0.966,
+        0.151,
+        1.074
+      ]
+    },
+    {
+      "name": "RangeReturn1",
+      "centre": [
+        3.8350000381469727,
+        1.2410000562667847,
+        3.9570000171661377
+      ],
+      "size": [
+        0.966,
+        0.151,
+        1.074
+      ]
+    },
+    {
+      "name": "RangeLeg0",
+      "centre": [
+        -3.878000020980835,
+        0.9350000023841858,
+        3.98799991607666
+      ],
+      "size": [
+        0.865,
+        0.584,
+        0.962
+      ]
+    },
+    {
+      "name": "RangeLeg1",
+      "centre": [
+        -1.6829999685287476,
+        0.9350000023841858,
+        3.98799991607666
+      ],
+      "size": [
+        0.865,
+        0.584,
+        0.962
+      ]
+    },
+    {
+      "name": "RangeLeg2",
+      "centre": [
+        0.0,
+        0.9350000023841858,
+        3.98799991607666
+      ],
+      "size": [
+        0.865,
+        0.584,
+        0.962
+      ]
+    },
+    {
+      "name": "RangeLeg3",
+      "centre": [
+        1.6829999685287476,
+        0.9350000023841858,
+        3.98799991607666
+      ],
+      "size": [
+        0.865,
+        0.584,
+        0.962
+      ]
+    },
+    {
+      "name": "RangeLeg4",
+      "centre": [
+        3.878000020980835,
+        0.9350000023841858,
+        3.98799991607666
+      ],
+      "size": [
+        0.865,
+        0.584,
+        0.962
+      ]
+    },
+    {
+      "name": "Scope",
+      "centre": [
+        0,
+        2.034,
+        3.851
+      ],
+      "size": [
+        1.104,
+        1.275,
+        0.671
+      ]
+    },
+    {
+      "name": "RangeSeat-1",
+      "centre": [
+        -2.734999895095825,
+        1.2480000257492065,
+        2.924999952316284
+      ],
+      "size": [
+        0.754,
+        1.191,
+        0.993
+      ]
+    },
+    {
+      "name": "RangeSeat1",
+      "centre": [
+        2.734999895095825,
+        1.2480000257492065,
+        2.924999952316284
+      ],
+      "size": [
+        0.754,
+        1.191,
+        0.993
+      ]
+    },
+    {
+      "name": "FlightScreen",
+      "centre": [
+        -3.2360000610351562,
+        1.9429999589920044,
+        -0.4820000231266022
+      ],
+      "size": [
+        2.05,
+        1.547,
+        0.214
+      ]
+    },
+    {
+      "name": "Stores",
+      "centre": [
+        3.234999895095825,
+        1.6970000267028809,
+        -0.2279999852180481
+      ],
+      "size": [
+        1.984,
+        1.959,
+        0.692
+      ]
+    },
+    {
+      "name": "Handset",
+      "centre": [
+        4.161999702453613,
+        2.0950000286102295,
+        1.3309999704360962
+      ],
+      "size": [
+        0.385,
+        0.946,
+        0.505
+      ]
+    }
+  ],
+  "lights": {
+    "CabinLightL": {
+      "position": [
+        -2.123,
+        3.226,
+        1.407
+      ],
+      "target": [
+        -2.117,
+        1.02,
+        1.864
+      ],
+      "colour_srgb": "FFE3BD",
+      "energy": 1.695,
+      "radius": 4.431
+    },
+    "CabinLightR": {
+      "position": [
+        2.123,
+        3.226,
+        1.407
+      ],
+      "target": [
+        2.117,
+        1.02,
+        1.864
+      ],
+      "colour_srgb": "FFE3BD",
+      "energy": 1.695,
+      "radius": 4.431
+    },
+    "LockLight": {
+      "position": [
+        0,
+        2.939,
+        -2.22
+      ],
+      "target": [
+        0,
+        0.693,
+        -2.22
+      ],
+      "colour_srgb": "FFE6C6",
+      "energy": 1.51,
+      "radius": 3.06
+    },
+    "Instrument-1": {
+      "position": [
+        -1.241,
+        2.09,
+        3.641
+      ],
+      "target": [
+        -1.241,
+        1.498,
+        3.652
+      ],
+      "colour_srgb": "BFEAFF",
+      "energy": 0.308,
+      "radius": 1.458
+    },
+    "Instrument1": {
+      "position": [
+        1.241,
+        2.09,
+        3.641
+      ],
+      "target": [
+        1.241,
+        1.498,
+        3.652
+      ],
+      "colour_srgb": "BFEAFF",
+      "energy": 0.308,
+      "radius": 1.458
+    }
+  },
+  "access": {
+    "floor": 0.64,
+    "window_z": 4.64,
+    "glazing_y": [
+      1.486,
+      3.418
+    ],
+    "centre_window_half_width": 1.83,
+    "roof_inside_y": 3.518,
+    "roof_outside_y": 4.32,
+    "lamp_underside_y": 3.391,
+    "lock_lamp_underside_y": 2.996,
+    "entrance_z": [
+      -3.6,
+      -0.84
+    ],
+    "door_shift": 0.974,
+    "door_half_depth": 0.108,
+    "door_half_width": 0.925,
+    "opening_width": 1.812,
+    "opening_height": 2.309,
+    "ramp": {
+      "start": [
+        0.0,
+        0.0,
+        -6.96
+      ],
+      "end": [
+        0.0,
+        0.64,
+        -3.96
+      ],
+      "width": 1.894,
+      "rotation_x_degrees": -12.042575
+    },
+    "pressure_z": {
+      "outdoor_below": -3.727,
+      "lock": [
+        -3.46,
+        -0.982
+      ],
+      "cabin_above": -0.698,
+      "inside_end": 4.544
+    },
+    "room_bounds": [
+      [
+        -4.364,
+        0.64,
+        -0.698
+      ],
+      [
+        4.364,
+        3.518,
+        4.544
+      ]
+    ],
+    "lock_bounds": [
+      [
+        -1.25,
+        0.64,
+        -3.46
+      ],
+      [
+        1.25,
+        3.113,
+        -0.982
+      ]
+    ],
+    "tested_walk_box": {
+      "half_width": 0.8,
+      "height": 2.19,
+      "start_z": -4.0,
+      "end_z": 3.2
+    },
+    "seated_eye_height": 1.91,
+    "scope_direction": "+Z",
+    "suggested_distance": 275.0
+  }
+}

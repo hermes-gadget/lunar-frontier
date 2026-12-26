@@ -166,3 +166,10 @@ Comparisons on the same landing slope showed a repeated dark grid across the hor
 * Ultra at 1920 × 1080 passed 14 checks with the full reader and placement sequence. Two extra diagnostic frames froze simulation and temporarily disabled TAA jitter to compare the landing foot. The survey and placement frames used the normal Ultra preset.
 * R01 reproduces with a lone moving sphere in a new scene on software Vulkan. It occurs with the TAA setting enabled at both native and reduced resolution. In the same test it did not appear with TAA off, individual SSAO, SSIL or SSR passes, bloom, MSAA 2× or 4× or FSR 2. It also appeared before introducing the close shadow pass. Keep the target-PC temporal stability check open.
 * Regression runs passed all 222 settings checks, 157 fresh first-order checks and 42 receipt and relay checks.
+
+
+### Departure fitting
+
+Rebuilt the measured interface checks against the published GLBs. The oxygen and hydrogen couplings meet the east tower. The two spacecraft share the same docking radii. Four landing shoes settle at deck height. S13 has a measured 11.666 m opening and 4.853 m overhead. At 10 mm sampling intervals the largest wheel-to-tangent discrepancy on the crossing was 0.23 mm.
+
+`tests/visual/flight_deck.gd` runs 1,022 fitting checks in a controlled sandbox at Departure Terrace. It exercises the tank bands, shutter, heat doors, capture ring, latches, camera mounts and pad sockets. Early captures omitted static meshes because the test requested a frame immediately after changing scene parents. The repeat waits for the scene to submit those transforms. Low and High (1920 × 1080) show the complete launch deck, rail span and spacecraft together. The close view checks the cargo mouth from inside the spacing between lift and shutter. This is a rig test. The campaign departure requires a separate acceptance run.

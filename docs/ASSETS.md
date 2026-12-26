@@ -95,3 +95,16 @@ Original Blender sources and measured clearances are in [the freight kit](../art
 ### Engineering channel
 
 [Seventeen original crew calls](../art/audio/radio/README.md) recorded with Sound's synthetic voices for these fictional specialists. The edited sources are lossless 48 kHz mono. In-game files use 48 kHz mono Vorbis with looping disabled. The crew, score, effects and machinery levels can be changed independently.
+
+
+### Departure Terrace and freight clearances
+
+| Asset and source | Triangles | Runtime details |
+|---|---:|---|
+| [L01 launch apron](../art/launchpad/README.md) | 294,368 | [Deck sockets](../assets/launchpad/launch.json), 26 × 26 m, paired cryogenic booms and an articulated lift |
+| [G01 observation gallery](../art/launchpad/README.md) | 213,051 | [Access and sightlines](../assets/launchpad/gallery.json), two pressure doors and an optical sight |
+| [Harrier 01](../art/tanker/README.md) | 238,356 | [Seven assembly groups](../assets/tanker/tanker.json), 49 named parts, six vanes and two eight-band gauges |
+| [Halcyon](../art/tanker/README.md) | 413,802 | [Capture gear and views](../assets/tanker/halcyon.json), four latch drives, a window, boom camera and alignment sight |
+| [S13 crossing](../art/overpass/README.md) | 217,222 | [Approaches and span](../assets/overpass/overpass.json), 48 m between ports and 49.282 m of rail |
+
+The linked manifests record the dimensions, mesh and texture details for each Blender master. Harrier, Halcyon and the site pieces export separately. The runtime addresses the same named sockets used in the geometric checks.

@@ -1,0 +1,1120 @@
+{
+  "model": "launch",
+  "glb": "assets/launchpad/launch.glb",
+  "source": "art/launchpad/launch.blend",
+  "generator": "art/launchpad/site_build.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original lunar launch facilities, stroke signage and seeded PBR material maps.",
+  "godot_aabb": [
+    [
+      -12.998,
+      -0.116951,
+      -13.0
+    ],
+    [
+      12.998,
+      15.4565,
+      13.0
+    ]
+  ],
+  "godot_markers": [
+    "TankerRoot",
+    "BellExit",
+    "TankerAim",
+    "FlameGuide",
+    "VentNorth",
+    "VentSouth",
+    "OxygenPort",
+    "HydrogenPort",
+    "RailIn",
+    "RailOut",
+    "RailStation",
+    "LoadPad",
+    "LiftTop",
+    "CargoLip",
+    "Delivery",
+    "InspectStand",
+    "InspectEye",
+    "InspectConsole",
+    "StepIn",
+    "StepOut",
+    "PowerPort",
+    "StatusLamp",
+    "FootLF",
+    "FootLR",
+    "FootRF",
+    "FootRR",
+    "LiftLight",
+    "TowerLight",
+    "OperatorPanel",
+    "PanelLight"
+  ],
+  "motion": {
+    "LiftRam1": "Raise by 1/7 of LaunchTable travel.",
+    "LiftRam2": "Raise by 2/7 of LaunchTable travel.",
+    "LiftRam3": "Raise by 3/7 of LaunchTable travel.",
+    "LiftRam4": "Raise by 4/7 of LaunchTable travel.",
+    "LiftRam5": "Raise by 5/7 of LaunchTable travel.",
+    "LiftRam6": "Raise by 6/7 of LaunchTable travel.",
+    "LiftRam7": "Raise by 7/7 of LaunchTable travel.",
+    "LaunchTable": "Centre one stopped T01, turn together to \u2212PI/2, then raise the entire pair by 3.05 m.",
+    "LaunchShuttle": "Carry the loader above the turning deck. Limit carriage displacement to 3.75 m.",
+    "LaunchRack": "Match the shuttle X travel and lower 0.238 m when gripping or releasing.",
+    "LaunchReachA": "Match the rack with 1/3 of the 3.66 m telescoping travel added on X.",
+    "LaunchReachB": "Match the rack with 2/3 of the 3.66 m telescoping travel added on X.",
+    "LaunchBeam": "Match the rack with 3/3 of the 3.66 m telescoping travel added on X.",
+    "LaunchJawRear": "Match LaunchBeam. On delivery, release by translating 0.265 m along Z.",
+    "LaunchJawFront": "Match LaunchBeam. On delivery, release by translating -0.265 m along Z.",
+    "OxygenBoom": "Translate by \u22122.4 m after flight hardware is secure. Retract before ascent.",
+    "HydrogenBoom": "Translate by \u22122.4 m after flight hardware is secure. Retract before ascent.",
+    "LaunchFuelGauge": "Hide at zero. Scale local X from 0.001 to 1 by the filled fraction.",
+    "LaunchCargoGauge": "Hide at zero. Scale local X from 0.001 to 1 by the filled fraction."
+  },
+  "mesh": {
+    "bytes": 22114048,
+    "triangles": 294368,
+    "vertices": 303442,
+    "nodes": {
+      "LaunchApron": [
+        0,
+        0,
+        0
+      ],
+      "LaunchReady": [
+        0,
+        0,
+        0
+      ],
+      "LaunchHold": [
+        0,
+        0,
+        0
+      ],
+      "LaunchDeflector": [
+        0,
+        0,
+        0
+      ],
+      "LaunchBearing": [
+        0,
+        0,
+        0
+      ],
+      "LaunchRail": [
+        0,
+        0,
+        0
+      ],
+      "LaunchSocket": [
+        0,
+        0,
+        0
+      ],
+      "LiftRam1": [
+        -10.8,
+        0.371,
+        0
+      ],
+      "LiftRam2": [
+        -10.8,
+        0.371,
+        0
+      ],
+      "LiftRam3": [
+        -10.8,
+        0.371,
+        0
+      ],
+      "LiftRam4": [
+        -10.8,
+        0.371,
+        0
+      ],
+      "LiftRam5": [
+        -10.8,
+        0.371,
+        0
+      ],
+      "LiftRam6": [
+        -10.8,
+        0.371,
+        0
+      ],
+      "LiftRam7": [
+        -10.8,
+        0.371,
+        0
+      ],
+      "LaunchTable": [
+        -10.8,
+        0.683,
+        0
+      ],
+      "LiftFrame": [
+        0,
+        0,
+        0
+      ],
+      "LaunchFlood": [
+        0,
+        0,
+        0
+      ],
+      "LaunchShuttle": [
+        -10.8,
+        6.49,
+        0
+      ],
+      "LaunchRack": [
+        -10.8,
+        4.638,
+        0
+      ],
+      "LaunchReachA": [
+        -10.8,
+        4.638,
+        0
+      ],
+      "LaunchReachB": [
+        -10.8,
+        4.638,
+        0
+      ],
+      "LaunchBeam": [
+        -10.8,
+        4.638,
+        0
+      ],
+      "LaunchJawRear": [
+        -10.8,
+        4.638,
+        0
+      ],
+      "LaunchJawFront": [
+        -10.8,
+        4.638,
+        0
+      ],
+      "LaunchTower": [
+        0,
+        0,
+        0
+      ],
+      "LaunchStatus": [
+        0,
+        0,
+        0
+      ],
+      "LaunchSleeves": [
+        0,
+        0,
+        0
+      ],
+      "OxygenBoom": [
+        6.6,
+        6.74,
+        0
+      ],
+      "OxygenFlow": [
+        0,
+        0,
+        0
+      ],
+      "HydrogenBoom": [
+        6.6,
+        10.28,
+        0
+      ],
+      "HydrogenFlow": [
+        0,
+        0,
+        0
+      ],
+      "LaunchTop": [
+        0,
+        0,
+        0
+      ],
+      "InspectionDeck": [
+        0,
+        0,
+        0
+      ],
+      "InspectionDesk": [
+        0,
+        0,
+        0
+      ],
+      "LaunchPanel": [
+        0,
+        0,
+        0
+      ],
+      "LaunchFuelGauge": [
+        -5.827,
+        2.222,
+        -8.314
+      ],
+      "LaunchCargoGauge": [
+        -5.827,
+        2.092,
+        -8.314
+      ],
+      "TankerRoot": [
+        0,
+        1.2,
+        0
+      ],
+      "BellExit": [
+        0,
+        2.04,
+        0
+      ],
+      "TankerAim": [
+        0,
+        7.95,
+        0
+      ],
+      "FlameGuide": [
+        0,
+        0.303,
+        0
+      ],
+      "VentNorth": [
+        0,
+        0.45,
+        -7.26
+      ],
+      "VentSouth": [
+        0,
+        0.45,
+        7.26
+      ],
+      "OxygenPort": [
+        4.2,
+        6.74,
+        0
+      ],
+      "HydrogenPort": [
+        4.2,
+        10.28,
+        0
+      ],
+      "RailIn": [
+        -10.8,
+        1.05,
+        13
+      ],
+      "RailOut": [
+        -10.8,
+        1.05,
+        -13
+      ],
+      "RailStation": [
+        -10.8,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        -10.8,
+        1.35,
+        0
+      ],
+      "LiftTop": [
+        -10.8,
+        4.4,
+        0
+      ],
+      "CargoLip": [
+        -4.2,
+        4.4,
+        0
+      ],
+      "Delivery": [
+        -3.39,
+        4.4,
+        0
+      ],
+      "InspectStand": [
+        -4.083,
+        0.9,
+        -8.761
+      ],
+      "InspectEye": [
+        -4.083,
+        2.57,
+        -8.761
+      ],
+      "InspectConsole": [
+        -5.83,
+        0.9,
+        -9.115
+      ],
+      "StepIn": [
+        -7.91,
+        0,
+        -10.82
+      ],
+      "StepOut": [
+        -3.91,
+        0.9,
+        -10.82
+      ],
+      "PowerPort": [
+        10.09,
+        0.843,
+        -4.733
+      ],
+      "StatusLamp": [
+        10.858,
+        14.486,
+        -1.68
+      ],
+      "FootLF": [
+        -3.72,
+        1.2,
+        -3.72
+      ],
+      "FootLR": [
+        -3.72,
+        1.2,
+        3.72
+      ],
+      "FootRF": [
+        3.72,
+        1.2,
+        -3.72
+      ],
+      "FootRR": [
+        3.72,
+        1.2,
+        3.72
+      ],
+      "LiftLight": [
+        -12.052,
+        4.012,
+        0
+      ],
+      "TowerLight": [
+        7.509,
+        13.211,
+        0
+      ],
+      "OperatorPanel": [
+        -5.83,
+        2.172,
+        -8.316
+      ],
+      "PanelLight": [
+        -5.821,
+        2.773,
+        -8.547
+      ]
+    },
+    "surfaces": 270,
+    "materials": 45,
+    "normal_mapped_materials": 30,
+    "embedded_1024_png": [
+      "LFI_Machine_N",
+      "LFI_Machine_ORM",
+      "LFI_Basalt_N",
+      "LFI_Basalt_ORM",
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM"
+    ]
+  },
+  "axes": {
+    "LiftRam1": {
+      "kind": "translate",
+      "axis": "Y",
+      "range": [
+        0.0,
+        0.435714
+      ]
+    },
+    "LiftRam2": {
+      "kind": "translate",
+      "axis": "Y",
+      "range": [
+        0.0,
+        0.871429
+      ]
+    },
+    "LiftRam3": {
+      "kind": "translate",
+      "axis": "Y",
+      "range": [
+        0.0,
+        1.307143
+      ]
+    },
+    "LiftRam4": {
+      "kind": "translate",
+      "axis": "Y",
+      "range": [
+        0.0,
+        1.742857
+      ]
+    },
+    "LiftRam5": {
+      "kind": "translate",
+      "axis": "Y",
+      "range": [
+        0.0,
+        2.178571
+      ]
+    },
+    "LiftRam6": {
+      "kind": "translate",
+      "axis": "Y",
+      "range": [
+        0.0,
+        2.614286
+      ]
+    },
+    "LiftRam7": {
+      "kind": "translate",
+      "axis": "Y",
+      "range": [
+        0.0,
+        3.05
+      ]
+    },
+    "LaunchTable": {
+      "kind": "translate_rotate",
+      "axis": "Y"
+    },
+    "LaunchShuttle": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        0.0,
+        3.75
+      ]
+    },
+    "LaunchRack": {
+      "kind": "translate",
+      "axis": "XY"
+    },
+    "LaunchReachA": {
+      "kind": "translate",
+      "axis": "XY"
+    },
+    "LaunchReachB": {
+      "kind": "translate",
+      "axis": "XY"
+    },
+    "LaunchBeam": {
+      "kind": "translate",
+      "axis": "XY"
+    },
+    "LaunchJawRear": {
+      "kind": "translate",
+      "axis": "XYZ"
+    },
+    "LaunchJawFront": {
+      "kind": "translate",
+      "axis": "XYZ"
+    },
+    "OxygenBoom": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        -2.4,
+        0.0
+      ]
+    },
+    "HydrogenBoom": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        -2.4,
+        0.0
+      ]
+    },
+    "LaunchFuelGauge": {
+      "kind": "scale",
+      "axis": "X",
+      "range": [
+        0.001,
+        1.0
+      ]
+    },
+    "LaunchCargoGauge": {
+      "kind": "scale",
+      "axis": "X",
+      "range": [
+        0.001,
+        1.0
+      ]
+    }
+  },
+  "operating_states": {
+    "LaunchReady": "Cool white standby indication.",
+    "LaunchHold": "Amber exclusion sector when armed.",
+    "LaunchFlood": "Exterior floodlights when powered.",
+    "OxygenFlow": "Light the LOX flow indicators while transferring liquid.",
+    "HydrogenFlow": "Light the LH2 flow indicators while transferring liquid.",
+    "LaunchStatus": "Operating bars and caged beacon. Bind per instance for idle, active or fault."
+  },
+  "godot_collision_boxes": [
+    {
+      "name": "ApronFloor",
+      "centre": [
+        0,
+        0.0225,
+        0
+      ],
+      "size": [
+        25.996,
+        0.045,
+        25.996
+      ]
+    },
+    {
+      "name": "SouthCurb-1",
+      "centre": [
+        1.9700000286102295,
+        0.34299999475479126,
+        6.7210001945495605
+      ],
+      "size": [
+        0.312,
+        0.613,
+        11.412
+      ]
+    },
+    {
+      "name": "SouthCurb1",
+      "centre": [
+        -1.9700000286102295,
+        0.34299999475479126,
+        6.7210001945495605
+      ],
+      "size": [
+        0.312,
+        0.613,
+        11.412
+      ]
+    },
+    {
+      "name": "NorthCurb-1",
+      "centre": [
+        -1.9700000286102295,
+        0.34299999475479126,
+        -6.7210001945495605
+      ],
+      "size": [
+        0.312,
+        0.613,
+        11.412
+      ]
+    },
+    {
+      "name": "NorthCurb1",
+      "centre": [
+        1.9700000286102295,
+        0.34299999475479126,
+        -6.7210001945495605
+      ],
+      "size": [
+        0.312,
+        0.613,
+        11.412
+      ]
+    },
+    {
+      "name": "LaunchBearing0",
+      "centre": [
+        0,
+        0.601,
+        0
+      ],
+      "size": [
+        13.978,
+        1.198,
+        5.268
+      ]
+    },
+    {
+      "name": "LaunchBearing1",
+      "centre": [
+        0,
+        0.601,
+        0
+      ],
+      "size": [
+        9.998,
+        1.198,
+        9.998
+      ]
+    },
+    {
+      "name": "LaunchBearing2",
+      "centre": [
+        0,
+        0.601,
+        0
+      ],
+      "size": [
+        5.268,
+        1.198,
+        13.978
+      ]
+    },
+    {
+      "name": "RailGate-1",
+      "centre": [
+        -11.985000610351562,
+        0.6809999942779541,
+        12.47700023651123
+      ],
+      "size": [
+        0.607,
+        1.297,
+        0.576
+      ]
+    },
+    {
+      "name": "RailGate1",
+      "centre": [
+        -11.985000610351562,
+        0.6809999942779541,
+        -12.47700023651123
+      ],
+      "size": [
+        0.607,
+        1.297,
+        0.576
+      ]
+    },
+    {
+      "name": "ThroughRail",
+      "centre": [
+        -10.8,
+        0.528,
+        0
+      ],
+      "size": [
+        1.128,
+        1.027,
+        26.0
+      ]
+    },
+    {
+      "name": "LiftPlinth",
+      "centre": [
+        -10.8,
+        0.316,
+        0
+      ],
+      "size": [
+        3.011,
+        0.547,
+        3.477
+      ]
+    },
+    {
+      "name": "LiftColumn0_-1",
+      "centre": [
+        -12.318,
+        3.037,
+        1.662
+      ],
+      "size": [
+        0.651,
+        6.001,
+        0.657
+      ]
+    },
+    {
+      "name": "LiftColumn1_-1",
+      "centre": [
+        -7.224,
+        3.037,
+        1.662
+      ],
+      "size": [
+        0.651,
+        6.001,
+        0.657
+      ]
+    },
+    {
+      "name": "LiftGirder-1",
+      "centre": [
+        -9.762999534606934,
+        6.025000095367432,
+        1.6619999408721924
+      ],
+      "size": [
+        5.98,
+        0.657,
+        0.513
+      ]
+    },
+    {
+      "name": "LiftColumn0_1",
+      "centre": [
+        -12.318,
+        3.037,
+        -1.662
+      ],
+      "size": [
+        0.651,
+        6.001,
+        0.657
+      ]
+    },
+    {
+      "name": "LiftColumn1_1",
+      "centre": [
+        -7.224,
+        3.037,
+        -1.662
+      ],
+      "size": [
+        0.651,
+        6.001,
+        0.657
+      ]
+    },
+    {
+      "name": "LiftGirder1",
+      "centre": [
+        -9.762999534606934,
+        6.025000095367432,
+        -1.6619999408721924
+      ],
+      "size": [
+        5.98,
+        0.657,
+        0.513
+      ]
+    },
+    {
+      "name": "LiftGuard0",
+      "centre": [
+        -12.401000022888184,
+        0.6439999938011169,
+        -0.0
+      ],
+      "size": [
+        0.416,
+        1.256,
+        3.192
+      ]
+    },
+    {
+      "name": "LiftGuard1",
+      "centre": [
+        -7.205999851226807,
+        0.6439999938011169,
+        -0.0
+      ],
+      "size": [
+        0.416,
+        1.256,
+        3.192
+      ]
+    },
+    {
+      "name": "PowerUnit",
+      "centre": [
+        10.09,
+        0.829,
+        -3.941
+      ],
+      "size": [
+        2.062,
+        1.558,
+        1.36
+      ]
+    },
+    {
+      "name": "TowerBase",
+      "centre": [
+        9.710000038146973,
+        0.5320000052452087,
+        -0.0
+      ],
+      "size": [
+        4.579,
+        1.023,
+        5.899
+      ]
+    },
+    {
+      "name": "ServiceTower",
+      "centre": [
+        9.60099983215332,
+        7.4120001792907715,
+        -0.0
+      ],
+      "size": [
+        3.669,
+        13.113,
+        4.204
+      ]
+    },
+    {
+      "name": "InspectionRamp",
+      "centre": [
+        -5.898036479949951,
+        0.3968292474746704,
+        -10.819999694824219
+      ],
+      "size": [
+        4.099999760418396,
+        0.109,
+        1.616
+      ],
+      "rotation_degrees": [
+        0,
+        0,
+        -12.680383
+      ]
+    },
+    {
+      "name": "InspectionRampRail-1",
+      "centre": [
+        -5.912633895874023,
+        0.9627072811126709,
+        -11.593999862670898
+      ],
+      "size": [
+        4.099999760418396,
+        1.06,
+        0.106
+      ],
+      "rotation_degrees": [
+        0,
+        0,
+        -12.680383
+      ]
+    },
+    {
+      "name": "InspectionRampRail1",
+      "centre": [
+        -5.912633895874023,
+        0.9627072811126709,
+        -10.045999526977539
+      ],
+      "size": [
+        4.099999760418396,
+        1.06,
+        0.106
+      ],
+      "rotation_degrees": [
+        0,
+        0,
+        -12.680383
+      ]
+    },
+    {
+      "name": "InspectionLanding0",
+      "centre": [
+        -4.940999984741211,
+        0.44999998807907104,
+        -8.795000076293945
+      ],
+      "size": [
+        5.08,
+        0.9,
+        2.4259999999999993
+      ]
+    },
+    {
+      "name": "InspectionLanding1",
+      "centre": [
+        -3.1554999351501465,
+        0.44999998807907104,
+        -10.837499618530273
+      ],
+      "size": [
+        1.5090000000000003,
+        0.9,
+        1.6590000000000007
+      ]
+    },
+    {
+      "name": "InspectionRail0",
+      "centre": [
+        -4.935500144958496,
+        1.4210000038146973,
+        -7.63700008392334
+      ],
+      "size": [
+        5.042999999999999,
+        1.058,
+        0.084
+      ]
+    },
+    {
+      "name": "InspectionRail1",
+      "centre": [
+        -7.414999961853027,
+        1.4210000038146973,
+        -8.795000076293945
+      ],
+      "size": [
+        0.084,
+        1.058,
+        2.4
+      ]
+    },
+    {
+      "name": "InspectionRail2",
+      "centre": [
+        -2.4560000896453857,
+        1.4210000038146973,
+        -9.624500274658203
+      ],
+      "size": [
+        0.084,
+        1.058,
+        4.059
+      ]
+    },
+    {
+      "name": "InspectionRail3",
+      "centre": [
+        -3.183000087738037,
+        1.4210000038146973,
+        -11.612000465393066
+      ],
+      "size": [
+        1.5380000000000003,
+        1.058,
+        0.084
+      ]
+    },
+    {
+      "name": "SitePanel",
+      "centre": [
+        -5.829999923706055,
+        1.8070000410079956,
+        -8.031999588012695
+      ],
+      "size": [
+        1.472,
+        1.806,
+        0.748
+      ]
+    }
+  ],
+  "lights": {
+    "LiftLight": {
+      "position": [
+        -12.052,
+        4.012,
+        0
+      ],
+      "target": [
+        -10.8,
+        1.18,
+        0
+      ],
+      "colour_srgb": "CBEAFF",
+      "energy": 2.01,
+      "radius": 4.57
+    },
+    "TowerLight": {
+      "position": [
+        7.509,
+        13.211,
+        0
+      ],
+      "target": [
+        0,
+        6.832,
+        0
+      ],
+      "colour_srgb": "FFF0DC",
+      "energy": 4.41,
+      "radius": 16.98
+    },
+    "PanelLight": {
+      "position": [
+        -5.821,
+        2.773,
+        -8.547
+      ],
+      "target": [
+        -5.83,
+        1.927,
+        -8.294
+      ],
+      "colour_srgb": "FFE0BA",
+      "energy": 0.58,
+      "radius": 2.13
+    }
+  },
+  "handling": {
+    "footprint_xz": [
+      26.0,
+      26.0
+    ],
+    "ship_origin": [
+      0.0,
+      1.2,
+      0.0
+    ],
+    "ship_clear_half_width": 6.1,
+    "turn_angle": -1.5707963267948966,
+    "lift": 3.05,
+    "lift_sections": 7,
+    "rotation_axis": "Y",
+    "load_direction": "+X",
+    "sled_yaw_at_entry": 0.0,
+    "arm_home": [
+      -10.8,
+      4.4,
+      0.0
+    ],
+    "arm_target": [
+      -3.39,
+      4.4,
+      0.0
+    ],
+    "claw_lift": 0.238,
+    "jaw_release": 0.265,
+    "arm_travel": 7.41,
+    "carriage_travel": 3.75,
+    "telescopic_travel": 3.66,
+    "fuel_boom_stroke": 2.4,
+    "entrance_height": 0.9,
+    "inspection_ramp": {
+      "start": [
+        -7.91,
+        0.0,
+        -10.82
+      ],
+      "end": [
+        -3.91,
+        0.9,
+        -10.82
+      ],
+      "width": 1.616,
+      "rotation_z_degrees": -12.680383
+    }
+  },
+  "rail_ports": {
+    "RailIn": [
+      -10.8,
+      1.05,
+      13
+    ],
+    "RailStation": [
+      -10.8,
+      1.05,
+      0
+    ],
+    "RailOut": [
+      -10.8,
+      1.05,
+      -13
+    ]
+  }
+}

@@ -12,6 +12,7 @@
 | T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |
 | A04 | Grazing ground shadows still show stripes in small Low views | Compare caster and receiver tuning at all four presets |
 | R01 | The verbose Vulkan binding format diagnostic reproduces with TAA and an unmodified sphere in isolation | Check native TAA stability on hardware and retest with future engine patches |
+| P07 | A new rig can miss static parts in a capture drawn in the same tick as instantiation | Resolved in the fitting test by waiting for transform submission. Repeat after building in play |
 | P06 | The three-person provisions test runs with a commissioned base | Repeat after earning the full team in the campaign |
 
 ### Resolved during the opening replay

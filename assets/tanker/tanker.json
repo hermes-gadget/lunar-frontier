@@ -1,0 +1,1184 @@
+{
+  "asset": "assets/tanker/tanker.glb",
+  "sha256": "15c69279d70db10f242145610ef7b185178f2aa5ad39d4e90af691e5ebff39ca",
+  "bytes": 19190868,
+  "footprint_xz_m": [
+    12.0,
+    12.0
+  ],
+  "min_xyz_m": [
+    -4.32,
+    0.0,
+    -4.32
+  ],
+  "max_xyz_m": [
+    4.32,
+    14.38,
+    4.32
+  ],
+  "triangles": 238356,
+  "meshes": 49,
+  "surfaces": 299,
+  "materials": 29,
+  "maps": {
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "insignia": [
+      2048,
+      2048
+    ],
+    "sw07_blanket_n": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_grain": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_orm": [
+      1024,
+      1024
+    ]
+  },
+  "nodes": [
+    {
+      "name": "Keel",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "FootLR",
+      "parent": null,
+      "pivot_m": [
+        -3.72,
+        0.0,
+        3.72
+      ],
+      "position_local_m": [
+        -3.72,
+        0.0,
+        3.72
+      ],
+      "socket": {
+        "kind": "ground",
+        "position_m": [
+          -3.72,
+          0.0,
+          3.72
+        ],
+        "outward": [
+          -0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "FootLF",
+      "parent": null,
+      "pivot_m": [
+        -3.72,
+        0.0,
+        -3.72
+      ],
+      "position_local_m": [
+        -3.72,
+        0.0,
+        -3.72
+      ],
+      "socket": {
+        "kind": "ground",
+        "position_m": [
+          -3.72,
+          0.0,
+          -3.72
+        ],
+        "outward": [
+          -0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "FootRR",
+      "parent": null,
+      "pivot_m": [
+        3.72,
+        0.0,
+        3.72
+      ],
+      "position_local_m": [
+        3.72,
+        0.0,
+        3.72
+      ],
+      "socket": {
+        "kind": "ground",
+        "position_m": [
+          3.72,
+          0.0,
+          3.72
+        ],
+        "outward": [
+          -0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "FootRF",
+      "parent": null,
+      "pivot_m": [
+        3.72,
+        0.0,
+        -3.72
+      ],
+      "position_local_m": [
+        3.72,
+        0.0,
+        -3.72
+      ],
+      "socket": {
+        "kind": "ground",
+        "position_m": [
+          3.72,
+          0.0,
+          -3.72
+        ],
+        "outward": [
+          -0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "LandingLights",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        2.943,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        2.943,
+        -0.0
+      ],
+      "control": "Track the shoes on final approach. Dim after touchdown."
+    },
+    {
+      "name": "CargoLip",
+      "parent": null,
+      "pivot_m": [
+        -4.2,
+        3.2,
+        -0.0
+      ],
+      "position_local_m": [
+        -4.2,
+        3.2,
+        -0.0
+      ],
+      "socket": {
+        "kind": "insertion",
+        "position_m": [
+          -4.2,
+          3.2,
+          -0.0
+        ],
+        "outward": [
+          -1.0,
+          -0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "LoadPad",
+      "parent": null,
+      "pivot_m": [
+        -3.39,
+        3.2,
+        -0.0
+      ],
+      "position_local_m": [
+        -3.39,
+        3.2,
+        -0.0
+      ],
+      "socket": {
+        "kind": "T01",
+        "position_m": [
+          -3.39,
+          3.2,
+          -0.0
+        ],
+        "outward": [
+          0.0,
+          1.0,
+          -0.0
+        ]
+      }
+    },
+    {
+      "name": "CargoShutter",
+      "parent": null,
+      "pivot_m": [
+        -4.14,
+        3.977,
+        -0.0
+      ],
+      "position_local_m": [
+        -4.14,
+        3.977,
+        -0.0
+      ],
+      "control": "Lift fully before the spreader enters the bay.",
+      "drive": {
+        "travel_m": [
+          0.0,
+          1.6,
+          -0.0
+        ]
+      }
+    },
+    {
+      "name": "OxygenPort",
+      "parent": null,
+      "pivot_m": [
+        4.2,
+        5.54,
+        -0.0
+      ],
+      "position_local_m": [
+        4.2,
+        5.54,
+        -0.0
+      ],
+      "socket": {
+        "kind": "oxygen",
+        "position_m": [
+          4.2,
+          5.54,
+          -0.0
+        ],
+        "outward": [
+          1.0,
+          0.0,
+          -0.0
+        ]
+      }
+    },
+    {
+      "name": "HydrogenPort",
+      "parent": null,
+      "pivot_m": [
+        4.2,
+        9.08,
+        -0.0
+      ],
+      "position_local_m": [
+        4.2,
+        9.08,
+        -0.0
+      ],
+      "socket": {
+        "kind": "hydrogen",
+        "position_m": [
+          4.2,
+          9.08,
+          -0.0
+        ],
+        "outward": [
+          1.0,
+          0.0,
+          -0.0
+        ]
+      }
+    },
+    {
+      "name": "Oxygen01",
+      "parent": null,
+      "pivot_m": [
+        0.223,
+        5.184,
+        -2.258
+      ],
+      "position_local_m": [
+        0.223,
+        5.184,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "oxygen",
+        "index": 1,
+        "threshold_units": 3
+      }
+    },
+    {
+      "name": "Oxygen02",
+      "parent": null,
+      "pivot_m": [
+        0.223,
+        5.425,
+        -2.258
+      ],
+      "position_local_m": [
+        0.223,
+        5.425,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "oxygen",
+        "index": 2,
+        "threshold_units": 6
+      }
+    },
+    {
+      "name": "Oxygen03",
+      "parent": null,
+      "pivot_m": [
+        0.223,
+        5.666,
+        -2.258
+      ],
+      "position_local_m": [
+        0.223,
+        5.666,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "oxygen",
+        "index": 3,
+        "threshold_units": 9
+      }
+    },
+    {
+      "name": "Oxygen04",
+      "parent": null,
+      "pivot_m": [
+        0.223,
+        5.907,
+        -2.258
+      ],
+      "position_local_m": [
+        0.223,
+        5.907,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "oxygen",
+        "index": 4,
+        "threshold_units": 12
+      }
+    },
+    {
+      "name": "Oxygen05",
+      "parent": null,
+      "pivot_m": [
+        0.223,
+        6.148,
+        -2.258
+      ],
+      "position_local_m": [
+        0.223,
+        6.148,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "oxygen",
+        "index": 5,
+        "threshold_units": 15
+      }
+    },
+    {
+      "name": "Oxygen06",
+      "parent": null,
+      "pivot_m": [
+        0.223,
+        6.389,
+        -2.258
+      ],
+      "position_local_m": [
+        0.223,
+        6.389,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "oxygen",
+        "index": 6,
+        "threshold_units": 18
+      }
+    },
+    {
+      "name": "Oxygen07",
+      "parent": null,
+      "pivot_m": [
+        0.223,
+        6.63,
+        -2.258
+      ],
+      "position_local_m": [
+        0.223,
+        6.63,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "oxygen",
+        "index": 7,
+        "threshold_units": 21
+      }
+    },
+    {
+      "name": "Oxygen08",
+      "parent": null,
+      "pivot_m": [
+        0.223,
+        6.871,
+        -2.258
+      ],
+      "position_local_m": [
+        0.223,
+        6.871,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "oxygen",
+        "index": 8,
+        "threshold_units": 24
+      }
+    },
+    {
+      "name": "Hydrogen01",
+      "parent": null,
+      "pivot_m": [
+        -0.223,
+        5.184,
+        -2.258
+      ],
+      "position_local_m": [
+        -0.223,
+        5.184,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "hydrogen",
+        "index": 1,
+        "threshold_units": 3
+      }
+    },
+    {
+      "name": "Hydrogen02",
+      "parent": null,
+      "pivot_m": [
+        -0.223,
+        5.425,
+        -2.258
+      ],
+      "position_local_m": [
+        -0.223,
+        5.425,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "hydrogen",
+        "index": 2,
+        "threshold_units": 6
+      }
+    },
+    {
+      "name": "Hydrogen03",
+      "parent": null,
+      "pivot_m": [
+        -0.223,
+        5.666,
+        -2.258
+      ],
+      "position_local_m": [
+        -0.223,
+        5.666,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "hydrogen",
+        "index": 3,
+        "threshold_units": 9
+      }
+    },
+    {
+      "name": "Hydrogen04",
+      "parent": null,
+      "pivot_m": [
+        -0.223,
+        5.907,
+        -2.258
+      ],
+      "position_local_m": [
+        -0.223,
+        5.907,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "hydrogen",
+        "index": 4,
+        "threshold_units": 12
+      }
+    },
+    {
+      "name": "Hydrogen05",
+      "parent": null,
+      "pivot_m": [
+        -0.223,
+        6.148,
+        -2.258
+      ],
+      "position_local_m": [
+        -0.223,
+        6.148,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "hydrogen",
+        "index": 5,
+        "threshold_units": 15
+      }
+    },
+    {
+      "name": "Hydrogen06",
+      "parent": null,
+      "pivot_m": [
+        -0.223,
+        6.389,
+        -2.258
+      ],
+      "position_local_m": [
+        -0.223,
+        6.389,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "hydrogen",
+        "index": 6,
+        "threshold_units": 18
+      }
+    },
+    {
+      "name": "Hydrogen07",
+      "parent": null,
+      "pivot_m": [
+        -0.223,
+        6.63,
+        -2.258
+      ],
+      "position_local_m": [
+        -0.223,
+        6.63,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "hydrogen",
+        "index": 7,
+        "threshold_units": 21
+      }
+    },
+    {
+      "name": "Hydrogen08",
+      "parent": null,
+      "pivot_m": [
+        -0.223,
+        6.871,
+        -2.258
+      ],
+      "position_local_m": [
+        -0.223,
+        6.871,
+        -2.258
+      ],
+      "control": "One band for each complete group of three units loaded. Hide until reached.",
+      "gauge": {
+        "resource": "hydrogen",
+        "index": 8,
+        "threshold_units": 24
+      }
+    },
+    {
+      "name": "BellExit",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.84,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.84,
+        -0.0
+      ],
+      "socket": {
+        "kind": "exhaust",
+        "position_m": [
+          0.0,
+          0.84,
+          -0.0
+        ],
+        "outward": [
+          -0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "Engine",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        2.781,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        2.781,
+        -0.0
+      ]
+    },
+    {
+      "name": "EngineHot",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        2.791,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        2.791,
+        -0.0
+      ],
+      "control": "Heat through the open louvers. Show during the hot part of the burn."
+    },
+    {
+      "name": "EngineVane04",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        3.551,
+        2.96
+      ],
+      "position_local_m": [
+        0.0,
+        3.551,
+        2.96
+      ],
+      "control": "Open for the burn. Both banks travel away from their respective exchanger.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": -58.0
+      }
+    },
+    {
+      "name": "EngineVane05",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        3.288,
+        2.96
+      ],
+      "position_local_m": [
+        0.0,
+        3.288,
+        2.96
+      ],
+      "control": "Open for the burn. Both banks travel away from their respective exchanger.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": -58.0
+      }
+    },
+    {
+      "name": "EngineVane06",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        3.025,
+        2.96
+      ],
+      "position_local_m": [
+        0.0,
+        3.025,
+        2.96
+      ],
+      "control": "Open for the burn. Both banks travel away from their respective exchanger.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": -58.0
+      }
+    },
+    {
+      "name": "EngineVane01",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        3.551,
+        -2.96
+      ],
+      "position_local_m": [
+        0.0,
+        3.551,
+        -2.96
+      ],
+      "control": "Open for the burn. Both banks travel away from their respective exchanger.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": 58.0
+      }
+    },
+    {
+      "name": "EngineVane02",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        3.288,
+        -2.96
+      ],
+      "position_local_m": [
+        0.0,
+        3.288,
+        -2.96
+      ],
+      "control": "Open for the burn. Both banks travel away from their respective exchanger.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": 58.0
+      }
+    },
+    {
+      "name": "EngineVane03",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        3.025,
+        -2.96
+      ],
+      "position_local_m": [
+        0.0,
+        3.025,
+        -2.96
+      ],
+      "control": "Open for the burn. Both banks travel away from their respective exchanger.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": 58.0
+      }
+    },
+    {
+      "name": "OxygenTank",
+      "parent": null,
+      "pivot_m": [
+        1.889,
+        3.425,
+        -0.0
+      ],
+      "position_local_m": [
+        1.889,
+        3.425,
+        -0.0
+      ]
+    },
+    {
+      "name": "HydrogenTank",
+      "parent": null,
+      "pivot_m": [
+        -1.889,
+        5.089,
+        -0.0
+      ],
+      "position_local_m": [
+        -1.889,
+        5.089,
+        -0.0
+      ]
+    },
+    {
+      "name": "Transfer",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        5.733,
+        1.849
+      ],
+      "position_local_m": [
+        0.0,
+        5.733,
+        1.849
+      ]
+    },
+    {
+      "name": "Adapter",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        12.871,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        12.871,
+        -0.0
+      ]
+    },
+    {
+      "name": "CaptureLights",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        13.952,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        13.952,
+        -0.0
+      ],
+      "control": "Show for final approach and pressure check."
+    },
+    {
+      "name": "CaptureRing",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        14.38,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        14.38,
+        -0.0
+      ],
+      "control": "Extend 220 mm for capture. The exposed face then reaches +Y 14.60 m.",
+      "socket": {
+        "kind": "docking",
+        "position_m": [
+          0.0,
+          14.38,
+          -0.0
+        ],
+        "outward": [
+          0.0,
+          1.0,
+          -0.0
+        ]
+      },
+      "drive": {
+        "travel_m": [
+          0.0,
+          0.22,
+          -0.0
+        ]
+      }
+    },
+    {
+      "name": "AlignmentCamera",
+      "parent": null,
+      "pivot_m": [
+        -1.402,
+        13.701,
+        -0.913
+      ],
+      "position_local_m": [
+        -1.402,
+        13.701,
+        -0.913
+      ],
+      "socket": {
+        "kind": "camera",
+        "position_m": [
+          -1.402,
+          13.701,
+          -0.913
+        ],
+        "outward": [
+          0.32205,
+          0.9232,
+          0.20972
+        ]
+      }
+    },
+    {
+      "name": "Guidance",
+      "parent": null,
+      "pivot_m": [
+        1.168,
+        11.556,
+        -0.0
+      ],
+      "position_local_m": [
+        1.168,
+        11.556,
+        -0.0
+      ]
+    },
+    {
+      "name": "GuidanceLights",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        11.281,
+        -1.799
+      ],
+      "position_local_m": [
+        0.0,
+        11.281,
+        -1.799
+      ],
+      "control": "Show after acquiring the navigation reference."
+    },
+    {
+      "name": "JetLR",
+      "parent": null,
+      "pivot_m": [
+        -3.41,
+        10.855,
+        2.167
+      ],
+      "position_local_m": [
+        -3.41,
+        10.855,
+        2.167
+      ],
+      "socket": {
+        "kind": "attitude",
+        "position_m": [
+          -3.41,
+          10.855,
+          2.167
+        ],
+        "outward": [
+          -1.0,
+          -0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "JetLF",
+      "parent": null,
+      "pivot_m": [
+        -3.41,
+        10.855,
+        -2.167
+      ],
+      "position_local_m": [
+        -3.41,
+        10.855,
+        -2.167
+      ],
+      "socket": {
+        "kind": "attitude",
+        "position_m": [
+          -3.41,
+          10.855,
+          -2.167
+        ],
+        "outward": [
+          -1.0,
+          -0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "JetRR",
+      "parent": null,
+      "pivot_m": [
+        3.41,
+        8.858,
+        2.167
+      ],
+      "position_local_m": [
+        3.41,
+        8.858,
+        2.167
+      ],
+      "socket": {
+        "kind": "attitude",
+        "position_m": [
+          3.41,
+          8.858,
+          2.167
+        ],
+        "outward": [
+          1.0,
+          0.0,
+          -0.0
+        ]
+      }
+    },
+    {
+      "name": "JetRF",
+      "parent": null,
+      "pivot_m": [
+        3.41,
+        8.858,
+        -2.167
+      ],
+      "position_local_m": [
+        3.41,
+        8.858,
+        -2.167
+      ],
+      "socket": {
+        "kind": "attitude",
+        "position_m": [
+          3.41,
+          8.858,
+          -2.167
+        ],
+        "outward": [
+          1.0,
+          0.0,
+          -0.0
+        ]
+      }
+    }
+  ],
+  "craft": "Harrier",
+  "source": "art/tanker/harrier.blend",
+  "generator": "art/tanker/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original Lunar Frontier spacecraft, materials, mechanisms and insignia. DejaVu lettering.",
+  "coordinates": "Godot metres, +Y up, -Z forward, assembly origins and motions are ship local.",
+  "cameras": {
+    "alignment": {
+      "position_m": [
+        -1.402,
+        13.701,
+        -0.913
+      ],
+      "aim_m": [
+        0.0,
+        17.72,
+        0.0
+      ],
+      "up": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "vertical_fov_deg": 65.0,
+      "near_m": 0.032,
+      "mount": "AlignmentCamera",
+      "stage": "Adapter"
+    }
+  },
+  "sampled_positions": 65,
+  "stages": {
+    "Keel": [
+      "Keel",
+      "FootLR",
+      "FootLF",
+      "FootRR",
+      "FootRF",
+      "LandingLights",
+      "CargoLip",
+      "LoadPad",
+      "CargoShutter",
+      "OxygenPort",
+      "HydrogenPort"
+    ],
+    "OxygenTank": [
+      "Oxygen01",
+      "Oxygen02",
+      "Oxygen03",
+      "Oxygen04",
+      "Oxygen05",
+      "Oxygen06",
+      "Oxygen07",
+      "Oxygen08",
+      "OxygenTank"
+    ],
+    "HydrogenTank": [
+      "Hydrogen01",
+      "Hydrogen02",
+      "Hydrogen03",
+      "Hydrogen04",
+      "Hydrogen05",
+      "Hydrogen06",
+      "Hydrogen07",
+      "Hydrogen08",
+      "HydrogenTank"
+    ],
+    "Engine": [
+      "BellExit",
+      "Engine",
+      "EngineHot",
+      "EngineVane04",
+      "EngineVane05",
+      "EngineVane06",
+      "EngineVane01",
+      "EngineVane02",
+      "EngineVane03"
+    ],
+    "Transfer": [
+      "Transfer"
+    ],
+    "Adapter": [
+      "Adapter",
+      "CaptureLights",
+      "CaptureRing",
+      "AlignmentCamera"
+    ],
+    "Guidance": [
+      "Guidance",
+      "GuidanceLights",
+      "JetLR",
+      "JetLF",
+      "JetRR",
+      "JetRF"
+    ]
+  },
+  "source_bytes": 10554321
+}

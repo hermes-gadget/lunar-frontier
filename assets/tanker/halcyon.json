@@ -1,0 +1,567 @@
+{
+  "asset": "assets/tanker/halcyon.glb",
+  "sha256": "705a466dade52191c8cac2bd92cfd37e8338792d0d24eede922ae74ed553b587",
+  "bytes": 29194220,
+  "footprint_xz_m": [
+    80.0,
+    84.0
+  ],
+  "min_xyz_m": [
+    -38.00103,
+    0.0,
+    -42.0
+  ],
+  "max_xyz_m": [
+    38.00103,
+    20.4904,
+    42.0
+  ],
+  "triangles": 413802,
+  "meshes": 20,
+  "surfaces": 207,
+  "materials": 32,
+  "maps": {
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_n": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_grain": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_orm": [
+      1024,
+      1024
+    ],
+    "insignia": [
+      2048,
+      2048
+    ],
+    "field_wafers": [
+      1024,
+      2048
+    ]
+  },
+  "nodes": [
+    {
+      "name": "Harbour",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "DockRing",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "socket": {
+        "kind": "docking",
+        "position_m": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "outward": [
+          -0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "DockLights",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.529,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.529,
+        -0.0
+      ],
+      "control": "Show for final approach and pressure check."
+    },
+    {
+      "name": "CaptureLatch01",
+      "parent": null,
+      "pivot_m": [
+        1.78101,
+        0.342,
+        -1.19003
+      ],
+      "position_local_m": [
+        1.78101,
+        0.342,
+        -1.19003
+      ],
+      "control": "After face contact, drive all four to full travel. Return to zero before departure.",
+      "drive": {
+        "travel_m": [
+          -0.68596,
+          -0.277,
+          0.45835
+        ]
+      }
+    },
+    {
+      "name": "CaptureLatch02",
+      "parent": null,
+      "pivot_m": [
+        -1.19003,
+        0.342,
+        -1.78101
+      ],
+      "position_local_m": [
+        -1.19003,
+        0.342,
+        -1.78101
+      ],
+      "control": "After face contact, drive all four to full travel. Return to zero before departure.",
+      "drive": {
+        "travel_m": [
+          0.45835,
+          -0.277,
+          0.68596
+        ]
+      }
+    },
+    {
+      "name": "CaptureLatch03",
+      "parent": null,
+      "pivot_m": [
+        -1.78101,
+        0.342,
+        1.19003
+      ],
+      "position_local_m": [
+        -1.78101,
+        0.342,
+        1.19003
+      ],
+      "control": "After face contact, drive all four to full travel. Return to zero before departure.",
+      "drive": {
+        "travel_m": [
+          0.68596,
+          -0.277,
+          -0.45835
+        ]
+      }
+    },
+    {
+      "name": "CaptureLatch04",
+      "parent": null,
+      "pivot_m": [
+        1.19003,
+        0.342,
+        1.78101
+      ],
+      "position_local_m": [
+        1.19003,
+        0.342,
+        1.78101
+      ],
+      "control": "After face contact, drive all four to full travel. Return to zero before departure.",
+      "drive": {
+        "travel_m": [
+          -0.45835,
+          -0.277,
+          -0.68596
+        ]
+      }
+    },
+    {
+      "name": "DockCamera",
+      "parent": null,
+      "pivot_m": [
+        2.108,
+        0.224,
+        0.451
+      ],
+      "position_local_m": [
+        2.108,
+        0.224,
+        0.451
+      ],
+      "socket": {
+        "kind": "camera",
+        "position_m": [
+          2.108,
+          0.224,
+          0.451
+        ],
+        "outward": [
+          -0.27962,
+          -0.95824,
+          -0.05982
+        ]
+      }
+    },
+    {
+      "name": "BoomCamera",
+      "parent": null,
+      "pivot_m": [
+        11.57,
+        1.71,
+        4.07
+      ],
+      "position_local_m": [
+        11.57,
+        1.71,
+        4.07
+      ],
+      "socket": {
+        "kind": "camera",
+        "position_m": [
+          11.57,
+          1.71,
+          4.07
+        ],
+        "outward": [
+          -0.81204,
+          -0.50891,
+          -0.28565
+        ]
+      }
+    },
+    {
+      "name": "Spine",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        8.19,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        8.19,
+        -0.0
+      ]
+    },
+    {
+      "name": "Habitat",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        8.19,
+        -21.31
+      ],
+      "position_local_m": [
+        0.0,
+        8.19,
+        -21.31
+      ]
+    },
+    {
+      "name": "CabinLights",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        8.19,
+        -23.77
+      ],
+      "position_local_m": [
+        0.0,
+        8.19,
+        -23.77
+      ],
+      "control": "Warm pressure-cabin lights. Leave on during rendezvous."
+    },
+    {
+      "name": "SightGallery",
+      "parent": null,
+      "pivot_m": [
+        -6.83,
+        3.532,
+        -18.45
+      ],
+      "position_local_m": [
+        -6.83,
+        3.532,
+        -18.45
+      ],
+      "socket": {
+        "kind": "camera",
+        "position_m": [
+          -6.83,
+          3.532,
+          -18.45
+        ],
+        "outward": [
+          0.33232,
+          -0.28926,
+          0.89771
+        ]
+      }
+    },
+    {
+      "name": "ThrustFrame",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        8.19,
+        31.63
+      ],
+      "position_local_m": [
+        0.0,
+        8.19,
+        31.63
+      ]
+    },
+    {
+      "name": "CruiseHot",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        8.19,
+        37.145
+      ],
+      "position_local_m": [
+        0.0,
+        8.19,
+        37.145
+      ],
+      "control": "Only during the departure burn."
+    },
+    {
+      "name": "EngineLeft",
+      "parent": null,
+      "pivot_m": [
+        -5.155,
+        8.19,
+        42.0
+      ],
+      "position_local_m": [
+        -5.155,
+        8.19,
+        42.0
+      ],
+      "socket": {
+        "kind": "exhaust",
+        "position_m": [
+          -5.155,
+          8.19,
+          42.0
+        ],
+        "outward": [
+          -0.0,
+          -0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "EngineRight",
+      "parent": null,
+      "pivot_m": [
+        5.155,
+        8.19,
+        42.0
+      ],
+      "position_local_m": [
+        5.155,
+        8.19,
+        42.0
+      ],
+      "socket": {
+        "kind": "exhaust",
+        "position_m": [
+          5.155,
+          8.19,
+          42.0
+        ],
+        "outward": [
+          -0.0,
+          -0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "EngineTrim",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        8.19,
+        40.021
+      ],
+      "position_local_m": [
+        0.0,
+        8.19,
+        40.021
+      ],
+      "socket": {
+        "kind": "exhaust",
+        "position_m": [
+          0.0,
+          8.19,
+          40.021
+        ],
+        "outward": [
+          -0.0,
+          -0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "WingLeft",
+      "parent": null,
+      "pivot_m": [
+        -5.231,
+        12.027,
+        -2.262
+      ],
+      "position_local_m": [
+        -5.231,
+        12.027,
+        -2.262
+      ]
+    },
+    {
+      "name": "WingRight",
+      "parent": null,
+      "pivot_m": [
+        5.231,
+        12.027,
+        -2.262
+      ],
+      "position_local_m": [
+        5.231,
+        12.027,
+        -2.262
+      ]
+    }
+  ],
+  "craft": "Halcyon",
+  "source": "art/tanker/halcyon.blend",
+  "generator": "art/tanker/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original Lunar Frontier spacecraft, materials, mechanisms and insignia. DejaVu lettering.",
+  "coordinates": "Godot metres, +Y up, -Z forward, assembly origins and motions are ship local.",
+  "cameras": {
+    "boom": {
+      "position_m": [
+        11.57,
+        1.71,
+        4.07
+      ],
+      "aim_m": [
+        0.0,
+        -5.541,
+        0.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "vertical_fov_deg": 76.0,
+      "near_m": 0.051,
+      "mount": "BoomCamera"
+    },
+    "alignment": {
+      "position_m": [
+        2.108,
+        0.224,
+        0.451
+      ],
+      "aim_m": [
+        0.0,
+        -7.0,
+        0.0
+      ],
+      "up": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "vertical_fov_deg": 57.0,
+      "near_m": 0.037,
+      "mount": "DockCamera"
+    },
+    "window": {
+      "position_m": [
+        -6.83,
+        3.532,
+        -18.45
+      ],
+      "aim_m": [
+        0.0,
+        -2.413,
+        0.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "vertical_fov_deg": 47.0,
+      "near_m": 0.045,
+      "mount": "SightGallery"
+    }
+  },
+  "sampled_positions": 65,
+  "stages": {
+    "Harbour": [
+      "Harbour",
+      "DockRing",
+      "DockLights",
+      "CaptureLatch01",
+      "CaptureLatch02",
+      "CaptureLatch03",
+      "CaptureLatch04",
+      "DockCamera",
+      "BoomCamera"
+    ],
+    "Spine": [
+      "Spine"
+    ],
+    "Habitat": [
+      "Habitat",
+      "CabinLights",
+      "SightGallery"
+    ],
+    "Propulsion": [
+      "ThrustFrame",
+      "CruiseHot",
+      "EngineLeft",
+      "EngineRight",
+      "EngineTrim"
+    ],
+    "Photovoltaics": [
+      "WingLeft",
+      "WingRight"
+    ]
+  },
+  "source_bytes": 15006240
+}
