@@ -6,6 +6,7 @@ const Map:=preload("res://scripts/session/cartography.gd")
 const Catalog:=preload("res://scripts/sim/catalog.gd")
 const Line:=preload("res://scripts/sim/production.gd")
 const Grid:=preload("res://scripts/sim/grid.gd")
+const FlightRange:=preload("res://scripts/sim/flight_range.gd")
 const MAP_SHADER:=preload("res://shaders/region_chart.gdshader")
 const TABS:=["Topography","Slopes","Sunlight","Power","Freight"]
 const MIN_SPAN:=60.
@@ -159,6 +160,14 @@ func _rebuild() -> void:
 	if tab==0:
 		_list.append({"label":Map.ROVER,"name":Map.ROVER,"detail":"Crew rover","guide":"Find the driver’s door on the left of the cockpit.",
 			"position":game.pilot.rover.position,"id":0,"tone":OKAY})
+		var apron:int=game.yard.closest("launch",Vector3.ZERO)
+		if apron and not game.yard.closest("gallery",Vector3.ZERO):
+			var options:=FlightRange.hints(game.yard,apron)
+			options.sort_custom(func(a,b):return a.distance<b.distance)
+			for v:Dictionary in options:
+				_list.append({"label":v.label,"name":v.label,"position":v.position,"id":0,"tone":OKAY,
+					"detail":"G01   /   Clear view   ·   %.0f m to L01"%v.distance,
+					"guide":"Site for the observation gallery. Bring seven frames, a gallery kit and 2.4 kW. Select G01 near the marker."})
 		for key:String in game.yard.archives.logbook:
 			var relics=game.relics
 			var recovered:bool=game.yard.archives.ready(key)

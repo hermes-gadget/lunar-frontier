@@ -2,6 +2,7 @@ class_name PolarSurvey
 extends RefCounted
 ## Exploration and route evidence share the same physical traversal. A pin
 ## is a navigation aid. It cannot create a corresponding driving sample.
+const RangeSite:=preload("res://scripts/sim/flight_range.gd")
 const Guidance:=preload("res://scripts/routes/recon.gd")
 const History:=preload("res://scripts/routes/survey.gd")
 const Geography:=preload("res://scripts/world/region.gd")
@@ -59,6 +60,8 @@ func tick(dt:=1./60.) -> void:
 			if delta<2.: kilometres+=delta*.001
 		_last_drive=p
 	else: _last_drive=Vector3.INF
+	if waypoint in RangeSite.SHELF_NAMES:
+		if not game.yard.closest("launch",feet) or game.yard.closest("gallery",feet):clear()
 	if waypoint==ROVER: point=game.pilot.rover.position
 	elif unit_id and game.yard.fleet.lines.has(unit_id):
 		point=game.yard.fleet.pose(game.yard.fleet.lines[unit_id]).origin

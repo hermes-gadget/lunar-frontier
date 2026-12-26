@@ -40,6 +40,7 @@ var zone := ""
 var cabin := 0
 var pressure := 0.
 var door_status := ""
+var face_distance:=9.
 var _focus := Vector3.ZERO
 var _optical_shade:={}
 
@@ -352,6 +353,7 @@ func aim(camera: Camera3D, operator: CharacterBody3D, reach:=9., include_lines:=
 	var fwd: Vector3 = -camera.global_basis.z
 	var query:=PhysicsRayQueryParameters3D.create(src,src+fwd*reach,1,[operator.get_rid()])
 	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+	if include_vehicles:face_distance=reach if hit.is_empty() else src.distance_to(hit.position)
 	if not hit.is_empty():
 		var node: Node=hit.collider
 		while is_instance_valid(node) and node!=self:

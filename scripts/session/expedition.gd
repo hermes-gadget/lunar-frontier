@@ -473,6 +473,15 @@ func _physics_process(dt: float) -> void:
 		target=camp.aim(camera,actor,9.,false,true)
 		colleague=crew.nearby(camera,actor)
 	else: target=0
+	if lamp.visible:
+		# The same helmet rangefinder that picks panels backs off the
+		# work light at arm's length. Keep the previous range in menus.
+		var near:=smoothstep(.55,4.8,camp.face_distance)
+		var strength:=lerpf(.78,21.,near)
+		if camp.cabin:strength=minf(strength,2.8)
+		if scope_view>0. or fabricator.aerial!=0:strength=0.
+		var response:=26. if lamp.light_energy>strength else 5.
+		lamp.light_energy=lerpf(lamp.light_energy,strength,1.-exp(-dt*response))
 	valley.update_view(camera.position,actor.position)
 	if valley.lighting.contacts.enabled:
 		var intensity:=0. if camp.cabin or _onboard and arrival.hatch<2. else .53

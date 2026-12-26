@@ -15,6 +15,7 @@ const CHILL_KW:=16.
 const CHECKOUT:=30.
 # Surveyed shelves on the ridge, east flank and basin floor. A candidate
 # still has to clear the chosen pad, new buildings and today's terrain.
+const SHELF_NAMES:=["South Rim","East Shelf","West Hollow","Upper Shelf"]
 const SHELVES:=[Vector2(1483.143,1062.79),Vector2(1565.083,877.4171),
 	Vector2(1076.752,980.5625),Vector2(1602.961,984.5)]
 
@@ -85,9 +86,12 @@ static func placement(field,units:Dictionary,plan:Dictionary,apron:int,gallery:i
 static func hints(yard,pad:int) -> Array[Dictionary]:
 	var list:Array[Dictionary]=[]
 	if pad:
-		for v:Vector2 in SHELVES:
-			var p:Vector3=yard.field.ground(v)
+		for i in SHELVES.size():
+			var p:Vector3=yard.field.ground(SHELVES[i])
 			var yaw:=bearing(p,yard.units[pad].position)
 			var plan:Dictionary=yard.preview("gallery",p,yaw,[],false)
-			if plan.ok:list.append({"position":plan.position,"name":"Clear view   /   %.0f m"%span(plan.position,yard.units[pad].position)})
+			if plan.ok:
+				var meters:=span(plan.position,yard.units[pad].position)
+				list.append({"position":plan.position,"name":"%s   /   %.0f m"%[SHELF_NAMES[i],meters],
+					"distance":meters,"label":SHELF_NAMES[i]})
 	return list

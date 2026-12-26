@@ -367,3 +367,10 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 ## Port 01
 
 * Reviewed the [close views of capture and release](../captures/expedition/coupler). The 6,730 in-engine rig checks, independent GLB audit and image tests on both Low and High passed in the shared tree. The image test reads lock lamps and levels at the display, including a repeated state after the plugs retract. Related checks covered 12,463 plume conditions and 880 orbit conditions. This is an isolated docking test.
+
+
+## From Harbor to Departure Terrace
+
+* The loaded first trip used two T12 pylons and the public Lay trunk action. Total grid trunk length reached 3,730 m. The 289 kg construction kit came from Kestrel outside the slab. The apron ran at 3.6 kW and took the six remaining spacecraft parts, leaving 127 kg on Kestrel. Repeated that installation and walk on Low and High, 32 checks each. [Range sequence](../captures/expedition/terrace).
+* Reloaded the receipt. Took the kit into the EVA pack, selected East Shelf and walked over to build G01. Connected 177.89 m of lead and verified 2.4 kW and full pressure on the original crew circuit. Replayed on Low. The extra check in the headless run verifies that the temporary site marker clears on installation.
+* On the empty trip back, the test driver took a corner too fast at 779 m east, 423 m south. Following the chart speeds reduced the maximum deviation from 4.54 m to 0.96 m and completed the 1.74 km approach. Odometer 30.159 km. Loaded 48 liquid pallets from the same workshop.

@@ -186,3 +186,7 @@
 * Using the centre of the 26 m slab as a delivery socket made legal truck parking impractical. L01 budgets kits and accepts hardware at the inspection stand. The 12 m limit is tested just inside and outside it.
 * Independent kit orders could spend a motor reserved for the tower. The dry consignment requests both kits and all six dry parts together. The combined tanker order previously obscured this option and the quick load omitted the kits. Both work and load screens now lead with separate consignments and recognise split inventories.
 * The gallery bore missed at other elevations. Both the barrel and the view now pivot at the optical axis and use the constructed apron as their target.
+
+
+* The helmet light washed out the tower's gauges near the inspection panel. Reuse the pick ray to reduce lamp intensity at arm's length. Verified the filled cargo scale at 0.87 m on Low and High.
+* The input replay paused by pressing Escape after the delivery had already closed the console. Removed this extra input and reloaded the actual receipt. The approach now walks around the rail gate and the truck.

@@ -226,7 +226,7 @@ func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) 
 		var terrain_speed:=8.15 if marks[marker].distance_to(marks[marker+1])>82. else 5.25
 		if absf(error)>.25:terrain_speed=4.05
 		if label=="return" and marker<9:terrain_speed=2.82
-		if not reverse and game.chart.guided and label in ["glass","spur","return_spur","return_glass"]:
+		if not reverse and game.chart.guided and label in ["glass","spur","return_spur","return_glass","transmission","terrestrial","empty_back","cold_up"]:
 			var chart=game.chart
 			terrain_speed=minf(terrain_speed,chart.guide.pace[chart.progress])
 		if reverse:
@@ -241,7 +241,7 @@ func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) 
 		axis(JOY_AXIS_LEFT_X,signf(toward)*(.16+.84*absf(toward)))
 		axis(JOY_AXIS_TRIGGER_LEFT if reverse else JOY_AXIS_TRIGGER_RIGHT,(.16+.84*clampf(delta*.62,0.,1.)) if delta>0. else 0.)
 		brake(stopping or delta<-.48)
-		if record and left<90.:
+		if record and (left<90. or label=="empty_back" and p.distance_to(Vector2(761.,413.))<27.):
 			if not marked:
 				tap(KEY_F5)
 				marked=true
