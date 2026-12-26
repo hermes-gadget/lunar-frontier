@@ -39,6 +39,9 @@ var speed_mps := 0.0
 var forward_mps := 0.0
 var load_kg := 0.0
 var grounded_wheels := 0
+var _keel_rest := 0.0
+var high_centered: bool:
+	get:return _keel_rest >= .8
 var blocked_by_rock := 0.0 # +1 ahead, -1 astern, 0 clear
 var _traction_ratio := TREAD_GRIP
 var _traction_ceiling := TREAD_GRIP
@@ -235,6 +238,7 @@ func recover(at: Transform3D) -> void:
 	forward_mps = 0.0
 	grounded_wheels = 0
 	blocked_by_rock = 0.0
+	_keel_rest = 0.0
 	_assist.reset()
 	assist_active = false
 	assist_brake = 0.0
@@ -327,6 +331,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		else:
 			wheel_pressure[i] = 0.0
 	blocked_by_rock = _rock_contact(state)
+	# A high-centred rover has too few wheels down to dismount, but can
+	# still stand upright. Require a settled hull contact, even at zero
+	# forward speed. Losing wheel contact on a lunar hop is normal.
+	if not parked and grounded_wheels < 2 and state.get_contact_count() > 0 \
+			and state.linear_velocity.length_squared() < .12*.12 and state.angular_velocity.length_squared() < .08*.08:
+		_keel_rest += step
+	else:
+		_keel_rest = 0.0
 	# A parked save may restore outside the player's collision tile. Distinguish
 	# unloaded relief from an actual airborne vehicle before letting it settle.
 	_missing_tile = false

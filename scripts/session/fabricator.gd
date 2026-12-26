@@ -476,6 +476,9 @@ func _site() -> void:
 	elif mode=="digger" and plan.mineral!="":
 		var time: float=Catalog.Book.RULES[plan.mineral][2]
 		detail="%s    /    %.1f per min"%[Catalog.noun(plan.mineral),60./time]
+	if mode=="launch" and yard.parked.is_finite() and not yard.unlimited:
+		var distance:float=game.orders.dock_distance(yard.parked.distance_to(plan.receiving))
+		detail="Kestrel to stand    %.1f / 12 m"%distance
 	if mode=="gallery" and valid:
 		var apron:int=yard.closest("launch",point)
 		if apron and Yard.RangeSite.tower_side(yard.units[apron],plan.position):

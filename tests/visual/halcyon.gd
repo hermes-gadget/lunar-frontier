@@ -21,6 +21,9 @@ func start_sequence() -> void:
 	apron_rig=game.camp.rigs[apron_id]
 	print("Departure station ",apron_id,"  G01 ",dome_id,"   ",game.camp.zone,"  ",game.orders.block_reason())
 	check(game.orders.qualified() and game.camp.cabin==dome_id,"Live departure window")
+	if "--check-notice" in OS.get_cmdline_user_args():
+		await save_session()
+		check(game.visor.messages.any(func(m):return m.title=="Colony saved"),"Actual preflight save notification")
 	tap(KEY_E)
 	await tick(6)
 	if not await on_row("depart"):return
@@ -61,6 +64,7 @@ func hold_sequence() -> void:
 	check(not apron_rig.sequence and apron_rig.tanker.visible and game.orders.signed(),"Keep complete order")
 	check(game.orders.checkout()==0. and not game.yard.units[apron_id].conditioning,"Pumps stood down")
 	check(not root.disable_3d and game.visor.visible,"View restored")
+	check(not game.visor.messages.any(func(m):return m.title=="Colony saved"),"No stale preflight notification on stand down")
 
 
 func onward() -> void:
@@ -105,6 +109,12 @@ func film() -> void:
 			return
 		capture(shot[1])
 		var sequence=game.flight
+		match shot[1]:
+			"inside":check(not game.visor.messages.any(func(m):return m.title=="Colony saved"),"Expire preflight saves during the film")
+			"pitch":check("2 MIN LATER" in sequence.monitor.stage,"Signal the ascent time jump")
+			"edge":check(sequence.monitor.stage=="ASCENT","Restore normal ascent telemetry")
+			"meet":check("NEXT ORBIT" in sequence.monitor.stage,"Explain the skip to rendezvous")
+			"deck":check(sequence.monitor.stage=="RENDEZVOUS","Clear the orbit transition")
 		if shot[1] in ["tower","clear","climb"]:
 			var axis:Vector3=dome.parts.OpticalAxis.global_position
 			var mid:Vector3=apron_rig.tanker.to_global(Vector3.UP*7.13)

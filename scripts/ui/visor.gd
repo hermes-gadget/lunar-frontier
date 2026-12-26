@@ -68,10 +68,14 @@ func refresh(dt: float) -> void:
 		_contract_text=field.orders.field_status()
 	pulse = maxf(0.,pulse-dt)
 	exposure += dt
-	for m in messages:
-		m.t -= dt
-	if not messages.is_empty() and messages[0].t<=0: messages.pop_front()
+	age_notifications(dt)
 	queue_redraw()
+
+
+func age_notifications(dt:float) -> void:
+	for i in range(messages.size()-1,-1,-1):
+		messages[i].t -= dt
+		if messages[i].t<=0:messages.remove_at(i)
 
 
 func _draw() -> void:
@@ -528,7 +532,7 @@ func _center() -> void:
 
 func terrain_notice() -> String:
 	var car=field.pilot.rover
-	if field.pilot.needs_jacks:return controls.hint("use")+"   /   RIGHT ROVER"
+	if field.pilot.needs_jacks:return controls.hint("use")+"   /   "+field.pilot.seat_action.to_upper()
 	var roll:=absf(rad_to_deg(car.roll_angle()))
 	if roll>=13.:return "LEAN %d°    /    SLOW"%roundi(roll)
 	if car.bank_warning():

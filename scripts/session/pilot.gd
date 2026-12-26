@@ -18,10 +18,24 @@ var field: Region
 var audio: Mix
 var actor: Suit
 var driving := false
-var needs_jacks: bool:
+var overturned: bool:
 	get:return rover.basis.y.y<.49
+var needs_jacks: bool:
+	get:return overturned or rover.high_centered
 var seat_action: String:
-	get:return "Right rover" if needs_jacks else "Dismount"
+	get:
+		if overturned:return "Right rover"
+		return "Use jacks" if rover.high_centered else "Dismount"
+var _exit_prompt := 0.
+var exit_hint: String:
+	get:
+		if not driving:return ""
+		if overturned:return "Use the recovery jacks to set Kestrel upright"
+		if rover.high_centered:return "Wheels clear. Use the jacks to free Kestrel."
+		if _exit_prompt<=0.:return ""
+		if rover.grounded_wheels<2:return "Let Kestrel settle before leaving the cab."
+		if rover.speed_mps>EXIT_LIMIT:return "Brake to a stop before leaving the cab."
+		return ""
 var chase := false
 var looking_back := false
 var unlocked := false
@@ -64,6 +78,7 @@ func record() -> Dictionary:
 
 
 func restore(data: Dictionary) -> void:
+	_exit_prompt = 0.
 	_blocked_for = 0.
 	_last_block = Vector3.INF
 	rover.recover(data.frame)
@@ -116,8 +131,8 @@ func toggle_seat() -> void:
 		if needs_jacks:
 			recover()
 			return
-		if rover.speed_mps>EXIT_LIMIT or rover.grounded_wheels<2:
-			alert.emit("Brake to a stop on stable ground before leaving the cab.")
+		if rover.grounded_wheels<2 or rover.speed_mps>EXIT_LIMIT:
+			_exit_prompt=4.
 			return
 		var point := _find_step()
 		if not point.is_finite():
@@ -243,6 +258,10 @@ func _check_rock(dt: float, inputs: Controls, can_split: bool) -> void:
 
 
 func tick(dt: float, inputs: Controls, can_drive: bool, can_split:=false) -> void:
+	if _exit_prompt>0.:
+		if not driving or needs_jacks or (rover.grounded_wheels>=2 and rover.speed_mps<=EXIT_LIMIT):
+			_exit_prompt=0.
+		else:_exit_prompt=maxf(0.,_exit_prompt-dt)
 	if door>0.:
 		door_timer -= dt
 		door = move_toward(door,0.,dt*1.85) if door_timer<0. else 1.

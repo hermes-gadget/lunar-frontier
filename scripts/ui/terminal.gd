@@ -190,9 +190,8 @@ func _operations() -> void:
 			"Automatic" if game.provisions.stores.has(unit_id) else "Available",TEXT,
 			"Top up the nearby quarters with water, oxygen and nutrient solution. Active workshop orders are protected.")
 	if k in ["depot","dispatch"] and (yard.phase>=2 or yard.sandbox):
-		var task:Dictionary=yard.jobs.get(unit_id,{})
-		entry("work","Work orders",task.get("status","Set up workshop"),COPPER,
-			"Connect a row of machines by conveyor. The depot sends out each input and brings finished material back.")
+		entry("work","Work orders",workshop_status(unit_id),COPPER,
+			"The depot sends inputs along a conveyor to the connected tools and brings finished material back.")
 	if k=="dispatch" or yard.fleet.berths.has(unit_id):
 		var serial:int=yard.fleet.berths.get(unit_id,0)
 		entry("dispatch","Road freight","Tern %02d"%serial if serial else "Survey",OKAY,

@@ -3,6 +3,9 @@ extends "res://tests/visual/ice_road.gd"
 ## cockpit share the physical screen texture. A chase camera releases both.
 
 
+const TestSupport:=preload("res://scripts/structures/solid.gd")
+
+
 func camera_test() -> void:
 	var filled:bool="--resume" in OS.get_cmdline_user_args()
 	await boot()
@@ -108,8 +111,56 @@ func toppled() -> void:
 		capture("upright_pad" if controller else "upright")
 
 
+func chassis_rest() -> void:
+	# Rest the keel on a narrow solid between the wheel tracks. The first
+	# second is a free fall with no wheel support and zero forward speed.
+	var cargo:Dictionary=game.yard.truck.duplicate(true)
+	var mass:float=rover.load_kg
+	var base:Vector3=rover.position
+	var turn:=Basis(Vector3.UP,rover.rotation.y)
+	var perch:=TestSupport.fixed(game,"RockLedge")
+	perch.transform=Transform3D(turn,base)
+	var ledge:=TestSupport.box(perch,Vector3(0,.65,0),Vector3(1.92,1.3,2.9))
+	var block:=BoxMesh.new()
+	block.size=ledge.shape.size
+	var support_mesh:=MeshInstance3D.new()
+	support_mesh.mesh=block
+	ledge.add_child(support_mesh)
+	for controller:bool in [false,true]:
+		rover.global_transform=Transform3D(turn,base+Vector3.UP*2.55)
+		rover.linear_velocity=Vector3.ZERO
+		rover.angular_velocity=Vector3.ZERO
+		rover.reset_physics_interpolation()
+		await tick(60)
+		check(rover.grounded_wheels==0 and not game.pilot.needs_jacks,"A free fall is not a stuck rover")
+		if controller:pad(JOY_BUTTON_X)
+		else:tap(KEY_E)
+		await tick(4)
+		check(game.pilot.driving and rover.position.y>base.y+1.35,"No midair dismount or recovery")
+		check("settle" in game.visor.hint,"Display the temporary wait only while airborne")
+		capture("wait_pad" if controller else "wait")
+		await tick(190)
+		print("Perched ",rover.position,"  Wheels ",rover.grounded_wheels,"  Speed ",rover.linear_velocity.length(),"  Action ",game.pilot.offer())
+		check(rover.grounded_wheels==0 and rover.basis.y.y>.96,"Keel at rest on the ledge")
+		check(game.pilot.needs_jacks and game.pilot.offer()=="Use jacks","Offer direct recovery with wheels hanging")
+		check("jacks" in game.visor.hint and "JACKS" in game.visor.terrain_notice(),"Expose jacks on the visor")
+		check(not game.visor.messages.any(func(m):return "settle" in m.note),"No conflicting request to wait")
+		capture("perched_pad" if controller else "perched")
+		if controller:pad(JOY_BUTTON_X)
+		else:tap(KEY_E)
+		await tick(190)
+		check(game.pilot.driving and not game.pilot.needs_jacks,"Remain in cab and clear the ledge")
+		check(game.pilot.offer()=="Dismount" and rover.grounded_wheels>=3,"Find ground beneath the wheels")
+		check(game.pilot.exit_hint=="","Clear the exit prompt once supported")
+		capture("freed_pad" if controller else "freed")
+		check(game.yard.truck==cargo and is_equal_approx(rover.load_kg,mass),"Retain freight through recovery")
+	perch.queue_free()
+	await tick(2)
+
+
 func _run() -> void:
 	await camera_test()
 	if not failed:await toppled()
+	if not failed:await chassis_rest()
 	print("Kestrel mirrors. Checks ",checks,"  Errors ",failed)
 	await root_app.shutdown(int(failed>0))

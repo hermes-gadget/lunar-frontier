@@ -353,7 +353,17 @@
 
 * The cargo view used the same warning color for a transfer receipt and a payload error. A second confirmation could move the item that replaced the emptied stack under the highlight. The [repeated gamepad test](QA.md#moving-the-last-item-in-a-stack) now preserves the receipt and leaves the next stack untouched. Successful transfers name the destination. The next item shows its mass and the actual free space.
 
+### The last drive
+
+* **Fixed.** Even with the complete kit in the truck, a launch apron could report a shopping list when its receiving stand was just over 12 m away. Placement now [marks the receiving stand](QA.md#finding-the-still-loaded-apron-kit), measures it from Kestrel and explains when to rotate the platform or park closer. A missing part still appears as a shortage.
+* **Fixed.** The order suggested an observation site without offering to mark it. Choose **Track** on the order panel to pin the suggested shelf and select it on the terrain map. Other ridges remain available.
+* **Fixed.** At 0.0 m/s on a rock, the visor offered to dismount, then asked the driver to brake. A stationary chassis in sustained contact with fewer than two wheels down now offers the jacks directly. A free fall does not qualify.
+* **Fixed.** An idle six-machine line showed **Set up workshop** back at the desk. Both shortcuts give the tool count when connected. Live job status takes precedence.
+
 ### Launch review
+
+* **Fixed.** A preflight manual save could reappear as a new confirmation after the flight. Its visible lifetime stopped when the visor was hidden. The flight now ages those notifications. The save itself remains a preflight checkpoint.
+* **Changed.** A player missed two minutes on the mission clock between tower clearance and the pitch programme. The telemetry now identifies the two-minute cut and the move to the next orbit.
 
 * **Fixed in the benchmark.** At 960 × 540 the progress strip obscured the order card. It now uses the visor's scale and the lower edge of the measured card. The construction and flight strips retain dedicated positions. The column for the preset and percentage uses the rendered text width.
 

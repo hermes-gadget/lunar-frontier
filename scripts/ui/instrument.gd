@@ -31,6 +31,8 @@ var right:=Rect2()
 var main_width:=.42
 var want_input:=true
 var _paging:=Vector2.ZERO
+var _layout_revision:=-1
+var _linked_tools:={}
 
 
 func setup(world: Node) -> void:
@@ -79,6 +81,19 @@ func refill() -> void:
 func say(text: String) -> void:
 	tip(text,4.)
 	effect("select")
+
+
+func workshop_status(depot_id:int) -> String:
+	if yard.jobs.has(depot_id):return yard.jobs[depot_id].status
+	# Both panels rebuild their rows every frame. The conveyor topology
+	# changes only when the yard is rebuilt.
+	if _layout_revision!=yard.revision:
+		_linked_tools.clear()
+		_layout_revision=yard.revision
+	if not _linked_tools.has(depot_id):
+		_linked_tools[depot_id]=Yard.Work.inspect(yard,depot_id).edges.size()
+	var tools:int=_linked_tools[depot_id]
+	return Catalog.counted(tools,"tool")+" connected" if tools else "Set up workshop"
 
 
 func entry(key: String, label: String, value: String="", tint:=SUB, note: String="") -> void:

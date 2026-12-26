@@ -167,6 +167,29 @@ func _dock_range(dock:Dictionary) -> void:
 		_segment(a,b,tint,2.6)
 
 
+func _inspection_stand() -> void:
+	# The L01 apron has two ramps but only one cargo receiver.
+	var at:Vector3=tool.plan.receiving
+	var tint:Color=field.visor.color_ok if yard.in_reach(at) or yard.unlimited else WARN
+	var label:="Inspection stand"
+	if camera.is_position_behind(at) or not Rect2(Vector2(35,100),span-Vector2(70,355)).has_point(_project(at)):
+		field_marker(at,label,tint)
+		return
+	var p:=_project(at)
+	var width:=measure(label,19,strong)+40.
+	var x:=clampf(p.x,width*.5+margin,span.x-width*.5-margin)
+	var y:=p.y+79. if p.y<219. else p.y-79.
+	var end:=Vector2(x,y)
+	var box:=Rect2(x-width*.5,y-21.,width,42.)
+	line(p,end,INK,5.)
+	line(p,end,tint,2.)
+	pip(p,12.,tint)
+	draw_rect(box,DARK)
+	line(box.position,box.position+Vector2.DOWN*42.,tint,3.)
+	copy(end,label,19,tint,strong,.5)
+	titles.append(box.grow(6.))
+
+
 func _ground(point:Vector2) -> Vector3:
 	return yard.field.ground(point)+Vector3.UP*.18
 
@@ -265,6 +288,7 @@ func _overlay(dock:Dictionary) -> void:
 		var color: Color=field.visor.color_ok if tool.valid else ERROR
 		_outline(tool.plan,color)
 		if not dock.is_empty():_dock_range(dock)
+		if tool.mode=="launch":_inspection_stand()
 		for future in tool.next_hints:
 			_outline(future,Color(OKAY if future.ok else WARN,.76),true)
 			_label(future.center+Vector3.UP*1.37,Catalog.noun(future.kind),OKAY if future.ok else WARN)
@@ -356,7 +380,10 @@ func hint_groups() -> Array:
 	if tool.aerial!=0:
 		assistance.append_array(height_keys)
 	elif tool.ghost:
-		var change: String=controls.hint("slow")+" + "+controls.hint("map")+" / "+controls.hint("camera") if controls.pad else "Wheel"
+		var change:="Wheel"
+		if controls.pad:
+			var modifier:String=controls.hint("slow")+" + "
+			change=modifier+controls.hint("map")+" / "+modifier+controls.hint("camera")
 		assistance.append([change,"Reach %+.1f m"%tool.reach_offset if not is_zero_approx(tool.reach_offset) else "Reach"])
 	assistance.append([controls.hint("camera"),"Suit view" if tool.aerial else "Relay view"])
 	return [keys,assistance] if tool.ghost else [keys+assistance]

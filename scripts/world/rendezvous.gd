@@ -191,7 +191,9 @@ func _ascent(t:float) -> void:
 	var p:=(t-INSERT)/(APPROACH-INSERT)
 	var heading:=Vector3(_heading.x,0.,_heading.y)
 	var side:=heading.cross(Vector3.UP)
-	leg="ASCENT"
+	# The range camera ends at T+00:12 and orbital footage starts near
+	# T+02:11. Call out the edit before reverting to the normal stage name.
+	leg="ASCENT   /   2 MIN LATER" if t<INSERT+2.75 else "ASCENT"
 	display="%.1f km    /    Pitch programme"%(limb.altitude*.001)
 	halcyon.hide()
 	harrier.basis=Basis(side,-(heading.cross(side)), -heading).orthonormalized()
@@ -235,7 +237,7 @@ func sample(t:float) -> void:
 		_ascent(t)
 		return
 	_formation(t)
-	leg="RENDEZVOUS"
+	leg="RENDEZVOUS   /   NEXT ORBIT" if t<APPROACH+3. else "RENDEZVOUS"
 	display="98 km    /    %.2f m to contact"%gap
 	if t<44.8:
 		var a:=(t-40.)*.21

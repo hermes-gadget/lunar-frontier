@@ -6,6 +6,8 @@ The rover uses a Jolt rigid body. Each wheel samples five points on its tread ag
 
 If a boulder catches the chassis, hold the drive control briefly. A warning identifies a rock ahead or behind and shows the key or trigger that will back you away. When the splitter is available you can also park, exit and choose **Dismantle** in Build. Aim at the boulder and hold the indicated control to split it.
 
+When the chassis rests on a ledge with fewer than two wheels down, the visor switches from **Dismount** to **Use jacks**. Wait for the rover to settle, then press **E** or **X**. **Right rover** uses the same control after a rollover. Both actions keep the driver seated and preserve the payload. The jacks look for a clear patch of ground nearby. If the surface is too steep, use the recovery controls on the Shift clock tab.
+
 ## Integration
 
 Preload `res://scripts/vehicles/kestrel.gd`, construct one body, call `make(quality)` and add it to the world. The body is on layer 4. The world and solid obstacles use layer 1. The resting origin is ground beneath the middle axle, forward is local −Z and ride height comes from the six struts. The physical terrain patch should follow the occupied vehicle.

@@ -43,6 +43,12 @@ func dry_run() -> void:
 	var stand:Vector3=preview.receiving
 	yard.parked=stand+Vector3.FORWARD*12.005
 	check(yard.construct("launch",p,0.)<0 and yard.truck==dry and yard.frames==29,"Dock radius denies remote spend")
+	check("Kestrel" in yard.last_error and "stand" in yard.last_error,"Complete but distant kit needs parking guidance")
+	check(Orders.dock_distance(12.005)>12.,"A failed reach check cannot display 12.0 m")
+	yard.truck.erase("motor")
+	var short:=yard.preview("launch",p,0.)
+	check(not short.ok and "Hub motor" in short.message and "Kestrel" not in short.message,"Do not promise a complete kit if a motor is missing")
+	yard.truck=dry.duplicate()
 	yard.parked=stand+Vector3.FORWARD*11.99
 	var site:=install("launch",p.x,p.z)
 	if site<0:return

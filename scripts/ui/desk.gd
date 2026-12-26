@@ -169,6 +169,9 @@ func _order() -> void:
 		if dest and ready>0:
 			entry("deliver","Deliver cargo","%d here"%ready,COPPER,
 				"Submit requested material from the field pack or the nearby vehicle and stores.")
+		if _guidance.has("shelf"):
+			entry("shelf","Track "+_guidance.shelf,distance_text(game.actor.position.distance_to(_guidance.at)),OKAY,
+				"Mark this G01 site on the visor and rover display. Compare other sites in Topography.")
 		entry("need","Plan outstanding cargo","Materials",OKAY,"Follow the complete production chain for all undelivered items.")
 		for k:String in orders.stage().goods:
 			var due:int=orders.stage().goods[k]
@@ -191,7 +194,7 @@ func _order() -> void:
 				if u.kind not in ["depot","dispatch"]:continue
 				if not game.can_reach(u.id):continue
 				entry("work:"+str(u.id),"Work orders   /   "+game.fabricator.tag(u.id),
-					yard.jobs.get(u.id,{}).get("status","Set up workshop"),COPPER,
+					workshop_status(u.id),COPPER,
 					"Operate the machines on this depot’s conveyor. Supply incoming freight at the depot.")
 				if u.kind=="dispatch" or yard.fleet.berths.has(u.id):
 					var serial:int=yard.fleet.berths.get(u.id,0)
@@ -347,6 +350,10 @@ func activate(key:String) -> void:
 						choose(i)
 						effect("select")
 						break
+		"shelf":
+			if not _guidance.has("shelf"):return
+			game.chart.set_marker(_guidance.shelf,_guidance.at)
+			game.close_panel()
 		"commissions": game.projects.open()
 		"crew": game.household.open()
 		"inventory": game.open_screen("inventory")

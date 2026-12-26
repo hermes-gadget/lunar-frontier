@@ -193,10 +193,11 @@ func from_rover(kind:String,at:Vector3,yaw:=0.) -> Dictionary:
 	return load_items
 
 
-func missing(need: Dictionary, at: Vector3) -> String:
+func missing(need: Dictionary, at: Vector3, preview_parked:=false) -> String:
 	if unlimited or need.is_empty(): return ""
 	var supply := {}
 	for inventory in parts_stock(at): Line.add(supply,inventory)
+	if preview_parked and parked.is_finite() and not in_reach(at):Line.add(supply,truck)
 	var list := PackedStringArray()
 	for k: String in need:
 		var short := int(need[k])-int(supply.get(k,0))
@@ -335,12 +336,22 @@ func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_
 		info.message=separation
 		info.ok=false
 	elif check_price and not needed.is_empty():
+		# Distinguish a complete but distant load from a shopping list.
 		info.message="Bring "+needed+"."
+		if not truck.is_empty() and missing(spec.parts,info.receiving,true).is_empty():
+			info.message=_parking_hint(kind)
 		info.ok=false
-	elif check_price and not unlimited and available_frames(info.receiving)<Catalog.CARDS[kind].cost:
+	elif check_price and not unlimited and available_frames(info.receiving)<spec.cost:
 		info.message="Not enough build frames within reach."
+		if parked.is_finite() and not in_reach(info.receiving) and available_frames(info.receiving)+int(truck.get("frame",0))>=spec.cost:
+			info.message=_parking_hint(kind)
 		info.ok=false
 	return info
+
+
+func _parking_hint(kind:String) -> String:
+	if kind=="launch":return "Rotate the stand toward Kestrel or park closer."
+	return "Park Kestrel within 12 m to use the cargo aboard."
 
 
 func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nearby := false) -> int:

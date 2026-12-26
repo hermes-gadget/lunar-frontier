@@ -499,6 +499,7 @@ func _physics_process(dt: float) -> void:
 	elapsed += dt
 	_last_recovery = maxf(0.,_last_recovery-dt)
 	if flight:
+		visor.age_notifications(dt)
 		services.tick(dt)
 		_advance_colony(dt)
 		flight.tick(dt)
@@ -764,8 +765,7 @@ func _feedback(dt: float) -> void:
 	visor.guidance = arrival.guidance()
 	if visor.guidance.is_empty():
 		visor.guidance = orders.guidance(actor.position,chart.waypoint)
-	visor.hint = camp.door_status
-	if pilot.driving and pilot.needs_jacks:visor.hint="Use the recovery jacks to set Kestrel upright"
+	visor.hint = pilot.exit_hint if pilot.driving else camp.door_status
 	visor.subsystem = ""
 	if frames>0 and not pilot.driving:
 		visor.subsystem = "%d  BUILD FRAME" % frames+("" if frames==1 else "S")

@@ -35,6 +35,8 @@ The map lists straight-line distances. A gold course on the map shows a possible
 
 Press **Shift** or click the **left stick** while seated to engage low range. Use it before a tight turn, a blind descent or a loaded reverse. Watch the bank warning for the distance to a steep cross slope. **LEAN** means the chassis is already rolling. Ease off, point down a gentle route and brake with room to spare. In lunar gravity a full load can take several truck lengths to stop.
 
+If Kestrel rolls over, press **E** or **X** when **Right rover** appears. If a rock holds the chassis up with the wheels hanging, let it settle. **Use jacks** becomes available on the same button. Either action finds stable ground nearby and keeps you and the load aboard. You can also open **Field desk → Shift clock → Right Kestrel**.
+
 The passenger screen shows the ground ahead with your heading at the top. Check rocks, installations and the course against its 25 m and 50 m rings. Six contact indicators show what the wheels are doing. The screen switches to the tail camera in reverse.
 
 In the cab, hold the right mouse button or B for the rear camera. It also starts when you back up. The corner inset keeps the view in sight if the passenger screen falls outside your field of view. In chase view, hold that same button to look over the front of the truck toward the load. Release it to restore your original angle. Use the steering stick for direction and the triggers for forward and reverse.
@@ -101,7 +103,7 @@ The region map faces north. Compare terrain and current sunlight with the power 
 | Secondary action | X | X |
 | Back | Escape, Backspace or right mouse | B |
 
-In the construction book, number keys 1 through 0 choose a visible plate. Use Z and R or D-pad left and right to rotate a projection. Hold Ctrl or LT for fine adjustment. Aim down toward your feet to reduce range. Adjust the distance with the wheel or LT and D-pad up or down. Change the automatic lead preference with Survey. Click, press X or pull RT to commit. Hold Sprint while committing to repeat the same tool. Release RT between placements. Hold the dismantling tool on its target to recover the installation and its leads. Loose materials stay at the site.
+In the construction book, number keys 1 through 0 choose a visible plate. Use Z and R or D-pad left and right to rotate a projection. Hold Ctrl or LT for fine adjustment. Aim down toward your feet to reduce range. Scroll the wheel to change distance. On a controller use **LT + D-pad up** for farther and **LT + D-pad down** for nearer. D-pad down on its own changes view. Change the automatic lead preference with Survey. Click, press X or pull RT to commit. Hold Sprint while committing to repeat the same tool. Release RT between placements. Hold the dismantling tool on its target to recover the installation and its leads. Loose materials stay at the site.
 
 With a site tool in hand, Change view opens a nearby powered mast. Pan with movement and orbit with look. Use the wheel to change height, or Jump to rise. Hold Precision with Jump to lower it. On a controller these are A and LT + A. Put the tool away, then back out again to return to the suit.
 
@@ -110,6 +112,8 @@ With a site tool in hand, Change view opens a nearby powered mast. Pan with move
 **Order** tracks deliveries and working installations. Select a requested product for its recipe, or plan the outstanding cargo for all undelivered items. A process can be pinned to the desk with X. Use Ingredients to trace a part upstream or Products to see what needs it. A bill can subtract nearby stock. Planning never moves or reserves a physical item.
 
 **Installations** lists remote controls. Your handset can reach a relay up to 370 m away. Masts can pass messages up to 2.2 km over clear terrain. Ridge lines can block these paths. Equipment connected by a closed power circuit also shares data. Approach an isolated machine to operate it locally.
+
+**Player inventory** shows the amount moved, the material and its destination after each transfer. If the next item is too heavy, compare its mass with the remaining space. You can keep tapping to move one item at a time from the same stack. When that stack empties, the panel ignores a rapid second confirmation so it cannot send the next item by accident.
 
 **Cargo** on a machine can move one load, a stack or everything that fits. X switches between the field pack and the vehicle. The depot lists the amount you can unload, allowing for Tern reservations. If space is tight, move stock elsewhere or use **Expand storage** while standing at the depot. A Harbor holds 72, 144 or 216 loads. Approach within 10 m on foot, or park within 12 m when loading Kestrel. Near a marked freight stop the visor switches from road length to bay distance. **Panel** is the distance to the controls. **Transfer range** uses the selected pack or vehicle. The field kit tracks structural frames separately. The rack shows the heaviest class of freight in Kestrel, and the inventory tab lists each item and its mass.
 
@@ -317,9 +321,9 @@ Bring the six tools online at one depot. Check the pantry before a long run. The
 
 **Propellant run** produces 24 loads each of liquid oxygen and liquid hydrogen, 864 kg in all. Take these separately with **Load propellants**. The tanker cargo order on its own excludes both installation kits. Stock in your suit, parts aboard the rover and goods already delivered reduce the corresponding requests.
 
-From the landing bench, head southeast toward Departure Terrace. Join a T12 to the last pylon from **Station** before you pass the 1.4 km limit. Place the apron within 55 m of the terrace marker. Park outside the slab and within 12 m of the console by the short ramp. If you leave the orientation unchanged, the inspection platform is on the north side toward the west corner. Walk up the ramp, turn right, then turn right again to inspect the panel. Deliver dry components and liquids here.
+From the landing bench, head southeast toward Departure Terrace. Join a T12 to the last pylon from **Station** before you pass the 1.4 km limit. Place the apron within 55 m of the terrace marker. The preview marks the **Inspection stand** by the short ramp and measures from there to Kestrel. Park outside the slab. If the truck is more than 12 m from the stand, rotate the apron toward it or drive closer. If you leave the orientation unchanged, the inspection platform is on the north side toward the west corner. Walk up the ramp, turn right, then turn right again to inspect the panel. Deliver dry components and liquids here.
 
-The map suggests shelves for G01. Choose a spot 180–420 m from the apron. South Rim looks past the service tower. East Shelf can be easier to wire, though the tower hides part of Harrier until liftoff. Check that the terrain and any new installations leave a clear view of the tanker. The window turns toward L01 as you place the building. Supply power and walk into the airlock. Stand at the eyepiece and hold the primary trigger to sight the tanker.
+Once the flight hardware is delivered and the G01 kit is aboard, open **Order** on the field desk. Use **Track** beside the suggested shelf to pin it on the visor and rover display. Open **Topography** to compare the alternatives. Choose a spot 180–420 m from the apron. South Rim looks past the service tower. East Shelf can be easier to wire, though the tower hides part of Harrier until liftoff. Check that the terrain and any new installations leave a clear view of the tanker. The window turns toward L01 as you place the building. Supply power and walk into the airlock. Stand at the eyepiece and hold the primary trigger to sight the tanker.
 
 
 ### Clear the range

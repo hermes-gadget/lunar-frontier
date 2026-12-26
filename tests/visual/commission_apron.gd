@@ -36,6 +36,43 @@ func east_network() -> void:
 	if not failed:await save_session()
 
 
+## Optional player-input regression using the actual loaded first convoy.
+func stand_guide(p:Vector3) -> void:
+	await aim_ground(p.x,p.z)
+	await select_build("launch")
+	if failed:return
+	var site=game.fabricator
+	var yard=game.yard
+	var before:Dictionary=yard.truck.duplicate()
+	var found:=false
+	for turn in 24:
+		tap(KEY_R)
+		await tick(3)
+		var d:float=site.plan.receiving.distance_to(rover.position)
+		if d<=yard.DOCK_RADIUS or site.valid:continue
+		if "Kestrel" not in site.note and not site.note.begins_with("Bring "):continue
+		print("Parked kit  ",d,"   ",site.note,"   ",site.detail)
+		capture("stand_beyond")
+		check("stand" in site.note and "Kestrel" in site.note,"Distant kit needs parking advice, not a shopping list")
+		check("12 m" in site.detail and "%.1f"%game.orders.dock_distance(d) in site.detail,"Show Kestrel distance to the rotated receiving stand")
+		found=true
+		break
+	check(found,"Rotate the stand out of reach")
+	if failed:return
+	for turn in 24:
+		tap(KEY_Z)
+		await tick(3)
+		if not site.valid:continue
+		var d:float=site.plan.receiving.distance_to(rover.position)
+		check(d<=yard.DOCK_RADIUS and "%.1f"%game.orders.dock_distance(d) in site.detail,"Rotating back updates the actual stand distance")
+		check("289 kg" in site.detail,"Show the real kit mass")
+		capture("stand_reached")
+		break
+	check(site.valid and yard.truck==before,"Previewing the rotated apron preserves the kit")
+	tap(KEY_ESCAPE)
+	await tick(4)
+
+
 func raise_apron() -> void:
 	var y=game.yard
 	var p:=game.field.site(RangePlan.SITE) as Vector3
@@ -47,6 +84,9 @@ func raise_apron() -> void:
 		print("Kit ",bill,"   reach ",y.Catalog.receiving("launch",p,0.).distance_to(rover.position),"  ",game.frames)
 		check(bill==y.Catalog.CARDS.launch.parts,"Parked by the ramp")
 		if failed:return
+		if "--check-stand" in OS.get_cmdline_user_args():
+			await stand_guide(p)
+			if failed:return
 		apron_id=await build("launch",p.x,p.z,"build_apron")
 		if failed:return
 		await face(p+Vector3.UP*7.)
@@ -121,6 +161,30 @@ func inspect_apron(cold:bool) -> void:
 	if not failed:await save_session()
 
 
+func shelf_navigation() -> void:
+	tap(KEY_TAB)
+	await tick(8)
+	if not await on_row("shelf",false):return
+	var guide:Dictionary=game.desk._guidance
+	if not guide.has("shelf") or not guide.has("at"):
+		fail("No named viewing point")
+		return
+	check(game.desk.rows[game.desk.selected].label=="Track "+guide.shelf,"The order and the shortcut agree on a shelf")
+	capture("track_gallery")
+	pad(JOY_BUTTON_A)
+	await tick(6)
+	var chart=game.chart
+	print("Tracking ",chart.waypoint,"   ",chart.point)
+	check(game.free_look and chart.waypoint==guide.shelf and chart.point.is_equal_approx(guide.at),"Pin the real gallery position")
+	tap(KEY_M)
+	await tick(5)
+	var atlas=game.atlas
+	check(game.panel==atlas and atlas._list[atlas.selected].label==guide.shelf,"Topography reveals the tracked observation shelf")
+	capture("shelf_pin")
+	tap(KEY_ESCAPE)
+	await tick(4)
+
+
 func commission_pad() -> void:
 	if "--resume" in OS.get_cmdline_user_args():await road_state()
 	else:await east_finish()
@@ -130,6 +194,7 @@ func commission_pad() -> void:
 	await raise_apron()
 	if failed or "--install" in OS.get_cmdline_user_args():return
 	await inspect_apron(false)
+	if not failed and "--check-stand" in OS.get_cmdline_user_args():await shelf_navigation()
 
 
 func _run() -> void:

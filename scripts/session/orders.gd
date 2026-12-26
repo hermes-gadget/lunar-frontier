@@ -1118,7 +1118,9 @@ func _site_bearing(feet:Vector3,pad:int,room:int) -> Dictionary:
 				label=v.label
 				point=v.position
 				shortest=m
-		return _directive("Site the observation gallery","Choose "+label+" or another clear view 180–420 m from L01. G01 needs seven frames and 2.4 kW.",point,"gallery")
+		var guide:=_directive("Site the observation gallery","Choose "+label+" or another clear view 180–420 m from L01. G01 needs seven frames and 2.4 kW.",point,"gallery")
+		if not places.is_empty():guide.shelf=label
+		return guide
 	var g:Dictionary=yard.units[room]
 	var entry:Vector3=g.position+Vector3(0,1.5,-7.2).rotated(Vector3.UP,g.yaw)
 	if g.deploy>0.:return _directive("Deploying the gallery","Give the pressure shell time to settle before entering the airlock.",entry)

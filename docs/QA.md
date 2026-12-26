@@ -736,6 +736,43 @@ The same player continued from Manual 02 on Low at 1280 × 720. The independent 
 
 The [final pause](../captures/expedition/field_departure/low-clock.jpg) read 2 h 56 min 14 s, just under the three-hour target. The shift clock was at 07:39:54 on reloading Manual 01. The independent player used three sessions, 1,286 batches of inputs and 2,565 rendered observations on Low, continuing the same colony across two version changes. Fixed simulation steps, time spent reviewing screenshots and gaps between sessions make the wall time unsuitable for estimating human playtime. This run used silent audio. It cannot certify live performance or changes between observations.
 
+### Finding the still-loaded apron kit
+
+A player parked at the launch site with a full 289 kg kit in Kestrel. Placement still called for new parts. Restoring the campaign from step 42 reproduced the misleading list with the receiver 13.121 m away. The position of the stand, at the side of the platform, controls cargo access.
+
+| Out of reach | Rotated toward the truck |
+|---|---|
+| [13.1 m from the inspection stand](../captures/expedition/apron_guide/low-004_stand_beyond.jpg) | [7.9 m with 289 kg available](../captures/expedition/apron_guide/low-005_stand_reached.jpg) |
+
+The Low input replay turned the apron both ways, checked the unchanged cargo before payment, [built it with a controller](../captures/expedition/apron_guide/540p-006_build_apron.jpg), delivered six items and [tracked South Rim](../captures/expedition/apron_guide/low-013_track_gallery.jpg) from the order panel. Opening the chart showed the [same site selected](../captures/expedition/apron_guide/low-014_shelf_pin.jpg). All 45 checks passed on Low and with drawing disabled. The 49-check range test distinguishes 12.005 m, 11.99 m and an actually missing component. An independent review of the first render found two uses of D-pad down side by side. Both reach directions now show the trigger. The 61 input checks and the 45-check apron replay passed again with the new labels, which fit at 960 × 540.
+
+### Freeing a rover with no traction
+
+The independent driver reached 0.0 m/s near Departure Terrace and could neither drive away nor dismount. Using the jacks through Shift clock worked. In a controlled replay a narrow support between the tracks held the chassis with zero wheels touching. Both keyboard and controller then offered a dismount, followed by a request to brake.
+
+The jacks now require at least 0.8 seconds of chassis contact at less than 0.12 m/s and 0.08 rad/s when fewer than two wheels support an upright rover. Rollover recovery still has its [own prompt](../captures/expedition/chassis/low-011_inverted.jpg). Neither slowing near the crest nor a free fall qualifies for the new recovery action.
+
+| Control | In the air | Resting on the hull | Back on the wheels |
+|---|---|---|---|
+| Keyboard | [Wait](../captures/expedition/chassis/low-015_wait.jpg) | [E to use jacks](../captures/expedition/chassis/low-016_perched.jpg) | [Dismount](../captures/expedition/chassis/low-017_freed.jpg) |
+| Gamepad | [Wait](../captures/expedition/chassis/low-018_wait_pad.jpg) | [X to use jacks](../captures/expedition/chassis/low-019_perched_pad.jpg) | [Dismount](../captures/expedition/chassis/low-020_freed_pad.jpg) |
+
+The first Low render still showed a temporary request to wait after presenting the jacks. Using one live instruction cleared that conflict. A repeat at 960 × 540 passed all 63 checks from a loaded campaign save. With drawing disabled the test passed 57 checks each from that save and from sandbox. Cargo and the seat state survived both recoveries.
+
+The integrated run passed all 131 cases. Four reported the accelerated Jolt job wait documented under T01, in EVA, drive, payload and polar terrain. The separate construction replay above reran after the controller label change.
+
+### Idle depots and live orders
+
+In the independent player's postflight colony, D01/08 had six tools. The shortcut still said **Set up workshop**. The saved layout reproduced that mismatch. On Low at 1280 × 720 the [field desk](../captures/expedition/after_departure/low-001_linked_desk.jpg) and [depot console](../captures/expedition/after_departure/low-002_linked_terminal.jpg) now both show six tools connected. Eight checks passed with drawing disabled and again on the display. Separate depots without links still offer setup.
+
+The work order test resumed a first-order return, built a four-tool line and confirmed the idle tool count. Starting production changed the row to **1 tool assigned**. All 99 checks passed, including saving and restoring while a batch was in progress.
+
+### Reading the mission clock
+
+In a Low flight at 960 × 540 the [pitch programme](../captures/expedition/time_cuts/low-018_pitch.jpg) marks a two-minute cut. The [normal ascent](../captures/expedition/time_cuts/low-019_edge.jpg) readout resumes after 2.75 seconds. [Rendezvous](../captures/expedition/time_cuts/low-020_meet.jpg) introduces the next orbit for three seconds. The [approach view](../captures/expedition/time_cuts/low-021_deck.jpg) restores the usual label with a closing distance. This full flight passed 109 checks.
+
+The independent player saw a preflight save notice resurface at G01 after the film. The slot still held the correct preflight state. A quicksave before authorisation reproduced the stale notice ten seconds into the film. The visor now expires hidden messages on flight ticks. Running `tests/visual/halcyon.gd` with `--resume --check-notice` passed 110 checks, and adding `--hold` passed 18 checks covering a paused countdown and stand down.
+
 ### Reversing the Kestrel power lead
 
 During the independent return with 630 kg of ilmenite, the player chose to charge from D01. The highlight landed on the option that discharges Kestrel. A new assertion reproduced this on the old panel. The connected action now changes to **Retract Kestrel lead** at the same location. A second quick tap cannot switch direction or unplug the cable.
