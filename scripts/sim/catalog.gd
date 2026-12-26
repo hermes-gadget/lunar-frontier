@@ -192,5 +192,10 @@ static func noun(kind: String) -> String:
 	return CARDS[kind].name if CARDS.has(kind) else CARGO.get(kind,{}).get("name",kind.capitalize())
 
 
+## Regular English count nouns used on instruments and in field notices.
+static func counted(n:int, singular:String) -> String:
+	return str(n)+" "+singular+("" if n==1 else "s")
+
+
 static func freight(item: String, amount: int) -> String:
 	return "%d × %s" % [amount,noun(item)]

@@ -214,7 +214,7 @@ func _workshop() -> void:
 		else:
 			entry("advance","Wait for production","24×",COPPER,"Advance up to fifteen minutes. A manual stop, new outage, crew alert or completed order interrupts the wait.")
 		entry("supply","Check supplies",task.status,OKAY if task.raw.is_empty() else WARN)
-		entry("line","Inspect machines","%d tools"%task.edges.size(),TEXT)
+		entry("line","Inspect machines",Catalog.counted(task.edges.size(),"tool"),TEXT)
 		if task.completed:
 			entry("release","Finish order","Release machines",OKAY,"Return the tools to their previous processes. Take completed kits before another order uses their parts.")
 		else:
@@ -246,7 +246,7 @@ func _workshop() -> void:
 		entry("provisions","Resupply the watch","%.0f kg"%Line.mass(Yard.WATCH_PACK),OKAY,
 			"Produce two water pallets, oxygen and a nutrient kit. Take the set in one trip with an empty pack and stock it at Life support.")
 	entry("kits","Installation parts","Browse kits",TEXT,"Build parts for advanced installations. The field kit supplies structural frames separately.")
-	entry("line","Inspect connections","%d tools"%layout_info.edges.size(),TEXT,HINT)
+	entry("line","Inspect connections",Catalog.counted(layout_info.edges.size(),"tool"),TEXT,HINT)
 	entry("rail","Extend machine row","Start conveyor",TEXT,"Start at the last machine in the row and finish on the next tool.")
 	entry("cargo","Load materials","Cargo",TEXT,"Deposit feedstock or partially built parts to shorten the run.")
 
@@ -255,10 +255,10 @@ func _review() -> void:
 	action_word="Refill" if not repeat else "One run"
 	if multiplier:footer="Batches"
 	var lead:="Maintain stock" if repeat else "Start work order"
-	entry("start",lead,"%d finished loads"%Line.count(_goods),COPPER,"Target includes products already here. Work starts when the first set of inputs arrives.")
+	entry("start",lead,Catalog.counted(Line.count(_goods),"finished load"),COPPER,"Target includes products already here. Work starts when the first set of inputs arrives.")
 	entry("mode","When target is met","Keep topped up" if repeat else "Stop production",OKAY,"Replenishment starts again when you collect supplies or build with the products.")
 	if not _branches.is_empty():
-		entry("methods","Compare recipes","%d products"%_branches.size(),OKAY,
+		entry("methods","Compare recipes",Catalog.counted(_branches.size(),"product"),OKAY,
 			"Try another way to produce an ingredient. Compare total energy, operations and raw loads before starting.")
 	if projected>Line.capacity(hub):
 		entry("cargo","Make space at depot","Open cargo",WARN,"Take spare stock out of storage. Upgrade the depot to increase its capacity. The figure includes returning loads.")
@@ -334,7 +334,7 @@ func _kits() -> void:
 	for key:String in Catalog.CARDS:
 		var card:Dictionary=Catalog.CARDS[key]
 		if card.has("parts") and yard.unlocked(key):
-			entry("kit:"+key,card.name,"%d frames   +   %d parts"%[card.cost,Line.count(card.parts)],TEXT)
+			entry("kit:"+key,card.name,Catalog.counted(card.cost,"frame")+"   +   "+Catalog.counted(Line.count(card.parts),"part"),TEXT)
 	empty="Installation hardware unlocks with the next orders. You can still make individual products."
 
 
@@ -422,10 +422,10 @@ func describe(r:Rect2) -> void:
 		if not plan.raw.is_empty():
 			text="To finish, bring "+quantities(plan.raw).to_lower()+". Work can start as soon as the first inputs are here."
 		if not incoming.is_empty():
-			text="%d loads will return from the row. "%Line.count(incoming)
+			text=Catalog.counted(Line.count(incoming),"load")+" will return from the row. "
 			if not plan.raw.is_empty():text+="Bring "+quantities(plan.raw).to_lower()+"."
 			else:text+="All required materials are on site."
-		if tight:text+="\n\nAllow room for %d more loads. Collect unused stock or upgrade this depot."%(projected-Line.capacity(hub))
+		if tight:text+="\n\nAllow room for %s. Collect unused stock or upgrade this depot."%Catalog.counted(projected-Line.capacity(hub),"more load")
 		if not needed.is_empty():text="Connect these tools to finish the run.\n\n"+", ".join(needed)
 		if not task.is_empty() and not task.completed:text="Stop the current run before commissioning another order at this depot."
 		paragraph(p+Vector2(0,352),text,23,w,OKAY if not tight and needed.is_empty() and plan.raw.is_empty() else WARN)

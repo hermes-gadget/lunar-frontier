@@ -298,3 +298,8 @@
 
 * **Fixed.** The boots left prints but the player cast no shadow. Changed the Traverse rig to follow glove gestures, stride and the position of the head. The suit relaxes its arms in zoom. Boarding removes the standing silhouette. In survey view it stands on the terrain at the actual player position.
 * The first survey test used a fixed 3.35 s delay. A different construction tick left the mast unpowered. The replay now checks the mast power indicator with a bounded timeout.
+
+
+### Delivery tally
+
+* **Fixed after independent play.** Service displayed “1 loads” and mixed completed loads with partly unloaded pallet counts. The receiving stop now counts only landed pallets during the lift sequence. A pallet in the claw belongs in the total without incrementing the landed count. Checked singular and plural labels on dispatch, intake, production orders and inventory.

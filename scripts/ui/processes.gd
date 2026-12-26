@@ -284,7 +284,7 @@ func describe(r:Rect2) -> void:
 			j+=1
 		if not whole: options(r,"%d batches"%SIZES[quantity_index] if quantity_index else "1 batch")
 		elif installation!="":
-			copy(p+Vector2(0,h-34.),"Also bring %d structural frames."%Catalog.CARDS[installation].cost,20,SUB)
+			copy(p+Vector2(0,h-34.),"Also bring %s."%Catalog.counted(Catalog.CARDS[installation].cost,"structural frame"),20,SUB)
 		else: copy(p+Vector2(0,h-34.),"Only undelivered goods are included.",20,SUB)
 		return
 	var spec:Dictionary=Line.RECIPES[now]

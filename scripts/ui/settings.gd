@@ -437,7 +437,7 @@ func _dialog() -> void:
 			ok="Reset all"
 		"video":
 			title="Keep this display mode?"
-			body="The previous mode will return in %d seconds." % ceili(prefs.trial_remaining)
+			body="The previous mode will return in %d s." % ceili(prefs.trial_remaining)
 			ok="Keep display"
 			cancel="Revert"
 		"bind":

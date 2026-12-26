@@ -116,13 +116,13 @@ static func intake_hold(budget:Dictionary,item:String,amount:=1,road:=false) -> 
 	if budget.is_empty():return ""
 	if budget.free<amount:
 		if budget.limits.reserve==0:return "Depot %02d • no space for %d"%[budget.id,amount]
-		return "Depot %02d • %d slots reserved"%[budget.id,budget.limits.reserve]
+		return "Depot %02d • %s reserved"%[budget.id,Catalog.counted(budget.limits.reserve,"slot")]
 	if budget.left.get(item,amount)<amount:
 		return "Depot %02d • %s target %d"%[budget.id,Catalog.noun(item).to_lower(),budget.limits.targets[item]]
 	if not road and not budget.trip.is_empty():
 		var trip:Dictionary=budget.trip
 		if budget.free-trip.held<amount or (item==trip.item and budget.left.has(item) and budget.left[item]-trip.held<amount):
-			return "Depot %02d • %d slots for Tern"%[budget.id,trip.held]
+			return "Depot %02d • %s for Tern"%[budget.id,Catalog.counted(trip.held,"slot")]
 	return ""
 
 

@@ -175,7 +175,7 @@ func _operations() -> void:
 		if need>0:
 			var note:="Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk."
 			if yard.phase==1:
-				note="Send up to %d frames to Hearth now. Deliver 3 to release Kestrel and 12 in total to complete First Light."%amount if amount else \
+				note="Send up to %s to Hearth now. Deliver 3 to release Kestrel and 12 in total to complete First Light."%Catalog.counted(amount,"frame") if amount else \
 					"Bring newly pressed frames here. The first 3 release Kestrel. First Light needs 12 frames in total."
 			if not amount:
 				var pickup:=orders.pickup_hint(unit_id,"",game.pilot.rover.position)
@@ -200,7 +200,7 @@ func _operations() -> void:
 	if k=="depot":
 		var budget:=Feed.intake(yard,unit_id)
 		if not budget.is_empty():
-			entry("intake","Intake limits","%d slots reserved"%budget.limits.reserve if budget.free else "Imports on hold",OKAY if budget.free else WARN,
+			entry("intake","Intake limits",Catalog.counted(budget.limits.reserve,"slot")+" reserved" if budget.free else "Imports on hold",OKAY if budget.free else WARN,
 				"Keep space for Kestrel and workshop returns. Control how many pallets conveyors and Terns can send.")
 	if unit.has("owner"):
 		entry("work","View work order","Depot %02d"%unit.owner,COPPER,
@@ -263,7 +263,7 @@ func _cargo_lift(cold:bool) -> void:
 	var container:="Kestrel" if truck else "your pack"
 	var split:bool=quote.count<quote.available
 	var kg:=Line.mass(quote.load)
-	var quantity:="%.0f kg"%kg if truck or not quote.load.has("frame") else "%d frames"%quote.load.frame
+	var quantity:="%.0f kg"%kg if truck or not quote.load.has("frame") else Catalog.counted(quote.load.frame,"frame")
 	var suggestion:="Load the remaining order here into %s. Leave spare stock in place."%container
 	if split:
 		quantity="%d / %d fit"%[quote.count,quote.available]
@@ -301,7 +301,7 @@ func _cargo() -> void:
 			var verb:="Load" if truck else "Take"
 			var target:=" Kestrel within 12 m of the site to build." if truck else " these parts to the build site."
 			entry("pickkit:"+kind,verb+"   ·   "+card.code+" installation kit","%.0f kg"%Line.mass(card.parts),COPPER,
-				card.name+". The kit takes all required hardware. Bring %d frames separately. "%card.cost+("Park" if truck else "Carry")+target)
+				card.name+". The kit takes all required hardware. Bring %s separately. "%Catalog.counted(card.cost,"frame")+("Park" if truck else "Carry")+target)
 	var hold: Dictionary=(yard.truck if truck else yard.pack).duplicate()
 	if not truck and yard.frames>0: hold.frame=yard.frames
 	var crowded:=false
@@ -426,7 +426,7 @@ func _links() -> void:
 		var direction: String="To " if out else "From "
 		var tag: String=game.fabricator.tag(edge.b if out else edge.a)
 		var action:="Confirm removal" if confirm=="edge:"+str(id) else direction+tag
-		var note:="Toggle this conveyor. It carries %d pallets over %.1f m."%[edge.cars.size(),edge.path.length]
+		var note:="Toggle this conveyor. It carries %s over %.1f m."%[Catalog.counted(edge.cars.size(),"pallet"),edge.path.length]
 		if edge.duty in ["target","reserve","full"] and Feed.holding(yard,id)!="":
 			note=Feed.holding(yard,id)+". Check Intake limits at the receiving depot."
 		entry("toggle:"+str(id),action,"%s   ·   %d sent"%[Line.STATUS.get(edge.duty,edge.duty),edge.delivered],OKAY if edge.running else WARN,note)
@@ -447,7 +447,7 @@ func _intake() -> void:
 	var limits:Dictionary=budget.limits
 	var custom:Dictionary=unit.get("intake",{})
 	help="Press A or Enter to change the step size. Set a target of zero to stop deliveries of this material."
-	entry("limit:reserve","Keep free","%d slots"%limits.reserve,COPPER,
+	entry("limit:reserve","Keep free",Catalog.counted(limits.reserve,"slot"),COPPER,
 		"Leave space for manual deposits and returning work. Press A or Enter to change the step size.")
 	for item:String in Catalog.SEAMS:
 		var incoming:int=budget.travelling.get(item,0)
@@ -503,7 +503,7 @@ func _intake_card(r:Rect2,code:String) -> void:
 	strip(p+Vector2(0,257),w,"Workshop returns","%d due"%budget.returning)
 	var held:int=budget.trip.get("held",0)
 	var free:=maxi(0,budget.free-held)
-	var available:="%d slots"%free if free else "On hold"
+	var available:=Catalog.counted(free,"slot") if free else "On hold"
 	if held:available+="   /   %d for Tern"%held
 	strip(p+Vector2(0,298),w,"New imports",available,OKAY if free else WARN)
 	strip(p+Vector2(0,339),w,"Manual deposits","%d free now"%room,OKAY if room else WARN)
@@ -651,7 +651,7 @@ func activate(key: String) -> void:
 			if n<0:say(yard.last_error)
 			else:
 				effect("submit")
-				tip("%s kit loaded into %s. %d parts."%[Catalog.CARDS[arg].code,"Kestrel" if truck else "field pack",n])
+				tip("%s kit loaded into %s. %s."%[Catalog.CARDS[arg].code,"Kestrel" if truck else "field pack",Catalog.counted(n,"part")])
 		"manifest":
 			if truck and (not game.pilot.unlocked or game.pilot.rover.speed_mps>.5):
 				say("Park Kestrel at this depot first.")
@@ -722,7 +722,7 @@ func activate(key: String) -> void:
 			var n:=orders.deliver(unit_id,game.actor.position,game.pilot.rover.position)
 			if n<1: say(orders.last_error)
 			else:
-				game.report("Delivery accepted","%d units logged at %s."%[n,info.name])
+				game.report("Delivery accepted","%s logged at %s."%[Catalog.counted(n,"unit"),info.name])
 				game.close_panel()
 		"order": game.open_screen("log")
 		"recipe": game.open_recipe(unit_id)
@@ -760,7 +760,7 @@ func describe(r: Rect2) -> void:
 			var i:=0
 			for item in stores:
 				if i>=floori((h-top-80.)/33.):
-					copy(p+Vector2(0,top+i*33),"+%d more lines in field desk"%(stores.size()-i),20,SUB)
+					copy(p+Vector2(0,top+i*33),"+"+Catalog.counted(stores.size()-i,"more line")+" in field desk",20,SUB)
 					break
 				strip(p+Vector2(0,top+i*33),w,Catalog.noun(item),str(stores[item]),Catalog.CARGO[item].tone,21)
 				i+=1

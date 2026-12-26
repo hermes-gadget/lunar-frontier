@@ -2,6 +2,7 @@ extends "res://tests/routes/dispatch.gd"
 ## Actual Tern stages, lifts, stock ownership, approach travel and
 ## service reversals on the dispatch fixture's short surveyed road.
 const Feed:=preload("res://scripts/sim/feed.gd")
+const Meter:=preload("res://scripts/ui/dispatch.gd")
 var before:={}
 
 
@@ -31,10 +32,12 @@ func single() -> void:
 	advance(.25)
 	check(f.inbound(b)=={"water":3} and task.cargo.water==2 and task.parcel=="water","Include receiver lift exactly once")
 	check(Line.room(yard.units[b],"ore")==19,"Manual room respects the physical crane")
+	check(Meter.delivery_counter(task)=="0 of 3 landed","Do not count the pallet in the claw")
 	check(Feed.configure(yard,b,{"reserve":16}) and Feed.intake(yard,b).free==1,"Three arriving loads plus sixteen reserved")
 	restore_and_check()
 	check(Feed.configure(yard,b,{"reserve":72}),"Hold new arrivals only")
 	if not until("moving",true):return
+	check(Meter.delivery_counter(task)=="1 load    /    3 pallets","Report the first complete load")
 	check(delivered==[[b,{"water":3}]],"No loss after a policy change in transit")
 	check(f.inbound(b).is_empty() and task.cargo=={"ice":7},"An outbound load does not consume the receiving reserve")
 	check(yard.units[b].stock.water==3 and yard.units[b].stock.frame==43,"Existing and delivered freight retained")
@@ -113,6 +116,8 @@ func _run() -> void:
 		return
 	root.add_child(rocks)
 	rocks.prepare(terrain,0)
+	check(Meter.delivery_counter({"unloading":false,"journeys":1,"pallets":1})=="1 load    /    1 pallet","Single pallet")
+	check(Meter.delivery_counter({"unloading":true,"receipt":{"ice":1},"cargo":{"water":7},"parcel":"ice"})=="1 of 9 landed","Count the first deposit, including a mixed consignment")
 	commissioning()
 	if not failures:
 		before=yard.snapshot()

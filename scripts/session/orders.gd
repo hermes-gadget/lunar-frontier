@@ -408,21 +408,21 @@ func block_reason() -> String:
 		for k:String in stage().goods:
 			if not k.ends_with("_liquid"):dry+=pending(k)
 		var fuel:=pending("hydrogen_liquid")+pending("oxygen_liquid")
-		if not dry:return "Deliver the remaining %d propellant loads at L01."%fuel
-		return "Still needed at L01   /   %d dry parts and %d propellant loads."%[dry,fuel]
+		if not dry:return "Deliver the remaining %s at L01."%Catalog.counted(fuel,"propellant load")
+		return "Still needed at L01   /   %s and %s."%[Catalog.counted(dry,"dry part"),Catalog.counted(fuel,"propellant load")]
 	var apron:=station()
 	if not apron:return "Reinstall the departure apron."
 	var u:Dictionary=yard.units[apron]
 	if not u.get("conditioning",false):return "Start tank conditioning at L01 or G01."
 	if not u.powered:return "L01 needs 19.6 kW. Pause industry, add a parallel bank or upgrade F40 cooling."
-	if not RangeSite.ready(u):return "Hold power at L01 for %d more seconds."%ceili(RangeSite.CHECKOUT-checkout())
+	if not RangeSite.ready(u):return "Hold power at L01 for %s."%Catalog.counted(ceili(RangeSite.CHECKOUT-checkout()),"more second")
 	var zone:=RangeSite.exclusion(yard,apron)
 	if zone!="":return zone
 	if not has_power("gallery"):return "Power the observation gallery."
 	if yard.units[yard.closest("gallery",Vector3.ZERO)].pressure<Yard.Pressure.SAFE:return "Wait for gallery pressure."
 	if not provisions or provisions.harvests<1:return "Harvest a crop at the nursery."
 	if not continuous():return _crew_watch().note
-	if steady<180.:return "Hold the watch for %d more seconds."%ceili(180.-steady)
+	if steady<180.:return "Hold the watch for %s."%Catalog.counted(ceili(180.-steady),"more second")
 	return ""
 
 

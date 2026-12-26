@@ -95,7 +95,15 @@ func route() -> void:
 	if not await select_row("wait"):return
 	check(game.shift.remaining>0. and game.shift.until_truck==line.id,"Advance to delivery")
 	var then:float=game.yard.time
-	while game.shift.remaining>0. and game.yard.time-then<90.:await tick(3)
+	var partial:=false
+	while game.shift.remaining>0. and game.yard.time-then<90.:
+		await tick(3)
+		if not partial and line.unloading and line.pallets==1:
+			check(view.delivery_counter(line)=="1 of 3 landed","Report partial progress at the receiver")
+			capture("landed")
+			partial=true
+	check(partial,"Observe the crane before it lands the second pallet")
+	check(view.delivery_counter(line)=="1 load    /    3 pallets","One journey with three pallets")
 	check(line.journeys==1 and game.shift.remaining<=0. and y.units[station].stock.get("ice",0)==3,
 		"End wait on delivery "+line.status+"  "+game.shift.reason)
 	capture("delivery")

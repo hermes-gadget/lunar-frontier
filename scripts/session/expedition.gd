@@ -726,7 +726,7 @@ func _feedback(dt: float) -> void:
 	if pilot.driving and pilot.needs_jacks:visor.hint="Use the recovery jacks to set Kestrel upright"
 	visor.subsystem = ""
 	if frames>0 and not pilot.driving:
-		visor.subsystem = "%d  BUILD FRAMES" % frames
+		visor.subsystem = "%d  BUILD FRAME" % frames+("" if frames==1 else "S")
 	if not arrival.visited and arrival.hatch>=2.82:
 		visor.hint = "Left stick to walk" if inputs.pad else "W A S D   /   Move"
 	visor.refresh(dt)

@@ -435,7 +435,7 @@ func _draw() -> void:
 	if tool.ghost and not tool.plan.is_empty():
 		var angle:=roundi(fposmod(-rad_to_deg(tool.plan.yaw),360.))
 		var d: float=tool.plan.position.distance_to(field.actor.position)
-		var price: String="FREE" if yard.unlimited else "%d / %d frames"%[info.cost,yard.available_frames(tool.plan.receiving)]
+		var price: String="FREE" if yard.unlimited else "%d / "%info.cost+Catalog.counted(yard.available_frames(tool.plan.receiving),"frame")
 		copy(p+Vector2(8,77),"%03d°     %.1f m     %s"%[angle,d,price],19,SUB,SMALL)
 		if not dock.is_empty():
 			var method:="Direct" if dock.direct else "Carry"

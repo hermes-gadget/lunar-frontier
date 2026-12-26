@@ -778,9 +778,19 @@ func _manifest_display(r:Rect2) -> void:
 	if _filter>=0:
 		strip(info+Vector2.DOWN*177.,w,"Cargo index","%d    /    %d"%[selected+1,_names.size()],SUB)
 	elif selected in [2,3]:
-		options(r,("%d pallets minimum"%least) if selected==2 else "%.2f kW limit"%Fleet.CHARGERS[charge])
+		options(r,(Catalog.counted(least,"pallet")+" minimum") if selected==2 else "%.2f kW limit"%Fleet.CHARGERS[charge])
 	else:
 		paragraph(info+Vector2.DOWN*170.,"Estimates assume nine pallets on each loaded leg. The exchange can charge during transfers.",20,w,SUB)
+
+
+static func delivery_counter(route:Dictionary) -> String:
+	if route.unloading:
+		# Include the pallet on the arm in the manifest. Only the
+		# receipt counts as landed. The final lift closes the load.
+		var landed:=Line.count(route.receipt)
+		var total:=landed+Line.count(route.cargo)+int(route.parcel!="")
+		return "%d of %d landed"%[landed,total]
+	return Catalog.counted(route.journeys,"load")+"    /    "+Catalog.counted(route.pallets,"pallet")
 
 
 func _service_display(r:Rect2) -> void:
@@ -825,7 +835,7 @@ func _service_display(r:Rect2) -> void:
 		bar(d+Vector2.DOWN*141.,w,task.at/survey.seconds)
 	else:
 		strip(d+Vector2.DOWN*113.,w,"At this stop",_tag(berth).get_slice("·",1).strip_edges())
-	strip(d+Vector2.DOWN*180.,w,"Delivered","%d loads    /    %d pallets"%[task.journeys,task.pallets])
+	strip(d+Vector2.DOWN*180.,w,"This stop" if task.unloading else "Delivered",delivery_counter(task))
 	strip(d+Vector2.DOWN*222.,w,"Distance covered","%.2f km"%task.km)
 	if game.shift.remaining>0.:bar(Vector2(r.position.x,r.end.y-12.),w,1.-game.shift.remaining/game.shift.period,COPPER)
 

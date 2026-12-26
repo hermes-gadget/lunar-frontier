@@ -256,7 +256,7 @@ func keep_clear(kind: String, at: Vector3) -> String:
 
 func spend(quantity: int, at: Vector3) -> int:
 	if unlimited: return 0
-	if quantity>available_frames(at): return reject("Need %d build frames. Salvage equipment or collect frames from a press." % quantity)
+	if quantity>available_frames(at): return reject("Need %s. Salvage equipment or collect frames from a press."%Catalog.counted(quantity,"build frame"))
 	# Consume local pallets first to leave the portable kit for remote work.
 	var left := quantity
 	var spent := {}
