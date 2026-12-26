@@ -10,7 +10,7 @@ from insignia import code, mark, text, ink, hazard
 def screen(p,n,side):
     a,b,n=frame(n)
     panel(p,n,.641,.365,.126,'Graphite',.047,.014)
-    panel(p+n*.069,n,.604,.329,.041,'Titanium',.032,.006)
+    panel(p+n*.069,n,.604,.329,.041,'Gunmetal',.032,.006)
     panel(p+n*.09,n,.579,.309,.029,'Seal',.032,.006)
     panel(p+n*.107,n,.511,.256,.014,'Dash',.023,.003)
     screen=p+n*.115
@@ -23,11 +23,11 @@ def screen(p,n,side):
             ink(u+n*.0065,n,.010,.003,'Bone' if i<2 else 'Aqua')
     ink(screen+b*.077,n,.468,.0015,'Readout')
     ink(screen-b*.079,n,.468,.0015,'Readout')
-    text(screen-a*.143+b*.099,n,'K6 / PILOT' if side<0 else 'K6 / SYSTEM',.015,'Readout',weight=.144)
+    text(screen-a*.143+b*.099,n,'K6 / PILOT' if side<0 else 'K6 / SYSTEM',.019,'Readout',weight=.166)
     # Fixed legends define controls. Traverse speed and range are left to the game HUD.
-    text(screen+a*.161+b*.099,n,"DRIVE" if side<0 else "ROUTES",.015,'Aqua',weight=.144)
+    text(screen+a*.161+b*.099,n,"DRIVE" if side<0 else "ROUTES",.018,'Aqua',weight=.163)
     for i,label in enumerate(('PWR','EVA','LINK','ENV')):
-        text(screen+a*(i-1.5)*.104-b*.099,n,label,.016,'Aqua' if i==0 else 'Readout',weight=.145)
+        text(screen+a*(i-1.5)*.104-b*.099,n,label,.019,'Aqua' if i==0 else 'Readout',weight=.159)
         ink(screen+a*(i-1.5)*.104-b*.118,n,.059,.0035,'Aqua' if i==0 else 'Gunmetal')
     if side<0:
         for k in (-1,1):
@@ -35,13 +35,13 @@ def screen(p,n,side):
                 ink(screen+a*(.224-.005*(j%2))*k+b*(j*.018),n,
                     .009+.011*(j%2),.0023,'Readout')
         mark(screen-a*.142,n,.071,'Aqua')
-        text(screen+a*.14,n,'M/S',.019,'Readout',weight=.154)
+        text(screen+a*.14,n,'M/S',.023,'Readout',weight=.168)
     else:
         # Electrical topology schematic. Line intersections and power branches are geometry.
         for k in range(2):
             off=-.138+k*.276
             bezel(screen+a*off,n,.109,.089,.0025,'Readout',.002,.009)
-            text(screen+a*off,n,['BUS A','BUS B'][k],.017,'Readout',weight=.144)
+            text(screen+a*off,n,['BUS A','BUS B'][k],.0186,'Readout',weight=.158)
             ink(screen+a*off+b*.026,n,.042,.004,'Aqua')
         for i in (-1,1):
             ink(screen+a*.054*i,n,.056,.002,'Readout')
@@ -71,14 +71,23 @@ def deck(parent):
                 a=origin+x*(j-3)*.076-y*.181+n*.042
                 panel(a,n,.063,.047,.033,'Graphite',.007,.001)
                 panel(a+n*.023,n,.044,.028,.018,'Gunmetal',.006,.001)
-                ink(a+n*.033,n,.020,.004,'Amber' if j==0 else 'Bone')
+                ink(a+n*.033,n,.022,.005,'SafetyPrint' if j==0 else 'WarmPrint')
+                for rid in (-1,1):
+                    panel(a+n*.033+y*.009*rid,n,.032,.002,.004,'Seal',.0008,.0005,seg=1)
                 ink(a+n*.018+y*.019,n,.023,.002,'Aqua' if j in (1,5) else 'Seal')
             for j in (-1,1):
                 a=origin+x*.317*j-y*.172+n*.071
                 cyl(a,n,.038,.054,'Seal',24)
                 cyl(a+n*.029,n,.031,.023,'Titanium',20)
                 cyl(a+n*.043,n,.023,.013,'Graphite',20)
-                ink(a+n*.05+y*.012,n,.003,.019,'Bone')
+                ink(a+n*.05+y*.012,n,.004,.019,'WarmPrint')
+                # Knurled collar and a pair of engraved torque reference ticks.
+                for step in range(16):
+                    angle=step*tau/16.
+                    d=x*cos(angle)+y*sin(angle)
+                    rod(a+d*.031+n*.019,a+d*.031+n*.039,.0024,'Seal',6)
+                for k in (-1,1):
+                    ink(a+n*.050+x*.013*k-y*.008,n,.007,.003,'SafetyPrint')
             # Glare hoods and mechanical compass.
             panel(origin+y*.224+n*.078,y,.686,.174,.032,'Graphite',.024,.005,up=n)
             for j in (-1,1):
@@ -89,7 +98,7 @@ def deck(parent):
             panel(q+n*.089,n,.104,.336,.014,'Graphite',.019,.004)
             for j,lab in enumerate(('CAB','O2','BEAM')):
                 t=q+n*.106+y*(.11-j*.11)
-                text(t+y*.028,n,lab,.014,'Bone',weight=.15)
+                text(t+y*.03,n,lab,.019,'WarmPrint',weight=.177)
                 panel(t-y*.013,n,.049,.033,.029,'Seal',.005,.002)
                 rod(t-y*.014,t+n*.045+y*.004,.008,'Nickel',10)
                 cyl(t+n*.043+y*.004,n,.011,.017,'Amber' if j==1 else 'Bone',10)

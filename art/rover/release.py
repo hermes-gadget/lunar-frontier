@@ -32,6 +32,9 @@ def check_asset(glb):
     for side in ('L','R'):
         assert len({nodes['Wheel_'+k+side]['mesh'] for k in 'FMR'})==1
         assert len({nodes['Fender_'+k+side]['mesh'] for k in 'FMR'})==1
+    for name in ('Windshield','Port_Pane','Starboard_Pane'):
+        for primitive in doc['meshes'][nodes[name]['mesh']]['primitives']:
+            assert 'TEXCOORD_1' in primitive['attributes'],name
     materials={m['name']:m for m in doc['materials']}
     glass=materials['K6_Glass']
     assert glass.get('doubleSided') and glass.get('alphaMode')=='BLEND'
@@ -214,6 +217,7 @@ def save(here,out,rev,root):
         'source_bytes':blend.stat().st_size,'runtime_bytes':glb.stat().st_size,
         'geometry':stats,
         'uv0':'Signed major-axis projected in metres. Repeating tiles. No lightmap atlas.',
+        'uv1':'Glass panes only. Unit quad per pressure pane. Runtime UV2.y=0 along head seal.',
         'maps':images,
         'lod':'Full source geometry as LOD0. No authored coarse meshes. Additional levels are an engine import decision.',
         'collision':'External chassis and six wheel queries. No collision mesh in GLB.',

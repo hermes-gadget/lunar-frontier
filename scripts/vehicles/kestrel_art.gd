@@ -5,6 +5,7 @@ extends Node3D
 
 const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 const MODEL := preload("res://assets/rover/kestrel_s6.glb")
+const GLAZING := preload("res://assets/rover/glazing.gdshader")
 const Freight := preload("res://scripts/structures/freight.gd")
 const WHEEL_IDS := ["FL","FR","ML","MR","RL","RR"]
 const RADIUS := 0.625
@@ -51,7 +52,18 @@ func make() -> void:
 	speed.modulate=Color("c3ffff")
 	speed.position.z=.004
 	dial.add_child(speed)
+	var pane := ShaderMaterial.new()
+	pane.shader = GLAZING
 	for part: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+		if part.name in ["Windshield","Port_Pane","Starboard_Pane"]:
+			part.material_override = pane
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Hold the two small navigation plates at full detail over the last
+		# metres of an approach. Imported coarse LODs erase engraved strokes.
+		elif part.name in ["StarboardHatchDetails","PortHatchDetails"]:
+			part.lod_bias = 10.
+		elif part.name in ["CommandDeck","VacuumInterfaces","PaneFittings","TowCoupler","LoadRails","SampleCase_0","SampleCase_1"]:
+			part.lod_bias = 3.
 		if part.name in ["CommandDeck","Console","PressureLiner","PilotSeat","ObserverSeat","HandController","StarboardHatchDetails","PortHatchDetails"]:
 			part.layers |= 4
 	cabin = OmniLight3D.new()

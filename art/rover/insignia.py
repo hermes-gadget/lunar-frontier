@@ -64,7 +64,7 @@ def ink(p,n,w,h,mat,up=None):
     poly([p-a-b,p+a-b,p+a+b,p-a+b],mat)
 
 
-def text(p,n,string,h,mat='Graphite',up=None,weight=.113,tracking=1.89):
+def text(p,n,string,h,mat='Graphite',up=None,weight=.113,tracking=1.89,slashed_zero=True):
     x,y,n=frame(n,up)
     p=V(p)
     wscale=.91
@@ -73,7 +73,10 @@ def text(p,n,string,h,mat='Graphite',up=None,weight=.113,tracking=1.89):
     start=p-x*(spacing*(len(string)-1)*.5+2*wscale*h/6)-y*h*.5
     radius=h*weight*.5
     for i,ch in enumerate(string):
-        for path in GLYPHS.get(ch,"").split():
+        # Reuse the closed zero outline without the slash for large, heavy
+        # exterior fleet numbers. The cockpit readouts retain a slashed zero.
+        glyph=GLYPHS['O'] if ch=='0' and not slashed_zero else GLYPHS.get(ch,"")
+        for path in glyph.split():
             points=[start+x*(spacing*i+int(a)*h*wscale/6)+y*(int(b)*h/6)
                     for a,b in zip(path[::2],path[1::2])]
             for a,b in zip(points,points[1:]):

@@ -7,8 +7,8 @@
 | V02 | No physical game controller attached | Synthetic settings and archive navigation checked. Repeat on a physical gamepad |
 | V03 | Local Vulkan is software rendered | Benchmark on target hardware |
 | A01 | Near-ground banding and ridge grid corrected. Steep crater walls show stretched detail | Inspect steep walls from the cockpit |
-| A02 | The Kestrel side number partly washes out at one sun angle. Front glass is faint against a bright slope | Review glass and coatings under motion |
-| A03 | Fine drawer markings break up on small viewports | Keep task-critical instructions separate and legible |
+| A02 | Revised Kestrel number and pressure glass passed the original glare angle, a ±12° sweep and cockpit replay | Recheck in motion under hardware TAA |
+| A03 | Main Kestrel service and boarding marks are legible on Low. Secondary barcodes still break up at distance | Preserve redundant visor prompts |
 | T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |
 | A04 | Grazing ground shadows still show stripes in small Low views | Compare caster and receiver tuning at all four presets |
 | R01 | The verbose Vulkan binding format diagnostic reproduces with TAA and an unmodified sphere in isolation | Check native TAA stability on hardware and retest with future engine patches |

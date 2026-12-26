@@ -21,6 +21,63 @@ def umbilical(p,n,r,material):
         bolt(p+n*r*.205+(a*cos(t)+b*sin(t))*.891*r,n,.069*r,'Graphite')
 
 
+def pointers(p, n, toward):
+    # Thick paired arrows follow the actual route. On the service side,
+    # forward is +Y in the Blender assembly and points round the nose.
+    p=V(p)
+    f=V(toward).normalized()
+    d=n.cross(f)
+    for shift in (-.025,.025):
+        tip=p+f*shift
+        for s in (-1,1):
+            poly([tip+f*a+d*b*s for a,b in
+                ((-.026,.034),(-.002,.034),(.027,.0),(.003,.0))],'SafetyPrint',n)
+
+
+def number_plate(q,a,b,n):
+    # Fritted ceramic supports a replaceable, low-gloss contrast plate.
+    panel(q+n*.083+b*.022,n,.483,.263,.008,'CharcoalInk',.023,.0015)
+    face=q+n*.0883
+    # Both operating numbers sit forward and high on the original mount,
+    # above the wheel guard at the normal visitor's eye. The trailing badge
+    # changes sides so that both port and starboard numerals read forwards.
+    sign=1 if n.x>0 else -1
+    text(face+a*(.080*sign)+b*.064,n,'06',.131,'WarmPrint',weight=.166,tracking=2.70,slashed_zero=False)
+    mark(face-a*(.154*sign)+b*.049,n,.105,'SafetyPrint')
+    ink(face-a*(.071*sign)+b*.047,n,.005,.146,'Titanium')
+    ink(face-b*.057,n,.367,.007,'SafetyPrint')
+    for side in (-1,1):
+        ink(face+a*.206*side-b*.057,n,.015,.007,'WarmPrint')
+
+
+def boarding_panel(s,n):
+    # The fixed panel retains its handle and remains independently legible
+    # from the moving port hatch. Both carry the vehicle name and identifier.
+    p=V((1.275*s,.864,1.672))
+    panel(p,n,.885,.118,.007,'CharcoalInk',.018,.0015)
+    face=p+n*.0056
+    if s<0:
+        text(face,n,'BOARD',.076,'WarmPrint',weight=.176,tracking=2.36)
+        for k in (-1,1):
+            pointers(face+Y*.318*k,n,-Z)
+    else:
+        text(face-Y*.055,n,'BOARD OTHER SIDE',.046,'WarmPrint',weight=.146,tracking=2.32)
+        pointers(face+Y*.363,n,Y)
+    text(p+n*.002-Z*.237,n,'KESTREL  /  06',.058,'CharcoalInk',weight=.154,tracking=2.00)
+    # Raised ridges on the pull lever, machined broad enough for gloves.
+    for j in (-2,-1,0,1,2):
+        panel((s*1.331,.53+.025*j,1.55),n,.008,.032,.008,'CharcoalInk',.003,.001,seg=1)
+    if s<0:
+        hazard(p+n*.006-Z*.11,n,.263,.055,7,'CharcoalInk')
+    else:
+        # A recessed service key and lock bars contrast with the hot orange
+        # lift grip and the illuminated status tick on the real hatch.
+        for j in (-1,1):
+            hazard(p+n*.006-Z*.11+Y*.113*j,n,.129,.055,4,'CharcoalInk')
+        ink(p+n*.006-Z*.11,n,.058,.055,'CharcoalInk')
+        ink(p+n*.007-Z*.11,n,.034,.010,'WarmPrint')
+
+
 def nose(cab):
     with batch('VacuumInterfaces',cab) as bridge:
         panel((0,2.457,1.462),Y,.823,.422,.099,'Graphite',.069,.009)
@@ -29,11 +86,11 @@ def nose(cab):
             umbilical((.20*j,2.524,1.487),Y,.122,'Amber' if j>0 else 'Titanium')
             for s in (-1,1):
                 bolt((.346*j,2.528,1.471+s*.135),Y,.012,'Gunmetal')
-            text((.201*j,2.531,1.319),Y,"DC  /  A" if j>0 else "O2  /  B",.026)
+            text((.201*j,2.531,1.319),Y,"DC  /  A" if j>0 else "O2  /  B",.031,'CharcoalInk',weight=.177)
             ink((.2*j,2.533,1.627),Y,.092,.008,'Red')
-        panel((0,2.394,1.712),Y,.804,.073,.069,'Ceramic',.012,.003)
-        mark((.313,2.431,1.709),Y,.044,'Red')
-        text((-.019,2.431,1.706),Y,"KESTREL   /   06",.027,'Graphite',tracking=2.95)
+        panel((0,2.415,1.712),Y,.786,.073,.069,'WarmPrint',.012,.003)
+        mark((.313,2.452,1.709),Y,.048,'Red')
+        text((-.037,2.452,1.709),Y,"KESTREL / 06",.041,'CharcoalInk',weight=.154,tracking=2.52)
         panel((0,2.423,1.197),Y,1.523,.058,.055,'Graphite',.013,.003)
         tube([(-1.095,1.81,1.002),(-.966,2.251,1.002),(-.856,2.452,1.002),
               (-.77,2.494,1.002),(.77,2.494,1.002),(.856,2.452,1.002),
@@ -75,7 +132,7 @@ def nose(cab):
             panel(q,n,.758,.366,.061,'Graphite',.063,.008)
             panel(q+n*.032,n,.657,.331,.053,'Bone',.051,.008)
             panel(q+n*.065,n,.509,.246,.032,'Ceramic',.042,.006)
-            text(q+n*.083,n,'06',.155,'Graphite',tracking=1.26)
+            number_plate(q,a,b,n)
             for j in (-1,1):
                 t=q+a*.336*j+n*.041
                 panel(t,n,.092,.276,.062,'Gunmetal',.033,.005)
@@ -126,7 +183,7 @@ def canopy(cab,door):
                     bolt((s*1.282,-.19+.236*j,1.931+.485*k),X*s,.012,'Gunmetal')
             panel((s*1.312,-.19,1.673),X*s,.433,.194,.034,'Ceramic',.017,.003)
             mark((s*1.331,-.19-.123*s,1.672),X*s,.126,'Red')
-            text((s*1.331,-.19+.066*s,1.713),X*s,"S6-19",.047)
+            text((s*1.331,-.19+.066*s,1.713),X*s,"S6-19",.047,'CharcoalInk',weight=.158,tracking=2.19)
             code((s*1.331,-.19+.066*s,1.633),X*s,.191,.053)
             panel((s*1.284,-.19,1.461),X*s,.422,.078,.035,'Gunmetal',.02,.004)
             for i in range(7):
@@ -166,16 +223,12 @@ def canopy(cab,door):
                     bolt((s*1.282,.864+i*.468,1.8+.109*j),n,.009,'Titanium')
                 for j in (-1,1):
                     bolt((s*1.276,.864+i*.399,1.959+j*.616),n,.012,'Graphite')
-            p=V((1.2755*s,.879,1.666))
-            text(p,n,'KESTREL',.061,'Graphite',weight=.173,tracking=3.94)
-            text(p-Z*.232,n,'S6   /   06',.030,'Graphite',weight=.178)
-            hazard(p+n*.005-Z*.104,n,.249,.068,8,'Graphite')
-            text((s*1.276,1.182,1.438),n,'LIFT',.023,'Red')
+            boarding_panel(s,n)
             cyl((s*1.283,1.224,1.561),n,.047,.052,'Gunmetal',16)
             bolt((s*1.312,1.224,1.561),n,.024,'Nickel')
-            panel((s*1.288,.864,2.527),n,.429,.076,.027,'Gunmetal',.019,.003)
-            text((s*1.304,.864,2.527),n,'HATCH 01' if s==-1 else 'HATCH 02',.032,'Bone')
-            ink((s*1.304,.864+.156*s,2.527),n,.064,.022,'Aqua')
+            panel((s*1.288,.864,2.527),n,.429,.076,.027,'CharcoalInk',.019,.003)
+            text((s*1.304,.864-.039*s,2.527),n,'HATCH 01' if s==-1 else 'SERVICE',.038,'WarmPrint',weight=.148,tracking=2.22)
+            ink((s*1.304,.864+.156*s,2.527),n,.064,.022,'Aqua' if s<0 else 'SafetyPrint')
             panel((s*1.195,.879,2.606),n,.449,.113,.111,'Graphite',.04,.009)
 
 
@@ -225,16 +278,17 @@ def rack(parent,cab):
                    (j*.276,-2.696,.44),(j*.243,-2.523,.621)],.017,'Seal',8)
             panel((j*.553,-2.632,1.026),-Y,.131,.166,.073,'Gunmetal',.021,.005)
             cyl((j*.553,-2.684,1.027),-Y,.04,.038,'Lamp',12)
-        text((0,-2.63,1.096),-Y,"LIFT  /  S6",.045)
+        # Keep clear of the reversing lens centred over the coupler.
         for s in (-1,1):
-            hazard((s*.328,-2.631,1.096),-Y,.212,.066,6)
+            text((s*.206,-2.631,1.096),-Y,'LIFT',.041,'CharcoalInk',weight=.152,tracking=2.48)
+            hazard((s*.383,-2.631,1.096),-Y,.120,.061,4,'CharcoalInk')
     with batch("LoadRails",parent):
         for s in (-1,1):
             n=X*s
             p=V((s*1.228,-1.793,1.642))
             panel(p,n,1.347,.141,.021,'Gunmetal',.021,.005)
             panel(p+n*.016,n,.896,.107,.022,'Bone',.015,.003)
-            text(p+n*.031+Y*(s*.059),n,"SAMPLE    06",.052,'Graphite',tracking=2.34)
+            text(p+n*.031+Y*(s*.064),n,"SAMPLE  06",.062,'CharcoalInk',weight=.181,tracking=2.16)
             mark(p+n*.031-Y*(s*.341),n,.074,'Red')
             for k in (-1,1):
                 for j in range(2):
@@ -278,14 +332,17 @@ def case(p,s):
     panel(p+Z*.372,Z,.441,.503,.023,'Titanium',.045,.006)
     panel(p+Z*.391,Z,.401,.458,.024,'Ceramic',.031,.004)
     mark(p+Z*.405+Y*.083,Z,.183,'Red')
-    text(p+Z*.405-Y*.102,Z,'ICE 0'+('1' if s<0 else '2'),.047)
+    text(p+Z*.405-Y*.102,Z,'ICE 0'+('1' if s<0 else '2'),.054,'CharcoalInk',weight=.17)
     code(p+Z*.405-Y*.164,Z,.223,.046)
     q=p-Y*.628
     panel(q,-Y,.524,.416,.047,'Gunmetal',.045,.007)
     panel(q-Y*.033,-Y,.471,.352,.042,'Bone',.041,.003)
     panel(q-Y*.061+Z*.054,-Y,.325,.103,.026,'Seal',.033,.006)
     rod(q-Y*.092+Z*.041-X*.138,q-Y*.092+Z*.041+X*.138,.022,'Amber',12)
-    text(q-Y*.058-Z*.088,-Y,'COLD 0'+('1' if s<0 else '2'),.041)
+    for j in range(-4,5):
+        cyl(q-Y*.092+Z*.041+X*.024*j,X,.023,.006,'CharcoalInk',12)
+    panel(q-Y*.056-Z*.088,-Y,.385,.104,.006,'CharcoalInk',.014,.001)
+    text(q-Y*.0605-Z*.088,-Y,'COLD 0'+('1' if s<0 else '2'),.053,'WarmPrint',weight=.160,tracking=2.25)
     for j in (-1,1):
         bolt(q-Y*.058+X*j*.191-Z*.139,-Y,.008,'Graphite')
         bolt(q-Y*.058+X*j*.191+Z*.139,-Y,.008,'Graphite')

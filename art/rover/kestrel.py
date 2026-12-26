@@ -22,7 +22,7 @@ from geometry import (V,X,Y,Z,O,empty,batch,duplicate,panel,prism,shell,bezel,
                       poly,lathe,annulus,cyl,ring,tube,beam,rod,bolt,curve,edge_loop)
 
 parser=argparse.ArgumentParser()
-parser.add_argument('--revision', type=int, default=4)
+parser.add_argument('--revision', type=int, default=5)
 parser.add_argument('--export',action='store_true')
 parser.add_argument('--shots',nargs='*',default=[])
 parser.add_argument('--width',type=int,default=1000)
@@ -61,6 +61,20 @@ for name, position in ANCHORS.items():
 WHEEL_X=1.545
 WHEEL_Y=1.810
 RADIUS=.625
+
+
+def glass_edges(obj):
+    # Per-pane unit coordinates for the laminated edge and ceramic-dot band.
+    # Keep UV0 in metres for normal import and preserve the exact aperture.
+    me=obj.data
+    edge=me.uv_layers.new(name='Pane_clear')
+    assert len(me.uv_layers)==2
+    for face in me.polygons:
+        assert len(face.loop_indices)==4
+        for j,li in enumerate(face.loop_indices):
+            z=me.vertices[me.loops[li].vertex_index].co.z
+            edge.data[li].uv=(float(j in (1,2)),float(z>face.center.z))
+    me.uv_layers.active_index=0
 
 
 def cross_section(z,yfront,xf=.825,side=1.19,yshoulder=1.535,rear=-.915):
@@ -119,10 +133,22 @@ def cab_shape():
         for s in (-1,1):
             beam((s*1.21,1.515,1.528),(s*1.21,1.515,2.665),
                  .117,.093,'Porcelain',Y,.032,.006)
-    with batch("Windshield",CAB):
+        # Front edge clamps retain the pressure seals. Two paired conductors
+        # end under the lower gasket, below the existing bonnet sightline.
+        for side in (-1,1):
+            for i in range(2):
+                x=side*(.432+.162*i)
+                panel((x,2.337,1.571),Y,.086,.051,.024,'Gunmetal',.012,.003)
+                for k in (-1,1):
+                    bolt((x+k*.026,2.353,1.57),Y,.005,'Titanium')
+            panel((side*.737,2.334,1.574),Y,.056,.041,.018,'Copper',.008,.002)
+            for j in (-1,1):
+                panel((side*.737+j*.011,2.345,1.57),Y,.007,.026,.006,'Seal',.002,.0008)
+    with batch("Windshield",CAB) as front:
         for i in (0,1,7):
             j=(i+1)%8
             poly((w0[i],w0[j],w1[j],w1[i]),'Glass')
+    glass_edges(front.object)
     with batch("Sunshield",CAB):
         shell([cross_section(2.600,2.046,.817,1.227),
                cross_section(2.657,2.137,.865,1.257),
@@ -150,10 +176,11 @@ def cab_shape():
             bezel((1.228*s,.864,2.143),n,1.009,.827,.105,'Graphite',.076,.138)
             panel((1.258*s,.864,1.562),n,.996,.10,.041,'Amber',.015,.005)
             panel((1.29*s,.53,1.55),n,.21,.124,.04,'Seal',.032,.009)
-            panel((1.317*s,.53,1.55),n,.16,.045,.026,'Amber',.017,.004)
-        with batch(label+"_Pane",par):
+            panel((1.317*s,.53,1.55),n,.16,.045,.026,'Amber' if s<0 else 'Titanium',.017,.004)
+        with batch(label+"_Pane",par) as pane:
             poly([V((1.24*s,y,z)) for y,z in ((.394,1.755),(1.335,1.755),
                   (1.335,2.527),(.394,2.527))],'Glass',n)
+        glass_edges(pane.object)
     with batch("DescentLadder",CAB):
         for i in range(4):
             x=-1.24-.132*i

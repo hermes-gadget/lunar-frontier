@@ -47,4 +47,19 @@ Axle suffixes are `FL FR ML MR RL RR`. Left and right centres are X ±1.545 m. N
 
 The first enclosed silhouette used broad guards and an automotive nose. The revised design exposes the radial spring webs, separates the guards into three ceramic segments, opens the visible undercarriage and replaces the road grille with capped electrical and oxygen connections. Interior passes added the instrument sockets, occupied seat envelopes, overhead lighting, ladder links, and an open-hatch inspection view. The exterior pass added a solar trickle panel, replaceable heat exchangers, insulated samples, bayonet locks, handholds and a tow pin. The visibility pass lowered the cowl and recessed the dashboard to clear the instruments on crests.
 
+Revision 5 keeps the same vehicle, pivot tree, wheel assembly, cargo and driver datums. A matte number panel uses a taller stencil backing on the original forward mounts. Read the orange port handle and descending arrows as the boarding cue. The fixed starboard cover now has a metallic service key and directions around the nose. Aft drawer names and rocker legends are opaque geometry. Split lift points leave the reversing camera clear.
+
+The three glass meshes carry a second UV channel, one unit rectangle per pane. The head seal is at UV2.y = 0 after export. `KestrelArt.make()` applies one shared `assets/rover/glazing.gdshader` material to these three meshes and turns off their solid shadows. The shader uses the authored outward face winding to select a lighter interior coating. It resolves individual ceramic dots up close and blends to their area coverage farther away. The self-contained GLB retains neutral tinted glazing for inspection outside Godot.
+
+From an imported checkout, run the material and mount checks with `tools/lf --headless --fixed-fps 60 -s tests/kestrel_finish/rig.gd`. Inspect the real terrain, headlights, seat, and instrument surfaces from matched angles with the following commands. Repeat with `--quality=low` for the smaller screen check. Omit `--select` to include the open hatch, shade, instrument rack and additional pitch sweep.
+
+```sh
+LF_TRIAL=tests/kestrel_finish/study.gd LF_SIZE=1120x630 \
+    tools/replay.sh /tmp/lf-art/kestrel-study --quality=high \
+    --select=glint,service,driver,front
+LF_TRIAL=tests/kestrel_finish/study.gd LF_SIZE=1024x576 \
+    tools/replay.sh /tmp/lf-art/kestrel-angles --quality=low \
+    --select=minus12,plus12,plate_low,plate,plate_high,descent,level,climb
+```
+
 The release check probes nine points across the live digits. It also measures central vertical sightlines with rays from `DriverEye` through the transparent panes. These are neutral, level-ground geometry checks. Verify dynamic suspension clearance, HUD legibility, slope visibility and boarding transitions in the integrated game.

@@ -32,7 +32,7 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 | Model | Geometry and finishing | Source and operation |
 |---|---|---|
 | LD-07 Shearwater | 368,740 triangles with explicit tangents. Double sliding hatch, cable, two canisters and an articulated jib. Original 4096 × 2048 safety graphics, quilted foil, panel normals and 1536 × 1024 flight instrumentation. | [Production guide](../art/lander/README.md) · [rig and materials](../assets/lander/manifest.json) |
-| Kestrel S6 | 451,650 instanced triangles across 52 parts. Six spring-web wheels, independent suspension and steering pivots, instrument panels, folding hatch and external stowage. | [Production guide](../art/rover/README.md) · [measurement report](../assets/rover/manifest.json) |
+| Kestrel S6 | 462,940 instanced triangles across 52 parts. Revision 5 has a second UV set on the pressure glazing, ceramic seals, hot-side and interior coatings, protected identification plates and new service labels. Six spring-web wheels, independent suspension and steering pivots, instrument panels, folding hatch and external stowage. | [Production guide](../art/rover/README.md) · [measurement report](../assets/rover/manifest.json) |
 
 Both use automatic engine mesh LODs and separate shadow meshes. The source masters are full geometry. Godot references the individual textures extracted at import. The separate rover texture working directory remains linked to the editable Blender source and is excluded from the game.
 
