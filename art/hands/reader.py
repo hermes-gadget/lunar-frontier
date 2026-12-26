@@ -54,16 +54,19 @@ def swivel():
     b=Piece('Reader','Turntable')
     b.turn(BASE,Z,[(.005,.038,'Gasket'),(.007,.04,'Marker'),
               (.009,.043,'Guard'),(.01,.041,'Gasket')],'Guard',36)
-    b.box(HINGE+Y*.023-Z*.007,(.107,.057,.011),'Guard',.009,.0014)
-    b.turn(HINGE,X,[(-.065,.008,'Gasket'),(-.062,.012,'Metal'),(-.054,.012,'Well'),
-          (-.053,.007,'Metal'),(.053,.007,'Well'),(.054,.012,'Metal'),
-          (.062,.012,'Gasket'),(.065,.008,'Well')],'Well',24)
+    b.box(HINGE+Y*.023-Z*.007,(.101,.052,.010),'Guard',.008,.0012)
+    b.turn(HINGE,X,[(-.062,.007,'Gasket'),(-.059,.0104,'Metal'),(-.052,.0104,'Well'),
+          (-.051,.0067,'Metal'),(.051,.0067,'Well'),(.052,.0104,'Metal'),
+          (.059,.0104,'Gasket'),(.062,.007,'Well')],'Well',24)
     for s in SIDES:
-        q=HINGE+X*.044*s
-        b.box(q+Y*.005,(.019,.031,.021),'Shell',.006,.0021)
-        b.box(q-Y*.007,(.019,.014,.019),'Marker',.003,.0014)
-        b.bolt(q-Y*.015,-Y,.0038,'Metal',True)
-        b.bolt(HINGE+X*s*.065,X*s,.0059,'Oxide',True)
+        q=HINGE+X*.043*s
+        b.box(q+Y*.005,(.018,.028,.019),'Shell',.005,.0018)
+        b.box(q-Y*.006,(.017,.012,.018),'Marker',.003,.0011)
+        b.bolt(q-Y*.013,-Y,.0035,'Metal',True)
+        b.bolt(HINGE+X*s*.062,X*s,.0052,'Oxide',True)
+        # A copper slip collar, dark seal, and engraved stop at each trunnion.
+        ring(b,HINGE+X*s*.055,X,.0109,.0036,'Bronze',.00052,20)
+        ring(b,HINGE+X*s*.033,X,.0097,.0027,'Gasket',.0005,20)
     q=HINGE-Y*.007
     b.box(q,(.068,.019,.011),'Guard',.003,.0015,INSIDE)
     print_mark(b,'pulse',q-Y*.0058,.055,.014,INSIDE)
@@ -88,15 +91,15 @@ def optics():
         (.019,.0094,'Oxide'),(.029,.0094,'Metal'),(.032,.008,'Gasket')],'Gasket',18)
     b.box(HINGE+Y*.015,(.062,.029,.015),'Oxide',.004,.0016)
     c=DIAL
-    b.turn(c,Z,[(-.011,.058,'Guard'),(-.008,.068,'Bumper'),(-.006,.071,'Well'),
-        (-.0002,.072,'Marker'),(.0026,.072,'Ceramic'),(.007,.071,'Shell'),
-        (.010,.069,'Shell'),(.012,.066,'Metal'),(.012,.062,'Well'),
+    b.turn(c,Z,[(-.011,.058,'Guard'),(-.008,.066,'Bumper'),(-.006,.069,'Well'),
+        (-.0002,.0698,'Marker'),(.0026,.0698,'Ceramic'),(.007,.068,'Shell'),
+        (.010,.0665,'Shell'),(.01165,.064,'Metal'),(.01165,.061,'Well'),
         (.009,.060,'Oxide'),(.009,.058,'Well'),(.004,.057,'Lens')],'Lens',56)
     display(b,c+Z*.0042,.0577)
     # Captive grips on the bezel protect its glass. The two light rails are
     # visible edge-on when closed, signalling which way the instrument lifts.
     for s in SIDES:
-        a=c+X*.068*s
+        a=c+X*.067*s
         b.box(a,(.02,.061,.028),'Bumper',.007,.0021)
         b.box(a+X*.005*s+Z*.003,(.012,.052,.023),'Shell',.004,.00096)
         b.box(a+X*.004*s+Z*.015,(.011,.046,.004),'Guard',.0016,.00064)

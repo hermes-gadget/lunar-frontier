@@ -20,6 +20,7 @@ func camera_test() -> void:
 		pad(JOY_BUTTON_DPAD_DOWN)
 		await tick(6)
 	var rig=game.instruments
+	check(game.seat.visible and not game.hands.visible,"Cockpit owns the first-person suit")
 	var real:=DisplayServer.get_name()!="headless"
 	check(not rig.rear_active and not game.visor.aft.visible,"Idle forward monitor")
 	for controller:bool in [false,true]:
@@ -41,6 +42,7 @@ func camera_test() -> void:
 	axis(JOY_AXIS_TRIGGER_LEFT,.82)
 	await tick(49)
 	check(rig.gear_code=="R" and rig.rear_active==real,"Select reverse with LT")
+	check(game.seat.visible and game.seat._reverse==1.,"Right thumb operates the reverse rocker")
 	capture("reverse")
 	if real:check(not game.visor.aft.visible,"Dashboard in view")
 	game.fov=56.
@@ -50,6 +52,8 @@ func camera_test() -> void:
 	pad(JOY_BUTTON_DPAD_DOWN)
 	await tick(17)
 	check(game.pilot.chase and not rig.rear_active and not game.visor.aft.visible,"Chase releases rear feed")
+	check(not game.seat.visible and not game.hands.visible,"Chase releases both rigs")
+	check(game.seat.yoke.transform.is_equal_approx(game.seat._rest),"Yoke returns to neutral")
 	capture("outside")
 	var direction:Vector3=game.camera.basis.z
 	for controller:bool in [false,true]:
@@ -70,6 +74,7 @@ func camera_test() -> void:
 	check(before.distance_to(rover.position)>.4,"Real reverse motion")
 	print("Backed ",rover.position.distance_to(before)," m  ",rig.gear_code," at ",rover.forward_mps)
 	check(not game.pilot.chase and not rig.rear_active,"Return to forward instruments")
+	check(game.seat.visible,"Return to the pressure harness")
 	capture("settled")
 
 

@@ -5,13 +5,13 @@
   "controller": "scripts/crew/field_hands.gd",
   "provenance": "Original Lunar Frontier Traverse suit skin, authored hand poses, Echo S14 instrument, textile and dial maps. DejaVu lettering.",
   "blender": "4.5.18 LTS",
-  "sha256": "47ec3e194471f81c0ffb398beb82a589bf93def9371e0df38cfbe5286bd68b6a",
-  "bytes": 11589952,
+  "sha256": "11016aee4a4e43eed39ce86f589027750f76a48c09a34f64fccd773978154c66",
+  "bytes": 15387968,
   "camera": "First-person Godot camera-local metres, up +Y, forward \u2212Z. Rotation and offset are baked from the anatomical rig.",
   "reference_vertical_fov_deg": 71.0,
   "layers": {
     "Gauntlets": {
-      "triangles": 29354,
+      "triangles": 42800,
       "surfaces": 19
     },
     "Needle": {
@@ -23,8 +23,12 @@
       "surfaces": 11
     },
     "Reader": {
-      "triangles": 11522,
-      "surfaces": 15
+      "triangles": 12146,
+      "surfaces": 16
+    },
+    "SeatHarness": {
+      "triangles": 29148,
+      "surfaces": 21
     }
   },
   "bones": [
@@ -76,7 +80,7 @@
     "Sweep",
     "Key"
   ],
-  "materials": 27,
+  "materials": 29,
   "maps": {
     "twill_n": [
       1024,
@@ -124,6 +128,11 @@
     "Poise": {
       "frames": 147,
       "duration_s": 4.9,
+      "loop": true
+    },
+    "Cabin": {
+      "frames": 164,
+      "duration_s": 5.466667,
       "loop": true
     },
     "Stride": {
@@ -175,6 +184,16 @@
       "frames": 19,
       "duration_s": 0.633333,
       "loop": false
+    },
+    "Yoke": {
+      "frames": 30,
+      "duration_s": 1.0,
+      "loop": false
+    },
+    "Rockers": {
+      "frames": 8,
+      "duration_s": 0.266667,
+      "loop": false
     }
   },
   "reader": {
@@ -183,6 +202,39 @@
     "fold": "Hinge",
     "needle": "Sweep",
     "thumb_key": "Key"
+  },
+  "vehicle": {
+    "reference": "DriverEye",
+    "controller": "scripts/crew/driver_hands.gd",
+    "shaft_xyz_m": [
+      -0.38,
+      1.536,
+      -1.21
+    ],
+    "axis_xyz": [
+      0,
+      0.49,
+      0.87
+    ],
+    "hand_spacing_m": 0.412,
+    "max_turn_deg": 13,
+    "active_meshes": [
+      "Pressure",
+      "Gauntlets",
+      "SeatHarness"
+    ],
+    "mount": "Kestrel S6 HandController, parented in local coordinates at DriverEye",
+    "trim": "Quilted collar, compression suit, pilot harness, knee plates and seated boot covers",
+    "sample": "Steer \u22121 left to +1 right, brake 0 to 1, reverse and enabled flags, dt in seconds",
+    "visibility": "Layer 20 on the cockpit camera only. Restore controls on disable or teardown.",
+    "thumbs": {
+      "left": "brake",
+      "right": "reverse",
+      "press_s": 0.133333
+    },
+    "cabin_idle": "Cabin is a relaxed on-foot pose for pressurised interiors.",
+    "Yoke": "Continuous parameter. Left 0, centre 0.5, right 1.",
+    "Rockers": "Independent thumb poses. Normalised pressures 0 to 1."
   },
   "contact": {
     "action": "Reach",
@@ -194,5 +246,5 @@
       -0.584
     ]
   },
-  "source_bytes": 9012115
+  "source_bytes": 10368472
 }

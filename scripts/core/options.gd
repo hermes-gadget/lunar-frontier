@@ -79,7 +79,7 @@ const LABELS := {
 	"autosave":"Periodic saving","tips":"Field guidance","ui_scale":"Interface size",
 	"contrast":"High contrast panels","color_mode":"Status colours","subtitles":"Radio subtitles",
 	"caption_size":"Caption size","motion":"Helmet movement","horizon":"Cabin stabilisation","flashes":"Light pulses",
-	"view_hands":"Gloves and field reader"
+	"view_hands":"First-person suit"
 }
 const DESCRIPTIONS := {
 	"screen":"Select the display to use when the settings are applied.",
@@ -121,7 +121,7 @@ const DESCRIPTIONS := {
 	"lights":"Higher levels allow local shadows under work lamps and the helmet torch.",
 	"assist":"Looks for changes in the terrain ahead and uses the service brakes to reduce the risk of a rollover.",
 	"motion":"Reduce head movement, side lean and landing compression. Set to zero for a fixed helmet.",
-	"view_hands":"Show your gloves and folding reader in the helmet. With these hidden you can still survey and build.",
+	"view_hands":"Show the suit, gloves and reader on foot and at the wheel. Hiding them leaves all controls available.",
 	"horizon":"Compensates for some of the cab’s roll and pitch without changing the physics.",
 	"autosave":"Keeps separate rotating checkpoints. You can always save manually from the pause menu.",
 	"toggle_sprint":"Tap the sprint key once to change pace. On a controller, click the left stick.",
@@ -521,5 +521,6 @@ func world_effects(world: Node, force := false) -> void:
 	world.relics.set_detail(world.quality)
 	if world.flight:world.flight.quality()
 	world.instruments.set_detail(world.quality)
+	world.seat.set_detail(world.quality)
 	world.valley.update_view(world.camera.position,world.actor.position)
 	_effective = data.duplicate()

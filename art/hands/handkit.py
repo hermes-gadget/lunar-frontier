@@ -1,14 +1,15 @@
 """Reduced Traverse armature, grip-space basis, palette and local tools."""
+import os
 from suitkit import *
 import rig as anatomy
 import kinematics as motion
 
 HERE=Path(__file__).resolve().parent
-DRAFT=Path('/tmp/lf-art/hands')
+DRAFT=Path(os.environ.get('LF_HAND_OUT','/tmp/lf-art/hands'))
 DELIVERY=HERE.parents[1]/'assets/hands'
-FRAMES={'Poise':147,'Stride':32,'Run':28,'Float':69,'Lift':15,'Survey':46,'Build':89,
-        'Place':17,'Reach':24,'Grab':30,'Touchdown':19}
-LOOPS={'Poise','Stride','Run','Float','Build'}
+FRAMES={'Poise':147,'Cabin':164,'Stride':32,'Run':28,'Float':69,'Lift':15,'Survey':46,'Build':89,
+        'Place':17,'Reach':24,'Grab':30,'Touchdown':19,'Yoke':30,'Rockers':8}
+LOOPS={'Poise','Cabin','Stride','Run','Float','Build'}
 EYE=V((0,.083,1.665))
 VFOV=71.
 FRAME_WIDTH=16/9
@@ -77,9 +78,10 @@ def print_mark(b,label,p,w,h,f=PLAN):
     b.target().colors[-1]='Graticule' if label=='graticule' else 'Print'
 
 def fixtures():
-    import tailoring,gloves
+    import tailoring,gloves,pressure
     for s in SIDES:
         tailoring.sleeve(s,False)
-        for j in range(5): gloves.digit('Gauntlets',s,j,False)
+        for j in range(5): pressure.finger(s,j)
+        pressure.saddle(s)
         gloves.palm('Gauntlets',s,False)
         gloves.wrist('Gauntlets',s,False)

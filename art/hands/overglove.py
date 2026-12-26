@@ -79,47 +79,8 @@ def pressure_pad():
             c=q+f[0]*((j-2)*.008)+n*.00173
             b.box(c,(.0033,.005,.0022),'RoleCloth' if j<2 else 'Slate',.00055,.00023,f)
 
-def back():
-    s=1
-    b=Piece('Gauntlets','RightHand')
-    hand=joints['RightHand']
-    u=hand.axis
-    w=hand.head
-    n=X.cross(u).normalized()
-    r=u.cross(n).normalized()
-    # Abrasion strip running from the thumb saddle to the distal knuckle.
-    def loc(t,angle,offset=0.):
-        a=.0307-(.007*max(0.,t-.65)/.33)
-        h=.054-.008*abs(t-.6)
-        return w+u*(t*hand.length)+r*(a+offset)*cos(angle)+n*(h+offset)*sin(angle)
-    for i in (0,1):
-        path=[loc(.178+.055*j,1.047+.083*i,.0023) for j in range(13)]
-        cord(b,path,.00153,'Tape' if i==0 else 'Canvas')
-        if i: stitches(b,path,'Dyneema',.00065,.0061)
-    # Add light raised seams across the dorsal side of the joint protectors.
-    for j,digit in enumerate(DIGITS):
-        a=joints[name(1,digit+'1')]
-        direction=a.axis.cross(Y)
-        if direction.x<0: direction.negate()
-        direction.normalize()
-        p=a.head.lerp(a.tail,.417)+direction*[.0135,.0136,.0134,.0122,.0173][j]
-        f=frame(a.axis,direction.cross(a.axis))
-        e=Piece('Gauntlets',name(1,digit+'1'))
-        for k in (-1,1):
-            q=p+a.axis*(a.length*k*.136)
-            e.box(q,(.0023,.012,.0024),'Guard',.00064,.00031,f)
-    # Distinct tactile keying on the index finger.
-    a=joints['RightIndex2']
-    x=a.axis.cross(Y).normalized()
-    p=a.head.lerp(a.tail,.48)+x*.0121
-    f=frame(a.axis,x.cross(a.axis))
-    e=Piece('Gauntlets','RightIndex2')
-    e.box(p,(.014,.013,.004),'Tape',.002,.0007,f)
-    e.box(p+x*.00194,(.011,.006,.0021),'RolePaint',.0011,.0004,f)
-
 def build():
     for s in SIDES:
         seal(s)
         knuckles(s)
     pressure_pad()
-    back()

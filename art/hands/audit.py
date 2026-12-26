@@ -4,6 +4,7 @@ from mathutils.bvhtree import BVHTree
 from handkit import *
 from gestures import sample,present
 from probe import SkinProbe
+import pilot_grip
 
 def mesh_test(objects,probes,pose):
     geometry={}
@@ -75,8 +76,10 @@ def audit(rig):
                 wrist=max(wrist,u.angle(v)*180/pi)
             if i:
                 peak=max(peak,max(2*acos(min(1.,abs(p.rot[k].dot(poses[i-1].rot[k]))))*180/pi for k in joints))
+            if clip in pilot_grip.DRIVING: continue
             if i%3 and i!=count: continue
             for k,probe in probes.items():
+                if k=='SeatHarness': continue
                 pts=probe.position(p)
                 positive=pts[pts[:,1]>0]
                 screen=project(positive)
@@ -95,6 +98,10 @@ def audit(rig):
                 guide=(dist[:,0]<.15)&(screen[:,1]>=.58)&(screen[:,1]<=1.)
                 if center.any() or (clip in ('Build','Place','Lift') and guide.any()):
                     intrusions.append((i,k,int(center.sum()),int(guide.sum())))
+        if clip in pilot_grip.DRIVING:
+            print('STEERING',clip,'reach',round(reach,3),'wrist',round(wrist,1),'peak',round(peak,1),flush=True)
+            assert reach<.985 and wrist<32. and peak<33.,clip
+            continue
         if reader_bounds:
             a=np.min(reader_bounds,axis=0)
             b=np.max(reader_bounds,axis=0)
@@ -112,6 +119,15 @@ def audit(rig):
             assert (tip-V((.149,.584,-.073))).length<.00002
     for u in (.0,.26,.33,.5):
         mesh_test(objects,probes,sample('Survey',u))
+    import cockpit
+    control=cockpit.mock()
+    cockpit.inspect(control)
+    mesh=control.data
+    materials=list(mesh.materials)
+    bpy.data.objects.remove(control,do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+    for material in materials:
+        bpy.data.materials.remove(material)
     for b in rig.pose.bones:
         b.location=(0,0,0)
         b.rotation_quaternion=(1,0,0,0)

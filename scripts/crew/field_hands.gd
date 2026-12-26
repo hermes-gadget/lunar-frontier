@@ -4,7 +4,7 @@ extends Node3D
 
 const Engineer := preload("res://scripts/actors/eva.gd")
 const ASSET := "res://assets/hands/echo.glb"
-const LOOPS := [&"Poise", &"Stride", &"Run", &"Float", &"Build"]
+const LOOPS := [&"Poise", &"Cabin", &"Stride", &"Run", &"Float", &"Build"]
 const EVENTS := {
 	&"survey": &"Survey",
 	&"place": &"Place",
@@ -78,12 +78,13 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 		hide()
 	for item in skeleton.get_children():
 		if item is MeshInstance3D:
+			item.visible = item.name != &"SeatHarness"
 			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			item.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			item.ignore_occlusion_culling = true
 			item.extra_cull_margin = 0.80
 			item.layers = (1 | GLOVE_MASK) if item.name in [&"Gauntlets", &"Pressure"] else 1
-			item.lod_bias = 1.0 + 0.6 * _quality
+			item.lod_bias = (1.7 if item.name == &"Gauntlets" else 1.0) + 0.6 * _quality
 	_spill.visible = _quality >= 2
 	room(_cabin,true)
 
@@ -161,7 +162,7 @@ func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion :=
 		var progress := (actor.stride - _stride) * 0.5
 		if progress >= 0.0 and progress < 0.4:
 			advance = progress * player.current_animation_length
-	elif activity == &"Poise" or activity == &"Build":
+	elif activity in [&"Poise", &"Cabin", &"Build"]:
 		advance *= amount
 	player.advance(advance)
 	_remaining = maxf(0.0, _remaining - delta)
@@ -184,13 +185,13 @@ func _locomotion(actor: Engineer, planar: float, motion: float) -> StringName:
 	if _building:
 		return &"Build"
 	if motion < 0.05:
-		return &"Poise"
+		return &"Cabin" if _cabin else &"Poise"
 	if actor.airborne > 0.067:
 		return &"Float"
 	var moving := planar > (0.21 if _last_speed > 0.34 else 0.36)
 	if moving:
 		return &"Run" if planar > (3.0 if activity == &"Run" else 3.16) else &"Stride"
-	return &"Poise"
+	return &"Cabin" if _cabin else &"Poise"
 
 
 func _frame_view(dt: float) -> void:

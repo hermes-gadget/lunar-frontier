@@ -6,14 +6,14 @@ sys.dont_write_bytecode=True
 sys.path[:0]=[str(HERE),str(HERE.parent/'crew'),str(HERE.parent/'lander')]
 from handkit import *
 from gestures import sample,present
-import reader,overglove
+import reader,overglove,restraint
 
 ap=argparse.ArgumentParser()
 mode=ap.add_mutually_exclusive_group()
 mode.add_argument('--proof',action='store_true')
 mode.add_argument('--publish',action='store_true')
 ap.add_argument('--metrics',action='store_true')
-ap.add_argument('--view',nargs='+',choices=['eye','thumb','grip','screen','right','side','wide','fingers'],default=[])
+ap.add_argument('--view',nargs='+',choices=['eye','thumb','grip','screen','right','side','wide','fingers','wheel','pads','seated','lap','reverse'],default=[])
 ap.add_argument('--pose',nargs='+',default=['Survey:0.5'])
 ap.add_argument('--width',type=int,default=1040)
 ap.add_argument('--samples',type=int,default=5)
@@ -28,6 +28,7 @@ rig=armature()
 fixtures()
 overglove.build()
 reader.build()
+restraint.build()
 assemble(rig)
 if args.metrics:
     from audit import audit

@@ -151,7 +151,7 @@ Sam's first tray comes with the grow bed. A crop takes one water pallet, one nut
 
 Low stores interrupt accelerated time. Emergency rations keep people alive but a crew using emergency supplies cannot complete a sustained watch. Before departure, harvest a crop and hold power, air, water and food for three minutes with all three crew on site.
 
-The Echo S14 unfolds for surveys. The pulse travels with the needle. You can hide first-person hands in **Settings → Access**. This leaves the survey and construction controls available.
+The Echo S14 unfolds for surveys. The pulse travels with the needle. Look down in the cockpit to see your gloves turn the yoke. Your left thumb works the brake and your right selects reverse. Use **Settings → Access → First-person suit** to hide the gloves, reader and seated suit. The controls still work throughout.
 
 
 Use **Sound → Radio** for crew voices. Use **Access → Radio subtitles** and **Caption size** for text. Opening a field panel holds a conversation until you can see the visor again.

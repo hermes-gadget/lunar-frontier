@@ -102,6 +102,17 @@ def export(rig,path):
             'maps':{i['name']:list(bpy.data.images[i['name']+'.png'].size) for i in h['images']},
             'frames_per_second':motion.RATE,'clips':motions,
             'reader':{'mount':'LeftHand','swivel':'Turntable','fold':'Hinge','needle':'Sweep','thumb_key':'Key'},
+            'vehicle':{'reference':'DriverEye','controller':'scripts/crew/driver_hands.gd',
+                       'shaft_xyz_m':[-.38,1.536,-1.21],'axis_xyz':[0,.49,.87],
+                       'hand_spacing_m':.412,'max_turn_deg':13,'active_meshes':['Pressure','Gauntlets','SeatHarness'],
+                       'mount':'Kestrel S6 HandController, parented in local coordinates at DriverEye',
+                       'trim':'Quilted collar, compression suit, pilot harness, knee plates and seated boot covers',
+                       'sample':'Steer −1 left to +1 right, brake 0 to 1, reverse and enabled flags, dt in seconds',
+                       'visibility':'Layer 20 on the cockpit camera only. Restore controls on disable or teardown.',
+                       'thumbs':{'left':'brake','right':'reverse','press_s':.133333},
+                       'cabin_idle':'Cabin is a relaxed on-foot pose for pressurised interiors.',
+                       'Yoke':'Continuous parameter. Left 0, centre 0.5, right 1.',
+                       'Rockers':'Independent thumb poses. Normalised pressures 0 to 1.'},
             'contact':{'action':'Reach','bone':'RightIndex3','phase':.5,'tip_xyz_m':[.149,-.073,-.584]}}
 
 def publish(rig,proof):
@@ -119,6 +130,9 @@ def publish(rig,proof):
         bpy.context.view_layer.update()
         check=sample('Survey',.5)
         assert all((rig.pose.bones[k].head-check.points[k]).length<.0001 for k in joints)
+        # Save the default reader edit with the alternate seat layer muted.
+        objects['SeatHarness'].hide_set(True)
+        objects['SeatHarness'].hide_render=True
         bpy.ops.file.pack_all()
         bpy.context.preferences.filepaths.save_version=0
         temp=folder/'_echo.blend'

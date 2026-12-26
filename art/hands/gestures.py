@@ -41,18 +41,35 @@ def free_hand(pose,wr,direction,back,curl,point,panel):
         set_at(wr+(goal-tip)*panel)
     # The empty glove reaches around a handle. Its thumb opposes the fingers
     # instead of crossing the space occupied by the index and middle pads.
-    grip_amount=ease(curl,.34,1.22)
+    grip_amount=ease(curl,.3,1.22)
     axis=joints['RightHand'].axis
     z=X.cross(axis).normalized()
     canon=Matrix((-axis.cross(z),axis,z)).transposed()
-    thumb=[(.025,.019,.019),(.028,.010,-.004),(.007,.003,-.026)]
+    # Opposition originates at the thumb saddle. The pad rotates inwards
+    # while the folded fingertips travel towards the palm in a shallow arc.
+    easy=[(.023,.023,.019),(.029,.018,.001),(.015,.012,-.019)]
+    grasp=[(.025,.019,.019),(.028,.010,-.004),(.007,.003,-.026)]
     base=pose.rot['RightHand']
-    for j,d in enumerate(thumb):
+    for j,d in enumerate(easy):
         key='RightThumb'+str(j+1)
-        target=base@joints[key].axis.rotation_difference(canon@V(d).normalized())
-        pose.bone(key,pose.rot[key].slerp(target,grip_amount))
+        aim=V(d).lerp(V(grasp[j]),grip_amount)
+        target=base@joints[key].axis.rotation_difference(canon@aim.normalized())
+        pose.bone(key,pose.rot[key].slerp(target,.69+.31*grip_amount))
+    # Let the fingers fan toward the little finger in a loose hand.
+    relaxed=(1.-ease(curl,.40,.83))*(1.-ease(point,.13,.43))
+    if relaxed>0.:
+        previous=dict(pose.rot)
+        for j in range(4):
+            for i,amount in enumerate((.44,.619,.402)):
+                key=name(1,DIGITS[j]+str(i+1))
+                local=previous[joints[key].parent].inverted()@previous[key]
+                delta=motion.ry((j-1.3)*.072*amount*relaxed)
+                pose.child(key,local@delta)
 
 def sample(clip,u):
+    import pilot_grip
+    if clip in pilot_grip.DRIVING:
+        return pilot_grip.sample(clip,u)
     pose=Pose()
     pose.points['Pelvis']=joints['Pelvis'].head-EYE
     pose.rot['Pelvis']=Quaternion()
@@ -63,7 +80,7 @@ def sample(clip,u):
     breath=sin(beat+.43)
     pulse=clip=='Survey'
     building=clip in ('Build','Place','Lift')
-    resting=clip=='Poise'
+    resting=clip in ('Poise','Cabin')
     left=V((-.319,.192,-.473))
     right=V((.373,.306,-.247))
     pitch,roll,yaw=-.23,.132,-.072
@@ -74,10 +91,20 @@ def sample(clip,u):
     sweep=.62
     if resting:
         left+=V((-.002*wave,.0025*breath,.004*wave))
+        if clip=='Cabin':
+            right=V((.364,.297,-.279))
+            forward=V((-.45,.84,.292))
+            back=V((.251,-.102,.984))
+            curl=.327
+        else:
+            right=V((.381,.311,-.235))
+            forward=V((-.435,.823,.305))
+            back=V((.495,-.146,.91))
+            curl=.412
         right+=V((.0035*wave,.005*breath,.005*wave))
-        back.y+=.034*breath
-        forward.z+=.031*wave
-        curl+=.045*sin(beat*2)+.023*breath
+        back.y+=.044*breath
+        forward.z+=.035*wave
+        curl+=.049*sin(beat*2)+.035*breath
     if clip in ('Stride','Run'):
         hard=clip=='Run'
         strength=1. if hard else .58

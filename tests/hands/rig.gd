@@ -56,6 +56,7 @@ func _test() -> void:
 	hands.setup(eye, 3)
 	check(hands.get_parent() == eye and not hands.visible, "hidden after setup")
 	var skeleton := hands.skeleton
+	check(not skeleton.get_node("SeatHarness").visible,"No vehicle seat geometry in the field")
 	var player := hands.player
 	check(skeleton.get_bone_count() == 47, "47 bones including the reader pivots")
 	for key in [&"Gauntlets", &"Pressure", &"Reader", &"Needle"]:
@@ -154,6 +155,18 @@ func _test() -> void:
 	step(2, false, true, 0.0)
 	check(hands.activity == &"Poise", "motion reduction suppresses touchdown")
 	actor.velocity = Vector3.ZERO
+	hands.room(true)
+	step(27)
+	check(hands.activity == &"Cabin","Relaxed indoor stance")
+	var inside := joint(&"RightHand").origin
+	check(inside.distance_to(still)>.02,"Cabin wrist falls away from the visitor")
+	step(30,false,true,0.)
+	var quiet := joint(&"RightHand").origin
+	step(42,false,true,0.)
+	check(quiet.distance_to(joint(&"RightHand").origin)<.00001,"Cabin supports motion reduction")
+	hands.room(false)
+	step(22)
+	check(hands.activity == &"Poise","Return to EVA stance")
 	step(36, true)
 	hands.event(&"place")
 	step(30, true)

@@ -33,6 +33,7 @@ const Survey := preload("res://scripts/session/cartography.gd")
 const Atlas := preload("res://scripts/ui/atlas.gd")
 const Wheel := preload("res://scripts/ui/wheel.gd")
 const Services:=preload("res://scripts/session/utilities.gd")
+const DriverHands:=preload("res://scripts/crew/driver_hands.gd")
 const FieldHands:=preload("res://scripts/crew/field_hands.gd")
 const Routines:=preload("res://scripts/crew/routines.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
@@ -42,6 +43,7 @@ var channel:=Channel.new()
 var crew:=Routines.new()
 var services:=Services.new()
 var hands:=FieldHands.new()
+var seat:=DriverHands.new()
 var show_hands:=true
 
 signal screen_requested(id: String)
@@ -197,6 +199,9 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	visor.setup(self,inputs)
 	add_child(instruments)
 	if instruments.setup(pilot.rover,level):instruments.bind_inset(visor.aft)
+	if not seat.setup(pilot.rover,level):
+		add_child(seat)
+		push_error("Missing Kestrel control yoke")
 	add_child(fabricator)
 	fabricator.setup(self)
 	fabricator.placed.connect(func(_id:int):hands.event(&"place"))
@@ -480,6 +485,9 @@ func _physics_process(dt: float) -> void:
 	pilot.tick(dt,inputs,free_look)
 	var in_cab:=free_look and pilot.driving and not pilot.chase and not fabricator.operating()
 	instruments.sample(dt,in_cab,pilot.throttle,in_cab and inputs.held("back"))
+	var seated:=in_cab and show_hands
+	var steer:=Instruments.steering_curvature(pilot.rover.wheel_yaw)/pilot.rover.MAX_CURVATURE if seated else 0.
+	seat.sample(steer,pilot.brake,instruments.gear_code=="R",seated,dt)
 	services.tick(dt)
 	chart.tick(dt)
 	arrival.advance(dt,actor.position)

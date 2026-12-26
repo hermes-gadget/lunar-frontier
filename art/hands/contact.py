@@ -24,8 +24,19 @@ def show(rig,args):
     cam=bpy.data.objects.new('Review',bpy.data.cameras.new('Review'))
     scene.collection.objects.link(cam)
     scene.camera=cam
+    import pilot_grip, cockpit
+    study=None
     for take in args.pose:
         clip,phase=take.split(':')
+        driver=clip in pilot_grip.DRIVING
+        if driver and not study:
+            study=cockpit.mock()
+            cockpit.inspect(study)
+        if study:
+            study.hide_render=not driver
+            study.matrix_world=cockpit.transform(clip,float(phase))
+        objects['Reader'].hide_render=objects['Needle'].hide_render=driver
+        objects['SeatHarness'].hide_render=not driver
         p=present(rig,clip,float(phase))
         lh=p.transform('LeftHand',grip((.044,.083,0)))
         rh=p.transform('RightHand',head(1,'Hand').lerp(end(1,'Hand'),.83))
@@ -33,6 +44,11 @@ def show(rig,args):
         print(take,'R:',tuple(round(x,4) for x in rh),'L:',tuple(round(x,4) for x in lh),
               'screen:',tuple(round(x,4) for x in scope),p.reach,flush=True)
         views={
+          'wheel':((0,0,0),pilot_grip.ZERO,43,.72),
+          'seated':((0,0,0),pilot_grip.ZERO,13.5,.64),
+          'lap':((0,0,0),(0,.391,-.921),9.,.5625),
+          'reverse':((0,0,0),(-.335,-.201,-.921),9.,.5625),
+          'pads':(rh+V((-.146,.294,-.069)),rh,53,.79),
           'eye':((0,0,0),(0,1,0),36/(2*tan(radians(VFOV/2))*FRAME_WIDTH),1/FRAME_WIDTH),
           'thumb':(lh+V((.39,-.27,.095)),lh+Z*.021,61,.84),
           'grip':(lh+V((.308,.366,-.138)),lh,68,.835),
