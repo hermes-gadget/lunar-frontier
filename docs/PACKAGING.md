@@ -38,6 +38,16 @@ tools/probe_linux.py "dist/$(git rev-parse --short=12 HEAD)/LunarFrontier-Linux-
 
 The probe uses a private X server and player profile. It starts the release binary at 960 × 540 on Low, identifies the window by process, sends XTest keyboard input, leaves Shearwater, quicksaves and quits using the pause menu. A second process resumes the saved game. A separate reader validates the autosave and quicksave, elapsed time and position. Inspect the images and logs in the printed temporary directory. This check uses fixed steps and silent audio, so it cannot assess sound, frame rates or the physical input devices.
 
+### Check Harbor after a long drive
+
+Set `delivery` to either the verified `29-return_glass` or `36-pit_road` folder from the [campaign replay](CAMPAIGN_QA.md). The probe checks the receipt and copies the quicksave into an isolated Linux profile. It opens Harbor's cargo panel, selects Kestrel, quicksaves, quits and starts a second process. Both visits capture the selected Quit action before confirmation.
+
+```sh
+tools/probe_linux.py "dist/$(git rev-parse --short=12 HEAD)/LunarFrontier-Linux-x86_64" --depot-from "$delivery"
+```
+
+Inspect `depot.png`, `restored.png` and the two quit confirmations. The archive check requires that Kestrel stayed empty, both visits advanced the game clock, and the player retained the original position, delivery history, crew count, installations and odometer. Only the private profile receives save writes.
+
 ### Carry the native build through departure
 
 After [the campaign replay](CAMPAIGN_QA.md) passes `47-window_seat`, set `seat` to that step’s directory. Run the extended check with the extracted Linux build.

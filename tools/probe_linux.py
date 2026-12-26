@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play a fresh exported Linux game via its window inside a disposable X server."""
+"""Play an exported Linux game via its window inside a disposable X server."""
 
 import argparse
 import ctypes as ct
@@ -53,12 +53,12 @@ class Keys:
             time.sleep(.09)
 
 
-def play(launcher, out, departure=False):
+def play(launcher, out, mode="eva"):
     # Called only from the new xvfb-run child below. Every path is private.
     data = out / "data"
     env = dict(os.environ, XDG_CONFIG_HOME=str(out / "config"), XDG_CACHE_HOME=str(out / "cache"),
                XDG_DATA_HOME=str(data))
-    command = [str(launcher), "--windowed", "--resolution", "960x540", "--display-driver", "x11",
+    command = [str(launcher), "--verbose", "--windowed", "--resolution", "960x540", "--display-driver", "x11",
                "--disable-vsync", "--audio-driver", "Dummy", "--fixed-fps", "6",
                "--max-physics-steps-per-frame", "20", "--", "--keep-window", "--quality=low"]
     save = data / "godot/app_userdata/Lunar Frontier/colonies/quick.lfc"
@@ -117,15 +117,30 @@ def play(launcher, out, departure=False):
         try:
             keys = Keys(game)
             time.sleep(3.)
-            shot("continue" if resume else ("gallery-slot" if departure else "title"))
-            if resume or departure:
+            opening = {"eva": "title", "departure": "gallery-slot", "depot": "depot-slot"}
+            shot("continue" if resume else opening[mode])
+            if resume or mode != "eva":
                 previous = save.stat().st_mtime_ns
                 keys.press("Return")
                 current = save_game(previous)
                 time.sleep(4.)
                 current = save_game(current)
+                if mode == "depot":
+                    time.sleep(4.)
                 if resume:
                     shot("restored")
+                elif mode == "depot":
+                    shot("unloaded")
+                    keys.press("e")
+                    time.sleep(2.)
+                    # Cycle from station to pack to rover, without transferring cargo.
+                    keys.press("x")
+                    keys.press("x")
+                    time.sleep(2.)
+                    shot("depot")
+                    keys.press("Escape")
+                    time.sleep(1.5)
+                    save_game(current)
                 else:
                     shot("gallery")
                     fly(keys, game)
@@ -154,11 +169,19 @@ def play(launcher, out, departure=False):
                 shot("surface")
             keys.press("Escape")
             time.sleep(1.6)
-            if not resume:
-                shot("pause")
-            for action in ["Up", "Return", "Right", "Return"]:
+            prefix = "second-" if resume else ""
+            shot(prefix + "pause")
+            # Give the software renderer a frame between distinct actions.
+            for action in ["Up", "Return", "Right"]:
                 keys.press(action)
-            status = game.wait(timeout=60)
+                time.sleep(1.25)
+            shot(prefix + "quit")
+            keys.press("Return")
+            try:
+                status = game.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                shot(prefix + "timeout")
+                raise
         finally:
             if game.poll() is None:
                 game.terminate()
@@ -176,29 +199,37 @@ def play(launcher, out, departure=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--departure-from", type=Path, metavar="STEP",
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--departure-from", type=Path, metavar="STEP",
                         help="launch from a passed campaign replay's 47-window_seat directory")
+    source.add_argument("--depot-from", type=Path, metavar="STEP",
+                        help="inspect an unloaded rover from 29-return_glass or 36-pit_road")
     args = parser.parse_args()
     launcher = args.folder.resolve() / "LunarFrontier.x86_64"
     architecture("Linux", launcher)
     out = Path(tempfile.mkdtemp(prefix="lf-native-"))
     print("Testing", launcher, "in", out, flush=True)
-    if args.departure_from:
+    mode = "eva"
+    if args.departure_from or args.depot_from:
         import campaign
-        step = args.departure_from.resolve()
-        if campaign.prior(step) != campaign.LEGS.index("window_seat") + 1:
-            parser.error("Expected the verified gallery approach from tools/campaign.py")
+        mode = "departure" if args.departure_from else "depot"
+        step = (args.departure_from or args.depot_from).resolve()
+        choices = ("window_seat",) if args.departure_from else ("return_glass", "pit_road")
+        if campaign.prior(step) not in [campaign.LEGS.index(leg) + 1 for leg in choices]:
+            parser.error(f"Expected a verified campaign checkpoint from {', '.join(choices)}")
         colony = out / "data" / campaign.COLONIES
         colony.mkdir(parents=True)
         shutil.copyfile(campaign.slot(step), colony / "quick.lfc")
+        if mode == "depot":
+            shutil.copyfile(colony / "quick.lfc", out / "delivered.lfc")
     env = dict(os.environ)
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
-    target = "from probe_linux import play, Path, sys; play(Path(sys.argv[1]), Path(sys.argv[2]), len(sys.argv) > 3)"
-    flags = ["--departure"] if args.departure_from else []
+    target = "from probe_linux import play, Path, sys; play(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])"
+    flags = [] if mode == "eva" else ["--" + mode]
     with renderer():
         subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 960x540x24", sys.executable,
-                        "-c", target, str(launcher), str(out), *flags], cwd=ROOT / "tools", env=env, check=True)
+                        "-c", target, str(launcher), str(out), mode], cwd=ROOT / "tools", env=env, check=True)
     env["LF_PROFILE"] = str(out / "data")
     subprocess.run([ROOT / "tools/lf", "--headless", "-s", ROOT / "tools/probe_save.gd", "--", out / "before.lfc", *flags],
                    cwd=ROOT, env=env, check=True, timeout=60)

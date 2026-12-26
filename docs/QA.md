@@ -829,6 +829,12 @@ An independent checkout arrived at Hearth 10.75 s earlier in colony time than th
 * From step 07 the revised driver recognised the warning at 3,821.50 s, reset the contactor from Hearth, waited for sunlight and finished 69 operations. Steps 08 and 09 passed 33 and 42 checks respectively.
 * From the interrupted step 08 save, the Low graphical run reached the protective stop. The [service panel](../captures/expedition/campaign/low-furnace-reset.jpg) showed a 15 s remote check and retained the batch at 97%. The [road freight panel](../captures/expedition/campaign/low-recovered-dispatch.jpg) then showed Tern 61 outbound to Cold Cut. All 63 checks passed. The test used the original unmodified save and the existing service controls.
 
+### A depot in the Linux executable
+
+The native probe accepts the verified delivery at Glass Flats or Far Spur. With the extracted Linux export from `665e84a`, the first Glass Flats trial reopened the correct position, then timed out waiting for the second process to exit. That trial did not pass. It had no image of the last confirmation.
+
+The repeat separated the menu inputs and captured [Quit on the first visit](../captures/expedition/native_depot/low-quit.jpg) and [Quit on the second](../captures/expedition/native_depot/low-second-quit.jpg). Both processes returned zero. The [empty truck](../captures/expedition/native_depot/low-hold.jpg) and [restored position at Harbor](../captures/expedition/native_depot/low-restored.jpg) matched the saves. Both visits advanced time and preserved three receipts, two residents, 40 installations and distance driven. The reader also accepted the previous EVA and departure save pairs. A checkpoint from the wrong step and two conflicting probe modes were rejected.
+
 ### Ultra gallery
 
 Rendered the [nine-frame set](FOOTAGE.md#ultra-stills) with Vulkan Forward+ on llvmpipe at 2560 × 1440. All seven runs exited normally. The PNGs were distinct, decoded at the requested resolution and matched their checksums in the finished archive. Reviewed the ramp, rail, three views of the moving Tern, settlement, three-person watch, tower clearance and departure burn. The tread and suspension remain aligned in the [close view](../captures/expedition/ultra/ultra-tern.jpg).
