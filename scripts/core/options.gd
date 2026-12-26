@@ -121,7 +121,7 @@ const DESCRIPTIONS := {
 	"lights":"Higher levels allow local shadows under work lamps and the helmet torch.",
 	"assist":"Looks for changes in the terrain ahead and uses the service brakes to reduce the risk of a rollover.",
 	"motion":"Reduce head movement, side lean and landing compression. Set to zero for a fixed helmet.",
-	"view_hands":"Show the suit, gloves and reader on foot and at the wheel. Hiding them leaves all controls available.",
+	"view_hands":"Show boots, suit, gloves and reader on foot and at the wheel. Hiding them leaves all controls available.",
 	"horizon":"Compensates for some of the cab’s roll and pitch without changing the physics.",
 	"autosave":"Keeps separate rotating checkpoints. You can always save manually from the pause menu.",
 	"toggle_sprint":"Tap the sprint key once to change pace. On a controller, click the left stick.",
@@ -516,6 +516,7 @@ func world_effects(world: Node, force := false) -> void:
 	world.tracks.set_detail(data.particles)
 	world.quality = quality()
 	world.hands.setup(world.camera,world.quality)
+	world.lower.set_detail(world.quality)
 	world.camp.resolution(world.quality)
 	world.camp.set_light_quality(data.lights)
 	world.relics.set_detail(world.quality)

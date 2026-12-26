@@ -1,0 +1,45 @@
+{
+  "asset": "assets/hands/boots.glb",
+  "source": "art/boots/boots.blend",
+  "generator": "art/boots/build.py",
+  "controller": "scripts/crew/field_lower.gd",
+  "provenance": "Original Lunar Frontier pressure trousers, footwear and first-person waist. Shared local Traverse materials.",
+  "blender": "4.5.18 LTS",
+  "sha256": "7a99ae3e5533e4ae5e4480916504ad788f3f4728ccc778b1e437dd35854677a6",
+  "bytes": 4298072,
+  "source_bytes": 7967005,
+  "bones": [
+    "Pelvis",
+    "LeftThigh",
+    "LeftShin",
+    "LeftKneecap",
+    "LeftFoot",
+    "LeftToe",
+    "RightThigh",
+    "RightShin",
+    "RightKneecap",
+    "RightFoot",
+    "RightToe"
+  ],
+  "triangles": 61254,
+  "surfaces": 17,
+  "sibling_png_sha256": {
+    "echo_twill_n.png": "53a7d54a9cda2566d385d0b89a556f661f2ec57fdf88b5d6e63b10556e07cbc0",
+    "echo_twill_grain.png": "7f14435431cb13c228f7fd6c84c8af4ed1ef23f31e6bf3144c1d28efe407d89e",
+    "echo_twill_orm.png": "322c13c60c1397f7d43bd76156e5d288df9bc6599f63b2f047935e364ce82a6a",
+    "echo_crew_labels.png": "767bdf2617b490d146997047ed24cc26a85d37c97dd056f2a4ebf98a005e68f0",
+    "echo_sw07_enamel_n.png": "639ccfa1d722f01d821d26927631d7767718e4a9b9bd74dc07f9148e097b3599",
+    "echo_sw07_enamel_grain.png": "9f132e178a72625f64f970ac3ec6db4472ca2cbd4894a85a4204b2bf48fffba5",
+    "echo_sw07_enamel_orm.png": "67e4e57878b4b6e1d4271136c53a10326e84e74aadbcfc3e52d75eb61bc15a78",
+    "echo_sw07_grip_n.png": "112e76b35b96f94589ac1658f3961c30df750b5dc0447f068c0003aa7a3543ff",
+    "echo_sw07_grip_grain.png": "8c752e1855c18b3852852f9b655521dba3610510718a0a8d6c84cad2b91b0884"
+  },
+  "rest": "Godot metres from ground, +Y up, \u2212Z forward. The armature is in ankle-neutral stance.",
+  "footprint": "\u00b10.126 m across the actor centre, 0.065 m forward on each step.",
+  "sole_relative_to_ankle_m": [
+    0.0,
+    -0.124,
+    -0.066
+  ],
+  "sole_length_m": 0.321
+}

@@ -569,3 +569,10 @@ The [hardware comparison route](BENCHMARK.md) uses a copy of the fifth-order cam
 
 
 * The [Low field desk captures](../captures/expedition/drafts) preserve the blocked drive at 1280 × 720 and the successful short exercise at 960 × 540. On reopening, the stored draft uses an orange dashed preview and names both stops.
+
+
+### Looking down through the helmet
+
+* `tools/check.sh boots/fit visual/eva_suit visual/boarding visual/yoke visual/reader visual/footprints hands/rig hands/driver visual/continuity settings/access` passed on an isolated staged copy. The pose fixture checked the ramp, interior and eight headings on a 39.6° slope. 37,248 assertions, 40 footfalls and a worst strike error under 0.003 mm. The separate dense vertex sweep found a minimum gap of 2.00 mm and widest reach of 340.29 mm within a 341 mm controller radius.
+* [Low and High field views](../captures/expedition/traverse) use actual input. Started a campaign, opened the hatch, looked down, crossed the ramp, opened the wrist reader and jumped. Wrote F5 and restored with F9 twice above ground. The High run at 1920 × 1080 added a check after the load transition. The engineer descended through 0.728 m and landed within 3 mm of the starting height. Applied **First-person suit** off from the controller menu. Confirmed it removes the boots and stops probing.
+* The toes lift on the ramp, the knees follow the supporting foot and the suit releases its ground contacts in free flight. Checked the Kestrel door and driver harness separately so the two poses do not overlap.

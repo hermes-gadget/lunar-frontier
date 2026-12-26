@@ -1,0 +1,106 @@
+extends "res://tests/kestrel_finish/study.gd"
+## Pressure boots seen from the real EVA eye. No second camera or overlay.
+const Engineer := preload("res://scripts/actors/eva.gd")
+const Hands := preload("res://scripts/crew/field_hands.gd")
+const Driver := preload("res://scripts/crew/driver_hands.gd")
+const Lower := preload("res://scripts/crew/field_lower.gd")
+const House := preload("res://scripts/structures/hearth.gd")
+const Lander := preload("res://scripts/structures/lander.gd")
+const DT := 1./60.
+var actor := Engineer.new()
+var hands := Hands.new()
+var boots := Lower.new()
+var room := House.new()
+var ship := Lander.new()
+var seat := Driver.new()
+
+
+func _take(key: String, feet: Vector3, pitch: float, fov := 71., heading := 0., stride := 0., pace := 0., phase := .076) -> void:
+	if not selection.is_empty() and key not in selection:
+		index += 1
+		return
+	var in_room := key.begins_with("room")
+	var driving := key=="entry"
+	actor.seat(driving)
+	actor.warp(feet,heading,deg_to_rad(pitch))
+	actor._dip = .18 if key in ["dip","room_dip"] else 0.
+	actor.stride = stride
+	actor.leg = -1.
+	actor.velocity = Vector3.FORWARD.rotated(Vector3.UP,heading)*pace
+	actor.airborne = .39 if key=="jump" else 0.
+	eye.fov = fov
+	eye.global_transform = actor.eye_transform() if not driving else car.eye_transform()*Transform3D(Basis(Vector3.RIGHT,deg_to_rad(pitch)),Vector3.ZERO)
+	eye.reset_physics_interpolation()
+	eye.force_update_transform()
+	RenderingServer.camera_set_transform(eye.get_camera_rid(),eye.global_transform)
+	valley.update_view(eye.position,actor.position)
+	valley.lighting.set_phase(phase)
+	if valley.lighting.contacts.enabled: valley.lighting.contacts.update_camera(eye,valley.lighting.direction,.52)
+	await tick(2)
+	hands.sample(0.,actor,false,false)
+	hands.room(in_room)
+	hands.sample(0.,actor,false,not driving)
+	if key=="survey": hands.event(&"survey")
+	for i in 30: hands.sample(DT,actor,key=="build",not driving)
+	seat.sample(.17,0.,false,driving)
+	monitor.sample(.21,driving,0.)
+	boots.sample(DT,hands.visible,in_room)
+	await tick(3)
+	print("Boot ",key," visible ",boots.visible," pose ",hands.activity," heading ",heading," pitch ",pitch," FOV ",eye.fov," probes ",boots.probes)
+	capture(key)
+
+
+func _run() -> void:
+	await _prepare()
+	root.add_child(ship)
+	ship.make()
+	ship.set_hatch(1.)
+	ship.fit_physics()
+	root.add_child(room)
+	room.position = Vector3(17.,field.height(17.,4.),4.)
+	room.make()
+	room.set_power(true)
+	room.set_crew(3)
+	room.fit_physics()
+	root.add_child(actor)
+	actor.make()
+	actor.set_physics_process(false)
+	hands.setup(eye,level)
+	boots.setup(actor,eye,level)
+	if not seat.setup(car,level): fail("Missing driver mount")
+	var field_feet := Vector3(-7.,field.height(-7.,-18.)+.004,-18.)
+	var chamber := room.to_global(Vector3(.12,.904,1.87))
+	var cabin := Vector3(0.,2.404,-2.11)
+	var ramp := Vector3(.02,1.22,-9.)
+	var walk := Engineer.WALK
+	await _take("ledge",field_feet,-85.8)
+	await _take("down",field_feet,-69.)
+	await _take("wide",field_feet,-85.8,98.)
+	await _take("narrow",field_feet,-85.8,48.)
+	await _take("stride",field_feet,-85.8,71.,0.,.52,walk)
+	await _take("run",field_feet,-79.,71.,.28,.44,Engineer.RUN)
+	await _take("dip",field_feet,-85.8,71.,0.,.33,1.24)
+	await _take("deck",cabin,-85.8)
+	await _take("lip",Vector3(0.,2.406,-5.39),-85.8)
+	await _take("ramp",ramp,-85.8)
+	await _take("uphill",ramp,-85.8,71.,PI)
+	await _take("cross",ramp,-85.8,71.,PI*.5)
+	await _take("room",chamber,-85.8)
+	await _take("room_dip",chamber,-85.8,98.,0.,.35,1.24)
+	await _take("jump",field_feet+Vector3.UP*.71,-85.8,71.,.31,.45,walk)
+	await _take("survey",field_feet,-76.)
+	await _take("build",field_feet,-65.)
+	await _take("shade",field_feet,-85.8,71.,0.,0.,0.,.84)
+	await _take("up",field_feet,12.)
+	await _take("entry",car.position,-61.)
+	await _take("exit",car.art.exit.global_position,-85.8)
+	monitor.free()
+	actor.free()
+	car.free()
+	eye.free()
+	valley.free()
+	room.free()
+	ship.free()
+	await tick(2)
+	print("Pressure boot study. Errors ",failed)
+	quit(int(failed))

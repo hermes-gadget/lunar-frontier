@@ -31,6 +31,7 @@ func _run() -> void:
 		tap(KEY_E)
 		await tick(58)
 		check(game.pilot.driving and not game.visor.show_steps,"Enter the cab")
+		check(not game.lower.visible and game.lower.probes==0,"Leave EVA boots outside the driving suit")
 		capture("aboard")
 	print("Boarding. Checks ",checks,"  Errors ",failed)
 	await root_app.shutdown(int(failed>0))
