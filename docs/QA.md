@@ -718,7 +718,7 @@ These frames predate the following changes. The [requirements panel](../captures
 * `tests/vehicles/obstruction.gd` passed 11 checks, including drive direction, braking, charge, walls, grade and repeated input. The separate approach replay drove into the 5.3 m Rift boulder at the landing bench, displayed a warning after sustained contact and backed away.
 * The standard order-five bill includes both site kits, dry flight hardware and propellant. It calls for five loads of ilmenite and three of silica from empty stores. `sim/long_shadow` passed 71 checks, including a phase change, the absence of a forecast in sandbox and no mutation of live orders.
 
-Low captures at 1280 × 720 confirmed the [correct workshop readout](../captures/expedition/hauling/low-001_field_receipt.jpg) after loading the return save. All 19 workshop checks passed. The engineer [stopped at the guide](../captures/expedition/hauling/low-001_edge.jpg), [cleared it](../captures/expedition/hauling/low-002_vault.jpg) and [crossed back](../captures/expedition/hauling/low-003_far_side.jpg).
+Low captures at 1280 × 720 confirmed the [correct workshop readout](../captures/expedition/hauling/low-001_field_receipt.jpg) after loading the return save. All 19 workshop checks passed. The follow-up Low run passed seven vault checks and 16 depot approach checks. It shows the boots crossing the rail and the rack holding 62 frames beside an empty pack. The engineer [stopped at the guide](../captures/expedition/hauling/low-001_edge.jpg), [cleared it](../captures/expedition/hauling/low-002_vault.jpg) and [crossed back](../captures/expedition/hauling/low-003_far_side.jpg).
 
 The 16-check approach replay found a missing direction display if a pilot boarded before the first step on the ground. The corrected [visor](../captures/expedition/hauling/low-001_approach.jpg) read 14.1 m, matching the [rover hold](../captures/expedition/hauling/low-003_deck_range.jpg). The [pack](../captures/expedition/hauling/low-002_pack_range.jpg) measured 13.5 m from the seat. The hold [became available at 11 m](../captures/expedition/hauling/low-004_ready.jpg). The [rock warning](../captures/expedition/hauling/low-005_blocked.jpg) appeared at 0.01 m/s. A separate input replay at Far Spur passed 38 checks. The forecast was visible before lifting eight loads, the ninth was refused, and two loads remained in the mine.
 
@@ -747,6 +747,21 @@ Reviewed decoded contact sheets from both local cuts. The [shot and sound guide]
 * At 640 × 360 the original Tern shot had three jumps over ten pixels in the first 28 frames. The peak moved from 50.95 to 0.45 pixels with the camera riding the chassis. The full 150-frame simulation measured 0.172–0.214 m of chassis travel per frame.
 * The alternate 36.80 s cut replaces 16.0–19.2 s and 28.6–29.6 s. Its truck stays on screen for 24 frames. Across all 23 transitions the largest measured translation at frame centre was 0.43 pixels. Reviewed the two replacement windows and decoded the entire file with FFmpeg. Every one of the 1,104 frames has the expected presentation time. Compressed audio packets and the four caption cues match the first release.
 
+The final Ignition edit restores both [truck shots](../captures/expedition/showcase/high-tern_00582.jpg). The table reports the largest single-frame translation measured by the [motion check](../tools/check_tern_motion.py) at 640 × 360. All 149 source transitions and the decoded shots stayed below the ten-pixel jump threshold.
+
+| Material | Transitions checked | Original peak | Corrected peak |
+|---|---:|---:|---:|
+| 150 High source frames | 149 | 68.60 px | 0.45 px |
+| Ignition, 16.00–19.20 s | 95 | 84.88 px | 1.38 px |
+| Ignition, 28.60–29.60 s | 29 | 67.77 px | 0.45 px |
+| Gameplay trailer, 21.90–26.20 s | 128 | 68.60 px | 0.42 px |
+
+An independent review covered all 255 decoded Tern frames. The first Ignition shot pushes in close enough to crop the rear wheel and tank at the end. No wheel separation or periodic jolts were visible. The gameplay trailer went from 26 jumps to zero in the same 128 transitions.
+
+Both v2 files decoded from start to finish with FFmpeg. They retained every presentation time within ten microseconds at 30 fps and matched the corresponding original compressed audio packets and captions. These checks cover the captured sequence. Playback on the target machine remains a separate test.
+
 ### Ascent tracking
+
+Re-rendered the complete High take from frame 771 to 911. The [view through the telescope at frame 826](../captures/expedition/showcase/high-ignition_00826.jpg) shows the full nose where the scope rim previously passed over it.
 
 Loaded the gallery from a copy of the campaign save at step 47. In the view from G01 the physical eyepiece, bearing axis and Harrier centreline stayed aligned at tower clearance, at [31 m](../captures/expedition/launch_tracking/high-014_clear.jpg) and at [61 m](../captures/expedition/launch_tracking/high-015_climb.jpg). The [following view](../captures/expedition/launch_tracking/high-016_pass.jpg) took over after the sight returned to the apron. The complete departure, receipt, free play and saved return passed 104 checks with rendering off, then the same 104 with High 1920 × 1080 X11 captures selected. The High run logged a verbose Vulkan image format diagnostic. Confirm on the target GPU.

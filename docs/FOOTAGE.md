@@ -4,10 +4,12 @@ The films use live Godot renders of Lunar Frontier and original audio. Their MP4
 
 | Cut | Length | What to look for |
 |---|---:|---|
-| Ignition | 36.8 s | Opening countdown, airlock, machinery and Kestrel, then a pause before the engine catches |
+| Ignition v2 | 36.8 s | Opening countdown, airlock, machinery and Kestrel, two full Tern passes, then a pause before the engine catches |
 | Ignition Recut | 36.8 s | A shorter Tern pass, followed by the moving rail, lander crane and workshop. A miner replaces the second pass |
-| Gameplay trailer | 44.6 s | Construction and a first driverless dispatch, with Inez on the radio |
+| Gameplay trailer v2 | 44.6 s | Construction and a first driverless dispatch, with Inez on the radio |
 | From Shearwater to Mars | 106 s | Longer real-time views of the field tools, industry, crew and the flight through orbital transfer |
+
+The current camera is the default for fresh renders. The delivered `Lunar-Frontier-Ignition-v2.mp4` and `Lunar-Frontier-Trailer-v2.mp4` also have copies under the default filenames without `-v2`. The [motion measurements](QA.md#freight-camera-and-ignition-recut) cover each cut.
 
 ## Reproduce on Linux
 
@@ -27,6 +29,8 @@ python3 tools/showcase.py "$frames"
 The first Python command renders 3,444 frames across the different source ranges. Use the same frame directory to resume an interrupted capture. The camera and vehicle replay the full path, and image capture resumes at the first incomplete frame. Use a new directory after changing assets, lighting or shot logic. The check for image headers, dimensions and end markers cannot tell two versions of the same scene apart.
 
 If you have the original Tern footage, recapture `tern_00535.png` through `tern_00684.png` with the current camera before encoding. A separate directory of corrected images can be passed to either Ignition edit with `--tern-frames`. The camera now follows the displayed chassis through each quarter-second dispatch update. The edits keep one source frame per movie frame on this shot.
+
+For captures from before the telescope fix, recapture `ignition_00771.png` through `ignition_00911.png` to keep Harrier clear of the eyepiece throughout the ascent.
 
 The short films and the showcase share an image directory. The shorter cuts use extra frames around some shots, including the survey mast. The 106-second edit uses exactly 3,180 images. Omit `--all-takes` for that edit alone. To review one frame, use the same replay shell as the visual tests, for example
 

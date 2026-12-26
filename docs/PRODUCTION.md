@@ -1,6 +1,6 @@
 # Production board
 
-The [Ignition recut](FOOTAGE.md) uses the repaired tracking camera and a shorter truck shot. Both the camera test and the 1080p export check are in the [verification ledger](QA.md#freight-camera-and-ignition-recut).
+[Ignition v2 and the gameplay trailer](FOOTAGE.md) follow Tern through the full drive. The alternate recut uses a shorter pass. The [verification ledger](QA.md#freight-camera-and-ignition-recut) compares the original footage with each corrected export.
 
 | Gate | Evidence required | State |
 |---|---|---|

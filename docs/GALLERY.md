@@ -50,6 +50,8 @@ The route to Departure Terrace starts here. A crew needs food, air and power whi
 
 ![The tanker climbing above the service tower](../captures/expedition/departure/high-014_clear.jpg)
 
+![The tracking telescope follows Harrier during ascent](../captures/expedition/showcase/high-ignition_00826.jpg)
+
 ![Harrier and the Mars transfer ship in lunar orbit](../captures/expedition/departure/high-020_meet.jpg)
 
 ![The transfer ship departs above the Moon](../captures/expedition/departure/high-039_away.jpg)

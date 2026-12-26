@@ -89,13 +89,28 @@ def resume_saves(source, folder):
         shutil.copy2(slot, dest / slot.name)
 
 
+def receive(reply):
+    # Godot renames its finished reply into place, so an interrupted
+    # controller can collect it without issuing another gameplay input.
+    try:
+        content = reply.read_text()
+        reply.unlink()
+    except FileNotFoundError:
+        raise SystemExit("No completed reply. Check inputs.txt and observer.log before retrying.")
+    print(content)
+
+
 def main():
-    if len(sys.argv) < 2 or (sys.argv[1] == "resume" and len(sys.argv) < 3):
+    if (len(sys.argv) < 2 or (sys.argv[1] == "resume" and len(sys.argv) < 3)
+            or (sys.argv[1] == "receive" and len(sys.argv) != 3)):
         raise SystemExit("python3 tools/observer.py open [1280x720]\n"
                          "python3 tools/observer.py resume DIRECTORY [1280x720]\n"
+                         "python3 tools/observer.py receive DIRECTORY\n"
                          "python3 tools/observer.py DIRECTORY [inputs ... | exit]")
     if sys.argv[1] == "--between-frames":
         return between_frames()
+    if sys.argv[1] == "receive":
+        return receive(session_folder(sys.argv[2]) / "reply")
     resume = sys.argv[1] == "resume"
     new = resume or sys.argv[1] == "open"
     folder = Path(tempfile.mkdtemp(prefix="lf-observer-")) if new else session_folder(sys.argv[1])
@@ -126,16 +141,15 @@ def main():
             except ProcessLookupError:
                 raise SystemExit(f"Observer already closed. See {folder}/observer.log")
             if inbox.exists() or reply.exists():
-                raise SystemExit("Observer is busy or still has an unread reply")
+                raise SystemExit("Observer busy. If the previous client disconnected, run "
+                                 f"python3 tools/observer.py receive {folder}")
             with (folder / "inputs.txt").open("a") as log:
                 log.write(batch + "\n")
             temp = folder / "input.tmp"
             temp.write_text(batch)
             temp.replace(inbox)
         wait_for(reply)
-        content = reply.read_text()
-        reply.unlink()
-        print(content)
+        receive(reply)
 
 
 if __name__ == "__main__":
