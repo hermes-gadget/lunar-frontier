@@ -306,6 +306,16 @@ func _ice(feet:Vector3) -> Dictionary:
 	var nearby:=feet.distance_to(cut)<130.
 	var collected:=int(yard.truck.get("ice",0))+int(yard.pack.get("ice",0))
 	var returned:=int(yard.printed.get("water",0))+int(delivered.get("ice",0))
+	var supply:=0
+	var work:=0
+	for u:Dictionary in yard.units.values():
+		if u.kind not in ["depot","dispatch","purifier"] or u.position.distance_to(cut)<148.:continue
+		if u.stock.has("ice") or u.batch.has("ice"):
+			returned+=u.stock.get("ice",0)+u.batch.get("ice",0)
+			supply=u.id
+		if yard.jobs.has(u.id) and yard.jobs[u.id].goal.has("water"):
+			work=u.id
+			returned+=1
 	if not visited.has("Cold Cut"):
 		if not rig and press and yard.frames<4 and feet.distance_to(yard.units[press].position)<216.:
 			return _directive("Pack for Cold Cut","Collect more frames at the press. Four buy a miner and bank. Realign both arrays before a long shift.",_location(press))
@@ -325,6 +335,29 @@ func _ice(feet:Vector3) -> Dictionary:
 	if collected>=2 and feet.distance_to(yard.units[hearth].position)>148.:
 		return _directive("Return the ice","Drive to Landing Bench. Park within 12 m of the depot to unload.",_location(hearth,3.))
 	var refinery:=yard.closest("purifier",feet)
+	if work and not yard.jobs[work].completed:
+		var job:Dictionary=yard.jobs[work]
+		if not job.missing.is_empty():
+			var item:String=job.missing[0]
+			return _directive("Extend the machine row","Link a "+Catalog.noun(item).to_lower()+" to the last output. Check the machine row in Work orders.",_location(job.nodes.back()),item)
+		if not job.raw.is_empty():
+			var material:String=job.raw.keys()[0]
+			return _directive("Feed the workshop","Bring "+Catalog.freight(material,job.raw[material])+" from "+Catalog.SEAMS[material]+". Deposit at the depot or connect a conveyor.",_location(work))
+		if job.status.begins_with("Check ") or job.status.begins_with("Free ") or job.status=="Depot offline":
+			return _directive("Workshop waiting",job.status+". Review the machine row at the depot.",_location(work))
+		var quarters:=yard.closest("crew_wing",feet)
+		if quarters and has_power("crew_wing"):
+			return _directive("Processing   %d / %d"%[job.turns,job.total],"Monitor production from the depot. The shift clock can wait for finished cargo.",_location(work))
+	elif not work and not yard.printed.has("water"):
+		var hub:=supply if supply else yard.closest("depot",feet)
+		if not hub:
+			return _directive("Place a depot","Build next to Kestrel and leave space along the orange output for a row of machines.",_location(hearth),"depot")
+		if collected>=2 and not supply:
+			return _directive("Unload Kestrel","Park within 12 m of a depot. Open Cargo, choose Use Kestrel and deposit the ice.",_location(hub))
+		if yard.units[hub].kind in ["depot","dispatch"]:
+			if yard.Work.inspect(yard,hub).edges.is_empty():
+				return _directive("Start a workshop","Connect the depot output to a new press with a conveyor. Open Work orders at the depot to plan the rest.",_location(hub),"press")
+			return _directive("Order the crew supplies","Select Work orders at the depot. Review Beneath the Ice and start the order.",_location(hub))
 	if not refinery:
 		var depot:=yard.closest("depot",feet)
 		return _directive("Set up ice processing","Keep two frozen loads intact for Hearth. Build an ice purifier with room for a press, furnace and precision cell.",_location(depot) if depot else _home(hearth),"purifier")

@@ -11,6 +11,7 @@ const WALK := 2.42
 const RUN := 4.72
 const PRECISE := 1.24
 const JUMP := 1.72
+const BOUND := 2.12
 const EYE := 1.59
 const HEADROOM := 1.9
 const RADIUS := .341
@@ -126,7 +127,10 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> v
 	if _jump_window>0. and _floor_grace>0.:
 		_jump_window = 0.
 		_floor_grace = 0.
-		velocity.y = JUMP - .5*GRAVITY*dt
+		# A full EVA stride permits a long push to clear low rails. Once
+		# airborne, the impulse is spent. Speed and direction are ballistic.
+		var long_step:=run and not comfortable and not slow and planar.length()>3.5
+		velocity.y = (BOUND if long_step else JUMP) - .5*GRAVITY*dt
 		_spring += .224
 		push_off.emit()
 	elif grounded:

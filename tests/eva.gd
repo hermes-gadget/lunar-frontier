@@ -92,6 +92,25 @@ func _run() -> void:
 	expect(absf(duration-expected)<.035,"uncorrected lunar air time")
 	expect(absf(highest-Suit.JUMP*Suit.JUMP/(2.*Suit.GRAVITY))<.017,"jump apex")
 	expect(absf(actor.position.x-p0.x)<.24 and absf((actor.position.z-p0.z)-initial*duration)<.23,"flight path")
+	actor.warp(Vector3(4.,.06,35.))
+	await walk(12)
+	await walk(62,Vector2.UP,true)
+	p0=actor.position
+	initial=actor.velocity.z
+	var base:=p0+Vector3.FORWARD*6.16
+	Pieces.box(Pieces.fixed(stage,"Sled bed"),base+Vector3.UP*.535,Vector3(5.,1.07,1.14))
+	var peak:=0.
+	var flight:=0.
+	for i in 180:
+		await physics_frame
+		actor.travel(DT,Vector2.UP,true,i==0)
+		flight+=DT
+		peak=maxf(peak,actor.position.y-p0.y)
+		if actor.is_on_floor():break
+	expect(absf(flight-2.*Suit.BOUND/Suit.GRAVITY)<.035,"running lunar bound")
+	expect(absf(peak-Suit.BOUND*Suit.BOUND/(2.*Suit.GRAVITY))<.017,"running apex")
+	expect(absf(actor.position.z-p0.z-initial*flight)<.23,"full stride clears a 1.07 m empty rail")
+	print("Running jump  %.3f s  %.3f m high  %.3f m range"%[flight,peak,p0.z-actor.position.z])
 	actor.look(Vector2(99.,83.))
 	expect(actor.pitch>=-PI*.5 and actor.yaw<=PI and actor.yaw>=-PI,"pitch clamp")
 	print("EVA  ·  %.3f s airborne, %.3f m apex, %d deck and %d soil contacts. %d failed / %d." %

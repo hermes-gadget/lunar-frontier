@@ -161,7 +161,7 @@ func _edited(reason: String, _id: int) -> void:
 	if reason=="restore":
 		for collection in [rigs,wires,tracks,parcels]: _prune(collection,{})
 		effects.clear()
-	if reason in ["install","restore","wire","rail","remove","improve"]: _sync()
+	if reason in ["install","restore","wire","rail","remove","improve","release"]: _sync()
 	if reason=="transfer":
 		if parcels.has(_id):
 			parcels[_id].queue_free()
@@ -220,7 +220,7 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 				var rule := Line.recipe(u)
 				if not rule.is_empty(): phase=minf(1.,phase+extra/rule.time)
 			var water:float=float(u.stock.get("water",0))/Catalog.CARDS.cell.capacity if u.kind=="cell" else 0.
-			obj.sample(spin,phase,u.running,Line.fill(u),Line.light(u),Line.fill(u,true),water)
+			obj.sample(spin,phase,u.running,Line.fill(u),Line.light(u),Line.fill(u,true),water,Line.recipe_id(u))
 			if u.kind=="junction":
 				var pose:=Turnout.pose(u,yard._accum)
 				obj.set_route(pose.angle,u.merge,pose.port if u.powered else "")

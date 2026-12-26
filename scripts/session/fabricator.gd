@@ -38,6 +38,7 @@ var auto_wire := true
 var nearest := 0
 var snapped := ""
 var link_path := PackedVector3Array()
+var next_rail:={}
 var site_hints: Array[Dictionary]=[]
 var next_hints: Array[Dictionary]=[]
 var note := ""
@@ -89,6 +90,7 @@ func _release() -> void:
 	plan={}
 	site_hints.clear()
 	next_hints.clear()
+	next_rail.clear()
 	note=""
 	detail=""
 	nearest=0
@@ -273,11 +275,16 @@ func floor_point() -> Vector3:
 	var dz:=ray.y/maxf(.0001,Vector2(ray.x,ray.z).length())
 	# Solve the first terrain intersection. It remains stable when the
 	# projected mesh spans an existing collider or a pressure collar.
+	const STEP:=.25
 	var i:=1.
+	var previous:=INF
+	var least:=INF
+	var close:=0.
 	while i<=reach+.00001:
 		var p:=eye+flat*i
-		if p.y+dz*i<=yard.field.height(p.x,p.z):
-			var low:=maxf(0.,i-1.)
+		var delta:=p.y+dz*i-yard.field.height(p.x,p.z)
+		if delta<=0.:
+			var low:=maxf(0.,i-STEP)
 			for n in 7:
 				var mid: float=(i+low)*.5
 				p=eye+flat*mid
@@ -285,7 +292,16 @@ func floor_point() -> Vector3:
 				else: low=mid
 			reach=i
 			break
-		i+=1.
+		# Hold a grazing ray at a crest instead of projecting it across
+		# the whole valley when its sampled height misses by millimetres.
+		if delta>previous and least<.012:
+			reach=close
+			break
+		if delta<least:
+			least=delta
+			close=i
+		previous=delta
+		i+=STEP
 	return yard.field.ground(Foundation.xz(eye+flat*clampf(reach+_zoom,2.25,Yard.MAX_REACH)))
 
 
@@ -309,7 +325,7 @@ func _row_snap(point: Vector3) -> Dictionary:
 		if absf(nearest_x)<=SNAP+1.1: nearest_x=signf(nearest_x)*SNAP
 		var snap: Vector3=u.position+Vector3.RIGHT.rotated(Vector3.UP,u.yaw)*nearest_x
 		var gap:=Foundation.xz(snap-point).length()
-		if gap<best:
+		if gap<best-.001 or (not result.is_empty() and absf(gap-best)<.001 and distance<point.distance_to(yard.units[result.machine].position)):
 			best=gap
 			result={"position":snap,"yaw":u.yaw,"machine":u.id}
 	return result
@@ -319,6 +335,7 @@ func _site() -> void:
 	var point:=floor_point()
 	var angle:=yaw
 	snapped=""
+	next_rail={}
 	if not controls.held("slow"):
 		point=point.snapped(Vector3(.5,0,.5))
 		if mode=="hearth" and not site_hints.is_empty() and Foundation.xz(point-SETTLEMENT).length()<4.75:
@@ -359,6 +376,8 @@ func _site() -> void:
 	elif mode=="digger" and plan.mineral!="":
 		var time: float=Catalog.Book.RULES[plan.mineral][2]
 		detail="%s    /    %.1f per min"%[Catalog.noun(plan.mineral),60./time]
+	if valid and Catalog.CARDS[mode].get("rail",false) and mode!="digger":
+		_rail_guide()
 	nearest=0
 	var best:=24.
 	if auto_wire and not plan.parent:
@@ -367,6 +386,31 @@ func _site() -> void:
 			if d<best:
 				nearest=u.id
 				best=d
+
+
+func _rail_guide() -> void:
+	var end:Dictionary=plan.duplicate()
+	end.id=-100
+	if mode=="cold":end.recipe="oxygen_liquid"
+	var closest:=29.
+	var sender:=0
+	for u:Dictionary in yard.units.values():
+		if not Catalog.CARDS[u.kind].get("rail",false):continue
+		var offset:Vector3=end.position-u.position
+		var d:=offset.length()
+		if d>=closest or d<5.:continue
+		var forward:=Catalog.axis(u,"B",false)
+		if forward.dot(offset)<d*.59 or Catalog.axis(end,"A",true).dot(offset)<d*.59:continue
+		if Yard.Turnout.sockets(u,yard.lines,false).is_empty():continue
+		if not ((yard.phase>=2 or yard.sandbox) and Yard.Work.follows(u,end)) and not Line.can_connect(u,end):continue
+		closest=d
+		sender=u.id
+	if not sender:return
+	next_rail=yard.between(yard.units[sender],end)
+	if next_rail.ok:
+		detail="Possible conveyor from %s   /   %.1f m"%[tag(sender),next_rail.length]
+	else:
+		detail="Conveyor from "+tag(sender)+"    /    "+next_rail.message
 
 
 func _growth() -> void:
@@ -393,6 +437,7 @@ func tag(id: int) -> String:
 
 
 func _links() -> void:
+	next_rail={}
 	valid=false
 	detail=""
 	link_path.clear()
@@ -427,7 +472,7 @@ func _links() -> void:
 		return
 	var src: Dictionary=yard.units[selected]
 	var start: Vector3=src.position+Vector3.UP*HOVER
-	if rail: start=Catalog.rail_port(src.position,src.yaw,false)
+	if rail: start=Catalog.port(src,"B")
 	link_path.append(start)
 	if target==selected or not yard.units.has(target):
 		note="Select a receiving machine." if rail else "Select the second socket."
@@ -445,6 +490,9 @@ func _links() -> void:
 		if valid:
 			link_path=path.points
 			distance=path.length
+		elif path.has("points"):
+			link_path=path.points
+			next_rail=path
 	else:
 		note=yard.link_check(selected,target)
 		valid=note.is_empty()

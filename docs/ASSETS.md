@@ -77,3 +77,8 @@ The [region shader](../shaders/region_chart.gdshader) reads the same one metre e
 ### Auxiliary power
 
 [Power masters and rebuild](../art/power/README.md) and the [GLB manifest](../assets/power/manifest.json) document P08 Tide, T12 Needle and F40 Umbra. The three vessels on Tide have 24 addressable bars. Umbra's front and rear leaves fold to different angles. Every lander owns its own heat material. The armoured trunk drops from the high porcelain connectors to the surface, then follows local terrain. The field catalogue uses [Godot rig photographs](../tools/plates.gd).
+
+
+### P09 and A04
+
+Original Blender sources and measured clearances are in [the freight kit](../art/freight/README.md). The [two-stage cryoplant](../assets/freight/cold.json) has 134,215 triangles and the [road exchange](../assets/freight/dispatch.json) has 104,524. Both use original tiled 1024² normal and packed surface maps. The road has an open collision corridor. The crane, hoist cables, jaws, cold turbines, status lights and product necks have separate runtime transforms. The 832 × 576 field plates come from the Godot assemblies rendered at double resolution and reduced once with a Lanczos filter.

@@ -119,6 +119,13 @@ func _order() -> void:
 		var process: Dictionary=Line.RECIPES[orders.focused]
 		entry("pin","Pinned process",Catalog.noun(process.output.keys()[0]),COPPER)
 	if game.arrival.deployed():
+		if yard.sandbox or yard.phase>=2:
+			for u:Dictionary in yard.units.values():
+				if u.kind not in ["depot","dispatch"]:continue
+				if not game.can_reach(u.id):continue
+				entry("work:"+str(u.id),"Work orders   /   "+game.fabricator.tag(u.id),
+					yard.jobs.get(u.id,{}).get("status","Set up workshop"),COPPER,
+					"Operate the machines on this depot’s conveyor. Supply incoming freight at the depot.")
 		entry("wait","Advance time","24×",OKAY,"Review upcoming demand or wait until the next production target.")
 		entry("build","Construction","Catalogue",TEXT)
 	if yard.sandbox:
@@ -220,6 +227,7 @@ func activate(key:String) -> void:
 		"view","power":
 			if not game.can_reach(id): say("No signal. Approach the site or link both grids to survey relays.")
 			else: game.terminal.open(id,2 if op=="power" else 0)
+		"work": game.workshop.open(id)
 		"until": game.shift.start(300.,"frame",id)
 		"time": game.shift.start(id)
 		"stop": game.shift.stop("Returned to normal speed.")
@@ -319,7 +327,7 @@ func describe(r:Rect2) -> void:
 			strip(p+Vector2(0,228),w,"Suit oxygen","%.0f%%"%(100.*game.oxygen))
 			strip(p+Vector2(0,268),w,"Suit battery","%.0f%%"%(100.*game.energy))
 			if speed:
-				strip(p+Vector2(0,325),w,"Time remaining",Archive.duration(game.shift.remaining),OKAY)
+				strip(p+Vector2(0,325),w,"Wait remaining","%d s at 24×"%ceili(game.shift.remaining/game.shift.SPEED),OKAY)
 				bar(p+Vector2(0,357),w,1.-game.shift.remaining/game.shift.period)
 				strip(p+Vector2(0,424),w,"Build frames pressed",str(yard.printed.get("frame",0)))
 			else:

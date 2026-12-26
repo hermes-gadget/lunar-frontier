@@ -11,6 +11,7 @@ const Pressure := preload("res://scripts/sim/pressure.gd")
 const Way := preload("res://scripts/sim/guideway.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
+const Work:=preload("res://scripts/sim/work_orders.gd")
 const STEP := .25
 const PACK_LIMIT := 135.
 const TRUCK_LIMIT := 1100.
@@ -25,6 +26,7 @@ signal changed(reason: String, id: int)
 signal produced(unit: int, output: Dictionary)
 signal sent(sender: int, receiver: int, kind: String)
 signal power_gap(bus: int)
+signal work_ready(depot:int,product:String)
 signal event(text: String, detail: String)
 
 var field: Region
@@ -32,6 +34,7 @@ var survey := Foundation.new()
 var grid := Power.new()
 var units := {}
 var leads := {}
+var jobs:={}
 var lines := {}
 var caches := {}
 var pack := {}
@@ -115,6 +118,7 @@ func closest(kind: String, position: Vector3, distance := INF, powered_only := f
 func available_frames(at: Vector3) -> int:
 	var amount := frames
 	for u: Dictionary in units.values():
+		if u.has("owner"):continue
 		if u.kind in ["depot","press"] and at.distance_to(u.position)<=FRAME_RADIUS:
 			amount+=int(u.stock.get("frame",0))
 	return amount
@@ -123,6 +127,7 @@ func available_frames(at: Vector3) -> int:
 func parts_stock(at: Vector3) -> Array:
 	var stores := []
 	for unit: Dictionary in units.values():
+		if unit.has("owner"):continue
 		if unit.kind in ["depot","assembler","dispatch"] and at.distance_to(unit.position)<=FRAME_RADIUS:
 			stores.append(unit.stock)
 	stores.append(pack)
@@ -193,6 +198,7 @@ func spend(quantity: int, at: Vector3) -> int:
 	var spent := {}
 	for unit: Dictionary in units.values():
 		if left<=0: break
+		if unit.has("owner"):continue
 		if unit.kind not in ["depot","press"] or at.distance_to(unit.position)>FRAME_RADIUS: continue
 		left-=Line.move(unit.stock,spent,"frame",left)
 	frames-=left
@@ -256,6 +262,7 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 		"pressure":0.,"age":0.,"home":false,"parent":plan.parent,
 		"parts":consume(spec.get("parts",{}),plan.position)}
 	if kind=="cell": u.work_kj=0.
+	if kind=="cold": u.recipe="oxygen_liquid"
 	if kind=="fission": u.heat=0.
 	if kind in HABITABLE: Pressure.prime(u)
 	if kind=="junction": Turnout.initialise(u)
@@ -318,9 +325,12 @@ func adjacent(id: int, list: Dictionary) -> Array[int]:
 func rail_check(a: int,b: int) -> Dictionary:
 	if a==b or not units.has(a) or not units.has(b):
 		return {"ok":false,"message":"Choose another installation."}
-	var src: Dictionary = units[a]
-	var dst: Dictionary = units[b]
-	if not Line.can_connect(src,dst):
+	return between(units[a],units[b])
+
+
+func between(src:Dictionary,dst:Dictionary) -> Dictionary:
+	var workshop:=Work.follows(src,dst) and (phase>=2 or sandbox)
+	if not workshop and not Line.can_connect(src,dst):
 		return {"ok":false,"message":"The receiver needs a different product."}
 	var from:=Turnout.sockets(src,lines,false)
 	var to:=Turnout.sockets(dst,lines,true)
@@ -328,12 +338,16 @@ func rail_check(a: int,b: int) -> Dictionary:
 	if to.is_empty(): return {"ok":false,"message":"Intake already in use."}
 	var rest: Array = []
 	for check: Dictionary in _obstacles:
-		if check.id!=a and check.id!=b: rest.append(check)
+		if check.id!=src.id and check.id!=dst.id: rest.append(check)
 	var best:={"ok":false,"message":"No clear route."}
 	for output in from:
 		for input in to:
 			var path:=Way.plan(src,dst,field,output,input)
-			if path.ok: path=survey.track_clear(path,rest)
+			if path.ok:
+				var clear:=survey.track_clear(path,rest)
+				if not clear.ok:
+					clear.points=path.points
+					path=clear
 			if not path.ok:
 				if not best.ok: best=path
 				continue
@@ -341,6 +355,8 @@ func rail_check(a: int,b: int) -> Dictionary:
 				best=path
 				best.outlet=output
 				best.inlet=input
+	if best.ok and workshop and not Line.can_connect(src,dst):
+		best.message="Workshop link. Set a work order at the depot."
 	return best
 
 
@@ -354,6 +370,7 @@ func rail(a: int,b: int) -> int:
 	lines[id]={"id":id,"a":a,"b":b,"cost":cost,"path":path,"filter":"","enabled":true,
 		"running":false,"cars":[],"delivered":0,"cooldown":0.,"next_car":1,"duty":"idle","candidate":"",
 		"outlet":path.outlet,"inlet":path.inlet,"deck_start":units[a].kind=="junction"}
+	Work.extend(self,lines[id])
 	rebuild()
 	changed.emit("rail",id)
 	return id
@@ -364,6 +381,7 @@ func toggle(id: int) -> bool:
 	if units.has(id):
 		var u: Dictionary = units[id]
 		u.enabled=not u.enabled
+		if u.has("owner"):jobs[u.owner].dirty=true
 		reason="switch"
 	elif leads.has(id):
 		leads[id].closed=not leads[id].closed
@@ -406,6 +424,8 @@ func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
 		var check := Foundation.collision_area(u)
 		if Foundation.inside(suit,check,.2) or Foundation.inside(rover,check,1.9):
 			return reject("Clear the work site before reclaiming it.")
+		if jobs.has(id):Work.cancel(self,id)
+		elif u.has("owner"):Work.cancel(self,u.owner)
 		for w: int in adjacent(id,leads): leads.erase(w)
 		for e: int in adjacent(id,lines): _remove_line(e)
 		var loose: Dictionary = u.stock.duplicate()
@@ -419,7 +439,9 @@ func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
 	elif leads.has(id):
 		if leads[id].mode=="internal": return reject("The feed is part of the pressure collar. Use its breaker.")
 		leads.erase(id)
-	elif lines.has(id): _remove_line(id)
+	elif lines.has(id):
+		if lines[id].has("owner"):Work.cancel(self,lines[id].owner)
+		_remove_line(id)
 	else: return reject("Nothing to reclaim here.")
 	rebuild(ground_changed)
 	changed.emit("remove",id)
@@ -433,6 +455,9 @@ func choose_recipe(id: int, key: String) -> bool:
 		return false
 	var u: Dictionary=units[id]
 	var process: Dictionary=Line.RECIPES[key]
+	if u.has("owner"):
+		reject("Release the work order at depot %02d first."%u.owner)
+		return false
 	if u.kind=="digger" or u.kind!=process.machine:
 		reject("Choose the correct machine for this process.")
 		return false
@@ -488,7 +513,7 @@ func improve(id: int) -> int:
 		changed.emit("improve",id)
 		return u.level
 	if u.level>=3: return reject("Already at full specification.")
-	if u.kind not in ["solar","battery","thermal"] and Line.recipe(u).is_empty():
+	if u.kind not in ["solar","battery","thermal","depot","dispatch"] and Line.recipe(u).is_empty():
 		return reject("This installation has no upgrades.")
 	var spent := spend(u.level+1,u.position)
 	if spent<0: return -1
@@ -503,7 +528,9 @@ func improve(id: int) -> int:
 
 func _balance(dt: float) -> void:
 	for u: Dictionary in units.values(): Line.want(u)
-	for line: Dictionary in lines.values(): Line.demand_line(line,units[line.a],units[line.b])
+	for line: Dictionary in lines.values():
+		if not line.has("owner"):Line.demand_line(line,units[line.a],units[line.b])
+	for task:Dictionary in jobs.values():Work.demand(self,task)
 	grid.dispatch(time,dt)
 	if dt<=0.:
 		for u: Dictionary in units.values():
@@ -538,16 +565,19 @@ func _step(dt: float) -> void:
 		if Line.step(u,dt,grid.nets[u.bus]):
 			var product: Dictionary = Line.recipe(u).output
 			Line.add(printed,product)
+			if u.has("owner"):Work.finish(self,u,product)
 			produced.emit(u.id,product)
 		if u.kind=="junction": _turn(u,dt)
 	var delayed:=[]
 	for line: Dictionary in lines.values():
+		if line.has("owner"):continue
 		var gate: Dictionary=units[line.b]
 		if gate.kind=="junction" and gate.merge and gate.get("last_entry",0)==line.id:
 			delayed.append(line)
 			continue
 		_advance_line(line,dt)
 	for line: Dictionary in delayed: _advance_line(line,dt)
+	for task:Dictionary in jobs.values():Work.step(self,task,dt)
 	for bus: Dictionary in grid.nets.values():
 		if bus.absent>.04:
 			if not _active_gaps.has(bus.id):
@@ -574,7 +604,7 @@ func _turn(u: Dictionary, dt: float) -> void:
 			if line.filter!="" and line.filter!=item: continue
 			var b: Dictionary=units[line.b]
 			if line.filter==item: filtered=true
-			if not b.powered or Line.room(b,item)<1 or not Turnout.has_clearance(line): continue
+			if not b.powered or Line.room(b,item)<1 or not Line.requested(line,b,item) or not Turnout.has_clearance(line): continue
 			if line.filter==item: priority.append(line)
 			else: options.append(line)
 		if u.deck.out and lines.has(u.deck.out):
@@ -589,6 +619,7 @@ func take(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := fals
 	last_error=""
 	var source: Dictionary = units.get(id,caches.get(id,{}))
 	if source.is_empty(): return reject("Stock unavailable.")
+	if source.has("owner"):return reject("Inputs reserved by depot %02d."%source.owner)
 	if source.get("kind","")=="junction": return reject("Wait for the pallet at its destination.")
 	var cargo: Dictionary = source.stock
 	var range_limit := DOCK_RADIUS if by_truck else 10.
@@ -618,6 +649,7 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 	last_error=""
 	if not units.has(id): return reject("No receiver here.")
 	var target: Dictionary = units[id]
+	if target.has("owner"):return reject("Deliver materials at depot %02d."%target.owner)
 	if target.kind=="junction": return reject("Use a connected sled conveyor.")
 	if (truck_at if by_truck else p).distance_to(target.position)>(DOCK_RADIUS if by_truck else 10.):
 		return reject("Move closer to the receiving station.")
@@ -637,6 +669,7 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 
 func snapshot() -> Dictionary:
 	return {"units":units.duplicate(true),"leads":leads.duplicate(true),"lines":lines.duplicate(true),
+		"jobs":jobs.duplicate(true),
 		"printed":printed.duplicate(),"shipped":shipped.duplicate(),"pack":pack.duplicate(),"truck":truck.duplicate(),
 		"counts":count,"phase":phase,"clock":time,"remainder":_accum,"frames":frames,
 		"known":_was_built.duplicate(),"caches":caches.duplicate(true)}
@@ -646,6 +679,8 @@ func restore(state: Dictionary) -> void:
 	units=state.units.duplicate(true)
 	leads=state.leads.duplicate(true)
 	lines=state.lines.duplicate(true)
+	jobs=state.get("jobs",{}).duplicate(true)
+	for task:Dictionary in jobs.values():task.dirty=true
 	pack=state.pack.duplicate()
 	truck=state.truck.duplicate()
 	caches=state.caches.duplicate(true)

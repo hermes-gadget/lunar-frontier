@@ -76,11 +76,17 @@ static func delivers(u: Dictionary, item: String) -> bool:
 
 static func room(u: Dictionary, item: String) -> int:
 	if not accepts(u,item): return 0
-	var cap: int = Catalog.CARDS[u.kind].capacity
+	var cap:=capacity(u)
 	if u.kind in BULK: return maxi(0,cap-count(u.stock))
 	# Keep distinct input and output bins so excess feed cannot prevent
 	# a finished batch from clearing the tool.
 	return maxi(0,cap-int(u.stock.get(item,0)))
+
+
+static func capacity(u:Dictionary) -> int:
+	var total:int=Catalog.CARDS[u.kind].get("capacity",0)
+	if u.kind in ["depot","dispatch"]:total*=clampi(u.get("level",1),1,3)
+	return total
 
 
 static func has_all(hold: Dictionary, need: Dictionary) -> bool:
@@ -107,6 +113,10 @@ static func want(u: Dictionary) -> void:
 		elif u.fault: u.duty="fault"
 		else: u.duty="off"
 		return
+	if u.has("owner") and not u.working:
+		u.draw=MIN_IDLE
+		u.duty="waiting"
+		return
 	var rule := recipe(u)
 	if not rule.is_empty():
 		if not can_finish(u,rule): u.duty="full"
@@ -114,7 +124,7 @@ static func want(u: Dictionary) -> void:
 		else: u.duty="making"
 		u.draw=card.kw*(1.+.58*(u.multiplier-1.)) if u.duty=="making" else MIN_IDLE
 	elif u.kind in BULK:
-		if count(u.stock)>=card.capacity: u.duty="full"
+		if count(u.stock)>=capacity(u): u.duty="full"
 		elif u.stock.is_empty(): u.duty="empty"
 
 
@@ -168,7 +178,7 @@ static func fill(u: Dictionary, other := false) -> float:
 	if u.kind in Grid.CELLS: return u.energy/Grid.charge_limit(u)
 	if u.kind=="fission": return u.heat if other else u.flow/Generators.LANDER_KW
 	if u.kind=="cell": return float(u.stock.get("hydrogen" if other else "oxygen",0))/Catalog.CARDS.cell.capacity
-	var cap: int = Catalog.CARDS[u.kind].get("capacity",0)
+	var cap:=capacity(u)
 	if cap==0: return 0.
 	if u.kind in BULK: return float(count(u.stock))/cap
 	if u.kind=="electrolyser": return float(u.stock.get("hydrogen" if other else "oxygen",0))/cap
@@ -177,14 +187,23 @@ static func fill(u: Dictionary, other := false) -> float:
 	return float(u.stock.get(rule.output.keys()[0],0))/cap
 
 
+static func requested(line:Dictionary,dest:Dictionary,item:String) -> bool:
+	if not dest.has("requisition"):return true
+	var need:int=dest.requisition.get(item,0)
+	for car:Dictionary in line.cars:
+		if car.item==item:need-=1
+	return need>0
+
+
 static func choose_item(line: Dictionary, source: Dictionary, dest: Dictionary) -> String:
+	if source.has("owner") or dest.has("owner"):return ""
 	if source.kind=="junction" and not Turnout.is_ready(source,line): return ""
 	var mask: String = line.filter
 	if not mask.is_empty():
-		if source.stock.get(mask,0)>0 and delivers(source,mask) and accepts(dest,mask): return mask
+		if source.stock.get(mask,0)>0 and delivers(source,mask) and accepts(dest,mask) and requested(line,dest,mask): return mask
 		return ""
 	for k: String in source.stock:
-		if delivers(source,k) and accepts(dest,k) and source.stock[k]>0: return k
+		if delivers(source,k) and accepts(dest,k) and source.stock[k]>0 and requested(line,dest,k): return k
 	return ""
 
 

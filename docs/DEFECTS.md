@@ -54,3 +54,13 @@
 * **E03 resolved.** The visible lead crossed the rear tyre and the boarding hint could face empty terrain. Added a service loop around the bogie and a view-cone check on the driver's handle.
 * **E04 resolved.** Cold Cut was difficult to distinguish at lamp level. The bed now has exposed frost patches and glints. Matching the other four resource beds to the survey coordinates also makes their boundaries easier to read. The ice directive persists to first placement.
 * **U07 resolved.** Moved cockpit hints below the displays and named the empty side of a transfer. Reserved icon space before labelling the zoomed transmission map.
+
+
+### Depot and workshop
+
+* A grazing placement at the ridge projected a furnace past a visible crest and onto a distant array. Quarter-metre sampling and a small grazing tolerance place it at the intended 5.6 m position. The overlay now shows a clear proposed path or a warning if a boulder blocks the route to a new installation.
+* The ice objective could send a player back to Cold Cut after they had unloaded their haul. Include depot, purifier and work-order stock before suggesting a return trip.
+* The wait display showed colony seconds as if they were wall time. The revised display shows real seconds at 24×. A stalled conveyor interrupts the clock with the affected machine's name and number.
+* A busy inbound mine could crowd out returning components. The control depot now considers demand, current inventory, committed batches, return trays and already dispatched inbound cargo before requesting another load.
+* **P04** — Long guideways cross walking and driving routes. A running jump clears an unloaded low rail. A vehicle overpass is in production.
+* **P05** — A04 has a tested lifting rig and through lane. The traffic controller, reservations and autonomous deliveries still need their own acceptance run.

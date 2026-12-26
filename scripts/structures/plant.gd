@@ -137,6 +137,13 @@ func fit_physics() -> void:
 		"battery":
 			Solid.box(body,Vector3(0,1.,0),Vector3(2.74,2.,1.92))
 			Solid.box(body,Vector3(0,2.2,.67),Vector3(2.14,.68,.43),deg_to_rad(32.))
+		"cold","dispatch":
+			var book:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/freight/"+kind+".json"))
+			for part:Dictionary in book.godot_collision_boxes:
+				var p:Array=part.centre
+				var s:Array=part.size
+				Solid.box(body,Vector3(p[0],p[1],p[2]),Vector3(s[0],s[1],s[2])).name=part.name
+			if kind=="cold":Solid.box(body,Vector3(0,1.49,0),Vector3(4.85,1.67,1.26))
 		"pylon":
 			Solid.box(body,Vector3(0,.89,-.14),Vector3(3.6,1.82,3.22))
 			Solid.box(body,Vector3(0,3.14,.0),Vector3(2.,3.2,1.77))
@@ -218,10 +225,20 @@ func _indicate(fill: float, other: float) -> void:
 
 
 func sample(shaft_time: float, cycle: float, running: bool, fill: float, signal_id: String,
-		other_fill := 0.,water:=0.) -> void:
+		other_fill := 0.,water:=0.,process:="") -> void:
 	signal_lamp(signal_id)
 	_indicate(fill,other_fill)
 	match kind:
+		"cold":
+			hinge.ColdImpeller.rotation.z=fmod(shaft_time*2.13,TAU)
+			hinge.ColdBooster.rotation.z=fmod(-shaft_time*2.87,TAU)
+			hinge.ColdPulse.visible=running
+			hinge.ColdOxygen.visible=process!="hydrogen_liquid"
+			hinge.ColdHydrogen.visible=process=="hydrogen_liquid"
+		"dispatch":
+			var active:bool=process=="lifting"
+			hinge.DispatchGuide.visible=not active and signal_id not in ["off","starved","fault"]
+			hinge.DispatchActive.visible=active
 		"cell":
 			hinge.StackLive.visible=running
 			hinge.BusLive.visible=signal_id not in ["off","fault"]
@@ -290,6 +307,18 @@ func sample(shaft_time: float, cycle: float, running: bool, fill: float, signal_
 			hinge.ToolLight.visible=running
 			if heat: heat.visible=running
 		"junction": set_route(0.,false,"")
+
+
+func gantry(load_at:Vector3,grip:float) -> void:
+	var offset:Vector3=load_at-hinge.TransitBase.position
+	hinge.DispatchBridge.position=rest.DispatchBridge+Vector3(0,0,offset.z)
+	offset.y=0.
+	hinge.DispatchHoist.position=rest.DispatchHoist+offset
+	hinge.DispatchLines.position=rest.DispatchLines+offset
+	hinge.DispatchLines.scale.y=(5.821-load_at.y-1.295)/.306
+	hinge.DispatchSpreader.position=load_at
+	hinge.DispatchFront.position=load_at+Vector3.BACK*.005*grip
+	hinge.DispatchRear.position=load_at+Vector3.FORWARD*.005*grip
 
 
 func set_route(angle: float, merge: bool, exit: String) -> void:

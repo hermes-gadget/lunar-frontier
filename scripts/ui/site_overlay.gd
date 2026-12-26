@@ -144,6 +144,8 @@ func _overlay() -> void:
 			_outline(future,Color(OKAY if future.ok else WARN,.76),true)
 			_label(future.center+Vector3.UP*1.37,Catalog.noun(future.kind),OKAY if future.ok else WARN)
 		_ports(tool.plan)
+		if not tool.next_rail.is_empty() and tool.next_rail.has("points"):
+			_arrows(tool.next_rail.points,Color(OKAY,.64) if tool.next_rail.ok else Color(WARN,.86))
 		if tool.nearest:
 			var p: Vector3=yard.units[tool.nearest].position
 			_segment(p+Vector3.UP*1.48,tool.plan.position+Vector3.UP*1.48,OKAY)
@@ -154,6 +156,8 @@ func _overlay() -> void:
 				field_marker(site.position,site.name+"   "+distance_text(d),WARN)
 	if tool.link_path.size()>1:
 		_arrows(tool.link_path,(OKAY if tool.valid else (ERROR if tool.target>0 and tool.target!=tool.selected else WARN)),true)
+	if not tool.next_rail.is_empty() and tool.next_rail.has("at"):
+		_label(tool.next_rail.at+Vector3.UP*.64,"ROUTE BLOCKED",WARN)
 	if scan<=0. and tool.mode not in ["wire","rail","reclaim"] and tool.aerial==0: return
 	for u: Dictionary in yard.units.values():
 		if tool.mode=="reclaim" and tool.target>0 and tool.target!=u.id: continue
@@ -234,7 +238,7 @@ func _draw() -> void:
 	if tool.ghost:
 		var angle:=roundi(fposmod(-rad_to_deg(tool.plan.yaw),360.))
 		var d: float=tool.plan.position.distance_to(field.actor.position)
-		var price: String="FREE" if yard.unlimited else "%d OF %d FR"%[info.cost,yard.available_frames(tool.plan.position)]
+		var price: String="FREE" if yard.unlimited else "%d / %d frames"%[info.cost,yard.available_frames(tool.plan.position)]
 		copy(p+Vector2(8,77),"%03d°     %.1f m     %s"%[angle,d,price],19,SUB,SMALL)
 	var w:=minf(span.x-2.*margin,1120.)
 	var h:=173. if tool.detail!="" else 139.

@@ -18,7 +18,7 @@ const CARDS := {
 		"note":"Extend communications, operate distant equipment and plan construction from above."},
 	"depot":{"name":"Harbor depot","code":"D01","cost":1,"size":Vector2(5,4),
 		"height":3.34,"kw":.18,"priority":2,"unlock":1,"art":"works/depot",
-		"capacity":72,"rail":true,"note":"Sort and store incoming material. Leave room in front for a freight apron."},
+		"capacity":72,"rail":true,"note":"Sort incoming freight. After First Light, link a row of tools to this depot and issue work orders."},
 	"digger":{"name":"Surface miner","code":"M01","cost":2,"size":Vector2(5,5),
 		"height":4.65,"kw":1.42,"priority":3,"unlock":1,"art":"industry/digger",
 		"capacity":10,"rail":true,"note":"Follow a survey marker to a seam. Cut feedstock and send it out through the right-hand rail."},
@@ -58,7 +58,15 @@ const CARDS := {
 	"fission":{"name":"Surface fission lander","code":"F40","cost":18,"size":Vector2(12,12),
 		"height":8.1,"kw":0.,"priority":0,"unlock":4,"art":"power/fission",
 		"parts":{"radiator":2,"truss":1,"breaker":1},
-		"note":"Deploy a sealed power lander at least 1 km from habitation. Its 40 kW peak is limited by heat rejection."}
+		"note":"Deploy a sealed power lander at least 1 km from habitation. Its 40 kW peak is limited by heat rejection."},
+	"dispatch":{"name":"Road exchange","code":"A04","cost":9,"size":Vector2(9,12),
+		"height":7.32,"kw":.54,"priority":2,"unlock":3,"art":"freight/dispatch","capacity":108,"rail":true,
+		"parts":{"railstock":1,"motor":1},
+		"note":"Link road freight to a conveyor. Leave a clear approach through both ends of the marked lane."},
+	"cold":{"name":"Cryogenic plant","code":"P09","cost":10,"size":Vector2(5,4),
+		"height":5.39,"kw":13.,"priority":3,"unlock":5,"art":"freight/cold","capacity":32,"rail":true,
+		"parts":{"cryoloop":1,"valves":1},
+		"note":"Chill oxygen or hydrogen for flight. Allow 13 kW for each two-stage cooler, on top of electrolysis."}
 }
 const BASIC_CARGO := {
 	"ore":{"name":"Quarry feed","art":"industry/ore","kg":90.,"tone":Color("ffae64")},

@@ -1,11 +1,12 @@
 extends SceneTree
 ## Photograph the exact working game installations once for the field book.
-## Example   LF_TRIAL=tools/plates.gd LF_SIZE=832x576 tools/replay.sh /tmp/plates
+## Example   LF_TRIAL=tools/plates.gd LF_SIZE=1664x1152 tools/replay.sh /tmp/plates
 const Works := preload("res://scripts/structures/field_works.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Plant := preload("res://scripts/structures/plant.gd")
 const GLOBAL := Vector3(-.86,.53,-1.)
-const ANGLES := {"solar":Vector3(.61,.39,-1.),"battery":Vector3(.8,.49,-1.),
+const ANGLES := {"dispatch":Vector3(-.58,.61,1.),"cold":Vector3(.68,.48,-1.),
+	"solar":Vector3(.61,.39,-1.),"battery":Vector3(.8,.49,-1.),
 	"digger":Vector3(.74,.5,-1.),"press":Vector3(-.82,.45,-1.),
 	"hearth":Vector3(1.,.54,-.60),"crew_wing":Vector3(1.,.49,-.50),
 	"workshop":Vector3(-1.,.48,-.48),"cell":Vector3(.56,.36,-1.),
@@ -100,13 +101,16 @@ func _start() -> void:
 					first=false
 				else: extents=extents.expand(Vector2(point.x,point.y))
 		var mid:=extents.get_center()
+		if kind in ["cold","dispatch"]:mid.y-=extents.size.y*.021
 		view.position+=view.basis.x*mid.x+view.basis.y*mid.y
-		view.size=maxf(extents.size.y,extents.size.x*root.size.y/root.size.x)*1.08
+		view.size=maxf(extents.size.y,extents.size.x*root.size.y/root.size.x)*(1.145 if kind in ["cold","dispatch"] else 1.08)
 		await process_frame
 		RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_ALWAYS)
 		RenderingServer.force_draw(true,1./60.)
 		var image:=root.get_texture().get_image()
 		RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_DISABLED)
+		image.fix_alpha_edges()
+		if image.get_width()==1664 and image.get_height()==1152:image.resize(832,576,Image.INTERPOLATE_LANCZOS)
 		var bounds:=image.get_used_rect()
 		if bounds.position.x==0 or bounds.position.y==0 or bounds.end.x==image.get_width() or bounds.end.y==image.get_height():
 			push_error("Image border touched by "+kind)

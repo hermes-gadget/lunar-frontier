@@ -1,0 +1,279 @@
+{
+  "model": "cold",
+  "glb": "assets/freight/cold.glb",
+  "source": "art/freight/cold.blend",
+  "generator": "art/freight/works.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original fabricated geometry, stroke signage and seeded PBR material maps.",
+  "godot_aabb": [
+    [
+      -2.5,
+      0.0,
+      -1.9975
+    ],
+    [
+      2.5,
+      5.388763,
+      1.978
+    ]
+  ],
+  "godot_markers": [
+    "RailLeft",
+    "RailRight",
+    "RailStation",
+    "LoadPad",
+    "PowerPort",
+    "OperatorPanel",
+    "StatusLamp",
+    "ColdStage",
+    "ReturnStage",
+    "OxygenValve",
+    "HydrogenValve"
+  ],
+  "motion": {
+    "ColdImpeller": "Rotate around local Z at 2.13 rad/s during cooling.",
+    "ColdBooster": "Rotate around local Z at -2.87 rad/s during cooling."
+  },
+  "mesh": {
+    "bytes": 12575836,
+    "triangles": 134215,
+    "vertices": 125324,
+    "nodes": {
+      "ColdSaddle": [
+        0,
+        0,
+        0
+      ],
+      "ColdDrive": [
+        0,
+        0,
+        0
+      ],
+      "ColdPanel": [
+        0,
+        0,
+        0
+      ],
+      "ColdStatus": [
+        0,
+        0,
+        0
+      ],
+      "ColdPulse": [
+        0,
+        0,
+        0
+      ],
+      "ColdImpeller": [
+        0,
+        2.364,
+        -1.796
+      ],
+      "ColdBooster": [
+        0,
+        2.161,
+        1.791
+      ],
+      "ColdVessels": [
+        0,
+        0,
+        0
+      ],
+      "ColdOxygen": [
+        0,
+        0,
+        0
+      ],
+      "ColdRadiators": [
+        0,
+        0,
+        0
+      ],
+      "ColdHydrogen": [
+        0,
+        0,
+        0
+      ],
+      "RailLeft": [
+        -2.5,
+        1.05,
+        0
+      ],
+      "RailRight": [
+        2.5,
+        1.05,
+        0
+      ],
+      "RailStation": [
+        0,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "PowerPort": [
+        1.91,
+        0.961,
+        1.9785
+      ],
+      "OperatorPanel": [
+        0,
+        1.283,
+        -1.95
+      ],
+      "StatusLamp": [
+        0,
+        3.792,
+        -0.669
+      ],
+      "ColdStage": [
+        0,
+        2.364,
+        -1.961
+      ],
+      "ReturnStage": [
+        0,
+        2.161,
+        1.956
+      ],
+      "OxygenValve": [
+        -1.539,
+        1.439,
+        -1.956
+      ],
+      "HydrogenValve": [
+        1.539,
+        1.439,
+        -1.956
+      ]
+    },
+    "surfaces": 105,
+    "materials": 39,
+    "normal_mapped_materials": 24,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM",
+      "LFI_Basalt_N",
+      "LFI_Basalt_ORM"
+    ]
+  },
+  "rail_ports": {
+    "RailLeft": [
+      -2.5,
+      1.05,
+      0
+    ],
+    "RailStation": [
+      0,
+      1.05,
+      0
+    ],
+    "RailRight": [
+      2.5,
+      1.05,
+      0
+    ]
+  },
+  "operating_states": {
+    "ColdStatus": "Operating bars and caged beacon. Bind per instance for idle, active or fault.",
+    "ColdPulse": "Illuminate expansion stages and frost line while cooling.",
+    "ColdOxygen": "Show LOX service bar and neck rings while filling this product.",
+    "ColdHydrogen": "Show LH2 service bar and neck rings while filling this product."
+  },
+  "axes": {
+    "ColdImpeller": {
+      "kind": "rotate",
+      "axis": "Z"
+    },
+    "ColdBooster": {
+      "kind": "rotate",
+      "axis": "Z"
+    }
+  },
+  "godot_collision_boxes": [
+    {
+      "name": "Foundation",
+      "centre": [
+        0,
+        0.351,
+        0
+      ],
+      "size": [
+        4.803,
+        0.702,
+        3.861
+      ]
+    },
+    {
+      "name": "MachineRear",
+      "centre": [
+        0,
+        1.797,
+        1.315
+      ],
+      "size": [
+        4.639,
+        2.237,
+        1.271
+      ]
+    },
+    {
+      "name": "MachineFront",
+      "centre": [
+        0,
+        1.797,
+        -1.315
+      ],
+      "size": [
+        4.639,
+        2.237,
+        1.271
+      ]
+    },
+    {
+      "name": "ColdBridge",
+      "centre": [
+        0,
+        3.292,
+        0
+      ],
+      "size": [
+        4.144,
+        0.432,
+        1.946
+      ]
+    },
+    {
+      "name": "HeatWingL",
+      "centre": [
+        -1.235,
+        4.245,
+        0.924
+      ],
+      "size": [
+        2.432,
+        2.42,
+        2.041
+      ]
+    },
+    {
+      "name": "HeatWingR",
+      "centre": [
+        1.235,
+        4.245,
+        0.924
+      ],
+      "size": [
+        2.432,
+        2.42,
+        2.041
+      ]
+    }
+  ]
+}

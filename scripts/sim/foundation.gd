@@ -138,7 +138,7 @@ func plan(kind: String, position: Vector3, yaw: float, other: Array, locked_y :=
 			info.message="No seam here. Check the survey map for mineral sites."
 			return info
 	info.ok=true
-	info.message="Clear ground" if rise<.08 else "Level the site by %.2f m" % (rise*.5)
+	info.message="Clear ground" if rise<.08 else "Automatic levelling   /   %.2f m" % (rise*.5)
 	return info
 
 

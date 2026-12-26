@@ -116,13 +116,20 @@ func _operations() -> void:
 		entry("deliver","Deliver cargo","Ready nearby   %d / %d"%[amount,need],COPPER if amount else SUB,
 			"Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk.")
 		entry("order","View order",orders.stage().name,OKAY)
-	if not unit.stock.is_empty() and k!="junction":
+	if k in ["depot","dispatch"] and (yard.phase>=2 or yard.sandbox):
+		var task:Dictionary=yard.jobs.get(unit_id,{})
+		entry("work","Work orders",task.get("status","Set up workshop"),COPPER,
+			"Connect a row of machines by conveyor. The depot sends out each input and brings finished material back.")
+	if unit.has("owner"):
+		entry("work","View work order","Depot %02d"%unit.owner,COPPER,
+			"Return to the depot to manage this machine. Its current inputs are reserved.")
+	if not unit.has("owner") and not unit.stock.is_empty() and k!="junction":
 		for item in unit.stock:
 			if Line.delivers(unit,item) or k in Yard.HABITABLE:
 				entry("take:"+item,"Collect "+Catalog.noun(item).to_lower(),str(unit.stock[item]),OKAY,
 					"Take what fits in your field pack. Use Cargo for precise transfers or the rover.")
 				break
-	if not rule.is_empty() and k!="digger":
+	if not unit.has("owner") and not rule.is_empty() and k!="digger":
 		entry("recipe","Choose process",process_name(rule),OKAY,"Change the output of this machine. Unfinished feed returns to its original bins.")
 	if k=="mast":
 		entry("mast","Survey from above","86 m radius",OKAY,"Use movement to pan, look to orbit and the wheel or Jump to change height.")
@@ -137,7 +144,7 @@ func _operations() -> void:
 	entry("switch","Switch off" if unit.enabled else "Switch on",Line.STATUS.get(unit.duty,""),WARN if unit.enabled else OKAY)
 	if k in Yard.HABITABLE:
 		entry("service","Refill and repair suit","%.0f%% air"%(unit.pressure*100.),OKAY)
-	if k in ["solar","battery","thermal","fission"] or not rule.is_empty():
+	if k in ["solar","battery","thermal","fission","dispatch","depot"] or not rule.is_empty():
 		var price: String="Max" if unit.level>=3 else "%d frames"%(unit.level+1)
 		if k=="fission": price="Fitted" if unit.get("loop",false) else "Cryocooler + panel"
 		entry("boost","Upgrade installation" if k!="fission" else "Improve cooling",price,OKAY if yard.phase>=2 or yard.sandbox else SUB,
@@ -154,6 +161,9 @@ func _cargo() -> void:
 	footer="Quantity"
 	action_word="Use field pack" if truck else "Use Kestrel"
 	help="Left and right set the quantity. Take removes stock from the station. Deposit sends it back."
+	if unit.has("owner"):
+		empty="Depot %02d has reserved these inputs. Use the depot to supply or collect materials."%unit.owner
+		return
 	if not cache and unit.kind=="junction":
 		empty="The turntable locks its load during transfer. Collect it at the next station."
 		return
@@ -238,7 +248,7 @@ func _links() -> void:
 		var action:="Confirm removal" if confirm=="edge:"+str(id) else direction+tag
 		entry("toggle:"+str(id),action,"%s   ·   %d sent"%[Line.STATUS.get(edge.duty,edge.duty),edge.delivered],OKAY if edge.running else WARN,
 			"Toggle this conveyor. It carries %d pallets over %.1f m."%[edge.cars.size(),edge.path.length])
-		if out:
+		if out and not edge.has("owner"):
 			entry("filter:"+str(id),"Product filter    /    "+edge.outlet,Catalog.noun(edge.filter) if edge.filter!="" else "Any",SUB)
 	for id: int in yard.adjacent(unit_id,yard.leads):
 		var edge: Dictionary=yard.leads[id]
@@ -303,6 +313,10 @@ func activate(key: String) -> void:
 		say("Relay contact lost. Restore the link or approach the installation.")
 		return
 	match verb:
+		"work":
+			var control:int=unit.get("owner",unit_id)
+			if game.can_reach(control):game.workshop.open(control)
+			else:say("No relay link. Approach depot %02d."%control)
 		"trunk":
 			if not yard.units.has(peer) or not yard.high_voltage(unit_id,peer):say("Select two existing pylons.")
 			elif yard.wire(unit_id,peer)<0:say(yard.last_error)
@@ -479,7 +493,7 @@ func describe(r: Rect2) -> void:
 		_process_readout(r)
 	else:
 		if info.has("capacity"):
-			strip(p+Vector2(0,239),w,"Storage","%d / %d"%[Line.count(unit.stock),info.capacity])
+			strip(p+Vector2(0,239),w,"Storage","%d / %d"%[Line.count(unit.stock),Line.capacity(unit)])
 			bar(p+Vector2(0,270),w,Line.fill(unit))
 		paragraph(p+Vector2(0,315),info.note,22,w,SUB)
 

@@ -76,7 +76,10 @@ func display(line: Dictionary, fraction: float, eye: Vector3) -> void:
 		unit.show()
 		unit.load_carrier(data.item)
 		var m: float = data.s
-		if line.running: m=minf(prev,m+fraction*Line.SLED_SPEED)
+		if line.has("owner"):
+			if line.running:
+				m=clampf(m+fraction*Line.SLED_SPEED*(1. if data.to>0 else -1.),0.,route.length)
+		elif line.running: m=minf(prev,m+fraction*Line.SLED_SPEED)
 		unit.travel(m)
 		unit.observe(eye)
 		prev=m-Line.SLED_GAP

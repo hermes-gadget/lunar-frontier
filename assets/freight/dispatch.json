@@ -1,0 +1,615 @@
+{
+  "model": "dispatch",
+  "glb": "assets/freight/dispatch.glb",
+  "source": "art/freight/dispatch.blend",
+  "generator": "art/freight/works.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original fabricated geometry, stroke signage and seeded PBR material maps.",
+  "godot_aabb": [
+    [
+      -4.4935,
+      0.0,
+      -6.0
+    ],
+    [
+      4.495,
+      7.317,
+      6.0
+    ]
+  ],
+  "godot_markers": [
+    "TruckDock",
+    "RoverDock",
+    "TruckApproach",
+    "TruckExit",
+    "RailIn",
+    "RailOut",
+    "RailStation",
+    "LoadPad",
+    "RoverCargo",
+    "TransitBase",
+    "TruckCargo01",
+    "TruckCargo02",
+    "TruckCargo03",
+    "TruckCargo04",
+    "TruckCargo05",
+    "TruckCargo06",
+    "TruckCargo07",
+    "TruckCargo08",
+    "TruckCargo09",
+    "StatusLamp",
+    "OperatorPanel",
+    "PowerPort"
+  ],
+  "motion": {
+    "DispatchBridge": "Travel over the transfer lane by the load base Z offset from TransitBase.",
+    "DispatchHoist": "Follow the X and Z offsets of the load base. Preserve original height.",
+    "DispatchLines": "Move with DispatchHoist and scale local Y by (5.821 - base.y - 1.295) / 0.306 from the fixed upper pivot.",
+    "DispatchSpreader": "Use the world-in-apron coordinates of the cargo underside as this local position.",
+    "DispatchFront": "Follow DispatchSpreader, then add +0.005 m on Godot Z when gripping.",
+    "DispatchRear": "Follow DispatchSpreader, then add \u22120.005 m on Godot Z when gripping."
+  },
+  "mesh": {
+    "bytes": 8768760,
+    "triangles": 104524,
+    "vertices": 105926,
+    "nodes": {
+      "Apron": [
+        0,
+        0,
+        0
+      ],
+      "DispatchGuide": [
+        0,
+        0,
+        0
+      ],
+      "ApronTrack": [
+        0,
+        0,
+        0
+      ],
+      "DispatchStatus": [
+        0,
+        0,
+        0
+      ],
+      "ApronGates": [
+        0,
+        0,
+        0
+      ],
+      "DispatchActive": [
+        0,
+        0,
+        0
+      ],
+      "ApronRunway": [
+        0,
+        0,
+        0
+      ],
+      "DispatchControl": [
+        0,
+        0,
+        0
+      ],
+      "DispatchPanel": [
+        0,
+        0,
+        0
+      ],
+      "DispatchBridge": [
+        0,
+        6.093,
+        -4.48
+      ],
+      "DispatchHoist": [
+        3.48,
+        6.449,
+        -4.48
+      ],
+      "DispatchLines": [
+        3.48,
+        5.821,
+        -4.48
+      ],
+      "DispatchSpreader": [
+        3.48,
+        4.22,
+        -4.48
+      ],
+      "DispatchFront": [
+        3.48,
+        4.22,
+        -4.48
+      ],
+      "DispatchRear": [
+        3.48,
+        4.22,
+        -4.48
+      ],
+      "TruckDock": [
+        -1.2,
+        0,
+        0
+      ],
+      "RoverDock": [
+        -1.2,
+        0,
+        0
+      ],
+      "TruckApproach": [
+        -1.2,
+        0,
+        10
+      ],
+      "TruckExit": [
+        -1.2,
+        0,
+        -10
+      ],
+      "RailIn": [
+        3.48,
+        1.05,
+        6
+      ],
+      "RailOut": [
+        3.48,
+        1.05,
+        -6
+      ],
+      "RailStation": [
+        3.48,
+        1.05,
+        -4.48
+      ],
+      "LoadPad": [
+        3.48,
+        1.35,
+        -4.48
+      ],
+      "RoverCargo": [
+        -1.2,
+        1.229,
+        1.78
+      ],
+      "TransitBase": [
+        3.48,
+        4.22,
+        -4.48
+      ],
+      "TruckCargo01": [
+        1.619,
+        2.065,
+        -1.032
+      ],
+      "TruckCargo02": [
+        2.492,
+        2.065,
+        -1.032
+      ],
+      "TruckCargo03": [
+        3.365,
+        2.065,
+        -1.032
+      ],
+      "TruckCargo04": [
+        1.619,
+        2.065,
+        0.367
+      ],
+      "TruckCargo05": [
+        2.492,
+        2.065,
+        0.367
+      ],
+      "TruckCargo06": [
+        3.365,
+        2.065,
+        0.367
+      ],
+      "TruckCargo07": [
+        1.619,
+        2.065,
+        1.766
+      ],
+      "TruckCargo08": [
+        2.492,
+        2.065,
+        1.766
+      ],
+      "TruckCargo09": [
+        3.365,
+        2.065,
+        1.766
+      ],
+      "StatusLamp": [
+        4.304,
+        6.294,
+        5.448
+      ],
+      "OperatorPanel": [
+        -4.402,
+        1.545,
+        3.411
+      ],
+      "PowerPort": [
+        -3.92,
+        0.733,
+        4.325
+      ]
+    },
+    "surfaces": 149,
+    "materials": 34,
+    "normal_mapped_materials": 20,
+    "embedded_1024_png": [
+      "LFI_Machine_N",
+      "LFI_Machine_ORM",
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM"
+    ]
+  },
+  "rail_ports": {
+    "RailIn": [
+      3.48,
+      1.05,
+      6
+    ],
+    "RailStation": [
+      3.48,
+      1.05,
+      -4.48
+    ],
+    "RailOut": [
+      3.48,
+      1.05,
+      -6
+    ]
+  },
+  "operating_states": {
+    "DispatchGuide": "Steady cyan guide lamps when the approach is open.",
+    "DispatchActive": "Amber hold lights during slewing or transfer.",
+    "DispatchStatus": "Operating bars and caged beacon. Bind per instance for idle, active or fault."
+  },
+  "axes": {
+    "DispatchBridge": {
+      "kind": "translate",
+      "axis": "Z",
+      "range": [
+        0,
+        6.26
+      ]
+    },
+    "DispatchHoist": {
+      "kind": "translate",
+      "axis": "XZ"
+    },
+    "DispatchLines": {
+      "kind": "translate_scale",
+      "axis": "XZ + scale Y"
+    },
+    "DispatchSpreader": {
+      "kind": "translate",
+      "axis": "XYZ"
+    },
+    "DispatchFront": {
+      "kind": "translate",
+      "axis": "XYZ"
+    },
+    "DispatchRear": {
+      "kind": "translate",
+      "axis": "XYZ"
+    }
+  },
+  "godot_collision_boxes": [
+    {
+      "name": "TrackBed",
+      "centre": [
+        3.48,
+        0.528,
+        0
+      ],
+      "size": [
+        1.127,
+        1.04,
+        12
+      ]
+    },
+    {
+      "name": "Sill",
+      "centre": [
+        2.548,
+        0.159,
+        0
+      ],
+      "size": [
+        0.371,
+        0.319,
+        11.133
+      ]
+    },
+    {
+      "name": "SledStop",
+      "centre": [
+        2.592,
+        0.806,
+        -4.48
+      ],
+      "size": [
+        0.406,
+        1.464,
+        1.147
+      ]
+    },
+    {
+      "name": "RailSign0",
+      "centre": [
+        2.604,
+        0.607,
+        5.476
+      ],
+      "size": [
+        0.418,
+        1.11,
+        0.545
+      ]
+    },
+    {
+      "name": "RailSign1",
+      "centre": [
+        2.604,
+        0.607,
+        -5.476
+      ],
+      "size": [
+        0.418,
+        1.11,
+        0.545
+      ]
+    },
+    {
+      "name": "WestIn",
+      "centre": [
+        -4.223,
+        2.859,
+        5.534
+      ],
+      "size": [
+        0.477,
+        5.706,
+        0.857
+      ]
+    },
+    {
+      "name": "BraceWIn",
+      "centre": [
+        -4.223,
+        0.808,
+        4.607
+      ],
+      "size": [
+        0.218,
+        1.539,
+        1.399
+      ]
+    },
+    {
+      "name": "EastIn",
+      "centre": [
+        4.304,
+        2.859,
+        5.534
+      ],
+      "size": [
+        0.351,
+        5.706,
+        0.857
+      ]
+    },
+    {
+      "name": "BraceEIn",
+      "centre": [
+        4.304,
+        0.808,
+        4.607
+      ],
+      "size": [
+        0.218,
+        1.539,
+        1.399
+      ]
+    },
+    {
+      "name": "PortalIn",
+      "centre": [
+        0,
+        5.294,
+        5.558
+      ],
+      "size": [
+        8.584,
+        0.899,
+        0.569
+      ]
+    },
+    {
+      "name": "WestOut",
+      "centre": [
+        -4.223,
+        2.859,
+        -5.534
+      ],
+      "size": [
+        0.477,
+        5.706,
+        0.857
+      ]
+    },
+    {
+      "name": "BraceWOut",
+      "centre": [
+        -4.223,
+        0.808,
+        -4.607
+      ],
+      "size": [
+        0.218,
+        1.539,
+        1.399
+      ]
+    },
+    {
+      "name": "EastOut",
+      "centre": [
+        4.304,
+        2.859,
+        -5.534
+      ],
+      "size": [
+        0.351,
+        5.706,
+        0.857
+      ]
+    },
+    {
+      "name": "BraceEOut",
+      "centre": [
+        4.304,
+        0.808,
+        -4.607
+      ],
+      "size": [
+        0.218,
+        1.539,
+        1.399
+      ]
+    },
+    {
+      "name": "PortalOut",
+      "centre": [
+        0,
+        5.294,
+        -5.558
+      ],
+      "size": [
+        8.584,
+        0.899,
+        0.569
+      ]
+    },
+    {
+      "name": "RunwayL",
+      "centre": [
+        -4.223,
+        5.549,
+        0
+      ],
+      "size": [
+        0.375,
+        0.602,
+        11.365
+      ]
+    },
+    {
+      "name": "RunwayR",
+      "centre": [
+        4.304,
+        5.549,
+        0
+      ],
+      "size": [
+        0.375,
+        0.602,
+        11.365
+      ]
+    },
+    {
+      "name": "Supervisor",
+      "centre": [
+        -3.961,
+        1.177,
+        3.411
+      ],
+      "size": [
+        0.924,
+        2.348,
+        1.726
+      ]
+    }
+  ],
+  "handling": {
+    "rest_load_base": [
+      3.48,
+      4.22,
+      -4.48
+    ],
+    "cruise_base_y": 4.22,
+    "rope_top": 5.821,
+    "rope_base": 5.515,
+    "rope_span": 0.306,
+    "max_scale_y": 10.77451,
+    "grip_stroke": 0.005,
+    "rail_clear_interval_z": [
+      -2.5,
+      3.3
+    ],
+    "truck_slot_undersides": [
+      [
+        1.619,
+        2.065,
+        -1.032
+      ],
+      [
+        2.492,
+        2.065,
+        -1.032
+      ],
+      [
+        3.365,
+        2.065,
+        -1.032
+      ],
+      [
+        1.619,
+        2.065,
+        0.367
+      ],
+      [
+        2.492,
+        2.065,
+        0.367
+      ],
+      [
+        3.365,
+        2.065,
+        0.367
+      ],
+      [
+        1.619,
+        2.065,
+        1.766
+      ],
+      [
+        2.492,
+        2.065,
+        1.766
+      ],
+      [
+        3.365,
+        2.065,
+        1.766
+      ]
+    ],
+    "rover_underside": [
+      -1.2,
+      1.229,
+      1.78
+    ],
+    "vehicle_yaw": 0,
+    "truck_side": 1,
+    "truck_extended_x": 3.692,
+    "instruction": "Translate laterally only at cruise height. Stop the sled on RailStation. Present a single Tern table before descending."
+  }
+}

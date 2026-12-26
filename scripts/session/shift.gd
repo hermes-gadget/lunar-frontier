@@ -14,6 +14,7 @@ var until_item:=""
 var until_total:=0
 var until_job:=0
 var _phase:=1
+var _idle:=0.
 
 
 func setup(world: Node) -> void:
@@ -21,6 +22,17 @@ func setup(world: Node) -> void:
 	yard=world.yard
 	yard.power_gap.connect(_power_gap)
 	yard.produced.connect(_produced)
+	yard.work_ready.connect(_ready)
+
+
+func _ready(id:int,product:String) -> void:
+	var note:="Depot %02d has finished %s."%[id,product]
+	if remaining>0. and until_job in [0,id]:
+		stop(note)
+		return
+	if game.panel:game.panel.tip(note,4.5)
+	else:game.report("Workshop ready",note)
+	game.audio.one("submit","Interface")
 
 
 func _power_gap(bus: int) -> void:
@@ -41,6 +53,7 @@ func stop(report: String="") -> void:
 	reason=report
 	until_item=""
 	until_job=0
+	_idle=0.
 	if report!="":
 		game.audio.one("select","Interface")
 		if game.panel: game.panel.tip(report,4.5)
@@ -82,6 +95,13 @@ func scale(dt: float) -> float:
 	if game.panel==null: stop()
 	elif not trouble.is_empty(): stop(trouble)
 	elif yard.phase!=_phase: stop("Order complete.")
+	elif until_job:
+		var run:Dictionary=yard.jobs.get(until_job,{})
+		if run.is_empty() or run.completed:stop("Workshop stopped.")
+		elif not run.get("stall","").is_empty():
+			_idle+=dt
+			if _idle>(1.5 if run.stall=="idle" else .36):stop("Workshop waiting. "+run.status+".")
+		else:_idle=0.
 	if remaining<=0.: return dt
 	var passed:=minf(remaining,maxf(dt,minf(.5,dt*SPEED)))
 	if game.pilot.driving:
