@@ -242,6 +242,14 @@ func has_power(kind: String) -> bool:
 	return false
 
 
+func reserve_online() -> bool:
+	var hub:=yard.closest("hearth",Vector3.ZERO)
+	if not hub:return false
+	for bank:Dictionary in yard.grid.bus_for(hub).banks:
+		if bank.kind=="battery" and bank.powered:return true
+	return false
+
+
 func continuous(before_nursery:=false) -> bool:
 	if provisions:
 		if not provisions.lab or not provisions.operational:return false
@@ -258,7 +266,7 @@ func requirements() -> Array:
 	match yard.phase:
 		1:
 			checks=[["Power Hearth",has_power("hearth")],["Connect a survey relay",has_power("mast")],
-				["Install a reserve bank",has_power("battery")],["Connect a depot",has_power("depot")],
+				["Connect a bank to Hearth",reserve_online()],["Connect a depot",has_power("depot")],
 				["Press twelve new frames",yard.printed.get("frame",0)>=12]]
 		2:
 			checks=[["Drive Kestrel to Cold Cut",visited.has("Cold Cut")],
@@ -412,6 +420,17 @@ func _location(id: int, h:=1.64) -> Vector3:
 	return yard.units[id].position+Vector3.UP*h
 
 
+func _solar_recovery(id:int) -> Dictionary:
+	var bus:=yard.grid.bus_for(id)
+	if bus.is_empty() or not bus.shed.has(id) or bus.arrays.is_empty():return {}
+	var options:=yard.alignment(bus)
+	if options.gain<Power.ALIGN_THRESHOLD:return {}
+	var sites:="one array" if options.count==1 else "%d arrays"%options.count
+	return _directive("Realign S01 / %02d"%options.id,
+		"Use Face the Sun at this array or via Field desk. Grid %02d could gain %.1f kW from %s."%[bus.id,options.gain,sites],
+		_location(options.id))
+
+
 func _home(id: int) -> Vector3:
 	if not yard.units.has(id):return RECOMMENDED
 	var u: Dictionary=yard.units[id]
@@ -432,7 +451,11 @@ func _opening(feet: Vector3) -> Dictionary:
 	if bus.arrays.is_empty(): return _directive("Close the circuit","Use Power lead. Select the array, then Hearth. A cable can span 185 m.",_location(panel),"wire")
 	var bank:=yard.closest("battery",feet)
 	if not bank: return _directive("Store surplus power","Build a reserve bank near Hearth or the array. Watch the auto link.",_location(h,3.),"battery")
-	if yard.units[bank].bus!=yard.units[h].bus and not has_power("battery"):
+	if not reserve_online():
+		for b:Dictionary in bus.banks:
+			if b.kind!="battery":continue
+			if b.deploy>0.:return _directive("Reserve bank unfolding","Let the bank come online. Check the storage total under Power.",_location(b.id))
+			return _directive("Enable the reserve bank","Use the station switch on the bank connected to Hearth.",_location(b.id))
 		return _directive("Wire the reserve bank","Use Power lead to link the bank to the habitat grid.",_location(bank),"wire")
 	var relay:=yard.closest("mast",feet)
 	if not relay: return _directive("Raise a survey relay","Build a relay on the open side of the base. Use its elevated view to plan the next line.",_location(h,3.),"mast")
@@ -453,6 +476,8 @@ func _opening(feet: Vector3) -> Dictionary:
 	if not press: return _directive("Place a sintering press","Aim 9 m beyond the orange end of the miner. The press snaps into line.",_location(mine)+Vector3.RIGHT.rotated(Vector3.UP,yard.units[mine].yaw)*9.-Vector3.UP*1.62,"press")
 	if not yard.units[press].powered and yard.units[press].deploy<=0.:
 		var grid:=yard.grid.bus_for(press)
+		var recovery:=_solar_recovery(press)
+		if not recovery.is_empty():return recovery
 		return _directive("Restore the press","Add a power lead." if grid.arrays.is_empty() else "Demand exceeds output. Check shade, reserves or reduce competing loads.",_location(press),"wire" if grid.arrays.is_empty() else "")
 	var made: int=yard.printed.get("frame",0)
 	if yard.lines.is_empty() and made==0 and yard.units[press].stock.get("ore",0)==0:
@@ -635,9 +660,20 @@ func _manufacture(feet:Vector3,hub:int) -> Dictionary:
 			if not yard.units[id].powered:
 				affected=id
 				break
+		var blocked:Dictionary=yard.units[affected]
+		if not blocked.enabled:
+			return _directive("Enable "+Catalog.CARDS[blocked.kind].code+" / %02d"%affected,
+				"The workshop row needs this station. Close its switch locally or through a relay.",_location(affected))
+		if blocked.fault:
+			return _directive("Service the workshop",job.status+". Inspect the station or request a remote service cycle.",_location(affected))
+		var recovery:=_solar_recovery(affected)
+		if not recovery.is_empty():return recovery
+		var grid:=yard.grid.bus_for(affected)
 		var note:String=job.status+". Check the grid or use the Kestrel lead."
-		if provisions and provisions.lamps and provisions.harvests and provisions.stock.nutrient==0 and not provisions.growing:
-			note=job.status+". The idle nursery uses 1.86 kW. Switch off grow lights in Life support."
+		if not grid.arrays.is_empty() and grid.solar<.01 and grid.firm<.01:
+			note=job.status+". Check array shadows. Wait for sunlight in Shift clock or plug in Kestrel."
+		elif provisions and provisions.lamps and provisions.harvests and provisions.stock.nutrient==0 and not provisions.growing and provisions.lab in grid.members:
+			note=job.status+". The idle nursery uses %.2f kW. Switch off grow lights in Life support."%provisions.lamp_kw()
 		return _directive("Restore workshop power",note,_location(affected))
 	# Keep a player's chosen haul foremost when several ingredients are
 	# missing. A manifest ready to unload takes priority over a new detour.
@@ -756,6 +792,8 @@ func _crew_watch() -> Dictionary:
 		if not stake:return _directive("Replace "+Catalog.noun(kind).to_lower(),"The watch depends on connected rooms and a working relay.",_home(station()),kind)
 		var u:Dictionary=yard.units[stake]
 		if not u.enabled:return _directive("Restore "+Catalog.noun(kind).to_lower(),"Switch it on at the console or through a powered survey relay.",_location(stake))
+		var recovery:=_solar_recovery(stake)
+		if not recovery.is_empty():return recovery
 		return _directive("Restore the watch","Check power at "+Catalog.noun(kind)+". Isolate industrial loads or plug in Kestrel to keep the pumps online.",_location(stake),"wire")
 	return _directive("Repressurise the crew wing","Wait for the pumps to recover and inspect the airlock. Life support shows the current watch.",_home(station()))
 
@@ -930,6 +968,8 @@ func _departure(feet:Vector3) -> Dictionary:
 	if cold:
 		return _directive("Prepare the propellant run","Select Propellant run in Work orders. Add an electrolyser and P09 to the row. Allow 13 kW for P09 alone.",_location(hub))
 	return _directive("Make the first consignment","Select Flight hardware in Work orders. Make the dry parts and both site kits together. Check the storage estimate.",_location(hub))
+
+
 func guidance(feet: Vector3,marker:="") -> Dictionary:
 	if (_calculated==yard.time and _last_serial==yard.revision and marker==_target_site and
 			_after_launch==postflight and _free_build==yard.sandbox):return hint

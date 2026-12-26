@@ -21,7 +21,7 @@ Inspect the working press to collect its output. Deliver three frames at Hearth 
 
 ## The first ice run
 
-Check your balance on the Power tab. Use **Face the Sun** on each Sundial before advancing the clock. Leave the quarry press running until it has printed another ten or twelve frames. Collect them for the outpost. At Cold Cut you will need a miner, a good source of power and a place to park within loading distance. A battery helps the miner run when the Sun disappears behind a nearby ridge.
+Check your balance on the Power tab. When a circuit is short, open **Power** and check the suggested gain beside a Sundial. **Face the Sun** turns the selected array and takes it offline briefly. The estimate includes obstructions and wire losses. Recheck after each turn. On the first circuit, the reserve bank must be working and connected to Hearth. Leave the quarry press running until it has printed another ten or twelve frames. Collect them for the outpost. At Cold Cut you will need a miner, a good source of power and a place to park within loading distance. A battery helps the miner run when the Sun disappears behind a nearby ridge.
 
 Open the map, find Cold Cut and mark it. The valley begins beyond your first quarry to the northwest. Ease off the accelerator over crests. Check the Slopes layer before committing to a descent. Your map records the line you actually drive. If you lose sight of the rover, look for it on Topography.
 

@@ -209,9 +209,7 @@ func _operations() -> void:
 		entry("recipe","Choose process",process_name(rule),OKAY,"Change the output of this machine. Unfinished feed returns to its original bins.")
 	if k=="mast":
 		entry("mast","Survey from above","86 m radius",OKAY,"Use movement to pan, look to orbit and the wheel or Jump to change height.")
-	if k=="solar":
-		entry("align","Face the Sun","%.2f kW peak"%Grid.SOLAR_PEAK,OKAY,
-			"Realign the panel for the current solar azimuth. Keep the folded footprint clear.")
+	if k=="solar":_alignment_row()
 	if k in Grid.CELLS:
 		entry("protect","Reserve bank","Fill first   /   use last" if unit.get("protected",false) else "Normal",OKAY,
 			"Charge reserve banks before ordinary ones. They discharge last, or assist when faster loads need both. Banks with equal priority use installation order.")
@@ -347,12 +345,30 @@ func _inverter() -> void:
 			"Take up to 7.2 kW of surplus generation after local loads and banks. Drive away to disconnect.")
 
 
+func _alignment_row() -> void:
+	var options:=yard.alignment(yard.grid.bus_for(unit_id))
+	var panel:Dictionary=options.panels.get(unit_id,{})
+	var value:="No gain"
+	var note:="This bearing already collects the available sunlight. Keep clear while the array turns."
+	if panel.is_empty():
+		value="Standby"
+		note="Enable the array and wait for it to unfold to check the new bearing."
+	elif panel.note!="":
+		value="Obstructed"
+		note=panel.note+"  Turning now would not improve output."
+	elif absf(panel.gain)>.01:
+		value="%+.2f kW net"%panel.gain
+		note="Estimated change after cable losses. Each turn takes the array offline for 1.5 seconds."
+	entry("align","Face the Sun",value,OKAY if panel.get("gain",0.)>.01 else SUB,note)
+
+
 func _power() -> void:
 	if cache: return
 	var bus:=yard.grid.bus_for(unit_id)
 	help="Essential loads run first. Breakers can isolate a branch without removing its cable. Forecast uses the current demand."
 	var k: String=unit.kind
 	entry("switch","Disconnect installation" if unit.enabled else "Enable installation","%+.2f kW"%unit.flow,OKAY if unit.powered else WARN)
+	if k=="solar":_alignment_row()
 	if k not in ["battery","solar","thermal","fission","cell","receiver","helios","iris"]:
 		entry("priority","Change priority",PRIORITY[unit.priority],OKAY)
 	entry("wire","Add power lead","185 m  /  1.4 km",TEXT)
@@ -364,6 +380,11 @@ func _power() -> void:
 		var state:="Closed" if live else ("Isolated" if edge.closed else "Open")
 		entry("toggle:"+str(edge_id),"Breaker   ·   "+game.fabricator.tag(peer),state,OKAY if live else WARN,
 			"Both pylons must be deployed and switched on. Opening this breaker separates the grids." if edge.mode=="trunk" else "")
+	if k!="solar" and bus.absent>.04 and not bus.arrays.is_empty():
+		var aim:=yard.alignment(bus)
+		if aim.gain>=Grid.ALIGN_THRESHOLD:
+			entry("view:"+str(aim.id),"Check "+game.fabricator.tag(aim.id),"+%.1f kW est."%aim.gain,COPPER,
+				"Use Face the Sun on each suggested array. The estimated gain is for the whole grid.")
 	for id: int in bus.shed:
 		if id!=unit_id: entry("view:"+str(id),"Load shed   ·   "+game.fabricator.tag(id),"%.2f kW"%yard.units[id].draw,WARN)
 

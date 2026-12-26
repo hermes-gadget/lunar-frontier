@@ -238,13 +238,23 @@ func _stores() -> void:
 func _power() -> void:
 	action_word="Shift clock"
 	footer="Grid"
-	help="Copper marks demand. The forecast includes terrain shadows, orbital passes, storage, fuel and heat limits."
+	help="Copper marks current demand. The forecast holds it steady and models terrain shadows, passes, storage and heat limits."
 	empty="Build a power source to begin a forecast."
 	if chosen_bus.is_empty(): return
+	var aim:=yard.alignment(chosen_bus)
+	var suggest:bool=aim.gain>=Grid.ALIGN_THRESHOLD
+	if suggest and chosen_bus.absent>.04:
+		var scale:="one array" if aim.count==1 else "%d arrays"%aim.count
+		help="Open %s and choose Face the Sun. Estimated grid gain %.1f kW from %s."%[game.fabricator.tag(aim.id),aim.gain,scale]
 	for id:int in chosen_bus.members:
 		var u:Dictionary=yard.units[id]
 		var text:=("%+.2f kW"%u.flow) if u.powered else str(Line.STATUS.get(u.duty,u.duty))
-		entry("power:"+str(id),game.fabricator.tag(id)+"     "+Catalog.noun(u.kind),text,OKAY if u.powered else WARN)
+		var caption:String=game.fabricator.tag(id)+"     "+Catalog.noun(u.kind)
+		if suggest and id==aim.id:
+			entry("power:"+str(id),game.fabricator.tag(id)+"     Face the Sun",text,COPPER,
+				"Estimated gain %.2f kW here, %.2f kW across the grid. Open the panel to turn this array."%[aim.panels[id].gain,aim.gain])
+		else:
+			entry("power:"+str(id),caption,text,OKAY if u.powered else WARN)
 
 
 func _shift() -> void:

@@ -597,15 +597,24 @@ func choose_recipe(id: int, key: String) -> bool:
 	return true
 
 
+func _panel_plan(id:int, angle:float, avoid:Array=[]) -> Dictionary:
+	var obs:=avoid.duplicate()
+	for thing: Dictionary in _obstacles:
+		if thing.id!=id: obs.append(thing)
+	return survey.plan("solar",units[id].position,angle,obs,true)
+
+
+func alignment(bus:Dictionary) -> Dictionary:
+	return grid.alignment(bus,time,_panel_plan)
+
+
 func align_panel(id: int, avoid: Array=[]) -> bool:
 	last_error=""
 	if not units.has(id) or units[id].kind!="solar": return false
 	var u: Dictionary=units[id]
 	var angle:=Power.face_sun(time)
-	var obs:=avoid.duplicate()
-	for thing: Dictionary in _obstacles:
-		if thing.id!=id: obs.append(thing)
-	var plan:=survey.plan("solar",u.position,angle,obs,true)
+	# Recheck with the live operator, vehicles and the latest bearing.
+	var plan:=_panel_plan(id,angle,avoid)
 	if not plan.ok:
 		reject(plan.message)
 		return false

@@ -201,6 +201,11 @@
 * The transfer shutter initially ran into the next cut. It now closes by 12.42 s with the service view starting at 12.60 s. The headless sound test left Vorbis buffers queued by waiting on the accelerated scene clock. It now gives AudioServer real time to release them after stopping playback. Rechecked with the fixed-step test runner.
 
 
+## Power recovery
+
+* A lone B01 could satisfy the first reserve requirement because it was available on its own isolated bus. First Light now checks for an energised battery on Hearth's bus. The objective distinguishes a missing power lead from a disabled battery.
+* During a developing production outage the advice favoured shedding nursery lights and then rover power even when an array turn could recover more energy. The forecast and HUD now compare useful reorientation on that grid. The player retains full control. Rechecking at the station guards against a moving obstruction.
+
 ## Launch through return
 
 * The service tower masks Harrier from East Shelf while it is on the ground. The map now labels that sight line. The countdown switches to the lit side of the stand before ignition. Viewed the ship clearing the silhouette at 12 m and fully above it at 31 m.

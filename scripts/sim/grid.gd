@@ -14,6 +14,7 @@ const CYCLE := 2160.
 const WIRE_LIMIT := 185.
 const RECHECK := 3.
 const SOLAR_PEAK := 4.6
+const ALIGN_THRESHOLD := 1.0
 const CELLS := {
 	"battery":{"capacity":.94,"input":3.8,"output":4.2,"efficiency":.945},
 	"thermal":{"capacity":4.35,"input":4.4,"output":5.9,"efficiency":.66}
@@ -27,6 +28,7 @@ var parent := {}
 var _next_sun := -1.
 var _revision := 0
 var _forecast: Dictionary = {}
+var _alignment: Dictionary = {}
 var _field_units := {}
 var service:=Inverter.new()
 
@@ -71,6 +73,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 	nets.clear()
 	parent.clear()
 	_forecast.clear()
+	_alignment.clear()
 	_revision+=1
 	_next_sun=-1.
 	for i: int in units: parent[i]=i
@@ -195,6 +198,7 @@ func refresh_panels(now: float, force := false) -> void:
 	if not force and now<_next_sun: return
 	_next_sun=now+RECHECK
 	_forecast.clear()
+	_alignment.clear()
 	var ray:=sun(now)
 	for net: Dictionary in nets.values():
 		for u:Dictionary in net.dishes:Iris.illuminate(u,ray,_blocker)
@@ -202,6 +206,35 @@ func refresh_panels(now: float, force := false) -> void:
 			var read := panel_at(u.position,u.yaw,now,u.id)
 			u.sun_kw=read.kw*u.get("multiplier",1.)
 			u.light_note=read.reason
+
+
+func alignment(bus: Dictionary, now: float, survey: Callable) -> Dictionary:
+	# Compare both bearings at the current site. A nominal peak can be
+	# misleading on a ridge or behind another array. Like the forecast,
+	# this is an estimate, with the other installations held in place.
+	if _alignment.has(bus.id):return _alignment[bus.id]
+	var options:={"gain":0.,"id":0,"count":0,"panels":{}}
+	var heading:=face_sun(now)
+	var best:=0.
+	for u:Dictionary in bus.arrays:
+		if not available(u):continue
+		var aim:=panel_at(u.position,heading,now,u.id)
+		var gain:float=(aim.kw*u.get("multiplier",1.)-u.sun_kw)*(1.-bus.loss)
+		var note:String=aim.reason
+		if gain>.01:
+			var plan:Dictionary=survey.call(u.id,heading)
+			if not plan.ok:
+				note=plan.message
+				gain=0.
+		options.panels[u.id]={"gain":gain,"note":note}
+		if gain<=.01:continue
+		options.gain+=gain
+		options.count+=1
+		if gain>best+.001:
+			options.id=u.id
+			best=gain
+	_alignment[bus.id]=options
+	return options
 
 
 static func available(u: Dictionary) -> bool:
