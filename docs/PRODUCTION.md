@@ -1,5 +1,7 @@
 # Production board
 
+The [Ignition recut](FOOTAGE.md) uses the repaired tracking camera and a shorter truck shot. Both the camera test and the 1080p export check are in the [verification ledger](QA.md#freight-camera-and-ignition-recut).
+
 | Gate | Evidence required | State |
 |---|---|---|
 | 0 · Foundations | Approved design, isolated toolchain, verified exports tooling | Toolchain ready |

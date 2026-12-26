@@ -81,13 +81,16 @@ def frames(folder: Path, capture: bool, cuts=CUT) -> list[Path]:
         missing = [path for path in paths if not valid_png(path)]
         if missing and capture:
             log = folder / f"{take}-{start}.log"
-            print(f"Rendering {take} from {start} for {count} frames", flush=True)
+            # Reuse the completed prefix. Replay motion from the start so
+            # dolly timing, game inputs and the vehicle pose remain unchanged.
+            render_from = start + paths.index(missing[0])
+            print(f"Rendering {take} from {render_from} through {start+count-1}", flush=True)
             env = dict(os.environ, LF_TRIAL="tests/visual/showcase.gd", LF_SIZE="1920x1080")
             env.pop("LF_PROFILE", None)
             with log.open("w") as stream:
                 code = subprocess.call([
                     "tools/replay.sh", str(folder), "--quality=high", f"--take={take}",
-                    f"--start={start}", f"--length={count}",
+                    f"--start={start}", f"--length={count}", f"--render-from={render_from}",
                 ], cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
             transcript = log.read_text(errors="replace")
             if (code or "Errors 0" not in transcript or "ERROR:" in transcript):

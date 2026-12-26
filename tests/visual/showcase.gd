@@ -23,7 +23,11 @@ var stride:=1
 var drawn:=0
 var began:=0
 var fresh:=true
+var render_from:=0
 var _pitch_start:=0.
+var _last_truck:=Vector3.INF
+var _minimum_step:=INF
+var _maximum_step:=0.
 
 
 func setting(key:String,fallback:String) -> String:
@@ -158,7 +162,16 @@ func field_camera(frame:int) -> void:
 	if take=="tern":
 		var fleet=game.yard.fleet
 		var line:Dictionary=fleet.lines.values()[0]
-		var rig:Transform3D=fleet.pose(line)
+		# Ride the displayed rig, including its fractional travel between
+		# quarter-second dispatch updates. A timetable pose moves at 4 Hz.
+		var truck:Node3D=game.camp.trucks[line.id]
+		var rig:=truck.global_transform
+		if _last_truck.is_finite() and stride==1:
+			var delta:=rig.origin.distance_to(_last_truck)
+			_minimum_step=minf(_minimum_step,delta)
+			_maximum_step=maxf(_maximum_step,delta)
+			if delta<.01 or delta>.45:fail("Discontinuous motion on the outbound Tern shot")
+		_last_truck=rig.origin
 		eye=rig*Vector3(7.7,4.+t*2.,6.5-7.*t)
 		target=rig*Vector3(0.,1.25,-1.2)
 		if frame==first or frame==first+count-1:print("Tern ",line.status," ",rig.origin)
@@ -176,7 +189,9 @@ func still(frame:int) -> void:
 	drawn+=1
 	if drawn<=2 or frame%10==0:
 		print("TAKE %s %05d  %.3fs  %v"%[take,frame,.001*(Time.get_ticks_msec()-began),root.get_camera_3d().global_position])
-	if not captures:return
+	# A resumed take still runs all physics and the full camera path.
+	# Its first new image warms the renderer in exactly the usual way.
+	if not captures or frame<render_from:return
 	var path:=out.path_join("%s_%05d.png"%[take,frame])
 	RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_ALWAYS)
 	if fresh or stride>1:
@@ -194,6 +209,7 @@ func _run() -> void:
 	first=setting("start","0").to_int()
 	count=setting("length","30").to_int()
 	stride=maxi(setting("every","1").to_int(),1)
+	render_from=clampi(setting("render-from","0").to_int(),first,first+maxi(1,count)-1)
 	began=Time.get_ticks_msec()
 	await boot()
 	if not "lf-replay-" in OS.get_user_data_dir() or not root_app.menu.latest.is_empty():
@@ -209,6 +225,7 @@ func _run() -> void:
 			if number>=first and (number-first)%stride==0:still(number)
 			if failed:break
 		if drawn!=ceili(float(count)/stride):fail("Missing frames")
+	if take=="tern" and drawn>1 and stride==1:print("Tern step range ",_minimum_step," to ",_maximum_step," m per frame")
 	if stage:stage.release()
 	key(KEY_W,false)
 	if captures:

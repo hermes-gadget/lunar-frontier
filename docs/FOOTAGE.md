@@ -5,6 +5,7 @@ The films use live Godot renders of Lunar Frontier and original audio. Their MP4
 | Cut | Length | What to look for |
 |---|---:|---|
 | Ignition | 36.8 s | Opening countdown, airlock, machinery and Kestrel, then a pause before the engine catches |
+| Ignition Recut | 36.8 s | A shorter Tern pass, followed by the moving rail, lander crane and workshop. A miner replaces the second pass |
 | Gameplay trailer | 44.6 s | Construction and a first driverless dispatch, with Inez on the radio |
 | From Shearwater to Mars | 106 s | Longer real-time views of the field tools, industry, crew and the flight through orbital transfer |
 
@@ -18,11 +19,14 @@ frames="$(mktemp -d /tmp/lf-movie-XXXXXXXX)"
 export OPENBLAS_NUM_THREADS=1
 python3 tools/showcase.py "$frames" --render --all-takes --frames-only
 python3 tools/teaser.py "$frames"
+python3 tools/teaser.py "$frames" --recut
 python3 tools/trailer.py "$frames"
 python3 tools/showcase.py "$frames"
 ```
 
-The first Python command renders 3,444 frames across the different source ranges. Use the same frame directory to resume an interrupted capture. Use a new directory after changing assets, lighting or shot logic. The capture step recognises a finished range by image headers, dimensions and end markers. It will reuse good files even if the project has changed.
+The first Python command renders 3,444 frames across the different source ranges. Use the same frame directory to resume an interrupted capture. The camera and vehicle replay the full path, and image capture resumes at the first incomplete frame. Use a new directory after changing assets, lighting or shot logic. The check for image headers, dimensions and end markers cannot tell two versions of the same scene apart.
+
+If you have the original Tern footage, recapture `tern_00535.png` through `tern_00684.png` with the current camera before encoding. A separate directory of corrected images can be passed to either Ignition edit with `--tern-frames`. The camera now follows the displayed chassis through each quarter-second dispatch update. The edits keep one source frame per movie frame on this shot.
 
 The short films and the showcase share an image directory. The shorter cuts use extra frames around some shots, including the survey mast. The 106-second edit uses exactly 3,180 images. Omit `--all-takes` for that edit alone. To review one frame, use the same replay shell as the visual tests, for example
 
@@ -48,4 +52,11 @@ for video in dist/Lunar-Frontier*.mp4; do
     ffprobe -v error -show_entries stream=codec_name,duration,width,height,r_frame_rate,nb_frames -of compact "$video"
     ffmpeg -v error -xerror -i "$video" -map 0:v -map 0:a -f null -
 done
+python3 tools/check_tern_motion.py --frames "$frames" \
+    --ignition dist/Lunar-Frontier-Ignition.mp4 \
+    --recut dist/Lunar-Frontier-Ignition-Recut.mp4 \
+    --trailer dist/Lunar-Frontier-Trailer.mp4 \
+    --showcase dist/Lunar-Frontier.mp4
 ```
+
+The motion check tracks points on the truck in a 640 × 360 copy and estimates translation at the centre of the picture. It flags a single-frame jump over ten pixels. A continuous zoom is part of the first full-length Tern shot. Review this shot at normal playback speed as well.

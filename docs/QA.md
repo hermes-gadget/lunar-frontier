@@ -718,6 +718,11 @@ Reviewed decoded contact sheets from both local cuts. The [shot and sound guide]
 * The first fast export ended during encoding. The new edit checkpoints nine sections at hard cuts, concatenates the video and encodes the soundtrack once. All 1,104 presentation timestamps were within one microsecond of frame number divided by 30. Both streams start at zero and end together. The beat resumes at 22.4 s and the logo lands at 33.6 s.
 * The short cuts use separate ranges for views through the gallery and the following camera. Reviewing the frames between them caught the scope rim crossing the upper tanker. The [defect log](DEFECTS.md) tracks that shot.
 
+### Freight camera and Ignition Recut
+
+* At 640 × 360 the original Tern shot had three jumps over ten pixels in the first 28 frames. The peak moved from 50.95 to 0.45 pixels with the camera riding the chassis. The full 150-frame simulation measured 0.172–0.214 m of chassis travel per frame.
+* The alternate 36.80 s cut replaces 16.0–19.2 s and 28.6–29.6 s. Its truck stays on screen for 24 frames. Across all 23 transitions the largest measured translation at frame centre was 0.43 pixels. Reviewed the two replacement windows and decoded the entire file with FFmpeg. Every one of the 1,104 frames has the expected presentation time. Compressed audio packets and the four caption cues match the first release.
+
 ### Ascent tracking
 
 Loaded the gallery from a copy of the campaign save at step 47. In the view from G01 the physical eyepiece, bearing axis and Harrier centreline stayed aligned at tower clearance, at [31 m](../captures/expedition/launch_tracking/high-014_clear.jpg) and at [61 m](../captures/expedition/launch_tracking/high-015_climb.jpg). The [following view](../captures/expedition/launch_tracking/high-016_pass.jpg) took over after the sight returned to the apron. The complete departure, receipt, free play and saved return passed 104 checks with rendering off, then the same 104 with High 1920 × 1080 X11 captures selected. The High run logged a verbose Vulkan image format diagnostic. Confirm on the target GPU.

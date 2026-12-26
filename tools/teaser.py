@@ -2,6 +2,7 @@
 """Build Ignition, the 150 bpm gameplay teaser, from the showcase captures.
 
     python3 tools/teaser.py /tmp/lf-reel/frames
+    python3 tools/teaser.py /tmp/lf-reel/frames --recut
 
 Uses FFmpeg, OpenCV, NumPy and Pillow. The score and accents in art/marketing
 were made for this cut. The rest comes from the game, including the radio.
@@ -77,9 +78,11 @@ CUT = [
     Shot(12.8, "ice", 185, 237, (942, 550, 1.14), FULL),
     Shot(13.8, "ice", 245, 279, (1035, 588, 1.55), (943, 644, 1.72)),
     Shot(14.4, "rail", 185, 232, (985, 540, 1.05), (901, 532, 1.13)),
-    Shot(16., "tern", 535, 581, FULL, (962, 550, 1.07)),
-    Shot(17.2, "tern", 582, 619, (936, 694, 1.62), (964, 641, 1.53)),
-    Shot(18.4, "tern", 620, 646, (983, 528, 1.48), (996, 526, 1.65)),
+    # A continuous 1:1 tracking pass. The crop reaches each beat with zero
+    # velocity, keeping the wheels and payload in one unbroken movement.
+    Shot(16., "tern", 535, 570, FULL, (962, 552, 1.09)),
+    Shot(17.2, "tern", 571, 606, (962, 552, 1.09), (968, 581, 1.22)),
+    Shot(18.4, "tern", 607, 630, (968, 581, 1.22), (978, 551, 1.32)),
     Shot(19.2, "ignition", 47, 86, (960, 576, 1.28), (960, 586, 1.48)),
     Shot(20., "ignition", 93, 134, (960, 580, 1.39), (960, 513, 1.18)),
     Shot(20.8, "ignition", 502, 552, (960, 410, 1.48), (960, 441, 1.87)),
@@ -90,13 +93,23 @@ CUT = [
     Shot(24.4, "ignition", 771, 803, (963, 548, 1.23), (963, 509, 1.36)),
     Shot(25.4, "ignition", 835, 911, (960, 549, 1.31), (960, 542, 1.16)),
     Shot(27.8, "rail", 233, 318, (893, 543, 1.17), FULL),
-    Shot(28.6, "tern", 647, 684, (961, 552, 1.16), FULL),
+    Shot(28.6, "tern", 655, 684),
     Shot(29.6, "ignition", 1106, 1194, (1034, 542, 1.25), (968, 542, 1.18)),
     Shot(32.2, "crossing", 1042, 1079, (965, 520, 1.51), (982, 535, 1.64)),
     Shot(32.5, "ignition", 135, 148, (954, 586, 1.48), (964, 595, 1.65)),
     # Push into the stationary stencil after the interaction prompt clears.
     Shot(32.8, "hatch", 20, 21, (936, 542, 1.53), (814, 507, 2.53)),
 ]
+
+# Alternate industrial montage. Both edits use the corrected Tern tracking
+# camera. Only these two windows change. Score, radio and timestamps match.
+RECUT = sorted([s for s in CUT if s.take != "tern"] + [
+    Shot(16., "tern", 535, 558),
+    Shot(16.8, "rail", 319, 332, (967, 529, 1.11), (963, 517, 1.22)),
+    Shot(17.2, "crane", 1, 62, (937, 542, 1.44), (1014, 554, 1.56)),
+    Shot(18.4, "glass", 2170, 2193),
+    Shot(28.6, "ice", 280, 309, (967, 555, 1.10), FULL),
+], key=lambda shot: shot.frame)
 
 
 def reframe(image, pose):
@@ -136,7 +149,14 @@ def shot_frame(folder, shot, step, duration, labels):
         time.sleep(.8)
     if image is None or image.shape != (H, W, 3):
         raise ValueError(f"Missing or invalid frame: {path}")
-    phase = t ** 2 if shot.at == 32.8 else t * (.6 + .4 * (2 - t))
+    if shot.take == "tern":
+        if duration != shot.last - shot.first + 1:
+            raise ValueError("Tern tracking shots must retain 30 fps playback")
+        phase = ease(t)
+    elif shot.at == 32.8:
+        phase = t ** 2
+    else:
+        phase = t * (.6 + .4 * (2 - t))
     pose = tuple(a + phase * (b - a) for a, b in zip(shot.start, shot.finish))
     image = cv2.LUT(reframe(image, pose), LIFT)
     if shot.number:
@@ -294,19 +314,20 @@ def mix_audio(destination):
     mix.astype("<f4", copy=False).tofile(destination)
 
 
-def sequence(folder, start, end):
+def sequence(folder, start, end, cut=CUT, tern_frames=None):
     labels = slates()
-    for shot, after in zip(CUT, [s.frame for s in CUT[1:]] + [TITLE]):
+    for shot, after in zip(cut, [s.frame for s in cut[1:]] + [TITLE]):
         duration = after - shot.frame
         if duration < 1:
             raise ValueError(f"Invalid timing at {shot.at}")
+        source = tern_frames if shot.take == "tern" and tern_frames else folder
         for step in range(max(0, start - shot.frame), min(end, after) - shot.frame):
-            yield shot_frame(folder, shot, step, duration, labels)
+            yield shot_frame(source, shot, step, duration, labels)
     if end == TOTAL:
         yield from end_card()
 
 
-def encode_section(folder, work, start, end):
+def encode_section(folder, work, start, end, cut=CUT, tern_frames=None):
     command = [
         "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-filter_threads", "1",
         "-f", "rawvideo", "-video_size", f"{W}x{H}", "-pix_fmt", "bgr24",
@@ -318,7 +339,7 @@ def encode_section(folder, work, start, end):
         "-y", "section.mp4",
     ]
     with subprocess.Popen(command, cwd=work, stdin=subprocess.PIPE) as encoder:
-        for n, frame in enumerate(sequence(folder, start, end), start + 1):
+        for n, frame in enumerate(sequence(folder, start, end, cut, tern_frames), start + 1):
             encoder.stdin.write(memoryview(frame))
         encoder.stdin.close()
         if encoder.wait() or n != end:
@@ -327,13 +348,14 @@ def encode_section(folder, work, start, end):
     print(f"Encoded {end} of {TOTAL} frames", flush=True)
 
 
-def encode(folder, work):
+def encode(folder, work, recut=False, tern_frames=None):
     # Checkpoint on hard cuts. Only join finished sections, and encode audio
     # once over the complete timeline so there are no seams in the score.
     boundaries = [0, 120, 240, 384, 480, 600, 732, 834, 966, TOTAL]
+    cut = RECUT if recut else CUT
     for start, end in zip(boundaries, boundaries[1:]):
         if not (work / f"{start}.mp4").is_file():
-            encode_section(folder, work, start, end)
+            encode_section(folder, work, start, end, cut, tern_frames)
     (work / "sections.txt").write_text("".join(
         f"file '{start}.mp4'\n" for start in boundaries[:-1]
     ), encoding="utf-8")
@@ -343,7 +365,7 @@ def encode(folder, work):
         "-f", "concat", "-i", "sections.txt",
         "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "mix.raw",
         "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
-        "-movflags", "+faststart", "-metadata", "title=Lunar Frontier | Ignition",
+        "-movflags", "+faststart", "-metadata", "title=Lunar Frontier | Ignition" + (" Recut" if recut else ""),
         "-metadata:s:a:0", "language=eng", "-y", "ignition.mp4",
     ], cwd=work, check=True)
 
@@ -372,12 +394,17 @@ Noor: See you on Mars.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("frames", type=Path, help="Showcase PNG capture directory")
-    parser.add_argument("--out", type=Path, default=ROOT / "dist/Lunar-Frontier-Ignition.mp4")
+    parser.add_argument("--recut", action="store_true", help="Use the alternate industrial montage")
+    parser.add_argument("--tern-frames", type=Path, help="Separate directory of corrected Tern PNGs")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.out is None:
+        name = "Lunar-Frontier-Ignition-Recut.mp4" if args.recut else "Lunar-Frontier-Ignition.mp4"
+        args.out = ROOT / "dist" / name
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ignition-") as tmp:
         work = Path(tmp)
-        encode(args.frames.resolve(), work)
+        encode(args.frames.resolve(), work, args.recut, args.tern_frames)
         shutil.move(work / "ignition.mp4", args.out)
     captions(args.out.with_suffix(".en.srt"))
     print(f"{args.out} ({TOTAL / FPS:.2f}s)")
