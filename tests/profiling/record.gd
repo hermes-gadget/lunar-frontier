@@ -1,0 +1,51 @@
+extends SceneTree
+## A cheap guard for the workload and reported metrics. Run the real
+## packaged route separately to exercise presentation, device and file I/O.
+const Record:=preload("res://scripts/profiling/flight_recorder.gd")
+const Scenario:=preload("res://scripts/profiling/scenarios.gd")
+const Archive:=preload("res://scripts/storage/archive.gd")
+const Line:=preload("res://scripts/sim/production.gd")
+var errors:=0
+var checks:=0
+
+
+func check(ok:bool,task:String) -> void:
+	checks+=1
+	if not ok:
+		errors+=1
+		push_error(task)
+
+
+func _initialize() -> void:
+	var values:=PackedFloat64Array()
+	check(Record.distribution(values).is_empty(),"No GPU samples is not a zero duration")
+	values.append(12.25)
+	var one:=Record.distribution(values)
+	check(one.mean==one.p50 and one.p99==one.worst,"Single sample")
+	values.clear()
+	for i in 200:values.append(200-i)
+	var metric:=Record.distribution(values)
+	check(metric.mean==100.5 and metric.samples==200,"Mean of unsorted intervals")
+	check(metric.p50==100. and metric.p95==190. and metric.p99==198.,"Nearest rank")
+	check(metric.worst==200. and metric.slowest_one_percent_mean==199.5,"Mean of worst 1%")
+	check(values[0]==200.,"CSV sample order stays intact")
+	var original:Dictionary=Scenario.FIXTURE.get_meta("state")
+	check(Archive._valid(original),"Campaign fixture integrity")
+	for id:String in Scenario.CASES:
+		var trial:=Scenario.new()
+		var state:=trial.state(id,false)
+		check(not state.is_empty() and Archive._valid(state),"Valid staging in "+id)
+		if state.is_empty():continue
+		check(state.yard.units.size()==45 and state.yard.phase==5,"Expected installations")
+		check(state.yard.leads.size()==42 and state.yard.lines.size()==11,"Expected networks")
+		check(state.orders.crew==3 and state.yard.fleet.size()==1,"Crew and freight")
+		if id=="crossing":check(Line.mass(state.yard.truck)==state.pilot.load,"Real rover payload")
+		if id=="construction":
+			check(not state.unlimited and state.yard.frames>=2*Scenario.BUILDINGS,"Use real materials")
+			check(state.yard.frames+state.yard.units[22].stock.frame==26,"Frames come from the actual depot")
+		if id=="ignition":
+			check(state.yard.units[100].conditioning and not state.orders.underway,"Launch ready")
+		state.yard.units.clear()
+		check(original.yard.units.size()==45 and original.yard.units[22].stock.frame==9,"Independent fixtures")
+	print("Performance report and test colony. Checks ",checks,"  Errors ",errors)
+	quit(int(errors>0))

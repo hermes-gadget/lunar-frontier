@@ -5,7 +5,7 @@
 | D01 | Xvfb OpenGL backend could not change VSync | Surface the effective mode and test on physical hardware |
 | V01 | Native Windows execution unavailable here | Test the Windows export on Windows |
 | V02 | No physical game controller attached | Synthetic settings and archive navigation checked. Repeat on a physical gamepad |
-| V03 | Local Vulkan is software rendered | Benchmark on target hardware |
+| V03 | Local Vulkan is software rendered | Run the [native benchmarks](BENCHMARK.md) on Fedora RTX 4060 Ti and on Windows |
 | A01 | Near-ground banding and ridge grid corrected. Steep crater walls show stretched detail | Inspect steep walls from the cockpit |
 | A02 | Revised Kestrel number and pressure glass passed the original glare angle, a ±12° sweep and cockpit replay | Recheck in motion under hardware TAA |
 | A03 | Main Kestrel service and boarding marks are legible on Low. Secondary barcodes still break up at distance | Preserve redundant visor prompts |
@@ -267,3 +267,10 @@
 
 * **Fixed.** Both the engineer and the warehouse could be within reach of a player, while the warehouse lay outside Hearth's transfer radius. The preview draws the receiver's actual radius at the projected height. The terminal points out a loaded depot beyond the circle. Exactly 12 m now qualifies on both sides of the handoff.
 * **Fixed.** The shortcut to load outstanding goods previously required Kestrel. The field pack can now collect a partial load. A boundary test caught the preview subtracting previously held frames after applying the stock limit. It subtracts those frames before the limit now.
+
+
+### Profiling a live colony
+
+* **Fixed.** The original mast sequence stopped after the eighth S01. Its 17 portable frames could only pay for eight builds. The 12-array scenario now takes seven of the nine cassettes on the workshop rack when it stages the operator. Ordinary construction consumes all 24.
+* **Fixed.** Clearing the tank-conditioning switch during setup also has to clear the timer. The colony validator now checks both the reference and the adjusted state. A crossing longer than 250 m and a chase camera transition are required for the full driving workload.
+* An abbreviated run validates startup, transitions, basic construction and report writing. It deliberately ends before the driving turn, factory delivery and launch. A complete software run also remains a functional check.

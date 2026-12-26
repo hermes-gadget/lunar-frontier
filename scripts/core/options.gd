@@ -176,12 +176,13 @@ func _fit_window(index:int,screen:int,startup:=false) -> int:
 	return best
 
 
-func load_player() -> void:
+func load_player(clean_session:=false) -> void:
 	renderer = RenderingServer.get_current_rendering_method()
 	native = renderer == "forward_plus"
 	_has_screen = DisplayServer.get_name()!="headless"
 	monitor_count = maxi(1,DisplayServer.get_screen_count()) if _has_screen else 1
 	defaults()
+	if clean_session:return
 	var args := OS.get_cmdline_user_args()
 	preview = "--preview" in args
 	safe = "--safe-video" in args

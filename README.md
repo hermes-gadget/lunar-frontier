@@ -17,6 +17,8 @@ The wrapper keeps development data under `~/.cache/lunar-frontier`. Set `LF_CACH
 
 `tools/templates.sh` verifies the official Godot export template archive using the published SHA-512 digest and installs only the Linux and Windows x86-64 templates into the private tool cache. Run `tools/package.py` from a clean checkout to import and package both platforms. Binaries stay in `dist/` outside source control. See [build, launch and verification instructions](docs/PACKAGING.md).
 
+Run the [hardware comparison](docs/BENCHMARK.md) from an extracted package. The built-in route exercises five sections of a flight-ready campaign. An optional Python runner pairs Low through Ultra frame times with host measurements.
+
 The `art/` tree contains editable originals and generation tools. The engine consumes exports in `assets/`. Keep source masters separate from runtime imports. See each asset family's instructions for reproduction.
 
 ## Current playable checkpoint

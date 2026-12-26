@@ -1,0 +1,68 @@
+# Flight readiness benchmark
+
+Start with the Fedora RTX 4060 Ti. Record the CPU, RAM, VRAM variant, OS, graphics driver, display mode and refresh rate. Repeat separately on Windows x86-64. Keep the power plan, display, application version and driver unchanged within each comparison. Use the native launcher on the machine being measured. Leave the game in the foreground and close unrelated graphics workloads.
+
+## Run from an extracted package
+
+The built-in route needs no additional software. It reloads a private reference colony for every scenario. Existing settings, save slots and player inputs are excluded. The run exits automatically. Escape stops it early. A partial report remains marked incomplete.
+
+Linux example for one High run
+
+```sh
+./LunarFrontier.x86_64 --windowed --resolution 1920x1080 -- --benchmark=high
+```
+
+Windows PowerShell example
+
+```powershell
+.\LunarFrontier.exe --windowed --resolution 1920x1080 -- --benchmark=high
+```
+
+Use `low`, `medium`, `high` or `ultra` after the equals sign. Add `--benchmark-smoke` after the separator for a short load and output check. Add `--benchmark-captures` to save the final frame of each section. Add `--benchmark-only=crossing` to repeat a single section. In source builds substitute `tools/lf` for the Linux executable. For a release comparison use the packaged binary.
+
+### Compare automatically
+
+The included `run_benchmark.py` requires Python 3.10 or later and uses the standard library. The first command on each system is a short check. The second measures all four presets. At normal game speed allow about three minutes per preset plus load time.
+
+```sh
+python3 run_benchmark.py --quality low --smoke --captures
+python3 run_benchmark.py --resolution 1920x1080
+```
+
+```powershell
+py -3 run_benchmark.py --quality low --smoke --captures
+py -3 run_benchmark.py --resolution 1920x1080
+```
+
+Use a window that fits the desktop. The 1920 × 1080 starting point is a proposed comparison size. Record the actual reported output size and repeat at the screen's native size with `--fullscreen`. Use `--quality high --scene factory` to isolate a case. On multiple-GPU systems select the NVIDIA device to **measure** with `--gpu 0` or `--gpu 1`. This does not control where the game renders. Verify the reported adapter. Use `--gpu -1` to skip device telemetry. Only use `--silent` for functional tests on a machine without audio. Keep normal sound enabled for target measurements.
+
+The runner writes `comparison.csv`, `reports.json`, host samples and logs in the comparison folder printed at launch. Each game report is in a sibling folder with its preset, UTC start time and process ID. Find the benchmarks directory at
+
+* Linux — `~/.local/share/godot/app_userdata/Lunar Frontier/benchmarks/` unless XDG_DATA_HOME is set
+* Windows — `%APPDATA%\Godot\app_userdata\Lunar Frontier\benchmarks\`
+
+## What runs
+
+Each scenario starts from a copy of the same fifth-order colony. It has 45 installations, 42 leads, 11 conveyor links, three residents, a long-distance Tern and a conditioned flight apron. Scenario staging adjusts the clock, cargo and position. The launch uses the original ready state. The sequence exercises the game systems with scripted inputs. Each measured section follows four seconds of warmup. Scene loading, end captures and file writes are excluded from the samples.
+
+| Key | Seconds | Workload |
+|---|---:|---|
+| habitat | 16 | Turn through occupied C02 during shadow. Look for lamp leaks, reflection changes, crew motion and clipping. |
+| factory | 21 | Survey the workshop row under a moving Sun. A new job routes frame, water and glass inputs. Check transfers, cable shadows and production starts. |
+| construction | 24 | Project and build twelve arrays from R01. Use 17 portable frames and seven from D01. Check foundation updates, electrical connections and deployment. |
+| crossing | 54 | Drive a 1,050 kg load along the Cold Cut approach. Vehicle forces, collisions, surface patches and marks stay live. Change from cockpit to chase halfway through. |
+| ignition | 30 | Start from G01. Follow the cargo hoist, ignition, exhaust and ascent with the settlement running. |
+
+## Read the numbers
+
+1. Check `complete`, `validation_only`, renderer, actual VSync and size first. A short run, forced stepping, headless operation or software Vulkan cannot qualify the hardware. The benchmark requests uncapped output with VSync off. Repeat a run interrupted by desktop activity or a display change.
+2. `results.json` gives wall-clock intervals between frame starts, with per-frame rows in the scene CSVs. Average FPS equals 1,000 divided by mean frame time in milliseconds. Percentiles use nearest rank. The 1% low uses the mean of the slowest 1% of frames rounded up to a whole sample and is omitted below 100 frames. Check the raw time series around each hitch.
+3. [Godot viewport timings](https://docs.godotengine.org/en/stable/classes/class_renderingserver.html#class-renderingserver-method-viewport-get-measured-render-time-cpu) cover rendering on the main viewport. CPU rendering excludes scripts, physics and independent viewport work. GPU values can arrive late. Overlap makes adding the CPU and GPU columns misleading. Blank timers mean unavailable samples. Godot video allocations are engine estimates. Release builds may not track the engine heap.
+4. The runner samples the game process at about 500 ms. Process cores measure CPU seconds per wall second. The machine percentage divides by the logical processor count. Resident memory comes from [Linux procfs](https://www.kernel.org/doc/html/latest/filesystems/proc.html) or the [Windows working set](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters). Windows CPU time uses [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes). These samples include any software rendering performed by the process.
+5. If installed, [nvidia-smi](https://docs.nvidia.com/deploy/nvidia-smi/index.html) samples GPU utilization and memory for the selected **whole device**. Other apps affect both. The runner leaves unavailable counters blank. A half-second poll can miss a short spike. Check the sample counts and use platform profiling tools to investigate spikes.
+
+## Acceptance session
+
+Keep one cold run with the first shader work. Repeat each quality at least twice after warmup, compare the same scene keys and note the run-to-run range. Look at median, 95th and 99th percentiles, the slowest frame, resident memory trend and available VRAM headroom. Compare the external time series against the raw frames. Do a separate visual pass with captures. Inspect moving edges, rocks crossing tile boundaries, glass, highlights and temporal trails. Low uses a 75% internal scale and Medium 90%. High and Ultra render at 100%. Check individual settings if a large difference needs explanation.
+
+Manually verify the title, first EVA, first deployment, field desk, resolution trial, controller, audio and save continuation on each OS. Drive a full supply leg and play a normal shift on a large colony. Record any divergence in GPU device, power state, game revision, driver or input method alongside the data. Set performance targets after inspecting the target PC and display. The development renderer supplies visual and functional checks only.

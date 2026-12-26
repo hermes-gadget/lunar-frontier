@@ -40,6 +40,7 @@ var _counter := Label.new()
 var _confirm_quick := 0.
 var _focus_guard := 0
 var _landing_notified := false
+var benchmark:Node
 
 
 func _ready() -> void:
@@ -47,7 +48,24 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	Input.joy_connection_changed.connect(controls.pad_connection)
 	add_child(audio)
-	options.load_player()
+	var requested:=""
+	for arg:String in OS.get_cmdline_user_args():
+		if arg.begins_with("--benchmark="):requested=arg.trim_prefix("--benchmark=").to_lower()
+	if not requested.is_empty():
+		var level:=Options.TIERS.find(requested.capitalize())
+		if level<0:
+			printerr("Choose --benchmark=low, medium, high or ultra.")
+			get_tree().quit(2)
+			return
+		benchmark=load("res://scripts/profiling/traverse.gd").new()
+		options.load_player(true)
+		options.set_preset(level)
+		options.data.v_sync=0
+		options.data.cap=0
+		options.data.autosave=0
+		options.data.rumble=0
+		options.data.tips=false
+	else:options.load_player()
 	options.apply_input(controls)
 	options.apply_mix(audio)
 	options.display(get_window())
@@ -68,7 +86,13 @@ func _ready() -> void:
 	_counter.add_theme_color_override("font_outline_color",Color.BLACK)
 	_counter.position = Vector2(14.,6.)
 	_preferences()
-	_title()
+	if benchmark:
+		# Do not consult the player's colony list or accept gameplay input.
+		for action:StringName in InputMap.get_actions():
+			if str(action).begins_with("lf_"):InputMap.action_erase_events(action)
+		add_child(benchmark)
+		benchmark.begin.call_deferred()
+	else:_title()
 
 
 func _preferences() -> void:
@@ -183,6 +207,9 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 		_load_thread=null
 	if not _terrain_loaded or not _game_script or not _game_script.can_instantiate():
 		loading=false
+		if benchmark:
+			benchmark.fail("Could not start the benchmark colony")
+			return
 		_title()
 		menu.tip("Unable to read the mission archive. Check the installation.",12.)
 		return
@@ -210,7 +237,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 
 
 func _save(slot: String, quiet := false) -> bool:
-	if not is_instance_valid(world) or loading: return false
+	if benchmark or not is_instance_valid(world) or loading: return false
 	var state: Dictionary = world.snapshot()
 	if not archive.save(slot,state,world.sector(),world.visor.order):
 		if not menu.visible: world.report("Save failed",archive.error)
@@ -224,6 +251,7 @@ func _save(slot: String, quiet := false) -> bool:
 
 
 func _milestone_event(id: String) -> void:
+	if benchmark:return
 	if id in ["range_clear","departure"] and options.data.autosave>0:
 		_save(archive.autoslot(),true)
 		return
@@ -236,7 +264,7 @@ func _process(dt: float) -> void:
 		_counter.text = "%d fps  ·  %.1f ms  ·  %.1f MiB VRAM" % [
 			Engine.get_frames_per_second(),Performance.get_monitor(Performance.TIME_PROCESS)*1000.,
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.]
-	if not world or loading or get_tree().paused: return
+	if benchmark or not world or loading or get_tree().paused: return
 	_confirm_quick=maxf(0.,_confirm_quick-dt)
 	if world.flight:return
 	_since_save += dt
@@ -275,6 +303,9 @@ func _screen(which: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if benchmark:
+		if event is InputEventKey and event.keycode==KEY_ESCAPE and event.pressed:benchmark.cancel()
+		return
 	if shutting_down or loading: return
 	controls.observe(event,world!=null and not get_tree().paused and world.free_look)
 	if settings.visible:
@@ -304,8 +335,9 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if not is_inside_tree(): return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
-		shutdown()
-	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT and not loading and not shutting_down:
+		if benchmark:benchmark.cancel()
+		else:shutdown()
+	elif not benchmark and what==NOTIFICATION_APPLICATION_FOCUS_OUT and not loading and not shutting_down:
 		_pause()
 
 

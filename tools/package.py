@@ -119,7 +119,8 @@ def export(platform, target, logs):
 def manuals(folder, platform, revision):
     guides = folder / "Guide"
     guides.mkdir()
-    for name in ("FIELD_GUIDE", "DRIVING", "RECIPES", "ROUTES"):
+    shutil.copyfile(ROOT / "tools/run_benchmark.py", folder / "run_benchmark.py")
+    for name in ("FIELD_GUIDE", "DRIVING", "RECIPES", "ROUTES", "BENCHMARK"):
         src = ROOT / f"docs/{name}.md"
         text = src.read_text(encoding="utf-8")
         # Unlink developer and capture references in this offline copy.
@@ -145,7 +146,9 @@ WASD moves, Shift sprints, Space jumps. Press B for the field kit. Q opens
 the tool wheel, Tab opens the field desk and M opens the survey map.
 Escape pauses, including inside a menu after closing it. F5 creates a quick save.
 See Guide/FIELD_GUIDE.md for controller inputs, power systems and production.
-The other guides cover driving, freight and the recipe book.
+The other guides cover driving, freight, the recipe book and benchmarking.
+For optional hardware tests see Guide/BENCHMARK.md. Normal play and the built-in
+benchmark require only the game. The external runner needs Python 3.10 or later.
 
 Choose Settings at the title or while paused. If a display setting prevents
 you from reaching it, close the game and start it from a terminal with

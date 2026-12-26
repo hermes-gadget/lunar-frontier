@@ -26,6 +26,8 @@ Verify downloaded or copied files before running. In the directory containing th
 
 The native game uses the platform's Godot application data directory. On Linux that defaults to `~/.local/share/godot/app_userdata/Lunar Frontier/`. On Windows open `%APPDATA%\Godot\app_userdata\Lunar Frontier`. Close the game before backing up the colonies folder. To recover a display setting, add `-- --safe-video` after the executable name. Use [Controls](FIELD_GUIDE.md#controls) to get started.
 
+Both packages include the [benchmark instructions](BENCHMARK.md) and an optional Python runner. To check the scenario and reporting code in a source checkout, run `tools/check.sh profiling/record` and `python3 -B tests/profiling/host_test.py`. These are functional tests. Use release binaries for actual hardware measurements.
+
 ## Verify a native Linux package
 
 Install Xvfb, xauth, xwininfo, xprop, libX11, libXtst and ImageMagick for the optional native probe. Use a system with Vulkan support. Run this from the repository.
