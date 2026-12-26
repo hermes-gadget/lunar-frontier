@@ -49,14 +49,10 @@ The [capture script](../tests/visual/showcase.gd) runs the actual game. At a fix
 * The long cut and first trailer play selected passages in real time. Ignition also uses speed changes, animated crops, countdown numerals and a title based on the game's patch. The quick cuts compress hours of progress.
 * The soundtrack is mixed separately for the edit. The game supplies its own mechanical effects, original score and the voices of Sam, Inez and Noor. The separate Ignition music and effect stems are in [art/marketing](../art/marketing). Ignition writes an optional English `.en.srt` file next to the MP4. Keep them together to see Noor’s lines. The other two MP4s include a selectable English text track. Caption display depends on player settings.
 
-All outputs use 30 fps H.264 in an MP4 container with stereo AAC audio at 48 kHz. For a decode and stream check, run
+All outputs use 30 fps H.264 in an MP4 container with stereo AAC audio at 48 kHz. The following check examines vehicle motion and verifies each frame’s presentation time, the duration of both tracks and a complete decode of picture and sound. It compares the English cues and their timing against the edit. Omit any film you did not render. Keep the matching `.en.srt` file beside each Ignition edit.
 
 ```sh
-for video in dist/Lunar-Frontier*.mp4; do
-    ffprobe -v error -show_entries stream=codec_name,duration,width,height,r_frame_rate,nb_frames -of compact "$video"
-    ffmpeg -v error -xerror -i "$video" -map 0:v -map 0:a -f null -
-done
-python3 tools/check_tern_motion.py --frames "$frames" \
+python3 tools/check_tern_motion.py --decode --frames "$frames" \
     --ignition dist/Lunar-Frontier-Ignition.mp4 \
     --recut dist/Lunar-Frontier-Ignition-Recut.mp4 \
     --trailer dist/Lunar-Frontier-Trailer.mp4 \

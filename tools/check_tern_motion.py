@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Check the camera against the moving Tern body in raw frames and edited films."""
 import argparse
+import json
 from pathlib import Path
+import subprocess
+import tempfile
 
 import cv2
 import numpy as np
@@ -69,10 +72,50 @@ def inspect(path, first, end):
     return len(jumps) == 0
 
 
+def verify_movie(path, frames, writer, embedded):
+    """Check the whole timeline, including the parts outside the camera test."""
+    def probe(*args):
+        return subprocess.check_output(["ffprobe", "-v", "error", *args, str(path)], text=True)
+
+    info = json.loads(probe("-show_entries",
+                            "stream=codec_name,width,height,avg_frame_rate,nb_frames,pix_fmt,"
+                            "channels,sample_rate,duration:stream_tags=language", "-of", "json"))
+    video, audio, *other = info["streams"]
+    if (video["codec_name"], video["width"], video["height"], video["avg_frame_rate"],
+            int(video["nb_frames"]), video["pix_fmt"]) != ("h264", 1920, 1080, "30/1", frames, "yuv420p"):
+        raise ValueError(f"Unexpected video format or length in {path}")
+    if (audio["codec_name"], audio["channels"], audio["sample_rate"]) != ("aac", 2, "48000"):
+        raise ValueError(f"Expected stereo AAC at 48 kHz in {path}")
+    if any(abs(float(s["duration"]) - frames / 30) >= 1 / 30 for s in (video, audio)):
+        raise ValueError(f"Picture or soundtrack duration differs from the edit in {path}")
+    # B-frames can be stored out of presentation order.
+    times = probe("-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0")
+    pts = sorted(float(t.split(",")[0]) for t in times.splitlines() if t)
+    if len(pts) != frames or any(abs(t-i/30) > 1e-5 for i, t in enumerate(pts)):
+        raise ValueError(f"Missing, duplicated or irregular presentation time in {path}")
+
+    ffmpeg = ["ffmpeg", "-v", "error", "-nostdin", "-xerror", "-threads", "2", "-i", str(path)]
+    subprocess.run(ffmpeg + ["-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"], check=True)
+    if embedded:
+        if len(other) != 1 or other[0]["codec_name"] != "mov_text" or other[0]["tags"]["language"] != "eng":
+            raise ValueError(f"Missing English caption track in {path}")
+        actual = subprocess.check_output(ffmpeg + ["-map", "0:s:0", "-f", "srt", "-"], text=True)
+    else:
+        actual = path.with_suffix(".en.srt").read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as folder:
+        expected = Path(folder) / "radio.srt"
+        writer(expected)
+        if actual.strip() != expected.read_text(encoding="utf-8").strip():
+            raise ValueError(f"Radio caption text or timing differs from the edit in {path}")
+    print(f"{path.name} decoded all {frames} frames, stereo mix and {actual.count('-->')} radio cues", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("frames", "ignition", "recut", "trailer", "showcase"):
         parser.add_argument("--" + key, type=Path)
+    parser.add_argument("--decode", action="store_true",
+                        help="Also verify every video timestamp, decode picture and audio, and match radio captions")
     args = parser.parse_args()
     tests = []
     if args.frames:
@@ -96,6 +139,17 @@ def main():
     if not tests:
         parser.error("Select the frames directory or an edited film")
     results = [inspect(*test) for test in tests]
+    if args.decode:
+        if not any((args.ignition, args.recut, args.trailer, args.showcase)):
+            parser.error("--decode requires an edited film")
+        for path, count, writer, embedded in (
+            (args.ignition, teaser.TOTAL, teaser.captions, False),
+            (args.recut, teaser.TOTAL, teaser.captions, False),
+            (args.trailer, trailer.TOTAL, trailer.captions, True),
+            (args.showcase, showcase.FRAMES, showcase.captions, True),
+        ):
+            if path:
+                verify_movie(path, count, writer, embedded)
     raise SystemExit(0 if all(results) else 1)
 
 
