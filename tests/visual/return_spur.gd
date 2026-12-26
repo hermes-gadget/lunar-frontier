@@ -52,6 +52,10 @@ func leave_freight(item:String) -> void:
 		await tick(127)
 		check(y.units[shop].level==3,"Expand storage to 216 for arriving ore")
 	if not await on_row("put:"+item):return
+	if "--double" in OS.get_cmdline_user_args():
+		tap(KEY_ENTER)
+		await tick(4)
+		check(y.truck.is_empty(),"Repeated deposit must not collect an unrelated pallet")
 	await tick(35)
 	print("Deposit ",game.terminal.message,"  ",y.truck,"  ",y.jobs[shop].raw)
 	capture("receive_"+item)

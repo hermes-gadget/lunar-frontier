@@ -30,6 +30,30 @@ func setup(world: Node) -> void:
 	yard.power_gap.connect(_power_gap)
 	yard.produced.connect(_produced)
 	yard.work_ready.connect(_ready)
+	yard.inspection.connect(_inspection)
+
+
+func _inspection(notice:Dictionary) -> void:
+	if notice.status in ["cleared","test"]:
+		var rule:Dictionary=Yard.Condition.CASES[notice.kind]
+		game.channel.pending.erase(rule.voice)
+		if notice.status=="test":return
+	var urgent:bool=notice.status in ["warning","hold"]
+	var header:String=notice.title
+	if notice.voice!="" and game.can_reach(notice.id):
+		var crew_id:=1 if notice.voice.begins_with("sam_") else 0
+		if game.crew.team.size()>crew_id:
+			var member=game.crew.team[crew_id]
+			if not member.entering and game.can_reach(member.hub):
+				game.channel.offer(notice.voice)
+	if urgent and remaining>0.:
+		stop(header+". Open the field desk for service.")
+		return
+	elif game.panel:
+		if urgent:game.panel.tip(header+". Check the field desk.",5.)
+	elif urgent or game.can_reach(notice.id):
+		game.report(header,notice.detail)
+	if urgent:game.audio.one("select","Interface")
 
 
 func _ready(id:int,product:String) -> void:

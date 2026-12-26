@@ -11,6 +11,7 @@ const HEADER := 48
 const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Book := preload("res://scripts/sim/process_book.gd")
+const Condition:=preload("res://scripts/sim/condition.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
 const Pantry:=preload("res://scripts/sim/provisions.gd")
@@ -136,7 +137,7 @@ static func _yard(data: Variant) -> bool:
 					if not car is Dictionary or not Catalog.CARGO.has(car.get("item")): return false
 					if not car.get("s") is float or not is_finite(car.s): return false
 			elif category=="leads" and not record.has_all(["closed","mode"]): return false
-	return Work.valid(data) and Fleet.valid(data)
+	return Condition.valid(data.get("condition",{}),data.units) and Work.valid(data) and Fleet.valid(data)
 
 
 static func _valid(state: Dictionary) -> bool:

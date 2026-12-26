@@ -114,6 +114,14 @@ func populate() -> void:
 func _order() -> void:
 	action_word="Process index"
 	var open_world:bool=yard.sandbox or orders.postflight
+	var target:int=yard.condition.target
+	if target and yard.units.has(target):
+		var notice:=yard.condition.read(yard.units[target])
+		if game.can_reach(target):
+			entry("view:"+str(target),notice.title,"Check   ·   %d s"%notice.seconds,WARN,notice.detail)
+		else:
+			entry("locate:"+str(target),notice.title,"Mark on map",WARN,
+				"Relay contact lost. Mark the site for a service visit or let the station recover automatically.")
 	_goals=orders.requirements() if not open_world else []
 	_guidance=orders.guidance(game.actor.position,game.chart.waypoint) if game.arrival.deployed() else game.arrival.guidance()
 	if not game.arrival.deployed():
@@ -171,11 +179,15 @@ func _sites() -> void:
 		if filter==1 and not power: continue
 		if filter==2 and Line.recipe(u).is_empty(): continue
 		if filter==3 and k not in Yard.HABITABLE: continue
-		if filter==4 and k not in ["dispatch","depot","junction"]: continue
+		if filter==4 and k not in ["dispatch","depot","junction","overpass"]: continue
 		if filter==5 and u.powered: continue
 		var link:bool=game.can_reach(u.id)
 		var text:String=Line.STATUS.get(u.duty,u.duty) if link else "No signal"
 		var style:=OKAY if u.powered else WARN
+		if link and yard.condition.target==u.id:
+			var notice:=yard.condition.read(u)
+			text="Service   ·   %d s"%notice.seconds
+			style=WARN
 		entry("view:"+str(u.id),game.fabricator.tag(u.id)+"     "+Catalog.noun(k),text,style if link else SUB)
 
 
@@ -291,6 +303,12 @@ func activate(key:String) -> void:
 				yard.unlimited=not yard.unlimited
 				game.unlimited=yard.unlimited
 				effect("select")
+		"locate":
+			if not yard.units.has(id):
+				say("The machine has been dismantled.")
+				return
+			game.chart.set_marker(game.fabricator.tag(id),yard.units[id].position,id)
+			game.close_panel()
 		"view","power":
 			if not game.can_reach(id): say("No signal. Approach the site or link both grids to survey relays.")
 			else: game.terminal.open(id,2 if op=="power" else 0)

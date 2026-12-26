@@ -195,3 +195,14 @@ To inspect or command equipment across the valley, stand in range of a powered s
 Unlock **S13 Sled crossing** on The Long Road. Bring five frames, a rail pack, a reduction drive and a truss bundle. Set the centre over the road and align the 48 m rack with the conveyor row. The lane between the inner legs is 11.6 m wide and 4.8 m high. Avoid loading aprons and bends. Leave room to connect S12 at each end.
 
 Feed the blue intake and lead the orange outlet to a receiver. The cabinet at the foot of the blue ramp has the power socket and controls. The empty rack draws 60 W. Allow 400 W for movement. You can switch it off safely while loaded. The holding brake releases when the cabinet has power again. Check the next pallet on the console if the exit stops. Its product must match the exit filter, even if a different product is waiting behind it.
+
+
+### Field service
+
+A long run can pack a cutter screen or frost a purifier inlet. If a furnace loses power under load, open **Power** and check its circuit before resetting the contactor. Turning a machine off deliberately does not count as a failure.
+
+Warnings return the shift clock to normal speed. Open the **Order** page of the field desk. Select the amber equipment row to inspect the workshop tool, even if another station controls its work order. Out of range, the same row marks the machine on the map.
+
+* On foot beside the machine, use **Reverse cutter**, **Purge inlet** or **Reset contactor**. The tool keeps its current batch.
+* With a working relay, select **Run service cycle**. The tool stops for up to 15 seconds. An engineer on site can finish this check early.
+* An unattended protective stop recovers within 75 seconds. A machine that needs power will still wait for it. Every fix is applied to the same type of tool across the settlement. Each incident resolves once per campaign. Sandbox skips these checks.

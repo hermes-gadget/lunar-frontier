@@ -306,7 +306,9 @@ func _notification(what: int) -> void:
 func shutdown(status := 0) -> void:
 	if shutting_down: return
 	shutting_down = true
-	if world: world.process_mode = Node.PROCESS_MODE_DISABLED
+	if world:
+		world.process_mode=Node.PROCESS_MODE_DISABLED
+		world.channel.clear_channel()
 	if _load_thread and _load_thread.is_started():
 		_load_thread.wait_to_finish()
 		_load_thread=null

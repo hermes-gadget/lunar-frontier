@@ -94,7 +94,7 @@ Original Blender sources and measured clearances are in [the freight kit](../art
 
 ### Engineering channel
 
-[Seventeen original crew calls](../art/audio/radio/README.md) recorded with Sound's synthetic voices for these fictional specialists. The edited sources are lossless 48 kHz mono. In-game files use 48 kHz mono Vorbis with looping disabled. The crew, score, effects and machinery levels can be changed independently.
+[Twenty-one original crew calls](../art/audio/radio/README.md) recorded with Sound's synthetic voices for these fictional specialists. The edited sources are lossless 48 kHz mono. In-game files use 48 kHz mono Vorbis with looping disabled. The crew, score, effects and machinery levels can be changed independently.
 
 
 ### Departure Terrace and freight clearances

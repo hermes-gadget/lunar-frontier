@@ -68,7 +68,9 @@ func run() -> void:
 	tx.clear_channel()
 	mix.stand_down()
 	tx.queue_free()
-	await process_frame
-	await process_frame
+	# Step the mixer on its real clock, including in unthrottled fixed-FPS
+	# test runs. The AudioServer may still own the final playback buffers.
+	var finish:=Time.get_ticks_msec()+125
+	while Time.get_ticks_msec()<finish:await process_frame
 	print("Watch channel. Checks ",count,"  Errors ",errors)
 	quit(int(errors>0))

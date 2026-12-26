@@ -6,6 +6,10 @@ const LINES:={
 	"inez_seals":"Oh, that's a good seal. Nice work.",
 	"inez_shadow":"Check the reserve. We're about to lose the Sun.",
 	"inez_dispatch":"There goes our first driverless truck. I just waved at it.",
+	"inez_screen":"Hear that rattle? Reverse the cutter before the screen packs solid.",
+	"inez_voltage":"The furnace lost power. Can you take something off that circuit?",
+	"inez_trunk":"We're getting power from the other side of the ridge. Nice work.",
+	"sam_frost":"The intake's icing up. Give it a purge while the line is quiet.",
 	"inez_parts":"Sam, are those roots coming out of my parts tray?",
 	"inez_keep":"Keep the tray.",
 	"sam_nursery":"Found a spot for the nursery. Right by the air return.",
@@ -137,6 +141,8 @@ func monitor(game:Node) -> void:
 	if not hub or not game.network.contact(hub,game.actor.position):return
 	var bus_status:Dictionary=yard.grid.bus_for(hub)
 	if bus_status.is_empty():return
+	if not game.crew.team[0].entering and game.orders.backup>0. and bus_status.trunk>=1000. and bus_status.firm>.04:
+		offer("inez_trunk")
 	if not played.has("inez_shadow") and not game.crew.team[0].entering and bus_status.arrays.size()>0:
 		var outlook:Array=yard.grid.forecast(bus_status,yard.time,4,30.)
 		if outlook[0].sun>1. and outlook[-1].sun<.32 and outlook[-1].power<outlook[-1].demand:

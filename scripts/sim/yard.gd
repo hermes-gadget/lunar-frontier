@@ -12,6 +12,7 @@ const Way := preload("res://scripts/sim/guideway.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
+const Condition:=preload("res://scripts/sim/condition.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
 const Fleet:=preload("res://scripts/routes/fleet.gd")
 const STEP := .25
@@ -31,6 +32,7 @@ signal sent(sender: int, receiver: int, kind: String)
 signal power_gap(bus: int)
 signal work_ready(depot:int,product:String)
 signal event(text: String, detail: String)
+signal inspection(notice:Dictionary)
 
 var field: Region
 var rocks:Node
@@ -38,6 +40,7 @@ var survey := Foundation.new()
 var grid := Power.new()
 var units := {}
 var leads := {}
+var condition:=Condition.new()
 var jobs:={}
 const Feed:=preload("res://scripts/sim/feed.gd")
 var _gates:={}
@@ -89,6 +92,7 @@ func reject(reason: String) -> int:
 
 func rebuild(grade := false) -> void:
 	revision+=1
+	condition.reconcile(units)
 	_obstacles=survey.obstacles(units,lines)
 	for u: Dictionary in units.values():
 		if u.kind=="junction": u.merge=false
@@ -674,12 +678,30 @@ func _step(dt: float) -> void:
 	for line: Dictionary in delayed: _advance_line(line,dt)
 	for task:Dictionary in jobs.values():Work.step(self,task,dt)
 	fleet.step(dt)
+	if not sandbox:
+		for notice:Dictionary in condition.advance(units,phase,dt,grid.nets):_apply_service(notice)
 	for bus: Dictionary in grid.nets.values():
 		if bus.absent>.04:
 			if not _active_gaps.has(bus.id):
 				_active_gaps[bus.id]=time
 				power_gap.emit(bus.id)
 		else: _active_gaps.erase(bus.id)
+
+
+func _apply_service(notice:Dictionary) -> void:
+	if not notice.ok:return
+	if notice.changed:
+		var station:Dictionary=units[notice.id]
+		if jobs.has(station.get("owner",0)):jobs[station.owner].dirty=true
+		_balance(0.)
+	event.emit(notice.title,notice.detail)
+	inspection.emit(notice)
+
+
+func service_station(id:int,remote:bool) -> Dictionary:
+	var receipt:=condition.service(units.get(id,{}),remote)
+	_apply_service(receipt)
+	return receipt
 
 
 func _advance_line(line: Dictionary, dt: float) -> void:
@@ -817,7 +839,7 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 
 func snapshot() -> Dictionary:
 	return {"units":units.duplicate(true),"leads":leads.duplicate(true),"lines":lines.duplicate(true),
-		"jobs":jobs.duplicate(true),"fleet":fleet.snapshot(),"cuts":rocks.cuts.keys() if rocks else [],
+		"condition":condition.snapshot(),"jobs":jobs.duplicate(true),"fleet":fleet.snapshot(),"cuts":rocks.cuts.keys() if rocks else [],
 		"printed":printed.duplicate(),"shipped":shipped.duplicate(),"pack":pack.duplicate(),"truck":truck.duplicate(),
 		"counts":count,"phase":phase,"clock":time,"remainder":_accum,"frames":frames,
 		"known":_was_built.duplicate(),"caches":caches.duplicate(true)}
@@ -829,6 +851,7 @@ func restore(state: Dictionary) -> void:
 	units=state.units.duplicate(true)
 	leads=state.leads.duplicate(true)
 	lines=state.lines.duplicate(true)
+	condition.restore(state.get("condition",{}))
 	jobs=state.get("jobs",{}).duplicate(true)
 	for task:Dictionary in jobs.values():task.dirty=true
 	pack=state.pack.duplicate()

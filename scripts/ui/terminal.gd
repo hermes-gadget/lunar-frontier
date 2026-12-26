@@ -19,6 +19,9 @@ var truck:=false
 var remote:=false
 var confirm:=""
 var _until:=0.
+var _last_choice:=""
+var _last_slot:=-1
+var _guard_until:=0.
 var pick_filter:=0
 
 
@@ -43,11 +46,18 @@ func open(id: int, at:=0) -> void:
 	truck=false
 	confirm=""
 	pick_filter=0
+	_guard_until=0.
 	heading=info.name
 	begin(TAB_STOCK if cache else at)
 
 
+func choose(i:int) -> void:
+	if i!=selected:_guard_until=0.
+	super.choose(i)
+
+
 func jump(index: int) -> void:
+	_guard_until=0.
 	if game.shift.until_pass:game.shift.stop("Returned to normal speed.")
 	if cache: return
 	confirm=""
@@ -74,6 +84,7 @@ func populate() -> void:
 
 
 func change_tab(by: int) -> void:
+	_guard_until=0.
 	if cache: return
 	pick_filter=0
 	confirm=""
@@ -88,6 +99,7 @@ func shift(by: int) -> void:
 
 
 func secondary() -> void:
+	_guard_until=0.
 	if tab==TAB_STOCK:
 		truck=not truck
 		clear_page()
@@ -124,6 +136,14 @@ func _operations() -> void:
 	var rule:=Line.recipe(unit)
 	help=info.note
 	action_word="Cargo"
+	if yard.condition.target==unit_id:
+		var notice:=yard.condition.read(unit)
+		if notice.get("can_service",false):
+			var onsite:bool=not remote and not game.pilot.driving
+			if onsite:
+				entry("maintain",notice.action,"Service here",WARN,"Perform the check by hand. The machine will keep any material already loaded.")
+			elif notice.status!="test" and (notice.status!="hold" or notice.seconds>Yard.Condition.REMOTE):
+				entry("maintain","Run service cycle","15 s",WARN,"Use the remote test. The tool parks briefly and retains its current batch.")
 	if orders.target(unit_id):
 		var amount:=0
 		var local:=orders.present(unit_id,game.actor.position,game.pilot.rover.position)
@@ -183,7 +203,9 @@ func _operations() -> void:
 	if info.get("rail",false):
 		entry("rail","Start conveyor","From this socket",TEXT,"Send products from here to an intake. Orange points out, blue points in.")
 	entry("wire","Add power lead","From this socket",TEXT,"Select another installation to connect both grids.")
-	entry("switch","Switch off" if unit.enabled else "Switch on",Line.STATUS.get(unit.duty,""),WARN if unit.enabled else OKAY)
+	var state:String=Line.STATUS.get(unit.duty,"")
+	if yard.condition.target==unit_id and yard.condition.read(unit).status=="test":state="Testing"
+	entry("switch","Switch off" if unit.enabled else "Switch on",state,WARN if unit.enabled else OKAY)
 	if k in Yard.HABITABLE:
 		entry("service","Refill and repair suit","%.0f%% air"%(unit.pressure*100.),OKAY)
 	if k in ["solar","battery","thermal","fission","dispatch","depot","overpass"] or not rule.is_empty():
@@ -383,6 +405,13 @@ func activate(key: String) -> void:
 	var verb:=key.get_slice(":",0)
 	var arg:=key.get_slice(":",1)
 	var peer:=arg.to_int()
+	# A transfer can empty an entire row. A second tap at that exact
+	# location must not confirm the next transaction that slides into it.
+	if clock<_guard_until and selected==_last_slot and key!=_last_choice:return
+	if verb in ["maintain","take","put","manifest","pickkit","boost"]:
+		_last_slot=selected
+		_last_choice=key
+		_guard_until=clock+.35
 	if verb=="stop":
 		game.shift.stop("Returned to normal speed.")
 		return
@@ -471,6 +500,18 @@ func activate(key: String) -> void:
 				return
 			if game.fabricator.recover(unit_id): back()
 			else: say(yard.last_error)
+		"maintain":
+			var distance:float=Catalog.panel(unit).distance_to(game.actor.position)
+			var use_link:bool=distance>10. or game.pilot.driving
+			if use_link and not game.can_reach(unit_id):
+				say("Relay contact lost. Approach the machine to service it.")
+				return
+			var note:=yard.service_station(unit_id,use_link)
+			if note.ok:
+				effect("submit")
+				tip("Check started. Batch retained." if note.status=="test" else note.detail,4.5)
+			else:say(note.detail)
+			return
 		"service":
 			if remote or unit.pressure<.8: say("Move closer to a pressurised module.")
 			else:
@@ -551,12 +592,23 @@ func describe(r: Rect2) -> void:
 				strip(p+Vector2(0,h-38),w,"Branch direction","Merge" if unit.merge else "Split",OKAY)
 		return
 	var status: String=Line.STATUS.get(unit.duty,unit.duty)
-	header(p,w,code+"   /   LEVEL %d"%unit.level,status,OKAY if unit.powered else WARN)
+	var notice:Dictionary=yard.condition.read(unit) if yard.condition.target==unit_id else {}
+	if notice:
+		status={"warning":"Inspection due","hold":"Protected stop","test":"Service cycle"}[notice.status]
+	header(p,w,code+"   /   LEVEL %d"%unit.level,status,OKAY if unit.powered and not notice else WARN)
 	strip(p+Vector2(0,145),w,"Power flow","%+.2f kW"%unit.flow,OKAY if unit.flow>0. else PAPER)
 	strip(p+Vector2(0,186),w,"Grid margin","%+.2f kW"%bus.balance,WARN if bus.balance<0. else OKAY)
 	if unit.deploy>0.:
 		strip(p+Vector2(0,246),w,"Ready in","%.1f s"%unit.deploy)
 		bar(p+Vector2(0,277),w,1.-unit.deploy/Yard.ERECT.get(unit.kind,2.55))
+		return
+	if notice:
+		var tint:=WARN if notice.status=="warning" else OKAY
+		strip(p+Vector2(0,235),w,notice.title,"%d s"%notice.seconds,tint)
+		bar(p+Vector2(0,267),w,notice.progress,tint)
+		paragraph(p+Vector2(0,309),notice.detail,23,w-6.,PAPER)
+		strip(p+Vector2(0,466),w,"Current batch","%.0f%%"%[100.*unit.phase])
+		bar(p+Vector2(0,496),w,unit.phase)
 		return
 	if unit.kind=="overpass":
 		_crossing(p,w)

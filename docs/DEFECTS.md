@@ -118,3 +118,8 @@
 * Route suggestions originally failed to reach the occupied landing pad. Stop short of the footprint, compute guidance using the rover nose and signal when to slow down before a descending corner. Tested on the approach from Far Spur and at the sharp bend north of Glass Flats.
 * The player had to scroll past a full workshop inventory to see the receiving action. Put eligible deposits first and show how much will fit. When eight loads arrive at a depot with room for two, offer rack expansion on the Cargo page. A partial transfer leaves the remainder where it was.
 * Changing the last input device could cancel the throttle, or vertical steering-stick motion could accelerate the rover. Gear and speed now follow the physical vehicle. Drive controls clear on menu entry, focus loss and controller disconnection.
+
+
+* A rapid second confirm could claim the next cargo item as Deposit or local service closed its row. Reproduced with Enter after unloading and the controller after reversing the cutter. The console now ignores activation of a different action at the same position for 350 ms. An explicit new selection is immediate.
+* During a remote check, a second static countdown became stale. Kept one live timer and labelled the breaker as testing.
+* In an unthrottled headless check the audio driver could still hold five voice streams after the last two simulated frames. The test now yields across the final mixer buffers. Application shutdown also clears active watch calls before the audio teardown.
