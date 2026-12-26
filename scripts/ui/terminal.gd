@@ -243,6 +243,9 @@ func _cargo() -> void:
 			entry("manifest","Load current order","%.0f kg"%Line.mass(list),COPPER,
 				"Load outstanding goods that fit in Kestrel, up to the order quantities. Leaves the rest here.")
 	if not cache and unit.kind in ["depot","dispatch"] and (not truck or game.pilot.unlocked):
+		if not yard.sandbox and orders.residents>=2 and Line.has_all(unit.stock,Yard.WATCH_PACK):
+			entry("watch_pack","Load watch supplies" if truck else "Take watch supplies","%.0f kg"%Line.mass(Yard.WATCH_PACK),OKAY,
+				"Collect two water pallets, oxygen and a nutrient kit. At any occupied room select Life support, then Supplies.")
 		for kind:String in Catalog.CARDS:
 			var card:Dictionary=Catalog.CARDS[kind]
 			if not card.has("parts") or (not yard.sandbox and yard.phase<card.unlock):continue
@@ -422,7 +425,7 @@ func activate(key: String) -> void:
 	# A transfer can empty an entire row. A second tap at that exact
 	# location must not confirm the next transaction that slides into it.
 	if clock<_guard_until and selected==_last_slot and key!=_last_choice:return
-	if verb in ["maintain","take","put","manifest","pickkit","boost"]:
+	if verb in ["maintain","take","put","manifest","pickkit","watch_pack","boost"]:
 		_last_slot=selected
 		_last_choice=key
 		_guard_until=clock+.35
@@ -470,6 +473,11 @@ func activate(key: String) -> void:
 			unit.priority=(unit.priority+1)%4
 			yard.rebuild()
 		"wire","rail": game.equip(verb,unit_id)
+		"watch_pack":
+			if yard.take_provisions(unit_id,game.actor.position,truck)<0:say(yard.last_error)
+			else:
+				effect("submit")
+				tip("Watch supplies loaded into %s."%("Kestrel" if truck else "your pack"))
 		"pickkit":
 			var n:=yard.take_kit(unit_id,arg,game.actor.position,truck)
 			if n<0:say(yard.last_error)

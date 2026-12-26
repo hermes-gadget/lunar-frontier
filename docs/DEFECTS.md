@@ -161,3 +161,8 @@
 
 
 * The first Iris build ghost inherited a surface override from the live panel. Releasing it raised four missing-material errors on software Vulkan. The preview now copies the meshes with their posed transforms and updates two independent axes. The same Low replay exits cleanly.
+
+
+## Six-tool campaign workshop
+
+* The return from the new cryoplant ran into a rock between the line and the yard. Routed the replay around the north side of the obstruction. The same route worked on Low with the boulder still in place. The operator used the power, supplies and navigation available on the saved campaign.

@@ -19,6 +19,9 @@ const Work:=preload("res://scripts/sim/work_orders.gd")
 const Fleet:=preload("res://scripts/routes/fleet.gd")
 const STEP := .25
 const PACK_LIMIT := 135.
+# A complete crew resupply fits in an empty field pack. One water pallet
+# can go straight into the grow bed. The rest is for the shared pantry.
+const WATCH_PACK:={"water":2,"oxygen":1,"nutrient":1}
 const TRUCK_LIMIT := 1100.
 const BELT_PRICE := 1
 const MAX_REACH := 29.
@@ -804,21 +807,30 @@ func take_kit(id:int,kind:String,feet:Vector3,by_truck:bool) -> int:
 	var spec:Dictionary=Catalog.CARDS.get(kind,{})
 	if not spec.has("parts") or (not sandbox and phase<spec.unlock):
 		return reject("Kit unavailable.")
+	return _collect_set(site,spec.parts,feet,by_truck)
+
+
+func take_provisions(id:int,feet:Vector3,by_truck:bool) -> int:
+	last_error=""
+	if sandbox or phase<4:return reject("The nursery is not staffed.")
+	return _collect_set(units.get(id,{}),WATCH_PACK,feet,by_truck)
+
+
+func _collect_set(site:Dictionary,need:Dictionary,feet:Vector3,by_truck:bool) -> int:
 	if site.is_empty() or site.kind not in ["depot","dispatch"] or site.has("owner"):
 		return reject("Use an available depot.")
 	if by_truck and not in_reach(site.position):
 		return reject("Park Kestrel within 12 m of the depot.")
 	if not by_truck and feet.distance_to(site.position)>10.:
 		return reject("Move closer to the loading point.")
-	var need:Dictionary=spec.parts
 	if not Line.has_all(site.stock,need):
-		return reject("A complete installation kit is required.")
+		return reject("Keep a complete set of supplies here." if need==WATCH_PACK else "A complete installation kit is required.")
 	var hold:=truck if by_truck else pack
 	if Line.mass(hold)+Line.mass(need)>(TRUCK_LIMIT if by_truck else PACK_LIMIT):
 		return reject("The complete kit needs %.0f kg free."%Line.mass(need))
 	for part:String in need:
 		Line.move(site.stock,hold,part,need[part])
-	changed.emit("transfer",id)
+	changed.emit("transfer",site.id)
 	return Line.count(need)
 
 

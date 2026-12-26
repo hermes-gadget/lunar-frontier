@@ -149,5 +149,28 @@ func _run() -> void:
 	stores.attach(cabin,lab,3,3)
 	wait_for(1)
 	check(stores.stock==before,"Rebuilding cabins cannot mint a second grant")
+	# A watch set is four ordinary pallets. An interrupted pickup or
+	# a missing location check cannot split, drop or duplicate the set.
+	yard.sandbox=false
+	yard.unlimited=false
+	yard.units[other].stock=yard.WATCH_PACK.duplicate()
+	var dock:Vector3=yard.units[other].position
+	yard.pack={"oxygen":1}
+	check(yard.take_provisions(other,dock,false)<0,"Not enough free space")
+	check(yard.units[other].stock==yard.WATCH_PACK and yard.pack=={"oxygen":1},"No partial withdrawal")
+	yard.pack.clear()
+	check(yard.take_provisions(other,far,false)<0 and yard.take_provisions(other,dock,true)<0,"No distant pickups")
+	check(yard.take_provisions(other,dock,false)==4 and yard.units[other].stock.is_empty(),"Collect once")
+	check(yard.take_provisions(other,dock,false)<0,"No repeat")
+	check(not stores.unload(cabin,far,p),"No distant deliveries")
+	yard.Line.move(yard.pack,yard.truck,"water",1)
+	check(not stores.can_unload(cabin,p,far),"Split shipment requires rover at destination")
+	var prior_water:int=stores.stock.water
+	stores.stock.water=Pantry.LIMIT.water-1
+	check(not stores.unload(cabin,p,p),"Refuse overflow")
+	stores.stock.water=prior_water
+	check(stores.unload(cabin,p,p),"Stow the whole set")
+	check(stores.stock.water==prior_water+2 and yard.pack.is_empty() and yard.truck=={"oxygen":1},"Debit the pack before the truck")
+	check(not stores.unload(cabin,p,p),"No duplicate credit")
 	print("Life support and power. Checks ",checks,"  Errors ",failures)
 	quit(int(failures>0))

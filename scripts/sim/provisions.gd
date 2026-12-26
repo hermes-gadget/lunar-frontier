@@ -171,6 +171,26 @@ func transfer(id:int,item:String,feet:Vector3,rover:Vector3,count:int) -> int:
 	return packed+trucked
 
 
+func can_unload(id:int,feet:Vector3,rover:Vector3) -> bool:
+	if enrolled<2:return false
+	for key:String in Yard.WATCH_PACK:
+		if available(id,key,feet,rover)<Yard.WATCH_PACK[key]:return false
+	return true
+
+
+func unload(id:int,feet:Vector3,rover:Vector3) -> bool:
+	if not can_unload(id,feet,rover):return false
+	# Collect the whole set before publishing its arrival. Only one water
+	# call is needed for the two pallets. No other cargo is touched.
+	for key:String in Yard.WATCH_PACK:
+		var left:int=Yard.WATCH_PACK[key]-Line.move(yard.pack,stock,key,Yard.WATCH_PACK[key])
+		if left:Line.move(yard.truck,stock,key,left)
+	_status()
+	yard.changed.emit("transfer",id)
+	if aboard>=2:call_crew.emit("sam_water")
+	return true
+
+
 func seconds_left(key:String) -> float:
 	if not PERIOD.has(key) or not enrolled:return INF
 	return maxf(0.,float(stock[key])*PERIOD[key]-used[key])/enrolled

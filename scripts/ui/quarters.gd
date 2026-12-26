@@ -83,6 +83,9 @@ func populate() -> void:
 		entry("grid","Review circuit","Power",TEXT,"Review the power forecast at the occupied quarters.")
 		return
 	footer="Quantity"
+	if pantry.can_unload(station,game.actor.position,game.pilot.rover.position):
+		entry("unload","Stock watch supplies","%.0f kg"%Line.mass(Yard.WATCH_PACK),COPPER,
+			"Store two water pallets, oxygen and a nutrient kit. Use your pack first, then Kestrel. Other cargo stays put.")
 	for item:String in Pantry.ITEMS:
 		var amount:=pantry.available(station,item,game.actor.position,game.pilot.rover.position)
 		var desc:="Transfer from your pack first, then from Kestrel parked within 12 m of this room. Stored provisions are reserved for life support."
@@ -112,6 +115,10 @@ func activate(id:String) -> void:
 	match id.get_slice(":",0):
 		"person":tip(NOTES[serial],6.)
 		"stores":jump(STORES)
+		"unload":
+			if pantry.unload(_nearest(),game.actor.position,game.pilot.rover.position):
+				tip("Water, oxygen and nutrients stored." if pantry.lamps else "Watch supplies stored. Switch on grow lights to start a crop.")
+			else:say("Check cargo, room capacity and distance.")
 		"transfer":
 			var n:=pantry.transfer(_nearest(),arg,game.actor.position,game.pilot.rover.position,PILE[count])
 			if n>0:tip("Stored "+Catalog.freight(arg,n)+".")

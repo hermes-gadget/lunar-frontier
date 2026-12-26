@@ -232,6 +232,9 @@ func _workshop() -> void:
 		entry("pin","Pinned process",Catalog.noun(Line.RECIPES[orders.focused].output.keys()[0]),OKAY,
 			"Set a batch count or maintain a finished stock level, including by-products.")
 	entry("products","Make a product","Browse recipes",OKAY,"Choose a machine and recipe to set up a single run or replenishment.")
+	if not yard.sandbox and orders.residents>=2:
+		entry("provisions","Resupply the watch","%.0f kg"%Line.mass(Yard.WATCH_PACK),OKAY,
+			"Produce two water pallets, oxygen and a nutrient kit. Take the set in one trip with an empty pack and stock it at Life support.")
 	entry("kits","Installation parts","Browse kits",TEXT,"Build parts for advanced installations. The field kit supplies structural frames separately.")
 	entry("line","Inspect connections","%d tools"%layout_info.edges.size(),TEXT,HINT)
 	entry("rail","Extend machine row","Start conveyor",TEXT,"Start at the last machine in the row and finish on the next tool.")
@@ -344,6 +347,7 @@ func activate(key:String) -> void:
 		"roadkit":_prepare({"railstock":1,"motor":1,"hauler":1},"Road exchange and Tern",true)
 		"veh":_prepare({"hauler":1},"Tern drive kit",true)
 		"kit":_prepare(Catalog.CARDS[part].parts,Catalog.noun(part),true)
+		"provisions":_prepare(Yard.WATCH_PACK,"Watch supplies",true)
 		"products":jump(PRODUCT)
 		"kits":jump(KIT)
 		"line":jump(LINE)
