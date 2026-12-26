@@ -50,3 +50,5 @@ python3 tools/campaign.py --audit "$STEP" > receipts.jsonl
 ```
 
 The audit follows the preceding checkpoints and uses the game archive reader directly. It checks elapsed time, shift time, distance and order progression, rejects sandbox and unlimited inventory, and checks the crew, hauler deliveries, signed orders and free play on the final step. It excludes backup and partial files. Each JSON line contains the saved measurements for one step.
+
+For a graphical run, use `python3 tools/campaign.py --audit "$STEP" --gallery > receipts.jsonl` with Pillow installed. This also checks each input log against its recorded result, decodes every requested PNG and reports the number of distinct files. It rejects a missing, ambiguous or blank image and any step that ran without captures. The check uses the labels recorded when each step ran, so adding a later screenshot to the capture list does not invalidate older runs. Visual review is still needed for legibility, motion and framing.

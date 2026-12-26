@@ -112,7 +112,38 @@ def run(leg: str, folder: Path, source: Path | None, frames: list[str], quality:
     return int(results[-1])
 
 
-def audit(last: Path) -> None:
+def audit_gallery(chain: list[tuple[Path, dict]]) -> None:
+    """Check the images requested by each original run, including extra captures."""
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise ValueError("Install Pillow to verify the gallery PNGs") from exc
+
+    seen: set[str] = set()
+    count = 0
+    for folder, record in chain:
+        report = (folder / "input.log").read_text(encoding="utf-8", errors="replace")
+        results = RESULT.findall(report)
+        if FAIL.search(report) or not results or int(results[-1]) != record["checks"]:
+            raise ValueError(f"Input log does not match {folder}")
+        if not record["capture"]:
+            raise ValueError(f"No graphical captures requested for {folder}")
+        images = list((folder / "captures").glob("*.png"))
+        for name in record["capture"]:
+            matches = [p for p in images if p.stem.partition("_")[2] == name]
+            if len(matches) != 1:
+                raise ValueError(f"Expected one {name} capture in {folder}, found {len(matches)}")
+            path = matches[0]
+            with Image.open(path) as frame:
+                frame.load()
+                if frame.format != "PNG" or all(lo == hi for lo, hi in frame.convert("RGB").getextrema()):
+                    raise ValueError(f"Blank or invalid capture at {path}")
+            seen.add(hashlib.sha256(path.read_bytes()).hexdigest())
+            count += 1
+    print(f"Decoded {count} captures ({len(seen)} distinct files) from {len(chain)} input logs.", file=sys.stderr)
+
+
+def audit(last: Path, gallery: bool = False) -> None:
     """Follow the actual quicksave chain, including any interrupted runs."""
     chain = []
     folder = last.resolve()
@@ -125,6 +156,8 @@ def audit(last: Path) -> None:
             raise ValueError(f"Bad source for {folder}")
         folder = Path(record["source"])
     chain.reverse()
+    if gallery:
+        audit_gallery(chain)
     complete = len(chain) == len(LEGS)
     paths = [str(slot(folder)) for folder, _ in chain]
     with tempfile.TemporaryDirectory(prefix="lf-replay-audit-") as profile:
@@ -150,11 +183,11 @@ def main() -> None:
     cli.add_argument("--after", type=Path, help="continue from a previously passed step folder")
     cli.add_argument("--through", choices=LEGS, default=LEGS[-1])
     cli.add_argument("--quality", choices=["low", "medium", "high", "ultra"], default="low")
-    cli.add_argument("--gallery", action="store_true", help="use X11 and capture a review set for every step")
+    cli.add_argument("--gallery", action="store_true", help="capture a review set on X11 at every step, or decode the recorded images with --audit")
     cli.add_argument("--capture", metavar="STEP/FRAME", action="append", default=[])
     opts = cli.parse_args()
     if opts.audit:
-        audit(opts.audit)
+        audit(opts.audit, opts.gallery)
         return
     source = opts.after.resolve() if opts.after else None
     start = prior(source) if source else 0
