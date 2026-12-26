@@ -15,7 +15,7 @@ func prepare(field: Region, quality: int) -> void:
 	name = "RookHighlands"
 	region = field
 	add_child(terrain)
-	terrain.setup(field, quality)
+	terrain.setup(field, quality, true)
 	add_child(geology)
 	geology.prepare(field,quality)
 	add_child(lighting)

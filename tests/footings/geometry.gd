@@ -37,7 +37,24 @@ func evaluate(kind: String, contact: Footing, expected: int) -> int:
 	var bury := 0
 	var rim := 0
 	var chips := 0
-	verify(count > 0 and count < 11000, "Geometry budget on " + kind)
+	# The original support budgets excluded the S13 and L01 grade taper.
+	# Count the surveyed toe and the separate displaced banks independently.
+	var bearings:=contact.bearing_triangles
+	var banks:=count-bearings
+	var budget:=0
+	if Catalog.CARDS.has(kind):
+		var span:Vector2=Catalog.CARDS[kind].size
+		var steps:=2*(maxi(7,ceili(span.x/.21))+maxi(7,ceili(span.y/.21)))
+		# Seven ribbon vertices per tap give 12 triangles per segment.
+		# Allow another 12 on average for the scattered chips.
+		budget=24*steps
+	verify(bearings>0 and bearings<11000,"Bearing budget on "+kind)
+	verify(banks>=0 and banks<=budget,"Grade taper budget on "+kind)
+	if kind in ["launch","overpass"]:
+		print("Survey ",kind,"  shoe ",bearings,"  earthworks ",banks," / ",budget)
+		verify(banks>0,"Survey grade missing on "+kind)
+	else:
+		verify(count<11000,"Combined geometry budget on "+kind)
 	verify(contact.transform == Transform3D.IDENTITY, "Local alignment on " + kind)
 	for i in points.size():
 		verify(points[i].is_finite() and absf(points[i].y) <= 0.075, "Contour offset on " + kind)
@@ -195,6 +212,45 @@ func lifecycle(terrain: Terrain, field: Region) -> void:
 	verify(terrain._beds.is_empty(), "Freed node leaked its reservation")
 
 
+func moving_contact(field:Region) -> void:
+	var terrain:=Terrain.new()
+	terrain.setup(field,0,true)
+	root.add_child(terrain)
+	var grade:=Rect2(-35.,-37.,4.,4.)
+	# The workshop and camera may occupy the same square. Moving away
+	# releases just the camera's detail, including its neighbour seams.
+	for quality in [0,1,2,3,0]:
+		terrain.change_quality(quality)
+		var home:=Vector3i(-64,64,-64)
+		var first:=Vector3(-33.,1.,-35.)
+		var far:=Vector3(65.,1.,-35.)
+		terrain.follow(first,first)
+		verify(terrain._chunks[home].mesh==terrain._detail,"Standing on the exact grade")
+		terrain.reserve_grade(grade,1)
+		terrain.follow(far,far)
+		verify(terrain._chunks[home].mesh==terrain._detail,"Preserve independent foundation")
+		terrain.reserve_grade(grade,-1)
+		verify(terrain._beds.is_empty(),"No artificial grading record")
+		if quality<2:verify(terrain._chunks[home].mesh!=terrain._detail,"Release distant grade")
+		for k in 36:
+			var p:=Vector2(65.-k*9.,-35.+cos(k*.19)*52.)
+			var at:=field.ground(p)
+			terrain.follow(at,at)
+			var dense:=0
+			for i in 16:
+				var toe:=p+Vector2.from_angle(i*TAU/16.)*29.99
+				var key:=Vector3i(floori(toe.x/64.)*64,64,floori(toe.y/64.)*64)
+				verify(terrain._chunks[key].mesh==terrain._detail,"Nearby triangle lost contact resolution")
+			if quality>=2:continue
+			for key:Vector3i in terrain._chunks:
+				if key.y!=64:continue
+				var mesh:ArrayMesh=terrain._chunks[key].mesh
+				if mesh==terrain._detail:dense+=1
+				verify(mesh==terrain._mesh_for(key),"Stale contact seam")
+			verify(dense<=9,"Keep the occupied mesh local")
+	terrain.free()
+
+
 func _check() -> void:
 	check_edges()
 	var survey: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Footing.CONTACTS))
@@ -248,6 +304,7 @@ func _check() -> void:
 	exchange(terrain, field)
 	field.restore_terrain()
 	terrain.free()
+	moving_contact(field)
 	print(samples, " installations  ", total, " triangles combined  ", maximum, " peak")
 	print("Construction on this host  ", construction / 1000.0, " ms combined")
 	if _failures == 0:

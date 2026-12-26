@@ -9,6 +9,9 @@ const GRAIN := preload("res://assets/terrain/fines.png")
 const BANDS := preload("res://assets/terrain/ejecta.png")
 const CELL := 128
 const ROOT_TILE := 1024
+# Selection refreshes after 16 m, keeping at least 30 m of one-metre
+# triangles around boots and near wheels in a moving camera.
+const UNDERFOOT := 46.
 const PATCH := 257
 const NEAR_TILE := 64
 const NEIGHBOURS := [Vector3i(0,0,-64), Vector3i(64,0,0), Vector3i(0,0,64), Vector3i(-64,0,0)]
@@ -27,9 +30,11 @@ var _eye := Vector2(10000,10000)
 var _range := 1.5
 var _min_tile := NEAR_TILE
 var _division := 64
+var _underfoot := false
 
 
-func setup(field: Region, quality := 2) -> void:
+func setup(field: Region, quality := 2, underfoot := false) -> void:
+	_underfoot = underfoot
 	name = "PolarHighlands"
 	region = field
 	material.shader = MATERIAL
@@ -100,6 +105,12 @@ func _pick(x: int, z: int, side: int, keep: Dictionary) -> void:
 	var key := Vector3i(x,side,z)
 	keep[key] = true
 	if _chunks.has(key):
+		# As the camera moves, a tile may keep its quadtree key but
+		# change resolution or gain a new high-resolution neighbour.
+		if _underfoot and side==NEAR_TILE and _division<NEAR_TILE:
+			var existing:MeshInstance3D=_chunks[key]
+			var selected:=_mesh_for(key)
+			if existing.mesh!=selected:existing.mesh=selected
 		return
 	var chunk := MeshInstance3D.new()
 	chunk.name = "Regolith_%d_%d_%d" % [x,z,side]
@@ -147,16 +158,24 @@ func reserve_grade(area: Rect2, delta: int) -> void:
 			_chunks[key].mesh = _mesh_for(key)
 
 
+func _dense(key:Vector3i) -> bool:
+	if _beds.has(key):return true
+	if not _underfoot:return false
+	var corner:=Vector2(key.x,key.z)
+	var near_point:=_eye.clamp(corner,corner+Vector2.ONE*NEAR_TILE)
+	return _eye.distance_squared_to(near_point)<=UNDERFOOT*UNDERFOOT
+
+
 func _mesh_for(key: Vector3i) -> ArrayMesh:
-	if _division == NEAR_TILE or key.y != NEAR_TILE or _beds.is_empty():
+	if _division == NEAR_TILE or key.y != NEAR_TILE or (not _underfoot and _beds.is_empty()):
 		return _grid
-	if _beds.has(key):
+	if _dense(key):
 		if _detail == null:
 			_detail = _make_grid(NEAR_TILE)
 		return _detail
 	var mask := 0
 	for i in 4:
-		if _beds.has(key + NEIGHBOURS[i]):
+		if _dense(key + NEIGHBOURS[i]):
 			mask |= 1 << i
 	if mask == 0:
 		return _grid

@@ -6,6 +6,7 @@ const Catalog := preload("res://scripts/sim/catalog.gd")
 const CONTACTS := "res://assets/footings/contacts.json"
 const DISTANCE := [24.0, 37.0, 52.0, 68.0]
 static var _survey: Dictionary = {}
+var bearing_triangles := 0
 var _terrain: WeakRef
 var _coverage: Rect2
 
@@ -28,6 +29,7 @@ static func make(u: Dictionary, field, quality: int = 1) -> Node3D:
 	builder.random.seed = hash([str(u.kind), roundi(pos.x * 32.0), roundi(pos.z * 32.0)])
 	for foot: Array in _survey.profiles[u.kind]:
 		builder.shoe(Vector2(foot[0], foot[1]), _survey.shapes[int(foot[2])])
+	result.bearing_triangles=builder.triangles.size()/3
 	if Catalog.CARDS.has(u.kind):
 		var card: Dictionary = Catalog.CARDS[u.kind]
 		builder.earthworks(field, pos, u.yaw, card.size, card.get("offset", Vector2.ZERO))

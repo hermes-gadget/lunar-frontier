@@ -62,7 +62,6 @@ func setup(ground_material: ShaderMaterial, quality := 2, rock_material:ShaderMa
 	sun.shadow_bias = .055
 	sun.shadow_normal_bias = .78
 	sun.shadow_contact_shadows_allow=false
-	sun.directional_shadow_split_1 = .048
 	sun.directional_shadow_split_2 = .149
 	sun.directional_shadow_split_3 = .405
 	sun.directional_shadow_blend_splits = true
@@ -79,12 +78,20 @@ func set_quality(level: int, cast_sun:=true) -> void:
 	var reach:=sun.directional_shadow_max_distance if cast_sun else 0.
 	surface.set_shader_parameter("cascade_range",reach)
 	if stone:stone.set_shader_parameter("cascade_range",reach)
+	# Ground and equipment share the same receiver. Keep the terrain's
+	# depth adjustment local to its own caster so contact at a tyre or
+	# support foot survives a low-resolution directional atlas.
+	surface.set_shader_parameter("terrain_bias",[.0058,.004,.0014,.0014][clampi(level,0,3)])
+	sun.directional_shadow_split_1 = [.176,.125,.048,.048][clampi(level,0,3)]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	var penumbra:=level>=3 and not compatibility
 	# PCSS needs the original depths of mountain blockers. Flattening
 	# them at the 128 m plane can leave a sunlit patch inside a crater.
 	sun.directional_shadow_pancake_size=4096. if penumbra else 128.
 	sun.light_angular_distance = .53 if penumbra else .0
+	# The PCSS kernel takes a radius. Keep the disk diameter on the
+	# light and halve the search width for the 0.265 degree solar limb.
+	sun.shadow_blur = .5 if penumbra else 1.
 	env.glow_enabled = level >= 1
 	env.ssao_enabled = level >= 1
 	env.ssil_enabled = level >= 3 and not compatibility

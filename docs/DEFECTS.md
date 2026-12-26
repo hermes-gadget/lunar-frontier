@@ -10,8 +10,8 @@
 | A02 | Revised Kestrel number and pressure glass passed the original glare angle, a ±12° sweep and cockpit replay | Recheck in motion under hardware TAA |
 | A03 | Main Kestrel service and boarding marks are legible on Low. Secondary barcodes still break up at distance | Preserve redundant visor prompts |
 | T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |
-| A04 | Grazing ground shadows still show stripes in small Low views | Compare caster and receiver tuning at all four presets |
-| R01 | The verbose Vulkan binding format diagnostic reproduces with TAA and an unmodified sphere in isolation | Check native TAA stability on hardware and retest with future engine patches |
+| A04 | Ground banding corrected on Low and Medium. Ultra over-darkening corrected in the same survey | Check moving cascade boundaries on the RTX GPU |
+| R01 | The verbose Vulkan binding format diagnostic reproduces with TAA on a stock sphere and appeared in a Medium upscaling capture | Check native TAA stability on hardware and retest with future engine patches |
 | P07 | A new rig can miss static parts in a capture drawn in the same tick as instantiation | Resolved in the fitting test by waiting for transform submission. Repeat after building in play |
 | P06 | Three-person watch repeated with the earned crew and pantry through the entire launch | Check again on a separately built settlement |
 
@@ -25,7 +25,7 @@
 
 * Resolved overlapping Harbor side stencils and re-exported with matching pivot positions. Lowered the brightness of disconnected screens, switched the isolated fault bus to a single amber segment and verified the same die view.
 * **A05** — Distant line direction is difficult to read on Low. Add an overlay with clear directional markers and inspect during actual building.
-* **A06** — Apparent shadow gap below a Tern tyre on Low. High shows correct ground contact. Recheck Low shadows on a loaded vehicle in motion.
+* **A06 resolved on the sampled route.** Near Tern, Low could differ from the actual survey triangles by 99 mm. The nearby surface now keeps a one-metre lattice while streaming. Suspension limits can still lift a wheel over a rock or a sharp break.
 * **A07** — A lead junction with multiple branches needs a splitter and gradual bends. Revisit the cable harness using real links.
 
 ### Physical simulation and habitat integration
@@ -238,7 +238,7 @@
 * **Fixed at close range.** Distant terrain tiles had disabled shadow casting. The grid could be producing zero solar power while sunlight fell on the array. Re-enabled those casters and corrected the shallow depth used by soft shadows on Ultra.
 * **Fixed for installations.** From above the camp, buildings beyond the last directional cascade could still appear in direct sunlight. Distant rigs now use terrain occlusion in addition to the real-time shadows. They keep receiving local light and stay visible in the reversing camera.
 * **Fixed.** Sunlit boulders and a change in the colour of the ground at the end of the shadow map. The material now attenuates direct sunlight on terrain and ejecta without changing how the sky or work lamps light them.
-* **Remaining.** Long leads and rail runs share one terrain visibility sample each. Low still shows narrow bands on flat ground at grazing angles (A04).
+* **Remaining.** Long leads and rail runs share one terrain visibility sample each. See A04 for the subsequent ground-shadow test.
 
 
 ### Kestrel entry

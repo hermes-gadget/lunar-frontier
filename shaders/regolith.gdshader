@@ -10,6 +10,7 @@ uniform vec4 lane_rect;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D deposit : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float micro = 1.0;
+uniform float terrain_bias = .0014;
 uniform float albedo_level = 0.205;
 uniform vec2 frozen_bed;
 uniform vec2 glassy_bed;
@@ -52,7 +53,10 @@ void vertex() {
 		VERTEX.y += level;
 		// Only the height field needs the extra bias for grazing rays.
 		if (IN_SHADOW_PASS) {
-			VERTEX.y -= clamp(0.0014 / max(abs(PROJECTION_MATRIX[0][0]),.001),.015,.38);
+			// The orthographic scale follows the width of each cascade.
+			// Keep the local lamp shadows at their original setting.
+			float shift = PROJECTION_MATRIX[3][3] > .5 ? terrain_bias : .0014;
+			VERTEX.y -= clamp(shift / max(abs(PROJECTION_MATRIX[0][0]),.001),.015,.78);
 		}
 	}
 	ground_pos = vec3(xz.x, level, xz.y);

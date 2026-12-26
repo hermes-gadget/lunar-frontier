@@ -12,6 +12,8 @@ One opaque surface per installation contains the compressed toe, displaced lip a
 * UV.x seats the inside of the ribbon against the metal. UV2.x scales the local albedo. UV2.y above 1.5 selects shaped soil, with 2 subtracted to recover the local normal strength. Exterior vertices follow the two resident triangles per metre.
 * Each contact entering or leaving the tree adjusts a count on every covered 64 m tile. Nearby occupied tiles retain 1 m samples to keep decks clear, including at Low. Coarser neighbouring tiles share matching edge samples. The cache holds one mesh per active edge mask. Quality changes and streaming preserve the counts.
 
+The playable valley also requests a local one-metre lattice around the viewpoint. The edge is selected at 46 m with a 16 m refresh distance. The close mesh and every joining edge move together, with the persistent installation count kept separately. The isolated fixture enables the two mechanisms independently to check ownership.
+
 ## Checks
 
 Run from the repository root with Python 3, NumPy and Godot 4.8 on PATH. Omit `--check` to regenerate the survey after editing the original assets.
@@ -21,7 +23,7 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python3 -B art/footings/survey.py --che
 flock /tmp/lf-heavy.lock python3 -B tests/footings/check.py
 ```
 
-The geometry test imports an isolated temporary project. It checks the surveyed profiles, slope contacts, multiple registrations, dismantling, rebuilding, streaming, quality switches, all fine-to-coarse edge masks and an angled dispatch deck that penetrated coarse terrain.
+The geometry test imports an isolated temporary project. The version in the normal suite runs against the full project. All support surfaces keep the original 11,000-triangle cap. S13 and L01 also receive cut and fill along a 104 m perimeter. Their banks have a separate limit of 24 triangles per sampling interval, including loose chips. It checks the surveyed profiles, slope contacts, multiple registrations, dismantling, rebuilding, streaming, quality switches, all fine-to-coarse edge masks and an angled dispatch deck that penetrated coarse terrain.
 
 Optional captures use a private Xvfb display and save PNGs in the temporary `lf-art/footings` directory. Use `--renderer forward_plus` for Vulkan. The default is Compatibility.
 

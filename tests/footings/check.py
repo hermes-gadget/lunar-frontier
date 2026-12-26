@@ -6,7 +6,7 @@ import os,shutil,subprocess,tempfile
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 STUDY=Path(tempfile.gettempdir())/'lf-art'/'footings'
-SOURCES=('scripts/world/terrain.gd','shaders/regolith.gdshader',
+SOURCES=('scripts/world/terrain.gd','shaders/regolith.gdshader','shaders/lunar_relief.gdshaderinc',
          'scripts/world/region.gd','scripts/structures/footing.gd',
          'scripts/sim/catalog.gd','scripts/sim/process_book.gd',
          'assets/footings/contacts.json','assets/terrain/fines.png','assets/terrain/ejecta.png')
