@@ -42,8 +42,10 @@ func reverse_pass() -> PackedVector2Array:
 			Vector2(-454,-499):
 				bend.append(Vector2(-504,-524))
 				bend.append(Vector2(-481,-507))
-				bend.append(Vector2(-453,-472))
-			Vector2(-416,-439):bend.append(Vector2(-428,-435))
+				# The loaded rover can meet the outbound truck at the bend
+				# near (-451, -468). Keep its wheels clear of both lanes.
+				bend.append(Vector2(-461,-468))
+			Vector2(-416,-439):bend.append(Vector2(-433,-432))
 			_:bend.append(from[i])
 	return bend
 

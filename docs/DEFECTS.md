@@ -373,6 +373,8 @@
 
 * **Fixed in the benchmark.** At 960 × 540 the progress strip obscured the order card. It now uses the visor's scale and the lower edge of the measured card. The construction and flight strips retain dedicated positions. The column for the preset and percentage uses the rendered text width.
 
+* **Fixed in the campaign replay.** On the loaded Switchback return the test driver stopped inside a live freight lane. Two wider waypoints keep it on the shoulder as the ice hauler approaches. Tern still stops for obstructions. [Same-save drive checks](CAMPAIGN_QA.md#lessons-from-the-drive) passed on Low and with drawing disabled.
+
 * **Fixed in the campaign replay.** The driver treated a furnace voltage warning as sunrise and then tried to collect an unfinished freight order. It now checks the active fault, uses the field desk to reset the contactor and requires a completed order before the checkpoint can pass. An interrupted batch and its recovery are shown in the [campaign report](CAMPAIGN_QA.md#lessons-from-the-drive).
 
 * **Fixed in the capture camera.** The Tern jumped at 18 seconds and again during the late cutaway. The camera sampled the dispatch schedule at 4 Hz while the truck already moved between updates. Following the rendered chassis removes the periodic jump. The edit retains each captured Tern frame exactly once per shot. The [motion check](../tools/check_tern_motion.py) covers both Ignition cuts, the gameplay trailer and the showcase.
