@@ -1,0 +1,408 @@
+extends RigidBody3D
+## Six independent electric hubs. Positive demand drives toward local -Z.
+## The chassis origin is the nominal ground datum, not the centre of mass.
+## Gravity is supplied by the project's physics world, including during flight.
+
+const Art := preload("res://scripts/vehicles/kestrel_art.gd")
+const RidgeAssist := preload("res://scripts/vehicles/ridge_assist.gd")
+const DRY_MASS := 1750.0
+const MAX_LOAD := 1600.0
+const LUNAR_G := 1.62
+const RADIUS := Art.RADIUS
+const HALF_TRACK := 1.545
+const HALF_BASE := 1.810
+const DROOP := 0.245
+const BUMP := 0.215
+const MAX_SPEED := 16.0
+const REVERSE_SPEED := 5.2
+const WHEEL_COUNT := 6
+const ROAD_LAYER := 1
+const ROVER_LAYER := 4
+const DRY_PRELOAD := DRY_MASS * LUNAR_G / WHEEL_COUNT
+const MAX_STEER := 0.385
+const MAX_CURVATURE := 1.0 / (HALF_TRACK + HALF_BASE / tan(MAX_STEER))
+const CORNER_ACCEL := 1.66
+const TREAD_GRIP := 1.34
+const TRAIL_PROBE := 0.333
+# Lower surface of the circular wheel at the two off-centre probes.
+const TRAIL_RISE := RADIUS - sqrt(RADIUS * RADIUS - TRAIL_PROBE * TRAIL_PROBE)
+const PROBES := [
+	Vector3.ZERO,
+	Vector3(0.0, TRAIL_RISE, TRAIL_PROBE), Vector3(0.0, TRAIL_RISE, -TRAIL_PROBE),
+	Vector3(-0.169, 0.015, 0.0), Vector3(0.169, 0.015, 0.0),
+]
+
+var art: Art
+var speed_mps := 0.0
+var forward_mps := 0.0
+var load_kg := 0.0
+var grounded_wheels := 0
+var parked := true
+var assist_enabled := true
+var assist_active := false
+var assist_brake := 0.0
+var terrain_limit_mps := MAX_SPEED
+# World points and normals only have meaning for grounded wheels. Indices follow Art.WHEEL_IDS.
+var contact_points := PackedVector3Array()
+var contact_normals := PackedVector3Array()
+var wheel_grounded: Array[bool] = []
+var wheel_slip := PackedFloat32Array()
+var wheel_heights := PackedFloat32Array()
+var wheel_yaw := PackedFloat32Array()
+var wheel_pressure := PackedFloat32Array()
+
+var _axles := PackedVector3Array()
+var _wheel_phase := PackedFloat32Array()
+var _angular_rate := PackedFloat32Array()
+var _wheel_forward := PackedVector3Array()
+var _contact_velocity := PackedVector3Array()
+var _ray := PhysicsRayQueryParameters3D.new()
+var _assist := RidgeAssist.new()
+var _wanted_throttle := 0.0
+var _wanted_steer := 0.0
+var _wanted_brake := 0.0
+var _throttle := 0.0
+var _steer := 0.0
+var _brake := 1.0
+var _park_timer := 0.0
+var _missing_tile := false
+var _displayed := -1
+var _drive_force := 0.0
+var _brake_fraction := 0.0
+
+
+func make(quality: int) -> void:
+	if art != null:
+		return
+	name = "Kestrel"
+	collision_layer = ROVER_LAYER
+	collision_mask = ROAD_LAYER
+	can_sleep = false
+	continuous_cd = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
+	angular_damp = 0.0
+	physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.40
+	physics_material_override.bounce = 0.0
+	_make_hull()
+	art = Art.new()
+	art.make()
+	add_child(art)
+	_ray.collision_mask = ROAD_LAYER
+	_ray.collide_with_areas = false
+	_ray.hit_from_inside = false
+	_ray.exclude = [get_rid()]
+	for i in WHEEL_COUNT:
+		var x := HALF_TRACK if i % 2 else -HALF_TRACK
+		_axles.append(Vector3(x, 0.0, (floori(i / 2.0) - 1) * HALF_BASE))
+		contact_points.append(Vector3.ZERO)
+		contact_normals.append(Vector3.UP)
+		wheel_grounded.append(false)
+		wheel_slip.append(0.0)
+		wheel_heights.append(RADIUS)
+		wheel_yaw.append(0.0)
+		wheel_pressure.append(0.0)
+		_wheel_forward.append(Vector3.FORWARD)
+		_contact_velocity.append(Vector3.ZERO)
+		_wheel_phase.append(0.0)
+		_angular_rate.append(0.0)
+	for beam in art.lights:
+		beam.shadow_enabled = quality >= 2
+	set_load(load_kg)
+
+
+func _make_hull() -> void:
+	# The skirt catches walls and boulders but clears ordinary trail ripples.
+	# Bevelled ends avoid snagging the leading axle on sharp grade changes.
+	var points := PackedVector3Array()
+	for ring: Vector3 in [Vector3(1.24, 0.40, 2.01), Vector3(1.76, 0.69, 2.46),
+			Vector3(1.76, 1.10, 2.46), Vector3(1.14, 1.61, 2.51)]:
+		for side: float in [-1.0, 1.0]:
+			for end: float in [-1.0, 1.0]:
+				points.append(Vector3(ring.x * side, ring.y, end * (ring.z - 0.38)))
+				points.append(Vector3((ring.x - 0.56) * side, ring.y, end * ring.z))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	_shape("Keel", hull, Vector3.ZERO)
+	var cabin := BoxShape3D.new()
+	cabin.size = Vector3(2.36, 1.40, 2.94)
+	_shape("PressureShell", cabin, Vector3(0, 2.11, -0.62))
+	var load_bed := BoxShape3D.new()
+	load_bed.size = Vector3(2.40, 0.65, 1.49)
+	_shape("FreightDeck", load_bed, Vector3(0, 1.56, 1.76))
+
+
+func _shape(id: String, shape: Shape3D, offset: Vector3) -> void:
+	var collider := CollisionShape3D.new()
+	collider.name = id
+	collider.shape = shape
+	collider.position = offset
+	add_child(collider)
+
+
+func drive(throttle: float, steer: float, brake: float, is_parked: bool) -> void:
+	parked = is_parked
+	_wanted_throttle = 0.0 if parked else clampf(throttle, -1.0, 1.0)
+	_wanted_steer = 0.0 if parked else clampf(steer, -1.0, 1.0)
+	_wanted_brake = 1.0 if parked else clampf(brake, 0.0, 1.0)
+	if not parked:
+		_wake()
+
+
+func set_load(kg: float) -> void:
+	var next := clampf(kg, 0.0, MAX_LOAD)
+	if is_equal_approx(next, load_kg) and is_equal_approx(mass, DRY_MASS + next):
+		return
+	load_kg = next
+	mass = DRY_MASS + load_kg
+	var carried := load_kg / mass
+	center_of_mass = Vector3(0.0, 0.94 + 0.47 * carried, 1.30 * carried)
+	# kg m². A dense battery keel keeps the cabin's centre of gravity low.
+	inertia = Vector3(2.24, 3.02, 1.22) * DRY_MASS + Vector3(1.67, 2.07, 0.72) * load_kg
+	_wake()
+
+
+func set_lights(on: bool) -> void:
+	art.set_lights(on)
+
+
+func set_hatch(amount: float) -> void:
+	art.set_hatch(amount)
+
+
+func eye_transform() -> Transform3D:
+	return art.eye.global_transform
+
+
+func exit_position() -> Vector3:
+	return art.exit.global_position
+
+
+func recover(at: Transform3D) -> void:
+	# The caller chooses a clear landing point. Preserve heading and gentle slopes,
+	# discard an inverted or singular frame, and come to rest with the brake set.
+	_wake()
+	var up := at.basis.y.normalized()
+	if up.dot(Vector3.UP) < 0.80:
+		up = Vector3.UP
+	var forward := -at.basis.z.slide(up)
+	if forward.length_squared() < 0.001:
+		forward = Vector3.FORWARD.slide(up)
+	var aligned := Transform3D(Basis.looking_at(forward.normalized(), up), at.origin)
+	if is_inside_tree():
+		global_transform = aligned
+		reset_physics_interpolation()
+	else:
+		transform = aligned
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	drive(0.0, 0.0, 1.0, true)
+	_throttle = 0.0
+	_steer = 0.0
+	_brake = 1.0
+	speed_mps = 0.0
+	forward_mps = 0.0
+	grounded_wheels = 0
+	_assist.reset()
+	assist_active = false
+	assist_brake = 0.0
+	terrain_limit_mps = MAX_SPEED
+	for i in WHEEL_COUNT:
+		wheel_heights[i] = RADIUS
+		wheel_grounded[i] = false
+		wheel_slip[i] = 0.0
+		wheel_yaw[i] = 0.0
+		wheel_pressure[i] = 0.0
+		_angular_rate[i] = 0.0
+	_sync_art()
+
+
+func _wake() -> void:
+	_park_timer = 0.0
+	_missing_tile = false
+	if freeze:
+		freeze = false
+	if sleeping:
+		sleeping = false
+
+
+func _physics_process(delta: float) -> void:
+	if art == null or freeze:
+		return
+	_sync_art()
+	var settled := grounded_wheels >= 4 and linear_velocity.length() < 0.044 \
+			and angular_velocity.length() < 0.03
+	_park_timer = _park_timer + delta if parked and settled else 0.0
+	if parked and (_missing_tile or _park_timer >= 0.5):
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+		speed_mps = 0.0
+		forward_mps = 0.0
+		freeze = true
+		_sync_art()
+
+
+func _sync_art() -> void:
+	for i in WHEEL_COUNT:
+		art.move_wheel(i, wheel_heights[i], wheel_yaw[i], _wheel_phase[i])
+	var new_speed := roundi(speed_mps * 10.0)
+	if _displayed != new_speed:
+		_displayed = new_speed
+		art.display_speed(speed_mps)
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if art == null or freeze:
+		return
+	var pose := state.transform
+	var step := state.step
+	forward_mps = -pose.basis.z.dot(state.linear_velocity)
+	speed_mps = state.linear_velocity.slide(pose.basis.y).length()
+	_throttle = move_toward(_throttle, _wanted_throttle, step * 3.7)
+	_steer = move_toward(_steer, _wanted_steer, step * (4.8 if _wanted_steer == 0.0 else 2.7))
+	_brake = move_toward(_brake, _wanted_brake, step * 8.0)
+	if assist_enabled and not parked:
+		assist_brake = _assist.brake(state, _ray, speed_mps)
+	else:
+		_assist.reset()
+		assist_brake = 0.0
+	assist_active = assist_brake > _brake + 0.025 and grounded_wheels > 0
+	terrain_limit_mps = _assist.limit_mps
+	_powertrain()
+	# Countersteering rear axle and an inside/outside Ackermann correction.
+	var curvature := _steer * minf(MAX_CURVATURE, CORNER_ACCEL / maxf(1.0, speed_mps * speed_mps))
+	var space := state.get_space_state()
+	var total_load := 0.0
+	var com := pose * center_of_mass
+	grounded_wheels = 0
+	for i in WHEEL_COUNT:
+		var hub := _axles[i]
+		wheel_yaw[i] = atan(curvature * hub.z / (1.0 - curvature * hub.x))
+		var forward := -pose.basis.z.rotated(pose.basis.y, wheel_yaw[i])
+		_wheel_forward[i] = forward
+		var axle := pose * hub
+		var height := _probe(i, space, axle, pose.basis.y, forward)
+		wheel_grounded[i] = height >= -DROOP
+		var target := RADIUS + clampf(height, -DROOP, BUMP)
+		wheel_heights[i] = maxf(target, move_toward(wheel_heights[i], target, step * 2.30))
+		if wheel_grounded[i]:
+			grounded_wheels += 1
+			var offset := contact_points[i] - com
+			_contact_velocity[i] = state.linear_velocity + state.angular_velocity.cross(offset)
+			var compression_rate := -_contact_velocity[i].dot(contact_normals[i])
+			wheel_pressure[i] = _support(height, compression_rate)
+			total_load += wheel_pressure[i]
+		else:
+			wheel_pressure[i] = 0.0
+	# A parked save may restore outside the player's collision tile. Distinguish
+	# unloaded relief from an actual airborne vehicle before letting it settle.
+	_missing_tile = false
+	if parked and grounded_wheels == 0:
+		_ray.from = pose.origin + Vector3.UP * 2.0
+		_ray.to = pose.origin - Vector3.UP * 256.0
+		_missing_tile = space.intersect_ray(_ray).is_empty()
+	# The six motors apportion torque by instantaneous wheel pressure. Do not
+	# apply the entire chassis demand to a lone cleat on takeoff or landing.
+	var reference := maxf(total_load, mass * LUNAR_G * 0.68)
+	for i in WHEEL_COUNT:
+		if wheel_grounded[i]:
+			_contact(i, state, wheel_pressure[i] / reference)
+		else:
+			# Airborne wheels coast. No propulsion or artificial levelling in flight.
+			_angular_rate[i] = move_toward(_angular_rate[i], 0.0, step * (0.4 + 6.0 * _brake))
+			wheel_slip[i] = 0.0
+		_wheel_phase[i] = fposmod(_wheel_phase[i] + _angular_rate[i] * step, TAU)
+
+
+func _powertrain() -> void:
+	var direction := signf(_throttle)
+	var limit := MAX_SPEED if direction >= 0.0 else REVERSE_SPEED
+	# Steering requests a slower corner before the tyres run out of grip.
+	limit *= 1.0 - 0.50 * _steer * _steer
+	var rate := direction * forward_mps
+	var torque := 1.0 - smoothstep(limit * 0.79, limit * 1.045, rate)
+	var motor := _throttle * torque * DRY_MASS * 1.53
+	if direction < 0.0:
+		motor *= 0.79
+	_brake_fraction = maxf(_brake, smoothstep(limit, limit + 3.0, rate) * absf(_throttle) * 0.49)
+	_brake_fraction = maxf(_brake_fraction, assist_brake)
+	if rate < -0.32:
+		# Regenerate to a stop before applying reverse torque.
+		_brake_fraction = maxf(_brake_fraction, absf(_throttle))
+		motor = 0.0
+	_drive_force = motor * (1.0 - _brake_fraction)
+
+
+func _probe(i: int, space: PhysicsDirectSpaceState3D, axle: Vector3, up: Vector3,
+		forward: Vector3) -> float:
+	# Sample the contact arc so a crest reaches the leading cleats before the hub.
+	var travel := -INF
+	var right := forward.cross(up)
+	for probe: Vector3 in PROBES:
+		var base := axle + forward * probe.z + right * probe.x
+		var rise := probe.y
+		_ray.from = base + up * 1.03
+		_ray.to = base - up * (DROOP - rise)
+		var hit := space.intersect_ray(_ray)
+		if hit.is_empty():
+			continue
+		var normal: Vector3 = hit.normal
+		if normal.dot(up) < 0.44 or normal.y < 0.34:
+			continue
+		var point: Vector3 = hit.position
+		var contact_height := (point - axle).dot(up) - rise
+		if contact_height > travel:
+			travel = contact_height
+			contact_points[i] = point
+			contact_normals[i] = normal
+	return travel
+
+
+func _support(height: float, down_speed: float) -> float:
+	# Progressive bump stop under a compressed, precharged strut. The extension
+	# curve falls to zero at full droop, retaining useful travel over hollows.
+	var spring := 10300.0
+	var pressure := DRY_PRELOAD + spring * height
+	if height < 0.0:
+		var compression := maxf(0.0, 1.0 + height / DROOP)
+		pressure = DRY_PRELOAD * pow(compression, 2.5)
+		spring = 2.5 * DRY_PRELOAD / DROOP
+	var taper := smoothstep(-DROOP, -DROOP * 0.39, height)
+	var damping := 1.51 * sqrt(spring * mass / WHEEL_COUNT) * taper
+	pressure += damping * down_speed
+	pressure += 31000.0 * maxf(0.0, height - 0.132)
+	return clampf(pressure, 0.0, mass * 2.7)
+
+
+func _contact(i: int, state: PhysicsDirectBodyState3D, load_fraction: float) -> void:
+	var normal := contact_normals[i]
+	var relative := contact_points[i] - state.transform.origin
+	var velocity := _contact_velocity[i]
+	var pressure := wheel_pressure[i]
+	var along := _wheel_forward[i].slide(normal).normalized()
+	var across := along.cross(normal)
+	var longitudinal := velocity.dot(along)
+	var lateral := velocity.dot(across)
+	var share := mass * load_fraction
+	# Static hold and regenerative drag transition smoothly through zero speed.
+	var roll := 0.098 + (1.0 - absf(_throttle)) * 0.19
+	var stop := roll + _brake_fraction * 2.30
+	var demand_x := _drive_force * load_fraction - share * clampf(longitudinal * 10.0, -stop, stop)
+	var demand_y := -share * lateral * 8.6
+	var hold := (1.0 - smoothstep(0.03, 0.75, absf(longitudinal))) * (1.0 - absf(_throttle))
+	demand_x += hold * share * LUNAR_G * along.y
+	demand_y += share * LUNAR_G * across.y
+	# The motor, brakes and lateral correction share the same contact patch.
+	var grip := pressure * TREAD_GRIP
+	var side_force := clampf(demand_y, -grip, grip)
+	var available := sqrt(maxf(0.0, grip * grip - side_force * side_force))
+	var drive_force := clampf(demand_x, -available, available)
+	var skid := clampf((demand_x - drive_force) / maxf(DRY_PRELOAD, pressure), -1.0, 1.0)
+	wheel_slip[i] = clampf(absf(skid) + absf(lateral) * 0.46, 0.0, 1.0)
+	_angular_rate[i] = (longitudinal + skid * minf(1.4, absf(longitudinal))) / RADIUS
+	var force := normal * pressure + along * drive_force + across * side_force
+	state.apply_force(force, relative)

@@ -9,6 +9,7 @@ const RADIUS := 0.625
 var model: Node3D
 var wheels: Array[Node3D] = []
 var bogies: Array[Node3D] = []
+var arms: Array[Node3D] = []
 var pivots: Array[Node3D] = []
 var lights: Array[SpotLight3D] = []
 var cabin: OmniLight3D
@@ -31,6 +32,7 @@ func make() -> void:
 		wheels.append(_part("Wheel_"+key))
 		pivots.append(_part("Steer_"+key))
 		bogies.append(_part("Suspension_"+key))
+		arms.append(_part("Wishbone_"+key))
 
 	var dial := _part("PilotDisplay")
 	speed = Label3D.new()
@@ -55,7 +57,7 @@ func make() -> void:
 	for side: float in [-1.,1.]:
 		var beam := SpotLight3D.new()
 		beam.name = "BeamPort" if side<0 else "BeamStarboard"
-		beam.position=Vector3(.87*side,1.21,-2.82)
+		beam.position = _part("Beam_L" if side < 0 else "Beam_R").position
 		beam.rotation=Vector3(deg_to_rad(-6.0),deg_to_rad(side*-4.),0)
 		beam.light_energy=27.5
 		beam.light_color=Color("fafff1")
@@ -81,6 +83,8 @@ func move_wheel(index: int, height: float, steer: float, phase: float) -> void:
 	bogies[index].position.y = height
 	pivots[index].rotation.y = steer
 	wheels[index].rotation.x = -phase
+	var side := 1.0 if index % 2 else -1.0
+	arms[index].rotation.z = asin(clampf((height - RADIUS) / (side * 0.566), -1.0, 1.0))
 
 
 func set_hatch(amount: float) -> void:

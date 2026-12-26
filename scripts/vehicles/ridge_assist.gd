@@ -1,0 +1,86 @@
+extends RefCounted
+## Preview the terrain beneath both wheel lines and the keel. The driver still
+## chooses the line. Only the existing brakes can reduce the approach speed.
+
+const INTERVAL := 0.12
+const SPACING := 3.0
+const HALF_WIDTH := 1.35
+const MOON_G := 1.62
+const CRUISE := 16.0
+const CRAWL := 2.35
+const APPROACH_DECEL := 1.50
+
+var limit_mps := CRUISE
+var _next_sample := 0.0
+
+
+func reset() -> void:
+	_next_sample = 0.0
+	limit_mps = CRUISE
+
+
+func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
+		speed: float) -> float:
+	if speed < 1.1:
+		reset()
+		return 0.0
+	_next_sample -= state.step
+	if _next_sample <= 0.0:
+		_next_sample = INTERVAL
+		var direction := state.linear_velocity.slide(Vector3.UP).normalized()
+		if direction.length_squared() > 0.5:
+			limit_mps = _survey(state.get_space_state(), ray, state.transform.origin, direction, speed)
+	if limit_mps >= CRUISE:
+		return 0.0
+	return smoothstep(limit_mps - 0.75, limit_mps + 0.53, speed)
+
+
+func _survey(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQueryParameters3D,
+		origin: Vector3, direction: Vector3, speed: float) -> float:
+	var side := direction.cross(Vector3.UP)
+	var previous_ground := 0.0
+	var previous_slope := 0.0
+	var previous_bank := 0.0
+	var allowance := CRUISE
+	# Stay within the guaranteed collision patch, even just before it shifts.
+	var count := clampi(ceili((speed * speed / (2.0 * APPROACH_DECEL) + 12.0) / SPACING), 6, 20)
+	for i in range(count + 1):
+		var distance := i * SPACING
+		var centre := origin + direction * distance
+		var reach := 4.5 + distance * 0.95
+		var samples := Vector3.ZERO
+		for column in 3:
+			var p := centre + side * ((column - 1) * HALF_WIDTH)
+			ray.from = p + Vector3.UP * reach
+			ray.to = p - Vector3.UP * reach
+			var hit := space.intersect_ray(ray)
+			if hit.is_empty():
+				return minf(allowance, _approach(CRAWL, distance, -0.4 * distance, speed))
+			var point: Vector3 = hit.position
+			samples[column] = point.y
+		var ground := (samples.x + 2.0 * samples.y + samples.z) * 0.25
+		var slope := (ground - previous_ground) / SPACING if i > 0 else 0.0
+		var bank := (samples.z - samples.x) * 0.5 / HALF_WIDTH
+		var grade := maxf(absf(slope), absf(bank))
+		var safe := lerpf(CRUISE, CRAWL, smoothstep(0.17, 0.73, grade))
+		if i >= 2:
+			# Convex crests unload the suspension at v²/r equal to gravity. A
+			# hollow can tolerate higher v²/r until it reaches the bump stops.
+			var curvature := (slope - previous_slope) / SPACING
+			var budget := 1.10 if curvature < 0 else 4.20
+			var magnitude := maxf(0.001, absf(curvature) - 0.004)
+			safe = minf(safe, sqrt(budget / magnitude))
+			safe = minf(safe, 0.52 * SPACING / maxf(0.001, absf(bank - previous_bank)))
+		var approach := _approach(maxf(safe, CRAWL), distance - SPACING, ground - origin.y, speed)
+		allowance = minf(allowance, approach)
+		previous_bank = bank
+		previous_ground = ground
+		previous_slope = slope
+	return allowance
+
+
+func _approach(target: float, distance: float, rise: float, speed: float) -> float:
+	# v² = u² + 2as. Leave space for the nose, a sample period and actuator lag.
+	var available := maxf(0.0, distance - 2.75 - speed * (INTERVAL + 0.12))
+	var work := APPROACH_DECEL * available + MOON_G * minf(0.0, rise)
+	return sqrt(target * target + 2.0 * maxf(0.0, work))

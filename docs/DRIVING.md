@@ -1,0 +1,51 @@
+# Driving the Kestrel S6
+
+The rover uses a Jolt rigid body. Each wheel samples five points on its tread against layer 1. The contact at the highest effective elevation supplies a terrain normal and a lever arm about the loaded centre of mass. Precharged struts extend into hollows and build pressure against progressive bump stops. Motor torque, brake demand and lateral correction share each wheel's grip. Angular momentum, gravity and collisions move the chassis during jumps.
+
+## Integration
+
+Preload `res://scripts/vehicles/kestrel.gd`, construct one body, call `make(quality)` and add it to the world. The body is on layer 4. The world and solid obstacles use layer 1. The resting origin is ground beneath the middle axle, forward is local −Z and ride height comes from the six struts. The physical terrain patch should follow the occupied vehicle.
+
+| Call | Contract |
+| --- | --- |
+| `drive(throttle, steer, brake, parked)` | Call each physics tick. Positive throttle is forward, negative reverses. Positive steering turns right. The first two values span ±1. Brake spans 0 to 1. Park brakes to rest, then freezes. The next unparked command wakes it. |
+| `set_load(kg)` | Payload from 0 to 1,600 kg. Moves mass towards the aft bed and changes inertia. Dry mass is 1,750 kg. |
+| `set_lights(on)`, `set_hatch(amount)` | Headlamp switch and normalised port door opening. |
+| `eye_transform()`, `exit_position()` | World-space driver marker and nominal dismount point. The player controller chooses the view pitch and verifies terrain and clear space. |
+| `recover(at)` | Place on a caller-selected clear ground transform, discard inversion, reset motion, brake and park. Preserve a supplied gentle slope. Parked saves outside the streamed collision patch remain frozen. |
+
+- `art` exposes the original KestrelArt rig. The chassis updates the speed display, steering, wheel travel, roll and arm angles. `speed_mps` is absolute planar speed. `forward_mps` is signed.
+- `grounded_wheels` and the arrays `wheel_grounded`, `wheel_pressure` (newtons), `contact_points`, `contact_normals`, `wheel_slip` (0–1), `wheel_heights` and `wheel_yaw` drive feedback. Order is FL FR ML MR RL RR. Read world-space contact points only for grounded, loaded wheels. Ignore frozen vehicles when emitting dust.
+- `assist_enabled` defaults to true. `assist_active` indicates intervention beyond the driver's own brake input. `assist_brake` is the requested fraction and `terrain_limit_mps` is the predicted approach speed. This switch controls terrain preview braking. The motor controller always tapers torque at cruise speed and reduces Ackermann steering angles at speed.
+
+The terrain assist samples three longitudinal lines every 0.12 simulation seconds, up to 60 m ahead. Its braking envelope accounts for grade changes, bank transitions, downward gravitational work and actuator lag. It can slow an approach. The driver still chooses the line, and steep oblique crater rims can launch the vehicle.
+
+## Regression checks
+
+From the project root with the GLB imported, run the two tests separately.
+
+```sh
+tools/lf --headless --fixed-fps 60 --single-threaded-scene -s tests/vehicles/drive.gd
+tools/lf --headless --fixed-fps 60 --single-threaded-scene -s tests/vehicles/polar.gd
+```
+
+These use the actual vehicle mesh, control API, Jolt physics and project gravity. The fixed clock advances simulation without waiting in real time. They measure simulated motion independently of rendering speed. The second test uses the streaming collision terrain without rocks, buildings or operators.
+
+| Check | Observed on the development host |
+| --- | --- |
+| Flat-bed tests | 69 checks, including a barrier, a compound 11° grade with 7° bank, uphill restart, six wheel-authoring checks, unloaded save, and rollover recovery |
+| Freefall | 1.620 m/s², no airborne thrust |
+| Eight seconds of full torque | 11.22 m/s dry, 6.10 m/s with 1,300 kg |
+| Cruise and reverse | 15.95 m/s and 5.16 m/s |
+| Service stop | 30.06 m from 11.21 m/s dry |
+| Same crest approach | 8.11 m/s unassisted, 2.20 m/s assisted |
+| Four-second turn, 60 Hz vs 0.2× playback | Endpoint difference about 1.1 cm |
+| Streaming polar terrain | Landing Bench to Cold Cut and back with 1,100 kg on the return |
+
+An occasional Jolt job-pool wait warning appeared during accelerated multithreaded tests on the shared development machine. Check again on the target hardware. Camera comfort, actual input feel, world-object clearance, particle response and visual wheel contact need a graphical pass.
+
+## Corridor finding
+
+A direct chord to Cold Cut crosses a steep oblique rim near X −335, Z −405. The first unassisted test rolled there. Preview braking reduced flight but could still leave the body at an unsafe bank. A route through **X −368, Z −335** avoids that face. Query Y from the current terrain. The two-leg survey measures roughly 927 m, only 11 m longer than the chord.
+
+The trial requested 12.5 m/s outbound and 10 m/s on return, with preview braking reaching about 5 m/s near the steepest transitions. It reached 11.0 and 9.16 m/s respectively. The dry crossing took 117.9 s and the loaded return 130.2 s in simulation. Both parked within 0.5 m of the goal and retained at least one wheel contact throughout. Allow four metres of lateral tracking error around this test line plus vehicle width. Freight routing should check actual obstacle clearance and choose slow approaches near crests.
