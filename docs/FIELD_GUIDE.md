@@ -68,9 +68,9 @@ The region map faces north. Compare terrain and current sunlight with the power 
 | Secondary action | X | X |
 | Back | Escape, Backspace or right mouse | B |
 
-In the construction book, number keys 1 through 0 choose a visible plate. Use Z and R or D-pad left and right to rotate a projection. Hold Ctrl or LT for fine adjustment. Aim down toward your feet to reduce range. Change the automatic lead preference with Survey. Click or press X to commit. Hold Sprint while committing to repeat the same tool. Hold the dismantling tool on its target to recover the installation and its leads. Loose materials stay at the site.
+In the construction book, number keys 1 through 0 choose a visible plate. Use Z and R or D-pad left and right to rotate a projection. Hold Ctrl or LT for fine adjustment. Aim down toward your feet to reduce range. Adjust the distance with the wheel or LT and D-pad up or down. Change the automatic lead preference with Survey. Click, press X or pull RT to commit. Hold Sprint while committing to repeat the same tool. Release RT between placements. Hold the dismantling tool on its target to recover the installation and its leads. Loose materials stay at the site.
 
-With a site tool in hand, Change view opens a nearby powered mast. Pan with movement and orbit with look. The wheel or Jump raises the camera. Hold Precision with Jump to lower it. Put the tool away, then back out again to return to the suit.
+With a site tool in hand, Change view opens a nearby powered mast. Pan with movement and orbit with look. Use the wheel to change height, or Jump to rise. Hold Precision with Jump to lower it. On a controller these are A and LT + A. Put the tool away, then back out again to return to the suit.
 
 ## Field desk and machine consoles
 

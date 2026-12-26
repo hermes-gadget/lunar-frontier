@@ -337,3 +337,10 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 
 * Matched three gauges to the shared rover inventory. Tested 3,845 scale checks, 147 headless transfer checks and the [loading sequence on Low and High](../captures/expedition/payload). The 13 silica pallets read 1,092 kg and light eleven segments. The last one lights at 1,100 kg. Taking the freight and restoring a save updates all three.
 * The rear readout is best viewed before boarding. The number is small in chase view on Low. On High temporal filtering can briefly leave a faint trace when changing the display.
+
+
+## Pad, keyboard and steep cabin views
+
+* Used both sticks and shoulder buttons, remapped controls, keyboard and pointer for placements. Exercised fine rotation, extension on foot, height in relay mode, repeated builds, pause, cancellation, trigger thresholds, the wheel, atlas and tool handoff. All 60 construction checks passed. [Control and cabin captures](../captures/expedition/controls).
+* Swept 27,075 cabin poses against the opaque triangles of Kestrel's imported command deck and roof. Measured the unobstructed view toward a point 16 m ahead across stabilisation strengths through 90%. The largest observed angle was 17.40°. Settled all six wheels on a 44.5% polar grade and looked up, down and across it at 71° and 48° vertical fields of view. All 102 checks passed.
+* Reviewed the new overhead pressure legend from the downhill seat on Low and High after regenerating the full cockpit in Blender.

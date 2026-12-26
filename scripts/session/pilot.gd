@@ -229,12 +229,25 @@ func tick(dt: float, inputs: Controls, can_drive: bool) -> void:
 	if charge>6.: _power_pulse = false
 
 
+static func cabin_basis(full: Basis, stabilise: float) -> Basis:
+	# DriverEye looks through -22.8° to +12.7° of glass at neutral head
+	# height. The resting gaze is already 8.4° below the vehicle axis.
+	# Follow a steep grade smoothly before levelling would look into the
+	# dash or headliner. Roll and the player's own look stay independent.
+	var slope:=asin(clampf(-full.z.y,-1.,1.))
+	var onset:=deg_to_rad(9. if slope>0. else 13.)
+	var excess:=maxf(0.,absf(slope)-onset)
+	var follow:=signf(slope)*excess*excess/(excess+deg_to_rad(3.))
+	var level:=Basis(Vector3.UP,full.get_euler().y)*Basis(Vector3.RIGHT,follow)
+	return full.slerp(level,stabilise)
+
+
 func view(dt: float, stabilise: float) -> Transform3D:
 	if not chase:
 		var head := rover.eye_transform()
 		var full := head.basis.orthonormalized()
-		var level := Basis(Vector3.UP,rover.rotation.y)
-		var damp := full.slerp(level,clampf(stabilise,0,.63))
+		stabilise=clampf(stabilise,0.,.9)
+		var damp := cabin_basis(full,stabilise)
 		head.basis = damp * Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
 		head.origin += head.basis.y*_spring*(1.-stabilise)
 		return head

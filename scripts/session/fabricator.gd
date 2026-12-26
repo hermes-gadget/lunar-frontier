@@ -17,6 +17,8 @@ const SNAP := 9.
 const MAST_RANGE := 86.
 const HOVER := 1.56
 const ANGLE := PI/12.
+const REACH_STEP := .8
+const REACH_LIMIT := 12.
 const VALID := Color("6ef4de")
 const INVALID := Color("ff6044")
 signal placed(id: int)
@@ -56,9 +58,12 @@ var aerial := 0
 var pivot := Vector3.ZERO
 var height := 27.
 var _tilt := -.99
-var _zoom := 0.
+var reach_offset := 0.
 var _confirm := false
-var _rt := false
+var _repeat_confirm := false
+var _reclaiming := false
+var _adjusting := ""
+var _adjust_delay := 0.
 var _held_target := 0
 var _time := 0.
 var _guide_ticket := ""
@@ -69,6 +74,7 @@ func setup(field: Node) -> void:
 	name="Survey tools"
 	game=field
 	controls=field.inputs
+	controls.navigation_reset.connect(_cancel_input)
 	yard=field.yard
 	camp=field.camp
 	camera=field.camera
@@ -76,6 +82,22 @@ func setup(field: Node) -> void:
 
 func operating() -> bool:
 	return not mode.is_empty() or aerial!=0
+
+
+func can_repeat() -> bool:
+	return mode not in ["","reclaim","hearth","crew_wing","workshop"]
+
+
+func _exit_tree() -> void:
+	if controls: controls.build_context(false)
+
+
+func _cancel_input() -> void:
+	_confirm=false
+	_repeat_confirm=false
+	_reclaiming=false
+	_adjusting=""
+	hold=0.
 
 
 func _release() -> void:
@@ -87,13 +109,13 @@ func _release() -> void:
 	selected=0
 	target=0
 	mode=""
-	hold=0.
+	_cancel_input()
 	_held_target=0
 	_last_cut=Vector3i.MAX
 	boulder={}
 	hold_duration=RECLAIM_TIME
-	_confirm=false
-	_zoom=0.
+	controls.build_context(false)
+	reach_offset=0.
 	valid=false
 	plan={}
 	site_hints.clear()
@@ -123,6 +145,7 @@ func equip(kind: String, from := 0) -> void:
 	if not Book.available(kind): return
 	_release()
 	mode=kind
+	controls.build_context(can_repeat())
 	_turned=false
 	selected=from
 	previous=kind
@@ -230,46 +253,70 @@ func survey_camera(dt: float, move: bool) -> void:
 	camera.transform=Transform3D(aim,eye)
 
 
+func _adjust(op: String) -> void:
+	if op=="map" or op=="camera":
+		reach_offset=clampf(reach_offset+(REACH_STEP if op=="map" else -REACH_STEP),-REACH_LIMIT,REACH_LIMIT)
+		return
+	var sign_turn:=1 if op=="left" else -1
+	if not _turned and plan.has("yaw"): yaw=plan.yaw
+	_turned=true
+	yaw=wrapf(yaw+sign_turn*(deg_to_rad(2.) if controls.held("slow") else ANGLE),-PI,PI)
+	game.audio.one("select","Interface",-3.,1.08)
+
+
+func _repeat_adjustment(dt: float) -> void:
+	if _adjusting=="": return
+	if not controls.held(_adjusting) or not ghost:
+		_adjusting=""
+		return
+	if _adjusting in ["map","camera"] and (aerial!=0 or not controls.held("slow")):
+		_adjusting=""
+		return
+	_adjust_delay-=dt
+	if _adjust_delay<=0.:
+		_adjust(_adjusting)
+		_adjust_delay=.105
+
+
 func input(event: InputEvent) -> bool:
 	if not operating(): return false
 	if controls.pressed(event,"back"):
 		cancel()
 		game.audio.one("select","Interface")
 		return true
+	if ghost:
+		for op: String in ["left","right","map","camera"]:
+			if op in ["map","camera"] and (aerial!=0 or not controls.held("slow")): continue
+			if not controls.pressed(event,op,true): continue
+			_adjust(op)
+			# Digital pads don't send keyboard echo. Hold for a continuous
+			# adjustment, but never repeat a placement or a dismantle.
+			if event is InputEventJoypadButton:
+				_adjusting=op
+				_adjust_delay=.37
+			return true
 	if controls.pressed(event,"camera"):
 		use_mast()
 		return true
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		var direction:=1. if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.
 		if aerial!=0: height=clampf(height-3.*direction,9.,68.)
-		else: _zoom=clampf(_zoom+direction*.8,-12.,12.)
+		elif ghost: _adjust("map" if direction>0. else "camera")
 		return true
 	if mode=="":
-		if controls.pressed(event,"use") or controls.pressed(event,"action"):
+		if controls.pressed(event,"use") or controls.tool_pressed(event):
 			_confirm=true
 			return true
 		return false
-	if controls.pressed(event,"left",true) or controls.pressed(event,"right",true):
-		var sign_turn:=1 if controls.pressed(event,"left",true) else -1
-		if not _turned and plan.has("yaw"):yaw=plan.yaw
-		_turned=true
-		yaw=wrapf(yaw+sign_turn*(deg_to_rad(2.) if controls.held("slow") else ANGLE),-PI,PI)
-		game.audio.one("select","Interface",-3.,1.08)
-		return true
 	if controls.pressed(event,"survey") and ghost:
 		auto_wire=not auto_wire
 		game.audio.one("select","Interface")
 		return true
-	if event is InputEventJoypadMotion and event.axis==JOY_AXIS_TRIGGER_RIGHT:
-		if event.axis_value<.38: _rt=false
-		elif event.axis_value>.72 and not _rt:
-			_rt=true
-			_confirm=true
-		return true
-	if controls.pressed(event,"use") or controls.pressed(event,"action"):
+	if controls.pressed(event,"use") or controls.tool_pressed(event):
 		_confirm=true
+		_repeat_confirm=can_repeat() and controls.held("run")
 		return true
-	return false
+	return event is InputEventJoypadMotion and event.axis==JOY_AXIS_TRIGGER_RIGHT
 
 
 func _avoid() -> Array:
@@ -315,7 +362,7 @@ func floor_point() -> Vector3:
 			close=i
 		previous=delta
 		i+=STEP
-	return yard.field.ground(Foundation.xz(eye+flat*clampf(reach+_zoom,2.25,Yard.MAX_REACH)))
+	return yard.field.ground(Foundation.xz(eye+flat*clampf(reach+reach_offset,2.25,Yard.MAX_REACH)))
 
 
 func _row_snap(point: Vector3) -> Dictionary:
@@ -564,8 +611,7 @@ func _links() -> void:
 func step(dt: float) -> void:
 	_time+=dt
 	if not operating() or not game.free_look:
-		_confirm=false
-		hold=0.
+		_cancel_input()
 		return
 	if mode=="":
 		if _confirm:
@@ -574,20 +620,25 @@ func step(dt: float) -> void:
 			else: game.screen_requested.emit("build")
 		_confirm=false
 		return
+	_repeat_adjustment(dt)
 	if ghost: _site()
 	else: _links()
 	var commit:=_confirm
 	_confirm=false
 	if mode=="reclaim":
+		# A resting finger, or a trigger held through a menu, cannot arm a
+		# destructive action. Use the same deliberate press as placement.
+		_reclaiming=(commit or _reclaiming) and controls.tool_held()
 		var cut:Vector3i=boulder.get("id",Vector3i.MAX)
 		if _held_target!=target or _last_cut!=cut:
 			hold=0.
 			_held_target=target
 			_last_cut=cut
-		if valid and (controls.held("use") or controls.held("action")): hold+=dt
+		if valid and _reclaiming: hold+=dt
 		else: hold=0.
 		if hold<hold_duration:return
 		hold=0.
+		_reclaiming=false
 	elif not commit: return
 	if not valid:
 		game.audio.one("select","Interface",-2.,.57)
@@ -626,7 +677,7 @@ func step(dt: float) -> void:
 	if not ghost: line+="    /    "+tag(selected)+" to "+tag(target)
 	game.report(("Deploying "+label.to_lower()) if ghost else (label+" installed"),line)
 	placed.emit(id)
-	if controls.held("run") and not mode in ["hearth","crew_wing","workshop"]:
+	if _repeat_confirm:
 		if not ghost: selected=target
 	else: _release()
 	changed.emit()

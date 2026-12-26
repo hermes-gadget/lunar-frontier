@@ -172,3 +172,9 @@
 
 * Far Spur was easy to reach on first discovery. Returning after setting up the auger introduced a sharp turn near the stop, with insufficient space for the steering lock. Fit a tangent arc to the last corner only when the full swept path clears the terrain and installations. Replayed from the same departure save and stopped 0.66 m from the destination. The advisory, survey, dispatch and map checks passed.
 * **Open** · Automated incoming stock can occupy an entire expanded Harbor during an expedition. Workshop 22 could receive none of eight ilmenite loads at mission time 16,415 s. Cargo stays aboard. Reproduced on the second return from Far Spur.
+
+
+## Tool handoff and cabin view
+
+* A remapped confirm could also place the tool on the frame the book closed. A partial trigger could start salvage, and held inputs could keep adjusting the map or projection after leaving the screen. Gate trigger presses and clear held adjustments on context changes. Regression covers 60 input cases.
+* Strong horizon stabilisation could point the resting view at cabin fittings on large slopes. Follow the grade near the limits of the physical window. The downhill check exposed a ceiling legend facing away from the driver. Turned the type in the Blender model and rechecked both fields of view.

@@ -44,6 +44,10 @@ const DEFAULT_AXES := {
 	"slow":[JOY_AXIS_TRIGGER_LEFT,1.],"action":[JOY_AXIS_TRIGGER_RIGHT,1.],
 }
 const KEYS := {"north":"LS up","south":"LS down","west":"LS left","east":"LS right","slow":"LT","action":"RT"}
+const TRIGGER_ON := .72
+const TRIGGER_OFF := .38
+
+signal navigation_reset
 
 var pad := false
 var device := 0
@@ -56,6 +60,9 @@ var keys: Dictionary = {}
 var buttons: Dictionary = {}
 var run_toggle := false
 var _run_latched := false
+var _building := false
+var _trigger_latched: Dictionary[int, bool] = {}
+var _trigger_pressed := false
 var _mouse := Vector2.ZERO
 # Dedicated drive demand survives a switch of prompt glyphs. The vertical
 # stick belongs to walking, never to the Kestrel throttle.
@@ -117,6 +124,15 @@ func reset() -> void:
 
 
 func observe(event: InputEvent, capture_look: bool) -> void:
+	# Follow the trigger across page changes. A release can arrive after a
+	# build has closed, or while a dialog is covering the projection.
+	_trigger_pressed = false
+	if event is InputEventJoypadMotion and event.axis == JOY_AXIS_TRIGGER_RIGHT:
+		if event.axis_value < TRIGGER_OFF:
+			_trigger_latched.erase(event.device)
+		elif event.axis_value > TRIGGER_ON and not _trigger_latched.has(event.device):
+			_trigger_latched[event.device] = true
+			_trigger_pressed = true
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value)>.38):
 		pad = true
 		device = event.device
@@ -127,8 +143,24 @@ func observe(event: InputEvent, capture_look: bool) -> void:
 		if capture_look:
 			_mouse += event.screen_relative
 	if capture_look:_drive_event(event)
-	if capture_look and pressed(event,"run") and (pad or run_toggle):
+	if capture_look and not _building and pressed(event,"run") and (pad or run_toggle):
 		_run_latched = not _run_latched
+
+
+func tool_pressed(event: InputEvent) -> bool:
+	if event is InputEventJoypadMotion and event.axis == JOY_AXIS_TRIGGER_RIGHT:
+		return _trigger_pressed
+	return pressed(event,"action")
+
+
+func tool_held() -> bool:
+	return held("use") or Input.get_action_raw_strength(id("action"))>=TRIGGER_OFF
+
+
+func build_context(active: bool) -> void:
+	_building = active
+	if active:
+		_run_latched = false
 
 
 func _drive_event(event:InputEvent) -> void:
@@ -146,6 +178,9 @@ func _drive_event(event:InputEvent) -> void:
 
 func pad_connection(id_num:int,connected:bool) -> void:
 	_triggers.erase(id_num)
+	_trigger_latched.erase(id_num)
+	if not connected:
+		navigation_reset.emit()
 	if not connected and id_num==device:
 		pad=false
 		_run_latched=false
@@ -158,6 +193,7 @@ func drive_demand() -> float:
 
 
 func clear() -> void:
+	navigation_reset.emit()
 	_keys_drive=Vector2.ZERO
 	_triggers.clear()
 	_mouse = Vector2.ZERO
@@ -187,6 +223,8 @@ func look(dt: float, zoom := 1.) -> Vector2:
 
 
 func sprint() -> bool:
+	if _building:
+		return false
 	if pad or run_toggle:
 		return _run_latched
 	return held("run")

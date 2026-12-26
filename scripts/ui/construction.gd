@@ -120,7 +120,7 @@ func intercept(event: InputEvent) -> bool:
 				choose(index)
 				accept()
 			return true
-	if inputs.pressed(event,"build"):
+	if close_shortcut(event,"build"):
 		back()
 		return true
 	return false

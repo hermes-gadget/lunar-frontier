@@ -78,15 +78,19 @@ func _limit(p:Vector2) -> Vector2:
 	return p.clamp(Vector2(-3000,-3000),Vector2(3000,3000))
 
 
-func open() -> void:
-	game.show_panel(self)
-	show()
+func reset_navigation() -> void:
+	super.reset_navigation()
 	_key_pan=Vector2.ZERO
 	_stick_pan=Vector2.ZERO
 	_pan_keys.clear()
 	_zoom=Vector2.ZERO
-	_cursor_free=false
 	_drag=false
+
+
+func open() -> void:
+	game.show_panel(self)
+	show()
+	_cursor_free=false
 	_history=chart.history.paths()
 	_span_generation=""
 	_rebuild()
@@ -266,10 +270,10 @@ func _pin(at:Vector2) -> void:
 
 
 func intercept(event:InputEvent) -> bool:
-	if inputs.pressed(event,"map"):
-		if not event is InputEventJoypadButton:
-			back()
-			return true
+	if not event is InputEventJoypadButton and close_shortcut(event,"map",[KEY_HOME,KEY_H,
+		KEY_EQUAL,KEY_KP_ADD,KEY_MINUS,KEY_KP_SUBTRACT,KEY_END,KEY_DELETE,KEY_C]):
+		back()
+		return true
 	if event is InputEventKey:
 		var key:Key=event.physical_keycode
 		if key in [KEY_W,KEY_A,KEY_S,KEY_D]:

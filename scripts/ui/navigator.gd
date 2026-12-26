@@ -22,7 +22,37 @@ var _last_mouse := Vector2(-100,-100)
 func attach(controls: Inputs, mixer: Audio) -> void:
 	inputs = controls
 	audio = mixer
+	if not inputs.navigation_reset.is_connected(reset_navigation):
+		inputs.navigation_reset.connect(reset_navigation)
+	if not visibility_changed.is_connected(reset_navigation):
+		visibility_changed.connect(reset_navigation)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func reset_navigation() -> void:
+	# Releases in a child page or pause screen never reach the old page.
+	_held = Vector2i.ZERO
+
+
+func close_shortcut(event: InputEvent, op: String, reserved: Array = []) -> bool:
+	# A rebound field shortcut must not swallow the fixed menu controls.
+	if not inputs.pressed(event,op): return false
+	if event is InputEventJoypadButton:
+		if op=="wheel" and event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+			return true
+		return event.button_index not in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,
+			JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,
+			JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]
+	if event is InputEventMouseButton:
+		return event.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]
+	if event is InputEventKey:
+		var key: Key = event.keycode if event.keycode!=KEY_NONE else event.physical_keycode
+		if op=="wheel" and key in [KEY_Q,KEY_E,KEY_TAB,KEY_PAGEUP,KEY_PAGEDOWN]:
+			return true
+		return key not in reserved and key not in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,
+			KEY_LEFT,KEY_RIGHT,KEY_PAGEUP,KEY_PAGEDOWN,KEY_Q,KEY_E,KEY_TAB,KEY_ESCAPE,
+			KEY_BACKSPACE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_X]
+	return false
 
 
 func _process(dt: float) -> void:

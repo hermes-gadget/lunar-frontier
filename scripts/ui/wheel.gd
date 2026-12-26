@@ -80,7 +80,7 @@ func intercept(e:InputEvent) -> bool:
 		_held_at_open=false
 		if _touched and page_time>.12:accept()
 		return true
-	if inputs.pressed(e,"wheel"):
+	if close_shortcut(e,"wheel",[KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8]):
 		back()
 		return true
 	if e is InputEventMouseMotion:

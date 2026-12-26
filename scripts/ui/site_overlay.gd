@@ -240,11 +240,58 @@ func field_marker(at: Vector3, title: String, tint: Color) -> void:
 	copy(p+Vector2.DOWN*35,title,20,tint,strong,.5,true)
 
 
-func _legend(index: Vector2, op: String, label: String) -> float:
-	var key: String=field.inputs.hint(op)
-	var w:=keycap(index,key,18,TEXT,NAVY)
-	copy(index+Vector2(w+11,0),label,19,TEXT,strong)
-	return w+measure(label,19,strong)+39.
+func hint_groups() -> Array:
+	var controls=field.inputs
+	var height_keys: Array=[[controls.hint("jump"),"Raise"],
+		[controls.hint("slow")+" + "+controls.hint("jump"),"Lower"]]
+	if tool.mode=="":
+		return [[[controls.hint("build"),"Build"],[controls.hint("use"),"Inspect"]] + height_keys + [[controls.hint("back"),"Exit"]]]
+	var operation:="Build" if tool.ghost else ("Hold" if tool.mode=="reclaim" else "Select")
+	var keys: Array=[[controls.hint("action"),operation]]
+	if tool.ghost:
+		keys.append([controls.hint("left")+" / "+controls.hint("right"),"Rotate"])
+		keys.append([controls.hint("slow"),"Fine"])
+	if tool.can_repeat():
+		keys.append([controls.hint("run"),"Repeat on" if controls.held("run") else "Hold to repeat"])
+	keys.append([controls.hint("back"),"Cancel"])
+	var assistance: Array=[]
+	if tool.ghost and not tool.plan.get("parent",0):
+		assistance.append([controls.hint("survey"),"Auto link "+("on" if tool.auto_wire else "off")])
+	if tool.aerial!=0:
+		assistance.append_array(height_keys)
+	elif tool.ghost:
+		var change: String=controls.hint("slow")+" + "+controls.hint("map")+" / "+controls.hint("camera") if controls.pad else "Wheel"
+		assistance.append([change,"Reach %+.1f m"%tool.reach_offset if not is_zero_approx(tool.reach_offset) else "Reach"])
+	assistance.append([controls.hint("camera"),"Suit view" if tool.aerial else "Relay view"])
+	return [keys,assistance] if tool.ghost else [keys+assistance]
+
+
+func hint_rows(room: float) -> Array:
+	# Rebound keys vary considerably in width. Wrap whole actions rather
+	# than clipping a control at the edge of a narrow window.
+	var rows: Array=[]
+	for group: Array in hint_groups():
+		rows.append([])
+		var used:=0.
+		for entry: Array in group:
+			var width:=tag_width(entry[0],18)+measure(entry[1],19,strong)+11.
+			if used>0. and used+width>room:
+				rows.append([])
+				used=0.
+			rows[-1].append([entry[0],entry[1],width])
+			used+=width+30.
+	return rows
+
+
+func _legends(rows: Array, bottom_y: float) -> void:
+	for i in rows.size():
+		var width: float=30.*(rows[i].size()-1)
+		for item: Array in rows[i]: width+=item[2]
+		var index:=Vector2(center.x-width*.5,bottom_y-(rows.size()-1-i)*44.)
+		for entry: Array in rows[i]:
+			var w:=keycap(index,entry[0],18,TEXT,NAVY)
+			copy(index+Vector2(w+11,0),entry[1],19,TEXT,strong)
+			index.x+=entry[2]+30.
 
 
 func _draw() -> void:
@@ -260,15 +307,20 @@ func _draw() -> void:
 	var p:=Vector2(margin,margin+10)
 	if tool.aerial!=0:
 		var label:="SURVEY RELAY    /    %02d    ·    %.0f m"%[tool.aerial,tool.height]
-		copy(Vector2(center.x,p.y),label,21,OKAY,SMALL,.5,true)
+		var width:=measure(label,21,SMALL)
+		draw_rect(Rect2(span.x-margin-width-18,p.y-20,width+36,40),DARK)
+		copy(Vector2(span.x-margin,p.y),label,21,OKAY,SMALL,1.)
+	elif not field.visor.messages.is_empty():
+		var last: Dictionary=field.visor.messages[-1]
+		if last.title in ["Survey view","Survey signal lost"] and last.t>0.:
+			copy(Vector2(span.x-margin,p.y),last.note,20,WARN,strong,1.,true)
+	var w:=minf(span.x-2.*margin,1120.)
+	var rows:=hint_rows(w-56.)
+	var extra: float=(rows.size()-1)*44.
 	if tool.mode=="":
-		var foot:=Vector2(center.x-380.,span.y-72.)
-		draw_rect(Rect2(foot-Vector2(24,36),Vector2(804,72)),DARK)
-		foot.x+=_legend(foot,"build","Build")
-		foot.x+=_legend(foot,"use","Inspect")
-		foot.x+=_legend(foot,"jump","Raise")
-		foot.x+=_legend(foot,"slow","Precision / lower")
-		_legend(foot,"back","Exit")
+		var foot:=Vector2(center.x-w*.5,span.y-72.)
+		draw_rect(Rect2(foot-Vector2(0,36+extra),Vector2(w,72+extra)),DARK)
+		_legends(rows,foot.y)
 		return
 	var info:=Book.spec(tool.mode)
 	var tint: Color=field.visor.color_ok if tool.valid else WARN
@@ -277,13 +329,12 @@ func _draw() -> void:
 	line(r.position,r.position+Vector2(0,r.size.y),COPPER,4.)
 	copy(p+Vector2(8,3),info.code+"    /    SITE TOOLS",18,COPPER,SMALL)
 	copy(p+Vector2(8,39),info.name,28,PAPER,strong)
-	if tool.ghost:
+	if tool.ghost and not tool.plan.is_empty():
 		var angle:=roundi(fposmod(-rad_to_deg(tool.plan.yaw),360.))
 		var d: float=tool.plan.position.distance_to(field.actor.position)
 		var price: String="FREE" if yard.unlimited else "%d / %d frames"%[info.cost,yard.available_frames(tool.plan.position)]
 		copy(p+Vector2(8,77),"%03d°     %.1f m     %s"%[angle,d,price],19,SUB,SMALL)
-	var w:=minf(span.x-2.*margin,1120.)
-	var h:=173. if tool.detail!="" else 139.
+	var h:=(173. if tool.detail!="" else 139.)+extra
 	var box:=Rect2(center.x-w*.5,span.y-h-margin*.63,w,h)
 	draw_rect(box,DARK)
 	line(box.position,box.position+Vector2(w,0),tint,3.)
@@ -291,13 +342,5 @@ func _draw() -> void:
 	clipped(text-Vector2(minf(w-56.,measure(tool.note,25,strong))*.5,0),tool.note,25,w-56.,tint,strong)
 	if tool.detail!="": copy(text+Vector2(0,37),tool.detail,21,PAPER,null,.5)
 	var bottom:=Vector2(box.position.x+28.,box.end.y-38.)
-	line(bottom-Vector2(0,32),bottom+Vector2(w-56.,-32),Color(BORDER,.63))
-	var operation:="Build" if tool.ghost else ("Hold" if tool.mode=="reclaim" else "Select")
-	bottom.x+=_legend(bottom,"action",operation)
-	if tool.ghost:
-		bottom.x+=_legend(bottom,"left","Left")
-		bottom.x+=_legend(bottom,"right","Right")
-		bottom.x+=_legend(bottom,"slow","Fine")
-		if not tool.plan.parent: bottom.x+=_legend(bottom,"survey","Auto link "+("on" if tool.auto_wire else "off"))
-	if tool.mode!="reclaim": bottom.x+=_legend(bottom,"run","Repeat")
-	_legend(bottom,"back","Cancel")
+	line(bottom-Vector2(0,32+extra),bottom+Vector2(w-56.,-32-extra),Color(BORDER,.63))
+	_legends(rows,bottom.y)

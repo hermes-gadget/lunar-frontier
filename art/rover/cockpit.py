@@ -202,7 +202,7 @@ def cabin(parent,door):
             panel((s*.757,.685,2.55),-Z,.121,1.469,.042,'Graphite',.046,.006)
             panel((s*.757,.685,2.525),-Z,.05,1.328,.02,'Lamp',.022,.004)
             panel((s*.425,1.075,2.556),-Z,.62,.377,.084,'Gunmetal',.023,.006)
-            text((s*.425,1.079,2.509),-Z,"PRESSURE / EVA",.021,'Bone')
+            text((s*.425,1.079,2.509),-Z,"PRESSURE / EVA",.021,'Bone',up=-Y)
             for i in range(5):
                 p=V((s*.425+(i-2)*.091,1.006,2.509))
                 cyl(p,-Z,.023,.033,'Graphite',16)

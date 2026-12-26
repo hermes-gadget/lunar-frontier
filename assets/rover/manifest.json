@@ -6,7 +6,7 @@
   "generator": "art/rover/kestrel.py",
   "source": "art/rover/kestrel_s6.blend",
   "runtime": "assets/rover/kestrel_s6.glb",
-  "source_bytes": 4586993,
+  "source_bytes": 4585545,
   "runtime_bytes": 24963088,
   "geometry": {
     "mesh_instances": 52,
