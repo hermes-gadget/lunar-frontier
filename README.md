@@ -27,7 +27,7 @@ Use B or Y to browse the field kit. Choose a plate with Enter or A. Aim at the s
 
 Inspect the press with E or X. Use the field desk (Tab or View) to check the order or advance the shift. Collect the new frames from the press, return to Hearth and use **Deliver cargo**. Three newly pressed frames release the rover. Twelve complete the first order and open the ice survey. Later orders are in production.
 
-The [field guide](docs/FIELD_GUIDE.md) covers the build kit, freight, grid controls, recipe index and navigation.
+Use Q or LB for the tool wheel and M or D-pad up for the region map. Mark Cold Cut to start the first ice run. The [field guide](docs/FIELD_GUIDE.md) covers preparing for the trip, the build kit, freight, grid controls, process index and navigation.
 
 Use WASD or the left stick to move, the mouse or right stick to look, Shift or left-stick click to sprint, and Space or A to jump or brake. E or X also boards the rover. V or D-pad down switches views. Esc or Menu pauses the expedition. Use the pause menu for manual saves and settings. F5 saves quickly and F9 twice restores that slot.
 

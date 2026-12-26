@@ -69,3 +69,7 @@ Build book photographs in `assets/plates` come from a separate transparent Godot
 ### Interchangeable loads
 
 [Freight masters and checks](../art/cargo/README.md) cover six physical packaging styles with two LODs each. The near variants range from 5,036 to 7,680 triangles. The distant variants range from 288 to 548. Product codes and coloured strips on both sides distinguish items in the same handling class. Kestrel displays the heaviest cargo class on its deck. Its mass and inventory readouts include the whole hold.
+
+### Region map
+
+The [region shader](../shaders/region_chart.gdshader) reads the same one metre elevation data as collision. Relief lighting, contours, steep banks and current sunlight use this field. The chart overlays active circuits, conveyor paths, the rover position and the player's own driven tracks at run time. The tool wheels use custom vector symbols.

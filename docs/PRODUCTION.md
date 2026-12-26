@@ -5,7 +5,7 @@
 | 0 · Foundations | Approved design, isolated toolchain, verified exports tooling | Toolchain ready |
 | 1 · Art benchmark | Original lander, rover, habitat, polar terrain. Independent Godot still and motion review. | Initial visual benchmark accepted. Continue in-play reviews |
 | 2 · First Light | Arrival through first dispatch, EVA, construction, settings, save and restore | First delivery playable. Clean campaign through the pressure lock to order two on Low. Independent native playthrough pending |
-| 3 · Expeditions | Ice, driving, freight and working production | Route proofs, chemistry and first material handling tests passed |
+| 3 · Expeditions | Ice, driving, freight and working production | Five map layers, saved survey tracks and two tool wheels playable. Drove the first quarry to ice leg with campaign stock |
 | 4 · Settlement | Timetabled supply routes, forecasts, crew and advanced processing | Process selection, bill of materials, circuit controls, forecasts, relay links and shift clock playable. Crew and dispatch in production |
 | 5 · Departure | Five orders, launch, free play and sandbox | In planning |
 | 6 · Handoff | Native packages, QA evidence, controls, reproducible clean checkout | In planning |

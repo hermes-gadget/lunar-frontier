@@ -60,6 +60,21 @@ static func _orders(data:Variant, phase:int, sandbox:bool) -> bool:
 	return true
 
 
+static func _map(value:Variant) -> bool:
+	if not value is Dictionary or not value.get("seen") is Dictionary: return false
+	if not value.get("at") is Vector3 or not value.at.is_finite(): return false
+	if not value.get("pin") is String or not value.get("site") is int: return false
+	if not value.get("km") is float or not is_finite(value.km):return false
+	if not value.get("trail") is Dictionary:return false
+	var trail:Dictionary=value.trail
+	if not trail.get("xz") is Array or not trail.get("cuts") is Array or not trail.get("anchor") is Array: return false
+	if not trail.get("gap") is bool or not trail.get("selected") is int: return false
+	if trail.xz.size()%2 or trail.xz.size()>34816 or trail.cuts.size()>17408:return false
+	for cut in trail.cuts:
+		if not cut is int or cut<0 or cut*2>trail.xz.size():return false
+	return true
+
+
 static func _yard(data: Variant) -> bool:
 	if not data is Dictionary: return false
 	for k in ["units","lines","leads","pack","truck","caches","printed","shipped","known"]:
@@ -139,6 +154,7 @@ static func _valid(state: Dictionary) -> bool:
 	if not state.seconds is float or state.seconds<0. or not is_finite(state.seconds): return false
 	if state.has("yard") and (not _yard(state.yard) or state.yard.frames!=state.frames): return false
 	if state.has("orders") and (not state.has("yard") or not _orders(state.orders,state.yard.phase,state.sandbox)): return false
+	if state.has("map") and not _map(state.map):return false
 	return true
 
 

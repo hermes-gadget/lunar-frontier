@@ -112,7 +112,7 @@ func _operations() -> void:
 		for item in orders.stage().goods:
 			amount+=mini(local.get(item,0),orders.pending(item))
 			need+=orders.pending(item)
-		entry("deliver","Deliver cargo","%d / %d here"%[amount,need],COPPER if amount else SUB,
+		entry("deliver","Deliver cargo","Ready nearby   %d / %d"%[amount,need],COPPER if amount else SUB,
 			"Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk.")
 		entry("order","View order",orders.stage().name,OKAY)
 	if not unit.stock.is_empty() and k!="junction":
@@ -390,7 +390,7 @@ func describe(r: Rect2) -> void:
 		if not unit.powered:
 			strip(p+Vector2(0,268),w,"Shearwater reserve","%.0f s"%unit.lock.backup,WARN)
 		if orders.target(unit_id):
-			copy(p+Vector2(0,328),orders.title(),20,COPPER,SMALL)
+			copy(p+Vector2(0,328),"DELIVERED     /     "+orders.stage().name.to_upper(),20,COPPER,SMALL)
 			var y:=374.
 			for item in orders.stage().goods:
 				var n: int=orders.delivered.get(item,0)

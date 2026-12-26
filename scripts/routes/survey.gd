@@ -35,6 +35,10 @@ func clear_start() -> void:
 	_tracks.clear_start()
 
 
+func paths() -> Array[PackedVector2Array]:
+	return _tracks.paths()
+
+
 func snapshot() -> Dictionary:
 	return _tracks.snapshot()
 

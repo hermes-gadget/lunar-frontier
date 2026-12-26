@@ -122,12 +122,18 @@ func _navigation() -> void:
 
 
 func _draw_markers() -> void:
-	if not guidance.has("at"): return
 	var from: Vector3 = field.actor.position
+	if field.chart.waypoint!="":
+		var guide:Vector3=field.chart.point+Vector3.UP*1.7
+		var distance:=guide.distance_to(from)
+		if distance>2.:
+			marker(guide,field.chart.waypoint+"    "+distance_text(distance),OKAY,true)
+		if not guidance.has("at") or guide.distance_to(guidance.at)<12.: return
+	if not guidance.has("at"): return
 	var target: Vector3 = guidance.at
 	var d := target.distance_to(from)
 	if d<2.0: return
-	marker(target,distance_text(d),color_warn,true)
+	marker(target,distance_text(d),color_warn,field.chart.waypoint=="")
 
 
 func marker(at: Vector3, label: String, tint: Color, offscreen: bool) -> void:

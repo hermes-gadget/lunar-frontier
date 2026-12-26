@@ -283,7 +283,7 @@ func describe(r:Rect2) -> void:
 	y+=36.
 	for item:String in spec.input:
 		var have:int=_stock.get(item,0)
-		strip(p+Vector2(0,y),w,Catalog.noun(item),"%d    /    %d here"%[spec.input[item],have],OKAY if have>=spec.input[item] else WARN)
+		strip(p+Vector2(0,y),w,Catalog.noun(item),"Need %d    ·    Here %d"%[spec.input[item],have],OKAY if have>=spec.input[item] else WARN)
 		y+=34.
 	if spec.input.is_empty():
 		copy(p+Vector2(0,y),Catalog.SEAMS.get(now,""),24,COPPER,strong)

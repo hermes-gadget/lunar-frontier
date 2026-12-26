@@ -25,6 +25,9 @@ const Desk := preload("res://scripts/ui/desk.gd")
 const ProcessIndex := preload("res://scripts/ui/processes.gd")
 const Clock := preload("res://scripts/session/shift.gd")
 const Radio := preload("res://scripts/sim/radio.gd")
+const Survey := preload("res://scripts/session/cartography.gd")
+const Atlas := preload("res://scripts/ui/atlas.gd")
+const Wheel := preload("res://scripts/ui/wheel.gd")
 
 signal screen_requested(id: String)
 signal pointer_requested(show: bool)
@@ -49,6 +52,9 @@ var desk:=Desk.new()
 var processes:=ProcessIndex.new()
 var shift:=Clock.new()
 var network:=Radio.new()
+var chart:=Survey.new()
+var atlas:=Atlas.new()
+var wheel:=Wheel.new()
 var panel: Control
 var target:=0
 var visor := HUD.new()
@@ -98,6 +104,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	orders.requisition.connect(_requisition)
 	network.setup(yard)
 	shift.setup(self)
+	chart.setup(self)
 	add_child(camp)
 	camp.setup(yard,level)
 	yard.changed.connect(_yard_changed)
@@ -150,7 +157,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	build_book.setup(self)
 	build_book.closed.connect(close_panel)
 	build_book.chosen.connect(equip)
-	for page in [terminal,desk,processes]:
+	for page in [terminal,desk,processes,atlas,wheel]:
 		layer.add_child(page)
 		page.setup(self)
 	ready_to_play = true
@@ -202,6 +209,12 @@ func equip(kind: String, from := 0) -> void:
 
 func open_screen(key: String) -> bool:
 	match key:
+		"map":
+			atlas.open()
+			return true
+		"wheel":
+			wheel.open()
+			return true
 		"log":
 			desk.open()
 			return true
@@ -334,6 +347,7 @@ func _physics_process(dt: float) -> void:
 			control and inputs.sprint(),control and _jump,inputs.held("slow"))
 	_jump = false
 	pilot.tick(dt,inputs,free_look)
+	chart.tick()
 	arrival.advance(dt,actor.position)
 	var passed:=shift.scale(dt)
 	if arrival.deployed():
@@ -402,6 +416,7 @@ func recover(reason: String) -> void:
 	_last_recovery = 2.
 	if panel: close_panel()
 	fabricator.cancel(true)
+	chart.break_trace()
 	if pilot.driving:
 		pilot.driving = false
 		actor.seat(false)
@@ -497,7 +512,7 @@ func sector() -> String:
 func snapshot() -> Dictionary:
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
-		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),
+		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
 	}
@@ -516,6 +531,7 @@ func restore(data: Dictionary) -> void:
 	suit_condition = body.condition
 	lamp.visible = body.lamp
 	pilot.restore(data.pilot)
+	chart.restore(data.get("map",{}))
 	if data.has("yard"):
 		yard.restore(data.yard)
 		if data.has("orders"):

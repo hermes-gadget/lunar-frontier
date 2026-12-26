@@ -46,3 +46,8 @@
 * An earlier wait notification persisted after starting another shift. Clear it on starting the clock. The second Low run showed a clean display at accelerated time and then stopped automatically.
 * The first reload capture occurred during the short fade. Delay the visual sample until after the fade, while keeping the position comparisons at the first live frame.
 * Material-handling test setup initially omitted a heading and then tried to install a depot across the lander ramp. The corrected setup leaves the whole ramp free.
+
+### Cold Cut
+
+* **E01 open.** The arrival view from the cab in deep shade is difficult to read with the lamps off. Check automatic lamp control on entry to deep shadow and preserve manual override.
+* **E02 open.** A solar preview in the trench can deliver zero power for most of a shift. A local exposure sweep at this phase of the clock found no position with predictable sunlight for the next few minutes on gentle terrain within one lead. Support an initial temporary electrical hookup and help the player trace a permanent route uphill.

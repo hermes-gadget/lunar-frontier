@@ -54,6 +54,16 @@ func clear_start() -> void:
 	_selected = -1
 
 
+func paths() -> Array[PackedVector2Array]:
+	var trails:Array[PackedVector2Array]=[]
+	var first:=0
+	for cut:int in _cuts:
+		if cut-first>=2: trails.append(dots.slice(first,cut))
+		first=cut
+	if dots.size()-first>=2: trails.append(dots.slice(first))
+	return trails
+
+
 static func pack(points: PackedVector2Array) -> Array:
 	var data := []
 	data.resize(2 * points.size())

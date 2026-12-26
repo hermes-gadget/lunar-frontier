@@ -19,6 +19,18 @@ Automatic leads can connect sites within 24 m. Use a power lead to join the quar
 
 Inspect the working press to collect its output. Deliver three frames at Hearth to get the keys to Kestrel. Deliver twelve in total to release the next set of tools. Materials already used in construction count toward the press run, but you still have to deliver the twelve frames. You can leave the press running.
 
+## The first ice run
+
+Check your balance on the Power tab. Use **Face the Sun** on each Sundial before advancing the clock. Leave the quarry press running until it has printed another ten or twelve frames. Collect them for the outpost. At Cold Cut you will need a miner, a good source of power and a place to park within loading distance. A battery helps the miner run when the Sun disappears behind a nearby ridge.
+
+Open the map, find Cold Cut and mark it. The valley begins beyond your first quarry to the northwest. Ease off the accelerator over crests. Check the Slopes layer before committing to a descent. Your map records the line you actually drive. If you lose sight of the rover, look for it on Topography.
+
+## Survey tools
+
+Tap Q or LB to browse the wheel. Move either stick or the mouse to a sector, then confirm. For a quick selection, hold Q or LB as you point and release to equip the tool. The eight choices change when you sit down in Kestrel.
+
+The region map faces north. Compare terrain and current sunlight with the power and freight layers. Click the ground to leave a pin. On a controller move the crosshair with the right stick and confirm with A. Use the triggers or wheel to zoom. X or Home finds your position. Right stick click or End restores the overview. Y or Delete clears your marker. A marker and survey progress survive saving and loading.
+
 ## Controls
 
 | Action | Keyboard and mouse | Controller |
@@ -31,6 +43,8 @@ Inspect the working press to collect its output. Deliver three frames at Hearth 
 | Focus view | Hold left mouse | Hold RT |
 | Lamp | F | Right stick click |
 | Survey pulse | G | RB |
+| Tool wheel | Q | LB |
+| Region map | M | D-pad up |
 | Build | B | Y |
 | Visor or driving view | V | D-pad down |
 | Field desk | Tab | View |

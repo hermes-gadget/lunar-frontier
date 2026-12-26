@@ -180,7 +180,11 @@ func _draw() -> void:
 		var act:=Rect2(top.x+w-437.,bottom.y-26.,260.,52.)
 		action_button(act,"X    "+action_word,"secondary")
 	action_button(Rect2(top.x+w-159.,bottom.y-26.,159.,52.),"Back","exit")
-	if message!="": draw_note()
+	if message!="" and want_input:
+		var alert:=Rect2(Vector2(right.position.x,right.end.y-85.),Vector2(right.size.x,88.))
+		line(alert.position,alert.position+Vector2(0,72),COPPER,3.)
+		paragraph(alert.position+Vector2(20.,19.),message,22,alert.size.x-24.,PAPER,strong,1.25)
+	elif message!="": draw_note()
 
 
 func _draw_rows(r: Rect2) -> void:
@@ -211,6 +215,7 @@ func _draw_rows(r: Rect2) -> void:
 		line(top+Vector2.DOWN*25,top+Vector2.DOWN*(h-26),NAVY,5.)
 		var pos:=top+Vector2.DOWN*(25.+track*first/rows.size())
 		line(pos,pos+Vector2.DOWN*(track*PAGE/rows.size()),COPPER,4.)
+	if not message.is_empty():return
 	var text: String=rows[selected].note
 	if text=="": text=help
 	paragraph(Vector2(r.position.x+1.,r.end.y-62.),text,21,r.size.x,SUB,null,1.21)
