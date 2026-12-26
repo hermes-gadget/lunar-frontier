@@ -109,3 +109,6 @@
 
 
 * A coarse triangle buried 73.7 mm of one road exchange apron on an oblique slope. Occupied terrain tiles now retain one-metre samples at close range, edge stitching and reference counts through construction, streaming and dismantling. The check found 0.010 mm of clearance on the revised edge.
+
+
+* The T12 status read like one connection after linking two separate spans. It now labels the aggregate length and loss. The F40 heat gauge labels the current percentage and marks the governor limit. Workshop reviews name the finished order quantity separately from incoming raw loads.

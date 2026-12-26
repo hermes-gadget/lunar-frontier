@@ -478,6 +478,20 @@ func _manufacture(feet:Vector3,hub:int) -> Dictionary:
 	if not job.missing.is_empty():
 		var kind:String=job.missing[0]
 		return _directive("Extend the machine row","Use a conveyor to connect the "+Catalog.noun(kind).to_lower()+" to the last tool. Keep each station powered.",_location(job.nodes.back()),kind)
+	if job.get("stall","") in ["line","power"]:
+		if job.status.begins_with("Free "):
+			return _directive("Make space for finished parts",job.status+". Collect surplus stock or upgrade the depot. Work resumes automatically.",_location(hub))
+		if job.status.begins_with("Conveyor "):
+			return _directive("Restart the conveyor",job.status+". Open Links to restore the line.",_location(hub))
+		var affected:=hub
+		for id:int in job.nodes:
+			if not yard.units[id].powered:
+				affected=id
+				break
+		var note:String=job.status+". Check the grid or use the Kestrel lead."
+		if provisions and provisions.lamps and provisions.harvests and provisions.stock.nutrient==0 and not provisions.growing:
+			note=job.status+". The idle nursery uses 1.86 kW. Switch off grow lights in Life support."
+		return _directive("Restore workshop power",note,_location(affected))
 	for item:String in job.raw:
 		if not Catalog.SEAMS.has(item):continue
 		var site_name:String=Catalog.SEAMS[item]
@@ -568,6 +582,98 @@ func _road(feet:Vector3) -> Dictionary:
 	return _manufacture(feet,hub)
 
 
+func _crew_watch() -> Dictionary:
+	if provisions and provisions.aboard<provisions.enrolled:
+		return _directive("Welcome the new watch","Keep the airlock clear and the pumps powered while the radio check finishes.",_home(provisions.hub))
+	if provisions and not provisions.supplied:
+		if not provisions.stock.meals:
+			return _directive("Restart food production","Keep water and nutrient solution in Life support. Switch on the 1.86 kW nursery lights for a harvest.",_location(provisions.lab))
+		return _directive("Replenish the crew","Supply water and oxygen from a nearby depot or carry them to Life support in the crew wing.",_location(provisions.wing))
+	for kind in ["hearth","crew_wing","workshop","mast"]:
+		if has_power(kind):continue
+		var stake:=yard.closest(kind,Vector3.ZERO)
+		if not stake:return _directive("Replace "+Catalog.noun(kind).to_lower(),"The watch depends on connected rooms and a working relay.",_home(station()),kind)
+		var u:Dictionary=yard.units[stake]
+		if not u.enabled:return _directive("Restore "+Catalog.noun(kind).to_lower(),"Switch it on at the console or through a powered survey relay.",_location(stake))
+		return _directive("Restore the watch","Check power at "+Catalog.noun(kind)+". Isolate industrial loads or plug in Kestrel to keep the pumps online.",_location(stake),"wire")
+	return _directive("Repressurise the crew wing","Wait for the pumps to recover and inspect the airlock. Life support shows the current watch.",_home(station()))
+
+
+func _backup_supply(feet:Vector3,hub:int) -> Dictionary:
+	# The same physical dispatch used by monitor determines which, if any,
+	# generation is reaching the inhabited string.
+	var room:=station()
+	if not room:return _crew_watch()
+	var crew_grid:Dictionary=yard.grid.bus_for(room)
+	var nearest:=0
+	for kind in ["fission","receiver","cell"]:
+		for u:Dictionary in yard.units.values():
+			if u.kind!=kind:continue
+			if u.bus==crew_grid.id and u.enabled and not u.fault and u.deploy<=0.:
+				if not continuous():return _crew_watch()
+				if crew_grid.firm+crew_grid.backup+crew_grid.orbital>.04:
+					return _directive("Auxiliary supply   %d / 60 s"%floori(backup),"Keep generators connected to the crew circuit under load. Progress holds between passes.",_location(u.id))
+				if u.kind=="cell":
+					if u.duty=="water_full":return _directive("Drain the fuel cell","Move the water pallets to storage so the cell can deliver power.",_location(u.id))
+					if Yard.Generator.reserve_kj(u)<=0.:
+						return _directive("Charge the fuel cell","Supply hydrogen and oxygen from electrolysis. Drain product water to keep it running.",_location(u.id))
+				if u.kind=="receiver":
+					return _directive("Acquire Meridian","Inspect the receiver’s pass forecast. Check the sky for obstructions, then wait for contact.",_location(u.id))
+				return _directive("Put auxiliary power to work","The grid already covers its loads. Run industry or wait for shade. Keep the crew wing on the same grid.",_location(u.id))
+			if not nearest or feet.distance_to(u.position)<feet.distance_to(_location(nearest)):nearest=u.id
+	if nearest:
+		var remote:Dictionary=yard.units[nearest]
+		if remote.deploy>0.:return _directive("Power plant deploying","Check the local reserve before connecting the crew circuit.",_location(nearest))
+		if not remote.enabled or remote.fault:return _directive("Restore auxiliary power","Inspect "+Catalog.noun(remote.kind).to_lower()+" and enable its breaker.",_location(nearest))
+		if remote.position.distance_to(_location(room))>185.:
+			return _directive("Transmit power to Hearth","Connect T12 towers at both ends. Choose Lay trunk on either tower to span up to 1.4 km. A relay carries commands.",_location(nearest),"pylon")
+		return _directive("Connect the crew grid","The generator is on a separate circuit. Use a power lead to the grid serving the field lab.",_location(nearest),"wire")
+	var kit:Dictionary=yard.pack.duplicate()
+	Line.add(kit,yard.truck)
+	if Line.has_all(kit,Catalog.CARDS.fission.parts):
+		var destination:=yard.field.site("Switchback Pass")
+		if Yard.Foundation.xz(feet).length()>1000.:destination=feet
+		return _directive("Site the F40 lander","Stay 1 km from habitation. Bring 18 frames and park within 12 m of the pad. Allow three more frames per T12.",destination,"fission")
+	if Line.has_all(kit,Catalog.CARDS.receiver.parts):
+		return _directive("Raise a Meridian receiver","Keep a clear arc above the array. Connect the receiver and storage to the inhabited grid.",_location(room),"receiver")
+	if hub and yard.jobs.has(hub):
+		var job:Dictionary=yard.jobs[hub]
+		for kind in ["fission","receiver"]:
+			if not Line.has_all(job.goal,Catalog.CARDS[kind].parts):continue
+			if not job.completed:return _manufacture(feet,hub)
+			return _directive("Collect the "+Catalog.CARDS[kind].code+" kit","Choose Cargo at the workshop depot. Load the complete installation kit or take it in your pack.",_location(hub))
+	return {}
+
+
+func _shadow(feet:Vector3) -> Dictionary:
+	var hub:=_workshop_at(feet)
+	var shipment:=_deliveries(feet,hub)
+	if not shipment.is_empty():return shipment
+	if backup<60.:
+		var supply:=_backup_supply(feet,hub)
+		if not supply.is_empty():return supply
+	if not hub:
+		return _directive("Rebuild the workshop","Use a depot and a conveyor row to request hardware and process new minerals.",_home(station()),"depot")
+	if yard.jobs.has(hub) and not yard.jobs[hub].completed:
+		return _manufacture(feet,hub)
+	for item in ["silica","ilmenite"]:
+		if yard.printed.get(item,0)>0:continue
+		var site_name:String=Catalog.SEAMS[item]
+		var point:=yard.field.site(site_name)
+		var mine:=yard.closest("digger",point,60.)
+		if mine:
+			var u:Dictionary=yard.units[mine]
+			if not u.powered:
+				return _directive("Power the "+site_name+" mine","Plug in Kestrel or build a local circuit. The mine can work while you are away.",_location(mine),"wire")
+			return _directive("Run the first batch","Check the miner for output. Bring loads to the workshop by rover or commission a Tern route.",_location(mine))
+		if feet.distance_to(point)<120.:
+			return _directive("Extract "+Catalog.noun(item).to_lower(),"Place M01 on the seam. Connect a local supply or park Kestrel within 12 m and feed the grid.",point,"digger")
+		return _directive("Survey "+site_name,"Load frames for a mine and power. Drive a supply path or transport "+Catalog.noun(item).to_lower()+" in Kestrel. Review Long Shadow at the depot.",point,"digger")
+	if backup<60.:
+		return _directive("Prove auxiliary power","Use a P08 fuel cell, an F40 lander or an O11 receiver on the crew grid. Installation kits are in Work orders.",_location(hub))
+	return _manufacture(feet,hub)
+
+
 func guidance(feet: Vector3) -> Dictionary:
 	if _calculated==yard.time and _last_serial==yard.revision: return hint
 	_calculated=yard.time
@@ -577,12 +683,8 @@ func guidance(feet: Vector3) -> Dictionary:
 	elif yard.phase==1: hint=_opening(feet)
 	elif yard.phase==2: hint=_ice(feet)
 	elif yard.phase==3: hint=_road(feet)
-	else:
-		var marker:=Vector3.INF
-		if yard.phase==4:
-			marker=yard.field.site("Glass Flats" if not yard.printed.has("silica") else "Far Spur")
-		elif yard.phase==5: marker=yard.field.site("Departure Terrace")
-		hint=_directive(stage().name,stage().goal,marker)
+	elif yard.phase==4:hint=_shadow(feet)
+	else:hint=_directive(stage().name,stage().goal,yard.field.site("Departure Terrace"))
 	return hint
 
 

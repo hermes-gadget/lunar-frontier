@@ -568,14 +568,18 @@ func describe(r: Rect2) -> void:
 				held+=1
 				if yard.grid.conducts(edge):live+=1
 		strip(p+Vector2(0,246),w,"High voltage links","%d / %d closed"%[live,held])
-		strip(p+Vector2(0,288),w,"Connected trunk","%.2f km"%(bus.trunk*.001))
+		strip(p+Vector2(0,288),w,"Grid trunk length","%.2f km"%(bus.trunk*.001))
 		strip(p+Vector2(0,330),w,"Grid loss","%.1f%%"%(100.*bus.loss))
 		paragraph(p+Vector2(0,390),"Switching off this pylon isolates all its high voltage connections. Local equipment on short leads remains connected.",22,w,SUB)
 	elif unit.kind=="fission":
 		strip(p+Vector2(0,240),w,"Current limit","%.1f kW"%unit.limit)
 		strip(p+Vector2(0,283),w,"Heat rejection","%.1f kW"%unit.cooling)
-		bar(p+Vector2(0,320),w,unit.heat,ERROR if unit.heat>.67 else OKAY)
-		paragraph(p+Vector2(0,374),"The governor reduces power when heat rises beyond 67%. Lower demand or fit a cryocooler and another radiator.",22,w,SUB)
+		var thermal:=ERROR if unit.heat>.67 else OKAY
+		strip(p+Vector2(0,326),w,"Heat load","%.0f%%"%(unit.heat*100.),thermal)
+		var gauge:=p+Vector2(0,354)
+		bar(gauge,w,unit.heat,thermal)
+		line(gauge+Vector2(.67*w,-6),gauge+Vector2(.67*w,14),WARN,3.)
+		paragraph(p+Vector2(0,411),"The governor reduces power above 67% heat. Lower demand or fit a cryocooler and another radiator.",22,w,SUB)
 	elif unit.kind=="cell":
 		for i in 3:
 			var k: String=["hydrogen","oxygen","water"][i]

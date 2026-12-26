@@ -212,7 +212,7 @@ func _review() -> void:
 	action_word="Refill" if not repeat else "One run"
 	if multiplier:footer="Batches"
 	var lead:="Maintain stock" if repeat else "Start work order"
-	entry("start",lead,"%d loads"%Line.count(_goods),COPPER,"Books the linked machines and their conveyors. Work starts as soon as a complete set of inputs arrives.")
+	entry("start",lead,"%d finished loads"%Line.count(_goods),COPPER,"Target includes products already here. Work starts when the first set of inputs arrives.")
 	entry("mode","When target is met","Keep topped up" if repeat else "Stop production",OKAY,"Replenishment starts again when you collect supplies or build with the products.")
 	if projected>Line.capacity(hub):
 		entry("cargo","Make space at depot","Open cargo",WARN,"Take spare stock out of storage. Upgrade the depot to increase its capacity. The figure includes returning loads.")

@@ -175,3 +175,12 @@ After First Light, equip **Dismantle** while on foot and aim at a loose boulder 
 For a distant build use **Work orders → Installation kits**. The order supplies the named parts. Keep structural frames aside. After the last batch, open **Cargo** at the depot. If the complete set is in stock, one action will load an entire kit into your pack or Kestrel. The transfer checks the weight of the whole set. Park within 12 m of the loading point, or walk within 10 m to use the field pack.
 
 At the destination park within 12 m of the proposed centre, leaving room for the installation. The build preview shows any weight it will take from the hold. Nearby stores and the field kit have first priority. Kestrel keeps unrelated cargo. The crew order shortcut also checks what you already have in the pack.
+
+
+### Long Shadow
+
+Prove that the crew grid can survive shade. The clock needs **60 seconds** of auxiliary supply on the occupied grid. The test keeps time already earned between orbital passes. A distant generator working on its own will have no effect at Hearth. Check the field desk to see which part of the test needs attention.
+
+For the F40 route, park at the basalt outpost. Leave enough room for the radiators, an incoming T12 trunk and a place to turn the truck. Deploy the power lander and connect it to the outpost. In the pylon console, choose a second T12 within 1.4 km. The link estimate covers this span. The grid readings below it include all the live spans on the same circuit. Keep heat below the amber line on the F40 gauge. Above 67% the governor limits production.
+
+To inspect or command equipment across the valley, stand in range of a powered survey relay on the connected network. From here you can switch the workshop back on and request Long Shadow at the depot. Titanium and silica are a long way apart. Leave enough free storage for returned parts and start gathering materials while the tools are busy. The work order review separates the number of finished loads in the target from the amount of new feedstock still required.

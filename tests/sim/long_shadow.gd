@@ -1,0 +1,103 @@
+extends "res://tests/sim/provisions.gd"
+## Exercise Long Shadow instructions with delivery hardware in different
+## stores and auxiliary power either serving the crew, isolated, or empty.
+var mission:=Orders.new()
+const HOME:=Vector3(17.,1.,-8.)
+
+
+func cue(expect:String,at:=HOME) -> void:
+	if yard.jobs.is_empty():
+		yard.tick(.25)
+		stores.advance(.25)
+	else:
+		# Check the three notifications from one frozen line report.
+		yard.changed.emit("transfer",depot)
+	var brief:=mission.guidance(at)
+	check(expect in brief.title,expect+" expected, saw "+str(brief.title))
+	check(not brief.note.is_empty(),"Each cue explains the next action")
+
+
+func _run() -> void:
+	if not terrain.read():
+		quit(1)
+		return
+	root.add_child(rocks)
+	rocks.prepare(terrain,0)
+	yard.setup(terrain,rocks)
+	yard.phase=4
+	yard.frames=150
+	mission.setup(yard)
+	stores.setup(yard)
+	mission.provisions=stores
+	home=install("hearth",17.,-8.)
+	cabin=install("crew_wing",17.,2.)
+	lab=install("workshop",17.,12.)
+	depot=install("depot",26.,2.)
+	mast=install("mast",7.,-13.)
+	var panels:=[]
+	for i in 3:
+		var panel:=install("solar",99.,-76.-8.*i,Grid.face_sun(80.))
+		if panel>0:panels.append(yard.wire(panel,home))
+	check(yard.wire(depot,home)>0 and yard.wire(mast,home)>0,"Instrumented base")
+	if failures:
+		quit(1)
+		return
+	yard.tick(24.)
+	stores.attach(cabin,lab,2,2)
+	wait_for(10)
+	cue("Survey Glass Flats")
+	yard.truck=Catalog.CARDS.fission.parts.duplicate()
+	cue("Site the F40")
+	yard.truck.clear()
+	yard.pack=Catalog.CARDS.receiver.parts.duplicate()
+	cue("Meridian")
+	yard.pack.clear()
+	yard.printed.silica=3
+	cue("Survey Far Spur")
+	yard.printed.ilmenite=3
+	cue("Prove auxiliary")
+	var cell:=install("cell",3.,-22.)
+	yard.tick(12.)
+	if failures:
+		quit(1)
+		return
+	cue("Connect the crew grid")
+	var cable:=yard.wire(cell,home)
+	check(cable>0,"Connection")
+	cue("Charge the fuel cell")
+	var u:Dictionary=yard.units[cell]
+	u.stock={"water":24}
+	cue("Drain the fuel cell")
+	u.stock={"oxygen":9,"hydrogen":9}
+	cue("Put auxiliary power")
+	yard.toggle(panels[0])
+	yard.toggle(panels[1])
+	wait_for(2)
+	cue("Auxiliary supply")
+	mission.monitor(17.,HOME,false,true)
+	check(mission.backup==17.,"Time counts once on the watch circuit")
+	yard.toggle(cable)
+	cue("Connect the crew grid")
+	mission.monitor(17.,HOME,false,true)
+	check(mission.backup==17.,"No credit for an isolated fuel cell")
+	yard.toggle(cable)
+	wait_for(12)
+	stores.stock.water=0
+	cue("Replenish the crew")
+	stores.stock.water=4
+	wait_for(1)
+	mission.monitor(50.,HOME,false,true)
+	check(mission.backup==60.,"Recover and cap progress")
+	cue("Prepare Long Shadow")
+	yard.jobs[depot]={"goal":{"titanium":3},"completed":false,"missing":[],"raw":{},"stall":"line",
+		"status":"Free storage at depot 07","nodes":[depot]}
+	cue("Make space")
+	yard.jobs[depot].status="Conveyor 02 is paused"
+	cue("Restart the conveyor")
+	yard.jobs[depot].status="Check power at Vacuum furnace 09"
+	cue("Restore workshop power")
+	yard.jobs.erase(depot)
+	yard.truck=Orders.STAGES[3].goods.duplicate()
+	cue("Deliver at")
+	print("Long Shadow field guidance. Checks ",checks,"  Errors ",failures)
+	quit(int(failures>0))
