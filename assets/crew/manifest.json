@@ -1,0 +1,321 @@
+{
+  "asset": "assets/crew/traverse.glb",
+  "sha256": "632ec7780771a2e391a12b3ab0599668464d9f810d85d425ac5fa6ce5d5e4990",
+  "bytes": 36737736,
+  "source": "art/crew/traverse.blend",
+  "generator": "art/crew/build.py",
+  "provenance": "Original Lunar Frontier anatomical rig, skinned equipment, motion, textile maps and graphics. DejaVu fonts on mission patches.",
+  "blender": "4.5.18 LTS",
+  "coordinates": "Godot, metres, origin between soles, +Y up, \u2212Z forward.",
+  "lod": "Detailed source meshes and optional generated engine mesh LOD. One rig with interchangeable clothing layers.",
+  "layers": {
+    "Beams": {
+      "triangles": 272,
+      "surfaces": 1
+    },
+    "Coveralls": {
+      "triangles": 53206,
+      "surfaces": 12
+    },
+    "DeckShoes": {
+      "triangles": 26760,
+      "surfaces": 13
+    },
+    "FaceInez": {
+      "triangles": 26860,
+      "surfaces": 7
+    },
+    "FaceNoor": {
+      "triangles": 25616,
+      "surfaces": 7
+    },
+    "FaceSam": {
+      "triangles": 32032,
+      "surfaces": 7
+    },
+    "Gauntlets": {
+      "triangles": 18792,
+      "surfaces": 16
+    },
+    "Headset": {
+      "triangles": 8670,
+      "surfaces": 18
+    },
+    "Helmet": {
+      "triangles": 17672,
+      "surfaces": 14
+    },
+    "InezEVA": {
+      "triangles": 1714,
+      "surfaces": 12
+    },
+    "InezStation": {
+      "triangles": 7808,
+      "surfaces": 17
+    },
+    "InnerGloves": {
+      "triangles": 13440,
+      "surfaces": 15
+    },
+    "NoorEVA": {
+      "triangles": 1466,
+      "surfaces": 12
+    },
+    "NoorStation": {
+      "triangles": 5830,
+      "surfaces": 15
+    },
+    "Overshoes": {
+      "triangles": 27672,
+      "surfaces": 13
+    },
+    "Pressure": {
+      "triangles": 66688,
+      "surfaces": 24
+    },
+    "Rucksack": {
+      "triangles": 7640,
+      "surfaces": 13
+    },
+    "SamEVA": {
+      "triangles": 2048,
+      "surfaces": 14
+    },
+    "SamStation": {
+      "triangles": 6004,
+      "surfaces": 20
+    },
+    "Shade": {
+      "triangles": 3718,
+      "surfaces": 7
+    }
+  },
+  "bones": [
+    "Pelvis",
+    "Spine",
+    "Chest",
+    "Neck",
+    "Head",
+    "FaceShield",
+    "LeftEye",
+    "LeftLid",
+    "LeftThigh",
+    "LeftShin",
+    "LeftKneecap",
+    "LeftFoot",
+    "LeftToe",
+    "LeftClavicle",
+    "LeftArm",
+    "LeftForearm",
+    "LeftElbowGuard",
+    "LeftHand",
+    "LeftIndex1",
+    "LeftIndex2",
+    "LeftIndex3",
+    "LeftMiddle1",
+    "LeftMiddle2",
+    "LeftMiddle3",
+    "LeftRing1",
+    "LeftRing2",
+    "LeftRing3",
+    "LeftLittle1",
+    "LeftLittle2",
+    "LeftLittle3",
+    "LeftThumb1",
+    "LeftThumb2",
+    "LeftThumb3",
+    "RightEye",
+    "RightLid",
+    "RightThigh",
+    "RightShin",
+    "RightKneecap",
+    "RightFoot",
+    "RightToe",
+    "RightClavicle",
+    "RightArm",
+    "RightForearm",
+    "RightElbowGuard",
+    "RightHand",
+    "RightIndex1",
+    "RightIndex2",
+    "RightIndex3",
+    "RightMiddle1",
+    "RightMiddle2",
+    "RightMiddle3",
+    "RightRing1",
+    "RightRing2",
+    "RightRing3",
+    "RightLittle1",
+    "RightLittle2",
+    "RightLittle3",
+    "RightThumb1",
+    "RightThumb2",
+    "RightThumb3"
+  ],
+  "shared_materials": 42,
+  "maps": {
+    "twill_n": [
+      1024,
+      1024
+    ],
+    "twill_grain": [
+      1024,
+      1024
+    ],
+    "twill_orm": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "crew_labels": [
+      2048,
+      2048
+    ],
+    "sw07_grip_n": [
+      512,
+      512
+    ],
+    "sw07_grip_grain": [
+      512,
+      512
+    ],
+    "portraits_n": [
+      1024,
+      2048
+    ],
+    "portraits": [
+      1024,
+      2048
+    ],
+    "thread_n": [
+      256,
+      256
+    ],
+    "thread_grain": [
+      256,
+      256
+    ]
+  },
+  "frames_per_second": 30,
+  "clips": {
+    "Walk": {
+      "frames": 32,
+      "duration_s": 1.066667,
+      "loop": true,
+      "nominal_speed_mps": 1.15,
+      "per_step_m": 0.613333,
+      "contact_frames": 19
+    },
+    "Lope": {
+      "frames": 44,
+      "duration_s": 1.466667,
+      "loop": true,
+      "nominal_speed_mps": 1.9,
+      "per_step_m": 1.393333,
+      "contact_frames": 11
+    },
+    "Crouch": {
+      "frames": 93,
+      "duration_s": 3.1,
+      "loop": true
+    },
+    "Seated": {
+      "frames": 130,
+      "duration_s": 4.333333,
+      "loop": true
+    },
+    "Inspect": {
+      "frames": 139,
+      "duration_s": 4.633333,
+      "loop": true
+    },
+    "IdleInez": {
+      "frames": 177,
+      "duration_s": 5.9,
+      "loop": true
+    },
+    "OperateInez": {
+      "frames": 104,
+      "duration_s": 3.466667,
+      "loop": true
+    },
+    "IdleSam": {
+      "frames": 206,
+      "duration_s": 6.866667,
+      "loop": true
+    },
+    "OperateSam": {
+      "frames": 122,
+      "duration_s": 4.066667,
+      "loop": true
+    },
+    "IdleNoor": {
+      "frames": 196,
+      "duration_s": 6.533333,
+      "loop": true
+    },
+    "OperateNoor": {
+      "frames": 134,
+      "duration_s": 4.466667,
+      "loop": true
+    }
+  },
+  "controller": "scripts/crew/crew_art.gd",
+  "profiles": {
+    "Inez": {
+      "srgb": "#f56024",
+      "eva": "InezEVA",
+      "indoor": "InezStation",
+      "portrait": "FaceInez",
+      "idle": "IdleInez",
+      "operate": "OperateInez"
+    },
+    "Sam": {
+      "srgb": "#149f95",
+      "eva": "SamEVA",
+      "indoor": "SamStation",
+      "portrait": "FaceSam",
+      "idle": "IdleSam",
+      "operate": "OperateSam"
+    },
+    "Noor": {
+      "srgb": "#9a71dc",
+      "eva": "NoorEVA",
+      "indoor": "NoorStation",
+      "portrait": "FaceNoor",
+      "idle": "IdleNoor",
+      "operate": "OperateNoor"
+    }
+  },
+  "attachments": {
+    "LeftHand": "wrist, rig-space rest [\u22120.347, 0.889, \u22120.054]",
+    "RightHand": "wrist, rig-space rest [0.347, 0.889, \u22120.054]",
+    "Head": "LampBar tracks this joint in both suits",
+    "FaceShield": "hinge [0, 1.691, \u22120.011], local X sweep 0 to 1.233 radians",
+    "RightEye": "coordinated gaze with LeftEye, RightLid and LeftLid"
+  },
+  "habitat": {
+    "origin": "floor for all actions",
+    "seat_top_m": 0.467,
+    "desktop_m": 0.88,
+    "desktop_edge_z_m": -0.34,
+    "keycaps_m": [
+      0.0,
+      0.921,
+      -0.501
+    ],
+    "facing": "godot_anchors.facing in settlement JSON, marker node supplies translation only"
+  },
+  "source_bytes": 23073582
+}

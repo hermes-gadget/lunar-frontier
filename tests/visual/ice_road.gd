@@ -135,6 +135,7 @@ func board() -> void:
 	await tick(32)
 	check(game.pilot.driving,"Board Kestrel")
 	if not game.pilot.driving:return
+	check(not game.hands.visible,"Cabin view hides wrist reader")
 	capture("driver")
 	pad(JOY_BUTTON_LEFT_SHOULDER)
 	await tick(8)

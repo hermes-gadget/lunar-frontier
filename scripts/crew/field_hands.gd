@@ -1,0 +1,203 @@
+extends Node3D
+## Camera-local EVA arms and the folding Echo S14 reader.
+## The expedition owns input, action outcomes, view mode and simulation time.
+
+const Engineer := preload("res://scripts/actors/eva.gd")
+const ASSET := "res://assets/hands/echo.glb"
+const LOOPS := [&"Poise", &"Stride", &"Run", &"Float", &"Build"]
+const EVENTS := {
+	&"survey": &"Survey",
+	&"place": &"Place",
+	&"reach": &"Reach",
+	&"grab": &"Grab",
+	&"land": &"Touchdown",
+}
+const REFERENCE_FOV := 71.0
+const VIEW_SCALE := 0.31
+const GLOVE_MASK := 1 << 19
+
+var player: AnimationPlayer
+var skeleton: Skeleton3D
+var activity: StringName = &""
+var _eye: Camera3D
+var _model: Node3D
+var _spill: OmniLight3D
+var _bounce: OmniLight3D
+var _inset := 0.0
+var _quality := 0
+var _hinge := -1
+var _remaining := 0.0
+var _queue: StringName = &""
+var _building := false
+var _stride := 0.0
+var _last_speed := 0.0
+var _cabin:=false
+
+
+func setup(camera: Camera3D, quality: int = 2) -> void:
+	_eye = camera
+	if not get_parent():
+		camera.add_child(self)
+	elif get_parent() != camera:
+		reparent(camera, false)
+	_quality = clampi(quality, 0, 3)
+	if not _model:
+		var packed := load(ASSET) as PackedScene
+		_model = packed.instantiate() as Node3D
+		add_child(_model)
+		player = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		skeleton = _model.find_child("Skeleton3D", true, false) as Skeleton3D
+		_hinge = skeleton.find_bone(&"Hinge")
+		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		for clip in player.get_animation_list():
+			if clip != &"RESET":
+				player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR if clip in LOOPS else Animation.LOOP_NONE
+		_spill = OmniLight3D.new()
+		_spill.name = "ScopeBounce"
+		add_child(_spill)
+		_spill.light_cull_mask = GLOVE_MASK
+		_spill.light_color = Color("80e6d6")
+		_spill.light_specular = 0.0
+		_spill.light_energy = 0.0
+		_spill.omni_range = 0.136
+		_spill.omni_attenuation = 1.22
+		_spill.shadow_enabled = false
+		_bounce = OmniLight3D.new()
+		_bounce.name = "HelmetBounce"
+		add_child(_bounce)
+		_bounce.light_cull_mask = GLOVE_MASK
+		_bounce.light_color = Color("e5eef7")
+		_bounce.light_specular = 0.17
+		_bounce.omni_range = 0.52
+		_bounce.omni_attenuation = 0.52
+		_bounce.light_energy = 0.15
+		_bounce.shadow_enabled = false
+		_bounce.position = Vector3(0.0,0.06,-0.12)
+		hide()
+	for item in skeleton.get_children():
+		if item is MeshInstance3D:
+			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			item.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			item.ignore_occlusion_culling = true
+			item.extra_cull_margin = 0.80
+			item.layers = (1 | GLOVE_MASK) if item.name in [&"Gauntlets", &"Pressure"] else 1
+			item.lod_bias = 1.0 + 0.6 * _quality
+	_spill.visible = _quality >= 2
+	room(_cabin,true)
+
+
+func room(inside:bool,force:=false) -> void:
+	if not force and _cabin==inside:return
+	_cabin=inside
+	for item in skeleton.get_children():
+		if item is MeshInstance3D:item.set_layer_mask_value(4,inside)
+
+
+func event(action: StringName) -> void:
+	if not EVENTS.has(action):
+		return
+	# A heel strike can accompany a placement. Keep the deliberate action.
+	if action == &"land" and (_queue != &"" or _remaining > 0.0 or _building):
+		return
+	_queue = EVENTS[action]
+
+
+func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion := 1.0) -> void:
+	if not player:
+		return
+	# A zoomed lens has its own controls and must never fill with a glove.
+	if not enabled or _eye.fov <= 36.0:
+		if visible:
+			hide()
+			player.stop()
+			_spill.light_energy = 0.0
+		activity = &""
+		_queue = &""
+		_building = false
+		_remaining = 0.0
+		_inset = 0.0
+		return
+	var resume := not visible
+	show()
+	var amount := clampf(motion, 0.0, 1.0)
+	var planar := Vector2(actor.velocity.x, actor.velocity.z).length()
+	var rising := building and not _building
+	_building = building
+	if _queue == &"Touchdown" and (amount < 0.05 or building):
+		_queue = &""
+	if _queue != &"":
+		if activity != _queue or _remaining < 0.10:
+			_begin(_queue, 0.0 if resume else 0.094)
+		_queue = &""
+	elif rising and _remaining <= 0.0:
+		_begin(&"Lift", 0.0 if resume else 0.14)
+	elif not building and activity == &"Lift":
+		_remaining = 0.0
+	if _remaining <= 0.0:
+		var next := _locomotion(actor, planar, amount)
+		if next != activity:
+			var blend := 0.0 if resume or amount < 0.05 else 0.21
+			if activity == &"Lift" and next == &"Build" and amount >= 0.05:
+				blend = 0.04
+			_begin(next, blend)
+			if next == &"Stride" or next == &"Run":
+				player.seek(fposmod(actor.stride * 0.5, 1.0) * player.current_animation_length, true)
+				_stride = actor.stride
+	var delta := maxf(dt, 0.0)
+	var advance := delta
+	if activity == &"Stride" or activity == &"Run":
+		# One cycle spans two footfalls. Match the existing suit's travel,
+		# including backward steps and rate changes on indoor decks.
+		var progress := (actor.stride - _stride) * 0.5
+		if progress >= 0.0 and progress < 0.4:
+			advance = progress * player.current_animation_length
+	elif activity == &"Poise" or activity == &"Build":
+		advance *= amount
+	player.advance(advance)
+	_remaining = maxf(0.0, _remaining - delta)
+	_stride = actor.stride
+	_last_speed = planar
+	_frame_view(delta)
+
+
+func _begin(clip: StringName, blend: float) -> void:
+	var restart := activity == clip
+	activity = clip
+	player.play(clip, blend)
+	if restart:
+		player.seek(0.0, true)
+	player.advance(0.0)
+	_remaining = 0.0 if clip in LOOPS else player.current_animation_length
+
+
+func _locomotion(actor: Engineer, planar: float, motion: float) -> StringName:
+	if _building:
+		return &"Build"
+	if motion < 0.05:
+		return &"Poise"
+	if actor.airborne > 0.067:
+		return &"Float"
+	var moving := planar > (0.21 if _last_speed > 0.34 else 0.36)
+	if moving:
+		return &"Run" if planar > (3.0 if activity == &"Run" else 3.16) else &"Stride"
+	return &"Poise"
+
+
+func _frame_view(dt: float) -> void:
+	# Perspective correction lives on the camera child. The skeleton stays
+	# at anatomical scale. The visible reach fits inside the suit capsule.
+	var spread := tan(deg_to_rad(_eye.fov * 0.5)) / tan(deg_to_rad(REFERENCE_FOV * 0.5))
+	var size := _eye.get_viewport().get_visible_rect().size
+	var aspect := size.x / maxf(1.0, size.y)
+	var edge := clampf(aspect * 9.0 / 16.0, 0.90, 1.08)
+	var shape := Vector3(spread * edge, spread, 1.0) * VIEW_SCALE
+	# Keep the base of the reader clear of the oxygen gauge as the
+	# construction controls roll away. Keep the dial circular.
+	var free_dial := activity == &"Survey" or activity == &"Place"
+	_inset = lerpf(_inset, 0.020 if free_dial else 0.0, 1.0 - exp(-dt * 10.0))
+	transform = Transform3D(Basis.from_scale(shape), Vector3.RIGHT * _inset * spread * edge)
+	if _quality >= 2:
+		var active := activity in [&"Survey", &"Build", &"Place", &"Lift"]
+		var goal := 0.0057 if active else 0.0
+		_spill.light_energy = lerpf(_spill.light_energy, goal, 1.0 - exp(-dt * 11.0))
+		_spill.position = skeleton.get_bone_global_pose(_hinge).origin + Vector3(0.049, 0.017, 0.066)

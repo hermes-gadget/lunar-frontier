@@ -31,7 +31,7 @@ Use Q or LB for the tool wheel and M or D-pad up for the region map. Mark Cold C
 
 Bring the ice to a depot. Use conveyors to join the depot, press, purifier, furnace and precision cell in one row. Connect power to each installation. Open **Work orders** at the depot and select **Beneath the Ice**. Watch for missing ingredients and power cuts on the machine row. The same line returns finished parts to the depot.
 
-Use the rear collar on Hearth for crew quarters. Load finished goods through **Cargo → Use Kestrel → Load current order**. Drive within 12 m of Hearth, park clear of the ramp and sign for the shipment inside. The third order opens long-distance freight. Automated deliveries are in development.
+Use the rear collar on Hearth for crew quarters. Load finished goods through **Cargo → Use Kestrel → Load current order**. Drive within 12 m of Hearth, park clear of the ramp and sign for the shipment inside. Inez walks aboard, takes a bunk and begins her watch. A powered W03 gives her a drive controller to test between desk shifts. The third order opens long-distance freight. Automated deliveries are in development.
 
 Use WASD or the left stick to move, the mouse or right stick to look, Shift or left-stick click to sprint, and Space or A to jump or brake. E or X also boards the rover. V or D-pad down switches views. Esc or Menu pauses the expedition. Use the pause menu for manual saves and settings. F5 saves quickly and F9 twice restores that slot.
 

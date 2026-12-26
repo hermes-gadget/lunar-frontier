@@ -113,3 +113,10 @@ A rover within 12 m of the depot can collect the outstanding part of the active 
 Within 8 m of the parked vehicle, use **Field desk → Inventory**. Select Field pack or Kestrel and choose **Transfer cargo**. Set a quantity with left or right. Load moves material to the truck. Take moves it into your pack. A field pack carries 135 kg and Kestrel carries 1,100 kg. Structural frames travel as credits in the field kit and as 142 kg cassettes in the truck.
 
 Bring the goods to the specified building. For Beneath the Ice, park alongside Hearth, clear of the ramp, within 12 m of the centre. Take the airlock, open the habitat console and choose **Deliver cargo**. Earlier shipments count toward this total.
+
+
+### Meet the watch
+
+After **Beneath the Ice**, look back at the airlock. Inez comes up the ramp, cycles the lock and unpacks in her assigned berth. With the field lab powered, specialists divide their shifts between the desk and their own instruments. Look at a crew member for their name and current activity. E or X still opens the controls of the room you're standing in.
+
+The Echo S14 unfolds for surveys. The pulse travels with the needle. You can hide first-person hands in **Settings → Access**. This leaves the survey and construction controls available.

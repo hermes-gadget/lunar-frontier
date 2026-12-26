@@ -139,6 +139,16 @@ func _draw_markers() -> void:
 func marker(at: Vector3, label: String, tint: Color, offscreen: bool) -> void:
 	var cam: Camera3D = field.camera
 	var local := cam.to_local(at)
+	if field.camp.cabin and local.length_squared()>35.*35.:
+		# Leave the cabin signs clear. Keep a discreet bearing on
+		# the compass until we cross the outer sill again.
+		var yaw:=atan2(local.x,-local.z)
+		var x:=clampf(yaw/deg_to_rad(43.),-1.,1.)*minf(205.,span.x*.129)
+		var mark:=Vector2(center.x+x,margin+36.)
+		if absf(x)<10.:mark.y+=12.
+		pip(mark,7.,Color(INK,.8),true)
+		pip(mark,5.,Color(tint,.78))
+		return
 	var side := span*.5-Vector2(106,172)
 	var point: Vector2
 	if local.z>=-.1:
@@ -173,11 +183,21 @@ func _center() -> void:
 		if pulse>0. and pulses:
 			var amount := 1.-pulse/1.2
 			draw_arc(center,42.+amount*span.y*.58,0,TAU,168,Color(color_ok,(1.-amount)*.53),2.,true)
+	if field.colleague:
+		var person=field.colleague
+		if captions and not subtitle.is_empty():return
+		var duty:String=person.call_name+"    /    "+person.activity
+		var text_width:=measure(duty,22,strong)+41.
+		var badge:=Rect2(margin,span.y-margin-188.,text_width,48.)
+		draw_rect(badge,SHADE)
+		draw_rect(Rect2(badge.position,Vector2(4,48)),color_ok)
+		copy(badge.position+Vector2(18,24),duty,22,PAPER,strong)
 	if offer.is_empty(): return
 	var cap := controls.hint(active_key)
 	var text_size := 24
 	var w := measure(offer,text_size,strong)+tag_width(cap)+51.
-	var rect := Rect2(center.x-w*.5,center.y+106.,w,64.)
+	var prompt_y:=span.y-214. if field.colleague else center.y+106.
+	var rect := Rect2(center.x-w*.5,prompt_y,w,64.)
 	draw_rect(rect,SHADE)
 	var mid := rect.position+Vector2(14.,32)
 	var dx := keycap(mid,cap,20,INK,PAPER)

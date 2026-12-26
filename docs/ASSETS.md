@@ -5,8 +5,10 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 | Family | Role | State |
 |---|---|---|
 | Shearwater 07 | Cargo lander, crane, pressurised entry | High stills and in-game arrival reviewed |
-| Kestrel S6 | Crewed six-wheel exploration vehicle | High stills reviewed, motion pending |
-| Habitat | Sleeping and work module, modular airlock | High stills reviewed, motion pending |
+| Kestrel S6 | Crewed six-wheel exploration vehicle | Cockpit and chase driving verified in the Cold Cut campaign |
+| Habitat | Sleeping and work module, modular airlock | Walkable pressure string with animated occupants |
+| Field engineer | EVA gloves and Echo S14 | Survey, construction and tool handling in first person |
+| Traverse | EVA and off-watch crew | Airlock, desk and laboratory rotations |
 | Polar region | Terrain, rock formations, regolith and sky | High camera views reviewed |
 
 ### Rook Highlands · first terrain pass
@@ -82,3 +84,9 @@ The [region shader](../shaders/region_chart.gdshader) reads the same one metre e
 ### P09 and A04
 
 Original Blender sources and measured clearances are in [the freight kit](../art/freight/README.md). The [two-stage cryoplant](../assets/freight/cold.json) has 134,215 triangles and the [road exchange](../assets/freight/dispatch.json) has 104,524. Both use original tiled 1024² normal and packed surface maps. The road has an open collision corridor. The crane, hoist cables, jaws, cold turbines, status lights and product necks have separate runtime transforms. The 832 × 576 field plates come from the Godot assemblies rendered at double resolution and reduced once with a Lanczos filter.
+
+
+### Traverse suit and Echo S14
+
+* [Traverse](../art/crew/README.md) combines three head sculpts, the helmet, pressure layers and three colour-coded interior uniforms. The [asset register](../assets/crew/manifest.json) counts 353,908 triangles across all options, 60 bones and eleven clips. Only the equipped layers and the assigned head are visible for each person. An additive pose on the authored animation tracks a visitor, a console or a wrist instrument.
+* The [field engineer](../art/hands/README.md) carries an articulated analogue reader. Its thumb key, spindle, needle, bearings, gloves and suit cuffs share a [47-bone rig](../assets/hands/manifest.json) with eleven actions and 58,378 triangles. The game blends between stationary, walking, running, flight, impact and tool actions and keeps the left dial clear of the suit meters. Contact with the world is determined by the engineer's body and the aimed tool.

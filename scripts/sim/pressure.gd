@@ -29,7 +29,7 @@ static func step_room(u: Dictionary, dt: float) -> void:
 		u.pressure=maxf(0.,u.pressure-dt*.0029)
 
 
-static func cycle(u: Dictionary, feet: Vector3, connected: bool, dt: float, crew_open := false) -> String:
+static func cycle(u: Dictionary, feet: Vector3, connected: bool, dt: float, crew_open := false, passenger := INF) -> String:
 	prime(u)
 	var c: Dictionary=u.lock
 	var speed := 2.03 if u.powered or c.backup>0. else 1.13
@@ -51,10 +51,24 @@ static func cycle(u: Dictionary, feet: Vector3, connected: bool, dt: float, crew
 	elif c.from==-1 and feet.z>OUTER+1.49: c.request=1
 	elif c.from==1 and feet.z<INNER-1.49: c.request=-1
 	elif c.request==0: c.request=1 if feet.z>(OUTER+INNER)*.5 else -1
+	# An inbound specialist uses the other side of the same lock. Hold
+	# either door until both people are clear of that sill. When both are
+	# in the chamber the arriving passenger gets the first inner cycle.
+	if passenger>=-11.1 and passenger<=-3.48:
+		var player_at_sill:=room and minf(absf(feet.z-OUTER),absf(feet.z-INNER))<.76
+		var crew_at_sill:=minf(absf(passenger-OUTER),absf(passenger-INNER))<.71
+		var inbound:=1 if passenger>=-6.77 else -1
+		var in_chamber:=passenger>OUTER+.69 or not room
+		if crew_at_sill and (c.inner>0. if inbound==1 else c.outer>0.):
+			c.request=inbound
+		elif not player_at_sill and in_chamber:c.request=inbound
 	if c.request!=previous: c.hold=.13
 	if (c.request==1 and c.inner>0.) or (c.request==-1 and c.outer>0.): c.hold=0.
 	if c.request!=-1: c.outer=move_toward(c.outer,0.,speed*dt)
 	if c.request!=1: c.inner=move_toward(c.inner,0.,speed*dt)
+	# During initial pressurisation the station may still be gaining
+	# pressure after the hatch opens. Both volumes now share the air.
+	if c.inner>0.:c.chamber=u.pressure
 	if c.inner==0. and c.outer==0.:
 		c.hold=maxf(0.,c.hold-dt)
 		if c.hold==0.:

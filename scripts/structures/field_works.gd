@@ -24,6 +24,7 @@ var parcels := {}
 var effects := {}
 var next_rooms := {}
 var crew_passage := {}
+var inbound := {}
 var residents := 0
 var dinner := 0
 var zone := ""
@@ -238,7 +239,7 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 func _room(u: Dictionary, obj: Node3D, feet: Vector3, dt: float) -> void:
 	var successor: int=next_rooms.get(u.id,0)
 	var linked: bool=successor>0 and yard.units[successor].deploy<=0. and u.deploy<=0.
-	var message:=Pressure.cycle(u,obj.to_local(feet),linked,dt,crew_passage.has(u.id))
+	var message:=Pressure.cycle(u,obj.to_local(feet),linked,dt,crew_passage.has(u.id),inbound.get(u.id,INF))
 	if message!="": door_status=message
 	var c: Dictionary=u.lock
 	var lamp_power: bool=u.powered or (u.enabled and c.backup>0. and u.deploy<=0.)

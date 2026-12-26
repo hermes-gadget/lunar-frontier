@@ -1,0 +1,198 @@
+{
+  "asset": "assets/hands/echo.glb",
+  "source": "art/hands/echo.blend",
+  "generator": "art/hands/build.py",
+  "controller": "scripts/crew/field_hands.gd",
+  "provenance": "Original Lunar Frontier Traverse suit skin, authored hand poses, Echo S14 instrument, textile and dial maps. DejaVu lettering.",
+  "blender": "4.5.18 LTS",
+  "sha256": "47ec3e194471f81c0ffb398beb82a589bf93def9371e0df38cfbe5286bd68b6a",
+  "bytes": 11589952,
+  "camera": "First-person Godot camera-local metres, up +Y, forward \u2212Z. Rotation and offset are baked from the anatomical rig.",
+  "reference_vertical_fov_deg": 71.0,
+  "layers": {
+    "Gauntlets": {
+      "triangles": 29354,
+      "surfaces": 19
+    },
+    "Needle": {
+      "triangles": 564,
+      "surfaces": 6
+    },
+    "Pressure": {
+      "triangles": 16938,
+      "surfaces": 11
+    },
+    "Reader": {
+      "triangles": 11522,
+      "surfaces": 15
+    }
+  },
+  "bones": [
+    "Pelvis",
+    "Spine",
+    "Chest",
+    "LeftClavicle",
+    "LeftArm",
+    "LeftForearm",
+    "LeftElbowGuard",
+    "LeftHand",
+    "LeftIndex1",
+    "LeftIndex2",
+    "LeftIndex3",
+    "LeftMiddle1",
+    "LeftMiddle2",
+    "LeftMiddle3",
+    "LeftRing1",
+    "LeftRing2",
+    "LeftRing3",
+    "LeftLittle1",
+    "LeftLittle2",
+    "LeftLittle3",
+    "LeftThumb1",
+    "LeftThumb2",
+    "LeftThumb3",
+    "RightClavicle",
+    "RightArm",
+    "RightForearm",
+    "RightElbowGuard",
+    "RightHand",
+    "RightIndex1",
+    "RightIndex2",
+    "RightIndex3",
+    "RightMiddle1",
+    "RightMiddle2",
+    "RightMiddle3",
+    "RightRing1",
+    "RightRing2",
+    "RightRing3",
+    "RightLittle1",
+    "RightLittle2",
+    "RightLittle3",
+    "RightThumb1",
+    "RightThumb2",
+    "RightThumb3",
+    "Turntable",
+    "Hinge",
+    "Sweep",
+    "Key"
+  ],
+  "materials": 27,
+  "maps": {
+    "twill_n": [
+      1024,
+      1024
+    ],
+    "twill_grain": [
+      1024,
+      1024
+    ],
+    "twill_orm": [
+      1024,
+      1024
+    ],
+    "sw07_grip_n": [
+      512,
+      512
+    ],
+    "sw07_grip_grain": [
+      512,
+      512
+    ],
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "crew_labels": [
+      2048,
+      2048
+    ],
+    "echo": [
+      1024,
+      1024
+    ]
+  },
+  "frames_per_second": 30,
+  "clips": {
+    "Poise": {
+      "frames": 147,
+      "duration_s": 4.9,
+      "loop": true
+    },
+    "Stride": {
+      "frames": 32,
+      "duration_s": 1.066667,
+      "loop": true
+    },
+    "Run": {
+      "frames": 28,
+      "duration_s": 0.933333,
+      "loop": true
+    },
+    "Float": {
+      "frames": 69,
+      "duration_s": 2.3,
+      "loop": true
+    },
+    "Lift": {
+      "frames": 15,
+      "duration_s": 0.5,
+      "loop": false
+    },
+    "Survey": {
+      "frames": 46,
+      "duration_s": 1.533333,
+      "loop": false
+    },
+    "Build": {
+      "frames": 89,
+      "duration_s": 2.966667,
+      "loop": true
+    },
+    "Place": {
+      "frames": 17,
+      "duration_s": 0.566667,
+      "loop": false
+    },
+    "Reach": {
+      "frames": 24,
+      "duration_s": 0.8,
+      "loop": false
+    },
+    "Grab": {
+      "frames": 30,
+      "duration_s": 1.0,
+      "loop": false
+    },
+    "Touchdown": {
+      "frames": 19,
+      "duration_s": 0.633333,
+      "loop": false
+    }
+  },
+  "reader": {
+    "mount": "LeftHand",
+    "swivel": "Turntable",
+    "fold": "Hinge",
+    "needle": "Sweep",
+    "thumb_key": "Key"
+  },
+  "contact": {
+    "action": "Reach",
+    "bone": "RightIndex3",
+    "phase": 0.5,
+    "tip_xyz_m": [
+      0.149,
+      -0.073,
+      -0.584
+    ]
+  },
+  "source_bytes": 9012115
+}

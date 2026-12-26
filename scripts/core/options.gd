@@ -38,7 +38,7 @@ const DEFAULTS := {
 	"invert":false,"mouse":100,"stick":100,"deadzone":16,"toggle_sprint":false,
 	"subtitles":true,"caption_size":100,"ui_scale":100,"contrast":false,
 	"color_mode":0,"flashes":true,"tips":true,"autosave":2,"rumble":60,
-	"metric":0,"headphone":false
+	"metric":0,"headphone":false,"view_hands":true
 }
 const SECTIONS := ["Display","Graphics","Sound","Play","Access","Bindings"]
 const DISPLAY_KEYS := ["screen","window","resolution","v_sync","cap","counter","exposure","fov"]
@@ -46,7 +46,7 @@ const QUALITY_KEYS := ["preset","scale","upscale","sharpen","antialias","aniso",
 	"debris","relief","detail","particles","ao","indirect","reflection","bloom","deband","lights"]
 const AUDIO_KEYS := ["Master","Music","Interface","Suit","Vehicles","Machinery","Radio"]
 const PLAY_KEYS := ["mouse","stick","deadzone","invert","toggle_sprint","assist","rumble","autosave","tips"]
-const ACCESS_KEYS := ["ui_scale","contrast","color_mode","subtitles","caption_size","motion","horizon","flashes"]
+const ACCESS_KEYS := ["ui_scale","contrast","color_mode","subtitles","caption_size","motion","horizon","flashes","view_hands"]
 const RANGES := {
 	"scale":[40,150,5,"%"], "exposure":[65,150,5,"%"], "sharpen":[0,100,5,"%"],
 	"mouse":[10,350,5,"%"],"stick":[10,250,5,"%"],"deadzone":[4,45,1,"%"],
@@ -77,7 +77,8 @@ const LABELS := {
 	"toggle_sprint":"Toggle keyboard sprint","assist":"Crest braking assist","rumble":"Controller vibration",
 	"autosave":"Periodic saving","tips":"Field guidance","ui_scale":"Interface size",
 	"contrast":"High contrast panels","color_mode":"Status colours","subtitles":"Radio subtitles",
-	"caption_size":"Caption size","motion":"Helmet movement","horizon":"Cabin stabilisation","flashes":"Light pulses"
+	"caption_size":"Caption size","motion":"Helmet movement","horizon":"Cabin stabilisation","flashes":"Light pulses",
+	"view_hands":"Gloves and field reader"
 }
 const DESCRIPTIONS := {
 	"screen":"Select the display to use when the settings are applied.",
@@ -119,6 +120,7 @@ const DESCRIPTIONS := {
 	"lights":"Higher levels allow local shadows under work lamps and the helmet torch.",
 	"assist":"Looks for changes in the terrain ahead and uses the service brakes to reduce the risk of a rollover.",
 	"motion":"Reduce head movement, side lean and landing compression. Set to zero for a fixed helmet.",
+	"view_hands":"Show your gloves and folding reader in the helmet. With these hidden you can still survey and build.",
 	"horizon":"Compensates for some of the cab’s roll and pitch without changing the physics.",
 	"autosave":"Keeps separate rotating checkpoints. You can always save manually from the pause menu.",
 	"toggle_sprint":"Tap the sprint key once to change pace. On a controller, click the left stick.",
@@ -426,6 +428,7 @@ func world_effects(world: Node, force := false) -> void:
 		light.shadow_enabled = data.lights>=2
 	world.fov = float(data.fov)
 	world.actor.view_motion = data.motion*.01
+	world.show_hands = data.view_hands
 	world.stabilise = data.horizon*.01
 	world.pilot.rover.assist_enabled = data.assist
 	world.visor.contrast = data.contrast
@@ -437,6 +440,7 @@ func world_effects(world: Node, force := false) -> void:
 	world.visor.color_ok = [Color("8fe6da"),Color("6cc5ff"),Color("a8f6c1")][data.color_mode]
 	world.visor.color_warn = [Color("ff8b49"),Color("ffc45c"),Color("dcacff")][data.color_mode]
 	world.quality = quality()
+	world.hands.setup(world.camera,world.quality)
 	world.camp.resolution(world.quality)
 	world.valley.update_view(world.camera.position,world.actor.position)
 	_effective = data.duplicate()

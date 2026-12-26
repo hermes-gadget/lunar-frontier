@@ -25,9 +25,9 @@ run_trial() {
     tail -n 2 "$log"
 }
 if (($#==0)); then
-    set -- relief structures eva vehicles/drive vehicles/polar options sim/grid sim/generators sim/shore sim/recipes sim/yard \
-        sim/turnout sim/bill sim/work_orders sim/receipts routes/survey routes/region visual/works visual/flight visual/panels visual/continuity visual/quarters \
-        visual/finish_line visual/first_light visual/first_order visual/parcels visual/map visual/power
+    set -- relief structures eva crew/rig hands/rig vehicles/drive vehicles/polar options sim/grid sim/generators sim/shore sim/recipes sim/yard \
+        sim/turnout sim/bill sim/work_orders sim/receipts sim/airlock routes/survey routes/region visual/works visual/flight visual/reader visual/panels visual/continuity visual/quarters \
+        visual/watch_floor visual/finish_line visual/first_light visual/first_order visual/parcels visual/map visual/power
 fi
 for trial in "$@"; do
     run_trial "$trial" --preview

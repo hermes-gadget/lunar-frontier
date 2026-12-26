@@ -64,3 +64,11 @@
 * A busy inbound mine could crowd out returning components. The control depot now considers demand, current inventory, committed batches, return trays and already dispatched inbound cargo before requesting another load.
 * **P04** — Long guideways cross walking and driving routes. A running jump clears an unloaded low rail. A vehicle overpass is in production.
 * **P05** — A04 has a tested lifting rig and through lane. The traffic controller, reservations and autonomous deliveries still need their own acceptance run.
+
+
+### Arrival and first watch
+
+* Fixed a lock that stopped admitting crew when a freshly built Hearth reached breathable pressure just as its inner door opened. The two volumes now track one another while the hatch is open. A test opens the lock while still pressurising, then checks a second occupant travelling in each direction on mains and manual power.
+* Fixed a step sideways as the incoming passenger passed the engineer. Passing now eases across and back before the collar. Off-duty crew turn into the room to greet visitors.
+* Moved distant waypoints onto the compass inside the habitat. Kept the room action available at the foot of the screen when the player looks at a crew member.
+* Walking crew use authored marks and passing lanes. They do not physically shove the player. A player deliberately standing in a narrow passage can still intersect a crew member.

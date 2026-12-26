@@ -96,6 +96,9 @@ func _label(at: Vector3, text: String, tint: Color, force := false) -> void:
 	if point.x<10. or point.y<56. or point.x>span.x-10. or point.y>span.y-127.: return
 	var w:=measure(text,18,strong)+38.
 	point.x=clampf(point.x,w*.5+8.,span.x-w*.5-8.)
+	if field.visor.nav and not field.visor.compact and absf(point.x-center.x)<w*.5+minf(205.,span.x*.129):
+		var gap:=119. if not field.visor.status.is_empty() else 79.
+		point.y=maxf(point.y,(field.visor.margin+gap)*field.visor.units/units+18.)
 	var r:=Rect2(point.x-w*.5,point.y-18,w,36)
 	if not force:
 		for used in titles:

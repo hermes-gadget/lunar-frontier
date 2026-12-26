@@ -160,6 +160,17 @@ static func _valid(state: Dictionary) -> bool:
 	if state.has("yard") and (not _yard(state.yard) or state.yard.frames!=state.frames): return false
 	if state.has("orders") and (not state.has("yard") or not _orders(state.orders,state.yard.phase,state.sandbox)): return false
 	if state.has("map") and not _map(state.map):return false
+	if state.has("watch"):
+		if not state.watch is Array or state.watch.size()>3:return false
+		for member in state.watch:
+			if not member is Dictionary:return false
+			if member.is_empty():continue
+			if member.get("path") not in ["arrival","quarters","lab"]:return false
+			for k in ["leg","hub","lab"]:
+				if not member.get(k) is int or member[k]<0:return false
+			for k in ["clock","heading"]:
+				if not member.get(k) is float or not is_finite(member[k]):return false
+			if member.clock<0. or member.clock>120. or member.leg>50:return false
 	return true
 
 

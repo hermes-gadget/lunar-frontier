@@ -33,5 +33,6 @@ renderer/rendering_method.mobile="mobile"
 textures/default_filters/anisotropic_filtering_level=3
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/contact_shadow/enabled=true
-lights_and_shadows/contact_shadow/shadow_length=0.48
+lights_and_shadows/contact_shadow/shadow_length=0
+lights_and_shadows/contact_shadow/surface_thickness=0.003
 anti_aliasing/quality/use_taa=true

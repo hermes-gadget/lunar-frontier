@@ -30,7 +30,12 @@ const Survey := preload("res://scripts/session/cartography.gd")
 const Atlas := preload("res://scripts/ui/atlas.gd")
 const Wheel := preload("res://scripts/ui/wheel.gd")
 const Services:=preload("res://scripts/session/utilities.gd")
+const FieldHands:=preload("res://scripts/crew/field_hands.gd")
+const Routines:=preload("res://scripts/crew/routines.gd")
+var crew:=Routines.new()
 var services:=Services.new()
+var hands:=FieldHands.new()
+var show_hands:=true
 
 signal screen_requested(id: String)
 signal pointer_requested(show: bool)
@@ -61,6 +66,7 @@ var atlas:=Atlas.new()
 var wheel:=Wheel.new()
 var panel: Control
 var target:=0
+var colleague:Routines.Watch
 var visor := HUD.new()
 var inputs: Controls
 var audio: Mix
@@ -111,6 +117,8 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	chart.setup(self)
 	add_child(camp)
 	camp.setup(yard,level)
+	add_child(crew)
+	crew.setup(camp)
 	yard.changed.connect(_yard_changed)
 	add_child(ship)
 	ship.make()
@@ -132,6 +140,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	camera.fov = fov
 	camera.transform = actor.eye_transform()
 	camera.current = true
+	hands.setup(camera,level)
 	camera.add_child(lamp)
 	lamp.position = Vector3(.12,.05,.035)
 	lamp.visible = false
@@ -156,6 +165,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	visor.setup(self,inputs)
 	add_child(fabricator)
 	fabricator.setup(self)
+	fabricator.placed.connect(func(_id:int):hands.event(&"place"))
 	layer.add_child(overlay)
 	overlay.setup(self)
 	layer.add_child(build_book)
@@ -271,6 +281,7 @@ func _unlocked(order: int) -> void:
 
 
 func _receive(amount: int) -> void:
+	hands.event(&"grab")
 	frames += amount
 	inputs.rumble(.31,.21,.09)
 	if arrival.deployed():
@@ -300,6 +311,7 @@ func _jumped() -> void:
 
 
 func _impact(speed: float) -> void:
+	if speed>1.:hands.event(&"land")
 	inputs.rumble(.11+speed*.07,speed*.105,.08+minf(speed,6.)*.02)
 	if speed>4.7:
 		suit_condition = maxf(.1,suit_condition-(speed-4.7)*.05)
@@ -360,13 +372,18 @@ func _physics_process(dt: float) -> void:
 	if arrival.deployed():
 		yard.tick(passed)
 		orders.monitor(passed,actor.position,pilot.driving,true)
+		crew.advance(passed,camera.position,actor.position)
 		camp.update(passed,camera.position,actor.position)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	_life_support(passed)
 	_view(dt)
 	fabricator.step(dt)
+	hands.room(camp.cabin>0)
+	hands.sample(dt,actor,fabricator.operating(),show_hands and not pilot.driving and fabricator.aerial==0 and _lens<.5,actor.view_motion)
+	colleague=null
 	if free_look and not fabricator.operating() and not pilot.driving and (not yard.units.is_empty() or not yard.caches.is_empty()):
 		target=camp.aim(camera,actor)
+		colleague=crew.nearby(camera,actor)
 	else: target=0
 	valley.update_view(camera.position,actor.position)
 	_feedback(dt)
@@ -443,8 +460,17 @@ func interact() -> void:
 	if pilot.driving:
 		pilot.toggle_seat()
 		return
-	if arrival.operate(actor.position): return
+	var opened_before:=arrival.opened
+	if arrival.operate(actor.position):
+		if arrival.opened==opened_before:hands.event(&"reach")
+		return
+	if colleague:
+		# The prompt names the room controls even if a console in the
+		# next module is visible beyond the person.
+		if camp.cabin and camp.zone!="airlock":inspect(camp.cabin)
+		return
 	if target!=0:
+		hands.event(&"reach")
 		inspect(target)
 		return
 	if camp.cabin and camp.zone!="airlock":
@@ -459,6 +485,7 @@ func interact() -> void:
 
 
 func survey() -> void:
+	hands.event(&"survey")
 	visor.pulse = 1.2
 	overlay.scan=6.4
 	inputs.rumble(.23,.08,.13)
@@ -481,7 +508,9 @@ func _feedback(dt: float) -> void:
 	if camp.cabin>0:
 		visor.location="AIRLOCK" if camp.zone=="airlock" else Catalog.noun(yard.units[camp.cabin].kind).to_upper()
 	visor.offer = arrival.offer(actor.position)
-	if visor.offer.is_empty() and yard.units.has(target):
+	if colleague:
+		visor.offer="Open "+Catalog.noun(yard.units[camp.cabin].kind).to_lower()+" console" if camp.zone!="airlock" else ""
+	elif visor.offer.is_empty() and yard.units.has(target):
 		var u: Dictionary=yard.units[target]
 		visor.offer=Catalog.noun(u.kind)+"    /    "+Line.STATUS.get(u.duty,u.duty)
 	elif visor.offer.is_empty() and yard.caches.has(target):
@@ -520,6 +549,7 @@ func snapshot() -> Dictionary:
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
 		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),
+		"watch":crew.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
 	}
@@ -544,6 +574,8 @@ func restore(data: Dictionary) -> void:
 		if data.has("orders"):
 			orders.restore(data.orders)
 			camp.residents=orders.residents
+		crew.restore(data.get("watch",[]))
+		crew.advance(0.,actor.eye_transform().origin,actor.position)
 		camp.update(0.,actor.eye_transform().origin,actor.position)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	# Seating resets suit motion, including when loading a dismounted pilot.

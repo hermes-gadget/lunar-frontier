@@ -134,3 +134,14 @@ The manifest loaded 14 pieces weighing 596 kg. Moved one 105 kg ice load into th
 
 
 Repeated the entire loaded trip on Low at 1280 × 720 after revising the parking guidance. All 39 checks passed including the hand transfer, the route, dismount, fourteen-piece delivery and unlock. The related yard, automatic row, relay and fresh First Light runs passed 651, 2,345, 42 and 157 checks respectively.
+
+
+### Field kit and first watch
+
+The High replay drove the loaded Kestrel from the workshop to Hearth at 1600 × 900. All 12 checks passed. The first specialist arrived at the ramp after the second delivery, cycled the working pressure lock, changed out of the EVA layers, crossed the linked room, unpacked and sat at the power console. The High run passed 433 checks, including save and reload in the chair. A later headless run also verified her attention to a visitor. Its longer observation of that turn shifted the sampling times, giving 429 checks. The seated pose shows a supported boot and clear chair back. Final contact between hand and keyboard still needs a side view.
+
+* `tools/check.sh hands/rig crew/rig sim/airlock visual/reader visual/quarters visual/panels visual/continuity visual/watch_floor` passed all eight trials. The two skeleton tests cover 3,167 and 4,590 measurements. The pressure tests cover 250 relative arrival times and supply combinations plus startup during the pressure cycle.
+* `tests/visual/reader.gd` sends a survey pulse, confirms a habitat, hides the hands in the pause menu using controller events and verifies that surveying remains available.
+* The first accelerated three-specialist run stopped in the airlock on initial pressurisation. After the fix, the 515-second simulated watch passed. At least two specialists worked together in W03. Inez, Sam and Noor began eight, six and six work periods. The closest observed separation of their rig origins was 0.72 m. Each occupied doorway was fully open, and the largest change of position in one 60 Hz step was 30.3 mm.
+
+High stills are actual Godot Forward+ views from the development machine. No target performance or Windows runtime results are implied.
