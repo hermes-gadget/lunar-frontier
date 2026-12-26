@@ -63,6 +63,31 @@ func dawn() -> void:
 	await save_session()
 
 
+## A different arrival time can leave a running furnace on the shed list
+## long enough to interrupt the wait for dawn. Use the same remote contactor
+## check available to the engineer, then resume the forecast wait.
+func reset_furnace() -> void:
+	var y=game.yard
+	var id:int=y.condition.target
+	var cycle:float=y.Condition.REMOTE
+	var furnace:Dictionary=y.units[id]
+	var batch:Dictionary=furnace.batch.duplicate()
+	var notice:Dictionary=y.condition.read(furnace)
+	print("Furnace ",id," ",notice.status," at ",y.time,"  batch ",batch)
+	if notice.status=="warning" or (notice.status=="hold" and notice.seconds>cycle+1.):
+		if not await open_remote(id):return
+		if y.condition.target==id:
+			if not await on_row("maintain"):return
+			check(y.condition.read(furnace).status=="test","Remote contactor check started")
+			check(batch==furnace.batch,"Furnace keeps the interrupted batch")
+			capture("contactor")
+		await dismiss()
+	if failed:return
+	var start:float=y.time
+	while y.condition.target==id and y.time-start<cycle+2.:await tick(6)
+	check(y.condition.target!=id and not furnace.fault,"Furnace ready to restart")
+
+
 func ride_out_shade() -> void:
 	var y=game.yard
 	if game.camp.cabin!=home:await into_hearth()
@@ -73,6 +98,12 @@ func ride_out_shade() -> void:
 		if y.jobs[shop].turns<45:await shipment_pass(0)
 		if failed or work.completed:return
 		await dawn()
+		if failed:return
+		var id:int=y.condition.target
+		if id and y.units[id].kind=="smelter" and y.grid.bus_for(shop).solar<3.:
+			await reset_furnace()
+			if failed:return
+			await dawn()
 		if failed or y.grid.bus_for(shop).solar<3.:return
 	for i in range(1,7):
 		if work.completed or failed:return
@@ -89,5 +120,7 @@ func ready_for_tern() -> void:
 
 func _run() -> void:
 	await ready_for_tern()
+	if not failed and not exchange:
+		check(game.yard.jobs.get(shop,{}).get("completed",false),"Complete the road order before dispatch")
 	print("Powering Tern manufacture. Checks ",checks,"  Errors ",failed)
 	await root_app.shutdown(int(failed>0))

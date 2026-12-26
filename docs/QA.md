@@ -822,6 +822,13 @@ The [native flight probe](PACKAGING.md#carry-the-native-build-through-departure)
 
 After the final receipt, the driver saved, used the pause menu to quit, started a second process, chose Continue and [saved again by the telescope](../captures/expedition/native_departure/low-restore.jpg). Both processes exited through the menu with no error in either engine log. The reader verified five receipts including the original paid goods, three residents, 45 installations and the same odometer. The two automatic saves bracketed at least 105 simulated seconds of flight. The postflight quicksave survived a complete restart. Fixed steps and silent audio make this a functional test only.
 
+### Through the first furnace trip
+
+An independent checkout arrived at Hearth 10.75 s earlier in colony time than the previous graphical run. F01 cut out before dawn with 50 of 69 operations complete. The voltage warning correctly interrupted the shift. The driver attempted to collect the order too early.
+
+* From step 07 the revised driver recognised the warning at 3,821.50 s, reset the contactor from Hearth, waited for sunlight and finished 69 operations. Steps 08 and 09 passed 33 and 42 checks respectively.
+* From the interrupted step 08 save, the Low graphical run reached the protective stop. The [service panel](../captures/expedition/campaign/low-furnace-reset.jpg) showed a 15 s remote check and retained the batch at 97%. The [road freight panel](../captures/expedition/campaign/low-recovered-dispatch.jpg) then showed Tern 61 outbound to Cold Cut. All 63 checks passed. The test used the original unmodified save and the existing service controls.
+
 ### Gameplay trailers
 
 Reviewed decoded contact sheets from the two trailers and the full showcase. The [shot and sound guide](FOOTAGE.md) describes the in-engine capture, development cameras, time changes and audio mix. These timings are playback rates.

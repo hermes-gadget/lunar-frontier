@@ -23,6 +23,7 @@ The final player clock read 2 h 40 min 24 s. The settlement clock had advanced 8
 
 ## Lessons from the drive
 
+* An earlier return from Cold Cut put the furnace under load during the eclipse. The warning stopped the clock at operation 50 of 69. The replay now opens the [remote contactor check](../captures/expedition/campaign/low-furnace-reset.jpg), keeps the two iron and one carbon in the batch, waits for sunlight again and verifies completion before [dispatching Tern](../captures/expedition/campaign/low-recovered-dispatch.jpg). Both the active warning and the protective stop on a reloaded save passed.
 * A head-on encounter with Tern blocked a shared section of the return road. The first detour intersected a boulder. The successful return uses the southern shoulder and gives that rock a wider berth.
 * The workshop's third level leaves space for the dry order. A belt shut down too early left that order one load of quarry feed short. The driver now keeps it open through the first shift and restarts it from Hearth for the cold order. Both manifests fit Kestrel separately at 1,018 kg and 864 kg.
 * The driver can arrive with a different number of spare frames after a faster trip. The gallery check measures the actual seven-frame expense and verifies consumption of the entire kit.
