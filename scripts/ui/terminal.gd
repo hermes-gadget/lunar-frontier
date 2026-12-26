@@ -129,6 +129,7 @@ func _operations() -> void:
 	if k=="solar":
 		entry("align","Face the Sun","%.2f kW peak"%Grid.SOLAR_PEAK,OKAY,
 			"Realign the panel for the current solar azimuth. Keep the folded footprint clear.")
+	if k=="pylon":_trunks()
 	if game.services.in_range(unit_id):_inverter()
 	if info.get("rail",false):
 		entry("rail","Start conveyor","From this socket",TEXT,"Send products from here to an intake. Orange points out, blue points in.")
@@ -204,9 +205,21 @@ func _power() -> void:
 	for edge_id: int in yard.adjacent(unit_id,yard.leads):
 		var edge: Dictionary=yard.leads[edge_id]
 		var peer: int=edge.a if edge.a!=unit_id else edge.b
-		entry("toggle:"+str(edge_id),"Breaker   ·   "+game.fabricator.tag(peer),"Closed" if edge.closed else "Open",OKAY if edge.closed else WARN)
+		var live:=yard.grid.conducts(edge)
+		var state:="Closed" if live else ("Isolated" if edge.closed else "Open")
+		entry("toggle:"+str(edge_id),"Breaker   ·   "+game.fabricator.tag(peer),state,OKAY if live else WARN,
+			"Both pylons must be deployed and switched on. Opening this breaker separates the grids." if edge.mode=="trunk" else "")
 	for id: int in bus.shed:
 		if id!=unit_id: entry("view:"+str(id),"Load shed   ·   "+game.fabricator.tag(id),"%.2f kW"%yard.units[id].draw,WARN)
+
+
+func _trunks() -> void:
+	for other:Dictionary in yard.units.values():
+		if other.kind!="pylon" or unit_id==other.id:continue
+		if yard.link_check(unit_id,other.id)!="":continue
+		var m:float=unit.position.distance_to(other.position)
+		entry("trunk:"+str(other.id),"Lay trunk to "+game.fabricator.tag(other.id),distance_text(m),OKAY,
+			"Use the power reel to join two pylons. Estimated extra loss %.1f%%. Open either switch to isolate the line."%(m*.0028))
 
 
 func _links() -> void:
@@ -215,6 +228,7 @@ func _links() -> void:
 	action_word="Remove link"
 	if info.get("rail",false): entry("rail","Start conveyor","OUT",COPPER)
 	entry("wire","Add power lead","DC",OKAY)
+	if unit.kind=="pylon":_trunks()
 	for id: int in yard.adjacent(unit_id,yard.lines):
 		var edge: Dictionary=yard.lines[id]
 		var out: bool=edge.a==unit_id
@@ -230,7 +244,8 @@ func _links() -> void:
 		var peer: int=edge.a if edge.a!=unit_id else edge.b
 		var label: String={"trunk":"High voltage","internal":"Collar","lead":"Power lead","auto":"Short lead"}[edge.mode]
 		if confirm=="edge:"+str(id): label="Confirm removal"
-		entry("toggle:"+str(id),label+"   ·   "+game.fabricator.tag(peer),"Live link" if edge.closed else "Isolated",OKAY if edge.closed else WARN)
+		var live:=yard.grid.conducts(edge)
+		entry("toggle:"+str(id),label+"   ·   "+game.fabricator.tag(peer),"Live link" if live else "Isolated",OKAY if live else WARN)
 
 
 func _filters() -> void:
@@ -287,6 +302,10 @@ func activate(key: String) -> void:
 		say("Relay contact lost. Restore the link or approach the installation.")
 		return
 	match verb:
+		"trunk":
+			if not yard.units.has(peer) or not yard.high_voltage(unit_id,peer):say("Select two existing pylons.")
+			elif yard.wire(unit_id,peer)<0:say(yard.last_error)
+			else:tip("Trunk laid to "+game.fabricator.tag(peer))
 		"rover":
 			var message_text:String=game.services.plug(unit_id,peer)
 			if message_text!="":say(message_text)
@@ -432,6 +451,18 @@ func describe(r: Rect2) -> void:
 			strip(p+Vector2(0,234),w,"Stored","%.2f / %.2f kWh"%[unit.energy,Grid.charge_limit(unit)])
 			bar(p+Vector2(0,269),w,Line.fill(unit))
 		graph(Rect2(p+Vector2(0,308),Vector2(w,h-325)),bus)
+	elif unit.kind=="pylon":
+		var live:=0
+		var held:=0
+		for i:int in yard.adjacent(unit_id,yard.leads):
+			var edge:Dictionary=yard.leads[i]
+			if edge.mode=="trunk":
+				held+=1
+				if yard.grid.conducts(edge):live+=1
+		strip(p+Vector2(0,246),w,"High voltage links","%d / %d closed"%[live,held])
+		strip(p+Vector2(0,288),w,"Connected trunk","%.2f km"%(bus.trunk*.001))
+		strip(p+Vector2(0,330),w,"Grid loss","%.1f%%"%(100.*bus.loss))
+		paragraph(p+Vector2(0,390),"Switching off this pylon isolates all its high voltage connections. Local equipment on short leads remains connected.",22,w,SUB)
 	elif unit.kind=="fission":
 		strip(p+Vector2(0,240),w,"Current limit","%.1f kW"%unit.limit)
 		strip(p+Vector2(0,283),w,"Heat rejection","%.1f kW"%unit.cooling)

@@ -69,7 +69,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 	_next_sun=-1.
 	for i: int in units: parent[i]=i
 	for wire: Dictionary in leads.values():
-		if not wire.get("closed",true): continue
+		if not conducts(wire): continue
 		var a := _head(wire.a)
 		var b := _head(wire.b)
 		if a!=b: parent[maxi(a,b)]=mini(a,b)
@@ -89,7 +89,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 		elif u.kind in CELLS: bus.banks.append(u)
 		else: bus.loads.append(u)
 	for wire: Dictionary in leads.values():
-		if not wire.get("closed",true): continue
+		if not conducts(wire): continue
 		var bus: Dictionary = nets[parent[wire.a]]
 		bus.leads+=1
 		var span: float = units[wire.a].position.distance_to(units[wire.b].position)
@@ -103,6 +103,14 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 
 func bus_for(id: int) -> Dictionary:
 	return nets.get(parent.get(id,-1),{})
+
+
+func conducts(wire:Dictionary) -> bool:
+	if not wire.get("closed",true):return false
+	if wire.get("mode","")!="trunk":return true
+	# A pylon's local contacts remain linked. Opening its isolator pulls
+	# both high voltage taps without changing any manual breaker setting.
+	return available(_field_units[wire.a]) and available(_field_units[wire.b])
 
 
 func _blocker(target: Vector3, heading: Vector3, subject: int) -> String:

@@ -99,6 +99,7 @@ func _lander() -> void:
 	var breaker:=yard.wire(sub,intermediate)
 	yard.wire(intermediate,far)
 	yard.wire(far,1)
+	check(yard.grid.bus_for(id).id!=yard.grid.bus_for(1).id,"No transmission through unbuilt towers")
 	yard.tick(15.)
 	var net:=yard.grid.bus_for(id)
 	check(net.generation>1. and yard.units[1].powered,"Remote baseload over pylons")
@@ -107,6 +108,12 @@ func _lander() -> void:
 	yard.tick(1.)
 	check(not yard.units[1].powered and u.flow<.1,"Demand following without ghost load")
 	yard.toggle(breaker)
+	yard.toggle(intermediate)
+	yard.tick(1.)
+	check(not yard.units[1].powered and yard.leads[breaker].closed,"Isolator preserves mechanical breaker state")
+	yard.toggle(intermediate)
+	yard.tick(1.)
+	check(yard.units[1].powered and yard.grid.bus_for(id).trunk>1500.,"Energise after cycling pylon")
 	# Configure a laboratory load to exercise the protective governor.
 	# This checks the same island dispatch that the yard uses at 4 Hz.
 	var load: Dictionary=yard.units[1]

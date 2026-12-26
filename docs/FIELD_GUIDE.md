@@ -81,3 +81,12 @@ With a site tool in hand, Change view opens a nearby powered mast. Pan with move
 ## Saves
 
 The pause menu has manual slots. F5 writes a quick save. Press F9 twice to reload it. The game also rotates three automatic slots when autosave is enabled. A valid older generation is kept in case a write is interrupted.
+
+## Supplying a large settlement
+
+Use **Plan parts** or X in Construction to inspect the materials of an advanced installation. The work list shows the recipes behind the parts. Bring the parts in your pack or keep them in an assembler, depot or exchange within 22 m of the site. Structural frames have a separate count.
+
+* **P07 Thermal store** holds 4.35 kWh. Use it for sustained shade. A B01 accepts and returns energy more efficiently.
+* **P08 Regenerative fuel cell** starts when the grid and banks cannot cover demand. Supply oxygen and hydrogen from electrolysis. With an empty water tray, each pair can supply 6.2 kW for 32 seconds. The blue gauge shows recovered water. Empty the tray before the next shortage. The cell consumes fuel, including during a fast shift.
+* **T12 Transmission pylon** carries power up to 1.4 km to another pylon. Use **Lay trunk** from the pylon console to join the two ends, even over a ridge. Use ordinary leads for the last 185 m at each end. Opening a pylon's switch isolates its high voltage taps. A bank on the receiving side can carry the local loads through the outage.
+* **F40 Surface fission lander** can be deployed once at a time in the campaign. Keep it at least 1 km from the lander and inhabited rooms. Bring two radiator panels, a truss bundle, a breaker and eighteen structural frames. It follows demand and can supply up to 40 kW. Continuous high loads build heat. Check Heat rejection at the console. Reduce the demand, turn the site when planning, or fit a cryocooler and radiator to sustain more output.

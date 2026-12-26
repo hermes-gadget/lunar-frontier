@@ -106,8 +106,8 @@ func _join(wire: Dictionary) -> void:
 	var b: Dictionary=yard.units[wire.b]
 	var harness:=Lead.new()
 	add_child(harness)
-	var src:=Lead.terminal(rigs[a.id],a.kind,b.position)
-	var dest:=Lead.terminal(rigs[b.id],b.kind,a.position)
+	var src:=Lead.terminal(rigs[a.id],a.kind,b.position,wire.mode=="trunk")
+	var dest:=Lead.terminal(rigs[b.id],b.kind,a.position,wire.mode=="trunk")
 	harness.make(src,dest,yard.field,quality)
 	harness.set_meta("work_id",wire.id)
 	wires[wire.id]=harness
@@ -214,10 +214,13 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 			var phase: float=u.phase
 			if u.running or (u.kind=="mast" and u.powered):
 				var extra: float=yard._accum*u.multiplier
+				if u.kind=="cell":extra*=u.flow/yard.Generator.CELL_KW
+				elif u.kind=="fission":extra*=.38
 				spin+=extra
 				var rule := Line.recipe(u)
 				if not rule.is_empty(): phase=minf(1.,phase+extra/rule.time)
-			obj.sample(spin,phase,u.running,Line.fill(u),Line.light(u),Line.fill(u,true))
+			var water:float=float(u.stock.get("water",0))/Catalog.CARDS.cell.capacity if u.kind=="cell" else 0.
+			obj.sample(spin,phase,u.running,Line.fill(u),Line.light(u),Line.fill(u,true),water)
 			if u.kind=="junction":
 				var pose:=Turnout.pose(u,yard._accum)
 				obj.set_route(pose.angle,u.merge,pose.port if u.powered else "")

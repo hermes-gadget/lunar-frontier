@@ -1,0 +1,1542 @@
+{
+  "source": "art/power/night_grid.blend",
+  "generator": "art/power/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original fictional Lunar Frontier stations, materials, signs, mechanical assemblies and socket geometry. DejaVu typefaces on the labels.",
+  "coordinates": "Godot, metres, +Y up, control face \u2212Z, rail flow +X. Each model origin is at the ground datum.",
+  "controls": "All drives have identity rotation in the published operational pose. Rotate around the indicated local axis for the second pose.",
+  "sampled_positions": 65,
+  "models": {
+    "cell": {
+      "asset": "assets/power/cell.glb",
+      "sha256": "2d998a7829e141315e31592d6881f7c9b9c02d2551800ad14fdd5f0958bd26b7",
+      "bytes": 11252092,
+      "footprint_xz_m": [
+        5.0,
+        4.0
+      ],
+      "min_xyz_m": [
+        -2.5,
+        0.0,
+        -1.993
+      ],
+      "max_xyz_m": [
+        2.5,
+        4.817,
+        1.9746
+      ],
+      "triangles": 93878,
+      "meshes": 39,
+      "surfaces": 154,
+      "materials": 28,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "power_plates": [
+          2048,
+          2048
+        ],
+        "sw07_blanket_n": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_grain": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_orm": [
+          1024,
+          1024
+        ]
+      },
+      "nodes": [
+        {
+          "name": "Saddle",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            -1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "position_local_m": [
+            1.839,
+            1.05,
+            -1.993
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              1.839,
+              1.05,
+              -1.993
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.998,
+            1.062,
+            -1.908
+          ],
+          "position_local_m": [
+            0.998,
+            1.062,
+            -1.908
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "RailLeft",
+          "parent": null,
+          "pivot_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            -2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_input",
+            "position_m": [
+              -2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              -1.0,
+              -0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "RailRight",
+          "parent": null,
+          "pivot_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "position_local_m": [
+            2.5,
+            1.05,
+            -0.0
+          ],
+          "socket": {
+            "kind": "rail_output",
+            "position_m": [
+              2.5,
+              1.05,
+              -0.0
+            ],
+            "outward": [
+              1.0,
+              0.0,
+              -0.0
+            ]
+          }
+        },
+        {
+          "name": "OxygenFlask",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "HydrogenFlask",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "CellStack",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "StackLive",
+          "parent": null,
+          "pivot_m": [
+            -0.292,
+            3.38,
+            -0.921
+          ],
+          "position_local_m": [
+            -0.292,
+            3.38,
+            -0.921
+          ],
+          "control": "Visible while this circuit is active."
+        },
+        {
+          "name": "Recirculator",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "Circulation",
+          "parent": null,
+          "pivot_m": [
+            -1.594,
+            1.93,
+            1.814
+          ],
+          "position_local_m": [
+            -1.594,
+            1.93,
+            1.814
+          ],
+          "control": "Continuous coolant pump witness wheel. Rotate about local +Z while active.",
+          "drive": {
+            "rotation_axis": "z",
+            "published_deg": 0.0,
+            "end_deg": 360.0
+          }
+        },
+        {
+          "name": "Distribution",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "Hydrogen01",
+          "parent": null,
+          "pivot_m": [
+            0.666,
+            1.63906,
+            -1.862
+          ],
+          "position_local_m": [
+            0.666,
+            1.63906,
+            -1.862
+          ],
+          "control": "Hydrogen gauge. Fill bottom up, band 1 of 8.",
+          "gauge": {
+            "resource": "hydrogen",
+            "index": 1,
+            "count": 8
+          }
+        },
+        {
+          "name": "Hydrogen02",
+          "parent": null,
+          "pivot_m": [
+            0.666,
+            1.70919,
+            -1.862
+          ],
+          "position_local_m": [
+            0.666,
+            1.70919,
+            -1.862
+          ],
+          "control": "Hydrogen gauge. Fill bottom up, band 2 of 8.",
+          "gauge": {
+            "resource": "hydrogen",
+            "index": 2,
+            "count": 8
+          }
+        },
+        {
+          "name": "Hydrogen03",
+          "parent": null,
+          "pivot_m": [
+            0.666,
+            1.77931,
+            -1.862
+          ],
+          "position_local_m": [
+            0.666,
+            1.77931,
+            -1.862
+          ],
+          "control": "Hydrogen gauge. Fill bottom up, band 3 of 8.",
+          "gauge": {
+            "resource": "hydrogen",
+            "index": 3,
+            "count": 8
+          }
+        },
+        {
+          "name": "Hydrogen04",
+          "parent": null,
+          "pivot_m": [
+            0.666,
+            1.84944,
+            -1.862
+          ],
+          "position_local_m": [
+            0.666,
+            1.84944,
+            -1.862
+          ],
+          "control": "Hydrogen gauge. Fill bottom up, band 4 of 8.",
+          "gauge": {
+            "resource": "hydrogen",
+            "index": 4,
+            "count": 8
+          }
+        },
+        {
+          "name": "Hydrogen05",
+          "parent": null,
+          "pivot_m": [
+            0.666,
+            1.91956,
+            -1.862
+          ],
+          "position_local_m": [
+            0.666,
+            1.91956,
+            -1.862
+          ],
+          "control": "Hydrogen gauge. Fill bottom up, band 5 of 8.",
+          "gauge": {
+            "resource": "hydrogen",
+            "index": 5,
+            "count": 8
+          }
+        },
+        {
+          "name": "Hydrogen06",
+          "parent": null,
+          "pivot_m": [
+            0.666,
+            1.98969,
+            -1.862
+          ],
+          "position_local_m": [
+            0.666,
+            1.98969,
+            -1.862
+          ],
+          "control": "Hydrogen gauge. Fill bottom up, band 6 of 8.",
+          "gauge": {
+            "resource": "hydrogen",
+            "index": 6,
+            "count": 8
+          }
+        },
+        {
+          "name": "Hydrogen07",
+          "parent": null,
+          "pivot_m": [
+            0.666,
+            2.05981,
+            -1.862
+          ],
+          "position_local_m": [
+            0.666,
+            2.05981,
+            -1.862
+          ],
+          "control": "Hydrogen gauge. Fill bottom up, band 7 of 8.",
+          "gauge": {
+            "resource": "hydrogen",
+            "index": 7,
+            "count": 8
+          }
+        },
+        {
+          "name": "Hydrogen08",
+          "parent": null,
+          "pivot_m": [
+            0.666,
+            2.12994,
+            -1.862
+          ],
+          "position_local_m": [
+            0.666,
+            2.12994,
+            -1.862
+          ],
+          "control": "Hydrogen gauge. Fill bottom up, band 8 of 8.",
+          "gauge": {
+            "resource": "hydrogen",
+            "index": 8,
+            "count": 8
+          }
+        },
+        {
+          "name": "Oxygen01",
+          "parent": null,
+          "pivot_m": [
+            0.361,
+            1.63906,
+            -1.862
+          ],
+          "position_local_m": [
+            0.361,
+            1.63906,
+            -1.862
+          ],
+          "control": "Oxygen gauge. Fill bottom up, band 1 of 8.",
+          "gauge": {
+            "resource": "oxygen",
+            "index": 1,
+            "count": 8
+          }
+        },
+        {
+          "name": "Oxygen02",
+          "parent": null,
+          "pivot_m": [
+            0.361,
+            1.70919,
+            -1.862
+          ],
+          "position_local_m": [
+            0.361,
+            1.70919,
+            -1.862
+          ],
+          "control": "Oxygen gauge. Fill bottom up, band 2 of 8.",
+          "gauge": {
+            "resource": "oxygen",
+            "index": 2,
+            "count": 8
+          }
+        },
+        {
+          "name": "Oxygen03",
+          "parent": null,
+          "pivot_m": [
+            0.361,
+            1.77931,
+            -1.862
+          ],
+          "position_local_m": [
+            0.361,
+            1.77931,
+            -1.862
+          ],
+          "control": "Oxygen gauge. Fill bottom up, band 3 of 8.",
+          "gauge": {
+            "resource": "oxygen",
+            "index": 3,
+            "count": 8
+          }
+        },
+        {
+          "name": "Oxygen04",
+          "parent": null,
+          "pivot_m": [
+            0.361,
+            1.84944,
+            -1.862
+          ],
+          "position_local_m": [
+            0.361,
+            1.84944,
+            -1.862
+          ],
+          "control": "Oxygen gauge. Fill bottom up, band 4 of 8.",
+          "gauge": {
+            "resource": "oxygen",
+            "index": 4,
+            "count": 8
+          }
+        },
+        {
+          "name": "Oxygen05",
+          "parent": null,
+          "pivot_m": [
+            0.361,
+            1.91956,
+            -1.862
+          ],
+          "position_local_m": [
+            0.361,
+            1.91956,
+            -1.862
+          ],
+          "control": "Oxygen gauge. Fill bottom up, band 5 of 8.",
+          "gauge": {
+            "resource": "oxygen",
+            "index": 5,
+            "count": 8
+          }
+        },
+        {
+          "name": "Oxygen06",
+          "parent": null,
+          "pivot_m": [
+            0.361,
+            1.98969,
+            -1.862
+          ],
+          "position_local_m": [
+            0.361,
+            1.98969,
+            -1.862
+          ],
+          "control": "Oxygen gauge. Fill bottom up, band 6 of 8.",
+          "gauge": {
+            "resource": "oxygen",
+            "index": 6,
+            "count": 8
+          }
+        },
+        {
+          "name": "Oxygen07",
+          "parent": null,
+          "pivot_m": [
+            0.361,
+            2.05981,
+            -1.862
+          ],
+          "position_local_m": [
+            0.361,
+            2.05981,
+            -1.862
+          ],
+          "control": "Oxygen gauge. Fill bottom up, band 7 of 8.",
+          "gauge": {
+            "resource": "oxygen",
+            "index": 7,
+            "count": 8
+          }
+        },
+        {
+          "name": "Oxygen08",
+          "parent": null,
+          "pivot_m": [
+            0.361,
+            2.12994,
+            -1.862
+          ],
+          "position_local_m": [
+            0.361,
+            2.12994,
+            -1.862
+          ],
+          "control": "Oxygen gauge. Fill bottom up, band 8 of 8.",
+          "gauge": {
+            "resource": "oxygen",
+            "index": 8,
+            "count": 8
+          }
+        },
+        {
+          "name": "Water01",
+          "parent": null,
+          "pivot_m": [
+            0.056,
+            1.63906,
+            -1.862
+          ],
+          "position_local_m": [
+            0.056,
+            1.63906,
+            -1.862
+          ],
+          "control": "Water gauge. Fill bottom up, band 1 of 8.",
+          "gauge": {
+            "resource": "water",
+            "index": 1,
+            "count": 8
+          }
+        },
+        {
+          "name": "Water02",
+          "parent": null,
+          "pivot_m": [
+            0.056,
+            1.70919,
+            -1.862
+          ],
+          "position_local_m": [
+            0.056,
+            1.70919,
+            -1.862
+          ],
+          "control": "Water gauge. Fill bottom up, band 2 of 8.",
+          "gauge": {
+            "resource": "water",
+            "index": 2,
+            "count": 8
+          }
+        },
+        {
+          "name": "Water03",
+          "parent": null,
+          "pivot_m": [
+            0.056,
+            1.77931,
+            -1.862
+          ],
+          "position_local_m": [
+            0.056,
+            1.77931,
+            -1.862
+          ],
+          "control": "Water gauge. Fill bottom up, band 3 of 8.",
+          "gauge": {
+            "resource": "water",
+            "index": 3,
+            "count": 8
+          }
+        },
+        {
+          "name": "Water04",
+          "parent": null,
+          "pivot_m": [
+            0.056,
+            1.84944,
+            -1.862
+          ],
+          "position_local_m": [
+            0.056,
+            1.84944,
+            -1.862
+          ],
+          "control": "Water gauge. Fill bottom up, band 4 of 8.",
+          "gauge": {
+            "resource": "water",
+            "index": 4,
+            "count": 8
+          }
+        },
+        {
+          "name": "Water05",
+          "parent": null,
+          "pivot_m": [
+            0.056,
+            1.91956,
+            -1.862
+          ],
+          "position_local_m": [
+            0.056,
+            1.91956,
+            -1.862
+          ],
+          "control": "Water gauge. Fill bottom up, band 5 of 8.",
+          "gauge": {
+            "resource": "water",
+            "index": 5,
+            "count": 8
+          }
+        },
+        {
+          "name": "Water06",
+          "parent": null,
+          "pivot_m": [
+            0.056,
+            1.98969,
+            -1.862
+          ],
+          "position_local_m": [
+            0.056,
+            1.98969,
+            -1.862
+          ],
+          "control": "Water gauge. Fill bottom up, band 6 of 8.",
+          "gauge": {
+            "resource": "water",
+            "index": 6,
+            "count": 8
+          }
+        },
+        {
+          "name": "Water07",
+          "parent": null,
+          "pivot_m": [
+            0.056,
+            2.05981,
+            -1.862
+          ],
+          "position_local_m": [
+            0.056,
+            2.05981,
+            -1.862
+          ],
+          "control": "Water gauge. Fill bottom up, band 7 of 8.",
+          "gauge": {
+            "resource": "water",
+            "index": 7,
+            "count": 8
+          }
+        },
+        {
+          "name": "Water08",
+          "parent": null,
+          "pivot_m": [
+            0.056,
+            2.12994,
+            -1.862
+          ],
+          "position_local_m": [
+            0.056,
+            2.12994,
+            -1.862
+          ],
+          "control": "Water gauge. Fill bottom up, band 8 of 8.",
+          "gauge": {
+            "resource": "water",
+            "index": 8,
+            "count": 8
+          }
+        },
+        {
+          "name": "StackSwitch",
+          "parent": null,
+          "pivot_m": [
+            -0.524,
+            1.918,
+            -1.783
+          ],
+          "position_local_m": [
+            -0.524,
+            1.918,
+            -1.783
+          ],
+          "control": "Rotate about Godot +Z to put the station in standby.",
+          "drive": {
+            "rotation_axis": "z",
+            "published_deg": 0.0,
+            "end_deg": 77.0
+          }
+        },
+        {
+          "name": "BusLive",
+          "parent": null,
+          "pivot_m": [
+            -0.524,
+            1.507,
+            -1.749
+          ],
+          "position_local_m": [
+            -0.524,
+            1.507,
+            -1.749
+          ],
+          "control": "Visible while this circuit is active."
+        }
+      ],
+      "swept_bounds_m": {
+        "x": [
+          -2.5,
+          2.5
+        ],
+        "y": [
+          0.0,
+          4.817
+        ],
+        "z": [
+          -1.993,
+          1.9746
+        ]
+      }
+    },
+    "fission": {
+      "asset": "assets/power/fission.glb",
+      "sha256": "4ddb39b87622e69b2c2155d5295784885326b393c1bec002dcf61cf46f97096b",
+      "bytes": 14787460,
+      "footprint_xz_m": [
+        12.0,
+        12.0
+      ],
+      "min_xyz_m": [
+        -5.846325,
+        0.0,
+        -4.125
+      ],
+      "max_xyz_m": [
+        5.846325,
+        6.109969,
+        4.125
+      ],
+      "triangles": 152578,
+      "meshes": 18,
+      "surfaces": 149,
+      "materials": 26,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "power_plates": [
+          2048,
+          2048
+        ],
+        "sw07_blanket_n": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_grain": [
+          1024,
+          1024
+        ],
+        "sw07_blanket_orm": [
+          1024,
+          1024
+        ],
+        "membrane_n": [
+          512,
+          512
+        ],
+        "membrane_grain": [
+          512,
+          512
+        ]
+      },
+      "nodes": [
+        {
+          "name": "LandingFrame",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -1.071,
+            1.05,
+            -2.898
+          ],
+          "position_local_m": [
+            -1.071,
+            1.05,
+            -2.898
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -1.071,
+              1.05,
+              -2.898
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            1.071,
+            1.05,
+            -2.898
+          ],
+          "position_local_m": [
+            1.071,
+            1.05,
+            -2.898
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              1.071,
+              1.05,
+              -2.898
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.859,
+            -2.819
+          ],
+          "position_local_m": [
+            0.0,
+            0.859,
+            -2.819
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "SealedPackage",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "SailBearings",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "BackExchangers",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "BackLive",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            3.765,
+            2.681
+          ],
+          "position_local_m": [
+            0.0,
+            3.765,
+            2.681
+          ],
+          "control": "Visible while this circuit is active."
+        },
+        {
+          "name": "SailLeftRear",
+          "parent": null,
+          "pivot_m": [
+            -2.168,
+            2.248,
+            1.506
+          ],
+          "position_local_m": [
+            -2.168,
+            2.248,
+            1.506
+          ],
+          "control": "Radiator wing. Rotate in local Z to bring the leaf upright for stowage.",
+          "drive": {
+            "rotation_axis": "z",
+            "published_deg": 0.0,
+            "end_deg": -34.2
+          }
+        },
+        {
+          "name": "HeatLeftRear",
+          "parent": "SailLeftRear",
+          "pivot_m": [
+            -4.62543,
+            5.864,
+            1.506
+          ],
+          "position_local_m": [
+            -2.45743,
+            3.616,
+            -0.0
+          ],
+          "control": "Amber heat strip. Hide at zero rejection. Scale emission with cooling duty.",
+          "lamp": {
+            "signal": "rejection",
+            "material": "LF_Power_heat",
+            "max_energy": 3.82
+          }
+        },
+        {
+          "name": "SailRightRear",
+          "parent": null,
+          "pivot_m": [
+            2.168,
+            2.248,
+            1.506
+          ],
+          "position_local_m": [
+            2.168,
+            2.248,
+            1.506
+          ],
+          "control": "Radiator wing. Rotate in local Z to bring the leaf upright for stowage.",
+          "drive": {
+            "rotation_axis": "z",
+            "published_deg": 0.0,
+            "end_deg": 34.2
+          }
+        },
+        {
+          "name": "HeatRightRear",
+          "parent": "SailRightRear",
+          "pivot_m": [
+            4.62543,
+            5.864,
+            1.506
+          ],
+          "position_local_m": [
+            2.45743,
+            3.616,
+            -0.0
+          ],
+          "control": "Amber heat strip. Hide at zero rejection. Scale emission with cooling duty.",
+          "lamp": {
+            "signal": "rejection",
+            "material": "LF_Power_heat",
+            "max_energy": 3.82
+          }
+        },
+        {
+          "name": "FrontExchangers",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "FrontLive",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            3.765,
+            -2.681
+          ],
+          "position_local_m": [
+            0.0,
+            3.765,
+            -2.681
+          ],
+          "control": "Visible while this circuit is active."
+        },
+        {
+          "name": "SailLeftFront",
+          "parent": null,
+          "pivot_m": [
+            -2.168,
+            2.248,
+            -1.506
+          ],
+          "position_local_m": [
+            -2.168,
+            2.248,
+            -1.506
+          ],
+          "control": "Radiator wing. Rotate in local Z to bring the leaf upright for stowage.",
+          "drive": {
+            "rotation_axis": "z",
+            "published_deg": 0.0,
+            "end_deg": -51.7
+          }
+        },
+        {
+          "name": "HeatLeftFront",
+          "parent": "SailLeftFront",
+          "pivot_m": [
+            -5.59904,
+            4.95767,
+            -1.506
+          ],
+          "position_local_m": [
+            -3.43104,
+            2.70967,
+            -0.0
+          ],
+          "control": "Amber heat strip. Hide at zero rejection. Scale emission with cooling duty.",
+          "lamp": {
+            "signal": "rejection",
+            "material": "LF_Power_heat",
+            "max_energy": 3.82
+          }
+        },
+        {
+          "name": "SailRightFront",
+          "parent": null,
+          "pivot_m": [
+            2.168,
+            2.248,
+            -1.506
+          ],
+          "position_local_m": [
+            2.168,
+            2.248,
+            -1.506
+          ],
+          "control": "Radiator wing. Rotate in local Z to bring the leaf upright for stowage.",
+          "drive": {
+            "rotation_axis": "z",
+            "published_deg": 0.0,
+            "end_deg": 51.7
+          }
+        },
+        {
+          "name": "HeatRightFront",
+          "parent": "SailRightFront",
+          "pivot_m": [
+            5.59904,
+            4.95767,
+            -1.506
+          ],
+          "position_local_m": [
+            3.43104,
+            2.70967,
+            -0.0
+          ],
+          "control": "Amber heat strip. Hide at zero rejection. Scale emission with cooling duty.",
+          "lamp": {
+            "signal": "rejection",
+            "material": "LF_Power_heat",
+            "max_energy": 3.82
+          }
+        }
+      ],
+      "swept_bounds_m": {
+        "x": [
+          -5.846325,
+          5.846325
+        ],
+        "y": [
+          0.0,
+          6.822998
+        ],
+        "z": [
+          -4.125,
+          4.125
+        ]
+      }
+    },
+    "pylon": {
+      "asset": "assets/power/pylon.glb",
+      "sha256": "dea553d1c7b6aa35eebb12acd99658f09093d8c2461c2e6360bc3f0de1dbda20",
+      "bytes": 5949028,
+      "footprint_xz_m": [
+        4.0,
+        4.0
+      ],
+      "min_xyz_m": [
+        -1.893,
+        0.0,
+        -1.964
+      ],
+      "max_xyz_m": [
+        1.893,
+        7.026,
+        1.797
+      ],
+      "triangles": 49808,
+      "meshes": 12,
+      "surfaces": 98,
+      "materials": 20,
+      "maps": {
+        "sw07_enamel_n": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_grain": [
+          1024,
+          1024
+        ],
+        "sw07_enamel_orm": [
+          1024,
+          1024
+        ],
+        "power_plates": [
+          2048,
+          2048
+        ]
+      },
+      "nodes": [
+        {
+          "name": "SocketPlinth",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "PowerPort",
+          "parent": null,
+          "pivot_m": [
+            -1.071,
+            1.05,
+            -1.964
+          ],
+          "position_local_m": [
+            -1.071,
+            1.05,
+            -1.964
+          ],
+          "socket": {
+            "kind": "power",
+            "position_m": [
+              -1.071,
+              1.05,
+              -1.964
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "DataPort",
+          "parent": null,
+          "pivot_m": [
+            1.071,
+            1.05,
+            -1.964
+          ],
+          "position_local_m": [
+            1.071,
+            1.05,
+            -1.964
+          ],
+          "socket": {
+            "kind": "data",
+            "position_m": [
+              1.071,
+              1.05,
+              -1.964
+            ],
+            "outward": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        },
+        {
+          "name": "StatusLamp",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.859,
+            -1.885
+          ],
+          "position_local_m": [
+            0.0,
+            0.859,
+            -1.885
+          ],
+          "control": "Status lamp. Set surface LF_Field_pilot per instance."
+        },
+        {
+          "name": "Wishbone",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "Breaker",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "HVSwitch",
+          "parent": null,
+          "pivot_m": [
+            0.705,
+            3.474,
+            -0.796
+          ],
+          "position_local_m": [
+            0.705,
+            3.474,
+            -0.796
+          ],
+          "control": "Disconnect blade. Rotate toward Godot \u2212Z to open the feeder.",
+          "drive": {
+            "rotation_axis": "z",
+            "published_deg": 0.0,
+            "end_deg": -67.0
+          }
+        },
+        {
+          "name": "FeederLive",
+          "parent": null,
+          "pivot_m": [
+            0.381,
+            2.483,
+            -0.475
+          ],
+          "position_local_m": [
+            0.381,
+            2.483,
+            -0.475
+          ],
+          "control": "Visible while this circuit is active."
+        },
+        {
+          "name": "Crosshead",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            0.0,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "FeederLeft",
+          "parent": null,
+          "pivot_m": [
+            -1.893,
+            6.291,
+            -0.0
+          ],
+          "position_local_m": [
+            -1.893,
+            6.291,
+            -0.0
+          ],
+          "socket": {
+            "kind": "hv_side",
+            "position_m": [
+              -1.893,
+              6.291,
+              -0.0
+            ],
+            "outward": [
+              -1.0,
+              -0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "name": "FeederRight",
+          "parent": null,
+          "pivot_m": [
+            1.893,
+            6.291,
+            -0.0
+          ],
+          "position_local_m": [
+            1.893,
+            6.291,
+            -0.0
+          ],
+          "socket": {
+            "kind": "hv_side",
+            "position_m": [
+              1.893,
+              6.291,
+              -0.0
+            ],
+            "outward": [
+              1.0,
+              0.0,
+              -0.0
+            ]
+          }
+        },
+        {
+          "name": "FeederPort",
+          "parent": null,
+          "pivot_m": [
+            0.0,
+            7.026,
+            -0.0
+          ],
+          "position_local_m": [
+            0.0,
+            7.026,
+            -0.0
+          ],
+          "socket": {
+            "kind": "hv_overhead",
+            "position_m": [
+              0.0,
+              7.026,
+              -0.0
+            ],
+            "outward": [
+              0.0,
+              1.0,
+              -0.0
+            ]
+          }
+        }
+      ],
+      "swept_bounds_m": {
+        "x": [
+          -1.893,
+          1.893
+        ],
+        "y": [
+          0.0,
+          7.026
+        ],
+        "z": [
+          -1.964,
+          1.797
+        ]
+      }
+    }
+  },
+  "source_bytes": 10746959
+}

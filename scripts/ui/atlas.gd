@@ -435,7 +435,8 @@ func _map() -> void:
 			var a:=_point(flat(stations[lead.a].position))
 			var b:=_point(flat(stations[lead.b].position))
 			_connect(a,b,INK,5.5)
-			_connect(a,b,COPPER if lead.closed else ERROR,3.)
+			var live:bool=game.yard.grid.conducts(lead)
+			_connect(a,b,COPPER if live else ERROR,4.5 if lead.mode=="trunk" else 3.)
 	if tab==4 or height<720.:
 		for track:Dictionary in game.yard.lines.values():
 			var points:PackedVector3Array=track.path.points

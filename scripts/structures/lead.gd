@@ -30,10 +30,14 @@ var contact_a: Vector3
 var contact_b: Vector3
 
 
-static func terminal(machine: Node3D, kind: String, toward: Vector3) -> Transform3D:
+static func terminal(machine: Node3D, kind: String, toward: Vector3, trunk:=false) -> Transform3D:
 	var point: Vector3
 	var up := machine.global_basis.y
 	var nose := -machine.global_basis.z
+	if trunk and kind=="pylon":
+		var right:=machine.to_local(toward).x>=0.
+		var tip:Vector3=machine.socket("FeederRight" if right else "FeederLeft")
+		return Transform3D(Basis.looking_at(machine.global_basis.x*(1. if right else -1.),up),tip)
 	match kind:
 		"hearth":
 			var side := machine.to_local(toward).x>=0.
@@ -134,6 +138,20 @@ func _loop_down(start: Vector3, axis: Vector3, other: Vector3, field: Region) ->
 	var run := other-start
 	run.y=0.
 	var dir := run.normalized()
+	if start.y-field.height(start.x,start.z)>5.:
+		# The insulator takes all sideways strain. The cable drops clear
+		# of the tower before curving into its armoured ground run.
+		var below:=start+axis*1.53
+		below.y=field.height(below.x,below.z)+RADIUS-.005
+		var jog:=below+dir
+		jog.y=field.height(jog.x,jog.z)+RADIUS-.005
+		var top:=start+axis*.28
+		var down:=below+Vector3.UP*1.02
+		for i in range(1,23):
+			result.append(top.bezier_interpolate(top+axis*1.63,down+Vector3.UP*2.54,down,float(i)/22.))
+		for i in range(1,10):
+			result.append(down.bezier_interpolate(below+Vector3.UP*.36,below+dir*.34,jog,float(i)/9.))
+		return result
 	# Ease into a quarter-turn boot before bending toward the opposite plug.
 	var base := start+axis*.79
 	base.y=field.height(base.x,base.z)+RADIUS-.005

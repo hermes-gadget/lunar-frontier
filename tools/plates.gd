@@ -8,7 +8,8 @@ const GLOBAL := Vector3(-.86,.53,-1.)
 const ANGLES := {"solar":Vector3(.61,.39,-1.),"battery":Vector3(.8,.49,-1.),
 	"digger":Vector3(.74,.5,-1.),"press":Vector3(-.82,.45,-1.),
 	"hearth":Vector3(1.,.54,-.60),"crew_wing":Vector3(1.,.49,-.50),
-	"workshop":Vector3(-1.,.48,-.48)}
+	"workshop":Vector3(-1.,.48,-.48),"cell":Vector3(.56,.36,-1.),
+	"fission":Vector3(-.68,.48,-1.),"pylon":Vector3(.43,.34,-1.)}
 var view := Camera3D.new()
 var stage := Node3D.new()
 var selection := PackedStringArray()
@@ -83,7 +84,7 @@ func _start() -> void:
 		if kind!="hearth" and not ResourceLoader.exists(Catalog.model(kind)): continue
 		var assembly:=Works.assembly(kind,"ore",false)
 		stage.add_child(assembly)
-		if assembly is Plant: assembly.sample(1.3,.52,true,.7,"live",.5)
+		if assembly is Plant: assembly.sample(1.3,.52,true,.7,"live",.5,.36)
 		view.position=Vector3(ANGLES.get(kind,GLOBAL)).normalized()*40.
 		view.look_at(Vector3.ZERO)
 		var extents:=Rect2()

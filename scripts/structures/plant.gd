@@ -9,6 +9,7 @@ const LAMPS := {"off":Color("2d393e"),"idle":Color("6ac1eb"),"live":Color("63f1c
 	"full":Color("faca72"),"starved":Color("ff913d"),"fault":Color("fc5045")}
 const DIGGER_KITS := ["ice","silica","ilmenite"]
 const SHELVES := ["StockFrontLeft","StockRearRight","StockFrontRight","StockRearLeft"]
+const RADIATORS:={"LeftFront":-51.7,"RightFront":51.7,"LeftRear":-34.2,"RightRear":34.2}
 
 var kind: String
 var model: Node3D
@@ -22,6 +23,8 @@ var folded := 0.
 var _last_color := ""
 var _level := -1
 var _level_b := -1
+var _fluid:=-1
+var _strips:StandardMaterial3D
 
 
 func make(type: String, mineral := "", physical := true) -> void:
@@ -35,7 +38,10 @@ func make(type: String, mineral := "", physical := true) -> void:
 	for n: Node3D in model.find_children("*","Node3D",true,false):
 		hinge[n.name] = n
 		rest[n.name] = n.position
-		if n is MeshInstance3D and (n.name==&"StatusLamp" or n.name.ends_with("Status")): _lens(n)
+		if kind=="fission" and n is MeshInstance3D and n.name.begins_with("Heat"):
+			if not _strips:_strips=n.get_active_material(0).duplicate()
+			n.material_override=_strips
+		elif n is MeshInstance3D and (n.name==&"StatusLamp" or n.name.ends_with("Status")): _lens(n)
 		elif n is MeshInstance3D: _register_lights(n)
 	if physical:
 		fit_physics()
@@ -131,6 +137,20 @@ func fit_physics() -> void:
 		"battery":
 			Solid.box(body,Vector3(0,1.,0),Vector3(2.74,2.,1.92))
 			Solid.box(body,Vector3(0,2.2,.67),Vector3(2.14,.68,.43),deg_to_rad(32.))
+		"pylon":
+			Solid.box(body,Vector3(0,.89,-.14),Vector3(3.6,1.82,3.22))
+			Solid.box(body,Vector3(0,3.14,.0),Vector3(2.,3.2,1.77))
+			Solid.box(body,Vector3(0,5.72,.0),Vector3(3.72,1.45,.96))
+			Solid.column(body,Vector3(0,6.62,0),.26,.8)
+		"fission":
+			Solid.box(body,Vector3(0,2.26,0),Vector3(5.02,4.42,5.37))
+			for x:float in [-1.,1.]:
+				for z:float in [-1.,1.]:
+					var foot:=Vector3(3.5*x,.22,3.5*z)
+					Solid.column(body,foot,.67,.46)
+					Solid.strut(body,foot,Vector3(2.18*x,1.98,2.17*z),.38)
+					var plate:=Solid.box(body,Vector3(3.84*x,4.16,1.51*z),Vector3(.37,5.,2.68))
+					plate.rotation.z=deg_to_rad(-x*(51.7 if z<0. else 34.2))
 		_:
 			# Sled traffic is kinematic and follows its own centre line. The
 			# central gauge never has headroom for an engineer.
@@ -144,6 +164,10 @@ func set_unfolded(amount: float) -> void:
 	var t := clampf(amount,0.,1.)
 	folded = 1.-t
 	match kind:
+		"fission":
+			var stow:=1.-smoothstep(.1,.99,t)
+			for leaf:String in RADIATORS:
+				hinge["Sail"+leaf].rotation.z=deg_to_rad(RADIATORS[leaf])*stow
 		"solar":
 			hinge.SolarPitch.rotation.x = deg_to_rad(17.) * smoothstep(.48,1.,t)
 			var inner := (1.-smoothstep(0.,.50,t))*PI*.5
@@ -172,11 +196,18 @@ func _fill(prefix: String, n: int) -> void:
 func _indicate(fill: float, other: float) -> void:
 	var a := ceili(clampf(fill,0.,1.)*5.)
 	var b := ceili(clampf(other,0.,1.)*5.)
+	if kind=="cell":
+		a=ceili(clampf(fill,0.,1.)*8.)
+		b=ceili(clampf(other,0.,1.)*8.)
 	if kind=="depot": a=ceili(clampf(fill,0.,1.)*4.)
 	if _level==a and _level_b==b: return
 	_level=a
 	_level_b=b
 	match kind:
+		"cell":
+			for i in 8:
+				hinge["Oxygen%02d"%(i+1)].visible=i<a
+				hinge["Hydrogen%02d"%(i+1)].visible=i<b
 		"depot":
 			for i in 4: hinge[SHELVES[i]].visible=i<a
 		"battery": _fill("Charge",a)
@@ -187,10 +218,29 @@ func _indicate(fill: float, other: float) -> void:
 
 
 func sample(shaft_time: float, cycle: float, running: bool, fill: float, signal_id: String,
-		other_fill := 0.) -> void:
+		other_fill := 0.,water:=0.) -> void:
 	signal_lamp(signal_id)
 	_indicate(fill,other_fill)
 	match kind:
+		"cell":
+			hinge.StackLive.visible=running
+			hinge.BusLive.visible=signal_id not in ["off","fault"]
+			hinge.StackSwitch.rotation.z=0. if running else deg_to_rad(77.)
+			hinge.Circulation.rotation.z=fmod(shaft_time*2.12,TAU)
+			var level:=ceili(clampf(water,0.,1.)*8.)
+			if _fluid!=level:
+				_fluid=level
+				for i in 8:hinge["Water%02d"%(i+1)].visible=i<level
+		"pylon":
+			var live:=signal_id not in ["off","starved","fault"]
+			hinge.FeederLive.visible=live
+			hinge.HVSwitch.rotation.z=0. if live else deg_to_rad(-67.)
+		"fission":
+			hinge.FrontLive.visible=running
+			hinge.BackLive.visible=running
+			for leaf:String in RADIATORS:
+				hinge["Heat"+leaf].visible=fill>.001
+			if _strips:_strips.emission_energy_multiplier=3.82*clampf(fill*2.5,0.,1.)
 		"mast": hinge.Azimuth.rotation.y = sin(shaft_time*.58)*.43+sin(shaft_time*.197)*1.68
 		"digger":
 			hinge.Auger.rotation.y = fmod(shaft_time*1.85,TAU)

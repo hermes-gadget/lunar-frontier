@@ -86,7 +86,16 @@ func back() -> void:
 	closed.emit()
 
 
+func secondary() -> void:
+	if page.is_empty() or not spec(page[selected]).has("parts"):return
+	field.processes.open(0,"",true,page[selected])
+	effect("submit")
+
+
 func accept(id: String = "", _point := Vector2.ZERO) -> void:
+	if id=="parts":
+		secondary()
+		return
 	if id=="back":
 		back()
 		return
@@ -180,7 +189,9 @@ func _draw() -> void:
 	var x:=base.x
 	x+=hint_key(Vector2(x,base.y),"LB / RB","Q / E","Category")
 	x+=hint_key(Vector2(x,base.y),"D-pad","W / S","Select")
-	hint_key(Vector2(x,base.y),"A","Enter","Use")
+	x+=hint_key(Vector2(x,base.y),"A","Enter","Use")
+	if info.has("parts"):
+		action_button(Rect2(top.x+inside-662.,base.y-25.,241,50),"X    Plan parts","parts")
 	action_button(Rect2(top.x+inside-407.,base.y-25.,146,50),"Back","back")
 	action_button(Rect2(top.x+inside-247.,base.y-25.,247,50),
 		"Phase %d"%info.unlock if locked else ("Equip tool" if TOOLS.has(key) else "Place on site"),"begin",true,-1,not locked)
@@ -191,7 +202,7 @@ func _detail(r: Rect2, key: String, info: Dictionary, locked: bool) -> void:
 	var p:=r.position
 	var w:=r.size.x
 	var h:=r.size.y
-	var upper:=h*.535
+	var upper:=h*(.453 if info.has("parts") else .535)
 	var photo:=Rect2(p,Vector2(w,upper))
 	draw_rect(photo,Color("0e2130"))
 	fade(photo,Color("1a3544"),Color("101f2b"),true)
@@ -233,6 +244,14 @@ func _detail(r: Rect2, key: String, info: Dictionary, locked: bool) -> void:
 				titles=["FRAMES","CARGO","CONFIRM"]
 				figures=["100% return","Left on site","Hold tool"]
 	var y:=r.end.y-71.
+	if info.has("parts"):
+		var materials:=PackedStringArray()
+		for part:String in info.parts:
+			materials.append("%d × %s"%[info.parts[part],Catalog.noun(part)])
+		var items:="   ·   ".join(materials)
+		var scale_px:=21
+		while scale_px>16 and measure(items,scale_px)>w-6.:scale_px-=1
+		clipped(Vector2(p.x,y-56.),items,scale_px,w-6.,COPPER)
 	line(Vector2(p.x,y-25),Vector2(r.end.x,y-25))
 	for i in 3:
 		var v:=Vector2(p.x+w*i/3.,y)

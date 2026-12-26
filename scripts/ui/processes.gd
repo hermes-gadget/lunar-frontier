@@ -9,6 +9,7 @@ var station:=0
 var category:=0
 var now:=""
 var whole:=false
+var installation:=""
 var quantity_index:=0
 var history:Array[Dictionary]=[]
 var bill:=Bill.new()
@@ -21,12 +22,13 @@ var local_stock:=true
 var _stock:={}
 
 
-func open(id:=0, recipe:="", all_order:=false) -> void:
+func open(id:=0, recipe:="", all_order:=false, install:="") -> void:
 	tabs=["Processes","Ingredients","Products","Bill of materials","Work list"]
 	heading="Process index"
 	return_panel=game.panel
 	station=id
 	whole=all_order
+	installation=install
 	main_width=.43
 	history.clear()
 	now=recipe
@@ -86,7 +88,8 @@ func back() -> void:
 			return
 		game.show_panel(return_panel)
 		return_panel.show()
-		return_panel.refill()
+		if return_panel.has_method("refill"):return_panel.refill()
+		else:return_panel.queue_redraw()
 	else: game.close_panel()
 
 
@@ -177,7 +180,10 @@ func _account() -> void:
 	need.clear()
 	var choices:={}
 	var step:int=yard.phase if not yard.sandbox else 5
-	if whole:
+	if whole and installation!="":
+		need=Catalog.CARDS[installation].parts.duplicate()
+		step=maxi(step,Catalog.CARDS[installation].unlock)
+	elif whole:
 		for item:String in orders.stage().goods:
 			var short:=orders.pending(item)
 			if short>0: need[item]=short
@@ -260,7 +266,9 @@ func describe(r:Rect2) -> void:
 	var w:=r.size.x
 	var h:=r.size.y
 	if tab>=3:
-		header(p,w,"Order materials" if whole else "Production plan",orders.stage().name if whole else _title(Line.RECIPES[now]))
+		if whole and installation!="":
+			header(p,w,"Installation parts",Catalog.noun(installation))
+		else:header(p,w,"Order materials" if whole else "Production plan",orders.stage().name if whole else _title(Line.RECIPES[now]))
 		strip(p+Vector2(0,145),w,"Processes",str(bill.batches.size()))
 		strip(p+Vector2(0,185),w,"Total machine cycles",str(bill.cycles()))
 		strip(p+Vector2(0,225),w,"Unboosted machine time","%.1f min"%(bill.duration()/60.),OKAY)
@@ -270,6 +278,8 @@ func describe(r:Rect2) -> void:
 			strip(p+Vector2(0,291.+j*34.),w,Book.MAKERS[machine],"%.0f s"%bill.seconds[machine],TEXT,21)
 			j+=1
 		if not whole: options(r,"%d batches"%SIZES[quantity_index] if quantity_index else "1 batch")
+		elif installation!="":
+			copy(p+Vector2(0,h-34.),"Also bring %d structural frames."%Catalog.CARDS[installation].cost,20,SUB)
 		else: copy(p+Vector2(0,h-34.),"Only undelivered goods are included.",20,SUB)
 		return
 	var spec:Dictionary=Line.RECIPES[now]

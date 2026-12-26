@@ -524,9 +524,12 @@ func tick(dt: float) -> void:
 
 func _step(dt: float) -> void:
 	time+=dt
+	var connect:=false
 	for unit: Dictionary in units.values():
+		if unit.kind=="pylon" and unit.deploy>0. and unit.deploy<=dt:connect=true
 		unit.deploy=maxf(0.,unit.deploy-dt)
 		unit.age+=dt
+	if connect:grid.rebuild(units,leads)
 	_balance(dt)
 	for u: Dictionary in units.values():
 		if u.kind in HABITABLE:

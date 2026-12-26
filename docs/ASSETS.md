@@ -73,3 +73,7 @@ Build book photographs in `assets/plates` come from a separate transparent Godot
 ### Region map
 
 The [region shader](../shaders/region_chart.gdshader) reads the same one metre elevation data as collision. Relief lighting, contours, steep banks and current sunlight use this field. The chart overlays active circuits, conveyor paths, the rover position and the player's own driven tracks at run time. The tool wheels use custom vector symbols.
+
+### Auxiliary power
+
+[Power masters and rebuild](../art/power/README.md) and the [GLB manifest](../assets/power/manifest.json) document P08 Tide, T12 Needle and F40 Umbra. The three vessels on Tide have 24 addressable bars. Umbra's front and rear leaves fold to different angles. Every lander owns its own heat material. The armoured trunk drops from the high porcelain connectors to the surface, then follows local terrain. The field catalogue uses [Godot rig photographs](../tools/plates.gd).
