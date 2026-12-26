@@ -1,0 +1,395 @@
+{
+  "id": "shearwater_07",
+  "units": "metres",
+  "forward_godot": [
+    0,
+    0,
+    -1
+  ],
+  "authorship": "Original Lunar Frontier procedural meshes, texture fields, crest and displays. DejaVu Sans rasterized lettering.",
+  "source": "art/lander/shearwater_07.blend",
+  "generator": "art/lander/build.py",
+  "blender_version": "4.5.18 LTS",
+  "source_bytes": 13111597,
+  "runtime": "assets/lander/shearwater_07.glb",
+  "runtime_bytes": 27315152,
+  "sha256": "88531e0cc65d74c7f8bebca5172d165ccc670b22856085afc15540d587fdd067",
+  "source_triangles": 368740,
+  "runtime_triangles": 368740,
+  "runtime_meshes": 32,
+  "materials": 27,
+  "lod": "Full authoring geometry. Enable Godot mesh LOD during import, preserve the hero view for close approach.",
+  "textures": {
+    "sw07_enamel_grain.png": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm.png": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_n.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_grain.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_orm.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_n.png": [
+      1024,
+      1024
+    ],
+    "sw07_grip_grain.png": [
+      512,
+      512
+    ],
+    "sw07_grip_n.png": [
+      512,
+      512
+    ],
+    "sw07_cloth_grain.png": [
+      512,
+      512
+    ],
+    "sw07_cloth_n.png": [
+      512,
+      512
+    ],
+    "sw07_stencil.png": [
+      4096,
+      2048
+    ],
+    "sw07_mfd.png": [
+      1536,
+      1024
+    ]
+  },
+  "embedded_images": 12,
+  "nodes": [
+    {
+      "name": "PressureVessel",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 38426
+    },
+    {
+      "name": "Overhead",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 16436
+    },
+    {
+      "name": "FlightDeck",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 23358
+    },
+    {
+      "name": "EgressFrame",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 18892
+    },
+    {
+      "name": "HatchL",
+      "parent": null,
+      "godot_pivot_m": [
+        -0.59,
+        3.69,
+        -5.05
+      ],
+      "source_triangles": 3226
+    },
+    {
+      "name": "HatchR",
+      "parent": null,
+      "godot_pivot_m": [
+        0.59,
+        3.69,
+        -5.05
+      ],
+      "source_triangles": 3226
+    },
+    {
+      "name": "Ramp",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        2.4,
+        -5.4
+      ],
+      "source_triangles": 19684
+    },
+    {
+      "name": "DescentStation",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 15942
+    },
+    {
+      "name": "SuitStation",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 7378
+    },
+    {
+      "name": "JumpSeats",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 17832
+    },
+    {
+      "name": "PersonalStowage",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 12636
+    },
+    {
+      "name": "Keel",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 29532
+    },
+    {
+      "name": "Carapace",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 28002
+    },
+    {
+      "name": "SurveyPod",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 5454
+    },
+    {
+      "name": "ObservationPod",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 5238
+    },
+    {
+      "name": "CryogenicBay",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 17928
+    },
+    {
+      "name": "ThermalPort",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 8776
+    },
+    {
+      "name": "ThermalStarboard",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 8776
+    },
+    {
+      "name": "HeatExchanger",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 6382
+    },
+    {
+      "name": "DescentEngines",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 20320
+    },
+    {
+      "name": "GearPortAft",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 7700
+    },
+    {
+      "name": "GearPortFore",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 7700
+    },
+    {
+      "name": "GearStarboardAft",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 7700
+    },
+    {
+      "name": "GearStarboardFore",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 7700
+    },
+    {
+      "name": "CargoA",
+      "parent": null,
+      "godot_pivot_m": [
+        3.56,
+        2.707,
+        2.175
+      ],
+      "source_triangles": 9908
+    },
+    {
+      "name": "CargoB",
+      "parent": null,
+      "godot_pivot_m": [
+        3.56,
+        2.707,
+        4.493
+      ],
+      "source_triangles": 9908
+    },
+    {
+      "name": "CranePedestal",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 1776
+    },
+    {
+      "name": "CraneYaw",
+      "parent": null,
+      "godot_pivot_m": [
+        3.56,
+        5.5,
+        0.105
+      ],
+      "source_triangles": 1024
+    },
+    {
+      "name": "CraneBoom",
+      "parent": "CraneYaw",
+      "godot_pivot_m": [
+        3.56,
+        5.5,
+        0.105
+      ],
+      "source_triangles": 6080
+    },
+    {
+      "name": "CraneJib",
+      "parent": "CraneBoom",
+      "godot_pivot_m": [
+        3.56,
+        6.246,
+        4.045
+      ],
+      "source_triangles": 1388
+    },
+    {
+      "name": "HoistCable",
+      "parent": "CraneJib",
+      "godot_pivot_m": [
+        3.56,
+        6.891,
+        2.175
+      ],
+      "source_triangles": 72
+    },
+    {
+      "name": "HoistHead",
+      "parent": "CraneJib",
+      "godot_pivot_m": [
+        3.56,
+        4.989,
+        2.175
+      ],
+      "source_triangles": 340
+    }
+  ]
+}

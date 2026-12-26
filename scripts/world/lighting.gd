@@ -31,13 +31,13 @@ func setup(ground_material: ShaderMaterial, quality := 2) -> void:
 	env.sky = dome
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(.42,.46,.55)
-	env.ambient_light_energy = .47
+	env.ambient_light_energy = .62
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.34
-	env.glow_intensity = .27
+	env.tonemap_exposure = 1.19
+	env.glow_intensity = .145
 	env.glow_bloom = 0
-	env.glow_hdr_threshold = 1.6
+	env.glow_hdr_threshold = 2.17
 	env.ssao_radius = .78
 	env.ssao_intensity = 1.48
 	env.ssao_power = 1.58
@@ -47,9 +47,10 @@ func setup(ground_material: ShaderMaterial, quality := 2) -> void:
 	world.environment = env
 	sun.name = "Sun"
 	sun.light_color = Color(1,.981,.949)
+	sun.light_specular = .58
 	sun.shadow_enabled = true
-	sun.shadow_bias = .021
-	sun.shadow_normal_bias = .68
+	sun.shadow_bias = .055
+	sun.shadow_normal_bias = .78
 	sun.directional_shadow_split_1 = .048
 	sun.directional_shadow_split_2 = .149
 	sun.directional_shadow_split_3 = .405
@@ -61,6 +62,7 @@ func setup(ground_material: ShaderMaterial, quality := 2) -> void:
 
 
 func set_quality(level: int) -> void:
+	sun.shadow_contact_shadows_allow = level>=2 and not compatibility
 	sun.directional_shadow_max_distance = [80.,133.,220.,300.][clampi(level,0,3)]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.light_angular_distance = .53 if level >= 3 and not compatibility else .0
@@ -79,7 +81,7 @@ static func solar_direction(phase: float) -> Vector3:
 func set_phase(phase: float) -> void:
 	direction = solar_direction(phase)
 	sun.look_at(-direction,Vector3.UP)
-	sun.light_energy = 5.4
+	sun.light_energy = 3.25
 	sky_surface.set_shader_parameter("sun_vector",direction)
 	sky_surface.set_shader_parameter("earth_spin", .034 + phase)
 	surface.set_shader_parameter("sun_vector",direction)

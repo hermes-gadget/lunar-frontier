@@ -1,0 +1,400 @@
+{
+  "name": "Kestrel S6 survey rover",
+  "revision": 4,
+  "provenance": "Original procedural modelling, lettering, livery, UVs and PBR textures for Lunar Frontier. No third-party geometry, fonts or images.",
+  "blender": "4.5.18 LTS",
+  "generator": "art/rover/kestrel.py",
+  "source": "art/rover/kestrel_s6.blend",
+  "runtime": "assets/rover/kestrel_s6.glb",
+  "source_bytes": 4586993,
+  "runtime_bytes": 24963088,
+  "geometry": {
+    "mesh_instances": 52,
+    "unique_meshes": 44,
+    "unique_triangles": 312706,
+    "unique_split_vertices": 310530,
+    "scene_triangles": 451650,
+    "scene_split_vertices": 481762,
+    "scene_surfaces": 369,
+    "materials": [
+      "K6_Alert",
+      "K6_Amber",
+      "K6_Aqua",
+      "K6_Aramid",
+      "K6_Bone",
+      "K6_Ceramet",
+      "K6_Ceramic",
+      "K6_Copper",
+      "K6_Dash",
+      "K6_Fabric",
+      "K6_Glass",
+      "K6_Graphite",
+      "K6_Gunmetal",
+      "K6_Lamp",
+      "K6_MLI",
+      "K6_Nickel",
+      "K6_Optic",
+      "K6_Porcelain",
+      "K6_Readout",
+      "K6_Red",
+      "K6_Seal",
+      "K6_Solar",
+      "K6_SpringMesh",
+      "K6_Titanium"
+    ],
+    "by_instance": {
+      "Bogie_Flange_L": 2028,
+      "Bogie_Flange_R": 4056,
+      "AftService": 10252,
+      "CanopySeal": 1680,
+      "CommandDeck": 28432,
+      "Console": 2692,
+      "DescentLadder": 1784,
+      "Port_Pane": 2,
+      "Port_PressureHatch": 1232,
+      "PortHatchDetails": 2276,
+      "PortRelease": 754,
+      "HandController": 8264,
+      "ObserverSeat": 4980,
+      "PaneFittings": 16464,
+      "Photovoltaics": 13466,
+      "PilotSeat": 4980,
+      "PressureLiner": 16696,
+      "PressurePan": 6196,
+      "Starboard_Pane": 2,
+      "Starboard_PressureHatch": 1232,
+      "StarboardHatchDetails": 2288,
+      "StarboardRelease": 754,
+      "Sunshield": 1700,
+      "VacuumInterfaces": 15268,
+      "Whip": 280,
+      "Windshield": 6,
+      "LoadRails": 15980,
+      "SampleCase_0": 4008,
+      "SampleCase_1": 4032,
+      "StowageDeck": 4344,
+      "TowCoupler": 5006,
+      "CentralKeel": 5664,
+      "SensorServo": 8504,
+      "Uplink": 2068,
+      "Fender_FL": 3896,
+      "Wheel_FL": 30840,
+      "Fender_FR": 3896,
+      "Wheel_FR": 30840,
+      "Fender_ML": 3896,
+      "Wheel_ML": 30840,
+      "Fender_MR": 3896,
+      "Wheel_MR": 30840,
+      "Fender_RL": 3896,
+      "Wheel_RL": 30840,
+      "Fender_RR": 3896,
+      "Wheel_RR": 30840,
+      "PinnedLinks_FL": 7644,
+      "PinnedLinks_FR": 7644,
+      "PinnedLinks_ML": 7644,
+      "PinnedLinks_MR": 7644,
+      "PinnedLinks_RL": 7644,
+      "PinnedLinks_RR": 7644
+    }
+  },
+  "uv0": "Signed major-axis projected in metres. Repeating tiles. No lightmap atlas.",
+  "maps": {
+    "assets/rover/textures/s6_frit_2k.png": {
+      "pixels": [
+        2048,
+        2048
+      ],
+      "space": "sRGB",
+      "seed": 160655
+    },
+    "assets/rover/textures/s6_enamel_normal.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color",
+      "seed": 160655
+    },
+    "assets/rover/textures/s6_enamel_rm.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color",
+      "seed": 160655
+    },
+    "assets/rover/textures/s6_brushed_rm.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color",
+      "seed": 160655
+    },
+    "assets/rover/textures/s6_carbon_rm.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color",
+      "seed": 160655
+    },
+    "assets/rover/textures/s6_blanket_normal.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color",
+      "seed": 160655
+    },
+    "assets/rover/textures/s6_blanket_rm.png": {
+      "pixels": [
+        1024,
+        1024
+      ],
+      "space": "Non-Color",
+      "seed": 160655
+    }
+  },
+  "lod": "Full source geometry as LOD0. No authored coarse meshes. Additional levels are an engine import decision.",
+  "collision": "External chassis and six wheel queries. No collision mesh in GLB.",
+  "coordinates": "Godot root-local metres, +X right, +Y up, -Z forward, neutral unladen stance.",
+  "aabb": {
+    "min": [
+      -1.843,
+      -0.00153,
+      -2.61779
+    ],
+    "max": [
+      1.843,
+      3.8365,
+      2.7945
+    ],
+    "size": [
+      3.686,
+      3.83803,
+      5.41229
+    ]
+  },
+  "driver_visibility": {
+    "down_degrees": 22.8,
+    "down_degrees_edge": "CommandDeck",
+    "up_degrees": 12.7,
+    "up_degrees_edge": "CanopySeal",
+    "level_ground_from_eye_m": 5.45
+  },
+  "anchors": {
+    "Beam_L": [
+      -0.643,
+      1.343,
+      -2.593
+    ],
+    "Beam_R": [
+      0.643,
+      1.343,
+      -2.593
+    ],
+    "Boarding": [
+      -1.64,
+      0.48,
+      -0.875
+    ],
+    "Cabin": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "CargoAnchor": [
+      0.0,
+      1.229,
+      1.78
+    ],
+    "CargoRack": [
+      0.0,
+      1.21,
+      1.78
+    ],
+    "DriverEye": [
+      -0.38,
+      2.29,
+      -0.72
+    ],
+    "Exit": [
+      -2.32,
+      0.03,
+      -0.875
+    ],
+    "GullWing_L": [
+      -1.25,
+      2.675,
+      -0.88
+    ],
+    "Hitch": [
+      0.0,
+      0.702,
+      2.721
+    ],
+    "KestrelS6": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "PassengerDisplay": [
+      0.402,
+      1.674113,
+      -1.626328
+    ],
+    "PassengerEye": [
+      0.38,
+      2.29,
+      -0.72
+    ],
+    "PilotDisplay": [
+      -0.402,
+      1.674113,
+      -1.626328
+    ],
+    "SensorMast": [
+      0.65,
+      2.86,
+      0.4
+    ],
+    "Steer_FL": [
+      -1.545,
+      0.625,
+      -1.81
+    ],
+    "Steer_FR": [
+      1.545,
+      0.625,
+      -1.81
+    ],
+    "Steer_ML": [
+      -1.545,
+      0.625,
+      -0.0
+    ],
+    "Steer_MR": [
+      1.545,
+      0.625,
+      -0.0
+    ],
+    "Steer_RL": [
+      -1.545,
+      0.625,
+      1.81
+    ],
+    "Steer_RR": [
+      1.545,
+      0.625,
+      1.81
+    ],
+    "Suspension_FL": [
+      -1.545,
+      0.625,
+      -1.81
+    ],
+    "Suspension_FR": [
+      1.545,
+      0.625,
+      -1.81
+    ],
+    "Suspension_ML": [
+      -1.545,
+      0.625,
+      -0.0
+    ],
+    "Suspension_MR": [
+      1.545,
+      0.625,
+      -0.0
+    ],
+    "Suspension_RL": [
+      -1.545,
+      0.625,
+      1.81
+    ],
+    "Suspension_RR": [
+      1.545,
+      0.625,
+      1.81
+    ],
+    "Wheel_FL": [
+      -1.545,
+      0.625,
+      -1.81
+    ],
+    "Wheel_FR": [
+      1.545,
+      0.625,
+      -1.81
+    ],
+    "Wheel_ML": [
+      -1.545,
+      0.625,
+      -0.0
+    ],
+    "Wheel_MR": [
+      1.545,
+      0.625,
+      -0.0
+    ],
+    "Wheel_RL": [
+      -1.545,
+      0.625,
+      1.81
+    ],
+    "Wheel_RR": [
+      1.545,
+      0.625,
+      1.81
+    ],
+    "Wishbone_FL": [
+      -0.7,
+      0.685,
+      -1.81
+    ],
+    "Wishbone_FR": [
+      0.7,
+      0.685,
+      -1.81
+    ],
+    "Wishbone_ML": [
+      -0.7,
+      0.685,
+      -0.0
+    ],
+    "Wishbone_MR": [
+      0.7,
+      0.685,
+      -0.0
+    ],
+    "Wishbone_RL": [
+      -0.7,
+      0.685,
+      1.81
+    ],
+    "Wishbone_RR": [
+      0.7,
+      0.685,
+      1.81
+    ]
+  },
+  "wheel_order": [
+    "FL",
+    "FR",
+    "ML",
+    "MR",
+    "RL",
+    "RR"
+  ],
+  "nominal_wheel_radius": 0.625,
+  "motion": {
+    "Suspension_*": "Local Y translation, positive upwards.",
+    "Steer_*": "Local Y yaw, positive left.",
+    "Wheel_*": "Local X spin. Subtract forward distance / radius.",
+    "Wishbone_*": "Local Z. Rotate towards axle height.",
+    "GullWing_L": "Local Z, closed 0 to open -102 degrees.",
+    "SensorMast": "Local Y azimuth."
+  }
+}

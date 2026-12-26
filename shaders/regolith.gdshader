@@ -6,7 +6,7 @@ uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D deposit : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 sun_vector = vec3(0.85, 0.1, 0.51);
 uniform float micro = 1.0;
-uniform float albedo_level = 0.19;
+uniform float albedo_level = 0.205;
 varying vec3 ground_pos;
 varying float horizon;
 
@@ -18,6 +18,11 @@ void vertex() {
 	vec2 xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	float level = elevation(xz);
 	VERTEX.y += level;
+	// Only the height field needs the additional slope bias for grazing rays.
+	// Keep vehicle and hardware shadow casters close to their actual surface.
+	if (IN_SHADOW_PASS) {
+		VERTEX.y -= clamp(0.0014 / max(abs(PROJECTION_MATRIX[0][0]),.001),.015,.38);
+	}
 	ground_pos = vec3(xz.x, level, xz.y);
 	// Coarse terrain occlusion continues beyond the directional shadow cascades.
 	float shadow = 0.0;
@@ -34,22 +39,27 @@ void vertex() {
 void fragment() {
 	vec2 xz = ground_pos.xz;
 	vec3 marbling = texture(deposit, xz / 372.0).rgb;
-	vec2 warped = xz + marbling.rg * 1.23;
+	mat2 twist = mat2(vec2(0.819152,0.573576),vec2(-0.573576,0.819152));
+	vec2 warped = xz + marbling.rg * 1.85;
 	vec3 fines = texture(grain, warped / 6.4).rgb;
-	vec3 pumice = texture(grain, vec2(-xz.y, xz.x) / 17.52).rgb;
+	vec3 pumice = texture(grain, twist * xz / 14.7).rgb;
+	vec3 silt = texture(grain, transpose(twist) * warped / 4.75).rgb;
 	vec3 clay = texture(deposit, xz / 39.0).rgb;
 	float range_m = length(CAMERA_POSITION_WORLD - ground_pos);
 	float step_m = clamp(range_m * 0.0015, 0.61, 6.0);
 	vec2 offset = vec2(step_m,0.0);
 	vec2 deriv = vec2(elevation(xz - offset.xy) - elevation(xz + offset.xy),
 					  elevation(xz - offset.yx) - elevation(xz + offset.yx)) / (step_m * 2.0);
-	vec2 micro_n = (fines.rg * 2.0 - 1.0) * 0.43 + (pumice.gr * 2.0 - 1.0) * vec2(0.17,-0.17);
+	float streak = smoothstep(.24,.68,marbling.x*.56 + clay.z*.44);
+	vec2 micro_n = mix(fines.rg*2.-1.,twist*(silt.rg*2.-1.),streak) * 0.27;
+	micro_n += transpose(twist) * (pumice.rg*2.0-1.0) * .125;
+	micro_n *= 1.-smoothstep(8.,86.,range_m)*.93;
 	vec3 n = normalize(vec3(deriv.x, 1.0, deriv.y));
 	float slope = smoothstep(0.916,0.999,n.y);
 	n.xz += micro_n * micro;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float dust = (fines.b - .50) * .86 + (pumice.b - .50) * .63;
-	float minerals = dot(marbling - 0.5, vec3(.37,.16,-.08)) + (clay.r - 0.5) * .21;
+	float dust = (mix(fines.b,silt.b,streak) - .505) * .86 + (pumice.b - .51) * .62;
+	float minerals = dot(marbling - 0.5, vec3(.46,.21,-.07)) + (clay.r - 0.5) * .21;
 	vec3 soil = mix(vec3(.83,.816,.81),vec3(1.10,1.04,.97),slope);
 	soil *= albedo_level * max(.20,1.0 + dust + minerals);
 	ALBEDO = soil * mix(1.0, .17, horizon);

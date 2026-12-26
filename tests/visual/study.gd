@@ -1,12 +1,16 @@
 extends SceneTree
 ## Capture test camera views of the actual surface, materials and production assets.
+const Kestrel = preload("res://scripts/vehicles/kestrel_art.gd")
+const Lander = preload("res://scripts/structures/lander.gd")
 const Region = preload("res://scripts/world/region.gd")
-const Terrain = preload("res://scripts/world/terrain.gd")
+const Valley = preload("res://scripts/world/valley.gd")
 const Lighting = preload("res://scripts/world/lighting.gd")
 var field := Region.new()
-var ground := Terrain.new()
-var light := Lighting.new()
+var valley := Valley.new()
+var light := valley.lighting
 var camera := Camera3D.new()
+var rover := Kestrel.new()
+var lander := Lander.new()
 var world := Node3D.new()
 var quality := 1
 var output := "user://"
@@ -28,10 +32,12 @@ func _run() -> void:
 		quit(1)
 		return
 	root.add_child(world)
-	world.add_child(ground)
-	ground.setup(field,quality)
-	world.add_child(light)
-	light.setup(ground.material,quality)
+	world.add_child(valley)
+	valley.prepare(field,quality)
+	world.add_child(lander)
+	lander.make()
+	world.add_child(rover)
+	rover.make()
 	camera.fov = 61.0
 	camera.near = .05
 	camera.far = 8500
@@ -41,7 +47,25 @@ func _run() -> void:
 	if args.is_empty():
 		args.assign(["bench","overlook","cut"])
 	for shot: String in args:
+		lander.visible = shot in ["arrival","hero","closed","entry","cabin","reverse","ramp","yard"]
+		rover.visible = shot in ["driver","wheel","boarding","vehicle","yard"]
+		rover.position = Vector3(-10.5,.01,-5.5) if shot == "yard" else Vector3.ZERO
+		rover.set_hatch(1. if shot == "boarding" else 0.)
+		rover.display_speed(0.)
+		lander.set_hatch(0.0 if shot == "closed" else 1.0)
 		match shot:
+			"vehicle": await shoot(shot,Vector3(5.1,2.05,-7.9),Vector3(0,1.58,-.09),32)
+			"boarding": await shoot(shot,Vector3(-4.4,1.71,-2.9),Vector3(-.3,1.75,-.67),49)
+			"driver": await shoot(shot,rover.eye.global_position,rover.eye.global_position+Vector3(0,-.18,-1),74)
+			"wheel": await shoot(shot,Vector3(-2.67,1.19,-2.68),Vector3(-1.41,.7,-1.78),61)
+			"yard": await shoot(shot,Vector3(15,5,22),Vector3(-3,2.25,-1.5),37)
+			"closed","entry": await shoot(shot,Vector3(0,4.01,-1.25),Vector3(0,3.75,-6),58)
+			"cabin": await shoot(shot,Vector3(.2,4.01,2.43),Vector3(0,3.42,-4),61)
+			"ramp": await shoot(shot,Vector3(0,4.01,-5.45),Vector3(0,2.8,-19),63)
+			"hero": await shoot(shot,Vector3(14.5,5.15,-21.5),Vector3(.28,2.88,-1.45),33)
+			"reverse": await shoot(shot,Vector3(-13.75,4.77,-22.8),Vector3(0,2.6,-1.4),37)
+			"arrival": await shoot(shot,Vector3(11,6.81,18.4),Vector3(-1.1,2.45,-3),41)
+			"rocks": await shoot(shot,Vector3(-9.6,1.54,-22),Vector3(-13.,.6,-26.9),56)
 			"bench": await shoot(shot, Vector3(0,3.99,-4.6),Vector3(0,5,-110))
 			"overlook": await shoot(shot, Vector3(215,155,270), Vector3(-40,0,-110))
 			"cut": await shoot(shot,field.site("Cold Cut")+Vector3(0,4,0),Vector3(-30,84,-87))
@@ -51,11 +75,11 @@ func _run() -> void:
 
 
 func shoot(label: String, eye: Vector3, target: Vector3, fov := 61.0) -> void:
-	ground.follow(eye,eye)
+	valley.update_view(eye,eye)
 	camera.fov = fov
 	camera.position = eye
 	camera.look_at(target,Vector3.UP)
-	for _frame in (6 if quality >= 2 else 3):
+	for _frame in (5 if quality >= 2 else 2):
 		await RenderingServer.frame_post_draw
 	var frame := root.get_texture().get_image()
 	var path := output.path_join(label+".png")

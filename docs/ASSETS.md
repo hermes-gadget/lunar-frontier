@@ -4,9 +4,9 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 
 | Family | Role | State |
 |---|---|---|
-| Shearwater 07 | Cargo lander, crane, pressurised entry | Original Blender design in progress |
-| Kestrel S6 | Crewed six-wheel exploration vehicle | Original Blender design in progress |
-| Habitat | Sleeping and work module, modular airlock | Original Blender design in progress |
+| Shearwater 07 | Cargo lander, crane, pressurised entry | Modelled, engine review in progress |
+| Kestrel S6 | Crewed six-wheel exploration vehicle | Modelled, engine review in progress |
+| Habitat | Sleeping and work module, modular airlock | Modelled, engine review in progress |
 | Polar region | Terrain, rock formations, regolith and sky | Initial terrain studies captured |
 
 ### Rook Highlands · first terrain pass
@@ -23,3 +23,12 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 ### Sound originals
 
 * **Rook Highlands** · 88 s, stereo 48 kHz. Original title score made with Sound for this project, with felt piano, glass, strings and muted brass. The lossless FLAC master and [mix script](../art/audio/prepare.sh) produce the in-game Vorbis version. Playback integration pending.
+
+### Landing vehicles
+
+| Model | Geometry and finishing | Source and operation |
+|---|---|---|
+| LD-07 Shearwater | 368,740 triangles with explicit tangents. Double sliding hatch, cable, two canisters and an articulated jib. Original 4096 × 2048 safety graphics, quilted foil, panel normals and 1536 × 1024 flight instrumentation. | [Production guide](../art/lander/README.md) · [rig and materials](../assets/lander/manifest.json) |
+| Kestrel S6 | 451,650 instanced triangles across 52 parts. Six spring-web wheels, independent suspension and steering pivots, instrument panels, folding hatch and external stowage. | [Production guide](../art/rover/README.md) · [measurement report](../assets/rover/manifest.json) |
+
+Both use automatic engine mesh LODs and separate shadow meshes. The source masters are full geometry. Godot references the individual textures extracted at import. The separate rover texture working directory remains linked to the editable Blender source and is excluded from the game.

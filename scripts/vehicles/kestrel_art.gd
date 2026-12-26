@@ -1,0 +1,93 @@
+class_name KestrelArt
+extends Node3D
+## The cockpit, displays and wheel pivots survive save/load and chassis changes.
+## Local origin is ground level at nominal suspension load.
+
+const MODEL := preload("res://assets/rover/kestrel_s6.glb")
+const WHEEL_IDS := ["FL","FR","ML","MR","RL","RR"]
+const RADIUS := 0.625
+var model: Node3D
+var wheels: Array[Node3D] = []
+var bogies: Array[Node3D] = []
+var pivots: Array[Node3D] = []
+var lights: Array[SpotLight3D] = []
+var cabin: OmniLight3D
+var door: Node3D
+var eye: Node3D
+var entry: Node3D
+var exit: Node3D
+var speed: Label3D
+
+
+func make() -> void:
+	model = MODEL.instantiate()
+	name = "KestrelS6"
+	add_child(model)
+	door = _part("GullWing_L")
+	eye = _part("DriverEye")
+	entry = _part("Boarding")
+	exit = _part("Exit")
+	for key in WHEEL_IDS:
+		wheels.append(_part("Wheel_"+key))
+		pivots.append(_part("Steer_"+key))
+		bogies.append(_part("Suspension_"+key))
+
+	var dial := _part("PilotDisplay")
+	speed = Label3D.new()
+	speed.text = "0.0"
+	speed.pixel_size=.00078
+	speed.font_size=76
+	speed.outline_size=0
+	speed.modulate=Color("c3ffff")
+	speed.position.z=.004
+	dial.add_child(speed)
+	for part: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+		if part.name in ["CommandDeck","Console","PressureLiner","PilotSeat","ObserverSeat","HandController","StarboardHatchDetails","PortHatchDetails"]:
+			part.layers |= 4
+	cabin = OmniLight3D.new()
+	cabin.light_energy=.69
+	cabin.light_color=Color("b8e3ff")
+	cabin.light_cull_mask=4
+	cabin.position=Vector3(0,2.54,-.62)
+	cabin.omni_range=2.55
+	cabin.light_specular=.21
+	add_child(cabin)
+	for side: float in [-1.,1.]:
+		var beam := SpotLight3D.new()
+		beam.name = "BeamPort" if side<0 else "BeamStarboard"
+		beam.position=Vector3(.87*side,1.21,-2.82)
+		beam.rotation=Vector3(deg_to_rad(-6.0),deg_to_rad(side*-4.),0)
+		beam.light_energy=27.5
+		beam.light_color=Color("fafff1")
+		beam.spot_range=69
+		beam.spot_angle=32
+		beam.spot_attenuation=1.18
+		beam.spot_angle_attenuation=1.64
+		lights.append(beam)
+		add_child(beam)
+	set_lights(false)
+
+
+func set_lights(on: bool) -> void:
+	for beam in lights:
+		beam.visible = on
+
+
+func display_speed(mps: float) -> void:
+	speed.text = "%.1f" % absf(mps)
+
+
+func move_wheel(index: int, height: float, steer: float, phase: float) -> void:
+	bogies[index].position.y = height
+	pivots[index].rotation.y = steer
+	wheels[index].rotation.x = -phase
+
+
+func set_hatch(amount: float) -> void:
+	door.rotation.z = -deg_to_rad(102.0) * clampf(amount,0,1)
+
+
+func _part(id: String) -> Node3D:
+	var node := model.find_child(id,true,false) as Node3D
+	assert(node != null,"Kestrel connector missing: "+id)
+	return node

@@ -26,3 +26,6 @@ __pycache__/
 *.blend@
 *.tmp
 *.part
+
+# Original Kestrel maps are loaded through the GLB.
+/assets/rover/textures/*.import

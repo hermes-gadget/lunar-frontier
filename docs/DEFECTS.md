@@ -6,4 +6,5 @@
 | V01 | Native Windows execution unavailable here | Test the Windows export on Windows |
 | V02 | No physical game controller attached | Run synthetic navigation tests and repeat on a physical gamepad |
 | V03 | Local Vulkan is software rendered | Benchmark on target hardware |
-| A01 | First highland study shows surface tiling and dark stripes at grazing angles | Review displaced shadow normals and geological scatter in motion |
+| A01 | Near-ground banding resolved. Some distant ridges still have a patterned surface and steep crater walls show stretched detail | Review terrain normals and long-distance lighting |
+| A02 | The Kestrel side number partly washes out at one sun angle. Front glass is faint against a bright slope | Review glass and coatings under motion |
