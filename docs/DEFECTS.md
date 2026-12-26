@@ -12,7 +12,7 @@
 | T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |
 | A04 | Grazing ground shadows still show stripes in small Low views | Compare caster and receiver tuning at all four presets |
 | R01 | A binding format diagnostic appears in verbose software Vulkan output at High | Isolate rendering passes and inspect on hardware |
-| P01 | First Light has working construction and powered extraction | Verify operator controls and first deliveries |
+| P03 | The next order requires an overland drive, manufacture of 22 different products and crew quarters | Test self-haul and the complete second delivery from an ordinary start |
 
 ### Resolved during the opening replay
 
@@ -32,10 +32,17 @@
 * The last fraction of an isolated fuel cell batch could be too short for one complete load step. A resistor now closes the reaction under unmet demand. The end-of-charge test verifies the recovered water and accounts for both useful work and dissipation.
 * Candidate Hearth coordinates (17, 1) leave the last room over a boulder. The integrated pressure-string fixture uses (17, −8). Preserve the option to build on tighter ground and show later-room clearance in the placement guide.
 * A photo taken immediately after moving the engineer could use the previous camera heading. Allow the camera to settle before aiming and check the actual viewing direction. The first preview pair from the room fixture is excluded from art acceptance.
-* **P02** — The full process book and advanced power dispatch have simulation coverage. Check process selection, remote controls and delivered hardware with player input as those panels and rigs become available.
+* **P02** — Initial process selection and field controls verified. Check fuel-cell operation, thermal throttle and the cross-country transmission rig through a live player console.
 
 ### Construction and freight
 
 * Canceling the first Hearth preview produced material errors on Vulkan. Copying only the posed surfaces for projection removes the dependency on the live cabin and its glass overrides. The same build, cancel and salvage replay passed again with clean output.
 * A merge could spend its transfer time repeatedly reconsidering which queue to serve. Reserving an admission before indexing fixed starvation. Both queues now finish under sustained load.
 * The first turnout inspection camera was behind the solar frame. A dedicated inspection view now shows the complete deck, load, branch lights and scene motion through loss and restoration of power. Added local cutting light spill to expose the A02 bed on Low.
+
+### First delivery
+
+* **P01 resolved.** A full order opens the next phase, including after saving in the middle of an incoming supply. The order terminal accepts partial shipments. A disconnected relay blocks completion and local access can resolve the failure.
+* An earlier wait notification persisted after starting another shift. Clear it on starting the clock. The second Low run showed a clean display at accelerated time and then stopped automatically.
+* The first reload capture occurred during the short fade. Delay the visual sample until after the fade, while keeping the position comparisons at the first live frame.
+* Material-handling test setup initially omitted a heading and then tried to install a depot across the lander ramp. The corrected setup leaves the whole ramp free.

@@ -83,10 +83,8 @@ static func _inventory() -> Dictionary:
 	var result := BASIC_CARGO.duplicate(true)
 	for key: String in Book.PARTS:
 		var row: Array = Book.PARTS[key]
-		var model_name := "industry/cassette"
+		var model_name := "cargo/"+str(row[2])
 		if key=="basalt": model_name="industry/ore"
-		if row[2]=="reservoir": model_name="volatiles/water"
-		if row[2]=="dewar": model_name="volatiles/hydrogen" if key=="hydrogen_liquid" else "volatiles/oxygen"
 		if key in ["titanium","glass","lenses","valves"]: model_name="metals/"+key
 		result[key]={"name":row[0],"kg":row[1],"group":row[2],"code":row[3],
 			"tone":Book.COLORS[row[2]],"art":model_name}

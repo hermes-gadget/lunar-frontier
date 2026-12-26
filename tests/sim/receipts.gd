@@ -1,0 +1,75 @@
+extends "res://tests/sim/yard.gd"
+## Orders, relay reach and transfer constraints outside the UI.
+const Orders:=preload("res://scripts/session/orders.gd")
+const Network:=preload("res://scripts/sim/radio.gd")
+const Archive:=preload("res://scripts/storage/archive.gd")
+
+
+func _run() -> void:
+	if not terrain.read():
+		quit(1)
+		return
+	root.add_child(rocks)
+	rocks.prepare(terrain,0)
+	yard.setup(terrain,rocks)
+	var orders:=Orders.new()
+	orders.setup(yard)
+	var net:=Network.new()
+	net.setup(yard)
+	yard.frames=18
+	var home:=install("hearth",17.,-8.)
+	var cell:=install("battery",9.5,-16.)
+	var relay:=install("mast",9.,-11.)
+	var array:=install("solar",29.,-4.,Grid.face_sun(0.))
+	var depot:=install("depot",-3.,-20.)
+	var miner:=install("digger",-74.,-57.)
+	var neighbour:=install("depot",9.,-24.)
+	yard.wire(cell,array)
+	yard.wire(cell,home)
+	yard.wire(home,relay)
+	yard.wire(relay,depot)
+	yard.wire(depot,miner)
+	yard.tick(11.)
+	var feet:Vector3=yard.units[home].position
+	var docked:Vector3=feet+Vector3(5,0,0)
+	var far:Vector3=yard.units[miner].position
+	check(net.contact(miner,feet),"Beam a command along the harness")
+	check(net.contact(home,far),"Inspect the cabin from the quarry")
+	check(not net.contact(neighbour,feet),"An isolated depot is off line")
+	check(not net.contact(home,terrain.site("Cold Cut")),"A distant station has no direct suit link")
+	yard.toggle(relay)
+	check(not net.contact(home,far),"Disabling the mast drops communications")
+	check(net.contact(home,feet),"Local inspection works without power")
+	yard.toggle(relay)
+	check(orders.deliver(home,feet,docked)==0,"Cannot spend landing kit as production")
+	yard.printed.frame=3
+	yard.truck.frame=3
+	check(orders.deliver(home,far,docked)==0,"A remote observer cannot submit cargo")
+	check(orders.deliver(home,feet,far)==min(3,18-4-2-1-2-1-2-1),"Only hand-carried prints count")
+	check(orders.deliver(home,feet,docked)==0,"One printed frame cannot release a second payment")
+	check(not orders.commission(),"Three frames do not complete First Light")
+	var ticket:=orders.snapshot()
+	var restored:=Orders.new()
+	restored.setup(yard)
+	restored.restore(ticket)
+	check(restored.delivered=={"frame":3},"Partial receipt restored")
+	yard.printed.frame=12
+	yard.frames=6
+	check(restored.deliver(home,feet,docked)==9,"Combine nearby stock with an on-foot delivery")
+	check(yard.frames==0 and not yard.truck.has("frame"),"Consume exactly the accepted amount")
+	check(restored.deliver(home,feet,docked)==0,"No duplicate payments")
+	yard.toggle(relay)
+	yard.tick(1.)
+	check(not restored.commission(),"Do not unlock during an outage")
+	yard.toggle(relay)
+	yard.tick(1.)
+	check(restored.commission(),"Commission on restoration")
+	check(yard.phase==2 and restored.history.size()==1,"Single completed order")
+	check(restored.history[0].goods=={"frame":12},"Receipt is immutable across phases")
+	check(restored.deliver(home,feet,docked)==0,"New phase requests new products")
+	restored.monitor(1.,terrain.site("Cold Cut"),false,true)
+	check(not restored.visited.has("Cold Cut"),"No driving credit for a walk")
+	restored.monitor(1.,terrain.site("Cold Cut"),true,true)
+	check(restored.visited.has("Cold Cut"),"Credit the first manual drive")
+	print("Delivery receipts and relay coverage. Checks ",checks,"  Errors ",failures)
+	quit(int(failures>0))

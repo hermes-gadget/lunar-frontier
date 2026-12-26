@@ -1,0 +1,84 @@
+{
+  "model": "refractory_far",
+  "glb": "assets/cargo/refractory_far.glb",
+  "source": "art/cargo/refractory_far.blend",
+  "generator": "art/cargo/pack.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original pallet hardware and cargo silhouettes with seeded workshop surface maps.",
+  "cargo": "Rolled refractory cloth",
+  "interface": "T01",
+  "mount": [
+    0,
+    1.35,
+    0
+  ],
+  "godot_envelope": [
+    0.742,
+    1.025,
+    1.066
+  ],
+  "godot_aabb": [
+    [
+      -0.3635,
+      0.0,
+      -0.5215
+    ],
+    [
+      0.3635,
+      0.9375,
+      0.5215
+    ]
+  ],
+  "godot_markers": [
+    "Base",
+    "Pickup",
+    "CargoLabelLeft",
+    "CargoLabelRight"
+  ],
+  "mesh": {
+    "bytes": 46192,
+    "triangles": 520,
+    "vertices": 688,
+    "nodes": {
+      "CargoBody": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ],
+      "Pickup": [
+        0,
+        1.025,
+        0
+      ],
+      "CargoLabelLeft": [
+        -0.369,
+        0.38,
+        0
+      ],
+      "CargoLabelRight": [
+        0.369,
+        0.38,
+        0
+      ]
+    },
+    "surfaces": 1,
+    "materials": 1,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  },
+  "label": {
+    "width": 0.48,
+    "height": 0.114,
+    "front": "CargoLabelRight faces +X and CargoLabelLeft faces -X.",
+    "visible": false
+  },
+  "default_srgb": "#B64241",
+  "tint_node": null,
+  "lod": "Single vertex-colour surface."
+}

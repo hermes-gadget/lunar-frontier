@@ -8,7 +8,7 @@ const Catalog := preload("res://scripts/sim/catalog.gd")
 const Power := preload("res://scripts/sim/grid.gd")
 const STAGES := [
 	{"name":"First Light","target":"hearth","goods":{"frame":12},
-		"goal":"Establish a powered home. Press the landing stock into twelve new build frames and deliver them at Hearth.",
+		"goal":"Establish a powered home. Press quarry feed into twelve new build frames and deliver them at Hearth.",
 		"reward":"Thermal survey kit, purifier, furnace, precision cell and crew quarters"},
 	{"name":"Beneath the Ice","target":"hearth","goods":{"ice":2,"water":6,"pad":2,"cable":2,"seal_kit":1,"toolkit":1},
 		"goal":"Drive to Cold Cut. Return with frozen feed, purify water and prepare the crew wing for Inez.",
@@ -262,6 +262,8 @@ func _opening(feet: Vector3) -> Dictionary:
 		return _directive("Power the survey relay","Connect a live circuit. Inspect an array to check sunlight and reserves.",_location(relay),"wire")
 	var depot:=yard.closest("depot",feet)
 	if not depot: return _directive("Lay out a depot","Connect a Harbor depot near the cabin. You can store any freight here.",_location(h,3.),"depot")
+	if yard.units[depot].deploy<=0. and not has_power("depot"):
+		return _directive("Connect the depot","Run a lead to the main grid. Check that the Harbor breaker is closed.",_location(depot),"wire")
 	if bus.arrays.size()<2 and yard.frames>=8:
 		return _directive("Feed the quarry line","Add another array on clear ground. The miner and press need about 4 kW together.",_location(panel),"solar")
 	var mine:=yard.closest("digger",feet)
@@ -280,11 +282,19 @@ func _opening(feet: Vector3) -> Dictionary:
 	if Line.recipe_id(yard.units[press])!="press" and made<12:
 		return _directive("Select build frames","Inspect the press and select the build frame process.",_location(press))
 	var due: int=delivered.get("frame",0)
+	if due>=12:
+		for kind:String in ["hearth","mast","battery","depot"]:
+			if not has_power(kind):
+				var id:=yard.closest(kind,feet)
+				return _directive("Power "+Catalog.noun(kind),"Restore the last essential installation to sign off First Light.",_location(id) if id else _location(h),"wire" if id else kind)
+		return _directive("Complete First Light","The delivered frames are logged at Hearth.",_home(h))
 	var goal:=RESERVE if due<RESERVE else 12
 	if made<goal:
 		return _directive("Press frames   %d / %d"%[made,goal],"Two quarry loads make a frame. Inspect the press, monitor the grid or advance time at the field desk.",_location(press))
 	if mini(made-due,yard.frames)>0:
-		return _directive("Deliver at Hearth","Bring the order to the habitat and select Deliver cargo. Three frames release Kestrel.",_home(h))
+		var help:="Bring the order to the habitat and select Deliver cargo."
+		if due<RESERVE: help+=" Three frames release Kestrel."
+		return _directive("Deliver at Hearth",help,_home(h))
 	return _directive("Collect build frames","Inspect the press and take the finished frames into the field kit.",_location(press))
 
 

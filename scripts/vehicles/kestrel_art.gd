@@ -4,6 +4,7 @@ extends Node3D
 ## Local origin is ground level at nominal suspension load.
 
 const MODEL := preload("res://assets/rover/kestrel_s6.glb")
+const Freight := preload("res://scripts/structures/freight.gd")
 const WHEEL_IDS := ["FL","FR","ML","MR","RL","RR"]
 const RADIUS := 0.625
 var model: Node3D
@@ -18,6 +19,8 @@ var eye: Node3D
 var entry: Node3D
 var exit: Node3D
 var speed: Label3D
+var stowed: Node3D
+var current_cargo:=""
 
 
 func make() -> void:
@@ -95,3 +98,26 @@ func _part(id: String) -> Node3D:
 	var node := model.find_child(id,true,false) as Node3D
 	assert(node != null,"Kestrel connector missing: "+id)
 	return node
+
+
+func show_load(stock:Dictionary) -> void:
+	# The rack shows the heaviest cargo class. Repacked bulk cargo in the
+	# hold is accounted by mass and detailed in the field desk manifest.
+	var key:=""
+	var biggest:=0.
+	for item:String in stock:
+		var amount:float=Freight.Catalog.CARGO[item].kg*stock[item]
+		if amount<=biggest:continue
+		key=item
+		biggest=amount
+	if key==current_cargo: return
+	current_cargo=key
+	if is_instance_valid(stowed):
+		stowed.hide()
+		stowed.queue_free()
+		stowed=null
+	for i in 2:
+		_part("SampleCase_"+str(i)).visible=key.is_empty()
+	if key!="":
+		stowed=Freight.item(key)
+		_part("CargoAnchor").add_child(stowed)

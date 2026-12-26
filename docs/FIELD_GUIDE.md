@@ -1,0 +1,63 @@
+# Field guide
+
+## First Light
+
+Step out of Shearwater and walk clear of the ramp. Face the crane on your right and lower the supply cases. Unpack both by hand. They hold eighteen structural frames, enough to start the following line.
+
+| Installation | Frames | Placement |
+|---|---:|---|
+| Hearth | 4 | Face the ramp toward open ground. Check the two translucent extension footprints behind the collar. |
+| Two Sundial panels | 4 | Keep the blue faces in sunlight, away from the habitat's long shadow. |
+| Reserve bank | 2 | Choose a site close to a live installation. |
+| Survey relay | 1 | Leave a clear view across the plain. |
+| Harbor depot | 1 | Leave both sides of the track open. |
+| Surface miner | 2 | At Kiln Quarry, inside the seam circle. |
+| Sintering press | 3 | Place about 9 m beyond the orange end of the miner. Watch the alignment guide. |
+| Sled conveyor | 1 | Select the miner first, then the press. |
+
+Automatic leads can connect sites within 24 m. Use a power lead to join the quarry and the landing station. Check both ends when an installation is dark. A three-way junction can also split or merge freight after First Light. A filtered path gets first claim on its product.
+
+Inspect the working press to collect its output. Deliver three frames at Hearth to get the keys to Kestrel. Deliver twelve in total to release the next set of tools. Materials already used in construction count toward the press run, but you still have to deliver the twelve frames. You can leave the press running.
+
+## Controls
+
+| Action | Keyboard and mouse | Controller |
+|---|---|---|
+| Move or steer | WASD | Left stick |
+| Look | Mouse | Right stick |
+| Sprint | Shift | Left stick click |
+| Jump or brake | Space | A |
+| Interact | E | X |
+| Focus view | Hold left mouse | Hold RT |
+| Lamp | F | Right stick click |
+| Survey pulse | G | RB |
+| Build | B | Y |
+| Visor or driving view | V | D-pad down |
+| Field desk | Tab | View |
+| Pause | Escape outside a tool or panel | Menu |
+| Select row | W/S, arrows, wheel or pointer | D-pad or stick |
+| Change page | Q/E or Tab | LB/RB |
+| Change quantity or filter | A/D or arrows | Left/right |
+| Confirm row | Click, Enter or Space | A |
+| Secondary action | X | X |
+| Back | Escape, Backspace or right mouse | B |
+
+In the construction book, number keys 1 through 0 choose a visible plate. Use Z and R or D-pad left and right to rotate a projection. Hold Ctrl or LT for fine adjustment. Aim down toward your feet to reduce range. Change the automatic lead preference with Survey. Click or press X to commit. Hold Sprint while committing to repeat the same tool. Hold the dismantling tool on its target to recover the installation and its leads. Loose materials stay at the site.
+
+With a site tool in hand, Change view opens a nearby powered mast. Pan with movement and orbit with look. The wheel or Jump raises the camera. Hold Precision with Jump to lower it. Put the tool away, then back out again to return to the suit.
+
+## Field desk and machine consoles
+
+**Order** tracks deliveries and working installations. Select a requested product for its recipe, or plan the outstanding cargo for all undelivered items. A process can be pinned to the desk with X. Use Ingredients to trace a part upstream or Products to see what needs it. A bill can subtract nearby stock. Planning never moves or reserves a physical item.
+
+**Installations** lists remote controls. Your handset can reach a relay up to 370 m away. Masts can pass messages up to 2.2 km over clear terrain. Ridge lines can block these paths. Equipment connected by a closed power circuit also shares data. Approach an isolated machine to operate it locally.
+
+**Cargo** on a machine can move one load, a stack or everything that fits. X switches between the field pack and the vehicle. Approach within 10 m on foot, or park within 12 m when loading Kestrel. The field kit tracks structural frames separately. The rack shows the heaviest class of freight in Kestrel, and the inventory tab lists each item and its mass.
+
+**Power** shows current consumption, storage and a rolling 12-minute forecast. The copper line marks demand. Open a breaker to isolate a branch. Essential loads get power before flexible ones. A new generation shortfall interrupts time advance. The clock also returns to normal on low suit reserve, completion of the selected work or a new order.
+
+**Shift clock** advances wait times at up to 24 times normal speed. Stop the rover or finish the airlock cycle first. Time advance consumes actual reserves. Use Back once to stop advancing. The same tab has recovery controls for a stuck vehicle or suit.
+
+## Saves
+
+The pause menu has manual slots. F5 writes a quick save. Press F9 twice to reload it. The game also rotates three automatic slots when autosave is enabled. A valid older generation is kept in case a write is interrupted.

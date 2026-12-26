@@ -1,0 +1,322 @@
+class_name FieldDesk
+extends "res://scripts/ui/instrument.gd"
+## The expedition log lives on the suit. It can inspect stations in relay
+## range. Deliveries still have to be carried to the order terminal.
+const Bill:=preload("res://scripts/sim/bill.gd")
+const Archive:=preload("res://scripts/storage/archive.gd")
+const ORDER:=0
+const SITES:=1
+const STORES:=2
+const SUPPLY:=3
+const SHIFT:=4
+const PARTIES:=["Field pack","Kestrel S6","All stores"]
+const FILTERS:=["All units","Power","Industry","Habitation","Freight","Off line"]
+var where:=0
+var filter:=0
+var grid_index:=0
+var chosen_bus:Dictionary={}
+var showing:Dictionary={}
+var confirm:=""
+var expires:=0.
+var return_terminal:=false
+var _goals: Array=[]
+var _guidance: Dictionary={}
+var _local_order: Dictionary={}
+
+
+func open(at:=ORDER) -> void:
+	tabs=["Order","Installations","Inventory","Power","Shift clock"]
+	heading="Field desk"
+	confirm=""
+	return_terminal=game.panel==game.terminal
+	begin(at)
+
+
+func jump(index:int) -> void:
+	if game.shift.remaining>0.: game.shift.stop("Returned to normal speed.")
+	confirm=""
+	super.jump(index)
+
+
+func shift(by:int) -> void:
+	match tab:
+		SITES: filter=posmod(filter+by,FILTERS.size())
+		STORES: where=posmod(where+by,PARTIES.size())
+		SUPPLY:
+			if yard.grid.nets.is_empty(): return
+			grid_index=posmod(grid_index+by,yard.grid.nets.size())
+		_:
+			change_tab(by)
+			return
+	first=0
+	clear_page()
+	effect()
+	refill()
+
+
+func back() -> void:
+	if game.shift.remaining>0.:
+		game.shift.stop("Returned to normal speed.")
+		return
+	if confirm!="":
+		confirm=""
+		return
+	if return_terminal and yard.units.has(game.terminal.unit_id):
+		game.show_panel(game.terminal)
+		game.terminal.show()
+		game.terminal.refill()
+		effect("back")
+		return
+	super.back()
+
+
+func secondary() -> void:
+	if tab==ORDER: game.open_recipe(0,orders.focused)
+	elif tab==SITES: game.open_screen("build")
+	elif tab==SUPPLY: jump(SHIFT)
+	elif tab==STORES: game.open_recipe()
+	elif tab==SHIFT: jump(SUPPLY)
+
+
+func populate() -> void:
+	kicker=game.sector().to_upper()+"     /     "+Archive.duration(yard.time)
+	if clock>expires: confirm=""
+	game.network.refresh(game.actor.position)
+	grid_index=clampi(grid_index,0,maxi(0,yard.grid.nets.size()-1))
+	chosen_bus=yard.grid.nets.values()[grid_index] if not yard.grid.nets.is_empty() else {}
+	match tab:
+		ORDER: _order()
+		SITES: _sites()
+		STORES: _stores()
+		SUPPLY: _power()
+		SHIFT: _shift()
+
+
+func _order() -> void:
+	action_word="Process index"
+	var open_world:bool=yard.sandbox or orders.postflight
+	_goals=orders.requirements() if not open_world else []
+	_guidance=orders.guidance(game.actor.position) if game.arrival.deployed() else game.arrival.guidance()
+	if not game.arrival.deployed():
+		entry("close","Return to the landing site","Shearwater",OKAY,"Use the hatch and crane, then unpack both field crates.")
+	elif not open_world:
+		var dest:=orders.station()
+		_local_order=orders.present(dest,game.actor.position,game.pilot.rover.position)
+		var ready:=0
+		for k:String in orders.stage().goods:
+			ready+=mini(_local_order.get(k,0),orders.pending(k))
+		if dest and game.actor.position.distance_to(yard.units[dest].position)<=12. and ready>0:
+			entry("deliver","Deliver cargo","%d here"%ready,COPPER,
+				"Submit requested material from the field pack or the nearby vehicle and stores.")
+		entry("need","Plan outstanding cargo","Materials",OKAY,"Follow the complete production chain for all undelivered items.")
+		for k:String in orders.stage().goods:
+			var due:int=orders.stage().goods[k]
+			var done:int=orders.delivered.get(k,0)
+			var n:int=_local_order.get(k,0)
+			entry("how:"+k,Catalog.noun(k),"%d / %d"%[done,due],OKAY if done>=due else (COPPER if n else TEXT),
+				"%d near the order terminal. Choose to inspect the recipe and its ingredients."%n)
+	if orders.focused and Line.RECIPES.has(orders.focused):
+		var process: Dictionary=Line.RECIPES[orders.focused]
+		entry("pin","Pinned process",Catalog.noun(process.output.keys()[0]),COPPER)
+	if game.arrival.deployed():
+		entry("wait","Advance time","24×",OKAY,"Review upcoming demand or wait until the next production target.")
+		entry("build","Construction","Catalogue",TEXT)
+	if yard.sandbox:
+		entry("infinite","Unlimited materials","On" if yard.unlimited else "Off",OKAY,
+			"Waive construction cost. All production and power requirements stay active.")
+
+
+func _sites() -> void:
+	action_word="Build"
+	footer="Filter"
+	help="Inspect nearby equipment or use a powered relay to reach a remote grid. A broken link can be restored from the near side."
+	empty="No matching installations. Build a relay to inspect equipment on connected grids."
+	for u:Dictionary in yard.units.values():
+		var k:String=u.kind
+		var power:bool=k in ["battery","solar","thermal","cell","pylon","fission"]
+		if filter==1 and not power: continue
+		if filter==2 and Line.recipe(u).is_empty(): continue
+		if filter==3 and k not in Yard.HABITABLE: continue
+		if filter==4 and k not in ["dispatch","depot","junction"]: continue
+		if filter==5 and u.powered: continue
+		var link:bool=game.can_reach(u.id)
+		var text:String=Line.STATUS.get(u.duty,u.duty) if link else "No signal"
+		var style:=OKAY if u.powered else WARN
+		entry("view:"+str(u.id),game.fabricator.tag(u.id)+"     "+Catalog.noun(k),text,style if link else SUB)
+
+
+func _stores() -> void:
+	footer="Hold"
+	action_word="Process index"
+	help="Open a material to trace it back to its inputs. Transfer cargo in person at a station."
+	empty="Nothing in this hold. Choose another inventory or inspect a station in person."
+	showing.clear()
+	if where==0:
+		Line.add(showing,yard.pack)
+		if yard.frames>0: showing.frame=yard.frames
+	elif where==1:
+		Line.add(showing,yard.truck)
+	else:
+		for u:Dictionary in yard.units.values(): Line.add(showing,u.stock)
+		for box:Dictionary in yard.caches.values(): Line.add(showing,box.stock)
+	for k:String in showing:
+		entry("how:"+k,Catalog.noun(k),"× %d    ·    %.0f kg"%[showing[k],Catalog.CARGO[k].kg*showing[k]],Catalog.CARGO[k].tone)
+
+
+func _power() -> void:
+	action_word="Shift clock"
+	footer="Grid"
+	help="The copper line shows current demand. The forecast applies terrain shadows, storage, heat limits and fuel reserves."
+	empty="Build a power source to begin a forecast."
+	if chosen_bus.is_empty(): return
+	for id:int in chosen_bus.members:
+		var u:Dictionary=yard.units[id]
+		var text:=("%+.2f kW"%u.flow) if u.powered else str(Line.STATUS.get(u.duty,u.duty))
+		entry("power:"+str(id),game.fabricator.tag(id)+"     "+Catalog.noun(u.kind),text,OKAY if u.powered else WARN)
+
+
+func _shift() -> void:
+	action_word="Power"
+	if game.shift.remaining>0.:
+		entry("stop","Return to normal speed","Stop",COPPER,
+			"Production, daylight and suit resources advance together. Back will resume normal time.")
+		return
+	help="Waits stop for a new power outage, a low suit reserve or a completed order. Resume normal time at any point."
+	if not yard.sandbox and yard.phase==1 and yard.printed.get("frame",0)<12:
+		var goal:=3 if yard.printed.get("frame",0)<3 else 12
+		entry("until:"+str(goal),"Wait for build frames","%d / %d"%[yard.printed.get("frame",0),goal],OKAY,
+			"Interrupts at the target or after five minutes of colony time. The press needs quarry feed and a steady power supply.")
+	for n in [30,60,180,300,600]:
+		entry("time:"+str(n),"Advance shift",("%d min"%(n/60)) if n>=60 else "30 s",TEXT)
+	if game.pilot.unlocked:
+		entry("jacks","Right Kestrel","Recovery jacks",TEXT,"Stop the rover before raising it. The lifting system keeps the load secured.")
+	entry("rescue","Confirm return" if confirm=="rescue" else "Recover to lander","Keep inventory",WARN,
+		"Return the engineer to Shearwater with the field pack. The rover stays where it is.")
+
+
+func activate(key:String) -> void:
+	var op:=key.get_slice(":",0)
+	var arg:=key.get_slice(":",1)
+	var id:=arg.to_int()
+	match op:
+		"need": game.open_recipe(0,"",true)
+		"pin": game.open_recipe(0,orders.focused)
+		"how": game.open_recipe(0,Bill.source_for(arg))
+		"deliver":
+			if orders.deliver(orders.station(),game.actor.position,game.pilot.rover.position)>0:
+				game.close_panel()
+				game.report("Cargo accepted","The order manifest has been updated.")
+			else: say(orders.last_error)
+		"close": game.close_panel()
+		"wait": jump(SHIFT)
+		"build": game.open_screen("build")
+		"infinite":
+			if yard.sandbox:
+				yard.unlimited=not yard.unlimited
+				game.unlimited=yard.unlimited
+				effect("select")
+		"view","power":
+			if not game.can_reach(id): say("No signal. Approach the site or link both grids to survey relays.")
+			else: game.terminal.open(id,2 if op=="power" else 0)
+		"until": game.shift.start(300.,"frame",id)
+		"time": game.shift.start(id)
+		"stop": game.shift.stop("Returned to normal speed.")
+		"jacks":
+			if game.pilot.recover(): say("Kestrel upright. Cargo secured.")
+			else: say("Unable to deploy jacks here. Check speed and clear space.")
+		"rescue":
+			if confirm!="rescue":
+				confirm="rescue"
+				expires=clock+4.
+				say("Select again to return to Shearwater.")
+				return
+			game.recover("Field rescue")
+
+
+func describe(r:Rect2) -> void:
+	var p:=r.position
+	var w:=r.size.x
+	var h:=r.size.y
+	match tab:
+		ORDER:
+			var label:String=orders.stage().name
+			if yard.sandbox or orders.postflight: label="Surface operations"
+			header(p,w,orders.title(),label)
+			var caption:String=_guidance.get("note","Inspect the landing kit to begin.")
+			var preface:String=_guidance.get("title","Set up your base")
+			if yard.phase>1 and not (yard.sandbox or orders.postflight):
+				preface="Deliver at "+Catalog.noun(orders.stage().target)
+				caption=orders.stage().goal
+			clipped(p+Vector2(0,147),preface,24,w,COPPER,strong)
+			paragraph(p+Vector2(0,188),caption,22,w-2.,TEXT)
+			var y:=maxf(285.,187.+wrap_text(caption,22,w-2.).size()*29.+31.)
+			for task:Array in _goals:
+				var colour:=OKAY if task[1] else SUB
+				pip(p+Vector2(7,y),6.,colour,task[1])
+				clipped(p+Vector2(31,y),task[0],22,w-34,colour)
+				y+=37.
+			if not (yard.sandbox or orders.postflight):
+				line(p+Vector2(0,h-98),p+Vector2(w,h-98),Color(BORDER,.6))
+				copy(p+Vector2(0,h-74),"ON COMPLETION",18,OKAY,SMALL)
+				paragraph(p+Vector2(0,h-43),orders.stage().reward,21,w,TEXT)
+			else:
+				strip(p+Vector2(0,348),w,"Installations",str(yard.units.size()))
+				strip(p+Vector2(0,392),w,"Powered grids",str(yard.grid.nets.size()))
+		SITES:
+			header(p,w,"Survey network","Field installations")
+			strip(p+Vector2(0,149),w,"Relays in contact",str(game.network.linked.size()),OKAY)
+			strip(p+Vector2(0,191),w,"On line",str(game.network.reachable.size()))
+			strip(p+Vector2(0,233),w,"Handset range","370 m")
+			strip(p+Vector2(0,275),w,"Mast link","2.2 km")
+			if selected<rows.size():
+				var id:int=rows[selected].id.get_slice(":",1).to_int()
+				var u:Dictionary=yard.units[id]
+				var offset:Vector3=u.position-game.actor.position
+				strip(p+Vector2(0,348),w,"Distance",distance_text(offset.length()))
+				strip(p+Vector2(0,390),w,"Bearing","%03d°"%posmod(roundi(rad_to_deg(atan2(offset.x,-offset.z))),360))
+				strip(p+Vector2(0,430),w,"Circuit","%02d"%u.bus,OKAY)
+				if game.can_reach(id): strip(p+Vector2(0,470),w,"Stored loads",str(Line.count(u.stock)))
+			options(r,FILTERS[filter])
+		STORES:
+			header(p,w,"Cargo manifest",PARTIES[where])
+			var kg:float=Line.mass(yard.pack if where==0 else showing)
+			if where<2:
+				var limit:=Yard.PACK_LIMIT if where==0 else Yard.TRUCK_LIMIT
+				strip(p+Vector2(0,155),w,"Freight","%.0f / %.0f kg"%[kg,limit])
+				bar(p+Vector2(0,190),w,kg/limit)
+				if where==0:
+					strip(p+Vector2(0,242),w,"Build frame kit",str(yard.frames),OKAY)
+					paragraph(p+Vector2(0,298),"The field kit records structural frame credits separately from your carried freight.",22,w)
+				else:
+					strip(p+Vector2(0,242),w,"Location",distance_text(game.pilot.rover.position.distance_to(game.actor.position)))
+					strip(p+Vector2(0,284),w,"Battery","%.1f kWh"%game.pilot.charge,OKAY)
+			else:
+				strip(p+Vector2(0,153),w,"Total mass","%.0f kg"%kg)
+				paragraph(p+Vector2(0,210),"Station bins and salvage on the surface. Excludes loads in transit, carried freight and material already in a machine cycle.",22,w)
+			options(r,PARTIES[where])
+		SUPPLY:
+			header(p,w,"Power system","Grid %02d"%chosen_bus.id if not chosen_bus.is_empty() else "No circuit")
+			if chosen_bus.is_empty(): return
+			var b:=chosen_bus
+			strip(p+Vector2(0,144),w,"Solar","%.2f kW"%b.solar,OKAY)
+			strip(p+Vector2(0,182),w,"Fission and fuel cells","%.2f kW"%(b.firm+b.backup),OKAY)
+			strip(p+Vector2(0,220),w,"Demand","%.2f kW"%b.request,COPPER)
+			strip(p+Vector2(0,258),w,"Storage","%.2f / %.2f kWh"%[b.charge,b.capacity])
+			strip(p+Vector2(0,296),w,"Unserved","%.2f kW"%b.absent,WARN if b.absent>.01 else PAPER)
+			graph(Rect2(p+Vector2(0,351),Vector2(w,h-435)),b)
+			options(r,"Grid    %d / %d"%[grid_index+1,yard.grid.nets.size()])
+		SHIFT:
+			var speed:bool=game.shift.remaining>0.
+			header(p,w,"24×   /   Shift advance" if speed else "Expedition time",Archive.duration(yard.time))
+			var sun:=Grid.sun(yard.time)
+			strip(p+Vector2(0,147),w,"Solar altitude","%.2f°"%rad_to_deg(asin(sun.y)))
+			strip(p+Vector2(0,188),w,"Solar bearing","%03d°"%posmod(roundi(rad_to_deg(atan2(sun.x,-sun.z))),360))
+			strip(p+Vector2(0,228),w,"Suit oxygen","%.0f%%"%(100.*game.oxygen))
+			strip(p+Vector2(0,268),w,"Suit battery","%.0f%%"%(100.*game.energy))
+			if speed:
+				strip(p+Vector2(0,325),w,"Time remaining",Archive.duration(game.shift.remaining),OKAY)
+				bar(p+Vector2(0,357),w,1.-game.shift.remaining/game.shift.period)
+				strip(p+Vector2(0,424),w,"Build frames pressed",str(yard.printed.get("frame",0)))
+			else:
+				var note:String=game.shift.unsafe()
+				paragraph(p+Vector2(0,338),note if note!="" else "The low Sun closes a circuit around the site every 36 minutes of colony time. Check each grid forecast before waiting through a long shadow.",22,w,WARN if note!="" else TEXT)

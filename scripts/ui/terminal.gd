@@ -1,0 +1,449 @@
+class_name InstallationConsole
+extends "res://scripts/ui/instrument.gd"
+## One live panel per operator. Transfers are always committed at the local
+## endpoint by the simulation, including when opened from a survey mast.
+const TAB_MAIN:=0
+const TAB_STOCK:=1
+const TAB_GRID:=2
+const TAB_CONNECTIONS:=3
+const PRIORITY:=["Essential","High","Normal","Flexible"]
+var unit_id:=0
+var unit: Dictionary={}
+var info: Dictionary={}
+var cache:=false
+var truck:=false
+var remote:=false
+var confirm:=""
+var _until:=0.
+var pick_filter:=0
+
+
+func open(id: int, at:=0) -> void:
+	unit_id=id
+	unit=yard.units.get(id,yard.caches.get(id,{}))
+	if unit.is_empty(): return
+	cache=yard.caches.has(id)
+	info={"name":"Returned stock","code":"HOLD","capacity":0} if cache else Catalog.CARDS[unit.kind]
+	tabs=["Salvage","Cargo"] if cache else ["Station","Cargo","Power","Links"]
+	truck=false
+	confirm=""
+	pick_filter=0
+	heading=info.name
+	begin(TAB_STOCK if cache else at)
+
+
+func jump(index: int) -> void:
+	if cache: return
+	confirm=""
+	pick_filter=0
+	super.jump(index)
+
+
+func populate() -> void:
+	if not yard.units.has(unit_id) and not yard.caches.has(unit_id):
+		back()
+		return
+	var d: float=game.actor.position.distance_to(unit.position)
+	remote=d>10. and game.camp.cabin!=unit_id
+	kicker="%s   /   %02d     ·     %s"%[info.code,unit_id,("REMOTE   " if remote else "")+distance_text(d)]
+	if clock>_until: confirm=""
+	if pick_filter:
+		_filters()
+		return
+	match tab:
+		TAB_MAIN: _operations()
+		TAB_STOCK: _cargo()
+		TAB_GRID: _power()
+		TAB_CONNECTIONS: _links()
+
+
+func change_tab(by: int) -> void:
+	if cache: return
+	pick_filter=0
+	confirm=""
+	super.change_tab(by)
+
+
+func shift(by: int) -> void:
+	if tab==TAB_STOCK:
+		count=posmod(count+by,PILE.size())
+		effect()
+	else: change_tab(by)
+
+
+func secondary() -> void:
+	if tab==TAB_STOCK:
+		truck=not truck
+		clear_page()
+		refill()
+		effect("select")
+	elif tab==TAB_MAIN and not cache:
+		jump(TAB_STOCK)
+	elif tab==TAB_CONNECTIONS:
+		if selected<rows.size():
+			var key: String=rows[selected].id
+			var id:=key.get_slice(":",1).to_int()
+			if yard.leads.has(id) or yard.lines.has(id): _remove(id)
+			else: say("Select a connected lead or conveyor first.")
+
+
+func back() -> void:
+	if pick_filter:
+		pick_filter=0
+		clear_page()
+		refill()
+		return
+	if confirm!="":
+		confirm=""
+		return
+	super.back()
+
+
+func _operations() -> void:
+	if cache: return
+	var k: String=unit.kind
+	var rule:=Line.recipe(unit)
+	help=info.note
+	action_word="Cargo"
+	if orders.target(unit_id):
+		var amount:=0
+		var local:=orders.present(unit_id,game.actor.position,game.pilot.rover.position)
+		var need:=0
+		for item in orders.stage().goods:
+			amount+=mini(local.get(item,0),orders.pending(item))
+			need+=orders.pending(item)
+		entry("deliver","Deliver cargo","%d / %d here"%[amount,need],COPPER if amount else SUB,
+			"Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk.")
+		entry("order","View order",orders.stage().name,OKAY)
+	if not unit.stock.is_empty() and k!="junction":
+		for item in unit.stock:
+			if Line.delivers(unit,item) or k in Yard.HABITABLE:
+				entry("take:"+item,"Collect "+Catalog.noun(item).to_lower(),str(unit.stock[item]),OKAY,
+					"Take what fits in your field pack. Use Cargo for precise transfers or the rover.")
+				break
+	if not rule.is_empty() and k!="digger":
+		entry("recipe","Choose process",process_name(rule),OKAY,"Change the output of this machine. Unfinished feed returns to its original bins.")
+	if k=="mast":
+		entry("mast","Survey from above","86 m radius",OKAY,"Use movement to pan, look to orbit and the wheel or Jump to change height.")
+	if k=="solar":
+		entry("align","Face the Sun","%.2f kW peak"%Grid.SOLAR_PEAK,OKAY,
+			"Realign the panel for the current solar azimuth. Keep the folded footprint clear.")
+	if info.get("rail",false):
+		entry("rail","Start conveyor","From this socket",TEXT,"Send products from here to an intake. Orange points out, blue points in.")
+	entry("wire","Add power lead","From this socket",TEXT,"Select another installation to connect both grids.")
+	entry("switch","Switch off" if unit.enabled else "Switch on",Line.STATUS.get(unit.duty,""),WARN if unit.enabled else OKAY)
+	if k in Yard.HABITABLE:
+		entry("service","Refill and repair suit","%.0f%% air"%(unit.pressure*100.),OKAY)
+	if k in ["solar","battery","thermal","fission"] or not rule.is_empty():
+		var price: String="Max" if unit.level>=3 else "%d frames"%(unit.level+1)
+		if k=="fission": price="Fitted" if unit.get("loop",false) else "Cryocooler + panel"
+		entry("boost","Upgrade installation" if k!="fission" else "Improve cooling",price,OKAY if yard.phase>=2 or yard.sandbox else SUB,
+			"Upgrade speed and capacity in place. Faster tools draw more power while working." if k!="fission" else "Fit a separate cooling loop to raise sustained generation.")
+	entry("reclaim","Dismantle" if confirm!="reclaim" else "Confirm dismantling","Full refund",WARN,
+		"Recover the frames of this installation and its links. Stored cargo remains in cases at this position.")
+
+
+static func process_name(rule: Dictionary) -> String:
+	return rule.name if rule.name else Catalog.noun(rule.output.keys()[0])
+
+
+func _cargo() -> void:
+	footer="Quantity"
+	action_word="Use field pack" if truck else "Use Kestrel"
+	help="Left and right set the quantity. Take removes stock from the station. Deposit sends it back."
+	if not cache and unit.kind=="junction":
+		empty="The turntable locks its load during transfer. Collect it at the next station."
+		return
+	for item: String in unit.stock:
+		entry("take:"+item,"Take   ·   "+Catalog.noun(item),"%d in stock"%unit.stock[item],OKAY)
+	var hold: Dictionary=(yard.truck if truck else yard.pack).duplicate()
+	if not truck and yard.frames>0: hold.frame=yard.frames
+	if not cache:
+		for item: String in hold:
+			if hold[item]>0 and Line.accepts(unit,item):
+				entry("put:"+item,"Deposit   ·   "+Catalog.noun(item),"%d carried"%hold[item],COPPER)
+	if rows.is_empty():
+		empty="No stock to transfer. This station will list eligible items from your pack or the parked rover."
+		if not cache and not Line.recipe(unit).is_empty() and not Line.recipe(unit).input.is_empty():
+			empty+="\n\nCurrent intake needs "+quantities(Line.recipe(unit).input)+"."
+
+
+func _power() -> void:
+	if cache: return
+	var bus:=yard.grid.bus_for(unit_id)
+	help="Essential loads run first. Breakers can isolate a branch without removing its cable. Forecast uses the current demand."
+	var k: String=unit.kind
+	entry("switch","Disconnect installation" if unit.enabled else "Enable installation","%+.2f kW"%unit.flow,OKAY if unit.powered else WARN)
+	if k not in ["battery","solar","thermal","fission","cell"]:
+		entry("priority","Change priority",PRIORITY[unit.priority],OKAY)
+	entry("wire","Add power lead","185 m  /  1.4 km",TEXT)
+	for edge_id: int in yard.adjacent(unit_id,yard.leads):
+		var edge: Dictionary=yard.leads[edge_id]
+		var peer: int=edge.a if edge.a!=unit_id else edge.b
+		entry("toggle:"+str(edge_id),"Breaker   ·   "+game.fabricator.tag(peer),"Closed" if edge.closed else "Open",OKAY if edge.closed else WARN)
+	for id: int in bus.shed:
+		if id!=unit_id: entry("view:"+str(id),"Load shed   ·   "+game.fabricator.tag(id),"%.2f kW"%yard.units[id].draw,WARN)
+
+
+func _links() -> void:
+	if cache: return
+	help="Switch a line or choose its filter. Disconnecting a conveyor returns its frame. Freight stays at the last known pallet position."
+	action_word="Remove link"
+	if info.get("rail",false): entry("rail","Start conveyor","OUT",COPPER)
+	entry("wire","Add power lead","DC",OKAY)
+	for id: int in yard.adjacent(unit_id,yard.lines):
+		var edge: Dictionary=yard.lines[id]
+		var out: bool=edge.a==unit_id
+		var direction: String="To " if out else "From "
+		var tag: String=game.fabricator.tag(edge.b if out else edge.a)
+		var action:="Confirm removal" if confirm=="edge:"+str(id) else direction+tag
+		entry("toggle:"+str(id),action,"%s   ·   %d sent"%[Line.STATUS.get(edge.duty,edge.duty),edge.delivered],OKAY if edge.running else WARN,
+			"Toggle this conveyor. It carries %d pallets over %.1f m."%[edge.cars.size(),edge.path.length])
+		if out:
+			entry("filter:"+str(id),"Product filter    /    "+edge.outlet,Catalog.noun(edge.filter) if edge.filter!="" else "Any",SUB)
+	for id: int in yard.adjacent(unit_id,yard.leads):
+		var edge: Dictionary=yard.leads[id]
+		var peer: int=edge.a if edge.a!=unit_id else edge.b
+		var label: String={"trunk":"High voltage","internal":"Collar","lead":"Power lead","auto":"Short lead"}[edge.mode]
+		if confirm=="edge:"+str(id): label="Confirm removal"
+		entry("toggle:"+str(id),label+"   ·   "+game.fabricator.tag(peer),"Live link" if edge.closed else "Isolated",OKAY if edge.closed else WARN)
+
+
+func _filters() -> void:
+	if not yard.lines.has(pick_filter): return
+	var edge: Dictionary=yard.lines[pick_filter]
+	var src: Dictionary=yard.units[edge.a]
+	var dest: Dictionary=yard.units[edge.b]
+	entry("select:","Any accepted product","No filter",OKAY)
+	help="Filtered routes have priority at a turnout. Incoming pallets already on the conveyor will finish their journeys."
+	for item: String in Catalog.CARGO:
+		if not Line.accepts(dest,item) or not Line.delivers(src,item): continue
+		if not yard.sandbox:
+			var available:=false
+			for key in Book.sources(item):
+				if Book.RULES[key][1]<=yard.phase: available=true
+			if not available: continue
+		entry("select:"+item,Catalog.noun(item),"Selected" if edge.filter==item else "Allow",Catalog.CARGO[item].tone)
+
+
+func _remove(id: int) -> void:
+	var key:="edge:"+str(id)
+	if confirm!=key:
+		confirm=key
+		_until=clock+4.
+		say("Use Remove link again to confirm.")
+		return
+	if game.fabricator.recover(id): say("Link removed.")
+	else: say(yard.last_error)
+	confirm=""
+
+
+func _exchange(take: bool, item: String, all:=false) -> void:
+	var by_truck:=truck and not all
+	var actor_pos: Vector3=game.actor.position
+	var rover_pos: Vector3=game.pilot.rover.position
+	var qty: int=PILE[-1] if all else PILE[count]
+	var n:=yard.take(unit_id,item,actor_pos,rover_pos,by_truck,qty) if take else yard.put(unit_id,item,actor_pos,rover_pos,by_truck,qty)
+	if n<0:
+		say(yard.last_error)
+		return
+	var feedback:=("Collected  " if take else "Deposited  ")+Catalog.freight(item,n)
+	effect("submit")
+	tip(feedback)
+	if not yard.caches.has(unit_id) and cache:
+		game.report("Stock recovered",feedback)
+		back()
+
+
+func activate(key: String) -> void:
+	var verb:=key.get_slice(":",0)
+	var arg:=key.get_slice(":",1)
+	var peer:=arg.to_int()
+	if remote and not cache and not game.can_reach(unit_id):
+		say("Relay contact lost. Restore the link or approach the installation.")
+		return
+	match verb:
+		"switch": yard.toggle(unit_id)
+		"toggle":
+			if confirm=="edge:"+arg:
+				_remove(peer)
+				return
+			yard.toggle(peer)
+		"priority":
+			unit.priority=(unit.priority+1)%4
+			yard.rebuild()
+		"wire","rail": game.equip(verb,unit_id)
+		"take","put": _exchange(verb=="take",arg,tab!=TAB_STOCK)
+		"filter":
+			pick_filter=peer
+			clear_page()
+		"select":
+			if yard.lines.has(pick_filter): yard.lines[pick_filter].filter=arg
+			pick_filter=0
+			clear_page()
+		"mast":
+			if not unit.powered:
+				say("Restore power to the relay.")
+				return
+			game.close_panel()
+			game.fabricator.use_mast(unit_id)
+		"view":
+			if game.can_reach(peer): open(peer,TAB_GRID)
+			else: say("No relay contact.")
+		"boost":
+			if remote: say("Approach the machine to install an upgrade.")
+			elif yard.improve(unit_id)<0: say(yard.last_error)
+			else: tip("Upgrade installed.")
+		"align":
+			if not yard.align_panel(unit_id,game.fabricator._avoid()): say(yard.last_error)
+			else: tip("Array aligned with the Sun.")
+		"reclaim":
+			if confirm!="reclaim":
+				confirm="reclaim"
+				_until=clock+4.
+				tip("Repeat to confirm removal.")
+				return
+			if game.fabricator.recover(unit_id): back()
+			else: say(yard.last_error)
+		"service":
+			if remote or unit.pressure<.8: say("Move closer to a pressurised module.")
+			else:
+				game.suit_condition=1.
+				game.oxygen=1.
+				game.energy=1.
+				effect("submit")
+				tip("Suit serviced.")
+		"deliver":
+			var n:=orders.deliver(unit_id,game.actor.position,game.pilot.rover.position)
+			if n<1: say(orders.last_error)
+			else:
+				game.report("Delivery accepted","%d units logged at %s."%[n,info.name])
+				game.close_panel()
+		"order": game.open_screen("log")
+		"recipe": game.open_recipe(unit_id)
+	effect()
+
+
+func describe(r: Rect2) -> void:
+	var p:=r.position
+	var w:=r.size.x
+	var h:=r.size.y
+	var code: String=info.code+"   /   %02d"%unit_id
+	if tab==TAB_STOCK:
+		var stores: Dictionary=yard.truck if truck else yard.pack
+		var kg:=Line.mass(stores)
+		var limit:=Yard.TRUCK_LIMIT if truck else Yard.PACK_LIMIT
+		var here: Vector3=game.pilot.rover.position if truck else game.actor.position
+		var ready: bool=here.distance_to(unit.position)<=(Yard.DOCK_RADIUS if truck else 10.)
+		header(p,w,code,"Kestrel hold" if truck else "Field pack")
+		strip(p+Vector2(0,147),w,"Payload","%.0f  /  %.0f kg"%[kg,limit])
+		bar(p+Vector2(0,177),w,kg/limit)
+		strip(p+Vector2(0,216),w,"Transfer range","Ready" if ready else "Move closer",OKAY if ready else WARN)
+		if not truck: strip(p+Vector2(0,257),w,"Portable build frames",str(yard.frames))
+		if stores.is_empty(): copy(p+Vector2(0,321),"No cargo carried",22,SUB)
+		else:
+			var i:=0
+			for item in stores:
+				if i>=floori((h-390.)/33.):
+					copy(p+Vector2(0,310+i*33),"+%d more lines in field desk"%(stores.size()-i),20,SUB)
+					break
+				strip(p+Vector2(0,310+i*33),w,Catalog.noun(item),str(stores[item]),Catalog.CARGO[item].tone,21)
+				i+=1
+		options(r,"Transfer    /    "+quantity())
+		return
+	if cache: return
+	var bus:=yard.grid.bus_for(unit_id)
+	if tab==TAB_GRID:
+		header(p,w,code+"   /   GRID %02d"%bus.id,"Supply and demand")
+		strip(p+Vector2(0,148),w,"Generation","%.2f kW"%bus.generation,OKAY)
+		strip(p+Vector2(0,190),w,"Demand","%.2f kW"%bus.request,COPPER)
+		strip(p+Vector2(0,232),w,"Unserved","%.2f kW"%bus.absent,WARN if bus.absent>.01 else PAPER)
+		strip(p+Vector2(0,274),w,"Storage","%.2f / %.2f kWh"%[bus.charge,bus.capacity])
+		strip(p+Vector2(0,316),w,"Cable losses","%.1f%%"%(bus.loss*100.))
+		strip(p+Vector2(0,358),w,"Fuel cell reserve","%.2f kWh"%(bus.reserve_kj/3600.))
+		graph(Rect2(p+Vector2(0,400),Vector2(w,h-408)),bus)
+		return
+	if tab==TAB_CONNECTIONS:
+		header(p,w,code,"Product filter" if pick_filter else "Connected equipment")
+		strip(p+Vector2(0,150),w,"DC links",str(yard.adjacent(unit_id,yard.leads).size()))
+		strip(p+Vector2(0,192),w,"Conveyors",str(yard.adjacent(unit_id,yard.lines).size()))
+		strip(p+Vector2(0,234),w,"Network extent","%.0f m"%bus.length)
+		strip(p+Vector2(0,276),w,"Connected units",str(bus.members.size()))
+		if info.get("rail",false):
+			var axis:=Catalog.axis(unit,"B",false)
+			var bearing:=posmod(roundi(rad_to_deg(atan2(axis.x,-axis.z))),360)
+			strip(p+Vector2(0,337),w,"Outgoing heading","%03d°"%bearing)
+			paragraph(p+Vector2(0,400),"Route from orange to blue. A turnout can divide or combine freight. A product filter takes priority over an unrestricted exit.",22,w-8.,TEXT)
+			if unit.kind=="junction":
+				strip(p+Vector2(0,h-38),w,"Branch direction","Merge" if unit.merge else "Split",OKAY)
+		return
+	var status: String=Line.STATUS.get(unit.duty,unit.duty)
+	header(p,w,code+"   /   LEVEL %d"%unit.level,status,OKAY if unit.powered else WARN)
+	strip(p+Vector2(0,145),w,"Power flow","%+.2f kW"%unit.flow,OKAY if unit.flow>0. else PAPER)
+	strip(p+Vector2(0,186),w,"Grid margin","%+.2f kW"%bus.balance,WARN if bus.balance<0. else OKAY)
+	if unit.deploy>0.:
+		strip(p+Vector2(0,246),w,"Ready in","%.1f s"%unit.deploy)
+		bar(p+Vector2(0,277),w,1.-unit.deploy/Yard.ERECT.get(unit.kind,2.55))
+		return
+	if unit.kind in Yard.HABITABLE:
+		strip(p+Vector2(0,227),w,"Cabin pressure","%d%%"%roundi(unit.pressure*100.))
+		if not unit.powered:
+			strip(p+Vector2(0,268),w,"Shearwater reserve","%.0f s"%unit.lock.backup,WARN)
+		if orders.target(unit_id):
+			copy(p+Vector2(0,328),orders.title(),20,COPPER,SMALL)
+			var y:=374.
+			for item in orders.stage().goods:
+				var n: int=orders.delivered.get(item,0)
+				strip(p+Vector2(0,y),w,Catalog.noun(item),"%d / %d"%[n,orders.stage().goods[item]],OKAY if orders.pending(item)==0 else PAPER)
+				y+=38.
+		else: paragraph(p+Vector2(0,336),info.note,23,w)
+	elif unit.kind in Grid.CELLS or unit.kind=="solar":
+		if unit.kind=="solar":
+			strip(p+Vector2(0,234),w,"Illumination",unit.light_note if unit.light_note else "In sunlight",WARN if unit.light_note else OKAY)
+		else:
+			strip(p+Vector2(0,234),w,"Stored","%.2f / %.2f kWh"%[unit.energy,Grid.charge_limit(unit)])
+			bar(p+Vector2(0,269),w,Line.fill(unit))
+		graph(Rect2(p+Vector2(0,308),Vector2(w,h-325)),bus)
+	elif unit.kind=="fission":
+		strip(p+Vector2(0,240),w,"Current limit","%.1f kW"%unit.limit)
+		strip(p+Vector2(0,283),w,"Heat rejection","%.1f kW"%unit.cooling)
+		bar(p+Vector2(0,320),w,unit.heat,ERROR if unit.heat>.67 else OKAY)
+		paragraph(p+Vector2(0,374),"The governor reduces power when heat rises beyond 67%. Lower demand or fit a cryocooler and another radiator.",22,w,SUB)
+	elif unit.kind=="cell":
+		for i in 3:
+			var k: String=["hydrogen","oxygen","water"][i]
+			strip(p+Vector2(0,244+i*43),w,Catalog.noun(k),str(unit.stock.get(k,0)),Catalog.CARGO[k].tone)
+		strip(p+Vector2(0,411),w,"Remaining in reaction","%.1f kJ"%unit.work_kj)
+		paragraph(p+Vector2(0,475),info.note,22,w,SUB)
+	elif not Line.recipe(unit).is_empty():
+		_process_readout(r)
+	else:
+		if info.has("capacity"):
+			strip(p+Vector2(0,239),w,"Storage","%d / %d"%[Line.count(unit.stock),info.capacity])
+			bar(p+Vector2(0,270),w,Line.fill(unit))
+		paragraph(p+Vector2(0,315),info.note,22,w,SUB)
+
+
+func _process_readout(r: Rect2) -> void:
+	var rule:=Line.recipe(unit)
+	var p:=r.position
+	var w:=r.size.x
+	var seconds: float=rule.time/unit.multiplier
+	strip(p+Vector2(0,228),w,"Cycle","%.1f s    ·    %.1f / min"%[seconds,60./seconds])
+	bar(p+Vector2(0,265),w,unit.phase,OKAY if unit.running else WARN)
+	var y:=306.
+	if not rule.input.is_empty():
+		copy(p+Vector2(0,y),"FEED    /    PER BATCH",18,SUB,SMALL)
+		y+=35.
+		for item: String in rule.input:
+			var n: int=unit.stock.get(item,0)+unit.batch.get(item,0)
+			strip(p+Vector2(0,y),w,Catalog.noun(item),"%d  /  %d"%[n,rule.input[item]],OKAY if n>=rule.input[item] else WARN,21)
+			y+=33.
+	else:
+		strip(p+Vector2(0,y),w,"Seam",Catalog.SEAMS.get(unit.mineral,""))
+		y+=40.
+	y+=15.
+	copy(p+Vector2(0,y),"OUTPUT    /    STORED",18,SUB,SMALL)
+	for item: String in rule.output:
+		y+=35.
+		strip(p+Vector2(0,y),w,Catalog.freight(item,rule.output[item]),"%d  /  %d"%[unit.stock.get(item,0),info.capacity],Catalog.CARGO[item].tone,21)

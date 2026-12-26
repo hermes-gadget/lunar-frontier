@@ -101,7 +101,7 @@ func toggle_seat() -> void:
 			recover()
 			return
 		if not unlocked:
-			alert.emit("Transport lock engaged. Press 3 structural cassettes for the launch apron.")
+			alert.emit("Deliver three newly pressed frames at Hearth to release Kestrel.")
 			return
 		driving = true
 		actor.seat(true)

@@ -65,3 +65,7 @@ The first-person inspection enters from the H01 ramp. It verifies both collars, 
 The [metals masters and verifier](../art/metals/README.md) cover F01, A02, J01 and six payloads with paired near and distant variants. GLB manifests sit alongside each export. The furnace weighs in with a moving charge bell and a ring rotor. A02 has independent feed, tool and optical stages. J01 shares angular position with its load and preserves that position through an interruption.
 
 Build book photographs in `assets/plates` come from a separate transparent Godot camera aimed at the actual rigs. See [the plate rig](../tools/plates.gd). The in-world preview copies posed geometry into a temporary tree with a depth-aware projector material. The installed structure uses its original surfaces.
+
+### Interchangeable loads
+
+[Freight masters and checks](../art/cargo/README.md) cover six physical packaging styles with two LODs each. The near variants range from 5,036 to 7,680 triangles. The distant variants range from 288 to 548. Product codes and coloured strips on both sides distinguish items in the same handling class. Kestrel displays the heaviest cargo class on its deck. Its mass and inventory readouts include the whole hold.

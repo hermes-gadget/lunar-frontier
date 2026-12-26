@@ -12,6 +12,7 @@ const Plant := preload("res://scripts/structures/plant.gd")
 const Lead := preload("res://scripts/structures/lead.gd")
 const Track := preload("res://scripts/structures/track.gd")
 const Sled := preload("res://scripts/structures/sled.gd")
+const Freight := preload("res://scripts/structures/freight.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
 const PROJECTION := preload("res://shaders/projection.gdshader")
 var yard: Yard
@@ -129,7 +130,7 @@ func _parcel(cache: Dictionary) -> void:
 	parcels[cache.id]=stack
 	var i:=0
 	for item: String in cache.stock:
-		var box: Node3D=(load(Catalog.crate(item)) as PackedScene).instantiate()
+		var box:=Freight.item(item)
 		box.position.x=.89*(i%2)
 		box.position.z=1.17*floori(i/2.)
 		stack.add_child(box)

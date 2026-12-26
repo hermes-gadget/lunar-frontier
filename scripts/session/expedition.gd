@@ -20,6 +20,11 @@ const Fabricator := preload("res://scripts/session/fabricator.gd")
 const Book := preload("res://scripts/ui/construction.gd")
 const ToolViz := preload("res://scripts/ui/site_overlay.gd")
 const Orders := preload("res://scripts/session/orders.gd")
+const Terminal := preload("res://scripts/ui/terminal.gd")
+const Desk := preload("res://scripts/ui/desk.gd")
+const ProcessIndex := preload("res://scripts/ui/processes.gd")
+const Clock := preload("res://scripts/session/shift.gd")
+const Radio := preload("res://scripts/sim/radio.gd")
 
 signal screen_requested(id: String)
 signal pointer_requested(show: bool)
@@ -39,6 +44,11 @@ var orders := Orders.new()
 var fabricator:= Fabricator.new()
 var build_book:= Book.new()
 var overlay:= ToolViz.new()
+var terminal:=Terminal.new()
+var desk:=Desk.new()
+var processes:=ProcessIndex.new()
+var shift:=Clock.new()
+var network:=Radio.new()
 var panel: Control
 var target:=0
 var visor := HUD.new()
@@ -86,6 +96,8 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	orders.announced.connect(report)
 	orders.unlocked.connect(_unlocked)
 	orders.requisition.connect(_requisition)
+	network.setup(yard)
+	shift.setup(self)
 	add_child(camp)
 	camp.setup(yard,level)
 	yard.changed.connect(_yard_changed)
@@ -138,6 +150,9 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	build_book.setup(self)
 	build_book.closed.connect(close_panel)
 	build_book.chosen.connect(equip)
+	for page in [terminal,desk,processes]:
+		layer.add_child(page)
+		page.setup(self)
 	ready_to_play = true
 	_feedback(0.)
 
@@ -147,6 +162,7 @@ func report(title: String, note: String) -> void:
 
 
 func show_panel(which: Control) -> void:
+	shift.stop()
 	if panel!=null: panel.hide()
 	panel=which
 	visor.visible=false
@@ -160,6 +176,7 @@ func show_panel(which: Control) -> void:
 
 
 func close_panel() -> void:
+	shift.stop()
 	if panel: panel.hide()
 	panel=null
 	free_look=true
@@ -185,6 +202,9 @@ func equip(kind: String, from := 0) -> void:
 
 func open_screen(key: String) -> bool:
 	match key:
+		"log":
+			desk.open()
+			return true
 		"build":
 			if not arrival.deployed(): return false
 			if pilot.driving:
@@ -197,14 +217,22 @@ func open_screen(key: String) -> bool:
 
 
 func inspect(id: int) -> void:
-	if yard.units.has(id):
-		var u: Dictionary=yard.units[id]
-		report(Catalog.noun(u.kind),Line.STATUS.get(u.duty,u.duty)+"    /    %+.2f kW"%u.flow)
+	if yard.units.has(id) or yard.caches.has(id):
+		terminal.open(id)
+
+
+func open_recipe(id:=0, key:="", full_order:=false) -> void:
+	processes.open(id,key,full_order)
+
+
+func can_reach(id:int) -> bool:
+	return camp.cabin==id or network.contact(id,actor.position)
 
 
 func _yard_changed(reason: String, _id: int) -> void:
 	if reason in ["transfer","restore"] and pilot.rover.is_inside_tree():
 		pilot.rover.set_load(Line.mass(yard.truck))
+		pilot.rover.art.show_load(yard.truck)
 	if reason=="install" and yard.units.size()==1: milestone.emit("first_install")
 
 
@@ -307,12 +335,13 @@ func _physics_process(dt: float) -> void:
 	_jump = false
 	pilot.tick(dt,inputs,free_look)
 	arrival.advance(dt,actor.position)
+	var passed:=shift.scale(dt)
 	if arrival.deployed():
-		yard.tick(dt)
-		orders.monitor(dt,actor.position,pilot.driving,true)
-		camp.update(dt,camera.position,actor.position)
+		yard.tick(passed)
+		orders.monitor(passed,actor.position,pilot.driving,true)
+		camp.update(passed,camera.position,actor.position)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
-	_life_support(dt)
+	_life_support(passed)
 	_view(dt)
 	fabricator.step(dt)
 	if free_look and not fabricator.operating() and not pilot.driving and (not yard.units.is_empty() or not yard.caches.is_empty()):

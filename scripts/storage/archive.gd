@@ -38,6 +38,28 @@ static func _stock(items: Variant) -> bool:
 	return true
 
 
+static func _orders(data:Variant, phase:int, sandbox:bool) -> bool:
+	if not data is Dictionary or not _stock(data.get("delivered")): return false
+	if not data.get("history") is Array or data.history.size()>5: return false
+	if not data.get("visited") is Dictionary: return false
+	for label in data.visited:
+		if not label is String or not data.visited[label] is float or not is_finite(data.visited[label]): return false
+	for k in ["routes","consignments","crew"]:
+		if not data.get(k) is int or data[k]<0: return false
+	if data.crew>3: return false
+	for k in ["backup","steady"]:
+		if not data.get(k) is float or not is_finite(data[k]) or data[k]<0.: return false
+	for k in ["post","underway"]:
+		if not data.get(k) is bool: return false
+	if not data.get("focused") is String or (data.focused!="" and not Book.RULES.has(data.focused)): return false
+	if not sandbox and data.history.size()<phase-1: return false
+	for i in data.history.size():
+		var receipt=data.history[i]
+		if not receipt is Dictionary or receipt.get("phase")!=i+1: return false
+		if not receipt.get("time") is float or not is_finite(receipt.time) or not _stock(receipt.get("goods")): return false
+	return true
+
+
 static func _yard(data: Variant) -> bool:
 	if not data is Dictionary: return false
 	for k in ["units","lines","leads","pack","truck","caches","printed","shipped","known"]:
@@ -116,6 +138,7 @@ static func _valid(state: Dictionary) -> bool:
 	if not state.sandbox is bool or not state.unlimited is bool: return false
 	if not state.seconds is float or state.seconds<0. or not is_finite(state.seconds): return false
 	if state.has("yard") and (not _yard(state.yard) or state.yard.frames!=state.frames): return false
+	if state.has("orders") and (not state.has("yard") or not _orders(state.orders,state.yard.phase,state.sandbox)): return false
 	return true
 
 

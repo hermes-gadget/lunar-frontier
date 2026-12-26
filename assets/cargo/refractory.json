@@ -1,0 +1,94 @@
+{
+  "model": "refractory",
+  "glb": "assets/cargo/refractory.glb",
+  "source": "art/cargo/refractory.blend",
+  "generator": "art/cargo/pack.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original pallet hardware and cargo silhouettes with seeded workshop surface maps.",
+  "cargo": "Rolled refractory cloth",
+  "interface": "T01",
+  "mount": [
+    0,
+    1.35,
+    0
+  ],
+  "godot_envelope": [
+    0.742,
+    1.025,
+    1.066
+  ],
+  "godot_aabb": [
+    [
+      -0.3675,
+      0.0,
+      -0.532
+    ],
+    [
+      0.3675,
+      0.939,
+      0.532
+    ]
+  ],
+  "godot_markers": [
+    "Base",
+    "Pickup",
+    "CargoLabelLeft",
+    "CargoLabelRight"
+  ],
+  "mesh": {
+    "bytes": 3317712,
+    "triangles": 5952,
+    "vertices": 6511,
+    "nodes": {
+      "CargoBody": [
+        0,
+        0,
+        0
+      ],
+      "ColorBand": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ],
+      "Pickup": [
+        0,
+        1.025,
+        0
+      ],
+      "CargoLabelLeft": [
+        -0.369,
+        0.38,
+        0
+      ],
+      "CargoLabelRight": [
+        0.369,
+        0.38,
+        0
+      ]
+    },
+    "surfaces": 4,
+    "materials": 4,
+    "normal_mapped_materials": 3,
+    "embedded_1024_png": [
+      "LFI_Machine_N",
+      "LFI_Machine_ORM",
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM"
+    ]
+  },
+  "label": {
+    "width": 0.48,
+    "height": 0.114,
+    "front": "CargoLabelRight faces +X and CargoLabelLeft faces -X.",
+    "visible": true
+  },
+  "default_srgb": "#B64241",
+  "tint_node": "ColorBand",
+  "lod": "Swap to refractory_far.glb at distance."
+}
