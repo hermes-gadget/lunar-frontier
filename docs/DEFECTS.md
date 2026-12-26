@@ -353,6 +353,11 @@
 
 * The cargo view used the same warning color for a transfer receipt and a payload error. A second confirmation could move the item that replaced the emptied stack under the highlight. The [repeated gamepad test](QA.md#moving-the-last-item-in-a-stack) now preserves the receipt and leaves the next stack untouched. Successful transfers name the destination. The next item shows its mass and the actual free space.
 
+### Changing view after installing a relay
+
+* **Fixed.** A player could reduce the suit display and board Kestrel without a way to recover the gauges from inside the cab. The reduced view now identifies the restore button and the nearby survey mast shortcut. Requested scanner returns, transient messages and the driving instruments [stay visible](QA.md#the-visor-the-receiver-and-the-driver). The tool and rover camera controls keep their existing bindings.
+* The crane instruction now explains that the winch uses the suit link. Turning away from the load within the control area is allowed.
+
 ### The last drive
 
 * **Fixed.** Even with the complete kit in the truck, a launch apron could report a shopping list when its receiving stand was just over 12 m away. Placement now [marks the receiving stand](QA.md#finding-the-still-loaded-apron-kit), measures it from Kestrel and explains when to rotate the platform or park closer. A missing part still appears as a shortage.

@@ -411,6 +411,7 @@ func _seated(inside: bool) -> void:
 	inputs.clear()
 	lamp.visible = false
 	if inside:
+		visor.dismiss_notice(&"visor_mode")
 		pilot.reset_gaze()
 		pilot.tick(0.,inputs,false)
 	else:services.dismounted()
@@ -485,7 +486,7 @@ func input(event: InputEvent) -> void:
 			pilot.toggle_camera()
 			audio.one("select","Interface")
 		else:
-			visor.compact = not visor.compact
+			visor.toggle_suit_view()
 	elif inputs.pressed(event,"map"): screen_requested.emit("map")
 	elif inputs.pressed(event,"inventory") or (event is InputEventJoypadButton and inputs.pressed(event,"right") and not fabricator.operating()):
 		screen_requested.emit("inventory")

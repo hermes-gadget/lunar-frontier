@@ -2,7 +2,7 @@
 
 ## First Light
 
-Step out of Shearwater and walk clear of the ramp. Face the crane on your right and lower the supply cases. Unpack both by hand. They hold eighteen structural frames, enough to start the following line.
+Step out of Shearwater and walk clear of the ramp. Move toward the crane on your right. When the suit link offers **Lower field supplies**, start the winch. Unpack both by hand. They hold eighteen structural frames, enough to start the following line.
 
 | Installation | Frames | Placement |
 |---|---:|---|
@@ -70,6 +70,8 @@ Press **I** or **D-pad right** outside construction. The pack holds 135 kg. The 
 Select a stack with a click or the directional controls. Use the quantity buttons, minus and equals, or stick clicks to split it. The transfer button shows exactly how many fit and the caption explains any limit. An empty standalone machine appears as a destination if you have suitable feedstock. F or Y switches between one and all. Enter or A moves that amount. Dragging a stack across uses the amount selected. Double-click or Shift-click moves as much as fits. Use X for the item's recipes. T or View sorts by weight or name. The transfer updates the physical stock immediately. Use the field desk for settlement totals and any relay operations.
 
 ## Survey tools
+
+On foot with no tool equipped, **V** or **D-pad down** hides the standing readouts. Press it again to bring them back. Temporary messages, scan results and driving instruments remain available. Dismounting returns to the display you chose on foot.
 
 Stand within 36 m of a powered relay and choose **Survey mast** from the tool wheel. While placing an installation, V or D-pad down also opens the elevated view. On foot with no construction tool, that same input toggles the visor.
 

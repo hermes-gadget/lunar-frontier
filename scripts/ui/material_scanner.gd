@@ -215,6 +215,7 @@ func sound_out(pin:bool,play:=true) -> void:
 	# A tap is also the local utility scanner. Only a deliberate material
 	# choice should offer a new map layer over the player's current work.
 	game.visor.dismiss_notice(&"mineral")
+	game.visor.dismiss_notice(&"visor_mode")
 	compare=play and not pin
 	if resource_id=="":resource_id=KEYS[0]
 	_locate()

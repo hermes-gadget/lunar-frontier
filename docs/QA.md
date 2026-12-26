@@ -746,6 +746,18 @@ A player parked at the launch site with a full 289 kg kit in Kestrel. Placement 
 
 The Low input replay turned the apron both ways, checked the unchanged cargo before payment, [built it with a controller](../captures/expedition/apron_guide/540p-006_build_apron.jpg), delivered six items and [tracked South Rim](../captures/expedition/apron_guide/low-013_track_gallery.jpg) from the order panel. Opening the chart showed the [same site selected](../captures/expedition/apron_guide/low-014_shelf_pin.jpg). All 45 checks passed on Low and with drawing disabled. The 49-check range test distinguishes 12.005 m, 11.99 m and an actually missing component. An independent review of the first render found two uses of D-pad down side by side. Both reach directions now show the trigger. The 61 input checks and the 45-check apron replay passed again with the new labels, which fit at 960 × 540.
 
+### The visor, the receiver and the driver
+
+An independent player pressed Change view after installing a relay. Outside construction that action reduced the suit display. Four follow-up checks failed on the old interface. There was no reminder of the way back on keyboard or controller. It also hid a requested mineral bearing and the driving instruments. Once seated, Change view could only change the camera.
+
+Repeated the opening through the first order, walked around the rover, reduced the visor, scanned for ice, waited for the echoes to expire, boarded, switched to chase view and got out. All 194 checks passed on Low at 1280 × 720 and again with drawing disabled. The first revision left the tip alongside the mineral signal. The final one retires it as soon as the scan starts.
+
+| On foot | Material return | Controller |
+|---|---|---|
+| [V and Q](../captures/expedition/suit_display/low-061_reduced.jpg) | [903 m to Cold Cut](../captures/expedition/suit_display/low-062_ping.jpg) | [D-pad down and LB](../captures/expedition/suit_display/low-063_reduced_pad.jpg) |
+
+Battery, gear and speed remain visible in the [cockpit](../captures/expedition/suit_display/low-064_aboard.jpg) and [chase camera](../captures/expedition/suit_display/low-065_drive_reduced.jpg). Getting out restores the suit preference. The input suite also repeated prospecting, reader access, device changes, menus, freight and construction. These use generated control events. Physical gamepad testing remains open.
+
 ### Freeing a rover with no traction
 
 The independent driver reached 0.0 m/s near Departure Terrace and could neither drive away nor dismount. Using the jacks through Shift clock worked. In a controlled replay a narrow support between the tracks held the chassis with zero wheels touching. Both keyboard and controller then offered a dismount, followed by a request to brake.

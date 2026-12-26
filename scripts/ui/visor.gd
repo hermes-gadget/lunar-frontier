@@ -45,6 +45,22 @@ func setup(world: Node3D, input: InputDeck) -> void:
 	add_child(aft)
 
 
+func toggle_suit_view() -> void:
+	compact=not compact
+	dismiss_notice(&"visor_mode")
+	if not compact:return
+	var note:=controls.hint("camera")+" restores the visor."
+	if field.yard.closest("mast",field.actor.position,36.)!=0:
+		note+=" For Survey mast, open the tool wheel with "+controls.hint("wheel")+"."
+	notify("Reduced suit display",note,4.,&"visor_mode")
+
+
+func readouts_visible() -> bool:
+	# While seated the same button changes the camera. The driver should
+	# never have to get out to recover the battery gauge or terrain hints.
+	return not compact or field.pilot.driving or field.scanner.delay>0. or field.scanner.echo>0.
+
+
 func dismiss_notice(topic:StringName) -> void:
 	for index in range(messages.size()-1,-1,-1):
 		if messages[index].get("topic",&"")==topic:messages.remove_at(index)
@@ -85,7 +101,7 @@ func _draw() -> void:
 	if field.scope_view>.66:
 		aft.hide()
 		_scope()
-	elif not compact:
+	elif readouts_visible():
 		if guidance_enabled or (order_enabled and not field.arrival.deployed()):
 			_draw_mission()
 		elif order_enabled or field.scanner.delay>0. or field.scanner.echo>0.:
@@ -96,9 +112,10 @@ func _draw() -> void:
 			_navigation()
 			_draw_markers()
 		_readouts()
-		_draw_messages()
 	else:aft.hide()
-	if field.scope_view<=.66:_center()
+	if field.scope_view<=.66:
+		_draw_messages()
+		_center()
 	if captions and not subtitle.is_empty():
 		var size_px := roundi(25*caption_scale)
 		var leading := ceilf(1.34*size_px)

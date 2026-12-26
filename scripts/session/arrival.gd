@@ -152,7 +152,7 @@ func guidance() -> Dictionary:
 		return {"title":"Step onto the Moon","note":"Descend the forward ramp to Landing Bench.","at":TOE}
 	if hoist<0.:
 		if at_winch:
-			return {"title":"Unload Shearwater","note":"Face the crane and start the winch from your suit.","at":WINCH}
+			return {"title":"Unload Shearwater","note":"Use the suit link to lower the supply crates.","at":WINCH}
 		return {"title":"Find the crane","note":"Turn right. Reach the clear ground beside the landing leg.","at":HOIST_LOOKOUT}
 	if blocked:
 		return {"title":"Clear the winch","note":"Step out from under the pallet. The crane will resume.","at":Vector3(7,0,-4)}
