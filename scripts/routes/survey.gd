@@ -97,6 +97,25 @@ func trace(from: Vector3, to: Vector3, obstacles: Array = []) -> PackedVector3Ar
 	return _ground(raw)
 
 
+func original_track(points:PackedVector3Array, prior:Dictionary) -> PackedVector2Array:
+	if prior.has("evidence"):return prior.evidence
+	if points.size()<2:return PackedVector2Array()
+	return Tracks.simplify(_tracks.between(_xz(points[0]),_xz(points[-1])),.65)
+
+
+func inspect(window:Rect2, obstacles:Array) -> Array[Clearance.Box]:
+	_clearance.buildings(obstacles)
+	return _clearance.inspect(window)
+
+
+func marked_rock(point:Vector3) -> Clearance.Box:
+	var at:=_xz(point)
+	for box in _clearance.inspect(Rect2(at-Vector2.ONE*.1,Vector2.ONE*.2)):
+		if box.rock and box.center.distance_to(at)<.05:
+			return box
+	return null
+
+
 func validate(points: PackedVector3Array, obstacles: Array, prior := {}) -> Dictionary:
 	return _plan(_flat(points), obstacles, prior.get("evidence", PackedVector2Array()), false)
 
@@ -129,6 +148,13 @@ func sample(route: Dictionary, time_s: float, reverse := false) -> Dictionary:
 	return Profile.sample(route, time_s, reverse, _field)
 
 
+func _unrated(problem:Dictionary,line:PackedVector2Array) -> Dictionary:
+	# The inspector can show how the failed approach swings around a
+	# building. Keep points empty so no truck can claim the failed path.
+	if line.size()>1:problem.preview=Tracks.simplify(line,.12)
+	return problem
+
+
 func _plan(line: PackedVector2Array, obstacles: Array, proof: PackedVector2Array,
 		fix_buildings: bool) -> Dictionary:
 	last_issue = {}
@@ -157,22 +183,22 @@ func _plan(line: PackedVector2Array, obstacles: Array, proof: PackedVector2Array
 	if line[0].distance_to(proof[0]) > Tracks.CAPTURE or line[-1].distance_to(proof[-1]) > Tracks.CAPTURE:
 		return _fail("history", "Move this stop closer to the driven track.",
 			line[0] if line[0].distance_to(proof[0]) > Tracks.CAPTURE else line[-1])
-	var issue := _outside(line, proof)
+	var issue := _outside(line, proof, "Pins")
 	if not issue.is_empty():
 		return issue
 	_clearance.buildings(obstacles)
 	var road := Alignment.new()
 	if not road.build(line.duplicate(), _clearance, fix_buildings):
-		return _fail(road.issue.code, road.issue.message, road.issue.at, road.issue.id)
+		return _unrated(_fail(road.issue.code,road.issue.message,road.issue.at,road.issue.id),road.path)
 	var sampled := Tracks.simplify(road.path, 0.5)
 	issue = _outside(sampled, proof)
 	if issue.is_empty():
-		issue = _outside(proof, sampled)
+		issue = _outside(proof, sampled, "Drive")
 	if not issue.is_empty():
-		return issue
+		return _unrated(issue,road.path)
 	var result := Profile.build(road.path, _field)
 	if not result.ok:
-		return _fail(result.code, result.message, result.at)
+		return _unrated(_fail(result.code,result.message,result.at),road.path)
 	for part: Dictionary in obstacles:
 		if not part.has("passage"):
 			continue
@@ -180,14 +206,14 @@ func _plan(line: PackedVector2Array, obstacles: Array, proof: PackedVector2Array
 			if Crossing.blocked(result, i, part.passage):
 				var stop := i == 0 or i + 1 == road.path.size()
 				var note := "Keep loading stops out of the crossing." if stop else "Line up squarely with the crossing."
-				return _fail("building", note, road.path[i], part.id)
+				return _unrated(_fail("building",note,road.path[i],part.id),road.path)
 	result.merge({"code": "", "message": "", "at": result.points[0], "id": 0,
 		"waypoints": _ground(line), "evidence": proof, "corrections": road.corrections,
 		"corrected": fix_buildings})
 	return result
 
 
-func _outside(line: PackedVector2Array, proof: PackedVector2Array) -> Dictionary:
+func _outside(line: PackedVector2Array, proof: PackedVector2Array, origin := "Tern") -> Dictionary:
 	# Advance along both lines in order. This catches a waypoint dragged
 	# across a loop, and shortcuts over an unsurveyed ridge between two pins.
 	var cursor := 0
@@ -198,14 +224,21 @@ func _outside(line: PackedVector2Array, proof: PackedVector2Array) -> Dictionary
 			var end_gap := minf(p.distance_to(line[0]), p.distance_to(line[-1]))
 			var radius := maxf(Alignment.EDIT_RADIUS, Tracks.CAPTURE + 1.0 - 0.48 * end_gap)
 			var best := INF
+			var nearest := p
 			for k in range(maxi(0, cursor - 2), mini(proof.size() - 1, cursor + 9)):
 				var q := Geometry2D.get_closest_point_to_segment(p, proof[k], proof[k + 1])
 				var distance := q.distance_squared_to(p)
 				if distance < best:
 					cursor = k
 					best = distance
+					nearest = q
 			if best > radius * radius:
-				return _fail("corridor", "Move the line back onto the survey or drive this section.", p)
+				var what := "Drive misses road" if origin=="Drive" else origin+" off track"
+				var delta := sqrt(best)
+				var note := "%s by %.1f m. Limit here %.1f m." % [what,delta,radius]
+				var error := _fail("corridor",note,p)
+				error.merge({"nearest":nearest,"offset":delta,"allowance":radius})
+				return error
 	return {}
 
 

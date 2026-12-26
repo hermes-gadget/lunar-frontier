@@ -17,6 +17,8 @@ const SITES:={
 	"Far Spur":["Titanium prospect","The long haul. Reduce ilmenite to titanium here or send ore back to your main furnace.","ilmenite",3],
 	"Departure Terrace":["Mars staging","A level terrace for the tanker apron. Leave an open approach for freight and keep high structures back.","",5]
 }
+const ROCK:="Road boulder"
+var road_rock:History.Clearance.Box
 const WAYPOINT:="Field pin"
 const ROVER:="Kestrel S6"
 var game:Node
@@ -60,6 +62,11 @@ func tick(dt:=1./60.) -> void:
 			if delta<2.: kilometres+=delta*.001
 		_last_drive=p
 	else: _last_drive=Vector3.INF
+	if waypoint==ROCK:
+		if not road_rock and feet.distance_to(point)<55.:
+			road_rock=history.marked_rock(point)
+			if not road_rock:clear()
+		if road_rock and game.valley.geology.cuts.has(road_rock.key):clear()
 	if waypoint in RangeSite.SHELF_NAMES:
 		if not game.yard.closest("launch",feet) or game.yard.closest("gallery",feet):clear()
 	if waypoint==ROVER: point=game.pilot.rover.position
@@ -93,6 +100,7 @@ func open_label(label:String) -> bool:
 
 
 func set_marker(label:String, pos:Vector3, id:=0) -> void:
+	road_rock=null
 	waypoint=label
 	point=pos
 	unit_id=id
@@ -105,6 +113,7 @@ func set_marker(label:String, pos:Vector3, id:=0) -> void:
 
 func clear() -> void:
 	waypoint=""
+	road_rock=null
 	unit_id=0
 	_end_guidance()
 
@@ -120,6 +129,7 @@ func snapshot() -> Dictionary:
 
 func restore(data:Dictionary) -> void:
 	surveyed=data.get("seen",{"Landing Bench":0.}).duplicate()
+	road_rock=null
 	waypoint=data.get("pin","")
 	point=data.get("at",Vector3.ZERO)
 	unit_id=data.get("site",0)

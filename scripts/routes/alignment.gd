@@ -207,8 +207,8 @@ func _sweep(fix_buildings: bool) -> bool:
 		if box.rock:
 			return _reject("rock", "Shift the stop clear of this rock." if parking else
 				"Move the line around this boulder.", box.center)
-		return _reject("building", "Free the loading apron." if parking else
-			"Move the line clear of structure %d." % box.id, at, box.id)
+		var reason:=" blocks the loading apron." if parking else " crosses this route."
+		return _reject("building", box.label+reason, at, box.id)
 	# Offsets can widen individual intervals. Sweep the final line again if so.
 	if corrections > 0:
 		path = _resample(path)
@@ -216,7 +216,7 @@ func _sweep(fix_buildings: bool) -> bool:
 			var obstacle := _clearance.hit(path[j], direction(path, j), j == 0 or j + 1 == path.size())
 			if obstacle != null:
 				return _reject("rock" if obstacle.rock else "building",
-					"Give this section more clearance.", path[j], obstacle.id)
+					obstacle.label+" needs more clearance.", obstacle.center if obstacle.rock else path[j], obstacle.id)
 	return true
 
 

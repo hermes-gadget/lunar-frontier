@@ -10,6 +10,12 @@ The [route solver](../scripts/routes/survey.gd) can place the two depots after t
 * Construct tangent arcs using the wheelbase and steering limit. Check the swept body, corner swing and jack clearances against projected hulls of the original rocks. The road may move slightly within its surveyed corridor to miss a rock. A player structure blocks the road until moved or a correction is requested. Check the result against both directions of the survey, including points between pins.
 * Sample eight contact positions at intervals below one metre. Fit a support plane. Reject excessive grade, bank, steep loading pads and unsupported routes. At crests, corners and stops limit speed for available traction under 1.62 m/s². The same profile provides wheel travel, steering and pose for visual playback. The autonomous timetable is a kinematic model. The Kestrel itself is a physically simulated body.
 
+## Seeing the turn before you sign
+
+The amber approach warning during placement is advisory. The two sides test the parked jack width (2.90 m per side) and the first 10.65 m of the straight truck path at intervals under 0.84 m. The swept front brings the indicated reach to 15.02 m. Rotating the blueprint changes the stop itself. Buildings, in-ground rocks and other conveyors all enter the clearance check. The projection does not reserve land or commit a vehicle.
+
+The editor plots the two sides of an error. The cross is the first rejected position. A short dashed yellow line joins a corridor failure to the closest corresponding point on the other trace. The minimum allowance is 12 m, tapering up towards the stops. A failed or stale preview cannot be dispatched. Local scales show 52 or 126 m vertically. The slope wash is a four-metre terrain sample. The final eight-wheel test is directional and also checks both approaches.
+
 ## A two-way schedule
 
 The home stop is the through lane of A04. Its centre runs 1.2 m left of the origin in local coordinates. At Harbor the loading face runs across the building, parallel to the rail. Look down the lane when choosing a site. If parking at the mine involved a tight turn, the surveyor can refit the approach inside the final 58 m. Every candidate still has to pass the original evidence and wheel clearance tests. The cyan grade trace uses the actual surveyed heights.

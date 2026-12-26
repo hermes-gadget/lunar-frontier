@@ -167,7 +167,76 @@ func _dock_range(dock:Dictionary) -> void:
 		_segment(a,b,tint,2.6)
 
 
+func _ground(point:Vector2) -> Vector3:
+	return yard.field.ground(point)+Vector3.UP*.18
+
+
+func _truck_lane(approach:Dictionary) -> void:
+	if approach.is_empty():return
+	var at:Vector2=approach.at
+	var body:float=approach.body
+	var reach:float=approach.reach
+	for arm:Dictionary in approach.sides:
+		var axis:Vector2=arm.axis
+		var side:=Vector2(-axis.y,axis.x)
+		var clear:bool=arm.label.is_empty()
+		var ink:Color=field.visor.color_ok if clear else WARN
+		# On a steep mast view the near chevron can sit underneath
+		# the construction bar. Keep the measured rails in world
+		# space and walk just the direction cue towards the berth.
+		var cue:=reach-2.1
+		while tool.aerial and cue>6.45:
+			var point:=_ground(at+axis*(cue+1.5))
+			if not camera.is_position_behind(point) and _project(point).y<span.y-284.:break
+			cue-=.65
+		for sign_x:float in [-1.,1.]:
+			var edge:Vector2=at+side*sign_x*approach.jack
+			_segment(_ground(edge),_ground(edge+axis*body),Color(ink,.77),2.3)
+			_segment(_ground(edge+axis*body),_ground(at+axis*body),Color(ink,.77))
+			var margin:Vector2=at+side*sign_x*approach.width
+			for i in 5:
+				var a:=lerpf(body+.4,reach,i*.2)
+				var b:=lerpf(body+.4,reach,i*.2+.12)
+				_segment(_ground(margin+axis*a),_ground(margin+axis*b),Color(ink,.8))
+			if clear:
+				var nose:=at+axis*cue
+				_segment(_ground(nose+axis*1.36+side*sign_x*1.14),_ground(nose),ink,3.)
+			else:
+				var mid:=at+axis*clampf(arm.distance+approach.body,body+1.7,reach-1.5)
+				var crossline:=axis+side*sign_x
+				_segment(_ground(mid-crossline),_ground(mid+crossline),ink,3.)
+		if not approach.park:continue
+		var end:=_ground(at+axis*(cue+2.6))+Vector3.UP*.42
+		var title:String="Tern" if clear else arm.label
+		if title.length()>26:title=title.get_slice(" from ",0)
+		_label(end,title,ink)
+	if not approach.park:
+		var blocker:String=approach.sides[0].label
+		_label(_ground(at)+Vector3.UP*1.43,"Jacks   /   "+blocker.get_slice(" from ",0),WARN)
+
+
+func _rock_guide() -> void:
+	# Reclaim replaces the normal visor. Keep the marked obstruction
+	# registered to its own hull even when most of it lies below the soil.
+	var rock=field.chart.road_rock
+	if not rock or rock.key==tool.boulder.get("id",Vector3i.MAX):return
+	if camera.position.distance_squared_to(field.chart.point)>38.*38.:return
+	var footprint:=PackedVector3Array()
+	for side:Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+		var p:Vector2=rock.center+rock.right*side.x*(rock.half.x+.1)+rock.back*side.y*(rock.half.y+.1)
+		footprint.append(field.field.ground(p)+Vector3.UP*.047)
+	for i in 4:
+		_segment(footprint[i],footprint[(i+1)%4],WARN,2.2)
+		_segment(footprint[i],footprint[i]+Vector3.UP*.19,WARN,2.)
+	var top:Vector3=rock.summit
+	top.y=maxf(top.y,field.chart.point.y+.04)
+	var stem:=top+Vector3.UP*.68
+	_segment(top,stem,WARN,2.)
+	field_marker(stem,"Road boulder",WARN)
+
+
 func _overlay(dock:Dictionary) -> void:
+	if tool.mode=="reclaim":_rock_guide()
 	if not tool.boulder.is_empty():
 		var p:=_project(tool.boulder.contact)
 		var r:=41.-7.*clampf(tool.hold/tool.hold_duration,0.,1.)
@@ -199,13 +268,14 @@ func _overlay(dock:Dictionary) -> void:
 		for future in tool.next_hints:
 			_outline(future,Color(OKAY if future.ok else WARN,.76),true)
 			_label(future.center+Vector3.UP*1.37,Catalog.noun(future.kind),OKAY if future.ok else WARN)
-		_ports(tool.plan)
 		if not tool.next_rail.is_empty() and tool.next_rail.has("points"):
 			_arrows(tool.next_rail.points,Color(OKAY,.64) if tool.next_rail.ok else Color(WARN,.86))
 		if tool.nearest:
 			var p: Vector3=yard.units[tool.nearest].position
 			_segment(p+Vector3.UP*1.48,tool.plan.position+Vector3.UP*1.48,OKAY)
 			_label(p+Vector3.UP*2.05,"Link  "+tool.tag(tool.nearest),OKAY)
+		_ports(tool.plan)
+		_truck_lane(tool.approach)
 		# The atlas lists all remote sources. At the work site, put a single
 		# bearing on the nearest valid seam or collar. Several sites behind
 		# the camera would otherwise collapse onto the same edge chevron.
@@ -356,6 +426,8 @@ func _draw() -> void:
 	var tint: Color=field.visor.color_ok if tool.valid else WARN
 	var r:=Rect2(margin-14.,margin-10.,442.,119. if tool.ghost else 92.)
 	if not dock.is_empty():r.size.y+=34.
+	var preview:=tool.ghost!=null and not tool.approach.is_empty()
+	if preview:r.size.y+=34.
 	draw_rect(r,DARK)
 	line(r.position,r.position+Vector2(0,r.size.y),COPPER,4.)
 	copy(p+Vector2(8,3),info.code+"    /    SITE TOOLS",18,COPPER,SMALL)
@@ -369,6 +441,12 @@ func _draw() -> void:
 			var method:="Direct" if dock.direct else "Carry"
 			var message:="%s   /   %s %02d    %.1f / 12 m"%[method,dock.code,dock.id,dock.metres]
 			copy(p+Vector2(8,111),message,19,field.visor.color_ok if dock.direct else WARN,SMALL)
+		if preview:
+			var open:int=tool.approach.open
+			var label:String=["Both ends obstructed","One open approach","Two open approaches"][open]
+			if not tool.approach.park:label="Jack position blocked"
+			var line_y:=111 if dock.is_empty() else 145
+			copy(p+Vector2(8,line_y),"Tern   /   "+label,18,field.visor.color_ok if open else WARN,SMALL)
 	var h:=(173. if tool.detail!="" else 139.)+extra
 	var box:=Rect2(center.x-w*.5,span.y-h-margin*.63,w,h)
 	draw_rect(box,DARK)

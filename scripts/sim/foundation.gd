@@ -52,13 +52,13 @@ static func inside(point: Vector3, unit: Dictionary, margin := 0.) -> bool:
 	return v.x<half.x+margin and v.y<half.y+margin
 
 
-static func track_obstacles(track: Dictionary, id: int) -> Array:
+static func track_obstacles(track: Dictionary, id: int, label := "Sled conveyor") -> Array:
 	var p: PackedVector3Array = track.points
 	var list := []
 	for i in range(1,p.size()-2):
 		var delta := p[i+1]-p[i]
 		list.append({"id":-10000-id,"position":p[i].lerp(p[i+1],.5),
-			"size":Vector2(1.36,delta.length()+.05),"yaw":atan2(delta.x,delta.z),"reason":"Sled track"})
+			"size":Vector2(1.36,delta.length()+.05),"yaw":atan2(delta.x,delta.z),"reason":"Sled track","label":label})
 	return list
 
 
@@ -67,7 +67,11 @@ func obstacles(units: Dictionary, links: Dictionary) -> Array:
 	for u: Dictionary in units.values():
 		list.append(collision_area(u))
 	for r: Dictionary in links.values():
-		list.append_array(track_obstacles(r.path,r.id))
+		var label:="Sled conveyor"
+		if units.has(r.get("a",0)) and units.has(r.get("b",0)):
+			label="Conveyor %02d from %s / %02d to %s / %02d"%[r.id,
+				Catalog.CARDS[units[r.a].kind].code,r.a,Catalog.CARDS[units[r.b].kind].code,r.b]
+		list.append_array(track_obstacles(r.path,r.id,label))
 	return list
 
 

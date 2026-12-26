@@ -33,6 +33,7 @@ var mode := ""
 var selected := 0
 var target := 0
 var plan := {}
+var approach:={}
 var yaw := 0.
 var _turned:=false
 var heading := 0.
@@ -118,6 +119,7 @@ func _release() -> void:
 	reach_offset=0.
 	valid=false
 	plan={}
+	approach={}
 	site_hints.clear()
 	next_hints.clear()
 	next_rail.clear()
@@ -425,6 +427,9 @@ func _site() -> void:
 			angle=lane.yaw
 			snapped="Aligned with "+tag(lane.machine)
 	plan=yard.preview(mode,point,angle,_avoid())
+	approach={}
+	if mode in ["depot","dispatch"] and (yard.phase>=2 or yard.sandbox):
+		approach=yard.fleet.planner.approach(plan)
 	if plan.parent!=0:
 		snapped="Rear collar"
 		if aerial==0 and game.actor.position.distance_to(plan.position)>Yard.MAX_REACH:
@@ -433,6 +438,9 @@ func _site() -> void:
 	valid=plan.ok
 	note=plan.message
 	if valid and snapped!="": note=snapped
+	if valid and not approach.is_empty() and approach.open==0:
+		note="Rotate or move to clear the Tern lane."
+		if mode=="depot":note="Storage available. Clear a side for truck access."
 	ghost.position=plan.position
 	ghost.rotation.y=plan.yaw
 	ghost.show()

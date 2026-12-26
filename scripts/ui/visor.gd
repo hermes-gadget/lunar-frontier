@@ -200,6 +200,8 @@ func _draw_markers() -> void:
 			return
 	if field.chart.waypoint!="":
 		var guide:Vector3=field.chart.point+Vector3.UP*1.7
+		if field.chart.road_rock and guide.distance_to(from)<38.:
+			guide=field.chart.road_rock.summit+Vector3.UP*.18
 		var distance:=guide.distance_to(from)
 		if distance>2.:
 			marker(guide,field.chart.waypoint+"    "+distance_text(distance),OKAY,true)

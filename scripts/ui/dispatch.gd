@@ -3,6 +3,7 @@ extends "res://scripts/ui/instrument.gd"
 ## actual driven track. Buttons and the controller use the same actions.
 const Fleet:=preload("res://scripts/routes/fleet.gd")
 const History:=preload("res://scripts/routes/survey.gd")
+const PinMap:=preload("res://scripts/ui/pin_map.gd")
 const CHOICES:=[1,3,6,9]
 const ROUTE:=0
 const MANIFEST:=1
@@ -22,6 +23,8 @@ var _names:=[]
 var _confirm:=0.
 var _edit:=-1
 var _pins:PackedVector3Array
+var _map:=PinMap.new()
+var _drag_offset:=Vector2.ZERO
 var _undo:={}
 var _step:=1
 var _at_station:=0
@@ -147,7 +150,7 @@ func _route_rows() -> void:
 		entry("retry","Fit road to latest drive","Recalculate",TEXT,"Use your latest completed drive. Allow gentle bends around nearby obstructions.")
 		if not survey.ok and survey.has("at"):
 			entry("problem","Mark obstruction" if survey.code!="history" else "Mark missing stop","Waypoint",WARN,
-				"Place a visor marker where the survey failed. Drive the road again or move the stop.")
+				"Place a marker on the rock. On foot, aim the reclaim tool and hold to split it." if survey.code=="rock" else "Mark the conflict on your visor. Adjust this section or drive a different approach.")
 		if survey.get("waypoints",PackedVector3Array()).size()>2:
 			entry("pins","Adjust waypoints","Edit road",OKAY,"Move intermediate pins inside the driven corridor. The loading stops stay fixed.")
 		entry("change","Choose another stop","Back",TEXT)
@@ -213,6 +216,10 @@ func _pin_rows() -> void:
 	entry("north","North","%.1f m"%-at.z,TEXT)
 	entry("precision","Nudge step","%.1f m"%[.5,2.,5.][_step],TEXT)
 	entry("test","Test revised curve","Apply",OKAY,"Validate every bend, obstacle, loading arm, bank and gradient against the measured route.")
+	entry("scale","Map scale",PinMap.SCALES[_map.scale],OKAY,"Rust shading indicates steep slopes. Use left and right here or the mouse wheel over the map to zoom.")
+	if not survey.ok and survey.has("at") and not _map.changed:
+		entry("problem","Mark conflict and exit","Visor",WARN,
+			"Drop a visor marker here and leave the desk. Unapproved edits will be discarded.")
 	entry("undo","Discard edits","Cancel",TEXT)
 
 
@@ -280,6 +287,8 @@ func _update_task() -> void:
 func _move_pin(step:Vector2) -> void:
 	var p:=History._xz(_pins[_edit])+step
 	_pins[_edit]=yard.field.ground(p.clamp(Vector2.ONE*-2990.,Vector2.ONE*2990.))
+	_map.changed=true
+	_map.follow(History._xz(_pins[_edit]))
 	_prepare_view()
 
 
@@ -288,10 +297,13 @@ func shift(by:int) -> void:
 	if _edit>=0:
 		var distance:float=[.5,2.,5.][_step]
 		match selected:
-			0:_edit=1+posmod(_edit-1+by,_pins.size()-2)
+			0:
+				_edit=1+posmod(_edit-1+by,_pins.size()-2)
+				_map.look(_pins,_edit,survey)
 			1:_move_pin(Vector2.RIGHT*by*distance)
 			2:_move_pin(Vector2.UP*by*distance)
 			3:_step=posmod(_step+by,3)
+			5:_map.next(by,_pins,_edit)
 			_:return
 		effect()
 		return
@@ -323,7 +335,12 @@ func _apply() -> void:
 		clear_page()
 	else:
 		survey=next
-		say(next.message)
+		_map.scale=0
+		_map.fit(survey)
+		_edit=PinMap.nearest(_pins,survey)
+		_map.look(_pins,_edit,survey)
+		message=""
+		effect("select")
 	_prepare_view()
 
 
@@ -382,7 +399,7 @@ func activate(key:String) -> void:
 		"plan":_check(id)
 		"retry":_check(endpoint)
 		"sign":_commit()
-		"index","precision","east","north","rate","minimum":shift(1)
+		"index","precision","east","north","rate","minimum","scale":shift(1)
 		"arm":
 			_arm=not _arm
 			if _arm:
@@ -392,12 +409,13 @@ func activate(key:String) -> void:
 				fleet.history.clear_start()
 				tip("Restored earlier journeys.")
 		"problem":
-			game.chart.set_marker("Survey stop",survey.at)
+			game.chart.set_marker(game.chart.ROCK if survey.code=="rock" else "Survey stop",survey.at)
 			game.close_panel()
 		"pins":
 			_undo=survey
 			_pins=survey.waypoints.duplicate()
-			_edit=1
+			_edit=_map.start(_pins,survey,fleet.history)
+			_dragging=false
 			clear_page()
 			_prepare_view()
 		"test":_apply()
@@ -494,26 +512,37 @@ func _plot(xz:Vector2) -> Vector2:
 
 func intercept(event:InputEvent) -> bool:
 	if _edit<0:return false
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+		if not _drawing.has_point(event.position/units):return false
+		if event.pressed and not _dragging:
+			var by:=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+			if _map.scale+by in range(PinMap.SCALES.size()):_map.next(by,_pins,_edit)
+		return true
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if not event.pressed:
-			if _dragging:_prepare_view()
+			if not _dragging:return false
 			_dragging=false
-			return false
+			_map.follow(History._xz(_pins[_edit]))
+			_prepare_view()
+			return true
 		var p:Vector2=event.position/units
 		if not _drawing.has_point(p):return false
 		var best:=22.
 		for i in range(1,_pins.size()-1):
-			var d:=p.distance_to(_plot(History._xz(_pins[i])))
-			if d<best:
+			var dot:=_plot(History._xz(_pins[i]))
+			var d:=p.distance_to(dot)
+			if d<best and _drawing.has_point(dot):
 				best=d
 				_edit=i
-				best=d
+				_drag_offset=dot-p
 				_dragging=true
 		return true
 	if _dragging and event is InputEventMouseMotion:
-		var at:Vector2=(event.position/units-_drawing.get_center())/_zoom+_focus
+		var drag:Vector2=(event.position/units+_drag_offset).clamp(_drawing.position,_drawing.end)
+		var at:Vector2=(drag-_drawing.get_center())/_zoom+_focus
 		_pins[_edit]=yard.field.ground(at.clamp(Vector2.ONE*-2990.,Vector2.ONE*2990.))
 		_road_dots[_edit]=History._xz(_pins[_edit])
+		_map.changed=true
 		return true
 	return false
 
@@ -523,6 +552,10 @@ func _road_plot(r:Rect2) -> void:
 	_drawing=r.grow(-26.)
 	_focus=_bounds.get_center()
 	_zoom=minf(_drawing.size.x/_bounds.size.x,_drawing.size.y/_bounds.size.y)
+	var inspect:=_edit>=0 and _map.local()
+	if inspect:
+		_focus=_map.focus
+		_zoom=_map.zoom(_drawing)
 	# Use a measured grid and a scale key even for the smallest route.
 	var pitch:=1.
 	while pitch*_zoom<43.:pitch*=2.
@@ -534,12 +567,18 @@ func _road_plot(r:Rect2) -> void:
 	for n in ceili(r.size.y/scale_px):
 		var a:=r.position+Vector2(0.,offset.y+n*scale_px)
 		if a.y<r.end.y:line(a,Vector2(r.end.x,a.y),Color(BORDER,.24),1.)
+	if inspect:
+		var local:=PackedVector2Array()
+		for p in _road_dots:local.append(_plot(p))
+		_map.ground(self,r.grow(-3.),_zoom,survey)
+		_map.handles(self,r,local,_edit,survey,_zoom)
 	var compass:=Vector2(r.end.x-24,r.position.y+27.)
 	chevron(compass,Vector2.UP,7.,SUB,2.)
 	line(compass,compass+Vector2.DOWN*10.,SUB,2.)
 	var baseline:=Vector2(r.position.x+16.,r.end.y-17.)
 	line(baseline,baseline+Vector2.RIGHT*scale_px,SUB,2.)
 	copy(baseline+Vector2(scale_px+9.,0.),"%.0f m"%pitch,16,SUB,SMALL)
+	if inspect:return
 	var poly:=PackedVector2Array()
 	for p:Vector2 in _road_dots:poly.append(_plot(p))
 	var valid:bool=survey.get("ok",false)
@@ -598,9 +637,23 @@ func _survey_display(r:Rect2) -> void:
 	_road_plot(Rect2(p+Vector2.DOWN*132.,Vector2(w,h)))
 	var base:=p+Vector2.DOWN*(163.+h)
 	if _edit>=0:
-		strip(base,w,"Selected pin","%d    /    %d"%[_edit,_pins.size()-2])
-		paragraph(base+Vector2.DOWN*42.,"You can move the line within the wheel tracks. Test the curve again before commissioning.",21,w,SUB)
-		if selected<4:options(r,["Waypoint","East","North","Nudge step"][selected])
+		if _map.local():
+			line(base+Vector2.DOWN*2.,base+Vector2(20.,2.),OKAY,3.)
+			copy(base+Vector2.RIGHT*28.,"Kestrel tracks",19,OKAY)
+			var hue:=COPPER if not _map.changed else SUB
+			var curve:="Last test" if _map.changed else "Tern path"
+			copy(base+Vector2.RIGHT*w,curve if _map.has_curve() else "No curve",19,hue,strong,1.)
+			draw_dashed_line(base+Vector2(w*.39,2.),base+Vector2(w*.39+24.,2.),COPPER if _map.changed else PAPER,2.,5.)
+			copy(base+Vector2(w*.39+32.,0.),"Pins",19,COPPER if _map.changed else PAPER)
+		else:
+			strip(base,w,"Selected pin","%d    /    %d"%[_edit,_pins.size()-2])
+		var note:="Test the revised curve to check turns and vehicle clearance."
+		if not good and not _map.changed:
+			note=survey.message
+			if survey.code=="corridor":note+=" Follow the teal drive or survey the turn again."
+			elif survey.code in ["grade","bank"]:note+=" Skirt the rust-coloured terrain."
+		paragraph(base+Vector2.DOWN*42.,note,20,w,SUB if good else WARN)
+		if selected in [0,1,2,3,5]:options(r,["Waypoint","East","North","Nudge step","","Map scale"][selected])
 	elif not endpoint:
 		strip(base,w,"A    /    "+game.fabricator.tag(origin),_tag(origin).get_slice("·",1).strip_edges(),COPPER)
 		if selected<rows.size() and rows[selected].id.begins_with("plan:"):
@@ -609,7 +662,11 @@ func _survey_display(r:Rect2) -> void:
 		paragraph(base+Vector2.DOWN*90.,"Drive between the two loading lanes. The first trip can already count. Keep the stops clear of rocks and buildings.",21,w,TEXT)
 	elif not good:
 		paragraph(base,survey.message,24,w,WARN,strong)
-		paragraph(base+Vector2.DOWN*90.,"Try the marked section in Kestrel. Approach the exchange through the open lane and pass along the side of the far depot.",20,w,SUB)
+		var advice:="Approach the exchange through the open lane. Pass alongside the far depot."
+		if survey.code=="corridor":advice="Move pins towards the driven line. If the truck swings wide near a stop, reorient the stop or drive a wider turn."
+		elif survey.code=="rock":advice="Mark the obstruction and use the reclaim tool to split it on foot. Or adjust the pins around it."
+		elif survey.code=="building":advice="Adjust nearby pins or move the obstruction. A sled crossing carries conveyors above the road."
+		paragraph(base+Vector2.DOWN*90.,advice,20,w,SUB)
 	else:
 		strip(base,w,"One way",distance_text(survey.distance)+"    /    "+_duration(survey.seconds),OKAY)
 		strip(base+Vector2.DOWN*43.,w,"Climb out and back","%.0f m    /    %.0f m"%[_rated.climb.x,_rated.climb.y])

@@ -19,18 +19,38 @@ func site_plan() -> Dictionary:
 func clearance() -> void:
 	game.actor.warp(game.field.ground(Vector2(17.,-25.))+Vector3.UP*.12)
 	await tick(109)
-	var geo=game.valley.geology
-	var survey=game.yard.fleet.history._clearance
 	var front:=Vector2.DOWN
 	var half:=Vector2(.55,.55)
+	var box=game.yard.fleet.history._clearance.rock_at(site,front,half)
+	if not box:
+		fail("No survey obstacle")
+		return
+	game.chart.set_marker(game.chart.ROCK,game.field.ground(box.center))
+	await tick(7)
+	check(game.chart.road_rock and game.chart.road_rock.key==box.key,"Match the surveyed rock")
+	tap(KEY_F5)
+	await tick(22)
+	tap(KEY_F9)
+	tap(KEY_F9)
+	await wait_game()
+	await tick(51)
+	var geo=game.valley.geology
+	var survey=game.yard.fleet.history._clearance
+	check(game.chart.road_rock and game.chart.road_rock.key==box.key,"Rebuild the rock marker from saved coordinates")
+	await face(game.field.ground(box.center)+Vector3.UP*.2)
+	capture("flagged")
 	check(check_ray(),"Original rock has collision")
 	check(survey.rock_at(site,front,half)!=null,"Prime route clearance")
 	check("Boulder" in site_plan().message,"The installation collides with a real clast")
 	var clast:Dictionary=geo.target(game.field.ground(Vector2(17.2,-31.8))+Vector3.UP*6.,Vector3.DOWN,game.actor.get_rid())
 	var aim:Vector3=clast.contact.lerp(clast.position,.44)
 	print("Strike ",clast,"  from ",game.camera.global_position,"  to ",aim)
-	await face(aim)
+	await face(aim+Vector3.RIGHT*2.85)
 	await tool(KEY_0)
+	check(game.chart.road_rock and game.chart.road_rock.key==box.key,"Marker stays up with the visor off")
+	capture("outline")
+	await face(aim)
+	await tick(5)
 	if failed:return
 	var kit=game.fabricator
 	print("Target ",kit.note," ",kit.boulder)
@@ -63,6 +83,7 @@ func clearance() -> void:
 	await tick(8)
 	check(geo.cuts.has(id) and not kit.operating(),"One rock per complete hold")
 	check(not check_ray(),"Removed physical hull")
+	check(game.chart.waypoint=="" and not game.chart.road_rock,"Marked clast gone")
 	var chips:Spall=game.valley.get_node_or_null("Splitter fragments")
 	check(chips!=null,"Ballistic fragments")
 	capture("shards")

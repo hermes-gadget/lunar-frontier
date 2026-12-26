@@ -279,3 +279,11 @@
 ### Isolated S13 inspection
 
 * **Fixed.** The optional crossing inspection could write the night image and still time out at engine shutdown. Moving readback and releasing the stage a frame early did not resolve it. The isolated project alone capped Godot's worker pool at four. Removing that override brought the test project in line with the shipping one. Two clean Forward+ runs and one Compatibility run produced all requested frames and exited successfully. The engine-level reason for the stall is unconfirmed.
+
+
+### Road inspection on a long drive
+
+* **Fixed.** Sixteen waypoints on a drive to Cold Cut collapsed together in the former full-route diagram. The editor now follows the pin nearest the reported obstruction, shows the truck and rover separately, and measures the gap between them. A belt no longer appears as a negative structure number. The message names its source and destination.
+* **Fixed.** A shallow boulder was almost invisible at the marker. The visor and reclaim tool now use its persistent collision identity and actual upper vertex. Cutting the rock clears the marker after reload too.
+* **Fixed.** Local cropping could duplicate an edge vertex when the diagram crossed a buried rock. The display rebuilds the visible convex outline in screen coordinates and fills only triangulable polygons. The physics shape is unchanged.
+* An open approach during placement is not a guarantee that a bend fits. On the observed journey the Kestrel passed west of D01 while the freight alignment swept east. A 2 m edit near the mine at home exposed a second failure 12.9 m off the recorded trip at a 12.0 m limit. Relocating a stop in an isolated diagnostic exposed a separate excessive bank on the same road. The original save and limits were preserved.

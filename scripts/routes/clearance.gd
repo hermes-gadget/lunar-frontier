@@ -17,6 +17,9 @@ class Box:
 	var half: Vector2
 	var portal := false
 	var rock := false
+	var label := ""
+	var key:=Vector3i.MAX
+	var summit:=Vector3.ZERO
 	var id := 0
 	var sample := -1
 
@@ -73,6 +76,11 @@ func buildings(obstacles: Array) -> void:
 		var yaw: float = item.get("yaw", 0.0)
 		var box := Box.new()
 		box.id = item.get("id", 0)
+		box.label = item.get("label",item.get("reason",""))
+		if box.id > 0:
+			if box.label.is_empty():box.label="Structure"
+			box.label+=" / %02d"%box.id
+		elif box.label.is_empty():box.label="Reserved ground"
 		box.half = item.size * 0.5
 		box.center = Vector2(p.x, p.z)
 		box.right = Vector2(cos(yaw), -sin(yaw))
@@ -116,6 +124,9 @@ func _sector(k: Vector2i) -> void:
 		var pose: Transform3D = item[0]
 		var box := Box.new()
 		box.rock = true
+		box.label = "Boulder"
+		if item.size()>3:box.key=item[3]
+		box.summit=pose.origin
 		box.right = Vector2(pose.basis.x.x, pose.basis.x.z).normalized()
 		box.back = Vector2(-box.right.y, box.right.x)
 		# Project actual collision vertices, including tilt and asymmetric chips.
@@ -123,6 +134,7 @@ func _sector(k: Vector2i) -> void:
 		var high := Vector2(-INF, -INF)
 		for local in _shapes[item[1]]:
 			var p := pose.basis * local
+			if pose.origin.y+p.y>box.summit.y:box.summit=pose.origin+p
 			var xz := Vector2(p.x, p.z)
 			var v := Vector2(xz.dot(box.right), xz.dot(box.back))
 			low = low.min(v)
@@ -131,6 +143,35 @@ func _sector(k: Vector2i) -> void:
 		box.center = Vector2(pose.origin.x, pose.origin.z) + box.right * mid.x + box.back * mid.y
 		box.half = (high - low) * 0.5
 		_insert(box, _rocks)
+
+
+func _populate(key:Vector2i) -> void:
+	if _ready.has(key) or _geology==null:return
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			_sector(key + Vector2i(i, j))
+	_ready[key] = true
+
+
+func inspect(window:Rect2) -> Array[Box]:
+	# Return the identical oriented footprints the width check uses. A
+	# boundary rock or a long conveyor can be indexed by several sectors.
+	var found: Array[Box] = []
+	var seen:={}
+	var lo:=Vector2i((window.position/TILE).floor())
+	var hi:=Vector2i((window.end/TILE).floor())
+	var extent:=window.size*.5
+	for y in range(lo.y,hi.y+1):
+		for x in range(lo.x,hi.x+1):
+			var key:=Vector2i(x,y)
+			_populate(key)
+			for source:Dictionary in [_buildings,_rocks]:
+				for box:Box in source.get(key,[]):
+					if seen.has(box):continue
+					seen[box]=true
+					if box.overlaps(window.get_center(),Vector2.DOWN,extent.x,extent.y):
+						found.append(box)
+	return found
 
 
 func hit(at: Vector2, direction: Vector2, parking := false) -> Box:
@@ -144,11 +185,7 @@ func hit(at: Vector2, direction: Vector2, parking := false) -> Box:
 			return box
 	if _geology == null:
 		return null
-	if not _ready.has(key):
-		for i in range(-1, 2):
-			for j in range(-1, 2):
-				_sector(key + Vector2i(i, j))
-		_ready[key] = true
+	_populate(key)
 	for box: Box in _rocks.get(key, []):
 		if box.overlaps(at, direction, width, length):
 			return box
@@ -164,10 +201,7 @@ func rock_at(at: Vector2, direction: Vector2, half: Vector2) -> Box:
 	for x in range(lo.x,hi.x+1):
 		for y in range(lo.y,hi.y+1):
 			var key := Vector2i(x,y)
-			if not _ready.has(key):
-				for i in range(-1,2):
-					for j in range(-1,2): _sector(key+Vector2i(i,j))
-				_ready[key]=true
+			_populate(key)
 			for box: Box in _rocks.get(key,[]):
 				if box.overlaps(at,direction,half.x,half.y): return box
 	return null

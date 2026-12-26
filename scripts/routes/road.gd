@@ -15,9 +15,11 @@ var yard:
 	get:return _yard.get_ref()
 var history:Survey
 var _spans:={}
+var _preview_epoch:=-1
 
 
 func setup(data,source:Survey) -> void:
+	_preview_epoch=-1
 	_yard=weakref(data)
 	history=source
 
@@ -61,6 +63,41 @@ func obstacles(a:int,b:int) -> Array:
 			prop.berth=false
 			result.append(prop)
 	return result
+
+
+# An advisory test during construction. A service still needs the real
+# drive and a complete clearance, terrain and turning-radius check.
+func approach(site:Dictionary) -> Dictionary:
+	if site.get("kind","") not in KINDS:return {}
+	var area:Clearance=yard.survey.survey
+	# Placement already indexes rocks here. Reuse that index and rebuild
+	# the stationary obstacles only when the installed layout changes.
+	if yard.revision!=_preview_epoch:
+		area.buildings(obstacles(0,0))
+		_preview_epoch=yard.revision
+	var portal:bool=site.kind=="dispatch"
+	var axis:=Vector2(cos(site.yaw),-sin(site.yaw))
+	var across:=Vector2(-axis.y,axis.x)
+	var at:=Foundation.xz(site.position)+(axis*LANE.x if portal else -across*Clearance.APRON)
+	if portal:axis=across
+	var berth:=area.hit(at,axis,true)
+	var length:=Survey.Alignment.PORTAL_STRAIGHT
+	var reach:=length+Clearance.HALF_LENGTH+.51
+	var sides:Array[Dictionary]=[]
+	var open:=0
+	for direction:Vector2 in [-axis,axis]:
+		var block:=berth
+		var samples:=ceili(length/.84)
+		var distance:=0.
+		for i in range(1,samples+1):
+			if block!=null:break
+			distance=length*i/samples
+			block=area.hit(at+direction*distance,direction)
+		if block==null:open+=1
+		sides.append({"axis":direction,"label":"" if block==null else block.label,
+			"id":0 if block==null else block.id,"distance":distance})
+	return {"at":at,"sides":sides,"open":open,"park":berth==null,"reach":reach,
+		"width":Clearance.HALF_WIDTH,"jack":Clearance.JACK_WIDTH,"body":Clearance.HALF_LENGTH}
 
 
 static func _same_station(old:Dictionary,new_path:Dictionary,at:float,reverse:bool) -> float:

@@ -549,3 +549,14 @@ The [hardware comparison route](BENCHMARK.md) uses a copy of the fifth-order cam
 
 * `python3 -B tests/overpass/check.py --drive --renderer forward_plus --plates wide rack cab dark` passed in a freshly imported temporary Godot project. Repeated the cab and night views under Forward+ and inspected lane, wide and dark under Compatibility. Xvfb reported its known VSync limitation under OpenGL. No game rendering settings changed.
 * 6,936 geometry checks and 593 driving checks per invocation, including 1,641 samples along the lift rail. Empty Kestrel crossed at 3.71 m/s with a peak lateral error of 0.005 m. At 1,100 kg it crossed at 3.20 m/s with an error of 0.006 m. These are isolated straight runs on the fixture, separate from the field drive.
+
+
+### Loading approaches and road edits
+
+* [Field images](../captures/expedition/pin_map) include a depot before construction, two blocked jacks, a rotated site, an obstructed exchange, the marked rock before cutting, and the actual long route. The Low apron test first exposed contradictory site text and a hidden near-side arrow. Reviewed again after moving the cue towards the loading area.
+* `tools/check.sh visual/apron visual/turning visual/roadboard visual/splitter routes/history routes/survey routes/dispatch routes/recon routes/region sim/overpass` covers two-sided clearance, a short drive fixture, a 2 m controller edit that passes inspection, a service cycle, hard obstructions and the cut with reload and reconstruction. A rover trip remains mandatory.
+* In a duplicate of the independent tester's Manual 04, selected the field desk, fleet, exchange 71 and depot 68. A04 had 16 editable waypoints. Tapped a pin without editing, dragged 1.5 m, cancelled, cycled the scales with the wheel and D-pad, tested 10 m south and 2 m north of waypoint 2. Verified machine 43, then conveyor 45 to D01 / 08, then an approach outside the captured drive. This historical save is local QA evidence. The default test provides its own fixture.
+* The independent player later surveyed a successful 913 m road with 37.6% maximum grade on a different drive. That certification was earned in the original player session without the new editor or any changes to their buildings by the test harness.
+
+
+* The 960 × 540 Low and 1600 × 900 High pointer and controller replays each passed 33 checks. One earlier High attempt loaded a change to the desk while the corresponding survey script was already resident. Reproduced from a fixed copy of the staged scripts, tests and assets. No errors on that pass. See R01 for the existing verbose TAA diagnostic.

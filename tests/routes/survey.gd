@@ -74,6 +74,18 @@ func _local() -> void:
 	obstacles.append({"id": 19, "position": (a + b) * 0.5, "yaw": 0.67, "size": Vector2(1, 1)})
 	var bad := _rate(handles, obstacles, "Blocked")
 	_check(not bad.ok and bad.id == 19 and bad.code == "building", "specific building")
+	_check(bad.points.is_empty() and bad.preview.size()>=2 and not bad.message.contains("-100"),"rejected curve is only a preview")
+	var focus:=Vector2(a.lerp(b,.5).x,a.z)
+	var lot:=survey.inspect(Rect2(focus-Vector2(1,1),Vector2(2,2)),obstacles)
+	_check(lot.size()==1 and lot[0].id==19,"one oriented footprint across bin edges")
+	var belt:=[{"id":-10087,"position":a.lerp(b,.5),"yaw":.23,"size":Vector2(1.36,4.),
+		"label":"Conveyor 87 from M01 / 03 to D01 / 05","berth":false}]
+	var hit:=survey.validate(handles,belt)
+	_check(not hit.ok and hit.id==-10087 and hit.message.begins_with(belt[0].label),"physical belt endpoints on obstruction")
+	var from:=PackedVector2Array([Vector2.ZERO,Vector2(100.,0.)])
+	var away:=PackedVector2Array([Vector2.ZERO,Vector2(50.,17.),Vector2(100.,0.)])
+	var limit:=survey._outside(away,from)
+	_check(limit.code=="corridor" and limit.offset>limit.allowance and limit.nearest.y==0.,"measured distance to matching leg")
 	var nudge := survey.correct(handles, obstacles)
 	_check(nudge.ok and nudge.corrections > 0, "displace around a support")
 	if not nudge.ok:
