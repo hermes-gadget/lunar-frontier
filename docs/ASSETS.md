@@ -222,3 +222,12 @@ The [editable cable fittings](../art/cables/README.md) have their own Blender fi
 ### Portable cargo
 
 The [inventory sheet](../assets/identity/cargo.png) shows the same cases used on the freight line. Eighteen models share a 5 × 4 atlas. Rebuild with `blender -b --factory-startup --threads 2 --python-exit-code 1 -P art/cargo/inventory.py`. The [Blender generator](../art/cargo/inventory.py) imports the authored GLBs, fits their projected bounds into the cells and renders the cases with transparent backgrounds. The scanner wheel and terrain contour are drawn by the game from the selected material, camera and sampled elevations.
+
+## Gameplay films
+
+The [capture and edit guide](FOOTAGE.md) lists the Godot takes and source of each shot. The two additional trailer stems live under `art/marketing`. Both are original Sound generations commissioned for Lunar Frontier and preserved as lossless 16-bit stereo FLAC at 48 kHz. The shipped game excludes this folder.
+
+| Source | Duration | Use |
+|---|---:|---|
+| [Ignition](../art/marketing/ignition.flac) | 36.8 s | 150 BPM industrial rock and brass. A break in bar 14 leads to launch and a final title hit. |
+| [Impacts](../art/marketing/impacts.flac) | 15.0 s | Steel closure, pass, rising intake and rocket exhaust, cut individually for the trailer. |

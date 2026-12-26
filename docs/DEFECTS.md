@@ -339,3 +339,7 @@
 
 * **Fixed in the observer.** Holding Shift while clicking an inventory slot only selected it. The observer passed the modifier to the keyboard and omitted it from the pointer event. It now sends the window position, held modifiers and button mask on both mouse travel and clicks. The inventory's native Shift-click transfer already passed at both display sizes.
 * **Changed after a missed crossing.** A short run-up leaves the suit too low to cross a sled rail. The first collision with a track during a jump gives a one-time tip on speed and takeoff distance when field guidance is enabled. It observes the collision without changing the impulse, steering or gravity.
+
+### Launch review
+
+* **In verification.** In the High countdown capture the eyepiece stayed at the tower angle as the tracking camera tilted up. Part of the scope rim entered near frame 804 and covered the top of Harrier before the cut at frame 835. Both short films omit this range. The tracking change moves the Blender optic on its bearings, follows Harrier from the moving eyepiece and parks the telescope back on the launch pad. All 104 checks passed in a resumed campaign with drawing disabled. A dense High capture is next.

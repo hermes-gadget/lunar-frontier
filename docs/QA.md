@@ -704,3 +704,16 @@ Ran all 127 distinct cases listed by `tools/check.sh` on an isolated copy of the
 
 * On the resumed Low run, the independent player moved cargo with drag, Enter and All. Shift-click in the observation tool selected a slot and left its weight unchanged. Replayed the same eight pointer events with `tools/check.sh input/observer`. The modifier now survives mouse down and up. The following drag carries a held left button with Shift released. The final tap carries neither stale modifier nor drag state.
 * The same player tried to jump two belts and eventually walked around. `tools/check.sh eva` passed all 22 checks. At a sprint the suit cleared a 1.07 m rail 6.16 m from takeoff. The measured flight lasted 2.633 s, reached a 1.387 m apex and travelled 12.429 m. The short run-up hit the rail and issued one event. Walking into the rail and clearing it at speed each issued zero. The accelerated run logged the known T01 job warning.
+
+### Gameplay trailers
+
+Reviewed decoded contact sheets from both local cuts. The [shot and sound guide](FOOTAGE.md) describes the in-engine capture, development cameras, time changes and audio mix. These timings are playback rates.
+
+| Film | H.264 at 1920 × 1080, 30 fps | Stereo AAC | English captions |
+|---|---|---|---|
+| Ignition | 1,104 frames, 36.80 s | 48 kHz, −13.7 LUFS, −1.8 dBTP | Four cues in the companion SRT |
+| Gameplay trailer | 1,338 frames, 44.60 s | 48 kHz, −15.3 LUFS, −2.3 dBTP | Eight cues in the MP4 |
+
+* Decoded every frame in each file. Identical adjacent images in Ignition were confined to the intentional 0.4 s blackout and end fade. The longer trailer had three matches during its final black hold.
+* The first fast export ended during encoding. The new edit checkpoints nine sections at hard cuts, concatenates the video and encodes the soundtrack once. All 1,104 presentation timestamps were within one microsecond of frame number divided by 30. Both streams start at zero and end together. The beat resumes at 22.4 s and the logo lands at 33.6 s.
+* The short cuts use separate ranges for views through the gallery and the following camera. Reviewing the frames between them caught the scope rim crossing the upper tanker. The [defect log](DEFECTS.md) tracks that shot.
