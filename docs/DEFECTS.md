@@ -218,3 +218,6 @@
 
 * Corrected the pre-ignition lighting by bringing the tower's work lights up to tracking intensity and slewing through the first eight metres. The live range test also verifies the original aim and power sequence on cutoff. The distant crewed base still needs exterior fittings.
 * The OpenGL startup inherited TAA before the title scene loaded. Select temporal sampling through the Forward+ profile at startup. Compatibility offers only the available MSAA modes and Off. The menu shows the effective setting, leaving the player's native preference available.
+
+
+* On uneven aprons the first Harbor could lift 23–38 mm above the load. The handler now measures Tern’s fitted tray, follows its pitch and levels the spreader on ascent. The eight independent wheel struts have mechanical limits. An individual tyre can lose contact or sit slightly in the soil over a sharp break on an open road. The precision checks cover loading stops.

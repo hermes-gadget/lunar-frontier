@@ -21,8 +21,10 @@ var serial:=0
 var last_bay:=-1
 var road_lights:=false
 var side_lights:=false
+var reverse_lights:=false
 var cradle:=0
 var _far:=false
+var _light_quality:=-1
 
 
 func make(id:int,quality:int) -> void:
@@ -31,6 +33,7 @@ func make(id:int,quality:int) -> void:
 	set_meta("truck_id",id)
 	add_child(art)
 	art.make(quality)
+	_light_quality=quality
 	for i in Fleet.CAPACITY:
 		var suffix:="%02d"%(i+1)
 		art.model.find_child("Pod_"+suffix,true,false).hide()
@@ -69,10 +72,12 @@ func _place(slot:int,key:String) -> Node3D:
 	return part
 
 
-func _lights(headlamps:bool,apron:bool) -> void:
-	if headlamps!=road_lights:
-		art.set_lights(headlamps)
+func _lights(headlamps:bool,apron:bool,reverse:=false) -> void:
+	var backing:=headlamps and reverse
+	if headlamps!=road_lights or backing!=reverse_lights:
+		art.set_lights(headlamps,backing)
 		road_lights=headlamps
+		reverse_lights=backing
 	if apron!=side_lights:
 		art.set_work_lights(apron)
 		side_lights=apron
@@ -96,7 +101,7 @@ static func stroke(start:Vector3,finish:Vector3,t:float) -> Dictionary:
 	return {"head":head,"grip":grip,"cargo":start if t<.41 else (head if t<.735 else finish)}
 
 
-func _table(task:Dictionary,side:int,t:float,exchange:bool) -> void:
+func _table(task:Dictionary,side:int,t:float,exchange:bool,height_at:Callable) -> void:
 	var bay:=int(task.slot/3.) if task.stage=="transfer" else -1
 	if last_bay>=0 and last_bay!=bay:art.set_transfer(last_bay,0.)
 	last_bay=bay
@@ -105,7 +110,7 @@ func _table(task:Dictionary,side:int,t:float,exchange:bool) -> void:
 		return
 	var extension:=clampf(minf(t/.202,(1.-t)/.194),0.,1.)
 	if not exchange:extension=Handler.table_at(t,not task.unloading)
-	art.set_transfer(bay,extension,side,Art.SLIDE*2. if exchange else Handler.STROKE)
+	art.set_transfer(bay,extension,side,Art.SLIDE*2. if exchange else Handler.STROKE,height_at)
 	tray.position=to_local(art.slot_transform(bay*3+1).origin)-Vector3.UP*.196
 	if tray.disabled:tray.disabled=false
 
@@ -123,7 +128,12 @@ func _transfer(terminal:Node3D,task:Dictionary,t:float,exchange:bool,eye:Vector3
 			lift.set_payload(load(Catalog.crate(task.parcel,false)))
 			lift.freight.set_meta(&"product",task.parcel)
 			Freight.mark(lift.freight,task.parcel)
-		lift.set_cycle(task.slot,side,t,not task.unloading)
+		# Receiver alignment follows the final, fully extended position of
+		# the actual table. Never chase its moving retraction on the way up.
+		var offset := Vector3((task.slot%3-1)*.873 + side*Handler.STROKE,
+				Handler.SLOT_Y, Handler.BAYS[int(task.slot/3.)])
+		var plate := lift.global_transform.affine_inverse() * art.global_transform.translated_local(offset)
+		lift.set_cycle(task.slot,side,t,not task.unloading,plate)
 		parcel.visible=Handler.carrier_has_load(t,not task.unloading)
 		return
 	platform.show()
@@ -149,6 +159,9 @@ func _transfer(terminal:Node3D,task:Dictionary,t:float,exchange:bool,eye:Vector3
 
 
 func sample(fleet:Fleet,task:Dictionary,stations:Dictionary,eye:Vector3,substep:float,detail:int) -> void:
+	if _light_quality!=detail:
+		art.set_light_quality(detail)
+		_light_quality=detail
 	var near_enough:float=[260.,420.,850.,1400.][clampi(detail,0,3)]
 	var current:=fleet.pose(task,substep)
 	if not current.is_finite():return
@@ -171,7 +184,9 @@ func sample(fleet:Fleet,task:Dictionary,stations:Dictionary,eye:Vector3,substep:
 	var u:Dictionary=fleet.yard.units[station]
 	var exchange:bool=u.kind=="dispatch"
 	var close:=d<188.
-	_lights(moving and close,active and u.powered and close)
+	# Stopping for a pedestrian keeps the current travel direction lit.
+	# A queued service waiting at its berth has no road lights.
+	_lights(moving and task.road.ok and close,active and u.powered and close,task.reverse)
 	if task.road.ok and close:
 		var state:=fleet.history.sample(task.road,Fleet.sample_time(task,substep),task.reverse)
 		art.set_travel(state.metres,state.steering,state.travel)
@@ -186,7 +201,7 @@ func sample(fleet:Fleet,task:Dictionary,stations:Dictionary,eye:Vector3,substep:
 		var lift:float=fleet.yard.commissions.lift_clock(task.timer,substep if task.advancing else 0.,span,task.unloading)
 		t=clampf(lift/span,0.,1.)
 		cradle=station
-	_table(task,side,t,exchange)
+	_table(task,side,t,exchange,fleet.yard.field.height)
 	for i in Fleet.CAPACITY:
 		var slot:int=Art.ORDER[i]
 		if active and slot==task.slot:continue

@@ -9,6 +9,7 @@ const Pressure := preload("res://scripts/sim/pressure.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
 const RangeWorks:=preload("res://scripts/structures/launch_site.gd")
 const Annex := preload("res://scripts/structures/annex.gd")
+const RoadGuides := preload("res://scripts/structures/road_guides.gd")
 const Tern := preload("res://scripts/vehicles/tern.gd")
 const Iris:=preload("res://scripts/structures/iris.gd")
 const Helios:=preload("res://scripts/structures/field_generator.gd")
@@ -27,6 +28,7 @@ var operations:RefCounted
 var quality := 1
 var rigs := {}
 var trucks:={}
+var road_guides: RoadGuides
 var wires := {}
 var tracks := {}
 var parcels := {}
@@ -56,6 +58,7 @@ func setup(data: Yard, detail: int) -> void:
 func resolution(detail: int) -> void:
 	if quality==detail: return
 	quality=detail
+	if road_guides: road_guides.set_quality(detail)
 	for t: Track in tracks.values(): t.set_detail(quality)
 	for obj:Node3D in rigs.values():
 		var footing:=obj.get_node_or_null("RegolithContact") as Footing
@@ -209,6 +212,7 @@ func _edited(reason: String, _id: int) -> void:
 			parcels[_id].queue_free()
 			parcels.erase(_id)
 			if yard.caches.has(_id): _parcel(yard.caches[_id])
+			elif road_guides: road_guides.invalidate()
 
 
 func _sync() -> void:
@@ -247,6 +251,12 @@ func _sync() -> void:
 		truck.reset_physics_interpolation()
 	for cache: Dictionary in yard.caches.values():
 		if not parcels.has(cache.id): _parcel(cache)
+	if not road_guides and not yard.fleet.lines.is_empty():
+		road_guides=RoadGuides.make(quality) as RoadGuides
+		if road_guides:
+			add_child(road_guides)
+			if yard.rocks: yard.rocks.cuts_changed.connect(road_guides.invalidate)
+	if road_guides: road_guides.invalidate()
 
 
 func _track_orbit(rig:Receiver,u:Dictionary,dt:float) -> void:
@@ -265,6 +275,7 @@ func _track_orbit(rig:Receiver,u:Dictionary,dt:float) -> void:
 
 func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 	_focus=eye
+	if road_guides: road_guides.follow(yard,wires,eye)
 	zone=""
 	cabin=0
 	door_status=""

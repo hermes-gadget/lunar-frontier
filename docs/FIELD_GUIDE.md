@@ -152,6 +152,7 @@ Use **Sound → Radio** for crew voices. Use **Access → Radio subtitles** and 
 * To bring home ice, build a Harbor at the ice mine. Connect the orange output on the miner to the depot with a conveyor. Leave the long side of the depot free for the truck. Use your earlier drive if it passed within 30 m of both sites.
 * At the exchange choose **Road freight**. Select the far stop to check the grade and approach. Mark a problem spot on the visor, or adjust a waypoint with the pointer, keyboard or D-pad. The surveyor checks that the revised line still follows your drive.
 * Set **Run empty** at home and **Frozen feed** at the mine. Start with a minimum of three loads. Choose a lower charging limit if the grid has little spare generation. Sign with a drive kit at the exchange, on your person at the site or in a local store.
+* Look for paired arrowheads on the signed road. The white points face in across the lane. Tern drives back without turning. Two white lamps and a fan of light on the ground tell you which end is moving towards you. Give both ends space at a stop.
 * Use the Freight layer of the map to find the orange route. The Service page lists both stops, its load and its next arrival. A Tern can be paused at a loading stop. To free the route permanently, choose **Retire vehicle** twice and recover any remaining freight at the marker.
 * Add an electrolyser to the end of the workshop row and plan **The Long Road** at the depot. The thermal blankets need basalt from Switchback Pass. Deliver the finished supplies to the C02 terminal through Hearth.
 

@@ -135,12 +135,21 @@ func set_idle() -> void:
 	set_cycle(0, 1, 0.0)
 
 
-func set_cycle(slot: int, heading: int, progress: float, loading: bool = false) -> void:
+func set_cycle(slot: int, heading: int, progress: float, loading: bool = false,
+		presented := Transform3D.IDENTITY) -> void:
 	var t := _time(progress, loading)
 	var sign_x := 1.0 if heading >= 0 else -1.0
 	var index := clampi(slot, 0, 8)
 	var truck_x: float = -sign_x * BAYS[floori(index / 3.0)]
 	var truck_z := DOCK_Z + STROKE + sign_x * (index % 3 - 1) * 0.873
+	var truck_y := SLOT_Y
+	var nominal := Basis(Vector3.UP, -sign_x * PI * .5)
+	var fit := Basis.IDENTITY
+	if presented != Transform3D.IDENTITY:
+		truck_x = presented.origin.x
+		truck_z = presented.origin.z
+		truck_y = presented.origin.y
+		fit = (presented.basis * nominal.transposed()).orthonormalized()
 	# The trolley stays high while traversing. Lower only over a fully
 	# presented pallet or over the receiving drawer on the clear apron.
 	var approach := smoothstep(0.004, 0.232, t)
@@ -151,20 +160,26 @@ func set_cycle(slot: int, heading: int, progress: float, loading: bool = false) 
 	dz += (PAD.z - PRESENT_Z) * park
 	var at_truck := smoothstep(0.234, 0.316, t) - smoothstep(HANDOVER, 0.435, t)
 	var at_depot := smoothstep(0.639, LAND, t) - smoothstep(0.777, 0.914, t)
-	var dy := (SLOT_Y - CRUISE) * at_truck + (PAD.y - CRUISE) * at_depot
+	var dy := (truck_y - CRUISE) * at_truck + (PAD.y - CRUISE) * at_depot
 	var grip := FINGER * (smoothstep(0.316, HANDOVER, t) - smoothstep(LAND, 0.777, t))
-	var reach := Vector3(0, 0, dz)
-	var horizontal := Vector3(dx, 0, dz)
+	# Match the tilted load for contact, then level it during the lift.
+	# Keep the overhead trolley above the centre of the suspension points.
+	var tilt := Basis.IDENTITY.slerp(fit, at_truck)
+	var top := (tilt.y - Vector3.UP) * GRIP_HEIGHT
+	var reach := Vector3(0, 0, dz + top.z)
+	var horizontal := Vector3(dx + top.x, 0, dz + top.z)
 	var head := Vector3(dx, dy, dz)
 	_move("ReachA", reach * 0.5)
 	_move("ReachB", reach)
 	_move("Beam", reach)
 	_move("Trolley", horizontal)
 	_move("Lines", horizontal)
-	_parts["Lines"].scale.y = (LINE_SPAN - dy) / LINE_SPAN
+	_parts["Lines"].scale.y = (LINE_SPAN - dy - top.y) / LINE_SPAN
 	_move("Spreader", head)
-	_move("WestJaw", head + Vector3.RIGHT * grip)
-	_move("EastJaw", head - Vector3.RIGHT * grip)
+	_move("WestJaw", head + tilt.x * grip)
+	_move("EastJaw", head - tilt.x * grip)
+	for key in ["Spreader", "WestJaw", "EastJaw"]:
+		_parts[key].basis = tilt
 	# The empty drawer can approach underneath the H8. Its load does not
 	# descend until the vehicle table and locks have fully retracted.
 	var out := smoothstep(0.377, 0.606, t) - smoothstep(0.841, 0.934, t)
@@ -174,7 +189,7 @@ func set_cycle(slot: int, heading: int, progress: float, loading: bool = false) 
 	_move("Receipt", slide)
 	_shutter(smoothstep(0.124, 0.343, t) - smoothstep(0.941, 1.0, t))
 	if freight != null:
-		freight.rotation.y = -sign_x * PI * 0.5
+		freight.basis = tilt * nominal
 		freight.position = Vector3(PAD.x, CRUISE, PAD.z) + head if t < LAND else PAD + slide
 		freight.visible = t >= HANDOVER and t < 1.0
 	_working.visible = t > 0.0 and t < 1.0

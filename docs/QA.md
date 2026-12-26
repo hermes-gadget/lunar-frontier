@@ -415,3 +415,12 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 ## Independent input equipment
 
 Verified the [observer](OBSERVER.md) from a fresh 960×540 title through settings, return to title and expedition selection, with two intermediate frames and clean close. Checked three isolated lock handovers. Repeated First Light at 960×540 during a handoff request and passed 63 checks. The new player uses a separate fresh 1280×720 profile.
+
+
+## Signed freight on slopes
+
+The [route tests](../tests/guides/README.md) cover guide spacing, vehicle clearance, live editing, recovering a retired service and two working directions. The route, service and guide checks passed 3,823 assertions. Also reran dispatch, survey, history, Tern and Harbor. The Blender export audit counted 5,576, 540 and 66 triangles at the three distances.
+
+Resumed both the staffed workshop and the parked expedition at home. The 921.7 m Cold Cut service placed fifteen pairs on each restore. Used the running game's survey camera to inspect a [shoulder](../captures/expedition/waymarks/low-002_shoulder.jpg), [paired lane](../captures/expedition/waymarks/low-001_outbound.jpg) and [backward approach](../captures/expedition/waymarks/high-005_reverse.jpg). The H8 retains its actual orientation on the return. Lamps cover the ground behind the load.
+
+At the two stops the service rig measured wheel and jack errors below 0.004 mm and a maximum 0.062 mm between the gripper and load. Those are attachment tolerances at a stop, not guarantees for a road under acceleration.

@@ -1,0 +1,65 @@
+{
+  "asset": "assets/guides/road.glb",
+  "source": "art/guides/road.blend",
+  "generator": "art/guides/build.py",
+  "blender": "4.5.18 LTS",
+  "name": "Road guide",
+  "provenance": "Lunar Frontier original survey paddle and passive glass-bead insert.",
+  "coordinates": "Godot metres, +Y up, buried shoe below origin. Both faces indicate local +X toward the road.",
+  "size_m": [
+    0.44,
+    1.46,
+    0.32
+  ],
+  "toe_m": 0.19,
+  "profiles": {
+    "StakeNear": {
+      "triangles": 5576,
+      "minimum_m": [
+        -0.22,
+        -0.19,
+        -0.142
+      ],
+      "maximum_m": [
+        0.2115,
+        1.46,
+        0.142
+      ]
+    },
+    "StakeField": {
+      "triangles": 540,
+      "minimum_m": [
+        -0.215,
+        -0.19,
+        -0.132
+      ],
+      "maximum_m": [
+        0.2115,
+        1.46,
+        0.132
+      ]
+    },
+    "StakeHorizon": {
+      "triangles": 66,
+      "minimum_m": [
+        -0.211,
+        -0.1035,
+        -0.091
+      ],
+      "maximum_m": [
+        0.21,
+        1.457,
+        0.091
+      ]
+    }
+  },
+  "materials": [
+    "GuideBody",
+    "GuideReturn"
+  ],
+  "optic_shader": "assets/guides/return.gdshader",
+  "collision": false,
+  "sha256": "d9c2a93ba24acdc3a846c8fc47c0f3e84cb6fa3b92e8721b123f2cfc4762595f",
+  "bytes": 522188,
+  "source_bytes": 215032
+}
