@@ -44,6 +44,7 @@ func _run() -> void:
 		var dt:=1./60.
 		game.yard.tick(dt)
 		game.crew.advance(dt,observer,visitor)
+		game._crew_stores(dt)
 		game.camp.update(dt,observer,visitor)
 		var lab_staff:=0
 		var group:Array=game.crew.team

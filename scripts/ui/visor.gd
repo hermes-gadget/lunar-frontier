@@ -183,9 +183,9 @@ func _center() -> void:
 		if pulse>0. and pulses:
 			var amount := 1.-pulse/1.2
 			draw_arc(center,42.+amount*span.y*.58,0,TAU,168,Color(color_ok,(1.-amount)*.53),2.,true)
+	if field.camp.cabin and captions and not subtitle.is_empty():return
 	if field.colleague:
 		var person=field.colleague
-		if captions and not subtitle.is_empty():return
 		var duty:String=person.call_name+"    /    "+person.activity
 		var text_width:=measure(duty,22,strong)+41.
 		var badge:=Rect2(margin,span.y-margin-188.,text_width,48.)

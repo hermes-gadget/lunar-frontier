@@ -12,6 +12,7 @@ const Catalog := preload("res://scripts/sim/catalog.gd")
 const Book := preload("res://scripts/sim/process_book.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
+const Pantry:=preload("res://scripts/sim/provisions.gd")
 const MANUAL := ["slot1","slot2","slot3","slot4","slot5","slot6"]
 const AUTOS := ["auto1","auto2","auto3"]
 const ALL := ["quick","auto1","auto2","auto3","slot1","slot2","slot3","slot4","slot5","slot6"]
@@ -109,6 +110,8 @@ static func _yard(data: Variant) -> bool:
 					if not record[k] is float or not is_finite(record[k]): return false
 				if not _stock(record.batch) or not _stock(record.get("parts",{})): return false
 				if record.has("recipe") and (not Book.RULES.has(record.recipe) or Book.RULES[record.recipe][0]!=record.kind): return false
+				if record.has("crew_kw") and (not record.crew_kw is float or not is_finite(record.crew_kw) or record.crew_kw<0. or record.crew_kw>2.):return false
+				if not record.get("canopy",true) is bool:return false
 				if record.kind=="digger" and not Catalog.SEAMS.has(record.mineral): return false
 				if Catalog.CARDS[record.kind].has("collar"):
 					var earlier: int=record.get("parent",0)
@@ -162,6 +165,7 @@ static func _valid(state: Dictionary) -> bool:
 	if state.has("orders") and (not state.has("yard") or not _orders(state.orders,state.yard.phase,state.sandbox)): return false
 	if state.has("map") and not _map(state.map):return false
 	if state.has("channel") and not Channel.valid(state.channel):return false
+	if state.has("pantry") and not Pantry.valid(state.pantry):return false
 	if state.has("watch"):
 		if not state.watch is Array or state.watch.size()>3:return false
 		for member in state.watch:

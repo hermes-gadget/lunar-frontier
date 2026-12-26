@@ -104,7 +104,7 @@ static func can_finish(u: Dictionary, rule: Dictionary) -> bool:
 
 static func want(u: Dictionary) -> void:
 	var card: Dictionary = Catalog.CARDS[u.kind]
-	u.draw=card.kw
+	u.draw=card.kw+float(u.get("crew_kw",0.))
 	u.duty="ready"
 	u.running=false
 	if not Grid.available(u):

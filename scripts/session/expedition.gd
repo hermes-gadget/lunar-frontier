@@ -33,6 +33,8 @@ const Services:=preload("res://scripts/session/utilities.gd")
 const FieldHands:=preload("res://scripts/crew/field_hands.gd")
 const Routines:=preload("res://scripts/crew/routines.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
+const Pantry:=preload("res://scripts/sim/provisions.gd")
+var provisions:=Pantry.new()
 var channel:=Channel.new()
 var crew:=Routines.new()
 var services:=Services.new()
@@ -57,6 +59,8 @@ var orders := Orders.new()
 var fabricator:= Fabricator.new()
 var build_book:= Book.new()
 var overlay:= ToolViz.new()
+const WatchPanel:=preload("res://scripts/ui/quarters.gd")
+var household:=WatchPanel.new()
 var terminal:=Terminal.new()
 var desk:=Desk.new()
 var processes:=ProcessIndex.new()
@@ -110,7 +114,11 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	add_child(valley)
 	valley.prepare(region,level)
 	yard.setup(field,valley.geology,creative,unlimited)
+	provisions.setup(yard)
+	provisions.call_crew.connect(channel.offer)
+	provisions.alert.connect(_crew_alert)
 	orders.setup(yard)
+	orders.provisions=provisions
 	orders.announced.connect(report)
 	orders.unlocked.connect(_unlocked)
 	orders.requisition.connect(_requisition)
@@ -175,7 +183,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	build_book.setup(self)
 	build_book.closed.connect(close_panel)
 	build_book.chosen.connect(equip)
-	for page in [terminal,desk,processes,workshop,atlas,wheel]:
+	for page in [terminal,desk,processes,workshop,atlas,wheel,household]:
 		layer.add_child(page)
 		page.setup(self)
 	ready_to_play = true
@@ -273,6 +281,24 @@ func _requisition() -> void:
 		report("Kestrel released","The transport lock is off. Board at the driver's hatch.")
 		milestone.emit("rover")
 	audio.one("submit","Interface")
+
+
+func _crew_alert(subject:String,note:String) -> void:
+	if subject!="Nursery harvest" and shift.remaining>0.:
+		shift.stop(subject+". "+note)
+	elif panel:panel.tip(subject+". "+note,6.)
+	else:report(subject,note)
+	audio.one("select","Interface",0.,.8)
+
+
+func _crew_stores(dt:float) -> void:
+	if not camp.residents and not provisions.enrolled:return
+	var here:=0
+	for member in crew.team:
+		if not member.entering:here+=1
+	provisions.attach(crew.quarters,crew.lab,camp.residents,here)
+	provisions.advance(dt)
+	camp.dinner=provisions.meal_mask
 
 
 func _unlocked(order: int) -> void:
@@ -374,8 +400,9 @@ func _physics_process(dt: float) -> void:
 	var passed:=shift.scale(dt)
 	if arrival.deployed():
 		yard.tick(passed)
-		orders.monitor(passed,actor.position,pilot.driving,true)
 		crew.advance(passed,camera.position,actor.position)
+		_crew_stores(passed)
+		orders.monitor(passed,actor.position,pilot.driving,provisions.supplied and provisions.operational)
 		camp.update(passed,camera.position,actor.position)
 		channel.monitor(self)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
@@ -486,9 +513,7 @@ func interact() -> void:
 		if arrival.opened==opened_before:hands.event(&"reach")
 		return
 	if colleague:
-		# The prompt names the room controls even if a console in the
-		# next module is visible beyond the person.
-		if camp.cabin and camp.zone!="airlock":inspect(camp.cabin)
+		if camp.zone!="airlock":household.open(camp.cabin,0,colleague.index)
 		return
 	if target!=0:
 		hands.event(&"reach")
@@ -532,7 +557,7 @@ func _feedback(dt: float) -> void:
 		visor.location="AIRLOCK" if camp.zone=="airlock" else Catalog.noun(yard.units[camp.cabin].kind).to_upper()
 	visor.offer = arrival.offer(actor.position)
 	if colleague:
-		visor.offer="Open "+Catalog.noun(yard.units[camp.cabin].kind).to_lower()+" console" if camp.zone!="airlock" else ""
+		visor.offer="Check in with "+colleague.call_name if camp.zone!="airlock" else ""
 	elif visor.offer.is_empty() and yard.units.has(target):
 		var u: Dictionary=yard.units[target]
 		visor.offer=Catalog.noun(u.kind)+"    /    "+Line.STATUS.get(u.duty,u.duty)
@@ -572,7 +597,7 @@ func snapshot() -> Dictionary:
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
 		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),
-		"watch":crew.snapshot(),"channel":channel.snapshot(),
+		"watch":crew.snapshot(),"channel":channel.snapshot(),"pantry":provisions.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
 	}
@@ -597,9 +622,11 @@ func restore(data: Dictionary) -> void:
 		if data.has("orders"):
 			orders.restore(data.orders)
 			camp.residents=orders.residents
+		provisions.restore(data.get("pantry",{}))
 		channel.restore(data.get("channel",{}))
 		crew.restore(data.get("watch",[]))
 		crew.advance(0.,actor.eye_transform().origin,actor.position)
+		_crew_stores(0.)
 		camp.update(0.,actor.eye_transform().origin,actor.position)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	# Seating resets suit motion, including when loading a dismounted pilot.

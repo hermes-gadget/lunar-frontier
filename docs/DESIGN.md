@@ -46,4 +46,8 @@ Later industrial orders add furnaces, electrolysis and refrigeration. A fuel-cel
 
 An Earth-supplied sealed power lander can deliver 40 kW in the game. Assemble supports, switching gear and radiators, choose a site at least 1 km from habitation and bring the power home over high voltage transmission pylons. The nominal capacity and standoff are inspired by [NASA's surface power concept](https://www.nasa.gov/exploration-systems-development-mission-directorate/fission-surface-power/) and a [lunar deployment study](https://ntrs.nasa.gov/citations/20220004670). The game abstracts the device as a single sealed unit. The engineer operates the external power network and cooling loop.
 
+### A shared watch
+
+Each arrival adds 490 W of recirculation demand and another share of the same food, water and oxygen. Food production competes with furnaces for power and with electrolysis for water. A linked depot can refill the shared stores, or the engineer can carry supplies in by hand. An outage pauses cultivation. Emergency stores protect the crew while the engineer repairs the station. The final watch requires a harvest and a three-minute stability reserve. Each four seconds without power or provisions costs one second of saved progress.
+
 For each industrial machine, the [process index](RECIPES.md) lists material quantities and the production time for a full batch. Process durations, recoveries, conversion losses, thermal headroom, crew consumption and resource locations are fictional choices for play.

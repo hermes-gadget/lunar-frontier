@@ -138,6 +138,9 @@ func _order() -> void:
 		var process: Dictionary=Line.RECIPES[orders.focused]
 		entry("pin","Pinned process",Catalog.noun(process.output.keys()[0]),COPPER)
 	if game.arrival.deployed():
+		if game.provisions.enrolled:
+			entry("crew","Life support",game.provisions.status(),OKAY if game.provisions.supplied else WARN,
+				"Check the watch, food reserve, air and water. Use the supplies tab for local deliveries and depot control.")
 		if yard.sandbox or yard.phase>=2:
 			for u:Dictionary in yard.units.values():
 				if u.kind not in ["depot","dispatch"]:continue
@@ -250,6 +253,7 @@ func activate(key:String) -> void:
 	var arg:=key.get_slice(":",1)
 	var id:=arg.to_int()
 	match op:
+		"crew": game.household.open()
 		"need": game.open_recipe(0,"",true)
 		"pin": game.open_recipe(0,orders.focused)
 		"how": game.open_recipe(0,Bill.source_for(arg))

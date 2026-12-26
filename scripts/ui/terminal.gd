@@ -116,6 +116,13 @@ func _operations() -> void:
 		entry("deliver","Deliver cargo","Ready nearby   %d / %d"%[amount,need],COPPER if amount else SUB,
 			"Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk.")
 		entry("order","View order",orders.stage().name,OKAY)
+	if game.provisions.crew_room(unit_id) and game.provisions.enrolled:
+		entry("crew","Life support",game.provisions.status(),OKAY if game.provisions.supplied else WARN,
+			"View staff assignments, store provisions, link a supply depot and manage the nursery power load.")
+	if game.provisions.in_reach(unit_id) and game.provisions.enrolled:
+		entry("supplier","Supply crew" if not game.provisions.stores.has(unit_id) else "Stop supplying crew",
+			"Automatic" if game.provisions.stores.has(unit_id) else "Available",TEXT,
+			"Top up the nearby quarters with water, oxygen and nutrient solution. Active workshop orders are protected.")
 	if k in ["depot","dispatch"] and (yard.phase>=2 or yard.sandbox):
 		var task:Dictionary=yard.jobs.get(unit_id,{})
 		entry("work","Work orders",task.get("status","Set up workshop"),COPPER,
@@ -318,6 +325,11 @@ func activate(key: String) -> void:
 		say("Relay contact lost. Restore the link or approach the installation.")
 		return
 	match verb:
+		"crew":game.household.open(unit_id)
+		"supplier":
+			if not game.provisions.in_reach(unit_id):say("No occupied rooms in range.")
+			elif game.provisions.toggle_store(unit_id):tip("Restocking the quarters from this depot.")
+			else:tip("Automatic restocking disabled.")
 		"work":
 			var control:int=unit.get("owner",unit_id)
 			if game.can_reach(control):game.workshop.open(control)

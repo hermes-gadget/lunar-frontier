@@ -117,7 +117,13 @@ Bring the goods to the specified building. For Beneath the Ice, park alongside H
 
 ### Meet the watch
 
-After **Beneath the Ice**, look back at the airlock. Inez comes up the ramp, cycles the lock and unpacks in her assigned berth. With the field lab powered, specialists divide their shifts between the desk and their own instruments. Look at a crew member for their name and current activity. E or X still opens the controls of the room you're standing in.
+After **Beneath the Ice**, look back at the airlock. Inez comes up the ramp, cycles the lock and unpacks in her assigned berth. With the field lab powered, specialists divide their shifts between the desk and their own instruments. Look at a crew member for their name and current activity. Press E or X on a crew member for their shift and life support board. Look away to return to the room controls.
+
+The board shows how long shared stores will last at current consumption. To refill a store, stand in the occupied wing with cargo in your pack or park Kestrel within 12 m of the room. Choose **Supplies** and a quantity. To automate top-ups, link a powered depot or a road exchange within 12 m of a room. An active workshop order keeps priority over the depot's stock.
+
+Sam's first tray comes with the grow bed. A crop takes one water pallet, one nutrient kit and 156 seconds of light for eight meals. Keep at least two water pallets on hand to start it. The lamps draw 1.86 kW. Switch them off on **Watch** when the battery is low. Growth resumes where it stopped.
+
+Low stores interrupt accelerated time. Emergency rations keep people alive but a crew using emergency supplies cannot complete a sustained watch. Before departure, harvest a crop and hold power, air, water and food for three minutes with all three crew on site.
 
 The Echo S14 unfolds for surveys. The pulse travels with the needle. You can hide first-person hands in **Settings → Access**. This leaves the survey and construction controls available.
 

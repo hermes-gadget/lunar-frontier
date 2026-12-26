@@ -150,3 +150,9 @@ High stills are actual Godot Forward+ views from the development machine. No tar
 ### Engineering channel
 
 Auditioned the seventeen processed lines over suit, cabin, factory and vehicle ambience. Eight offline listening mixes peaked below 0.71 on a linear scale. In Godot, `tests/crew/channel.gd` passed 85 checks including bus selection, line duration, pause and resume, subtitle and conversation order, save validation and the ignition override. A campaign replay from the parked truck heard Inez at the ramp and when the pressure lock opened. Both lines stayed marked complete after quickload. This test exercised the events and the playback clock under the dummy audio driver. Physical speakers and a controller remain target-machine checks.
+
+### Provisions
+
+The board replay in `tests/visual/provision_board.gd` resumes the save after the first shift. On Low, 18 checks passed. The engineer looked at Inez and pressed X, changed pages with the shoulder button, selected a batch with the D-pad and tried to transfer water from an empty pack. The six water pallets stayed in the store. Tab and the room console reached the same panel. A quickload preserved fractional consumption.
+
+The headless provisions, three-person work and room tests passed 50, 17 and 669 checks respectively. Scenarios included an empty oxygen store, a dark nursery, a full pantry, a depot with an active order, recovery and a crop across a save. Repeating the watch in the commissioned test base gave 0.745 m minimum separation between crew origins.

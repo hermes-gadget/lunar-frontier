@@ -82,11 +82,9 @@ func _run() -> void:
 	await face(base+Vector3(-2.75,1.98,10.))
 	await tick(8)
 	capture("before")
-	game.camp.residents=3
-	game.camp.dinner=7
-	await tick(7)
+	check(game.camp.residents==3,"Sandbox assigns a crew to the built quarters")
+	check(game.provisions.enrolled==3,"Shared stores ready")
 	capture("after")
-	check(game.camp.rigs[bunks].pivot.CrewNoorMeal.visible,"Noor moved in")
 	await through(12.3,"crew")
 	await face(base+Vector3(-2.63,1.75,6.54))
 	await tick(5)

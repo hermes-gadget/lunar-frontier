@@ -44,7 +44,7 @@ func nearby(view:Camera3D,engineer:CharacterBody3D) -> Watch:
 	var best:=5.2
 	for member in team:
 		if not member.actor.visible:continue
-		var chest:=member.actor.global_position+Vector3.UP*(.93 if member.at_desk else 1.29)
+		var chest:=member.actor.global_position+Vector3.UP*(1.10 if member.at_desk else 1.32)
 		var d:=(chest-eye).dot(forward)
 		if d<.26 or d>=best:continue
 		var miss:=eye+forward*d-chest

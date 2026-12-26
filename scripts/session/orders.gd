@@ -30,6 +30,8 @@ const RESERVE := 3
 signal unlocked(stage: int)
 signal requisition
 signal announced(title: String, detail: String)
+const Pantry:=preload("res://scripts/sim/provisions.gd")
+var provisions:Pantry
 var yard: Yard
 var delivered := {}
 var history := []
@@ -205,6 +207,7 @@ func has_power(kind: String) -> bool:
 
 
 func continuous() -> bool:
+	if provisions and (not provisions.lab or not provisions.operational or not provisions.supplied):return false
 	for kind in ["hearth","crew_wing","workshop","mast"]:
 		if not has_power(kind): return false
 	return true
@@ -229,7 +232,8 @@ func requirements() -> Array:
 				["Use auxiliary power   %d / 60 s"%mini(60,floori(backup)),backup>=60.]]
 		5:
 			checks=[["Power the launch apron",has_power("launch")],
-				["Sustain all crew   %d / 180 s"%mini(180,floori(steady)),steady>=180.]]
+				["Harvest a nursery crop",provisions!=null and provisions.harvests>0],
+				["Sustain all crew   %d / 180 s"%mini(180,floori(steady)),steady>=180. and continuous()]]
 	return checks
 
 
@@ -261,6 +265,7 @@ func monitor(dt: float, position: Vector3, driving: bool, supplied: bool) -> voi
 				visited[label]=yard.time
 	if yard.phase>=4 and backup<60. and continuous():
 		for net: Dictionary in yard.grid.nets.values():
+			if provisions and yard.units[provisions.lab].bus!=net.id:continue
 			if net.firm+net.backup>.04 and net.served>.25:
 				backup=minf(60.,backup+dt)
 				break

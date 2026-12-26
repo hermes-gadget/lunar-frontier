@@ -12,7 +12,7 @@
 | T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |
 | A04 | Grazing ground shadows still show stripes in small Low views | Compare caster and receiver tuning at all four presets |
 | R01 | A binding format diagnostic appears in verbose software Vulkan output at High | Isolate rendering passes and inspect on hardware |
-| P03 | The next order requires an overland drive, manufacture of 22 different products and crew quarters | Test self-haul and the complete second delivery from an ordinary start |
+| P06 | The three-person provisions test runs with a commissioned base | Repeat after earning the full team in the campaign |
 
 ### Resolved during the opening replay
 
@@ -71,4 +71,7 @@
 * Fixed a lock that stopped admitting crew when a freshly built Hearth reached breathable pressure just as its inner door opened. The two volumes now track one another while the hatch is open. A test opens the lock while still pressurising, then checks a second occupant travelling in each direction on mains and manual power.
 * Fixed a step sideways as the incoming passenger passed the engineer. Passing now eases across and back before the collar. Off-duty crew turn into the room to greet visitors.
 * Moved distant waypoints onto the compass inside the habitat. Kept the room action available at the foot of the screen when the player looks at a crew member.
+* **P03** closed after an ordinary campaign delivered 596 kg in the second order. The first engineer boarded and her initial stores persisted through a restart.
+* Adjusted the interaction point for seated crew after a chair back intercepted the selection ray. Tested both the crew interaction and the adjacent room controls.
+* An isolated backup generator could qualify a crewed station for the Long Shadow order. The test now requires a supply on the occupied lab circuit.
 * Walking crew use authored marks and passing lanes. They do not physically shove the player. A player deliberately standing in a narrow passage can still intersect a crew member.

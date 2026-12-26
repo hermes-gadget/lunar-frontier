@@ -16,6 +16,8 @@ var powered := true
 var crew := -1
 var dinner := -1
 var rear := 0.
+var canopy := true
+var growing_lamps:Array[OmniLight3D]=[]
 
 
 static func vec(triple: Array) -> Vector3:
@@ -75,6 +77,13 @@ func _fixtures() -> void:
 		l.set_meta("rated",l.light_energy)
 		l.set_meta("tint",l.light_color)
 		lamps.append(l)
+		if key in ["WorkshopLightCanopy","WorkshopLightNursery"]:growing_lamps.append(l)
+
+
+func set_canopy(on:bool) -> void:
+	if canopy==on:return
+	canopy=on
+	for lamp in growing_lamps:lamp.visible=on
 
 
 func set_power(on: bool) -> void:

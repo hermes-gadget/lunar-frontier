@@ -249,6 +249,7 @@ func _room(u: Dictionary, obj: Node3D, feet: Vector3, dt: float) -> void:
 		obj.set_crew(residents)
 	else:
 		obj.set_rear(c.rear)
+		if u.kind=="workshop":obj.set_canopy(u.get("canopy",true))
 		obj.set_power(lamp_power)
 		obj.set_crew(residents,dinner)
 		obj.sample(u.shaft+(yard._accum if u.powered else 0.))
