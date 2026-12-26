@@ -17,11 +17,34 @@ The first completed chain used Low simulation settings with drawing disabled. It
 | 47 · Cleared to launch | 4 | 3 | 45 | 32.09 km | 16 |
 | 48 · Postflight save | 5 | 3 | 45 | 32.09 km | 16 |
 
-A separate graphical Low run started at the [hatch](../captures/expedition/campaign/low-007_threshold.jpg) and passed 234 checks through [the first return to Landing Bench](../captures/expedition/campaign/low-094_back_at_base.jpg).
-
-The final player clock read 2 h 40 min 24 s. The settlement clock had advanced 8 h 22 min 23 s including accelerated shifts. Neither measures wall time, player decision time or first-time campaign length.
+The first run's final player clock read 2 h 40 min 24 s. The settlement clock had advanced 8 h 22 min 23 s including accelerated shifts. Neither measures wall time, player decision time or first-time campaign length.
 
 On a clean checkout of `4fef98f`, another complete run with drawing disabled passed 2,657 checks in one continuous sequence. The audit verified all 48 saves and no warnings. The final colony had three residents, 45 installations, 16 deliveries, 32.07 km driven, five receipts and an active free-play save. This run predates the [worker shutdown change](QA.md#quitting-with-work-still-queued).
+
+## Low graphics from the ramp to orbit
+
+The graphical run used a frozen development snapshot from the scanner work, before the later visor, inventory, cab and shutdown changes. At 1280 × 720 on Low, all 48 stops passed 2,564 checks. The audit opened every primary save, verified the input logs and decoded 56 distinct PNGs. There were no warnings in the accepted logs. The [two interrupted shutdowns](QA.md#quitting-with-work-still-queued) required repeats from the previous verified save.
+
+The final save has five receipts, three residents, 45 installations, 16 Tern deliveries and 32.09 km driven. Its clocks read 2 h 40 min 23 s of play and 8 h 22 min 05 s in the settlement. The driver advanced quiet periods. The [independent route](QA.md#independent-route-from-the-fifth-order-to-mars) used a different settlement and a different approach to production.
+
+| Stage | Selected views from the same settlement |
+|---|---|
+| First Light | [Earth](../captures/expedition/campaign/low-step-01-earth.jpg) · [Hatch](../captures/expedition/campaign/low-step-01-threshold.jpg) · [First load home](../captures/expedition/campaign/low-step-01-back_at_base.jpg) |
+| Cold Cut | [Inez on watch](../captures/expedition/campaign/low-step-04-inez_watch.jpg) · [Loading](../captures/expedition/campaign/low-step-07-turnaround.jpg) · [Freight received](../captures/expedition/campaign/low-step-10-bay_receipt.jpg) · [Two feeds](../captures/expedition/campaign/low-step-11-merge_live.jpg) |
+| Switchback | [Approach](../captures/expedition/campaign/low-step-13-ridge_sight.jpg) · [Sam's report](../captures/expedition/campaign/low-step-17-sam_report.jpg) · [Harvest](../captures/expedition/campaign/low-step-19-after_harvest.jpg) |
+| Long Shadow | [Reactor](../captures/expedition/campaign/low-step-22-radiators.jpg) · [Optics](../captures/expedition/campaign/low-step-23-optics.jpg) · [Ilmenite](../captures/expedition/campaign/low-step-25-precious.jpg) · [Silica](../captures/expedition/campaign/low-step-28-crystalline.jpg) · [Tracking equipment](../captures/expedition/campaign/low-step-30-tracking.jpg) |
+| Final order | [Noor's arrival](../captures/expedition/campaign/low-step-31-flight_lead.jpg) · [Tool row](../captures/expedition/campaign/low-step-33-all_tools.jpg) · [Second ore delivery](../captures/expedition/campaign/low-step-36-receive_ilmenite.jpg) · [Flight hardware](../captures/expedition/campaign/low-step-39-rated_mass.jpg) |
+| Departure Terrace | [Stand](../captures/expedition/campaign/low-step-43-rated_dry.jpg) · [Gallery](../captures/expedition/campaign/low-step-44-pressurised.jpg) · [Clearance](../captures/expedition/campaign/low-step-47-ready.jpg) · [Confirmation](../captures/expedition/campaign/low-step-48-commit.jpg) |
+| Halcyon | [Liftoff](../captures/expedition/campaign/low-step-48-plume.jpg) · [Dock](../captures/expedition/campaign/low-step-48-dock.jpg) · [Departure](../captures/expedition/campaign/low-step-48-burn.jpg) · [Free play](../captures/expedition/campaign/low-step-48-free_play.jpg) · [Reload](../captures/expedition/campaign/low-step-48-restored.jpg) |
+
+The local `Lunar-Frontier-Low-QA.zip` contains the original images, a route index, the archive audit and checksums. Each image is a frame requested from the game. The software render was never timed as a real-time benchmark.
+
+### Two later interface checks
+
+These two repeats use the same earned approach saves with newer controls. Their checks are counted separately.
+
+* **Far Spur, 38 checks.** The [stock list](../captures/expedition/campaign/low-current-25-stock.jpg) estimates five more loads for the next order at standard yields. Kestrel [left with eight loads](../captures/expedition/campaign/low-current-25-precious.jpg) weighing 1,008 kg. The ninth was refused.
+* **Harbor, 21 checks.** The [visor](../captures/expedition/campaign/low-current-30-field_receipt.jpg) switched from the finished power watch to the cargo order. The factory completed 79 operations and the [hold](../captures/expedition/campaign/low-current-30-tracking.jpg) received exactly 16 items weighing 365 kg.
 
 ## Lessons from the drive
 
