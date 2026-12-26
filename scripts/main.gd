@@ -90,6 +90,7 @@ func _release_world() -> void:
 		remove_child(world)
 		world.queue_free()
 		world=null
+		terrain.restore_terrain()
 	audio.mute_field()
 	controls.clear()
 	_since_save=0.

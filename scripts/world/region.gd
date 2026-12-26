@@ -20,6 +20,8 @@ const SITES := {
 var _heights: PackedFloat32Array
 var _surface: Image
 var _texture: Texture2D
+var _untouched: Dictionary[int,float] = {}
+var revision := 0
 
 
 func read() -> bool:
@@ -45,6 +47,56 @@ func texture() -> Texture2D:
 	if _texture == null:
 		_texture = ImageTexture.create_from_image(_surface)
 	return _texture
+
+
+func _put(index: int, altitude: float) -> void:
+	var x := index%SPAN
+	var z := index/SPAN
+	_surface.set_pixel(x,z,Color(altitude,0,0,1))
+	# Identical half-float rounding on the physical and visual surfaces.
+	_heights[index]=_surface.get_pixel(x,z).r
+
+
+func restore_terrain(publish := true) -> void:
+	if _untouched.is_empty(): return
+	for i: int in _untouched: _put(i,_untouched[i])
+	_untouched.clear()
+	if publish: _publish_earthworks()
+
+
+func _publish_earthworks() -> void:
+	if _texture is ImageTexture: _texture.update(_surface)
+	revision+=1
+
+
+func grade(installs: Array) -> void:
+	# Reconstruct the cuts in stable order after removal or load. Only keep
+	# displaced samples. The original regional survey is immutable on disk.
+	var modified := not _untouched.is_empty()
+	restore_terrain(false)
+	var weights: Dictionary[int,float] = {}
+	for pad: Dictionary in installs:
+		var c: Vector3 = pad.center
+		var center := Vector2(c.x,c.z)
+		var half: Vector2 = pad.size*.5
+		var radius := ceili(half.length()+4.)
+		var taper := 2.6
+		var az: float = pad.yaw
+		for z in range(floori(c.z)-radius,ceili(c.z)+radius+1):
+			for x in range(floori(c.x)-radius,ceili(c.x)+radius+1):
+				if absi(x)>LIMIT or absi(z)>LIMIT: continue
+				var delta := (Vector2(x,z)-center).rotated(az).abs()-half
+				var outer := delta.max(Vector2.ZERO).length()
+				if outer>taper: continue
+				var weight := 1.-smoothstep(.45,taper,outer)
+				var idx := (z+LIMIT)*SPAN+x+LIMIT
+				if weight<=weights.get(idx,0.): continue
+				var orig: float = _untouched.get(idx,_heights[idx])
+				weights[idx]=weight
+				if absf(orig-c.y)<.001 and not _untouched.has(idx): continue
+				_untouched[idx]=orig
+				_put(idx,lerpf(orig,c.y,weight))
+	if modified or not _untouched.is_empty(): _publish_earthworks()
 
 
 func height(x: float, z: float) -> float:

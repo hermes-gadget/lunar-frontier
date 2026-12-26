@@ -11,6 +11,11 @@ const Pilot := preload("res://scripts/session/pilot.gd")
 const HUD := preload("res://scripts/ui/visor.gd")
 const Controls := preload("res://scripts/input/bindings.gd")
 const Mix := preload("res://scripts/audio/mix.gd")
+const Yard := preload("res://scripts/sim/yard.gd")
+const Power := preload("res://scripts/sim/grid.gd")
+const Works := preload("res://scripts/structures/field_works.gd")
+const Line := preload("res://scripts/sim/production.gd")
+const Catalog := preload("res://scripts/sim/catalog.gd")
 
 signal screen_requested(id: String)
 signal milestone(id: String)
@@ -23,11 +28,15 @@ var pilot := Pilot.new()
 var camera := Camera3D.new()
 var lamp := SpotLight3D.new()
 var arrival := Arrival.new()
+var yard := Yard.new()
+var camp := Works.new()
 var visor := HUD.new()
 var inputs: Controls
 var audio: Mix
 var quality := 2
-var frames := 0
+var frames: int:
+	get: return yard.frames
+	set(amount): yard.frames=amount
 var oxygen := 1.
 var energy := 1.
 var suit_condition := 1.
@@ -60,6 +69,10 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	unlimited = sandbox and waive_cost
 	add_child(valley)
 	valley.prepare(region,level)
+	yard.setup(field,valley.geology,creative,unlimited)
+	add_child(camp)
+	camp.setup(yard,level)
+	yard.changed.connect(_yard_changed)
 	add_child(ship)
 	ship.make()
 	ship.fit_physics()
@@ -73,8 +86,6 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	actor.step.connect(_step)
 	actor.push_off.connect(_jumped)
 	actor.impact.connect(_impact)
-	if creative:
-		frames = 62
 	add_child(camera)
 	camera.name = "Helmet"
 	camera.near = .043
@@ -109,6 +120,12 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 
 func report(title: String, note: String) -> void:
 	visor.notify(title,note)
+
+
+func _yard_changed(reason: String, _id: int) -> void:
+	if reason in ["transfer","restore"] and pilot.rover.is_inside_tree():
+		pilot.rover.set_load(Line.mass(yard.truck))
+	if reason=="install" and yard.units.size()==1: milestone.emit("first_install")
 
 
 func _receive(amount: int) -> void:
@@ -187,6 +204,10 @@ func _physics_process(dt: float) -> void:
 	_jump = false
 	pilot.tick(dt,inputs,free_look)
 	arrival.advance(dt,actor.position)
+	if arrival.deployed():
+		yard.tick(dt)
+		camp.update(dt,camera.position,actor.position)
+		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	_life_support(dt)
 	_view(dt)
 	valley.update_view(camera.position,actor.position)
@@ -209,15 +230,16 @@ func _life_support(dt: float) -> void:
 	var feet := actor.position
 	var on_deck := arrival.on_deck(feet)
 	_onboard = on_deck
-	var supply := on_deck or pilot.driving
-	var sealed := on_deck and arrival.hatch<.9
-	actor.comfortable = on_deck
+	var breathable := camp.pressure>=.82
+	var supply := on_deck or pilot.driving or breathable
+	var sealed := (on_deck and arrival.hatch<.9) or breathable
+	actor.comfortable = on_deck or camp.zone!=""
 	var effort := clampf(actor.velocity.length()/actor.RUN,0.,1.)
 	actor.fatigue = maxf(0.,1.-energy*8.)
 	if supply:
 		oxygen = minf(1.,oxygen+dt*.085)
 		energy = minf(1.,energy+dt*.073)
-		if on_deck: suit_condition = minf(1.,suit_condition+dt*.05)
+		if on_deck or breathable: suit_condition = minf(1.,suit_condition+dt*.05)
 	else:
 		oxygen = maxf(0.,oxygen-dt*(1.+.42*effort+(1.-suit_condition)*.6)/2220.)
 		energy = maxf(0.,energy-dt*(.8+effort*.48+float(lamp.visible)*.5)/2380.)
@@ -283,6 +305,8 @@ func survey() -> void:
 
 func _feedback(dt: float) -> void:
 	visor.location = "KESTREL S6" if pilot.driving else ("SHEARWATER 07" if _onboard else "FIELD SUIT")
+	if camp.cabin>0:
+		visor.location="AIRLOCK" if camp.zone=="airlock" else Catalog.noun(yard.units[camp.cabin].kind).to_upper()
 	visor.offer = arrival.offer(actor.position)
 	if visor.offer.is_empty() and not pilot.driving: visor.offer=pilot.offer()
 	visor.active_key = "use"
@@ -293,7 +317,7 @@ func _feedback(dt: float) -> void:
 	if visor.guidance.is_empty():
 		visor.guidance = {"title":"Set up a pressure station",
 			"note":"Use Build to place Hearth on level ground."}
-	visor.hint = ""
+	visor.hint = camp.door_status
 	visor.subsystem = ""
 	if frames>0:
 		visor.subsystem = "%d  BUILD FRAMES" % frames
@@ -316,7 +340,7 @@ func sector() -> String:
 func snapshot() -> Dictionary:
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
-		"arrival":arrival.record(),"pilot":pilot.record(),
+		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
 	}
@@ -335,6 +359,10 @@ func restore(data: Dictionary) -> void:
 	suit_condition = body.condition
 	lamp.visible = body.lamp
 	pilot.restore(data.pilot)
+	if data.has("yard"):
+		yard.restore(data.yard)
+		camp.update(0.,actor.eye_transform().origin,actor.position)
+		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	# Seating resets suit motion, including when loading a dismounted pilot.
 	if not pilot.driving: actor.velocity = body.v
 	_view(0.)

@@ -1,0 +1,256 @@
+class_name FieldWorks
+extends Node3D
+## World presentation of a FieldYard. Stations, moving payloads, supply
+## leads, caches and pressurised living spaces share a stable installation ID.
+const Yard := preload("res://scripts/sim/yard.gd")
+const Catalog := preload("res://scripts/sim/catalog.gd")
+const Line := preload("res://scripts/sim/production.gd")
+const Pressure := preload("res://scripts/sim/pressure.gd")
+const Hearth := preload("res://scripts/structures/hearth.gd")
+const Annex := preload("res://scripts/structures/annex.gd")
+const Plant := preload("res://scripts/structures/plant.gd")
+const Lead := preload("res://scripts/structures/lead.gd")
+const Track := preload("res://scripts/structures/track.gd")
+const PROJECTION := preload("res://shaders/projection.gdshader")
+var yard: Yard
+var quality := 1
+var rigs := {}
+var wires := {}
+var tracks := {}
+var parcels := {}
+var effects := {}
+var next_rooms := {}
+var crew_passage := {}
+var residents := 0
+var dinner := 0
+var zone := ""
+var cabin := 0
+var pressure := 0.
+var door_status := ""
+var _focus := Vector3.ZERO
+
+
+func setup(data: Yard, detail: int) -> void:
+	name="Field works"
+	yard=data
+	quality=detail
+	yard.changed.connect(_edited)
+	_sync()
+
+
+func resolution(detail: int) -> void:
+	if quality==detail: return
+	quality=detail
+	for t: Track in tracks.values(): t.set_detail(quality)
+
+
+static func assembly(kind: String, mineral: String, physical: bool) -> Node3D:
+	if kind=="hearth":
+		var home:=Hearth.new()
+		home.make()
+		if physical: home.fit_physics()
+		return home
+	if kind in ["crew_wing","workshop"]:
+		var room:=Annex.new()
+		room.make(kind,physical)
+		return room
+	var machine:=Plant.new()
+	machine.make(kind,mineral,physical)
+	return machine
+
+
+func _install(u: Dictionary) -> void:
+	var obj:=assembly(u.kind,u.mineral,true)
+	obj.transform=Transform3D(Basis(Vector3.UP,u.yaw),u.position)
+	obj.set_meta("work_id",u.id)
+	rigs[u.id]=obj
+	add_child(obj)
+	obj.reset_physics_interpolation()
+	if u.deploy>0.:
+		var effect:=ShaderMaterial.new()
+		effect.shader=PROJECTION
+		effect.set_shader_parameter("deployment",true)
+		effect.set_shader_parameter("elevation",u.position.y)
+		effect.set_shader_parameter("height",Catalog.CARDS[u.kind].height)
+		# A renderer-less simulation has no material storage or shader
+		# parameters. Mechanical deployment still runs in these builds.
+		var geometry:=[] if DisplayServer.get_name()=="headless" else obj.find_children("*","GeometryInstance3D",true,false)
+		for item: GeometryInstance3D in geometry:
+			item.material_overlay=effect
+		effects[u.id]={"material":effect,"pieces":geometry}
+
+
+func _reveal(u: Dictionary, machine: Node3D) -> void:
+	var t:=clampf(1.-(u.deploy-yard._accum)/float(Yard.ERECT.get(u.kind,2.55)),0.,1.)
+	var fx: Dictionary=effects[u.id]
+	if machine is Plant: machine.set_unfolded(smoothstep(.17,.97,t))
+	fx.material.set_shader_parameter("progress",t)
+	if t>=1.:
+		for item: GeometryInstance3D in fx.pieces:
+			item.material_overlay=null
+		effects.erase(u.id)
+
+
+func _join(wire: Dictionary) -> void:
+	if wire.mode=="internal": return
+	var a: Dictionary=yard.units[wire.a]
+	var b: Dictionary=yard.units[wire.b]
+	var harness:=Lead.new()
+	add_child(harness)
+	var src:=Lead.terminal(rigs[a.id],a.kind,b.position)
+	var dest:=Lead.terminal(rigs[b.id],b.kind,a.position)
+	harness.make(src,dest,yard.field,quality)
+	harness.set_meta("work_id",wire.id)
+	wires[wire.id]=harness
+
+
+func _rail(link: Dictionary) -> void:
+	var rail:=Track.new()
+	add_child(rail)
+	rail.make(link.path,yard.field,quality)
+	rail.set_meta("work_id",link.id)
+	tracks[link.id]=rail
+
+
+func _parcel(cache: Dictionary) -> void:
+	var stack:=Node3D.new()
+	stack.name="Returned stock"
+	stack.position=cache.position
+	stack.set_meta("work_id",cache.id)
+	add_child(stack)
+	parcels[cache.id]=stack
+	var i:=0
+	for item: String in cache.stock:
+		var box: Node3D=(load(Catalog.crate(item)) as PackedScene).instantiate()
+		box.position.x=.89*(i%2)
+		box.position.z=1.17*floori(i/2.)
+		stack.add_child(box)
+		i+=1
+		if i>=4: break
+
+
+func _prune(nodes: Dictionary, state: Dictionary) -> void:
+	for key: int in nodes.keys():
+		if state.has(key): continue
+		var obj: Node=nodes[key]
+		remove_child(obj)
+		obj.queue_free()
+		nodes.erase(key)
+
+
+func _edited(reason: String, _id: int) -> void:
+	if reason=="restore":
+		for collection in [rigs,wires,tracks,parcels]: _prune(collection,{})
+		effects.clear()
+	if reason in ["install","restore","wire","rail","remove","improve"]: _sync()
+	if reason=="transfer":
+		if parcels.has(_id):
+			parcels[_id].queue_free()
+			parcels.erase(_id)
+			if yard.caches.has(_id): _parcel(yard.caches[_id])
+
+
+func _sync() -> void:
+	_prune(rigs,yard.units)
+	_prune(wires,yard.leads)
+	_prune(tracks,yard.lines)
+	_prune(parcels,yard.caches)
+	next_rooms.clear()
+	for id in effects.keys():
+		if not yard.units.has(id): effects.erase(id)
+	for u: Dictionary in yard.units.values():
+		if not rigs.has(u.id): _install(u)
+		if u.get("parent",0)!=0: next_rooms[u.parent]=u.id
+	for wire: Dictionary in yard.leads.values():
+		if not wires.has(wire.id): _join(wire)
+	for link: Dictionary in yard.lines.values():
+		if tracks.has(link.id) and tracks[link.id].route.points!=link.path.points:
+			var old: Node=tracks[link.id]
+			remove_child(old)
+			old.queue_free()
+			tracks.erase(link.id)
+		if not tracks.has(link.id): _rail(link)
+	for cache: Dictionary in yard.caches.values():
+		if not parcels.has(cache.id): _parcel(cache)
+
+
+func update(dt: float, eye: Vector3, feet: Vector3) -> void:
+	_focus=eye
+	zone=""
+	cabin=0
+	door_status=""
+	pressure=0.
+	for u: Dictionary in yard.units.values():
+		var obj: Node3D=rigs[u.id]
+		if effects.has(u.id): _reveal(u,obj)
+		var distance:=eye.distance_squared_to(obj.position)
+		if distance>2250000. and quality<2 and u.kind not in Yard.HABITABLE:
+			if obj.visible: obj.hide()
+			continue
+		if not obj.visible: obj.show()
+		if u.kind in Yard.HABITABLE:
+			_room(u,obj,feet,dt)
+		elif distance<202500.:
+			var spin: float = u.shaft
+			var phase: float=u.phase
+			if u.running or (u.kind=="mast" and u.powered):
+				var extra: float=yard._accum*u.multiplier
+				spin+=extra
+				var rule := Line.recipe(u)
+				if not rule.is_empty(): phase=minf(1.,phase+extra/rule.time)
+			obj.sample(spin,phase,u.running,Line.fill(u),Line.light(u),Line.fill(u,true))
+	for line: Dictionary in yard.lines.values():
+		var obj: Track=tracks[line.id]
+		obj.display(line,yard._accum,eye)
+
+
+func _room(u: Dictionary, obj: Node3D, feet: Vector3, dt: float) -> void:
+	var successor: int=next_rooms.get(u.id,0)
+	var linked: bool=successor>0 and yard.units[successor].deploy<=0. and u.deploy<=0.
+	var message:=Pressure.cycle(u,obj.to_local(feet),linked,dt,crew_passage.has(u.id))
+	if message!="": door_status=message
+	var c: Dictionary=u.lock
+	var lamp_power: bool=u.powered or (u.enabled and c.backup>0. and u.deploy<=0.)
+	if obj is Hearth:
+		if obj.is_powered!=lamp_power: obj.set_power(lamp_power)
+		obj.set_doors(c.inner,c.outer,c.rear)
+		obj.set_crew(residents)
+	else:
+		obj.set_rear(c.rear)
+		obj.set_power(lamp_power)
+		obj.set_crew(residents,dinner)
+		obj.sample(u.shaft+(yard._accum if u.powered else 0.))
+	var where: String=obj.zone(feet)
+	if where!="":
+		cabin=u.id
+		zone=where
+		pressure=c.chamber if zone=="airlock" else u.pressure
+
+
+func aim(camera: Camera3D, operator: CharacterBody3D, reach:=9., include_lines:=false) -> int:
+	var src:=camera.global_position
+	var fwd: Vector3 = -camera.global_basis.z
+	var query:=PhysicsRayQueryParameters3D.create(src,src+fwd*reach,1,[operator.get_rid()])
+	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		var node: Node=hit.collider
+		while is_instance_valid(node) and node!=self:
+			if node.has_meta("work_id"):
+				var id: int=node.get_meta("work_id")
+				if not yard.lines.has(id) or include_lines: return id
+				break
+			node=node.get_parent()
+		reach=minf(reach,src.distance_to(hit.position)+.2)
+	# Aiming close to a loose package or a panel's open truss is sufficient.
+	var nearest:=0
+	var best:=.015
+	for entries: Dictionary in [yard.caches,yard.units]:
+		for u: Dictionary in entries.values():
+			var pos: Vector3=u.position+Vector3.UP*(1.51 if u.has("kind") else .43)
+			var d: float=pos.distance_to(src)
+			if d>reach or d<.04: continue
+			var score:=1.-fwd.dot(src.direction_to(pos))+.000004*d
+			if score<best:
+				nearest=u.id
+				best=score
+	return nearest

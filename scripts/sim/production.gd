@@ -1,0 +1,239 @@
+class_name ProductionLine
+extends RefCounted
+## Stock is always in one place. A batch withdraws feed on the first powered
+## tick and owns it until it finishes. Deconstruction returns partial feed.
+const Catalog := preload("res://scripts/sim/catalog.gd")
+const Grid := preload("res://scripts/sim/grid.gd")
+const Generators := preload("res://scripts/sim/generators.gd")
+const Book := preload("res://scripts/sim/process_book.gd")
+static var RECIPES: Dictionary = Book.compile()
+const STATUS := {"off":"Isolated","deploy":"Deploying","ready":"Online","making":"In production",
+	"idle":"Waiting for feed","full":"Output full","no_power":"No power","blackout":"Load shed",
+	"fault":"Service needed","empty":"Empty","shadow":"In shade","charging":"Charging",
+	"draining":"Supplying grid","charged":"At capacity","waiting":"On standby","broken":"Line blocked",
+	"generating":"Supplying grid","standby":"On standby","reacting":"Consuming gases",
+	"hot":"Heat limited","water_full":"Drain water","fuel":"Supply hydrogen and oxygen"}
+const BULK := ["depot"]
+const MIN_IDLE := .047
+const SLED_INTERVAL := 3.25
+const SLED_GAP := 2.25
+const SLED_SPEED := 3.45
+const SHUTTLE_KW := .18
+
+
+static func count(hold: Dictionary) -> int:
+	var n := 0
+	for k: String in hold: n+=int(hold[k])
+	return n
+
+
+static func mass(hold: Dictionary) -> float:
+	var result := 0.
+	for k: String in hold:
+		result+=Catalog.CARGO[k].kg*hold[k]
+	return result
+
+
+static func move(source: Dictionary, destination: Dictionary, kind: String, amount: int) -> int:
+	if amount<=0 or is_same(source,destination): return 0
+	var sent := mini(source.get(kind,0),amount)
+	if sent<=0: return 0
+	source[kind]-=sent
+	if source[kind]==0: source.erase(kind)
+	destination[kind]=destination.get(kind,0)+sent
+	return sent
+
+
+static func add(hold: Dictionary, items: Dictionary) -> void:
+	for k: String in items: hold[k]=hold.get(k,0)+items[k]
+
+
+static func recipe_id(unit: Dictionary) -> String:
+	if unit.kind=="digger": return unit.mineral
+	return unit.get("recipe",unit.kind)
+
+
+static func recipe(unit: Dictionary) -> Dictionary:
+	return RECIPES.get(recipe_id(unit),{})
+
+
+static func accepts(u: Dictionary, item: String) -> bool:
+	if u.kind in BULK: return true
+	if u.kind=="cell": return item in Generators.GASES
+	var rule := recipe(u)
+	if rule.is_empty(): return false
+	return rule.input.has(item)
+
+
+static func delivers(u: Dictionary, item: String) -> bool:
+	if u.kind in BULK: return true
+	if u.kind=="cell": return item=="water"
+	var rule := recipe(u)
+	return not rule.is_empty() and rule.output.has(item)
+
+
+static func room(u: Dictionary, item: String) -> int:
+	if not accepts(u,item): return 0
+	var cap: int = Catalog.CARDS[u.kind].capacity
+	if u.kind in BULK: return maxi(0,cap-count(u.stock))
+	# Keep distinct input and output bins so excess feed cannot prevent
+	# a finished batch from clearing the tool.
+	return maxi(0,cap-int(u.stock.get(item,0)))
+
+
+static func has_all(hold: Dictionary, need: Dictionary) -> bool:
+	for k: String in need:
+		if hold.get(k,0)<need[k]: return false
+	return true
+
+
+static func can_finish(u: Dictionary, rule: Dictionary) -> bool:
+	var cap: int = Catalog.CARDS[u.kind].capacity
+	for k: String in rule.output:
+		if u.stock.get(k,0)+rule.output[k]>cap: return false
+	return true
+
+
+static func want(u: Dictionary) -> void:
+	var card: Dictionary = Catalog.CARDS[u.kind]
+	u.draw=card.kw
+	u.duty="ready"
+	u.running=false
+	if not Grid.available(u):
+		u.draw=0.
+		if u.deploy>0.: u.duty="deploy"
+		elif u.fault: u.duty="fault"
+		else: u.duty="off"
+		return
+	var rule := recipe(u)
+	if not rule.is_empty():
+		if not can_finish(u,rule): u.duty="full"
+		elif not u.in_process and not has_all(u.stock,rule.input): u.duty="idle"
+		else: u.duty="making"
+		u.draw=card.kw*(1.+.58*(u.multiplier-1.)) if u.duty=="making" else MIN_IDLE
+	elif u.kind=="depot":
+		if count(u.stock)>=card.capacity: u.duty="full"
+		elif u.stock.is_empty(): u.duty="empty"
+
+
+static func step(u: Dictionary, dt: float, net: Dictionary) -> bool:
+	if not Grid.available(u): return false
+	if not u.powered:
+		u.duty="blackout" if net.generation>0. or net.charge>0. else "no_power"
+		return false
+	if u.kind in ["fission","cell"]:
+		u.duty=Generators.condition(u)
+	elif u.kind=="solar":
+		if u.sun_kw<.001: u.duty="shadow"
+	elif u.kind in Grid.CELLS:
+		if u.flow>.001: u.duty="draining"
+		elif u.flow<-.001: u.duty="charging"
+		elif u.energy>Grid.charge_limit(u)*.995: u.duty="charged"
+		else: u.duty="waiting"
+	elif u.kind=="mast":
+		u.shaft+=dt
+	elif u.duty=="making":
+		var rule := recipe(u)
+		if not u.in_process:
+			if not has_all(u.stock,rule.input) or not can_finish(u,rule): return false
+			u.in_process=true
+			for k: String in rule.input: move(u.stock,u.batch,k,rule.input[k])
+		u.running=true
+		var effort: float = dt*u.multiplier
+		u.shaft+=effort
+		u.phase+=effort/rule.time
+		if u.phase>=.9999999:
+			u.phase=maxf(0.,u.phase-1.)
+			u.in_process=false
+			u.batch.clear()
+			add(u.stock,rule.output)
+			u.batches+=1
+			return true
+	return false
+
+
+static func light(u: Dictionary) -> String:
+	match u.duty:
+		"fault": return "fault"
+		"deploy","off": return "off"
+		"no_power","blackout","shadow","fuel","hot": return "starved"
+		"full","water_full": return "full"
+		"empty","idle","waiting","standby": return "idle"
+	return "live"
+
+
+static func fill(u: Dictionary, other := false) -> float:
+	if u.kind in Grid.CELLS: return u.energy/Grid.charge_limit(u)
+	if u.kind=="fission": return u.heat if other else u.flow/Generators.LANDER_KW
+	if u.kind=="cell": return float(u.stock.get("hydrogen" if other else "oxygen",0))/Catalog.CARDS.cell.capacity
+	var cap: int = Catalog.CARDS[u.kind].get("capacity",0)
+	if cap==0: return 0.
+	if u.kind=="depot": return float(count(u.stock))/cap
+	if u.kind=="electrolyser": return float(u.stock.get("hydrogen" if other else "oxygen",0))/cap
+	var rule := recipe(u)
+	if rule.is_empty(): return 0.
+	return float(u.stock.get(rule.output.keys()[0],0))/cap
+
+
+static func choose_item(line: Dictionary, source: Dictionary, dest: Dictionary) -> String:
+	var mask: String = line.filter
+	if not mask.is_empty():
+		if source.stock.get(mask,0)>0 and delivers(source,mask) and accepts(dest,mask): return mask
+		return ""
+	for k: String in source.stock:
+		if delivers(source,k) and accepts(dest,k) and source.stock[k]>0: return k
+	return ""
+
+
+static func can_connect(source: Dictionary, dest: Dictionary) -> bool:
+	for item: String in Catalog.CARGO:
+		if delivers(source,item) and accepts(dest,item): return true
+	return false
+
+
+static func demand_line(line: Dictionary, a: Dictionary, b: Dictionary) -> void:
+	line.candidate=choose_item(line,a,b)
+	if line.enabled and (not line.candidate.is_empty() or not line.cars.is_empty()):
+		a.draw+=SHUTTLE_KW*.5
+		b.draw+=SHUTTLE_KW*.5
+
+
+static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float) -> String:
+	line.running=false
+	if not line.enabled:
+		line.duty="off"
+		return ""
+	if not a.powered or not b.powered:
+		line.duty="no_power"
+		return ""
+	line.cooldown=maxf(0.,line.cooldown-dt)
+	var cars: Array = line.cars
+	var limit: float = line.path.length
+	var speed := SLED_SPEED*dt
+	var arrived := ""
+	if not cars.is_empty():
+		var front: Dictionary = cars[0]
+		front.s=minf(front.s+speed,limit)
+		if front.s>=limit:
+			if room(b,front.item)>0:
+				arrived=front.item
+				b.stock[arrived]=int(b.stock.get(arrived,0))+1
+				cars.pop_front()
+				line.delivered+=1
+			else: line.duty="full"
+		for i in range(1 if arrived.is_empty() else 0,cars.size()):
+			var ceiling: float = cars[i-1].s-SLED_GAP if i>0 else limit
+			cars[i].s=minf(cars[i].s+speed,ceiling)
+	# A full receiver stops the string of pallets. No cargo is discarded.
+	var blocked: bool = not cars.is_empty() and cars[0].s>=limit
+	if not blocked and line.cooldown<=0. and (cars.is_empty() or cars[-1].s>=SLED_GAP):
+		var item := choose_item(line,a,b)
+		if not item.is_empty():
+			a.stock[item]-=1
+			if a.stock[item]==0: a.stock.erase(item)
+			cars.append({"item":item,"s":0.,"id":line.next_car})
+			line.next_car+=1
+			line.cooldown=SLED_INTERVAL
+	line.duty="full" if blocked else ("idle" if cars.is_empty() else "making")
+	line.running=not blocked and not cars.is_empty()
+	return arrived

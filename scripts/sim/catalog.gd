@@ -2,6 +2,7 @@ class_name WorksCatalog
 extends RefCounted
 ## Authoritative installation data. Costs are in structural frames. Dimensions
 ## are horizontal x,z in local metres from the base of the Blender assembly.
+const Book := preload("res://scripts/sim/process_book.gd")
 const CARDS := {
 	"hearth":{"name":"Hearth habitat","code":"H01","cost":4,"size":Vector2(7.5,17.8),
 		"offset":Vector2(0,-3.8),"height":4.65,"kw":.84,"priority":0,"unlock":1,
@@ -28,26 +29,58 @@ const CARDS := {
 		"height":4.52,"kw":2.15,"priority":2,"unlock":2,"art":"volatiles/purifier",
 		"capacity":20,"rail":true,"note":"Wash and distil frozen feed from Cold Cut. Store water for the crew or pipe it to electrolysis."},
 	"electrolyser":{"name":"Electrolyser","code":"P06","cost":5,"size":Vector2(5,4),
-		"height":5.25,"kw":4.55,"priority":2,"unlock":3,"art":"volatiles/electrolyser",
+		"height":5.25,"kw":8.0,"priority":2,"unlock":3,"art":"volatiles/electrolyser",
 		"capacity":32,"rail":true,"note":"Split water into oxygen and hydrogen. Both outputs need free space."},
 	"thermal":{"name":"Thermal store","code":"P07","cost":5,"size":Vector2(5,4),
 		"height":5.72,"kw":0.,"priority":0,"unlock":3,"art":"volatiles/thermal",
-		"note":"Heat a core of sintered rock. Slow charging and deep reserves suit outposts in long shadow."}
+		"note":"Heat a core of sintered rock. Slow charging and deep reserves suit outposts in long shadow."},
+	"crew_wing":{"name":"Crew quarters","code":"C02","cost":8,"size":Vector2(9.4,10),
+		"height":4.75,"kw":1.45,"priority":0,"unlock":2,"art":"settlement/crew_wing",
+		"collar":"hearth","note":"Extend the rear of Hearth with four bunks, a mess and workstations for incoming specialists."},
+	"workshop":{"name":"Field laboratory","code":"W03","cost":10,"size":Vector2(9.4,10),
+		"height":5.03,"kw":2.64,"priority":1,"unlock":3,"art":"settlement/workshop",
+		"collar":"crew_wing","note":"Connect to crew quarters to staff the environmental lab, propagation beds and mobility shop."},
+	"cell":{"name":"Regenerative fuel cell","code":"P08","cost":6,"size":Vector2(5,4),
+		"height":4.94,"kw":0.,"priority":0,"unlock":3,"art":"power/cell","capacity":24,"rail":true,
+		"note":"Supply oxygen and hydrogen for up to 6.2 kW when sunlight falls short. Recover water after each batch."},
+	"pylon":{"name":"Transmission pylon","code":"T12","cost":3,"size":Vector2(4,4),
+		"height":9.4,"kw":.08,"priority":0,"unlock":3,"art":"power/pylon",
+		"note":"Connect two pylons up to 1.4 km apart for efficient high voltage transmission between outposts."},
+	"fission":{"name":"Surface fission lander","code":"F40","cost":18,"size":Vector2(12,12),
+		"height":8.1,"kw":0.,"priority":0,"unlock":4,"art":"power/fission",
+		"parts":{"radiator":2,"truss":1,"breaker":1},
+		"note":"Deploy a sealed power lander at least 1 km from habitation. Its 40 kW peak is limited by heat rejection."}
 }
-const CARGO := {
+const BASIC_CARGO := {
 	"ore":{"name":"Quarry feed","art":"industry/ore","kg":90.,"tone":Color("ffae64")},
 	"frame":{"name":"Build frames","art":"industry/cassette","kg":142.,"tone":Color("e6edef")},
 	"ice":{"name":"Frozen feed","art":"industry/ice","kg":105.,"tone":Color("74daf2")},
+	"silica":{"name":"Silica sand","art":"industry/ore","kg":84.,"tone":Color("ecc8a1")},
+	"ilmenite":{"name":"Ilmenite","art":"industry/ore","kg":126.,"tone":Color("b5a5d7")},
 	"water":{"name":"Water","art":"volatiles/water","kg":36.,"tone":Color("629adc")},
 	"oxygen":{"name":"Oxygen","art":"volatiles/oxygen","kg":32.,"tone":Color("75dfba")},
 	"hydrogen":{"name":"Hydrogen","art":"volatiles/hydrogen","kg":4.,"tone":Color("b89ae7")}
 }
+static var CARGO := _inventory()
 const RAIL_GAUGE := .82
 const RAIL_HEIGHT := 1.05
 const PORT_OFFSET := 2.50
 const RAIL_TIP := Vector3(PORT_OFFSET,RAIL_HEIGHT,0.)
-const SEAMS := {"ore":"Kiln Quarry","ice":"Cold Cut","silica":"Glass Flats","ilmenite":"Far Spur"}
+const SEAMS := {"ore":"Kiln Quarry","ice":"Cold Cut","basalt":"Switchback Pass","silica":"Glass Flats","ilmenite":"Far Spur"}
 const SEAM_RADIUS := 26.
+
+
+static func _inventory() -> Dictionary:
+	var result := BASIC_CARGO.duplicate(true)
+	for key: String in Book.PARTS:
+		var row: Array = Book.PARTS[key]
+		var model_name := "industry/cassette"
+		if key=="basalt": model_name="industry/ore"
+		if row[2]=="reservoir": model_name="volatiles/water"
+		if row[2]=="dewar": model_name="volatiles/hydrogen" if key=="hydrogen_liquid" else "volatiles/oxygen"
+		result[key]={"name":row[0],"kg":row[1],"group":row[2],"code":row[3],
+			"tone":Book.COLORS[row[2]],"art":model_name}
+	return result
 
 
 static func model(kind: String) -> String:

@@ -35,3 +35,13 @@ The target is three to five hours for a first campaign. Progress through deliver
 Kiln Quarry is the closest feed source, about 90 m from the lander. The short trip should make carrying one batch a practical way to understand the process. A sled conveyor to a local press or a field press returning frames is the first route decision. Cold Cut, Glass Flats and Far Spur hold different strategic inputs, approximately 0.91 km, 1.93 km and 2.53 km away in a straight line. Actual road lengths depend on grade and boulders. Ship frozen feed, silica and ilmenite to the machines that need them, or move processing out to the seams. The launch site lies a further 1.61 km from Landing Bench.
 
 The map and communications system let an operator inspect remote stores. An item can only be processed or delivered at its physical location. Moving it requires a suit, a rover, a linked conveyor or a dispatched carrier. Use the first supply crossings to decide where to place transfers, which links to duplicate and how much of a distant operation to power independently.
+
+### Trading power for range
+
+A 36-minute solar cycle moves the shadow boundary. Choose array headings for the hours when you need peak output. A bank covers a fast load spike. A rock store holds much more energy with a larger conversion loss. A charged pressure reserve at the landing site gives the engineer time to repair power without immediately losing the habitat.
+
+Later industrial orders add furnaces, electrolysis and refrigeration. A fuel-cell station consumes two physical gas supplies when ordinary generation and storage fall short. Return the produced water for another electrolysis run. This always costs more electrical energy than it recovers. The closed water cycle draws on [NASA's regenerative fuel cell work](https://ntrs.nasa.gov/citations/20260009403).
+
+An Earth-supplied sealed power lander can deliver 40 kW in the game. Assemble supports, switching gear and radiators, choose a site at least 1 km from habitation and bring the power home over high voltage transmission pylons. The nominal capacity and standoff are inspired by [NASA's surface power concept](https://www.nasa.gov/exploration-systems-development-mission-directorate/fission-surface-power/) and a [lunar deployment study](https://ntrs.nasa.gov/citations/20220004670). The game abstracts the device as a single sealed unit. The engineer operates the external power network and cooling loop.
+
+For each industrial machine, the [process index](RECIPES.md) lists material quantities and the production time for a full batch. Process durations, recoveries, conversion losses, thermal headroom, crew consumption and resource locations are fictional choices for play.

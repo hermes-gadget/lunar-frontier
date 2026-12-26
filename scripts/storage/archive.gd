@@ -8,6 +8,8 @@ const MAGIC := 0x4C465231
 const FORMAT := 1
 const MAX_BYTES := 48*1024*1024
 const HEADER := 48
+const Catalog := preload("res://scripts/sim/catalog.gd")
+const Book := preload("res://scripts/sim/process_book.gd")
 const MANUAL := ["slot1","slot2","slot3","slot4","slot5","slot6"]
 const AUTOS := ["auto1","auto2","auto3"]
 const ALL := ["quick","auto1","auto2","auto3","slot1","slot2","slot3","slot4","slot5","slot6"]
@@ -27,6 +29,62 @@ static func _digest(bytes: PackedByteArray) -> PackedByteArray:
 	checker.start(HashingContext.HASH_SHA256)
 	checker.update(bytes)
 	return checker.finish()
+
+
+static func _stock(items: Variant) -> bool:
+	if not items is Dictionary: return false
+	for key in items:
+		if not Catalog.CARGO.has(key) or not items[key] is int or items[key]<0: return false
+	return true
+
+
+static func _yard(data: Variant) -> bool:
+	if not data is Dictionary: return false
+	for k in ["units","lines","leads","pack","truck","caches","printed","shipped","known"]:
+		if not data.get(k) is Dictionary: return false
+	for k in ["clock","remainder"]:
+		if not data.get(k) is float or not is_finite(data[k]) or data[k]<-.00001: return false
+	if not data.get("phase") is int or data.phase<1 or data.phase>6: return false
+	if not data.get("frames") is int or data.frames<0 or not data.get("counts") is int: return false
+	for k in ["pack","truck","printed","shipped"]:
+		if not _stock(data[k]): return false
+	var used := {}
+	for category in ["units","lines","leads","caches"]:
+		for id in data[category]:
+			if not id is int or id<1 or id>=data.counts or used.has(id): return false
+			used[id]=true
+			var record = data[category][id]
+			if not record is Dictionary or record.get("id",0)!=id: return false
+			if category in ["units","caches"]:
+				if not record.get("position") is Vector3 or not record.position.is_finite(): return false
+				if record.position.length()>4600. or not _stock(record.get("stock")): return false
+			else:
+				if not data.units.has(record.get("a")) or not data.units.has(record.get("b")): return false
+				if record.a==record.b: return false
+			if category=="units":
+				if not Catalog.CARDS.has(record.get("kind")): return false
+				if not record.has_all(["yaw","mineral","cost","level","multiplier","enabled","fault","powered",
+					"priority","draw","deploy","duty","flow","energy","batch","in_process","phase","shaft",
+					"batches","pressure","age"]): return false
+				for k in ["yaw","phase","pressure","energy","deploy","shaft","age"]:
+					if not record[k] is float or not is_finite(record[k]): return false
+				if not _stock(record.batch) or not _stock(record.get("parts",{})): return false
+				if record.has("recipe") and (not Book.RULES.has(record.recipe) or Book.RULES[record.recipe][0]!=record.kind): return false
+				if record.kind=="digger" and not Catalog.SEAMS.has(record.mineral): return false
+				if Catalog.CARDS[record.kind].has("collar"):
+					var earlier: int=record.get("parent",0)
+					if not data.units.has(earlier) or earlier>=id: return false
+					if data.units[earlier].kind!=Catalog.CARDS[record.kind].collar: return false
+			elif category=="lines":
+				if not record.has_all(["path","cost","filter","enabled","cars","cooldown","delivered","next_car"]): return false
+				if not record.path is Dictionary or not record.path.get("points") is PackedVector3Array: return false
+				if record.path.points.size()<4 or not record.path.get("length") is float or record.path.length<.01: return false
+				if not record.cars is Array: return false
+				for car in record.cars:
+					if not car is Dictionary or not Catalog.CARGO.has(car.get("item")): return false
+					if not car.get("s") is float or not is_finite(car.s): return false
+			elif category=="leads" and not record.has_all(["closed","mode"]): return false
+	return true
 
 
 static func _valid(state: Dictionary) -> bool:
@@ -57,6 +115,7 @@ static func _valid(state: Dictionary) -> bool:
 	if not state.frames is int or state.frames<0: return false
 	if not state.sandbox is bool or not state.unlimited is bool: return false
 	if not state.seconds is float or state.seconds<0. or not is_finite(state.seconds): return false
+	if state.has("yard") and (not _yard(state.yard) or state.yard.frames!=state.frames): return false
 	return true
 
 

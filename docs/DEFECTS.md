@@ -26,3 +26,10 @@
 * **A05** — Distant line direction is difficult to read on Low. Add an overlay with clear directional markers and inspect during actual building.
 * **A06** — Apparent shadow gap below a Tern tyre on Low. High shows correct ground contact. Recheck Low shadows on a loaded vehicle in motion.
 * **A07** — A lead junction with multiple branches needs a splitter and gradual bends. Revisit the cable harness using real links.
+
+### Physical simulation and habitat integration
+
+* The last fraction of an isolated fuel cell batch could be too short for one complete load step. A resistor now closes the reaction under unmet demand. The end-of-charge test verifies the recovered water and accounts for both useful work and dissipation.
+* Candidate Hearth coordinates (17, 1) leave the last room over a boulder. The integrated pressure-string fixture uses (17, −8). Preserve the option to build on tighter ground and show later-room clearance in the placement guide.
+* A photo taken immediately after moving the engineer could use the previous camera heading. Allow the camera to settle before aiming and check the actual viewing direction. The first preview pair from the room fixture is excluded from art acceptance.
+* **P02** — The full process book and advanced power dispatch have simulation coverage. Check process selection, remote controls and delivered hardware with player input as those panels and rigs become available.

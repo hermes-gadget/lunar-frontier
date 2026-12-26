@@ -1,0 +1,1602 @@
+{
+  "model": "crew_wing",
+  "code": "C02",
+  "role": "QUARTERS",
+  "metres_per_unit": 1,
+  "blender": "4.5.18 LTS",
+  "glb": "assets/settlement/crew_wing.glb",
+  "source": "art/settlement/crew_wing.blend",
+  "generator": "art/settlement/generate.py",
+  "provenance": "Original modular drawings, stroke lettering, props and seeded PBR maps. No external assets.",
+  "lod": "Full detail. Additional levels depend on Godot import settings.",
+  "texture_size": [
+    1024,
+    1024
+  ],
+  "godot_aabb": [
+    [
+      -4.7,
+      0.0,
+      -5.0695
+    ],
+    [
+      4.7,
+      4.7425,
+      5.1755
+    ]
+  ],
+  "mesh": {
+    "bytes": 36756540,
+    "triangles": 534764,
+    "vertices": 470853,
+    "meshes": 22,
+    "materials": 58,
+    "surfaces": 337,
+    "embedded_maps": [
+      "Hearth_Ceramic_N",
+      "Hearth_Ceramic_ORM",
+      "Hearth_MLI_N",
+      "Hearth_MLI_ORM",
+      "Hearth_Turned_N",
+      "Hearth_Turned_ORM",
+      "Hearth_Twill_N",
+      "Hearth_Twill_ORM"
+    ],
+    "normal_mapped_materials": 34,
+    "nodes": {
+      "CrewShell": [
+        0,
+        0,
+        0
+      ],
+      "CrewCabin": [
+        0,
+        0,
+        0
+      ],
+      "CrewRearL": [
+        -0.472,
+        2.035,
+        4.748
+      ],
+      "CrewRearR": [
+        0.472,
+        2.035,
+        4.748
+      ],
+      "CrewRearDialOutside": [
+        -1.517,
+        1.591,
+        5.12
+      ],
+      "CrewRearDialInside": [
+        1.517,
+        1.591,
+        4.376
+      ],
+      "CrewAccommodations": [
+        0,
+        0,
+        0
+      ],
+      "CrewInezPhotos": [
+        0,
+        0,
+        0
+      ],
+      "CrewInezCurtain": [
+        0,
+        0,
+        0
+      ],
+      "CrewStudy": [
+        0,
+        0,
+        0
+      ],
+      "CrewInezKit": [
+        0,
+        0,
+        0
+      ],
+      "CrewSamPhotos": [
+        0,
+        0,
+        0
+      ],
+      "CrewSamCurtain": [
+        0,
+        0,
+        0
+      ],
+      "CrewSamKit": [
+        0,
+        0,
+        0
+      ],
+      "CrewNoorPhotos": [
+        0,
+        0,
+        0
+      ],
+      "CrewNoorCurtain": [
+        0,
+        0,
+        0
+      ],
+      "CrewNoorKit": [
+        0,
+        0,
+        0
+      ],
+      "CrewDayroom": [
+        0,
+        0,
+        0
+      ],
+      "CrewInezMeal": [
+        0,
+        0,
+        0
+      ],
+      "CrewSamMeal": [
+        0,
+        0,
+        0
+      ],
+      "CrewNoorMeal": [
+        0,
+        0,
+        0
+      ],
+      "CrewEngineerMeal": [
+        0,
+        0,
+        0
+      ],
+      "CrewWindowL1": [
+        -4.126,
+        2.441,
+        3.51
+      ],
+      "CrewWindowL2": [
+        -4.126,
+        2.441,
+        1.17
+      ],
+      "CrewWindowL3": [
+        -4.126,
+        2.441,
+        -1.17
+      ],
+      "CrewWindowL4": [
+        -4.126,
+        2.441,
+        -3.51
+      ],
+      "CrewWindowR4": [
+        4.126,
+        2.441,
+        -3.51
+      ],
+      "CrewServiceL": [
+        -4.472,
+        1.175,
+        1.67
+      ],
+      "CrewServiceR": [
+        4.472,
+        1.175,
+        -1.67
+      ],
+      "CrewRearKeypadOut": [
+        1.53,
+        2.19,
+        5.134
+      ],
+      "CrewRearKeypadIn": [
+        -1.53,
+        2.19,
+        4.362
+      ],
+      "CrewPortalRear": [
+        0,
+        0.9,
+        5
+      ],
+      "CrewPortalFront": [
+        0,
+        0.9,
+        -5
+      ],
+      "CrewStart": [
+        0,
+        0.9,
+        -3.473
+      ],
+      "CrewLightA": [
+        0,
+        3.648,
+        3.51
+      ],
+      "CrewLightB": [
+        0,
+        3.648,
+        1.17
+      ],
+      "CrewLightC": [
+        0,
+        3.648,
+        -1.17
+      ],
+      "CrewLightD": [
+        0,
+        3.648,
+        -3.51
+      ],
+      "CrewRearLight": [
+        0,
+        3.432,
+        4.306
+      ],
+      "CrewInezRest": [
+        2.03,
+        0.9,
+        -1.17
+      ],
+      "CrewInezBunk": [
+        3.143,
+        1.648,
+        -1.17
+      ],
+      "CrewInezPillow": [
+        3.143,
+        1.688,
+        -1.881
+      ],
+      "CrewLightInezBed": [
+        3.13,
+        2.625,
+        -1.17
+      ],
+      "CrewInezWork": [
+        -1.78,
+        0.9,
+        -1.17
+      ],
+      "CrewInezSeat": [
+        -2.397,
+        1.367,
+        -1.17
+      ],
+      "CrewInezPad": [
+        -2.898,
+        1.821,
+        -1.17
+      ],
+      "CrewInezDisplay": [
+        -3.254,
+        2.118,
+        -1.17
+      ],
+      "CrewLightInezDesk": [
+        -3.154,
+        3.017,
+        -1.17
+      ],
+      "CrewSamRest": [
+        2.03,
+        0.9,
+        1.17
+      ],
+      "CrewSamBunk": [
+        3.143,
+        1.648,
+        1.17
+      ],
+      "CrewSamPillow": [
+        3.143,
+        1.688,
+        0.459
+      ],
+      "CrewLightSamBed": [
+        3.13,
+        2.625,
+        1.17
+      ],
+      "CrewSamWork": [
+        -1.78,
+        0.9,
+        1.17
+      ],
+      "CrewSamSeat": [
+        -2.397,
+        1.367,
+        1.17
+      ],
+      "CrewSamPad": [
+        -2.898,
+        1.821,
+        1.17
+      ],
+      "CrewSamDisplay": [
+        -3.254,
+        2.118,
+        1.17
+      ],
+      "CrewLightSamDesk": [
+        -3.154,
+        3.017,
+        1.17
+      ],
+      "CrewNoorRest": [
+        2.03,
+        0.9,
+        3.51
+      ],
+      "CrewNoorBunk": [
+        3.143,
+        1.648,
+        3.51
+      ],
+      "CrewNoorPillow": [
+        3.143,
+        1.688,
+        2.799
+      ],
+      "CrewLightNoorBed": [
+        3.13,
+        2.625,
+        3.51
+      ],
+      "CrewNoorWork": [
+        -1.78,
+        0.9,
+        3.51
+      ],
+      "CrewNoorSeat": [
+        -2.397,
+        1.367,
+        3.51
+      ],
+      "CrewNoorPad": [
+        -2.898,
+        1.821,
+        3.51
+      ],
+      "CrewNoorDisplay": [
+        -3.254,
+        2.118,
+        3.51
+      ],
+      "CrewLightNoorDesk": [
+        -3.154,
+        3.017,
+        3.51
+      ],
+      "CrewDiningSeat1": [
+        -3.318,
+        1.371,
+        -3.046
+      ],
+      "CrewInezDine": [
+        -1.103,
+        0.9,
+        -2.792
+      ],
+      "CrewInezDiningSeat": [
+        -3.318,
+        1.371,
+        -3.046
+      ],
+      "CrewInezPlate": [
+        -2.861,
+        1.656,
+        -3.107
+      ],
+      "CrewDiningSeat2": [
+        -3.318,
+        1.371,
+        -3.884
+      ],
+      "CrewSamDine": [
+        -1.103,
+        0.9,
+        -4.138
+      ],
+      "CrewSamDiningSeat": [
+        -3.318,
+        1.371,
+        -3.884
+      ],
+      "CrewSamPlate": [
+        -2.861,
+        1.656,
+        -3.823
+      ],
+      "CrewDiningSeat3": [
+        -1.886,
+        1.371,
+        -3.046
+      ],
+      "CrewEngineerDine": [
+        -1.179,
+        0.9,
+        -3.251
+      ],
+      "CrewEngineerDiningSeat": [
+        -1.886,
+        1.371,
+        -3.046
+      ],
+      "CrewEngineerPlate": [
+        -2.343,
+        1.656,
+        -3.107
+      ],
+      "CrewDiningSeat4": [
+        -1.886,
+        1.371,
+        -3.884
+      ],
+      "CrewNoorDine": [
+        -1.179,
+        0.9,
+        -3.679
+      ],
+      "CrewNoorDiningSeat": [
+        -1.886,
+        1.371,
+        -3.884
+      ],
+      "CrewNoorPlate": [
+        -2.343,
+        1.656,
+        -3.823
+      ],
+      "CrewMeal": [
+        -2.602,
+        1.615,
+        -3.465
+      ],
+      "CrewLightDinner": [
+        -2.602,
+        2.944,
+        -3.465
+      ],
+      "CrewLightGalley": [
+        3.181,
+        2.962,
+        -3.511
+      ]
+    }
+  },
+  "rigid_batches": {
+    "CrewShell": [
+      "CrewJacket",
+      "CrewRings",
+      "CrewWindows",
+      "CrewLandingGear",
+      "CrewRadiators"
+    ],
+    "CrewCabin": [
+      "CrewDeck",
+      "CrewLighting",
+      "CrewFrontRing",
+      "CrewRearRing"
+    ],
+    "CrewAccommodations": [
+      "CrewInezBerth",
+      "CrewSamBerth",
+      "CrewNoorBerth"
+    ],
+    "CrewStudy": [
+      "CrewInezDesk",
+      "CrewSamDesk",
+      "CrewNoorDesk",
+      "CrewChairs",
+      "CrewArchive"
+    ],
+    "CrewDayroom": [
+      "CrewMess",
+      "CrewGalley",
+      "CrewHospitality"
+    ]
+  },
+  "godot_markers": {
+    "CrewWindowL1": [
+      -4.126,
+      2.441,
+      3.51
+    ],
+    "CrewWindowL2": [
+      -4.126,
+      2.441,
+      1.17
+    ],
+    "CrewWindowL3": [
+      -4.126,
+      2.441,
+      -1.17
+    ],
+    "CrewWindowL4": [
+      -4.126,
+      2.441,
+      -3.51
+    ],
+    "CrewWindowR4": [
+      4.126,
+      2.441,
+      -3.51
+    ],
+    "CrewServiceL": [
+      -4.472,
+      1.175,
+      1.67
+    ],
+    "CrewServiceR": [
+      4.472,
+      1.175,
+      -1.67
+    ],
+    "CrewRearKeypadOut": [
+      1.53,
+      2.19,
+      5.134
+    ],
+    "CrewRearKeypadIn": [
+      -1.53,
+      2.19,
+      4.362
+    ],
+    "CrewPortalRear": [
+      0.0,
+      0.9,
+      5.0
+    ],
+    "CrewPortalFront": [
+      0.0,
+      0.9,
+      -5.0
+    ],
+    "CrewStart": [
+      0.0,
+      0.9,
+      -3.473
+    ],
+    "CrewLightA": [
+      0.0,
+      3.648,
+      3.51
+    ],
+    "CrewLightB": [
+      0.0,
+      3.648,
+      1.17
+    ],
+    "CrewLightC": [
+      0.0,
+      3.648,
+      -1.17
+    ],
+    "CrewLightD": [
+      0.0,
+      3.648,
+      -3.51
+    ],
+    "CrewRearLight": [
+      0.0,
+      3.432,
+      4.306
+    ],
+    "CrewInezRest": [
+      2.03,
+      0.9,
+      -1.17
+    ],
+    "CrewInezBunk": [
+      3.143,
+      1.648,
+      -1.17
+    ],
+    "CrewInezPillow": [
+      3.143,
+      1.688,
+      -1.881
+    ],
+    "CrewLightInezBed": [
+      3.13,
+      2.625,
+      -1.17
+    ],
+    "CrewInezWork": [
+      -1.78,
+      0.9,
+      -1.17
+    ],
+    "CrewInezSeat": [
+      -2.397,
+      1.367,
+      -1.17
+    ],
+    "CrewInezPad": [
+      -2.898,
+      1.821,
+      -1.17
+    ],
+    "CrewInezDisplay": [
+      -3.254,
+      2.118,
+      -1.17
+    ],
+    "CrewLightInezDesk": [
+      -3.154,
+      3.017,
+      -1.17
+    ],
+    "CrewSamRest": [
+      2.03,
+      0.9,
+      1.17
+    ],
+    "CrewSamBunk": [
+      3.143,
+      1.648,
+      1.17
+    ],
+    "CrewSamPillow": [
+      3.143,
+      1.688,
+      0.459
+    ],
+    "CrewLightSamBed": [
+      3.13,
+      2.625,
+      1.17
+    ],
+    "CrewSamWork": [
+      -1.78,
+      0.9,
+      1.17
+    ],
+    "CrewSamSeat": [
+      -2.397,
+      1.367,
+      1.17
+    ],
+    "CrewSamPad": [
+      -2.898,
+      1.821,
+      1.17
+    ],
+    "CrewSamDisplay": [
+      -3.254,
+      2.118,
+      1.17
+    ],
+    "CrewLightSamDesk": [
+      -3.154,
+      3.017,
+      1.17
+    ],
+    "CrewNoorRest": [
+      2.03,
+      0.9,
+      3.51
+    ],
+    "CrewNoorBunk": [
+      3.143,
+      1.648,
+      3.51
+    ],
+    "CrewNoorPillow": [
+      3.143,
+      1.688,
+      2.799
+    ],
+    "CrewLightNoorBed": [
+      3.13,
+      2.625,
+      3.51
+    ],
+    "CrewNoorWork": [
+      -1.78,
+      0.9,
+      3.51
+    ],
+    "CrewNoorSeat": [
+      -2.397,
+      1.367,
+      3.51
+    ],
+    "CrewNoorPad": [
+      -2.898,
+      1.821,
+      3.51
+    ],
+    "CrewNoorDisplay": [
+      -3.254,
+      2.118,
+      3.51
+    ],
+    "CrewLightNoorDesk": [
+      -3.154,
+      3.017,
+      3.51
+    ],
+    "CrewDiningSeat1": [
+      -3.318,
+      1.371,
+      -3.046
+    ],
+    "CrewInezDine": [
+      -1.103,
+      0.9,
+      -2.792
+    ],
+    "CrewInezDiningSeat": [
+      -3.318,
+      1.371,
+      -3.046
+    ],
+    "CrewInezPlate": [
+      -2.861,
+      1.656,
+      -3.107
+    ],
+    "CrewDiningSeat2": [
+      -3.318,
+      1.371,
+      -3.884
+    ],
+    "CrewSamDine": [
+      -1.103,
+      0.9,
+      -4.138
+    ],
+    "CrewSamDiningSeat": [
+      -3.318,
+      1.371,
+      -3.884
+    ],
+    "CrewSamPlate": [
+      -2.861,
+      1.656,
+      -3.823
+    ],
+    "CrewDiningSeat3": [
+      -1.886,
+      1.371,
+      -3.046
+    ],
+    "CrewEngineerDine": [
+      -1.179,
+      0.9,
+      -3.251
+    ],
+    "CrewEngineerDiningSeat": [
+      -1.886,
+      1.371,
+      -3.046
+    ],
+    "CrewEngineerPlate": [
+      -2.343,
+      1.656,
+      -3.107
+    ],
+    "CrewDiningSeat4": [
+      -1.886,
+      1.371,
+      -3.884
+    ],
+    "CrewNoorDine": [
+      -1.179,
+      0.9,
+      -3.679
+    ],
+    "CrewNoorDiningSeat": [
+      -1.886,
+      1.371,
+      -3.884
+    ],
+    "CrewNoorPlate": [
+      -2.343,
+      1.656,
+      -3.823
+    ],
+    "CrewMeal": [
+      -2.602,
+      1.615,
+      -3.465
+    ],
+    "CrewLightDinner": [
+      -2.602,
+      2.944,
+      -3.465
+    ],
+    "CrewLightGalley": [
+      3.181,
+      2.962,
+      -3.511
+    ]
+  },
+  "godot_anchors": {
+    "CrewInezRest": {
+      "kind": "stand",
+      "facing": [
+        1,
+        0,
+        0
+      ]
+    },
+    "CrewInezBunk": {
+      "kind": "lie_feet",
+      "facing": [
+        0,
+        0,
+        1
+      ],
+      "approach": "CrewInezRest"
+    },
+    "CrewInezWork": {
+      "kind": "stand",
+      "facing": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "CrewInezSeat": {
+      "kind": "sit",
+      "facing": [
+        -1,
+        0,
+        0
+      ],
+      "approach": "CrewInezWork"
+    },
+    "CrewSamRest": {
+      "kind": "stand",
+      "facing": [
+        1,
+        0,
+        0
+      ]
+    },
+    "CrewSamBunk": {
+      "kind": "lie_feet",
+      "facing": [
+        0,
+        0,
+        1
+      ],
+      "approach": "CrewSamRest"
+    },
+    "CrewSamWork": {
+      "kind": "stand",
+      "facing": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "CrewSamSeat": {
+      "kind": "sit",
+      "facing": [
+        -1,
+        0,
+        0
+      ],
+      "approach": "CrewSamWork"
+    },
+    "CrewNoorRest": {
+      "kind": "stand",
+      "facing": [
+        1,
+        0,
+        0
+      ]
+    },
+    "CrewNoorBunk": {
+      "kind": "lie_feet",
+      "facing": [
+        0,
+        0,
+        1
+      ],
+      "approach": "CrewNoorRest"
+    },
+    "CrewNoorWork": {
+      "kind": "stand",
+      "facing": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "CrewNoorSeat": {
+      "kind": "sit",
+      "facing": [
+        -1,
+        0,
+        0
+      ],
+      "approach": "CrewNoorWork"
+    },
+    "CrewInezDine": {
+      "kind": "stand",
+      "facing": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "CrewInezDiningSeat": {
+      "kind": "sit",
+      "facing": [
+        1,
+        0,
+        0
+      ],
+      "approach": "CrewInezDine"
+    },
+    "CrewSamDine": {
+      "kind": "stand",
+      "facing": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "CrewSamDiningSeat": {
+      "kind": "sit",
+      "facing": [
+        1,
+        0,
+        0
+      ],
+      "approach": "CrewSamDine"
+    },
+    "CrewEngineerDine": {
+      "kind": "stand",
+      "facing": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "CrewEngineerDiningSeat": {
+      "kind": "sit",
+      "facing": [
+        -1,
+        0,
+        0
+      ],
+      "approach": "CrewEngineerDine"
+    },
+    "CrewNoorDine": {
+      "kind": "stand",
+      "facing": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "CrewNoorDiningSeat": {
+      "kind": "sit",
+      "facing": [
+        -1,
+        0,
+        0
+      ],
+      "approach": "CrewNoorDine"
+    }
+  },
+  "arrival_meshes": {
+    "Inez": [
+      "CrewInezMeal",
+      "CrewInezPhotos",
+      "CrewInezCurtain",
+      "CrewInezKit"
+    ],
+    "Sam": [
+      "CrewSamMeal",
+      "CrewSamPhotos",
+      "CrewSamCurtain",
+      "CrewSamKit"
+    ],
+    "Noor": [
+      "CrewNoorMeal",
+      "CrewNoorPhotos",
+      "CrewNoorCurtain",
+      "CrewNoorKit"
+    ]
+  },
+  "godot_collision_boxes": [
+    {
+      "name": "CrewDeck",
+      "centre": [
+        0.0,
+        0.774,
+        0.0
+      ],
+      "size": [
+        7.507,
+        0.252,
+        10
+      ]
+    },
+    {
+      "name": "CrewSill",
+      "centre": [
+        0.0,
+        0.37,
+        0.0
+      ],
+      "size": [
+        7.332,
+        0.56,
+        9.892
+      ]
+    },
+    {
+      "name": "CrewCeiling",
+      "centre": [
+        0.0,
+        4.015,
+        0.0
+      ],
+      "size": [
+        7.596,
+        0.767,
+        9.9
+      ]
+    },
+    {
+      "name": "CrewWallL",
+      "centre": [
+        -3.868,
+        2.292,
+        0.0
+      ],
+      "size": [
+        0.612,
+        3.471,
+        9.814
+      ]
+    },
+    {
+      "name": "CrewAnchorL0",
+      "centre": [
+        -4.246,
+        0.551,
+        3.922
+      ],
+      "size": [
+        0.754,
+        1.098,
+        0.826
+      ]
+    },
+    {
+      "name": "CrewAnchorL1",
+      "centre": [
+        -4.246,
+        0.551,
+        0.0
+      ],
+      "size": [
+        0.754,
+        1.098,
+        0.826
+      ]
+    },
+    {
+      "name": "CrewAnchorL2",
+      "centre": [
+        -4.246,
+        0.551,
+        -3.922
+      ],
+      "size": [
+        0.754,
+        1.098,
+        0.826
+      ]
+    },
+    {
+      "name": "CrewWallR",
+      "centre": [
+        3.868,
+        2.292,
+        0.0
+      ],
+      "size": [
+        0.612,
+        3.471,
+        9.814
+      ]
+    },
+    {
+      "name": "CrewAnchorR0",
+      "centre": [
+        4.246,
+        0.551,
+        3.922
+      ],
+      "size": [
+        0.754,
+        1.098,
+        0.826
+      ]
+    },
+    {
+      "name": "CrewAnchorR1",
+      "centre": [
+        4.246,
+        0.551,
+        0.0
+      ],
+      "size": [
+        0.754,
+        1.098,
+        0.826
+      ]
+    },
+    {
+      "name": "CrewAnchorR2",
+      "centre": [
+        4.246,
+        0.551,
+        -3.922
+      ],
+      "size": [
+        0.754,
+        1.098,
+        0.826
+      ]
+    },
+    {
+      "name": "CrewMovingL",
+      "centre": [
+        -0.472,
+        2.035,
+        4.748
+      ],
+      "size": [
+        0.932,
+        2.3,
+        0.214
+      ],
+      "follows": "CrewRearL"
+    },
+    {
+      "name": "CrewMovingR",
+      "centre": [
+        0.472,
+        2.035,
+        4.748
+      ],
+      "size": [
+        0.932,
+        2.3,
+        0.214
+      ],
+      "follows": "CrewRearR"
+    },
+    {
+      "name": "CrewReturnL",
+      "centre": [
+        -2.508,
+        2.267,
+        4.743
+      ],
+      "size": [
+        3.216,
+        3.771,
+        0.498
+      ]
+    },
+    {
+      "name": "CrewReturnR",
+      "centre": [
+        2.508,
+        2.267,
+        4.743
+      ],
+      "size": [
+        3.216,
+        3.771,
+        0.498
+      ]
+    },
+    {
+      "name": "CrewHeader",
+      "centre": [
+        0.0,
+        3.662,
+        4.743
+      ],
+      "size": [
+        1.813,
+        1.024,
+        0.498
+      ]
+    },
+    {
+      "name": "CrewEntryL",
+      "centre": [
+        -2.962,
+        2.228,
+        -4.761
+      ],
+      "size": [
+        2.433,
+        3.656,
+        0.315
+      ]
+    },
+    {
+      "name": "CrewEntryR",
+      "centre": [
+        2.962,
+        2.228,
+        -4.761
+      ],
+      "size": [
+        2.433,
+        3.656,
+        0.315
+      ]
+    },
+    {
+      "name": "CrewInezPod",
+      "centre": [
+        3.081,
+        2.204,
+        -1.17
+      ],
+      "size": [
+        1.225,
+        2.608,
+        2.142
+      ]
+    },
+    {
+      "name": "CrewInezBench",
+      "centre": [
+        -3.245,
+        1.342,
+        -1.17
+      ],
+      "size": [
+        1.026,
+        0.89,
+        2.083
+      ]
+    },
+    {
+      "name": "CrewInezChair",
+      "centre": [
+        -2.406,
+        1.382,
+        -1.17
+      ],
+      "size": [
+        0.355,
+        0.969,
+        0.474
+      ]
+    },
+    {
+      "name": "CrewSamPod",
+      "centre": [
+        3.081,
+        2.204,
+        1.17
+      ],
+      "size": [
+        1.225,
+        2.608,
+        2.142
+      ]
+    },
+    {
+      "name": "CrewSamBench",
+      "centre": [
+        -3.245,
+        1.342,
+        1.17
+      ],
+      "size": [
+        1.026,
+        0.89,
+        2.083
+      ]
+    },
+    {
+      "name": "CrewSamChair",
+      "centre": [
+        -2.406,
+        1.382,
+        1.17
+      ],
+      "size": [
+        0.355,
+        0.969,
+        0.474
+      ]
+    },
+    {
+      "name": "CrewNoorPod",
+      "centre": [
+        3.081,
+        2.204,
+        3.51
+      ],
+      "size": [
+        1.225,
+        2.608,
+        2.142
+      ]
+    },
+    {
+      "name": "CrewNoorBench",
+      "centre": [
+        -3.245,
+        1.342,
+        3.51
+      ],
+      "size": [
+        1.026,
+        0.89,
+        2.083
+      ]
+    },
+    {
+      "name": "CrewNoorChair",
+      "centre": [
+        -2.406,
+        1.382,
+        3.51
+      ],
+      "size": [
+        0.355,
+        0.969,
+        0.474
+      ]
+    },
+    {
+      "name": "CrewMessTable",
+      "centre": [
+        -2.602,
+        1.271,
+        -3.465
+      ],
+      "size": [
+        1.985,
+        0.742,
+        1.734
+      ]
+    },
+    {
+      "name": "CrewFoodStation",
+      "centre": [
+        3.246,
+        1.617,
+        -3.493
+      ],
+      "size": [
+        0.926,
+        1.435,
+        2.038
+      ]
+    }
+  ],
+  "study_lights": {
+    "CrewLightA": {
+      "target": [
+        0.0,
+        0.9,
+        3.51
+      ],
+      "rgb": [
+        1,
+        0.808,
+        0.615
+      ],
+      "watts": 139,
+      "span": [
+        1.694,
+        1.761
+      ]
+    },
+    "CrewLightB": {
+      "target": [
+        0.0,
+        0.9,
+        1.17
+      ],
+      "rgb": [
+        1,
+        0.808,
+        0.615
+      ],
+      "watts": 139,
+      "span": [
+        1.694,
+        1.761
+      ]
+    },
+    "CrewLightC": {
+      "target": [
+        0.0,
+        0.9,
+        -1.17
+      ],
+      "rgb": [
+        1,
+        0.808,
+        0.615
+      ],
+      "watts": 139,
+      "span": [
+        1.694,
+        1.761
+      ]
+    },
+    "CrewLightD": {
+      "target": [
+        0.0,
+        0.9,
+        -3.51
+      ],
+      "rgb": [
+        1,
+        0.808,
+        0.615
+      ],
+      "watts": 139,
+      "span": [
+        1.694,
+        1.761
+      ]
+    },
+    "CrewLightInezBed": {
+      "target": [
+        3.197,
+        1.491,
+        -1.17
+      ],
+      "rgb": [
+        1,
+        0.58,
+        0.345
+      ],
+      "watts": 16,
+      "span": [
+        0.399,
+        1.275
+      ]
+    },
+    "CrewLightInezDesk": {
+      "target": [
+        -3.19,
+        1.81,
+        -1.17
+      ],
+      "rgb": [
+        1,
+        0.836,
+        0.597
+      ],
+      "watts": 21,
+      "span": [
+        0.407,
+        1.443
+      ]
+    },
+    "CrewLightSamBed": {
+      "target": [
+        3.197,
+        1.491,
+        1.17
+      ],
+      "rgb": [
+        1,
+        0.58,
+        0.345
+      ],
+      "watts": 16,
+      "span": [
+        0.399,
+        1.275
+      ]
+    },
+    "CrewLightSamDesk": {
+      "target": [
+        -3.19,
+        1.81,
+        1.17
+      ],
+      "rgb": [
+        1,
+        0.836,
+        0.597
+      ],
+      "watts": 21,
+      "span": [
+        0.407,
+        1.443
+      ]
+    },
+    "CrewLightNoorBed": {
+      "target": [
+        3.197,
+        1.491,
+        3.51
+      ],
+      "rgb": [
+        0.67,
+        0.83,
+        1
+      ],
+      "watts": 16,
+      "span": [
+        0.399,
+        1.275
+      ]
+    },
+    "CrewLightNoorDesk": {
+      "target": [
+        -3.19,
+        1.81,
+        3.51
+      ],
+      "rgb": [
+        0.791,
+        0.906,
+        1
+      ],
+      "watts": 21,
+      "span": [
+        0.407,
+        1.443
+      ]
+    },
+    "CrewLightDinner": {
+      "target": [
+        -2.602,
+        1.617,
+        -3.465
+      ],
+      "rgb": [
+        1,
+        0.687,
+        0.376
+      ],
+      "watts": 35,
+      "span": [
+        0.864,
+        1.289
+      ]
+    },
+    "CrewLightGalley": {
+      "target": [
+        3.141,
+        1.857,
+        -3.516
+      ],
+      "rgb": [
+        1,
+        0.721,
+        0.531
+      ],
+      "watts": 22,
+      "span": [
+        0.471,
+        1.329
+      ]
+    }
+  }
+}

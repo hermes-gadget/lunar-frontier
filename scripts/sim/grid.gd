@@ -3,6 +3,7 @@ extends RefCounted
 ## DC islands share power and telemetry. Stores keep kWh, demand and supply
 ## are kW. The clock scales the Sun, not electrical accounting.
 const Catalog := preload("res://scripts/sim/catalog.gd")
+const Generators := preload("res://scripts/sim/generators.gd")
 const Region := preload("res://scripts/world/region.gd")
 const Lighting := preload("res://scripts/world/lighting.gd")
 const CYCLE := 2160.
@@ -74,20 +75,25 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 		u.bus=head
 		if not nets.has(head):
 			nets[head]={"id":head,"members":[],"loads":[],"arrays":[],"banks":[],"leads":0,
+				"cells":[],"landers":[],"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,
 				"length":0.,"loss":0.,"generation":0.,"request":0.,"served":0.,"absent":0.,
 				"charge":0.,"capacity":0.,"balance":0.,"storage_flow":0.,"waste":0.,"shed":[]}
 		var bus: Dictionary = nets[head]
 		bus.members.append(u.id)
 		if u.kind=="solar": bus.arrays.append(u)
+		elif u.kind=="cell": bus.cells.append(u)
+		elif u.kind=="fission": bus.landers.append(u)
 		elif u.kind in CELLS: bus.banks.append(u)
 		else: bus.loads.append(u)
 	for wire: Dictionary in leads.values():
 		if not wire.get("closed",true): continue
 		var bus: Dictionary = nets[parent[wire.a]]
 		bus.leads+=1
-		bus.length += units[wire.a].position.distance_to(units[wire.b].position)
+		var span: float = units[wire.a].position.distance_to(units[wire.b].position)
+		bus.length+=span
+		if wire.get("mode","")=="trunk": bus.trunk+=span
 	for bus: Dictionary in nets.values():
-		bus.loss=minf(.095,bus.length*.00019)
+		bus.loss=minf(.22,(bus.length-bus.trunk)*.00019+bus.trunk*.000028)
 		bus.loads.sort_custom(_earlier)
 		bus.banks.sort_custom(_earlier)
 
@@ -154,11 +160,12 @@ static func available(u: Dictionary) -> bool:
 
 func dispatch(now: float, dt: float) -> void:
 	refresh_panels(now)
+	var vector := sun(now)
 	for net: Dictionary in nets.values():
-		_supply(net,dt)
+		_supply(net,dt,vector)
 
 
-func _supply(net: Dictionary, dt: float) -> void:
+func _supply(net: Dictionary, dt: float, vector: Vector3) -> void:
 	var total := 0.
 	var dt_h := maxf(dt,.0001)/3600.
 	var discharge := 0.
@@ -169,16 +176,32 @@ func _supply(net: Dictionary, dt: float) -> void:
 		p.flow=p.sun_kw if p.powered else 0.
 		total+=p.flow
 	total*=1.-net.loss
+	net.solar=total
+	var firm := 0.
+	var charge_rate := 0.
+	for u: Dictionary in net.landers:
+		u.powered=available(u)
+		u.limit=Generators.thermal_rating(u.get("heat",0.)) if u.powered else 0.
+		firm+=u.limit*(1.-net.loss)
+	var backup := 0.
+	var reserve := 0.
+	for u: Dictionary in net.cells:
+		u.powered=available(u)
+		var fuel := Generators.reserve_kj(u) if u.powered else 0.
+		u.limit=minf(Generators.CELL_KW,fuel/maxf(dt,.0001))
+		reserve+=fuel
+		backup+=u.limit*(1.-net.loss)
 	for b: Dictionary in net.banks:
 		b.powered=available(b)
 		b.flow=0.
 		if not b.powered: continue
 		var spec: Dictionary = CELLS[b.kind]
 		var rate: float = spec.output*b.get("multiplier",1.)
+		charge_rate+=minf(spec.input*b.get("multiplier",1.),(charge_limit(b)-b.energy)/(dt_h*spec.efficiency))
 		discharge+=minf(rate,b.energy/dt_h)
 		level+=b.energy
 		cap+=charge_limit(b)
-	var possible := total+discharge
+	var possible := total+firm+discharge+backup
 	var requested := 0.
 	var served := 0.
 	net.shed.clear()
@@ -191,13 +214,28 @@ func _supply(net: Dictionary, dt: float) -> void:
 		requested+=draw
 		# An idle line that has just shed an industrial load must rebuild
 		# enough reserve for two complete press cycles instead of rapidly cycling the relay.
-		var shortfall := maxf(0.,draw+served-total)
-		var restart: bool = not u.powered and u.priority>=2 and shortfall>0. and level*3600.<shortfall*51.
+		var shortfall := maxf(0.,draw+served-total-firm)
+		var restart: bool = not u.powered and u.priority>=2 and shortfall>0. and level*3600.+reserve*(1.-net.loss)<shortfall*51.
+		if not net.landers.is_empty():
+			# Give a throttled supply time to shed heat before restarting
+			# heavy gear. An emergency load can always take available power.
+			if u.powered and u.priority>=2 and served+draw>possible+.000001:
+				u.retry=6.
+			elif u.get("retry",0.)>0.:
+				u.retry=maxf(0.,u.retry-dt)
+				if u.priority>=2 and served+draw>total: restart=true
 		u.powered=not restart and served+draw<=possible+.000001
 		if u.powered:
 			served+=draw
 			u.flow=-draw
 		else: net.shed.append(u.id)
+	# Limit the radiator load to energy the settlement can actually use.
+	net.firm=0.
+	for u: Dictionary in net.landers:
+		var kw := clampf((served+charge_rate-total)/(1.-net.loss),0.,u.limit)
+		Generators.update_lander(u,kw,vector,dt)
+		net.firm+=kw*(1.-net.loss)
+		total+=kw*(1.-net.loss)
 	var residual := total-served
 	var flow := 0.
 	for b: Dictionary in net.banks:
@@ -217,6 +255,22 @@ func _supply(net: Dictionary, dt: float) -> void:
 		level+=b.energy-before
 		residual+=b.flow
 		flow+=b.flow
+	# Stored gas has the highest replacement cost and is dispatched last.
+	net.backup=0.
+	net.reserve_kj=0.
+	for u: Dictionary in net.cells:
+		var kw := clampf(-residual/(1.-net.loss),0.,u.limit)
+		# A final fraction of a reaction may be too short for one whole
+		# load step. Close it into the dump resistor and credit its water.
+		# Only a shortage can trigger the resistor, never a disconnected load.
+		if dt>0. and requested>served+.000001 and u.limit>0. and u.get("work_kj",0.)>0.:
+			if u.work_kj<=u.limit*dt+.000001 and Generators.pairs(u)==0:
+				kw=u.limit
+		Generators.dispense(u,kw,dt)
+		net.backup+=kw*(1.-net.loss)
+		if u.powered: net.reserve_kj+=Generators.reserve_kj(u)
+		residual+=kw*(1.-net.loss)
+		total+=kw*(1.-net.loss)
 	net.generation=total
 	net.request=requested
 	net.served=served
@@ -235,6 +289,9 @@ func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array
 	var values: Array = []
 	var level: float = bus.charge
 	var demand: float = bus.request
+	var fuel: float = bus.reserve_kj*(1.-bus.loss)
+	var heat := {}
+	for lander: Dictionary in bus.landers: heat[lander.id]=lander.get("heat",0.)
 	for n in count+1:
 		var s := now+n*spacing
 		var power := 0.
@@ -243,11 +300,40 @@ func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array
 			var measurement := panel_at(panel.position,panel.yaw,s,panel.id)
 			power+=measurement.kw*panel.get("multiplier",1.)
 		power*=1.-bus.loss
+		var direct := power
+		for u: Dictionary in bus.landers:
+			if not available(u): continue
+			var peak := Generators.thermal_rating(heat[u.id])
+			var load := minf(maxf(0.,demand-power)/(1.-bus.loss),peak)
+			if n>0:
+				heat[u.id]=Generators.thermal_step(heat[u.id],load,Generators.cooling_capacity(u,sun(s)),spacing)
+			power+=load*(1.-bus.loss)
 		var remaining := power-demand
 		if n>0:
-			var delta := (remaining*spacing/3600.)*(.89 if remaining>0. else 1.)
-			level=clampf(level+delta,0.,bus.capacity)
+			# Integrate rate limits in priority order, including the useful
+			# conversion loss of each class of store.
+			var bank_rate := 0.
+			var intake_loss := 0.
+			for bank: Dictionary in bus.banks:
+				if not available(bank): continue
+				var spec: Dictionary=CELLS[bank.kind]
+				var rate: float=(spec.input if remaining>0. else spec.output)*bank.get("multiplier",1.)
+				bank_rate+=rate
+				intake_loss+=rate*(1.-spec.efficiency)
+			if remaining>0.:
+				var gain := minf(remaining,bank_rate)*(1.-intake_loss/maxf(.00001,bank_rate))
+				level=minf(bus.capacity,level+gain*spacing/3600.)
+			elif remaining<0.:
+				var used := minf(-remaining,minf(level*3600./spacing,bank_rate))
+				level=maxf(0.,level-used*spacing/3600.)
+				remaining+=used
+				for c: Dictionary in bus.cells:
+					if not available(c) or fuel<=0. or remaining>=0.: continue
+					var out := minf(-remaining,minf(fuel/spacing,Generators.CELL_KW*(1.-bus.loss)))
+					fuel-=out*spacing
+					remaining+=out
+					power+=out
 		values.append({"time":s,"power":power,"reserve":level,"demand":demand,
-			"shed":level<.00001 and remaining<-.01})
+			"sun":direct,"fuel":fuel,"shed":bus.absent>.01 if n==0 else remaining<-.01})
 	_forecast[key]=values
 	return values

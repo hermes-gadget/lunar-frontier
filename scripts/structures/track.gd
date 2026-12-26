@@ -7,18 +7,14 @@ const Way := preload("res://scripts/sim/guideway.gd")
 const Region := preload("res://scripts/world/region.gd")
 const Solid := preload("res://scripts/structures/solid.gd")
 const TRACK := [preload("res://assets/industry/rail.glb"),preload("res://assets/industry/rail_far.glb")]
-const SLED := [preload("res://assets/industry/sled.glb"),preload("res://assets/industry/sled_far.glb")]
+const Carrier := preload("res://scripts/structures/sled.gd")
+const Line := preload("res://scripts/sim/production.gd")
 var route: Dictionary
-var bogie := Node3D.new()
-var car: Array[Node3D] = []
-var boxes: Array[Node3D] = []
-var wheels: Array[Node3D] = []
+var carriers: Array[Carrier] = []
+var _threshold := 65.
 var groups: Array[MultiMeshInstance3D] = []
 var bodies: StaticBody3D
-var payload := ""
-var _crate_cache := {}
-var _distant := false
-var _threshold := 65.
+
 
 
 func make(plan: Dictionary, field: Region, quality: int, physical := true) -> void:
@@ -50,22 +46,45 @@ func make(plan: Dictionary, field: Region, quality: int, physical := true) -> vo
 		_instances(sample,"RailSpan",spans)
 		_instances(sample,"RailSupport",legs)
 		sample.free()
-	add_child(bogie)
-	bogie.name="Carrier"
-	for lod in 2:
-		var model: Node3D = SLED[lod].instantiate()
-		bogie.add_child(model)
-		car.append(model)
-		if lod==0:
-			for id in ["SledFrontRoller","SledRearRoller"]:
-				wheels.append(model.find_child(id,true,false))
-		model.visible = lod==0
 	set_detail(quality)
-	travel(0.)
+	_add_carrier()
+
+
+func _add_carrier() -> Carrier:
+	var unit := Carrier.new()
+	add_child(unit)
+	unit.make(route,_threshold)
+	unit.travel(0.)
+	carriers.append(unit)
+	return unit
+
+
+func display(line: Dictionary, fraction: float, eye: Vector3) -> void:
+	var cars: Array = line.cars
+	var prev: float = route.length
+	while carriers.size()<cars.size(): _add_carrier()
+	for i in carriers.size():
+		var unit := carriers[i]
+		if i>=cars.size():
+			unit.visible=i==0
+			if unit.visible:
+				unit.load_carrier("")
+				unit.travel(0.)
+				unit.observe(eye)
+			continue
+		var data: Dictionary=cars[i]
+		unit.show()
+		unit.load_carrier(data.item)
+		var m: float = data.s
+		if line.running: m=minf(prev,m+fraction*Line.SLED_SPEED)
+		unit.travel(m)
+		unit.observe(eye)
+		prev=m-Line.SLED_GAP
 
 
 func set_detail(quality: int) -> void:
 	_threshold = [21.,36.,58.,88.][clampi(quality,0,3)]
+	for car in carriers: car._threshold=_threshold
 	for i in groups.size():
 		var g := groups[i]
 		var cutoff: float = _threshold + route.length*.38
@@ -90,38 +109,3 @@ func _instances(sample: Node3D, id: String, group: Array[Transform3D]) -> void:
 	series.name=id+str(groups.size())
 	add_child(series)
 	groups.append(series)
-
-
-func load_carrier(cargo: String) -> void:
-	if cargo==payload: return
-	for box in boxes: box.hide()
-	payload=cargo
-	boxes=[]
-	if cargo.is_empty(): return
-	if not _crate_cache.has(cargo):
-		var samples: Array[Node3D] = []
-		for lod in 2:
-			var src := load(Catalog.crate(cargo,lod>0)) as PackedScene
-			var item: Node3D = src.instantiate()
-			car[lod].add_child(item)
-			item.position=Vector3(0.,1.35,0.)
-			samples.append(item)
-		_crate_cache[cargo]=samples
-	boxes=_crate_cache[cargo]
-	for box in boxes: box.show()
-
-
-func travel(metres: float) -> void:
-	bogie.transform=Way.sample(route,metres)
-	if not _distant:
-		var phase := fmod(-metres/.095,TAU)
-		for pair in wheels: pair.rotation.x=phase
-
-
-func observe(eye: Vector3) -> void:
-	var distance := eye.distance_to(bogie.global_position)
-	var far := distance>_threshold+(-2. if _distant else 2.)
-	if far!=_distant:
-		_distant=far
-		car[0].visible=not far
-		car[1].visible=far

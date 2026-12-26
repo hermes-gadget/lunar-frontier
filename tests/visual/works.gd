@@ -65,18 +65,22 @@ func span(source: String, destination: String, material: String) -> Track:
 	var port: Vector3 = plants[source].socket("RailRight")
 	check((at*(Vector3.UP*Way.BED)).distance_to(port)<.002,"Sled outlet")
 	check(line.groups.size()==4,"Combined LOD instances")
+	var visited := {}
 	for cargo in Catalog.CARGO:
-		line.load_carrier(cargo)
-		line.observe(Vector3.ZERO)
-		check(not line.car[0].visible and line.car[1].visible,"Distant freight")
-		line.observe(base)
-		check(line.car[0].visible and not line.car[1].visible,"Near freight")
-		check(line.boxes[0].position.y>=1.349,"Load pad")
+		var art := Catalog.crate(cargo)
+		if visited.has(art): continue
+		visited[art]=true
+		line.carriers[0].load_carrier(cargo)
+		line.carriers[0].observe(Vector3.ZERO)
+		check(not line.carriers[0].car[0].visible and line.carriers[0].car[1].visible,"Distant freight")
+		line.carriers[0].observe(base)
+		check(line.carriers[0].car[0].visible and not line.carriers[0].car[1].visible,"Near freight")
+		check(line.carriers[0].boxes[0].position.y>=1.349,"Load pad")
 	for i in 61:
-		line.travel(plan.length*i/60.)
-		check(line.bogie.transform.is_finite(),"Carrier travel")
-	line.load_carrier(material)
-	line.travel(plan.length*.53)
+		line.carriers[0].travel(plan.length*i/60.)
+		check(line.carriers[0].transform.is_finite(),"Carrier travel")
+	line.carriers[0].load_carrier(material)
+	line.carriers[0].travel(plan.length*.53)
 	return line
 
 
@@ -193,7 +197,7 @@ func _run() -> void:
 	check(not press.hinge.PressHeat.visible and not press.heat.visible,"Cold idle")
 	for circuit in press.circuits:
 		check(not circuit.part.get_active_material(circuit.surface).emission_enabled,"Power isolation")
-	if ha: ha.load_carrier("")
+	if ha: ha.carriers[0].load_carrier("")
 	await shot("folded",Vector3(7.,4.25,-33),Vector3(-2.51,2.46,-23),40.)
 	await shot("no_power",Vector3(-3.38,2.45,-5.35),Vector3(-.77,1.94,-.65),43.)
 	press.sample(2.2,.5,true,.35,"live")

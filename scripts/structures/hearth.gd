@@ -34,17 +34,7 @@ func make() -> void:
 	var coatings := {}
 	for part: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
 		part.layers |= LIGHT_MASK
-		# Apply anti-glare finishes in this light rig. Share them within the
-		# assembly and keep the glass in the source scene editable.
-		for i in part.mesh.get_surface_count():
-			var original := part.get_active_material(i) as StandardMaterial3D
-			if original and original.resource_name in ["Hearth_pane","Hearth_smoke","Hearth_visor"]:
-				if not coatings.has(original):
-					var film := original.duplicate() as StandardMaterial3D
-					film.roughness = .31 if original.resource_name=="Hearth_pane" else .37
-					film.metallic_specular = .27
-					coatings[original] = film
-				part.set_surface_override_material(i,coatings[original])
+		finish_glass(part,coatings)
 	for id in ["Inez","Sam","Noor"]:
 		var tag := cabin.find_child("Locker"+id,true,false) as Node3D
 		tags.append(tag)
@@ -55,6 +45,20 @@ func make() -> void:
 		_lamp(lock, "LockLight"+id,Color("e3eeff"),.86,3.4)
 	_lamp(lock,"LockLightApron",Color("fff0d8"),.66,4.1,true)
 	set_doors(0.,0.)
+
+
+static func finish_glass(part: MeshInstance3D, coatings: Dictionary) -> void:
+	# Apply anti-glare finishes in this light rig. Share them within the
+	# assembly and keep the glass in the source scene editable.
+	for i in part.mesh.get_surface_count():
+		var original := part.get_active_material(i) as StandardMaterial3D
+		if original and original.resource_name in ["Hearth_pane","Hearth_smoke","Hearth_visor"]:
+			if not coatings.has(original):
+				var film := original.duplicate() as StandardMaterial3D
+				film.roughness = .31 if original.resource_name=="Hearth_pane" else .37
+				film.metallic_specular = .27
+				coatings[original] = film
+			part.set_surface_override_material(i,coatings[original])
 
 
 func _lamp(root: Node3D, marker: String, hue: Color, energy: float, radius: float, apron := false) -> void:

@@ -53,3 +53,9 @@ Both use automatic engine mesh LODs and separate shadow meshes. The source maste
 | Tern H8 | Eight steering and suspension stations, deployable jacks, three translating tables, nine cargo slots, optical head and powered cable reel. 340,012 unique triangles, 594,876 with instancing. Seven surface maps preserved in the Blender texture directory. | [Blender source and control contract](../art/hauler/README.md) · [measurements](../assets/hauler/manifest.json) |
 
 Industrial models retain full source geometry and Godot mesh LODs. Low and distant views use the same sockets and cargo gauge. Power leads are indexed surfaces extruded along the measured relief to the actual connectors, including ferrules, collars and insulating rings. Chassis, connectors, rails, loads and support members originate in the Blender masters.
+
+### Living quarters and laboratory
+
+[Rebuild the pressure extensions](../art/settlement/README.md) from the original Blender masters. C02 uses 534,764 runtime triangles and W03 uses 546,760. Each has eight 1024 × 1024 maps, separately switched arrival props, original instrument lettering, four primary cabin lights and eight task lights. Their Blender registration drawings provide seal motion, workstation markers and furniture collision in metres. Runtime light energy and specular response are set for the game camera.
+
+The first-person inspection enters from the H01 ramp. It verifies both collars, the C02 mess and berths, the W03 plant rack, circuit bench and navigation displays. Moonlight visibility, powered task lighting, emergency power and the arrival groups are controlled by the expedition. The crew animation review is separate.

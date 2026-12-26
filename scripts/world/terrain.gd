@@ -17,6 +17,7 @@ var _grid: ArrayMesh
 var _chunks: Dictionary = {}
 var _collision: CollisionShape3D
 var _patch_center := Vector2i(10000, 10000)
+var _surface_revision := -1
 var _eye := Vector2(10000,10000)
 var _range := 1.5
 var _min_tile := 64
@@ -66,7 +67,8 @@ func follow(view_position: Vector3, physical_origin: Vector3) -> void:
 
 	var cx := clampi(roundi(physical_origin.x / CELL) * CELL, -Region.LIMIT + CELL, Region.LIMIT - CELL)
 	var cz := clampi(roundi(physical_origin.z / CELL) * CELL, -Region.LIMIT + CELL, Region.LIMIT - CELL)
-	if _patch_center != Vector2i(cx,cz):
+	if _patch_center != Vector2i(cx,cz) or _surface_revision!=region.revision:
+		_surface_revision=region.revision
 		_patch_center = Vector2i(cx,cz)
 		_collision.shape = region.collision_patch(_patch_center, PATCH)
 		_collision.position = Vector3(cx,0,cz)

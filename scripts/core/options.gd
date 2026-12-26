@@ -437,5 +437,6 @@ func world_effects(world: Node, force := false) -> void:
 	world.visor.color_ok = [Color("8fe6da"),Color("6cc5ff"),Color("a8f6c1")][data.color_mode]
 	world.visor.color_warn = [Color("ff8b49"),Color("ffc45c"),Color("dcacff")][data.color_mode]
 	world.quality = quality()
+	world.camp.resolution(world.quality)
 	world.valley.update_view(world.camera.position,world.actor.position)
 	_effective = data.duplicate()

@@ -1,0 +1,583 @@
+class_name FieldYard
+extends RefCounted
+## This is the authoritative simulation. Scene nodes mirror it, never own cargo.
+## All transactions check their endpoints again at commit time.
+const Catalog := preload("res://scripts/sim/catalog.gd")
+const Region := preload("res://scripts/world/region.gd")
+const Foundation := preload("res://scripts/sim/foundation.gd")
+const Power := preload("res://scripts/sim/grid.gd")
+const Generator := preload("res://scripts/sim/generators.gd")
+const Pressure := preload("res://scripts/sim/pressure.gd")
+const Way := preload("res://scripts/sim/guideway.gd")
+const Line := preload("res://scripts/sim/production.gd")
+const STEP := .25
+const PACK_LIMIT := 135.
+const TRUCK_LIMIT := 1100.
+const BELT_PRICE := 1
+const MAX_REACH := 29.
+const DOCK_RADIUS := 12.
+const FRAME_RADIUS := 22.
+const ERECT := {"hearth":5.2,"solar":3.65,"mast":3.4,"press":3.2,"digger":3.2,
+	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"fission":12.}
+const HABITABLE := ["hearth","crew_wing","workshop"]
+signal changed(reason: String, id: int)
+signal produced(unit: int, output: Dictionary)
+signal sent(sender: int, receiver: int, kind: String)
+signal power_gap(bus: int)
+signal event(text: String, detail: String)
+
+var field: Region
+var survey := Foundation.new()
+var grid := Power.new()
+var units := {}
+var leads := {}
+var lines := {}
+var caches := {}
+var pack := {}
+var truck := {}
+var printed := {}
+var shipped := {}
+var phase := 1
+var frames := 0
+var unlimited := false
+var sandbox := false
+var time := 0.
+var count := 1
+var revision := 0
+var last_error := ""
+var _accum := 0.
+var _obstacles := []
+var _active_gaps := {}
+var _was_built := {}
+
+
+func setup(region: Region, geology, creative := false, waive := false) -> void:
+	field=region
+	survey.setup(region,geology)
+	grid.field=region
+	sandbox=creative
+	unlimited=creative and waive
+	frames=62 if creative else 0
+	rebuild()
+
+
+func new_id() -> int:
+	var i := count
+	count+=1
+	return i
+
+
+func reject(reason: String) -> int:
+	last_error=reason
+	return -1
+
+
+func rebuild(grade := false) -> void:
+	revision+=1
+	_obstacles=survey.obstacles(units,lines)
+	if grade:
+		field.grade(Foundation.beds(units))
+		for r: Dictionary in lines.values():
+			var path := Way.plan(units[r.a],units[r.b],field)
+			if not path.ok: continue
+			var ratio: float = path.length/r.path.length
+			for load: Dictionary in r.cars:
+				load.s=clampf(load.s*ratio,0.,path.length)
+			r.path=path
+	grid.rebuild(units,leads)
+	_balance(0.)
+
+
+func obstacles() -> Array:
+	return _obstacles.duplicate()
+
+
+func unlocked(kind: String) -> bool:
+	return Catalog.CARDS.has(kind) and (sandbox or phase>=Catalog.CARDS[kind].unlock)
+
+
+func closest(kind: String, position: Vector3, distance := INF, powered_only := false) -> int:
+	var result := 0
+	for u: Dictionary in units.values():
+		if u.kind!=kind or (powered_only and not u.powered): continue
+		var d: float = position.distance_to(u.position)
+		if d<distance:
+			distance=d
+			result=u.id
+	return result
+
+
+func available_frames(at: Vector3) -> int:
+	var amount := frames
+	for u: Dictionary in units.values():
+		if u.kind in ["depot","press"] and at.distance_to(u.position)<=FRAME_RADIUS:
+			amount+=int(u.stock.get("frame",0))
+	return amount
+
+
+func parts_stock(at: Vector3) -> Array:
+	var stores := []
+	for unit: Dictionary in units.values():
+		if unit.kind in ["depot","assembler","dispatch"] and at.distance_to(unit.position)<=FRAME_RADIUS:
+			stores.append(unit.stock)
+	stores.append(pack)
+	return stores
+
+
+func missing(need: Dictionary, at: Vector3) -> String:
+	if unlimited or need.is_empty(): return ""
+	var supply := {}
+	for inventory in parts_stock(at): Line.add(supply,inventory)
+	var list := PackedStringArray()
+	for k: String in need:
+		var short := int(need[k])-int(supply.get(k,0))
+		if short>0: list.append(Catalog.freight(k,short))
+	return ", ".join(list)
+
+
+func consume(need: Dictionary, at: Vector3) -> Dictionary:
+	if need.is_empty() or unlimited: return {}
+	if not missing(need,at).is_empty(): return {}
+	var spent := {}
+	for store in parts_stock(at):
+		for k: String in need:
+			Line.move(store,spent,k,need[k]-int(spent.get(k,0)))
+	return spent
+
+
+func collar(id: int) -> int:
+	for u: Dictionary in units.values():
+		if u.get("parent",0)==id: return u.id
+	return 0
+
+
+func socket_for(kind: String, target: Vector3, radius := 13.) -> Dictionary:
+	var parent_kind: String = Catalog.CARDS[kind].get("collar","")
+	var dock := {}
+	for u: Dictionary in units.values():
+		if u.kind!=parent_kind or collar(u.id)>0: continue
+		var p: Vector3 = u.position+Vector3.BACK.rotated(Vector3.UP,u.yaw)*10.
+		var distance := Foundation.xz(target-p).length()
+		if distance<radius:
+			radius=distance
+			dock={"position":p,"yaw":u.yaw,"id":u.id}
+	return dock
+
+
+func keep_clear(kind: String, at: Vector3) -> String:
+	if kind=="fission":
+		if Foundation.xz(at).length()<Generator.SEPARATION:
+			return "Keep at least 1 km from Shearwater."
+		if not sandbox and closest("fission",at)>0:
+			return "One sealed power lander is assigned to this mission."
+		for u: Dictionary in units.values():
+			if u.kind in HABITABLE and Foundation.xz(u.position-at).length()<Generator.SEPARATION:
+				return "Keep at least 1 km from inhabited modules."
+	elif kind in HABITABLE:
+		for u: Dictionary in units.values():
+			if u.kind=="fission" and Foundation.xz(u.position-at).length()<Generator.SEPARATION:
+				return "Keep habitation 1 km from the power lander."
+	return ""
+
+
+func spend(quantity: int, at: Vector3) -> int:
+	if unlimited: return 0
+	if quantity>available_frames(at): return reject("Need %d build frames. Salvage equipment or collect frames from a press." % quantity)
+	# Consume local pallets first to leave the portable kit for remote work.
+	var left := quantity
+	var spent := {}
+	for unit: Dictionary in units.values():
+		if left<=0: break
+		if unit.kind not in ["depot","press"] or at.distance_to(unit.position)>FRAME_RADIUS: continue
+		left-=Line.move(unit.stock,spent,"frame",left)
+	frames-=left
+	return quantity
+
+
+func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_price := true) -> Dictionary:
+	if not Catalog.CARDS.has(kind): return {"ok":false,"message":"Unknown installation."}
+	var spec: Dictionary = Catalog.CARDS[kind]
+	var obs := _obstacles+avoid
+	var dock := {}
+	if spec.has("collar"):
+		dock=socket_for(kind,point)
+		if not dock.is_empty():
+			point=dock.position
+			yaw=dock.yaw
+			for i in obs.size():
+				if obs[i].id==dock.id:
+					obs.remove_at(i)
+					break
+	var info := survey.plan(kind,point,yaw,obs,not dock.is_empty())
+	info.parent=dock.get("id",0)
+	if spec.has("collar") and dock.is_empty():
+		info.ok=false
+		info.message="Aim at a free rear collar on "+Catalog.noun(spec.collar)+"."
+		return info
+	if not info.ok: return info
+	var separation := keep_clear(kind,info.position)
+	var needed := missing(spec.get("parts",{}),info.position)
+	if not unlocked(kind):
+		info.message="Requires phase %d." % Catalog.CARDS[kind].unlock
+		info.ok=false
+	elif kind=="digger" and not sandbox and ({"ore":1,"ice":2,"basalt":3,"ilmenite":3,"silica":3}.get(info.mineral,6)>phase):
+		info.message="This seam needs a later survey kit."
+		info.ok=false
+	elif not separation.is_empty():
+		info.message=separation
+		info.ok=false
+	elif check_price and not needed.is_empty():
+		info.message="Bring "+needed+"."
+		info.ok=false
+	elif check_price and not unlimited and available_frames(info.position)<Catalog.CARDS[kind].cost:
+		info.message="Not enough build frames within reach."
+		info.ok=false
+	return info
+
+
+func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nearby := false) -> int:
+	last_error=""
+	var plan := preview(kind,p,yaw,avoid)
+	if not plan.ok: return reject(plan.message)
+	var spec: Dictionary = Catalog.CARDS[kind]
+	var cost := spend(spec.cost,plan.position)
+	if cost<0: return -1
+	var id := new_id()
+	var u := {"id":id,"kind":kind,"position":plan.position,"yaw":plan.yaw,"mineral":plan.mineral,
+		"cost":cost,"level":1,"multiplier":1.,"enabled":true,"fault":false,"powered":false,
+		"priority":spec.priority,"draw":spec.kw,"deploy":ERECT.get(kind,2.55),"duty":"deploy",
+		"flow":0.,"energy":0.,"sun_kw":0.,"light_note":"","bus":id,"running":false,
+		"stock":{},"batch":{},"in_process":false,"phase":0.,"shaft":0.,"batches":0,
+		"pressure":0.,"age":0.,"home":false,"parent":plan.parent,
+		"parts":consume(spec.get("parts",{}),plan.position)}
+	if kind=="cell": u.work_kj=0.
+	if kind=="fission": u.heat=0.
+	if kind in HABITABLE: Pressure.prime(u)
+	units[id]=u
+	_was_built[kind]=true
+	if plan.parent>0: _add_wire(plan.parent,id,"internal")
+	elif link_nearby:
+		var best := 24.
+		var target := 0
+		for other: Dictionary in units.values():
+			if id==other.id: continue
+			var d: float = plan.position.distance_to(other.position)
+			if d<best:
+				best=d
+				target=other.id
+		if target!=0: _add_wire(id,target,"auto")
+	rebuild(true)
+	changed.emit("install",id)
+	return id
+
+
+func _add_wire(a: int,b: int, mode := "lead") -> int:
+	var id := new_id()
+	leads[id]={"id":id,"a":a,"b":b,"closed":true,"mode":mode}
+	return id
+
+
+func high_voltage(a: int,b: int) -> bool:
+	return units[a].kind=="pylon" and units[b].kind=="pylon"
+
+
+func link_check(a: int,b: int) -> String:
+	if a==b or not units.has(a) or not units.has(b): return "Choose another machine."
+	var span: float = units[a].position.distance_to(units[b].position)
+	if high_voltage(a,b):
+		if span>Generator.TRUNK: return "Transmission reel ends at 1.4 km. Add a pylon."
+	elif span>Power.WIRE_LIMIT:
+		return "Cable reel ends at 185 m. Add a relay or another connection."
+	for link: Dictionary in leads.values():
+		if (link.a==a and link.b==b) or (link.a==b and link.b==a): return "Already connected."
+	return ""
+
+
+func wire(a: int,b: int) -> int:
+	last_error=link_check(a,b)
+	if last_error!="": return -1
+	var id := _add_wire(a,b,"trunk" if high_voltage(a,b) else "lead")
+	rebuild()
+	changed.emit("wire",id)
+	return id
+
+
+func adjacent(id: int, list: Dictionary) -> Array[int]:
+	var result: Array[int] = []
+	for edge: Dictionary in list.values():
+		if edge.a==id or edge.b==id: result.append(edge.id)
+	return result
+
+
+func rail_check(a: int,b: int) -> Dictionary:
+	if a==b or not units.has(a) or not units.has(b):
+		return {"ok":false,"message":"Choose another installation."}
+	var src: Dictionary = units[a]
+	var dst: Dictionary = units[b]
+	if not Line.can_connect(src,dst):
+		return {"ok":false,"message":"The receiver needs a different product."}
+	for r: Dictionary in lines.values():
+		if r.a==a: return {"ok":false,"message":"Output already in use."}
+		if r.b==b: return {"ok":false,"message":"Intake already in use."}
+	var path := Way.plan(src,dst,field)
+	if not path.ok: return path
+	var rest: Array = []
+	for check: Dictionary in _obstacles:
+		if check.id!=a and check.id!=b: rest.append(check)
+	return survey.track_clear(path,rest)
+
+
+func rail(a: int,b: int) -> int:
+	last_error=""
+	var path := rail_check(a,b)
+	if not path.ok: return reject(path.message)
+	var cost := spend(BELT_PRICE,units[b].position)
+	if cost<0: return -1
+	var id := new_id()
+	lines[id]={"id":id,"a":a,"b":b,"cost":cost,"path":path,"filter":"","enabled":true,
+		"running":false,"cars":[],"delivered":0,"cooldown":0.,"next_car":1,"duty":"idle","candidate":""}
+	rebuild()
+	changed.emit("rail",id)
+	return id
+
+
+func toggle(id: int) -> bool:
+	var reason := ""
+	if units.has(id):
+		var u: Dictionary = units[id]
+		u.enabled=not u.enabled
+		reason="switch"
+	elif leads.has(id):
+		leads[id].closed=not leads[id].closed
+		reason="breaker"
+	elif lines.has(id):
+		lines[id].enabled=not lines[id].enabled
+		reason="line_switch"
+	else: return false
+	rebuild()
+	changed.emit(reason,id)
+	return true
+
+
+func _store_at(p: Vector3, stock: Dictionary) -> void:
+	if stock.is_empty(): return
+	for cache: Dictionary in caches.values():
+		if p.distance_to(cache.position)<2.:
+			Line.add(cache.stock,stock)
+			return
+	var id := new_id()
+	caches[id]={"id":id,"position":field.ground(Foundation.xz(p)),"stock":stock.duplicate()}
+
+
+func _remove_line(id: int) -> void:
+	var line: Dictionary = lines[id]
+	for car: Dictionary in line.cars:
+		var at := Way.sample(line.path,car.s).origin
+		_store_at(at,{car.item:1})
+	frames+=line.cost
+	lines.erase(id)
+
+
+func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
+	last_error=""
+	var original := frames
+	var ground_changed := false
+	if units.has(id):
+		var u: Dictionary = units[id]
+		if collar(id)>0: return reject("Remove the attached pressure wing first.")
+		var check := Foundation.collision_area(u)
+		if Foundation.inside(suit,check,.2) or Foundation.inside(rover,check,1.9):
+			return reject("Clear the work site before reclaiming it.")
+		for w: int in adjacent(id,leads): leads.erase(w)
+		for e: int in adjacent(id,lines): _remove_line(e)
+		var loose: Dictionary = u.stock.duplicate()
+		Line.add(loose,u.batch)
+		Line.add(loose,u.get("parts",{}))
+		if u.get("work_kj",0.)>0.: Line.add(loose,{"water":1})
+		_store_at(u.position,loose)
+		frames+=u.cost
+		units.erase(id)
+		ground_changed=true
+	elif leads.has(id):
+		if leads[id].mode=="internal": return reject("The feed is part of the pressure collar. Use its breaker.")
+		leads.erase(id)
+	elif lines.has(id): _remove_line(id)
+	else: return reject("Nothing to reclaim here.")
+	rebuild(ground_changed)
+	changed.emit("remove",id)
+	return frames-original
+
+
+func choose_recipe(id: int, key: String) -> bool:
+	last_error=""
+	if not units.has(id) or not Line.RECIPES.has(key):
+		reject("No such process.")
+		return false
+	var u: Dictionary=units[id]
+	var process: Dictionary=Line.RECIPES[key]
+	if u.kind=="digger" or u.kind!=process.machine:
+		reject("Choose the correct machine for this process.")
+		return false
+	if not sandbox and phase<process.phase:
+		reject("Process opens in phase %d." % process.phase)
+		return false
+	if Line.recipe_id(u)==key: return true
+	# Never return duplicate inputs. The next batch can use the previous
+	# stock or the operator can take it along to a different line.
+	Line.add(u.stock,u.batch)
+	u.batch.clear()
+	u.phase=0.
+	u.in_process=false
+	u.recipe=key
+	rebuild()
+	changed.emit("recipe",id)
+	return true
+
+
+func improve(id: int) -> int:
+	last_error=""
+	if not units.has(id): return reject("No installation selected.")
+	var u: Dictionary = units[id]
+	if phase<2 and not sandbox: return reject("Unlock service tools in the next phase.")
+	if u.kind=="fission":
+		if u.get("loop",false): return reject("Secondary radiator circuit already fitted.")
+		var need := {"cryoloop":1,"radiator":1}
+		var short := missing(need,u.position)
+		if short!="": return reject("Bring "+short+".")
+		Line.add(u.parts,consume(need,u.position))
+		u.loop=true
+		u.level=2
+		rebuild()
+		changed.emit("improve",id)
+		return u.level
+	if u.level>=3: return reject("Already at full specification.")
+	if u.kind not in ["solar","battery","thermal"] and Line.recipe(u).is_empty():
+		return reject("This installation has no upgrades.")
+	var spent := spend(u.level+1,u.position)
+	if spent<0: return -1
+	u.cost+=spent
+	u.level+=1
+	u.multiplier=1.+.40*(u.level-1)
+	u.deploy=1.87
+	rebuild()
+	changed.emit("improve",id)
+	return u.level
+
+
+func _balance(dt: float) -> void:
+	for u: Dictionary in units.values(): Line.want(u)
+	for line: Dictionary in lines.values(): Line.demand_line(line,units[line.a],units[line.b])
+	grid.dispatch(time,dt)
+	if dt<=0.:
+		for u: Dictionary in units.values():
+			if not Power.available(u): continue
+			if not u.powered: u.duty="no_power"
+
+
+func tick(dt: float) -> void:
+	_accum+=dt
+	while _accum+.00000001>=STEP:
+		_accum-=STEP
+		_step(STEP)
+
+
+func _step(dt: float) -> void:
+	time+=dt
+	for unit: Dictionary in units.values():
+		unit.deploy=maxf(0.,unit.deploy-dt)
+		unit.age+=dt
+	_balance(dt)
+	for u: Dictionary in units.values():
+		if u.kind in HABITABLE:
+			Pressure.step_room(u,dt)
+			if u.kind=="workshop" and u.powered: u.shaft+=dt
+		if Line.step(u,dt,grid.nets[u.bus]):
+			var product: Dictionary = Line.recipe(u).output
+			Line.add(printed,product)
+			produced.emit(u.id,product)
+	for line: Dictionary in lines.values():
+		var item := Line.move_line(line,units[line.a],units[line.b],dt)
+		if item!="":
+			shipped[item]=shipped.get(item,0)+1
+			sent.emit(line.a,line.b,item)
+	for bus: Dictionary in grid.nets.values():
+		if bus.absent>.04:
+			if not _active_gaps.has(bus.id):
+				_active_gaps[bus.id]=time
+				power_gap.emit(bus.id)
+		else: _active_gaps.erase(bus.id)
+
+
+func take(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false, n := 999) -> int:
+	last_error=""
+	var source: Dictionary = units.get(id,caches.get(id,{}))
+	if source.is_empty(): return reject("Stock unavailable.")
+	var cargo: Dictionary = source.stock
+	var range_limit := DOCK_RADIUS if by_truck else 10.
+	var position := truck_at if by_truck else p
+	if position.distance_to(source.position)>range_limit:
+		return reject("Move closer to the loading point.")
+	if int(cargo.get(item,0))<=0: return reject("No stock available.")
+	if item=="frame" and not by_truck:
+		var amount := mini(n,cargo[item])
+		frames+=amount
+		cargo[item]-=amount
+		if cargo[item]==0: cargo.erase(item)
+		if cargo.is_empty() and caches.has(id): caches.erase(id)
+		changed.emit("transfer",id)
+		return amount
+	var cargo_bay := truck if by_truck else pack
+	var free := (TRUCK_LIMIT if by_truck else PACK_LIMIT)-Line.mass(cargo_bay)
+	var can := floori(free/Catalog.CARGO[item].kg)
+	if can<1: return reject("Payload limit. Unload first.")
+	var moved := Line.move(cargo,cargo_bay,item,mini(n,can))
+	if cargo.is_empty() and caches.has(id): caches.erase(id)
+	changed.emit("transfer",id)
+	return moved
+
+
+func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false, n := 999) -> int:
+	last_error=""
+	if not units.has(id): return reject("No receiver here.")
+	var target: Dictionary = units[id]
+	if (truck_at if by_truck else p).distance_to(target.position)>(DOCK_RADIUS if by_truck else 10.):
+		return reject("Move closer to the receiving station.")
+	if not Line.accepts(target,item): return reject("Receiver has no inlet for this material.")
+	var can := mini(n,Line.room(target,item))
+	if can<1: return reject("Storage full.")
+	var moved := 0
+	if item=="frame" and not by_truck:
+		moved=mini(can,frames)
+		frames-=moved
+		target.stock[item]=target.stock.get(item,0)+moved
+	else: moved=Line.move(truck if by_truck else pack,target.stock,item,can)
+	if moved<1: return reject("No matching cargo.")
+	changed.emit("transfer",id)
+	return moved
+
+
+func snapshot() -> Dictionary:
+	return {"units":units.duplicate(true),"leads":leads.duplicate(true),"lines":lines.duplicate(true),
+		"printed":printed.duplicate(),"shipped":shipped.duplicate(),"pack":pack.duplicate(),"truck":truck.duplicate(),
+		"counts":count,"phase":phase,"clock":time,"remainder":_accum,"frames":frames,
+		"known":_was_built.duplicate(),"caches":caches.duplicate(true)}
+
+
+func restore(state: Dictionary) -> void:
+	units=state.units.duplicate(true)
+	leads=state.leads.duplicate(true)
+	lines=state.lines.duplicate(true)
+	pack=state.pack.duplicate()
+	truck=state.truck.duplicate()
+	caches=state.caches.duplicate(true)
+	printed=state.printed.duplicate()
+	shipped=state.shipped.duplicate()
+	count=state.counts
+	phase=state.phase
+	time=state.clock
+	_accum=state.remainder
+	frames=state.frames
+	_was_built=state.known.duplicate()
+	_active_gaps.clear()
+	rebuild(true)
+	changed.emit("restore",0)

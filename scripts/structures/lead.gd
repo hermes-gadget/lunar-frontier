@@ -39,6 +39,10 @@ static func terminal(machine: Node3D, kind: String, toward: Vector3) -> Transfor
 			var side := machine.to_local(toward).x>=0.
 			point=machine.find_child("HabServiceStarboard" if side else "HabServicePort",true,false).global_position
 			nose=machine.global_basis.x*(1. if side else -1.)
+		"crew_wing","workshop":
+			var side := machine.to_local(toward).x>=0.
+			point=machine.at("ServiceR" if side else "ServiceL")
+			nose=machine.global_basis.x*(1. if side else -1.)
 		_:
 			point=machine.socket("PowerPort")
 			if kind in ["digger","press"]: nose=-nose
