@@ -134,3 +134,7 @@
 
 * Stacked site hints concealed the nearest mining target at the edge of the screen. Construction now indicates the nearest seam. The region map retains every destination.
 * The cargo row implied that all ten loads of ilmenite would fit in Kestrel. It now previews the transferable quantity and the exact shortfall for the next load.
+
+
+* The Freight pin could exhaust the entire map search despite an open approach within unloading range. Added candidate parking poses and clearance checks.
+* The course finder could direct a loaded rover over a crater with a moderate centre grade. Verified the new route around it with 13 silica pallets. Driving off route over the same rim can still roll a heavy vehicle.

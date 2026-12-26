@@ -196,6 +196,8 @@ func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) 
 	var close:=false
 	print("Begin ",label," ",rover.position," -> ",points[-1])
 	var photographed:={}
+	var record:bool="--drive-log" in OS.get_cmdline_user_args()
+	var marked:=false
 	for i in range(0,limit*60,2):
 		var at:Vector3=rover.position
 		var p:=Vector2(at.x,at.z)
@@ -224,6 +226,13 @@ func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) 
 		axis(JOY_AXIS_LEFT_X,signf(toward)*(.16+.84*absf(toward)))
 		axis(JOY_AXIS_TRIGGER_LEFT if reverse else JOY_AXIS_TRIGGER_RIGHT,(.16+.84*clampf(delta*.62,0.,1.)) if delta>0. else 0.)
 		brake(stopping or delta<-.48)
+		if record and left<90.:
+			if not marked:
+				tap(KEY_F5)
+				marked=true
+			if i%6==0:
+				print("Struts ",i," at ",at," normal ",rover.basis.y," velocity ",rover.linear_velocity,
+					" force ",rover.wheel_pressure,"   ",rover.grounded_wheels," wheels   cap ",rover.terrain_limit_mps)
 		if i%600==0:
 			print(label," ",i/60," s  ",marker,"  ",at,"  speed ",speed,"  worst ",worst,
 				" error ",error," steering ",game.pilot.steering,"  traction ",game.pilot.throttle)

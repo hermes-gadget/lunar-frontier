@@ -54,3 +54,10 @@ The trial requested 12.5 m/s outbound and 10 m/s on return, with preview braking
 ## Watching the tailgate
 
 The [instruments](../art/instruments/README.md) update the physical displays with speed, direction and gear. Reverse demand or a held rear view enables a single camera over the cargo bed. The visor and the passenger display share that texture. Switching views, parking and closing overlays release the controls. Taking a look with the mouse while pressing an analogue trigger preserves the trigger travel. The game also drops held inputs on focus or controller loss.
+
+
+## Approaching depots
+
+A depot pin can be inside a building. The map tests several approach bearings against the actual structures and rock population and seeks a stopping place within the 12 m tailgate radius. It tests centre grade, grade at each tyre line, lateral slope and the height of the ground between the two tracks. The camera can conceal a narrow crater under one side of the vehicle. On an uncharted shortcut the ridge assist will brake for irregular ground under the keel. It cannot choose a safe line for the driver.
+
+The empty and loaded rover still use the same 1.62 m/s² gravity. Slowing down reduces launch speed, but it cannot guarantee that a strut will reach the bottom of a rut. Cut a new line around the rim or recover the vehicle if it becomes stranded.

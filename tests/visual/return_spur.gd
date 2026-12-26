@@ -38,8 +38,11 @@ func leave_freight(item:String) -> void:
 	check(not game.pilot.driving,"Dismount after hauling "+item)
 	if failed:return
 	print("Exit position ",game.actor.position," cargo ",y.truck," work ",y.jobs[shop].status)
-	if game.actor.position.z> -26.:await head_to(-4.,-27.)
-	if not failed:await head_to(-6.,-28.)
+	if game.actor.position.z< -36.:
+		await head_to(-3.,-38.)
+	else:
+		if game.actor.position.z> -26.:await head_to(-4.,-27.)
+		if not failed:await head_to(-6.,-28.)
 	if failed:return
 	if not await inspect_near(shop):return
 	await truck_mode()

@@ -4,11 +4,11 @@ extends RefCounted
 
 const INTERVAL := 0.12
 const SPACING := 3.0
-const HALF_WIDTH := 1.35
+const HALF_WIDTH := 1.545
 const MOON_G := 1.62
 const CRUISE := 16.0
 const CRAWL := 2.35
-const APPROACH_DECEL := 1.50
+const APPROACH_DECEL := 1.42
 
 var limit_mps := CRUISE
 var _next_sample := 0.0
@@ -63,6 +63,11 @@ func _survey(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQueryParameters3D,
 		var bank := (samples.z - samples.x) * 0.5 / HALF_WIDTH
 		var grade := maxf(absf(slope), absf(bank))
 		var safe := lerpf(CRUISE, CRAWL, smoothstep(0.17, 0.73, grade))
+		# A diagonal rut can pitch the belly into the opposite lip even
+		# when the averaged crest and all three grades look passable.
+		var twist := absf(samples.y - (samples.x + samples.z) * 0.5)
+		if twist > 0.16:
+			safe = minf(safe, lerpf(5.25, CRAWL, smoothstep(0.16, 0.28, twist)))
 		if i >= 2:
 			# Convex crests unload the suspension at v²/r equal to gravity. A
 			# hollow can tolerate higher v²/r until it reaches the bump stops.
@@ -81,6 +86,6 @@ func _survey(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQueryParameters3D,
 
 func _approach(target: float, distance: float, rise: float, speed: float) -> float:
 	# v² = u² + 2as. Leave space for the nose, a sample period and actuator lag.
-	var available := maxf(0.0, distance - 2.75 - speed * (INTERVAL + 0.12))
+	var available := maxf(0.0, distance - 3.10 - speed * (INTERVAL + 0.12))
 	var work := APPROACH_DECEL * available + MOON_G * minf(0.0, rise)
 	return sqrt(target * target + 2.0 * maxf(0.0, work))

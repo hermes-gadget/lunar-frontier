@@ -3,7 +3,7 @@ extends "res://tests/visual/long_shadow.gd"
 ## then steer and brake along the same suggested markers through the region.
 
 
-func pick_trail(label:String) -> PackedVector2Array:
+func pick_trail(label:String,layer:=0) -> PackedVector2Array:
 	var empty:=PackedVector2Array()
 	var chart=game.chart
 	var prior:float=chart.kilometres
@@ -15,7 +15,7 @@ func pick_trail(label:String) -> PackedVector2Array:
 			return empty
 		var atlas=game.atlas
 		for i in 5:
-			if atlas.tab==0:break
+			if atlas.tab==layer:break
 			pad(JOY_BUTTON_RIGHT_SHOULDER)
 			await tick(3)
 		for i in atlas._list.size():

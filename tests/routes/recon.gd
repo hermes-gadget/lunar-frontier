@@ -55,6 +55,23 @@ func trial(origin:Vector2,dest:String,buildings:=[]) -> void:
 	check(survey.snapshot()==before,"Planning cannot sign a route")
 
 
+func dock_trial(at:Vector2) -> void:
+	var destination:=Vector2(-6.,-33.)
+	var depot:={"position":field.ground(destination),"size":Vector2(5.,4.),"id":22}
+	var bystander:={"position":field.ground(Vector2(5.,-33.)),"size":Vector2(5.,4.),"id":27}
+	guide.begin(at,destination,Foundation.RESERVES+[depot,bystander],true)
+	while guide.pending():guide.advance(1500)
+	check(guide.state==Guide.READY,"Reach the workshop from "+str(at))
+	if guide.state!=Guide.READY:return
+	var end:=guide.nodes[-1]
+	check(field.ground(end).distance_to(field.ground(destination))<=11.,"Inside a 12 m transfer with margin")
+	check(not guide.clearance.hit(end,guide.nodes[-2].direction_to(end),true),"Room to park at the dock")
+	for segment in range(guide.nodes.size()-1):
+		var closest:=Geometry2D.get_closest_point_to_segment(Vector2(44.,-54.),guide.nodes[segment],guide.nodes[segment+1])
+		check(closest.distance_to(Vector2(44.,-54.))>2.9,"Avoid the crater that tipped the laden Kestrel")
+	check(guide.examined<1500,"Avoid exhausting the map at a crowded stop")
+
+
 func _run() -> void:
 	check(field.read(),"Height field")
 	check(field.ranges.size()==751*751*6*2,"Six landmark charts")
@@ -68,6 +85,13 @@ func _run() -> void:
 	trial(Vector2(-1856.562,1706.621),"Landing Bench")
 	trial(Vector2(45,-28),"Glass Flats")
 	trial(Vector2(45.54815,-31.20995),"Glass Flats")
+	guide.clearance.buildings(Foundation.RESERVES)
+	for detailed in [false,true]:
+		check(is_inf(guide._surface(Vector2(54.35,-51.67),Vector2(42.35,-51.67),detailed)),
+			"Test both wheel lines, even on a passable centre grade")
+	dock_trial(Vector2(1314.347,-1419.668))
+	dock_trial(Vector2(1314.,-1419.))
+	dock_trial(Vector2(57.44,-34.6))
 	guide.begin(Vector2(80,0),Vector2(2980,0),[])
 	check(guide.state==Guide.NO_ROUTE and not guide.pending(),"Keep suggested routes inside the rover zone")
 	guide.begin(Vector2.ZERO,Vector2(900,900),[{"position":Vector3.ZERO,"size":Vector2(200,200)}])

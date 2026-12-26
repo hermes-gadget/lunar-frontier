@@ -132,14 +132,15 @@ func _follow(dt:float) -> void:
 	var here:=Vector2(vehicle.x,vehicle.z)
 	var goal:=Vector2(point.x,point.z)
 	var distance:=here.distance_to(goal)
-	if distance<28. or (distance<90. and guide.state==Guidance.IDLE):
+	var dock:bool=unit_id>0 and game.yard.units.has(unit_id) and game.yard.units[unit_id].kind in ["digger","depot","dispatch","launch","press"]
+	if distance<(11.75 if dock else 28.) or (distance<(20. if dock else 90.) and guide.state==Guidance.IDLE):
 		if guide.state!=Guidance.IDLE:_end_guidance()
 		return
 	_retry=maxf(0.,_retry-dt)
 	if _topology!=game.yard.revision or (not _retry and (
 			guide.state==Guidance.NO_ROUTE and here.distance_to(guide.start)>20.
 			or guide.state==Guidance.READY and offset>28.)):
-		guide.begin(here,goal,game.yard.obstacles())
+		guide.begin(here,goal,game.yard.obstacles(),dock)
 		_topology=game.yard.revision
 		progress=0
 		_retry=2.4
@@ -150,7 +151,7 @@ func _follow(dt:float) -> void:
 	if vehicle.distance_squared_to(_sample_position)>.45:
 		_sample_position=vehicle
 		_update_direction(vehicle)
-	guided=pilot.driving and remaining>20. and offset<44.
+	guided=pilot.driving and remaining>(1. if dock else 20.) and offset<44.
 
 
 func _update_direction(vehicle:Vector3) -> void:

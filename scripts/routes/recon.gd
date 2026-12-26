@@ -15,6 +15,8 @@ const CHART_WIDTH:=751
 const MISSING:=65535
 const STRIDE:=LANDMARKS*2
 const MAX_GRADE:=.42
+# Match Kestrel. A passable centre line can still straddle a crater rim.
+const TRACK_RADIUS:=1.545
 const FINISH:=15.
 const IDLE:=0
 const SEARCH:=1
@@ -44,6 +46,7 @@ var _raw:=PackedVector2Array()
 var _cursor:=0
 var _start_offset:=0.
 var _arrival_radius:=FINISH
+var docking:=false
 var _chart:=PackedByteArray()
 var _goal_index:=0
 
@@ -76,8 +79,9 @@ func _prune() -> void:
 	_cursor=0
 
 
-func begin(at:Vector2,goal:Vector2,obstacles:Array) -> void:
+func begin(at:Vector2,goal:Vector2,obstacles:Array,dock:=false) -> void:
 	cancel()
+	docking=dock
 	start=at
 	destination=goal
 	if not at.is_finite() or not goal.is_finite() or goal.abs()[goal.abs().max_axis_index()]>LIMIT:
@@ -155,11 +159,19 @@ func _surface(a:Vector2,b:Vector2,strict:=false) -> float:
 	var scale:=1./samples
 	var penalty:=0.
 	var max_slope:=.39 if strict else MAX_GRADE
+	var side:=forward.orthogonal()*TRACK_RADIUS
+	var prior:=Vector2(field.height(a.x-side.x,a.y-side.y),field.height(a.x+side.x,a.y+side.y))
+	var interval:=d*scale
 	for i in range(1,samples+1):
 		var at:=a.lerp(b,i*scale)
 		var up:=field.up(at.x,at.y,1.75)
 		var slope2:=1./(up.y*up.y)-1.
 		if slope2>max_slope*max_slope:return INF
+		var tyre:=Vector2(field.height(at.x-side.x,at.y-side.y),field.height(at.x+side.x,at.y+side.y))
+		var grade:=(tyre-prior).abs()/interval
+		var lip:=absf(field.height(at.x,at.y)-(tyre.x+tyre.y)*.5)
+		if lip>.29 or maxf(grade.x,grade.y)>.45 or absf(tyre.x-tyre.y)>.95:return INF
+		prior=tyre
 		if (_start_offset<=0. or start.distance_squared_to(at)>_start_offset*_start_offset) and clearance.hit(at,forward):
 			return INF
 		# Prefer traverse lines along open benches. A grade of 20 percent
@@ -170,6 +182,21 @@ func _surface(a:Vector2,b:Vector2,strict:=false) -> float:
 
 func _point(key:Vector2i) -> Vector2:
 	return start+Vector2(key)*_resolution
+
+
+func _dock(at:Vector2,heading:Vector2) -> Vector2:
+	# Two almost identical starts can put a 12 m search cell on opposite
+	# sides of a building. Fit the final approach on the actual surface
+	# inside transfer range, leaving room for the rover to brake and park.
+	var delta:=at-destination
+	if delta.length()<=10.6 and not clearance.hit(at,heading,true):return at
+	for steps:float in [0.,1.,-1.,2.,-2.,3.,-3.,4.,-4.]:
+		var turn:=delta.normalized().rotated(steps*.35)
+		var target:=destination+turn*9.4
+		var final:=at.direction_to(target)
+		if heading.dot(final)<-.1 or clearance.hit(target,final,true):continue
+		if _surface(at,target,true)<INF:return target
+	return Vector2.INF
 
 
 func _expand() -> void:
@@ -186,20 +213,26 @@ func _expand() -> void:
 	_closed[key]=true
 	examined+=1
 	var p:=_point(key)
-	if p.distance_squared_to(destination)<=_arrival_radius*_arrival_radius:
+	var heading:=Vector2.ZERO
+	if _parent.has(key):heading=Vector2(key-_parent[key]).normalized()
+	var near:=p.distance_squared_to(destination)
+	var stop:=Vector2.INF
+	if docking and near<42.*42.:
+		stop=_dock(p,heading if heading!=Vector2.ZERO else p.direction_to(destination))
+	if stop.is_finite() or (not docking and near<=_arrival_radius*_arrival_radius):
 		_raw.append(p)
 		while _parent.has(key):
 			key=_parent[key]
 			_raw.append(_point(key))
 		_raw.reverse()
-		if _surface(p,destination)<INF and p.distance_to(destination)>1.:_raw.append(destination)
+		if docking:
+			if p.distance_to(stop)>.1:_raw.append(stop)
+		elif _surface(p,destination)<INF and p.distance_to(destination)>1.:_raw.append(destination)
 		nodes.append(start)
 		path.append(field.ground(start))
 		metres.append(0.)
 		state=REFINE
 		return
-	var heading:=Vector2.ZERO
-	if _parent.has(key):heading=Vector2(key-_parent[key]).normalized()
 	var expense:=_cost[key]
 	for step:Vector2i in DIRECTIONS:
 		var next:=key+step
