@@ -31,6 +31,7 @@ CONTACTS={
     'thermal':[('volatiles/thermal','Saddle',0.)],
     'cell':[('power/cell','Saddle',0.)],
     'helios':[('field_generator/helios','OperatorPanel',0.)],
+    'iris':[('iris/iris','Footplate',0.)],
     'pylon':[('power/pylon','SocketPlinth',0.)],
     'fission':[('power/fission','LandingFrame',0.)],
     'receiver':[('meridian/receiver','Pedestal',0.)],

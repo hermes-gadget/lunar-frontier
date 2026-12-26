@@ -58,6 +58,10 @@ const CARDS := {
 	"helios":{"name":"Helios field generator","code":"R04","cost":1,"size":Vector2(2,2),
 		"height":1.84,"kw":0.,"priority":0,"unlock":2,"art":"field_generator/helios",
 		"note":"A sealed 350 W radioisotope unit. Recover survey recorders to release one per site. Powers a relay and nearby depot in deep shade."},
+	"iris":{"name":"Iris heat engine","code":"C16","cost":14,"size":Vector2(12,12),
+		"height":11.8,"kw":0.,"priority":0,"unlock":4,"art":"iris/iris",
+		"parts":{"mirror":6,"servo":1,"radiator":2,"stirling":1},
+		"note":"Track the Sun with a mirror field. Store extra heat in the receiver, then use it to carry the grid through short shadows."},
 	"receiver":{"name":"Meridian receiver","code":"O11","cost":10,"size":Vector2(6,6),
 		"height":7.25,"kw":0.,"priority":0,"unlock":4,"art":"meridian/receiver",
 		"parts":{"tracking_kit":1,"lenses":2,"heat_pipe":1,"capacitor":1},
@@ -121,12 +125,15 @@ static func crate(key: String, low := false) -> String:
 # Long installations have an operator station and feed point well away
 # from their geometric centre. Distances to them are measured in world space.
 static func panel(u:Dictionary) -> Vector3:
+	if u.get("kind","")=="iris":return u.position+Vector3(-.29,1.24,-4.79).rotated(Vector3.UP,u.yaw)
+	if u.get("kind","")=="helios":return u.position+Vector3(-.13,1.06,-.87).rotated(Vector3.UP,u.yaw)
 	if u.get("kind","")=="overpass":
 		return u.position+Vector3(-21.952,1.378,-1.795).rotated(Vector3.UP,u.yaw)
 	return u.position
 
 
 static func power_point(u:Dictionary) -> Vector3:
+	if u.kind=="iris":return u.position+Vector3(.62,.87,-4.84).rotated(Vector3.UP,u.yaw)
 	if u.kind=="helios":return u.position+Vector3(.24,.76,-.92).rotated(Vector3.UP,u.yaw)
 	if u.kind=="overpass":
 		return u.position+Vector3(-22.913,.746,-1.835).rotated(Vector3.UP,u.yaw)

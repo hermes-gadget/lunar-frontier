@@ -19,6 +19,7 @@ const Channel:=preload("res://scripts/audio/watch_channel.gd")
 const Pantry:=preload("res://scripts/sim/provisions.gd")
 const Geology:=preload("res://scripts/world/geology.gd")
 const Fleet:=preload("res://scripts/routes/fleet.gd")
+const Heat:=preload("res://scripts/sim/concentrator.gd")
 const Meridian:=preload("res://scripts/sim/meridian.gd")
 const MANUAL := ["slot1","slot2","slot3","slot4","slot5","slot6"]
 const AUTOS := ["auto1","auto2","auto3"]
@@ -121,6 +122,7 @@ static func _yard(data: Variant) -> bool:
 				if record.has("crew_kw") and (not record.crew_kw is float or not is_finite(record.crew_kw) or record.crew_kw<0. or record.crew_kw>2.):return false
 				if not record.get("canopy",true) is bool or not record.get("protected",false) is bool:return false
 				if record.kind=="overpass" and not Crossing.valid(record):return false
+				if record.kind=="iris" and not Heat.valid(record):return false
 				if record.kind=="receiver":
 					if not record.get("priority_beam") is bool:return false
 					if not record.get("acquire") is float or not is_finite(record.acquire):return false

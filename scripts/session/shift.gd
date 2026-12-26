@@ -158,17 +158,33 @@ func _critical() -> String:
 
 func sunrise_site() -> int:
 	var nearest:=yard.closest("solar",game.actor.position,INF,true)
+	var range_m:float=game.actor.position.distance_to(yard.units[nearest].position) if nearest else INF
+	var engine:=yard.closest("iris",game.actor.position,range_m,true)
+	if engine:nearest=engine
 	if not nearest:return 0
 	var bus:=yard.grid.bus_for(nearest)
-	if bus.solar>=solar_target(bus):return 0
+	if light_available(bus)>=solar_target(bus):return 0
 	return nearest
+
+
+# Sunlight can go into an Iris core instead of appearing on the bus.
+# Measure the available sunlight before diversion. Heat leaving the
+# core during darkness must never be mistaken for sunrise.
+func light_available(bus:Dictionary) -> float:
+	var power:float=bus.solar
+	for dish:Dictionary in bus.dishes:
+		if dish.powered:power+=minf(dish.sun_kw,Yard.Power.Iris.RATING)*(1.-bus.loss)
+	return power
 
 
 func solar_target(bus:Dictionary) -> float:
 	var n:=0
 	for u:Dictionary in bus.arrays:
 		if u.powered:n+=1
-	return minf(4.6,n*1.1)
+	var light:=n*1.1
+	for dish:Dictionary in bus.dishes:
+		if dish.powered:light+=3.4
+	return minf(4.6,light)
 
 
 func wait_for_sun() -> void:
@@ -185,6 +201,8 @@ func wait_for_sun() -> void:
 		for panel:Dictionary in bus.arrays:
 			if not panel.powered:continue
 			output+=yard.grid.panel_at(panel.position,panel.yaw,at,panel.id).kw*panel.get("multiplier",1.)
+		for dish:Dictionary in bus.dishes:
+			if dish.powered:output+=minf(yard.grid.dish_at(dish.position,at,dish.id).kw,Yard.Power.Iris.RATING)
 		if output*(1.-bus.loss)>=goal:
 			sun_eta=at
 			break
@@ -194,7 +212,9 @@ func light_status(bus:Dictionary) -> String:
 	for panel:Dictionary in bus.arrays:
 		if not panel.powered:continue
 		if panel.light_note:return panel.light_note
-	return "Weak light" if bus.solar<solar_target(bus) else "In sunlight"
+	for dish:Dictionary in bus.dishes:
+		if dish.powered and dish.light_note:return dish.light_note
+	return "Weak light" if light_available(bus)<solar_target(bus) else "In sunlight"
 
 
 func wait_for_pass(id:int) -> void:
@@ -209,10 +229,10 @@ func _generation(dt:float) -> void:
 	elif until_sun:
 		var b:=yard.grid.bus_for(until_sun)
 		if b.is_empty() or not yard.units[until_sun].powered:
-			stop("Array unavailable. Check isolation.")
+			stop("Solar collector unavailable. Check isolation.")
 			return
-		_steady=_steady+dt if b.solar>=solar_target(b) else 0.
-		if _steady>=24.:stop("Grid %02d is back in sunlight. Check array alignment."%b.id)
+		_steady=_steady+dt if light_available(b)>=solar_target(b) else 0.
+		if _steady>=24.:stop("Grid %02d is back in sunlight. Review the power forecast."%b.id)
 	elif until_pass:
 		var u:Dictionary=yard.units.get(until_pass,{})
 		if u.is_empty() or not u.enabled:stop("Meridian receiver isolated.")

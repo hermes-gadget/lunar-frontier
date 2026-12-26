@@ -1,6 +1,6 @@
 # Field book · production index
 
-The 116 processes below make 103 different products. Each row represents one batch at rated power and ordinary tool speed. Upgrades change the cycle time. These figures describe a fictional industrial economy.
+The 120 processes below make 107 different products. Each row represents one batch at rated power and ordinary tool speed. Upgrades change the cycle time. These figures describe a fictional industrial economy.
 
 Run `tools/lf --headless -s tools/formulary.gd` after changing the process definitions. The index includes later stages under development.
 
@@ -143,6 +143,10 @@ Three optional recipes require a survey recorder as well as the listed phase. Vi
 | 4 | 1 × Titanium cladding, 2 × Insulation jacket | 1 × Vacuum sleeve | 22 |
 | 4 | 1 × Metal bellows, 2 × Pressure seals, 1 × Position encoder | 1 × Cryogenic valves | 18 |
 | 4 | 1 × Pressure pump, 1 × Radiator panel, 1 × Vacuum sleeve, 1 × Cryogenic valves | 1 × Cryocooler | 34 |
+| 4 | 3 × Woven mesh, 1 × Metal bellows | 1 × Wire regenerator | 20 |
+| 4 | 1 × Stator winding, 1 × Field coil, 1 × Machined casing | 1 × Linear alternator | 25 |
+| 4 | 3 × Mineral salts, 1 × Fired ceramic, 3 × Heat pipe, 1 × Insulation jacket | 1 × Phase change core | 24 |
+| 4 | 1 × Wire regenerator, 1 × Linear alternator, 1 × Phase change core, 2 × Dry bearings | 1 × Stirling converter | 35 |
 | 5 | 1 × Turbine rotor, 1 × Pressure pump, 1 × Hub motor, 1 × Cryogenic valves | 1 × Turbopump | 35 |
 | 5 | 2 × Flow manifold, 2 × Cryogenic valves | 1 × Injector plate | 23 |
 | 5 | 3 × Fired ceramic, 3 × Titanium cladding, 1 × Insulation jacket | 1 × Thrust chamber | 32 |

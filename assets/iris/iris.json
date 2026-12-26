@@ -1,0 +1,525 @@
+{
+  "asset": "assets/iris/iris.glb",
+  "sha256": "034a647acf9d518b12bdb3af601f43db5141e4f65b4d381375422418a5545c3f",
+  "bytes": 13512600,
+  "footprint_xz_m": [
+    12,
+    12
+  ],
+  "min_xyz_m": [
+    -4.611042,
+    0.0,
+    -4.865
+  ],
+  "max_xyz_m": [
+    4.611042,
+    11.471041,
+    2.4895
+  ],
+  "triangles": 133500,
+  "meshes": 9,
+  "surfaces": 61,
+  "materials": 29,
+  "maps": {
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_n": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_grain": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_orm": [
+      1024,
+      1024
+    ],
+    "iris": [
+      1536,
+      1536
+    ]
+  },
+  "nodes": [
+    {
+      "name": "Footplate",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Azimuth",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        5.38,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        5.38,
+        -0.0
+      ],
+      "control": "Lift 1.65 m from park, then follow the Sun about the vertical axis."
+    },
+    {
+      "name": "Elevation",
+      "parent": "Azimuth",
+      "pivot_m": [
+        0.0,
+        6.86,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        1.48,
+        -0.0
+      ],
+      "control": "Horizon to zenith about Godot +X. The optical axis points along local -Z."
+    },
+    {
+      "name": "FocusLens",
+      "parent": "Elevation",
+      "pivot_m": [
+        0.0,
+        6.86,
+        -4.86
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -4.86
+      ],
+      "control": "Lit only while tracking direct sunlight."
+    },
+    {
+      "name": "ParkLamp",
+      "parent": null,
+      "pivot_m": [
+        0.189,
+        1.449,
+        -4.786
+      ],
+      "position_local_m": [
+        0.189,
+        1.449,
+        -4.786
+      ],
+      "control": "Park, solar lock or shadow telltale."
+    },
+    {
+      "name": "TrackLamp",
+      "parent": null,
+      "pivot_m": [
+        -0.188,
+        1.449,
+        -4.786
+      ],
+      "position_local_m": [
+        -0.188,
+        1.449,
+        -4.786
+      ],
+      "control": "Park, solar lock or shadow telltale."
+    },
+    {
+      "name": "ShadowLamp",
+      "parent": null,
+      "pivot_m": [
+        -0.571,
+        1.449,
+        -4.786
+      ],
+      "position_local_m": [
+        -0.571,
+        1.449,
+        -4.786
+      ],
+      "control": "Park, solar lock or shadow telltale."
+    },
+    {
+      "name": "HeatBar",
+      "parent": null,
+      "pivot_m": [
+        -0.01,
+        1.244,
+        -4.791
+      ],
+      "position_local_m": [
+        -0.01,
+        1.244,
+        -4.791
+      ],
+      "control": "Active length along -X, scale.x = indicated / full scale."
+    },
+    {
+      "name": "PowerBar",
+      "parent": null,
+      "pivot_m": [
+        -0.01,
+        0.948,
+        -4.791
+      ],
+      "position_local_m": [
+        -0.01,
+        0.948,
+        -4.791
+      ],
+      "control": "Active length along -X, scale.x = indicated / full scale."
+    }
+  ],
+  "consolidated": {
+    "Footplate": [
+      "OperatorPanel",
+      "PowerPort"
+    ],
+    "Elevation": [
+      "Petals",
+      "Receiver"
+    ]
+  },
+  "profile": {
+    "asset": "assets/iris/iris_far.glb",
+    "sha256": "8d4576eefc216a6493b179345512ff869bede03e90eab57ee55bc1e4d63655ce",
+    "bytes": 388420,
+    "triangles": 6252,
+    "surfaces": 4,
+    "nodes": [
+      "FootprintRange",
+      "AzimuthRange",
+      "ElevationRange"
+    ]
+  },
+  "name": "Iris",
+  "designation": "C16",
+  "nominal_kw": 16.0,
+  "hot_reserve_kwh": 1.4,
+  "generator": "art/iris/build.py",
+  "source": "art/iris/iris.blend",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original Lunar Frontier solar dynamic exterior and segmented optics. LF Transit and DejaVu Sans lettering.",
+  "coordinates": "Ground origin. Godot metres +Y up, power port toward -Z. Aperture rests at local -Z, trunnion tilts about +X.",
+  "aperture": {
+    "diameter_m": 9.1,
+    "sag_m": 1.302044,
+    "vertex_from_pivot_m": 0.435,
+    "focal_m": 3.975,
+    "facets": 240,
+    "ribs": 24,
+    "axis": "-Z",
+    "focus_from_pivot_m": [
+      0.0,
+      0.0,
+      -4.41
+    ]
+  },
+  "anchors": {
+    "OperatorPanel": [
+      -0.29,
+      1.24,
+      -4.79
+    ],
+    "OperatorStand": [
+      -0.29,
+      0.0,
+      -5.72
+    ],
+    "PowerPort": [
+      0.62,
+      0.87,
+      -4.84
+    ],
+    "Collector": [
+      0.0,
+      6.86,
+      -0.0
+    ],
+    "Azimuth": [
+      0.0,
+      5.38,
+      -0.0
+    ]
+  },
+  "feet_m": [
+    [
+      -1.746,
+      0.0,
+      1.722
+    ],
+    [
+      -1.746,
+      0.0,
+      -1.722
+    ],
+    [
+      -3.64,
+      0.0,
+      1.834
+    ],
+    [
+      -3.64,
+      0.0,
+      -1.026
+    ],
+    [
+      1.746,
+      0.0,
+      1.722
+    ],
+    [
+      1.746,
+      0.0,
+      -1.722
+    ],
+    [
+      3.64,
+      0.0,
+      1.834
+    ],
+    [
+      3.64,
+      0.0,
+      -1.026
+    ],
+    [
+      -0.794,
+      0.0,
+      -3.786
+    ],
+    [
+      -0.794,
+      0.0,
+      -4.592
+    ],
+    [
+      0.794,
+      0.0,
+      -3.786
+    ],
+    [
+      0.794,
+      0.0,
+      -4.592
+    ]
+  ],
+  "collision": [
+    {
+      "id": "Cabinet",
+      "center_m": [
+        0.0,
+        0.928,
+        -4.203
+      ],
+      "size_m": [
+        2.366,
+        1.856,
+        1.254
+      ]
+    },
+    {
+      "id": "Carrier",
+      "center_m": [
+        0.0,
+        0.434,
+        0.0
+      ],
+      "size_m": [
+        4.196,
+        0.868,
+        3.989
+      ]
+    },
+    {
+      "id": "Conduit",
+      "center_m": [
+        0.0,
+        0.055,
+        -2.878
+      ],
+      "size_m": [
+        0.833,
+        0.11,
+        1.901
+      ]
+    },
+    {
+      "id": "PortBank",
+      "center_m": [
+        -3.303,
+        0.913,
+        0.406
+      ],
+      "size_m": [
+        1.159,
+        1.826,
+        4.222
+      ]
+    },
+    {
+      "id": "PortFeed",
+      "center_m": [
+        -2.422,
+        0.832,
+        0.123
+      ],
+      "size_m": [
+        1.034,
+        1.522,
+        3.564
+      ]
+    },
+    {
+      "id": "PortDuct",
+      "center_m": [
+        -1.359,
+        1.016,
+        0.0
+      ],
+      "size_m": [
+        1.338,
+        0.768,
+        3.235
+      ]
+    },
+    {
+      "id": "StarboardBank",
+      "center_m": [
+        3.303,
+        0.913,
+        0.406
+      ],
+      "size_m": [
+        1.159,
+        1.826,
+        4.222
+      ]
+    },
+    {
+      "id": "StarboardFeed",
+      "center_m": [
+        2.422,
+        0.832,
+        0.123
+      ],
+      "size_m": [
+        1.034,
+        1.522,
+        3.564
+      ]
+    },
+    {
+      "id": "StarboardDuct",
+      "center_m": [
+        1.359,
+        1.016,
+        0.0
+      ],
+      "size_m": [
+        1.338,
+        0.768,
+        3.235
+      ]
+    },
+    {
+      "id": "Kingpin",
+      "center_m": [
+        0.0,
+        1.016,
+        0.0
+      ],
+      "radius_m": 1.06,
+      "height_m": 0.666
+    },
+    {
+      "id": "Sleeve",
+      "center_m": [
+        0.0,
+        2.489,
+        0.0
+      ],
+      "radius_m": 0.855,
+      "height_m": 2.451
+    },
+    {
+      "id": "Travel",
+      "center_m": [
+        0.0,
+        5.173,
+        0.0
+      ],
+      "radius_m": 1.27,
+      "height_m": 3.259
+    },
+    {
+      "id": "Rim",
+      "center_m": [
+        0.0,
+        2.843,
+        0.0
+      ],
+      "radius_m": 3.564,
+      "height_m": 1.236
+    },
+    {
+      "id": "Sweep",
+      "center_m": [
+        0.0,
+        7.577,
+        0.0
+      ],
+      "radius_m": 4.926,
+      "height_m": 8.42
+    }
+  ],
+  "sweep": {
+    "low_m": 2.248959,
+    "high_m": 11.767516,
+    "radius_m": 4.910299,
+    "park_low_m": 4.995,
+    "lift_m": 1.65,
+    "steps_deg": [
+      0,
+      90
+    ],
+    "lift_gaps_m": [
+      0.023032,
+      0.13,
+      0.075
+    ],
+    "mast_margin_m": 0.192506
+  },
+  "profile_pairs": {
+    "Footplate": "FootprintRange",
+    "Azimuth": "AzimuthRange",
+    "Elevation": "ElevationRange"
+  },
+  "sequence": "Park aperture at zenith, lower Azimuth by 1.65 m. Raise fully before slewing toward the local Sun.",
+  "gauges": {
+    "heat": "HeatBar",
+    "output": "PowerBar",
+    "park": "ParkLamp",
+    "lit": "TrackLamp",
+    "shadow": "ShadowLamp",
+    "receiver": "FocusLens",
+    "span_m": 0.772
+  },
+  "source_bytes": 8950464
+}

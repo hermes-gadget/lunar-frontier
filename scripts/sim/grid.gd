@@ -8,6 +8,7 @@ const Region := preload("res://scripts/world/region.gd")
 const Lighting := preload("res://scripts/world/lighting.gd")
 const Inverter := preload("res://scripts/sim/shore.gd")
 const Meridian:=preload("res://scripts/sim/meridian.gd")
+const Iris:=preload("res://scripts/sim/concentrator.gd")
 const HELIOS_KW:=preload("res://scripts/sim/polar_archive.gd").POWER
 const CYCLE := 2160.
 const WIRE_LIMIT := 185.
@@ -83,6 +84,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 		u.bus=head
 		if not nets.has(head):
 			nets[head]={"id":head,"members":[],"loads":[],"arrays":[],"banks":[],"leads":0,
+				"dishes":[],"dynamic":0.,"hot_kwh":0.,"bridge":0.,
 				"fields":[],"isotope":0.,"cells":[],"landers":[],"receivers":[],"orbital":0.,"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,"rover":0.,
 				"length":0.,"loss":0.,"generation":0.,"request":0.,"served":0.,"absent":0.,
 				"charge":0.,"capacity":0.,"balance":0.,"storage_flow":0.,"waste":0.,"shed":[]}
@@ -93,6 +95,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 			bus.receivers.append(u)
 			receivers.append(u)
 		elif u.kind=="helios":bus.fields.append(u)
+		elif u.kind=="iris":bus.dishes.append(u)
 		elif u.kind=="cell": bus.cells.append(u)
 		elif u.kind=="fission": bus.landers.append(u)
 		elif u.kind in CELLS: bus.banks.append(u)
@@ -184,11 +187,17 @@ func panel_at(point: Vector3, yaw: float, time: float, id := -1) -> Dictionary:
 	return {"kw":kw,"reason":blocker,"facing":cosine,"sun":vector}
 
 
+func dish_at(point:Vector3,time:float,id:=-1) -> Dictionary:
+	return Iris.inspect(point,sun(time),id,_blocker)
+
+
 func refresh_panels(now: float, force := false) -> void:
 	if not force and now<_next_sun: return
 	_next_sun=now+RECHECK
 	_forecast.clear()
+	var ray:=sun(now)
 	for net: Dictionary in nets.values():
+		for u:Dictionary in net.dishes:Iris.illuminate(u,ray,_blocker)
 		for u: Dictionary in net.arrays:
 			var read := panel_at(u.position,u.yaw,now,u.id)
 			u.sun_kw=read.kw*u.get("multiplier",1.)
@@ -227,6 +236,18 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 		total+=p.flow
 	total*=1.-net.loss
 	net.solar=total
+	net.dynamic=0.
+	net.bridge=0.
+	net.hot_kwh=0.
+	var heat_limit:=0.
+	var sunlight_held:=0.
+	var usable:=0.
+	for u:Dictionary in net.dishes:
+		net.dynamic+=Iris.start(u,available(u),dt)*(1.-net.loss)
+		heat_limit+=u.limit*(1.-net.loss)
+		sunlight_held+=u.flex_kw*(1.-net.loss)
+		if u.powered and u.limit>0.:usable+=u.hot_kwh*(1.-net.loss)
+	total+=net.dynamic
 	# R04 contributes a continuous trickle before load-following sources.
 	# It can keep a quiet bay online but cannot qualify as a crew backup.
 	net.isotope=0.
@@ -268,7 +289,7 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 		discharge+=minf(rate,b.energy/dt_h)
 		level+=b.energy
 		cap+=charge_limit(b)
-	var possible := total+firm+discharge+backup
+	var possible := total+firm+discharge+backup+heat_limit+sunlight_held
 	var requested := 0.
 	var served := 0.
 	net.shed.clear()
@@ -282,8 +303,8 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 		# Keep pressure and crew circulation on any available joule.
 		# Other contactors require enough reserve for two press cycles.
 		# A few watts of surplus must not pulse the trunk every few steps.
-		var shortfall := maxf(0.,draw+served-total-firm)
-		var restart: bool = not u.powered and u.kind not in ["hearth","crew_wing"] and shortfall>0. and level*3600.+reserve*(1.-net.loss)<shortfall*51.
+		var shortfall := maxf(0.,draw+served-total-firm-sunlight_held)
+		var restart: bool = not u.powered and u.kind not in ["hearth","crew_wing"] and shortfall>0. and (level+usable)*3600.+reserve*(1.-net.loss)<shortfall*51.
 		if not net.landers.is_empty():
 			# Give a throttled supply time to shed heat before restarting
 			# heavy gear. An emergency load can always take available power.
@@ -310,6 +331,18 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 		var kw:=lead.supply((served+charge_rate-total)/(1.-net.loss),dt)
 		net.rover=kw*(1.-net.loss)
 		total+=net.rover
+	# Give all dishes a chance to cover the load with available light
+	# before any of them spend stored heat.
+	for u:Dictionary in net.dishes:
+		var extra:float=Iris.direct(u,(served-total)/(1.-net.loss))*(1.-net.loss)
+		total+=extra
+		net.dynamic+=extra
+	# Feed real shortfalls with stored heat before drawing electric
+	# batteries. A heat engine does not dump its tank into an idle bus.
+	for u:Dictionary in net.dishes:
+		var thermal:float=Iris.discharge(u,(served-total)/(1.-net.loss),dt)*(1.-net.loss)
+		total+=thermal
+		net.bridge+=thermal
 	var residual := total-served
 	var flow := 0.
 	var drain:=residual<0.
@@ -355,6 +388,12 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 		requested+=take
 		served+=take
 		residual-=take
+	for u:Dictionary in net.dishes:
+		var diverted:float=Iris.finish(u,residual/(1.-net.loss),dt)*(1.-net.loss)
+		total-=diverted
+		residual-=diverted
+		net.dynamic-=diverted
+		if u.powered:net.hot_kwh+=u.hot_kwh
 	net.generation=total
 	net.request=requested
 	net.served=served
@@ -386,6 +425,7 @@ func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array
 	lead.attach(service.station,service.mode)
 	lead.charge=service.charge
 	var values: Array = [{"time":now,"power":net.generation,"reserve":net.charge,"demand":demand,
+		"dynamic":net.dynamic,"bridge":net.bridge,"hot_kwh":net.hot_kwh,
 		"sun":net.solar,"orbital":net.orbital,"fuel":net.reserve_kj*(1.-net.loss),"shed":net.absent>.01}]
 	var steps:=maxi(1,ceili(spacing/(1.5 if net.receivers.size() else 7.5)))
 	var dt:=spacing/steps
@@ -394,6 +434,8 @@ func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array
 		var outage:=false
 		var power:=0.
 		var beam:=0.
+		var direct:=0.
+		var heat:=0.
 		# Terrain rays dominate forecasting time. Sample the slow Sun at
 		# each graph point, then integrate faster passes within each bin.
 		for panel:Dictionary in net.arrays:
@@ -402,11 +444,18 @@ func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array
 		for step in steps:
 			var elapsed:=n*spacing-(steps-step-.5)*dt
 			_project_receivers(net,now,elapsed)
-			_supply(net,dt,sun(now+elapsed),lead)
+			var ray:=sun(now+elapsed)
+			if step%maxi(1,roundi(7.5/dt))==0:
+				for u:Dictionary in net.dishes:
+					if available(u):Iris.illuminate(u,ray,_blocker)
+			_supply(net,dt,ray,lead)
+			direct+=net.dynamic
+			heat+=net.bridge
 			power+=net.generation
 			beam+=net.orbital
 			if net.absent>.01:outage=true
 		values.append({"time":s,"power":power/steps,"reserve":net.charge,"demand":demand,
+			"dynamic":direct/steps,"bridge":heat/steps,"hot_kwh":net.hot_kwh,
 			"sun":net.solar,"orbital":beam/steps,"fuel":net.reserve_kj*(1.-net.loss),"shed":outage})
 	_forecast[key]=values
 	return values

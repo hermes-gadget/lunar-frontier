@@ -188,6 +188,9 @@ func _operations() -> void:
 	if k in Grid.CELLS:
 		entry("protect","Reserve bank","Fill first   /   use last" if unit.get("protected",false) else "Normal",OKAY,
 			"Charge reserve banks before ordinary ones. They discharge last, or assist when faster loads need both. Banks with equal priority use installation order.")
+	if k=="iris":
+		entry("heat","Sunlight priority","Heat first" if unit.heat_first else "Power first",COPPER,
+			"Power first sends up to 16 kW to the grid and saves unused heat. Heat first reserves up to 9.5 kW before charging batteries. Live loads still take priority.")
 	if k=="pylon":_trunks()
 	if k=="receiver":
 		if game.shift.until_pass:
@@ -312,7 +315,7 @@ func _power() -> void:
 	help="Essential loads run first. Breakers can isolate a branch without removing its cable. Forecast uses the current demand."
 	var k: String=unit.kind
 	entry("switch","Disconnect installation" if unit.enabled else "Enable installation","%+.2f kW"%unit.flow,OKAY if unit.powered else WARN)
-	if k not in ["battery","solar","thermal","fission","cell","receiver","helios"]:
+	if k not in ["battery","solar","thermal","fission","cell","receiver","helios","iris"]:
 		entry("priority","Change priority",PRIORITY[unit.priority],OKAY)
 	entry("wire","Add power lead","185 m  /  1.4 km",TEXT)
 	_inverter()
@@ -450,6 +453,9 @@ func activate(key: String) -> void:
 			else:tip(["Service lead retracted.","Supplying grid from Kestrel.","Charging from available surplus."][peer])
 		"protect":
 			if yard.protect_bank(unit_id):tip("Fill first, use last." if unit.protected else "Normal charging order.")
+		"heat":
+			if yard.store_heat(unit_id):
+				tip("Charging the heat store first." if unit.heat_first else "Serving the grid first.")
 		"pass":game.shift.wait_for_pass(unit_id)
 		"beam":
 			if yard.assign_beam(unit_id):
@@ -585,7 +591,10 @@ func describe(r: Rect2) -> void:
 		strip(p+Vector2(0,232),w,"Unserved","%.2f kW"%bus.absent,WARN if bus.absent>.01 else PAPER)
 		strip(p+Vector2(0,274),w,"Storage","%.2f / %.2f kWh"%[bus.charge,bus.capacity])
 		strip(p+Vector2(0,316),w,"Cable losses","%.1f%%"%(bus.loss*100.))
-		strip(p+Vector2(0,358),w,"Fuel cell reserve","%.2f kWh"%(bus.reserve_kj/3600.))
+		if bus.dishes.is_empty():
+			strip(p+Vector2(0,358),w,"Fuel cell reserve","%.2f kWh"%(bus.reserve_kj/3600.))
+		else:
+			strip(p+Vector2(0,358),w,"Gas   /   Iris reserve","%.2f   /   %.2f kWh"%[bus.reserve_kj/3600.,bus.hot_kwh])
 		graph(Rect2(p+Vector2(0,400),Vector2(w,h-408)),bus)
 		return
 	if tab==TAB_CONNECTIONS:
@@ -648,6 +657,15 @@ func describe(r: Rect2) -> void:
 			strip(p+Vector2(0,352),w,"Conversion efficiency","%.1f%%"%(Grid.CELLS[unit.kind].efficiency*100.))
 			graph(Rect2(p+Vector2(0,391),Vector2(w,h-405)),bus)
 		else:graph(Rect2(p+Vector2(0,308),Vector2(w,h-325)),bus)
+	elif unit.kind=="iris":
+		strip(p+Vector2(0,268),w,"Mirrors in light","%.0f%%"%(unit.aperture*100.),OKAY if unit.aperture>.8 else WARN)
+		strip(p+Vector2(0,299),w,"Heat remaining","%.2f   /   %.2f kWh"%[unit.hot_kwh,Grid.Iris.CAPACITY])
+		bar(p+Vector2(0,332),w,unit.hot_kwh/Grid.Iris.CAPACITY,COPPER)
+		strip(p+Vector2(0,353),w,"From stored heat","%.2f kW"%unit.draw_kw,OKAY)
+		strip(p+Vector2(0,384),w,"Into heat store","%.2f kW"%unit.capture_kw,COPPER)
+		var full:=floori(unit.hot_kwh*3600./(Grid.Iris.RATING+Grid.Iris.LEAK))
+		strip(p+Vector2(0,415),w,"Reserve at 16 kW","%d min %02d s"%[full/60,full%60])
+		if unit.light_note!="":paragraph(p+Vector2(0,467),unit.light_note,21,w,WARN)
 	elif unit.kind=="helios":
 		strip(p+Vector2(0,268),w,"Radioisotope","%.0f W"%(unit.flow*1000.),OKAY if unit.powered else WARN)
 		strip(p+Vector2(0,297),w,"Local relay + depot","320 W",TEXT)

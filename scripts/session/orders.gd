@@ -273,7 +273,7 @@ func monitor(dt: float, position: Vector3, driving: bool, supplied: bool) -> voi
 	if yard.phase>=4 and backup<60. and continuous():
 		for net: Dictionary in yard.grid.nets.values():
 			if provisions and yard.units[provisions.lab].bus!=net.id:continue
-			if net.firm+net.backup+net.orbital>.04 and net.served>.25:
+			if net.firm+net.backup+net.orbital+net.bridge>.04 and net.served>.25:
 				backup=minf(60.,backup+dt)
 				break
 	if yard.phase==5:
@@ -648,17 +648,19 @@ func _backup_supply(feet:Vector3,hub:int) -> Dictionary:
 	if not room:return _crew_watch()
 	var crew_grid:Dictionary=yard.grid.bus_for(room)
 	var nearest:=0
-	for kind in ["fission","receiver","cell"]:
+	for kind in ["fission","receiver","cell","iris"]:
 		for u:Dictionary in yard.units.values():
 			if u.kind!=kind:continue
 			if u.bus==crew_grid.id and u.enabled and not u.fault and u.deploy<=0.:
 				if not continuous():return _crew_watch()
-				if crew_grid.firm+crew_grid.backup+crew_grid.orbital>.04:
+				if crew_grid.firm+crew_grid.backup+crew_grid.orbital+crew_grid.bridge>.04:
 					return _directive("Auxiliary supply   %d / 60 s"%floori(backup),"Keep generators connected to the crew circuit under load. Progress holds between passes.",_location(u.id))
 				if u.kind=="cell":
 					if u.duty=="water_full":return _directive("Drain the fuel cell","Move the water pallets to storage so the cell can deliver power.",_location(u.id))
 					if Yard.Generator.reserve_kj(u)<=0.:
 						return _directive("Charge the fuel cell","Supply hydrogen and oxygen from electrolysis. Drain product water to keep it running.",_location(u.id))
+				if u.kind=="iris":
+					return _directive("Bridge a shadow","Collect heat in sunlight, then power the crew from the reserve during shade. Direct light alone does not count.",_location(u.id))
 				if u.kind=="receiver":
 					return _directive("Acquire Meridian","Inspect the receiver’s pass forecast. Check the sky for obstructions, then wait for contact.",_location(u.id))
 				return _directive("Put auxiliary power to work","The grid already covers its loads. Run industry or wait for shade. Keep the crew wing on the same grid.",_location(u.id))
@@ -676,11 +678,13 @@ func _backup_supply(feet:Vector3,hub:int) -> Dictionary:
 		var destination:=yard.field.site("Switchback Pass")
 		if Yard.Foundation.xz(feet).length()>1000.:destination=feet
 		return _directive("Site the F40 lander","Stay 1 km from habitation. Bring 18 frames and park within 12 m of the pad. Allow three more frames per T12.",destination,"fission")
+	if Line.has_all(kit,Catalog.CARDS.iris.parts):
+		return _directive("Place the Iris dish","Choose a high spot with a clear solar arc. Connect it to the inhabited grid and save heat for the next shadow.",_location(room),"iris")
 	if Line.has_all(kit,Catalog.CARDS.receiver.parts):
 		return _directive("Raise a Meridian receiver","Keep a clear arc above the array. Connect the receiver and storage to the inhabited grid.",_location(room),"receiver")
 	if hub and yard.jobs.has(hub):
 		var job:Dictionary=yard.jobs[hub]
-		for kind in ["fission","receiver"]:
+		for kind in ["fission","receiver","iris"]:
 			if not Line.has_all(job.goal,Catalog.CARDS[kind].parts):continue
 			if not job.completed:return _manufacture(feet,hub)
 			return _directive("Collect the "+Catalog.CARDS[kind].code+" kit","Choose Cargo at the workshop depot. Load the complete installation kit or take it in your pack.",_location(hub))
@@ -712,7 +716,7 @@ func _shadow(feet:Vector3) -> Dictionary:
 			return _directive("Extract "+Catalog.noun(item).to_lower(),"Place M01 on the seam. Connect a local supply or park Kestrel within 12 m and feed the grid.",point,"digger")
 		return _directive("Survey "+site_name,"Load frames for a mine and power. Drive a supply path or transport "+Catalog.noun(item).to_lower()+" in Kestrel. Review Long Shadow at the depot.",point,"digger")
 	if backup<60.:
-		return _directive("Prove auxiliary power","Use a P08 fuel cell, an F40 lander or an O11 receiver on the crew grid. Installation kits are in Work orders.",_location(hub))
+		return _directive("Prove auxiliary power","Supply the crew grid with a P08, F40, O11 or stored heat from C16. Find the kits in Work orders.",_location(hub))
 	return _manufacture(feet,hub)
 
 

@@ -97,9 +97,14 @@ func verify_catalogue() -> void:
 	for i in 2:
 		pad(JOY_BUTTON_RIGHT_SHOULDER)
 		await tick(3)
-	pad(JOY_BUTTON_DPAD_UP)
-	await tick(7)
-	check(game.build_book.page[game.build_book.selected]=="fission","Last power installation")
+	var book=game.build_book
+	for entry:String in ["iris","helios","fission"]:
+		for step in book.page.size():
+			if book.page[book.selected]==entry:break
+			pad(JOY_BUTTON_DPAD_UP)
+			await tick(3)
+		check(book.page[book.selected]==entry,"Power installation "+entry)
+		if entry!="fission":capture(entry+"_book")
 	capture("reactor_book")
 	pad(JOY_BUTTON_X)
 	await tick(5)

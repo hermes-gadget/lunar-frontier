@@ -151,3 +151,13 @@
 
 * Reopening Topography on a newly found signal selected a row past the bottom of the panel. The map now scrolls to the selected row on open and when changing layers. A repeat walk from Cold Cut on Low showed H03, the 100 m distance and the on-foot recovery instructions on the first screen.
 * The first automated trek to the survey hatches drifted downhill and approached the side of a cabinet. The input driver now steers toward the approach marker as it walks. Verified all three approaches without changing collisions or pickup range.
+
+
+## Iris power and production
+
+* A dawn test completed after 63.25 seconds with the first light on the mirror, but the shift log said the relay had lost power. Heat first diverted every watt in a narrow sliver of sunlight and also barred discharge. Live loads can now reclaim diverted light and call on the remaining core within the engine rating. The same 140 W relay stayed up through the full 87.25-second advance. The test now checks the stop reason.
+* The first parts list reused four cargo stencils and credited a converter with more mass than its inputs. Assigned distinct codes and reduced finished mass to 80 kg from 82 kg of components. Ran the material checks again.
+* The original F40 test selected the last row of the power catalogue. Adding the new generators exposed the assumption. The test now uses the controller to select Iris, Helios and the fission lander by name and checks that the F40 parts list returns to the selected kit.
+
+
+* The first Iris build ghost inherited a surface override from the live panel. Releasing it raised four missing-material errors on software Vulkan. The preview now copies the meshes with their posed transforms and updates two independent axes. The same Low replay exits cleanly.

@@ -13,6 +13,7 @@ const STATUS := {"off":"Isolated","deploy":"Deploying","ready":"Online","making"
 	"idle":"Waiting for feed","full":"Output full","no_power":"No power","blackout":"Load shed",
 	"fault":"Service needed","empty":"Empty","shadow":"In shade","charging":"Charging",
 	"draining":"Supplying grid","charged":"At capacity","waiting":"On standby","broken":"Line blocked",
+	"heat_out":"Using stored heat","heat_in":"Storing heat",
 	"generating":"Supplying grid","standby":"On standby","reacting":"Consuming gases",
 	"hot":"Heat limited","water_full":"Drain water","fuel":"Supply hydrogen and oxygen",
 	"moving":"Transferring","blocked":"Awaiting outlet","seeking":"Acquiring",
@@ -140,6 +141,7 @@ static func step(u: Dictionary, dt: float, net: Dictionary) -> bool:
 		return false
 	if u.kind in ["fission","cell"]:
 		u.duty=Generators.condition(u)
+	elif u.kind=="iris":u.duty=Grid.Iris.condition(u)
 	elif u.kind=="receiver":
 		if u.link==Grid.Meridian.LINK:u.duty="receiving"
 		elif u.blind!="":u.duty="obstructed"

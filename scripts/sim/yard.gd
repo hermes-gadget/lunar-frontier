@@ -26,7 +26,7 @@ const DOCK_RADIUS := 12.
 const TAILGATE_RADIUS := 8.
 const FRAME_RADIUS := 22.
 const ERECT := {"hearth":5.2,"solar":3.65,"mast":3.4,"press":3.2,"digger":3.2,
-	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"overpass":6.85,"receiver":6.8,"fission":12.}
+	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"overpass":6.85,"iris":10.2,"receiver":6.8,"fission":12.}
 const HABITABLE := ["hearth","crew_wing","workshop"]
 signal changed(reason: String, id: int)
 signal produced(unit: int, output: Dictionary)
@@ -344,6 +344,7 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 	if kind=="cell": u.work_kj=0.
 	if kind=="cold": u.recipe="oxygen_liquid"
 	if kind=="fission": u.heat=0.
+	if kind=="iris":Power.Iris.commission(u)
 	if kind=="receiver":
 		u.acquire=Power.Meridian.MIN_FIX
 		u.priority_beam=false
@@ -604,6 +605,16 @@ func protect_bank(id:int) -> bool:
 	u.protected=not u.get("protected",false)
 	rebuild()
 	changed.emit("reserve",id)
+	return true
+
+
+func store_heat(id:int) -> bool:
+	if not units.has(id) or units[id].kind!="iris":return false
+	var u:Dictionary=units[id]
+	u.heat_first=not u.heat_first
+	grid.invalidate_forecast()
+	_balance(0.)
+	changed.emit("heat",id)
 	return true
 
 

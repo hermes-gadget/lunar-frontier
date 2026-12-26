@@ -149,6 +149,7 @@ func _make_ghost(kind: String) -> void:
 	# door lights, collision, label and glass overrides keeps the projection
 	# independent of an actual commissioned object using the same meshes.
 	var rig:=Works.assembly(kind,"ore",false)
+	if kind=="iris":rig.sample(1.,Vector3.FORWARD,false,0.,0.,yard.time)
 	ghost=Node3D.new()
 	ghost.name="Projection"
 	ghost.hide()
@@ -167,6 +168,7 @@ func _make_ghost(kind: String) -> void:
 			ancestor=ancestor.get_parent()
 		if not include: continue
 		var part:=MeshInstance3D.new()
+		if kind=="iris":part.name=item.name
 		part.mesh=item.mesh
 		part.transform=xform
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -392,6 +394,17 @@ func _site() -> void:
 		var later:=yard.grid.panel_at(plan.position,plan.yaw,yard.time+300.)
 		detail="Now  %.2f kW      +5 min  %.2f kW"%[s.kw,later.kw]
 		if valid and s.reason!="": note=s.reason
+	elif mode=="iris":
+		var read:=yard.grid.dish_at(plan.position,yard.time)
+		var later:=yard.grid.dish_at(plan.position,yard.time+300.)
+		detail="Mirror light   %.0f%%    /    +5 min  %.0f%%"%[read.aperture*100.,later.aperture*100.]
+		if valid and read.reason!="":note=read.reason
+		# These two surveyed pivots are independent in the projection.
+		# Keep the bearing on both. Only the crown follows elevation.
+		var ray:=ghost.basis.inverse()*Grid.sun(yard.time)
+		var bearing:=Basis(Vector3.UP,atan2(-ray.x,-ray.z))
+		ghost.get_node("Azimuth").basis=bearing
+		ghost.get_node("Elevation").basis=bearing*Basis(Vector3.RIGHT,asin(clampf(ray.y,0.,1.)))
 	elif mode=="helios":
 		detail="350 W continuous   /   %s"%("Sandbox" if yard.sandbox else "Spares left  %d"%yard.field_spares())
 	elif mode=="receiver":

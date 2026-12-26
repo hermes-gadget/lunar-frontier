@@ -5,7 +5,7 @@ const Works := preload("res://scripts/structures/field_works.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Plant := preload("res://scripts/structures/plant.gd")
 const GLOBAL := Vector3(-.86,.53,-1.)
-const ANGLES := {"helios":Vector3(.68,.40,-1.),"overpass":Vector3(-.83,.37,-1.),"dispatch":Vector3(-.58,.61,1.),"cold":Vector3(.68,.48,-1.),
+const ANGLES := {"iris":Vector3(.65,.5,-1.),"helios":Vector3(.68,.40,-1.),"overpass":Vector3(-.83,.37,-1.),"dispatch":Vector3(-.58,.61,1.),"cold":Vector3(.68,.48,-1.),
 	"solar":Vector3(.61,.39,-1.),"battery":Vector3(.8,.49,-1.),
 	"digger":Vector3(.74,.5,-1.),"press":Vector3(-.82,.45,-1.),
 	"hearth":Vector3(1.,.54,-.60),"crew_wing":Vector3(1.,.49,-.50),
@@ -85,6 +85,7 @@ func _start() -> void:
 		if kind!="hearth" and not ResourceLoader.exists(Catalog.model(kind)): continue
 		var assembly:=Works.assembly(kind,"ore",false)
 		stage.add_child(assembly)
+		if assembly is Works.Iris: assembly.sample(1.,Vector3(.04,.31,-1.),true,13.2,1.02,4.)
 		if assembly is Plant: assembly.sample(1.3,.52,true,.7,"live",.5,.36)
 		view.position=Vector3(ANGLES.get(kind,GLOBAL)).normalized()*40.
 		view.look_at(Vector3.ZERO)

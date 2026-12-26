@@ -159,3 +159,8 @@ The cabin recordings now include six more working exchanges. [Radio sources](../
 ### First departure dedication
 
 [Editable source and rebuild](../art/commissions/README.md) for G01. Machined bronze edge, illuminated inset lettering, and three keyed enamel insignia for the crew. [Runtime survey](../assets/commissions/plate.json) lists 9,214 triangles across four independent meshes. The gallery fixture checks the approach and the existing ramp. The flight sequence still needs to install the plate on departure.
+
+
+### C16 Iris
+
+The [collector master and rebuild](../art/iris/README.md) include the tracking assembly, counterweights, linear lift, capture collar and service panel. The [clearances and socket survey](../assets/iris/iris.json) describe a 133,500-triangle near model and a 6,252-triangle distance model. The power and heat bars follow separate simulation values. The collar follows the optical head at both detail levels, including a telephoto view from a neighbouring ridge.

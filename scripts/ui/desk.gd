@@ -178,7 +178,7 @@ func _sites() -> void:
 	empty="No matching installations. Build a relay to inspect equipment on connected grids."
 	for u:Dictionary in yard.units.values():
 		var k:String=u.kind
-		var power:bool=k in ["battery","solar","thermal","cell","pylon","fission","receiver","helios"]
+		var power:bool=k in ["battery","solar","thermal","cell","pylon","fission","receiver","helios","iris"]
 		if filter==1 and not power: continue
 		if filter==2 and Line.recipe(u).is_empty(): continue
 		if filter==3 and k not in Yard.HABITABLE: continue
@@ -262,7 +262,7 @@ func _shift() -> void:
 	if panel:
 		var bus:=yard.grid.bus_for(panel)
 		var out:int=game.shift._essential_out().size()
-		var detail:="Wait up to 15 min for %.1f kW of steady solar output. Stops on a new essential outage."%game.shift.solar_target(bus)
+		var detail:="Wait up to 15 min for %.1f kW of steady sunlight at the collectors. Stops on a new essential outage."%game.shift.solar_target(bus)
 		if out:
 			var lost:="One essential load is" if out==1 else "%d essential loads are"%out
 			detail=lost+" offline. Wait through the current outage. A new outage or low suit reserves will interrupt."
@@ -421,7 +421,11 @@ func describe(r:Rect2) -> void:
 			strip(p+Vector2(0,239),w,"Demand","%.2f kW"%b.request,COPPER)
 			strip(p+Vector2(0,271),w,"Storage","%.2f / %.2f kWh"%[b.charge,b.capacity])
 			strip(p+Vector2(0,303),w,"Unserved","%.2f kW"%b.absent,WARN if b.absent>.01 else PAPER)
-			graph(Rect2(p+Vector2(0,339),Vector2(w,h-423)),b)
+			var extra:=0.
+			if not b.dishes.is_empty():
+				extra=32.
+				strip(p+Vector2(0,335),w,"Iris    light  /  heat","%.2f   /   %.2f kW"%[b.dynamic,b.bridge],OKAY)
+			graph(Rect2(p+Vector2(0,339+extra),Vector2(w,h-423-extra)),b)
 			options(r,"Grid    %d / %d"%[grid_index+1,yard.grid.nets.size()])
 		SHIFT:
 			var speed:bool=game.shift.remaining>0.
@@ -438,8 +442,9 @@ func describe(r:Rect2) -> void:
 					var b:=yard.grid.bus_for(game.shift.until_sun)
 					if not b.is_empty():
 						var goal:float=game.shift.solar_target(b)
-						var tint:=WARN if b.solar<goal else OKAY
-						strip(p+Vector2(0,400),w,"Solar   /   target","%.1f / %.1f kW"%[b.solar,goal],tint)
+						var sunlight:float=game.shift.light_available(b)
+						var tint:=WARN if sunlight<goal else OKAY
+						strip(p+Vector2(0,400),w,"Light   /   target","%.1f / %.1f kW"%[sunlight,goal],tint)
 						strip(p+Vector2(0,438),w,"Storage","%.2f kWh"%b.charge)
 						strip(p+Vector2(0,476),w,"Loads on hold",str(b.shed.size()),WARN if b.shed.size()>0 else PAPER)
 						var eta:float=game.shift.sun_eta-yard.time
