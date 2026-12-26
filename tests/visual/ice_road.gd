@@ -219,6 +219,7 @@ func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) 
 	var photographed:={}
 	var record:bool="--drive-log" in OS.get_cmdline_user_args()
 	var marked:=false
+	var ridge_gear:=false
 	for i in range(0,limit*60,2):
 		var at:Vector3=rover.position
 		var p:=Vector2(at.x,at.z)
@@ -232,6 +233,15 @@ func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) 
 		var terrain_speed:=8.15 if marks[marker].distance_to(marks[marker+1])>82. else 5.25
 		if absf(error)>.25:terrain_speed=4.05
 		if label=="return" and marker<9:terrain_speed=2.82
+		if label=="ridge_return":
+			# Enter low range before the oblique rim, then shift back once
+			# the vehicle is on the bench. Older builds use the same pace.
+			var crawl:=p.x>-885. and p.x< -756.
+			if crawl:terrain_speed=2.85
+			if p.x> -550. and p.x< -443.:terrain_speed=4.5
+			if crawl!=ridge_gear and "low_range" in rover:
+				tap(KEY_SHIFT)
+				ridge_gear=crawl
 		if not reverse and game.chart.guided and label in ["glass","spur","return_spur","return_glass","transmission","terrestrial","empty_back","cold_up"]:
 			var chart=game.chart
 			terrain_speed=minf(terrain_speed,chart.guide.pace[chart.progress])
@@ -276,6 +286,10 @@ func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) 
 	release()
 	var pos:=Vector2(rover.position.x,rover.position.z)
 	var success:bool=pos.distance_to(marks[-1])<4.2 and rover.speed_mps<.48
+	if not success:
+		print("Stopped ",rover.basis.y, " traction ",game.pilot.throttle, " assist ",rover.assist_brake," grounded ",rover.grounded_wheels)
+		for line:Dictionary in game.yard.fleet.lines.values():
+			print("Freight ",game.yard.fleet.pose(line).origin,"  ",line.status)
 	check(success,"Arrive "+label+" at "+str(pos)+"  station "+str(marker))
 	print("Complete ",label," ",pos,"  worst ",worst," odometer ",game.chart.kilometres)
 	capture(label+"_end")

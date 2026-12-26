@@ -68,6 +68,7 @@ func install_dome() -> void:
 	var y=game.yard
 	var t:=RangePlan.SHELVES[1] as Vector2
 	var p:=game.field.ground(t) as Vector3
+	var rack:int=game.frames
 	dome_id=await build("gallery",p.x,p.z,"gallery_kit")
 	if failed:return
 	dome=game.camp.rigs[dome_id]
@@ -75,7 +76,7 @@ func install_dome() -> void:
 	await tick(530)
 	print("G01 ",u.position,"   ",u.yaw,"   ",game.frames,"   span ",y.Catalog.span(u,y.units[east_end]),"   ",game.actor.position)
 	check(game.chart.waypoint.is_empty(),"Retire the temporary survey pin")
-	check(y.pack.is_empty() and game.frames==17,"No stock remains in suit")
+	check(y.pack.is_empty() and game.frames==rack-y.Catalog.CARDS.gallery.cost,"Consume one G01 kit and the listed frame cost")
 	capture("dark")
 	if not failed:await save_session()
 

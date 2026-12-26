@@ -80,5 +80,9 @@ func make_space() -> void:
 
 func _run() -> void:
 	await make_space()
+	if game and not failed:
+		var y=game.yard
+		check(y.truck.is_empty() and y.Line.room(y.units[shop],"ore")>=8,"Delivery complete with space for returns")
+		capture("rack_space")
 	print("Spare depot. Checks ",checks,"  Errors ",failed)
 	await root_app.shutdown(int(failed>0))

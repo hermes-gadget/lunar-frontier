@@ -48,11 +48,12 @@ func on_course() -> void:
 
 func pit_road() -> void:
 	if "--resume" in OS.get_cmdline_user_args():await road_state()
-	else:
-		await second_crossing()
-		if not failed:await approach()
-		if not failed:await return_sample()
+	else:await second_crossing()
 	if not game or failed:return
+	if not game.yard.archives.ready("crawler"):
+		await approach()
+		if not failed:await return_sample()
+		if failed:return
 	var y=game.yard
 	check(y.archives.ready("crawler") and y.field_spares()>0,"Plover and a Helios spare retained")
 	if failed:return

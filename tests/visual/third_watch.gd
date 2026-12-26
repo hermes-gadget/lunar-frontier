@@ -50,7 +50,9 @@ func sustain() -> void:
 		current()
 		if game.shift.reason:print("Wait ",game.shift.reason)
 	check(game.orders.steady==180. and game.orders.continuous(),"Three-minute crew watch")
-	check(game.orders.requirements()[2][1] and s.harvests>=1,"Nursery and crew signed off")
+	var bill:Array=game.orders.requirements()
+	check(s.harvests>=1 and bill.has(["Harvest a nursery crop",true]),"Nursery signed off")
+	check(bill.any(func(r:Array)->bool:return r[0].begins_with("Sustain all crew") and r[1]),"Crew watch signed off")
 	check(not game.orders.qualified(),"No launch without hardware")
 	if failed:return
 	await tick(25)

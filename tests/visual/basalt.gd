@@ -16,9 +16,9 @@ func shift_change() -> void:
 		await save_session()
 	current()
 	forecast()
-	if y.time<5630.:
+	if y.time<5648.:
 		await skip(60)
-		for i in 4:
+		for i in 16:
 			if y.time>=5648. or failed:break
 			await skip(60)
 	if failed:return
@@ -55,7 +55,16 @@ func clear_depot() -> void:
 	var entry:Vector3=rover.art.entry.global_position
 	print("Doorway ",entry," from ",game.actor.position)
 	current()
-	await board()
+	# A faster park points the nose further east. Approach from the
+	# port side to avoid sliding along the front tyre into the yard.
+	var flank:Vector3=entry-rover.basis.x*1.42
+	var relative:Vector3=game.actor.position-rover.position
+	if relative.dot(rover.basis.x)>-1.8:
+		var around:Vector3=rover.position-rover.basis.z*4.86-rover.basis.x*2.95
+		await head_to(around.x,around.z)
+		if failed:return
+	await head_to(flank.x,flank.z)
+	if not failed:await board()
 
 
 func westbound() -> void:

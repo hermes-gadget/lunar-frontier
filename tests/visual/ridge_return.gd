@@ -34,7 +34,17 @@ func leave_ridge() -> void:
 func reverse_pass() -> PackedVector2Array:
 	var bend:=PackedVector2Array([Vector2(rover.position.x,rover.position.z)])
 	var from:=ridge_route()
-	for i in range(from.size()-2,-1,-1):bend.append(from[i])
+	for i in range(from.size()-2,-1,-1):
+		# Stay on the southern shoulder beside the Tern road. A different
+		# sunset can put an outbound hauler on the shared track.
+		match from[i]:
+			Vector2(-527,-577):bend.append(Vector2(-535,-565))
+			Vector2(-454,-499):
+				bend.append(Vector2(-504,-524))
+				bend.append(Vector2(-481,-507))
+				bend.append(Vector2(-453,-472))
+			Vector2(-416,-439):bend.append(Vector2(-428,-435))
+			_:bend.append(from[i])
 	return bend
 
 

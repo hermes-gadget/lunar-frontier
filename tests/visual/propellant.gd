@@ -14,6 +14,8 @@ func flight_fuel() -> void:
 	check(y.Line.mass(first)==1018. and y.Line.mass(want)==864.,"First run loaded before second")
 	if not game.lamp.visible and not game.camp.cabin:tap(KEY_F)
 	if not y.Line.has_all(y.units[shop].stock,want) or y.jobs.has(shop):
+		await supply_belt(true,true)
+		if failed:return
 		await machine_parts("cryogens")
 	if failed:return
 	var p=game.provisions

@@ -1,0 +1,51 @@
+# The campaign under load
+
+## What ran
+
+A player-input replay followed a single settlement through five signed orders and the return to free play. The driver uses the public menus, walks to doors, steers the rover, waits for production and saves through the game's controls. It knows the terrain and can read state to choose inputs. It is a regression test. The [independent player session](QA.md) is separate evidence for discoverability and pacing.
+
+The first completed chain used Low simulation settings with drawing disabled. It combines the original driving build with subsequent improvements to the test driver. Failed approaches were repeated from their preceding quicksave. The audit opened 48 primary saves and verified 2,561 checks in the successful steps. There were no warnings in those logs. The final save contained all five signed receipts, three crew, 45 installations, 16 automated consignments and 32.09 km driven.
+
+| Checkpoint | Orders signed | Specialists | Installations | Distance driven | Tern drops |
+|---|---:|---:|---:|---:|---:|
+| 01 · Ice run back to the bench | 1 | 0 | 10 | 1.86 km | 0 |
+| 03 · Inez begins her watch | 2 | 1 | 20 | 1.91 km | 0 |
+| 17 · Nursery | 3 | 2 | 32 | 7.17 km | 7 |
+| 23 · Long Shadow | 3 | 2 | 35 | 8.86 km | 7 |
+| 31 · Noor arrives | 4 | 3 | 40 | 20.50 km | 9 |
+| 44 · Gallery connected | 4 | 3 | 45 | 28.33 km | 15 |
+| 47 · Cleared to launch | 4 | 3 | 45 | 32.09 km | 16 |
+| 48 · Postflight save | 5 | 3 | 45 | 32.09 km | 16 |
+
+A separate graphical Low run started at the [hatch](../captures/expedition/campaign/low-007_threshold.jpg) and passed 234 checks through [the first return to Landing Bench](../captures/expedition/campaign/low-094_back_at_base.jpg).
+
+The final player clock read 2 h 40 min 24 s. The settlement clock had advanced 8 h 22 min 23 s including accelerated shifts. Neither measures wall time, player decision time or first-time campaign length.
+
+## Lessons from the drive
+
+* A head-on encounter with Tern blocked a shared section of the return road. The first detour intersected a boulder. The successful return uses the southern shoulder and gives that rock a wider berth.
+* The workshop's third level leaves space for the dry order. A belt shut down too early left that order one load of quarry feed short. The driver now keeps it open through the first shift and restarts it from Hearth for the cold order. Both manifests fit Kestrel separately at 1,018 kg and 864 kg.
+* The driver can arrive with a different number of spare frames after a faster trip. The gallery check measures the actual seven-frame expense and verifies consumption of the entire kit.
+* At the eastern transmission stop the normal walk action ended short of the cab. The driver retraces the route to the steps before attempting to board.
+
+## Repeat the checks
+
+Run from the repository root on Linux after Godot import. The full run is long. Each step creates an isolated profile under the system temporary directory. It reads only the campaign saves copied into that profile. Leave the previous step folders in place to audit a resumed chain.
+
+```sh
+python3 tools/campaign.py --through first_watch
+python3 tools/campaign.py --quality low
+LF_SIZE=1280x720 python3 tools/campaign.py --quality low --gallery
+```
+
+The first command covers the opening orders. The second runs the full campaign with drawing disabled. The third renders selected scenes through Vulkan and Xvfb at all 48 stops. The game advances at 60 fixed ticks per simulated second. Frames are drawn on request. Use the [benchmark](BENCHMARK.md) for real-time measurements.
+
+Each successful step prints its folder. Use that path as `STEP` below. A checkpoint with a changed digest or an unexpected step order is rejected.
+
+```sh
+python3 tools/campaign.py --after "$STEP"
+python3 tools/campaign.py --after "$STEP" --gallery
+python3 tools/campaign.py --audit "$STEP" > receipts.jsonl
+```
+
+The audit follows the preceding checkpoints and uses the game archive reader directly. It checks elapsed time, shift time, distance and order progression, rejects sandbox and unlimited inventory, and checks the crew, hauler deliveries, signed orders and free play on the final step. It excludes backup and partial files. Each JSON line contains the saved measurements for one step.

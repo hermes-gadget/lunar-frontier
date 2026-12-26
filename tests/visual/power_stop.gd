@@ -26,6 +26,7 @@ func east_tower() -> void:
 	if game.pilot.driving and not junction_east:
 		tap(KEY_E)
 		await tick(54)
+	var door:Vector3=game.actor.position
 	print("Off road ",game.actor.position,"   ",y.frames,"   ",game.pilot.charge,"   ",junction_east)
 	if not junction_east:
 		if not game.lamp.visible:
@@ -39,7 +40,10 @@ func east_tower() -> void:
 	if y.units[junction_east].bus!=y.units[near_tower].bus:
 		await extend_line(junction_east,near_tower,"east")
 		if failed:return
-	if not game.pilot.driving:await board()
+	if not game.pilot.driving:
+		# Retrace the walk to the driver’s steps at EVA running speed.
+		if door.distance_to(rover.position)<5.:await head_to(door.x,door.z)
+		if not failed:await board()
 	if not failed:await save_session()
 
 

@@ -5,35 +5,25 @@ extends "res://tests/visual/lander_pickup.gd"
 
 func reach_quarry(required:=21) -> void:
 	if game.actor.position.x> -17.:
-		await head_to(-6.,-29.)
+		# Travel north of the nose. The live diagonal spans x=-22.6 at
+		# z=-30. Reach a full sprint, then leave ground five metres short.
+		await head_to(-6.,-29.9)
 		if failed:return
-		await face(game.field.ground(Vector2(-32.,-29.))+Vector3.UP*1.6)
+		await face(game.field.ground(Vector2(-32.,-29.9))+Vector3.UP*1.6)
 		key(KEY_W,true)
 		key(KEY_SHIFT,true)
-		for i in 90:
+		for i in 132:
 			await tick(2)
-			if game.actor.position.x<= -10.5:break
-		print("Departure ",game.actor.position,"   ",game.actor.velocity)
+			if game.actor.position.x<= -17.7:break
+		print("Takeoff ",game.actor.position,"   ",game.actor.velocity)
 		tap(KEY_SPACE)
 		await tick(66)
-		print("Flight ", game.actor.position,"   ",game.actor.velocity)
+		print("Flight ",game.actor.position,"   ",game.actor.velocity)
 		capture("over_ice")
 		await tick(68)
 		key(KEY_W,false)
 		key(KEY_SHIFT,false)
 		await tick(77)
-		if game.actor.position.x> -21.:
-			key(KEY_W,true)
-			key(KEY_SHIFT,true)
-			for i in 55:
-				if game.actor.velocity.x< -3.62:break
-				await tick(1)
-			print("Takeoff ",game.actor.position,"   ",game.actor.velocity)
-			tap(KEY_SPACE)
-			await tick(141)
-			key(KEY_W,false)
-			key(KEY_SHIFT,false)
-			await tick(78)
 		print("Crossing ",game.actor.position)
 		check(game.actor.position.x< -23. and game.actor.is_on_floor(),"Land beyond the belt")
 	if failed:return

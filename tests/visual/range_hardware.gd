@@ -52,6 +52,23 @@ func field_service() -> void:
 	check(not y.condition.target and not u.fault,"Frost cleared")
 
 
+## The ore and ice belt is shared by both loads. Leave the sleds in
+## place during the frame run, then reconnect them for liquefaction.
+func supply_belt(enable:bool,remote:bool) -> void:
+	var y=game.yard
+	for line:int in y.adjacent(shop,y.lines):
+		var feed:Dictionary=y.lines[line]
+		if feed.b!=shop or feed.enabled==enable:continue
+		if remote:
+			if not await open_remote(shop):return
+		elif not await inspect_near(shop):return
+		pad(JOY_BUTTON_LEFT_SHOULDER)
+		await tick(5)
+		if not await on_row("toggle:"+str(line)):return
+		check(feed.enabled==enable,"Restart incoming feed" if enable else "Leave room for returns")
+		await dismiss()
+
+
 func shipment_pass(epoch:int) -> void:
 	await super.shipment_pass(epoch)
 	if failed:return
@@ -61,6 +78,11 @@ func shipment_pass(epoch:int) -> void:
 	if game.pilot.driving:
 		if y.Line.room(y.units[shop],"ice")<7:await stow_ice()
 		return
+	# The later cryogenic run is supervised over the radio in Hearth.
+	if game.camp.cabin:return
+	if epoch==0 and y.units[shop].level==3:
+		await supply_belt(false,false)
+		if failed:return
 	if y.units[shop].stock.get("frame",0)>=12:
 		if not await inspect_near(shop):return
 		tap(KEY_X)
@@ -70,13 +92,23 @@ func shipment_pass(epoch:int) -> void:
 		check(y.frames>=32,"Room for the last returning tools")
 		capture("collect_frames")
 		await dismiss()
+		# From the loading kiosk the far door is behind the wheel track.
+		# Walk round the tail and up the port flank.
+		if game.actor.position.distance_to(rover.art.entry.global_position)>2.8:
+			var side:Vector3=rover.position+rover.basis.z*5.45-rover.basis.x*3.12
+			await head_to(side.x,side.z)
+			var door:Vector3=rover.art.entry.global_position-rover.basis.x*1.4
+			if not failed:await head_to(door.x,door.z)
 		if not failed:await board()
 
 
 func stow_ice() -> void:
 	var y=game.yard
 	var spare:int=y.closest("depot",Vector3(-3,0,-20),6.)
-	if y.units[shop].stock.get("ice",0)<15:return
+	# Once the remaining bill is covered a full ten-pallet deck can
+	# leave the packed workshop, even with fewer than 15 ice in store.
+	var needed:int=y.jobs.get(shop,{}).get("raw",{}).get("ice",0)
+	if y.units[shop].stock.get("ice",0)<10+needed:return
 	if y.Line.room(y.units[spare],"ice")<10:
 		if y.units[spare].level>1:return
 		if not await open_remote(spare):return
@@ -112,6 +144,18 @@ func range_hardware() -> void:
 	if game.pilot.driving and y.jobs.has(shop) and y.Line.room(y.units[shop],"ice")<8:
 		await stow_ice()
 	if failed:return
+	# The fast return can arrive with the ore shuttle already unloaded.
+	# In this case the small depot still has its original two rack levels.
+	# Expand before queuing the full 1,018 kg order. Keep the feeder
+	# running until the first shift covers the ore for the spare frames.
+	if not y.jobs.has(shop) and not game.pilot.driving and y.units[shop].level<3:
+		if not await inspect_near(shop):return
+		if not await on_row("boost"):return
+		await tick(138)
+		check(y.units[shop].level==3,"Third level for flight stores")
+		if failed:return
+		await dismiss()
+		await save_session()
 	var both:bool="--paired" in OS.get_cmdline_user_args()
 	var key:="range" if both else "flight"
 	if "--estimate" in OS.get_cmdline_user_args():

@@ -67,7 +67,10 @@ func quarry_frames() -> void:
 func third_room() -> void:
 	if not game.yard.jobs.has(shop):await assemble_kit()
 	if failed:return
-	if not game.frames:await quarry_frames()
+	# A partial pack can survive the earlier build. Walk to the press
+	# whenever the new pylon is still out of reach.
+	if not near_tower and game.actor.position.distance_to(game.yard.units[press].position)>15.:
+		await quarry_frames()
 	if failed:return
 	if not near_tower:
 		near_tower=await build("pylon",-70.,-51.,"transmission")
