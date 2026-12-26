@@ -86,6 +86,8 @@ With a site tool in hand, Change view opens a nearby powered mast. Pan with move
 
 **Shift clock** advances wait times at up to 24 times normal speed. Stop the rover or finish the airlock cycle first. Time advance consumes actual reserves. Use Back once to stop advancing. The same tab has recovery controls for a stuck vehicle or suit.
 
+A general wait stops for a new power cut anywhere. **Wait for production** watches every circuit on the chosen workshop line. **Wait for delivery** watches the two loading stops. An isolated miner on another grid can run flat without interrupting these two waits. Losing an essential load anywhere still stops the clock, even if another device on that circuit was already offline.
+
 On the Power tab, select a grid and open **Study next cycle**. Its time stamp is the start of a 36-minute estimate. The colony keeps running while you read. Refresh after moving a panel, changing a load or bringing in more fuel.
 
 * **Current demand** holds today's draw steady. **Full production** runs enabled processing and extraction machines together. **Essential circuits** keeps the two highest priority groups.

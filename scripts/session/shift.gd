@@ -66,8 +66,28 @@ func _ready(id:int,product:String) -> void:
 	game.audio.one("submit","Interface")
 
 
+func _monitored(bus:int) -> bool:
+	# A job can span several electrical islands. Both ends of a road
+	# matter even if the truck is in transit between them.
+	if until_job:
+		var task:Dictionary=yard.jobs.get(until_job,{})
+		for id:int in task.get("nodes",[]):
+			if yard.grid.parent.get(id,-1)==bus:return true
+		return false
+	if until_truck:
+		var freight:Dictionary=yard.fleet.lines.get(until_truck,{})
+		if freight.is_empty():return false
+		return yard.grid.parent.get(freight.a,-1)==bus or yard.grid.parent.get(freight.b,-1)==bus
+	return true
+
+
 func _power_gap(bus: int) -> void:
 	if remaining<=0. or until_sun or until_pass:return
+	if not _monitored(bus):return
+	var grid:Dictionary=yard.grid.nets.get(bus,{})
+	for id:int in grid.get("shed",[]):
+		stop("Grid %02d lost %s %02d. Check power."%[bus,Catalog.noun(yard.units[id].kind),id])
+		return
 	stop("Grid %02d cannot serve all loads."%bus)
 
 
@@ -223,10 +243,7 @@ func wait_for_pass(id:int) -> void:
 
 
 func _generation(dt:float) -> void:
-	var alert:=_critical()
-	if not alert.is_empty():
-		stop(alert)
-	elif until_sun:
+	if until_sun:
 		var b:=yard.grid.bus_for(until_sun)
 		if b.is_empty() or not yard.units[until_sun].powered:
 			stop("Solar collector unavailable. Check isolation.")
@@ -242,6 +259,9 @@ func _generation(dt:float) -> void:
 func scale(dt: float) -> float:
 	if remaining<=0.: return dt
 	var trouble:=unsafe()
+	# Watch essentials on every circuit even when a different, ordinary
+	# load on the same circuit was already unpowered at the start.
+	if trouble.is_empty():trouble=_critical()
 	if game.panel==null: stop()
 	elif not trouble.is_empty(): stop(trouble)
 	elif yard.phase!=_phase: stop("Order complete.")

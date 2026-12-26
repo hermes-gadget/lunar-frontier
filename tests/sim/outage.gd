@@ -58,5 +58,23 @@ func _init() -> void:
 	bank.energy=.000002
 	net.dispatch(120.5,.25)
 	expect(cabin.powered and wing.powered and not far.powered,"Life support can draw the final joules")
+	var depot:=add("depot",p+Vector3.RIGHT*45.)
+	var workshop:=add("press",p+Vector3.RIGHT*60.)
+	var miner:=add("digger",p+Vector3.RIGHT*75.)
+	for id:int in [depot.id,workshop.id,miner.id]:leads[id].closed=false
+	net.rebuild(units,leads)
+	state.jobs[depot.id]={"nodes":[depot.id,workshop.id]}
+	state.fleet.lines[8]={"a":miner.id,"b":depot.id}
+	expect(shift._monitored(miner.id),"An open wait observes all grids")
+	shift.until_job=depot.id
+	expect(shift._monitored(depot.id) and shift._monitored(workshop.id),"Both workshop circuits interrupt the order")
+	expect(not shift._monitored(miner.id),"An unrelated remote miner does not interrupt the order")
+	shift.until_job=0
+	shift.until_truck=8
+	expect(shift._monitored(depot.id) and shift._monitored(miner.id),"Both Tern stops interrupt the wait")
+	expect(not shift._monitored(workshop.id),"An unrelated press does not interrupt a delivery")
+	shift._unserved=shift._essential_out()
+	net.bus_for(cabin.id).shed.append(cabin.id)
+	expect("Hearth" in shift._critical(),"Remote life support still interrupts a delivery")
 	print("Trunk recovery and shift clock. Checks ",checks,"  Errors ",failed)
 	quit(int(failed>0))

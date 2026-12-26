@@ -3,7 +3,10 @@ extends "res://tests/visual/second_order.gd"
 ## actual airlock. The runner observes transforms and sends camera input.
 
 func receive_guest() -> void:
-	await return_to_site()
+	if "--resume" in OS.get_cmdline_user_args():await return_to_site()
+	else:
+		await loaded()
+		if not failed and game.pilot.driving:await final_leg()
 	if failed:return
 	var observe:bool=game.yard.phase==2
 	if observe:await present_cargo()

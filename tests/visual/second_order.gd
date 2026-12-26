@@ -9,6 +9,7 @@ func finish_row() -> void:
 	if not failed:await serve()
 	if failed:return
 	check(game.yard.jobs[shop].completed and game.oxygen>.95,"Work finished with suit recharged")
+	if failed:return
 	print("Transport ",rover.position,"  nose ",-rover.basis.z,"  charge ",game.pilot.charge)
 	if not await job_console():return
 	capture("finished_job")
@@ -125,6 +126,6 @@ func present_cargo() -> void:
 func _run() -> void:
 	await loaded()
 	if not failed and game.pilot.driving:await final_leg()
-	if not failed:await present_cargo()
+	if not failed and not "--at-door" in OS.get_cmdline_user_args():await present_cargo()
 	print("Crew supplies. Checks ",checks,"  Errors ",failed)
 	await root_app.shutdown(int(failed>0))

@@ -40,6 +40,12 @@ func rear_button(value:bool,controller:bool) -> void:
 	Input.flush_buffered_events()
 
 
+func wait_game() -> void:
+	await super.wait_game()
+	# Quickload reconstructs the world, including the live vehicle.
+	if game:rover=game.pilot.rover
+
+
 func start_ice() -> void:
 	if "--resume" in OS.get_cmdline_user_args():
 		await boot()

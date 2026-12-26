@@ -303,3 +303,9 @@
 ### Delivery tally
 
 * **Fixed after independent play.** Service displayed “1 loads” and mixed completed loads with partly unloaded pallet counts. The receiving stop now counts only landed pallets during the lift sequence. A pallet in the claw belongs in the total without incrementing the landed count. Checked singular and plural labels on dispatch, intake, production orders and inventory.
+
+
+### Separate grids and time advance
+
+* **Fixed.** At 2,453 seconds the stopped Cold Cut miner lost 47 W of idle power. Its standalone bank was empty. A perfectly supplied workshop on Grid 01 interrupted a wait with four operations still pending. A targeted wait now checks the circuits of the chosen line or the two freight terminals. Essential power cuts still stop the clock across all grids.
+* **Replay correction.** Starting the first crew arrival from scratch went straight from the first ice haul to the final walk to Hearth. The replay now builds the workshop and drives the final delivery before that walk. It also reacquires Kestrel after the work-order test reloads the game.
