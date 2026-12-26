@@ -25,9 +25,9 @@ Check your balance on the Power tab. Use **Face the Sun** on each Sundial before
 
 Open the map, find Cold Cut and mark it. The valley begins beyond your first quarry to the northwest. Ease off the accelerator over crests. Check the Slopes layer before committing to a descent. Your map records the line you actually drive. If you lose sight of the rover, look for it on Topography.
 
-The map lists straight-line distances. A gold course on the map shows a possible drive. The card below lists the road distance, estimated energy, steepest grade and expected remaining charge. Allow extra for steep climbs and detours. The visor draws a few markers in front of you. When an amber speed appears, brake early. A loaded rover can slide past a turn on a steep descent. Once there, look for a clear spot to park. Use the white line you actually drove to plan freight.
+The map lists straight-line distances. A gold course on the map shows a possible drive. The card below lists the road distance, estimated energy, steepest grade and expected remaining charge. Allow extra for steep climbs and detours. The visor draws a few markers in front of you. When an amber speed appears, brake early. A loaded rover can slide past a turn on a steep descent. Once there, look for a clear spot to park. Use the white line you actually drove to plan freight. Stop within cargo range or walk up to a marked installation to end guidance. A pin placed by hand stays until you clear it.
 
-In the cab, hold the right mouse button or B for the rear camera. It also starts when you back up. The corner inset keeps the view in sight if the passenger screen falls outside your field of view. Use the steering stick for direction and the triggers for forward and reverse.
+In the cab, hold the right mouse button or B for the rear camera. It also starts when you back up. The corner inset keeps the view in sight if the passenger screen falls outside your field of view. In chase view, hold that same button to look over the front of the truck toward the load. Release it to restore your original angle. Use the steering stick for direction and the triggers for forward and reverse.
 
 Headlights switch on in deep terrain shadow. Press F or click the right stick for manual control. Restore automatic headlights from Shift clock. When you leave Kestrel in darkness, your suit light switches on.
 

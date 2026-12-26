@@ -19,6 +19,7 @@ var audio: Mix
 var actor: Suit
 var driving := false
 var chase := false
+var looking_back := false
 var unlocked := false
 var headlamps := false
 var automatic_lighting:=true
@@ -148,6 +149,7 @@ func _reset_camera() -> void:
 	_cam_heading = rover.rotation.y
 	_spring = 0.
 	_look_hold = 0.
+	looking_back = false
 
 
 func reset_gaze() -> void:
@@ -209,6 +211,7 @@ func tick(dt: float, inputs: Controls, can_drive: bool) -> void:
 	if not driving:
 		rover.drive(0.,0.,1.,true)
 		return
+	looking_back = can_drive and chase and inputs.held("back")
 	if can_drive: _control(inputs,dt)
 	else:
 		throttle = 0.
@@ -235,7 +238,10 @@ func view(dt: float, stabilise: float) -> Transform3D:
 		head.basis = damp * Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
 		head.origin += head.basis.y*_spring*(1.-stabilise)
 		return head
-	var turn := Basis(Vector3.UP,_cam_heading+yaw) * Basis(Vector3.RIGHT,pitch)
+	# Momentary rear glance. Keep the driver's orbit intact on release.
+	var angle:=PI if looking_back else yaw
+	var elevation:=-.32 if looking_back else pitch
+	var turn := Basis(Vector3.UP,_cam_heading+angle) * Basis(Vector3.RIGHT,elevation)
 	var anchor := _chase_anchor + Vector3.UP*.50
 	var end := anchor + turn.z*(9.3 + rover.speed_mps*.092)
 	var space := rover.get_world_3d().direct_space_state

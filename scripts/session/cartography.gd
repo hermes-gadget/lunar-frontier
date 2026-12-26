@@ -62,7 +62,15 @@ func tick(dt:=1./60.) -> void:
 	if waypoint==ROVER: point=game.pilot.rover.position
 	elif unit_id and game.yard.fleet.lines.has(unit_id):
 		point=game.yard.fleet.pose(game.yard.fleet.lines[unit_id]).origin
-	elif unit_id and not game.yard.units.has(unit_id):clear()
+	elif unit_id:
+		if not game.yard.units.has(unit_id):clear()
+		else:
+			# Finish a trip to fixed equipment at the point of use. Without
+			# this, driving away after delivery plots a new trip back to the
+			# same depot. Hand-placed map pins and moving targets persist.
+			var base:Vector3=game.yard.units[unit_id].position
+			var docked:bool=game.pilot.driving and game.pilot.rover.speed_mps<.45 and game.pilot.rover.position.distance_to(base)<12.
+			if docked or (not game.pilot.driving and feet.distance_to(base)<6.5):clear()
 	if not waypoint.is_empty():_follow(dt)
 	if feet.distance_squared_to(_last_scan)<9.: return
 	_last_scan=feet

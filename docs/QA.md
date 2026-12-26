@@ -293,3 +293,12 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 
 * Verified 3,082 commission, 72 live system, 32 restored postflight and 125 gallery checks. The receipt reader now rejects non-boolean flags. The board tolerates a tracking head being removed between updates.
 * Walked the G01 entry in a gallery fixture at Low and High. [Inspection views](../captures/flight_tests/dedication) cover the empty plate, three completed seals and the face from ground level. Text remains small at a distance on Low. Echo the inscription on approach when the flight controller goes in. This fixture supplies the gallery and awards directly.
+
+
+### Tracking delivery
+
+* Continued from the silica return. The original five-tool row at D01 #22 completed Long Shadow after 79 operations and 923 conveyor transfers, including the empty returns. Inspected on Low. Used **Load current order** to take 365 kg across 16 items. The pack and deck stayed separate.
+* Backed around the occupied row, parked 9.96 m from W03, walked through Hearth and C02, then delivered the order in the laboratory. The log showed all three requirements met. The delivery cleared the deck and admitted Noor to the crew list. The odometer read 20.51 km. The fourth receipt survived a reload.
+* Corrected the test driver. A successful delivery closed the terminal and the old test pressed Escape once more, pausing before F5. The revised run checks that control returned to the player and reads the fifth phase back from disk. [Tracking views](../captures/expedition/tracking) use the same earned campaign. Fixed-step replays use script-generated input and do not measure pacing in human hands.
+* Replayed the loaded approach at High with the corrected chase glance and fixed destination clearing. It passed 18 checks. The range marker still pointed at the shared airlock on approach. A second pass on Low verified 21 checks including the change from W03 to the ramp as soon as Kestrel stopped inside the transfer radius, then back to the lab when inside.
+* The route history, terrain survey, map, rear view and interrupted-save regressions passed 12, 10, 80, 18 and 30 checks respectively. The High software-renderer log still contains the known image format diagnostic. Validate this on hardware.

@@ -3,21 +3,6 @@ extends "res://tests/visual/ice_road.gd"
 ## cockpit share the physical screen texture. A chase camera releases both.
 
 
-func rear_button(value:bool,controller:bool) -> void:
-	if controller:
-		var button:=InputEventJoypadButton.new()
-		button.device=0
-		button.button_index=JOY_BUTTON_B
-		button.pressed=value
-		Input.parse_input_event(button)
-	else:
-		var mouse_button:=InputEventMouseButton.new()
-		mouse_button.button_index=MOUSE_BUTTON_RIGHT
-		mouse_button.pressed=value
-		Input.parse_input_event(mouse_button)
-	Input.flush_buffered_events()
-
-
 func camera_test() -> void:
 	var filled:bool="--resume" in OS.get_cmdline_user_args()
 	await boot()
@@ -66,6 +51,15 @@ func camera_test() -> void:
 	await tick(17)
 	check(game.pilot.chase and not rig.rear_active and not game.visor.aft.visible,"Chase releases rear feed")
 	capture("outside")
+	var direction:Vector3=game.camera.basis.z
+	for controller:bool in [false,true]:
+		rear_button(true,controller)
+		await tick(4)
+		check(direction.dot(game.camera.basis.z)<-.65 and not rig.rear_active,"Chase checks behind with no inset")
+		if controller:capture("chase_back")
+		rear_button(false,controller)
+		await tick(4)
+		check(direction.dot(game.camera.basis.z)>.85,"Chase returns to the prior heading")
 	axis(JOY_AXIS_TRIGGER_LEFT,0.)
 	brake(true)
 	await tick(185)

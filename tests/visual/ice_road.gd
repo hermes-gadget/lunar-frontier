@@ -25,6 +25,21 @@ func axis(ax:JoyAxis,value:float) -> void:
 	Input.flush_buffered_events()
 
 
+func rear_button(value:bool,controller:bool) -> void:
+	if controller:
+		var button:=InputEventJoypadButton.new()
+		button.device=0
+		button.button_index=JOY_BUTTON_B
+		button.pressed=value
+		Input.parse_input_event(button)
+	else:
+		var mouse_button:=InputEventMouseButton.new()
+		mouse_button.button_index=MOUSE_BUTTON_RIGHT
+		mouse_button.pressed=value
+		Input.parse_input_event(mouse_button)
+	Input.flush_buffered_events()
+
+
 func start_ice() -> void:
 	if "--resume" in OS.get_cmdline_user_args():
 		await boot()
@@ -240,7 +255,7 @@ func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) 
 			last=at
 		if i==360 or i==3400 or i==5210:
 			capture(label+"_"+str(i))
-			if i!=5210:pad(JOY_BUTTON_DPAD_DOWN)
+			if i!=5210 and label!="delivery_lane":pad(JOY_BUTTON_DPAD_DOWN)
 		if not close and left<42.:
 			close=true
 			capture(label+"_sight")

@@ -339,8 +339,8 @@ func _readouts() -> void:
 	var ctl := {"log":"Field desk","wheel":"Tools"} if field.arrival.visited else {"log":"Field desk"}
 	if field.pilot.driving:
 		ctl = {"camera":"View","use":"Dismount"}
+		ctl["back"]="Rear view"
 		if not field.pilot.chase:
-			ctl["back"]="Rear view"
 			remote=Vector2(span.x-margin,span.y-25.)
 			var length:=measure("View",21,strong)+measure("Dismount",21,strong)+tag_width(controls.hint("camera"),18)+tag_width(controls.hint("use"),18)+81.
 			length+=measure("Rear view",21,strong)+tag_width(controls.hint("back"),18)+39.

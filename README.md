@@ -37,8 +37,8 @@ Order **Road exchange and Tern** in the depot's Installation parts menu. Build a
 
 To carry a conveyor across the road, centre a **Sled crossing** on a straight section and connect both ends with S12. Use the cabinet beside the blue end to inspect or pause the six-pallet rack. See [clearances and freight controls](docs/ROUTES.md).
 
-The fourth order needs silica from Glass Flats and ilmenite from Far Spur. Demonstrate auxiliary supply on the inhabited grid, then use the relay to request the optics package from the depot. See [Long Shadow](docs/FIELD_GUIDE.md#long-shadow).
+The fourth order needs silica from Glass Flats and ilmenite from Far Spur. Demonstrate auxiliary supply on the inhabited grid, then use the relay to request the optics package from the depot. See [Long Shadow](docs/FIELD_GUIDE.md#long-shadow). Park near the lab, walk inside through Hearth and deliver at W03 to unlock **Beyond the Moon**. The flight sequence is still in production.
 
-Use WASD or the left stick to move, the mouse or right stick to look, Shift or left-stick click to sprint, and Space or A to jump or brake. E or X also boards the rover. V or D-pad down switches views. Esc or Menu pauses the expedition. Use the pause menu for manual saves and settings. F5 saves quickly and F9 twice restores that slot.
+Use WASD or the left stick to move, the mouse or right stick to look, Shift or left-stick click to sprint, and Space or A to jump or brake. E or X also boards the rover. V or D-pad down switches views. Hold the right mouse button or gamepad B to check behind Kestrel. Esc or Menu pauses the expedition. Use the pause menu for manual saves and settings. F5 saves quickly and F9 twice restores that slot.
 
 Use `tools/lf -- --preview` for a temporary low-resolution development profile, or `tools/lf -- --safe-video` to recover a display configuration. Both avoid writing temporary changes to the preferences file. Saves remain enabled. Set `LF_PROFILE` to a fresh absolute directory for an isolated set of saves. See the [verification ledger](docs/QA.md) for replay commands and limitations.

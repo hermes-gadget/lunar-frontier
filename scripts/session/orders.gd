@@ -428,7 +428,7 @@ func _ice(feet:Vector3) -> Dictionary:
 	if not has_power("crew_wing"):
 		return _directive("Power the crew quarters","Check the collar breaker and supply an extra 1.45 kW for the room.",_location(room))
 	if ready_to_travel():
-		return _directive("Deliver at Hearth","Park Kestrel within 12 m of Hearth. Keep the ramp clear and sign for the supplies inside.",_home(hearth))
+		return _freight_entrance(feet,hearth)
 	if work and yard.jobs[work].completed and not pickup_list(work).is_empty():
 		return _directive("Collect the crew supplies","Park within 12 m of the depot. In Cargo choose Use Kestrel, then Load current order.",_location(work))
 	return _directive("Supply the crew wing","Plan the remaining goods at the field desk. Deliver finished parts, water and two frozen loads at Hearth.",_home(hearth))
@@ -459,11 +459,36 @@ func _workshop_at(feet:Vector3) -> int:
 	return hub if hub else yard.closest("depot",feet)
 
 
+func _freight_entrance(feet:Vector3,goal:int) -> Dictionary:
+	var unit:Dictionary=yard.units[goal]
+	var destination:="Hearth" if unit.kind=="hearth" else Catalog.noun(unit.kind)
+	var heading:="Deliver at "+destination
+	var deck:=false
+	for item:String in stage().goods:
+		if pending(item)>yard.pack.get(item,0) and yard.truck.has(item):
+			deck=true
+			break
+	if deck and not yard.in_reach(unit.position):
+		return _directive(heading,"Park within 12 m of "+Catalog.CARDS[unit.kind].code+". Leave the entrance ramp clear. You can transfer directly from the deck.",_location(goal))
+	# The lab and crew wing are two separate freight destinations, but
+	# all three rooms share the same entrance on the forward end of H01.
+	var room:=unit
+	for i in 3:
+		if Yard.Foundation.inside(feet,Yard.Foundation.collision_area(room),-.36):
+			return _directive(heading,"Use Deliver cargo at the "+destination.to_lower()+" console. The transfer includes loads on the parked rover.",_location(goal))
+		if not room.get("parent",0):break
+		room=yard.units[room.parent]
+	var approach:="Kestrel is in range. " if deck else ""
+	approach+="Enter Hearth and sign for the shipment."
+	if unit.kind!="hearth":approach+=" Go through to "+Catalog.CARDS[unit.kind].code+"."
+	return _directive(heading,approach,_home(goal))
+
+
 func _deliveries(feet:Vector3,hub:int) -> Dictionary:
 	var goal:=station()
 	if not goal:return {}
 	if ready_to_travel():
-		return _directive("Deliver at "+Catalog.noun(stage().target),"Park within 12 m of the receiving room. Walk through Hearth to the order terminal.",_home(goal))
+		return _freight_entrance(feet,goal)
 	if hub and yard.jobs.has(hub) and yard.jobs[hub].completed and not pickup_list(hub).is_empty():
 		return _directive("Collect the order","Park within 12 m. Use Cargo at the depot, choose Kestrel and load the order. Make several trips if needed.",_location(hub))
 	if feet.distance_to(_location(goal))<10.:

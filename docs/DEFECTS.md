@@ -138,3 +138,10 @@
 
 * The Freight pin could exhaust the entire map search despite an open approach within unloading range. Added candidate parking poses and clearance checks.
 * The course finder could direct a loaded rover over a crater with a moderate centre grade. Verified the new route around it with 13 silica pallets. Driving off route over the same rim can still roll a heavy vehicle.
+
+
+### The last trip across the yard
+
+* The route to Harbor stayed pinned after unloading. The HUD asked the driver to deliver to W03 while the turn indicator led back to the depot. Stopping within 12 m or walking within 6.5 m of a fixed installation now clears the course. Moving targets and pins placed by hand still persist.
+* The chase view made it hard to see the outside of a reversing turn. Hold the normal rear-view control to look over the nose toward the load. Releasing it restores the previous heading. This view uses the main camera.
+* Guidance pointed at the entrance while Kestrel was still driving to the lab. The receiving room now owns the marker until the rover is parked. On arrival, the entrance takes over. Inside, the marker leads to the correct console.
