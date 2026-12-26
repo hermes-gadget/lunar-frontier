@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import fcntl
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -64,25 +65,52 @@ def wait_for(path):
         time.sleep(0.035)
 
 
+def session_folder(name):
+    folder = Path(name).resolve()
+    if not folder.is_dir() or not folder.name.startswith("lf-observer-") or folder.stat().st_uid != os.getuid():
+        raise SystemExit("Choose the observer directory printed by open")
+    return folder
+
+
+def resume_saves(source, folder):
+    # A fresh control channel and frame numbering keep the first pass
+    # intact. The game still reads and validates its own save envelopes.
+    relative = Path("godot/app_userdata/Lunar Frontier/colonies")
+    origin = (source / relative).resolve()
+    if not origin.is_relative_to(source) or not origin.is_dir():
+        raise SystemExit("Observer has no private colony directory")
+    slots = [p for p in sorted(origin.glob("*.lfc*")) if p.is_file()
+             and not p.is_symlink() and p.name.endswith((".lfc", ".lfc.previous"))]
+    if not slots:
+        raise SystemExit("No saved colony in the selected observer")
+    dest = folder / relative
+    dest.mkdir(parents=True)
+    for slot in slots:
+        shutil.copy2(slot, dest / slot.name)
+
+
 def main():
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 2 or (sys.argv[1] == "resume" and len(sys.argv) < 3):
         raise SystemExit("python3 tools/observer.py open [1280x720]\n"
+                         "python3 tools/observer.py resume DIRECTORY [1280x720]\n"
                          "python3 tools/observer.py DIRECTORY [inputs ... | exit]")
     if sys.argv[1] == "--between-frames":
         return between_frames()
-    new = sys.argv[1] == "open"
-    folder = Path(tempfile.mkdtemp(prefix="lf-observer-")) if new else Path(sys.argv[1]).resolve()
-    if not folder.is_dir() or not folder.name.startswith("lf-observer-") or folder.stat().st_uid != os.getuid():
-        raise SystemExit("Choose the observer directory printed by open")
+    resume = sys.argv[1] == "resume"
+    new = resume or sys.argv[1] == "open"
+    folder = Path(tempfile.mkdtemp(prefix="lf-observer-")) if new else session_folder(sys.argv[1])
+    if resume:
+        resume_saves(session_folder(sys.argv[2]), folder)
+    size_at = 3 if resume else 2
     print(folder, flush=True)
     inbox = folder / "input"
     reply = folder / "reply"
-    with display(new):
+    with display(new and not resume):
         if new:
             command = ["xvfb-run", "-a", "-s", "-screen 0 2560x1600x24", "tools/lf",
                        "--display-driver", "x11", "--audio-driver", "Dummy",
                        "--rendering-method", "forward_plus",
-                       "--resolution", sys.argv[2] if len(sys.argv) > 2 else "1280x720",
+                       "--resolution", sys.argv[size_at] if len(sys.argv) > size_at else "1280x720",
                        "--windowed", "--disable-vsync", "--fixed-fps", "60",
                        "--single-threaded-scene", "--disable-render-loop",
                        "-s", "tools/observer.gd", "--", "--keep-window", "--quality=low"]

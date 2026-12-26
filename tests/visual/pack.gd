@@ -86,6 +86,8 @@ func carry() -> void:
 		e.relative=destination-p
 		Input.parse_input_event(e)
 		Input.flush_buffered_events()
+		await tick(3)
+		check(view.product=="hydrogen" and view._drag=="hydrogen","Preview exactly the grabbed stack")
 		capture("drag")
 		point_at(destination,false)
 		await tick(5)

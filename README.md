@@ -2,6 +2,10 @@
 
 Build a permanent foothold on the Moon. Step out of the lander, establish power in the low polar Sun and turn the first ice haul into a working industrial settlement. Your final payload will fuel a Mars expedition.
 
+[![Kestrel S6 on the lunar surface](captures/expedition/glazing/high-002_glint.jpg)](docs/GALLERY.md)
+
+[View the in-game gallery](docs/GALLERY.md) · [Field guide](docs/FIELD_GUIDE.md) · [Controls and driving](docs/DRIVING.md) · [Building native packages](docs/PACKAGING.md)
+
 This is an original offline, first-person PC game in production. See [current progress](docs/PRODUCTION.md), [game design](docs/DESIGN.md), [assets](docs/ASSETS.md) and [verification](docs/QA.md).
 
 ## Development

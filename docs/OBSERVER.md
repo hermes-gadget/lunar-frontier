@@ -12,7 +12,9 @@ python3 tools/observer.py "$session" 'm:160,0 +w 120 -w'
 python3 tools/observer.py "$session" exit
 ```
 
-Open a fresh session each time. It starts the Low preset, saves its own inputs and PNG frames and keeps its own profile. Leave the game normally or issue `exit` when finished. In between requests the game is still. Loading, display confirmation timeouts and the audio driver can use wall time. If your terminal disconnects, check the session's `inputs.txt` and `observer.log` before submitting a command a second time.
+To continue from a closed session, run `python3 tools/observer.py resume "$session" 1280x720`. Use the new directory printed by this command. The harness copies complete private colony saves and their backups. It keeps the original files, input history and screenshots intact. Choose the intended save from the normal title screen.
+
+Each session starts the Low preset, saves its own inputs and PNG frames and keeps its own profile. Leave the game normally or issue `exit` when finished. In between requests the game is still. Loading, display confirmation timeouts and the audio driver can use wall time. If your terminal disconnects, check the session's `inputs.txt` and `observer.log` before submitting a command a second time.
 
 | Input | Effect |
 |---|---|

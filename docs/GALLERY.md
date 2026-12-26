@@ -1,0 +1,59 @@
+# Lunar Frontier · Rook Highlands
+
+These frames came from the Godot game on High. The gameplay views show the pilot’s instruments. Exterior shots use development cameras. The [field guide](FIELD_GUIDE.md) explains the controls.
+
+## The first shift
+
+![Earth above the far ridge from the lander ramp](../captures/expedition/showcase/high-ramp_00118.jpg)
+
+You can see Earth from the ramp of Shearwater 07. The first eighteen frames are still in the hold.
+
+| Choose a material | Pick a route |
+| --- | --- |
+| ![Scanner wheel](../captures/expedition/deposit_map/high-020_receiver.jpg) | ![Map showing every group of deposits](../captures/expedition/deposit_map/high-027_signals.jpg) |
+| Hold G or RB, aim and release. | Compare grades and elevation before committing to a haul. |
+
+## The first ice run
+
+![Kestrel S6 with its boarding steps extended](../captures/expedition/glazing/high-011_open.jpg)
+
+| Find the descent | Check your payload |
+| --- | --- |
+| ![Kestrel instruments with relief map](../captures/expedition/route_display/high-008_relief.jpg) | ![Suit inventory and the vehicle deck](../captures/expedition/deposit_map/high-002_holds.jpg) |
+| The cockpit display follows the ground ahead. | Each load changes the mass of the rover. |
+
+![M01 surface miner with the supply bank behind it in Cold Cut](../captures/expedition/showcase/high-ice_00218.jpg)
+
+In shadow, Kestrel can supply the miner through its service lead. Leave a charged bank behind to keep it working after you pull away.
+
+## The next load comes home
+
+![A Tern hauler following the survey posts](../captures/expedition/showcase/high-tern_00582.jpg)
+
+Tern follows a route you drove. A survey is useful even if you end up rerouting the last hundred metres to reach the loading bay.
+
+| Power distribution | Heat storage |
+| --- | --- |
+| ![Cable ends seated side by side](../captures/expedition/contacts/high-001_paired.jpg) | ![Iris collector tracking the Sun](../captures/expedition/iris/high-003_pointing.jpg) |
+| A second feeder has its own socket. | Iris heats a store that can supply the grid in shade. |
+
+## The inhabited base
+
+![Inside a working settlement with crew at their stations](../captures/expedition/tracking/high-009_flight_lead.jpg)
+
+The route to Departure Terrace starts here. A crew needs food, air and power while the workshop prepares two separate loads for the tanker.
+
+<details>
+<summary>View the final launch sequence</summary>
+
+![The gallery and viewing telescope](../captures/expedition/observatory/high-011_gallery_inside.jpg)
+
+![The tanker climbing above the service tower](../captures/expedition/departure/high-014_clear.jpg)
+
+![Harrier and the Mars transfer ship in lunar orbit](../captures/expedition/departure/high-020_meet.jpg)
+
+![The transfer ship departs above the Moon](../captures/expedition/departure/high-039_away.jpg)
+
+</details>
+
+[What the campaign replay verified](CAMPAIGN_QA.md) · [Visual QA ledger](QA.md)
