@@ -88,7 +88,9 @@ func commissioning() -> void:
 	var edited:PackedVector3Array=plan.waypoints.duplicate()
 	edited[0].x+=1.
 	check(not f.planner.plan(a,b,true,edited).ok,"Cannot drag an endpoint off the platform")
+	check(f.history.save_draft(a,b,plan.waypoints,plan.evidence),"Store an independent draft")
 	check(f.sign_route(a,b,plan,"water","ice")<0,"No drive kit")
+	check(f.history.draft_stop(a)==b,"Unsuccessful commissioning retains draft")
 	yard.pack.hauler=1
 	f.boots=Vector3(1000.,0.,0.)
 	check(f.sign_route(a,b,plan,"water","ice")<0,"No access to a remote backpack")
@@ -107,6 +109,7 @@ func commissioning() -> void:
 	check(id>0 and not yard.pack.has("hauler"),"Pay drive kit once "+f.error)
 	if id<0:return
 	task=f.lines[id]
+	check(f.history.draft_stop(a)==0,"Commissioning closes draft")
 	check(Archive._yard(yard.snapshot()),"Commissioned schedule")
 	check(not f.planned(a,b).ok,"Loading berth reserved")
 	check(yard.dismantle(a)<0,"Cannot remove either stop")
@@ -190,7 +193,9 @@ func faults() -> void:
 	check(f.lines.is_empty() and f.berths.is_empty() and not f.traffic.blocks,"Clear route")
 	keep_accounts()
 	check(yard.caches.values()[0].position.distance_to(here)<.01,"Recovery at exact vehicle position")
+	check(f.history.save_draft(a,b,task.road.waypoints,task.road.evidence),"Sketch a replacement after retirement")
 	check(yard.dismantle(a)>=0,"Release berth")
+	check(f.history.draft_stop(a)==0,"Reclaiming a stop abandons the draft")
 
 
 func _run() -> void:

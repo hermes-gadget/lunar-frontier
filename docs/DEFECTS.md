@@ -287,3 +287,8 @@
 * **Fixed.** A shallow boulder was almost invisible at the marker. The visor and reclaim tool now use its persistent collision identity and actual upper vertex. Cutting the rock clears the marker after reload too.
 * **Fixed.** Local cropping could duplicate an edge vertex when the diagram crossed a buried rock. The display rebuilds the visible convex outline in screen coordinates and fills only triangulable polygons. The physics shape is unchanged.
 * An open approach during placement is not a guarantee that a bend fits. On the observed journey the Kestrel passed west of D01 while the freight alignment swept east. A 2 m edit near the mine at home exposed a second failure 12.9 m off the recorded trip at a 12.0 m limit. Relocating a stop in an isolated diagnostic exposed a separate excessive bank on the same road. The original save and limits were preserved.
+
+
+### Leaving to clear a road
+
+* **Fixed.** Marking an obstruction could discard earlier successful waypoint changes. The editor can now keep the draft and set the visor pin in one action. Each exchange stores its own copy of the original drive, including after newer driving samples expire. The first phase of commissioning still checks the current ground, loading stops and obstacles.

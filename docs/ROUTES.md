@@ -16,6 +16,10 @@ The amber approach warning during placement is advisory. The two sides test the 
 
 The editor plots the two sides of an error. The cross is the first rejected position. A short dashed yellow line joins a corridor failure to the closest corresponding point on the other trace. The minimum allowance is 12 m, tapering up towards the stops. A failed or stale preview cannot be dispatched. Local scales show 52 or 126 m vertically. The slope wash is a four-metre terrain sample. The final eight-wheel test is directional and also checks both approaches.
 
+### Leaving a survey unfinished
+
+Each A04 can keep one draft, up to the fleet limit of 32. Saving a draft replaces the previous one at that exchange. It holds two immutable endpoints, the edited XZ handles and a separate copy of Kestrel's original evidence. No timetable, clearance, kit or loading reservation is transferred to a draft. Resuming a draft checks the two loading addresses and reruns the full fit. A signed route, or reclaiming a stop, retires any drafts using those berths.
+
 ## A two-way schedule
 
 The home stop is the through lane of A04. Its centre runs 1.2 m left of the origin in local coordinates. At Harbor the loading face runs across the building, parallel to the rail. Look down the lane when choosing a site. If parking at the mine involved a tight turn, the surveyor can refit the approach inside the final 58 m. Every candidate still has to pass the original evidence and wheel clearance tests. The cyan grade trace uses the actual surveyed heights.

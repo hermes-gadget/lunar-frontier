@@ -132,6 +132,8 @@ func sign_route(a:int,b:int,survey:Dictionary,from_a:String,from_b:String,minimu
 		"leg_kwh":0.,"gate":"","gate_age":0.,
 		"warned":false,"since":yard.time,"advancing":false,"brake":1.}
 	_insert(task)
+	history.erase_drafts_at(a)
+	history.erase_drafts_at(b)
 	traffic.rebuild(lines)
 	yard._balance(0.)
 	yard.changed.emit("schedule",id)

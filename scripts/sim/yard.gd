@@ -544,6 +544,7 @@ func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
 		_store_at(Catalog.panel(u),loose)
 		frames+=u.cost
 		units.erase(id)
+		fleet.history.erase_drafts_at(id)
 		ground_changed=true
 	elif leads.has(id):
 		if leads[id].mode=="internal": return reject("The feed is part of the pressure collar. Use its breaker.")

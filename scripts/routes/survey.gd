@@ -13,6 +13,7 @@ var last_issue := {}
 var proposal := {}
 var _field: Region
 var _tracks := Tracks.new()
+var _drafts:={}
 var _clearance := Clearance.new()
 
 
@@ -45,12 +46,59 @@ func paths() -> Array[PackedVector2Array]:
 	return _tracks.paths()
 
 
+# One editable line per exchange. Keep the real drive with it so
+# clearing a rock, taking another trip or saving cannot redraw the line.
+# No timetable or certification is stored here.
+static func valid_notes(notes:Variant) -> bool:
+	if not notes is Dictionary or notes.size()>32:return false
+	for key in notes:
+		if not key is int or key<=0 or not notes[key] is Dictionary:return false
+		var plan:Dictionary=notes[key]
+		if not plan.get("stop") is int or plan.stop<=0 or plan.stop==key:return false
+		for part in ["handles","drive"]:
+			if not plan.get(part) is PackedVector2Array:return false
+			var line:PackedVector2Array=plan[part]
+			if line.size()<2 or line.size()>Tracks.KEEP+Tracks.PRUNE:return false
+			for point in line:
+				if not point.is_finite() or maxf(absf(point.x),absf(point.y))>Region.SAFE_LIMIT:return false
+		if plan.handles[0].distance_to(plan.drive[0])>Tracks.CAPTURE or plan.handles[-1].distance_to(plan.drive[-1])>Tracks.CAPTURE:
+			return false
+	return true
+
+
+func draft_stop(home:int) -> int:
+	return _drafts.get(home,{}).get("stop",0)
+
+
+func save_draft(home:int,stop_id:int,handles:PackedVector3Array,drive:PackedVector2Array) -> bool:
+	if not _drafts.has(home) and _drafts.size()>=32:return false
+	var entry:={"stop":stop_id,"handles":_flat(handles),"drive":drive.duplicate()}
+	if not valid_notes({home:entry}):return false
+	_drafts[home]=entry
+	return true
+
+
+func draft(home:int,stop_id:int) -> Dictionary:
+	if not _drafts.has(home) or draft_stop(home)!=stop_id:return {}
+	var saved:Dictionary=_drafts[home]
+	return {"waypoints":_ground(saved.handles),"evidence":saved.drive.duplicate()}
+
+
+func erase_drafts_at(id:int) -> void:
+	_drafts.erase(id)
+	for home:int in _drafts.keys():
+		if draft_stop(home)==id:_drafts.erase(home)
+
+
 func snapshot() -> Dictionary:
-	return _tracks.snapshot()
+	var data:=_tracks.snapshot()
+	if not _drafts.is_empty():data.drafts=_drafts.duplicate(true)
+	return data
 
 
 func restore(data: Dictionary) -> void:
 	_tracks.restore(data)
+	_drafts=data.get("drafts",{}).duplicate(true) if valid_notes(data.get("drafts",{})) else {}
 	last_issue = {}
 
 

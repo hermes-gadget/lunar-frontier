@@ -84,6 +84,7 @@ static func _map(value:Variant) -> bool:
 	if not value.get("km") is float or not is_finite(value.km):return false
 	if not value.get("trail") is Dictionary:return false
 	var trail:Dictionary=value.trail
+	if not Fleet.Survey.valid_notes(trail.get("drafts",{})):return false
 	if not trail.get("xz") is Array or not trail.get("cuts") is Array or not trail.get("anchor") is Array: return false
 	if not trail.get("gap") is bool or not trail.get("selected") is int: return false
 	if trail.xz.size()%2 or trail.xz.size()>34816 or trail.cuts.size()>17408:return false

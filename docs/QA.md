@@ -560,3 +560,12 @@ The [hardware comparison route](BENCHMARK.md) uses a copy of the fifth-order cam
 
 
 * The 960 × 540 Low and 1600 × 900 High pointer and controller replays each passed 33 checks. One earlier High attempt loaded a change to the desk while the corresponding survey script was already resident. Reproduced from a fixed copy of the staged scripts, tests and assets. No errors on that pass. See R01 for the existing verbose TAA diagnostic.
+
+
+### Unfinished road and save continuity
+
+* `tools/check.sh routes/history routes/dispatch visual/road_notes visual/continuity` exercises loss of the rolling drive, a malformed or disconnected draft, a failed commission, retirement, reclamation, and a new on-disk slot. The default controller fixture edited a short curve and kept the pins, left the terminal, pressed F5 and F9 twice, returned through the console, rechecked the stored pins and commissioned a service. 25 checks passed in the controller case.
+* The separate `--resume` run used a copy of Manual 04 from Cold Cut. Tested a 2 m northward edit on the second waypoint, saved the draft and marked the conflict, then used F5 and F9 twice. The field desk restored the original drive and all 16 movable pins. The 12.9 m miss still prevented commissioning after reload. All 15 checks passed.
+
+
+* The [Low field desk captures](../captures/expedition/drafts) preserve the blocked drive at 1280 × 720 and the successful short exercise at 960 × 540. On reopening, the stored draft uses an orange dashed preview and names both stops.

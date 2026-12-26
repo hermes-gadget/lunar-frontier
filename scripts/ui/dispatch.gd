@@ -25,6 +25,7 @@ var _edit:=-1
 var _pins:PackedVector3Array
 var _map:=PinMap.new()
 var _drag_offset:=Vector2.ZERO
+var _draft_road:=PackedVector2Array()
 var _undo:={}
 var _step:=1
 var _at_station:=0
@@ -153,8 +154,15 @@ func _route_rows() -> void:
 				"Place a marker on the rock. On foot, aim the reclaim tool and hold to split it." if survey.code=="rock" else "Mark the conflict on your visor. Adjust this section or drive a different approach.")
 		if survey.get("waypoints",PackedVector3Array()).size()>2:
 			entry("pins","Adjust waypoints","Edit road",OKAY,"Move intermediate pins inside the driven corridor. The loading stops stay fixed.")
+		if fleet.history.draft_stop(origin)==endpoint:
+			entry("resume","Resume saved draft","Recheck",OKAY,
+				"Test the stored waypoint edits and original drive against the current obstructions and ground.")
 		entry("change","Choose another stop","Back",TEXT)
 		return
+	var saved:=fleet.history.draft_stop(origin)
+	if saved and yard.units.has(saved):
+		entry("resume","Resume saved draft",game.fabricator.tag(saved),COPPER,
+			"Check the original drive and your saved edits. Select a destination below to use the latest drive instead.")
 	for u:Dictionary in yard.units.values():
 		if u.id==origin or u.kind not in ["depot","dispatch"]:continue
 		var d:float=u.position.distance_to(yard.units[origin].position)
@@ -218,8 +226,10 @@ func _pin_rows() -> void:
 	entry("test","Test revised curve","Apply",OKAY,"Validate every bend, obstacle, loading arm, bank and gradient against the measured route.")
 	entry("scale","Map scale",PinMap.SCALES[_map.scale],OKAY,"Rust shading indicates steep slopes. Use left and right here or the mouse wheel over the map to zoom.")
 	if not survey.ok and survey.has("at") and not _map.changed:
-		entry("problem","Mark conflict and exit","Visor",WARN,
-			"Drop a visor marker here and leave the desk. Unapproved edits will be discarded.")
+		entry("keep_mark","Save draft and mark","Visor",WARN,
+			"Keep these edits at this exchange and leave the desk with the conflict marked. Replaces its previous draft.")
+	entry("keep","Save draft","Exchange",OKAY,
+		"Keep these pins and the drive at this exchange until you sign a route or dismantle a stop. Replaces its previous draft.")
 	entry("undo","Discard edits","Cancel",TEXT)
 
 
@@ -325,8 +335,46 @@ func _cancel_edit() -> void:
 	effect("back")
 
 
+func _keep_pins() -> bool:
+	if not fleet.history.save_draft(origin,endpoint,_pins,_map.proof):
+		say("Could not keep the line. Check both stops and the surveyed track.")
+		return false
+	tip("Draft saved at A04 / %02d. Resume it here after clearing the route."%origin)
+	return true
+
+
+func _resume_draft() -> void:
+	var id:int=fleet.history.draft_stop(origin)
+	var saved:Dictionary=fleet.history.draft(origin,id)
+	if saved.is_empty():
+		say("This exchange has no saved draft.")
+		return
+	var reason:=fleet.can_assign(origin,id)
+	if reason!="":
+		say(reason)
+		return
+	# Reload the handles and their drive only. Never revive an earlier
+	# clearance or bypass the station checks on commissioning.
+	var fit:=fleet.planner.plan(origin,id,true,saved.waypoints,saved)
+	if not fit.has("waypoints"):
+		say(fit.message)
+		return
+	fit.evidence=saved.evidence
+	manifest=["",_hint(id)]
+	endpoint=id
+	survey=fit
+	_prepare_view()
+	clear_page()
+	if survey.ok:tip("Draft rechecked. Review the manifest before commissioning.")
+	else:
+		message=""
+		effect("select")
+
+
 func _apply() -> void:
-	var next:=fleet.planner.plan(origin,endpoint,true,_pins,_undo)
+	# Retain the original drive even if the last check failed.
+	var next:=fleet.planner.plan(origin,endpoint,true,_pins,{"evidence":_map.proof})
+	next.evidence=_map.proof
 	if next.ok:
 		survey=next
 		_edit=-1
@@ -397,6 +445,13 @@ func activate(key:String) -> void:
 		"service":jump(SERVICE)
 		"change":_change_stop()
 		"plan":_check(id)
+		"resume":_resume_draft()
+		"keep":
+			if _keep_pins():effect("select")
+		"keep_mark":
+			if _keep_pins():
+				game.chart.set_marker(game.chart.ROCK if survey.code=="rock" else "Survey stop",survey.at)
+				game.close_panel()
 		"retry":_check(endpoint)
 		"sign":_commit()
 		"index","precision","east","north","rate","minimum","scale":shift(1)
@@ -465,6 +520,7 @@ func activate(key:String) -> void:
 
 func _prepare_view() -> void:
 	_road_dots.clear()
+	_draft_road.clear()
 	_stops.clear()
 	_profile.clear()
 	_rated={}
@@ -502,6 +558,11 @@ func _prepare_view() -> void:
 	if _road_dots[-1]!=History._xz(points[-1]):
 		_bounds=_bounds.expand(History._xz(points[-1]))
 		_road_dots.append(History._xz(points[-1]))
+	if not endpoint and fleet.history.draft_stop(origin):
+		var stored:=fleet.history.draft(origin,fleet.history.draft_stop(origin))
+		for point:Vector3 in stored.waypoints:
+			_draft_road.append(History._xz(point))
+			_bounds=_bounds.expand(History._xz(point))
 	if survey.has("at") and not survey.ok:_bounds=_bounds.expand(History._xz(survey.at))
 	_bounds=_bounds.grow(maxf(4.,_bounds.size.length()*.043))
 
@@ -599,7 +660,11 @@ func _road_plot(r:Rect2) -> void:
 		_label_stop(poly[-1],"B",OKAY)
 	else:
 		var focus_id:int=rows[selected].id.get_slice(":",1).to_int() if selected<rows.size() else 0
-		if focus_id and focus_id in _stops:
+		if selected<rows.size() and rows[selected].id=="resume" and _draft_road.size()>=2:
+			focus_id=fleet.history.draft_stop(origin)
+			for i in range(1,_draft_road.size()):
+				draw_dashed_line(_plot(_draft_road[i-1]),_plot(_draft_road[i]),COPPER,2.5,6.)
+		elif focus_id and focus_id in _stops:
 			var here:=poly[_stops.find(focus_id)]
 			draw_dashed_line(poly[0],here,FAINT,2.,7.)
 		for i in range(1,poly.size()):
@@ -656,10 +721,14 @@ func _survey_display(r:Rect2) -> void:
 		if selected in [0,1,2,3,5]:options(r,["Waypoint","East","North","Nudge step","","Map scale"][selected])
 	elif not endpoint:
 		strip(base,w,"A    /    "+game.fabricator.tag(origin),_tag(origin).get_slice("·",1).strip_edges(),COPPER)
-		if selected<rows.size() and rows[selected].id.begins_with("plan:"):
+		var help_text:="Drive between the two loading lanes. The first trip can already count. Keep the stops clear of rocks and buildings."
+		if selected<rows.size() and (rows[selected].id.begins_with("plan:") or rows[selected].id=="resume"):
 			var id:int=rows[selected].id.get_slice(":",1).to_int()
+			if rows[selected].id=="resume":
+				id=fleet.history.draft_stop(origin)
+				help_text="Saved waypoints   /   %d. Recheck the route before assigning a truck."%maxi(0,_draft_road.size()-2)
 			strip(base+Vector2.DOWN*41.,w,"B    /    "+game.fabricator.tag(id),_tag(id).get_slice("·",1).strip_edges(),OKAY)
-		paragraph(base+Vector2.DOWN*90.,"Drive between the two loading lanes. The first trip can already count. Keep the stops clear of rocks and buildings.",21,w,TEXT)
+		paragraph(base+Vector2.DOWN*90.,help_text,21,w,TEXT)
 	elif not good:
 		paragraph(base,survey.message,24,w,WARN,strong)
 		var advice:="Approach the exchange through the open lane. Pass alongside the far depot."
