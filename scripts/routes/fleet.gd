@@ -7,6 +7,7 @@ const Survey:=preload("res://scripts/routes/survey.gd")
 const Traffic:=preload("res://scripts/routes/traffic.gd")
 const Catalog:=preload("res://scripts/sim/catalog.gd")
 const Line:=preload("res://scripts/sim/production.gd")
+const Feed:=preload("res://scripts/sim/feed.gd")
 const Art:=preload("res://scripts/vehicles/hauler_art.gd")
 const Handler:=preload("res://scripts/structures/handler.gd")
 const CAPACITY:=9
@@ -202,6 +203,28 @@ static func destination(task:Dictionary) -> int:
 	return task.a if task.reverse else task.b
 
 
+func inbound(depot:int) -> Dictionary:
+	if not berths.has(depot):return {}
+	var task:Dictionary=lines[berths[depot]]
+	var receiver:=where(task) if task.unloading else destination(task)
+	if receiver!=depot:return {}
+	# The loader owns one physical pallet outside the truck manifest
+	# during both halves of a lift. A receipt records completed drops.
+	var pending:Dictionary=task.cargo.duplicate()
+	if task.parcel!="":pending[task.parcel]=pending.get(task.parcel,0)+1
+	return pending
+
+
+func loading_minimum(depot:int,pending:Dictionary) -> Dictionary:
+	if pending.is_empty():return {}
+	var task:Dictionary=lines[berths[depot]]
+	if task.unloading or task.stage=="moving" or not task.enabled:return {}
+	var item:String=task.sending[int(task.reverse)]
+	var held:int=task.minimum-Line.count(pending)
+	if item=="" or held<=0:return {}
+	return {"item":item,"held":held}
+
+
 static func obstructed(heading:Transform3D,location:Vector3,margin:float) -> bool:
 	if not location.is_finite():return false
 	var p:=heading.inverse()*location
@@ -289,11 +312,22 @@ func _available(site:Dictionary,item:String) -> int:
 	return 0
 
 
-func _choose(site:Dictionary,item:String) -> String:
-	if item=="":return ""
-	if item!=ANY:return item if _available(site,item)>0 else ""
+func _choose(task:Dictionary,site:Dictionary,item:String,count:int) -> String:
+	var budget:=Feed.intake(yard,destination(task))
+	var needed:=maxi(1,task.minimum-count)
+	var reason:=""
 	for key:String in site.stock:
-		if _available(site,key)>0:return key
+		if item not in [ANY,key] or _available(site,key)<1:continue
+		# Do not borrow a partial minimum from a single-material source
+		# if we already know the destination cannot accept that trip.
+		var space:=needed if item!=ANY or budget.get("free",needed)<needed else 1
+		reason=Line.intake_hold(budget,key,space,true)
+		if reason=="":return key
+	if count<task.minimum:
+		task.status="Waiting for cargo" if item==ANY else "Waiting for "+Catalog.noun(item).to_lower()
+		if reason!="":
+			task.queue_at=-1.
+			task.status=reason
 	return ""
 
 
@@ -444,13 +478,11 @@ func _step_task(task:Dictionary,dt:float) -> void:
 	var filter:String=task.sending[int(task.reverse)]
 	var count:=Line.count(task.cargo)
 	if count<CAPACITY and filter!="":
-		var item:=_choose(site,filter)
+		var item:=_choose(task,site,filter,count)
 		if item!="":
 			_borrow(task,site,item)
 			return
-		if count<task.minimum:
-			task.status="Waiting for cargo" if filter==ANY else "Waiting for "+Catalog.noun(filter).to_lower()
-			return
+		if count<task.minimum:return
 	_leave(task)
 
 

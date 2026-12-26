@@ -17,6 +17,7 @@ const STATUS := {"off":"Isolated","deploy":"Deploying","ready":"Online","making"
 	"generating":"Supplying grid","standby":"On standby","reacting":"Consuming gases",
 	"hot":"Heat limited","water_full":"Drain water","fuel":"Supply hydrogen and oxygen",
 	"moving":"Transferring","blocked":"Awaiting outlet","seeking":"Acquiring",
+	"reserve":"Reserved space","target":"Intake target met",
 	"obstructed":"View blocked","standby_pass":"Between passes","receiving":"Receiving"}
 const BULK := ["depot","junction","dispatch","overpass"]
 const MIN_IDLE := .047
@@ -90,6 +91,39 @@ static func capacity(u:Dictionary) -> int:
 	var total:int=Catalog.CARDS[u.kind].get("capacity",0)
 	if u.kind in ["depot","dispatch"]:total*=clampi(u.get("level",1),1,3)
 	return total
+
+
+## A policy governs new automatic departures only. Physical room remains
+## available to the operator, returning workshop tools and committed loads.
+static func intake_limits(hub:Dictionary,stock:Dictionary,bulk:="") -> Dictionary:
+	var custom:Dictionary=hub.get("intake",{})
+	var index:=clampi(hub.get("level",1)-1,0,2)
+	var full:bool=custom.get("fill",false)
+	var defaults:int=[24,36,48][index]
+	var reserve:int=0 if full or bulk!="" else [18,24,36][index]
+	var targets:={}
+	for key:String in Catalog.SEAMS:
+		var target:=capacity(hub) if full or key==bulk else defaults
+		# A deliberately set limit is a hard stop, including on a live
+		# order. The ordinary buffer can expand for requested feed.
+		var requested_feed:int=hub.get("requisition",{}).get(key,0)
+		if requested_feed>0:target=clampi(stock.get(key,0)+requested_feed,target,capacity(hub))
+		targets[key]=custom.get(key,target)
+	return {"reserve":custom.get("reserve",reserve),"targets":targets,"bulk":bulk}
+
+
+static func intake_hold(budget:Dictionary,item:String,amount:=1,road:=false) -> String:
+	if budget.is_empty():return ""
+	if budget.free<amount:
+		if budget.limits.reserve==0:return "Depot %02d • no space for %d"%[budget.id,amount]
+		return "Depot %02d • %d slots reserved"%[budget.id,budget.limits.reserve]
+	if budget.left.get(item,amount)<amount:
+		return "Depot %02d • %s target %d"%[budget.id,Catalog.noun(item).to_lower(),budget.limits.targets[item]]
+	if not road and not budget.trip.is_empty():
+		var trip:Dictionary=budget.trip
+		if budget.free-trip.held<amount or (item==trip.item and budget.left.has(item) and budget.left[item]-trip.held<amount):
+			return "Depot %02d • %d slots for Tern"%[budget.id,trip.held]
+	return ""
 
 
 static func has_all(hold: Dictionary, need: Dictionary) -> bool:
@@ -203,7 +237,14 @@ static func requested(line:Dictionary,dest:Dictionary,item:String,gate:Dictionar
 	if not gate.is_empty():
 		if gate.has("pass_to"):
 			if gate.pass_filter not in ["",item] or not accepts(gate.pass_to,item):return false
-		return gate.committed or (gate.filter in ["",item] and gate.remaining.get(item,0)>0)
+		if gate.committed:return true
+		if gate.filter not in ["",item] or (gate.has("remaining") and gate.remaining.get(item,0)<=0):return false
+		if gate.has("budget"):
+			var reason:=intake_hold(gate.budget,item)
+			if reason!="":
+				gate.hold=reason
+				return false
+		return true
 	if not dest.has("requisition"):return true
 	var need:int=dest.requisition.get(item,0)
 	for car:Dictionary in line.cars:
@@ -280,7 +321,11 @@ static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float,
 	if not blocked and line.cooldown<=0. and (cars.is_empty() or cars[-1].s>=SLED_GAP):
 		var item := choose_item(line,a,b,gate)
 		if not item.is_empty():
-			if not gate.is_empty() and not gate.committed:gate.remaining[item]-=1
+			if not gate.is_empty() and not gate.committed:
+				if gate.has("remaining"):gate.remaining[item]-=1
+				if gate.has("budget"):
+					gate.budget.free-=1
+					if gate.budget.left.has(item):gate.budget.left[item]-=1
 			a.stock[item]-=1
 			if a.stock[item]==0: a.stock.erase(item)
 			if a.kind=="junction": Turnout.release(a)
@@ -289,5 +334,8 @@ static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float,
 			line.next_car+=1
 			line.cooldown=SLED_INTERVAL
 	line.duty="full" if blocked else ("idle" if cars.is_empty() else "making")
+	if line.duty=="idle" and gate.has("hold"):
+		line.duty="target" if gate.budget.free>0 else ("reserve" if gate.budget.limits.reserve else "full")
+		if not gate.budget.trip.is_empty():line.duty="reserve"
 	line.running=not blocked and not cars.is_empty()
 	return arrived

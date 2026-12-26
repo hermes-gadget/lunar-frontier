@@ -242,3 +242,10 @@ The projects count normal shipments and elapsed working time. They consume no ex
 ### When the receiving depot is full
 
 Open **Links** and switch off the last incoming conveyor. Cargo already aboard is safe. Park Kestrel within 12 m of two depots to move reserve stock between them. Open **Cargo → Use Kestrel** at each end. An empty hold takes twelve quarry loads or ten ice loads. Leave enough space at the workshop for intermediate parts and returned shipments. Switch the conveyor on again when you need the feed.
+
+
+### Set a receiving limit
+
+In **Station → Intake limits**, use left and right to adjust the selected line. Confirm changes the step size. **Keep free** reserves space for work and manual deposits. Each mineral line shows stock here, inbound freight and the target. Zero closes that line. A custom target remains in force even during a work order.
+
+Automatic targets start at 24 loads of each raw material and leave 18 spaces available. Expanded depots increase both. The automatic target rises for an active order. Dedicated outbound mine depots may fill with their export. **Fill completely** clears your limits and removes the reserve. **Restore defaults** resumes automatic control. Tightening a limit leaves all existing stock intact. A truck already part loaded may need its departure minimum lowered before it can leave.

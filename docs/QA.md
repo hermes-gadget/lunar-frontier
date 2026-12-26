@@ -349,3 +349,8 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 ## Making room for ilmenite
 
 * Repeated the arrival with the original 216 occupied slots. Switched off the last conveyor in Links. Tried unloading, confirmed that the weight remained 1,008 kg, then deposited at the original depot within the truck's reach. Carried 36 loads of quarry feed and 20 of ice to that depot in five lots. Retrieved all eight loads of ilmenite and deposited at the workshop. Ended with 48 spaces free. [Low replay](../captures/expedition/backstock) and headless pass both returned 65 successful checks.
+
+
+## Depot intake
+
+* Ran 15 suites including 6,437 road, 84 policy and 18 console checks. Reproduced a full depot, a Tern waiting with a load, a mixed line with incoming reservations, a live requisition and a dedicated ice export. All 23,723 assertions passed. Console actions used injected controller input. See [low preset captures](../captures/expedition/intake).

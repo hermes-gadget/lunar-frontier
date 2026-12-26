@@ -409,6 +409,17 @@ static func step(yard,task:Dictionary,dt:float) -> void:
 	if n or moving:task.ready=false
 
 
+static func valid_limits(hub:Dictionary,limits:Variant) -> bool:
+	if hub.get("kind")!="depot" or not limits is Dictionary:return false
+	for key in limits:
+		if key=="fill":
+			if not limits[key] is bool:return false
+			continue
+		if key!="reserve" and key not in Catalog.SEAMS:return false
+		if not limits[key] is int or limits[key]<0 or limits[key]>Line.capacity(hub):return false
+	return true
+
+
 static func valid(data:Dictionary) -> bool:
 	var jobs=data.get("jobs",{})
 	if not jobs is Dictionary:return false
@@ -491,6 +502,7 @@ static func valid(data:Dictionary) -> bool:
 			if cargo[i]!=(Line.recipe(u).input if u.working else {}):return false
 	for category in ["units","lines"]:
 		for u:Dictionary in data[category].values():
+			if u.has("intake") and (category!="units" or not valid_limits(u,u.intake)):return false
 			if u.has("owner") and claimed.get(u.id)!=u.owner:return false
 			if u.has("requisition") and not jobs.has(u.id):return false
 	return true

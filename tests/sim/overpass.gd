@@ -85,6 +85,19 @@ func traffic() -> void:
 	check(z.stock.is_empty() and rack.cars.size()==6,"Full rack pauses behind dark receiver")
 	check(not rack.running and rack.duty=="blocked","Blocked status")
 	yard.toggle(outlet)
+	var restart:=yard.snapshot()
+	var source:int=a.stock.ore
+	z.stock.ice=72
+	yard.tick(4.)
+	check(a.stock.ore==source and yard.lines[start].cars.is_empty(),"An already full receiver holds the next ore at source")
+	check(rack.cars.size()==6 and yard.lines[finish].cars.size()==1,"Only committed pallets remain on the bridge")
+	yard.restore(restart)
+	rack=yard.units[span]
+	z=yard.units[outlet]
+	# Let both joints commit while there is room, then fill the depot
+	# by hand before the leading pallet reaches the receiver.
+	yard.tick(.5)
+	check(z.stock.is_empty() and yard.lines[start].cars.size()==1 and yard.lines[finish].cars.size()==1,"Both joints committed before manual delivery")
 	z.stock.ice=72
 	for i in 196:
 		yard.tick(.25)

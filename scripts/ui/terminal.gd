@@ -11,6 +11,10 @@ const TAB_GRID:=2
 const TAB_CONNECTIONS:=3
 const PRIORITY:=["Essential","High","Normal","Flexible"]
 const Reel:=preload("res://scripts/sim/shore.gd")
+const Feed:=preload("res://scripts/sim/feed.gd")
+const LIMIT_STEPS:=[1,6,12,24]
+var intake_open:=false
+var _limit_step:=0
 var unit_id:=0
 var unit: Dictionary={}
 var info: Dictionary={}
@@ -37,6 +41,7 @@ func _process(dt:float) -> void:
 
 
 func open(id: int, at:=0) -> void:
+	intake_open=false
 	unit_id=id
 	unit=yard.units.get(id,yard.caches.get(id,{}))
 	if unit.is_empty(): return
@@ -53,10 +58,12 @@ func open(id: int, at:=0) -> void:
 
 func choose(i:int) -> void:
 	if i!=selected:_guard_until=0.
+	if intake_open and i!=selected:confirm=""
 	super.choose(i)
 
 
 func jump(index: int) -> void:
+	intake_open=false
 	_guard_until=0.
 	if game.shift.until_pass:game.shift.stop("Returned to normal speed.")
 	if cache: return
@@ -73,6 +80,9 @@ func populate() -> void:
 	remote=d>10. and game.camp.cabin!=unit_id
 	kicker="%s   /   %02d     ·     %s"%[info.code,unit_id,("REMOTE   " if remote else "")+distance_text(d)]
 	if clock>_until: confirm=""
+	if intake_open:
+		_intake()
+		return
 	if pick_filter:
 		_filters()
 		return
@@ -92,7 +102,9 @@ func change_tab(by: int) -> void:
 
 
 func shift(by: int) -> void:
-	if tab==TAB_STOCK:
+	if intake_open:
+		_adjust_limit(by)
+	elif tab==TAB_STOCK:
 		count=posmod(count+by,PILE.size())
 		effect()
 	else: change_tab(by)
@@ -100,7 +112,9 @@ func shift(by: int) -> void:
 
 func secondary() -> void:
 	_guard_until=0.
-	if tab==TAB_STOCK:
+	if intake_open:
+		_adjust_limit(0)
+	elif tab==TAB_STOCK:
 		truck=not truck
 		clear_page()
 		refill()
@@ -126,6 +140,11 @@ func back() -> void:
 		return
 	if confirm!="":
 		confirm=""
+		return
+	if intake_open:
+		jump(TAB_MAIN)
+		for i in rows.size():
+			if rows[i].id=="intake":choose(i)
 		return
 	super.back()
 
@@ -169,6 +188,11 @@ func _operations() -> void:
 		var serial:int=yard.fleet.berths.get(unit_id,0)
 		entry("dispatch","Road freight","Tern %02d"%serial if serial else "Survey",OKAY,
 			"Use Kestrel wheel tracks to set a route. Assign a Tern to shuttle up to nine pallets each way.")
+	if k=="depot":
+		var budget:=Feed.intake(yard,unit_id)
+		if not budget.is_empty():
+			entry("intake","Intake limits","%d slots reserved"%budget.limits.reserve if budget.free else "Imports on hold",OKAY if budget.free else WARN,
+				"Keep space for Kestrel and workshop returns. Control how many pallets conveyors and Terns can send.")
 	if unit.has("owner"):
 		entry("work","View work order","Depot %02d"%unit.owner,COPPER,
 			"Return to the depot to manage this machine. Its current inputs are reserved.")
@@ -355,8 +379,10 @@ func _links() -> void:
 		var direction: String="To " if out else "From "
 		var tag: String=game.fabricator.tag(edge.b if out else edge.a)
 		var action:="Confirm removal" if confirm=="edge:"+str(id) else direction+tag
-		entry("toggle:"+str(id),action,"%s   ·   %d sent"%[Line.STATUS.get(edge.duty,edge.duty),edge.delivered],OKAY if edge.running else WARN,
-			"Toggle this conveyor. It carries %d pallets over %.1f m."%[edge.cars.size(),edge.path.length])
+		var note:="Toggle this conveyor. It carries %d pallets over %.1f m."%[edge.cars.size(),edge.path.length]
+		if edge.duty in ["target","reserve","full"] and Feed.holding(yard,id)!="":
+			note=Feed.holding(yard,id)+". Check Intake limits at the receiving depot."
+		entry("toggle:"+str(id),action,"%s   ·   %d sent"%[Line.STATUS.get(edge.duty,edge.duty),edge.delivered],OKAY if edge.running else WARN,note)
 		if out and not edge.has("owner"):
 			entry("filter:"+str(id),"Product filter    /    "+edge.outlet,Catalog.noun(edge.filter) if edge.filter!="" else "Any",SUB)
 	for id: int in yard.adjacent(unit_id,yard.leads):
@@ -366,6 +392,83 @@ func _links() -> void:
 		if confirm=="edge:"+str(id): label="Confirm removal"
 		var live:=yard.grid.conducts(edge)
 		entry("toggle:"+str(id),label+"   ·   "+game.fabricator.tag(peer),"Live link" if live else "Isolated",OKAY if live else WARN)
+
+
+func _intake() -> void:
+	var budget:=Feed.intake(yard,unit_id)
+	if budget.is_empty():return
+	var limits:Dictionary=budget.limits
+	var custom:Dictionary=unit.get("intake",{})
+	help="Press A or Enter to change the step size. Set a target of zero to stop deliveries of this material."
+	entry("limit:reserve","Keep free","%d slots"%limits.reserve,COPPER,
+		"Leave space for manual deposits and returning work. Press A or Enter to change the step size.")
+	for item:String in Catalog.SEAMS:
+		var incoming:int=budget.travelling.get(item,0)
+		var text:="%d here"%unit.stock.get(item,0)
+		if incoming:text+="   + %d due"%incoming
+		var target:int=limits.targets[item]
+		var mode:="Limit" if custom.has(item) else "Auto"
+		if not custom.has(item) and unit.get("requisition",{}).get(item,0)>0:mode="Order"
+		text+="     /     "+("%s %d"%[mode,target] if target else "Closed")
+		entry("limit:"+item,Catalog.noun(item),text,OKAY if budget.left[item] else WARN)
+	entry("preset:auto","Restore defaults","Automatic",TEXT,"Adjust with storage upgrades and work orders. Dedicated mine exports can fill their depot.")
+	entry("preset:fill","Confirm full intake" if confirm=="preset:fill" else "Fill completely","No reserve",WARN,
+		"Let imports fill every slot and replace all custom limits. Work orders still request only the supplies they need.")
+	if selected<rows.size() and rows[selected].id.begins_with("limit:"):
+		footer="Adjust"
+		action_word="Reset row"
+
+
+func _adjust_limit(by:int) -> void:
+	if selected>=rows.size() or not rows[selected].id.begins_with("limit:"):return
+	if not game.can_reach(unit_id):
+		say("Move closer or restore the relay link.")
+		return
+	var budget:=Feed.intake(yard,unit_id)
+	if budget.is_empty():return
+	var custom:Dictionary=unit.get("intake",{}).duplicate()
+	var key:String=rows[selected].id.get_slice(":",1)
+	if by==0:custom.erase(key)
+	else:
+		var value:int=budget.limits.reserve if key=="reserve" else budget.limits.targets[key]
+		custom[key]=clampi(value+by*LIMIT_STEPS[_limit_step],0,Line.capacity(unit))
+	if Feed.configure(yard,unit_id,custom):
+		confirm=""
+		message=""
+		effect("select")
+		refill()
+
+
+func _intake_card(r:Rect2,code:String) -> void:
+	var budget:=Feed.intake(yard,unit_id)
+	if budget.is_empty():return
+	var p:=r.position
+	var w:=r.size.x
+	var room:=Line.room(unit,"ice")
+	var slots:=Line.capacity(unit)
+	var used:=Line.count(unit.stock)
+	var travelling:=Line.count(budget.travelling)
+	var limits:Dictionary=budget.limits
+	header(p,w,code+"   /   INTAKE LIMITS","Automatic deliveries")
+	strip(p+Vector2(0,145),w,"Stock on hand","%d / %d"%[used,slots])
+	bar(p+Vector2(0,175),w,Line.fill(unit))
+	strip(p+Vector2(0,216),w,"Conveyors and Tern","%d due"%travelling)
+	strip(p+Vector2(0,257),w,"Workshop returns","%d due"%budget.returning)
+	var held:int=budget.trip.get("held",0)
+	var free:=maxi(0,budget.free-held)
+	var available:="%d slots"%free if free else "On hold"
+	if held:available+="   /   %d for Tern"%held
+	strip(p+Vector2(0,298),w,"New imports",available,OKAY if free else WARN)
+	strip(p+Vector2(0,339),w,"Manual deposits","%d free now"%room,OKAY if room else WARN)
+	var note:="New loads wait at their source once a target is met. Cargo already moving will finish its trip."
+	if room==0:note="This depot is full. Collect stock in Cargo to free space. Changing limits never discards goods."
+	elif held:note="Space is set aside for the Tern’s minimum load. If the truck is waiting, lower the trip minimum in Road freight or raise its intake limit."
+	elif not budget.free:note="Imports wait at their source. Use the reserved space for manual deposits or collect stock to resume deliveries."
+	elif limits.bulk!="" and unit.get("intake",{}).is_empty():
+		note="This mine supplies a one-way Tern route. It can store a full depot of "+Catalog.noun(limits.bulk).to_lower()+"."
+	elif unit.has("requisition"):note="Work orders can raise automatic targets. Custom limits still apply. The workshop can always return finished parts to free slots."
+	paragraph(p+Vector2(0,398),note,22,w-6.,TEXT)
+	if not footer.is_empty():options(r,"Step   /   %d pallet%s"%[LIMIT_STEPS[_limit_step],"" if _limit_step==0 else "s"])
 
 
 func _filters() -> void:
@@ -436,6 +539,24 @@ func activate(key: String) -> void:
 		say("Relay contact lost. Restore the link or approach the installation.")
 		return
 	match verb:
+		"intake":
+			if cache or unit.kind!="depot":return
+			intake_open=true
+			_limit_step=0
+			_reset()
+			refill()
+		"limit":
+			_limit_step=posmod(_limit_step+1,LIMIT_STEPS.size())
+			effect()
+		"preset":
+			if arg=="fill" and confirm!=key:
+				confirm=key
+				_until=clock+4.
+				say("Use again to allow automatic deliveries into every slot.")
+				return
+			confirm=""
+			if Feed.configure(yard,unit_id,{"fill":true} if arg=="fill" else {}):
+				say("All slots available for imports." if arg=="fill" else "Automatic intake defaults restored.")
 		"crew":game.household.open(unit_id)
 		"supplier":
 			if not game.provisions.in_reach(unit_id):say("No occupied rooms in range.")
@@ -561,6 +682,9 @@ func describe(r: Rect2) -> void:
 	var w:=r.size.x
 	var h:=r.size.y
 	var code: String=info.code+"   /   %02d"%unit_id
+	if intake_open:
+		_intake_card(r,code)
+		return
 	if tab==TAB_STOCK:
 		var stores: Dictionary=yard.truck if truck else yard.pack
 		var kg:=Line.mass(stores)
