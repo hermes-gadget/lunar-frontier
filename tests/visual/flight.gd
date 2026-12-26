@@ -9,6 +9,14 @@ var index := 0
 var failed := 0
 var steps := 0
 var selection := PackedStringArray()
+var _review_slot:=OS.get_environment("LF_DISPLAY_QUEUE")
+
+
+func between_frames() -> void:
+	if _review_slot!="" and FileAccess.file_exists(_review_slot):
+		# The batch replay is idle while one independent player request
+		# has the display. Both players keep separate profiles and X servers.
+		OS.execute("python3",[ProjectSettings.globalize_path("res://tools/observer.py"),"--between-frames"])
 
 
 func _initialize() -> void:
@@ -19,6 +27,7 @@ func tick(n: int) -> void:
 	for i in n:
 		await process_frame
 		steps += 1
+		if steps%60==0:between_frames()
 
 
 func key(code: Key, down: bool) -> void:
@@ -69,6 +78,7 @@ func walk_to(point: Vector3, run := false) -> void:
 
 
 func capture(label: String) -> void:
+	between_frames()
 	index += 1
 	if game:
 		print("%03d %05d | %s  %v  %s" % [index,steps,label,game.actor.position,game.visor.offer])

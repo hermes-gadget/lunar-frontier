@@ -410,3 +410,8 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 
 * [Launch and recovery views](../captures/expedition/launch_controls) use the earned campaign save. At 1920×1080 High, a controlled outage at T−1 stopped the countdown and restored the two work lights and all physical cargo. All 19 checks passed. At 960×540 Low, the notices stayed visible over the orbital alignment target during quick save, double-confirmation and restore. Passed all 17 checks.
 * On X11, 2560×1080 OpenGL compatibility mode passed 266 settings and controller checks including the disk round trip and paused game. An earlier attempt launched with a forced quality argument, so the second load reapplied the override over the saved options. Reran without overrides. The fallback no longer requests TAA or screen-space AA. The virtual X11 display still reports the VSync limitation. Retested 302 preference checks, 28 display recovery checks, 133 headless menu interactions, cabin stabilisation, flight, interrupted state and pause/restore.
+
+
+## Independent input equipment
+
+Verified the [observer](OBSERVER.md) from a fresh 960×540 title through settings, return to title and expedition selection, with two intermediate frames and clean close. Checked three isolated lock handovers. Repeated First Light at 960×540 during a handoff request and passed 63 checks. The new player uses a separate fresh 1280×720 profile.
