@@ -100,6 +100,21 @@ func _run() -> void:
 		expect(options.data.debris==i,"stone density")
 		for k in options.QUALITY_KEYS+options.DISPLAY_KEYS+options.AUDIO_KEYS+options.PLAY_KEYS+options.ACCESS_KEYS:
 			expect(not options.formatted(k).is_empty(),"Format "+k)
+	var renderer:=options.renderer
+	options.native=false
+	options.renderer="gl_compatibility"
+	for i in 4:
+		options.set_preset(i)
+		expect(options.antialias()==[0,4,4,4][i],"GL preset has an effective mode")
+		expect(options.data.antialias==[1,2,3,3][i],"Preserve Forward+ preference")
+		expect(not options.allows("deband"),"Unsupported controls disabled")
+	for step in [5,6,0,4]:
+		options.adjust("antialias",1)
+		expect(options.antialias()==step,"Step between usable GL modes")
+	options.renderer="mobile"
+	options.set_preset(3)
+	expect(options.antialias()==2,"SMAA in place of unavailable temporal sampling")
+	options.renderer=renderer
 	options.set_preset(1)
 	options.native=true
 	options.adjust("sharpen",1)

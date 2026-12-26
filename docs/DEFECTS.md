@@ -214,3 +214,7 @@
 
 
 * Two lighting gaps surfaced during the High pass. The range work lamps are dim while the ridge shades the deck and the occupied base has few illuminated exteriors in the closing view. Compare new fixtures with the normal camera, including during a power cut.
+
+
+* Corrected the pre-ignition lighting by bringing the tower's work lights up to tracking intensity and slewing through the first eight metres. The live range test also verifies the original aim and power sequence on cutoff. The distant crewed base still needs exterior fittings.
+* The OpenGL startup inherited TAA before the title scene loaded. Select temporal sampling through the Forward+ profile at startup. Compatibility offers only the available MSAA modes and Off. The menu shows the effective setting, leaving the player's native preference available.

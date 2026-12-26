@@ -7,6 +7,7 @@ extends "res://tests/visual/halcyon.gd"
 func interruption() -> void:
 	await tick(21*60)
 	var yard=game.yard
+	capture("go")
 	var power=yard.adjacent(apron_id,yard.leads)
 	check(power.size()>0 and game.flight and not game.flight.ignited,"Ready until the last second")
 	if failed:return
@@ -20,6 +21,7 @@ func interruption() -> void:
 	check(not yard.units[apron_id].conditioning and game.orders.checkout()==0.,"Counter reset")
 	check(apron_rig.parts.LaunchCargoGauge.visible and apron_rig.parts.LaunchFuelGauge.visible,"Gauges restored")
 	check(not apron_rig.sequence,"Release camera and equipment")
+	check(is_equal_approx(apron_rig.lights.TowerLight.light_energy,4.41),"Restore work light")
 	for wire in power:yard.toggle(wire)
 	await tick(21)
 	check(yard.units[apron_id].powered,"Breaker restored")

@@ -119,7 +119,7 @@ func quality(game:Node) -> void:
 	if not ready_for_flight:return
 	var q:int=game.quality
 	var weather:Lighting=game.valley.lighting
-	if not weather.compatibility:
+	if RenderingServer.get_current_rendering_method()=="forward_plus":
 		use_taa=_feed.use_taa
 		screen_space_aa=_feed.screen_space_aa
 		use_debanding=_feed.use_debanding

@@ -279,3 +279,6 @@ Once the engine fires, the pump load comes off the grid. Hold Interact to skip t
 Open **Settings** from the title or the pause menu. Select a graphics preset, then adjust individual features. Apply to keep the changes. A new display mode has a 15 second confirmation timer. If the screen goes blank, wait for the previous mode to return. To start in a conservative window without changing the saved preferences, add `-- --safe-video` to the game command.
 
 To change a control, select its keyboard or pad column and press the replacement button. Assigning an occupied control swaps the two actions. Use **F1** or **Y** to reset all categories, then apply to save. Back out of a slider before closing the panel. The discard prompt lets you leave the previous preferences intact.
+
+
+If starting on OpenGL, the menu shows the antialiasing it can use. Choose **Off** or **MSAA**. Advanced screen-space features require Forward+. The renderer name appears in the top corner of Settings.

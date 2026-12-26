@@ -35,6 +35,9 @@ var _planet:=false
 var _origin:=Vector3.ZERO
 var _home:=Vector3.ZERO
 var _lamp:=false
+var _flood:=0.
+var _tower_basis:=Basis.IDENTITY
+var _beams:=0.
 var _cut:=""
 var _pass:MeshInstance3D
 
@@ -70,6 +73,9 @@ func start(field:Node,backup:Dictionary) -> bool:
 	game.hands.sample(0.,game.actor,false,false)
 	_lamp=game.lamp.visible
 	game.lamp.hide()
+	_flood=site.lights.TowerLight.light_energy
+	_tower_basis=site.lights.TowerLight.basis
+	_beams=64. if not game.field.sun_visible(site.socket("TankerAim"),game.valley.lighting.direction) else 28.
 	# Pick the sunlit side of the apron but stay away from the
 	# tower and lift axes. The choice stays fixed during the cut.
 	var sun:Vector3=site.global_basis.inverse()*game.valley.lighting.direction
@@ -223,6 +229,14 @@ func _ground() -> void:
 	site.tanker.rotation.x=-deg_to_rad(14.)*smoothstep(5.8,12.,run)
 	site.tanker.command(0.,smoothstep(16.54,19.93,t),0.,throttle)
 	_flame.sample(t,throttle,Vector4.ZERO,age if ignited and game.particles>0 else -1.)
+	# Switch the pair of physical tower lights from work to tracking
+	# intensity once the transfer arms are clear. Slue through the
+	# first 8 m of travel and return to the inspection position.
+	var lamp:SpotLight3D=site.lights.TowerLight
+	var beam:=smoothstep(16.,18.65,t)*(1.-smoothstep(2.65,4.18,age))
+	lamp.light_energy=lerpf(_flood,_beams,beam)
+	var aim:=Vector3(0.,8.6+minf(8.,climb),0.)-lamp.position
+	lamp.basis=_tower_basis.slerp(Basis.looking_at(aim),beam)
 	var target:=site.tanker.global_position+site.global_basis*(site.tanker.basis*Vector3.UP)*7.13
 	var view:=gallery.sight_camera.origin
 	if t<18.76 or (age>=2.47 and age<5.93):
@@ -287,6 +301,8 @@ func close(reason:="") -> void:
 	site.tanker.command(0.,0.,0.,0.)
 	gallery.cutoff(0.,0.)
 	site.sequence=false
+	site.lights.TowerLight.light_energy=_flood
+	site.lights.TowerLight.basis=_tower_basis
 	if ignited:
 		# The player may skip the recording after ignition. Complete the
 		# mechanical handoff at its normal final pose before signing.

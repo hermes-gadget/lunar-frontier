@@ -293,7 +293,16 @@ func limits(k: String) -> Array:
 	return [0,maxi(0,choices(k).size()-1),1,""]
 
 
+func antialias() -> int:
+	var aa:int=data.antialias
+	if renderer=="gl_compatibility" and aa in [1,2,3]:
+		return 0 if aa==1 else 4
+	if not native and aa==3:return 2
+	return aa
+
+
 func formatted(k: String) -> String:
+	if k=="antialias":return choices(k)[antialias()]
 	var opts := choices(k)
 	if not opts.is_empty():
 		return opts[clampi(int(data[k]),0,opts.size()-1)]
@@ -303,7 +312,7 @@ func formatted(k: String) -> String:
 func allows(k: String) -> bool:
 	if k=="screen": return monitor_count>1
 	if k=="resolution": return data.window==0
-	if not native and k in ["contact","indirect","reflection","ao","upscale","sharpen"]: return false
+	if not native and k in ["contact","indirect","reflection","ao","upscale","sharpen","deband"]: return false
 	if k=="sharpen": return data.upscale>0 and data.scale<100
 	if k=="antialias": return not (data.upscale==2 and data.scale<100 and native)
 	if k=="caption_size": return data.subtitles
@@ -315,6 +324,9 @@ func adjust(k: String, by: int) -> void:
 	var r := limits(k)
 	var value := int(data[k])+int(r[2])*by
 	if data[k] is bool: data[k]=not data[k]
+	elif k=="antialias" and not native:
+		var modes:=[0,4,5,6] if renderer=="gl_compatibility" else [0,1,2,4,5,6]
+		data[k]=modes[wrapi(modes.find(antialias())+by,0,modes.size())]
 	elif k=="preset":
 		set_preset(wrapi(value,0,4))
 	elif choices(k).is_empty(): data[k]=clampi(value,r[0],r[1])
@@ -441,14 +453,14 @@ func quality() -> int:
 
 
 func render(view: Viewport) -> void:
-	var aa: int = data.antialias
+	var aa:=antialias()
 	var upscale: int = int(data.upscale) if native and data.scale<100 else 0
 	var temporal := upscale==2
-	view.use_taa = native and aa==3 and not temporal
+	if native:view.use_taa = aa==3 and not temporal
 	view.msaa_3d = clampi(aa-3,0,3) as Viewport.MSAA if not temporal else Viewport.MSAA_DISABLED
 	var spatial := aa if aa in [1,2] else 0
-	if not native and aa in [2,3]: spatial=1
-	view.screen_space_aa = spatial as Viewport.ScreenSpaceAA if not temporal else Viewport.SCREEN_SPACE_AA_DISABLED
+	if renderer!="gl_compatibility":
+		view.screen_space_aa = spatial as Viewport.ScreenSpaceAA if not temporal else Viewport.SCREEN_SPACE_AA_DISABLED
 	view.scaling_3d_mode = upscale as Viewport.Scaling3DMode
 	view.scaling_3d_scale = data.scale*.01
 	view.fsr_sharpness = 2.-data.sharpen*.02

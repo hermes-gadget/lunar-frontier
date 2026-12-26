@@ -391,9 +391,11 @@ func _detail(r: Rect2) -> void:
 		body="Choose a key or controller button. Select it to reassign. Conflicting actions swap places automatically."
 		if k=="pause": body="Pause is always available on Esc or the controller Menu button."
 	elif section==2: body="Changes are audible immediately. Set to zero to mute this channel."
+	elif k=="antialias" and prefs.renderer=="gl_compatibility":
+		body="OpenGL supports MSAA here. The setting shown is the mode in use. Choose Off to reduce video memory use."
 	elif not prefs.allows(k):
 		if k=="screen": body="One monitor detected. Additional displays appear here when connected at startup."
-		if k in ["contact","reflection","indirect","upscale","ao"] and not prefs.native:
+		if k in ["contact","reflection","indirect","upscale","ao","deband"] and not prefs.native:
 			body="This feature needs the Forward+ renderer."
 		if k=="antialias": body="FSR 2 already handles temporal antialiasing."
 		if k=="sharpen": body="Choose FSR with 3D resolution below 100% to adjust sharpening."
