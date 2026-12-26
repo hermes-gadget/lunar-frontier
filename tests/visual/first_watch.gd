@@ -5,17 +5,22 @@ extends "res://tests/visual/second_order.gd"
 func receive_guest() -> void:
 	await return_to_site()
 	if failed:return
-	if game.yard.phase==2:await present_cargo()
+	var observe:bool=game.yard.phase==2
+	if observe:await present_cargo()
 	if failed:return
 	check(game.crew.team.size()==1 and game.orders.residents==1,"One specialist assigned")
 	if failed:return
 	var member=game.crew.team[0]
+	if observe:
+		check(game.channel.current=="inez_ramp" and game.visor.speaker.begins_with("Inez"),"Hear the arrival")
+		capture("call_ramp")
 	var hall:Vector3=game.yard.units[home].position
 	await face(hall+Vector3(.28,2.4,-5.))
 	var latest:=""
 	var previous:Vector3=member.actor.position
 	var visited:=[]
 	var shot:=0
+	var seal_call:=false
 	for i in range(0,60*57,6):
 		var duty:String=member.activity
 		var guest:Vector3=member.actor.position
@@ -30,6 +35,9 @@ func receive_guest() -> void:
 				"  hatch ",lock.inner," ",lock.outer)
 			latest=duty
 			visited.append(latest)
+		if not seal_call and game.channel.current=="inez_seals":
+			seal_call=true
+			capture("call_seal")
 		if guest.z-hall.z> -4.6 and shot==0:
 			shot=1
 			capture("first_arrival")
@@ -54,6 +62,7 @@ func receive_guest() -> void:
 			await tick(73)
 			previous=member.actor.position
 			check(member.focused,"Notice a visitor")
+			check(game.colleague==member,"Identify colleague across the aisle")
 			check((-member.actor.global_basis.z).dot(guest.direction_to(game.camera.position))>.54,"Turn into the aisle")
 			capture("acknowledge")
 		if member.at_desk and duty!="Sitting down":
@@ -63,6 +72,7 @@ func receive_guest() -> void:
 			break
 		await tick(6)
 	check(member.at_desk,"Complete walk to desk")
+	if observe:check(seal_call and game.channel.played.has("inez_seals"),"Hear the full seal call")
 	check("Waiting for pressure" in visited or "Changing suit" in visited,"Suit and pressure cycle")
 	check(member.actor.inside and member.actor.activity==&"seated","Change out of pressure gear")
 	if failed:return
@@ -73,6 +83,7 @@ func receive_guest() -> void:
 	await wait_game()
 	await tick(10)
 	check(game.crew.team.size()==1,"Restore active watch")
+	if observe:check(game.channel.played.has("inez_ramp") and game.channel.current=="","Remember completed transmission")
 	if failed:return
 	member=game.crew.team[0]
 	check(member.actor.position.distance_to(chair)<.01 and member.actor.activity==&"seated","Restore action and station")

@@ -6,7 +6,7 @@
 | 1 · Art benchmark | Original lander, rover, habitat, polar terrain. Independent Godot still and motion review. | Initial visual benchmark accepted. Continue in-play reviews |
 | 2 · First Light | Arrival through first dispatch, EVA, construction, settings, save and restore | First delivery playable. Clean campaign through the pressure lock to order two on Low. Independent native playthrough pending |
 | 3 · Expeditions | Ice, driving, freight and working production | Campaign returned ten loads over 1.86 km. Four tools completed 35 operations. Delivered 596 kg to Hearth and unlocked The Long Road on Low |
-| 4 · Settlement | Timetabled supply routes, forecasts, crew and advanced processing | Product planning, commissioning, automatic replenishment, workshop diagnostics, relay access, forecasts and shift clock playable. Arrivals, crew shifts and field reader playable. Road exchange built. Automated dispatch and provisioning in production |
+| 4 · Settlement | Timetabled supply routes, forecasts, crew and advanced processing | Product planning, commissioning, automatic replenishment, workshop diagnostics, relay access, forecasts and shift clock playable. Arrivals, crew shifts, the field reader and subtitled radio calls playable. Road exchange built. Automated dispatch and provisioning in production |
 | 5 · Departure | Five orders, launch, free play and sandbox | Cryoplant working under load. Propellant and hardware orders manufactured by in-engine simulations. Launch kit in production |
 | 6 · Handoff | Native packages, QA evidence, controls, reproducible clean checkout | In planning |
 

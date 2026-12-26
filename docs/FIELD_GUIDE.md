@@ -120,3 +120,6 @@ Bring the goods to the specified building. For Beneath the Ice, park alongside H
 After **Beneath the Ice**, look back at the airlock. Inez comes up the ramp, cycles the lock and unpacks in her assigned berth. With the field lab powered, specialists divide their shifts between the desk and their own instruments. Look at a crew member for their name and current activity. E or X still opens the controls of the room you're standing in.
 
 The Echo S14 unfolds for surveys. The pulse travels with the needle. You can hide first-person hands in **Settings → Access**. This leaves the survey and construction controls available.
+
+
+Use **Sound → Radio** for crew voices. Use **Access → Radio subtitles** and **Caption size** for text. Opening a field panel holds a conversation until you can see the visor again.

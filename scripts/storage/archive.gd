@@ -11,6 +11,7 @@ const HEADER := 48
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Book := preload("res://scripts/sim/process_book.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
+const Channel:=preload("res://scripts/audio/watch_channel.gd")
 const MANUAL := ["slot1","slot2","slot3","slot4","slot5","slot6"]
 const AUTOS := ["auto1","auto2","auto3"]
 const ALL := ["quick","auto1","auto2","auto3","slot1","slot2","slot3","slot4","slot5","slot6"]
@@ -160,6 +161,7 @@ static func _valid(state: Dictionary) -> bool:
 	if state.has("yard") and (not _yard(state.yard) or state.yard.frames!=state.frames): return false
 	if state.has("orders") and (not state.has("yard") or not _orders(state.orders,state.yard.phase,state.sandbox)): return false
 	if state.has("map") and not _map(state.map):return false
+	if state.has("channel") and not Channel.valid(state.channel):return false
 	if state.has("watch"):
 		if not state.watch is Array or state.watch.size()>3:return false
 		for member in state.watch:

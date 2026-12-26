@@ -25,7 +25,7 @@ run_trial() {
     tail -n 2 "$log"
 }
 if (($#==0)); then
-    set -- relief structures eva crew/rig hands/rig vehicles/drive vehicles/polar options sim/grid sim/generators sim/shore sim/recipes sim/yard \
+    set -- relief structures eva crew/rig crew/channel hands/rig vehicles/drive vehicles/polar options sim/grid sim/generators sim/shore sim/recipes sim/yard \
         sim/turnout sim/bill sim/work_orders sim/receipts sim/airlock routes/survey routes/region visual/works visual/flight visual/reader visual/panels visual/continuity visual/quarters \
         visual/watch_floor visual/finish_line visual/first_light visual/first_order visual/parcels visual/map visual/power
 fi

@@ -145,3 +145,8 @@ The High replay drove the loaded Kestrel from the workshop to Hearth at 1600 × 
 * The first accelerated three-specialist run stopped in the airlock on initial pressurisation. After the fix, the 515-second simulated watch passed. At least two specialists worked together in W03. Inez, Sam and Noor began eight, six and six work periods. The closest observed separation of their rig origins was 0.72 m. Each occupied doorway was fully open, and the largest change of position in one 60 Hz step was 30.3 mm.
 
 High stills are actual Godot Forward+ views from the development machine. No target performance or Windows runtime results are implied.
+
+
+### Engineering channel
+
+Auditioned the seventeen processed lines over suit, cabin, factory and vehicle ambience. Eight offline listening mixes peaked below 0.71 on a linear scale. In Godot, `tests/crew/channel.gd` passed 85 checks including bus selection, line duration, pause and resume, subtitle and conversation order, save validation and the ignition override. A campaign replay from the parked truck heard Inez at the ramp and when the pressure lock opened. Both lines stayed marked complete after quickload. This test exercised the events and the playback clock under the dummy audio driver. Physical speakers and a controller remain target-machine checks.

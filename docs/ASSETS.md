@@ -90,3 +90,8 @@ Original Blender sources and measured clearances are in [the freight kit](../art
 
 * [Traverse](../art/crew/README.md) combines three head sculpts, the helmet, pressure layers and three colour-coded interior uniforms. The [asset register](../assets/crew/manifest.json) counts 353,908 triangles across all options, 60 bones and eleven clips. Only the equipped layers and the assigned head are visible for each person. An additive pose on the authored animation tracks a visitor, a console or a wrist instrument.
 * The [field engineer](../art/hands/README.md) carries an articulated analogue reader. Its thumb key, spindle, needle, bearings, gloves and suit cuffs share a [47-bone rig](../assets/hands/manifest.json) with eleven actions and 58,378 triangles. The game blends between stationary, walking, running, flight, impact and tool actions and keeps the left dial clear of the suit meters. Contact with the world is determined by the engineer's body and the aimed tool.
+
+
+### Engineering channel
+
+[Seventeen original crew calls](../art/audio/radio/README.md) recorded with Sound's synthetic voices for these fictional specialists. The edited sources are lossless 48 kHz mono. In-game files use 48 kHz mono Vorbis with looping disabled. The crew, score, effects and machinery levels can be changed independently.

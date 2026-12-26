@@ -32,6 +32,8 @@ const Wheel := preload("res://scripts/ui/wheel.gd")
 const Services:=preload("res://scripts/session/utilities.gd")
 const FieldHands:=preload("res://scripts/crew/field_hands.gd")
 const Routines:=preload("res://scripts/crew/routines.gd")
+const Channel:=preload("res://scripts/audio/watch_channel.gd")
+var channel:=Channel.new()
 var crew:=Routines.new()
 var services:=Services.new()
 var hands:=FieldHands.new()
@@ -119,6 +121,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	camp.setup(yard,level)
 	add_child(crew)
 	crew.setup(camp)
+	add_child(channel)
 	yard.changed.connect(_yard_changed)
 	add_child(ship)
 	ship.make()
@@ -374,7 +377,9 @@ func _physics_process(dt: float) -> void:
 		orders.monitor(passed,actor.position,pilot.driving,true)
 		crew.advance(passed,camera.position,actor.position)
 		camp.update(passed,camera.position,actor.position)
+		channel.monitor(self)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
+	channel.tick(dt,free_look and not fabricator.operating())
 	_life_support(passed)
 	_view(dt)
 	fabricator.step(dt)
@@ -432,7 +437,23 @@ func _life_support(dt: float) -> void:
 	elif feet.y<field.height(feet.x,feet.z)-3.:
 		recover("Tracking lost")
 	audio.surroundings(dt,sealed,not sealed and not pilot.driving,pilot.driving,
-			pilot.rover.speed_mps,pilot.throttle if pilot.driving else effort,0.)
+			pilot.rover.speed_mps,pilot.throttle if pilot.driving else effort,
+			_industry_feedback(),channel.current!="" and free_look)
+
+
+func _industry_feedback() -> float:
+	# A short-range service feed at the loading station. Outside a
+	# vehicle or powered workshop, the only path is through contact.
+	if pilot.driving or not arrival.deployed():return 0.
+	if camp.cabin>0 and camp.zone=="workshop":return .48 if yard.units[camp.cabin].powered else 0.
+	if camp.cabin>0 or not actor.is_on_floor():return 0.
+	var strength:=0.
+	for unit:Dictionary in yard.units.values():
+		if not unit.running:continue
+		var d:=actor.position.distance_squared_to(unit.position)
+		if d>=36.:continue
+		strength=maxf(strength,.36*(1.-smoothstep(5.,36.,d)))
+	return strength
 
 
 func recover(reason: String) -> void:
@@ -503,6 +524,8 @@ func survey() -> void:
 
 func _feedback(dt: float) -> void:
 	visor.visible=free_look and not fabricator.operating()
+	visor.speaker=channel.title()
+	visor.subtitle=Channel.LINES.get(channel.current,"")
 	overlay.refresh(dt)
 	visor.location = "KESTREL S6" if pilot.driving else ("SHEARWATER 07" if _onboard else "FIELD SUIT")
 	if camp.cabin>0:
@@ -549,7 +572,7 @@ func snapshot() -> Dictionary:
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
 		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),
-		"watch":crew.snapshot(),
+		"watch":crew.snapshot(),"channel":channel.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
 	}
@@ -574,6 +597,7 @@ func restore(data: Dictionary) -> void:
 		if data.has("orders"):
 			orders.restore(data.orders)
 			camp.residents=orders.residents
+		channel.restore(data.get("channel",{}))
 		crew.restore(data.get("watch",[]))
 		crew.advance(0.,actor.eye_transform().origin,actor.position)
 		camp.update(0.,actor.eye_transform().origin,actor.position)

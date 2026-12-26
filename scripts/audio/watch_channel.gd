@@ -1,0 +1,176 @@
+extends AudioStreamPlayer
+## Short exchanges on the engineering channel. Field panels also receive
+## signals while open, but the reply waits until it can be seen and heard.
+const LINES:={
+	"inez_ramp":"Hearth, this is Inez. I'm on the ramp.",
+	"inez_seals":"Oh, that's a good seal. Nice work.",
+	"inez_shadow":"Check the reserve. We're about to lose the Sun.",
+	"inez_dispatch":"There goes our first driverless truck. I just waved at it.",
+	"inez_parts":"Sam, are those roots coming out of my parts tray?",
+	"inez_keep":"Keep the tray.",
+	"sam_nursery":"Found a spot for the nursery. Right by the air return.",
+	"sam_basil":"Basil. On the manifest, it's a carbon scrubber.",
+	"sam_pump":"Keep the pump running. You can shut off the grow lights.",
+	"sam_fresh":"Welcome to the Moon.",
+	"sam_water":"This water was ice an hour ago.",
+	"sam_burn":"Would you look at that.",
+	"noor_welcome":"Hearth, this is Noor. Who left fresh basil on my bunk?",
+	"noor_window":"We're in the launch window. You have the controls.",
+	"noor_start":"Guide arms clear. Three. Two. One. Ignition.",
+	"noor_dock":"Capture confirmed. Both propellant lines are green.",
+	"noor_farewell":"Safe travels. See you on Mars."
+}
+const TITLES:={"inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
+const ARGUMENT:=["inez_parts","sam_basil","inez_keep"]
+const ARRIVAL:=["noor_welcome","sam_fresh"]
+const FLIGHT:=["noor_start","noor_dock","noor_farewell","sam_burn"]
+const DIRECTORY:="res://assets/audio/radio/"
+signal started(id:String)
+var current:=""
+var played:={}
+var pending:Array[String]=[]
+var ago:=0.
+var silence:=0.
+var _next_forecast:=-1.
+var _reconnect:=false
+var _held:=false
+
+
+func _ready() -> void:
+	name="WatchChannel"
+	bus=&"Radio"
+
+
+func offer(id:String) -> bool:
+	if not LINES.has(id) or played.has(id) or current==id or pending.has(id):return false
+	pending.append(id)
+	return true
+
+
+func conversation(lines:Array) -> void:
+	for id:String in lines:offer(id)
+
+
+func _start(id:String,offset:=0.) -> void:
+	stream=load(DIRECTORY+id+".ogg")
+	ago=offset
+	current=id
+	silence=0.
+	_held=false
+	stream_paused=false
+	play(offset)
+	started.emit(id)
+
+
+func priority(id:String) -> void:
+	# Flight calls must coincide with the visible manoeuvre. Drop any
+	# old operational messages before igniting the launch engine.
+	if not LINES.has(id):return
+	clear_channel()
+	_start(id)
+
+
+func clear_channel() -> void:
+	stop()
+	pending.clear()
+	_reconnect=false
+	_held=false
+	current=""
+	silence=0.
+	ago=0.
+
+
+func title() -> String:
+	if current=="":return ""
+	return TITLES[current.get_slice("_",0)]
+
+
+func tick(dt:float,available:bool) -> void:
+	if not available:
+		if current!="" and not _held:
+			_held=true
+			stream_paused=true
+		return
+	if _reconnect:
+		_reconnect=false
+		_start(current,ago)
+	if _held:
+		_held=false
+		stream_paused=false
+	if current=="":
+		silence=maxf(0.,silence-dt)
+		if silence<=0. and not pending.is_empty():_start(pending.pop_front())
+		return
+	ago+=dt
+	if ago<maxf(1.38,stream.get_length()):return
+	played[current]=true
+	silence=.14 if current in ["inez_parts","sam_basil","noor_welcome"] else .64
+	stop()
+	current=""
+
+
+func _arrivals(game:Node) -> void:
+	var watch=game.crew
+	if not watch.quarters or watch.team.is_empty():return
+	var engineer=watch.team[0]
+	if engineer.entering:
+		if engineer.activity in ["At the ramp","Climbing aboard"]:offer("inez_ramp")
+		if engineer.activity=="Stepping through the inner hatch":offer("inez_seals")
+	if watch.team.size()<2:return
+	var botanist=watch.team[1]
+	if botanist.actor.visible:
+		if botanist.activity in ["Unpacking","Checking in"]:offer("sam_nursery")
+		if not botanist.entering and not played.has("inez_parts") and botanist.activity=="Sampling the nursery":
+			conversation(ARGUMENT)
+	if watch.team.size()<3:return
+	var pilot=watch.team[2]
+	if pilot.actor.visible and pilot.activity in ["Unpacking","Checking in"]:conversation(ARRIVAL)
+
+
+func monitor(game:Node) -> void:
+	if not game.crew.quarters:return
+	_arrivals(game)
+	var yard=game.yard
+	if yard.time<_next_forecast or game.crew.team.is_empty():return
+	_next_forecast=yard.time+8.
+	var hub:int=game.crew.team[0].hub
+	if not hub or not game.network.contact(hub,game.actor.position):return
+	var bus_status:Dictionary=yard.grid.bus_for(hub)
+	if bus_status.is_empty():return
+	if not played.has("inez_shadow") and not game.crew.team[0].entering and bus_status.arrays.size()>0:
+		var outlook:Array=yard.grid.forecast(bus_status,yard.time,4,30.)
+		if outlook[0].sun>1. and outlook[-1].sun<.32 and outlook[-1].power<outlook[-1].demand:
+			offer("inez_shadow")
+
+
+func snapshot() -> Dictionary:
+	return {"played":played.keys(),"pending":pending.duplicate(),"current":current,
+		"seconds":ago,"pause":silence}
+
+
+static func valid(record:Variant) -> bool:
+	if not record is Dictionary:return false
+	var distinct:={}
+	for field:String in ["played","pending"]:
+		if not record.get(field) is Array or record[field].size()>LINES.size():return false
+		for id in record[field]:
+			if not id is String or not LINES.has(id) or distinct.has(id):return false
+			distinct[id]=true
+	if not record.get("current") is String:return false
+	if record.current!="" and not LINES.has(record.current):return false
+	for k:String in ["seconds","pause"]:
+		if not record.get(k) is float or not is_finite(record[k]) or record[k]<0. or record[k]>9.:return false
+	return true
+
+
+func restore(record:Dictionary) -> void:
+	clear_channel()
+	played.clear()
+	if not valid(record):return
+	for id:String in record.played:played[id]=true
+	pending.assign(record.pending)
+	silence=record.pause
+	if record.current!="":
+		current=record.current
+		ago=record.seconds
+		_reconnect=true
