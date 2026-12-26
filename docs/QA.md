@@ -287,3 +287,9 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 
 * Verified shipped archive GLBs with `OPENBLAS_NUM_THREADS=1 python3 -B art/relics/verify.py` and Helios with `python3 -B tests/field_generator/export.py`. Ran 583 in-engine checks of the three archive rigs and their terrain contacts plus 1,621 Helios checks for the lead, preview, collision and status lamps.
 * Inspected isolated Godot views in `captures/field_tests/legacy` and `captures/field_tests/helios`. Operator actions and campaign unlocks are a separate test. Both native export filters now include JSON sidecars throughout the immediate asset family folders. Confirm export with a packaged install.
+
+
+### Crew seals on G01
+
+* Verified 3,082 commission, 72 live system, 32 restored postflight and 125 gallery checks. The receipt reader now rejects non-boolean flags. The board tolerates a tracking head being removed between updates.
+* Walked the G01 entry in a gallery fixture at Low and High. [Inspection views](../captures/flight_tests/dedication) cover the empty plate, three completed seals and the face from ground level. Text remains small at a distance on Low. Echo the inscription on approach when the flight controller goes in. This fixture supplies the gallery and awards directly.

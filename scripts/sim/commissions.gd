@@ -273,7 +273,7 @@ static func valid(data: Variant) -> bool:
 	if data.returned and data.stations.is_empty():
 		return false
 	for id in data.stations:
-		if not id is int or id < 1 or data.stations[id] != true:
+		if not id is int or id < 1 or not data.stations[id] is bool or not data.stations[id]:
 			return false
 	for id in data.receipts:
 		if not id is int or id < 1 or not data.receipts[id] is int or data.receipts[id] < 1:
@@ -281,6 +281,8 @@ static func valid(data: Variant) -> bool:
 	var earned := {"inez":data.returned == PALLETS, "sam":data.garden == NIGHT, "noor":data.optics == CONCURRENT}
 	for group in ["active", "using"]:
 		for key in data[group]:
-			if key not in LEADS or data[group][key] != true or earned[key] != (group == "using"):
+			if not key is String or key not in LEADS or not data[group][key] is bool:
+				return false
+			if not data[group][key] or earned[key] != (group == "using"):
 				return false
 	return true

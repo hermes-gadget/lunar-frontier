@@ -35,10 +35,12 @@ func checkpoint() -> void:
 	expect(Board.valid(state), "Invalid campaign data")
 	board.restore(state)
 	expect(board.snapshot() == state, "Progress changed across load")
+	var restored := state.duplicate(true)
 	state.stations.clear()
+	state.receipts.clear()
 	state.active.clear()
 	state.using.clear()
-	expect(board.snapshot().stations.size() == 0 or board.serviced(3), "Mutable state leaked")
+	expect(board.snapshot() == restored, "Mutable state leaked")
 
 
 func setup_field() -> void:
@@ -234,6 +236,13 @@ func invalid() -> void:
 		var data := saved.duplicate(true)
 		data[key] = "?"
 		expect(not Board.valid(data), "Missing data type guard")
+	for value in [0, "true", 1.0, Vector2.ONE, true, null, false]:
+		var data := saved.duplicate(true)
+		data.stations[3] = value
+		expect(Board.valid(data) == (value is bool and value), "Wrong serviced flag")
+		data = saved.duplicate(true)
+		data.using.sam = value
+		expect(Board.valid(data) == (value is bool and value), "Wrong enabled flag")
 	var bad := saved.duplicate(true)
 	bad.returned = 1
 	bad.using.inez = true

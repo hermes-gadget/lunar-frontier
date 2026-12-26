@@ -120,17 +120,18 @@ func _optics() -> void:
 		OKAY if live.working >= 2 else TEXT, "Connect a load or storage with room to charge. Unused power cannot prove a working link.")
 	var listed := {}
 	for serial: int in [live.a, live.b, live.blocked]:
-		if serial == 0 or listed.has(serial):
+		if serial == 0 or listed.has(serial) or not yard.units.has(serial):
 			continue
 		listed[serial] = true
 		var receiver: Dictionary = yard.units[serial]
 		var state := Grid.Meridian.status_label(receiver)
-		if receiver.optical_kw > 0.05:
-			state = "%.1f kW" % receiver.optical_kw
-		elif receiver.blind != "":
+		var output: float = receiver.get("optical_kw", 0.0)
+		if output > 0.05:
+			state = "%.1f kW" % output
+		elif receiver.get("blind", "") != "":
 			state = receiver.blind
 		entry("receiver:%d" % serial, "Meridian %02d" % serial, state,
-			OKAY if receiver.optical_kw > 0.05 else TEXT, "Inspect the tracking head in range or mark this receiver on the visor.")
+			OKAY if output > 0.05 else TEXT, "Inspect the tracking head in range or mark this receiver on the visor.")
 	if board.enabled(lead):
 		entry("gain", "Recovered output", "+%.2f kW" % live.extra, OKAY,
 			"A priority receiver can return unused time once its share reaches 16 kW.")

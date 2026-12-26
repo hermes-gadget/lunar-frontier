@@ -152,3 +152,8 @@ The [archive fleet](../art/relics/README.md) and [Helios](../art/field_generator
 | [C08 Plover](../assets/relics/crawler.json) | 81,914 | 1,476 | Indicator, keyed hatch and archive tray |
 | [R12 Kite](../assets/relics/array.json) | 86,632 | 3,692 | Two steerable heads and a separate archive trolley |
 | [R04 Helios](../assets/field_generator/helios.json) | 67,470 | 2,192 | Status beacon, isolation light and seven output segments |
+
+
+### First departure dedication
+
+[Editable source and rebuild](../art/commissions/README.md) for G01. Machined bronze edge, illuminated inset lettering, and three keyed enamel insignia for the crew. [Runtime survey](../assets/commissions/plate.json) lists 9,214 triangles across four independent meshes. The gallery fixture checks the approach and the existing ramp. The flight sequence still needs to install the plate on departure.

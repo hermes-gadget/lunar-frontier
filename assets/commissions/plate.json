@@ -1,0 +1,62 @@
+{
+  "model": "plate",
+  "glb": "assets/commissions/plate.glb",
+  "source": "art/commissions/plate.blend",
+  "generator": "art/commissions/build.py",
+  "blender": "4.5.18 LTS",
+  "dedication": "OUR ICE FUELLED THE FLIGHT TO MARS.",
+  "metres_per_unit": 1,
+  "mount": "Parent at identity under G01 after departure.",
+  "godot_centre": [
+    1.631,
+    2.589,
+    -3.905
+  ],
+  "godot_face": [
+    1.631,
+    2.589,
+    -3.9375999999999998
+  ],
+  "godot_normal": [
+    0,
+    0,
+    -1
+  ],
+  "award_nodes": {
+    "inez": "AwardInez",
+    "sam": "AwardSam",
+    "noor": "AwardNoor"
+  },
+  "sha256": "cef231fda0d10b9cdab2ff307005fd58b3d6018090426077c0181d456eaabde4",
+  "mesh": {
+    "bytes": 428404,
+    "triangles": 9214,
+    "vertices": 7592,
+    "nodes": {
+      "Dedication": [
+        0,
+        0,
+        0
+      ],
+      "AwardInez": [
+        1.875,
+        2.491,
+        -3.9365
+      ],
+      "AwardSam": [
+        1.631,
+        2.491,
+        -3.9365
+      ],
+      "AwardNoor": [
+        1.387,
+        2.491,
+        -3.9365
+      ]
+    },
+    "surfaces": 15,
+    "materials": 8,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  }
+}
