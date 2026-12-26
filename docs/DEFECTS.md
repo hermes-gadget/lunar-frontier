@@ -334,3 +334,8 @@
 * **Fixed.** Pointer travel across rows could replace a selection on the way to a different control. The long lists now allow deliberate hover, direct clicks, page controls and scrollbar dragging. Wheel movement stops at the ends. In settings, focus the label or adjust the value directly.
 * **Changed after player feedback.** The visor lets players choose how much help to receive. After unloading it defaults to the current order. Prospecting works on foot and from the rover. Inventory has independent hold and quantity controls.
 * **Test correction.** At 1280 × 720 an input replay sent virtual coordinates as physical pixels. The prospecting and inventory tests now transform pointer positions through the viewport and exercise the clicked item by its identity.
+
+### Field observation
+
+* **Fixed in the observer.** Holding Shift while clicking an inventory slot only selected it. The observer passed the modifier to the keyboard and omitted it from the pointer event. It now sends the window position, held modifiers and button mask on both mouse travel and clicks. The inventory's native Shift-click transfer already passed at both display sizes.
+* **Changed after a missed crossing.** A short run-up leaves the suit too low to cross a sled rail. The first collision with a track during a jump gives a one-time tip on speed and takeoff distance when field guidance is enabled. It observes the collision without changing the impulse, steering or gravity.

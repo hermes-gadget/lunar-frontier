@@ -10,6 +10,7 @@ var ship := Craft.new()
 var hab := Home.new()
 var failed := 0
 var measured := 0
+var misses := 0
 var footfalls := [0,0]
 
 
@@ -48,6 +49,7 @@ func _run() -> void:
 	stage.add_child(actor)
 	actor.make()
 	actor.step.connect(_step)
+	actor.rail_miss.connect(func():misses+=1)
 	actor.warp(ship.BERTH)
 	await walk(12)
 	expect(is_equal_approx(Suit.GRAVITY, float(ProjectSettings.get_setting("physics/3d/default_gravity"))),"gravity")
@@ -98,7 +100,7 @@ func _run() -> void:
 	p0=actor.position
 	initial=actor.velocity.z
 	var base:=p0+Vector3.FORWARD*6.16
-	Pieces.box(Pieces.fixed(stage,"Sled bed"),base+Vector3.UP*.535,Vector3(5.,1.07,1.14))
+	Pieces.box(Pieces.fixed(stage,"Track"),base+Vector3.UP*.535,Vector3(5.,1.07,1.14))
 	var peak:=0.
 	var flight:=0.
 	for i in 180:
@@ -111,6 +113,16 @@ func _run() -> void:
 	expect(absf(peak-Suit.BOUND*Suit.BOUND/(2.*Suit.GRAVITY))<.017,"running apex")
 	expect(absf(actor.position.z-p0.z-initial*flight)<.23,"full stride clears a 1.07 m empty rail")
 	print("Running jump  %.3f s  %.3f m high  %.3f m range"%[flight,peak,p0.z-actor.position.z])
+	expect(misses==0,"Clear rail without a warning")
+	actor.warp(base+Vector3.BACK*3.+Vector3.UP*.05)
+	await walk(12)
+	await walk(30,Vector2.UP,true)
+	await physics_frame
+	actor.travel(DT,Vector2.UP,true,true)
+	await walk(145,Vector2.UP,true)
+	expect(misses==1 and actor.position.z>base.z,"Short run-up hits the rail exactly once")
+	await walk(40,Vector2.UP,true)
+	expect(misses==1,"No extra warning on foot")
 	actor.look(Vector2(99.,83.))
 	expect(actor.pitch>=-PI*.5 and actor.yaw<=PI and actor.yaw>=-PI,"pitch clamp")
 	print("EVA  ·  %.3f s airborne, %.3f m apex, %d deck and %d soil contacts. %d failed / %d." %

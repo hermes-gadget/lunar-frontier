@@ -22,6 +22,7 @@ Each session starts the Low preset, saves its own inputs and PNG frames and keep
 | `+w 180 -w` | Press, advance three seconds, release |
 | `m:86,-30`, `at:460,315` | Relative motion or window point in pixels |
 | `lmb`, `rmb`, `wu`, `wd` | Pointer buttons, wheel up and wheel down |
+| `at:420,310 +shift lmb -shift` | Shift-click a slot to move a stack. Held modifiers and drag buttons follow the pointer. |
 | `pa`, `pb`, `px`, `py`, `plb`, `prb`, `pls`, `prs` | Face, shoulder and stick buttons |
 | `pup`, `pleft`, `pdown`, `pright`, `pmenu`, `pview` | D-pad, Menu and View |
 | `lx:0.5`, `ly:-1`, `rx:0`, `ry:0`, `lt:0`, `rt:1` | Stick axes and triggers. Return to zero to release |

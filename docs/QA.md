@@ -688,7 +688,7 @@ Run `tools/check.sh sim/veins visual/menu_focus visual/pack visual/prospect` to 
 
 The [campaign ledger](CAMPAIGN_QA.md) covers the complete input-driven chain and explains how to audit and resume the run. The independent session above remains separate.
 
-* **Material scanner.** The [High wheel](../captures/expedition/deposit_map/high-020_receiver.jpg) now leads to a [Low map comparison](../captures/expedition/deposit_map/low-023_compare.jpg). X11 passed 558 checks at 1280 × 720 on Low. That pass revealed a lingering report from the previous pulse. Removing it and adding two assertions brought the High 1920 × 1080 and headless passes to 560 checks each. The [five groups](../captures/expedition/deposit_map/high-027_signals.jpg), a non-nearest target, reload, pin priority and [the approach to the mine](../captures/expedition/deposit_map/high-029_rim.jpg) were exercised.
+* **Material scanner.** The [High wheel](../captures/expedition/deposit_map/high-020_receiver.jpg) now leads to a [Low map comparison](../captures/expedition/deposit_map/low-023_compare.jpg). X11 passed 558 checks at 1280 × 720 on Low. That pass revealed a lingering report from the previous pulse. Removing it and adding two assertions brought the High 1920 × 1080, Low 1280 × 720 and headless passes to 560 checks each. The [five groups](../captures/expedition/deposit_map/high-027_signals.jpg), a non-nearest target, reload, pin priority and [the approach to the mine](../captures/expedition/deposit_map/high-029_rim.jpg) were exercised.
 * **Menu and map.** A utility tap initially opened the wrong layer on the next map visit. The original map replay reproduced five failures. After separating wheel choices from utility pulses the same 82 checks passed, including layer changes, controller zoom and manual pin persistence.
 * **Ice routes.** All 77 receipt and relay checks passed. These include driving to each alternative ice outcrop, denying drive credit on foot, keeping Cold Cut unvisited when elsewhere and retaining the result on restore. All 666 checks across the 15 deposits passed again.
 
@@ -699,3 +699,8 @@ The [campaign ledger](CAMPAIGN_QA.md) covers the complete input-driven chain and
 ### Integrated regressions
 
 Ran all 127 distinct cases listed by `tools/check.sh` on an isolated copy of the integrated game and tests, including the deposit, inventory and gallery approach changes on `adf0aac`. Every case passed in a fresh profile. The EVA, drive and payload stress tests each logged one instance of [T01](#t01--isolating-the-jolt-warning). These are software-renderer and accelerated simulation results. The [target benchmark](BENCHMARK.md) remains a separate check.
+
+### Landing on the far side
+
+* On the resumed Low run, the independent player moved cargo with drag, Enter and All. Shift-click in the observation tool selected a slot and left its weight unchanged. Replayed the same eight pointer events with `tools/check.sh input/observer`. The modifier now survives mouse down and up. The following drag carries a held left button with Shift released. The final tap carries neither stale modifier nor drag state.
+* The same player tried to jump two belts and eventually walked around. `tools/check.sh eva` passed all 22 checks. At a sprint the suit cleared a 1.07 m rail 6.16 m from takeoff. The measured flight lasted 2.633 s, reached a 1.387 m apex and travelled 12.429 m. The short run-up hit the rail and issued one event. Walking into the rail and clearing it at speed each issued zero. The accelerated run logged the known T01 job warning.

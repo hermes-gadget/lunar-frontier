@@ -22,6 +22,17 @@ func _initialize() -> void:
 	call_deferred("run")
 
 
+func pointer_state(event:InputEventMouse) -> void:
+	event.global_position=pointing
+	event.position=pointing
+	event.shift_pressed=controls.has("shift")
+	event.ctrl_pressed=controls.has("ctrl")
+	event.alt_pressed=controls.has("alt")
+	if controls.has("lmb"):event.button_mask|=MOUSE_BUTTON_MASK_LEFT
+	if controls.has("rmb"):event.button_mask|=MOUSE_BUTTON_MASK_RIGHT
+	if controls.has("mmb"):event.button_mask|=MOUSE_BUTTON_MASK_MIDDLE
+
+
 func send(input:InputEvent) -> void:
 	Input.parse_input_event(input)
 	Input.flush_buffered_events()
@@ -30,8 +41,12 @@ func send(input:InputEvent) -> void:
 func press(token:String,value:bool) -> void:
 	if token in CLICKS:
 		var click:=InputEventMouseButton.new()
-		click.position=pointing
+		pointer_state(click)
 		click.button_index=CLICKS[token]
+		if click.button_index<=MOUSE_BUTTON_MIDDLE:
+			var mask:=1<<(click.button_index-1)
+			if value:click.button_mask|=mask
+			else:click.button_mask&=~mask
 		click.pressed=value
 		send(click)
 	elif token in PAD:
@@ -101,7 +116,7 @@ func dispatch(batch:String) -> void:
 			var motion:=InputEventMouseMotion.new()
 			motion.relative=vector-pointing if id=="at" else vector
 			pointing+=motion.relative
-			motion.position=pointing
+			pointer_state(motion)
 			motion.screen_relative=motion.relative
 			send(motion)
 		elif token.begins_with("+") or token.begins_with("-"):

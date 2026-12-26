@@ -5,6 +5,7 @@ extends CharacterBody3D
 signal step(foot: Vector3, normal: Vector3, left: bool, metal: bool, intensity: float)
 signal impact(speed: float)
 signal push_off
+signal rail_miss
 
 const GRAVITY := 1.62
 const WALK := 2.42
@@ -37,6 +38,7 @@ var _moving := 0.
 var _dip := 0.
 var _hold := false
 var _floor_grace := 0.
+var _jump_in_progress := false
 
 
 func make() -> void:
@@ -59,6 +61,7 @@ func make() -> void:
 
 
 func seat(riding: bool) -> void:
+	_jump_in_progress = false
 	_hold = riding
 	collision_layer = 0 if riding else 2
 	collision_mask = 0 if riding else 5
@@ -68,6 +71,7 @@ func seat(riding: bool) -> void:
 
 
 func warp(at: Vector3, heading := 0., tilt := -.063) -> void:
+	_jump_in_progress = false
 	position = at
 	yaw = heading
 	pitch = tilt
@@ -132,6 +136,7 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> v
 		var long_step:=run and not comfortable and not slow and planar.length()>3.5
 		velocity.y = (BOUND if long_step else JUMP) - .5*GRAVITY*dt
 		_spring += .224
+		_jump_in_progress = true
 		push_off.emit()
 	elif grounded:
 		velocity.y = 0.
@@ -141,6 +146,15 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> v
 	var fall := -velocity.y
 	var before := position
 	move_and_slide()
+	if _jump_in_progress and is_on_wall():
+		for i in get_slide_collision_count():
+			var collision:=get_slide_collision(i)
+			var surface:=collision.get_collider() as StaticBody3D
+			if surface and surface.name==&"Track" and absf(collision.get_normal().y)<.5:
+				_jump_in_progress=false
+				rail_miss.emit()
+				break
+	if is_on_floor():_jump_in_progress=false
 	var covered := position.distance_to(before)
 	var step_taken := false
 	if is_on_floor():

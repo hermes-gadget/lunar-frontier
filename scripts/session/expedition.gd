@@ -119,6 +119,7 @@ var _lens := 0.
 var scope_ready:=false
 var scope_view:=0.
 var _tool_trigger:=false
+var _rail_tip_seen:=false
 var _turn := 0.
 var _warn_level := 0
 var _onboard := true
@@ -173,6 +174,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	actor.warp(ship.BERTH)
 	actor.step.connect(_step)
 	actor.push_off.connect(_jumped)
+	actor.rail_miss.connect(_rail_miss)
 	actor.impact.connect(_impact)
 	add_child(camera)
 	camera.name = "Helmet"
@@ -422,6 +424,12 @@ func _step(foot: Vector3, normal: Vector3, left: bool, metal: bool, force: float
 
 func _jumped() -> void:
 	audio.one("glove","Suit",-4.,1.06)
+
+
+func _rail_miss() -> void:
+	if _rail_tip_seen or not (visor.guidance_enabled or visor.order_enabled):return
+	_rail_tip_seen=true
+	visor.notify("Crossing a low rail","Sprint (%s) for a second. Jump (%s) about 6 m before the rail, between loads."%[inputs.hint("run"),inputs.hint("jump")],7.)
 
 
 func _impact(speed: float) -> void:

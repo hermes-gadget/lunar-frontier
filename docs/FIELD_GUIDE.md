@@ -19,6 +19,10 @@ Automatic leads can connect sites within 24 m. Use a power lead to join the quar
 
 You can stop the shift clock after the first three frames or wait for all twelve together. Inspect the working press to collect its output. Deliver three frames at Hearth to get the keys to Kestrel. Deliver twelve in total to release the next set of tools. Materials already used in construction count toward the press run, but you still have to deliver the twelve frames. You can leave the press running.
 
+## On foot around conveyors
+
+On level ground, take a perpendicular run at an empty, low section of track. Hold **Shift** or use **LS** to sprint for a full second. Jump with **Space** or **A** about six metres before the rail. Your boots will rise about 1.4 m and travel roughly 12 m. Pick a clear landing spot before you leave the ground. You can turn your head in flight, but your momentum carries you in the original direction. Walk around taller spans and busy junctions.
+
 ## The first ice run
 
 Check your balance on the Power tab. When a circuit is short, open **Power** and check the suggested gain beside a Sundial. **Face the Sun** turns the selected array and takes it offline briefly. The estimate includes obstructions and wire losses. Recheck after each turn. On the first circuit, the reserve bank must be working and connected to Hearth. Leave the quarry press running until it has printed another ten or twelve frames. Collect them for the outpost. At Cold Cut you will need a miner, a good source of power and a place to park within loading distance. A battery helps the miner run when the Sun disappears behind a nearby ridge.
