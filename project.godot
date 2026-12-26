@@ -4,6 +4,7 @@ config_version=5
 [application]
 
 config/name="Lunar Frontier"
+config/icon="res://assets/identity/patch.svg"
 config/version="0.1.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")

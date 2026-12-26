@@ -1,0 +1,182 @@
+class_name ExpeditionInput
+extends RefCounted
+## Actions are context dependent. A seated operator can still open any field
+## instrument. UI navigation is independent so a bad rebind cannot trap a save.
+const ACTIONS := {
+	"north": ["Move forward", KEY_W, -1],
+	"south": ["Move back", KEY_S, -1],
+	"west": ["Strafe left", KEY_A, -1],
+	"east": ["Strafe right", KEY_D, -1],
+	"run": ["Sprint", KEY_SHIFT, JOY_BUTTON_LEFT_STICK],
+	"slow": ["Precision", KEY_CTRL, -1],
+	"jump": ["Jump / brake", KEY_SPACE, JOY_BUTTON_A],
+	"use": ["Interact", KEY_E, JOY_BUTTON_X],
+	"light": ["Lamp", KEY_F, JOY_BUTTON_RIGHT_STICK],
+	"survey": ["Survey pulse", KEY_G, JOY_BUTTON_RIGHT_SHOULDER],
+	"build": ["Construction", KEY_B, JOY_BUTTON_Y],
+	"wheel": ["Tool wheel", KEY_Q, JOY_BUTTON_LEFT_SHOULDER],
+	"log": ["Field desk", KEY_TAB, JOY_BUTTON_BACK],
+	"map": ["Region map", KEY_M, JOY_BUTTON_DPAD_UP],
+	"camera": ["Change view", KEY_V, JOY_BUTTON_DPAD_DOWN],
+	"left": ["Rotate left", KEY_Z, JOY_BUTTON_DPAD_LEFT],
+	"right": ["Rotate right", KEY_R, JOY_BUTTON_DPAD_RIGHT],
+	"action": ["Use tool", -MOUSE_BUTTON_LEFT, -1],
+	"back": ["Put away", -MOUSE_BUTTON_RIGHT, JOY_BUTTON_B],
+	"pause": ["Pause", KEY_ESCAPE, JOY_BUTTON_START],
+}
+const PAD_LABELS := {
+	JOY_BUTTON_A:"A",JOY_BUTTON_B:"B",JOY_BUTTON_X:"X",JOY_BUTTON_Y:"Y",
+	JOY_BUTTON_LEFT_STICK:"LS",JOY_BUTTON_RIGHT_STICK:"RS",
+	JOY_BUTTON_BACK:"View",JOY_BUTTON_START:"Menu",
+	JOY_BUTTON_LEFT_SHOULDER:"LB",JOY_BUTTON_RIGHT_SHOULDER:"RB",
+	JOY_BUTTON_DPAD_UP:"D-Up",JOY_BUTTON_DPAD_DOWN:"D-Down",
+	JOY_BUTTON_DPAD_LEFT:"D-Left",JOY_BUTTON_DPAD_RIGHT:"D-Right"
+}
+const MOUSE_LABELS := {
+	MOUSE_BUTTON_LEFT:"LMB",MOUSE_BUTTON_RIGHT:"RMB",MOUSE_BUTTON_MIDDLE:"MMB",
+	MOUSE_BUTTON_XBUTTON1:"M4",MOUSE_BUTTON_XBUTTON2:"M5"
+}
+const DEFAULT_AXES := {
+	"west":[JOY_AXIS_LEFT_X,-1.],"east":[JOY_AXIS_LEFT_X,1.],
+	"north":[JOY_AXIS_LEFT_Y,-1.],"south":[JOY_AXIS_LEFT_Y,1.],
+	"aim_l":[JOY_AXIS_RIGHT_X,-1.],"aim_r":[JOY_AXIS_RIGHT_X,1.],
+	"aim_u":[JOY_AXIS_RIGHT_Y,-1.],"aim_d":[JOY_AXIS_RIGHT_Y,1.],
+	"slow":[JOY_AXIS_TRIGGER_LEFT,1.],"action":[JOY_AXIS_TRIGGER_RIGHT,1.],
+}
+const KEYS := {"north":"LS","south":"LS","west":"LS","east":"LS","slow":"LT","action":"RT"}
+
+var pad := false
+var mouse_gain := .00235
+var pad_gain := 2.6
+var invert := false
+var deadzone := .16
+var keys: Dictionary = {}
+var buttons: Dictionary = {}
+var run_toggle := false
+var _run_latched := false
+var _mouse := Vector2.ZERO
+
+
+func configure(remaps: Dictionary = {}, gamepad: Dictionary = {}) -> void:
+	for op: String in ACTIONS:
+		keys[op] = remaps.get(op,ACTIONS[op][1])
+		buttons[op] = gamepad.get(op,ACTIONS[op][2])
+	for op: String in ["aim_l","aim_r","aim_u","aim_d"] + ACTIONS.keys():
+		var a := id(op)
+		if InputMap.has_action(a):
+			InputMap.action_erase_events(a)
+		else:
+			InputMap.add_action(a,deadzone)
+		InputMap.action_set_deadzone(a,deadzone)
+		var k: int = keys.get(op,0)
+		if k>0:
+			var key := InputEventKey.new()
+			key.physical_keycode = k as Key
+			InputMap.action_add_event(a,key)
+		elif k<0:
+			var mb := InputEventMouseButton.new()
+			mb.button_index = -k as MouseButton
+			InputMap.action_add_event(a,mb)
+		var b: int = buttons.get(op,-1)
+		if b>=0:
+			var button := InputEventJoypadButton.new()
+			button.button_index = b as JoyButton
+			InputMap.action_add_event(a,button)
+		if DEFAULT_AXES.has(op):
+			var stick := InputEventJoypadMotion.new()
+			stick.axis = DEFAULT_AXES[op][0]
+			stick.axis_value = DEFAULT_AXES[op][1]
+			InputMap.action_add_event(a,stick)
+
+
+static func id(op: String) -> StringName:
+	return StringName("lf_"+op)
+
+
+func rebind(op: String, code: int, controller: bool) -> void:
+	var group := buttons if controller else keys
+	var previous: int = group[op]
+	for other: String in group:
+		if group[other] == code:
+			group[other] = previous
+			break
+	group[op] = code
+	configure(keys,buttons)
+	clear()
+
+
+func reset() -> void:
+	configure()
+	clear()
+
+
+func observe(event: InputEvent, capture_look: bool) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value)>.38):
+		pad = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		pad = false
+	elif event is InputEventMouseMotion and event.screen_relative.length_squared()>0.:
+		pad = false
+		if capture_look:
+			_mouse += event.screen_relative
+	if capture_look and pressed(event,"run") and (pad or run_toggle):
+		_run_latched = not _run_latched
+
+
+func clear() -> void:
+	_mouse = Vector2.ZERO
+	_run_latched = false
+
+
+func walk() -> Vector2:
+	return Input.get_vector(&"lf_west",&"lf_east",&"lf_north",&"lf_south",deadzone)
+
+
+func aim() -> Vector2:
+	return Input.get_vector(&"lf_aim_l",&"lf_aim_r",&"lf_aim_u",&"lf_aim_d",deadzone)
+
+
+func look(dt: float, zoom := 1.) -> Vector2:
+	var stick := aim()
+	var change := (_mouse*mouse_gain+stick*(.25+.75*stick.length())*dt*pad_gain)*zoom
+	_mouse = Vector2.ZERO
+	if invert:
+		change.y = -change.y
+	return change
+
+
+func sprint() -> bool:
+	if pad or run_toggle:
+		return _run_latched
+	return held("run")
+
+
+static func held(op: String) -> bool:
+	return Input.is_action_pressed(id(op))
+
+
+static func pressed(event: InputEvent, op: String, echo := false) -> bool:
+	return event.is_action_pressed(id(op),echo)
+
+
+static func released(event: InputEvent, op: String) -> bool:
+	return event.is_action_released(id(op))
+
+
+func key_name(op: String) -> String:
+	var code: int = keys[op]
+	if code<0:
+		return MOUSE_LABELS.get(-code,"M%d" % -code)
+	if DisplayServer.get_name()=="headless": return OS.get_keycode_string(code as Key)
+	var local := DisplayServer.keyboard_get_keycode_from_physical(code as Key)
+	return OS.get_keycode_string(local if local != KEY_NONE else (code as Key))
+
+
+func pad_name(op: String) -> String:
+	var code: int = buttons[op]
+	if code<0: return KEYS.get(op,"—")
+	return PAD_LABELS.get(code,"J%d" % code)
+
+
+func hint(op: String) -> String:
+	return pad_name(op) if pad else key_name(op)

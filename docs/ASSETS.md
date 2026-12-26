@@ -36,3 +36,8 @@ Both use automatic engine mesh LODs and separate shadow meshes. The source maste
 ### Hearth and Seam
 
 * H01 habitat has 573,477 triangles, six jack pivots and an outfitted, lit work and living space. L01 airlock has 218,308 triangles, an open ramp, independent door and operating dials. Four 1024² ceramic, alloy, foil and fabric normal/roughness pairs accompany each model. Full-detail sources, generated mesh LODs and shadow meshes. [Workshop](../art/habitat/README.md) · [H01](../assets/habitat/habitat.json) · [L01](../assets/habitat/airlock.json).
+
+### Instruments, type and recordings
+
+* [Meridian and Transit](../art/identity/README.md) are original typefaces drawn in code and exported as regular TTFs. The vector [mission badge](../assets/identity/patch.svg) repeats the two-part wing on the ship and its cargo.
+* Twelve additional original Sound takes are preserved as lossless FLACs. The [edit script](../art/audio/prepare.sh) produces four stereo 48 kHz beds (suit, cabin, hubs and plant) and sixteen mono effects including boots on two surfaces, regulator, winch, latches, switches and a ranging pulse. The [seam tool](../art/audio/seam.py) overlaps 800 ms of head and tail at constant power for each looping bed. The exterior uses suit and radio pickup rather than general air ambience.
