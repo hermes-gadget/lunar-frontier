@@ -13,7 +13,7 @@
 | A04 | Ground banding corrected on Low and Medium. Ultra over-darkening corrected in the same survey | Check moving cascade boundaries on the RTX GPU |
 | R01 | The verbose Vulkan binding format diagnostic reproduces with TAA on a stock sphere and appeared in a Medium upscaling capture | Check native TAA stability on hardware and retest with future engine patches |
 | P07 | A new rig can miss static parts in a capture drawn in the same tick as instantiation | Resolved in the fitting test by waiting for transform submission. Repeat after building in play |
-| P06 | Three-person watch repeated with the earned crew and pantry through the entire launch | Check again on a separately built settlement |
+| P06 | Three-person watch sustained through launch in two independently built settlements | [Closed on Low](QA.md#independent-route-from-the-fifth-order-to-mars) |
 
 ### Resolved during the opening replay
 
