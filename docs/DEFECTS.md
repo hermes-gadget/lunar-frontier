@@ -274,3 +274,8 @@
 * **Fixed.** The original mast sequence stopped after the eighth S01. Its 17 portable frames could only pay for eight builds. The 12-array scenario now takes seven of the nine cassettes on the workshop rack when it stages the operator. Ordinary construction consumes all 24.
 * **Fixed.** Clearing the tank-conditioning switch during setup also has to clear the timer. The colony validator now checks both the reference and the adjusted state. A crossing longer than 250 m and a chase camera transition are required for the full driving workload.
 * An abbreviated run validates startup, transitions, basic construction and report writing. It deliberately ends before the driving turn, factory delivery and launch. A complete software run also remains a functional check.
+
+
+### Isolated S13 inspection
+
+* **Fixed.** The optional crossing inspection could write the night image and still time out at engine shutdown. Moving readback and releasing the stage a frame early did not resolve it. The isolated project alone capped Godot's worker pool at four. Removing that override brought the test project in line with the shipping one. Two clean Forward+ runs and one Compatibility run produced all requested frames and exited successfully. The engine-level reason for the stall is unconfirmed.

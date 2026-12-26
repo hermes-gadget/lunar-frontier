@@ -76,7 +76,7 @@ def exercise(temp, args):
         '[rendering]\nrenderer/rendering_method="' + args.renderer + '"\n'
         '[physics]\ncommon/physics_ticks_per_second=60\n3d/default_gravity=1.62\n'
         '3d/default_linear_damp=0.0\n3d/default_angular_damp=0.0\n'
-        '3d/physics_engine="Jolt Physics"\n[threading]\nworker_pool/max_threads=4\n')
+        '3d/physics_engine="Jolt Physics"\n')
     env = os.environ.copy()
     for key in ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS"):
         env.pop(key, None)
