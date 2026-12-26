@@ -105,6 +105,16 @@ func film() -> void:
 			return
 		capture(shot[1])
 		var sequence=game.flight
+		if shot[1] in ["tower","clear","climb"]:
+			var axis:Vector3=dome.parts.OpticalAxis.global_position
+			var mid:Vector3=apron_rig.tanker.to_global(Vector3.UP*7.13)
+			var eye:Transform3D=game.camera.global_transform
+			check(eye.origin.distance_to(dome.sight_camera.origin)<.002,"Track from the eyepiece")
+			check((-eye.basis.z).dot(eye.origin.direction_to(axis))>.99998,"Keep camera on scope axis")
+			check((-eye.basis.z).dot(axis.direction_to(mid))>.99998,"Follow Harrier through the rim")
+		if shot[1]=="pass":
+			var axis:Vector3=dome.parts.OpticalAxis.global_position
+			check((-dome.sight_camera.basis.z).dot(axis.direction_to(apron_rig.socket("TankerAim")))>.99998,"Return telescope to apron")
 		if shot[0]>22.:
 			check(sequence.ignited and not game.yard.units[apron_id].conditioning,"Isolate on ignition")
 		if shot[0]>40. and shot[0]<94.4:

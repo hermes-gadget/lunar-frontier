@@ -238,14 +238,19 @@ func _ground() -> void:
 	var aim:=Vector3(0.,8.6+minf(8.,climb),0.)-lamp.position
 	lamp.basis=_tower_basis.slerp(Basis.looking_at(aim),beam)
 	var target:=site.tanker.global_position+site.global_basis*(site.tanker.basis*Vector3.UP)*7.13
-	var view:=gallery.sight_camera.origin
-	if t<18.76 or (age>=2.47 and age<5.93):
-		_look("scope",view,target,gallery.sight_fov*1.11)
+	if t<18.76:
+		_look("scope",gallery.sight_camera.origin,target,gallery.sight_fov*1.11)
+	elif age>=2.47 and age<5.93:
+		# Track from the moving eyepiece. Rotating just the camera lets
+		# the static front rim sweep over Harrier as elevation increases.
+		gallery.aim_scope(target)
+		_pose("scope",gallery.sight_camera,gallery.sight_fov*1.11)
 	elif age<2.47:
 		var dolly:=clampf((t-18.76)*.19,0.,1.)
 		var at:=site.to_global(_deck_side*Vector3(19.5-dolly*2.4,4.67+dolly*2.15,22.))
 		_look("deck",at,target-Vector3.UP*1.73,45.+age*4.)
 	else:
+		if _cut=="scope":gallery.aim_scope(site.socket("TankerAim"))
 		var camera:=site.to_global(Vector3(-45.+(age-6.)*5.9,climb+25.,39.))
 		_look("lift",camera,target-Vector3.UP*4.,34.)
 	monitor.stage="ASCENT" if ignited else "COUNTDOWN"
@@ -301,6 +306,7 @@ func close(reason:="") -> void:
 	site.tanker.rotation=Vector3.ZERO
 	site.tanker.command(0.,0.,0.,0.)
 	gallery.cutoff(0.,0.)
+	gallery.aim_scope(site.socket("TankerAim"))
 	site.sequence=false
 	site.lights.TowerLight.light_energy=_flood
 	site.lights.TowerLight.basis=_tower_basis

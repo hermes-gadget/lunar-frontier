@@ -342,4 +342,4 @@
 
 ### Launch review
 
-* **In verification.** In the High countdown capture the eyepiece stayed at the tower angle as the tracking camera tilted up. Part of the scope rim entered near frame 804 and covered the top of Harrier before the cut at frame 835. Both short films omit this range. The tracking change moves the Blender optic on its bearings, follows Harrier from the moving eyepiece and parks the telescope back on the launch pad. All 104 checks passed in a resumed campaign with drawing disabled. A dense High capture is next.
+* **Fixed.** In the High countdown capture the eyepiece stayed at the tower angle as the tracking camera tilted up. Part of the scope rim entered near frame 804 and covered the top of Harrier before the cut at frame 835. Both short films omit this range. The tracking change moves the Blender optic on its bearings, follows Harrier from the moving eyepiece and parks the telescope back on the launch pad. All 104 checks passed in a resumed campaign with drawing disabled and again on High. The [61 m frame](../captures/expedition/launch_tracking/high-015_climb.jpg) shows the nose clear of the rim.
