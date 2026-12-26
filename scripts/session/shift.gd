@@ -18,6 +18,8 @@ var until_sun:=0
 var sun_eta:=0.
 var until_pass:=0
 var _steady:=0.
+var _unserved:Dictionary={}
+var _restored:Dictionary={}
 var _phase:=1
 var _idle:=0.
 
@@ -91,6 +93,8 @@ func start(seconds: float, item:="", amount:=0) -> bool:
 		game.panel.say(reason)
 		return false
 	_phase=yard.phase
+	_unserved=_essential_out()
+	_restored.clear()
 	game.panel.message=""
 	period=clampf(seconds,1.,900.)
 	remaining=period
@@ -102,12 +106,29 @@ func start(seconds: float, item:="", amount:=0) -> bool:
 
 # An intentional wait through a supply gap leaves ordinary lines shed.
 # Check every step so a worsening outage on the same bus still stops us.
-func _critical() -> String:
+func _essential_out() -> Dictionary:
+	var out:={}
 	for b:Dictionary in yard.grid.nets.values():
 		for id:int in b.shed:
-			var u:Dictionary=yard.units[id]
-			if u.priority<=1:
-				return "Grid %02d lost %s %02d. Check essential loads."%[b.id,Catalog.noun(u.kind),id]
+			if yard.units[id].priority<=1:out[id]=b.id
+	return out
+
+
+func _critical() -> String:
+	# The engineer can resume after acknowledging a shortfall. A restored
+	# load is protected again after six seconds of steady output.
+	var down:=_essential_out()
+	for id:int in down:
+		if not _unserved.has(id):
+			return "Grid %02d lost %s %02d. Check essential loads."%[down[id],Catalog.noun(yard.units[id].kind),id]
+	for id:int in _unserved.keys():
+		if down.has(id):
+			_restored.erase(id)
+		elif not _restored.has(id):
+			_restored[id]=yard.time
+		elif yard.time-_restored[id]>=6.:
+			_unserved.erase(id)
+			_restored.erase(id)
 	return ""
 
 
@@ -131,7 +152,7 @@ func wait_for_sun() -> void:
 	if not id or not start(900.):return
 	until_sun=id
 	# Report an approximate first opening, then use real dispatch for the
-	# stop. A narrow sunbeam found by a sample may not last six seconds.
+	# stop. A strip of light between two ridges may vanish in seconds.
 	var bus:=yard.grid.bus_for(id)
 	var goal:=solar_target(bus)
 	for i in range(1,16):
@@ -167,7 +188,7 @@ func _generation(dt:float) -> void:
 			stop("Array unavailable. Check isolation.")
 			return
 		_steady=_steady+dt if b.solar>=solar_target(b) else 0.
-		if _steady>=6.:stop("Grid %02d is back in sunlight. Check array alignment."%b.id)
+		if _steady>=24.:stop("Grid %02d is back in sunlight. Check array alignment."%b.id)
 	elif until_pass:
 		var u:Dictionary=yard.units.get(until_pass,{})
 		if u.is_empty() or not u.enabled:stop("Meridian receiver isolated.")

@@ -103,3 +103,6 @@
 * Placing a turnout near a distant press could pull a deliberately rotated preview back into the row. Explicit rotation takes precedence. The freight map now selects the active truck first, updates its marker during the journey and keeps it readable over a station.
 * Before a work order began, the console ignored the incoming stock that the idle tools and tracks would hand back. The review now estimates peak storage and counts those items toward recipe inputs. Moving goods remain on the conveyors until they reach their destination.
 * On the first freight build a pallet arriving at a D01 could disappear halfway through the slide. A dedicated roof crane now carries the visible load between the same H8 slot and the depot shutter. A cut in power on either trip preserves the pose. A depot undergoing a conversion also checks its roof before installing the crane.
+
+
+* A nearly empty campaign bank and the Kestrel inverter were feeding 2.911 kW against 2.907 kW of essential loads. Each trickle let the transmission tower restart for 0.25 s and interrupt waiting again. Relays and industry now rebuild a reserve against the missing generation. Hearth and crew circulation still use whatever is available. New losses interrupt the sunlight or orbital wait. Acknowledged losses rearm after six seconds of stable service.

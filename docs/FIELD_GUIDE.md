@@ -154,3 +154,12 @@ The workshop counts goods already on their way through the merge. If you deliver
 **Est. peak storage** models the order one batch at a time. It counts ingredients and spare products returning from idle tools. Your actual peak will vary as machines overlap. If you run short of storage, collect surplus build frames in Cargo, move unused materials into a separate depot, or upgrade the storage unit. The order will continue where it stopped.
 
 The Harbor crane fits itself to the depot when a Tern signs on. Keep clear of the marked front, the roof and the stabilisers at the far side of the truck. A boot or parked rover in the working area stops the lift. Use the rear of the depot or a remote terminal to inspect cargo while the crane is running.
+
+
+### Getting home before dark
+
+Take an M01, a reserve bank and an array to Switchback Pass. A short cable can feed the miner independently. Three pallets of basalt weigh 246 kg. Leave space in the depot before departing or put two frames aside to expand it. You can take surplus frames from the depot through Cargo.
+
+The field desk offers **Wait for sunlight** as array production falls. New losses of essential equipment interrupt the wait. Look at the affected circuit before resuming. The clock can advance through an existing outage, including a truck waiting at a dark berth. The clock waits for 24 seconds of useful light. Check panel alignment when the Sun returns.
+
+For the third delivery, take **Load current order** on Kestrel’s cargo page and park within 12 m of the crew wing. Enter through Hearth and use the console inside the quarters. When the first tray is in and nutrient stock is empty, you can save 1.86 kW by switching off the lights in **Life support**. Switch them back on when you deliver more nutrient solution.

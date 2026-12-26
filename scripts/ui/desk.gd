@@ -246,8 +246,12 @@ func _shift() -> void:
 	var panel:int=game.shift.sunrise_site()
 	if panel:
 		var bus:=yard.grid.bus_for(panel)
-		entry("sun","Wait for sunlight","Grid %02d"%bus.id,OKAY,
-			"Wait up to 15 min for %.1f kW of steady solar output. Production may pause. Stops if essential loads lose power."%game.shift.solar_target(bus))
+		var out:int=game.shift._essential_out().size()
+		var detail:="Wait up to 15 min for %.1f kW of steady solar output. Stops on a new essential outage."%game.shift.solar_target(bus)
+		if out:
+			var lost:="One essential load is" if out==1 else "%d essential loads are"%out
+			detail=lost+" offline. Wait through the current outage. A new outage or low suit reserves will interrupt."
+		entry("sun","Wait for sunlight","Grid %02d"%bus.id,WARN if out else OKAY,detail)
 	for n in [30,60,180,300,600]:
 		entry("time:"+str(n),"Advance shift",("%d min"%(n/60)) if n>=60 else "30 s",TEXT)
 	if game.pilot.unlocked:

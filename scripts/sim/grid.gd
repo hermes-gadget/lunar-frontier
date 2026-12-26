@@ -268,10 +268,11 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 			continue
 		var draw: float = u.draw
 		requested+=draw
-		# An idle line that has just shed an industrial load must rebuild
-		# enough reserve for two complete press cycles instead of rapidly cycling the relay.
+		# Keep pressure and crew circulation on any available joule.
+		# Other contactors require enough reserve for two press cycles.
+		# A few watts of surplus must not pulse the trunk every few steps.
 		var shortfall := maxf(0.,draw+served-total-firm)
-		var restart: bool = not u.powered and u.priority>=2 and shortfall>0. and level*3600.+reserve*(1.-net.loss)<shortfall*51.
+		var restart: bool = not u.powered and u.kind not in ["hearth","crew_wing"] and shortfall>0. and level*3600.+reserve*(1.-net.loss)<shortfall*51.
 		if not net.landers.is_empty():
 			# Give a throttled supply time to shed heat before restarting
 			# heavy gear. An emergency load can always take available power.

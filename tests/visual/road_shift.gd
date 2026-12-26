@@ -38,7 +38,7 @@ func hold_load(id:int) -> void:
 
 func dawn() -> void:
 	var y=game.yard
-	await hold_load(lab)
+	if game.can_reach(lab):await hold_load(lab)
 	if failed:return
 	tap(KEY_TAB)
 	await tick(5)

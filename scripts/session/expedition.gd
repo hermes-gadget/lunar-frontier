@@ -296,7 +296,12 @@ func _schedule(_id:int) -> void:
 
 func _freight_attention(id:int,note:String) -> void:
 	var title:="Tern %02d"%id
-	if shift.remaining>0.:shift.stop(title+"   /   "+note)
+	var task:Dictionary=yard.fleet.lines.get(id,{})
+	# At night an unpowered loading berth is a consequence of the outage
+	# the player is already waiting through. Keep it on the service board.
+	var waiting_for_power:=shift.until_sun!=0 or shift.until_pass!=0
+	var dark:bool=not task.is_empty() and task.stage!="moving" and not yard.units[yard.fleet.where(task)].powered
+	if shift.remaining>0. and not (waiting_for_power and dark):shift.stop(title+"   /   "+note)
 	elif panel:panel.tip(title+"   /   "+note,5.)
 	else:report(title,note)
 

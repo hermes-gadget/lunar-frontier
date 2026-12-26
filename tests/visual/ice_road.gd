@@ -187,7 +187,7 @@ func _chase() -> void:
 	await tick(4)
 
 
-func drive(points:PackedVector2Array, label:String, limit:=258) -> bool:
+func drive(points:PackedVector2Array, label:String, limit:=258, reverse:=false) -> bool:
 	marks=points
 	worst=0.
 	marker=0
@@ -203,11 +203,15 @@ func drive(points:PackedVector2Array, label:String, limit:=258) -> bool:
 		var speed:float=rover.speed_mps
 		var desired:=(_target(p,clampf(speed*1.52,5.25,11.))-p).normalized()
 		var tangent:=Vector2(-rover.basis.z.x,-rover.basis.z.z).normalized()
+		if reverse:tangent=-tangent
 		var error:=tangent.angle_to(desired)
 		var toward:=clampf(error*3.3,-1.,1.)
 		var terrain_speed:=8.15 if marks[marker].distance_to(marks[marker+1])>82. else 5.25
 		if absf(error)>.25:terrain_speed=4.05
 		if label=="return" and marker<9:terrain_speed=2.82
+		if reverse:
+			toward=-toward
+			terrain_speed=2.68
 		var goal:=minf(terrain_speed,sqrt(2.0*maxf(left-.4,0.)))
 		var delta:=goal-speed
 		if left<1.75 or stopping:
@@ -215,7 +219,7 @@ func drive(points:PackedVector2Array, label:String, limit:=258) -> bool:
 			toward=0.
 			delta=-40.
 		axis(JOY_AXIS_LEFT_X,signf(toward)*(.16+.84*absf(toward)))
-		axis(JOY_AXIS_TRIGGER_RIGHT,(.16+.84*clampf(delta*.62,0.,1.)) if delta>0. else 0.)
+		axis(JOY_AXIS_TRIGGER_LEFT if reverse else JOY_AXIS_TRIGGER_RIGHT,(.16+.84*clampf(delta*.62,0.,1.)) if delta>0. else 0.)
 		brake(stopping or delta<-.48)
 		if i%600==0:
 			print(label," ",i/60," s  ",marker,"  ",at,"  speed ",speed,"  worst ",worst,
