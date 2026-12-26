@@ -69,6 +69,9 @@ func capture(grid:Grid,bus:Dictionary,time:float,phase:int) -> void:
 	for u:Dictionary in running.net.loads:
 		if u.kind in MACHINES:
 			var kw:float=Catalog.CARDS[u.kind].kw*(1.+.58*(u.get("multiplier",1.)-1.))
+			if u.kind=="electrolyser" and u.get("stack_kw",0.)>0.:
+				u.draw+=u.stack_kw
+				u.stack_kw=0.
 			u.draw=maxf(u.draw,kw)
 	var priority:=_add("Essential circuits","Temporarily exclude normal and flexible loads. Uses the priorities on the Power tab.","priority",bus)
 	for u:Dictionary in priority.net.loads:

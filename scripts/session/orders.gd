@@ -653,10 +653,8 @@ func _ice(feet:Vector3) -> Dictionary:
 		return _directive("A room for Inez","Snap crew quarters to the rear collar of Hearth. Add generation for the workshop and furnace.",_location(hearth,3.),"crew_wing")
 	if not has_power("crew_wing"):
 		return _directive("Power the crew quarters","Check the collar breaker and supply an extra 1.45 kW for the room.",_location(room))
-	if ready_to_travel():
-		return _freight_entrance(feet,hearth)
-	if work and yard.jobs[work].completed and not pickup_list(work).is_empty():
-		return _directive("Collect the crew supplies","Park within 12 m of the depot. In Cargo choose Use Kestrel, then Load current order.",_location(work))
+	var cargo:=_deliveries(feet,work)
+	if not cargo.is_empty():return cargo
 	return _directive("Supply the crew wing","Plan the remaining goods at the field desk. Deliver finished parts, water and two frozen loads at Hearth.",_home(hearth))
 
 
@@ -715,12 +713,59 @@ func _deliveries(feet:Vector3,hub:int) -> Dictionary:
 	if not goal:return {}
 	if ready_to_travel():
 		return _freight_entrance(feet,goal)
-	if hub and yard.jobs.has(hub) and yard.jobs[hub].completed and not pickup_list(hub).is_empty():
-		return _directive("Collect the order","Park within 12 m. Use Cargo at the depot, choose Kestrel and load the order. Make several trips if needed.",_location(hub))
-	if feet.distance_to(_location(goal))<10.:
-		for item:String in stage().goods:
-			if pending(item)>0 and yard.pack.has(item):return _directive("Present cargo","Use the order terminal to deliver what you have. Partial loads count.",_location(goal))
-	return {}
+	# Releasing a finished row removes the job ticket, not its pallets.
+	# Count free goods at every depot. Never suggest raiding a running
+	# process for an intermediate which happens to be on the manifest.
+	var target_unit:Dictionary=yard.units[goal]
+	var at:=Catalog.receiving(target_unit.kind,target_unit.position,target_unit.get("yaw",0.))
+	var room:=Catalog.noun(target_unit.kind).to_lower()
+	var billed:={}
+	var hand:=0
+	var deck:=0
+	for item:String in stage().goods:
+		var due:=pending(item)
+		if due<=0:continue
+		billed[item]=due
+		hand+=mini(due,yard.pack.get(item,0))
+		deck+=mini(maxi(0,due-yard.pack.get(item,0)),yard.truck.get(item,0))
+	if billed.is_empty():return {}
+	var in_range:=feet.distance_to(at)<=Yard.DOCK_RADIUS
+	if in_range and (hand or (deck and yard.in_reach(at))):
+		return _directive("Present cargo","Use Deliver cargo at the "+room+" console. Partial loads count.",_location(goal))
+	var ready:=yard.pack.duplicate()
+	Line.add(ready,yard.truck)
+	var landed:=yard.pack.duplicate()
+	if yard.in_reach(at):Line.add(landed,yard.truck)
+	var nearest:=0
+	var dist:=INF
+	var direct:=0
+	var finished:=false
+	for u:Dictionary in yard.units.values():
+		if u.kind not in ["depot","dispatch"] or u.has("owner"):continue
+		var ticket:Dictionary=yard.jobs.get(u.id,{})
+		if not ticket.is_empty() and not ticket.completed:continue
+		Line.add(ready,u.stock)
+		if u.position.distance_to(at)<=Yard.DOCK_RADIUS:
+			Line.add(landed,u.stock)
+			if not pickup_list(u.id).is_empty():direct=u.id
+			continue
+		var d:float=feet.distance_squared_to(u.position)
+		if pickup_list(u.id).is_empty():continue
+		if u.id==hub and not ticket.is_empty():finished=true
+		if d<dist:
+			nearest=u.id
+			dist=d
+	if direct and Line.has_all(landed,billed):
+		return _directive("Sign for the order","The stores are within 12 m. Use Deliver cargo at the "+room+" console.",_location(goal))
+	if not finished and not Line.has_all(ready,billed):return {}
+	if direct and in_range:
+		return _directive("Present cargo","A nearby depot can supply part of the order. Use Deliver cargo at the "+room+" console.",_location(goal))
+	if hand or deck:return _freight_entrance(feet,goal)
+	if not nearest:return {}
+	var via:="In Cargo, choose Load current order. Use the pack for short trips or park Kestrel within 12 m."
+	if lift(nearest,false).count==0:
+		via="Park within 12 m. In Cargo, choose Use Kestrel and Load current order. Unload spare cargo if the deck is full."
+	return _directive("Collect from "+Catalog.CARDS[yard.units[nearest].kind].code+" %02d"%nearest,via,_location(nearest))
 
 
 func _manufacture(feet:Vector3,hub:int) -> Dictionary:
@@ -737,6 +782,11 @@ func _manufacture(feet:Vector3,hub:int) -> Dictionary:
 			return _directive("Make space for finished parts",job.status+". Collect surplus stock or upgrade the depot. Work resumes automatically.",_location(hub))
 		if job.status.begins_with("Conveyor "):
 			return _directive("Restart the conveyor",job.status+". Open Links to restore the line.",_location(hub))
+		if job.stall=="power":
+			for id:int in job.nodes:
+				var machine:Dictionary=yard.units[id]
+				if machine.duty=="surplus":
+					return _directive("P06 %02d needs surplus power"%id,"Set Reaction power to Full rate at the electrolyser, or wait for spare power after charging.",_location(id))
 		var affected:=hub
 		for id:int in job.nodes:
 			if not yard.units[id].powered:

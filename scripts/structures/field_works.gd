@@ -19,6 +19,7 @@ const Plant := preload("res://scripts/structures/plant.gd")
 const Overpass:=preload("res://scripts/structures/overpass.gd")
 const Footing:=preload("res://scripts/structures/footing.gd")
 const Lead := preload("res://scripts/structures/lead.gd")
+const CableBed := preload("res://scripts/structures/power_bed.gd")
 const Track := preload("res://scripts/structures/track.gd")
 const Sled := preload("res://scripts/structures/sled.gd")
 const Freight := preload("res://scripts/structures/freight.gd")
@@ -47,6 +48,10 @@ var door_status := ""
 var face_distance:=9.
 var _focus := Vector3.ZERO
 var _optical_shade:={}
+var _wire_sample := -INF
+var _wire_count := 0
+var _reel: Lead
+var _cable_bed := {}
 
 
 func _init() -> void:
@@ -72,6 +77,8 @@ func resolution(detail: int) -> void:
 	luminaires.set_detail(detail)
 	if road_guides: road_guides.set_quality(detail)
 	for t: Track in tracks.values(): t.set_detail(quality)
+	for cable: Lead in wires.values(): cable.set_detail(quality)
+	if is_instance_valid(_reel):_reel.set_detail(quality)
 	for obj:Node3D in rigs.values():
 		var footing:=obj.get_node_or_null("RegolithContact") as Footing
 		if footing:footing.set_quality(quality)
@@ -143,17 +150,64 @@ func _reveal(u: Dictionary, machine: Node3D) -> void:
 		effects.erase(u.id)
 
 
-func _join(wire: Dictionary) -> void:
-	if wire.mode=="internal": return
-	var a: Dictionary=yard.units[wire.a]
-	var b: Dictionary=yard.units[wire.b]
-	var harness:=Lead.new()
-	add_child(harness)
-	var src:=Lead.terminal(rigs[a.id],a.kind,b.position,wire.mode=="trunk")
-	var dest:=Lead.terminal(rigs[b.id],b.kind,a.position,wire.mode=="trunk")
-	harness.make(src,dest,yard.field,quality,null,yard.fleet.traffic)
-	harness.set_meta("work_id",wire.id)
-	wires[wire.id]=harness
+func _harnesses() -> void:
+	var plan:=Lead.layout(yard.leads,yard.units,rigs)
+	var revised:=plan.size()!=_wire_count
+	for id:int in plan:
+		var slot:Lead.Connection=plan[id]
+		var existing:Lead=wires.get(id)
+		if existing:
+			if existing.fits(slot,yard.field):continue
+			remove_child(existing)
+			existing.queue_free()
+		revised=true
+		var harness:=Lead.new()
+		add_child(harness)
+		harness.install(slot,yard.field,quality,yard.fleet.traffic)
+		harness.set_meta("work_id",id)
+		wires[id]=harness
+	if revised:
+		_cable_bed=CableBed.seat(wires)
+		_wire_count=wires.size()
+		_sample_reel(true)
+	_sample_leads()
+
+
+func bind_reel(lead: Lead) -> bool:
+	if not yard or not rigs.has(yard.grid.service.station):return false
+	_reel=lead
+	_sample_reel(true)
+	return true
+
+
+func _sample_reel(force:=false) -> void:
+	if not is_instance_valid(_reel) or _reel.is_queued_for_deletion():return
+	var station:=yard.grid.service.station
+	if not rigs.has(station) or not is_instance_valid(_reel.rover):return
+	var pickup:=_reel.pickup()
+	var prev:=_reel.socket_a.port
+	if force or pickup.origin.distance_squared_to(prev.origin)>.000002 or pickup.basis.z.distance_squared_to(prev.basis.z)>.000009:
+		var unit:Dictionary=yard.units[station]
+		# Service picks a side of multi-port habitats using the rover centre.
+		var target:=Lead.terminal(rigs[station],unit.kind,_reel.rover.global_position)
+		var occupied:=0
+		var tap_depth:=0.
+		for fixed: Lead in wires.values():
+			if fixed.contact_a!=target.origin and fixed.contact_b!=target.origin:continue
+			occupied+=1
+			if fixed.ground_run.is_empty():tap_depth=fixed.socket_a.depth
+		_reel.remount(pickup,target,unit,occupied,yard.field,quality,yard.fleet.traffic,tap_depth)
+		CableBed.plug(_cable_bed,_reel)
+	var bus:=yard.grid.bus_for(station)
+	_reel.set_circuit(true,bus.get("available_kw",0.)>.0001)
+
+
+func _sample_leads() -> void:
+	_wire_sample=yard.time
+	for id:int in wires:
+		var link:Dictionary=yard.leads[id]
+		var bus:Dictionary=yard.grid.bus_for(link.a)
+		wires[id].set_circuit(yard.grid.conducts(link),bus.get("available_kw",0.)>.0001)
 
 
 func _rail(link: Dictionary) -> void:
@@ -192,7 +246,9 @@ func _prune(nodes: Dictionary, state: Dictionary) -> void:
 
 func _edited(reason: String, _id: int) -> void:
 	if reason in ["restore","install","remove"]:_optical_shade.clear()
-	if reason in ["switch","breaker","line_switch"]: luminaires.observe(_focus)
+	if reason in ["switch","breaker","line_switch"]:
+		luminaires.observe(_focus)
+		_sample_leads()
 	if reason=="turn":
 		var panel: Node3D=rigs[_id]
 		panel.rotation.y=yard.units[_id].yaw
@@ -246,8 +302,7 @@ func _sync() -> void:
 	if gallery:
 		var launch:=yard.closest("launch",Vector3.ZERO)
 		if launch:rigs[gallery].aim_scope(rigs[launch].socket("TankerAim"))
-	for wire: Dictionary in yard.leads.values():
-		if not wires.has(wire.id): _join(wire)
+	_harnesses()
 	for link: Dictionary in yard.lines.values():
 		if tracks.has(link.id) and tracks[link.id].route.points!=link.path.points:
 			var old: Node=tracks[link.id]
@@ -289,6 +344,8 @@ func _track_orbit(rig:Receiver,u:Dictionary,dt:float) -> void:
 
 func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 	_focus=eye
+	if _wire_sample!=yard.time:_sample_leads()
+	_sample_reel()
 	luminaires.observe(eye)
 	if road_guides: road_guides.follow(yard,wires,eye)
 	zone=""

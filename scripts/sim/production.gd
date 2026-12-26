@@ -13,7 +13,7 @@ const STATUS := {"off":"Isolated","deploy":"Deploying","ready":"Online","making"
 	"idle":"Waiting for feed","full":"Output full","no_power":"No power","blackout":"Load shed",
 	"fault":"Service needed","empty":"Empty","shadow":"In shade","charging":"Charging",
 	"draining":"Supplying grid","charged":"At capacity","waiting":"On standby","broken":"Line blocked",
-	"heat_out":"Using stored heat","heat_in":"Storing heat",
+	"surplus":"Waiting for surplus","heat_out":"Using stored heat","heat_in":"Storing heat",
 	"generating":"Supplying grid","standby":"On standby","reacting":"Consuming gases",
 	"hot":"Heat limited","water_full":"Drain water","fuel":"Supply hydrogen and oxygen",
 	"moving":"Transferring","blocked":"Awaiting outlet","seeking":"Acquiring",
@@ -144,6 +144,9 @@ static func want(u: Dictionary) -> void:
 	u.draw=card.kw+float(u.get("crew_kw",0.))
 	u.duty="ready"
 	u.running=false
+	if u.kind=="electrolyser":
+		u.stack_kw=0.
+		u.stack_rate=0.
 	if not Grid.available(u):
 		u.draw=0.
 		if u.deploy>0.: u.duty="deploy"
@@ -163,6 +166,11 @@ static func want(u: Dictionary) -> void:
 		elif not u.in_process and not has_all(u.stock,rule.input): u.duty="idle"
 		else: u.duty="making"
 		u.draw=card.kw*(1.+.58*(u.multiplier-1.)) if u.duty=="making" else MIN_IDLE
+		if u.kind=="electrolyser" and u.duty=="making" and u.get("surplus",false):
+			# Only the reaction is flexible. The controller and any moving
+			# cargo stay on the ordinary bus, exactly as in standby.
+			u.stack_kw=u.draw-MIN_IDLE
+			u.draw=MIN_IDLE
 	elif u.kind in BULK:
 		if count(u.stock)>=capacity(u): u.duty="full"
 		elif u.stock.is_empty(): u.duty="empty"
@@ -191,13 +199,16 @@ static func step(u: Dictionary, dt: float, net: Dictionary) -> bool:
 	elif u.kind=="mast":
 		u.shaft+=dt
 	elif u.duty=="making":
+		var effort:float=dt*u.multiplier
+		if u.kind=="electrolyser" and u.get("surplus",false):
+			effort*=u.stack_rate
+			if effort<=0.:return false
 		var rule := recipe(u)
 		if not u.in_process:
 			if not has_all(u.stock,rule.input) or not can_finish(u,rule): return false
 			u.in_process=true
 			for k: String in rule.input: move(u.stock,u.batch,k,rule.input[k])
 		u.running=true
-		var effort: float = dt*u.multiplier
 		u.shaft+=effort
 		u.phase+=effort/rule.time
 		if u.phase>=.9999999:
@@ -216,7 +227,7 @@ static func light(u: Dictionary) -> String:
 		"deploy","off": return "off"
 		"no_power","blackout","shadow","fuel","hot": return "starved"
 		"full","water_full": return "full"
-		"empty","idle","waiting","standby": return "idle"
+		"empty","idle","waiting","standby","surplus": return "idle"
 	return "live"
 
 

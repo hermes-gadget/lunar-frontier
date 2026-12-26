@@ -61,6 +61,8 @@ func _run() -> void:
 	stores.stock.meals=8
 	var baseline:float=yard.units[lab].draw
 	var quarters_load:float=yard.units[cabin].draw
+	stores.attach(cabin,lab,2,1)
+	check(stores.nursery()=="Crew arriving" and "checks in" in stores.nursery_hint(),"Explain standby while Sam comes aboard")
 	stores.attach(cabin,lab,2,2)
 	stores.attach(cabin,lab,2,2)
 	wait_for(7)
@@ -69,9 +71,11 @@ func _run() -> void:
 	check(stores.operational and stores.supplied,"Working life support")
 	check(is_equal_approx(yard.units[lab].draw,baseline+Pantry.LAMPS),"Pay for photosynthesis")
 	check(is_equal_approx(yard.units[cabin].draw,quarters_load+.21),"Shared quarters load rises")
+	check("Harvest in" in stores.nursery_hint(),"Show the current growing timer")
 	var progress:=stores.garden
 	stores.set_lights(false)
 	wait_for(13)
+	check("Switch on" in stores.nursery_hint(),"Give light instructions only for a paused tray")
 	check(is_equal_approx(stores.garden,progress) and is_equal_approx(yard.units[lab].draw,baseline),"Pause growth to keep pumps alive")
 	check(stores.in_reach(depot) and stores.toggle_store(depot),"Opt in within 12 m")
 	check(not stores.toggle_store(other),"Reject a distant depot")
@@ -105,6 +109,7 @@ func _run() -> void:
 	stores.set_lights(true)
 	wait_for(153)
 	check(stores.harvests==1 and stores.stock.meals==16,"A single tray fills the mess")
+	check("space" in stores.nursery_hint(),"Explain the pause after harvest")
 	check(notices.count("Nursery harvest")==1,"One harvest report")
 	stores.attach(cabin,lab,3,3)
 	wait_for(1)

@@ -131,7 +131,7 @@ func activate(id:String) -> void:
 			var linked:=pantry.toggle_store(serial)
 			tip("Automatic restocking enabled." if linked else "This depot will keep its cargo.")
 		"guide":tip("Build a powered depot within 12 m of H01, C02 or W03.")
-		"food":tip("Keep the nursery lamps on to grow food." if pantry.enrolled>=2 else "Deliver The Long Road to start growing food with Sam.")
+		"food":tip(pantry.nursery_hint())
 		"lamps":pantry.set_lights(not pantry.lamps)
 		"grid":game.terminal.open(pantry.wing,2)
 	effect("submit")

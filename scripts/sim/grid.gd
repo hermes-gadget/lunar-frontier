@@ -15,6 +15,7 @@ const WIRE_LIMIT := 185.
 const RECHECK := 3.
 const SOLAR_PEAK := 4.6
 const ALIGN_THRESHOLD := 1.0
+const MIN_STACK_FRACTION:=.10
 const CELLS := {
 	"battery":{"capacity":.94,"input":3.8,"output":4.2,"efficiency":.945},
 	"thermal":{"capacity":4.35,"input":4.4,"output":5.9,"efficiency":.66}
@@ -90,7 +91,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 				"dishes":[],"dynamic":0.,"hot_kwh":0.,"bridge":0.,
 				"fields":[],"isotope":0.,"cells":[],"landers":[],"receivers":[],"orbital":0.,"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,"rover":0.,
 				"length":0.,"loss":0.,"generation":0.,"request":0.,"served":0.,"absent":0.,
-				"charge":0.,"capacity":0.,"balance":0.,"storage_flow":0.,"waste":0.,"shed":[]}
+				"charge":0.,"capacity":0.,"balance":0.,"storage_flow":0.,"waste":0.,"electrolysis":0.,"shed":[]}
 		var bus: Dictionary = nets[head]
 		bus.members.append(u.id)
 		if u.kind=="solar": bus.arrays.append(u)
@@ -331,12 +332,14 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 	net.charged_kw=possible+maxf(0.,rated_discharge-discharge)
 	var requested := 0.
 	var served := 0.
+	var flexible:=false
 	net.shed.clear()
 	for u: Dictionary in net.loads:
 		u.flow=0.
 		if not available(u):
 			u.powered=false
 			continue
+		if u.kind=="electrolyser" and u.get("stack_kw",0.)>0.:flexible=true
 		var draw: float = u.draw
 		requested+=draw
 		# Keep pressure and crew circulation on any available joule.
@@ -433,6 +436,27 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 		residual-=diverted
 		net.dynamic-=diverted
 		if u.powered:net.hot_kwh+=u.hot_kwh
+	# A controllable P06 competes only for power the grid would discard.
+	# Never recruit fission, discharge a store, or recycle a dump pulse.
+	# Unlike draw, this rate is recomputed on every forecast substep.
+	net.electrolysis=0.
+	if flexible:
+		var accept:bool=net.shed.is_empty() and net.firm<=0. and net.rover<=0. \
+				and net.backup<=0. and net.bridge<=0. and flow<=0.
+		for u:Dictionary in net.loads:
+			if u.kind!="electrolyser" or u.get("stack_kw",0.)<=0.:continue
+			u.stack_rate=0.
+			if not u.powered:continue
+			u.duty="surplus"
+			if not accept or residual<u.stack_kw*MIN_STACK_FRACTION:continue
+			var take:=minf(u.stack_kw,residual)
+			u.stack_rate=take/u.stack_kw
+			u.duty="making"
+			u.flow-=take
+			net.electrolysis+=take
+			requested+=take
+			served+=take
+			residual-=take
 	net.generation=total
 	net.request=requested
 	net.served=served
@@ -454,7 +478,7 @@ func _project_receivers(net:Dictionary,now:float,elapsed:float) -> void:
 
 func forecast(bus: Dictionary, now: float, count := 12, spacing := 90.) -> Array:
 	if bus.is_empty() or spacing<=0.:return []
-	var demand:float=bus.request+minf(0.,bus.rover)
+	var demand:float=bus.request+minf(0.,bus.rover)-bus.electrolysis
 	var key := "%d/%d/%.3f/%.3f/%d" % [bus.id,count,spacing,demand,service.serial]
 	if _forecast.has(key):return _forecast[key]
 	# Use the same dispatch, intake limits, thermal model and priority order

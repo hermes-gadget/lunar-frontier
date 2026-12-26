@@ -88,6 +88,29 @@ func _lead(a: Vector3, b: Vector3, width: float) -> void:
 		"size":Vector2(width, d.length() + 1.), "reason":"Lead"})
 
 
+func _ground_lead(p: PackedVector3Array) -> void:
+	# Keep the long straight reaches cheap. Subdivide only where the actual
+	# shoulder sweep leaves this chord's 18 cm tolerance.
+	var spans: Array[Vector2i] = [Vector2i(0, p.size() - 1)]
+	while not spans.is_empty():
+		var reach: Vector2i = spans.pop_back()
+		var a := _xz(p[reach.x])
+		var b := _xz(p[reach.y])
+		var widest := .18 * .18
+		var split := -1
+		for i in range(reach.x + 1, reach.y):
+			var q := _xz(p[i])
+			var distance := q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q, a, b))
+			if distance > widest:
+				widest = distance
+				split = i
+		if split >= 0:
+			spans.append(Vector2i(split,reach.y))
+			spans.append(Vector2i(reach.x,split))
+		else:
+			_lead(p[reach.x], p[reach.y], .6)
+
+
 func _obstacles(yard, wires: Dictionary) -> void:
 	_nearby.clear()
 	for area: Dictionary in yard.obstacles():
@@ -99,11 +122,10 @@ func _obstacles(yard, wires: Dictionary) -> void:
 		_index({"position":cache.position + Vector3(.445, 0., .585), "yaw":0.,
 			"size":Vector2(1.8, 2.4), "reason":"Stock"})
 	for lead in wires.values():
-		# Ground runs wander at most 18 cm on either side of this chord.
 		var p: PackedVector3Array = lead.ground_run
 		if p.size() < 2:
 			continue
-		_lead(p[0], p[-1], .6)
+		_ground_lead(p)
 		# Reserve extra space for the boot and high-voltage drop loops.
 		_lead(lead.contact_a, p[0], 1.6)
 		_lead(p[-1], lead.contact_b, 1.6)

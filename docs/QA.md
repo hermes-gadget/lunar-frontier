@@ -642,3 +642,31 @@ The 29 headless descent checks start on the surveyed rim with 1,066 kg aboard. S
 
 
 At Cold Cut, check the [instrument view](../captures/expedition/route_display/high-008_relief.jpg) and [course guidance](../captures/expedition/route_display/high-009_guidance.jpg) at High. The heading-up plot follows the rover and shows a load of 1,050 kg.
+
+
+## From basalt to the second arrival
+
+The independent player used a fresh Low campaign at 1280 × 720, reading the screen and using ordinary controls. No reloads through order three. By the second arrival the player had driven 9.94 km, completed 49 workshop operations and moved 15 cases in five trips. Manual 06 records the start of order four. This observation ends before the finale.
+
+`sim/handoff` passed 71 checks with the completed row closed, four lifts from an empty pack, a direct transfer, an active neighbouring row, a split order and a distant rover. `sim/long_shadow`, `sim/docking` and `sim/receipts` passed 61, 23 and 67 checks. The Low `second_order` input test passed 203 checks from the saved ice return through parking at Hearth, including the objective after closing the row.
+
+### Storing electricity in propellant
+
+`sim/surplus` passed 2,138 checks. A half-rate split consumed 386.256 kJ including controls. A cold-start fuel cell returned 192.63 kJ to the test load after losses. The exercise covered competition for the last available power, supply interruptions, a saved batch, old profiles, workshop guidance and damaged settings. The P06 accepts variable output for its stack only. Controls and conveyors remain conventional loads.
+
+`visual/surplus` passed 25 headless checks of the control, part-load progress, interruption and a full-rate override. One 4.2 kW battery cannot feed a full-rate 8 kW P06 by itself. `sim/grid`, `sim/work_orders` and `visual/power` passed 12,981, 2,351 and 437 checks in their targeted runs.
+
+
+### Contact fittings
+
+`tools/check.sh cables/geometry cables/clearance cables/fan` passed 474 geometry, 27,964 clearance and 252 branch and reel checks. Minimum separation in the fan test was 13.75 mm. The technical art review also checked 40 restored leads in a campaign snapshot and found no overlapping jackets.
+
+
+### Low screen checks
+
+The [route display](../captures/expedition/route_display/low-012_guidance.jpg) passed 49 graphical checks. The [bank preview](../captures/expedition/route_display/low-002_bank_ahead.jpg) and [measured lean](../captures/expedition/route_display/low-003_inclination.jpg) passed 30 on the alternate approach. The second delivery repeated all 203 checks with actual rendering. [Inside Hearth](../captures/expedition/receiving/low-032_collect_stores.jpg), the objective correctly identifies D01 22 after the workshop has closed the batch.
+
+
+The integrated High replay of the power fittings finished without errors. Inspect the [two outlets](../captures/expedition/contacts/high-001_paired.jpg), [bank](../captures/expedition/contacts/high-006_cold.jpg) and [vehicle connection](../captures/expedition/contacts/high-016_service.jpg).
+
+On the integrated candidate, 123 distinct headless regressions from `tools/check.sh` passed in isolated profiles. The updated nursery hint also passed the revised life support test. The independent session and the multi-hour input replay have separate evidence because the latter uses known routes.

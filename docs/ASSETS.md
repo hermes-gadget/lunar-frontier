@@ -212,3 +212,8 @@ The terrain quadtree supplies the blocking ridges for both the sky lighting and 
 ### Kestrel route display
 
 The passenger display uses the live region chart and nearby obstacle bounds. Forward motion puts the current heading at the top. A separate camera supplies the reversing feed. Cab displays render into independent instrument surfaces. The chart uses widths of 416, 512, 640 and 768 pixels across the four presets and suspends redraws when hidden. The payload bar uses the same 935 kg warning and 1,100 kg limit as the physical scales.
+
+
+### Power leads
+
+The [editable cable fittings](../art/cables/README.md) have their own Blender file, generator, export, port pivots and in-engine checks. The five pieces make up both the small connectors and the high-voltage saddles. The cable jacket follows the port swivel and the clearance-aware span. Rebuild with the commands in the linked asset sheet.

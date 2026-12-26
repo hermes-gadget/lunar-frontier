@@ -315,3 +315,11 @@
 
 * **Fixed.** The independent driver overturned several times hauling thirteen basalt pallets. A 1,066 kg fixture reproduced a 111° pitch even on level ground braking from 5.12 m/s in reverse. Limiting wheel torque by the loaded pitch margin fixed the flat stop. Two measured trail sections still lifted the front wheels until the controller responded to suspension loads as well. Real terrain can still overturn the rover. Low range and a bank indicator help prevent it. Recovery jacks remain available.
 * **Fixed.** The old deck meter used 1,600 kg at full scale. It now reaches full scale at the actual 1,100 kg limit. The course prompt accounts for driving backwards.
+
+
+### Instructions after signing out a completed batch
+
+* **Fixed.** The independent player made five trips with a 15-case Long Road order. After releasing the row the objective still suggested making the order. The field desk now checks free stock, current receipts, the pack and the truck. It skips active machine rows when suggesting stores. It distinguishes a receiving terminal within 12 m from a pack pickup within 10 m.
+* **Fixed.** A P06 waiting for excess generation gives the operator the station number and the full-rate override. Its temporary wait keeps the input and work already spent.
+
+* **Fixed.** While Sam was checking in, a tray on standby suggested turning on grow lights that were already on. Life support now explains check-in, room pressure, pantry space, missing ingredients and time to harvest. The simulation passed 68 life-support checks.

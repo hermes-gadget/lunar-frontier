@@ -108,6 +108,7 @@ The pause menu has manual slots. F5 writes a quick save. Press F9 twice to reloa
 Use **Plan parts** or X in Construction to inspect the materials of an advanced installation. The work list shows the recipes behind the parts. Bring the parts in your pack or keep them in an assembler, depot or exchange within 22 m of the site. Structural frames have a separate count.
 
 * **P07 Thermal store** holds 4.35 kWh. Use it for sustained shade. A B01 accepts and returns energy more efficiently.
+* **P06 Electrolyser** has a **Reaction power** setting. Choose **Surplus only** for an interruptible store of oxygen and hydrogen. The stack waits for at least 10% power after normal loads, batteries, vehicle charging and the heat store have had their share. Progress follows the available power. You still need 47 W for the controller and power for each conveyor. Pressed for time? Choose **Full rate** and provide the full 8 kW at the machine.
 * **P08 Regenerative fuel cell** starts when the grid and banks cannot cover demand. Supply oxygen and hydrogen from electrolysis. With an empty water tray, each pair can supply 6.2 kW for 32 seconds. The blue gauge shows recovered water. Empty the tray before the next shortage. The cell consumes fuel, including during a fast shift.
 * **T12 Transmission pylon** carries power up to 1.4 km to another pylon. Use **Lay trunk** from the pylon console to join the two ends, even over a ridge. Use ordinary leads for the last 185 m at each end. Opening a pylon's switch isolates its high voltage taps. A bank on the receiving side can carry the local loads through the outage.
 * **O11 Meridian receiver** picks up energy during an orbital pass even when a crater wall hides the Sun. Build it after The Long Road. Bring a tracking kit, two lenses, a heat pipe, a capacitor and ten frames. Check the next contact in the placement view. A guide camera tracks the relay when the link is clear above 15°. The district shares 28 kW at peak. Each head accepts up to 16 kW. **Request power** doubles this site's share relative to an ordinary head.
@@ -135,6 +136,8 @@ P09 draws 13 kW per cooling run before upgrades. Separate oxygen and hydrogen se
 ### Carrying an order
 
 While placing a depot or road exchange near an active order, look for the dashed 12 m ring. **Direct** means the receiving terminal can collect from the depot. **Carry** means you need to bring the goods to the terminal yourself. Power leads and relay contact do not extend that circle. On the launch apron it centres on the receiving stand.
+
+Closing a completed work order leaves the cases in the depot. The visor names the depot holding your next shipment. **Sign for the order** means the receiving terminal can collect everything directly. **Present cargo** lets you sign for a partial load.
 
 Stand within 10 m of the depot and select **Cargo → Load current order**. The field pack takes as many requested items as fit, skipping anything too heavy. Deliver the batch at the order terminal and repeat. If nothing fits, unload first or bring Kestrel.
 

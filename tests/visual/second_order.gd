@@ -17,6 +17,9 @@ func finish_row() -> void:
 	await dismiss()
 	await dismiss()
 	check(not game.yard.jobs.has(shop),"Conveyor row released")
+	var cue:String=game.orders.guidance(game.actor.position).title
+	check(cue=="Collect from D01 %02d"%shop,"Show the store after closing a job. Saw "+cue)
+	capture("collect_stores")
 	if failed:return
 	if not await open_remote(shop):return
 	await truck_mode()

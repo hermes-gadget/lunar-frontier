@@ -131,6 +131,7 @@ static func _yard(data: Variant) -> bool:
 				if record.kind=="overpass" and not Crossing.valid(record):return false
 				if record.kind=="launch" and not RangeSite.valid(record):return false
 				if record.kind=="iris" and not Heat.valid(record):return false
+				if record.has("surplus") and (record.kind!="electrolyser" or not record.surplus is bool):return false
 				if record.kind=="receiver":
 					if not record.get("priority_beam") is bool:return false
 					if not record.get("acquire") is float or not is_finite(record.acquire):return false

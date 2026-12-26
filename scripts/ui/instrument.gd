@@ -272,7 +272,7 @@ func graph(r: Rect2, bus: Dictionary) -> void:
 	for i in 5:
 		var a:=top+Vector2.DOWN*size_chart.y*i*.25
 		line(a,a+Vector2.RIGHT*size_chart.x,Color(BORDER,.43))
-	var demand: Vector2=top+Vector2.DOWN*size_chart.y*(1.-bus.request/limit)
+	var demand: Vector2=top+Vector2.DOWN*size_chart.y*(1.-samples[0].demand/limit)
 	var prev:=top
 	for i in samples.size():
 		var point: Dictionary=samples[i]

@@ -390,7 +390,19 @@ static func step(yard,task:Dictionary,dt:float) -> void:
 	if delay!="":
 		task.status=delay
 		task.stall="line"
-	elif n:task.status="%d tool%s assigned"%[n,"s" if n>1 else ""]
+	elif n:
+		task.status="%d tool%s assigned"%[n,"s" if n>1 else ""]
+		if not moving:
+			var waiting:=0
+			var station:=0
+			for id:int in task.nodes:
+				var u:Dictionary=yard.units[id]
+				if u.duty=="surplus" and u.get("working",false):
+					waiting+=1
+					if not station:station=id
+			if waiting==n:
+				task.stall="power"
+				task.status="P06 %02d needs surplus power"%station
 	elif moving:task.status="Returning pallets"
 	elif Line.has_all(hub.stock,task.goal):
 		task.status="Maintaining stock" if task.repeat else "Ready to collect"

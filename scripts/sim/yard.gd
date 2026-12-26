@@ -359,6 +359,7 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 		"pressure":0.,"age":0.,"home":false,"parent":plan.parent,
 		"parts":consume(spec.get("parts",{}),plan.receiving)}
 	if kind=="cell": u.work_kj=0.
+	if kind=="electrolyser":u.surplus=false
 	if kind=="cold": u.recipe="oxygen_liquid"
 	if kind=="fission": u.heat=0.
 	if kind=="iris":Power.Iris.commission(u)
@@ -643,6 +644,16 @@ func store_heat(id:int) -> bool:
 	grid.invalidate_forecast()
 	_balance(0.)
 	changed.emit("heat",id)
+	return true
+
+
+func surplus_only(id:int) -> bool:
+	if not units.has(id) or units[id].kind!="electrolyser":return false
+	var u:Dictionary=units[id]
+	u.surplus=not u.get("surplus",false)
+	grid.invalidate_forecast()
+	_balance(0.)
+	changed.emit("surplus",id)
 	return true
 
 

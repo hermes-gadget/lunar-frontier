@@ -218,12 +218,28 @@ func nursery() -> String:
 	if not lab:return "Connect W03"
 	if not lamps:return "Lights off"
 	if not yard.units[lab].powered:return "No power"
+	if aboard<enrolled:return "Crew arriving"
 	if not operational:return "Standby"
 	if growing:return "Harvest in %d s"%ceili(CROP-garden)
 	if stock.meals>YIELD_COUNT:return "Pantry full"
 	if stock.water<=1:return "Needs water"
 	if stock.nutrient<=0:return "Needs nutrient"
 	return "Planting"
+
+
+func nursery_hint() -> String:
+	match nursery():
+		"Install grow bed":return "Deliver The Long Road to start growing food with Sam."
+		"Connect W03":return "Fit the field lab to the crew quarters."
+		"Lights off":return "Switch on grow lights to start or resume the tray."
+		"No power":return "Restore power to the field lab, including 1.86 kW for lighting."
+		"Crew arriving":return "The tray starts once the new watch checks in."
+		"Standby":return "Check power and pressure in Hearth, the quarters and the lab."
+		"Pantry full":return "The next crop starts when space opens for eight meals."
+		"Needs water":return "Supply two water pallets. One stays in reserve."
+		"Needs nutrient":return "Store a nutrient kit to plant the next tray."
+		"Planting":return "Water and nutrients ready. The next tray will start automatically."
+	return nursery()+". Eight meals will go directly to the mess."
 
 
 func _status() -> void:

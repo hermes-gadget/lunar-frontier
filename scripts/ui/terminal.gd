@@ -213,6 +213,7 @@ func _operations() -> void:
 				break
 	if not unit.has("owner") and not rule.is_empty() and k!="digger":
 		entry("recipe","Choose process",process_name(rule),OKAY,"Change the output of this machine. Unfinished feed returns to its original bins.")
+	if k=="electrolyser":_stack()
 	if k=="mast":
 		entry("mast","Survey from above","86 m radius",OKAY,"Use movement to pan, look to orbit and the wheel or Jump to change height.")
 	if k=="solar":_alignment_row()
@@ -377,6 +378,11 @@ func _alignment_row() -> void:
 	entry("align","Face the Sun",value,OKAY if panel.get("gain",0.)>.01 else SUB,note)
 
 
+func _stack() -> void:
+	entry("surplus","Reaction power","Surplus only" if unit.get("surplus",false) else "Full rate",COPPER,
+		"Surplus only uses spare power after charging, from 10% of rated output. Controls and conveyors still draw power. Full rate can use reserves.")
+
+
 func _power() -> void:
 	if cache: return
 	var bus:=yard.grid.bus_for(unit_id)
@@ -386,6 +392,7 @@ func _power() -> void:
 	if k=="solar":_alignment_row()
 	if k not in ["battery","solar","thermal","fission","cell","receiver","helios","iris"]:
 		entry("priority","Change priority",PRIORITY[unit.priority],OKAY)
+	if k=="electrolyser":_stack()
 	entry("wire","Add power lead","185 m  /  1.4 km",TEXT)
 	_inverter()
 	for edge_id: int in yard.adjacent(unit_id,yard.leads):
@@ -627,6 +634,9 @@ func activate(key: String) -> void:
 		"heat":
 			if yard.store_heat(unit_id):
 				tip("Charging the heat store first." if unit.heat_first else "Serving the grid first.")
+		"surplus":
+			if yard.surplus_only(unit_id):
+				tip("Reaction follows spare power." if unit.surplus else "Full rate requested.")
 		"pass":game.shift.wait_for_pass(unit_id)
 		"beam":
 			if yard.assign_beam(unit_id):
@@ -771,7 +781,9 @@ func describe(r: Rect2) -> void:
 	if tab==TAB_GRID:
 		header(p,w,code+"   /   GRID %02d"%bus.id,"Supply and demand")
 		strip(p+Vector2(0,148),w,"Generation","%.2f kW"%bus.generation,OKAY)
-		strip(p+Vector2(0,190),w,"Demand","%.2f kW"%bus.request,COPPER)
+		if bus.electrolysis>.001:
+			strip(p+Vector2(0,190),w,"Demand   /   P06 share","%.2f   /   %.2f kW"%[bus.request,bus.electrolysis],COPPER,21)
+		else:strip(p+Vector2(0,190),w,"Demand","%.2f kW"%bus.request,COPPER)
 		strip(p+Vector2(0,232),w,"Unserved","%.2f kW"%bus.absent,WARN if bus.absent>.01 else PAPER)
 		strip(p+Vector2(0,274),w,"Storage","%.2f / %.2f kWh"%[bus.charge,bus.capacity])
 		strip(p+Vector2(0,316),w,"Cable losses","%.1f%%"%(bus.loss*100.))
@@ -998,7 +1010,10 @@ func _process_readout(r: Rect2) -> void:
 	var p:=r.position
 	var w:=r.size.x
 	var seconds: float=rule.time/unit.multiplier
-	strip(p+Vector2(0,228),w,"Cycle","%.1f s    ·    %.1f / min"%[seconds,60./seconds])
+	if unit.get("surplus",false):
+		var rate:float=unit.get("stack_rate",0.)
+		strip(p+Vector2(0,228),w,"Surplus only","%.0f%%    ·    %.2f / min"%[100.*rate,60.*rate/seconds],OKAY if rate else WARN)
+	else:strip(p+Vector2(0,228),w,"Cycle","%.1f s    ·    %.1f / min"%[seconds,60./seconds])
 	bar(p+Vector2(0,265),w,unit.phase,OKAY if unit.running else WARN)
 	var y:=306.
 	if not rule.input.is_empty():

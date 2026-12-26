@@ -1,0 +1,97 @@
+{
+  "name": "Field contact irons",
+  "master": "art/cables/fittings.blend",
+  "source": "art/cables/build.py",
+  "provenance": "Original Lunar Frontier geometry, per-corner material attributes and metric surface UVs.",
+  "runtime": "assets/cables/fittings.glb",
+  "blender": "4.5.18 LTS",
+  "sha256": "94469e6bf2619b703753ad9feb99026f0d221b030175942433a1df7f78883a67",
+  "bytes": 729104,
+  "unit": "metres",
+  "frame": "Godot +Y up, local -Z away from each socket.",
+  "outputs": {
+    "Receiver": {
+      "triangles": 1412,
+      "vertices": 1682,
+      "min": [
+        -0.0909000039100647,
+        -0.08399999886751175,
+        -0.12399999797344208
+      ],
+      "max": [
+        0.0909000039100647,
+        0.08399999886751175,
+        0.01899999938905239
+      ]
+    },
+    "Saddle": {
+      "triangles": 4156,
+      "vertices": 4546,
+      "min": [
+        -0.13977040350437164,
+        -0.16872678697109222,
+        -0.2584713399410248
+      ],
+      "max": [
+        0.13977040350437164,
+        0.13849999010562897,
+        0.026000000536441803
+      ]
+    },
+    "Bridge": {
+      "triangles": 828,
+      "vertices": 1108,
+      "min": [
+        -0.10599999874830246,
+        -0.06340000033378601,
+        0.0040000006556510925
+      ],
+      "max": [
+        0.10599999874830246,
+        0.06340000033378601,
+        0.08100000023841858
+      ]
+    },
+    "Heel": {
+      "triangles": 1208,
+      "vertices": 1450,
+      "min": [
+        -0.08799999952316284,
+        -0.07800000160932541,
+        -0.01899999938905239
+      ],
+      "max": [
+        0.08799999952316284,
+        0.07999999821186066,
+        0.07950000464916229
+      ]
+    },
+    "Boot": {
+      "triangles": 3324,
+      "vertices": 3860,
+      "min": [
+        -0.08230999857187271,
+        -0.08099999278783798,
+        -0.23100000619888306
+      ],
+      "max": [
+        0.08230999857187271,
+        0.08099999278783798,
+        0.035999998450279236
+      ]
+    }
+  },
+  "branch_pitch_m": 0.212,
+  "boot_length_m": 0.231,
+  "streams": {
+    "COLOR_0": "linear pigment",
+    "TEXCOORD_0": "metric facets",
+    "TEXCOORD_1": "metalness, (switch element + roughness) / 8"
+  },
+  "elements": {
+    "0": "body",
+    "1": "closed strip",
+    "2": "raised open blade",
+    "3": "contacts"
+  }
+}
