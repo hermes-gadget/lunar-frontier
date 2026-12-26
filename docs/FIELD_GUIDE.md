@@ -150,3 +150,5 @@ Use **Sound → Radio** for crew voices. Use **Access → Radio subtitles** and 
 A turnout has three sockets. Use A and the side gate C as inputs and B as the output to feed one workshop depot from two sources. The next pallet alternates when both inputs have something to send. A workshop orders only what it still needs. If the mine has a full bin while the factory takes an ice pallet, check **Supply** before adding more rails.
 
 The workshop counts goods already on their way through the merge. If you deliver extra parts by hand, pallets on the road can still arrive. Reuse that stock in your next order. For a repeatable line, set product filters and choose **Refill**.
+
+**Est. peak storage** models the order one batch at a time. It counts ingredients and spare products returning from idle tools. Your actual peak will vary as machines overlap. If you run short of storage, collect surplus build frames in Cargo, move unused materials into a separate depot, or upgrade the storage unit. The order will continue where it stopped.

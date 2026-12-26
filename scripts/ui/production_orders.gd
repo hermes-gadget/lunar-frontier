@@ -17,6 +17,8 @@ var hub:Dictionary
 var layout_info:Dictionary
 var task:Dictionary
 var plan:=Bill.new()
+var incoming:Dictionary={}
+var projected:=0
 var title:=""
 var requested:={}
 var choices:={}
@@ -148,9 +150,13 @@ func populate() -> void:
 		layout_info=Work.inspect(yard,depot)
 		_last=yard.revision
 	_goods=_targets()
-	var stamp:=hash([_goods,hub.stock,_phase(),choices,review])
+	incoming=Work.returning(yard,layout_info) if review and task.is_empty() else {}
+	var stamp:=hash([_goods,hub.stock,incoming,_phase(),choices,review])
 	if stamp!=_stamp:
-		plan.calculate(_goods,hub.stock,_phase(),choices if review else {})
+		var available:Dictionary=hub.stock.duplicate()
+		Line.add(available,incoming)
+		plan.calculate(_goods,available,_phase(),choices if review else {})
+		projected=plan.peak_stock()
 		_stamp=stamp
 	var active:=not task.is_empty()
 	action_word="Cargo" if active else "Process index"
@@ -208,8 +214,10 @@ func _review() -> void:
 	var lead:="Maintain stock" if repeat else "Start work order"
 	entry("start",lead,"%d loads"%Line.count(_goods),COPPER,"Books the linked machines and their conveyors. Work starts as soon as a complete set of inputs arrives.")
 	entry("mode","When target is met","Keep topped up" if repeat else "Stop production",OKAY,"Replenishment starts again when you collect supplies or build with the products.")
+	if projected>Line.capacity(hub):
+		entry("cargo","Make space at depot","Open cargo",WARN,"Take spare stock out of storage. Upgrade the depot to increase its capacity. The figure includes returning loads.")
 	for k:String in _goods:
-		entry("item:"+k,Catalog.noun(k),"%d here   /   %d wanted"%[hub.stock.get(k,0),_goods[k]],Catalog.CARGO[k].tone,"Select to inspect this process. Return to resume preparation.")
+		entry("item:"+k,Catalog.noun(k),"%d ready   /   %d wanted"%[hub.stock.get(k,0)+incoming.get(k,0),_goods[k]],Catalog.CARGO[k].tone,"Select to inspect this process. Return to resume preparation.")
 	for k:String in plan.raw:
 		entry("item:"+k,"Bring "+Catalog.noun(k).to_lower(),"%d   /   %s"%[plan.raw[k],Catalog.SEAMS[k]],WARN,
 			"Drop loads at the depot or use its incoming conveyor. An upstream mine only sends as much as the order needs.")
@@ -342,14 +350,20 @@ func describe(r:Rect2) -> void:
 		strip(p+Vector2(0,148),w,"Machine cycles",str(plan.cycles()-Line.count(plan.raw)))
 		strip(p+Vector2(0,190),w,"Raw loads to deliver",str(Line.count(plan.raw)),OKAY if plan.raw.is_empty() else WARN)
 		strip(p+Vector2(0,232),w,"Connected tools",str(layout_info.edges.size()))
-		strip(p+Vector2(0,274),w,"Warehouse capacity","%d / %d"%[Line.count(hub.stock),Line.capacity(hub)])
+		var tight:=projected>Line.capacity(hub)
+		strip(p+Vector2(0,274),w,"Est. peak storage","%d / %d"%[projected,Line.capacity(hub)],WARN if tight else TEXT)
 		line(p+Vector2(0,310),p+Vector2(w,310))
 		var text:="All inputs are here. Finished loads return by conveyor to this depot."
 		if not plan.raw.is_empty():
 			text="To finish, bring "+quantities(plan.raw).to_lower()+". Work can start as soon as the first inputs are here."
+		if not incoming.is_empty():
+			text="%d loads will return from the row. "%Line.count(incoming)
+			if not plan.raw.is_empty():text+="Bring "+quantities(plan.raw).to_lower()+"."
+			else:text+="All required materials are on site."
+		if tight:text+="\n\nAllow room for %d more loads. Collect unused stock or upgrade this depot."%(projected-Line.capacity(hub))
 		if not needed.is_empty():text="Connect these tools to finish the run.\n\n"+", ".join(needed)
 		if not task.is_empty() and not task.completed:text="Stop the current run before commissioning another order at this depot."
-		paragraph(p+Vector2(0,352),text,23,w,OKAY if needed.is_empty() and plan.raw.is_empty() else WARN)
+		paragraph(p+Vector2(0,352),text,23,w,OKAY if not tight and needed.is_empty() and plan.raw.is_empty() else WARN)
 		if multiplier:options(r,"1 batch" if quantity_index==0 else str(QUANTITIES[quantity_index])+" batches")
 		return
 	if tab==PRODUCT:

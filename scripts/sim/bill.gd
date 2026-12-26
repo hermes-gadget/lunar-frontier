@@ -80,6 +80,19 @@ func _need(k: String, n: int) -> void:
 	seconds[rule.machine]=seconds.get(rule.machine,0.)+rule.time*turns
 
 
+func peak_stock() -> int:
+	# Approximate a sequential run in bill order. Every used input and all
+	# stock left aside occupy space. Bring unopened seams in as scheduled.
+	# In a live row, overlapping production and early deliveries can differ.
+	var amount:=Line.count(ledger)+Line.count(takes)
+	var peak:=amount
+	for step in schedule:
+		var rule:Dictionary=Line.RECIPES[step.id]
+		amount+=(Line.count(rule.output)-Line.count(rule.input))*int(step.cycles)
+		peak=maxi(peak,amount)
+	return peak
+
+
 func duration() -> float:
 	var total:=0.
 	for span: float in seconds.values(): total+=span

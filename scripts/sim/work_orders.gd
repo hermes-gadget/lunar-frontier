@@ -48,6 +48,20 @@ static func inspect(yard,id:int) -> Dictionary:
 	return layout
 
 
+static func returning(yard,layout:Dictionary) -> Dictionary:
+	# Booking the row empties every idle tool and reverses any ordinary
+	# outfeed. Match _book without mutating its conveyors or their cargo.
+	var stock:={}
+	for i in layout.edges.size():
+		var u:Dictionary=yard.units[layout.nodes[i+1]]
+		if u.has("owner"):continue
+		Line.add(stock,u.stock)
+		Line.add(stock,u.batch)
+		for car:Dictionary in yard.lines[layout.edges[i]].cars:
+			stock[car.item]=stock.get(car.item,0)+1
+	return stock
+
+
 static func _send(queue:Array,stock:Dictionary,to:int,amounts:Dictionary) -> void:
 	# Withdraw each real input before counting an assigned batch. Keep a
 	# separate stack of pallets on the loading dock until a track is free.

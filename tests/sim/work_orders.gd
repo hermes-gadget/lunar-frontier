@@ -65,6 +65,28 @@ func audit(items:Dictionary) -> void:
 		check(qty==items[k],"Ledger %s %d of %d"%[k,qty,items[k]])
 
 
+func check_warehouse() -> void:
+	# At shift change a fully stocked press releases its output, feed,
+	# partial batch and two loads travelling towards the intake.
+	yard.units[depot].stock={"ice":40}
+	yard.units[row[1]].stock={"frame":15,"ore":16}
+	yard.units[row[1]].batch={"ore":2}
+	for i in 2:yard.lines[sections.front()].cars.append({"id":i,"item":"ore","s":.5+3.*i})
+	var layout:=Work.inspect(yard,depot)
+	var cargo:=Work.returning(yard,layout)
+	var plan:=Bill.new()
+	check(cargo=={"frame":15,"ore":20},"Count idle, in-process and returning goods once")
+	check(Work.returning(yard,layout)==cargo and yard.units[row[1]].stock.frame==15,"Order preview is read only")
+	Line.add(cargo,yard.units[depot].stock)
+	plan.calculate({"frame":16},cargo,2)
+	check(plan.peak_stock()==75 and plan.raw.is_empty(),"Peak occupancy warns about reclamation")
+	check(Work.start(yard,depot,{"frame":16},"Sixteen shells"),"Store partial return on linked decks")
+	var task:Dictionary=yard.jobs[depot]
+	check(Work._forecast(yard,task)==cargo,"Inventory exactly matches returned stock")
+	check(Work.returning(yard,layout).is_empty(),"No duplicate credit for a booked line")
+	yard.restore(before)
+
+
 func check_cancel() -> void:
 	start_stock()
 	audit(SECOND)
@@ -210,6 +232,7 @@ func _run() -> void:
 	root.add_child(rocks)
 	rocks.prepare(terrain,0)
 	setup_shop()
+	if failures==0:check_warehouse()
 	if failures==0:check_cancel()
 	if failures==0:run_second()
 	if failures==0:test_continuous()
