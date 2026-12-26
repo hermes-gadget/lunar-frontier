@@ -13,6 +13,7 @@ const RUN := 4.72
 const PRECISE := 1.24
 const JUMP := 1.72
 const BOUND := 2.12
+const RAIL_PUSH := 2.04
 const EYE := 1.59
 const HEADROOM := 1.9
 const RADIUS := .341
@@ -39,6 +40,8 @@ var _dip := 0.
 var _hold := false
 var _floor_grace := 0.
 var _jump_in_progress := false
+# XZ is the committed impulse off a low rail. Y is the height of its lip.
+var rail_step := Vector3.ZERO
 
 
 func make() -> void:
@@ -61,6 +64,7 @@ func make() -> void:
 
 
 func seat(riding: bool) -> void:
+	rail_step = Vector3.ZERO
 	_jump_in_progress = false
 	_hold = riding
 	collision_layer = 0 if riding else 2
@@ -71,6 +75,7 @@ func seat(riding: bool) -> void:
 
 
 func warp(at: Vector3, heading := 0., tilt := -.063) -> void:
+	rail_step = Vector3.ZERO
 	_jump_in_progress = false
 	position = at
 	yaw = heading
@@ -105,6 +110,40 @@ func eye_transform() -> Transform3D:
 	return Transform3D(sight() * Basis(Vector3.BACK,roll),position+turn*eye)
 
 
+## Brace against the actual side of a waist-high sled rail. A second ray
+## finds its top on grades. High spans, posts and walls stay solid.
+func _brace(heading: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	var knee := global_position + Vector3.UP*.58
+	var side := space.intersect_ray(PhysicsRayQueryParameters3D.create(knee,knee+heading*.87,collision_mask))
+	if side.is_empty() or not side.collider is StaticBody3D or side.collider.name!=&"Track":
+		return false
+	var normal:Vector3=side.normal
+	if absf(normal.y)>.24 or normal.dot(heading)>-.62:return false
+	var across := -Vector3(normal.x,0.,normal.z).normalized()
+	var inside:Vector3=side.position+across*.12
+	var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(inside+Vector3.UP*.72,inside,collision_mask))
+	if top.is_empty() or top.collider!=side.collider or top.normal.y<.86:return false
+	var lip:float=top.position.y+.025
+	var height:=lip-global_position.y
+	if height>1.25:return false
+	var rise:float=(BOUND-sqrt(BOUND*BOUND-2.*GRAVITY*height))/GRAVITY
+	var gap:float=(side.position-knee).dot(across)-RADIUS-.01
+	var approach:=across*maxf(0.,gap)/rise
+	velocity.x=approach.x
+	velocity.z=approach.z
+	rail_step=Vector3(across.x*RAIL_PUSH,lip,across.z*RAIL_PUSH)
+	return true
+
+
+func resume_step(saved: Variant) -> void:
+	rail_step=Vector3.ZERO
+	if not saved is Vector3 or not saved.is_finite() or velocity.y<=0.:return
+	if not is_equal_approx(Vector2(saved.x,saved.z).length(),RAIL_PUSH):return
+	if saved.y-global_position.y<-.05 or saved.y-global_position.y>1.25:return
+	rail_step=saved
+
+
 func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> void:
 	if _hold: return
 	var grounded := is_on_floor()
@@ -134,6 +173,11 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> v
 		# A full EVA stride permits a long push to clear low rails. Once
 		# airborne, the impulse is spent. Speed and direction are ballistic.
 		var long_step:=run and not comfortable and not slow and planar.length()>3.5
+		if grounded and planar.length()<=WALK+.01:
+			var heading:=desired.normalized() if not desired.is_zero_approx() else Vector3.FORWARD.rotated(Vector3.UP,yaw)
+			# First spring upward against the guide. The boot pushes
+			# across only once it has reached the top of the rail.
+			long_step=_brace(heading)
 		velocity.y = (BOUND if long_step else JUMP) - .5*GRAVITY*dt
 		_spring += .224
 		_jump_in_progress = true
@@ -142,6 +186,14 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> v
 		velocity.y = 0.
 	else:
 		velocity.y -= GRAVITY*dt
+	if rail_step!=Vector3.ZERO:
+		if velocity.y<=0. or is_on_ceiling():
+			rail_step=Vector3.ZERO
+		elif global_position.y>=rail_step.y:
+			velocity.x=rail_step.x
+			velocity.z=rail_step.z
+			step.emit(global_position+Vector3(velocity.x,0.,velocity.z)*.23,Vector3.UP,leg<0.,true,.85)
+			rail_step=Vector3.ZERO
 	floor_snap_length = .22 if grounded else .008
 	var fall := -velocity.y
 	var before := position
@@ -164,7 +216,7 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> v
 			if hit.get_normal().dot(Vector3.UP)>.62:
 				body = hit.get_collider()
 				break
-		if body: floor_is_deck = body.name in [&"SealedWalls",&"LandingGear",&"Causeway",&"Deck"]
+		if body: floor_is_deck = body.name in [&"SealedWalls",&"LandingGear",&"Causeway",&"Deck",&"Track"]
 		if airborne>.13 and fall>.61:
 			impact.emit(fall)
 			_footfall(clampf(fall*.65,.56,1.75))

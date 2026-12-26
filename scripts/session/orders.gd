@@ -7,6 +7,7 @@ const Yard := preload("res://scripts/sim/yard.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Power := preload("res://scripts/sim/grid.gd")
+const Bill:=preload("res://scripts/sim/bill.gd")
 const STAGES := [
 	{"name":"First Light","target":"hearth","goods":{"frame":12},
 		"goal":"Establish a powered home. Press quarry feed into twelve new build frames and deliver them at Hearth.",
@@ -52,6 +53,8 @@ var last_error := ""
 var _calculated:=-1.
 var _last_serial:=-1
 var _target_site:=""
+var _forecast_phase:=0
+var _forecast_ore:={}
 var _after_launch:=false
 var _free_build:=false
 var _last_goal := ""
@@ -92,6 +95,56 @@ func title() -> String:
 
 func pending(item: String) -> int:
 	return maxi(0,int(stage().goods.get(item,0))-int(delivered.get(item,0)))
+
+
+## The compact visor describes the current milestone, never a direction
+## or a tool choice. Only a receipt uses the delivered-goods denominator.
+func field_status() -> String:
+	if yard.sandbox or postflight:return ""
+	var site:=""
+	match yard.phase:
+		1:
+			if not has_power("hearth"):return "Power Hearth"
+			var pressed:int=yard.printed.get("frame",0)
+			if pressed<12:return "Frames pressed    %d/12"%pressed
+			site="Hearth frames"
+		2:
+			if not _drove_to_ice():return "Drive to an ice deposit"
+			site="Hearth cargo"
+		3:
+			if registered==0:return "Open a freight route"
+			if consignments==0:return "First Tern delivery"
+			site="Crew wing cargo"
+		4:
+			var ores:=int(yard.printed.get("silica",0)>0)+int(yard.printed.get("ilmenite",0)>0)
+			if ores<2:return "Silica and ilmenite    %d/2"%ores
+			if backup<60.:return "Auxiliary power    %d/60 s"%floori(backup)
+			site="Workshop cargo"
+		5:
+			site="Tanker cargo"
+	var required:=0
+	var remaining:=0
+	for item:String in stage().goods:
+		required+=stage().goods[item]
+		remaining+=pending(item)
+	if remaining:return "%s    %d/%d"%[site,required-remaining,required]
+	for goal in requirements():
+		if not goal[1]:return goal[0]
+	return "Launch window open" if yard.phase==5 else "Order complete"
+
+
+## A gross bill for the next order, using its default processes and no
+## starting stock. Looking ahead never reserves a batch or unlocks a machine.
+func next_order_loads(mineral:String) -> int:
+	if yard.sandbox or postflight or yard.phase<1 or yard.phase>=STAGES.size():return 0
+	if _forecast_phase!=yard.phase:
+		var want:Dictionary=STAGES[yard.phase].goods.duplicate()
+		if yard.phase==4:Line.add(want,range_parts(false))
+		var plan:=Bill.new()
+		plan.calculate(want,{},yard.phase+1)
+		_forecast_ore=plan.raw.duplicate() if plan.missing.is_empty() else {}
+		_forecast_phase=yard.phase
+	return _forecast_ore.get(mineral,0)
 
 
 func target(id: int) -> bool:

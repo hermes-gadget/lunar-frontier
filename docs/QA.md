@@ -646,7 +646,7 @@ At Cold Cut, check the [instrument view](../captures/expedition/route_display/hi
 
 ## From basalt to the second arrival
 
-The independent player used a fresh Low campaign at 1280 × 720, reading the screen and using ordinary controls. No reloads through order three. By the second arrival the player had driven 9.94 km, completed 49 workshop operations and moved 15 cases in five trips. Manual 06 records the start of order four. This observation ends before the finale.
+The independent player used a fresh Low campaign at 1280 × 720, reading the screen and using ordinary controls. No reloads through order three. By the second arrival the player had driven 9.94 km, completed 49 workshop operations and moved 15 cases in five trips. Manual 06 records the start of order four. The next session restored a copy of that save.
 
 `sim/handoff` passed 71 checks with the completed row closed, four lifts from an empty pack, a direct transfer, an active neighbouring row, a split order and a distant rover. `sim/long_shadow`, `sim/docking` and `sim/receipts` passed 61, 23 and 67 checks. The Low `second_order` input test passed 203 checks from the saved ice return through parking at Hearth, including the objective after closing the row.
 
@@ -704,6 +704,23 @@ Ran all 127 distinct cases listed by `tools/check.sh` on an isolated copy of the
 
 * On the resumed Low run, the independent player moved cargo with drag, Enter and All. Shift-click in the observation tool selected a slot and left its weight unchanged. Replayed the same eight pointer events with `tools/check.sh input/observer`. The modifier now survives mouse down and up. The following drag carries a held left button with Shift released. The final tap carries neither stale modifier nor drag state.
 * The same player tried to jump two belts and eventually walked around. `tools/check.sh eva` passed all 22 checks. At a sprint the suit cleared a 1.07 m rail 6.16 m from takeoff. The measured flight lasted 2.633 s, reached a 1.387 m apex and travelled 12.429 m. The short run-up hit the rail and issued one event. Walking into the rail and clearing it at speed each issued zero. The accelerated run logged the known T01 job warning.
+
+### Long Shadow on the independent route
+
+The player restored Manual 06 in an isolated Low session and drove to Glass Flats and a second ilmenite seam. They ran both miners off the rover and added a transmission line, relay and depot at the second stop. A transfer to the depot left [1,092 of 1,100 kg in Kestrel and 126 of 135 kg in the suit](../captures/expedition/long_shadow_drive/low-hold.jpg). The return to Harbor included two recoveries.
+
+The [working production line](../captures/expedition/long_shadow_drive/low-production.jpg) finished 79 cycles and 922 transfers. The player [jumped the rail](../captures/expedition/long_shadow_drive/low-rail.jpg) with a running start and carried the 365 kg delivery to the workshop in three trips. The [fourth receipt](../captures/expedition/long_shadow_drive/low-receipt.jpg) opened [the flight order](../captures/expedition/long_shadow_drive/low-flight.jpg) at a campaign clock of 3 h 34 min 55 s. This clock includes fast-forwarded shifts.
+
+These frames predate the following changes. The [requirements panel](../captures/expedition/long_shadow_drive/low-requirements.jpg) showed successful auxiliary supply while the visor still labelled the cargo count as a power objective.
+
+* `tests/eva.gd` passed 37 checks, including both sides of a low guide, a long running jump, full ballistic air time, no steering after takeoff and rejection of a high span. Holding a sideways input during a jump had no effect on the landing.
+* `tests/visual/vault.gd` passed seven checks on an installed S12. Starting from rest against the side, gamepad A cleared a 1.05 m rail. A quicksave before the boot left the rail restored to a landing within 1.2 cm of the uninterrupted one. Space crossed back.
+* `tests/vehicles/obstruction.gd` passed 11 checks, including drive direction, braking, charge, walls, grade and repeated input. The separate approach replay drove into the 5.3 m Rift boulder at the landing bench, displayed a warning after sustained contact and backed away.
+* The standard order-five bill includes both site kits, dry flight hardware and propellant. It calls for five loads of ilmenite and three of silica from empty stores. `sim/long_shadow` passed 71 checks, including a phase change, the absence of a forecast in sandbox and no mutation of live orders.
+
+Low captures at 1280 × 720 confirmed the [correct workshop readout](../captures/expedition/hauling/low-001_field_receipt.jpg) after loading the return save. All 19 workshop checks passed. The engineer [stopped at the guide](../captures/expedition/hauling/low-001_edge.jpg), [cleared it](../captures/expedition/hauling/low-002_vault.jpg) and [crossed back](../captures/expedition/hauling/low-003_far_side.jpg).
+
+The 16-check approach replay found a missing direction display if a pilot boarded before the first step on the ground. The corrected [visor](../captures/expedition/hauling/low-001_approach.jpg) read 14.1 m, matching the [rover hold](../captures/expedition/hauling/low-003_deck_range.jpg). The [pack](../captures/expedition/hauling/low-002_pack_range.jpg) measured 13.5 m from the seat. The hold [became available at 11 m](../captures/expedition/hauling/low-004_ready.jpg). The [rock warning](../captures/expedition/hauling/low-005_blocked.jpg) appeared at 0.01 m/s. A separate input replay at Far Spur passed 38 checks. The forecast was visible before lifting eight loads, the ninth was refused, and two loads remained in the mine.
 
 ### Gameplay trailers
 

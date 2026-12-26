@@ -73,6 +73,9 @@ func open_pit() -> void:
 	if not await inspect_near(pit):return
 	await truck_mode()
 	if not await on_row("take:ilmenite",false):return
+	var row:Dictionary=game.terminal.rows[game.terminal.selected]
+	if y.phase==4:
+		check("next order estimate" in row.note and game.orders.next_order_loads(u.mineral)==5,"Preview the next flight order while loading the pit")
 	capture("stock")
 	pad(JOY_BUTTON_A)
 	await tick(27)

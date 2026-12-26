@@ -21,7 +21,9 @@ You can stop the shift clock after the first three frames or wait for all twelve
 
 ## On foot around conveyors
 
-On level ground, take a perpendicular run at an empty, low section of track. Hold **Shift** or use **LS** to sprint for a full second. Jump with **Space** or **A** about six metres before the rail. Your boots will rise about 1.4 m and travel roughly 12 m. Pick a clear landing spot before you leave the ground. You can turn your head in flight, but your momentum carries you in the original direction. Walk around taller spans and busy junctions.
+Wait for a gap between sleds, walk right up to a low rail, face it and tap **Space or A**. The suit braces against the rail and pushes off the lip. Allow about four metres of space for the crossing.
+
+With room for a run-up, approach the rail at a right angle on level ground. Hold **Shift** or use **LS** to sprint for a full second. Jump with **Space** or **A** about six metres before the rail. Your boots will rise about 1.4 m and travel roughly 12 m. Pick a clear landing spot before you leave the ground. You can turn your head in flight, but your momentum carries you in the original direction. Walk around taller spans and busy junctions.
 
 ## The first ice run
 
@@ -41,13 +43,15 @@ Check the three W06 scales on the cargo rails and tailgate from outside. The pal
 
 Headlights switch on in deep terrain shadow. Press F or click the right stick for manual control. Restore automatic headlights from Shift clock. When you leave Kestrel in darkness, your suit light switches on.
 
+When you are within 30 m of a marked freight stop, the visor switches from the road distance to Kestrel’s actual distance from the transfer point. The Cargo tab shows your selected hold’s distance and limit. The number beside **Remote panel** measures the radio operator’s distance from the console.
+
 Park within 12 m of the miner. Add a bank close to it. At the miner, select **Power from Kestrel**. The orange lead now supplies up to 3.2 kW. The inverter keeps 6 kWh for driving. Time spent charging the bank allows the miner to run after you leave. For permanent service, use the map to choose sunlit benches uphill. Run cables up to 185 m between installations, or transmit power across a valley after unlocking pylons.
 
 Open Cargo at the miner, choose **Use Kestrel** and take the frozen feed. The 1,100 kg deck takes ten loads. Keep two for delivery at Hearth. Park near a battery or other grid connection at home. Select **Charge Kestrel** to draw up to 7.2 kW of available surplus. Essential loads and stationary storage get first claim. Driving off automatically reels in the cable.
 
 ## Prospecting
 
-The visor starts with the order after both crates are unpacked. **Settings → Play → Field guidance** changes it to Step by step or Off. Open the field desk whenever you want the detailed brief. A marker you place yourself takes priority.
+The visor starts with the order after both crates are unpacked. The number beside it belongs to the current task. In Long Shadow, for example, the visor counts the two mined materials, then 60 seconds of auxiliary power, then the 16 units of cargo received by the workshop. **Settings → Play → Field guidance** changes it to Step by step or Off. Open the field desk whenever you want the detailed brief. A marker you place yourself takes priority.
 
 Hold **G** or **RB**, aim the mouse or a stick, then release over a mineral. You can also release without aiming and choose a spoke with the D-pad, arrows or keys 1–5. Click, press Enter or press A to pulse. Tap G or RB to repeat. **X** in the selector sends the pulse and pins the closest return. Use the region map to clear a pin. A normal pulse leaves your destination intact. In construction the same survey button still controls automatic links.
 
@@ -107,7 +111,7 @@ With a site tool in hand, Change view opens a nearby powered mast. Pan with move
 
 **Installations** lists remote controls. Your handset can reach a relay up to 370 m away. Masts can pass messages up to 2.2 km over clear terrain. Ridge lines can block these paths. Equipment connected by a closed power circuit also shares data. Approach an isolated machine to operate it locally.
 
-**Cargo** on a machine can move one load, a stack or everything that fits. X switches between the field pack and the vehicle. The depot lists the amount you can unload, allowing for Tern reservations. If space is tight, move stock elsewhere or use **Expand storage** while standing at the depot. A Harbor holds 72, 144 or 216 loads. Approach within 10 m on foot, or park within 12 m when loading Kestrel. The field kit tracks structural frames separately. The rack shows the heaviest class of freight in Kestrel, and the inventory tab lists each item and its mass.
+**Cargo** on a machine can move one load, a stack or everything that fits. X switches between the field pack and the vehicle. The depot lists the amount you can unload, allowing for Tern reservations. If space is tight, move stock elsewhere or use **Expand storage** while standing at the depot. A Harbor holds 72, 144 or 216 loads. Approach within 10 m on foot, or park within 12 m when loading Kestrel. Near a marked freight stop the visor switches from road length to bay distance. **Panel** is the distance to the controls. **Transfer range** uses the selected pack or vehicle. The field kit tracks structural frames separately. The rack shows the heaviest class of freight in Kestrel, and the inventory tab lists each item and its mass.
 
 **Power** shows current consumption, storage and a rolling 12-minute forecast. The copper line marks demand. Open a breaker to isolate a branch. Essential loads get power before flexible ones. A new generation shortfall interrupts time advance. The clock also returns to normal on low suit reserve, completion of the selected work or a new order.
 
@@ -149,7 +153,9 @@ Use **Plan parts** or X in Construction to inspect the materials of an advanced 
 3. Inspect the depot or use its **Work orders** entry on the field desk. Choose the order and review the bill. The list subtracts materials already in this depot. Start work and check **Machine row**. A tool can reserve only one complete set of inputs. Extra material stays available for other uses.
 4. Check **Supply** for missing raw material. Connect a feed conveyor to the depot or deposit the shortfall at Cargo. Incoming conveyor loads stop automatically when the request has enough. The same outgoing row carries components out and products back. You can extend an active row. An upgrade increases depot capacity from 72 to 144 or 216 loads.
 5. **Wait for production** advances the colony at 24× until a target, stall or warning. During an outage read the affected machine's Power tab. Shed flexible loads, realign the arrays once the Sun clears the rim, or plug in a parked rover. Leave power on at both ends of an active conveyor.
-6. Take the finished goods to the delivery terminal. Use **Finish order** to release the row. Stopping an unfinished run leaves loads at their actual locations, including cases under interrupted conveyors. Recover the cases on foot. A running start before a jump gives enough height for a clear track. Wait for passing cargo first.
+6. Take the finished goods to the delivery terminal. Use **Finish order** to release the row. Stopping an unfinished run leaves loads at their actual locations, including cases under interrupted conveyors. Recover the cases on foot.
+
+For a quick way back across the row, see [On foot around conveyors](#on-foot-around-conveyors).
 
 **Products** offers individual recipes by machine. Choose a quantity, then **One run** or **Refill**. Refill orders replenish a local target when items leave storage. Pin a process in the index for faster access. **Installation kits** requests the manufactured components for a build. Carry its structural frames separately.
 
@@ -238,6 +244,8 @@ At the destination park within 12 m of the proposed centre, leaving room for the
 
 
 ### Long Shadow
+
+At a miner, open **Cargo** for an estimate of what the next order uses from that seam. The estimate starts with empty stores and standard recipes. The fifth order includes the flight hardware, both launch site kits and propellant. Subtract your own stocks before loading. This forecast is optional and reserves nothing.
 
 Prove that the crew grid can survive shade. The clock needs **60 seconds** of auxiliary supply on the occupied grid. The test keeps time already earned between orbital passes. A distant generator working on its own will have no effect at Hearth. Check the field desk to see which part of the test needs attention.
 

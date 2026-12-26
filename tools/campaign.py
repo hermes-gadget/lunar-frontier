@@ -39,7 +39,7 @@ earth+threshold+back_at_base docked watch_restored inez_watch lab_power
 ice_belt turnaround watch_start departure bay_receipt merge_live basalt_need
 ridge_sight basalt_taken basalt_received watch_start sam_report new_arrival
 after_harvest crate_loaded fission_way_sight radiators optics
-spur_sight precious receive_ilmenite glass_sight crystalline receive_silica tracking flight_lead
+spur_sight stock+precious receive_ilmenite glass_sight crystalline receive_silica field_receipt+tracking flight_lead
 cold_bill all_tools second_tray spur_end receive_ilmenite rack_space
 flight_bill+range_kit rated_mass cryogens_bill transmission_sight linked_east
 rated_dry pressurised cold_weight rated_liquid ready commit+plume+dock+burn+free_play+restored

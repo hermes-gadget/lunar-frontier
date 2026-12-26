@@ -35,6 +35,40 @@ func _step(_foot: Vector3, _normal: Vector3, _left: bool, metal: bool, _force: f
 	footfalls[int(metal)] += 1
 
 
+func vault(base: Vector3, side: float, resume: bool) -> void:
+	var distance:=1.36 if resume else .94
+	actor.warp(base+Vector3.BACK*distance*side+Vector3.UP*.05,0. if side>0. else PI)
+	await walk(12)
+	var start:=actor.position
+	var previous:=start
+	var max_step:=0.
+	var apex:=0.
+	var metal:int=footfalls[1]
+	var time:=0.
+	for i in 180:
+		await physics_frame
+		actor.travel(DT,Vector2.ZERO if i==0 else Vector2.RIGHT,false,i==0)
+		time+=DT
+		if i==0:expect(actor.rail_step!=Vector3.ZERO,"Brace at the side of the track")
+		if resume and i==18:
+			var pending:=actor.rail_step
+			var v:=actor.velocity
+			actor.warp(actor.position,actor.yaw)
+			expect(actor.rail_step==Vector3.ZERO,"Recovery releases the rail")
+			actor.velocity=v
+			actor.resume_step(pending)
+			expect(actor.rail_step==pending,"Restore a saved push before the apex")
+		apex=maxf(apex,actor.position.y-start.y)
+		max_step=maxf(max_step,previous.distance_to(actor.position))
+		previous=actor.position
+		if actor.is_on_floor():break
+	expect((actor.position.z-base.z)*side<-.94 and actor.position.y<.05,"Standing jump crosses both edges of a waist-high guide")
+	expect(absf(2.*Suit.BOUND/Suit.GRAVITY-time)<.04 and absf(apex-Suit.BOUND*Suit.BOUND/(2.*Suit.GRAVITY))<.017,"Vault follows the lunar arc")
+	expect(max_step<.055 and absf(actor.position.x-start.x)<.01,"Continuous motion without air steering")
+	expect(actor.rail_step==Vector3.ZERO and footfalls[1]==metal+1,"One metal push per crossing")
+	print("Standing vault %.3f s  %.3f m high  %.3f m travel"%[time,apex,start.distance_to(actor.position)])
+
+
 func _run() -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
@@ -123,6 +157,23 @@ func _run() -> void:
 	expect(misses==1 and actor.position.z>base.z,"Short run-up hits the rail exactly once")
 	await walk(40,Vector2.UP,true)
 	expect(misses==1,"No extra warning on foot")
+	await vault(base,1.,false)
+	await vault(base,-1.,true)
+	expect(misses==1,"Standing vault needs no warning")
+	actor.warp(base+Vector3.BACK+Vector3.UP*.04,PI)
+	await walk(12)
+	await physics_frame
+	actor.travel(DT,Vector2.ZERO,false,true)
+	expect(actor.rail_step==Vector3.ZERO and actor.velocity.y<Suit.JUMP,"Facing away retains the usual jump")
+	var high:=base+Vector3.RIGHT*10.
+	var slope:=Node3D.new()
+	stage.add_child(slope)
+	Pieces.box(Pieces.fixed(slope,"Track"),high+Vector3.UP*.85,Vector3(5.,1.70,1.14))
+	actor.warp(high+Vector3.BACK+Vector3.UP*.04)
+	await walk(12)
+	await physics_frame
+	actor.travel(DT,Vector2.ZERO,false,true)
+	expect(actor.rail_step==Vector3.ZERO and actor.velocity.y<Suit.JUMP,"High spans remain out of reach")
 	actor.look(Vector2(99.,83.))
 	expect(actor.pitch>=-PI*.5 and actor.yaw<=PI and actor.yaw>=-PI,"pitch clamp")
 	print("EVA  ·  %.3f s airborne, %.3f m apex, %d deck and %d soil contacts. %d failed / %d." %

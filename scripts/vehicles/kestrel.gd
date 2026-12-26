@@ -39,6 +39,7 @@ var speed_mps := 0.0
 var forward_mps := 0.0
 var load_kg := 0.0
 var grounded_wheels := 0
+var blocked_by_rock := 0.0 # +1 ahead, -1 astern, 0 clear
 var _traction_ratio := TREAD_GRIP
 var _traction_ceiling := TREAD_GRIP
 var parked := true
@@ -98,6 +99,7 @@ func make(quality: int) -> void:
 	name = "Kestrel"
 	collision_layer = ROVER_LAYER
 	collision_mask = ROAD_LAYER
+	max_contacts_reported = 8
 	can_sleep = false
 	continuous_cd = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
@@ -232,6 +234,7 @@ func recover(at: Transform3D) -> void:
 	speed_mps = 0.0
 	forward_mps = 0.0
 	grounded_wheels = 0
+	blocked_by_rock = 0.0
 	_assist.reset()
 	assist_active = false
 	assist_brake = 0.0
@@ -323,6 +326,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			total_load += wheel_pressure[i]
 		else:
 			wheel_pressure[i] = 0.0
+	blocked_by_rock = _rock_contact(state)
 	# A parked save may restore outside the player's collision tile. Distinguish
 	# unloaded relief from an actual airborne vehicle before letting it settle.
 	_missing_tile = false
@@ -346,6 +350,24 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			_angular_rate[i] = move_toward(_angular_rate[i], 0.0, step * (0.4 + 6.0 * _brake))
 			wheel_slip[i] = 0.0
 		_wheel_phase[i] = fposmod(_wheel_phase[i] + _angular_rate[i] * step, TAU)
+
+
+func _rock_contact(state: PhysicsDirectBodyState3D) -> float:
+	# A terrain ray also hits ramps and the ground under a tyre. Only a
+	# chassis contact opposing the powered direction can be a blocked path.
+	if parked or speed_mps>.22 or grounded_wheels<2 or _brake_fraction>.05 or absf(_throttle)<.4:
+		return 0.
+	var direction:=signf(_throttle)
+	var back:=state.transform.basis.z * direction
+	for i in state.get_contact_count():
+		if state.get_contact_local_normal(i).dot(back)<.50:continue
+		var body:=state.get_contact_collider_object(i) as StaticBody3D
+		if not body:continue
+		var owner_id:=body.shape_find_owner(state.get_contact_collider_shape(i))
+		var shape:=body.shape_owner_get_owner(owner_id) as CollisionShape3D
+		# The splitter uses this per-shape ID. One body contains a whole tile.
+		if shape and shape.has_meta(&"clast"):return direction
+	return 0.
 
 
 func _powertrain() -> void:

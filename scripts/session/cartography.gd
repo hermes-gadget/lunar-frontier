@@ -7,6 +7,7 @@ const Guidance:=preload("res://scripts/routes/recon.gd")
 const History:=preload("res://scripts/routes/survey.gd")
 const Geography:=preload("res://scripts/world/region.gd")
 const Catalog:=preload("res://scripts/sim/catalog.gd")
+const DOCKS:=["digger","depot","dispatch","launch","press"]
 const SITES:={
 	"Landing Bench":["Hearth site","Warm pressurised shelter, useful power and safe approaches. Keep the lander ramp clear.","",1],
 	"Kiln Quarry":["Frame production","Soft quarry feed in the shallow apron. A furnace also separates iron and aluminium.","ore",1],
@@ -81,7 +82,7 @@ func tick(dt:=1./60.) -> void:
 			var site:Dictionary=game.yard.units[unit_id]
 			var base:=Catalog.receiving(site.kind,site.position,site.get("yaw",0.))
 			if site.kind=="launch":point=base
-			var docked:bool=game.pilot.driving and game.pilot.rover.speed_mps<.45 and game.pilot.rover.position.distance_to(base)<12.
+			var docked:bool=game.pilot.driving and game.pilot.rover.speed_mps<.45 and game.pilot.rover.position.distance_to(base)<=game.yard.DOCK_RADIUS
 			if docked or (not game.pilot.driving and feet.distance_to(base)<6.5):clear()
 	if not waypoint.is_empty():_follow(dt)
 	if feet.distance_squared_to(_last_scan)<9.: return
@@ -162,6 +163,16 @@ func _end_guidance() -> void:
 	_retry=0
 
 
+## The guide path ends in a safe parking area. Its remaining road length
+## differs from the actual distance used to transfer cargo at the stop.
+func dock_distance() -> float:
+	if not unit_id or not game.pilot.driving or not game.yard.units.has(unit_id):return INF
+	var target:Dictionary=game.yard.units[unit_id]
+	if target.kind not in DOCKS:return INF
+	var bay:=Catalog.receiving(target.kind,target.position,target.get("yaw",0.))
+	return game.pilot.rover.position.distance_to(bay)
+
+
 func _follow(dt:float) -> void:
 	var pilot=game.pilot
 	guided=false
@@ -170,7 +181,7 @@ func _follow(dt:float) -> void:
 	var here:=Vector2(vehicle.x,vehicle.z)
 	var goal:=Vector2(point.x,point.z)
 	var distance:=here.distance_to(goal)
-	var dock:bool=unit_id>0 and game.yard.units.has(unit_id) and game.yard.units[unit_id].kind in ["digger","depot","dispatch","launch","press"]
+	var dock:bool=unit_id>0 and game.yard.units.has(unit_id) and game.yard.units[unit_id].kind in DOCKS
 	if distance<(11.75 if dock else 28.) or (distance<(20. if dock else 90.) and guide.state==Guidance.IDLE):
 		if guide.state!=Guidance.IDLE:_end_guidance()
 		return

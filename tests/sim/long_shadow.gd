@@ -29,6 +29,17 @@ func _run() -> void:
 	mission.setup(yard)
 	stores.setup(yard)
 	mission.provisions=stores
+	var original:Dictionary=mission.STAGES[4].goods.duplicate()
+	check(mission.next_order_loads("ilmenite")==5 and mission.next_order_loads("silica")==3,"Estimate both minerals for the tanker and launch site kits")
+	check(mission.STAGES[4].goods==original and yard.phase==4 and yard.jobs.is_empty(),"Forecast leaves the live orders unchanged")
+	yard.phase=3
+	check(mission.next_order_loads("ilmenite")==3,"Forecast follows the current phase")
+	yard.phase=5
+	check(mission.next_order_loads("ilmenite")==0,"No further orders after departure")
+	yard.phase=4
+	yard.sandbox=true
+	check(mission.next_order_loads("ice")==0,"No forced planning in sandbox")
+	yard.sandbox=false
 	home=install("hearth",17.,-8.)
 	cabin=install("crew_wing",17.,2.)
 	lab=install("workshop",17.,12.)
@@ -45,6 +56,7 @@ func _run() -> void:
 	yard.tick(24.)
 	stores.attach(cabin,lab,2,2)
 	wait_for(10)
+	check(mission.field_status()=="Silica and ilmenite    0/2","Initial visor counts deposits mined")
 	cue("Survey Glass Flats")
 	yard.truck=Catalog.CARDS.fission.parts.duplicate()
 	cue("Site the F40")
@@ -53,6 +65,7 @@ func _run() -> void:
 	cue("Meridian")
 	yard.pack.clear()
 	yard.printed.silica=3
+	check(mission.field_status()=="Silica and ilmenite    1/2","Visor records one resource family")
 	cue("Survey Far Spur")
 	yard.printed.ilmenite=3
 	cue("Prove auxiliary")
@@ -76,6 +89,7 @@ func _run() -> void:
 	cue("Auxiliary supply")
 	mission.monitor(17.,HOME,false,true)
 	check(mission.backup==17.,"Time counts once on the watch circuit")
+	check(mission.field_status()=="Auxiliary power    17/60 s","Power has its own units")
 	yard.toggle(cable)
 	cue("Connect the crew grid")
 	mission.monitor(17.,HOME,false,true)
@@ -88,6 +102,10 @@ func _run() -> void:
 	wait_for(1)
 	mission.monitor(50.,HOME,false,true)
 	check(mission.backup==60.,"Recover and cap progress")
+	check(mission.field_status()=="Workshop cargo    0/16","A completed watch yields the display to the manifest")
+	mission.delivered={"glass":3}
+	check(mission.field_status()=="Workshop cargo    3/16","Count only goods already received")
+	mission.delivered.clear()
 	cue("Prepare Long Shadow")
 	u.stock={}
 	u.work_kj=0.

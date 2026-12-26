@@ -340,6 +340,13 @@
 * **Fixed in the observer.** Holding Shift while clicking an inventory slot only selected it. The observer passed the modifier to the keyboard and omitted it from the pointer event. It now sends the window position, held modifiers and button mask on both mouse travel and clicks. The inventory's native Shift-click transfer already passed at both display sizes.
 * **Changed after a missed crossing.** A short run-up leaves the suit too low to cross a sled rail. The first collision with a track during a jump gives a one-time tip on speed and takeoff distance when field guidance is enabled. It observes the collision without changing the impulse, steering or gravity.
 
+### After the independent workshop delivery
+
+* **Fixed.** An early jump could leave the engineer fenced out by a long S12. The running jump remains available. Standing next to an ordinary rail and facing it now gives the engineer a push off the lip. Walls and tall spans cannot trigger the manoeuvre.
+* **Fixed.** A breakable boulder could pin Kestrel with no visible explanation. Sustained contact against the direction of drive now shows a warning with the actual reverse or forward binding. The splitter prompt appears only after the tool unlocks.
+* **Fixed.** The visor paired a delivered-goods count with the power objective even after the supply test finished. It now switches between mined resources, elapsed auxiliary supply and workshop receipts. The remaining road length also differed from transfer distance. Near a marked freight stop the visor uses the bay, and the cargo screen shows the selected hold’s distance and reach separately from the panel.
+* **Changed.** The first trip to a distant mine gave no indication of the next order's needs. The miner cargo page now quotes the next order’s gross demand at standard yields. It makes no reservations.
+
 ### Launch review
 
 * **Fixed in the capture camera.** The Tern jumped at 18 seconds and again during the late cutaway. The camera sampled the dispatch schedule at 4 Hz while the truck already moved between updates. Following the rendered chassis removes the periodic jump. The edit retains each captured Tern frame exactly once per shot. The [motion check](../tools/check_tern_motion.py) covers both Ignition cuts, the gameplay trailer and the showcase.

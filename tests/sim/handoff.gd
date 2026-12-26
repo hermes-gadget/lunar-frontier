@@ -21,7 +21,12 @@ func _run() -> void:
 	yard.phase=3
 	yard.frames=150
 	mission.setup(yard)
+	check(mission.field_status()=="Open a freight route","Unsigned line")
+	mission.registered=1
+	check(mission.field_status()=="First Tern delivery","Commissioned line waiting for first load")
 	mission.consignments=1
+	check(mission.field_status()=="Crew wing cargo    0/15","A real delivery moves the visor to crew supplies")
+	mission.registered=0
 	home=install("hearth",17.,-8.)
 	cabin=install("crew_wing",17.,2.)
 	lab=install("workshop",17.,12.)

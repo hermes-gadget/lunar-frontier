@@ -429,7 +429,7 @@ func _jumped() -> void:
 func _rail_miss() -> void:
 	if _rail_tip_seen or not (visor.guidance_enabled or visor.order_enabled):return
 	_rail_tip_seen=true
-	visor.notify("Crossing a low rail","Sprint (%s) for a second. Jump (%s) about 6 m before the rail, between loads."%[inputs.hint("run"),inputs.hint("jump")],7.)
+	visor.notify("Crossing a low rail","Stand close, face the rail and jump (%s) between loads. Or take a running jump from 6 m out."%inputs.hint("jump"),7.)
 
 
 func _impact(speed: float) -> void:
@@ -527,7 +527,7 @@ func _physics_process(dt: float) -> void:
 		actor.travel(dt,inputs.walk() if control else Vector2.ZERO,
 			control and inputs.sprint(),control and _jump,inputs.held("slow"))
 	_jump = false
-	pilot.tick(dt,inputs,free_look)
+	pilot.tick(dt,inputs,free_look,yard.phase>=2 or yard.sandbox)
 	var in_cab:=free_look and pilot.driving and not pilot.chase and not fabricator.operating()
 	instruments.sample(dt,in_cab,pilot.throttle,in_cab and inputs.held("back"))
 	var seated:=in_cab and show_hands
@@ -758,7 +758,7 @@ func _feedback(dt: float) -> void:
 	if visor.offer.is_empty() and not pilot.driving: visor.offer=pilot.offer()
 	visor.show_steps=visor.offer.is_empty() and pilot.facing_service_panel()
 	visor.active_key = "use"
-	visor.nav = arrival.visited
+	visor.nav = arrival.visited or pilot.driving
 	visor.show_meters = arrival.hatch>.7
 	visor.order = orders.title()
 	visor.guidance = arrival.guidance()
@@ -769,7 +769,7 @@ func _feedback(dt: float) -> void:
 	visor.subsystem = ""
 	if frames>0 and not pilot.driving:
 		visor.subsystem = "%d  BUILD FRAME" % frames+("" if frames==1 else "S")
-	if not arrival.visited and arrival.hatch>=2.82:
+	if not arrival.visited and not pilot.driving and arrival.hatch>=2.82:
 		visor.hint = "Left stick to walk" if inputs.pad else "W A S D   /   Move"
 	visor.refresh(dt)
 
@@ -792,7 +792,7 @@ func snapshot() -> Dictionary:
 		"imprints":tracks.maps.snapshot(),
 		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),"material":scanner.resource_id,"channels":scanner.channels.duplicate(),
 		"watch":crew.snapshot(),"channel":channel.snapshot(),"pantry":provisions.snapshot(),
-		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
+		"actor":{"p":actor.position,"v":actor.velocity,"rail_step":actor.rail_step,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
 	}
 
@@ -826,7 +826,9 @@ func restore(data: Dictionary) -> void:
 		camp.update(0.,actor.eye_transform().origin,actor.position)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	# Seating resets suit motion, including when loading a dismounted pilot.
-	if not pilot.driving: actor.velocity = body.v
+	if not pilot.driving:
+		actor.velocity = body.v
+		actor.resume_step(body.get("rail_step"))
 	_view(0.)
 	valley.update_view(camera.position,actor.position)
 	valley.lighting.rim.observe(self)

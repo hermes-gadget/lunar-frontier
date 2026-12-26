@@ -59,6 +59,7 @@ func _run() -> void:
 	yard.toggle(relay)
 	check(orders.deliver(home,feet,docked)==0,"Cannot spend landing kit as production")
 	yard.printed.frame=3
+	check(orders.field_status()=="Frames pressed    3/12","Report frames produced on the powered bench")
 	yard.truck.frame=3
 	check(orders.deliver(home,far,docked)==0,"A remote observer cannot submit cargo")
 	check(orders.deliver(home,feet,far)==min(3,18-4-2-1-2-1-2-1),"Only hand-carried prints count")
@@ -70,6 +71,7 @@ func _run() -> void:
 	restored.restore(ticket)
 	check(restored.delivered=={"frame":3},"Partial receipt restored")
 	yard.printed.frame=12
+	check(restored.field_status()=="Hearth frames    3/12","Switch to the actual receipt after production")
 	yard.frames=6
 	check(restored.deliver(home,feet,docked)==9,"Combine nearby stock with an on-foot delivery")
 	check(yard.frames==0 and not yard.truck.has("frame"),"Consume exactly the accepted amount")
@@ -77,10 +79,12 @@ func _run() -> void:
 	yard.toggle(relay)
 	yard.tick(1.)
 	check(not restored.commission(),"Do not unlock during an outage")
+	check(restored.field_status()=="Connect a survey relay","Explain a fully delivered order that is on hold")
 	yard.toggle(relay)
 	yard.tick(1.)
 	check(restored.commission(),"Commission on restoration")
 	check(yard.phase==2 and restored.history.size()==1,"Single completed order")
+	check(restored.field_status()=="Drive to an ice deposit","Show the outstanding trip")
 	check(restored.history[0].goods=={"frame":12},"Receipt is immutable across phases")
 	check(restored.deliver(home,feet,docked)==0,"New phase requests new products")
 	restored.monitor(1.,terrain.site("Cold Cut"),false,true)
@@ -101,6 +105,7 @@ func _run() -> void:
 		var saved:=alt.snapshot()
 		alt.restore(saved)
 		check(alt.requirements()[0][1],"Keep the drive after a restore")
+		check(alt.field_status()=="Hearth cargo    0/14","Alternate discoveries also clear the visor trip")
 	restored.monitor(1.,terrain.site("Cold Cut"),true,true)
 	check(restored.visited.has("Cold Cut"),"Credit the first manual drive")
 	var bin:Dictionary=yard.units[depot].stock

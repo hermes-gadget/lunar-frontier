@@ -27,7 +27,9 @@ var captions := true
 var caption_scale := 1.
 var guidance_enabled := false
 var order_enabled:=true
-const OBJECTIVES:=["Power Hearth","Supply the crew quarters","Open a freight route","Sustain auxiliary power","Launch a lunar tanker"]
+var _contract_text:=""
+var _contract_phase:=0
+var _contract_refresh:=0.
 var pulses := true
 var color_ok := OKAY
 var color_warn := COPPER
@@ -59,6 +61,11 @@ func notify(title: String, note := "", duration := 4.8,topic:=&"") -> void:
 
 
 func refresh(dt: float) -> void:
+	_contract_refresh-=dt
+	if order_enabled and field and not field.creative and (_contract_refresh<=0. or _contract_phase!=field.yard.phase):
+		_contract_phase=field.yard.phase
+		_contract_refresh=.25
+		_contract_text=field.orders.field_status()
 	pulse = maxf(0.,pulse-dt)
 	exposure += dt
 	for m in messages:
@@ -171,13 +178,7 @@ func _draw_contract() -> void:
 		footer=controls.hint("survey")+"  Pulse      Hold "+controls.hint("survey")+"  Materials"
 		if sensor.echo>0. and sensor.compare:footer+="      "+controls.hint("map")+"  Compare"
 	elif show_task:
-		var total:=0
-		var delivered:=0
-		for key:String in field.orders.stage().goods:
-			var need:int=field.orders.stage().goods[key]
-			total+=need
-			delivered+=need-field.orders.pending(key)
-		second="%s    %d/%d"%[OBJECTIVES[clampi(field.yard.phase-1,0,4)],delivered,total]
+		second=_contract_text
 	var w:=minf(span.x*.34,516.)
 	var h:=80. if second.is_empty() else 118.
 	var card:=Rect2(a-Vector2(18,25),Vector2(w+16.,h))
@@ -300,8 +301,9 @@ func _draw_markers() -> void:
 	var scanner=field.scanner
 	if scanner.age>0. and scanner.age<1.18 and pulses and not field.camp.cabin and scanner.hits.size()>0:
 		_pulse_ring(scanner.age,scanner.tone())
-	if field.chart.guided:
-		_rover_guide()
+	var dock:float=field.chart.dock_distance()
+	if field.chart.guided or dock<=30.:
+		_rover_guide(dock)
 		return
 	if field.overlay.scan>0. and not field.relics.nearby.is_empty():
 		var signal_at:Vector3=field.relics.target()
@@ -355,7 +357,7 @@ static func course_prompt(chassis:Node3D,target:Vector3,speed:float) -> String:
 	return ""
 
 
-func _rover_guide() -> void:
+func _rover_guide(dock:float) -> void:
 	var trip=field.chart
 	var destination:String=trip.waypoint
 	var camera:Camera3D=field.camera
@@ -366,10 +368,11 @@ func _rover_guide() -> void:
 	draw_rect(Rect2(card.position,Vector2(3.,card.size.y)),OKAY)
 	var left:=Vector2(card.position.x+16.,p.y)
 	var right:=Vector2(card.end.x-16.,p.y)
-	var km:=distance_text(trip.remaining)
+	var close:=dock<=30.
+	var km:=("%.1f m"%(ceilf(dock*10.)*.1)) if close else distance_text(trip.remaining)
 	clipped(left,destination,21,w-49.-measure(km,20,SMALL),PAPER,strong)
 	copy(right,km,20,OKAY,SMALL,1.)
-	var target:Vector3=trip.toward
+	var target:Vector3=trip.toward if trip.guided else trip.point
 	var ahead:Vector3=camera.to_local(target)
 	var heading:=atan2(ahead.x,-ahead.z)
 	var chassis:Node3D=field.pilot.rover
@@ -377,7 +380,14 @@ func _rover_guide() -> void:
 	var upcoming:String="Follow the markers"
 	var bearing:=Vector2.UP.rotated(heading)
 	var tint:=Color(OKAY,.91)
-	if trip.offset>10.:
+	if close:
+		var radius:float=field.yard.DOCK_RADIUS
+		if dock<=radius:
+			upcoming="Hold in range"
+		else:
+			upcoming="Transfer at %d m"%int(radius)
+			tint=color_warn
+	elif trip.offset>10.:
 		upcoming="Rejoin track    /    "+distance_text(trip.offset)
 		tint=color_warn
 	elif not instruction.is_empty() and instruction!="Backing along route":
@@ -397,6 +407,7 @@ func _rover_guide() -> void:
 	elif trip.remaining<60.:upcoming="Approaching site"
 	chevron(left+Vector2(7,30),bearing,8.,OKAY,3.5)
 	clipped(left+Vector2(32,30),upcoming,19,w-68.,tint,SMALL)
+	if not trip.guided:return
 	# The centre tape keeps its bearing over a crest. Project at most four
 	# windscreen marks, stopping at the first patch of obscuring relief.
 	var track:PackedVector3Array=trip.guide.path

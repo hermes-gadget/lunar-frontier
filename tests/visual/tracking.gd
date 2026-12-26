@@ -51,6 +51,11 @@ func tracking_parts() -> void:
 	if "--resume" in OS.get_cmdline_user_args():await road_state()
 	else:await glass_delivery()
 	if not game or failed or game.orders.ready_to_travel() or game.yard.phase>4:return
+	await tick(18)
+	check(game.visor._contract_text==game.orders.field_status(),"Refresh the visor after loading the crew watch")
+	if game.orders.backup>=60. and game.yard.printed.get("silica",0)>0 and game.yard.printed.get("ilmenite",0)>0:
+		check(game.visor._contract_text.begins_with("Workshop cargo"),"The completed power trial has yielded to the manifest")
+	capture("field_receipt")
 	if game.yard.jobs.has(shop):await finish_optics()
 	if not failed:await load_optics()
 

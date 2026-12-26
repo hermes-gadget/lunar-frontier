@@ -4,6 +4,8 @@ Board on the driver's left. If you see the [service panel](../captures/expeditio
 
 The rover uses a Jolt rigid body. Each wheel samples five points on its tread against layer 1. The contact at the highest effective elevation supplies a terrain normal and a lever arm about the loaded centre of mass. Precharged struts extend into hollows and build pressure against progressive bump stops. Motor torque, brake demand and lateral correction share each wheel's grip. Angular momentum, gravity and collisions move the chassis during jumps.
 
+If a boulder catches the chassis, hold the drive control briefly. A warning identifies a rock ahead or behind and shows the key or trigger that will back you away. When the splitter is available you can also park, exit and choose **Dismantle** in Build. Aim at the boulder and hold the indicated control to split it.
+
 ## Integration
 
 Preload `res://scripts/vehicles/kestrel.gd`, construct one body, call `make(quality)` and add it to the world. The body is on layer 4. The world and solid obstacles use layer 1. The resting origin is ground beneath the middle axle, forward is local −Z and ride height comes from the six struts. The physical terrain patch should follow the occupied vehicle.

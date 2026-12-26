@@ -44,6 +44,8 @@ var _cam_heading := 0.
 var _look_hold := .0
 var _fov_scale := 1.
 var _power_pulse := false
+var _blocked_for := 0.
+var _last_block := Vector3.INF
 
 func setup(parent: Node3D, operator: Suit, audio_mix: Mix, region: Region, quality: int) -> void:
 	actor = operator
@@ -62,6 +64,8 @@ func record() -> Dictionary:
 
 
 func restore(data: Dictionary) -> void:
+	_blocked_for = 0.
+	_last_block = Vector3.INF
 	rover.recover(data.frame)
 	rover.set_load(data.load)
 	rover.low_range=data.get("low_range",false)
@@ -219,17 +223,40 @@ static func region_limit() -> float:
 	return Region.SAFE_LIMIT - 60.
 
 
-func tick(dt: float, inputs: Controls, can_drive: bool) -> void:
+func _check_rock(dt: float, inputs: Controls, can_split: bool) -> void:
+	# Once per stop, including brief releases or changes of input device.
+	if _last_block.is_finite() and rover.position.distance_squared_to(_last_block)>25.:
+		_last_block=Vector3.INF
+	var direction:=rover.blocked_by_rock
+	if _last_block.is_finite() or needs_jacks or brake>0. or throttle*direction<.4:
+		_blocked_for=0.
+		return
+	_blocked_for+=dt
+	if _blocked_for<.9:return
+	_last_block=rover.position
+	var move_key:="LT" if direction>0. else "RT"
+	if not inputs.pad:move_key=inputs.key_name("south" if direction>0. else "north")
+	var note:=("Boulder ahead. Reverse (%s)." if direction>0. else "Boulder behind. Pull forward (%s).")%move_key
+	if can_split:
+		note+=" Or stop, exit (%s) and choose Dismantle in Build (%s). Hold to split."%[inputs.hint("use"),inputs.hint("build")]
+	alert.emit(note)
+
+
+func tick(dt: float, inputs: Controls, can_drive: bool, can_split:=false) -> void:
 	if door>0.:
 		door_timer -= dt
 		door = move_toward(door,0.,dt*1.85) if door_timer<0. else 1.
 		rover.set_hatch(smoothstep(.0,1.,door))
 	if not driving:
+		_blocked_for=0.
 		rover.drive(0.,0.,1.,true)
 		return
 	looking_back = can_drive and chase and inputs.held("back")
-	if can_drive: _control(inputs,dt)
+	if can_drive:
+		_control(inputs,dt)
+		_check_rock(dt,inputs,can_split)
 	else:
+		_blocked_for=0.
 		throttle = 0.
 		steering = 0.
 		rover.drive(0.,0.,1.,false)

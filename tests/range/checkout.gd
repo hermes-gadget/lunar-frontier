@@ -26,6 +26,7 @@ func operate() -> void:
 	var offered:Dictionary=order.stage().goods
 	for k:String in offered:order.delivered[k]=offered[k]
 	order.delivered.hydrogen_liquid-=1
+	check(order.field_status()=="Tanker cargo    53/54","Show a partial signed cargo manifest")
 	check(not order.set_conditioning(true),"Only a full receipt can request a cooldown")
 	order.delivered.hydrogen_liquid+=1
 	check(order.signed() and "Start tank" in order.block_reason(),"Hold is explicit before power")
@@ -70,6 +71,7 @@ func operate() -> void:
 	stores.advance(.25)
 	order.steady=180.
 	check(order.block_reason()=="" and order.qualified(),"All conditions met  "+order.block_reason())
+	check(order.field_status()=="Launch window open","Promote fully cleared, loaded vehicle")
 	check(order.guidance(yard.units[room].position).title=="Go for departure","Cleared inside G01")
 	var receipt=order.delivered.duplicate()
 	check(not order.complete_flight(),"Cannot sign before ignition")

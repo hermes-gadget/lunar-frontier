@@ -78,7 +78,7 @@ func populate() -> void:
 		return
 	var d: float=game.actor.position.distance_to(Catalog.panel(unit))
 	remote=d>10. and game.camp.cabin!=unit_id
-	kicker="%s   /   %02d     ·     %s"%[info.code,unit_id,("REMOTE   " if remote else "")+distance_text(d)]
+	kicker="%s   /   %02d     ·     %s"%[info.code,unit_id,("REMOTE PANEL   " if remote else "PANEL   ")+distance_text(d)]
 	if clock>_until: confirm=""
 	if intake_open:
 		_intake()
@@ -332,6 +332,9 @@ func _cargo() -> void:
 		if partial:
 			value=("%d of %d fit"%[can,n]) if can else ("%.0f kg short"%(kg-space))
 			note+=" Leave excess stock here or make room first."
+		if not cache and unit.kind=="digger" and orders.next_order_loads(item)>0:
+			note="%.0f kg per load. %.0f kg free. The next order estimate assumes empty stores and standard recipes."%[kg,space]
+			if yard.phase==4:note+=" Includes both site kits."
 		entry("take:"+item,"Take   ·   "+Catalog.noun(item),value,WARN if partial else OKAY,note)
 	if rows.is_empty():
 		empty="No stock to transfer. This station will list eligible items from your pack or the parked rover."
@@ -739,6 +742,11 @@ func activate(key: String) -> void:
 	effect()
 
 
+func transfer_distance() -> float:
+	var here:Vector3=game.pilot.rover.position if truck else game.actor.position
+	return here.distance_to(unit.position)
+
+
 func describe(r: Rect2) -> void:
 	var p:=r.position
 	var w:=r.size.x
@@ -751,12 +759,15 @@ func describe(r: Rect2) -> void:
 		var stores: Dictionary=yard.truck if truck else yard.pack
 		var kg:=Line.mass(stores)
 		var limit:=Yard.TRUCK_LIMIT if truck else Yard.PACK_LIMIT
-		var here: Vector3=game.pilot.rover.position if truck else game.actor.position
-		var ready: bool=here.distance_to(unit.position)<=(Yard.DOCK_RADIUS if truck else Yard.PACK_RADIUS)
+		var reach:float=Yard.DOCK_RADIUS if truck else Yard.PACK_RADIUS
+		var gap:=transfer_distance()
+		var ready:=gap<=reach
+		var state:="Ready" if ready else "Move closer"
+		var range_text:="%s   %.1f / %d m"%[state,ceilf(gap*10.)*.1,int(reach)]
 		header(p,w,code,"Kestrel hold" if truck else "Field pack")
 		strip(p+Vector2(0,147),w,"Payload","%.0f  /  %.0f kg"%[kg,limit])
 		bar(p+Vector2(0,177),w,kg/limit)
-		strip(p+Vector2(0,216),w,"Transfer range","Ready" if ready else "Move closer",OKAY if ready else WARN)
+		strip(p+Vector2(0,216),w,"Transfer range",range_text,OKAY if ready else WARN,20)
 		if not truck: strip(p+Vector2(0,257),w,"Portable build frames",str(yard.frames))
 		var top:=310.
 		if not cache and unit.kind in ["depot","dispatch"]:
@@ -765,6 +776,12 @@ func describe(r: Rect2) -> void:
 			var label:="Depot space" if booked==0 else "After %d reserved"%booked
 			strip(p+Vector2(0,257 if truck else 298),w,label,"%d / %d free"%[space,Line.capacity(unit)],OKAY if space else WARN)
 			if not truck:top+=41.
+		if not cache and unit.kind=="digger":
+			var forecast:int=orders.next_order_loads(unit.mineral)
+			if forecast>0:
+				var estimate:="%d   %s"%[forecast,Catalog.noun(unit.mineral)]
+				strip(p+Vector2(0,257 if truck else 298),w,"Order %02d estimate"%(yard.phase+1),estimate,COPPER,21)
+				if not truck:top+=41.
 		if stores.is_empty(): copy(p+Vector2(0,top+11),"No cargo carried",22,SUB)
 		else:
 			var i:=0
