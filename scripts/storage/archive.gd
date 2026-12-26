@@ -11,6 +11,7 @@ const HEADER := 48
 const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Book := preload("res://scripts/sim/process_book.gd")
+const Imprints:=preload("res://scripts/world/pressure_record.gd")
 const PolarLog:=preload("res://scripts/sim/polar_archive.gd")
 const Commissions:=preload("res://scripts/sim/commissions.gd")
 const Condition:=preload("res://scripts/sim/condition.gd")
@@ -198,6 +199,7 @@ static func _valid(state: Dictionary) -> bool:
 		if assignments<0:return false
 	if state.has("orders") and (not state.has("yard") or not _orders(state.orders,state.yard.phase,state.sandbox)): return false
 	if state.has("map") and not _map(state.map):return false
+	if state.has("imprints") and not Imprints.valid(state.imprints):return false
 	if state.has("channel") and not Channel.valid(state.channel):return false
 	if state.has("pantry") and not Pantry.valid(state.pantry):return false
 	if state.has("watch"):

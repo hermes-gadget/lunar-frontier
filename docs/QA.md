@@ -424,3 +424,15 @@ The [route tests](../tests/guides/README.md) cover guide spacing, vehicle cleara
 Resumed both the staffed workshop and the parked expedition at home. The 921.7 m Cold Cut service placed fifteen pairs on each restore. Used the running game's survey camera to inspect a [shoulder](../captures/expedition/waymarks/low-002_shoulder.jpg), [paired lane](../captures/expedition/waymarks/low-001_outbound.jpg) and [backward approach](../captures/expedition/waymarks/high-005_reverse.jpg). The H8 retains its actual orientation on the return. Lamps cover the ground behind the load.
 
 At the two stops the service rig measured wheel and jack errors below 0.004 mm and a maximum 0.062 mm between the gripper and load. Those are attachment tolerances at a stop, not guarantees for a road under acceleration.
+
+
+## Recent tracks and ejecta
+
+Ran the [pressure, flight and route fixtures](../tests/soil/README.md). The rig passed 6,209 checks, including 1,040 impacts across the eight named sites. The 32 m Cold Cut route stamped 496 segments in each direction. Low measured 122.53 and 145.51 mm mean rib spacing against the 122.72 and 145.35 mm reference values. Moving the inner pressure field shifted its per-sample red values by less than 0.00002 on average in both Low and Ultra tests. A stationary view requested no extra pass. The development pressure captures use one terrain fixture with the pressure setting varied independently.
+
+A [fresh material-limited sandbox](../tests/visual/footprints.gd) used the ramp, walked, boarded, switched to chase view, drove into a rocky turn, braked and walked back. Inspect the [Low suit](../captures/expedition/soil/low-001_boots.jpg), [Low chase](../captures/expedition/soil/low-007_treads.jpg), [High chase](../captures/expedition/soil/high-007_treads.jpg) and [High turn](../captures/expedition/soil/high-009_imprint.jpg). The Low run produced 27 boot contacts, 264 wheel segments and 408 grains. High produced 27, 405 and 2,725 respectively.
+
+The extended Low replay passed 21 input and state checks. After moving away the quick load restored the exact 291-contact record without restoring airborne dust. Compare the [saved view](../captures/expedition/soil/low-010_route.jpg) with [the return](../captures/expedition/soil/low-011_restored.jpg). Tested older records, malformed lengths, finite values, tier changes, Off, overrun and save generations. The continuing campaign survey tracked the loaded H8 on a [shaded return](../captures/expedition/soil/low-002_side.jpg) with the original clock. The survey camera moves independently of the player.
+
+
+On a separate Low replay we waited with the running service until the road had six uninterrupted seconds of direct sunlight. Across the following 7.3 seconds the truck left 714 pressure segments. The [sunlit stretch](../captures/expedition/soil/sunlit-low-002_side.jpg) makes the individual ribs easier to inspect.

@@ -283,3 +283,8 @@ To change a control, select its keyboard or pad column and press the replacement
 
 
 If starting on OpenGL, the menu shows the antialiasing it can use. Choose **Off** or **MSAA**. Advanced screen-space features require Forward+. The renderer name appears in the top corner of Settings.
+
+
+### Prints on the ground
+
+**Track and particle density** under Graphics controls how many recent boot and wheel impressions the soil shows and the number of loose grains. Your recent trail saves with the settlement. Changing to a lower tier keeps the newest marks. Off hides the trail and stops recording until you switch it back on. The route survey in Kestrel keeps working at every setting.

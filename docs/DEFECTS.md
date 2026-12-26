@@ -221,3 +221,7 @@
 
 
 * On uneven aprons the first Harbor could lift 23–38 mm above the load. The handler now measures Tern’s fitted tray, follows its pitch and levels the spreader on ascent. The eight independent wheel struts have mechanical limits. An individual tyre can lose contact or sit slightly in the soil over a sharp break on an open road. The precision checks cover loading stops.
+
+
+* Solving grain flight against an initial tangent plane with three refinements missed three changes in grade in 1,040 launches. The largest error was 166.4 mm near Kiln Quarry. Solving each crossed cell in order reduced the worst measured landing error to 0.024 mm. This is the CPU flight result, independent of rasterisation and the coarser terrain shown at distance.
+* Tracks use a finite amount of recent contact history. Close impressions show material changes and relief under the existing light. They do not deform the collision surface. Soil ejection is sparse on Low. The visual history is distinct from the route survey needed for an autonomous service.

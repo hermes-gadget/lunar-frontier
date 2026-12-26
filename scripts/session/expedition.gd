@@ -3,6 +3,7 @@ extends Node3D
 ## One live field session. Controls and mixing belong to the application.
 ## The terrain, suit, vehicles, work sites and all simulation clocks belong here.
 const Region := preload("res://scripts/world/region.gd")
+const SurfaceTraces := preload("res://scripts/world/surface_traces.gd")
 const Valley := preload("res://scripts/world/valley.gd")
 const Lander := preload("res://scripts/structures/lander.gd")
 const EVA := preload("res://scripts/actors/eva.gd")
@@ -85,6 +86,7 @@ var audio: Mix
 const Departure:=preload("res://scripts/session/departure.gd")
 var flight:Departure
 var particles:=3
+var tracks:=SurfaceTraces.new()
 var quality := 2
 var frames: int:
 	get: return yard.frames
@@ -181,6 +183,8 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	lamp.spot_angle_attenuation = 1.23
 	lamp.shadow_enabled = level>1
 	valley.update_view(camera.position,actor.position)
+	add_child(tracks)
+	tracks.setup(valley.terrain.material,field,particles)
 	pilot.setup(self,actor,audio,field,level)
 	services.setup(self)
 	pilot.unlocked = creative
@@ -386,8 +390,9 @@ func _seated(inside: bool) -> void:
 	camera.reset_physics_interpolation()
 
 
-func _step(_foot: Vector3, _normal: Vector3, _left: bool, metal: bool, force: float) -> void:
+func _step(foot: Vector3, normal: Vector3, left: bool, metal: bool, force: float) -> void:
 	audio.pace(metal,force)
+	tracks.foot(foot,normal,left,metal,force,actor.yaw)
 
 
 func _jumped() -> void:
@@ -453,6 +458,7 @@ func _physics_process(dt: float) -> void:
 		services.tick(dt)
 		_advance_colony(dt)
 		flight.tick(dt)
+		tracks.update(dt,camera.global_transform,pilot.rover,camp.trucks)
 		valley.terrain.follow(camera.position,actor.position)
 		valley.geology.refresh(flight.rocks_at() if flight else actor.position)
 		if valley.lighting.contacts.enabled:
@@ -502,6 +508,7 @@ func _physics_process(dt: float) -> void:
 		var response:=26. if lamp.light_energy>strength else 5.
 		lamp.light_energy=lerpf(lamp.light_energy,strength,1.-exp(-dt*response))
 	valley.update_view(camera.position,actor.position)
+	tracks.update(passed,camera.global_transform,pilot.rover,camp.trucks)
 	if valley.lighting.contacts.enabled:
 		var intensity:=0. if camp.cabin or _onboard and arrival.hatch<2. else .53
 		valley.lighting.contacts.update_camera(camera,valley.lighting.direction,intensity)
@@ -716,6 +723,7 @@ func snapshot() -> Dictionary:
 	if flight:return flight.before.duplicate(true)
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
+		"imprints":tracks.maps.snapshot(),
 		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),
 		"watch":crew.snapshot(),"channel":channel.snapshot(),"pantry":provisions.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
@@ -729,6 +737,7 @@ func restore(data: Dictionary) -> void:
 	unlimited = data.unlimited
 	frames = data.frames
 	arrival.restore(data.arrival)
+	if data.has("imprints"):tracks.maps.restore(data.imprints)
 	var body: Dictionary = data.actor
 	actor.warp(body.p,body.yaw,body.pitch)
 	oxygen = body.o2

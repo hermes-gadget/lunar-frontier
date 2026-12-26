@@ -2,6 +2,11 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D relief : filter_linear, repeat_disable;
+uniform bool traffic = false;
+uniform sampler2D sole_map : filter_linear, repeat_disable;
+uniform sampler2D lane_map : filter_linear, repeat_disable;
+uniform vec4 sole_rect;
+uniform vec4 lane_rect;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D deposit : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 sun_vector = vec3(0.85, 0.1, 0.51);
@@ -70,6 +75,30 @@ void vertex() {
 	horizon = shadow;
 }
 
+float compressed(vec2 uv) {
+	vec2 d = textureLod(sole_map,uv,0.).rg;
+	// Compressed treads and a shallower displaced ridge, in metres.
+	return dot(d,vec2(-.009,.0035));
+}
+
+vec3 impression(vec2 xz,inout vec3 n,float dist) {
+	vec2 wide = (xz-lane_rect.xy)*lane_rect.z;
+	float outer = 1.-smoothstep(.365,.488,max(abs(wide.x),abs(wide.y)));
+	if (outer <= 0.) return vec3(0.);
+	vec3 trail = textureLod(lane_map,wide+.5,0.).rgb*outer;
+	vec2 local = (xz-sole_rect.xy)*sole_rect.z;
+	float detail = 1.-smoothstep(.35,.49,max(abs(local.x),abs(local.y)));
+	if (detail <= 0.) return trail;
+	vec2 uv = local+.5;
+	vec3 mark = textureLod(sole_map,uv,0.).rgb;
+	if (mark.b+mark.g+mark.r > .002) {
+		vec2 dx = vec2(sole_rect.w,0.);
+		vec2 slope = vec2(compressed(uv-dx)-compressed(uv+dx),compressed(uv-dx.yx)-compressed(uv+dx.yx));
+		n.xz += clamp(slope*(.5*sole_rect.z/sole_rect.w),vec2(-.41),vec2(.41))*detail*(1.-smoothstep(6.,24.,dist));
+	}
+	return mix(trail,mark,detail);
+}
+
 void fragment() {
 	vec2 xz = ground_pos.xz;
 	vec3 marbling = texture(deposit, xz / 372.0).rgb;
@@ -97,7 +126,9 @@ void fragment() {
 		packing = UV2.x;
 		micro_n *= clamp(packing + .15, .52, 1.0);
 	}
-	n.xz += micro_n * micro;
+	vec3 track = vec3(0.);
+	if (traffic && UV2.y < 1.5) track = impression(xz,n,range_m);
+	n.xz += micro_n * micro*(1.-.48*track.b);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float dust = (mix(fines.b,silt.b,streak) - .505) * .86 + (pumice.b - .51) * .62;
 	float minerals = dot(marbling - 0.5, vec3(.46,.21,-.07)) + (clay.r - 0.5) * .21;
@@ -125,8 +156,11 @@ void fragment() {
 	float crystal = clamp(salt+glass*.55*broken+iron*flank*.57,0.,1.);
 	float flash = smoothstep(.68,.82,fines.b)*crystal;
 	soil += vec3(.24,.38,.46)*flash;
+	// Footprints change local albedo, not emissive brightness. At night a
+	// headlamp illuminates the same disturbed grains as the moving Sun.
+	soil *= 1.0-.38*track.r-.09*track.b+.36*track.g;
 	ALBEDO = soil * mix(1.0, .17, horizon) * packing;
-	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21 - crystal*.29 - flash*.31, .24, 1.0);
+	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21 - crystal*.29 - flash*.31 - track.b*.08, .24, 1.0);
 	SPECULAR = .14+.29*crystal;
 	METALLIC = iron*flank*.19;
 }
