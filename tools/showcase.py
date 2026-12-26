@@ -17,7 +17,7 @@ CUT = [
     ("crossing", 325, 122), ("crossing", 950, 130),
     ("ice", 185, 126), ("tern", 535, 150), ("rail", 175, 158),
     ("glass", 2170, 112), ("wires", 60, 86), ("reactor", 30, 114),
-    ("yard", 140, 118), ("habitat", 185, 175),
+    ("yard", 140, 118), ("habitat", 185, 66), ("watch", 267, 109),
     ("ignition", 47, 102), ("ignition", 480, 113), ("ignition", 593, 126),
     ("ignition", 771, 141), ("ignition", 1106, 89), ("ignition", 1595, 173),
     ("ignition", 2135, 93), ("ignition", 2460, 120), ("ignition", 2895, 120),
@@ -148,6 +148,12 @@ def soundtrack(destination: Path) -> None:
     add("loops/plant", cue("ice"), .16, cue("habitat") - cue("ice"), .5)
     add("loops/motor", cue("tern"), .15, cue("rail") - cue("tern"), .5)
     add("loops/cabin", cue("habitat"), .18, cue("ignition", 480) - cue("habitat"), .5)
+    # Noor walks a 32-frame cycle. Align the metal deck transients,
+    # including the lead-in before the first impact on each recording.
+    for i, level in enumerate((.045, .052, .061, .072, .074, .064)):
+        step = i % 3
+        strike = cue("watch", 279 + 16 * i)
+        add(f"effects/deck_{step + 1}", strike - (.108, .106, .122)[step], level)
     add("flight/hoist", cue("ignition"), .22, 3.35, .1)
     add("flight/clamp", cue("ignition", 638), .23)
     add("flight/engine", cue("ignition", 654), .31, 6.65, .19)
@@ -157,6 +163,24 @@ def soundtrack(destination: Path) -> None:
         add("radio/" + key, at, .65)
     add("music/crossing", 0., .52, blend=.17)
     mix *= .88 / max(.01, float(np.abs(mix).max()))
+    # Ride the original score through the quieter scanner and factory
+    # passages, leaving headroom for Kestrel, the radio and the burn.
+    rides = [
+        (0., 5.5), (cue("loadout"), 5.5), (cue("crossing"), 1.5),
+        (cue("ice") - 1., 1.5), (cue("ice") + .6, 5.),
+        (cue("rail"), 6.5), (cue("wires"), 9.), (cue("yard") + 1., 9.),
+        (cue("habitat"), 5.), (cue("ignition"), 5.),
+        (cue("ignition", 480), 3.), (n / RATE, 3.),
+    ]
+    for (lo, a), (hi, b) in zip(rides, rides[1:]):
+        block = mix[round(lo * RATE):round(hi * RATE)]
+        db = np.linspace(a, b, len(block), endpoint=False, dtype=np.float32)
+        block *= np.power(10., db[:, None] / 20.)
+    # A shared gain on the two channels keeps transient peaks centred.
+    peak = np.max(np.abs(mix), axis=1)
+    hot = peak > .56
+    gain = (.56 + .22 * np.tanh((peak[hot] - .56) / .22)) / peak[hot]
+    mix[hot] *= gain[:, None]
     mix.astype("<f4").tofile(destination)
 
 

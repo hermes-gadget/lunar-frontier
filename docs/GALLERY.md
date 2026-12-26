@@ -39,9 +39,13 @@ Tern follows a route you drove. A survey is useful even if you end up rerouting 
 
 ## The inhabited base
 
-![Inside a working settlement with crew at their stations](../captures/expedition/tracking/high-009_flight_lead.jpg)
+![Hearth and the pressurised rooms on Landing Bench](../captures/expedition/showcase/high-yard_00212.jpg)
 
 The route to Departure Terrace starts here. A crew needs food, air and power while the workshop prepares two separate loads for the tanker.
+
+![Noor crosses the field laboratory between Sam at the nursery and Inez at the drive console](../captures/expedition/showcase/high-watch_00342.jpg)
+
+Sam checks the nursery while Noor heads to the optics station. You can stop in the aisle and check in with each specialist.
 
 <details>
 <summary>View the final launch sequence</summary>

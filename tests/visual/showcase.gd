@@ -79,10 +79,17 @@ func open_shot() -> bool:
 		return game.arrival.visited
 	var key:String="factory" if take in SHOTS else take
 	if take=="loadout":key="crossing"
+	if take=="watch":key="habitat"
 	if not key in Scenario.CASES:return false
 	stage=Scenario.new()
 	var snapshot:=stage.state(key,false)
 	if snapshot.is_empty():return false
+	if take=="watch":
+		# Look back down the aisle as Noor takes the optics station.
+		# Keep the saved crew routines, clock and station assignments.
+		snapshot.actor.p=snapshot.yard.units[49].position+Vector3(.42,.907,3.08)
+		snapshot.actor.yaw=.04
+		snapshot.actor.pitch=-.12
 	if take in SHOTS:
 		var anchor:Vector3=snapshot.yard.units[SHOTS[take][0]].position
 		snapshot.actor.p=anchor+Vector3(-6.,1.3,4.)
@@ -138,6 +145,12 @@ func simulate(frame:int) -> void:
 	elif take=="loadout":
 		if frame==93:tap(KEY_ENTER)
 		if frame==175 and game.yard.truck.get("ice",0)!=10:fail("Missing cargo on deck")
+	elif take=="watch":
+		var pan:=smoothstep(492.,738.,float(frame))
+		game.actor.yaw=lerpf(.04,.38,pan)
+		game.actor.pitch=lerpf(-.12,-.17,pan)
+		if frame==first*2 and (game.camp.cabin!=49 or game.crew.team.size()!=3):
+			fail("Missing the staffed field laboratory")
 	elif stage:
 		stage.simulate(frame/60.-Scenario.WARM)
 	elif take=="hatch" and frame==38:tap(KEY_E)
