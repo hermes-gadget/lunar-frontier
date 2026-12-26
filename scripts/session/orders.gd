@@ -74,7 +74,7 @@ func _made(_id: int, outputs: Dictionary) -> void:
 	if outputs.has("frame") and not yard.sandbox and yard.phase==1:
 		var total: int=yard.printed.frame
 		if total==1: announced.emit("First frame pressed","Inspect the press to collect your new building stock.")
-		elif total==RESERVE: announced.emit("Rover apron ready","Deliver three frames to Hearth to release Kestrel.")
+		elif total==RESERVE: announced.emit("Rover apron ready","Deliver at Hearth. Frame 3 releases Kestrel and frame 12 completes First Light.")
 		elif total==12: announced.emit("Production target reached","Take the remaining order to Hearth.")
 
 
@@ -458,11 +458,11 @@ func _opening(feet: Vector3) -> Dictionary:
 			return _directive("Enable the reserve bank","Use the station switch on the bank connected to Hearth.",_location(b.id))
 		return _directive("Wire the reserve bank","Use Power lead to link the bank to the habitat grid.",_location(bank),"wire")
 	var relay:=yard.closest("mast",feet)
-	if not relay: return _directive("Raise a survey relay","Build a relay on the open side of the base. Use its elevated view to plan the next line.",_location(h,3.),"mast")
+	if not relay: return _directive("Raise a survey relay","Leave a clear view across the base. Once powered, choose Survey mast on the tool wheel.",_location(h,3.),"mast")
 	if not has_power("mast") and yard.units[relay].deploy<=0.:
 		return _directive("Power the survey relay","Connect a live circuit. Inspect an array to check sunlight and reserves.",_location(relay),"wire")
 	var depot:=yard.closest("depot",feet)
-	if not depot: return _directive("Lay out a depot","Connect a Harbor depot near the cabin. You can store any freight here.",_location(h,3.),"depot")
+	if not depot: return _directive("Lay out a depot","Build a Harbor near the cabin. Change view while placing it to use the relay.",_location(h,3.),"depot")
 	if yard.units[depot].deploy<=0. and not has_power("depot"):
 		return _directive("Connect the depot","Run a lead to the main grid. Check that the Harbor breaker is closed.",_location(depot),"wire")
 	if bus.arrays.size()<2 and yard.frames>=8:
@@ -493,10 +493,11 @@ func _opening(feet: Vector3) -> Dictionary:
 		return _directive("Complete First Light","The delivered frames are logged at Hearth.",_home(h))
 	var goal:=RESERVE if due<RESERVE else 12
 	if made<goal:
-		return _directive("Press frames   %d / %d"%[made,goal],"Two quarry loads make a frame. Inspect the press, monitor the grid or advance time at the field desk.",_location(press))
+		var action:="The first 3 delivered unlock Kestrel." if due<RESERVE else "You can now drive Kestrel."
+		return _directive("Press frames   %d / 12"%made,action+" Two quarry loads make a frame. Wait at the field desk.",_location(press))
 	if mini(made-due,yard.frames)>0:
-		var help:="Bring the order to the habitat and select Deliver cargo."
-		if due<RESERVE: help+=" Three frames release Kestrel."
+		var help:="Choose Deliver cargo. The first 3 frames release Kestrel. Deliver 12 in total for First Light."
+		if due>=RESERVE:help="Kestrel is ready. Choose Deliver cargo to finish the order of 12 frames."
 		return _directive("Deliver at Hearth",help,_home(h))
 	return _directive("Collect build frames","Inspect the press and take the finished frames into the field kit.",_location(press))
 

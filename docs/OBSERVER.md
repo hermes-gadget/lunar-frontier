@@ -16,7 +16,7 @@ Open a fresh session each time. It starts the Low preset, saves its own inputs a
 
 | Input | Effect |
 |---|---|
-| `enter`, `escape`, `f`, `3*down` | A tap or repeated taps, three ticks each |
+| `enter`, `escape`, `m`, `f`, `3*down` | A tap or repeated taps, three ticks each |
 | `+w 180 -w` | Press, advance three seconds, release |
 | `m:86,-30`, `at:460,315` | Relative motion or window point in pixels |
 | `lmb`, `rmb`, `wu`, `wd` | Pointer buttons, wheel up and wheel down |

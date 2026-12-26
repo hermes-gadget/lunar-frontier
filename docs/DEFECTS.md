@@ -225,3 +225,10 @@
 
 * Solving grain flight against an initial tangent plane with three refinements missed three changes in grade in 1,040 launches. The largest error was 166.4 mm near Kiln Quarry. Solving each crossed cell in order reduced the worst measured landing error to 0.024 mm. This is the CPU flight result, independent of rasterisation and the coarser terrain shown at distance.
 * Tracks use a finite amount of recent contact history. Close impressions show material changes and relief under the existing light. They do not deform the collision surface. Soil ejection is sparse on Low. The visual history is distinct from the route survey needed for an autonomous service.
+
+
+### First independent expedition
+
+* The opening prompt showed only the three-frame unlock while Hearth requested twelve. Both stages now appear together and the player can choose either wait target. One replay read the old Stop row between the physics update and the next menu draw. It now verifies the refreshed clock controls on that next frame.
+* Tab used to advance pages in the field desk. It now closes it, as does View. Page controls remain available on Q/E and the shoulders. The relay instructions distinguish changing view during construction from toggling the visor.
+* The Linux display harness parsed a bare M as a malformed mouse vector. Mouse motion now needs a colon and the M key reaches the game.

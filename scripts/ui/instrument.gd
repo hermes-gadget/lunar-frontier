@@ -171,7 +171,7 @@ func _draw() -> void:
 	var bottom:=Vector2(top.x,shell.end.y-55.)
 	line(bottom-Vector2(0,40),bottom+Vector2(w,-40))
 	var x:=bottom.x
-	x+=hint_key(Vector2(x,bottom.y),"LB / RB","Q / E","Tab")
+	x+=hint_key(Vector2(x,bottom.y),"LB / RB","Q / E","Page")
 	if want_input:
 		x+=hint_key(Vector2(x,bottom.y),"D-pad","W / S","Select")
 		x+=hint_key(Vector2(x,bottom.y),"A","Enter","Use")

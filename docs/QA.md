@@ -436,3 +436,12 @@ The extended Low replay passed 21 input and state checks. After moving away the 
 
 
 On a separate Low replay we waited with the running service until the road had six uninterrupted seconds of direct sunlight. Across the following 7.3 seconds the truck left 714 pressure segments. The [sunlit stretch](../captures/expedition/soil/sunlit-low-002_side.jpg) makes the individual ribs easier to inspect.
+
+
+## First Light without prior route knowledge
+
+An independent player started from a fresh campaign with keyboard and mouse through the Low display harness. No state reader, grant, warp or solution was provided. The player used the [overhead relay at 68 m](../captures/expedition/thresholds/player-00058-00.jpg) and built a 53.6 m sled span from a seam-edge miner. They pressed thirteen frames and delivered twelve at Hearth. [Beneath the Ice opened](../captures/expedition/thresholds/player-00071-00.jpg). This was the source game. It is separate from the repeating campaign driver and from packaged validation.
+
+Updated the prompts in response to that run. The [relay hint](../captures/expedition/thresholds/low-026_mast_hint.jpg) names the tool wheel, and the [depot hint](../captures/expedition/thresholds/low-027_build_hint.jpg) explains changing view while placing equipment. The [clock](../captures/expedition/thresholds/low-052_clock.jpg) offers both thresholds. The [visor](../captures/expedition/thresholds/low-056_homebound.jpg) and [Hearth](../captures/expedition/thresholds/low-057_first_delivery.jpg) agree on both. The field desk can be closed with its own shortcut on both devices.
+
+Reran a fresh campaign through the normal inputs with both clock stops and full receipt on Low. Passed 167 checks. Repeated mixed input, survey instruments, panel navigation, settings, construction and receipt tests. Separately sent relative motion and a bare M in one 960×540 display session, checking the hatch, regional map and identical hatch view after Escape.

@@ -17,7 +17,7 @@ Step out of Shearwater and walk clear of the ramp. Face the crane on your right 
 
 Automatic leads can connect sites within 24 m. Use a power lead to join the quarry and the landing station. Check both ends when an installation is dark. A three-way junction can also split or merge freight after First Light. A filtered path gets first claim on its product.
 
-Inspect the working press to collect its output. Deliver three frames at Hearth to get the keys to Kestrel. Deliver twelve in total to release the next set of tools. Materials already used in construction count toward the press run, but you still have to deliver the twelve frames. You can leave the press running.
+You can stop the shift clock after the first three frames or wait for all twelve together. Inspect the working press to collect its output. Deliver three frames at Hearth to get the keys to Kestrel. Deliver twelve in total to release the next set of tools. Materials already used in construction count toward the press run, but you still have to deliver the twelve frames. You can leave the press running.
 
 ## The first ice run
 
@@ -39,6 +39,8 @@ Open Cargo at the miner, choose **Use Kestrel** and take the frozen feed. The 1,
 
 ## Survey tools
 
+Stand within 36 m of a powered relay and choose **Survey mast** from the tool wheel. While placing an installation, V or D-pad down also opens the elevated view. On foot with no construction tool, that same input toggles the visor.
+
 Tap Q or LB to browse the wheel. Move either stick or the mouse to a sector, then confirm. For a quick selection, hold Q or LB as you point and release to equip the tool. The eight choices change when you sit down in Kestrel.
 
 The region map faces north. Compare terrain and current sunlight with the power and freight layers. Click the ground to leave a pin. On a controller move the crosshair with the right stick and confirm with A. Use the triggers or wheel to zoom. X or Home finds your position. Right stick click or End restores the overview. Y or Delete clears your marker. A marker and survey progress survive saving and loading.
@@ -59,10 +61,10 @@ The region map faces north. Compare terrain and current sunlight with the power 
 | Region map | M | D-pad up |
 | Build | B | Y |
 | Visor or driving view | V | D-pad down |
-| Field desk | Tab | View |
+| Open or close field desk | Tab | View |
 | Pause | Escape outside a tool or panel | Menu |
 | Select row | W/S, arrows, wheel or pointer | D-pad or stick |
-| Change page | Q/E or Tab | LB/RB |
+| Change page | Q/E | LB/RB |
 | Change quantity or filter | A/D or arrows | Left/right |
 | Confirm row | Click, Enter or Space | A |
 | Secondary action | X | X |

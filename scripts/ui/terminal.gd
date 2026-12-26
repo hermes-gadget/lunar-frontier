@@ -173,8 +173,11 @@ func _operations() -> void:
 			amount+=mini(local.get(item,0),orders.pending(item))
 			need+=orders.pending(item)
 		if need>0:
-			entry("deliver","Deliver cargo","Ready nearby   %d / %d"%[amount,need],COPPER if amount else SUB,
-				"Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk.")
+			var note:="Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk."
+			if yard.phase==1:
+				note="Send up to %d frames to Hearth now. Deliver 3 to release Kestrel and 12 in total to complete First Light."%amount if amount else \
+					"Bring newly pressed frames here. The first 3 release Kestrel. First Light needs 12 frames in total."
+			entry("deliver","Deliver cargo","Ready nearby   %d / %d"%[amount,need],COPPER if amount else SUB,note)
 		entry("order","View order",orders.stage().name,OKAY)
 	if game.provisions.crew_room(unit_id) and game.provisions.enrolled:
 		entry("crew","Life support",game.provisions.status(),OKAY if game.provisions.supplied else WARN,

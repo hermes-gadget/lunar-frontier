@@ -92,7 +92,7 @@ func dispatch(batch:String) -> void:
 			axis.axis=AXES[id]
 			axis.axis_value=clampf(float(token.get_slice(":",1)),-1.,1.)
 			send(axis)
-		elif id in ["m","at"]:
+		elif token.begins_with("m:") or token.begins_with("at:"):
 			var point:=token.get_slice(":",1).split(",")
 			if point.size()!=2:
 				messages.append("Use m:dx,dy or at:x,y")

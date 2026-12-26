@@ -133,7 +133,16 @@ func setup_colony() -> void:
 	array_a=await place(KEY_2,"solar",29.,-4.,"solar_ghost")
 	array_b=await place(KEY_2,"solar",29.,-14.)
 	battery=await place(KEY_3,"battery",9.5,-16.)
+	for i in 70:
+		if game.orders.reserve_online():break
+		await tick(4)
+	await tick(18)
+	check("tool wheel" in game.visor.guidance.note,"Explain the survey wheel before relay deployment")
+	capture("mast_hint")
 	mast=await place(KEY_4,"mast",9.,-11.)
+	await tick(16)
+	check("while placing" in game.visor.guidance.note,"Explain view while building")
+	capture("build_hint")
 	depot=await place(KEY_5,"depot",-3.,-20.)
 	await tick(263)
 	print("After camp ",game.yard.units.keys()," / ",game.frames," frames")

@@ -62,6 +62,20 @@ func shift(by:int) -> void:
 	refill()
 
 
+func intercept(event:InputEvent) -> bool:
+	# The default desk shortcut is also the general tab traversal key.
+	# Keep Q/E and the shoulders for pages. Protect remapped menu controls.
+	if event is InputEventKey and not event.shift_pressed and inputs.pressed(event,"log",true):
+		var code:Key=event.keycode if event.keycode!=KEY_NONE else event.physical_keycode
+		if code==KEY_TAB:
+			if not event.echo:back()
+			return true
+	if close_shortcut(event,"log"):
+		back()
+		return true
+	return false
+
+
 func back() -> void:
 	if transferring:
 		transferring=false
@@ -265,9 +279,12 @@ func _shift() -> void:
 		return
 	help="Waits stop for a new power outage, a low suit reserve or a completed order. Resume normal time at any point."
 	if not yard.sandbox and yard.phase==1 and yard.printed.get("frame",0)<12:
-		var goal:=3 if yard.printed.get("frame",0)<3 else 12
-		entry("until:"+str(goal),"Wait for build frames","%d / %d"%[yard.printed.get("frame",0),goal],OKAY,
-			"Interrupts at the target or after five minutes of colony time. The press needs quarry feed and a steady power supply.")
+		var made:int=yard.printed.get("frame",0)
+		if made<Orders.RESERVE:
+			entry("until:3","Wait for Kestrel frames","%d / 3"%made,OKAY,
+				"Collect the first 3 frames and deliver them at Hearth to unlock the rover. They count toward the 12 for First Light.")
+		entry("until:12","Wait for First Light frames","%d / 12"%made,OKAY,
+			"Wait until 12 frames have been pressed. You can deliver all 12 at once. Stops after five minutes or a power failure.")
 	var panel:int=game.shift.sunrise_site()
 	if panel:
 		var bus:=yard.grid.bus_for(panel)
