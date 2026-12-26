@@ -344,3 +344,8 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 * Used both sticks and shoulder buttons, remapped controls, keyboard and pointer for placements. Exercised fine rotation, extension on foot, height in relay mode, repeated builds, pause, cancellation, trigger thresholds, the wheel, atlas and tool handoff. All 60 construction checks passed. [Control and cabin captures](../captures/expedition/controls).
 * Swept 27,075 cabin poses against the opaque triangles of Kestrel's imported command deck and roof. Measured the unobstructed view toward a point 16 m ahead across stabilisation strengths through 90%. The largest observed angle was 17.40°. Settled all six wheels on a 44.5% polar grade and looked up, down and across it at 71° and 48° vertical fields of view. All 102 checks passed.
 * Reviewed the new overhead pressure legend from the downhill seat on Low and High after regenerating the full cockpit in Blender.
+
+
+## Making room for ilmenite
+
+* Repeated the arrival with the original 216 occupied slots. Switched off the last conveyor in Links. Tried unloading, confirmed that the weight remained 1,008 kg, then deposited at the original depot within the truck's reach. Carried 36 loads of quarry feed and 20 of ice to that depot in five lots. Retrieved all eight loads of ilmenite and deposited at the workshop. Ended with 48 spaces free. [Low replay](../captures/expedition/backstock) and headless pass both returned 65 successful checks.

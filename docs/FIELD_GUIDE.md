@@ -237,3 +237,8 @@ The colony remains yours. Open the field desk and select **Engineering commissio
 * **Twin Apertures** · Power useful loads or charge storage at two O11 receivers at least 1 km apart for 20 seconds together. Noor returns unused downlink time to the other receivers. The orbital power ceiling still applies.
 
 The projects count normal shipments and elapsed working time. They consume no extra goods. The desk shows what is missing during interruptions.
+
+
+### When the receiving depot is full
+
+Open **Links** and switch off the last incoming conveyor. Cargo already aboard is safe. Park Kestrel within 12 m of two depots to move reserve stock between them. Open **Cargo → Use Kestrel** at each end. An empty hold takes twelve quarry loads or ten ice loads. Leave enough space at the workshop for intermediate parts and returned shipments. Switch the conveyor on again when you need the feed.
