@@ -155,4 +155,14 @@ Auditioned the seventeen processed lines over suit, cabin, factory and vehicle a
 
 The board replay in `tests/visual/provision_board.gd` resumes the save after the first shift. On Low, 18 checks passed. The engineer looked at Inez and pressed X, changed pages with the shoulder button, selected a batch with the D-pad and tried to transfer water from an empty pack. The six water pallets stayed in the store. Tab and the room console reached the same panel. A quickload preserved fractional consumption.
 
-The headless provisions, three-person work and room tests passed 50, 17 and 669 checks respectively. Scenarios included an empty oxygen store, a dark nursery, a full pantry, a depot with an active order, recovery and a crop across a save. Repeating the watch in the commissioned test base gave 0.745 m minimum separation between crew origins.
+The headless provisions, three-person work and room tests passed 50, 17 and 669 checks respectively. Three further checks cover emergency rations before the first planting. Scenarios included an empty oxygen store, a dark nursery, a full pantry, a depot with an active order, recovery and a crop across a save. Repeating the watch in the commissioned test base gave 0.745 m minimum separation between crew origins.
+
+
+### Close shadows and visor
+
+Comparisons on the same landing slope showed a repeated dark grid across the horizon when full-range contact shadows were active. The new Forward+ pass reads resolved reverse-Z depth, follows the Sun for up to 32 cm at the receiver and fades from 6.2 to 16 m. The directional cascades and terrain horizon still handle long shadows. Screenshots with the pass enabled and disabled show the pad edge and individual rocks darkening at close range. The repetitive pattern is gone in the grazing view. The game keeps contact shadows optional.
+
+* High at 1440 × 810 passed 15 checks including two controller changes to Contact shadows. A second pass verified the scan pulse clears the animated dial and the placement message reports the cable state at the time of installation.
+* Ultra at 1920 × 1080 passed 14 checks with the full reader and placement sequence. Two extra diagnostic frames froze simulation and temporarily disabled TAA jitter to compare the landing foot. The survey and placement frames used the normal Ultra preset.
+* R01 reproduces with a lone moving sphere in a new scene on software Vulkan. It occurs with the TAA setting enabled at both native and reduced resolution. In the same test it did not appear with TAA off, individual SSAO, SSIL or SSR passes, bloom, MSAA 2× or 4× or FSR 2. It also appeared before introducing the close shadow pass. Keep the target-PC temporal stability check open.
+* Regression runs passed all 222 settings checks, 157 fresh first-order checks and 42 receipt and relay checks.

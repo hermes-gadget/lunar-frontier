@@ -551,10 +551,16 @@ func step(dt: float) -> void:
 	controls.rumble(.28,.32,.12)
 	var label: String=Book.spec(mode).name
 	var line: String=tag(id)
-	if ghost and nearest>0: line+="    /    Linked to "+tag(nearest)
-	if ghost and not nearest and not plan.parent: line+="    /    Connect a power lead"
+	if ghost:
+		var connected:=yard.adjacent(id,yard.leads)
+		if not connected.is_empty():
+			var edge:Dictionary=yard.leads[connected[0]]
+			line+="    /    Linked to "+tag(edge.b if edge.a==id else edge.a)
+		elif mode=="hearth" and auto_wire:
+			line+="    /    Place an array within 24 m."
+		else:line+="    /    Connect a power lead."
 	if not ghost: line+="    /    "+tag(selected)+" to "+tag(target)
-	game.report(label+" installed",line)
+	game.report(("Deploying "+label.to_lower()) if ghost else (label+" installed"),line)
 	placed.emit(id)
 	if controls.held("run") and not mode in ["hearth","crew_wing","workshop"]:
 		if not ghost: selected=target

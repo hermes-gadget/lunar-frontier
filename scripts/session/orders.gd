@@ -206,8 +206,12 @@ func has_power(kind: String) -> bool:
 	return false
 
 
-func continuous() -> bool:
-	if provisions and (not provisions.lab or not provisions.operational or not provisions.supplied):return false
+func continuous(before_nursery:=false) -> bool:
+	if provisions:
+		if not provisions.lab or not provisions.operational:return false
+		# Landing rations cannot lock out the very order that starts
+		# food production. Air and water can already be replenished.
+		if not provisions.supplied and not (before_nursery and provisions.stock.water>0 and provisions.stock.oxygen>0):return false
 	for kind in ["hearth","crew_wing","workshop","mast"]:
 		if not has_power(kind): return false
 	return true
@@ -225,7 +229,7 @@ func requirements() -> Array:
 				["Power crew quarters",has_power("crew_wing")],["Run the purifier",yard.printed.get("water",0)>0]]
 		3:
 			checks=[["Survey a supply route",registered>0],["Deliver cargo by Tern",consignments>0],
-				["Staff a working field lab",continuous()]]
+				["Staff a working field lab",continuous(true)]]
 		4:
 			checks=[["Extract silica at Glass Flats",yard.printed.get("silica",0)>0],
 				["Mine ilmenite at Far Spur",yard.printed.get("ilmenite",0)>0],

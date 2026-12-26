@@ -46,6 +46,19 @@ func _run() -> void:
 	check(stores.stock.water==6 and stores.stock.oxygen==3 and stores.stock.meals==8,"First cargo credited")
 	check(not stores.operational,"Wait for occupied quarters")
 	wait_for(3)
+	var early:=Orders.new()
+	early.setup(yard)
+	early.provisions=stores
+	stores.attach(cabin,lab,1,1)
+	stores.stock.meals=0
+	stores.advance(.25)
+	check(early.continuous(true),"Running out before first planting still admits the grow bed")
+	check(not early.continuous(),"Emergency stores cannot qualify the flight watch")
+	stores.stock.water=0
+	stores.advance(.25)
+	check(not early.continuous(true),"Water remains necessary before first planting")
+	stores.stock.water=6
+	stores.stock.meals=8
 	var baseline:float=yard.units[lab].draw
 	var quarters_load:float=yard.units[cabin].draw
 	stores.attach(cabin,lab,2,2)

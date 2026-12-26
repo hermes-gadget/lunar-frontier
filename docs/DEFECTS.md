@@ -11,7 +11,7 @@
 | A03 | Fine drawer markings break up on small viewports | Keep task-critical instructions separate and legible |
 | T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |
 | A04 | Grazing ground shadows still show stripes in small Low views | Compare caster and receiver tuning at all four presets |
-| R01 | A binding format diagnostic appears in verbose software Vulkan output at High | Isolate rendering passes and inspect on hardware |
+| R01 | The verbose Vulkan binding format diagnostic reproduces with TAA and an unmodified sphere in isolation | Check native TAA stability on hardware and retest with future engine patches |
 | P06 | The three-person provisions test runs with a commissioned base | Repeat after earning the full team in the campaign |
 
 ### Resolved during the opening replay
@@ -72,6 +72,14 @@
 * Fixed a step sideways as the incoming passenger passed the engineer. Passing now eases across and back before the collar. Off-duty crew turn into the room to greet visitors.
 * Moved distant waypoints onto the compass inside the habitat. Kept the room action available at the foot of the screen when the player looks at a crew member.
 * **P03** closed after an ordinary campaign delivered 596 kg in the second order. The first engineer boarded and her initial stores persisted through a restart.
+* Corrected the order-three handoff when the eight landing meals had run out. A powered lab with water and oxygen can take the grow bed under emergency rations. Normal provisions are still mandatory for the launch watch.
 * Adjusted the interaction point for seated crew after a chair back intercepted the selection ray. Tested both the crew interaction and the adjacent room controls.
 * An isolated backup generator could qualify a crewed station for the Long Shadow order. The test now requires a supply on the occupied lab circuit.
 * Walking crew use authored marks and passing lanes. They do not physically shove the player. A player deliberately standing in a narrow passage can still intersect a crew member.
+
+
+### Field presentation
+
+* Replaced the repeating dark contact pattern on distant slopes at High and Ultra. Inspect temporal stability during real-time driving on the target GPU.
+* The survey pulse now opens a gap over the dial using its animated needle pivot. The placement report follows the live lead connection and calls a new building deploying during installation. E can still inspect a deploying station.
+* The supplies list identifies the source of meals. When there is no nearby depot the restocking row shows both its off state and its working radius.

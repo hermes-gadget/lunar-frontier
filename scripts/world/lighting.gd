@@ -6,6 +6,8 @@ const EARTH_MAP := preload("res://assets/terrain/home.png")
 const HOME := Vector3(0.0,.128,-.991774)
 const ARRIVAL_AZIMUTH := 107.5
 
+const Contacts:=preload("res://scripts/world/near_contacts.gd")
+var contacts:=Contacts.new()
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var sky_surface := ShaderMaterial.new()
@@ -45,12 +47,17 @@ func setup(ground_material: ShaderMaterial, quality := 2) -> void:
 	env.ssil_intensity = .75
 	env.ssr_max_steps = 48
 	world.environment = env
+	if RenderingServer.get_current_rendering_method()=="forward_plus":
+		var passes:=Compositor.new()
+		passes.compositor_effects=[contacts]
+		world.compositor=passes
 	sun.name = "Sun"
 	sun.light_color = Color(1,.981,.949)
 	sun.light_specular = .58
 	sun.shadow_enabled = true
 	sun.shadow_bias = .055
 	sun.shadow_normal_bias = .78
+	sun.shadow_contact_shadows_allow=false
 	sun.directional_shadow_split_1 = .048
 	sun.directional_shadow_split_2 = .149
 	sun.directional_shadow_split_3 = .405
@@ -62,7 +69,7 @@ func setup(ground_material: ShaderMaterial, quality := 2) -> void:
 
 
 func set_quality(level: int) -> void:
-	sun.shadow_contact_shadows_allow = level>=2 and not compatibility
+	contacts.enabled = level>=2 and not compatibility
 	sun.directional_shadow_max_distance = [80.,133.,220.,300.][clampi(level,0,3)]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.light_angular_distance = .53 if level >= 3 and not compatibility else .0

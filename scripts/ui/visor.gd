@@ -182,7 +182,18 @@ func _center() -> void:
 				line(center+dir*11.,center+dir*16.,PAPER,2.)
 		if pulse>0. and pulses:
 			var amount := 1.-pulse/1.2
-			draw_arc(center,42.+amount*span.y*.58,0,TAU,168,Color(color_ok,(1.-amount)*.53),2.,true)
+			var radius:=42.+amount*span.y*.58
+			var dial:Vector2=field.hands.reader_center()/units-center
+			var clearance:=span.y*.153
+			var start:=0.
+			var gap:=0.
+			if dial.is_finite() and absf(dial.length()-radius)<clearance:
+				# Cut the expanding circle at the animated reader rim. A
+				# fixed HUD cutout would drift when FOV or aspect changes.
+				var d:=maxf(1.,dial.length())
+				gap=acos(clampf((d*d+radius*radius-clearance*clearance)/(2.*radius*d),-1.,1.))
+				start=dial.angle()
+			draw_arc(center,radius,start+gap,start+TAU-gap,168,Color(color_ok,(1.-amount)*.53),2.,true)
 	if field.camp.cabin and captions and not subtitle.is_empty():return
 	if field.colleague:
 		var person=field.colleague

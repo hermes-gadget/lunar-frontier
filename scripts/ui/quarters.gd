@@ -97,7 +97,10 @@ func populate() -> void:
 			"Restocking" if active and u.powered else ("No power" if not u.powered else "Available"),OKAY if active else TEXT,
 			"Top up from the powered depot to 6 water, 4 oxygen and 2 nutrient kits. Active workshop orders keep their ingredients.")
 	if not linked:
-		entry("guide","Automatic restocking","12 m",TEXT,"Place a depot within 12 m of any occupied room. Return here to enable restocking.")
+		entry("guide","Automatic restocking","Off   /   12 m range",TEXT,"Place a depot within 12 m of any occupied room. Return here to enable restocking.")
+	var food_source:="Grow meals in W03" if pantry.enrolled>=2 else "Meals from landing stores"
+	entry("food",food_source,pantry.nursery() if pantry.enrolled>=2 else "Sam brings seeds",TEXT,
+		"The nursery grows eight meals from one water pallet and one nutrient kit. Emergency rations protect you until the first harvest.")
 
 
 func activate(id:String) -> void:
@@ -121,6 +124,7 @@ func activate(id:String) -> void:
 			var linked:=pantry.toggle_store(serial)
 			tip("Automatic restocking enabled." if linked else "This depot will keep its cargo.")
 		"guide":tip("Build a powered depot within 12 m of H01, C02 or W03.")
+		"food":tip("Keep the nursery lamps on to grow food." if pantry.enrolled>=2 else "Deliver The Long Road to start growing food with Sam.")
 		"lamps":pantry.set_lights(not pantry.lamps)
 		"grid":game.terminal.open(pantry.wing,2)
 	effect("submit")

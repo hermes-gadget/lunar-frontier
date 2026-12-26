@@ -418,6 +418,9 @@ func _physics_process(dt: float) -> void:
 		colleague=crew.nearby(camera,actor)
 	else: target=0
 	valley.update_view(camera.position,actor.position)
+	if valley.lighting.contacts.enabled:
+		var intensity:=0. if camp.cabin or _onboard and arrival.hatch<2. else .53
+		valley.lighting.contacts.update_camera(camera,valley.lighting.direction,intensity)
 	_feedback(dt)
 
 

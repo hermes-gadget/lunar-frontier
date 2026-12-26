@@ -26,6 +26,7 @@ var _bounce: OmniLight3D
 var _inset := 0.0
 var _quality := 0
 var _hinge := -1
+var _dial := -1
 var _remaining := 0.0
 var _queue: StringName = &""
 var _building := false
@@ -48,6 +49,7 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 		player = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		skeleton = _model.find_child("Skeleton3D", true, false) as Skeleton3D
 		_hinge = skeleton.find_bone(&"Hinge")
+		_dial = skeleton.find_bone(&"Sweep")
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		for clip in player.get_animation_list():
 			if clip != &"RESET":
@@ -84,6 +86,14 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 			item.lod_bias = 1.0 + 0.6 * _quality
 	_spill.visible = _quality >= 2
 	room(_cabin,true)
+
+
+func reader_center() -> Vector2:
+	if not visible or _dial<0 or activity not in [&"Survey",&"Build",&"Place"] or not _eye:
+		return Vector2.INF
+	var position_3d:=skeleton.to_global(skeleton.get_bone_global_pose(_dial).origin)
+	if _eye.is_position_behind(position_3d):return Vector2.INF
+	return _eye.unproject_position(position_3d)
 
 
 func room(inside:bool,force:=false) -> void:

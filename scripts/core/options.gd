@@ -416,7 +416,7 @@ func world_effects(world: Node, force := false) -> void:
 		world.valley.geology.set_quality(data.debris)
 	weather.set_quality(maxi(0,data.shadow-1))
 	sun.shadow_enabled = data.shadow>0
-	sun.shadow_contact_shadows_allow = data.contact and native and sun.shadow_enabled
+	weather.contacts.enabled = data.contact and native and sun.shadow_enabled
 	env.glow_enabled = data.bloom
 	env.ssao_enabled = data.ao>0 and native
 	env.ssil_enabled = data.indirect>0 and native

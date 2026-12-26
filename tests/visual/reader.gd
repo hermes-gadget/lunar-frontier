@@ -3,14 +3,18 @@ extends "res://tests/visual/first_light.gd"
 func _run() -> void:
 	await land_and_unload()
 	if game:
-		if "--penumbra" in OS.get_cmdline_user_args():
-			var sun:DirectionalLight3D=game.valley.lighting.sun
-			var initial:=sun.shadow_contact_shadows_blur
-			for blur:float in [.15,1.,2.85]:
-				sun.shadow_contact_shadows_blur=blur
-				check(is_equal_approx(sun.shadow_contact_shadows_blur,blur),"Contact blur "+str(blur))
-				capture("blur%d"%roundi(blur*100.))
-			sun.shadow_contact_shadows_blur=initial
+		if "--contact-mask" in OS.get_cmdline_user_args():
+			# Freeze time and jitter for a pixel comparison against the
+			# exact same surface. Restore the preset for the survey below.
+			var taa:=root.use_taa
+			root.use_taa=false
+			var mask=game.valley.lighting.contacts
+			check(mask.enabled,"Forward+ contact preset")
+			capture("foot_lit")
+			mask.enabled=false
+			capture("foot_clear")
+			mask.enabled=true
+			root.use_taa=taa
 		if "--contact-study" in OS.get_cmdline_user_args():
 			capture("contact_enabled")
 			await contact_toggle()
@@ -22,18 +26,15 @@ func _run() -> void:
 		await tick(32)
 		check(game.hands.activity==&"Survey","Reader opens")
 		capture("survey_open")
-		if "--penumbra" in OS.get_cmdline_user_args():
-			var light:DirectionalLight3D=game.valley.lighting.sun
-			light.shadow_contact_shadows_allow=false
+		if "--grazing" in OS.get_cmdline_user_args():
+			var effect=game.valley.lighting.contacts
+			check(effect.enabled,"Contact pass is on by default at High")
+			check(effect.submissions>0,"Contact kernel submitted")
+			var samples:int=effect.submissions
+			effect.enabled=false
 			capture("distance_only")
-			var earthwork:Dictionary=game.valley.terrain._chunks
-			var mode:={}
-			for part:MeshInstance3D in earthwork.values():
-				mode[part]=part.cast_shadow
-				part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			capture("terrain_masked")
-			for part:MeshInstance3D in mode:part.cast_shadow=mode[part]
-			light.shadow_contact_shadows_allow=true
+			check(effect.submissions==samples,"Contact pass can be disabled")
+			effect.enabled=true
 		await tick(67)
 		await aim_ground(17.,-8.)
 		await tool(KEY_1)
@@ -71,7 +72,7 @@ func _run() -> void:
 
 
 func contact_toggle() -> void:
-	var previous:bool=game.valley.lighting.sun.shadow_contact_shadows_allow
+	var previous:bool=game.valley.lighting.contacts.enabled
 	pad(JOY_BUTTON_START)
 	await tick(4)
 	for i in 3:pad(JOY_BUTTON_DPAD_DOWN)
@@ -85,4 +86,4 @@ func contact_toggle() -> void:
 	await tick(7)
 	pad(JOY_BUTTON_START)
 	await tick(9)
-	check(game.valley.lighting.sun.shadow_contact_shadows_allow!=previous,"Apply contact setting")
+	check(game.valley.lighting.contacts.enabled!=previous,"Apply contact setting")
