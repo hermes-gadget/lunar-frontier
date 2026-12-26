@@ -9,6 +9,7 @@ const Pressure := preload("res://scripts/sim/pressure.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
 const RangeWorks:=preload("res://scripts/structures/launch_site.gd")
 const Annex := preload("res://scripts/structures/annex.gd")
+const Luminaires := preload("res://scripts/structures/luminaires.gd")
 const RoadGuides := preload("res://scripts/structures/road_guides.gd")
 const Tern := preload("res://scripts/vehicles/tern.gd")
 const Iris:=preload("res://scripts/structures/iris.gd")
@@ -29,6 +30,7 @@ var quality := 1
 var rigs := {}
 var trucks:={}
 var road_guides: RoadGuides
+var luminaires := Luminaires.new()
 var wires := {}
 var tracks := {}
 var parcels := {}
@@ -47,17 +49,27 @@ var _focus := Vector3.ZERO
 var _optical_shade:={}
 
 
+func _init() -> void:
+	add_child(luminaires)
+
+
 func setup(data: Yard, detail: int) -> void:
 	name="Field works"
 	yard=data
 	quality=detail
+	luminaires.setup(detail)
 	yard.changed.connect(_edited)
 	_sync()
+
+
+func set_light_quality(level: int) -> void:
+	luminaires.set_light_quality(level)
 
 
 func resolution(detail: int) -> void:
 	if quality==detail: return
 	quality=detail
+	luminaires.set_detail(detail)
 	if road_guides: road_guides.set_quality(detail)
 	for t: Track in tracks.values(): t.set_detail(quality)
 	for obj:Node3D in rigs.values():
@@ -180,6 +192,7 @@ func _prune(nodes: Dictionary, state: Dictionary) -> void:
 
 func _edited(reason: String, _id: int) -> void:
 	if reason in ["restore","install","remove"]:_optical_shade.clear()
+	if reason in ["switch","breaker","line_switch"]: luminaires.observe(_focus)
 	if reason=="turn":
 		var panel: Node3D=rigs[_id]
 		panel.rotation.y=yard.units[_id].yaw
@@ -228,6 +241,7 @@ func _sync() -> void:
 		if not rigs.has(u.id): _install(u)
 		if u.kind=="depot":rigs[u.id].berth(yard.fleet.berths.has(u.id),quality)
 		if u.get("parent",0)!=0: next_rooms[u.parent]=u.id
+	luminaires.fit(yard.units,rigs,next_rooms)
 	var gallery:=yard.closest("gallery",Vector3.ZERO)
 	if gallery:
 		var launch:=yard.closest("launch",Vector3.ZERO)
@@ -275,6 +289,7 @@ func _track_orbit(rig:Receiver,u:Dictionary,dt:float) -> void:
 
 func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 	_focus=eye
+	luminaires.observe(eye)
 	if road_guides: road_guides.follow(yard,wires,eye)
 	zone=""
 	cabin=0

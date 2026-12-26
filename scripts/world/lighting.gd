@@ -8,6 +8,7 @@ const ARRIVAL_AZIMUTH := 107.5
 
 const Contacts:=preload("res://scripts/world/near_contacts.gd")
 var contacts:=Contacts.new()
+var rim:=preload("res://scripts/world/rim_light.gd").new()
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var sky_surface := ShaderMaterial.new()
@@ -52,6 +53,7 @@ func setup(ground_material: ShaderMaterial, quality := 2) -> void:
 		passes.compositor_effects=[contacts]
 		world.compositor=passes
 	sun.name = "Sun"
+	sun.light_cull_mask = rim.DIRECT
 	sun.light_color = Color(1,.981,.949)
 	sun.light_specular = .58
 	sun.shadow_enabled = true
@@ -71,6 +73,7 @@ func set_quality(level: int, cast_sun:=true) -> void:
 	contacts.enabled = level>=2 and not compatibility
 	sun.directional_shadow_max_distance = [80.,133.,220.,300.][clampi(level,0,3)]
 	sun.shadow_enabled=cast_sun
+	rim.set_range(sun.directional_shadow_max_distance if cast_sun else 0.)
 	surface.set_shader_parameter("cascade_range",sun.directional_shadow_max_distance if cast_sun else 0.)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	var penumbra:=level>=3 and not compatibility

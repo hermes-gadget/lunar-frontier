@@ -7,6 +7,8 @@ const Lighting:=preload("res://scripts/world/lighting.gd")
 const Ground:=preload("res://scripts/world/terrain.gd")
 const Grid:=preload("res://scripts/sim/grid.gd")
 const Options:=preload("res://scripts/core/options.gd")
+var rim:=preload("res://scripts/world/rim_light.gd").new()
+const Instruments:=preload("res://scripts/vehicles/instruments.gd")
 var field:=Region.new()
 var land:=Ground.new()
 var light:=Lighting.new()
@@ -20,14 +22,17 @@ func check(condition:bool,note:String) -> void:
 	if not condition:fail(note)
 
 
-func read(phase:float,label:String) -> float:
+func read(phase:float,label:String,range_m:=5.,shade:=false) -> float:
 	var position:=field.ground(Vector2(17.,-8.))+Vector3.UP*2.
 	light.set_phase(phase)
 	var d:=light.direction
 	check(d.distance_to(Grid.sun(phase*2160.))<.0001,"Sun clock")
 	card.position=position
 	card.look_at(position+d,Vector3.UP,true)
-	eye.position=position+5.*d
+	eye.position=position+range_m*d
+	card.scale=Vector3.ONE*range_m/5.
+	rim.set_range(light.sun.directional_shadow_max_distance if shade else INF)
+	rim.illuminate(card,position,range_m*range_m,field,d,phase*2160.)
 	eye.look_at(position)
 	eye.reset_physics_interpolation()
 	land.follow(eye.position,Vector3.ZERO)
@@ -98,6 +103,14 @@ func _run() -> void:
 	if captures:
 		check(noon>.44 and light_again>.44,"Plate receives direct sunlight when exposed")
 		check(valley<noon*.72 and ridge<noon*.72,"Both ridges obscure direct light")
+	check((rim.INDIRECT&(Instruments.DISPLAY_MASK|Instruments.HANDS_MASK))==0,"Shaded vehicles appear on the rear monitor")
+	var far:float=light.sun.directional_shadow_max_distance+24.
+	var blocked:=await read(.73,"distance",far,true)
+	check(card.layers==rim.INDIRECT,"Beyond cascade use ambient and local lights only")
+	var clear:=await read(0.,"dawn",far,true)
+	check(card.layers==rim.DIRECT,"Return daylight when out of shade")
+	if captures:
+		check(blocked<.45 and clear>.59,"Distant model respects terrain shadow")
 	for i in 4:
 		light.set_quality(i,true)
 		check(land.material.get_shader_parameter("cascade_range")==light.sun.directional_shadow_max_distance,"Cascade handoff")

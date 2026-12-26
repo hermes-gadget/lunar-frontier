@@ -458,6 +458,7 @@ func _physics_process(dt: float) -> void:
 		services.tick(dt)
 		_advance_colony(dt)
 		flight.tick(dt)
+		valley.lighting.rim.observe(self)
 		tracks.update(dt,camera.global_transform,pilot.rover,camp.trucks)
 		valley.terrain.follow(camera.position,actor.position)
 		valley.geology.refresh(flight.rocks_at() if flight else actor.position)
@@ -508,6 +509,7 @@ func _physics_process(dt: float) -> void:
 		var response:=26. if lamp.light_energy>strength else 5.
 		lamp.light_energy=lerpf(lamp.light_energy,strength,1.-exp(-dt*response))
 	valley.update_view(camera.position,actor.position)
+	valley.lighting.rim.observe(self)
 	tracks.update(passed,camera.global_transform,pilot.rover,camp.trucks)
 	if valley.lighting.contacts.enabled:
 		var intensity:=0. if camp.cabin or _onboard and arrival.hatch<2. else .53
@@ -763,5 +765,6 @@ func restore(data: Dictionary) -> void:
 	if not pilot.driving: actor.velocity = body.v
 	_view(0.)
 	valley.update_view(camera.position,actor.position)
+	valley.lighting.rim.observe(self)
 	camera.reset_physics_interpolation()
 	_feedback(0.)

@@ -516,6 +516,7 @@ func world_effects(world: Node, force := false) -> void:
 	world.quality = quality()
 	world.hands.setup(world.camera,world.quality)
 	world.camp.resolution(world.quality)
+	world.camp.set_light_quality(data.lights)
 	world.relics.set_detail(world.quality)
 	if world.flight:world.flight.quality()
 	world.instruments.set_detail(world.quality)

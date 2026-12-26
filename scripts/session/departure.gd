@@ -260,6 +260,7 @@ func _return_home() -> void:
 	at.y=maxf(at.y,game.field.height(at.x,at.z)+10.)
 	var aim:=_home+Vector3(-7.+age*.19,6.5+age*.31,-13.)
 	_look("hearth",at,aim,44.)
+	game.camp.luminaires.observe(at)
 	monitor.stage="SURFACE OPERATIONS"
 	monitor.status="Hearth    /    Three on watch"
 	_beacon(age)

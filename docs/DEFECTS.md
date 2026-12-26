@@ -236,7 +236,8 @@
 ### Light at the edge of the bench
 
 * **Fixed at close range.** Distant terrain tiles had disabled shadow casting. The grid could be producing zero solar power while sunlight fell on the array. Re-enabled those casters and corrected the shallow depth used by soft shadows on Ultra.
-* **Open.** From above the camp, buildings beyond the last directional cascade can appear lit while the ground around them is in shadow. Especially visible on Low at 80 m.
+* **Fixed for installations.** From above the camp, buildings beyond the last directional cascade could still appear in direct sunlight. Distant rigs now use terrain occlusion in addition to the real-time shadows. They keep receiving local light and stay visible in the reversing camera.
+* **Open.** Bright boulders and a shift in the colour of the soil remain visible at the edge of Low's shadow range. Long leads and rail runs share one terrain visibility sample each.
 
 
 ### Kestrel entry

@@ -1,0 +1,113 @@
+{
+  "asset": "assets/luminaires/yard.glb",
+  "source": "art/luminaires/yard.blend",
+  "generator": "art/luminaires/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Lunar Frontier original cut-off reflectors, pressed cowls and wall brackets.",
+  "coordinates": "Godot metres, +Y up, -Z out from mounting plate centre.",
+  "surfaces": "Linear vertex albedo. UV1 metric. UV2 (2 * optical role + roughness, metallic).",
+  "roles": [
+    "housing",
+    "diffuser",
+    "lens rim",
+    "amber indicator"
+  ],
+  "profiles": {
+    "Cove": {
+      "triangles": 9696,
+      "minimum": [
+        -0.49844,
+        -0.119,
+        -0.484786
+      ],
+      "maximum": [
+        0.49844,
+        0.142654,
+        0.011
+      ],
+      "socket": [
+        0.0,
+        -0.106219,
+        -0.373041
+      ],
+      "axis": [
+        0.0,
+        -0.798635,
+        -0.601815
+      ]
+    },
+    "Crown": {
+      "triangles": 6136,
+      "minimum": [
+        -0.34344,
+        -0.138655,
+        -0.518353
+      ],
+      "maximum": [
+        0.34344,
+        0.187524,
+        0.011
+      ],
+      "socket": [
+        0.0,
+        -0.084632,
+        -0.399358
+      ],
+      "axis": [
+        0.0,
+        -0.656059,
+        -0.75471
+      ]
+    },
+    "Deck": {
+      "triangles": 3976,
+      "minimum": [
+        -0.2198,
+        -0.078005,
+        -0.30507
+      ],
+      "maximum": [
+        0.2198,
+        0.09159,
+        0.0095
+      ],
+      "socket": [
+        0.0,
+        -0.07548,
+        -0.210018
+      ],
+      "axis": [
+        0.0,
+        -0.838671,
+        -0.544639
+      ]
+    },
+    "Distant": {
+      "triangles": 140,
+      "minimum": [
+        -0.483,
+        -0.138094,
+        -0.4825
+      ],
+      "maximum": [
+        0.483,
+        0.138094,
+        0.01
+      ],
+      "socket": [
+        0.0,
+        -0.106219,
+        -0.373041
+      ],
+      "axis": [
+        0.0,
+        -0.798635,
+        -0.601815
+      ]
+    }
+  },
+  "shader": "assets/luminaires/fixture.gdshader",
+  "sha256": "8aea35ebeeb63caa0db3027f7b03bccda2bb08dba5fec5bfadfd868fb0079b0c",
+  "bytes": 1758448,
+  "source_bytes": 509765
+}
