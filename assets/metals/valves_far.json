@@ -1,0 +1,64 @@
+{
+  "model": "valves_far",
+  "glb": "assets/metals/valves_far.glb",
+  "source": "art/metals/valves_far.blend",
+  "generator": "art/metals/foundry.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original fabricated geometry, stroke stencils and seeded PBR maps. No external artwork.",
+  "lod": "Single vertex-colour surface for distant instancing.",
+  "godot_aabb": [
+    [
+      -0.3555,
+      0.0,
+      -0.529
+    ],
+    [
+      0.3555,
+      0.9305,
+      0.529
+    ]
+  ],
+  "godot_markers": [
+    "Base",
+    "Pickup"
+  ],
+  "motion": {},
+  "mesh": {
+    "bytes": 53420,
+    "triangles": 632,
+    "vertices": 800,
+    "nodes": {
+      "ValvePair": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ],
+      "Pickup": [
+        0,
+        1.025,
+        0
+      ]
+    },
+    "surfaces": 1,
+    "materials": 1,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  },
+  "interface": "T01",
+  "mount": [
+    0,
+    1.35,
+    0
+  ],
+  "godot_envelope": [
+    0.742,
+    1.025,
+    1.066
+  ]
+}

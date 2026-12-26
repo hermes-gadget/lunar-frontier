@@ -194,6 +194,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 	world.begin(terrain,controls,audio,options.quality(),sandbox,unlimited)
 	options.world_effects(world,true)
 	world.screen_requested.connect(_screen)
+	world.pointer_requested.connect(_pointer)
 	world.milestone.connect(_milestone_event)
 	if mode=="restore": world.restore(state)
 	menu.progress=.96
@@ -252,12 +253,13 @@ func _resume() -> void:
 	get_tree().paused=false
 	menu.visible=false
 	controls.clear()
-	_pointer(false)
+	_pointer(world!=null and not world.free_look)
 	_focus_guard=2
 	for layer: AudioStreamPlayer in audio.beds.values(): layer.stream_paused=false
 
 
 func _screen(which: String) -> void:
+	if world.open_screen(which): return
 	if which=="log":
 		_pause()
 	elif which=="build" and not world.arrival.deployed():
@@ -275,6 +277,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if world==null: return
 	if controls.pressed(event,"pause"):
+		if event is InputEventKey and world.cancel_tool(): return
 		_pause()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:

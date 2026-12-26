@@ -21,7 +21,9 @@ The `art/` tree contains editable originals and generation tools. The engine con
 
 ## Current playable checkpoint
 
-Choose **New expedition** and **Campaign**. Use E or the controller's X button to cycle the departure hatch. Walk down the ramp, turn right and follow the visor to the crane. Open both field crates. The next part of First Light is in development. Sandbox starts with the hatch open, crates unloaded and the Kestrel available to drive.
+Choose **New expedition** and **Campaign**. Use E or the controller's X button to cycle the departure hatch. Walk down the ramp, turn right and follow the visor to the crane. Open both field crates. Sandbox starts with the hatch open, crates unloaded and the Kestrel available to drive.
+
+Use B or Y to browse the field kit. Choose a plate with Enter or A. Aim at the surface and place with the left mouse button or X. Cancel with the right mouse button or B. G surveys the surroundings. Establish Hearth, two solar arrays, a battery, relay and depot. Reach Kiln Quarry to extract regolith. Link the mine to the habitat circuit with a power lead and feed a press with a sled conveyor. One frame pays for one span. You can dismantle misplaced equipment to recover its cost. Delivery and advanced controls are in production.
 
 Use WASD or the left stick to move, the mouse or right stick to look, Shift or left-stick click to sprint, and Space or A to jump or brake. E or X also boards the rover. V or D-pad down switches views. Esc or Menu pauses the expedition. Use the pause menu for manual saves and settings. F5 saves quickly and F9 twice restores that slot.
 

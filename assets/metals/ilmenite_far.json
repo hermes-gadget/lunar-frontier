@@ -1,0 +1,64 @@
+{
+  "model": "ilmenite_far",
+  "glb": "assets/metals/ilmenite_far.glb",
+  "source": "art/metals/ilmenite_far.blend",
+  "generator": "art/metals/foundry.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original fabricated geometry, stroke stencils and seeded PBR maps. No external artwork.",
+  "lod": "Single vertex-colour surface for distant instancing.",
+  "godot_aabb": [
+    [
+      -0.3565,
+      0.0,
+      -0.529
+    ],
+    [
+      0.3565,
+      0.845184,
+      0.529
+    ]
+  ],
+  "godot_markers": [
+    "Base",
+    "Pickup"
+  ],
+  "motion": {},
+  "mesh": {
+    "bytes": 52112,
+    "triangles": 492,
+    "vertices": 792,
+    "nodes": {
+      "IlmeniteBasket": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ],
+      "Pickup": [
+        0,
+        1.025,
+        0
+      ]
+    },
+    "surfaces": 1,
+    "materials": 1,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  },
+  "interface": "T01",
+  "mount": [
+    0,
+    1.35,
+    0
+  ],
+  "godot_envelope": [
+    0.742,
+    1.025,
+    1.066
+  ]
+}

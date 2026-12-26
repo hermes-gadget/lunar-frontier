@@ -12,7 +12,7 @@
 | T01 | A Jolt job-pool wait warning occasionally appears under accelerated tests | Recheck with real-time and fixed-step controls |
 | A04 | Grazing ground shadows still show stripes in small Low views | Compare caster and receiver tuning at all four presets |
 | R01 | A binding format diagnostic appears in verbose software Vulkan output at High | Isolate rendering passes and inspect on hardware |
-| P01 | First Light currently ends at both unloaded crates | Connect the build catalogue, power and first deliveries |
+| P01 | First Light has working construction and powered extraction | Verify operator controls and first deliveries |
 
 ### Resolved during the opening replay
 
@@ -33,3 +33,9 @@
 * Candidate Hearth coordinates (17, 1) leave the last room over a boulder. The integrated pressure-string fixture uses (17, −8). Preserve the option to build on tighter ground and show later-room clearance in the placement guide.
 * A photo taken immediately after moving the engineer could use the previous camera heading. Allow the camera to settle before aiming and check the actual viewing direction. The first preview pair from the room fixture is excluded from art acceptance.
 * **P02** — The full process book and advanced power dispatch have simulation coverage. Check process selection, remote controls and delivered hardware with player input as those panels and rigs become available.
+
+### Construction and freight
+
+* Canceling the first Hearth preview produced material errors on Vulkan. Copying only the posed surfaces for projection removes the dependency on the live cabin and its glass overrides. The same build, cancel and salvage replay passed again with clean output.
+* A merge could spend its transfer time repeatedly reconsidering which queue to serve. Reserving an admission before indexing fixed starvation. Both queues now finish under sustained load.
+* The first turnout inspection camera was behind the solar frame. A dedicated inspection view now shows the complete deck, load, branch lights and scene motion through loss and restoration of power. Added local cutting light spill to expose the A02 bed on Low.

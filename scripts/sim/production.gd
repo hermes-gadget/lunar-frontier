@@ -6,14 +6,16 @@ const Catalog := preload("res://scripts/sim/catalog.gd")
 const Grid := preload("res://scripts/sim/grid.gd")
 const Generators := preload("res://scripts/sim/generators.gd")
 const Book := preload("res://scripts/sim/process_book.gd")
+const Turnout := preload("res://scripts/sim/turnout.gd")
 static var RECIPES: Dictionary = Book.compile()
 const STATUS := {"off":"Isolated","deploy":"Deploying","ready":"Online","making":"In production",
 	"idle":"Waiting for feed","full":"Output full","no_power":"No power","blackout":"Load shed",
 	"fault":"Service needed","empty":"Empty","shadow":"In shade","charging":"Charging",
 	"draining":"Supplying grid","charged":"At capacity","waiting":"On standby","broken":"Line blocked",
 	"generating":"Supplying grid","standby":"On standby","reacting":"Consuming gases",
-	"hot":"Heat limited","water_full":"Drain water","fuel":"Supply hydrogen and oxygen"}
-const BULK := ["depot"]
+	"hot":"Heat limited","water_full":"Drain water","fuel":"Supply hydrogen and oxygen",
+	"moving":"Transferring","blocked":"Awaiting outlet"}
+const BULK := ["depot","junction","dispatch"]
 const MIN_IDLE := .047
 const SLED_INTERVAL := 3.25
 const SLED_GAP := 2.25
@@ -111,7 +113,7 @@ static func want(u: Dictionary) -> void:
 		elif not u.in_process and not has_all(u.stock,rule.input): u.duty="idle"
 		else: u.duty="making"
 		u.draw=card.kw*(1.+.58*(u.multiplier-1.)) if u.duty=="making" else MIN_IDLE
-	elif u.kind=="depot":
+	elif u.kind in BULK:
 		if count(u.stock)>=card.capacity: u.duty="full"
 		elif u.stock.is_empty(): u.duty="empty"
 
@@ -168,7 +170,7 @@ static func fill(u: Dictionary, other := false) -> float:
 	if u.kind=="cell": return float(u.stock.get("hydrogen" if other else "oxygen",0))/Catalog.CARDS.cell.capacity
 	var cap: int = Catalog.CARDS[u.kind].get("capacity",0)
 	if cap==0: return 0.
-	if u.kind=="depot": return float(count(u.stock))/cap
+	if u.kind in BULK: return float(count(u.stock))/cap
 	if u.kind=="electrolyser": return float(u.stock.get("hydrogen" if other else "oxygen",0))/cap
 	var rule := recipe(u)
 	if rule.is_empty(): return 0.
@@ -176,6 +178,7 @@ static func fill(u: Dictionary, other := false) -> float:
 
 
 static func choose_item(line: Dictionary, source: Dictionary, dest: Dictionary) -> String:
+	if source.kind=="junction" and not Turnout.is_ready(source,line): return ""
 	var mask: String = line.filter
 	if not mask.is_empty():
 		if source.stock.get(mask,0)>0 and delivers(source,mask) and accepts(dest,mask): return mask
@@ -215,9 +218,10 @@ static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float)
 		var front: Dictionary = cars[0]
 		front.s=minf(front.s+speed,limit)
 		if front.s>=limit:
-			if room(b,front.item)>0:
+			if room(b,front.item)>0 and (b.kind!="junction" or b.accepting):
 				arrived=front.item
 				b.stock[arrived]=int(b.stock.get(arrived,0))+1
+				if b.kind=="junction": Turnout.admit(b,line,arrived)
 				cars.pop_front()
 				line.delivered+=1
 			else: line.duty="full"
@@ -231,6 +235,7 @@ static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float)
 		if not item.is_empty():
 			a.stock[item]-=1
 			if a.stock[item]==0: a.stock.erase(item)
+			if a.kind=="junction": Turnout.release(a)
 			cars.append({"item":item,"s":0.,"id":line.next_car})
 			line.next_car+=1
 			line.cooldown=SLED_INTERVAL

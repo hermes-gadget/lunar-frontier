@@ -26,7 +26,8 @@ run_trial() {
 }
 if (($#==0)); then
     set -- relief structures eva vehicles/drive vehicles/polar options sim/grid sim/generators sim/recipes sim/yard \
-        routes/survey routes/region visual/works visual/flight visual/panels visual/continuity visual/quarters
+        sim/turnout routes/survey routes/region visual/works visual/flight visual/panels visual/continuity visual/quarters \
+        visual/finish_line visual/first_light
 fi
 for trial in "$@"; do
     run_trial "$trial" --preview

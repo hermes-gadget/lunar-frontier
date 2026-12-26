@@ -1,0 +1,250 @@
+{
+  "model": "smelter",
+  "glb": "assets/metals/smelter.glb",
+  "source": "art/metals/smelter.blend",
+  "generator": "art/metals/foundry.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original fabricated geometry, stroke stencils and seeded PBR maps. No external artwork.",
+  "lod": "Full resolution. Additional LODs depend on import settings.",
+  "godot_aabb": [
+    [
+      -2.5,
+      0.0,
+      -1.969
+    ],
+    [
+      2.5,
+      5.1425,
+      1.987421
+    ]
+  ],
+  "godot_markers": [
+    "RailLeft",
+    "RailRight",
+    "RailStation",
+    "LoadPad",
+    "PowerPort",
+    "HeatSource",
+    "OperatorPanel",
+    "ChargeBell",
+    "StatusLamp"
+  ],
+  "motion": {
+    "SmelterRotor": "Rotate around local Y at 0.76 rad/s while charging.",
+    "SmelterBell": "Raise along local Y from rest to +0.228 m while charging."
+  },
+  "mesh": {
+    "bytes": 9931204,
+    "triangles": 141895,
+    "vertices": 126199,
+    "nodes": {
+      "SmelterSaddle": [
+        0,
+        0,
+        0
+      ],
+      "SmelterFrame": [
+        0,
+        0,
+        0
+      ],
+      "SmelterStatus": [
+        0,
+        0,
+        0
+      ],
+      "SmelterHearth": [
+        0,
+        0,
+        0
+      ],
+      "SmelterHeat": [
+        0,
+        0,
+        0
+      ],
+      "SmelterServices": [
+        0,
+        0,
+        0
+      ],
+      "SmelterPanel": [
+        0,
+        0,
+        0
+      ],
+      "SmelterVessel": [
+        0,
+        0,
+        0
+      ],
+      "SmelterRotor": [
+        -0.136,
+        4.529,
+        0
+      ],
+      "SmelterBell": [
+        -0.136,
+        4.529,
+        0
+      ],
+      "RailLeft": [
+        -2.5,
+        1.05,
+        0
+      ],
+      "RailRight": [
+        2.5,
+        1.05,
+        0
+      ],
+      "RailStation": [
+        0,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "PowerPort": [
+        1.91,
+        0.961,
+        1.9785
+      ],
+      "HeatSource": [
+        -0.136,
+        1.611,
+        -1.957
+      ],
+      "OperatorPanel": [
+        1.645,
+        1.586,
+        -1.945
+      ],
+      "ChargeBell": [
+        -0.136,
+        4.905,
+        0
+      ],
+      "StatusLamp": [
+        -1.856,
+        5.001,
+        -0.156
+      ]
+    },
+    "surfaces": 120,
+    "materials": 33,
+    "normal_mapped_materials": 18,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  },
+  "rail_ports": {
+    "RailLeft": [
+      -2.5,
+      1.05,
+      0
+    ],
+    "RailStation": [
+      0,
+      1.05,
+      0
+    ],
+    "RailRight": [
+      2.5,
+      1.05,
+      0
+    ]
+  },
+  "operating_states": {
+    "SmelterHeat": "Visible during induction. Disable for a cold chamber.",
+    "SmelterStatus": "Operating bars and caged beacon. Bind per instance for idle, active or fault."
+  },
+  "axes": {
+    "SmelterRotor": {
+      "kind": "rotate",
+      "axis": "Y"
+    },
+    "SmelterBell": {
+      "kind": "translate",
+      "axis": "Y",
+      "range": [
+        0,
+        0.228
+      ]
+    }
+  },
+  "godot_collision_boxes": [
+    {
+      "name": "Foundation",
+      "centre": [
+        0,
+        0.351,
+        0
+      ],
+      "size": [
+        4.803,
+        0.702,
+        3.861
+      ]
+    },
+    {
+      "name": "MachineRear",
+      "centre": [
+        0,
+        1.797,
+        1.315
+      ],
+      "size": [
+        4.639,
+        2.237,
+        1.271
+      ]
+    },
+    {
+      "name": "MachineFront",
+      "centre": [
+        0,
+        1.797,
+        -1.315
+      ],
+      "size": [
+        4.639,
+        2.237,
+        1.271
+      ]
+    },
+    {
+      "name": "TopDeck",
+      "centre": [
+        0,
+        2.675,
+        0
+      ],
+      "size": [
+        4.56,
+        0.286,
+        3.418
+      ]
+    },
+    {
+      "name": "UpperVessel",
+      "centre": [
+        -0.136,
+        3.967,
+        0
+      ],
+      "size": [
+        2.337,
+        2.267,
+        2.35
+      ]
+    }
+  ]
+}

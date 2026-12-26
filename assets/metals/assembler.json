@@ -1,0 +1,262 @@
+{
+  "model": "assembler",
+  "glb": "assets/metals/assembler.glb",
+  "source": "art/metals/assembler.blend",
+  "generator": "art/metals/foundry.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original fabricated geometry, stroke stencils and seeded PBR maps. No external artwork.",
+  "lod": "Full resolution. Additional LODs depend on import settings.",
+  "godot_aabb": [
+    [
+      -2.5,
+      0.0,
+      -1.99
+    ],
+    [
+      2.5,
+      4.4675,
+      1.978
+    ]
+  ],
+  "godot_markers": [
+    "RailLeft",
+    "RailRight",
+    "RailStation",
+    "LoadPad",
+    "PowerPort",
+    "SpindleAxis",
+    "ToolContact",
+    "OperatorPanel",
+    "InspectionAxis",
+    "StatusLamp"
+  ],
+  "motion": {
+    "AssemblerSpindle": "Spin about local X at 3.6 rad/s during turning.",
+    "AssemblerBlank": "Use the same phase as AssemblerSpindle. Hide when idle.",
+    "AssemblerCarriage": "Traverse from -0.474 to +0.474 m along local X during a cut.",
+    "AssemblerScanner": "Travel along local X between -1.01 and +1.01 m for inspection."
+  },
+  "mesh": {
+    "bytes": 9352024,
+    "triangles": 127691,
+    "vertices": 115692,
+    "nodes": {
+      "AssemblerSaddle": [
+        0,
+        0,
+        0
+      ],
+      "AssemblerHousing": [
+        0,
+        0,
+        0
+      ],
+      "AssemblerStatus": [
+        0,
+        0,
+        0
+      ],
+      "AssemblerSpindle": [
+        -0.849,
+        1.784,
+        -1.263
+      ],
+      "AssemblerBlank": [
+        -0.849,
+        1.784,
+        -1.263
+      ],
+      "AssemblerCarriage": [
+        0,
+        1.251,
+        -1.722
+      ],
+      "AssemblerPanel": [
+        0,
+        0,
+        0
+      ],
+      "ToolLight": [
+        0,
+        0,
+        0
+      ],
+      "AssemblerBridge": [
+        0,
+        0,
+        0
+      ],
+      "AssemblerScanner": [
+        0,
+        3.444,
+        -0.204
+      ],
+      "AssemblerMagazine": [
+        0,
+        0,
+        0
+      ],
+      "RailLeft": [
+        -2.5,
+        1.05,
+        0
+      ],
+      "RailRight": [
+        2.5,
+        1.05,
+        0
+      ],
+      "RailStation": [
+        0,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "PowerPort": [
+        1.91,
+        0.961,
+        1.9785
+      ],
+      "SpindleAxis": [
+        -0.008,
+        1.784,
+        -1.263
+      ],
+      "ToolContact": [
+        0,
+        1.778,
+        -1.459
+      ],
+      "OperatorPanel": [
+        1.632,
+        1.725,
+        -1.966
+      ],
+      "InspectionAxis": [
+        0,
+        2.852,
+        -0.348
+      ],
+      "StatusLamp": [
+        1.769,
+        4.326,
+        0.238
+      ]
+    },
+    "surfaces": 120,
+    "materials": 35,
+    "normal_mapped_materials": 20,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  },
+  "rail_ports": {
+    "RailLeft": [
+      -2.5,
+      1.05,
+      0
+    ],
+    "RailStation": [
+      0,
+      1.05,
+      0
+    ],
+    "RailRight": [
+      2.5,
+      1.05,
+      0
+    ]
+  },
+  "operating_states": {
+    "ToolLight": "Enable cutting-bed lamps during a cycle.",
+    "AssemblerStatus": "Operating bars and caged beacon. Bind per instance for idle, active or fault."
+  },
+  "axes": {
+    "AssemblerSpindle": {
+      "kind": "rotate",
+      "axis": "X"
+    },
+    "AssemblerBlank": {
+      "kind": "rotate",
+      "axis": "X"
+    },
+    "AssemblerCarriage": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        -0.474,
+        0.474
+      ]
+    },
+    "AssemblerScanner": {
+      "kind": "translate",
+      "axis": "X",
+      "range": [
+        -1.01,
+        1.01
+      ]
+    }
+  },
+  "godot_collision_boxes": [
+    {
+      "name": "Foundation",
+      "centre": [
+        0,
+        0.351,
+        0
+      ],
+      "size": [
+        4.803,
+        0.702,
+        3.861
+      ]
+    },
+    {
+      "name": "MachineRear",
+      "centre": [
+        0,
+        1.797,
+        1.315
+      ],
+      "size": [
+        4.639,
+        2.237,
+        1.271
+      ]
+    },
+    {
+      "name": "MachineFront",
+      "centre": [
+        0,
+        1.797,
+        -1.315
+      ],
+      "size": [
+        4.639,
+        2.237,
+        1.271
+      ]
+    },
+    {
+      "name": "Gantry",
+      "centre": [
+        0,
+        3.249,
+        0.025
+      ],
+      "size": [
+        4.26,
+        1.247,
+        1.312
+      ]
+    }
+  ]
+}

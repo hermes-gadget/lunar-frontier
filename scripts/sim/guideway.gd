@@ -17,12 +17,12 @@ static func _fail(note: String, where: Vector3) -> Dictionary:
 	return {"ok":false,"message":note,"at":where}
 
 
-static func plan(a: Dictionary, b: Dictionary, region: Region) -> Dictionary:
+static func plan(a: Dictionary, b: Dictionary, region: Region, outlet := "B", inlet := "A") -> Dictionary:
 	if not Catalog.CARDS[a.kind].get("rail",false) or not Catalog.CARDS[b.kind].get("rail",false):
 		return _fail("Choose a machine with a rail socket.",b.position)
 	if a.id==b.id or b.kind=="digger": return _fail("Choose a different intake.",b.position)
-	var start := Catalog.rail_port(a.position,a.yaw,false)
-	var end := Catalog.rail_port(b.position,b.yaw,true)
+	var start := Catalog.port(a,outlet)
+	var end := Catalog.port(b,inlet)
 	var p := start
 	var q := end
 	p.y=0.
@@ -30,8 +30,8 @@ static func plan(a: Dictionary, b: Dictionary, region: Region) -> Dictionary:
 	var gap := p.distance_to(q)
 	if gap<MIN_GAP: return _fail("Leave at least 1.6 m between sockets.",end)
 	if gap>MAX_LENGTH: return _fail("Too far. Add a depot along the route.",end)
-	var output := Vector3.RIGHT.rotated(Vector3.UP,a.yaw)
-	var intake := Vector3.RIGHT.rotated(Vector3.UP,b.yaw)
+	var output := Catalog.axis(a,outlet,false)
+	var intake := Catalog.axis(b,inlet,true)
 	var direct := p.direction_to(q)
 	if output.dot(direct)<-.22 or intake.dot(direct)<-.22:
 		return _fail("Face the orange output towards the blue intake.",end)
@@ -49,7 +49,7 @@ static func plan(a: Dictionary, b: Dictionary, region: Region) -> Dictionary:
 		measure.append(length)
 	if length>MAX_LENGTH: return _fail("Total rail length exceeds 108 m. Add a depot.",end)
 	var count := maxi(1,roundi(length/SPAN))
-	var pts := PackedVector3Array([start-output*LEAD,start])
+	var pts := PackedVector3Array([start-output*(.12 if a.kind=="junction" else LEAD),start])
 	var j := 1
 	var prev := output
 	for k in range(1,count+1):
@@ -73,7 +73,7 @@ static func plan(a: Dictionary, b: Dictionary, region: Region) -> Dictionary:
 		if column<.55 or column>1.81: return _fail("Track needs flatter ground.",middle)
 		pts.append(here)
 		prev=heading
-	pts.append(end+intake*LEAD)
+	pts.append(end+intake*(.12 if b.kind=="junction" else LEAD))
 	return from_points(pts)
 
 

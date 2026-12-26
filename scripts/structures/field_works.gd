@@ -11,6 +11,8 @@ const Annex := preload("res://scripts/structures/annex.gd")
 const Plant := preload("res://scripts/structures/plant.gd")
 const Lead := preload("res://scripts/structures/lead.gd")
 const Track := preload("res://scripts/structures/track.gd")
+const Sled := preload("res://scripts/structures/sled.gd")
+const Turnout := preload("res://scripts/sim/turnout.gd")
 const PROJECTION := preload("res://shaders/projection.gdshader")
 var yard: Yard
 var quality := 1
@@ -65,6 +67,12 @@ func _install(u: Dictionary) -> void:
 	obj.set_meta("work_id",u.id)
 	rigs[u.id]=obj
 	add_child(obj)
+	if u.kind=="junction":
+		var car:=Sled.new()
+		car.name="Deck"
+		obj.add_child(car)
+		car.make({},[21.,36.,58.,88.][clampi(quality,0,3)])
+		car.hide()
 	obj.reset_physics_interpolation()
 	if u.deploy>0.:
 		var effect:=ShaderMaterial.new()
@@ -139,6 +147,16 @@ func _prune(nodes: Dictionary, state: Dictionary) -> void:
 
 
 func _edited(reason: String, _id: int) -> void:
+	if reason=="turn":
+		var panel: Node3D=rigs[_id]
+		panel.rotation.y=yard.units[_id].yaw
+		for wire in yard.adjacent(_id,yard.leads):
+			if not wires.has(wire): continue
+			var old: Node=wires[wire]
+			remove_child(old)
+			old.queue_free()
+			wires.erase(wire)
+		_sync()
 	if reason=="restore":
 		for collection in [rigs,wires,tracks,parcels]: _prune(collection,{})
 		effects.clear()
@@ -199,6 +217,15 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 				var rule := Line.recipe(u)
 				if not rule.is_empty(): phase=minf(1.,phase+extra/rule.time)
 			obj.sample(spin,phase,u.running,Line.fill(u),Line.light(u),Line.fill(u,true))
+			if u.kind=="junction":
+				var pose:=Turnout.pose(u,yard._accum)
+				obj.set_route(pose.angle,u.merge,pose.port if u.powered else "")
+				var car: Sled=obj.get_node("Deck")
+				car.visible=pose.payload!=""
+				if car.visible:
+					car.load_carrier(pose.payload)
+					car.transform=pose.frame
+					car.observe(eye)
 	for line: Dictionary in yard.lines.values():
 		var obj: Track=tracks[line.id]
 		obj.display(line,yard._accum,eye)

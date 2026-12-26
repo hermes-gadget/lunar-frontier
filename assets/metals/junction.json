@@ -1,0 +1,247 @@
+{
+  "model": "junction",
+  "glb": "assets/metals/junction.glb",
+  "source": "art/metals/junction.blend",
+  "generator": "art/metals/foundry.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original fabricated geometry, stroke stencils and seeded PBR maps. No external artwork.",
+  "lod": "Full resolution. Additional LODs depend on import settings.",
+  "godot_aabb": [
+    [
+      -2.5,
+      0.0,
+      -2.476
+    ],
+    [
+      2.5,
+      2.3765,
+      2.5
+    ]
+  ],
+  "godot_markers": [
+    "RailLeft",
+    "RailRight",
+    "RailBranch",
+    "RailStation",
+    "LoadPad",
+    "BranchGateOut",
+    "BranchGateIn",
+    "OperatorPanel",
+    "StatusLamp",
+    "PowerPort"
+  ],
+  "motion": {
+    "Turntable": "Hold at 0 for through traffic. Rotate to -PI/2 for +X to +Z or +PI/2 for -Z to +X. Carry the stopped sled at centre."
+  },
+  "mesh": {
+    "bytes": 7941456,
+    "triangles": 92385,
+    "vertices": 91624,
+    "nodes": {
+      "JunctionSaddle": [
+        0,
+        0,
+        0
+      ],
+      "BranchOut": [
+        0,
+        0,
+        0
+      ],
+      "BranchIn": [
+        0,
+        0,
+        0
+      ],
+      "Turntable": [
+        0,
+        0.693,
+        0
+      ],
+      "RouteThrough": [
+        0,
+        0,
+        0
+      ],
+      "RouteLeft": [
+        0,
+        0,
+        0
+      ],
+      "RouteBranch": [
+        0,
+        0,
+        0
+      ],
+      "JunctionDrive": [
+        0,
+        0,
+        0
+      ],
+      "JunctionStatus": [
+        0,
+        0,
+        0
+      ],
+      "JunctionPanel": [
+        0,
+        0,
+        0
+      ],
+      "RailLeft": [
+        -2.5,
+        1.05,
+        0
+      ],
+      "RailRight": [
+        2.5,
+        1.05,
+        0
+      ],
+      "RailBranch": [
+        0,
+        1.05,
+        2.5
+      ],
+      "RailStation": [
+        0,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "BranchGateOut": [
+        -0.815,
+        1.159,
+        2.156
+      ],
+      "BranchGateIn": [
+        0.815,
+        1.159,
+        2.156
+      ],
+      "OperatorPanel": [
+        0,
+        1.413,
+        -2.452
+      ],
+      "StatusLamp": [
+        0.991,
+        2.235,
+        -1.931
+      ],
+      "PowerPort": [
+        2.407,
+        0.978,
+        -1.713
+      ]
+    },
+    "surfaces": 70,
+    "materials": 27,
+    "normal_mapped_materials": 14,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  },
+  "rail_ports": {
+    "RailLeft": [
+      -2.5,
+      1.05,
+      0
+    ],
+    "RailStation": [
+      0,
+      1.05,
+      0
+    ],
+    "RailRight": [
+      2.5,
+      1.05,
+      0
+    ],
+    "RailBranch": [
+      0,
+      1.05,
+      2.5
+    ]
+  },
+  "operating_states": {
+    "BranchOut": "Show for splitting main-line cargo to the +Z branch.",
+    "BranchIn": "Show when merging traffic from the +Z branch.",
+    "RouteThrough": "Show ring and outboard strips for reserved port B.",
+    "RouteLeft": "Show ring and outboard strips for reserved port A.",
+    "RouteBranch": "Show ring and outboard strips for reserved port C.",
+    "JunctionStatus": "Operating bars and caged beacon. Bind per instance for idle, active or fault."
+  },
+  "axes": {
+    "Turntable": {
+      "kind": "rotate",
+      "axis": "Y",
+      "range": [
+        -1.5707963267948966,
+        1.5707963267948966
+      ]
+    }
+  },
+  "godot_collision_boxes": [
+    {
+      "name": "TurnoutBase",
+      "centre": [
+        0,
+        0.428,
+        0
+      ],
+      "size": [
+        4.69,
+        0.756,
+        4.68
+      ]
+    },
+    {
+      "name": "Drive",
+      "centre": [
+        0,
+        1.423,
+        -1.806
+      ],
+      "size": [
+        3.904,
+        1.452,
+        1.081
+      ]
+    },
+    {
+      "name": "ReturnL",
+      "centre": [
+        -1.778,
+        1.064,
+        1.667
+      ],
+      "size": [
+        1.069,
+        0.872,
+        1.149
+      ]
+    },
+    {
+      "name": "ReturnR",
+      "centre": [
+        1.778,
+        1.064,
+        1.667
+      ],
+      "size": [
+        1.069,
+        0.872,
+        1.149
+      ]
+    }
+  ]
+}

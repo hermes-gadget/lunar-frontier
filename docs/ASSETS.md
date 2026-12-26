@@ -59,3 +59,9 @@ Industrial models retain full source geometry and Godot mesh LODs. Low and dista
 [Rebuild the pressure extensions](../art/settlement/README.md) from the original Blender masters. C02 uses 534,764 runtime triangles and W03 uses 546,760. Each has eight 1024 × 1024 maps, separately switched arrival props, original instrument lettering, four primary cabin lights and eight task lights. Their Blender registration drawings provide seal motion, workstation markers and furniture collision in metres. Runtime light energy and specular response are set for the game camera.
 
 The first-person inspection enters from the H01 ramp. It verifies both collars, the C02 mess and berths, the W03 plant rack, circuit bench and navigation displays. Moonlight visibility, powered task lighting, emergency power and the arrival groups are controlled by the expedition. The crew animation review is separate.
+
+### Finish machining and the build book
+
+The [metals masters and verifier](../art/metals/README.md) cover F01, A02, J01 and six payloads with paired near and distant variants. GLB manifests sit alongside each export. The furnace weighs in with a moving charge bell and a ring rotor. A02 has independent feed, tool and optical stages. J01 shares angular position with its load and preserves that position through an interruption.
+
+Build book photographs in `assets/plates` come from a separate transparent Godot camera aimed at the actual rigs. See [the plate rig](../tools/plates.gd). The in-world preview copies posed geometry into a temporary tree with a depth-aware projector material. The installed structure uses its original surfaces.

@@ -1,0 +1,257 @@
+class_name SiteOverlay
+extends "res://scripts/ui/drawing.gd"
+## Visor registration for survey projections, power circuits and sled sockets.
+## Render positions come from actual camera transforms and installation ports.
+const Catalog := preload("res://scripts/sim/catalog.gd")
+const Fabricator := preload("res://scripts/session/fabricator.gd")
+const Book := preload("res://scripts/ui/construction.gd")
+const Line := preload("res://scripts/sim/production.gd")
+const Yard := preload("res://scripts/sim/yard.gd")
+var field: Node
+var tool: Fabricator
+var yard: Yard
+var camera: Camera3D
+var time := 0.
+var scan := 0.
+var titles: Array[Rect2]=[]
+
+
+func setup(game: Node) -> void:
+	field=game
+	name="Site telemetry"
+	tool=game.fabricator
+	yard=game.yard
+	camera=game.camera
+
+
+func refresh(dt: float) -> void:
+	time+=dt
+	scan=maxf(0.,scan-dt)
+	if field.free_look and (tool.operating() or scan>0.):
+		show()
+		queue_redraw()
+	elif visible: hide()
+
+
+func _project(p: Vector3) -> Vector2:
+	return camera.unproject_position(p)/units
+
+
+func _segment(a: Vector3, b: Vector3, tint: Color, width := 2.) -> void:
+	var za:=(-camera.global_basis.z).dot(a-camera.position)
+	var zb:=(-camera.global_basis.z).dot(b-camera.position)
+	var near:=camera.near+.1
+	if za<=near and zb<=near: return
+	if za<=near: a=a.lerp(b,(near-za)/(zb-za))
+	elif zb<=near: b=b.lerp(a,(near-zb)/(za-zb))
+	var p:=_project(a)
+	var q:=_project(b)
+	line(p,q,Color(INK,.66),width+2.)
+	line(p,q,tint,width)
+
+
+func _outline(plan: Dictionary, tint: Color, future := false) -> void:
+	var half: Vector2=plan.size*.5
+	var corners: Array[Vector3]=[]
+	for side in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+		var p: Vector3=plan.center+Vector3(half.x*side.x,.09,half.y*side.y).rotated(Vector3.UP,plan.yaw)
+		corners.append(p)
+	for i in 4:
+		var a:=corners[i]
+		var b:=corners[(i+1)%4]
+		if future:
+			_segment(a,a.lerp(b,.29),tint)
+			_segment(b,b.lerp(a,.29),tint)
+		else:
+			_segment(a,b,tint)
+			_segment(a,a+Vector3.UP*.55,tint,3.)
+			_segment(a,a.lerp(b,.15),tint,4.)
+			_segment(b,b.lerp(a,.15),tint,4.)
+
+
+func _arrows(points: PackedVector3Array, tint: Color, directed := true) -> void:
+	if points.size()<2: return
+	var d:=fmod(time*51.,98.)
+	for i in range(1,points.size()):
+		var a:=points[i-1]
+		var b:=points[i]
+		_segment(a,b,tint)
+		if camera.is_position_behind(a) or camera.is_position_behind(b) or not directed: continue
+		var left:=_project(a)
+		var right:=_project(b)
+		var run:=left.distance_to(right)
+		if run>12000.: continue
+		while d<=run:
+			var point:=left.lerp(right,d/maxf(.00001,run))
+			if Rect2(Vector2.ZERO,span).has_point(point):
+				chevron(point,left.direction_to(right),9.,INK,5.)
+				chevron(point,left.direction_to(right),9.,tint,3.)
+			d+=98.
+		d-=run
+
+
+func _label(at: Vector3, text: String, tint: Color, force := false) -> void:
+	if camera.is_position_behind(at): return
+	var point:=_project(at)
+	if point.x<10. or point.y<56. or point.x>span.x-10. or point.y>span.y-127.: return
+	var w:=measure(text,18,strong)+38.
+	point.x=clampf(point.x,w*.5+8.,span.x-w*.5-8.)
+	var r:=Rect2(point.x-w*.5,point.y-18,w,36)
+	if not force:
+		for used in titles:
+			if r.intersects(used): return
+	titles.append(r.grow(5.))
+	draw_rect(r,DARK)
+	line(r.position+Vector2(1,0),r.position+Vector2(1,r.size.y),tint,3.)
+	copy(r.get_center(),text,18,tint,strong,.5)
+
+
+func _ports(info: Dictionary) -> void:
+	if not Catalog.CARDS[info.kind].get("rail",false): return
+	var ports:=["A","B"]
+	if info.kind=="junction": ports.append("C")
+	for letter in ports:
+		var inlet: bool=letter=="A"
+		if info.kind=="digger" and inlet: continue
+		var port:=Catalog.port(info,letter)
+		var ink:=Color("85caff") if inlet else COPPER
+		if camera.is_position_behind(port): continue
+		var p:=_project(port)
+		draw_circle(p,13.,INK)
+		pip(p,10.,ink,true)
+		_segment(port,port+Vector3.UP*.7,ink)
+		_label(port+Vector3.UP*.72,"C / AUX" if letter=="C" else ("IN" if inlet else "OUT"),ink)
+
+
+func _overlay() -> void:
+	for line_data: Dictionary in yard.lines.values():
+		if tool.mode not in ["reclaim","rail"] and not scan>0. and not tool.aerial: continue
+		if camera.position.distance_squared_to(yard.units[line_data.a].position)>80000.: continue
+		var working: bool=line_data.duty in ["making","idle"]
+		_arrows(line_data.path.points,OKAY if working else WARN,line_data.running)
+	for wire: Dictionary in yard.leads.values():
+		if tool.mode!="wire" and scan<=0.: continue
+		var a: Dictionary=yard.units[wire.a]
+		var b: Dictionary=yard.units[wire.b]
+		if minf(camera.position.distance_to(a.position),camera.position.distance_to(b.position))>211.: continue
+		var start: Vector3=a.position+Vector3.UP*1.78
+		var end: Vector3=b.position+Vector3.UP*1.78
+		_segment(start,end,Color(OKAY if wire.closed else ERROR,.61),2.)
+	if tool.ghost and not tool.plan.is_empty():
+		var color: Color=field.visor.color_ok if tool.valid else ERROR
+		_outline(tool.plan,color)
+		for future in tool.next_hints:
+			_outline(future,Color(OKAY if future.ok else WARN,.76),true)
+			_label(future.center+Vector3.UP*1.37,Catalog.noun(future.kind),OKAY if future.ok else WARN)
+		_ports(tool.plan)
+		if tool.nearest:
+			var p: Vector3=yard.units[tool.nearest].position
+			_segment(p+Vector3.UP*1.48,tool.plan.position+Vector3.UP*1.48,OKAY)
+			_label(p+Vector3.UP*2.05,"Link  "+tool.tag(tool.nearest),OKAY)
+		for site in tool.site_hints:
+			if field.actor.position.distance_to(site.position)>4.:
+				var d: float=field.actor.position.distance_to(site.position)
+				field_marker(site.position,site.name+"   "+distance_text(d),WARN)
+	if tool.link_path.size()>1:
+		_arrows(tool.link_path,(OKAY if tool.valid else (ERROR if tool.target>0 and tool.target!=tool.selected else WARN)),true)
+	if scan<=0. and tool.mode not in ["wire","rail","reclaim"] and tool.aerial==0: return
+	for u: Dictionary in yard.units.values():
+		if tool.mode=="reclaim" and tool.target>0 and tool.target!=u.id: continue
+		var key: bool=u.id in [tool.target,tool.selected]
+		var distance:=camera.position.distance_to(u.position)
+		if not key and distance>214.: continue
+		if tool.mode=="rail" and not Catalog.CARDS[u.kind].get("rail",false): continue
+		if tool.mode=="rail" and (key or distance<22.): _ports(u)
+		var ink:=OKAY if u.powered else WARN
+		if key: ink=COPPER
+		var world: Vector3=u.position+Vector3.UP*(Catalog.CARDS[u.kind].height+.6)
+		var nameplate:=tool.tag(u.id)
+		if key or scan>0.:
+			if u.duty=="ready" or u.duty=="making": nameplate+="    %+.2f kW"%u.flow
+			else: nameplate+="    "+Line.STATUS.get(u.duty,"")
+		_label(world,nameplate,ink,key)
+	if scan>0.:
+		for item in Catalog.SEAMS:
+			var site: Vector3=yard.field.site(Catalog.SEAMS[item])
+			if field.actor.position.distance_to(site)>850.: continue
+			if yard.sandbox or Catalog.Book.RULES[item][1]<=yard.phase:
+				_label(site+Vector3.UP*3.,Catalog.noun(item),Catalog.CARGO[item].tone)
+		for c: Dictionary in yard.caches.values():
+			_label(c.position+Vector3.UP*1.62,"Returned stock",OKAY)
+
+
+func field_marker(at: Vector3, title: String, tint: Color) -> void:
+	var loc:=camera.to_local(at)
+	var p:=center+Vector2(signf(loc.x)*span.x,0.) if loc.z>=-.01 else _project(at)
+	var offset:=p-center
+	var bound:=center-Vector2(220,246)
+	var ratio:=maxf(absf(offset.x)/bound.x,absf(offset.y)/bound.y)
+	if ratio>1.:
+		p=center+offset/ratio
+		chevron(p+offset.normalized()*23.,offset.normalized(),9.,tint,3.)
+	if p.distance_to(center)<62.: return
+	pip(p,11.,tint)
+	copy(p+Vector2.DOWN*35,title,20,tint,strong,.5,true)
+
+
+func _legend(index: Vector2, op: String, label: String) -> float:
+	var key: String=field.inputs.hint(op)
+	var w:=keycap(index,key,18,TEXT,NAVY)
+	copy(index+Vector2(w+11,0),label,19,TEXT,strong)
+	return w+measure(label,19,strong)+39.
+
+
+func _draw() -> void:
+	if not visible or not field: return
+	interface_scale=field.visor.interface_scale
+	layout()
+	titles.clear()
+	_overlay()
+	if not tool.operating(): return
+	draw_circle(center,4.,INK)
+	draw_circle(center,2.3,PAPER)
+	if tool.hold>0.: ring(center,29.,tool.hold/tool.RECLAIM_TIME,COPPER,6.)
+	var p:=Vector2(margin,margin+10)
+	if tool.aerial!=0:
+		var label:="SURVEY RELAY    /    %02d    ·    %.0f m"%[tool.aerial,tool.height]
+		copy(Vector2(center.x,p.y),label,21,OKAY,SMALL,.5,true)
+	if tool.mode=="":
+		var foot:=Vector2(center.x-380.,span.y-72.)
+		draw_rect(Rect2(foot-Vector2(24,36),Vector2(804,72)),DARK)
+		foot.x+=_legend(foot,"build","Build")
+		foot.x+=_legend(foot,"use","Inspect")
+		foot.x+=_legend(foot,"jump","Raise")
+		foot.x+=_legend(foot,"slow","Precision / lower")
+		_legend(foot,"back","Exit")
+		return
+	var info:=Book.spec(tool.mode)
+	var tint: Color=field.visor.color_ok if tool.valid else WARN
+	var r:=Rect2(margin-14.,margin-10.,442.,119. if tool.ghost else 92.)
+	draw_rect(r,DARK)
+	line(r.position,r.position+Vector2(0,r.size.y),COPPER,4.)
+	copy(p+Vector2(8,3),info.code+"    /    SITE TOOLS",18,COPPER,SMALL)
+	copy(p+Vector2(8,39),info.name,28,PAPER,strong)
+	if tool.ghost:
+		var angle:=roundi(fposmod(-rad_to_deg(tool.plan.yaw),360.))
+		var d: float=tool.plan.position.distance_to(field.actor.position)
+		var price: String="FREE" if yard.unlimited else "%d OF %d FR"%[info.cost,yard.available_frames(tool.plan.position)]
+		copy(p+Vector2(8,77),"%03d°     %.1f m     %s"%[angle,d,price],19,SUB,SMALL)
+	var w:=minf(span.x-2.*margin,1120.)
+	var h:=173. if tool.detail!="" else 139.
+	var box:=Rect2(center.x-w*.5,span.y-h-margin*.63,w,h)
+	draw_rect(box,DARK)
+	line(box.position,box.position+Vector2(w,0),tint,3.)
+	var text:=Vector2(center.x,box.position.y+39.)
+	clipped(text-Vector2(minf(w-56.,measure(tool.note,25,strong))*.5,0),tool.note,25,w-56.,tint,strong)
+	if tool.detail!="": copy(text+Vector2(0,37),tool.detail,21,PAPER,null,.5)
+	var bottom:=Vector2(box.position.x+28.,box.end.y-38.)
+	line(bottom-Vector2(0,32),bottom+Vector2(w-56.,-32),Color(BORDER,.63))
+	var operation:="Build" if tool.ghost else ("Hold" if tool.mode=="reclaim" else "Select")
+	bottom.x+=_legend(bottom,"action",operation)
+	if tool.ghost:
+		bottom.x+=_legend(bottom,"left","Left")
+		bottom.x+=_legend(bottom,"right","Right")
+		bottom.x+=_legend(bottom,"slow","Fine")
+		if not tool.plan.parent: bottom.x+=_legend(bottom,"survey","Auto link "+("on" if tool.auto_wire else "off"))
+	if tool.mode!="reclaim": bottom.x+=_legend(bottom,"run","Repeat")
+	_legend(bottom,"back","Cancel")

@@ -1,0 +1,539 @@
+class_name SiteFabricator
+extends Node3D
+## Projection, contact selection and survey-mast camera. It never mutates a
+## construction plan. FieldYard receives a fresh request for each confirmation.
+const Yard := preload("res://scripts/sim/yard.gd")
+const Works := preload("res://scripts/structures/field_works.gd")
+const Foundation := preload("res://scripts/sim/foundation.gd")
+const Book := preload("res://scripts/ui/construction.gd")
+const Catalog := preload("res://scripts/sim/catalog.gd")
+const Grid := preload("res://scripts/sim/grid.gd")
+const Line := preload("res://scripts/sim/production.gd")
+const ControlDeck := preload("res://scripts/input/bindings.gd")
+const RECLAIM_TIME := .67
+const SETTLEMENT := Vector3(17.,0.,-8.)
+const SNAP := 9.
+const MAST_RANGE := 86.
+const HOVER := 1.56
+const ANGLE := PI/12.
+const VALID := Color("6ef4de")
+const INVALID := Color("ff6044")
+signal placed(id: int)
+signal changed
+
+var game: Node
+var controls: ControlDeck
+var yard: Yard
+var camp: Works
+var camera: Camera3D
+var mode := ""
+var selected := 0
+var target := 0
+var plan := {}
+var yaw := 0.
+var heading := 0.
+var ghost: Node3D
+var material: ShaderMaterial
+var auto_wire := true
+var nearest := 0
+var snapped := ""
+var link_path := PackedVector3Array()
+var site_hints: Array[Dictionary]=[]
+var next_hints: Array[Dictionary]=[]
+var note := ""
+var detail := ""
+var valid := false
+var hold := 0.
+var last_built := 0
+var previous := ""
+var aerial := 0
+var pivot := Vector3.ZERO
+var height := 27.
+var _tilt := -.99
+var _zoom := 0.
+var _confirm := false
+var _rt := false
+var _held_target := 0
+var _time := 0.
+var _guide_ticket := ""
+var _history: Array[int]=[]
+
+
+func setup(field: Node) -> void:
+	name="Survey tools"
+	game=field
+	controls=field.inputs
+	yard=field.yard
+	camp=field.camp
+	camera=field.camera
+
+
+func operating() -> bool:
+	return not mode.is_empty() or aerial!=0
+
+
+func _release() -> void:
+	if is_instance_valid(ghost):
+		remove_child(ghost)
+		ghost.queue_free()
+		ghost=null
+	material=null
+	selected=0
+	target=0
+	mode=""
+	hold=0.
+	_held_target=0
+	_confirm=false
+	_zoom=0.
+	valid=false
+	plan={}
+	site_hints.clear()
+	next_hints.clear()
+	note=""
+	detail=""
+	nearest=0
+	link_path.clear()
+	_guide_ticket=""
+
+
+func cancel(all := false) -> void:
+	if not all and selected!=0:
+		selected=0
+		plan={}
+		link_path.clear()
+		changed.emit()
+		return
+	var was_empty:=mode.is_empty()
+	_release()
+	if all or was_empty: leave_mast()
+	changed.emit()
+
+
+func equip(kind: String, from := 0) -> void:
+	if not Book.available(kind): return
+	_release()
+	mode=kind
+	selected=from
+	previous=kind
+	if not Book.TOOLS.has(kind):
+		_make_ghost(kind)
+		yaw=Grid.face_sun(yard.time) if mode=="solar" else 0.
+		if kind=="digger":
+			for mineral: String in Catalog.SEAMS:
+				if not yard.sandbox and Catalog.Book.RULES[mineral][1]>yard.phase: continue
+				site_hints.append({"position":yard.field.site(Catalog.SEAMS[mineral]),"name":Catalog.noun(mineral)})
+		elif kind=="hearth" and yard.closest("hearth",SETTLEMENT,60.)==0:
+			site_hints.append({"position":yard.field.ground(Foundation.xz(SETTLEMENT)),"name":"Landing Bench"})
+		elif kind=="solar": site_hints.append({"position":yard.field.site("Sun Saddle"),"name":"Sun Saddle"})
+		elif Catalog.CARDS[kind].has("collar"):
+			var parent: String=Catalog.CARDS[kind].collar
+			for u: Dictionary in yard.units.values():
+				if u.kind==parent and yard.collar(u.id)==0:
+					site_hints.append({"position":u.position+Vector3.BACK.rotated(Vector3.UP,u.yaw)*9.,"name":"Rear collar"})
+	changed.emit()
+
+
+func _make_ghost(kind: String) -> void:
+	# Use only the visible geometry of the posed rig. Omitting the live
+	# door lights, collision, label and glass overrides keeps the projection
+	# independent of an actual commissioned object using the same meshes.
+	var rig:=Works.assembly(kind,"ore",false)
+	ghost=Node3D.new()
+	ghost.name="Projection"
+	ghost.hide()
+	add_child(ghost)
+	material=ShaderMaterial.new()
+	material.shader=preload("res://shaders/site_preview.gdshader")
+	material.set_shader_parameter("height",Catalog.CARDS[kind].height)
+	for item: MeshInstance3D in rig.find_children("*","MeshInstance3D",true,false):
+		var xform:=item.transform
+		var include:=item.visible
+		var ancestor:=item.get_parent()
+		while ancestor!=rig:
+			if ancestor is Node3D:
+				xform=ancestor.transform*xform
+				include=include and ancestor.visible
+			ancestor=ancestor.get_parent()
+		if not include: continue
+		var part:=MeshInstance3D.new()
+		part.mesh=item.mesh
+		part.transform=xform
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if DisplayServer.get_name()!="headless": part.material_override=material
+		ghost.add_child(part)
+	rig.free()
+
+
+func use_mast(mast := 0) -> bool:
+	if aerial!=0:
+		leave_mast()
+		return true
+	if mast==0: mast=yard.closest("mast",game.actor.position,36.,true)
+	if mast==0 or not yard.units.has(mast) or not yard.units[mast].powered:
+		game.report("Survey view","Move within 36 m of a powered survey relay.")
+		return false
+	aerial=mast
+	heading=game.actor.yaw
+	pivot=yard.units[aerial].position
+	_tilt=-1.05
+	height=26.
+	game.lamp.visible=false
+	controls.clear()
+	camera.reset_physics_interpolation()
+	changed.emit()
+	return true
+
+
+func leave_mast() -> void:
+	if aerial==0: return
+	aerial=0
+	camera.transform=game.actor.eye_transform()
+	camera.fov=game.fov
+	controls.clear()
+	camera.reset_physics_interpolation()
+	changed.emit()
+
+
+func survey_camera(dt: float, move: bool) -> void:
+	if not yard.units.has(aerial) or not yard.units[aerial].powered:
+		leave_mast()
+		game.report("Survey signal lost","Restore power to the relay.")
+		return
+	var base: Vector3=yard.units[aerial].position
+	if move:
+		var delta:=controls.look(dt,.82)
+		heading=wrapf(heading-delta.x,-PI,PI)
+		_tilt=clampf(_tilt-delta.y,-1.515,-.46)
+		var axis:=controls.walk()
+		var rate:=height*.64*(1.92 if controls.sprint() else (.32 if controls.held("slow") else 1.))
+		pivot+=Vector3(axis.x,0,axis.y).rotated(Vector3.UP,heading)*dt*rate
+		var mounted: Vector2=Foundation.xz(pivot-base).limit_length(MAST_RANGE)
+		pivot=yard.field.ground(Foundation.xz(base)+mounted)
+		if controls.held("jump"): height=clampf(height+( -1. if controls.held("slow") else 1.)*dt*27.,9.,68.)
+	camera.fov=54.
+	var aim:=Basis(Vector3.UP,heading)*Basis(Vector3.RIGHT,_tilt)
+	var eye:=pivot+aim.z*height
+	eye.y=maxf(yard.field.height(eye.x,eye.z)+2.7,eye.y)
+	camera.transform=Transform3D(aim,eye)
+
+
+func input(event: InputEvent) -> bool:
+	if not operating(): return false
+	if controls.pressed(event,"back"):
+		cancel()
+		game.audio.one("select","Interface")
+		return true
+	if controls.pressed(event,"camera"):
+		use_mast()
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		var direction:=1. if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.
+		if aerial!=0: height=clampf(height-3.*direction,9.,68.)
+		else: _zoom=clampf(_zoom+direction*.8,-12.,12.)
+		return true
+	if mode=="":
+		if controls.pressed(event,"use") or controls.pressed(event,"action"):
+			_confirm=true
+			return true
+		return false
+	if controls.pressed(event,"left",true) or controls.pressed(event,"right",true):
+		var sign_turn:=1 if controls.pressed(event,"left",true) else -1
+		yaw=wrapf(yaw+sign_turn*(deg_to_rad(2.) if controls.held("slow") else ANGLE),-PI,PI)
+		game.audio.one("select","Interface",-3.,1.08)
+		return true
+	if controls.pressed(event,"survey") and ghost:
+		auto_wire=not auto_wire
+		game.audio.one("select","Interface")
+		return true
+	if event is InputEventJoypadMotion and event.axis==JOY_AXIS_TRIGGER_RIGHT:
+		if event.axis_value<.38: _rt=false
+		elif event.axis_value>.72 and not _rt:
+			_rt=true
+			_confirm=true
+		return true
+	if controls.pressed(event,"use") or controls.pressed(event,"action"):
+		_confirm=true
+		return true
+	return false
+
+
+func _avoid() -> Array:
+	var rover=game.pilot.rover
+	return [
+		{"position":game.actor.position,"size":Vector2(1.1,1.1),"yaw":0.,"reason":"Suit","id":-4},
+		{"position":rover.position,"size":Vector2(3.35,5.65),"yaw":rover.rotation.y,"reason":"Kestrel","id":-5}]
+
+
+func floor_point() -> Vector3:
+	if aerial!=0: return pivot
+	var eye:=camera.position
+	var ray: Vector3 = -camera.basis.z
+	var flat:=Vector3(ray.x,0.,ray.z).normalized()
+	var reach:=Yard.MAX_REACH
+	var dz:=ray.y/maxf(.0001,Vector2(ray.x,ray.z).length())
+	# Solve the first terrain intersection. It remains stable when the
+	# projected mesh spans an existing collider or a pressure collar.
+	var i:=1.
+	while i<=reach+.00001:
+		var p:=eye+flat*i
+		if p.y+dz*i<=yard.field.height(p.x,p.z):
+			var low:=maxf(0.,i-1.)
+			for n in 7:
+				var mid: float=(i+low)*.5
+				p=eye+flat*mid
+				if p.y+dz*mid<=yard.field.height(p.x,p.z): i=mid
+				else: low=mid
+			reach=i
+			break
+		i+=1.
+	return yard.field.ground(Foundation.xz(eye+flat*clampf(reach+_zoom,2.25,Yard.MAX_REACH)))
+
+
+func _row_snap(point: Vector3) -> Dictionary:
+	var result:={}
+	if not Catalog.CARDS[mode].get("rail",false): return result
+	var best:=2.62
+	for u: Dictionary in yard.units.values():
+		if not Catalog.CARDS[u.kind].get("rail",false): continue
+		var distance:=point.distance_to(u.position)
+		if distance>72.: continue
+		var local: Vector3=(point-u.position).rotated(Vector3.UP,-u.yaw)
+		if u.kind=="junction" and local.z>6.5 and absf(local.x)<best:
+			best=absf(local.x)
+			var branch: Vector3=u.position+Vector3.BACK.rotated(Vector3.UP,u.yaw)*maxf(SNAP,snappedf(local.z,1.))
+			var merging:=mode=="digger" or cos(yaw-u.yaw-PI*.5)>.71
+			result={"position":branch,"yaw":u.yaw+(PI*.5 if merging else -PI*.5),"machine":u.id}
+			continue
+		var nearest_x:=signf(local.x)*maxf(SNAP,snappedf(absf(local.x),1.))
+		if mode=="digger" and nearest_x>0: continue
+		if absf(nearest_x)<=SNAP+1.1: nearest_x=signf(nearest_x)*SNAP
+		var snap: Vector3=u.position+Vector3.RIGHT.rotated(Vector3.UP,u.yaw)*nearest_x
+		var gap:=Foundation.xz(snap-point).length()
+		if gap<best:
+			best=gap
+			result={"position":snap,"yaw":u.yaw,"machine":u.id}
+	return result
+
+
+func _site() -> void:
+	var point:=floor_point()
+	var angle:=yaw
+	snapped=""
+	if not controls.held("slow"):
+		point=point.snapped(Vector3(.5,0,.5))
+		if mode=="hearth" and not site_hints.is_empty() and Foundation.xz(point-SETTLEMENT).length()<4.75:
+			point=SETTLEMENT
+			snapped="Landing Bench"
+		if mode=="digger":
+			for hint: Dictionary in site_hints:
+				if Foundation.xz(point-hint.position).length()<2.5:
+					point=hint.position
+					snapped=hint.name
+					break
+		var lane:=_row_snap(point)
+		if not lane.is_empty():
+			point=lane.position
+			angle=lane.yaw
+			snapped="Aligned with "+tag(lane.machine)
+	plan=yard.preview(mode,point,angle,_avoid())
+	if plan.parent!=0:
+		snapped="Rear collar"
+		if aerial==0 and game.actor.position.distance_to(plan.position)>Yard.MAX_REACH:
+			plan.ok=false
+			plan.message="Move closer to the rear collar."
+	valid=plan.ok
+	note=plan.message
+	if valid and snapped!="": note=snapped
+	ghost.position=plan.position
+	ghost.rotation.y=plan.yaw
+	ghost.show()
+	material.set_shader_parameter("signal_color",VALID if valid else INVALID)
+	material.set_shader_parameter("elevation",plan.position.y)
+	detail=""
+	if mode=="hearth": _growth()
+	elif mode=="solar":
+		var s:=yard.grid.panel_at(plan.position,plan.yaw,yard.time)
+		var later:=yard.grid.panel_at(plan.position,plan.yaw,yard.time+300.)
+		detail="Now  %.2f kW      +5 min  %.2f kW"%[s.kw,later.kw]
+		if valid and s.reason!="": note=s.reason
+	elif mode=="digger" and plan.mineral!="":
+		var time: float=Catalog.Book.RULES[plan.mineral][2]
+		detail="%s    /    %.1f per min"%[Catalog.noun(plan.mineral),60./time]
+	nearest=0
+	var best:=24.
+	if auto_wire and not plan.parent:
+		for u: Dictionary in yard.units.values():
+			var d: float=plan.position.distance_to(u.position)
+			if d<best:
+				nearest=u.id
+				best=d
+
+
+func _growth() -> void:
+	var ticket:="%v/%f/%d"%[plan.position,plan.yaw,yard.revision]
+	if ticket!=_guide_ticket:
+		next_hints.clear()
+		for extension in ["crew_wing","workshop"]:
+			var pos: Vector3=plan.position+Vector3.BACK.rotated(Vector3.UP,plan.yaw)*10.*(1+next_hints.size())
+			var hint:=yard.survey.plan(extension,pos,plan.yaw,yard.obstacles(),true)
+			next_hints.append(hint)
+		_guide_ticket=ticket
+	detail="Room for both wings"
+	for hint in next_hints:
+		if not hint.ok:
+			detail="Future "+Catalog.noun(hint.kind).to_lower()+" blocked"
+			break
+
+
+func tag(id: int) -> String:
+	if yard.units.has(id): return "%s / %02d"%[Catalog.CARDS[yard.units[id].kind].code,id]
+	if yard.lines.has(id): return "Conveyor %02d"%id
+	if yard.leads.has(id): return "Lead %02d"%id
+	return "Site %02d"%id
+
+
+func _links() -> void:
+	valid=false
+	detail=""
+	link_path.clear()
+	if selected and not yard.units.has(selected): selected=0
+	var span:=67. if aerial!=0 else 21.
+	if mode=="wire": span=198.
+	if mode=="rail": span=119.
+	if mode=="wire" and selected>0 and yard.units[selected].kind=="pylon": span=1410.
+	target=camp.aim(camera,game.actor,span,mode=="reclaim")
+	if mode=="reclaim":
+		note="Aim at the installation or track to reclaim."
+		valid=yard.units.has(target) or yard.lines.has(target)
+		if valid:
+			note="Hold to reclaim "+(Catalog.noun(yard.units[target].kind)+"  ·  "+tag(target) if yard.units.has(target) else tag(target))
+			var obj: Dictionary=yard.units.get(target,yard.lines.get(target,{}))
+			detail=("%d frame"%obj.cost if obj.cost==1 else "%d frames"%obj.cost)+"     /     Stores remain on site"
+			if yard.collar(target)!=0:
+				note="Detach the rear wing first."
+				valid=false
+		return
+	var rail:=mode=="rail"
+	if not selected:
+		note="Select an output machine." if rail else "Select a power socket."
+		if not yard.units.has(target): return
+		var u: Dictionary=yard.units[target]
+		if rail and not Catalog.CARDS[u.kind].get("rail",false):
+			note="This installation has no sled port."
+			return
+		note="From "+tag(target)
+		detail=Catalog.noun(u.kind)
+		valid=true
+		return
+	var src: Dictionary=yard.units[selected]
+	var start: Vector3=src.position+Vector3.UP*HOVER
+	if rail: start=Catalog.rail_port(src.position,src.yaw,false)
+	link_path.append(start)
+	if target==selected or not yard.units.has(target):
+		note="Select a receiving machine." if rail else "Select the second socket."
+		var point:=floor_point()
+		detail="From "+tag(selected)+"    /    %.1f m"%start.distance_to(point)
+		link_path.append(point+Vector3.UP*.34)
+		return
+	var dest: Dictionary=yard.units[target]
+	link_path.append(dest.position+Vector3.UP*HOVER)
+	var distance: float=src.position.distance_to(dest.position)
+	if rail:
+		var path:=yard.rail_check(selected,target)
+		note=path.message
+		valid=path.ok
+		if valid:
+			link_path=path.points
+			distance=path.length
+	else:
+		note=yard.link_check(selected,target)
+		valid=note.is_empty()
+		if valid: note="Connect power"
+	detail="%s    to    %s    /    %.1f m"%[tag(selected),tag(target),distance]
+
+
+func step(dt: float) -> void:
+	_time+=dt
+	if not operating() or not game.free_look:
+		_confirm=false
+		hold=0.
+		return
+	if mode=="":
+		if _confirm:
+			var id:=camp.aim(camera,game.actor,110.)
+			if yard.units.has(id): game.inspect(id)
+			else: game.screen_requested.emit("build")
+		_confirm=false
+		return
+	if ghost: _site()
+	else: _links()
+	var commit:=_confirm
+	_confirm=false
+	if mode=="reclaim":
+		if _held_target!=target:
+			hold=0.
+			_held_target=target
+		if valid and (controls.held("use") or controls.held("action")): hold+=dt
+		else: hold=0.
+		if hold<RECLAIM_TIME: return
+		hold=0.
+	elif not commit: return
+	if not valid:
+		game.audio.one("select","Interface",-2.,.57)
+		controls.rumble(.14,.25,.13)
+		return
+	if mode=="reclaim":
+		recover(target)
+		return
+	if not ghost and not selected:
+		selected=target
+		game.audio.one("select","Interface")
+		return
+	var id:=0
+	if ghost:
+		id=yard.construct(mode,plan.position,plan.yaw,_avoid(),auto_wire)
+	elif mode=="wire": id=yard.wire(selected,target)
+	else: id=yard.rail(selected,target)
+	if id<1:
+		game.report("Cannot install",yard.last_error)
+		return
+	last_built=id
+	_history.append(id)
+	game.audio.one("lock","Machinery",-2.,1.22)
+	controls.rumble(.28,.32,.12)
+	var label: String=Book.spec(mode).name
+	var line: String=tag(id)
+	if ghost and nearest>0: line+="    /    Linked to "+tag(nearest)
+	if ghost and not nearest and not plan.parent: line+="    /    Connect a power lead"
+	if not ghost: line+="    /    "+tag(selected)+" to "+tag(target)
+	game.report(label+" installed",line)
+	placed.emit(id)
+	if controls.held("run") and not mode in ["hearth","crew_wing","workshop"]:
+		if not ghost: selected=target
+	else: _release()
+	changed.emit()
+
+
+func recover(id: int) -> bool:
+	var label:=tag(id)
+	var amount:=yard.dismantle(id,game.actor.position,game.pilot.rover.position)
+	if amount<0:
+		game.report("Cannot reclaim",yard.last_error)
+		return false
+	game.audio.one("latch","Machinery",-1.,.8)
+	game.report(label+" reclaimed","One build frame returned." if amount==1 else "%d build frames returned."%amount)
+	_history.erase(id)
+	if aerial==id: leave_mast()
+	if mode=="reclaim": _release()
+	changed.emit()
+	return true
+
+
+func undo() -> void:
+	while not _history.is_empty():
+		var id:=_history[-1]
+		if yard.units.has(id) or yard.leads.has(id) or yard.lines.has(id):
+			recover(id)
+			return
+		_history.pop_back()
+	game.report("Nothing to undo","Use Dismantle to reclaim an existing installation.")

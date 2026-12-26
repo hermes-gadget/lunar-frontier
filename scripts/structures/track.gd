@@ -66,7 +66,7 @@ func display(line: Dictionary, fraction: float, eye: Vector3) -> void:
 	for i in carriers.size():
 		var unit := carriers[i]
 		if i>=cars.size():
-			unit.visible=i==0
+			unit.visible=i==0 and not line.get("deck_start",false)
 			if unit.visible:
 				unit.load_carrier("")
 				unit.travel(0.)

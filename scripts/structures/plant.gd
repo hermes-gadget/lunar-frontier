@@ -35,11 +35,11 @@ func make(type: String, mineral := "", physical := true) -> void:
 	for n: Node3D in model.find_children("*","Node3D",true,false):
 		hinge[n.name] = n
 		rest[n.name] = n.position
-		if n.name in [&"StatusLamp",&"DiggerStatus",&"PressStatus"]: _lens(n)
+		if n is MeshInstance3D and (n.name==&"StatusLamp" or n.name.ends_with("Status")): _lens(n)
 		elif n is MeshInstance3D: _register_lights(n)
 	if physical:
 		fit_physics()
-		if kind=="press":
+		if kind in ["press","smelter"]:
 			heat = OmniLight3D.new()
 			heat.name="Die glow"
 			hinge.HeatSource.add_child(heat)
@@ -48,6 +48,16 @@ func make(type: String, mineral := "", physical := true) -> void:
 			heat.light_specular=.25
 			heat.omni_range=2.4
 			heat.omni_attenuation=1.77
+			heat.distance_fade_enabled=true
+			heat.distance_fade_begin=23.
+		elif kind=="assembler":
+			heat=OmniLight3D.new()
+			add_child(heat)
+			heat.position=Vector3(0,2.21,-1.57)
+			heat.light_color=Color("abdfff")
+			heat.light_energy=.87
+			heat.omni_range=1.36
+			heat.light_specular=.19
 			heat.distance_fade_enabled=true
 			heat.distance_fade_begin=23.
 	set_unfolded(1.)
@@ -212,3 +222,30 @@ func sample(shaft_time: float, cycle: float, running: bool, fill: float, signal_
 			for i in 5:
 				hinge["FrontVane"+str(i+1)].rotation.x = -angle
 				hinge["RearVane"+str(i+1)].rotation.x = angle
+		"smelter":
+			var open := smoothstep(.71,.82,cycle)*(1.-smoothstep(.92,.997,cycle))
+			hinge.SmelterRotor.rotation.y=fmod(shaft_time*.76,TAU)
+			hinge.SmelterBell.position.y=rest.SmelterBell.y+.228*open
+			hinge.SmelterHeat.visible=running
+			if heat:
+				heat.visible=running
+				heat.light_energy=(.74+open*.27)*(1.+.07*sin(shaft_time*26.7))
+		"assembler":
+			var angle:=fmod(shaft_time*3.6,TAU)
+			hinge.AssemblerBlank.visible=running or cycle>.001
+			hinge.AssemblerBlank.rotation.x=angle
+			hinge.AssemblerSpindle.rotation.x=angle
+			hinge.AssemblerCarriage.position.x=rest.AssemblerCarriage.x+.474*sin(shaft_time*1.08)
+			hinge.AssemblerScanner.position.x=rest.AssemblerScanner.x+1.01*sin(shaft_time*.81)
+			hinge.ToolLight.visible=running
+			if heat: heat.visible=running
+		"junction": set_route(0.,false,"")
+
+
+func set_route(angle: float, merge: bool, exit: String) -> void:
+	hinge.Turntable.rotation.y=angle
+	hinge.BranchIn.visible=merge
+	hinge.BranchOut.visible=not merge
+	hinge.RouteThrough.visible=exit=="B"
+	hinge.RouteBranch.visible=exit=="C"
+	hinge.RouteLeft.visible=exit=="A"

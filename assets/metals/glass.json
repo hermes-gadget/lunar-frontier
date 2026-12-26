@@ -1,0 +1,69 @@
+{
+  "model": "glass",
+  "glb": "assets/metals/glass.glb",
+  "source": "art/metals/glass.blend",
+  "generator": "art/metals/foundry.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "provenance": "Original fabricated geometry, stroke stencils and seeded PBR maps. No external artwork.",
+  "lod": "Attach glass_far.glb at the same point for distant instancing.",
+  "godot_aabb": [
+    [
+      -0.370647,
+      0.0,
+      -0.532
+    ],
+    [
+      0.370647,
+      0.9035,
+      0.532
+    ]
+  ],
+  "godot_markers": [
+    "Base",
+    "Pickup"
+  ],
+  "motion": {},
+  "mesh": {
+    "bytes": 3551236,
+    "triangles": 11152,
+    "vertices": 11472,
+    "nodes": {
+      "GlassRack": [
+        0,
+        0,
+        0
+      ],
+      "Base": [
+        0,
+        0,
+        0
+      ],
+      "Pickup": [
+        0,
+        1.025,
+        0
+      ]
+    },
+    "surfaces": 13,
+    "materials": 13,
+    "normal_mapped_materials": 8,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  },
+  "interface": "T01",
+  "mount": [
+    0,
+    1.35,
+    0
+  ],
+  "godot_envelope": [
+    0.742,
+    1.025,
+    1.066
+  ]
+}

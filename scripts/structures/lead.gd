@@ -45,7 +45,8 @@ static func terminal(machine: Node3D, kind: String, toward: Vector3) -> Transfor
 			nose=machine.global_basis.x*(1. if side else -1.)
 		_:
 			point=machine.socket("PowerPort")
-			if kind in ["digger","press"]: nose=-nose
+			if kind in ["digger","press","smelter","assembler"]: nose=-nose
+			if kind=="junction": nose=machine.global_basis.x
 	return Transform3D(Basis.looking_at(nose,up),point)
 
 

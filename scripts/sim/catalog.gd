@@ -25,6 +25,15 @@ const CARDS := {
 	"press":{"name":"Sintering press","code":"P01","cost":3,"size":Vector2(5,4),
 		"height":4.82,"kw":2.55,"priority":3,"unlock":1,"art":"industry/press",
 		"capacity":16,"rail":true,"note":"Sinter two loads of quarry feed into a structural frame. Intake on the left, output on the right."},
+	"smelter":{"name":"Vacuum furnace","code":"F01","cost":4,"size":Vector2(5,4),
+		"height":5.32,"kw":5.8,"priority":3,"unlock":2,"art":"metals/smelter",
+		"capacity":24,"rail":true,"note":"Use induction heat for metal recovery, glass and titanium. Check the grid before starting another batch."},
+	"assembler":{"name":"Precision cell","code":"A02","cost":4,"size":Vector2(5,4),
+		"height":4.47,"kw":3.2,"priority":3,"unlock":2,"art":"metals/assembler",
+		"capacity":36,"rail":true,"note":"Machine complex parts from prepared stock. Fit a turnout to merge several delivery lines."},
+	"junction":{"name":"Sled turnout","code":"J01","cost":2,"size":Vector2(5,5),
+		"height":2.38,"kw":.21,"priority":2,"unlock":2,"art":"metals/junction",
+		"capacity":1,"rail":true,"note":"Split freight by product or merge two feeds. Port A receives and B dispatches. Port C can do either."},
 	"purifier":{"name":"Ice purifier","code":"P05","cost":4,"size":Vector2(5,4),
 		"height":4.52,"kw":2.15,"priority":2,"unlock":2,"art":"volatiles/purifier",
 		"capacity":20,"rail":true,"note":"Wash and distil frozen feed from Cold Cut. Store water for the crew or pipe it to electrolysis."},
@@ -36,7 +45,7 @@ const CARDS := {
 		"note":"Heat a core of sintered rock. Slow charging and deep reserves suit outposts in long shadow."},
 	"crew_wing":{"name":"Crew quarters","code":"C02","cost":8,"size":Vector2(9.4,10),
 		"height":4.75,"kw":1.45,"priority":0,"unlock":2,"art":"settlement/crew_wing",
-		"collar":"hearth","note":"Extend the rear of Hearth with four bunks, a mess and workstations for incoming specialists."},
+		"collar":"hearth","note":"Extend the rear of Hearth with three bunks, a mess and workstations for incoming specialists."},
 	"workshop":{"name":"Field laboratory","code":"W03","cost":10,"size":Vector2(9.4,10),
 		"height":5.03,"kw":2.64,"priority":1,"unlock":3,"art":"settlement/workshop",
 		"collar":"crew_wing","note":"Connect to crew quarters to staff the environmental lab, propagation beds and mobility shop."},
@@ -55,8 +64,8 @@ const BASIC_CARGO := {
 	"ore":{"name":"Quarry feed","art":"industry/ore","kg":90.,"tone":Color("ffae64")},
 	"frame":{"name":"Build frames","art":"industry/cassette","kg":142.,"tone":Color("e6edef")},
 	"ice":{"name":"Frozen feed","art":"industry/ice","kg":105.,"tone":Color("74daf2")},
-	"silica":{"name":"Silica sand","art":"industry/ore","kg":84.,"tone":Color("ecc8a1")},
-	"ilmenite":{"name":"Ilmenite","art":"industry/ore","kg":126.,"tone":Color("b5a5d7")},
+	"silica":{"name":"Silica sand","art":"metals/silica","kg":84.,"tone":Color("ecc8a1")},
+	"ilmenite":{"name":"Ilmenite","art":"metals/ilmenite","kg":126.,"tone":Color("b5a5d7")},
 	"water":{"name":"Water","art":"volatiles/water","kg":36.,"tone":Color("629adc")},
 	"oxygen":{"name":"Oxygen","art":"volatiles/oxygen","kg":32.,"tone":Color("75dfba")},
 	"hydrogen":{"name":"Hydrogen","art":"volatiles/hydrogen","kg":4.,"tone":Color("b89ae7")}
@@ -78,6 +87,7 @@ static func _inventory() -> Dictionary:
 		if key=="basalt": model_name="industry/ore"
 		if row[2]=="reservoir": model_name="volatiles/water"
 		if row[2]=="dewar": model_name="volatiles/hydrogen" if key=="hydrogen_liquid" else "volatiles/oxygen"
+		if key in ["titanium","glass","lenses","valves"]: model_name="metals/"+key
 		result[key]={"name":row[0],"kg":row[1],"group":row[2],"code":row[3],
 			"tone":Book.COLORS[row[2]],"art":model_name}
 	return result
@@ -95,6 +105,20 @@ static func rail_port(point: Vector3, yaw: float, inlet: bool) -> Vector3:
 	var p := RAIL_TIP
 	if inlet: p.x *= -1.
 	return point + p.rotated(Vector3.UP,yaw)
+
+
+static func port(u: Dictionary, socket: String) -> Vector3:
+	if socket=="C": return u.position+Vector3(0,RAIL_HEIGHT,PORT_OFFSET).rotated(Vector3.UP,u.yaw)
+	if u.kind=="dispatch":
+		return u.position+Vector3(3.48,RAIL_HEIGHT,6. if socket=="A" else -6.).rotated(Vector3.UP,u.yaw)
+	return rail_port(u.position,u.yaw,socket=="A")
+
+
+static func axis(u: Dictionary, socket: String, inlet: bool) -> Vector3:
+	var direction:=Vector3.RIGHT
+	if socket=="C": direction=Vector3.FORWARD if inlet else Vector3.BACK
+	if u.kind=="dispatch": direction=Vector3.FORWARD
+	return direction.rotated(Vector3.UP,u.yaw)
 
 
 static func footprint_center(kind: String, pos: Vector3, yaw: float) -> Vector3:

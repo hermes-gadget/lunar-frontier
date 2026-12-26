@@ -16,8 +16,13 @@ const Power := preload("res://scripts/sim/grid.gd")
 const Works := preload("res://scripts/structures/field_works.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
+const Fabricator := preload("res://scripts/session/fabricator.gd")
+const Book := preload("res://scripts/ui/construction.gd")
+const ToolViz := preload("res://scripts/ui/site_overlay.gd")
+const Orders := preload("res://scripts/session/orders.gd")
 
 signal screen_requested(id: String)
+signal pointer_requested(show: bool)
 signal milestone(id: String)
 
 var field: Region
@@ -30,6 +35,12 @@ var lamp := SpotLight3D.new()
 var arrival := Arrival.new()
 var yard := Yard.new()
 var camp := Works.new()
+var orders := Orders.new()
+var fabricator:= Fabricator.new()
+var build_book:= Book.new()
+var overlay:= ToolViz.new()
+var panel: Control
+var target:=0
 var visor := HUD.new()
 var inputs: Controls
 var audio: Mix
@@ -51,6 +62,7 @@ var _jump := false
 var _operate := false
 var _scan := false
 var _lens := 0.
+var _tool_trigger:=false
 var _turn := 0.
 var _warn_level := 0
 var _onboard := true
@@ -70,6 +82,10 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	add_child(valley)
 	valley.prepare(region,level)
 	yard.setup(field,valley.geology,creative,unlimited)
+	orders.setup(yard)
+	orders.announced.connect(report)
+	orders.unlocked.connect(_unlocked)
+	orders.requisition.connect(_requisition)
 	add_child(camp)
 	camp.setup(yard,level)
 	yard.changed.connect(_yard_changed)
@@ -114,6 +130,14 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	add_child(layer)
 	layer.add_child(visor)
 	visor.setup(self,inputs)
+	add_child(fabricator)
+	fabricator.setup(self)
+	layer.add_child(overlay)
+	overlay.setup(self)
+	layer.add_child(build_book)
+	build_book.setup(self)
+	build_book.closed.connect(close_panel)
+	build_book.chosen.connect(equip)
 	ready_to_play = true
 	_feedback(0.)
 
@@ -122,10 +146,82 @@ func report(title: String, note: String) -> void:
 	visor.notify(title,note)
 
 
+func show_panel(which: Control) -> void:
+	if panel!=null: panel.hide()
+	panel=which
+	visor.visible=false
+	overlay.hide()
+	free_look=false
+	_jump=false
+	_operate=false
+	_scan=false
+	inputs.clear()
+	pointer_requested.emit(true)
+
+
+func close_panel() -> void:
+	if panel: panel.hide()
+	panel=null
+	free_look=true
+	inputs.clear()
+	pointer_requested.emit(false)
+	visor.visible=not fabricator.operating()
+
+
+func cancel_tool() -> bool:
+	if panel:
+		panel.back()
+		return true
+	if fabricator.operating():
+		fabricator.cancel()
+		return true
+	return false
+
+
+func equip(kind: String, from := 0) -> void:
+	close_panel()
+	fabricator.equip(kind,from)
+
+
+func open_screen(key: String) -> bool:
+	match key:
+		"build":
+			if not arrival.deployed(): return false
+			if pilot.driving:
+				report("Construction","Stop and dismount to use the field kit.")
+				return true
+			show_panel(build_book)
+			build_book.open()
+			return true
+	return false
+
+
+func inspect(id: int) -> void:
+	if yard.units.has(id):
+		var u: Dictionary=yard.units[id]
+		report(Catalog.noun(u.kind),Line.STATUS.get(u.duty,u.duty)+"    /    %+.2f kW"%u.flow)
+
+
 func _yard_changed(reason: String, _id: int) -> void:
 	if reason in ["transfer","restore"] and pilot.rover.is_inside_tree():
 		pilot.rover.set_load(Line.mass(yard.truck))
 	if reason=="install" and yard.units.size()==1: milestone.emit("first_install")
+
+
+func _requisition() -> void:
+	if not pilot.unlocked and orders.delivered.get("frame",0)>=Orders.RESERVE:
+		pilot.unlocked=true
+		report("Kestrel released","The transport lock is off. Board at the driver's hatch.")
+		milestone.emit("rover")
+	audio.one("submit","Interface")
+
+
+func _unlocked(order: int) -> void:
+	camp.residents=orders.residents
+	report("Order %02d   /   "%order+orders.stage().name,Orders.STAGES[order-2].reward)
+	audio.one("scan","Interface",-2.,.84)
+	inputs.rumble(.4,.21,.25)
+	milestone.emit("phase_%d"%order)
 
 
 func _receive(amount: int) -> void:
@@ -165,6 +261,12 @@ func _impact(speed: float) -> void:
 
 func input(event: InputEvent) -> void:
 	if not ready_to_play: return
+	if panel:
+		panel.feed(event)
+		return
+	if fabricator.input(event):
+		if inputs.pressed(event,"action"): _tool_trigger=true
+		return
 	if inputs.pressed(event,"use"):
 		_operate = true
 	elif inputs.pressed(event,"survey"):
@@ -198,28 +300,37 @@ func _physics_process(dt: float) -> void:
 	_operate = false
 	_scan = false
 	if not pilot.driving:
-		if free_look: actor.look(inputs.look(dt,1.-_lens*.71))
-		actor.travel(dt,inputs.walk() if free_look else Vector2.ZERO,
-			free_look and inputs.sprint(),free_look and _jump,inputs.held("slow"))
+		var control:=free_look and fabricator.aerial==0
+		if control: actor.look(inputs.look(dt,1.-_lens*.71))
+		actor.travel(dt,inputs.walk() if control else Vector2.ZERO,
+			control and inputs.sprint(),control and _jump,inputs.held("slow"))
 	_jump = false
 	pilot.tick(dt,inputs,free_look)
 	arrival.advance(dt,actor.position)
 	if arrival.deployed():
 		yard.tick(dt)
+		orders.monitor(dt,actor.position,pilot.driving,true)
 		camp.update(dt,camera.position,actor.position)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	_life_support(dt)
 	_view(dt)
+	fabricator.step(dt)
+	if free_look and not fabricator.operating() and not pilot.driving and (not yard.units.is_empty() or not yard.caches.is_empty()):
+		target=camp.aim(camera,actor)
+	else: target=0
 	valley.update_view(camera.position,actor.position)
 	_feedback(dt)
 
 
 func _view(dt: float) -> void:
-	if pilot.driving:
+	if fabricator.aerial!=0:
+		fabricator.survey_camera(dt,free_look)
+	elif pilot.driving:
 		camera.transform = pilot.view(dt,stabilise)
 		camera.fov = fov if not pilot.chase else fov*.91
 	else:
-		var focus := free_look and inputs.held("action") and arrival.hatch>1.4
+		if not inputs.held("action"): _tool_trigger=false
+		var focus := free_look and not _tool_trigger and not fabricator.operating() and inputs.held("action") and arrival.hatch>1.4
 		_lens = move_toward(_lens,float(focus),dt*4.)
 		camera.transform = actor.eye_transform()
 		var opening := 1.-smoothstep(2.3,4.2,arrival.hatch)
@@ -260,6 +371,8 @@ func _life_support(dt: float) -> void:
 func recover(reason: String) -> void:
 	if _last_recovery>0.: return
 	_last_recovery = 2.
+	if panel: close_panel()
+	fabricator.cancel(true)
 	if pilot.driving:
 		pilot.driving = false
 		actor.seat(false)
@@ -280,6 +393,12 @@ func interact() -> void:
 		pilot.toggle_seat()
 		return
 	if arrival.operate(actor.position): return
+	if target!=0:
+		inspect(target)
+		return
+	if camp.cabin and camp.zone!="airlock":
+		inspect(camp.cabin)
+		return
 	if not pilot.offer().is_empty():
 		pilot.toggle_seat()
 		return
@@ -290,6 +409,7 @@ func interact() -> void:
 
 func survey() -> void:
 	visor.pulse = 1.2
+	overlay.scan=6.4
 	inputs.rumble(.23,.08,.13)
 	audio.one("scan","Interface")
 	var closest := ""
@@ -304,19 +424,27 @@ func survey() -> void:
 
 
 func _feedback(dt: float) -> void:
+	visor.visible=free_look and not fabricator.operating()
+	overlay.refresh(dt)
 	visor.location = "KESTREL S6" if pilot.driving else ("SHEARWATER 07" if _onboard else "FIELD SUIT")
 	if camp.cabin>0:
 		visor.location="AIRLOCK" if camp.zone=="airlock" else Catalog.noun(yard.units[camp.cabin].kind).to_upper()
 	visor.offer = arrival.offer(actor.position)
+	if visor.offer.is_empty() and yard.units.has(target):
+		var u: Dictionary=yard.units[target]
+		visor.offer=Catalog.noun(u.kind)+"    /    "+Line.STATUS.get(u.duty,u.duty)
+	elif visor.offer.is_empty() and yard.caches.has(target):
+		visor.offer="Collect returned stock"
+	elif visor.offer.is_empty() and camp.cabin and camp.zone!="airlock":
+		visor.offer="Open "+Catalog.noun(yard.units[camp.cabin].kind).to_lower()+" console"
 	if visor.offer.is_empty() and not pilot.driving: visor.offer=pilot.offer()
 	visor.active_key = "use"
 	visor.nav = arrival.visited
 	visor.show_meters = arrival.hatch>.7
-	visor.order = "OPEN SURVEY" if creative else "01    /    FIRST LIGHT"
+	visor.order = orders.title()
 	visor.guidance = arrival.guidance()
 	if visor.guidance.is_empty():
-		visor.guidance = {"title":"Set up a pressure station",
-			"note":"Use Build to place Hearth on level ground."}
+		visor.guidance = orders.guidance(actor.position)
 	visor.hint = camp.door_status
 	visor.subsystem = ""
 	if frames>0:
@@ -340,7 +468,7 @@ func sector() -> String:
 func snapshot() -> Dictionary:
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
-		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),
+		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
 	}
@@ -361,6 +489,9 @@ func restore(data: Dictionary) -> void:
 	pilot.restore(data.pilot)
 	if data.has("yard"):
 		yard.restore(data.yard)
+		if data.has("orders"):
+			orders.restore(data.orders)
+			camp.residents=orders.residents
 		camp.update(0.,actor.eye_transform().origin,actor.position)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	# Seating resets suit motion, including when loading a dismounted pilot.

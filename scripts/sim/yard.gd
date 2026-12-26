@@ -10,6 +10,7 @@ const Generator := preload("res://scripts/sim/generators.gd")
 const Pressure := preload("res://scripts/sim/pressure.gd")
 const Way := preload("res://scripts/sim/guideway.gd")
 const Line := preload("res://scripts/sim/production.gd")
+const Turnout := preload("res://scripts/sim/turnout.gd")
 const STEP := .25
 const PACK_LIMIT := 135.
 const TRUCK_LIMIT := 1100.
@@ -75,10 +76,14 @@ func reject(reason: String) -> int:
 func rebuild(grade := false) -> void:
 	revision+=1
 	_obstacles=survey.obstacles(units,lines)
+	for u: Dictionary in units.values():
+		if u.kind=="junction": u.merge=false
+	for r: Dictionary in lines.values():
+		if r.get("inlet","A")=="C": units[r.b].merge=true
 	if grade:
 		field.grade(Foundation.beds(units))
 		for r: Dictionary in lines.values():
-			var path := Way.plan(units[r.a],units[r.b],field)
+			var path := Way.plan(units[r.a],units[r.b],field,r.get("outlet","B"),r.get("inlet","A"))
 			if not path.ok: continue
 			var ratio: float = path.length/r.path.length
 			for load: Dictionary in r.cars:
@@ -253,6 +258,7 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 	if kind=="cell": u.work_kj=0.
 	if kind=="fission": u.heat=0.
 	if kind in HABITABLE: Pressure.prime(u)
+	if kind=="junction": Turnout.initialise(u)
 	units[id]=u
 	_was_built[kind]=true
 	if plan.parent>0: _add_wire(plan.parent,id,"internal")
@@ -316,15 +322,26 @@ func rail_check(a: int,b: int) -> Dictionary:
 	var dst: Dictionary = units[b]
 	if not Line.can_connect(src,dst):
 		return {"ok":false,"message":"The receiver needs a different product."}
-	for r: Dictionary in lines.values():
-		if r.a==a: return {"ok":false,"message":"Output already in use."}
-		if r.b==b: return {"ok":false,"message":"Intake already in use."}
-	var path := Way.plan(src,dst,field)
-	if not path.ok: return path
+	var from:=Turnout.sockets(src,lines,false)
+	var to:=Turnout.sockets(dst,lines,true)
+	if from.is_empty(): return {"ok":false,"message":"Output already in use."}
+	if to.is_empty(): return {"ok":false,"message":"Intake already in use."}
 	var rest: Array = []
 	for check: Dictionary in _obstacles:
 		if check.id!=a and check.id!=b: rest.append(check)
-	return survey.track_clear(path,rest)
+	var best:={"ok":false,"message":"No clear route."}
+	for output in from:
+		for input in to:
+			var path:=Way.plan(src,dst,field,output,input)
+			if path.ok: path=survey.track_clear(path,rest)
+			if not path.ok:
+				if not best.ok: best=path
+				continue
+			if not best.ok or path.length<best.length:
+				best=path
+				best.outlet=output
+				best.inlet=input
+	return best
 
 
 func rail(a: int,b: int) -> int:
@@ -335,7 +352,8 @@ func rail(a: int,b: int) -> int:
 	if cost<0: return -1
 	var id := new_id()
 	lines[id]={"id":id,"a":a,"b":b,"cost":cost,"path":path,"filter":"","enabled":true,
-		"running":false,"cars":[],"delivered":0,"cooldown":0.,"next_car":1,"duty":"idle","candidate":""}
+		"running":false,"cars":[],"delivered":0,"cooldown":0.,"next_car":1,"duty":"idle","candidate":"",
+		"outlet":path.outlet,"inlet":path.inlet,"deck_start":units[a].kind=="junction"}
 	rebuild()
 	changed.emit("rail",id)
 	return id
@@ -434,6 +452,25 @@ func choose_recipe(id: int, key: String) -> bool:
 	return true
 
 
+func align_panel(id: int, avoid: Array=[]) -> bool:
+	last_error=""
+	if not units.has(id) or units[id].kind!="solar": return false
+	var u: Dictionary=units[id]
+	var angle:=Power.face_sun(time)
+	var obs:=avoid.duplicate()
+	for thing: Dictionary in _obstacles:
+		if thing.id!=id: obs.append(thing)
+	var plan:=survey.plan("solar",u.position,angle,obs,true)
+	if not plan.ok:
+		reject(plan.message)
+		return false
+	u.yaw=angle
+	u.deploy=1.5
+	rebuild(true)
+	changed.emit("turn",id)
+	return true
+
+
 func improve(id: int) -> int:
 	last_error=""
 	if not units.has(id): return reject("No installation selected.")
@@ -472,6 +509,10 @@ func _balance(dt: float) -> void:
 		for u: Dictionary in units.values():
 			if not Power.available(u): continue
 			if not u.powered: u.duty="no_power"
+			elif u.kind=="junction" and not u.deck.is_empty():
+				u.running=u.deck.state not in ["center","handoff"]
+				u.duty="moving" if u.running else "blocked"
+			elif u.duty=="making": u.running=u.in_process
 
 
 func tick(dt: float) -> void:
@@ -495,11 +536,15 @@ func _step(dt: float) -> void:
 			var product: Dictionary = Line.recipe(u).output
 			Line.add(printed,product)
 			produced.emit(u.id,product)
+		if u.kind=="junction": _turn(u,dt)
+	var delayed:=[]
 	for line: Dictionary in lines.values():
-		var item := Line.move_line(line,units[line.a],units[line.b],dt)
-		if item!="":
-			shipped[item]=shipped.get(item,0)+1
-			sent.emit(line.a,line.b,item)
+		var gate: Dictionary=units[line.b]
+		if gate.kind=="junction" and gate.merge and gate.get("last_entry",0)==line.id:
+			delayed.append(line)
+			continue
+		_advance_line(line,dt)
+	for line: Dictionary in delayed: _advance_line(line,dt)
 	for bus: Dictionary in grid.nets.values():
 		if bus.absent>.04:
 			if not _active_gaps.has(bus.id):
@@ -508,10 +553,40 @@ func _step(dt: float) -> void:
 		else: _active_gaps.erase(bus.id)
 
 
+func _advance_line(line: Dictionary, dt: float) -> void:
+	var item := Line.move_line(line,units[line.a],units[line.b],dt)
+	if item!="":
+		shipped[item]=shipped.get(item,0)+1
+		sent.emit(line.a,line.b,item)
+
+
+func _turn(u: Dictionary, dt: float) -> void:
+	if not u.deck.is_empty():
+		var options:=[]
+		var priority:=[]
+		var filtered:=false
+		var item: String=u.deck.item
+		for line: Dictionary in lines.values():
+			if line.a!=u.id: continue
+			if line.filter!="" and line.filter!=item: continue
+			var b: Dictionary=units[line.b]
+			if line.filter==item: filtered=true
+			if not b.powered or Line.room(b,item)<1 or not Turnout.has_clearance(line): continue
+			if line.filter==item: priority.append(line)
+			else: options.append(line)
+		if u.deck.out and lines.has(u.deck.out):
+			var edge: Dictionary=lines[u.deck.out]
+			if not Line.accepts(units[edge.b],item) or edge.filter not in ["",item]:
+				u.deck.out=-1
+		Turnout.reserve(u,priority if filtered else options,lines)
+	Turnout.advance(u,dt)
+
+
 func take(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false, n := 999) -> int:
 	last_error=""
 	var source: Dictionary = units.get(id,caches.get(id,{}))
 	if source.is_empty(): return reject("Stock unavailable.")
+	if source.get("kind","")=="junction": return reject("Wait for the pallet at its destination.")
 	var cargo: Dictionary = source.stock
 	var range_limit := DOCK_RADIUS if by_truck else 10.
 	var position := truck_at if by_truck else p
@@ -540,6 +615,7 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 	last_error=""
 	if not units.has(id): return reject("No receiver here.")
 	var target: Dictionary = units[id]
+	if target.kind=="junction": return reject("Use a connected sled conveyor.")
 	if (truck_at if by_truck else p).distance_to(target.position)>(DOCK_RADIUS if by_truck else 10.):
 		return reject("Move closer to the receiving station.")
 	if not Line.accepts(target,item): return reject("Receiver has no inlet for this material.")
