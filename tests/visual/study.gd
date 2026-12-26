@@ -59,13 +59,19 @@ func _run() -> void:
 			hearth.visible = hab_shot
 			hearth.set_doors(float(shot == "hab_out"),float(shot in ["hab_out","house"]))
 			hearth.set_power(shot != "hab_dark")
-		lander.visible = shot in ["arrival","hero","closed","entry","cabin","reverse","ramp","yard"]
-		rover.visible = shot in ["driver","wheel","boarding","vehicle","yard"]
+		lander.visible = shot in ["arrival","hero","closed","entry","cabin","reverse","ramp","yard","title"]
+		rover.visible = shot in ["driver","wheel","boarding","vehicle","yard","title"]
 		rover.position = Vector3(-10.5,.01,-5.5) if shot == "yard" else Vector3.ZERO
+		rover.rotation.y = 0.
+		rover.set_lights(shot=="title")
 		rover.set_hatch(1. if shot == "boarding" else 0.)
 		rover.display_speed(0.)
 		lander.set_hatch(0.0 if shot == "closed" else 1.0)
 		match shot:
+			"title":
+				rover.position = Vector3(9.9,.02,-10.2)
+				rover.rotation.y = .21
+				await shoot(shot,Vector3(22.7,3.73,-30.),Vector3(9.65,3.95,-3.6),29.5)
 			"house": await shoot(shot,Vector3(14.5,6.75,-20),Vector3(0,1.65,-1.6),40)
 			"hab_in","hab_dark": await shoot(shot,Vector3(0,2.51,-3.83),Vector3(0,2.1,4.3),66)
 			"hab_bench": await shoot(shot,Vector3(-.28,2.51,-.32),Vector3(2.31,2.13,1.25),63)

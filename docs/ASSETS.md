@@ -4,7 +4,7 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 
 | Family | Role | State |
 |---|---|---|
-| Shearwater 07 | Cargo lander, crane, pressurised entry | High stills reviewed, motion pending |
+| Shearwater 07 | Cargo lander, crane, pressurised entry | High stills and in-game arrival reviewed |
 | Kestrel S6 | Crewed six-wheel exploration vehicle | High stills reviewed, motion pending |
 | Habitat | Sleeping and work module, modular airlock | High stills reviewed, motion pending |
 | Polar region | Terrain, rock formations, regolith and sky | High camera views reviewed |
@@ -22,7 +22,7 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 
 ### Sound originals
 
-* **Rook Highlands** · 88 s, stereo 48 kHz. Original title score made with Sound for this project, with felt piano, glass, strings and muted brass. The lossless FLAC master and [mix script](../art/audio/prepare.sh) produce the in-game Vorbis version. Playback integration pending.
+* **Rook Highlands** · 88 s, stereo 48 kHz. Original title score made with Sound for this project, with felt piano, glass, strings and muted brass. The lossless FLAC master and [mix script](../art/audio/prepare.sh) produce the in-game Vorbis version. The title track fades as the field loads.
 
 ### Landing vehicles
 
@@ -40,4 +40,5 @@ Both use automatic engine mesh LODs and separate shadow meshes. The source maste
 ### Instruments, type and recordings
 
 * [Meridian and Transit](../art/identity/README.md) are original typefaces drawn in code and exported as regular TTFs. The vector [mission badge](../assets/identity/patch.svg) repeats the two-part wing on the ship and its cargo.
+* The 2560 × 1440 [title image](../assets/identity/title.png) is a staged Godot view of the real Shearwater, Kestrel and Landing Bench. Menu labels, small motion and vignette are drawn in the game.
 * Twelve additional original Sound takes are preserved as lossless FLACs. The [edit script](../art/audio/prepare.sh) produces four stereo 48 kHz beds (suit, cabin, hubs and plant) and sixteen mono effects including boots on two surfaces, regulator, winch, latches, switches and a ranging pulse. The [seam tool](../art/audio/seam.py) overlaps 800 ms of head and tail at constant power for each looping bed. The exterior uses suit and radio pickup rather than general air ambience.

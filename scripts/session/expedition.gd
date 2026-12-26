@@ -1,0 +1,343 @@
+class_name LunarExpedition
+extends Node3D
+## One live field session. Controls and mixing belong to the application.
+## The terrain, suit, vehicles, work sites and all simulation clocks belong here.
+const Region := preload("res://scripts/world/region.gd")
+const Valley := preload("res://scripts/world/valley.gd")
+const Lander := preload("res://scripts/structures/lander.gd")
+const EVA := preload("res://scripts/actors/eva.gd")
+const Arrival := preload("res://scripts/session/arrival.gd")
+const Pilot := preload("res://scripts/session/pilot.gd")
+const HUD := preload("res://scripts/ui/visor.gd")
+const Controls := preload("res://scripts/input/bindings.gd")
+const Mix := preload("res://scripts/audio/mix.gd")
+
+signal screen_requested(id: String)
+signal milestone(id: String)
+
+var field: Region
+var valley := Valley.new()
+var ship := Lander.new()
+var actor := EVA.new()
+var pilot := Pilot.new()
+var camera := Camera3D.new()
+var lamp := SpotLight3D.new()
+var arrival := Arrival.new()
+var visor := HUD.new()
+var inputs: Controls
+var audio: Mix
+var quality := 2
+var frames := 0
+var oxygen := 1.
+var energy := 1.
+var suit_condition := 1.
+var elapsed := 0.
+var fov := 71.
+var stabilise := .45
+var creative := false
+var unlimited := false
+var ready_to_play := false
+var free_look := true
+var _jump := false
+var _operate := false
+var _scan := false
+var _lens := 0.
+var _turn := 0.
+var _warn_level := 0
+var _onboard := true
+var _last_recovery := 0.
+var _mode := ""
+
+
+func begin(region: Region, controls: Controls, mixer: Mix, level: int,
+		sandbox := false, waive_cost := false) -> void:
+	name = "Expedition"
+	field = region
+	inputs = controls
+	audio = mixer
+	quality = level
+	creative = sandbox
+	unlimited = sandbox and waive_cost
+	add_child(valley)
+	valley.prepare(region,level)
+	add_child(ship)
+	ship.make()
+	ship.fit_physics()
+	arrival.make(ship,audio,creative)
+	arrival.announce.connect(report)
+	arrival.kit_received.connect(_receive)
+	arrival.first_steps.connect(_land)
+	add_child(actor)
+	actor.make()
+	actor.warp(ship.BERTH)
+	actor.step.connect(_step)
+	actor.push_off.connect(_jumped)
+	actor.impact.connect(_impact)
+	if creative:
+		frames = 62
+	add_child(camera)
+	camera.name = "Helmet"
+	camera.near = .043
+	camera.far = 8500.
+	camera.fov = fov
+	camera.transform = actor.eye_transform()
+	camera.current = true
+	camera.add_child(lamp)
+	lamp.position = Vector3(.12,.05,.035)
+	lamp.visible = false
+	lamp.light_color = Color("f3fcff")
+	lamp.light_energy = 21.
+	lamp.light_specular = .16
+	lamp.spot_angle = 38.
+	lamp.spot_range = 39.
+	lamp.spot_attenuation = 1.52
+	lamp.spot_angle_attenuation = 1.23
+	lamp.shadow_enabled = level>1
+	valley.update_view(camera.position,actor.position)
+	pilot.setup(self,actor,audio,field,level)
+	pilot.unlocked = creative
+	pilot.alert.connect(func(note: String) -> void: report("Kestrel S6",note))
+	pilot.board.connect(_seated)
+	var layer := CanvasLayer.new()
+	layer.name = "HelmetDisplay"
+	add_child(layer)
+	layer.add_child(visor)
+	visor.setup(self,inputs)
+	ready_to_play = true
+	_feedback(0.)
+
+
+func report(title: String, note: String) -> void:
+	visor.notify(title,note)
+
+
+func _receive(amount: int) -> void:
+	frames += amount
+	inputs.rumble(.31,.21,.09)
+	if arrival.deployed():
+		milestone.emit("unloaded")
+
+
+func _land() -> void:
+	milestone.emit("first_steps")
+
+
+func _seated(inside: bool) -> void:
+	inputs.clear()
+	lamp.visible = false
+	if inside:
+		pilot.reset_gaze()
+		pilot.tick(0.,inputs,false)
+	camera.reset_physics_interpolation()
+
+
+func _step(_foot: Vector3, _normal: Vector3, _left: bool, metal: bool, force: float) -> void:
+	audio.pace(metal,force)
+
+
+func _jumped() -> void:
+	audio.one("glove","Suit",-4.,1.06)
+
+
+func _impact(speed: float) -> void:
+	inputs.rumble(.11+speed*.07,speed*.105,.08+minf(speed,6.)*.02)
+	if speed>4.7:
+		suit_condition = maxf(.1,suit_condition-(speed-4.7)*.05)
+		report("Hard landing","Check suit integrity at a pressure station.")
+
+
+func input(event: InputEvent) -> void:
+	if not ready_to_play: return
+	if inputs.pressed(event,"use"):
+		_operate = true
+	elif inputs.pressed(event,"survey"):
+		_scan = true
+	elif inputs.pressed(event,"light"):
+		if pilot.driving: pilot.toggle_lights()
+		else: lamp.visible = not lamp.visible
+		audio.one("select","Interface")
+	elif inputs.pressed(event,"jump") and not pilot.driving:
+		_jump = true
+	elif inputs.pressed(event,"camera"):
+		if pilot.driving:
+			pilot.toggle_camera()
+			audio.one("select","Interface")
+		else:
+			visor.compact = not visor.compact
+	elif inputs.pressed(event,"map"): screen_requested.emit("map")
+	elif inputs.pressed(event,"log"): screen_requested.emit("log")
+	elif inputs.pressed(event,"build"): screen_requested.emit("build")
+	elif inputs.pressed(event,"wheel"): screen_requested.emit("wheel")
+
+
+func _physics_process(dt: float) -> void:
+	if not ready_to_play: return
+	elapsed += dt
+	_last_recovery = maxf(0.,_last_recovery-dt)
+	if free_look and _operate:
+		interact()
+	if free_look and _scan:
+		survey()
+	_operate = false
+	_scan = false
+	if not pilot.driving:
+		if free_look: actor.look(inputs.look(dt,1.-_lens*.71))
+		actor.travel(dt,inputs.walk() if free_look else Vector2.ZERO,
+			free_look and inputs.sprint(),free_look and _jump,inputs.held("slow"))
+	_jump = false
+	pilot.tick(dt,inputs,free_look)
+	arrival.advance(dt,actor.position)
+	_life_support(dt)
+	_view(dt)
+	valley.update_view(camera.position,actor.position)
+	_feedback(dt)
+
+
+func _view(dt: float) -> void:
+	if pilot.driving:
+		camera.transform = pilot.view(dt,stabilise)
+		camera.fov = fov if not pilot.chase else fov*.91
+	else:
+		var focus := free_look and inputs.held("action") and arrival.hatch>1.4
+		_lens = move_toward(_lens,float(focus),dt*4.)
+		camera.transform = actor.eye_transform()
+		var opening := 1.-smoothstep(2.3,4.2,arrival.hatch)
+		camera.fov = lerpf(lerpf(fov,minf(fov,58.),opening),16.,smoothstep(0.,1.,_lens))
+
+
+func _life_support(dt: float) -> void:
+	var feet := actor.position
+	var on_deck := arrival.on_deck(feet)
+	_onboard = on_deck
+	var supply := on_deck or pilot.driving
+	var sealed := on_deck and arrival.hatch<.9
+	actor.comfortable = on_deck
+	var effort := clampf(actor.velocity.length()/actor.RUN,0.,1.)
+	actor.fatigue = maxf(0.,1.-energy*8.)
+	if supply:
+		oxygen = minf(1.,oxygen+dt*.085)
+		energy = minf(1.,energy+dt*.073)
+		if on_deck: suit_condition = minf(1.,suit_condition+dt*.05)
+	else:
+		oxygen = maxf(0.,oxygen-dt*(1.+.42*effort+(1.-suit_condition)*.6)/2220.)
+		energy = maxf(0.,energy-dt*(.8+effort*.48+float(lamp.visible)*.5)/2380.)
+	var reserve := minf(energy,oxygen)
+	var stage := 2 if reserve<.1 else (1 if reserve<.25 else 0)
+	if stage>_warn_level:
+		report("Low suit reserve","Return to the rover, habitat or lander. Recovery is available at the field desk.")
+	_warn_level = stage
+	if reserve<=0.: recover("Suit reserve exhausted")
+	elif absf(feet.x)>field.SAFE_LIMIT or absf(feet.z)>field.SAFE_LIMIT:
+		recover("Outside the safe survey area")
+	elif feet.y<field.height(feet.x,feet.z)-3.:
+		recover("Tracking lost")
+	audio.surroundings(dt,sealed,not sealed and not pilot.driving,pilot.driving,
+			pilot.rover.speed_mps,pilot.throttle if pilot.driving else effort,0.)
+
+
+func recover(reason: String) -> void:
+	if _last_recovery>0.: return
+	_last_recovery = 2.
+	if pilot.driving:
+		pilot.driving = false
+		actor.seat(false)
+		pilot.rover.drive(0,0,1.,true)
+	actor.warp(ship.BERTH)
+	oxygen = 1.
+	energy = 1.
+	suit_condition = 1.
+	lamp.visible = false
+	inputs.clear()
+	audio.one("regulator")
+	report("Safe at Shearwater",reason+". Field pack recovered.")
+	camera.reset_physics_interpolation()
+
+
+func interact() -> void:
+	if pilot.driving:
+		pilot.toggle_seat()
+		return
+	if arrival.operate(actor.position): return
+	if not pilot.offer().is_empty():
+		pilot.toggle_seat()
+		return
+	if _onboard and arrival.hatch>=arrival.HATCH_TIME:
+		screen_requested.emit("log")
+		return
+
+
+func survey() -> void:
+	visor.pulse = 1.2
+	inputs.rumble(.23,.08,.13)
+	audio.one("scan","Interface")
+	var closest := ""
+	var d := INF
+	for label: String in field.SITES:
+		var distance := field.site(label).distance_to(actor.position)
+		if distance<d:
+			d = distance
+			closest = label
+	report(closest,"Elevation %.1f m    /    Slope %.1f°" % [actor.position.y,
+			rad_to_deg(field.up(actor.position.x,actor.position.z).angle_to(Vector3.UP))])
+
+
+func _feedback(dt: float) -> void:
+	visor.location = "KESTREL S6" if pilot.driving else ("SHEARWATER 07" if _onboard else "FIELD SUIT")
+	visor.offer = arrival.offer(actor.position)
+	if visor.offer.is_empty() and not pilot.driving: visor.offer=pilot.offer()
+	visor.active_key = "use"
+	visor.nav = arrival.visited
+	visor.show_meters = arrival.hatch>.7
+	visor.order = "OPEN SURVEY" if creative else "01    /    FIRST LIGHT"
+	visor.guidance = arrival.guidance()
+	if visor.guidance.is_empty():
+		visor.guidance = {"title":"Set up a pressure station",
+			"note":"Use Build to place Hearth on level ground."}
+	visor.hint = ""
+	visor.subsystem = ""
+	if frames>0:
+		visor.subsystem = "%d  BUILD FRAMES" % frames
+	if not arrival.visited and arrival.hatch>=2.82:
+		visor.hint = "Left stick to walk" if inputs.pad else "W A S D   /   Move"
+	visor.refresh(dt)
+
+
+func sector() -> String:
+	var here := "Rook Highlands"
+	var best := 208.
+	for label: String in field.SITES:
+		var d := field.site(label).distance_to(actor.position)
+		if d<best:
+			here = label
+			best = d
+	return here
+
+
+func snapshot() -> Dictionary:
+	return {
+		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
+		"arrival":arrival.record(),"pilot":pilot.record(),
+		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
+			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
+	}
+
+
+func restore(data: Dictionary) -> void:
+	elapsed = data.seconds
+	creative = data.sandbox
+	unlimited = data.unlimited
+	frames = data.frames
+	arrival.restore(data.arrival)
+	var body: Dictionary = data.actor
+	actor.warp(body.p,body.yaw,body.pitch)
+	oxygen = body.o2
+	energy = body.battery
+	suit_condition = body.condition
+	lamp.visible = body.lamp
+	pilot.restore(data.pilot)
+	# Seating resets suit motion, including when loading a dismounted pilot.
+	if not pilot.driving: actor.velocity = body.v
+	_view(0.)
+	valley.update_view(camera.position,actor.position)
+	camera.reset_physics_interpolation()
+	_feedback(0.)

@@ -80,6 +80,30 @@ const LABELS := {
 	"caption_size":"Caption size","motion":"Helmet movement","horizon":"Cabin stabilisation","flashes":"Light pulses"
 }
 const DESCRIPTIONS := {
+	"screen":"Select the display to use when the settings are applied.",
+	"cap":"Limit the number of frames drawn per second. Use Unlimited to let the game use all available rendering capacity.",
+	"counter":"Show the current frame rate, processing time and estimated video memory use in the top corner.",
+	"exposure":"Adjust the visor for sunlight or deep shadow. The default balances bright ceramics and dark instrument panels.",
+	"fov":"Higher angles show more of your surroundings. Lower angles bring the centre of the view closer.",
+	"sharpen":"Control edge definition after FSR upscaling. Reduce it if fine edges look grainy.",
+	"detail":"Control when distant equipment changes to a simpler mesh. High levels retain more small mechanical details.",
+	"relief":"Set the number of triangles used to draw the ground. The underlying survey and terrain collisions stay the same.",
+	"particles":"Control the density of soil thrown by wheels and boots, and the number of visible tracks.",
+	"ao":"Shade narrow gaps and points of contact to help read equipment depth and ground clearance.",
+	"bloom":"Let very bright highlights spill softly onto nearby pixels.",
+	"deband":"Dither subtle changes in brightness to break up visible colour bands.",
+	"mouse":"Increase to turn further for a given mouse movement. Fine aiming slows the view when you zoom.",
+	"stick":"Set the maximum turning rate for the right stick. Small deflections give finer control.",
+	"deadzone":"Raise this value if the view or your boots drift when you let go of the sticks.",
+	"invert":"Reverse up and down on the mouse and right stick.",
+	"rumble":"Choose the strength of feedback for supported controllers. Zero disables vibration.",
+	"tips":"Show the next steps in the current order on your visor. Full details remain in the field desk.",
+	"ui_scale":"Adjust text and instrument size. Panels adapt to fit the available screen area.",
+	"contrast":"Make the backgrounds behind visor readouts more opaque in bright sunlight.",
+	"color_mode":"Change the colours used for operating and warning states. Labels remain visible in every mode.",
+	"subtitles":"Show incoming crew dialogue as text, including the name of the speaker.",
+	"caption_size":"Scale radio captions separately from the rest of the interface.",
+	"flashes":"Allow short light effects when surveying the terrain or receiving an alert.",
 	"window":"Windowed uses the selected size. Fullscreen modes use the monitor’s native resolution.",
 	"resolution":"Applies in windowed mode. Use 3D resolution in Graphics to change the cost of fullscreen rendering.",
 	"preset":"A preset resets all graphics options together. Fine adjustments are saved as Custom.",
@@ -310,7 +334,7 @@ func revert_display(win: Window) -> void:
 
 func display(win: Window, force := false) -> void:
 	if not _has_screen: return
-	var manual := "--resolution" in OS.get_cmdline_args() or "--fullscreen" in OS.get_cmdline_args()
+	var manual := "--keep-window" in OS.get_cmdline_user_args() or "--resolution" in OS.get_cmdline_args() or "--fullscreen" in OS.get_cmdline_args()
 	if force or not (manual or preview):
 		win.mode = Window.MODE_WINDOWED
 		win.current_screen = clampi(data.screen,0,monitor_count-1)
@@ -337,6 +361,7 @@ func apply_input(control: Inputs) -> void:
 	control.invert = data.invert
 	control.mouse_gain = data.mouse*.0000235
 	control.pad_gain = data.stick*.026
+	control.vibration = data.rumble*.01
 	control.run_toggle = data.toggle_sprint
 	control.configure(remaps,pad)
 
@@ -404,6 +429,10 @@ func world_effects(world: Node, force := false) -> void:
 	world.stabilise = data.horizon*.01
 	world.pilot.rover.assist_enabled = data.assist
 	world.visor.contrast = data.contrast
+	world.visor.captions = data.subtitles
+	world.visor.caption_scale = data.caption_size*.01
+	world.visor.guidance_enabled = data.tips
+	world.visor.pulses = data.flashes
 	world.visor.interface_scale = data.ui_scale*.01
 	world.visor.color_ok = [Color("8fe6da"),Color("6cc5ff"),Color("a8f6c1")][data.color_mode]
 	world.visor.color_warn = [Color("ff8b49"),Color("ffc45c"),Color("dcacff")][data.color_mode]

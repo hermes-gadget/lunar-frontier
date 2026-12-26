@@ -19,4 +19,10 @@ The wrapper keeps development data under `~/.cache/lunar-frontier`. Set `LF_CACH
 
 The `art/` tree contains editable originals and generation tools. The engine consumes exports in `assets/`. Keep source masters separate from runtime imports. See each asset family's instructions for reproduction.
 
-The current surface study uses a fixed camera. See [capture instructions](art/terrain/README.md). The campaign is in development.
+## Current playable checkpoint
+
+Choose **New expedition** and **Campaign**. Use E or the controller's X button to cycle the departure hatch. Walk down the ramp, turn right and follow the visor to the crane. Open both field crates. The next part of First Light is in development. Sandbox starts with the hatch open, crates unloaded and the Kestrel available to drive.
+
+Use WASD or the left stick to move, the mouse or right stick to look, Shift or left-stick click to sprint, and Space or A to jump or brake. E or X also boards the rover. V or D-pad down switches views. Esc or Menu pauses the expedition. Use the pause menu for manual saves and settings. F5 saves quickly and F9 twice restores that slot.
+
+Use `tools/lf -- --preview` for a temporary low-resolution development profile, or `tools/lf -- --safe-video` to recover a display configuration. Both avoid writing temporary changes to the preferences file. Saves remain enabled. Set `LF_PROFILE` to a fresh absolute directory for an isolated set of saves. See the [verification ledger](docs/QA.md) for replay commands and limitations.

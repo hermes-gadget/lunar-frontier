@@ -26,7 +26,7 @@ const ACTIONS := {
 }
 const PAD_LABELS := {
 	JOY_BUTTON_A:"A",JOY_BUTTON_B:"B",JOY_BUTTON_X:"X",JOY_BUTTON_Y:"Y",
-	JOY_BUTTON_LEFT_STICK:"LS",JOY_BUTTON_RIGHT_STICK:"RS",
+	JOY_BUTTON_LEFT_STICK:"LS click",JOY_BUTTON_RIGHT_STICK:"RS click",
 	JOY_BUTTON_BACK:"View",JOY_BUTTON_START:"Menu",
 	JOY_BUTTON_LEFT_SHOULDER:"LB",JOY_BUTTON_RIGHT_SHOULDER:"RB",
 	JOY_BUTTON_DPAD_UP:"D-Up",JOY_BUTTON_DPAD_DOWN:"D-Down",
@@ -43,9 +43,11 @@ const DEFAULT_AXES := {
 	"aim_u":[JOY_AXIS_RIGHT_Y,-1.],"aim_d":[JOY_AXIS_RIGHT_Y,1.],
 	"slow":[JOY_AXIS_TRIGGER_LEFT,1.],"action":[JOY_AXIS_TRIGGER_RIGHT,1.],
 }
-const KEYS := {"north":"LS","south":"LS","west":"LS","east":"LS","slow":"LT","action":"RT"}
+const KEYS := {"north":"LS up","south":"LS down","west":"LS left","east":"LS right","slow":"LT","action":"RT"}
 
 var pad := false
+var device := 0
+var vibration := .6
 var mouse_gain := .00235
 var pad_gain := 2.6
 var invert := false
@@ -113,6 +115,7 @@ func reset() -> void:
 func observe(event: InputEvent, capture_look: bool) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value)>.38):
 		pad = true
+		device = event.device
 	elif event is InputEventKey or event is InputEventMouseButton:
 		pad = false
 	elif event is InputEventMouseMotion and event.screen_relative.length_squared()>0.:
@@ -126,6 +129,11 @@ func observe(event: InputEvent, capture_look: bool) -> void:
 func clear() -> void:
 	_mouse = Vector2.ZERO
 	_run_latched = false
+
+
+func rumble(soft: float, hard: float, seconds: float) -> void:
+	if not pad or vibration<=0. or device not in Input.get_connected_joypads(): return
+	Input.start_joy_vibration(device,clampf(soft*vibration,0.,1.),clampf(hard*vibration,0.,1.),seconds)
 
 
 func walk() -> Vector2:

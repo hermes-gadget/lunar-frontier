@@ -38,3 +38,18 @@ Use a Fedora RTX 4060 Ti computer and record CPU, driver, RAM, VRAM, resolution,
 * [Kestrel driving notes](DRIVING.md) include the physics assumptions and sample route. Reran the 69 flat-bed, grade, barrier, payload, assist and speed controls checks in Godot using the real body. Also reran the two 927 m polar traversals on the corrected terrain. The first straight-line trial rolled on the oblique rim. The route via (−368, −335) kept wheel contact both ways. Scattered boulders and player construction are deliberately absent from this isolated route test.
 * Run `LF_CACHE="$(mktemp -d /tmp/lf-option-test-XXXXXXXX)" tools/lf --headless -s tests/options.gd -- --scratch-options`. The test refuses a regular profile. It currently checks 218 option, display rollback, persistent remap, audio and simulated input expectations. This is separate from graphical settings interaction and physical controller acceptance.
 * Checked all original foley edits, head and tail crossfades and Vorbis loop import flags. A rapid test quit sometimes left playing audio streams held by the driver. Reproduced with verbose output, stopped the mix before freeing the players and allowed the driver to process the last buffers. Both accelerated headless repeats exited cleanly.
+
+### Arrival, title and restoration
+
+* The start scene now loads the playable expedition through the title, mode picker and loading screen. The graphical replay uses ordinary keyboard and mouse events from the menu through hatch, ramp, crane controls and both pallets. Verified that opening the second pallet twice still leaves exactly 18 frames. Captured the opening in Forward+ preview and separate 1920 × 1080 High views through the real helmet. Reviewed lighting, ground shadows, Earth, prompts, cargo and reach.
+* The 1280 × 720 menu replay exercises simulated controller input across six settings tabs, display rollback, a button swap, discard, unlimited sandbox selection and pause. It then walks, saves, walks farther and reloads through the confirmation menu. The suit returns to within 5 cm of the recorded point. Independent review caught the overlapping display notification, ambiguous stick directions and empty help panels. Rechecked the affected views after revision.
+* On Low, saved during crane travel, let the first load land and reloaded the original suspended pose. Unpacked the manifest and repeated the interruption during a jump. Also exercised repeated overwrites, invalid state rejection, interrupted first write, damaged primary, last valid fallback and protection of future-version files. A fail on the first airborne test exposed a seat reset overwriting the saved velocity. The retest passed. Process relaunch, physical hardware and a complete independent campaign are still open.
+* Use the following commands from the project root. A separate scratch directory keeps test saves isolated. The graphical tests run at fixed physics intervals, submitting only selected views to the software renderer. These are deterministic input replays, not performance samples.
+
+```sh
+tools/check.sh
+tools/replay.sh "$PWD/captures/opening" --preview
+LF_TRIAL=tests/visual/panels.gd tools/replay.sh "$PWD/captures/panels" --preview
+LF_TRIAL=tests/visual/continuity.gd tools/replay.sh "$PWD/captures/restore" --quality=low --select=turn,interrupted,hold_b,resumed
+LF_SIZE=1920x1080 tools/replay.sh "$PWD/captures/high" --quality=high --select=earth,threshold,turn,hold_b
+```

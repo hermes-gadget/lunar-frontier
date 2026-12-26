@@ -1,0 +1,238 @@
+class_name SurveyVisor
+extends "res://scripts/ui/drawing.gd"
+const InputDeck := preload("res://scripts/input/bindings.gd")
+
+var controls: InputDeck
+var field: Node3D
+var guidance := {}
+var offer := ""
+var active_key := "use"
+var status := ""
+var hint := ""
+var order := "FIRST LIGHT"
+var location := "SHEARWATER 07"
+var nav := true
+var exposure := 0.
+var pulse := 0.
+var messages: Array[Dictionary] = []
+var show_meters := true
+var compact := false
+var contrast := false
+var subsystem := ""
+var subtitle := ""
+var speaker := ""
+var captions := true
+var caption_scale := 1.
+var guidance_enabled := true
+var pulses := true
+var color_ok := OKAY
+var color_warn := COPPER
+
+
+func setup(world: Node3D, input: InputDeck) -> void:
+	field = world
+	controls = input
+	name = "Visor"
+
+
+func notify(title: String, note := "", duration := 4.8) -> void:
+	if not messages.is_empty() and messages[-1].title==title:
+		messages[-1].t = duration
+		messages[-1].note = note
+		return
+	messages.append({"title":title,"note":note,"t":duration})
+	if messages.size()>2: messages.pop_front()
+
+
+func refresh(dt: float) -> void:
+	pulse = maxf(0.,pulse-dt)
+	exposure += dt
+	for m in messages:
+		m.t -= dt
+	if not messages.is_empty() and messages[0].t<=0: messages.pop_front()
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not field: return
+	layout()
+	if not compact:
+		if guidance_enabled: _draw_mission()
+		if nav:
+			_navigation()
+			_draw_markers()
+		_readouts()
+		_draw_messages()
+	_center()
+	if captions and not subtitle.is_empty():
+		var size_px := roundi(25*caption_scale)
+		var leading := ceilf(1.34*size_px)
+		var width := minf(970.,span.x*.71)
+		var wrap_lines := wrap_text(subtitle,size_px,width-66.,strong)
+		var pos := Vector2(center.x,span.y-165.-leading*wrap_lines.size())
+		var panel := Rect2(pos.x-width*.5,pos.y-24,width,56+leading*wrap_lines.size())
+		draw_rect(panel,DARK)
+		copy(pos,speaker,19,color_ok,SMALL,.5)
+		for phrase in wrap_lines:
+			pos.y += leading
+			copy(pos,phrase,size_px,PAPER,strong,.5)
+	if exposure<.75:
+		draw_rect(Rect2(Vector2.ZERO,span),Color(.005,.009,.015,1.-smoothstep(.0,.75,exposure)))
+
+
+func _draw_mission() -> void:
+	if guidance.is_empty(): return
+	var left := Vector2(margin,margin+13.)
+	var w := minf(span.x*.347,536.)
+	var title: String = guidance.title
+	var title_size := 33 if measure(title,33,strong)<w else 28
+	var lines := wrap_text(guidance.note,22,w-18.)
+	var h := 87.+lines.size()*29.
+	if contrast: draw_rect(Rect2(left-Vector2(24,24),Vector2(w+50.,h+30.)),DARK)
+	else:
+		veil(Rect2(0,0,w*1.40+margin,margin+h*1.94),Vector2.ZERO,.79)
+	line(left+Vector2(-16,-10),left+Vector2(-16,12),color_warn,5.)
+	copy(left,order,22,color_warn,SMALL,0.,true)
+	copy(left+Vector2(0,41),title,title_size,PAPER,strong,0.,true)
+	for i in lines.size():
+		copy(left+Vector2(0,82+29*i),lines[i],22,TEXT,null,0.,true)
+
+
+func _navigation() -> void:
+	var cam: Camera3D = field.camera
+	var dir := -cam.global_basis.z
+	var yaw := rad_to_deg(atan2(dir.x,-dir.z))
+	var tape := Vector2(center.x,margin+13.)
+	var radius := minf(205.,span.x*.129)
+	var heads := ["N","NE","E","SE","S","SW","W","NW"]
+	for tick in range(roundi(yaw/5.)-9,roundi(yaw/5.)+10):
+		var bearing := tick*5
+		var side := float(bearing-yaw)*radius/40.
+		if absf(side)>radius: continue
+		var p := tape+Vector2(side,0)
+		var fade_alpha := 1.-smoothstep(.62,1.,absf(side)/radius)
+		var color := Color(PAPER,fade_alpha*.80)
+		if bearing%45==0: copy(p,heads[posmod(roundi(bearing/45.),8)],20,color,DISPLAY,.5,true)
+		else:
+			var ht := 7 if bearing%15==0 else 3
+			line(p+Vector2.UP*ht,p+Vector2.DOWN*ht,Color(INK,fade_alpha*.8),4.)
+			line(p+Vector2.UP*ht,p+Vector2.DOWN*ht,color,2.)
+	chevron(tape+Vector2.DOWN*26,Vector2.UP,5.,color_warn,3.)
+	if not status.is_empty(): copy(tape+Vector2.DOWN*59,status,18,PAPER,SMALL,.5,true)
+
+
+func _draw_markers() -> void:
+	if not guidance.has("at"): return
+	var from: Vector3 = field.actor.position
+	var target: Vector3 = guidance.at
+	var d := target.distance_to(from)
+	if d<2.0: return
+	marker(target,distance_text(d),color_warn,true)
+
+
+func marker(at: Vector3, label: String, tint: Color, offscreen: bool) -> void:
+	var cam: Camera3D = field.camera
+	var local := cam.to_local(at)
+	var side := span*.5-Vector2(106,172)
+	var point: Vector2
+	if local.z>=-.1:
+		if not offscreen: return
+		point = center+Vector2(signf(local.x if local.x!=0 else 1.)*span.x, -local.y/maxf(.15,local.z)*center.y)
+	else:
+		point = cam.unproject_position(at)/units
+	var delta := point-center
+	var outside := absf(delta.x)>side.x or absf(delta.y)>side.y
+	if not offscreen and outside: return
+	if outside:
+		delta /= maxf(absf(delta.x)/side.x,absf(delta.y)/side.y)
+		point = center+delta
+		chevron(point+delta.normalized()*21,delta.normalized(),8.,INK,6.)
+		chevron(point+delta.normalized()*21,delta.normalized(),8.,tint,3.)
+	if delta.length()<62. and not offer.is_empty(): return
+	if point.y<margin+144. and point.x<span.x*.375 and not offscreen: return
+	pip(point,13,Color(INK,.94),true)
+	pip(point,10,tint)
+	draw_circle(point,2.8,tint,true,-1.,true)
+	copy(point+Vector2.DOWN*33,label,20,PAPER,strong,.5,true)
+
+
+func _center() -> void:
+	if not field.pilot.driving:
+		draw_circle(center,3.8,Color(INK,.81),true,-1.,true)
+		draw_circle(center,2.3,PAPER,true,-1.,true)
+		if not offer.is_empty():
+			for i in 4:
+				var dir := Vector2.UP.rotated(i*PI*.5)
+				line(center+dir*11.,center+dir*16.,PAPER,2.)
+		if pulse>0. and pulses:
+			var amount := 1.-pulse/1.2
+			draw_arc(center,42.+amount*span.y*.58,0,TAU,168,Color(color_ok,(1.-amount)*.53),2.,true)
+	if offer.is_empty(): return
+	var cap := controls.hint(active_key)
+	var text_size := 24
+	var w := measure(offer,text_size,strong)+tag_width(cap)+51.
+	var rect := Rect2(center.x-w*.5,center.y+106.,w,64.)
+	draw_rect(rect,SHADE)
+	var mid := rect.position+Vector2(14.,32)
+	var dx := keycap(mid,cap,20,INK,PAPER)
+	copy(mid+Vector2(dx+14,0),offer,text_size,PAPER,strong)
+
+
+func _readouts() -> void:
+	var origin := Vector2(margin,span.y-margin-13.)
+	veil(Rect2(0.,span.y-297.,581.,297.),Vector2.DOWN,.83)
+	veil(Rect2(span.x-741.,span.y-237.,741.,237.),Vector2.ONE,.75)
+	copy(origin-Vector2(0,77),location,22,PAPER,SMALL,0.,true)
+	if show_meters:
+		if field.pilot.driving:
+			_gauge(origin-Vector2(0,39),"CELL",field.pilot.charge/field.pilot.BATTERY,color_ok)
+			var speed: float = field.pilot.rover.forward_mps
+			copy(origin,"%.1f M/S" % absf(speed),29,PAPER,DISPLAY,0.,true)
+			var assisted: bool = field.pilot.rover.assist_active
+			copy(origin+Vector2(177,0),("BRAKE ASSIST" if assisted else ("R" if speed<-.18 else "D")),
+					19,color_warn if assisted else OKAY,SMALL,0.,true)
+		else:
+			_gauge(origin-Vector2(0,39),"O2",field.oxygen,color_ok)
+			_gauge(origin,"PWR",field.energy,PAPER)
+	var remote := Vector2(span.x-margin,span.y-margin-13.)
+	if not subsystem.is_empty(): copy(remote-Vector2(0,84),subsystem,20,color_ok,SMALL,1.,true)
+	if not hint.is_empty(): copy(remote-Vector2(0,43),hint,22,PAPER,strong,1.,true)
+	var ctl := {"log":"Field desk","wheel":"Tools"} if field.arrival.visited else {"log":"Field desk"}
+	if field.pilot.driving:
+		ctl = {"camera":"View","use":"Dismount"}
+	elif field.frames>0 or field.arrival.deployed():
+		ctl["build"]="Build"
+	for item: String in ctl:
+		var label: String = ctl[item]
+		copy(remote,label,21,PAPER,strong,1.,true)
+		remote.x -= measure(label,21,strong)+12.
+		var key := controls.hint(item)
+		remote.x -= tag_width(key,18)
+		keycap(remote,key,18)
+		remote.x -= 27.
+
+
+func _gauge(origin: Vector2, label: String, amount: float, tint: Color) -> void:
+	var c := tint if amount>.22 else ERROR
+	copy(origin,label,20,c,SMALL,0.,true)
+	var p := origin+Vector2(63.,-4.)
+	draw_rect(Rect2(p-Vector2(1,1),Vector2(165.,10.)),DARK)
+	for i in 10:
+		draw_rect(Rect2(p.x+i*16.4,p.y,14.,8.),Color(c,.24))
+		var fill := clampf(amount*10-i,0.,1.)
+		if fill>0.: draw_rect(Rect2(p.x+i*16.4,p.y,14.*fill,8.),c)
+	copy(origin+Vector2(290,0),"%d%%" % ceili(clampf(amount,0,1)*100),19,c,SMALL,1.,true)
+
+
+func _draw_messages() -> void:
+	var p := Vector2(span.x-margin,margin+15.)
+	for m in messages:
+		var lines := wrap_text(m.note,21,420.) if m.note else PackedStringArray()
+		var h := 54.+lines.size()*28.
+		var rect := Rect2(p.x-464.,p.y-24.,464.,h)
+		draw_rect(rect,SHADE)
+		line(rect.end-Vector2(0,h),rect.end,color_ok,4.)
+		copy(p-Vector2(21,-1),m.title,23,PAPER,strong,1.)
+		for i in lines.size():
+			copy(p+Vector2(-21,37+i*28),lines[i],21,TEXT,null,1.)
+		p.y += h+13.

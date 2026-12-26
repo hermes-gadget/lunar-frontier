@@ -1,24 +1,312 @@
-extends Node3D
-## The polar vista used for art review and the title screen.
-const Region = preload("res://scripts/world/region.gd")
-const Valley = preload("res://scripts/world/valley.gd")
-var region := Region.new()
-var valley := Valley.new()
-var camera := Camera3D.new()
+extends Node
+## Front end and expedition lifetime. The loading view is independent of the
+## live field, and the menu clock continues while the expedition is paused.
+const Inputs := preload("res://scripts/input/bindings.gd")
+const Audio := preload("res://scripts/audio/mix.gd")
+const Region := preload("res://scripts/world/region.gd")
+const Options := preload("res://scripts/core/options.gd")
+const Front := preload("res://scripts/ui/frontend.gd")
+const Settings := preload("res://scripts/ui/settings.gd")
+const Archive := preload("res://scripts/storage/archive.gd")
+const GAME := "res://scripts/session/expedition.gd"
+
+const MATERIALS := [
+	"res://assets/terrain/clasts.glb",
+	"res://assets/terrain/fines.png",
+	"res://assets/terrain/ejecta.png",
+	"res://assets/terrain/home.png",
+	"res://assets/lander/shearwater_07.glb",
+	"res://assets/rover/kestrel_s6.glb"
+]
+
+var controls := Inputs.new()
+var audio := Audio.new()
+var terrain := Region.new()
+var options := Options.new()
+var archive := Archive.new()
+var menu := Front.new()
+var settings := Settings.new()
+var overlay := CanvasLayer.new()
+var world: Node
+var shutting_down := false
+var loading := false
+var _load_thread: Thread
+var _terrain_loaded := false
+var _game_script: Script
+var _since_save := 0.
+var _milestone := false
+var _counter := Label.new()
+var _confirm_quick := 0.
+var _focus_guard := 0
+var _landing_notified := false
 
 
 func _ready() -> void:
-	if not region.read():
-		push_error("Cannot load the polar highlands. Check the game archive.")
-		get_tree().quit(1)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
+	add_child(audio)
+	options.load_player()
+	options.apply_input(controls)
+	options.apply_mix(audio)
+	options.display(get_window())
+	options.render(get_viewport())
+	overlay.layer=80
+	add_child(overlay)
+	overlay.add_child(menu)
+	overlay.add_child(settings)
+	settings.hide()
+	menu.setup(controls,audio,archive)
+	menu.command.connect(_front_command)
+	settings.closed.connect(_close_settings)
+	settings.applied.connect(_preferences)
+	overlay.add_child(_counter)
+	_counter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_counter.add_theme_font_size_override("font_size",19)
+	_counter.add_theme_constant_override("outline_size",7)
+	_counter.add_theme_color_override("font_outline_color",Color.BLACK)
+	_counter.position = Vector2(14.,6.)
+	_preferences()
+	_title()
+
+
+func _preferences() -> void:
+	menu.interface_scale = options.data.ui_scale*.01
+	menu.reduction = options.data.motion<10
+	_counter.visible = options.data.counter
+	if is_instance_valid(world): options.world_effects(world)
+
+
+func _title() -> void:
+	get_tree().paused = false
+	_release_world()
+	menu.show_home()
+	_pointer(true)
+	audio.title()
+
+
+func _release_world() -> void:
+	if is_instance_valid(world):
+		world.process_mode=Node.PROCESS_MODE_DISABLED
+		remove_child(world)
+		world.queue_free()
+		world=null
+	audio.mute_field()
+	controls.clear()
+	_since_save=0.
+	_milestone=false
+	_confirm_quick=0.
+
+
+func _pointer(show: bool) -> void:
+	if DisplayServer.get_name()=="headless": return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if show else Input.MOUSE_MODE_CAPTURED
+
+
+func _front_command(command: String, argument: String) -> void:
+	match command:
+		"resume": _resume()
+		"settings":
+			menu.visible=false
+			settings.open(options,controls,audio)
+		"start": _start(argument)
+		"load": _load(argument)
+		"save":
+			if _save(argument): _resume()
+			else: menu.tip(archive.error)
+		"quit": shutdown()
+		"title": _title()
+		"rescue":
+			world.recover("Manual recovery requested")
+			_resume()
+
+
+func _close_settings() -> void:
+	menu.visible=true
+	menu.clear_page(menu.selected)
+
+
+func _load(slot: String) -> void:
+	var record := archive.read(slot)
+	if record.is_empty():
+		if menu.visible: menu.tip(archive.error)
+		elif world: world.report("Unable to load",archive.error)
 		return
-	var preview := OS.get_cmdline_user_args().has("--preview")
-	add_child(valley)
-	valley.prepare(region, 0 if preview else 2)
-	add_child(camera)
-	camera.position = Vector3(0,3.99,-4.6)
-	camera.look_at(Vector3(0,5,-110))
-	camera.far = 8500
-	camera.fov = 52
-	camera.current = true
-	valley.update_view(camera.position,camera.position)
+	var fallback := archive.used_backup
+	await _start("restore",record.state)
+	if fallback and world: world.report("Backup restored","The last complete generation of this slot was recovered.")
+
+
+func _start(mode: String, state: Dictionary = {}) -> void:
+	if loading or shutting_down: return
+	loading=true
+	menu.begin_loading("Restoring settlement" if mode=="restore" else "Reading the polar survey")
+	_release_world()
+	audio.fade_music(1.9)
+	get_tree().paused=false
+	await get_tree().process_frame
+	if shutting_down: return
+	if not _terrain_loaded:
+		_load_thread = Thread.new()
+		if _load_thread.start(terrain.read)!=OK:
+			_terrain_loaded=terrain.read()
+			_load_thread=null
+	if not _game_script:
+		# Load data resources on worker threads. Resolving the script on
+		# the main thread avoids lifetime problems in the 4.8 script cache.
+		var staged: Array[Resource] = []
+		for index in MATERIALS.size():
+			var item: String = MATERIALS[index]
+			if ResourceLoader.load_threaded_request(item)!=OK: continue
+			while not shutting_down:
+				var status := []
+				var phase := ResourceLoader.load_threaded_get_status(item,status)
+				if phase!=ResourceLoader.THREAD_LOAD_IN_PROGRESS: break
+				var fraction := float(status[0] if status else .33)
+				menu.progress = .06 + .57 * (index+fraction)/MATERIALS.size()
+				await get_tree().process_frame
+			if shutting_down: return
+			if ResourceLoader.load_threaded_get_status(item)==ResourceLoader.THREAD_LOAD_LOADED:
+				staged.append(ResourceLoader.load_threaded_get(item))
+		_game_script=load(GAME)
+		staged.clear()
+	if shutting_down: return
+	menu.progress=.64
+	menu.load_label="Synchronising suit and vehicle systems"
+	if _load_thread:
+		while not shutting_down and _load_thread.is_alive():
+			await get_tree().process_frame
+		if shutting_down: return
+		_terrain_loaded=bool(_load_thread.wait_to_finish())
+		_load_thread=null
+	if not _terrain_loaded or not _game_script or not _game_script.can_instantiate():
+		loading=false
+		_title()
+		menu.tip("Unable to read the mission archive. Check the installation.",12.)
+		return
+	await get_tree().process_frame
+	if shutting_down: return
+	world = _game_script.new()
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(world)
+	var sandbox: bool = state.get("sandbox",mode in ["sandbox","unlimited"])
+	var unlimited: bool = state.get("unlimited",mode=="unlimited")
+	world.begin(terrain,controls,audio,options.quality(),sandbox,unlimited)
+	options.world_effects(world,true)
+	world.screen_requested.connect(_screen)
+	world.milestone.connect(_milestone_event)
+	if mode=="restore": world.restore(state)
+	menu.progress=.96
+	menu.load_label="Bringing the visor online"
+	await get_tree().process_frame
+	if shutting_down: return
+	menu.progress=1.
+	loading=false
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_resume()
+
+
+func _save(slot: String, quiet := false) -> bool:
+	if not is_instance_valid(world) or loading: return false
+	var state: Dictionary = world.snapshot()
+	if not archive.save(slot,state,world.sector(),world.visor.order):
+		if not menu.visible: world.report("Save failed",archive.error)
+		return false
+	_since_save=0.
+	_milestone=false
+	if not quiet: world.report("Colony saved",Archive.NAMES[slot]+"    /    "+world.sector())
+	return true
+
+
+func _milestone_event(_id: String) -> void:
+	_milestone=true
+
+
+func _process(dt: float) -> void:
+	if shutting_down: return
+	if _counter.visible:
+		_counter.text = "%d fps  ·  %.1f ms  ·  %.1f MiB VRAM" % [
+			Engine.get_frames_per_second(),Performance.get_monitor(Performance.TIME_PROCESS)*1000.,
+			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.]
+	if not world or loading or get_tree().paused: return
+	_confirm_quick=maxf(0.,_confirm_quick-dt)
+	_since_save += dt
+	var interval: float = [0.,120.,300.,600.,900.][options.data.autosave]
+	if interval>0. and (_since_save>=interval or (_milestone and _since_save>=8.)):
+		if not _save(archive.autoslot(),true):
+			_since_save=0.
+			_milestone=false
+
+
+func _pause() -> void:
+	if not world or loading or menu.visible or settings.visible: return
+	get_tree().paused=true
+	controls.clear()
+	_pointer(true)
+	menu.readout=world.sector()+"   /   "+Archive.duration(world.elapsed)
+	menu.show_home(true)
+	for layer: AudioStreamPlayer in audio.beds.values(): layer.stream_paused=true
+
+
+func _resume() -> void:
+	get_tree().paused=false
+	menu.visible=false
+	controls.clear()
+	_pointer(false)
+	_focus_guard=2
+	for layer: AudioStreamPlayer in audio.beds.values(): layer.stream_paused=false
+
+
+func _screen(which: String) -> void:
+	if which=="log":
+		_pause()
+	elif which=="build" and not world.arrival.deployed():
+		world.report("Field pack sealed","Collect the two starter crates at Shearwater.")
+
+
+func _input(event: InputEvent) -> void:
+	if shutting_down or loading: return
+	controls.observe(event,world!=null and not get_tree().paused and world.free_look)
+	if settings.visible:
+		settings.feed(event)
+		return
+	if menu.visible:
+		menu.feed(event)
+		return
+	if world==null: return
+	if controls.pressed(event,"pause"):
+		_pause()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode==KEY_F5:
+			_save("quick")
+			return
+		if event.physical_keycode==KEY_F9:
+			if _confirm_quick>0.: _load("quick")
+			else:
+				_confirm_quick=3.5
+				world.report("Load quick save?","Press F9 again to replace the current session.")
+			return
+	world.input(event)
+
+
+func _notification(what: int) -> void:
+	if not is_inside_tree(): return
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		shutdown()
+	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT and not loading and not shutting_down:
+		_pause()
+
+
+func shutdown(status := 0) -> void:
+	if shutting_down: return
+	shutting_down = true
+	if world: world.process_mode = Node.PROCESS_MODE_DISABLED
+	if _load_thread and _load_thread.is_started():
+		_load_thread.wait_to_finish()
+		_load_thread=null
+	audio.stand_down()
+	# Allow the last buffers to drain even during an unthrottled replay.
+	var finish := Time.get_ticks_msec()+121
+	while Time.get_ticks_msec()<finish:
+		await get_tree().process_frame
+	get_tree().quit(status)

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Headless regressions use empty, unique profiles. Graphical replays are separate.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+run_trial() {
+    local trial="$1"
+    shift
+    local log status=0
+    log="$(mktemp "${TMPDIR:-/tmp}/lunar-test-XXXXXXXX")"
+    printf '\n• %s\n' "$trial"
+    local profile
+    profile="$(mktemp -d "${TMPDIR:-/tmp}/lf-replay-XXXXXXXX")"
+    if [[ "$trial" == "options" ]]; then
+        profile="$(mktemp -d "${TMPDIR:-/tmp}/lf-option-test-XXXXXXXX")"
+        set -- --scratch-options
+    fi
+    LF_PROFILE="$profile" tools/lf --headless --single-threaded-scene --fixed-fps 60 \
+        --disable-render-loop -s "tests/$trial.gd" -- "$@" >"$log" 2>&1 || status=$?
+    if ((status)) || grep -Eq '^(ERROR|SCRIPT ERROR):|Leaked instance' "$log"; then
+        cat "$log"
+        printf 'Check failed. Profile is %s\n' "$profile" >&2
+        exit 1
+    fi
+    grep -E '^(WARNING|    at:)' "$log" || true
+    tail -n 2 "$log"
+}
+if (($#==0)); then
+    set -- relief structures eva vehicles/drive vehicles/polar options visual/flight visual/panels visual/continuity
+fi
+for trial in "$@"; do
+    run_trial "$trial" --preview
+done
