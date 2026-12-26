@@ -54,7 +54,7 @@ static func terminal(machine: Node3D, kind: String, toward: Vector3, trunk:=fals
 	return Transform3D(Basis.looking_at(nose,up),point)
 
 
-func make(a: Transform3D, b: Transform3D, region: Region, detail := 2) -> void:
+func make(a: Transform3D, b: Transform3D, region: Region, detail := 2, vehicle:Node3D=null) -> void:
 	name="DC trunk"
 	var from := a.origin
 	var to := b.origin
@@ -64,8 +64,8 @@ func make(a: Transform3D, b: Transform3D, region: Region, detail := 2) -> void:
 	# Keep vertices near a local origin for stable normals on the far ridge.
 	position=from
 	tangent=a.basis.x
-	var head := _loop_down(from,-a.basis.z,to,region)
 	var tail := _loop_down(to,-b.basis.z,from,region)
+	var head := _service_loop(a,vehicle,tail[-1],region) if vehicle else _loop_down(from,-a.basis.z,to,region)
 	var start: Vector3 = head[-1]
 	var finish: Vector3 = tail[-1]
 	var flat := finish-start
@@ -131,6 +131,33 @@ func make(a: Transform3D, b: Transform3D, region: Region, detail := 2) -> void:
 	indices.clear()
 	visibility_range_end=220.+length*.6
 	visibility_range_end_margin=12.
+
+
+func _service_loop(socket:Transform3D,truck:Node3D,finish:Vector3,field:Region) -> Array[Vector3]:
+	var goal:=truck.to_local(finish)
+	if goal.z>3.8:return _loop_down(socket.origin,-socket.basis.z,finish,field)
+	# Pay the reel out behind the tow bar. Curl it around the outer edge
+	# of the tyre instead of cutting across the bogie on a frontward run.
+	var side:=1. if goal.x>=0. else -1.
+	var first:=socket.origin-socket.basis.z*.28
+	var loop:=truck.to_global(Vector3(2.62*side,.07,3.18))
+	loop.y=field.height(loop.x,loop.z)+RADIUS-.005
+	var exit:=loop.direction_to(finish)
+	if goal.z<0. and absf(goal.x)<2.3:exit=-truck.global_basis.z
+	if exit.dot(-truck.global_basis.z)<-.2:exit=truck.global_basis.x*side
+	var control:=first-socket.basis.z*2.17
+	var points:Array[Vector3]=[]
+	for i in range(1,26):
+		var p:=first.bezier_interpolate(control,loop-exit*1.31,loop,float(i)/25.)
+		p.y=maxf(p.y,field.height(p.x,p.z)+RADIUS-.005)
+		points.append(p)
+	if goal.z<0. and absf(goal.x)<2.3:
+		var around:=truck.to_global(Vector3(2.63*side,.06,-3.26))
+		for i in range(1,26):
+			var p:=loop.bezier_interpolate(loop+exit*2.3,around-around.direction_to(finish)*1.1,around,float(i)/25.)
+			p.y=field.height(p.x,p.z)+RADIUS-.005
+			points.append(p)
+	return points
 
 
 func _loop_down(start: Vector3, axis: Vector3, other: Vector3, field: Region) -> Array[Vector3]:

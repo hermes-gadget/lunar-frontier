@@ -62,7 +62,7 @@ func _draw() -> void:
 	var target:=Harness.terminal(game.camp.rigs[id],yard.units[id].kind,frame.origin)
 	reel=Harness.new()
 	game.camp.add_child(reel)
-	reel.make(source,target,yard.field,game.quality)
+	reel.make(source,target,yard.field,game.quality,pilot.rover)
 	reel.name="Kestrel service lead"
 
 

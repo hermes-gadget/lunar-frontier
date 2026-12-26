@@ -7,11 +7,20 @@ uniform sampler2D deposit : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 sun_vector = vec3(0.85, 0.1, 0.51);
 uniform float micro = 1.0;
 uniform float albedo_level = 0.205;
+uniform vec2 frozen_bed;
+uniform vec2 glassy_bed;
+uniform vec2 basalt_bed;
+uniform vec2 titanium_bed;
+uniform vec2 silts_bed;
 varying vec3 ground_pos;
 varying float horizon;
 
 float elevation(vec2 xz) {
 	return textureLod(relief, xz / 6145.0 + 0.5, 0.0).r;
+}
+
+float exposure_at(vec2 xy, vec2 centre, float breakup) {
+	return 1.0-smoothstep(13.,27.,length(xy-centre)+breakup);
 }
 
 void vertex() {
@@ -62,7 +71,30 @@ void fragment() {
 	float minerals = dot(marbling - 0.5, vec3(.46,.21,-.07)) + (clay.r - 0.5) * .21;
 	vec3 soil = mix(vec3(.83,.816,.81),vec3(1.10,1.04,.97),slope);
 	soil *= albedo_level * max(.20,1.0 + dust + minerals);
+	// A bed follows the broad dust strata, with a ragged perimeter.
+	// This layer is reflective only. A lamp is needed in the cold trap.
+	float wear = (clay.g-.5)*22. + dust*3.8;
+	float ice = exposure_at(xz,frozen_bed,wear);
+	float glass = exposure_at(xz,glassy_bed,wear);
+	float lava = exposure_at(xz,basalt_bed,wear);
+	float iron = exposure_at(xz,titanium_bed,wear);
+	float fines_mask = exposure_at(xz,silts_bed,wear);
+	float flank = smoothstep(.22,.69,clay.r*.53+pumice.b*.35+silt.b*.12);
+	float band = sin(dot(xz,vec2(.76,1.81)) + clay.b*5.5 + pumice.r*.71);
+	float broken = smoothstep(.32,.75,mix(fines.b,silt.b,.33) + .35*(clay.b-.5));
+	float edge = (1.-smoothstep(.02,.19,abs(band)))*broken;
+	float salt = clamp(ice*(.21+.51*broken+.36*edge+.25*flank),0.,1.);
+	float bright = (1.+dust*.85)*(.28+.51*edge+.13*broken);
+	soil = mix(soil,soil*vec3(.37,.39,.42),lava*(.58+.38*flank));
+	soil = mix(soil,soil*vec3(.53,.44,.41),iron*(.58+.42*broken));
+	soil = mix(soil,vec3(1.,.978,.928)*bright,glass*(.42+.56*flank));
+	soil = mix(soil,soil*vec3(1.09,.91,.78),fines_mask*(.46+.48*broken));
+	soil = mix(soil,vec3(.60,.88,1.)*bright,salt);
+	float crystal = clamp(salt+glass*.55*broken+iron*flank*.57,0.,1.);
+	float flash = smoothstep(.68,.82,fines.b)*crystal;
+	soil += vec3(.24,.38,.46)*flash;
 	ALBEDO = soil * mix(1.0, .17, horizon);
-	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21, .68, 1.0);
-	SPECULAR = .14;
+	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21 - crystal*.29 - flash*.31, .24, 1.0);
+	SPECULAR = .14+.29*crystal;
+	METALLIC = iron*flank*.19;
 }

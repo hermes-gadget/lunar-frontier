@@ -459,6 +459,10 @@ func _map() -> void:
 				draw_rect(bounds,Color(.015,.035,.05,.89))
 				draw_rect(bounds,TEXT if u.powered else WARN,false,1.5)
 			pip(p,4.2,OKAY if u.powered else WARN,true)
+			if tab>=3:labels.append(Rect2(p-Vector2(9,9),Vector2(18,18)))
+	if tab>=3:
+		labels.append(Rect2(suit-Vector2(18,18),Vector2(36,36)))
+		labels.append(Rect2(_point(flat(game.pilot.rover.position))-Vector2(10,10),Vector2(20,20)))
 	if chart.waypoint:
 		var pin:=_point(flat(chart.point))
 		_connect(suit,pin,Color(COPPER,.66),1.55)
@@ -505,6 +509,7 @@ func _tag(index:int, active:bool) -> void:
 	var w:=measure(text,21,strong)+32.
 	var box_size:=Vector2(w,39.)
 	var side:Vector2=LABEL_DELTA.get(card.label,Vector2.RIGHT)
+	if card.id:side=Vector2(1,-1)
 	if side.x==0: side=Vector2(1,-1)
 	var rect:=Rect2()
 	var allowed:=grid.grow(-8.)

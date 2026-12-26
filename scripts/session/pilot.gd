@@ -81,6 +81,9 @@ func restore(data: Dictionary) -> void:
 func offer() -> String:
 	if driving: return "Park and dismount"
 	if actor.position.distance_to(rover.art.entry.global_position) < 3.25:
+		var gaze:=actor.eye_transform()
+		var handle:=rover.art.entry.global_position+Vector3.UP*.6
+		if (-gaze.basis.z).dot(gaze.origin.direction_to(handle))<.2:return ""
 		return "Board Kestrel" if unlocked else "Check deployment"
 	if actor.position.distance_to(rover.position)<5.6 and rover.basis.y.y<.49:
 		return "Recover Kestrel"

@@ -31,6 +31,9 @@ func setup(field: Region, quality := 2) -> void:
 	material.set_shader_parameter("relief", region.texture())
 	material.set_shader_parameter("grain", GRAIN)
 	material.set_shader_parameter("deposit", BANDS)
+	var labels:Dictionary={"frozen":"Cold Cut","glassy":"Glass Flats","basalt":"Switchback Pass","titanium":"Far Spur","silts":"Kiln Quarry"}
+	for key:String in labels:
+		material.set_shader_parameter(key+"_bed",Vector2(Region.SITES[labels[key]]))
 	var body := StaticBody3D.new()
 	body.name = "Bedrock"
 	body.collision_layer = 1

@@ -167,6 +167,7 @@ func _cargo() -> void:
 				entry("put:"+item,"Deposit   ·   "+Catalog.noun(item),"%d carried"%hold[item],COPPER)
 	if rows.is_empty():
 		empty="No stock to transfer. This station will list eligible items from your pack or the parked rover."
+		if not cache and unit.kind=="digger":empty="Miner output empty. New loads will appear here as the cutter runs."
 		if not cache and not Line.recipe(unit).is_empty() and not Line.recipe(unit).input.is_empty():
 			empty+="\n\nCurrent intake needs "+quantities(Line.recipe(unit).input)+"."
 

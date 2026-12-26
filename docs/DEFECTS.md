@@ -51,3 +51,6 @@
 
 * **E01 resolved.** The unlit descent was difficult to read. Reviewed the same descent and dismount with automatic illumination on Low. The pilot switch overrides the sensor and that choice is saved.
 * **E02 resolved.** The first solar opportunity was too far up the grade. An exposure sweep found no reliable site at arrival among 3,069 gentle samples within 190 m. Added an inverter, a visible service cable and reserve charging for initial outposts. The mine now runs away from direct sunlight on the same campaign and further cable construction keeps it supplied.
+* **E03 resolved.** The visible lead crossed the rear tyre and the boarding hint could face empty terrain. Added a service loop around the bogie and a view-cone check on the driver's handle.
+* **E04 resolved.** Cold Cut was difficult to distinguish at lamp level. The bed now has exposed frost patches and glints. Matching the other four resource beds to the survey coordinates also makes their boundaries easier to read. The ice directive persists to first placement.
+* **U07 resolved.** Moved cockpit hints below the displays and named the empty side of a transfer. Reserved icon space before labelling the zoomed transmission map.

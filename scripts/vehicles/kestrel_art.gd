@@ -61,10 +61,10 @@ func make() -> void:
 		var beam := SpotLight3D.new()
 		beam.name = "BeamPort" if side<0 else "BeamStarboard"
 		beam.position = _part("Beam_L" if side < 0 else "Beam_R").position
-		beam.rotation=Vector3(deg_to_rad(-6.0),deg_to_rad(side*-4.),0)
-		beam.light_energy=27.5
+		beam.rotation=Vector3(deg_to_rad(-4.65),deg_to_rad(side*-4.),0)
+		beam.light_energy=34.5
 		beam.light_color=Color("fafff1")
-		beam.spot_range=69
+		beam.spot_range=86
 		beam.spot_angle=32
 		beam.spot_attenuation=1.18
 		beam.spot_angle_attenuation=1.64
