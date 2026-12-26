@@ -173,8 +173,32 @@ def landing(h):
     return h
 
 
+def refine(a):
+    """Interpolate four samples per interval with exact slope on a plane.
+
+    Pixel-centred image resizing moved survey sites by up to 1.5 m and
+    introduced an artificial repeating grade. The field stores vertices.
+    Evaluate the cubic Hermite curve at the actual one-metre stations.
+    """
+    b = np.empty(((len(a)-1)*4+1, a.shape[1]), dtype=np.float32)
+    tangent = np.empty_like(a)
+    tangent[1:-1] = .5*(a[2:]-a[:-2])
+    tangent[0] = a[1]-a[0]
+    tangent[-1] = a[-1]-a[-2]
+    b[::4] = a
+    for i in (1, 2, 3):
+        t = i/4
+        q = (1-t)
+        b[i::4] = (a[:-1]*(1+2*t)*q*q + a[1:]*(1+2*q)*t*t
+                   + tangent[:-1]*(t*q*q) - tangent[1:]*(q*t*t))
+    return b
+
+
 def main():
-    h = cv2.resize(macro(),(SIZE,SIZE),interpolation=cv2.INTER_CUBIC)
+    ramp = np.arange(16, dtype=np.float32)[:,None]*4
+    assert np.allclose(np.diff(refine(ramp), axis=0), 1)
+    h = refine(refine(macro().T).T)
+    assert h.shape == (SIZE,SIZE)
     for n,amp in ((1850,.068),(3700,.032),(6145,.011)):
         h += noise(SIZE,n)*amp
     for _ in range(6200):
