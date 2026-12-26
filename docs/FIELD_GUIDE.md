@@ -29,6 +29,8 @@ The map lists straight-line distances. A gold course on the map shows a possible
 
 In the cab, hold the right mouse button or B for the rear camera. It also starts when you back up. The corner inset keeps the view in sight if the passenger screen falls outside your field of view. In chase view, hold that same button to look over the front of the truck toward the load. Release it to restore your original angle. Use the steering stick for direction and the triggers for forward and reverse.
 
+Check the three W06 scales on the cargo rails and tailgate from outside. The pale readout turns aqua as freight arrives, then amber at 935 kg. The last segment lights only at the 1,100 kg limit. Mixed consignments show a total mass. See Cargo for the individual products.
+
 Headlights switch on in deep terrain shadow. Press F or click the right stick for manual control. Restore automatic headlights from Shift clock. When you leave Kestrel in darkness, your suit light switches on.
 
 Park within 12 m of the miner. Add a bank close to it. At the miner, select **Power from Kestrel**. The orange lead now supplies up to 3.2 kW. The inverter keeps 6 kWh for driving. Time spent charging the bank allows the miner to run after you leave. For permanent service, use the map to choose sunlit benches uphill. Run cables up to 185 m between installations, or transmit power across a valley after unlocking pylons.

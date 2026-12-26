@@ -3,6 +3,7 @@ extends Node3D
 ## The cockpit, displays and wheel pivots survive save/load and chassis changes.
 ## Local origin is ground level at nominal suspension load.
 
+const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 const MODEL := preload("res://assets/rover/kestrel_s6.glb")
 const Freight := preload("res://scripts/structures/freight.gd")
 const WHEEL_IDS := ["FL","FR","ML","MR","RL","RR"]
@@ -21,12 +22,16 @@ var exit: Node3D
 var speed: Label3D
 var stowed: Node3D
 var current_cargo:=""
+var gauge:Gauge
 
 
 func make() -> void:
 	model = MODEL.instantiate()
 	name = "KestrelS6"
 	add_child(model)
+	gauge=Gauge.new()
+	add_child(gauge)
+	gauge.make()
 	door = _part("GullWing_L")
 	eye = _part("DriverEye")
 	entry = _part("Boarding")
@@ -110,6 +115,7 @@ func show_load(stock:Dictionary) -> void:
 		if amount<=biggest:continue
 		key=item
 		biggest=amount
+	gauge.display(stock)
 	if key==current_cargo: return
 	current_cargo=key
 	if is_instance_valid(stowed):

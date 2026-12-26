@@ -331,3 +331,9 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 * Left Hearth after resupplying the watch. Drove to the working pit from the south, with a new curve around the installed equipment. The final stop was 0.66 m from the chart marker. The odometer read 23.502 km.
 * Found Plover using the scanner. Walked to the archive, read the field log and recovered the radioisotope spare and the alternative cladding process. The same visit passed 18 checks apiece on [Low and High](../captures/expedition/excursion).
 * Returned to the pit on foot, took eight ilmenite loads, boarded Kestrel and drove back to Landing Bench. Parked at the depot with 1,008 kg on board, 22.52 kWh in reserve and 26.575 km on the odometer. The first attempt to deposit the ore exposed a full workshop. Its 216 slots were occupied, 160 by incoming ore and ice. Both the cargo and stored stock remained intact.
+
+
+## Kestrel load readings
+
+* Matched three gauges to the shared rover inventory. Tested 3,845 scale checks, 147 headless transfer checks and the [loading sequence on Low and High](../captures/expedition/payload). The 13 silica pallets read 1,092 kg and light eleven segments. The last one lights at 1,100 kg. Taking the freight and restoring a save updates all three.
+* The rear readout is best viewed before boarding. The number is small in chase view on Low. On High temporal filtering can briefly leave a faint trace when changing the display.

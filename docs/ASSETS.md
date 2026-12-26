@@ -5,6 +5,7 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 | Family | Role | State |
 |---|---|---|
 | Shearwater 07 | Cargo lander, crane, pressurised entry | High stills and in-game arrival reviewed |
+| W06 payload scales | Three physical readouts bolted to the cargo deck | [Art source](../art/weighbridge/README.md) · [Transfer and geometry checks](../tests/weighbridge/README.md) |
 | Kestrel S6 | Crewed six-wheel exploration vehicle | Cockpit and chase driving verified in the Cold Cut campaign |
 | Habitat | Sleeping and work module, modular airlock | Walkable pressure string with animated occupants |
 | Field engineer | EVA gloves and Echo S14 | Survey, construction and tool handling in first person |

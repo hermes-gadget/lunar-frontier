@@ -25,7 +25,7 @@ run_trial() {
     tail -n 2 "$log"
 }
 if (($#==0)); then
-    set -- relief structures eva crew/rig crew/channel hands/rig vehicles/drive vehicles/polar instruments/rig orbit/rig plume/rig field_generator/rig field_generator/grid iris/rig iris/thermodynamics iris/grid relics/rig options sim/grid sim/outage sim/orbital meridian/receiver_test sim/generators sim/shore sim/recipes sim/yard \
+    set -- relief structures eva crew/rig crew/channel hands/rig vehicles/drive vehicles/polar weighbridge/reading weighbridge/transfer instruments/rig orbit/rig plume/rig field_generator/rig field_generator/grid iris/rig iris/thermodynamics iris/grid relics/rig options sim/grid sim/outage sim/orbital meridian/receiver_test sim/generators sim/shore sim/recipes sim/yard \
         commissions/monitor commissions/works commissions/postflight commissions/gallery condition/monitor condition/workshop sim/feed sim/turnout sim/overpass sim/bill sim/methods sim/work_orders sim/receipts sim/long_shadow sim/provisions sim/airlock routes/history routes/recon routes/survey routes/region routes/dispatch visual/works visual/mixed_input visual/mirrors visual/flight visual/reader visual/panels visual/continuity visual/quarters \
         visual/watch_floor visual/tern visual/harbor visual/roadboard visual/flight_deck visual/finish_line visual/first_light visual/first_order visual/parcels visual/map visual/power visual/iris visual/meridian visual/splitter visual/footings visual/overpass
 fi

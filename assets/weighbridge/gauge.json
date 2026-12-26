@@ -1,0 +1,67 @@
+{
+  "model": "gauge",
+  "glb": "assets/weighbridge/gauge.glb",
+  "source": "art/weighbridge/gauge.blend",
+  "generator": "art/weighbridge/build.py",
+  "blender": "4.5.18 LTS",
+  "metres_per_unit": 1,
+  "mount": "Identity under KestrelArt. Port faces -X, starboard +X and rear +Z.",
+  "dial_yaw": {
+    "PortDial": -90,
+    "StarboardDial": 90,
+    "RearDial": 0
+  },
+  "local_lamp_row": [
+    0.0,
+    -0.071,
+    0.004
+  ],
+  "pitch": 0.078,
+  "cells": 12,
+  "display_half_size": [
+    0.4795,
+    0.107
+  ],
+  "sha256": "b036ab840904d2d3f2c8a9f98ebbcd7d1a802cde38fa647fc6e4dc472b254e04",
+  "mesh": {
+    "bytes": 795564,
+    "triangles": 15320,
+    "vertices": 14442,
+    "nodes": {
+      "ReadoutCases": [
+        0,
+        0,
+        0
+      ],
+      "RailMounts": [
+        0,
+        0,
+        0
+      ],
+      "CellLens": [
+        -0.429,
+        1.841,
+        2.636
+      ],
+      "PortDial": [
+        -1.237,
+        2.084,
+        1.839
+      ],
+      "StarboardDial": [
+        1.237,
+        2.084,
+        1.839
+      ],
+      "RearDial": [
+        0,
+        1.912,
+        2.632
+      ]
+    },
+    "surfaces": 9,
+    "materials": 7,
+    "normal_mapped_materials": 0,
+    "embedded_1024_png": []
+  }
+}
