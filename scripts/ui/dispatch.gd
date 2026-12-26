@@ -171,7 +171,7 @@ func _manifest_rows() -> void:
 		var id:=endpoint if leg else origin
 		entry("choose:"+str(leg),"Load at "+game.fabricator.tag(id),_item(manifest[leg]),OKAY,
 			"Choose what to collect at "+_tag(id)+". Existing loads remain on board.")
-	entry("minimum","Minimum departure load","%d of 9"%least,TEXT,"Wait for this many pallets before a loaded trip. Empty legs leave as soon as the route is clear.")
+	entry("minimum","Minimum for loaded trips","%d of 9"%least,TEXT,"Wait for this many pallets before a loaded trip. Empty legs leave as soon as the route is clear.")
 	entry("rate","Charging limit","%.2f kW"%Fleet.CHARGERS[charge],TEXT,"Set charging power at the road exchange. A lower cap leaves more power for machines and lengthens waits.")
 	if serial:
 		entry("service","View vehicle","Service",COPPER)
@@ -594,7 +594,7 @@ func _survey_display(r:Rect2) -> void:
 		label="Road certified" if good else "Drive needs attention"
 	if _edit>=0:label="Adjust waypoints"
 	header(p,w,code,label,OKAY if good or not endpoint else WARN)
-	var h:=r.size.y-323.
+	var h:=r.size.y-358.
 	_road_plot(Rect2(p+Vector2.DOWN*132.,Vector2(w,h)))
 	var base:=p+Vector2.DOWN*(163.+h)
 	if _edit>=0:

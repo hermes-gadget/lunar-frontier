@@ -37,6 +37,8 @@ var grid := Power.new()
 var units := {}
 var leads := {}
 var jobs:={}
+const Feed:=preload("res://scripts/sim/feed.gd")
+var _gates:={}
 var fleet:=Fleet.new()
 var lines := {}
 var caches := {}
@@ -561,9 +563,10 @@ func improve(id: int) -> int:
 
 
 func _balance(dt: float) -> void:
+	_gates=Feed.collect(self)
 	for u: Dictionary in units.values(): Line.want(u)
 	for line: Dictionary in lines.values():
-		if not line.has("owner"):Line.demand_line(line,units[line.a],units[line.b])
+		if not line.has("owner"):Line.demand_line(line,units[line.a],units[line.b],_gates.get(line.id,{}))
 	for task:Dictionary in jobs.values():Work.demand(self,task)
 	fleet.demand()
 	grid.dispatch(time,dt)
@@ -623,7 +626,7 @@ func _step(dt: float) -> void:
 
 
 func _advance_line(line: Dictionary, dt: float) -> void:
-	var item := Line.move_line(line,units[line.a],units[line.b],dt)
+	var item := Line.move_line(line,units[line.a],units[line.b],dt,_gates.get(line.id,{}))
 	if item!="":
 		shipped[item]=shipped.get(item,0)+1
 		sent.emit(line.a,line.b,item)
@@ -640,7 +643,7 @@ func _turn(u: Dictionary, dt: float) -> void:
 			if line.filter!="" and line.filter!=item: continue
 			var b: Dictionary=units[line.b]
 			if line.filter==item: filtered=true
-			if not b.powered or Line.room(b,item)<1 or not Line.requested(line,b,item) or not Turnout.has_clearance(line): continue
+			if not b.powered or Line.room(b,item)<1 or not Line.requested(line,b,item,_gates.get(line.id,{})) or not Turnout.has_clearance(line): continue
 			if line.filter==item: priority.append(line)
 			else: options.append(line)
 		if u.deck.out and lines.has(u.deck.out):

@@ -193,7 +193,9 @@ static func fill(u: Dictionary, other := false) -> float:
 	return float(u.stock.get(rule.output.keys()[0],0))/cap
 
 
-static func requested(line:Dictionary,dest:Dictionary,item:String) -> bool:
+static func requested(line:Dictionary,dest:Dictionary,item:String,gate:Dictionary={}) -> bool:
+	if not gate.is_empty():
+		return gate.committed or (gate.filter in ["",item] and gate.remaining.get(item,0)>0)
 	if not dest.has("requisition"):return true
 	var need:int=dest.requisition.get(item,0)
 	for car:Dictionary in line.cars:
@@ -201,15 +203,15 @@ static func requested(line:Dictionary,dest:Dictionary,item:String) -> bool:
 	return need>0
 
 
-static func choose_item(line: Dictionary, source: Dictionary, dest: Dictionary) -> String:
+static func choose_item(line: Dictionary, source: Dictionary, dest: Dictionary, gate:Dictionary={}) -> String:
 	if source.has("owner") or dest.has("owner"):return ""
 	if source.kind=="junction" and not Turnout.is_ready(source,line): return ""
 	var mask: String = line.filter
 	if not mask.is_empty():
-		if source.stock.get(mask,0)>0 and delivers(source,mask) and accepts(dest,mask) and requested(line,dest,mask): return mask
+		if source.stock.get(mask,0)>0 and delivers(source,mask) and accepts(dest,mask) and requested(line,dest,mask,gate): return mask
 		return ""
 	for k: String in source.stock:
-		if delivers(source,k) and accepts(dest,k) and source.stock[k]>0 and requested(line,dest,k): return k
+		if delivers(source,k) and accepts(dest,k) and source.stock[k]>0 and requested(line,dest,k,gate): return k
 	return ""
 
 
@@ -219,14 +221,14 @@ static func can_connect(source: Dictionary, dest: Dictionary) -> bool:
 	return false
 
 
-static func demand_line(line: Dictionary, a: Dictionary, b: Dictionary) -> void:
-	line.candidate=choose_item(line,a,b)
+static func demand_line(line: Dictionary, a: Dictionary, b: Dictionary, gate:Dictionary={}) -> void:
+	line.candidate=choose_item(line,a,b,gate)
 	if line.enabled and (not line.candidate.is_empty() or not line.cars.is_empty()):
 		a.draw+=SHUTTLE_KW*.5
 		b.draw+=SHUTTLE_KW*.5
 
 
-static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float) -> String:
+static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float, gate:Dictionary={}) -> String:
 	line.running=false
 	if a.get("road_lift",false) or b.get("road_lift",false):
 		line.duty="waiting"
@@ -259,8 +261,9 @@ static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float)
 	# A full receiver stops the string of pallets. No cargo is discarded.
 	var blocked: bool = not cars.is_empty() and cars[0].s>=limit
 	if not blocked and line.cooldown<=0. and (cars.is_empty() or cars[-1].s>=SLED_GAP):
-		var item := choose_item(line,a,b)
+		var item := choose_item(line,a,b,gate)
 		if not item.is_empty():
+			if not gate.is_empty() and not gate.committed:gate.remaining[item]-=1
 			a.stock[item]-=1
 			if a.stock[item]==0: a.stock.erase(item)
 			if a.kind=="junction": Turnout.release(a)

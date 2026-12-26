@@ -107,8 +107,12 @@ func road_overview(serial:int,origin:int) -> void:
 	var initial:=flat(game.yard.units[origin].position)
 	var bounds:=Rect2(initial,Vector2.ZERO)
 	if serial and game.yard.fleet.lines.has(serial):
-		var line_data:Dictionary=game.yard.fleet.lines[serial]
-		for p:Vector3 in line_data.road.points:bounds=bounds.expand(flat(p))
+		height=215.
+		for i in _list.size():
+			if _list[i].id!=serial:continue
+			choose(i)
+			focus=flat(_list[i].position)
+			return
 	else:
 		for path in _history:
 			for p:Vector2 in path:bounds=bounds.expand(p)
@@ -120,6 +124,16 @@ func road_overview(serial:int,origin:int) -> void:
 
 func _rebuild() -> void:
 	_list.clear()
+	if tab==4:
+		for t:Dictionary in game.yard.fleet.lines.values():
+			var name_tag:="Tern %02d"%t.id
+			var target:int=game.yard.fleet.destination(t) if t.stage=="moving" else game.yard.fleet.where(t)
+			var label:="Bound for" if t.stage=="moving" else "At"
+			var note:="%s %s. %d / 9 pallets aboard. %.1f kWh remaining."%[
+				label,game.fabricator.tag(target),Line.count(t.cargo),t.energy]
+			_list.append({"label":name_tag,"name":name_tag,"id":t.id,"vehicle":true,
+				"detail":t.status,"guide":note,"position":game.yard.fleet.pose(t).origin,
+				"tone":COPPER if t.enabled and not t.warned else ERROR})
 	if tab<3:
 		for label:String in Map.SITES:
 			var details:Array=Map.SITES[label]
@@ -301,7 +315,9 @@ func _process(dt:float) -> void:
 		focus=_limit(focus+shift.limit_length()*height*.64*dt)
 		_cursor_free=true
 	if absf(_zoom.x-_zoom.y)>.08: zoom_at(grid.get_center(),exp((_zoom.x-_zoom.y)*1.7*dt))
-	if tab>=3: _rebuild()
+	if tab>=3:_rebuild()
+	if tab==4 and not _cursor_free and selected<_list.size() and _list[selected].get("vehicle",false):
+		focus=flat(_list[selected].position)
 	update_nav(dt)
 
 
@@ -448,10 +464,19 @@ func _freight_routes() -> void:
 			var b:=_point(flat(points[mini(points.size()-1,i+stride)]))
 			_connect(a,b,INK,5.5)
 			_connect(a,b,hue,3.)
+
+
+func _freight_markers() -> void:
+	for rig:Dictionary in game.yard.fleet.lines.values():
+		var hue:=COPPER if rig.enabled and not rig.warned else ERROR
 		var pose:Transform3D=game.yard.fleet.pose(rig)
 		var p:=_point(flat(pose.origin))
 		if not grid.grow(-17.).has_point(p):continue
 		var fwd:=flat(pose.basis.z).normalized()*(1. if rig.reverse else -1.)
+		var active:bool=tab==4 and not _cursor_free and selected<_list.size() and _list[selected].id==rig.id
+		if active:
+			pip(p,24.,Color(INK,.81),true)
+			pip(p,20.,hue)
 		pip(p,14.,INK,true)
 		chevron(p,fwd,8.,hue,3.)
 		if tab!=4:continue
@@ -537,11 +562,13 @@ func _map() -> void:
 			line(grid.get_center()+dir*6.,grid.get_center()+dir*18.,INK,4.)
 			line(grid.get_center()+dir*6.,grid.get_center()+dir*18.,PAPER,1.5)
 		copy(grid.get_center()+Vector2(0,38),"%+d E    %+d N"%[roundi(focus.x),-roundi(focus.y)],19,PAPER,SMALL,.5,true)
+	if tab==4 or height<720.:_freight_markers()
 	_scale_and_key()
 
 
 func _tag(index:int, active:bool) -> void:
 	var card:Dictionary=_list[index]
+	if card.get("vehicle",false):return
 	var p:=_point(flat(card.position))
 	if not grid.grow(-12.).has_point(p):return
 	var tone:Color=COPPER if active or chart.waypoint==card.label else card.tone

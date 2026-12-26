@@ -31,6 +31,7 @@ var selected := 0
 var target := 0
 var plan := {}
 var yaw := 0.
+var _turned:=false
 var heading := 0.
 var ghost: Node3D
 var material: ShaderMaterial
@@ -115,6 +116,7 @@ func equip(kind: String, from := 0) -> void:
 	if not Book.available(kind): return
 	_release()
 	mode=kind
+	_turned=false
 	selected=from
 	previous=kind
 	if not Book.TOOLS.has(kind):
@@ -240,6 +242,8 @@ func input(event: InputEvent) -> bool:
 		return false
 	if controls.pressed(event,"left",true) or controls.pressed(event,"right",true):
 		var sign_turn:=1 if controls.pressed(event,"left",true) else -1
+		if not _turned and plan.has("yaw"):yaw=plan.yaw
+		_turned=true
 		yaw=wrapf(yaw+sign_turn*(deg_to_rad(2.) if controls.held("slow") else ANGLE),-PI,PI)
 		game.audio.one("select","Interface",-3.,1.08)
 		return true
@@ -348,7 +352,7 @@ func _site() -> void:
 					snapped=hint.name
 					break
 		var lane:=_row_snap(point)
-		if not lane.is_empty():
+		if not lane.is_empty() and (not _turned or absf(angle_difference(yaw,lane.yaw))<.001):
 			point=lane.position
 			angle=lane.yaw
 			snapped="Aligned with "+tag(lane.machine)

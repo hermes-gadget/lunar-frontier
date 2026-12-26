@@ -144,3 +144,9 @@ Use **Sound → Radio** for crew voices. Use **Access → Radio subtitles** and 
 * Set **Run empty** at home and **Frozen feed** at the mine. Start with a minimum of three loads. Choose a lower charging limit if the grid has little spare generation. Sign with a drive kit at the exchange, on your person at the site or in a local store.
 * Use the Freight layer of the map to find the orange route. The Service page lists both stops, its load and its next arrival. A Tern can be paused at a loading stop. To free the route permanently, choose **Retire vehicle** twice and recover any remaining freight at the marker.
 * Add an electrolyser to the end of the workshop row and plan **The Long Road** at the depot. The thermal blankets need basalt from Switchback Pass. Deliver the finished supplies to the C02 terminal through Hearth.
+
+### Joining two supply lines
+
+A turnout has three sockets. Use A and the side gate C as inputs and B as the output to feed one workshop depot from two sources. The next pallet alternates when both inputs have something to send. A workshop orders only what it still needs. If the mine has a full bin while the factory takes an ice pallet, check **Supply** before adding more rails.
+
+The workshop counts goods already on their way through the merge. If you deliver extra parts by hand, pallets on the road can still arrive. Reuse that stock in your next order. For a repeatable line, set product filters and choose **Refill**.

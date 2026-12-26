@@ -47,7 +47,9 @@ func tick() -> void:
 		_last_drive=p
 	else: _last_drive=Vector3.INF
 	if waypoint==ROVER: point=game.pilot.rover.position
-	elif unit_id and not game.yard.units.has(unit_id): clear()
+	elif unit_id and game.yard.fleet.lines.has(unit_id):
+		point=game.yard.fleet.pose(game.yard.fleet.lines[unit_id]).origin
+	elif unit_id and not game.yard.units.has(unit_id):clear()
 	if feet.distance_squared_to(_last_scan)<9.: return
 	_last_scan=feet
 	for location:String in SITES:

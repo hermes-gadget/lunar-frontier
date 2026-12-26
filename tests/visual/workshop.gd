@@ -38,7 +38,7 @@ func build(kind:String,x:float,z:float,study:="",angle:=0) -> int:
 	await select_build(kind)
 	if failed:return 0
 	for i in absi(angle):
-		tap(KEY_R if angle>0 else KEY_Q)
+		tap(KEY_R if angle>0 else KEY_Z)
 		await tick(2)
 	var site=game.fabricator
 	print("Plan ",kind," ",site.plan.get("position")," / ",site.note," / ",site.detail)
@@ -125,7 +125,9 @@ func return_to_site() -> void:
 		for kind:String in ["press","purifier","smelter","assembler"]:
 			var id:int=game.yard.closest(kind,Vector3(18.,0.,-40.),35.)
 			if id:foundry.append(id)
-		if drill:feed=game.yard.adjacent(drill,game.yard.lines).front()
+		if drill:
+			var inbound=game.yard.adjacent(drill,game.yard.lines)
+			feed=inbound.front() if inbound.size() else 0
 	print("Workshop ",shop," tools ",foundry," drill ",drill," feed ",feed)
 
 
