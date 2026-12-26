@@ -8,6 +8,7 @@ ffmpeg -v error -y -i art/audio/highlands.flac -map_metadata -1 \
   -metadata title="Rook Highlands" -metadata album="Lunar Frontier" assets/audio/music/highlands.ogg
 
 python3 art/audio/radio/prepare.py
+bash art/audio/flight.sh
 mkdir -p assets/audio/loops assets/audio/effects
 # Cross the end over the beginning, leaving contiguous original samples at the seam.
 python3 art/audio/seam.py cabin 27 1.0 28.5

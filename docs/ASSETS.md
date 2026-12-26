@@ -173,3 +173,10 @@ The [L01 ramp and inspection platform](../art/launchpad/README.md) and [G01 gall
 
 
 [Port 01](../art/coupler/README.md) couples Harrier to Halcyon. Two sets of telescoping sleeves, keyed stops and odometer wheels follow actual receipts. The editable rig is in [port.blend](../art/coupler/port.blend). The four cameras are measured transforms on the hardware.
+
+
+## Final loading operation and soundtrack
+
+[The last consignment](../tests/flight_loading/README.md) uses the physical apron, spacecraft, transfer case and Tern. Camera and gripper poses are derived from these original Godot and Blender assets. [Low and High frames](../captures/expedition/loading) are from the flight rig.
+
+[One More Crossing](../assets/audio/music/crossing.ogg) is an original 106 s recording for the launch and departure. Three 48 kHz stereo Sound generations are preserved in `art/audio` as lossless masters. The other two, `feedline.flac` and `engines.flac`, yield six equipment signals including filtered thrust-frame vibration. [Flight audio](../art/audio/flight.sh) rebuilds the seven Vorbis files through the regular prepare script. No third-party audio samples. Separate music, radio, vehicles and machinery buses.

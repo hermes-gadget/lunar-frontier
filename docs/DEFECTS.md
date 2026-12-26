@@ -196,3 +196,6 @@
 
 * Previously a rejected or timed-out display change could leave the game on an unwanted monitor or with the wrong sync mode and cap. Reproduced eight display failures. Restore the effective previous window, including its monitor and frame limits. Handle absent displays, oversize modes and failed writes.
 * Corrected twenty binding failures, conflicting button assignments, slider capture after cancel and reset access. An overwrite warning could move the selection from slot six to slot two. Cancelling now keeps the chosen slot. Passed controller and pointer replay on 16:9 and 4:3.
+
+
+* The transfer shutter initially ran into the next cut. It now closes by 12.42 s with the service view starting at 12.60 s. The headless sound test left Vorbis buffers queued by waiting on the accelerated scene clock. It now gives AudioServer real time to release them after stopping playback. Rechecked with the fixed-step test runner.

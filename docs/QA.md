@@ -380,3 +380,9 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 
 * `tools/check.sh options settings/access settings/display visual/panels` passed. The settings suites exercised 285 preference and binding checks, 133 navigation checks and 28 headless display checks. The windowed run added real X11 resize and confirmation coverage for 44 display checks. The input harness synthesises controller events.
 * Replayed remapping, slider focus, reset, discard, pause and a disputed overwrite on [960×540 Low and a 4:3 display](../captures/expedition/preferences). The latter ran 201 checks including pointer targets. Relaunch and safe-video startup preserved the settings file hash. Physical displays, controller and native Windows still need a pass.
+
+
+## Last cargo and feed lines
+
+* `python3 tests/flight_loading/contact.py` verified 728 contacts and a 7 mm gap, the shaft, footings and access. `tools/check.sh flight_loading/rig coupler/rig plume/rig flight_loading/sound crew/channel` passed 35,418 loading, 6,730 coupler, 12,463 exhaust, 161 equipment audio and 125 radio checks. Independent rigs cover cancellation, time seeks, rotated pad, teardown, caption timing and pause.
+* Inspected the 16 s handling sequence at Low and High. Saw all three transfers of support, the closed shutter and the gap between the lines and both propellant connectors. Auditioned the full score and each finished equipment signal. These isolated preflight checks precede the campaign launch replay.
