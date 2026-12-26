@@ -45,6 +45,8 @@ var _ray := PhysicsRayQueryParameters3D.new()
 var _lander := false
 var _grade := 0.
 var _space: PhysicsDirectSpaceState3D
+var _posing:=false
+var _projection:=false
 var _facing := Transform3D.IDENTITY
 
 
@@ -141,23 +143,26 @@ static func _occlusion() -> ArrayMesh:
 
 
 func _planted(foot: Vector3, _normal: Vector3, left: bool, _metal: bool, _intensity: float) -> void:
-	if not visible: return
+	if not _posing: return
 	var leg := legs[0 if left else 1]
 	leg.imprint = foot
 	leg.lock = true
 
 
-func sample(_dt: float, enabled: bool, room := false) -> void:
+func sample(_dt: float, enabled: bool, room := false, project_body := false, survey := false) -> void:
 	probes = 0
-	if not enabled or not _actor or not _eye or _actor.collision_mask == 0 or _eye.fov < 36.:
+	if not _actor or not _eye or _actor.collision_mask == 0:
+		_posing=false
 		hide()
 		return
 	var down := rad_to_deg(asin(clampf(_eye.global_basis.z.y,-1.,1.)))
-	# The horizontal visor, optics and overhead view have no visible legs.
-	if down < 1. or down+.5*_eye.fov < 59.:
-		hide()
-		return
-	var entering := not visible
+	var draw_feet:=enabled and _eye.fov>=36. and down>=1. and down+.5*_eye.fov>=59.
+	var entering := not _posing
+	_posing=draw_feet or project_body
+	_projection=not draw_feet and not survey
+	if not draw_feet:hide()
+	if not _posing:return
+	var appeared:=draw_feet and not visible
 	basis = Basis(Vector3.UP,_actor.yaw)
 	_facing = global_transform
 	_ray.collision_mask = _actor.collision_mask
@@ -197,7 +202,7 @@ func sample(_dt: float, enabled: bool, room := false) -> void:
 		_pose(leg,root_pose)
 	_shell.layers = 1 | Hands.GLOVE_MASK | (8 if room else 0) | (2 if _lander else 0)
 	_space = null
-	if entering:
+	if appeared:
 		show()
 		reset_physics_interpolation()
 
@@ -221,6 +226,13 @@ func _y_at(plane: Plane, at: Vector3) -> float:
 
 
 func _surface(at: Vector3) -> Plane:
+	# A shadow can follow the normal measured by the movement controller.
+	# At a grade the bottom of the capsule is above the tangent plane by
+	# r * (1/cos(angle) - 1). The helmet and mast use exact probes.
+	if _projection:
+		if not _actor.is_on_floor():return Plane()
+		var plane:=_facing.basis.transposed()*_actor.get_floor_normal()
+		return Plane(plane,Engineer.RADIUS*(plane.y-1.))
 	# Two probes span the real 321 mm boot. The occasional third sample
 	# handles the top of the ramp where one end has crossed onto the deck.
 	var toe := at+Vector3.FORWARD*PROBE

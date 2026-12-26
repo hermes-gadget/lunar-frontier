@@ -225,6 +225,15 @@ func _run() -> void:
 			_observe()
 			_floor_check()
 			check(actor.is_on_floor() or i<15,"Traverse a steep natural surface")
+		if actor.is_on_floor():
+			# A projected contact on a plane has the same height as the
+			# actual ground. Account for the controller's small margin.
+			lower.sample(DT,false,false,true)
+			check(not lower.visible and lower.probes==0,"No hidden probe cost for a moving shadow")
+			for leg in lower.legs:
+				var p:=lower.to_global(leg.sole)
+				var gap:=p.y-_surface(p)-leg.lift
+				check(gap>=-.002 and gap<.021,"Projected boot height %.4f m"%gap)
 	check(largest<Engineer.RADIUS,"Guard clears the steep traverse in all headings")
 	check(steps>=35,"Exercise real footfall markers")
 	print("Boots   ",checks," checks   ",failed," failures    ",steps," steps    worst strike ",worst," m     slip ",slip," m   minimum clearance ",lowest," m     knee radius ",largest,"   probes ",peak_probes,"  slope radius ",slope_knee)

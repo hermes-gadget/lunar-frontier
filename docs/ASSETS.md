@@ -204,3 +204,6 @@ The terrain quadtree supplies the blocking ridges for both the sky lighting and 
 ### Traverse EVA 07
 
 [Pressure boots and waist](../art/boots/README.md) have a packed [editable Blender scene](../art/boots/boots.blend) and [runtime manifest](../assets/hands/boots.json). The eleven-joint skin uses 61,254 triangles and reuses nine of Echo's source maps. The tread, knee guards, ribbed joint covers, tool clips and belt follow the actual character controller. Two sole-shaped contact patches recede as the soles lift. No new collider or duplicate footprint source.
+
+
+[Engineer in the field](../scripts/crew/field_body.gd) uses the original [Traverse rig](../assets/crew/traverse.glb). It copies the eleven joints of the first-person boots and the matching arm and hand joints from Echo. The helmet follows the look angle. A dedicated caster layer keeps that shell out of the helmet lamp. Looking through the survey mast reveals the engineer at the location of the player, with the Inspect action and a pair of fitted boot soles.

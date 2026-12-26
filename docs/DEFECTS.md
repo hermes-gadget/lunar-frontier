@@ -292,3 +292,9 @@
 ### Leaving to clear a road
 
 * **Fixed.** Marking an obstruction could discard earlier successful waypoint changes. The editor can now keep the draft and set the visor pin in one action. Each exchange stores its own copy of the original drive, including after newer driving samples expire. The first phase of commissioning still checks the current ground, loading stops and obstacles.
+
+
+### Walking away from the Sun
+
+* **Fixed.** The boots left prints but the player cast no shadow. Changed the Traverse rig to follow glove gestures, stride and the position of the head. The suit relaxes its arms in zoom. Boarding removes the standing silhouette. In survey view it stands on the terrain at the actual player position.
+* The first survey test used a fixed 3.35 s delay. A different construction tick left the mast unpowered. The replay now checks the mast power indicator with a bounded timeout.

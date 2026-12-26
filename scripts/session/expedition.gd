@@ -36,6 +36,7 @@ const Services:=preload("res://scripts/session/utilities.gd")
 const DriverHands:=preload("res://scripts/crew/driver_hands.gd")
 const FieldHands:=preload("res://scripts/crew/field_hands.gd")
 const FieldLower:=preload("res://scripts/crew/field_lower.gd")
+const FieldBody:=preload("res://scripts/crew/field_body.gd")
 const Routines:=preload("res://scripts/crew/routines.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
 const Pantry:=preload("res://scripts/sim/provisions.gd")
@@ -45,6 +46,7 @@ var crew:=Routines.new()
 var services:=Services.new()
 var hands:=FieldHands.new()
 var lower:=FieldLower.new()
+var silhouette:=FieldBody.new()
 var seat:=DriverHands.new()
 var show_hands:=true
 
@@ -176,6 +178,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	camera.current = true
 	hands.setup(camera,level)
 	lower.setup(actor,camera,level)
+	silhouette.setup(actor,lower,hands,lamp)
 	camera.add_child(lamp)
 	lamp.position = Vector3(.12,.05,.035)
 	lamp.visible = false
@@ -505,7 +508,12 @@ func _physics_process(dt: float) -> void:
 	fabricator.step(dt)
 	hands.room(camp.cabin>0)
 	hands.sample(dt,actor,fabricator.operating(),show_hands and not pilot.driving and fabricator.aerial==0 and _lens<.5,actor.view_motion)
-	lower.sample(dt,hands.visible,camp.cabin>0)
+	var body_view:=FieldBody.View.OFF
+	if not pilot.driving:
+		if fabricator.aerial:body_view=FieldBody.View.SURVEY
+		elif show_hands and valley.lighting.sun.shadow_enabled:body_view=FieldBody.View.SHADOW
+	lower.sample(dt,hands.visible,camp.cabin>0,body_view!=FieldBody.View.OFF,body_view==FieldBody.View.SURVEY)
+	silhouette.sample(dt,body_view,lower,hands,actor.pitch)
 	colleague=null
 	if free_look and not fabricator.operating() and not pilot.driving and (not yard.units.is_empty() or not yard.caches.is_empty()):
 		target=camp.aim(camera,actor,9.,false,true)
