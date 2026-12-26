@@ -78,7 +78,7 @@ func populate() -> void:
 		entry("stores","Manage provisions","Supplies",COPPER,"Refill from your pack or Kestrel. Assign a nearby depot for automatic replenishment.")
 		if pantry.lab and pantry.enrolled>=2:
 			entry("lamps","Switch off grow lights" if pantry.lamps else "Switch on grow lights",
-				"Save %.2f kW"%Pantry.LAMPS if pantry.lamps else "Draw %.2f kW"%Pantry.LAMPS,
+				"Save %.2f kW"%pantry.lamp_kw() if pantry.lamps else "Draw %.2f kW"%pantry.lamp_kw(),
 				TEXT,"Pause the nursery without switching off the air and water pumps. Saved growth resumes when the lights return.")
 		entry("grid","Review circuit","Power",TEXT,"Review the power forecast at the occupied quarters.")
 		return
@@ -137,7 +137,7 @@ func describe(r:Rect2) -> void:
 		header(p,w,"WATCH","No station link",WARN)
 		return
 	header(p,w,"CREW    /    %d OF %d"%[pantry.aboard,pantry.enrolled],pantry.status(),OKAY if pantry.operational and pantry.supplied else WARN)
-	strip(p+Vector2(0,146.),w,"Crew demand","%.2f kW"%(.49*pantry.enrolled+(Pantry.LAMPS if pantry.lab and pantry.lamps and pantry.enrolled>=2 else 0.)))
+	strip(p+Vector2(0,146.),w,"Crew demand","%.2f kW"%(.49*pantry.enrolled+(pantry.lamp_kw() if pantry.lab and pantry.lamps and pantry.enrolled>=2 else 0.)))
 	copy(p+Vector2(0,209),"SHARED STORES     /     TIME LEFT",18,SUB,SMALL)
 	var y:=253.
 	for key:String in ["water","oxygen","meals"]:

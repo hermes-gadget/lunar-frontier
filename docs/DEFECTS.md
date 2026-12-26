@@ -123,3 +123,8 @@
 * A rapid second confirm could claim the next cargo item as Deposit or local service closed its row. Reproduced with Enter after unloading and the controller after reversing the cutter. The console now ignores activation of a different action at the same position for 350 ms. An explicit new selection is immediate.
 * During a remote check, a second static countdown became stale. Kept one live timer and labelled the breaker as testing.
 * In an unthrottled headless check the audio driver could still hold five voice streams after the last two simulated frames. The test now yields across the final mixer buffers. Application shutdown also clears active watch calls before the audio teardown.
+
+
+### After departure
+
+* The desk could retain an old objective after the flight flag changed. Invalidated the cached order text when entering free play. Postflight fixtures pass. The handoff from the live launch remains under construction.

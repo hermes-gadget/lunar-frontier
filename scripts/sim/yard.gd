@@ -12,6 +12,7 @@ const Way := preload("res://scripts/sim/guideway.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
+const Commissions:=preload("res://scripts/sim/commissions.gd")
 const Condition:=preload("res://scripts/sim/condition.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
 const Fleet:=preload("res://scripts/routes/fleet.gd")
@@ -41,6 +42,7 @@ var grid := Power.new()
 var units := {}
 var leads := {}
 var condition:=Condition.new()
+var commissions:=Commissions.new()
 var jobs:={}
 const Feed:=preload("res://scripts/sim/feed.gd")
 var _gates:={}
@@ -73,6 +75,7 @@ func setup(region: Region, geology, creative := false, waive := false) -> void:
 	survey.setup(region,geology)
 	fleet.setup(self,geology)
 	grid.field=region
+	grid.commissions=commissions
 	sandbox=creative
 	unlimited=creative and waive
 	frames=62 if creative else 0
@@ -839,7 +842,8 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 
 func snapshot() -> Dictionary:
 	return {"units":units.duplicate(true),"leads":leads.duplicate(true),"lines":lines.duplicate(true),
-		"condition":condition.snapshot(),"jobs":jobs.duplicate(true),"fleet":fleet.snapshot(),"cuts":rocks.cuts.keys() if rocks else [],
+		"commissions":commissions.snapshot(),"condition":condition.snapshot(),
+		"jobs":jobs.duplicate(true),"fleet":fleet.snapshot(),"cuts":rocks.cuts.keys() if rocks else [],
 		"printed":printed.duplicate(),"shipped":shipped.duplicate(),"pack":pack.duplicate(),"truck":truck.duplicate(),
 		"counts":count,"phase":phase,"clock":time,"remainder":_accum,"frames":frames,
 		"known":_was_built.duplicate(),"caches":caches.duplicate(true)}
@@ -852,6 +856,7 @@ func restore(state: Dictionary) -> void:
 	leads=state.leads.duplicate(true)
 	lines=state.lines.duplicate(true)
 	condition.restore(state.get("condition",{}))
+	commissions.restore(state.get("commissions",{}))
 	jobs=state.get("jobs",{}).duplicate(true)
 	for task:Dictionary in jobs.values():task.dirty=true
 	pack=state.pack.duplicate()

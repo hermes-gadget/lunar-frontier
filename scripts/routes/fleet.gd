@@ -345,7 +345,7 @@ func _lift(task:Dictionary,site:Dictionary,dt:float) -> void:
 		_hold(task,"Clear the loading table",dt)
 		return
 	_go(task,"Unloading" if task.unloading else "Loading")
-	task.timer+=dt
+	task.timer=yard.commissions.lift_clock(task.timer,dt,HANDLING[site.kind],task.unloading)
 	if task.timer<HANDLING[site.kind]:return
 	var key:String=task.parcel
 	if task.unloading:

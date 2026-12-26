@@ -17,6 +17,7 @@ const CELLS := {
 	"thermal":{"capacity":4.35,"input":4.4,"output":5.9,"efficiency":.66}
 }
 const ARRAY_CENTER := Vector3(0,3.10,.325)
+var commissions
 var receivers:Array=[]
 var field: Region
 var nets := {}
@@ -205,7 +206,7 @@ func dispatch(now: float, dt: float) -> void:
 	if not receivers.is_empty():
 		for u:Dictionary in receivers:
 			if available(u):u.acquire=maxf(0.,u.get("acquire",0.)-dt)
-		Meridian.distribute(receivers,now,_blocker,0.,true)
+		Meridian.distribute(receivers,now,_blocker,0.,true,commissions)
 	service.flow=0.
 	var vector := sun(now)
 	for net: Dictionary in nets.values():
@@ -358,7 +359,7 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 func _project_receivers(net:Dictionary,now:float,elapsed:float) -> void:
 	# A receiver on another bus still takes a share of the utility.
 	if net.receivers.is_empty():return
-	var table:=Meridian.distribute(receivers,now+elapsed,_blocker,elapsed)
+	var table:=Meridian.distribute(receivers,now+elapsed,_blocker,elapsed,false,commissions)
 	for u:Dictionary in net.receivers:
 		u.optical_kw=table[u.id].kw if table.has(u.id) else 0.
 

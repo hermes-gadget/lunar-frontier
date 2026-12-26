@@ -76,7 +76,7 @@ static func _eligible(u:Dictionary,elapsed:float) -> bool:
 	return u.enabled and not u.get("fault",false) and u.get("deploy",0.)<=elapsed
 
 
-static func distribute(sites:Array,now:float,obstruction:Callable,elapsed:float=0.,write:=false) -> Dictionary:
+static func distribute(sites:Array,now:float,obstruction:Callable,elapsed:float=0.,write:=false,commissions=null) -> Dictionary:
 	var active:={}
 	if sites.is_empty():return active
 	var relay:=position(now)
@@ -105,13 +105,16 @@ static func distribute(sites:Array,now:float,obstruction:Callable,elapsed:float=
 			u.link=state
 			u.blind=reason
 			u.optical_kw=0.
+			u.recovered_kw=0.
 			u.channels=0
 	if weight>0.:
 		for signal_data:Dictionary in active.values():
 			signal_data.kw=minf(HEAD_KW,signal_data.limit*signal_data.weight/weight)
+		if commissions:commissions.rebalance(active,HEAD_KW)
 		if write:
 			for u:Dictionary in sites:
 				if not active.has(u.id):continue
 				u.optical_kw=active[u.id].kw
+				u.recovered_kw=active[u.id].get("extra",0.)
 				u.channels=active.size()
 	return active

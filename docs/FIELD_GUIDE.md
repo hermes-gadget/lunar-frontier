@@ -206,3 +206,14 @@ Warnings return the shift clock to normal speed. Open the **Order** page of the 
 * On foot beside the machine, use **Reverse cutter**, **Purge inlet** or **Reset contactor**. The tool keeps its current batch.
 * With a working relay, select **Run service cycle**. The tool stops for up to 15 seconds. An engineer on site can finish this check early.
 * An unattended protective stop recovers within 75 seconds. A machine that needs power will still wait for it. Every fix is applied to the same type of tool across the settlement. Each incident resolves once per campaign. Sandbox skips these checks.
+
+
+## Further work after departure
+
+The colony remains yours. Open the field desk and select **Engineering commissions**. Start as many as you like. You can pause a project, leave its work in place or switch off an upgrade and keep the award.
+
+* **Return Freight** · Send a breaker or toolkit to a stop at least 600 m away by road. Return three pallets of ore, ice, basalt, silica or ilmenite from an equipped stop. Inez shortens the empty part of each crane swing.
+* **Night Garden** · Support three specialists and keep the grow lights running for 60 seconds. Provide two water, two oxygen and nutrients or a growing tray. Keep a powered supply depot nearby and 1.5 kWh in thermal storage on the lab circuit. Sam’s retrofit saves 600 W while the lamps are on.
+* **Twin Apertures** · Power useful loads or charge storage at two O11 receivers at least 1 km apart for 20 seconds together. Noor returns unused downlink time to the other receivers. The orbital power ceiling still applies.
+
+The projects count normal shipments and elapsed working time. They consume no extra goods. The desk shows what is missing during interruptions.

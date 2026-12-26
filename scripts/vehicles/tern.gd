@@ -182,7 +182,9 @@ func sample(fleet:Fleet,task:Dictionary,stations:Dictionary,eye:Vector3,substep:
 	var side:=1
 	if active:
 		side=Fleet.Road.side(u,global_transform)
-		t=clampf((task.timer+(substep if task.advancing else 0.))/Fleet.HANDLING[u.kind],0.,1.)
+		var span:float=Fleet.HANDLING[u.kind]
+		var lift:float=fleet.yard.commissions.lift_clock(task.timer,substep if task.advancing else 0.,span,task.unloading)
+		t=clampf(lift/span,0.,1.)
 		cradle=station
 	_table(task,side,t,exchange)
 	for i in Fleet.CAPACITY:

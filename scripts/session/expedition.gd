@@ -63,6 +63,7 @@ var build_book:= Book.new()
 var overlay:= ToolViz.new()
 const WatchPanel:=preload("res://scripts/ui/quarters.gd")
 var household:=WatchPanel.new()
+var projects:=preload("res://scripts/ui/commissions.gd").new()
 var terminal:=Terminal.new()
 var desk:=Desk.new()
 var processes:=ProcessIndex.new()
@@ -192,7 +193,7 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	build_book.setup(self)
 	build_book.closed.connect(close_panel)
 	build_book.chosen.connect(equip)
-	for page in [terminal,desk,processes,workshop,atlas,wheel,household,dispatch]:
+	for page in [terminal,desk,processes,workshop,atlas,wheel,household,dispatch,projects]:
 		layer.add_child(page)
 		page.setup(self)
 	ready_to_play = true
@@ -312,6 +313,7 @@ func _freight_attention(id:int,note:String) -> void:
 
 func _on_delivery(id:int,station:int,cargo:Dictionary) -> void:
 	var task:Dictionary=yard.fleet.lines[id]
+	if orders.postflight and not yard.sandbox:yard.commissions.receive(task,station,cargo)
 	var n:=Line.count(cargo)
 	orders.consignments+=1
 	var label:="Tern %02d   /   %s"%[id,fabricator.tag(station)]
@@ -448,6 +450,8 @@ func _physics_process(dt: float) -> void:
 		crew.advance(passed,actor.eye_transform().origin if fabricator.aerial else camera.position,actor.position)
 		_crew_stores(passed)
 		orders.monitor(passed,actor.position,pilot.driving,provisions.supplied and provisions.operational)
+		if orders.postflight and not yard.sandbox:
+			for note:Dictionary in yard.commissions.advance(yard,provisions,passed):_crew_alert(note.title,note.detail)
 		camp.update(passed,camera.position,actor.position)
 		channel.monitor(self)
 		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))

@@ -50,6 +50,8 @@ var last_error := ""
 var _calculated:=-1.
 var _last_serial:=-1
 var _target_site:=""
+var _after_launch:=false
+var _free_build:=false
 var _last_goal := ""
 var _suggested := ""
 
@@ -690,11 +692,16 @@ func _shadow(feet:Vector3) -> Dictionary:
 
 
 func guidance(feet: Vector3,marker:="") -> Dictionary:
-	if _calculated==yard.time and _last_serial==yard.revision and marker==_target_site:return hint
+	if (_calculated==yard.time and _last_serial==yard.revision and marker==_target_site and
+			_after_launch==postflight and _free_build==yard.sandbox):return hint
+	_after_launch=postflight
+	_free_build=yard.sandbox
 	_target_site=marker
 	_calculated=yard.time
 	_last_serial=yard.revision
-	if yard.sandbox or postflight:
+	if postflight and not yard.sandbox:
+		hint=_directive("Mars transfer under way","Keep building or take on engineering commissions with Inez, Sam and Noor in the field desk.")
+	elif yard.sandbox:
 		hint=_directive("Open operations","Use Build for installations and the region map to choose a resource site.")
 	elif yard.phase==1: hint=_opening(feet)
 	elif yard.phase==2: hint=_ice(feet)

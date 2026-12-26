@@ -142,6 +142,9 @@ func _order() -> void:
 			var n:int=_local_order.get(k,0)
 			entry("how:"+k,Catalog.noun(k),"%d / %d"%[done,due],OKAY if done>=due else (COPPER if n else TEXT),
 				"%d near the order terminal. Choose to inspect the recipe and its ingredients."%n)
+	if orders.postflight and not yard.sandbox:
+		entry("commissions","Engineering commissions","%d / 3"%yard.commissions.count(),COPPER,
+			"Take on optional projects for Inez, Sam and Noor. Choose which upgrades to keep in service.")
 	if orders.focused and Line.RECIPES.has(orders.focused):
 		var process: Dictionary=Line.RECIPES[orders.focused]
 		entry("pin","Pinned process",Catalog.noun(process.output.keys()[0]),COPPER)
@@ -279,6 +282,7 @@ func activate(key:String) -> void:
 	var arg:=key.get_slice(":",1)
 	var id:=arg.to_int()
 	match op:
+		"commissions": game.projects.open()
 		"crew": game.household.open()
 		"need": game.open_recipe(0,"",true)
 		"pin": game.open_recipe(0,orders.focused)

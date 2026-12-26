@@ -67,6 +67,10 @@ func _disconnect() -> void:
 			yard.units[id].erase("canopy")
 
 
+func lamp_kw() -> float:
+	return yard.commissions.lamp_kw(LAMPS)
+
+
 func _load() -> void:
 	# The base cabin pumps are part of each building's ordinary load.
 	# Extra recirculation and lighting are visible separately in the panel.
@@ -74,7 +78,7 @@ func _load() -> void:
 	if wing:yard.units[wing].crew_kw=.21*enrolled
 	if lab:
 		var on:=lamps and enrolled>=2
-		yard.units[lab].crew_kw=LAMPS if on else 0.
+		yard.units[lab].crew_kw=lamp_kw() if on else 0.
 		yard.units[lab].canopy=on
 	_synced=true
 
