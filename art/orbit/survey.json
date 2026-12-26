@@ -1,0 +1,37 @@
+[
+  {
+    "name": "highlands",
+    "edge_samples": 3072,
+    "cell_m": 768,
+    "heights_m": [
+      -4603.54,
+      2977.86
+    ],
+    "sha256": "1c32b7be0be6ef05b92f7acc6ced735860bce9dd4814bc4b2b37779e9f84151b"
+  },
+  {
+    "name": "uplands",
+    "edge_samples": 2048,
+    "cell_m": 144,
+    "heights_m": [
+      -3182.91,
+      1988.63
+    ],
+    "sha256": "e051030e2e2326df362a4be39e0a5283ccb8fd88bc56430c9b828b5160a153be"
+  },
+  {
+    "name": "terrace",
+    "edge_samples": 1536,
+    "cell_m": 16,
+    "heights_m": [
+      -1036.56,
+      351.58
+    ],
+    "sha256": "e72ba246bc0e2daa6206873ea559f317b33a9ffe38a25fbc286db4d83ac9b457"
+  },
+  {
+    "name": "secondaries",
+    "edge_samples": 1024,
+    "sha256": "597de3c68638e16d7de38475f4c6adfd7ccbda89c5012162941cbdfb0b9988f3"
+  }
+]
