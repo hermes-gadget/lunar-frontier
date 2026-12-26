@@ -468,3 +468,8 @@ The independent player approached the starboard panel, stood about two metres fr
 ### Snipe at Cold Cut
 
 The independent player opened the map on the remembered Sunlight layer and looked for the new H03 contact. Later, the Frozen feed label drew over the Snipe log. The campaign replay now drives the list between [Topography](../captures/expedition/map_snipe/low-002_signal.jpg), Slopes and [Sunlight](../captures/expedition/map_snipe/low-003_sunlight.jpg), closes and reopens the atlas, returns to the site and [reads the log during an active scan](../captures/expedition/map_snipe/low-007_field_log.jpg). The Low 960×540 replay passed 25 checks. Repeated headlessly with an explicit intersection and clearance case for the independent player's label position (26). Survey instruments, the wrist reader and input handover also passed (82, 10, 15).
+
+
+### Across the end of the shadow map
+
+Compared the Low views of the same restored district under [direct sunlight](../captures/expedition/eclipsed/day-001_roof.jpg) and [in the rim shadow](../captures/expedition/eclipsed/shade-001_roof.jpg). The pale outcrops that had stood out like beacons under a dark sky now share the ground's indirect light. The door lamps still illuminate the [edge of the pressure lock](../captures/expedition/eclipsed/shade-002_lock.jpg). The two fixed lighting passes used phases 0 and 0.84 and passed 120 checks each. Also tested 104 m sun and shade readings (68 metering assertions) and a separate rolled clock with three camera ranges (1,018 layer and replay assertions).

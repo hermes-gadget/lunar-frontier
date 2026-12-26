@@ -13,11 +13,13 @@ var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var sky_surface := ShaderMaterial.new()
 var surface: ShaderMaterial
+var stone:ShaderMaterial
 var direction := Vector3.UP
 var compatibility := false
 
 
-func setup(ground_material: ShaderMaterial, quality := 2) -> void:
+func setup(ground_material: ShaderMaterial, quality := 2, rock_material:ShaderMaterial=null) -> void:
+	stone=rock_material
 	name = "PolarLight"
 	compatibility = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	surface = ground_material
@@ -74,7 +76,9 @@ func set_quality(level: int, cast_sun:=true) -> void:
 	sun.directional_shadow_max_distance = [80.,133.,220.,300.][clampi(level,0,3)]
 	sun.shadow_enabled=cast_sun
 	rim.set_range(sun.directional_shadow_max_distance if cast_sun else 0.)
-	surface.set_shader_parameter("cascade_range",sun.directional_shadow_max_distance if cast_sun else 0.)
+	var reach:=sun.directional_shadow_max_distance if cast_sun else 0.
+	surface.set_shader_parameter("cascade_range",reach)
+	if stone:stone.set_shader_parameter("cascade_range",reach)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	var penumbra:=level>=3 and not compatibility
 	# PCSS needs the original depths of mountain blockers. Flattening
@@ -100,3 +104,4 @@ func set_phase(phase: float) -> void:
 	sky_surface.set_shader_parameter("sun_vector",direction)
 	sky_surface.set_shader_parameter("earth_spin", .034 + phase)
 	surface.set_shader_parameter("sun_vector",direction)
+	if stone:stone.set_shader_parameter("sun_vector",direction)

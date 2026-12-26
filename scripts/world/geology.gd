@@ -47,6 +47,7 @@ func prepare(soil: Region, level: int) -> void:
 		origins.append(Vector2(site))
 	_quality = clampi(level,0,3)
 	material.shader = ROCK_SHADER
+	material.set_shader_parameter("relief",soil.texture())
 	material.set_shader_parameter("grain",preload("res://assets/terrain/fines.png"))
 	material.set_shader_parameter("dust",preload("res://assets/terrain/ejecta.png"))
 	var set_root := ROCK_SET.instantiate()

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#include "res://shaders/lunar_relief.gdshaderinc"
+
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dust : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 ws;
@@ -10,6 +12,7 @@ varying float skirt;
 void vertex(){
 	ws = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	axis = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	occultation = IN_SHADOW_PASS ? 0. : sun_blocked(ws,CAMERA_POSITION_WORLD);
 	skirt = smoothstep(-.24,.27,VERTEX.y);
 }
 
@@ -29,5 +32,6 @@ void fragment(){
 	NORMAL = normalize((VIEW_MATRIX * vec4(surface,0.)).xyz);
 	ALBEDO = COLOR.rgb * foot * (1. + silica);
 	ROUGHNESS = .78 + detail.g*.18;
-	SPECULAR = .19;
+	grain_specular = .19;
+	SPECULAR = grain_specular;
 }

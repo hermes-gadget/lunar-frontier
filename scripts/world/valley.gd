@@ -19,7 +19,7 @@ func prepare(field: Region, quality: int) -> void:
 	add_child(geology)
 	geology.prepare(field,quality)
 	add_child(lighting)
-	lighting.setup(terrain.material, quality)
+	lighting.setup(terrain.material,quality,geology.material)
 
 
 func update_view(eye: Vector3, traveler: Vector3) -> void:

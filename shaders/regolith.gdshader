@@ -1,16 +1,14 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-uniform sampler2D relief : filter_linear, repeat_disable;
+#include "res://shaders/lunar_relief.gdshaderinc"
 uniform bool traffic = false;
-uniform float cascade_range = 0.;
 uniform sampler2D sole_map : filter_linear, repeat_disable;
 uniform sampler2D lane_map : filter_linear, repeat_disable;
 uniform vec4 sole_rect;
 uniform vec4 lane_rect;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D deposit : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 sun_vector = vec3(0.85, 0.1, 0.51);
 uniform float micro = 1.0;
 uniform float albedo_level = 0.205;
 uniform vec2 frozen_bed;
@@ -19,12 +17,6 @@ uniform vec2 basalt_bed;
 uniform vec2 titanium_bed;
 uniform vec2 silts_bed;
 varying vec3 ground_pos;
-varying float horizon;
-
-float elevation(vec2 xz) {
-	return textureLod(relief, xz / 6145.0 + 0.5, 0.0).r;
-}
-
 // Occupied tiles keep one metre triangles even on Low. Follow the same
 // diagonal as SurfaceTerrain instead of bridging a diagonal with a bilerp.
 float near_surface(vec2 xz) {
@@ -64,18 +56,7 @@ void vertex() {
 		}
 	}
 	ground_pos = vec3(xz.x, level, xz.y);
-	// Coarse terrain occlusion continues beyond the directional shadow cascades.
-	float shadow = 0.0;
-	if (!IN_SHADOW_PASS) {
-		float t = 138.0;
-		for (int i = 0; i < 20; i++) {
-			vec2 coord = xz + t * sun_vector.xz;
-			float dh = elevation(coord) - level - sun_vector.y * t;
-			shadow = max(shadow, smoothstep(-0.0035, 0.004, dh / t));
-			t *= 1.21;
-		}
-	}
-	horizon = shadow;
+	occultation = IN_SHADOW_PASS ? 0. : sun_blocked(ground_pos,CAMERA_POSITION_WORLD);
 }
 
 float compressed(vec2 uv) {
@@ -162,11 +143,9 @@ void fragment() {
 	// Footprints change local albedo, not emissive brightness. At night a
 	// headlamp illuminates the same disturbed grains as the moving Sun.
 	soil *= 1.0-.38*track.r-.09*track.b+.36*track.g;
-	// Preserve ambient light and the hue of headlamps on nearby
-	// terrain. Only blend in coarse occlusion as cascades fade out.
-	float distant = cascade_range>0. ? smoothstep(cascade_range*.79,cascade_range,range_m) : 1.;
-	ALBEDO = soil * mix(1.0, .17, horizon*distant) * packing;
+	ALBEDO = soil * packing;
 	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21 - crystal*.29 - flash*.31 - track.b*.08, .24, 1.0);
-	SPECULAR = .14+.29*crystal;
+	grain_specular = .14+.29*crystal;
+	SPECULAR = grain_specular;
 	METALLIC = iron*flank*.19;
 }
