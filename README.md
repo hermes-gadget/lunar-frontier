@@ -6,7 +6,7 @@ Build a permanent foothold on the Moon. Step out of the lander, establish power 
 
 [View the in-game gallery](docs/GALLERY.md) · [Gameplay films](docs/FOOTAGE.md) · [Field guide](docs/FIELD_GUIDE.md) · [Controls and driving](docs/DRIVING.md) · [Building native packages](docs/PACKAGING.md)
 
-This is an original offline, first-person PC game in production. See [current progress](docs/PRODUCTION.md), [game design](docs/DESIGN.md), [assets](docs/ASSETS.md) and [verification](docs/QA.md).
+Lunar Frontier is an original offline, first-person PC game. The [campaign report](docs/CAMPAIGN_QA.md) follows a settlement from landing through all five production orders, launch and free play. See [current progress](docs/PRODUCTION.md), [game design](docs/DESIGN.md), [assets](docs/ASSETS.md) and [verification](docs/QA.md).
 
 ## Development
 

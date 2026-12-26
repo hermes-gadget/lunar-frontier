@@ -1,5 +1,26 @@
 # Verification ledger
 
+## Release checks
+
+The clean GitHub checkout at `6bfff9e` passed **131 of 131 cases**, each in a separate profile. This includes 42 scene replays with drawing disabled. The [campaign report](CAMPAIGN_QA.md) covers a second clean run from landing to free play with 2,658 input checks at 48 stops. There is separate [independent player evidence](#independent-route-from-the-fifth-order-to-mars) and a [gallery](GALLERY.md) from the actual game.
+
+Three cases logged the [Jolt job wait](#t01--isolating-the-jolt-warning) under accelerated fixed steps. Repeated the same three in isolated profiles on the ordinary clock, capped at 60 Hz with drawing disabled. All three exited normally without warnings.
+
+| Case | Ordinary-clock result |
+|---|---|
+| EVA | 37 checks. Standing jump airborne for 2.133 s with a 0.913 m apex. Running jump reached 1.387 m. |
+| Loaded braking | 242 checks over 24,408 samples. At 1,100 kg on an 18% climb in low range, peak speed was 2.18 m/s against a 2.2 m/s target. |
+| Polar road | 927 m each way. Outbound empty in 122.2 s and back with 1,100 kg in 133.3 s. No airborne time recorded in either crossing. |
+
+```sh
+for trial in eva vehicles/payload vehicles/polar; do
+    LF_PROFILE="$(mktemp -d /tmp/lf-replay-clock-XXXXXXXX)" \
+        tools/lf --headless --disable-render-loop --max-fps 60 -s "tests/$trial.gd" -- --preview || break
+done
+```
+
+These physics checks do not measure graphics performance. For native Windows execution, physical controller tests, hardware antialiasing, the audible mix and Fedora frame times, follow the [target-hardware plan](BENCHMARK.md) and the [open items](DEFECTS.md).
+
 ## Foundations
 
 * Godot 4.8.stable.official.6b1d9928d and Blender 4.5.18 LTS are installed. Original empty scaffold started in X11 via isolated Xvfb at 1280×720 Compatibility and 1920×1080 Forward+ with Mesa llvmpipe. This confirms renderer startup only. The OpenGL driver rejected a VSync change.

@@ -21,6 +21,8 @@ The first run's final player clock read 2 h 40 min 24 s. The settlement clock ha
 
 On a clean checkout of `4fef98f`, another complete run with drawing disabled passed 2,657 checks in one continuous sequence. The audit verified all 48 saves and no warnings. The final colony had three residents, 45 installations, 16 deliveries, 32.07 km driven, five receipts and an active free-play save. This run predates the [worker shutdown change](QA.md#quitting-with-work-still-queued).
 
+A new checkout of `6bfff9e` with the shutdown change passed **2,658 checks in 48 consecutive steps** with drawing disabled. The archive audit found no warnings in the logs. It confirmed three residents, 45 installations, 16 deliveries, 32.09 km driven and five signed orders after the reload. The player clock reached 2 h 41 min 09 s and the settlement clock reached 8 h 24 min 32 s. The later change to two Switchback waypoints affects the test driver only.
+
 ## Low graphics from the ramp to orbit
 
 The graphical run used a frozen development snapshot from the scanner work, before the later visor, inventory, cab and shutdown changes. At 1280 × 720 on Low, all 48 stops passed 2,564 checks. The audit opened every primary save, verified the input logs and decoded 56 distinct PNGs. There were no warnings in the accepted logs. The [two interrupted shutdowns](QA.md#quitting-with-work-still-queued) required repeats from the previous verified save.
