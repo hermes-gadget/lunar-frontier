@@ -3,6 +3,7 @@ extends Node3D
 ## Presentation of a field installation. Each pivot is sampled from its authored
 ## rest pose, so a saved or distant plant can be restored at any point in a run.
 const Catalog := preload("res://scripts/sim/catalog.gd")
+const Handler := preload("res://scripts/structures/handler.gd")
 const Solid := preload("res://scripts/structures/solid.gd")
 const STATUS_SHADER := preload("res://shaders/pilot_light.gdshader")
 const LAMPS := {"off":Color("2d393e"),"idle":Color("6ac1eb"),"live":Color("63f1c8"),
@@ -16,6 +17,8 @@ var model: Node3D
 var hinge: Dictionary[String,Node3D] = {}
 var rest: Dictionary[String,Vector3] = {}
 var body: StaticBody3D
+var handler: Handler
+var _headroom: CollisionShape3D
 var lamp: Material
 var circuits: Array[Dictionary] = []
 var heat: OmniLight3D
@@ -68,6 +71,28 @@ func make(type: String, mineral := "", physical := true) -> void:
 			heat.distance_fade_begin=23.
 	set_unfolded(1.)
 	sample(0.,0.,false,0.,"off")
+
+
+func berth(assigned: bool, quality: int) -> void:
+	if assigned == (handler!=null):return
+	_level=-1
+	if assigned:
+		hinge.StockFrontRight.hide()
+		handler=Handler.make(self,quality) as Handler
+		var room:AABB=Handler.occupied_bounds()[1]
+		_headroom=Solid.box(body,room.get_center(),room.size)
+	else:
+		_headroom.disabled=true
+		_headroom.queue_free()
+		_headroom=null
+		handler.hide()
+		handler.queue_free()
+		handler=null
+
+
+func park_lift() -> void:
+	if handler:handler.set_idle()
+	if kind=="dispatch":gantry(Vector3(3.48,4.22,-4.48),0.)
 
 
 func _lens(part: MeshInstance3D) -> void:
@@ -216,7 +241,7 @@ func _indicate(fill: float, other: float) -> void:
 				hinge["Oxygen%02d"%(i+1)].visible=i<a
 				hinge["Hydrogen%02d"%(i+1)].visible=i<b
 		"depot":
-			for i in 4: hinge[SHELVES[i]].visible=i<a
+			for i in 4: hinge[SHELVES[i]].visible=i<a and (i!=2 or not handler)
 		"battery": _fill("Charge",a)
 		"purifier","thermal": _fill("Level",a)
 		"electrolyser":

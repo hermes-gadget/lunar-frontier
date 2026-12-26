@@ -118,3 +118,7 @@ The in-game [Tern rig](../scripts/vehicles/tern.gd) uses the Blender wheel, bay 
 ### Meridian optical utility
 
 [Editable receiver and relay](../art/meridian/README.md) include the ground unit’s two motor assemblies, six collector pairs, articulated head, instrument lamps, rear heat exchangers and the orbiting transmitter. The [ground manifest](../assets/meridian/receiver.json) counts 110,204 triangles. The [transmitter](../assets/meridian/relay.json) uses 34,244. The telescope has its own camera world centred on the spacecraft. Wings track the local Sun, while the viewing direction, slant range and optical link use the same orbital state as the power solver. The viewer renders only on the receiving station’s open instrument page.
+
+### Harbor crane
+
+[Harbor assembly](../art/harbor/README.md) adds 35,272 triangles in the [handler model](../assets/harbor/handler.json), a lifting head with a rail for each axis, an extending drawer and a twelve-piece shutter. Only assigned depots convert the front shelf. Cargo, lamps and shutters sample the live transfer phase, including restored and interrupted cycles.

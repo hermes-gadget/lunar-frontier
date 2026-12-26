@@ -95,6 +95,8 @@ func commissioning() -> void:
 	f.boots=yard.units[a].position+Vector3.LEFT*4.9
 	f.rover=yard.units[a].position
 	check(f.sign_route(a,b,plan,"water","ice")<0,"Move Kestrel first")
+	f.rover=yard.units[b].position+Vector3(0.,3.34,0.)
+	check(f.sign_route(a,b,plan,"water","ice")<0 and "crane" in f.error and yard.pack.has("hauler"),"Clear roof before fitting")
 	f.rover=Vector3.INF
 	check(f.sign_route(a,b,plan,"","")<0,"No empty trains")
 	yard.units[a].stock.water=3
@@ -147,7 +149,18 @@ func faults() -> void:
 	actual.erase("ore")
 	if not until("transfer",true):return
 	check(Line.room(yard.units[b],"water")==62,"Reserve the incoming pallet")
-	advance(8.75)
+	var stop:Dictionary=yard.units[b]
+	f.boots=stop.position+Vector3(1.74,0.,-8.63).rotated(Vector3.UP,stop.yaw)
+	advance(2.)
+	check(task.timer==0. and "Clear the loading table" in task.status,"Harbor jack foot interlock")
+	f.boots=Vector3.INF
+	advance(4.)
+	hold=task.timer
+	f.rover=stop.position+Vector3(-4.,0.,-3.8).rotated(Vector3.UP,stop.yaw)
+	advance(4.5)
+	check(task.timer==hold and task.parcel=="water" and not task.advancing,"Hold crane for Kestrel without moving the load")
+	f.rover=Vector3.INF
+	advance(4.75)
 	check(task.timer>Fleet.HANDLING.dispatch and task.stage=="transfer","Harbor needs a longer lift")
 	restore_and_check()
 	if not until("moving",true):return

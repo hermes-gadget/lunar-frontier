@@ -10,7 +10,7 @@ const Sled:=preload("res://scripts/structures/sled.gd")
 const IDLE:=Vector3(3.48,4.22,-4.48)
 const RACK:=Vector3(3.48,1.35,-4.48)
 const HEIGHT:=4.22
-const DOCK_TRAVEL:=2.10
+const Handler:=preload("res://scripts/structures/handler.gd")
 var art:=Art.new()
 var hull:=AnimatableBody3D.new()
 var tray:CollisionShape3D
@@ -96,7 +96,7 @@ static func stroke(start:Vector3,finish:Vector3,t:float) -> Dictionary:
 	return {"head":head,"grip":grip,"cargo":start if t<.41 else (head if t<.735 else finish)}
 
 
-func _table(task:Dictionary,side:int,t:float,travel:float) -> void:
+func _table(task:Dictionary,side:int,t:float,exchange:bool) -> void:
 	var bay:=int(task.slot/3.) if task.stage=="transfer" else -1
 	if last_bay>=0 and last_bay!=bay:art.set_transfer(last_bay,0.)
 	last_bay=bay
@@ -104,17 +104,27 @@ func _table(task:Dictionary,side:int,t:float,travel:float) -> void:
 		if not tray.disabled:tray.disabled=true
 		return
 	var extension:=clampf(minf(t/.202,(1.-t)/.194),0.,1.)
-	art.set_transfer(bay,extension,side,travel)
+	if not exchange:extension=Handler.table_at(t,not task.unloading)
+	art.set_transfer(bay,extension,side,Art.SLIDE*2. if exchange else Handler.STROKE)
 	tray.position=to_local(art.slot_transform(bay*3+1).origin)-Vector3.UP*.196
 	if tray.disabled:tray.disabled=false
 
 
-func _transfer(terminal:Node3D,task:Dictionary,t:float,exchange:bool,eye:Vector3) -> void:
+func _transfer(terminal:Node3D,task:Dictionary,t:float,exchange:bool,eye:Vector3,side:int) -> void:
 	var parcel:=_place(task.slot,task.parcel)
 	var slot:=art.slot_transform(task.slot)
 	if not exchange:
 		parcel.global_transform=slot
-		parcel.visible=t<.54 if task.unloading else t>=.54
+		var lift:Handler=terminal.handler
+		if not lift.freight or lift.freight.get_meta(&"product","")!=task.parcel:
+			# Several products share the same crate scene. Refresh the painted
+			# band and labels exactly once when the manifest changes.
+			lift.set_payload(null)
+			lift.set_payload(load(Catalog.crate(task.parcel,false)))
+			lift.freight.set_meta(&"product",task.parcel)
+			Freight.mark(lift.freight,task.parcel)
+		lift.set_cycle(task.slot,side,t,not task.unloading)
+		parcel.visible=Handler.carrier_has_load(t,not task.unloading)
 		return
 	platform.show()
 	platform.global_transform=terminal.global_transform*Transform3D(Basis.IDENTITY,RACK-Vector3.UP*1.35)
@@ -145,6 +155,9 @@ func sample(fleet:Fleet,task:Dictionary,stations:Dictionary,eye:Vector3,substep:
 	var d:=eye.distance_to(current.origin)
 	global_transform=current
 	visible=d<near_enough
+	if cradle and (task.stage!="transfer" or Fleet.where(task)!=cradle or not visible):
+		if stations.has(cradle):stations[cradle].park_lift()
+		cradle=0
 	if not visible:
 		if not _far:_lights(false,false)
 		_far=true
@@ -164,17 +177,14 @@ func sample(fleet:Fleet,task:Dictionary,stations:Dictionary,eye:Vector3,substep:
 		art.set_travel(state.metres,state.steering,state.travel)
 		var clock:float=fleet.yard.time+substep
 		art.set_scanner(sin(clock*1.13)*.87 if moving else .13*sin(clock*.38))
-	if not active and cradle:
-		if stations.has(cradle):stations[cradle].gantry(IDLE,0.)
-		cradle=0
 	platform.hide()
 	var t:=0.
 	var side:=1
 	if active:
 		side=Fleet.Road.side(u,global_transform)
 		t=clampf((task.timer+(substep if task.advancing else 0.))/Fleet.HANDLING[u.kind],0.,1.)
-		if exchange:cradle=station
-	_table(task,side,t,Art.SLIDE*2. if exchange else DOCK_TRAVEL)
+		cradle=station
+	_table(task,side,t,exchange)
 	for i in Fleet.CAPACITY:
 		var slot:int=Art.ORDER[i]
 		if active and slot==task.slot:continue
@@ -183,4 +193,4 @@ func sample(fleet:Fleet,task:Dictionary,stations:Dictionary,eye:Vector3,substep:
 		if part:
 			part.visible=true
 			part.global_transform=art.slot_transform(slot)
-	if active:_transfer(terminal,task,t,exchange,eye)
+	if active:_transfer(terminal,task,t,exchange,eye,side)

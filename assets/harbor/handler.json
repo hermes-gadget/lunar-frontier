@@ -1,0 +1,408 @@
+{
+  "model": "handler",
+  "glb": "assets/harbor/handler.glb",
+  "source": "art/harbor/handler.blend",
+  "generator": "art/harbor/build.py",
+  "metres_per_unit": 1,
+  "blender": "4.5.18 LTS",
+  "provenance": "Original truss, stock shutter, spreader geometry, marks and coating maps.",
+  "godot_aabb": [
+    [
+      -2.49,
+      1.1035,
+      -1.99604
+    ],
+    [
+      2.49,
+      6.9975,
+      1.855294
+    ]
+  ],
+  "godot_markers": [
+    "ReceiptHome",
+    "ReceiptOut",
+    "TransferHome",
+    "HarborDock"
+  ],
+  "sha256": "9132ac68fb2a7f3dcffd1c992f474e02c849763d491bde48d0f1fd2b48d1c1ce",
+  "motion": {
+    "ReachA": "Extend 0.5 of the trolley stroke on local -Z.",
+    "ReachB": "Extend 1.0 of the trolley stroke on local -Z.",
+    "Beam": "Outer crossbeam rides the second stage.",
+    "Trolley": "Slide along X. Follow the outer crossbeam on Z.",
+    "Lines": "Keep the top at the trolley and scale local Y to follow the spreader.",
+    "Spreader": "Translate the vertical grip around its load datum.",
+    "WestJaw": "Follow the spreader. Pinch 9 mm inboard onto the pallet rail.",
+    "EastJaw": "Follow the spreader. Pinch 9 mm inboard onto the pallet rail.",
+    "Shutter00": "Roll up around the chamber guide using local X rotation.",
+    "Shutter01": "Roll up around the chamber guide using local X rotation.",
+    "Shutter02": "Roll up around the chamber guide using local X rotation.",
+    "Shutter03": "Roll up around the chamber guide using local X rotation.",
+    "Shutter04": "Roll up around the chamber guide using local X rotation.",
+    "Shutter05": "Roll up around the chamber guide using local X rotation.",
+    "Shutter06": "Roll up around the chamber guide using local X rotation.",
+    "Shutter07": "Roll up around the chamber guide using local X rotation.",
+    "Shutter08": "Roll up around the chamber guide using local X rotation.",
+    "Shutter09": "Roll up around the chamber guide using local X rotation.",
+    "Shutter10": "Roll up around the chamber guide using local X rotation.",
+    "Shutter11": "Roll up around the chamber guide using local X rotation.",
+    "DrawerA": "Extend along Godot -Z under the receipt tray.",
+    "DrawerB": "Extend along Godot -Z under the receipt tray.",
+    "Receipt": "Empty or loaded receipt table. Local -Z travel 1.385 m."
+  },
+  "handling": {
+    "station": "D01",
+    "required_hidden_node": "StockFrontRight",
+    "slot_centre_z": [
+      -1.032,
+      0.367,
+      1.766
+    ],
+    "slot_interval_x": 0.873,
+    "presentation_y": 2.065,
+    "slide_m": 2.1,
+    "dock_z": -5.8,
+    "receiver_standby": [
+      0.8,
+      1.197,
+      -1.375
+    ],
+    "receiver_extended": [
+      0.8,
+      1.197,
+      -2.76
+    ],
+    "carrier_handoff": 0.334,
+    "drawer_handoff": 0.755,
+    "idle_head": [
+      0.8,
+      4.07,
+      -1.375
+    ],
+    "grip_m": 0.009,
+    "hoist_top": 5.725,
+    "nominal_seconds": 9.5,
+    "head_height": 1.274,
+    "line_length": 0.38099999999999934,
+    "roller_segments": 12,
+    "occupied_aabbs": [
+      [
+        [
+          -2.5,
+          0.0,
+          -7.85
+        ],
+        [
+          5.0,
+          7.08,
+          6.02
+        ]
+      ],
+      [
+        [
+          -2.5,
+          3.33,
+          -1.84
+        ],
+        [
+          5.0,
+          3.75,
+          3.84
+        ]
+      ],
+      [
+        [
+          0.185,
+          1.08,
+          -1.99
+        ],
+        [
+          1.23,
+          1.382,
+          1.151
+        ]
+      ],
+      [
+        [
+          -1.951,
+          0.0,
+          -8.863
+        ],
+        [
+          0.422,
+          1.8,
+          1.28
+        ]
+      ],
+      [
+        [
+          1.529,
+          0.0,
+          -8.863
+        ],
+        [
+          0.422,
+          1.8,
+          1.28
+        ]
+      ]
+    ],
+    "truck_positions": {
+      "-1": [
+        [
+          -1.032,
+          2.065,
+          -2.827
+        ],
+        [
+          -1.032,
+          2.065,
+          -3.6999999999999997
+        ],
+        [
+          -1.032,
+          2.065,
+          -4.5729999999999995
+        ],
+        [
+          0.367,
+          2.065,
+          -2.827
+        ],
+        [
+          0.367,
+          2.065,
+          -3.6999999999999997
+        ],
+        [
+          0.367,
+          2.065,
+          -4.5729999999999995
+        ],
+        [
+          1.766,
+          2.065,
+          -2.827
+        ],
+        [
+          1.766,
+          2.065,
+          -3.6999999999999997
+        ],
+        [
+          1.766,
+          2.065,
+          -4.5729999999999995
+        ]
+      ],
+      "1": [
+        [
+          1.032,
+          2.065,
+          -4.5729999999999995
+        ],
+        [
+          1.032,
+          2.065,
+          -3.6999999999999997
+        ],
+        [
+          1.032,
+          2.065,
+          -2.827
+        ],
+        [
+          -0.367,
+          2.065,
+          -4.5729999999999995
+        ],
+        [
+          -0.367,
+          2.065,
+          -3.6999999999999997
+        ],
+        [
+          -0.367,
+          2.065,
+          -2.827
+        ],
+        [
+          -1.766,
+          2.065,
+          -4.5729999999999995
+        ],
+        [
+          -1.766,
+          2.065,
+          -3.6999999999999997
+        ],
+        [
+          -1.766,
+          2.065,
+          -2.827
+        ]
+      ]
+    }
+  },
+  "mesh": {
+    "bytes": 4923776,
+    "triangles": 35272,
+    "vertices": 35310,
+    "nodes": {
+      "Crane": [
+        0,
+        0,
+        0
+      ],
+      "TransferLive": [
+        0,
+        0,
+        0
+      ],
+      "ReachA": [
+        0,
+        6.416,
+        0
+      ],
+      "ReachB": [
+        0,
+        6.161,
+        0
+      ],
+      "Beam": [
+        0,
+        5.996,
+        -1.375
+      ],
+      "Trolley": [
+        0.8,
+        5.725,
+        -1.375
+      ],
+      "Lines": [
+        0.8,
+        5.725,
+        -1.375
+      ],
+      "Spreader": [
+        0.8,
+        4.07,
+        -1.375
+      ],
+      "WestJaw": [
+        0.8,
+        4.07,
+        -1.375
+      ],
+      "EastJaw": [
+        0.8,
+        4.07,
+        -1.375
+      ],
+      "Shutter00": [
+        0.8,
+        1.156,
+        -1.956
+      ],
+      "Shutter01": [
+        0.8,
+        1.25,
+        -1.956
+      ],
+      "Shutter02": [
+        0.8,
+        1.344,
+        -1.956
+      ],
+      "Shutter03": [
+        0.8,
+        1.438,
+        -1.956
+      ],
+      "Shutter04": [
+        0.8,
+        1.532,
+        -1.956
+      ],
+      "Shutter05": [
+        0.8,
+        1.626,
+        -1.956
+      ],
+      "Shutter06": [
+        0.8,
+        1.72,
+        -1.956
+      ],
+      "Shutter07": [
+        0.8,
+        1.814,
+        -1.956
+      ],
+      "Shutter08": [
+        0.8,
+        1.908,
+        -1.956
+      ],
+      "Shutter09": [
+        0.8,
+        2.002,
+        -1.956
+      ],
+      "Shutter10": [
+        0.8,
+        2.096,
+        -1.956
+      ],
+      "Shutter11": [
+        0.8,
+        2.19,
+        -1.956
+      ],
+      "DrawerA": [
+        0.8,
+        1.135,
+        -1.375
+      ],
+      "DrawerB": [
+        0.8,
+        1.155,
+        -1.375
+      ],
+      "Receipt": [
+        0.8,
+        1.197,
+        -1.375
+      ],
+      "ReceiptHome": [
+        0.8,
+        1.197,
+        -1.375
+      ],
+      "ReceiptOut": [
+        0.8,
+        1.197,
+        -2.76
+      ],
+      "TransferHome": [
+        0.8,
+        4.07,
+        -1.375
+      ],
+      "HarborDock": [
+        0,
+        0,
+        -5.8
+      ]
+    },
+    "surfaces": 120,
+    "materials": 20,
+    "normal_mapped_materials": 13,
+    "embedded_1024_png": [
+      "LFI_CutMetal_N",
+      "LFI_CutMetal_ORM",
+      "LFI_Machine_N",
+      "LFI_Machine_ORM"
+    ]
+  }
+}

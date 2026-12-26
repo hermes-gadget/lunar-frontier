@@ -8,11 +8,12 @@ const Traffic:=preload("res://scripts/routes/traffic.gd")
 const Catalog:=preload("res://scripts/sim/catalog.gd")
 const Line:=preload("res://scripts/sim/production.gd")
 const Art:=preload("res://scripts/vehicles/hauler_art.gd")
+const Handler:=preload("res://scripts/structures/handler.gd")
 const CAPACITY:=9
 const BATTERY:=4.8
 const RESERVE:=.12
 const CHARGERS:=[1.35,4.8,9.6]
-const HANDLING:={"dispatch":6.5,"depot":9.5}
+const HANDLING:={"dispatch":6.5,"depot":Handler.SECONDS}
 const LIFT_KW:={"dispatch":1.95,"depot":.68}
 const KIT:={"hauler":1}
 const ANY:="*"
@@ -118,6 +119,8 @@ func sign_route(a:int,b:int,survey:Dictionary,from_a:String,from_b:String,minimu
 	if rated.kwh.x+rated.kwh.y+RESERVE>BATTERY:return _reject("Split this route. Allow an intermediate charging stop.")
 	issue=_occupied(road)
 	if issue!="":return _reject(issue)
+	if yard.units[b].kind=="depot" and _conflict(yard.units[b]):
+		return _reject("Clear the depot roof and loading side before fitting the crane.")
 	if not kit(a,true):return _reject("Build a Tern drive kit. Bring it to the exchange or store it within 22 m.")
 	var id:int=yard.new_id()
 	var task:={"id":id,"a":a,"b":b,"proof":proof,"road":road,"limits":rated,
@@ -322,7 +325,6 @@ func demand() -> void:
 
 
 func _conflict(site:Dictionary) -> bool:
-	if site.kind!="dispatch":return false
 	# The operator works on the outside of the lane. Stop the tray if
 	# someone steps onto the loading table, including a parked Kestrel.
 	var axis:=Basis(Vector3.UP,site.yaw).inverse()
@@ -330,6 +332,9 @@ func _conflict(site:Dictionary) -> bool:
 		if not person[0].is_finite():continue
 		var local:Vector3=axis*(person[0]-site.position)
 		var m:float=person[1]
+		if site.kind=="depot":
+			if Handler.intersects(local,m,2. if m<1. else 3.):return true
+			continue
 		if local.x>-.18-m and local.x<4.+m and local.z> -5.45-m and local.z<3.57+m and local.y<5.+m:
 			return true
 	return false
@@ -424,6 +429,9 @@ func _step_task(task:Dictionary,dt:float) -> void:
 	task.charging=kw>.0
 	if task.stage=="transfer":
 		_lift(task,site,dt)
+		return
+	if _conflict(site):
+		_hold(task,"Clear the loading table",dt)
 		return
 	if task.unloading:
 		var key:String=task.loads[-1]

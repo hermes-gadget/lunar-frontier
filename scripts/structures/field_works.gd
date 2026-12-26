@@ -52,6 +52,7 @@ func resolution(detail: int) -> void:
 	for t: Track in tracks.values(): t.set_detail(quality)
 	for obj:Node3D in rigs.values():
 		if obj is Receiver:obj.set_quality(quality)
+		elif obj is Plant and obj.handler:obj.handler.set_quality(quality)
 
 
 static func assembly(kind: String, mineral: String, physical: bool) -> Node3D:
@@ -185,7 +186,7 @@ func _edited(reason: String, _id: int) -> void:
 			wires.erase(wire)
 	if reason=="retire" and trucks.has(_id):
 		var bay:int=trucks[_id].cradle
-		if bay and rigs.has(bay):rigs[bay].gantry(Tern.IDLE,0.)
+		if bay and rigs.has(bay):rigs[bay].park_lift()
 	if reason in ["install","restore","wire","rail","remove","improve","release","schedule","retire"]: _sync()
 	if reason=="transfer":
 		if parcels.has(_id):
@@ -205,6 +206,7 @@ func _sync() -> void:
 		if not yard.units.has(id): effects.erase(id)
 	for u: Dictionary in yard.units.values():
 		if not rigs.has(u.id): _install(u)
+		if u.kind=="depot":rigs[u.id].berth(yard.fleet.berths.has(u.id),quality)
 		if u.get("parent",0)!=0: next_rooms[u.parent]=u.id
 	for wire: Dictionary in yard.leads.values():
 		if not wires.has(wire.id): _join(wire)

@@ -152,3 +152,5 @@ A turnout has three sockets. Use A and the side gate C as inputs and B as the ou
 The workshop counts goods already on their way through the merge. If you deliver extra parts by hand, pallets on the road can still arrive. Reuse that stock in your next order. For a repeatable line, set product filters and choose **Refill**.
 
 **Est. peak storage** models the order one batch at a time. It counts ingredients and spare products returning from idle tools. Your actual peak will vary as machines overlap. If you run short of storage, collect surplus build frames in Cargo, move unused materials into a separate depot, or upgrade the storage unit. The order will continue where it stopped.
+
+The Harbor crane fits itself to the depot when a Tern signs on. Keep clear of the marked front, the roof and the stabilisers at the far side of the truck. A boot or parked rover in the working area stops the lift. Use the rear of the depot or a remote terminal to inspect cargo while the crane is running.
