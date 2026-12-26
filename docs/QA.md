@@ -362,3 +362,8 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 * Returned three watch supply sets, on foot, before the cold run. A harvest restored supplies. The same workshop completed 83 operations and 1,012 transfers, producing the 864 kg shipment without consuming anything aboard the truck. Kept three crew supplied and the watch steady for 180 seconds.
 * A separate sandbox fitting provided batteries and relocated the player to each construction site. Built through the catalogue, approached both facilities on foot and used the panel, airlock, telescope and return route. All four surveyed benches passed 40 checks each, plus a rendered Low and High run on the ridge. [Apron and gallery](../captures/expedition/observatory).
 * The map now matches the inspection ramp even with rotated foundations and short desk labels. Measured a 10.82 m marker error before correction and 0 m after. The suggested road ended 9.44 m from the receiving point. 43 survey checks include construction accounting, both truck manifests and duplicate delivery prevention. 14 map checks cover shifted bearings and labels.
+
+
+## Port 01
+
+* Reviewed the [close views of capture and release](../captures/expedition/coupler). The 6,730 in-engine rig checks, independent GLB audit and image tests on both Low and High passed in the shared tree. The image test reads lock lamps and levels at the display, including a repeated state after the plugs retract. Related checks covered 12,463 plume conditions and 880 orbit conditions. This is an isolated docking test.

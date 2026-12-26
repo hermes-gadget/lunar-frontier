@@ -1,0 +1,504 @@
+{
+  "asset": "assets/coupler/coupler.glb",
+  "sha256": "0ea6d9f2066762368f78aad92a479056383942933e5162e7eb6edf9455dc3a0e",
+  "bytes": 7523872,
+  "min_xyz_m": [
+    -0.52415,
+    -0.09596,
+    -0.15115
+  ],
+  "max_xyz_m": [
+    0.52415,
+    0.09596,
+    0.766
+  ],
+  "triangles": 82538,
+  "meshes": 16,
+  "surfaces": 97,
+  "materials": 27,
+  "maps": {
+    "port_lathe_n": [
+      512,
+      512
+    ],
+    "port_lathe_orm": [
+      512,
+      512
+    ],
+    "port": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ]
+  },
+  "nodes": [
+    {
+      "name": "Receiver",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "FlightPlate",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "HydrogenStage1",
+      "parent": null,
+      "pivot_m": [
+        -0.373,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        -0.373,
+        -0.0,
+        0.0
+      ],
+      "control": "Extend concentrically after capture. Final travel reaches the Harrier seat.",
+      "drive": {
+        "travel_m": [
+          -0.0,
+          -0.02733,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "HydrogenStage2",
+      "parent": null,
+      "pivot_m": [
+        -0.373,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        -0.373,
+        -0.0,
+        0.0
+      ],
+      "control": "Extend concentrically after capture. Final travel reaches the Harrier seat.",
+      "drive": {
+        "travel_m": [
+          -0.0,
+          -0.05467,
+          0.0
+        ],
+        "rotation_axis": "y",
+        "end_deg": -43
+      }
+    },
+    {
+      "name": "HydrogenStage3",
+      "parent": null,
+      "pivot_m": [
+        -0.373,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        -0.373,
+        -0.0,
+        0.0
+      ],
+      "control": "Extend concentrically after capture. Final travel reaches the Harrier seat.",
+      "drive": {
+        "travel_m": [
+          -0.0,
+          -0.082,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "HydrogenTens",
+      "parent": null,
+      "pivot_m": [
+        -0.0768,
+        0.052,
+        0.19
+      ],
+      "position_local_m": [
+        -0.0768,
+        0.052,
+        0.19
+      ],
+      "control": "One decimal digit. Positive roll advances the value.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": 36.0,
+        "degrees_per_digit": 36.0
+      }
+    },
+    {
+      "name": "HydrogenOnes",
+      "parent": null,
+      "pivot_m": [
+        -0.0561,
+        0.052,
+        0.19
+      ],
+      "position_local_m": [
+        -0.0561,
+        0.052,
+        0.19
+      ],
+      "control": "One decimal digit. Positive roll advances the value.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": 36.0,
+        "degrees_per_digit": 36.0
+      }
+    },
+    {
+      "name": "HydrogenScale",
+      "parent": null,
+      "pivot_m": [
+        -0.13345,
+        0.0823,
+        0.2358
+      ],
+      "position_local_m": [
+        -0.13345,
+        0.0823,
+        0.2358
+      ],
+      "control": "Scale local X by units received / 24."
+    },
+    {
+      "name": "OxygenStage1",
+      "parent": null,
+      "pivot_m": [
+        0.373,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.373,
+        0.0,
+        -0.0
+      ],
+      "control": "Extend concentrically after capture. Final travel reaches the Harrier seat.",
+      "drive": {
+        "travel_m": [
+          -0.0,
+          -0.02733,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "OxygenStage2",
+      "parent": null,
+      "pivot_m": [
+        0.373,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.373,
+        0.0,
+        -0.0
+      ],
+      "control": "Extend concentrically after capture. Final travel reaches the Harrier seat.",
+      "drive": {
+        "travel_m": [
+          -0.0,
+          -0.05467,
+          0.0
+        ],
+        "rotation_axis": "y",
+        "end_deg": 43
+      }
+    },
+    {
+      "name": "OxygenStage3",
+      "parent": null,
+      "pivot_m": [
+        0.373,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.373,
+        0.0,
+        -0.0
+      ],
+      "control": "Extend concentrically after capture. Final travel reaches the Harrier seat.",
+      "drive": {
+        "travel_m": [
+          -0.0,
+          -0.082,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "OxygenTens",
+      "parent": null,
+      "pivot_m": [
+        0.0822,
+        0.052,
+        0.19
+      ],
+      "position_local_m": [
+        0.0822,
+        0.052,
+        0.19
+      ],
+      "control": "One decimal digit. Positive roll advances the value.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": 36.0,
+        "degrees_per_digit": 36.0
+      }
+    },
+    {
+      "name": "OxygenOnes",
+      "parent": null,
+      "pivot_m": [
+        0.1029,
+        0.052,
+        0.19
+      ],
+      "position_local_m": [
+        0.1029,
+        0.052,
+        0.19
+      ],
+      "control": "One decimal digit. Positive roll advances the value.",
+      "drive": {
+        "rotation_axis": "x",
+        "published_deg": 0,
+        "end_deg": 36.0,
+        "degrees_per_digit": 36.0
+      }
+    },
+    {
+      "name": "OxygenScale",
+      "parent": null,
+      "pivot_m": [
+        0.02555,
+        0.0823,
+        0.2358
+      ],
+      "position_local_m": [
+        0.02555,
+        0.0823,
+        0.2358
+      ],
+      "control": "Scale local X by units received / 24."
+    },
+    {
+      "name": "Acquisition",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Verified",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "control": "Two green witnesses after the sleeves have turned."
+    }
+  ],
+  "source": "art/coupler/port.blend",
+  "generator": "art/coupler/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original Lunar Frontier Port 01 service connection and optical registers. DejaVu lettering.",
+  "coordinates": "Godot metres. Crew vessel above on +Y. Apply named mounts to the two exposed contact faces.",
+  "mounts": {
+    "DockRing": [
+      "Receiver",
+      "HydrogenStage1",
+      "HydrogenStage2",
+      "HydrogenStage3",
+      "HydrogenTens",
+      "HydrogenOnes",
+      "HydrogenScale",
+      "OxygenStage1",
+      "OxygenStage2",
+      "OxygenStage3",
+      "OxygenTens",
+      "OxygenOnes",
+      "OxygenScale",
+      "Acquisition"
+    ],
+    "CaptureRing": [
+      "FlightPlate",
+      "Verified"
+    ]
+  },
+  "ports": {
+    "Hydrogen": {
+      "datum_m": [
+        -0.373,
+        0.0,
+        0.0
+      ],
+      "capacity_units": 24,
+      "resource": "hydrogen_liquid"
+    },
+    "Oxygen": {
+      "datum_m": [
+        0.373,
+        0.0,
+        0.0
+      ],
+      "capacity_units": 24,
+      "resource": "oxygen_liquid"
+    }
+  },
+  "gap_m": 0.082,
+  "at_rest_m": 0.041,
+  "stroke_end": 0.78,
+  "cameras": {
+    "approach": {
+      "position_m": [
+        0.0,
+        0.038,
+        0.0
+      ],
+      "aim_m": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "up": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "vertical_fov_deg": 51.0,
+      "near_m": 0.005
+    },
+    "ports": {
+      "position_m": [
+        0.0,
+        0.011,
+        0.643
+      ],
+      "aim_m": [
+        0.0,
+        0.004,
+        0.043
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "vertical_fov_deg": 57.0,
+      "near_m": 0.004
+    },
+    "hydrogen": {
+      "position_m": [
+        0.0,
+        0.011,
+        0.643
+      ],
+      "aim_m": [
+        -0.373,
+        0.0,
+        0.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "vertical_fov_deg": 10.5,
+      "near_m": 0.004
+    },
+    "oxygen": {
+      "position_m": [
+        0.0,
+        0.011,
+        0.643
+      ],
+      "aim_m": [
+        0.373,
+        0.0,
+        0.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "vertical_fov_deg": 10.5,
+      "near_m": 0.004
+    }
+  },
+  "lights_m": [
+    [
+      -0.286,
+      0.049,
+      0.443
+    ],
+    [
+      0.286,
+      0.049,
+      0.443
+    ]
+  ],
+  "inspection_light_m": [
+    0.0,
+    0.011,
+    0.643
+  ],
+  "vehicle_files": [
+    "assets/tanker/tanker.glb",
+    "assets/tanker/halcyon.glb"
+  ],
+  "source_bytes": 3994022
+}

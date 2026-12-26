@@ -170,3 +170,6 @@ The [collector master and rebuild](../art/iris/README.md) include the tracking a
 ## Working flight site
 
 The [L01 ramp and inspection platform](../art/launchpad/README.md) and [G01 gallery](../art/launchpad) use their original export manifests for contact geometry. Rebuild their field-kit plates with `tools/plates.gd`. The gallery optical axis turns to the actual built apron. The inspection stand is a separate delivery position. [L01 and G01 in play](../captures/expedition/observatory).
+
+
+[Port 01](../art/coupler/README.md) couples Harrier to Halcyon. Two sets of telescoping sleeves, keyed stops and odometer wheels follow actual receipts. The editable rig is in [port.blend](../art/coupler/port.blend). The four cameras are measured transforms on the hardware.
