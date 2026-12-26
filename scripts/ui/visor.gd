@@ -390,11 +390,11 @@ func _readouts() -> void:
 	if not hint.is_empty(): copy(remote-Vector2(0,43),hint,22,PAPER,strong,1.,true)
 	var ctl := {"log":"Field desk","wheel":"Tools"} if field.arrival.visited else {"log":"Field desk"}
 	if field.pilot.driving:
-		ctl = {"camera":"View","use":"Dismount"}
+		ctl = {"camera":"View","use":field.pilot.seat_action}
 		ctl["back"]="Rear view"
 		if not field.pilot.chase:
 			remote=Vector2(span.x-margin,span.y-25.)
-			var length:=measure("View",21,strong)+measure("Dismount",21,strong)+tag_width(controls.hint("camera"),18)+tag_width(controls.hint("use"),18)+81.
+			var length:=measure("View",21,strong)+measure(ctl.use,21,strong)+tag_width(controls.hint("camera"),18)+tag_width(controls.hint("use"),18)+81.
 			length+=measure("Rear view",21,strong)+tag_width(controls.hint("back"),18)+39.
 			draw_rect(Rect2(remote-Vector2(length,21.),Vector2(length+16.,42.)),SHADE)
 	elif field.frames>0 or field.arrival.deployed():

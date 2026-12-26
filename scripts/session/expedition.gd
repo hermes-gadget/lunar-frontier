@@ -703,6 +703,7 @@ func _feedback(dt: float) -> void:
 	if visor.guidance.is_empty():
 		visor.guidance = orders.guidance(actor.position,chart.waypoint)
 	visor.hint = camp.door_status
+	if pilot.driving and pilot.needs_jacks:visor.hint="Use the recovery jacks to set Kestrel upright"
 	visor.subsystem = ""
 	if frames>0 and not pilot.driving:
 		visor.subsystem = "%d  BUILD FRAMES" % frames

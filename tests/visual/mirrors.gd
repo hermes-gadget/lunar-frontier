@@ -73,7 +73,38 @@ func camera_test() -> void:
 	capture("settled")
 
 
+func toppled() -> void:
+	# Reproduce an observed rollover in the loaded campaign and an empty
+	# sandbox. The fixture starts the chassis upside down just above the
+	# ground. Landing, jacks and subsequent controls are all live physics.
+	var cargo:Dictionary=game.yard.truck.duplicate(true)
+	var mass:float=rover.load_kg
+	var base:Vector3=rover.position
+	var yaw:float=rover.rotation.y
+	for controller:bool in [false,true]:
+		var p:Vector3=game.field.ground(Vector2(base.x,base.z))+Vector3.UP*3.9
+		rover.global_transform=Transform3D(Basis(Vector3.UP,yaw)*Basis(Vector3.BACK,PI),p)
+		rover.linear_velocity=Vector3.ZERO
+		rover.angular_velocity=Vector3.ZERO
+		rover.reset_physics_interpolation()
+		if controller:pad(JOY_BUTTON_DPAD_DOWN)
+		else:tap(KEY_V)
+		await tick(178)
+		check(game.pilot.needs_jacks and game.pilot.offer()=="Right rover","Show jacks instead of dismount")
+		check("jacks" in game.visor.hint,"Explain the jacks before use")
+		capture("inverted_pad" if controller else "inverted")
+		if controller:pad(JOY_BUTTON_X)
+		else:tap(KEY_E)
+		await tick(174)
+		check(game.pilot.driving and not game.pilot.needs_jacks,"Remain seated after recovery")
+		check(game.pilot.offer()=="Dismount" and not "jacks" in game.visor.hint,"Restore the dismount action")
+		check(rover.basis.y.y>.91 and rover.grounded_wheels>=3,"Jacks find a stable patch")
+		check(game.yard.truck==cargo and is_equal_approx(rover.load_kg,mass),"Protect cargo")
+		capture("upright_pad" if controller else "upright")
+
+
 func _run() -> void:
 	await camera_test()
+	if not failed:await toppled()
 	print("Kestrel mirrors. Checks ",checks,"  Errors ",failed)
 	await root_app.shutdown(int(failed>0))

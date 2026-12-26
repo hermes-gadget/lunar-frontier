@@ -18,6 +18,10 @@ var field: Region
 var audio: Mix
 var actor: Suit
 var driving := false
+var needs_jacks: bool:
+	get:return rover.basis.y.y<.49
+var seat_action: String:
+	get:return "Right rover" if needs_jacks else "Dismount"
 var chase := false
 var looking_back := false
 var unlocked := false
@@ -80,19 +84,19 @@ func restore(data: Dictionary) -> void:
 
 
 func offer() -> String:
-	if driving: return "Park and dismount"
+	if driving:return seat_action
+	if needs_jacks:
+		return "Recover Kestrel" if actor.position.distance_to(rover.position)<5.6 else ""
 	if actor.position.distance_to(rover.art.entry.global_position) < 3.25:
 		var gaze:=actor.eye_transform()
 		var handle:=rover.art.entry.global_position+Vector3.UP*.6
 		if (-gaze.basis.z).dot(gaze.origin.direction_to(handle))<.2:return ""
 		return "Board Kestrel" if unlocked else "Check deployment"
-	if actor.position.distance_to(rover.position)<5.6 and rover.basis.y.y<.49:
-		return "Recover Kestrel"
 	return ""
 
 
 func facing_service_panel() -> bool:
-	if driving or rover.basis.y.y<.49:return false
+	if driving or needs_jacks:return false
 	var p:=rover.to_local(actor.position)
 	var entry:=rover.art.entry.position
 	# The service panel is opposite the gull-wing on the starboard side.
@@ -104,7 +108,7 @@ func facing_service_panel() -> bool:
 
 func toggle_seat() -> void:
 	if driving:
-		if rover.basis.y.y<.49:
+		if needs_jacks:
 			recover()
 			return
 		if rover.speed_mps>EXIT_LIMIT or rover.grounded_wheels<2:
@@ -120,7 +124,7 @@ func toggle_seat() -> void:
 		rover.drive(0.,0.,1.,true)
 		audio.one("latch","Vehicles")
 	elif not offer().is_empty():
-		if rover.basis.y.y<.49:
+		if needs_jacks:
 			recover()
 			return
 		if not unlocked:
@@ -279,7 +283,7 @@ func view(dt: float, stabilise: float) -> Transform3D:
 
 
 func recover() -> bool:
-	if rover.speed_mps>1. and rover.basis.y.y>.49:
+	if rover.speed_mps>1. and not needs_jacks:
 		alert.emit("Bring the rover to rest before deploying the recovery jacks.")
 		return false
 	var probe := PhysicsShapeQueryParameters3D.new()

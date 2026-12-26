@@ -63,3 +63,8 @@ The [instruments](../art/instruments/README.md) update the physical displays wit
 A depot pin can be inside a building. The map tests several approach bearings against the actual structures and rock population and seeks a stopping place within the 12 m tailgate radius. It tests centre grade, grade at each tyre line, lateral slope and the height of the ground between the two tracks. The camera can conceal a narrow crater under one side of the vehicle. On an uncharted shortcut the ridge assist will brake for irregular ground under the keel. It cannot choose a safe line for the driver.
 
 The empty and loaded rover still use the same 1.62 m/s² gravity. Slowing down reduces launch speed, but it cannot guarantee that a strut will reach the bottom of a rut. Cut a new line around the rim or recover the vehicle if it becomes stranded.
+
+
+## Recovery jacks
+
+If you roll, the dismount prompt changes to **Right rover**. Use E or X to settle Kestrel onto a clear patch of ground with the cargo still aboard. You can also reach the jacks from the shift clock in the field desk. Field recovery at the pause menu brings the engineer and the field pack back to Shearwater. The rover stays in the field.

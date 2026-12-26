@@ -250,3 +250,8 @@
 
 * **Fixed.** H03 appeared only on Topography after discovery. The survey map now keeps recorders on all terrain layers and preserves the selected recorder by its name when the list changes.
 * **Fixed.** The scan could print a deposit name over the recorder transcript. Visor text reserves space in the survey layer. The route lines and outlines are drawn underneath.
+
+
+### Rollover
+
+* **Fixed.** A player who overturned Kestrel on the return from Cold Cut had a working jack control labelled Dismount. The in-seat prompt, proximity interaction and control now share the same vehicle orientation test.

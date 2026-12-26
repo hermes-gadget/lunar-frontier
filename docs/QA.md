@@ -473,3 +473,8 @@ The independent player opened the map on the remembered Sunlight layer and looke
 ### Across the end of the shadow map
 
 Compared the Low views of the same restored district under [direct sunlight](../captures/expedition/eclipsed/day-001_roof.jpg) and [in the rim shadow](../captures/expedition/eclipsed/shade-001_roof.jpg). The pale outcrops that had stood out like beacons under a dark sky now share the ground's indirect light. The door lamps still illuminate the [edge of the pressure lock](../captures/expedition/eclipsed/shade-002_lock.jpg). The two fixed lighting passes used phases 0 and 0.84 and passed 120 checks each. Also tested 104 m sun and shade readings (68 metering assertions) and a separate rolled clock with three camera ranges (1,018 layer and replay assertions).
+
+
+### Recovery with a load
+
+An independent full-payload rollover on the way back from Cold Cut revealed a misleading hint in the chase camera. Repeated a controlled overturn on flat ground and at the ice seam. The fixture rotates the rigid body above the ground. Gravity, impact, inputs and the placement search are live. Compare the [keyboard prompt](../captures/expedition/jacks/low-008_inverted.jpg) and [recovered truck](../captures/expedition/jacks/low-009_upright.jpg) with the [pad prompt in the cab](../captures/expedition/jacks/low-010_inverted_pad.jpg) and [normal controls after recovery](../captures/expedition/jacks/low-011_upright_pad.jpg). Cargo contents and mass match exactly and the pilot stays in the seat. The unloaded headless run passed 30 checks, the loaded headless run passed 27 and Low passed 33.
