@@ -106,3 +106,6 @@
 
 
 * A nearly empty campaign bank and the Kestrel inverter were feeding 2.911 kW against 2.907 kW of essential loads. Each trickle let the transmission tower restart for 0.25 s and interrupt waiting again. Relays and industry now rebuild a reserve against the missing generation. Hearth and crew circulation still use whatever is available. New losses interrupt the sunlight or orbital wait. Acknowledged losses rearm after six seconds of stable service.
+
+
+* A coarse triangle buried 73.7 mm of one road exchange apron on an oblique slope. Occupied terrain tiles now retain one-metre samples at close range, edge stitching and reference counts through construction, streaming and dismantling. The check found 0.010 mm of clearance on the revised edge.

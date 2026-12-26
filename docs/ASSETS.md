@@ -122,3 +122,8 @@ The in-game [Tern rig](../scripts/vehicles/tern.gd) uses the Blender wheel, bay 
 ### Harbor crane
 
 [Harbor assembly](../art/harbor/README.md) adds 35,272 triangles in the [handler model](../assets/harbor/handler.json), a lifting head with a rail for each axis, an extending drawer and a twelve-piece shutter. Only assigned depots convert the front shelf. Cargo, lamps and shutters sample the live transfer phase, including restored and interrupted cycles.
+
+
+### Construction and grade
+
+The [contact survey](../art/footings/README.md) reads the original glTF support faces from 24 installations. Its 31 reusable profiles cover 105 load-bearing points. Godot adds one opaque surface per installation for soil under the pads, compressed edges, fragments and side slopes. The regolith material samples the same terrain maps and sunlight as the surrounding ground. Close detail extends 24, 37, 52 or 68 m according to quality. Mechanical collisions and solar occlusion use the graded regional data.

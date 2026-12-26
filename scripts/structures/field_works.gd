@@ -11,6 +11,7 @@ const Annex := preload("res://scripts/structures/annex.gd")
 const Tern := preload("res://scripts/vehicles/tern.gd")
 const Receiver:=preload("res://scripts/structures/receiver.gd")
 const Plant := preload("res://scripts/structures/plant.gd")
+const Footing:=preload("res://scripts/structures/footing.gd")
 const Lead := preload("res://scripts/structures/lead.gd")
 const Track := preload("res://scripts/structures/track.gd")
 const Sled := preload("res://scripts/structures/sled.gd")
@@ -51,6 +52,8 @@ func resolution(detail: int) -> void:
 	quality=detail
 	for t: Track in tracks.values(): t.set_detail(quality)
 	for obj:Node3D in rigs.values():
+		var footing:=obj.get_node_or_null("RegolithContact") as Footing
+		if footing:footing.set_quality(quality)
 		if obj is Receiver:obj.set_quality(quality)
 		elif obj is Plant and obj.handler:obj.handler.set_quality(quality)
 
@@ -99,6 +102,8 @@ func _install(u: Dictionary) -> void:
 		for item: GeometryInstance3D in geometry:
 			item.material_overlay=effect
 		effects[u.id]={"material":effect,"pieces":geometry}
+	# The disturbed soil remains outside the machine's deployment effect.
+	obj.add_child(Footing.make(u,yard.field,quality))
 
 
 func _reveal(u: Dictionary, machine: Node3D) -> void:

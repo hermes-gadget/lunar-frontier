@@ -19,18 +19,43 @@ float elevation(vec2 xz) {
 	return textureLod(relief, xz / 6145.0 + 0.5, 0.0).r;
 }
 
+// Occupied tiles keep one metre triangles even on Low. Follow the same
+// diagonal as SurfaceTerrain instead of bridging a diagonal with a bilerp.
+float near_surface(vec2 xz) {
+	vec2 base = floor(xz);
+	vec2 f = fract(xz);
+	float step_xz = 1.0;
+	if (f.x + f.y > 1.0) {
+		base += vec2(1.0);
+		step_xz = -1.0;
+		f = 1.0 - f;
+	}
+	vec2 d = vec2(step_xz, 0.0);
+	return (1.0 - f.x - f.y) * elevation(base)
+		+ f.x * elevation(base + d.xy) + f.y * elevation(base + d.yx);
+}
+
 float exposure_at(vec2 xy, vec2 centre, float breakup) {
 	return 1.0-smoothstep(13.,27.,length(xy-centre)+breakup);
 }
 
 void vertex() {
 	vec2 xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
-	float level = elevation(xz);
-	VERTEX.y += level;
-	// Only the height field needs the additional slope bias for grazing rays.
-	// Keep vehicle and hardware shadow casters close to their actual surface.
-	if (IN_SHADOW_PASS) {
-		VERTEX.y -= clamp(0.0014 / max(abs(PROJECTION_MATRIX[0][0]),.001),.015,.38);
+	float level;
+	if (UV2.y > 1.5) {
+		// Only Footing supplies this UV2 channel. Seat the inner edge of
+		// each rim against the shoe and taper the outer edge to real soil.
+		float ground = near_surface(xz);
+		float seat = MODEL_MATRIX[3].y;
+		level = mix(ground, max(seat, ground), UV.x);
+		VERTEX.y += level - seat;
+	} else {
+		level = elevation(xz);
+		VERTEX.y += level;
+		// Only the height field needs the extra bias for grazing rays.
+		if (IN_SHADOW_PASS) {
+			VERTEX.y -= clamp(0.0014 / max(abs(PROJECTION_MATRIX[0][0]),.001),.015,.38);
+		}
 	}
 	ground_pos = vec3(xz.x, level, xz.y);
 	// Coarse terrain occlusion continues beyond the directional shadow cascades.
@@ -65,6 +90,13 @@ void fragment() {
 	micro_n *= 1.-smoothstep(8.,86.,range_m)*.93;
 	vec3 n = normalize(vec3(deriv.x, 1.0, deriv.y));
 	float slope = smoothstep(0.916,0.999,n.y);
+	float packing = 1.0;
+	if (UV2.y > 1.5) {
+		vec3 local_shape = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		n = normalize(mix(n, local_shape, clamp(UV2.y - 2.0, 0.0, 1.0)));
+		packing = UV2.x;
+		micro_n *= clamp(packing + .15, .52, 1.0);
+	}
 	n.xz += micro_n * micro;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float dust = (mix(fines.b,silt.b,streak) - .505) * .86 + (pumice.b - .51) * .62;
@@ -93,7 +125,7 @@ void fragment() {
 	float crystal = clamp(salt+glass*.55*broken+iron*flank*.57,0.,1.);
 	float flash = smoothstep(.68,.82,fines.b)*crystal;
 	soil += vec3(.24,.38,.46)*flash;
-	ALBEDO = soil * mix(1.0, .17, horizon);
+	ALBEDO = soil * mix(1.0, .17, horizon) * packing;
 	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21 - crystal*.29 - flash*.31, .24, 1.0);
 	SPECULAR = .14+.29*crystal;
 	METALLIC = iron*flank*.19;
