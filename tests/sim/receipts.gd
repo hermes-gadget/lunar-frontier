@@ -85,6 +85,7 @@ func _run() -> void:
 	check(restored.load_order(depot,berth,berth)==0 and bin.ice==7 and bin.water==1,"Never load twice")
 	check(yard.tailgate("ice",far,berth,false)<0 and yard.pack.is_empty(),"No distant cargo transfers")
 	check(yard.tailgate("ice",berth,berth,false)==1 and yard.truck.ice==1,"Pack limited to 135 kg")
+	check(restored.pickup_list(depot).is_empty(),"The pack covers the missing ice pallet")
 	check(yard.tailgate("water",berth,berth,false)==-1,"Pack rejects overflow")
 	check(yard.tailgate("ice",berth,berth,true)==1 and yard.truck.ice==2,"Return a pallet")
 	yard.frames=14
@@ -92,5 +93,46 @@ func _run() -> void:
 	check(n>0 and n<14 and yard.frames+n==14,"Conserve heavy frames")
 	check(yard.tailgate("frame",berth,berth,false)==n and yard.frames==14 and not yard.pack.has("frame"),"Separate kit returns intact")
 	check(yard.tailgate("frame",berth,berth,true,-1)<0 and yard.frames==14,"Reject invalid count")
+	yard.truck.clear()
+	yard.pack.clear()
+	var kit:Dictionary=Yard.Catalog.CARDS.fission.parts
+	Line.add(bin,kit)
+	var original:=bin.duplicate()
+	yard.parked=berth
+	check(yard.take_kit(depot,"fission",berth,true)<0 and bin==original,"Respect order unlocks")
+	yard.phase=4
+	yard.parked=Vector3.INF
+	check(yard.take_kit(depot,"fission",berth,true)<0,"Hold moving or locked")
+	yard.parked=berth+Vector3.RIGHT*12.05
+	check(yard.take_kit(depot,"fission",berth,true)<0,"Rover outside reach")
+	yard.parked=berth+Vector3.RIGHT*12.
+	check(yard.take_kit(depot,"fission",far,false)<0,"Remote pack")
+	yard.units[depot].owner=neighbour
+	check(yard.take_kit(depot,"fission",berth,true)<0,"Protected inputs")
+	yard.units[depot].erase("owner")
+	yard.truck={"ice":10}
+	check(yard.take_kit(depot,"fission",berth,true)<0 and bin==original and yard.truck=={"ice":10},"No partial kit")
+	yard.truck.clear()
+	bin.radiator-=1
+	check(yard.take_kit(depot,"fission",berth,true)<0 and yard.truck.is_empty(),"Require two radiators")
+	bin.radiator+=1
+	check(yard.take_kit(depot,"fission",far,true)==4 and yard.truck==kit,"Relay can load a local truck")
+	check(Line.mass(yard.truck)==95. and not bin.has("radiator") and bin.ore==15,"Exactly the kit")
+	yard.parked=far
+	yard.frames=15
+	yard.truck.frame=3
+	check(yard.missing(kit,berth)!="","No parked parts across the yard")
+	check(yard.available_frames(far)==18 and yard.from_rover("fission",far)==yard.truck,"Preview uses only known stock")
+	check(yard.spend(19,far)<0 and yard.frames==15 and yard.truck.frame==3,"No partial frames")
+	check(yard.spend(18,far)==18 and not yard.frames and not yard.truck.has("frame"),"Spend frames once")
+	yard.pack.radiator=1
+	check(yard.from_rover("fission",far).radiator==1,"Pack credited before vehicle")
+	check(yard.consume(kit,far)==kit and yard.truck=={"radiator":1} and yard.pack.is_empty(),"Keep duplicate spare")
+	check(yard.consume(kit,far).is_empty() and yard.truck.size()==1,"Second purchase cannot double spend")
+	Line.add(bin,kit)
+	yard.pack.ice=1
+	check(yard.take_kit(depot,"fission",berth,false)<0 and bin==original,"Pack mass limit")
+	yard.pack.clear()
+	check(yard.take_kit(depot,"fission",berth,false)==4 and yard.pack==kit,"Whole field pack load")
 	print("Delivery receipts and relay coverage. Checks ",checks,"  Errors ",failures)
 	quit(int(failures>0))

@@ -45,6 +45,8 @@ var lines := {}
 var caches := {}
 var pack := {}
 var truck := {}
+# Updated by the pilot. A moving rover must never be a building supply.
+var parked:=Vector3.INF
 var printed := {}
 var shipped := {}
 var phase := 1
@@ -123,8 +125,13 @@ func closest(kind: String, position: Vector3, distance := INF, powered_only := f
 	return result
 
 
+func in_reach(at:Vector3) -> bool:
+	return parked.is_finite() and at.distance_to(parked)<=DOCK_RADIUS
+
+
 func available_frames(at: Vector3) -> int:
 	var amount := frames
+	if in_reach(at):amount+=int(truck.get("frame",0))
 	for u: Dictionary in units.values():
 		if u.has("owner"):continue
 		if u.kind in ["depot","press","dispatch"] and at.distance_to(u.position)<=FRAME_RADIUS:
@@ -139,7 +146,26 @@ func parts_stock(at: Vector3) -> Array:
 		if unit.kind in ["depot","assembler","dispatch"] and at.distance_to(unit.position)<=FRAME_RADIUS:
 			stores.append(unit.stock)
 	stores.append(pack)
+	if in_reach(at) and not truck.is_empty():stores.append(truck)
 	return stores
+
+
+# Warn in the placement preview before drawing from the cargo bay. Keep
+# loaded deliveries intact whenever local and portable supply will do.
+func from_rover(kind:String,at:Vector3) -> Dictionary:
+	var load_items:={}
+	if unlimited or truck.is_empty() or not in_reach(at):return load_items
+	var card:Dictionary=Catalog.CARDS[kind]
+	var count_needed:=int(card.cost)-available_frames(at)+int(truck.get("frame",0))
+	if count_needed>0:load_items.frame=count_needed
+	if not card.has("parts"):return load_items
+	var local_supply:={}
+	for store:Dictionary in parts_stock(at):
+		if not is_same(store,truck):Line.add(local_supply,store)
+	for k:String in card.parts:
+		var n:=int(card.parts[k])-int(local_supply.get(k,0))
+		if n>0:load_items[k]=n
+	return load_items
 
 
 func missing(need: Dictionary, at: Vector3) -> String:
@@ -157,9 +183,12 @@ func consume(need: Dictionary, at: Vector3) -> Dictionary:
 	if need.is_empty() or unlimited: return {}
 	if not missing(need,at).is_empty(): return {}
 	var spent := {}
-	for store in parts_stock(at):
+	var aboard:=0
+	for store:Dictionary in parts_stock(at):
 		for k: String in need:
-			Line.move(store,spent,k,need[k]-int(spent.get(k,0)))
+			var moved:=Line.move(store,spent,k,need[k]-int(spent.get(k,0)))
+			if is_same(store,truck):aboard+=moved
+	if aboard:changed.emit("transfer",0)
 	return spent
 
 
@@ -209,7 +238,11 @@ func spend(quantity: int, at: Vector3) -> int:
 		if unit.has("owner"):continue
 		if unit.kind not in ["depot","press","dispatch"] or at.distance_to(unit.position)>FRAME_RADIUS: continue
 		left-=Line.move(unit.stock,spent,"frame",left)
-	frames-=left
+	var portable:=mini(frames,left)
+	frames-=portable
+	if portable<left:
+		Line.move(truck,spent,"frame",left-portable)
+		changed.emit("transfer",0)
 	return quantity
 
 
@@ -682,6 +715,32 @@ func tailgate(item: String, p: Vector3, truck_at: Vector3, to_truck: bool, n:=99
 	return count_to_move
 
 
+# Pull one full hardware set. Lock destination and check all costs before
+# moving a single part. Frames are tracked separately from the kit.
+func take_kit(id:int,kind:String,feet:Vector3,by_truck:bool) -> int:
+	last_error=""
+	var site:Dictionary=units.get(id,{})
+	var spec:Dictionary=Catalog.CARDS.get(kind,{})
+	if not spec.has("parts") or (not sandbox and phase<spec.unlock):
+		return reject("Kit unavailable.")
+	if site.is_empty() or site.kind not in ["depot","dispatch"] or site.has("owner"):
+		return reject("Use an available depot.")
+	if by_truck and not in_reach(site.position):
+		return reject("Park Kestrel within 12 m of the depot.")
+	if not by_truck and feet.distance_to(site.position)>10.:
+		return reject("Move closer to the loading point.")
+	var need:Dictionary=spec.parts
+	if not Line.has_all(site.stock,need):
+		return reject("A complete installation kit is required.")
+	var hold:=truck if by_truck else pack
+	if Line.mass(hold)+Line.mass(need)>(TRUCK_LIMIT if by_truck else PACK_LIMIT):
+		return reject("The complete kit needs %.0f kg free."%Line.mass(need))
+	for part:String in need:
+		Line.move(site.stock,hold,part,need[part])
+	changed.emit("transfer",id)
+	return Line.count(need)
+
+
 func take(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false, n := 999) -> int:
 	last_error=""
 	var source: Dictionary = units.get(id,caches.get(id,{}))
@@ -752,6 +811,7 @@ func restore(state: Dictionary) -> void:
 	for task:Dictionary in jobs.values():task.dirty=true
 	pack=state.pack.duplicate()
 	truck=state.truck.duplicate()
+	parked=Vector3.INF
 	caches=state.caches.duplicate(true)
 	printed=state.printed.duplicate()
 	shipped=state.shipped.duplicate()

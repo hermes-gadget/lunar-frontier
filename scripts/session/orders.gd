@@ -103,7 +103,7 @@ func pickup_list(id:int) -> Dictionary:
 	var store:Dictionary=yard.units[id]
 	if store.has("owner") or store.kind not in ["depot","dispatch"]:return list
 	for item:String in stage().goods:
-		var units:=pending(item)-int(yard.truck.get(item,0))
+		var units:=pending(item)-int(yard.truck.get(item,0))-int(yard.pack.get(item,0))
 		if item=="frame":
 			units=mini(units,int(yard.printed.get("frame",0))-int(delivered.get("frame",0))-int(yard.truck.get(item,0)))
 		units=mini(units,store.stock.get(item,0))

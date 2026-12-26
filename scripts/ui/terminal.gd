@@ -214,6 +214,15 @@ func _cargo() -> void:
 		if not list.is_empty():
 			entry("manifest","Load current order","%.0f kg"%Line.mass(list),COPPER,
 				"Load outstanding goods that fit in Kestrel, up to the order quantities. Leaves the rest here.")
+	if not cache and unit.kind in ["depot","dispatch"] and (not truck or game.pilot.unlocked):
+		for kind:String in Catalog.CARDS:
+			var card:Dictionary=Catalog.CARDS[kind]
+			if not card.has("parts") or (not yard.sandbox and yard.phase<card.unlock):continue
+			if not Line.has_all(unit.stock,card.parts):continue
+			var verb:="Load" if truck else "Take"
+			var target:=" Kestrel within 12 m of the site to build." if truck else " these parts to the build site."
+			entry("pickkit:"+kind,verb+"   ·   "+card.code+" installation kit","%.0f kg"%Line.mass(card.parts),COPPER,
+				card.name+". The kit takes all required hardware. Bring %d frames separately. "%card.cost+("Park" if truck else "Carry")+target)
 	for item: String in unit.stock:
 		entry("take:"+item,"Take   ·   "+Catalog.noun(item),"%d in stock"%unit.stock[item],OKAY)
 	var hold: Dictionary=(yard.truck if truck else yard.pack).duplicate()
@@ -397,6 +406,12 @@ func activate(key: String) -> void:
 			unit.priority=(unit.priority+1)%4
 			yard.rebuild()
 		"wire","rail": game.equip(verb,unit_id)
+		"pickkit":
+			var n:=yard.take_kit(unit_id,arg,game.actor.position,truck)
+			if n<0:say(yard.last_error)
+			else:
+				effect("submit")
+				tip("%s kit loaded into %s. %d parts."%[Catalog.CARDS[arg].code,"Kestrel" if truck else "field pack",n])
 		"manifest":
 			if not game.pilot.unlocked or game.pilot.rover.speed_mps>.5:
 				say("Park Kestrel at this depot first.")

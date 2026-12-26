@@ -397,6 +397,11 @@ func _site() -> void:
 		detail="Use Dismantle on foot to split the rock."
 	if valid and Catalog.CARDS[mode].get("rail",false) and mode!="digger":
 		_rail_guide()
+	if valid:
+		var supplied:=yard.from_rover(mode,plan.position)
+		if not supplied.is_empty():
+			var warning:="From Kestrel   %.0f kg"%Line.mass(supplied)
+			detail=warning if detail.is_empty() else detail+"    /    "+warning
 	nearest=0
 	var best:=24.
 	if auto_wire and not plan.parent:

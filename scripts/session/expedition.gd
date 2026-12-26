@@ -436,6 +436,7 @@ func _physics_process(dt: float) -> void:
 	var passed:=shift.scale(dt)
 	if arrival.deployed():
 		yard.fleet.rover=pilot.rover.position
+		yard.parked=pilot.rover.position if pilot.unlocked and pilot.rover.speed_mps<=.5 else Vector3.INF
 		yard.fleet.boots=Vector3.INF if pilot.driving else actor.position
 		yard.tick(passed)
 		crew.advance(passed,camera.position,actor.position)
@@ -619,7 +620,7 @@ func _feedback(dt: float) -> void:
 		visor.guidance = orders.guidance(actor.position)
 	visor.hint = camp.door_status
 	visor.subsystem = ""
-	if frames>0:
+	if frames>0 and not pilot.driving:
 		visor.subsystem = "%d  BUILD FRAMES" % frames
 	if not arrival.visited and arrival.hatch>=2.82:
 		visor.hint = "Left stick to walk" if inputs.pad else "W A S D   /   Move"

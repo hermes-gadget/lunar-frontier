@@ -218,3 +218,9 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 ### Clearing loose rock
 
 `tools/check.sh visual/splitter` starts at a clast that blocked a real storage expansion north of Hearth. A short hold leaves the rock in place. A full hold removes the targeted shape and its clearance record, with charge and neighbouring rocks checked after save and restore. Placed a reserve bank on the same spot. Low and High passed 33 checks each, with the fracture, ballistic debris, recovered pad and installation captured in `captures/benchmark/splitter`. The High run still reproduces R01 in the verbose Vulkan output.
+
+
+### The second shift and its power kit
+
+* In quarters, watched Sam enter the lock, cycle pressure, cross the internal hatch, unpack and check in. Requested the 23-operation F40 installation kit with the nursery lamps drawing their full load. By the end of the wait Sam had harvested the first tray. 138 checks at each of Low and High. The ongoing work order lost power to furnace 33. At C02, connected Kestrel, switched off the grow lights after the harvest and realigned the arrays. Completed all 260 pallet transfers. 20 Low checks on recovery.
+* Drove back to the depot, released the finished row and selected the new F40 kit by gamepad. The hold, visible freight and driving mass changed together. Two radiators, a truss and a breaker weighed 95 kg. A separate pickup on foot refused a transfer beyond 10 m. Walked to the loading point, collected all five frames and saved. 23 Low checks. The 61-check receipt trial repeats the transaction limits, partial orders, ownership, exactly 12 m, missing parts, pack and truck overload and spending from mixed sources. The field delivery replay continues at Switchback. See `captures/expedition/sam` and `captures/expedition/field_kit` locally.

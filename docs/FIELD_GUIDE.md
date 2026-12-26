@@ -168,3 +168,10 @@ For the third delivery, take **Load current order** on Kestrel’s cargo page an
 ### Opening a path
 
 After First Light, equip **Dismantle** while on foot and aim at a loose boulder within 18 m. Hold until the ring closes. The splitter takes 2–4% of suit charge and must leave at least 5% in reserve. You can release early to cancel. The fragments are waste. Deposits, crater walls and ridges still need a route around them.
+
+
+### Installation hardware in the field
+
+For a distant build use **Work orders → Installation kits**. The order supplies the named parts. Keep structural frames aside. After the last batch, open **Cargo** at the depot. If the complete set is in stock, one action will load an entire kit into your pack or Kestrel. The transfer checks the weight of the whole set. Park within 12 m of the loading point, or walk within 10 m to use the field pack.
+
+At the destination park within 12 m of the proposed centre, leaving room for the installation. The build preview shows any weight it will take from the hold. Nearby stores and the field kit have first priority. Kestrel keeps unrelated cargo. The crew order shortcut also checks what you already have in the pack.
