@@ -1,5 +1,15 @@
 # Production board
 
+**Finish at midnight UK time, Saturday 26 into Sunday 27 December 2026 (00:00 GMT).** This replaces the original 24-hour cutoff.
+
+## Final shift
+
+* Through 22:15 GMT, finish the Low campaign, check the clean GitHub replay and review the remaining captures. Give priority to faults that affect play, recovery or saved progress.
+* Reserve the rest of the shift for the final clean checkout, both portable exports, Linux launch and save tests, the unskipped departure and a check of the delivered files. Start these checks earlier as soon as the source is ready.
+* By midnight, verify the commit on `main` and hand over the local packages, films and test results. Record any checks that still require Windows, a physical controller or the Fedora RTX 4060 Ti.
+
+## Milestones
+
 [Ignition v2 and the gameplay trailer](FOOTAGE.md) follow Tern through the full drive. The alternate recut uses a shorter pass. The [verification ledger](QA.md#freight-camera-and-ignition-recut) compares the original footage with each corrected export.
 
 | Gate | Evidence required | State |
