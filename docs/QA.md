@@ -53,3 +53,10 @@ LF_TRIAL=tests/visual/panels.gd tools/replay.sh "$PWD/captures/panels" --preview
 LF_TRIAL=tests/visual/continuity.gd tools/replay.sh "$PWD/captures/restore" --quality=low --select=turn,interrupted,hold_b,resumed
 LF_SIZE=1920x1080 tools/replay.sh "$PWD/captures/high" --quality=high --select=earth,threshold,turn,hold_b
 ```
+
+### Field works review
+
+* Ran the nine powered rigs over 17 articulation samples each, tested rail-head alignment and through-track height at both sockets, and moved six loaded carrier types over three physical spans. Checked light state independence and power isolation. Checked that a Tern table extends 3.692 m and the umbilical can reach a physical depot socket. The final stage has 2,951 assertions. Repeat using `tools/check.sh visual/works`.
+* Inspected staged Godot 4.8 Forward+ Low at 1152 × 648 and High at 1440 × 810. Reviewers caught a header and side decal conflict at Harbor, an apparent contact gap under a Tern wheel on Low and the press retaining its illuminated panel without power. The Low repeat at 1280 × 720 shows blanked controls, a single amber lamp and cold dies during a fault. Recheck the separate Low tyre contact concern during travel.
+* Reproduce using `LF_TRIAL=tests/visual/works.gd LF_SIZE=1440x810 tools/replay.sh "$PWD/captures/works" --quality=high --select=line,die,works,plug,volatile,haul,tray,no_power`. These are inspection views at Departure Terrace. Production, construction and driven convoy acceptance are independent.
+* `tools/check.sh sim/grid` breaks a wire, isolates a battery, starves a line, adds a second source and verifies forecasts and actual terrain shadow. It checks conservation at each of 4,320 one-second samples over two compressed days. Increasing the restart reserve reduced press shutdown and restart transitions from 94 to 29 under the same marginal installation. This is a simulation test.

@@ -19,3 +19,10 @@
 * Changing display mode and reverting left a notification over the bottom settings row. Moved the feedback to its own region, cleared it on tab and dialog transitions and revisited the affected rows at 720p.
 * Restoring a jump kept position but lost vertical momentum. Restored suit velocity after applying the seat state, then reran the same jump and mid-hoist test.
 * Resolving the expedition script and its dependencies on a worker left references after quit. Worker requests now handle assets, with the script resolved on the main thread. Rechecked verbose exits.
+
+### Field equipment review
+
+* Resolved overlapping Harbor side stencils and re-exported with matching pivot positions. Lowered the brightness of disconnected screens, switched the isolated fault bus to a single amber segment and verified the same die view.
+* **A05** — Distant line direction is difficult to read on Low. Add an overlay with clear directional markers and inspect during actual building.
+* **A06** — Apparent shadow gap below a Tern tyre on Low. High shows correct ground contact. Recheck Low shadows on a loaded vehicle in motion.
+* **A07** — A lead junction with multiple branches needs a splitter and gradual bends. Revisit the cable harness using real links.

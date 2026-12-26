@@ -29,3 +29,9 @@ The target is three to five hours for a first campaign. Progress through deliver
 ### References
 
 [Moon measurements](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) and [polar illumination](https://science.nasa.gov/svs/lunar-south-pole-illumination-with-earth-and-sun/) inform the physical setting. The region, calendar and industrial processes are designed for play. [Factory progression](https://factorio.com/blog/post/fff-284) and [exploration and onboarding](https://www.unrealengine.com/developer-interviews/how-satisfactory-is-combining-crafting-gunplay-and-vehicles-into-one-ambitious-building-simulator?lang=en-US) inform the pacing.
+
+### The cost of distance
+
+Kiln Quarry is the closest feed source, about 90 m from the lander. The short trip should make carrying one batch a practical way to understand the process. A sled conveyor to a local press or a field press returning frames is the first route decision. Cold Cut, Glass Flats and Far Spur hold different strategic inputs, approximately 0.91 km, 1.93 km and 2.53 km away in a straight line. Actual road lengths depend on grade and boulders. Ship frozen feed, silica and ilmenite to the machines that need them, or move processing out to the seams. The launch site lies a further 1.61 km from Landing Bench.
+
+The map and communications system let an operator inspect remote stores. An item can only be processed or delivered at its physical location. Moving it requires a suit, a rover, a linked conveyor or a dispatched carrier. Use the first supply crossings to decide where to place transfers, which links to duplicate and how much of a distant operation to power independently.
