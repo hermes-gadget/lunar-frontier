@@ -89,6 +89,11 @@ func _run() -> void:
 	mission.monitor(50.,HOME,false,true)
 	check(mission.backup==60.,"Recover and cap progress")
 	cue("Prepare Long Shadow")
+	u.stock={}
+	u.work_kj=0.
+	yard.toggle(panels[0])
+	yard.toggle(panels[1])
+	wait_for(5)
 	yard.jobs[depot]={"goal":{"titanium":3},"completed":false,"missing":[],"raw":{},"stall":"line",
 		"status":"Free storage at depot 07","nodes":[depot]}
 	cue("Make space")
@@ -104,6 +109,11 @@ func _run() -> void:
 	yard.truck={"ilmenite":3}
 	cue("Supply the workshop")
 	check("ilmenite" in mission.guidance(HOME,"Glass Flats").note,"Return the loaded order first")
+	mission.backup=0.
+	cue("Supply the workshop",terrain.site("Far Spur"))
+	yard.truck.clear()
+	check("Far Spur" in mission.guidance(HOME,"Far Spur").title,"Follow a marked haul before fuel cell guidance")
+	cue("Charge the fuel cell")
 	yard.jobs.erase(depot)
 	yard.truck=Orders.STAGES[3].goods.duplicate()
 	cue("Deliver at")

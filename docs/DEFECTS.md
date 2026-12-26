@@ -13,7 +13,7 @@
 | A04 | Grazing ground shadows still show stripes in small Low views | Compare caster and receiver tuning at all four presets |
 | R01 | The verbose Vulkan binding format diagnostic reproduces with TAA and an unmodified sphere in isolation | Check native TAA stability on hardware and retest with future engine patches |
 | P07 | A new rig can miss static parts in a capture drawn in the same tick as instantiation | Resolved in the fitting test by waiting for transform submission. Repeat after building in play |
-| P06 | The three-person provisions test runs with a commissioned base | Repeat after earning the full team in the campaign |
+| P06 | Three-person watch repeated with the earned crew and pantry through the entire launch | Check again on a separately built settlement |
 
 ### Resolved during the opening replay
 
@@ -199,3 +199,13 @@
 
 
 * The transfer shutter initially ran into the next cut. It now closes by 12.42 s with the service view starting at 12.60 s. The headless sound test left Vorbis buffers queued by waiting on the accelerated scene clock. It now gives AudioServer real time to release them after stopping playback. Rechecked with the fixed-step test runner.
+
+
+## Launch through return
+
+* The service tower masks Harrier from East Shelf while it is on the ground. The map now labels that sight line. The countdown switches to the lit side of the stand before ignition. Viewed the ship clearing the silhouette at 12 m and fully above it at 31 m.
+* Low was losing geology and local shadows in the final view while the player stayed at G01. Reframed the live base inside the short shadow range and refreshed boulders around Hearth. Fine wires and the edge of the shadow remain stepped at reduced resolution.
+* A midflight reservation could outlive its controller on load. Snapshots use the last complete ground state until transfer and separation. Archive validation rejects orphaned reservations. The save and reload notices now appear above the flight feed.
+
+
+* Two lighting gaps surfaced during the High pass. The range work lamps are dim while the ridge shades the deck and the occupied base has few illuminated exteriors in the closing view. Compare new fixtures with the normal camera, including during a power cut.

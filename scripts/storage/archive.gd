@@ -14,6 +14,7 @@ const Book := preload("res://scripts/sim/process_book.gd")
 const PolarLog:=preload("res://scripts/sim/polar_archive.gd")
 const Commissions:=preload("res://scripts/sim/commissions.gd")
 const Condition:=preload("res://scripts/sim/condition.gd")
+const RangeSite:=preload("res://scripts/sim/flight_range.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
 const Pantry:=preload("res://scripts/sim/provisions.gd")
@@ -63,7 +64,11 @@ static func _orders(data:Variant, phase:int, sandbox:bool) -> bool:
 	for k in ["post","underway"]:
 		if not data.get(k) is bool: return false
 	if not data.get("focused") is String or (data.focused!="" and not Book.RULES.has(data.focused)): return false
-	if not sandbox and data.history.size()<phase-1: return false
+	# A save taken during the film always contains the launch-ready state.
+	# A reservation without a running controller would strand the player.
+	if data.underway:return false
+	if data.post and (sandbox or phase!=5 or data.history.size()!=5):return false
+	if not sandbox and data.history.size()!=phase-1+int(data.post):return false
 	for i in data.history.size():
 		var receipt=data.history[i]
 		if not receipt is Dictionary or receipt.get("phase")!=i+1: return false
@@ -122,6 +127,7 @@ static func _yard(data: Variant) -> bool:
 				if record.has("crew_kw") and (not record.crew_kw is float or not is_finite(record.crew_kw) or record.crew_kw<0. or record.crew_kw>2.):return false
 				if not record.get("canopy",true) is bool or not record.get("protected",false) is bool:return false
 				if record.kind=="overpass" and not Crossing.valid(record):return false
+				if record.kind=="launch" and not RangeSite.valid(record):return false
 				if record.kind=="iris" and not Heat.valid(record):return false
 				if record.kind=="receiver":
 					if not record.get("priority_beam") is bool:return false

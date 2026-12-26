@@ -2,6 +2,7 @@ class_name ExpeditionOrders
 extends RefCounted
 ## Orders accept physical deliveries and remember completed work. A remote
 ## inspection can never load a distant store or sign off a missing component.
+const RangeSite:=preload("res://scripts/sim/flight_range.gd")
 const Yard := preload("res://scripts/sim/yard.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
@@ -270,10 +271,96 @@ func requirements() -> Array:
 				["Mine ilmenite at Far Spur",yard.printed.get("ilmenite",0)>0],
 				["Use auxiliary power   %d / 60 s"%mini(60,floori(backup)),backup>=60.]]
 		5:
+			var apron:=station()
+			var room:=yard.closest("gallery",Vector3.ZERO)
+			var sec:=checkout()
 			checks=[["Power the launch apron",has_power("launch")],
+				["Pressurise G01",room>0 and yard.units[room].powered and yard.units[room].pressure>=Yard.Pressure.SAFE],
+				["Condition tanks   %d / 30 s"%floori(sec),apron>0 and RangeSite.ready(yard.units[apron])],
+				["Clear the 155 m safety zone",apron>0 and RangeSite.exclusion(yard,apron).is_empty()],
 				["Harvest a nursery crop",provisions!=null and provisions.harvests>0],
 				["Sustain all crew   %d / 180 s"%mini(180,floori(steady)),steady>=180. and continuous()]]
 	return checks
+
+
+func signed() -> bool:
+	return yard.phase==5 and not yard.sandbox and not postflight and Line.has_all(delivered,STAGES[4].goods)
+
+
+func checkout() -> float:
+	var id:=station() if yard.phase==5 else 0
+	return yard.units[id].get("chilled",0.) if id else 0.
+
+
+func set_conditioning(on:bool) -> bool:
+	last_error=""
+	var id:=station()
+	if not id or yard.phase!=5 or yard.sandbox or postflight or underway:
+		last_error="No available tanker."
+		return false
+	var u:Dictionary=yard.units[id]
+	if on and not signed():
+		last_error="Deliver all flight hardware and propellant at L01 first."
+		return false
+	if on and (u.deploy>0. or not u.enabled or u.fault):
+		last_error="Enable L01 after installation."
+		return false
+	if on==u.get("conditioning",false):return true
+	u.conditioning=on
+	u.chilled=0.
+	yard.rebuild()
+	yard.changed.emit("conditioning",id)
+	return true
+
+
+func block_reason() -> String:
+	if not signed():
+		var dry:=0
+		for k:String in stage().goods:
+			if not k.ends_with("_liquid"):dry+=pending(k)
+		var fuel:=pending("hydrogen_liquid")+pending("oxygen_liquid")
+		if not dry:return "Deliver the remaining %d propellant loads at L01."%fuel
+		return "Still needed at L01   /   %d dry parts and %d propellant loads."%[dry,fuel]
+	var apron:=station()
+	if not apron:return "Reinstall the departure apron."
+	var u:Dictionary=yard.units[apron]
+	if not u.get("conditioning",false):return "Start tank conditioning at L01 or G01."
+	if not u.powered:return "L01 needs 19.6 kW. Pause industry, add a parallel bank or upgrade F40 cooling."
+	if not RangeSite.ready(u):return "Hold power at L01 for %d more seconds."%ceili(RangeSite.CHECKOUT-checkout())
+	var zone:=RangeSite.exclusion(yard,apron)
+	if zone!="":return zone
+	if not has_power("gallery"):return "Power the observation gallery."
+	if yard.units[yard.closest("gallery",Vector3.ZERO)].pressure<Yard.Pressure.SAFE:return "Wait for gallery pressure."
+	if not provisions or provisions.harvests<1:return "Harvest a crop at the nursery."
+	if not continuous():return _crew_watch().note
+	if steady<180.:return "Hold the watch for %d more seconds."%ceili(180.-steady)
+	return ""
+
+
+func disconnect_ground() -> void:
+	# Only the ignition interlock can release this load while the controls
+	# are reserved. Subsequent power loss cannot recall a flying vehicle.
+	if not underway or not signed():return
+	var id:=station()
+	if not id:return
+	yard.units[id].conditioning=false
+	yard.units[id].chilled=0.
+	yard.rebuild()
+	yard.changed.emit("conditioning",id)
+
+
+func complete_flight() -> bool:
+	# The orbital controller signs once at separation. The ground
+	# shipment remains auditable in history after surface play resumes.
+	if not underway or not signed():return false
+	underway=false
+	set_conditioning(false)
+	history.append({"phase":5,"time":yard.time,"goods":delivered.duplicate()})
+	postflight=true
+	focused=""
+	_calculated=-1.
+	yard.changed.emit("departure",station())
+	return true
 
 
 func qualified() -> bool:
@@ -690,7 +777,7 @@ func _backup_supply(feet:Vector3,hub:int) -> Dictionary:
 				if u.kind=="cell":
 					if u.duty=="water_full":return _directive("Drain the fuel cell","Move the water pallets to storage so the cell can deliver power.",_location(u.id))
 					if Yard.Generator.reserve_kj(u)<=0.:
-						return _directive("Charge the fuel cell","Supply hydrogen and oxygen from electrolysis. Drain product water to keep it running.",_location(u.id))
+						return _directive("Charge the fuel cell","Load two oxygen and two hydrogen for 60 s. Leave some generation online. The cell starts after reserve banks.",_location(u.id))
 				if u.kind=="iris":
 					return _directive("Bridge a shadow","Collect heat in sunlight, then power the crew from the reserve during shade. Direct light alone does not count.",_location(u.id))
 				if u.kind=="receiver":
@@ -727,6 +814,11 @@ func _shadow(feet:Vector3) -> Dictionary:
 	var hub:=_workshop_at(feet)
 	var shipment:=_deliveries(feet,hub)
 	if not shipment.is_empty():return shipment
+	if hub and yard.jobs.has(hub) and not yard.jobs[hub].completed:
+		for item:String in yard.jobs[hub].raw:
+			if not Catalog.SEAMS.has(item):continue
+			if yard.pack.get(item,0)+yard.truck.get(item,0)>0 or Catalog.SEAMS[item]==_target_site:
+				return _manufacture(feet,hub)
 	if backup<60.:
 		var supply:=_backup_supply(feet,hub)
 		if not supply.is_empty():return supply
@@ -752,6 +844,92 @@ func _shadow(feet:Vector3) -> Dictionary:
 	return _manufacture(feet,hub)
 
 
+func _site_bearing(feet:Vector3,pad:int,room:int) -> Dictionary:
+	if not room:
+		var places:=RangeSite.hints(yard,pad)
+		var label:="a clear bench"
+		var point:=_location(pad)
+		var shortest:=INF
+		for v:Dictionary in places:
+			var m:=feet.distance_to(v.position)
+			if v.behind:m+=800.
+			if v.label==_target_site:m=-1.
+			if m<shortest:
+				label=v.label
+				point=v.position
+				shortest=m
+		return _directive("Site the observation gallery","Choose "+label+" or another clear view 180–420 m from L01. G01 needs seven frames and 2.4 kW.",point,"gallery")
+	var g:Dictionary=yard.units[room]
+	var entry:Vector3=g.position+Vector3(0,1.5,-7.2).rotated(Vector3.UP,g.yaw)
+	if g.deploy>0.:return _directive("Deploying the gallery","Give the pressure shell time to settle before entering the airlock.",entry)
+	if not g.enabled or not g.powered:
+		return _directive("Power the gallery","Connect 2.4 kW for the airlock and instruments. Run a lead up to 185 m or extend a T12 trunk.",_location(room),"wire")
+	if g.pressure<Yard.Pressure.SAFE:
+		return _directive("Pressurising   %d%%"%floori(g.pressure*100.),"Keep the pumps powered. Step into the lock once pressure stabilises.",entry)
+	var inside:=Yard.Foundation.inside(feet,Yard.Foundation.collision_area(g),-.25)
+	return _directive("Go for departure" if qualified() else "Open flight control",
+		"Inspect G01 by the telescope. Review the status board and start the departure sequence." if inside else
+		"Enter G01 through the rear airlock. Operate the flight console from inside the pressure shell.",
+		Catalog.panel(g) if inside else entry)
+
+
+func _range_watch(feet:Vector3,pad:int,room:int) -> Dictionary:
+	var u:Dictionary=yard.units[pad]
+	if not continuous():return _crew_watch()
+	if not provisions or not provisions.harvests:
+		return _directive("Bring in a crop","Supply water and nutrients in Life support. Run the grow lights through one harvest.",_location(yard.closest("workshop",feet)))
+	if not room:return _site_bearing(feet,pad,room)
+	if not yard.units[room].powered:return _site_bearing(feet,pad,room)
+	var warning:=RangeSite.exclusion(yard,pad)
+	if warning!="":
+		var point:=yard.fleet.rover if warning.begins_with("Park") else _location(pad)
+		return _directive("Clear the apron",warning+" Leave the ramp clear and move toward G01.",point)
+	if not u.get("conditioning",false):return _site_bearing(feet,pad,room)
+	if not u.powered:
+		return _directive("Restore cooling power","L01 needs 19.6 kW. Pause industry, check the trunk, upgrade F40 cooling or add a parallel bank.",_location(pad),"wire")
+	if checkout()<RangeSite.CHECKOUT:
+		return _directive("Conditioning   %d / 30 s"%floori(checkout()),"Keep L01 supplied with 19.6 kW. Use G01 to monitor power and hold the launch.",_location(room))
+	if steady<180.:
+		return _directive("Sustain the watch   %d / 180 s"%floori(steady),"Keep all three crew supplied and power the occupied rooms and relay.",_location(room))
+	return _site_bearing(feet,pad,room)
+
+
+func _departure(feet:Vector3) -> Dictionary:
+	var pad:=station()
+	var room:=yard.closest("gallery",feet)
+	var stock:=yard.truck.duplicate()
+	Line.add(stock,yard.pack)
+	var terrace:=yard.field.site(RangeSite.SITE)
+	if not pad and Line.has_all(stock,Catalog.CARDS.launch.parts):
+		if feet.distance_to(terrace)>82.:
+			return _directive("Drive to Departure Terrace","Bring 29 frames for L01 and G01. Budget three more per T12 and link pylons within 1.4 km as you go.",terrace)
+		return _directive("Build the departure apron","Place L01 within 55 m. Park Kestrel outside the slab and within 12 m of the inspection platform.",terrace,"launch")
+	if pad:
+		var u:Dictionary=yard.units[pad]
+		var stand:=Catalog.receiving("launch",u.position,u.yaw)
+		for k:String in stage().goods:
+			if pending(k)>0 and stock.get(k,0)>0:
+				if feet.distance_to(stand)>12. or yard.truck.has(k) and not yard.in_reach(stand):
+					return _directive("Haul cargo to L01","Use the Freight map to mark the apron. Park within 12 m of the stand by the short ramp.",stand)
+				return _directive("Deliver to Harrier","Walk up the ramp. Inspect the panel and choose Deliver cargo to sign for the parts or propellants.",Catalog.panel(u))
+		if not room and Line.has_all(stock,Catalog.CARDS.gallery.parts):
+			return _site_bearing(feet,pad,room)
+		if signed() and room:return _range_watch(feet,pad,room)
+	var hub:=_workshop_at(feet)
+	if not hub:
+		return _directive("Set up the flight workshop","Feed a conveyor row from a powered depot. Add electrolysis and cryogenic processing for the second run.",_location(yard.closest("workshop",feet)),"depot")
+	var job:Dictionary=yard.jobs.get(hub,{})
+	if not job.is_empty() and not job.completed:return _manufacture(feet,hub)
+	var cold:=flight_load(false).is_empty()
+	var need:=flight_load(cold)
+	if Line.has_all(yard.units[hub].stock,need) and not need.is_empty():
+		return _directive("Load propellants" if cold else "Load flight hardware",
+			"Choose Cargo, Use Kestrel and Load propellants. Take the dewars to L01." if cold else
+			"Choose Cargo, Use Kestrel and Load flight hardware. The first run includes both site kits. Take 29 frames separately.",_location(hub))
+	if not job.is_empty():return _manufacture(feet,hub)
+	if cold:
+		return _directive("Prepare the propellant run","Select Propellant run in Work orders. Add an electrolyser and P09 to the row. Allow 13 kW for P09 alone.",_location(hub))
+	return _directive("Make the first consignment","Select Flight hardware in Work orders. Make the dry parts and both site kits together. Check the storage estimate.",_location(hub))
 func guidance(feet: Vector3,marker:="") -> Dictionary:
 	if (_calculated==yard.time and _last_serial==yard.revision and marker==_target_site and
 			_after_launch==postflight and _free_build==yard.sandbox):return hint
@@ -768,7 +946,7 @@ func guidance(feet: Vector3,marker:="") -> Dictionary:
 	elif yard.phase==2: hint=_ice(feet)
 	elif yard.phase==3: hint=_road(feet)
 	elif yard.phase==4:hint=_shadow(feet)
-	else:hint=_directive(stage().name,stage().goal,yard.field.site("Departure Terrace"))
+	else:hint=_departure(feet)
 	return hint
 
 

@@ -54,6 +54,11 @@ func dry_run() -> void:
 	var hints:=RangeSite.hints(yard,site)
 	print("Sights ",hints)
 	check(hints.size()>=3,"Multiple physical observation benches")
+	check(RangeSite.tower_side(u,terrain.ground(RangeSite.SHELVES[1])),"Flag feed tower in the near view")
+	check(not RangeSite.tower_side(u,terrain.ground(RangeSite.SHELVES[0])),"Clear view across the basin")
+	var turned:=u.duplicate()
+	turned.yaw=PI
+	check(not RangeSite.tower_side(turned,terrain.ground(RangeSite.SHELVES[1])),"Rotating the pad changes the sight lines")
 	if hints.is_empty():return
 	var target:Vector3=hints[0].position
 	for option:Dictionary in hints:

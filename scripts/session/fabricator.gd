@@ -467,6 +467,10 @@ func _site() -> void:
 	elif mode=="digger" and plan.mineral!="":
 		var time: float=Catalog.Book.RULES[plan.mineral][2]
 		detail="%s    /    %.1f per min"%[Catalog.noun(plan.mineral),60./time]
+	if mode=="gallery" and valid:
+		var apron:int=yard.closest("launch",point)
+		if apron and Yard.RangeSite.tower_side(yard.units[apron],plan.position):
+			detail="Partial view until liftoff   /   Service tower"
 	if mode=="overpass" and valid:detail="48 m rack    /    11.6 m road opening    /    4.8 m clearance"
 	if not valid and note.begins_with("Boulder") and (yard.phase>=2 or yard.sandbox):
 		detail="Use Dismantle on foot to split the rock."

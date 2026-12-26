@@ -686,6 +686,9 @@ func _balance(dt: float) -> void:
 	for task:Dictionary in jobs.values():Work.demand(self,task)
 	fleet.demand()
 	grid.dispatch(time,dt)
+	if _was_built.has("launch"):
+		for u:Dictionary in units.values():
+			if u.kind=="launch":RangeSite.service(u,dt)
 	if dt<=0.:
 		for u: Dictionary in units.values():
 			if not Power.available(u): continue

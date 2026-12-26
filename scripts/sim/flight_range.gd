@@ -83,6 +83,13 @@ static func placement(field,units:Dictionary,plan:Dictionary,apron:int,gallery:i
 	return ""
 
 
+static func tower_side(pad:Dictionary,site:Vector3) -> bool:
+	# The feed tower stands on the apron's local +X edge. From the
+	# service side the ship clears its silhouette only after liftoff.
+	var view:Vector3=(site-pad.position).rotated(Vector3.UP,-pad.yaw)
+	return view.x>0. and absf(view.z)<view.x*.54
+
+
 static func hints(yard,pad:int) -> Array[Dictionary]:
 	var list:Array[Dictionary]=[]
 	if pad:
@@ -93,5 +100,39 @@ static func hints(yard,pad:int) -> Array[Dictionary]:
 			if plan.ok:
 				var meters:=span(plan.position,yard.units[pad].position)
 				list.append({"position":plan.position,"name":"%s   /   %.0f m"%[SHELF_NAMES[i],meters],
-					"distance":meters,"label":SHELF_NAMES[i]})
+					"distance":meters,"label":SHELF_NAMES[i],"behind":tower_side(yard.units[pad],plan.position)})
 	return list
+
+
+static func valid(u:Dictionary) -> bool:
+	var enabled=u.get("conditioning",false)
+	var seconds=u.get("chilled",0.)
+	if not enabled is bool or not seconds is float or not is_finite(seconds):return false
+	return seconds>=0. and seconds<=CHECKOUT and (enabled or seconds==0.)
+
+
+static func service(u:Dictionary,dt:float) -> void:
+	# Test the actual dispatched load in each quarter-second of a fast
+	# shift. A single missed interval must invalidate a previous pass.
+	if not u.get("conditioning",false):return
+	if not u.powered or -u.flow+.001<Catalog.CARDS.launch.kw+CHILL_KW:
+		u.chilled=0.
+	else:
+		u.chilled=minf(CHECKOUT,u.get("chilled",0.)+dt)
+
+
+static func ready(u:Dictionary) -> bool:
+	return u.get("conditioning",false) and u.powered and u.get("chilled",0.)>=CHECKOUT and -u.flow+.001>=Catalog.CARDS.launch.kw+CHILL_KW
+
+
+static func exclusion(yard,apron:int) -> String:
+	if not apron:return "Install L01 on Departure Terrace."
+	var at:Vector3=yard.units[apron].position
+	var truck:Vector3=yard.fleet.rover
+	if not truck.is_finite():truck=yard.parked
+	if truck.is_finite() and span(at,truck)<PERSONNEL:
+		return "Park Kestrel at least %d m from L01. Current distance is %d m."%[int(PERSONNEL),floori(span(at,truck))]
+	for t:Dictionary in yard.fleet.lines.values():
+		if span(at,yard.fleet.pose(t).origin)<PERSONNEL:
+			return "Wait for Tern %02d to clear the %d m safety zone."%[t.id,int(PERSONNEL)]
+	return ""

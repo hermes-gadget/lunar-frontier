@@ -142,6 +142,7 @@ func _arrivals(game:Node) -> void:
 func monitor(game:Node) -> void:
 	if not game.crew.quarters:return
 	_arrivals(game)
+	if game.orders.signed() and not played.has("noor_window") and game.orders.qualified():offer("noor_window")
 	var yard=game.yard
 	if yard.time<_next_forecast or game.crew.team.is_empty():return
 	_next_forecast=yard.time+8.

@@ -58,7 +58,7 @@ func open(id: int, at:=0) -> void:
 
 func choose(i:int) -> void:
 	if i!=selected:_guard_until=0.
-	if intake_open and i!=selected:confirm=""
+	if (intake_open or confirm=="depart") and i!=selected:confirm=""
 	super.choose(i)
 
 
@@ -163,6 +163,8 @@ func _operations() -> void:
 				entry("maintain",notice.action,"Service here",WARN,"Perform the check by hand. The machine will keep any material already loaded.")
 			elif notice.status!="test" and (notice.status!="hold" or notice.seconds>Yard.Condition.REMOTE):
 				entry("maintain","Run service cycle","15 s",WARN,"Use the remote test. The tool parks briefly and retains its current batch.")
+	if k in ["launch","gallery"] and not (yard.sandbox or orders.postflight):
+		_launch_actions()
 	if orders.target(unit_id):
 		var amount:=0
 		var local:=orders.present(unit_id,game.actor.position,game.pilot.rover.position)
@@ -170,8 +172,9 @@ func _operations() -> void:
 		for item in orders.stage().goods:
 			amount+=mini(local.get(item,0),orders.pending(item))
 			need+=orders.pending(item)
-		entry("deliver","Deliver cargo","Ready nearby   %d / %d"%[amount,need],COPPER if amount else SUB,
-			"Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk.")
+		if need>0:
+			entry("deliver","Deliver cargo","Ready nearby   %d / %d"%[amount,need],COPPER if amount else SUB,
+				"Submit the requested goods in your pack and nearby rover or depot. View the complete order at the field desk.")
 		entry("order","View order",orders.stage().name,OKAY)
 	if game.provisions.crew_room(unit_id) and game.provisions.enrolled:
 		entry("crew","Life support",game.provisions.status(),OKAY if game.provisions.supplied else WARN,
@@ -674,6 +677,9 @@ func activate(key: String) -> void:
 				game.energy=1.
 				effect("submit")
 				tip("Suit serviced.")
+		"condition","depart":
+			_launch_command(key)
+			return
 		"deliver":
 			var n:=orders.deliver(unit_id,game.actor.position,game.pilot.rover.position)
 			if n<1: say(orders.last_error)
@@ -750,6 +756,9 @@ func describe(r: Rect2) -> void:
 			paragraph(p+Vector2(0,400),"Route from orange to blue. A turnout can divide or combine freight. A product filter takes priority over an unrestricted exit.",22,w-8.,TEXT)
 			if unit.kind=="junction":
 				strip(p+Vector2(0,h-38),w,"Branch direction","Merge" if unit.merge else "Split",OKAY)
+		return
+	if unit.kind in ["launch","gallery"] and not yard.sandbox:
+		_launch_desk(r,code)
 		return
 	var status: String=Line.STATUS.get(unit.duty,unit.duty)
 	var notice:Dictionary=yard.condition.read(unit) if yard.condition.target==unit_id else {}
@@ -969,3 +978,103 @@ func _process_readout(r: Rect2) -> void:
 	for item: String in rule.output:
 		y+=35.
 		strip(p+Vector2(0,y),w,Catalog.freight(item,rule.output[item]),"%d  /  %d"%[unit.stock.get(item,0),info.capacity],Catalog.CARGO[item].tone,21)
+
+
+func _inside_gallery() -> bool:
+	return unit.kind=="gallery" and game.camp.zone=="gallery" and game.camp.cabin==unit_id and not game.pilot.driving
+
+
+func _launch_actions() -> void:
+	if not orders.signed():return
+	var id:=orders.station()
+	if not id:return
+	var apron:Dictionary=yard.units[id]
+	var testing:bool=apron.get("conditioning",false)
+	if unit.kind=="gallery":
+		var message_now:=orders.block_reason()
+		if not _inside_gallery():message_now="Enter the pressurised gallery to start the flight."
+		if not testing:
+			entry("condition","Start tank conditioning","19.6 kW",COPPER,
+				"Run the pumps at L01 for 30 continuous seconds. A power cut restarts the test. The propellants stay on board.")
+		var blocked:=not message_now.is_empty()
+		var armed:=confirm=="depart" and not blocked
+		entry("depart","Confirm departure" if armed else "Launch Harrier","Hold" if blocked else ("Ready" if not armed else "Commit"),
+			WARN if blocked else (COPPER if armed else OKAY),message_now if blocked else
+			("Use again to begin. You can hold the sequence until ignition." if armed else
+			"Begin the transfer to Halcyon. Review the safety panel and select again to start."))
+	if testing:
+		entry("condition","Stop conditioning","Release 16 kW",TEXT,"Stand down the pumps and reset the timer. All cargo remains aboard.")
+	elif unit.kind=="launch":
+		entry("condition","Start tank conditioning","19.6 kW",COPPER,
+			"Keep 19.6 kW available at L01. You can also start this test from G01 once the rover is clear.")
+
+
+func _launch_command(key:String) -> void:
+	var pad:=orders.station()
+	if not pad or not orders.signed() or unit.kind not in ["launch","gallery"]:return
+	if key=="condition":
+		confirm=""
+		var start:bool=not yard.units[pad].get("conditioning",false)
+		if orders.set_conditioning(start):
+			tip("L01 pumps requested. Check the supply." if start else "Pumps stopped. Cargo secure.")
+			effect("submit")
+		else:say(orders.last_error)
+		return
+	var warning:=orders.block_reason()
+	if not _inside_gallery():warning="Enter G01 to use the launch control."
+	if warning!="":
+		confirm=""
+		say(warning)
+		return
+	if confirm!="depart":
+		confirm="depart"
+		_until=clock+7.
+		_last_slot=selected
+		_last_choice="safety"
+		_guard_until=clock+.45
+		tip("Ready to transfer. Confirm again within seven seconds.")
+		effect("select")
+		return
+	confirm=""
+	effect("submit")
+	game.depart()
+
+
+func _launch_desk(r:Rect2,code:String) -> void:
+	var p:=r.position
+	var w:=r.size.x
+	var done:=orders.postflight
+	var pad:=orders.station()
+	var apron:Dictionary=yard.units.get(pad,{})
+	var testing:bool=apron.get("conditioning",false)
+	var ready:=orders.qualified()
+	var status:="Flight complete" if done else ("Ready to fly" if ready else ("Conditioning" if testing else "On the ground"))
+	header(p,w,code+"   /   HARRIER  01",status,OKAY if ready or done else PAPER)
+	var units:=0
+	for k:String in orders.stage().goods:
+		if not k.ends_with("_liquid"):units+=int(orders.delivered.get(k,0))
+	var amounts:=[units,orders.delivered.get("oxygen_liquid",0),orders.delivered.get("hydrogen_liquid",0)]
+	var y:=140.
+	for i in 3:
+		var amount:int=amounts[i]
+		var total:=6 if i==0 else 24
+		var label:String=["Flight hardware","Liquid oxygen","Liquid hydrogen"][i]
+		var tone:Color=[COPPER,Color("72ddc4"),Color("baaeff")][i]
+		strip(p+Vector2(0,y),w,label,"%02d  /  %02d"%[amount,total],tone)
+		var cell:=w/total
+		for j in total:
+			draw_rect(Rect2(p+Vector2(j*cell,y+22.),Vector2(cell-2.6,6.)),tone if j<amount else Color(BORDER,.58))
+		y+=60.
+	y+=5.
+	strip(p+Vector2(0,y),w,"Apron power","%.1f / %.1f kW"%[-float(apron.get("flow",0.)),19.6 if testing else 3.6],OKAY if apron.get("powered",false) else WARN)
+	strip(p+Vector2(0,y+38.),w,"Gallery pressure","%d%%"%roundi(unit.pressure*100.) if unit.kind=="gallery" else ("Online" if orders.has_power("gallery") else "Offline"))
+	if done:
+		strip(p+Vector2(0,y+80.),w,"Accepted by Halcyon","864 kg",OKAY)
+		paragraph(p+Vector2(0,y+136.),"Mars transfer under way. Check engineering commissions in the field desk.",22,w,TEXT)
+		return
+	strip(p+Vector2(0,y+76.),w,"Crew watch","%d / 180 s"%floori(orders.steady))
+	strip(p+Vector2(0,y+114.),w,"Conditioning","%d / 30 s"%floori(orders.checkout()))
+	bar(p+Vector2(0,y+137.),w,orders.checkout()/30.,OKAY if ready else COPPER)
+	var message_now:=orders.block_reason()
+	if message_now=="":message_now="All checks complete. Supervise departure from inside G01."
+	paragraph(p+Vector2(0,y+180.),message_now,21,w-2.,OKAY if ready else TEXT)

@@ -163,11 +163,12 @@ func _rebuild() -> void:
 		var apron:int=game.yard.closest("launch",Vector3.ZERO)
 		if apron and not game.yard.closest("gallery",Vector3.ZERO):
 			var options:=FlightRange.hints(game.yard,apron)
-			options.sort_custom(func(a,b):return a.distance<b.distance)
+			options.sort_custom(func(a,b):return a.distance<b.distance if a.behind==b.behind else not a.behind)
 			for v:Dictionary in options:
-				_list.append({"label":v.label,"name":v.label,"position":v.position,"id":0,"tone":OKAY,
-					"detail":"G01   /   Clear view   ·   %.0f m to L01"%v.distance,
-					"guide":"Site for the observation gallery. Bring seven frames, a gallery kit and 2.4 kW. Select G01 near the marker."})
+				_list.append({"label":v.label,"name":v.label,"position":v.position,"id":0,"tone":WARN if v.behind else OKAY,
+					"detail":"G01   /   %s   ·   %.0f m to L01"%["Tower side" if v.behind else "Clear view",v.distance],
+					"guide":"The service tower will hide part of Harrier until liftoff. Select another shelf for a clear view." if v.behind else
+					"Site for the observation gallery. Bring seven frames, a gallery kit and 2.4 kW. Select G01 near the marker."})
 		for key:String in game.yard.archives.logbook:
 			var relics=game.relics
 			var recovered:bool=game.yard.archives.ready(key)

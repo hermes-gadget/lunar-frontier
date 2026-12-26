@@ -261,8 +261,18 @@ Bring the six tools online at one depot. Check the pantry before a long run. The
 
 From the landing bench, head southeast toward Departure Terrace. Join a T12 to the last pylon from **Station** before you pass the 1.4 km limit. Place the apron within 55 m of the terrace marker. Park outside the slab and within 12 m of the console by the short ramp. If you leave the orientation unchanged, the inspection platform is on the north side toward the west corner. Walk up the ramp, turn right, then turn right again to inspect the panel. Deliver dry components and liquids here.
 
-The map offers clear views for G01. Choose a shelf 180–420 m from the apron. Check that the terrain and any new installations leave a clear view of the tanker. The window turns toward L01 as you place the building. Supply power and walk into the airlock. Stand at the eyepiece and hold the primary trigger to sight the tanker.
+The map suggests shelves for G01. Choose a spot 180–420 m from the apron. South Rim looks past the service tower. East Shelf can be easier to wire, though the tower hides part of Harrier until liftoff. Check that the terrain and any new installations leave a clear view of the tanker. The window turns toward L01 as you place the building. Supply power and walk into the airlock. Stand at the eyepiece and hold the primary trigger to sight the tanker.
 
+
+### Clear the range
+
+1. Move Kestrel at least 155 m from the centre of the stand. Keep Tern clear too. You can park outside the gallery and go in on foot.
+2. Have three specialists on watch and a harvest logged. Hold a supplied watch for 180 seconds. Leave power on at Hearth, the quarters, the workshop and G01.
+3. Open the gallery console. Select **Start tank conditioning**. L01 draws **19.6 kW** for the checkout, up from 3.6 kW. The pressure gallery draws another 2.4 kW. Allow for the rest of your settlement and transmission losses. A 40 kW reactor across a long line can deliver less than the total request.
+4. Keep the pumps running for 30 uninterrupted seconds and through ignition. They continue drawing power if you leave them on. Watch the reserve and the forecast. Stop conditioning to release 16 kW if you're not ready. A loss of supply restarts the test and preserves both deliveries.
+5. Check the six lines on the flight panel. Choose **Launch Harrier**, review the window and confirm within seven seconds. Hold Interact during loading or countdown to stand down. You can restart the test without making the parts again.
+
+Once the engine fires, the pump load comes off the grid. Hold Interact to skip the rest of the flight. Pause works throughout. Saving during flight records the ready state before launch. With autosave on, the game also writes a separate checkpoint on return. Open the field desk for [engineering commissions](#further-work-after-departure) or keep building.
 
 ## Display and controls
 

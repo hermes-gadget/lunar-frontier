@@ -82,6 +82,9 @@ var visor := HUD.new()
 var instruments:=Instruments.new()
 var inputs: Controls
 var audio: Mix
+const Departure:=preload("res://scripts/session/departure.gd")
+var flight:Departure
+var particles:=3
 var quality := 2
 var frames: int:
 	get: return yard.frames
@@ -207,6 +210,10 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 
 
 func report(title: String, note: String) -> void:
+	if flight:
+		if title in ["Save failed","Colony saved","Unable to load","Load quick save?"]:
+			flight.monitor.notice(title,note)
+		return
 	visor.notify(title,note)
 
 
@@ -395,8 +402,21 @@ func _impact(speed: float) -> void:
 		report("Hard landing","Check suit integrity at a pressure station.")
 
 
+func depart() -> void:
+	if not ready_to_play or flight or not orders.qualified():return
+	var backup:=snapshot().duplicate(true)
+	var attempt:=Departure.new()
+	add_child(attempt)
+	if not attempt.start(self,backup):
+		attempt.queue_free()
+		report("Flight control unavailable","Check the apron and the gallery supply.")
+		return
+	flight=attempt
+	milestone.emit("range_clear")
+
+
 func input(event: InputEvent) -> void:
-	if not ready_to_play: return
+	if not ready_to_play or flight: return
 	if panel:
 		panel.feed(event)
 		return
@@ -429,6 +449,15 @@ func _physics_process(dt: float) -> void:
 	if not ready_to_play: return
 	elapsed += dt
 	_last_recovery = maxf(0.,_last_recovery-dt)
+	if flight:
+		services.tick(dt)
+		_advance_colony(dt)
+		flight.tick(dt)
+		valley.terrain.follow(camera.position,actor.position)
+		valley.geology.refresh(flight.rocks_at() if flight else actor.position)
+		if valley.lighting.contacts.enabled:
+			valley.lighting.contacts.update_camera(camera,valley.lighting.direction,0.)
+		return
 	if free_look and _operate:
 		interact()
 	if free_look and _scan:
@@ -449,18 +478,8 @@ func _physics_process(dt: float) -> void:
 	arrival.advance(dt,actor.position)
 	var passed:=shift.scale(dt)
 	if arrival.deployed():
-		yard.fleet.rover=pilot.rover.position
-		yard.parked=pilot.rover.position if pilot.unlocked and pilot.rover.speed_mps<=.5 else Vector3.INF
-		yard.fleet.boots=Vector3.INF if pilot.driving else actor.position
-		yard.tick(passed)
-		crew.advance(passed,actor.eye_transform().origin if fabricator.aerial else camera.position,actor.position)
-		_crew_stores(passed)
-		orders.monitor(passed,actor.position,pilot.driving,provisions.supplied and provisions.operational)
-		if orders.postflight and not yard.sandbox:
-			for note:Dictionary in yard.commissions.advance(yard,provisions,passed):_crew_alert(note.title,note.detail)
-		camp.update(passed,camera.position,actor.position)
+		_advance_colony(passed)
 		channel.monitor(self)
-		valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 	channel.tick(dt,free_look and not fabricator.operating())
 	_life_support(passed)
 	_view(dt)
@@ -487,6 +506,20 @@ func _physics_process(dt: float) -> void:
 		var intensity:=0. if camp.cabin or _onboard and arrival.hatch<2. else .53
 		valley.lighting.contacts.update_camera(camera,valley.lighting.direction,intensity)
 	_feedback(dt)
+
+
+func _advance_colony(passed:float) -> void:
+	yard.fleet.rover=pilot.rover.position
+	yard.parked=pilot.rover.position if pilot.unlocked and pilot.rover.speed_mps<=.5 else Vector3.INF
+	yard.fleet.boots=Vector3.INF if pilot.driving else actor.position
+	yard.tick(passed)
+	crew.advance(passed,actor.eye_transform().origin if fabricator.aerial else camera.position,actor.position)
+	_crew_stores(passed)
+	orders.monitor(passed,actor.position,pilot.driving,provisions.supplied and provisions.operational)
+	if orders.postflight and not yard.sandbox:
+		for note:Dictionary in yard.commissions.advance(yard,provisions,passed):_crew_alert(note.title,note.detail)
+	camp.update(passed,camera.position,actor.position)
+	valley.lighting.set_phase(Power.cycle(yard.time+yard._accum))
 
 
 func _view(dt: float) -> void:
@@ -564,6 +597,7 @@ func _industry_feedback() -> float:
 func recover(reason: String) -> void:
 	if _last_recovery>0.: return
 	_last_recovery = 2.
+	if flight:flight.close("Manual recovery requested.")
 	if panel: close_panel()
 	fabricator.cancel(true)
 	chart.break_trace()
@@ -679,6 +713,7 @@ func sector() -> String:
 
 
 func snapshot() -> Dictionary:
+	if flight:return flight.before.duplicate(true)
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
 		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),

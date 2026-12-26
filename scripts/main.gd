@@ -217,11 +217,16 @@ func _save(slot: String, quiet := false) -> bool:
 		return false
 	_since_save=0.
 	_milestone=false
-	if not quiet: world.report("Colony saved",Archive.NAMES[slot]+"    /    "+world.sector())
+	if not quiet:
+		var note:String=Archive.NAMES[slot]+"    /    "+("Before ignition" if world.flight else world.sector())
+		world.report("Colony saved",note)
 	return true
 
 
-func _milestone_event(_id: String) -> void:
+func _milestone_event(id: String) -> void:
+	if id in ["range_clear","departure"] and options.data.autosave>0:
+		_save(archive.autoslot(),true)
+		return
 	_milestone=true
 
 
@@ -233,6 +238,7 @@ func _process(dt: float) -> void:
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.]
 	if not world or loading or get_tree().paused: return
 	_confirm_quick=maxf(0.,_confirm_quick-dt)
+	if world.flight:return
 	_since_save += dt
 	var interval: float = [0.,120.,300.,600.,900.][options.data.autosave]
 	if interval>0. and (_since_save>=interval or (_milestone and _since_save>=8.)):
@@ -246,7 +252,7 @@ func _pause() -> void:
 	get_tree().paused=true
 	controls.clear()
 	_pointer(true)
-	menu.readout=world.sector()+"   /   "+Archive.duration(world.elapsed)
+	menu.readout="Flight    /    Saves return to G01 before ignition" if world.flight else world.sector()+"   /   "+Archive.duration(world.elapsed)
 	menu.show_home(true)
 	for layer: AudioStreamPlayer in audio.beds.values(): layer.stream_paused=true
 
@@ -309,6 +315,7 @@ func shutdown(status := 0) -> void:
 	if world:
 		world.process_mode=Node.PROCESS_MODE_DISABLED
 		world.channel.clear_channel()
+		if world.flight:world.flight.mix.finish()
 	if _load_thread and _load_thread.is_started():
 		_load_thread.wait_to_finish()
 		_load_thread=null

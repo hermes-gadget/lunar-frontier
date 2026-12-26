@@ -132,7 +132,7 @@ func _order() -> void:
 		var ready:=0
 		for k:String in orders.stage().goods:
 			ready+=mini(_local_order.get(k,0),orders.pending(k))
-		if dest and game.actor.position.distance_to(yard.units[dest].position)<=12. and ready>0:
+		if dest and ready>0:
 			entry("deliver","Deliver cargo","%d here"%ready,COPPER,
 				"Submit requested material from the field pack or the nearby vehicle and stores.")
 		entry("need","Plan outstanding cargo","Materials",OKAY,"Follow the complete production chain for all undelivered items.")
@@ -348,7 +348,7 @@ func describe(r:Rect2) -> void:
 			header(p,w,orders.title(),label)
 			var caption:String=_guidance.get("note","Inspect the landing kit to begin.")
 			var preface:String=_guidance.get("title","Set up your base")
-			if yard.phase>1 and not (yard.sandbox or orders.postflight):
+			if yard.phase>1 and yard.phase<5 and not (yard.sandbox or orders.postflight):
 				preface="Deliver at "+Catalog.noun(orders.stage().target)
 				caption=orders.stage().goal
 			clipped(p+Vector2(0,147),preface,24,w,COPPER,strong)
