@@ -11,9 +11,9 @@ The first-person expedition spans a fictional six-kilometre polar district. EVA,
 | Order | Work | Unlock |
 |---|---|---|
 | First Light | Unfold Shearwater 07 at Landing Bench. Harness Sun Saddle, connect Kiln Quarry and press 12 structural cassettes. The first three form a rover ramp. | Kestrel and thermal survey kit |
-| Beneath the Ice | Return with ice from Cold Cut. Purify water and finish the pressure wing. | Inez, road exchange, fuel cells and transmission |
+| Beneath the Ice | Drive to Cold Cut or either of two other ice deposits. Bring back ice. Purify water and finish the pressure wing. | Inez, road exchange, fuel cells and transmission |
 | The Long Road | Establish life support, ship cargo on a route you drove and use basalt from Switchback Pass for insulation. | Sam, advanced optics and the surface power lander |
-| Long Shadow | Use Glass Flats and Far Spur for processing. Make cryogenic hardware and prove power resilience. | Noor, launch works |
+| Long Shadow | Extract silica and ilmenite from any of their six deposits. Make cryogenic hardware and prove power resilience. | Noor, launch works |
 | Beyond the Moon | Sustain the crew and fuel a tanker at Departure Terrace. | Mars departure and continued play |
 
 The target is three to five hours for a first campaign. Progress through deliveries and working systems. Keep several useful jobs available during construction. Credit earlier work and expose the next demand before the present one completes. Give each intermediate product a recurring use.

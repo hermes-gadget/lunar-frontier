@@ -43,12 +43,18 @@ func setup(world: Node3D, input: InputDeck) -> void:
 	add_child(aft)
 
 
-func notify(title: String, note := "", duration := 4.8) -> void:
+func dismiss_notice(topic:StringName) -> void:
+	for index in range(messages.size()-1,-1,-1):
+		if messages[index].get("topic",&"")==topic:messages.remove_at(index)
+
+
+func notify(title: String, note := "", duration := 4.8,topic:=&"") -> void:
+	if topic!=&"":dismiss_notice(topic)
 	if not messages.is_empty() and messages[-1].title==title:
 		messages[-1].t = duration
 		messages[-1].note = note
 		return
-	messages.append({"title":title,"note":note,"t":duration})
+	messages.append({"title":title,"note":note,"t":duration,"topic":topic})
 	if messages.size()>2: messages.pop_front()
 
 
@@ -163,6 +169,7 @@ func _draw_contract() -> void:
 			second="Within deposit" if d<=sensor.Catalog.SEAM_RADIUS else "%03d°    /    %s"%[sensor.bearing(),distance_text(d)]
 			if d<=sensor.Catalog.SEAM_RADIUS:second+="    /    %.0f m to edge"%(sensor.Catalog.SEAM_RADIUS-d)
 		footer=controls.hint("survey")+"  Pulse      Hold "+controls.hint("survey")+"  Materials"
+		if sensor.echo>0. and sensor.compare:footer+="      "+controls.hint("map")+"  Compare"
 	elif show_task:
 		var total:=0
 		var delivered:=0

@@ -75,7 +75,9 @@ func near() -> Array[int]:
 			var u:Dictionary=source[id]
 			if u.position.distance_to(feet)>Yard.PACK_RADIUS or u.has("owner"):continue
 			if u.get("kind","") in ["overpass","junction"]:continue
-			if u.stock.is_empty() and u.get("kind","") not in ["depot","dispatch"]:continue
+			if u.stock.is_empty() and u.get("kind","") not in ["depot","dispatch"]:
+				# An empty standalone tool may still accept its first batch.
+				if not yard.units.has(id) or not yard.pack.keys().any(func(k):return Line.accepts(u,k)):continue
 			options.append(id)
 	return options
 
@@ -184,6 +186,31 @@ func quantity(by:int) -> void:
 	effect()
 
 
+func fits() -> int:
+	if product=="" or not partner:return 0
+	var n:int=stock(side).get(product,0)
+	if side==1:
+		if product=="frame":return n
+		return mini(n,yard.payload_room(product,false))
+	if partner==ROVER:return mini(n,yard.payload_room(product,true))
+	if not yard.units.has(partner):return 0
+	return mini(n,Line.room(yard.units[partner],product))
+
+
+func destination_note(n:int) -> String:
+	if not partner:return ""
+	if n==0:
+		if side==1:return "Field pack too heavy. Store cargo first."
+		if partner==ROVER:return "Kestrel at payload limit."
+		if not yard.units.has(partner):return "Returned stock is for collection only."
+		if not Line.accepts(yard.units[partner],product):return "No inlet for this material."
+		return "No free slots at this receiver."
+	if n<amount:return "Room for %d. %d will stay here."%[n,amount-n]
+	if product=="frame" and side==1:return "Transfers to the frame rack."
+	var mass:float=Catalog.CARGO[product].kg*amount
+	return "Selected load     %.1f kg"%mass
+
+
 func transfer(all:=false) -> void:
 	if product=="":return
 	if not partner or partner not in near():
@@ -277,6 +304,8 @@ func intercept(ev:InputEvent) -> bool:
 				if id=="":return true
 				accept(id)
 				if id.begins_with("slot/"):
+					# A live process may have consumed the clicked stack.
+					if id!="slot/%d/%s"%[side,product]:return true
 					if ev.shift_pressed or ev.double_click:transfer(true)
 					else:
 						_drag=product
@@ -414,8 +443,11 @@ func _draw() -> void:
 		copy(p+Vector2(647,31),str(amount),27,PAPER,SMALL,.5)
 		_chip(Rect2(p+Vector2(700,0),Vector2(57,62)),"+","more",false,amount<n)
 		_chip(Rect2(p+Vector2(769,0),Vector2(127,62)),("Y" if inputs.pad else "F")+("   One" if amount==n else "   All"),"all",false,n>1)
-		var action:=("A" if inputs.pad else "Enter")+("    Store →" if side==0 else "    ← Take")
-		_chip(Rect2(p+Vector2(922,0),Vector2(353,62)),action,"move",true,partner!=0)
+		var limit:=fits()
+		var count:=" "+str(mini(amount,limit)) if limit>0 else ""
+		var action:=("A" if inputs.pad else "Enter")+("    Store"+count+" →" if side==0 else "    ← Take"+count)
+		_chip(Rect2(p+Vector2(922,0),Vector2(353,62)),action,"move",true,limit>0)
+		clipped(p+Vector2(535,87),destination_note(limit),20,507.,WARN if limit<amount else SUB)
 		_chip(Rect2(p+Vector2(1052,88),Vector2(223,52)),"X   Recipes","recipe")
 	var help:="D-pad selects    /    Click LS or RS to set quantity    /    Y selects all or one" if inputs.pad else "Select an item to move it. Drag across to transfer. Shift-click moves the stack."
 	clipped(p+Vector2(6,128),message if message else help,22,1020.,WARN if message else TEXT)

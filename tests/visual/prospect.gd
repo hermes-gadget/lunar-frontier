@@ -53,7 +53,26 @@ func seek() -> void:
 	check(scan.resource_id=="ice" and chart.waypoint=="" and scan.hits.size()==3,"Three pings without commandeering the map")
 	check(not chart.surveyed.has("Cold Cut") and scan.range_m()>880.,"Survey requires a physical visit")
 	check(scan.bearing()>=315 and scan.bearing()<328,"Northwest bearing")
+	check(game.visor.messages.filter(func(m):return m.get("topic")==&"mineral").size()==1,"Retire the stale quarry signal")
 	capture("ice_signal")
+	tap(KEY_M)
+	await tick(8)
+	check(game.panel==game.atlas and game.atlas.tab==game.atlas.DEPOSITS,"Compare live returns from the visor")
+	var sheet=game.atlas
+	check(sheet._list.size()>=3 and sheet._list[0].channel=="ice","Current material comes first")
+	if failed:return
+	for j in 3:
+		check(sheet._list[j].position==scan.hits[j].point,"Compare all the original bearings")
+	pad(JOY_BUTTON_DPAD_DOWN)
+	await tick(5)
+	var choice:Vector3=sheet._list[1].position
+	capture("compare")
+	pad(JOY_BUTTON_A)
+	await tick(6)
+	check(game.free_look and chart.point==choice and scan.position_of_seam()==choice and scan.tracking(),"Track a further outcrop from the map")
+	check(not chart.surveyed.has(chart.waypoint),"Tracking a strike is not a physical visit")
+	check(game.visor.messages.all(func(m):return m.get("topic")!=&"mineral"),"Only the chosen waypoint remains")
+	capture("further")
 	shoulder(true)
 	await tick(25)
 	pad(JOY_BUTTON_DPAD_DOWN)
@@ -85,6 +104,14 @@ func seek() -> void:
 		for point in scan.perimeter():
 			check(absf((point-centre).slide(Vector3.UP).length()-26.)<.003,"Contour agrees with mining footprint")
 	if failed:return
+	pad(JOY_BUTTON_DPAD_UP)
+	await tick(6)
+	check(sheet._list.size()==15 and sheet._list[0].channel=="ilmenite","Only one group for each of five materials")
+	tap(KEY_END)
+	await tick(4)
+	capture("signals")
+	tap(KEY_ESCAPE)
+	await tick(4)
 	key(KEY_G,true)
 	await tick(22)
 	tap(KEY_X)
@@ -99,6 +126,28 @@ func seek() -> void:
 	scan=game.scanner
 	chart=game.chart
 	check(scan.resource_id=="ilmenite" and chart.waypoint=="Far Spur","Save and restore the channel and destination")
+	check(scan.channels.size()==5 and scan.tracking(),"Record the five mineral surveys")
+	tap(KEY_M)
+	await tick(6)
+	if game.atlas.tab!=game.atlas.DEPOSITS:tap(KEY_Q)
+	await tick(5)
+	check(game.atlas.tab==game.atlas.DEPOSITS and game.atlas._list.size()==15,"Reopen all deposits after quick load")
+	if failed:return
+	pad(JOY_BUTTON_DPAD_DOWN)
+	pad(JOY_BUTTON_DPAD_DOWN)
+	await tick(4)
+	var last:Vector3=game.atlas._list[2].position
+	pad(JOY_BUTTON_A)
+	await tick(4)
+	check(scan.position_of_seam()==last and game.chart.point==last,"Select the third ilmenite strike")
+	tap(KEY_F5)
+	await tick(75)
+	tap(KEY_F9)
+	tap(KEY_F9)
+	await wait_game()
+	scan=game.scanner
+	chart=game.chart
+	check(scan.tracking() and scan.position_of_seam()==last and chart.point==last,"Retain a non-nearest deposit after quick load")
 	tap(KEY_G)
 	await tick(3)
 	chart.set_marker("Landing Bench",game.field.site("Landing Bench"))
@@ -119,6 +168,12 @@ func seek() -> void:
 	await face(scan.position_of_seam()+Vector3.UP*1.6)
 	await tick(9)
 	capture("quarry")
+	key(KEY_G,true)
+	await tick(22)
+	tap(KEY_X)
+	key(KEY_G,false)
+	await tick(55)
+	check(chart.waypoint=="Kiln Quarry","Track a named deposit")
 	await head_to(5.,-18.)
 	await head_to(-3.,-26.)
 	await head_to(-32.,-41.)
@@ -132,6 +187,7 @@ func seek() -> void:
 	if failed:return
 	tap(KEY_G)
 	await tick(52)
+	check(chart.waypoint=="Kiln Quarry","Keep the mineral pin through the 46 m survey boundary")
 	check(chart.surveyed.has("Kiln Quarry") and scan.range_m()<26. and scan.tracking(),"On-site rescan")
 	capture("on_seam")
 

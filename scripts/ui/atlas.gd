@@ -8,7 +8,8 @@ const Line:=preload("res://scripts/sim/production.gd")
 const Grid:=preload("res://scripts/sim/grid.gd")
 const FlightRange:=preload("res://scripts/sim/flight_range.gd")
 const MAP_SHADER:=preload("res://shaders/region_chart.gdshader")
-const TABS:=["Topography","Slopes","Sunlight","Power","Freight"]
+const TABS:=["Topography","Slopes","Sunlight","Power","Freight","Deposits"]
+const DEPOSITS:=5
 const MIN_SPAN:=60.
 const MAX_SPAN:=6610.
 const LABEL_DELTA:={
@@ -105,9 +106,16 @@ func open() -> void:
 	_cursor_free=false
 	_history=chart.history.paths()
 	_span_generation=""
+	var comparing:bool=game.scanner.echo>0. and game.scanner.compare
+	game.scanner.compare=false
+	if comparing:
+		tab=DEPOSITS
+		focus=Vector2.ZERO
+		height=4920.
+		selected=0
 	_rebuild()
 	var pick:=clampi(selected,0,maxi(0,_list.size()-1))
-	if chart.waypoint:
+	if chart.waypoint and not comparing:
 		for i in _list.size():
 			if _marked(_list[i]): pick=i
 	clear_page(pick)
@@ -140,8 +148,30 @@ func road_overview(serial:int,origin:int) -> void:
 	_span_generation=""
 
 
+func _signals() -> void:
+	var scanner=game.scanner
+	var origin:Vector3=scanner.origin()
+	for channel:String in scanner.channels:
+		var group:=[]
+		var i:int=scanner.KEYS.find(channel)
+		var name_text:String=scanner.LABELS[i]
+		var tier:int=Catalog.Book.RULES[channel][1]
+		for point:Vector3 in Catalog.deposits(game.field,channel):
+			var title:=Catalog.outcrop_name(game.field,channel,point)
+			var metres:float=origin.distance_to(point)
+			var info:="%s   /   %+.0f m from here"%[name_text,point.y-origin.y]
+			var detail:="Mine within %.0f m. "%Catalog.SEAM_RADIUS
+			if not game.creative and game.yard.phase<tier:detail="Extraction opens at tier %d. "%tier
+			detail+=scanner.USES[i]+". Each load weighs %.0f kg."%Catalog.CARGO[channel].kg
+			group.append({"label":title,"name":title,"position":point,"id":0,"tone":scanner.TONES[i],
+				"channel":channel,"distance":metres,"detail":info,"guide":detail})
+		group.sort_custom(func(a,b):return a.distance<b.distance)
+		_list.append_array(group)
+
+
 func _rebuild() -> void:
 	_list.clear()
+	if tab==DEPOSITS:_signals()
 	if tab==4:
 		for t:Dictionary in game.yard.fleet.lines.values():
 			var name_tag:="Tern %02d"%t.id
@@ -181,7 +211,7 @@ func _rebuild() -> void:
 			_list.append({"label":label,"name":label,"id":0,"recovered":recovered,"position":point,
 				"detail":details.process if recovered else "Survey recorder","guide":relics.guide(key),
 				"tone":OKAY if recovered else COPPER})
-	if tab>=3:
+	if tab==3 or tab==4:
 		for u:Dictionary in game.yard.units.values():
 			var info:Dictionary=Catalog.CARDS[u.kind]
 			if tab==4 and not _freight_site(u.kind):continue
@@ -219,7 +249,10 @@ func change_tab(by:int) -> void:
 	_cursor_free=false
 	_first=0
 	_reveal_focus()
-	if tab>=3 and height>800.:
+	if tab==DEPOSITS:
+		focus=Vector2.ZERO
+		height=4920.
+	elif tab>=3 and height>800.:
 		height=255.
 		focus=flat(game.actor.position)
 		if not _list.is_empty():focus=flat(_list[0].position)
@@ -308,6 +341,7 @@ func accept(id:String="", where:=Vector2.ZERO) -> void:
 					effect()
 					return
 				chart.set_marker(target.label,target.position,target.id)
+				if target.has("channel"):game.scanner.follow(target.channel,target.label)
 				game.close_panel()
 				effect("submit")
 
@@ -387,7 +421,7 @@ func _process(dt:float) -> void:
 		focus=_limit(focus+shift.limit_length()*height*.64*dt)
 		_cursor_free=true
 	if absf(_zoom.x-_zoom.y)>.08: zoom_at(grid.get_center(),exp((_zoom.x-_zoom.y)*1.7*dt))
-	if tab>=3:_rebuild()
+	if tab==3 or tab==4:_rebuild()
 	if tab==4 and not _cursor_free and selected<_list.size() and _list[selected].get("vehicle",false):
 		focus=flat(_list[selected].position)
 	update_nav(dt)
@@ -417,7 +451,7 @@ func _draw() -> void:
 	terrain.set_shader_parameter("interval",20. if height>2250. else (5. if height>600. else 1.))
 	terrain.set_shader_parameter("metres_per_pixel",1./(area_scale*units))
 	terrain.set_shader_parameter("sunlight",Grid.sun(game.yard.time))
-	terrain.set_shader_parameter("overlay",tab)
+	terrain.set_shader_parameter("overlay",0 if tab==DEPOSITS else tab)
 	draw_rect(grid,Color(BORDER,.84),false,1.4)
 	_map()
 	_list_view()
@@ -439,7 +473,9 @@ func _draw() -> void:
 func _list_view() -> void:
 	var card_h:=(cards.size.y-234.)/9.
 	var arrow_width:=49. if _list.size()>9 else 0.
-	if _list.is_empty():
+	if _list.is_empty() and tab==DEPOSITS:
+		paragraph(cards.position+Vector2.DOWN*22.,"No returns logged. Close the map, hold "+inputs.hint("survey")+" and choose a material. Each pulse adds three deposits here.",24,cards.size.x,SUB)
+	elif _list.is_empty():
 		paragraph(cards.position+Vector2.DOWN*22.,"No installations to show on this layer. Power and freight lines appear here as the colony grows.",24,cards.size.x,SUB)
 	for i in range(_first,mini(_first+9,_list.size())):
 		var item:Dictionary=_list[i]
@@ -470,7 +506,7 @@ func _list_view() -> void:
 		at=flat(row.position)
 		guide=row.guide
 		title=row.detail.to_upper()
-		if not chart.open_label(row.label): title+="   /   PHASE %d"%Map.SITES[row.label][3]
+		if tab!=DEPOSITS and not chart.open_label(row.label): title+="   /   PHASE %d"%Map.SITES[row.label][3]
 	var near_archive:=not _cursor_free and selected<_list.size() and _list[selected].has("recovered") and at.distance_to(flat(game.actor.position))<=235.
 	if not near_archive and not chart.waypoint.is_empty() and at.distance_to(flat(chart.point))<2.:
 		var trip:=chart.drive_note()
@@ -632,7 +668,7 @@ func _map() -> void:
 			var spot:=_point(flat(points[mid]))
 			if grid.grow(-15.).has_point(spot):
 				chevron(spot,flat(points[mid]-points[mid-1]).normalized(),9.,COPPER,3.)
-	if tab>=3 or height<800.:
+	if tab in [3,4] or height<800.:
 		for u:Dictionary in stations.values():
 			var p:=_point(flat(u.position))
 			if not grid.grow(-14.).has_point(p):continue
@@ -659,8 +695,8 @@ func _map() -> void:
 	if not _cursor_free and selected<_list.size(): _tag(selected,true)
 	for i in _list.size():
 		if not _cursor_free and i==selected:continue
-		if tab>=3 and height>290.: continue
-		if height>1900. and _list[i].label in ["Sun Saddle","Kiln Quarry",Map.ROVER]:continue
+		if tab in [3,4] and height>290.: continue
+		if tab!=DEPOSITS and height>1900. and _list[i].label in ["Sun Saddle","Kiln Quarry",Map.ROVER]:continue
 		_tag(i,false)
 	var vehicle:=_point(flat(game.pilot.rover.position))
 	if not game.pilot.driving and grid.grow(-8.).has_point(vehicle):
@@ -687,7 +723,8 @@ func _tag(index:int, active:bool) -> void:
 	var p:=_point(flat(card.position))
 	if not grid.grow(-12.).has_point(p):return
 	var tone:Color=COPPER if active or _marked(card) else card.tone
-	if tab<=2 and Map.SITES.has(card.label) and Map.SITES[card.label][2]!="" and area_scale>.85:
+	var ore:bool=tab==DEPOSITS or (tab<=2 and Map.SITES.has(card.label) and Map.SITES[card.label][2]!="")
+	if ore and area_scale>.85:
 		var span_m:float=Catalog.SEAM_RADIUS*area_scale
 		if grid.grow(-span_m-1.).has_point(p):
 			draw_circle(p,span_m,Color(tone,.09),true,-1.,true)
@@ -739,7 +776,7 @@ func _scale_and_key() -> void:
 		var p:=corner+Vector2.RIGHT*n*.5*j
 		line(p,p+Vector2.UP*8.,PAPER,2.)
 	copy(corner+Vector2.UP*25.,distance_text(distance),19,PAPER,SMALL,0.,true)
-	var hint:String=["NORTH UP    /    RELIEF","RUST    /    STEEP GROUND","GOLD    /    CURRENT SUN EXPOSURE","ORANGE    /    LIVE CABLE","TEAL    /    DRIVE        ORANGE    /    TERN"][tab]
+	var hint:String=["NORTH UP    /    RELIEF","RUST    /    STEEP GROUND","GOLD    /    CURRENT SUN EXPOSURE","ORANGE    /    LIVE CABLE","TEAL    /    DRIVE        ORANGE    /    TERN","LATEST PULSE FIRST    /    DIRECT RANGE"][tab]
 	copy(grid.position+Vector2(23.,28.),hint,18,TEXT,SMALL,0.,true)
 	var c:=Vector2(grid.end.x-79.,grid.end.y-50.)
 	action_button(Rect2(c.x-252.,c.y,116.,40.),"Overview","overview")

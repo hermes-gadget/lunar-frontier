@@ -327,6 +327,10 @@
 
 ### Field controls
 
+* **Fixed.** The additional ice seams could supply the entire second order while leaving the drive to Cold Cut outstanding. A visit in Kestrel now counts at any of the three ice seams. Each visit stays attached to its actual coordinates. Optional guidance follows a chosen deposit through extraction and haulage.
+* **Fixed.** A map change initially sent routine utility scans to the Deposits layer. Deliberate wheel selection now offers comparison. The utility scanner leaves the selected map layer alone.
+* **Fixed.** The previous mineral notification lingered after changing channels. A new pulse now dismisses only the previous mineral message. Choosing a different site clears the obsolete range report.
+* **Fixed.** A survey could clear an explicit mineral marker 20 m before reaching the mining boundary. Resource tracking now survives the approach.
 * **Fixed.** Pointer travel across rows could replace a selection on the way to a different control. The long lists now allow deliberate hover, direct clicks, page controls and scrollbar dragging. Wheel movement stops at the ends. In settings, focus the label or adjust the value directly.
 * **Changed after player feedback.** The visor lets players choose how much help to receive. After unloading it defaults to the current order. Prospecting works on foot and from the rover. Inventory has independent hold and quantity controls.
 * **Test correction.** At 1280 × 720 an input replay sent virtual coordinates as physical pixels. The prospecting and inventory tests now transform pointer positions through the viewport and exercise the clicked item by its identity.

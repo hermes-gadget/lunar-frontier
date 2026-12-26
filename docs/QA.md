@@ -657,6 +657,8 @@ The independent player used a fresh Low campaign at 1280 × 720, reading the scr
 `visual/surplus` passed 25 headless checks of the control, part-load progress, interruption and a full-rate override. One 4.2 kW battery cannot feed a full-rate 8 kW P06 by itself. `sim/grid`, `sim/work_orders` and `visual/power` passed 12,981, 2,351 and 437 checks in their targeted runs.
 
 
+The same 25 controls and production checks also passed on X11 on Low and High. The [power graph](../captures/expedition/electrolysis/high-004_share.jpg) shows how the reaction shares available generation. The [Low control panel](../captures/expedition/electrolysis/low-005_hold.jpg) identifies a stopped reaction while instruments still draw standby power.
+
 ### Contact fittings
 
 `tools/check.sh cables/geometry cables/clearance cables/fan` passed 474 geometry, 27,964 clearance and 252 branch and reel checks. Minimum separation in the fan test was 13.75 mm. The technical art review also checked 40 restored leads in a campaign snapshot and found no overlapping jackets.
@@ -680,3 +682,15 @@ On the integrated candidate, 123 distinct headless regressions from `tools/check
 * Menu selection passed 18 Low graphical checks and 10 headless checks, including scroll clamping, list dragging, triggers and pointer targets. See the [installation list](../captures/expedition/prospecting/menu-002_installations.jpg) and [selected process](../captures/expedition/prospecting/menu-006_pinned.jpg).
 
 Run `tools/check.sh sim/veins visual/menu_focus visual/pack visual/prospect` to repeat the headless checks. For mouse coverage use `LF_TRIAL=tests/visual/pack.gd LF_SIZE=1280x720 tools/replay.sh /tmp/lf-inventory --quality=low` and repeat with the other visual scripts.
+
+
+## Choosing a supply route
+
+The [campaign ledger](CAMPAIGN_QA.md) covers the complete input-driven chain and explains how to audit and resume the run. The independent session above remains separate.
+
+* **Material scanner.** The [High wheel](../captures/expedition/deposit_map/high-020_receiver.jpg) now leads to a [Low map comparison](../captures/expedition/deposit_map/low-023_compare.jpg). X11 passed 558 checks at 1280 × 720 on Low. That pass revealed a lingering report from the previous pulse. Removing it and adding two assertions brought the High 1920 × 1080 and headless passes to 560 checks each. The [five groups](../captures/expedition/deposit_map/high-027_signals.jpg), a non-nearest target, reload, pin priority and [the approach to the mine](../captures/expedition/deposit_map/high-029_rim.jpg) were exercised.
+* **Menu and map.** A utility tap initially opened the wrong layer on the next map visit. The original map replay reproduced five failures. After separating wheel choices from utility pulses the same 82 checks passed, including layer changes, controller zoom and manual pin persistence.
+* **Ice routes.** All 77 receipt and relay checks passed. These include driving to each alternative ice outcrop, denying drive credit on foot, keeping Cold Cut unvisited when elsewhere and retaining the result on restore. All 666 checks across the 15 deposits passed again.
+
+
+* **Inventory limits.** The High replay passed 25 checks, including a packed [vehicle](../captures/expedition/deposit_map/high-002_holds.jpg), [depot](../captures/expedition/deposit_map/high-007_depot.jpg) and empty machine. Only two 142 kg cassettes fit with 422 kg left on Kestrel. The count preview and the actual mass change agreed. Supplying a previously empty P08 from the field pack moved one unit of hydrogen. The headless version passed 23 checks, and the local storage simulation passed 651.

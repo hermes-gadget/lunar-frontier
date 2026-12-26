@@ -21,9 +21,11 @@ Run the [hardware comparison](docs/BENCHMARK.md) from an extracted package. The 
 
 The `art/` tree contains editable originals and generation tools. The engine consumes exports in `assets/`. Keep source masters separate from runtime imports. See each asset family's instructions for reproduction.
 
+Run a [fresh campaign regression](docs/CAMPAIGN_QA.md) with `python3 tools/campaign.py`. Add `--gallery` for an X11 run with Low review frames or use `--through first_watch` for a shorter opening check.
+
 ## Current playable checkpoint
 
-After unloading you set the route. **Hold G or RB** to pick a material on the scanner wheel. Aim and release to pulse. Tap to repeat. Each material gives three mineable returns. **I or D-pad right** opens your inventory outside construction. In **Settings → Play → Field guidance** choose Order only, Step by step or Off.
+After unloading you set the route. **Hold G or RB** to pick a material on the scanner wheel. Aim and release to pulse. Tap to repeat. Each material gives three mineable returns. Press **M or D-pad up** while the pulse is visible to compare and track any of them. **I or D-pad right** opens your inventory outside construction. In **Settings → Play → Field guidance** choose Order only, Step by step or Off.
 
 Choose **New expedition** and **Campaign**. Use E or the controller's X button to cycle the departure hatch. Walk down the ramp, turn right and follow the visor to the crane. Open both field crates. Sandbox starts with the hatch open, crates unloaded and the Kestrel available to drive.
 

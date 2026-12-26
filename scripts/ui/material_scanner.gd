@@ -19,6 +19,8 @@ var delay:=0.
 var span_time:=1.
 var outline:=PackedVector3Array()
 var hits:Array[Dictionary]=[]
+var channels:Array[String]=[]
+var compare:=false
 var age:=0.
 var _site:=""
 var _previous:=""
@@ -36,7 +38,12 @@ func setup(world:Node) -> void:
 	hide()
 
 
-func restore(key:Variant) -> void:
+func restore(key:Variant,recorded:Variant=[]) -> void:
+	channels.clear()
+	compare=false
+	if recorded is Array:
+		for k in recorded:
+			if k is String and k in KEYS and k not in channels:channels.append(k)
 	resource_id=key if key is String and key in KEYS else ""
 	_site=""
 	outline.clear()
@@ -46,10 +53,33 @@ func restore(key:Variant) -> void:
 	_pin_after=false
 	if resource_id!="":
 		_locate()
-		if game.chart.waypoint==_site:
-			age=5.
-			echo=PERSIST
-			for contact in hits:contact.pinged=true
+		if resource_id not in channels:channels.push_front(resource_id)
+		if game.chart.waypoint!="":follow(resource_id,game.chart.waypoint)
+
+
+## A player can choose the second or third strike on the map. Keep the
+## deposit outline tied to that marker even as the nearest deposit changes.
+func follow(key:String,site:String) -> void:
+	if key not in channels:return
+	var match_point:=Vector3.INF
+	for p:Vector3 in Catalog.deposits(game.field,key):
+		if Catalog.outcrop_name(game.field,key,p)==site:
+			match_point=p
+			break
+	if not match_point.is_finite():return
+	resource_id=key
+	_locate()
+	for i in hits.size():
+		if hits[i].point==match_point:
+			hits.push_front(hits.pop_at(i))
+			break
+	_site=site
+	game.visor.dismiss_notice(&"mineral")
+	delay=0.
+	echo=0.
+	age=5.
+	_pin_after=false
+	for contact in hits:contact.pinged=true
 
 
 func open(held:=false) -> void:
@@ -182,6 +212,10 @@ func _locate() -> void:
 
 
 func sound_out(pin:bool,play:=true) -> void:
+	# A tap is also the local utility scanner. Only a deliberate material
+	# choice should offer a new map layer over the player's current work.
+	game.visor.dismiss_notice(&"mineral")
+	compare=play and not pin
 	if resource_id=="":resource_id=KEYS[0]
 	_locate()
 	_previous=game.chart.waypoint
@@ -210,6 +244,8 @@ func tick(dt:float) -> void:
 		inputs.rumble(.14,.25-i*.08,.12)
 		if i!=0:continue
 		echo=PERSIST
+		channels.erase(resource_id)
+		channels.push_front(resource_id)
 		var d:=range_m()
 		if _pin_after and game.chart.waypoint==_previous:
 			game.chart.set_marker(_site,position_of_seam(),0,false)
@@ -218,7 +254,7 @@ func tick(dt:float) -> void:
 		var detail:="Nearest of %d    /    %+.0f m elevation"%[hits.size(),position_of_seam().y-origin().y]
 		if d<=Catalog.SEAM_RADIUS:detail="Inside deposit    /    %.0f m to edge"%(Catalog.SEAM_RADIUS-d)
 		if not game.creative and game.yard.phase<required:detail+="    /    Mining tier %d"%required
-		game.report(label()+"   /   "+_site,detail)
+		game.visor.notify(label()+"   /   "+_site,detail,4.8,&"mineral")
 
 
 func tracking() -> bool:

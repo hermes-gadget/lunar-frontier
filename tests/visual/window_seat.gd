@@ -25,8 +25,10 @@ func clear_truck() -> void:
 	var at:Vector3=rover.position
 	var course:=PackedVector2Array([Vector2(at.x,at.z),Vector2(1366.,834.5),Vector2(1373.,834.),
 		Vector2(1379.,831.),Vector2(1387.,826.),Vector2(1396.,824.),Vector2(1407.,825.),
-		Vector2(1430.,832.),Vector2(1462.,840.),Vector2(1494.,847.),Vector2(1523.,854.),
-		Vector2(1551.,862.),Vector2(1570.,864.),Vector2(1583.,868.)])
+		# Cross the shelf between the two outcrops. The direct line to
+		# the airlock can leave the chassis balanced on the southern lip.
+		Vector2(1430.,832.),Vector2(1462.,840.),Vector2(1494.,847.),Vector2(1516.,850.),
+		Vector2(1529.,852.),Vector2(1541.,853.5),Vector2(1551.,858.5),Vector2(1570.,864.),Vector2(1583.,868.)])
 	if not await drive(course,"retreat",123):return
 	print("Clear of pad ",rover.position,"   ",-rover.basis.z,"   ",game.pilot.charge," kWh  ",game.orders.block_reason())
 	check(RangePlan.exclusion(game.yard,apron_id).is_empty(),"Kestrel clear")

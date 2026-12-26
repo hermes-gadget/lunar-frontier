@@ -26,6 +26,7 @@ The final player clock read 2 h 40 min 24 s. The settlement clock had advanced 8
 * A head-on encounter with Tern blocked a shared section of the return road. The first detour intersected a boulder. The successful return uses the southern shoulder and gives that rock a wider berth.
 * The workshop's third level leaves space for the dry order. A belt shut down too early left that order one load of quarry feed short. The driver now keeps it open through the first shift and restarts it from Hearth for the cold order. Both manifests fit Kestrel separately at 1,018 kg and 864 kg.
 * The driver can arrive with a different number of spare frames after a faster trip. The gallery check measures the actual seven-frame expense and verifies consumption of the entire kit.
+* On a second replay, the updated rover balanced on an outcrop while leaving the launch stand. The driver passed between the two outcrops and reached the gallery. This chain passed 2,563 checks through 48 primary saves, all five receipts and free play, with 32.05 km driven.
 * At the eastern transmission stop the normal walk action ended short of the cab. The driver retraces the route to the steps before attempting to board.
 
 ## Repeat the checks

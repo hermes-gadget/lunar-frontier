@@ -45,6 +45,13 @@ func carry() -> void:
 	view=game.inventory
 	check(game.panel==view and view.partner==view.ROVER,"I opens the parked vehicle")
 	check(view.product=="frame" and view.stock(0).frame==18,"Frames on separate rack")
+	check(view.fits()==2,"Pack shows the exact 422 kg of remaining deck space as two cassettes")
+	tap(KEY_F)
+	await tick(3)
+	check(view.amount==18 and view.fits()==2,"Warn before moving a partial stack")
+	capture("capacity")
+	tap(KEY_F)
+	await tick(3)
 	capture("holds")
 	if failed:return
 	var kg:float=rover.load_kg
@@ -52,6 +59,7 @@ func carry() -> void:
 	tap(KEY_ENTER)
 	await tick(8)
 	check(yard.frames==16 and yard.truck.frame==2 and is_equal_approx(rover.load_kg,kg+284.),"Split two and update physical load")
+	check(view.fits()==0 and not view.destination_note(0).is_empty(),"No more frames fit on the deck")
 	capture("split")
 	if failed:return
 	tap(KEY_X)
@@ -126,6 +134,30 @@ func carry() -> void:
 	await tick(4)
 	check(before==y.pack,"No lost cargo at a distant depot")
 	capture("isolated")
+	tap(KEY_I)
+	await tick(4)
+	var plant:int=y.construct("cell",Vector3(26.,0.,-8.),0.)
+	check(plant>0,"Place an empty standalone fuel cell")
+	if failed:return
+	var cell:Dictionary=y.units[plant]
+	game.actor.warp(cell.position+Vector3(0,1.,-5.))
+	await tick(86)
+	tap(KEY_I)
+	await tick(4)
+	var pack=game.inventory
+	check(cell.stock.is_empty() and pack.partner==plant,"Offer an empty machine that accepts carried feed")
+	if failed:return
+	for i in 5:
+		if pack.product=="hydrogen":break
+		var dir:=KEY_LEFT if pack.lists[0].find(pack.product)>pack.lists[0].find("hydrogen") else KEY_RIGHT
+		tap(dir)
+		await tick(2)
+	check(pack.product=="hydrogen" and pack.fits()>0,"Preview the first load")
+	if failed:return
+	tap(KEY_ENTER)
+	await tick(4)
+	check(cell.stock.get("hydrogen",0)==1 and y.pack.hydrogen==before.hydrogen-1,"Supply the unpowered fuel cell once")
+	capture("feed")
 
 
 func _run() -> void:

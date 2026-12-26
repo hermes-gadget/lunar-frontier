@@ -815,6 +815,13 @@ func _turn(u: Dictionary, dt: float) -> void:
 	Turnout.advance(u,dt)
 
 
+## Number of ordinary cargo units left by the mass limit. Portable frames
+## on the suit use the external rack and bypass this limit at the caller.
+func payload_room(item:String,by_truck:bool) -> int:
+	var free:float=(TRUCK_LIMIT if by_truck else PACK_LIMIT)-Line.mass(truck if by_truck else pack)
+	return maxi(0,floori(free/Catalog.CARGO[item].kg))
+
+
 func tailgate(item: String, p: Vector3, truck_at: Vector3, to_truck: bool, n:=999) -> int:
 	last_error=""
 	if p.distance_to(truck_at)>TAILGATE_RADIUS:return reject("Move to within 8 m of Kestrel.")
@@ -830,8 +837,7 @@ func tailgate(item: String, p: Vector3, truck_at: Vector3, to_truck: bool, n:=99
 		truck.frame-=count_to_move
 		if truck.frame==0:truck.erase("frame")
 	else:
-		var available:float=(TRUCK_LIMIT if to_truck else PACK_LIMIT)-Line.mass(target)
-		count_to_move=mini(count_to_move,floori(available/Catalog.CARGO[item].kg))
+		count_to_move=mini(count_to_move,payload_room(item,to_truck))
 		if count_to_move<=0:return reject("Payload limit. Unload first.")
 		if printed:
 			frames-=count_to_move
@@ -897,8 +903,7 @@ func take(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := fals
 		changed.emit("transfer",id)
 		return amount
 	var cargo_bay := truck if by_truck else pack
-	var free := (TRUCK_LIMIT if by_truck else PACK_LIMIT)-Line.mass(cargo_bay)
-	var can := floori(free/Catalog.CARGO[item].kg)
+	var can:=payload_room(item,by_truck)
 	if can<1: return reject("Payload limit. Unload first.")
 	var moved := Line.move(cargo,cargo_bay,item,mini(n,can))
 	if cargo.is_empty() and caches.has(id): caches.erase(id)

@@ -86,13 +86,25 @@ func tick(dt:=1./60.) -> void:
 	if not waypoint.is_empty():_follow(dt)
 	if feet.distance_squared_to(_last_scan)<9.: return
 	_last_scan=feet
+	var scanner=game.get("scanner")
 	for location:String in SITES:
 		if location in surveyed: continue
 		if feet.distance_to(field.site(location))<=46.:
 			surveyed[location]=game.yard.time
 			game.report("Survey   /   "+location,SITES[location][0]+" entered in the region map.")
 			game.audio.one("scan","Interface",-6.,1.25)
-			if waypoint==location: clear()
+			# An explicitly selected resource stays visible from the survey
+			# boundary (46 m) all the way into the mining radius (26 m).
+			if waypoint==location and not (scanner and scanner._site==location and scanner.tracking()):clear()
+	if scanner:
+		for channel:String in scanner.channels:
+			var points:=Catalog.deposits(field,channel)
+			for i in range(1,points.size()):
+				if feet.distance_to(points[i])<=46.:
+					var label:=Catalog.outcrop_name(field,channel,points[i])
+					if not surveyed.has(label):
+						surveyed[label]=game.yard.time
+						game.report("Survey   /   "+label,"Deposit visited. Open the map to compare sites.")
 
 
 func open_label(label:String) -> bool:

@@ -782,7 +782,7 @@ func snapshot() -> Dictionary:
 	return {
 		"seconds":elapsed,"sandbox":creative,"unlimited":unlimited,"frames":frames,
 		"imprints":tracks.maps.snapshot(),
-		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),"material":scanner.resource_id,
+		"arrival":arrival.record(),"pilot":pilot.record(),"yard":yard.snapshot(),"orders":orders.snapshot(),"map":chart.snapshot(),"material":scanner.resource_id,"channels":scanner.channels.duplicate(),
 		"watch":crew.snapshot(),"channel":channel.snapshot(),"pantry":provisions.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"yaw":actor.yaw,"pitch":actor.pitch,
 			"o2":oxygen,"battery":energy,"condition":suit_condition,"lamp":lamp.visible}
@@ -804,7 +804,7 @@ func restore(data: Dictionary) -> void:
 	lamp.visible = body.lamp
 	pilot.restore(data.pilot)
 	chart.restore(data.get("map",{}))
-	scanner.restore(data.get("material",""))
+	scanner.restore(data.get("material",""),data.get("channels",[]))
 	if data.has("yard"):
 		yard.restore(data.yard)
 		if data.has("orders"):

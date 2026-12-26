@@ -12,13 +12,13 @@ const STAGES := [
 		"goal":"Establish a powered home. Press quarry feed into twelve new build frames and deliver them at Hearth.",
 		"reward":"Thermal survey kit, purifier, furnace, precision cell and crew quarters"},
 	{"name":"Beneath the Ice","target":"hearth","goods":{"ice":2,"water":6,"pad":2,"cable":2,"seal_kit":1,"toolkit":1},
-		"goal":"Drive to Cold Cut. Return with frozen feed, purify water and prepare the crew wing for Inez.",
+		"goal":"Drive to an ice deposit. Return with frozen feed, purify water and prepare the crew wing for Inez.",
 		"reward":"Inez, dispatch, field lab, transmission, rock storage, electrolysis and fuel cells"},
 	{"name":"The Long Road","target":"crew_wing","goods":{"air_loop":1,"grow_bed":1,"oxygen":4,"water":6,"blanket":2,"railstock":1},
 		"goal":"Register a route and run a supply trip by Tern. Staff the lab, cycle air and unpack the nursery.",
 		"reward":"Sam, advanced optics, guidance, surface fission and orbital power"},
 	{"name":"Long Shadow","target":"workshop","goods":{"glass":6,"titanium":4,"valves":2,"lenses":2,"tracking_kit":1,"cryoloop":1},
-		"goal":"Set up industrial supply from Glass Flats and Far Spur. Demonstrate backup generation with the crew online.",
+		"goal":"Establish silica and ilmenite production. Demonstrate backup generation with the crew online.",
 		"reward":"Noor, cryogenic processing, flight assembly and Departure Terrace"},
 	{"name":"Beyond the Moon","target":"launch","goods":{"engine":1,"tank":2,"adapter":1,"guidance":1,"transfer":1,
 			"oxygen_liquid":24,"hydrogen_liquid":24},
@@ -37,6 +37,7 @@ var yard: Yard
 var delivered := {}
 var history := []
 var visited := {}
+var _seams:={}
 var reclaimed := {}
 var registered := 0
 var consignments := 0
@@ -59,6 +60,7 @@ var _suggested := ""
 
 func setup(control: Yard) -> void:
 	yard=control
+	_seams.clear()
 	yard.changed.connect(_modified)
 	yard.produced.connect(_made)
 	if yard.sandbox:
@@ -350,14 +352,14 @@ func requirements() -> Array:
 				["Connect a bank to Hearth",reserve_online()],["Connect a depot",has_power("depot")],
 				["Press twelve new frames",yard.printed.get("frame",0)>=12]]
 		2:
-			checks=[["Drive Kestrel to Cold Cut",visited.has("Cold Cut")],
+			checks=[["Drive Kestrel to an ice deposit",_drove_to_ice()],
 				["Power crew quarters",has_power("crew_wing")],["Run the purifier",yard.printed.get("water",0)>0]]
 		3:
 			checks=[["Survey a supply route",registered>0],["Deliver cargo by Tern",consignments>0],
 				["Staff a working field lab",continuous(true)]]
 		4:
-			checks=[["Extract silica at Glass Flats",yard.printed.get("silica",0)>0],
-				["Mine ilmenite at Far Spur",yard.printed.get("ilmenite",0)>0],
+			checks=[["Extract silica from a deposit",yard.printed.get("silica",0)>0],
+				["Mine ilmenite",yard.printed.get("ilmenite",0)>0],
 				["Use auxiliary power   %d / 60 s"%mini(60,floori(backup)),backup>=60.]]
 		5:
 			var apron:=station()
@@ -473,10 +475,43 @@ func commission() -> bool:
 	return true
 
 
+func _sites(item:String) -> Dictionary:
+	if not _seams.has(item):
+		var sites:={}
+		for point:Vector3 in Catalog.deposits(yard.field,item):
+			sites[Catalog.outcrop_name(yard.field,item,point)]=point
+		_seams[item]=sites
+	return _seams[item]
+
+
+func _drove_to_ice() -> bool:
+	for label:String in _sites("ice"):
+		if label in visited:return true
+	return false
+
+
+## Prefer the player's pin, then the deposit underfoot, then an active
+## extraction site. Keep the original landmark as the default suggestion.
+func _deposit(item:String,feet:Vector3) -> String:
+	var sites:=_sites(item)
+	if sites.has(_target_site):return _target_site
+	for label:String in sites:
+		if feet.distance_to(sites[label])<130.:return label
+	for label:String in sites:
+		if yard.closest("digger",sites[label],48.):return label
+	for label:String in sites:
+		if label in visited:return label
+	return Catalog.SEAMS[item]
+
+
 func monitor(dt: float, position: Vector3, driving: bool, supplied: bool) -> void:
 	if driving:
 		for label in yard.field.SITES:
 			if label not in visited and position.distance_to(yard.field.site(label))<62.:
+				visited[label]=yard.time
+		var ice:=_sites("ice")
+		for label:String in ice:
+			if label not in visited and position.distance_to(ice[label])<62.:
 				visited[label]=yard.time
 	if yard.phase>=4 and backup<60. and continuous():
 		for net: Dictionary in yard.grid.nets.values():
@@ -550,7 +585,8 @@ func _opening(feet: Vector3) -> Dictionary:
 		return _directive("Feed the quarry line","Add another array on clear ground. The miner and press need about 4 kW together.",_location(panel),"solar")
 	var mine:=yard.closest("digger",feet)
 	if not mine:
-		return _directive("Reach Kiln Quarry","Go to the seam and place a surface miner. Leave space at the orange output.",yard.field.site("Kiln Quarry")+Vector3.UP*.55,"digger")
+		var site:=_deposit("ore",feet)
+		return _directive("Reach "+site,"Go to the seam and place a surface miner. Leave space at the orange output.",_sites("ore")[site]+Vector3.UP*.55,"digger")
 	if yard.units[mine].bus!=yard.units[h].bus and not yard.units[mine].powered:
 		return _directive("Supply the mine","Use Power lead on the miner, then select a connected machine at the landing site.",_location(mine),"wire")
 	var press:=yard.closest("press",feet)
@@ -584,7 +620,8 @@ func _opening(feet: Vector3) -> Dictionary:
 
 
 func _ice(feet:Vector3) -> Dictionary:
-	var cut:=yard.field.site("Cold Cut")
+	var label:=_deposit("ice",feet)
+	var cut:Vector3=_sites("ice")[label]
 	var rig:=yard.closest("digger",cut,48.)
 	var press:=yard.closest("press",Vector3.ZERO)
 	var hearth:=yard.closest("hearth",Vector3.ZERO)
@@ -601,18 +638,18 @@ func _ice(feet:Vector3) -> Dictionary:
 		if yard.jobs.has(u.id) and yard.jobs[u.id].goal.has("water"):
 			work=u.id
 			returned+=1
-	if not visited.has("Cold Cut"):
+	if not _drove_to_ice():
 		if not rig and press and yard.frames<4 and feet.distance_to(yard.units[press].position)<216.:
-			return _directive("Pack for Cold Cut","Collect more frames at the press. Four buy a miner and bank. Realign both arrays before a long shift.",_location(press))
-		return _directive("Drive to Cold Cut","Take Kestrel beyond the quarry. Brake before the descent and park on the flat ice seam.",cut+Vector3.UP*1.6)
+			return _directive("Pack for the ice run","Collect more frames at the press. Four buy a miner and bank. Realign both arrays before a long shift.",_location(press))
+		return _directive("Drive to "+label,"Take Kestrel to an ice deposit. Use the scanner to choose another route. Park on the flat seam.",cut+Vector3.UP*1.6)
 	if not rig and not returned and collected<2:
-		return _directive("Drill the ice","Place a surface miner within 12 m of the parked rover. Solar power is scarce on the trench floor.",cut,"digger")
+		return _directive("Drill the ice","Place a surface miner within 12 m of the parked rover. Check local sunlight before relying on solar power.",cut,"digger")
 	if rig and not returned and (nearby or collected==0):
 		var u:Dictionary=yard.units[rig]
 		if collected>=9:
-			return _directive("Climb out of Cold Cut","Take the ice to Landing Bench. The service lead retracts as you leave. Park beside your depot.",yard.field.site("Landing Bench")+Vector3.UP*2.)
+			return _directive("Return with the ice","Take the ice to Landing Bench. The service lead retracts as you leave. Park beside your depot.",yard.field.site("Landing Bench")+Vector3.UP*2.)
 		if not u.powered and u.deploy<=0. and u.stock.get("ice",0)<9-collected:
-			return _directive("Supply the dark mine","Park within 12 m and inspect the miner. Choose Power from Kestrel. Add a bank to keep mining after you leave.",_location(rig))
+			return _directive("Supply the ice mine","Park within 12 m and inspect the miner. Choose Power from Kestrel. Add a bank to keep mining after you leave.",_location(rig))
 		if u.stock.get("ice",0)<9-collected:
 			return _directive("Fill the hold   %d / 9"%[collected+int(u.stock.get("ice",0))],"Use the shift clock to advance production. Nine loads cover this order. A tenth fits on the deck.",_location(rig))
 		return _directive("Load Kestrel","Open Cargo at the miner. Select Use Kestrel and take the frozen feed. Leave the bank connected.",_location(rig))
@@ -813,18 +850,18 @@ func _manufacture(feet:Vector3,hub:int) -> Dictionary:
 	var preferred:=""
 	for item:String in needed:
 		if not Catalog.SEAMS.has(item):continue
-		var label:String=Catalog.SEAMS[item]
+		var label:=_deposit(item,feet)
 		if yard.truck.get(item,0)+yard.pack.get(item,0)>0:
 			preferred=item
 			break
-		if label==_target_site or feet.distance_to(yard.field.site(label))<110.:preferred=item
+		if label==_target_site or feet.distance_to(_sites(item)[label])<110.:preferred=item
 	if preferred:
 		needed.erase(preferred)
 		needed.push_front(preferred)
 	for item:String in needed:
 		if not Catalog.SEAMS.has(item):continue
-		var site_name:String=Catalog.SEAMS[item]
-		var source:=yard.field.site(site_name)
+		var site_name:=_deposit(item,feet)
+		var source:Vector3=_sites(item)[site_name]
 		var held:int=yard.truck.get(item,0)+yard.pack.get(item,0)
 		if held:
 			return _directive("Supply the workshop","Unload "+Catalog.noun(item).to_lower()+" at the depot. Park Kestrel within 12 m to transfer directly.",_location(hub))
@@ -856,7 +893,7 @@ func _road(feet:Vector3) -> Dictionary:
 	if not room:return _directive("Restore the crew quarters","Extend the rear collar of Hearth. Keep the pressurised connection to the lab.",_location(yard.closest("hearth",feet)),"crew_wing")
 	var lab:=yard.collar(room)
 	var hub:=_workshop_at(feet)
-	var field:=yard.field.site("Cold Cut")
+	var field:Vector3=_sites("ice")[_deposit("ice",feet)]
 	var dock:=yard.closest("depot",field,100.)
 	var rig:=yard.closest("digger",field,60.)
 	var source:=_frame_source(feet)
@@ -882,7 +919,7 @@ func _road(feet:Vector3) -> Dictionary:
 				return _directive("Open the ice seam","Place a miner and power it before building the return depot.",field,"digger")
 			if not dock:
 				var u:Dictionary=yard.units[rig]
-				return _directive("A loading stop at Cold Cut","Build a Harbor depot 9 m beyond the mine outlet. Keep 10 m clear along its marked front for the truck.",u.position+Vector3.RIGHT.rotated(Vector3.UP,u.yaw)*9.,"depot")
+				return _directive("A loading stop at the ice mine","Build a Harbor depot 9 m beyond the mine outlet. Keep 10 m clear along its marked front for the truck.",u.position+Vector3.RIGHT.rotated(Vector3.UP,u.yaw)*9.,"depot")
 			if not yard.units[dock].powered:
 				return _directive("Power the loading stop","Connect the depot to a bank or use two T12 pylons to reach a working supply up to 1.4 km away.",_location(dock),"wire")
 			var connected:=false
@@ -987,7 +1024,7 @@ func _shadow(feet:Vector3) -> Dictionary:
 	if hub and yard.jobs.has(hub) and not yard.jobs[hub].completed:
 		for item:String in yard.jobs[hub].raw:
 			if not Catalog.SEAMS.has(item):continue
-			if yard.pack.get(item,0)+yard.truck.get(item,0)>0 or Catalog.SEAMS[item]==_target_site:
+			if yard.pack.get(item,0)+yard.truck.get(item,0)>0 or _sites(item).has(_target_site):
 				return _manufacture(feet,hub)
 	if backup<60.:
 		var supply:=_backup_supply(feet,hub)
@@ -998,8 +1035,8 @@ func _shadow(feet:Vector3) -> Dictionary:
 		return _manufacture(feet,hub)
 	for item in ["silica","ilmenite"]:
 		if yard.printed.get(item,0)>0:continue
-		var site_name:String=Catalog.SEAMS[item]
-		var point:=yard.field.site(site_name)
+		var site_name:=_deposit(item,feet)
+		var point:Vector3=_sites(item)[site_name]
 		var mine:=yard.closest("digger",point,60.)
 		if mine:
 			var u:Dictionary=yard.units[mine]
