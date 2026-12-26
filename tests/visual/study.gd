@@ -2,6 +2,7 @@ extends SceneTree
 ## Capture test camera views of the actual surface, materials and production assets.
 const Kestrel = preload("res://scripts/vehicles/kestrel_art.gd")
 const Lander = preload("res://scripts/structures/lander.gd")
+const Hearth = preload("res://scripts/structures/hearth.gd")
 const Region = preload("res://scripts/world/region.gd")
 const Valley = preload("res://scripts/world/valley.gd")
 const Lighting = preload("res://scripts/world/lighting.gd")
@@ -11,6 +12,7 @@ var light := valley.lighting
 var camera := Camera3D.new()
 var rover := Kestrel.new()
 var lander := Lander.new()
+var hearth: Hearth
 var world := Node3D.new()
 var quality := 1
 var output := "user://"
@@ -47,6 +49,16 @@ func _run() -> void:
 	if args.is_empty():
 		args.assign(["bench","overlook","cut"])
 	for shot: String in args:
+		var hab_shot := shot in ["house","hab_in","hab_out","lock","hab_dark","hab_bench"]
+		if hab_shot and not hearth:
+			hearth = Hearth.new()
+			world.add_child(hearth)
+			hearth.make()
+			hearth.set_crew(3)
+		if hearth:
+			hearth.visible = hab_shot
+			hearth.set_doors(float(shot == "hab_out"),float(shot in ["hab_out","house"]))
+			hearth.set_power(shot != "hab_dark")
 		lander.visible = shot in ["arrival","hero","closed","entry","cabin","reverse","ramp","yard"]
 		rover.visible = shot in ["driver","wheel","boarding","vehicle","yard"]
 		rover.position = Vector3(-10.5,.01,-5.5) if shot == "yard" else Vector3.ZERO
@@ -54,6 +66,11 @@ func _run() -> void:
 		rover.display_speed(0.)
 		lander.set_hatch(0.0 if shot == "closed" else 1.0)
 		match shot:
+			"house": await shoot(shot,Vector3(14.5,6.75,-20),Vector3(0,1.65,-1.6),40)
+			"hab_in","hab_dark": await shoot(shot,Vector3(0,2.51,-3.83),Vector3(0,2.1,4.3),66)
+			"hab_bench": await shoot(shot,Vector3(-.28,2.51,-.32),Vector3(2.31,2.13,1.25),63)
+			"hab_out": await shoot(shot,Vector3(0,2.51,3.83),Vector3(0,2.1,-4.3),63)
+			"lock": await shoot(shot,Vector3(.34,2.52,-7.95),Vector3(-.28,2.,-4.92),67)
 			"vehicle": await shoot(shot,Vector3(5.1,2.05,-7.9),Vector3(0,1.58,-.09),32)
 			"boarding": await shoot(shot,Vector3(-4.4,1.71,-2.9),Vector3(-.3,1.75,-.67),49)
 			"driver": await shoot(shot,rover.eye.global_position,rover.eye.global_position+Vector3(0,-.18,-1),74)

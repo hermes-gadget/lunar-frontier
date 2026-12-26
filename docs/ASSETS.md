@@ -4,10 +4,10 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 
 | Family | Role | State |
 |---|---|---|
-| Shearwater 07 | Cargo lander, crane, pressurised entry | Modelled, engine review in progress |
-| Kestrel S6 | Crewed six-wheel exploration vehicle | Modelled, engine review in progress |
-| Habitat | Sleeping and work module, modular airlock | Modelled, engine review in progress |
-| Polar region | Terrain, rock formations, regolith and sky | Initial terrain studies captured |
+| Shearwater 07 | Cargo lander, crane, pressurised entry | High stills reviewed, motion pending |
+| Kestrel S6 | Crewed six-wheel exploration vehicle | High stills reviewed, motion pending |
+| Habitat | Sleeping and work module, modular airlock | High stills reviewed, motion pending |
+| Polar region | Terrain, rock formations, regolith and sky | High camera views reviewed |
 
 ### Rook Highlands · first terrain pass
 
@@ -32,3 +32,7 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 | Kestrel S6 | 451,650 instanced triangles across 52 parts. Six spring-web wheels, independent suspension and steering pivots, instrument panels, folding hatch and external stowage. | [Production guide](../art/rover/README.md) · [measurement report](../assets/rover/manifest.json) |
 
 Both use automatic engine mesh LODs and separate shadow meshes. The source masters are full geometry. Godot references the individual textures extracted at import. The separate rover texture working directory remains linked to the editable Blender source and is excluded from the game.
+
+### Hearth and Seam
+
+* H01 habitat has 573,477 triangles, six jack pivots and an outfitted, lit work and living space. L01 airlock has 218,308 triangles, an open ramp, independent door and operating dials. Four 1024² ceramic, alloy, foil and fabric normal/roughness pairs accompany each model. Full-detail sources, generated mesh LODs and shadow meshes. [Workshop](../art/habitat/README.md) · [H01](../assets/habitat/habitat.json) · [L01](../assets/habitat/airlock.json).
