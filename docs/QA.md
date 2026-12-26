@@ -281,3 +281,9 @@ The workshop tests passed 2,351 checks including the new mixed stock, open batch
 * The original straight segment past (44, −54) crosses a narrow off-centre crater. Recorded 1.10 m relief between neighbouring samples 2 m apart. At the rollout the keel touched the west rim and all six wheels left the ground. Reproduced without buildings or rock collision. Reducing speed alone proved unreliable.
 * Tested 21,025 advisory map checks including both resolutions over the broken ground and the final approach to depot 22. Re-ran 69 driving checks, both 927 m Cold Cut trials, and the actual 1,092 kg delivery from Glass Flats twice. Tightened the guide's track checks and the brake assist's clearance checks. A too-conservative intermediate brake setting slowed the unloaded return. Both timed trials pass with the final setting. Jolt warning T01 recurred under accelerated simulation.
 * With the final brakes the campaign load reached (0.26, −40.86) and unloaded into the workshop. Odometer 20.331 km, battery 25.98 kWh. The telemetered replay uses ordinary steering and brake inputs. Optional `--drive-log` writes per-wheel forces to the log and takes an approach save. It is isolated from default gameplay and live profiles.
+
+
+### Polar archive fittings
+
+* Verified shipped archive GLBs with `OPENBLAS_NUM_THREADS=1 python3 -B art/relics/verify.py` and Helios with `python3 -B tests/field_generator/export.py`. Ran 583 in-engine checks of the three archive rigs and their terrain contacts plus 1,621 Helios checks for the lead, preview, collision and status lamps.
+* Inspected isolated Godot views in `captures/field_tests/legacy` and `captures/field_tests/helios`. Operator actions and campaign unlocks are a separate test. Both native export filters now include JSON sidecars throughout the immediate asset family folders. Confirm export with a packaged install.

@@ -1,0 +1,1173 @@
+{
+  "asset": "assets/relics/array.glb",
+  "sha256": "8a42e25c4fb53436565d67eb8a9a2198ee043bd49a553ff5aca41a587bcffbcb",
+  "bytes": 10228680,
+  "footprint_xz_m": [
+    9.0,
+    6.0
+  ],
+  "min_xyz_m": [
+    -4.3242,
+    0.0,
+    -2.38186
+  ],
+  "max_xyz_m": [
+    4.3242,
+    5.812,
+    2.291
+  ],
+  "triangles": 86632,
+  "meshes": 21,
+  "surfaces": 228,
+  "materials": 27,
+  "maps": {
+    "marks": [
+      2048,
+      2048
+    ],
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "dust_n": [
+      512,
+      512
+    ],
+    "dust_grain": [
+      512,
+      512
+    ],
+    "dust_orm": [
+      512,
+      512
+    ]
+  },
+  "nodes": [
+    {
+      "name": "Archive",
+      "parent": null,
+      "pivot_m": [
+        0.43,
+        0.973,
+        -2.135
+      ],
+      "position_local_m": [
+        0.43,
+        0.973,
+        -2.135
+      ],
+      "socket": {
+        "kind": "archive",
+        "position_m": [
+          0.43,
+          0.911,
+          -2.361
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "Indicator",
+      "parent": null,
+      "pivot_m": [
+        0.43,
+        1.313,
+        -2.135
+      ],
+      "position_local_m": [
+        0.43,
+        1.313,
+        -2.135
+      ],
+      "control": "Reserve pulse on the aerial and recorder. Continuous white after the scan, dim when emptied.",
+      "socket": {
+        "kind": "recording_beacon",
+        "position_m": [
+          0.0,
+          5.664,
+          0.83
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "ServiceHatch",
+      "parent": null,
+      "pivot_m": [
+        0.43,
+        0.698,
+        -2.196
+      ],
+      "position_local_m": [
+        0.43,
+        0.698,
+        -2.196
+      ],
+      "control": "Drop forward and down to give a clear view from standing height."
+    },
+    {
+      "name": "SampleCassette",
+      "parent": null,
+      "pivot_m": [
+        0.43,
+        0.973,
+        -1.991
+      ],
+      "position_local_m": [
+        0.43,
+        0.973,
+        -1.991
+      ],
+      "control": "Slide 399 mm after lowering the door. Hide only at full recovery.",
+      "socket": {
+        "kind": "sample",
+        "position_m": [
+          0.43,
+          0.973,
+          -2.118
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "SampleTruck",
+      "parent": null,
+      "pivot_m": [
+        0.43,
+        0.0,
+        -1.307
+      ],
+      "position_local_m": [
+        0.43,
+        0.0,
+        -1.307
+      ]
+    },
+    {
+      "name": "RimNorthLeft",
+      "parent": null,
+      "pivot_m": [
+        -0.161,
+        0.0,
+        -0.864
+      ],
+      "position_local_m": [
+        -0.161,
+        0.0,
+        -0.864
+      ]
+    },
+    {
+      "name": "RimSouthLeft",
+      "parent": null,
+      "pivot_m": [
+        -0.161,
+        0.0,
+        -1.75
+      ],
+      "position_local_m": [
+        -0.161,
+        0.0,
+        -1.75
+      ]
+    },
+    {
+      "name": "RimNorthRight",
+      "parent": null,
+      "pivot_m": [
+        1.021,
+        0.0,
+        -0.864
+      ],
+      "position_local_m": [
+        1.021,
+        0.0,
+        -0.864
+      ]
+    },
+    {
+      "name": "RimSouthRight",
+      "parent": null,
+      "pivot_m": [
+        1.021,
+        0.0,
+        -1.75
+      ],
+      "position_local_m": [
+        1.021,
+        0.0,
+        -1.75
+      ]
+    },
+    {
+      "name": "GroundFrame",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "socket": {
+        "kind": "baseline_delay",
+        "position_m": [
+          0.0,
+          5.377,
+          0.83
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "Pad1",
+      "parent": null,
+      "pivot_m": [
+        -0.746,
+        0.0,
+        1.513
+      ],
+      "position_local_m": [
+        -0.746,
+        0.0,
+        1.513
+      ]
+    },
+    {
+      "name": "Pad2",
+      "parent": null,
+      "pivot_m": [
+        -0.746,
+        0.0,
+        0.147
+      ],
+      "position_local_m": [
+        -0.746,
+        0.0,
+        0.147
+      ]
+    },
+    {
+      "name": "Pad3",
+      "parent": null,
+      "pivot_m": [
+        0.746,
+        0.0,
+        1.513
+      ],
+      "position_local_m": [
+        0.746,
+        0.0,
+        1.513
+      ]
+    },
+    {
+      "name": "Pad4",
+      "parent": null,
+      "pivot_m": [
+        0.746,
+        0.0,
+        0.147
+      ],
+      "position_local_m": [
+        0.746,
+        0.0,
+        0.147
+      ]
+    },
+    {
+      "name": "Pad5",
+      "parent": null,
+      "pivot_m": [
+        -3.649,
+        0.0,
+        2.074
+      ],
+      "position_local_m": [
+        -3.649,
+        0.0,
+        2.074
+      ]
+    },
+    {
+      "name": "Pad6",
+      "parent": null,
+      "pivot_m": [
+        -3.649,
+        0.0,
+        -0.414
+      ],
+      "position_local_m": [
+        -3.649,
+        0.0,
+        -0.414
+      ]
+    },
+    {
+      "name": "Pad7",
+      "parent": null,
+      "pivot_m": [
+        3.649,
+        0.0,
+        2.074
+      ],
+      "position_local_m": [
+        3.649,
+        0.0,
+        2.074
+      ]
+    },
+    {
+      "name": "Pad8",
+      "parent": null,
+      "pivot_m": [
+        3.649,
+        0.0,
+        -0.414
+      ],
+      "position_local_m": [
+        3.649,
+        0.0,
+        -0.414
+      ]
+    },
+    {
+      "name": "DishWest",
+      "parent": null,
+      "pivot_m": [
+        -2.916,
+        4.537,
+        0.967
+      ],
+      "position_local_m": [
+        -2.916,
+        4.537,
+        0.967
+      ],
+      "control": "Independent elevation frame. Neutral before scan, follow the local delay solution afterward."
+    },
+    {
+      "name": "DishEast",
+      "parent": null,
+      "pivot_m": [
+        2.916,
+        3.674,
+        0.693
+      ],
+      "position_local_m": [
+        2.916,
+        3.674,
+        0.693
+      ],
+      "control": "Independent elevation frame. Neutral before scan, follow the local delay solution afterward."
+    },
+    {
+      "name": "Bearings",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    }
+  ],
+  "profile": {
+    "asset": "assets/relics/array_far.glb",
+    "sha256": "fca3abf10c00f60957287f9a654e0ad00d4be565b72baa6aa0187b122b1e2810",
+    "bytes": 203020,
+    "triangles": 3692,
+    "surfaces": 1
+  },
+  "name": "Kite",
+  "vehicle": "R12",
+  "source": "art/relics/kite.blend",
+  "generator": "art/relics/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original Lunar Frontier models, pigments, engineering signage and survey marks. Rasterized DejaVu lettering.",
+  "coordinates": "Godot metres. +Y up, -Z forward. Fit at the local ground origin and apply yaw in radians.",
+  "keepout_xz_m": [
+    0.0,
+    0.0,
+    9.0,
+    6.0
+  ],
+  "site": {
+    "xz": [
+      -1286.0,
+      -439.0
+    ],
+    "yaw": -1.875651,
+    "field": "Switchback Pass",
+    "range_m": 115.55,
+    "walk_from": [
+      -1200.49,
+      -412.09
+    ],
+    "walk_length_m": 89.6,
+    "route_edge_m": 45.6,
+    "max_residual_mm": 53.9,
+    "sightline_m": 1.592
+  },
+  "anchors": {
+    "Recorder": [
+      0.43,
+      0.911,
+      -2.361
+    ],
+    "Stand": [
+      0.43,
+      0.0,
+      -3.456
+    ],
+    "Sample": [
+      0.43,
+      0.973,
+      -2.118
+    ],
+    "Indicator": [
+      0.0,
+      5.664,
+      0.83
+    ],
+    "Survey": [
+      0.0,
+      5.377,
+      0.83
+    ]
+  },
+  "contacts": [
+    {
+      "position_m": [
+        -0.161,
+        0.0,
+        -0.864
+      ],
+      "span_m": 0.514,
+      "node": "RimNorthLeft"
+    },
+    {
+      "position_m": [
+        -0.161,
+        0.0,
+        -1.75
+      ],
+      "span_m": 0.514,
+      "node": "RimSouthLeft"
+    },
+    {
+      "position_m": [
+        1.021,
+        0.0,
+        -0.864
+      ],
+      "span_m": 0.514,
+      "node": "RimNorthRight"
+    },
+    {
+      "position_m": [
+        1.021,
+        0.0,
+        -1.75
+      ],
+      "span_m": 0.514,
+      "node": "RimSouthRight"
+    },
+    {
+      "position_m": [
+        -0.746,
+        0.0,
+        1.513
+      ],
+      "span_m": 0.427,
+      "node": "Pad1"
+    },
+    {
+      "position_m": [
+        -0.746,
+        0.0,
+        0.147
+      ],
+      "span_m": 0.427,
+      "node": "Pad2"
+    },
+    {
+      "position_m": [
+        0.746,
+        0.0,
+        1.513
+      ],
+      "span_m": 0.427,
+      "node": "Pad3"
+    },
+    {
+      "position_m": [
+        0.746,
+        0.0,
+        0.147
+      ],
+      "span_m": 0.427,
+      "node": "Pad4"
+    },
+    {
+      "position_m": [
+        -3.649,
+        0.0,
+        2.074
+      ],
+      "span_m": 0.427,
+      "node": "Pad5"
+    },
+    {
+      "position_m": [
+        -3.649,
+        0.0,
+        -0.414
+      ],
+      "span_m": 0.427,
+      "node": "Pad6"
+    },
+    {
+      "position_m": [
+        3.649,
+        0.0,
+        2.074
+      ],
+      "span_m": 0.427,
+      "node": "Pad7"
+    },
+    {
+      "position_m": [
+        3.649,
+        0.0,
+        -0.414
+      ],
+      "span_m": 0.427,
+      "node": "Pad8"
+    }
+  ],
+  "collision": [
+    {
+      "center_m": [
+        0.43,
+        0.973,
+        -1.922
+      ],
+      "size_m": [
+        0.961,
+        0.729,
+        0.493
+      ]
+    },
+    {
+      "center_m": [
+        0.43,
+        0.884,
+        -1.307
+      ],
+      "size_m": [
+        1.229,
+        1.238,
+        1.214
+      ]
+    },
+    {
+      "center_m": [
+        0.43,
+        1.571,
+        -1.579
+      ],
+      "size_m": [
+        1.159,
+        0.288,
+        0.654
+      ]
+    },
+    {
+      "center_m": [
+        -0.161,
+        0.257,
+        -0.864
+      ],
+      "size_m": [
+        0.189,
+        0.446,
+        0.421
+      ]
+    },
+    {
+      "center_m": [
+        -0.161,
+        0.257,
+        -1.75
+      ],
+      "size_m": [
+        0.189,
+        0.446,
+        0.421
+      ]
+    },
+    {
+      "center_m": [
+        1.021,
+        0.257,
+        -0.864
+      ],
+      "size_m": [
+        0.189,
+        0.446,
+        0.421
+      ]
+    },
+    {
+      "center_m": [
+        1.021,
+        0.257,
+        -1.75
+      ],
+      "size_m": [
+        0.189,
+        0.446,
+        0.421
+      ]
+    },
+    {
+      "center_m": [
+        -0.746,
+        0.132,
+        1.513
+      ],
+      "size_m": [
+        0.328,
+        0.262,
+        0.328
+      ]
+    },
+    {
+      "from_m": [
+        -0.746,
+        0.212,
+        1.513
+      ],
+      "to_m": [
+        -0.484,
+        0.579,
+        1.251
+      ],
+      "radius_m": 0.067
+    },
+    {
+      "from_m": [
+        -0.746,
+        0.212,
+        1.513
+      ],
+      "to_m": [
+        -0.396,
+        1.292,
+        1.192
+      ],
+      "radius_m": 0.074
+    },
+    {
+      "center_m": [
+        -0.746,
+        0.132,
+        0.147
+      ],
+      "size_m": [
+        0.328,
+        0.262,
+        0.328
+      ]
+    },
+    {
+      "from_m": [
+        -0.746,
+        0.212,
+        0.147
+      ],
+      "to_m": [
+        -0.484,
+        0.579,
+        0.409
+      ],
+      "radius_m": 0.067
+    },
+    {
+      "from_m": [
+        -0.746,
+        0.212,
+        0.147
+      ],
+      "to_m": [
+        -0.396,
+        1.292,
+        0.468
+      ],
+      "radius_m": 0.074
+    },
+    {
+      "center_m": [
+        0.746,
+        0.132,
+        1.513
+      ],
+      "size_m": [
+        0.328,
+        0.262,
+        0.328
+      ]
+    },
+    {
+      "from_m": [
+        0.746,
+        0.212,
+        1.513
+      ],
+      "to_m": [
+        0.484,
+        0.579,
+        1.251
+      ],
+      "radius_m": 0.067
+    },
+    {
+      "from_m": [
+        0.746,
+        0.212,
+        1.513
+      ],
+      "to_m": [
+        0.396,
+        1.292,
+        1.192
+      ],
+      "radius_m": 0.074
+    },
+    {
+      "center_m": [
+        0.746,
+        0.132,
+        0.147
+      ],
+      "size_m": [
+        0.328,
+        0.262,
+        0.328
+      ]
+    },
+    {
+      "from_m": [
+        0.746,
+        0.212,
+        0.147
+      ],
+      "to_m": [
+        0.484,
+        0.579,
+        0.409
+      ],
+      "radius_m": 0.067
+    },
+    {
+      "from_m": [
+        0.746,
+        0.212,
+        0.147
+      ],
+      "to_m": [
+        0.396,
+        1.292,
+        0.468
+      ],
+      "radius_m": 0.074
+    },
+    {
+      "center_m": [
+        -3.649,
+        0.132,
+        2.074
+      ],
+      "size_m": [
+        0.328,
+        0.262,
+        0.328
+      ]
+    },
+    {
+      "from_m": [
+        -3.649,
+        0.212,
+        2.074
+      ],
+      "to_m": [
+        -3.044,
+        0.947,
+        1.104
+      ],
+      "radius_m": 0.067
+    },
+    {
+      "from_m": [
+        -3.649,
+        0.212,
+        2.074
+      ],
+      "to_m": [
+        -3.044,
+        1.456,
+        1.104
+      ],
+      "radius_m": 0.066
+    },
+    {
+      "center_m": [
+        -3.649,
+        0.132,
+        -0.414
+      ],
+      "size_m": [
+        0.328,
+        0.262,
+        0.328
+      ]
+    },
+    {
+      "from_m": [
+        -3.649,
+        0.212,
+        -0.414
+      ],
+      "to_m": [
+        -3.044,
+        0.947,
+        0.83
+      ],
+      "radius_m": 0.067
+    },
+    {
+      "from_m": [
+        -3.649,
+        0.212,
+        -0.414
+      ],
+      "to_m": [
+        -3.044,
+        1.456,
+        0.83
+      ],
+      "radius_m": 0.066
+    },
+    {
+      "center_m": [
+        3.649,
+        0.132,
+        2.074
+      ],
+      "size_m": [
+        0.328,
+        0.262,
+        0.328
+      ]
+    },
+    {
+      "from_m": [
+        3.649,
+        0.212,
+        2.074
+      ],
+      "to_m": [
+        3.044,
+        0.947,
+        0.83
+      ],
+      "radius_m": 0.067
+    },
+    {
+      "from_m": [
+        3.649,
+        0.212,
+        2.074
+      ],
+      "to_m": [
+        3.044,
+        1.456,
+        0.83
+      ],
+      "radius_m": 0.066
+    },
+    {
+      "center_m": [
+        3.649,
+        0.132,
+        -0.414
+      ],
+      "size_m": [
+        0.328,
+        0.262,
+        0.328
+      ]
+    },
+    {
+      "from_m": [
+        3.649,
+        0.212,
+        -0.414
+      ],
+      "to_m": [
+        3.044,
+        0.947,
+        0.556
+      ],
+      "radius_m": 0.067
+    },
+    {
+      "from_m": [
+        3.649,
+        0.212,
+        -0.414
+      ],
+      "to_m": [
+        3.044,
+        1.456,
+        0.556
+      ],
+      "radius_m": 0.066
+    },
+    {
+      "center_m": [
+        0.0,
+        0.891,
+        0.83
+      ],
+      "size_m": [
+        1.132,
+        0.91,
+        1.075
+      ]
+    },
+    {
+      "from_m": [
+        0.0,
+        1.363,
+        0.83
+      ],
+      "to_m": [
+        0.0,
+        5.722,
+        0.83
+      ],
+      "radius_m": 0.233
+    },
+    {
+      "from_m": [
+        -0.472,
+        1.119,
+        0.83
+      ],
+      "to_m": [
+        -2.916,
+        1.144,
+        0.967
+      ],
+      "radius_m": 0.227
+    },
+    {
+      "from_m": [
+        -2.916,
+        1.144,
+        0.967
+      ],
+      "to_m": [
+        -2.916,
+        3.193,
+        0.967
+      ],
+      "radius_m": 0.183
+    },
+    {
+      "center_m": [
+        -2.916,
+        3.284,
+        0.967
+      ],
+      "size_m": [
+        2.485,
+        0.204,
+        0.284
+      ]
+    },
+    {
+      "center_m": [
+        -2.916,
+        4.537,
+        0.967
+      ],
+      "size_m": [
+        2.021,
+        1.609,
+        1.011
+      ]
+    },
+    {
+      "from_m": [
+        -4.139,
+        4.537,
+        0.967
+      ],
+      "to_m": [
+        -4.139,
+        3.286,
+        0.967
+      ],
+      "radius_m": 0.085
+    },
+    {
+      "from_m": [
+        -1.693,
+        4.537,
+        0.967
+      ],
+      "to_m": [
+        -1.693,
+        3.286,
+        0.967
+      ],
+      "radius_m": 0.085
+    },
+    {
+      "from_m": [
+        0.472,
+        1.119,
+        0.83
+      ],
+      "to_m": [
+        2.916,
+        1.144,
+        0.693
+      ],
+      "radius_m": 0.227
+    },
+    {
+      "from_m": [
+        2.916,
+        1.144,
+        0.693
+      ],
+      "to_m": [
+        2.916,
+        2.33,
+        0.693
+      ],
+      "radius_m": 0.183
+    },
+    {
+      "center_m": [
+        2.916,
+        2.421,
+        0.693
+      ],
+      "size_m": [
+        2.485,
+        0.204,
+        0.284
+      ]
+    },
+    {
+      "center_m": [
+        2.916,
+        3.674,
+        0.693
+      ],
+      "size_m": [
+        2.021,
+        1.609,
+        1.011
+      ]
+    },
+    {
+      "from_m": [
+        1.693,
+        3.674,
+        0.693
+      ],
+      "to_m": [
+        1.693,
+        2.423,
+        0.693
+      ],
+      "radius_m": 0.085
+    },
+    {
+      "from_m": [
+        4.139,
+        3.674,
+        0.693
+      ],
+      "to_m": [
+        4.139,
+        2.423,
+        0.693
+      ],
+      "radius_m": 0.085
+    }
+  ],
+  "drives": {
+    "ServiceHatch": {
+      "rotation_axis": "x",
+      "published_deg": 0,
+      "end_deg": -110.0
+    },
+    "SampleCassette": {
+      "travel_m": [
+        0.0,
+        0.0,
+        -0.399
+      ]
+    },
+    "DishWest": {
+      "rotation_axis": "x",
+      "published_deg": 0,
+      "end_deg": 28
+    },
+    "DishEast": {
+      "rotation_axis": "x",
+      "published_deg": 0,
+      "end_deg": -24
+    }
+  },
+  "sweep_samples": 65,
+  "source_bytes": 9297576
+}

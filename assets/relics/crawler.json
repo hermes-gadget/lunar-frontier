@@ -1,0 +1,459 @@
+{
+  "asset": "assets/relics/crawler.glb",
+  "sha256": "28f9e4407ba8237227c8e437486d11e118b78ec62d33161779b4bdec1e5d691a",
+  "bytes": 9813568,
+  "footprint_xz_m": [
+    4.0,
+    4.0
+  ],
+  "min_xyz_m": [
+    -1.5518,
+    -0.00058,
+    -1.906
+  ],
+  "max_xyz_m": [
+    1.5518,
+    2.46518,
+    1.715
+  ],
+  "triangles": 81914,
+  "meshes": 9,
+  "surfaces": 115,
+  "materials": 25,
+  "maps": {
+    "dust_n": [
+      512,
+      512
+    ],
+    "dust_grain": [
+      512,
+      512
+    ],
+    "dust_orm": [
+      512,
+      512
+    ],
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "marks": [
+      2048,
+      2048
+    ]
+  },
+  "nodes": [
+    {
+      "name": "WestTrack",
+      "parent": null,
+      "pivot_m": [
+        -1.211,
+        0.0,
+        0.102
+      ],
+      "position_local_m": [
+        -1.211,
+        0.0,
+        0.102
+      ]
+    },
+    {
+      "name": "EastTrack",
+      "parent": null,
+      "pivot_m": [
+        1.211,
+        0.0,
+        0.102
+      ],
+      "position_local_m": [
+        1.211,
+        0.0,
+        0.102
+      ]
+    },
+    {
+      "name": "Plover",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "DustMantle",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Archive",
+      "parent": null,
+      "pivot_m": [
+        0.102,
+        0.966,
+        -1.36
+      ],
+      "position_local_m": [
+        0.102,
+        0.966,
+        -1.36
+      ],
+      "socket": {
+        "kind": "archive",
+        "position_m": [
+          0.102,
+          0.904,
+          -1.586
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "Indicator",
+      "parent": null,
+      "pivot_m": [
+        0.102,
+        1.306,
+        -1.36
+      ],
+      "position_local_m": [
+        0.102,
+        1.306,
+        -1.36
+      ],
+      "control": "Reserve pulse on the aerial and recorder. Continuous white after the scan, dim when emptied.",
+      "socket": {
+        "kind": "recording_beacon",
+        "position_m": [
+          0.886,
+          2.314,
+          -1.219
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "ServiceHatch",
+      "parent": null,
+      "pivot_m": [
+        0.102,
+        0.691,
+        -1.421
+      ],
+      "position_local_m": [
+        0.102,
+        0.691,
+        -1.421
+      ],
+      "control": "Drop forward and down to give a clear view from standing height."
+    },
+    {
+      "name": "SampleCassette",
+      "parent": null,
+      "pivot_m": [
+        0.102,
+        0.966,
+        -1.216
+      ],
+      "position_local_m": [
+        0.102,
+        0.966,
+        -1.216
+      ],
+      "control": "Slide 399 mm after lowering the door. Hide only at full recovery.",
+      "socket": {
+        "kind": "sample",
+        "position_m": [
+          0.102,
+          0.966,
+          -1.343
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "Prism",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "socket": {
+        "kind": "prism_spectra",
+        "position_m": [
+          -0.89,
+          1.953,
+          -1.544
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    }
+  ],
+  "profile": {
+    "asset": "assets/relics/crawler_far.glb",
+    "sha256": "ec7b5adcbc70db7c0c07dee5eb15af313d8b7deafb993b6534898e557308370d",
+    "bytes": 75528,
+    "triangles": 1476,
+    "surfaces": 1
+  },
+  "name": "Plover",
+  "vehicle": "C08",
+  "source": "art/relics/plover.blend",
+  "generator": "art/relics/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original Lunar Frontier models, pigments, engineering signage and survey marks. Rasterized DejaVu lettering.",
+  "coordinates": "Godot metres. +Y up, -Z forward. Fit at the local ground origin and apply yaw in radians.",
+  "keepout_xz_m": [
+    0.0,
+    0.0,
+    4.0,
+    4.0
+  ],
+  "site": {
+    "xz": [
+      -1876.0,
+      1642.0
+    ],
+    "yaw": -2.09391,
+    "field": "Far Spur",
+    "range_m": 91.76,
+    "walk_from": [
+      -1819.01,
+      1674.87
+    ],
+    "walk_length_m": 65.8,
+    "route_edge_m": 36.4,
+    "max_residual_mm": 24.4,
+    "sightline_m": 0.97
+  },
+  "anchors": {
+    "Recorder": [
+      0.102,
+      0.904,
+      -1.586
+    ],
+    "Stand": [
+      0.102,
+      0.0,
+      -2.681
+    ],
+    "Sample": [
+      0.102,
+      0.966,
+      -1.343
+    ],
+    "Indicator": [
+      0.886,
+      2.314,
+      -1.219
+    ],
+    "Survey": [
+      -0.89,
+      1.953,
+      -1.544
+    ]
+  },
+  "contacts": [
+    {
+      "position_m": [
+        -1.211,
+        0.0,
+        1.073
+      ],
+      "span_m": 0.553,
+      "node": "WestTrack"
+    },
+    {
+      "position_m": [
+        -1.211,
+        0.0,
+        0.102
+      ],
+      "span_m": 0.553,
+      "node": "WestTrack"
+    },
+    {
+      "position_m": [
+        -1.211,
+        0.0,
+        -0.869
+      ],
+      "span_m": 0.553,
+      "node": "WestTrack"
+    },
+    {
+      "position_m": [
+        1.211,
+        0.0,
+        1.073
+      ],
+      "span_m": 0.553,
+      "node": "EastTrack"
+    },
+    {
+      "position_m": [
+        1.211,
+        0.0,
+        0.102
+      ],
+      "span_m": 0.553,
+      "node": "EastTrack"
+    },
+    {
+      "position_m": [
+        1.211,
+        0.0,
+        -0.869
+      ],
+      "span_m": 0.553,
+      "node": "EastTrack"
+    }
+  ],
+  "collision": [
+    {
+      "center_m": [
+        -1.211,
+        0.466,
+        0.102
+      ],
+      "size_m": [
+        0.548,
+        0.889,
+        2.898
+      ]
+    },
+    {
+      "center_m": [
+        1.211,
+        0.466,
+        0.102
+      ],
+      "size_m": [
+        0.548,
+        0.889,
+        2.898
+      ]
+    },
+    {
+      "center_m": [
+        0.0,
+        0.728,
+        0.102
+      ],
+      "size_m": [
+        1.953,
+        0.722,
+        2.341
+      ]
+    },
+    {
+      "center_m": [
+        0.0,
+        1.292,
+        0.102
+      ],
+      "size_m": [
+        1.965,
+        0.583,
+        2.512
+      ]
+    },
+    {
+      "center_m": [
+        -0.081,
+        1.778,
+        0.298
+      ],
+      "size_m": [
+        2.32,
+        0.401,
+        1.973
+      ]
+    },
+    {
+      "center_m": [
+        0.102,
+        0.966,
+        -1.147
+      ],
+      "size_m": [
+        0.961,
+        0.729,
+        0.493
+      ]
+    },
+    {
+      "from_m": [
+        -0.893,
+        0.349,
+        -1.737
+      ],
+      "to_m": [
+        -0.89,
+        1.953,
+        -1.16
+      ],
+      "radius_m": 0.165
+    }
+  ],
+  "drives": {
+    "ServiceHatch": {
+      "rotation_axis": "x",
+      "published_deg": 0,
+      "end_deg": -110.0
+    },
+    "SampleCassette": {
+      "travel_m": [
+        0.0,
+        0.0,
+        -0.399
+      ]
+    }
+  },
+  "sweep_samples": 65,
+  "source_bytes": 9280772
+}

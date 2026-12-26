@@ -1,0 +1,726 @@
+{
+  "asset": "assets/relics/hopper.glb",
+  "sha256": "070186ded8a56cd18a6248db3b14bffee9627e2e2dd56418b60537be847ed60f",
+  "bytes": 12052628,
+  "footprint_xz_m": [
+    5.0,
+    5.0
+  ],
+  "min_xyz_m": [
+    -2.164,
+    -0.065,
+    -1.805
+  ],
+  "max_xyz_m": [
+    2.28823,
+    3.30814,
+    2.009
+  ],
+  "triangles": 67142,
+  "meshes": 11,
+  "surfaces": 151,
+  "materials": 33,
+  "maps": {
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_n": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_grain": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_orm": [
+      1024,
+      1024
+    ],
+    "marks": [
+      2048,
+      2048
+    ],
+    "dust_n": [
+      512,
+      512
+    ],
+    "dust_grain": [
+      512,
+      512
+    ],
+    "dust_orm": [
+      512,
+      512
+    ],
+    "field_wafers": [
+      1024,
+      2048
+    ]
+  },
+  "nodes": [
+    {
+      "name": "Snipe",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        1.575,
+        0.116
+      ],
+      "position_local_m": [
+        0.0,
+        1.575,
+        0.116
+      ]
+    },
+    {
+      "name": "Yokes",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "position_local_m": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Shoe1",
+      "parent": null,
+      "pivot_m": [
+        -1.695,
+        0.0,
+        1.695
+      ],
+      "position_local_m": [
+        -1.695,
+        0.0,
+        1.695
+      ]
+    },
+    {
+      "name": "Shoe2",
+      "parent": null,
+      "pivot_m": [
+        -1.695,
+        0.0,
+        -1.491
+      ],
+      "position_local_m": [
+        -1.695,
+        0.0,
+        -1.491
+      ]
+    },
+    {
+      "name": "Shoe3",
+      "parent": null,
+      "pivot_m": [
+        1.695,
+        0.0,
+        1.695
+      ],
+      "position_local_m": [
+        1.695,
+        0.0,
+        1.695
+      ]
+    },
+    {
+      "name": "Shoe4",
+      "parent": null,
+      "pivot_m": [
+        1.979,
+        0.0,
+        -1.307
+      ],
+      "position_local_m": [
+        1.979,
+        0.0,
+        -1.307
+      ]
+    },
+    {
+      "name": "Bore",
+      "parent": null,
+      "pivot_m": [
+        -1.817,
+        0.0,
+        -0.122
+      ],
+      "position_local_m": [
+        -1.817,
+        0.0,
+        -0.122
+      ],
+      "socket": {
+        "kind": "core_spectra",
+        "position_m": [
+          -1.817,
+          1.673,
+          -0.366
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "Archive",
+      "parent": null,
+      "pivot_m": [
+        0.083,
+        1.161,
+        -1.39
+      ],
+      "position_local_m": [
+        0.083,
+        1.161,
+        -1.39
+      ],
+      "socket": {
+        "kind": "archive",
+        "position_m": [
+          0.083,
+          1.099,
+          -1.616
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "Indicator",
+      "parent": null,
+      "pivot_m": [
+        0.083,
+        1.501,
+        -1.39
+      ],
+      "position_local_m": [
+        0.083,
+        1.501,
+        -1.39
+      ],
+      "control": "Reserve pulse on the aerial and recorder. Continuous white after the scan, dim when emptied.",
+      "socket": {
+        "kind": "recording_beacon",
+        "position_m": [
+          -0.518,
+          2.069,
+          -1.203
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "ServiceHatch",
+      "parent": null,
+      "pivot_m": [
+        0.083,
+        0.886,
+        -1.451
+      ],
+      "position_local_m": [
+        0.083,
+        0.886,
+        -1.451
+      ],
+      "control": "Drop forward and down to give a clear view from standing height."
+    },
+    {
+      "name": "SampleCassette",
+      "parent": null,
+      "pivot_m": [
+        0.083,
+        1.161,
+        -1.246
+      ],
+      "position_local_m": [
+        0.083,
+        1.161,
+        -1.246
+      ],
+      "control": "Slide 399 mm after lowering the door. Hide only at full recovery.",
+      "socket": {
+        "kind": "sample",
+        "position_m": [
+          0.083,
+          1.161,
+          -1.373
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    }
+  ],
+  "profile": {
+    "asset": "assets/relics/hopper_far.glb",
+    "sha256": "e6514fa97b74f7d711a2a4cca12cb54a44b0cb6b6ceb75f8b8fe3fc9855c4be3",
+    "bytes": 80544,
+    "triangles": 1568,
+    "surfaces": 1
+  },
+  "name": "Snipe",
+  "vehicle": "H03",
+  "source": "art/relics/snipe.blend",
+  "generator": "art/relics/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original Lunar Frontier models, pigments, engineering signage and survey marks. Rasterized DejaVu lettering.",
+  "coordinates": "Godot metres. +Y up, -Z forward. Fit at the local ground origin and apply yaw in radians.",
+  "keepout_xz_m": [
+    0.0,
+    0.0,
+    5.0,
+    5.0
+  ],
+  "site": {
+    "xz": [
+      -596.0,
+      -597.0
+    ],
+    "yaw": -0.93957,
+    "field": "Cold Cut",
+    "range_m": 108.78,
+    "walk_from": [
+      -535.47,
+      -641.25
+    ],
+    "walk_length_m": 75.0,
+    "route_edge_m": 24.3,
+    "max_residual_mm": 31.1,
+    "sightline_m": 1.23
+  },
+  "anchors": {
+    "Survey": [
+      -1.817,
+      1.673,
+      -0.366
+    ],
+    "Recorder": [
+      0.083,
+      1.099,
+      -1.616
+    ],
+    "Stand": [
+      0.083,
+      0.0,
+      -2.711
+    ],
+    "Sample": [
+      0.083,
+      1.161,
+      -1.373
+    ],
+    "Indicator": [
+      -0.518,
+      2.069,
+      -1.203
+    ]
+  },
+  "contacts": [
+    {
+      "position_m": [
+        -1.695,
+        0.0,
+        1.695
+      ],
+      "span_m": 0.627,
+      "node": "Shoe1"
+    },
+    {
+      "position_m": [
+        -1.695,
+        0.0,
+        -1.491
+      ],
+      "span_m": 0.627,
+      "node": "Shoe2"
+    },
+    {
+      "position_m": [
+        1.695,
+        0.0,
+        1.695
+      ],
+      "span_m": 0.627,
+      "node": "Shoe3"
+    },
+    {
+      "position_m": [
+        1.979,
+        0.0,
+        -1.307
+      ],
+      "span_m": 0.627,
+      "node": "Shoe4"
+    }
+  ],
+  "collision": [
+    {
+      "center_m": [
+        0.0,
+        1.575,
+        0.116
+      ],
+      "size_m": [
+        1.826,
+        0.976,
+        1.698
+      ],
+      "axes": [
+        [
+          0.97742,
+          -0.21132,
+          -0.0
+        ],
+        [
+          0.20984,
+          0.97054,
+          -0.1184
+        ],
+        [
+          0.02502,
+          0.11573,
+          0.99297
+        ]
+      ]
+    },
+    {
+      "center_m": [
+        -0.16619,
+        0.80633,
+        0.20978
+      ],
+      "size_m": [
+        0.648,
+        0.601,
+        0.648
+      ],
+      "axes": [
+        [
+          0.97742,
+          -0.21132,
+          -0.0
+        ],
+        [
+          0.20984,
+          0.97054,
+          -0.1184
+        ],
+        [
+          0.02502,
+          0.11573,
+          0.99297
+        ]
+      ]
+    },
+    {
+      "center_m": [
+        -1.695,
+        0.119,
+        1.695
+      ],
+      "size_m": [
+        0.477,
+        0.236,
+        0.477
+      ]
+    },
+    {
+      "from_m": [
+        -1.695,
+        0.218,
+        1.695
+      ],
+      "to_m": [
+        -0.68305,
+        2.14465,
+        0.81307
+      ],
+      "radius_m": 0.122
+    },
+    {
+      "from_m": [
+        -1.26432,
+        1.13894,
+        1.2204
+      ],
+      "to_m": [
+        -0.35278,
+        1.41974,
+        0.97987
+      ],
+      "radius_m": 0.056
+    },
+    {
+      "from_m": [
+        -1.15825,
+        1.13894,
+        1.32647
+      ],
+      "to_m": [
+        -0.90376,
+        1.4645,
+        0.45478
+      ],
+      "radius_m": 0.056
+    },
+    {
+      "center_m": [
+        -1.695,
+        0.119,
+        -1.491
+      ],
+      "size_m": [
+        0.477,
+        0.236,
+        0.477
+      ]
+    },
+    {
+      "from_m": [
+        -1.695,
+        0.218,
+        -1.491
+      ],
+      "to_m": [
+        -0.72013,
+        1.97313,
+        -0.65851
+      ],
+      "radius_m": 0.122
+    },
+    {
+      "from_m": [
+        -1.17598,
+        1.05695,
+        -1.1461
+      ],
+      "to_m": [
+        -0.39436,
+        1.2274,
+        -0.67044
+      ],
+      "radius_m": 0.056
+    },
+    {
+      "from_m": [
+        -1.28204,
+        1.05695,
+        -1.04003
+      ],
+      "to_m": [
+        -0.91882,
+        1.39483,
+        -0.14298
+      ],
+      "radius_m": 0.056
+    },
+    {
+      "center_m": [
+        1.695,
+        0.119,
+        1.695
+      ],
+      "size_m": [
+        0.477,
+        0.236,
+        0.477
+      ]
+    },
+    {
+      "from_m": [
+        1.695,
+        0.218,
+        1.695
+      ],
+      "to_m": [
+        0.85736,
+        1.8116,
+        0.81307
+      ],
+      "radius_m": 0.122
+    },
+    {
+      "from_m": [
+        1.24158,
+        0.97974,
+        1.32647
+      ],
+      "to_m": [
+        0.25713,
+        1.28787,
+        0.97987
+      ],
+      "radius_m": 0.056
+    },
+    {
+      "from_m": [
+        1.34764,
+        0.97974,
+        1.2204
+      ],
+      "to_m": [
+        0.77739,
+        1.10102,
+        0.45478
+      ],
+      "radius_m": 0.056
+    },
+    {
+      "center_m": [
+        1.979,
+        0.119,
+        -1.307
+      ],
+      "size_m": [
+        0.477,
+        0.236,
+        0.477
+      ]
+    },
+    {
+      "from_m": [
+        1.979,
+        0.218,
+        -1.307
+      ],
+      "to_m": [
+        1.25161,
+        1.01527,
+        -1.1694
+      ],
+      "radius_m": 0.137
+    },
+    {
+      "from_m": [
+        1.25161,
+        1.01527,
+        -1.1694
+      ],
+      "to_m": [
+        0.82028,
+        1.64009,
+        -0.65851
+      ],
+      "radius_m": 0.134
+    },
+    {
+      "from_m": [
+        1.30464,
+        1.01527,
+        -1.20837
+      ],
+      "to_m": [
+        0.21554,
+        1.09553,
+        -0.67044
+      ],
+      "radius_m": 0.056
+    },
+    {
+      "from_m": [
+        1.19858,
+        1.01527,
+        -1.31443
+      ],
+      "to_m": [
+        0.76233,
+        1.03135,
+        -0.14298
+      ],
+      "radius_m": 0.056
+    },
+    {
+      "from_m": [
+        -1.605,
+        1.194,
+        0.022
+      ],
+      "to_m": [
+        -0.89541,
+        1.77757,
+        0.75546
+      ],
+      "radius_m": 0.097
+    },
+    {
+      "from_m": [
+        -1.605,
+        2.068,
+        0.022
+      ],
+      "to_m": [
+        -0.83656,
+        2.04979,
+        -0.2365
+      ],
+      "radius_m": 0.097
+    },
+    {
+      "from_m": [
+        -1.817,
+        0.0,
+        -0.122
+      ],
+      "to_m": [
+        -1.817,
+        2.589,
+        -0.122
+      ],
+      "radius_m": 0.229
+    },
+    {
+      "center_m": [
+        0.083,
+        1.161,
+        -1.177
+      ],
+      "size_m": [
+        0.961,
+        0.729,
+        0.493
+      ]
+    }
+  ],
+  "drives": {
+    "ServiceHatch": {
+      "rotation_axis": "x",
+      "published_deg": 0,
+      "end_deg": -110.0
+    },
+    "SampleCassette": {
+      "travel_m": [
+        0.0,
+        0.0,
+        -0.399
+      ]
+    }
+  },
+  "sweep_samples": 65,
+  "source_bytes": 9010217
+}

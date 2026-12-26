@@ -140,3 +140,15 @@ The [contact survey](../art/footings/README.md) reads the original glTF support 
 
 * [Kestrel optics](../art/instruments/README.md) add a rear camera, mirrored display, hitch guides and driven cockpit gauges to the original Blender pressure shell. The reverse camera excludes its own monitor layer. Test both the mounted display and visor inset.
 * Run `python3 art/terrain/traverse.py` after generating the relief. Six compact distance charts in `assets/terrain/traverse.lfh` guide the topographic search. Near obstacles and grading use the live ground. This build step requires Python 3 and NumPy.
+
+
+### Early polar survey hardware
+
+The [archive fleet](../art/relics/README.md) and [Helios](../art/field_generator/README.md) share a split-wing survey emblem, warm ceramic coating and insulated copper foil. All four Blender masters have authored distance models. The main GLBs use embedded material maps. The survey stencils reach 2,048 px and the Helios cabinet sheet is 1,536 px. The individual manifests below give per-map resolutions, measured envelopes and contact geometry.
+
+| Machine and manifest | Near triangles | Distance triangles | Moving or illuminated elements |
+| --- | ---: | ---: | --- |
+| [H03 Snipe](../assets/relics/hopper.json) | 67,142 | 1,568 | Indicator, keyed hatch and archive tray |
+| [C08 Plover](../assets/relics/crawler.json) | 81,914 | 1,476 | Indicator, keyed hatch and archive tray |
+| [R12 Kite](../assets/relics/array.json) | 86,632 | 3,692 | Two steerable heads and a separate archive trolley |
+| [R04 Helios](../assets/field_generator/helios.json) | 67,470 | 2,192 | Status beacon, isolation light and seven output segments |

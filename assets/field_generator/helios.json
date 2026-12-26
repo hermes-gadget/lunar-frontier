@@ -1,0 +1,412 @@
+{
+  "asset": "assets/field_generator/helios.glb",
+  "sha256": "94fe5f3ca0a38eef60946f796be40882d082072965d658c48bc10ca3c308f902",
+  "bytes": 10405656,
+  "footprint_xz_m": [
+    2,
+    2
+  ],
+  "min_xyz_m": [
+    -0.99228,
+    0.0,
+    -0.9335
+  ],
+  "max_xyz_m": [
+    0.99228,
+    1.829,
+    0.9367
+  ],
+  "triangles": 67470,
+  "meshes": 11,
+  "surfaces": 38,
+  "materials": 23,
+  "maps": {
+    "helios_plates": [
+      1536,
+      1536
+    ],
+    "sw07_enamel_n": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_grain": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm": [
+      1024,
+      1024
+    ],
+    "dust_n": [
+      512,
+      512
+    ],
+    "dust_grain": [
+      512,
+      512
+    ],
+    "dust_orm": [
+      512,
+      512
+    ],
+    "sw07_blanket_n": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_grain": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_orm": [
+      1024,
+      1024
+    ]
+  },
+  "nodes": [
+    {
+      "name": "OperatorPanel",
+      "parent": null,
+      "pivot_m": [
+        -0.13,
+        1.06,
+        -0.87
+      ],
+      "position_local_m": [
+        -0.13,
+        1.06,
+        -0.87
+      ],
+      "socket": {
+        "kind": "service",
+        "position_m": [
+          -0.13,
+          1.06,
+          -0.87
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "StatusLamp",
+      "parent": null,
+      "pivot_m": [
+        0.0,
+        1.75,
+        -0.13
+      ],
+      "position_local_m": [
+        0.0,
+        1.75,
+        -0.13
+      ],
+      "control": "Beacon visible only under load. Slow continuous pulse.",
+      "socket": {
+        "kind": "status",
+        "position_m": [
+          0.0,
+          1.75,
+          -0.13
+        ],
+        "outward": [
+          0.0,
+          1.0,
+          -0.0
+        ]
+      }
+    },
+    {
+      "name": "PowerPort",
+      "parent": null,
+      "pivot_m": [
+        0.24,
+        0.76,
+        -0.92
+      ],
+      "position_local_m": [
+        0.24,
+        0.76,
+        -0.92
+      ],
+      "socket": {
+        "kind": "power",
+        "position_m": [
+          0.24,
+          0.76,
+          -0.92
+        ],
+        "outward": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "name": "Output01",
+      "parent": null,
+      "pivot_m": [
+        -0.05,
+        0.685,
+        -0.883
+      ],
+      "position_local_m": [
+        -0.05,
+        0.685,
+        -0.883
+      ],
+      "control": "Visible from the first watt of this 50 W band."
+    },
+    {
+      "name": "Output02",
+      "parent": null,
+      "pivot_m": [
+        -0.099,
+        0.685,
+        -0.883
+      ],
+      "position_local_m": [
+        -0.099,
+        0.685,
+        -0.883
+      ],
+      "control": "Visible from the first watt of this 50 W band."
+    },
+    {
+      "name": "Output03",
+      "parent": null,
+      "pivot_m": [
+        -0.148,
+        0.685,
+        -0.883
+      ],
+      "position_local_m": [
+        -0.148,
+        0.685,
+        -0.883
+      ],
+      "control": "Visible from the first watt of this 50 W band."
+    },
+    {
+      "name": "Output04",
+      "parent": null,
+      "pivot_m": [
+        -0.197,
+        0.685,
+        -0.883
+      ],
+      "position_local_m": [
+        -0.197,
+        0.685,
+        -0.883
+      ],
+      "control": "Visible from the first watt of this 50 W band."
+    },
+    {
+      "name": "Output05",
+      "parent": null,
+      "pivot_m": [
+        -0.246,
+        0.685,
+        -0.883
+      ],
+      "position_local_m": [
+        -0.246,
+        0.685,
+        -0.883
+      ],
+      "control": "Visible from the first watt of this 50 W band."
+    },
+    {
+      "name": "Output06",
+      "parent": null,
+      "pivot_m": [
+        -0.295,
+        0.685,
+        -0.883
+      ],
+      "position_local_m": [
+        -0.295,
+        0.685,
+        -0.883
+      ],
+      "control": "Visible from the first watt of this 50 W band."
+    },
+    {
+      "name": "Output07",
+      "parent": null,
+      "pivot_m": [
+        -0.344,
+        0.685,
+        -0.883
+      ],
+      "position_local_m": [
+        -0.344,
+        0.685,
+        -0.883
+      ],
+      "control": "Visible from the first watt of this 50 W band."
+    },
+    {
+      "name": "Continuity",
+      "parent": null,
+      "pivot_m": [
+        0.036,
+        0.907,
+        -0.853
+      ],
+      "position_local_m": [
+        0.036,
+        0.907,
+        -0.853
+      ],
+      "control": "Output relay enabled."
+    }
+  ],
+  "fixed_source_parts": [
+    "Carrier",
+    "ThermalShell",
+    "OperatorPanel"
+  ],
+  "name": "Helios",
+  "designation": "R04",
+  "profile": {
+    "asset": "assets/field_generator/helios_far.glb",
+    "sha256": "6b713d7e726a27fce4bf54d0bbcb40908feaf24ba4ac9ab02024118dd139338d",
+    "bytes": 110796,
+    "triangles": 2192,
+    "surfaces": 1
+  },
+  "nominal_kw": 0.35,
+  "source": "art/field_generator/helios.blend",
+  "generator": "art/field_generator/build.py",
+  "blender": "4.5.18 LTS",
+  "provenance": "Original fictional survey exterior, thermal fabrics and mission crest. LF Transit and DejaVu Sans raster lettering.",
+  "coordinates": "Ground origin. Godot metres, +Y up. Cabinet, power connector and approach face local -Z.",
+  "anchors": {
+    "PowerPort": [
+      0.24,
+      0.76,
+      -0.92
+    ],
+    "OperatorPanel": [
+      -0.13,
+      1.06,
+      -0.87
+    ],
+    "StatusLamp": [
+      0.0,
+      1.75,
+      -0.13
+    ],
+    "OperatorStand": [
+      -0.13,
+      0.0,
+      -1.72
+    ]
+  },
+  "feet_m": [
+    [
+      -0.721,
+      0.0,
+      0.686
+    ],
+    [
+      -0.721,
+      0.0,
+      -0.686
+    ],
+    [
+      0.721,
+      0.0,
+      0.686
+    ],
+    [
+      0.721,
+      0.0,
+      -0.686
+    ]
+  ],
+  "collision": [
+    {
+      "id": "Carrier",
+      "center_m": [
+        0.0,
+        0.2425,
+        0.0
+      ],
+      "size_m": [
+        1.922,
+        0.485,
+        1.88
+      ]
+    },
+    {
+      "id": "Fins",
+      "center_m": [
+        0.0,
+        1.034,
+        0.103
+      ],
+      "size_m": [
+        1.986,
+        1.148,
+        0.829
+      ]
+    },
+    {
+      "id": "Cabinet",
+      "center_m": [
+        0.0,
+        0.913,
+        -0.595
+      ],
+      "size_m": [
+        1.385,
+        0.967,
+        0.658
+      ]
+    },
+    {
+      "id": "Shroud",
+      "center_m": [
+        0.0,
+        0.923,
+        0.65
+      ],
+      "size_m": [
+        1.55,
+        0.995,
+        0.509
+      ]
+    },
+    {
+      "id": "Column",
+      "center_m": [
+        0.0,
+        1.621,
+        -0.13
+      ],
+      "radius_m": 0.143,
+      "height_m": 0.426
+    }
+  ],
+  "gauge": {
+    "bands": [
+      "Output01",
+      "Output02",
+      "Output03",
+      "Output04",
+      "Output05",
+      "Output06",
+      "Output07"
+    ],
+    "step_kw": 0.05,
+    "witness": "Continuity",
+    "beacon": "StatusLamp"
+  },
+  "source_bytes": 8654505
+}
