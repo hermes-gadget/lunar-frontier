@@ -176,6 +176,7 @@ static func _valid(state: Dictionary) -> bool:
 		if not (state.pilot[k] is float or state.pilot[k] is int) or not is_finite(state.pilot[k]): return false
 	if not state.pilot.get("plug",0) is int or state.pilot.get("plug",0)<0:return false
 	if not state.pilot.get("auto_lamps",true) is bool:return false
+	if not state.pilot.get("low_range",false) is bool:return false
 	if not state.pilot.get("inverter",0) is int or state.pilot.get("inverter",0) not in [0,1,2]:return false
 	if (state.pilot.get("plug",0)==0)!=(state.pilot.get("inverter",0)==0):return false
 	if not state.arrival is Dictionary or not state.arrival.has_all(["hatch","hoist","opened","visited"]): return false

@@ -66,10 +66,14 @@ func _reset_rocks() -> void:
 	_rocks.clear()
 
 
+func cache_full() -> bool:
+	return _loaded.size() > 2400
+
+
 func buildings(obstacles: Array) -> void:
 	_buildings.clear()
 	_anchors.clear()
-	if _loaded.size() > 2400:
+	if cache_full():
 		_reset_rocks()
 	for item: Dictionary in obstacles:
 		var p: Vector3 = item.position

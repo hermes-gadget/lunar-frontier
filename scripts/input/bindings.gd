@@ -7,7 +7,7 @@ const ACTIONS := {
 	"south": ["Move back", KEY_S, -1],
 	"west": ["Strafe left", KEY_A, -1],
 	"east": ["Strafe right", KEY_D, -1],
-	"run": ["Sprint", KEY_SHIFT, JOY_BUTTON_LEFT_STICK],
+	"run": ["Sprint / low range", KEY_SHIFT, JOY_BUTTON_LEFT_STICK],
 	"slow": ["Precision", KEY_CTRL, -1],
 	"jump": ["Jump / brake", KEY_SPACE, JOY_BUTTON_A],
 	"use": ["Interact", KEY_E, JOY_BUTTON_X],

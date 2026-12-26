@@ -632,3 +632,13 @@ godot --path "$trial" --headless --disable-render-loop --max-fps 60 -s jolt.gd -
 With the project itself, run `tools/lf --headless --disable-render-loop --max-fps 60 -s tests/vehicles/polar.gd` and repeat with `--fixed-fps 60` in place of the frame cap. On the pre-brake-adjustment reference, the 927 m drives to Cold Cut and back took 122.9 and 131.9 simulated seconds in both trials. Outbound was empty, inbound carried 1,100 kg. Wall times for the pair were 261.962 s and 21.575 s respectively. Both passed without a job wait. These are physics checks. Rendering was disabled.
 
 The [Godot 4.8 Jolt allocator](https://github.com/godotengine/godot/blob/4.8-stable/modules/jolt_physics/spaces/jolt_job_system.cpp) attempts to reclaim completed work when a slot is unavailable. The controls isolate an engine timing condition. They cannot exclude waits in the shipping game on another machine. Retain the exact warning, keep game timing intact and check the engine log on native hardware.
+
+
+## The Switchback return
+
+Run `tools/check.sh vehicles/payload vehicles/switchback vehicles/drive visual/descent visual/systems`. In the braking matrix 24,408 samples passed 242 checks of loaded stops and low range. Eight passes over actual Switchback terrain and the 69 basic driving checks passed. Reverse stops near (−711, −604) and (−529, −644) spent zero frames on fewer than three wheels after the last change. The earlier controller spent 111 and 174 frames there. Accelerated Jolt warnings remain tracked separately.
+
+The 29 headless descent checks start on the surveyed rim with 1,066 kg aboard. Select low range, save, change gear by controller, reload, accelerate and turn left. The arc preview warned of a 17° bank 5 m ahead on tick 291. Body roll reached 13° on tick 375. The straight preview had given only 45 ticks of warning. The test also covers reversing, the route prompt, service braking and righting a rolled vehicle. This fixture initializes pose and cargo directly.
+
+
+At Cold Cut, check the [instrument view](../captures/expedition/route_display/high-008_relief.jpg) and [course guidance](../captures/expedition/route_display/high-009_guidance.jpg) at High. The heading-up plot follows the rover and shows a load of 1,050 kg.

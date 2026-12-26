@@ -213,6 +213,17 @@ func _draw_markers() -> void:
 	marker(target,distance_text(d),color_warn,field.chart.waypoint=="")
 
 
+static func course_prompt(chassis:Node3D,target:Vector3,speed:float) -> String:
+	var nose:=Vector2(-chassis.basis.z.x,-chassis.basis.z.z).normalized()
+	var heading:=Vector2(target.x-chassis.position.x,target.z-chassis.position.z).normalized()
+	var facing:=nose.dot(heading)
+	if speed<-.35:
+		if facing<-.20:return "Backing along route"
+		if facing>.20:return "Change to forward"
+	elif facing<-.20:return "Turn around when clear"
+	return ""
+
+
 func _rover_guide() -> void:
 	var trip=field.chart
 	var destination:String=trip.waypoint
@@ -231,24 +242,24 @@ func _rover_guide() -> void:
 	var ahead:Vector3=camera.to_local(target)
 	var heading:=atan2(ahead.x,-ahead.z)
 	var chassis:Node3D=field.pilot.rover
-	var nose:=Vector2(-chassis.basis.z.x,-chassis.basis.z.z).normalized()
-	var path_heading:=Vector2(target.x-chassis.position.x,target.z-chassis.position.z).normalized()
+	var instruction:=course_prompt(chassis,target,chassis.forward_mps)
 	var upcoming:String="Follow the markers"
 	var bearing:=Vector2.UP.rotated(heading)
 	var tint:=Color(OKAY,.91)
 	if trip.offset>10.:
 		upcoming="Rejoin track    /    "+distance_text(trip.offset)
 		tint=color_warn
-	elif nose.dot(path_heading)<-.20:
-		upcoming="Turn around when clear"
+	elif not instruction.is_empty() and instruction!="Backing along route":
+		upcoming=instruction
 		tint=color_warn
 	elif trip.guide.pace[trip.progress]+.25<chassis.speed_mps:
 		var speed:float=trip.guide.pace[trip.progress]
 		var action:="Brake"
-		if trip.turn_distance>0. and trip.turn_distance<44.:
+		if trip.turn_distance>0. and trip.turn_distance<44. and instruction.is_empty():
 			action="Right" if trip.turn>0. else "Left"
 		upcoming="%s   /   %.1f m/s"%[action,speed]
 		tint=color_warn
+	elif not instruction.is_empty():upcoming=instruction
 	elif trip.turn_distance>0.:
 		upcoming=("Bend right" if trip.turn>0. else "Bend left")+"    /    "+distance_text(trip.turn_distance)
 		tint=color_warn if trip.turn_distance<31. else PAPER
@@ -371,18 +382,48 @@ func _center() -> void:
 	copy(mid+Vector2(dx+14,0),offer,text_size,PAPER,strong)
 
 
+func terrain_notice() -> String:
+	var car=field.pilot.rover
+	if field.pilot.needs_jacks:return controls.hint("use")+"   /   RIGHT ROVER"
+	var roll:=absf(rad_to_deg(car.roll_angle()))
+	if roll>=13.:return "LEAN %d°    /    SLOW"%roundi(roll)
+	if car.bank_warning():
+		return "BANK %d°    /    %d M"%[roundi(car.terrain_preview.bank_degrees),roundi(car.warning_range())]
+	if car.warning_range()>=0.:
+		return "SHARP CREST    /    %d M"%roundi(car.warning_range())
+	return ""
+
+
+func _attitude(at:Vector2,notice:String) -> void:
+	var car=field.pilot.rover
+	var width:=measure(notice,21,SMALL)+96.
+	var panel:=Rect2(at-Vector2(7.,20.),Vector2(width,40.))
+	draw_rect(panel,Color(.028,.018,.011,.92))
+	draw_rect(Rect2(panel.position,Vector2(4.,panel.size.y)),color_warn)
+	var pos:=at+Vector2(32.,0.)
+	var axis:=Vector2.RIGHT.rotated(car.roll_angle())*22.
+	line(pos-Vector2(26.,0.),pos+Vector2(26.,0.),Color(PAPER,.5),2.)
+	line(pos-axis,pos+axis,color_warn,4.)
+	line(pos,pos+axis.orthogonal()*.38,color_warn,3.)
+	copy(at+Vector2(72.,0.),notice,21,PAPER,SMALL)
+
+
 func _readouts() -> void:
 	var origin := Vector2(margin,span.y-margin-13.)
 	veil(Rect2(0.,span.y-297.,581.,297.),Vector2.DOWN,.83)
 	veil(Rect2(span.x-741.,span.y-237.,741.,237.),Vector2.ONE,.75)
-	copy(origin-Vector2(0,77),location,22,PAPER,SMALL,0.,true)
+	var caution:=terrain_notice() if field.pilot.driving else ""
+	if caution.is_empty():copy(origin-Vector2(0,77),location,22,PAPER,SMALL,0.,true)
+	else:_attitude(origin-Vector2(0,77),caution)
 	if show_meters:
 		if field.pilot.driving:
 			_gauge(origin-Vector2(0,39),"CELL",field.pilot.charge/field.pilot.BATTERY,color_ok)
 			var speed: float = field.pilot.rover.forward_mps
 			copy(origin,"%.1f M/S" % absf(speed),29,PAPER,DISPLAY,0.,true)
 			var assisted: bool = field.pilot.rover.assist_active
-			copy(origin+Vector2(177,0),("BRAKE ASSIST" if assisted else field.instruments.gear_code),
+			var transmission:String=field.instruments.gear_code
+			if field.pilot.rover.low_range:transmission+="   /   LOW"
+			copy(origin+Vector2(177,0),("BRAKE ASSIST" if assisted else transmission),
 					19,color_warn if assisted else OKAY,SMALL,0.,true)
 		else:
 			_gauge(origin-Vector2(0,39),"O2",field.oxygen,color_ok)
@@ -394,10 +435,13 @@ func _readouts() -> void:
 	if field.pilot.driving:
 		ctl = {"camera":"View","use":field.pilot.seat_action}
 		ctl["back"]="Rear view"
+		var show_range:bool=not field.pilot.needs_jacks and (field.pilot.rover.speed_mps<.85 or field.pilot.rover.low_range)
+		if show_range:ctl["run"]="High range" if field.pilot.rover.low_range else "Low range"
 		if not field.pilot.chase:
 			remote=Vector2(span.x-margin,span.y-25.)
 			var length:=measure("View",21,strong)+measure(ctl.use,21,strong)+tag_width(controls.hint("camera"),18)+tag_width(controls.hint("use"),18)+81.
 			length+=measure("Rear view",21,strong)+tag_width(controls.hint("back"),18)+39.
+			if show_range:length+=measure(ctl.run,21,strong)+tag_width(controls.hint("run"),18)+39.
 			draw_rect(Rect2(remote-Vector2(length,21.),Vector2(length+16.,42.)),SHADE)
 	elif field.frames>0 or field.arrival.deployed():
 		ctl["build"]="Build"

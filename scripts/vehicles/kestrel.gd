@@ -15,6 +15,8 @@ const DROOP := 0.245
 const BUMP := 0.215
 const MAX_SPEED := 16.0
 const REVERSE_SPEED := 5.2
+const LOW_FORWARD := 3.2
+const LOW_REVERSE := 2.2
 const WHEEL_COUNT := 6
 const ROAD_LAYER := 1
 const ROVER_LAYER := 4
@@ -37,11 +39,16 @@ var speed_mps := 0.0
 var forward_mps := 0.0
 var load_kg := 0.0
 var grounded_wheels := 0
+var _traction_ratio := TREAD_GRIP
+var _traction_ceiling := TREAD_GRIP
 var parked := true
 var assist_enabled := true
+var low_range := false
 var assist_active := false
 var assist_brake := 0.0
 var terrain_limit_mps := MAX_SPEED
+var terrain_preview:RidgeAssist:
+	get:return _assist
 # World points and normals only have meaning for grounded wheels. Indices follow Art.WHEEL_IDS.
 var contact_points := PackedVector3Array()
 var contact_normals := PackedVector3Array()
@@ -69,6 +76,20 @@ var _missing_tile := false
 var _displayed := -1
 var _drive_force := 0.0
 var _brake_fraction := 0.0
+
+
+func roll_angle() -> float:
+	return atan2(-basis.x.y,basis.y.y)
+
+
+func bank_warning() -> bool:
+	return absf(roll_angle())>deg_to_rad(13.) or _assist.bank_degrees>=14.
+
+
+func warning_range() -> float:
+	if absf(roll_angle())>deg_to_rad(13.):return 0.
+	if _assist.bank_degrees>=14.:return _assist.bank_distance
+	return _assist.lip_distance
 
 
 func make(quality: int) -> void:
@@ -161,6 +182,10 @@ func set_load(kg: float) -> void:
 	mass = DRY_MASS + load_kg
 	var carried := load_kg / mass
 	center_of_mass = Vector3(0.0, 0.94 + 0.47 * carried, 1.30 * carried)
+	# Regenerative braking in reverse tips a tall load over the rear axle
+	# before the tread runs out of grip. Limit tangential force by the
+	# available restoring moment. Allow for strut travel and transients.
+	_traction_ratio = minf(TREAD_GRIP, .74 * (HALF_BASE - center_of_mass.z) / center_of_mass.y)
 	# kg m². A dense battery keel keeps the cabin's centre of gravity low.
 	inertia = Vector3(2.24, 3.02, 1.22) * DRY_MASS + Vector3(1.67, 2.07, 0.72) * load_kg
 	_wake()
@@ -308,6 +333,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# The six motors apportion torque by instantaneous wheel pressure. Do not
 	# apply the entire chassis demand to a lone cleat on takeoff or landing.
 	var reference := maxf(total_load, mass * LUNAR_G * 0.68)
+	# Cross a hollow or a lip on the tail tyres alone and even normal
+	# regenerative torque can keep the nose in the air. Unwind the brake
+	# until the middle bogies carry weight again.
+	var tail_share := (wheel_pressure[4] + wheel_pressure[5]) / reference
+	_traction_ceiling = _traction_ratio * (1. - .68 * smoothstep(.84, .98, tail_share))
 	for i in WHEEL_COUNT:
 		if wheel_grounded[i]:
 			_contact(i, state, wheel_pressure[i] / reference)
@@ -322,13 +352,20 @@ func _powertrain() -> void:
 	var direction := signf(_throttle)
 	var limit := MAX_SPEED if direction >= 0.0 else REVERSE_SPEED
 	# Steering requests a slower corner before the tyres run out of grip.
-	limit *= 1.0 - 0.50 * _steer * _steer
+	if low_range:
+		limit = LOW_REVERSE if direction<0. else LOW_FORWARD
+	limit *= 1.0 - (.18 if low_range else .50) * _steer * _steer
 	var rate := direction * forward_mps
 	var torque := 1.0 - smoothstep(limit * 0.79, limit * 1.045, rate)
 	var motor := _throttle * torque * DRY_MASS * 1.53
 	if direction < 0.0:
 		motor *= 0.79
 	_brake_fraction = maxf(_brake, smoothstep(limit, limit + 3.0, rate) * absf(_throttle) * 0.49)
+	if low_range:
+		# Hold a low descent speed even with the trigger released. The
+		# retarders still share the measured wheel loads and grip limits.
+		var gear_limit:=LOW_REVERSE if forward_mps<0. else LOW_FORWARD
+		_brake_fraction=maxf(_brake_fraction,smoothstep(gear_limit*.94,gear_limit*1.17,speed_mps))
 	_brake_fraction = maxf(_brake_fraction, assist_brake)
 	if rate < -0.32:
 		# Regenerate to a stop before applying reverse torque.
@@ -397,6 +434,9 @@ func _contact(i: int, state: PhysicsDirectBodyState3D, load_fraction: float) -> 
 	demand_x += hold * share * LUNAR_G * along.y
 	demand_y += share * LUNAR_G * across.y
 	# The motor, brakes and lateral correction share the same contact patch.
+	# Feedback is local to each contact. The remaining traction circle
+	# still governs turns, and no force is applied to an airborne wheel.
+	demand_x = minf(demand_x, pressure * _traction_ceiling)
 	var grip := pressure * TREAD_GRIP
 	var side_force := clampf(demand_y, -grip, grip)
 	var available := sqrt(maxf(0.0, grip * grip - side_force * side_force))

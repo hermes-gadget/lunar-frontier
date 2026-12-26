@@ -4,6 +4,8 @@ render_mode unshaded;
 // Map north is local −Z. A contour interval is expressed in world metres.
 uniform sampler2D elevation : filter_linear, repeat_disable;
 uniform vec2 center_xz = vec2(0.0);
+// Field atlas remains north-up. The Kestrel plot uses chassis right.
+uniform vec2 map_right = vec2(1., 0.);
 uniform vec2 extent = vec2(6200.,4000.);
 uniform float metres_per_pixel = 5.0;
 uniform float interval = 20.0;
@@ -24,7 +26,8 @@ float grid_line(vec2 p,float division,float px){
 	return 1.-smoothstep(.02,px*1.16,min(range.x,range.y));
 }
 void fragment(){
-	vec2 where=center_xz+(UV-.5)*extent;
+	vec2 local_offset=(UV-.5)*extent;
+	vec2 where=center_xz+local_offset.x*map_right+local_offset.y*vec2(-map_right.y,map_right.x);
 	float edge=max(abs(where.x),abs(where.y));
 	float s=max(metres_per_pixel*.76,1.0);
 	float h=height_at(where);

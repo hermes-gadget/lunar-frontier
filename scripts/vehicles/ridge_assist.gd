@@ -11,12 +11,22 @@ const CRAWL := 2.35
 const APPROACH_DECEL := 1.42
 
 var limit_mps := CRUISE
+var bank_degrees:=0.
+var bank_distance:=0.
+var lip_distance:=-1.
 var _next_sample := 0.0
 
 
 func reset() -> void:
 	_next_sample = 0.0
 	limit_mps = CRUISE
+	_clear_preview()
+
+
+func _clear_preview() -> void:
+	bank_degrees=0.
+	bank_distance=0.
+	lip_distance=-1.
 
 
 func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
@@ -29,14 +39,47 @@ func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
 		_next_sample = INTERVAL
 		var direction := state.linear_velocity.slide(Vector3.UP).normalized()
 		if direction.length_squared() > 0.5:
-			limit_mps = _survey(state.get_space_state(), ray, state.transform.origin, direction, speed)
+			var space:=state.get_space_state()
+			limit_mps = _survey(space, ray, state.transform.origin, direction, speed)
+			var turn:=state.angular_velocity.y
+			if absf(turn)>.115:
+				_on_bend(space,ray,state.transform.origin,direction,speed,turn)
 	if limit_mps >= CRUISE:
 		return 0.0
 	return smoothstep(limit_mps - 0.75, limit_mps + 0.53, speed)
 
 
+# The vehicle can turn across a steep bank while its current tangent still
+# points down a level road. Extend the measured yaw rate for up to 2.4 s.
+# Only the inclinometer uses this prediction. Braking uses ground on course.
+func _on_bend(space:PhysicsDirectSpaceState3D,ray:PhysicsRayQueryParameters3D,
+		origin:Vector3,direction:Vector3,speed:float,turn:float) -> void:
+	for seconds:float in [1.2,1.8,2.4]:
+		var angle:=turn*seconds
+		var distance:=speed*seconds
+		if absf(angle)>PI*.5 or distance>32.:break
+		var chord:=2.*speed*sin(angle*.5)/turn
+		var centre:=origin+direction.rotated(Vector3.UP,angle*.5)*chord
+		var offset:=direction.rotated(Vector3.UP,angle).cross(Vector3.UP)*HALF_WIDTH
+		var span:=Vector3.UP*(4.5+distance*.95)
+		ray.from=centre-offset+span
+		ray.to=centre-offset-span
+		var left:=space.intersect_ray(ray)
+		if left.is_empty():continue
+		ray.from=centre+offset+span
+		ray.to=centre+offset-span
+		var right:=space.intersect_ray(ray)
+		if right.is_empty():continue
+		var height:=absf(right.position.y-left.position.y)
+		var degrees:=rad_to_deg(atan2(height,2.*HALF_WIDTH))
+		if degrees>bank_degrees:
+			bank_degrees=degrees
+			bank_distance=distance
+
+
 func _survey(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQueryParameters3D,
 		origin: Vector3, direction: Vector3, speed: float) -> float:
+	_clear_preview()
 	var side := direction.cross(Vector3.UP)
 	var previous_ground := 0.0
 	var previous_slope := 0.0
@@ -62,6 +105,13 @@ func _survey(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQueryParameters3D,
 		var slope := (ground - previous_ground) / SPACING if i > 0 else 0.0
 		var bank := (samples.z - samples.x) * 0.5 / HALF_WIDTH
 		var grade := maxf(absf(slope), absf(bank))
+		if distance<=clampf(3.*speed+6.,12.,32.):
+			var crossfall:=rad_to_deg(atan(absf(bank)))
+			if crossfall>bank_degrees:
+				bank_degrees=crossfall
+				bank_distance=distance
+			if i>=2 and lip_distance<0. and previous_slope-slope>.25:
+				lip_distance=distance-SPACING
 		var safe := lerpf(CRUISE, CRAWL, smoothstep(0.17, 0.73, grade))
 		# A diagonal rut can pitch the belly into the opposite lip even
 		# when the averaged crest and all three grades look passable.

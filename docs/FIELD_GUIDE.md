@@ -27,6 +27,10 @@ Open the map, find Cold Cut and mark it. The valley begins beyond your first qua
 
 The map lists straight-line distances. A gold course on the map shows a possible drive. The card below lists the road distance, estimated energy, steepest grade and expected remaining charge. Allow extra for steep climbs and detours. The visor draws a few markers in front of you. When an amber speed appears, brake early. A loaded rover can slide past a turn on a steep descent. Once there, look for a clear spot to park. Use the white line you actually drove to plan freight. Stop within cargo range or walk up to a marked installation to end guidance. A pin placed by hand stays until you clear it.
 
+Press **Shift** or click the **left stick** while seated to engage low range. Use it before a tight turn, a blind descent or a loaded reverse. Watch the bank warning for the distance to a steep cross slope. **LEAN** means the chassis is already rolling. Ease off, point down a gentle route and brake with room to spare. In lunar gravity a full load can take several truck lengths to stop.
+
+The passenger screen shows the ground ahead with your heading at the top. Check rocks, installations and the course against its 25 m and 50 m rings. Six contact indicators show what the wheels are doing. The screen switches to the tail camera in reverse.
+
 In the cab, hold the right mouse button or B for the rear camera. It also starts when you back up. The corner inset keeps the view in sight if the passenger screen falls outside your field of view. In chase view, hold that same button to look over the front of the truck toward the load. Release it to restore your original angle. Use the steering stick for direction and the triggers for forward and reverse.
 
 Check the three W06 scales on the cargo rails and tailgate from outside. The pale readout turns aqua as freight arrives, then amber at 935 kg. The last segment lights only at the 1,100 kg limit. Mixed consignments show a total mass. See Cargo for the individual products.
@@ -51,7 +55,7 @@ The region map faces north. Compare terrain and current sunlight with the power 
 |---|---|---|
 | Move or steer | WASD | Left stick |
 | Look | Mouse | Right stick |
-| Sprint | Shift | Left stick click |
+| Sprint on foot or toggle low range in Kestrel | Shift | Left stick click |
 | Jump or brake | Space | A |
 | Interact | E | X |
 | Focus view | Hold left mouse | Hold RT |

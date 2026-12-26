@@ -309,3 +309,9 @@
 
 * **Fixed.** At 2,453 seconds the stopped Cold Cut miner lost 47 W of idle power. Its standalone bank was empty. A perfectly supplied workshop on Grid 01 interrupted a wait with four operations still pending. A targeted wait now checks the circuits of the chosen line or the two freight terminals. Essential power cuts still stop the clock across all grids.
 * **Replay correction.** Starting the first crew arrival from scratch went straight from the first ice haul to the final walk to Hearth. The replay now builds the workshop and drives the final delivery before that walk. It also reacquires Kestrel after the work-order test reloads the game.
+
+
+### Heavy reverse stops
+
+* **Fixed.** The independent driver overturned several times hauling thirteen basalt pallets. A 1,066 kg fixture reproduced a 111° pitch even on level ground braking from 5.12 m/s in reverse. Limiting wheel torque by the loaded pitch margin fixed the flat stop. Two measured trail sections still lifted the front wheels until the controller responded to suspension loads as well. Real terrain can still overturn the rover. Low range and a bank indicator help prevent it. Recovery jacks remain available.
+* **Fixed.** The old deck meter used 1,600 kg at full scale. It now reaches full scale at the actual 1,100 kg limit. The course prompt accounts for driving backwards.

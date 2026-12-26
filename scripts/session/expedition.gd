@@ -204,7 +204,9 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	layer.add_child(visor)
 	visor.setup(self,inputs)
 	add_child(instruments)
-	if instruments.setup(pilot.rover,level):instruments.bind_inset(visor.aft)
+	if instruments.setup(pilot.rover,level):
+		instruments.bind_inset(visor.aft)
+		instruments.bind_navigation(chart)
 	if not seat.setup(pilot.rover,level):
 		add_child(seat)
 		push_error("Missing Kestrel control yoke")
@@ -449,6 +451,12 @@ func input(event: InputEvent) -> void:
 		audio.one("select","Interface")
 	elif inputs.pressed(event,"jump") and not pilot.driving:
 		_jump = true
+	elif pilot.driving and inputs.pressed(event,"run"):
+		pilot.rover.low_range=not pilot.rover.low_range
+		audio.one("select","Interface")
+		inputs.rumble(.17,.06,.105)
+		if pilot.rover.low_range:report("Low range","3.2 m/s forward   /   2.2 m/s reverse")
+		else:report("High range","Full travel speed available.")
 	elif inputs.pressed(event,"camera"):
 		if pilot.driving:
 			pilot.toggle_camera()

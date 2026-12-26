@@ -3,6 +3,7 @@ extends Node3D
 ## and an optional HUD inset. The pilot/controller supplies normalized demand.
 const Kestrel := preload("res://scripts/vehicles/kestrel.gd")
 const FONT := preload("res://assets/identity/transit.ttf")
+const Plot:=preload("res://scripts/vehicles/route_display.gd")
 const DISPLAY_MASK := 1 << 18
 const HANDS_MASK := 1 << 19
 const FEED_WIDTH := [288, 384, 512, 704]
@@ -27,6 +28,8 @@ var _quality := 2
 var _render := false
 var _pilot: Node3D
 var _screen: MeshInstance3D
+var console:Plot
+var _plot_face:MeshInstance3D
 var _badge: MeshInstance3D
 var _gear: Label3D
 var _legend: Label3D
@@ -80,11 +83,23 @@ func set_detail(quality: int) -> void:
 	if _quality == next and (not _feed or _feed.size == size):
 		return
 	_quality = next
+	if console:console.detail(_quality)
 	if _feed:
 		_feed.size = size
 		_eye.far = [51., 71., 105., 135.][_quality]
 		_feed.mesh_lod_threshold = [3.25, 2.5, 2.0, 1.5][_quality]
 		_phase = 1.
+
+
+func bind_navigation(survey:Plot.Chart) -> void:
+	if not _render or console:return
+	console=Plot.new()
+	console.build(survey,_quality)
+	add_child(console)
+	_plot_face=_panel(_screen.get_parent(),"TraverseChart",Vector2(.488,.244),_screen.position,Color.WHITE)
+	var glass:=_plot_face.material_override as StandardMaterial3D
+	glass.albedo_texture=console.get_texture()
+	_plot_face.hide()
 
 
 func bind_inset(rect: TextureRect) -> void:
@@ -146,6 +161,10 @@ func sample(delta: float, cockpit_active: bool, drive_request: float, rear_held 
 	var wanted := cockpit_active and (gear_code == "R" or rear_held)
 	if wanted != rear_active:
 		_switch(wanted)
+	if console:
+		var live:=cockpit_active and not rear_active
+		_plot_face.visible=live or (_plot_face.visible and not rear_active and console.in_cabin())
+		console.sample(delta,live)
 	if not rear_active or not _due(delta):
 		return
 	var far_weight := 1. if rear_held and gear_code != "R" else smoothstep(.45, 3.35, absf(velocity))
@@ -224,12 +243,14 @@ func _detach() -> void:
 	if is_instance_valid(_feed):
 		_feed.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	# The two panels and barrel live on anchors outside this node's subtree.
-	for part in [_pilot, _screen, _camera_body, _feed]:
+	for part in [_pilot, _screen, _camera_body, _feed, _plot_face, console]:
 		if is_instance_valid(part):
 			part.free()
 	_vehicle = null
 	_pilot = null
 	_screen = null
+	_plot_face=null
+	console=null
 	_stock_speed = null
 	_camera_body = null
 	_feed = null
@@ -295,9 +316,10 @@ func _mount(panel: Node3D, aft: Node3D) -> void:
 
 
 func _dial(velocity: float) -> void:
-	if _gear.text != gear_code:
+	var text:String="LOW" if _vehicle.low_range and gear_code!="P" else GEAR[gear_code]
+	if _gear.text != gear_code or _legend.text != text:
 		_gear.text = gear_code
-		_legend.text = GEAR[gear_code]
+		_legend.text = text
 		var tint := REVERSE if gear_code == "R" else READOUT
 		_legend.modulate = tint
 		(_badge.material_override as StandardMaterial3D).albedo_color = tint

@@ -58,12 +58,13 @@ func record() -> Dictionary:
 	return {"frame":rover.transform,"v":rover.linear_velocity,"spin":rover.angular_velocity,
 			"cleared":unlocked,"charge":charge,"chase":chase,"seat":driving,
 			"lights":headlamps,"yaw":yaw,"pitch":pitch,"load":rover.load_kg,
-			"plug":service.station,"inverter":service.mode,"auto_lamps":automatic_lighting}
+			"plug":service.station,"inverter":service.mode,"auto_lamps":automatic_lighting,"low_range":rover.low_range}
 
 
 func restore(data: Dictionary) -> void:
 	rover.recover(data.frame)
 	rover.set_load(data.load)
+	rover.low_range=data.get("low_range",false)
 	unlocked = data.cleared
 	charge = data.charge
 	service.attach(data.get("plug",0),data.get("inverter",0))
@@ -236,7 +237,9 @@ func tick(dt: float, inputs: Controls, can_drive: bool) -> void:
 	_cam_heading = lerp_angle(_cam_heading,rover.rotation.y,1.-exp(-dt*5.2))
 	_chase_anchor = _chase_anchor.lerp(rover.position+Vector3.UP*1.88,1.-exp(-dt*12.))
 	_spring = lerpf(_spring,clampf(-rover.linear_velocity.y*.012,-.044,.044),1.-exp(-dt*9.))
-	var use_kw := .84 + absf(throttle)*(12.+rover.speed_mps*1.50)*(1.+rover.load_kg*.00036)
+	var traction:=12.+rover.speed_mps*1.50
+	if rover.low_range:traction=4.+2.*minf(rover.speed_mps,rover.LOW_FORWARD)
+	var use_kw := .84 + absf(throttle)*traction*(1.+rover.load_kg*.00036)
 	charge = maxf(0.,charge-use_kw*dt/3600.)
 	if charge<=4.0 and not _power_pulse:
 		_power_pulse = true

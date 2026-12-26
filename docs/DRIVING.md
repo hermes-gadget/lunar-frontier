@@ -22,6 +22,12 @@ Preload `res://scripts/vehicles/kestrel.gd`, construct one body, call `make(qual
 
 The terrain assist samples three longitudinal lines every 0.12 simulation seconds, up to 60 m ahead. Its braking envelope accounts for grade changes, bank transitions, downward gravitational work and actuator lag. It can slow an approach. The driver still chooses the line, and steep oblique crater rims can launch the vehicle.
 
+## Loaded descents
+
+Low range targets 3.2 m/s forward and 2.2 m/s in reverse. Releasing the trigger engages the retarder above the selected speed. It needs ground contact. The setting travels with the driver in saved games. Reverse braking uses the distance between the loaded centre of mass and the rear axle to bound the pitch moment. The controller also releases torque progressively when the rear pair carry over 84% of reference load. There is no extra downforce.
+
+Bank warnings start at 14° of crossfall. On a bend, paired probes check the predicted wheel positions along an arc up to 2.4 seconds ahead. The driver sees the range along the arc. Above 13° of actual body roll the display switches to the measured angle. The preview does not steer.
+
 ## Regression checks
 
 From the project root with the GLB imported, run the two tests separately.
