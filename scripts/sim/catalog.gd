@@ -67,6 +67,10 @@ const CARDS := {
 		"height":7.32,"kw":.54,"priority":2,"unlock":3,"art":"freight/dispatch","capacity":108,"rail":true,
 		"parts":{"railstock":1,"motor":1},
 		"note":"Link road freight to a conveyor. Leave a clear approach through both ends of the marked lane."},
+	"overpass":{"name":"Sled crossing","code":"S13","cost":5,"size":Vector2(48,4),
+		"height":7.23,"kw":.06,"priority":2,"unlock":3,"art":"overpass/overpass","capacity":6,"rail":true,
+		"parts":{"railstock":1,"drive":1,"truss":1},
+		"note":"Carry six pallets over a road. Centre the raised span on the lane and connect power at the intake."},
 	"cold":{"name":"Cryogenic plant","code":"P09","cost":10,"size":Vector2(5,4),
 		"height":5.39,"kw":13.,"priority":3,"unlock":5,"art":"freight/cold","capacity":32,"rail":true,
 		"parts":{"cryoloop":1,"valves":1},
@@ -111,6 +115,24 @@ static func crate(key: String, low := false) -> String:
 	return "res://assets/"+str(CARGO[key].art)+("_far" if low else "")+".glb"
 
 
+# Long installations have an operator station and feed point well away
+# from their geometric centre. Distances to them are measured in world space.
+static func panel(u:Dictionary) -> Vector3:
+	if u.get("kind","")=="overpass":
+		return u.position+Vector3(-21.952,1.378,-1.795).rotated(Vector3.UP,u.yaw)
+	return u.position
+
+
+static func power_point(u:Dictionary) -> Vector3:
+	if u.kind=="overpass":
+		return u.position+Vector3(-22.913,.746,-1.835).rotated(Vector3.UP,u.yaw)
+	return u.position
+
+
+static func span(a:Dictionary,b:Dictionary) -> float:
+	return power_point(a).distance_to(power_point(b))
+
+
 static func rail_port(point: Vector3, yaw: float, inlet: bool) -> Vector3:
 	var p := RAIL_TIP
 	if inlet: p.x *= -1.
@@ -119,6 +141,8 @@ static func rail_port(point: Vector3, yaw: float, inlet: bool) -> Vector3:
 
 static func port(u: Dictionary, socket: String) -> Vector3:
 	if socket=="C": return u.position+Vector3(0,RAIL_HEIGHT,PORT_OFFSET).rotated(Vector3.UP,u.yaw)
+	if u.kind=="overpass":
+		return u.position+Vector3(-24. if socket=="A" else 24.,1.05,0).rotated(Vector3.UP,u.yaw)
 	if u.kind=="dispatch":
 		return u.position+Vector3(3.48,RAIL_HEIGHT,6. if socket=="A" else -6.).rotated(Vector3.UP,u.yaw)
 	return rail_port(u.position,u.yaw,socket=="A")

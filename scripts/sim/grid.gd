@@ -98,7 +98,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 		if not conducts(wire): continue
 		var bus: Dictionary = nets[parent[wire.a]]
 		bus.leads+=1
-		var span: float = units[wire.a].position.distance_to(units[wire.b].position)
+		var span: float = Catalog.span(units[wire.a],units[wire.b])
 		bus.length+=span
 		if wire.get("mode","")=="trunk": bus.trunk+=span
 	for bus: Dictionary in nets.values():

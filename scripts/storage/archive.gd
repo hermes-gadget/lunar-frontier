@@ -8,6 +8,7 @@ const MAGIC := 0x4C465231
 const FORMAT := 1
 const MAX_BYTES := 48*1024*1024
 const HEADER := 48
+const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Book := preload("res://scripts/sim/process_book.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
@@ -116,6 +117,7 @@ static func _yard(data: Variant) -> bool:
 				if record.has("recipe") and (not Book.RULES.has(record.recipe) or Book.RULES[record.recipe][0]!=record.kind): return false
 				if record.has("crew_kw") and (not record.crew_kw is float or not is_finite(record.crew_kw) or record.crew_kw<0. or record.crew_kw>2.):return false
 				if not record.get("canopy",true) is bool or not record.get("protected",false) is bool:return false
+				if record.kind=="overpass" and not Crossing.valid(record):return false
 				if record.kind=="receiver":
 					if not record.get("priority_beam") is bool:return false
 					if not record.get("acquire") is float or not is_finite(record.acquire):return false

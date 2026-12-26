@@ -43,3 +43,8 @@ The regional test supplies guidance checkpoints to an automatic driver. It canno
 | Landing Bench to Sun Saddle | 27.5 s | 112.8 m | 21.1 s |
 
 Values are from the specified simulation fixtures, not wall-clock performance measurements. Exact lengths vary with stop positions.
+
+
+## Crossing the service lane
+
+The S13 reserves a 48 × 4 m construction pad. Route clearance uses separate pier envelopes and the raised section. A straight road can pass below the centre. Keep stops and jack positions outside the rack. When grading changes under a live road, the path is fitted again and traffic positions keep their progress in both directions. See the [rig, physical test and reference drawings](../art/overpass/README.md).

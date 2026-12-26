@@ -11,6 +11,7 @@ const Annex := preload("res://scripts/structures/annex.gd")
 const Tern := preload("res://scripts/vehicles/tern.gd")
 const Receiver:=preload("res://scripts/structures/receiver.gd")
 const Plant := preload("res://scripts/structures/plant.gd")
+const Overpass:=preload("res://scripts/structures/overpass.gd")
 const Footing:=preload("res://scripts/structures/footing.gd")
 const Lead := preload("res://scripts/structures/lead.gd")
 const Track := preload("res://scripts/structures/track.gd")
@@ -54,12 +55,13 @@ func resolution(detail: int) -> void:
 	for obj:Node3D in rigs.values():
 		var footing:=obj.get_node_or_null("RegolithContact") as Footing
 		if footing:footing.set_quality(quality)
-		if obj is Receiver:obj.set_quality(quality)
+		if obj is Receiver or obj is Overpass:obj.set_quality(quality)
 		elif obj is Plant and obj.handler:obj.handler.set_quality(quality)
 
 
 static func assembly(kind: String, mineral: String, physical: bool) -> Node3D:
 	if kind=="receiver":return Receiver.make(physical)
+	if kind=="overpass":return Overpass.make(physical)
 	if kind=="hearth":
 		var home:=Hearth.new()
 		home.make()
@@ -80,6 +82,7 @@ func _install(u: Dictionary) -> void:
 	obj.set_meta("work_id",u.id)
 	rigs[u.id]=obj
 	add_child(obj)
+	if obj is Overpass:obj.set_quality(quality)
 	if obj is Receiver:
 		obj.set_quality(quality)
 		_track_orbit(obj,u,0.)
@@ -266,6 +269,8 @@ func update(dt: float, eye: Vector3, feet: Vector3) -> void:
 			_room(u,obj,feet,dt)
 		elif obj is Receiver:
 			_track_orbit(obj,u,dt)
+		elif obj is Overpass:
+			if distance<640000.:obj.sample(u,yard._accum,eye)
 		elif distance<202500.:
 			var spin: float = u.shaft
 			var phase: float=u.phase
@@ -339,6 +344,7 @@ func aim(camera: Camera3D, operator: CharacterBody3D, reach:=9., include_lines:=
 	for entries: Dictionary in [yard.caches,yard.units]:
 		for u: Dictionary in entries.values():
 			var pos: Vector3=u.position+Vector3.UP*(1.51 if u.has("kind") else .43)
+			if u.get("kind","")=="overpass":pos=Catalog.panel(u)
 			var d: float=pos.distance_to(src)
 			if d>reach or d<.04: continue
 			var score:=1.-fwd.dot(src.direction_to(pos))+.000004*d

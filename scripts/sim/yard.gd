@@ -10,6 +10,7 @@ const Generator := preload("res://scripts/sim/generators.gd")
 const Pressure := preload("res://scripts/sim/pressure.gd")
 const Way := preload("res://scripts/sim/guideway.gd")
 const Line := preload("res://scripts/sim/production.gd")
+const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
 const Fleet:=preload("res://scripts/routes/fleet.gd")
@@ -22,7 +23,7 @@ const DOCK_RADIUS := 12.
 const TAILGATE_RADIUS := 8.
 const FRAME_RADIUS := 22.
 const ERECT := {"hearth":5.2,"solar":3.65,"mast":3.4,"press":3.2,"digger":3.2,
-	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"receiver":6.8,"fission":12.}
+	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"overpass":6.85,"receiver":6.8,"fission":12.}
 const HABITABLE := ["hearth","crew_wing","workshop"]
 signal changed(reason: String, id: int)
 signal produced(unit: int, output: Dictionary)
@@ -95,6 +96,7 @@ func rebuild(grade := false) -> void:
 		if r.get("inlet","A")=="C": units[r.b].merge=true
 	if grade:
 		field.grade(Foundation.beds(units))
+		fleet.planner.regrade()
 		for r: Dictionary in lines.values():
 			var path := Way.plan(units[r.a],units[r.b],field,r.get("outlet","B"),r.get("inlet","A"))
 			if not path.ok: continue
@@ -246,6 +248,14 @@ func spend(quantity: int, at: Vector3) -> int:
 	return quantity
 
 
+func _under_span(site:Dictionary) -> int:
+	# The protective work area covers the entire width of a truck and its
+	# overhang. Leave a running service in place between installations.
+	for task:Dictionary in fleet.lines.values():
+		if Foundation.inside(fleet.pose(task).origin,site,5.1):return task.id
+	return 0
+
+
 func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_price := true) -> Dictionary:
 	if not Catalog.CARDS.has(kind): return {"ok":false,"message":"Unknown installation."}
 	var spec: Dictionary = Catalog.CARDS[kind]
@@ -267,11 +277,17 @@ func preview(kind: String, point: Vector3, yaw: float, avoid: Array = [], check_
 		info.message="Aim at a free rear collar on "+Catalog.noun(spec.collar)+"."
 		return info
 	if not info.ok: return info
-	var road:=fleet.traffic.occupied(info.center,info.yaw,info.size)
+	var road:=fleet.traffic.occupied(info.center,info.yaw,info.size,kind)
 	if road>0:
 		info.ok=false
 		info.message="Leave room for Tern %02d. Move the site off its route."%road
 		return info
+	if kind=="overpass":
+		var waiting:=_under_span(info)
+		if waiting:
+			info.ok=false
+			info.message="Wait for Tern %02d to clear the work area."%waiting
+			return info
 	var separation := keep_clear(kind,info.position)
 	var needed := missing(spec.get("parts",{}),info.position)
 	if not unlocked(kind):
@@ -315,6 +331,7 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 		u.priority_beam=false
 	if kind in HABITABLE: Pressure.prime(u)
 	if kind=="junction": Turnout.initialise(u)
+	if kind=="overpass":Crossing.initialise(u)
 	units[id]=u
 	_was_built[kind]=true
 	if plan.parent>0: _add_wire(plan.parent,id,"internal")
@@ -323,7 +340,7 @@ func construct(kind: String, p: Vector3, yaw: float, avoid: Array = [], link_nea
 		var target := 0
 		for other: Dictionary in units.values():
 			if id==other.id: continue
-			var d: float = plan.position.distance_to(other.position)
+			var d:=Catalog.span(u,other)
 			if d<best:
 				best=d
 				target=other.id
@@ -345,7 +362,7 @@ func high_voltage(a: int,b: int) -> bool:
 
 func link_check(a: int,b: int) -> String:
 	if a==b or not units.has(a) or not units.has(b): return "Choose another machine."
-	var span: float = units[a].position.distance_to(units[b].position)
+	var span:=Catalog.span(units[a],units[b])
 	if high_voltage(a,b):
 		if span>Generator.TRUNK: return "Transmission reel ends at 1.4 km. Add a pylon."
 	elif span>Power.WIRE_LIMIT:
@@ -419,7 +436,7 @@ func rail(a: int,b: int) -> int:
 	var id := new_id()
 	lines[id]={"id":id,"a":a,"b":b,"cost":cost,"path":path,"filter":"","enabled":true,
 		"running":false,"cars":[],"delivered":0,"cooldown":0.,"next_car":1,"duty":"idle","candidate":"",
-		"outlet":path.outlet,"inlet":path.inlet,"deck_start":units[a].kind=="junction"}
+		"outlet":path.outlet,"inlet":path.inlet,"deck_start":units[a].kind in ["junction","overpass"]}
 	Work.extend(self,lines[id])
 	rebuild()
 	changed.emit("rail",id)
@@ -474,6 +491,8 @@ func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
 		if fleet.berths.has(id):return reject("Recover Tern %02d before removing its stop."%fleet.berths[id])
 		if collar(id)>0: return reject("Remove the attached pressure wing first.")
 		var check := Foundation.collision_area(u)
+		if u.kind=="overpass" and _under_span(check):
+			return reject("Wait for the truck to clear the crossing.")
 		if Foundation.inside(suit,check,.2) or Foundation.inside(rover,check,1.9):
 			return reject("Clear the work site before reclaiming it.")
 		if jobs.has(id):Work.cancel(self,id)
@@ -484,7 +503,8 @@ func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
 		Line.add(loose,u.batch)
 		Line.add(loose,u.get("parts",{}))
 		if u.get("work_kj",0.)>0.: Line.add(loose,{"water":1})
-		_store_at(u.position,loose)
+		# Keep the salvage case out of the driving lane.
+		_store_at(Catalog.panel(u),loose)
 		frames+=u.cost
 		units.erase(id)
 		ground_changed=true
@@ -584,9 +604,9 @@ func improve(id: int) -> int:
 		changed.emit("improve",id)
 		return u.level
 	if u.level>=3: return reject("Already at full specification.")
-	if u.kind not in ["solar","battery","thermal","depot","dispatch"] and Line.recipe(u).is_empty():
+	if u.kind not in ["solar","battery","thermal","depot","dispatch","overpass"] and Line.recipe(u).is_empty():
 		return reject("This installation has no upgrades.")
-	var spent := spend(u.level+1,u.position)
+	var spent := spend(u.level+1,Catalog.panel(u))
 	if spent<0: return -1
 	u.cost+=spent
 	u.level+=1
@@ -609,6 +629,7 @@ func _balance(dt: float) -> void:
 		for u: Dictionary in units.values():
 			if not Power.available(u): continue
 			if not u.powered: u.duty="no_power"
+			elif u.kind=="overpass":Crossing.advance(u,0.)
 			elif u.kind=="junction" and not u.deck.is_empty():
 				u.running=u.deck.state not in ["center","handoff"]
 				u.duty="moving" if u.running else "blocked"
@@ -641,6 +662,7 @@ func _step(dt: float) -> void:
 			if u.has("owner"):Work.finish(self,u,product)
 			produced.emit(u.id,product)
 		if u.kind=="junction": _turn(u,dt)
+		elif u.kind=="overpass":Crossing.advance(u,dt)
 	var delayed:=[]
 	for line: Dictionary in lines.values():
 		if line.has("owner"):continue
@@ -746,7 +768,7 @@ func take(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := fals
 	var source: Dictionary = units.get(id,caches.get(id,{}))
 	if source.is_empty(): return reject("Stock unavailable.")
 	if source.has("owner"):return reject("Inputs reserved by depot %02d."%source.owner)
-	if source.get("kind","")=="junction": return reject("Wait for the pallet at its destination.")
+	if source.get("kind","") in ["junction","overpass"]: return reject("Wait for the pallet at its destination.")
 	var cargo: Dictionary = source.stock
 	var range_limit := DOCK_RADIUS if by_truck else 10.
 	var position := truck_at if by_truck else p
@@ -776,7 +798,7 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 	if not units.has(id): return reject("No receiver here.")
 	var target: Dictionary = units[id]
 	if target.has("owner"):return reject("Deliver materials at depot %02d."%target.owner)
-	if target.kind=="junction": return reject("Use a connected sled conveyor.")
+	if target.kind in ["junction","overpass"]: return reject("Use a connected sled conveyor.")
 	if (truck_at if by_truck else p).distance_to(target.position)>(DOCK_RADIUS if by_truck else 10.):
 		return reject("Move closer to the receiving station.")
 	if not Line.accepts(target,item): return reject("Receiver has no inlet for this material.")

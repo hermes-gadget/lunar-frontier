@@ -18,6 +18,7 @@ class Box:
 	var portal := false
 	var rock := false
 	var id := 0
+	var sample := -1
 
 	func overlaps(at: Vector2, direction: Vector2, width: float, length: float) -> bool:
 		var side := Vector2(-direction.y, direction.x)

@@ -7,6 +7,7 @@ const Tracks := preload("res://scripts/routes/tracks.gd")
 const Clearance := preload("res://scripts/routes/clearance.gd")
 const Alignment := preload("res://scripts/routes/alignment.gd")
 const Profile := preload("res://scripts/routes/profile.gd")
+const Crossing := preload("res://scripts/sim/crossing.gd")
 
 var last_issue := {}
 var proposal := {}
@@ -172,6 +173,14 @@ func _plan(line: PackedVector2Array, obstacles: Array, proof: PackedVector2Array
 	var result := Profile.build(road.path, _field)
 	if not result.ok:
 		return _fail(result.code, result.message, result.at)
+	for part: Dictionary in obstacles:
+		if not part.has("passage"):
+			continue
+		for i in road.path.size():
+			if Crossing.blocked(result, i, part.passage):
+				var stop := i == 0 or i + 1 == road.path.size()
+				var note := "Keep loading stops out of the crossing." if stop else "Line up squarely with the crossing."
+				return _fail("building", note, road.path[i], part.id)
 	result.merge({"code": "", "message": "", "at": result.points[0], "id": 0,
 		"waypoints": _ground(line), "evidence": proof, "corrections": road.corrections,
 		"corrected": fix_buildings})

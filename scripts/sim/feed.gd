@@ -21,14 +21,16 @@ static func collect(yard) -> Dictionary:
 	var lines:Dictionary=yard.lines
 	var units:Dictionary=yard.units
 	var gates:={}
-	if jobs.is_empty():return gates
+	if jobs.is_empty() and not yard._was_built.has("overpass"):return gates
 	var incoming:={}
+	var crossings:={}
 	var outputs:={}
 	for edge:Dictionary in lines.values():
 		if edge.has("owner"):continue
 		if not incoming.has(edge.b):incoming[edge.b]=[]
 		incoming[edge.b].append(edge)
 		outputs[edge.a]=outputs.get(edge.a,0)+1
+		if units[edge.a].kind=="overpass":crossings[edge.a]=edge
 	for depot:int in jobs:
 		if not incoming.has(depot):continue
 		var need:Dictionary=units[depot].requisition.duplicate()
@@ -43,11 +45,13 @@ static func collect(yard) -> Dictionary:
 			for edge:Dictionary in incoming.get(next[0],[]):
 				for car:Dictionary in edge.cars:_reserve(need,travelling,car.item)
 				var previous:Dictionary=units[edge.a]
-				if previous.kind=="junction" and outputs[edge.a]==1:
+				if previous.kind in ["junction","overpass"] and outputs[edge.a]==1:
 					# Do not strand a reserved pallet if the operator also
 					# deposits that product or changes the order en route.
 					gates[edge.id]={"committed":true}
-					if not previous.deck.is_empty():_reserve(need,travelling,previous.deck.item)
+					if previous.kind=="overpass":
+						for car:Dictionary in previous.cars:_reserve(need,travelling,car.item)
+					elif not previous.deck.is_empty():_reserve(need,travelling,previous.deck.item)
 					var filter:String=next[1]
 					if edge.filter!="":
 						filter=edge.filter if filter in ["",edge.filter] else "closed"
@@ -73,4 +77,25 @@ static func collect(yard) -> Dictionary:
 			for item:String in need:
 				var picks:int=bill.raw.get(item,0)+maxi(0,bill.takes.get(item,0)-local.get(item,0))
 				need[item]=mini(need[item],picks)
+	for station:int in incoming:
+		if units[station].kind!="overpass":continue
+		# A rack has no destination selector. Check every fixed outlet
+		# before committing a new load to the ramp, even without a job.
+		var end:Dictionary=units[station]
+		var route:={}
+		var allowed:=""
+		while end.kind=="overpass":
+			if route.has(end.id) or not crossings.has(end.id):
+				allowed="closed"
+				break
+			route[end.id]=true
+			var belt:Dictionary=crossings[end.id]
+			if belt.filter!="":
+				allowed=belt.filter if allowed in ["",belt.filter] else "closed"
+			end=units[belt.b]
+		for edge:Dictionary in incoming[station]:
+			var gate:Dictionary=gates.get(edge.id,{"committed":true})
+			gate.pass_to=end
+			gate.pass_filter=allowed
+			gates[edge.id]=gate
 	return gates

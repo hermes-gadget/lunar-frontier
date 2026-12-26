@@ -29,7 +29,7 @@ func setup(world:Node) -> void:
 
 
 func in_range(id:int) -> bool:
-	return yard.units.has(id) and pilot.unlocked and service.accessible(pilot.rover.position,yard.units[id].position)
+	return yard.units.has(id) and pilot.unlocked and service.accessible(pilot.rover.position,Yard.Catalog.power_point(yard.units[id]))
 
 
 func plug(id:int, setting:int) -> String:

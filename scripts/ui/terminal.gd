@@ -59,7 +59,7 @@ func populate() -> void:
 	if not yard.units.has(unit_id) and not yard.caches.has(unit_id):
 		back()
 		return
-	var d: float=game.actor.position.distance_to(unit.position)
+	var d: float=game.actor.position.distance_to(Catalog.panel(unit))
 	remote=d>10. and game.camp.cabin!=unit_id
 	kicker="%s   /   %02d     ·     %s"%[info.code,unit_id,("REMOTE   " if remote else "")+distance_text(d)]
 	if clock>_until: confirm=""
@@ -152,7 +152,7 @@ func _operations() -> void:
 	if unit.has("owner"):
 		entry("work","View work order","Depot %02d"%unit.owner,COPPER,
 			"Return to the depot to manage this machine. Its current inputs are reserved.")
-	if not unit.has("owner") and not unit.stock.is_empty() and k!="junction":
+	if not unit.has("owner") and not unit.stock.is_empty() and k not in ["junction","overpass"]:
 		for item in unit.stock:
 			if Line.delivers(unit,item) or k in Yard.HABITABLE:
 				entry("take:"+item,"Collect "+Catalog.noun(item).to_lower(),str(unit.stock[item]),OKAY,
@@ -186,7 +186,7 @@ func _operations() -> void:
 	entry("switch","Switch off" if unit.enabled else "Switch on",Line.STATUS.get(unit.duty,""),WARN if unit.enabled else OKAY)
 	if k in Yard.HABITABLE:
 		entry("service","Refill and repair suit","%.0f%% air"%(unit.pressure*100.),OKAY)
-	if k in ["solar","battery","thermal","fission","dispatch","depot"] or not rule.is_empty():
+	if k in ["solar","battery","thermal","fission","dispatch","depot","overpass"] or not rule.is_empty():
 		var price: String="Max" if unit.level>=3 else "%d frames"%(unit.level+1)
 		if k=="fission": price="Fitted" if unit.get("loop",false) else "Cryocooler + panel"
 		entry("boost","Upgrade installation" if k!="fission" else "Improve cooling",price,OKAY if yard.phase>=2 or yard.sandbox else SUB,
@@ -205,6 +205,9 @@ func _cargo() -> void:
 	help="Left and right set the quantity. Take removes stock from the station. Deposit sends it back."
 	if unit.has("owner"):
 		empty="Depot %02d has reserved these inputs. Use the depot to supply or collect materials."%unit.owner
+		return
+	if not cache and unit.kind=="overpass":
+		empty="Pallets stay on the rack. Use a receiving depot to collect the load or clear the outgoing conveyor."
 		return
 	if not cache and unit.kind=="junction":
 		empty="The turntable locks its load during transfer. Collect it at the next station."
@@ -533,6 +536,9 @@ func describe(r: Rect2) -> void:
 		strip(p+Vector2(0,246),w,"Ready in","%.1f s"%unit.deploy)
 		bar(p+Vector2(0,277),w,1.-unit.deploy/Yard.ERECT.get(unit.kind,2.55))
 		return
+	if unit.kind=="overpass":
+		_crossing(p,w)
+		return
 	if unit.kind in Yard.HABITABLE:
 		strip(p+Vector2(0,227),w,"Cabin pressure","%d%%"%roundi(unit.pressure*100.))
 		if not unit.powered:
@@ -593,6 +599,35 @@ func describe(r: Rect2) -> void:
 			strip(p+Vector2(0,239),w,"Storage","%d / %d"%[Line.count(unit.stock),Line.capacity(unit)])
 			bar(p+Vector2(0,270),w,Line.fill(unit))
 		paragraph(p+Vector2(0,315),info.note,22,w,SUB)
+
+
+func _crossing(at:Vector2,w:float) -> void:
+	var lead:String=unit.cars[0].item if not unit.cars.is_empty() else ""
+	strip(at+Vector2(0,242),w,"Crossing load","%d / 6 pallets"%unit.cars.size())
+	strip(at+Vector2(0,284),w,"Rack speed","%.2f m/s"%(Yard.Crossing.speed(unit) if unit.running else 0.))
+	var from:Dictionary={}
+	var dest:Dictionary={}
+	for id:int in yard.adjacent(unit_id,yard.lines):
+		var link:Dictionary=yard.lines[id]
+		if link.a==unit_id:dest=link
+		else:from=link
+	var reason:="The rack accepts the same products as its exit. Collect freight at the next depot."
+	if not unit.enabled:reason="The cabinet is isolated. Switch it on to release the brake and resume transfers."
+	elif not unit.powered:reason="The holding brake is on. Check the supply at the cabinet beside the inlet."
+	elif dest.is_empty():reason="Connect the orange outlet to a receiving station. The rack holds until it has a destination."
+	elif not dest.enabled:reason="The exit is switched off. Check conveyor %02d in Links."%dest.id
+	elif not yard.units[dest.b].powered:reason="Restore power to "+game.fabricator.tag(dest.b)+" to clear the exit."
+	elif lead!="" and dest.filter not in ["",lead]:
+		reason="The exit filter blocks "+Catalog.noun(lead).to_lower()+". Allow it through in Links."
+	elif dest.duty=="full":reason="The next station cannot accept more cargo. Clear the receiver."
+	elif from.is_empty():reason="Connect the blue inlet at the base of the ramp to a sled conveyor."
+	elif from.filter!="" and dest.filter not in ["",from.filter]:
+		reason="The inlet and outlet filters disagree. Check both conveyors in Links."
+	strip(at+Vector2(0,326),w,"Next pallet",Catalog.noun(lead) if lead else "No cargo")
+	if lead:
+		var metres:float=unit.cars[0].s
+		bar(at+Vector2(0,362),w,metres/Yard.Crossing.EXIT)
+	paragraph(at+Vector2(0,397),reason,22,w,SUB)
 
 
 func _downlink(r:Rect2) -> void:

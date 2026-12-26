@@ -11,7 +11,7 @@ const GROUPS := [
 	["hearth","crew_wing","workshop","mast","launch"],
 	["solar","battery","wire","thermal","cell","pylon","receiver","fission"],
 	["digger","press","purifier","smelter","assembler","electrolyser","cold"],
-	["depot","rail","junction","dispatch","wire","reclaim"]]
+	["depot","rail","junction","dispatch","overpass","wire","reclaim"]]
 const TOOLS := {
 	"wire":{"name":"Power lead","code":"DC","cost":0,"unlock":1,
 		"note":"Select two installations to close a circuit. Standard cable reaches 185 m. Two pylons can span 1.4 km."},
@@ -228,6 +228,10 @@ func _detail(r: Rect2, key: String, info: Dictionary, locked: bool) -> void:
 	if info.has("collar"): figures[2]="Rear collar"
 	if key=="solar": figures[1]="4.60 kW peak"
 	if key in Grid.CELLS: figures[1]="%.2f kWh"%Grid.CELLS[key].capacity
+	if key=="overpass":
+		figures[1]="0.40 kW"
+		figures[2]="4.8 m high"
+		titles[2]="CLEARANCE"
 	if key=="cell": figures[1]="6.20 kW peak"
 	if key=="fission": figures[1]="40 kW peak"
 	if key=="receiver":figures[1]="16 kW peak"

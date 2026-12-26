@@ -184,3 +184,10 @@ Prove that the crew grid can survive shade. The clock needs **60 seconds** of au
 For the F40 route, park at the basalt outpost. Leave enough room for the radiators, an incoming T12 trunk and a place to turn the truck. Deploy the power lander and connect it to the outpost. In the pylon console, choose a second T12 within 1.4 km. The link estimate covers this span. The grid readings below it include all the live spans on the same circuit. Keep heat below the amber line on the F40 gauge. Above 67% the governor limits production.
 
 To inspect or command equipment across the valley, stand in range of a powered survey relay on the connected network. From here you can switch the workshop back on and request Long Shadow at the depot. Titanium and silica are a long way apart. Leave enough free storage for returned parts and start gathering materials while the tools are busy. The work order review separates the number of finished loads in the target from the amount of new feedstock still required.
+
+
+### Crossing a road
+
+Unlock **S13 Sled crossing** on The Long Road. Bring five frames, a rail pack, a reduction drive and a truss bundle. Set the centre over the road and align the 48 m rack with the conveyor row. The lane between the inner legs is 11.6 m wide and 4.8 m high. Avoid loading aprons and bends. Leave room to connect S12 at each end.
+
+Feed the blue intake and lead the orange outlet to a receiver. The cabinet at the foot of the blue ramp has the power socket and controls. The empty rack draws 60 W. Allow 400 W for movement. You can switch it off safely while loaded. The holding brake releases when the cabinet has power again. Check the next pallet on the console if the exit stops. Its product must match the exit filter, even if a different product is waiting behind it.

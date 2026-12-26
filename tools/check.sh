@@ -26,8 +26,8 @@ run_trial() {
 }
 if (($#==0)); then
     set -- relief structures eva crew/rig crew/channel hands/rig vehicles/drive vehicles/polar options sim/grid sim/outage sim/orbital meridian/receiver_test sim/generators sim/shore sim/recipes sim/yard \
-        sim/feed sim/turnout sim/bill sim/work_orders sim/receipts sim/long_shadow sim/provisions sim/airlock routes/history routes/survey routes/region routes/dispatch visual/works visual/flight visual/reader visual/panels visual/continuity visual/quarters \
-        visual/watch_floor visual/tern visual/harbor visual/roadboard visual/flight_deck visual/finish_line visual/first_light visual/first_order visual/parcels visual/map visual/power visual/meridian visual/splitter visual/footings
+        sim/feed sim/turnout sim/overpass sim/bill sim/work_orders sim/receipts sim/long_shadow sim/provisions sim/airlock routes/history routes/survey routes/region routes/dispatch visual/works visual/flight visual/reader visual/panels visual/continuity visual/quarters \
+        visual/watch_floor visual/tern visual/harbor visual/roadboard visual/flight_deck visual/finish_line visual/first_light visual/first_order visual/parcels visual/map visual/power visual/meridian visual/splitter visual/footings visual/overpass
 fi
 for trial in "$@"; do
     run_trial "$trial" --preview

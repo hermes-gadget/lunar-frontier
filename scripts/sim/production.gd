@@ -6,6 +6,7 @@ const Catalog := preload("res://scripts/sim/catalog.gd")
 const Grid := preload("res://scripts/sim/grid.gd")
 const Generators := preload("res://scripts/sim/generators.gd")
 const Book := preload("res://scripts/sim/process_book.gd")
+const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
 static var RECIPES: Dictionary = Book.compile()
 const STATUS := {"off":"Isolated","deploy":"Deploying","ready":"Online","making":"In production",
@@ -16,7 +17,7 @@ const STATUS := {"off":"Isolated","deploy":"Deploying","ready":"Online","making"
 	"hot":"Heat limited","water_full":"Drain water","fuel":"Supply hydrogen and oxygen",
 	"moving":"Transferring","blocked":"Awaiting outlet","seeking":"Acquiring",
 	"obstructed":"View blocked","standby_pass":"Between passes","receiving":"Receiving"}
-const BULK := ["depot","junction","dispatch"]
+const BULK := ["depot","junction","dispatch","overpass"]
 const MIN_IDLE := .047
 const SLED_INTERVAL := 3.25
 const SLED_GAP := 2.25
@@ -114,6 +115,9 @@ static func want(u: Dictionary) -> void:
 		elif u.fault: u.duty="fault"
 		else: u.duty="off"
 		return
+	if u.kind=="overpass":
+		u.draw=Crossing.demand(u)
+		return
 	if u.has("owner") and not u.working:
 		u.draw=MIN_IDLE
 		u.duty="waiting"
@@ -195,6 +199,8 @@ static func fill(u: Dictionary, other := false) -> float:
 
 static func requested(line:Dictionary,dest:Dictionary,item:String,gate:Dictionary={}) -> bool:
 	if not gate.is_empty():
+		if gate.has("pass_to"):
+			if gate.pass_filter not in ["",item] or not accepts(gate.pass_to,item):return false
 		return gate.committed or (gate.filter in ["",item] and gate.remaining.get(item,0)>0)
 	if not dest.has("requisition"):return true
 	var need:int=dest.requisition.get(item,0)
@@ -207,6 +213,12 @@ static func choose_item(line: Dictionary, source: Dictionary, dest: Dictionary, 
 	if source.has("owner") or dest.has("owner"):return ""
 	if source.kind=="junction" and not Turnout.is_ready(source,line): return ""
 	var mask: String = line.filter
+	if source.kind=="overpass":
+		if source.cars.is_empty():return ""
+		var head:String=source.cars[0].item
+		if mask not in ["",head] or not Crossing.ready(source,head):return ""
+		if not accepts(dest,head) or not requested(line,dest,head,gate):return ""
+		return head
 	if not mask.is_empty():
 		if source.stock.get(mask,0)>0 and delivers(source,mask) and accepts(dest,mask) and requested(line,dest,mask,gate): return mask
 		return ""
@@ -222,6 +234,7 @@ static func can_connect(source: Dictionary, dest: Dictionary) -> bool:
 
 
 static func demand_line(line: Dictionary, a: Dictionary, b: Dictionary, gate:Dictionary={}) -> void:
+	if a.kind=="overpass":Crossing.outlet(a,line)
 	line.candidate=choose_item(line,a,b,gate)
 	if line.enabled and (not line.candidate.is_empty() or not line.cars.is_empty()):
 		a.draw+=SHUTTLE_KW*.5
@@ -242,16 +255,18 @@ static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float,
 	line.cooldown=maxf(0.,line.cooldown-dt)
 	var cars: Array = line.cars
 	var limit: float = line.path.length
+	if b.kind=="overpass":limit=Crossing.inlet_limit(b,limit)
 	var speed := SLED_SPEED*dt
 	var arrived := ""
 	if not cars.is_empty():
 		var front: Dictionary = cars[0]
 		front.s=minf(front.s+speed,limit)
 		if front.s>=limit:
-			if room(b,front.item)>0 and (b.kind!="junction" or b.accepting):
+			if front.s>=line.path.length and room(b,front.item)>0 and (b.kind not in ["junction","overpass"] or b.accepting):
 				arrived=front.item
 				b.stock[arrived]=int(b.stock.get(arrived,0))+1
 				if b.kind=="junction": Turnout.admit(b,line,arrived)
+				elif b.kind=="overpass":Crossing.admit(b,arrived)
 				cars.pop_front()
 				line.delivered+=1
 			else: line.duty="full"
@@ -267,6 +282,7 @@ static func move_line(line: Dictionary, a: Dictionary, b: Dictionary, dt: float,
 			a.stock[item]-=1
 			if a.stock[item]==0: a.stock.erase(item)
 			if a.kind=="junction": Turnout.release(a)
+			elif a.kind=="overpass":Crossing.release(a)
 			cars.append({"item":item,"s":0.,"id":line.next_car})
 			line.next_car+=1
 			line.cooldown=SLED_INTERVAL

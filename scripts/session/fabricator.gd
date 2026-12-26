@@ -318,13 +318,21 @@ func floor_point() -> Vector3:
 
 func _row_snap(point: Vector3) -> Dictionary:
 	var result:={}
-	if not Catalog.CARDS[mode].get("rail",false): return result
+	if mode=="overpass" or not Catalog.CARDS[mode].get("rail",false): return result
 	var best:=2.62
 	for u: Dictionary in yard.units.values():
 		if not Catalog.CARDS[u.kind].get("rail",false): continue
 		var distance:=point.distance_to(u.position)
 		if distance>72.: continue
 		var local: Vector3=(point-u.position).rotated(Vector3.UP,-u.yaw)
+		if u.kind=="overpass":
+			if absf(local.z)>best or absf(local.x)<26.5:continue
+			var extension:Vector3=u.position+Vector3.RIGHT.rotated(Vector3.UP,u.yaw)*signf(local.x)*maxf(31.,snappedf(absf(local.x),1.))
+			var separation:=Foundation.xz(point-extension).length()
+			if separation<best:
+				result={"position":extension,"yaw":u.yaw,"machine":u.id}
+				best=separation
+			continue
 		if u.kind=="junction" and local.z>6.5 and absf(local.x)<best:
 			best=absf(local.x)
 			var branch: Vector3=u.position+Vector3.BACK.rotated(Vector3.UP,u.yaw)*maxf(SNAP,snappedf(local.z,1.))
@@ -393,6 +401,7 @@ func _site() -> void:
 	elif mode=="digger" and plan.mineral!="":
 		var time: float=Catalog.Book.RULES[plan.mineral][2]
 		detail="%s    /    %.1f per min"%[Catalog.noun(plan.mineral),60./time]
+	if mode=="overpass" and valid:detail="48 m rack    /    11.6 m road opening    /    4.8 m clearance"
 	if not valid and note.begins_with("Boulder") and (yard.phase>=2 or yard.sandbox):
 		detail="Use Dismantle on foot to split the rock."
 	if valid and Catalog.CARDS[mode].get("rail",false) and mode!="digger":
@@ -406,7 +415,7 @@ func _site() -> void:
 	var best:=24.
 	if auto_wire and not plan.parent:
 		for u: Dictionary in yard.units.values():
-			var d: float=plan.position.distance_to(u.position)
+			var d:=Catalog.span(plan,u)
 			if d<best:
 				nearest=u.id
 				best=d
@@ -508,7 +517,7 @@ func _links() -> void:
 		valid=true
 		return
 	var src: Dictionary=yard.units[selected]
-	var start: Vector3=src.position+Vector3.UP*HOVER
+	var start:=Catalog.power_point(src)+Vector3.UP*HOVER
 	if rail: start=Catalog.port(src,"B")
 	link_path.append(start)
 	if target==selected or not yard.units.has(target):
@@ -518,8 +527,8 @@ func _links() -> void:
 		link_path.append(point+Vector3.UP*.34)
 		return
 	var dest: Dictionary=yard.units[target]
-	link_path.append(dest.position+Vector3.UP*HOVER)
-	var distance: float=src.position.distance_to(dest.position)
+	link_path.append(Catalog.power_point(dest)+Vector3.UP*HOVER)
+	var distance:=Catalog.span(src,dest)
 	if rail:
 		var path:=yard.rail_check(selected,target)
 		note=path.message

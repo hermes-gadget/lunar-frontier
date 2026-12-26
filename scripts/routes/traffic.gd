@@ -4,12 +4,14 @@ extends RefCounted
 ## concurrently. No search scales with the number of visual wheel meshes.
 const Foundation:=preload("res://scripts/sim/foundation.gd")
 const Clearance:=preload("res://scripts/routes/clearance.gd")
+const Crossing:=preload("res://scripts/sim/crossing.gd")
 const TILE:=32.
 const HALF_WIDTH:=2.36
 const STOP_WIDTH:=2.90
 const HALF_LENGTH:=3.86
 var blocks:={}
 var conflicts:={}
+var _routes:={}
 
 
 func _insert(rect:Clearance.Box) -> void:
@@ -23,7 +25,7 @@ func _insert(rect:Clearance.Box) -> void:
 			blocks[key].append(rect)
 
 
-func touch(p:Vector2,axis:Vector2,half:Vector2,ignore:=0) -> int:
+func touch(p:Vector2,axis:Vector2,half:Vector2,ignore:=0,passage:Variant=null) -> int:
 	if blocks.is_empty():return 0
 	var extent:=Vector2.ONE*half.length()
 	var lo:=Vector2i(((p-extent)/TILE).floor())
@@ -31,12 +33,21 @@ func touch(p:Vector2,axis:Vector2,half:Vector2,ignore:=0) -> int:
 	for x in range(lo.x,hi.x+1):
 		for z in range(lo.y,hi.y+1):
 			for box:Clearance.Box in blocks.get(Vector2i(x,z),[]):
-				if box.id!=ignore and box.overlaps(p,axis,half.x,half.y):return box.id
+				if box.id==ignore or not box.overlaps(p,axis,half.x,half.y):continue
+				if passage!=null and not Crossing.blocked(_routes[box.id],box.sample,passage):continue
+				return box.id
 	return 0
 
 
-func occupied(position:Vector3,yaw:float,size:Vector2) -> int:
-	return touch(Foundation.xz(position),Vector2(sin(yaw),cos(yaw)),.5*size)
+func occupied(position:Vector3,yaw:float,size:Vector2,kind:="") -> int:
+	var axis:=Vector2(sin(yaw),cos(yaw))
+	if kind=="overpass" and not blocks.is_empty():
+		var checks:=Crossing.jambs({"position":position,"yaw":yaw})
+		for part:Dictionary in checks:
+			var id:=touch(Foundation.xz(part.position),axis,.5*part.size)
+			if id>0:return id
+		return touch(Foundation.xz(position),axis,Vector2(Crossing.ROAD,2.),0,checks[0].passage)
+	return touch(Foundation.xz(position),axis,.5*size)
 
 
 func track(path:Dictionary) -> Dictionary:
@@ -50,15 +61,18 @@ func track(path:Dictionary) -> Dictionary:
 func rebuild(lines:Dictionary) -> void:
 	blocks.clear()
 	conflicts.clear()
+	_routes.clear()
 	for line:Dictionary in lines.values():
 		var id:int=line.id
 		conflicts[id]={}
 		var road:Dictionary=line.road
 		if not road.ok:continue
+		_routes[id]=road
 		var path:PackedVector3Array=road.points
 		for i in path.size():
 			var rect:=Clearance.Box.new()
 			rect.id=id
+			rect.sample=i
 			rect.center=Foundation.xz(path[i])
 			rect.back=Foundation.xz(road.bases[i].z).normalized()
 			rect.right=Vector2(rect.back.y,-rect.back.x)

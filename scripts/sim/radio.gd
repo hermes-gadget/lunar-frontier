@@ -59,7 +59,7 @@ func refresh(feet: Vector3, force:=false) -> void:
 
 func contact(id: int, feet: Vector3) -> bool:
 	if not yard.units.has(id): return false
-	if feet.distance_to(yard.units[id].position)<=LOCAL: return true
+	if feet.distance_to(Yard.Catalog.panel(yard.units[id]))<=LOCAL: return true
 	refresh(feet)
 	return reachable.has(id)
 

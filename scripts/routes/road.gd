@@ -4,6 +4,7 @@ extends RefCounted
 const Survey:=preload("res://scripts/routes/survey.gd")
 const Clearance:=preload("res://scripts/routes/clearance.gd")
 const Foundation:=preload("res://scripts/sim/foundation.gd")
+const Crossing:=preload("res://scripts/sim/crossing.gd")
 const KINDS:=["depot","dispatch"]
 const LANE:=Vector3(-1.2,0.,0.)
 const CLEAR_HALF:=3.02
@@ -13,6 +14,7 @@ var _yard:WeakRef
 var yard:
 	get:return _yard.get_ref()
 var history:Survey
+var _spans:={}
 
 
 func setup(data,source:Survey) -> void:
@@ -44,6 +46,10 @@ static func _apron(result:Array,u:Dictionary) -> void:
 func obstacles(a:int,b:int) -> Array:
 	var result:=[]
 	for area:Dictionary in yard.obstacles():
+		var station:Dictionary=yard.units.get(area.id,{})
+		if station.get("kind","")=="overpass":
+			result.append_array(Crossing.jambs(station))
+			continue
 		if area.id==a or area.id==b:
 			var u:Dictionary=yard.units[area.id]
 			if u.kind=="dispatch":
@@ -55,6 +61,68 @@ func obstacles(a:int,b:int) -> Array:
 			prop.berth=false
 			result.append(prop)
 	return result
+
+
+static func _same_station(old:Dictionary,new_path:Dictionary,at:float,reverse:bool) -> float:
+	# The path has identical XZ samples. Keep the same physical point in
+	# the current interval, even if a crest changed the braking schedule.
+	var t:=clampf(old.seconds-at if reverse else at,0.,old.seconds)
+	var j:=clampi(old.clock.bsearch(t),1,old.clock.size()-1)
+	var i:=j-1
+	var v:=inverse_lerp(old.clock[i],old.clock[j],t)
+	var a:float=old.speeds[i]
+	var b:float=old.speeds[j]
+	var u:=v*(2.*a+v*(b-a))/(a+b)
+	a=new_path.speeds[i]
+	b=new_path.speeds[j]
+	var end_speed:=sqrt(lerpf(a*a,b*b,u))
+	var phase:=u*(a+b)/maxf(0.0000001,a+end_speed)
+	var result:=lerpf(new_path.clock[i],new_path.clock[j],clampf(phase,0.,1.))
+	return new_path.seconds-result if reverse else result
+
+
+func regrade() -> void:
+	# Only a crossing is allowed to level an existing traffic lane. Refit
+	# wheel planes on affected roads without moving surveyed pins, changing
+	# the player's evidence or restarting a trip from its charging stop.
+	var changed: Array[Vector3]=[]
+	var active:={}
+	for u:Dictionary in yard.units.values():
+		if u.kind!="overpass":continue
+		active[u.id]=u.position
+		if not _spans.has(u.id):changed.append(u.position)
+	for id:int in _spans:
+		if not active.has(id):changed.append(_spans[id])
+	_spans=active
+	if changed.is_empty() or yard.fleet.lines.is_empty():return
+	var affected:={}
+	var traffic=yard.fleet.traffic
+	for point in changed:
+		var tile:=Vector2i((Foundation.xz(point)/traffic.TILE).floor())
+		for x in range(tile.x-1,tile.x+2):
+			for z in range(tile.y-1,tile.y+2):
+				for box:Clearance.Box in traffic.blocks.get(Vector2i(x,z),[]):
+					if box.center.distance_squared_to(Foundation.xz(point))<=32.*32.:
+						affected[box.id]=true
+	var refresh:=false
+	for id:int in affected:
+		var trip:Dictionary=yard.fleet.lines[id]
+		var old:Dictionary=trip.road
+		var path:=Survey._flat(old.points)
+		var fitted:=Survey.Profile.build(path,yard.field)
+		if not fitted.ok:
+			# Match the recovery rule used when loading an invalidated road.
+			trip.fallback=history.pose(old,trip.at if trip.stage=="moving" else 0.,trip.reverse)
+			trip.road=fitted
+			trip.status="Recover vehicle"
+			trip.enabled=false
+			trip.advancing=false
+			refresh=true
+			continue
+		if trip.stage=="moving":trip.at=_same_station(old,fitted,trip.at,trip.reverse)
+		old.merge(fitted,true)
+		trip.limits=limits(old)
+	if refresh:traffic.rebuild(yard.fleet.lines)
 
 
 static func issue(note:String,where:=Vector3.ZERO,reason:="dock") -> Dictionary:

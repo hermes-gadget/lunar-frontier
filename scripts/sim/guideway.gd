@@ -3,6 +3,7 @@ extends RefCounted
 ## The centre line is the rail head, in metres. It is extended inside each
 ## station for loading. The same points drive supports, collision and traffic.
 const Catalog := preload("res://scripts/sim/catalog.gd")
+const Crossing := preload("res://scripts/sim/crossing.gd")
 const Region := preload("res://scripts/world/region.gd")
 const MAX_LENGTH := 108.
 const MIN_GAP := 1.6
@@ -29,6 +30,8 @@ static func plan(a: Dictionary, b: Dictionary, region: Region, outlet := "B", in
 	q.y=0.
 	var gap := p.distance_to(q)
 	if gap<MIN_GAP: return _fail("Leave at least 1.6 m between sockets.",end)
+	if b.kind=="overpass" and a.kind in ["junction","overpass"] and gap<Crossing.GAP:
+		return _fail("Leave 2.25 m for the crossing intake.",end)
 	if gap>MAX_LENGTH: return _fail("Too far. Add a depot along the route.",end)
 	var output := Catalog.axis(a,outlet,false)
 	var intake := Catalog.axis(b,inlet,true)
@@ -49,7 +52,7 @@ static func plan(a: Dictionary, b: Dictionary, region: Region, outlet := "B", in
 		measure.append(length)
 	if length>MAX_LENGTH: return _fail("Total rail length exceeds 108 m. Add a depot.",end)
 	var count := maxi(1,roundi(length/SPAN))
-	var pts := PackedVector3Array([start-output*(.12 if a.kind=="junction" else LEAD),start])
+	var pts := PackedVector3Array([start-output*(Crossing.LEAD if a.kind in ["junction","overpass"] else LEAD),start])
 	var j := 1
 	var prev := output
 	for k in range(1,count+1):
@@ -73,8 +76,13 @@ static func plan(a: Dictionary, b: Dictionary, region: Region, outlet := "B", in
 		if column<.55 or column>1.81: return _fail("Track needs flatter ground.",middle)
 		pts.append(here)
 		prev=heading
-	pts.append(end+intake*(.12 if b.kind=="junction" else LEAD))
-	return from_points(pts)
+	pts.append(end+intake*(Crossing.LEAD if b.kind in ["junction","overpass"] else LEAD))
+	var result := from_points(pts)
+	if a.kind=="overpass":
+		result.crossing_a=Transform3D(Basis(Vector3.UP,a.yaw),a.position)
+	if b.kind=="overpass":
+		result.crossing_b=Transform3D(Basis(Vector3.UP,b.yaw),b.position)
+	return result
 
 
 static func from_points(pts: PackedVector3Array) -> Dictionary:
@@ -98,4 +106,15 @@ static func sample(rail: Dictionary, position: float) -> Transform3D:
 	if j>=2: a=(head+pts[j-2].direction_to(pts[j-1])).normalized()
 	if j+1<pts.size(): b=(head+pts[j].direction_to(pts[j+1])).normalized()
 	var rot := Basis.looking_at(a.slerp(b,t),Vector3.UP)
-	return Transform3D(rot,pts[j-1].lerp(pts[j],t)-rot.y*BED)
+	var frame := Transform3D(rot,pts[j-1].lerp(pts[j],t)-rot.y*BED)
+	# Fit the actual two-axle chord as the leading roller enters the rack.
+	# Blend back to the adjacent guideway once the rear roller is clear.
+	var apron := Crossing.AXLE + Crossing.LEAD
+	if m < apron and rail.has("crossing_a"):
+		var contact: Transform3D = rail.crossing_a * Crossing.pose(Crossing.EXIT + m)
+		return contact.interpolate_with(frame, smoothstep(Crossing.LEAD, apron, m))
+	var left: float = rail.length - m
+	if left < apron and rail.has("crossing_b"):
+		var contact: Transform3D = rail.crossing_b * Crossing.pose(Crossing.LEAD - left)
+		return contact.interpolate_with(frame, smoothstep(Crossing.LEAD, apron, left))
+	return frame

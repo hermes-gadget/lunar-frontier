@@ -5,6 +5,7 @@ extends RefCounted
 const Region := preload("res://scripts/world/region.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Clearance := preload("res://scripts/routes/clearance.gd")
+const Crossing := preload("res://scripts/sim/crossing.gd")
 const TRACK_WIDTH := .77
 const RESERVES := [
 	{"position":Vector3(0,0,0),"size":Vector2(13.7,13.6),"yaw":0.,"id":-1,"reason":"Shearwater landing gear"},
@@ -121,14 +122,23 @@ func plan(kind: String, position: Vector3, yaw: float, other: Array, locked_y :=
 	var rise := heights.y-heights.x
 	info.grade=rise
 	var y := position.y if locked_y else snappedf((heights.y+heights.x)*.5,.01)
+	var limit := minf(.86,minf(size.x,size.y)*.152)
+	if kind=="hearth": limit=1.16
+	if kind=="overpass":
+		# The long rack can accept a moderate cut at either end. Keep the
+		# road close to its surveyed grade so the entry lips stay gentle.
+		limit=1.16
+		var lane:=_relief(mid,Vector2(2.*Crossing.ROAD,size.y),yaw)
+		if not locked_y:y=snappedf((lane.x+lane.y)*.5,.01)
+		if maxf(absf(lane.x-y),absf(lane.y-y))>.32:
+			info.message="Find a flatter road under the raised span."
+			return info
 	info.position.y=y
 	info.center.y=y
 	var obstacle := blocker(info.center,yaw,size,other)
 	if not obstacle.is_empty():
 		info.message=obstacle+" in the way."
 		return info
-	var limit := minf(.86,minf(size.x,size.y)*.152)
-	if kind=="hearth": limit=1.16
 	if rise>limit or maxf(absf(heights.x-y),absf(heights.y-y))>limit*.78:
 		info.message="Ground varies by %.1f m. Find a level site." % maxf(rise,absf(heights.x-y))
 		return info

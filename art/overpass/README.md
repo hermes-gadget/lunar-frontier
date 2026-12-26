@@ -58,3 +58,18 @@ flock /tmp/lf-heavy.lock blender -t 6 -b --factory-startup --python-exit-code 1 
 `--study` writes the masters and glTF files in the temporary `lf-art/overpass` directory. Omit it to rebuild or inspect project assets. `--reference` also saves a temporary export with every workshop part separate. The optional comparison checks the PBR values and image data, along with the oriented triangles’ positions, normals, UVs and tangents for each material and moving part.
 
 The verifier reads the actual station, vehicle and sled GLB buffers. It checks rail height and gauge at the joins, clearances against the curved carrier corridor, the rotating gear bores and the central opening. It samples both wheel centres every centimetre along the profile. `--crew` adds the sampled EVA clothing and equipment envelopes. Proof renders always go to the temporary directory. `--kit` exercises the independent libraries at their assembly offsets. `--glb` imports the final station mesh into the proof instead.
+
+## Game integration
+
+[Crossing](../../scripts/sim/crossing.gd) stores distances in a six-place queue. The unit stock retains ownership and matches the queue at every save. Movement follows first-in, first-out order with at least 2.25 m between centres across either joint. The adjacent links each extend 0.12 m onto the rack. Rail speed is 2.45, 2.95 or 3.45 m/s according to drive level. Guide lamps draw 0.06 kW on standby. The moving rack draws 0.40 kW before adjacent shuttle fees.
+
+[Overpass.make(physical, quality)](../../scripts/structures/overpass.gd) builds the calibrated station. `socket(key)` returns a global point. `set_quality(level)` adjusts the cargo detail range and road luminaires. `sample(unit, partial, eye)` poses the six possible carriers and both traction drums. The lamps distinguish no power, standby, moving loads and a held exit.
+
+Construction keeps the whole footprint free of other machines and conveyors. Road planning checks the ramp jambs with the same swept box used on recorded drives. The centre additionally checks the actual bank and pitch of the wheel plane. Loading and jacking beneath the raised span are prohibited. Adding or removing a crossing refits affected road profiles while preserving each travelling truck's location in its current interval.
+
+Run the isolated checks with Godot 4.8 and Python 3 on PATH. `--drive` adds two physical Kestrel passes and clearance probes with the real collision shapes. Optional plates use Xvfb and write to the temporary `lf-art/overpass` directory.
+
+```sh
+flock /tmp/lf-heavy.lock python3 -B tests/overpass/check.py --drive
+flock /tmp/lf-heavy.lock python3 -B tests/overpass/check.py --renderer forward_plus --plates wide lane lower cab dark rise rack
+```
