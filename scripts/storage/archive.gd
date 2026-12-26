@@ -13,6 +13,7 @@ const Book := preload("res://scripts/sim/process_book.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
 const Pantry:=preload("res://scripts/sim/provisions.gd")
+const Geology:=preload("res://scripts/world/geology.gd")
 const Fleet:=preload("res://scripts/routes/fleet.gd")
 const Meridian:=preload("res://scripts/sim/meridian.gd")
 const MANUAL := ["slot1","slot2","slot3","slot4","slot5","slot6"]
@@ -82,6 +83,7 @@ static func _map(value:Variant) -> bool:
 
 static func _yard(data: Variant) -> bool:
 	if not data is Dictionary: return false
+	if not Geology.valid_cuts(data.get("cuts",[])):return false
 	for k in ["units","lines","leads","pack","truck","caches","printed","shipped","known"]:
 		if not data.get(k) is Dictionary: return false
 	for k in ["clock","remainder"]:

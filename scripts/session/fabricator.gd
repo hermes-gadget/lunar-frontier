@@ -10,6 +10,7 @@ const Catalog := preload("res://scripts/sim/catalog.gd")
 const Grid := preload("res://scripts/sim/grid.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const ControlDeck := preload("res://scripts/input/bindings.gd")
+const Spall:=preload("res://scripts/world/spall.gd")
 const RECLAIM_TIME := .67
 const SETTLEMENT := Vector3(17.,0.,-8.)
 const SNAP := 9.
@@ -46,6 +47,9 @@ var note := ""
 var detail := ""
 var valid := false
 var hold := 0.
+var hold_duration:=RECLAIM_TIME
+var boulder:Dictionary={}
+var _last_cut:=Vector3i.MAX
 var last_built := 0
 var previous := ""
 var aerial := 0
@@ -85,6 +89,9 @@ func _release() -> void:
 	mode=""
 	hold=0.
 	_held_target=0
+	_last_cut=Vector3i.MAX
+	boulder={}
+	hold_duration=RECLAIM_TIME
 	_confirm=false
 	_zoom=0.
 	valid=false
@@ -386,6 +393,8 @@ func _site() -> void:
 	elif mode=="digger" and plan.mineral!="":
 		var time: float=Catalog.Book.RULES[plan.mineral][2]
 		detail="%s    /    %.1f per min"%[Catalog.noun(plan.mineral),60./time]
+	if not valid and note.begins_with("Boulder") and (yard.phase>=2 or yard.sandbox):
+		detail="Use Dismantle on foot to split the rock."
 	if valid and Catalog.CARDS[mode].get("rail",false) and mode!="digger":
 		_rail_guide()
 	nearest=0
@@ -456,9 +465,22 @@ func _links() -> void:
 	if mode=="wire": span=198.
 	if mode=="rail": span=119.
 	if mode=="wire" and selected>0 and yard.units[selected].kind=="pylon": span=1410.
+	if mode=="reclaim":
+		boulder={}
+		hold_duration=RECLAIM_TIME
+		if not aerial and (yard.phase>=2 or yard.sandbox):
+			boulder=game.valley.geology.target(camera.global_position,-camera.global_basis.z,game.actor.get_rid())
+			if not boulder.is_empty():
+				target=0
+				hold_duration=.59+.255*boulder.cost
+				valid=game.energy>=.05+.01*boulder.cost
+				note="Hold to split boulder" if valid else "Recharge the suit to use the splitter."
+				detail="%d%% suit charge    /    Loose rock only"%boulder.cost
+				return
 	target=camp.aim(camera,game.actor,span,mode=="reclaim")
 	if mode=="reclaim":
-		note="Aim at the installation or track to reclaim."
+		note="Aim at an installation or track to reclaim."
+		if not aerial and (yard.phase>=2 or yard.sandbox):note="Aim at equipment or a boulder to clear."
 		valid=yard.units.has(target) or yard.lines.has(target)
 		if valid:
 			note="Hold to reclaim "+(Catalog.noun(yard.units[target].kind)+"  ·  "+tag(target) if yard.units.has(target) else tag(target))
@@ -528,12 +550,14 @@ func step(dt: float) -> void:
 	var commit:=_confirm
 	_confirm=false
 	if mode=="reclaim":
-		if _held_target!=target:
+		var cut:Vector3i=boulder.get("id",Vector3i.MAX)
+		if _held_target!=target or _last_cut!=cut:
 			hold=0.
 			_held_target=target
+			_last_cut=cut
 		if valid and (controls.held("use") or controls.held("action")): hold+=dt
 		else: hold=0.
-		if hold<RECLAIM_TIME: return
+		if hold<hold_duration:return
 		hold=0.
 	elif not commit: return
 	if not valid:
@@ -541,7 +565,8 @@ func step(dt: float) -> void:
 		controls.rumble(.14,.25,.13)
 		return
 	if mode=="reclaim":
-		recover(target)
+		if not boulder.is_empty():_split()
+		else:recover(target)
 		return
 	if not ghost and not selected:
 		selected=target
@@ -575,6 +600,20 @@ func step(dt: float) -> void:
 	if controls.held("run") and not mode in ["hearth","crew_wing","workshop"]:
 		if not ghost: selected=target
 	else: _release()
+	changed.emit()
+
+
+func _split() -> void:
+	if not game.valley.geology.clear_rock(boulder.id):return
+	game.energy=maxf(0.,game.energy-.01*boulder.cost)
+	var chips:=Spall.new()
+	game.valley.add_child(chips)
+	chips.begin(game.valley.geology,boulder,game.quality)
+	game.hands.event(&"place")
+	game.audio.one("lock","Suit",-1.,.64)
+	controls.rumble(.66,.41,.26)
+	game.report("Boulder split","Cleared the site. Suit charge   %d%%"%roundi(100.*game.energy))
+	_release()
 	changed.emit()
 
 

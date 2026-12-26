@@ -44,7 +44,11 @@ var _shapes: Array[PackedVector3Array] = []
 
 
 func setup(geology) -> void:
+	if is_instance_valid(_geology) and _geology.is_connected("cuts_changed",_reset_rocks):
+		_geology.disconnect("cuts_changed",_reset_rocks)
 	_geology = geology
+	if _geology!=null and _geology.has_signal("cuts_changed"):
+		_geology.connect("cuts_changed",_reset_rocks)
 	_shapes.clear()
 	_reset_rocks()
 	if _geology != null:

@@ -163,3 +163,8 @@ Take an M01, a reserve bank and an array to Switchback Pass. A short cable can f
 The field desk offers **Wait for sunlight** as array production falls. New losses of essential equipment interrupt the wait. Look at the affected circuit before resuming. The clock can advance through an existing outage, including a truck waiting at a dark berth. The clock waits for 24 seconds of useful light. Check panel alignment when the Sun returns.
 
 For the third delivery, take **Load current order** on Kestrel’s cargo page and park within 12 m of the crew wing. Enter through Hearth and use the console inside the quarters. When the first tray is in and nutrient stock is empty, you can save 1.86 kW by switching off the lights in **Life support**. Switch them back on when you deliver more nutrient solution.
+
+
+### Opening a path
+
+After First Light, equip **Dismantle** while on foot and aim at a loose boulder within 18 m. Hold until the ring closes. The splitter takes 2–4% of suit charge and must leave at least 5% in reserve. You can release early to cancel. The fragments are waste. Deposits, crater walls and ridges still need a route around them.

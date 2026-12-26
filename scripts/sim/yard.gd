@@ -32,6 +32,7 @@ signal work_ready(depot:int,product:String)
 signal event(text: String, detail: String)
 
 var field: Region
+var rocks:Node
 var survey := Foundation.new()
 var grid := Power.new()
 var units := {}
@@ -62,6 +63,7 @@ var _was_built := {}
 
 func setup(region: Region, geology, creative := false, waive := false) -> void:
 	field=region
+	rocks=geology
 	survey.setup(region,geology)
 	fleet.setup(self,geology)
 	grid.field=region
@@ -734,7 +736,7 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 
 func snapshot() -> Dictionary:
 	return {"units":units.duplicate(true),"leads":leads.duplicate(true),"lines":lines.duplicate(true),
-		"jobs":jobs.duplicate(true),"fleet":fleet.snapshot(),
+		"jobs":jobs.duplicate(true),"fleet":fleet.snapshot(),"cuts":rocks.cuts.keys() if rocks else [],
 		"printed":printed.duplicate(),"shipped":shipped.duplicate(),"pack":pack.duplicate(),"truck":truck.duplicate(),
 		"counts":count,"phase":phase,"clock":time,"remainder":_accum,"frames":frames,
 		"known":_was_built.duplicate(),"caches":caches.duplicate(true)}
@@ -742,6 +744,7 @@ func snapshot() -> Dictionary:
 
 func restore(state: Dictionary) -> void:
 	fleet.clear()
+	if rocks:rocks.restore_cuts(state.get("cuts",[]))
 	units=state.units.duplicate(true)
 	leads=state.leads.duplicate(true)
 	lines=state.lines.duplicate(true)

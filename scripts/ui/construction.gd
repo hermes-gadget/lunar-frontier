@@ -18,7 +18,7 @@ const TOOLS := {
 	"rail":{"name":"Sled conveyor","code":"S12","cost":1,"unlock":1,
 		"note":"Connect an orange output to a blue intake up to 108 m away. Power both ends to move pallets."},
 	"reclaim":{"name":"Dismantle","code":"RCL","cost":0,"unlock":1,
-		"note":"Recover the entire frame cost and any attached links. Materials stay at the site in freight cases."}}
+		"note":"Reclaim frames and links. Cargo stays on site. After First Light, split obstructing boulders on foot."}}
 const PAGESIZE := 10
 signal chosen(kind: String)
 signal closed

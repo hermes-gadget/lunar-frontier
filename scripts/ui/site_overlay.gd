@@ -140,6 +140,16 @@ func _freight() -> void:
 
 
 func _overlay() -> void:
+	if not tool.boulder.is_empty():
+		var p:=_project(tool.boulder.contact)
+		var r:=41.-7.*clampf(tool.hold/tool.hold_duration,0.,1.)
+		for i in 4:
+			var axis:=Vector2.RIGHT.rotated(PI*.5*i)
+			var t:=p+axis*r
+			draw_line(t-axis.orthogonal()*5.,t,INK,5.)
+			draw_line(t-axis.orthogonal()*5.,t,COPPER if tool.valid else ERROR,3.)
+			draw_line(t,t+axis*11.,COPPER if tool.valid else ERROR,3.)
+		return
 	if scan>0. or tool.aerial or tool.mode=="rail":_freight()
 	for line_data: Dictionary in yard.lines.values():
 		if tool.mode not in ["reclaim","rail"] and not scan>0. and not tool.aerial: continue
@@ -231,7 +241,7 @@ func _draw() -> void:
 	if not tool.operating(): return
 	draw_circle(center,4.,INK)
 	draw_circle(center,2.3,PAPER)
-	if tool.hold>0.: ring(center,29.,tool.hold/tool.RECLAIM_TIME,COPPER,6.)
+	if tool.hold>0.: ring(center,29.,tool.hold/tool.hold_duration,COPPER,6.)
 	var p:=Vector2(margin,margin+10)
 	if tool.aerial!=0:
 		var label:="SURVEY RELAY    /    %02d    ·    %.0f m"%[tool.aerial,tool.height]

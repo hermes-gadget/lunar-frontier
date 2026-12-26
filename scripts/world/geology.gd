@@ -22,6 +22,8 @@ const NEAR_ROCKS := [
 	Vector4(-28.6,13.1,1.7,11),Vector4(14.9,21.3,2.7,5)
 ]
 
+signal cuts_changed
+var cuts:Dictionary[Vector3i,bool]={}
 var field: Region
 var origins: Array[Vector2] = []
 var meshes: Array[Mesh] = []
@@ -125,6 +127,8 @@ func _solid_rock(placements: Array) -> StaticBody3D:
 		var shape := CollisionShape3D.new()
 		shape.shape = hulls[p[1]]
 		shape.transform = p[0]
+		shape.set_meta(&"clast",p[3])
+		shape.set_meta(&"albedo",p[2])
 		body.add_child(shape)
 	add_child(body)
 	return body
@@ -153,7 +157,73 @@ func _population(key: Vector2i) -> Array:
 				var next := p + Vector2.RIGHT.rotated(rng.randf()*TAU) * rng.randf_range(.6,1.35) * width
 				if not _protected(next, width*.6):
 					rocks.append(_pose(next,rng.randf_range(.22,.67)*width,rng.randi_range(0,NAMES.size()-1),rng))
+	# Assign keys after drawing the whole sector so removing one boulder
+	# never consumes fewer random samples or renumbers its neighbours.
+	for i in range(rocks.size()-1,-1,-1):
+		var id:=Vector3i(key.x,key.y,i)
+		if cuts.has(id):rocks.remove_at(i)
+		else:rocks[i].append(id)
 	return rocks
+
+
+static func valid_cuts(saved:Variant) -> bool:
+	if not saved is Array:return false
+	var unique:={}
+	for id:Variant in saved:
+		if not id is Vector3i:return false
+		if id.x< -97 or id.x>96 or id.y< -97 or id.y>96 or id.z<0 or id.z>=48:return false
+		if unique.has(id):return false
+		unique[id]=true
+	return true
+
+
+func _reset_tile(tile:Vector2i) -> void:
+	_zones.erase(tile)
+	if _collision.has(tile):
+		var node:StaticBody3D=_collision[tile]
+		_collision.erase(tile)
+		remove_child(node)
+		node.queue_free()
+	_seen=Vector2(8888.,8888.)
+
+
+func restore_cuts(saved:Array) -> void:
+	if cuts.is_empty() and saved.is_empty():return
+	var previous:=cuts
+	cuts={}
+	for id:Vector3i in saved:cuts[id]=true
+	for id:Vector3i in previous:
+		if not cuts.has(id):_reset_tile(Vector2i(id.x,id.y))
+	for id:Vector3i in cuts:
+		if not previous.has(id):_reset_tile(Vector2i(id.x,id.y))
+	cuts_changed.emit()
+
+
+func target(eye:Vector3,ray:Vector3,operator:RID) -> Dictionary:
+	# Only a direct hit. A visible boulder behind a handrail is protected.
+	var query:=PhysicsRayQueryParameters3D.create(eye,eye+ray*18.,1,[operator])
+	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or hit.collider.get_parent()!=self:return {}
+	var body:=hit.collider as StaticBody3D
+	var owner_id:=body.shape_find_owner(hit.shape)
+	var shape:=body.shape_owner_get_owner(owner_id) as CollisionShape3D
+	if not shape or not shape.has_meta(&"clast"):return {}
+	var width:=shape.transform.basis.x.length()
+	return {"id":shape.get_meta(&"clast"),"position":shape.global_position,
+		"contact":hit.position,"width":width,"tint":shape.get_meta(&"albedo"),
+		"cost":clampi(1+ceili(width*.66),2,4)}
+
+
+func clear_rock(id:Vector3i) -> bool:
+	var tile:=Vector2i(id.x,id.y)
+	if cuts.has(id) or not _zones.has(tile):return false
+	for record:Array in _zones[tile]:
+		if record[3]!=id:continue
+		cuts[id]=true
+		_reset_tile(tile)
+		cuts_changed.emit()
+		return true
+	return false
 
 
 func _protected(p: Vector2, size: float) -> bool:
