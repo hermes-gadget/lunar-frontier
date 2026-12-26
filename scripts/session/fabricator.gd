@@ -392,6 +392,8 @@ func _site() -> void:
 		var later:=yard.grid.panel_at(plan.position,plan.yaw,yard.time+300.)
 		detail="Now  %.2f kW      +5 min  %.2f kW"%[s.kw,later.kw]
 		if valid and s.reason!="": note=s.reason
+	elif mode=="helios":
+		detail="350 W continuous   /   %s"%("Sandbox" if yard.sandbox else "Spares left  %d"%yard.field_spares())
 	elif mode=="receiver":
 		var window:=Grid.Meridian.window(plan.position,yard.time)
 		var ray:=Grid.Meridian.from_head(plan.position,window.peak).normalized()

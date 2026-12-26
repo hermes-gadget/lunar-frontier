@@ -30,6 +30,7 @@ CONTACTS={
     'electrolyser':[('volatiles/electrolyser','Saddle',0.)],
     'thermal':[('volatiles/thermal','Saddle',0.)],
     'cell':[('power/cell','Saddle',0.)],
+    'helios':[('field_generator/helios','OperatorPanel',0.)],
     'pylon':[('power/pylon','SocketPlinth',0.)],
     'fission':[('power/fission','LandingFrame',0.)],
     'receiver':[('meridian/receiver','Pedestal',0.)],

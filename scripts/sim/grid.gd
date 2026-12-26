@@ -8,6 +8,7 @@ const Region := preload("res://scripts/world/region.gd")
 const Lighting := preload("res://scripts/world/lighting.gd")
 const Inverter := preload("res://scripts/sim/shore.gd")
 const Meridian:=preload("res://scripts/sim/meridian.gd")
+const HELIOS_KW:=preload("res://scripts/sim/polar_archive.gd").POWER
 const CYCLE := 2160.
 const WIRE_LIMIT := 185.
 const RECHECK := 3.
@@ -82,7 +83,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 		u.bus=head
 		if not nets.has(head):
 			nets[head]={"id":head,"members":[],"loads":[],"arrays":[],"banks":[],"leads":0,
-				"cells":[],"landers":[],"receivers":[],"orbital":0.,"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,"rover":0.,
+				"fields":[],"isotope":0.,"cells":[],"landers":[],"receivers":[],"orbital":0.,"trunk":0.,"backup":0.,"reserve_kj":0.,"solar":0.,"firm":0.,"rover":0.,
 				"length":0.,"loss":0.,"generation":0.,"request":0.,"served":0.,"absent":0.,
 				"charge":0.,"capacity":0.,"balance":0.,"storage_flow":0.,"waste":0.,"shed":[]}
 		var bus: Dictionary = nets[head]
@@ -91,6 +92,7 @@ func rebuild(units: Dictionary, leads: Dictionary) -> void:
 		elif u.kind=="receiver":
 			bus.receivers.append(u)
 			receivers.append(u)
+		elif u.kind=="helios":bus.fields.append(u)
 		elif u.kind=="cell": bus.cells.append(u)
 		elif u.kind=="fission": bus.landers.append(u)
 		elif u.kind in CELLS: bus.banks.append(u)
@@ -225,6 +227,14 @@ func _supply(net: Dictionary, dt: float, vector: Vector3, lead: Inverter) -> voi
 		total+=p.flow
 	total*=1.-net.loss
 	net.solar=total
+	# R04 contributes a continuous trickle before load-following sources.
+	# It can keep a quiet bay online but cannot qualify as a crew backup.
+	net.isotope=0.
+	for u:Dictionary in net.fields:
+		u.powered=available(u)
+		u.flow=HELIOS_KW if u.powered else 0.
+		net.isotope+=u.flow*(1.-net.loss)
+	total+=net.isotope
 	net.orbital=0.
 	for u:Dictionary in net.receivers:
 		u.powered=available(u)

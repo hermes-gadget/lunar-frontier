@@ -154,6 +154,8 @@ The [archive fleet](../art/relics/README.md) and [Helios](../art/field_generator
 | [R04 Helios](../assets/field_generator/helios.json) | 67,470 | 2,192 | Status beacon, isolation light and seven output segments |
 
 
+The cabin recordings now include six more working exchanges. [Radio sources](../art/audio/radio/README.md) hold 27 original, subtitled English lines as lossless FLAC. The game reads prepared Ogg Vorbis files from the radio bus. The survey actors use an authored approach point and an interaction socket measured in the Blender scene. The R04 footings and operator position come from the same geometry used in its build preview.
+
 ### First departure dedication
 
 [Editable source and rebuild](../art/commissions/README.md) for G01. Machined bronze edge, illuminated inset lettering, and three keyed enamel insignia for the crew. [Runtime survey](../assets/commissions/plate.json) lists 9,214 triangles across four independent meshes. The gallery fixture checks the approach and the existing ramp. The flight sequence still needs to install the plate on departure.

@@ -442,6 +442,7 @@ func world_effects(world: Node, force := false) -> void:
 	world.quality = quality()
 	world.hands.setup(world.camera,world.quality)
 	world.camp.resolution(world.quality)
+	world.relics.set_detail(world.quality)
 	world.instruments.set_detail(world.quality)
 	world.valley.update_view(world.camera.position,world.actor.position)
 	_effective = data.duplicate()

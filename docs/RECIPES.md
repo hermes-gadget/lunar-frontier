@@ -1,8 +1,12 @@
 # Field book · production index
 
-The 113 processes below make 103 different products. Each row represents one batch at rated power and ordinary tool speed. Upgrades change the cycle time. These figures describe a fictional industrial economy.
+The 116 processes below make 103 different products. Each row represents one batch at rated power and ordinary tool speed. Upgrades change the cycle time. These figures describe a fictional industrial economy.
 
 Run `tools/lf --headless -s tools/formulary.gd` after changing the process definitions. The index includes later stages under development.
+
+## Recovered methods
+
+Three optional recipes require a survey recorder as well as the listed phase. Visit H03 Snipe near Cold Cut for the cold trap wash, R12 Kite near Switchback Pass for the basalt loom or C08 Plover near Far Spur for bonded cladding. The workshop lets you compare total inputs before placing an order.
 
 ## Surface miner
 
@@ -41,6 +45,7 @@ Run `tools/lf --headless -s tools/formulary.gd` after changing the process defin
 | 4 | 1 × Titanium cladding | 1 × Metal bellows | 17 |
 | 3 | 2 × Basalt rubble, 1 × Basalt fibre | 1 × Build frames · Fibre-reinforced frame | 20 |
 | 4 | 1 × Titanium billets, 1 × Aluminium bars | 5 × Pressed plate · Rolled alloy plate | 12 |
+| 4 | 1 × Titanium billets, 1 × Aluminium bars | 4 × Titanium cladding · Bonded cladding | 24 |
 
 ## Vacuum furnace
 
@@ -71,6 +76,7 @@ Run `tools/lf --headless -s tools/formulary.gd` after changing the process defin
 | 2 | 1 × Water, 1 × Porous filters | 3 × Sterile water | 14 |
 | 3 | 2 × Sterile water, 1 × Mineral salts | 1 × Nutrient solution | 15 |
 | 3 | 2 × Frozen feed, 1 × Porous filters | 5 × Water, 1 × Carbon concentrate · Filtered recovery | 27 |
+| 2 | 1 × Frozen feed | 2 × Water, 1 × Carbon concentrate · Cold trap wash | 35 |
 
 ## Electrolyser
 
@@ -144,6 +150,7 @@ Run `tools/lf --headless -s tools/formulary.gd` after changing the process defin
 | 5 | 2 × Storage drum, 2 × Vacuum sleeve, 1 × Cryogenic valves | 1 × Insulated tank | 42 |
 | 5 | 1 × Truss bundle, 3 × Titanium cladding, 2 × Precision servo, 2 × Hose coupling | 1 × Docking collar | 34 |
 | 5 | 1 × Cryocooler, 2 × Hose coupling, 3 × Transfer hose, 1 × Pressure pump, 1 × Insulated harness | 1 × Transfer skid | 37 |
+| 3 | 1 × Basalt fibre, 2 × Aluminium wire | 2 × Insulated harness · Basalt loom | 17 |
 
 ## Cryoplant
 

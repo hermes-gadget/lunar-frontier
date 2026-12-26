@@ -20,7 +20,8 @@ var _immutable: Array = []
 func setup(region: Region, geology) -> void:
 	field=region
 	survey.setup(geology)
-	for area in RESERVES: _immutable.append(area)
+	_immutable=RESERVES.duplicate()
+	_immutable.append_array(preload("res://scripts/sim/polar_archive.gd").reserves())
 
 
 static func xz(p: Vector3) -> Vector2:

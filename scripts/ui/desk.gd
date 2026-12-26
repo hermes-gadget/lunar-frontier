@@ -178,7 +178,7 @@ func _sites() -> void:
 	empty="No matching installations. Build a relay to inspect equipment on connected grids."
 	for u:Dictionary in yard.units.values():
 		var k:String=u.kind
-		var power:bool=k in ["battery","solar","thermal","cell","pylon","fission","receiver"]
+		var power:bool=k in ["battery","solar","thermal","cell","pylon","fission","receiver","helios"]
 		if filter==1 and not power: continue
 		if filter==2 and Line.recipe(u).is_empty(): continue
 		if filter==3 and k not in Yard.HABITABLE: continue
@@ -414,7 +414,8 @@ func describe(r:Rect2) -> void:
 			header(p,w,"Power system","Grid %02d"%chosen_bus.id if not chosen_bus.is_empty() else "No circuit")
 			if chosen_bus.is_empty(): return
 			var b:=chosen_bus
-			strip(p+Vector2(0,143),w,"Solar","%.2f kW"%b.solar,OKAY)
+			if b.fields.is_empty():strip(p+Vector2(0,143),w,"Solar","%.2f kW"%b.solar,OKAY)
+			else:strip(p+Vector2(0,143),w,"Solar   /   Helios","%.2f   /   %.2f kW"%[b.solar,b.isotope],OKAY)
 			strip(p+Vector2(0,175),w,"Fission   /   fuel cells","%.2f   /   %.2f kW"%[b.firm,b.backup],OKAY)
 			strip(p+Vector2(0,207),w,"Meridian   /   Kestrel","%.2f   /   %+.2f kW"%[b.orbital,b.rover],OKAY)
 			strip(p+Vector2(0,239),w,"Demand","%.2f kW"%b.request,COPPER)

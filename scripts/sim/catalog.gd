@@ -55,6 +55,9 @@ const CARDS := {
 	"pylon":{"name":"Transmission pylon","code":"T12","cost":3,"size":Vector2(4,4),
 		"height":9.4,"kw":.08,"priority":0,"unlock":3,"art":"power/pylon",
 		"note":"Connect two pylons up to 1.4 km apart for efficient high voltage transmission between outposts."},
+	"helios":{"name":"Helios field generator","code":"R04","cost":1,"size":Vector2(2,2),
+		"height":1.84,"kw":0.,"priority":0,"unlock":2,"art":"field_generator/helios",
+		"note":"A sealed 350 W radioisotope unit. Recover survey recorders to release one per site. Powers a relay and nearby depot in deep shade."},
 	"receiver":{"name":"Meridian receiver","code":"O11","cost":10,"size":Vector2(6,6),
 		"height":7.25,"kw":0.,"priority":0,"unlock":4,"art":"meridian/receiver",
 		"parts":{"tracking_kit":1,"lenses":2,"heat_pipe":1,"capacitor":1},
@@ -124,6 +127,7 @@ static func panel(u:Dictionary) -> Vector3:
 
 
 static func power_point(u:Dictionary) -> Vector3:
+	if u.kind=="helios":return u.position+Vector3(.24,.76,-.92).rotated(Vector3.UP,u.yaw)
 	if u.kind=="overpass":
 		return u.position+Vector3(-22.913,.746,-1.835).rotated(Vector3.UP,u.yaw)
 	return u.position

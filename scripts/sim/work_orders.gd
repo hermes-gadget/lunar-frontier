@@ -123,8 +123,13 @@ static func start(yard,id:int,products:Dictionary,label:String,choices:Dictionar
 			return false
 		quantity+=int(products[k])
 	for k in choices:
-		if not Catalog.CARGO.has(k) or choices[k] not in Bill.alternatives(k):
+		if not Catalog.CARGO.has(k) or choices[k] not in Bill.alternatives(k) or (
+			not yard.sandbox and Line.RECIPES[choices[k]].phase>yard.phase):
 			yard.reject("Check the selected process.")
+			return false
+		var source:String=yard.research_lock(choices[k])
+		if not source.is_empty():
+			yard.reject("Recover the recorder on "+source+" first.")
 			return false
 	if quantity<1:
 		yard.reject("The order is already complete.")

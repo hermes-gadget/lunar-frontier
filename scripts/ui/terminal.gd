@@ -312,7 +312,7 @@ func _power() -> void:
 	help="Essential loads run first. Breakers can isolate a branch without removing its cable. Forecast uses the current demand."
 	var k: String=unit.kind
 	entry("switch","Disconnect installation" if unit.enabled else "Enable installation","%+.2f kW"%unit.flow,OKAY if unit.powered else WARN)
-	if k not in ["battery","solar","thermal","fission","cell","receiver"]:
+	if k not in ["battery","solar","thermal","fission","cell","receiver","helios"]:
 		entry("priority","Change priority",PRIORITY[unit.priority],OKAY)
 	entry("wire","Add power lead","185 m  /  1.4 km",TEXT)
 	_inverter()
@@ -648,6 +648,10 @@ func describe(r: Rect2) -> void:
 			strip(p+Vector2(0,352),w,"Conversion efficiency","%.1f%%"%(Grid.CELLS[unit.kind].efficiency*100.))
 			graph(Rect2(p+Vector2(0,391),Vector2(w,h-405)),bus)
 		else:graph(Rect2(p+Vector2(0,308),Vector2(w,h-325)),bus)
+	elif unit.kind=="helios":
+		strip(p+Vector2(0,268),w,"Radioisotope","%.0f W"%(unit.flow*1000.),OKAY if unit.powered else WARN)
+		strip(p+Vector2(0,297),w,"Local relay + depot","320 W",TEXT)
+		strip(p+Vector2(0,326),w,"Available reserves","Unlimited" if yard.sandbox else str(yard.field_spares()),OKAY)
 	elif unit.kind=="receiver":
 		_downlink(r)
 	elif unit.kind=="pylon":

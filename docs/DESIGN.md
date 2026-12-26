@@ -38,6 +38,8 @@ The map and communications system let an operator inspect remote stores. An item
 
 ### Trading power for range
 
+The expedition's lost survey rigs offer two ways to reduce the cost of distance. Bring back a recorder and its spare generator can run an isolated depot and relay. The accompanying process notes unlock another route through the production chain. A workshop with access to the basalt loom can save locally scarce feedstock. Bonded cladding can replace a return trip to Far Spur with more production at Kiln Quarry.
+
 A 36-minute solar cycle moves the shadow boundary. Choose array headings for the hours when you need peak output. A bank covers a fast load spike. A rock store holds much more energy with a larger conversion loss. A charged pressure reserve at the landing site gives the engineer time to repair power without immediately losing the habitat.
 
 Kestrel doubles as a power source for a new outpost. A parked 44 kWh battery can supply 3.2 kW until only 6 kWh remain. Supplying an isolated miner and charging a bank draws from the same traction energy as acceleration and hill climbing. The inverter delivers 89% of battery energy. Recharging from the station adds 93% of the surplus it receives. These are game tuning values. A staffed supply route needs an enduring source when Kestrel heads home.

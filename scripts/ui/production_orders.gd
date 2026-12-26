@@ -22,6 +22,11 @@ var projected:=0
 var title:=""
 var requested:={}
 var choices:={}
+var _initial:={}
+var _branches:={}
+var _comparing:=false
+var _part:=""
+var _predictions:={}
 var review:=false
 var category:=0
 var quantity_index:=0
@@ -44,6 +49,7 @@ func open(id:int) -> void:
 	hub=yard.units[id]
 	kicker=Catalog.noun(hub.kind).to_upper()+"     ·     "+game.fabricator.tag(id).to_upper()
 	review=false
+	_comparing=false
 	quantity_index=0
 	category=0
 	confirm=0.
@@ -55,6 +61,7 @@ func open(id:int) -> void:
 func jump(index:int) -> void:
 	game.shift.stop()
 	review=false
+	_comparing=false
 	confirm=0.
 	super.jump(index)
 
@@ -62,6 +69,9 @@ func jump(index:int) -> void:
 func back() -> void:
 	if game.shift.remaining>0.:
 		game.shift.stop("Returned to normal speed.")
+		return
+	if _comparing:
+		_close_methods()
 		return
 	if review:
 		jump(tab)
@@ -72,6 +82,11 @@ func back() -> void:
 
 
 func shift(by:int) -> void:
+	if _comparing:
+		if _branches.is_empty():return
+		var pos:=_branches.keys().find(_part)
+		_focus_method(_branches.keys()[posmod(pos+by,_branches.size())])
+		return
 	if review and multiplier:
 		quantity_index=posmod(quantity_index+by,QUANTITIES.size())
 		effect()
@@ -88,6 +103,13 @@ func shift(by:int) -> void:
 
 
 func secondary() -> void:
+	if _comparing:
+		choices=_initial.duplicate()
+		_stamp=0
+		refill()
+		if _comparing:_focus_method(_part)
+		say("Original production plan restored.")
+		return
 	if review:
 		repeat=not repeat
 		effect()
@@ -113,6 +135,8 @@ func _prepare(targets:Dictionary,caption:String,scale:bool,via:Dictionary={}) ->
 	requested=targets.duplicate()
 	label=caption
 	choices=via.duplicate()
+	_initial=choices.duplicate()
+	_comparing=false
 	multiplier=scale
 	quantity_index=0
 	review=true
@@ -151,19 +175,25 @@ func populate() -> void:
 		_last=yard.revision
 	_goods=_targets()
 	incoming=Work.returning(yard,layout_info) if review and task.is_empty() else {}
-	var stamp:=hash([_goods,hub.stock,incoming,_phase(),choices,review])
+	var stamp:=hash([_goods,hub.stock,incoming,_phase(),choices,review,yard.archives.count()])
 	if stamp!=_stamp:
 		var available:Dictionary=hub.stock.duplicate()
 		Line.add(available,incoming)
 		plan.calculate(_goods,available,_phase(),choices if review else {})
 		projected=plan.peak_stock()
+		if review:
+			_branches=plan.switches(_known)
+			_predictions.clear()
+			if _branches.is_empty():_comparing=false
+			elif _comparing and not _branches.has(_part):_part=_branches.keys()[0]
 		_stamp=stamp
 	var active:=not task.is_empty()
 	action_word="Cargo" if active else "Process index"
 	title=task.label if active else "Connect your tools"
 	if not active and layout_info.nodes.size()>1:title="Workshop available"
 	if review:
-		_review()
+		if _comparing:_method_rows()
+		else:_review()
 		return
 	match tab:
 		RUN:_workshop()
@@ -198,7 +228,7 @@ func _workshop() -> void:
 	if not _goods.is_empty():
 		entry("stage",orders.stage().name,"Review order",COPPER,
 			"Prepare all outstanding cargo using stock at this depot. No stock is reserved until you confirm.")
-	if Line.RECIPES.has(orders.focused) and Line.RECIPES[orders.focused].machine!="digger" and Line.RECIPES[orders.focused].phase<=_phase():
+	if Line.RECIPES.has(orders.focused) and Line.RECIPES[orders.focused].machine!="digger" and Line.RECIPES[orders.focused].phase<=_phase() and yard.research_lock(orders.focused)=="":
 		entry("pin","Pinned process",Catalog.noun(Line.RECIPES[orders.focused].output.keys()[0]),OKAY,
 			"Set a batch count or maintain a finished stock level, including by-products.")
 	entry("products","Make a product","Browse recipes",OKAY,"Choose a machine and recipe to set up a single run or replenishment.")
@@ -214,6 +244,9 @@ func _review() -> void:
 	var lead:="Maintain stock" if repeat else "Start work order"
 	entry("start",lead,"%d finished loads"%Line.count(_goods),COPPER,"Target includes products already here. Work starts when the first set of inputs arrives.")
 	entry("mode","When target is met","Keep topped up" if repeat else "Stop production",OKAY,"Replenishment starts again when you collect supplies or build with the products.")
+	if not _branches.is_empty():
+		entry("methods","Compare recipes","%d products"%_branches.size(),OKAY,
+			"Try another way to produce an ingredient. Compare total energy, operations and raw loads before starting.")
 	if projected>Line.capacity(hub):
 		entry("cargo","Make space at depot","Open cargo",WARN,"Take spare stock out of storage. Upgrade the depot to increase its capacity. The figure includes returning loads.")
 	for k:String in _goods:
@@ -270,6 +303,7 @@ func _products() -> void:
 	action_word="Process index"
 	help="Set up a run. The order includes all upstream production. Change machine with the side arrows."
 	for route:String in Book.for_station(GROUPS[category],_phase()):
+		if not yard.research_lock(route).is_empty():continue
 		var spec:Dictionary=Line.RECIPES[route]
 		var product:String=spec.output.keys()[0]
 		entry("make:"+route,spec.name if spec.name!="" else Catalog.noun(product),"%d s   ·   %d out"%[spec.time,Line.count(spec.output)],Catalog.CARGO[product].tone)
@@ -297,6 +331,14 @@ func activate(key:String) -> void:
 		return
 	match code:
 		"stage":_prepare(_stage(),orders.stage().name,false)
+		"methods":_focus_method(_branches.keys()[0])
+		"apply":
+			choices[_part]=part
+			_stamp=0
+			refill()
+			_focus_method(_part)
+			say("Using "+_method_name(part)+" for "+Catalog.noun(_part).to_lower()+".")
+		"done":_close_methods()
 		"pin":_recipe(orders.focused)
 		"make":_recipe(part)
 		"roadkit":_prepare({"railstock":1,"motor":1,"hauler":1},"Road exchange and Tern",true)
@@ -342,6 +384,9 @@ func describe(r:Rect2) -> void:
 	var p:=r.position
 	var w:=r.size.x
 	var size_y:=r.size.y
+	if _comparing:
+		_method_card(r)
+		return
 	if review:
 		header(p,w,"Order review   /   "+("Replenish" if repeat else "Single run"),label)
 		var needed:PackedStringArray=[]
@@ -400,3 +445,79 @@ func describe(r:Rect2) -> void:
 	paragraph(p+Vector2(0,484),task.status,26,w,OKAY if task.raw.is_empty() else WARN,strong)
 	if game.shift.remaining>0.:
 		bar(p+Vector2(0,size_y-30),w,1.-game.shift.remaining/game.shift.period,COPPER)
+
+
+func _known(key:String) -> bool:
+	return yard.research_lock(key).is_empty()
+
+
+func _method_name(key:String) -> String:
+	var recipe:Dictionary=Line.RECIPES[key]
+	if recipe.name!="":return recipe.name
+	if key=="electrolyser":return "Water electrolysis"
+	if key=="purifier":return "Ice distillation"
+	return "Standard "+Catalog.noun(recipe.output.keys()[0]).to_lower()
+
+
+func _focus_method(item:String) -> void:
+	_comparing=true
+	_part=item
+	first=0
+	var current:=Bill.source_for(item,_phase(),choices.get(item,""))
+	clear_page(maxi(_branches[item].find(current),0))
+	refill()
+	effect()
+
+
+func _close_methods() -> void:
+	_comparing=false
+	first=0
+	clear_page(2)
+	refill()
+	effect("back")
+
+
+func _method_rows() -> void:
+	action_word="Reset recipes"
+	footer="Product"
+	help="Choose a method to change the order. Compare other ingredients with the side arrows. Back keeps your choices."
+	var fitted:=Bill.source_for(_part,_phase(),choices.get(_part,""))
+	for key:String in _branches[_part]:
+		var spec:Dictionary=Line.RECIPES[key]
+		entry("apply:"+key,_method_name(key),"In plan" if fitted==key else "%d s   ·   %d out"%[spec.time,spec.output[_part]],
+			OKAY if fitted==key else TEXT)
+	entry("done","Return to order","Keep choices",COPPER,"Changes apply only to this order, including any future refills.")
+
+
+func _method_card(r:Rect2) -> void:
+	var p:=r.position
+	var w:=r.size.x
+	var index:=_branches.keys().find(_part)+1
+	var key:=Bill.source_for(_part,_phase(),choices.get(_part,""))
+	if selected<rows.size() and rows[selected].id.begins_with("apply:"):
+		key=rows[selected].id.get_slice(":",1)
+	var tag:=_part+"/"+key
+	if not _predictions.has(tag):
+		var choice:=choices.duplicate()
+		choice[_part]=key
+		var stock:Dictionary=hub.stock.duplicate()
+		Line.add(stock,incoming)
+		var test:=Bill.new()
+		test.calculate(_goods,stock,_phase(),choice)
+		_predictions[tag]=test
+	var preview:Bill=_predictions[tag]
+	var spec:Dictionary=Line.RECIPES[key]
+	header(p,w,"Compare recipes   /   %02d of %02d"%[index,_branches.size()],Catalog.noun(_part))
+	var stamp:String=Book.MAKERS[spec.machine]
+	copy(p+Vector2(0,144),stamp,22,COPPER,strong)
+	paragraph(p+Vector2(0,186),quantities(spec.input)+"   →   "+quantities(spec.output),21,w,TEXT)
+	line(p+Vector2.DOWN*252.,p+Vector2(w,252),BORDER)
+	copy(p+Vector2(0,282),"WHOLE ORDER     /     CURRENT  →  SELECTED",18,SUB,SMALL)
+	var effort:=preview.energy_kwh()
+	var n:=Line.count(preview.raw)
+	strip(p+Vector2(0,326),w,"Raw loads","%d   →   %d"%[Line.count(plan.raw),n],OKAY if n<=Line.count(plan.raw) else WARN)
+	strip(p+Vector2(0,365),w,"Cycles incl. mining","%d   →   %d"%[plan.cycles(),preview.cycles()])
+	strip(p+Vector2(0,404),w,"Nominal tool energy","%.2f   →   %.2f kWh"%[plan.energy_kwh(),effort],OKAY if effort<=plan.energy_kwh() else WARN)
+	var text:="No raw loads to bring." if not n else "Bring "+quantities(preview.raw).to_lower()+"."
+	paragraph(p+Vector2(0,456),text,21,w,TEXT)
+	options(r,"Product   %02d / %02d"%[index,_branches.size()])

@@ -145,3 +145,9 @@
 * The route to Harbor stayed pinned after unloading. The HUD asked the driver to deliver to W03 while the turn indicator led back to the depot. Stopping within 12 m or walking within 6.5 m of a fixed installation now clears the course. Moving targets and pins placed by hand still persist.
 * The chase view made it hard to see the outside of a reversing turn. Hold the normal rear-view control to look over the nose toward the load. Releasing it restores the previous heading. This view uses the main camera.
 * Guidance pointed at the entrance while Kestrel was still driving to the lab. The receiving room now owns the marker until the rover is parked. On arrival, the entrance takes over. Inside, the marker leads to the correct console.
+
+
+## Survey and recipe review
+
+* Reopening Topography on a newly found signal selected a row past the bottom of the panel. The map now scrolls to the selected row on open and when changing layers. A repeat walk from Cold Cut on Low showed H03, the 100 m distance and the on-foot recovery instructions on the first screen.
+* The first automated trek to the survey hatches drifted downhill and approached the side of a cabinet. The input driver now steers toward the approach marker as it walks. Verified all three approaches without changing collisions or pickup range.

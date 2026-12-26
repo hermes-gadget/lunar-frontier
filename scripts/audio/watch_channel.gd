@@ -2,6 +2,12 @@ extends AudioStreamPlayer
 ## Short exchanges on the engineering channel. Field panels also receive
 ## signals while open, but the reply waits until it can be seen and heard.
 const LINES:={
+	"inez_snipe":"That's a Snipe. We learned to land on those. Check the recorder.",
+	"inez_return":"The kettle just clicked off. I keep listening for that engine.",
+	"sam_samples":"The seal's intact. There's still a sample in there.",
+	"sam_crew":"Three places at the table. Now I have to find another mug.",
+	"sam_spare":"I've got spare oxygen here. Leave the plant on the priority circuit.",
+	"sam_tea":"Come in, Inez. I saved you a seat by the window.",
 	"inez_ramp":"Hearth, this is Inez. I'm on the ramp.",
 	"inez_seals":"Oh, that's a good seal. Nice work.",
 	"inez_shadow":"Check the reserve. We're about to lose the Sun.",
@@ -129,6 +135,8 @@ func _arrivals(game:Node) -> void:
 	if watch.team.size()<3:return
 	var pilot=watch.team[2]
 	if pilot.actor.visible and pilot.activity in ["Unpacking","Checking in"]:conversation(ARRIVAL)
+	if not pilot.entering and played.has("sam_fresh") and botanist.actor.visible and not game.orders.postflight:
+		offer("sam_crew")
 
 
 func monitor(game:Node) -> void:
@@ -143,6 +151,9 @@ func monitor(game:Node) -> void:
 	if bus_status.is_empty():return
 	if not game.crew.team[0].entering and game.orders.backup>0. and bus_status.trunk>=1000. and bus_status.firm>.04:
 		offer("inez_trunk")
+	if game.crew.team.size()>=2 and not game.crew.team[1].entering and bus_status.absent>.01 and game.provisions.stock.oxygen>=3:
+		offer("sam_spare")
+	if game.orders.postflight and played.has("noor_farewell"):conversation(["inez_return","sam_tea"])
 	if not played.has("inez_shadow") and not game.crew.team[0].entering and bus_status.arrays.size()>0:
 		var outlook:Array=yard.grid.forecast(bus_status,yard.time,4,30.)
 		if outlook[0].sun>1. and outlook[-1].sun<.32 and outlook[-1].power<outlook[-1].demand:

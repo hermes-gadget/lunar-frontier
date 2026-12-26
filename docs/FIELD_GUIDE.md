@@ -208,6 +208,20 @@ Warnings return the shift clock to normal speed. Open the **Order** page of the 
 * An unattended protective stop recovers within 75 seconds. A machine that needs power will still wait for it. Every fix is applied to the same type of tool across the settlement. Each incident resolves once per campaign. Sandbox skips these checks.
 
 
+### Recovering a survey recorder
+
+On the approaches to Cold Cut, Switchback Pass and Far Spur, watch for the amber signal from an old expedition. Once received, the marker stays in the map. Select it there or press Scan near the signal to track it. Come within 18 m with a clear view, scan again and approach the yellow hatch on foot. Use the recorder to recover its process notes and a sealed R04 Helios generator.
+
+| Machine | New process | Benefit |
+|---|---|---|
+| H03 Snipe | Cold trap wash | Recover water and carbon together |
+| R12 Kite | Basalt loom | Turn local basalt into cable insulation |
+| C08 Plover | Bonded cladding | Substitute quarry material for part of the titanium |
+
+R04 runs continuously at 350 W. Spend one frame on its cradle. Short power leads leave just enough for a survey relay and a depot. Longer runs lose power to the leads. Dismantle the unit to use it elsewhere. Each recorder yields one generator.
+
+In **Work orders**, review a job and select **Compare recipes**. Move sideways to change ingredient. Highlight a method to see the effect on the whole order, then confirm to select it. Back keeps your choices. Reset restores the original plan. The energy total covers rated processing time. Budget extra power for conveyors, cable losses and idle equipment. A replenishing order remembers its methods.
+
 ## Further work after departure
 
 The colony remains yours. Open the field desk and select **Engineering commissions**. Start as many as you like. You can pause a project, leave its work in place or switch off an upgrade and keep the award.

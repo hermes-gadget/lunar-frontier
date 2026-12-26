@@ -11,6 +11,7 @@ const HEADER := 48
 const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Book := preload("res://scripts/sim/process_book.gd")
+const PolarLog:=preload("res://scripts/sim/polar_archive.gd")
 const Commissions:=preload("res://scripts/sim/commissions.gd")
 const Condition:=preload("res://scripts/sim/condition.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
@@ -138,6 +139,7 @@ static func _yard(data: Variant) -> bool:
 					if not car is Dictionary or not Catalog.CARGO.has(car.get("item")): return false
 					if not car.get("s") is float or not is_finite(car.s): return false
 			elif category=="leads" and not record.has_all(["closed","mode"]): return false
+	if not PolarLog.valid(data.get("archives",{})):return false
 	if not Commissions.valid(data.get("commissions",{})):return false
 	return Condition.valid(data.get("condition",{}),data.units) and Work.valid(data) and Fleet.valid(data)
 
@@ -175,6 +177,17 @@ static func _valid(state: Dictionary) -> bool:
 	if not state.sandbox is bool or not state.unlimited is bool: return false
 	if not state.seconds is float or state.seconds<0. or not is_finite(state.seconds): return false
 	if state.has("yard") and (not _yard(state.yard) or state.yard.frames!=state.frames): return false
+	if state.has("yard") and not state.sandbox:
+		var assignments:int=state.yard.get("archives",{}).values().count(PolarLog.RECOVERED)
+		var discoveries:=PolarLog.new()
+		discoveries.logbook=state.yard.get("archives",{})
+		for u:Dictionary in state.yard.units.values():
+			if u.kind=="helios":assignments-=1
+			if not discoveries.permits(u.get("recipe","")):return false
+		for job:Dictionary in state.yard.get("jobs",{}).values():
+			for route in job.choices.values():
+				if not discoveries.permits(route):return false
+		if assignments<0:return false
 	if state.has("orders") and (not state.has("yard") or not _orders(state.orders,state.yard.phase,state.sandbox)): return false
 	if state.has("map") and not _map(state.map):return false
 	if state.has("channel") and not Channel.valid(state.channel):return false

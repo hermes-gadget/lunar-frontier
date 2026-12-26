@@ -95,9 +95,11 @@ func open() -> void:
 		for i in _list.size():
 			if _list[i].label==chart.waypoint: pick=i
 	clear_page(pick)
-	if height<1500.:
+	_reveal_focus()
+	if height<1500. and (pick>=_list.size() or _list[pick].label!=chart.waypoint):
 		focus=flat(game.actor.position)
 		_cursor_free=true
+	elif height<1500. and pick<_list.size():focus=flat(_list[pick].position)
 	effect("submit")
 
 
@@ -142,6 +144,15 @@ func _rebuild() -> void:
 	if tab==0:
 		_list.append({"label":Map.ROVER,"name":Map.ROVER,"detail":"Crew rover","guide":"Find the driver’s door on the left of the cockpit.",
 			"position":game.pilot.rover.position,"id":0,"tone":OKAY})
+		for key:String in game.yard.archives.logbook:
+			var relics=game.relics
+			var recovered:bool=game.yard.archives.ready(key)
+			var label:String=relics.label(key)
+			var details:Dictionary=relics.Archive.SITES[key]
+			var point:Vector3=chart.field.ground(relics.Archive.site(key).stand)
+			_list.append({"label":label,"name":label,"id":0,"recovered":recovered,"position":point,
+				"detail":details.process if recovered else "Survey recorder","guide":relics.guide(key),
+				"tone":OKAY if recovered else COPPER})
 	if tab>=3:
 		for u:Dictionary in game.yard.units.values():
 			var info:Dictionary=Catalog.CARDS[u.kind]
@@ -167,6 +178,7 @@ func change_tab(by:int) -> void:
 	clear_page(selected if previous<3 and tab<3 else 0)
 	_cursor_free=false
 	_first=0
+	_reveal_focus()
 	if tab>=3 and height>800.:
 		height=255.
 		focus=flat(game.actor.position)
@@ -183,6 +195,10 @@ func choose(i:int) -> void:
 	_cursor_free=false
 	var p:=flat(_list[selected].position)
 	if hovered=="" and (height<1650. or not grid.grow(-68.).has_point(_point(p))): focus=p
+	_reveal_focus()
+
+
+func _reveal_focus() -> void:
 	if selected<_first: _first=selected
 	elif selected>=_first+9: _first=selected-8
 
@@ -378,7 +394,7 @@ func _list_view() -> void:
 		if active: line(box.position,box.position+Vector2.DOWN*box.size.y,COPPER,3.)
 		var c:=Vector2(box.position.x+24.,box.get_center().y)
 		var pinned:bool=chart.waypoint==item.label
-		var visited:bool=chart.surveyed.has(item.label) or item.id!=0 or item.label==Map.ROVER
+		var visited:bool=item.get("recovered",false) or chart.surveyed.has(item.label) or item.id!=0 or item.label==Map.ROVER
 		var tint:Color=COPPER if pinned else item.tone
 		pip(c,8.,tint,pinned or visited)
 		var metres:float=game.actor.position.distance_to(item.position)
@@ -406,7 +422,8 @@ func _list_view() -> void:
 		guide=row.guide
 		title=row.detail.to_upper()
 		if not chart.open_label(row.label): title+="   /   PHASE %d"%Map.SITES[row.label][3]
-	if not chart.waypoint.is_empty() and at.distance_to(flat(chart.point))<2.:
+	var near_archive:=not _cursor_free and selected<_list.size() and _list[selected].has("recovered") and at.distance_to(flat(game.actor.position))<=235.
+	if not near_archive and not chart.waypoint.is_empty() and at.distance_to(flat(chart.point))<2.:
 		var trip:=chart.drive_note()
 		if not trip.is_empty():guide=trip
 	var offset:=at-flat(game.actor.position)

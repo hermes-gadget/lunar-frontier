@@ -232,7 +232,13 @@ const RULES := {
 	"adapter":["assembler",5,34.,{"truss":1,"clad":3,"servo":2,"coupling":2},{"adapter":1}],
 	"transfer":["assembler",5,37.,{"cryoloop":1,"coupling":2,"hose":3,"pump":1,"cable":1},{"transfer":1}],
 	"oxygen_liquid":["cold",5,26.,{"oxygen":1},{"oxygen_liquid":1}],
-	"hydrogen_liquid":["cold",5,32.,{"hydrogen":1},{"hydrogen_liquid":1}]
+	"hydrogen_liquid":["cold",5,32.,{"hydrogen":1},{"hydrogen_liquid":1}],
+
+	# Recorder alternatives follow the standard routes so recovering one
+	# never changes a workshop order that is already under way.
+	"snipe":["purifier",2,35.,{"ice":1},{"water":2,"carbon":1},"Cold trap wash"],
+	"kite":["assembler",3,17.,{"fibre":1,"wire":2},{"cable":2},"Basalt loom"],
+	"plover":["press",4,24.,{"titanium":1,"alloy":1},{"clad":4},"Bonded cladding"]
 }
 
 

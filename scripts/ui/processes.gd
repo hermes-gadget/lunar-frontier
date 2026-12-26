@@ -141,6 +141,9 @@ func populate() -> void:
 			var open_now:bool=yard.sandbox or spec.phase<=yard.phase
 			var tag:="%.0f s"%spec.time
 			if not open_now: tag="Phase %d"%spec.phase
+			elif not yard.research_lock(key).is_empty():
+				open_now=false
+				tag=yard.research_lock(key)
 			elif key==fitted: tag="In use"
 			elif key==orders.focused: tag="Pinned"
 			entry("set:"+key,_title(spec),tag,OKAY if key in [fitted,orders.focused] else (TEXT if open_now else FAINT))
@@ -162,6 +165,7 @@ func populate() -> void:
 				var qty:int=make.output[part]
 				var site:String=Catalog.SEAMS.get(part,Book.MAKERS[make.machine])
 				var cap:="Phase %d"%make.phase if make.phase>yard.phase and not yard.sandbox else site
+				if not yard.research_lock(source).is_empty():cap=yard.research_lock(source)
 				entry("see:"+source+":"+part,_title(make),cap,Catalog.CARGO[part].tone,
 					"One batch produces "+Catalog.freight(part,qty)+". "+("You need %d per cycle."%rule.input[part]))
 		return
@@ -172,6 +176,7 @@ func populate() -> void:
 			var uses:Dictionary=Line.RECIPES[next]
 			var text:String=Book.MAKERS[uses.machine]
 			if not yard.sandbox and uses.phase>yard.phase: text="Phase %d"%uses.phase
+			if not yard.research_lock(next).is_empty():text=yard.research_lock(next)
 			entry("see:"+next+":"+part,_title(uses),text,Catalog.CARGO[part].tone,
 				"Uses "+Catalog.freight(part,uses.input[part])+" per batch.")
 
@@ -283,6 +288,7 @@ func describe(r:Rect2) -> void:
 		else: copy(p+Vector2(0,h-34.),"Only undelivered goods are included.",20,SUB)
 		return
 	var spec:Dictionary=Line.RECIPES[now]
+	var lock:String=yard.research_lock(spec.id)
 	var planned:bool=spec.phase>yard.phase and not yard.sandbox
 	header(p,w,"Phase %d     /     "%spec.phase+Book.MAKERS[spec.machine],_title(spec),WARN if planned else OKAY)
 	var seconds:float=spec.time
@@ -305,4 +311,6 @@ func describe(r:Rect2) -> void:
 		strip(p+Vector2(0,y),w,Catalog.freight(item,spec.output[item]),"%.2f / min"%(spec.output[item]*60./seconds),Catalog.CARGO[item].tone)
 	if tab==0: options(r,Book.MAKERS[GROUPS[category]])
 	else:
-		copy(p+Vector2(0,h-32.),"Available in phase %d"%spec.phase if planned else "Process available",21,WARN if planned else OKAY)
+		var text:="Available in phase %d"%spec.phase if planned else "Process available"
+		if not lock.is_empty():text="Recover the "+lock+" recorder"
+		copy(p+Vector2(0,h-32.),text,21,WARN if planned or not lock.is_empty() else OKAY)

@@ -12,6 +12,7 @@ const Way := preload("res://scripts/sim/guideway.gd")
 const Line := preload("res://scripts/sim/production.gd")
 const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Turnout := preload("res://scripts/sim/turnout.gd")
+const ArchiveLog:=preload("res://scripts/sim/polar_archive.gd")
 const Commissions:=preload("res://scripts/sim/commissions.gd")
 const Condition:=preload("res://scripts/sim/condition.gd")
 const Work:=preload("res://scripts/sim/work_orders.gd")
@@ -42,6 +43,7 @@ var grid := Power.new()
 var units := {}
 var leads := {}
 var condition:=Condition.new()
+var archives:=ArchiveLog.new()
 var commissions:=Commissions.new()
 var jobs:={}
 const Feed:=preload("res://scripts/sim/feed.gd")
@@ -121,6 +123,13 @@ func obstacles() -> Array:
 
 func unlocked(kind: String) -> bool:
 	return Catalog.CARDS.has(kind) and (sandbox or phase>=Catalog.CARDS[kind].unlock)
+
+
+func field_spares() -> int:
+	var n:=archives.count()
+	for u:Dictionary in units.values():
+		if u.kind=="helios":n-=1
+	return maxi(0,n)
 
 
 func closest(kind: String, position: Vector3, distance := INF, powered_only := false) -> int:
@@ -221,6 +230,8 @@ func socket_for(kind: String, target: Vector3, radius := 13.) -> Dictionary:
 
 
 func keep_clear(kind: String, at: Vector3) -> String:
+	if kind=="helios" and not sandbox and field_spares()==0:
+		return "Recover a survey recorder or dismantle an R04."
 	if kind=="fission":
 		if Foundation.xz(at).length()<Generator.SEPARATION:
 			return "Keep at least 1 km from Shearwater."
@@ -527,6 +538,14 @@ func dismantle(id: int, suit := Vector3.INF, rover := Vector3.INF) -> int:
 	return frames-original
 
 
+func research_lock(key:String) -> String:
+	if sandbox:return ""
+	for id:String in ArchiveLog.SITES:
+		var find:Dictionary=ArchiveLog.SITES[id]
+		if find.route==key and not archives.ready(id):return find.code+" "+find.name
+	return ""
+
+
 func choose_recipe(id: int, key: String) -> bool:
 	last_error=""
 	if not units.has(id) or not Line.RECIPES.has(key):
@@ -542,6 +561,10 @@ func choose_recipe(id: int, key: String) -> bool:
 		return false
 	if not sandbox and phase<process.phase:
 		reject("Process opens in phase %d." % process.phase)
+		return false
+	var source:=research_lock(key)
+	if not source.is_empty():
+		reject("Recover the recorder on "+source+" first.")
 		return false
 	if Line.recipe_id(u)==key: return true
 	# Never return duplicate inputs. The next batch can use the previous
@@ -842,6 +865,7 @@ func put(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false
 
 func snapshot() -> Dictionary:
 	return {"units":units.duplicate(true),"leads":leads.duplicate(true),"lines":lines.duplicate(true),
+		"archives":archives.logbook.duplicate(),
 		"commissions":commissions.snapshot(),"condition":condition.snapshot(),
 		"jobs":jobs.duplicate(true),"fleet":fleet.snapshot(),"cuts":rocks.cuts.keys() if rocks else [],
 		"printed":printed.duplicate(),"shipped":shipped.duplicate(),"pack":pack.duplicate(),"truck":truck.duplicate(),
@@ -856,6 +880,7 @@ func restore(state: Dictionary) -> void:
 	leads=state.leads.duplicate(true)
 	lines=state.lines.duplicate(true)
 	condition.restore(state.get("condition",{}))
+	archives.logbook=state.get("archives",{}).duplicate()
 	commissions.restore(state.get("commissions",{}))
 	jobs=state.get("jobs",{}).duplicate(true)
 	for task:Dictionary in jobs.values():task.dirty=true

@@ -105,3 +105,35 @@ func machine_count() -> int:
 
 func cycles() -> int:
 	return Line.count(batches)
+
+
+## Discover substitutions from the production tree even if a depot already
+## holds an ingredient. Replenishing orders may need to make that item later.
+func switches(allowed:Callable=Callable()) -> Dictionary:
+	var branches:={}
+	var seen:={}
+	var queue:=targets.keys()
+	while not queue.is_empty():
+		var item:String=queue.pop_back()
+		if seen.has(item):continue
+		seen[item]=true
+		var key:=source_for(item,phase,custom.get(item,""))
+		if key.is_empty():continue
+		var choices:Array[String]=[]
+		for candidate:String in alternatives(item):
+			if Book.RULES[candidate][1]>phase:continue
+			if allowed.is_valid() and not allowed.call(candidate):continue
+			choices.append(candidate)
+		if choices.size()>1:branches[item]=choices
+		queue.append_array(Book.RULES[key][3].keys())
+	branches.sort()
+	return branches
+
+
+## Sum the input energy at nominal machine rates. Power lead losses,
+## conveyors, idling and partly processed stock sit outside this estimate.
+func energy_kwh() -> float:
+	var kj:=0.
+	for machine:String in seconds:
+		kj+=Catalog.CARDS[machine].kw*seconds[machine]
+	return kj/3600.

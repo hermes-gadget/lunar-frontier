@@ -9,7 +9,7 @@ const SHELVES := ["Field kit","Habitation","Power","Processing","Freight"]
 const GROUPS := [
 	["hearth","solar","battery","mast","depot","digger","press","wire","rail","reclaim"],
 	["hearth","crew_wing","workshop","mast","launch"],
-	["solar","battery","wire","thermal","cell","pylon","receiver","fission"],
+	["solar","battery","wire","thermal","cell","pylon","receiver","fission","helios"],
 	["digger","press","purifier","smelter","assembler","electrolyser","cold"],
 	["depot","rail","junction","dispatch","overpass","wire","reclaim"]]
 const TOOLS := {
@@ -235,7 +235,8 @@ func _detail(r: Rect2, key: String, info: Dictionary, locked: bool) -> void:
 	if key=="cell": figures[1]="6.20 kW peak"
 	if key=="fission": figures[1]="40 kW peak"
 	if key=="receiver":figures[1]="16 kW peak"
-	if key in ["solar","cell","receiver","fission"]: titles[1]="GENERATION"
+	if key=="helios":figures[1]="350 W"
+	if key in ["solar","cell","receiver","fission","helios"]: titles[1]="GENERATION"
 	if key in Grid.CELLS: titles[1]="CAPACITY"
 	if key in TOOLS:
 		match key:

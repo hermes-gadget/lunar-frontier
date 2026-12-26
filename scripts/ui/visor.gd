@@ -160,6 +160,11 @@ func _draw_markers() -> void:
 	if field.chart.guided:
 		_rover_guide()
 		return
+	if field.overlay.scan>0. and not field.relics.nearby.is_empty():
+		var signal_at:Vector3=field.relics.target()
+		if signal_at.is_finite() and from.distance_to(signal_at)>2.:
+			marker(signal_at,field.relics.label(field.relics.nearby)+"    "+distance_text(signal_at.distance_to(from)),color_ok,true)
+			return
 	if field.chart.waypoint!="":
 		var guide:Vector3=field.chart.point+Vector3.UP*1.7
 		var distance:=guide.distance_to(from)

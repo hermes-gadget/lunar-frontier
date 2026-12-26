@@ -72,6 +72,7 @@ var dispatch:=RoadPanel.new()
 var shift:=Clock.new()
 var network:=Radio.new()
 var chart:=Survey.new()
+var relics:=preload("res://scripts/session/survey_sites.gd").new()
 var atlas:=Atlas.new()
 var wheel:=Wheel.new()
 var panel: Control
@@ -133,6 +134,8 @@ func begin(region: Region, controls: Controls, mixer: Mix, level: int,
 	network.setup(yard)
 	shift.setup(self)
 	chart.setup(self)
+	add_child(relics)
+	relics.setup(self)
 	add_child(camp)
 	camp.setup(yard,level)
 	add_child(crew)
@@ -458,6 +461,7 @@ func _physics_process(dt: float) -> void:
 	channel.tick(dt,free_look and not fabricator.operating())
 	_life_support(passed)
 	_view(dt)
+	relics.tick(dt)
 	fabricator.step(dt)
 	hands.room(camp.cabin>0)
 	hands.sample(dt,actor,fabricator.operating(),show_hands and not pilot.driving and fabricator.aerial==0 and _lens<.5,actor.view_motion)
@@ -567,6 +571,7 @@ func interact() -> void:
 	if colleague:
 		if camp.zone!="airlock":household.open(camp.cabin,0,colleague.index)
 		return
+	if relics.operate():return
 	if target!=0:
 		hands.event(&"reach")
 		if yard.fleet.lines.has(target):dispatch.open(yard.fleet.lines[target].a)
@@ -589,6 +594,7 @@ func survey() -> void:
 	overlay.scan=6.4
 	inputs.rumble(.23,.08,.13)
 	audio.one("scan","Interface")
+	if relics.survey():return
 	var closest := ""
 	var d := INF
 	for label: String in field.SITES:
@@ -611,6 +617,8 @@ func _feedback(dt: float) -> void:
 	visor.offer = arrival.offer(actor.position)
 	if colleague:
 		visor.offer="Check in with "+colleague.call_name if camp.zone!="airlock" else ""
+	elif not relics.focus.is_empty():
+		visor.offer=relics.offer()
 	elif visor.offer.is_empty() and yard.fleet.lines.has(target):
 		visor.offer="Tern %02d    /    %s"%[target,yard.fleet.lines[target].status]
 	elif visor.offer.is_empty() and yard.units.has(target):
