@@ -722,6 +722,16 @@ Low captures at 1280 × 720 confirmed the [correct workshop readout](../captures
 
 The 16-check approach replay found a missing direction display if a pilot boarded before the first step on the ground. The corrected [visor](../captures/expedition/hauling/low-001_approach.jpg) read 14.1 m, matching the [rover hold](../captures/expedition/hauling/low-003_deck_range.jpg). The [pack](../captures/expedition/hauling/low-002_pack_range.jpg) measured 13.5 m from the seat. The hold [became available at 11 m](../captures/expedition/hauling/low-004_ready.jpg). The [rock warning](../captures/expedition/hauling/low-005_blocked.jpg) appeared at 0.01 m/s. A separate input replay at Far Spur passed 38 checks. The forecast was visible before lifting eight loads, the ninth was refused, and two loads remained in the mine.
 
+### Independent route from the fifth order to Mars
+
+The same player continued from Manual 02 on Low at 1280 × 720. The independent test agent used the [display harness](OBSERVER.md) to inspect selected rendered frames and make driving, construction and production decisions. All simulation ticks ran between those frames. This was a separate settlement from the [campaign regression](CAMPAIGN_QA.md).
+
+* After returning from Far Spur with 630 kg of ilmenite, the player finished [315 operations and 3,645 transfers](../captures/expedition/field_departure/low-hardware.jpg). They loaded [1,018 kg of flight hardware](../captures/expedition/field_departure/low-manifest.jpg), installed the cryogenic plant and completed the [82-operation propellant run](../captures/expedition/field_departure/low-cryogens.jpg).
+* They installed L01 at Departure Terrace and [handed over the first six items](../captures/expedition/field_departure/low-dry.jpg). A ridge obstructed the first observation site. The player drove up to [East Shelf](../captures/expedition/field_departure/low-east.jpg) and [powered G01](../captures/expedition/field_departure/low-observation.jpg).
+* The depot [denied loading at 12.1 m](../captures/expedition/field_departure/low-outside.jpg) and [permitted it at 12.0 m](../captures/expedition/field_departure/low-inside.jpg). The return to the apron delivered the [48 remaining loads](../captures/expedition/field_departure/low-delivered.jpg). The rover odometer reached 31.47 km after clearing the range.
+* Inside G01 the player sighted Harrier [through the telescope](../captures/expedition/field_departure/low-telescope.jpg). The battery covered demand above generation during the [30-second conditioning test](../captures/expedition/field_departure/low-pumps.jpg). The player launched without skipping the film. [Both gauges reached 24 of 24](../captures/expedition/field_departure/low-received.jpg) before the [Mars burn](../captures/expedition/field_departure/low-burn.jpg) and the [return above their own colony](../captures/expedition/field_departure/low-home.jpg).
+* The jump from the [surface camera](../captures/expedition/field_departure/low-rise.jpg) to the [pitch programme](../captures/expedition/field_departure/low-pitch.jpg) was easy to misread. The clock had advanced by about two minutes. At reduced size the new time looked like twelve seconds. On the original frame the player confirmed it read T+02:12. These images predate the new time labels.
+
 ### Reversing the Kestrel power lead
 
 During the independent return with 630 kg of ilmenite, the player chose to charge from D01. The highlight landed on the option that discharges Kestrel. A new assertion reproduced this on the old panel. The connected action now changes to **Retract Kestrel lead** at the same location. A second quick tap cannot switch direction or unplug the cable.
@@ -745,6 +755,19 @@ A second press of gamepad A after depositing all the tiles also moved a frame. T
 * The Low Far Spur replay passed all 38 checks. The [mine's Cargo page](../captures/expedition/hauling/low-005_stock.jpg) showed demand for five ilmenite loads in the next order, with space for eight of the ten loads on hand. At [1,008 kg](../captures/expedition/hauling/low-006_weight.jpg) the next load was 34 kg too heavy. The field pack now reports “No other cargo” when the frame rack is occupied and the loose cargo slots are empty.
 * A fresh checkout of `adf0aac` produced both native packages. We checked the hashes of both archives and their extracted contents. The Linux release launched twice on X11 and continued the quicksave after EVA. Its Low validation run completed all five scenes at 960 × 540 on software Vulkan. The benchmark label covered the mission on three views. The revised label reads the visor's occupied rectangles. [Factory at the same resolution](../captures/expedition/hauling/low-factory.jpg) shows the separation. These are smoke tests. Windows startup and GPU performance remain open.
 * An isolated integrated run passed all 131 distinct cases in `tools/check.sh`. The known accelerated Jolt wait appeared in EVA, vehicle drive, obstruction and payload. There were no script or engine errors. The follow-up copy change to the frame rack also passed the 16-check Low approach replay.
+
+### Playing the exported Linux finale
+
+From a fresh clone of [665e84a](https://github.com/hermes-gadget/lunar-frontier/commit/665e84a8da6c980b849c641e6ea39fb0514fcbcb), the two export packs passed 771 resource checks each. Both ZIPs passed SHA-256 checks and extracted into a path containing spaces. Both extracted manifests matched their files. Only the Linux program ran on this host.
+
+The [native flight probe](PACKAGING.md#carry-the-native-build-through-departure) copied the verified step 47 quicksave into an empty profile, then used XTest on the release binary. Low at 960 × 540, X11 and software Vulkan. The driver confirmed departure at the [gallery desk](../captures/expedition/native_departure/low-desk.jpg) and [safety check](../captures/expedition/native_departure/low-authorise.jpg) and issued no inputs during the flight.
+
+| Tower clearance | Rendezvous | Transfer |
+|---|---|---|
+| ![Ascent](../captures/expedition/native_departure/low-clear.jpg) | ![Approach](../captures/expedition/native_departure/low-orbit.jpg) | ![Propellant transfer counters](../captures/expedition/native_departure/low-transfer.jpg) |
+| [Departure burn](../captures/expedition/native_departure/low-burn.jpg) | [Colony flyover](../captures/expedition/native_departure/low-home.jpg) | [Back at G01](../captures/expedition/native_departure/low-return.jpg) |
+
+After the final receipt, the driver saved, used the pause menu to quit, started a second process, chose Continue and [saved again by the telescope](../captures/expedition/native_departure/low-restore.jpg). Both processes exited through the menu with no error in either engine log. The reader verified five receipts including the original paid goods, three residents, 45 installations and the same odometer. The two automatic saves bracketed at least 105 simulated seconds of flight. The postflight quicksave survived a complete restart. Fixed steps and silent audio make this a functional test only.
 
 ### Gameplay trailers
 

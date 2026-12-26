@@ -53,7 +53,7 @@ class Keys:
             time.sleep(.09)
 
 
-def play(launcher, out):
+def play(launcher, out, departure=False):
     # Called only from the new xvfb-run child below. Every path is private.
     data = out / "data"
     env = dict(os.environ, XDG_CONFIG_HOME=str(out / "config"), XDG_CACHE_HOME=str(out / "cache"),
@@ -67,6 +67,40 @@ def play(launcher, out):
         target = out / f"{tag}.png"
         subprocess.run(["import", "-window", "root", str(target)], check=True, timeout=12)
         print("View", target, flush=True)
+
+    def fly(keys, game):
+        # Both milestones write rotating autosaves through the ordinary
+        # archive. Observe those writes to tolerate very slow renderers.
+        start = save.parent / "auto1.lfc"
+        landed = save.parent / "auto2.lfc"
+        if start.exists() or landed.exists():
+            raise RuntimeError("Expected a fresh profile with only the gallery quicksave")
+        keys.press("e")
+        time.sleep(3.)
+        shot("desk")
+        keys.press("Return")
+        time.sleep(2.)
+        shot("authorise")
+        deadline = time.monotonic() + 30
+        while game.poll() is None and time.monotonic() < deadline and not start.exists():
+            keys.press("Return")
+            time.sleep(1.)
+        if not start.exists():
+            raise RuntimeError("No launch autosave. See the desk and authorisation views")
+        shot("commit")
+        # Leave the full flight running. Avoid all keys, including Skip.
+        deadline = time.monotonic() + 1800
+        frame, next_view = 0, time.monotonic() + 7.
+        while game.poll() is None and time.monotonic() < deadline and not landed.exists():
+            if time.monotonic() >= next_view:
+                shot(f"flight-{frame:03d}")
+                frame += 1
+                next_view = time.monotonic() + 12.
+            time.sleep(.4)
+        if not landed.exists():
+            raise RuntimeError("No return autosave from the exported game")
+        time.sleep(2.)
+        shot("free-play")
 
     def visit(resume, log):
         def save_game(after=0):
@@ -83,14 +117,19 @@ def play(launcher, out):
         try:
             keys = Keys(game)
             time.sleep(3.)
-            shot("continue" if resume else "title")
-            if resume:
+            shot("continue" if resume else ("gallery-slot" if departure else "title"))
+            if resume or departure:
                 previous = save.stat().st_mtime_ns
                 keys.press("Return")
                 current = save_game(previous)
                 time.sleep(4.)
-                save_game(current)
-                shot("restored")
+                current = save_game(current)
+                if resume:
+                    shot("restored")
+                else:
+                    shot("gallery")
+                    fly(keys, game)
+                    save_game(current)
             else:
                 keys.press("Return")
                 time.sleep(1.)
@@ -137,19 +176,31 @@ def play(launcher, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    launcher = parser.parse_args().folder.resolve() / "LunarFrontier.x86_64"
+    parser.add_argument("--departure-from", type=Path, metavar="STEP",
+                        help="launch from a passed campaign replay's 47-window_seat directory")
+    args = parser.parse_args()
+    launcher = args.folder.resolve() / "LunarFrontier.x86_64"
     architecture("Linux", launcher)
     out = Path(tempfile.mkdtemp(prefix="lf-native-"))
     print("Testing", launcher, "in", out, flush=True)
+    if args.departure_from:
+        import campaign
+        step = args.departure_from.resolve()
+        if campaign.prior(step) != campaign.LEGS.index("window_seat") + 1:
+            parser.error("Expected the verified gallery approach from tools/campaign.py")
+        colony = out / "data" / campaign.COLONIES
+        colony.mkdir(parents=True)
+        shutil.copyfile(campaign.slot(step), colony / "quick.lfc")
     env = dict(os.environ)
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
-    target = "from probe_linux import play, Path, sys; play(Path(sys.argv[1]),Path(sys.argv[2]))"
+    target = "from probe_linux import play, Path, sys; play(Path(sys.argv[1]), Path(sys.argv[2]), len(sys.argv) > 3)"
+    flags = ["--departure"] if args.departure_from else []
     with renderer():
         subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 960x540x24", sys.executable,
-                        "-c", target, str(launcher), str(out)], cwd=ROOT / "tools", env=env, check=True)
+                        "-c", target, str(launcher), str(out), *flags], cwd=ROOT / "tools", env=env, check=True)
     env["LF_PROFILE"] = str(out / "data")
-    subprocess.run([ROOT / "tools/lf", "--headless", "-s", ROOT / "tools/probe_save.gd", "--", out / "before.lfc"],
+    subprocess.run([ROOT / "tools/lf", "--headless", "-s", ROOT / "tools/probe_save.gd", "--", out / "before.lfc", *flags],
                    cwd=ROOT, env=env, check=True, timeout=60)
 
 

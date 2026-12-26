@@ -38,6 +38,16 @@ tools/probe_linux.py "dist/$(git rev-parse --short=12 HEAD)/LunarFrontier-Linux-
 
 The probe uses a private X server and player profile. It starts the release binary at 960 × 540 on Low, identifies the window by process, sends XTest keyboard input, leaves Shearwater, quicksaves and quits using the pause menu. A second process resumes the saved game. A separate reader validates the autosave and quicksave, elapsed time and position. Inspect the images and logs in the printed temporary directory. This check uses fixed steps and silent audio, so it cannot assess sound, frame rates or the physical input devices.
 
+### Carry the native build through departure
+
+After [the campaign replay](CAMPAIGN_QA.md) passes `47-window_seat`, set `seat` to that step’s directory. Run the extended check with the extracted Linux build.
+
+```sh
+tools/probe_linux.py "dist/$(git rev-parse --short=12 HEAD)/LunarFrontier-Linux-x86_64" --departure-from "$seat"
+```
+
+The probe checks the step and its recorded file digest, then copies just the quicksave into a fresh profile. Keyboard input opens the gallery console and confirms the flight. The full sequence runs without a skip. The reader compares both autosaves with the quicksave before exit and the one written after restarting. It checks the flight duration, crew, installation count, distance and all five receipts. The original replay remains untouched.
+
 ## Verify on Windows
 
 1. Record OS, GPU driver, active display mode, monitor scaling, audio device and controller. Check the ZIP hash and extract it, including to a path containing spaces.
