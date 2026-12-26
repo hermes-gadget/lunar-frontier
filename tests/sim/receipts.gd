@@ -1,6 +1,7 @@
 extends "res://tests/sim/yard.gd"
 ## Orders, relay reach and transfer constraints outside the UI.
 const Orders:=preload("res://scripts/session/orders.gd")
+const Line:=preload("res://scripts/sim/production.gd")
 const Network:=preload("res://scripts/sim/radio.gd")
 const Archive:=preload("res://scripts/storage/archive.gd")
 
@@ -71,5 +72,25 @@ func _run() -> void:
 	check(not restored.visited.has("Cold Cut"),"No driving credit for a walk")
 	restored.monitor(1.,terrain.site("Cold Cut"),true,true)
 	check(restored.visited.has("Cold Cut"),"Credit the first manual drive")
+	var bin:Dictionary=yard.units[depot].stock
+	Line.add(bin,{"ice":8,"water":7,"cable":1,"ore":15})
+	var berth:Vector3=yard.units[depot].position
+	check(restored.pickup_list(depot)=={"ice":2,"water":6,"cable":1},"Manifest uses outstanding amounts, no spare stock")
+	check(restored.load_order(depot,berth,far)==0 and yard.truck.is_empty(),"Truck must actually be docked")
+	yard.truck={"ice":1,"ore":10}
+	check(restored.load_order(depot,berth,berth)>0,"Skip overweight cargo and load what fits")
+	check(Line.mass(yard.truck)<=Yard.TRUCK_LIMIT and bin.ice==8 and bin.ore==15,"Preserve unrelated goods and overlimit item")
+	yard.truck.erase("ore")
+	check(restored.load_order(depot,berth,berth)>0 and yard.truck=={"ice":2,"water":6,"cable":1},"Complete the load")
+	check(restored.load_order(depot,berth,berth)==0 and bin.ice==7 and bin.water==1,"Never load twice")
+	check(yard.tailgate("ice",far,berth,false)<0 and yard.pack.is_empty(),"No distant cargo transfers")
+	check(yard.tailgate("ice",berth,berth,false)==1 and yard.truck.ice==1,"Pack limited to 135 kg")
+	check(yard.tailgate("water",berth,berth,false)==-1,"Pack rejects overflow")
+	check(yard.tailgate("ice",berth,berth,true)==1 and yard.truck.ice==2,"Return a pallet")
+	yard.frames=14
+	var n:=yard.tailgate("frame",berth,berth,true)
+	check(n>0 and n<14 and yard.frames+n==14,"Conserve heavy frames")
+	check(yard.tailgate("frame",berth,berth,false)==n and yard.frames==14 and not yard.pack.has("frame"),"Separate kit returns intact")
+	check(yard.tailgate("frame",berth,berth,true,-1)<0 and yard.frames==14,"Reject invalid count")
 	print("Delivery receipts and relay coverage. Checks ",checks,"  Errors ",failures)
 	quit(int(failures>0))

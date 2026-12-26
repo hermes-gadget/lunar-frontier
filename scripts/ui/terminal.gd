@@ -167,6 +167,11 @@ func _cargo() -> void:
 	if not cache and unit.kind=="junction":
 		empty="The turntable locks its load during transfer. Collect it at the next station."
 		return
+	if truck and game.pilot.unlocked:
+		var list:=orders.pickup_list(unit_id)
+		if not list.is_empty():
+			entry("manifest","Load current order","%.0f kg"%Line.mass(list),COPPER,
+				"Load outstanding goods that fit in Kestrel, up to the order quantities. Leaves the rest here.")
 	for item: String in unit.stock:
 		entry("take:"+item,"Take   ·   "+Catalog.noun(item),"%d in stock"%unit.stock[item],OKAY)
 	var hold: Dictionary=(yard.truck if truck else yard.pack).duplicate()
@@ -335,6 +340,15 @@ func activate(key: String) -> void:
 			unit.priority=(unit.priority+1)%4
 			yard.rebuild()
 		"wire","rail": game.equip(verb,unit_id)
+		"manifest":
+			if not game.pilot.unlocked or game.pilot.rover.speed_mps>.5:
+				say("Park Kestrel at this depot first.")
+				return
+			var n:=orders.load_order(unit_id,game.actor.position,game.pilot.rover.position)
+			if n==0:say(orders.last_error)
+			else:
+				effect("submit")
+				tip("Loaded %d units into Kestrel. %s"%[n,orders.last_error])
 		"take","put": _exchange(verb=="take",arg,tab!=TAB_STOCK)
 		"filter":
 			pick_filter=peer

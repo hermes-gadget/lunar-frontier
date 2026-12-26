@@ -16,6 +16,7 @@ var filter:=0
 var grid_index:=0
 var chosen_bus:Dictionary={}
 var showing:Dictionary={}
+var transferring:=false
 var confirm:=""
 var expires:=0.
 var return_terminal:=false
@@ -27,6 +28,7 @@ var _local_order: Dictionary={}
 func open(at:=ORDER) -> void:
 	tabs=["Order","Installations","Inventory","Power","Shift clock"]
 	heading="Field desk"
+	transferring=false
 	confirm=""
 	return_terminal=game.panel==game.terminal
 	begin(at)
@@ -34,6 +36,7 @@ func open(at:=ORDER) -> void:
 
 func jump(index:int) -> void:
 	if game.shift.remaining>0.: game.shift.stop("Returned to normal speed.")
+	transferring=false
 	confirm=""
 	super.jump(index)
 
@@ -41,7 +44,12 @@ func jump(index:int) -> void:
 func shift(by:int) -> void:
 	match tab:
 		SITES: filter=posmod(filter+by,FILTERS.size())
-		STORES: where=posmod(where+by,PARTIES.size())
+		STORES:
+			if transferring:
+				count=posmod(count+by,PILE.size())
+				effect()
+				return
+			where=posmod(where+by,PARTIES.size())
 		SUPPLY:
 			if yard.grid.nets.is_empty(): return
 			grid_index=posmod(grid_index+by,yard.grid.nets.size())
@@ -55,6 +63,10 @@ func shift(by:int) -> void:
 
 
 func back() -> void:
+	if transferring:
+		transferring=false
+		refill()
+		return
 	if game.shift.remaining>0.:
 		game.shift.stop("Returned to normal speed.")
 		return
@@ -74,7 +86,14 @@ func secondary() -> void:
 	if tab==ORDER: game.open_recipe(0,orders.focused)
 	elif tab==SITES: game.open_screen("build")
 	elif tab==SUPPLY: jump(SHIFT)
-	elif tab==STORES: game.open_recipe()
+	elif tab==STORES:
+		if transferring or (where<2 and _tailgate()):
+			transferring=not transferring
+			first=0
+			clear_page()
+			refill()
+			effect("select")
+		else:game.open_recipe()
 	elif tab==SHIFT: jump(SUPPLY)
 
 
@@ -152,12 +171,35 @@ func _sites() -> void:
 		entry("view:"+str(u.id),game.fabricator.tag(u.id)+"     "+Catalog.noun(k),text,style if link else SUB)
 
 
+func _tailgate() -> bool:
+	return (game.pilot.unlocked and game.pilot.rover.speed_mps<=.5 and
+		game.pilot.rover.position.distance_to(game.actor.position)<=Yard.TAILGATE_RADIUS)
+
+
 func _stores() -> void:
 	footer="Hold"
 	action_word="Process index"
-	help="Open a material to trace it back to its inputs. Transfer cargo in person at a station."
+	help="Open a material to trace its inputs. Approach within 8 m of parked Kestrel to exchange cargo."
 	empty="Nothing in this hold. Choose another inventory or inspect a station in person."
 	showing.clear()
+	if transferring:
+		footer="Quantity"
+		action_word="Inventory"
+		help="Select a load to move it between the field pack and Kestrel. Left and right set the amount."
+		empty="Both holds are empty."
+		if not _tailgate():
+			empty="Move to within 8 m of parked Kestrel to transfer cargo."
+			return
+		Line.add(showing,yard.pack)
+		if yard.frames>0:showing.frame=yard.frames
+		for item:String in showing:
+			entry("load:"+item,"Load   ·   "+Catalog.noun(item),"%d in pack"%showing[item],COPPER)
+		for item:String in yard.truck:
+			entry("carry:"+item,"Take   ·   "+Catalog.noun(item),"%d in rover"%yard.truck[item],OKAY)
+		return
+	if where<2 and _tailgate():
+		action_word="Transfer cargo"
+		help="Open an item to see its recipe or use Transfer cargo to load and unload Kestrel."
 	if where==0:
 		Line.add(showing,yard.pack)
 		if yard.frames>0: showing.frame=yard.frames
@@ -211,6 +253,13 @@ func activate(key:String) -> void:
 		"need": game.open_recipe(0,"",true)
 		"pin": game.open_recipe(0,orders.focused)
 		"how": game.open_recipe(0,Bill.source_for(arg))
+		"load","carry":
+			if not _tailgate():return
+			var moved:=yard.tailgate(arg,game.actor.position,game.pilot.rover.position,op=="load",PILE[count])
+			if moved<1:say(yard.last_error)
+			else:
+				effect("submit")
+				tip(("Loaded  " if op=="load" else "Collected  ")+Catalog.freight(arg,moved))
 		"deliver":
 			if orders.deliver(orders.station(),game.actor.position,game.pilot.rover.position)>0:
 				game.close_panel()
@@ -291,6 +340,18 @@ func describe(r:Rect2) -> void:
 				if game.can_reach(id): strip(p+Vector2(0,470),w,"Stored loads",str(Line.count(u.stock)))
 			options(r,FILTERS[filter])
 		STORES:
+			if transferring:
+				header(p,w,"Transfer cargo","Kestrel S6")
+				var y:=150.
+				for hold:int in 2:
+					var weight:=Line.mass(yard.pack if hold==0 else yard.truck)
+					var cap:=Yard.PACK_LIMIT if hold==0 else Yard.TRUCK_LIMIT
+					strip(p+Vector2(0,y),w,PARTIES[hold],"%.0f / %.0f kg"%[weight,cap])
+					bar(p+Vector2(0,y+36.),w,weight/cap)
+					y+=92.
+				strip(p+Vector2(0,y),w,"Build frame kit",str(yard.frames),OKAY)
+				options(r,"Quantity    /    "+quantity())
+				return
 			header(p,w,"Cargo manifest",PARTIES[where])
 			var kg:float=Line.mass(yard.pack if where==0 else showing)
 			if where<2:

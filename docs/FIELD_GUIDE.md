@@ -104,3 +104,12 @@ Use **Plan parts** or X in Construction to inspect the materials of an advanced 
 **Products** offers individual recipes by machine. Choose a quantity, then **One run** or **Refill**. Refill orders replenish a local target when items leave storage. Pin a process in the index for faster access. **Installation kits** requests the manufactured components for a build. Carry its structural frames separately.
 
 P09 draws 13 kW per cooling run before upgrades. Separate oxygen and hydrogen service indicators identify the selected product. An empty cryoplant waits for gas even if water and power are available. A04 provides a road lane and a parallel conveyor. Keep both ends of the striped lane clear.
+
+
+### Carrying an order
+
+A rover within 12 m of the depot can collect the outstanding part of the active order. Use **Cargo → Use Kestrel → Load current order**. The depot can answer over a working relay while the rover stays parked beside it. A full truck leaves the excess in the depot. Each pickup accounts for earlier deliveries and current contents of the rover. Ordinary Take and Deposit still work one item at a time.
+
+Within 8 m of the parked vehicle, use **Field desk → Inventory**. Select Field pack or Kestrel and choose **Transfer cargo**. Set a quantity with left or right. Load moves material to the truck. Take moves it into your pack. A field pack carries 135 kg and Kestrel carries 1,100 kg. Structural frames travel as credits in the field kit and as 142 kg cassettes in the truck.
+
+Bring the goods to the specified building. For Beneath the Ice, park alongside Hearth, clear of the ramp, within 12 m of the centre. Take the airlock, open the habitat console and choose **Deliver cargo**. Earlier shipments count toward this total.

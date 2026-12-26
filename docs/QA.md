@@ -121,3 +121,16 @@ LF_SIZE=1920x1080 tools/replay.sh "$PWD/captures/high" --quality=high --select=e
 
 
 A continuous input run of `tools/check.sh visual/work_order` from a new profile also passed 316 checks through the two surface drives, workshop commissioning and saving the scheduled job. Light and power timing can differ from segmented runs. The first pause on this pass was a shed load while one array still had light.
+
+
+### Beneath the Ice delivery
+
+Continued the saved first expedition by keyboard, mouse and simulated gamepad events. Resumed from the earned power recovery. Crossed the feed track, collected the next 12 pressed frames, put up two more S01 arrays, a second reserve bank and C02 at the rear of Hearth. The pressurised room restored suit oxygen. Completed all 35 operations with 281 conveyor transfers. The four arrays together produced only 1.4 kW at that point. Re-aiming them raised the available solar output while the depot's vehicle service cable kept the critical circuit running.
+
+The manifest loaded 14 pieces weighing 596 kg. Moved one 105 kg ice load into the pack and returned it. Drove between the habitat ramp and the array field, parked 6.8 m from Hearth, dismounted, entered H01 and signed off the order. Confirmed empty truck, two receipts, one resident slot and phase three. The first Low graphical capture was interrupted at the final turn. A relaunch from the loaded vehicle save completed the drive and delivery. The invitation and staff routines are separate checks.
+
+* `tests/visual/quarters_order.gd` exercises the wing and shift clock. `tests/visual/second_order.gd` covers the end-to-end sequence or resumes a campaign at the workshop.
+* `tests/sim/receipts.gd` checks 42 transfer and radio conditions including partial shipment, repeated action, excessive mass, loading distance and portable frame conservation.
+
+
+Repeated the entire loaded trip on Low at 1280 × 720 after revising the parking guidance. All 39 checks passed including the hand transfer, the route, dismount, fourteen-piece delivery and unlock. The related yard, automatic row, relay and fresh First Light runs passed 651, 2,345, 42 and 157 checks respectively.

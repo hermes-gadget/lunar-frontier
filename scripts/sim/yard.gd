@@ -18,6 +18,7 @@ const TRUCK_LIMIT := 1100.
 const BELT_PRICE := 1
 const MAX_REACH := 29.
 const DOCK_RADIUS := 12.
+const TAILGATE_RADIUS := 8.
 const FRAME_RADIUS := 22.
 const ERECT := {"hearth":5.2,"solar":3.65,"mast":3.4,"press":3.2,"digger":3.2,
 	"crew_wing":6.5,"workshop":6.5,"pylon":4.6,"fission":12.}
@@ -613,6 +614,32 @@ func _turn(u: Dictionary, dt: float) -> void:
 				u.deck.out=-1
 		Turnout.reserve(u,priority if filtered else options,lines)
 	Turnout.advance(u,dt)
+
+
+func tailgate(item: String, p: Vector3, truck_at: Vector3, to_truck: bool, n:=999) -> int:
+	last_error=""
+	if p.distance_to(truck_at)>TAILGATE_RADIUS:return reject("Move to within 8 m of Kestrel.")
+	if not Catalog.CARGO.has(item) or n<=0:return reject("Choose a cargo quantity.")
+	var source:=pack if to_truck else truck
+	var target:=truck if to_truck else pack
+	var printed:=item=="frame"
+	var supply:int=frames if printed and to_truck else source.get(item,0)
+	if supply<1:return reject("No matching cargo.")
+	var count_to_move:=mini(n,supply)
+	if printed and not to_truck:
+		frames+=count_to_move
+		truck.frame-=count_to_move
+		if truck.frame==0:truck.erase("frame")
+	else:
+		var available:float=(TRUCK_LIMIT if to_truck else PACK_LIMIT)-Line.mass(target)
+		count_to_move=mini(count_to_move,floori(available/Catalog.CARGO[item].kg))
+		if count_to_move<=0:return reject("Payload limit. Unload first.")
+		if printed:
+			frames-=count_to_move
+			truck.frame=truck.get("frame",0)+count_to_move
+		else:Line.move(source,target,item,count_to_move)
+	changed.emit("transfer",0)
+	return count_to_move
 
 
 func take(id: int, item: String, p: Vector3, truck_at: Vector3, by_truck := false, n := 999) -> int:

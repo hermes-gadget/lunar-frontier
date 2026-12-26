@@ -95,6 +95,47 @@ func station() -> int:
 	return yard.closest(stage().target,Vector3.ZERO)
 
 
+func pickup_list(id:int) -> Dictionary:
+	var list:={}
+	if postflight or yard.sandbox or not yard.units.has(id):return list
+	var store:Dictionary=yard.units[id]
+	if store.has("owner") or store.kind not in ["depot","dispatch"]:return list
+	for item:String in stage().goods:
+		var units:=pending(item)-int(yard.truck.get(item,0))
+		if item=="frame":
+			units=mini(units,int(yard.printed.get("frame",0))-int(delivered.get("frame",0))-int(yard.truck.get(item,0)))
+		units=mini(units,store.stock.get(item,0))
+		if units>0:list[item]=units
+	return list
+
+
+func ready_to_travel() -> bool:
+	if yard.sandbox or postflight:return false
+	var total:=0
+	for item:String in stage().goods:
+		var units:=pending(item)
+		if units>int(yard.truck.get(item,0))+int(yard.pack.get(item,0)):return false
+		total+=units
+	return total>0
+
+
+func load_order(id:int, feet:Vector3, rover:Vector3) -> int:
+	last_error=""
+	var list:=pickup_list(id)
+	if list.is_empty():
+		last_error="No outstanding cargo to load here."
+		return 0
+	if rover.distance_to(yard.units[id].position)>Yard.DOCK_RADIUS:
+		last_error="Park Kestrel within 12 m of the depot."
+		return 0
+	var total:=0
+	for item:String in list:
+		var sent:=yard.take(id,item,feet,rover,true,list[item])
+		if sent>0:total+=sent
+		else:last_error=yard.last_error
+	return total
+
+
 func _nearby(id: int, feet: Vector3, rover: Vector3) -> Array:
 	var stores: Array=[]
 	var p: Vector3=yard.units[id].position
@@ -368,6 +409,10 @@ func _ice(feet:Vector3) -> Dictionary:
 		return _directive("A room for Inez","Snap crew quarters to the rear collar of Hearth. Add generation for the workshop and furnace.",_location(hearth,3.),"crew_wing")
 	if not has_power("crew_wing"):
 		return _directive("Power the crew quarters","Check the collar breaker and supply an extra 1.45 kW for the room.",_location(room))
+	if ready_to_travel():
+		return _directive("Deliver at Hearth","Park Kestrel within 12 m of Hearth. Keep the ramp clear and sign for the supplies inside.",_home(hearth))
+	if work and yard.jobs[work].completed and not pickup_list(work).is_empty():
+		return _directive("Collect the crew supplies","Park within 12 m of the depot. In Cargo choose Use Kestrel, then Load current order.",_location(work))
 	return _directive("Supply the crew wing","Plan the remaining goods at the field desk. Deliver finished parts, water and two frozen loads at Hearth.",_home(hearth))
 
 
