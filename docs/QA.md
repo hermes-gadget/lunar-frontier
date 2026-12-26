@@ -824,14 +824,16 @@ After the final receipt, the driver saved, used the pause menu to quit, started 
 
 ### Gameplay trailers
 
-Reviewed decoded contact sheets from both local cuts. The [shot and sound guide](FOOTAGE.md) describes the in-engine capture, development cameras, time changes and audio mix. These timings are playback rates.
+Reviewed decoded contact sheets from the two trailers and the full showcase. The [shot and sound guide](FOOTAGE.md) describes the in-engine capture, development cameras, time changes and audio mix. These timings are playback rates.
 
 | Film | H.264 at 1920 × 1080, 30 fps | Stereo AAC | English captions |
 |---|---|---|---|
 | Ignition | 1,104 frames, 36.80 s | 48 kHz, −13.7 LUFS, −1.8 dBTP | Four cues in the companion SRT |
 | Gameplay trailer | 1,338 frames, 44.60 s | 48 kHz, −15.3 LUFS, −2.3 dBTP | Eight cues in the MP4 |
+| From Shearwater to Mars | 3,180 frames, 106.00 s | 48 kHz, −16.2 LUFS, −1.9 dBTP | Four cues in the MP4 |
 
-* Decoded every frame in each file. Identical adjacent images in Ignition were confined to the intentional 0.4 s blackout and end fade. The longer trailer had three matches during its final black hold.
+* Decoded every frame in each file. Identical adjacent images in Ignition were confined to the intentional 0.4 s blackout and end fade. The 44.60 s trailer had three matches during its final black hold.
+* For the High showcase, decoded video, stereo audio and the four radio cues from `Lunar-Frontier.mp4`. Compared adjacent frames within each of 26 shots and inspected contact sheets at the largest changes. The menu opening, habitat placement, movement through the hatch and orbital camera changes matched the intended action. The Tern drive runs for five continuous seconds, from frame 1,190 through 1,339.
 * The first fast export ended during encoding. The new edit checkpoints nine sections at hard cuts, concatenates the video and encodes the soundtrack once. All 1,104 presentation timestamps were within one microsecond of frame number divided by 30. Both streams start at zero and end together. The beat resumes at 22.4 s and the logo lands at 33.6 s.
 * The short cuts use separate ranges for views through the gallery and the following camera. Reviewing the frames between them caught the scope rim crossing the upper tanker. The [defect log](DEFECTS.md) tracks that shot.
 
@@ -848,6 +850,7 @@ The final Ignition edit restores both [truck shots](../captures/expedition/showc
 | Ignition, 16.00–19.20 s | 95 | 84.88 px | 1.38 px |
 | Ignition, 28.60–29.60 s | 29 | 67.77 px | 0.45 px |
 | Gameplay trailer, 21.90–26.20 s | 128 | 68.60 px | 0.42 px |
+| From Shearwater to Mars, 39.67–44.67 s | 149 | No earlier encode | 0.43 px |
 
 An independent review covered all 255 decoded Tern frames. The first Ignition shot pushes in close enough to crop the rear wheel and tank at the end. No wheel separation or periodic jolts were visible. The gameplay trailer went from 26 jumps to zero in the same 128 transitions.
 
