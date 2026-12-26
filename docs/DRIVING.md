@@ -73,6 +73,10 @@ A depot pin can be inside a building. The map tests several approach bearings ag
 The empty and loaded rover still use the same 1.62 m/s² gravity. Slowing down reduces launch speed, but it cannot guarantee that a strut will reach the bottom of a rut. Cut a new line around the rim or recover the vehicle if it becomes stranded.
 
 
+## Connecting Kestrel to a station
+
+Stop within 12 m of the power socket. On **Station** or **Power**, choose **Power from Kestrel** to run local equipment or **Charge Kestrel** to draw surplus power. The connected row becomes **Retract Kestrel lead** and shows the direction and actual flow in kW. Use the other row to reverse direction. If flow stays at zero, highlight the connected row to check for a full battery, lack of surplus, low demand or the 6 kWh driving reserve.
+
 ## Recovery jacks
 
 If you roll, the dismount prompt changes to **Right rover**. Use E or X to settle Kestrel onto a clear patch of ground with the cargo still aboard. You can also reach the jacks from the shift clock in the field desk. Field recovery at the pause menu brings the engineer and the field pack back to Shearwater. The rover stays in the field.

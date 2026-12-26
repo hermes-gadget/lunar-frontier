@@ -353,15 +353,25 @@ func _inverter() -> void:
 		entry("view:"+str(reel.station),"Kestrel connected","View "+game.fabricator.tag(reel.station),OKAY,
 			"Retract the existing connection before moving the reel.")
 		return
-	if reel.station==unit_id:
-		entry("rover:0","Retract Kestrel lead","%+.2f kW"%reel.flow,COPPER,
-			"Kestrel holds %.2f kWh. Driving away also retracts the cable."%reel.charge)
-	if reel.mode!=Reel.SOURCE:
-		entry("rover:1","Power from Kestrel","3.2 kW   /   %.1f kWh"%reel.charge,OKAY,
-			"Use traction power to run equipment and fill reserve banks. Kestrel keeps six kWh for the drive home.")
-	if reel.mode!=Reel.SINK:
-		entry("rover:2","Charge Kestrel","%.1f / 44 kWh"%reel.charge,TEXT,
-			"Take up to 7.2 kW of surplus generation after local loads and banks. Drive away to disconnect.")
+	# Replace the connected action in its own slot. Keeping both rows fixed
+	# prevents a second activation at the same spot from reversing power.
+	for mode in [Reel.SOURCE,Reel.SINK]:
+		if reel.mode==mode:
+			var direction:="To grid" if mode==Reel.SOURCE else "To rover"
+			var status:="Supplying the grid. Drive away to disconnect." if mode==Reel.SOURCE else "Charging from surplus. Drive away to disconnect."
+			if absf(reel.flow)<.005:
+				if mode==Reel.SINK:
+					status="Battery full." if snappedf(reel.charge,.01)>=Reel.CAPACITY else "Waiting for surplus after local loads and banks."
+				else:
+					status="Drive reserve protected." if reel.charge<=Reel.PROTECTED else "Waiting for grid demand."
+			entry("rover:0","Retract Kestrel lead","%s   %.2f kW"%[direction,absf(reel.flow)],COPPER,
+				"Kestrel holds %.2f kWh. %s"%[reel.charge,status])
+		elif mode==Reel.SOURCE:
+			entry("rover:1","Power from Kestrel","3.2 kW   /   %.1f kWh"%reel.charge,OKAY,
+				"Use traction power to run equipment and fill reserve banks. Kestrel keeps six kWh for the drive home.")
+		else:
+			entry("rover:2","Charge Kestrel","%.1f / 44 kWh"%reel.charge,TEXT,
+				"Take up to 7.2 kW of surplus generation after local loads and banks. Drive away to disconnect.")
 
 
 func _alignment_row() -> void:
@@ -585,7 +595,7 @@ func activate(key: String) -> void:
 	# A transfer can empty an entire row. A second tap at that exact
 	# location must not confirm the next transaction that slides into it.
 	if clock<_guard_until and selected==_last_slot and key!=_last_choice:return
-	if verb in ["maintain","take","put","manifest","pickkit","watch_pack","boost"]:
+	if verb in ["maintain","take","put","manifest","pickkit","watch_pack","boost","rover"]:
 		_last_slot=selected
 		_last_choice=key
 		_guard_until=clock+.35
@@ -631,7 +641,8 @@ func activate(key: String) -> void:
 		"rover":
 			var message_text:String=game.services.plug(unit_id,peer)
 			if message_text!="":say(message_text)
-			else:tip(["Service lead retracted.","Supplying grid from Kestrel.","Charging from available surplus."][peer])
+			# Show the live flow note immediately, even when generation is zero.
+			else:tip("Service lead retracted." if peer==Reel.OPEN else "")
 		"protect":
 			if yard.protect_bank(unit_id):tip("Fill first, use last." if unit.protected else "Normal charging order.")
 		"heat":

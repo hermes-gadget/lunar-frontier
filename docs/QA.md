@@ -722,6 +722,23 @@ Low captures at 1280 × 720 confirmed the [correct workshop readout](../captures
 
 The 16-check approach replay found a missing direction display if a pilot boarded before the first step on the ground. The corrected [visor](../captures/expedition/hauling/low-001_approach.jpg) read 14.1 m, matching the [rover hold](../captures/expedition/hauling/low-003_deck_range.jpg). The [pack](../captures/expedition/hauling/low-002_pack_range.jpg) measured 13.5 m from the seat. The hold [became available at 11 m](../captures/expedition/hauling/low-004_ready.jpg). The [rock warning](../captures/expedition/hauling/low-005_blocked.jpg) appeared at 0.01 m/s. A separate input replay at Far Spur passed 38 checks. The forecast was visible before lifting eight loads, the ninth was refused, and two loads remained in the mine.
 
+### Reversing the Kestrel power lead
+
+During the independent return with 630 kg of ilmenite, the player chose to charge from D01. The highlight landed on the option that discharges Kestrel. A new assertion reproduced this on the old panel. The connected action now changes to **Retract Kestrel lead** at the same location. A second quick tap cannot switch direction or unplug the cable.
+
+* The first Low pass exposed a second problem. At 0 kW the temporary notification claimed the rover was charging. The panel now displays live direction, measured kW and the reason for waiting.
+* Repeated `tests/visual/approach.gd` with 34 headless checks and 35 X11 checks at 1280 × 720 on Low. The initial fixture uses the field player’s 11.9 kWh state of charge. The final switch uses a near-full battery that displays 44.00 kWh. The status rounds at the same precision. [Enter connects the charger](../captures/expedition/service_lead/low-005_charging.jpg) and a repeated press keeps it connected. [Gamepad A supplies the depot](../captures/expedition/service_lead/low-006_supplying.jpg) at 0.18 kW. [A click switches back to charge](../captures/expedition/service_lead/low-007_reversed.jpg) and the depot shows 0.18 kW unserved.
+* Five Low campaign continuations exercised the original service connections at Cold Cut, the ridge, night power, Far Spur and Glass Flats. They passed 160 checks. The gallery continuation passed 104 more through departure, free play and reload.
+* All 131 isolated tests passed after the focus correction. Seven tests logged the known [accelerated Jolt warning](#t01--isolating-the-jolt-warning). The additional status assertions and on-screen checks above followed that run.
+
+### Moving the last item in a stack
+
+Independent review of the High cargo footage found two amber notices after a successful transfer. Kestrel had 50 kg free, too little for a single 142 kg frame. The [corrected High shot](../captures/expedition/showcase/high-loadout_00055.jpg) names the destination of the frozen feed in teal and shows the next item’s mass against the remaining capacity.
+
+A second press of gamepad A after depositing all the tiles also moved a frame. The empty stack had changed the selection. Repeating the input now keeps the depot and receipt unchanged. The guard applies only when a transaction changes the selected product or storage. Selecting another product manually still allows an immediate transfer.
+
+`tests/visual/pack.gd` passed 25 checks without drawing and 28 on Low X11. The latter includes [splitting a load](../captures/expedition/service_lead/low-003_split.jpg), shift-click, drag, [gamepad deposit](../captures/expedition/service_lead/low-007_depot.jpg), save and reload. All 131 isolated tests passed again after the receipt and battery precision changes. Six logged the known Jolt wait on accelerated physics.
+
 ### Low graphics review and installed package
 
 * The independent player restored the fifth-order settlement in a new profile and repeated the crossing. From a stop at [the track beside Hearth](../captures/expedition/hauling/low-rail_start.jpg), a single gamepad or keyboard jump now reaches [the habitat side](../captures/expedition/hauling/low-rail_end.jpg). That player also crossed back over [the curved guide](../captures/expedition/hauling/low-return.jpg).
@@ -757,6 +774,8 @@ The final Ignition edit restores both [truck shots](../captures/expedition/showc
 | Gameplay trailer, 21.90–26.20 s | 128 | 68.60 px | 0.42 px |
 
 An independent review covered all 255 decoded Tern frames. The first Ignition shot pushes in close enough to crop the rear wheel and tank at the end. No wheel separation or periodic jolts were visible. The gameplay trailer went from 26 jumps to zero in the same 128 transitions.
+
+Kestrel uses two other views, the dashboard and the exterior chase camera. A separate optical flow pass tracked those areas across 276 source transitions and 272 within-shot transitions in the two delivered edits, including the brief cutaway at 32.2 s. No repeated frame or jump over ten pixels was detected. The largest movement was 9.76 pixels in the rapid crop of the dashboard, compared with 0.39 pixels in the raw drive.
 
 Both v2 files decoded from start to finish with FFmpeg. They retained every presentation time within ten microseconds at 30 fps and matched the corresponding original compressed audio packets and captions. These checks cover the captured sequence. Playback on the target machine remains a separate test.
 

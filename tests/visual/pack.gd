@@ -59,7 +59,8 @@ func carry() -> void:
 	tap(KEY_ENTER)
 	await tick(8)
 	check(yard.frames==16 and yard.truck.frame==2 and is_equal_approx(rover.load_kg,kg+284.),"Split two and update physical load")
-	check(view.fits()==0 and not view.destination_note(0).is_empty(),"No more frames fit on the deck")
+	check(view.fits()==0 and "142.0 kg" in view.destination_note(0) and "138.0 kg free" in view.destination_note(0),"Compare the next frame with the exact free mass")
+	check("Moved 2" in view.message and "Kestrel S6" in view.message,"Receipt identifies the destination")
 	capture("split")
 	if failed:return
 	tap(KEY_X)
@@ -114,6 +115,11 @@ func carry() -> void:
 	pad(JOY_BUTTON_A)
 	await tick(4)
 	check(not yard.pack.has("tiles") and bin.stock.tiles==2,"Deposit in the local store")
+	var deposited:Dictionary=bin.stock.duplicate()
+	var receipt:String=view.message
+	pad(JOY_BUTTON_A)
+	await tick(4)
+	check(bin.stock==deposited and view.message==receipt,"Rapid confirm must not move a newly focused stack")
 	capture("depot")
 	pad(JOY_BUTTON_B)
 	await tick(4)

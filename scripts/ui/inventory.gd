@@ -29,6 +29,8 @@ var _start:=Vector2.ZERO
 var _mass_sort:=false
 var _return:Control
 var _refresh:=0.
+var _receipt:=""
+var _guard_until:=0.
 
 
 func setup(world:Node) -> void:
@@ -47,6 +49,7 @@ func open() -> void:
 	interface_scale=game.visor.interface_scale
 	_drag=""
 	message=""
+	_guard_until=0.
 	clear_page()
 	refill()
 	show()
@@ -141,7 +144,9 @@ func update_nav(dt:float) -> void:
 
 func pick(which:int,item:String) -> void:
 	if item not in lists[which]:return
-	if product!=item or side!=which:amount=1
+	if product!=item or side!=which:
+		_guard_until=0.
+		amount=1
 	side=which
 	product=item
 	page[side]=lists[side].find(item)/PAGE
@@ -163,6 +168,7 @@ func move_focus(d:Vector2i) -> void:
 
 func change_tab(by:int) -> void:
 	if stores.size()<=1:return
+	_guard_until=0.
 	partner=stores[posmod(stores.find(partner)+by,stores.size())]
 	page[1]=0
 	if side==1:product=""
@@ -179,6 +185,7 @@ func turn(which:int,by:int) -> void:
 
 
 func quantity(by:int) -> void:
+	_guard_until=0.
 	var total:int=stock(side).get(product,0)
 	if not total:return
 	if by:amount=clampi(amount+by,1,total)
@@ -200,8 +207,9 @@ func fits() -> int:
 func destination_note(n:int) -> String:
 	if not partner:return ""
 	if n==0:
-		if side==1:return "Field pack too heavy. Store cargo first."
-		if partner==ROVER:return "Kestrel at payload limit."
+		if side==1 or partner==ROVER:
+			var room:float=Yard.PACK_LIMIT-Line.mass(yard.pack) if side==1 else Yard.TRUCK_LIMIT-Line.mass(yard.truck)
+			return "One needs %.1f kg   /   %.1f kg free"%[Catalog.CARGO[product].kg,maxf(room,0.)]
 		if not yard.units.has(partner):return "Returned stock is for collection only."
 		if not Line.accepts(yard.units[partner],product):return "No inlet for this material."
 		return "No free slots at this receiver."
@@ -212,11 +220,15 @@ func destination_note(n:int) -> String:
 
 
 func transfer(all:=false) -> void:
-	if product=="":return
+	if product=="" or clock<_guard_until:return
 	if not partner or partner not in near():
 		tip("Approach a depot or park within 8 m of Kestrel.")
 		refill()
 		return
+	var item:=product
+	var origin:=side
+	var store_id:=partner
+	var destination:=title() if side==0 else ("Frame rack" if item=="frame" else "Field pack")
 	var n:int=stock(side).get(product,0) if all else amount
 	var p:Vector3=game.actor.position
 	var vehicle:Vector3=game.pilot.rover.position
@@ -229,9 +241,14 @@ func transfer(all:=false) -> void:
 		effect("back")
 	else:
 		var amount_label:=str(moved) if n==moved else "%d of %d"%[moved,n]
-		tip("Moved "+amount_label+"   ·   "+Catalog.noun(product),2.4)
+		_receipt="Moved %s   ·   %s   →   %s"%[amount_label,Catalog.noun(item),destination]
+		tip(_receipt,2.4)
 		effect("submit")
 	refill()
+	# Repeating on the same stack is useful. When that stack empties, an
+	# extra confirm must not move a different product or undo the transfer.
+	if moved>0 and (side!=origin or product!=item or partner!=store_id):
+		_guard_until=clock+.35
 
 
 func secondary() -> void:
@@ -447,10 +464,12 @@ func _draw() -> void:
 		var count:=" "+str(mini(amount,limit)) if limit>0 else ""
 		var action:=("A" if inputs.pad else "Enter")+("    Store"+count+" →" if side==0 else "    ← Take"+count)
 		_chip(Rect2(p+Vector2(922,0),Vector2(353,62)),action,"move",true,limit>0)
-		clipped(p+Vector2(535,87),destination_note(limit),20,507.,WARN if limit<amount else SUB)
+		var warning:=limit<amount and (message=="" or message!=_receipt)
+		clipped(p+Vector2(535,87),destination_note(limit),20,507.,WARN if warning else SUB)
 		_chip(Rect2(p+Vector2(1052,88),Vector2(223,52)),"X   Recipes","recipe")
 	var help:="D-pad selects    /    Click LS or RS to set quantity    /    Y selects all or one" if inputs.pad else "Select an item to move it. Drag across to transfer. Shift-click moves the stack."
-	clipped(p+Vector2(6,128),message if message else help,22,1020.,WARN if message else TEXT)
+	var tone:=TEXT if message.is_empty() else (OKAY if message==_receipt else WARN)
+	clipped(p+Vector2(6,128),message if message else help,22,1020.,tone)
 	if _drag!="" and pointer.distance_to(_start)>7.:
 		draw_circle(pointer,42.,DARK)
 		_icon(pointer,_drag,72.)

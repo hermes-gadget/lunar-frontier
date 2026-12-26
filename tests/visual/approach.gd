@@ -44,6 +44,78 @@ func approach() -> void:
 	capture("ready")
 	tap(KEY_ESCAPE)
 	await tick(10)
+	await service_lead(depot)
+
+
+func service_lead(depot:int) -> void:
+	await position_rig(Vector2(26.,9.6),0.,true)
+	var view=game.terminal
+	var service=game.yard.grid.service
+	check(game.services.in_range(depot),"Reel is within reach of the socket")
+	if failed:return
+	# Reproduce the independently observed parked charge at Harbor.
+	service.charge=11.9
+	view.open(depot)
+	await tick(8)
+	if not await on_row("rover:2",false):return
+	var charging:int=view.selected
+	tap(KEY_ENTER)
+	await tick(5)
+	check(service.mode==service.SINK,"Keyboard requests charge")
+	check("To rover" in view.rows[charging].value,"Show charging direction even at zero flow")
+	check(view.message=="" and "Waiting for surplus" in view.rows[charging].note,"Explain zero flow immediately")
+	check(view.selected==charging and view.rows[charging].id=="rover:0","Retract replaces Charge in place")
+	if failed:return
+	capture("charging")
+	tap(KEY_ENTER)
+	await tick(26)
+	check(service.mode==service.SINK,"Quick second tap leaves the charger running")
+	pad(JOY_BUTTON_A)
+	await tick(25)
+	check(service.mode==service.OPEN and view.rows[charging].id=="rover:2","Retracting restores Charge at the same spot")
+	tap(KEY_E)
+	await tick(4)
+	tap(KEY_E)
+	await tick(5)
+	check(view.tab==view.TAB_GRID,"Inspect the power page")
+	if not await on_row("rover:1",false):return
+	var supplying:int=view.selected
+	pad(JOY_BUTTON_A)
+	await tick(25)
+	check(service.mode==service.SOURCE and view.rows[supplying].id=="rover:0","Controller supplies the grid and keeps Retract in place")
+	check("To grid" in view.rows[supplying].value,"Show output direction from Kestrel")
+	check(view.message=="" and "Supplying the grid" in view.rows[supplying].note,"Report current supply without stale charge notice")
+	capture("supplying")
+	if not await on_row("rover:2",false):return
+	var target:int=view.selected
+	# Capacity is printed to 0.01 kWh, including the last few Wh.
+	service.charge=service.CAPACITY-.001
+	if captures and (selection.is_empty() or "supplying" in selection):
+		var pressed:=false
+		for zone:Dictionary in view.areas:
+			if zone.id!="rover:2":continue
+			var point:Vector2=root.get_final_transform()*(zone.rect.get_center()*view.units)
+			for held in [true,false]:
+				var event:=InputEventMouseButton.new()
+				event.position=point
+				event.global_position=point
+				event.pressed=held
+				event.button_index=MOUSE_BUTTON_LEFT
+				Input.parse_input_event(event)
+				Input.flush_buffered_events()
+			pressed=true
+			break
+		check(pressed,"Charge has a visible pointer target")
+	else:tap(KEY_ENTER)
+	await tick(25)
+	check(service.mode==service.SINK and view.selected==target and view.rows[target].id=="rover:0","Changing direction leaves Retract at the activated spot")
+	check("Battery full" in view.rows[target].note,"Charge note agrees with the displayed capacity")
+	capture("reversed")
+	tap(KEY_ENTER)
+	await tick(6)
+	check(service.mode==service.OPEN,"Retract from the power page")
+	tap(KEY_ESCAPE)
+	await tick(8)
 
 
 ## The 5.3 m Rift block west of the landing bench has a steep southern face.

@@ -347,6 +347,12 @@
 * **Fixed.** The visor paired a delivered-goods count with the power objective even after the supply test finished. It now switches between mined resources, elapsed auxiliary supply and workshop receipts. The remaining road length also differed from transfer distance. Near a marked freight stop the visor uses the bay, and the cargo screen shows the selected hold’s distance and reach separately from the panel.
 * **Changed.** The first trip to a distant mine gave no indication of the next order's needs. The miner cargo page now quotes the next order’s gross demand at standard yields. It makes no reservations.
 
+### Kestrel charging at Harbor
+
+* After unloading five lots of ilmenite at D01, the independent player selected **Charge Kestrel**. Inserting **Retract Kestrel lead** above the other rows left **Power from Kestrel** selected. A second press could reverse the connection. The depot replay reproduced this on the original panel. The connected action now changes to Retract in place and ignores a rapid repeat. The Station and Power tabs show the flow direction. The [repeat check](QA.md#reversing-the-kestrel-power-lead) also caught a false charging message at 0 kW. The live status now explains idle connections immediately.
+
+* The cargo view used the same warning color for a transfer receipt and a payload error. A second confirmation could move the item that replaced the emptied stack under the highlight. The [repeated gamepad test](QA.md#moving-the-last-item-in-a-stack) now preserves the receipt and leaves the next stack untouched. Successful transfers name the destination. The next item shows its mass and the actual free space.
+
 ### Launch review
 
 * **Fixed in the benchmark.** At 960 × 540 the progress strip obscured the order card. It now uses the visor's scale and the lower edge of the measured card. The construction and flight strips retain dedicated positions. The column for the preset and percentage uses the rendered text width.
