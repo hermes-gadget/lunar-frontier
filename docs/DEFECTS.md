@@ -36,6 +36,7 @@
 | F30 | The suit timer ignored the upgraded scrubber and showed no walking estimate. | Equipment now reports time to an entrance with working air. Estimates use direct distance, with no pathfinding around cliffs or excavations |
 | F31 | The 1.25 km ice waypoint disappeared on boarding Kestrel. | Both views now show the target and range. Confirmed by the pilot after a reload near the seam |
 | F32 | The same route stranded a rover on a large boulder with two marginal wheel contacts and no warning. | Detect the load on the tyres and warn. The pilot and the input replay both recovered from the original save. Reverse and a mid-stroke reload passed |
+| F33 | A second storey could pull a new deck up to a distant wall cap and leave its feet clear of the ground. | Require edge overlap before inheriting that height. Verified a two-storey design selected from the upper storey down, 16 m from the source |
 
 ## Original campaign archive
 

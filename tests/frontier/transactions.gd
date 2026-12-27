@@ -54,6 +54,7 @@ func lines()->void:
 	press.stock={"frame":3}
 	press.batch={"ore":2}
 	press.heat=68.
+	press.priority=0
 	var line:Dictionary=w.net.links[start+2]
 	line.packets=[{"item":"frame","sent":0.,"duration":4.}]
 	var initial:Dictionary=works.available(foundation)
@@ -68,6 +69,10 @@ func lines()->void:
 	verify(salvage.links.size()==2 and salvage.cost==preview.cost,"Shared links counted once")
 	verify(salvage.stock=={"frame":4,"ore":2},"Stock, batch and in-flight cargo counted")
 	verify(works.record([start,start+1])=="","Record design")
+	verify(works.template_bill(0)==preview.cost and works.drawing(0).paths.size()==2,"Diagram and planner include every span")
+	var twice:Dictionary=preview.cost.duplicate()
+	Supply.add(twice,preview.cost)
+	verify(works.target_items({"template":0,"n":2})==twice and works.template_bill(0)==preview.cost,"Count two copies without changing the cached estimate")
 	var design:Dictionary=works.stamp(0,foundation,1)
 	verify(design.parts[1].pos.is_equal_approx(foundation+Vector3.FORWARD*10.),"Rotate relative to anchor")
 	verify(design.parts[1].limits=={"ore":60},"Blueprint preserves depot limits")
@@ -83,6 +88,7 @@ func lines()->void:
 	verify(works.record([start])!="","Stale selection handled")
 	if not verify(works.place(design.parts,0,design.links)=="","Rebuild rotated blueprint"):return
 	verify(w.net.machines[start+4].stock.is_empty() and w.net.links[start+6].packets.is_empty(),"No stock duplication")
+	verify(w.net.machines[start+4].priority==0,"Preserve load priority")
 	verify(works.undo()=="","Undo rotated copy")
 
 func storey()->void:
@@ -93,6 +99,13 @@ func storey()->void:
 	var start:int=w.next_id
 	w.pilot.cargo=preview.cost.duplicate()
 	if not verify(works.place(parts)=="","Install from top anchor"):return
+	verify(works.record([start,start+1,start+2])=="","Top first recording")
+	var at_grade:Vector3=works.anchor_at(1,foundation+Vector3.LEFT*16.,0,false)
+	var base:Dictionary=works.stamp(1,at_grade,0).parts[2]
+	verify(base.pos.y<at_grade.y-3.99 and w.hab.rooted(base),"Rest bottom deck on the Moon when the anchor is upstairs")
+	w.pilot.checklist={"template":1,"n":2}
+	verify(works.discard_template(0)=="" and w.pilot.checklist.template==0 and works.template_bill(0)==preview.cost,"Update tracked index and quote after deletion")
+	verify(works.discard_template(0)=="" and w.pilot.checklist.is_empty(),"Untrack deleted plan")
 	var before:=current()
 	verify(works.salvage([start+1,start+2])!="" and before==current(),"Never leave an unsupported deck")
 	w.actor.position=foundation+Vector3.UP*4.

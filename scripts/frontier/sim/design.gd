@@ -47,6 +47,7 @@ static func register(net,id:int,p:Dictionary,w:Node)->String:
 		net.consumer(id,p.pos,.05,0,w.hab.catalog[p.kind].size)
 	elif p.kind in net.cards:
 		if not net.add(id,p.kind,p.pos,p.yaw*PI*.5,p.get("ore","")):return "Check the industrial seam"
+		if p.has("priority"):net.machines[id].priority=clampi(p.priority,0,3)
 		if p.has("limits"):
 			if p.kind!="depot" or not p.limits is Dictionary:return "Invalid depot settings"
 			for key in p.limits:
@@ -73,7 +74,7 @@ static func markers(net,id:int,include_power:=false)->Array:
 		ports.append({"pos":net.port(id,"power",true),"kind":"power","out":true})
 	return ports
 
-func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->String:
+func _prepare(w:Node,parts:Array)->String:
 	network.machines.clear()
 	network.links.clear()
 	network._index()
@@ -81,7 +82,23 @@ func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->Strin
 	for i in parts.size():
 		var issue:=register(network,i+1,parts[i],w)
 		if issue!="":return issue
-	if parts.size()==1:info.ports=markers(network,1)
+	return ""
+
+func drawing(w:Node,plan:Dictionary,cost:Dictionary)->Dictionary:
+	var result:={"cost":cost,"paths":[],"ports":[]}
+	if plan.links.is_empty() and plan.outside.is_empty():return result
+	if _prepare(w,plan.parts)!="":return result
+	for line in plan.links:
+		Supply.add(cost,network.link_cost(line.kind,line.a+1,line.b+1,line.tier,line.via))
+		result.paths.append({"points":network.path(line.kind,line.a+1,line.b+1,line.via),"kind":line.kind})
+	for port in plan.outside:
+		result.ports.append({"pos":network.port(port.part+1,port.kind,port.out),"kind":port.kind,"out":port.out})
+	return result
+
+func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->String:
+	var issue:=_prepare(w,parts)
+	if issue!="":return issue
+	if parts.size()==1 and external.is_empty():info.ports=markers(network,1)
 	else:
 		for port in external:
 			var id:int=port.part+1
@@ -91,7 +108,7 @@ func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->Strin
 		var line:Dictionary=lines[i].duplicate()
 		line.a+=1
 		line.b+=1
-		var issue:=validate(w,network,line,parts)
+		issue=validate(w,network,line,parts)
 		if issue!="":return issue
 		var uid:=parts.size()+i+1
 		issue=network.wire(uid,line.kind,line.a,line.b,line.filter,line.tier,line.via)

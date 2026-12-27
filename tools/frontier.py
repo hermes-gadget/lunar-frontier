@@ -27,6 +27,10 @@ LEGS = {
     "heavy": ("heavy", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
+SIDE_TRIPS = {
+    "line": ("duplicate_line",),
+    "rollout": ("ride_pin", "road_test", "roadside"),
+}
 
 
 def digest(save):
@@ -93,6 +97,7 @@ def main():
     source_option = parser.add_mutually_exclusive_group()
     source_option.add_argument("--review", type=Path, help="Capture stills at an existing journey's saved chapters")
     source_option.add_argument("--resume", type=Path, help="Continue from the last verified chapter of an earlier journey")
+    source_option.add_argument("--branches", type=Path, help="Run independent side trips from verified campaign saves")
     source_option.add_argument("--landings", action="store_true",
                                help="Play two independent opening routes in each of the five districts")
     parser.add_argument("--through", choices=LEGS, default=list(LEGS)[-1])
@@ -101,7 +106,7 @@ def main():
     config.quality = config.quality or ("high" if config.review else "headless")
     if config.review and config.quality == "headless":
         parser.error("Stills need a graphical renderer")
-    source_path = config.review or config.resume
+    source_path = config.review or config.resume or config.branches
     if source_path:
         source = json.loads((source_path / "report.json").read_text())
         saves = {row["chapter"]: row["output"] for row in source["legs"]}
@@ -120,6 +125,24 @@ def main():
         "seed": 115810,
         "legs": [],
     }
+    if config.branches:
+        for checkpoint, trials in SIDE_TRIPS.items():
+            if checkpoint not in saves:
+                continue
+            previous = source_path / checkpoint / "quick.lfc"
+            for trial in trials:
+                if digest(previous) != saves[checkpoint]:
+                    sys.exit(f"Save changed after recording. Check {previous}.")
+                _, entry = run_leg(trial, previous, out, config, (trial, []))
+                entry["parent"] = checkpoint
+                if digest(previous) != entry["input"] or entry["input"] != saves[checkpoint]:
+                    sys.exit(f"Source checkpoint changed during {trial}.")
+                manifest["legs"].append(entry)
+                (out / "report.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        if not manifest["legs"]:
+            sys.exit("No checkpoint available for a side trip")
+        print(f"Side trips complete · {sum(row['checks'] for row in manifest['legs'])} checks · {out}")
+        return
     if config.landings:
         del manifest["seed"]
         for site, key in [("north", 48211), ("east", 5464)]:

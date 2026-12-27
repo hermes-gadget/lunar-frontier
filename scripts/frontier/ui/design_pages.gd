@@ -4,6 +4,9 @@ const LINK:={"power":["Power lead","Join any two power terminals. Add substation
 const BRUSH:={"dig":"Freehand cutter","fill":"Place spoil","grade":"Grade pad","tunnel":"Tunnel profile"}
 const MODES:=["single","line","rectangle","perimeter"]
 
+func _summary(plan:Dictionary)->String:
+	return "%d piece%s   ·   %d internal link%s"%[plan.parts.size(),"" if plan.parts.size()==1 else "s",plan.links.size(),"" if plan.links.size()==1 else "s"]
+
 func populate(b)->void:
 	var w:Node=b.w
 	var kit=w.work
@@ -64,9 +67,28 @@ func populate(b)->void:
 			b.row("new","Record a design","Select installed pieces","The first selection sets the anchor. Include machines, decks and fixtures to duplicate their layout, recipes and internal links. Materials come from the local site.","Select pieces")
 			for i in w.works.templates.size():
 				var plan:Dictionary=w.works.templates[i]
-				var cost:={}
-				for p in plan.parts:Supply.add(cost,w.works.cards[p.kind].cost)
-				b.row(str(i),plan.name,"%d pieces  ·  %d internal links"%[plan.parts.size(),plan.links.size()],w.goods(cost)+"\n\nExternal terminals to reconnect   /   %d\nInternal wiring is costed at the new site."%plan.outside.size(),"Project design")
+				var cost:Dictionary=w.works.template_bill(i)
+				b.row(str(i),plan.name,_summary(plan),w.goods(cost),"Project design","Manage")
+		"template":
+			var index:int=b.context.index
+			if index<0 or index>=w.works.templates.size():return
+			var plan:Dictionary=w.works.templates[index]
+			b.heading(plan.name,"Design library",[],false)
+			b.row("rename","Design name",plan.name,"Give this layout a name. All installed copies keep their existing labels.","Rename")
+			b.row("place","Project design",_summary(plan),"The first recorded piece is the placement handle. On the drawing, gold shows power, green shows conveyors and blue shows pipes. Empty circles take input. Filled circles supply output or power.","Project")
+			b.row("materials","Materials","Structure, equipment and internal runs",w.goods(w.works.template_bill(index)),"Open planner")
+			for i in plan.outside.size():
+				var cut:Dictionary=plan.outside[i]
+				var part:Dictionary=plan.parts[cut.part]
+				var type:String=LINK[cut.kind][0]
+				var direction:="Connect supply" if not cut.out else "Connect destination"
+				if cut.kind=="power":direction="Connect to grid"
+				var label:String=part.get("label",w.works.cards[part.kind].name)
+				var product:String=w.item(cut.filter) if cut.get("filter","")!="" else "All compatible products"
+				var desc:=direction+" at "+label+". This connection crosses the edge of the selection. Reconnect it after placing the design."
+				if cut.kind!="power":desc+="\n\n"+product+"    ·    Tier "+str(cut.get("tier",1))
+				b.row("edge/"+str(i),type+"   /   "+label,direction,desc,"")
+			b.row("erase","Remove from library","Keep all installed structures","Only the saved design will be removed. Other designs and built equipment stay in place.","Confirm removal" if b.context.get("erase",false) else "Review removal")
 		"selection":
 			b.heading("Edit selection","%d installed pieces"%kit.selection.size(),[],false)
 			b.row("save","Save blueprint","Stored in this colony","Your first selected piece is the anchor. Recipe settings and internal links are included. Cargo and unique discoveries remain at the original site.","Record")
@@ -174,9 +196,29 @@ func invoke(b,k:String,aux:bool)->void:
 			if k=="lock":
 				b.tip("Commission Hearth first")
 				return
+			if aux and k!="new":
+				b.child("template",{"index":int(k)})
+				return
 			b.close()
 			if k=="new":kit.select("selection")
 			else:kit.select("stamp","",int(k))
+		"template":
+			var index:int=b.context.index
+			if k!="erase":b.context.erase("erase")
+			match k:
+				"rename":b.lettering.begin(b,"Design name",w.works.templates[index].name,24,w.works.rename_template.bind(index))
+				"materials":b.child("plan",{"template":index,"n":1})
+				"place":
+					b.close()
+					kit.select("stamp","",index)
+				"erase":
+					if not b.context.get("erase",false):
+						b.context["erase"]=true
+						b.tip("Confirm to remove the design")
+					else:
+						var error:String=w.works.discard_template(index)
+						if error!="":b.tip(error)
+						else:b.back()
 		"selection":
 			if k=="save":
 				var err:String=w.works.record(kit.selection)

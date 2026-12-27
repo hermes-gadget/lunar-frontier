@@ -20,6 +20,7 @@ var _double_click:=false
 var _elapsed:=0.
 var _pad_keys:=0
 const LETTERS:="ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789"
+var lettering:=preload("res://scripts/frontier/ui/letterboard.gd").new()
 
 func setup(owner:Node)->void:
 	w=owner
@@ -28,6 +29,7 @@ func setup(owner:Node)->void:
 	hide()
 
 func open(which:String,args:Dictionary={},nested:=false)->void:
+	if lettering.active:lettering.close(self)
 	if visible:_remember()
 	if nested and visible:history.append([page,context,tab,selected,top,query])
 	else:history.clear()
@@ -60,6 +62,7 @@ func _remember()->void:
 
 func close()->void:
 	if not visible:return
+	if lettering.active:lettering.close(self)
 	_remember()
 	history.clear()
 	searching=false
@@ -67,6 +70,9 @@ func close()->void:
 	w.set_pointer(false)
 
 func back()->void:
+	if lettering.active:
+		lettering.close(self)
+		return
 	if searching:
 		searching=false
 		return
@@ -136,7 +142,9 @@ func _process(dt:float)->void:
 		rebuild()
 
 func move_focus(dir:Vector2i)->void:
-	if searching and inputs.pad:
+	if lettering.active:
+		lettering.move(dir)
+	elif searching and inputs.pad:
 		_pad_keys=posmod(_pad_keys+dir.x+dir.y*7,LETTERS.length())
 	elif dir.y:
 		if rows.is_empty():return
@@ -169,7 +177,16 @@ func _search(delta:String)->void:
 	selected=0
 	rebuild(false)
 
+func _filter(value:String)->String:
+	query=value
+	_search("")
+	return ""
+
 func intercept(event:InputEvent)->bool:
+	if lettering.active:return lettering.intercept(self,event)
+	if searchable and not searching and event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y:
+		lettering.begin(self,"Search "+title,query,32,_filter,"Search")
+		return true
 	if searching:
 		if event is InputEventKey and event.pressed:
 			match event.keycode:
@@ -329,6 +346,10 @@ func _draw()->void:
 	var help:="LB / RB   Category      ↑ ↓   Select      A   Use      X   Alternate      B   Back" if inputs.pad else "Q / E   Category      ↑ ↓   Select      Enter   Use      X   Alternate      Esc   Back"
 	if has_amount():
 		help="D-pad   Select / quantity      LT / RT   ±10      A   Use      X   Alternate      B   Back" if inputs.pad else "↑ ↓   Select      ← →   Quantity      Shift + ← →   ±10      Enter   Use      X   Alternate"
+	elif page=="blueprints" and current().get("id","").is_valid_int():
+		help="D-pad   Select      A   Project      RS   Plan      X   Manage      Y   Search      B   Back" if inputs.pad else "Double-click to project      P   Plan      X   Manage      /   Search      Esc   Back"
+	elif tabs.size()<2:
+		help="D-pad   Select      A   Use      X   Alternate      B   Back" if inputs.pad else "Click to select     Double-click to use      Enter   Use      X   Alternate      Esc   Back"
 	elif not inputs.pad and page not in ["desk","links","earth"]:
 		help="Click to select     Double-click to use      Q / E   Category      Enter   Use      X   Alternate"
 	if searching:help=("D-pad   Choose    [ "+LETTERS[_pad_keys]+" ]    A   Add    X   Delete    Y   Done") if inputs.pad else ("Search all designs" if page=="build" else "Type to filter this category")+"     •     Enter to finish"
@@ -337,6 +358,7 @@ func _draw()->void:
 		line(foot+Vector2(135,-17),foot+Vector2(135,17),COPPER,4.)
 		clipped(foot+Vector2(156,0),message,21,width-168,PAPER,strong)
 	else:clipped(foot+Vector2(140,0),help,20,width-148,SUB)
+	if lettering.active:lettering.draw(self)
 
 func _card(rect:Rect2,entry:Dictionary)->void:
 	var p:=rect.position+Vector2(31,36)

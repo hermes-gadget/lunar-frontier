@@ -458,6 +458,10 @@ func on_constructed(ids:Array)->void:
 		pilot.pin={"name":"Hearth · airlock","pos":hab.entry(p.id),"id":p.id}
 		if commission.pending.has(p.id):report("Hearth shell installed","Fit the liner and regulator at the marked ramp")
 		else:report("Hearth online","Approach the marked ramp and cycle the lock")
+	elif work.tool=="stamp" and work.plan_index>=0 and work.plan_index<works.templates.size():
+		var template:Dictionary=works.templates[work.plan_index]
+		var remaining:int=template.outside.size()
+		report("Installed",template.name+("    /    %d to reconnect"%remaining if remaining else ""))
 	else:report("Installed",works.cards[p.kind].name+("   × %d"%ids.size() if ids.size()>1 else ""))
 	milestone.emit("construction")
 
@@ -553,7 +557,7 @@ func _survey()->void:
 		return
 	if _target in works.sites:
 		var site:Dictionary=works.sites[_target]
-		prompt=controls.hint("use")+"   "+works.cards[site.kind].name
+		prompt=controls.hint("use")+"   "+works.site_name(_target)
 		detail=net.machines[_target].status if _target in net.machines else works.cards[site.kind].category
 		if _target in hab.pieces:detail=hab.inspect(_target).status
 		if _target in works.timers:detail="Commissioning in %.1f s"%works.timers[_target]

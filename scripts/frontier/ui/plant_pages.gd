@@ -1,6 +1,7 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
+const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
 
@@ -18,7 +19,7 @@ func _control(b,id:int)->void:
 	if not id in w.works.sites:return
 	var p:Dictionary=w.works.sites[id]
 	var card:Dictionary=w.works.cards[p.kind]
-	b.heading(card.name,"Station   /   %03d"%id,["Operation","Network","Service"],false)
+	b.heading(w.works.site_name(id),card.name+"   /   %03d"%id,["Operation","Network","Service"],false)
 	var m:Dictionary=w.net.machines.get(id,{})
 	var hab:bool=id in w.hab.pieces
 	if b.tab==1:
@@ -28,7 +29,7 @@ func _control(b,id:int)->void:
 		for link in w.net.links.values():
 			if link.a!=id and link.b!=id:continue
 			var other:int=link.b if link.a==id else link.a
-			var label:String=w.works.cards[w.works.sites[other].kind].name
+			var label:String=w.works.site_name(other)
 			b.row("line/"+str(link.id),label,"To" if link.a==id else "From",_stats(w,link),"Inspect line","",link.kind.to_upper())
 		return
 	if b.tab==2:
@@ -39,8 +40,12 @@ func _control(b,id:int)->void:
 				b.row("crystal","Resonant calibration","%d / 3 fitted"%m.boost,"+25%, +50% or +100% process speed. Increased power and heat.","Install","Recover")
 				b.row("inclusion","Refractory recovery","%d / 3 fitted"%m.recovery,"Recover eligible material from process waste at increased thermal cost.","Install","Recover")
 		b.row("remove","Dismantle","Recover local materials","Returns "+w.goods(w.works.bills.get(id,{}))+". Links and their contents will also be recovered. Check dependent loads first.","Confirm removal" if b.context.get("confirm",false) else "Review removal")
+		_identify(b,p,hab)
 		return
 	if hab:
+		if p.kind=="sign":
+			_identify(b,p,true)
+			return
 		var info:Dictionary=w.hab.inspect(id)
 		if w.commission.pending.has(id):
 			var test:Dictionary=w.commission.hint(id)
@@ -189,7 +194,7 @@ func populate(b)->void:
 				if (b.tab==1 and site.kind!="mast") or (b.tab==2 and not site.id in w.hab.pieces) or (b.tab==3 and not site.kind in w.net.cards):continue
 				var note:String=card.category+"    /    %03d"%site.id
 				if w.net.machines.has(site.id):note=w.net.machines[site.id].status
-				b.row(str(site.id),card.name,note,card.description,"Mark","Relay" if site.kind=="mast" else ("Inspect" if distance<=10. else ""),"%.0f m"%distance)
+				b.row(str(site.id),w.works.site_name(site.id),note,card.description,"Mark","Relay" if site.kind=="mast" else ("Inspect" if distance<=10. else ""),"%.0f m"%distance)
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
@@ -236,6 +241,8 @@ func invoke(b,k:String,aux:bool)->void:
 				"priority":w.net.machines[id].priority=(w.net.machines[id].priority+1)%4
 				"crystal","inclusion":b.tip(w.ops.calibrate(id,k,aux))
 				"cell","air":_supply(b,k,aux)
+				"rename":b.lettering.begin(b,"Wayfinding sign" if w.works.sites[id].kind=="sign" else "Site name",w.works.site_name(id),24,w.works.rename.bind(id))
+				"paint":w.works.paint_site(id,-1 if aux else 1)
 				"fuel":b.tip(w.ops.fuel())
 				"prime":b.tip(w.ops.prime(id))
 				"hull":
@@ -293,9 +300,15 @@ func invoke(b,k:String,aux:bool)->void:
 				b.close()
 				w.inspect(uid)
 
+func _identify(b,p:Dictionary,paintable:bool)->void:
+	var display:String=b.w.works.site_name(p.id)
+	b.row("rename","Sign text" if p.kind=="sign" else "Site name",display,"Shown in the field and the map register. Clear the text to restore the default name.","Edit text")
+	if paintable and p.kind not in ["hearth","crew_wing","workshop","shaft"]:
+		b.row("paint","Accent colour",COLOURS[p.get("color",0)],"Change the finish on installed trim. Your designs keep their own copy of the colour.","Next colour","Previous")
+
 func _pin(b,id:int)->void:
 	var p:Dictionary=b.w.works.sites[id]
-	b.w.pilot.pin={"name":b.w.works.cards[p.kind].name,"pos":p.pos}
+	b.w.pilot.pin={"name":b.w.works.site_name(id),"pos":p.pos,"site":id}
 	b.close()
 
 func _remove(b,id:int)->void:

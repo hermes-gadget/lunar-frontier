@@ -4,6 +4,7 @@ extends "res://scripts/frontier/ui/ledger.gd"
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Makers:=preload("res://scripts/frontier/ui/plant_pages.gd")
 const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
+const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
 const SupplyPages:=preload("res://scripts/frontier/ui/stores.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 const DESK:={
@@ -11,6 +12,7 @@ const DESK:={
 	"craft":["Field fabricator","Turn samples into structural parts","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
 	"inventory":["Inventory","Pack, supplies and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
 	"build":["Construction","Architecture and industrial facilities","Choose a design and aim at the terrain. Turn the projection, then lock it for precise adjustment. All materials stay local."],
+	"blueprints":["Design library","Record, name and reuse layouts","Select installed pieces to save an arrangement of machines, structures and internal connections. Place another copy with local supplies."],
 	"links":["Networks","Belts, power leads, pipes and lifts","Connect the output terminal first. Add route points over rough terrain. A link carries only what its destination accepts."],
 	"atlas":["Polar atlas","Survey, geology and live networks","View recent scanner returns and leave a pin on your visor."],
 	"catalog":["Process index","Find a product or trace an ingredient","Inspect rates, power and the machines required for each process. The planner suggests a bill using local stock."],
@@ -77,6 +79,7 @@ func rotate_model(direction:int)->void:
 func design_plan()->void:
 	var key:String=current().get("id","")
 	if page=="build" and key in w.works.cards:child("plan",{"design":key,"n":1})
+	elif page=="blueprints" and key.is_valid_int():child("plan",{"template":int(key),"n":1})
 
 func accept(id:="",point:=Vector2.ZERO)->void:
 	if id=="design_plan":
@@ -89,6 +92,7 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 
 func _card(rect:Rect2,entry:Dictionary)->void:
 	if page=="build" and w.works.cards.has(entry.id):projects.diagram(self,rect,entry)
+	elif page=="blueprints" and entry.id.is_valid_int():Blueprint.card(self,rect,entry)
 	elif page=="grid":power.draw(self,rect,entry)
 	else:super._card(rect,entry)
 
@@ -126,7 +130,7 @@ func populate()->void:
 				row(str(m),"%d minute%s"%[m,"" if m==1 else "s"],"Advance at up to 60×","Stay still during a shift. Power, production, air and transport continue. Interact to stop. Solar event in %d s."%w.net.event_in(),"Start shift")
 		"port":w.port.populate(self)
 		"dispatch":w.freight.transit.populate(self)
-		"build","links","tools","selection","earth","blueprints","hotbar","filter":projects.populate(self)
+		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.populate(self)
 		"inventory","transfer","craft","equipment","vehicle":stores.populate(self)
 		_:maker.populate(self)
 
@@ -217,7 +221,7 @@ func invoke(id:String,aux:bool)->void:
 			else:w.advance(int(id)*60)
 		"port":w.port.invoke(self,id,aux)
 		"dispatch":w.freight.transit.invoke(self,id,aux)
-		"build","links","tools","selection","earth","blueprints","hotbar","filter":projects.invoke(self,id,aux)
+		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.invoke(self,id,aux)
 		"inventory","transfer","craft","equipment","vehicle":stores.invoke(self,id,aux)
 		_:maker.invoke(self,id,aux)
 
@@ -245,7 +249,7 @@ func adjust(by:int)->void:
 	else:change_tab(by)
 
 func extra_input(e:InputEvent)->bool:
-	if page=="build" and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK)):
+	if page in ["build","blueprints"] and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK)):
 		design_plan()
 		return true
 	if page=="build" and e is InputEventKey and e.pressed and e.keycode in [KEY_Z,KEY_R]:

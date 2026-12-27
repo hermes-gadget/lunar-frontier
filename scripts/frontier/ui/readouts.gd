@@ -70,7 +70,7 @@ static func status(w:Node,layer:int)->Array:
 		5:
 			for site in w.works.sites.values():
 				var card:Dictionary=w.works.cards[site.kind]
-				var title:String=card.name+"   %03d"%site.id
+				var title:String=w.works.site_name(site.id)+"   %03d"%site.id
 				var state:String=w.net.machines.get(site.id,{}).get("status",card.category)
 				rows.append(_row(site.pos,title,"%.0f m   /   %s"%[site.pos.distance_to(w.actor.position),state]))
 	return rows

@@ -11,6 +11,7 @@ var sites:={}
 var bills:={}
 var timers:={}
 var templates:=[]
+var _drawings:={}
 var history:=[]
 var revision:=0
 var source_names:={}
@@ -32,6 +33,7 @@ func restore(s:Dictionary)->void:
 	bills=s.bills
 	timers=s.timers
 	templates=s.templates
+	_drawings.clear()
 	revision+=1
 
 func nearest(kind:String,pos:Vector3,range_m:=INF)->int:
@@ -50,6 +52,51 @@ func count(kind:String)->int:
 	for p in sites.values():
 		if p.kind==kind:total+=1
 	return total
+
+func site_name(id:int)->String:
+	if not sites.has(id):return ""
+	var p:Dictionary=sites[id]
+	return p.get("label","FIELD WORKS" if p.kind=="sign" else cards[p.kind].name)
+
+func rename(value:String,id:int)->String:
+	if id not in sites:return "Site no longer installed"
+	var p:Dictionary=sites[id]
+	var label:=value.strip_edges().left(24)
+	if label.is_empty():p.erase("label")
+	else:p.label=label
+	if p.kind=="sign":
+		w.hab.pieces[id].label=site_name(id)
+		w.hab.revision+=1
+	if w.pilot.pin.get("site")==id:w.pilot.pin.name=site_name(id)
+	revision+=1
+	return ""
+
+func paint_site(id:int,change:int)->void:
+	if id not in w.hab.pieces or id not in sites:return
+	var tone:=posmod(int(sites[id].get("color",0))+change,7)
+	sites[id].color=tone
+	w.hab.pieces[id].color=tone
+	w.hab.revision+=1
+	revision+=1
+
+func rename_template(value:String,index:int)->String:
+	if index<0 or index>=templates.size():return "Design no longer available"
+	var label:=value.strip_edges().left(24)
+	if label.is_empty():return "Enter a design name"
+	templates[index].name=label
+	return ""
+
+func discard_template(index:int)->String:
+	if index<0 or index>=templates.size():return "Design no longer available"
+	if w.work.tool=="stamp":
+		if w.work.plan_index==index:w.work.cancel(false)
+		elif w.work.plan_index>index:w.work.plan_index-=1
+	if w.pilot.checklist.has("template"):
+		if w.pilot.checklist.template==index:w.pilot.checklist={}
+		elif w.pilot.checklist.template>index:w.pilot.checklist.template-=1
+	templates.remove_at(index)
+	_drawings.clear()
+	return ""
 
 func power(id:int)->bool:
 	return w.net.machines.has(id) and w.net.machines[id].powered and not timers.has(id)
@@ -101,6 +148,12 @@ func workshop_stock(pos:Vector3)->Dictionary:
 
 func target_items(order:Dictionary)->Dictionary:
 	var count:int=order.get("n",1)
+	if order.has("template"):
+		var index:int=order.template
+		if index<0 or index>=templates.size():return {}
+		var goals:={}
+		Supply.add(goals,template_bill(index),count)
+		return goals
 	if order.has("design") and cards.has(order.design):
 		var goals:={}
 		Supply.add(goals,cards[order.design].cost,count)
@@ -111,6 +164,7 @@ func target_items(order:Dictionary)->Dictionary:
 	return {}
 
 func target_name(order:Dictionary)->String:
+	if order.has("template") and order.template>=0 and order.template<templates.size():return templates[order.template].name
 	if order.get("design","") in cards:return cards[order.design].name
 	if order.has("shipment"):return "Programme shipment"
 	if order.has("item"):return w.item(order.item)
@@ -427,7 +481,7 @@ func salvage(ids:Array)->String:
 		Supply.add(refunds[id],bills.get(id,{}))
 		Supply.add(refunds[id],_erase(id))
 		w.pilot.visited.erase(id)
-		if w.pilot.pin.get("id")==id:w.pilot.pin={}
+		if w.pilot.pin.get("id")==id or w.pilot.pin.get("site")==id:w.pilot.pin={}
 	for id in refunds:w.refund(refunds[id],places[id])
 	revision+=1
 	return ""
@@ -461,6 +515,7 @@ func record(ids:Array)->String:
 		copy.erase("id")
 		copy.pos-=origin
 		if w.net.cards.has(p.kind):copy.recipe=w.net.machines[id].recipe
+		if w.net.cards.has(p.kind):copy.priority=w.net.machines[id].priority
 		if p.kind=="depot":copy.limits=w.net.machines[id].limits.duplicate()
 		parts.append(copy)
 		bounds=bounds.merge(box(p))
@@ -471,13 +526,40 @@ func record(ids:Array)->String:
 		var b:int=ids.find(link.b)
 		if a<0 and b<0:continue
 		if a<0 or b<0:
-			outside.append({"part":maxi(a,b),"out":a>=0,"kind":link.kind})
+			outside.append({"part":maxi(a,b),"out":a>=0,"kind":link.kind,"filter":link.filter,"tier":link.tier})
 			continue
 		var via:=[]
 		for point in link.via:via.append(point-origin)
 		connections.append({"a":a,"b":b,"kind":link.kind,"tier":link.tier,"filter":link.filter,"via":via})
-	templates.append({"name":"%s · %02d"%[cards[parts[0].kind].name,templates.size()+1],"parts":parts,"links":connections,"outside":outside})
+	templates.append({"name":"%s · %02d"%[site_name(ids.front()),templates.size()+1],"parts":parts,"links":connections,"outside":outside})
 	return ""
+
+func drawing(index:int)->Dictionary:
+	# Use the same endpoints, bends and tier rules as an installed run.
+	# The order is advisory. Placement still recalculates against the local
+	# terrain, physical supply sources and every terminal before spending.
+	if _drawings.has(index):return _drawings[index]
+	var plan:Dictionary=templates[index]
+	var cost:={}
+	for p in plan.parts:Supply.add(cost,cards[p.kind].cost)
+	_drawings[index]=_design.drawing(w,plan,cost)
+	return _drawings[index]
+
+func template_bill(index:int)->Dictionary:
+	return drawing(index).cost.duplicate()
+
+func anchor_at(index:int,at:Vector3,yaw:int,fine:bool)->Vector3:
+	# The pilot's first pick is the handle. Align the bottom support even
+	# when the first piece picked belonged to the upper storey.
+	var parts:Array=templates[index].parts
+	var support:Dictionary={}
+	for p in parts:
+		if p.kind not in w.hab.catalog or w.hab.shape(p) not in ["floor","module","column","lock"]:continue
+		if support.is_empty() or p.pos.y<support.pos.y:support=p
+	if support.is_empty():return snap(parts[0].kind,at,parts[0].yaw+yaw,fine,0).pos
+	var offset:Vector3=w.hab.turn(support.pos,yaw)
+	var base:Vector3=at+Vector3(offset.x,0.,offset.z)
+	return snap(support.kind,base,support.yaw+yaw,fine,0).pos-offset
 
 func stamp(index:int,pos:Vector3,yaw:int)->Dictionary:
 	var out:Dictionary=templates[index].duplicate(true)

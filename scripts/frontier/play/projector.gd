@@ -256,6 +256,7 @@ func _place_preview()->void:
 	var at:=_point
 	var outside:=[]
 	if tool=="stamp":
+		at=w.works.anchor_at(plan_index,at,yaw,_fine)
 		var plan:Dictionary=w.works.stamp(plan_index,at+nudge+Vector3.UP*_offset,yaw)
 		_active=plan.parts
 		_wires=plan.links
@@ -388,6 +389,9 @@ func apply()->void:
 				return
 			err=w.works.place(_active,remote,_wires)
 			if err=="":
+				if tool=="stamp" and w.pilot.checklist.get("template",-1)==plan_index:
+					w.pilot.checklist.n-=1
+					if w.pilot.checklist.n<=0:w.pilot.checklist={}
 				anchor.clear()
 				nudge=Vector3.ZERO
 				locked=false
@@ -438,6 +442,7 @@ func preview(dt:float)->void:
 	if tool=="dismantle":tint=PALE
 	var model:=false
 	if _active.size()==1 and tool in ["place","stamp"]:model=_hologram(_active[0],tint)
+	elif tool=="stamp" and not _active.is_empty():model=_assembly(tint)
 	_stroke.surface_begin(Mesh.PRIMITIVE_LINES)
 	if not model and not _boxes.is_empty():_glow.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for bounds:AABB in _boxes:
@@ -484,5 +489,39 @@ func _hologram(piece:Dictionary,tint:Color)->bool:
 	_signal.set_shader_parameter("signal_color",tint)
 	_ghost.position=piece.pos
 	_ghost.rotation.y=piece.yaw*PI*.5
+	_ghost.show()
+	return true
+
+func _assembly(tint:Color)->bool:
+	# Build one set of meshes when the pilot selects a drawing. Translation
+	# and quarter turns then only move the root, including any repeated bays.
+	if _ghost_kind=="":
+		var parts:Array=w.works.templates[plan_index].parts
+		_ghost_kind="outline"
+		var complexity:=0
+		for p in parts:
+			complexity+=3 if p.kind in w.net.cards or (p.kind in w.hab.catalog and w.hab.shape(p)=="module") else 1
+		if complexity>(16 if w.quality==0 else 48):return false
+		var group:=Node3D.new()
+		var pieces:={}
+		for p in parts:
+			var mesh:Node3D
+			if p.kind in pieces:mesh=pieces[p.kind].duplicate(0)
+			else:
+				mesh=Miniature.meshes(w,p,_signal)
+				if not mesh:
+					group.free()
+					return false
+				pieces[p.kind]=mesh
+			mesh.position=p.pos
+			mesh.rotation.y=p.yaw*PI*.5
+			group.add_child(mesh)
+		_ghost=group
+		add_child(_ghost)
+		_ghost_kind="assembly"
+	if not _ghost:return false
+	_signal.set_shader_parameter("signal_color",tint)
+	_ghost.position=_active[0].pos
+	_ghost.rotation.y=yaw*PI*.5
 	_ghost.show()
 	return true

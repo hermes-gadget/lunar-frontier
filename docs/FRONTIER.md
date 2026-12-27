@@ -60,7 +60,13 @@ Fit a pressure lift between sealed corridors four metres apart in height. Connec
 
 ## Repeat a build
 
-Record a selection from the design library. The first item becomes your handle for placing it. Select pieces in any order. You can include upper decks, machines and their internal lines. Pick a ground-level part first to make the next copy easier to position. The preview includes the cost of the actual cable, belt, pipe or lift spans. Check which ports you need to reconnect. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.
+Open **Field desk → Design library → Record a design**. Select each installed piece with Interact and tap Survey to review the selection. The first piece sets the handle. Even if you start upstairs, the lower support snaps to the ground. Include machines, decks, signs and their internal lines. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.
+
+Open a saved drawing in the library. The cross marks the handle. Gold marks power, green shows belts and blue shows pipes. Hollow circles take input. Filled circles supply output or power. Choose **Manage** to name the design or inspect every external connection. The library keeps recipes, load priorities, filters and depot limits.
+
+Use **P** or click the right stick to see the materials plan. Choose a quantity to track. A successful copy counts down one, including its internal runs. Local stock pays for the entire build together. Reconnect the marked terminals yourself. Tap Survey while routing a line to add a bend near a machine.
+
+To label a site or edit a sign, open the installation’s Service tab. On the text panel you can type, click keys or use the D-pad and A. X deletes one character and Y accepts the entry. Back cancels the draft. Y also opens the search keyboard on searchable lists.
 
 Salvage previews include connected lines and cargo. Clear people from the work area and include anything that depends on a support you plan to remove. Undo keeps the whole group if it encounters an occupied room, a blocked structure or an active freight route. Empty your pack first to avoid leaving heavy supplies in cases at the site.
 

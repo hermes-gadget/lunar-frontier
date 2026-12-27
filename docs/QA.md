@@ -44,6 +44,12 @@ A separate player used only screenshots and normal input commands to land on see
 * The Low terminal replay continued an ordinary colony and verified live loads, rates, pressure, map paging and controller/keyboard navigation. The rover order test covered a combined 31-process calculation, pinning, reloading and reopening from Construction.
 * An independent screen-only player on seed 307387 completed Foundations in a different layout with one solar array. After a manual save and reload, three more frames reached the depot in 39 simulation seconds. Their feedback led to port labels during placement, line pricing before installation, a distinction between waiting and blocked belts, and network-specific map rows. This remains a small sample of accelerated play.
 
+### Copy a production cell
+
+Run `tools/frontier.py --branches PATH --quality low` against a journey containing the line and rollout saves. Fresh copies test a second production cell, the in-cab waypoint, a moving restore and roadside cutting. The primary campaign stays untouched.
+
+The Low duplicate line replay from Foundations passed 65 checks. It saved the east press and solar panel, inspected a two-piece diagram, pinned a load of 3 frames, 2 tiles, 4 wire and 1 glass, and failed placement with stock missing. After supplying the parts it built the copy, checked the internal lead, verified that the original stock stayed in place and reloaded. It reconnected the two external sockets, added two waypoints to clear the old press and made seven frames in the copy. The 65 transaction checks also cover top-first recording, rotating a filtered belt, restoring load priorities, local and remote debits, blocked undo and template deletion. The lettering replay uses real UI inputs including simulated controller buttons.
+
 ### From ore to the first Kestrel
 
 Run `tools/frontier.py --quality low --through rollout`. To split the route, stop at `--through assembly` and use `--resume PATH --through rollout` in a fresh output directory. The runner verifies the previous save's digest before copying it to another disposable profile. The report identifies the input and output digests for each leg.

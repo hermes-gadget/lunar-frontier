@@ -182,15 +182,20 @@ func snap(kind:String,pos:Vector3,yaw:=0,fine:=false)->Vector3:
 					candidate=q.pos+direction*size*.5
 				if direction.x:
 					candidate.z=b.position.z+size.z*.5+snappedf(pos.z-b.position.z-size.z*.5,size.z)
+					if absf(candidate.z-b.get_center().z)>=(b.size.z+size.z)*.5-.01:continue
 				else:
 					candidate.x=b.position.x+size.x*.5+snappedf(pos.x-b.position.x-size.x*.5,size.x)
+					if absf(candidate.x-b.get_center().x)>=(b.size.x+size.x)*.5-.01:continue
 				candidate.y=y
 				var distance2:=pos.distance_squared_to(candidate)
 				if distance2<distance:
 					site=candidate
 					distance=distance2
 		if distance<32.:return site
-	if family in ["floor","module","lock"] and (not datum or absf(target.y-floor_level(target))>3.9):
+	# Keep adjacent construction on its own level. Away from that edge,
+	# don't extend a wall's top to infinity and strand a new floor in air.
+	var clearance:=target.y-floor_level(target)
+	if family in ["floor","module","lock"] and (not datum or clearance>3.8 or clearance<-.25):
 		var highest:=floor_level(pos)
 		ghost.pos=target
 		for p in footings(ghost):
