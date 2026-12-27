@@ -31,6 +31,7 @@ frontier=(
     frontier/daywear_rig frontier/daywear frontier/specialist_station frontier/transit_view frontier/rover_order
     frontier/daylight frontier/batch_orders frontier/sampler_rig frontier/sampler_run frontier/outcrop_view frontier/control_room
     frontier/clasts frontier/shore_power frontier/crew_lift frontier/commission frontier/seal_console frontier/return_walk
+    frontier/interiors frontier/interiors_catalogue
 )
 if [[ "${1:-}" == "--frontier" ]]; then
     set -- "${frontier[@]}"

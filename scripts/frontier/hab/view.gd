@@ -3,6 +3,7 @@ extends Node3D
 ## Blender drawings. Walk surfaces use smooth collision at human-scale edges.
 const Kit := preload("res://assets/frontier_hab/kit.glb")
 const Interior := preload("res://assets/control/control.glb")
+const Interiors := preload("res://scripts/frontier/hab/interiors.gd")
 const Elevator := preload("res://assets/lift/lift.glb")
 const Lift := preload("res://scripts/frontier/hab/pressure_lift.gd")
 const Digits := preload("res://assets/identity/transit.ttf")
@@ -13,13 +14,14 @@ const Commission := preload("res://scripts/frontier/sim/commission.gd")
 const Wing := preload("res://scripts/structures/annex.gd")
 const Solid := preload("res://scripts/structures/solid.gd")
 const Catalog := preload("res://scripts/frontier/hab/catalog.gd")
-const Furniture := {"bunk":"Cot","clinic":"Cot","mess":"Mess","chair":"Chair","recreation":"Sofa","lamp":"Lamp","workbench":"Bench","lab":"Bench","observatory":"Bench","greenhouse":"Nursery","plant":"Planter","sign":"Stand","air_plant":"Machine","air_reservoir":"Tank"}
+const Furniture := {"bunk":"Cot","chair":"Chair","recreation":"Sofa","lamp":"Lamp","greenhouse":"Nursery","plant":"Planter","sign":"Stand","air_plant":"Machine","air_reservoir":"Tank"}
 var hab
 var _network
 var models := {}
 var parts := {}
 var animate := {}
 var coatings := {}
+var tread:StandardMaterial3D
 var paint := {}
 var _revision := -1
 var _clock := 0.
@@ -56,6 +58,7 @@ func set_quality(level:int)->void:
 	_quality=level
 	for a in animate.values():
 		if a.has("console"):a.console.set_quality(level)
+		if a.has("station"):a.station.set_quality(level)
 
 func set_lighting(enabled:bool)->void:
 	_lights_enabled=enabled
@@ -193,7 +196,7 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 	if p.kind=="control":_rooms+=1
 	if family in ["module","lock"] and not action.has("hearth") and not action.has("wing"):
 		action.strips=_find_strips(base)
-	if not action.doors.is_empty() or not action.lamps.is_empty() or family in ["module","lock","lift"] or p.kind=="gate":
+	if not action.doors.is_empty() or not action.lamps.is_empty() or action.has("station") or family in ["module","lock","lift"] or p.kind=="gate":
 		animate[p.id]=action
 	for obj:CollisionObject3D in base.find_children("*","CollisionObject3D",true,false):obj.set_meta("piece_id",p.id)
 	base.set_meta("piece_id",p.id)
@@ -229,6 +232,18 @@ func _draw(parent:Node3D,part:String,at:=Vector3.ZERO,size:=Vector3.ONE,yaw:=0.)
 		mesh.visibility_range_end=60.
 	mesh.layers|=Hearth.LIGHT_MASK
 	Hearth.finish_glass(mesh,coatings)
+	if part=="Deck":
+		# Matte ceramic grit bonded to the wearing surface. Bare polished
+		# metal reflects the black sky, obscuring the joints and step edge.
+		for i in mesh.mesh.get_surface_count():
+			var metal:=mesh.mesh.surface_get_material(i) as StandardMaterial3D
+			if not metal or metal.resource_name!="Hearth_iron":continue
+			if not tread:
+				tread=metal.duplicate() as StandardMaterial3D
+				tread.albedo_color=Color("929da1")
+				tread.metallic=.14
+				tread.roughness=.94
+			mesh.set_surface_override_material(i,tread)
 	if _ink!=0:
 		for i in mesh.mesh.get_surface_count():
 			var original:=mesh.mesh.surface_get_material(i) as StandardMaterial3D
@@ -522,12 +537,13 @@ func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dict
 			Solid.box(body,Vector3(x,.77,-1.34),Vector3(.59,.52,.16))
 
 func _furniture(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
+	if Interiors.handles(p.kind):
+		action.station=Interiors.new()
+		action.station.install(base,body,p,size,_quality)
+		return
 	var main:String=Furniture[p.kind]
-	var scale_x:=.79 if p.kind=="observatory" else 1.
-	_draw(base,main,Vector3.ZERO,Vector3(scale_x,1.,1.))
+	_draw(base,main)
 	match p.kind:
-		"clinic":_draw(base,"Medic")
-		"lab":_draw(base,"Scope")
 		"lamp":_lamp(base,action,Vector3.UP*1.23,.86)
 		"greenhouse":
 			for x in [-.57,0.,.57]:
@@ -560,6 +576,7 @@ func _update(id:int,a:Dictionary)->void:
 	var p:Dictionary=hab.pieces[id]
 	var unit:Dictionary=hab.state.get(id,{})
 	var powered:bool=hab._circuit(id).get("active",false)
+	if a.has("station") and (a.powered!=powered or _crew!=hab.crew_count):a.station.sample(powered,hab.crew_count)
 	if a.powered!=powered:
 		a.powered=powered
 		if a.has("strips"):

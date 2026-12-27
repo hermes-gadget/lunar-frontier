@@ -4,6 +4,8 @@
 
 Run `tools/check.sh --frontier` from the project root after importing with Godot 4.8. The suite uses isolated profiles. It includes terrain, habitation, the catalogue audit (244 items, 363 processes, 45 alternatives), production, freight, port, profile reset and input replays. System tests use controlled fixtures. They do not establish campaign completion.
 
+Five furnished stations use the current habitat circuit and the galley adds a place for Inez. The chart faces are illustrative. The fit and operation fixture passed 196 checks and the catalogue passed 24 headless checks. Low and High room replays passed 204 each, with clear approach space, distinct tools and a legible deck in each. The Low set uses 12,992 triangles against 69,981 at full detail. The test room is staged. Verify a player-built home through the crew arrival separately.
+
 ```sh
 export LF_PROFILE="$(mktemp -d /tmp/lf-field-XXXXXXXX)"
 export LF_FRAMES="$PWD/build/frontier/opening"

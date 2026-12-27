@@ -1,0 +1,27 @@
+{
+  "blender": "4.5.18 LTS",
+  "sha256": "f1007223a5908aa5cd984acf115b58fc9faf29ffc7ffa9ac78ea59e50808c490",
+  "triangles": {
+    "Workbench_mesh": 18761,
+    "Analysis_mesh": 13300,
+    "Survey_mesh": 13362,
+    "Treatment_mesh": 12286,
+    "Galley_mesh": 8656,
+    "Welcome_mesh": 3616,
+    "WorkbenchLite_mesh": 3466,
+    "AnalysisLite_mesh": 3118,
+    "SurveyLite_mesh": 2250,
+    "TreatmentLite_mesh": 2100,
+    "GalleyLite_mesh": 1506,
+    "WelcomeLite_mesh": 552
+  },
+  "materials": 12,
+  "maps": [
+    "../frontier_hab/kit_Hearth_Ceramic_N.png",
+    "../frontier_hab/kit_Hearth_Ceramic_ORM.png",
+    "../frontier_hab/kit_Hearth_Turned_N.png",
+    "../frontier_hab/kit_Hearth_Turned_ORM.png",
+    "../frontier_hab/kit_Hearth_Twill_N.png",
+    "../frontier_hab/kit_Hearth_Twill_ORM.png"
+  ]
+}
