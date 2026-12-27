@@ -20,12 +20,19 @@ static func queue(b,e:Dictionary)->Dictionary:
 	if not e.has("_window"):e._window=b.w.net.queue_window(b.subject())
 	return e._window
 
+static func _homebound(b,e:Dictionary)->bool:
+	if not e.id.begins_with("car/"):return false
+	var car:Dictionary=b.w.freight.transit.fleet.get(int(e.id.get_slice("/",1)),{})
+	return car.has("return_item") or car.get("mode")=="return" or car.get("recall",false)
+
 static func caption(b,e:Dictionary)->String:
 	if e.is_empty():return ""
 	if b.page=="dispatch" and not b.context.has("stage") and not b.context.has("confirm"):
 		var line:int=service(b,e)
 		if not b.w.freight.transit.lines.has(line):return ""
 		if e.id.begins_with("stop/"):return "Open line %03d"%line
+		if e.id=="return":return "Pin pickup"
+		if _homebound(b,e):return "Pin home"
 		if e.id.begins_with("line/") or b.context.has("line"):return "Pin destination"
 	if b.page=="configure":
 		if e.details.has("release"):return "Review %02d"%(e.details.index+1)
@@ -43,7 +50,8 @@ static func go(b)->bool:
 		if e.id.begins_with("stop/"):b.child("dispatch",{"line":line})
 		else:
 			var d=b.w.freight.transit
-			d.invoke(b,"stop/"+str(d.lines[line].b),true)
+			var target:int=d.lines[line].a if _homebound(b,e) else d.lines[line].b
+			d.invoke(b,"stop/"+str(target),true)
 		return true
 	if e.details.has("release"):
 		var m:Dictionary=b.w.net.machines.get(b.subject(),{})

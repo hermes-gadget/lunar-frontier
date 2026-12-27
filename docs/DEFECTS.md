@@ -134,6 +134,8 @@
 | F128 | A mouse sweep from a radial sector to Clear could cross a different slot. | Mouse Assign and Clear wait for an explicit slot click. Controller selection and keyboard editing remain direct. |
 | F129 | The survey sent a pilot 752 m for ice before the miner could extract it. Factory and atlas labels differed. | Use Water ice throughout. Show hand access or the required machine and era before setting out, based on the actual recipe. At machine-only seams, Interact opens equipment and packing. |
 | F130 | An expedition could reach a deep seam with two reserve banks but insufficient power to cover peak draw and line losses. | Quote the gallery expedition at 75% drive. Prove both 9.30 kW boring jobs start on two charged banks in shadow. Keep the full 12 kW machine rating visible. |
+| F131 | Outbound Terns and Switchbacks always returned empty, even when two sites could supply one another. | Schedule a distinct product to collect at the far stop. Reserve space per vehicle and store the actual cargo separately from the order through recalculation, pause, recall and restart. |
+| F132 | A loaded passenger return could show the outbound icon or lead the pilot to the wrong station. | Select the physical load and destination on board, in the local trace, pin action and waybill. Keep both arrows until the final return unloads. |
 
 ## Original campaign archive
 

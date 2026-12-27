@@ -81,7 +81,9 @@ static func status(w:Node,layer:int)->Array:
 					alarm=true
 				var start:String=w.freight.transit.label(service.a)
 				var end:String=w.freight.transit.label(service.b)
-				var row:=_row(w.works.sites[service.a].pos,start+" → "+end,"%d/min   %s"%[rate,state],alarm)
+				var paired:bool=w.freight.transit.Returns.paired(service,vehicles)
+				var row:=_row(w.works.sites[service.a].pos,start+(" ↔ " if paired else " → ")+end,"%d/min   %s"%[rate,state],alarm)
+				row.paired=paired
 				row.departure=start
 				row.destination=end
 				row.pin={"pos":row.pos,"site":service.a,"name":start}

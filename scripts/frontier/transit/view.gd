@@ -359,7 +359,7 @@ func refresh(eye:Vector3)->void:
 			art.set_scanner(sin(d.time*1.6)*.53 if working else 0.)
 			art.set_travel(lerpf(v.previous,v.s,clampf(d._fraction/d.TICK,0.,1.)))
 			art.set_lights(true,v.mode=="return")
-			art.set_cargo(v.load,d.capacity(line.kind,line.item))
+			art.set_cargo(v.load,d.capacity(line.kind,v.get("return_item",line.item)))
 		if line.kind=="hopper":
 			var t:float=d.air.seconds(line,v,d.frame_fraction(line)) if line.has("duration") else 0.
 			node.get_node("EngineRack").refresh(line,v,t,d.time+d._fraction)

@@ -40,6 +40,7 @@ frontier=(
     frontier/interiors frontier/interiors_catalogue frontier/ice_grade frontier/lettering frontier/housing frontier/restart_bank
     frontier/cavern frontier/gallery_chart frontier/route_changes frontier/line_fit frontier/rack frontier/collect frontier/track_log frontier/clearance
     frontier/districts frontier/tern_power frontier/mix_stress frontier/roadheader frontier/rail_blocks frontier/rail_review frontier/mole_art
+    frontier/return_freight frontier/return_route
     frontier/hopper frontier/hopper_run frontier/specimens frontier/lithology frontier/contact frontier/industrial_power frontier/drain
     frontier/borer_art frontier/port_access frontier/supply_trace frontier/drawbar frontier/tow frontier/starting_recipe
     frontier/field_dial frontier/quick_build frontier/design_prints frontier/queue_relief frontier/field_console frontier/survey_channel

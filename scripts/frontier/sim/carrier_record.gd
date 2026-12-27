@@ -1,4 +1,5 @@
 extends RefCounted
+const Returns:=preload("res://scripts/frontier/transit/return_cargo.gd")
 const MOUNT:=Vector3(0,.94,3.04)
 const ARM:=3.42
 const EYE:=Vector3(0,MOUNT.y,-ARM)
@@ -6,6 +7,7 @@ const EYE:=Vector3(0,MOUNT.y,-ARM)
 # Optional attachment data must be safe to pass into a live Jolt constraint.
 # Keep the archive reader independent of the vehicle's visual resources.
 static func valid(freight:Dictionary)->bool:
+	if freight.has("transit") and (not freight.transit is Dictionary or not Returns.valid(freight.transit)):return false
 	if freight.has("upgrade_paid") and not freight.upgrade_paid is bool:return false
 	if not freight.has("carrier"):return true
 	if not freight.carrier is Dictionary or not freight.get("vehicle") is int or freight.vehicle<=0:return false

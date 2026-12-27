@@ -341,6 +341,14 @@ Each Tern charges for the recorded grade, distance and cargo mass, including a r
 
 Freight reserves receiving space for loads already aboard. A local belt or a manual transfer can still fill that space before the vehicle arrives. Clear stock at the destination or recall the vehicle to return the remaining cargo. Change a Tern route by recalling the fleet, recording a new drive between the same two exchanges, then choosing **Service → Use latest drive**.
 
+### Send cargo both ways
+
+Open **Freight → Services**, choose a Tern or a Switchback freight line, then open **Schedule → Return cargo**. Pick a second material. For example, bring ice to the workshop and send frames back to the mining site. Check **At pickup** for stock and **Free at home** for available receiving space. The quantity is limited by vehicle payload and the space left after reservations.
+
+The next outbound departure takes this order. On arrival the vehicle unloads first. It picks up what is available for the return trip, leaving empty when nothing fits. New orders cancel pending pickups. Changing the schedule, recalling a vehicle or pausing departures leaves loaded goods aboard until they can unload. If the home store fills, make space there or raise its intake limit.
+
+Terns carry solid freight. Rail can also move fluids between suitable tanks. A freight service can carry a passenger, but a dedicated passenger shuttle has no pickup order. Skipjacks remain one-way deliveries. Pick **Return empty** or disable the order to stop future pickups.
+
 ### Switchback electric rail
 
 In **Freight**, inspect a stop or signal and choose **Rename**. Use the keyboard or the on-screen keys. Clear the name to restore the original call sign. The atlas shows the loading end above the destination. Track a service to pin its loading platform. If either traction feed fails, the atlas identifies the affected end.

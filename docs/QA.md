@@ -2,6 +2,14 @@
 
 ## Expansion 2.0 • first integration
 
+### Two-way freight
+
+The isolated snapshot `backhaul-ledger03` passed 11 test groups with 792 numbered checks. Compared with the committed files, only three documentation files changed after staging the snapshot. This rerun supersedes a Bash error from editing the active runner and a temporary visor parsing error during the next change.
+
+- `backhaul-tern02` passed 57 checks on Low using the unmodified resupply save from the ongoing standard route. Set the ice limit to 238/240, spend the driven route's one hauler kit, send 48 ice and collect two existing frames. Pause departures and save with both aboard. After restore, both frames reached the mine. The 1,382.6 m route logged 0.544 t and 859.55 kJ across the two legs.
+- `backhaul-rider01` passed 126 checks on Low with a controlled construction inventory, live traction and a seated passenger. The train moved 14 wire, returned 12 ice and left three at pickup. Metered work was 278.4 kJ. A second Godot process (`backhaul-resume01`) passed 11 checks from the paused mid-trip checkpoint, including the actual passenger destination.
+- `return_freight` covers two simultaneous Terns, metered limits, mixed rail loads, wrong-fluid tanks, mid-route edits, recall, corrupt manifests and a blocked home station. One separate drawbar stress trial reported a non-fatal Jolt job-queue warning.
+
 ### Equipment before departure
 
 - After the pilot advanced to Water and Air, `seam-ship04` repeated 71 checks at Low 960 × 720 with 125% type. The same seam was now usable. The kit combined with an existing list, stayed idempotent on a second visit, equipped the miner and restored with the map pin. The suit workshop's ongoing field-frame order was accounted for in the inventory comparison.

@@ -38,20 +38,23 @@ static func legs(line:Dictionary,load_kg:float)->Vector2:
 	var aux:float=curve.seconds*AUX_KW
 	return Vector2(curve.out,curve.back)*(EMPTY_KG+maxf(0.,load_kg))+Vector2(aux,aux)
 
-static func price(line:Dictionary,units:int,kg:float,rate:float)->Dictionary:
+static func price(line:Dictionary,units:int,kg:float,rate:float,return_units:=0,return_kg:=0.)->Dictionary:
 	var run:=legs(line,kg*units)
-	var empty:=legs(line,0.)
-	# Charge for a loaded recall. Normal unloading keeps the unused reserve.
-	var energy:=(run.x+empty.y)/CHARGER
+	var back:=legs(line,return_kg)
+	# One bay carries either the recalled shipment or the return load.
+	var energy:=(run.x+back.y)/CHARGER
 	# The external socket can be engaged while the manifest is secured.
 	var dwell:=maxf(2.+units*.14,energy/rate)+5.+2.+4.
+	if return_units:dwell+=4.+return_units*.14
 	var cycle:=2.*float(line.traction.seconds)+dwell
 	cycle=maxf(cycle,line.get("interval",0))
-	return {"energy":energy,"reserve":run.x+run.y,"seconds":cycle,"rate":60.*units/cycle}
+	return {"energy":energy,"reserve":run.x+maxf(run.y,back.y),"seconds":cycle,
+		"rate":60.*units/cycle,"return_rate":60.*return_units/cycle}
 
-static func need(line:Dictionary,v:Dictionary,kg:float)->float:
-	if v.mode!="home" or not line.enabled or v.recall or v.load<=0:return 0.
+static func need(line:Dictionary,v:Dictionary,kg:float,return_kg:=0.)->float:
+	if v.mode!="home" or not line.enabled or v.recall or v.load<=0 or v.has("return_item"):return 0.
 	var run:=legs(line,kg*v.load)
+	if return_kg>kg*v.load:run.y=legs(line,return_kg).y
 	return maxf(0.,run.x+run.y-float(v.get("battery_kj",0.)))
 
 static func debit(line:Dictionary,v:Dictionary,kg:float,back:bool)->void:

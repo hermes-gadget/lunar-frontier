@@ -108,7 +108,7 @@ func _readout(row:Dictionary,index:int,r:Rect2)->void:
 	while measure(title,bold,strong)>width and bold>19:bold-=1
 	clipped(base-Vector2(0,34),title,bold,width,ink,strong)
 	if row.has("destination"):
-		clipped(base,"→  "+row.destination,20,width,ink,strong)
+		clipped(base,("↔  " if row.get("paired",false) else "→  ")+row.destination,20,width,ink,strong)
 		var state_colour:=Color("9d351c") if row.alarm and on else (WARN if row.alarm else accent)
 		clipped(base+Vector2(0,34),row.detail,19,width-34.,state_colour,strong)
 		if w.pilot.pin.get("pos")==row.pos:Marks.draw(self,"pinned",Rect2(r.end.x-44.,base.y+19.,29.,29.),accent)

@@ -28,9 +28,10 @@ static func reading(w)->Dictionary:
 	var status:="Block %02d / %02d"%[block+1,count]
 	if v.blocked or platform or v.speed<.1:status=v.status
 	if arrived:status="At platform"
-	var freight:="No cargo" if not v.load else "%d × %s"%[v.load,w.item(line.item)]
+	var item:String=v.get("return_item",line.item) if v.load else ""
+	var freight:="No cargo" if item=="" else "%d × %s"%[v.load,w.item(item)]
 	return {"number":line.id,"start":d.label(a),"end":d.label(z),"blocks":line.blocks,
-		"reverse":reverse,"arrived":arrived,"platform":platform,"status":status,"cargo":freight,
+		"reverse":reverse,"arrived":arrived,"platform":platform,"status":status,"cargo":freight,"item":item,
 		"speed":absf(v.speed)*3.6,"length":total,"left":total-s,"ratio":s/total,"hold":v.blocked}
 
 static func _symbol(b,p:Vector2)->void:
@@ -100,9 +101,7 @@ static func draw(b)->Rect2:
 	var oxygen:String=w.return_walk.duration(w.return_walk.reserve_seconds(w))
 	b.copy(active+Vector2(-22,38),oxygen,25,b.warn if w.pilot.reserve<720. else PALE,b.strong,1.)
 	b._mark("oxygen",active+Vector2(-113.,38.),25.,D.SILVER)
-	var vehicle:Dictionary=w.freight.transit.fleet[w.freight.train]
-	var type:String=w.freight.transit.lines[vehicle.line].item
-	if type:D.Parts.draw(b,type,Rect2(status+Vector2(22.,58.),Vector2.ONE*51.))
+	if c.item:D.Parts.draw(b,c.item,Rect2(status+Vector2(22.,58.),Vector2.ONE*51.))
 	else:b._mark("weight",status+Vector2(46.,82.),32.,D.SILVER)
 	D.fit(b,status+Vector2(77,84),c.cargo,22,info-89.,PALE,b.strong)
 	var list:=[["map","Map"],["log","Field desk"]]
