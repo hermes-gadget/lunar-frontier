@@ -93,6 +93,8 @@ If you use or lose the initial kit, make a replacement in **Craft → Emergency*
 
 ## First production line
 
+The [process book](RECIPES.md) lists each material’s sources and uses, inputs, cycle times and output per minute. Read the value at the machine for the installed drive speed, power and calibration.
+
 Look for a permanent ore seam. Place a mine, press and depot and give them a source of electricity. The construction menu shows the materials needed for each. Use Connect to attach the electrical leads, then run a belt from the mine to the press and another from the press to storage. Inspect the press and choose the structural frame recipe.
 
 A single ore every nine seconds feeds one run of two ore every eighteen seconds. A second machine competing for this supply will slow the first. Watch delivered rates and local buffers before buying a faster belt. Store twelve frames and eight sintered tiles for Foundations. Inspect a depot to make deliveries.

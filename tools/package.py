@@ -120,7 +120,7 @@ def manuals(folder, platform, revision):
     guides = folder / "Guide"
     guides.mkdir()
     shutil.copyfile(ROOT / "tools/run_benchmark.py", folder / "run_benchmark.py")
-    for name in ("FIELD_GUIDE", "DRIVING", "RECIPES", "ROUTES", "BENCHMARK"):
+    for name in ("FRONTIER", "RECIPES", "BENCHMARK"):
         src = ROOT / f"docs/{name}.md"
         text = src.read_text(encoding="utf-8")
         # Unlink developer and capture references in this offline copy.
@@ -136,17 +136,24 @@ def manuals(folder, platform, revision):
         saves = r"%APPDATA%\Godot\app_userdata\Lunar Frontier"
         safe = f"{exe} -- --safe-video"
     (folder / "README.txt").write_text(f"""LUNAR FRONTIER
-Rook Highlands   /   {platform} x86-64
+South Pole   /   2.0   /   {platform} x86-64
 
 Extract this entire folder before playing. Keep LunarFrontier.pck beside the launcher.
 {start}
 
-Start a Campaign and follow the orange instructions in the visor. E interacts.
-WASD moves, Shift sprints, Space jumps. Press B for the field kit. Q opens
-the tool wheel, Tab opens the field desk and M opens the survey map.
-Escape pauses, including inside a menu after closing it. F5 creates a quick save.
-See Guide/FIELD_GUIDE.md for controller inputs, power systems and production.
-The other guides cover driving, freight, the recipe book and benchmarking.
+Returning from the lander campaign? Back up your colonies before starting.
+Version 2.0 removes recognised 1.x saves in the game slots on first start.
+Your settings and South Pole saves are kept.
+
+Choose New expedition, a mode and one of five landing districts. In Campaign
+the pod is spent. Survey a place for Hearth and collect the first materials.
+Hold G or RB to select a mineral. Release to scan. Use E or X to gather.
+C opens the portable fabricator. B or Y opens Build. I or D-pad right opens
+your pack. The field desk is on Tab or View and the map on M or D-pad up.
+Escape or Menu pauses. F5 makes a quick save.
+
+Guide/FRONTIER.md covers controls, your first airlock, power, freight and flight.
+Guide/RECIPES.md lists batch sizes, power demand and production per minute.
 For optional hardware tests see Guide/BENCHMARK.md. Normal play and the built-in
 benchmark require only the game. The external runner needs Python 3.10 or later.
 
@@ -208,6 +215,9 @@ def main():
     print("Logs", logs, flush=True)
     if not args.skip_import:
         engine(logs / "import.log", "--import")
+    index = engine(logs / "recipes.log", "--script", "tools/formulary.gd", "--", "--check")
+    if "Process book verified" not in index:
+        raise SystemExit("Missing process index verification")
     dirty = bool(git("status", "--porcelain"))
     if dirty and not args.allow_dirty:
         parser.error("The checkout includes changes. Use --allow-dirty for a test build.")

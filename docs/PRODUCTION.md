@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+**Exports and field references.** Rebuilt the Linux window probe around the expansion’s actual controls and colony records. The [offline process book](RECIPES.md) covers 363 methods, including 45 recovered alternatives, and cross-references 244 materials. Exports now check that book against the live catalogue and audit the five benchmark scenarios from each PCK. Local preflight includes a new landing, a staffed colony, a complete third flight and process restarts. A fresh clean export and actual Windows play remain separate release checks.
+
 Construction instrument pages now draw the section, offset, cable, lift, roadheader cut or refundable installation under inspection. Scale figures and separate end views put dimensions in context. The gamepad strip distinguishes vertical selection from horizontal adjustment. In the field, Precision shows the actual height controls and a buried projection explains how to raise it.
 
 The benchmark now exercises the actual South Pole game from reproduced campaign checkpoints. It verifies that machines deliver, the player places arrays, the train carries a passenger and the tanker ignites. The previous lander workload is available under a separate command-line option. Comparison CSVs identify the route.

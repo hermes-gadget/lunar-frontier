@@ -2,7 +2,7 @@
 
 Start with a pressure suit and a one-way landing pod. Choose where to live, mine your first structural parts and build a home that can hold an atmosphere. Design the factories and freight network that will keep a crew on the Moon and send a ship to Mars.
 
-[First expedition](docs/FRONTIER.md) · [Production](docs/PRODUCTION.md) · [Art and sources](docs/ASSETS.md) · [Verification](docs/QA.md) · [Open issues](docs/DEFECTS.md)
+[First expedition](docs/FRONTIER.md) · [Process book](docs/RECIPES.md) · [Production](docs/PRODUCTION.md) · [Art and sources](docs/ASSETS.md) · [Verification](docs/QA.md) · [Open issues](docs/DEFECTS.md)
 
 ## Expansion 2.0 • in development
 

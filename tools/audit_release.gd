@@ -57,10 +57,21 @@ func _initialize() -> void:
 				problem("Empty height data "+path)
 		elif not ResourceLoader.exists(path):
 			problem("Missing resource "+path)
-	for item:String in ["res://scenes/main.tscn","res://scripts/session/expedition.gd","res://scripts/storage/archive.gd"]:
+	for item:String in ["res://scenes/main.tscn","res://scripts/session/expedition.gd","res://scripts/storage/archive.gd",
+		"res://scripts/frontier/expedition.gd","res://scripts/profiling/traverse.gd",
+		"res://scripts/frontier/sim/manifest.gd","res://scripts/profiling/expansion.gd"]:
 		var resource:=ResourceLoader.load(item)
 		if not resource or (resource is Script and not resource.can_instantiate()):
 			problem("Cannot load game entry point "+item)
+	if failures==0:
+		# Exercise the same loads and archive validator as a packaged run.
+		var scenarios=ResourceLoader.load("res://scripts/profiling/expansion.gd")
+		for key:String in scenarios.CASES:
+			var stage=scenarios.new()
+			var expedition:Dictionary=stage.state(key,false)
+			if expedition.is_empty() or expedition.get("unlimited")!=(key=="construction"):
+				problem("Missing or damaged South Pole reference colony for "+key)
+			stage.release()
 	notices(args[1])
 	print("Pack audit. Resources ",list.size(),"  failures ",failures,"   ",by_type)
 	quit(int(failures>0))

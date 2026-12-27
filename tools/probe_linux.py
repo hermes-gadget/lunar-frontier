@@ -3,6 +3,7 @@
 
 import argparse
 import ctypes as ct
+import json
 import os
 from pathlib import Path
 import re
@@ -14,7 +15,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from package import FATAL, architecture, renderer
+from package import FATAL, architecture, checksum, renderer
 
 
 class Keys:
@@ -53,185 +54,209 @@ class Keys:
             time.sleep(.09)
 
 
-def play(launcher, out, mode="eva"):
-    # Called only from the new xvfb-run child below. Every path is private.
+def play(launcher, out, mode="eva", compatibility=False):
+    # Only ever called from our own disposable Xvfb.
     data = out / "data"
     env = dict(os.environ, XDG_CONFIG_HOME=str(out / "config"), XDG_CACHE_HOME=str(out / "cache"),
                XDG_DATA_HOME=str(data))
     command = [str(launcher), "--verbose", "--windowed", "--resolution", "960x540", "--display-driver", "x11",
-               "--disable-vsync", "--audio-driver", "Dummy", "--fixed-fps", "6",
+               "--disable-vsync", "--audio-driver", "Dummy", "--fixed-fps", "3" if mode == "departure" else "6",
                "--max-physics-steps-per-frame", "20", "--", "--keep-window", "--quality=low"]
+    if compatibility:
+        command[1:1] = ["--rendering-method", "gl_compatibility"]
     save = data / "godot/app_userdata/Lunar Frontier/colonies/quick.lfc"
+
+    def picture():
+        # Sample the private desktop, independently of game code or logs.
+        # The software renderer may still present the last completed frame
+        # for several seconds after handling a key during initial uploads.
+        sample = subprocess.check_output(["import", "-window", "root", "-resize", "96x54!",
+                                          "-depth", "8", "rgb:-"], timeout=12)
+        if len(sample) != 96 * 54 * 3:
+            raise RuntimeError("Unexpected desktop sample size")
+        return sample
+
+    def in_menu():
+        frame = picture()
+        return sum(min(frame[i:i+3]) > 170 and (i // 3) % 96 > 39
+                   for i in range(0, len(frame), 3)) > 820
 
     def shot(tag):
         target = out / f"{tag}.png"
         subprocess.run(["import", "-window", "root", str(target)], check=True, timeout=12)
         print("View", target, flush=True)
 
-    def fly(keys, game):
-        # Both milestones write rotating autosaves through the ordinary
-        # archive. Observe those writes to tolerate very slow renderers.
-        start = save.parent / "auto1.lfc"
-        landed = save.parent / "auto2.lfc"
-        if start.exists() or landed.exists():
-            raise RuntimeError("Expected a fresh profile with only the gallery quicksave")
-        keys.press("e")
-        time.sleep(3.)
+    def actions(*sequence, delay=1.25):
+        for key in sequence:
+            keys.press(key)
+            time.sleep(delay)
+
+    def wait_for(predicate, description, timeout):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if game.poll() is not None:
+                raise RuntimeError(f"Game exited during {description}")
+            if predicate():
+                return
+            time.sleep(.5)
+        shot("timeout-" + description)
+        raise RuntimeError(f"Timeout during {description}")
+
+    def fly():
+        # Spaceport is the last desk entry. Launch follows the pad selector.
+        actions("Tab", delay=3.)
+        wait_for(in_menu, "desk", 55)
+        actions("Up", delay=2.)
         shot("desk")
-        keys.press("Return")
-        time.sleep(2.)
+        actions("Return", delay=3.)
+        actions("Down", delay=2.)
         shot("authorise")
-        deadline = time.monotonic() + 30
-        while game.poll() is None and time.monotonic() < deadline and not start.exists():
-            keys.press("Return")
-            time.sleep(1.)
-        if not start.exists():
-            raise RuntimeError("No launch autosave. See the desk and authorisation views")
+        prior = {p: p.stat().st_mtime_ns for p in save.parent.glob("auto*.lfc")}
+        actions("Return")
         shot("commit")
-        # Leave the full flight running. Avoid all keys, including Skip.
-        deadline = time.monotonic() + 1800
+        wait_for(lambda: not in_menu(), "commit", 55)
         frame, next_view = 0, time.monotonic() + 7.
-        while game.poll() is None and time.monotonic() < deadline and not landed.exists():
+
+        def handover():
+            nonlocal frame, next_view
             if time.monotonic() >= next_view:
                 shot(f"flight-{frame:03d}")
                 frame += 1
                 next_view = time.monotonic() + 12.
-            time.sleep(.4)
-        if not landed.exists():
-            raise RuntimeError("No return autosave from the exported game")
+            return any(p.stat().st_mtime_ns > prior.get(p, 0) for p in save.parent.glob("auto*.lfc"))
+
+        wait_for(handover, "third-flight", 2000)
         time.sleep(2.)
         shot("free-play")
 
-    def visit(resume, log):
-        def save_game(after=0):
-            deadline = time.monotonic() + 240
-            while time.monotonic() < deadline and game.poll() is None:
-                keys.press("F5")
-                time.sleep(2.)
-                if save.exists() and save.stat().st_mtime_ns > after and save.stat().st_size > 48:
-                    return save.stat().st_mtime_ns
-            raise RuntimeError("Quick save did not arrive")
+    def inspect():
+        actions("g", delay=4.)
+        shot("scanner")
+        for key, screen in [("m", "map"), ("i", "pack"), ("c", "fabricator"), ("b", "build")]:
+            actions(key, delay=3. if key == "m" else .75)
+            if key != "m":
+                wait_for(in_menu, screen, 55)
+            shot(screen)
+            actions("Escape", delay=1.5)
+            wait_for(lambda: not in_menu(), "leave-" + screen, 55)
 
+    def save_game(after=0):
+        def fresh():
+            if save.exists() and save.stat().st_mtime_ns > after and save.stat().st_size > 48:
+                return True
+            actions("F5", delay=1.25)
+            return False
+        wait_for(fresh, "quick-save", 360)
+        return save.stat().st_mtime_ns
+
+    for resume in (False, True):
+        prefix = "second-" if resume else ""
+        log = out / (prefix + "engine.log")
         with log.open("w") as target:
             game = subprocess.Popen(command, env=env, cwd=launcher.parent, stdout=target, stderr=subprocess.STDOUT)
         try:
             keys = Keys(game)
-            time.sleep(3.)
-            opening = {"eva": "title", "departure": "gallery-slot", "depot": "depot-slot"}
-            shot("continue" if resume else opening[mode])
+            wait_for(lambda: max(picture()) > 185, "first-frame", 90)
+            time.sleep(1.)
+            shot("continue" if resume else "title")
             if resume or mode != "eva":
                 previous = save.stat().st_mtime_ns
-                keys.press("Return")
+                actions("Return")
                 current = save_game(previous)
-                time.sleep(4.)
-                current = save_game(current)
-                if mode == "depot":
-                    time.sleep(4.)
-                if resume:
-                    shot("restored")
-                elif mode == "depot":
-                    shot("unloaded")
-                    keys.press("e")
-                    time.sleep(2.)
-                    # Cycle from station to pack to rover, without transferring cargo.
-                    keys.press("x")
-                    keys.press("x")
-                    time.sleep(2.)
-                    shot("depot")
-                    keys.press("Escape")
-                    time.sleep(1.5)
-                    save_game(current)
-                else:
-                    shot("gallery")
-                    fly(keys, game)
-                    save_game(current)
+                time.sleep(2.)
+                shot("restored" if resume else "settlement")
+                if not resume:
+                    if mode == "departure":
+                        fly()
+                    else:
+                        inspect()
+                save_game(current)
             else:
-                keys.press("Return")
-                time.sleep(1.)
+                actions("Return")
                 shot("mode")
-                keys.press("Return")
-                keys.press("Return")
-                previous = save_game()
-                # Wait for the opening transition before photographing the hatch.
-                time.sleep(4.)
-                previous = save_game(previous)
-                shot("inside")
-                keys.press("e")
+                actions("Return", "Return")
+                shot("districts")
+                actions("Return", "Return")
+                wait_for(lambda: (save.parent / "auto1.lfc").exists(), "landing", 460)
+                time.sleep(1.5)
+                shot("landing")
+                landed = save_game()
+                shutil.copyfile(save, out / "landed.lfc")
+                inspect()
+                # Confirm two separate save frames before releasing the
+                # movement key. The actor needs more than a single tick.
                 keys.press("w", True)
-                # The first EVA milestone is saved just beyond the ramp.
-                deadline = time.monotonic() + 180
-                while time.monotonic() < deadline and game.poll() is None:
-                    time.sleep(1.)
-                    if list(save.parent.glob("auto*.lfc")):
-                        break
-                keys.press("w", False)
-                save_game(previous)
+                try:
+                    moving = save_game(landed)
+                    time.sleep(3.)
+                    moving = save_game(moving)
+                finally:
+                    keys.press("w", False)
+                time.sleep(4.)
+                save_game(moving)
                 shot("surface")
-            keys.press("Escape")
-            time.sleep(1.6)
-            prefix = "second-" if resume else ""
+            actions("Escape", delay=3.)
             shot(prefix + "pause")
-            # Give the software renderer a frame between distinct actions.
-            for action in ["Up", "Return", "Right"]:
-                keys.press(action)
-                time.sleep(1.25)
+            actions("Up", "Return", "Right")
             shot(prefix + "quit")
             keys.press("Return")
-            try:
-                status = game.wait(timeout=60)
-            except subprocess.TimeoutExpired:
-                shot(prefix + "timeout")
-                raise
+            status = game.wait(timeout=60)
         finally:
             if game.poll() is None:
                 game.terminate()
                 game.wait(timeout=15)
         report = log.read_text(encoding="utf-8", errors="replace")
-        if status or FATAL.search(report):
+        if status or FATAL.search(report) or "leaked at exit" in report:
             raise RuntimeError(f"Native exit code {status}. Inspect {log}")
         print("Exited via the menu. Native save", save, flush=True)
-
-    visit(False, out / "engine.log")
-    shutil.copyfile(save, out / "before.lfc")
-    visit(True, out / "second.log")
+        if not resume:
+            shutil.copyfile(save, out / "before.lfc")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--departure-from", type=Path, metavar="STEP",
-                        help="launch from a passed campaign replay's 47-window_seat directory")
-    source.add_argument("--depot-from", type=Path, metavar="STEP",
-                        help="inspect an unloaded rover from 29-return_glass or 36-pit_road")
+    source.add_argument("--departure-from", type=Path, metavar="CHAPTER",
+                        help="Launch from the verified transfer_fuel chapter")
+    source.add_argument("--settlement-from", type=Path, metavar="CHAPTER",
+                        help="Inspect a verified on-foot expedition checkpoint")
+    parser.add_argument("--compatibility", action="store_true", help="Use GL for software QA")
+    parser.add_argument("--output", type=Path, help="Create a new directory for the private run")
     args = parser.parse_args()
     launcher = args.folder.resolve() / "LunarFrontier.x86_64"
     architecture("Linux", launcher)
-    out = Path(tempfile.mkdtemp(prefix="lf-native-"))
+    if args.output:
+        out = args.output.resolve()
+        out.mkdir(parents=True)
+    else:
+        out = Path(tempfile.mkdtemp(prefix="lf-native-"))
     print("Testing", launcher, "in", out, flush=True)
     mode = "eva"
-    if args.departure_from or args.depot_from:
-        import campaign
-        mode = "departure" if args.departure_from else "depot"
-        step = (args.departure_from or args.depot_from).resolve()
-        choices = ("window_seat",) if args.departure_from else ("return_glass", "pit_road")
-        if campaign.prior(step) not in [campaign.LEGS.index(leg) + 1 for leg in choices]:
-            parser.error(f"Expected a verified campaign checkpoint from {', '.join(choices)}")
-        colony = out / "data" / campaign.COLONIES
+    if args.departure_from or args.settlement_from:
+        chapter = (args.departure_from or args.settlement_from).resolve()
+        mode = "departure" if args.departure_from else "settlement"
+        if mode == "departure" and chapter.name != "transfer_fuel":
+            parser.error("Choose a completed transfer_fuel chapter")
+        journey = json.loads((chapter.parent / "report.json").read_text(encoding="utf8"))
+        slot = chapter / "quick.lfc"
+        known = {row["chapter"]: row["output"] for row in journey["legs"]}
+        if chapter.name not in known or checksum(slot) != known[chapter.name]:
+            parser.error("Checkpoint differs from the verified expedition report")
+        colony = out / "data/godot/app_userdata/Lunar Frontier/colonies"
         colony.mkdir(parents=True)
-        shutil.copyfile(campaign.slot(step), colony / "quick.lfc")
-        if mode == "depot":
-            shutil.copyfile(colony / "quick.lfc", out / "delivered.lfc")
+        shutil.copyfile(slot, colony / "quick.lfc")
+        shutil.copyfile(slot, out / "supplied.lfc")
     env = dict(os.environ)
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
-    target = "from probe_linux import play, Path, sys; play(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])"
-    flags = [] if mode == "eva" else ["--" + mode]
+    target = "from probe_linux import play, Path, sys; play(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4] == 'gl')"
     with renderer():
         subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 960x540x24", sys.executable,
-                        "-c", target, str(launcher), str(out), mode], cwd=ROOT / "tools", env=env, check=True)
+                        "-c", target, str(launcher), str(out), mode, "gl" if args.compatibility else "native"],
+                       cwd=ROOT / "tools", env=env, check=True)
     env["LF_PROFILE"] = str(out / "data")
-    subprocess.run([ROOT / "tools/lf", "--headless", "-s", ROOT / "tools/probe_save.gd", "--", out / "before.lfc", *flags],
+    subprocess.run([ROOT / "tools/lf", "--headless", "-s", ROOT / "tools/probe_save.gd", "--", out, mode],
                    cwd=ROOT, env=env, check=True, timeout=60)
 
 
