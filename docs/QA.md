@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+**Outrider R2.** In the Low sandbox with material costs on, the engineer fitted a chassis, loaded 250 iron parcels, drove through a 25° turn, restored in motion and reversed under the aft camera. The 84 checks include unloading, returning a single paid kit, free fitting, a 430 m return and recovering a save without a trailer. Controller events were synthetic. The fixture seeded the rover and cargo.
+
+The separate drawbar rig passed 47 checks including joint error, grounded wheels, folding, hill starts and a blocked reverse. A ballistic drop measured 1.620 m/s². Motor work to reach 2.5 m/s was 10.16 kJ solo, 11.23 kJ towing empty and 14.71 kJ with 900 kg on the axle. These are simulation measurements.
+
 **Industrial Independence.** The Low route from `dewar` to `cold_storage` passed 211 checks. Four hundred and eighty-eight finite order checks include 232 mixed catalogue orders. A six-billet fixture previously ran out of iron before it could smelt titanium. The revised batch order shipped four steel and two titanium for the quoted inputs.
 
 At 240 parcels, the yard depot stopped taking plates. **Trace inputs** traced the route from press 004 through depot 028 to the precision cell. The controller could select the blocked ingredient, see stock, return and mark the depot. This Low run passed 33 checks. Additional cases cover loops, disabled lines, parallel stocks, a live parcel and a pipe with insufficient head.

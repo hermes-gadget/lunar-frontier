@@ -124,7 +124,15 @@ func populate(b)->void:
 				b.row("charge","Traction pack","%.2f / 18 kWh"%(w.freight.energy*w.freight.PACK_KWH),"One emergency cell restores 0.94 kWh. The pack needs room for the whole cell.","Use cell")
 				var state:="%.2f kW in"%w.net.grid.shore_kw if w.freight.charging else "Standby"
 				b.row("dock","Shore power",state+"  ·  "+("Use reserve" if w.freight.use_reserve else "Surplus only"),"Park within 12 m of a bank. Surplus mode protects backup power. Use reserve also draws stored energy after grid loads are served.","Switch mode")
-				b.row("upgrade","Cargo suspension","1,600 kg capacity","Strengthen the suspension with a rim upgrade kit. Heavier loads increase energy use.","Install" if not w.freight.upgrade else "")
+				b.row("upgrade","Cargo suspension","1,600 kg rover deck","Strengthen the suspension with one rim upgrade kit. The rover deck fills before the trailer.","Install" if not w.freight.upgrade else "")
+				if w.freight.carrier:
+					var towed:float=maxf(0.,w.pilot.mass(w.freight.cargo)-w.freight.deck_capacity())
+					var text:="The deck and trailer share one cargo list. Allow more braking distance. Reverse slowly and pull forward if the drawbar reaches its limit."
+					if towed>0.:text+="\n\nUnload %.1f kg to pack the trailer."%towed
+					elif w.freight.carrier.paid:text+="\n\nPack to reclaim one chassis before using the jacks."
+					b.row("carrier","Outrider R2 trailer","%.1f / 900 kg towed"%towed,text,"Pack trailer")
+				else:
+					b.row("carrier","Outrider R2 trailer","+900 kg   ·   1 rover chassis","Park on level ground with 6 m clear behind Kestrel. Fit a two-wheel trailer from one modular rover chassis. More inertia, 9 m/s towing limit.","Attach","Plan chassis")
 				var raised:bool=w.freight.rover.jacked and w.freight.rover.basis.y.y>=.64
 				if raised:
 					var rock:Dictionary=w.ops.keel_rock()
@@ -309,9 +317,10 @@ func invoke(b,k:String,aux:bool)->void:
 			b.tip("Following   /   "+w.pilot.pin.name)
 		"charge":b.tip(w.freight.fit_cell())
 		"dock":w.freight.use_reserve=not w.freight.use_reserve
-		"upgrade":
-			if w.works.spend(w.actor.position,{"traction":1}):w.freight.upgrade=true
-			else:b.tip("Need a rim upgrade")
+		"upgrade":b.tip(w.freight.fit_suspension())
+		"carrier":
+			if aux:b.child("plan",{"item":"chassis","n":1})
+			else:b.tip(w.freight.change_carrier())
 		"keel":
 			var rock:Dictionary=w.ops.keel_rock()
 			if rock.is_empty():b.tip("No boulder supporting the jacks")

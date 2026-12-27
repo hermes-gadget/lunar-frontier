@@ -269,6 +269,7 @@ func check(piece:Dictionary,extra:Array=[])->String:
 	var pos:Vector3=piece.pos
 	if absf(pos.x)>7980. or absf(pos.z)>7980.:return "Outside the survey area"
 	var bounds:=box(piece)
+	if w.freight.carrier and w.freight.carrier.overlaps(bounds):return "Move the Outrider trailer clear of the site"
 	var airspace:String=w.freight.transit.flight_conflict(bounds)
 	if airspace!="":return airspace
 	if bounds.intersects(AABB(w.geo.spawn-Vector3(1.6,0,1.6),Vector3(3.2,3.5,3.2))):return "Keep clear of the descent stage"
@@ -548,7 +549,7 @@ func salvage_plan(ids:Array)->Dictionary:
 			Supply.add(out.stock,m.batch)
 		if id==w.freight.vehicle:
 			Supply.add(out.stock,w.freight.cargo)
-			if w.freight.upgrade:Supply.add(out.stock,{"traction":1})
+			if w.freight.upgrade_paid:Supply.add(out.stock,{"traction":1})
 		if id in w.port.manifests:Supply.add(out.stock,w.port.manifests[id].paid)
 	for line in w.net.links.values():
 		if not (chosen.has(line.id) or chosen.has(line.a) or chosen.has(line.b)):continue

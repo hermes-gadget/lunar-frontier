@@ -24,6 +24,9 @@ var gear_code := "P"
 var clearance_m := -1.0
 
 var _vehicle: Kestrel
+var _tail:RigidBody3D
+var lens_position:=LENS
+var _bumper:=BUMPER
 var _quality := 2
 var _render := false
 var _pilot: Node3D
@@ -48,6 +51,7 @@ var _probe_wait := 0.0
 var _probe: PhysicsShapeQueryParameters3D
 var _camera_body: Node3D
 var _lamp: SpotLight3D
+var _lamp_mount:=Transform3D.IDENTITY
 
 
 func setup(rover: Kestrel, quality := 2) -> bool:
@@ -140,6 +144,19 @@ static func signed_speed(velocity: float) -> String:
 	return ("-" if velocity < 0. else "+") + "%.1f" % absf(velocity)
 
 
+func set_rear_mount(body:RigidBody3D,lens:=LENS,bumper:=BUMPER)->void:
+	_tail=body
+	lens_position=lens
+	_bumper=bumper
+	_phase=1.
+	_probe_wait=0.
+	clearance_m=-1.
+
+
+func rear_image()->Texture2D:
+	return _feed.get_texture() if rear_active and _feed else null
+
+
 static func near_camera() -> Transform3D:
 	# Mount just above the LIFT stencil. Down 34 degrees for hitch manoeuvres.
 	return Transform3D(Basis.looking_at(Vector3(0., -.675, 1.)), LENS)
@@ -164,6 +181,8 @@ func sample(delta: float, cockpit_active: bool, drive_request: float, rear_held 
 	var wanted := cockpit_active and (gear_code == "R" or rear_held)
 	if wanted != rear_active:
 		_switch(wanted)
+	if _tail and rear_active:
+		_lamp.global_transform=_tail.global_transform.translated_local(lens_position)*_lamp_mount
 	if console:
 		var live:=cockpit_active and not rear_active
 		_plot_face.visible=live or (_plot_face.visible and not rear_active and console.in_cabin())
@@ -172,8 +191,14 @@ func sample(delta: float, cockpit_active: bool, drive_request: float, rear_held 
 		return
 	var far_weight := 1. if rear_held and gear_code != "R" else smoothstep(.45, 3.35, absf(velocity))
 	_lens_pose = near_camera().interpolate_with(far_camera(), far_weight)
+	_lens_pose.origin=lens_position
 	_curvature = steering_curvature(_vehicle.wheel_yaw)
-	_eye.global_transform = _vehicle.global_transform * _lens_pose
+	if _tail:
+		# A passive trailer can continue turning after the driver centres
+		# the wheel. Project its own axle tangent onto the camera guides.
+		var travel:=_tail.linear_velocity.dot(_tail.global_basis.z)
+		_curvature=clampf(_tail.angular_velocity.dot(_tail.global_basis.y)/travel,-.25,.25) if absf(travel)>.12 else 0.
+	_eye.global_transform = (_tail.global_transform if _tail else _vehicle.global_transform) * _lens_pose
 	_guides.queue_redraw()
 	_feed.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -197,6 +222,7 @@ func _switch(enabled: bool) -> void:
 	rear_active = enabled
 	_screen.visible = enabled
 	_lamp.visible = enabled
+	if not enabled:_lamp.transform=_lamp_mount
 	if is_instance_valid(_inset):
 		_inset.visible = enabled
 	_phase = 1.
@@ -220,10 +246,10 @@ func _physics_process(delta: float) -> void:
 func _rear_gap() -> float:
 	# Sweep one continuous cross-section, so small poles between tyres register.
 	# Casts ignore initial penetrations, which the initial intersection catches.
-	var pose := _vehicle.global_transform
+	var pose := _tail.global_transform if _tail else _vehicle.global_transform
 	var space := _vehicle.get_world_3d().direct_space_state
 	_probe.motion = Vector3.ZERO
-	_probe.transform = pose.translated_local(Vector3(0., .945, (BUMPER + 2.47) * .5))
+	_probe.transform = pose.translated_local(Vector3(0., .945, _bumper-(BUMPER-2.47)*.5))
 	if not space.intersect_shape(_probe, 1).is_empty():
 		return 0.
 	_probe.motion = pose.basis.z * LOOKBACK
@@ -250,6 +276,7 @@ func _detach() -> void:
 		if is_instance_valid(part):
 			part.free()
 	_vehicle = null
+	set_rear_mount(null)
 	_pilot = null
 	_screen = null
 	_plot_face=null
@@ -386,7 +413,7 @@ static func steering_curvature(yaw: PackedFloat32Array) -> float:
 	return clampf(.5 * (a + b), -Kestrel.MAX_CURVATURE, Kestrel.MAX_CURVATURE)
 
 
-static func rear_track(travel: float, edge: float, bend: float) -> Vector3:
+static func rear_track(travel: float, edge: float, bend: float, bumper:=BUMPER) -> Vector3:
 	## Swept rear corners on the tangent plane. This is a steering reference,
 	## not terrain prediction. The range above is an independent physical sweep.
 	var yaw := travel * bend
@@ -394,7 +421,7 @@ static func rear_track(travel: float, edge: float, bend: float) -> Vector3:
 	if absf(bend) > .0001:
 		pivot.x = 2. * sin(.5 * yaw) * sin(.5 * yaw) / bend
 		pivot.z = sin(yaw) / bend
-	return pivot + Basis(Vector3.UP, yaw) * Vector3(edge * HALF_BEAM, 0., BUMPER)
+	return pivot + Basis(Vector3.UP, yaw) * Vector3(edge * HALF_BEAM, 0., bumper)
 
 
 static func projected(pose: Transform3D, point: Vector3, span: Vector2) -> Vector2:
@@ -405,7 +432,7 @@ static func projected(pose: Transform3D, point: Vector3, span: Vector2) -> Vecto
 
 
 func _guide_point(travel: float, edge: float) -> Vector2:
-	return projected(_lens_pose, rear_track(travel, edge, _curvature), Vector2(_feed.size))
+	return projected(_lens_pose, rear_track(travel, edge, _curvature, _bumper), Vector2(_feed.size))
 
 
 func _stroke(points: PackedVector2Array, color: Color, width: float) -> void:
@@ -437,7 +464,7 @@ func _draw_guides() -> void:
 	if notice and clearance_m <= .15:
 		range_text = "STOP"
 	var width := FONT.get_string_size(range_text, HORIZONTAL_ALIGNMENT_LEFT, -1., size).x
-	var label := "AFT"
+	var label := "R2" if _tail else "AFT"
 	var lamp := LIGHT if notice else (REVERSE if clearance_m >= 0. and clearance_m <= 2.5 else LIGHT)
 	var box := Color(.02, .065, .08, .95)
 	_guides.draw_rect(Rect2(0., 0., span.x * .181, bar), box)
@@ -496,6 +523,7 @@ func _rear_lens() -> void:
 	_lamp.name = "AftFlood"
 	_lamp.position = Vector3(0., -.125, .044)
 	_lamp.basis = Basis.looking_at(Vector3(0., -.318, 1.))
+	_lamp_mount=_lamp.transform
 	_lamp.light_color = Color("e6f6ff")
 	_lamp.spot_range = 8.75
 	_lamp.spot_angle = 60.

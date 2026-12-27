@@ -508,6 +508,21 @@ func _prompt(label:String,detail:String,ink:Color,y:float)->void:
 		var row:=lines[i] if i<2 or lines.size()<=3 else " ".join(lines.slice(2))
 		clipped(box.position+Vector2(22,60+24*i),row,19,width-44,TEXT)
 
+func _trailer_image()->void:
+	# The cab's screen sits below the horizon and can be cropped as pitch
+	# or FOV changes. Reuse its existing texture while the rear feed is live.
+	var image:Texture2D=w.freight.console.rear_image()
+	if not image:return
+	var width:=minf(480.,span.x*.27)
+	var pos:=Vector2(center.x-width*.5,178. if not w.pilot.pin.is_empty() else 90.)
+	if duration>0.:pos.y+=108.
+	var box:=Rect2(pos,Vector2(width,width*.5))
+	draw_rect(box.grow(5.),DARK)
+	draw_rect(box.grow(2.),ok,false,2.)
+	draw_set_transform((pos+Vector2(width,0))*units,0.,Vector2(-units,units))
+	draw_texture_rect(image,Rect2(Vector2.ZERO,box.size),false)
+	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*units)
+
 func _draw()->void:
 	if not w or not w.live or w.book.visible or w.map.visible:return
 	layout(Vector2(1450,920))
@@ -565,7 +580,11 @@ func _draw()->void:
 			copy(p+Vector2(0,y),note,18,warn if w.return_walk.urgent else TEXT,SMALL,0.,true)
 	var load_note:="%.1f / %.0f kg"%[w.pilot.load_kg(),w.pilot.load_limit]
 	if w.freight.driving:
-		load_note="DECK   %.0f / %.0f kg"%[w.freight.rover.load_kg,w.freight.capacity()]
+		var kg:float=w.freight.rover.load_kg
+		if w.freight.carrier:
+			kg+=w.freight.carrier.payload
+			_trailer_image()
+		load_note=("LOAD" if w.freight.carrier else "DECK")+"   %.0f / %.0f kg"%[kg,w.freight.capacity()]
 		if w.pilot.reserve<720.:load_note="EVA  ·  %d%% O₂"%roundi(w.pilot.reserve/24.)
 	copy(p+Vector2(0,111),load_note,19,warn if w.freight.driving and w.pilot.reserve<720. else TEXT,SMALL,0.,true)
 	if w.freight.riding:

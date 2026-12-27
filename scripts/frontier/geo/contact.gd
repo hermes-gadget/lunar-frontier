@@ -21,6 +21,7 @@ var maps:=Pressure.new()
 var dust:=Grains.new()
 var footsteps:=0
 var segments:=0
+var carrier:RigidBody3D
 var _field:Geo
 var _pilot:Engineer
 var _tyres:Array[Tyre]=[]
@@ -40,7 +41,7 @@ func setup(region:Geo,pilot:Engineer,detail:int)->void:
 	maps.terrain=_field.material
 	add_child(maps)
 	add_child(dust)
-	for wheel in Rover.WHEEL_COUNT:_tyres.append(Tyre.new())
+	for wheel in Rover.WHEEL_COUNT+2:_tyres.append(Tyre.new())
 	set_detail(detail)
 
 func set_detail(density:int)->void:
@@ -77,13 +78,13 @@ func _foot(pos:Vector3,normal:Vector3,left:bool,metal:bool,force:float)->void:
 	footsteps+=1
 	_throw(p,back,floor_hit.normal,.062,.09,.34+force*.33,roundi(GRAINS[_level]*pressure*2.3))
 
-func _wheel(car:Rover,index:int,dt:float)->void:
-	var load:=car.wheel_pressure[index]/Rover.DRY_PRELOAD
+func _wheel(car:RigidBody3D,index:int,dt:float,base:=0)->void:
+	var load:float=car.wheel_pressure[index]/Rover.DRY_PRELOAD
 	if not car.wheel_grounded[index] or load<.055:return
 	# The suspension chooses from five probes per tyre. Follow the visible
 	# hub instead of jumping between the winning probes on a crest.
-	var point:=car.art.wheels[index].global_position-car.global_basis.y*Rover.RADIUS
-	var tyre:=_tyres[index]
+	var point:Vector3=car.art.wheels[index].global_position-car.global_basis.y*Rover.RADIUS
+	var tyre:=_tyres[base+index]
 	var fresh:=tyre.observed!=_epoch-1
 	var travel:=point-tyre.point
 	var span:=Vector2(travel.x,travel.z).length()
@@ -122,7 +123,7 @@ func _wheel(car:Rover,index:int,dt:float)->void:
 	var fast:=smoothstep(.7,11.,speed)
 	var kick:=.54+fast*.77+slip*.24
 	# Mostly the trailing axle exposes a stream of kicked-up grains.
-	var trailing:=index>=4 if facing>0. else index<2
+	var trailing:=base+index>=4 if facing>0. else base+index<2
 	var amount:float=GRAINS[_level]*strength*(.38+fast*.6+slip*.6)*(1.32 if trailing else .36)
 	var rear:=Vector3(back.x,0.,back.y)*facing
 	_throw(point,rear,hit.normal,.167,.236,kick,roundi(amount))
@@ -179,8 +180,11 @@ func update(dt:float,view:Transform3D,rover:Rover)->void:
 			maps.erase(Geo.Bed.prepare(_field.bed.edits[i]).bounds)
 		_revision=_field.revision
 		for tyre in _tyres:tyre.observed=-1
-	if rover and not rover.parked and rover.grounded_wheels and dt>0. and dt<.09:
-		for i in Rover.WHEEL_COUNT:_wheel(rover,i,dt)
+	if rover and not rover.parked and dt>0. and dt<.09:
+		if rover.grounded_wheels:
+			for i in Rover.WHEEL_COUNT:_wheel(rover,i,dt)
+		if carrier and carrier.grounded:
+			for i in 2:_wheel(carrier,i,dt,Rover.WHEEL_COUNT)
 	var motion:=rover.linear_velocity if rover and not rover.parked else Vector3.ZERO
 	for shot in dust.batches:
 		if shot.visible:shot.surface.set_shader_parameter("observer_velocity",motion)

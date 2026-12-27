@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Kestrel can tow a separate, articulated two-wheel Outrider. Both share a single cargo ledger. The towing limit, reverse camera, work light, drawbar protection and terrain tracks follow the coupled vehicle. The artist source is `art/rover/outrider.py`. Low and High bodywork share the existing S6 wheel models.
+
 The Low route now supplies the yard from a quarry over three conveyors. It qualifies a cryogenic plant with two reactor feeds, then separates liquid hydrogen and oxygen in powered reservoirs. Trace inputs follows real connections back to suppliers and bottlenecks. The orbital instrument order is next.
 
 The polar field kit has separate Low and High models for ice, silica, natural discoveries and survey equipment. The placement, collision and mining rules are shared between presets.

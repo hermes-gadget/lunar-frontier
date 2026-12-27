@@ -3,6 +3,7 @@ const Pilot:=preload("res://scripts/frontier/sim/pilot_record.gd")
 const Collection:=preload("res://scripts/frontier/sim/specimens.gd")
 const DISTRICTS:=["Landing Bench","Meridian Ridge","Frost Basin","Tycho Scar","Hollow Highlands"]
 const BRIEF:=["Level shelves · balanced deposits · long sightlines", "Long daylight · steep freight approaches", "Nearby ice · long periods of shade", "Metal-rich cliffs · scarce volatiles", "Early cave access · broken ground"]
+const Carrier:=preload("res://scripts/frontier/sim/carrier_record.gd")
 const FORMAT:=2
 
 static func valid(state:Dictionary)->bool:
@@ -14,6 +15,7 @@ static func valid(state:Dictionary)->bool:
 	for key in ["actor","pilot","geography","hab","industry","construction","freight","career","port"]:
 		if not state.get(key) is Dictionary:return false
 	if not Pilot.valid(state.pilot):return false
+	if not Carrier.valid(state.freight):return false
 	if not state.actor.get("crouched",false) is bool:return false
 	if not Collection.valid(state):return false
 	for k in ["p","v"]:

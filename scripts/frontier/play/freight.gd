@@ -1,5 +1,6 @@
 extends Node3D
 const Vehicle:=preload("res://scripts/vehicles/kestrel.gd")
+const Carrier:=preload("res://scripts/frontier/play/carrier.gd")
 const Instruments:=preload("res://scripts/vehicles/instruments.gd")
 const Hands:=preload("res://scripts/crew/driver_hands.gd")
 const Pallet:=preload("res://scripts/structures/freight.gd")
@@ -20,6 +21,7 @@ var cards:={
 	"size":Vector3(4.,3.5,6.8),"kw":0.,"description":"Six-wheel electric survey rover. Carry 1,100 kg and record a route for your autonomous freight fleet."}}
 var transit:Node
 var rover:Vehicle
+var carrier:Carrier
 var console:Instruments
 var hands:Hands
 var vehicle:=0
@@ -42,6 +44,7 @@ var indicated_kw:=0.
 var _blocked_for:=0.
 var _blocked_at:=Vector3.INF
 var upgrade:=false
+var upgrade_paid:=false
 var riding:bool:
 	get:return driving or train!=0
 var driving:=false
@@ -99,6 +102,7 @@ func install(p:Dictionary)->void:
 func can_remove(id:int)->String:
 	if id!=vehicle:return transit.can_remove(id)
 	if driving:return "Leave the driver's seat first"
+	if carrier:return "Pack the Outrider trailer before dismantling Kestrel"
 	if energy<.98:return "Recharge traction pack before dismantling"
 	return ""
 
@@ -111,13 +115,62 @@ func remove(id:int)->Dictionary:
 	rover=null
 	var stock:=cargo.duplicate()
 	cargo.clear()
-	if upgrade:stock.traction=stock.get("traction",0)+1
+	if upgrade_paid:stock.traction=stock.get("traction",0)+1
+	if carrier:
+		if carrier.paid:stock.chassis=stock.get("chassis",0)+1
+		_uncouple()
 	upgrade=false
+	upgrade_paid=false
 	return stock
 
 func parked(pos:Vector3,radius:float)->Array:
-	if vehicle and not driving and rover.position.distance_to(pos)<=radius and rover.parked:return [{"id":vehicle,"stock":cargo}]
+	if not vehicle or driving or not rover.parked:return []
+	if rover.position.distance_to(pos)<=radius or carrier and carrier.position.distance_to(pos)<=radius:
+		return [{"id":vehicle,"stock":cargo}]
 	return []
+
+func _couple(pose:Transform3D,paid:bool)->void:
+	carrier=Carrier.new()
+	carrier.set_meta("piece_id",vehicle)
+	add_child(carrier)
+	carrier.couple(rover,pose,paid,w.quality)
+	console.set_rear_mount(carrier,Carrier.LENS,Carrier.BUMPER)
+	w.traces.carrier=carrier
+
+func _uncouple()->void:
+	w.traces.carrier=null
+	console.set_rear_mount(null)
+	carrier.queue_free()
+	carrier=null
+
+func change_carrier()->String:
+	if not rover or not rover.parked or riding:return "Park and step out first"
+	if parked(w.actor.position,10.).is_empty():return "Stand beside the rover or trailer"
+	if rover.linear_velocity.length()>.2 or rover.angular_velocity.length()>.15:return "Wait for Kestrel to settle"
+	if carrier:
+		var excess:float=w.pilot.mass(cargo)-deck_capacity()
+		if excess>.001:return "Unload %.1f kg before packing the trailer"%excess
+		if carrier.paid:w.refund(Carrier.COST,w.actor.position)
+		_uncouple()
+		_update_deck()
+		return "Outrider packed"
+	if rover.jacked or rover.basis.y.y<.91 or rover.high_centered:
+		return "Park upright on clear ground with jacks stowed"
+	var site:=Carrier.fit(rover)
+	if site.error!="":return site.error
+	if not w.works.spend(w.actor.position,Carrier.COST):return "Need one modular rover chassis"
+	_couple(site.pose,not w.unlimited)
+	_update_deck()
+	return "Outrider coupled   /   %.0f kg capacity"%capacity()
+
+func fit_suspension()->String:
+	if not rover or driving or not rover.parked:return "Park and step out first"
+	if upgrade:return "Suspension already upgraded"
+	if not w.works.spend(w.actor.position,{"traction":1}):return "Need a rim upgrade"
+	upgrade=true
+	upgrade_paid=not w.unlimited
+	_update_deck()
+	return "Suspension fitted   /   %.0f kg capacity"%capacity()
 
 func _update_deck()->void:
 	# Construction can withdraw from a parked truck without opening its
@@ -126,7 +179,10 @@ func _update_deck()->void:
 	if _displayed==cargo and art.gauge.rated_kg==capacity():return
 	_displayed=cargo.duplicate()
 	var total:float=w.pilot.mass(cargo)
-	rover.set_load(total)
+	# One stock ledger, two real sprung masses. Repack onto the rover as
+	# transfer or nearby construction removes the overflow from the axle.
+	rover.set_load(minf(total,deck_capacity()))
+	if carrier:carrier.set_payload(total-rover.load_kg)
 	var lead:=""
 	var biggest:=0.
 	for key:String in cargo:
@@ -253,9 +309,10 @@ func trail_reading()->Dictionary:
 func instruments()->Dictionary:
 	if train:return transit.instruments(train)
 	var mode:="REC  "+trace.measure() if recording else "KESTREL"
+	if carrier and not recording:mode="TOW  %d°"%roundi(absf(rad_to_deg(carrier.bend())))
 	if rover.low_range:mode+="  ·  L"
 	if rover.jacked:mode="JACKS  %d m"%ceili(rover.jack_remaining) if rover.jack_remaining>0. else "LOWERING"
-	return {"name":mode,"speed":rover.forward_mps,"charge":energy}
+	return {"name":mode,"speed":rover.forward_mps,"charge":energy,"limit":9. if carrier else Vehicle.MAX_SPEED}
 
 func _consume(kw:float,dt:float)->void:
 	pack_kw=kw
@@ -307,6 +364,12 @@ func drive(dt:float,active:bool)->void:
 	if maxf(absf(rover.position.x),absf(rover.position.z))>7960. and (-rover.basis.z*throttle).dot(rover.position)>0.:
 		throttle=0.
 		brake=1.
+	if carrier:
+		var was_folded:=carrier.folded
+		var combined:=carrier.controls(throttle,brake)
+		if carrier.folded and not was_folded:w.report("Drawbar limit","Pull forward to straighten the trailer")
+		throttle=combined.x
+		brake=combined.y
 	rover.drive(throttle,steer,brake,false)
 	console.sample(dt,not chase,throttle,w.controls.held("back"))
 	hands.sample(steer,brake,throttle<0.,not chase,dt)
@@ -331,6 +394,7 @@ func _camera(dt:float)->void:
 		_smoothed.origin=_smoothed.origin.lerp(rover.position,1.-exp(-dt*12.))
 		_smoothed.basis=_smoothed.basis.slerp(rover.basis.orthonormalized(),1.-exp(-dt*6.)).orthonormalized()
 		var center:=_smoothed.origin+Vector3.UP*1.6
+		if carrier:center+=_smoothed.basis.z*2.45
 		# Look over the load at low speed when the operator needs a close
 		# view of a stone or a grounded wheel. Let manual orbit take over.
 		var hazard:=rover.terrain_preview.obstacle_distance
@@ -339,7 +403,9 @@ func _camera(dt:float)->void:
 			rise=1.-smoothstep(7.,23.,hazard)
 		if absf(yaw)>.42 or absf(pitch)>.18:rise=0.
 		_road_view=lerpf(_road_view,rise,1.-exp(-dt*(2.6 if rise>_road_view else 1.4)))
-		var offset:=Vector3(0,3.7+_road_view*5.8,10.5-_road_view*1.6).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,_smoothed.basis.get_euler().y+yaw)
+		var boom:=Vector3(0,3.7+_road_view*5.8,10.5-_road_view*1.6)
+		if carrier:boom+=Vector3(0,1.52,2.8)
+		var offset:=boom.rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,_smoothed.basis.get_euler().y+yaw)
 		var hit:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(center,center+offset,1))
 		w.camera.position=center+offset if hit.is_empty() else hit.position+hit.normal*.35
 		var ahead:=-_smoothed.basis.z.slide(Vector3.UP).normalized()
@@ -355,6 +421,7 @@ func _camera(dt:float)->void:
 
 func recover()->String:
 	if not rover or riding or not rover.parked:return "Park and step out first"
+	if carrier:return "Pack the Outrider trailer before deploying the jacks"
 	var tipped:=rover.basis.y.y<.64
 	if rover.jacked and not tipped:return "Struts raised · drive straight to clear the chassis"
 	if rover.linear_velocity.length()>.2 or rover.angular_velocity.length()>.15:return "Wait for the rover to settle"
@@ -409,11 +476,13 @@ func step(dt:float)->void:
 	transit.step(dt)
 	if not rover:return
 	w.works.sites[vehicle].pos=rover.position
+	if carrier:carrier.art.set_detail(w.quality)
 	_update_deck()
 	if not driving:
 		var far:bool=w.actor.position.distance_to(rover.position)>74.
 		if far!=_unloaded:
 			rover.freeze=far
+			if carrier:carrier.freeze=far
 			_unloaded=far
 		_consume(LIGHT_KW if lamps else 0.,dt)
 		var grid=w.net.grid
@@ -428,6 +497,8 @@ func snapshot()->Dictionary:
 	if rover:rec.merge({"pose":rover.transform,"linear":rover.linear_velocity,"angular":rover.angular_velocity,
 		"jack_stroke":rover.jack_stroke,"jack_remaining":rover.jack_remaining,
 		"low_range":rover.low_range,"distance_fraction":_tracker})
+	if upgrade:rec["upgrade_paid"]=upgrade_paid
+	if carrier:rec["carrier"]=carrier.snapshot()
 	return rec
 
 func restore(data:Dictionary)->void:
@@ -443,10 +514,27 @@ func restore(data:Dictionary)->void:
 		rover.angular_velocity=data.angular
 		rover.set_lights(data.lamps)
 	for k in ["cargo","recording","energy","train","driving","lamps","chase","yaw","pitch","upgrade"]:set(k,data[k])
+	upgrade_paid=upgrade and data.get("upgrade_paid",not w.unlimited)
 	use_reserve=data.get("use_reserve",false)
 	if rover:
+		if data.has("carrier"):
+			var saved:Dictionary=data.carrier
+			# Restore both bodies together. Righting the tractor alone on a
+			# steep bank would tear a loaded drawbar off its mounting.
+			rover.transform=data.pose
+			_couple(saved.pose,saved.paid)
+			carrier.linear_velocity=saved.linear
+			carrier.angular_velocity=saved.angular
+			carrier.heights=saved.heights.duplicate()
+			carrier.spin=saved.spin.duplicate()
+			carrier.rate=saved.rate.duplicate()
 		rover.low_range=data.get("low_range",false)
 		_update_deck()
+		if carrier and not driving and w.actor.position.distance_to(rover.position)>74.:
+			# Neither axle can probe an unstreamed surface on the first tick.
+			_unloaded=true
+			rover.freeze=true
+			carrier.freeze=true
 		_last=rover.position
 		_tracker=data.get("distance_fraction",0.)
 		_smoothed=rover.transform
@@ -457,7 +545,8 @@ func restore(data:Dictionary)->void:
 		_camera(0.)
 		w.camera.reset_physics_interpolation()
 
-func capacity()->float:return 1600. if upgrade else CAPACITY
+func deck_capacity()->float:return 1600. if upgrade else CAPACITY
+func capacity()->float:return deck_capacity()+(Carrier.CAPACITY if carrier else 0.)
 
 func draw_map(chart)->void:
 	transit.draw_map(chart)

@@ -194,6 +194,10 @@ Use **Find stock** to check existing storage or **Scan seams** to send a new sur
 
 The display above Kestrel's cargo deck shows the heaviest material and the combined mass on board. Open **Cargo deck** for the full manifest. The rover can carry 1,100 kg before the suspension upgrade. Park close to a new build site to supply it directly.
 
+For a large delivery, build a modular rover chassis, then park on a level patch with six metres clear behind you. Step out and choose **Outrider R2 trailer → Attach**. The first 1,100 kg rides on Kestrel and the next 900 kg on its two-wheel trailer. The suspension kit raises total payload to 2,500 kg. Transfer or build from either end of the parked rig.
+
+Towing adds 275 kg before cargo. Leave room to brake, swing wide and keep under 9 m/s. When reversing, use the aft camera to watch the trailer. Pull forward if the drawbar warning comes on. To deploy jacks or dismantle Kestrel, unload until everything fits on the rover deck, then **Pack trailer**. A paid fitting returns its chassis.
+
 Select a survey return on the map to keep its bearing and range below the compass in both driving views. The arrow points toward the destination relative to your current view. The diamond marks it in the landscape. Clear tracking on the map to remove both.
 
 Use **Shift** or click the left stick to select low range for a loaded descent or a tight turnaround. The **Draw** gauge measures battery power. **Regen** shows power returning to the pack under braking. Changing direction at speed slows the vehicle first. All six hubs need contact for full traction.
