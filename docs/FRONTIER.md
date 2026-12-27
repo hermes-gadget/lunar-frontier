@@ -170,6 +170,13 @@ Each Tern charges for the recorded grade, distance and cargo mass, including a r
 
 Freight reserves receiving space for loads already aboard. A local belt or a manual transfer can still fill that space before the vehicle arrives. Clear stock at the destination or recall the vehicle to return the remaining cargo. Change a Tern route by recalling the fleet, recording a new drive between the same two exchanges, then choosing **Service → Use latest drive**.
 
+### Switchback electric rail
+
+1. Power a station at each end. Budget 2.4 kW per station plus traction. Bring four frames, two motors and two cables per train to the origin. The track bill depends on the route. Use depots for solids or reservoirs for liquids within 22 m of each platform.
+2. Place signals at bends before building the line. In **Freight** choose an origin, load and destination. Add signals in travel order on the Signals tab before reviewing the alignment. Block signals separate trains until the last car clears. A path interlock reserves the way ahead before a train enters the approach. Routes that cross at grade share a reservation.
+3. **Schedule** sets the traction supply at each station from 1.2 to 16 kW, shared by its services. Lower the limit to protect the grid. Higher power helps on slopes and with heavy trains. The cab shows speed, energy in the traction buffer and drive or braking power. A power cut stops the train. Restore both feeds for normal operation or recall it on a single live feed.
+4. Choose **Passenger service** to connect two stations without storage. Use **Call train** at an empty platform, then **Board** in Fleet. The train waits at the destination while you decide whether to dismount or ride back. On a busy line, inspect the waiting train to see which other service owns the block.
+
 ### Programme deliveries
 
 Open **Programme → Shipment**. Each line shows how many units you carry and how many you have already sent. Choose **Pin handover** to find a desk. Within 13 m of Hearth or a depot, the page counts eligible local stock and previews the exact delivery. **Deliver here** spends only the outstanding quantity, using the pack first, then parked rovers and depots within 22 m of the desk. Partial deliveries count. Return to **Objectives** to check any remaining work.

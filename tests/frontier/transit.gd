@@ -68,6 +68,16 @@ func powered_departure(car:int)->void:
 	expect(v.battery_kj>=reserve.y-.005,"Loaded recall already funded")
 
 
+func rail_power(seconds:float)->void:
+	# The same isolated live socket as powered_departure, at both ends.
+	# Do not synthesize credits in the vehicle or skip a meter interval.
+	for i in roundi(seconds/w.net.TICK):
+		for id in [1,2]:
+			var m:Dictionary=w.net.machines[id]
+			w.net._prepare(m)
+			w.net._operate(m)
+		d.step(w.net.TICK)
+
 func _initialize()->void:_run.call_deferred()
 
 
@@ -163,7 +173,7 @@ func _run()->void:
 	expect(d.add_vehicle(1003)=="","second vehicle")
 	w.freight.train=1004
 	expect(d.platform(1004).is_finite(),"boarding platform")
-	d.step(3.)
+	rail_power(3.)
 	d.refresh(Vector3.ZERO)
 	expect(d.fleet[1004].mode=="out" and not d.platform(1004).is_finite(),"passenger trip")
 	var eye:=d.passenger(1004)
@@ -174,12 +184,12 @@ func _run()->void:
 	expect(d.fleet[1004].s==stopped,"power loss")
 	w.net.machines[2].powered=true
 	w.freight.train=0
-	d.step(180.)
+	rail_power(180.)
 	expect(w.net.machines[6].stock.get("ore")==100,"bulk arrival")
 	expect(d.trips==1 and is_equal_approx(d.tonnes,.8),"accounting")
 	expect(d.retire(1003)=="","retire rail")
 	expect(d.create(1,2,"water")=="","tank car")
-	d.step(133.)
+	rail_power(133.)
 	expect(w.net.machines[13].stock.get("water")==6,"tank to reservoir")
 	expect(d.retire(1006)=="","retire tank car")
 	w.net.deposit(5,"frame",8)

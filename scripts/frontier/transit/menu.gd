@@ -11,6 +11,53 @@ func _open(panel,fields:Dictionary)->void:
 	panel.open("dispatch",fields,true)
 
 
+func _signal(id:int)->String:
+	var owner:int=d.signal_owner(id)
+	var detail:="A chevron means clear. A bar protects a train or an approach it has reserved."
+	if owner:
+		var v:Dictionary=d.fleet[owner]
+		detail="Reserved by train %03d   /   Line %03d\n%s   ·   %.1f m/s\n\n"%[owner,v.line,v.status,v.speed]+detail
+	detail+="\n\nBlock separates trains until the tail clears. Path reserves the route through this signal before entering the approach block."
+	return detail
+
+
+func _feed(panel,id:int)->void:
+	var stop:Dictionary=d.stops[id]
+	var rate:float=d.motor.rating(stop)
+	var live:bool=d.w.works.power(id)
+	var demand:float=d.w.net.machines[id].get("charger_kw",0.)
+	var now:=demand if live else 0.
+	var cap:float=d.cards.station.kw
+	var text:="Station   %.1f kW   ·   Traction now   %.1f kW\nPeak demand here   %.1f kW\n\n"%[cap,now,cap+rate]
+	if not live:text+="Offline   ·   %.1f kW requested\nLower the limit or check the power forecast.\n\n"%(cap+demand)
+	text+="Both stops feed the train. All services here share this limit. Lower it if either grid sheds loads. More power helps heavy trains accelerate and climb."
+	panel.row("feed/%d"%id,"Traction at %s"%d.label(id),"%.1f kW limit"%rate,text,"Raise","Lower","%.1f kW now"%(cap+now) if live else "Offline",LIVE if live else INFO)
+
+
+func _train(v:Dictionary,line:Dictionary)->String:
+	var back:bool=v.mode in ["return","away"]
+	var stop:int=line.a if back else line.b
+	var at:float=line.length-v.s if not back else v.s
+	var text:="To %s   ·   %.0f m remaining"%[d.label(stop),at]
+	if v.mode in ["home","away"]:text="At "+d.label(line.b if back else line.a)
+	if line.item!="":text+="\n%d aboard   ·   %s"%[v.load,d.w.item(line.item)]
+	text+="\nBlock %02d / %02d    ·    %d junctions"%[d._block(line,v.s)+1,line.blocks.size()-1,d.rail.zones[line.id].size()]
+	if v.blocked:
+		var wait:=maxi(0,int(d.time-v.get("waiting",d.time)))
+		var peer:Dictionary=d.fleet.get(v.blocked,{})
+		var vehicle:String=d.CLASS[d.lines[peer.line].kind] if peer else "Vehicle"
+		text+="\n\nHeld %d:%02d   ·   %s %03d"%[wait/60,wait%60,vehicle,v.blocked]
+		if peer:text+=" on line %03d\n%s"%[peer.line,peer.status]
+		if peer.get("alight",false):text+="\nDismount to clear the platform."
+		elif wait>30:text+="\nCheck power at both ends of the blocking service. Older requests take priority."
+	elif v.get("alight",false):text+="\n\nThe train waits here. Dismount or ride back."
+	elif not d._traction_live(line,v):text+="\n\nUse Schedule to lower traction demand. Recall can return on a single powered feed."
+	elif line.item=="":text+="\n\nBoard at either end. Call an empty train from the destination if needed."
+	text+="\n\nGrid energy   %.3f kWh    ·    Recovered   %.3f kWh"%[v.get("grid_kj",0.)/3600.,v.get("recovered_kj",0.)/3600.]
+	text+="\nDrive   %+.1f kW    ·    Buffer   %.0f%%"%[v.get("wheel_kw",0.) if v.mode in ["out","return"] else 0.,v.get("cap_kj",0.)*100./d.motor.CAP_KJ]
+	return text
+
+
 func _stop(panel,s:Dictionary)->void:
 	var power:bool=s.kind=="signal" or d.w.works.power(s.id)
 	var label:String=d.label(s.id)
@@ -21,7 +68,7 @@ func _stop(panel,s:Dictionary)->void:
 		var reserved:int=d.signal_owner(s.id)
 		power=reserved==0
 		note=("Path" if s.path else "Block")+(" · Clear" if power else " · Train %d"%reserved)
-		description="The horizontal bar means reserved. The chevron means clear. "+description
+		description=_signal(s.id)
 	panel.row("stop/%d"%s.id,label,note,description,"Inspect","Pin","%.0f E   %.0f S"%[s.pos.x,s.pos.z],LIVE if power else INFO)
 
 
@@ -29,9 +76,13 @@ func _line(panel,line:Dictionary)->void:
 	var count:=0
 	var moving:=0
 	var waiting:=""
+	var holds:=0
 	for v in d.vehicles(line.id):
 		count+=1
-		if v.mode in ["out","return"]:moving+=1
+		if line.kind=="station" and v.blocked:
+			holds+=1
+			waiting=v.status
+		elif v.mode in ["out","return"]:moving+=1
 		elif waiting=="":waiting=v.status
 	var cargo:String=d.w.item(line.item) if line.item!="" else "Passenger service"
 	var report:="%s to %s   ·   %.0f m\n%d of %d en route   ·   %d %s"%[
@@ -46,8 +97,19 @@ func _line(panel,line:Dictionary)->void:
 	if line.kind=="terminal":
 		var cost:Dictionary=d.running_cost(line,line.item)
 		report+="\n\n%.1f units/min per Tern at full load with a dedicated charger."%cost.rate
+	var tally:="%d units total"%line.delivered
+	if line.kind=="station":
+		var quote:Dictionary=d.rail_cost(line,line.item)
+		if line.item=="":
+			tally="%d rides"%line.get("passengers",0)
+			report="%s to %s   ·   %.0f m\n%d trains   ·   ~%d s one way"%[d.label(line.a),d.label(line.b),line.length,count,ceili(quote.out)]
+		else:report+="\nUp to %.1f/min per full train on a clear line"%quote.rate
+		report+="\n\n%d blocks   ·   %d junctions   ·   %d held"%[line.blocks.size()-1,d.rail.zones[line.id].size(),holds]
+		if holds:
+			note=waiting
+			report+="\n"+waiting
 	panel.row("line/%d"%line.id,"Line %d   %s"%[line.id,cargo],note,
-			report,"Control","Recall","%d units total"%line.delivered,LIVE if moving else DULL)
+			report,"Control","Recall",tally,INFO if holds else LIVE if moving else DULL)
 
 
 func _supplies(a:int,cost:Dictionary)->String:
@@ -72,7 +134,7 @@ func _builder(panel,c:Dictionary)->void:
 	if c.stage=="goods":
 		panel.heading("Manifest","FROM  "+d.label(a).to_upper(),["At stop","All solids","Fluids"])
 		if origin.kind=="station" and panel.tab==0:
-			panel.row("goods/","Passenger service","Seat only","Depart when boarded, even without a manifest.","Select")
+			panel.row("goods/","Passenger service","Seat only","Board from either end. The train waits for you to dismount. Call an empty train from the other platform.","Select")
 		var count:=0
 		for key:String in d.w.net.items:
 			var cap:int=d.capacity(origin.kind,key)
@@ -100,9 +162,10 @@ func _builder(panel,c:Dictionary)->void:
 			for pt:Dictionary in d.stops.values():
 				if pt.id==a or pt.kind!=origin.kind:continue
 				var free:int=d.room(pt.id,c.item)
+				var desc:="%d free cargo spaces at destination."%free if c.item!="" else "Seat only. No cargo store required."
 				panel.row("target/%d"%pt.id,d.label(pt.id),"%.0f m"%origin.pos.distance_to(pt.pos),
-					"%d free cargo spaces at destination. %d signal waypoints. Check materials and alignment on the next page."%[free,via.size()],"Review","Pin")
-			if panel.rows.is_empty():panel.row("back","No matching stop","Build a second stop","Both stops require grid power and storage within 22 m.","Back")
+					desc+" %d signal waypoints. Check materials and alignment on the next page."%via.size(),"Review","Pin")
+			if panel.rows.is_empty():panel.row("back","No matching stop","Build a second stop","Power both stations. No cargo storage required." if c.item=="" else "Both stops require grid power and storage within 22 m.","Back")
 		return
 	panel.heading("Commission","FREIGHT CONTROL",["Review"],false)
 	var proposal:Dictionary=c.proposal
@@ -110,12 +173,18 @@ func _builder(panel,c:Dictionary)->void:
 		panel.row("back","Cannot dispatch","","%s"%proposal.error,"Back")
 		return
 	var fuel:="\n\nUses %d units each of liquid oxygen and hydrogen per round trip."%d.propellant(proposal) if origin.kind=="hopper" else ""
+	var seconds:float=proposal.duration
 	if origin.kind=="terminal":
 		var cost:Dictionary=d.running_cost(proposal,c.item)
 		fuel="\n\nFull load   %.3f kWh per round trip · ~%.1f/min\nCharger at origin   +%.1f kW. Allow extra charge on first departure for a loaded return."%[
 			cost.energy/3600.,cost.rate,d.charger_kw(a)]
+	elif origin.kind=="station":
+		var quote:Dictionary=d.rail_cost(proposal,c.item)
+		seconds=quote.out
+		fuel="\n\n%d blocks   ·   ~%.3f kWh round trip\nPeak station loads   %.1f / %.1f kW"%[proposal.blocks.size()-1,quote.energy,d.cards.station.kw+d.motor.rating(origin),d.cards.station.kw+d.motor.rating(d.stops[c.b])]
+		fuel+="\nClear route estimate with dedicated feeds. Change traction limits in Schedule."
 	var msg:=_supplies(a,proposal.cost)+fuel
-	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(proposal.duration)],msg,"Commission","Pin origin","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
+	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(seconds)],msg,"Commission","Pin origin","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
 	panel.row("back","Change destination","%d signals"%via.size(),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
 
 
@@ -123,17 +192,28 @@ func _control(panel,line:Dictionary)->void:
 	var id:int=line.id
 	panel.heading("Line %d"%id,"%s  /  %s"%[d.label(line.a).to_upper(),d.label(line.b).to_upper()],["Fleet","Schedule","Service"],false)
 	if panel.tab==0:
+		var local:=0
+		if line.kind=="station" and line.item=="":
+			for sid:int in [line.a,line.b]:
+				if d.stops[sid].pos.distance_to(d.w.actor.position)<18.:local=sid
 		for v in d.vehicles(id):
-			var boarding:bool=line.kind=="station" and v.mode in ["home","away"] and d.platform(v.id).distance_to(d.w.actor.position)<16.
+			var boarding:bool=line.kind=="station" and not d.w.freight.train and v.mode in ["home","away"] and d.platform(v.id).distance_to(d.w.actor.position)<16.
+			if boarding:local=0
+			var again:bool=d.w.freight.train==v.id and v.get("alight",false)
 			var note:String=v.status
+			if line.kind=="station" and v.mode in ["home","away"]:
+				var occupant:int=d.rail.boarding_hold(v)
+				if occupant:note=("Dismount to admit train %d" if again else "In siding · wait for train %d")%occupant
 			var info:="%d aboard · %.0f of %.0f m · %s"%[v.load,v.s,line.length,d.w.item(line.item) if line.item!="" else "Seats"]
 			if line.kind=="terminal":
 				info+="\n\nBattery   %.0f Wh    ·    Used   %.0f Wh"%[v.get("battery_kj",0.)/3.6,v.get("used_kj",0.)/3.6]
 				if v.mode=="home" and v.load:
 					var rate:float=v.get("plug_kw",0.) if d.w.works.power(line.a) else 0.
 					info+="\nCharger   %.1f kW at %s. Reserve covers a loaded return."%[rate,d.label(line.a)]
+			if line.kind=="station":info=_train(v,line)
 			panel.row("car/%d"%v.id,"%s %d"%[d.CLASS[line.kind],v.id],note,info,
-				"Board" if boarding else "Pin", "Pin" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
+				"Ride back" if again else "Board" if boarding else "Pin", "Pin" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
+		if local:panel.row("call/%d"%local,"Call train",d.label(local),"Bring an empty train to this platform. Follow its approach in Fleet or on the map.","Call train")
 		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),_supplies(line.a,d.VEHICLE[line.kind]),"Build","Pin origin")
 	elif panel.tab==1:
 		panel.row("enabled","Scheduled departures","Running" if line.enabled else "Paused","Pause after current deliveries. Recall turns cargo around at the next stop.","Pause" if line.enabled else "Resume","Recall")
@@ -144,6 +224,10 @@ func _control(panel,line:Dictionary)->void:
 			var msg:="Shared by all lines from %s. Allow %.1f kW including the exchange. Reduce the rate if other equipment loses power."%[d.label(line.a),rate+d.cards.terminal.kw]
 			msg+="\n\nAt full load   %.3f kWh per trip · ~%.1f/min with one Tern charging."%[cost.energy/3600.,cost.rate]
 			panel.row("charger","Shared charger","%.1f kW"%rate,msg,"Raise","Lower")
+		if line.kind=="station":
+			_feed(panel,line.a)
+			_feed(panel,line.b)
+			panel.row("grid","Power forecast","Check both station feeds","Use the grid chart to inspect stored energy and priority shedding.","Inspect")
 		if line.item!="":
 			panel.row("minimum","Minimum consignment","%d%%"%line.minimum if line.minimum else "Any load",
 					"%d units at origin. %d free at destination. Full-load policy waits for enough storage on both ends."%[d.stock(line.a,line.item),d.room(line.b,line.item)],"Raise","Lower")
@@ -172,7 +256,7 @@ func populate(panel)->void:
 			if stop.kind=="signal":
 				var owner:int=d.signal_owner(id)
 				panel.row("mode","Path interlock" if stop.path else "Block signal","Reserved %d"%owner if owner else "Clear",
-						"The bar means reserved and the chevron means clear. A path interlock protects onward blocks through the next block signal.","Toggle")
+						_signal(id),"Toggle")
 			else:
 				panel.row("new","New service","Origin %d"%id,d.cards[stop.kind].description,"Set cargo")
 				if stop.kind=="terminal":
@@ -181,6 +265,7 @@ func populate(panel)->void:
 					panel.row("kit","Tern drive kit",note,"Assemble the kit in a Precision cell before leaving. Keep it with the cargo at this origin, or bring it back in Kestrel. You can record in either direction.","Plan drive kit")
 			for line:Dictionary in d.lines.values():
 				if id in [line.a,line.b] or id in line.via:_line(panel,line)
+			if stop.kind=="station":_feed(panel,id)
 	else:
 		panel.heading("Freight","%d %s    %.2f t"%[d.trips,"RUN" if d.trips==1 else "RUNS",d.tonnes],["Network","Services","Signals"])
 		if panel.tab==1:
@@ -219,9 +304,7 @@ func invoke(panel,id:String,aux:bool)->void:
 			elif action=="target":
 				_open(panel,{"id":c.id,"item":c.item,"b":uid,"via":c.via.duplicate(),"stage":"review","proposal":d.proposal(c.id,uid,c.via)})
 			else:_open(panel,{"id":uid})
-		"mode":
-			if d.signal_owner(c.id):message="Wait for this signal to clear"
-			else:d.stops[c.id].path=not d.stops[c.id].path
+		"mode":message=d.toggle_signal(c.id)
 		"line":
 			if aux:d.recall(uid)
 			else:_open(panel,{"line":uid})
@@ -234,10 +317,24 @@ func invoke(panel,id:String,aux:bool)->void:
 			if message=="":panel.open("dispatch",{"line":d.lines.keys().back()})
 		"car":
 			if uid not in d.fleet:return
-			if not aux and line.kind=="station" and d.platform(uid).distance_to(d.w.actor.position)<16.:
+			if not aux and d.w.freight.train==uid and d.fleet[uid].get("alight",false):
+				if d.rail.boarding_hold(d.fleet[uid]):
+					message="Dismount to let the incoming train clear, then board again"
+				elif not line.enabled and not (d.fleet[uid].recall and d.fleet[uid].mode=="away"):
+					message="Resume scheduled departures first"
+				else:
+					d.fleet[uid].alight=false
+					panel.close()
+			elif not aux and not d.w.freight.train and line.kind=="station" and d.platform(uid).distance_to(d.w.actor.position)<16.:
 				panel.close()
 				d.w.freight.board(uid)
 			else:_pin(panel,d.pose(uid).origin,"Vehicle %d"%uid)
+		"call":panel.tip(d.call_train(line.id,uid))
+		"feed":
+			var levels:Array=d.motor.RATES
+			var current:=levels.find(d.motor.rating(d.stops[uid]))
+			d.stops[uid].rail_kw=levels[clampi(current+(-1 if aux else 1),0,levels.size()-1)]
+		"grid":panel.child("grid")
 		"enabled":
 			if aux:d.recall(line.id)
 			else:line.enabled=not line.enabled

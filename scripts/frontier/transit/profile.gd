@@ -8,7 +8,7 @@ const SPEED={"terminal":13.5,"station":35.}
 const MIN_DISTANCE:=48.
 
 
-static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array)->Dictionary:
+static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Dictionary={})->Dictionary:
 	var p:Vector3=a.pos
 	var q:Vector3=b.pos
 	if p.distance_to(q)<MIN_DISTANCE:return {"error":"Keep stops at least 48 m apart"}
@@ -33,7 +33,25 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array)->Dictionary
 				route.append(m.pos)
 				signals.append(uid)
 			route.append(q)
+			# A later service at an existing station must use the track
+			# through its gantry. Ease out to a switch beyond the platform.
+			var skip_origin:=false
+			var first:Vector3=route[1]
+			var last:Vector3=route[-2]
+			for start in [true,false]:
+				var id:int=a.id if start else b.id
+				if not platforms.has(id):continue
+				var station:=p if start else q
+				var reach:=((first if start else last)-station).slide(Vector3.UP)
+				var axis:Vector3=platforms[id]
+				if axis.dot(reach)<0.:axis=-axis
+				if axis.dot(reach.normalized())>.99995:continue
+				if reach.length()<31.:return {"error":"Keep signals at least 31 m from station %d to fit the turnout"%id}
+				var turnout:=station+axis*clampf(reach.length()*.33,14.,24.)
+				route.insert(1 if start else route.size()-1,turnout)
+				if start:skip_origin=true
 			profile=_rail(w,route)
+			if not profile.has("error") and skip_origin:profile.markers.pop_front()
 		"hopper":
 			profile=_flight(w,p,q)
 		_:return {"error":"Choose an origin terminal"}

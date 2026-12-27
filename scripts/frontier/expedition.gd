@@ -496,7 +496,11 @@ func _survey()->void:
 	prompt=""
 	detail=""
 	if freight.riding:
-		if freight.driving and freight.energy<.15:
+		if freight.train:
+			var rail:=freight.instruments()
+			prompt=rail.prompt
+			detail=rail.detail
+		elif freight.driving and freight.energy<.15:
 			prompt="Traction pack empty" if freight.energy<=0. else "Low traction charge"
 			detail="Park near a reserve bank or fit a cell at the parked vehicle"
 		elif freight.driving and freight.rover.high_centered:
@@ -951,4 +955,5 @@ func _physics_process(dt:float)->void:
 	lower.sample(dt,show and show_hands,actor.comfortable)
 	channel.tick(dt,not book.visible and not map.visible)
 	var speed:=freight.rover.speed_mps if freight.driving else 0.
+	if freight.train:speed=freight.instruments().speed
 	audio.surroundings(dt,actor.comfortable,not actor.comfortable and not freight.riding,freight.riding,speed,actor.velocity.length()/5.,.36 if works.nearest("press",actor.position,16.) else 0.,channel.current!="")

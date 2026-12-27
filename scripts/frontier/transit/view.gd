@@ -4,6 +4,7 @@ extends Node3D
 const Hauler=preload("res://scripts/vehicles/hauler_art.gd")
 const Nadir=preload("res://assets/nadir/nadir.glb")
 const Profile=preload("res://scripts/frontier/transit/profile.gd")
+const Vestibule=preload("res://scripts/frontier/transit/vestibule.gd")
 const Solid=preload("res://scripts/structures/solid.gd")
 const Infrastructure=preload("res://assets/frontier_transit/infrastructure.glb")
 const FONT=preload("res://assets/identity/transit.ttf")
@@ -13,6 +14,7 @@ var _cranes:={}
 var _stops:={}
 var _signals:={}
 var _vehicles:={}
+var _cab:Vestibule
 var _tracks:={}
 var _models:={}
 var _paint:={}
@@ -281,12 +283,22 @@ func _vehicle(line:Dictionary)->Node3D:
 
 func refresh(eye:Vector3)->void:
 	if _revision!=d.revision:_sync()
+	var rider:int=d.w.freight.train
+	if rider and rider in d.fleet and d.seat_id==rider:
+		if not _cab:
+			_cab=Vestibule.new()
+			add_child(_cab)
+		_cab.show()
+		_cab.refresh(d,d.fleet[rider])
+	elif _cab:_cab.hide()
 	for id in _signals:
-		var ok:bool=d.signal_owner(id)==0 if d.stops[id].kind=="signal" else d.w.works.power(id)
+		var owner_id:int=d.signal_owner(id) if d.stops[id].kind=="signal" else 0
+		if rider and d.stops[id].kind=="signal":owner_id=d.rail.ahead(id,d.fleet[rider])
+		var ok:bool=owner_id==0 if d.stops[id].kind=="signal" else d.w.works.power(id)
 		if d.stops[id].kind=="signal":
 			var mode:="PATH" if d.stops[id].path else "BLOCK"
 			for glyph:Label3D in _signals[id].labels:
-				var text:="%s   %02d   /   %s"%[mode,id,"CLEAR" if ok else "HOLD"]
+				var text:="%s   %02d   /   %s"%[mode,id,"CLEAR" if ok else "HOLD  %03d"%owner_id]
 				if glyph.text!=text:
 					glyph.text=text
 					glyph.modulate=Color("89e6dc" if ok else "ff8c5a")
@@ -294,10 +306,20 @@ func refresh(eye:Vector3)->void:
 		_signals[id].stop.visible=not ok
 		if _cranes.has(id):_cranes[id].position.z=-1.87
 	var berths:={}
+	# Parked stock is held in sidings. Keep the arrival/departure lane
+	# clear of the next vehicle while a train is still crossing the apron.
+	for v:Dictionary in d.fleet.values():
+		if d.lines[v.line].kind!="station":continue
+		var line:Dictionary=d.lines[v.line]
+		if v.mode in ["home","away"]:
+			if v.id==rider:berths[line.a if v.mode=="home" else line.b]=true
+			continue
+		if v.s<9.:berths[line.a]=true
+		if line.length-v.s<9.:berths[line.b]=true
 	for v:Dictionary in d.fleet.values():
 		var line:Dictionary=d.lines[v.line]
 		var pos:Transform3D=d.pose(v.id)
-		var hidden:=pos.origin.distance_squared_to(eye)>1400.*1400.
+		var hidden:bool=pos.origin.distance_squared_to(eye)>1400.*1400. or rider==v.id
 		var berth_id:=0
 		if v.mode in ["home","away"]:
 			var berth:int=line.a if v.mode=="home" else line.b

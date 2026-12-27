@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+The Switchback group passed 124 checks for crossings, block and path signals, tail clearance, direction changes, passenger protection, supply losses and save restoration. The general freight and Tern energy groups passed 61 and 27 checks. The staging smoke test also passed. `tests/frontier/rail_ride.gd` uses sandbox placement for a 1,409 m test alignment, then ordinary controls to commission and board. Low passed 38 checks before saving 646 m into the journey and 16 more with `--resume` in a second process. Occupied trains wait for dismount. Parked trains use virtual sidings and a traction outage still applies an immediate stop. This fixture does not validate the cost of building rail in a campaign.
+
 An isolated copy of the independent pilot’s fifth manual save in Northglass passed 15 headless and 19 Low checks in `tests/frontier/northglass.gd`. Two 6 kW banks carried 1.88 kWh. The two links left 14.992 W undelivered in the failed start. After adjusting the drive on the controller, the borer ran at 90% with 10.92 kW of load. Reloading preserved the partly completed batch. One nickel arrived with another 13.41 W being dissipated in the wires under load. The reserve group passed 45 checks including all five speed settings and old and invalid save fields.
 
 The optional Geology route (`optics`) passed 51 checks on Low starting from the staffed research wing. The engineer priced an upgrade with the portable recipe preference, mined iron and silica, made the components, returned to the original workbench and installed the optics. Exactly three glass and two wire left the pack. Trying again cost nothing. The upgrade and cleared parts list survived reload. The industry and crew groups passed 175 and 36 checks.

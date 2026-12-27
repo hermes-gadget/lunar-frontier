@@ -250,7 +250,7 @@ func trail_reading()->Dictionary:
 	return trace.read(rover.global_position,w.pilot.pin.trace<0,rover.forward_mps)
 
 func instruments()->Dictionary:
-	if train:return {"name":"RAIL","speed":0.,"charge":1.}
+	if train:return transit.instruments(train)
 	var mode:="REC  "+trace.measure() if recording else "KESTREL"
 	if rover.low_range:mode+="  ·  L"
 	if rover.jacked:mode="JACKS  %d m"%ceili(rover.jack_remaining) if rover.jack_remaining>0. else "LOWERING"

@@ -390,7 +390,7 @@ func _draw()->void:
 	p=Vector2(51,span.y-151)
 	if w.freight.riding:
 		var info:Dictionary=w.freight.instruments()
-		_meter(p,info.name,"%d km/h"%roundi(info.speed*3.6),absf(info.speed)/16.,PAPER)
+		_meter(p,info.name,"%d km/h"%roundi(info.speed*3.6),absf(info.speed)/info.get("limit",16.),PAPER)
 		if w.freight.driving:
 			_inclinometer(p+Vector2(-10,-146))
 			var kw:float=w.freight.indicated_kw

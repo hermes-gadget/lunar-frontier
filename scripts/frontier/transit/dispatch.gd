@@ -3,6 +3,8 @@ extends Node3D
 ## run on a fixed clock independently of the camera and driver.
 const Profile=preload("res://scripts/frontier/transit/profile.gd")
 const Traction=preload("res://scripts/frontier/transit/traction.gd")
+const Interlock=preload("res://scripts/frontier/transit/interlock.gd")
+const Electric=preload("res://scripts/frontier/transit/electric.gd")
 const Menu=preload("res://scripts/frontier/transit/menu.gd")
 const View=preload("res://scripts/frontier/transit/view.gd")
 const Supply=preload("res://scripts/frontier/sim/supply.gd")
@@ -33,13 +35,18 @@ var time:=0.
 var _fraction:=0.
 var _spatial:={}
 var _conflicts:={}
+var rail:=Interlock.new()
+var motor:=Electric.new()
 var _menu:=Menu.new()
 var _view:View
+var seat_eye:=Transform3D.IDENTITY
+var seat_id:=0
 var revision:=0
 
 func setup(owner:Node)->void:
 	w=owner
 	_menu.d=self
+	rail.build(self)
 
 
 func snapshot()->Dictionary:
@@ -48,6 +55,7 @@ func snapshot()->Dictionary:
 
 
 func restore(data:Dictionary)->void:
+	seat_id=0
 	stops=data.get("stops",{}).duplicate(true)
 	lines=data.get("lines",{}).duplicate(true)
 	fleet=data.get("fleet",{}).duplicate(true)
@@ -100,7 +108,16 @@ func bill(kind:String,length:float)->Dictionary:
 
 func proposal(a:int,b:int,via:Array=[])->Dictionary:
 	if a not in stops or b not in stops or a==b or stops[a].kind!=stops[b].kind:return {"error":"Choose two stops of the same type"}
-	var result:=Profile.build(w,stops[a],stops[b],via,w.freight.trail)
+	var platforms:={}
+	if stops[a].kind=="station":
+		for line:Dictionary in lines.values():
+			if line.kind!="station":continue
+			for id:int in [a,b]:
+				if id in platforms or id not in [line.a,line.b]:continue
+				var s:float=0. if id==line.a else line.length
+				var axis:=Profile.sample(line,s+3.5)-Profile.sample(line,s-3.5)
+				platforms[id]=axis.slide(Vector3.UP).normalized()
+	var result:=Profile.build(w,stops[a],stops[b],via,w.freight.trail,platforms)
 	if result.get("error","")=="":result.cost=bill(result.kind,result.length)
 	return result
 
@@ -172,6 +189,14 @@ func add_vehicle(id:int)->String:
 	return ""
 
 
+func _traction_live(line:Dictionary,v:Dictionary)->bool:
+	var a:bool=w.works.power(line.a)
+	var b:bool=w.works.power(line.b)
+	# A recalled service can limp home on a single live feed. It still
+	# pays for every acceleration and follows the normal interlock.
+	return (a and b) or (v.recall and (a or b))
+
+
 func vehicles(line_id:int)->Array:
 	var result:=[]
 	for v:Dictionary in fleet.values():
@@ -202,6 +227,7 @@ func recall(id:int)->void:
 	line.enabled=false
 	for v:Dictionary in vehicles(id):
 		v.recall=true
+		v.erase("call")
 		if v.mode=="away":v.timer=0.
 
 
@@ -225,11 +251,14 @@ func _reindex()->void:
 	_conflicts.clear()
 	for line:Dictionary in lines.values():
 		_conflicts[line.id]={}
+		if line.kind!="terminal":continue
 		for key:Vector3i in Profile.occupied(line):
 			for other:int in _spatial.get(key,[]):
 				_conflicts[line.id][other]=true
 				_conflicts[other][line.id]=true
 			_spatial.get_or_add(key,[]).append(line.id)
+	rail.build(self)
+	motor.rebuild(lines)
 
 
 func stores(id:int,key:String)->Array:
@@ -347,25 +376,52 @@ func path_end(line:Dictionary,index:int,reverse:bool)->int:
 
 
 func signal_owner(id:int)->int:
-	for v:Dictionary in fleet.values():
-		if v.mode not in ["out","return"]:continue
-		var line:Dictionary=lines[v.line]
-		if id not in line.signals:continue
-		var edge:int=line.via.find(id)
-		var block:=_block(line,v.s)
-		var limit:=path_end(line,block,v.mode=="return")
-		if edge>=mini(block,limit)-1 and edge<=maxi(block,limit):return v.id
-	return 0
+	return rail.owner(id)
 
 
-# Opposite trains and intersecting services cannot enter each other's
-# corridors. Same-direction followers can depart as soon as the protected
-# block and path beyond the departure signal have been cleared.
+func toggle_signal(id:int)->String:
+	if signal_owner(id):return "Wait for this signal to clear"
+	stops[id].path=not stops[id].path
+	rail.compile_routes()
+	return ""
+
+
+func rail_cost(line:Dictionary,item:String)->Dictionary:
+	var units:=capacity("station",item)
+	var kg:float=units*w.net.items[item].kg if item!="" else 90.
+	var supply:=motor.rating(stops[line.a])+motor.rating(stops[line.b])
+	var quote:=motor.price(line,kg,supply).duplicate()
+	quote.cycle=maxf(quote.cycle+11.+units*.05,line.get("interval",0.))
+	quote.rate=60.*units/quote.cycle
+	return quote
+
+
+func call_train(line_id:int,stop:int)->String:
+	var line:Dictionary=lines[line_id]
+	if line.kind!="station" or line.item!="" or stop not in [line.a,line.b]:return "Select a passenger service"
+	if not line.enabled:return "Resume scheduled departures first"
+	var available:=0
+	for v in vehicles(line_id):
+		var home:bool=stop==line.a
+		if v.mode==("home" if home else "away"):
+			var holder:=rail.boarding_hold(v)
+			if holder:return "Platform clearing · train %d"%holder
+			return "Train %d at the platform"%v.id
+		if v.mode==("return" if home else "out") or v.get("call")==stop:return "Train %d inbound"%v.id
+		if not available and not v.recall and v.mode in ["home","away"] and w.freight.train!=v.id:available=v.id
+	if not available:return "No empty train available"
+	fleet[available].call=stop
+	return "Train %d called to %s"%[available,label(stop)]
+
+
+# Recorded road routes use convoy spacing. The rail interlock separately
+# protects crossings between a recorded road and a railway.
 func _blocker(line:Dictionary,car:Dictionary,back:bool)->int:
 	var first:int=line.blocks.size()-2 if back else 0
 	var limit:=path_end(line,first,back)
 	for v:Dictionary in fleet.values():
 		if v.id==car.id or v.mode not in ["out","return"]:continue
+		if lines[v.line].kind=="station":continue
 		if v.line!=line.id:
 			if _conflicts[line.id].has(v.line):return v.id
 			var other:Dictionary=lines[v.line]
@@ -379,6 +435,11 @@ func _blocker(line:Dictionary,car:Dictionary,back:bool)->int:
 
 
 func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
+	if line.kind=="station":
+		v.draw=true
+		if v.cap_kj<1.:
+			v.status="Charging traction buffer"
+			return
 	if line.kind=="terminal" and not back:
 		var need:=Traction.need(line,v,w.net.items[line.item].kg)
 		if need>.002:
@@ -393,9 +454,12 @@ func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
 		if not back and peer.mode=="out" and time-peer.departed<8.:
 			v.status="Clearing platform"
 			return
-	v.blocked=_blocker(line,v,back)
+	v.blocked=0 if line.kind=="station" else _blocker(line,v,back)
 	if v.blocked!=0:
 		v.status="Signal hold · vehicle %d"%v.blocked
+		return
+	if rail.protects(line.id) and not rail.admit(line,v,back):
+		v.draw=false
 		return
 	if not back and line.kind=="hopper":
 		var n:=propellant(line)
@@ -418,12 +482,32 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 	var station:int=line.a if home else line.b
 	var rider:bool=w.freight.train==v.id
 	var live:bool=w.works.power(station)
-	if not live or (line.kind=="station" and not (w.works.power(line.a) and w.works.power(line.b))):
+	if line.kind=="station":
+		if rider and v.get("alight",false):
+			v.status="At platform · dismount"
+			return
+		v.alight=false
+	if (line.kind!="station" and not live) or (line.kind=="station" and not _traction_live(line,v)):
 		v.status="Restore station power"
+		if line.kind=="station":
+			var dark:int=line.b if w.works.power(line.a) else line.a
+			v.status="Power at %03d · check traction feed"%dark
+			v.draw=v.get("charging",false)
 		return
 	if v.timer>0.:
 		v.timer=maxf(0.,v.timer-TICK)
 		v.status="Dock cycle · %ds"%ceili(v.timer)
+		return
+	if line.kind=="station" and line.item=="":
+		if v.recall and home:v.recall=false
+		if not v.recall:
+			if not line.enabled:
+				v.status="Paused"
+				return
+			if not rider and v.get("call",station)==station:
+				v.status="Awaiting passenger"
+				return
+		_departure(line,v,not home)
 		return
 	if not home:
 		if v.load>0 and not v.recall:
@@ -477,13 +561,29 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 
 func _travel(line:Dictionary,v:Dictionary)->void:
 	var back:bool=v.mode=="return"
-	if line.kind=="station" and (not w.works.power(line.a) or not w.works.power(line.b)):
-		v.status="Traction power lost"
-		v.speed=0.
-		return
 	v.status="Returning" if back else "En route"
 	var remaining:float=v.s if back else line.length-v.s
-	if line.kind=="hopper":
+	if line.kind=="station":
+		v.draw=true
+		if not _traction_live(line,v):
+			var dark:int=line.b if w.works.power(line.a) else line.a
+			v.status="Traction offline · check station %03d"%dark
+			v.speed=0.
+			v.wheel_kw=0.
+			return
+		var clear:=rail.authority(line,v,back)
+		if clear<.001 and v.blocked:v.draw=false
+		var mass:float=v.load*w.net.items[line.item].kg if line.item!="" else 0.
+		if w.freight.train==v.id:mass+=90.
+		motor.drive(line,v,mass,clear,TICK)
+		if (v.s if back else line.length-v.s)>.001:return
+		v.alight=w.freight.train==v.id
+		if v.alight:line.passengers=int(line.get("passengers",0))+1
+		v.erase("call")
+		v.erase("permit")
+		v.draw=false
+		rail.reset(v)
+	elif line.kind=="hopper":
 		v.phase=minf(1.,v.phase+TICK/line.duration)
 		var t:float=1.-v.phase if back else v.phase
 		var f:float=t*(line.path.size()-1)
@@ -491,13 +591,15 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 		v.s=lerpf(line.offsets[i],line.offsets[i+1],f-i)
 		if v.phase<1.:return
 	else:
-		var acceleration:=1.8 if line.kind=="station" else 1.1
+		var acceleration:=1.1
+		if rail.protects(line.id):remaining=rail.authority(line,v,back)
 		var speed:float=Profile.SPEED[line.kind]
 		speed=minf(speed,sqrt(remaining*2.*acceleration))
 		v.speed=move_toward(v.speed,speed,acceleration*TICK)
 		var movement:=minf(remaining,v.speed*TICK)
 		v.s+=movement*(-1. if back else 1.)
-		if remaining-movement>.01:return
+		if remaining-movement>.01 or v.blocked:return
+		v.erase("permit")
 	v.s=0. if back else line.length
 	v.timer=5. if not back else 4.
 	v.mode="home" if back else "away"
@@ -512,32 +614,65 @@ func step(dt:float)->void:
 		time+=TICK
 		for line:Dictionary in lines.values():
 			while not line.recent.is_empty() and line.recent[0][0]<time-60.:line.recent.pop_front()
+		motor.distribute(self)
+		var priority:=rail.order()
 		for v:Dictionary in fleet.values():
+			if not rail.protects(v.line):priority.append(v)
+		for v:Dictionary in priority:
 			var line:Dictionary=lines[v.line]
 			v.previous=v.s
+			if rail.protects(v.line):v.blocked=0
 			if v.mode in ["home","away"]:_dock(line,v)
 			else:_travel(line,v)
+			if not v.blocked and v.has("waiting"):rail.reset(v)
+		rail.sync()
 		for stop:Dictionary in stops.values():
 			if stop.kind=="signal":continue
 			var demand:float=cards[stop.kind].kw
 			if stop.kind=="terminal":demand+=_plug(stop)
-			for car:Dictionary in fleet.values():
-				var r:Dictionary=lines[car.line]
-				if stop.id not in [r.a,r.b]:continue
-				if r.kind=="station" and car.mode in ["out","return"]:demand+=5.
-			w.net.consumer(stop.id,stop.pos,demand,1,cards[stop.kind].size)
+			if stop.kind=="station":demand+=motor.request(self,stop)
+			w.net.consumer(stop.id,stop.pos,demand,w.net.machines[stop.id].priority,cards[stop.kind].size)
 
 
 func pose(id:int)->Transform3D:
 	var v:Dictionary=fleet[id]
-	return Profile.pose(lines[v.line],{"s":lerpf(v.previous,v.s,clampf(_fraction/TICK,0.,1.))})
+	var line:Dictionary=lines[v.line]
+	var elapsed:=_fraction
+	if line.kind=="station":
+		# The expedition accumulates tenths of a second before dispatch.
+		# Include that fraction so the passenger moves every physics frame.
+		var pending:Variant=w.get("_sim_dt")
+		if pending is float:elapsed+=pending
+	return Profile.pose(line,{"s":lerpf(v.previous,v.s,clampf(elapsed/TICK,0.,1.))})
+
+
+func instruments(id:int)->Dictionary:
+	var panel:={"name":"RAIL","speed":0.,"charge":1.,"limit":Profile.SPEED.station,"prompt":"","detail":""}
+	if id not in fleet:return panel
+	var v:Dictionary=fleet[id]
+	var line:Dictionary=lines[v.line]
+	panel.name="RAIL   %03d"%id
+	panel.speed=v.speed
+	var back:bool=v.mode in ["return","away"]
+	var target:int=line.a if back else line.b
+	if v.mode in ["home","away"]:
+		panel.prompt=label(line.b if back else line.a)+"    /    Platform"
+		panel.detail="Dismount here · train waiting" if v.get("alight",false) else v.status
+	else:
+		panel.prompt="%s    ·    %.0f m"%[label(target),v.s if back else line.length-v.s]
+		panel.detail=v.status if v.blocked or v.speed<.1 else "%s   ·   Block %02d / %02d"%[v.status,_block(line,v.s)+1,line.blocks.size()-1]
+	return panel
 
 
 func passenger(id:int)->Transform3D:
 	if not fleet.has(id):return Transform3D.IDENTITY
 	var p:=pose(id)
-	if fleet[id].mode in ["return","away"]:p.basis=p.basis.rotated(Vector3.UP,PI)
-	p.origin+=p.basis*Vector3(0,2.07,-4.25)
+	var back:bool=fleet[id].mode in ["return","away"]
+	if fleet[id].get("alight",false):back=not back
+	if back:p.basis=p.basis.rotated(Vector3.UP,PI)
+	p.origin+=p.basis*Vector3(0,2.07,-3.21)
+	seat_eye=p
+	seat_id=id
 	return p
 
 
@@ -545,9 +680,15 @@ func platform(id:int)->Vector3:
 	if not fleet.has(id):return Vector3.INF
 	var v:Dictionary=fleet[id]
 	if v.mode not in ["home","away"]:return Vector3.INF
+	var line:Dictionary=lines[v.line]
+	var stop:Dictionary=stops[line.a if v.mode=="home" else line.b]
+	if line.kind=="station" and w.freight.train!=id and rail.boarding_hold(v):
+		return Vector3.INF
 	var tr:=pose(id)
-	var p:=tr.origin+tr.basis.x*4.65
-	p.y=w.geo.floor_at(p+Vector3.UP*.8)
+	var side:=tr.basis.x.slide(Vector3.UP).normalized()
+	# Dismount onto the platform, clear of the train, gantry and semaphore.
+	var p:Vector3=stop.pos+side*2.12+side.cross(Vector3.UP)*4.4
+	p.y=maxf(stop.pos.y+.17,w.geo.floor_at(p+Vector3.UP*.8))
 	return p
 
 
@@ -564,11 +705,15 @@ func invoke(panel,id:String,aux:bool)->void:_menu.invoke(panel,id,aux)
 
 
 func draw_map(chart)->void:
+	var caution:=Color("ff9667")
 	for line:Dictionary in lines.values():
 		var interval:=maxi(1,ceili(line.path.size()/160.))
 		for i in range(0,line.path.size()-1,interval):
 			chart._line(line.path[i],line.path[mini(line.path.size()-1,i+interval)],INK[line.kind])
 	for stop:Dictionary in stops.values():
-		chart._spot(stop.pos,label(stop.id),INK[stop.kind])
+		var owner:=signal_owner(stop.id) if stop.kind=="signal" else 0
+		var title:=label(stop.id)
+		if stop.kind=="signal":title+="  /  #%d"%owner if owner else "  /  Clear"
+		chart._spot(stop.pos,title,caution if owner else INK[stop.kind])
 	for v:Dictionary in fleet.values():
-		chart._spot(pose(v.id).origin,"#%d"%v.id,Color.WHITE)
+		chart._spot(pose(v.id).origin,"#%d%s"%[v.id,"  /  Hold" if v.blocked else ""],caution if v.blocked else Color.WHITE)
