@@ -160,6 +160,7 @@ func board(id:int)->void:
 	yaw=0.
 	pitch=0.
 	if id==vehicle and id:
+		if w.pilot.pin.get("site")==vehicle:w.pilot.pin={}
 		driving=true
 		pitch=0. if chase else COCKPIT_PITCH
 		_update_deck()

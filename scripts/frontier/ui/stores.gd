@@ -94,6 +94,7 @@ func populate(b)->void:
 						b.row("near/"+str(p.id),w.works.cards[p.kind].name,"%.1f m"%d,w.goods(w.ops.stock(p.id)),"Transfer")
 				for cache in w.caches.values():
 					if w.actor.position.distance_to(cache.pos)<9.:b.row("near/"+str(cache.id),"Field case","Local cache",w.goods(cache.stock),"Open")
+				b.row("locator","Stock finder","Search other sites","Find stores beyond arm’s reach. Mark a location or open a nearby hold.","Locate cargo")
 		"craft":
 			b.heading("Fabricator","Portable tools    /    "+summary,["Basic parts","Emergency","Current batch"])
 			if b.tab==2:
@@ -159,6 +160,9 @@ func invoke(b,k:String,aux:bool)->void:
 		return
 	if k.begins_with("near/"):
 		b.child("transfer",{"id":int(k.substr(5))})
+		return
+	if k=="locator":
+		b.child("locator")
 		return
 	if k.begins_with("stack/"):
 		var item:=k.substr(6)

@@ -80,7 +80,11 @@ func lines()->void:
 	verify(design.parts[1].limits=={"ore":60},"Live edits do not change the blueprint")
 	verify(design.parts[0].recipe==press.recipe and not design.parts[0].has("stock"),"Only settings copied")
 	verify(design.links[0].filter=="frame" and not design.links[0].has("packets"),"Line filter retained without cargo")
+	var mineral:Dictionary=w.geo.deposits.front().duplicate()
+	w.pilot.pin=mineral
 	verify(works.undo()=="" and works.sites.is_empty() and w.net.links.is_empty(),"Complete group undo")
+	verify(w.pilot.pin==mineral,"Mineral pin survives an unrelated salvage")
+	w.pilot.pin={}
 	var expected:Dictionary=preview.cost.duplicate()
 	Supply.add(expected,salvage.stock)
 	verify(w.pilot.cargo==expected,"Exact group refund · "+str(w.pilot.cargo))

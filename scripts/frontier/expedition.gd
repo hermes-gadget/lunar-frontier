@@ -355,7 +355,7 @@ func remove_cache(id:int)->void:
 	caches.erase(id)
 	_cache_nodes[id].queue_free()
 	_cache_nodes.erase(id)
-	if pilot.pin.get("id")==id:pilot.pin={}
+	if is_same(pilot.pin.get("id"),id):pilot.pin={}
 
 func refund(stock:Dictionary,pos:Vector3)->void:
 	var extra:={}
@@ -484,7 +484,13 @@ func scan()->void:
 	hands.event("survey")
 	audio.one("scan","Interface")
 	controls.rumble(.14,.13,.19)
-	report(item(pilot.preferred)+("  /  Industrial seams" if wheel.seam else "  /  Survey"),"%d returns     ·     %s   Track on map"%[returns.size(),controls.hint("map")])
+	var result:="%d returns     ·     %s   Track on map"%[returns.size(),controls.hint("map")]
+	var natural:float=returns.front().pos.distance_to(actor.position) if not returns.is_empty() and returns.front().item==pilot.preferred else INF
+	if not wheel.seam and natural>80.:
+		var saved:Dictionary=wheel.Locator.summary(self,pilot.preferred).get(pilot.preferred,{})
+		if not saved.is_empty() and saved.nearest+40.<natural:
+			result="Stock at %s   ·   Hold %s + %s   Find stock"%[wheel.distance_text(saved.nearest),controls.hint("survey"),"Y" if controls.pad else "F"]
+	report(item(pilot.preferred)+("  /  Industrial seams" if wheel.seam else "  /  Survey"),result)
 
 func _survey()->void:
 	var feet:=actor.position
@@ -550,7 +556,7 @@ func _survey()->void:
 			if not control.get("exit_hint","").is_empty():
 				detail=prompt+"     ·     "+detail
 				prompt=control.exit_hint
-			if pilot.pin.get("id")==_dock and (pilot.pin.get("return",false) or pilot.pin.get("name")=="Hearth · airlock"):pilot.pin={}
+			if is_same(pilot.pin.get("id"),_dock) and (pilot.pin.get("return",false) or pilot.pin.get("name")=="Hearth · airlock"):pilot.pin={}
 		else:prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
 		_target=_dock
 		return

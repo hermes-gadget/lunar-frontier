@@ -10,6 +10,10 @@ For a construction experiment, choose Sandbox. The catalogue opens immediately. 
 
 Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible use **Tab** or **X** to limit the pulse to permanent seams. Leave that switch off to include hand samples. Tap the scanner again to repeat the pulse. Compare results on the map. A pulse is temporary, a pin stays with you.
 
+While holding the wheel, press **F** or **Y** to find stored units of the selected mineral. A pulse still looks for workable deposits. If you have already shipped a closer supply, the visor points out the distance to your stock.
+
+**Field desk → Stock finder** also searches manufactured components. Choose a stack to see the locations in distance order. Mark one on the visor, then open the hold in person. A pin saves the location, without reserving goods. Only loose solids in field cases, parked Kestrels, depots and machines appear. Supplies committed to a batch or travelling on a belt remain with the order. The parts planner also has **Find stock** on missing inputs and components.
+
 Get within reach and look at the deposit. Hold **E** or **X** to chip out material. Check your mass in Inventory. Hand samples run out, but you can always return to a suitable seam for another load. If you run out of air your ordinary cargo stays at the recovery marker.
 
 ### Underground navigation

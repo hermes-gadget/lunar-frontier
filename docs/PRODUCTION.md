@@ -2,7 +2,9 @@
 
 ## Expansion 2.0
 
-The automated Low route now returns with Kestrel after commissioning the ice shuttle, manufactures the laboratory kit and houses a second specialist. Programme links the next crew arrival to a prefab option or a complete player-furnished room. A separate Era 06 fixture has tested the Mole on a 192 m tunnel, including the power, heat and spoil ledger.
+The automated Low route now returns with Kestrel after commissioning the ice shuttle, manufactures the laboratory kit, houses a second specialist and fits Geology at Hearth. Programme links the next crew arrival to a prefab option or a complete player-furnished room. A separate Era 06 fixture has tested the Mole on a 192 m tunnel, including the power, heat and spoil ledger.
+
+The field scanner can now find stored materials by site. A marginal grid gives the shortfall in watts and can run production at a reduced speed. The independent player used the advice to start a nickel borer on two charged banks. Switchback passed a two-process passenger journey, with campaign-scale rail construction and Skipjack delivery still under test.
 
 The Low campaign replay starts on a bare landing bench. Each chapter resumes the previous save. It covers an occupied modular home, a two-storey factory, a shared workshop and a second site reached by a 1.36 km recorded drive. The first 220 kg of ice returned by rover. The purifier ran on batteries through shade. A manufactured Tern then brought back another 528 kg on the recorded route, including a reload mid-charge and another on the road.
 

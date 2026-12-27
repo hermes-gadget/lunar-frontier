@@ -6,11 +6,13 @@ const Makers:=preload("res://scripts/frontier/ui/plant_pages.gd")
 const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
 const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
 const SupplyPages:=preload("res://scripts/frontier/ui/stores.gd")
+const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 const DESK:={
 	"orders":["Programme","Deliveries and operating milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
 	"craft":["Field fabricator","Turn samples into structural parts","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
 	"inventory":["Inventory","Pack, supplies and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
+	"locator":["Stock finder","Locate stored materials and parts","Search stored cargo by material. Mark a machine, field case, depot or parked vehicle. Collect what you need on site."],
 	"build":["Construction","Architecture and industrial facilities","Choose a design and aim at the terrain. Turn the projection, then lock it for precise adjustment. All materials stay local."],
 	"blueprints":["Design library","Record, name and reuse layouts","Select installed pieces to save an arrangement of machines, structures and internal connections. Place another copy with local supplies."],
 	"links":["Networks","Belts, power leads, pipes and lifts","Connect the output terminal first. Add route points over rough terrain. A link carries only what its destination accepts."],
@@ -132,6 +134,7 @@ func populate()->void:
 				row(str(m),"%d minute%s"%[m,"" if m==1 else "s"],"Advance at up to 60×","Stay still during a shift. Power, production, air and transport continue. Interact to stop. Solar event in %d s."%w.net.event_in(),"Start shift")
 		"port":w.port.populate(self)
 		"dispatch":w.freight.transit.populate(self)
+		"locator","sources":Locator.populate(self)
 		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.populate(self)
 		"inventory","transfer","craft","equipment","vehicle":stores.populate(self)
 		_:maker.populate(self)
@@ -321,6 +324,7 @@ func invoke(id:String,aux:bool)->void:
 		"dispatch":w.freight.transit.invoke(self,id,aux)
 		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.invoke(self,id,aux)
 		"inventory","transfer","craft","equipment","vehicle":stores.invoke(self,id,aux)
+		"locator","sources":Locator.invoke(self,id,aux)
 		_:maker.invoke(self,id,aux)
 
 func has_amount()->bool:

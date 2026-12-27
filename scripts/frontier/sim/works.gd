@@ -555,7 +555,7 @@ func salvage(ids:Array)->String:
 		Supply.add(refunds[id],bills.get(id,{}))
 		Supply.add(refunds[id],_erase(id))
 		w.pilot.visited.erase(id)
-		if w.pilot.pin.get("id")==id or w.pilot.pin.get("site")==id:w.pilot.pin={}
+		if is_same(w.pilot.pin.get("id"),id) or w.pilot.pin.get("site")==id:w.pilot.pin={}
 	for id in refunds:w.refund(refunds[id],places[id])
 	revision+=1
 	return ""

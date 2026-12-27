@@ -1,4 +1,5 @@
 extends "res://scripts/ui/drawing.gd"
+const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const TOOLS:={"craft":"Craft","earth":"Excavate","links":"Connect","dismantle":"Salvage",
 	"blueprints":"Designs","mast":"Survey","jet":"Flight","settings":"Kit options"}
 const ORES:=["ore","basalt","silica","ice","ilmenite","sulphur","nickel","zircon"]
@@ -10,6 +11,7 @@ var materials:=false
 var offset:=Vector2.ZERO
 var pressed_at:=-1.
 var seam:=false
+var _stock:={}
 
 func begin(scan:bool)->void:
 	materials=scan
@@ -18,6 +20,7 @@ func begin(scan:bool)->void:
 	options=[]
 	labels=[]
 	if scan:
+		_stock={}
 		for k in ORES:
 			if not w.sandbox and ((k=="ice" and w.era()<2) or (k in ["sulphur","ilmenite"] and w.era()<3) or (k in ["nickel","zircon"] and w.era()<4)):continue
 			options.append(k)
@@ -45,7 +48,9 @@ func _aim(delta:Vector2)->void:
 
 func _process(_dt:float)->void:
 	if pressed_at<0:return
-	if materials and w.elapsed-pressed_at>.22:show()
+	if materials and not visible and w.elapsed-pressed_at>.22:
+		_stock=Locator.summary(w)
+		show()
 	if not visible:return
 	if w.controls.pad:_aim(w.controls.aim())
 	queue_redraw()
@@ -66,6 +71,11 @@ func feed(event:InputEvent)->void:
 		dismiss()
 		return
 	if not visible:return
+	if materials and ((event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y)):
+		var key:String=options[index]
+		dismiss()
+		w.book.open("sources",{"item":key})
+		return
 	if event is InputEventMouseMotion:
 		offset=(offset+event.relative/units).limit_length(133.)
 		_aim(offset/60.)
@@ -96,8 +106,12 @@ func _draw()->void:
 	draw_circle(center,142,NAVY,true,-1,true)
 	copy(center-Vector2(0,34),"SCANNER" if materials else "FIELD KIT",18,SUB,SMALL,.5)
 	copy(center,labels[index],24,PAPER,strong,.5)
-	if materials:copy(center+Vector2(0,42),"Seams only" if seam else "All deposits",18,OKAY,null,.5)
+	if materials:
+		copy(center+Vector2(0,37),"Seams only" if seam else "All deposits",18,OKAY,null,.5)
+		var cargo:Dictionary=_stock.get(options[index],{})
+		var label:="No stored stock" if cargo.is_empty() else "%d stored · %s"%[cargo.qty,distance_text(cargo.nearest)]
+		copy(center+Vector2(0,71),label,17,SUB,null,.5)
 	draw_circle(center+Vector2.UP.rotated(index*step)*144,7,COPPER)
 	var info:="Release to select    /    D-pad or right stick" if w.controls.pad else "Release to select    /    Aim or press 1–%d"%options.size()
-	if materials:info+=("    /    X" if w.controls.pad else "    /    Tab")+"   Seams"
+	if materials:info+=("    /    X   Seams    /    Y" if w.controls.pad else "    /    Tab   Seams    /    F")+"   Find stock"
 	copy(center+Vector2(0,378),info,22,PAPER,strong,.5,true)

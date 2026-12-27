@@ -211,14 +211,14 @@ func populate(b)->void:
 				for k in plan.missing:
 					var raw:bool=k in w.net.book.RAW
 					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
-					b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),note,"Scan" if raw else "Index")
+					b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),note,"Scan" if raw else "Index","Find stock" if not w.net.items[k].fluid else "")
 			elif b.tab==1:
 				for k in goals:
 					var ready:bool=not plan.required.has(k)
 					var collect:bool=ready and local.stores.get(k,0)<goals[k]
 					var detail:="Stock is counted once for the whole order. Collect parts in machines or on lines before building. Plan a single component to compare methods."
 					var tag:="COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
-					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","",tag,b.OKAY if ready and not collect else b.WARN)
+					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock" if not w.net.items[k].fluid else "",tag,b.OKAY if ready and not collect else b.WARN)
 			elif b.tab==2:
 				for k in plan.runs:
 					var r:Dictionary=w.net.recipes[k]
@@ -358,6 +358,9 @@ func invoke(b,k:String,aux:bool)->void:
 					b.tip("List pinned · reopen from Field desk")
 				return
 			var key:=k.substr(5)
+			if aux:
+				b.child("sources",{"item":key})
+				return
 			if k.begins_with("part/"):
 				var goals:Dictionary=w.works.target_items(b.context)
 				b.child("plan",{"item":key,"n":goals.get(key,1)})

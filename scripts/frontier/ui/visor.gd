@@ -200,7 +200,9 @@ func _markers()->void:
 	if w.pulse>0.:
 		for i in w.returns.size():
 			var p:Dictionary=w.returns[i]
-			if p.amount==0 or p.id==w.pilot.pin.get("id","") or p.id==w._held:continue
+			# Mineral identifiers are strings. A pinned case or airlock has
+			# a numeric ID and can share the visor with a survey pulse.
+			if p.amount==0 or is_same(p.id,w.pilot.pin.get("id")) or p.id==w._held:continue
 			_marker(p.pos+Vector3.UP*.55,p.name,ok,i)
 		if flashes and w.pulse>13.9:
 			var t:=15.-float(w.pulse)

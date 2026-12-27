@@ -38,7 +38,7 @@ func _stock(id:int)->Dictionary:
 	if w.net.machines.has(id):return w.net.machines[id].stock
 	return {}
 
-func _local(id:int)->bool:
+func within_reach(id:int)->bool:
 	if id==1:return true
 	if w.caches.has(id):return w.caches[id].pos.distance_to(w.actor.position)<9.
 	if id==w.freight.vehicle and id!=0:return not w.freight.parked(w.actor.position,10.).is_empty()
@@ -48,7 +48,7 @@ func stock(id:int)->Dictionary:return _stock(id)
 func is_rare(key:String)->bool:return key in ["crystal","instrument","log","inclusion"]
 
 func transfer(a:int,b:int,key:String,count:int)->String:
-	if a==b or not _local(a) or not _local(b):return "Stand by the cargo hold"
+	if a==b or not within_reach(a) or not within_reach(b):return "Stand by the cargo hold"
 	if is_rare(key):return "Use special finds at the lab or on equipment"
 	var origin:=_stock(a)
 	var quantity:=mini(count,origin.get(key,0))
@@ -75,7 +75,7 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 	return "Moved %d × %s"%[stored,w.item(key)]
 
 func load_queue(id:int)->String:
-	if id not in w.net.machines or not _local(id):return "Stand beside the machine"
+	if id not in w.net.machines or not within_reach(id):return "Stand beside the machine"
 	var due:Dictionary=w.net.queue_missing(id)
 	if due.is_empty():return "Queue supplied"
 	var moved:={}
@@ -190,11 +190,11 @@ func collect(d:Dictionary)->String:
 		if key=="log":history.append(d.name)
 	w.controls.rumble(.16,.22,.11)
 	w.audio.one("glove","Suit",0.,1.15)
-	if d.amount==0 and w.pilot.pin.get("id")==d.id:w.pilot.pin={}
+	if d.amount==0 and is_same(w.pilot.pin.get("id"),d.id):w.pilot.pin={}
 	return "+1 "+w.item(key)
 
 func calibrate(id:int,key:String,remove:=false)->String:
-	if not _local(id) or id not in w.net.machines:return "Stand beside a machine"
+	if not within_reach(id) or id not in w.net.machines:return "Stand beside a machine"
 	var m:Dictionary=w.net.machines[id]
 	if m.recipe=="":return "Select a process first"
 	var field:="boost" if key=="crystal" else "recovery"
@@ -233,7 +233,7 @@ func analyse(key:String)->String:
 	return "Learned "+w.net.recipes[key].name
 
 func prime(id:int)->String:
-	if not _local(id) or w.net.machines.get(id,{}).get("kind")!="battery":return "Stand beside a reserve bank"
+	if not within_reach(id) or w.net.machines.get(id,{}).get("kind")!="battery":return "Stand beside a reserve bank"
 	var m:Dictionary=w.net.machines[id]
 	var spec:Array=w.net.grid.STORAGE.battery
 	if m.charge+spec[3]>spec[0]+.00001:return "Bank needs room for a whole cell"

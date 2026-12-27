@@ -54,6 +54,8 @@
 | F48 | High-range assist repeatedly halted at the shoulders of low rocks, including on the survey lap. | Clip actual collision hulls to the tyre paths and crawl over lower edges. Preserve a brake hold for tall faces. Replayed the survey and pilot's drive. Watch lateral roll on side slopes. |
 | F49 | On a 1.55 m stone, Kestrel kept asking for jacks already at full travel. | Identify the supporting stone from actual contact. While parked, connect the suit cutter through the raised jack and confirm the cut. Replayed through reload, verified the cost and drove away. |
 | F50 | The pilot's two 6 kW banks were 15 W short of starting a 12 kW borer. A cancelled start showed zero line loss. | Report the attempted delivery gap separately from losses under load. Offer a lower drive speed. On Low the saved borer started at 90%, resumed mid-cycle and mined nickel. |
+| F51 | The scanner could send the engineer nearly 5 km away even with 128 iron stored by an operating mine. | Keep survey returns geological and show a separate stock locator. Tested the nearest source, a remote pin and local collection. |
+| F52 | A string mineral ID compared with an integer case or building ID interrupted drawing and could abort a refund partway through demolition. | Use type-safe comparisons across the visor, mining, lock, pickup and salvage paths. Replayed dismantling a connected borer with its seam pinned and checked the full return after reload. Already lost parts require the earlier save. |
 
 ## Original campaign archive
 
