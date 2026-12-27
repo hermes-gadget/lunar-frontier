@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The automated Low route now returns with Kestrel after commissioning the ice shuttle. Programme links the next crew arrival to a prefab option or a complete player-furnished room. A separate Era 06 fixture has tested the Mole on a 192 m tunnel, including the power, heat and spoil ledger.
+
 The Low campaign replay starts on a bare landing bench. Each chapter resumes the previous save. It covers an occupied modular home, a two-storey factory, a shared workshop and a second site reached by a 1.36 km recorded drive. The first 220 kg of ice returned by rover. The purifier ran on batteries through shade. A manufactured Tern then brought back another 528 kg on the recorded route, including a reload mid-charge and another on the road.
 
 The independent Low playthrough reached Beneath the Surface in a different settlement. Its engineer commissioned a Tern service, staffed a laboratory and recovered ilmenite from a mine 2.65 km away. The next checks cover deep extraction, occupied workshops, research and sustained Mars service with ordinary inputs, fault recovery and save restoration. Follow with native packaging and separate hardware checks. The expansion work window ends at midnight UK time, Sunday 27 into Monday 28 December.

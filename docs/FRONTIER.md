@@ -80,7 +80,9 @@ Hearth H01 has a private bunk and workbench. For Inez connect the end of Crew qu
 
 Keep the circulation running. Each Hearth protects one airlock cycle when an extension is filling. At Hearth select **Air reserve**. The panel estimates how many gas cartridges will fill the connected rooms and how many give a 25% reserve. One cartridge supplies 300 units. Craft it in **Fabricator → Emergency**, then choose **Use cartridge** in Air reserve. A nearby tank can supply 100-unit packs instead. The lock’s Inspect command works from outside too.
 
-Keep both rooms powered and breathable. During Water and Air, Inez calls as soon as the route is available. Maintain that watch for two minutes. Sam needs a Cultivation rack and an Analysis bench or a Research wing W03. Noor needs a Recovery cot and two powered masts. Check Programme for their arrival eras.
+Keep both rooms powered and breathable. During Water and Air, Inez calls as soon as the route is available. Maintain that watch for two minutes. In Connected Settlements, **Staff a laboratory** goes straight to Research wing W03. For a custom layout, **Furnish a laboratory** prices a Living module, Cultivation rack and Analysis bench together. Sam needs both stations in the same connected home.
+
+In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Supply two survey masts with power for Noor. If you have a spare corner in a furnished module, scroll down to plan just the missing fixture. Each combined list tracks the pieces you install. Use the status beside each fixture to check pressure, power and access after building.
 
 ## Repeat a build
 

@@ -6,6 +6,26 @@ const Housing=preload("res://scripts/frontier/sim/housing.gd")
 var hab:=Habitat.new()
 var berths:=Housing.new()
 
+func room_lists()->void:
+	var ledger:=preload("res://scripts/frontier/sim/works.gd").new()
+	ledger.cards=w.works.cards
+	var former:={"quarters":true,"n":1,"room":1}
+	verify(ledger.target_items(former)=={"tiles":1,"plate":3},"Older quarters list preserves a paid room")
+	ledger.sites={1:{"kind":"room"},2:{"kind":"lab"},3:{"kind":"greenhouse"},4:{"kind":"clinic"}}
+	var list:={"quarters":true,"suite":"biosystems","n":2}
+	ledger.credit_construction(list,[1,2,3,4])
+	var single:={"frame":4,"plate":4,"seal":4,"tiles":4,"glass":1,"processor":1,"grow_bed":1,"nutrient":1}
+	verify(ledger.target_items(list)==single and not list.has("clinic"),"First module and two fittings reduce a two-lab plan exactly")
+	ledger.credit_construction(list,[3,2])
+	verify(ledger.target_items(list)==ledger.cards.room.cost,"Order of construction independent of component credit")
+	ledger.credit_construction(list,[1])
+	verify(list.is_empty(),"Last laboratory clears tracking")
+	list={"quarters":true,"suite":"infirmary","n":1}
+	ledger.credit_construction(list,[1,2,3])
+	verify(ledger.target_items(list)=={"medical":1,"cloth":1},"Only the recovery cot outstanding")
+	ledger.credit_construction(list,[4])
+	verify(list.is_empty(),"Completed recovery room clears tracking")
+
 func fit(id:int,kind:String,pos:Vector3)->void:
 	hab.place({"kind":kind,"id":id,"pos":pos,"yaw":0})
 
@@ -118,5 +138,6 @@ func exercise():
 		seed(48211)
 		if await fresh(1):
 			w=shell.world
+			room_lists()
 			verify(await planner(false),"Review furnishing options")
 	finish()

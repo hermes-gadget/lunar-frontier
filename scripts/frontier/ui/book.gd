@@ -150,7 +150,9 @@ func _orders()->void:
 				if goal.topic in ["crew","watch"]:
 					var advice:="Hearth is your private cabin. Attach Crew quarters C02 to the rear collar or furnish a Living module with a Berth and Galley table. Leave a clear path to both."
 					if goal.topic=="watch":advice="Maintain power and breathing air at Hearth and in the crew rooms. Check Crew if the watch resets."
-					if w.career.era>3:advice="Connect the crew spaces to one Hearth. Keep their air, power and routes through the collars available."
+					if w.career.era==4:advice="Attach Research wing W03 or fit a Cultivation rack and Analysis bench in a breathable room. Leave an aisle to Hearth and the crew quarters."
+					if w.career.era==5:advice="Connect the Recovery cot to the same Hearth as the other crew rooms. Supply power to two survey masts."
+					if w.career.era>5:advice="Connect the crew spaces to one Hearth. Keep their air, power and routes through the collars available."
 					row("crew/"+str(index),goal.title,goal.note,goal.note+"\n\n"+advice,"Crew rooms","", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
 					index+=1
 					continue
@@ -215,7 +217,12 @@ func _crew()->void:
 	var c02:Dictionary=w.works.cards.crew_wing
 	var status:="BUILT" if w.works.count("crew_wing")>0 else "AVAILABLE" if w.era()>=c02.era else "ERA 04"
 	row("design/crew_wing","Crew quarters C02",house.note(),"Three berths and a galley in a single furnished wing. Snap its end to the rear of Hearth H01 or to a free corridor. Keep air and power on at Hearth. Inez arrives during Water and Air.","Plan parts","",status)
-	row("quarters","Furnish your own","Living module  +  Berth  +  Galley table","Extend the path from Hearth’s rear collar. Fit both pieces inside a Living module or Control room. Leave walking space beside each piece and keep the passage clear. The original cabin is reserved for you.","Plan all three")
+	row("quarters","Furnish your own quarters","Living module  +  Berth  +  Galley table","Extend the path from Hearth’s rear collar. Fit both pieces inside a Living module or Control room. Leave walking space beside each piece and keep the passage clear. The original cabin is reserved for you.","Plan all three")
+	var lab:bool=facility.has("greenhouse") and facility.has("lab")
+	var state_lab:="READY" if lab else "OPEN" if w.era()>=4 else "ERA 05"
+	row("design/workshop","Research wing W03","Sam   /   Prefabricated laboratory","Analysis bench and Cultivation rack included. Extend the line from Hearth or C02. Leave room for both collars. Supply the new volume with air and power.","Plan parts","",state_lab,OKAY if lab else TEXT)
+	row("biosystems","Furnish a laboratory","Living module  +  Analysis bench  +  Cultivation rack","Sam works here. Connect the new room to Inez’s quarters and Hearth. Leave an aisle from the collar to each station. To reuse an existing room, plan only the missing pieces below.","Plan all three","",state_lab,OKAY if lab else TEXT)
+	row("infirmary","Furnish a recovery room","Living module  +  Recovery cot","Noor needs a reachable Recovery cot and two powered survey masts. This plan covers the room and cot. Price a mast below. If you already have space indoors, plan the cot alone.","Plan both","","READY" if facility.has("clinic") else "OPEN" if w.era()>=5 else "ERA 06",OKAY if facility.has("clinic") else TEXT)
 	for key in ["bunk","mess","greenhouse","lab","clinic"]:
 		var ready:bool=key in facility
 		var job:String={"bunk":"Inez   /   Engineering","mess":"Inez   /   Engineering","greenhouse":"Sam   /   Biosystems","lab":"Sam   /   Biosystems","clinic":"Noor   /   Flight"}[key]
@@ -254,8 +261,17 @@ func invoke(id:String,aux:bool)->void:
 				w.map.open()
 			else:child(id,{"id":0})
 		"orders":
-			if id.begins_with("crew/"):change_tab(4-tab)
-			elif id=="quarters":child("plan",{"quarters":true,"n":1})
+			if id.begins_with("crew/"):
+				change_tab(4-tab)
+				var target:="design/crew_wing"
+				if w.career.era==4:target="design/workshop"
+				elif w.career.era==5:target="infirmary" if not w.career.rooms.has("clinic") else "design/mast"
+				for i in rows.size():
+					if rows[i].id==target:
+						choose(i)
+						_reveal()
+						break
+			elif id in w.works.SUITES:child("plan",{"quarters":true,"suite":id,"n":1})
 			elif id.begins_with("task"):change_tab(1)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
 			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})
@@ -303,7 +319,7 @@ func adjust(by:int)->void:
 		if before>limit:before=limit if by<0 else 0
 		context.n=clampi(before+by,1,limit)
 		if context.has("quarters"):
-			for key in w.works.QUARTERS:
+			for key in w.works.suite_order(context).parts:
 				if context.has(key):context[key]=mini(context[key],context.n)
 		message=""
 		rebuild()
