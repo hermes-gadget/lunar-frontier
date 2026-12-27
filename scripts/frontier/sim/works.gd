@@ -3,6 +3,7 @@ extends RefCounted
 ## permanent integer ID and a record of what was actually paid to build it.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Pilot:=preload("res://scripts/frontier/sim/pilot_record.gd")
+const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
 const MiningKit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
 const Retrofit:=preload("res://scripts/frontier/hab/retrofit.gd")
@@ -124,10 +125,7 @@ func site_state(id:int)->String:
 	return w.net.machines.get(id,{}).get("status",card.category)
 
 func remote_ok(mast:int)->bool:
-	if not w.pilot.visited.has(mast) or sites.get(mast,{}).get("kind")!="mast" or not power(mast):return false
-	for p in sites.values():
-		if p.kind=="depot" and power(p.id) and p.pos.distance_to(sites[mast].pos)<=Supply.RADIUS:return true
-	return false
+	return Relay.link_issue(w,mast)==""
 
 func sources(pos:Vector3,remote:=0)->Array:
 	var out:=[]
@@ -139,8 +137,8 @@ func sources(pos:Vector3,remote:=0)->Array:
 			source_names[vehicle.id]="Kestrel"
 			out.append(vehicle)
 	for p in sites.values():
-		if p.kind=="depot" and pos.distance_to(p.pos)<=Supply.RADIUS and (not remote or (power(p.id) and sites[remote].pos.distance_to(p.pos)<=Supply.RADIUS)):
-			source_names[p.id]="Depot %d"%p.id
+		if p.kind=="depot" and pos.distance_to(p.pos)<=Supply.RADIUS and (not remote or Relay.supplies(w,remote,p)):
+			source_names[p.id]="Depot %03d"%p.id
 			out.append({"id":p.id,"stock":w.net.machines[p.id].stock})
 	return out
 
@@ -348,13 +346,13 @@ func check(piece:Dictionary,extra:Array=[])->String:
 
 func _validate_layout(parts:Array,remote:int)->String:
 	if parts.is_empty():return "Choose a design"
-	if remote and not remote_ok(remote):return "Requires a visited powered mast and local depot"
-	if remote and not (w.sandbox or w.career.has("robotics")):return "Research remote construction"
-	if remote and not w.actor.comfortable:return "Operate the relay from a breathable room"
+	if remote:
+		var problem:=Relay.issue(w,remote)
+		if problem:return Relay.reason(problem,remote)
 	var waiting:=[]
 	for piece in parts:
 		if piece.kind not in cards or not piece.pos.is_finite():return "Choose a valid design"
-		if remote and piece.pos.distance_to(sites[remote].pos)>36.:
+		if remote and piece.pos.distance_to(sites[remote].pos)>Relay.REACH:
 			return "Keep the entire design within 36 m of the mast"
 		if parts.size()>1 and (piece.kind in w.freight.cards or piece.kind in w.port.cards):
 			return "Place transport and port facilities individually"
@@ -398,10 +396,21 @@ func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dic
 		if remote:
 			for line in quote.routes:
 				for point in line.via:
-					if point.distance_to(sites[remote].pos)>36.:
+					if point.distance_to(sites[remote].pos)>Relay.REACH:
 						quote.error="Keep all supports within 36 m of the mast"
 						return quote
-	if quote.error=="":quote.receipt=bill(parts[0].pos,quote.cost,remote)
+	if quote.error=="":
+		var stores:=sources(parts[0].pos,remote)
+		quote.receipt=Supply.preview(quote.cost,stores,w.unlimited)
+		if remote and quote.receipt.missing:
+			# The link is live, but a depot by the antenna can still be
+			# too far from the first piece. Keep the receipt unmodified.
+			if not stores:
+				quote.supply_label="No linked depot within 22 m"
+				quote.shortage="Need a linked depot within 22 m of the first piece"
+			else:
+				quote.supply_label="Depot %03d"%stores[0].id if stores.size()==1 else "%d linked depots"%stores.size()
+				quote.shortage=quote.supply_label+"    /    Need "+w.goods(quote.receipt.missing)
 	return quote
 
 func _install(piece:Dictionary)->int:
@@ -433,7 +442,7 @@ func place(parts:Array,remote:=0,connections:Array=[])->String:
 	var info:=proposal(parts,remote,connections)
 	if info.error!="":return info.error
 	var ticket:Dictionary=info.receipt
-	if not ticket.missing.is_empty():return "Need "+w.goods(ticket.missing)
+	if not ticket.missing.is_empty():return info.get("shortage","Need "+w.goods(ticket.missing))
 	if not Supply.commit(ticket,sources(parts[0].pos,remote)):return "Stock changed · review the design"
 	var ids:=[]
 	for p in parts:ids.append(_install(p))

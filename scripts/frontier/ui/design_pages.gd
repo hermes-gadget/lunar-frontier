@@ -133,11 +133,18 @@ func populate(b)->void:
 				var stock:Dictionary=w.works.available(w.actor.position)
 				b.row("roadheader",card.name,"Powered excavation",card.description,"Build","","",b.TEXT,{"stock":stock})
 		"blueprints":
-			b.heading("Design library","Construction",[])
+			if kit.remote and not b.context.has("relay"):b.context.relay=kit.remote
+			b.heading("Design library","Relay %03d"%kit.remote if kit.remote else "Construction",[])
+			if b.context.get("relay",0)!=kit.remote:
+				b.row("disconnect","Link lost","Back to the operator","Reopen Settlements to check power and atmosphere before projecting a design.","Close")
+				return
 			if w.era()<1:
 				b.row("lock","Site survey pending","Commission Hearth","Unlock this tool in Foundations.","")
 				return
-			b.row("new","Record a design","Select installed pieces","The first selection sets the anchor. Include machines, decks and fixtures to duplicate their layout, recipes and internal links. Materials come from the local site.","Select pieces")
+			if not kit.remote:
+				b.row("new","Record a design","Select installed pieces","The first selection sets the anchor. Include machines, decks and fixtures to duplicate their layout, recipes and internal links. Materials come from the local site.","Select pieces")
+			elif not w.works.templates:
+				b.row("blueprints","No saved designs","Remote survey","Leave the mast and open the Design library on foot. Record installed pieces, then return here to project the design.","Back to view")
 			for i in w.works.templates.size():
 				var plan:Dictionary=w.works.templates[i]
 				var cost:Dictionary=w.works.template_bill(i)
@@ -381,11 +388,17 @@ func invoke(b,k:String,aux:bool)->void:
 			kit.select("link" if b.page=="links" else "earth",k)
 			if b.context.has("source"):kit.start=b.context.source
 		"blueprints":
+			if k in ["disconnect","blueprints"]:
+				b.close()
+				return
+			if b.context.get("relay",0)!=kit.remote:
+				b.tip("Relay disconnected. Check Settlements.")
+				return
 			if k=="lock":
 				b.tip("Commission Hearth first")
 				return
 			if aux and k!="new":
-				b.child("template",{"index":int(k)})
+				b.child("template",{"index":int(k),"relay":kit.remote})
 				return
 			b.close()
 			if k=="new":kit.select("selection")
@@ -397,6 +410,9 @@ func invoke(b,k:String,aux:bool)->void:
 				"rename":b.lettering.begin(b,"Design name",w.works.templates[index].name,24,w.works.rename_template.bind(index))
 				"materials":b.child("plan",{"template":index,"n":1})
 				"place":
+					if b.context.get("relay",0)!=kit.remote:
+						b.tip("Relay disconnected. Check Settlements.")
+						return
 					b.close()
 					kit.select("stamp","",index)
 				"erase":

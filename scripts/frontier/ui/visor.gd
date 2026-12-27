@@ -3,6 +3,8 @@ const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 ## All numbers here are sampled from the live pilot and settlement.
 const SiteReadout:=preload("res://scripts/frontier/ui/site_readout.gd")
 const RailBoard:=preload("res://scripts/frontier/ui/rail_board.gd")
+const Scope:=preload("res://scripts/frontier/ui/relay_scope.gd")
+var scope:=Scope.new()
 var order:=""
 var headline:=""
 var sub:=""
@@ -601,11 +603,12 @@ func _draw()->void:
 	if seated:
 		_windows.append(RailBoard.draw(self))
 	else:
-		_windows.append(_location())
+		var survey:=scope.read(w) if w.work.mast else {}
+		_windows.append(Scope.location(self,survey) if survey else _location())
 		_windows.append(_programme(order,guidance))
 		_compass()
-		_parts_list()
-		var instruments:=_vitals()
+		if not w.work.remote:_parts_list()
+		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals()
 		_windows.append(instruments)
 		_windows.append(_legend())
 		if w.freight.driving:
@@ -650,7 +653,7 @@ func _draw()->void:
 	var repeated:bool=w.work.tool!="" and ((headline=="Cannot place" and w.work.problem==sub) or headline=="First breath")
 	if headline=="Installed" and w.work.installed and w.work.tool=="place":repeated=true
 	if duration>0 and not repeated:
-		var compact_pin:bool=not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
+		var compact_pin:bool=not w.work.remote and not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
 		_prompt(headline,sub,ok,172. if compact_pin or seated else 102.)
 	if radio_t>0 and subtitles:
 		var px:=roundi(21*caption_scale)
@@ -663,7 +666,7 @@ func _draw()->void:
 		paragraph(Vector2(center.x,dy+12.+px*.61),caption,px,width,PAPER,null,1.22,.5)
 	if not w.freight.riding:
 		if w.work.tool=="":
-			_markers()
+			if not w.work.remote:_markers()
 			draw_circle(center,4.5,INK)
 			draw_circle(center,2.3,PAPER)
 		else:

@@ -6,6 +6,7 @@ const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const ControlPanel:=preload("res://scripts/frontier/ui/load_control.gd")
 const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const RoomDesk:=preload("res://scripts/frontier/ui/room_desk.gd")
+const Relay:=preload("res://scripts/frontier/ui/relay_sheet.gd")
 const Capacity:=preload("res://scripts/frontier/ui/line_capacity.gd")
 const Trace:=preload("res://scripts/frontier/industry/input_trace.gd")
 const CrewSupport:=preload("res://scripts/frontier/ui/crew_support.gd")
@@ -192,7 +193,7 @@ func _control(b,id:int)->void:
 			var percent:=roundi(100.*info.used/m.capacity)
 			b.row("limits","Intake limits","%d / %d parcels   ·   %d restricted"%[info.used,m.capacity,m.limits.size()],"Keep room for other materials by limiting frequent deliveries. Existing stock stays in storage and cargo already travelling can still arrive.","Set limits","","%d%% full"%percent,b.WARN if percent>=85 else b.TEXT)
 			b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Deliver")
-		if p.kind=="mast":b.row("mast","Survey view","Powered relay","Use an elevated view to position new structures.","View")
+		if p.kind=="mast":Relay.row(b,id,true)
 		if p.kind=="tank":b.row("fuel","Flight pack","Hydrogen","Fill your EVA pack with up to six batches of hydrogen.","Refuel")
 		if p.kind=="battery":
 			var qty:int=w.pilot.cargo.get("cell",0)
@@ -361,6 +362,9 @@ func populate(b)->void:
 				var card:Dictionary=w.works.cards[site.kind]
 				var distance:float=w.actor.position.distance_to(site.pos)
 				if (b.tab==1 and site.kind!="mast") or (b.tab==2 and not site.id in w.hab.pieces) or (b.tab==3 and not site.kind in w.net.cards):continue
+				if site.kind=="mast":
+					Relay.row(b,site.id)
+					continue
 				var note:String=card.category+"    /    %03d"%site.id
 				var description:String=card.description
 				if w.net.machines.has(site.id):
@@ -369,7 +373,11 @@ func populate(b)->void:
 					if site.kind in ["digger","bore"]:
 						note=w.item(machine.ore)+"    /    "+note
 						description=_extraction(w,machine)
-				b.row(str(site.id),w.works.site_name(site.id),note,description,"Mark","Relay" if site.kind=="mast" else ("Inspect" if distance<=10. else ""),"%.0f m"%distance)
+				b.row(str(site.id),w.works.site_name(site.id),note,description,"Mark","Inspect" if distance<=10. else "","%.0f m"%distance)
+			if b.tab==1 and not b.rows and b.query=="":
+				var hint:="A powered survey mast gives you a local camera within 36 m. Approach within 16 m to register your visit."
+				hint+="\n\nTo operate from a breathable room, research Robotics and power a depot within 22 m of the mast."
+				b.row("design/mast","Survey relay","No masts installed",hint,"Plan mast","","ERA 02" if w.era()<w.works.cards.mast.era else "")
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
@@ -424,9 +432,7 @@ func invoke(b,k:String,aux:bool)->void:
 					if w.commission.at_ramp(id):w.commission.use(id)
 					else:w.pilot.pin={"name":"Hearth · airlock","pos":w.hab.entry(id),"id":id}
 					b.close()
-				"mast":
-					b.close()
-					w.work.survey(id)
+				"mast":Relay.invoke(b)
 				"pin":_pin(b,id)
 				"toggle":
 					if id not in w.works.timers:
@@ -523,11 +529,15 @@ func invoke(b,k:String,aux:bool)->void:
 			if aux:_pin(b,int(k))
 			else:b.child("loads",{"id":int(k)})
 		"sites","loads":
+			if k=="design/mast":
+				b.child("plan",{"design":"mast","n":1})
+				return
 			var uid:=int(k)
+			if uid not in w.works.sites:
+				b.tip("Site no longer installed")
+				return
 			if not aux:_pin(b,uid)
-			elif b.page=="sites" and w.works.sites[uid].kind=="mast":
-				b.close()
-				w.work.survey(uid)
+			elif b.page=="sites" and b.current().details.has("relay"):Relay.invoke(b)
 			else:
 				b.close()
 				w.inspect(uid)
@@ -543,6 +553,8 @@ func _pin(b,id:int)->void:
 	var label:String=b.w.works.site_name(id)
 	if p.kind in ["digger","bore"] and not p.has("label"):
 		label=b.w.item(b.w.net.machines[id].ore)+"   /   %03d"%id
+	elif p.kind in ["mast","depot"] and not p.has("label"):
+		label+="   /   %03d"%id
 	b.w.pilot.pin={"name":label,"pos":p.pos,"site":id}
 	b.close()
 

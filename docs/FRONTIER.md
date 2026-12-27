@@ -235,6 +235,14 @@ Open a saved drawing in the library. The cross marks the handle. Gold marks powe
 
 Use **P** or click the right stick to see the materials plan. Choose a quantity to track. A successful copy counts down one, including its internal runs. Local stock pays for the entire build together. Reconnect the marked terminals yourself. Tap Survey while routing a line to add a bend near a machine.
 
+### Build from a survey mast
+
+Choose **Field desk → Settlements → Masts**. Mark a mast to find it on foot. **Local view** works within 36 m of a powered mast. Move to pan, look to orbit, jump to rise and use Precision to lower the view. Press **V** or **D-pad down** to return to your boots.
+
+For **Remote view**, visit the mast within 16 m and research Robotics. Supply a powered depot within 22 m of the mast. Return to a breathable room and open the mast from Settlements. The supply sheet lists each depot and the stock there. A disconnected camera offers the next useful action, such as checking the local grid.
+
+In the remote view, open the **Design library** with the Build control. The white ring on the instrument marks your selected anchor, the small squares mark depots and the outer circle marks the 36 m limit. The display turns as you orbit. The highlighted circle shows supply range. If useful stock is outside your reach, follow the amber line towards it. Every piece and support must stay within 36 m of the mast. The first piece must also be within 22 m of each paying depot. **Pay from** identifies the source before placement. Your own backpack stays at home.
+
 To label a site or edit a sign, open the installation’s Service tab. On the text panel you can type, click keys or use the D-pad and A. X deletes one character and Y accepts the entry. Back cancels the draft. Y also opens the search keyboard on searchable lists.
 
 Salvage previews include connected lines and cargo. Clear people from the work area and include anything that depends on a support you plan to remove. Undo keeps the whole group if it encounters an occupied room, a blocked structure or an active freight route. Empty your pack first to avoid leaving heavy supplies in cases at the site.

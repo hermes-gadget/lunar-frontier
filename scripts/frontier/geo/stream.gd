@@ -7,6 +7,7 @@ const Net=preload("res://scripts/frontier/geo/net.gd")
 const Meshes=preload("res://scripts/world/terrain.gd")
 const TILE:=Bed.TILE
 const ROOT:=2048
+const RELAY_RADIUS:=42.
 var _field:Bed
 var _material:ShaderMaterial
 var _grid:ArrayMesh
@@ -18,6 +19,7 @@ var _upcoming:Dictionary[Vector2i,Dictionary]={}
 var _lod:=1.
 var _eye:=Vector2.INF
 var _anchor:=Vector2.INF
+var _relay:=Vector2.INF
 var _keep:Dictionary={}
 
 
@@ -35,13 +37,21 @@ func set_quality(level:int)->void:
 		if key.y>TILE:_tiles[key].mesh=_grid
 
 
-func follow(physical:Vector3,viewer:Vector3)->void:
+func _at_relay(k:Vector2i)->bool:
+	# The projector can aim up to 42 m from the fixed mast even when the
+	# orbiting camera swings well beyond it. Never move the pilot's floor.
+	return _relay.is_finite() and _distance(k,_relay)<=RELAY_RADIUS
+
+
+func follow(physical:Vector3,viewer:Vector3,mast:=Vector3.INF)->void:
 	var eye:=Vector2(viewer.x,viewer.z)
 	var anchor:=Vector2(physical.x,physical.z)
+	var relay:=Vector2(mast.x,mast.z)
 	_drain()
-	if eye.distance_squared_to(_eye)<10.*10. and anchor.distance_squared_to(_anchor)<9.*9.:return
+	if relay==_relay and eye.distance_squared_to(_eye)<10.*10. and anchor.distance_squared_to(_anchor)<9.*9.:return
 	_eye=eye
 	_anchor=anchor
+	_relay=relay
 	_keep.clear()
 	for z in range(-8192,8192,ROOT):
 		for x in range(-8192,8192,ROOT):
@@ -51,12 +61,15 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 			_tiles[k].queue_free()
 			_tiles.erase(k)
 	for k:Vector2i in _colliders.keys():
-		if _distance(k,anchor)>67.:
+		if _distance(k,anchor)>67. and not _at_relay(k):
 			_colliders[k].queue_free()
 			_colliders.erase(k)
 	for k:Vector2i in _cache.keys():
 		if minf(_distance(k,eye),_distance(k,anchor))>224.:_cache.erase(k)
-	for origin in [eye,anchor]:
+	var centres:=[eye]
+	if eye!=anchor:centres.append(anchor)
+	if relay.is_finite():centres.append(relay)
+	for origin:Vector2 in centres:
 		var near:=Bed.key(origin.x,origin.y)
 		for x in range(-4,5):
 			for z in range(-4,5):
@@ -65,9 +78,11 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 				if _field.sectors.has(k) and not _cache.has(k):
 					_request(k)
 					if d<=12.:_publish(k,true)
-				if d<=67. and not _colliders.has(k):
+				# Remote cuts need their actual faces. Do not substitute a
+				# flat height map above a gallery while its job is pending.
+				if d>67. and (not _at_relay(k) or _tasks.has(k)):continue
+				if not _colliders.has(k):
 					_collision(k)
-		if eye==anchor:break
 
 
 func _distance(k:Vector2i,q:Vector2)->float:
@@ -80,7 +95,10 @@ func _pick(k:Vector3i)->void:
 	var start:=Vector2(k.x,k.z)
 	var end:=start+Vector2.ONE*side
 	var d:=minf(_eye.distance_to(_eye.clamp(start,end)),_anchor.distance_to(_anchor.clamp(start,end)))
-	if side>TILE and d<maxf(float(side)*_lod,100.):
+	# At maximum zoom the opposite edge of a panned work area can be
+	# farther than 100 m from the camera. Keep those cut faces visible.
+	var detailed:=d<maxf(float(side)*_lod,100.)
+	if side>TILE and (detailed or (_relay.is_finite() and _relay.distance_to(_relay.clamp(start,end))<=RELAY_RADIUS)):
 		var half:=side>>1
 		_pick(Vector3i(k.x,half,k.z))
 		_pick(Vector3i(k.x+half,half,k.z))
@@ -204,7 +222,7 @@ func _publish(k:Vector2i,wait:=false)->void:
 		node.scale=Vector3.ONE
 		node.custom_aabb=AABB()
 		node.mesh=_cache[k].mesh
-	if _colliders.has(k):_collision(k)
+	if _colliders.has(k) or _at_relay(k):_collision(k)
 
 
 func _drain()->void:

@@ -3,6 +3,7 @@ extends Node3D
 ## Geometry displayed in the visor is exactly the transaction committed on use.
 const Miniature:=preload("res://scripts/frontier/play/miniature.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
+const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
 var _budget:=preload("res://scripts/frontier/industry/order_budget.gd").new()
 var shared_parts:={}
 var skid:=0
@@ -112,6 +113,7 @@ func survey_drive(id:int)->void:
 	course=m.get("drive",{}).get("plan",Operator.Course.STANDARD).duplicate()
 
 func cancel(exit_mast:=true)->void:
+	if mast and w.visor.headline==_survey_label():w.visor.duration=0.
 	_built=[]
 	installed=false
 	shared_parts={}
@@ -169,31 +171,36 @@ func undo_step()->bool:
 	_cooldown=0.
 	return true
 
-func survey(id:int=0)->void:
+func _survey_label()->String:
+	return ("Remote" if remote else "Local")+" relay %03d"%mast
+
+func survey(id:int=0)->bool:
 	if mast and not id:
 		cancel()
-		return
-	var here:Vector3=w.actor.position
-	if not id:id=w.works.nearest("mast",here,36.)
-	if not id or not w.works.power(id):
+		return true
+	if not id:id=Relay.nearby(w)
+	if not id:
 		w.report("Survey mast","Stand within 36 m of a powered relay")
-		return
-	if here.distance_to(w.works.sites[id].pos)>36.:
-		if not (w.works.remote_ok(id) and (w.career.has("robotics") or w.sandbox) and w.actor.comfortable):
-			w.report("Remote survey","Visit the site and supply a powered relay and depot. Operate it from home.")
-			return
-		remote=id
+		return false
+	var q:=Relay.report(w,id)
+	if not q or q.issue:
+		w.report("Survey mast",Relay.reason(q.get("issue","gone"),id))
+		return false
+	remote=id if q.remote else 0
 	mast=id
 	focus=w.works.sites[id].pos
 	direction=w.actor.yaw
 	altitude=17.
 	tilt=-.96
-	w.report("Relay %03d"%id,"Move to pan · look to orbit · jump and precision to elevate")
+	_timer=0.
+	w.report(_survey_label(),"Move to pan · look to orbit · jump and precision to elevate")
+	return true
 
 func orbit(dt:float,active:bool)->void:
 	if not mast:return
-	if not w.works.power(mast) or (remote and (not w.works.remote_ok(remote) or not w.actor.comfortable)):
-		w.report("Survey link lost","Check mast power and atmosphere")
+	var issue:=Relay.issue(w,mast,remote!=0)
+	if issue:
+		w.report("Survey link lost",Relay.reason(issue,mast))
 		cancel()
 		return
 	if active:
@@ -203,7 +210,7 @@ func orbit(dt:float,active:bool)->void:
 		var axis:Vector2=w.controls.walk()
 		focus+=Vector3(axis.x,0,axis.y).rotated(Vector3.UP,direction)*dt*maxf(8.,altitude*.65)
 		var base:Vector3=w.works.sites[mast].pos
-		focus=base+(focus-base).limit_length(36.)
+		focus=base+(focus-base).limit_length(Relay.REACH)
 		altitude=clampf(altitude+dt*12.*(float(w.controls.held("jump"))-float(w.controls.held("slow"))),4.,65.)
 	var pose:=Basis(Vector3.UP,direction)*Basis(Vector3.RIGHT,tilt)
 	w.camera.transform=Transform3D(pose,focus+pose.z*altitude)
@@ -296,15 +303,15 @@ func _aim()->void:
 	title=""
 	problem=""
 	subtitle=""
+	if remote and tool!="stamp":
+		problem="Remote survey · use the Design library"
+		title=problem
+		return
 	if tool=="drive":
 		Operator.project(self)
 		return
 	if not locked and ((_last_ray.is_empty() and not bay) or (mast and at.distance_to(w.works.sites[mast].pos)>42.)):
 		problem="Aim at a reachable surface"
-		title=problem
-		return
-	if remote and tool!="stamp":
-		problem="Remote survey · choose a saved design"
 		title=problem
 		return
 	match tool:
@@ -364,7 +371,7 @@ func _place_preview()->void:
 			var dir:=Vector3.RIGHT.rotated(Vector3.UP,p.yaw*PI*.5)
 			var mid:Vector3=w.works.box(p).get_center()
 			_paths.append([mid,mid+dir*1.6,mid+dir+Vector3.UP*.35,mid+dir*1.6,mid+dir-Vector3.UP*.35])
-	var key:={"first":_active.front(),"end":_active.back(),"count":_active.size(),"revision":w.works.revision,"geo":w.geo.revision,"plan":plan_index}
+	var key:={"first":_active.front(),"end":_active.back(),"count":_active.size(),"revision":w.works.revision,"geo":w.geo.revision,"plan":plan_index,"remote":remote}
 	if key!=_previous or _cooldown<=0.:
 		var still:bool=key==_previous
 		_previous=key
@@ -381,7 +388,7 @@ func _place_preview()->void:
 		problem=_height_advice(_active[0],problem)
 	if not _proposal.has("receipt"):return
 	var receipt:Dictionary=_proposal.receipt
-	if problem=="" and not receipt.missing.is_empty():problem="Need "+w.goods(receipt.missing)
+	if problem=="" and not receipt.missing.is_empty():problem=_proposal.get("shortage","Need "+w.goods(receipt.missing))
 	if problem=="":
 		shared_parts=_budget.inspect(w.net,receipt)
 		var names:PackedStringArray=[]
@@ -499,7 +506,9 @@ func apply()->void:
 	_aim()
 	if installed:return
 	if problem!="":
-		w.report("Cannot place",problem)
+		# The stamp strip already names the current site or shortfall.
+		# A second message would resurface over the next valid anchor.
+		if not remote or tool!="stamp":w.report("Cannot place",problem)
 		return
 	var err:=""
 	match tool:

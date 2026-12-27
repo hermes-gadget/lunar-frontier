@@ -111,10 +111,10 @@ func settle_foundations(bounds:Array[AABB])->void:
 	if _galleries and not bounds.is_empty():_galleries.protect(bounds)
 
 
-func follow(physical:Vector3,view:Vector3=Vector3.INF)->void:
+func follow(physical:Vector3,view:Vector3=Vector3.INF,mast:=Vector3.INF)->void:
 	if _surface==null:return
 	if not view.is_finite():view=physical
-	_surface.follow(physical,view)
+	_surface.follow(physical,view,mast)
 	_geology.follow(physical,view)
 	_galleries.follow(view)
 

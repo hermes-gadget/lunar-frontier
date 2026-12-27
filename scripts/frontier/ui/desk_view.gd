@@ -7,6 +7,7 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const Cargo:=preload("res://scripts/frontier/ui/cargo_sheet.gd")
 const Cards:=preload("res://scripts/frontier/ui/desk_cards.gd")
+const Relay:=preload("res://scripts/frontier/ui/relay_sheet.gd")
 const FieldIndex:=preload("res://scripts/frontier/ui/desk_index.gd")
 const Map:=preload("res://scripts/frontier/ui/desk_map.gd")
 const PAGE_MARK:={
@@ -142,4 +143,7 @@ func _picture(b,id:String)->Array:
 	return []
 
 func card(b,r:Rect2,e:Dictionary)->void:
+	if e.details.has("relay"):
+		Relay.draw(b,Cards.Bench.controls(b,r,e),e)
+		return
 	Cards.draw(b,r,e)

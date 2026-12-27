@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Remote construction now shows what blocks each camera, which depots can pay and where to move the drawing. Its working area streams collision independently of the operator. Only a previously visited, powered location with its own materials can supply a remote copy.
+
 One trip takes a snapshot of a packing list. Installed pieces and spent supplies count down without deleting the next trip's plan. Each example previews the combined weight and the exact quantities it will add.
 
 Spaceport now offers a Service watch. Its Harrier drawing shows what is installed. Fuel gauges, the stock ledger and linked stations update together. The watch follows one pad until its next cargo or clearance handover, with a 30-minute limit, Grid watch protections and an explicit launch command.

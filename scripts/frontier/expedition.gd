@@ -540,8 +540,9 @@ func shortcuts()->Array:
 			["jump","Brake"],["run","High range" if freight.rover.low_range else "Low range"],
 			["use","Dismount"],["camera","Change view"],["log","Vehicle"]]
 	if freight.train:return [["use","Dismount"],["map","Map"],["log","Field desk"]]
-	if work.tool!="":return [["build","Catalogue"],["wheel","Tool options"],["back",work.back_action()]]
-	if work.mast:return [["build","Catalogue"],["camera","Leave mast"]]
+	var catalogue:="Design library" if work.remote else "Catalogue"
+	if work.tool!="":return [["build",catalogue],["wheel","Tool options"],["back",work.back_action()]]
+	if work.mast:return [["build",catalogue],["camera","Leave mast"]]
 	return [["survey","Scan  /  hold"],["wheel","Field kit"],["build","Build"],["log","Field desk"]]
 
 func scan()->void:
@@ -829,7 +830,7 @@ func input(event:InputEvent)->void:
 	elif controls.pressed(event,"wheel"):wheel.begin(false)
 	elif controls.pressed(event,"survey"):wheel.begin(true)
 	elif controls.pressed(event,"jump"):_jump=true
-	elif controls.pressed(event,"build"):book.open("build")
+	elif controls.pressed(event,"build"):book.open("blueprints" if work.remote else "build")
 	elif controls.pressed(event,"back"):work.undo_step()
 	elif controls.tool_pressed(event):_interact(false)
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -1107,7 +1108,7 @@ func _physics_process(dt:float)->void:
 	pulse=maxf(0.,pulse-dt)
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
-	geo.follow(actor.position,camera.position)
+	geo.follow(actor.position,camera.position,works.sites[work.mast].pos if work.mast else Vector3.INF)
 	if _timer<=0.:
 		_timer=.13
 		_survey()

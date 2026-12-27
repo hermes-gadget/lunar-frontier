@@ -186,6 +186,7 @@ static func card(b,r:Rect2,e:Dictionary)->void:
 	var model:Dictionary=e._sheet
 	var size:Vector3=model.bounds.size
 	var label:String=e.note if archive else b.title
+	if archive and w.work.remote:label="Mast %03d    /    Depot stock within 22 m"%w.work.remote
 	D.heading(b,r,label,e.name,"%.1f × %.1f m    /    %.1f m high"%[size.x,size.z,size.y])
 	var bottom:=Rect2(r.position.x,r.end.y-63.,r.size.x,63.)
 	var body:=r.grow_individual(0,-151.,0,-91. if e.verb else 0.)

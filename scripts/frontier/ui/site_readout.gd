@@ -42,7 +42,7 @@ static func draw(b,dock:float)->Rect2:
 			elif kit._fine:facts.append("Precision")
 			if missing:
 				bill=missing
-				detail=""
+				detail=kit._proposal.get("supply_label","")
 			elif ready:
 				bill=kit._proposal.receipt.paid
 				detail=kit.subtitle.get_slice("    /    ",0)
