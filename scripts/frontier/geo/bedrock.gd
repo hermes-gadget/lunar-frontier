@@ -201,6 +201,18 @@ func below(p:Vector3) -> float:
 	return stack.back()
 
 
+func floor_after(point:Vector3,brush:Dictionary)->float:
+	var span:=section(Vector2(point.x,point.z),brush)
+	if span.x>=span.y:return below(point)
+	# Cut the actual column. A thin roof over a cave is not a solid
+	# foundation just because the cutting tool stopped near the surface.
+	var stack:Array[float]=column(point.x,point.z)
+	apply_slice(stack,span,brush.mode)
+	for i in range(1,stack.size(),2):
+		if point.y<stack[i]:return stack[i-1]
+	return stack.back()
+
+
 func _clear_bound(sector:Vector2i)->void:
 	if _skyline.is_empty():return
 	var x:=clampi((sector.x+LIMIT)/TILE,0,CELLS-1)
@@ -243,7 +255,7 @@ func solid(p:Vector3) -> bool:
 # Integrate exactly along Y over the half-metre mesh lattice. For every
 # vertical sample, excavation and filling are measured independently. A
 # repeated brush, or an overlapping tunnel, cannot yield the same spoil twice.
-func preview(op:Dictionary, protect:Array,check_fill:=Callable()) -> Dictionary:
+func preview(op:Dictionary, protect:Array,check_fill:=Callable(),check_cut:=Callable()) -> Dictionary:
 	var result:={"ok":false,"cut":0.,"fill":0.,"bounds":AABB(),"reason":"Invalid cutting profile"}
 	if not (op.get("mode","") in CUT_TYPES and op.get("pos") is Vector3):return result
 	var brush:=prepare(op)
@@ -290,8 +302,9 @@ func preview(op:Dictionary, protect:Array,check_fill:=Callable()) -> Dictionary:
 						if exclusion.intersects(cell):
 							result.reason="Clear people and equipment from the work area"
 							return result
-					if not removing and check_fill.is_valid():
-						var blocked:String=check_fill.call(cell)
+					var guard:=check_cut if removing else check_fill
+					if guard.is_valid():
+						var blocked:String=guard.call(cell)
 						if blocked!="":
 							result.reason=blocked
 							return result

@@ -52,7 +52,9 @@ func _launch()->bool:
 	var crossing:=PackedVector3Array([p+Vector3(0.,10.,-25.),p+Vector3(0.,10.,25.)])
 	var diagonal:=PackedVector3Array([p+Vector3(-6.,10.,-20.),p+Vector3(24.,10.,2.)])
 	var canopy:Dictionary=w.works.snap("depot",p+Vector3.UP*11.,0,true,0)
+	var overhead:={"mode":"tunnel","pos":p+Vector3.UP*8.,"size":Vector3(6,4,8),"yaw":0.}
 	if not verify(Design.clearance(w,crossing)=="","Corridor is open before takeoff"):return false
+	if not verify(w.ops.mole.guard(overhead,0)=="","Mole sweep clear before launch"):return false
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	for i in 2:await pad(JOY_BUTTON_DPAD_DOWN)
 	if not verify(w.book.current().id=="launch_feed","Select launch feed"):return false
@@ -89,6 +91,7 @@ func _launch()->bool:
 			line=d.lines[car.line]
 			if not verify(car.mode=="out" and car.phase>=was and car.phase<was+.2 and d.air.pads=={a:flight_id,b:flight_id} and car.grid_kj==paid,"Resume the same paid flight holding both pads"):return false
 			if not verify(w.works.check(canopy).contains("Skipjack"),"Protect the vertical approach from new buildings"):return false
+			if not verify(w.ops.mole.guard(overhead,0).contains("Skipjack"),"Stop powered cutting in the descent corridor after reload"):return false
 			if not verify(Design.clearance(w,crossing,[],"power").contains("Skipjack"),"Deny a wire crossing the approach after reload"):return false
 			if not verify(Design.clearance(w,diagonal)=="","Allow a safe diagonal even when its overall bounds cross the approach"):return false
 			# Large supported fill reaches the vertical approach above
@@ -109,6 +112,7 @@ func _launch()->bool:
 		if landing and car.mode=="home":break
 	if not verify(ascent and coast and landing and car.mode=="home" and d.air.pads.is_empty(),"Unassisted powered flight and return"):return false
 	if not verify(Design.clearance(w,crossing)=="" and not w.works.check(canopy).contains("Skipjack"),"Lift flight restrictions on touchdown"):return false
+	if not verify(w.ops.mole.guard(overhead,0)=="","Release the Mole guard after touchdown"):return false
 	if not verify(w.net.machines[depots[1]].stock.get("frame")==8 and d.delivered.get("frame")==8,"Arrive with original loaded count"):return false
 	if not verify(car.grid_kj==paid and car.paid_pairs>0 and car.reserve==0,"No second charge"):return false
 	await face(p+Vector3.UP*1.5)

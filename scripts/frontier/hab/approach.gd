@@ -55,17 +55,6 @@ static func blocks(h,door:Dictionary,other:Dictionary,volume:AABB)->bool:
 		if box.intersects(volume):return true
 	return false
 
-static func _after(point:Vector3,bed,brush:Dictionary)->float:
-	var span:=Bed.section(Vector2(point.x,point.z),brush)
-	if span.x>=span.y:return bed.below(point)
-	# Cut the actual column. A thin roof over a cave is not a solid
-	# foundation just because the cutting tool stopped near the surface.
-	var stack:Array[float]=bed.column(point.x,point.z)
-	Bed.apply_slice(stack,span,brush.mode)
-	for i in range(1,stack.size(),2):
-		if point.y<stack[i]:return stack[i-1]
-	return stack.back()
-
 static func _walking(local:Vector3,toe:Vector3,foot:Vector3)->bool:
 	if not foot.is_finite() or absf(local.x)>LIP_WIDTH*.5+.32:return false
 	var t:=(local.z-toe.z)/(foot.z-toe.z)
@@ -83,7 +72,7 @@ static func earth(w:Node,p:Dictionary,brush:Dictionary)->String:
 	if p.kind not in h.catalog:return ""
 	var shape:String=h.shape(p)
 	if shape not in ["module","lock","floor","column"]:return ""
-	var level:=_after.bind(w.geo.bed,brush)
+	var level:Callable=w.geo.bed.floor_after.bind(brush)
 	if brush.mode!="fill" and h.rooted(p):
 		var limit:=.55 if shape=="column" else 3.8
 		if p.pos.y-level.call(p.pos)>limit:return SUPPORT

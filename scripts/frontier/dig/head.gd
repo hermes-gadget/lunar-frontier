@@ -6,6 +6,7 @@ const Course=preload("res://scripts/frontier/dig/course.gd")
 const Bed=preload("res://scripts/frontier/geo/bedrock.gd")
 const Routing=preload("res://scripts/frontier/sim/routing.gd")
 const Approach:=preload("res://scripts/frontier/hab/approach.gd")
+const Clearance:=preload("res://scripts/frontier/dig/clearance.gd")
 var w:Node
 
 
@@ -19,7 +20,7 @@ func engaged(id:int)->bool:
 	return m.get("kind")=="roadheader" and Course.busy(m)
 
 
-func _people(zone:AABB)->String:
+func _traffic(zone:AABB)->String:
 	for p:Vector3 in w.occupants():
 		if zone.intersects(AABB(p-Vector3(.46,.3,.46),Vector3(.92,2.35,.92))):
 			return "Clear people from the cutting path"
@@ -27,7 +28,8 @@ func _people(zone:AABB)->String:
 		var rover:Vector3=w.freight.rover.position
 		if zone.intersects(AABB(rover-Vector3(3.8,1.,3.8),Vector3(7.6,4.,7.6))):
 			return "Move Kestrel clear of the cut"
-	return ""
+	if w.freight.carrier and w.freight.carrier.overlaps(zone):return "Move the Outrider clear of the cut"
+	return w.freight.transit.flight_conflict(zone)
 
 
 func _sweep(op:Dictionary)->AABB:
@@ -44,7 +46,7 @@ func guard(op:Dictionary,id:int)->String:
 	# remove its support without cutting into the building itself.
 	var brush:=Bed.prepare(op)
 	var zone:AABB=brush.bounds.grow(.35)
-	var issue:=_people(_sweep(op))
+	var issue:=_traffic(_sweep(op))
 	if issue!="":return issue
 	if zone.intersects(AABB(w.geo.spawn-Vector3(2.5,.8,2.5),Vector3(5.,4.8,5.))):
 		return "Keep clear of the descent stage"
@@ -58,7 +60,7 @@ func guard(op:Dictionary,id:int)->String:
 			if site.kind in Approach.FRONT:
 				for box in Approach.passage(w.hab,site):
 					if zone.intersects(box):return Approach.KEEP
-			issue=Approach.earth(w,site,brush)
+			issue=Clearance.foundation(w,site,brush)
 			if issue:return issue
 		if site.kind=="roadheader" and engaged(site.id):
 			var other:Dictionary=w.net.machines[site.id]
@@ -72,6 +74,7 @@ func guard(op:Dictionary,id:int)->String:
 	for line:Dictionary in w.freight.transit.lines.values():
 		if line.kind!="hopper" and Routing.cuts(zone.grow(2.),line.path):
 			return "Keep the freight route clear"
+		if not Clearance.piers(w,line,zone).is_empty():return Clearance.BRIDGE
 	return ""
 
 
@@ -184,7 +187,7 @@ func tick(m:Dictionary,dt:float)->void:
 	if not m.running:return
 	m.status=Course.station_label(m)
 	var op:=Course.stroke(m,j.plan,j.index)
-	var warning:=_people(_sweep(op))
+	var warning:=_traffic(_sweep(op))
 	if warning!="":
 		_hold(m,warning)
 		return

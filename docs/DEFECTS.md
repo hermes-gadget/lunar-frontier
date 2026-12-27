@@ -166,6 +166,8 @@
 | F160 | At −7,968 m a vertical ray could miss both the floor and the ceiling at a gallery tile join before and after reload. | Overlap the outer collision vertices by a millimetre per tile. Probe the centre of every join and its immediate neighbours at all four corners across streaming and save/load. |
 | F161 | The previous 12-second rule emptied a pack carrying 5 kg of cargo 124.81 m above Landing Bench and caused a 20.13 m/s impact. | Compute the reserve from clearance, inertia and available acceleration. Coast to the braking point and limit the final impulse to remaining fuel. Test a quick save during descent, actual deck collision and manual cutoff. |
 | F162 | Equipment could select a nearer oxygen tank while a full hydrogen tank was in range. Refuelling from a particular tank could also target a different one. | Respect the selected reservoir. Inventory looks for the nearest stocked hydrogen tank within 12 m. Check the before and after contents of three reservoirs. |
+| F163 | Hand tools could bury a recovery case and a working conveyor, cut away the road under a Tern or leave a paid depot suspended above the ground. | Compare actual cuts and fills with cases, machine supports, lines, Switchback legs and live routes. Reject the change before billing spoil. Exercise deep underpasses and excavation of previously buried cases. |
+| F164 | An excavation plan near the north survey edge needed a cold restart, loss of power, streamed completion and an out-of-range final stroke in one test. | Reject a three-stroke pass that leaves the map. Save and reload the legal two-stroke pass, interrupt it and verify the completed grade and spoil at the outer edge. |
 
 ## Original campaign archive
 

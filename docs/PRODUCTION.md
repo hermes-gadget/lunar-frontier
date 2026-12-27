@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Earthworks now test the columns actually cut or filled. A stockpile cannot swallow a recovery case, a conveyor or a train. A deep tunnel can still pass under a road. The Mole checks a full proposed pass and its next individual stroke, including after a cold restart at the survey boundary.
+
 The flight pack now reads floor distance in caves and above structures, estimates fuel for braking from the current height, velocity and payload, and warns before taking over. Descent can coast without burning gas. The pilot retains a manual cutoff. Reserving gas for a landing survives a save.
 
 Underground collision extends one millimetre past the outer edge of a terrain tile. Neighbouring galleries now meet at the surveyed corners even when Jolt rounds the two meshes in opposite directions. Saved edits and visible geometry are unchanged.

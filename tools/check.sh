@@ -42,7 +42,7 @@ frontier=(
     frontier/daylight frontier/batch_orders frontier/queue_moves frontier/sampler_rig frontier/sampler_run frontier/outcrop_view frontier/control_room
     frontier/clasts frontier/shore_power frontier/crew_lift frontier/commission frontier/hearth_ledger frontier/seal_console frontier/return_walk
     frontier/interiors frontier/interiors_catalogue frontier/ice_grade frontier/jack_arc frontier/tyre_contacts frontier/lettering frontier/housing frontier/restart_bank
-    frontier/cavern frontier/gallery_chart frontier/route_changes frontier/line_fit frontier/rack frontier/collect frontier/track_log frontier/clearance
+    frontier/cavern frontier/earth_access frontier/earth_rim frontier/gallery_chart frontier/route_changes frontier/line_fit frontier/rack frontier/collect frontier/track_log frontier/clearance
     frontier/districts frontier/tern_power frontier/mix_stress frontier/roadheader frontier/rail_blocks frontier/rail_review frontier/mole_art
     frontier/return_freight frontier/road_clearance frontier/return_route frontier/freight_goal
     frontier/hopper frontier/hopper_run frontier/specimens frontier/lithology frontier/contact frontier/industrial_power frontier/drain

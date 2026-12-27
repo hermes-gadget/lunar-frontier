@@ -104,6 +104,8 @@ Each named gallery has a survey post in one of its branches. Its display gives a
 
 ### Tunnel with a Mole
 
+Clear the site before grading. Collect loose cargo and rescue cases. Move the trailer and check freight paths, bridge legs and machinery footings. You can still dig a tunnel under a road or fill around a route if the changed ground leaves the supports and travel path intact. You can uncover a case buried in an earlier save by digging toward it from above.
+
 In Era 06, look under **Earthworks** or **Production** for the Mole roadheader. Face its arrow into the hill and provide an 18 kW supply. Inspect the launch skid and choose **Survey a pass**. Check which way the floor slopes before committing. A negative gradient descends into rock. The default tunnel is 48 m long. The cutter can travel 192 m in one pass.
 
 Use the wheel or left and right on the D-pad to change length. Use **G** or **RB** to switch between a tunnel and a graded bed. Open the tool options to set floor height, gradient and cross section. A tunnel needs continuous ground beneath the tracks. If the survey finds an open span, grade a supporting bed first or lower the floor. The projection shows work, energy and spoil before you engage.
