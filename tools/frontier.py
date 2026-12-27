@@ -27,6 +27,10 @@ LEGS = {
     "heavy": ("heavy", []),
     "quarters": ("quarters", []),
     "shore": ("life_support", []),
+    "provisions": ("provision", []),
+    "trail": ("ice_trail", []),
+    "ice": ("frozen", []),
+    "haul": ("first_load", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {
