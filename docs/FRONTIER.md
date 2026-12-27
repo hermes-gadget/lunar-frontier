@@ -154,6 +154,16 @@ Open **Field desk → Power forecast**. The orange line shows steady demand with
 
 **Shift clock → Until tracked order is ready** waits for all finished goods in local construction stock. It stops for a grid interruption, a forecast warning, oxygen at 30%, a heat trip or 35 seconds without progress. Check nearby machine outputs and conveyor status when a job stalls.
 
+### Decide what to haul back
+
+Open **Programme → Haul estimate** before a long trip. The same command at a surface miner or gallery borer selects its mineral. Compare the current and following eras, the remaining campaign through Mars, or just the current shipment. **Unlocks → Price era** isolates a future delivery.
+
+For example, pricing Beneath the Surface and Industrial Independence together shows two parcels of zircon. The first goes into the bit order. The second goes into flight hardware. Both count toward the six you need to extract.
+
+These are raw amounts for fresh batches using standard recipes. Delivered goods come off the bill. Stock, installed upgrades and active work orders are shown separately or left out. The estimate for the spaceport includes its three buildings and remaining flight cargo at the closest pad. Price tanks, depots, power and connections separately. For the exact bill in your present workshop use **Shipment → Plan complete shipment**.
+
+Use **Find stock** to check existing storage or **Scan seams** to send a new survey pulse. Scanning is available at the same era as on the mineral wheel. Looking at future costs alone reveals no deposits.
+
 ## Driving and clearing a route
 
 The display above Kestrel's cargo deck shows the heaviest material and the combined mass on board. Open **Cargo deck** for the full manifest. The rover can carry 1,100 kg before the suspension upgrade. Park close to a new build site to supply it directly.

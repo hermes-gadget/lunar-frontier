@@ -46,13 +46,26 @@ LEGS = {
     "remodel": ("lab_remodel", []),
     "study": ("analysis_bench", []),
     "reclamation": ("reclamation", []),
+    "relays": ("relays", []),
+    "outfit": ("west_kit", []),
+    "bench_road": ("west_trail", ["--bench"]),
+    "ridge_road": ("west_trail", ["--ridge"]),
+    "west": ("west_trail", []),
+    "ilmenite": ("west_mine", []),
+    "alloy_load": ("west_load", []),
+    "east_ridge": ("eastbound", ["--ridge"]),
+    "east_bench": ("eastbound", ["--bench"]),
+    "yard_return": ("eastbound", []),
+    "shields": ("shields", []),
 }
+OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {
     "line": ("duplicate_line",),
     "rollout": ("ride_pin", "road_test", "roadside"),
     "provisions": ("cornering",),
     "optics": ("stock_finder",),
+    "ilmenite": ("haul",),
 }
 
 
@@ -124,9 +137,13 @@ def main():
     source_option.add_argument("--landings", action="store_true",
                                help="Play two independent opening routes in each of the five districts")
     parser.add_argument("--through", choices=LEGS, default=list(LEGS)[-1])
+    parser.add_argument("--standard", action="store_true",
+                        help="Use only standard recipes, skipping the optional specimen expedition")
     parser.add_argument("--output", type=Path, help="New folder under which to keep logs, saves and stills")
     config = parser.parse_args()
     config.quality = config.quality or ("high" if config.review else "headless")
+    if config.standard and (config.review or config.branches or config.landings or config.through in OPTIONAL):
+        parser.error("Use --standard on a campaign journey with a required endpoint")
     if config.review and config.quality == "headless":
         parser.error("Stills need a graphical renderer")
     source_path = config.review or config.resume or config.branches
@@ -137,6 +154,10 @@ def main():
             parser.error("Choose a campaign report with a matching seed and recognised chapters")
         if config.resume:
             final = next(reversed(saves))
+            if source.get("standard"):
+                config.standard = True
+            if config.standard and (config.through in OPTIONAL or OPTIONAL.intersection(saves)):
+                parser.error("Resume a standard route before the optional expedition or after bypassing it")
             if list(LEGS).index(final) >= list(LEGS).index(config.through):
                 parser.error(f"Choose an endpoint after {final}")
     out = (config.output or ROOT / "build/frontier" / time.strftime("journey-%Y%m%d-%H%M%S")).resolve()
@@ -146,6 +167,7 @@ def main():
         "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)),
         "seed": 115810,
+        "standard": config.standard,
         "legs": [],
     }
     if config.branches:
@@ -193,9 +215,11 @@ def main():
     elif config.review:
         start_at = list(LEGS).index(next(iter(saves)))
     for name in list(LEGS)[start_at:]:
+        if config.standard and name in OPTIONAL:
+            continue
         if config.review:
             if name not in saves:
-                break
+                continue
             previous = config.review / name / "quick.lfc"
             if digest(previous) != saves[name]:
                 sys.exit(f"Save changed after recording. Check {previous}.")

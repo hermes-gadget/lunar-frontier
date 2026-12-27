@@ -8,6 +8,7 @@ const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
 const SupplyPages:=preload("res://scripts/frontier/ui/stores.gd")
 const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
+var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
 const DESK:={
 	"orders":["Programme","Deliveries and operating milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
 	"craft":["Field fabricator","Turn samples into structural parts","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
@@ -138,6 +139,7 @@ func populate()->void:
 			heading("Field manual","Reference",[])
 			for r in HELP:row(r[0],r[0],"Engineering notes",r[1],"")
 		"orders":_orders()
+		"haul":haul.populate(self)
 		"research":_research()
 		"shift":
 			heading("Shift clock","Operations",[],false)
@@ -181,14 +183,16 @@ func _orders()->void:
 				var verb:="View shipment" if goal.title=="Deliver programme stock" else "Plan parts" if build!="" else ""
 				row("design/"+build if build!="" else "task"+str(index),goal.title,goal.note,goal.note+"\n\n"+Career.FOCUS[w.career.era],verb,"", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
 				index+=1
+			haul.link(self)
 		1:
 			_shipment()
+			haul.link(self)
 		2:
 			for i in Career.ERAS.size():
 				var names:PackedStringArray=[]
 				for card in w.works.cards.values():
 					if card.era==i:names.append(card.name)
-				row(str(i),Career.ERAS[i],"%d designs"%names.size(),Career.FOCUS[i]+"\n\n"+"  ·  ".join(names),"","","OPEN" if i<=w.era() else "LOCKED")
+				row(str(i),Career.ERAS[i],"%d designs"%names.size(),Career.FOCUS[i]+"\n\n"+"  ·  ".join(names),"Price era" if i>=w.era() and i<9 else "","","OPEN" if i<=w.era() else "LOCKED")
 		3:
 			for r in w.career.receipts:
 				row(str(r.era),Career.ERAS[r.era],"%.1f hours"%(r.time/3600.),"Delivered\n"+w.goods(r.delivered),"")
@@ -293,8 +297,11 @@ func invoke(id:String,aux:bool)->void:
 				close()
 				w.map.open()
 			else:child(id,{"id":0})
+		"haul":haul.invoke(self,id,aux)
 		"orders":
-			if id.begins_with("crew/"):
+			if id=="haul":haul.open(self)
+			elif tab==2 and id.is_valid_int() and int(id)>=w.era() and int(id)<9:haul.open(self,"",int(id))
+			elif id.begins_with("crew/"):
 				change_tab(4-tab)
 				var target:="design/crew_wing"
 				if w.career.era==4:target="design/workshop"

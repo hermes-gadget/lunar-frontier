@@ -22,7 +22,7 @@ func begin(scan:bool)->void:
 	if scan:
 		_stock={}
 		for k in ORES:
-			if not w.sandbox and ((k=="ice" and w.era()<2) or (k in ["sulphur","ilmenite"] and w.era()<3) or (k in ["nickel","zircon"] and w.era()<4)):continue
+			if not w.sandbox and w.era()<w.net.book.PULSE_ERA[k]:continue
 			options.append(k)
 			labels.append(w.item(k))
 		index=maxi(0,options.find(w.pilot.preferred))

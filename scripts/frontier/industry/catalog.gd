@@ -4,6 +4,7 @@ const Book = preload("res://scripts/sim/process_book.gd")
 const Old = preload("res://scripts/sim/catalog.gd")
 const Extra = preload("res://scripts/frontier/industry/processes.gd")
 const RAW := {"ore":0,"basalt":0,"silica":0,"ice":1,"ilmenite":2,"sulphur":2,"nickel":3,"zircon":3}
+const PULSE_ERA:={"ore":0,"basalt":0,"silica":0,"ice":2,"ilmenite":3,"sulphur":3,"nickel":4,"zircon":4}
 const FLUIDS := ["brine","water","hydrogen","oxygen","air","coolant","spent_coolant","oxygen_liquid","hydrogen_liquid","argon","distillate","nitrogen","helium"]
 const MASS := {"ore":8.,"basalt":9.,"silica":6.,"ice":11.,"ilmenite":12.,"frame":8.,"plate":3.,
 	"wire":1.,"tiles":4.,"seal":.5,"filter":1.,"cable":2.,"glass":4.,"steel":6.,"iron":6.,"alloy":5.,
