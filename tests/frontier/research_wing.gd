@@ -21,15 +21,19 @@ func carry_lab()->bool:
 	return await reload()
 
 func shell_and_gas()->bool:
+	var rear:int=w.works.nearest("room",w.works.sites[home].pos)
+	return await extend_home(rear,{"glass":1,"processor":1,"grow_bed":1,"nutrient":1},"166-hull")
+
+func extend_home(parent:int,remaining:Dictionary,shot:String)->bool:
 	var p:Vector3=w.works.sites[home].pos
-	var quarters:Dictionary=w.works.sites[w.works.nearest("room",p)]
+	var quarters:Dictionary=w.works.sites[parent]
 	var rear:Vector3=quarters.pos+Vector3.FORWARD*8.
 	if not await walk(surface(p+Vector3(-11,0,16)),.65):return false
 	if not await walk(surface(rear+Vector3.LEFT*9.),.6):return false
-	if not await place("room",surface(rear),2,"166-hull"):return false
+	if not await place("room",surface(rear),2,shot):return false
 	room_id=last_id
-	if not verify(w.hab.links[quarters.id].values().has(room_id),"Research lab attached behind crew quarters"):return false
-	if not verify(w.works.target_items(w.pilot.checklist)=={"glass":1,"processor":1,"grow_bed":1,"nutrient":1},"Only the two apparatus bills left"):return false
+	if not verify(w.hab.links[quarters.id].values().has(room_id),"Habitat extended from rear collar"):return false
+	if not verify(w.works.target_items(w.pilot.checklist)==remaining,"Only the equipment bill remains"):return false
 	if not await walk(surface(p+Vector3(-11,0,16)),.65):return false
 	var ramp:Vector3=w.hab.entry(home)
 	if not await walk(surface(ramp+Vector3.BACK*3.),.45) or not await walk(ramp,.7,false):return false

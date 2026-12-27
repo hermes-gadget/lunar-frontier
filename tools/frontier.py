@@ -57,6 +57,8 @@ LEGS = {
     "east_bench": ("eastbound", ["--bench"]),
     "yard_return": ("eastbound", []),
     "shields": ("shields", []),
+    "medical": ("medical", []),
+    "clinic": ("recovery_room", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
