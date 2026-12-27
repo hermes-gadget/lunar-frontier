@@ -2,6 +2,8 @@ extends "res://scripts/frontier/hab/layout.gd"
 ## Independent pressure domains. Breaking a connection shuts its collars.
 ## Dormant rooms use the same mass and energy rules as occupied rooms.
 const Enclosure := preload("res://scripts/frontier/hab/enclosure.gd")
+const Egress := preload("res://scripts/frontier/hab/egress.gd")
+const Approach := preload("res://scripts/frontier/hab/approach.gd")
 const Fittings := preload("res://scripts/frontier/hab/fittings.gd")
 const Lift := preload("res://scripts/frontier/hab/pressure_lift.gd")
 const Recovery:=preload("res://scripts/frontier/hab/reclamation.gd")
@@ -98,8 +100,10 @@ func can_remove_group(removed:Dictionary,occupants:Array=[])->String:
 		var p:Dictionary=pieces[id]
 		var box:=bounds(p).grow(.4)
 		for at:Vector3 in occupants:
-			if box.has_point(at) or (catalog[p.kind].rated and owners.has(id) and zone_at(at)==owners[id]):
-				return "Clear occupants from this structure first."
+			if box.has_point(at):return "Clear occupants from this structure first."
+			if Approach.occupied(self,p,at):return "Step off the airlock ramp first."
+	var issue:=Egress.removal(self,removed,occupants)
+	if issue:return issue
 	if unsupported_without(removed):return "Support the connected pieces before removing this one."
 	return ""
 

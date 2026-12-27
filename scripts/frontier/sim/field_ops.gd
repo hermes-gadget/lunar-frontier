@@ -1,6 +1,7 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Spall:=preload("res://scripts/world/spall.gd")
+const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 var w:Node
 var mole:=preload("res://scripts/frontier/dig/head.gd").new()
 var collection:=preload("res://scripts/frontier/sim/specimens.gd").new()
@@ -426,16 +427,34 @@ func fuel()->String:
 	w.pilot.propellant=minf(180.,w.pilot.propellant+n*30.)
 	return "Flight reserve · %d seconds"%w.pilot.propellant
 
+func _fill(cell:AABB,access:Array[AABB],flight:bool)->String:
+	for box in access:
+		if cell.intersects(box):return Approach.KEEP
+	return w.freight.transit.flight_conflict(cell) if flight else ""
+
 func terrain(op:Dictionary,apply:bool)->Dictionary:
-	var keep:=[AABB(w.geo.spawn-Vector3(2.2,.8,2.2),Vector3(4.4,4.5,4.4)),AABB(w.actor.position-Vector3(.36,.02,.36),Vector3(.72,1.96,.72))]
+	var keep:=[AABB(w.geo.spawn-Vector3(2.2,.8,2.2),Vector3(4.4,4.5,4.4))]
+	for feet:Vector3 in w.occupants():
+		keep.append(AABB(feet-Vector3(.36,.02,.36),Vector3(.72,1.96,.72)))
 	for piece in w.works.sites.values():
 		if piece.pos.distance_to(op.pos)<60.:keep.append(w.works.box(piece))
 	var result:Dictionary=w.geo.preview(op,keep)
 	if not result.ok:return result
-	if result.fill>0. and w.freight.transit.flight_conflict(result.bounds)!="":
+	var access:Array[AABB]=[]
+	var brush:=Approach.Bed.prepare(op)
+	var nearby:AABB=result.bounds.grow(26.)
+	for p in w.hab.pieces.values():
+		if not nearby.has_point(p.pos):continue
+		var issue:=Approach.earth(w,p,brush)
+		if issue:return {"ok":false,"reason":issue,"bounds":result.bounds}
+		if result.fill>0. and p.kind in Approach.FRONT:
+			for box in Approach.passage(w.hab,p):
+				if box.intersects(result.bounds):access.append(box)
+	var flight:bool=result.fill>0. and w.freight.transit.flight_conflict(result.bounds)!=""
+	if flight or access:
 		# Grade tools can dig one end and raise the other. Check the
 		# added material alone, including the edge of rounded fills.
-		result=w.geo.preview(op,keep,w.freight.transit.flight_conflict)
+		result=w.geo.preview(op,keep,_fill.bind(access,flight))
 		if not result.ok:return result
 	var delta:float=result.cut-result.fill
 	if spoil+delta<-.001 and not w.unlimited:

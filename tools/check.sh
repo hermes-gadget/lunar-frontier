@@ -33,7 +33,7 @@ frontier=(
     frontier/port frontier/harrier_plate frontier/service_watch frontier/flight_shift frontier/flight_views
     frontier/objective_prints frontier/objectives
     frontier/first_light frontier/pack_binding frontier/field_run frontier/catalogue frontier/interface frontier/transactions
-    frontier/refit frontier/refit_station frontier/factory_scale frontier/pressure_grids
+    frontier/refit frontier/refit_station frontier/factory_scale frontier/pressure_grids frontier/pressure_access frontier/lock_access
     frontier/handbook frontier/manual_lookup frontier/freight_prints
     frontier/hotbar_records frontier/named_hotbars frontier/hotbar_field
     frontier/room_services frontier/room_desk frontier/crew_dispatch frontier/berth_stock frontier/hold_slots frontier/common_room

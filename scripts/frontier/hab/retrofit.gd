@@ -125,6 +125,10 @@ static func _near(w:Node,id:int)->bool:
 
 static func _pressurised(hab,p:Dictionary)->bool:
 	if hab.hull.cells.is_empty():return false
+	# Several small bays can share one long wall. Its midpoint may lie
+	# entirely in a dry bay while another part still carries pressure.
+	for room in hab.hull.boundaries:
+		if hab.hull.boundaries[room].has(p.id) and hab.zones[room].air>.001:return true
 	var size:Vector3=hab.dims(p)
 	var centre:Vector3=hab.bounds(p).get_center()
 	var normal:=Vector3.UP if size.y<1. else Layout.turn(Vector3.BACK,p.yaw)

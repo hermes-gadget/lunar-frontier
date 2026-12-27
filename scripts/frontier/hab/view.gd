@@ -19,6 +19,7 @@ const Solid := preload("res://scripts/structures/solid.gd")
 const Catalog := preload("res://scripts/frontier/hab/catalog.gd")
 const Flange := preload("res://scripts/frontier/hab/flange.gd")
 const LandingPiles:=preload("res://scripts/frontier/hab/landing_piles.gd")
+const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 var _piles:=LandingPiles.new()
 var _feet:={}
 var _surface
@@ -124,6 +125,9 @@ func sync()->void:
 	if _surface and _relief!=_surface.revision:
 		_relief=_surface.revision
 		refit=true
+		for id in hab.state:
+			var panel:Dictionary=hab.pieces[id]
+			if panel.kind in Approach.FRONT:_lip(models[id],panel)
 	if refit:
 		for id in _feet:
 			_piles.fit(models[id],id,_piles.profile(hab,hab.pieces[id]),Hearth.LIGHT_MASK)
@@ -193,7 +197,7 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 			action.console=SealConsole.new()
 			action.console.mount(base,p.id,_quality)
 		# A telescoping lip keeps the entry reachable on uneven terrain.
-		_lip(base,p,-12.6,-.9,2.05)
+		_lip(base,p)
 	elif p.kind in ["workshop","crew_wing"]:
 		var wing:=Wing.new()
 		base.add_child(wing)
@@ -330,21 +334,34 @@ func _shoes(base:Node3D,body:StaticBody3D,p:Dictionary)->void:
 		_draw(base,"Jack",at-Vector3.UP*depth,Vector3(.76,(depth-.18)/4.,.76))
 		if depth>.6:Solid.box(body,at-Vector3.UP*(depth*.5),Vector3(.42,depth,.42))
 
-func _lip(base:Node3D,p:Dictionary,z:float,y:float,width:float)->void:
-	var toe:=Vector3(0,y,z)
-	var origin:Vector3=hab.turn(toe,p.yaw)+p.pos
-	var diff:float=origin.y-hab.floor_level(origin)
-	if diff<.1 or diff>4:return
-	var length:=maxf(1.5,diff*2.4)
-	var end:=toe+Vector3.FORWARD*length
-	end.y=hab.floor_level(hab.turn(end,p.yaw)+p.pos)-p.pos.y-.08
+func _lip(base:Node3D,p:Dictionary)->void:
+	var toe:=Approach.threshold(p)
+	var end:=Approach.end(hab,p)
+	var body:=base.get_node_or_null("AccessDeck") as StaticBody3D
+	if body and body.get_meta("foot")==end:return
+	# Keep the same mesh when the ground moves. The lock's powered
+	# strips retain references to its emissive surfaces across cycles.
+	if not body:
+		body=Solid.fixed(base,"AccessDeck")
+		body.set_meta("piece_id",p.id)
+		_draw(body,"Deck").name="Tread"
+		Solid.box(body,Vector3.ZERO,Vector3.ONE).name="Surface"
+	body.set_meta("foot",end)
+	body.visible=end.is_finite()
+	body.collision_layer=1 if body.visible else 0
+	if not body.visible:return
 	var axis:=toe-end
 	var angle:=-atan2(axis.y,axis.z)
 	var centre:=(end+toe)*.5
 	var down:=Vector3.DOWN.rotated(Vector3.RIGHT,angle)
-	var mesh:=_draw(base,"Deck",centre,Vector3(width*.25,.42,axis.length()*.25))
+	var mesh:=body.get_node("Tread") as MeshInstance3D
+	mesh.position=centre
+	mesh.scale=Vector3(Approach.LIP_WIDTH*.25,.42,axis.length()*.25)
 	mesh.rotation.x=angle
-	Solid.box(Solid.fixed(base,"Deck"),centre+down*.06,Vector3(width,.12,axis.length()),angle)
+	var surface:=body.get_node("Surface") as CollisionShape3D
+	surface.position=centre+down*.06
+	surface.rotation.x=angle
+	surface.shape.size=Vector3(Approach.LIP_WIDTH,.12,axis.length())
 
 func _slope(base:Node3D,body:StaticBody3D,p:Dictionary)->void:
 	var steps:bool=p.kind=="stairs"
@@ -564,7 +581,7 @@ func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dict
 		for x in [-2.,2.]:
 			for z in [-2.,2.]:
 				_lamp(base,action,Vector3(x,3.25,z),.81)
-	if p.kind=="airlock":_lip(base,p,-2.,0,2.05)
+	if p.kind=="airlock":_lip(base,p)
 	if p.kind in ["control","room"]:
 		_draw(base,"Canopy")
 		_draw(base,"WatchTag" if p.kind=="control" else "CabinTag")

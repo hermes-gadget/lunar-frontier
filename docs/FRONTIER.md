@@ -176,6 +176,8 @@ Inspect a wall, plate or roof and choose **Pressure refit** once industrial pres
 4. Attach an **Auxiliary lock** outside the docking wall, with the rear collar against the wall. When both sides are empty, crank the hatches to enter in your suit. Install an air plant inside and connect power through a feed-through. Supply air from inside or at the outside coupling. The pressure test determines when you can remove the suit.
 5. To rebuild, leave the hall and cycle the lock out to vacuum. At the docking wall use **Recover atmosphere**. Check tank capacity and confirm the pump-down. Add an air reservoir if storage is short. Loss of power or an occupied lock pauses recovery. Stored air stays in the plant while you work in vacuum. Choose **Resume filling** after sealing the hall.
 
+Before removing a common wall, clear both sides. Keep one exit reachable for every occupied bay, including any connected rooms. A new partition that cuts off the exit needs a door on the occupied side. Keep the slope beyond each lock clear, including the outside end of the ramp. If older earthworks block it, step off the ramp and cut the obstruction back down.
+
 ### Pressure lifts
 
 Fit a pressure lift between sealed corridors four metres apart in height. Connect the lower and upper collars on opposite sides. Leave 0.8 kW spare while the lift moves. Call the car from the landing, let an arriving rider step clear, then step fully inside and use the control to ride. The doors wait for a clear threshold. Specialists can call a lift to reach their shifts and your call can wait behind theirs. Restore air and power to resume an interrupted journey.

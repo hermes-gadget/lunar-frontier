@@ -5,6 +5,7 @@ extends RefCounted
 const Course=preload("res://scripts/frontier/dig/course.gd")
 const Bed=preload("res://scripts/frontier/geo/bedrock.gd")
 const Routing=preload("res://scripts/frontier/sim/routing.gd")
+const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 var w:Node
 
 
@@ -41,7 +42,8 @@ func guard(op:Dictionary,id:int)->String:
 	# Test the whole swept volume, even across already open terrain.
 	# Finishing a stroke under an existing foundation would otherwise
 	# remove its support without cutting into the building itself.
-	var zone:AABB=Bed.prepare(op).bounds.grow(.35)
+	var brush:=Bed.prepare(op)
+	var zone:AABB=brush.bounds.grow(.35)
 	var issue:=_people(_sweep(op))
 	if issue!="":return issue
 	if zone.intersects(AABB(w.geo.spawn-Vector3(2.5,.8,2.5),Vector3(5.,4.8,5.))):
@@ -51,8 +53,13 @@ func guard(op:Dictionary,id:int)->String:
 			return "Collect the cargo case in the path"
 	for site:Dictionary in w.works.sites.values():
 		if site.id==id or site.kind=="kestrel":continue
-		if site.pos.distance_squared_to(op.pos)<6400. and zone.intersects(w.works.box(site).grow(.25)):
-			return "Keep clear of "+w.works.site_name(site.id)
+		if site.pos.distance_squared_to(op.pos)<6400.:
+			if zone.intersects(w.works.box(site).grow(.25)):return "Keep clear of "+w.works.site_name(site.id)
+			if site.kind in Approach.FRONT:
+				for box in Approach.passage(w.hab,site):
+					if zone.intersects(box):return Approach.KEEP
+			issue=Approach.earth(w,site,brush)
+			if issue:return issue
 		if site.kind=="roadheader" and engaged(site.id):
 			var other:Dictionary=w.net.machines[site.id]
 			var j:Dictionary=other.drive

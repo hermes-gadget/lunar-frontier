@@ -7,6 +7,7 @@ const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
 const MiningKit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
 const Retrofit:=preload("res://scripts/frontier/hab/retrofit.gd")
+const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const LINKS:=["belt","lift","pipe","power"]
 const COMMISSION:={"fission":16.0,"pad":24.0}
@@ -304,6 +305,10 @@ func _blocked(piece:Dictionary,q:Dictionary)->bool:
 	if w.hab.catalog.has(piece.kind) and w.hab.catalog.has(q.kind):return false
 	return box(piece).grow(-.018).intersects(box(q))
 
+func _access(piece:Dictionary,bounds:AABB,q:Dictionary)->bool:
+	if q.kind in Approach.FRONT and Approach.blocks(w.hab,q,piece,bounds):return true
+	return piece.kind in Approach.FRONT and Approach.blocks(w.hab,piece,q,box(q))
+
 func check(piece:Dictionary,extra:Array=[])->String:
 	var kind:String=piece.kind
 	if not cards.has(kind) or cards[kind].era>w.era():return "Technology locked"
@@ -339,9 +344,12 @@ func check(piece:Dictionary,extra:Array=[])->String:
 			var issue:String=w.freight.check(piece)
 			if issue!="":return issue
 	for q in sites.values():
-		if absf(q.pos.x-pos.x)<54 and absf(q.pos.z-pos.z)<54 and _blocked(piece,q):return "Overlaps "+str(cards[q.kind].name)
+		if absf(q.pos.x-pos.x)>=54 or absf(q.pos.z-pos.z)>=54:continue
+		if _blocked(piece,q):return "Overlaps "+str(cards[q.kind].name)
+		if _access(piece,bounds,q):return Approach.KEEP
 	for q in extra:
 		if _blocked(piece,q):return "Overlap in selection"
+		if _access(piece,bounds,q):return Approach.KEEP
 	return ""
 
 func _validate_layout(parts:Array,remote:int)->String:
@@ -382,7 +390,7 @@ func _validate_layout(parts:Array,remote:int)->String:
 			else:return error
 		if deferred.size()==waiting.size():return reason
 		waiting=deferred
-	return ""
+	return w.hab.Egress.addition(w.hab,parts,w.next_id,w.occupants())
 
 func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dictionary:
 	var quote:={"cost":{},"costs":[],"paths":[],"ports":[],"routes":[],"error":_validate_layout(parts,remote)}

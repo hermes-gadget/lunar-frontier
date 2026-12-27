@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+A shared wall protects both rooms. Undo, refits and new partitions check the remaining route from each occupied room to a usable exit. Grading and powered excavation respect the actual access ramp and let the operator repair an old obstruction.
+
 Programme objectives open the relevant mining kit, process, machine, crew wing, shipment or flight. The diagrams use the current colony's progress. The flight panels show the actual paid propellant and explain which leg qualifies automatic service.
 
 Remote construction now shows what blocks each camera, which depots can pay and where to move the drawing. Its working area streams collision independently of the operator. Only a previously visited, powered location with its own materials can supply a remote copy.
