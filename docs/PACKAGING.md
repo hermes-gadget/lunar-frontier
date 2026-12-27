@@ -18,6 +18,8 @@ The first command checks the published SHA-512 of the [4.8 stable template archi
 * A package contains a native x86-64 launcher, LunarFrontier.pck, README.txt, offline guides, [engine and dependency notices](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html) and a checksum for every other file. Keep the notices with the files.
 * The build checks the architecture, executable bit on Linux, expected resource remaps, raw height data and JSON, principal scripts, top-level content, ZIP integrity and SHA-256 hashes. Check `build/package-*/` for the manifest and per-platform logs. A PCK audit runs with the matching editor. Each executable still needs its own launch test. ZIP metadata uses the commit time. The digest identifies these particular archives. Imported content can differ between hosts.
 
+Both desktop presets share one set of assets. The packager compares the PCK, three guides, notices and benchmark script before publishing the pair to disk. It reads each ZIP entry back and matches its bytes to the manifest. Run `python3 tests/release/package_test.py` to exercise the comparison without launching Godot.
+
 The build rejects a stale [process book](RECIPES.md). After changing a recipe, regenerate it with `tools/lf --headless -s tools/formulary.gd`. The pack audit loads the playable expedition, benchmark scripts and each campaign reference from the exported PCK.
 
 ## Play a package

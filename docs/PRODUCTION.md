@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The packager verifies the archived bytes against the manifest and compares the game data, guides, notices and benchmark across platforms before making the pair available.
+
 Saving after an interrupted first write preserves the recovery copy. If it cannot move the recovered colony aside safely, the game tells the player and leaves the only good copy in place.
 
 Field manual search indexes the three controls pages by the words printed alongside each binding. It also recognises phrases such as “hide HUD”, “flashlight” and “rotate right”.

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Desktop package comparison.** An earlier local test export contained different revisions of the guide in its two ZIPs. Comparing their manifests with the new check rejected that pair and named only `Guide/FRONTIER.md`. All five `tests/release/package_test.py` cases passed, including changed data of equal length, an extra ZIP member, a missing guide and a launcher without execute permission. Both native launchers and startup instructions can differ.
+
 **Interrupted replacement saves.** Before the change, retrying a save recovered solely from `.part` left no fallback. The original assertion fails if the user then loses the replacement. With the change, `frontier/bootstrap` preserved the selected copy byte for byte in all 19 readable layouts out of 27 combinations of missing, truncated and good primary, previous and temporary files. A deliberately obstructed rename returned an error with the temporary file intact. `frontier/manifest` passed 46 checks and `visual/continuity` passed 31, with all 14 jobs dispatched at quit. These are file fault tests in private Linux profiles.
 
 **Control lookup.** The full handbook passed 501 checks, material lookup passed 170 and field shortcuts passed 53. Sixteen searches use the same text input as a player. “Jump” reaches the foot controls, “turn left” reaches projection controls, “back” reaches menu navigation and “hide HUD” reaches the visor.

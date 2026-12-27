@@ -30,11 +30,34 @@ def git(*args):
 
 
 def checksum(path):
-    digest = hashlib.sha256()
     with path.open("rb") as file:
-        for block in iter(lambda: file.read(1024 * 1024), b""):
-            digest.update(block)
+        return stream_hash(file)
+
+
+def stream_hash(file):
+    digest = hashlib.sha256()
+    for block in iter(lambda: file.read(1024 * 1024), b""):
+        digest.update(block)
     return digest.hexdigest()
+
+
+def shared_payload(platform, contents):
+    # Both presets use the same desktop resources. Only the launcher and
+    # its OS-specific startup / save instructions differ.
+    expected = {"LunarFrontier.pck", "ENGINE-NOTICES.txt", "run_benchmark.py",
+                "Guide/FRONTIER.md", "Guide/RECIPES.md", "Guide/BENCHMARK.md"}
+    missing = sorted(expected.difference(contents))
+    if missing:
+        raise SystemExit(f"{platform} package is missing {', '.join(missing)}")
+    return {path: digest for path, digest in contents.items()
+            if path not in (PRESETS[platform][1], "README.txt", "SHA256SUMS")}
+
+
+def compare_payloads(first, second):
+    differences = sorted(path for path in first.keys() | second.keys() if first.get(path) != second.get(path))
+    if differences:
+        raise SystemExit("Desktop packages disagree on " + ", ".join(differences))
+    print(f"Desktop packages agree on all {len(first)} shared files", flush=True)
 
 
 @contextlib.contextmanager
@@ -170,7 +193,7 @@ Godot and component licensing is available in ENGINE-NOTICES.txt.
 """, encoding="utf-8")
 
 
-def archive(folder, target, timestamp):
+def archive(folder, target, timestamp, contents):
     stamp = time.gmtime(timestamp)[:6]
     with zipfile.ZipFile(target, "w", allowZip64=True) as z:
         for source in sorted(folder.rglob("*")):
@@ -185,9 +208,14 @@ def archive(folder, target, timestamp):
             with source.open("rb") as src, z.open(info, "w", force_zip64=source.stat().st_size > 2**31 - 1) as dst:
                 shutil.copyfileobj(src, dst, 1024 * 1024)
     with zipfile.ZipFile(target) as z:
-        if z.testzip() is not None:
-            raise SystemExit(f"Archive verification failed {target}")
+        names = {f"{folder.name}/{path}": digest for path, digest in contents.items()}
+        if sorted(z.namelist()) != sorted(names):
+            raise SystemExit(f"Archive members changed in {target}")
         for file in z.infolist():
+            # Reading to EOF also checks the ZIP entry's CRC.
+            with z.open(file) as stream:
+                if stream_hash(stream) != names[file.filename]:
+                    raise SystemExit(f"Archived bytes changed for {file.filename}")
             if file.filename.endswith(".x86_64") and not (file.external_attr >> 16) & stat.S_IXUSR:
                 raise SystemExit("ZIP lost executable permission")
 
@@ -226,16 +254,23 @@ def main():
         stage = Path(tmp) / "release"
         stage.mkdir()
         hashes = []
+        shared = None
         for platform in requested:
             folder = stage / f"LunarFrontier-{platform}-x86_64"
             export(platform, folder, logs)
             manuals(folder, platform, label)
             members = [file for file in sorted(folder.rglob("*")) if file.is_file()]
-            contents = "".join(f"{checksum(file)}  {file.relative_to(folder).as_posix()}\n" for file in members)
-            (folder / "SHA256SUMS").write_text(contents, encoding="utf-8")
+            contents = {file.relative_to(folder).as_posix(): checksum(file) for file in members}
+            payload = shared_payload(platform, contents)
+            if shared is not None:
+                compare_payloads(shared, payload)
+            shared = payload
+            index_path = folder / "SHA256SUMS"
+            index_path.write_text("".join(f"{digest}  {path}\n" for path, digest in contents.items()), encoding="utf-8")
+            contents[index_path.name] = checksum(index_path)
             target = folder.with_suffix(".zip")
             print("Verifying", target.name, flush=True)
-            archive(folder, target, timestamp)
+            archive(folder, target, timestamp, contents)
             hashes.append(f"{checksum(target)}  {target.name}\n")
         (stage / "SHA256SUMS").write_text("".join(hashes), encoding="utf-8")
         (stage / "SOURCE.txt").write_text(label + "\n", encoding="utf-8")
