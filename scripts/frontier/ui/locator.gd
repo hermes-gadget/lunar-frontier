@@ -50,6 +50,30 @@ static func summary(w:Node,only:="",exclude:=0,fluids:=false)->Dictionary:
 				entry.id=id
 	return totals
 
+# Report work separately from stock. Another line may use these outputs
+# first, and two buyers must never both get credit for the same order.
+static func _producers(w:Node,wanted:Dictionary,exclude:int)->Dictionary:
+	var result:={}
+	for m:Dictionary in w.net.machines.values():
+		if m.id==exclude or m.id not in w.works.sites or m.recipe=="":continue
+		var seen:={}
+		for i in (m.jobs.size() if m.limited else 1):
+			var recipe:Dictionary=w.net.recipes[m.jobs[i].recipe if m.limited else m.recipe]
+			for item in recipe.outputs:
+				if item in seen or item not in wanted:continue
+				seen[item]=true
+				var running:bool=i==0 and m.running and m.powered and m.progress>0.
+				var rank:=0 if running else 1 if i>0 else 2
+				var status:String="Producing   ·   %d%%"%floori(100.*m.progress) if running else "Queued   ·   order %02d"%(i+1) if i else m.status
+				var distance:float=w.actor.position.distance_to(m.pos)
+				var rows:Array=result.get_or_add(item,[])
+				rows.append({"id":m.id,"rank":rank,"distance":distance,"status":status,"units":recipe.outputs[item],"recipe":recipe.name})
+	for matches:Array in result.values():
+		matches.sort_custom(func(a,b):
+			if a.rank!=b.rank:return a.rank<b.rank
+			return a.distance<b.distance if a.distance!=b.distance else a.id<b.id)
+	return result
+
 static func _queue(b)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
@@ -61,6 +85,7 @@ static func _queue(b)->void:
 	# The queue bill has already subtracted everything in this machine,
 	# including useful outputs and inbound parcels. Count each once.
 	var elsewhere:=summary(w,"",id,true)
+	var making:=_producers(w,due,id)
 	for key in due:
 		var stock:Dictionary=elsewhere.get(key,{})
 		var fluid:bool=w.net.items[key].fluid
@@ -77,11 +102,16 @@ static func _queue(b)->void:
 			detail+="\n\nNearest stock    /    %s %03d\n%d × %s   ·   %s away"%[_title(w,nearest),nearest,w.ops.stock(nearest)[key],w.item(key),b.distance_text(stock.nearest)]
 			if _kind(w,nearest) not in ["case","depot","kestrel","tank"]:
 				detail+="\nTaking machine inputs can interrupt another order."
-		if short:detail+="\n\n%d still missing across the region."%short
+		if short:detail+="\n\n%d still needed after collecting stock."%short
+		if key in making:
+			var job:Dictionary=making[key][0]
+			if short:tag=["RUNNING","QUEUED","CHECK"][job.rank]
+			detail+="\n%s %03d   /   %s"%[_title(w,job.id),job.id,job.status]
 		if fluid:detail+="\n\nSupply by pipe. Mark a source to plan the route."
 		elif carried:detail+="\n\nReturn to Store queued inputs to unload from your pack."
 		var alternate:="Scan seam" if raw else "View methods"
-		b.row(key,w.item(key),note,detail,"Locations" if stored else alternate,alternate if stored else "",tag,b.WARN if short else b.OKAY)
+		var trace:bool=stored>0 or key in making
+		b.row(key,w.item(key),note,detail,"Locations" if trace else alternate,alternate if trace else "",tag,b.WARN if short else b.OKAY)
 
 static func _list(b)->void:
 	var w:Node=b.w
@@ -127,7 +157,15 @@ static func _sources(b)->void:
 		else:text+="Machine buffer    /    "+str(w.net.machines[id].status)+"\nRemoving inputs can interrupt production."
 		text+="\n\n"+("Open this hold to choose a quantity." if local else "Mark this location and return in person. Marking does not reserve stock.")
 		b.row(str(id),title,note,text,"Open cargo" if local else "Mark on visor","Mark on visor" if local else "","×%d"%source.qty,b.OKAY if local else b.TEXT)
-	if locations.is_empty():
+	var suppliers:Array=[]
+	if b.context.has("exclude"):
+		suppliers=_producers(w,{key:1},b.context.exclude).get(key,[])
+	for job:Dictionary in suppliers:
+		var title:String=_title(w,job.id)+"   %03d"%job.id
+		var note:String=job.status+"   /   "+b.distance_text(job.distance)
+		var text:="%s\n%d × %s per cycle\n\n%s\n\nThis output may serve another order. It counts as stock only when ready to collect."%[job.recipe,job.units,w.item(key),job.status]
+		b.row("making/"+str(job.id),title,note,text,"Mark on visor","",["RUNNING","QUEUED","CHECK"][job.rank],b.OKAY if job.rank==0 else b.WARN)
+	if locations.is_empty() and suppliers.is_empty():
 		b.row("empty","No stored "+w.item(key),"Check other materials","No loose units in a depot, parked vehicle, case or machine. Goods in transit and production batches stay with the order.","Stock finder")
 
 static func populate(b)->void:
@@ -155,13 +193,14 @@ static func invoke(b,id:String,aux:bool)->void:
 		if not b.history.is_empty() and b.history.back()[0]=="locator":b.back()
 		else:b.child("locator")
 		return
-	var uid:=int(id)
+	var producer:=id.begins_with("making/")
+	var uid:=int(id.get_slice("/",1)) if producer else int(id)
 	var w:Node=b.w
 	var key:String=b.context.item
-	if not _present(w,uid) or w.ops.stock(uid).get(key,0)<1:
+	if not _present(w,uid) or (not producer and w.ops.stock(uid).get(key,0)<1):
 		b.tip("Stock has moved")
 		return
-	if not aux and not w.net.items[key].fluid and w.ops.within_reach(uid):
+	if not producer and not aux and not w.net.items[key].fluid and w.ops.within_reach(uid):
 		b.child("transfer",{"id":uid})
 		for i in b.rows.size():
 			if b.rows[i].id=="stack/"+key:

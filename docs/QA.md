@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Unfinished orders.** A Low run passed 80 checks, including an empty water supply for an electrolyser. The engineer found the working purifier, marked it on the visor, disabled it and later found the same product second in its queue. The missing count stayed at two throughout. The corresponding headless run passed 69 checks.
+
 **Northglass round trip.** From the packed rover, 24 linked Low chapters passed 508 checks and captured 68 images through Industrial Independence. Two charged banks supplied eight nickel and six zircon. The rover arrived at the eastern gallery at 72.45% and returned with 156 kg at 62.14%. The driver slowed down on the cross slopes after an earlier rollover. At home the engineer vaulted a belt over a dip, built a separator with both outlets and shipped six superalloy and two drill bits. Run `tools/frontier.py --quality low --through bits` to include this route. The locomotion and logistics suites added 303 successful checks.
 
 **Repeated power losses.** On the Low nickel route the same regulator near the landing bench interrupted one batch eleven times while the engineer was over 7 km away. Replaying the same starting save with grouped alerts brought that down to one interruption. The Low replay passed 33 checks and the clock named the affected site. Four regression groups passed 282 checks, including first failure, manual rearming, the two-minute boundary, local loss and life-support reserve.

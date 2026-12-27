@@ -202,3 +202,35 @@ func pipe_supply()->void:
 	verify(w.book.current().readout=="MINE ×5","An empty ore supply suggests extraction")
 	await pad(JOY_BUTTON_A)
 	verify(not w.book.visible and w.pilot.preferred=="ice" and w.wheel.seam and not w.returns.is_empty(),"Scan for an ice seam")
+	await producer(source,sink)
+
+func producer(source:int,sink:int)->void:
+	var panel:int=w.next_id
+	w.pilot.cargo=works.cards.tracking.cost.duplicate()
+	if not verify(works.place([piece("tracking",Vector3.FORWARD*10.)])=="","Place source power"):return
+	w.pilot.cargo={"wire":1}
+	var problem:String=works.connect_line({"kind":"power","a":panel,"b":source,"filter":"","tier":1,"via":[]})
+	if not verify(problem=="","Connect purifier   "+problem):return
+	var m:Dictionary=w.net.machines[source]
+	m.stock={"ice":5}
+	w.net.step(2.,1.)
+	w.book.open("inputs",{"id":sink})
+	var row:Dictionary=w.book.current()
+	if not verify(row.readout=="RUNNING" and row.note.ends_with("0 stored") and row.description.contains("Producing"),"Running purifier is visible without crediting its water"):return
+	await capture("08-producing")
+	await pad(JOY_BUTTON_A)
+	if not verify(w.book.current().id=="making/"+str(source),"Find a producer with an empty outlet"):return
+	await pad(JOY_BUTTON_A)
+	verify(w.pilot.pin.get("site")==source and w.net.queue_missing(sink).get("water")==2,"Producer marker makes no delivery")
+	m.enabled=false
+	w.net.step(.5)
+	w.book.open("inputs",{"id":sink})
+	verify(w.book.current().readout=="CHECK" and w.book.current().description.contains("Isolated"),"Stopped supply gives the fault")
+	w.book.close()
+	m.enabled=true
+	if not verify(w.net.configure(source,"carbon")=="" and w.net.enqueue_list(source,{"carbon":1,"purifier":2},8)=="","Schedule a later water order"):return
+	w.net.step(.5,1.)
+	w.book.open("inputs",{"id":sink})
+	verify(w.book.current().readout=="QUEUED" and w.book.current().description.contains("order 02"),"Distinguish a future job from one running now")
+	verify(w.net.queue_missing(sink).get("water")==2,"Future products are never counted as inventory")
+	w.book.close()

@@ -168,6 +168,8 @@ Choose **Queue inputs** at a machine, or open **Cargo access → Store**. **Stor
 
 Use **Check sources** to see how many of each missing part you carry, how many are stored elsewhere and how many you still need to make. **Locations** opens the nearest supply first. You can take parts within reach, mark a distant store, or mark a fluid source to plan a pipe. Stock in another machine may be needed by its own orders. Select **View methods** to compare recipes for that part, or **Scan seam** to search for a raw material. Back returns to the selected input.
 
+When a part is still in production, the source list can show the machine and its status. **Running** gives the cycle progress, **Queued** gives the order number and **Check** flags a machine that needs inspection. Mark the site to find it. A future batch contributes to the available count only after the machine produces it.
+
 Open a depot's **Intake limits** to cap a material, pause new intake or lift the restriction. Use the D-pad, arrows or the on-screen controls to set an exact count. An existing pile can be larger than the new cap. Parcels already on the conveyor may still arrive. The limit is copied into a blueprint.
 
 Open **Field desk → Power forecast**. The orange line shows steady demand with line loss. Green shows generation and blue shows the percentage remaining in active banks. Red time bands mark loads that would be disconnected if current requests continued. Forecasts include terrain, storms, wire capacity, priority, available reactants and discharge limits. New recipes and deliveries can change the result. Check **Equipment** for individual stations.
