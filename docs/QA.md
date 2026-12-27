@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Orders and extraction.** A Low gamepad replay at 1280 × 720 on the `drive_test` checkpoint passed 36 checks, including six captures of the haul, borer and removal controls. The `nickel` chapter with completed output passed 30 headless checks. `industry` passed 304. A separate copy of the pilot’s Northglass arrival and the ready site passed 25 checks each. The two-era estimate gives 4 nickel and 2 zircon. Through Mars uses 7 and 3. Both screens show the separate 8 and 6 machine goals at arrival.
+
 **Survey series.** `survey_prints` collected the fixtures in reverse serial order and used a gamepad at every threshold. Low at 1280 × 720 passed 313 checks, including the seven captured proofs, the room mesh, taking prints down and restoring the last one through F9. Headless totals were 306 for the series, 673 for cabin geometry including all separations, 88 at the room desk and 847 at the lab. These fixtures simulate the 80 site visits.
 
 **Packing order.** `collect` now checks One trip, Collect and Load in sequence before operating the rover deck. The 71 checks passed in a clean copy and again in the working tree. The old replay stopped one row early after One trip was added.

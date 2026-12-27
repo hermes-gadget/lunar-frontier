@@ -337,6 +337,8 @@ Open **Field desk → Power forecast**. The orange line shows steady demand with
 
 Open **Programme → Haul estimate** before a long trip. The same command at a surface miner or gallery borer selects its mineral. Compare the current and following eras, the remaining campaign through Mars, or just the current shipment. **Unlocks → Price era** isolates a future delivery.
 
+**Order inputs** shows the cost of making the shipments. **Machine output** counts material the colony has extracted so far. The same ore counts for both. For example, two eras may need four nickel for deliveries while the survey requires eight extracted by machine. Extract eight and use four of them for orders. Moving stock between stores adds no credit. The miner’s **Service** page shows any unfinished target before removal.
+
 For example, pricing Beneath the Surface and Industrial Independence together shows two parcels of zircon. The first goes into the bit order. The second goes into flight hardware. Both count toward the six you need to extract.
 
 These are raw amounts for fresh batches using standard recipes. Delivered goods come off the bill. Stock, installed upgrades and active work orders are shown separately or left out. The estimate for the spaceport includes its three buildings and remaining flight cargo at the closest pad. Price tanks, depots, power and connections separately. For the exact bill in your present workshop use **Shipment → Plan complete shipment**.

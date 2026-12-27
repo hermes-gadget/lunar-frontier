@@ -47,6 +47,79 @@ func compare()->bool:
 		return false
 	return verify(not w.returns.is_empty() and w.returns.front().item=="zircon","Real scanner result")
 
+func _focus_haul(key:String)->bool:
+	var b=w.book
+	for i in b.rows.size():
+		if b.current().id==key:return true
+		await pad(JOY_BUTTON_DPAD_DOWN)
+	return verify(false,"Find "+key+" on "+b.page)
+
+func _press_haul(key:String)->bool:
+	if not await _focus_haul(key):return false
+	await pad(JOY_BUTTON_A)
+	return true
+
+# --extraction uses a private copy of Northglass Manual 06, or the
+# ordinary drive_test / nickel checkpoints before and after a paid cut.
+func _extraction()->bool:
+	await cold()
+	if not verify(shell.menu.latest!="","Load an Era 06 colony"):return false
+	await tap(KEY_ENTER)
+	if not await settle():return false
+	w=shell.world
+	if not verify(w.career.era==5 and not w.sandbox,"Beneath the Surface"):return false
+	if w.freight.riding:await pad(JOY_BUTTON_X)
+	var b=w.book
+	if "--large" in OS.get_cmdline_user_args():b.interface_scale=1.25
+	var held:Dictionary=w.pilot.cargo.duplicate()
+	var due:Dictionary=w.career.outstanding()
+	await pad(JOY_BUTTON_BACK)
+	if not await _press_haul("orders") or not await _press_haul("haul"):return false
+	var orders:={"nickel":[4,7,3],"zircon":[2,3,1]}
+	for tab in 3:
+		if tab:await pad(JOY_BUTTON_RIGHT_SHOULDER)
+		for key in orders:
+			if not await _focus_haul(key):return false
+			var row:Dictionary=b.current()
+			var raw:Dictionary=row.details.haul
+			var goal:Dictionary=raw.extraction
+			var made:int=w.net.produced.get(key,0)
+			var target:=8 if key=="nickel" else 6
+			print(b.tabs[tab],"  ",row.name,"  ",row.readout,"  ",row.note,"  ",goal)
+			verify(b.tab==tab and raw.qty==orders[key][tab] and raw.mass==raw.qty*w.net.items[key].kg,"Unchanged order and mass")
+			verify(goal.made==made and goal.target==target and goal.left==maxi(0,target-made),"Separate extraction progress")
+			verify(b.measure(row.note,19)<=326.,"Key facts fit the narrow index")
+			if key==("zircon" if tab==1 else "nickel"):await capture("haul-%d-%s"%[tab,key])
+	await pad(JOY_BUTTON_B)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	if not await _press_haul("haul") or not await _focus_haul("zircon"):return false
+	verify(b.current().details.haul.extraction.target==6,"Same goal from Shipment")
+	await pad(JOY_BUTTON_B)
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	if not await _press_haul("5") or not await _focus_haul("nickel"):return false
+	verify(b.tabs.is_empty() and b.current().details.haul.extraction.target==8,"Single era from Unlocks")
+	await close_pages()
+	var mine:int=w.works.nearest("bore",w.actor.position)
+	if mine and w.works.sites[mine].pos.distance_to(w.actor.position)<8.:
+		if not await inspect_station(mine) or not await _focus_haul("haul"):return false
+		var ore:String=w.net.machines[mine].ore
+		var pending:bool=w.net.produced.get(ore,0)<{"nickel":8,"zircon":6}.get(ore,0)
+		verify(("to extract" in b.current().note)==pending,"Operation row distinguishes completed cuts")
+		await capture("haul-operation")
+		await pad(JOY_BUTTON_LEFT_SHOULDER)
+		if not await _focus_haul("remove"):return false
+		verify(("to extract" in b.current().note)==pending,"Warn before leaving an unfinished seam")
+		await capture("haul-service")
+		await pad(JOY_BUTTON_A)
+		verify(mine in w.net.machines and b.current().verb=="Confirm removal","Review never dismantles")
+		verify(("to extract" in b.current().note)==pending,"Keep guidance through confirmation")
+		await pad(JOY_BUTTON_B)
+	return verify(w.pilot.cargo==held and w.career.outstanding()==due,"No stock or order changes")
+
 func exercise()->void:
+	if "--extraction" in OS.get_cmdline_user_args():
+		if not await _extraction():verify(false,"Extraction review")
+		finish()
+		return
 	if not await join_campaign():finish();return
 	await close_leg(await compare(),false)

@@ -86,6 +86,12 @@ func _removal_row(b,p:Dictionary)->void:
 			note="Recover a full cartridge"
 			details="Hearth can bottle %.0f units of air.\n\n"%w.hab.START_AIR+details
 		if plan.links:details+="\n\nDisconnects the power lines at Hearth."
+	elif p.kind in ["digger","bore"] and p.id in w.net.machines:
+		var ore:String=w.net.machines[p.id].ore
+		var goal:Dictionary=b.haul.extraction(w,ore)
+		if goal and goal.left:
+			note="%s   ·   %d to extract"%[w.item(ore),goal.left]
+			details="Era %02d   /   %d of %d extracted. Only machine output counts. Dismantling keeps your progress.\n\n"%[goal.stage+1,goal.made,goal.target]+details
 	var action:="Confirm venting" if vent else "Confirm removal"
 	b.row("remove","Dismantle",note,details,action if armed else "Review removal","","AIR LOSS" if vent else "",b.WARN if vent else b.TEXT)
 

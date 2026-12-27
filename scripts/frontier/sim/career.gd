@@ -3,6 +3,8 @@ extends RefCounted
 ## production or hidden power source is supplied by the programme.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const RELAY_SPAN:=120.
+# Lifetime machine output. The same parcels may be processed for shipments.
+const EXTRACTION:={1:{"ore":1},3:{"ice":12},5:{"nickel":8,"zircon":6}}
 const ERAS:=["First Breath","Foundations","Heavy Industry","Water and Air","Connected Settlements","Beneath the Surface","Industrial Independence","Gateway","Mars","Free play"]
 const SHIPMENTS:=[{},{"frame":12,"tiles":8},{"steel":8,"motor":2,"gear":2},
 	{"clean_water":6,"oxygen_pack":3},{"controller":4,"shield":2},{"superalloy":6,"bit":2},
@@ -198,7 +200,7 @@ func checks(w:Node)->Array:
 			_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
 			_line("Step into breathable air",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber","lock")
 		1:
-			_line("Power an ore mine",w.net.produced.get("ore",0)>0,"Use a surface miner on an industrial seam","mine/ore")
+			_line("Power an ore mine",w.net.produced.get("ore",0)>=EXTRACTION[era].ore,"Use a surface miner on an industrial seam","mine/ore")
 			_progress("Press structural frames",w.net.produced.get("frame",0),12,"","make/press")
 			_line("Route frames into storage",counts.get("stored",0)>0,"Belt from a press into a construction depot","belt")
 		2:
@@ -206,7 +208,7 @@ func checks(w:Node)->Array:
 			_line("Build a Kestrel",w.works.count("kestrel")>0,w.goods(w.works.cards.kestrel.cost),"kestrel")
 			_progress("Survey by rover",counts.get("drive",0),350," m","drive")
 		3:
-			_progress("Extract lunar ice",w.net.produced.get("ice",0),12,"","mine/ice")
+			_progress("Extract lunar ice",w.net.produced.get("ice",0),EXTRACTION[era].ice,"","mine/ice")
 			_line("House the first specialist",crew>=1,housing.note(),"crew")
 			_progress("Sustain crew watch",stable,120," s","watch")
 		4:
@@ -215,8 +217,8 @@ func checks(w:Node)->Array:
 			var trips:int=w.freight.transit.trips
 			_line("Automate freight",trips>0,"Unload one freight run" if trips==0 else "%d completed %s"%[trips,"delivery" if trips==1 else "deliveries"],"freight")
 		5:
-			_progress("Extract nickel",w.net.produced.get("nickel",0),8,"","mine/nickel")
-			_progress("Extract zircon",w.net.produced.get("zircon",0),6,"","mine/zircon")
+			_progress("Extract nickel",w.net.produced.get("nickel",0),EXTRACTION[era].nickel,"","mine/nickel")
+			_progress("Extract zircon",w.net.produced.get("zircon",0),EXTRACTION[era].zircon,"","mine/zircon")
 			_line("Complete the crew",crew>=3,"Recovery cot and two live masts 120 m apart","crew")
 		6:
 			var passed:bool=milestones.get("heavy_grid",false)

@@ -1,6 +1,14 @@
 extends SceneTree
 const Network=preload("res://scripts/frontier/industry/network.gd")
 const Kits=preload("res://scripts/frontier/sim/mining_kit.gd")
+const Haul=preload("res://scripts/frontier/ui/haul.gd")
+
+class Programme extends Node:
+	var net:=Network.new()
+	var career:=Haul.Career.new()
+	var sandbox:=false
+	func goods(stock:Dictionary)->String:return str(stock)
+
 var failed:=0
 var checks:=0
 
@@ -84,7 +92,51 @@ func physical_ports()->void:
 	check(n.add(5,"bore",Vector3.LEFT*20.,0.,"zircon"),"Dedicated bore")
 	check(n.can_wire("belt",5,1,"nickel")!="","A zircon seam cannot produce nickel")
 
+func extraction_targets()->void:
+	var w:=Programme.new()
+	var haul:=Haul.new()
+	w.career.era=5
+	var price:=haul.quote(w,5,6)
+	check(price.total.nickel==4 and price.total.zircon==2,"Only price shipment inputs")
+	check(price.extraction.nickel.left==8 and price.extraction.zircon.left==6,"Show both programme cuts")
+	var n:=w.net
+	n.add(1,"bore",Vector3.ZERO,0.,"nickel")
+	n.set_pace(1,75)
+	for i in [2,3]:
+		n.add(i,"battery",Vector3.RIGHT*i*5.,0.)
+		n.machines[i].charge=Network.Grid.STORAGE.battery[3]
+		n.wire(i+10,"power",i,1)
+	n.add(4,"depot",Vector3.BACK*8.,0.)
+	var seconds:=n.cycle_seconds(n.machines[1])
+	n.step(3.*seconds,0.)
+	check(n.withdraw(1,"nickel",3)==3 and n.deposit(4,"nickel",3)==3,"Handle three real parcels")
+	var stored:=n.snapshot()
+	var partial:=haul.quote(w,5,6)
+	check(partial.extraction.nickel.made==3 and partial.extraction.nickel.left==5,"Transfers neither erase nor award extraction")
+	check(n.snapshot()==stored and price.total==partial.total and price.mass==partial.mass,"A quote moves nothing and keeps gross costs")
+	w.career.deliveries=Haul.Career.SHIPMENTS[5].duplicate()
+	var paid:=haul.quote(w,5,5)
+	check(paid.total.is_empty() and paid.mass==0. and paid.extraction.nickel.left==5,"Extraction can outlast the order")
+	n.step(5.*seconds,0.)
+	var complete:=haul.quote(w,5,5)
+	check(complete.extraction.nickel.left==0 and w.career.checks(w)[0].done,"Eighth parcel satisfies both displays")
+	check(complete.extraction.zircon.left==6 and not w.career.checks(w)[1].done,"Independent zircon progress")
+	n.step(seconds,0.)
+	n.remove(1)
+	var extra:=haul.extraction(w,"nickel")
+	check(extra.made==9 and extra.left==0,"Keep earned overproduction after removing the borer")
+	w.career.deliveries.clear()
+	w.career.era=6
+	check(not haul.quote(w,6,6).extraction,"Do not revive retired targets")
+	w.career.era=1
+	check(haul.quote(w,1,2).extraction.ore.left==1,"Hand samples cannot replace a powered run")
+	check(haul.quote(w,3,3).extraction.ice.left==12,"Price a locked era with its machine goal")
+	w.sandbox=true
+	check(not haul.quote(w,1,6).extraction,"No programme targets in sandbox")
+	w.free()
+
 func _init()->void:
+	extraction_targets()
 	remote_kits()
 	mine_rates()
 	physical_ports()

@@ -29,6 +29,20 @@ func _port_parts(w:Node,pad:int)->Dictionary:
 		if not installed:Supply.add(result,w.port.AIRSIDE[kind].cost)
 	return result
 
+func extraction(w:Node,key:String,stage:=-1)->Dictionary:
+	if stage<0:stage=w.career.era
+	if w.sandbox or stage<w.career.era:return {}
+	var target:int=Career.EXTRACTION.get(stage,{}).get(key,0)
+	if not target:return {}
+	var made:int=w.net.produced.get(key,0)
+	return {"stage":stage,"target":target,"made":made,"left":maxi(0,target-made)}
+
+func _remaining(goal:Dictionary)->String:
+	return "%d to extract"%goal.left if goal.left else "Target met"
+
+func _orders(count:int)->String:
+	return "Orders ×%d"%count if count else "No order"
+
 func quote(w:Node,first:int,last:int)->Dictionary:
 	var lines:=[]
 	var total:={}
@@ -52,18 +66,31 @@ func quote(w:Node,first:int,last:int)->Dictionary:
 		lines.append({"stage":stage,"raw":raw})
 		Supply.add(total,raw)
 	for key in total:mass+=total[key]*w.net.items[key].kg
-	return {"total":total,"lines":lines,"mass":mass,"pad":pad}
+	# Extraction is progress, never another bill. Show the active target
+	# beside the same material when pricing a later era on its own.
+	var targets:={}
+	for stage in Career.EXTRACTION:
+		for key in Career.EXTRACTION[stage]:
+			if (stage<first or stage>last) and not (stage==w.career.era and key in total):continue
+			var goal:=extraction(w,key,stage)
+			if goal:targets[key]=goal
+	return {"total":total,"lines":lines,"mass":mass,"pad":pad,"extraction":targets}
 
 func link(b,ore:="")->void:
 	var w:Node=b.w
 	if w.sandbox or w.career.era>=9:return
-	var note:="Compare this order with later shipments"
+	var note:="Compare orders and extraction targets"
+	var details:="Review this era and the next, the full run through Mars or a single era. Prices use standard recipes and a fresh batch per era."
 	if ore!="":
 		var from:int=w.career.era
 		var report:=quote(w,from,mini(8,from+1))
 		var count:int=report.total.get(ore,0)
 		note="%s    ×%d    /    %s"%[w.item(ore),count,"two eras" if from<8 else "Mars"]
-	b.row("haul","Haul estimate",note,"See the raw materials for this era and the next before leaving a mine. Check the full run through Mars or price one era alone.\n\nUses standard recipes and separate batches. Your parts list and stock stay unchanged.","Compare")
+		if report.extraction.has(ore):
+			var goal:Dictionary=report.extraction[ore]
+			note="Two eras · "+_orders(count)+" · "+_remaining(goal)
+			details="%s   /   Era %02d\n%d extracted   ·   Target %d\nUse that output for orders too.\n\n"%[w.item(ore),goal.stage+1,goal.made,goal.target]+details
+	b.row("haul","Haul estimate",note,details,"Compare")
 
 func open(b,ore:="",stage:=-1)->void:
 	b.child("haul",{"stage":stage})
@@ -86,11 +113,14 @@ func populate(b)->void:
 	var stored:=Locator.summary(w)
 	var local:Dictionary=w.works.available(w.actor.position)
 	var keys:Array=report.total.keys()
+	for key in report.extraction:
+		if key not in keys:keys.append(key)
 	keys.sort_custom(func(a,c):
 		var rank:Dictionary=w.net.book.RAW
 		return rank.get(a,0)>rank.get(c,0) if rank.get(a,0)!=rank.get(c,0) else w.item(a)<w.item(c))
 	for key in keys:
-		var qty:int=report.total[key]
+		var qty:int=report.total.get(key,0)
+		var goal:Dictionary=report.extraction.get(key,{})
 		var each:float=w.net.items[key].kg
 		var access:int=local.get(key,0)
 		var packed:int=w.pilot.cargo.get(key,0)
@@ -98,7 +128,9 @@ func populate(b)->void:
 		var stages:=PackedStringArray()
 		for line in report.lines:
 			if line.raw.has(key):stages.append("%02d   %s     ×%d"%[line.stage+1,Career.ERAS[line.stage],line.raw[key]])
-		var details:="%.1f kg    /    %d parcels\n\n"%[each*qty,qty]+"\n".join(stages)
+		if stages.is_empty():stages.append("No order inputs due for this material.")
+		var parcels:="1 parcel" if qty==1 else "%d parcels"%qty
+		var details:="Order inputs    /    %.1f kg    /    %s\n\n"%[each*qty,parcels]+"\n".join(stages)
 		details+="\n\nIn pack    %d      Nearby supply    %d\nStored on the Moon    %d"%[packed,maxi(0,access-packed),other]
 		var unlock:int=w.net.book.PULSE_ERA.get(key,99)
 		var can_scan:bool=w.era()>=unlock
@@ -107,11 +139,22 @@ func populate(b)->void:
 		var extra:="Mining kit" if action else ""
 		if not action:action="Mining kit"
 		var brief:={"qty":qty,"mass":each*qty,"packed":packed,"near":maxi(0,access-packed),"stored":other,
-			"stages":"\n".join(stages),"unit":w.net.extraction(key)}
-		var method:String=b.Seam.method(w,key)
-		b.row(key,w.item(key),method+"    /    %.1f kg"%(each*qty),details,action,extra,"×%d"%qty,b.OKAY if access>=qty else b.TEXT,{"haul":brief})
+			"stages":"\n".join(stages),"unit":w.net.extraction(key),"extraction":goal,"parcels":parcels}
+		var note:String=b.Seam.method(w,key)+"    /    %.1f kg"%(each*qty)
+		var amount:="×%d"%qty
+		if goal:
+			# Even hand-mineable iron needs powered output for its goal.
+			note=brief.unit.name
+			var target:=_remaining(goal)
+			if w.era()<brief.unit.era:
+				note+=" · Era %02d"%(brief.unit.era+1)
+				if goal.left:target="Extract %d"%goal.left
+			note+=" · "+target
+			amount=_orders(qty)
+			details="Era %02d   /   %d extracted   ·   Target %d   ·   "%[goal.stage+1,goal.made,goal.target]+_remaining(goal)+"\n\n"+details
+		b.row(key,w.item(key),note,details,action,extra,amount,b.OKAY if access>=qty else b.TEXT,{"haul":brief})
 	if keys.is_empty():b.row("clear","No raw materials due","Check operating milestones","No remaining deliveries here. Switch tabs to see later orders.","")
-	var terms:="Standard recipes with a fresh batch per era. Quantities cover undelivered orders. They do not subtract stock, active jobs or spare parts.\n\nNearby supply includes parked rovers and depots within 22 m. Stored totals include those holds and machine buffers."
+	var terms:="Order inputs cover undelivered goods at standard recipes, with a fresh batch per era. These quantities ignore stock, active jobs and spare parts.\n\nExtraction counts machine output, even after you move or process it. The same parcels can supply orders. Do not add the two figures.\n\nNearby supply includes parked rovers and depots within 22 m. Stored totals include those holds and machine buffers."
 	if last>=7:
 		terms+="\n\nIncludes Harrier buildings and flight cargo. Excludes power, tanks, depots and links."
 		if report.pad:terms+=" Using pad %03d."%report.pad

@@ -2,6 +2,7 @@ extends RefCounted
 ## The same entry point serves the atlas, the haul estimate and a survey
 ## in the field. Opening it never moves stock or awards a discovery.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
+const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Kit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 
 static func method(w:Node,key:String,compact:=false)->String:
@@ -111,19 +112,35 @@ static func _rule(b,unit:Dictionary)->String:
 	if unit.era>w.era():return "Requires a %s. Extraction opens in %s."%[unit.name.to_lower(),w.career.ERAS[unit.era]]
 	return "Machine only. Install a %s on the seam."%unit.name.to_lower()
 
+static func _target(b,r:Rect2,goal:Dictionary,hand:bool)->void:
+	var ink:=D.RED if goal.left else D.GREEN
+	var count:="Era %02d   /   Machine output %d   ·   Target %d"%[goal.stage+1,goal.made,goal.target]
+	var status:="Extract %d more"%goal.left if goal.left else "Target met"
+	var at:=r.position+Vector2.DOWN*22.
+	D.fit(b,at,count,24,r.size.x*.68,D.INK,b.strong)
+	D.fit(b,Vector2(r.end.x,at.y),status,26,r.size.x*.31,ink,b.strong,1.)
+	F.band(b,Rect2(r.position+Vector2.DOWN*46.,Vector2(r.size.x,9.)),float(goal.made)/goal.target,ink,goal.target)
+	var note:="Use this output for orders too. Moving stock does not count as extraction."
+	if hand:note="Hand mining supplies orders. Only the powered miner counts for this target."
+	D.fit(b,r.position+Vector2.DOWN*78.,note,21,r.size.x,D.NOTE)
+	D.rule(b,r.position+Vector2.DOWN*102.,r.size.x)
+
 static func _haul(b,r:Rect2,e:Dictionary)->void:
 	var w:Node=b.w
 	var data:Dictionary=e.details.haul
 	var unit:Dictionary=data.unit
-	D.heading(b,r,"Raw materials    /    %.1f kg"%data.mass,w.item(unit.key),"%d parcels"%data.qty)
+	D.heading(b,r,"Order inputs    /    %.1f kg"%data.mass,w.item(unit.key),data.parcels if data.qty else "None due")
 	var area:=r.grow_individual(0,-134.,0,0)
-	var h:=clampf(area.size.y*.34,144.,256.)
+	var h:=clampf(area.size.y*.34-(46. if data.extraction else 0.),144.,256.)
 	_section(b,Rect2(area.position,Vector2(area.size.x,h)),unit)
 	area=area.grow_individual(0,-h-9.,0,0)
 	D.rule(b,area.position,area.size.x,D.INK,2.)
 	var tint:=D.RED if not unit.hand and w.era()<unit.era else D.GREEN
 	D.fit(b,area.position+Vector2.DOWN*34.,_rule(b,unit),25,area.size.x,tint,b.strong)
 	area=area.grow_individual(0,-64.,0,0)
+	if data.extraction:
+		_target(b,area,data.extraction,unit.hand)
+		area=area.grow_individual(0,-117.,0,0)
 	var names:=["Pack","Nearby supply","Stored"]
 	var values:=[data.packed,data.near,data.stored]
 	for i in 3:
