@@ -84,7 +84,7 @@ Connect a reserve bank while the grid has surplus power. If the grid is already 
 
 For a longer cut, compare the steady temperatures under **Drive speed**. The estimate uses the present radiator load and assumes continuous operation without temporary coolant. A hot machine trips at 90 °C and restarts below 45 °C. On two short leads, a standard borer at 75% needs 9.30 kW and settles at 85 °C. Queuing eight nickel runs takes 204 seconds of cutting and 0.527 kWh before cable losses. The drive stops when the order is complete. A new bank arrives empty. Fit a cell to each bank under **Operation → Emergency input**.
 
-**Industrial Independence** tests the electrical island supplying a cryogenic plant. Start chilling oxygen or hydrogen with at least 75 kW of live generation. Keep the plant online and all loads on that grid supplied for a full minute. There can be gaps between batches. Disabling the plant, dropping below 75 kW or shedding even one load resets an unfinished test. Check the timer at the machine or select the objective to see its grid. A reserve bank can support a load but only generators count toward the 75 kW. An earned qualification stays with the settlement.
+For **Industrial Independence**, start a cryogen batch on a grid that can sustain 75 kW. [Compare power sources and cooling](#qualify-the-industrial-grid) before expanding the workshop.
 
 Find the tunnel tool under **Field desk → Excavation** or hold Field kit and select **Excavate**. Aim for the seam with the scanner and adjust the width, grade and length before cutting.
 
@@ -249,6 +249,28 @@ Open **Programme → Shipment**. Each line shows how many units you carry and ho
 Bring ice to a depot and belt it to a purifier. Queue two runs of the basic wash, then two runs of sterile water. Supply the filters as solids. A pipe takes the remaining water to the electrolyser. A second pipe sends oxygen to a Precision cell with seals. Schedule the cartridge job so the cell asks for oxygen.
 
 The finished packs and cartridges travel on belts. Direct both back to the delivery depot. Leave room for spare hydrogen at the electrolyser or route it to a reservoir. A full output buffer stops the machine even when there is plenty of input.
+
+### Manage a fluid tank
+
+A tank must be empty to accept a different fluid. Route its contents to another tank first if you want to keep them. Check **Cargo access → Take** for the next boil-off time of chilled fuel. Powered insulation slows warming.
+
+To discard unwanted fluid, isolate its supply, choose a quantity and select **Review drain**. The preview shows the units and mass you will lose. The first option keeps the fluid. **Confirm drain** checks that the stock still matches the preview. Contents of a running batch and parcels already in a pipe stay in place.
+
+### Qualify the industrial grid
+
+Start a batch at the **Cryogenic plant**. Keep at least 75 kW of generation on the circuit that supplies the plant for 60 continuous seconds. Every connected load needs power for the entire minute. A normal pause between batches is fine. A cut, thermal trip or shortfall resets the clock and requires a fresh start. A charged battery can keep machinery turning during shade. Its discharge adds nothing to the generation figure. Check the timer at the machine or select the objective to see its grid. An earned qualification stays with the settlement.
+
+| Source | Output in game | What to plan for |
+|---|---:|---|
+| Sundial array | Up to 4.6 kW | Face the Sun and check the ridge forecast |
+| Tracking array | Up to 8.8 kW | Leave room for the moving collector |
+| Iris concentrator | Up to 16 kW | The heat store bridges short shadows |
+| Modular fission unit | 40 kW | Allow 16 seconds for commissioning and provide cooling |
+| Meridian receiver | 82 kW | A 148 second pass every seven minutes. Solar events interrupt reception |
+
+For a continuous supply, try two fission units and two radiator fields. Make a packing list for both builds to share batches of fins, tubes and housings. Pipe water from a purifier to the precision cell for the heat pipes. When the site is beyond depot range, change the list to one reactor and collect its parts for each trip.
+
+Inspect the grid number at Hearth and at the workshop. Connect the two if you want the factory to recharge the habitat reserve. Ordinary power lines carry 64 kW over spans up to 185 m. For longer routes, connect two step-up substations. Their trunk can carry 360 kW and reach 1.4 km. Leave a margin for transmission loss and the next charging cycle.
 
 ## Default inputs
 

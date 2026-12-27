@@ -118,6 +118,23 @@ func queue_load(id:int)->Dictionary:
 		reason="Buffer full   ·   take outputs or wait" if buffer.free==0 else "Space reserved for the next batch"
 	return {"due":due,"ready":ready,"buffer":buffer,"reason":reason}
 
+# Draining never touches a running batch, a parcel in a pipe, the sealed
+# atmosphere of a room or a launch manifest. Requote after any stock change.
+func drain_quote(id:int,key:String,count:int)->Dictionary:
+	if count<=0 or id not in w.net.machines or not within_reach(id):return {}
+	if key not in w.net.items or not w.net.items[key].fluid:return {}
+	var m:Dictionary=w.net.machines[id]
+	var held:int=m.stock.get(key,0)
+	if held<=0:return {}
+	var n:=mini(count,held)
+	return {"id":id,"key":key,"units":n,"held":held,"kg":n*w.net.items[key].kg}
+
+func drain(quote:Dictionary)->String:
+	if quote.is_empty() or quote!=drain_quote(quote.get("id",0),quote.get("key",""),quote.get("units",0)):
+		return "Stock or distance changed   ·   review the loss again"
+	var n:int=w.net.withdraw(quote.id,quote.key,quote.units)
+	return "Drained %d × %s   ·   %.2f kg lost"%[n,w.item(quote.key),quote.kg]
+
 func transfer(a:int,b:int,key:String,count:int)->String:
 	if a==b or not within_reach(a) or not within_reach(b):return "Stand by the cargo hold"
 	if is_rare(key):return "Use special finds at the lab or on equipment"

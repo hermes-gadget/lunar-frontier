@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Tank handling.** A local reservoir passed 28 checks headless and 33 at Low. The controller preview showed 8.00 kg at risk for two units of liquid oxygen. Keeping the stock, receiving another unit before confirmation and walking away each prevented any loss. The tank accepted hydrogen only after the final drain. Checks cover duplicate confirmation, untouched batches and dispatch quantities.
+
 **Unfinished orders.** A Low run passed 80 checks, including an empty water supply for an electrolyser. The engineer found the working purifier, marked it on the visor, disabled it and later found the same product second in its queue. The missing count stayed at two throughout. The corresponding headless run passed 69 checks.
 
 **Northglass round trip.** From the packed rover, 24 linked Low chapters passed 508 checks and captured 68 images through Industrial Independence. Two charged banks supplied eight nickel and six zircon. The rover arrived at the eastern gallery at 72.45% and returned with 156 kg at 62.14%. The driver slowed down on the cross slopes after an earlier rollover. At home the engineer vaulted a belt over a dip, built a separator with both outlets and shipped six superalloy and two drill bits. Run `tools/frontier.py --quality low --through bits` to include this route. The locomotion and logistics suites added 303 successful checks.

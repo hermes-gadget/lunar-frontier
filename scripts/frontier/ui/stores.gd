@@ -12,7 +12,14 @@ func _stock(b,source:int,destination:int)->void:
 		var desc:="Each unit weighs %.2f kg.   /   %.2f kg total."%[data.kg,data.kg*stock[key]]
 		var action:="Move" if destination else "Drop"
 		if data.fluid:
-			desc+="\n\nUse a pipe or pack the material into a sealed drum at a chemical works."
+			desc+="\n\nUse a pipe to move this fluid. Drain only if you can afford to lose it."
+			if source in w.net.machines:
+				var station:Dictionary=w.net.machines[source]
+				if key in w.net.VAPOUR:
+					var remaining:float=w.net.boil_time(station)
+					desc+="\n\n%s   /   next boil-off in %s at current power."%["Insulated" if station.powered else "No power",w.daylight.time_text(remaining)]
+				b.row("stack/"+key,w.item(key),"%.2f kg   /   %s"%[stock[key]*data.kg,data.group],desc,"Plan parts","Review drain","× %d"%stock[key])
+				continue
 			action=""
 		elif w.ops.is_rare(key):
 			desc+="\n\nRecovered equipment. Keep it in your pack until you reach a lab or machine."
@@ -79,12 +86,25 @@ func _queued(b,id:int)->void:
 	var action:="Load from pack" if count else "Check sources" if not proposal.due.is_empty() else ""
 	b.row("supply","Store queued inputs",note,description,action,"Check sources" if count else "","%d free"%buffer.free,b.OKAY if count or proposal.due.is_empty() else b.WARN)
 
+func _drain(b)->void:
+	var w:Node=b.w
+	var q:Dictionary=b.context.quote
+	var name:String=w.item(q.key)
+	var available:int=w.net.machines.get(q.id,{}).get("stock",{}).get(q.key,0)
+	var detail:="Lose %d × %s    /    %.2f kg\nRemaining    %d of %d"%[q.units,name,q.kg,q.held-q.units,q.held]
+	detail+="\n\nThis cannot be recovered. Active batches and cargo in transit stay in place. Isolate incoming pipes to prevent refilling."
+	if available!=q.held:detail+="\n\nStock changed. Return to cargo to review the amount."
+	b.heading("Drain "+name,"Station %03d   /   loss preview"%q.id,[],false)
+	b.row("keep","Keep fluid","Return to cargo",detail,"Cancel")
+	b.row("discard","Drain %d × %s"%[q.units,name],"Lose %.2f kg"%q.kg,detail,"Confirm drain","","LOSS",b.WARN)
+
 func populate(b)->void:
 	var w:Node=b.w
 	var kg:float=w.pilot.load_kg()
 	var summary:="%.1f / %.0f kg"%[kg,w.pilot.load_limit]
 	if w.pilot.reserved_kg>.001:summary+="   ·   %.1f kg in tool"%w.pilot.reserved_kg
 	match b.page:
+		"drain":_drain(b)
 		"vehicle":
 			b.heading("Kestrel S6","Vehicle    /    %d%% charge"%roundi(w.freight.energy*100.),[],false)
 			b.row("board","Driver seat","Six-wheel drive","Brake to a stop before stepping out. Change view switches between the cabin and chase camera.","Board" if not w.freight.driving else "Leave")
@@ -191,6 +211,12 @@ func populate(b)->void:
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
+	if b.page=="drain":
+		if aux:return
+		var note:String=w.ops.drain(b.context.quote) if k=="discard" else ""
+		b.back()
+		if note!="":b.tip(note)
+		return
 	if k!="record" or aux:b.context.erase("replace_trail")
 	if k!="keel" or aux:b.context.erase("keel")
 	if b.page=="craft":
@@ -220,6 +246,11 @@ func invoke(b,k:String,aux:bool)->void:
 		return
 	if k.begins_with("stack/"):
 		var item:=k.substr(6)
+		if aux and b.page=="transfer" and b.tab==0 and w.net.items[item].fluid:
+			var quote:Dictionary=w.ops.drain_quote(b.subject(),item,b.quantity())
+			if quote.is_empty():b.tip("Stand by the station and check its stock")
+			else:b.child("drain",{"id":b.subject(),"quote":quote})
+			return
 		if aux or b.current().verb=="Plan parts":b.child("plan",{"item":item})
 		elif b.page=="inventory":b.tip(w.ops.drop(item,b.quantity()))
 		else:

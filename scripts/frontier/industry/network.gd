@@ -5,6 +5,8 @@ const Course=preload("res://scripts/frontier/dig/course.gd")
 const SPEEDS:=[100,90,75,50,25]
 const INDUSTRIAL_KW:=75.
 const INDUSTRIAL_HOLD:=60.
+const BOIL_INTERVAL:=90.
+const INSULATED_RATE:=.02
 var roadheader:=Callable()
 var grid:=Grid.new()
 var sun_direction:=Vector3.ZERO
@@ -277,6 +279,9 @@ func _prepare(m:Dictionary)->void:
 static func _steady_heat(power:float,shared:float)->float:
 	return 20.+minf(power,4.)*3.+maxf(0.,power-4.)*10.*(1.-shared)
 
+static func boil_time(m:Dictionary)->float:
+	return maxf(0.,BOIL_INTERVAL-m.boil)/(INSULATED_RATE if m.powered else 1.)
+
 func _thermal(m:Dictionary)->void:
 	var group:Dictionary=grid.networks[m.bus]
 	var power:float=m.kw if m.powered else 0.
@@ -294,9 +299,9 @@ func _thermal(m:Dictionary)->void:
 	if m.heat>=90.:m.tripped=true
 	elif m.heat<45.:m.tripped=false
 	if not m.stock.has("oxygen_liquid") and not m.stock.has("hydrogen_liquid"):return
-	m.boil+=TICK*(.02 if m.powered else 1.)
-	if m.boil<90.:return
-	m.boil-=90.
+	m.boil+=TICK*(INSULATED_RATE if m.powered else 1.)
+	if m.boil<BOIL_INTERVAL:return
+	m.boil-=BOIL_INTERVAL
 	for key:String in VAPOUR:
 		if take(m.stock,key,1):
 			m.stock[VAPOUR[key]]=int(m.stock.get(VAPOUR[key],0))+1

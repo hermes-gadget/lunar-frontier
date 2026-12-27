@@ -173,7 +173,7 @@ func populate()->void:
 		"dispatch":w.freight.transit.populate(self)
 		"locator","sources","inputs":Locator.populate(self)
 		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.populate(self)
-		"inventory","transfer","craft","equipment","vehicle":stores.populate(self)
+		"inventory","transfer","drain","craft","equipment","vehicle":stores.populate(self)
 		_:maker.populate(self)
 
 func _orders()->void:
@@ -391,7 +391,7 @@ func invoke(id:String,aux:bool)->void:
 		"port":w.port.invoke(self,id,aux)
 		"dispatch":w.freight.transit.invoke(self,id,aux)
 		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.invoke(self,id,aux)
-		"inventory","transfer","craft","equipment","vehicle":stores.invoke(self,id,aux)
+		"inventory","transfer","drain","craft","equipment","vehicle":stores.invoke(self,id,aux)
 		"locator","sources","inputs":Locator.invoke(self,id,aux)
 		_:maker.invoke(self,id,aux)
 

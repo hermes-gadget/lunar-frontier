@@ -69,6 +69,7 @@
 | F63 | A flickering home grid stopped the same distant batch eleven times. The shift clock now reports the first cut and groups repeats for that load. The player can restore interruptions at any time. | Verified one interruption on the same Low save and full local alerts on the habitat fixture. Reloading a save also restores all alerts. |
 | F64 | A belt over a dip formed a 1.34 m barrier between Kestrel and the depot. The suit now braces against the actual upper guide up to 1.50 m. | Verified the loaded return, a saved push, a 1.70 m span and ordinary ballistic jumps. |
 | F65 | A separator set to argon refused its future zirconia output belt. Connections now follow installed equipment and production still follows the active recipe. | Verified the gas pipe and solids route on the same column, including a reload and a delivered order. |
+| F66 | A tank containing leftover fluid had no direct way to change product. Local cargo access now previews a partial or full drain and checks stock again on confirmation. | Verified the loss preview on Low, including stale confirmations and a different gas after draining. |
 
 ## Original campaign archive
 
