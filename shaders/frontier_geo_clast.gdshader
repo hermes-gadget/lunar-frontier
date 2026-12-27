@@ -27,10 +27,12 @@ void fragment(){
 	vec3 detail = texture(dust, vec2(ws.x+ws.y*.25,ws.z-ws.y*.69)*.214).rgb;
 	float bands = abs(sin((ws.y+.33*ws.x-.13*ws.z+detail.r*.075)*31.));
 	float silica = (detail.r-.53) * .5 + (tex.b-.48) * .96 + pow(1.-bands,6.)*.09;
-	float foot = mix(.49,1.0,skirt);
+	float apron = (1.0-skirt)*smoothstep(.32,.68,detail.r+.19*(tex.z-.5));
+	float foot = mix(.35,1.0,skirt);
 	vec3 surface = normalize(axis + vec3(tex.x-.5,tex.y-.5,tex.x-tex.y)*.38);
 	NORMAL = normalize((VIEW_MATRIX * vec4(surface,0.)).xyz);
-	ALBEDO = albedo_for_target(COLOR.rgb * foot * (1. + silica));
+	vec3 mantle=mix(COLOR.rgb,vec3(.162,.156,.15),apron*.58);
+	ALBEDO = albedo_for_target(mantle * foot * (1. + silica));
 	ROUGHNESS = .78 + detail.g*.18;
 	grain_specular = .19;
 	SPECULAR = grain_specular;

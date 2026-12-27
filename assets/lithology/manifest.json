@@ -1,0 +1,34 @@
+{
+  "source": "art/lithology/lithology.blend",
+  "blender": "4.5.18 LTS",
+  "low": {
+    "file": "lithology_low.glb",
+    "triangles": {
+      "Shelf": 1886,
+      "Scarp": 1324,
+      "Resonance": 1706,
+      "Inclusion": 1994,
+      "Vitreous": 860,
+      "Strike": 860,
+      "Spall": 46,
+      "Record": 2668,
+      "Instrument": 4012,
+      "Mast": 1106
+    }
+  },
+  "high": {
+    "file": "lithology.glb",
+    "triangles": {
+      "Shelf": 3752,
+      "Scarp": 3576,
+      "Resonance": 3712,
+      "Inclusion": 3966,
+      "Vitreous": 2480,
+      "Strike": 4408,
+      "Spall": 62,
+      "Record": 5200,
+      "Instrument": 8368,
+      "Mast": 2308
+    }
+  }
+}

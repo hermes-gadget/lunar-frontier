@@ -34,6 +34,9 @@ var _level:=2
 var _finder:Dictionary[String,Node3D]={}
 var _specimen:=Specimen.new()
 var _mineral:=ShaderMaterial.new()
+var _strata:ShaderMaterial
+static var _shadow:ImageTexture
+var _contacts:Array[Decal]=[]
 var _sun:=Vector3.INF
 var _range:=-2.
 
@@ -56,6 +59,7 @@ func prepare(bed:Bed,atlas:Survey,mat:ShaderMaterial,quality:int,cleared:Diction
 			_rocks.append(part.mesh)
 			if detail==2:_hulls.append(part.mesh.create_convex_shape(true,false))
 	set_root.free()
+	_strata=Specimen.finish(mat)
 	_mineral.shader=DEPOSIT_SHADER
 	for key:String in ["relief","drift","grain"]:
 		_mineral.set_shader_parameter(key,mat.get_shader_parameter(key))
@@ -64,6 +68,9 @@ func prepare(bed:Bed,atlas:Survey,mat:ShaderMaterial,quality:int,cleared:Diction
 
 
 func set_quality(level:int)->void:
+	if _level!=level:
+		for obj:Node3D in _finder.values():obj.queue_free()
+		_finder.clear()
 	_level=level
 	invalidate()
 
@@ -301,14 +308,13 @@ func _scatter(q:Vector2,sets:Dictionary)->void:
 
 
 func _instrument(d:Dictionary)->void:
-	if _finder.has(d.id):
-		_finder[d.id].position=d.pos
-		return
-	var station:=_specimen.field_case(d.item=="instrument")
+	if not _finder.has(d.id):
+		_finder[d.id]=_specimen.field_case(d.item=="instrument",_level)
+		add_child(_finder[d.id])
+	var station:=_finder[d.id]
 	station.position=d.pos
-	station.rotation=Vector3(-.14,float(d.id.hash()%30)*.15,.12)
-	add_child(station)
-	_finder[d.id]=station
+	var azimuth:=Basis(Vector3.UP,float(d.id.hash()%30)*.15)
+	station.basis=Specimen.bedding(_bed,d.pos,.29)*azimuth*Basis(Vector3.RIGHT,-.021)
 
 
 # Separate seed stream. Chipped edges and debris must never change the
@@ -329,14 +335,43 @@ func _chips(sets:Dictionary,d:Dictionary,phase:Color)->void:
 		var shape:=Vector3(1.,rng.randf_range(.44,.9),.69)*size
 		var style:=rng.randi_range(0,11)
 		if quartz and i%3==0:
-			style=6
-			shape*=Vector3(.56,1.83,.72)
+			style=5 if d.item=="ice" else 3
+			shape*=Vector3(1.23,.88,.79)
 		var spin:=Basis(Vector3.UP,rng.randf_range(0.,TAU))*Basis(Vector3.RIGHT,rng.randf_range(-.71,.71))
 		var tint:Color=TONES[d.item]*rng.randf_range(.64,1.13)
+		if i%3==0:tint=tint.lerp(Color(.136,.132,.129),.75)
 		tint.a=1.
 		var fabric:=phase
 		fabric.b=clampf(fabric.b+rng.randf_range(-.5,.17),0.,1.)
 		sets.get_or_add(_rocks.size()+style*4,[]).append([Transform3D(spin*Basis.from_scale(shape),point),style,tint,fabric])
+
+
+# Each deposit retains its original survey centre and per-block random stream.
+# Use the centre and selected satellite slots for actual mineral cross-sections.
+func _exposure(sets:Dictionary,d:Dictionary,index:int,p:Vector3,size:float,fabric:Color)->bool:
+	var large:bool=d.kind=="seam"
+	if index!=0:
+		if not large:return false
+		if not ((d.item=="ice" and index%6==0) or (d.item=="silica" and index%12==0)):return false
+	var variant:=5
+	var dimensions:=Vector3(1.04,.93,1.)*size
+	var strike:=fabric.a*TAU+sin(index*2.147)*.61
+	match d.item:
+		"ice":
+			variant=1 if index%12==0 else 0
+			dimensions=Vector3(1.24,.91,1.15)*size
+		"crystal","inclusion":
+			variant=2 if d.item=="crystal" else 3
+			dimensions=Vector3.ONE
+		"silica":variant=4
+	if not large and index==0 and d.kind=="sample":dimensions*=Vector3(1.,.72,.96)
+	var tint:Color=TONES[d.item]
+	tint.a=fabric.a
+	# Retain a broad buried foot under the exposed core on uneven slopes.
+	var local:=Specimen.bedding(_bed,p,clampf(size*.52,.25,.72))
+	var pose:=Transform3D(local*Basis(Vector3.UP,strike)*Basis.from_scale(dimensions),p)
+	sets.get_or_add(_rocks.size()*2+variant,[]).append([pose,variant,Color.WHITE,tint])
+	return true
 
 
 func _ore(q:Vector2,sets:Dictionary,known:Dictionary)->void:
@@ -373,6 +408,19 @@ func _ore(q:Vector2,sets:Dictionary,known:Dictionary)->void:
 			var detail:=maxi(_level,1) if dist<36. else 0
 			var mix:=fabric
 			mix.b=clampf(mix.b+(.11 if n==0 else rng_variation(n,d.id)),.05,.94)
+			if _exposure(sets,d,n,point,size,mix):continue
+			if d.item in ["ice","silica","crystal","inclusion"]:
+				# Jointed wall rock, not a field of identical mineral spikes.
+				style=[2,4,7,8,10,11][n%6]
+				var stock:=.81 if seam else .61
+				scale3=Vector3(1.,.47 if d.item=="ice" else .75,.75)*size*stock
+				if n%3==0:
+					color=color.lerp(Color(.131,.127,.124),.76)
+					mix.b=.45
+				elif d.item=="ice":
+					color=color.lerp(Color(.371,.41,.465),.22)
+				if d.item=="ice" or d.item=="silica":
+					turn=Basis(Vector3.UP,fabric.a*TAU+sin(n*1.48)*.46)
 			var k:=_rocks.size()+style*4+detail
 			sets.get_or_add(k,[]).append([Transform3D(turn*Basis.from_scale(scale3),point),style,color,mix])
 
@@ -387,9 +435,11 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 	if daylight is Vector3 and daylight!=_sun:
 		_sun=daylight
 		_mineral.set_shader_parameter("sun_vector",_sun)
+		_strata.set_shader_parameter("sun_vector",_sun)
 	if reach is float and reach!=_range:
 		_range=reach
 		_mineral.set_shader_parameter("cascade_range",reach)
+		_strata.set_shader_parameter("cascade_range",reach)
 	var anchor:=Vector2(physical.x,physical.z)
 	var eye:=Vector2(viewer.x,viewer.z)
 	if _last.distance_squared_to(anchor)<64. and _old_eye.distance_squared_to(eye)<64.:return
@@ -426,6 +476,7 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 		if not known.has(key):
 			_finder[key].queue_free()
 			_finder.erase(key)
+	_contact_pass(sets,eye)
 	for key:int in _groups:_groups[key].visible=sets.has(key)
 	for idx:int in sets:
 		if not _groups.has(idx):
@@ -435,15 +486,78 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 			node.multimesh.use_colors=true
 			var ore:=idx>=_rocks.size()
 			node.multimesh.use_custom_data=ore
-			node.multimesh.mesh=_rocks[idx%_rocks.size()]
-			node.material_override=_mineral if ore else _material
+			var section:=idx>=_rocks.size()*2
+			if not section:node.multimesh.mesh=_rocks[idx%_rocks.size()]
+			node.material_override=_strata if section else _mineral if ore else _material
 			add_child(node)
 			_groups[idx]=node
 		var batch:=_groups[idx].multimesh
 		var rows:Array=sets[idx]
+		if idx>=_rocks.size()*2:
+			batch.mesh=Specimen.piece(Specimen.KINDS[idx-_rocks.size()*2],_level)
 		if batch.instance_count<rows.size():batch.instance_count=rows.size()+8
 		batch.visible_instance_count=rows.size()
 		for i in rows.size():
 			batch.set_instance_transform(i,rows[i][0])
 			batch.set_instance_color(i,rows[i][2])
 			if batch.use_custom_data:batch.set_instance_custom_data(i,rows[i][3])
+
+
+# A short, soft projection puts contact occlusion on the *receiving* dust.
+# It hugs cuts, fades over voids and needs no transparent ground-facing cards.
+static func _footprint()->ImageTexture:
+	if _shadow:return _shadow
+	var image:=Image.create(64,64,true,Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var a:=(Vector2(x,y)-Vector2.ONE*31.5)/31.5
+			var radius:=a.length()*(1.+.058*sin(a.angle()*7.)+.037*sin(a.angle()*13.))
+			var dark:=1.-smoothstep(.27,.97,radius)
+			image.set_pixel(x,y,Color(.003,.004,.006,.71*dark))
+	image.generate_mipmaps()
+	_shadow=ImageTexture.create_from_image(image)
+	return _shadow
+
+
+func _contact_pass(sets:Dictionary,eye:Vector2)->void:
+	if DisplayServer.get_name()=="headless" or RenderingServer.get_current_rendering_method()=="gl_compatibility":return
+	var limit:int=[24,32,44,56][_level]
+	var near:=[]
+	for key:int in sets:
+		for row:Array in sets[key]:
+			var pose:Transform3D=row[0]
+			var width:=pose.basis.x.length()
+			if width<.26:continue
+			var distance:=eye.distance_squared_to(Vector2(pose.origin.x,pose.origin.z))
+			if distance>900.:continue
+			var depth:=pose.basis.z.length()
+			if key>=_rocks.size()*2:
+				width*=1.38
+				depth*=1.26
+			else:
+				var box:=_rocks[row[1]*4].get_aabb()
+				depth*=box.size.z
+			near.append([distance/maxf(.6,width),pose.origin,width,depth,atan2(pose.basis.z.x,pose.basis.z.z)])
+	for case:Node3D in _finder.values():
+		var distance:=eye.distance_squared_to(Vector2(case.position.x,case.position.z))
+		if distance<900.:near.append([distance,case.position,.64,.53,case.rotation.y])
+	if near.size()>limit:near.sort_custom(func(a,b):return a[0]<b[0])
+	var count:=mini(limit,near.size())
+	while _contacts.size()<count:
+		var patch:=Decal.new()
+		patch.texture_albedo=_footprint()
+		patch.normal_fade=.53
+		patch.distance_fade_enabled=true
+		patch.distance_fade_begin=13.
+		patch.distance_fade_length=8.
+		add_child(patch)
+		_contacts.append(patch)
+	for i in _contacts.size():
+		var patch:=_contacts[i]
+		patch.visible=i<count
+		if i>=count:continue
+		var p:Array=near[i]
+		var depth:=minf(.57,.06+.34*p[2])
+		patch.position=p[1]-Vector3.UP*depth*.29
+		patch.rotation.y=p[4]
+		patch.size=Vector3(p[2]*1.64,depth,p[3]*1.64)

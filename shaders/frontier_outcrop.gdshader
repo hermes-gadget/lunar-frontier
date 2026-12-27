@@ -53,7 +53,12 @@ void fragment() {
 	float drape=smoothstep(.54,.94,n.y)*smoothstep(.3,.68,field.g+.11*sand.g);
 	albedo=mix(albedo,vec3(.164,.157,.151),drape*.51);
 	float fissures=clamp(.86+(chips.b-.5)*1.8+(grit.b-.5)*1.27+(sand.b-.5)*1.15,.27,1.63);
-	ALBEDO = albedo_for_target(albedo*fissures*pits*mix(.51,1.,exposure));
+	// Fine dust clings to the buried edge. Bright flecks expose fresh chips
+	// when the surrounding ridge cuts off direct sunlight.
+	float apron=(1.-exposure)*smoothstep(.29,.73,field.r+.14*grit.b);
+	albedo=mix(albedo,vec3(.157,.151,.143),.43*apron);
+	albedo+=grains*mineral*.048;
+	ALBEDO=albedo_for_target(albedo*fissures*pits*mix(.48,1.06,exposure));
 	ROUGHNESS=clamp(mix(.94,ore.y,mineral)+(grit.b-.5)*.38+drape*.12,.21,1.);
 	METALLIC=clamp(ore.x*mineral*(.56+grains*.44),0.,.83);
 	grain_specular=.23+.26*mineral;

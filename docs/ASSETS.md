@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Exposures and survey equipment | [Ten Blender models](../art/lithology/README.md) with layered ice, glassy silica, crystals, inclusions, recorders and survey instruments. [Mesh counts](../assets/lithology/manifest.json) total 16,462 triangles on Low and 37,832 on High across the kit. |
 | Mole roadheader | [Original Blender assembly and rebuild instructions](../art/mole/README.md) and [runtime articulation](../scripts/frontier/dig/machine.gd). Moving track links, pick drum, hydraulic arm, feeder, cable drum and tool lights. Compare the same pass in [Mole view](../tests/frontier/mole_view.gd) at arrival and with `--phase=0.174`. |
 | Survey galleries | [20 landmark profiles, 28 generated fractures and 57 side passages](../art/caverns/README.md) with editable rock spires, mineral clusters and instruments |
 | Rook polar massif | [Relief, field detail and catalogue](../art/frontier_geo/README.md) for the 16 km square region |

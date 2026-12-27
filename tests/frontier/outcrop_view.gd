@@ -38,12 +38,17 @@ func exercise():
 	cam.near=.043
 	cam.far=18500.
 	cam.fov=52.
+	var detailed:="--inspection" in OS.get_cmdline_user_args()
+	var lamp:SpotLight3D=w.lamp.duplicate()
+	cam.add_child(lamp)
+	lamp.visible=false
 	print("Review profile ",w.quality," viewport ",root.size)
 	var before:Dictionary=w.geo.snapshot().duplicate(true)
 	verify_palette(w)
 	var targets=["ore","sample","silica","crystal","inclusion","instrument","log","ice"]
 	if "--short" in OS.get_cmdline_user_args():targets=["ore","sample","crystal","instrument"]
 	if "--cases" in OS.get_cmdline_user_args():targets=["instrument","log"]
+	if "--strata" in OS.get_cmdline_user_args():targets=["ice","crystal","inclusion","silica"]
 	for name:String in targets:
 		var d:Dictionary={}
 		for deposit:Dictionary in w.geo.deposits:
@@ -67,13 +72,24 @@ func exercise():
 		cam.look_at(d.pos+Vector3.UP*(.58 if tall or name=="instrument" else .34 if far or close else .26))
 		w.geo.follow(w.actor.position,pos)
 		# Let terrain jobs publish before taking a frame.
-		for t in 5:
+		for t in 500:
+			w.geo._surface._drain()
+			if t>=5 and w.geo._surface._tasks.is_empty():break
 			await process_frame
 			w.geo.follow(w.actor.position,pos)
 		if images:
 			RenderingServer.render_loop_enabled=true
 			if w.quality>=2:await RenderingServer.frame_post_draw
 			await super.capture(name)
+			if detailed and name in ["inclusion","log","ice"]:
+				# Compare the deposit's opposite face with the actual EVA light.
+				var other:Vector3=d.pos-axis*(3.7 if far else 2.1 if tall else 1.25)
+				other.y=maxf(w.geo.height(other.x,other.z)+.55,d.pos.y+(1.66 if far else 1.21))
+				cam.position=other
+				cam.look_at(d.pos+Vector3.UP*(.48 if close or tall else .26))
+				lamp.visible=true
+				await super.capture(name+"-lamp")
+				lamp.visible=false
 			RenderingServer.render_loop_enabled=false
 	verify(w.geo.snapshot()==before,"Camera streaming preserves survey, seed and excavation")
 	finish()
