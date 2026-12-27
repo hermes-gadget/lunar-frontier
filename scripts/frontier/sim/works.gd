@@ -2,6 +2,7 @@ extends RefCounted
 ## One construction ledger across all disciplines. An installed entity has a
 ## permanent integer ID and a record of what was actually paid to build it.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Design:=preload("res://scripts/frontier/sim/design.gd")
 const LINKS:=["belt","lift","pipe","power"]
 const COMMISSION:={"fission":16.0,"pad":24.0}
 var w:Node
@@ -14,7 +15,7 @@ var history:=[]
 var revision:=0
 var source_names:={}
 var blocked:=""
-var _solar_cache:={}
+var _design:=Design.new()
 
 func setup(owner:Node)->void:
 	w=owner
@@ -69,7 +70,7 @@ func sources(pos:Vector3,remote:=0)->Array:
 			source_names[vehicle.id]="Kestrel"
 			out.append(vehicle)
 	for p in sites.values():
-		if p.kind=="depot" and pos.distance_to(p.pos)<=Supply.RADIUS and (not remote or power(p.id)):
+		if p.kind=="depot" and pos.distance_to(p.pos)<=Supply.RADIUS and (not remote or (power(p.id) and sites[remote].pos.distance_to(p.pos)<=Supply.RADIUS)):
 			source_names[p.id]="Depot %d"%p.id
 			out.append({"id":p.id,"stock":w.net.machines[p.id].stock})
 	return out
@@ -78,6 +79,23 @@ func available(pos:Vector3,remote:=0)->Dictionary:
 	var out:={}
 	for source in sources(pos,remote):Supply.add(out,source.stock)
 	return out
+
+func target_items(order:Dictionary)->Dictionary:
+	var count:int=order.get("n",1)
+	if order.has("design") and cards.has(order.design):
+		var goals:={}
+		Supply.add(goals,cards[order.design].cost,count)
+		return goals
+	if order.has("shipment"):
+		return w.career.outstanding() if w.career.era==order.shipment else {}
+	if order.has("item"):return {order.item:count}
+	return {}
+
+func target_name(order:Dictionary)->String:
+	if order.get("design","") in cards:return cards[order.design].name
+	if order.has("shipment"):return "Programme shipment"
+	if order.has("item"):return w.item(order.item)
+	return "Parts"
 
 func bill(pos:Vector3,cost:Dictionary,remote:=0)->Dictionary:
 	return Supply.preview(cost,sources(pos,remote),w.unlimited)
@@ -150,18 +168,57 @@ func check(piece:Dictionary,extra:Array=[])->String:
 		if _blocked(piece,q):return "Overlap in selection"
 	return ""
 
-func proposal(parts:Array,remote:=0)->Dictionary:
-	var costs:={}
+func _validate_layout(parts:Array,remote:int)->String:
+	if parts.is_empty():return "Choose a design"
+	if remote and not remote_ok(remote):return "Requires a visited powered mast and local depot"
+	if remote and not (w.sandbox or w.career.has("robotics")):return "Research remote construction"
+	if remote and not w.actor.comfortable:return "Operate the relay from a breathable room"
+	var waiting:=[]
+	for piece in parts:
+		if piece.kind not in cards or not piece.pos.is_finite():return "Choose a valid design"
+		if remote and piece.pos.distance_to(sites[remote].pos)>36.:
+			return "Keep the entire design within 36 m of the mast"
+		if parts.size()>1 and (piece.kind in w.freight.cards or piece.kind in w.port.cards):
+			return "Place transport and port facilities individually"
+		if piece.kind in Design.SEALED:
+			for link in w.net.links.values():
+				if Design.conflicts(w.hab,piece,link.path):return "Use a sealed feed-through around existing lines"
+		waiting.append(piece)
+	# The anchor is a user's choice. Establish support from the ground up
+	# without rearranging the part numbers referenced by the internal links.
 	var seen:=[]
-	var error:=""
-	if parts.is_empty():return {"error":"Choose a design"}
-	if remote and (not remote_ok(remote) or parts[0].pos.distance_to(sites[remote].pos)>36.):return {"error":"Requires a visited powered mast and local depot"}
+	while not waiting.is_empty():
+		var deferred:=[]
+		var reason:=""
+		for piece in waiting:
+			var error:=check(piece,seen)
+			if error=="":
+				seen.append(piece)
+			elif error.begins_with("Needs support") or error=="Place on solid ground or a deck":
+				deferred.append(piece)
+				reason=error
+			else:return error
+		if deferred.size()==waiting.size():return reason
+		waiting=deferred
+	return ""
+
+func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dictionary:
+	var quote:={"cost":{},"costs":[],"paths":[],"ports":[],"error":_validate_layout(parts,remote)}
+	if quote.error!="":return quote
+	if remote:
+		for line in connections:
+			for point in line.via:
+				if point.distance_to(sites[remote].pos)>36.:
+					quote.error="Keep all supports within 36 m of the mast"
+					return quote
+	var machinery:=false
 	for p in parts:
-		if error.is_empty():error=check(p,seen)
-		seen.append(p)
-		Supply.add(costs,cards[p.kind].cost)
-	var ticket:=bill(parts[0].pos,costs,remote)
-	return {"cost":costs,"receipt":ticket,"error":error}
+		Supply.add(quote.cost,cards[p.kind].cost)
+		if p.kind in w.net.cards:machinery=true
+	if machinery or not connections.is_empty() or not external.is_empty():
+		quote.error=_design.quote(w,parts,connections,external,quote)
+	if quote.error=="":quote.receipt=bill(parts[0].pos,quote.cost,remote)
+	return quote
 
 func _install(piece:Dictionary)->int:
 	var id:int=w.allocate()
@@ -170,13 +227,10 @@ func _install(piece:Dictionary)->int:
 	sites[id]=p
 	bills[id]=cards[p.kind].cost.duplicate() if not w.unlimited else {}
 	var kind:String=p.kind
-	var turn:float=p.yaw*PI*.5
-	if w.hab.catalog.has(kind):
-		w.hab.place(p)
-		if w.hab.demand().has(id):w.net.consumer(id,p.pos,w.hab.demand()[id],0,cards[kind].size)
-	elif w.net.cards.has(kind):
-		w.net.add(id,kind,p.pos,turn,p.get("ore",""))
-		if p.has("recipe") and p.recipe in w.net.options(id,w.era(),w.sandbox):w.net.configure(id,p.recipe)
+	if w.hab.catalog.has(kind):w.hab.place(p)
+	if w.net.cards.has(kind) or kind in ["hearth","air_plant"]:
+		var issue:=Design.register(w.net,id,p,w)
+		assert(issue=="","A verified station diverged from its preview")
 	elif w.freight.cards.has(kind):w.freight.install(p)
 	elif w.port.cards.has(kind):w.port.install(p)
 	if COMMISSION.has(kind):
@@ -185,61 +239,35 @@ func _install(piece:Dictionary)->int:
 	return id
 
 func place(parts:Array,remote:=0,connections:Array=[])->String:
-	var info:=proposal(parts,remote)
+	# Rebuild the complete quote at the instant of confirmation. No live
+	# machine, gas zone, timer or persistent ID exists for a failed quote.
+	var info:=proposal(parts,remote,connections)
 	if info.error!="":return info.error
-	var center:Vector3=parts[0].pos
 	var ticket:Dictionary=info.receipt
-	# Stage machines first so that the actual transformed ports can be
-	# validated. No tick or view synchronization occurs inside this call.
 	if not ticket.missing.is_empty():return "Need "+w.goods(ticket.missing)
-	var list:=sources(center,remote)
+	if not Supply.commit(ticket,sources(parts[0].pos,remote)):return "Stock changed · review the design"
 	var ids:=[]
-	var routes:=[]
-	var cost:Dictionary=info.cost
-	var failure:=""
 	for p in parts:ids.append(_install(p))
-	for link in connections:
-		var line:Dictionary=link.duplicate(true)
-		line.a=ids[link.a]
-		line.b=ids[link.b]
-		failure=validate_wire(line)
-		if failure!="":break
-		var charge:=line_cost(line)
-		Supply.add(cost,charge)
+	var routes:=[]
+	for i in connections.size():
+		var line:Dictionary=connections[i].duplicate()
+		line.a=ids[line.a]
+		line.b=ids[line.b]
 		var uid:int=w.allocate()
-		failure=_connect(uid,line,charge)
-		if failure!="":break
+		var failure:=_connect(uid,line,info.costs[i])
+		assert(failure=="","A verified internal link diverged from its preview")
 		routes.append(uid)
-	ticket=Supply.preview(cost,list,w.unlimited)
-	if failure=="" and not Supply.commit(ticket,list):failure="Need "+w.goods(ticket.missing)
-	if failure!="":
-		routes.reverse()
-		for uid in routes:
-			w.net.unwire(uid)
-			bills.erase(uid)
-		ids.reverse()
-		for id in ids:_erase(id)
-		return failure
-	history.append(ids+routes)
-	if history.size()>32:history.pop_front()
-	revision+=1
+	_log_build(ids+routes)
 	w.on_constructed(ids)
 	return ""
 
+func _log_build(ids:Array)->void:
+	history.append(ids)
+	if history.size()>32:history.pop_front()
+	revision+=1
+
 func validate_wire(line:Dictionary)->String:
-	if not w.net.machines.has(line.a) or not w.net.machines.has(line.b):return "Select two compatible terminals"
-	var err:String=w.net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via)
-	if err!="":return err
-	var path:PackedVector3Array=w.net.path(line.kind,line.a,line.b,line.via)
-	for i in range(1,path.size()):
-		var n:=ceili(path[i-1].distance_to(path[i])/.85)
-		for k in range(1,n):
-			var point:=path[i-1].lerp(path[i],float(k)/n)
-			if w.geo.solid(point+Vector3.UP*.06):return "Route intersects terrain · add a support point"
-			for q in w.hab.near(point,13.):
-				if q.kind in ["pressure_wall","pressure_glass","pressure_roof","pressure_floor"] and box(q).has_point(point):
-					return "Use a sealed feed-through"
-	return ""
+	return Design.validate(w,w.net,line)
 
 func line_cost(line:Dictionary)->Dictionary:
 	return w.net.link_cost(line.kind,line.a,line.b,line.tier,line.via)
@@ -263,8 +291,7 @@ func connect_line(line:Dictionary)->String:
 		w.net.unwire(id)
 		bills.erase(id)
 		return "Stock changed"
-	history.append([id])
-	revision+=1
+	_log_build([id])
 	return ""
 
 func upgrade(id:int)->String:
@@ -296,55 +323,109 @@ func _erase(id:int)->Dictionary:
 	return goods
 
 func can_remove(id:int)->String:
-	if w.net.links.has(id):return ""
-	if not sites.has(id):return "Select an installed piece"
-	if w.ops.dismount(id)!="":return w.ops.dismount(id)
-	var p:Dictionary=sites[id]
-	if w.hab.pieces.has(id):
-		var error:String=w.hab.can_remove(id,w.occupants())
-		if error!="":return error
-		if w.hab.shape(p) in ["floor","roof"]:
+	return can_remove_group([id])
+
+func can_remove_group(ids:Array)->String:
+	if ids.is_empty():return "Select an installed piece"
+	var chosen:={}
+	var structure:={}
+	for id in ids:
+		if chosen.has(id):return "Piece selected twice"
+		chosen[id]=true
+		if w.net.links.has(id):continue
+		if not sites.has(id):return "Selection changed · select installed pieces again"
+		var p:Dictionary=sites[id]
+		var issue:String=w.ops.dismount(id)
+		if issue!="":return issue
+		if w.hab.pieces.has(id):structure[id]=true
+		if p.kind in w.freight.cards:issue=w.freight.can_remove(id)
+		if p.kind in w.port.cards:issue=w.port.can_remove(id)
+		if issue!="":return issue
+	if not structure.is_empty():
+		var issue:String=w.hab.can_remove_group(structure,w.occupants())
+		if issue!="":return issue
+		for id in structure:
+			var p:Dictionary=sites[id]
+			if w.hab.shape(p) not in ["floor","roof"]:continue
+			var slab:=box(p).grow(.08)
 			for q in sites.values():
-				if not w.hab.pieces.has(q.id) and box(p).grow(.08).has_point(q.pos):return "Remove equipment above first"
-	if p.kind in w.freight.cards:return w.freight.can_remove(id)
-	if p.kind in w.port.cards:return w.port.can_remove(id)
+				if not chosen.has(q.id) and not w.hab.pieces.has(q.id) and slab.has_point(q.pos):
+					return "Include the equipment above or remove it first"
 	return ""
 
+func salvage_plan(ids:Array)->Dictionary:
+	# Stages the entire set, including utility runs with only one selected
+	# endpoint. A shared belt and the parcels inside it are counted once.
+	var issue:=can_remove_group(ids)
+	var out:={"error":issue,"parts":[],"links":[],"cost":{},"stock":{}}
+	if issue!="":return out
+	var chosen:={}
+	for id in ids:
+		chosen[id]=true
+		if not sites.has(id):continue
+		out.parts.append(id)
+		Supply.add(out.cost,bills.get(id,{}))
+		if id in w.net.machines:
+			var m:Dictionary=w.net.machines[id]
+			Supply.add(out.stock,m.stock)
+			Supply.add(out.stock,m.batch)
+		if id==w.freight.vehicle:
+			Supply.add(out.stock,w.freight.cargo)
+			if w.freight.upgrade:Supply.add(out.stock,{"traction":1})
+		if id in w.port.manifests:Supply.add(out.stock,w.port.manifests[id].paid)
+	for line in w.net.links.values():
+		if not (chosen.has(line.id) or chosen.has(line.a) or chosen.has(line.b)):continue
+		out.links.append(line.id)
+		Supply.add(out.cost,bills.get(line.id,{}))
+		for packet in line.packets:Supply.add(out.stock,{packet.item:1})
+	return out
+
 func dismantle(id:int)->String:
-	var failure:=can_remove(id)
-	if failure!="":return failure
-	var refund:Dictionary=bills.get(id,{}).duplicate()
-	var pos:Vector3
-	if w.net.links.has(id):
-		pos=w.net.machines[w.net.links[id].a].pos
-		Supply.add(refund,w.net.unwire(id))
+	return salvage([id])
+
+func salvage(ids:Array)->String:
+	var plan:=salvage_plan(ids)
+	if plan.error!="":return plan.error
+	# The preflight above is the only fallible step. Disconnect all lines
+	# before deleting either endpoint. Refund near each source, even if an
+	# undo happens kilometres from the original build.
+	var refunds:={}
+	for id in plan.links:
+		var a:int=w.net.links[id].a
+		if not refunds.has(a):refunds[a]={}
+		Supply.add(refunds[a],bills.get(id,{}))
+		Supply.add(refunds[a],w.net.unwire(id))
 		bills.erase(id)
-	else:
-		pos=sites[id].pos
-		for line in w.net.links.values():
-			if line.a==id or line.b==id:
-				Supply.add(refund,bills.get(line.id,{}))
-				bills.erase(line.id)
-		Supply.add(refund,_erase(id))
-	w.refund(refund,pos)
+	var places:={}
+	for id in refunds:places[id]=w.net.machines[id].pos
+	for id in plan.parts:
+		places[id]=sites[id].pos
+		if not refunds.has(id):refunds[id]={}
+		Supply.add(refunds[id],bills.get(id,{}))
+		Supply.add(refunds[id],_erase(id))
+		w.pilot.visited.erase(id)
+		if w.pilot.pin.get("id")==id:w.pilot.pin={}
+	for id in refunds:w.refund(refunds[id],places[id])
 	revision+=1
 	return ""
 
 func undo()->String:
 	while not history.is_empty():
-		var ids:Array=history.back()
-		while not ids.is_empty():
-			var id:int=ids.back()
-			if bills.has(id):
-				var error:=dismantle(id)
-				if error!="":return error
-			ids.pop_back()
+		var remaining:Array=history.back().filter(func(id):return bills.has(id))
+		if not remaining.is_empty():
+			var error:=salvage(remaining)
+			if error!="":return error
+			history.pop_back()
+			return ""
 		history.pop_back()
-		return ""
 	return "No recent construction"
 
 func record(ids:Array)->String:
 	if ids.is_empty():return "Select a piece to anchor the design"
+	var checked:={}
+	for id in ids:
+		if not sites.has(id) or checked.has(id):return "Selection changed · select installed pieces again"
+		checked[id]=true
 	var parts:=[]
 	var connections:=[]
 	var outside:=[]

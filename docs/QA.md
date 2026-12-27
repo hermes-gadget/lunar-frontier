@@ -2,7 +2,7 @@
 
 ## Expansion 2.0 • first integration
 
-Run `tools/check.sh --frontier` from the project root after importing with Godot 4.8. Fifteen isolated trials passed. These include 757 terrain checks, 403 habitation checks, the catalogue audit (244 items, 363 processes, 45 alternatives), production, freight, port, profile reset and input replays. System tests use controlled fixtures. They do not establish campaign completion.
+Run `tools/check.sh --frontier` from the project root after importing with Godot 4.8. Twenty trials passed in isolated profiles. The continuous route to the Kestrel planning screen covered 191 checks. These include 757 terrain checks, 406 habitation checks, the catalogue audit (244 items, 363 processes, 45 alternatives), production, freight, port, profile reset and input replays. System tests use controlled fixtures. They do not establish campaign completion.
 
 ```sh
 export LF_PROFILE="$(mktemp -d /tmp/lf-field-XXXXXXXX)"
@@ -15,11 +15,18 @@ The Low replay uses Godot input events, a fresh save and normal inventory rules.
 
 ### From home to the first depot order
 
-Run `tools/frontier.py --quality low` to replay the first three chapters. The script starts each chapter in a new process with an isolated profile and carries forward just the previous chapter’s unmodified quick save. Look in `build/frontier/journey-*` for the logs, stills, save files and a report of checks and SHA-256 digests. The headless option omits screenshots. High uses Forward+.
+Run `tools/frontier.py --quality low` to replay the opening chapters. The script starts each chapter in a new process with an isolated profile and carries forward just the previous chapter’s unmodified quick save. Look in `build/frontier/journey-*` for the logs, stills, save files and a report of checks and SHA-256 digests. The headless option omits screenshots. High uses Forward+. To examine the same colony at 1600 × 900 on High without replaying every step, use `tools/frontier.py --review build/frontier/journey-NAME --through storey` with your Low output folder. The review checks the digests before and after each load.
 
-The three-stage Low run passed 212 checks and produced 36 review images, with 1,097.5 metres walked and 963.2 simulation seconds elapsed at the end. The uninterrupted headless replay passed 167 checks at Landing Bench, covering hand fabrication, seam search, a solar-powered mine and press, pausing a belt to cause starvation, recovery, constructing and climbing two decks, moving production upstairs, delivering twelve frames and eight tiles and reloading into Heavy Industry. It travelled about 1.1 km on foot. The construction catalogue replay exercises all 79 preview models. The interface trial covers pointer focus, synthetic controller selection, pack capacity during crafting and restore.
+The four-stage Low run passed 255 checks and produced 48 review images, with 1,097.5 metres walked and 966.9 simulation seconds elapsed at the end. The uninterrupted headless replay passed 167 checks at Landing Bench, covering hand fabrication, seam search, a solar-powered mine and press, pausing a belt to cause starvation, recovery, constructing and climbing two decks, moving production upstairs, delivering twelve frames and eight tiles and reloading into Heavy Industry. It travelled about 1.1 km on foot. The construction catalogue replay exercises all 79 preview models. The interface trial covers pointer focus, synthetic controller selection, pack capacity during crafting and restore.
 
 A separate player used only screenshots and normal input commands to land on seed 307387, gather materials, build Hearth and reach the breathable cabin. This exposed a confusing lock prompt after the outer door opened. The prompt now distinguishes door movement from waiting for the next cycle.
+
+### Construction, work clothes and local planning
+
+* `frontier/transactions` uses a controlled sandbox fixture. Its 51 checks cover the full connection bill, invalid cables, anchor order, saved filters and rotation, duplicate prevention, refunding cargo in transit, occupied and unsupported group removal and powered remote stock.
+* `frontier/daywear` plays through both sides of the lock. Low passed 73 checks with seven review frames. `frontier/specialist_station` checks three crew schedules, clearance, room changes, safe routing, emergency suits and restore in controlled rooms. A separate High stills test uses Continue on the campaign save from the first home.
+* The Low terminal replay continued an ordinary colony and verified live loads, rates, pressure, map paging and controller/keyboard navigation. The rover order test covered a combined 31-process calculation, pinning, reloading and reopening from Construction.
+* An independent screen-only player on seed 307387 completed Foundations in a different layout with one solar array. After a manual save and reload, three more frames reached the depot in 39 simulation seconds. Their feedback led to port labels during placement, line pricing before installation, a distinction between waiting and blocked belts, and network-specific map rows. This remains a small sample of accelerated play.
 
 Review hardware uses Xvfb and Mesa llvmpipe. VSync cannot be changed here. The native Windows runtime, physical controller and target GPU remain open. See [defects](DEFECTS.md).
 

@@ -255,6 +255,7 @@ func restore(s:Dictionary)->void:
 	actor.comfortable=hab.breathable(actor.position)
 	_last_inside=actor.comfortable
 	hands.room(_last_inside,true)
+	career.refresh(self,true)
 
 func sector()->String:
 	var which:=district
@@ -416,6 +417,13 @@ func nearest_terminal(point:Vector3,radius:float,network_only:=false)->int:
 	return id
 
 func on_constructed(ids:Array)->void:
+	if pilot.checklist.has("design"):
+		for id in ids:
+			if works.sites[id].kind==pilot.checklist.design:
+				pilot.checklist.n-=1
+				if pilot.checklist.n<=0:
+					pilot.checklist={}
+					break
 	hab_view.sync()
 	net_view.refresh(camera.position)
 	hands.event("place")

@@ -83,7 +83,36 @@ func deliver_foundations()->bool:
 	await capture("38-heavy")
 	if not verify(w.career.era==2,"Heavy Industry unlocked"):return false
 	await close_pages()
-	return await reload()
+	if not await reload():return false
+	return await inspect_atlas()
+
+func inspect_atlas()->bool:
+	await wait(69)
+	await tap(KEY_M)
+	if not verify(w.map.visible,"Open atlas"):return false
+	await tap(KEY_E)
+	await tap(KEY_E)
+	if not verify(w.map.layer==2 and w.map.rows.size()>=1,"Power map has grid readouts"):return false
+	await capture("39-power")
+	if not verify(w.map.rows[0].detail.contains("kW"),"Grid generation and storage"):return false
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	if not verify(w.map.layer==3 and w.map.rows.size()==2,"Belt and lift listed"):return false
+	if not verify(w.map.rows[0].detail.contains("/min"),"Actual delivery rate"):return false
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	if not verify(w.pilot.pin.name==w.map.rows[0].name,"Track selected destination with a controller"):return false
+	await capture("40-freight")
+	await tap(KEY_E)
+	if not verify(w.map.rows.size()>0 and w.map.rows[0].detail.contains("m³"),"Air and volume on map"):return false
+	await capture("41-pressure")
+	await tap(KEY_E)
+	for i in 4:await tap(KEY_DOWN)
+	if not verify(w.map.cursor==3 and w.map.first==3,"Page through installed sites"):return false
+	await tap(KEY_ENTER)
+	if not verify(w.pilot.pin.name==w.map.rows[3].name,"Track selected site by keyboard"):return false
+	await capture("42-sites")
+	await tap(KEY_ESCAPE)
+	return verify(not w.map.visible,"Back in field")
 
 func in_field()->bool:
 	var args:=OS.get_cmdline_user_args()

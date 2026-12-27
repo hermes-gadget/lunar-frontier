@@ -46,6 +46,7 @@ var _previous:={}
 var _proposal:={}
 var _boxes:=[]
 var _paths:=[]
+var terminals:=[]
 var _last_ray:={}
 var _ghost:Node3D
 var _ghost_kind:=""
@@ -91,6 +92,7 @@ func select(mode:String,key:="",plan:=-1)->void:
 
 func cancel(exit_mast:=true)->void:
 	tool=""
+	terminals=[]
 	_clear_ghost()
 	kind=""
 	title=""
@@ -218,6 +220,7 @@ func _aim()->void:
 	_wires=[]
 	_boxes=[]
 	_paths=[]
+	terminals=[]
 	title=""
 	problem=""
 	subtitle=""
@@ -238,10 +241,12 @@ func _aim()->void:
 
 func _place_preview()->void:
 	var at:=_point
+	var outside:=[]
 	if tool=="stamp":
 		var plan:Dictionary=w.works.stamp(plan_index,at+nudge+Vector3.UP*_offset,yaw)
 		_active=plan.parts
 		_wires=plan.links
+		outside=plan.outside
 		title=plan.name
 	else:
 		var piece:Dictionary=w.works.snap(kind,at,yaw,_fine,paint)
@@ -261,11 +266,13 @@ func _place_preview()->void:
 			var dir:=Vector3.RIGHT.rotated(Vector3.UP,p.yaw*PI*.5)
 			var mid:Vector3=w.works.box(p).get_center()
 			_paths.append([mid,mid+dir*1.6,mid+dir+Vector3.UP*.35,mid+dir*1.6,mid+dir-Vector3.UP*.35])
-	var key:={"first":_active.front(),"end":_active.back(),"count":_active.size(),"revision":w.works.revision,"geo":w.geo.revision}
+	var key:={"first":_active.front(),"end":_active.back(),"count":_active.size(),"revision":w.works.revision,"geo":w.geo.revision,"plan":plan_index}
 	if key!=_previous or _cooldown<=0.:
 		_previous=key
-		_proposal=w.works.proposal(_active,remote)
+		_proposal=w.works.proposal(_active,remote,_wires,outside)
 		_cooldown=.4
+	_paths.append_array(_proposal.paths)
+	terminals=_proposal.ports
 	problem=_proposal.error
 	if not _proposal.has("receipt"):return
 	var receipt:Dictionary=_proposal.receipt
@@ -274,6 +281,10 @@ func _place_preview()->void:
 		var names:PackedStringArray=[]
 		for line in receipt.lines:names.append(w.works.source_names[line.id])
 		subtitle="Unlimited materials" if w.unlimited else " + ".join(names)+"    /    "+w.goods(_proposal.cost)
+	if not terminals.is_empty() and tool=="place":
+		title+="    /    %s  %s   Rotate"%[w.controls.hint("left"),w.controls.hint("right")]
+	if tool=="stamp" and not outside.is_empty():
+		title+="    /    %d external"%outside.size()
 	if locked:title+="    ·    Locked"
 	if _offset!=0.:title+="    %+.2f m"%_offset
 
@@ -295,16 +306,30 @@ func _wire_preview()->void:
 	if start and not w.net.machines.has(start):start=0
 	title=kind.capitalize()+"   /   "+("Choose source" if not start else "Choose destination")
 	if target not in w.net.machines:target=0
+	w.net_view.focus_ports(start,target)
+	for id in [start,target]:
+		if not id or (start==target and not terminals.is_empty()):continue
+		var out:bool=not start or id==start
+		if w.net.has_port(id,kind,out):
+			terminals.append({"pos":w.net.port(id,kind,out),"kind":kind,"out":out})
 	if start:
 		_route={"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
 		if target:
 			_paths.append(w.net.path(kind,start,target,via))
 			problem=w.works.validate_wire(_route)
-			if problem=="":subtitle=w.goods(w.works.line_cost(_route))
+			if problem=="":
+				var bill:Dictionary=w.works.line_cost(_route)
+				var offer:Dictionary=w.works.bill(w.net.machines[target].pos,bill)
+				subtitle="%.1f m    /    "%w.net.distance(_paths[-1])+w.goods(bill)
+				if not offer.missing.is_empty():problem="Need "+w.goods(offer.missing)
 		else:
 			_paths.append([w.net.port(start,kind,true)]+via+[_point+Vector3.UP*waypoint_height()])
-			subtitle="Survey to add a waypoint · %.2f m"%waypoint_height()
+			var length:float=w.net.distance(PackedVector3Array(_paths[-1]))
+			subtitle="~ %.1f m    /    "%length+w.goods(w.net.material_cost(kind,length,tier))+"    ·    Support +%.2f m"%waypoint_height()
 		if w.works.sites.has(start):_boxes.append(w.works.box(w.works.sites[start]))
+	else:
+		var step:=60 if kind=="power" else 24
+		subtitle="First %d m    /    "%step+w.goods(w.net.material_cost(kind,step,tier))
 	if target and w.works.sites.has(target):
 		_boxes.append(w.works.box(w.works.sites[target]))
 		title+="    ·    "+w.works.cards[w.works.sites[target].kind].name
@@ -326,8 +351,14 @@ func _pick_preview()->void:
 		problem="Aim at an installed piece"
 		return
 	if tool=="dismantle":
-		problem=w.works.can_remove(target)
-		subtitle="Recover "+w.goods(w.works.bills.get(target,{}))
+		var plan:Dictionary=w.works.salvage_plan([target])
+		problem=plan.error
+		subtitle="Recover "+w.goods(plan.cost)
+		if not plan.links.is_empty():
+			title+="    /    Disconnect %d"%plan.links.size()
+			for id in plan.links:
+				if id!=target:_paths.append(w.net.links[id].path)
+		if not plan.stock.is_empty():subtitle+="    +    "+w.goods(plan.stock)
 	if tool=="selection":subtitle="Select pieces, then "+w.controls.hint("survey")+" to review"
 
 func apply()->void:

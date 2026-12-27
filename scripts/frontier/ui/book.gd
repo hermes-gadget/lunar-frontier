@@ -72,7 +72,14 @@ func rotate_model(direction:int)->void:
 	_angle+=direction*PI*.25
 	showroom.view(_angle)
 
+func design_plan()->void:
+	var key:String=current().get("id","")
+	if page=="build" and key in w.works.cards:child("plan",{"design":key,"n":1})
+
 func accept(id:="",point:=Vector2.ZERO)->void:
+	if id=="design_plan":
+		design_plan()
+		return
 	if id=="turn_left" or id=="turn_right":
 		rotate_model(1 if id=="turn_right" else -1)
 		return
@@ -94,6 +101,8 @@ func populate()->void:
 	match page:
 		"desk":
 			heading("Field desk","Operations   /   "+w.sector(),[])
+			if not w.pilot.checklist.is_empty():
+				row("pinned",w.works.target_name(w.pilot.checklist),"Tracked parts list","Recalculate from stock available here. Planning never spends materials.","Open list","Stop tracking","PINNED",OKAY)
 			for key in DESK:
 				var d:Array=DESK[key]
 				row(key,d[0],d[1],d[2],"Open","","›",OKAY)
@@ -121,7 +130,9 @@ func _orders()->void:
 		0:
 			var index:=0
 			for goal in w.career.checks(w):
-				row("task"+str(index),goal.title,goal.note,goal.note+"\n\n"+Career.FOCUS[w.career.era],"View shipment" if goal.title=="Deliver programme stock" else "","", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+				var build:="kestrel" if goal.title=="Build a Kestrel" else "hearth" if goal.title=="Commission Hearth" else ""
+				var verb:="View shipment" if goal.title=="Deliver programme stock" else "Plan parts" if build!="" else ""
+				row("design/"+build if build!="" else "task"+str(index),goal.title,goal.note,goal.note+"\n\n"+Career.FOCUS[w.career.era],verb,"", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
 				index+=1
 		1:
 			var depot:int=w.works.nearest("depot",w.actor.position,13.)
@@ -130,6 +141,8 @@ func _orders()->void:
 				row("none","No cargo due","Infrastructure qualification",Career.FOCUS[w.career.era],"")
 				return
 			row("deliver","Hand over goods","At Hearth or a construction depot","Outstanding\n"+w.goods(w.career.outstanding())+"\n\nOnly requested stock is consumed. Partial deliveries count.","Deliver here","","IN RANGE" if depot else "TRAVEL",OKAY if depot else WARN)
+			if not w.career.outstanding().is_empty():
+				row("shipment","Plan complete shipment","One shared inventory","Trace every remaining delivery together, including common parts and by-products.","Plan parts")
 			for key in w.career.demand():
 				var qty:int=w.career.demand()[key]
 				row("plan/"+key,w.item(key),"Required for "+w.career.name_for(),"Use the planner to trace missing inputs.","Plan parts","","%d / %d"%[w.career.deliveries.get(key,0),qty])
@@ -163,12 +176,19 @@ func _research()->void:
 func invoke(id:String,aux:bool)->void:
 	match page:
 		"desk":
-			if id=="atlas":
+			if id=="pinned":
+				if aux:
+					w.pilot.checklist={}
+					tip("Tracking stopped")
+				else:child("plan",w.pilot.checklist.duplicate(true))
+			elif id=="atlas":
 				close()
 				w.map.open()
 			else:child(id,{"id":0})
 		"orders":
 			if id.begins_with("task"):change_tab(1)
+			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
+			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})
 			elif id=="deliver":
 				var desk:int=w.works.nearest("depot",w.actor.position,13.)
 				if not desk:desk=w.works.nearest("hearth",w.actor.position,13.)
@@ -189,6 +209,7 @@ func invoke(id:String,aux:bool)->void:
 		_:maker.invoke(self,id,aux)
 
 func has_amount()->bool:
+	if page=="plan" and context.has("shipment"):return false
 	return (page=="craft" and tab!=2) or page in ["transfer","plan"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:
@@ -208,6 +229,9 @@ func adjust(by:int)->void:
 	else:change_tab(by)
 
 func extra_input(e:InputEvent)->bool:
+	if page=="build" and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK)):
+		design_plan()
+		return true
 	if page=="build" and e is InputEventKey and e.pressed and e.keycode in [KEY_Z,KEY_R]:
 		rotate_model(1 if e.keycode==KEY_R else -1)
 		return true

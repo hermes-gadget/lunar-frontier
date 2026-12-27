@@ -106,18 +106,46 @@ func populate(b)->void:
 				if b.tab>=3 and areas[b.tab-3]!=r.maker:continue
 				_recipe(b,r)
 		"plan":
-			var key:String=b.context.item
-			b.heading(w.item(key),"Parts planner  /  ×%d"%b.quantity(),["Bill","Processes","Capacity"],false)
-			var plan:Dictionary=w.net.plan(key,b.quantity(),w.era(),w.works.available(w.actor.position),b.context.get("preferred",{}))
+			var title:String=w.works.target_name(b.context)
+			var label:="Parts planner" if b.context.has("shipment") else "Parts planner   /   ×%d"%b.quantity()
+			b.heading(title,label,["Bill","Components","Processes","Capacity","On site"],false)
+			var available:Dictionary=w.works.available(w.actor.position)
+			var goals:Dictionary=w.works.target_items(b.context)
+			var plan:Dictionary=w.net.plan_bundle(goals,w.era(),available,b.context.get("preferred",{}),w.sandbox)
 			if b.tab==0:
-				b.row("bill","Local shortfall","Existing parts counted first","Raw demand   /   "+w.goods(plan.missing)+"\n\nProcess energy   /   %.2f kWh\n\nTargeting a batch per minute. This estimate assumes full power and open outputs."%(plan.kw_seconds/3600.),"")
-				for k in plan.missing:b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),"Locate available material or produce it locally.","Scan" if k in w.net.book.RAW else "Index")
+				var need:int=w.net.total(goals)
+				var make:int=w.net.total(plan.required)
+				var summary:="%d wanted    /    %d supplied    /    %d to make"%[need,need-make,make]
+				var action:="Stop tracking" if w.pilot.checklist==b.context else "Track on visor"
+				var info:String="Using stock\n"+w.goods(plan.used)+"\n\nStill needed\n"+w.goods(plan.missing)+"\n\nProcess energy    %.2f kWh"%(plan.kw_seconds/3600.)
+				if not plan.unavailable.is_empty():info+="\nSome ingredients need a discovery or a later era."
+				b.row("bill","Local shortfall",summary,info,action)
+				for k in plan.missing:
+					var raw:bool=k in w.net.book.RAW
+					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
+					b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),note,"Scan" if raw else "Index")
 			elif b.tab==1:
+				for k in goals:
+					var ready:bool=not plan.required.has(k)
+					var detail:="Stock is counted once for the entire order. Open a separate estimate for this component to compare methods."
+					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","","READY" if ready else "×%d short"%plan.required[k],b.OKAY if ready else b.WARN)
+			elif b.tab==2:
 				for k in plan.runs:
 					var r:Dictionary=w.net.recipes[k]
-					b.row(k,r.name,_station(w,r.maker),"In   "+w.goods(r.inputs)+"\nOut   "+w.goods(r.outputs),"","","×%d"%plan.runs[k])
-			else:
+					var count:int=plan.runs[k]
+					var source:={}
+					var output:={}
+					Supply.add(source,r.inputs,count)
+					Supply.add(output,r.outputs,count)
+					var batch:String="Inputs for %d runs\n"%count+w.goods(source)+"\n\nProducts\n"+w.goods(output)+"\n\n%.1f s at nominal speed"%(r.seconds*count)
+					b.row(k,r.name,_station(w,r.maker),batch,"","","×%d"%count)
+			elif b.tab==3:
 				for k in plan.machines:b.row(k,_station(w,k),"%.0f s of work"%plan.seconds[k],"Machine count assumes a one-minute delivery interval.","","","×%d"%plan.machines[k])
+			else:
+				for k in available:
+					var used:int=plan.used.get(k,0)
+					var details:="Backpack, parked rover and depots within 22 m.\n\nAvailable    %d\nAllocated to this estimate    %d\nLeft over    %d\n\nPlanning never moves inventory."%[available[k],used,available[k]-used]
+					b.row(k,w.item(k),"%d used by this plan"%used,details,"","","×%d"%available[k])
 		"sites","grid":
 			b.heading("Power forecast" if b.page=="grid" else "Field stations",w.sector(),["Grid circuits"] if b.page=="grid" else ["All","Masts","Home","Machinery"])
 			var seen:=[]
@@ -185,7 +213,19 @@ func invoke(b,k:String,aux:bool)->void:
 			if r.era>w.era() or (r.alternate and not w.net.learned.has(k) and not w.sandbox):b.tip("Requires "+w.career.ERAS[r.era]+(" and instrument analysis" if r.alternate else ""))
 			else:b.child("plan",{"item":key,"preferred":{key:k}})
 		"plan":
+			if k=="bill":
+				if b.context==w.pilot.checklist:
+					w.pilot.checklist={}
+					b.tip("Tracking stopped")
+				else:
+					w.pilot.checklist=b.context.duplicate(true)
+					b.tip("List pinned · reopen from Field desk")
+				return
 			var key:=k.substr(5)
+			if k.begins_with("part/"):
+				var goals:Dictionary=w.works.target_items(b.context)
+				b.child("plan",{"item":key,"n":goals.get(key,1)})
+				return
 			if key in w.net.book.RAW:
 				b.close()
 				w.pilot.preferred=key

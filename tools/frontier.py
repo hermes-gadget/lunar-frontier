@@ -18,6 +18,7 @@ LEGS = {
     "hearth": ("field_run", []),
     "line": ("foundations", []),
     "storey": ("upper_deck", ["--from-line"]),
+    "order": ("rover_order", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 
@@ -27,7 +28,7 @@ def digest(save):
 
 
 def run_leg(name, previous, out, config):
-    trial, flags = LEGS[name]
+    trial, flags = ("inspection", ["--keep-window"]) if config.review else LEGS[name]
     chapter = out / name
     chapter.mkdir()
     command = ["tools/lf", "--single-threaded-scene", "--audio-driver", "Dummy", "--fixed-fps", "60"]
@@ -37,6 +38,8 @@ def run_leg(name, previous, out, config):
         if not os.environ.get("DISPLAY"):
             command[:0] = ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24"]
         command += ["--rendering-method", "gl_compatibility" if config.quality == "low" else "forward_plus"]
+        if config.review:
+            command += ["--windowed", "--resolution", "1600x900", "--disable-vsync", "--disable-render-loop"]
     command += ["-s", f"tests/frontier/{trial}.gd", "--"]
     if config.quality in ("headless", "low"):
         command.append("--preview")
@@ -73,10 +76,17 @@ def run_leg(name, previous, out, config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quality", choices=["headless", "low", "high"], default="headless")
+    parser.add_argument("--quality", choices=["headless", "low", "high"])
+    parser.add_argument("--review", type=Path, help="Capture stills at an existing journey's saved chapters")
     parser.add_argument("--through", choices=LEGS, default=list(LEGS)[-1])
     parser.add_argument("--output", type=Path, help="New folder under which to keep logs, saves and stills")
     config = parser.parse_args()
+    config.quality = config.quality or ("high" if config.review else "headless")
+    if config.review and config.quality == "headless":
+        parser.error("Stills need a graphical renderer")
+    if config.review:
+        source = json.loads((config.review / "report.json").read_text())
+        saves = {row["chapter"]: row["output"] for row in source["legs"]}
     out = (config.output or ROOT / "build/frontier" / time.strftime("journey-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
     manifest = {
@@ -88,11 +98,21 @@ def main():
     }
     previous = None
     for name in LEGS:
+        if config.review:
+            if name not in saves:
+                break
+            previous = config.review / name / "quick.lfc"
+            if digest(previous) != saves[name]:
+                sys.exit(f"Save changed after recording. Check {previous}.")
         previous, entry = run_leg(name, previous, out, config)
+        if config.review and entry["input"] != entry["output"]:
+            sys.exit(f"Review changed the copied checkpoint in {name}.")
         manifest["legs"].append(entry)
         (out / "report.json").write_text(json.dumps(manifest, indent=2) + "\n")
         if name == config.through:
             break
+    if not manifest["legs"]:
+        sys.exit("No matching journey checkpoints")
     print(f"Journey complete · {sum(row['checks'] for row in manifest['legs'])} checks · {out}")
 
 

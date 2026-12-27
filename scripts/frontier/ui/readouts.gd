@@ -1,0 +1,76 @@
+extends RefCounted
+## Summary rows are snapshots. The map can be open while production, the
+## rover and freight continue to move. Keep pins independent of these rows.
+const HEADINGS:=["SURVEY","CAVE ENTRANCES","POWER GRIDS","DELIVERIES","ATMOSPHERES","INSTALLATIONS"]
+const EMPTY:=[
+	"Pulse the material scanner to bring three nearby readings onto the map.",
+	"Approach a cave entrance to chart it. The slice control reveals terrain at the selected height.",
+	"Build a generator and connect the first machine to see grid loads and available power.",
+	"Connect machines or start a freight service to see deliveries over the last minute.",
+	"Build a room or seal a factory hall to see its air supply.",
+	"Place your first structure to add it to the site register."
+]
+
+static func _row(p:Vector3,name:String,detail:String,alarm:=false)->Dictionary:
+	return {"pos":p,"name":name,"detail":detail,"alarm":alarm}
+
+static func status(w:Node,layer:int)->Array:
+	var rows:=[]
+	match layer:
+		0:
+			for d in w.returns:
+				if d.amount==0:continue
+				var text:="%s    %.0f m    %+.0f m"%[d.kind.to_upper(),d.pos.distance_to(w.actor.position),d.pos.y-w.actor.position.y]
+				var row:=_row(d.pos,d.name,text)
+				row.pin=d.duplicate()
+				rows.append(row)
+		1:
+			for cave in w.geo.caves:
+				if w.pilot.visited.has(cave.name) or cave.pos.distance_to(w.actor.position)<400.:
+					rows.append(_row(cave.pos,cave.name,"%.0f m    /    Floor %+.0f m"%[w.actor.position.distance_to(cave.pos),cave.center.y]))
+		2:
+			for grid in w.net.grid.networks.values():
+				if not grid.has("generation"):continue
+				var id:int=grid.id if grid.shed.is_empty() else grid.shed.front()
+				if not w.works.sites.has(id):continue
+				var title:="Grid %03d   ·   "%grid.id+("Load shed" if not grid.shed.is_empty() else "%d terminals"%grid.members.size())
+				var detail:="%.2f / %.2f kW    %.1f kWh"%[grid.generation,grid.request,grid.charge]
+				var alarm:bool=not grid.shed.is_empty()
+				if grid.members.size()==1 and alarm and w.works.sites[id].kind=="hearth":
+					var cabin:Dictionary=w.hab.inspect(id)
+					if cabin.powered and cabin.charge>0.:
+						title="Hearth   ·   Backup cell"
+						detail="%.2f kW    /    %.2f kWh left"%[grid.request,cabin.charge]
+						alarm=cabin.charge<.5
+				rows.append(_row(w.works.sites[id].pos,title,detail,alarm))
+		3:
+			for service in w.freight.transit.lines.values():
+				var rate:=0
+				for sample in service.recent:rate+=int(sample[1])
+				var vehicles:Array=w.freight.transit.vehicles(service.id)
+				var state:String=vehicles.front().status if vehicles else "No vehicle"
+				var title:String=w.freight.transit.label(service.a)+" → "+str(service.b)
+				rows.append(_row(w.works.sites[service.a].pos,title,"%d/min   %s"%[rate,state],not service.enabled))
+			for link in w.net.links.values():
+				if link.kind=="power":continue
+				var name:String=link.kind.capitalize()+" %03d    %03d → %03d"%[link.id,link.a,link.b]
+				var warning:bool=not link.enabled or link.full or link.status.begins_with("No ") or link.status.contains("full") or link.status.contains("head")
+				rows.append(_row(w.net.machines[link.b].pos,name,"%.0f/min   %s"%[link.rate,link.status],warning))
+		4:
+			var seen:={}
+			for id in w.hab.owners:
+				var zone:int=w.hab.owners[id]
+				if seen.has(zone) or not w.hab.zones.has(zone):continue
+				seen[zone]=true
+				var report:Dictionary=w.hab.inspect(id)
+				var state:="Safe" if report.safe else "Suit required"
+				var note:="%s   %.0f%%   %.0f m³   %.1f kW"%[state,report.pressure*100.,report.volume,report.kw]
+				var name:String=("Hall" if zone<0 else report.name)+"   %03d"%absi(zone)
+				rows.append(_row(w.hab.pieces[id].pos,name,note,not report.safe))
+		5:
+			for site in w.works.sites.values():
+				var card:Dictionary=w.works.cards[site.kind]
+				var title:String=card.name+"   %03d"%site.id
+				var state:String=w.net.machines.get(site.id,{}).get("status",card.category)
+				rows.append(_row(site.pos,title,"%.0f m   /   %s"%[site.pos.distance_to(w.actor.position),state]))
+	return rows

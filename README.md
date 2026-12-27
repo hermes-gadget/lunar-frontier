@@ -35,6 +35,6 @@ The wrapper keeps development data under `~/.cache/lunar-frontier`. Set `LF_CACH
 
 `tools/templates.sh` verifies the official Godot export template archive using the published SHA-512 digest and installs only the Linux and Windows x86-64 templates into the private tool cache. Run `tools/package.py` from a clean checkout to import and package both platforms. Binaries stay in `dist/` outside source control. See [build, launch and verification instructions](docs/PACKAGING.md).
 
-Run the current clean-profile regression with `tools/check.sh --frontier`. Run `tools/frontier.py --quality low` to capture the [opening through the first depot order](docs/QA.md) across three cold starts. Use `tools/lf -- --preview` for a reduced development viewport or `tools/lf -- --safe-video` for display recovery.
+Run the current clean-profile regression with `tools/check.sh --frontier`. Run `tools/frontier.py --quality low` to capture the [opening through the Kestrel production plan](docs/QA.md) across fresh processes. Use `tools/lf -- --preview` for a reduced development viewport or `tools/lf -- --safe-video` for display recovery.
 
 The [gallery](docs/GALLERY.md), [campaign report](docs/CAMPAIGN_QA.md) and [films](docs/FOOTAGE.md) document the earlier edition. They remain available for comparison.

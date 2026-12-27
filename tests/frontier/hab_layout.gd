@@ -36,6 +36,9 @@ func _initialize()->void:
 	install({"pos":top,"kind":"deck"})
 	check(not h.can_remove(3).is_empty(),"wall carries second deck")
 	check(not h.can_remove(1).is_empty(),"first deck supports wall")
+	check(h.can_remove_group({1:true,3:true})!="","cannot leave the upper deck floating")
+	check(h.can_remove_group({1:true,3:true,4:true})=="","group includes supported upper deck")
+	check(h.can_remove_group({1:true,3:true,4:true},[top])!="","occupied group stays intact")
 	var first:={"kind":"deck","pos":Vector3.ZERO}
 	var end:=Vector3(-16,0,-8)
 	check(h.cell_range(first,end,"rectangle").size()==6,"drag rectangle")

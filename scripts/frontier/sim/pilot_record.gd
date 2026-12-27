@@ -16,6 +16,7 @@ var preferred := "ore"
 var favourites := []
 var hotbar := {}
 var pin := {}
+var checklist := {}
 var rescued := 0
 var travel := 0.0
 var visited := {}
@@ -67,7 +68,7 @@ func snapshot()->Dictionary:
 	return {"uid":uid,"cargo":cargo.duplicate(),"reserve":reserve,"charge":charge,
 		"propellant":propellant,"lamp":lamp,"preferred":preferred,"favourites":favourites.duplicate(),
 		"hotbar":hotbar.duplicate(),"pin":pin.duplicate(),"rescued":rescued,"travel":travel,
-		"visited":visited.duplicate(),"load_limit":load_limit}
+		"visited":visited.duplicate(),"load_limit":load_limit,"checklist":checklist.duplicate(true)}
 
 func restore(s:Dictionary)->void:
 	for key in snapshot():

@@ -33,6 +33,10 @@ func ports(kind:String="")->void:
 	_mode=kind
 	_relabel()
 
+func focus_ports(a:int,b:int)->void:
+	for id in _markers:
+		for label in _markers[id]:label.visible=id!=a and id!=b
+
 
 func _relabel()->void:
 	for list:Array in _markers.values():

@@ -20,6 +20,7 @@ func join_campaign()->bool:
 	if not verify(w.world_seed==115810 and not w.sandbox,"Ordinary Landing Bench campaign"):return false
 	home=w.works.nearest("hearth",w.actor.position)
 	if not verify(home>0,"Commissioned home present"):return false
+	if not verify(w.career.objective(w)!="Choose a site","Restored objective"):return false
 	starting_time=w.elapsed
 	print("CONTINUE  ",w.career.name_for(),"  at ",w.actor.position,"  inventory ",w.pilot.cargo)
 	return true

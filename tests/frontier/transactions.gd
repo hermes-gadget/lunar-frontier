@@ -1,0 +1,132 @@
+extends "res://tests/frontier/first_light.gd"
+## Controlled accountancy and safety fixtures. The separate campaign replays
+## build and deliver through normal controls without these stock grants.
+var w:Node
+var works:RefCounted
+var foundation:Vector3
+const Supply=preload("res://scripts/frontier/sim/supply.gd")
+
+func piece(kind:String,delta:=Vector3.ZERO,turn:=0)->Dictionary:
+	return {"kind":kind,"pos":foundation+delta,"yaw":turn,"color":0}
+
+func at(x:float,z:float)->void:
+	var probe:=Vector3(x,0.,z)
+	foundation=w.works.snap("deck",probe+Vector3.UP*w.geo.floor_at(probe+Vector3.UP*4.),0,false,0).pos
+	w.actor.position=foundation+Vector3.BACK*13.
+
+func current()->Array:
+	return [w.next_id,works.snapshot().duplicate(true),w.net.snapshot(),w.pilot.cargo.duplicate(),
+		w.caches.duplicate(true),works.history.duplicate(true),w.hab.vented,w.hab.revision]
+
+func reject(parts:Array,links:Array,problem:String,remote:=0)->void:
+	var before:=current()
+	var err:String=works.place(parts,remote,links)
+	verify(err.to_lower().contains(problem.to_lower()),"Reject %s · %s"%[problem,err])
+	verify(before==current(),"No partial transaction · "+problem)
+
+func lines()->void:
+	at(42,15)
+	var parts:=[piece("press"),piece("depot",Vector3.RIGHT*10.)]
+	var belt:={"kind":"belt","a":0,"b":1,"tier":1,"filter":"frame","via":[]}
+	var cable:={"kind":"power","a":1,"b":0,"tier":1,"filter":"","via":[]}
+	var before:=current()
+	var preview:Dictionary=works.proposal(parts,0,[belt,cable])
+	if not verify(preview.error=="","Quote layout · "+preview.error):return
+	verify(preview.paths.size()==2 and preview.costs==[{"plate":1},{"wire":1}],"Both runs priced before placing")
+	verify(before==current(),"Quote has no simulation side effects")
+	var bad:Dictionary=cable.duplicate()
+	bad.a=5
+	reject(parts,[bad],"terminals")
+	reject(parts,[belt,belt],"already present")
+	var broken:Dictionary=belt.duplicate()
+	broken.via=[foundation+Vector3.DOWN*8.]
+	reject(parts,[broken],"steep")
+	w.pilot.cargo=preview.cost.duplicate()
+	w.pilot.take("plate",1)
+	reject(parts,[belt,cable],"Need")
+	w.pilot.cargo=preview.cost.duplicate()
+	var start:int=w.next_id
+	if not verify(works.place(parts,0,[belt,cable])=="","Place complete layout"):return
+	verify(w.pilot.cargo.is_empty(),"Exact debit")
+	verify(w.net.links[start+2].path==preview.paths[0],"Installed path matches the projected path")
+	var press:Dictionary=w.net.machines[start]
+	press.stock={"frame":3}
+	press.batch={"ore":2}
+	press.heat=68.
+	var line:Dictionary=w.net.links[start+2]
+	line.packets=[{"item":"frame","sent":0.,"duration":4.}]
+	var salvage:Dictionary=works.salvage_plan([start,start+1])
+	verify(salvage.links.size()==2 and salvage.cost==preview.cost,"Shared links counted once")
+	verify(salvage.stock=={"frame":4,"ore":2},"Stock, batch and in-flight cargo counted")
+	verify(works.record([start,start+1])=="","Record design")
+	var design:Dictionary=works.stamp(0,foundation,1)
+	verify(design.parts[1].pos.is_equal_approx(foundation+Vector3.FORWARD*10.),"Rotate relative to anchor")
+	verify(design.parts[0].recipe==press.recipe and not design.parts[0].has("stock"),"Only settings copied")
+	verify(design.links[0].filter=="frame" and not design.links[0].has("packets"),"Line filter retained without cargo")
+	verify(works.undo()=="" and works.sites.is_empty() and w.net.links.is_empty(),"Complete group undo")
+	var expected:Dictionary=preview.cost.duplicate()
+	Supply.add(expected,salvage.stock)
+	verify(w.pilot.cargo==expected,"Exact group refund · "+str(w.pilot.cargo))
+	verify(works.undo()!="" and w.pilot.cargo==expected,"Cannot refund twice")
+	verify(works.record([start])!="","Stale selection handled")
+	if not verify(works.place(design.parts,0,design.links)=="","Rebuild rotated blueprint"):return
+	verify(w.net.machines[start+4].stock.is_empty() and w.net.links[start+6].packets.is_empty(),"No stock duplication")
+	verify(works.undo()=="","Undo rotated copy")
+
+func storey()->void:
+	at(-26.,-30.)
+	var parts:=[piece("deck",Vector3.UP*4.),piece("wall",Vector3.FORWARD*4.),piece("deck")]
+	var preview:Dictionary=works.proposal(parts)
+	if not verify(preview.error=="","Upper deck is a valid first anchor · "+preview.error):return
+	var start:int=w.next_id
+	w.pilot.cargo=preview.cost.duplicate()
+	if not verify(works.place(parts)=="","Install from top anchor"):return
+	var before:=current()
+	verify(works.salvage([start+1,start+2])!="" and before==current(),"Never leave an unsupported deck")
+	w.actor.position=foundation+Vector3.UP*4.
+	verify(works.undo().contains("occupants"),"Reject occupied structure")
+	verify(before==current(),"Blocked undo leaves the first pieces and history intact")
+	w.actor.position=foundation+Vector3.BACK*14.
+	verify(works.undo()=="" and w.pilot.cargo==preview.cost,"Clear the site, retry the same undo")
+	verify(w.works.sites.is_empty(),"Complete removal")
+
+func remote_site()->void:
+	at(22.,-25.)
+	var stations:=[piece("mast"),piece("depot",Vector3.RIGHT*9),piece("depot",Vector3.RIGHT*27)]
+	var first:int=w.next_id
+	w.unlimited=true
+	var error:String=works.place(stations)
+	w.unlimited=false
+	if not verify(error=="","Install mast and stores · "+error):return
+	for id in range(first,first+3):w.net.machines[id].powered=true
+	var kit:=[piece("deck",Vector3.RIGHT*17.)]
+	w.actor.comfortable=true
+	var charge:Dictionary=works.cards.deck.cost.duplicate()
+	w.pilot.cargo=charge.duplicate()
+	var far:Dictionary=w.net.machines[first+2]
+	far.stock=charge.duplicate()
+	reject(kit,[],"visited",first)
+	w.pilot.visited[first]=true
+	reject(kit,[],"Need",first)
+	reject(kit+[piece("deck",Vector3.RIGHT*42)],[],"entire design",first)
+	var depot:Dictionary=w.net.machines[first+1]
+	depot.stock=charge.duplicate()
+	depot.powered=false
+	reject(kit,[],"powered",first)
+	depot.powered=true
+	verify(works.place(kit,first)=="","Remote placement with powered local stock")
+	verify(depot.stock.is_empty() and w.pilot.cargo==charge and far.stock==charge,"Remote build uses only eligible stores")
+
+func exercise():
+	await cold()
+	seed(48211)
+	if not await fresh(1):
+		finish()
+		return
+	w=shell.world
+	works=w.works
+	w.pilot.load_limit=600.
+	lines()
+	storey()
+	remote_site()
+	finish()

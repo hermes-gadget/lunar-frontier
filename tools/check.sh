@@ -27,7 +27,8 @@ run_trial() {
 frontier=(
     frontier/bootstrap frontier/geo frontier/hab_layout frontier/hab_pressure frontier/hab_model
     frontier/industry_catalog frontier/industry frontier/industry_view frontier/transit frontier/port
-    frontier/first_light frontier/field_run frontier/catalogue frontier/interface frontier/upper_deck
+    frontier/first_light frontier/field_run frontier/catalogue frontier/interface frontier/transactions
+    frontier/daywear_rig frontier/daywear frontier/specialist_station frontier/transit_view frontier/rover_order
 )
 if [[ "${1:-}" == "--frontier" ]]; then
     set -- "${frontier[@]}"

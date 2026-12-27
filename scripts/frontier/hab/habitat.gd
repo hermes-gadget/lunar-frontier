@@ -57,14 +57,19 @@ func remove(id:int)->void:
 	_dirty=_dirty or _faces_dirty or shape(piece) in ["module","lock","furniture"]
 
 func can_remove(id:int,occupants:Array=[])->String:
-	if not pieces.has(id):return "No structure here."
+	return can_remove_group({id:true},occupants)
+
+func can_remove_group(removed:Dictionary,occupants:Array=[])->String:
+	if removed.is_empty():return ""
 	_update()
-	var p:Dictionary=pieces[id]
-	var box:=bounds(p).grow(.4)
-	for at:Vector3 in occupants:
-		if box.has_point(at) or (catalog[p.kind].rated and owners.has(id) and zone_at(at)==owners[id]):
-			return "Clear occupants from this structure first."
-	if unsupported_after(id):return "Support the connected pieces before removing this one."
+	for id in removed:
+		if not pieces.has(id):return "No structure here."
+		var p:Dictionary=pieces[id]
+		var box:=bounds(p).grow(.4)
+		for at:Vector3 in occupants:
+			if box.has_point(at) or (catalog[p.kind].rated and owners.has(id) and zone_at(at)==owners[id]):
+				return "Clear occupants from this structure first."
+	if unsupported_without(removed):return "Support the connected pieces before removing this one."
 	return ""
 
 func entry(id:int)->Vector3:

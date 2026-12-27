@@ -168,7 +168,10 @@ static func distance(points:PackedVector3Array)->float:
 
 
 func link_cost(kind:String,a:int,b:int,tier:int=1,via:Array=[])->Dictionary:
-	var length:=distance(path(kind,a,b,via))
+	return material_cost(kind,distance(path(kind,a,b,via)),tier)
+
+
+static func material_cost(kind:String,length:float,tier:int=1)->Dictionary:
 	var bill:={}
 	match kind:
 		"power":bill["wire"]=maxi(1,ceili(length/60.))
@@ -354,6 +357,34 @@ func _send(m:Dictionary,outputs:Array)->void:
 			if m.stock.is_empty():return
 
 
+func _idle_status(line:Dictionary)->String:
+	var source:Dictionary=machines[line.a]
+	var receiver:Dictionary=machines[line.b]
+	if not source.enabled:return "Source paused"
+	if not source.powered:return "No source power"
+	var blocked:=""
+	for key:String in source.stock:
+		# A press can be carrying ore between frame batches. Only eligible
+		# outbound products are evidence of a blocked output.
+		if not _offers(source,key) or items[key].fluid!=(line.kind=="pipe"):continue
+		if line.filter!="" and line.filter!=key:
+			if blocked=="":blocked="Waiting for "+str(items[line.filter].name)
+			continue
+		if line.medium!="" and line.medium!=key:
+			blocked="Different fluid in pipe"
+			continue
+		if not accepts(receiver,key):
+			blocked="Receiver cannot use "+str(items[key].name)
+			continue
+		if available_space(receiver.id,key)<=0:
+			blocked="Receiving buffer full"
+			continue
+		return "Queued for pickup"
+	if blocked!="":return blocked
+	if source.running or not source.batch.is_empty():return "Waiting for next batch"
+	return "Waiting for cargo"
+
+
 func _move()->void:
 	for id:int in _receivers:_arrive(machines[id],_receivers[id])
 	for id:int in _senders:
@@ -368,6 +399,4 @@ func _move()->void:
 		elif line.kind=="pipe" and line.head<0:line.status="Insufficient head • fit a booster"
 		elif line.full:line.status="Buffer blocked"
 		elif not line.packets.is_empty():line.status="In transit"
-		elif not machines[line.a].powered:line.status="No source power"
-		elif not machines[line.a].stock.is_empty():line.status="Check recipe, filter or receiving space"
-		else:line.status="Waiting for cargo"
+		else:line.status=_idle_status(line)

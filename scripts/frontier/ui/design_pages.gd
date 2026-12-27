@@ -46,7 +46,12 @@ func populate(b)->void:
 			for k in LINK:
 				if k=="pipe" and w.era()<3:continue
 				if k in ["belt","lift"] and w.era()<1:continue
-				b.row(k,LINK[k][0],"Source   →   Destination",LINK[k][1]+"\n\nSelect two terminals in the world. Add intermediate supports with the survey key or by placing on the ground. Open tool options to select a filter or tier.","Start link")
+				var length:=60 if k=="power" else 24
+				var rate:Dictionary=w.net.material_cost(k,length,1)
+				var pricing:String="First %d m    /    "%length+w.goods(rate)
+				var rate_text:String="Each additional %d m or part thereof adds "%length+w.item("wire" if k=="power" else "tube" if k=="pipe" else "plate").to_lower()+"."
+				var instructions:String="Choose a source, then a destination. Add supports with "+w.controls.hint("survey")+". The preview prices the full routed length."
+				b.row(k,LINK[k][0],pricing,LINK[k][1]+"\n\n"+pricing+"\n"+rate_text+"\n\n"+instructions,"Start link")
 		"earth":
 			b.heading("Earthworks","Grade and excavate",[],false)
 			for k in BRUSH:
@@ -64,8 +69,14 @@ func populate(b)->void:
 				b.row(str(i),plan.name,"%d pieces  ·  %d internal links"%[plan.parts.size(),plan.links.size()],w.goods(cost)+"\n\nExternal terminals to reconnect   /   %d\nInternal wiring is costed at the new site."%plan.outside.size(),"Project design")
 		"selection":
 			b.heading("Edit selection","%d installed pieces"%kit.selection.size(),[],false)
-			b.row("save","Save blueprint","Stored in this colony","Select foundations before upper decks and attachments. Unique discoveries remain on the original machine.","Record")
-			b.row("delete","Salvage selection","Recover parts and connected cargo","Remove in reverse order. Occupied rooms or structures with dependent equipment are protected.","Review removal" if not b.context.get("confirm",false) else "Confirm salvage")
+			b.row("save","Save blueprint","Stored in this colony","Your first selected piece is the anchor. Recipe settings and internal links are included. Cargo and unique discoveries remain at the original site.","Record")
+			var plan:Dictionary=w.works.salvage_plan(kit.selection)
+			var summary:String=plan.error
+			var details:="The full selection must be safe to remove. Check occupied rooms, cargo and connected equipment."
+			if summary.is_empty():
+				summary="%d pieces    /    %d lines to disconnect"%[plan.parts.size(),plan.links.size()]
+				details="Construction materials\n"+w.goods(plan.cost)+"\n\nStored and in transit\n"+w.goods(plan.stock)+"\n\nSurplus goes into cargo cases at the site."
+			b.row("delete","Salvage selection",summary,details,"Review removal" if not b.context.get("confirm",false) else "Confirm salvage")
 		"tools":_tools(b)
 		"hotbar":
 			b.heading("Quick access","Assign a slot",[],false)
@@ -160,6 +171,9 @@ func invoke(b,k:String,aux:bool)->void:
 			kit.select("link" if b.page=="links" else "earth",k)
 			if b.context.has("source"):kit.start=b.context.source
 		"blueprints":
+			if k=="lock":
+				b.tip("Commission Hearth first")
+				return
 			b.close()
 			if k=="new":kit.select("selection")
 			else:kit.select("stamp","",int(k))
@@ -170,17 +184,18 @@ func invoke(b,k:String,aux:bool)->void:
 				else:
 					kit.cancel(false)
 					b.finish("Saved to design library")
-			elif not b.context.get("confirm",false):
-				b.context.confirm=true
-				b.tip("Confirm to dismantle the selected pieces")
 			else:
-				while not kit.selection.is_empty():
-					var error:String=w.works.dismantle(kit.selection.back())
-					if error!="":
-						b.tip(error)
-						return
-					kit.selection.pop_back()
-				b.finish("Selection salvaged")
+				var error:String=w.works.can_remove_group(kit.selection)
+				if error!="":b.tip(error)
+				elif not b.context.get("confirm",false):
+					b.context.confirm=true
+					b.tip("Confirm to dismantle the selected pieces")
+				else:
+					error=w.works.salvage(kit.selection)
+					if error!="":b.tip(error)
+					else:
+						kit.cancel(false)
+						b.finish("Selection salvaged")
 		"filter":
 			var value:="" if k=="any" else k
 			if b.subject() in w.net.links:w.net.links[b.subject()].filter=value
@@ -259,6 +274,7 @@ func diagram(b,rect:Rect2,entry:Dictionary)->void:
 		b.clipped(Vector2(start,at),w.item(k),20,rhs-start-field,b.PAPER)
 		b.copy(Vector2(rhs,at),value,19,color,b.SMALL,1.)
 		at+=line_h
-	var bw:=width*.5-6.
+	var bw:=(width-24.)/3.
 	b.action_button(Rect2(origin.x,rect.end.y-83,bw,56),entry.verb,"apply",true)
-	b.action_button(Rect2(origin.x+bw+12.,rect.end.y-83,bw,56),entry.aux,"aux")
+	b.action_button(Rect2(origin.x+bw+12.,rect.end.y-83,bw,56),"RS  Plan" if w.controls.pad else "P   Plan","design_plan")
+	b.action_button(Rect2(origin.x+bw*2.+24.,rect.end.y-83,bw,56),entry.aux,"aux")

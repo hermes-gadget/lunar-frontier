@@ -234,18 +234,35 @@ func inspect(id:int)->Dictionary:
 
 
 func plan(item:String,count:int,era:int=8,available:Dictionary={},preferred:Dictionary={})->Dictionary:
+	return plan_bundle({item:count},era,available,preferred)
+
+
+func plan_bundle(goals:Dictionary,era:int=8,available:Dictionary={},preferred:Dictionary={},sandbox:=false)->Dictionary:
 	var result:={"missing":{},"runs":{},"seconds":{},"machines":{},"kw_seconds":0.,
-		"remaining":available.duplicate(),"unavailable":[]}
-	_plan(item,count,era,preferred,result,{})
+		"remaining":available.duplicate(),"unavailable":[],"used":{},"stock":available.duplicate(),
+		"required":{},"sandbox":sandbox}
+	# Reserve finished components before recursively pricing their inputs.
+	# Motors used in a chassis cannot also be counted as fitted hub motors.
+	for key:String in goals:
+		var available_now:=take(result.remaining,key,goals[key])
+		if available_now>0:
+			take(result.stock,key,available_now)
+			result.used[key]=available_now
+		if available_now<goals[key]:result.required[key]=goals[key]-available_now
+	for key:String in result.required:
+		_plan(key,result.required[key],era,preferred,result,{})
 	return result
 
 
 func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack:Dictionary)->void:
-	n-=take(result.remaining,key,n)
+	var supplied:=take(result.remaining,key,n)
+	var local:=take(result.stock,key,supplied)
+	if local:result.used[key]=int(result.used.get(key,0))+local
+	n-=supplied
 	if n<=0:return
 	var choice:Dictionary={}
 	for rule:Dictionary in recipes.values():
-		if not rule.outputs.has(key) or rule.era>era or rule.alternate and not learned.get(rule.id,false):continue
+		if not rule.outputs.has(key) or rule.era>era or rule.alternate and not result.sandbox and not learned.get(rule.id,false):continue
 		if rule.id==preferred.get(key,""):
 			choice=rule
 			break

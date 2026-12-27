@@ -6,13 +6,16 @@
 |---|---|---|
 | F01 | Fixed the ramp prompt opening the inspection menu outside lock range. The replay now walks through both doors. | Revisit after building a second module |
 | F02 | A full placement mesh masked the entrance. Replaced with a translucent projection and relit the cabin. | Verify placement, gauges and interior at multiple resolutions |
-| F03 | Breathable status changes in the cabin while an EVA glove remains visible. | Inspect the complete transition including crew |
+| F03 | Fixed the indoor glove and both sets of boots. Verified a Low lock round trip, plus the indoor outfit at High. | Check physical lighting and reflections on target hardware |
 | F04 | The automated opening is substantially faster than the design target. | Obtain a first-time route and tune resource decisions |
 | F05 | The prior benchmark, field guide and long campaign replay describe the five-order game. | Replace their active routes before release |
 | F06 | The port, network and train tests use component fixtures. | Independently validate progression without grants through departure |
 | F07 | A partly raised first stair and low power leads blocked EVA. Adjusted stair feet to meet the terrain and routed leads overhead. | Replayed the walk, climb and descent with a working lift |
 | F08 | Hovering moved menu focus while crossing the list. Crafting temporarily released pack mass and could displace output. | Click selection and reserved mass now have graphical and headless checks |
-| F09 | A grouped salvage or undo can remove part of a selection before encountering an occupied room. | Validate the full group, including supports, before mutation |
+| F09 | Grouped salvage and undo now check the entire selection before changing stock. | Recheck after adding occupied hall layouts |
+| F10 | The third crew member and work schedules have fixture coverage. | Crew currently navigate a single connected floor and cannot operate an elevator |
+| F11 | Service platforms orient to the first assigned route. | Check clearance at multi-route junctions |
+| F12 | A loaded campaign briefly showed the opening objective. The first frame now uses the restored era. | Continue checking after later era transitions |
 
 ## Original campaign archive
 

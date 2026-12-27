@@ -1,0 +1,98 @@
+extends RefCounted
+## Quote multi-part layouts in an isolated network. The same port, tier,
+## filtering, span and routing rules run here and in the installed network.
+const Network:=preload("res://scripts/frontier/industry/network.gd")
+const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const SEALED:=["pressure_wall","pressure_glass","pressure_floor","pressure_roof"]
+var network:=Network.new()
+
+static func conflicts(hab,wall:Dictionary,path:PackedVector3Array)->bool:
+	if wall.kind not in SEALED:return false
+	var bounds:AABB=hab.bounds(wall)
+	for i in range(1,path.size()):
+		if bounds.intersects_segment(path[i-1],path[i])!=null:return true
+	return false
+
+static func clearance(w:Node,path:PackedVector3Array,extra:Array=[])->String:
+	# A twenty-centimetre wall can sit between any two terrain samples.
+	# Intersect the full segment against each nearby rated boundary.
+	var checked:={}
+	for wall in extra:
+		if conflicts(w.hab,wall,path):return "Use a sealed feed-through"
+	for i in range(1,path.size()):
+		var a:=path[i-1]
+		var b:=path[i]
+		var length:=a.distance_to(b)
+		for wall in w.hab.near(a.lerp(b,.5),length*.5+12.):
+			if checked.has(wall.id):continue
+			checked[wall.id]=true
+			if conflicts(w.hab,wall,path):return "Use a sealed feed-through"
+		var samples:=ceili(length/.75)
+		for k in range(1,samples):
+			if w.geo.solid(a.lerp(b,float(k)/samples)+Vector3.UP*.06):
+				return "Route intersects terrain · add a support point"
+	return ""
+
+static func validate(w:Node,net,line:Dictionary,extra:Array=[])->String:
+	if line.a not in net.machines or line.b not in net.machines:return "Select two compatible terminals"
+	if line.tier>mini(5,1+w.era()/2):return "Line tier not yet unlocked"
+	if (line.kind=="pipe" and w.era()<3) or (line.kind in ["belt","lift"] and w.era()<1):
+		return "Line technology not yet unlocked"
+	var issue:String=net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via)
+	if issue!="":return issue
+	return clearance(w,net.path(line.kind,line.a,line.b,line.via),extra)
+
+static func register(net,id:int,p:Dictionary,w:Node)->String:
+	if p.kind in ["hearth","air_plant"]:
+		net.consumer(id,p.pos,.05,0,w.hab.catalog[p.kind].size)
+	elif p.kind in net.cards:
+		if not net.add(id,p.kind,p.pos,p.yaw*PI*.5,p.get("ore","")):return "Check the industrial seam"
+		var recipe:String=p.get("recipe",net.machines[id].recipe)
+		if not recipe.is_empty():
+			var options:Array=net.options(id,w.era(),w.sandbox)
+			if not options.has(recipe):
+				if p.has("recipe"):return "Research the saved recipe first"
+				recipe=options[0] if not options.is_empty() else ""
+			if recipe=="":net.machines[id].recipe=""
+			else:return net.configure(id,recipe)
+	return ""
+
+static func markers(net,id:int,include_power:=false)->Array:
+	var ports:=[]
+	for out in [false,true]:
+		for kind in ["belt","pipe"]:
+			if not net.has_port(id,kind,out):continue
+			ports.append({"pos":net.port(id,kind,out),"kind":kind,"out":out})
+			break
+	if include_power and net.has_port(id,"power",true):
+		ports.append({"pos":net.port(id,"power",true),"kind":"power","out":true})
+	return ports
+
+func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->String:
+	network.machines.clear()
+	network.links.clear()
+	network._index()
+	network.learned=w.net.learned
+	for i in parts.size():
+		var issue:=register(network,i+1,parts[i],w)
+		if issue!="":return issue
+	if parts.size()==1:info.ports=markers(network,1)
+	else:
+		for port in external:
+			var id:int=port.part+1
+			if network.has_port(id,port.kind,port.out):
+				info.ports.append({"pos":network.port(id,port.kind,port.out),"kind":port.kind,"out":port.out})
+	for i in lines.size():
+		var line:Dictionary=lines[i].duplicate()
+		line.a+=1
+		line.b+=1
+		var issue:=validate(w,network,line,parts)
+		if issue!="":return issue
+		var uid:=parts.size()+i+1
+		issue=network.wire(uid,line.kind,line.a,line.b,line.filter,line.tier,line.via)
+		if issue!="":return issue
+		var cost:=network.link_cost(line.kind,line.a,line.b,line.tier,line.via)
+		Supply.add(info.cost,cost)
+		info.costs.append(cost)
+		info.paths.append(network.links[uid].path)
+	return ""

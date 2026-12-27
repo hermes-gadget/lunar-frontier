@@ -74,7 +74,7 @@ func room_here(w:Node,kind:String)->bool:
 	var id:int=w.hab.zone_at(w.actor.position)
 	return id!=0 and kind in w.hab.room_functions(id)
 
-func _rooms(w:Node)->void:
+func _rooms(w:Node,admit:=true)->void:
 	rooms.clear()
 	safe_home=0
 	powered_sites=0
@@ -97,7 +97,7 @@ func _rooms(w:Node)->void:
 		if rooms.has("greenhouse") and rooms.has("lab"):allowed=2
 		if allowed==2 and rooms.has("clinic") and powered_sites>=2:allowed=3
 	allowed=mini(allowed,clampi(w.era()-2,0,3))
-	if crew<allowed:
+	if admit and crew<allowed:
 		crew+=1
 		w.hab.crew_count=crew
 		w.crew.arrive(crew)
@@ -145,7 +145,7 @@ func checks(w:Node)->Array:
 			_line("Route frames into storage",counts.get("stored",0)>0,"Belt from a press into a construction depot")
 		2:
 			_progress("Refine iron",w.net.produced.get("iron",0),10)
-			_line("Build a Kestrel",w.works.count("kestrel")>0,"Assemble a chassis and traction pack")
+			_line("Build a Kestrel",w.works.count("kestrel")>0,w.goods(w.works.cards.kestrel.cost))
 			_progress("Survey by rover",counts.get("drive",0),350," m")
 		3:
 			_progress("Process lunar ice",w.net.produced.get("ice",0),12)
@@ -184,26 +184,37 @@ func step(w:Node,dt:float)->void:
 	_rooms(w)
 	if w.actor.comfortable:counts.inside=1
 	stable=stable+period if crew>0 and staff_ok else 0.
-	if w.sandbox:
-		_hint="Build without limits" if w.unlimited else "All technologies available"
-		_advice="Power and local stock still matter."
-		return
 	if era==1:
 		for m in w.net.machines.values():
 			if m.kind=="depot" and m.arrivals.any(func(e):return e[1]=="frame"):counts.stored=1
-	for task in checks(w):
-		if not task.done:
-			_hint=task.title
-			_advice=task.note
-			return
+	if not refresh(w):return
 	if era<9:
 		receipts.append({"era":era,"time":w.elapsed,"delivered":deliveries.duplicate()})
+		if w.pilot.checklist.has("shipment"):w.pilot.checklist={}
 		era+=1
 		deliveries.clear()
 		stable=0.
 		w.visor.order=name_for()
+		refresh(w)
 		w.report(name_for(),FOCUS[era])
 		w.milestone.emit("era_"+str(era))
+
+func refresh(w:Node,rebuild:=false)->bool:
+	# Restore the presentation before the first frame. Loading a save must
+	# not advance time, unlock an era or cause a second crew arrival.
+	if rebuild:_rooms(w,false)
+	if w.sandbox:
+		_hint="Build without limits" if w.unlimited else "All technologies available"
+		_advice="Power and local stock still matter."
+		return false
+	for task in checks(w):
+		if not task.done:
+			_hint=task.title
+			_advice=task.note
+			return false
+	_hint="Free play" if era==9 else "Programme complete"
+	_advice=FOCUS[era]
+	return true
 
 func objective(_w:Node)->String:return _hint if _hint!="" else "Choose a site"
 func advice(_w:Node)->String:return _advice if _advice!="" else FOCUS[era]

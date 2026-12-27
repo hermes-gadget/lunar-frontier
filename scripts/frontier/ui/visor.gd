@@ -18,6 +18,10 @@ var minimal:=false
 var _az:=0.
 var _used_markers:Array[Rect2]=[]
 var _text_lines:={}
+var _list_refresh:=0.
+var _tracked:={}
+var _goals:={}
+var _available:={}
 
 func notify(label:String,detail:String,hold:=4.)->void:
 	headline=label
@@ -31,7 +35,28 @@ func radio(text:String,seconds:=5.)->void:
 func _process(dt:float)->void:
 	duration=maxf(0.,duration-dt)
 	radio_t=maxf(0.,radio_t-dt)
+	_list_refresh-=dt
+	if w and w.live and not w.pilot.checklist.is_empty():
+		if _list_refresh<=0. or _tracked!=w.pilot.checklist:
+			_tracked=w.pilot.checklist.duplicate()
+			_goals=w.works.target_items(_tracked)
+			_available=w.works.available(w.actor.position)
+			_list_refresh=.5
 	queue_redraw()
+
+func _parts_list()->void:
+	if w.pilot.checklist.is_empty() or w.freight.riding or w.work.tool!="":return
+	if _goals.is_empty() or _tracked!=w.pilot.checklist:return
+	var panel:=Rect2(49,159,372,60+32*_goals.size())
+	draw_rect(panel,Color("07121ae6") if contrast else Color("07121abe"))
+	var p:=panel.position+Vector2(15,29)
+	clipped(p,w.works.target_name(_tracked),21,340,PAPER,strong)
+	for k in _goals:
+		p.y+=32
+		var need:int=_goals[k]
+		var have:int=mini(need,_available.get(k,0))
+		clipped(p,w.item(k),19,218,TEXT)
+		copy(p+Vector2(341,0),"%d / %d"%[have,need],19,ok if have==need else warn,SMALL,1.)
 
 func _meter(p:Vector2,text:String,note:String,level:float,ink:Color)->void:
 	copy(p,text,18,TEXT,SMALL,0.,true)
@@ -131,6 +156,37 @@ func _compass()->void:
 	copy(Vector2(cx,y+7),face,20,PAPER,SMALL,.5)
 	chevron(Vector2(cx,y+24),Vector2.DOWN,5.,warn,2.)
 
+func _terminals()->void:
+	# Screen-space leaders stay legible in the translucent model, even at
+	# oblique angles where an intake and outlet overlap in projection.
+	var camera:Camera3D=w.camera
+	var visible_area:=Rect2(38,139,span.x-76,span.y-412)
+	var used:Array[Rect2]=[]
+	for port in w.work.terminals:
+		if camera.is_position_behind(port.pos):continue
+		var pin:=camera.unproject_position(port.pos)/units
+		if not visible_area.grow(90.).has_point(pin):continue
+		var power:bool=port.kind=="power"
+		var tint:=Color("ffe090") if power else Color("ffad6c") if port.out else Color("8ce4ff")
+		var label:="POWER" if power else "OUT" if port.out else "IN"
+		if port.kind=="pipe":label="PIPE  "+label
+		var dim:=Vector2(42.+measure(label,22,SMALL),39.)
+		var side:=1. if pin.x>=center.x else -1.
+		var pos:=pin+Vector2(33 if side>0 else -33-dim.x,-66 if port.out else 29)
+		var box:=Rect2(pos.clamp(visible_area.position,visible_area.end-dim),dim)
+		for other in used:
+			if other.grow(5.).intersects(box):box.position.y=other.end.y+7.
+		if box.end.y>visible_area.end.y:continue
+		used.append(box)
+		var tip:=pin.clamp(box.position,box.end)
+		line(pin,tip,INK,5.)
+		line(pin,tip,tint,2.)
+		draw_circle(pin,9.,INK)
+		draw_circle(pin,5.,tint)
+		draw_rect(box,Color("07121af4"))
+		draw_rect(box,tint,false,1.5)
+		copy(box.get_center(),label,22,tint,SMALL,.5,true)
+
 func _prompt(label:String,detail:String,ink:Color,y:float)->void:
 	var top:=y<center.y
 	var gutter:=472. if top else 343.
@@ -172,6 +228,7 @@ func _draw()->void:
 	var pos:Vector3=w.actor.position
 	var p:=Vector2(65,62)
 	_title(p,"SOUTH POLE     /     %02d"%(w.district+1),w.sector(),410,ok)
+	_parts_list()
 	var sun:=rad_to_deg(asin(w.lighting.direction.y))
 	copy(p+Vector2(0,74),"E %+.0f    N %+.0f    SUN %.1f°"%[pos.x,-pos.z,sun],17,TEXT,SMALL,0.,true)
 	_compass()
@@ -199,6 +256,7 @@ func _draw()->void:
 		draw_circle(center,4.,INK)
 		draw_circle(center,2.3,PAPER)
 	elif w.work.tool!="":
+		_terminals()
 		draw_arc(center,7,0,TAU,20,PAPER,2.)
 	var actions:Array=w.shortcuts()
 	for i in actions.size():

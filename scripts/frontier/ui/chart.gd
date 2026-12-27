@@ -1,5 +1,6 @@
 extends "res://scripts/ui/navigator.gd"
 const CHART:=preload("res://shaders/survey_chart.gdshader")
+const Readouts:=preload("res://scripts/frontier/ui/readouts.gd")
 const MODES:=["Survey","Caves","Power","Freight","Pressure","Sites"]
 var w:Node
 var origin:=Vector2.ZERO
@@ -11,6 +12,10 @@ var sheet:=ColorRect.new()
 var shader:=ShaderMaterial.new()
 var panning:=false
 var marks:=[]
+var rows:=[]
+var cursor:=-1
+var first:=0
+var _next_refresh:=0.
 var _pad:=Vector2.ZERO
 
 func setup(owner:Node)->void:
@@ -35,6 +40,7 @@ func open()->void:
 	origin=_xz(w.actor.position)
 	level=w.actor.position.y
 	metres=1.25
+	_refresh_sidebar(true)
 	w.set_pointer(true)
 
 func back()->void:
@@ -52,6 +58,8 @@ func _pan(by:Vector2)->void:
 func _process(dt:float)->void:
 	if not visible:return
 	super._process(dt)
+	_next_refresh-=dt
+	if _next_refresh<=0.:_refresh_sidebar()
 	var axes:Vector2=w.controls.walk()
 	_pan(axes*dt*568.)
 	if inputs.pad:
@@ -59,7 +67,66 @@ func _process(dt:float)->void:
 		if absf(a.y)>.2:_zoom(exp(dt*1.8*a.y))
 		if layer==1:level+=a.x*dt*50.
 
-func change_tab(dir:int)->void:layer=posmod(layer+dir,MODES.size())
+func _refresh_sidebar(reset:=false)->void:
+	if reset:
+		cursor=-1
+		first=0
+	rows=Readouts.status(w,layer)
+	cursor=mini(cursor,rows.size()-1)
+	if first>=rows.size():first=maxi(0,rows.size()-3)
+	_next_refresh=.5
+
+func _layer(id:int)->void:
+	layer=posmod(id,MODES.size())
+	_refresh_sidebar(true)
+
+func change_tab(dir:int)->void:_layer(layer+dir)
+
+func _select(dir:int)->void:
+	if rows.is_empty():return
+	if cursor<0:cursor=first if dir>0 else mini(first+2,rows.size()-1)
+	else:cursor=posmod(cursor+dir,rows.size())
+	first=cursor/3*3
+	effect("select")
+	queue_redraw()
+
+func _page(dir:int)->void:
+	if rows.is_empty():return
+	var pages:=ceili(float(rows.size())/3.)
+	first=posmod(first/3+dir,pages)*3
+	cursor=first
+
+func _track(i:int)->void:
+	if i<0 or i>=rows.size():return
+	cursor=i
+	var row:Dictionary=rows[i]
+	w.pilot.pin=row.get("pin",{"pos":row.pos,"name":row.name}).duplicate()
+	origin=_xz(row.pos)
+	if layer>=2:metres=minf(metres,.23)
+	tip("Tracking   /   "+str(row.name))
+	effect("submit")
+
+func _sidebar(x:float)->void:
+	var title:String=Readouts.HEADINGS[layer]
+	if layer==0:title+="     /     "+w.item(w.pilot.preferred).to_upper()
+	elif layer==2:title+="    /    GEN · LOAD"
+	if rows.size()>3:
+		action_button(Rect2(x+309,90,45,42),"‹","prev")
+		action_button(Rect2(x+365,90,45,42),"›","next")
+		copy(Vector2(x+249,111),"%d/%d"%[1+first/3,ceili(float(rows.size())/3.)],17,SUB,SMALL)
+	clipped(Vector2(x,111),title,19,238 if rows.size()>3 else 403,COPPER,SMALL)
+	for i in range(first,mini(rows.size(),first+3)):
+		var row:Dictionary=rows[i]
+		var card:=Rect2(x,153+88*(i-first),410,78)
+		var key:="readout/"+str(i)
+		draw_rect(card,Color("24404d") if hovered==key or cursor==i else NAVY)
+		area(card,key)
+		var tint:=WARN if row.alarm else OKAY
+		if cursor==i or row.alarm:line(card.position,card.position+Vector2(0,card.size.y),tint,3.)
+		clipped(card.position+Vector2(15,24),row.name,23,380,PAPER,strong)
+		clipped(card.position+Vector2(15,55),row.detail,18,380,WARN if row.alarm else TEXT,SMALL)
+	if rows.is_empty():paragraph(Vector2(x,172),Readouts.EMPTY[layer],22,404,TEXT)
+	else:copy(Vector2(x,429),"D-pad  ↑ ↓    Select     A    Track" if inputs.pad else "↑ ↓    Select     Enter    Track",16,SUB,SMALL)
 
 func scroll_list(step:int)->void:_zoom(pow(1.45,step))
 
@@ -84,13 +151,14 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 		"in":_zoom(.67)
 		"out":_zoom(1.5)
 		"chart":_pin(point)
-		"":_pin(area_map.get_center())
+		"next":_page(1)
+		"prev":_page(-1)
+		"":
+			if cursor>=0:_track(cursor)
+			else:_pin(area_map.get_center())
 		_:
-			if id.begins_with("tab/"):layer=int(id.substr(4))
-			if id.begins_with("return/"):
-				var item:Dictionary=w.returns[int(id.substr(7))]
-				w.pilot.pin=item.duplicate()
-				origin=_xz(item.pos)
+			if id.begins_with("tab/"):_layer(int(id.substr(4)))
+			if id.begins_with("readout/"):_track(int(id.substr(8)))
 
 func secondary()->void:w.pilot.pin={}
 
@@ -106,12 +174,17 @@ func intercept(event:InputEvent)->bool:
 		return true
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
+			KEY_UP:_select(-1)
+			KEY_DOWN:_select(1)
 			KEY_MINUS:_zoom(1.4)
 			KEY_EQUAL:_zoom(.72)
 			KEY_C:origin=_xz(w.actor.position)
 			KEY_PAGEUP:level+=5.
 			KEY_PAGEDOWN:level-=5.
 			_:return false
+		return true
+	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
+		_select(1 if event.button_index==JOY_BUTTON_DPAD_DOWN else -1)
 		return true
 	if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y:
 		origin=_xz(w.actor.position)
@@ -199,16 +272,8 @@ func _draw()->void:
 		line(cross+v*6.,cross+v*19.,PAPER,1.5)
 	var x:=area_map.end.x+34
 	action_button(Rect2(span.x-194,25,150,52),"Back","back")
-	copy(Vector2(x,111),"SURVEY     /     "+w.item(w.pilot.preferred).to_upper(),19,COPPER,SMALL)
-	for i in w.returns.size():
-		var d:Dictionary=w.returns[i]
-		var card:=Rect2(x,153+88*i,410,78)
-		draw_rect(card,Color("24404d") if hovered=="return/"+str(i) else NAVY)
-		area(card,"return/"+str(i))
-		clipped(card.position+Vector2(15,24),d.name,23,373,PAPER,strong)
-		copy(card.position+Vector2(15,55),"%s    %.0f m    %+.0f m"%[d.kind.to_upper(),d.pos.distance_to(w.actor.position),d.pos.y-w.actor.position.y],18,SUB,SMALL)
-	if w.returns.is_empty():paragraph(Vector2(x,172),"Pulse the material scanner to bring three nearby readings onto the map.",22,404,TEXT)
-	copy(Vector2(x,451),"TRACKING",19,COPPER,SMALL)
+	_sidebar(x)
+	copy(Vector2(x,464),"TRACKING",19,COPPER,SMALL)
 	clipped(Vector2(x,497),w.pilot.pin.get("name","No active pin"),25,403,PAPER,strong)
 	action_button(Rect2(x,547,194,54),"Clear pin","clear")
 	action_button(Rect2(x+210,547,200,54),"Recenter","center")

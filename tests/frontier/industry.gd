@@ -26,6 +26,18 @@ func _init()->void:
 	print(net.produced," ", net.machines[3].stock)
 	check(net.produced.get("ore")==13,"Ore rate")
 	check(net.machines[3].stock.get("frame",0)>=4,"Frame arrival")
+	var order:Dictionary=net.plan("frame",11,1,{"frame":6,"ore":2})
+	check(order.used=={"frame":6,"ore":2} and order.missing=={"ore":8},"Planner explains local deductions")
+	var m:Dictionary=net.machines[2]
+	var previous:Dictionary=m.stock
+	m.stock={"ore":1}
+	var active:bool=m.running
+	m.running=true
+	check(net._idle_status(net.links[18])=="Waiting for next batch","Press inputs do not trigger false delivery faults")
+	m.stock={"frame":1}
+	check(net._idle_status(net.links[18])=="Queued for pickup","Healthy line has usable stock")
+	m.stock=previous
+	m.running=active
 	var reserve:float=net.machines[5].charge
 	check(reserve>0.,"Surplus stored")
 	net.step(2.,0.)

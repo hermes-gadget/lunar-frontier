@@ -276,14 +276,20 @@ func validate(piece:Dictionary,extra:Array=[])->String:
 	return ""
 
 func unsupported_after(id:int)->bool:
-	# Only examine the connected component affected by this removal.
-	var waiting:=[]
-	for p in near(pieces[id].pos):
-		if p.id!=id and supports(pieces[id],p) and not rooted(p):waiting.append(p)
+	return unsupported_without({id:true})
+
+func unsupported_without(removed:Dictionary)->bool:
+	# Test against the *final* footprint. Two posts can each hold up a deck,
+	# so checking the posts independently would let a group erase both.
+	var waiting:={}
+	for id in removed:
+		for p in near(pieces[id].pos):
+			if not removed.has(p.id) and supports(pieces[id],p) and not rooted(p):
+				waiting[p.id]=p
 	var safe:={}
-	for start in waiting:
+	for start in waiting.values():
 		var stack:=[start]
-		var seen:={id:true}
+		var seen:={}
 		var held:=false
 		while not stack.is_empty():
 			var q:Dictionary=stack.pop_back()
@@ -293,7 +299,8 @@ func unsupported_after(id:int)->bool:
 				held=true
 				break
 			for under in near(q.pos):
-				if not seen.has(under.id) and supports(under,q):stack.append(under)
+				if not removed.has(under.id) and not seen.has(under.id) and supports(under,q):
+					stack.append(under)
 		if not held:return true
 		safe[start.id]=true
 	return false

@@ -38,6 +38,20 @@ Lay a deck, fit a wall to its edge and attach a second deck to the top of that w
 
 In Build, select a row to inspect a design. Move the pointer freely while reading the details. Use the action button or double click to take the selected design into the field. Rotate its model with Z and R or the triggers. Search across categories if you know its name. When crafting, the mass of materials already in the fabricator still counts against your pack limit.
 
+## Repeat a build
+
+Record a selection from the design library. The first item becomes your handle for placing it. Select pieces in any order. You can include upper decks, machines and their internal lines. Pick a ground-level part first to make the next copy easier to position. The preview includes the cost of the actual cable, belt, pipe or lift spans. Check which ports you need to reconnect. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.
+
+Salvage previews include connected lines and cargo. Clear people from the work area and include anything that depends on a support you plan to remove. Undo keeps the whole group if it encounters an occupied room, a blocked structure or an active freight route. Empty your pack first to avoid leaving heavy supplies in cases at the site.
+
+## Plan a rover
+
+Open the Kestrel in Construction and choose **Plan**, press **P** or click the right stick. The combined estimate reserves completed components first. It counts a part that could go into either the suspension or the drive only once. Review the components, production runs, needed machine time and available local stock on separate tabs. A machine's output stays there until you move it to your pack, a parked rover or a nearby depot.
+
+Choose **Track on visor** to watch the finished parts accumulate. Open the pinned list from the field desk to review the plan anywhere. The amounts change with the parts available at your location. A separate marker on the map still points to the selected deposit or site.
+
+Check the atlas while a factory is running. **Power** shows output, load and energy in storage. **Freight** shows the actual parcels delivered over the last minute. **Pressure** lists occupied volumes and their air status. Choose a row with the arrow keys or D-pad, then use Enter or A to mark the destination.
+
 ## Default inputs
 
 | Action | Keyboard and mouse | Gamepad |
