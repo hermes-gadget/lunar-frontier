@@ -1,0 +1,372 @@
+extends Node3D
+## Modular construction presentation. All mesh families come from original
+## Blender drawings. Walk surfaces use smooth collision at human-scale edges.
+const Kit := preload("res://assets/frontier_hab/kit.glb")
+const Hearth := preload("res://scripts/structures/hearth.gd")
+const Wing := preload("res://scripts/structures/annex.gd")
+const Solid := preload("res://scripts/structures/solid.gd")
+const Catalog := preload("res://scripts/frontier/hab/catalog.gd")
+const Furniture := {"bunk":"Cot","clinic":"Cot","mess":"Mess","chair":"Chair","recreation":"Sofa","lamp":"Lamp","workbench":"Bench","lab":"Bench","observatory":"Bench","greenhouse":"Nursery","plant":"Planter","sign":"Stand","air_plant":"Machine","air_reservoir":"Tank"}
+var hab
+var models := {}
+var parts := {}
+var animate := {}
+var coatings := {}
+var paint := {}
+var _revision := -1
+var _clock := 0.
+var _ink := 0
+var _cut := INF
+var _crew := -1
+var _lights_enabled := true
+
+func setup(model)->void:
+	hab=model
+	var kit:=Kit.instantiate()
+	for piece:MeshInstance3D in kit.find_children("*","MeshInstance3D",true,false):
+		parts[String(piece.name)]=piece.mesh
+	kit.free()
+	_revision=-1
+	sync()
+
+func isolate(top:=INF)->void:
+	_cut=top
+	for id in models:
+		models[id].visible=hab.pieces[id].pos.y<_cut
+
+func set_lighting(enabled:bool)->void:
+	_lights_enabled=enabled
+	for id in models:
+		for lamp:Light3D in models[id].find_children("*","Light3D",true,false):lamp.visible=enabled
+
+func _physics_process(dt:float)->void:
+	if hab==null:return
+	_clock+=dt
+	sync()
+
+func sync()->void:
+	if hab==null:return
+	if _revision!=hab.revision:
+		_revision=hab.revision
+		for id in models.keys():
+			if not hab.pieces.has(id) or hab.pieces[id]!=models[id].get_meta("record"):
+				remove_child(models[id])
+				models[id].queue_free()
+				models.erase(id)
+				animate.erase(id)
+		for id in hab.pieces:
+			if not models.has(id):_spawn(hab.pieces[id])
+		_crew=-1
+	for id in animate:
+		_update(id,animate[id])
+	_crew=hab.crew_count
+
+func _spawn(p:Dictionary,preview:=false)->Node3D:
+	var base:=Node3D.new()
+	base.name="Hab_%s_%s"%[p.kind,p.id]
+	base.position=p.pos
+	base.rotation.y=p.yaw*PI*.5
+	base.visible=p.pos.y<_cut
+	base.set_meta("record",p.duplicate())
+	if not preview:
+		add_child(base)
+		models[p.id]=base
+	var action:={"doors":{},"lamps":[],"powered":null,"base":base}
+	var family:String=hab.shape(p)
+	var size:Vector3=hab.catalog[p.kind].size
+	_ink=p.color
+	if p.kind=="hearth":
+		var room:=Hearth.new()
+		base.add_child(room)
+		room.position.y=-.90
+		room.make()
+		room.fit_physics()
+		action.hearth=room
+		# A telescoping lip keeps the entry reachable on uneven terrain.
+		_lip(base,p,-12.6,-.9,2.05)
+	elif p.kind in ["workshop","crew_wing"]:
+		var wing:=Wing.new()
+		base.add_child(wing)
+		wing.position.y=-.90
+		wing.make(p.kind)
+		action.wing=wing
+		_doors(base,action,0,Vector3(0,0,-4.78),0)
+	else:
+		var body:=Solid.fixed(base,"Deck")
+		match family:
+			"module","lock":
+				_module(base,body,p,size,action)
+			"floor","roof":
+				_deck(base,body,size)
+				if family=="floor":_shoes(base,body,p)
+			"wall":
+				_wall(base,body,p,size,action)
+			"rail":
+				_draw(base,"Rail")
+				Solid.box(body,Vector3(0,.55,0),size)
+			"column":
+				_draw(base,"Jack")
+				Solid.box(body,Vector3(0,2,0),size)
+			"beam":
+				_draw(base,"Truss")
+				Solid.box(body,Vector3(0,-.25,0),size)
+			"slope":
+				_slope(base,body,p.kind=="stairs")
+			"lift":
+				for s in [-1.,1.]:
+					for t in [-1.,1.]:
+						var point:=Vector3(s*1.86,0,t*1.86)
+						_draw(base,"Jack",point,Vector3(.4,1,.4))
+						Solid.box(body,point+Vector3.UP*2,Vector3(.25,4,.25))
+				_lift(base,action)
+			"furniture":
+				_furniture(base,body,p,size,action)
+	if preview:return base
+	if not action.doors.is_empty() or not action.lamps.is_empty() or family in ["module","lock","lift"] or p.kind=="gate":
+		animate[p.id]=action
+	for obj:CollisionObject3D in base.find_children("*","CollisionObject3D",true,false):obj.set_meta("piece_id",p.id)
+	base.set_meta("piece_id",p.id)
+	for lamp:Light3D in base.find_children("*","Light3D",true,false):
+		lamp.distance_fade_enabled=true
+		lamp.distance_fade_begin=42.
+		lamp.distance_fade_length=12.
+		lamp.visible=_lights_enabled
+	return base
+
+func _draw(parent:Node3D,part:String,at:=Vector3.ZERO,size:=Vector3.ONE,yaw:=0.)->MeshInstance3D:
+	var mesh:=MeshInstance3D.new()
+	mesh.mesh=parts[part]
+	mesh.position=at
+	mesh.rotation.y=yaw
+	mesh.scale=size
+	mesh.layers|=Hearth.LIGHT_MASK
+	Hearth.finish_glass(mesh,coatings)
+	if _ink!=0:
+		for i in mesh.mesh.get_surface_count():
+			var original:=mesh.mesh.surface_get_material(i) as StandardMaterial3D
+			if not original or original.resource_name!="Hearth_orange":continue
+			if not paint.has(_ink):
+				var mat:=original.duplicate() as StandardMaterial3D
+				mat.albedo_color=Color(Catalog.PAINT[_ink])
+				paint[_ink]=mat
+			mesh.set_surface_override_material(i,paint[_ink])
+	parent.add_child(mesh)
+	return mesh
+
+func _lamp(base:Node3D,action:Dictionary,pos:Vector3,energy:=1.,hue:=Color("ffe1b5"),radius:=5.)->void:
+	var light:=OmniLight3D.new()
+	light.position=pos
+	light.light_color=hue
+	light.light_energy=energy
+	light.omni_range=radius
+	light.omni_attenuation=1.25
+	light.light_size=.12
+	light.light_specular=.09
+	light.light_cull_mask=Hearth.LIGHT_MASK
+	base.add_child(light)
+	action.lamps.append([light,energy,hue])
+
+func _deck(base:Node3D,body:CollisionObject3D,size:Vector3)->void:
+	var nx:=maxi(1,roundi(size.x/4))
+	var nz:=maxi(1,roundi(size.z/4))
+	var step:=Vector3(size.x/nx,1,size.z/nz)
+	for x in nx:
+		for z in nz:
+			_draw(base,"Deck",Vector3((x+.5)*step.x-size.x*.5,0,(z+.5)*step.z-size.z*.5),step/Vector3(4,1,4))
+	Solid.box(body,Vector3(0,-.12,0),Vector3(size.x,.24,size.z))
+
+func _shoes(base:Node3D,body:StaticBody3D,p:Dictionary)->void:
+	for point:Vector3 in hab.footings(p):
+		var depth:float=point.y-hab.floor_level(point)
+		if depth<.27 or depth>3.95:continue
+		var at:Vector3=hab.turn(point-p.pos,-p.yaw)
+		_draw(base,"Jack",at-Vector3.UP*depth,Vector3(.76,(depth-.18)/4.,.76))
+		if depth>.6:Solid.box(body,at-Vector3.UP*(depth*.5),Vector3(.42,depth,.42))
+
+func _lip(base:Node3D,p:Dictionary,z:float,y:float,width:float)->void:
+	var toe:=Vector3(0,y,z)
+	var origin:Vector3=hab.turn(toe,p.yaw)+p.pos
+	var diff:float=origin.y-hab.floor_level(origin)
+	if diff<.1 or diff>4:return
+	var length:=maxf(1.5,diff*2.4)
+	var end:=toe+Vector3.FORWARD*length
+	end.y=hab.floor_level(hab.turn(end,p.yaw)+p.pos)-p.pos.y-.08
+	var axis:=toe-end
+	var angle:=-atan2(axis.y,axis.z)
+	var centre:=(end+toe)*.5
+	var down:=Vector3.DOWN.rotated(Vector3.RIGHT,angle)
+	var mesh:=_draw(base,"Deck",centre,Vector3(width*.25,.42,axis.length()*.25))
+	mesh.rotation.x=angle
+	Solid.box(Solid.fixed(base,"Deck"),centre+down*.06,Vector3(width,.12,axis.length()),angle)
+
+func _slope(base:Node3D,body:StaticBody3D,steps:bool)->void:
+	var w:=4. if steps else 8.
+	var slope:=atan(.5)
+	var centre:=Vector3.UP*2.
+	var down:=Vector3.DOWN.rotated(Vector3.RIGHT,slope)
+	var length:=sqrt(80.)
+	if steps:
+		for i in 20:
+			_draw(base,"Step",Vector3(0,i*.2+.1,3.8-i*.4),Vector3(1,1,.92))
+	else:
+		for x in [-2.,2.]:
+			for z in [-1.,1.]:
+				var deck:=_draw(base,"Deck",Vector3(x,2-z,2*z),Vector3(1,1,length/8))
+				deck.rotation.x=slope
+	for signum in [-1.,1.]:
+		var rail:=_draw(base,"Rail",centre+Vector3.RIGHT*signum*(w*.5-.08),Vector3(length*.25,1,1))
+		rail.basis=Basis(Vector3.RIGHT,slope)*Basis(Vector3.UP,PI*.5)*Basis.from_scale(Vector3(length*.25,1,1))
+		Solid.box(body,centre+Vector3.RIGHT*signum*(w*.5-.08)-down*.47,Vector3(.12,.99,length),slope)
+	Solid.box(body,centre+down*.1,Vector3(w,.2,length),slope)
+
+func _doors(base:Node3D,action:Dictionary,slot:int,at:Vector3,yaw:float)->void:
+	var pivot:=Node3D.new()
+	pivot.position=at
+	pivot.rotation.y=yaw
+	base.add_child(pivot)
+	var leaves:=[]
+	for signum in [-1.,1.]:
+		var slider:=AnimatableBody3D.new()
+		slider.sync_to_physics=false
+		slider.position.x=signum*.47
+		pivot.add_child(slider)
+		_draw(slider,"Leaf")
+		Solid.box(slider,Vector3(0,1.17,0),Vector3(.94,2.34,.18))
+		leaves.append(slider)
+	action.doors[slot]=leaves
+
+func _opening(parent:Node3D,action:Dictionary,slot:int,at:Vector3,yaw:float,wide:=false)->void:
+	var face:=Node3D.new()
+	parent.add_child(face)
+	face.position=at
+	face.rotation.y=yaw
+	var body:=Solid.fixed(face,"SealedWalls")
+	_draw(face,"Hatch")
+	for side in [-1.,1.]:
+		Solid.box(body,Vector3(side*1.47,2,0),Vector3(1.07,4,.25))
+		if wide:
+			_draw(face,"Lite",Vector3(side*3,0,0))
+			Solid.box(body,Vector3(side*3,2,0),Vector3(2,4,.25))
+	Solid.box(body,Vector3(0,3.18,0),Vector3(1.95,1.64,.25))
+	_doors(face,action,slot,Vector3.ZERO,0)
+
+func _wall(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
+	if p.kind=="bulkhead":
+		_opening(base,action,0,Vector3.ZERO,0,true)
+		return
+	if p.kind=="gate":
+		var shutter:=AnimatableBody3D.new()
+		shutter.sync_to_physics=false
+		base.add_child(shutter)
+		for i in 9:_draw(shutter,"Shutter",Vector3(0,.4*i,0))
+		for s in [-1.,1.]:
+			_draw(base,"Panel",Vector3(3.5*s,0,0),Vector3(.25,1,1))
+			Solid.box(body,Vector3(3.5*s,2,0),Vector3(1,4,.25))
+		_draw(base,"Truss",Vector3(0,4,0))
+		Solid.box(body,Vector3(0,3.8,0),Vector3(8,.4,.33))
+		Solid.box(shutter,Vector3(0,1.8,0),Vector3(6,3.6,.23))
+		action.shutter=shutter
+		return
+	var sheet:="Glass" if p.kind in ["window","pressure_glass"] else "Panel"
+	for i in roundi(size.x/4):
+		_draw(base,sheet,Vector3(2-size.x*.5+4*i,0,0))
+	Solid.box(body,Vector3.UP*2,size)
+	if p.kind=="pressure_port":
+		_draw(base,"Transfer")
+		_draw(base,"Transfer",Vector3.ZERO,Vector3.ONE,PI)
+
+func _lift(base:Node3D,action:Dictionary)->void:
+	var car:=AnimatableBody3D.new()
+	car.sync_to_physics=false
+	base.add_child(car)
+	_deck(car,car,Vector3(3.78,.24,3.78))
+	action.lift=car
+
+func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
+	var mask:int=hab.catalog[p.kind].ports
+	if p.kind=="airlock":mask=5
+	if p.kind=="shaft":_lift(base,action)
+	else:_deck(base,body,size)
+	_shoes(base,body,p)
+	var top:=Node3D.new()
+	base.add_child(top)
+	top.position.y=size.y
+	_deck(top,Solid.fixed(top,"SealedWalls"),size)
+	for storey in roundi(size.y*.25):
+		for i in 4:
+			var dir:Vector3=hab.DIRS[i]
+			var w:=size.x if i%2==0 else size.z
+			var offset:=dir*(size*.5-Vector3.ONE*.145)+Vector3.UP*storey*4
+			var yaw:=-i*PI*.5
+			if mask & (1<<i):
+				_opening(base,action,i+storey*4,offset,yaw,w>4)
+			else:
+				var side:=Node3D.new()
+				side.position=offset
+				side.rotation.y=yaw
+				base.add_child(side)
+				var blank:="Glass" if (p.kind=="control" or i==1) and p.kind!="airlock" else "Panel"
+				for t in roundi(w/4):_draw(side,blank,Vector3(2-w*.5+4*t,0,0))
+				Solid.box(Solid.fixed(side,"SealedWalls"),Vector3.UP*2,Vector3(w,4,.28))
+		_lamp(base,action,Vector3(0,3.21+storey*4,0),1.21)
+	if size.x>4:
+		for x in [-2.,2.]:
+			for z in [-2.,2.]:
+				_lamp(base,action,Vector3(x,3.25,z),.81)
+	if p.kind=="airlock":_lip(base,p,-2.,0,2.05)
+	if p.kind=="control":
+		for x in [-1.15,1.15]:
+			_draw(base,"Bench",Vector3(x,0,-2.83),Vector3.ONE,PI)
+			_draw(base,"Chair",Vector3(x,0,-1.6))
+			Solid.box(body,Vector3(x,.5,-2.31),Vector3(2,1.21,2))
+
+func _furniture(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
+	var main:String=Furniture[p.kind]
+	var scale_x:=.79 if p.kind=="observatory" else 1.
+	_draw(base,main,Vector3.ZERO,Vector3(scale_x,1.,1.))
+	match p.kind:
+		"clinic":_draw(base,"Medic")
+		"lab":_draw(base,"Scope")
+		"lamp":_lamp(base,action,Vector3.UP*1.23,.86)
+		"greenhouse":
+			for x in [-.57,0.,.57]:
+				for y in [.15,1.13]:_draw(base,"Planter",Vector3(x,y,0),Vector3.ONE*.91)
+			_lamp(base,action,Vector3(0,1.75,-.42),.36,Color("b8ebd8"),2.)
+		"sign":
+			var label:=Label3D.new()
+			label.text=p.label
+			label.position=Vector3(.12,1.22,-.057)
+			label.rotation.y=PI
+			label.pixel_size=.004
+			label.font_size=mini(39,roundi(485./maxi(1,p.label.length())))
+			label.outline_size=0
+			base.add_child(label)
+	Solid.box(body,Vector3.UP*size.y*.5,size)
+
+func _update(id:int,a:Dictionary)->void:
+	var p:Dictionary=hab.pieces[id]
+	var unit:Dictionary=hab.state.get(id,{})
+	var powered:bool=hab._circuit(id).get("active",false)
+	if a.powered!=powered:
+		a.powered=powered
+		if a.has("hearth"):a.hearth.set_power(powered)
+		if a.has("wing"):a.wing.set_power(powered)
+		for row in a.lamps:
+			row[0].light_energy=row[1] if powered else .12
+			row[0].light_color=row[2] if powered else Color("ff8849")
+	if a.has("hearth"):
+		a.hearth.set_doors(unit.inner,unit.outer,1. if hab.accessible(id,2) else 0.)
+		if _crew!=hab.crew_count:a.hearth.set_crew(hab.crew_count)
+	if a.has("wing"):
+		a.wing.set_rear(1. if hab.accessible(id,2) else 0.)
+		if _crew!=hab.crew_count:a.wing.set_crew(hab.crew_count)
+		if powered:a.wing.sample(_clock)
+	if a.has("lift"):a.lift.position.y=unit.lift
+	if a.has("shutter"):a.shutter.position.y=unit.outer*3.66
+	for slot in a.doors:
+		var fraction:=0.
+		if p.kind=="airlock":fraction=unit.outer if slot==0 else unit.inner
+		elif p.kind=="bulkhead":fraction=1. if hab.accessible(id,0) or hab.accessible(id,2) else 0.
+		else:fraction=1. if hab.accessible(id,slot) else 0.
+		a.doors[slot][0].position.x=-.47-fraction
+		a.doors[slot][1].position.x=.47+fraction

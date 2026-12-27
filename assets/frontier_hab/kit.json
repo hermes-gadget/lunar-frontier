@@ -1,0 +1,39 @@
+{
+  "triangles": {
+    "Panel_mesh": 6116,
+    "Glass_mesh": 6332,
+    "Lite_mesh": 6332,
+    "Deck_mesh": 5476,
+    "Hatch_mesh": 13912,
+    "Leaf_mesh": 1872,
+    "Jack_mesh": 1364,
+    "Rail_mesh": 892,
+    "Truss_mesh": 2472,
+    "Step_mesh": 552,
+    "Shutter_mesh": 620,
+    "Transfer_mesh": 2092,
+    "Bench_mesh": 3756,
+    "Mess_mesh": 2312,
+    "Cot_mesh": 1528,
+    "Chair_mesh": 1436,
+    "Sofa_mesh": 1436,
+    "Scope_mesh": 1644,
+    "Medic_mesh": 1452,
+    "Machine_mesh": 11736,
+    "Tank_mesh": 1496,
+    "Lamp_mesh": 688,
+    "Planter_mesh": 3988,
+    "Nursery_mesh": 920,
+    "Stand_mesh": 622
+  },
+  "total": 81046,
+  "images": [
+    "Hearth_Ceramic_N",
+    "Hearth_Ceramic_ORM",
+    "Hearth_Turned_N",
+    "Hearth_Turned_ORM",
+    "Hearth_Twill_N",
+    "Hearth_Twill_ORM"
+  ],
+  "bytes": 11895420
+}

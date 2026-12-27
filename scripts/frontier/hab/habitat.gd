@@ -1,0 +1,522 @@
+extends "res://scripts/frontier/hab/layout.gd"
+## Independent pressure domains. Breaking a connection shuts its collars.
+## Dormant rooms use the same mass and energy rules as occupied rooms.
+const Enclosure := preload("res://scripts/frontier/hab/enclosure.gd")
+const CELL_KWS := 3600.
+const CHARGE_MAX := 3.*CELL_KWS
+const LOCK_VOLUME := 18.
+const AIR_PACK := {"air":100.,"cartridge":300.}
+const START_AIR := 300.
+const VOLUME := {"hearth":144.,"crew_wing":200.,"workshop":200.}
+const TRANSIT := ["hearth","airlock"]
+var hull := Enclosure.new()
+var zones := {}
+var state := {}
+var links := {}
+var owners := {}
+var circuits := {}
+var circuits_by_zone := {}
+var fixtures := {}
+var vented := 0.
+var crew_count := 0
+var _dirty := false
+var _faces_dirty := false
+
+func place(piece:Dictionary)->void:
+	var record:=clean(piece)
+	var id:int=piece.id
+	record.id=id
+	pieces[id]=record
+	index_piece(record)
+	var role:=shape(record)
+	if role in ["module","lock","lift"] or record.kind in ["air_plant","air_reservoir","gate"]:
+		state[id]=_initial_state(record)
+	revision+=1
+	_faces_dirty=_faces_dirty or catalog[record.kind].rated
+	_dirty=_dirty or _faces_dirty or role in ["module","lock","furniture"]
+
+func _initial_state(p:Dictionary)->Dictionary:
+	var hearth:bool=p.kind=="hearth"
+	return {"reserve":START_AIR if hearth else 0.,"charge":CHARGE_MAX if hearth else 0.,
+		"power":hearth,"outer":0.,"inner":0.,"target":0,"held":0.,"chamber":0.,
+		"manual":false,"egress":false,"lift":0.,"open":false,"commission":0.}
+
+func remove(id:int)->void:
+	if not pieces.has(id):return
+	var piece:Dictionary=pieces[id]
+	if state.has(id):
+		vented+=state[id].chamber+state[id].reserve
+		state.erase(id)
+	if zones.has(id):
+		vented+=zones[id].air
+		zones.erase(id)
+	revision+=1
+	erase_piece(piece)
+	pieces.erase(id)
+	_faces_dirty=_faces_dirty or catalog[piece.kind].rated
+	_dirty=_dirty or _faces_dirty or shape(piece) in ["module","lock","furniture"]
+
+func can_remove(id:int,occupants:Array=[])->String:
+	if not pieces.has(id):return "No structure here."
+	_update()
+	var p:Dictionary=pieces[id]
+	var box:=bounds(p).grow(.4)
+	for at:Vector3 in occupants:
+		if box.has_point(at) or (catalog[p.kind].rated and owners.has(id) and zone_at(at)==owners[id]):
+			return "Clear occupants from this structure first."
+	if unsupported_after(id):return "Support the connected pieces before removing this one."
+	return ""
+
+func entry(id:int)->Vector3:
+	var p:Dictionary=pieces[id]
+	var point:Vector3=p.pos+turn(Vector3.FORWARD*(13.5 if p.kind=="hearth" else dims_local(p).z*.5+1.),p.yaw)
+	point.y=floor_level(point)+.12
+	return point
+
+func dims_local(p:Dictionary)->Vector3:
+	return catalog[p.kind].size
+
+func inside(id:int)->Vector3:
+	var p:Dictionary=pieces[id]
+	return p.pos+turn(Vector3(0,.06,-2.13 if p.kind=="hearth" else 0.),p.yaw)
+
+func _new_zone(volume:float)->Dictionary:
+	return {"volume":volume,"air":0.,"temperature":21.,"oxygen":.209,"co2":.0004,"leak":null,"crew":0}
+
+func _rebuild_hulls()->void:
+	var old:=hull
+	hull=Enclosure.new()
+	hull.rebuild(self)
+	var next:={}
+	for id in hull.volumes:
+		var z:=_new_zone(hull.volumes[id])
+		z.leak=hull.leaks.get(id)
+		next[id]=z
+	# Distribute old atmosphere by occupied volume. No gas transfers through
+	# a new partition unless its own cells were pressurised before the edit.
+	for cell in old.cells:
+		var src:Dictionary=zones[old.cells[cell]]
+		var units:float=4.*src.air/src.volume
+		if not hull.cells.has(cell):
+			vented+=units
+			continue
+		var dst:Dictionary=next[hull.cells[cell]]
+		if units>0:
+			for field in ["temperature","oxygen","co2"]:
+				dst[field]=lerpf(dst[field],src[field],units/(dst.air+units))
+			dst.air+=units
+	for id in old.volumes:zones.erase(id)
+	zones.merge(next,true)
+
+func _update()->void:
+	if not _dirty:return
+	_dirty=false
+	if _faces_dirty:
+		_rebuild_hulls()
+		_faces_dirty=false
+	links.clear()
+	fixtures.clear()
+	circuits.clear()
+	circuits_by_zone.clear()
+	owners=hull.owners.duplicate()
+	var connectors:={}
+	var doors:=[]
+	for id in pieces:
+		var p:Dictionary=pieces[id]
+		var family:=shape(p)
+		if family=="module":
+			if not zones.has(id):
+				var size:=dims_local(p)
+				zones[id]=_new_zone(VOLUME.get(p.kind,size.x*size.z*size.y))
+			owners[id]=id
+		if family in ["module","lock"] or p.kind=="bulkhead":
+			links[id]={}
+			for s in sockets(p):
+				var key:=Enclosure.key(s.pos)
+				if not connectors.has(key):connectors[key]=[]
+				for prior in connectors[key]:
+					if prior.id!=id and prior.dir==-s.dir:
+						links[prior.id][prior.slot]=id
+						links[id][s.slot]=prior.id
+				s.id=id
+				connectors[key].append(s)
+		if family=="furniture":doors.append(id)
+	for id in doors:
+		var zone:=zone_at(pieces[id].pos+Vector3.UP*.25)
+		if zone:
+			owners[id]=zone
+			if not fixtures.has(zone):fixtures[zone]=[]
+			fixtures[zone].append(id)
+	for id in links:
+		if pieces[id].kind=="airlock" and links[id].has(2):
+			var owner:int=owners.get(links[id][2],0)
+			if owner:owners[id]=owner
+	for id in zones:
+		if circuits_by_zone.has(id):continue
+		var circuit:={"rooms":[],"sources":[],"volume":0.,"tanks":0,"active":false,"draw":0.}
+		var queue:=[id]
+		while not queue.is_empty():
+			var here:int=queue.pop_back()
+			if circuits_by_zone.has(here):continue
+			circuit.rooms.append(here)
+			circuit.volume+=zones[here].volume
+			circuits_by_zone[here]=id
+			if here>0:
+				if pieces[here].kind=="hearth":circuit.sources.append(here)
+				for peer in links.get(here,{}).values():
+					if zones.has(peer):queue.append(peer)
+			for fixture in fixtures.get(here,[]):
+				if pieces[fixture].kind=="air_plant":circuit.sources.append(fixture)
+				if pieces[fixture].kind=="air_reservoir":circuit.tanks+=1
+		circuit.rooms.sort()
+		circuit.sources.sort()
+		circuits[id]=circuit
+
+func _circuit(id:int)->Dictionary:
+	var zone:int=owners.get(id,id)
+	return circuits.get(circuits_by_zone.get(zone,0),{})
+
+func _source(id:int)->int:
+	var c:=_circuit(id)
+	return c.sources[0] if c and not c.sources.is_empty() else 0
+
+func _capacity(source:int)->float:
+	var c:=_circuit(source)
+	if c.is_empty():return 0.
+	return maxf(START_AIR,ceilf(c.volume*1.25/100.)*100.+float(c.tanks)*1000.)
+
+func supply(id:int,item:String,amount:int)->int:
+	_update()
+	var source:=_source(id)
+	if source==0 or amount<=0:return 0
+	var unit:Dictionary=state[source]
+	if item=="cell":
+		var accepted:=mini(amount,floori((CHARGE_MAX-unit.charge)/CELL_KWS))
+		unit.charge+=CELL_KWS*accepted
+		return accepted
+	if AIR_PACK.has(item):
+		var count:=clampi(floori((_capacity(source)-unit.reserve)/AIR_PACK[item]),0,amount)
+		unit.reserve+=AIR_PACK[item]*count
+		return count
+	return 0
+
+func _draw(c:Dictionary)->float:
+	var load:float=.5*c.rooms.size()+.004*float(c.volume)
+	for zone in c.rooms:
+		var z:Dictionary=zones[zone]
+		if z.air<z.volume-.01 and z.leak==null:load+=.25+.003*z.volume
+		load+=.49*z.crew
+	return load
+
+func demand()->Dictionary:
+	_update()
+	var result:={}
+	# Reserve the electrical terminal even if the plant is built before its
+	# roof. Closing the shell later must not require rebuilding the machine.
+	for id in state:
+		if pieces[id].kind=="air_plant":result[id]=.05
+	for c in circuits.values():
+		if c.sources.is_empty():continue
+		var draw:float=_draw(c)/c.sources.size()
+		for id in c.sources:result[id]=draw
+	return result
+
+func _take_gas(c:Dictionary,amount:float)->float:
+	var remaining:=amount
+	for source in c.sources:
+		var used:=minf(state[source].reserve,remaining)
+		state[source].reserve-=used
+		remaining-=used
+		if remaining<=0.:break
+	return amount-remaining
+
+func _recover(c:Dictionary,amount:float)->void:
+	var left:=amount
+	for source in c.get("sources",[]):
+		var amount_stored:=minf(maxf(0.,_capacity(source)-state[source].reserve),left)
+		state[source].reserve+=amount_stored
+		left-=amount_stored
+	vented+=left
+
+func _safe(z:Dictionary)->bool:
+	return z.air>=z.volume*.92 and z.co2<.01 and z.oxygen>.185 and z.temperature>5. and z.temperature<36.
+
+func _step_air(c:Dictionary,dt:float,power:Dictionary)->void:
+	var demand_kw:=_draw(c)
+	c.draw=demand_kw
+	var supplied:=0.
+	for id in c.sources:
+		var unit:Dictionary=state[id]
+		var use:float=demand_kw*dt/c.sources.size()
+		if power.get(id,false):
+			supplied+=use
+			unit.charge=minf(CHARGE_MAX,unit.charge+dt*.35)
+			unit.power=true
+		else:
+			var energy:=minf(unit.charge,use)
+			supplied+=energy
+			unit.charge-=energy
+			unit.power=energy>=use
+		unit.commission=minf(6.,unit.commission+dt)
+	c.active=supplied+.000001>=demand_kw*dt and not c.sources.is_empty()
+	# Finite throughput. Prioritise Hearth so joining empty accommodation
+	# cannot dump a working home's atmosphere into an unfinished branch.
+	var flow:float=25.*c.sources.size()*dt
+	for id in c.rooms:
+		var z:Dictionary=zones[id]
+		if z.leak!=null:
+			var lost:=minf(z.air,z.volume*dt*.08)
+			z.air-=lost
+			vented+=lost
+			continue
+		if c.active:
+			var filled:=_take_gas(c,minf(z.volume-z.air,flow))
+			flow-=filled
+			z.air+=filled
+			var filtering:=.00004
+			for f in fixtures.get(id,[]):
+				if pieces[f].kind=="greenhouse":filtering+=.00002
+			z.co2=move_toward(z.co2,.0004,dt*filtering)
+			z.oxygen=move_toward(z.oxygen,.209,dt*filtering)
+			z.temperature=move_toward(z.temperature,21.,dt*.16)
+		else:
+			z.temperature=move_toward(z.temperature,-50.,dt*.004)
+		var respiration:float=dt*float(z.crew)*.0015/maxf(z.volume,1.)
+		z.co2+=respiration
+		z.oxygen=maxf(0.,z.oxygen-respiration)
+
+func _local(p:Dictionary,feet:Vector3)->Vector3:
+	return turn(feet-p.pos,-p.yaw)
+
+func zone_at(feet:Vector3)->int:
+	_update()
+	for p in near(feet,9.):
+		if shape(p)!="module":continue
+		var local:=_local(p,feet)
+		var size:=dims_local(p)
+		if p.kind=="hearth":size=Vector3(6,3,10)
+		if local.y>=-.12 and local.y<size.y-.05 and absf(local.x)<=size.x*.5 and absf(local.z)<=size.z*.5:
+			return p.id
+	return hull.locate(feet+Vector3.UP*.1)
+
+func chamber_at(feet:Vector3)->int:
+	for p in near(feet,10.):
+		if p.kind not in TRANSIT:continue
+		var q:=_local(p,feet)
+		if q.y<-.15 or q.y>3.2 or absf(q.x)>1.8:continue
+		if p.kind=="hearth" and q.z>=-8.6 and q.z< -5.:return p.id
+		if p.kind=="airlock" and absf(q.z)<2.:return p.id
+	return 0
+
+func breathable(feet:Vector3)->bool:
+	_update()
+	var chamber:=chamber_at(feet)
+	if chamber:
+		var lock:Dictionary=state[chamber]
+		return lock.chamber>=LOCK_VOLUME*.92 and lock.target>=0
+	var id:=zone_at(feet)
+	return id!=0 and _safe(zones[id])
+
+func accessible(id:int,slot:int)->bool:
+	_update()
+	if not links.has(id) or not links[id].has(slot):return false
+	var peer:int=links[id][slot]
+	if pieces[peer].kind=="airlock":return state[peer].inner>.95
+	var room:int=owners.get(id,0)
+	var linked:int=owners.get(peer,0)
+	return room!=0 and linked!=0 and _safe(zones[room]) and _safe(zones[linked])
+
+func _step_lock(id:int,dt:float,occupants:Array)->void:
+	var p:Dictionary=pieces[id]
+	var lock:Dictionary=state[id]
+	var chamber:float=-6.8 if p.kind=="hearth" else 0.
+	var length:float=1.65 if p.kind=="hearth" else 1.85
+	var occupied:=false
+	var at_inner:=false
+	var at_outer:=false
+	for feet:Vector3 in occupants:
+		var q:=_local(p,feet)
+		if absf(q.x)>1.4 or q.y<-.2 or q.y>2.8:continue
+		var dz:=q.z-chamber
+		if absf(dz)<length-.55:occupied=true
+		if absf(dz-length)<.67:at_inner=true
+		if absf(dz+length)<.67:at_outer=true
+	lock.held=maxf(0.,lock.held-dt)
+	if lock.held<=0. and not occupied:lock.target=0
+	var speed:=dt*(.5 if lock.manual else 1.7)
+	var circuit:=_circuit(id)
+	var safe:=owners.has(id) and _safe(zones[owners[id]])
+	if lock.target==1 and (not owners.has(id) or (not safe and not lock.egress)):lock.target=0
+	if lock.target!=1 and not at_inner:lock.inner=move_toward(lock.inner,0.,speed)
+	if lock.target!=-1 and not at_outer:lock.outer=move_toward(lock.outer,0.,speed)
+	if lock.target==-1 and lock.inner==0.:
+		var recovered:=minf(lock.chamber,speed*9.)
+		_recover(circuit,recovered)
+		lock.chamber-=recovered
+		if lock.chamber<=.001:lock.outer=move_toward(lock.outer,1.,speed)
+	if lock.target==1 and lock.outer==0.:
+		var gas:=_take_gas(circuit,minf(LOCK_VOLUME-lock.chamber,speed*9.))
+		lock.chamber+=gas
+		if gas<=0. and lock.egress and owners.has(id):
+			# A resident can always get out. Equalise a depleted installation
+			# with the room's own air, then return it when venting the lock.
+			var room:Dictionary=zones[owners[id]]
+			var borrowed:=minf(minf(LOCK_VOLUME-lock.chamber,speed*9.),room.air)
+			room.air-=borrowed
+			lock.chamber+=borrowed
+		if lock.chamber>=LOCK_VOLUME-.001 or (lock.egress and zones[owners[id]].air<=.001):
+			lock.inner=move_toward(lock.inner,1.,speed)
+
+func tick(dt:float,power:Dictionary={},occupants:Array=[])->void:
+	_update()
+	if dt<=0:return
+	for z in zones.values():z.crew=0
+	for feet:Vector3 in occupants:
+		var id:=zone_at(feet)
+		if id:zones[id].crew+=1
+	for c in circuits.values():_step_air(c,dt,power)
+	for id in state:
+		var unit:Dictionary=state[id]
+		match pieces[id].kind:
+			"hearth","airlock":_step_lock(id,dt,occupants)
+			"gate":unit.outer=move_toward(unit.outer,1. if unit.open else 0.,dt*.5)
+			"lift","shaft":unit.lift=move_toward(unit.lift,4. if unit.open else 0.,dt*1.4)
+
+func _lock_direction(id:int,feet:Vector3)->int:
+	var p:Dictionary=pieces[id]
+	var local:=_local(p,feet)
+	var dz:=local.z+(6.8 if p.kind=="hearth" else 0.)
+	if dz< -1.85:return -1
+	if dz>1.85:return 1
+	var lock:Dictionary=state[id]
+	if lock.outer>.1 or lock.target==-1:return 1
+	if lock.inner>.1 or lock.target==1:return -1
+	return -1 if lock.chamber>LOCK_VOLUME*.5 else 1
+
+func _lock_request(id:int,feet:Vector3)->Dictionary:
+	var lock:Dictionary=state[id]
+	var p:Dictionary=pieces[id]
+	var dz:=_local(p,feet).z+(6.8 if p.kind=="hearth" else 0.)
+	var direction:=_lock_direction(id,feet)
+	var egress:=dz>1.85 and owners.has(id)
+	var circuit:=_circuit(id)
+	var manual:bool=not circuit.get("active",false)
+	var reason:=""
+	if direction>0:
+		var available:float=lock.chamber
+		for source in circuit.get("sources",[]):available+=state[source].reserve
+		if not owners.has(id):reason="Connect the rear collar to a safe room"
+		elif not _safe(zones[owners[id]]):reason="Inner hatch sealed · check air and power"
+		elif available<LOCK_VOLUME-.001:reason="Add breathing air to cycle the lock"
+		if not reason.is_empty():
+			if egress:manual=true
+			elif absf(dz)<=1.85:direction=-1
+			else:return {"message":reason,"target":0}
+	var text:="Cycle to cabin" if direction>0 else "Cycle to surface"
+	if manual:text="Hand crank · "+text
+	return {"message":text,"target":direction,"egress":egress,"manual":manual}
+
+func hint(id:int,feet:Vector3)->String:
+	_update()
+	if not pieces.has(id):return ""
+	var p:Dictionary=pieces[id]
+	if p.kind in TRANSIT:
+		return _lock_request(id,feet).message
+	if p.kind=="gate":return "Lower shutter" if state[id].open else "Raise shutter"
+	if p.kind in ["shaft","lift"]:return "Lower carriage" if state[id].open else "Raise carriage"
+	return inspect(id).get("status","")
+
+func interact(id:int,feet:Vector3)->String:
+	var message:=hint(id,feet)
+	if not pieces.has(id):return message
+	var p:Dictionary=pieces[id]
+	if p.kind in TRANSIT:
+		var request:=_lock_request(id,feet)
+		if request.target==0:return message
+		var lock:Dictionary=state[id]
+		lock.target=request.target
+		lock.manual=request.manual
+		lock.egress=request.egress
+		lock.held=18. if lock.manual else 12.
+	if p.kind in ["gate","shaft","lift"]:
+		state[id].open=not state[id].open
+	return message
+
+func room_functions(id:int)->Array:
+	_update()
+	var owner:int=owners.get(id,0)
+	var results:=[]
+	if not owner or not _safe(zones[owner]) or not _circuit(id).active:return results
+	if owner>0:
+		match pieces[owner].kind:
+			"hearth":results=["home","workbench"]
+			"control":results=["control"]
+			"crew_wing":results=["bunk","mess","recreation"]
+			"workshop":results=["lab","greenhouse","workbench"]
+	for f in fixtures.get(owner,[]):
+		if not results.has(pieces[f].kind):results.append(pieces[f].kind)
+	return results
+
+func inspect(id:int)->Dictionary:
+	_update()
+	if not pieces.has(id):return {}
+	var p:Dictionary=pieces[id]
+	var title:String=catalog[p.kind].name
+	var owner:int=owners.get(id,0)
+	var result:={"name":title,"status":"Vacuum · EVA","safe":false,"commissioned":false,"volume":0.,"air":0.,"reserve":0.,"capacity":0.,"kw":0.,"powered":false,"pressure":0.,"temperature":0.,"oxygen":0.,"co2":0.,"deficit":0.,"leak":null,"rooms":[],"charge":0.,"fill_time":0.}
+	if not owner:
+		if catalog[p.kind].rated or p.kind=="air_plant":result.status="Shell incomplete · fit a rated floor, roof and walls"
+		return result
+	var c:=_circuit(id)
+	var z:Dictionary=zones[owner]
+	result.volume=z.volume
+	result.air=z.air
+	result.leak=z.leak
+	result.powered=c.active
+	result.kw=_draw(c)
+	result.pressure=z.air/z.volume
+	result.temperature=z.temperature
+	result.oxygen=z.oxygen
+	result.co2=z.co2
+	result.safe=_safe(z)
+	result.commissioned=result.safe and result.powered
+	result.rooms=room_functions(id)
+	for source in c.sources:
+		result.reserve+=state[source].reserve
+		result.capacity+=_capacity(source)
+		result.charge+=state[source].charge/3600.
+	for zone in c.rooms:result.deficit+=zones[zone].volume-zones[zone].air
+	result.fill_time=result.deficit/(25.*maxi(1,c.sources.size()))
+	result.deficit=maxf(0.,result.deficit+c.volume*.25-result.reserve)
+	if z.leak!=null:result.status="Leak · seal the opening at %s"%str(z.leak)
+	elif c.sources.is_empty():result.status="Connect to Hearth or install an air plant"
+	elif not result.powered:result.status="Emergency reserve · restore power"
+	elif result.safe:result.status="Breathable · %.0f m³ · %.2f kW"%[z.volume,result.kw]
+	elif result.reserve<=0:result.status="Add breathing air · %.0f units short"%result.deficit
+	else:result.status="Filling · %.0f%% · %.1f s"%[result.pressure*100.,result.fill_time]
+	return result
+
+func save()->Dictionary:
+	_update()
+	return {"pieces":pieces.duplicate(true),"state":state.duplicate(true),"zones":zones.duplicate(true),"vented":vented,"crew":crew_count}
+
+func restore(data:Dictionary)->void:
+	pieces.clear()
+	sectors.clear()
+	state.clear()
+	zones.clear()
+	hull=Enclosure.new()
+	_dirty=true
+	_faces_dirty=true
+	for p in data.get("pieces",{}).values():place(p)
+	_update()
+	for id in state:
+		if data.get("state",{}).has(id):state[id].merge(data.state[id],true)
+	for id in zones:
+		if data.get("zones",{}).has(id):
+			var previous:Dictionary=data.zones[id]
+			for key in ["air","temperature","oxygen","co2"]:
+				zones[id][key]=previous[key]
+	vented=data.get("vented",0.)
+	crew_count=data.get("crew",0)
+	revision+=1
