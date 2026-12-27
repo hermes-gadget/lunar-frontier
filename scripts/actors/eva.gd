@@ -152,10 +152,10 @@ func _brace(heading: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
 	var knee := global_position + Vector3.UP*.58
 	var side := space.intersect_ray(PhysicsRayQueryParameters3D.create(knee,knee+heading*.87,collision_mask))
-	# New open-frame guideways have clearance below the rail. Probe across
-	# the narrow conveyor bed as well, without vaulting solid walls.
+	# On a ridge the same open guideway can run at shin height or above
+	# the waist. Each probe still has to strike a real conveyor side.
 	if side.is_empty():
-		for height in [.89,1.12,1.36]:
+		for height in [.89,1.12,1.36,.32,.11]:
 			knee.y=global_position.y+height
 			side=space.intersect_ray(PhysicsRayQueryParameters3D.create(knee,knee+heading*.87,collision_mask))
 			if not side.is_empty():break
@@ -177,7 +177,9 @@ func _brace(heading: Vector3) -> bool:
 	var kick:=_vault_speed(height)
 	var rise:float=(kick-sqrt(kick*kick-2.*GRAVITY*height))/GRAVITY
 	var gap:float=(side.position-knee).dot(across)-RADIUS-.01
-	var approach:=across*maxf(0.,gap)/rise
+	# A very low lip takes little time to reach. Keep the initial stride
+	# within walking pace even when the boot starts well back from it.
+	var approach:=across*clampf(gap/rise,0.,WALK)
 	velocity.x=approach.x
 	velocity.z=approach.z
 	rail_step=Vector3(across.x*RAIL_PUSH,lip,across.z*RAIL_PUSH)

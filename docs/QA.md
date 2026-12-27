@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Quarry line.** Five Low chapters from `quarry_kit` through `stone_delivery` passed 166 checks. At the workshop the player set the intake to 16 basalt, carried a 99 kg kit to a new pit, built two splitters and a miner, and walked out the belt and power lines. A packet already moving at save time covered 367.75 m in 205.5 s. The depot took exactly 16. The product of the three electrical transmission factors was 92.92%. The EVA collision suite passed 57 checks, including a belt just above the ground.
+
 **Airside service.** At the independent pilot’s hall, the Low run found unit 215, isolated and restored its supply, switched to Network and began a cable there. All 15 checks passed. The Low sandbox case passed 37 including the pad commissioning interlock. The pilot’s fourth save also exposed a mast in the ground camera sight line. Checked the new position against that site.
 
 **Flight cameras.** A staged 106 s departure on Low passed 98 checks covering four views, the live monitor, 19 sound cues, four calls, saved camera choice and a flight-log replay after the original pad was dismantled. Audio used the dummy driver. The separate live shift test uses the mapped camera key while the press is making frames. A seeded qualification is still needed to check the full production chain.

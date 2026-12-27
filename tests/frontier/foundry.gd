@@ -18,7 +18,8 @@ func rest(minutes:String)->bool:
 	return verify(not w.fast,"Shift stopped normally")
 
 func rig()->void:
-	miner=w.works.nearest("digger",w.actor.position)
+	var main_press:int=w.works.nearest("press",w.works.sites[home].pos)
+	miner=w.works.nearest("digger",w.works.sites[main_press].pos if main_press else w.actor.position)
 	origin=w.works.sites[miner].pos
 	press_id=w.works.nearest("press",origin)
 	storehouse=w.works.nearest("depot",origin+Vector3(23,4,1))

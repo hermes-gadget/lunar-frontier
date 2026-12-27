@@ -93,6 +93,11 @@ LEGS = {
     "first_core": ("industrial_grid", ["--first"]),
     "twin_cores": ("industrial_grid", ["--second"]),
     "intertie": ("intertie", []),
+    "quarry_kit": ("quarry", []),
+    "basalt_pit": ("pit", []),
+    "stone_belt": ("stone_belt", []),
+    "stone_power": ("stone_power", []),
+    "stone_delivery": ("stone_delivery", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)

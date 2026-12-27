@@ -24,6 +24,8 @@ Close the construction tool and hold **Precision** to crouch. A standing suit ne
 
 To cross a raised belt, walk right up to its side and jump while facing across it. The suit can brace against guides up to 1.5 m above your boots. A taller span needs a crossing or clearance underneath.
 
+**Connect a distant seam.** Carry the frame, wire and plate stock first. Place a splitter at each bend. A basic belt can span 240 m between machines and an ordinary power line can span 185 m. Use the shorter limit when the same splitters carry both. Aim at the mine output first, walk to the next splitter and confirm. Repeat toward the depot. Power runs in either direction. Set a depot intake limit to save space for other ores. A 370 m first-tier conveyor takes over three minutes to deliver its first parcel.
+
 You can lay lines for later recipes. For example, while a separator produces argon, fit the return belt for zirconia and pipe the gas to the furnace. An idle connection will wait for matching cargo.
 
 Stand beside a parked rover to choose **Load Kestrel**. The preview credits the deck first, then draws from your pack, nearby depots and cases. It stops at the suspension limit. **Pack the list** works the other way, so check the destination before confirming. Clearing the list leaves all goods where they are.

@@ -203,6 +203,24 @@ func _run() -> void:
 		if actor.is_on_floor():break
 	expect(absf(maximum-lift*lift/(2.*Suit.GRAVITY))<.017,"Follow the measured ballistic arc")
 	expect(actor.position.z<raised.z-.94 and actor.is_on_floor(),"Clear a raised conveyor without clipping")
+	# A long belt between a splitter and a depot can skim a low ridge.
+	# Both rails sit below the knee probe. Test both sides of the ridge.
+	var low:=base+Vector3.RIGHT*15.
+	var bed:=Node3D.new()
+	stage.add_child(bed)
+	var guides:=Pieces.fixed(bed,"Track")
+	Pieces.box(guides,low+Vector3.UP*.215,Vector3(4.,.35,1.07))
+	await vault(low,1.,false)
+	await vault(low,-1.,true)
+	var toe:=base+Vector3.RIGHT*21.
+	Pieces.box(guides,toe-Vector3.UP*.035,Vector3(4.,.35,1.07))
+	actor.warp(toe+Vector3.BACK*1.36+Vector3.UP*.04)
+	await walk(12)
+	await physics_frame
+	actor.travel(DT,Vector2.ZERO,false,true)
+	expect(actor.rail_step!=Vector3.ZERO and absf(actor.velocity.z)<=Suit.WALK+.0001,"Shallow edge cannot launch the player forward")
+	await walk(170)
+	expect(actor.position.z<toe.z-.94 and actor.is_on_floor(),"Clear a belt at boot height")
 	var high:=base+Vector3.RIGHT*10.
 	var slope:=Node3D.new()
 	stage.add_child(slope)

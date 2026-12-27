@@ -126,7 +126,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	traces.setup(geo,actor,particles)
 	actor.impact.connect(_impact)
 	actor.push_off.connect(func():audio.one("glove","Suit",-6.))
-	actor.rail_miss.connect(func():report("High conveyor","Stand beside a low rail and face across it. Press "+controls.hint("jump")+" to vault."))
+	actor.rail_miss.connect(func():report("Conveyor crossing","Stand close and face straight across a low span. Press "+controls.hint("jump")+" to vault."))
 	add_child(camera)
 	camera.near=.045
 	camera.far=21000.
