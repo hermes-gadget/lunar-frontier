@@ -104,13 +104,24 @@ func proposal(a:int,b:int,via:Array=[])->Dictionary:
 	return result
 
 
-func _spend(a:int,parts:Dictionary)->String:
+func preparation(a:int,parts:Dictionary)->Dictionary:
 	var p:Vector3=stops[a].pos
-	if not w.unlimited and p.distance_to(w.actor.position)>22.:
-		return "Commission within 22 m of %s · bring %s"%[label(a),w.goods(parts)]
-	if not w.works.spend(p,parts):
-		var missing:=Supply.shortfall(parts,w.works.available(p))
-		return "Deliver "+w.goods(missing)+" to "+label(a)
+	var distance:=p.distance_to(w.actor.position)
+	var present:bool=w.unlimited or distance<=Supply.RADIUS
+	var sources:Array=w.works.sources(p)
+	if not present:
+		# Remote review can see the origin stores. A remote backpack will
+		# only count once the operator reaches this terminal.
+		sources=sources.filter(func(source):return source.id!=1)
+	var ticket:=Supply.preview(parts,sources,w.unlimited)
+	return {"ticket":ticket,"near":present,"distance":distance,"ready":ticket.missing.is_empty()}
+
+
+func _spend(a:int,parts:Dictionary)->String:
+	var quote:=preparation(a,parts)
+	if not quote.near:return "Commission within 22 m of %s"%label(a)
+	if not quote.ready:return "Deliver "+w.goods(quote.ticket.missing)+" to "+label(a)
+	if not Supply.commit(quote.ticket,w.works.sources(stops[a].pos)):return "Origin stock changed · review the order"
 	return ""
 
 

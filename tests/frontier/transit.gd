@@ -72,7 +72,35 @@ func _run()->void:
 	w.net.deposit(11,"water",6)
 	expect(d.create(7,8,"ore")!="","missing drive")
 	w.trail.assign([Vector3(290,0,24),Vector3(135,0,29),Vector3(6,0,24)])
+	w.unlimited=false
+	var review:=preload("res://scripts/frontier/ui/ledger.gd").new()
+	var proposal:=d.proposal(7,8)
+	review.context={"id":7,"b":8,"stage":"review","proposal":proposal,"via":[],"item":"ore"}
+	var kit:Dictionary=d.VEHICLE.terminal
+	w.actor.position=d.stops[8].pos
+	w.pilot.cargo={"hauler":1}
+	expect(not d.preparation(7,kit).ready,"Remote pack cannot supply a remote origin")
+	d.populate(review)
+	expect(review.rows[0].description.contains("Still needed") and review.rows[0].description.contains("Return to"),"Explain missing origin stock and distance")
+	var stock:Dictionary=w.net.machines[5].stock
+	w.net.deposit(5,"hauler",1)
+	review.rows=[]
+	d.populate(review)
+	expect(review.rows[0].description.contains("Ready at") and not review.rows[0].description.contains("Still needed"),"Stocked drive kit is ready")
+	expect(d.create(7,8,"ore").contains("22 m") and stock.hauler==1 and w.pilot.cargo.hauler==1,"No remote payment or remote operation")
+	w.actor.position=d.stops[7].pos
+	review.rows=[]
+	d.populate(review)
+	expect(review.rows[0].description.contains("Field pack"),"Operator with kit pays first")
+	w.pilot.cargo={}
+	review.rows=[]
+	d.populate(review)
+	expect(review.rows[0].description.contains("Depot 5") and stock.hauler==1,"Preview identifies a paying depot with no debit")
+	review.free()
 	expect(d.create(7,8,"ore")=="","reverse recording")
+	expect(not stock.has("hauler") and d.lines[1001].paid==kit,"Use the real kit exactly once")
+	w.unlimited=true
+	w.actor.position=Vector3.ZERO
 	var panel:=preload("res://scripts/frontier/ui/ledger.gd").new()
 	panel.context={"id":0}
 	d.populate(panel)

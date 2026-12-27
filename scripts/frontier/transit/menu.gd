@@ -40,6 +40,21 @@ func _line(panel,line:Dictionary)->void:
 			report,"Control","Recall","%d units total"%line.delivered,LIVE if moving else DULL)
 
 
+func _supplies(a:int,cost:Dictionary)->String:
+	if d.w.unlimited:return "Unlimited materials"
+	var quote:Dictionary=d.preparation(a,cost)
+	var lines:PackedStringArray=[]
+	if quote.ready:lines.append("Ready at %s    /    %s"%[d.label(a),d.w.goods(cost)])
+	else:
+		lines.append("Cost    /    "+d.w.goods(cost))
+		lines.append("Still needed    /    "+d.w.goods(quote.ticket.missing))
+	if not quote.near:lines.append("Return to %s · %.0f m away. Commission within 22 m."%[d.label(a),quote.distance])
+	elif quote.ready:
+		var stores:PackedStringArray=[]
+		for row in quote.ticket.lines:stores.append(d.w.works.source_names[row.id])
+		lines.append("From    /    "+" + ".join(stores))
+	return "\n".join(lines)
+
 func _builder(panel,c:Dictionary)->void:
 	var a:int=c.id
 	var origin:Dictionary=d.stops[a]
@@ -84,9 +99,9 @@ func _builder(panel,c:Dictionary)->void:
 	if proposal.error!="":
 		panel.row("back","Cannot dispatch","","%s"%proposal.error,"Back")
 		return
-	var fuel:=" Uses %d units each of liquid oxygen and hydrogen per round trip."%d.propellant(proposal) if origin.kind=="hopper" else ""
-	var msg:="Commission within 22 m of %s.\n\nBring %s.%s"%[d.label(a),d.w.goods(proposal.cost),fuel]
-	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(proposal.duration)],msg,"Commission","","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
+	var fuel:="\n\nUses %d units each of liquid oxygen and hydrogen per round trip."%d.propellant(proposal) if origin.kind=="hopper" else ""
+	var msg:=_supplies(a,proposal.cost)+fuel
+	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(proposal.duration)],msg,"Commission","Pin origin","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
 	panel.row("back","Change destination","%d signals"%via.size(),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
 
 
@@ -100,7 +115,7 @@ func _control(panel,line:Dictionary)->void:
 			var info:="%d aboard · %.0f of %.0f m · %s"%[v.load,v.s,line.length,d.w.item(line.item) if line.item!="" else "Seats"]
 			panel.row("car/%d"%v.id,"%s %d"%[d.CLASS[line.kind],v.id],note,info,
 				"Board" if boarding else "Pin", "Pin" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
-		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),"Cost "+d.w.goods(d.VEHICLE[line.kind])+". Commission at the origin.","Build")
+		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),_supplies(line.a,d.VEHICLE[line.kind]),"Build","Pin origin")
 	elif panel.tab==1:
 		panel.row("enabled","Scheduled departures","Running" if line.enabled else "Paused","Pause after current deliveries. Recall turns cargo around at the next stop.","Pause" if line.enabled else "Resume","Recall")
 		panel.row("interval","Departure spacing","%d s"%line.interval,"Set how often vehicles may depart from the origin.","Longer","Shorter")
@@ -136,8 +151,8 @@ func populate(panel)->void:
 			else:
 				panel.row("new","New service","Origin %d"%id,d.cards[stop.kind].description,"Set cargo")
 				if stop.kind=="terminal":
-					var ready:int=d.stock(id,"hauler")
-					var note:="%d in local storage"%ready if ready else "One per vehicle"
+					var ready:bool=d.preparation(id,d.VEHICLE.terminal).ready
+					var note:="Ready at origin" if ready else "One per vehicle"
 					panel.row("kit","Tern drive kit",note,"Assemble the kit in a Precision cell before leaving. Keep it with the cargo at this origin, or bring it back in Kestrel. You can record in either direction.","Plan drive kit")
 			for line:Dictionary in d.lines.values():
 				if id in [line.a,line.b] or id in line.via:_line(panel,line)
@@ -164,6 +179,10 @@ func invoke(panel,id:String,aux:bool)->void:
 	var uid:=int(arg)
 	var line:Dictionary=d.lines.get(c.get("line",0),{})
 	var message:=""
+	if aux and action in ["confirm","add"]:
+		var a:int=c.id if action=="confirm" else line.a
+		if d.stops.has(a):_pin(panel,d.stops[a].pos,d.label(a))
+		return
 	match action:
 		"kit":panel.child("plan",{"item":"hauler","n":1})
 		"stop","via","target":
