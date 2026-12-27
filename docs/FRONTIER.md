@@ -24,7 +24,15 @@ Make your structural parts in the portable fabricator. Open it with **C** or **F
 
 You need **four of each finished part**. Look at the recipe yield before choosing the run size. Hearth also uses the three pressure components supplied at landing.
 
-Choose Hearth in Build and aim at level terrain. Rotate the ramp toward an open approach. A green projection is clear to place. Close the tool and wait for the cabin to report breathable. From the ramp, request a cycle to the surface. Step into the lock and cycle to the cabin. The outer door can stay open while you step inside. Use the lock control again to pressurise the chamber and wait for the inner door. Check the room and suit indicators before leaving the lock.
+Choose Hearth in Build and aim at level terrain. Leave 14 m from the centre of the home to the end of its ramp. If you aim close to your feet, the projector moves the shell out to leave space. Hold Precision to aim directly. Lock the projection to inspect it. A green projection is clear to place.
+
+1. Walk to the panel beside the ramp. Use **E** or **X** to fit the liner, then seat the regulator. You already paid for both when you placed the shell.
+2. Admit the cartridge and watch the pressure rise. Hold pressure for four seconds to prove the seal. The first regulator carries 3 kWh. Connect subsequent homes to the grid or bring an emergency cell. If the test stops, restore power to resume with the air already inside.
+3. Open the outer hatch and walk into the middle of the lock. Cycle again and wait for the inner door. Check the room and suit indicators before entering.
+
+The visor gives a direct walking estimate when you travel away from home. Open **Inventory → Equipment → Return on foot** to mark the nearest usable entrance. The estimate includes cycling time. Leave extra margin for cliffs, tunnels and detours. An unpowered lock can still work by hand if the room is breathable and has gas to fill the chamber.
+
+If you use or lose the initial kit, make a replacement in **Craft → Emergency**. Emergency recovery refills your suit and costs five minutes. Your tools and remaining survival supplies travel with you. Ordinary items stay in a marked case at the incident site, including materials from interrupted crafting. Before your first home you return to the pod. The pod supplies no air.
 
 ## First production line
 

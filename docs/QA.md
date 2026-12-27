@@ -11,7 +11,17 @@ tools/lf --single-threaded-scene --fixed-fps 60 --rendering-method gl_compatibil
   -s tests/frontier/field_run.gd -- --preview --quality=low
 ```
 
-The Low replay uses Godot input events, a fresh save and normal inventory rules. It reads player and world state for aim and assertions. It renders selected frames to keep software rendering manageable. At Landing Bench, seed 115810, it passed 48 checks through the first save. The route gathers 10 iron breccia, four basalt and two silica, makes all four construction materials, places Hearth and enters through both lock doors. This rehearsed route takes about 164 simulation seconds. It gives no estimate of a human first playthrough. A separate 18-check replay covers keyboard and synthetic controller navigation, map, crafting, inventory and quick restore before construction.
+The Low replay uses Godot input events, a fresh save and normal inventory rules. It reads player and world state for aim and assertions. It renders selected frames to keep software rendering manageable. At Landing Bench, seed 115810, it passed 66 checks through the first save. The route gathers 10 iron breccia, four basalt and two silica, makes all four construction materials, places Hearth, fits the liner and regulator, tests the atmosphere and enters through both lock doors. This rehearsed route takes about 179 simulation seconds. It gives no estimate of a human first playthrough. A separate 18-check replay covers keyboard and synthetic controller navigation, map, crafting, inventory and quick restore before construction.
+
+### Shelter and rescue
+
+Run `tools/frontier.py --landings` to play the opening twice per district. All ten starts passed 502 headless checks on seeds 115810 and 451118. Each run begins from a fresh campaign and keeps its own log and save. The second route uses a different world seed, a site 30 m farther east, a steep aiming angle and a locked projection. Add `--quality low` for graphical checkpoints. The test walker steers around the descent pod if the next survey reading lies beyond its landing legs.
+
+The [pressure station checks](../art/seal_test/README.md) cover both levels of detail, elevated mounting, the clear ramp and the illuminated changes in each stage. To inspect an ordinary installation at High, use `tests/frontier/proof_stills.gd` headless with `--preview --east-site` to save midway through pumping. Run the same script in a copy of that temporary profile with Forward+ and `--quality=high`. A complete High trek is impractically slow on the software renderer.
+
+`tools/check.sh frontier/commission frontier/return_walk` covers 137 controlled checks. These inject faults including a power loss during the hold, oxygen exhaustion before and after the first home, a dropped liner, and loss of gas. The tests also reload partially fitted and half-filled modules, check the recovery of every paid item and verify the full replacement chains from the initial minerals.
+
+In a separate clean checkout of `526879e`, all 28 groups then present passed. The ten-chapter Low route through Heavy Industry passed 611 checks and produced 107 images on one connected save chain. This run predates manual installation at the ramp.
 
 ### Crossing floors
 

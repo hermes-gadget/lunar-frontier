@@ -33,8 +33,8 @@ def digest(save):
     return hashlib.sha256(save.read_bytes()).hexdigest()
 
 
-def run_leg(name, previous, out, config):
-    trial, flags = ("inspection", ["--keep-window"]) if config.review else LEGS[name]
+def run_leg(name, previous, out, config, opening=None):
+    trial, flags = opening or (("inspection", ["--keep-window"]) if config.review else LEGS[name])
     chapter = out / name
     chapter.mkdir()
     command = ["tools/lf", "--single-threaded-scene", "--audio-driver", "Dummy", "--fixed-fps", "60"]
@@ -76,6 +76,13 @@ def run_leg(name, previous, out, config):
                  input=digest(previous) if previous else None, output=digest(checkpoint),
                  wall_seconds=round(time.monotonic() - start, 2),
                  warnings=[line for line in text.splitlines() if line.startswith("WARNING:")])
+    if trial == "field_run":
+        world_seed = re.search(r"FIELD SEED\s+(\d+)", text)
+        performance = re.search(r"SIMULATION TIME\s+([\d.]+) s / WALK ([\d.]+) m", text)
+        if not world_seed or not performance:
+            sys.exit(f"Missing landing telemetry. See {log}.")
+        entry.update(seed=int(world_seed[1]), elapsed=round(float(performance[1]), 2),
+                     walked=round(float(performance[2]), 2))
     print(f"Passed {entry['checks']} checks · {count} frames · {entry['wall_seconds']} s", flush=True)
     return checkpoint, entry
 
@@ -86,6 +93,8 @@ def main():
     source_option = parser.add_mutually_exclusive_group()
     source_option.add_argument("--review", type=Path, help="Capture stills at an existing journey's saved chapters")
     source_option.add_argument("--resume", type=Path, help="Continue from the last verified chapter of an earlier journey")
+    source_option.add_argument("--landings", action="store_true",
+                               help="Play two independent opening routes in each of the five districts")
     parser.add_argument("--through", choices=LEGS, default=list(LEGS)[-1])
     parser.add_argument("--output", type=Path, help="New folder under which to keep logs, saves and stills")
     config = parser.parse_args()
@@ -111,6 +120,22 @@ def main():
         "seed": 115810,
         "legs": [],
     }
+    if config.landings:
+        del manifest["seed"]
+        for site, key in [("north", 48211), ("east", 5464)]:
+            for district in range(5):
+                flags = [f"--landing={district}", f"--run-seed={key}"]
+                if site == "east":
+                    flags.append("--east-site")
+                _, entry = run_leg(f"{site}-{district+1}", None, out, config, ("field_run", flags))
+                entry.update(district=district, site=site)
+                manifest["legs"].append(entry)
+                (out / "report.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        worlds = [{r["seed"] for r in manifest["legs"] if r["site"] == site} for site in ("north", "east")]
+        if any(len(seeds) != 1 for seeds in worlds) or not worlds[0].isdisjoint(worlds[1]):
+            sys.exit("District comparisons must share a seed, with different seeds for the two routes.")
+        print(f"Ten landings complete · {sum(row['checks'] for row in manifest['legs'])} checks · {out}")
+        return
     previous = None
     start_at = 0
     if config.resume:

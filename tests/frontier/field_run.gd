@@ -24,6 +24,19 @@ func face(p:Vector3):
 	await look(atan2(-delta.x,-delta.z),atan2(delta.y,Vector2(delta.x,delta.z).length()))
 
 func walk(p:Vector3,stop:=2.6,run:=true):
+	# The hull has no doors. Detour around the sprawled feet if the
+	# straight bearing to this survey return crosses the pod.
+	var pad:Vector3=w.geo.spawn
+	var a:=Vector2(w.actor.position.x-pad.x,w.actor.position.z-pad.z)
+	var b:=Vector2(p.x-pad.x,p.z-pad.z)
+	var closest:=Geometry2D.get_closest_point_to_segment(Vector2.ZERO,a,b)
+	if closest.length()<2.4 and minf(a.length(),b.length())>2.7 and a.dot(b)<0.:
+		var across:Vector2=(b-a).normalized().orthogonal()
+		if across.dot(a)<0.:across=-across
+		if not await _stride(pad+Vector3(across.x,0.,across.y)*5.8,1.,false):return false
+	return await _stride(p,stop,run)
+
+func _stride(p:Vector3,stop:float,run:bool):
 	var driver:=Vector2(p.x,p.z)
 	var start:Vector3=w.actor.position
 	var gap:=INF
@@ -106,14 +119,57 @@ func craft(k:String,count:int):
 	print("CRAFTED  ",k,"  ",w.pilot.cargo)
 	return verify(w.pilot.cargo.get(k,0)>0,"Collected "+k)
 
+func fit_hearth():
+	if not verify(w.commission.at_ramp(home) and w.hab.seal_stage(home)==0 and not w.hab.inspect(home).safe,"Unpressurised shell at ramp"):return false
+	var console:Node=w.hab_view.animate[home].console
+	await face(console.aim_point())
+	await wait(36)
+	verify(console.phase==0,"Ramp console is ready")
+	await capture("15a-liner")
+	await pad(JOY_BUTTON_X)
+	await tap(KEY_E)
+	await wait(95)
+	if not verify(w.hab.seal_stage(home)==1 and w.hab.state[home].fit_left==0.,"Mount liner once, ignore repeated input"):return false
+	verify(console.phase==1,"Ramp shows mounted liner")
+	await capture("15b-regulator")
+	await tap(KEY_E)
+	await wait(98)
+	if not verify(w.hab.seal_stage(home)==2 and w.hab.state[home].charge>0. and w.commission.flight_kj==0.,"Transfer the pioneer reserve once"):return false
+	verify(console.phase==2,"Ramp shows mounted regulator")
+	await capture("15c-admit")
+	await pad(JOY_BUTTON_X)
+	await wait(178)
+	var info:Dictionary=w.hab.inspect(home)
+	if not verify(w.hab.seal_stage(home)==3 and info.powered and info.pressure>.2 and info.pressure<.8 and not info.safe,"Pumping at finite flow into a closed shell"):return false
+	await capture("15d-filling")
+	await wait(240)
+	if not verify(w.hab.state[home].test_hold>0. and not w.hab.inspect(home).safe,"Full pressure still requires a hold"):return false
+	await capture("15e-hold")
+	await wait(210)
+	verify(console.phase==4,"Ramp confirms successful test")
+	await capture("15f-online")
+	await look(0.,.035)
+	return verify(not w.commission.pending.has(home) and w.hab.inspect(home).commissioned,"Test passed under reserve power")
+
 func shelter():
 	# Wide, relatively flat apron north of the touchdown point.
 	var bench:Vector3=w.geo.spawn+Vector3(0,0,-20)
+	if OS.get_cmdline_user_args().has("--east-site"):bench.x+=30.
 	if not await walk(bench,2.5):return false
-	await look(0.,-.094)
+	await look(0.,-.33 if OS.get_cmdline_user_args().has("--east-site") else -.094)
 	await tap(KEY_B)
 	await tap(KEY_ENTER)
 	await wait(15)
+	if OS.get_cmdline_user_args().has("--east-site"):
+		if not verify(not w.work._active.is_empty() and w.work.title.contains("Ramp clearance"),"Steep aim clears the ramp"):return false
+		var projection:Vector3=w.work._active[0].pos
+		await tap(KEY_G)
+		await look(.09,-.155)
+		await wait(12)
+		if not verify(w.work.locked and w.work._active[0].pos==projection,"Lock retains the corrected projection"):return false
+		await tap(KEY_G)
+		await look(0.,-.33)
+		await wait(12)
 	for i in 20:
 		if w.work.problem=="":break
 		await look(0.,-.078-i*.002)
@@ -134,6 +190,7 @@ func shelter():
 	await look(0.,.035)
 	await wait(14)
 	print("ACCESS ",w.actor.position," ",entry," ",w.prompt)
+	if not await fit_hearth():return false
 	await tap(KEY_E)
 	await wait(180)
 	await capture("16-ramp")
@@ -160,11 +217,18 @@ func first_breath():
 
 func exercise():
 	await cold()
-	seed(48211)
-	if not await fresh():
+	var district:=0
+	var run_seed:=48211
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--landing="):district=int(arg.get_slice("=",1))
+		if arg.begins_with("--run-seed="):run_seed=int(arg.get_slice("=",1))
+	seed(run_seed)
+	if not await fresh(0,district):
 		finish()
 		return
 	w=shell.world
+	verify(w.works.sites.is_empty() and w.net.machines.is_empty() and w.hab.pieces.is_empty(),"Start without structures or machines")
+	verify(w.pilot.cargo=={"liner":1,"regulator":1,"cartridge":1,"cell":2},"Only survival kit at touchdown")
 	print("FIELD SEED ",w.world_seed,"   ",w.actor.position)
 	if not await first_breath():
 		printerr("ABORTED   ",w.actor.position," ",w.prompt," ",w.detail," ",w.work.subtitle)

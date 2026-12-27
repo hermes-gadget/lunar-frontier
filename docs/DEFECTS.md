@@ -7,7 +7,7 @@
 | F01 | Fixed the ramp prompt opening the inspection menu outside lock range. The replay now walks through both doors. | Revisit after building a second module |
 | F02 | A full placement mesh masked the entrance. Replaced with a translucent projection and relit the cabin. | Verify placement, gauges and interior at multiple resolutions |
 | F03 | Fixed the indoor glove and both sets of boots. Verified a Low lock round trip, plus the indoor outfit at High. | Check physical lighting and reflections on target hardware |
-| F04 | The automated opening is substantially faster than the design target. | Obtain a first-time route and tune resource decisions |
+| F04 | The automated opening remains faster than the first-time target. Collecting, crafting and fitting the air system takes about three minutes on a rehearsed route. | Compare ordinary exploration and menu time before adding any extra work |
 | F05 | The prior benchmark, field guide and long campaign replay describe the five-order game. | Replace their active routes before release |
 | F06 | The port, network and train tests use component fixtures. | Independently validate progression without grants through departure |
 | F07 | A partly raised first stair and low power leads blocked EVA. Adjusted stair feet to meet the terrain and routed leads overhead. | Replayed the walk, climb and descent with a working lift |
@@ -31,6 +31,9 @@
 | F25 | A completed fastener job held the last plate needed by the motor workshop. | Idle ordered machines release unneeded dispatch stock. Replayed the stalled colony into Water and Air |
 | F26 | Continuous ore intake could monopolise the mixed depot. | Per-item limits preserve inbound cargo, resume automatically below the cap and survive blueprint copying |
 | F27 | A projection using gross demand would drain cells even for disconnected loads. | The forecast simulates the priority and wire rules on a copy. A standalone Hearth reports its own reserve |
+| F28 | Aiming down at Meridian Ridge and Tycho Scar could place Hearth over the engineer. | Default projection now allows for the ramp. Locking and building on the second site passed in all five districts |
+| F29 | Rebuilding a pressurised H01 could regenerate the battery and a spent cartridge. | Normal campaign repairs preserve nearby residual charge and require 300 recoverable units to return a cartridge. Retest in a branched atmosphere |
+| F30 | The suit timer ignored the upgraded scrubber and showed no walking estimate. | Equipment now reports time to an entrance with working air. Estimates use direct distance, with no pathfinding around cliffs or excavations |
 
 ## Original campaign archive
 

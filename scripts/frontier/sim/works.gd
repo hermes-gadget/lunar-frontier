@@ -246,7 +246,9 @@ func _install(piece:Dictionary)->int:
 	sites[id]=p
 	bills[id]=cards[p.kind].cost.duplicate() if not w.unlimited else {}
 	var kind:String=p.kind
-	if w.hab.catalog.has(kind):w.hab.place(p)
+	if w.hab.catalog.has(kind):
+		w.hab.place(p)
+		if kind=="hearth":w.commission.build(id)
 	if w.net.cards.has(kind) or kind in ["hearth","air_plant"]:
 		var issue:=Design.register(w.net,id,p,w)
 		assert(issue=="","A verified station diverged from its preview")
@@ -333,6 +335,7 @@ func _erase(id:int)->Dictionary:
 	var goods:={}
 	var p:Dictionary=sites[id]
 	if w.net.machines.has(id):goods=w.net.remove(id)
+	if p.kind=="hearth":Supply.add(goods,w.commission.reclaim(id))
 	if w.hab.pieces.has(id):w.hab.remove(id)
 	if p.kind in w.freight.cards:Supply.add(goods,w.freight.remove(id))
 	if p.kind in w.port.cards:Supply.add(goods,w.port.remove(id))
@@ -384,6 +387,7 @@ func salvage_plan(ids:Array)->Dictionary:
 		if not sites.has(id):continue
 		out.parts.append(id)
 		Supply.add(out.cost,bills.get(id,{}))
+		if sites[id].kind=="hearth" and w.commission.can_pack_air(id):Supply.add(out.stock,{"cartridge":1})
 		if id in w.net.machines:
 			var m:Dictionary=w.net.machines[id]
 			Supply.add(out.stock,m.stock)

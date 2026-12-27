@@ -256,11 +256,15 @@ func _draw()->void:
 		_meter(p,"ROOM","BREATHABLE",1.,ok)
 		_meter(p+Vector2(0,53),"SUIT RACK","CHARGING" if w.pilot.reserve<2399. else "READY",w.pilot.reserve/2400.,PAPER)
 	else:
-		var time:=ceili(w.pilot.reserve)
-		_meter(p,"EVA   /   O₂","%02d:%02d"%[time/60,time%60],time/2400.,ok if time>720 else warn)
+		var time:int=w.return_walk.reserve_seconds(w)
+		_meter(p,"EVA   /   O₂",w.return_walk.duration(time),w.pilot.reserve/2400.,ok if w.pilot.reserve>720 and not w.return_walk.urgent else warn)
 		_meter(p+Vector2(0,53),"PACK CELL","%d%%"%roundi(w.pilot.charge*100.),w.pilot.charge,PAPER)
 		if w.thrust or w.pilot.propellant>0.:
 			_meter(p-Vector2(0,55),"FLIGHT","%.0f s"%w.pilot.propellant,w.pilot.propellant/180.,warn)
+		if (w.return_walk.safe and w.return_walk.distance>45.) or w.return_walk.urgent:
+			var y:=-97 if w.thrust or w.pilot.propellant>0. else -44
+			var note:String="LOCK WALK   ~"+w.return_walk.duration(w.return_walk.seconds) if w.return_walk.safe else "NO USABLE LOCK"
+			copy(p+Vector2(0,y),note,18,warn if w.return_walk.urgent else TEXT,SMALL,0.,true)
 	var load_note:="%.1f / %.0f kg"%[w.pilot.load_kg(),w.pilot.load_limit]
 	if w.freight.driving:
 		load_note="DECK   %.0f / %.0f kg"%[w.freight.rover.load_kg,w.freight.capacity()]

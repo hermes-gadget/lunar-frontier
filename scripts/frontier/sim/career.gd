@@ -137,7 +137,7 @@ func checks(w:Node)->Array:
 		0:
 			_line("Mine a hand sample",counts.get("samples",0)>0,"Scan iron breccia, basalt or silica")
 			_line("Make a structural part",counts.get("crafted",0)>0,"Use the portable fabricator")
-			_line("Commission Hearth",safe_home!=0,"Place H01, then allow the air test to complete")
+			_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp")
 			_line("Step into breathable air",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber")
 		1:
 			_line("Power an ore mine",w.net.produced.get("ore",0)>0,"Use a surface miner on an industrial seam")

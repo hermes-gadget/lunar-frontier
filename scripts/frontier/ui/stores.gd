@@ -57,6 +57,8 @@ func populate(b)->void:
 				b.row("gas","Gas cartridge","%d carried"%w.pilot.cargo.get("cartridge",0),"Restore the EVA oxygen reserve. Keep one cartridge for your first Hearth.","Use cartridge")
 				b.row("thrust","Flight pack","%.0f / 180 s"%w.pilot.propellant,"Unlock orbital engineering at a lab. Carry under 90 kg and fill your pack at a hydrogen reservoir. Climb with Jump, descend with Precision.","Toggle flight","Refuel")
 				b.row("craft","Portable fabricator","Hand tooling","Make basic parts from rock samples.","Fabricate")
+				w.return_walk.update(w,true)
+				b.row("walk","Return on foot",w.return_walk.summary(),w.return_walk.detail(w),"Mark entrance" if w.return_walk.safe else "Mark landmark")
 			else:
 				for p in w.works.sites.values():
 					var d:float=w.actor.position.distance_to(p.pos)
@@ -156,6 +158,9 @@ func invoke(b,k:String,aux:bool)->void:
 			w.freight.recover()
 			b.finish("Hydraulic jacks deployed")
 		"craft":b.child("craft")
+		"walk":
+			w.return_walk.mark(w)
+			b.close()
 		"cell":
 			if w.pilot.charge>.999:b.tip("Cell at capacity")
 			elif w.pilot.take("cell",1):w.pilot.charge=1.

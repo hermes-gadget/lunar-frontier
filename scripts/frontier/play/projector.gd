@@ -213,9 +213,20 @@ func _aim()->void:
 	var at:Vector3=_last_ray.get("position",p+d*reach)
 	if not target and tool in ["link","selection","dismantle","sample"]:
 		target=w.nearest_terminal(at,3.5,tool=="link")
-	if locked:at=fixed
-	_point=at
 	_fine=w.controls.held("slow")
+	var apron:=false
+	if locked:at=fixed
+	elif tool=="place" and kind=="hearth" and not mast and not _fine and not target and not _last_ray.is_empty():
+		# An 18 m shell and its projecting ramp cannot straddle the
+		# player's boots. Aim at a shallow apron even on a rising slope.
+		var across:=Vector3(d.x,0.,d.z)
+		if across.length()>.4 and Vector2(at.x-p.x,at.z-p.z).length()<16.:
+			var proposal:=p+across.normalized()*18.
+			proposal.y=w.geo.floor_at(proposal)
+			if absf(proposal.y-p.y)<5. and not w.geo.covers_ray(p,proposal+Vector3.UP*1.6,.5):
+				at=proposal
+				apron=true
+	_point=at
 	_active=[]
 	_wires=[]
 	_boxes=[]
@@ -233,7 +244,9 @@ func _aim()->void:
 		title=problem
 		return
 	match tool:
-		"place","stamp":_place_preview()
+		"place","stamp":
+			_place_preview()
+			if apron:title+="    /    Ramp clearance    ·    "+w.controls.hint("slow")+"   Precision"
 		"earth":_earth_preview()
 		"link":_wire_preview()
 		"selection","dismantle","sample":_pick_preview()

@@ -1,0 +1,110 @@
+extends "res://tests/frontier/settler.gd"
+## Controlled fault and refund checks. Field_run pays for the same equipment
+## in an unmodified campaign using normal controls.
+const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
+const H01:={"kind":"hearth","pos":Vector3(0.,1.5,-38.),"yaw":2,"color":0}
+var kit:={}
+
+func erect()->bool:
+	var issue:String=w.works.place([H01])
+	if not verify(issue=="","Erect shell   "+issue):return false
+	home=w.works.nearest("hearth",w.actor.position)
+	await wait(24)
+	if not verify(home>0 and w.commission.pending.has(home) and w.hab.seal_stage(home)==0,"Fresh installation"):return false
+	verify(w.hab.state[home].reserve==0. and w.hab.state[home].charge==0.,"No gas or charge in an empty shell")
+	verify(w.hab.supply(home,"cell",1)==0 and w.hab.supply(home,"cartridge",1)==0,"Cannot fill unmounted equipment")
+	verify(not w.hab.lock_control(home,w.actor.position).enabled and not w.hab.breathable(H01.pos),"Interlocked before commissioning")
+	return true
+
+func mount()->bool:
+	await tap(KEY_E)
+	await wait(96)
+	await tap(KEY_E)
+	await wait(96)
+	return verify(w.hab.seal_stage(home)==2 and w.hab.state[home].fit_left==0.,"Both parts mounted")
+
+func recover_home()->bool:
+	var issue:String=w.works.dismantle(home)
+	if not verify(issue=="","Salvage shell   "+issue):return false
+	verify(w.commission.pending.is_empty(),"No detached console left on schedule")
+	verify(not w.hab.state.has(home) and not w.net.machines.has(home),"Gas and power nodes removed together")
+	await wait(20)
+	return true
+
+func prove()->bool:
+	w.actor.warp(Vector3(0.,.1,-24.),0.,0.)
+	await wait(30)
+	kit=w.works.cards.hearth.cost.duplicate()
+	w.pilot.cargo=kit.duplicate()
+	if not await erect():return false
+	verify(w.pilot.cargo.is_empty(),"One complete bill charged on placement")
+	await tap(KEY_E)
+	await wait(18)
+	if not await reload():return false
+	verify(w.hab.seal_stage(home)==1 and w.hab.state[home].fit_left>0.,"Resume liner seating")
+	if not await recover_home():return false
+	verify(w.pilot.cargo==kit and w.commission.flight_kj==10800.,"Unstarted kit and charge refunded exactly")
+	if not await erect() or not await mount():return false
+	verify(w.hab.state[home].charge==10800. and w.commission.flight_kj==0.,"Transfer launch reserve to regulator")
+	if not await recover_home():return false
+	verify(w.pilot.cargo==kit and w.commission.flight_kj==10800.,"Recover mounted parts without duplicating them")
+	if not await erect() or not await mount():return false
+	await tap(KEY_E)
+	await wait(150)
+	var filled:float=w.hab.zones[home].air
+	verify(filled>30. and filled<120. and not w.works.bills[home].has("cartridge"),"Cartridge becomes real gas")
+	var plan:Dictionary=w.works.salvage_plan([home])
+	verify(plan.stock.get("cartridge",0)==1 and not plan.cost.has("cartridge"),"Full gas pack counted once for recovery")
+	if not await reload():return false
+	verify(w.hab.zones[home].air>=filled and w.hab.zones[home].air<filled+12.,"Resume pumping from physical fill")
+	verify(w.commission.flight_kj==0. and w.hab.state[home].charge<10800.,"No fresh battery on reload")
+	await wait(250)
+	verify(w.hab.state[home].test_hold>0. and not w.hab.inspect(home).safe,"Hold only after filling")
+	w.hab.state[home].charge=0.
+	await wait(120)
+	verify(w.hab.state[home].test_hold==0. and not w.hab.inspect(home).powered and not w.hab.breathable(H01.pos),"Outage resets hold and blocks entry")
+	await tap(KEY_E)
+	verify(w.hab.seal_stage(home)==3 and not w.commission.hint(home).enabled,"No free emergency charge")
+	w.pilot.retain("cell",2)
+	await tap(KEY_E)
+	await tap(KEY_E)
+	await wait(115)
+	verify(w.pilot.cargo.get("cell",0)==1 and w.hab.state[home].charge>3550.,"Single emergency cell, no duplicate on repeated input")
+	if not await reload():return false
+	verify(w.hab.state[home].test_hold>1. and w.hab.seal_stage(home)==3,"Resume uninterrupted hold")
+	await wait(185)
+	verify(w.hab.inspect(home).commissioned and w.hab.breathable(H01.pos),"Can recover from power failure")
+	var stored:float=w.hab.state[home].charge
+	if not await recover_home():return false
+	verify(w.commission.flight_kj==stored and stored<3600.,"Only remaining charge follows the recovered regulator")
+	verify(w.pilot.cargo.get("cartridge",0)==1 and absf(w.hab.vented)<.001,"One sealed cartridge recovered without venting")
+	if not await erect() or not await mount():return false
+	verify(w.hab.state[home].charge==stored and w.commission.flight_kj==0.,"Repeated build cannot top up spent battery")
+	w.hab.state[home].charge=0.
+	w.pilot.take("cell",1)
+	await tap(KEY_E)
+	verify(w.hab.seal_stage(home)==2 and w.works.bills[home].has("cartridge"),"No battery or grid leaves cartridge ready")
+	w.pilot.retain("cell",1)
+	await tap(KEY_E)
+	await wait(95)
+	verify(w.hab.seal_stage(home)==3 and w.pilot.cargo.is_empty(),"Later home needs power to start")
+	w.hab.state[home].reserve-=1.
+	verify(not w.works.salvage_plan([home]).stock.has("cartridge"),"Cannot bottle a partial pack")
+	w.actor.warp(Vector3(0.,1.,20.),0.,0.)
+	if not await recover_home():return false
+	verify(w.commission.flight_kj==0. and w.pilot.cargo.is_empty() and not w.caches.is_empty(),"Remote salvage leaves supplies at the site")
+	verify(is_equal_approx(w.hab.vented,299.),"Partial pack vented once")
+	var damaged:Dictionary=w.snapshot()
+	verify(Manifest.valid(damaged),"Valid snapshot")
+	for value in [-1.,10800.5,INF,NAN,"invalid"]:
+		damaged.flight_kj=value
+		verify(not Manifest.valid(damaged),"Reject invalid battery")
+	return true
+
+func exercise():
+	await cold()
+	seed(48211)
+	if await fresh():
+		w=shell.world
+		if not await prove() and not failures:verify(false,"Test interrupted")
+	finish()

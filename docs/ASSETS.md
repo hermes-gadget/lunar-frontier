@@ -7,6 +7,7 @@
 | Rook polar massif | [Relief, field detail and catalogue](../art/frontier_geo/README.md) for the 16 km square region |
 | Hearth modular works | [Blender kit](../art/frontier_hab/README.md) with 25 parts, 81,046 triangles and reusable material maps |
 | Two-stop pressure lift | [Car, landing controls, travel indicators and build procedure](../art/lift/README.md) with moving shutters and an interlocked deck |
+| H01 pressure station | [Liner, regulator, test gauge, gas valve and cantilever mount](../art/seal_test/README.md) with two levels of detail and a live pressure display |
 | Nadir, Switchback and Skipjack | [Capsule, rolling stock, cargo hopper and supply case](../art/nadir/README.md) |
 | Engineer’s cabin outfit | [Blender day shift rig](../art/daywear/README.md) with hands, boots and full body for indoor shadows |
 | Connected freight | [Platform, gantry and signal source](../art/frontier_transit/README.md) and [freight controls](../scripts/frontier/transit/README.md) |

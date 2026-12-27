@@ -25,6 +25,8 @@ var hands:=preload("res://scripts/crew/field_hands.gd").new()
 var lower:=preload("res://scripts/crew/field_lower.gd").new()
 var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
 var ops:=preload("res://scripts/frontier/sim/field_ops.gd").new()
+var commission:=preload("res://scripts/frontier/sim/commission.gd").new()
+var return_walk:=preload("res://scripts/frontier/sim/return_walk.gd").new()
 var career:=preload("res://scripts/frontier/sim/career.gd").new()
 var hab:=preload("res://scripts/frontier/hab/habitat.gd").new()
 var hab_view:=preload("res://scripts/frontier/hab/view.gd").new()
@@ -147,6 +149,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	crew.setup(self)
 	works.setup(self)
 	ops.setup(self)
+	commission.setup(self)
 	add_child(hab_view)
 	add_child(net_view)
 	net_view.support_height=conveyor_floor
@@ -172,10 +175,12 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 		restore(save)
 		_clear_pads(works.sites.keys())
 	geo.follow(actor.position,camera.position)
+	hab_view.set_quality(quality)
 	hab_view.setup(hab,net)
 	net_view.setup(net,quality)
 	net_view.refresh(camera.position)
 	visor.order=career.name_for()
+	return_walk.update(self,true)
 	_update_sun()
 	live=true
 	if descent>0.:_descend(0.)
@@ -204,6 +209,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	lighting.env.ssr_max_steps=[12,18,32,48,72][data.reflection]
 	lighting.env.tonemap_exposure=1.19*data.exposure*.01
 	lamp.shadow_enabled=data.lights>=2
+	hab_view.set_quality(level)
 	hab_view.set_lighting(true)
 	net_view.setup(net,level)
 	hands.setup(camera,level)
@@ -229,7 +235,7 @@ func snapshot()->Dictionary:
 		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
 		"hab":hab.save(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
 		"crew":crew.staff,"caches":caches,"ops":ops.snapshot(),"channel":channel.snapshot(),
-		"thrust":thrust,"descent":descent,"pending":_sim_dt,"seams":wheel.seam}
+		"flight_kj":commission.flight_kj,"thrust":thrust,"descent":descent,"pending":_sim_dt,"seams":wheel.seam}
 
 func restore(s:Dictionary)->void:
 	next_id=s.next_id
@@ -244,6 +250,7 @@ func restore(s:Dictionary)->void:
 	net.restore(s.industry)
 	hab.restore(s.hab)
 	career.restore(s.career)
+	commission.restore(s)
 	crew.restore(s.crew)
 	freight.restore(s.freight)
 	port.restore(s.port)
@@ -384,6 +391,7 @@ func recover(reason:String)->void:
 	actor.warp(point)
 	camera.transform=actor.eye_transform()
 	geo.follow(point)
+	return_walk.update(self,true)
 	report(reason,"Emergency return · 5 min elapsed · ordinary cargo left at the incident")
 	milestone.emit("recovery")
 
@@ -434,6 +442,7 @@ func _clear_pads(ids:Array)->void:
 
 func on_constructed(ids:Array)->void:
 	_clear_pads(ids)
+	return_walk.update(self,true)
 	if pilot.checklist.has("design"):
 		for id in ids:
 			if works.sites[id].kind==pilot.checklist.design:
@@ -447,7 +456,8 @@ func on_constructed(ids:Array)->void:
 	var p:Dictionary=works.sites[ids.front()]
 	if p.kind=="hearth":
 		pilot.pin={"name":"Hearth · airlock","pos":hab.entry(p.id),"id":p.id}
-		report("Hearth commissioned for test","Approach the marked ramp and cycle the lock.")
+		if commission.pending.has(p.id):report("Hearth shell installed","Fit the liner and regulator at the marked ramp")
+		else:report("Hearth online","Approach the marked ramp and cycle the lock")
 	else:report("Installed",works.cards[p.kind].name+("   × %d"%ids.size() if ids.size()>1 else ""))
 	milestone.emit("construction")
 
@@ -508,6 +518,11 @@ func _survey()->void:
 	for p in hab.near(feet,16.):
 		if p.kind not in ["hearth","airlock","gate","lift","shaft"]:continue
 		var local:=hab.turn(feet-p.pos,-p.yaw)
+		if commission.pending.has(p.id):
+			if commission.at_ramp(p.id):
+				_dock=p.id
+				break
+			continue
 		if p.kind in ["hearth","airlock"]:
 			if p.kind=="hearth":local.z+=6.8
 			if absf(local.x)<2.15 and absf(local.z)<8.4 and absf(local.y)<2.3:
@@ -517,14 +532,18 @@ func _survey()->void:
 		elif _target==p.id:_dock=p.id
 	if _dock:
 		detail=controls.hint("action")+"   Inspect"
-		if hab.pieces[_dock].kind in ["airlock","hearth"]:
+		if commission.pending.has(_dock):
+			var test:=commission.hint(_dock)
+			prompt=(controls.hint("use")+"   " if test.enabled else "")+test.message
+			detail=test.detail
+		elif hab.pieces[_dock].kind in ["airlock","hearth"]:
 			var control:Dictionary=hab.lock_control(_dock,feet)
 			prompt=(controls.hint("use")+"   " if control.enabled else "")+control.message
 			detail="Lock pressure   %.0f%%     ·     "%[hab.state[_dock].chamber/hab.LOCK_VOLUME*100.]+detail
 			if not control.get("exit_hint","").is_empty():
 				detail=prompt+"     ·     "+detail
 				prompt=control.exit_hint
-			if pilot.pin.get("id")==_dock and pilot.pin.get("name")=="Hearth · airlock":pilot.pin={}
+			if pilot.pin.get("id")==_dock and (pilot.pin.get("return",false) or pilot.pin.get("name")=="Hearth · airlock"):pilot.pin={}
 		else:prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
 		_target=_dock
 		return
@@ -587,6 +606,9 @@ func _interact(primary:bool)->void:
 		return
 	_survey()
 	if _dock and primary:
+		if commission.pending.has(_dock):
+			commission.use(_dock)
+			return
 		if hab.pieces[_dock].kind in ["airlock","hearth"]:
 			if not hab.lock_control(_dock,actor.position).enabled:return
 		hab.interact(_dock,actor.position)
@@ -767,12 +789,18 @@ func _simulate(dt:float,suit:=true)->void:
 	var power:={}
 	for key in demand:power[key]=works.power(key)
 	hab.tick(dt,power,occupants())
+	commission.step(dt)
 	freight.step(dt)
 	crew.step(dt)
 	career.step(self,dt)
 	if not port.in_flight():port.step(dt)
 	if suit:
 		var safe:=hab.breathable(actor.position) and not freight.riding
+		var was_urgent:=return_walk.urgent
+		return_walk.update(self)
+		if not was_urgent and return_walk.urgent and return_walk.safe and not freight.riding and not safe:
+			_halt("Low return margin")
+			report("Low return margin","Direct walk and lock   "+return_walk.duration(return_walk.seconds)+"   ·   Check Inventory → Equipment")
 		if safe!=actor.comfortable:
 			actor.comfortable=safe
 			hands.room(safe)
@@ -792,7 +820,8 @@ func _simulate(dt:float,suit:=true)->void:
 			for limit in [720.,360.,120.]:
 				if before>limit and pilot.reserve<=limit:
 					_halt("EVA reserve low")
-					report("EVA reserve · %d%%"%roundi(limit/24.),"Return to shelter or fit a gas cartridge in Inventory")
+					var hint:="Walk and lock   "+return_walk.duration(return_walk.seconds) if return_walk.safe else "No usable airlock"
+					report("EVA reserve · %d%%"%roundi(limit/24.),hint+"   ·   Fit a gas cartridge in Inventory")
 		if fast:
 			if not safe and pilot.reserve<=720.:_halt("Low oxygen")
 			for id in _advance_power:

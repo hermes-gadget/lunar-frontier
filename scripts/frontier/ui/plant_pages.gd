@@ -42,6 +42,12 @@ func _control(b,id:int)->void:
 		return
 	if hab:
 		var info:Dictionary=w.hab.inspect(id)
+		if w.commission.pending.has(id):
+			var test:Dictionary=w.commission.hint(id)
+			var near:bool=w.commission.at_ramp(id)
+			b.row("seal",test.message,"H01   /   Ramp console",test.detail+"\n\nThe liner, regulator and air cartridge are part of the kit. Complete installation at the exterior ramp.","Operate" if near and test.enabled else ("Return to ramp" if near else "Mark ramp"))
+			b.row("pressure","Pressure test",info.status,"Volume    %.0f m³\nFill    %.0f%%\nLaunch reserve    %.2f kWh\nBackup    %.2f kWh"%[info.volume,info.pressure*100.,w.commission.flight_kj/3600.,w.hab.state[id].charge/3600.],"")
+			return
 		var status:String="Volume    %.0f m³     /     Air    %.1f\nReserve    %.1f    /    Capacity    %.1f\nShortfall    %.1f    /    Charge    %.2f kWh\nCirculation    %.2f kW    /    %.1f °C\nOxygen    %.1f%%    /    CO₂    %.0f ppm"%[info.volume,info.air,info.reserve,info.capacity,info.deficit,info.charge,info.kw,info.temperature,info.oxygen*100,info.co2*1000000]
 		b.row("hull","Atmosphere",info.status,status,"Track leak" if info.leak is Vector3 else "","",("%.0f%%"%(info.pressure*100)),b.OKAY if info.safe else b.WARN)
 		if p.kind in ["hearth","air_plant"]:
@@ -218,6 +224,10 @@ func invoke(b,k:String,aux:bool)->void:
 				"limits":b.child("limits",{"id":id})
 				"research":b.child("research")
 				"hand":b.tip(w.career.deliver(w,id))
+				"seal":
+					if w.commission.at_ramp(id):w.commission.use(id)
+					else:w.pilot.pin={"name":"Hearth · airlock","pos":w.hab.entry(id),"id":id}
+					b.close()
 				"mast":
 					b.close()
 					w.work.survey(id)

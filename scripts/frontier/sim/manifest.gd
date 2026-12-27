@@ -8,6 +8,7 @@ static func valid(state:Dictionary)->bool:
 	if state.get("schema")!=FORMAT or not state.get("district") is int or state.district<0 or state.district>=DISTRICTS.size():return false
 	if not state.get("seed") is int or not state.get("next_id") is int or state.next_id<2:return false
 	if not state.get("seconds") is float or state.seconds<0 or not is_finite(state.seconds):return false
+	if state.has("flight_kj") and (not state.flight_kj is float or not is_finite(state.flight_kj) or state.flight_kj<0. or state.flight_kj>10800.):return false
 	if not state.get("sandbox") is bool or not state.get("unlimited") is bool or (state.unlimited and not state.sandbox):return false
 	for key in ["actor","pilot","geography","hab","industry","construction","freight","career","port"]:
 		if not state.get(key) is Dictionary:return false

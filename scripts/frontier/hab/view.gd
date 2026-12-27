@@ -8,6 +8,8 @@ const Lift := preload("res://scripts/frontier/hab/pressure_lift.gd")
 const Digits := preload("res://assets/identity/transit.ttf")
 const Watch := preload("res://scripts/frontier/hab/watch.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
+const SealConsole := preload("res://scripts/frontier/hab/seal_console.gd")
+const Commission := preload("res://scripts/frontier/sim/commission.gd")
 const Wing := preload("res://scripts/structures/annex.gd")
 const Solid := preload("res://scripts/structures/solid.gd")
 const Catalog := preload("res://scripts/frontier/hab/catalog.gd")
@@ -25,6 +27,7 @@ var _ink := 0
 var _cut := INF
 var _crew := -1
 var _lights_enabled := true
+var _quality := 2
 var _emergency := {}
 var _next_poll := 0.
 var _watch_id := 0
@@ -48,6 +51,11 @@ func isolate(top:=INF)->void:
 	_cut=top
 	for id in models:
 		models[id].visible=hab.pieces[id].pos.y<_cut
+
+func set_quality(level:int)->void:
+	_quality=level
+	for a in animate.values():
+		if a.has("console"):a.console.set_quality(level)
 
 func set_lighting(enabled:bool)->void:
 	_lights_enabled=enabled
@@ -139,6 +147,9 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		room.make()
 		room.fit_physics()
 		action.hearth=room
+		if not preview:
+			action.console=SealConsole.new()
+			action.console.mount(base,p.id,_quality)
 		# A telescoping lip keeps the entry reachable on uneven terrain.
 		_lip(base,p,-12.6,-.9,2.05)
 	elif p.kind in ["workshop","crew_wing"]:
@@ -561,6 +572,11 @@ func _update(id:int,a:Dictionary)->void:
 			row[0].light_color=row[2] if powered else Color("ff8849")
 	if a.has("hearth"):
 		a.hearth.set_doors(unit.inner,unit.outer,_opening_fraction(id,a,2))
+		if hab.zones.has(id):
+			var z:Dictionary=hab.zones[id]
+			var supply:Dictionary=_network.machines.get(id,{}) if _network else {}
+			var online:bool=supply.get("powered",false) and supply.get("kw",0.)>0.
+			a.console.update_console(hab.seal_stage(id),Commission.progress(unit),z.air/z.volume,unit.charge/3600.,online)
 		if _crew!=hab.crew_count:a.hearth.set_crew(hab.crew_count)
 	if a.has("wing"):
 		a.wing.set_rear(_opening_fraction(id,a,2))

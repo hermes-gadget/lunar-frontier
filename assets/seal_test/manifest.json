@@ -1,0 +1,209 @@
+{
+  "id": "proof_panel",
+  "units": "metres",
+  "forward_godot": [
+    0,
+    0,
+    -1
+  ],
+  "authorship": "Original Lunar Frontier H01 service hardware, reusing the lander enamel finish.",
+  "source": "art/seal_test/proof_panel.blend",
+  "generator": "art/seal_test/build.py",
+  "blender_version": "4.5.18 LTS",
+  "source_bytes": 2842841,
+  "runtime": "assets/seal_test/proof_panel.glb",
+  "runtime_bytes": 2303760,
+  "sha256": "af59b5c370b378e4d851f12871fb013791a2b2024b3291fa326b175e08fdad2d",
+  "source_triangles": 31652,
+  "runtime_triangles": 31652,
+  "runtime_meshes": 17,
+  "materials": 10,
+  "lod": "Distance mesh and standard native mesh LOD. Gauge, folded witness port, gloved switches and valve have independent pivots.",
+  "textures": {
+    "sw07_enamel_grain.png": [
+      256,
+      256
+    ],
+    "sw07_enamel_orm.png": [
+      256,
+      256
+    ],
+    "sw07_enamel_n.png": [
+      256,
+      256
+    ]
+  },
+  "embedded_images": 3,
+  "nodes": [
+    {
+      "name": "Chassis",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 10032
+    },
+    {
+      "name": "Vessel",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 2568
+    },
+    {
+      "name": "Socket",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 952
+    },
+    {
+      "name": "Liner",
+      "parent": null,
+      "godot_pivot_m": [
+        0.002,
+        0.703,
+        -0.129
+      ],
+      "source_triangles": 1320
+    },
+    {
+      "name": "WitnessCover",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.496,
+        -0.284
+      ],
+      "source_triangles": 1820
+    },
+    {
+      "name": "Manifold",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 1372
+    },
+    {
+      "name": "Braid",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 5240
+    },
+    {
+      "name": "Regulator",
+      "parent": null,
+      "godot_pivot_m": [
+        -0.283,
+        0.747,
+        -0.065
+      ],
+      "source_triangles": 1100
+    },
+    {
+      "name": "Buttons",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 1736
+    },
+    {
+      "name": "Key1",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 28
+    },
+    {
+      "name": "Key2",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 28
+    },
+    {
+      "name": "Key3",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 28
+    },
+    {
+      "name": "Valve",
+      "parent": null,
+      "godot_pivot_m": [
+        -0.351,
+        1.1413,
+        -0.3452
+      ],
+      "source_triangles": 216
+    },
+    {
+      "name": "Head",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 3988
+    },
+    {
+      "name": "Visor",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        1.677,
+        -0.133
+      ],
+      "source_triangles": 488
+    },
+    {
+      "name": "Needle",
+      "parent": null,
+      "godot_pivot_m": [
+        -0.344,
+        1.4853,
+        -0.3361
+      ],
+      "source_triangles": 12
+    },
+    {
+      "name": "Distance",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 724
+    }
+  ]
+}

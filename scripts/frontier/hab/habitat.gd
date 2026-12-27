@@ -43,6 +43,23 @@ func _initial_state(p:Dictionary)->Dictionary:
 		"power":hearth,"outer":0.,"inner":0.,"target":0,"held":0.,"chamber":0.,
 		"manual":false,"egress":false,"lift":0.,"open":false,"commission":0.}
 
+# A paid shell remains isolated from adjacent rooms until it passes its
+# own pressure test. Existing commissioned modules have no seal_stage.
+func seal_stage(id:int)->int:
+	return state.get(id,{}).get("seal_stage",4)
+
+func set_stage(id:int,phase:int)->void:
+	if not state.has(id) or pieces[id].kind!="hearth":return
+	var s:Dictionary=state[id]
+	s.seal_stage=phase
+	if phase==0:
+		s.charge=0.
+		s.reserve=0.
+		s.power=false
+		s.fit_left=0.
+		s.test_hold=0.
+	_dirty=true
+
 func remove(id:int)->void:
 	if not pieces.has(id):return
 	var piece:Dictionary=pieces[id]
@@ -169,9 +186,11 @@ func _update()->void:
 			circuit.volume+=zones[here].volume
 			circuits_by_zone[here]=id
 			if here>0:
-				if pieces[here].kind=="hearth":circuit.sources.append(here)
+				if pieces[here].kind=="hearth" and seal_stage(here)>=3:circuit.sources.append(here)
 				for peer in links.get(here,{}).values():
+					if seal_stage(here)<4 or seal_stage(peer)<4:continue
 					if zones.has(peer):queue.append(peer)
+			if seal_stage(here)<4:continue
 			for fixture in fixtures.get(here,[]):
 				if pieces[fixture].kind=="air_plant":circuit.sources.append(fixture)
 				if pieces[fixture].kind=="air_reservoir":circuit.tanks+=1
@@ -223,6 +242,10 @@ func demand()->Dictionary:
 	# roof. Closing the shell later must not require rebuilding the machine.
 	for id in state:
 		if pieces[id].kind=="air_plant":result[id]=.05
+		if seal_stage(id)<3:
+			# Test the external line at full pumping demand once a regulator
+			# is fitted. A cell must not be spent to find a live supply.
+			result[id]=_draw(_circuit(id)) if seal_stage(id)==2 else 0.
 	for c in circuits.values():
 		if c.sources.is_empty():continue
 		var draw:float=_draw(c)/c.sources.size()
@@ -333,7 +356,7 @@ func breathable(feet:Vector3)->bool:
 		var lock:Dictionary=state[chamber]
 		return lock.chamber>=LOCK_VOLUME*.92 and lock.target>=0
 	var id:=zone_at(feet)
-	return id!=0 and _safe(zones[id])
+	return id!=0 and seal_stage(id)==4 and _safe(zones[id])
 
 # Pressure connectivity and a physically clear floor are distinct. Routes
 # can call an absent carriage, but neither door opens above an empty well.
@@ -341,6 +364,7 @@ func passage(id:int,slot:int)->bool:
 	_update()
 	if not links.has(id) or not links[id].has(slot):return false
 	var peer:int=links[id][slot]
+	if seal_stage(id)<4 or seal_stage(peer)<4:return false
 	if pieces[peer].kind=="airlock":return state[peer].inner>.95
 	var room:int=owners.get(id,0)
 	var linked:int=owners.get(peer,0)
@@ -434,6 +458,7 @@ func _lock_direction(id:int,feet:Vector3)->int:
 	return -1 if lock.chamber>LOCK_VOLUME*.5 else 1
 
 func _lock_request(id:int,feet:Vector3)->Dictionary:
+	if seal_stage(id)<4:return {"message":"Commission the air system at the ramp","target":0}
 	var lock:Dictionary=state[id]
 	var p:Dictionary=pieces[id]
 	var dz:=_local(p,feet).z+(6.8 if p.kind=="hearth" else 0.)
@@ -523,7 +548,7 @@ func room_functions(id:int)->Array:
 	_update()
 	var owner:int=owners.get(id,0)
 	var results:=[]
-	if not owner or not _safe(zones[owner]) or not _circuit(id).active:return results
+	if not owner or seal_stage(owner)<4 or not _safe(zones[owner]) or not _circuit(id).active:return results
 	if owner>0:
 		match pieces[owner].kind:
 			"hearth":results=["home","workbench"]
@@ -555,7 +580,7 @@ func inspect(id:int)->Dictionary:
 	result.temperature=z.temperature
 	result.oxygen=z.oxygen
 	result.co2=z.co2
-	result.safe=_safe(z)
+	result.safe=seal_stage(owner)==4 and _safe(z)
 	result.commissioned=result.safe and result.powered
 	result.rooms=room_functions(id)
 	for source in c.sources:
@@ -565,7 +590,8 @@ func inspect(id:int)->Dictionary:
 	for zone in c.rooms:result.deficit+=zones[zone].volume-zones[zone].air
 	result.fill_time=result.deficit/(25.*maxi(1,c.sources.size()))
 	result.deficit=maxf(0.,result.deficit+c.volume*.25-result.reserve)
-	if z.leak!=null:result.status="Leak · seal the opening at %s"%str(z.leak)
+	if seal_stage(owner)<4:result.status="Pressure test pending   ·   Use the ramp console"
+	elif z.leak!=null:result.status="Leak · seal the opening at %s"%str(z.leak)
 	elif c.sources.is_empty():result.status="Connect to Hearth or install an air plant"
 	elif not result.powered:result.status="Emergency reserve · restore power"
 	elif result.safe:result.status="Breathable · %.0f m³ · %.2f kW"%[z.volume,result.kw]
@@ -588,7 +614,10 @@ func restore(data:Dictionary)->void:
 	for p in data.get("pieces",{}).values():place(p)
 	_update()
 	for id in state:
-		if data.get("state",{}).has(id):state[id].merge(data.state[id],true)
+		if data.get("state",{}).has(id):
+			state[id].merge(data.state[id],true)
+			if seal_stage(id)<4:_dirty=true
+	_update()
 	for id in zones:
 		if data.get("zones",{}).has(id):
 			var previous:Dictionary=data.zones[id]

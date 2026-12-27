@@ -20,7 +20,9 @@ tools/lf
 
 Choose **New expedition → Campaign** and a landing district. The pod cannot supply power, air or materials. Hold **G** or **RB** and select a mineral, then release to pulse the scanner. Tap to rescan. Hold **E** or **X** at a sample to mine it. Collect iron breccia, dense basalt and silica glass. Use **C** or **Field kit → Craft** to produce frame sections, plates, seals and tiles. Use **B** or **Y** to project Hearth. Leave space for its access ramp.
 
-A successful pressure test gives you your first place to breathe. Use the scanner’s **Seams only** mode to choose a permanent mine. Build a power supply and a press, connect their ports and watch the first automated frames arrive at the depot. The field desk shows what the settlement needs next.
+At the striped ramp, fit the liner, seat the regulator and run the pressure test with **E** or **X**. Open the outer hatch, stand in the chamber and cycle again. **Inventory → Equipment → Return on foot** gives a walking estimate and lets you mark a usable entrance.
+
+Use the scanner’s **Seams only** mode to choose a permanent mine. Build a power supply and a press, connect their ports and watch the first automated frames arrive at the depot. The field desk shows what the settlement needs next.
 
 ## Development
 

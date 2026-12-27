@@ -4,7 +4,7 @@
 
 The first integration joins the new polar region, excavation, modular rooms, production, dispatch and spaceport to one playable session. The Low campaign route now reaches Water and Air from a bare landing. It covers a commissioned home, the two-storey production line, a reserve bank, a return to Hearth during ridge shadow and a three-machine factory with shared storage. Each chapter starts from a real save.
 
-The independent Low player reached the same era through a different layout. Continue with first-home commissioning, district starts, ice transport and permanent freight. Verify research, occupied rooms and sustained Mars service with ordinary player inputs, fault recovery and save restoration. Follow with clean native packaging and independent play. The expansion work window ends at midnight UK time, Sunday 27 into Monday 28 December.
+The independent Low player reached the same era through a different layout. Each district has two playable first-home routes. The pilot installs the sealing hardware, powers a closed pressure test and cycles the airlock. Crew can reach work on other floors using pressure lifts. Continue with construction and blueprint controls, ice transport and permanent freight. Verify research, occupied rooms and sustained Mars service with ordinary player inputs, fault recovery and save restoration. Follow with clean native packaging and independent play. The expansion work window ends at midnight UK time, Sunday 27 into Monday 28 December.
 
 See [Frontier controls](FRONTIER.md), [verification](QA.md) and [known gaps](DEFECTS.md). The detailed working design is kept local.
 
