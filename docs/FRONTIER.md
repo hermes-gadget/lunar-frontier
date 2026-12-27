@@ -162,7 +162,7 @@ Open a depot's **Intake limits** to cap a material, pause new intake or lift the
 
 Open **Field desk → Power forecast**. The orange line shows steady demand with line loss. Green shows generation and blue shows the percentage remaining in active banks. Red time bands mark loads that would be disconnected if current requests continued. Forecasts include terrain, storms, wire capacity, priority, available reactants and discharge limits. New recipes and deliveries can change the result. Check **Equipment** for individual stations.
 
-**Shift clock → Until tracked order is ready** waits for all finished goods in local construction stock. It stops for a grid interruption, a forecast warning, oxygen at 30%, a heat trip or 35 seconds without progress. Check nearby machine outputs and conveyor status when a job stalls.
+**Shift clock → Until tracked order is ready** waits for all finished goods in local construction stock. It stops for lost service, a forecast warning, oxygen at 30%, a heat trip or 35 seconds without progress. A pressure circuit can switch to its own cell during a shift. The clock stops when the cell drops below two minutes at the current load. If you resume on low backup, losing air plant power will still stop the clock. Check nearby machine outputs and conveyor status when a job stalls.
 
 ### Decide what to haul back
 

@@ -57,4 +57,5 @@ func exercise()->void:
 	await tap(KEY_ENTER)
 	if not await settle():finish();return
 	w=shell.world
+	starting_time=w.elapsed
 	await close_leg(await crossing(),false)

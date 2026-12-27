@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Backup during a shift.** A commissioned regulator switched to a local cell during a simulated wait, warned below two minutes of remaining charge, then stopped on actual service loss when the pilot resumed. Five groups passed 428 checks. In the gallery production replay, the same packing order that was still incomplete after eight interruptions now finished in two waits. The shift clock still pauses for approaching shadow.
+
 **Grid dispatch.** The isolated 500- and 2,000-machine capacity runs reduced median power evaluation from 7.92 to 4.29 ms and from 31.87 to 20.36 ms respectively. The first evaluation after loading fell from 72.63 to 36.77 ms and from 223.76 to 176.96 ms. These timings include the first local sunlight samples. Cold dispatch remains a source of hitches. The comparison covered 1,728 matching dispatch states across 72 networks. Ten integrated groups passed 704 checks, including shared branches, equal routes, priority changes, breakers, fuel accounting, train signals, shore charging and the Mole.
 
 **Pipe crossings.** The staged suite passed 249 checks across posture, the first landing, first home, clearance, rescue, manifests and reserve recovery. A further 17 checks on an isolated Low copy of the pilot's settlement covered 16 dropped cases and a real pipe on the route south. The engineer hit the line standing, crouched with LT, released the trigger, saved and reloaded beneath the line, continued south and stood automatically. The keyboard check used Ctrl. The small repeatable `frontier/posture` rig also checks a line too low to cross, shoulder clearance, rescue and separate recovery labels.

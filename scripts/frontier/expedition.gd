@@ -782,7 +782,21 @@ func advance(seconds:int,tracked:=false)->void:
 	# A panel entering shadow, a full bank switching off and a relay's
 	# scheduled pass ending are harmless while the loads remain supplied.
 	for m in net.machines.values():
-		if m.powered and m.demand>0.:_advance_power[m.id]=true
+		var backup:Dictionary=hab.state.get(m.id,{})
+		if m.demand>0. and (m.powered or backup.get("power",false)):
+			# An occupied pressure circuit can switch to its local cell with
+			# no interruption of service. Warn on crossing two minutes left.
+			_advance_power[m.id]=backup.get("charge",0.)>=120.*m.demand
+
+func _shift_power()->String:
+	for id in _advance_power:
+		if works.power(id):continue
+		var backup:Dictionary=hab.state.get(id,{})
+		if not backup.get("power",false):return net.grid.interruption(net,id)
+		var draw:float=net.machines[id].demand
+		if _advance_power[id] and backup.charge<120.*draw:
+			return "Air supply %03d   ·   Under 2 min of backup power"%id
+	return ""
 
 func _halt(detail_text:String)->void:
 	if not fast:return
@@ -844,10 +858,9 @@ func _simulate(dt:float,suit:=true)->void:
 					report("EVA reserve · %d%%"%roundi(limit/24.),hint+"   ·   Fit a gas cartridge in Inventory")
 		if fast:
 			if not safe and pilot.reserve<=720.:_halt("Low oxygen")
-			for id in _advance_power:
-				if not works.power(id):
-					_halt(net.grid.interruption(net,id))
-					break
+			if fast:
+				var interruption:=_shift_power()
+				if interruption!="":_halt(interruption)
 			if fast and _tracked_shift:
 				var stop:=_watch.check(self)
 				if stop=="Ready":

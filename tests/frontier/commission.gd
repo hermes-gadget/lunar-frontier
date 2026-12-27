@@ -31,6 +31,34 @@ func recover_home()->bool:
 	await wait(20)
 	return true
 
+func backup_shift()->void:
+	var station:Dictionary=w.net.machines[home]
+	var regulator:Dictionary=w.hab.state[home]
+	var real_charge:float=regulator.charge
+	var external:bool=station.powered
+	var local:bool=regulator.power
+	var demand:float=station.demand
+	if not verify(demand>0.,"Occupied circuit draws power"):return
+	station.powered=true
+	regulator.charge=demand*180.
+	w.advance(240)
+	if verify(w.fast>0 and w._advance_power.has(home),"Start a shift on external power"):
+		station.powered=false
+		regulator.power=true
+		verify(w._shift_power().is_empty(),"Continue through a transfer to a healthy cell")
+		regulator.charge=demand*120.
+		verify(w._shift_power().is_empty(),"Full two minutes still available")
+		regulator.charge-=.1
+		verify(w._shift_power().contains("Under 2 min"),"Stop on low local power")
+		w.advance(30)
+		verify(w._advance_power.has(home) and w._shift_power().is_empty(),"Resume deliberately on local power")
+		regulator.power=false
+		verify(w._shift_power().contains("Power lost"),"Interrupt on actual loss of life support")
+	station.powered=external
+	regulator.power=local
+	regulator.charge=real_charge
+	w.fast=0
+
 func prove()->bool:
 	w.actor.warp(Vector3(0.,.1,-24.),0.,0.)
 	await wait(30)
@@ -74,6 +102,7 @@ func prove()->bool:
 	verify(w.hab.state[home].test_hold>1. and w.hab.seal_stage(home)==3,"Resume uninterrupted hold")
 	await wait(185)
 	verify(w.hab.inspect(home).commissioned and w.hab.breathable(H01.pos),"Can recover from power failure")
+	backup_shift()
 	var stored:float=w.hab.state[home].charge
 	if not await recover_home():return false
 	verify(w.commission.flight_kj==stored and stored<3600.,"Only remaining charge follows the recovered regulator")
