@@ -32,5 +32,33 @@ func _init()->void:
 		var wrong:=record.duplicate(true)
 		wrong.packing=bad
 		check(not Pilot.valid(wrong),"Reject a malformed packing entry")
+		wrong.packing={}
+		wrong.checklist={"trip":bad}
+		check(not Pilot.valid(wrong),"Reject a malformed trip")
+	p.packing={"item/cell":3,"item/wire":4,"design/battery":1}
+	p.checklist={"trip":p.packing.duplicate()}
+	p.cargo={"cell":2}
+	check(p.take("cell",1)==1 and p.checklist.trip["item/cell"]==3,"Taking without using cannot complete a line")
+	check(p.consume("cell",3)==1 and p.checklist.trip["item/cell"]==2,"Only count consumed stock")
+	var saved:=p.snapshot()
+	check(Pilot.valid(saved),"Valid partial trip")
+	p.credit("design/battery",2)
+	p.credit_supplies({"wire":3,"plate":8})
+	check(p.checklist.trip=={"item/cell":2,"item/wire":1},"Real loose parts and buildings are separate entries")
+	check(p.packing==saved.packing and p.packing["item/cell"]==3,"Retain the packing list")
+	p.restore(saved)
+	check(p.checklist.trip=={"item/cell":2,"item/wire":4,"design/battery":1},"Restore the partial order")
+	p.credit("design/battery",1)
+	p.credit_supplies({"wire":4,"cell":2})
+	check(p.checklist.is_empty() and p.packing["item/cell"]==3,"Complete one trip without consuming the template")
+	check(saved.checklist.trip.size()==3,"A resumed trip leaves the source snapshot alone")
+	p.checklist={"item":"hauler","n":2}
+	p.credit_supplies({"hauler":1})
+	check(p.checklist.n==1,"Partial installation reduces an item pin")
+	p.credit_supplies({"hauler":1})
+	check(p.checklist.is_empty(),"Complete the same pin")
+	p.checklist={"packing":true}
+	p.credit_supplies({"cell":8})
+	check(p.checklist=={"packing":true},"Live packing bill remains recurring")
 	print("Packing archive   %d checks   %d failures"%[cases,failed])
 	quit(1 if failed else 0)

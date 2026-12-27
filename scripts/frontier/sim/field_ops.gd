@@ -411,7 +411,7 @@ func prime(id:int)->String:
 	var m:Dictionary=w.net.machines[id]
 	var spec:Array=w.net.grid.STORAGE.battery
 	if m.charge+spec[3]>spec[0]+.00001:return "Bank needs room for a whole cell"
-	if not w.pilot.take("cell",1):return "Carry a portable cell from the fabricator"
+	if not w.pilot.consume("cell",1):return "Carry a portable cell from the fabricator"
 	m.charge+=spec[3]
 	return "Emergency cell fitted · %.2f kWh stored"%m.charge
 

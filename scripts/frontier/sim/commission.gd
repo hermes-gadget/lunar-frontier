@@ -98,7 +98,7 @@ func use(id:int)->void:
 			w.audio.one("latch","Suit")
 		2:
 			if s.charge<=0. and not _external(id):
-				if w.pilot.take("cell",1)==0:return
+				if w.pilot.consume("cell",1)==0:return
 				s.charge=w.hab.CELL_KWS
 			# The paid cartridge is now gas. Refund it only if the air
 			# can actually be recovered, even across remodel and reload.
@@ -107,7 +107,7 @@ func use(id:int)->void:
 			w.hab.set_stage(id,3)
 			w.audio.one("regulator")
 		3:
-			if w.pilot.cargo.get("cell",0)>0 and w.hab.supply(id,"cell",1)>0:w.pilot.take("cell",1)
+			if w.pilot.cargo.get("cell",0)>0 and w.hab.supply(id,"cell",1)>0:w.pilot.consume("cell",1)
 	w.controls.rumble(.22,.28,.16)
 	w._timer=0.
 

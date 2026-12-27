@@ -37,24 +37,43 @@ static func _entry(b,line:String)->void:
 	var label:="Add ×%d"%amount if not parts.is_empty() else ""
 	b.row(line,_name(w,line),"%s   ·   %.2f kg each"%[group,mass],details,label,"Remove ×%d"%mini(qty,amount) if qty else "","× %d"%qty if qty else "",b.OKAY)
 
+static func _trip(b)->void:
+	var w:Node=b.w
+	var active:bool=w.pilot.checklist.has("trip")
+	var lines:Dictionary=w.pilot.checklist.trip if active else w.pilot.packing
+	var units:=0
+	for key in lines:units+=lines[key]
+	var status:="1 entry" if lines.size()==1 else "%d entries"%lines.size()
+	var info:="Track a copy for one trip. Listed builds, connections, freight and supplies count as you use them. Moving cargo keeps it on the bill."
+	if active:
+		status="%d left    /    %.2f kg"%[units,w.pilot.mass(w.works.packing_bill(lines))]
+		info="This trip uses a separate copy. The last entry clears the pin. Your packing list stays ready for next time."
+	b.row("trip","This trip" if active else "One trip",status,info,"Plan remainder" if active else "Track once","End trip" if active else "","TRACKED" if active else "",b.OKAY,{"lines":lines})
+
 static func _list(b,total:Dictionary)->void:
 	var w:Node=b.w
 	var lines:Dictionary=w.pilot.packing
 	if lines.is_empty():
 		b.row("empty","Start a list","Buildings and loose supplies","Pick a building or add loose supplies for the trip. You can also adapt one of the examples. The list stays with this save.","Buildings","Examples")
+		if w.pilot.checklist.has("trip"):
+			_trip(b)
+			b.stores.collect_row(b)
+			b.stores.collect_row(b,true)
 		return
 	var kg:float=w.pilot.mass(total)
 	var pack:float=w.pilot.load_limit-w.pilot.reserved_kg
 	var status:="Fits an empty pack" if kg<=pack else "Split the load or bring Kestrel"
 	var note:="%.2f kg   ·   "%kg+status
-	var details:String="Combined parts    /    "+w.goods(total)
-	details+="\n\nOpen the planner to price all ingredients together. Tracking another job keeps this list."
+	var details:="Track on visor keeps the full bill for repeat loads. For a checklist that shrinks as you build, choose One trip."
 	var pinned:bool=w.pilot.checklist.has("packing")
-	b.row("price","Expedition supplies",note,details,"Plan parts","Stop tracking" if pinned else "Track on visor","TRACKED" if pinned else "",b.OKAY)
-	b.stores.collect_row(b,false,true)
-	b.stores.collect_row(b,true,true)
+	b.row("price","Expedition supplies",note,details,"Plan parts","Stop tracking" if pinned else "Track on visor","TRACKED" if pinned else "",b.OKAY,{"lines":lines})
+	_trip(b)
+	var active:bool=w.pilot.checklist.has("trip")
+	b.stores.collect_row(b,false,not active)
+	b.stores.collect_row(b,true,not active)
 	for line in lines:_entry(b,line)
-	b.row("clear","Clear list","Keep all cargo","Remove every entry and stop tracking this list. No items will move.","Confirm clear" if b.context.get("clear_list",false) else "Clear")
+	var hint:="Clear the reusable list. Your current trip and cargo stay intact." if active else "Remove every entry and stop tracking this list. No items will move."
+	b.row("clear","Clear list","Keep all cargo",hint,"Confirm clear" if b.context.get("clear_list",false) else "Clear")
 
 static func populate(b)->void:
 	var w:Node=b.w
@@ -67,14 +86,11 @@ static func populate(b)->void:
 		for key in EXAMPLES:
 			var info:Array=EXAMPLES[key]
 			if info[0]>w.era():continue
-			var names:=PackedStringArray()
-			var done:=true
-			for line in info[3]:
-				names.append("%d × %s"%[info[3][line],_name(w,line)])
-				if w.pilot.packing.get(line,0)<info[3][line]:done=false
+			var combined:=MiningKit.merge(w.pilot.packing,info[3])
+			var done:bool=combined==w.pilot.packing
 			var kg:float=w.pilot.mass(w.works.packing_bill(info[3]))
-			var details:String=info[2]+"\n\n"+"\n".join(names)+"\n\nAdds any missing entries to your list. Nothing is built or moved."
-			b.row("example/"+key,info[1],"%.2f kg   ·   %d entries"%[kg,info[3].size()],details,"Open list" if done else "Add to list","","LISTED" if done else "",b.OKAY)
+			var details:={"lines":info[3],"after":w.pilot.mass(w.works.packing_bill(combined))}
+			b.row("example/"+key,info[1],"%.2f kg   ·   %d entries"%[kg,info[3].size()],info[2],"Open list" if done else "Add to list","","LISTED" if done else "",b.OKAY,details)
 		return
 	var entries:=[]
 	if b.tab==1:
@@ -102,6 +118,15 @@ static func invoke(b,id:String,aux:bool)->void:
 	if id!="clear":b.context.erase("clear_list")
 	match id:
 		"empty":b.change_tab(-1 if aux else 1)
+		"trip":
+			if w.pilot.checklist.has("trip"):
+				if aux:
+					w.pilot.checklist={}
+					b.tip("Trip ended. Packing list kept.")
+				else:b.child("plan",w.pilot.checklist.duplicate(true))
+			elif not aux and not w.pilot.packing.is_empty():
+				w.pilot.checklist={"trip":w.pilot.packing.duplicate()}
+				b.tip("Field trip pinned. Reusable list kept.")
 		"price":
 			if not aux:b.child("plan",{"packing":true})
 			elif w.pilot.checklist.has("packing"):

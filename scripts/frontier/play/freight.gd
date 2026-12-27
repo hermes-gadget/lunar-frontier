@@ -383,7 +383,7 @@ func _consume(kw:float,dt:float)->void:
 
 func fit_cell()->String:
 	if (1.-energy)*PACK_KWH<CELL_KWH-.00001:return "Need room for a whole cell · 0.94 kWh"
-	if not w.pilot.take("cell",1):return "Carry an emergency cell"
+	if not w.pilot.consume("cell",1):return "Carry an emergency cell"
 	energy=minf(1.,energy+CELL_KWH/PACK_KWH)
 	return "Cell fitted · %.2f kWh on board"%(energy*PACK_KWH)
 

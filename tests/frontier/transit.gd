@@ -251,6 +251,12 @@ func _run()->void:
 	d.recall(1010)
 	d.step(100.)
 	expect(w.net.machines[5].stock.get("basalt")==12,"reverse recovery")
+	w.unlimited=false
+	w.actor.position=d.stops[7].pos
+	w.pilot.checklist={"trip":{"item/hauler":1,"item/cell":1}}
+	w.pilot.cargo={"hauler":1}
+	expect(d.add_vehicle(1010)=="","Add a truck from a trip kit")
+	expect(w.pilot.checklist=={"trip":{"item/cell":1}},"Credit the paid truck, keep unrelated supplies")
 	w.queue_free()
 	await process_frame
 	print("%d freight checks · %d failed"%[checks,faults])

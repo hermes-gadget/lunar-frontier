@@ -156,6 +156,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	freight.setup(self)
 	add_child(port)
 	port.setup(self)
+	port.cargo_loaded.connect(pilot.credit)
 	port.delivered.connect(career.review.bind(self))
 	add_child(crew)
 	crew.setup(self)

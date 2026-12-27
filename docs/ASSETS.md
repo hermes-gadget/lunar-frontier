@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Field trip | [Packing sheets](../scripts/frontier/ui/trip_sheet.gd) compose equipment views from the construction prints and specimen illustrations. Figures use current pack contents, mass and reserved space. |
 | Harrier service elevation | [Vector drawing and fluid strips](../assets/tanker/harrier_plate.svg) with [live levels and indicator lamps](../scripts/frontier/ui/harrier_plate.gd). The [plate proof](../tests/frontier/harrier_plate.gd) checks 24 continuous units and eight indicator bands per vessel. |
 | Harrier downlink | [Flight instruments](../scripts/frontier/port/downlink.gd), [gallery screen](../scripts/frontier/port/flight_scope.gd), [orbital optics](../scripts/frontier/port/orbital_camera.gd) and the [supply carrier stencil](../assets/tanker/freight.svg) on the existing flight models. |
 | Field suit at low service lines | The [shadow and survey rig](../scripts/crew/field_body.gd) uses the existing full suit with [articulated boots and knees](../scripts/crew/field_lower.gd). The visor keeps the first-person limbs. |

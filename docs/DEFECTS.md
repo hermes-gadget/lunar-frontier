@@ -154,6 +154,7 @@
 | F148 | The route graphic hid named exchanges behind generic stop numbers. The schedule said fewer units could go than the minimum shown. | Use each exchange name on the diagram and state the actual outward minimum separately from the return rule. |
 | F149 | Subtracting one from All selected 9,998 units even for a stack of 25. A smaller stack moved in full. | Resolve the selected material and current source on the first subtraction. Keep All dynamic while it remains selected. Verify both directions at depot 014 and keyboard, controller and pointer input. |
 | F150 | Waiting through the third flight order cost 25 trips to the shift clock. The first automatic watch then flagged a working furnace as stalled when its depot filled. | Follow the selected pad and its live supply chain. Prefer a temporary full store over a closed branch and check the upstream jobs as space frees. Keep the manual launch check and stop for actual hazards. |
+| F151 | After spending the tracked gas cartridge on the crew circuit, the visor still asked for that cartridge. A first pass at a one-off trip then sent the collector back for the full reusable list. | Credit successful use at the point of payment. Check both the pin and the collector after changing the template and reloading. Leave the original list available for repeat supply. |
 
 ## Original campaign archive
 

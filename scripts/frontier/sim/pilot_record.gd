@@ -61,6 +61,34 @@ func take(key:String,n:int)->int:
 		if cargo[key]==0:cargo.erase(key)
 	return count
 
+# A permanent packing list answers "what do I want to carry again?"
+# A trip is a private copy that contracts as the pilot uses that kit.
+# Moving or dropping a parcel is never a completed job.
+static func mark(order:Dictionary,line:String,n:int)->void:
+	if n<=0 or order.is_empty():return
+	if order.has("trip"):
+		var left:Dictionary=order.trip
+		if not left.has(line):return
+		if n>=left[line]:left.erase(line)
+		else:left[line]-=n
+		if left.is_empty():order.clear()
+	elif order.has("item") and line=="item/"+order.item:
+		var need:int=order.get("n",1)
+		if n>=need:order.clear()
+		else:order.n=need-n
+
+func credit(line:String,n:int)->void:
+	mark(checklist,line,n)
+
+func credit_supplies(parts:Dictionary)->void:
+	if not checklist.has("trip") and not checklist.has("item"):return
+	for key in parts:credit("item/"+key,parts[key])
+
+func consume(key:String,n:int)->int:
+	var count:=take(key,n)
+	credit("item/"+key,count)
+	return count
+
 func recover() -> Dictionary:
 	var cache:={}
 	for key in cargo.keys():
@@ -82,17 +110,24 @@ func restore(s:Dictionary)->void:
 	packing={}
 	bars.restore(s)
 	for key in snapshot():
-		if key not in ["hotbar","hotbars"] and s.has(key):set(key,s[key])
+		if key not in ["hotbar","hotbars"] and s.has(key):
+			set(key,s[key].duplicate(true) if key in ["packing","checklist"] else s[key])
+
+static func _valid_list(lines:Variant)->bool:
+	if not lines is Dictionary:return false
+	for line in lines:
+		if not line is String or line.length()>128 or line.get_slice_count("/")!=2:return false
+		if line.get_slice("/",0) not in ["design","item"] or line.get_slice("/",1).is_empty():return false
+		if not lines[line] is int or lines[line]<1 or lines[line]>9999:return false
+		if line.begins_with("design/") and lines[line]>100:return false
+	return true
 
 static func valid(s:Dictionary)->bool:
 	if s.get("uid")!=1 or not s.get("cargo") is Dictionary:return false
-	if not Bars.valid(s):return false
-	if not s.get("packing",{}) is Dictionary:return false
-	for line in s.get("packing",{}):
-		if not line is String or line.length()>128 or line.get_slice_count("/")!=2:return false
-		if line.get_slice("/",0) not in ["design","item"] or line.get_slice("/",1).is_empty():return false
-		if not s.packing[line] is int or s.packing[line]<1 or s.packing[line]>9999:return false
-		if line.begins_with("design/") and s.packing[line]>100:return false
+	if not Bars.valid(s) or not _valid_list(s.get("packing",{})):return false
+	var order=s.get("checklist",{})
+	if not order is Dictionary:return false
+	if order.has("trip") and (not _valid_list(order.trip) or order.trip.is_empty()):return false
 	for k in s.cargo:
 		if not k is String or not s.cargo[k] is int or s.cargo[k]<0:return false
 	for key in ["reserve","charge","propellant","travel","load_limit"]:

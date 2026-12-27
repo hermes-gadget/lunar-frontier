@@ -13,11 +13,18 @@ const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const Capacity:=preload("res://scripts/frontier/ui/line_capacity.gd")
 const Seam:=preload("res://scripts/frontier/ui/seam_sheet.gd")
 const Programme:=preload("res://scripts/frontier/ui/programme_view.gd")
+const Trip:=preload("res://scripts/frontier/ui/trip_sheet.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
 
 static func draw(b,outer:Rect2,e:Dictionary)->void:
 	var r:=Bench.controls(b,outer,e)
+	if b.page=="packing" and e.id in ["price","trip"]:
+		Trip.draw(b,r,e)
+		return
+	if b.page=="packing" and e.id.begins_with("example/"):
+		Trip.example(b,r,e)
+		return
 	if b.page=="shift" and e.id!="alerts":
 		b.Shifts.draw(b,r,e)
 		return

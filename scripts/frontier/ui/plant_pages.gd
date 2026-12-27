@@ -562,7 +562,7 @@ func _supply(b,k:String,aux:bool)->void:
 		var key:="cell" if k=="cell" else "cartridge"
 		if not w.pilot.cargo.get(key,0):b.tip("Not in pack")
 		elif w.hab.supply(id,key,1):
-			w.pilot.take(key,1)
+			w.pilot.consume(key,1)
 			if key=="cartridge":b.tip("Added %.0f units of breathing air"%w.hab.AIR_PACK.cartridge)
 			else:b.tip("Added 1 kWh of backup power")
 		else:b.tip("No capacity")

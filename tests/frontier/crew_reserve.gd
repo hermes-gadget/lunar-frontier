@@ -42,6 +42,7 @@ func supply()->bool:
 	w.channel.started.connect(func(cue):heard.append(cue))
 	await pad(JOY_BUTTON_X)
 	await _sheet("15-supplied")
+	if not verify(w.pilot.checklist.is_empty(),"Spending the planned cartridge finishes its pin"):return false
 	await close_pages()
 	var first:=0
 	while first<345 and w.channel.current!="inez_aboard":

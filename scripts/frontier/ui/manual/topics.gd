@@ -108,10 +108,10 @@ const ARTICLES:={
 			["Align","Lock the aim point. In Tool options, move the projection east, north or vertically in quarter-metre steps.",[["survey","Lock aim"],["wheel","Tool options"]]],
 			["Repeat","For modular pieces choose a line, rectangle or perimeter. Set the anchor first and place the far end second. Put away releases the anchor.",[["action","Set anchor or end"],["back","Step back"]]]]},
 	"supply":{"chapter":2,"title":"Local supply","note":"Pack, rover and depot","icon":"packing","link":"packing",
-		"terms":"missing parts material stock case locator transfer inventory backpack construction range 22 m shortage packing list",
+		"terms":"missing parts material stock case locator transfer inventory backpack construction range 22 m shortage packing list trip track once",
 		"keys":[["inventory","Inventory"],["log","Field desk"]],
 		"steps":[
-			["Pack","A build draws from your pack first. Combine pieces and loose supplies in the Packing list to check weight and shared ingredients."],
+			["Pack","Packing list combines buildings and spare parts. Choose One trip to check off supplies as you use them and keep the original list."],
 			["Nearby","Park the rover near the anchor. The build checks its hold and nearby depots after your pack. Distant stock stays at the other site."],
 			["Collect","Goods inside a machine or a field case must be collected first. Use Stock finder to mark them and Inventory under Nearby to inspect local cases."]]},
 	"earth":{"chapter":2,"title":"Cut, fill and grade","note":"Balance loose spoil","icon":"earth","link":"earth",

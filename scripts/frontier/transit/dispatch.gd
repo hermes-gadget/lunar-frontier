@@ -178,6 +178,7 @@ func _spend(a:int,parts:Dictionary)->String:
 	if not quote.near:return "Commission within 22 m of %s"%label(a)
 	if not quote.ready:return "Deliver "+w.goods(quote.ticket.missing)+" to "+label(a)
 	if not Supply.commit(quote.ticket,w.works.sources(stops[a].pos)):return "Origin stock changed · review the order"
+	if not w.unlimited:w.pilot.credit_supplies(parts)
 	return ""
 
 
@@ -221,10 +222,8 @@ func create(a:int,b:int,item:String,via:Array=[])->String:
 
 
 func _spawn(line:Dictionary)->void:
-	if line.kind=="terminal" and w.pilot.checklist.get("item","")=="hauler":
-		var left:=int(w.pilot.checklist.get("n",1))-1
-		if left>0:w.pilot.checklist.n=left
-		else:w.pilot.checklist={}
+	if w.unlimited and line.kind=="terminal" and w.pilot.checklist.get("item","")=="hauler":
+		w.pilot.credit("item/hauler",1)
 	var id:int=w.allocate()
 	fleet[id]={"id":id,"line":line.id,"s":0.,"previous":0.,"speed":0.,"mode":"home","timer":0.,"load":0,
 		"phase":0.,"status":"Ready","blocked":0,"recall":false,"departed":0.}

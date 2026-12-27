@@ -2,6 +2,7 @@ extends Node3D
 ## Pad manifest and flights are authoritative here. The director is a replayable
 ## view of an accepted manifest, never a second place that can spend inventory.
 signal delivered
+signal cargo_loaded(line:String,count:int)
 const Site=preload("res://scripts/structures/launch_site.gd")
 const Plant=preload("res://scripts/structures/plant.gd")
 const Film=preload("res://scripts/frontier/port/flight.gd")
@@ -225,7 +226,9 @@ func _fill(id:int)->void:
 					sent=true
 					manifest.paid[key]=manifest.paid.get(key,0)+1
 					break
-		if sent:manifest.stock[key]=manifest.stock.get(key,0)+1
+		if sent:
+			manifest.stock[key]=manifest.stock.get(key,0)+1
+			if not w.unlimited:cargo_loaded.emit("item/"+key,1)
 	if loaded(id):
 		manifest.loading=false
 		manifest.reloaded=manifest.automatic and flights>=1

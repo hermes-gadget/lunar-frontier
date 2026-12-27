@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+One trip takes a snapshot of a packing list. Installed pieces and spent supplies count down without deleting the next trip's plan. Each example previews the combined weight and the exact quantities it will add.
+
 Spaceport now offers a Service watch. Its Harrier drawing shows what is installed. Fuel gauges, the stock ledger and linked stations update together. The watch follows one pad until its next cargo or clearance handover, with a 30-minute limit, Grid watch protections and an explicit launch command.
 
 Cargo now subtracts from the live stack on either side of a transfer after All. Destination capacity remains a separate check at confirmation.

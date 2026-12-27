@@ -109,7 +109,8 @@ func inspect_atlas()->bool:
 	for i in 4:await tap(KEY_DOWN)
 	if not verify(w.map.cursor==3 and w.map.first==3,"Page through installed sites"):return false
 	await tap(KEY_ENTER)
-	if not verify(w.pilot.pin.name==w.map.rows[3].name,"Track selected site by keyboard"):return false
+	var target:int=w.pilot.pin.get("site",0)
+	if not verify(w.works.sites.has(target) and w.pilot.pin.name==w.works.site_name(target) and w.pilot.pin.pos==w.works.sites[target].pos and w.pilot.pin.pos==w.map.rows[3].pos and w.map.rows[3].name==w.pilot.pin.name+"   %03d"%target,"Track the selected site's name, coordinates and serial by keyboard"):return false
 	await capture("42-sites")
 	await tap(KEY_ESCAPE)
 	return verify(not w.map.visible,"Back in field")

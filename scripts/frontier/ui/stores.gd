@@ -72,6 +72,7 @@ func collect_row(b,deck:=false,packing:=false)->void:
 	details+="\n\nTakes only listed quantities from "+("your pack" if deck else "the parked rover")+", depots and cases in reach. Machine buffers stay untouched."
 	var id:="stow" if deck else "collect"
 	var label:="Load Kestrel" if deck else "Pack the list" if packing else "Collect tracked parts"
+	if order.has("trip"):label="Load trip kit" if deck else "Pack for trip"
 	var tag:="CARGO" if deck else "EVA" if packing else title.to_upper() if title.length()<=18 else "TRACKED"
 	var action:=("Load " if deck else "Pack ")+"%.2f kg"%quote.kg
 	b.row(id,label,note,details,action if count else "","Find stock",tag,b.OKAY if count else b.SUB)
@@ -452,11 +453,11 @@ func invoke(b,k:String,aux:bool)->void:
 			b.close()
 		"cell":
 			if w.pilot.charge>.999:b.tip("Cell at capacity")
-			elif w.pilot.take("cell",1):w.pilot.charge=1.
+			elif w.pilot.consume("cell",1):w.pilot.charge=1.
 			else:b.tip("Need an emergency cell")
 		"gas":
 			if w.pilot.reserve>2300.:b.tip("Suit already full")
-			elif w.pilot.take("cartridge",1):w.pilot.reserve=2400.
+			elif w.pilot.consume("cartridge",1):w.pilot.reserve=2400.
 			else:b.tip("Need a gas cartridge")
 		"thrust":
 			if aux:b.tip(w.ops.fuel())

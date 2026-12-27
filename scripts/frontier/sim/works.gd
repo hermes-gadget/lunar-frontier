@@ -2,6 +2,7 @@ extends RefCounted
 ## One construction ledger across all disciplines. An installed entity has a
 ## permanent integer ID and a record of what was actually paid to build it.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Pilot:=preload("res://scripts/frontier/sim/pilot_record.gd")
 const MiningKit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
 const Retrofit:=preload("res://scripts/frontier/hab/retrofit.gd")
@@ -184,7 +185,9 @@ func suite_order(order:Dictionary)->Dictionary:
 	return SUITES.get(order.get("suite","quarters"),SUITES.quarters)
 
 func credit_construction(order:Dictionary,ids:Array)->void:
-	if order.has("design"):
+	if order.has("trip"):
+		for id in ids:Pilot.mark(order,"design/"+sites[id].kind,1)
+	elif order.has("design"):
 		for id in ids:
 			if sites[id].kind==order.design:order.n-=1
 		if order.n<=0:order.clear()
@@ -226,6 +229,7 @@ func target_items(order:Dictionary)->Dictionary:
 				var offer:=Retrofit.quote(w,order.refit,order.mode)
 				if offer.order:_refit_cost=offer.order.cost
 		return _refit_cost.duplicate()
+	if order.has("trip"):return packing_bill(order.trip)
 	if order.has("packing"):return packing_bill(w.pilot.packing)
 	if order.has("tech"):
 		var key:String=order.tech
@@ -256,6 +260,7 @@ func target_name(order:Dictionary)->String:
 	if order.get("seam_kit") is String and order.seam_kit in w.net.book.RAW:return w.item(order.seam_kit)+" kit"
 	if order.has("link_tier"):return "Line upgrade"
 	if order.has("refit"):return "Factory pressure refit"
+	if order.has("trip"):return "Field trip"
 	if order.has("packing"):return "Expedition supplies"
 	if order.has("tech") and order.tech in w.career.TECH:return w.career.TECH[order.tech][1]
 	if order.has("quarters"):return suite_order(order).title
@@ -440,6 +445,7 @@ func place(parts:Array,remote:=0,connections:Array=[])->String:
 		var uid:int=w.allocate()
 		var failure:=_connect(uid,line,info.costs[i])
 		assert(failure=="","A verified internal link diverged from its preview")
+		if not w.unlimited:w.pilot.credit_supplies(info.costs[i])
 		routes.append(uid)
 	_log_build(ids+routes)
 	w.on_constructed(ids)
@@ -479,6 +485,7 @@ func connect_line(design:Dictionary)->String:
 		w.net.unwire(id)
 		bills.erase(id)
 		return "Stock changed"
+	if not w.unlimited:w.pilot.credit_supplies(cost)
 	_log_build([id])
 	return ""
 

@@ -438,7 +438,7 @@ func has_amount()->bool:
 	if page=="configure":return tab==1
 	if page=="transfer" and current().get("id","") in ["supply","supply_next","make_room","collect"]:return false
 	if page=="packing":return current().get("id","").get_slice("/",0) in ["design","item"]
-	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing") or context.has("refit") or context.has("link_tier") or context.has("seam_kit")):return false
+	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing") or context.has("trip") or context.has("refit") or context.has("link_tier") or context.has("seam_kit")):return false
 	return (page=="craft" and tab!=2) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:

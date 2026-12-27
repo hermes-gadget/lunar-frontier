@@ -71,6 +71,9 @@ func run()->void:
 	var w:=Fixture.new()
 	root.add_child(w)
 	var port:=w.port
+	var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
+	pilot.checklist={"trip":{"item/tanker":1,"item/cell":1}}
+	port.cargo_loaded.connect(pilot.credit)
 	check(port.ready_site(),"Operational service buildings")
 	w.obstruction=108
 	check(port._obstruction(1)==108 and port._block(1).contains("above"),"Survey reports the same obstruction that blocks loading")
@@ -90,7 +93,9 @@ func run()->void:
 	pad.heat=35.
 	check(not port.loaded() and port.launch(1)!="","Block empty pad")
 	port.manifests[1].loading=true
+	check(pilot.checklist.trip["item/tanker"]==1,"Selecting a service is not a withdrawal")
 	port.step(10.)
+	check(pilot.checklist.trip=={"item/cell":1},"Paid tanker credited independently of other supplies")
 	w.net.machines[2].powered=false
 	check(port._block(1).begins_with("Hall 002"),"Identify the failed support station")
 	port.step(10.)

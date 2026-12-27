@@ -25,7 +25,7 @@ const ROW_MARK:={
 	"rules":"power",
 	"toggle":"switch","on":"switch","switch":"switch","connect":"links","forecast":"grid",
 	"limits":"limits","remove":"dismantle","mark":"pin","priority":"importance","hand":"deposit",
-	"load":"deposit","cargo":"inventory","bill":"plan","price":"plan","gas":"gas","thrust":"jet",
+	"load":"deposit","cargo":"inventory","bill":"plan","price":"plan","trip":"packing","gas":"gas","thrust":"jet",
 	"hull":"pressure","air":"oxygen","supply":"deposit","supply_next":"forward","make_room":"withdraw",
 	"charge":"battery","cell":"battery","dock":"power","carrier":"haul","upgrade":"service",
 	"handover":"deposit","clear":"cancel","confirm":"check","undo":"back","pressure":"pressure",

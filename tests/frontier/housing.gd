@@ -12,6 +12,11 @@ func room_lists()->void:
 	var former:={"quarters":true,"n":1,"room":1}
 	verify(ledger.target_items(former)=={"tiles":1,"plate":3},"Older quarters list preserves a paid room")
 	ledger.sites={1:{"kind":"room"},2:{"kind":"lab"},3:{"kind":"greenhouse"},4:{"kind":"clinic"}}
+	var trip:={"trip":{"design/room":2,"design/greenhouse":1}}
+	ledger.credit_construction(trip,[1,3,4])
+	verify(trip.trip=={"design/room":1} and ledger.target_items(trip)==ledger.cards.room.cost,"One-trip receipt removes a room and its listed fitting")
+	ledger.credit_construction(trip,[1,2])
+	verify(trip.is_empty(),"Finishing the last room clears a trip")
 	var list:={"quarters":true,"suite":"biosystems","n":2}
 	ledger.credit_construction(list,[1,2,3,4])
 	var single:={"frame":4,"plate":4,"seal":4,"tiles":4,"glass":1,"processor":1,"grow_bed":1,"nutrient":1}
