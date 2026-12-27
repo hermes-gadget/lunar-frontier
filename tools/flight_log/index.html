@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Flight log · Lunar Frontier</title>
+<link rel="icon" href="patch.svg">
+<style>
+@font-face{font-family:Meridian;src:url(meridian.ttf)}
+@font-face{font-family:Transit;src:url(transit.ttf)}
+*{box-sizing:border-box}
+:root{--navy:#101e28;--slate:#39565b;--orange:#f75c20;--dark:#9b3508;--paper:#f4f2ea;--line:#b8c1bc;--sea:#125755;--white:#fffffc}
+body{margin:0;color:var(--navy);background:var(--paper);font:16px/1.45 system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--sea);text-underline-offset:.23em}
+button,select{cursor:pointer}
+button{border:0;background:none;padding:7px 11px;min-height:42px;font-weight:600}
+button:hover:not(:disabled){background:#d9e0da;color:var(--navy)}
+button:disabled{color:#88948e;cursor:default}
+:focus-visible{outline:3px solid var(--orange);outline-offset:-3px}
+header{background:var(--navy);color:white;padding:12px 3.5vw;display:flex;align-items:center;gap:15px}
+header img{width:47px;height:47px}
+header strong{font:21px Meridian,system-ui;letter-spacing:.01em}
+header a{margin-left:auto;color:var(--paper);font-size:14px}
+header span,.label,dt{font:600 12px/1.4 system-ui;letter-spacing:.1em;text-transform:uppercase}
+header span{color:#bcd3ce;border-left:1px solid #617681;padding-left:18px}
+main{max-width:1728px;margin:auto;padding:24px 3.5vw 56px}
+h1,h2,p,dl,dd,figure{margin:0}
+h1,h2{letter-spacing:-.035em;line-height:1.1}
+h1{font-size:clamp(30px,3vw,44px)}
+h2{font-size:clamp(23px,2.4vw,35px)}
+.intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.intro p{color:var(--slate);margin-top:7px;font-size:14px;max-width:740px}
+.label{color:var(--sea)}
+#pick{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:end}
+#pick button{border-bottom:2px solid var(--navy);font-size:14px;padding:6px 9px}
+#pick .current{border-color:var(--orange);color:var(--dark)}
+#plot{display:block;width:100%;height:100%;overflow:visible}
+.track{position:relative;height:72px;background:#e0e5df;border-block:1px solid var(--line)}
+#cursor{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:.001;cursor:ew-resize}
+.track:focus-within{outline:3px solid var(--orange)}
+.axis{display:flex;gap:12px;justify-content:space-between;font-size:13px;font-weight:600;color:var(--slate);margin:6px 0 22px;align-items:center}
+.axis b{color:var(--dark)}
+.layout{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(315px,1fr);gap:clamp(20px,2.6vw,46px)}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:12px}
+.pager button:first-child{padding-left:3px}
+.pager button:last-child{padding-right:3px}
+#image{background:#0b151e;display:flex;position:relative;aspect-ratio:16/9;align-items:center;justify-content:center}
+#image img{display:block;width:100%;height:100%;position:absolute;object-fit:contain}
+#image span{position:absolute;right:8px;bottom:8px;color:white;background:#0b151ed9;font-size:20px;padding:3px 10px}
+#image:hover span{background:var(--orange)}
+figcaption{display:flex;gap:10px;align-items:center;padding:10px 0;font-size:15px}
+figcaption strong{flex:1}
+#frameNum{font-variant-numeric:tabular-nums;color:var(--slate);font-size:14px}
+#strip{overflow:auto;display:flex;gap:6px;padding:2px 0 7px;scrollbar-width:thin}
+#strip button{padding:0;flex:0 0 103px;border:3px solid transparent}
+#strip button[aria-current=true]{border-color:var(--orange)}
+#strip img{width:100%;aspect-ratio:16/9;display:block;object-fit:contain;background:var(--navy)}
+aside{border-top:5px solid var(--navy);padding-top:14px;min-width:0}
+select{border:1px solid #7a8a87;background:var(--white);width:100%;padding:7px;margin:7px 0 16px}
+#place{font-size:15px;color:var(--slate);margin:5px 0 16px}
+#clock{font:clamp(28px,3vw,40px) Transit,monospace;display:block;color:var(--sea);margin-top:5px}
+.stats{margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stats div{border-top:1px solid var(--line);padding-top:9px}
+dt{color:var(--slate);font-size:11px}
+dd{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+#change,#advice{font-size:14px;line-height:1.55;margin-top:12px}
+#advice{border-left:3px solid var(--orange);padding-left:12px}
+details{border-top:1px solid var(--line);padding-block:10px}
+summary{cursor:pointer;font-weight:600}
+summary::marker{color:var(--dark)}
+code{display:block;overflow-wrap:anywhere;background:#dfe6df;padding:9px;font-size:13px;margin:9px 0}
+details p,footer{font-size:14px;color:var(--slate);margin-top:10px}
+footer{border-top:2px solid var(--navy);margin-top:24px;padding-top:14px}
+footer a{margin-right:16px}
+footer p{max-width:970px;margin:10px 0}
+#play{background:#e9e6dc;border-top:3px solid var(--orange);padding:12px 14px;margin-top:13px}
+#shortcut{color:var(--slate);margin-top:10px;font-size:14px}
+@media(max-width:850px){
+ main{padding:18px 4vw}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .intro{align-items:start;flex-direction:column;margin-bottom:14px}
+ #pick{justify-content:start;gap:4px}
+ #pick button{font-size:13px;min-height:36px;padding:5px}
+ .track{height:54px}
+ .axis{margin-bottom:15px;font-size:12px}
+ header strong{font-size:16px}
+ header span,#shortcut{display:none}
+ header{gap:6px;padding:8px 4vw}
+ header img{width:38px;height:38px}
+ #strip button{flex-basis:87px}
+ aside{padding-top:10px}
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ figcaption button{padding:5px 11px}
+ #play{margin-top:5px}
+}
+@media(max-width:430px){.axis span:nth-child(2){display:none}header a{font-size:12px}figcaption{font-size:14px}#frameNum{font-size:12px}dd{font-size:20px}}
+</style></head>
+<body>
+<header><img src="patch.svg" alt=""><strong>LUNAR FRONTIER</strong><span>Flight log</span><a href="#about">Run details</a></header>
+<main>
+<section class="intro">
+<div><h1>Landing Bench to Mars</h1>
+<p id="byline"></p></div>
+<nav id="pick" aria-label="Jump to a chapter"></nav>
+</section>
+<div class="track"><svg id="plot" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true"></svg><input id="cursor" aria-label="Campaign chapter" type="range" min="1" value="1"></div>
+<div class="axis"><span>Sites by chapter</span><span>Drag to explore</span><b id="chapterNum"></b></div>
+<div class="layout">
+<article>
+<figure>
+<a id="image" target="_blank" rel="noopener" title="Open the original PNG in a new tab"><img id="shot" alt=""><span aria-hidden="true">↗</span></a>
+<figcaption><strong id="caption"></strong><span id="frameNum"></span><button id="left" aria-label="Previous image">←</button><button id="right" aria-label="Next image">→</button></figcaption>
+</figure>
+<div id="strip" aria-label="Images in this chapter"></div>
+<p id="shortcut">← → &nbsp; Review frames &nbsp; · &nbsp; Shift + ← → &nbsp; Change chapter</p>
+<details id="play"><summary id="playLabel">Play this checkpoint on Linux</summary>
+<p>Extract the log and a trusted Linux 2.0 build. In the log folder, run this command with the path to your game folder.</p>
+<code id="command"></code>
+<p>Select <strong>Continue</strong>. Each launch gets its own temporary profile. New saves go there, and the original run stays intact. <a href="README.md">Read the instructions</a></p>
+</details>
+</article>
+<aside>
+<label class="label" for="chapter">Checkpoint</label><select id="chapter"></select>
+<h2 id="title" aria-live="polite"></h2><p id="place"></p>
+<span class="label">Colony clock</span><time id="clock"></time>
+<div id="advice"></div>
+<dl class="stats"></dl>
+<p id="change"></p>
+<nav class="pager" aria-label="Chapters"><button id="previous">← Previous</button><button id="next">Next chapter →</button></nav>
+<details><summary>Save and test record</summary><p id="checks"></p><p>Checkpoint SHA-256</p><code id="digest"></code><a id="file" download>Save a copy of this checkpoint</a></details>
+</aside>
+</div>
+<footer id="about"><strong>About this run</strong><p id="aboutRun"></p>
+<p>A scripted pilot used ordinary resources, standard recipes and accelerated shifts. Each new game process loaded the preceding save. Colony time includes time advanced during shifts. The recorded build predates some interface changes. Spoilers include the ending.</p>
+<a href="journey.json">Journey data</a><a href="SHA256SUMS">Checksums</a><a href="README.md">Instructions</a></footer>
+</main>
+<noscript>Enable JavaScript to browse this offline log, or open journey.json and the frames folder.</noscript>
+<script id="record" type="application/json">@@JOURNEY@@</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const {summary:s,checkpoints:rows}=JSON.parse($('record').textContent)
+const eras=['First Breath','Foundations','Heavy Industry','Water and Air','Connected Settlements','Beneath the Surface','Industrial Independence','Gateway','Mars','Free play']
+const milestones={
+ hearth:['Inside Hearth','The first seal is holding. Choose an iron seam and start a production line.','18-breath'],
+ line:['First production line','Follow the material from the mine to the first automated frames.','27-first-run'],
+ storey:['An upper floor'],order:['Parts for Kestrel'],rollout:['At the wheel','Check the bay and the cockpit before the first field trip.','76-driver'],
+ ice:['Ice in the hold'],roster:['A place for the crew'],shields:['Filing the shielding order'],
+ northglass:['Northglass','The gallery lies ahead. Check the cargo and the route back before descending.'],
+ zircon:['Zircon below the ridge'],bits:['Delivering the drill bits'],twin_cores:['Two reactors'],
+ flight_racks:['Flight hardware'],launch_bench:['The launch site'],harrier:['First orbital delivery','The first Harrier has docked. The next delivery calls for automatic turnaround.','harrier-01-055'],
+ ore_express:['Ore by rail'],repeat_service:['Second orbital delivery'],transfer_fuel:['Ready for Flight 03','The third tanker is fuelled. Review the manifest in the field desk before committing to launch.','115-manifest'],
+ mars_departure:['Departure for Mars','The Mars transfer ship has left orbit. The settlement stays open for the next shift.','harrier-03-087'],
+ rover_handover:['Supplying the ridge convoy'],shield_handover:['Crater shelter supplied','The first two surface jobs are complete. Continue building or prepare another flight.']
+}
+const jumps=[['hearth','Hearth'],['rollout','Rover'],['northglass','Gallery'],['ore_express','Rail'],['transfer_fuel','Flight 03'],['mars_departure','Mars']]
+const serial=n=>String(n).padStart(3,'0')
+const fmt=t=>[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(i=>String(i).padStart(2,'0')).join(':')
+const nameOf=str=>str.replace(/[_-]/g,' ').replace(/^./,c=>c.toUpperCase())
+const title=r=>milestones[r.chapter]?.[0]||nameOf(r.chapter)
+const label=url=>nameOf(url.slice(11,-4).replace(/^\d+[a-z]?-/,''))
+const clamp=(i,n)=>Number.isInteger(i)?Math.max(0,Math.min(i,n-1)):0
+const buttons=new Map()
+const ns='http://www.w3.org/2000/svg'
+function shape(tag,values){
+ const node=document.createElementNS(ns,tag)
+ for(const [key,val] of Object.entries(values))node.setAttribute(key,val)
+ $('plot').append(node)
+ return node
+}
+let index=-1, frame=-1
+const xx=i=>10+980*i/(rows.length-1)
+const scale=Math.max(...rows.map(r=>r.sites))
+const points=rows.map((r,i)=>xx(i)+','+(74-67*r.sites/scale)).join(' ')
+shape('polygon',{points:'10,78 '+points+' 990,78',fill:'#b1cac4'})
+shape('polyline',{points,fill:'none',stroke:'#125755','stroke-width':2})
+for(const [chapter,text] of jumps){
+ const i=rows.findIndex(r=>r.chapter===chapter)
+ if(i<0)continue
+ const b=document.createElement('button')
+ b.textContent=text
+ b.onclick=()=>show(i)
+ buttons.set(i,b)
+ $('pick').append(b)
+ shape('path',{d:'M'+xx(i)+' 0v80',stroke:'#376d67','stroke-dasharray':'3 5'})
+}
+const position=shape('path',{stroke:'#cc4100','stroke-width':4})
+$('cursor').max=rows.length
+$('cursor').oninput=e=>show(Number(e.target.value)-1)
+rows.forEach((r,i)=>$('chapter').add(new Option(serial(i+1)+'   '+title(r),i)))
+$('chapter').onchange=e=>show(Number(e.target.value))
+$('left').onclick=()=>show(index,frame-1)
+$('right').onclick=()=>show(index,frame+1)
+$('previous').onclick=()=>show(index-1)
+$('next').onclick=()=>show(index+1)
+$('byline').textContent='Low campaign replay   ·   '+rows.length+' checkpoints   ·   '+s.frames+' original captures   ·   Ending spoilers'
+$('aboutRun').textContent='Seed '+s.seed+' at '+s.district+' • Source '+s.source.slice(0,12)+' • '+s.replay_checks.toLocaleString('en-GB')+' gameplay checks • '+fmt(Math.round(s.wall_seconds))+' of replay processes, including loads and captures.'
+function chapter(i){
+ const r=rows[i], prev=rows[i-1]||{seconds:0,sites:0,loads:0,driven_m:0}
+ $('cursor').value=i+1
+ $('cursor').setAttribute('aria-valuetext',serial(i+1)+' '+title(r))
+ $('chapter').value=i
+ position.setAttribute('d','M'+xx(i)+' 0v80')
+ $('chapterNum').textContent='Chapter '+serial(i+1)+' / '+rows.length
+ buttons.forEach((b,n)=>b.classList.toggle('current',i===n))
+ $('title').textContent=title(r)
+ $('place').textContent='Active programme  /  '+eras[r.era]
+ $('clock').textContent=fmt(Math.round(r.seconds))
+ const note=milestones[r.chapter]?.[1]||''
+ $('advice').hidden=!note
+ $('advice').textContent=note
+ const stats=document.querySelector('.stats')
+ stats.replaceChildren()
+ for(const [key,val] of [['Sites',r.sites],['Links',r.links],['Crew',r.crew],['Driven km',(r.driven_m/1000).toFixed(2)],['Freight t',r.tonnes.toFixed(2)],['Flights',r.flights]]){
+  const cell=document.createElement('div'), dt=document.createElement('dt'), dd=document.createElement('dd')
+  dt.textContent=key
+  dd.textContent=val
+  cell.append(dt,dd)
+  stats.append(cell)
+ }
+ const delta=['This leg took '+fmt(Math.round(r.seconds-prev.seconds))+' on the colony clock.']
+ if(r.driven_m>prev.driven_m)delta.push('Kestrel travelled '+(r.driven_m-prev.driven_m).toLocaleString('en-GB')+' m.')
+ const loads=r.loads-prev.loads
+ if(loads>0)delta.push('Freight services delivered '+loads+(loads===1?' load.':' loads.'))
+ $('change').textContent=delta.join(' ')
+ $('checks').textContent=r.checks+' checks. '+r.wall_seconds.toFixed(1)+' seconds of replay, including loading. '+(r.input?'The incoming save matched chapter '+serial(i)+'.':'Started with an empty profile.')
+ $('digest').textContent=r.output
+ $('file').href='checkpoints/'+serial(i+1)+'.lfc'
+ $('command').textContent='python3 replay.py '+(i+1)+' "../LunarFrontier-Linux-x86_64"'
+ $('playLabel').textContent='Play chapter '+serial(i+1)+' on Linux'
+ $('previous').disabled=i===0
+ $('next').disabled=i===rows.length-1
+ $('strip').replaceChildren()
+ r.stills.forEach((url,n)=>{
+  const b=document.createElement('button'), img=new Image()
+  img.alt=label(url)
+  b.title=img.alt
+  b.onclick=()=>show(i,n)
+  img.src=url
+  b.append(img)
+  $('strip').append(b)
+ })
+}
+function show(i,n){
+ i=clamp(i,rows.length)
+ const r=rows[i], files=r.stills
+ if(index!==i)chapter(i)
+ index=i
+ if(n===undefined){
+  const target=milestones[r.chapter]?.[2]
+  const match=target?files.findIndex(url=>url.endsWith('-'+target+'.png')):-1
+  n=match>=0?match:files.length-1
+ }
+ frame=clamp(n,files.length)
+ const url=files[frame]
+ $('shot').src=url
+ $('shot').alt=title(r)+' · '+label(url)
+ $('image').href=url
+ $('caption').textContent=files.length===1&&url.endsWith('00-title.png')?'Only the title screen was captured':label(url)
+ $('frameNum').textContent=(frame+1)+' / '+files.length
+ $('left').disabled=frame===0
+ $('right').disabled=frame===files.length-1
+ const strip=$('strip')
+ Array.from(strip.children).forEach((b,j)=>b.setAttribute('aria-current',String(frame===j)))
+ const active=strip.children[frame], offset=active.getBoundingClientRect().left-strip.getBoundingClientRect().left
+ if(offset<0||offset+active.offsetWidth>strip.clientWidth)strip.scrollLeft+=offset-strip.clientWidth/2+active.offsetWidth/2
+ const hash='#'+(i+1)+'/'+(frame+1)
+ if(location.hash!==hash)history.replaceState(null,'',location.href.split('#')[0]+hash)
+ document.title=serial(i+1)+' · '+title(r)+' · Lunar Frontier'
+}
+function read(){
+ const m=/^#(\d+)(?:\/(\d+))?$/.exec(location.hash)
+ if(m)show(Number(m[1])-1,m[2]?Number(m[2])-1:undefined)
+ else if(index<0)show(0)
+}
+window.addEventListener('hashchange',read)
+window.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName))return
+ const step=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0
+ if(!step)return
+ e.preventDefault()
+ if(e.shiftKey)show(index+step)
+ else show(index,frame+step)
+})
+read()
+</script>
+</body>
+</html>

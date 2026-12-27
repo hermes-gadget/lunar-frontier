@@ -31,6 +31,21 @@ Both desktop presets share one set of assets. The packager compares the PCK, thr
 
 The build rejects a stale [process book](RECIPES.md). After changing a recipe, regenerate it with `tools/lf --headless -s tools/formulary.gd`. The pack audit loads the playable expedition, benchmark scripts and each campaign reference from the exported PCK.
 
+### Check a cold rebuild
+
+Keep the printed source revision with the archives. Check out that revision in a fresh directory, with no imported `.godot` folder. Install the same templates and use the same editor. Run `python3 tools/package.py` there and compare the results with the first export. For example, from a checkout with the verification tools, set `original` and `rebuilt` to the two extracted Linux package directories.
+
+```sh
+python3 -B tools/compare_packs.py "$original/LunarFrontier.pck" "$rebuilt/LunarFrontier.pck"
+python3 -B tests/release/compare_test.py
+```
+
+Use SHA-256 for an exact copy. The second diagnostic answers a narrower question about two trusted Godot 4.8 desktop exports of this project. It reads each file in the pack, checks the engine's stored checksum and compares the payloads. If compiled scenes differ, it uses the system Zstandard library to decompress them, checks the bounds and uniqueness of each `node_ids` array and compares every byte outside the ID values. A difference in another resource, a changed scene property or a missing file fails the check. It neither changes the packs nor validates the native executable. Cold imports can produce new node IDs, so the diagnostic can pass when the archive hashes differ.
+
+### Optional offline companions
+
+The [interactive process book](../tools/line_book/README.md) builds from an imported project and checks itself against the current catalogue. The [flight log](../tools/flight_log/README.md) needs a complete recorded expedition and its audit. Keep both beside the extracted native builds. Neither is required for play. The flight log contains the ending.
+
 ## Play a package
 
 Back up recognised version 1 slots before starting. A normal 2.0 session removes them and keeps player settings. A benchmark session leaves them alone.

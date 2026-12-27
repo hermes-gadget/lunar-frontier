@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Process book · Lunar Frontier</title>
+<style>
+{{css}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="ic-next" viewBox="0 0 24 24"><path d="M8 5l7 7-7 7"/></symbol>
+  <symbol id="ic-back" viewBox="0 0 24 24"><path d="M16 5l-7 7 7 7"/></symbol>
+  <symbol id="ic-open" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+  <symbol id="ic-down" viewBox="0 0 24 24"><path d="M5 8l7 7 7-7"/></symbol>
+  <symbol id="ic-home" viewBox="0 0 24 24"><path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v14"/></symbol>
+  <symbol id="ic-find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></symbol>
+  <symbol id="ic-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6zM17 10.5h1"/></symbol>
+  <symbol id="ic-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 2v1"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+  <symbol id="ic-in" viewBox="0 0 24 24"><path d="M3 12h13m-5-5 5 5-5 5m9-13v16"/></symbol>
+  <symbol id="ic-out" viewBox="0 0 24 24"><path d="M4 4v16m4-8h13m-5-5 5 5-5 5"/></symbol>
+  <symbol id="ic-tool" viewBox="0 0 24 24"><path d="M14 3h5l3 5-4 4-5-1L5 20l-3-3 9-8-1-4zM14 3l3 4 4-1"/></symbol>
+  <symbol id="ic-power" viewBox="0 0 24 24"><path d="M14 2 5 14h6l-1 8 9-12h-6z"/></symbol>
+  <symbol id="ic-time" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 4V2m0 7v5l3 2m3-8 2-2"/></symbol>
+  <symbol id="ic-cycle" viewBox="0 0 24 24"><path d="M6 6a8 8 0 1 1-2 7M6 1v6h6"/></symbol>
+  <symbol id="ic-box" viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5m-10 5v10m-5-17 10 5"/></symbol>
+</svg>
+<header id="bar">
+  <div class="brand"><img src="{{logo}}" alt="Lunar Frontier" width="132" height="37"></div>
+  <h1>Process book</h1>
+  <span class="status">Offline reference</span>
+  <nav aria-label="Book tools">
+    <button id="help" aria-label="How to read this book" title="How to read this book"><svg><use href="#ic-help"/></svg><span>How to read</span></button>
+    <button id="print" aria-label="Print this sheet" title="Print this sheet"><svg><use href="#ic-print"/></svg><span>Print sheet</span></button>
+  </nav>
+</header>
+<div id="work">
+  <button id="scrim" tabindex="-1" aria-hidden="true"></button>
+  <aside aria-label="Index" id="index">
+    <div class="tabbar">
+      <button id="show-recipes" aria-pressed="true">Recipes</button>
+      <button id="show-items" aria-pressed="false">Materials</button>
+      <button id="show-orders" aria-pressed="false">Orders</button>
+      <button id="return" aria-label="Close index"><svg><use href="#ic-close"/></svg></button>
+    </div>
+    <form id="finder" role="search">
+      <label class="query"><svg aria-hidden="true"><use href="#ic-find"/></svg>
+        <input type="search" id="search" placeholder="Recipe, part or equipment" aria-label="Find a recipe, material or order" autocomplete="off" spellcheck="false">
+        <kbd>/</kbd>
+      </label>
+      <div id="filters">
+        <select id="maker" aria-label="Equipment"><option value="">All equipment</option></select>
+        <select id="era" aria-label="Unlock phase"><option value="">All phases</option></select>
+        <select id="kind" aria-label="Method"><option value="">All methods</option><option value="standard">Standard only</option><option value="recovered">Recovered only</option></select>
+      </div>
+      <div class="result-info"><span id="count" role="status"></span><button id="clear" type="button">Clear filters</button></div>
+    </form>
+    <div id="results" aria-label="Results"></div>
+  </aside>
+  <main id="sheet" tabindex="-1">
+    <div id="main-inner">
+      <div id="route">
+        <button id="browse" aria-controls="index" aria-expanded="false"><svg><use href="#ic-find"/></svg>Browse</button>
+        <button id="prior" aria-label="Back to previous sheet" title="Back"><svg><use href="#ic-back"/></svg></button>
+        <button id="next" aria-label="Forward to next sheet" title="Forward"><svg><use href="#ic-next"/></svg></button>
+        <span id="trail"></span>
+        <span class="folio" id="folio"></span>
+      </div>
+      <article id="page"></article>
+      <footer>South Pole &nbsp; / &nbsp; Lunar Frontier 2.0 <span>Nominal rates &nbsp; · &nbsp; No live inventory</span></footer>
+    </div>
+  </main>
+</div>
+<dialog id="notes" aria-labelledby="dialog-title">
+  <div class="modal-header">
+    <h2 id="dialog-title">Using the book</h2>
+    <button id="close" aria-label="Close dialog" autofocus><svg><use href="#ic-close"/></svg></button>
+  </div>
+  <div id="contents"></div>
+</dialog>
+<template id="guide">
+  <p>This book works offline. It never opens a save or checks your stock. Browse by recipe, material or order. Search by name, ingredient, product or equipment. Press <kbd>/</kbd> to search and <kbd>Enter</kbd> to open the first match.</p>
+  <h3>Start with one press</h3>
+  <p>A surface miner delivers one iron breccia every nine seconds. A sintering press needs two every 18 seconds to make one build frame. At full drive they balance. Divert half the ore to a second line and the press will wait for material.</p>
+  <p><a href="#recipe/press" id="example">Open the one-press example</a></p>
+  <h3>Work from an order</h3>
+  <p>Just landed? Open <a id="first-home" href="#order/hearth">Hearth H01</a> and expand the handcraft checklist. Gather the samples and fabricate each part in order. Early machines also have checklists in Build cost.</p>
+  <p>Choose Orders to price Hearth, a programme shipment, a research project, a paid flight or a surface contract. Select any required material to see how many whole batches each source will need. The book uses the full bill. Check your delivery history and on-site stock before committing an order.</p>
+  <h3>Set the line, then the order</h3>
+  <p>Machines run in parallel at the selected drive setting. Batch quantities are for one cycle on one machine. Per-minute rates and active power cover the whole line. An order splits its batches between machines. Its time includes a final partial round. Energy includes only the cycles needed.</p>
+  <p>Machine cycles follow the half-second simulation tick. The estimates assume steady power, cooling, supply and collection. Add time for transport, startup and interruptions. The portable fabricator uses one suit at its base speed.</p>
+  <h3>Read the connections</h3>
+  <p>Select a material row to see its suppliers or uses. Each source is a separate way to meet demand. Following a source sizes the new line for the selected input at 100% drive. The source's own feeds and any co-products still need routes.</p>
+  <p id="tier-note"></p>
+  <p>Filters apply to the index. Related methods also show later phases and recovered processes. Study scientific instruments at an analysis bench to unlock those alternatives. Sandbox opens the catalogue.</p>
+</template>
+<noscript>Enable JavaScript to calculate rates and browse this local file.</noscript>
+<script type="application/json" id="catalogue">{{data}}</script>
+<script>
+{{math}}
+</script>
+<script>
+{{ui}}
+</script>
+</body>
+</html>

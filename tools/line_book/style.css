@@ -1,0 +1,478 @@
+@font-face {
+  font-family: Apogee;
+  src: url("{{title}}") format("truetype");
+  font-display: swap;
+}
+:root {
+  --ink: #14262e;
+  --ink2: #1e343e;
+  --dim: #506164;
+  --mist: #b1c5cd;
+  --paper: #f3f1e8;
+  --shade: #e6e4d9;
+  --rule: #bac1b9;
+  --orange: #ff7741;
+  --oxide: #a23b19;
+  --sea: #16685e;
+  --side: clamp(307px, 25.1vw, 384px);
+  --pad: clamp(24px, 3.5vw, 56px);
+  --label: 600 12px/1.3 "Consolas", "Liberation Mono", monospace;
+}
+* {box-sizing: border-box}
+[hidden], .symbols {display: none !important}
+svg {width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; flex-shrink: 0; vertical-align: middle}
+body {
+  margin: 0; height: 100vh; height: 100dvh; background: var(--paper); color: var(--ink);
+  font: 15px/1.4 "Segoe UI", "Liberation Sans", Arial, sans-serif;
+  font-variant-numeric: tabular-nums; display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+}
+a {text-decoration: none; color: inherit}
+button, input, select {font: inherit; color: inherit; background: none; border: none; border-radius: 0; margin: 0}
+button, select, a {cursor: pointer; touch-action: manipulation}
+button {display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0; font-weight: 600}
+button:disabled {opacity: .4; cursor: default}
+:focus-visible {outline: 3px solid #db4c17; outline-offset: -2px; z-index: 3; position: relative}
+#sheet:focus {outline: 0}
+#bar :focus-visible, #index :focus-visible {outline-color: #ffb181}
+h1, h2, h3, p {margin: 0}
+kbd {font: var(--label); padding: 1px 6px; border: 1px solid currentColor}
+.tile {display: inline-block; width: 1em; aspect-ratio: 1; background-repeat: no-repeat; flex-shrink: 0}
+.part {background-image: url("{{parts}}"); background-size: 1600% 1600%}
+.rock {background-image: url("{{rocks}}"); background-size: 400% 200%}
+.plant {background-image: url("{{machines}}"); background-size: 1000% 900%}
+
+/* Header and index */
+#bar {
+  position: relative; display: flex; height: 72px; background: #101f26; color: var(--paper);
+  border-bottom: 1px solid #3d4e55; align-items: center;
+}
+#bar::after {
+  content: ""; position: absolute; height: 4px; width: 80px; left: 24px; bottom: -2px;
+  background: var(--orange);
+}
+.brand {display: flex; width: var(--side); padding-left: 24px; align-items: center; flex-shrink: 0}
+.brand img {display: block; object-fit: contain}
+h1 {font: 24px/1.1 Apogee, sans-serif; margin: 0 19px 0 var(--pad)}
+.status, .folio, .eyebrow, .result-info, #trail, footer, .direction, .recovered {
+  font: var(--label); text-transform: uppercase; letter-spacing: .072em;
+}
+.status {color: #bfcecf; border-left: 1px solid #536167; padding-left: 18px; font-weight: 400}
+#bar nav {display: flex; align-items: center; gap: 8px; margin-left: auto; padding-right: calc(var(--pad) - 12px)}
+#bar button {height: 38px; color: #e4ebea; padding: 0 12px; font-size: 14px}
+#bar button:hover, #index button:hover {background: #354d56; color: #fff}
+#work {display: grid; grid-template-columns: var(--side) 1fr; min-height: 0}
+#index {
+  background: var(--ink); color: #f5f4ea; display: flex; flex-direction: column;
+  overflow: hidden; border-right: 1px solid #263840; min-width: 0;
+}
+.tabbar {
+  display: flex; margin: 10px 20px 0; gap: 18px; border-bottom: 1px solid #45575d;
+}
+.tabbar button {padding: 9px 2px 10px; border-bottom: 3px solid transparent; color: var(--mist); font-size: 16px}
+.tabbar [aria-pressed="true"] {border-color: var(--orange); color: white}
+#finder {display: grid; gap: 11px; padding: 18px 20px 0}
+.query {
+  height: 42px; background: #0d1b22; padding: 0 11px; align-items: center; border: 1px solid #67797d;
+  color: var(--mist); display: flex; gap: 8px; border-left: 3px solid var(--mist);
+}
+.query input {outline: none !important; color: white; font-size: 14px; width: 100%; min-width: 0; padding: 0; height: 40px}
+.query input::placeholder {color: #b4c5ca; opacity: 1}
+.query:focus-within {border-color: var(--orange)}
+.query kbd {font-size: 12px; color: #b8c7ca; border-color: #647479}
+.query:focus-within kbd, .query:has(input:not(:placeholder-shown)) kbd {display: none}
+#filters {display: grid; grid-template-columns: 1fr 1fr; gap: 8px}
+#maker {grid-column: 1 / -1}
+select {
+  min-width: 0; width: 100%; background: #233943; color: #edf4ef; padding: 0 7px; height: 35px;
+  border: 1px solid #465d65; font-size: 14px;
+}
+select:hover {border-color: #a1b1b4}
+.result-info {display: flex; align-items: center; justify-content: space-between; color: #c6d3d4; height: 33px; font-size: 11px}
+#clear {color: #ff9e75; font: 600 13px "Segoe UI", Arial, sans-serif; padding: 7px 4px}
+#results {overflow: auto; flex: 1; overscroll-behavior: contain; scrollbar-color: #4e6870 var(--ink); border-top: 1px solid #445861}
+#results a {
+  display: flex; align-items: center; border-left: 4px solid transparent; padding: 8px 11px 8px 13px;
+  min-height: 67px; gap: 11px; border-bottom: 1px solid #2c4149;
+}
+#results a:hover {background: var(--ink2)}
+#results .tile {font-size: 45px}
+#results b, #results small {display: block; line-height: 1.3}
+#results b {font-size: 15px; font-weight: 600}
+#results small {margin-top: 4px; font-size: 12.5px; color: var(--mist)}
+#results .tag {font: var(--label); margin-left: auto; color: #ffa97b}
+#results svg {width: 16px; margin-left: auto; opacity: 0}
+#results .tag + svg {margin-left: 0}
+#results a[aria-current] {border-color: var(--orange); background: #334c56; color: #fff}
+#results a[aria-current] small {color: #e1e9e9}
+#results a:hover svg, #results a[aria-current] svg {opacity: 1; color: var(--orange)}
+#results .empty {padding: 22px; color: #c8d5d8}
+#return, #scrim, #browse {display: none}
+
+/* The ivory sheet */
+#sheet {min-width: 0; overflow: auto; scrollbar-color: #98a5a4 var(--shade)}
+#main-inner {margin: 0 auto; padding: 0 var(--pad); max-width: 1260px}
+#route {display: flex; align-items: center; height: 59px; gap: 4px; border-bottom: 1px solid var(--rule)}
+#route button {width: 34px; height: 32px; border: 1px solid #a6b0ae; color: var(--ink)}
+#route button:enabled:hover, #cost:hover, .switch button:hover, .counter button:enabled:hover {background: #d2d9d3}
+#trail {margin-left: 13px}
+.folio {margin-left: auto; white-space: pre; border-right: 6px solid #d85223; padding: 1px 12px 1px 0; color: var(--dim)}
+.hero {display: grid; grid-template-columns: 1fr minmax(209px, 29%); align-items: stretch; gap: 18px}
+.intro {min-width: 0; padding: 26px 0 27px; align-self: center}
+.eyebrow {color: var(--oxide); display: flex; align-items: center; gap: 11px; flex-wrap: wrap; font-size: 13px}
+.recovered {font-size: 10.5px; color: #853111; border: 1px solid #bb653b; padding: 3px 5px 2px; vertical-align: 1px}
+#cost {height: 31px; padding: 0 10px; border: 1px solid #9ca7a3; font: 600 13px "Segoe UI", Arial, sans-serif; color: var(--ink)}
+#cost svg {width: 15px}
+h2 {font: clamp(36px, 3.75vw, 58px)/1.08 Apogee, sans-serif; letter-spacing: -.015em; overflow-wrap: anywhere}
+.hero h2 {margin: 7px 0 23px}
+h2.medium {font-size: clamp(33px, 3.25vw, 47px)}
+h2.long {font-size: clamp(31px, 3.05vw, 45px)}
+.figure {
+  position: relative; display: flex; align-items: center; justify-content: center; min-height: 206px;
+  background-image: linear-gradient(to bottom,#304f4911 1px,transparent 1px), linear-gradient(to right,#304f4911 1px,transparent 1px);
+  background-size: 18px 18px; background-position: 50% 50%; background-color: #eeeee4;
+  border-left: 1px solid #b7c2b9; border-right: 1px solid #b7c2b9; padding: 0 4px 20px;
+}
+.figure .tile {font-size: 171px; z-index: 1}
+.figure .target {position: absolute; inset: 12px 11px 30px; border: 1px solid #566c6c80;
+  clip-path: polygon(0 0, 14px 0, 14px 14px, calc(100% - 14px) 14px, calc(100% - 14px) 0, 100% 0,
+    100% 14px, calc(100% - 14px) 14px, calc(100% - 14px) calc(100% - 14px), 100% calc(100% - 14px), 100% 100%,
+    calc(100% - 14px) 100%, calc(100% - 14px) calc(100% - 14px), 14px calc(100% - 14px), 14px 100%, 0 100%,
+    0 calc(100% - 14px), 14px calc(100% - 14px), 14px 14px, 0 14px)}
+.figure .caption {
+  position: absolute; bottom: 8px; text-align: center; color: #405859; font-size: 13px; line-height: 1.15;
+  font-weight: 600; padding: 2px 4px; max-width: 97%; background: #eeeee4;
+}
+.caption svg, .product-link svg {margin-left: 6px; width: 16px; height: 16px}
+a.figure:hover .caption, .product-link:hover {color: var(--oxide); text-decoration: underline}
+#metrics {display: flex; align-items: center}
+#metrics > div {display: flex; padding: 0 clamp(12px,1.9vw,32px); align-items: center; gap: 10px}
+#metrics > div:first-child {padding-left: 0}
+#metrics > div:last-child {padding-right: 0}
+#metrics > div + div {border-left: 1px solid #a5afa8}
+#metrics svg {width: 23px; height: 23px; color: var(--sea); stroke-width: 1.6}
+#metrics strong {font-size: clamp(18px,1.45vw,25px); line-height: 1.3; white-space: nowrap}
+#metrics span {display: block; color: var(--dim); font-size: 13px}
+.controls {
+  display: flex; gap: 16px; align-items: center; justify-content: space-between; background: var(--shade);
+  padding: 14px 20px 16px; border-top: 2px solid #344449; border-bottom: 1px solid #adb5ad;
+}
+.controls label, legend {display: block; color: var(--ink); background: none; font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 6px}
+fieldset {margin: 0; border: 0; padding: 0; min-width: 0}
+fieldset div, .counter > div, .switch {display: flex}
+.counter > div {border: 1px solid #97a49e; background: #fffef7}
+.counter input {
+  line-height: 34px; text-align: center; flex: 1 1 auto; font-size: 16px; font-weight: 600;
+  width: 64px; color: var(--ink); appearance: textfield; padding: 0;
+}
+.counter input::-webkit-inner-spin-button, .counter input::-webkit-outer-spin-button {appearance: none; margin: 0}
+.counter button {width: 36px; height: 34px; font-size: 21px; font-weight: 400}
+.counter button:first-child {border-right: 1px solid #b4b9ae}
+.counter button:last-child {border-left: 1px solid #b4b9ae}
+fieldset button, .switch button {height: 36px; border: 1px solid #97a49e; padding: 0 clamp(10px,1.1vw,20px); font-size: 14px}
+fieldset button + button, .switch button + button {border-left: 0}
+fieldset button:hover {background: #cdd5ce}
+fieldset button[aria-pressed="true"], .switch button[aria-pressed="true"] {
+  border-color: var(--ink); box-shadow: inset 0 -3px var(--orange); background: var(--ink); color: white;
+}
+.manual {display: flex; align-items: center; gap: 12px; color: var(--dim)}
+
+/* Material schedule */
+.section-title {display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 23px 0 11px}
+h3 {font: 24px/1.2 Apogee, sans-serif}
+.section-title > span {font: var(--label); color: var(--dim)}
+table {width: 100%; border-collapse: collapse; border-top: 2px solid var(--ink); table-layout: fixed}
+th, td {text-align: right; padding: 0 5px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere}
+thead th {font-weight: 600; color: #4e6062; font-size: 13px; line-height: 32px}
+th:first-child {text-align: left; width: 42%}
+th:nth-child(2) {width: 8%}
+th:nth-child(3) {width: 12%}
+th:nth-child(4) {width: 17%}
+th:nth-child(5) {width: 16%}
+th:last-child {width: 5%}
+tbody th {padding: 0}
+tbody tr {cursor: pointer}
+tbody tr:hover {background: #e4e8de}
+tbody tr.active {box-shadow: inset 4px 0 var(--sea); background: #dce8df}
+tbody button {text-align: left; padding: 6px 7px 6px 12px; gap: 10px; width: 100%; justify-content: flex-start}
+.direction {display: flex; gap: 3px; width: 59px; color: #536569; align-items: center; flex-shrink: 0}
+.direction svg {width: 18px}
+.out .direction {color: var(--sea)}
+tbody .tile {font-size: 46px}
+tbody b {font-size: 16px}
+td {font-size: 15px}
+td small {display: block; font-size: 12px; color: #4f6060}
+td:last-child svg {width: 15px; color: #607374}
+tr.active td:last-child svg {color: var(--sea); stroke-width: 3}
+.flow {font-weight: bold; font-size: 17px}
+.totals {display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 0; border-bottom: 1px solid var(--rule); color: var(--dim); font-size: 14px}
+.totals svg {width: 17px; height: 17px; color: var(--sea); margin-right: 5px; vertical-align: -3px}
+.totals b {margin-left: 5px; color: var(--ink)}
+.split {margin-left: auto}
+.notice {color: var(--oxide); font-size: 14px; font-weight: 600; padding: 9px 0 0}
+#connections {margin-top: 25px}
+#connections h3 {overflow-wrap: anywhere}
+#connections > p {margin: 9px 0 13px; color: var(--dim); font-size: 14px}
+#connections .section-title {margin-bottom: 7px}
+.switch {flex-shrink: 0}
+.switch button {height: 33px; font-size: 13px}
+.related, .bill a {
+  display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 5px;
+  border-bottom: 1px solid var(--rule); font-size: 15px;
+}
+.related:first-child, .bill a:first-child {border-top: 2px solid var(--ink)}
+.related:hover, .bill a:hover {background: #e0e5db}
+.related .tile {font-size: 54px}
+.related .method {flex: 1}
+.related b {font-size: 16px}
+.related small {display: block; font-size: 13px; color: var(--dim); line-height: 1.4; margin-top: 2px}
+.related > span:nth-last-child(2) {text-align: right}
+.related strong {white-space: nowrap}
+.related .balance {font-size: 14px; font-weight: 600; color: var(--sea); margin-right: 10px}
+.related .balance.short {color: var(--oxide)}
+.related svg, .bill svg {color: var(--oxide)}
+.related .recovered {margin-left: 5px}
+footer {margin-top: 38px; border-top: 1px solid var(--rule); padding: 16px 0 24px; color: var(--dim); font-size: 11px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: space-between}
+dialog {width: min(93vw, 620px); max-width: 93vw; max-height: 88dvh; padding: 0; border: none; color: var(--ink); background: var(--paper); box-shadow: 0 16px 55px #0005}
+dialog::backdrop {background: #0b202bc2}
+.modal-header {display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 8px 24px; border-top: 4px solid var(--orange); background: var(--ink); color: var(--paper); position: sticky; top: 0; z-index: 4}
+.modal-header h2 {font-size: 23px}
+#close {width: 40px; height: 40px}
+#close:hover {background: #324951}
+#contents {padding: 20px 24px 24px}
+#contents p {margin-top: 12px; line-height: 1.55}
+#contents p:first-child {margin-top: 0}
+#contents h3 {margin-top: 24px; font-size: 21px}
+#example, #first-home {color: var(--oxide); text-decoration: underline; font-weight: 700}
+.equipment {display: flex; gap: 19px; align-items: center; margin-bottom: 20px}
+.equipment .tile {font-size: 120px}
+#contents .equipment h3 {font-size: 25px; margin: 8px 0}
+.bill a {gap: 12px}
+.bill .tile {font-size: 46px}
+.bill b {flex: 1}
+.bill span:nth-last-child(2) {width: 84px; text-align: right; color: var(--dim)}
+.order, .requests {border-top: 2px solid var(--ink); padding-top: 18px}
+.order > p {max-width: 72ch; margin-bottom: 13px}
+.order .bill + p {margin-top: 15px; color: var(--dim)}
+.request {
+  display: flex; gap: 16px; align-items: center; min-height: 44px; padding: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.requests h3 {margin-bottom: 10px}
+.request:hover {background: #e0e5db}
+.request span:first-child {color: var(--dim); width: 148px}
+.request b {flex: 1}
+.request svg {color: var(--oxide)}
+#connections + .requests {margin-top: 24px}
+.minimum {border-left: 4px solid var(--sea); background: #e2e9df; padding: 11px 16px; font-size: 14px}
+.minimum p {margin-top: 5px}
+.minimum a {text-decoration: underline; color: var(--sea)}
+.hand {margin-top: 16px; font-size: 14px; background: #e2e9df; padding: 0 12px}
+.hand summary {color: #134f47; font-weight: 700; padding: 12px 0; cursor: pointer}
+.hand[open] {padding-bottom: 12px}
+.hand .legend {padding-top: 8px; font: var(--label); text-transform: uppercase; color: var(--sea)}
+.hand .task, .task label {display: flex; align-items: center; gap: 9px}
+.hand .task {border-bottom: 1px solid var(--rule)}
+.task label {flex: 1; cursor: pointer; min-height: 43px}
+.task input {width: 18px; height: 18px; accent-color: var(--sea); flex-shrink: 0}
+.task .tile {font-size: 36px}
+.task input:checked ~ span, .task input:checked ~ b {text-decoration: line-through; color: var(--dim)}
+.task b {margin-left: auto; white-space: nowrap}
+.task a {color: var(--sea); padding: 10px 8px}
+.task a:hover {background: #c8dacf}
+.hand p {margin-top: 10px}
+@media (max-width: 515px) {
+  .task .tile {display: none}
+  .hand .task {gap: 3px}
+  .task a {padding: 10px 4px}
+}
+
+@media (max-width: 1160px) {
+  :root {--pad: 24px; --side: 296px}
+  #metrics svg {display: none}
+  #metrics > div {padding: 0 14px}
+  .controls {padding-left: 12px; padding-right: 12px; gap: 7px}
+  fieldset button {padding: 0 9px}
+  .counter button {width: 32px}
+  .hero {grid-template-columns: 1fr 194px}
+  .eyebrow {font-size: 12px}
+  #finder {padding-left: 14px; padding-right: 14px}
+  .direction {width: 28px}
+  .direction svg {display: none}
+  .related {gap: 12px}
+  .related .balance {margin-right: 0}
+  td {font-size: 14px}
+  .flow {font-size: 16px}
+  .split {margin-left: 0}
+}
+@media (max-width: 984px) {
+  .hero {grid-template-columns: 1fr 153px; gap: 10px}
+  .figure .tile {font-size: 144px}
+  .figure .caption {font-size: 11px}
+  .status {display: none}
+  .controls {display: grid; grid-template-columns: 1fr 1fr; gap: 11px 15px}
+  fieldset {grid-column: 1 / -1; grid-row: 2}
+  fieldset button {flex: 1}
+  .counter input {width: 100%}
+  .counter button {width: 40px; flex-shrink: 0}
+  #metrics > div {padding: 0 9px}
+  #metrics span {font-size: 12px}
+  .direction {font-size: 10px; width: 23px}
+  tbody button {gap: 4px}
+  tbody .tile {font-size: 36px}
+  tbody b {font-size: 14px}
+  .related {display: grid; grid-template-columns: 46px minmax(0,1fr) auto 18px; gap: 4px 11px}
+  .related .tile {font-size: 46px; grid-row: 1 / 3}
+  .related .method {grid-column: 2; grid-row: 1 / 3}
+  .related .balance {grid-column: 3; grid-row: 2; text-align: right; font-size: 12px}
+  .related > span:nth-last-child(2) {grid-column: 3; grid-row: 1}
+  .related svg {grid-column: 4; grid-row: 1 / 3}
+}
+@media (max-width: 830px) {
+  :root {--side: 168px; --pad: clamp(16px,4vw,28px)}
+  #bar {height: 64px}
+  .brand {padding-left: var(--pad)}
+  .brand img {width: 120px; height: 34px}
+  h1 {font-size: 22px; margin-left: 0}
+  #return, #browse {display: inline-flex}
+  #return {margin-left: auto; width: 44px; height: 44px}
+  #route #browse {width: auto; min-width: 88px; border-color: var(--ink); background: var(--ink); color: white; margin-right: 5px; gap: 4px; font-size: 14px}
+  #route #browse:hover {background: var(--ink2)}
+  #work {display: block}
+  #sheet {height: 100%}
+  #index {display: none; position: fixed; z-index: 8; top: 0; left: 0; height: 100%; width: min(95vw, 405px)}
+  .browsing #index {display: flex}
+  .browsing #scrim {display: block; position: fixed; inset: 0; background: #08191f9c; z-index: 7}
+  #results a {min-height: 62px}
+  #search, select {font-size: 16px}
+  .controls {padding: 12px 16px}
+  .counter button {height: 40px}
+  fieldset button {height: 40px}
+  #metrics strong {font-size: 19px}
+  #metrics > div {padding: 0 14px}
+  .hero {grid-template-columns: minmax(0,1fr) 185px}
+  .figure .tile {font-size: 162px}
+}
+@media (max-width: 657px) {
+  .tabbar {gap: 12px; margin: 8px 12px 0}
+  .tabbar button {font-size: 14px}
+  #return {width: 34px}
+  .request {display: grid; grid-template-columns: minmax(0, 1fr) auto 22px; gap: 1px 10px; font-size: 14px}
+  .request span:first-child {font-size: 12px; width: auto}
+  .request b {grid-column: 1}
+  .request span:nth-last-child(2), .request svg {grid-row: 1 / 3}
+  .request span:nth-last-child(2) {grid-column: 2}
+  .request svg {grid-column: 3}
+  #bar {height: 58px}
+  #bar::after {left: var(--pad); width: 58px; height: 3px}
+  .brand {width: auto}
+  .brand img {width: 96px; height: 29px}
+  h1 {font-size: 18px; margin-left: 14px; margin-right: 0}
+  #bar button {width: 39px; height: 39px; padding: 0}
+  #bar nav {gap: 0; padding-right: 8px}
+  #bar button span, .folio {display: none}
+  #route {height: 54px}
+  #route button {height: 34px}
+  #trail {font-size: 10px; margin-left: auto; padding-left: 4px; text-align: right; letter-spacing: .04em}
+  .hero {display: block; position: relative; min-height: 180px}
+  .intro {padding: 16px 0}
+  .eyebrow {font-size: 11px; gap: 5px; padding-right: 110px}
+  #cost {font-size: 12px; height: 30px; padding: 0 7px; gap: 5px}
+  .hero h2 {margin: 9px 0 18px; width: calc(100% - 107px); min-height: 55px; font-size: 29px}
+  .hero h2.long, .hero h2.medium {font-size: 24px; min-height: 60px}
+  .figure {position: absolute; right: 0; top: 8px; width: 100px; height: 104px; padding: 0; min-height: 0; border: none; background-size: 12px 12px}
+  .figure .target {inset: 0}
+  .figure .tile {font-size: 100px}
+  .figure .caption {display: none}
+  #metrics {justify-content: space-between}
+  #metrics strong {font-size: 17px}
+  #metrics > div {padding: 0 10px; flex: 1; justify-content: center}
+  #metrics > div:first-child {justify-content: flex-start}
+  #metrics > div:last-child {justify-content: flex-end}
+  #metrics span {font-size: 12px}
+  .controls {padding: 10px 12px 14px; gap: 8px 12px}
+  .controls > * {min-width: 0}
+  .counter label, legend {margin-bottom: 4px}
+  .counter input {min-width: 0; width: 52px}
+  .counter button {width: 35px}
+  fieldset button {font-size: 14px; padding: 0 3px}
+  .section-title {margin: 18px 0 9px}
+  h3 {font-size: 20px}
+  .section-title > span {font-size: 10px; text-align: right}
+  th:first-child {width: 38%; text-align: left}
+  th:nth-child(2) {width: 12%}
+  th:nth-child(3) {width: 14%}
+  th:nth-child(4) {width: 17%}
+  th:nth-child(5) {width: 19%}
+  th:last-child, td:last-child {display: none}
+  thead th {font-size: 11px; padding: 8px 1px; line-height: 1.2}
+  tbody button {padding: 8px; position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 5px}
+  tbody .tile {font-size: 34px; grid-column: 1; grid-row: 1 / 3}
+  tbody b {font-size: 13px; grid-column: 2; overflow-wrap: anywhere; line-height: 1.25}
+  .direction {grid-column: 2; font-size: 9px; width: auto}
+  td, .flow {font-size: 13px; padding: 0 2px; line-height: 1.4}
+  td small {font-size: 10px}
+  .totals {gap: 6px 11px; font-size: 12px}
+  .totals b {margin-left: 2px}
+  #connections {margin-top: 18px}
+  #connections .section-title {flex-wrap: wrap; gap: 9px}
+  .switch button {font-size: 12px; height: 34px}
+  #connections > p, .notice, .manual {font-size: 13px}
+  .related {gap: 4px 8px; padding: 11px 0; grid-template-columns: 45px minmax(0,1fr) minmax(78px,auto) 14px}
+  .related .tile {font-size: 44px}
+  .related b, .related strong {font-size: 14px}
+  .related .recovered {display: inline-block; margin-left: 0}
+  .related small, .related .balance {font-size: 12px}
+  .related > span:nth-last-child(2) {max-width: 102px}
+  .related svg {width: 14px}
+  footer {font-size: 10px}
+  #contents {padding: 16px}
+  .equipment .eyebrow {padding-right: 0}
+  .equipment .tile {font-size: 84px}
+  #contents .equipment h3 {font-size: 20px}
+  .bill a {gap: 7px; font-size: 14px}
+  .bill .tile {font-size: 34px}
+  .bill span:nth-last-child(2) {width: 60px}
+}
+@media (max-width: 392px) {
+  :root {--pad: 11px}
+  .brand img {width: 81px}
+  h1 {font-size: 16px; margin-left: 9px}
+  #bar button {width: 34px}
+  .hero h2 {font-size: 26px}
+  .hero h2.medium, .hero h2.long {font-size: 22px}
+  .counter button {width: 28px}
+  #metrics strong {font-size: 15px}
+  #metrics span {font-size: 11px}
+  .section-title > span {max-width: 125px}
+  .controls {padding: 10px 8px}
+  tbody .tile {display: none}
+  tbody button {display: block}
+  td, .flow {font-size: 12px}
+  .related .tile {display: none}
+  .related {grid-template-columns: 0 minmax(0,1fr) minmax(78px,auto) 12px; gap: 4px}
+}
+@media print {
+  @page {size: portrait; margin: 13mm}
+  body {height: auto; display: block; overflow: visible; color: #111; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact}
+  #work, #sheet {display: block; overflow: visible; height: auto}
+  #bar {height: 46px; padding: 0 14px}
+  .brand {width: 170px; padding: 0}
+  .brand img {width: 96px}
+  #bar nav, #index, #route button, #cost, .counter button, fieldset button[aria-pressed=false], .switch button[aria-pressed=false], #scrim {display: none !important}
+  #main-inner {padding: 0}
+  #route {height: 38px}
+  #trail {margin-left: 0}
+  .hero h2 {font-size: 34px}
+  .controls {display: flex; padding: 7px 12px}
+  .counter input {width: 65px}
+  .controls label, legend {font-size: 12px}
+  .controls button, .counter input {line-height: 26px; height: auto; padding: 0 9px}
+  .related, table tr, .section-title {break-inside: avoid}
+  .section-title {break-after: avoid}
+  .section-title, #connections {margin-top: 14px}
+  #connections .related {display: flex; padding: 4px 0}
+  #connections .related .tile {font-size: 40px}
+  .related .balance {margin-left: auto}
+  .related .method {flex: 1}
+  .related svg {display: none}
+}
