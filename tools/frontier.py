@@ -32,6 +32,8 @@ LEGS = {
     "ice": ("frozen", []),
     "haul": ("first_load", []),
     "return": ("homeward", []),
+    "treatment": ("treatment", []),
+    "water": ("waterworks", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {

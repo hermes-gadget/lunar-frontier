@@ -106,6 +106,8 @@ The planner's **On site** tab includes nearby machines and incoming parcels. A *
 
 ### Loading and scheduling a job
 
+If a job is waiting for a part in the same queue, select the job that makes that part and choose **Run next / Move**. Use **Run next** to put it first, or select the job it should follow. A machine that has already taken ingredients finishes its current cycle before changing tools. Any remaining cycles resume after the urgent job.
+
 Choose **Queue inputs** at a machine, or open **Cargo access → Store**. **Store queued inputs** moves the matching parts from your pack for all orders, including later ingredients. The calculation credits current stock, committed inputs, useful products made earlier in the queue and parcels on live lines. Space stays available for the next cycle. A full output buffer still needs unloading.
 
 Open a depot's **Intake limits** to cap a material, pause new intake or lift the restriction. Use the D-pad, arrows or the on-screen controls to set an exact count. An existing pile can be larger than the new cap. Parcels already on the conveyor may still arrive. The limit is copied into a blueprint.
@@ -115,6 +117,8 @@ Open **Field desk → Power forecast**. The orange line shows steady demand with
 **Shift clock → Until tracked order is ready** waits for all finished goods in local construction stock. It stops for a grid interruption, a forecast warning, oxygen at 30%, a heat trip or 35 seconds without progress. Check nearby machine outputs and conveyor status when a job stalls.
 
 ## Driving and clearing a route
+
+The display above Kestrel's cargo deck shows the heaviest material and the combined mass on board. Open **Cargo deck** for the full manifest. The rover can carry 1,100 kg before the suspension upgrade. Park close to a new build site to supply it directly.
 
 Select a survey return on the map to keep its bearing and range below the compass in both driving views. The arrow points toward the destination relative to your current view. The diamond marks it in the landscape. Clear tracking on the map to remove both.
 
@@ -127,6 +131,24 @@ If **Chassis grounded** appears, step out and select **Deploy jacks** on the par
 If a boulder catches the front or rear of the chassis, back clear and step down. Aim at the loose stone within 8 m and hold **Interact** to split it. Releasing early cancels the cut. The cutter uses 2–4% suit charge and recovers loose fill for grading. Splitting a stone leaves the local mineral seams intact.
 
 Check the atlas while a factory is running. **Power** shows output, load and energy in storage. **Freight** shows the actual parcels delivered over the last minute. **Pressure** lists occupied volumes and their air status. Choose a row with the arrow keys or D-pad, then use Enter or A to mark the destination.
+
+### Record a route for Tern
+
+1. Place a Tern exchange near your production depot. Connect power. Keep a depot within 22 m of each exchange.
+2. Open Kestrel's **Route recorder** within 40 m of the first exchange. Drive a safe route with enough room to turn around. Stepping out ends the recording. You can put the second exchange at the destination afterwards, within 40 m of the last sample.
+3. Use **Follow recording** in Kestrel or select either end in **Polar atlas → Freight**. The arrow follows the bends. The distance is the length remaining along the trail. If you leave the trail, follow **Rejoin** to return. You still control speed, steering and braking. Replacing the recording preserves services that are already running.
+4. Use **Plan drive kit** to check the parts and queue the work at the relevant machines. Bring one kit per Tern to the exchange where the cargo originates. A parked Kestrel or depot can supply the kit within 22 m. The loaded cargo travels from the origin to the destination regardless of the direction you drove.
+5. Open **Freight**. Choose the origin, the goods and the destination. Check the cost and the source of each kit before commissioning. A distant terminal can be pinned for navigation. Stand within 22 m of the origin to start the service.
+
+### Programme deliveries
+
+Open **Programme → Shipment**. Each line shows how many units you carry and how many you have already sent. Choose **Pin handover** to find a desk. Within 13 m of Hearth or a depot, the page counts eligible local stock and previews the exact delivery. **Deliver here** spends only the outstanding quantity, using the pack first, then parked rovers and depots within 22 m of the desk. Partial deliveries count. Return to **Objectives** to check any remaining work.
+
+### Process the first ice
+
+Bring ice to a depot and belt it to a purifier. Queue two runs of the basic wash, then two runs of sterile water. Supply the filters as solids. A pipe takes the remaining water to the electrolyser. A second pipe sends oxygen to a Precision cell with seals. Schedule the cartridge job so the cell asks for oxygen.
+
+The finished packs and cartridges travel on belts. Direct both back to the delivery depot. Leave room for spare hydrogen at the electrolyser or route it to a reservoir. A full output buffer stops the machine even when there is plenty of input.
 
 ## Default inputs
 

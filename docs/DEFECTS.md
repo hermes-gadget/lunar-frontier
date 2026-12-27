@@ -41,6 +41,14 @@
 | F35 | Reloading a staffed home displayed a false outage until the first grid step. | Restore the state of each circuit from its supplies. The fixture checks a live home and a separate outage without advancing time |
 | F36 | An annex could consume all the gas needed to cycle the lock from outside. | Protect 18 units for entry. Unpowered egress still works. Replayed construction and entry with the remaining gas in a normal campaign |
 | F37 | After installing another empty bank in shadow the forecast still advised adding a bank. | Compare usable output with a charged replay of the local circuit. Direct the player to the empty bank, low-priority loads or a limiting cable |
+| F38 | A wired H01 had a pole extending down through the aisle. | Moved the fitting above the ceiling. Replayed the two-cable home and measured the mounted height after reload. |
+| F39 | An oxygen pipe passed through installed equipment. | Offer a priced detour and preserve goods on the line. Replayed the obstructed network. |
+| F40 | Kestrel looked empty with 33 kg of ice aboard. | Added a load gauge and lower deck loads. Verified empty, small and mixed loads on Low and High. |
+| F41 | A kit at the Tern exchange could look missing. | Show actual eligible stock at the origin and offer to pin it. Tested local and remote supply. |
+| F42 | A stalled winding blocked the order for its own coils. | Added queue reordering, then replayed the pilot's order with a save between cycles. |
+| F43 | A straight bearing back from the mine sent the driver across steep ground. | Follow either direction of a recorded drive. Check long trips and multi-route interchanges. |
+| F44 | The delivery counter looked empty with a complete order in the pack. | Split available and sent quantities. Tested the same order at the mine and the depot. |
+| F45 | The independent pilot rolled Kestrel several times crossing broken terrain at high speed. | Recovered with jacks and returned in low range. Measure rollover behaviour and the warnings available to the driver. |
 
 ## Original campaign archive
 
