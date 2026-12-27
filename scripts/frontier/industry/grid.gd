@@ -9,11 +9,23 @@ const SOURCES:=["solar","tracking","fission","receiver","iris"]
 const FLUX:=180. # kJ of recoverable electricity per oxygen/hydrogen pair
 var networks:={}
 var _paths:={}
-var _wires:={}
+var _wires:Array[Dictionary]=[]
+var _plain:Array[Dictionary]=[]
+var _isolated:Array[Dictionary]=[]
+var _switched:Array[Dictionary]=[]
 var _revision:=-1
 var _graph:={}
-var _state:={}
-var _sequence:=[]
+var _connected:={}
+var _priorities:Array[int]=[]
+var _sequence:Array[Dictionary]=[]
+var _loads:Array[Dictionary]=[]
+var _reserves:Array[Dictionary]=[]
+const GENERATOR:=1
+const STORE:=2
+const CELL:=4
+var _feeds:={}
+var _branches:={}
+var _direct:={}
 var _supply:={}
 var _generation:={}
 var _drawn:={}
@@ -110,11 +122,16 @@ static func _raw(m:Dictionary,stamp:float,solar:Variant,dir:Vector3,offset:=0.)-
 
 func _changed(net:RefCounted)->bool:
 	if _revision!=net.revision:return true
-	for id:int in _wires:
-		var line:Dictionary=_wires[id]
-		if _state[id]!=_live(net,line):return true
-	for m:Dictionary in _sequence:
-		if _state[m.id]!=m.priority:return true
+	# Only a link terminating on a pylon has a second breaker. Its
+	# *effective* state matters, even when both endpoints are isolated.
+	for line:Dictionary in _plain:
+		if not line.enabled:return true
+	for line:Dictionary in _isolated:
+		if line.enabled:return true
+	for line:Dictionary in _switched:
+		if _connected[line.id]!=_live(net,line):return true
+	for i in _sequence.size():
+		if _sequence[i].priority!=_priorities[i]:return true
 	return false
 
 
@@ -129,23 +146,53 @@ func _rebuild(net:RefCounted)->void:
 	_revision=net.revision
 	_graph.clear()
 	_paths.clear()
-	_state.clear()
+	_connected.clear()
+	_priorities.clear()
 	_wires.clear()
+	_plain.clear()
+	_isolated.clear()
+	_switched.clear()
 	_sequence.clear()
+	_feeds.clear()
+	_reserves.clear()
+	_supply.clear()
+	_generation.clear()
+	_drawn.clear()
 	networks.clear()
+	var tiers:={}
 	for id:int in net.machines:
 		_graph[id]=[]
 		var m:Dictionary=net.machines[id]
 		m.bus=0
-		_state[id]=m.priority
-		_sequence.append(m)
-	_sequence.sort_custom(func(a:Dictionary,b:Dictionary)->bool:
-		return a.id<b.id if a.priority==b.priority else a.priority<b.priority)
+		if not tiers.has(m.priority):tiers[m.priority]=[]
+		tiers[m.priority].append(id)
+	# Sort plain numbers instead of comparing two machine dictionaries
+	# for every comparison. This also determines the stable bus root.
+	var levels:=tiers.keys()
+	levels.sort()
+	for level in levels:
+		var ids:Array=tiers[level]
+		ids.sort()
+		for id:int in ids:
+			var m:Dictionary=net.machines[id]
+			_sequence.append(m)
+			_priorities.append(level)
+			var flags:=GENERATOR if m.kind in SOURCES else 0
+			if m.kind in STORAGE:flags|=STORE
+			if m.kind=="fuel_cell":flags|=CELL
+			if flags:_feeds[id]=flags
+			if flags&(STORE|CELL):_reserves.append(m)
 	for line:Dictionary in net.links.values():
 		if line.kind!="power":continue
-		_wires[line.id]=line
-		_state[line.id]=_live(net,line)
-		if _state[line.id]:
+		_wires.append(line)
+		var live:bool=line.enabled
+		if net.machines[line.a].kind=="pylon" or net.machines[line.b].kind=="pylon":
+			_switched.append(line)
+			live=_live(net,line)
+		elif live:_plain.append(line)
+		else:_isolated.append(line)
+		_connected[line.id]=live
+		if live:
 			_graph[line.a].append(line)
 			_graph[line.b].append(line)
 	for m:Dictionary in _sequence:
@@ -157,48 +204,98 @@ func _rebuild(net:RefCounted)->void:
 		var i:=0
 		while i<queue.size():
 			var uid:int=queue[i]
-			var node:Dictionary=net.machines[uid]
 			i+=1
-			if node.kind in SOURCES:bus.sources.append(uid)
-			if node.kind in STORAGE:bus.stores.append(uid)
-			if node.kind=="fuel_cell":bus.cells.append(uid)
+			var flags:int=_feeds.get(uid,0)
+			if flags&GENERATOR:bus.sources.append(uid)
+			if flags&STORE:bus.stores.append(uid)
+			if flags&CELL:bus.cells.append(uid)
 			for line:Dictionary in _graph[uid]:
 				var other:int=line.b if uid==line.a else line.a
 				if net.machines[other].bus!=0:continue
 				net.machines[other].bus=m.id
 				queue.append(other)
+	_index_branches()
+
+
+func _index_branches()->void:
+	# Strip terminal branches without generation or storage. Each such
+	# load has exactly one way back to the remaining network. Never strip
+	# a source, a cell, a store or any part of a ring.
+	_branches.clear()
+	_direct.clear()
+	var degree:={}
+	var tips:Array[int]=[]
+	for id:int in _graph:
+		if _feeds.has(id):continue
+		var count:int=_graph[id].size()
+		if count==1:tips.append(id)
+		elif count>1:degree[id]=count
+	while not tips.is_empty():
+		var id:int=tips.pop_back()
+		for edge:Dictionary in _graph[id]:
+			var other:int=edge.b if edge.a==id else edge.a
+			if _branches.has(other):continue
+			_branches[id]=edge
+			if _feeds.get(other,0)&GENERATOR:_direct[id]=edge
+			if other in degree:
+				degree[other]-=1
+				if degree[other]==1:tips.append(other)
+			break
 
 
 # Build candidate feeds lazily. The first hop is nearest the consuming machine.
 func _routes(id:int,bus:Dictionary)->Array:
 	if id in _paths:return _paths[id]
+	var pending:int=bus.sources.size()+bus.stores.size()+bus.cells.size()
+	if pending==0:return []
+	if id in _branches:
+		var parent:=id
+		var branch:=[]
+		while parent in _branches and parent not in _paths:
+			var edge:Dictionary=_branches[parent]
+			branch.append(edge)
+			parent=edge.b if parent==edge.a else edge.a
+		# Every producer is the same number of additional hops away.
+		# Preserve the parent's breadth-first ties and multiply losses
+		# in the exact same source-to-load order as the full search.
+		var routes:=[]
+		for supply:Array in _routes(parent,bus):
+			var loss:float=supply[2]
+			for i in range(branch.size()-1,-1,-1):loss*=1.-branch[i].loss
+			routes.append([supply[0],branch+supply[1],loss,supply[3]])
+		_paths[id]=routes
+		return routes
 	var bins:=[[],[],[]]
 	var previous:={id:null}
 	var queue:=[id]
 	var index:=0
-	var sources:Dictionary={}
-	for uid:int in bus.sources:sources[uid]=0
-	for uid:int in bus.stores:sources[uid]=1
-	for uid:int in bus.cells:sources[uid]=2
-	while index<queue.size() and not sources.is_empty():
+	while index<queue.size() and pending>0:
 		var uid:int=queue[index]
 		index+=1
-		if uid in sources:
+		var flags:int=_feeds.get(uid,0)
+		if flags:
 			var segment:=[]
 			var cursor:=uid
 			var loss:=1.
 			while cursor!=id:
 				var line:Dictionary=previous[cursor]
-				segment.push_front(line)
+				segment.append(line)
 				loss*=1.-line.loss
 				cursor=line.b if line.a==cursor else line.a
-			if uid in bus.sources:bins[0].append([uid,segment,loss,0])
-			if uid in bus.stores:bins[1].append([uid,segment,loss,1])
-			if uid in bus.cells:bins[2].append([uid,segment,loss,2])
-			sources.erase(uid)
+			segment.reverse()
+			if flags&GENERATOR:
+				bins[0].append([uid,segment,loss,0])
+				pending-=1
+			if flags&STORE:
+				bins[1].append([uid,segment,loss,1])
+				pending-=1
+			if flags&CELL:
+				bins[2].append([uid,segment,loss,2])
+				pending-=1
+			if not pending:break
 		for edge:Dictionary in _graph[uid]:
 			var other:int=edge.b if uid==edge.a else edge.a
-			if previous.has(other):continue
+			if previous.has(other) or _branches.has(other):continue
 			queue.append(other)
 			previous[other]=edge
 	_paths[id]=bins[0]+bins[1]+bins[2]
@@ -206,27 +303,47 @@ func _routes(id:int,bus:Dictionary)->Array:
 
 
 func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
+	if need<=0. or bus.available<=0.:return 0.
+	# The only cable from a terminal to a generator is always its first
+	# choice. If this one offer covers the load, avoid constructing routes
+	# to backup sources. Partial claims still take the ordered path below.
+	if need>.000001 and id in _direct:
+		var line:Dictionary=_direct[id]
+		var producer:int=line.b if line.a==id else line.a
+		var factor:float=1.-line.loss
+		var free:float=_generation[producer]
+		if free*factor>=need and (line.limit-line.flow)*factor>=need:
+			var kw:=need/factor
+			_generation[producer]=free-kw
+			line.flow+=kw
+			bus.available-=kw
+			bus.loss+=kw-need
+			return need
 	var remaining:=need
 	var claims:=[]
-	if need<=0. or bus.available<=0.:return 0.
-	for route:Array in _routes(id,bus):
-		if charging and route[3]!=0:break
+	var feeds:Array=_paths[id] if id in _paths else _routes(id,bus)
+	for route:Array in feeds:
+		var generated:bool=route[3]==0
+		if charging and not generated:break
 		var source:int=route[0]
-		var offer:float=_generation[source] if route[3]==0 else _supply.get(source,0.)
+		var ledger:Dictionary=_generation if generated else _supply
+		var offer:float=ledger.get(source,0.)
 		if offer<=0.:continue
-		var delivered:=minf(remaining,offer*route[2])
-		for edge:Dictionary in route[1]:
-			delivered=minf(delivered,maxf(0.,edge.limit-edge.flow)*route[2])
+		var efficiency:float=route[2]
+		var path:Array=route[1]
+		var delivered:=minf(remaining,offer*efficiency)
+		for edge:Dictionary in path:
+			delivered=minf(delivered,maxf(0.,edge.limit-edge.flow)*efficiency)
 		if delivered<=.000001:continue
-		var cost:float=delivered/route[2]
-		if route[3]==0:_generation[source]-=cost
-		else:_supply[source]-=cost
-		for edge:Dictionary in route[1]:edge.flow+=cost
+		var cost:float=delivered/efficiency
+		ledger[source]=offer-cost
+		for edge:Dictionary in path:edge.flow+=cost
 		bus.available-=cost
 		bus.loss+=cost-delivered
-		claims.append([route,cost,delivered])
 		remaining-=delivered
-		if remaining<.000001:break
+		# Only an incomplete firm delivery can require a rollback.
+		if remaining<.000001:return need-remaining
+		if not charging:claims.append([route,cost,delivered])
 	if not charging and remaining>.000001:
 		# Failed claims are rolled back below. Keep their delivered limit
 		# for diagnostics only. No current flowed through those wires.
@@ -245,57 +362,54 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
 
 func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 	if _changed(net):_rebuild(net)
-	_supply.clear()
-	_generation.clear()
-	_drawn.clear()
-	for line:Dictionary in _wires.values():
-		line.flow=0.
-		line.status="Idle" if _state[line.id] else "Isolated"
+	_loads.clear()
+	for line:Dictionary in _wires:line.flow=0.
 	for bus:Dictionary in networks.values():
 		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,"bank_in":0.,
 			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"shortfall":{},"hottest":0.,"accessory":0.,"discharge":0.},true)
 	for m:Dictionary in _sequence:
 		var group:Dictionary=networks[m.bus]
 		var active:bool=m.enabled and not m.tripped and m.commissioned
+		var flags:int=_feeds.get(m.id,0)
 		m.generation=0.
 		m.powered=false
-		if m.kind in SOURCES:
+		if flags&GENERATOR:
 			m.generation=_raw(m,net.clock,solar,net.sun_direction)
 			_generation[m.id]=m.generation
 			group.generation+=m.generation
 			group.available+=m.generation
 			m.powered=m.generation>0.
-		if m.kind in STORAGE:
+		if flags&STORE:
 			var storage:Array=STORAGE[m.kind]
 			_supply[m.id]=minf(storage[2],m.charge*3600./dt) if active else 0.
 			_drawn[m.id]=_supply[m.id]
 			group.discharge+=_supply[m.id]
 			group.available+=_supply[m.id]
 			m.powered=active and (m.charge>0. or m.generation>0.)
-		elif m.kind=="fuel_cell":
+		elif flags&CELL:
 			var pairs:=mini(m.stock.get("hydrogen",0),m.stock.get("oxygen",0))
 			if m.stock.get("water",0)>=12:pairs=0
 			_supply[m.id]=minf(6.2,(m.fuel+FLUX*pairs)/dt) if active else 0.
 			_drawn[m.id]=_supply[m.id]
 			group.available+=_supply[m.id]
 			m.powered=_supply[m.id]>0. or (active and m.stock.has("water"))
-		elif active and m.kw>0.:
-			group.request+=m.kw
-			group.dissipation+=maxf(0.,m.kw-4.)
-		if m.kind=="fission" and m.generation>0.:group.dissipation+=12.
+		elif active:
+			if not flags:_loads.append(m)
+			var demand:float=m.kw
+			if demand>0.:group.request+=demand
+			if demand>4.:group.dissipation+=demand-4.
+			if flags and m.kind=="fission" and m.generation>0.:group.dissipation+=12.
 		group.hottest=maxf(group.hottest,m.heat)
-	for m:Dictionary in _sequence:
-		if not m.enabled or m.tripped or not m.commissioned:continue
-		if m.kind in SOURCES or m.kind in STORAGE or m.kind=="fuel_cell":continue
+	for m:Dictionary in _loads:
 		var group:Dictionary=networks[m.bus]
-		m.powered=m.kw<=.00001 or _allocate(m.id,group,m.kw)>0.
+		var draw:float=m.kw
+		m.powered=draw<=.00001 or _allocate(m.id,group,draw)>0.
 		if m.powered:
-			group.served+=m.kw
+			group.served+=draw
 			if m.kind=="radiator":group.cooling+=18.
 		else:group.shed.append(m.id)
 	_top_up_backups(net,dt)
-	for m:Dictionary in _sequence:
-		if m.id not in _drawn:continue
+	for m:Dictionary in _reserves:
 		var group:Dictionary=networks[m.bus]
 		var drawn:=maxf(0.,_drawn[m.id]-_supply[m.id])
 		if m.kind=="fuel_cell":
@@ -319,8 +433,9 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		group.charge+=m.charge
 		group.capacity+=spec[0]
 	_charge_vehicle(net,dt)
-	for line:Dictionary in _wires.values():
+	for line:Dictionary in _wires:
 		if line.flow>.001:line.status="Near limit" if line.flow>=line.limit*.92 else "Live"
+		else:line.status="Idle" if _connected[line.id] else "Isolated"
 
 
 func bank_draw(id:int)->float:
@@ -333,6 +448,7 @@ func _charged_trial(net:RefCounted,bus:Dictionary,restore:int=0)->bool:
 	# loads, in their real priority order. All wire flows and offers are
 	# private so inspection cannot move energy or consume fuel.
 	var trial=get_script().new()
+	trial._feeds=_feeds
 	var group:={"available":0.,"loss":0.,"sources":bus.sources,"stores":bus.stores,"cells":bus.cells}
 	var edges:={}
 	for uid:int in bus.members:
