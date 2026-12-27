@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Transit geometry.** A standalone staging fixture had no road-clearance dimensions. Its first refresh stopped at the docked Tern. Supplying the production road definitions restored the full test. It now asserts that the collision box on the Tern matches the dimensions used for an unloaded district. The clean import reports `Transit staging OK`.
+
 **Remapped scanner.** All 165 `field_shortcuts` checks passed on the merged code. The eight key and gamepad layouts cover held input, cancel, release, key repeat, display hints, seams and the source of a real stock search. `handbook` passed 501, `manual_lookup` 170, `field_dial` 22 and `quick_build` 36. In a separate accelerated run Jolt briefly exhausted its job pool in `ankle_steps`. It waited and passed all 44 checks. The clean import and previous ordinary-time runs had no such warning.
 
 **Independent graphics settings.** The first test failed eight checks. Low and Ultra rock detail both drew 52 batches on Low terrain. With separate controls, the same camera now draws 52 and 382 batches without rebuilding terrain or changing nearby collision bodies. All 24 checks passed, including changing the lighting before Kestrel exists and steering with hidden gloves. The Low rollout replay passed 21 checks with a downward look at the yoke, gloves off, then gloves on. The grip rig passed 1,262 checks. Clasts, ankle steps, geography, caverns, roadheader, clearance and rover order passed 50, 44, 757, 1,743, 145, 45 and 204 checks. The sandbox berth regression now compares each debit with the actual inventory loss and accounts for the cartridge as 300 gas units. It passed all 95 checks in the clean import.

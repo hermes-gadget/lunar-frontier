@@ -7,6 +7,7 @@ const Options=preload("res://scripts/core/options.gd")
 const Lighting=preload("res://scripts/world/lighting.gd")
 
 class Site extends Node3D:
+	const Road=Dispatch.Road
 	var works=self
 	var geo=self
 	var freight=self
@@ -59,6 +60,8 @@ func run()->void:
 	assert(v._signals[4].stop.visible and not v._signals[4].go.visible)
 	assert(v._signals[1].go.visible)
 	assert(v._vehicles[2].get_node("Docked").collision_layer==1)
+	var chassis:=v._vehicles[2].get_node("Docked").get_child(0) as CollisionShape3D
+	assert(chassis.shape is BoxShape3D and chassis.shape.size==Dispatch.Road.HAULER)
 	assert(v._stops[1].get_node("SwitchyardFar").visibility_range_begin>0.)
 	for s:Dictionary in stage.stops.values():
 		var ghost:=v._station(s,true)
