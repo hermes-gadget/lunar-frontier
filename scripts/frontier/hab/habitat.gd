@@ -226,6 +226,17 @@ func demand()->Dictionary:
 		for id in c.sources:result[id]=draw
 	return result
 
+func backup_requests()->Dictionary:
+	var pending:={}
+	for c in circuits.values():
+		for id in c.sources:
+			if state[id].charge<CHARGE_MAX:pending[id]=CHARGE_MAX-state[id].charge
+	return pending
+
+func store_surplus(kj:Dictionary)->void:
+	for id in kj:
+		if id in state:state[id].charge=minf(CHARGE_MAX,state[id].charge+maxf(0.,kj[id]))
+
 func _take_gas(c:Dictionary,amount:float)->float:
 	var remaining:=amount
 	for source in c.sources:
@@ -255,7 +266,6 @@ func _step_air(c:Dictionary,dt:float,power:Dictionary)->void:
 		var use:float=demand_kw*dt/c.sources.size()
 		if power.get(id,false):
 			supplied+=use
-			unit.charge=minf(CHARGE_MAX,unit.charge+dt*.35)
 			unit.power=true
 		else:
 			var energy:=minf(unit.charge,use)
@@ -443,7 +453,8 @@ func lock_control(id:int,feet:Vector3)->Dictionary:
 	if absf(absf(dz)-threshold)<.665:
 		if (dz<0 and s.target==1 and s.outer>.001) or (dz>0 and s.target==-1 and s.inner>.001):
 			note="Step clear of the hatch"
-		elif note.is_empty():note="Step through the hatch"
+		elif note.is_empty() and (s.outer if dz<0 else s.inner)>=.999:
+			note="Step through the hatch"
 	elif (dz< -1.85 and s.outer>=.999) or (dz>1.85 and s.inner>=.999):
 		note="Walk into the lock"
 	if not note.is_empty():return {"message":note,"enabled":false}

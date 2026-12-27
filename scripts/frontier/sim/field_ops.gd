@@ -1,5 +1,6 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Spall:=preload("res://scripts/world/spall.gd")
 var w:Node
 var forge:={}
 var fragments:={}
@@ -112,6 +113,27 @@ func step(dt:float)->void:
 		w.report("Batch complete",r.name+" · stored in your pack")
 		w.audio.one("latch")
 		forge.clear()
+
+func cut_rock(rock:Dictionary)->String:
+	# Check sight and cost again at impact. The player can step away
+	# or a parked vehicle may roll in front of the cutter.
+	var found:Dictionary=w.geo.target_rock(w.camera.position,-w.camera.global_basis.z,w.actor.get_rid(),8.)
+	if found.is_empty() or found.id!=rock.id:return "Rock outside cutter reach"
+	var cost:float=found.cost*.01
+	if not w.unlimited and w.pilot.charge+.000001<cost:return "Recharge the cutter first"
+	if not w.geo.clear_rock(found.id):return "Loose rock already clear"
+	if not w.unlimited:w.pilot.charge=maxf(0.,w.pilot.charge-cost)
+	# Estimate compactable fill from the irregular exposed cap.
+	var volume:=maxf(.01,snappedf(.22*pow(found.width,3.),.01))
+	spoil+=volume
+	if w.particles>0:
+		var chips:=Spall.new()
+		w.geo.add_child(chips)
+		chips.launch(w.geo,w.geo.spall_mesh(),w.geo.rock_material,found,w.quality)
+	w.hands.event("place")
+	w.audio.one("lock","Suit",-1.,.64)
+	w.controls.rumble(.66,.41,.26)
+	return "Boulder split   ·   +%.2f m³ fill"%volume
 
 func collect(d:Dictionary)->String:
 	if d.amount==0:return "Sample depleted"

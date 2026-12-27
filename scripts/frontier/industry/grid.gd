@@ -17,6 +17,64 @@ var _sequence:=[]
 var _supply:={}
 var _generation:={}
 var _drawn:={}
+# Kestrel plugs into one reserve bank at a time. Charge after normal
+# production and backup storage. Drawing down the bank is opt-in.
+const SHORE_EFFICIENCY:=.94
+var plug:=0
+var draw_reserve:=false
+var shore_need:=0.
+var shore_kwh:=0.
+var shore_kw:=0.
+var backup_need:={}
+var backup_kj:={}
+
+
+func _top_up_backups(net:RefCounted,dt:float)->void:
+	# After firm demand but before site storage. Never run a habitat's
+	# backup charger on another battery or on emergency fuel.
+	for id in backup_need:
+		if not net.machines.has(id) or backup_need[id]<=0.:continue
+		var m:Dictionary=net.machines[id]
+		if not m.powered or m.kind!="consumer":continue
+		var bus:Dictionary=networks[m.bus]
+		var need:=minf(.35,backup_need[id]/dt)/SHORE_EFFICIENCY
+		var taken:=_allocate(id,bus,need,true)
+		bus.accessory+=taken
+		var kj:=taken*dt*SHORE_EFFICIENCY
+		backup_kj[id]=backup_kj.get(id,0.)+kj
+		backup_need[id]-=kj
+
+
+func dock(id:int,missing_kwh:float,include_reserve:bool)->void:
+	if plug!=id:shore_kw=0.
+	plug=id
+	draw_reserve=include_reserve
+	shore_need=maxf(0.,missing_kwh)
+	shore_kwh=0.
+
+
+func _charge_vehicle(net:RefCounted,dt:float)->void:
+	shore_kw=0.
+	if not plug or shore_need<=0. or not net.machines.has(plug):return
+	var bank:Dictionary=net.machines[plug]
+	if bank.kind!="battery" or not bank.enabled or bank.tripped or not bank.commissioned:return
+	var bus:Dictionary=networks[bank.bus]
+	var ceiling:float=STORAGE.battery[2]
+	var need:=minf(ceiling,shore_need*3600./(dt*SHORE_EFFICIENCY))
+	# A connected panel can feed the charger directly once storage is full.
+	var input:=_allocate(plug,bus,need,true)
+	if draw_reserve and input<need:
+		var kw:=minf(need-input,minf(bank.charge*3600./dt,_supply[plug]))
+		bank.charge=maxf(0.,bank.charge-kw*dt/3600.)
+		bus.charge=maxf(0.,bus.charge-kw*dt/3600.)
+		bus.available-=kw
+		_supply[plug]-=kw
+		input+=kw
+	bus.accessory+=input
+	shore_kw=input*SHORE_EFFICIENCY
+	var delivered:=minf(shore_need,shore_kw*dt/3600.)
+	shore_need-=delivered
+	shore_kwh+=delivered
 
 
 static func event_in(stamp:float)->float:
@@ -192,7 +250,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		line.status="Idle" if _state[line.id] else "Isolated"
 	for bus:Dictionary in networks.values():
 		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,
-			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"hottest":0.},true)
+			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"hottest":0.,"accessory":0.,"discharge":0.},true)
 	for m:Dictionary in _sequence:
 		var group:Dictionary=networks[m.bus]
 		var active:bool=m.enabled and not m.tripped and m.commissioned
@@ -208,6 +266,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			var storage:Array=STORAGE[m.kind]
 			_supply[m.id]=minf(storage[2],m.charge*3600./dt) if active else 0.
 			_drawn[m.id]=_supply[m.id]
+			group.discharge+=_supply[m.id]
 			group.available+=_supply[m.id]
 			m.powered=active and (m.charge>0. or m.generation>0.)
 		elif m.kind=="fuel_cell":
@@ -231,6 +290,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			group.served+=m.kw
 			if m.kind=="radiator":group.cooling+=18.
 		else:group.shed.append(m.id)
+	_top_up_backups(net,dt)
 	for m:Dictionary in _sequence:
 		if m.id not in _drawn:continue
 		var group:Dictionary=networks[m.bus]
@@ -254,6 +314,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			if received>0.:m.powered=true
 		group.charge+=m.charge
 		group.capacity+=spec[0]
+	_charge_vehicle(net,dt)
 	for line:Dictionary in _wires.values():
 		if line.flow>.001:line.status="Near limit" if line.flow>=line.limit*.92 else "Live"
 
@@ -264,8 +325,8 @@ func forecast(net:RefCounted,id:int,seconds:float,solar:Variant)->Dictionary:
 	var generation:=0.
 	var dir:Vector3=net.solar_position.call(seconds) if net.solar_position.is_valid() else net.sun_direction
 	for uid:int in bus.sources:generation+=_raw(net.machines[uid],net.clock+seconds,solar,dir,seconds)
-	var deficit:float=bus.request+bus.loss-bus.generation
-	return {"generation":bus.generation,"request":bus.request,"served":bus.served,
-		"loss":bus.loss,"capacity":bus.capacity,"charge":bus.charge,"event_in":event_in(net.clock),
+	var deficit:float=bus.request+bus.loss+bus.accessory-bus.generation
+	return {"generation":bus.generation,"request":bus.request,"served":bus.served,"discharge":bus.discharge,
+		"loss":bus.loss,"accessory":bus.accessory,"capacity":bus.capacity,"charge":bus.charge,"event_in":event_in(net.clock),
 		"projected":generation,"outage_in":0. if not bus.shed.is_empty() else bus.charge*3600./deficit if deficit>.00001 else -1.,
 		"thermal_margin":maxf(0.,90.-bus.hottest),"cooling":bus.cooling,"shed":bus.shed.duplicate()}

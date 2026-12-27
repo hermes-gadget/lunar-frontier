@@ -23,9 +23,14 @@ func _initialize()->void:
 	check(h.can_remove(1,[h.inside(1)])!="","interlocked demolition")
 	var centre:=home+Vector3.FORWARD*6.8
 	check(h.lock_control(1,h.entry(1)).message=="Open outer hatch","label from vacuum")
+	var against_outer:=centre+Vector3.FORWARD*2.05
+	var closed:Dictionary=h.lock_control(1,against_outer)
+	check(closed.enabled and closed.message=="Open outer hatch","Can request entry pressed against a closed hatch")
 	h.interact(1,h.entry(1))
 	h.tick(1)
 	check(h.state[1].outer>.95 and not h.breathable(centre),"outer opens")
+	var crossing:Dictionary=h.lock_control(1,against_outer)
+	check(not crossing.enabled and crossing.message=="Step through the hatch","Walk prompt only through an open hatch")
 	check(not h.lock_control(1,h.entry(1)).enabled,"walk in when door is open")
 	h.tick(8,{},[centre])
 	check(h.lock_control(1,centre).message=="Pressurise and enter" and h.lock_control(1,centre).enabled,"held door still offers the next action")
@@ -36,6 +41,7 @@ func _initialize()->void:
 	check(h.state[1].inner>.95 and h.breathable(centre),"inner opens")
 	check(h.lock_control(1,centre).exit_hint.contains("cabin"),"leave the lock for the breathable room")
 	h.interact(1,h.inside(1))
+	check(h.lock_control(1,centre+Vector3.BACK*2.05).message!="Step through the hatch" or h.state[1].inner>=.999,"No false entry on the cabin side")
 	h.tick(1)
 	h.interact(1,centre)
 	for i in 40:h.tick(.1,{},[centre])

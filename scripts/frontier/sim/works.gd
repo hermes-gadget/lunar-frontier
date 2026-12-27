@@ -80,6 +80,25 @@ func available(pos:Vector3,remote:=0)->Dictionary:
 	for source in sources(pos,remote):Supply.add(out,source.stock)
 	return out
 
+# The operator can collect materials sitting in local machine buffers,
+# but construction may never take them directly. Do not count committed
+# inputs, future output, remote stations or the same depot a second time.
+func workshop_stock(pos:Vector3)->Dictionary:
+	var stores:=available(pos)
+	var buffers:={}
+	var receipts:={}
+	for m in w.net.machines.values():
+		if m.kind=="consumer" or m.pos.distance_squared_to(pos)>Supply.RADIUS*Supply.RADIUS:continue
+		if m.kind!="depot":Supply.add(buffers,m.stock)
+		receipts[m.id]=true
+	for line in w.net.links.values():
+		if line.b not in receipts or line.kind=="power" or not line.enabled:continue
+		if line.kind=="pipe" and line.head<0.:continue
+		for p in line.packets:buffers[p.item]=int(buffers.get(p.item,0))+1
+	var total:Dictionary=stores.duplicate()
+	Supply.add(total,buffers)
+	return {"stores":stores,"buffers":buffers,"total":total}
+
 func target_items(order:Dictionary)->Dictionary:
 	var count:int=order.get("n",1)
 	if order.has("design") and cards.has(order.design):

@@ -43,6 +43,10 @@ var _keel_rest := 0.0
 var high_centered: bool:
 	get:return _keel_rest >= .8
 var blocked_by_rock := 0.0 # +1 ahead, -1 astern, 0 clear
+# Mechanical power at loaded hubs. Only active electric braking is
+# recoverable. Rolling resistance, suspension and tyre scrub are losses.
+var propulsion_w := 0.0
+var retardation_w := 0.0
 var _traction_ratio := TREAD_GRIP
 var _traction_ceiling := TREAD_GRIP
 var parked := true
@@ -238,6 +242,8 @@ func recover(at: Transform3D) -> void:
 	forward_mps = 0.0
 	grounded_wheels = 0
 	blocked_by_rock = 0.0
+	propulsion_w = 0.0
+	retardation_w = 0.0
 	_keel_rest = 0.0
 	_assist.reset()
 	assist_active = false
@@ -354,6 +360,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# until the middle bogies carry weight again.
 	var tail_share := (wheel_pressure[4] + wheel_pressure[5]) / reference
 	_traction_ceiling = _traction_ratio * (1. - .68 * smoothstep(.84, .98, tail_share))
+	propulsion_w = 0.0
+	retardation_w = 0.0
 	for i in WHEEL_COUNT:
 		if wheel_grounded[i]:
 			_contact(i, state, wheel_pressure[i] / reference)
@@ -475,6 +483,15 @@ func _contact(i: int, state: PhysicsDirectBodyState3D, load_fraction: float) -> 
 	var side_force := clampf(demand_y, -grip, grip)
 	var available := sqrt(maxf(0.0, grip * grip - side_force * side_force))
 	var drive_force := clampf(demand_x, -available, available)
+	# Force x speed at the moving contact. Clamp both contributions to
+	# the realised patch force plus passive drag, never to pedal position.
+	var motion := signf(longitudinal)
+	var along_motion := drive_force * motion
+	var passive := share * minf(roll, absf(longitudinal) * 10.0)
+	var powered := minf(_drive_force * load_fraction * motion, along_motion + passive)
+	propulsion_w += maxf(0.0, powered) * absf(longitudinal)
+	var slowing := minf(share * _brake_fraction * 2.30, -along_motion - passive)
+	retardation_w += maxf(0.0, slowing) * absf(longitudinal) * smoothstep(.25, 1.2, absf(longitudinal))
 	var skid := clampf((demand_x - drive_force) / maxf(DRY_PRELOAD, pressure), -1.0, 1.0)
 	wheel_slip[i] = clampf(absf(skid) + absf(lateral) * 0.46, 0.0, 1.0)
 	_angular_rate[i] = (longitudinal + skid * minf(1.4, absf(longitudinal))) / RADIUS

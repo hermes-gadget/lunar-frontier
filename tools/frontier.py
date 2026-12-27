@@ -23,6 +23,7 @@ LEGS = {
     "workcell": ("workcell", []),
     "assembly": ("assembly", []),
     "rollout": ("rollout", []),
+    "survey": ("survey_drive", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 

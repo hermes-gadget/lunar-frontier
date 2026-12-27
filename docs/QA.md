@@ -44,6 +44,15 @@ The eight-stage Low replay from a new landing passed 505 checks with 83 frames a
 
 Review hardware uses Xvfb and Mesa llvmpipe. VSync cannot be changed here. The native Windows runtime, physical controller and target GPU remain open. See [defects](DEFECTS.md).
 
+### From rollout to the first survey
+
+Extend the same Low campaign with `tools/frontier.py --quality low --resume PATH --through survey`. The ninth chapter passed 18 checks and captured six frames. The route drove 422.8 m at up to 11.2 m/s. It started in the cockpit, used low range and chase view for the turnaround, selected high range from a controller event and returned to the workshop. The traction pack drew 132.73 Wh and gained 25.70 Wh on braking. Acceleration, contact and electrical losses are simulated. These figures describe this route in the game.
+
+* On a fork of the same rollout save, `roadside.gd` passed 29 checks at Low. A 3.1 m stone blocked the chassis. The operator backed up, stepped out, cancelled one cut, split the rock with 4% charge, recovered 6.72 m³ of loose fill, reloaded, checked the parked vehicle settings and drove through the opening.
+* On a copy of the independent pilot's fourth manual save, `hatch.gd` passed 17 checks at Low. It walked back to Hearth and tested the real outer door by pressing against it. The ramp was clear and the operator entered breathable air without backing up.
+* The electrical test passed 25 checks. It verifies a 6.1 kW demand on a charged 6 kW bank, shared discharge, wire losses, interruption, full charge, isolation and the energy cost of charging cabin reserves. The 55 construction transaction checks include local stock and in-flight parcels. Clast and pressure suites passed 38 and 87 checks respectively.
+* Legacy vehicle physics tests covered normal driving, payload braking, obstructions, switchbacks and the polar route. Native hardware validation remains open.
+
 ## Original campaign archive
 
 ## Release checks

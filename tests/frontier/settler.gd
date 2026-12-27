@@ -49,6 +49,12 @@ func reload()->bool:
 	await tap(KEY_F9)
 	if not await settle():return false
 	w=shell.world
+	# Only a parked rover is allowed to settle on its struts. Every other
+	# field on the rover and all fixed site records must still match.
+	var vehicle:int=w.freight.vehicle
+	if vehicle and map.has(vehicle) and w.works.sites.has(vehicle):
+		if not verify(map[vehicle].pos.distance_to(w.works.sites[vehicle].pos)<.20,"Restored vehicle on the same ground"):return false
+		map[vehicle].pos=w.works.sites[vehicle].pos
 	return verify(old!=w and w.actor.position.distance_to(position)<.2 and w.pilot.cargo==stored and w.works.sites==map and w.net.produced==carried,"Restored session, site, inventory and progress")
 
 func exit_hearth()->bool:

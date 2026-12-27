@@ -166,7 +166,9 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 			pilot.propellant=180.
 			for id in career.TECH:career.tech[id]=true
 			pilot.load_limit=195.
-	else:restore(save)
+	else:
+		restore(save)
+		_clear_pads(works.sites.keys())
 	geo.follow(actor.position,camera.position)
 	hab_view.setup(hab,net)
 	net_view.setup(net,quality)
@@ -415,7 +417,21 @@ func nearest_terminal(point:Vector3,radius:float,network_only:=false)->int:
 			best=d
 	return id
 
+func _clear_pads(ids:Array)->void:
+	var pads:Array[AABB]=[]
+	for id in ids:
+		var piece:Dictionary=works.sites[id]
+		if piece.kind in freight.cards or piece.kind in ["pylon","sign"]:continue
+		if piece.kind in hab.catalog and hab.shape(piece) not in ["module","lock","floor","lift"]:continue
+		var box:AABB=works.box(piece)
+		if piece.kind=="hearth":
+			var entry:Vector3=hab.entry(id)
+			box=box.merge(AABB(entry-Vector3(1.7,.5,1.7),Vector3(3.4,3.,3.4)))
+		pads.append(box)
+	geo.settle_foundations(pads)
+
 func on_constructed(ids:Array)->void:
+	_clear_pads(ids)
 	if pilot.checklist.has("design"):
 		for id in ids:
 			if works.sites[id].kind==pilot.checklist.design:
@@ -434,7 +450,8 @@ func on_constructed(ids:Array)->void:
 	milestone.emit("construction")
 
 func shortcuts()->Array:
-	if freight.riding:return [["use","Dismount"],["camera","Change view"],["log","Field desk"]]
+	if freight.driving:return [["jump","Brake"],["run","High range" if freight.rover.low_range else "Low range"],["use","Dismount"],["camera","Change view"],["log","Vehicle"]]
+	if freight.train:return [["use","Dismount"],["map","Map"],["log","Field desk"]]
 	if work.tool!="":return [["build","Catalogue"],["wheel","Tool options"],["back","Put away"]]
 	if work.mast:return [["build","Catalogue"],["camera","Leave mast"]]
 	return [["survey","Scan  /  hold"],["wheel","Field kit"],["build","Build"],["log","Field desk"]]
@@ -468,7 +485,12 @@ func _survey()->void:
 	prompt=""
 	detail=""
 	if freight.riding:
-		if freight.driving and freight.energy<.15:prompt="Low traction charge"
+		if freight.driving and freight.energy<.15:
+			prompt="Traction pack empty" if freight.energy<=0. else "Low traction charge"
+			detail="Park near a reserve bank or fit a cell at the parked vehicle"
+		elif freight.driving and freight.rover.high_centered:
+			prompt="Chassis grounded"
+			detail="Step out to deploy the recovery jacks"
 		return
 	if work.mast or work.tool!="":return
 	var distance:=5.
@@ -526,6 +548,14 @@ func _survey()->void:
 		detail=amount+"   ·   "+("Hold to extract" if d.tier==0 or d.kind=="sample" else "Industrial survey")
 		if d.tier>0 and d.kind=="seam":prompt=item(d.item)+"   /   Miner required"
 		return
+	if not look.is_empty() and not actor.comfortable:
+		var rock:=geo.target_rock(camera.position,sight,actor.get_rid(),8.)
+		if not rock.is_empty():
+			_resource={"kind":"clast","rock":rock,"pos":rock.contact,"id":"rock/"+str(rock.id)}
+			prompt=controls.hint("use")+"   Hold to split boulder"
+			detail="%.1f m   ·   Cutter   %d%% charge   ·   Recover loose fill"%[rock.width,rock.cost]
+			if not unlimited and pilot.charge<rock.cost*.01:detail="Cutter depleted   ·   Fit a cell in Inventory"
+			return
 	if not look.is_empty() and look.collider==pod:
 		prompt="Nadir   /   Descent stage spent"
 		detail="No life support or stores · choose a site for Hearth"
@@ -576,6 +606,18 @@ func _mining(dt:float)->void:
 	if _resource.is_empty() or _resource.id!=_held or not free_look:
 		_held=""
 		mining_t=0.
+		return
+	if _resource.kind=="clast":
+		if not controls.tool_held():
+			_held=""
+			mining_t=0.
+			return
+		mining_t+=dt/(.6+.33*_resource.rock.cost)
+		if mining_t>=1.:
+			report(ops.cut_rock(_resource.rock),"%.2f m³ loose spoil   ·   Cutter   %d%%"%[ops.spoil,roundi(pilot.charge*100.)])
+			_held=""
+			mining_t=0.
+			_timer=0.
 		return
 	mining_t+=dt/(3.25 if _resource.kind=="seam" else .7)
 	if mining_t<1:return
@@ -707,7 +749,10 @@ func _simulate(dt:float,suit:=true)->void:
 	for key in demand:
 		var p:Dictionary=hab.pieces[key]
 		net.consumer(key,p.pos,demand[key],0,hab.catalog[p.kind].size)
+	freight.prepare_charge()
+	net.grid.backup_need=hab.backup_requests()
 	net.step(dt,sunlight)
+	hab.store_surplus(net.grid.backup_kj)
 	daylight.watch(self)
 	var power:={}
 	for key in demand:power[key]=works.power(key)

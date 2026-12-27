@@ -244,7 +244,14 @@ func _draw()->void:
 	if w.freight.riding:
 		var info:Dictionary=w.freight.instruments()
 		_meter(p,info.name,"%d km/h"%roundi(info.speed*3.6),absf(info.speed)/16.,PAPER)
-		_meter(p+Vector2(0,53),"TRACTION","%d%%"%roundi(info.charge*100.),info.charge,ok)
+		if w.freight.driving:
+			var kw:float=w.freight.indicated_kw
+			var flow:="REGEN" if kw<-.1 else "DRAW"
+			copy(p-Vector2(0,46),flow,18,ok if kw<-.1 else TEXT,SMALL,0.,true)
+			copy(p+Vector2(260,-46),"%.1f kW"%absf(kw),20,ok if kw<-.1 else PAPER,SMALL,1.,true)
+			_meter(p+Vector2(0,53),"TRACTION","%.1f%%"%(info.charge*100.),info.charge,ok if info.charge>.15 else warn)
+		else:
+			_meter(p+Vector2(0,53),"EVA   /   O₂","%d%%"%roundi(w.pilot.reserve/24.),w.pilot.reserve/2400.,ok if w.pilot.reserve>720 else warn)
 	elif w.actor.comfortable:
 		_meter(p,"ROOM","BREATHABLE",1.,ok)
 		_meter(p+Vector2(0,53),"SUIT RACK","CHARGING" if w.pilot.reserve<2399. else "READY",w.pilot.reserve/2400.,PAPER)
@@ -254,7 +261,11 @@ func _draw()->void:
 		_meter(p+Vector2(0,53),"PACK CELL","%d%%"%roundi(w.pilot.charge*100.),w.pilot.charge,PAPER)
 		if w.thrust or w.pilot.propellant>0.:
 			_meter(p-Vector2(0,55),"FLIGHT","%.0f s"%w.pilot.propellant,w.pilot.propellant/180.,warn)
-	copy(p+Vector2(0,111),"%.1f / %.0f kg"%[w.pilot.load_kg(),w.pilot.load_limit],19,TEXT,SMALL,0.,true)
+	var load_note:="%.1f / %.0f kg"%[w.pilot.load_kg(),w.pilot.load_limit]
+	if w.freight.driving:
+		load_note="DECK   %.0f / %.0f kg"%[w.freight.rover.load_kg,w.freight.capacity()]
+		if w.pilot.reserve<720.:load_note="EVA  ·  %d%% O₂"%roundi(w.pilot.reserve/24.)
+	copy(p+Vector2(0,111),load_note,19,warn if w.freight.driving and w.pilot.reserve<720. else TEXT,SMALL,0.,true)
 	if w.work.tool=="" and not w.freight.riding:
 		_markers()
 		draw_circle(center,4.,INK)

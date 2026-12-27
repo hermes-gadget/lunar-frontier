@@ -22,6 +22,11 @@
 | F16 | A survey could return an industrial seam directly under an installed miner. | A fresh scan now omits the covered seam. The installation remains visible on the map |
 | F17 | Choosing a filtered recipe left the recipe page open. | The station replay covers applying a replacement recipe, confirming outstanding orders and returning to the parent console |
 | F18 | After a cockpit load the chase camera interpolated from the world origin. A moving switch put the camera 120.91 m away. | Reinitialised the anchor on restore and every cut. Repeated the moving switch at 12.0 m, quickloaded in motion, then switched both ways using controller events |
+| F19 | A closed door showed the crossing prompt when the pilot stood against it. A rock blocked the ramp on a reloaded save. | Walked to the reloaded ramp on Low, pressed against the hatch, cycled both doors and reached breathable air |
+| F20 | Throttle time alone determined pack usage. Braking returned no energy and a parked rover could drain a disabled bank. | Measured work at loaded tyres, tested regenerative braking and verified the shared discharge limit and grid priority |
+| F21 | The parts planner overlooked goods already in a machine. | The estimate includes local buffers and live incoming parcels. The building ledger excludes both |
+| F22 | An overloaded 6 kW bank showed zero seconds left while holding 0.93 kWh. | The forecast now reports stored energy and discharge limits when loads are shed |
+| F23 | A stopped Kestrel could not identify an obstructing boulder. Editing the ground could remove every rock in a sector. | The road replay checks a sustained stop, a cancelled cut, fragments, reload and driving through the opening. Ground edits check individual rocks |
 
 ## Original campaign archive
 

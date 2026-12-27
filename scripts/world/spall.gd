@@ -1,17 +1,20 @@
 extends MultiMeshInstance3D
 ## Splitter debris. Vacuum trajectories are analytic between impacts. The
 ## local ground is resampled at impact, including any newly graded bed.
-const Region:=preload("res://scripts/world/region.gd")
 const GRAVITY:=1.62
 const DOWN:=Vector3(0.,-GRAVITY,0.)
-var field:Region
+var field:Object
 var chips:Array[Dictionary]=[]
 var elapsed:=0.
 
 
 func begin(geology,clast:Dictionary,detail:int) -> void:
+	launch(geology.field,geology.meshes[9*geology.GROUP],geology.material,clast,detail)
+
+
+func launch(ground:Object,mesh:Mesh,surface:Material,clast:Dictionary,detail:int) -> void:
 	name="Splitter fragments"
-	field=geology.field
+	field=ground
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(clast.id)
 	var size:float=clast.width
@@ -21,9 +24,9 @@ func begin(geology,clast:Dictionary,detail:int) -> void:
 	multimesh=MultiMesh.new()
 	multimesh.transform_format=MultiMesh.TRANSFORM_3D
 	multimesh.use_colors=true
-	multimesh.mesh=geology.meshes[9*geology.GROUP]
+	multimesh.mesh=mesh
 	multimesh.instance_count=count
-	material_override=geology.material
+	material_override=surface
 	var centre:Vector3=clast.position
 	for i in count:
 		var radius:=clampf(size*(.012+.115*pow(rng.randf(),5.)),.018,.32)
@@ -50,7 +53,7 @@ func advance(dt:float) -> void:
 		if not chip.settled:
 			var p:Vector3=chip.p+chip.v*dt+DOWN*(dt*dt*.5)
 			var v:Vector3=chip.v+DOWN*dt
-			var floor_y:=field.height(p.x,p.z)
+			var floor_y:float=field.height(p.x,p.z)
 			if p.y<floor_y and v.y<=0.:
 				p.y=floor_y
 				chip.rebounds+=1

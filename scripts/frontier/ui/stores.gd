@@ -32,7 +32,9 @@ func populate(b)->void:
 			b.row("board","Driver seat","Six-wheel drive","Brake to a stop before stepping out. Change view switches between the cabin and chase camera.","Board" if not w.freight.driving else "Leave")
 			if not w.freight.driving:
 				b.row("cargo","Cargo deck","%.0f / %.0f kg"%[w.pilot.mass(w.freight.cargo),w.freight.capacity()],"Transfer goods to or from the parked rover. Within 22 m it can also supply construction.","Transfer")
-				b.row("charge","Traction pack","Charging" if w.freight.charging else "Idle","Park within 12 m of a charged reserve bank or spend an emergency cell for a 10% boost.","Use cell")
+				b.row("charge","Traction pack","%.2f / 18 kWh"%(w.freight.energy*w.freight.PACK_KWH),"One emergency cell restores 0.94 kWh. The pack needs room for the whole cell.","Use cell")
+				var state:="%.2f kW in"%w.net.grid.shore_kw if w.freight.charging else "Standby"
+				b.row("dock","Shore power",state+"  ·  "+("Use reserve" if w.freight.use_reserve else "Surplus only"),"Park within 12 m of a bank. Surplus mode protects backup power. Use reserve also draws stored energy after grid loads are served.","Switch mode")
 				b.row("upgrade","Cargo suspension","1,600 kg capacity","Strengthen the suspension with a rim upgrade kit. Heavier loads increase energy use.","Install" if not w.freight.upgrade else "")
 				b.row("jacks","Deploy jacks","Field recovery","Right the chassis and free the wheels. Use clear ground.","Right rover")
 			b.row("record","Route recorder","%d samples"%w.freight.trail.size(),"Record from the first Tern stop. Drive to another terminal, stop recording and assign the trail in Freight.","Stop" if w.freight.recording else "Record")
@@ -139,10 +141,8 @@ func invoke(b,k:String,aux:bool)->void:
 		"record":
 			w.freight.record()
 			b.close()
-		"charge":
-			if w.freight.energy>.999:b.tip("Already charged")
-			elif w.pilot.take("cell",1):w.freight.energy=minf(1.,w.freight.energy+.1)
-			else:b.tip("Need a cell")
+		"charge":b.tip(w.freight.fit_cell())
+		"dock":w.freight.use_reserve=not w.freight.use_reserve
 		"upgrade":
 			if w.works.spend(w.actor.position,{"traction":1}):w.freight.upgrade=true
 			else:b.tip("Need a rim upgrade")

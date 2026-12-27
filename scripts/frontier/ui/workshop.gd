@@ -24,7 +24,7 @@ static func _amount(b,k:String,recipe:Dictionary,count:int,track:=false)->void:
 	var more:=maxi(0,count-booked) if track else count
 	var description:=_description(w,recipe,count)
 	if booked>0:description+=("\n1 run already queued" if booked==1 else "\n%d runs already queued"%booked)
-	if track:description+="\n\nEstimate from the tracked list. Queue here only if this station should make this part."
+	if track:description+="\n\nCounts nearby machines and incoming parcels. Transfer stock by hand or connect lines."
 	b.row(k,recipe.name,status,description,"Queue ×%d"%more if more else "Review queue","","×%d"%booked if booked else "ADD",b.OKAY if booked else b.TEXT)
 
 static func populate(b)->void:
@@ -57,7 +57,7 @@ static func populate(b)->void:
 		# Keep the estimate stable while the player inspects the list. A
 		# fresh visit recomputes it from the pilot's current location.
 		if not b.context.has("runs"):
-			var plan:Dictionary=w.net.plan_bundle(w.works.target_items(pinned),w.era(),w.works.available(w.actor.position),pinned.get("preferred",{}),w.sandbox,pinned.get("portable",false))
+			var plan:Dictionary=w.net.plan_bundle(w.works.target_items(pinned),w.era(),w.works.workshop_stock(w.actor.position).total,pinned.get("preferred",{}),w.sandbox,pinned.get("portable",false))
 			b.context.runs=plan.runs
 		var runs:Dictionary=b.context.runs
 		var eligible:Array=w.net.options(id,w.era(),w.sandbox)
@@ -66,7 +66,7 @@ static func populate(b)->void:
 			if k not in eligible:continue
 			found=true
 			_amount(b,k,w.net.recipes[k],runs[k],true)
-		if not found:b.row("empty","No steps for this machine",w.works.target_name(pinned),"Use another machine or review the list at the field desk. Local stock is counted first.","")
+		if not found:b.row("empty","No steps for this machine",w.works.target_name(pinned),"Local stock, nearby machine buffers and incoming parcels count first. Check On site in the parts planner. Move required goods to a depot or your pack.","")
 		var pending:=_pending(b,m)
 		if pending.size()>1:
 			var confirm:bool=b.context.get("group",{})==pending

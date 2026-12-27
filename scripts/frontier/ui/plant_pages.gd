@@ -82,6 +82,13 @@ func _forecast(w:Node,id:int)->String:
 		backup="Cabin backup   %.2f kWh"%w.hab.inspect(id).charge
 	elif f.capacity==0.:backup="No reserves   ·   install a battery bank"
 	elif f.charge<=.001:backup="Bank empty   ·   fit an emergency cell"
+	elif not f.shed.is_empty():
+		backup="%.2f kWh stored   ·   %.2f kW output limit"%[f.charge,f.discharge]
+		if f.discharge<.001:backup+="\nBanks isolated   ·   check switches and heat"
+		elif f.request+f.loss>f.discharge+f.generation:backup+="\nOver limit   ·   lower demand or add a bank"
+		else:backup+="\nCheck line capacity and load priorities"
+	else:backup+="\nBank output limit   %.2f kW"%f.discharge
+	if f.accessory>.001:backup+="\nCharging   %.2f kW"%f.accessory
 	return "%s\n%s   ·   18%% output for 90 s\n\nGeneration    %.2f kW   /   +3 min    %.2f kW\nLoad   %.2f kW    Served   %.2f kW\n%s\nLoss    %.2f kW    Heat margin    %.1f °C"%[sky,weather,f.generation,f.projected,f.request,f.served,backup,f.loss,f.thermal_margin]
 
 func _stats(w:Node,l:Dictionary)->String:
@@ -121,7 +128,8 @@ func populate(b)->void:
 			var title:String=w.works.target_name(b.context)
 			var label:="Parts planner" if b.context.has("shipment") else "Parts planner   /   ×%d"%b.quantity()
 			b.heading(title,label,["Bill","Components","Processes","Capacity","On site"],false)
-			var available:Dictionary=w.works.available(w.actor.position)
+			var local:Dictionary=w.works.workshop_stock(w.actor.position)
+			var available:Dictionary=local.total
 			var goals:Dictionary=w.works.target_items(b.context)
 			var portable:bool=b.context.get("portable",false)
 			var plan:Dictionary=w.net.plan_bundle(goals,w.era(),available,b.context.get("preferred",{}),w.sandbox,portable)
@@ -140,8 +148,10 @@ func populate(b)->void:
 			elif b.tab==1:
 				for k in goals:
 					var ready:bool=not plan.required.has(k)
-					var detail:="Stock is counted once for the entire order. Open a separate estimate for this component to compare methods."
-					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","","READY" if ready else "×%d short"%plan.required[k],b.OKAY if ready else b.WARN)
+					var collect:bool=ready and local.stores.get(k,0)<goals[k]
+					var detail:="Stock is counted once for the whole order. Collect parts in machines or on lines before building. Plan a single component to compare methods."
+					var tag:="COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
+					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","",tag,b.OKAY if ready and not collect else b.WARN)
 			elif b.tab==2:
 				for k in plan.runs:
 					var r:Dictionary=w.net.recipes[k]
@@ -157,7 +167,7 @@ func populate(b)->void:
 			else:
 				for k in available:
 					var used:int=plan.used.get(k,0)
-					var details:="Backpack, parked rover and depots within 22 m.\n\nAvailable    %d\nAllocated to this estimate    %d\nLeft over    %d\n\nPlanning never moves inventory."%[available[k],used,available[k]-used]
+					var details:="Within 22 m\nPack, parked rover and depots   %d\nMachines and incoming parcels   %d\n\nUsed in this estimate    %d\nLeft over    %d\n\nCollect machine stock before construction. Planning never moves inventory."%[local.stores.get(k,0),local.buffers.get(k,0),used,available[k]-used]
 					b.row(k,w.item(k),"%d used by this plan"%used,details,"","","×%d"%available[k])
 		"sites","grid":
 			b.heading("Power forecast" if b.page=="grid" else "Field stations",w.sector(),["Grid circuits"] if b.page=="grid" else ["All","Masts","Home","Machinery"])

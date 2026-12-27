@@ -21,6 +21,7 @@ var revision:int:
 	get:return bed.revision
 var _surface:Surface
 var _geology:Outcrops
+var _cleared:Dictionary[Vector3i,bool]={}
 var _quality:=2
 var _configured:=false
 
@@ -28,6 +29,9 @@ var _configured:=false
 func configure(seed_value:int,entry:int=0,saved:Dictionary={}) -> void:
 	world_seed=int(saved.get("seed",seed_value))
 	district=clampi(int(saved.get("district",entry)),0,SPAWNS.size()-1)
+	_cleared.clear()
+	for id in saved.get("cleared_rocks",[]):
+		if id is Vector3i:_cleared[id]=true
 	bed.load_survey()
 	survey.generate(bed,world_seed,saved.get("taken",{}))
 	deposits=survey.deposits
@@ -59,12 +63,29 @@ func _setup()->void:
 	_surface.prepare(bed,material,_quality)
 	add_child(_surface)
 	_geology=Outcrops.new()
-	_geology.prepare(bed,survey,rock_material,_quality)
+	_geology.prepare(bed,survey,rock_material,_quality,_cleared)
 	add_child(_geology)
 
 
 func snapshot()->Dictionary:
-	return {"version":1,"seed":world_seed,"district":district,"taken":survey.taken.duplicate(),"edits":bed.edits.duplicate(true)}
+	return {"version":1,"seed":world_seed,"district":district,"taken":survey.taken.duplicate(),
+		"edits":bed.edits.duplicate(true),"cleared_rocks":_cleared.keys()}
+
+
+func target_rock(eye:Vector3,ray:Vector3,operator:RID=RID(),reach:float=18.)->Dictionary:
+	if not _geology:return {}
+	return _geology.target_rock(eye,ray,operator,reach)
+
+
+func clear_rock(id:Vector3i)->bool:
+	return _geology!=null and _geology.clear_rock(id)
+
+
+func spall_mesh()->Mesh:
+	return _geology.spall_mesh() if _geology else null
+
+func settle_foundations(bounds:Array[AABB])->void:
+	if _geology and not bounds.is_empty():_geology.settle_foundations(bounds)
 
 
 func follow(physical:Vector3,view:Vector3=Vector3.INF)->void:
@@ -154,6 +175,7 @@ func edit(op:Dictionary,protect:Array=[])->Dictionary:
 	var brush:=Bed.prepare(op)
 	bed.add(brush)
 	survey.settle()
-	if _surface:_surface.changed(Bed.tiles(brush.bounds))
-	if _geology:_geology.invalidate()
+	var tiles:=Bed.tiles(brush.bounds)
+	if _surface:_surface.changed(tiles)
+	if _geology:_geology.invalidate(tiles)
 	return quote

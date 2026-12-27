@@ -55,6 +55,14 @@ func lines()->void:
 	press.heat=68.
 	var line:Dictionary=w.net.links[start+2]
 	line.packets=[{"item":"frame","sent":0.,"duration":4.}]
+	var initial:Dictionary=works.available(foundation)
+	var planning:Dictionary=works.workshop_stock(foundation)
+	verify(planning.buffers=={"frame":4} and planning.total.get("frame",0)==initial.get("frame",0)+4,"Count local machine outputs and incoming parcels once, exclude committed inputs")
+	verify(planning.stores==initial and works.available(foundation)==initial,"Planning credit cannot fund a building")
+	line.enabled=false
+	verify(works.workshop_stock(foundation).buffers=={"frame":3},"A paused delivery is not incoming")
+	line.enabled=true
+	verify(works.workshop_stock(foundation+Vector3.BACK*80.).buffers.is_empty(),"Exclude remote buffers")
 	var salvage:Dictionary=works.salvage_plan([start,start+1])
 	verify(salvage.links.size()==2 and salvage.cost==preview.cost,"Shared links counted once")
 	verify(salvage.stock=={"frame":4,"ore":2},"Stock, batch and in-flight cargo counted")

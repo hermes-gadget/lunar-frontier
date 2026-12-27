@@ -174,6 +174,8 @@ func forecast(id:int,seconds:float=180.,solar:Variant=1.)->Dictionary:
 
 
 func step(dt:float,sunlight:Variant=1.)->void:
+	grid.backup_kj.clear()
+	grid.shore_kwh=0.
 	if not is_finite(dt) or dt<=0.:return
 	_pending+=dt
 	while _pending+.0000001>=TICK:

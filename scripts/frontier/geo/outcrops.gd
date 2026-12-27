@@ -26,6 +26,7 @@ var _material:ShaderMaterial
 var _groups:Dictionary[int,MultiMeshInstance3D]={}
 var _zones:Dictionary={}
 var _reserves:Dictionary={}
+var _cleared:Dictionary[Vector3i,bool]={}
 var _physical:Dictionary[Vector2i,StaticBody3D]={}
 var _last:=Vector2.INF
 var _old_eye:=Vector2.INF
@@ -37,9 +38,10 @@ var _sun:=Vector3.INF
 var _range:=-2.
 
 
-func prepare(bed:Bed,atlas:Survey,mat:ShaderMaterial,quality:int)->void:
+func prepare(bed:Bed,atlas:Survey,mat:ShaderMaterial,quality:int,cleared:Dictionary[Vector3i,bool]={})->void:
 	_bed=bed
 	_map=atlas
+	_cleared=cleared
 	_material=mat
 	_level=quality
 	for d in _map.deposits:
@@ -66,13 +68,87 @@ func set_quality(level:int)->void:
 	invalidate()
 
 
-func invalidate()->void:
-	_zones.clear()
-	for body:StaticBody3D in _physical.values():
-		remove_child(body)
-		body.queue_free()
-	_physical.clear()
+func _drop_body(k:Vector2i)->void:
+	if not _physical.has(k):return
+	var body:=_physical[k]
+	_physical.erase(k)
+	remove_child(body)
+	body.queue_free()
+
+
+func invalidate(tiles:Array[Vector2i]=[])->void:
+	for k in tiles:
+		_zones.erase(k)
+		_drop_body(k)
+	if not _last.is_finite():return
+	var old:=_last
 	_last=Vector2.INF
+	# Rebuild the batches even when the operator is standing still.
+	follow(Vector3(old.x,0.,old.y),Vector3(_old_eye.x,0.,_old_eye.y))
+
+
+func spall_mesh()->Mesh:
+	return _rocks[9*4]
+
+
+func settle_foundations(bounds:Array[AABB])->void:
+	# Paid structural pieces break up loose stones in their footprint.
+	# Use a fixed mesh LOD so a quality change never blocks a doorway.
+	var tiles:={}
+	var dirty:Array[Vector2i]=[]
+	for box in bounds:
+		var lo:=Bed.key(box.position.x-6.,box.position.z-6.)
+		var hi:=Bed.key(box.end.x+6.,box.end.z+6.)
+		for x in range(lo.x,hi.x+1,32):
+			for z in range(lo.y,hi.y+1,32):
+				tiles.get_or_add(Vector2i(x,z),[]).append(box)
+	for k:Vector2i in tiles:
+		var records:Array=_zones[k] if _zones.has(k) else _populate(k)
+		for row in records:
+			var hull:AABB=row[0]*_rocks[row[1]*4].get_aabb()
+			for box:AABB in tiles[k]:
+				if not hull.intersects(box):continue
+				_cleared[row[3]]=true
+				if _zones.has(k) and k not in dirty:dirty.append(k)
+				break
+	if dirty:invalidate(dirty)
+
+func target_rock(eye:Vector3,ray:Vector3,operator:RID,reach:float)->Dictionary:
+	if not eye.is_finite() or not ray.is_finite() or ray.is_zero_approx() or not is_finite(reach) or reach<=0.:return {}
+	# Terrain and equipment are on layer 1. A parked Kestrel on layer 4
+	# also shields whatever is behind its chassis.
+	var query:=PhysicsRayQueryParameters3D.create(eye,eye+ray.normalized()*reach,1|4)
+	if operator.is_valid():query.exclude=[operator]
+	query.hit_from_inside=true
+	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():return {}
+	var body:=hit.collider as StaticBody3D
+	if not body or body.get_parent()!=self:return {}
+	var shape:=body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape3D
+	if not shape or not shape.has_meta(&"clast"):return {}
+	var width:=shape.transform.basis.x.length()
+	return {"id":shape.get_meta(&"clast"),"position":shape.global_position,"contact":hit.position,
+		"width":width,"tint":shape.get_meta(&"albedo"),"cost":clampi(1+ceili(width*.66),2,4)}
+
+
+func clear_rock(id:Vector3i)->bool:
+	var tile:=Vector2i(id.x,id.y)
+	if _cleared.has(id) or not _physical.has(tile):return false
+	var rows:Array=_zones[tile]
+	for i in rows.size():
+		if rows[i][3]!=id:continue
+		_cleared[id]=true
+		# Keep the other shapes attached, including any under a parked wheel.
+		# _solids installs one shape per record in the same order.
+		var body:=_physical[tile]
+		var piece:=body.get_child(i)
+		body.remove_child(piece)
+		piece.queue_free()
+		rows.remove_at(i)
+		if rows.is_empty():_drop_body(tile)
+		invalidate()
+		return true
+	return false
 
 
 func _pose(p:Vector2,width:float,style:int,rng:RandomNumberGenerator,colour:Color)->Array:
@@ -80,6 +156,22 @@ func _pose(p:Vector2,width:float,style:int,rng:RandomNumberGenerator,colour:Colo
 	var turn:=Basis(Vector3.UP,rng.randf_range(0.,TAU))*Basis(Vector3.RIGHT,rng.randf_range(-.35,.35))
 	var origin:=Vector3(p.x,y,p.y)
 	return [Transform3D(turn.scaled(Vector3.ONE*width),origin),style,colour]
+
+
+# A sector may contain just the rim of a brush, a distant cave entrance,
+# or a tunnel far below an intact surface. Check the actual bearing column
+# against the fixed collision LOD, including floors beneath overhangs.
+func _supported(row:Array)->bool:
+	var pose:Transform3D=row[0]
+	var p:=pose.origin
+	if not _bed.sectors.has(Bed.key(p.x,p.z)):return true
+	var stack:=_bed.column(p.x,p.z)
+	var bounds:=pose*_rocks[row[1]*4].get_aabb()
+	for i in range(0,stack.size(),2):
+		var floor_y:=stack[i]
+		if is_equal_approx(floor_y,p.y) or (floor_y>bounds.position.y and floor_y<bounds.end.y):
+			return true
+	return false
 
 
 func _populate(k:Vector2i)->Array:
@@ -93,13 +185,19 @@ func _populate(k:Vector2i)->Array:
 		var style:=rng.randi_range(0,11)
 		var luma:float=Clasts.ALBEDOS[style]*rng.randf_range(.75,1.16)
 		var record:=_pose(p,w,style,rng,Color(luma*1.03,luma,luma*.97))
+		# Use the unfiltered draw index, and consume all draws before skipping
+		# the record. A cleared or obstructed slot cannot move its neighbours.
+		var id:=Vector3i(k.x,k.y,j)
+		if _cleared.has(id):continue
 		var safe:=true
 		for home in _map.landings:
 			if p.distance_squared_to(Vector2(home.x,home.z))<17.*17.:safe=false
-		if not safe or _bed.sectors.has(k):continue
+		if not safe or not _supported(record):continue
 		for q:Vector2 in _reserves.get(k,[]):
 			if p.distance_squared_to(q)<pow(w+3.,2.):safe=false
-		if safe:result.append(record)
+		if safe:
+			record.append(id)
+			result.append(record)
 	return result
 
 
@@ -111,6 +209,8 @@ func _solids(k:Vector2i,records:Array)->void:
 		var piece:=CollisionShape3D.new()
 		piece.shape=_hulls[row[1]]
 		piece.transform=row[0]
+		piece.set_meta(&"clast",row[3])
+		piece.set_meta(&"albedo",row[2])
 		body.add_child(piece)
 	add_child(body)
 	_physical[k]=body
@@ -130,7 +230,7 @@ func _scatter(q:Vector2,sets:Dictionary)->void:
 				var style:=rng.randi_range(0,11)
 				var luma:float=Clasts.ALBEDOS[style]
 				var r:=_pose(p,width,style,rng,Color(luma,luma,luma*.96))
-				if width<p.distance_to(q)*.002 or _bed.sectors.has(k):continue
+				if width<p.distance_to(q)*.002 or not _supported(r):continue
 				sets.get_or_add(style*4,[]).append(r)
 
 
@@ -253,8 +353,7 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 		if not keep.has(k):_zones.erase(k)
 	for k:Vector2i in _physical.keys():
 		if (Vector2(k)+Vector2.ONE*16.).distance_to(anchor)>=90.:
-			_physical[k].queue_free()
-			_physical.erase(k)
+			_drop_body(k)
 	_scatter(eye,sets)
 	_ore(eye,sets,known)
 	for key:String in _finder.keys():

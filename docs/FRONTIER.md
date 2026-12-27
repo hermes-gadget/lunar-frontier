@@ -68,6 +68,16 @@ One possible layout uses a shared depot, a smelter, a press and a precision cell
 
 Take the chassis, both motors and a rim upgrade to a clear patch of ground or build within 22 m of their depot. Place Kestrel from Vehicles. Brake to a stop before exiting.
 
+The planner's **On site** tab includes nearby machines and incoming parcels. A **Collect** label means enough parts are nearby, but you need to move them out of the equipment. Construction draws only from your backpack, parked Kestrel and depots.
+
+## Driving and clearing a route
+
+Use **Shift** or click the left stick to select low range for a loaded descent or a tight turnaround. The **Draw** gauge measures battery power. **Regen** shows power returning to the pack under braking. Changing direction at speed slows the vehicle first. All six hubs need contact for full traction.
+
+Park within 12 m of an enabled battery bank. **Shore power** uses surplus generation after grid demand and storage. Switch to **Use reserve** at the parked rover to let it draw from the bank too. The 6 kW discharge limit is shared with the site. An emergency cell transfers 0.94 kWh to the 18 kWh traction pack when there is enough room.
+
+If a boulder catches the front or rear of the chassis, back clear and step down. Aim at the loose stone within 8 m and hold **Interact** to split it. Releasing early cancels the cut. The cutter uses 2–4% suit charge and recovers loose fill for grading. Splitting a stone leaves the local mineral seams intact.
+
 Check the atlas while a factory is running. **Power** shows output, load and energy in storage. **Freight** shows the actual parcels delivered over the last minute. **Pressure** lists occupied volumes and their air status. Choose a row with the arrow keys or D-pad, then use Enter or A to mark the destination.
 
 ## Default inputs

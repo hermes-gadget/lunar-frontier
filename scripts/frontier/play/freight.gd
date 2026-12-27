@@ -3,6 +3,13 @@ const Vehicle:=preload("res://scripts/vehicles/kestrel.gd")
 const Instruments:=preload("res://scripts/vehicles/instruments.gd")
 const Hands:=preload("res://scripts/crew/driver_hands.gd")
 const CAPACITY:=1100.
+const PACK_KWH:=18.
+const AUX_KW:=1.45 # cabin circulation, avionics and thermal control
+const LIGHT_KW:=.18
+const EFFICIENCY:=.86
+const REGEN:=.65
+const MAX_REGEN_KW:=18.
+const CELL_KWH:=.94
 const COCKPIT_PITCH:=-.173
 var w:Node
 var cards:={
@@ -23,6 +30,11 @@ var lamps:=false
 var yaw:=0.
 var pitch:=0.
 var charging:=false
+var use_reserve:=false
+var pack_kw:=0.
+var indicated_kw:=0.
+var _blocked_for:=0.
+var _blocked_at:=Vector3.INF
 var upgrade:=false
 var riding:bool:
 	get:return driving or train!=0
@@ -53,6 +65,13 @@ func install(p:Dictionary)->void:
 		return
 	vehicle=p.id
 	energy=1.
+	lamps=false
+	charging=false
+	use_reserve=false
+	pack_kw=0.
+	indicated_kw=0.
+	_blocked_at=Vector3.INF
+	_tracker=0.
 	rover=Vehicle.new()
 	rover.make(w.quality)
 	rover.set_meta("piece_id",vehicle)
@@ -170,7 +189,33 @@ func record()->void:
 
 func instruments()->Dictionary:
 	if train:return {"name":"RAIL","speed":0.,"charge":1.}
-	return {"name":"RECORD" if recording else "KESTREL","speed":rover.forward_mps,"charge":energy}
+	var mode:="RECORD" if recording else "KESTREL"
+	if rover.low_range:mode+="  ·  L"
+	return {"name":mode,"speed":rover.forward_mps,"charge":energy}
+
+func _consume(kw:float,dt:float)->void:
+	pack_kw=kw
+	energy=clampf(energy-kw*dt/(PACK_KWH*3600.),0.,1.)
+	if energy<=0. and lamps:
+		lamps=false
+		rover.set_lights(false)
+
+func fit_cell()->String:
+	if (1.-energy)*PACK_KWH<CELL_KWH-.00001:return "Need room for a whole cell · 0.94 kWh"
+	if not w.pilot.take("cell",1):return "Carry an emergency cell"
+	energy=minf(1.,energy+CELL_KWH/PACK_KWH)
+	return "Cell fitted · %.2f kWh on board"%(energy*PACK_KWH)
+
+func _obstruction(dt:float,throttle:float,brake:float)->void:
+	if _blocked_at.is_finite() and _blocked_at.distance_squared_to(rover.position)>25.:_blocked_at=Vector3.INF
+	var contact:=rover.blocked_by_rock
+	if _blocked_at.is_finite() or contact*throttle<.4 or brake>.0:
+		_blocked_for=0.
+		return
+	_blocked_for+=dt
+	if _blocked_for<.8:return
+	_blocked_at=rover.position
+	w.report("Boulder ahead" if contact>0. else "Boulder behind","Back clear or dismount and split the rock with the cutter")
 
 func drive(dt:float,active:bool)->void:
 	if not riding:return
@@ -195,7 +240,11 @@ func drive(dt:float,active:bool)->void:
 	rover.drive(throttle,steer,brake,false)
 	console.sample(dt,not chase,throttle,w.controls.held("back"))
 	hands.sample(steer,brake,throttle<0.,not chase,dt)
-	energy=maxf(0.,energy-dt*(.000055+absf(throttle)*(.00018+.00012*rover.load_kg/CAPACITY)))
+	var motor:=rover.propulsion_w/(1000.*EFFICIENCY)
+	var regen:=minf(MAX_REGEN_KW,rover.retardation_w*REGEN/1000.)
+	_consume(motor-regen+AUX_KW+(LIGHT_KW if lamps else 0.),dt)
+	indicated_kw=lerpf(indicated_kw,pack_kw,1.-exp(-dt*5.))
+	_obstruction(dt,throttle,brake)
 	_tracker+=minf(_last.distance_to(rover.position),dt*28.)
 	if _tracker>=1.:
 		w.career.record("drive",int(_tracker))
@@ -229,6 +278,21 @@ func recover()->void:
 	p.y=w.geo.floor_at(p+Vector3.UP)+.76
 	rover.recover(Transform3D(Basis(Vector3.UP,rover.rotation.y),p))
 
+func prepare_charge()->void:
+	if not rover:return
+	var bank:=0
+	var closest:=144.
+	if not driving and rover.parked and energy<1.:
+		for p in w.works.sites.values():
+			if p.kind!="battery" or not w.net.machines.has(p.id):continue
+			var m:Dictionary=w.net.machines[p.id]
+			if not m.enabled or not m.commissioned or m.tripped:continue
+			var dist:float=p.pos.distance_squared_to(rover.position)
+			if dist<=closest:
+				bank=p.id
+				closest=dist
+	w.net.grid.dock(bank,(1.-energy)*PACK_KWH,use_reserve)
+
 func step(dt:float)->void:
 	transit.step(dt)
 	if not rover:return
@@ -239,20 +303,16 @@ func step(dt:float)->void:
 		if far!=_unloaded:
 			rover.freeze=far
 			_unloaded=far
-	charging=false
-	if not driving and energy<1.:
-		for p in w.works.sites.values():
-			if p.kind!="battery" or p.pos.distance_to(rover.position)>12.:continue
-			var m:Dictionary=w.net.machines[p.id]
-			var kwh:=minf(minf(18.*dt/3600.,(1.-energy)*18.),m.charge)
-			energy+=kwh/18.
-			m.charge-=kwh
-			charging=kwh>0.
-			break
+		_consume(LIGHT_KW if lamps else 0.,dt)
+		var grid=w.net.grid
+		energy=minf(1.,energy+grid.shore_kwh/PACK_KWH)
+		charging=grid.shore_kw>.001 and grid.plug!=0
+		pack_kw-=grid.shore_kw
+	else:charging=false
 
 func snapshot()->Dictionary:
 	var rec:={"cargo":cargo,"trail":trail,"recording":recording,"energy":energy,"train":train,"driving":driving,"vehicle":vehicle,
-		"lamps":lamps,"chase":chase,"yaw":yaw,"pitch":pitch,"upgrade":upgrade,"transit":transit.snapshot()}
+		"lamps":lamps,"chase":chase,"yaw":yaw,"pitch":pitch,"upgrade":upgrade,"use_reserve":use_reserve,"transit":transit.snapshot()}
 	if rover:rec.merge({"pose":rover.transform,"linear":rover.linear_velocity,"angular":rover.angular_velocity,
 		"low_range":rover.low_range,"distance_fraction":_tracker})
 	return rec
@@ -267,6 +327,7 @@ func restore(data:Dictionary)->void:
 		rover.angular_velocity=data.angular
 		rover.set_lights(data.lamps)
 	for k in ["cargo","recording","energy","train","driving","lamps","chase","yaw","pitch","upgrade"]:set(k,data[k])
+	use_reserve=data.get("use_reserve",false)
 	if rover:
 		rover.low_range=data.get("low_range",false)
 		rover.set_load(w.pilot.mass(cargo))
