@@ -90,6 +90,11 @@ func _navigation()->bool:
 	if not _state("seal",0):return false
 	await tap(KEY_Q)
 	if not _state("breath",1):return false
+	for term in ["auto-land","autoland","flight reserve"]:
+		await type_query(term)
+		if not _state("flight",2):return false
+		if term=="flight reserve":await _sheet("59-reserve")
+		await tap(KEY_ESCAPE)
 	await type_query("booster pump")
 	if not _state("lines",2):return false
 	await _sheet("60-search")

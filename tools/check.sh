@@ -27,7 +27,7 @@ run_trial() {
     tail -n 2 "$log"
 }
 frontier=(
-    frontier/bootstrap frontier/manifest frontier/posture frontier/pack_clearance frontier/geo frontier/earth_edges frontier/hab_layout frontier/hab_pressure frontier/hab_model frontier/landing_piles
+    frontier/bootstrap frontier/manifest frontier/posture frontier/pack_clearance frontier/ankle_steps frontier/geo frontier/earth_edges frontier/hab_layout frontier/hab_pressure frontier/hab_model frontier/landing_piles
     frontier/industry_catalog frontier/industry frontier/industry_view frontier/industry_detail
     frontier/industry_screen frontier/grid_cost frontier/load_rules frontier/rules_panel frontier/transit
     frontier/port frontier/harrier_plate frontier/service_watch frontier/flight_shift frontier/flight_views

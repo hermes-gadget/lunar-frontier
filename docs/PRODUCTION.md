@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+- **Surface travel** • Replayed a field pilot’s rock snag on foot. A standing engineer can now step over a low stone when the helmet and pack clear the path and both boots can land on its top. Corrected the recovery times, reserve advice and visor binding.
+
 Connection tools distinguish selecting a source, placing a support and completing a run. A projected grade follows the slope and a round brush follows the intended radius. Rail dispatch shows traction separately from the station’s own demand.
 
 Earthworks now test the columns actually cut or filled. A stockpile cannot swallow a recovery case, a conveyor or a train. A deep tunnel can still pass under a road. The Mole checks a full proposed pass and its next individual stroke, including after a cold restart at the survey boundary.

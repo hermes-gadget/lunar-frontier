@@ -170,6 +170,8 @@
 | F164 | An excavation plan near the north survey edge needed a cold restart, loss of power, streamed completion and an out-of-range final stroke in one test. | Reject a three-stroke pass that leaves the map. Save and reload the legal two-stroke pass, interrupt it and verify the completed grade and spoil at the outer edge. |
 | F165 | Survey before choosing a port could latch an invisible aim point. It could also place a support beyond reach while the HUD promised a connection. | Require a compatible source and apply the same validation to both support inputs. Show the actual next action and recheck it on commit. |
 | F166 | Sloped tunnels projected level boxes. Round dig and fill tools also used boxes. A station compared an adjustable traction limit with the combined draw. | Use the sampler’s orientation and grade in the wireframe, show the true radius, and label drive demand and the station total separately. |
+| F167 | Running into a 12 cm stone on the Frost Basin approach could stop an engineer indefinitely. | Sweep the suit and pack up, across and down only on a low walkable clast. Confirm the same contact before moving and damp the camera lift. |
+| F168 | The handbook omitted automatic landing and gave the wrong conditions for the faster recovery. The visor key still described the old display. | Index landing terms, explain the reserve and staffed cot at the return site, and describe the current camera and visor modes. |
 
 ## Original campaign archive
 

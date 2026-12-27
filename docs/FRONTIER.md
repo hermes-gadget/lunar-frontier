@@ -22,7 +22,7 @@ EVA boots and Kestrel tyres leave temporary impressions in the soil. The particl
 
 ### Use the EVA flight pack
 
-Research **Orbital engineering** at a working lab. Stand within 12 m of a hydrogen reservoir. **Inventory → Equipment → Flight pack → Refuel** uses the nearest tank with hydrogen. The tank’s own **Refuel** command draws only from that tank. One batch provides 30 seconds of hover. The full pack holds 180 seconds.
+Research **Orbital engineering** at a working lab. Stand within 12 m of a hydrogen reservoir. In **Inventory → Equipment → Flight pack**, use **X** on either device for **Refuel**. This draws from the nearest tank with hydrogen. The tank’s own **Refuel** command draws only from that tank. One batch provides 30 seconds of hover. The full pack holds 180 seconds. Take off with more than 12 seconds remaining.
 
 Stay at or below 90 kg of cargo. Switch on the pack from the tool wheel or the equipment page. Use Jump to climb and Precision to descend. Release the controls to brake and hover. You can switch off thrust in the air. Your existing speed carries you until you brake or land.
 
@@ -134,7 +134,7 @@ Dismantling a paid Hearth can refill one cartridge if at least 300 units remain 
 
 The visor gives a direct walking estimate when you travel away from home. Open **Inventory → Equipment → Return on foot** to mark the nearest usable entrance. The estimate includes cycling time. Leave extra margin for cliffs, tunnels and detours. An unpowered lock can still work by hand if the room is breathable and has gas to fill the chamber.
 
-If you use or lose the initial kit, make a replacement in **Craft → Emergency**. Emergency recovery refills your suit and costs five minutes. Your tools and remaining survival supplies travel with you. Ordinary items stay in a marked case at the incident site, including materials from interrupted crafting. Before your first home you return to the pod. The pod supplies no air.
+If you use or lose the initial kit, make a replacement in **Craft → Emergency**. Emergency recovery refills your suit and costs five minutes, or three if a specialist can reach a recovery cot at the return site. Your tools and remaining survival supplies travel with you. Ordinary items stay in a marked case at the incident site, including materials from interrupted crafting. Before your first home you return to the pod. The pod supplies no air.
 
 ## First production line
 
@@ -414,7 +414,7 @@ A rider can travel on a freight service. The train takes an eligible load before
 The **Commission** chart follows the train from left to right. The grey profile is ground, the bright line is track and dashed marks are signals. Inspect the steepest grade and tallest support before spending rail packs. The supports can lift a sleeper up to 55 cm to clear a low shoulder. A sustained 14% grade and a 29 m support are the limits. For a red cross, choose **Pin obstruction** to visit the cut, or **Change route** to keep the current waypoints and try another approach. Allow a clear bore at least 3 m wide and 3.6 m tall. Review the final cost at the origin.
 
 1. Power a station at each end. Budget 2.4 kW per station plus traction. Bring four frames, two motors and two cables per train to the origin. The track bill depends on the route. Use depots for solids or reservoirs for liquids within 22 m of each platform.
-2. Place signals at bends before building the line. In **Freight** choose an origin, load and destination. Add signals in travel order on the Signals tab before reviewing the alignment. Block signals separate trains until the last car clears. A path interlock reserves the way ahead before a train enters the approach. Routes that cross at grade share a reservation.
+2. Place signals at bends before building the line. In **Freight**, choose the origin and load. Under **Destination → Signals**, add signals in travel order. Return to **Stops** and choose the destination to review the alignment. Block signals separate trains until the last car clears. A path interlock reserves the way ahead before a train enters the approach. Routes that cross at grade share a reservation.
 3. **Schedule** sets the traction supply at each station from 1.2 to 16 kW, shared by its services. Lower the limit to protect the grid. Higher power helps on slopes and with heavy trains. The cab shows speed, energy in the traction buffer and drive or braking power. A power cut stops the train. Restore both feeds for normal operation or recall it on a single live feed.
 4. Choose **Passenger service** to connect two stations without storage. Use **Call train** at an empty platform, then **Board** in Fleet. The train waits at the destination while you decide whether to dismount or ride back. On a busy line, inspect the waiting train to see which other service owns the block.
 
@@ -498,6 +498,8 @@ During flight press **V** or **D-pad down** to switch between the director, grou
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Move and look | WASD, mouse | Left and right sticks |
+| Sprint on foot | Hold Shift | Click left stick to toggle |
+| Suit lamp or headlights | F | Click right stick |
 | Interact or mine | E | X |
 | Jump or brake | Space | A |
 | Precision or crouch on foot | Hold Ctrl | Hold LT |
@@ -510,14 +512,20 @@ During flight press **V** or **D-pad down** to switch between the director, grou
 | Position a piece | Left click or E | RT or X |
 | Rotate left or right | Z or R | D-pad left or right |
 | Lower or raise the projection | Ctrl + Z or Ctrl + R | LT + D-pad left or right |
+| Nudge the projection 25 cm | Arrow keys | LB → East offset or North offset → D-pad left or right |
 | Lock projection or add a waypoint | G | RB |
 | Adjust tool | Q | LB |
 | Back | Right click or Esc | B |
 | Field desk | Tab | View |
 | Inventory outside placement | I | D-pad right |
 | Map | M | D-pad up |
-| Survey view, driving camera or flight camera | V | D-pad down |
-| Pause and save | Esc | Menu |
+| Hide or show the visor, change survey, driving or flight camera | V | D-pad down |
+| Rear view from the cockpit | Hold right click | Hold B |
+| Pause and save | Esc with tools and panels closed | Menu |
+
+If the visor disappears, put the tool away and return to your boots. Press **V** or **D-pad down** to restore it. The same button changes cameras while driving or operating a survey mast.
+
+Roll the mouse wheel to move a projection vertically by 1 m. Hold **Ctrl** for 25 cm increments. Kestrel also shows the rear view automatically when reversing.
 
 On a controller, **Inventory** and **Rotate right** share one button. Use either row under Settings → Bindings to change both. The rotate-left button opens Quick Build when held on foot. With a keyboard the pack and rotation keys are independent.
 

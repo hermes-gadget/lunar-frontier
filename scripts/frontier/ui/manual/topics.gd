@@ -6,7 +6,7 @@ const CHAPTERS:=["Field","Home","Build","Factory","Routes"]
 # Match "ore" and "orebody", but not "before". A leading space also
 # makes the first word of a title behave like any other word.
 static func terms(text:String)->String:
-	var words:=text.to_lower().replace("aluminum","aluminium").replace("sulfur","sulphur")
+	var words:=text.to_lower().replace("aluminum","aluminium").replace("sulfur","sulphur").replace("autoland","auto land")
 	for mark in ["_","-","/","(",")",",","."]:words=words.replace(mark," ")
 	return " "+words
 
@@ -36,7 +36,7 @@ const ARTICLES:={
 		"steps":[
 			["Air","Check the oxygen gauge before leaving shelter. Use a gas cartridge under Equipment to refill your suit. Keep one for the first Hearth."],
 			["Charge","The lamp and cutter draw suit power. Fit an emergency cell under Equipment or recharge in a powered, breathable room."],
-			["Return","Check Return on foot and allow for detours. Emergency recovery takes five minutes and leaves ordinary cargo in a marked case."]]},
+			["Return","Recovery leaves a marked case. Allow five minutes, or three with a staffed recovery cot at your return site."]]},
 	"work":{"chapter":0,"title":"Finding work","note":"Objectives and deliveries","icon":"orders","link":"orders",
 		"terms":"goals objective current job next task progression research shipment hand over programme mission orders unlocks",
 		"keys":[["log","Field desk"],["tabs","Change tab"]],
@@ -213,10 +213,10 @@ const ARTICLES:={
 			["Fuel","At the origin, supply liquid hydrogen and liquid oxygen in separate powered reservoirs within 22 m of the pad."],
 			["Load","A hopper carries up to eight parcels or 96 kg, whichever comes first. Leave enough space at the receiver and check the next scheduled load."]]},
 	"flight":{"chapter":4,"title":"Flight pack","note":"Thrust and landing","icon":"jet","link":"research",
-		"terms":"orbital engineering jet pack propellant hydrogen fly climb descend takeoff weight limit brake",
+		"terms":"orbital engineering jet pack propellant hydrogen fly climb descend takeoff weight limit brake hover",
 		"keys":[["wheel","Tool wheel"],["inventory","Check mass"]],
 		"steps":[
-			["Prepare","Research orbital engineering. Stand within 12 m of a hydrogen tank. In Inventory, open Equipment and choose Flight pack, then Refuel."],
+			["Prepare","Research orbital engineering. Within 12 m of a hydrogen tank open Inventory, Equipment, Flight pack. X refuels. Take off with over 12 s."],
 			["Climb","Stand outside with a load of 90 kg or less. Enable thrust from the tool wheel. Use Jump to climb and Precision to descend.",[["jump","Climb"],["slow","Descend"]]],
-			["Land","Release to brake. AGL is height above ground. Choose clear ground before the white fuel mark. With unlimited fuel, land manually.",[["slow","Descend"],["wheel","Tool wheel"]]]]},
+			["Land","Release to brake. AGL is height above ground. Auto-land starts at the white flight reserve mark. With unlimited fuel, land manually.",[["slow","Descend"],["wheel","Tool wheel"]]]]},
 }

@@ -19,7 +19,7 @@ const NOTES:={
 	"log":"Open the field desk on foot or the vehicle panel while driving.",
 	"inventory":"Open your pack to inspect cargo, split stacks or fit a fresh suit cell.",
 	"map":"Open the regional map to inspect terrain, deposits and routes.",
-	"camera":"Simplify the visor on foot. Change the camera in the rover or during a flight.",
+	"camera":"Hide or show the visor on foot with tools stowed. Change the camera in the rover or during a flight.",
 	"left":"Rotate a projected piece to the left.",
 	"right":"Rotate a projected piece to the right.",
 	"action":"Operate your tool or confirm a projected design.",

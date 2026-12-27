@@ -24,6 +24,7 @@ const DUCK_HEIGHT := 1.25
 const TUCK_HEIGHT := 1.12
 const RADIUS := .341
 const MAX_GRADE := 40.
+const STEP_HEIGHT := .22
 const LOOK_LIMIT := 1.50
 const COYOTE := .12
 
@@ -67,7 +68,7 @@ func make() -> void:
 	wall_min_slide_angle = .1
 	floor_max_angle = deg_to_rad(MAX_GRADE)
 	floor_constant_speed = true
-	floor_snap_length = .22
+	floor_snap_length = STEP_HEIGHT
 	floor_stop_on_slope = true
 	safe_margin = .0035
 	max_slides = 6
@@ -290,6 +291,70 @@ func resume_step(saved: Variant) -> void:
 	rail_step=saved
 
 
+func _pack_step_clear(lift:Vector3,stride_forward:Vector3)->bool:
+	var space:=get_world_3d().direct_space_state
+	var facing:=Basis(Vector3.UP,yaw)
+	var at:=global_position+facing*Vector3(0.,1.27,.375)
+	for motion:Vector3 in [lift,stride_forward,-lift]:
+		_pack.transform=Transform3D(facing,at)
+		if not space.intersect_shape(_pack,1).is_empty():return false
+		_pack.motion=motion
+		var fraction:=space.cast_motion(_pack)
+		_pack.motion=Vector3.ZERO
+		if fraction.is_empty() or fraction[0]<1.:return false
+		at+=motion
+	return true
+
+
+func _step_stone(direction:Vector3)->bool:
+	# A rounded boot can strike a twelve-centimetre stone at a steeper
+	# angle than its top. Only consider the specific streamed clast.
+	var rock:CollisionShape3D
+	var index:=-1
+	var walkable:=cos(floor_max_angle)
+	var reach:=0.
+	for i in get_slide_collision_count():
+		var hit:=get_slide_collision(i)
+		for j in hit.get_collision_count():
+			var normal:=hit.get_normal(j)
+			if normal.y>=walkable:continue
+			if not hit.get_collider(j) is StaticBody3D:return false
+			var part:=hit.get_collider_shape(j) as CollisionShape3D
+			if not part or not part.has_meta(&"clast") or not part.shape is ConvexPolygonShape3D:return false
+			if normal.dot(direction)<-.25:
+				rock=part
+				index=hit.get_collider_shape_index(j)
+				# Advance only as far around the boot's lower hemisphere as
+				# is needed for a walkable contact, plus a little clearance.
+				var radial:=(hit.get_position(j)-global_position).slide(Vector3.UP)
+				var gap:=radial.length()-RADIUS*sin(floor_max_angle)
+				reach=clampf((gap+.018)/maxf(.25,radial.normalized().dot(direction)),.03,.12)
+	if not rock:return false
+	var pose:=rock.global_transform
+	var highest:=-INF
+	for point in rock.shape.points:highest=maxf(highest,(pose*point).y)
+	var height:=highest-global_position.y
+	if height<=0. or height>STEP_HEIGHT or highest-pose.origin.y>STEP_HEIGHT:return false
+	var cap:=Vector3(pose.origin.x,highest+.02,pose.origin.z)
+	var ray:=PhysicsRayQueryParameters3D.create(cap,cap-Vector3.UP*(STEP_HEIGHT+.04),collision_mask)
+	var top:=get_world_3d().direct_space_state.intersect_ray(ray)
+	if not top or top.normal.y<walkable or top.collider!=rock.get_parent() or top.shape!=index:return false
+	# Test the entire lift, toe movement and landing before committing any
+	# part. The landing must be on this stone, with a walkable normal.
+	var lift:=Vector3.UP*(height+safe_margin*2.)
+	var toe:=direction*reach
+	var raised:=global_transform.translated(lift)
+	if test_move(global_transform,lift,null,safe_margin) or test_move(raised,toe,null,safe_margin,true):return false
+	var contact:=KinematicCollision3D.new()
+	if not test_move(raised.translated(toe),-lift,contact,safe_margin):return false
+	if contact.get_collider_shape()!=rock or contact.get_normal().y<walkable:return false
+	var shift:=lift+toe+contact.get_travel()
+	if shift.y<=0. or shift.y>STEP_HEIGHT or not _pack_step_clear(lift,toe):return false
+	global_position+=shift
+	_settle-=shift.y*.8
+	return true
+
+
 func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allow_duck:=false) -> void:
 	if _hold: return
 	var grounded := is_on_floor()
@@ -359,10 +424,14 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 			velocity.z=rail_step.z
 			step.emit(global_position+Vector3(velocity.x,0.,velocity.z)*.23,Vector3.UP,leg<0.,true,.85)
 			rail_step=Vector3.ZERO
-	floor_snap_length = .22 if grounded else .008
+	floor_snap_length = STEP_HEIGHT if grounded else .008
 	var fall := -velocity.y
 	var before := position
 	move_and_slide()
+	if grounded and is_on_floor() and is_on_wall() and not is_on_ceiling():
+		var pushing:=desired.length_squared()>.04 and planar.dot(desired)>0. and (position-before).dot(desired)<dt*.45*desired.length_squared()
+		if pushing and not comfortable and not crouched and not _jump_in_progress:
+			if _step_stone(desired.normalized()):velocity=planar
 	var tight:=false
 	if allow_duck and is_on_floor() and (is_on_wall() or is_on_ceiling()):
 		tight=_line_overhead(desired)
