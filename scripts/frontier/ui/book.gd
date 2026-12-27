@@ -159,17 +159,7 @@ func _orders()->void:
 				row("design/"+build if build!="" else "task"+str(index),goal.title,goal.note,goal.note+"\n\n"+Career.FOCUS[w.career.era],verb,"", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
 				index+=1
 		1:
-			var depot:int=w.works.nearest("depot",w.actor.position,13.)
-			if not depot:depot=w.works.nearest("hearth",w.actor.position,13.)
-			if w.career.demand().is_empty():
-				row("none","No cargo due","Infrastructure qualification",Career.FOCUS[w.career.era],"")
-				return
-			row("deliver","Hand over goods","At Hearth or a construction depot","Outstanding\n"+w.goods(w.career.outstanding())+"\n\nOnly requested stock is consumed. Partial deliveries count.","Deliver here","","IN RANGE" if depot else "TRAVEL",OKAY if depot else WARN)
-			if not w.career.outstanding().is_empty():
-				row("shipment","Plan complete shipment","One shared inventory","Trace every remaining delivery together, including common parts and by-products.","Plan parts")
-			for key in w.career.demand():
-				var qty:int=w.career.demand()[key]
-				row("plan/"+key,w.item(key),"Required for "+w.career.name_for(),"Use the planner to trace missing inputs.","Plan parts","","%d / %d"%[w.career.deliveries.get(key,0),qty])
+			_shipment()
 		2:
 			for i in Career.ERAS.size():
 				var names:PackedStringArray=[]
@@ -180,6 +170,43 @@ func _orders()->void:
 			for r in w.career.receipts:
 				row(str(r.era),Career.ERAS[r.era],"%.1f hours"%(r.time/3600.),"Delivered\n"+w.goods(r.delivered),"")
 			for note in w.ops.history:row(note,note,"Field log","Recovered during this expedition.","")
+
+func _shipment()->void:
+	var demand:Dictionary=w.career.demand()
+	if demand.is_empty():
+		row("none","No cargo due","Infrastructure qualification",Career.FOCUS[w.career.era],"")
+		return
+	var quote:Dictionary=w.career.handover(w)
+	var desk:String=w.works.site_name(quote.id) if quote.id else "Hearth or a construction depot"
+	if quote.id:desk+="  %03d   ·   %.0f m"%[quote.id,quote.distance]
+	if quote.due.is_empty():
+		row("done","Shipment complete","Check remaining objectives","All requested goods have been delivered. Check the programme objectives for the other requirements.","Objectives","","SENT",OKAY)
+	else:
+		var status:="TRAVEL"
+		var action:="Pin handover" if quote.id else ""
+		var info:String="Bring cargo within 13 m of Hearth or a construction depot.\n\nOutstanding\n"+w.goods(quote.due)
+		if quote.near:
+			action="Deliver here" if not quote.giving.is_empty() else ""
+			info="Ready to hand over\n"+(w.goods(quote.giving) if action!="" else "No requested goods here.")
+			if not quote.missing.is_empty():info+="\n\nStill needed\n"+w.goods(quote.missing)
+			info+="\n\nUses your pack first, then parked rovers and depots within 22 m of this desk. Partial deliveries count."
+			status="READY" if quote.missing.is_empty() else "PARTIAL" if action!="" else "NEEDED"
+		elif quote.missing.is_empty():info+="\n\nYour pack holds the complete order."
+		row("deliver","Hand over goods",desk,info,action,"",status,OKAY if status=="READY" else WARN)
+		row("shipment","Plan complete shipment","Combine common ingredients","Trace every remaining delivery together, including common parts and by-products.","Plan parts")
+	for key in demand:
+		var sent:int=w.career.deliveries.get(key,0)
+		var stock:int=quote.available.get(key,0)
+		var pack:int=w.pilot.cargo.get(key,0)
+		var text:="Carried   %d"%pack
+		if quote.near:text+="    /    In nearby storage   %d"%(stock-pack)
+		var ready:bool=not quote.missing.has(key)
+		var note:="Delivered   %d / %d\nCarried   %d"%[sent,demand[key],pack]
+		if quote.near:note+="\nNearby storage   %d"%(stock-pack)
+		if sent>=demand[key]:note+="\n\nThis line is complete."
+		elif ready:note+="\n\nReady for handover." if quote.near else "\n\nTake these goods to a handover desk."
+		else:note+="\n\nShort by %d. Open the planner to trace the inputs."%quote.missing[key]
+		row("plan/"+key,w.item(key),text,note,"Plan parts" if sent<demand[key] else "","","%d / %d sent"%[sent,demand[key]],OKAY if ready else TEXT)
 
 func _crew()->void:
 	var duty=w.career
@@ -232,13 +259,16 @@ func invoke(id:String,aux:bool)->void:
 			elif id.begins_with("task"):change_tab(1)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
 			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})
+			elif id=="done":change_tab(-1)
 			elif id=="deliver":
-				var desk:int=w.works.nearest("depot",w.actor.position,13.)
-				if not desk:desk=w.works.nearest("hearth",w.actor.position,13.)
-				tip(w.career.deliver(w,desk))
+				var desk:Dictionary=w.career.handover(w)
+				if desk.near:tip(w.career.deliver(w,desk.id))
+				elif desk.id:
+					w.pilot.pin={"pos":desk.site.pos,"name":w.works.site_name(desk.id),"site":desk.id}
+					tip("Pinned   /   "+w.pilot.pin.name)
 			elif id.begins_with("plan/"):
 				var k:=id.substr(5)
-				child("plan",{"item":k,"n":w.career.outstanding().get(k,1)})
+				if w.career.outstanding().has(k):child("plan",{"item":k,"n":w.career.outstanding()[k]})
 		"research":
 			if id.begins_with("tech/"):tip(w.career.research(w,id.substr(5)))
 			elif id.begins_with("method/"):tip(w.ops.analyse(id.substr(7)))

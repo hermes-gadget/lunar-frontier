@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+The shipment page replay uses the independent pilot's Era 05 manual save at the ilmenite seam and quicksave at depot 014. At 2,515 m from the nearest handover it offered a pin and left cargo alone. At the depot the page showed four carried controllers and two shields, with zero sent. The two controller-driven Low replays passed 13 and 20 checks including a reload into Beneath the Surface. The 73-check transaction suite covers the exact 13 m boundary, partial deliveries from two stores, pack-first spending, excess return and duplicate handovers.
+
 Use `--through return` to bring the first shipment home under manual steering. Kestrel backed clear of the newly built mine, switched between map and vehicle direction controls and used the recorded trail to navigate home in both camera views. In the Low replay its peak lateral separation from the survey after the turn was 2.30 m. The deck held 220 kg on arrival. This passed 33 Low checks, 24 headless checks and 356 geometry checks including crossings, altitude changes, reacquisition and travel in both directions.
 
 The freight suite passed 50 checks. With the operator away, the commissioning screen counted the origin's stocked drive kit and excluded the remote backpack. Returning to the exchange and authorising service debited one kit. Check both the initial route and the additional vehicle screen when changing the supply rules.

@@ -141,6 +141,29 @@ func remote_site()->void:
 	depot.powered=true
 	verify(works.place(kit,first)=="","Remote placement with powered local stock")
 	verify(depot.stock.is_empty() and w.pilot.cargo==charge and far.stock==charge,"Remote build uses only eligible stores")
+	receipts(depot,far)
+
+func receipts(desk:Dictionary,second:Dictionary)->void:
+	w.sandbox=false
+	w.career.era=4
+	w.pilot.cargo={"controller":2,"shield":1}
+	desk.stock={"controller":3}
+	second.stock={"ore":5}
+	w.actor.position=desk.pos+Vector3.BACK*13.1
+	var offer:Dictionary=w.career.handover(w)
+	verify(not offer.near and offer.giving.is_empty() and offer.available==w.pilot.cargo,"Remote manifest shows only carried goods")
+	var before:=current()
+	verify(w.career.deliver(w,desk.id).contains("closer") and current()==before,"Reject a remote handover")
+	w.actor.position=desk.pos+Vector3.BACK*13.
+	offer=w.career.handover(w)
+	verify(offer.near and offer.giving=={"controller":4,"shield":1} and offer.missing=={"shield":1},"Correct partial receipt exactly at 13 m")
+	verify(w.career.deliver(w,desk.id).begins_with("Received"),"Accept requested partial stock")
+	verify(w.pilot.cargo.is_empty() and desk.stock=={"controller":1} and second.stock=={"ore":5},"Take pack first and cap by outstanding")
+	verify(w.career.handover(w).giving.is_empty() and w.career.outstanding()=={"shield":1},"Receipt cannot be charged twice")
+	second.stock.shield=2
+	verify(w.career.handover(w).giving=={"shield":1},"Second eligible depot can finish delivery")
+	w.career.deliver(w,desk.id)
+	verify(w.career.outstanding().is_empty() and second.stock.shield==1 and w.career.deliveries==w.career.demand(),"Exactly one finished order")
 
 func exercise():
 	await cold()

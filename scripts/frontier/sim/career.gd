@@ -119,17 +119,35 @@ func demand()->Dictionary:
 
 func outstanding()->Dictionary:return Supply.shortfall(demand(),deliveries)
 
+func handover(w:Node,id:=0)->Dictionary:
+	# Take stock at the same desk used for the eventual charge. A pack
+	# may be full miles from home but is only eligible at a handover.
+	var origin:Vector3=w.actor.position
+	if not id:
+		id=w.works.nearest("depot",origin)
+		var home:int=w.works.nearest("hearth",origin)
+		if home and (not id or w.works.sites[id].pos.distance_to(origin)>maxf(13.,w.works.sites[home].pos.distance_to(origin))):
+			id=home
+	var site:Dictionary=w.works.sites.get(id,{})
+	if site.get("kind") not in ["hearth","depot"]:site={}
+	var distance:float=origin.distance_to(site.pos) if not site.is_empty() else INF
+	var near:=distance<=13.
+	var have:Dictionary=w.works.available(site.pos) if near else w.pilot.cargo.duplicate()
+	var due:=outstanding()
+	var giving:={}
+	for k in due:
+		var n:=mini(due[k],have.get(k,0))
+		if near and n>0:giving[k]=n
+	return {"id":id,"site":site,"distance":distance,"near":near,"available":have,
+		"giving":giving,"due":due,"missing":Supply.shortfall(due,have)}
+
 func deliver(w:Node,id:int)->String:
 	if w.sandbox:return "Sandbox has no delivery requirements"
 	if id not in w.works.sites or w.works.sites[id].kind not in ["hearth","depot"]:return "Use Hearth or a depot"
-	var p:Vector3=w.works.sites[id].pos
-	if w.actor.position.distance_to(p)>13.:return "Move closer to the handover desk"
-	var have:Dictionary=w.works.available(p)
-	var giving:={}
-	for k in outstanding():
-		var n:=mini(outstanding()[k],have.get(k,0))
-		if n>0:giving[k]=n
-	if giving.is_empty() or not w.works.spend(p,giving):return "No requested goods here"
+	var quote:=handover(w,id)
+	if not quote.near:return "Move closer to the handover desk"
+	var giving:Dictionary=quote.giving
+	if giving.is_empty() or not w.works.spend(quote.site.pos,giving):return "No requested goods here"
 	Supply.add(deliveries,giving)
 	if era==9 and outstanding().is_empty():
 		contract+=1
