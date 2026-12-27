@@ -137,6 +137,7 @@
 | F131 | Outbound Terns and Switchbacks always returned empty, even when two sites could supply one another. | Schedule a distinct product to collect at the far stop. Reserve space per vehicle and store the actual cargo separately from the order through recalculation, pause, recall and restart. |
 | F132 | A loaded passenger return could show the outbound icon or lead the pilot to the wrong station. | Select the physical load and destination on board, in the local trace, pin action and waybill. Keep both arrows until the final return unloads. |
 | F133 | A first-time driver could steer with the stick and see no way to pull away. Secondary controls were tiny at 540 lines. | Show both triggers and steering on board, follow key changes and raise the low-resolution visor scale within the existing fit limits. Verified by drive_labels in both camera views. |
+| F134 | Supply trace blamed the last feeder even when the current run was stocked, in progress or finished. | Separate the current run from replenishment, subtract only moving deliveries and expose the remaining shortage. Reproduced and resolved through all three states in Frost Basin. |
 
 ## Original campaign archive
 

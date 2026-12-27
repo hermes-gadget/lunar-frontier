@@ -221,7 +221,7 @@ static func _queued(b,r:Rect2,e:Dictionary)->void:
 	var axis:=Vector2(rect.end.x+23.,rect.get_center().y)
 	var span:=r.end.x-axis.x
 	D.fit(b,axis-Vector2.DOWN*52.,product,36,span,D.INK,D.TITLE)
-	var status:="%d runs left"%queue.runs if queue.order else "Idle"
+	var status:=("1 run left" if queue.runs==1 else "%d runs left"%queue.runs) if queue.order else "Idle"
 	D.fit(b,axis-Vector2.DOWN*10.,status,23,span,D.NOTE)
 	var goal:="Unload %d parts   /   %.2f kg"%[n,e.quote.kg] if release else "Load %d of %d parts"%[n,w.net.total(plan.due)]
 	if not release and not n:goal=plan.reason

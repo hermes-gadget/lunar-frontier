@@ -7,6 +7,7 @@ const ControlPanel:=preload("res://scripts/frontier/ui/load_control.gd")
 const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const RoomDesk:=preload("res://scripts/frontier/ui/room_desk.gd")
 const Capacity:=preload("res://scripts/frontier/ui/line_capacity.gd")
+const Trace:=preload("res://scripts/frontier/industry/input_trace.gd")
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
@@ -175,7 +176,15 @@ func _control(b,id:int)->void:
 			var contents:String="Storage    %d slots\nCurrent batch    %d    /    In transit    %d\n\nIn storage    "%[hold.capacity,hold.processing,hold.incoming]+w.goods(m.stock)
 			b.row("cargo","Cargo access",space,contents,"Transfer")
 		if not info.demand.is_empty():
-			b.row("trace","Trace inputs","Follow belts and pipes","Check the route for each ingredient. Mark a supplier or a blockage on the visor.","Trace supply")
+			var cycle:=Trace.cycle(w.net,m)
+			var label:="Inputs in buffer"
+			if cycle.complete:label="Order complete"
+			elif cycle.paid:label="Inputs in current batch"
+			elif not cycle.gap.is_empty():label="Needs "+w.goods(cycle.gap)
+			elif not cycle.pending.is_empty():label="In transit"
+			var note:String=label
+			if not cycle.pending.is_empty():note+="\nOn the way    /    "+w.goods(cycle.pending)
+			b.row("trace","Trace inputs",label,note+"\n\nCheck each ingredient, then mark a supplier or blockage on the visor.","Trace supply")
 		if p.kind in ["digger","bore"]:b.haul.link(b,m.ore)
 		if p.kind=="depot":
 			var percent:=roundi(100.*info.used/m.capacity)

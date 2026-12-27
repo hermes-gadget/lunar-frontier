@@ -73,6 +73,38 @@ func cryogen_backlog()->void:
 	n._prepare(cell)
 	verify(Paths.relieve(n,cold).is_empty(),"A working producer does not need intervention")
 
+func cycle_coverage()->void:
+	var n:=FacNet.new()
+	n.add(1,"press",Vector3.ZERO,0.)
+	n.add(2,"assembler",Vector3(10,0,0),0.)
+	n.machines[1].powered=true
+	var m:Dictionary=n.machines[2]
+	verify(n.wire(3,"belt",1,2)=="" and n.enqueue(2,"oxygen_pack",2,8,true)=="","Frost Basin cartridge line")
+	var line:Dictionary=n.links[3]
+	line.packets.append({"item":"seal","sent":0.,"duration":2.})
+	var report:=Paths.cycle(n,m)
+	verify(report.gap=={"oxygen":1,"seal":1} and report.pending=={"seal":1},"Separate missing parts from the first parcel")
+	line.enabled=false
+	report=Paths.cycle(n,m)
+	verify(report.pending.is_empty() and report.gap.seal==2,"A parked parcel cannot finish a job")
+	line.packets.clear()
+	line.enabled=true
+	n.deposit(2,"seal",2)
+	var before:=n.snapshot()
+	report=Paths.cycle(n,m)
+	verify(report.gap=={"oxygen":1} and not report.paid and not report.complete,"Empty press does not block a funded ingredient")
+	verify(Paths.find(n,2,"seal").why=="Waiting for cargo" and n.queue_missing(2).seal==2,"Keep next-run replenishment separate from this run")
+	verify(before==n.snapshot(),"Cycle reports neither claim parts nor change routing")
+	n.deposit(2,"oxygen",1)
+	n._run(m)
+	m.powered=false
+	report=Paths.cycle(n,m)
+	verify(report.paid and report.gap.is_empty() and m.batch.seal==2 and not m.stock.has("seal"),"Paid run retains both seals through a blackout")
+	verify(n.cancel_order(2,0)=="" and Paths.cycle(n,m).complete,"A finished queue has no open demand")
+	verify(n.configure(2,"oxygen_pack")=="" and not Paths.cycle(n,m).complete and Paths.cycle(n,m).gap.is_empty(),"A continuous recipe sees returned stock")
+	n.withdraw(2,"seal",1)
+	verify(Paths.cycle(n,m).gap=={"seal":1},"Unfunded continuous runs still expose their shortage")
+
 func loops()->void:
 	var n:=FacNet.new()
 	for i in 4:
@@ -139,6 +171,7 @@ func in_yard()->bool:
 	return true
 
 func exercise()->void:
+	cycle_coverage()
 	loops()
 	shared_depot()
 	cryogen_backlog()

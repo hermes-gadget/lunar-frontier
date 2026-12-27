@@ -153,7 +153,7 @@ static func _trace(b,r:Rect2,e:Dictionary)->void:
 	var key:String=e.id
 	var pipe:bool=net.items[key].fluid
 	var ink:=F.S.lamps(b,e,true)
-	D.heading(b,r,e.note,e.name,Compass.distance(data.length))
+	D.heading(b,r,e.note,e.name,Compass.distance(data.length) if not data.path.is_empty() else "Local")
 	var area:=r.grow_individual(0,-150.,0,0)
 	var h:=minf(area.size.y*.451,257.)
 	var chart:=Rect2(area.position,Vector2(area.size.x,h))
@@ -184,5 +184,5 @@ static func _trace(b,r:Rect2,e:Dictionary)->void:
 	D.rule(b,p,area.size.x)
 	var note:="%s    /    %03d"%[data.reason,target]
 	D.fit(b,p+Vector2(0.,44.),note,34,area.size.x,ink,D.TITLE)
-	var path:String=("Pipe    /    " if pipe else "Belt    /    ")+route
-	D.note(b,area.grow_individual(0,-h-112.,0,0),data.advice+"\n\n"+path,23,D.INK)
+	var path:="" if data.path.is_empty() else ("\n\nPipe    /    " if pipe else "\n\nBelt    /    ")+route
+	D.note(b,area.grow_individual(0,-h-112.,0,0),data.advice+path,23,D.INK)

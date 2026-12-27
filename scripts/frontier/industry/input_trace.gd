@@ -3,6 +3,25 @@ extends RefCounted
 ## Follow actual upstream connections only. A depot can pass cargo onward
 ## but a production machine transforms it and ends this ingredient's path.
 
+## Keep delivery diagnostics independent of the current cycle. An empty
+## feeder is normal after a finite job receives its last part. Parts in a
+## kit that has started still belong to it through a brownout or a trip.
+static func cycle(net,m:Dictionary)->Dictionary:
+	var complete:bool=m.limited and m.jobs.is_empty()
+	var gap:={}
+	var pending:={}
+	var paid:bool=not m.batch.is_empty()
+	if not complete and not paid and m.recipe!="":
+		var needed:Dictionary=net.recipes[m.recipe].inputs
+		var incoming:Dictionary=net.incoming(m.id)
+		for key:String in needed:
+			var short:int=needed[key]-m.stock.get(key,0)
+			if short<=0:continue
+			var moving:int=mini(short,incoming.get(key,0))
+			if moving>0:pending[key]=moving
+			if short>moving:gap[key]=short-moving
+	return {"complete":complete,"paid":paid,"gap":gap,"pending":pending}
+
 static func _hold(net,line:Dictionary,key:String,travelling:bool)->Dictionary:
 	var a:Dictionary=net.machines[line.a]
 	var b:Dictionary=net.machines[line.b]

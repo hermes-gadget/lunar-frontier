@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Supply trace highlights a stocked machine and names what it still needs. The console distinguishes a parcel on the way, a reserved input, a shortage for a later run and a completed order.
+
 Kestrel now teaches steering, throttle and reverse when you board. The driving strip follows your input device and directional key bindings, with a larger default visor at 540 lines.
 
 **Return freight.** A recorded Tern or an electric freight train can pick up a distinct product on its way back. Each vehicle has its own weight limit, power bill and reservation. Loaded return cargo has an identity separate from the schedule and survives an edit or a paused line. Home and pickup markers follow the direction of travel.

@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+### Supply trace through one complete oxygen order
+
+The independent Frost Basin pilot supplied the unedited 2,909 s Manual 06. A new `oxygen_trace` replay first failed six checks. Machine 022 had both seals, waited for one oxygen and ran once. The trace blamed first an empty press then an electrolyser and eventually reported a shortage after completion. Replayed through the console with pad events, watching two seals and one oxygen enter the batch and four cartridges arrive without a stock grant. The corrected trace passed 18 headless, 27 at Low 1280×720 with 110% UI and 27 at Low 960×540 with 125% UI. Rechecked 27 at 540 after final label casing. The five standard groups for supply tracing, finite orders, reordering, buffer relief and initial recipes passed 54, 516, 50, 36 and 32 checks. Includes partial delivery, paused parcel, blackout, cancellation and continuous mode.
+
 ### Boarding Kestrel on a small screen
 
 `drive_labels` boarded an existing Kestrel in campaign, used both analogue triggers and the steering axis, verified that stick Y gives no throttle, changed camera, rebound the four directional keys, tried 125% interface size and dismounted. Local runs passed 17 headless checks and 80 each at 960×540 and 1280×720 Low. The 540-line visor now draws secondary text at approximately 0.583 of design size, up from 0.5. The 720-line default remains 0.667. Verified the cockpit, chase and restored survey mark at 540 lines with `ride_pin` (40 checks) and a 100 m recording with a restart in motion (20 headless). These are injected game events on Linux. Physical controller feel still needs target hardware.

@@ -119,7 +119,7 @@ func _queued(b,id:int,window:Dictionary)->void:
 	proposal=w.ops.queue_load(id,true)
 	count=w.net.total(proposal.ready)
 	var product:String=w.net.recipes[window.recipe].name
-	description="%s    /    %d runs remaining"%[product,window.runs]
+	description=product+"    /    "+("1 run remaining" if window.runs==1 else "%d runs remaining"%window.runs)
 	description+="\n\nNext run    /    "+(w.goods(window.gap) if not window.gap.is_empty() else "Inputs covered")
 	if not proposal.due.is_empty():description+="\nThis order    /    "+w.goods(proposal.due)
 	if count:description+="\n\nLoad now    /    "+w.goods(proposal.ready)
@@ -143,7 +143,7 @@ func _relief(b,id:int,window:Dictionary)->void:
 	var count:int=w.net.total(quote.parts)
 	detail+="\n\nMove to pack   ·   %.2f kg\n"%quote.kg+w.goods(quote.parts)
 	detail+="\n\nThe next run keeps its inputs. Use Store next order only after collecting the missing parts."
-	b.row("make_room","Make room for "+product,"Free %d slots   ·   %.2f kg to pack"%[count,quote.kg],detail,"Take %d"%count,"","%d runs"%quote.runs,b.WARN)
+	b.row("make_room","Make room for "+product,"Free %d slots   ·   %.2f kg to pack"%[count,quote.kg],detail,"Take %d"%count,"","1 run" if quote.runs==1 else "%d runs"%quote.runs,b.WARN)
 	if not b.rows.is_empty() and b.rows.back().id=="make_room":b.rows.back().quote=quote
 
 func _drain(b)->void:

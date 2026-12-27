@@ -239,6 +239,8 @@ If you already have a supply of wire and plate, put it in reach of the machines.
 
 ## Put a workshop to work
 
+Use **Trace inputs** to see what the current run still needs. **In buffer** means that part is ready at the machine. **In batch** means the machine has already taken it, even during a power cut. **Partial** means a delivery is coming and you still need more. Check the second line for future runs before adding another supply belt. Select the numbered **Mark** action to find a feeder even when the current run is covered.
+
 Under **Service → Drive speed**, use **Enter** or **A** for Slower and **X** for Faster. The lowest setting is 25%. The speed table shows demand, steady temperature and heat trips. A slower machine can run from a weaker grid but may use more energy per part.
 
 Choose a machine in Construction, then open **Tool options** before placing it. Use **Starting recipe** to change the process. **Production limit** sets the number of cycles for each new machine. At zero the machine runs continuously. **Sample** copies the process from an installed machine. Its existing orders stay there.

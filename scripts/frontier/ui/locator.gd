@@ -207,6 +207,8 @@ static func _advice(w,info:Dictionary,key:String)->String:
 		"Buffer full":return "Clear the receiving buffer. Check the outgoing lines for a blockage."
 		"On the way":return "%d in transit. Next parcel reaches the end of this span in about %.0f s."%[info.count,ceil(info.eta)]
 		"In stock":return "%d available for dispatch. Other lines can draw from the same stock."%info.count
+		"Producing":return "The marked machine is making this ingredient. Check its output once the cycle ends."
+		"Waiting for cargo":return "The feeder has none to send. Load it or choose a recipe that makes this ingredient."
 		"Held for production":return "A local order is using this part. Check the source queue before collecting it."
 	return "Inspect production and storage at the marked source."
 
@@ -216,26 +218,58 @@ static func _trace(b)->void:
 	b.heading("Supply trace","%s   %03d    /    Current recipe"%[_title(w,id),id],[],false)
 	var m:Dictionary=w.net.machines[id]
 	var inputs:Dictionary=w.net.recipes[m.recipe].inputs
+	var cycle:=Trace.cycle(w.net,m)
+	var due:Dictionary=w.net.queue_missing(id) if m.limited else {}
 	b.context.targets={}
 	for key:String in inputs:
 		var info:Dictionary=Trace.find(w.net,id,key)
 		var note:="%d per cycle   ·   %d in buffer"%[inputs[key],m.stock.get(key,0)]
+		if cycle.paid:note="%d in batch   ·   %d in buffer"%[m.batch.get(key,0),m.stock.get(key,0)]
 		var noun:String="pipe" if w.net.items[key].fluid else "belt"
-		if not info.focus:
+		var local:bool=key not in cycle.gap and key not in cycle.pending
+		if not local and not info.focus:
 			b.row(key,w.item(key),note,"No incoming "+noun+" for this ingredient. Find stock nearby or plan a connection.","Locations","","NO LINE",b.WARN)
 			continue
-		var focus:int=info.focus
-		var detail:="%s   ·   %s %03d\n"%[info.why,_title(w,focus),focus]+_advice(w,info,key)
-		var route:="%03d"%info.source
+		var focus:int=id if local else info.focus
+		var start:int=info.source if info.source else id
+		var reason:String=info.why
+		var advice:=""
+		if local:
+			if cycle.complete:
+				reason="Complete"
+				advice="This order has finished. No further inputs are due."
+			elif cycle.paid:
+				reason="In batch"
+				advice="Already committed to the current run."
+			else:
+				reason="In buffer"
+				advice="This run has its full supply."
+				if not cycle.gap.is_empty():advice="Still needed for this run    /    "+w.goods(cycle.gap)
+				elif not cycle.pending.is_empty():advice="On the way    /    "+w.goods(cycle.pending)
+			if not m.limited or due.has(key):
+				var later:String="Later runs" if not m.limited else "%d more needed"%due[key]
+				var source:String="%s at %03d"%[info.why,info.focus] if info.focus else "No "+noun+" connected"
+				advice+="\n"+later+"    /    "+source
+		else:
+			advice=_advice(w,info,key)
+			if key in cycle.gap and key in cycle.pending:
+				advice+="\n%d more needed after delivery."%cycle.gap[key]
+		var detail:="%s   ·   %s %03d\n"%[reason,_title(w,focus),focus]+advice
+		var route:="%03d"%start
 		var length:=0.
 		for link_id:int in info.path:
 			var link:Dictionary=w.net.links[link_id]
 			length+=link.length
 			route+=" → %03d"%link.b
-		detail+="\n\n%s   /   %.1f m\n%s"%[noun.capitalize(),length,route]
-		b.context.targets[key]=focus
-		b.row(key,w.item(key),note,detail,"Mark on visor","Locations",info.why.to_upper(),b.OKAY if info.rank<3 else b.WARN,
-			{"focus":focus,"path":info.path,"start":info.source,"reason":info.why,"length":length,"advice":_advice(w,info,key)})
+		var action:="Locations"
+		if info.focus:
+			detail+="\n\n%s   /   %.1f m\n%s"%[noun.capitalize(),length,route]
+			b.context.targets[key]=info.focus
+			action="Mark %03d"%info.focus if local else "Mark on visor"
+		var label:String=reason if local else reason.to_upper()
+		if not local and key in cycle.gap and key in cycle.pending:label="Partial"
+		b.row(key,w.item(key),note,detail,action,"Locations" if info.focus else "",label,b.OKAY if local or (info.rank<3 and label!="Partial") else b.WARN,
+			{"focus":focus,"path":info.path,"start":start,"reason":reason,"length":length,"advice":advice})
 
 static func populate(b)->void:
 	if b.page=="locator":_list(b)
