@@ -18,10 +18,20 @@ func fixture(kind:String,x:float,z:float,yaw:=0)->Dictionary:
 	return {"kind":kind,"pos":centre+Vector3(x,0.,z),"yaw":yaw,"color":0}
 
 func purchase(p:Dictionary)->bool:
-	var cost:Dictionary=w.works.cards[p.kind].cost
+	var cost:Dictionary=w.works.cards[p.kind].cost.duplicate()
 	if not supply(cost):return false
+	var before:Dictionary=w.pilot.cargo.duplicate()
 	var id:int=w.next_id
 	var issue:String=w.works.place([p])
+	if not verify(issue.is_empty(),"Place "+p.kind+"   "+issue):return false
+	for item in cost:
+		if not verify(before[item]-w.pilot.cargo.get(item,0)==cost[item],"Debit "+item+" once for "+p.kind):return false
+	if p.kind=="hearth":
+		# Paid Sandbox immediately commissions the shell. The cartridge
+		# becomes gas and no longer belongs to the refundable parts.
+		var gas:float=w.hab.zones[id].air+w.hab.state[id].reserve+w.hab.state[id].chamber
+		if not verify(cost.get("cartridge")==1 and is_equal_approx(gas,300.),"The full cartridge is inside Hearth"):return false
+		cost.erase("cartridge")
 	return verify(issue=="" and w.works.bills.get(id)==cost,"Paid for "+p.kind+"   "+issue)
 
 func build()->bool:

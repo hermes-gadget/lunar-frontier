@@ -105,7 +105,6 @@ func install(p:Dictionary)->void:
 	_blocked_at=Vector3.INF
 	_tracker=0.
 	rover=Vehicle.new()
-	rover.assist_enabled=terrain_assist
 	if w.geo.has_method("driving_hazard"):rover.terrain_preview.obstacle_scan=w.geo.driving_hazard
 	_displayed.clear()
 	rover.make(w.quality)
@@ -124,8 +123,17 @@ func install(p:Dictionary)->void:
 		plot.setup(w,w.quality)
 		console.mount_plot(plot)
 	hands.setup(rover,w.quality)
+	apply_vehicle_settings()
 	hands.sample(0.,0.,false,false)
 	_last=p.pos
+
+func apply_vehicle_settings()->void:
+	if not rover:return
+	rover.assist_enabled=terrain_assist
+	console.set_detail(w.quality)
+	hands.set_detail(w.quality)
+	hands.set_gloves(w.show_hands)
+	for light in rover.art.lights:light.shadow_enabled=w.lamp.shadow_enabled
 
 func can_remove(id:int)->String:
 	if id!=vehicle:return transit.can_remove(id)

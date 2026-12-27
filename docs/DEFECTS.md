@@ -176,6 +176,8 @@
 | F170 | Control labels were visible in the manual but missing from search. Jump could open the flight pack while Sprint returned nothing. | Index the printed labels and aliases on each control sheet. Give an exact label priority over an incidental mention. |
 | F171 | If only a complete temporary file survived a failed first save, a retry truncated the sole valid copy before verifying the new one. | Identify the generation used by Load. Promote a lone temporary file to the backup before opening the new writer. Fail safely if the move is blocked. |
 | F172 | Editing the field guide during an early test export produced different Linux and Windows copies. | Check all shared files across both platforms. Reject changed, missing or added ZIP entries and preserve each platform’s launch instructions. |
+| F173 | Terrain geometry overrode the separate rock and gravel detail setting. Applying unrelated preferences rebuilt the ground mesh. | Separate the two controls at initialisation and on Apply. Rebuild only the affected batches. |
+| F174 | Kestrel ignored hidden gloves and initial headlamp shadows followed vehicle model detail. | Apply display choices when assembling the rover and in the occupied cockpit. Keep steering and cockpit controls live while hiding the suit. |
 
 ## Original campaign archive
 

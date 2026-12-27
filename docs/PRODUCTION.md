@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Rock and gravel detail now controls its own draw radius. A newly built Kestrel uses the selected lamp shadows immediately. First-person suit visibility follows the player into the cab and the yoke keeps moving when the gloves are hidden.
+
 The packager verifies the archived bytes against the manifest and compares the game data, guides, notices and benchmark across platforms before making the pair available.
 
 Saving after an interrupted first write preserves the recovery copy. If it cannot move the recovered colony aside safely, the game tells the player and leaves the only good copy in place.

@@ -150,6 +150,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	lamp.spot_attenuation=.9
 	lamp.light_energy=18.
 	lamp.light_color=Color("f5fbff")
+	lamp.shadow_enabled=quality>=2
 	lamp.visible=false
 	hands.setup(camera,quality)
 	lower.setup(actor,camera,quality)
@@ -221,7 +222,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	particles=data.particles
 	traces.set_detail(particles)
 	if arrival:arrival.configure(particles)
-	geo.set_quality(data.relief)
+	geo.set_quality(data.relief,data.debris)
 	lighting.set_quality(maxi(0,data.shadow-1),data.shadow>0)
 	lighting.contacts.enabled=data.contact and native and lighting.sun.shadow_enabled
 	lighting.env.glow_enabled=data.bloom
@@ -237,11 +238,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	freight.terrain_assist=data.assist
 	hands.setup(camera,level)
 	lower.set_detail(level)
-	if freight.rover:
-		freight.rover.assist_enabled=data.assist
-		freight.console.set_detail(level)
-		freight.hands.set_detail(level)
-		for light in freight.rover.art.lights:light.shadow_enabled=data.lights>=2
+	freight.apply_vehicle_settings()
 	for ui in [visor,wheel,book,map]:ui.interface_scale=data.ui_scale*.01
 	visor.guidance=data.objectives
 	visor.subtitles=data.subtitles

@@ -12,6 +12,8 @@ Each profile shows the ground from two kilometres west of the landing site to tw
 
 Under **Settings**, click a value to see its choices or adjust it with the arrows. Controls with a lock depend on the rendering method, hardware or another setting. **Apply settings** saves the changes. Confirm a display change only if the new image is usable. Let the countdown run out to restore the previous display.
 
+For a lighter view, lower **Rock and gravel detail** to shorten the draw distance. **Terrain geometry** sets the detail of the landscape and cave walls. The same rocks still support or obstruct the rover. Turn **First-person suit** off to hide the gloves at the wheel and your suit on foot.
+
 In **Bindings**, switch devices to see the active key or button. If your new choice belongs to another action, the two assignments swap. Check the message before applying. **Graphics** shows the size of the 3D image alongside the interface resolution. **Accessibility** previews both colour and shape for alerts.
 
 You can give an action a key already used for a field shortcut. For example, bind **C** to movement and use **Field kit → Craft** for the fabricator. Arrow keys assigned to movement stop nudging the construction preview. Menus keep their own navigation controls.

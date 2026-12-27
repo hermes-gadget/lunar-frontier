@@ -20,6 +20,7 @@ var _steer := 0.
 var _brake := 0.
 var _reverse := 0.
 var _active := false
+var _gloves := true
 var _light_has_gloves := false
 
 
@@ -83,6 +84,13 @@ func set_detail(quality: int) -> void:
 			part.lod_bias = 1.5 + .5*clampi(quality,0,3)
 
 
+func set_gloves(enabled: bool) -> void:
+	# The yoke is part of the vehicle. Its angle and control animations
+	# still have to follow the steering input with the suit hidden.
+	_gloves = enabled
+	visible = _active and enabled
+
+
 func sample(steering: float,brake: float,reverse: bool,enabled: bool,dt := 0.) -> void:
 	if not is_instance_valid(yoke) or not is_instance_valid(_vehicle): return
 	if not enabled:
@@ -104,7 +112,7 @@ func sample(steering: float,brake: float,reverse: bool,enabled: bool,dt := 0.) -
 	if mounting:
 		_vehicle.art.cabin.light_cull_mask |= Hands.GLOVE_MASK
 		_active = true
-		show()
+		visible = _gloves
 	var turn := Basis(AXIS.normalized(),deg_to_rad(-TILT*amount))
 	yoke.transform = Transform3D(turn,SHAFT-turn*SHAFT)*_rest
 	if mounting and yoke.is_inside_tree():

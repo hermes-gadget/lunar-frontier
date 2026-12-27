@@ -25,6 +25,7 @@ var _geology:Outcrops
 var _galleries:GalleryArt
 var _cleared:Dictionary[Vector3i,bool]={}
 var _quality:=2
+var _debris:=2
 var _configured:=false
 
 
@@ -65,7 +66,7 @@ func _setup()->void:
 	_surface.prepare(bed,material,_quality)
 	add_child(_surface)
 	_geology=Outcrops.new()
-	_geology.prepare(bed,survey,rock_material,_quality,_cleared)
+	_geology.prepare(bed,survey,rock_material,_debris,_cleared)
 	add_child(_geology)
 	_galleries=GalleryArt.new()
 	_galleries.prepare(bed,survey,_quality)
@@ -119,11 +120,18 @@ func follow(physical:Vector3,view:Vector3=Vector3.INF,mast:=Vector3.INF)->void:
 	_galleries.follow(view)
 
 
-func set_quality(level:int)->void:
-	_quality=clampi(level,0,3)
-	if _surface:_surface.set_quality(_quality)
-	if _geology:_geology.set_quality(_quality)
-	if _galleries:_galleries.set_quality(_quality)
+func set_quality(level:int,debris:=-1)->void:
+	# A preset supplies one value. Custom graphics keep the terrain and
+	# rock batches independent, including before the first tile is built.
+	var relief:=clampi(level,0,3)
+	var stones:=relief if debris<0 else clampi(debris,0,3)
+	if _quality!=relief:
+		_quality=relief
+		if _surface:_surface.set_quality(_quality)
+		if _galleries:_galleries.set_quality(_quality)
+	if _debris!=stones:
+		_debris=stones
+		if _geology:_geology.set_quality(_debris)
 
 
 func illuminate(sun:Vector3,scale_factor:float=1.)->void:
