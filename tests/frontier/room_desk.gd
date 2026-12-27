@@ -40,9 +40,24 @@ func build_house()->bool:
 	w.hab.tick(20.,{home:true})
 	w.actor.warp(centre+Vector3(.95,.04,-1.2),PI,-.17)
 	await wait(126)
+	check_task_light(home+7)
 	print("House ",centre,"  deck ",w.actor.position,"   ",w.hab.inspect(room).status,"  crew ",w.career.crew)
 	if not verify(w.actor.is_on_floor() and w.hab.zone_at(w.actor.position)==room and w.actor.comfortable,"Standing on the pressure deck"):return false
 	return verify(w.career.crew==1 and w.crew.assisted(home),"An actual arrival can reach the treatment room")
+
+func check_task_light(id:int)->void:
+	var view=w.hab_view
+	var task:Light3D=view.animate[id].lamps.front()[0]
+	var lighting:int=view._lighting
+	var energy:=task.light_energy
+	var range_m:=0.
+	for level in 4:
+		view.set_lighting(level)
+		verify(task.distance_fade_enabled and task.distance_fade_begin>range_m,"Increasing local lamp radius at tier "+str(level))
+		verify(task.shadow_enabled==(level>=2),"Near task light shadows at tier "+str(level))
+		verify(task.visible and task.light_energy==energy,"Settings preserve the powered lamp in the room")
+		range_m=task.distance_fade_begin
+	view.set_lighting(lighting)
 
 func inspect(id:int,key:String)->bool:
 	w.inspect(id)

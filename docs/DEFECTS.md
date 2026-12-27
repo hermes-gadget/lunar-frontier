@@ -179,6 +179,7 @@
 | F173 | Terrain geometry overrode the separate rock and gravel detail setting. Applying unrelated preferences rebuilt the ground mesh. | Separate the two controls at initialisation and on Apply. Rebuild only the affected batches. |
 | F174 | Kestrel ignored hidden gloves and initial headlamp shadows followed vehicle model detail. | Apply display choices when assembling the rover and in the occupied cockpit. Keep steering and cockpit controls live while hiding the suit. |
 | F175 | Remapping Survey to Y could display Hold Y + Y. Binding Survey or Put away to Tab or X could make the seams filter inaccessible while scanning. | Resolve distinct shortcuts for the current device while protecting the hold and cancel actions. Test the resulting input events and on-screen hints. |
+| F176 | Low and Medium local lighting rendered identical habitat lamps. High and Ultra had the same limitation. | Set independent fade distances for the four levels. Limit task-light shadows to a short distance near the viewer. |
 
 ## Original campaign archive
 

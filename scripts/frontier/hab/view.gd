@@ -39,7 +39,7 @@ var _revision := -1
 var _clock := 0.
 var _ink := 0
 var _cut := INF
-var _lights_enabled := true
+var _lighting := 2
 var _quality := 2
 var _emergency := {}
 var _next_poll := 0.
@@ -73,10 +73,21 @@ func set_quality(level:int)->void:
 		if a.has("console"):a.console.set_quality(level)
 		if a.has("station"):a.station.set_quality(level)
 
-func set_lighting(enabled:bool)->void:
-	_lights_enabled=enabled
-	for id in models:
-		for lamp:Light3D in models[id].find_children("*","Light3D",true,false):lamp.visible=enabled
+func set_lighting(level:int)->void:
+	if level==_lighting:return
+	_lighting=clampi(level,0,3)
+	for model:Node3D in models.values():_light_ranges(model,model.get_meta("record").kind=="lamp")
+
+func _light_ranges(model:Node3D,task:bool)->void:
+	# Keep every occupied room lit, even at Low. Distant buildings can
+	# fall back to their luminous panels and window glass much sooner.
+	for lamp:Light3D in model.find_children("*","Light3D",true,false):
+		lamp.distance_fade_enabled=true
+		lamp.distance_fade_begin=[14.,26.,42.,66.][_lighting]
+		lamp.distance_fade_length=[6.,8.,12.,16.][_lighting]
+		if task:
+			lamp.shadow_enabled=_lighting>=2
+			lamp.distance_fade_shadow=14. if _lighting==3 else 7.
 
 func _physics_process(dt:float)->void:
 	if hab==null:return
@@ -248,11 +259,7 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		animate[p.id]=action
 	for obj:CollisionObject3D in base.find_children("*","CollisionObject3D",true,false):obj.set_meta("piece_id",p.id)
 	base.set_meta("piece_id",p.id)
-	for lamp:Light3D in base.find_children("*","Light3D",true,false):
-		lamp.distance_fade_enabled=true
-		lamp.distance_fade_begin=42.
-		lamp.distance_fade_length=12.
-		lamp.visible=_lights_enabled
+	_light_ranges(base,p.kind=="lamp")
 	return base
 
 func _find_strips(base:Node3D)->Array:

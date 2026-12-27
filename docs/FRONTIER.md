@@ -14,6 +14,8 @@ Under **Settings**, click a value to see its choices or adjust it with the arrow
 
 For a lighter view, lower **Rock and gravel detail** to shorten the draw distance. **Terrain geometry** sets the detail of the landscape and cave walls. The same rocks still support or obstruct the rover. Turn **First-person suit** off to hide the gloves at the wheel and your suit on foot.
 
+**Local lighting** controls how far away room lights remain visible. On High and Ultra, nearby task lights, headlights and the helmet torch cast shadows. Lowering the setting keeps nearby rooms lit and leaves their power demand unchanged.
+
 In **Bindings**, switch devices to see the active key or button. If your new choice belongs to another action, the two assignments swap. Check the message before applying. **Graphics** shows the size of the 3D image alongside the interface resolution. **Accessibility** previews both colour and shape for alerts.
 
 You can give an action a key already used for a field shortcut. For example, bind **C** to movement and use **Field kit → Craft** for the fabricator. Arrow keys assigned to movement stop nudging the construction preview. Menus keep their own navigation controls.

@@ -233,7 +233,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	lighting.env.tonemap_exposure=1.19*data.exposure*.01
 	lamp.shadow_enabled=data.lights>=2
 	hab_view.set_quality(level)
-	hab_view.set_lighting(true)
+	hab_view.set_lighting(data.lights)
 	net_view.setup(net,level)
 	freight.terrain_assist=data.assist
 	hands.setup(camera,level)

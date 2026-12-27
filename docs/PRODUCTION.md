@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Four levels now set how far habitat lights reach, including in new rooms. Near task lights cast shadows at High and Ultra.
+
 Scanner shortcuts now move to a free key when the player assigns Survey or Put away to a scanner control. The field manual, visor and wheel all use the same choices.
 
 Rock and gravel detail now controls its own draw radius. A newly built Kestrel uses the selected lamp shadows immediately. First-person suit visibility follows the player into the cab and the yoke keeps moving when the gloves are hidden.

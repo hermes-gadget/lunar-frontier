@@ -119,7 +119,7 @@ const DESCRIPTIONS := {
 	"contact":"Adds fine screen-space shadows under wheels, equipment and boots on Forward+.",
 	"indirect":"Estimates light bounced from visible surfaces. Has the greatest effect indoors.",
 	"reflection":"Reflects visible objects on polished surfaces. Objects outside the view rely on environment reflections.",
-	"lights":"Higher levels allow local shadows under work lamps and the helmet torch.",
+	"lights":"Extend the range of room lights. High and Ultra add shadows to task lights, rover beams and the helmet torch.",
 	"assist":"Looks for changes in the terrain ahead and uses the service brakes to reduce the risk of a rollover.",
 	"motion":"Reduce head movement, side lean and landing compression. Set to zero for a fixed helmet.",
 	"view_hands":"Show boots, suit, gloves and reader on foot and at the wheel. Hiding them leaves all controls available.",

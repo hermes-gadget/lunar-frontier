@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Local light levels.** In a furnished pressure room the task lamp kept the same energy and remained lit across all four tiers. Its visibility range increased at every setting and local shadows appeared on High and Ultra. Room desk passed 88 checks, interior geometry 196, independent graphics 24 and general options 304.
+
 **Transit geometry.** A standalone staging fixture had no road-clearance dimensions. Its first refresh stopped at the docked Tern. Supplying the production road definitions restored the full test. It now asserts that the collision box on the Tern matches the dimensions used for an unloaded district. The clean import reports `Transit staging OK`.
 
 **Remapped scanner.** All 165 `field_shortcuts` checks passed on the merged code. The eight key and gamepad layouts cover held input, cancel, release, key repeat, display hints, seams and the source of a real stock search. `handbook` passed 501, `manual_lookup` 170, `field_dial` 22 and `quick_build` 36. In a separate accelerated run Jolt briefly exhausted its job pool in `ankle_steps`. It waited and passed all 44 checks. The clean import and previous ordinary-time runs had no such warning.
