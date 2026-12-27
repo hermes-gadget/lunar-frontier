@@ -19,6 +19,7 @@ var revision := 0
 var clock := 0.
 var _receivers := {}
 var _senders := {}
+var _port_map := {}
 
 
 static func total(stock:Dictionary)->int:
@@ -224,6 +225,23 @@ func port(id:int,kind:String,outlet:bool)->Vector3:
 	return m.pos+point.rotated(Vector3.UP,m.yaw)
 
 
+# Port hardware belongs to the station. A separator may run a gas order
+# first and make solids next. It needs both outlets before either starts.
+# Runtime acceptance and dispatch remain specific to the active job.
+func _ports(kind:String)->Dictionary:
+	if _port_map.has(kind):return _port_map[kind]
+	var ports:={"source":{},"sink":{},"solid_in":false,"solid_out":false,"fluid_in":false,"fluid_out":false}
+	for r:Dictionary in recipes.values():
+		if r.maker!=kind:continue
+		for key in r.inputs:
+			ports.sink[key]=true
+			ports["fluid_in" if items[key].fluid else "solid_in"]=true
+		for key in r.outputs:
+			ports.source[key]=true
+			ports["fluid_out" if items[key].fluid else "solid_out"]=true
+	_port_map[kind]=ports
+	return ports
+
 func has_port(id:int,kind:String,outlet:bool)->bool:
 	if id not in machines or kind not in LINKS:return false
 	if kind=="power":return true
@@ -233,11 +251,10 @@ func has_port(id:int,kind:String,outlet:bool)->bool:
 	if m.kind in ["digger","bore"]:return outlet and kind!="pipe"
 	if m.kind in ["depot","junction"]:return kind!="pipe"
 	if m.recipe=="":return false
-	var r:Dictionary=recipes[m.recipe]
 	if kind=="pipe" and m.kind!="chemical":return true # coolant supply and return
-	for key:String in (r.outputs if outlet else r.inputs):
-		if items[key].fluid==(kind=="pipe"):return true
-	return false
+	var p:=_ports(m.kind)
+	if kind=="pipe":return p.fluid_out if outlet else p.fluid_in
+	return p.solid_out if outlet else p.solid_in
 
 
 func path(kind:String,a:int,b:int,via:Array=[])->PackedVector3Array:
@@ -314,8 +331,12 @@ func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[],r
 	if not has_port(b,kind,false):return "No compatible input port here"
 	if filter!="":
 		if filter not in items or kind=="power" or items[filter].fluid!=(kind=="pipe"):return "Wrong cargo type for this line"
-		if not accepts(machines[b],filter):return "Destination cannot receive "+items[filter].name
-		if not _offers(machines[a],filter):return "Source does not produce "+items[filter].name
+		var source:Dictionary=machines[a]
+		var dest:Dictionary=machines[b]
+		if not accepts(dest,filter) and not _ports(dest.kind).sink.has(filter):
+			return "Destination cannot receive "+items[filter].name
+		if not _offers(source,filter) and (source.kind in ["digger","bore"] or not _ports(source.kind).source.has(filter)):
+			return "Source does not produce "+items[filter].name
 	for point in via:
 		if not point is Vector3 or not point.is_finite():return "Invalid route point"
 	if via.size()>64:return "Add a relay after 64 route points"

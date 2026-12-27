@@ -38,6 +38,19 @@ func exercise():
 		await capture("bench")
 	else:
 		verify(w.hands.skeleton.get_node("Pressure").is_visible_in_tree(),"Pressure suit outside")
+		var drill:int=w.works.nearest("bore",w.actor.position,18.)
+		if drill and w.geo.height(w.actor.position.x,w.actor.position.z)>w.actor.position.y+4.:
+			if not w.pilot.lamp:await tap(KEY_F)
+			await face(w.works.sites[drill].pos+Vector3.UP*1.35)
+			await wait(12)
+			verify(w.lamp.visible and w.pilot.charge>0.,"Use the suit light in the gallery")
+			await capture("borer")
+			var entry:int=w.works.nearest("battery",w.actor.position,20.)
+			if entry:
+				await face(w.works.sites[entry].pos+Vector3.UP)
+				await capture("bank")
+			await close_leg(true,false)
+			return
 		var stop:int=w.works.nearest("terminal",w.actor.position,24.)
 		if stop and not w.freight.transit.lines.is_empty():
 			await face(w.works.sites[stop].pos+Vector3.UP*1.7)

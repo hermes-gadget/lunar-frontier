@@ -29,8 +29,31 @@ func mine_rates()->void:
 				n._run(m)
 				check(is_equal_approx(rate,m.stock.get(key,0)*60./cycle),"Indicated rate for "+kind+" "+key+" at boost "+str(boost))
 
+func physical_ports()->void:
+	var n:=Network.new()
+	for i in 4:
+		var kind:String=["depot","separator","depot","tracking"][i]
+		var p:Vector3=[Vector3.LEFT*10.,Vector3.ZERO,Vector3.RIGHT*10.,Vector3.BACK*10.][i]
+		check(n.add(i+1,kind,p,0.),"Place "+kind)
+	for id in [1,2,3]:check(n.wire(10+id,"power",4,id)=="","Power "+str(id))
+	check(n.configure(2,"argon")=="","Prepare a gas order")
+	check(n.has_port(2,"pipe",true) and n.has_port(2,"belt",true),"Fit gas and solid outlets together")
+	check(n.wire(20,"belt",1,2,"zircon")=="","Fit solid feed before starting a solid job")
+	check(n.wire(21,"belt",2,3,"zirconia")=="","Fit product belt for a future order")
+	check(n.can_wire("belt",2,3,"bit")!="","Never advertise a product from an unrelated machine")
+	check(n.deposit(1,"zircon",2)==2,"Supply zircon")
+	n.step(30.)
+	check(n.machines[2].stock.is_empty() and n.machines[1].stock.zircon==2,"A gas order never pulls zircon")
+	check(n.configure(2,"zirconia")=="","Change from gas to solids")
+	n.step(90.)
+	check(n.machines[3].stock.get("zirconia")==6,"Use the preinstalled belts once compatible")
+	check(n.configure(2,"argon")=="" and Network.new().restore(n.snapshot()),"Reload the same lines under a different recipe")
+	check(n.add(5,"bore",Vector3.LEFT*20.,0.,"zircon"),"Dedicated bore")
+	check(n.can_wire("belt",5,1,"nickel")!="","A zircon seam cannot produce nickel")
+
 func _init()->void:
 	mine_rates()
+	physical_ports()
 	var net=Network.new()
 	check(net.add(1,"digger",Vector3.ZERO,0.,"ore"),"digger")
 	check(net.add(2,"press",Vector3.RIGHT*8,0.),"press")

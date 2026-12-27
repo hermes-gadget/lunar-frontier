@@ -14,6 +14,7 @@ const PRECISE := 1.24
 const JUMP := 1.72
 const BOUND := 2.12
 const RAIL_PUSH := 2.04
+const RAIL_REACH := 1.50
 const EYE := 1.59
 const HEADROOM := 1.9
 const DUCK_HEIGHT := 1.25
@@ -140,7 +141,12 @@ func eye_transform() -> Transform3D:
 	return Transform3D(sight() * Basis(Vector3.BACK,roll),position+turn*eye)
 
 
-## Brace against the actual side of a waist-high sled rail. A second ray
+## Leave enough time above a lip to push a full suit across the track.
+## A raised guide offers purchase for a slightly stronger push at takeoff.
+static func _vault_speed(height:float)->float:
+	return maxf(BOUND,sqrt(2.*GRAVITY*(height+.19)))
+
+## Brace against the actual side of a reachable sled rail. A second ray
 ## finds its top on grades. High spans, posts and walls stay solid.
 func _brace(heading: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
@@ -149,7 +155,7 @@ func _brace(heading: Vector3) -> bool:
 	# New open-frame guideways have clearance below the rail. Probe across
 	# the narrow conveyor bed as well, without vaulting solid walls.
 	if side.is_empty():
-		for height in [.89,1.12]:
+		for height in [.89,1.12,1.36]:
 			knee.y=global_position.y+height
 			side=space.intersect_ray(PhysicsRayQueryParameters3D.create(knee,knee+heading*.87,collision_mask))
 			if not side.is_empty():break
@@ -159,15 +165,17 @@ func _brace(heading: Vector3) -> bool:
 	if absf(normal.y)>.24 or normal.dot(heading)>-.62:return false
 	var across := -Vector3(normal.x,0.,normal.z).normalized()
 	var inside:Vector3=side.position+across*.12
-	var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(inside+Vector3.UP*.72,inside,collision_mask))
+	var probe:=Vector3(inside.x,global_position.y+RAIL_REACH+.05,inside.z)
+	var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(probe,inside,collision_mask))
 	# At a crossing the higher running surface can belong to the other
 	# conveyor. Accept its lip only when both hits are real guideways.
 	if top.is_empty() or top.normal.y<.86:return false
 	if top.collider!=side.collider and not (top.collider is StaticBody3D and top.collider.name==&"Track"):return false
 	var lip:float=top.position.y+.025
 	var height:=lip-global_position.y
-	if height>1.25 or height<.01:return false
-	var rise:float=(BOUND-sqrt(BOUND*BOUND-2.*GRAVITY*height))/GRAVITY
+	if height>RAIL_REACH or height<.01:return false
+	var kick:=_vault_speed(height)
+	var rise:float=(kick-sqrt(kick*kick-2.*GRAVITY*height))/GRAVITY
 	var gap:float=(side.position-knee).dot(across)-RADIUS-.01
 	var approach:=across*maxf(0.,gap)/rise
 	velocity.x=approach.x
@@ -180,7 +188,7 @@ func resume_step(saved: Variant) -> void:
 	rail_step=Vector3.ZERO
 	if not saved is Vector3 or not saved.is_finite() or velocity.y<=0.:return
 	if not is_equal_approx(Vector2(saved.x,saved.z).length(),RAIL_PUSH):return
-	if saved.y-global_position.y<-.05 or saved.y-global_position.y>1.25:return
+	if saved.y-global_position.y<-.05 or saved.y-global_position.y>RAIL_REACH:return
 	rail_step=saved
 
 
@@ -226,7 +234,9 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 			# First spring upward against the guide. The boot pushes
 			# across only once it has reached the top of the rail.
 			long_step=_brace(heading)
-		velocity.y = (BOUND if long_step else JUMP) - .5*GRAVITY*dt
+		var speed:=BOUND if long_step else JUMP
+		if rail_step!=Vector3.ZERO:speed=_vault_speed(rail_step.y-global_position.y)
+		velocity.y = speed - .5*GRAVITY*dt
 		_spring += .224
 		_jump_in_progress = true
 		push_off.emit()

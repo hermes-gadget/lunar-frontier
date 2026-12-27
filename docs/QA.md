@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Northglass round trip.** From the packed rover, 24 linked Low chapters passed 508 checks and captured 68 images through Industrial Independence. Two charged banks supplied eight nickel and six zircon. The rover arrived at the eastern gallery at 72.45% and returned with 156 kg at 62.14%. The driver slowed down on the cross slopes after an earlier rollover. At home the engineer vaulted a belt over a dip, built a separator with both outlets and shipped six superalloy and two drill bits. Run `tools/frontier.py --quality low --through bits` to include this route. The locomotion and logistics suites added 303 successful checks.
+
 **Repeated power losses.** On the Low nickel route the same regulator near the landing bench interrupted one batch eleven times while the engineer was over 7 km away. Replaying the same starting save with grouped alerts brought that down to one interruption. The Low replay passed 33 checks and the clock named the affected site. Four regression groups passed 282 checks, including first failure, manual rearming, the two-minute boundary, local loss and life-support reserve.
 
 **Drive and batch forecasts.** A Low expedition started the Northglass borer on two emergency cells, saw a thermal trip predicted at 90% and cut eight nickel at 75%. The menu showed 25.5 s per unit, 9.30 kW and 0.527 kWh per batch before cable losses. The four counted test groups passed 566 checks and the machine screen test passed. At constant power the drive matched the 85 °C forecast to within 0.1 °C after 475.5 s. Raising the setting caused a thermal trip. A powered radiator restored operation and the drive settled at the predicted 32 °C.

@@ -179,6 +179,30 @@ func _run() -> void:
 	expect(actor.rail_step.y>1.11,"Use the higher lip when two rails overlap")
 	await walk(170)
 	expect(actor.position.z<crossing.z-.94 and actor.is_on_floor(),"Jump clears the nested guides")
+	# The return side of an open track can sit 30 cm higher than the
+	# installation grade. A nearby handhold allows a stronger push.
+	var raised:=base+Vector3.RIGHT*5.5
+	var edge:=Node3D.new()
+	stage.add_child(edge)
+	Pieces.box(Pieces.fixed(edge,"Track"),raised+Vector3.UP*1.195,Vector3(4.,.35,1.07))
+	actor.warp(raised+Vector3.BACK*.94+Vector3.UP*.04)
+	await walk(24)
+	var start_y:=actor.position.y
+	await physics_frame
+	actor.travel(DT,Vector2.ZERO,false,true)
+	var push:Vector3=actor.rail_step
+	var lift:=actor.velocity.y+.5*Suit.GRAVITY*DT
+	expect(push.y-start_y>1.35 and lift>Suit.BOUND,"Brace on the raised conveyor")
+	actor.resume_step(push)
+	expect(actor.rail_step==push,"Resume a reach above the standard guide")
+	var maximum:=0.
+	for i in 190:
+		await physics_frame
+		actor.travel(DT,Vector2.ZERO,false,false)
+		maximum=maxf(maximum,actor.position.y-start_y)
+		if actor.is_on_floor():break
+	expect(absf(maximum-lift*lift/(2.*Suit.GRAVITY))<.017,"Follow the measured ballistic arc")
+	expect(actor.position.z<raised.z-.94 and actor.is_on_floor(),"Clear a raised conveyor without clipping")
 	var high:=base+Vector3.RIGHT*10.
 	var slope:=Node3D.new()
 	stage.add_child(slope)

@@ -22,6 +22,10 @@ Use **Field desk → Packing list** before a longer trip. Combine buildings and 
 
 Close the construction tool and hold **Precision** to crouch. A standing suit needs 1.9 m of headroom. Crouching reduces that to 1.25 m. Release the control after passing under a pipe. If your shoulders would still touch it, take another step before trying to stand. Cargo cases within 4.5 m of each other share a visor label. Use **Nearby** to browse each stack. Recovery labels stay separate.
 
+To cross a raised belt, walk right up to its side and jump while facing across it. The suit can brace against guides up to 1.5 m above your boots. A taller span needs a crossing or clearance underneath.
+
+You can lay lines for later recipes. For example, while a separator produces argon, fit the return belt for zirconia and pipe the gas to the furnace. An idle connection will wait for matching cargo.
+
 Stand beside a parked rover to choose **Load Kestrel**. The preview credits the deck first, then draws from your pack, nearby depots and cases. It stops at the suspension limit. **Pack the list** works the other way, so check the destination before confirming. Clearing the list leaves all goods where they are.
 
 Get within reach and look at the deposit. Hold **E** or **X** to chip out material. Check your mass in Inventory. Hand samples run out, but you can always return to a suitable seam for another load. If you run out of air your ordinary cargo stays at the recovery marker.

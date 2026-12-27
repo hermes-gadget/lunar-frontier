@@ -12,7 +12,7 @@ The field scanner can now find stored materials by site. A marginal grid gives t
 
 The Low campaign replay starts on a bare landing bench. Each chapter resumes the previous save. It covers an occupied modular home, a two-storey factory, a shared workshop and a second site reached by a 1.36 km recorded drive. The first 220 kg of ice returned by rover. The purifier ran on batteries through shade. A manufactured Tern then brought back another 528 kg on the recorded route, including a reload mid-charge and another on the road.
 
-The independent Low playthrough reached Beneath the Surface in a different settlement. Its engineer commissioned a Tern service, staffed a laboratory and recovered ilmenite from a mine 2.65 km away. The next checks cover deep extraction, occupied workshops, research and sustained Mars service with ordinary inputs, fault recovery and save restoration. Follow with native packaging and separate hardware checks. The expansion work window ends at midnight UK time, Sunday 27 into Monday 28 December.
+The scripted Low journey continues across two crater bowls to Northglass. Two banks powered a borer at 75% in the gallery. Kestrel returned with 156 kg of ore and the yard delivered six superalloy and two drill bits. In another colony the independent player completed the industrial power trial and reached Gateway. The remaining checks include sustained Mars service, native packages and physical hardware. The expansion work window ends at midnight UK time, Sunday 27 into Monday 28 December.
 
 See [Frontier controls](FRONTIER.md), [verification](QA.md) and [known gaps](DEFECTS.md). The detailed working design is kept local.
 
