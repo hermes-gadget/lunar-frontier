@@ -85,8 +85,11 @@ static func confirm(b,heading:String,body_text:String,allow:String,id:String,sel
 	var inner:=notice(b,heading,icon,Vector2(906.,377.))
 	var p:=inner.position+Vector2(0.,20.)
 	b.paragraph(p,body_text,26,inner.size.x,D.NOTE)
-	var next:="A" if b.inputs.pad else "Enter"
 	var danger:=icon in ["warning","clinic","rotate"]
+	answers(b,inner,cancel,allow,id,selection,danger)
+
+static func answers(b,inner:Rect2,cancel:String,allow:String,id:String,selection:int,danger:bool)->void:
+	var next:="A" if b.inputs.pad else "Enter"
 	var left:=Rect2(inner.position.x,inner.end.y-66.,270.,66.)
 	var right:=Rect2(inner.end-Vector2(323.,66.),Vector2(323.,66.))
 	b.area(left,"cancel")

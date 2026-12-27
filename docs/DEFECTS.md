@@ -159,6 +159,7 @@
 | F153 | An objective could return generic text instead of opening the tools to complete it. The Mars line could suggest the second flight was ready to depart for Mars. | Give each objective a stable topic, link its actions to live equipment and display the current pad's paid flight and holds. Verify the second and third launch reviews on separate unedited saves. |
 | F154 | Undoing a boundary from the vacant side could drop the occupied bay from 100% pressure to 50%. Removing the last exit or an intermediate passage could also strand someone. | Evaluate every occupied side and the paths through the complete proposed change, including whole designs. Deny a hazardous change before spending, recovering materials or releasing air. Allow vacant pump-down and safe alterations. |
 | F155 | A ramp could be buried with a fill operation. The first repair also blocked recovery on the harmless 7 cm final step. | Share the actual ramp profile between terrain, construction, collision and drawing. Allow the 22 cm grounded step. Check the higher span, powered cuts, lifts, repaired legacy approaches and the first paid commission. |
+| F156 | Moving the mouse from Manual 02 to the footer could silently retarget Save to 06. Reproduced on disk with 02 absent and 06 written. | Keep the chosen slot during pointer travel, show its number on the action and compare colonies before overwrite or load. Confirm backup bytes, cancellation and actual restored state. |
 
 ## Original campaign archive
 

@@ -6,6 +6,7 @@ const Landing:=preload("res://scripts/ui/landing_view.gd")
 const Profile:=preload("res://scripts/ui/profile_view.gd")
 const HEARTH := "res://assets/identity/title-hearth.webp"
 const HARRIER := "res://assets/identity/title-harrier.webp"
+const SLOT_DWELL := .22
 
 const FRONT := {"continue":"Continue","new":"New expedition","load":"Load game",
 	"settings":"Settings","credits":"Credits","quit":"Quit"}
@@ -14,9 +15,7 @@ const PAUSE := {"resume":"Resume","save":"Save game","load":"Load game",
 const CONFIRM := {
 	"quit":["Leave Lunar Frontier?","Any progress since your last save will be lost.","Quit"],
 	"title":["Return to the title?","Any progress since your last save will be lost.","Return to title"],
-	"rescue":["Call emergency recovery?","Return to shelter or the landing site. Lose 5 minutes and leave ordinary cargo in a marked cache.","Recover suit"],
-	"load":["Load this colony?","Progress since your last save will be lost.","Load game"],
-	"save":["Overwrite this slot?","The previous save will be held as a fallback if the new file becomes unreadable.","Save game"]
+	"rescue":["Call emergency recovery?","Return to shelter or the landing site. Lose 5 minutes and leave ordinary cargo in a marked cache.","Recover suit"]
 }
 signal command(id: String, argument: String)
 
@@ -52,6 +51,7 @@ var build_version := ""
 
 func setup(ctl: Inputs, mix: Audio, files: Archive) -> void:
 	attach(ctl,mix)
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	archive=files
 	landings=JSON.parse_string(FileAccess.get_file_as_string("res://assets/frontier_geo/survey.json")).districts
 	sections=Profile.Section.read(landings)
@@ -61,6 +61,7 @@ func setup(ctl: Inputs, mix: Audio, files: Archive) -> void:
 
 func show_home(paused := false, at := 0) -> void:
 	landing.clear()
+	preview_delay=0.
 	parent_page = "pause" if paused else "title"
 	page = parent_page
 	var saves:=archive.list_slots()
@@ -85,6 +86,9 @@ func open_sheet(which: String) -> void:
 		previous_page=page
 	page=which
 	_top=0
+	# A slot owns an action in the footer. Keep its target while the pointer
+	# travels over other rows. Direct clicks and digital input stay immediate.
+	preview_delay=SLOT_DWELL if which in ["load","save"] else 0.
 	if which in ["load","save"]:
 		_entries=archive.list_slots(which=="save")
 		_tabs=[]
@@ -117,6 +121,7 @@ func begin_loading(label: String, mode:="", state:Dictionary={}) -> void:
 				"sandbox":mode!="campaign","unlimited":mode=="unlimited"}
 	if not landing.is_empty() and (landing.district<0 or landing.district>=landings.size()):landing.clear()
 	page="loading"
+	preview_delay=0.
 	load_label=label
 	progress=.0
 	_confirm_type=""

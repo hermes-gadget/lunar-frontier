@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Save and load keep the current slot when the pointer crosses another row. The confirmation pairs the current colony and clock with the exact destination. Direct clicks, controller and arrow input stay immediate.
+
 A shared wall protects both rooms. Undo, refits and new partitions check the remaining route from each occupied room to a usable exit. Grading and powered excavation respect the actual access ramp and let the operator repair an old obstruction.
 
 Programme objectives open the relevant mining kit, process, machine, crew wing, shipment or flight. The diagrams use the current colony's progress. The flight panels show the actual paid propellant and explain which leg qualifies automatic service.

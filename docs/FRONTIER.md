@@ -4,6 +4,8 @@
 
 Select **New expedition**, choose Campaign or Sandbox and select a district on the chart or in the list. Orange marks the current landing site. The light outline follows the location you are inspecting. Confirm the name on the landing button before you descend. **Reroll** changes the seed while keeping your chosen district.
 
+**Save game** shows the destination slot on the action button. Click a slot directly or point and pause to preview it. Check both colonies and their clocks before overwriting or loading. Cancelling leaves the selected slot intact. A successful overwrite keeps the previous readable file as a fallback.
+
 Each profile shows the ground from two kilometres west of the landing site to two kilometres east. Compare steep climbs and broad shelves at the same vertical scale. **Original landing** on Continue shows where you arrived in that campaign. Your suit and vehicle positions come from the save.
 
 Under **Settings**, click a value to see its choices or adjust it with the arrows. Controls with a lock depend on the rendering method, hardware or another setting. **Apply settings** saves the changes. Confirm a display change only if the new image is usable. Let the countdown run out to restore the previous display.

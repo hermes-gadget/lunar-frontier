@@ -70,13 +70,59 @@ static func _command(b,r:Rect2,id:String,label:String,i:int,active:bool,detail:b
 
 static func ask(b)->void:
 	var action:String=b._confirm_type
+	if action in ["save","load"]:
+		_checkpoint(b,b._entries[b._before_dialog],action=="save")
+		return
 	var desc:Array=b.CONFIRM[action]
 	var body:String=desc[1]
 	var heading:String=desc[0]
-	if action=="save":heading="Overwrite %s?"%b.Archive.NAMES[b._arg]
-	if action=="load":heading="Load %s?"%b.Archive.NAMES[b._arg]
 	if action=="quit" and b.parent_page=="title":body="Close the game and return to the desktop."
 	F.confirm(b,heading,body,desc[2],"yes",b.selected,"clinic" if action=="rescue" else "warning")
+
+static func slot_action(b,slot:Dictionary,saving:bool)->String:
+	var name:String=b.Archive.NAMES[slot.key]
+	if saving:return ("Overwrite " if slot.exists else "Save to ")+name
+	return "Load "+name+(" backup" if slot.backup else "")
+
+# Put both colony clocks beside the decision. A save in a different district
+# or era is hard to distinguish when the list is dimmed behind a prompt.
+static func _checkpoint(b,slot:Dictionary,saving:bool)->void:
+	var title:=slot_action(b,slot,saving)+"?"
+	var inner:=F.notice(b,title,"deposit" if saving else "withdraw",Vector2(1010.,541.))
+	var p:=inner.position
+	var width:=inner.size.x
+	var live:=p+Vector2(0.,35.)
+	F.mark(b,"pause",live+Vector2.RIGHT*58.,42.,D.NOTE)
+	b.copy(live+Vector2.RIGHT*136.,"Current colony",31,D.INK,D.TITLE)
+	D.fit(b,Vector2(inner.end.x-12.,live.y),b.readout,26,width-369.,D.INK,b.strong,1.)
+	D.rule(b,p+Vector2.DOWN*83.,width)
+	var at:=p+Vector2(58.,155.)
+	var label:=at+Vector2(78.,-23.)
+	var heading:="In this slot"
+	var note:="Unsaved changes in your current colony will be lost."
+	if saving:note="The previous save is kept as a fallback if the new file is unreadable."
+	if slot.valid:
+		var era:=Programme.Career.ERAS.find(slot.order)
+		if era>=0:Programme.patch(b,Rect2(at-Vector2.ONE*55.,Vector2.ONE*110.),era,false)
+		else:F.mark(b,"moon",at,74.,D.INK)
+		if slot.backup:
+			heading="Backup"
+			if saving:note="Only a backup is readable. Choose an empty slot to keep this copy."
+		var summary:String=slot.sector+"   /   "+b.Archive.duration(slot.seconds)
+		D.fit(b,Vector2(inner.end.x-12.,label.y),summary,26,width-369.,D.INK,b.strong,1.)
+		var sub:=label+Vector2.DOWN*47.
+		var mode:="Sandbox" if slot.creative else "Campaign"
+		D.fit(b,sub,mode+"   /   "+slot.order,23,width-438.,D.NOTE)
+		b.copy(Vector2(inner.end.x-12.,sub.y),slot.date,23,D.NOTE,null,1.)
+	else:
+		F.mark(b,"warning",at,58.,D.RED)
+		heading="Unreadable file"
+		b.copy(label+Vector2.DOWN*47.,"No readable checkpoint",23,D.RED)
+		note="Choose an empty slot if you want to keep the existing file."
+	b.copy(label,heading,31,D.INK,D.TITLE)
+	D.rule(b,p+Vector2.DOWN*226.,width)
+	D.fit(b,p+Vector2.DOWN*266.,note,24,width,D.NOTE)
+	F.answers(b,inner,"Cancel","Overwrite" if saving else "Load backup" if slot.backup else "Load game","yes",b.selected,true)
 
 static func credits(b)->void:
 	var pages:=F.spread(b,Vector2(1450.,820.),.32)
@@ -173,6 +219,7 @@ static func slots(b)->void:
 		var item:Dictionary=b._entries[i]
 		var box:=Rect2(cells.position+Vector2.DOWN*(i-b._top)*h,Vector2(width,h))
 		b.area(box,item.key,i)
+		if b.hovered==item.key and i!=chosen:b.draw_rect(box,D.FAINT)
 		_row(b,box,item,i==chosen)
 	if slot.is_empty():return
 	if not saving and slot.valid and n<=3:
@@ -187,10 +234,10 @@ static func slots(b)->void:
 		p.x+=D.key(b,p,"LB  RB" if b.inputs.pad else "Q  E")+11.
 		b.copy(p,"Page",22,D.NOTE)
 	if saving or slot.valid:
-		var caption:="Load game"
-		if saving:caption="Overwrite…" if slot.exists else "Save game"
-		elif slot.backup:caption="Load backup"
-		var button:=Rect2(body.end.x-308.,y,308.,65.)
+		var caption:=slot_action(b,slot,saving)
+		if saving and slot.exists:caption+="…"
+		var size:=minf(436.,body.size.x-(345. if scroll else 175.))
+		var button:=Rect2(body.end.x-size,y,size,65.)
 		b.area(button,slot.key,chosen)
 		F.command(b,button,caption,slot.key,true,"A" if b.inputs.pad else "Enter")
 
