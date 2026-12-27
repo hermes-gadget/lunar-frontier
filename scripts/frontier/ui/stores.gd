@@ -22,25 +22,32 @@ func _stock(b,source:int,destination:int)->void:
 		var amount:int=mini(b.quantity(),stock[key])
 		b.row("stack/"+key,w.item(key),"%.2f kg   /   %s"%[stock[key]*data.kg,data.group],desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
 
-func _collect(b)->void:
+func collect_row(b,deck:=false,packing:=false)->void:
 	var w:Node=b.w
-	var order:Dictionary=w.pilot.checklist
+	var order:Dictionary={"packing":true} if packing else w.pilot.checklist
 	if order.is_empty() or w.works.target_items(order).is_empty():return
-	var quote:Dictionary=w.ops.tracked_load()
+	var quote:Dictionary=w.ops.tracked_load(deck,packing)
+	if quote.is_empty():return
 	var count:int=w.net.total(quote.parts)
 	var title:String=w.works.target_name(order)
-	var note:="Already in pack" if quote.missing.is_empty() else "No matching parts nearby"
+	var target:="cargo deck" if deck else "pack"
+	var note:="Already on the cargo deck" if deck else "Already in pack"
+	if not quote.missing.is_empty():note="No matching parts nearby"
 	var details:=title+"\n"
 	if count>0:
 		note="%d %s   ·   %.2f kg   ·   %d nearby %s"%[count,"part" if count==1 else "parts",quote.kg,quote.lines.size(),"hold" if quote.lines.size()==1 else "holds"]
-		details+="\nPack now    /    "+w.goods(quote.parts)
+		details+=("\nLoad now    /    " if deck else "\nPack now    /    ")+w.goods(quote.parts)
 	if quote.limited:
-		if not count:note="Pack full"
-		details+="\n\nFree pack space for the rest."
+		if not count:note=target.capitalize()+" full"
+		details+="\n\nFree "+target+" space for the rest."
 	if not quote.missing.is_empty():details+="\n\nStill needed    /    "+w.goods(quote.missing)
-	details+="\n\nTakes only tracked quantities from the parked rover, depots and cases in reach. Machine buffers stay untouched."
-	b.row("collect","Collect tracked parts",note,details,"Pack %.2f kg"%quote.kg if count else "","Find stock",title.to_upper() if title.length()<=18 else "TRACKED",b.OKAY if count else b.SUB)
-	if not b.rows.is_empty() and b.rows.back().id=="collect":b.rows.back().quote=quote
+	details+="\n\nTakes only listed quantities from "+("your pack" if deck else "the parked rover")+", depots and cases in reach. Machine buffers stay untouched."
+	var id:="stow" if deck else "collect"
+	var label:="Load Kestrel" if deck else "Pack the list" if packing else "Collect tracked parts"
+	var tag:="CARGO" if deck else "EVA" if packing else title.to_upper() if title.length()<=18 else "TRACKED"
+	var action:=("Load " if deck else "Pack ")+"%.2f kg"%quote.kg
+	b.row(id,label,note,details,action if count else "","Find stock",tag,b.OKAY if count else b.SUB)
+	if not b.rows.is_empty() and b.rows.back().id==id:b.rows.back().quote=quote
 
 func _near(b,id:int,label:String,where:Vector3,case:bool)->void:
 	var w:Node=b.w
@@ -120,7 +127,7 @@ func populate(b)->void:
 			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
 			if b.tab==1 and id in w.net.machines and not w.net.machines[id].jobs.is_empty():_queued(b,id)
 			_stock(b,id if b.tab==0 else 1,1 if b.tab==0 else id)
-			if b.tab==0 and (id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"):_collect(b)
+			if b.tab==0 and (id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"):collect_row(b)
 		"inventory","equipment":
 			b.heading("Field inventory","Pilot 01    /    "+summary,["Pack","Equipment","Nearby"])
 			if b.tab==0:
@@ -133,7 +140,8 @@ func populate(b)->void:
 				w.return_walk.update(w,true)
 				b.row("walk","Return on foot",w.return_walk.summary(),w.return_walk.detail(w),"Mark entrance" if w.return_walk.safe else "Mark landmark")
 			else:
-				_collect(b)
+				collect_row(b)
+				collect_row(b,true)
 				for p in w.works.sites.values():
 					if p.kind=="kestrel" or (p.id in w.net.machines and w.net.machines[p.id].capacity>0):
 						_near(b,p.id,w.works.cards[p.kind].name,w.freight.rover.position if p.kind=="kestrel" else p.pos,false)
@@ -218,7 +226,7 @@ func invoke(b,k:String,aux:bool)->void:
 			if b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
 		return
 	match k:
-		"collect":
+		"collect","stow":
 			if aux:b.child("locator")
 			else:
 				var message:String=w.ops.collect_tracked(b.current().get("quote",{}))

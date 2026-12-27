@@ -6,6 +6,7 @@ const Makers:=preload("res://scripts/frontier/ui/plant_pages.gd")
 const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
 const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
 const SupplyPages:=preload("res://scripts/frontier/ui/stores.gd")
+const Packing:=preload("res://scripts/frontier/ui/packing.gd")
 const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
@@ -14,6 +15,7 @@ const DESK:={
 	"craft":["Field fabricator","Turn samples into structural parts","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
 	"inventory":["Inventory","Pack, supplies and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
 	"locator":["Stock finder","Locate stored materials and parts","Search stored cargo by material. Mark a machine, field case, depot or parked vehicle. Collect what you need on site."],
+	"packing":["Packing list","Prepare an expedition","Combine buildings and supplies. Check the weight, plan shared ingredients, then load your pack or a parked rover."],
 	"build":["Construction","Architecture and industrial facilities","Choose a design and aim at the terrain. Turn the projection, then lock it for precise adjustment. All materials stay local."],
 	"blueprints":["Design library","Record, name and reuse layouts","Select installed pieces to save an arrangement of machines, structures and internal connections. Place another copy with local supplies."],
 	"links":["Networks","Belts, power leads, pipes and lifts","Connect the output terminal first. Add route points over rough terrain. A link carries only what its destination accepts."],
@@ -115,10 +117,19 @@ func _cancel_analysis()->void:
 
 func choose(i:int)->void:
 	if selected!=i:_cancel_analysis()
+	var reset_list:=page=="packing" and selected!=i and (quantity()!=1 or context.has("clear_list"))
+	if reset_list:
+		context.n=1
+		context.erase("clear_list")
 	super.choose(i)
+	if reset_list:rebuild()
 
 func change_tab(direction:int)->void:
 	_cancel_analysis()
+	if page=="packing":
+		context.n=1
+		context.erase("clear_list")
+		query=""
 	super.change_tab(direction)
 
 func subject()->int:return context.get("id",0)
@@ -140,6 +151,7 @@ func populate()->void:
 			for r in HELP:row(r[0],r[0],"Engineering notes",r[1],"")
 		"orders":_orders()
 		"haul":haul.populate(self)
+		"packing":Packing.populate(self)
 		"research":_research()
 		"shift":
 			heading("Shift clock","Operations",[],false)
@@ -310,6 +322,7 @@ func invoke(id:String,aux:bool)->void:
 				w.map.open()
 			else:child(id,{"id":0})
 		"haul":haul.invoke(self,id,aux)
+		"packing":Packing.invoke(self,id,aux)
 		"orders":
 			if id=="haul":haul.open(self)
 			elif id=="industry":
@@ -375,7 +388,8 @@ func invoke(id:String,aux:bool)->void:
 func has_amount()->bool:
 	if page=="configure":return tab==1
 	if page=="transfer" and current().get("id","") in ["supply","collect"]:return false
-	if page=="plan" and (context.has("shipment") or context.has("tech")):return false
+	if page=="packing":return current().get("id","").get_slice("/",0) in ["design","item"]
+	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing")):return false
 	return (page=="craft" and tab!=2) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:
@@ -385,6 +399,7 @@ func page_button(direction:int)->void:
 func adjust(by:int)->void:
 	if has_amount():
 		var limit:=100 if page in ["craft","plan"] else 9999
+		if page=="packing" and current().id.begins_with("design/"):limit=100
 		if page=="intake":limit=w.net.machines[subject()].capacity
 		var before:=quantity()
 		if before>limit:before=limit if by<0 else 0

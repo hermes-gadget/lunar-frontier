@@ -76,6 +76,47 @@ func holds()->bool:
 		w.pilot.checklist={"item":key,"n":1}
 		verify(w.ops.tracked_load().parts.is_empty(),"Exclude "+key)
 		w.caches[first+1].stock.erase(key)
+	return await stow(depot,first)
+
+func stow(depot:Dictionary,first:int)->bool:
+	# An unpinned trip can still be loaded. Protect the unrelated order.
+	w.pilot.checklist={"item":"cell","n":1}
+	w.pilot.packing={"item/plate":15,"item/silica":3}
+	w.freight.cargo={"plate":1}
+	depot.stock.plate=2
+	var plan:Dictionary=w.ops.tracked_load(true,true)
+	if not verify(plan.parts=={"plate":14,"silica":3} and plan.lines.size()==3,"Stage from pack, local depot and the last case"):return false
+	w.freight.cargo.plate=2
+	verify(w.ops.collect_tracked(plan).contains("changed") and w.pilot.cargo.plate==11,"The deck gained stock before loading")
+	w.freight.cargo.plate=1
+	await tap(KEY_TAB)
+	for i in w.book.rows.size():
+		if w.book.current().id=="packing":break
+		await tap(KEY_DOWN)
+	await tap(KEY_ENTER)
+	if not verify(w.book.page=="packing","Open packing from the field desk"):return false
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	if not verify(w.book.current().id=="stow","Load the deck separately from the pack"):return false
+	await capture("05-load-deck")
+	await pad(JOY_BUTTON_A)
+	verify(w.freight.cargo=={"plate":15,"silica":3} and w.pilot.cargo.is_empty(),"Load the exact requested quantity")
+	verify(depot.stock=={"silica":2} and w.caches[first+1].stock=={"wire":1,"ore":3},"Keep unrelated supplies on site")
+	verify(w.pilot.checklist=={"item":"cell","n":1},"Preserve unrelated tracked job")
+	var before:=current()
+	await pad(JOY_BUTTON_A)
+	verify(before==current() and w.freight.cargo.plate==15,"Repeated load credits cargo on deck")
+	w.book.close()
+	w.pilot.packing={"item/ore":999}
+	w.pilot.cargo.ore=5
+	w.freight.cargo={"ice":99}
+	var partial:Dictionary=w.ops.tracked_load(true,true)
+	verify(partial.parts=={"ore":1} and partial.limited,"Allow only a single 8 kg parcel in the last 11 kg")
+	w.ops.collect_tracked(partial)
+	verify(w.freight.cargo.ore==1 and w.pilot.cargo.ore==4 and w.pilot.mass(w.freight.cargo)==1097.,"Preserve suspension limit")
+	w.freight.cargo={}
+	w.pilot.packing={}
+	verify(w.ops.tracked_load(true,true).parts.is_empty(),"Unlisted supplies stay put")
 	return true
 
 func workshop()->void:

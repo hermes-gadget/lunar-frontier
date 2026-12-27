@@ -19,6 +19,7 @@ var _az:=0.
 var _used_markers:Array[Rect2]=[]
 var _text_lines:={}
 var _list_refresh:=0.
+var _shown:=[]
 var _tracked:={}
 var _goals:={}
 var _available:={}
@@ -49,6 +50,13 @@ func _process(dt:float)->void:
 			_tracked=w.pilot.checklist.duplicate()
 			_goals=w.works.target_items(_tracked)
 			_available=w.works.available(w.actor.position)
+			_shown=_goals.keys()
+			if _shown.size()>7:
+				# Keep shortages visible without covering the tool controls.
+				var ready:=_shown.filter(func(key):return _available.get(key,0)>=_goals[key])
+				_shown=_shown.filter(func(key):return _available.get(key,0)<_goals[key])
+				_shown.append_array(ready)
+				_shown.resize(6)
 			_list_refresh=.5
 	queue_redraw()
 
@@ -103,16 +111,18 @@ func _inclinometer(at:Vector2)->void:
 func _parts_list()->void:
 	if w.pilot.checklist.is_empty() or w.freight.riding or w.work.tool!="":return
 	if _goals.is_empty() or _tracked!=w.pilot.checklist:return
-	var panel:=Rect2(49,194 if w.daylight.hint!="" else 159,372,60+32*_goals.size())
+	var extra:=_goals.size()-_shown.size()
+	var panel:=Rect2(49,194 if w.daylight.hint!="" else 159,372,60+32*mini(7,_goals.size()))
 	draw_rect(panel,Color("07121ae6") if contrast else Color("07121abe"))
 	var p:=panel.position+Vector2(15,29)
 	clipped(p,w.works.target_name(_tracked),21,340,PAPER,strong)
-	for k in _goals:
+	for k in _shown:
 		p.y+=32
 		var need:int=_goals[k]
 		var have:int=mini(need,_available.get(k,0))
 		clipped(p,w.item(k),19,218,TEXT)
 		copy(p+Vector2(341,0),"%d / %d"%[have,need],19,ok if have==need else warn,SMALL,1.)
+	if extra:clipped(p+Vector2(0,32),"+ %d more    /    Field desk"%extra,18,340,TEXT)
 
 func _meter(p:Vector2,text:String,note:String,level:float,ink:Color)->void:
 	copy(p,text,18,TEXT,SMALL,0.,true)

@@ -1,6 +1,7 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
+const Packing:=preload("res://scripts/frontier/ui/packing.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
@@ -246,6 +247,13 @@ func populate(b)->void:
 					var raw:bool=k in w.net.book.RAW
 					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
 					b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),note,"Scan" if raw else "Index","Find stock" if not w.net.items[k].fluid else "")
+				if b.context.has("packing"):
+					b.row("packing","Edit packing list","Buildings and supplies","Review quantities or load your equipment here.","Open list")
+				elif b.context.has("design") or b.context.has("item"):
+					var line:String="design/"+b.context.design if b.context.has("design") else "item/"+b.context.item
+					if not w.works.packing_parts(line).is_empty():
+						var note:="%d on list   ·   %.2f kg for this order"%[w.pilot.packing.get(line,0),w.pilot.mass(goals)]
+						b.row("add/"+line,"Add to packing list",note,"Keep this order with other buildings and supplies. Open the combined plan from Field desk.","Add ×%d"%b.quantity(),"Open list")
 			elif b.tab==1:
 				for k in goals:
 					var ready:bool=not plan.required.has(k)
@@ -383,6 +391,10 @@ func invoke(b,k:String,aux:bool)->void:
 			if r.era>w.era() or (r.alternate and not w.net.learned.has(k) and not w.sandbox):b.tip("Requires "+w.career.ERAS[r.era]+(" and instrument analysis" if r.alternate else ""))
 			else:b.child("plan",{"item":key,"preferred":{key:k}})
 		"plan":
+			if k=="packing" or k.begins_with("add/"):
+				if aux or k=="packing":b.child("packing")
+				else:b.tip(Packing.change(w,k.substr(4),b.quantity()))
+				return
 			if k=="bill":
 				if aux:
 					if b.context.get("portable",false):b.context.erase("portable")

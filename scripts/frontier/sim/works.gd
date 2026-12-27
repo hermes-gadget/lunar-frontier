@@ -170,8 +170,22 @@ func credit_construction(order:Dictionary,ids:Array)->void:
 			if kind in parts:order[kind]=mini(order.n,int(order.get(kind,0))+1)
 		if parts.all(func(key):return order.get(key,0)>=order.n):order.clear()
 
+func packing_parts(line:String)->Dictionary:
+	var key:=line.get_slice("/",1)
+	if line.begins_with("design/") and key in cards:
+		return cards[key].cost.duplicate()
+	if line.begins_with("item/") and key in w.net.items and not w.net.items[key].fluid and not w.ops.is_rare(key):
+		return {key:1}
+	return {}
+
+func packing_bill(lines:Dictionary)->Dictionary:
+	var goals:={}
+	for line in lines:Supply.add(goals,packing_parts(line),lines[line])
+	return goals
+
 func target_items(order:Dictionary)->Dictionary:
 	var count:int=order.get("n",1)
+	if order.has("packing"):return packing_bill(w.pilot.packing)
 	if order.has("tech"):
 		var key:String=order.tech
 		if key not in w.career.TECH or w.career.has(key):return {}
@@ -198,6 +212,7 @@ func target_items(order:Dictionary)->Dictionary:
 	return {}
 
 func target_name(order:Dictionary)->String:
+	if order.has("packing"):return "Expedition supplies"
 	if order.has("tech") and order.tech in w.career.TECH:return w.career.TECH[order.tech][1]
 	if order.has("quarters"):return suite_order(order).title
 	if order.has("template") and order.template>=0 and order.template<templates.size():return templates[order.template].name

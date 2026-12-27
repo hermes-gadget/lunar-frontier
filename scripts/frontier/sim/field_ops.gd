@@ -49,11 +49,16 @@ func within_reach(id:int)->bool:
 func stock(id:int)->Dictionary:return _stock(id)
 func is_rare(key:String)->bool:return key in collection.CATEGORIES
 
-func tracked_load()->Dictionary:
+func tracked_load(deck:=false,packing:=false)->Dictionary:
 	# This is a walk-up transfer. Do not borrow the wider build radius,
 	# reach a remote site, or remove input or output from a live machine.
-	var need:=Supply.shortfall(w.works.target_items(w.pilot.checklist),w.pilot.cargo)
+	var order:Dictionary={"packing":true} if packing else w.pilot.checklist
+	var destination:int=w.freight.vehicle if deck else 1
+	var need:=Supply.shortfall(w.works.target_items(order),_stock(destination))
 	var sources:Array=w.freight.parked(w.actor.position,10.)
+	if deck:
+		if sources.is_empty():return {}
+		sources=[{"id":1,"stock":w.pilot.cargo}]
 	for m in w.net.machines.values():
 		if m.kind=="depot" and within_reach(m.id):sources.append(m)
 	for c in w.caches.values():
@@ -63,6 +68,7 @@ func tracked_load()->Dictionary:
 	var lines:=[]
 	var kg:=0.
 	var space:float=w.pilot.load_limit-w.pilot.load_kg()
+	if deck:space=w.freight.capacity()-w.pilot.mass(w.freight.cargo)
 	var limited:=false
 	for line in supply.lines:
 		var take:={}
@@ -78,15 +84,17 @@ func tracked_load()->Dictionary:
 		if not take.is_empty():
 			lines.append({"id":line.id,"parts":take})
 			Supply.add(parts,take)
-	return {"parts":parts,"lines":lines,"kg":kg,"missing":Supply.shortfall(need,parts),"limited":limited}
+	return {"parts":parts,"lines":lines,"kg":kg,"missing":Supply.shortfall(need,parts),"limited":limited,
+		"destination":destination,"packing":packing}
 
 func collect_tracked(quote:Dictionary)->String:
-	if quote.is_empty() or quote!=tracked_load():return "Load changed   ·   review the new quantities"
+	if quote.is_empty() or quote!=tracked_load(quote.get("destination",1)!=1,quote.get("packing",false)):
+		return "Load changed   ·   review the new quantities"
 	if quote.parts.is_empty():return "No tracked cargo in reach"
 	for line in quote.lines:
-		for key in line.parts:transfer(line.id,1,key,line.parts[key])
+		for key in line.parts:transfer(line.id,quote.destination,key,line.parts[key])
 	var count:int=w.net.total(quote.parts)
-	return "Packed %d   ·   "%count+("List complete" if quote.missing.is_empty() else "%d outstanding"%w.net.total(quote.missing))
+	return ("Packed" if quote.destination==1 else "Loaded")+" %d   ·   "%count+("List complete" if quote.missing.is_empty() else "%d outstanding"%w.net.total(quote.missing))
 
 func queue_load(id:int)->Dictionary:
 	var due:Dictionary=w.net.queue_missing(id)
