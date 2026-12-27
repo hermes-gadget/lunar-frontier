@@ -1,6 +1,7 @@
 extends Node3D
 ## Pad manifest and flights are authoritative here. The director is a replayable
 ## view of an accepted manifest, never a second place that can spend inventory.
+signal delivered
 const Site=preload("res://scripts/structures/launch_site.gd")
 const Plant=preload("res://scripts/structures/plant.gd")
 const Film=preload("res://scripts/frontier/port/flight.gd")
@@ -300,6 +301,9 @@ func _finish()->void:
 	# A second pad stocked before the maiden flight still needs an automated
 	# handover. Reinspect its payload under power instead of discarding it.
 	_pose(pad)
+	# Resolve career receipts before the synchronous departure autosave.
+	# Archive replays and aborted launches never reach this boundary.
+	delivered.emit()
 	var message:=["","Qualification complete","Tanker service certified","Halcyon is bound for Mars"]
 	w.report(message[number] if number<=3 else "Contract flight %d delivered"%number,
 		"Enable automatic turnaround at a supplied pad." if number==1 else "Return to the field desk for the next commission.")
@@ -393,8 +397,9 @@ func populate(panel:Control)->void:
 	if reason=="" and w.net.drive_estimate(pad).trip:state="Cooling needed  ·  %d °C"%ceili(pad.heat)
 	panel.row("select","Pad %d   ·   %s"%[id,_title(flights+1)],state,_service_note(id),
 		"Next pad" if manifests.size()>1 else "")
+	var purpose:="Flight 03 sends Halcyon to Mars." if flights<3 else "The next tanker supplies a new orbital contract. Halcyon has departed."
 	panel.row("launch","Launch Harrier","Cleared for flight" if hold=="" else hold,
-		"Watch from the ground, control room or orbit. Change views during flight or skip to the handover. Flight 03 sends Halcyon to Mars.","Launch")
+		purpose+" Watch from the ground, control room or orbit. Change views during flight or skip to the handover.","Launch")
 	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
 		"Refill this pad from nearby powered stock after each docking. Flight 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
 	var activity:="Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by"
@@ -410,7 +415,12 @@ func populate(panel:Control)->void:
 		var active:bool=w.career.era>=8
 		var service:="Starts after Gateway"
 		if active:service="%d / 300 s  ·  %d / 3 crew"%[mini(300,int(w.career.stable)),w.career.crew]
-		panel.row("crew","Crew service",service,"The five-minute watch starts when Gateway is complete. Maintain breathable crew quarters, bunks, cultivation and mess service through the transfer burn.","")
+		var note:="The five-minute watch starts when Gateway is complete. Maintain breathable crew quarters, bunks, cultivation and mess service through the transfer burn."
+		if w.career.era>=9:
+			service="Watch complete   ·   %d / 3 crew"%w.career.crew
+			note="Mars service certified. Keep all three specialists supplied for future contract launches."
+			if not w.career.staff_ok:service="Restore crew support"
+		panel.row("crew","Crew service",service,note,"")
 
 
 static func _title(number:int)->String:

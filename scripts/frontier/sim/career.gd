@@ -221,7 +221,7 @@ func checks(w:Node)->Array:
 			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens")
 			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking")
 		8:
-			_progress("Sustain all three crew",stable,300," s","watch")
+			_progress("Sustain all three crew",minf(stable,300.),300," s","watch")
 			_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround")
 			_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight")
 		9:
@@ -240,6 +240,11 @@ func step(w:Node,dt:float)->void:
 	if era==1:
 		for m in w.net.machines.values():
 			if m.kind=="depot" and m.arrivals.any(func(e):return e[1]=="frame"):counts.stored=1
+	review(w)
+
+func review(w:Node)->void:
+	# Flight receipts can complete an era between whole-second ticks.
+	# Check the existing readings without advancing the clock or crew.
 	if not refresh(w):return
 	if era<9:
 		receipts.append({"era":era,"time":w.elapsed,"delivered":deliveries.duplicate()})
