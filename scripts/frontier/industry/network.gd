@@ -325,6 +325,16 @@ func _operate(m:Dictionary)->void:
 	if m.heat>=75. and not m.tripped:m.status="Hot • add radiator or coolant"
 
 
+static func _interval(m:Dictionary,r:Dictionary)->float:
+	return r.seconds/[1.,1.25,1.5,2.][clampi(m.boost,0,3)]
+
+
+func cycle_seconds(m:Dictionary)->float:
+	# Finished batches start the following cycle on a whole grid tick.
+	if m.recipe=="":return 0.
+	return TICK*ceilf(_interval(m,recipes[m.recipe])*.9999999/TICK)
+
+
 func _run(m:Dictionary)->void:
 	# Reserve inputs only once electricity is allocated. Keep the full batch
 	# recoverable during an outage, a tool change, or a dismantle.
@@ -337,7 +347,7 @@ func _run(m:Dictionary)->void:
 		m.reserved=total(r.outputs)
 	m.running=true
 	m.status="Running"
-	m.progress+=TICK*[1.,1.25,1.5,2.][clampi(m.boost,0,3)]/r.seconds
+	m.progress+=TICK/_interval(m,r)
 	if m.progress<.9999999:return
 	var out:Dictionary=r.outputs.duplicate()
 	# An inclusion recovers part of the otherwise discarded *mass*, never a
@@ -368,7 +378,7 @@ func inspect(id:int)->Dictionary:
 	var output:={}
 	if m.recipe!="":
 		var r:Dictionary=recipes[m.recipe]
-		var factor:float=60.*[1.,1.25,1.5,2.][clampi(m.boost,0,3)]/r.seconds
+		var factor:float=60./cycle_seconds(m)
 		for key:String in r.inputs:demand[key]=factor*r.inputs[key]
 		for key:String in r.outputs:output[key]=factor*r.outputs[key]
 	for entry:Array in m.arrivals:

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+The miner test simulates all 14 legal machine and deposit pairings at all four boost levels and compares the actual first batch with the indicated rate. It includes the half-second production tick. The industry group passed 175 checks. The independent engineer’s Manual 02 copy passed 12 Low checks in `tests/frontier/mine_rates.gd`. Searching for ilmenite picked the correct miner among three, showing a full 16-unit outlet, 22 seconds per unit and a potential 2.73 per minute. The pin retained the mineral identity.
+
 The Era 06 Mole fixture presses the same catalogue, projection and inspector controls as a field operator. It provides test materials and checks the bill on installation. The 145-check run covered a seven-stroke cut, fill from the resulting spoil, blocked and interrupted work, power and heat, reloading, walking across tile boundaries and collision after a conflicting edit. The optional `--long` run passed 150 checks including a 192 m drive, cutting 8,594.7 m³ for 4.57 kWh. Local commits have taken 19–33 ms in a headless sample. Test frame-time spikes under load. `tests/frontier/mole_view.gd` captures the powered crawler at two distances when given an isolated profile and absolute `LF_FRAMES` directory.
 
 An accelerated trip alongside the first Tern ended in a segmentation fault. Matching Godot 4.8 Linux symbols put the fault in the audio thread while copying playback bus details. The driver [copies this record when mixing](https://github.com/godotengine/godot/blob/4.8-stable/servers/audio/audio_server.cpp#L209-L213). Frequent playback volume changes were a suspected contributor. Two unchanged repetitions already passed, so the triggering condition remains uncertain.

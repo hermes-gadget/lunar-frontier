@@ -15,6 +15,16 @@ func _recipe(b,r:Dictionary)->void:
 	var known:bool=w.sandbox or (r.era<=w.era() and (not r.alternate or w.net.learned.has(r.id)))
 	b.row(r.id,r.name,note,desc,"Plan output" if known else "View requirements","","ERA %02d"%(r.era+1),b.OKAY if known else b.WARN)
 
+func _extraction(w:Node,m:Dictionary)->String:
+	var interval:float=w.net.cycle_seconds(m)
+	if interval<=0.:return "Select an extraction method."
+	var batch:int=w.net.recipes[m.recipe].outputs.get(m.ore,0)
+	var units:int=m.stock.get(m.ore,0)
+	var lines:="%s   /   %03d\n%d every %.1f s at full power\n%.2f per minute with a clear outlet"%[w.item(m.ore),m.id,batch,interval,batch*60./interval]
+	lines+="\n\nOutput    %d / %d\nPower    %.2f kW"%[units,m.capacity,m.kw]
+	if m.status=="Output blocked":lines+="\n\nCollect the stock or clear the outgoing belt."
+	return lines
+
 func _control(b,id:int)->void:
 	var w:Node=b.w
 	if not id in w.works.sites:return
@@ -92,7 +102,7 @@ func _control(b,id:int)->void:
 			var note:="%.2f / 1.40 kWh   ·   %d cells carried"%[m.charge,qty]
 			b.row("prime","Emergency input",note,"Transfer one portable cell to the bank for 0.94 kWh. The coupler needs that much free capacity. The bank supplies up to 6 kW. Isolate nonessential loads if needed.","Fit one cell")
 	if not m.is_empty():b.row("connect","Add a connection","Power and freight","Pay for wiring from your pack and local stock.","Connect")
-	b.row("pin","Pin on visor","Navigation",card.description,"Mark")
+	b.row("pin","Pin on visor","Navigation",_extraction(w,m) if p.kind in ["digger","bore"] else card.description,"Mark")
 
 func _forecast(w:Node,id:int)->String:
 	var f:Dictionary=w.net.forecast(id,180.,w.sunlight)
@@ -229,8 +239,14 @@ func populate(b)->void:
 				var distance:float=w.actor.position.distance_to(site.pos)
 				if (b.tab==1 and site.kind!="mast") or (b.tab==2 and not site.id in w.hab.pieces) or (b.tab==3 and not site.kind in w.net.cards):continue
 				var note:String=card.category+"    /    %03d"%site.id
-				if w.net.machines.has(site.id):note=w.net.machines[site.id].status
-				b.row(str(site.id),w.works.site_name(site.id),note,card.description,"Mark","Relay" if site.kind=="mast" else ("Inspect" if distance<=10. else ""),"%.0f m"%distance)
+				var description:String=card.description
+				if w.net.machines.has(site.id):
+					var machine:Dictionary=w.net.machines[site.id]
+					note=machine.status
+					if site.kind in ["digger","bore"]:
+						note=w.item(machine.ore)+"    /    "+note
+						description=_extraction(w,machine)
+				b.row(str(site.id),w.works.site_name(site.id),note,description,"Mark","Relay" if site.kind=="mast" else ("Inspect" if distance<=10. else ""),"%.0f m"%distance)
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
@@ -360,7 +376,10 @@ func _identify(b,p:Dictionary,paintable:bool)->void:
 
 func _pin(b,id:int)->void:
 	var p:Dictionary=b.w.works.sites[id]
-	b.w.pilot.pin={"name":b.w.works.site_name(id),"pos":p.pos,"site":id}
+	var label:String=b.w.works.site_name(id)
+	if p.kind in ["digger","bore"] and not p.has("label"):
+		label=b.w.item(b.w.net.machines[id].ore)+"   /   %03d"%id
+	b.w.pilot.pin={"name":label,"pos":p.pos,"site":id}
 	b.close()
 
 func _remove(b,id:int)->void:

@@ -10,7 +10,27 @@ func check(ok:bool,reason:String)->void:
 		push_error(reason)
 
 
+func mine_rates()->void:
+	var n:=Network.new()
+	for key:String in n.book.RAW:
+		for kind in ["digger","bore"]:
+			if kind=="digger" and n.extractor_for(key)!="digger":continue
+			for boost in 4:
+				var id:=n.machines.size()+1
+				if not n.add(id,kind,Vector3.RIGHT*10.*id,0.,key):
+					check(false,"Missing extraction for "+key)
+					continue
+				var m:Dictionary=n.machines[id]
+				m.boost=boost
+				var cycle:float=n.cycle_seconds(m)
+				var rate:float=n.inspect(id).output[key]
+				for tick in roundi(cycle/n.TICK)-1:n._run(m)
+				check(m.stock.is_empty(),"No early "+key)
+				n._run(m)
+				check(is_equal_approx(rate,m.stock.get(key,0)*60./cycle),"Indicated rate for "+kind+" "+key+" at boost "+str(boost))
+
 func _init()->void:
+	mine_rates()
 	var net=Network.new()
 	check(net.add(1,"digger",Vector3.ZERO,0.,"ore"),"digger")
 	check(net.add(2,"press",Vector3.RIGHT*8,0.),"press")

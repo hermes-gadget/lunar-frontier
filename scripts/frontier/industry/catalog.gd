@@ -151,7 +151,7 @@ func _buildings()->void:
 	_card("mast","Survey relay","Logistics","mast",1,{"frame":1,"wire":2},.14,
 		"Power a survey camera at this site for an elevated build view.",0)
 	_card("digger","Surface miner","Production","digger",1,{"frame":2,"wire":2,"plate":1},1.42,
-		"Site on a seam. Sends material from the right side to a belt. Ore every nine seconds.",16)
+		"Site on a seam. Extraction time depends on the mineral. Connect a belt on the right to clear the output.",16)
 	_card("press","Sintering press","Production","press",1,{"frame":2,"tiles":2,"wire":1},2.55,
 		"Feed from the left. Two ore make a frame every eighteen seconds. Select another die to switch.")
 	_card("depot","Construction depot","Logistics","depot",1,{"frame":1,"plate":2},.18,
