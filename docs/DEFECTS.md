@@ -70,6 +70,7 @@
 | F64 | A belt over a dip formed a 1.34 m barrier between Kestrel and the depot. The suit now braces against the actual upper guide up to 1.50 m. | Verified the loaded return, a saved push, a 1.70 m span and ordinary ballistic jumps. |
 | F65 | A separator set to argon refused its future zirconia output belt. Connections now follow installed equipment and production still follows the active recipe. | Verified the gas pipe and solids route on the same column, including a reload and a delivered order. |
 | F66 | A tank containing leftover fluid had no direct way to change product. Local cargo access now previews a partial or full drain and checks stock again on confirmation. | Verified the loss preview on Low, including stale confirmations and a different gas after draining. |
+| F67 | Watching a launch froze the factory. Live flights now advance the simulation and keep the operator safe while movement is locked. | The Low pad test verified production during the countdown and an unchanged ledger during replay. Check an unskipped campaign departure. |
 
 ## Original campaign archive
 

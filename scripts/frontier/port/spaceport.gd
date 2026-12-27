@@ -203,6 +203,10 @@ func in_flight()->bool:
 	return not _voyage.is_empty()
 
 
+func live_voyage()->bool:
+	return in_flight() and not _voyage.replay
+
+
 func launch(id:int,replay:=false)->String:
 	if in_flight():return "Flight already in progress"
 	if replay:

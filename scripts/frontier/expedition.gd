@@ -959,6 +959,11 @@ func _pilot(dt:float,active:bool)->void:
 	if work.mast:work.orbit(dt,active)
 	else:camera.transform=actor.eye_transform()
 
+func _refresh_yard()->void:
+	net_view.refresh(camera.position)
+	daylight.shade_rigs(self)
+	freight.transit.refresh(camera.position)
+
 func _physics_process(dt:float)->void:
 	if not live:return
 	traces.update(dt,camera.transform,freight.rover)
@@ -968,7 +973,16 @@ func _physics_process(dt:float)->void:
 		return
 	if port.in_flight():
 		_flight_active=true
+		# A real launch is part of the same shift. The operator has no
+		# movement controls while watching, so protect their suit reserve.
+		# Archive footage must never run the colony clock a second time.
+		if port.live_voyage():
+			_sim_dt+=dt
+			while _sim_dt>=.1:
+				_sim_dt-=.1
+				_simulate(.1,false)
 		port.step(dt)
+		_refresh_yard()
 		channel.tick(dt,true)
 		geo.follow(actor.position,camera.position)
 		hands.hide()
@@ -1007,9 +1021,7 @@ func _physics_process(dt:float)->void:
 			break
 	if actor.position.y< -3500.:recover("Emergency beacon")
 	work.preview(dt)
-	net_view.refresh(camera.position)
-	daylight.shade_rigs(self)
-	freight.transit.refresh(camera.position)
+	_refresh_yard()
 	lamp.visible=pilot.lamp and pilot.charge>0. and not freight.riding and not work.mast
 	var show:=not freight.riding and not work.mast
 	var gathering:bool=_held!="" and _resource.get("id")==_held and show and show_hands
