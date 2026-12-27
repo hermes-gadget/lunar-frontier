@@ -71,8 +71,14 @@ func setup(quality: int = 2, field = null, prepared: Dictionary = {}) -> bool:
 					return false
 				_material.set_shader_parameter(key,ImageTexture.create_from_image(charts[key]))
 		_loaded = true
-	_material.set_shader_parameter("polar",field.texture() if field != null else null)
-	_material.set_shader_parameter("live_region",field != null)
+	var survey:Texture2D=field.texture() if field!=null else null
+	# Expedition relief is 6145 samples at 1 m. The larger field uses a 4 m grid.
+	var spacing:=4. if survey and survey.get_width()==4001 else 1.
+	var radius:=.5*spacing*(survey.get_width()-1) if survey else 3072.
+	_material.set_shader_parameter("survey_radius",radius)
+	_material.set_shader_parameter("survey_span",2.*radius+spacing)
+	_material.set_shader_parameter("polar",survey)
+	_material.set_shader_parameter("live_region",survey != null)
 	set_detail(quality)
 	stage(altitude,downrange,heading,sun,launch)
 	return true

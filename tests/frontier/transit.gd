@@ -1,0 +1,158 @@
+extends SceneTree
+const Dispatch=preload("res://scripts/frontier/transit/dispatch.gd")
+const Net=preload("res://scripts/frontier/industry/network.gd")
+const Works=preload("res://scripts/frontier/sim/works.gd")
+var d:Dispatch
+var w
+var checks:=0
+var faults:=0
+
+class Yard extends Node:
+	var net:=Net.new()
+	var works:=Works.new()
+	var unlimited:=true
+	var actor:={"position":Vector3.ZERO}
+	var train:=0
+	var trail:Array[Vector3]=[]
+	var serial:=1000
+	var returned:={}
+	var geo:
+		get:return self
+	var freight:
+		get:return self
+	func allocate()->int:
+		serial+=1
+		return serial
+	func floor_at(_p:Vector3)->float:return 0.
+	func height(_x:float,_z:float)->float:return 0.
+	func solid(p:Vector3)->bool:return p.y<0.
+	func parked(_p:Vector3,_r:float)->Array:return []
+	func item(key:String)->String:return key
+	func goods(s:Dictionary)->String:return str(s)
+	func refund(stock:Dictionary,_p:Vector3)->void:returned=stock
+	var pilot:={"cargo":{},"pin":{}}
+
+
+func station(id:int,kind:String,p:Vector3)->void:
+	var record:={"id":id,"kind":kind,"pos":p,"yaw":0}
+	w.works.sites[id]=record
+	if kind in d.cards:d.install(record)
+	else:w.net.add(id,kind,p,0.)
+	if kind!="signal":w.net.machines[id].powered=true
+
+
+func expect(ok:bool,msg:String)->void:
+	checks+=1
+	if not ok:
+		faults+=1
+		printerr(msg)
+
+
+func _initialize()->void:_run.call_deferred()
+
+
+func _run()->void:
+	w=Yard.new()
+	root.add_child(w)
+	w.works.w=w
+	d=Dispatch.new()
+	w.add_child(d)
+	d.setup(w)
+	for pair in [[1,"station",Vector3.ZERO],[2,"station",Vector3(300,0,0)],
+			[3,"signal",Vector3(100,0,-20)],[4,"signal",Vector3(180,0,-20)],
+			[5,"depot",Vector3(0,0,12)],[6,"depot",Vector3(300,0,12)],
+			[7,"terminal",Vector3(0,0,24)],[8,"terminal",Vector3(300,0,24)],
+			[9,"hopper",Vector3(-8,0,12)],[10,"hopper",Vector3(292,0,12)],
+			[11,"tank",Vector3(-15,0,0)],[12,"tank",Vector3(-15,0,15)],
+			[13,"tank",Vector3(312,0,0)]]:
+		station(pair[0],pair[1],pair[2])
+	for card:Dictionary in d.cards.values():
+		for key:String in card.cost:expect(key in w.net.items,"unknown material "+key)
+	w.net.deposit(5,"ore",100)
+	w.net.deposit(11,"water",6)
+	expect(d.create(7,8,"ore")!="","missing drive")
+	w.trail.assign([Vector3(290,0,24),Vector3(135,0,29),Vector3(6,0,24)])
+	expect(d.create(7,8,"ore")=="","reverse recording")
+	var panel:=preload("res://scripts/frontier/ui/ledger.gd").new()
+	panel.context={"id":0}
+	d.populate(panel)
+	expect(panel.rows.size()==6,"selector shows all powered berths")
+	panel.rows.clear()
+	panel.context={"id":1,"stage":"goods"}
+	d.populate(panel)
+	expect(panel.rows.size()>=2,"local manifests")
+	panel.rows.clear()
+	panel.context={"line":1001}
+	d.populate(panel)
+	expect(panel.rows[0].id=="car/1002","vehicle control")
+	panel.free()
+	d.step(14.)
+	expect(d.fleet[1002].mode=="out" and d.fleet[1002].load>0,"cargo in transit")
+	var state:=d.snapshot()
+	var speed:float=d.fleet[1002].s
+	d.restore(state)
+	expect(d.fleet[1002].s==speed,"restore exact phase")
+	expect(d.can_remove(7)!="","interlocked dismantle")
+	d.refresh(Vector3.ZERO)
+	d.recall(1001)
+	d.step(125.)
+	expect(d.fleet[1002].mode=="home" and w.net.machines[5].stock.ore==100,"recall and return cargo")
+	expect(d.retire(1001)=="","retire home")
+	expect(d.create(1,2,"ore",[3,4])=="","signal alignment")
+	var line:Dictionary=d.lines[1003]
+	d.stops[3].path=true
+	expect(d.path_end(line,0,false)==1,"reserve through path signal")
+	d.stops[3].path=false
+	expect(d.path_end(line,0,false)==0,"stop before block signal")
+	expect(line.blocks.size()==4,"physical signal blocks")
+	expect(d.add_vehicle(1003)=="","second vehicle")
+	w.freight.train=1004
+	expect(d.platform(1004).is_finite(),"boarding platform")
+	d.step(3.)
+	d.refresh(Vector3.ZERO)
+	expect(d.fleet[1004].mode=="out" and not d.platform(1004).is_finite(),"passenger trip")
+	var eye:=d.passenger(1004)
+	expect(eye.origin.y>2.,"cab eye")
+	w.net.machines[2].powered=false
+	var stopped:float=d.fleet[1004].s
+	d.step(10.)
+	expect(d.fleet[1004].s==stopped,"power loss")
+	w.net.machines[2].powered=true
+	w.freight.train=0
+	d.step(180.)
+	expect(w.net.machines[6].stock.get("ore")==100,"bulk arrival")
+	expect(d.trips==1 and is_equal_approx(d.tonnes,.8),"accounting")
+	expect(d.retire(1003)=="","retire rail")
+	expect(d.create(1,2,"water")=="","tank car")
+	d.step(133.)
+	expect(w.net.machines[13].stock.get("water")==6,"tank to reservoir")
+	expect(d.retire(1006)=="","retire tank car")
+	w.net.deposit(5,"frame",8)
+	expect(d.create(9,10,"frame")=="","hopper route")
+	d.step(15.)
+	d.refresh(Vector3.ZERO)
+	expect(d.fleet[1009].mode=="home" and d.fleet[1009].load==8,"no departure without propellant")
+	w.net.deposit(11,"oxygen_liquid",1)
+	w.net.deposit(12,"hydrogen_liquid",1)
+	d.step(9.)
+	d.refresh(Vector3.ZERO)
+	expect(d.fleet[1009].mode=="out" and d.pose(1009).origin.y>10.,"ballistic climb")
+	d.step(95.)
+	expect(w.net.machines[6].stock.get("frame")==8,"delivery")
+	expect(w.net.machines[11].stock.is_empty() and w.net.machines[12].stock.is_empty(),"fuel conservation")
+	d.recall(1008)
+	d.step(12.)
+	d.retire(1008)
+	w.net.deposit(5,"basalt",12)
+	expect(d.create(7,8,"basalt")=="","new road line")
+	d.step(20.)
+	w.net.deposit(6,"ore",500)
+	d.step(43.)
+	expect(d.fleet[1011].load==12,"blocked destination preserves cargo")
+	d.recall(1010)
+	d.step(100.)
+	expect(w.net.machines[5].stock.get("basalt")==12,"reverse recovery")
+	w.queue_free()
+	await process_frame
+	print("%d freight checks · %d failed"%[checks,faults])
+	quit(1 if faults else 0)

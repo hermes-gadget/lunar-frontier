@@ -1,0 +1,115 @@
+{
+  "id": "nadir",
+  "units": "metres",
+  "forward_godot": [
+    0,
+    0,
+    -1
+  ],
+  "authorship": "Original Lunar Frontier procedural meshes, texture fields, crest and displays. DejaVu Sans rasterized lettering.",
+  "source": "art/nadir/nadir.blend",
+  "generator": "art/nadir/build.py",
+  "blender_version": "4.5.18 LTS",
+  "source_bytes": 7860929,
+  "runtime": "assets/nadir/nadir.glb",
+  "runtime_bytes": 10388484,
+  "sha256": "9479fbe3c3cedcaa65a056b9cb764846d9e05fed1517c1ab4ac3f3c2170aed5f",
+  "source_triangles": 62326,
+  "runtime_triangles": 62326,
+  "runtime_meshes": 4,
+  "materials": 21,
+  "lod": "Full authoring geometry. Enable Godot mesh LOD during import, preserve the hero view for close approach.",
+  "textures": {
+    "sw07_enamel_grain.png": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm.png": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_n.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_grain.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_orm.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_n.png": [
+      1024,
+      1024
+    ],
+    "sw07_grip_grain.png": [
+      512,
+      512
+    ],
+    "sw07_grip_n.png": [
+      512,
+      512
+    ],
+    "sw07_cloth_grain.png": [
+      512,
+      512
+    ],
+    "sw07_cloth_n.png": [
+      512,
+      512
+    ],
+    "sw07_stencil.png": [
+      4096,
+      2048
+    ],
+    "sw07_mfd.png": [
+      1536,
+      1024
+    ]
+  },
+  "embedded_images": 11,
+  "nodes": [
+    {
+      "name": "Nadir",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 31140
+    },
+    {
+      "name": "DropCase",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 1182
+    },
+    {
+      "name": "Switchback",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 26204
+    },
+    {
+      "name": "Skipjack",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 3800
+    }
+  ]
+}

@@ -1,0 +1,389 @@
+extends Node3D
+## Pad manifest and flights are authoritative here. The director is a replayable
+## view of an accepted manifest, never a second place that can spend inventory.
+const Site=preload("res://scripts/structures/launch_site.gd")
+const Plant=preload("res://scripts/structures/plant.gd")
+const Film=preload("res://scripts/frontier/port/flight.gd")
+const Vehicle=preload("res://scripts/vehicles/flight_art.gd")
+const PARTS:={"tanker":1,"oxygen_liquid":24,"hydrogen_liquid":24}
+const RANGE:=110.
+const AIRSIDE:={
+	"pad":{"name":"Harrier launch pad","category":"Spaceport","size":Vector3(26,15.46,26),
+		"cost":{"pad":4,"truss":3,"railstock":2,"motor":2,"breaker":1},"era":7,"kw":20.,
+		"description":"Permanent tower, service lift and apron. Grade a clear site under open sky. Needs a 20 kW feed."},
+	"assembly_hall":{"name":"Flight integration hall","category":"Spaceport","size":Vector3(9,7.32,12),
+		"cost":{"frame":8,"truss":2,"controller":1,"motor":1},"era":7,"kw":4.4,
+		"description":"Mate tanker stages and install flight systems within 110 m of a launch pad."},
+	"telemetry":{"name":"Mission control","category":"Spaceport","size":Vector3(13,4.32,13.8),
+		"cost":{"frame":5,"glass":4,"flight_rack":1,"cable":3},"era":7,"kw":2.4,
+		"description":"Clear flights from a powered tracking station within 110 m of the pad. Observe from the field desk."}
+}
+var cards:=AIRSIDE.duplicate(true)
+var w:Node
+var flights:=0
+var stations:={}
+var manifests:={}
+var rigs:={}
+var history:=[]
+var _clock:=0.
+var _film:Node3D
+var _voyage:={}
+
+
+func setup(owner:Node)->void:
+	w=owner
+
+
+func install(p:Dictionary)->void:
+	stations[p.id]={"id":p.id,"kind":p.kind,"pos":p.pos,"yaw":p.yaw}
+	if p.kind=="pad":
+		manifests[p.id]={"stock":{},"automatic":false,"loading":false,"paid":{},"reloaded":false}
+	w.net.consumer(p.id,p.pos,cards[p.kind].kw,1,cards[p.kind].size)
+	w.net.machines[p.id].yaw=p.yaw*PI*.5
+	_mount(stations[p.id])
+
+
+func _mount(p:Dictionary)->void:
+	var rig:Node3D
+	match p.kind:
+		"pad":rig=Site.make("launch")
+		"telemetry":
+			rig=Site.make("gallery")
+			rig.set_doors(1.,1.)
+		"assembly_hall":
+			rig=Plant.new()
+			rig.make("dispatch")
+	rigs[p.id]=rig
+	rig.position=p.pos
+	rig.rotation.y=p.yaw*PI*.5
+	for body:StaticBody3D in rig.find_children("*","StaticBody3D",true,false):body.set_meta(&"piece_id",p.id)
+	add_child(rig)
+	if p.kind!="assembly_hall":rig.set_quality(w.quality)
+	_pose(p.id)
+
+
+func _pose(id:int)->void:
+	if id not in rigs or _voyage.get("id",-1)==id:return
+	var rig:Node3D=rigs[id]
+	var on:bool=w.works.power(id)
+	var p:Dictionary=stations[id]
+	if p.kind=="assembly_hall":
+		rig.sample(w.elapsed,0.,on,0.,"live" if on else "off")
+		rig.park_lift()
+		return
+	rig.set_power(on)
+	if p.kind=="telemetry":
+		var nearest:=_pad(id)
+		if nearest in rigs:rig.aim_scope(rigs[nearest].socket("TankerAim"))
+	else:
+		var manifest:Dictionary=manifests[id]
+		var receipt:Dictionary={}
+		if manifest.stock.has("tanker"):
+			receipt=Vehicle.HOLD.duplicate()
+			for product:String in ["oxygen_liquid","hydrogen_liquid"]:
+				receipt[product]=manifest.stock.get(product,0)
+		rig.show_load(receipt,on,receipt.is_empty(),manifest.loading)
+
+
+func can_remove(_id:int)->String:
+	return "Flight in progress" if in_flight() else ""
+
+
+func remove(id:int)->Dictionary:
+	if can_remove(id)!="":return {}
+	var stock:Dictionary=manifests.get(id,{}).get("paid",{})
+	manifests.erase(id)
+	stations.erase(id)
+	if id in rigs:
+		rigs[id].queue_free()
+		rigs.erase(id)
+	return stock
+
+
+func _pad(id:int=0)->int:
+	if id in manifests:return id
+	if manifests.is_empty():return 0
+	var focus:Vector3=stations[id].pos if id in stations else w.actor.position
+	var best:=INF
+	var chosen:=0
+	for uid:int in manifests:
+		var d:=focus.distance_squared_to(stations[uid].pos)
+		if d<best:
+			best=d
+			chosen=uid
+	return chosen
+
+
+func _sources(id:int)->Array:
+	var result:=[]
+	if id not in stations:return result
+	for m:Dictionary in w.net.machines.values():
+		if m.kind not in ["depot","tank"] or not w.works.power(m.id):continue
+		if m.pos.distance_to(stations[id].pos)<=RANGE:result.append(m)
+	return result
+
+
+func _block(id:int)->String:
+	if id not in manifests:return "Build a launch pad"
+	if not w.works.power(id):return "Commission the pad and supply 20 kW"
+	var pos:Vector3=stations[id].pos
+	for kind:String in ["assembly_hall","telemetry"]:
+		var found:=false
+		for p:Dictionary in stations.values():
+			if p.kind==kind and p.pos.distance_to(pos)<=RANGE and w.works.power(p.id):
+				found=true
+				break
+		if not found:return "Power "+cards[kind].name+" within 110 m"
+	var tanks:=0
+	var depot:=false
+	for m:Dictionary in _sources(id):
+		if m.kind=="tank":tanks+=1
+		else:depot=true
+	if not depot:return "Power a construction depot within 110 m"
+	if tanks<2:return "Power two cryogenic reservoirs within 110 m"
+	if w.geo.has_method("solid"):
+		for rise in range(4,125,4):
+			if w.geo.solid(pos+Vector3.UP*rise):return "Clear the space above the tower"
+	return ""
+
+
+func ready_site()->bool:
+	for id:int in manifests:
+		if _block(id)=="":return true
+	return false
+
+
+func loaded(id:int=0)->bool:
+	if id==0:
+		for uid:int in manifests:
+			if loaded(uid):return true
+		return false
+	if id not in manifests:return false
+	for key:String in PARTS:
+		if manifests[id].stock.get(key,0)<PARTS[key]:return false
+	return true
+
+
+func _fill(id:int)->void:
+	var manifest:Dictionary=manifests[id]
+	if (not manifest.loading and not manifest.automatic) or loaded(id):return
+	if flights==1 and not manifest.automatic:return
+	if _block(id)!="":return
+	var sources:=_sources(id)
+	for key:String in PARTS:
+		if key!="tanker" and not manifest.stock.has("tanker"):return
+		if manifest.stock.get(key,0)>=PARTS[key]:continue
+		var sent:bool=w.unlimited
+		if not sent:
+			for m:Dictionary in sources:
+				if w.net.withdraw(m.id,key,1)==1:
+					sent=true
+					manifest.paid[key]=manifest.paid.get(key,0)+1
+					break
+		if sent:manifest.stock[key]=manifest.stock.get(key,0)+1
+	if loaded(id):
+		manifest.loading=false
+		manifest.reloaded=manifest.automatic and flights>=1
+		w.report("Harrier loaded","Review the launch checklist in Spaceport.")
+
+
+func _launch_hold(id:int)->String:
+	if in_flight():return "Another flight is in progress"
+	var issue:=_block(id)
+	if issue!="":return issue
+	if not loaded(id):return "Finish loading the flight set and cryogens"
+	if flights==1 and not manifests[id].reloaded:return "Complete automatic turnaround after qualification"
+	if not w.sandbox and flights>0:
+		if w.career.era<8:return "Complete Gateway qualification"
+		if w.career.crew<3 or not w.career.staff_ok:return "Restore life support for all three specialists"
+		if flights==2 and w.career.stable<300.:return "Keep the crew supplied for five continuous minutes"
+	return ""
+
+
+func in_flight()->bool:
+	return not _voyage.is_empty()
+
+
+func launch(id:int,replay:=false)->String:
+	if in_flight():return "Flight already in progress"
+	if replay:
+		if flights==0 or id not in manifests:return "Complete a flight first"
+	else:
+		var issue:=_launch_hold(id)
+		if issue!="":return issue
+	var number:=flights if replay else flights+1
+	_voyage={"id":id,"number":number,"replay":replay,"seconds":0.}
+	if not _begin():
+		_abort()
+		return "Launch held • check flight instruments"
+	return ""
+
+
+func _begin()->bool:
+	if _voyage.id not in rigs:return false
+	_film=Film.new()
+	add_child(_film)
+	return _film.begin(w,rigs[_voyage.id],_voyage.number,_voyage.seconds)
+
+
+func _abort()->void:
+	var pad:int=_voyage.id
+	if _film:
+		_film.stop()
+		_film.queue_free()
+		_film=null
+	_voyage.clear()
+	_pose(pad)
+
+
+func _finish()->void:
+	var pad:int=_voyage.id
+	var number:int=_voyage.number
+	var replay:bool=_voyage.replay
+	# A skipped or restored flight must pass the same mechanical handoff.
+	var received:bool=_film.delivered()
+	_abort()
+	if replay:return
+	if not received or number!=flights+1 or not loaded(pad):
+		w.report("Launch held","Transfer unconfirmed. The load is still on the pad.")
+		return
+	var m:Dictionary=manifests[pad]
+	history.append({"flight":number,"pad":pad,"elapsed":w.elapsed,"spent":m.paid.duplicate()})
+	m.paid.clear()
+	m.stock.clear()
+	m.reloaded=false
+	m.loading=false
+	flights=number
+	# A second pad stocked before the maiden flight still needs an automated
+	# handover. Reinspect its payload under power instead of discarding it.
+	_pose(pad)
+	var message:=["","Qualification complete","Tanker service certified","Halcyon is bound for Mars"]
+	w.report(message[number] if number<=3 else "Contract flight %d delivered"%number,
+		"Enable automatic turnaround at a supplied pad." if number==1 else "Return to the field desk for the next commission.")
+	w.milestone.emit("departure" if number==3 else "tanker_"+str(number))
+
+
+func skip()->void:
+	if not in_flight():return
+	if not _film and not _begin():
+		_abort()
+		return
+	_finish()
+
+
+func step(dt:float)->void:
+	if in_flight():
+		if not _film and not _begin():
+			_abort()
+			return
+		_voyage.seconds+=dt
+		if not _film.advance(_voyage.seconds):
+			_abort()
+			w.report("Launch held","Orbital instruments unavailable. The shipment is secure.")
+		elif _voyage.seconds>=(106. if _voyage.number==3 else 78.):_finish()
+		return
+	_clock+=dt
+	if _clock<1.:return
+	var steps:=mini(24,floori(_clock))
+	_clock=fmod(_clock,1.)
+	for id:int in manifests:
+		var m:Dictionary=manifests[id]
+		if flights==1 and m.automatic and loaded(id) and _block(id)=="":m.reloaded=true
+		for _tick in steps:
+			if loaded(id):break
+			_fill(id)
+	for id:int in rigs:_pose(id)
+
+
+func snapshot()->Dictionary:
+	return {"sites":stations.duplicate(true),"loads":manifests.duplicate(true),"flights":flights,
+		"history":history.duplicate(true),"voyage":_voyage.duplicate(),"clock":_clock}
+
+
+func restore(data:Dictionary)->void:
+	if in_flight():_abort()
+	for rig:Node3D in rigs.values():rig.queue_free()
+	rigs.clear()
+	stations=data.sites.duplicate(true)
+	manifests=data.loads.duplicate(true)
+	flights=data.flights
+	history=data.history.duplicate(true)
+	_clock=data.clock
+	for p:Dictionary in stations.values():_mount(p)
+	_voyage=data.voyage.duplicate()
+
+
+func draw(canvas:Control)->void:
+	if _film:_film.draw(canvas)
+
+
+func populate(panel:Control)->void:
+	var id:=_pad(panel.context.get("id",0))
+	panel.heading("Lunar spaceport","Harrier  /  %02d flights"%flights,["Operations","Flight log"],false)
+	if panel.tab==1:
+		if history.is_empty():panel.row("info","No flights yet","Start with qualification","Complete the launch checklist on the Operations tab.","")
+		for i in range(history.size()-1,-1,-1):
+			var entry:Dictionary=history[i]
+			panel.row("log","Flight %02d   ·   %s"%[entry.flight,_title(entry.flight)],"Pad %d  ·  %d min"%( [entry.pad,int(entry.elapsed/60.)] ),
+				"Delivered to orbit   /   "+(w.goods(entry.spent) if not entry.spent.is_empty() else "Unlimited materials"),"")
+		if flights and id:panel.row("replay","Replay latest flight","Camera recording","Watch the latest departure from this pad. No materials are spent.","Replay")
+		return
+	if id==0:
+		panel.row("info","Commission a launch pad","Gateway technology","Build the apron, integration hall and mission control. Supply two tanks and a depot within 110 m.","")
+		return
+	panel.context["id"]=id
+	var m:Dictionary=manifests[id]
+	var hold:=_launch_hold(id)
+	var reason:=_block(id)
+	var state:="Ready" if reason=="" else reason
+	panel.row("select","Pad %d   ·   %s"%[id,_title(flights+1)],state,
+		"Within 110 m of the tower, power an integration hall, mission control, one depot and two fluid reservoirs. The pad draws 20 kW.",
+		"Next pad" if manifests.size()>1 else "")
+	panel.row("launch","Launch Harrier","Cleared for flight" if hold=="" else hold,
+		"Follow the launch, docking and transfer. Skip the camera sequence to return to your settlement. The third flight sends Halcyon to Mars.","Launch")
+	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
+		"Refill this pad from nearby powered stock after each docking. Flight 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
+	panel.row("load","Ground service","Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by",
+		"Move one tanker from a local depot, then one parcel per second of each cryogen from nearby reservoirs.","Pause" if m.loading or m.automatic else "Load")
+	for key:String in PARTS:
+		var count:=0
+		for source:Dictionary in _sources(id):count+=int(source.stock.get(key,0))
+		panel.row("stock_"+key,w.net.items[key].name,"%d / %d loaded   ·   %d in stores"%[m.stock.get(key,0),PARTS[key],count],
+			"Feed solid parts by belt into the depot. Feed oxygen and hydrogen through separate pipes to the two cryogenic reservoirs.","")
+	if flights>=1 and not w.sandbox:
+		panel.row("crew","Crew service","%d / 300 s  ·  %d / 3 crew"%[mini(300,int(w.career.stable)),w.career.crew],"Hold power, breathable air and supplies for all three crew before the transfer burn.","")
+
+
+static func _title(number:int)->String:
+	match number:
+		1:return "Qualification"
+		2:return "Repeat service"
+		3:return "Mars departure"
+	return "Supply contract"
+
+
+func invoke(panel:Control,id:String,_aux:bool)->void:
+	var uid:=_pad(panel.context.get("id",0))
+	if uid==0:return
+	var m:Dictionary=manifests[uid]
+	match id:
+		"select":
+			var keys:=manifests.keys()
+			panel.context["id"]=keys[(keys.find(uid)+1)%keys.size()]
+		"load":
+			if flights==1 and not m.automatic:
+				w.report("Automatic turnaround required","Enable service at this pad.")
+				return
+			if m.automatic:
+				m.automatic=false
+				m.loading=false
+			else:m.loading=not m.loading
+		"auto":
+			m.automatic=not m.automatic
+			m.loading=false
+		"replay","launch":
+			var error:=launch(uid,id=="replay")
+			if error!="":w.report("Launch held",error)
+			else:panel.close()
+			return
+	panel.rebuild()

@@ -1,0 +1,487 @@
+extends Node3D
+## Freight conserves the actual manifests in transit. Movement and interlocks
+## run on a fixed clock independently of the camera and driver.
+const Profile=preload("res://scripts/frontier/transit/profile.gd")
+const Menu=preload("res://scripts/frontier/transit/menu.gd")
+const View=preload("res://scripts/frontier/transit/view.gd")
+const Supply=preload("res://scripts/frontier/sim/supply.gd")
+const TICK:=.2
+const INK={"terminal":Color("e9b070"),"station":Color("70d8e4"),"hopper":Color("98c791"),"signal":Color("cbb585")}
+const CLASS={"terminal":"Tern","station":"Switchback","hopper":"Skipjack","signal":"Signal"}
+const VEHICLE={"terminal":{"hauler":1},"station":{"frame":4,"motor":2,"cable":2},"hopper":{"engine":1,"tank":1}}
+const CARDS={
+	"terminal":{"name":"Tern exchange","era":3,"size":Vector3(8.8,4.,10.),"kw":1.4,"cost":{"frame":3,"cable":1},
+		"category":"Logistics","description":"Power both stops and drive between them. Place a depot within 22 m at each end for autonomous Tern deliveries."},
+	"station":{"name":"Switchback station","era":4,"size":Vector3(8.,4.,14.),"kw":2.4,"cost":{"frame":4,"cable":2,"railstock":1},
+		"category":"Logistics","description":"Electric bulk freight and passenger stop. Route track through signals. Use a nearby depot for solids or a fluid reservoir for tank cars."},
+	"signal":{"name":"Rail signal","era":4,"size":Vector3(1.,3.6,1.),"kw":0.,"cost":{"plate":1,"wire":1},
+		"category":"Logistics","description":"Place before laying track. Add to a service as a bend and choose block or path protection. Powered from rail."},
+	"hopper":{"name":"Skipjack pad","era":6,"size":Vector3(8.,3.,8.),"kw":2.,"cost":{"tiles":5,"plate":3,"cable":2},
+		"category":"Logistics","description":"Urgent cargo up to 96 kg. Expend liquid hydrogen and oxygen from nearby tanks for both legs. Keep the departure cone clear."}
+}
+var cards:=CARDS.duplicate(true)
+var w:Node
+var stops:Dictionary={}
+var lines:Dictionary={}
+var fleet:Dictionary={}
+var tonnes:=0.
+var trips:=0
+var delivered:={}
+var by_mode:={}
+var time:=0.
+var _fraction:=0.
+var _spatial:={}
+var _conflicts:={}
+var _menu:=Menu.new()
+var _view:View
+var revision:=0
+
+func setup(owner:Node)->void:
+	w=owner
+	_menu.d=self
+
+
+func snapshot()->Dictionary:
+	return {"format":1,"stops":stops.duplicate(true),"lines":lines.duplicate(true),"fleet":fleet.duplicate(true),
+		"tonnes":tonnes,"trips":trips,"time":time,"fraction":_fraction,"delivered":delivered.duplicate(),"by_mode":by_mode.duplicate()}
+
+
+func restore(data:Dictionary)->void:
+	stops=data.get("stops",{}).duplicate(true)
+	lines=data.get("lines",{}).duplicate(true)
+	fleet=data.get("fleet",{}).duplicate(true)
+	tonnes=data.get("tonnes",0.)
+	trips=data.get("trips",0)
+	time=data.get("time",0.)
+	_fraction=data.get("fraction",0.)
+	delivered=data.get("delivered",{}).duplicate()
+	by_mode=data.get("by_mode",{}).duplicate()
+	_reindex()
+
+
+func install(piece:Dictionary)->void:
+	var card:Dictionary=cards[piece.kind]
+	stops[piece.id]={"id":piece.id,"kind":piece.kind,"pos":piece.pos,"yaw":piece.yaw,"path":false}
+	if card.kw>0.:w.net.consumer(piece.id,piece.pos,card.kw,1,card.size)
+	revision+=1
+
+
+func check(piece:Dictionary)->String:
+	if piece.kind=="hopper" and w.geo.height(piece.pos.x,piece.pos.z)>piece.pos.y+.5:
+		return "Place the launch pad under open sky"
+	return ""
+
+
+func can_remove(id:int)->String:
+	for line:Dictionary in lines.values():
+		if line.a==id or line.b==id or id in line.via:return "Retire freight line %d in Dispatch first"%line.id
+	return ""
+
+
+func remove(id:int)->Dictionary:
+	if can_remove(id)!="":return {}
+	stops.erase(id)
+	revision+=1
+	return {}
+
+
+func label(id:int)->String:
+	return "%s %d"%[CLASS[stops[id].kind],id] if id in stops else "Missing stop"
+
+
+func bill(kind:String,length:float)->Dictionary:
+	var parts:Dictionary=VEHICLE[kind].duplicate()
+	if kind=="station":
+		parts.railstock=ceili(length/180.)
+		parts.cable+=ceili(length/500.)
+	return parts
+
+
+func proposal(a:int,b:int,via:Array=[])->Dictionary:
+	if a not in stops or b not in stops or a==b or stops[a].kind!=stops[b].kind:return {"error":"Choose two stops of the same type"}
+	var result:=Profile.build(w,stops[a],stops[b],via,w.freight.trail)
+	if result.get("error","")=="":result.cost=bill(result.kind,result.length)
+	return result
+
+
+func _spend(a:int,parts:Dictionary)->String:
+	var p:Vector3=stops[a].pos
+	if not w.unlimited and p.distance_to(w.actor.position)>22.:
+		return "Visit the origin to commission rolling stock"
+	if not w.works.spend(p,parts):
+		var missing:=Supply.shortfall(parts,w.works.available(p))
+		return "Deliver "+w.goods(missing)+" to "+label(a)
+	return ""
+
+
+func capacity(kind:String,item:String)->int:
+	if item=="":return 0
+	if item not in w.net.items:return 0
+	var info:Dictionary=w.net.items[item]
+	if kind=="hopper" and info.fluid:return 0
+	if kind=="terminal" and info.fluid:return 0
+	return mini(Profile.CAPACITY[kind],floori(float(Profile.LIMIT_KG[kind])/maxf(.1,info.kg)))
+
+
+func create(a:int,b:int,item:String,via:Array=[])->String:
+	var line:=proposal(a,b,via)
+	if line.error!="":return line.error
+	if capacity(line.kind,item)<=0 and not (item=="" and line.kind=="station"):return "Choose cargo within this vehicle's limits"
+	var problem:=_spend(a,line.cost)
+	if not problem.is_empty():return problem
+	var uid:int=w.allocate()
+	line.merge({"id":uid,"item":item,"interval":20,"minimum":0,"enabled":true,
+		"start":time,"next":time,"delivered":0,"arrivals":0,"last":0.,"units":0,
+		"recent":[],"created":time,"paid":{} if w.unlimited else line.cost.duplicate()})
+	lines[uid]=line
+	_spawn(line)
+	_reindex()
+	return ""
+
+
+func _spawn(line:Dictionary)->void:
+	var id:int=w.allocate()
+	fleet[id]={"id":id,"line":line.id,"s":0.,"previous":0.,"speed":0.,"mode":"home","timer":0.,"load":0,
+		"phase":0.,"status":"Ready","blocked":0,"recall":false,"departed":0.}
+
+
+func add_vehicle(id:int)->String:
+	if not lines.has(id):return "Service no longer exists"
+	var line:Dictionary=lines[id]
+	var charge:Dictionary=VEHICLE[line.kind]
+	var reason:=_spend(line.a,charge)
+	if reason!="":return reason
+	if not w.unlimited:Supply.add(line.paid,charge)
+	_spawn(line)
+	return ""
+
+
+func vehicles(line_id:int)->Array:
+	var result:=[]
+	for v:Dictionary in fleet.values():
+		if v.line==line_id:result.append(v)
+	return result
+
+
+func retire(id:int)->String:
+	if id not in lines:return "Service no longer exists"
+	var line:Dictionary=lines[id]
+	for v:Dictionary in vehicles(id):
+		if w.freight.train==v.id:return "Leave the passenger seat first"
+		if v.mode!="home":
+			recall(id)
+			return "Returning to origin · retire when every vehicle is home"
+	var refund:Dictionary=line.paid.duplicate()
+	for v:Dictionary in vehicles(id):
+		if v.load>0:refund[line.item]=int(refund.get(line.item,0))+v.load
+		fleet.erase(v.id)
+	lines.erase(id)
+	w.refund(refund,stops[line.a].pos)
+	_reindex()
+	return ""
+
+
+func recall(id:int)->void:
+	var line:Dictionary=lines[id]
+	line.enabled=false
+	for v:Dictionary in vehicles(id):
+		v.recall=true
+		if v.mode=="away":v.timer=0.
+
+
+func reroute(id:int,via:Array=[])->String:
+	if id not in lines:return "Missing route"
+	var line:Dictionary=lines[id]
+	if line.kind!="terminal":return "Retire the line before moving the tracks"
+	for v:Dictionary in vehicles(id):
+		if v.mode!="home":return "Recall the fleet before updating the route"
+	var revised:=proposal(line.a,line.b,via)
+	if revised.error!="":return revised.error
+	line.merge(revised,true)
+	_reindex()
+	return ""
+
+
+func _reindex()->void:
+	revision+=1
+	_spatial.clear()
+	_conflicts.clear()
+	for line:Dictionary in lines.values():
+		_conflicts[line.id]={}
+		for key:Vector3i in Profile.occupied(line):
+			for other:int in _spatial.get(key,[]):
+				_conflicts[line.id][other]=true
+				_conflicts[other][line.id]=true
+			_spatial.get_or_add(key,[]).append(line.id)
+
+
+func stores(id:int,key:String)->Array:
+	var result:=[]
+	if key=="" or key not in w.net.items:return result
+	var kind:="tank" if w.net.items[key].fluid else "depot"
+	var origin:Vector3=stops[id].pos
+	for p:Dictionary in w.works.sites.values():
+		if p.kind==kind and p.pos.distance_squared_to(origin)<=22.*22. and w.works.power(p.id):
+			result.append(p.id)
+	return result
+
+
+func stock(id:int,key:String)->int:
+	var n:=0
+	for site in stores(id,key):n+=int(w.net.machines[site].stock.get(key,0))
+	return n
+
+
+func room(id:int,key:String)->int:
+	var n:=0
+	for site in stores(id,key):n+=w.net.available_space(site,key)
+	return n
+
+
+func _transfer(stop:int,item:String,n:int,unload:bool)->int:
+	var count:=0
+	for id in stores(stop,item):
+		if unload:count+=w.net.deposit(id,item,n-count)
+		else:count+=w.net.withdraw(id,item,n-count)
+		if n==count:break
+	return count
+
+
+func propellant(line:Dictionary)->int:
+	return maxi(1,ceili(line.length/3500.))
+
+
+func _block(line:Dictionary,at:float)->int:
+	return clampi(line.blocks.bsearch(at,false)-1,0,line.blocks.size()-2)
+
+
+func path_end(line:Dictionary,index:int,reverse:bool)->int:
+	var step_by:=-1 if reverse else 1
+	var end:=index
+	if line.via.is_empty():return index
+	while end>=0 and end<line.blocks.size()-1:
+		var sig:=end-1 if reverse else end
+		if sig<0 or sig>=line.via.size():break
+		if not stops[line.via[sig]].path:break
+		end+=step_by
+	return end
+
+
+func signal_owner(id:int)->int:
+	for v:Dictionary in fleet.values():
+		if v.mode not in ["out","return"]:continue
+		var line:Dictionary=lines[v.line]
+		if id not in line.signals:continue
+		var edge:int=line.via.find(id)
+		var block:=_block(line,v.s)
+		var limit:=path_end(line,block,v.mode=="return")
+		if edge>=mini(block,limit)-1 and edge<=maxi(block,limit):return v.id
+	return 0
+
+
+# Opposite trains and intersecting services cannot enter each other's
+# corridors. Same-direction followers can depart as soon as the protected
+# block and path beyond the departure signal have been cleared.
+func _blocker(line:Dictionary,car:Dictionary,back:bool)->int:
+	var first:int=line.blocks.size()-2 if back else 0
+	var limit:=path_end(line,first,back)
+	for v:Dictionary in fleet.values():
+		if v.id==car.id or v.mode not in ["out","return"]:continue
+		if v.line!=line.id:
+			if _conflicts[line.id].has(v.line):return v.id
+			var other:Dictionary=lines[v.line]
+			if line.a in [other.a,other.b] or line.b in [other.a,other.b]:return v.id
+			continue
+		if (v.mode=="return")!=back:return v.id
+		var tail:float=v.s+(10. if back else -10.)
+		if back and _block(line,tail)>=limit:return v.id
+		if not back and _block(line,tail)<=limit:return v.id
+	return 0
+
+
+func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
+	# Save enough time for a platform attendant and for the last
+	# carriage to clear a berth on multiple-vehicle services.
+	for peer:Dictionary in fleet.values():
+		if peer.id==v.id or peer.line!=line.id or peer.mode not in ["out","return"]:continue
+		if not back and peer.mode=="out" and time-peer.departed<8.:
+			v.status="Clearing platform"
+			return
+	v.blocked=_blocker(line,v,back)
+	if v.blocked!=0:
+		v.status="Signal hold · vehicle %d"%v.blocked
+		return
+	if not back and line.kind=="hopper":
+		var n:=propellant(line)
+		for kind in ["hydrogen_liquid","oxygen_liquid"]:
+			if stock(line.a,kind)<n:
+				v.status="Fuel · %d %s needed"%[n,w.item(kind)]
+				return
+		for kind in ["hydrogen_liquid","oxygen_liquid"]:_transfer(line.a,kind,n,false)
+	v.phase=0.
+	v.speed=0.
+	v.departed=time
+	v.mode="return" if back else "out"
+	v.status="Returning" if back else "En route"
+	if not back:line.next=time+line.interval
+
+
+func _dock(line:Dictionary,v:Dictionary)->void:
+	var home:bool=v.mode=="home"
+	var station:int=line.a if home else line.b
+	var rider:bool=w.freight.train==v.id
+	var live:bool=w.works.power(station)
+	if not live or (line.kind=="station" and not (w.works.power(line.a) and w.works.power(line.b))):
+		v.status="Restore station power"
+		return
+	if v.timer>0.:
+		v.timer=maxf(0.,v.timer-TICK)
+		v.status=("Recharging · %ds" if home and line.kind=="terminal" and v.load==0 else "Dock cycle · %ds")%ceili(v.timer)
+		return
+	if not home:
+		if v.load>0 and not v.recall:
+			var delivered_now:=_transfer(station,line.item,v.load,true)
+			v.load-=delivered_now
+			if delivered_now>0:
+				line.delivered+=delivered_now
+				line.recent.append([time,delivered_now])
+				delivered[line.item]=int(delivered.get(line.item,0))+delivered_now
+				tonnes+=float(w.net.items[line.item].kg)*delivered_now/1000.
+				line.units+=delivered_now
+			if v.load>0:
+				v.status="Blocked · free receiving storage or recall"
+				return
+			trips+=1
+			by_mode[line.kind]=int(by_mode.get(line.kind,0))+1
+			line.arrivals+=1
+			line.last=time
+			v.timer=2.
+			return
+		_departure(line,v,true)
+		return
+	if v.recall or not line.enabled:
+		if v.load:v.load-=_transfer(station,line.item,v.load,true)
+		v.status="Paused · cargo aboard" if v.load else "At rest"
+		v.recall=false
+		return
+	if time<line.next and not rider:
+		v.status="Timetable · %ds"%ceili(line.next-time)
+		return
+	if v.load==0 and line.item!="" and not rider:
+		var cap:=capacity(line.kind,line.item)
+		var available:=stock(line.a,line.item)
+		var space:=room(line.b,line.item)
+		var required:=maxi(1,ceili(cap*float(line.minimum)*.01))
+		if available<required:
+			v.status="Loading · %d/%d available"%[available,required]
+			return
+		if space<required:
+			v.status="Receiving storage short · %d/%d free"%[space,required]
+			return
+		v.load=_transfer(line.a,line.item,mini(cap,mini(available,space)),false)
+		v.timer=2.+float(v.load)*(.05 if line.kind=="station" else .14)
+		v.status="Securing manifest"
+		return
+	if line.item=="" and not rider:
+		v.status="Awaiting passenger"
+		return
+	_departure(line,v,false)
+
+
+func _travel(line:Dictionary,v:Dictionary)->void:
+	var back:bool=v.mode=="return"
+	if line.kind=="station" and (not w.works.power(line.a) or not w.works.power(line.b)):
+		v.status="Traction power lost"
+		v.speed=0.
+		return
+	v.status="Returning" if back else "En route"
+	var remaining:float=v.s if back else line.length-v.s
+	if line.kind=="hopper":
+		v.phase=minf(1.,v.phase+TICK/line.duration)
+		var t:float=1.-v.phase if back else v.phase
+		var f:float=t*(line.path.size()-1)
+		var i:=mini(floori(f),line.path.size()-2)
+		v.s=lerpf(line.offsets[i],line.offsets[i+1],f-i)
+		if v.phase<1.:return
+	else:
+		var acceleration:=1.8 if line.kind=="station" else 1.1
+		var speed:float=Profile.SPEED[line.kind]
+		speed=minf(speed,sqrt(remaining*2.*acceleration))
+		v.speed=move_toward(v.speed,speed,acceleration*TICK)
+		var movement:=minf(remaining,v.speed*TICK)
+		v.s+=movement*(-1. if back else 1.)
+		if remaining-movement>.01:return
+	v.s=0. if back else line.length
+	v.timer=5. if not back else (6.+line.length*.016 if line.kind=="terminal" else 4.)
+	v.mode="home" if back else "away"
+	v.status="Docking"
+	v.speed=0.
+
+
+func step(dt:float)->void:
+	_fraction+=maxf(0.,dt)
+	while _fraction+.000001>=TICK:
+		_fraction-=TICK
+		time+=TICK
+		for line:Dictionary in lines.values():
+			while not line.recent.is_empty() and line.recent[0][0]<time-60.:line.recent.pop_front()
+		for v:Dictionary in fleet.values():
+			var line:Dictionary=lines[v.line]
+			v.previous=v.s
+			if v.mode in ["home","away"]:_dock(line,v)
+			else:_travel(line,v)
+		for stop:Dictionary in stops.values():
+			if stop.kind=="signal":continue
+			var demand:float=cards[stop.kind].kw
+			for car:Dictionary in fleet.values():
+				var r:Dictionary=lines[car.line]
+				if stop.id not in [r.a,r.b]:continue
+				if r.kind=="station" and car.mode in ["out","return"]:demand+=5.
+				elif r.kind=="terminal" and car.mode=="home" and car.timer>0. and r.a==stop.id:demand+=2.1
+			w.net.consumer(stop.id,stop.pos,demand,1,cards[stop.kind].size)
+
+
+func pose(id:int)->Transform3D:
+	var v:Dictionary=fleet[id]
+	return Profile.pose(lines[v.line],{"s":lerpf(v.previous,v.s,clampf(_fraction/TICK,0.,1.))})
+
+
+func passenger(id:int)->Transform3D:
+	if not fleet.has(id):return Transform3D.IDENTITY
+	var p:=pose(id)
+	if fleet[id].mode in ["return","away"]:p.basis=p.basis.rotated(Vector3.UP,PI)
+	p.origin+=p.basis*Vector3(0,2.07,-4.25)
+	return p
+
+
+func platform(id:int)->Vector3:
+	if not fleet.has(id):return Vector3.INF
+	var v:Dictionary=fleet[id]
+	if v.mode not in ["home","away"]:return Vector3.INF
+	var tr:=pose(id)
+	var p:=tr.origin+tr.basis.x*4.65
+	p.y=w.geo.floor_at(p+Vector3.UP*.8)
+	return p
+
+
+func refresh(eye:Vector3)->void:
+	if not _view:
+		_view=View.new()
+		_view.d=self
+		add_child(_view)
+	_view.refresh(eye)
+
+
+func populate(panel)->void:_menu.populate(panel)
+func invoke(panel,id:String,aux:bool)->void:_menu.invoke(panel,id,aux)
+
+
+func draw_map(chart)->void:
+	for line:Dictionary in lines.values():
+		var interval:=maxi(1,ceili(line.path.size()/160.))
+		for i in range(0,line.path.size()-1,interval):
+			chart._line(line.path[i],line.path[mini(line.path.size()-1,i+interval)],INK[line.kind])
+	for stop:Dictionary in stops.values():
+		chart._spot(stop.pos,label(stop.id),INK[stop.kind])
+	for v:Dictionary in fleet.values():
+		chart._spot(pose(v.id).origin,"#%d"%v.id,Color.WHITE)

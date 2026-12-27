@@ -11,6 +11,8 @@ uniform sampler2D uplands_height : filter_linear, repeat_disable;
 uniform sampler2D terrace_height : filter_linear, repeat_disable;
 uniform sampler2D polar : filter_linear, repeat_disable;
 uniform bool live_region = false;
+uniform float survey_radius = 3072.;
+uniform float survey_span = 6145.;
 uniform int shadow_samples = 17;
 uniform float height_m = 110000.0;
 uniform vec2 shell = vec2(136400.0,1.9);
@@ -67,11 +69,11 @@ vec4 survey(vec2 p, float lod, float d) {
 // Retain live earthworks during the climb, then hand over to the filtered
 // regional chart before the one-metre field falls below the camera footprint.
 float polar_weight(float d) {
-	return (1.-smoothstep(2380.,3072.,d))*(1.-smoothstep(1400.,7500.,height_m));
+	return (1.-smoothstep(.775*survey_radius,survey_radius,d))*(1.-smoothstep(1400.,7500.,height_m));
 }
 
 float local_height(vec2 p) {
-	return textureLod(polar,.5+p/6145.,0.).r;
+	return textureLod(polar,.5+p/survey_span,0.).r;
 }
 
 // Height data stays in half precision with no mipchain. Even the strike point of
@@ -92,7 +94,7 @@ float mountain(vec2 p) {
 		h = mix(pad,h,smoothstep(7650.,12200.,d));
 	}
 	d = square_distance(p);
-	if (live_region && height_m < 7500. && d < 3072.) {
+	if (live_region && height_m < 7500. && d < survey_radius) {
 		h = mix(h,local_height(p),polar_weight(d));
 	}
 	return h;
@@ -166,7 +168,7 @@ void fragment() {
 	float wide_edge = smoothstep(86000.,146000.,d);
 	float cell = mix(mix(16.,144.,near_edge),768.,wide_edge);
 	d = square_distance(p);
-	if (live_region && height_m < 7500. && d < 3072.) {
+	if (live_region && height_m < 7500. && d < survey_radius) {
 		float span = clamp(.73*footprint,1.25,13.);
 		float weight = polar_weight(d);
 		vec2 grad = vec2(local_height(p+AXIS*span)-local_height(p-AXIS*span),

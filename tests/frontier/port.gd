@@ -1,0 +1,113 @@
+extends SceneTree
+const Network=preload("res://scripts/frontier/industry/network.gd")
+const Port=preload("res://scripts/frontier/port/spaceport.gd")
+
+class Fixture extends Node3D:
+	signal milestone(event:String)
+	var net:=Network.new()
+	var port:=Port.new()
+	var works=self
+	var geo=self
+	var actor=self
+	var camera:=Camera3D.new()
+	var quality:=0
+	var particles:=0
+	var lighting:=preload("res://scripts/world/lighting.gd").new()
+	var channel:=preload("res://scripts/audio/watch_channel.gd").new()
+	var audio=self
+	var career:={"crew":3,"staff_ok":true,"stable":0.,"era":7}
+	var elapsed:=0.
+	var sandbox:=false
+	var unlimited:=false
+	var events:=[]
+	var message:=""
+	func height(_x:float,_z:float)->float:return 0.
+	func texture()->Texture2D:return null
+	func nearest(_key:String,_pos:Vector3)->int:return 0
+	func mute_field()->void:pass
+	func power(id:int)->bool:return net.machines[id].powered
+	func report(label:String,detail:String)->void:message=label+" "+detail
+	func _ready()->void:
+		add_child(port)
+		add_child(camera)
+		add_child(channel)
+		add_child(lighting)
+		lighting.setup(ShaderMaterial.new(),0)
+		lighting.direction=Vector3(1.,.1,0.).normalized()
+		milestone.connect(func(event):events.append(event))
+		port.setup(self)
+		var i:=0
+		for key:String in ["pad","assembly_hall","telemetry","depot","tank","tank"]:
+			i+=1
+			var pos:=Vector3(15.*i,0.,0.)
+			if key in port.cards:port.install({"id":i,"kind":key,"pos":pos,"yaw":1})
+			else:net.add(i,key,pos,0.)
+			net.machines[i].powered=true
+		net.deposit(4,"tanker",4)
+		net.deposit(5,"oxygen_liquid",96)
+		net.deposit(6,"hydrogen_liquid",96)
+
+var failed:=0
+var checks:=0
+func check(ok:bool,msg:String)->void:
+	checks+=1
+	if not ok:
+		failed+=1
+		push_error(msg)
+
+func _init()->void:call_deferred("run")
+
+func run()->void:
+	var w:=Fixture.new()
+	root.add_child(w)
+	var port:=w.port
+	check(port.ready_site(),"Operational service buildings")
+	check(not port.loaded() and port.launch(1)!="","Block empty pad")
+	port.manifests[1].loading=true
+	port.step(10.)
+	w.net.machines[2].powered=false
+	port.step(10.)
+	check(port.manifests[1].stock.oxygen_liquid==10 and not port.ready_site(),"Power loss stops service")
+	w.net.machines[2].powered=true
+	port.step(14.)
+	check(port.loaded() and port.launch(1)=="","Qualified for launch")
+	check(port.in_flight() and port.can_remove(1)!="","Lock pad")
+	port.step(6.)
+	var snapshot:Dictionary=bytes_to_var(var_to_bytes(port.snapshot()))
+	port.restore(snapshot)
+	check(port.in_flight(),"Save preserves active flight")
+	await process_frame
+	port.step(18.)
+	port.step(17.)
+	port.skip()
+	port.skip()
+	check(port.flights==1 and w.events.size()==1 and not port.loaded(),"Restore and skip confirms exactly one real docking")
+	await process_frame
+	w.career.era=8
+	port.manifests[1].loading=true
+	port.step(24.)
+	check(not port.loaded(),"Repeat requires automatic turnaround")
+	port.manifests[1].automatic=true
+	port.step(24.)
+	check(port.launch(1)=="","Service launch")
+	port.skip()
+	await process_frame
+	port.step(24.)
+	check(port.launch(1)!="","Hold Mars departure for crew")
+	w.career.stable=300.
+	check(port.launch(1)=="","Mars launch")
+	for time:float in [16.,24.,36.,55.,69.,84.,96.,106.]:port.step(time-port._voyage.get("seconds",0.))
+	check(port.flights==3 and w.events==["tanker_1","tanker_2","departure"],"Only one Mars departure")
+	check(w.net.machines[4].stock.tanker==1 and w.net.machines[5].stock.oxygen_liquid==24,"Three paid flights")
+	await process_frame
+	check(port.launch(1,true)=="","Replay")
+	port.skip()
+	check(port.flights==3 and w.events.size()==3 and port.history.size()==3,"No credit on replay")
+	port.step(24.)
+	check(port.remove(1)==Port.PARTS and port.remove(1)=={},"Return real fourth cargo once")
+	# Allow the audio thread to consume stop requests before scene teardown.
+	OS.delay_msec(150)
+	w.queue_free()
+	await process_frame
+	print("Port: %d checks, %d failures"%[checks,failed])
+	quit(int(failed>0))

@@ -1,0 +1,202 @@
+extends RefCounted
+## Context is carried in the field book's navigation history. Opening a
+## different stop while an order is unfinished never overwrites a live line.
+var d
+const INFO:=Color("edc38e")
+const LIVE:=Color("7fdbe2")
+const DULL:=Color("b8c0c0")
+
+
+func _open(panel,fields:Dictionary)->void:
+	panel.open("dispatch",fields,true)
+
+
+func _stop(panel,s:Dictionary)->void:
+	var power:bool=s.kind=="signal" or d.w.works.power(s.id)
+	var label:String=d.label(s.id)
+	var distance:float=d.w.actor.position.distance_to(s.pos)
+	var description:String=d.cards[s.kind].description
+	var note:="%.0f m · %s"%[distance,"Connected" if power else "Needs power"]
+	if s.kind=="signal":note="Path" if s.path else "Block"
+	panel.row("stop/%d"%s.id,label,note,description,"Inspect","Pin","%.0f E   %.0f S"%[s.pos.x,s.pos.z],LIVE if power else INFO)
+
+
+func _line(panel,line:Dictionary)->void:
+	var count:=0
+	var moving:=0
+	var recent:=0
+	for entry in line.recent:recent+=entry[1]
+	for v in d.vehicles(line.id):
+		count+=1
+		if v.mode in ["out","return"]:moving+=1
+	var cargo:String=d.w.item(line.item) if line.item!="" else "Passenger service"
+	var report:="%s to %s · %.0f m. %d of %d en route. %d consignments delivered."%[
+		d.label(line.a),d.label(line.b),line.length,moving,count,line.arrivals]
+	panel.row("line/%d"%line.id,"Line %d   %s"%[line.id,cargo],"%d/min   %s"%[recent,"Active" if line.enabled else "Paused"],
+			report,"Control","Recall","%d units total"%line.delivered,LIVE if moving else DULL)
+
+
+func _builder(panel,c:Dictionary)->void:
+	var a:int=c.id
+	var origin:Dictionary=d.stops[a]
+	var via:Array=c.get("via",[])
+	if c.stage=="goods":
+		panel.heading("Manifest","FROM  "+d.label(a).to_upper(),["At stop","All solids","Fluids"])
+		if origin.kind=="station" and panel.tab==0:
+			panel.row("goods/","Passenger service","Seat only","Depart when boarded, even without a manifest.","Select")
+		var count:=0
+		for key:String in d.w.net.items:
+			var cap:int=d.capacity(origin.kind,key)
+			if cap==0:continue
+			var fluid:bool=d.w.net.items[key].fluid
+			if panel.tab==1 and fluid or panel.tab==2 and not fluid:continue
+			var amount:int=d.stock(a,key)
+			if panel.tab==0 and amount==0:continue
+			count+=1
+			panel.row("goods/"+key,d.w.item(key),"%d available"%amount,
+					"Capacity %d units. Use powered %s within 22 m of each stop."%[cap,"reservoirs" if fluid else "depots"],"Select")
+		if count==0:
+			panel.row("show","Browse solid cargo","No local stock","Choose All solids to schedule before loading a depot. Fluids require Switchback tank cars.","All solids")
+		return
+	if c.stage=="stops":
+		panel.heading("Destination","FROM  "+d.label(a).to_upper(),["Stops","Signals"] if origin.kind=="station" else ["Stops"])
+		if panel.tab==1:
+			panel.row("reset","Clear waypoints","%d selected"%via.size(),"Add signals in running order. Return to Stops to select the destination.","Reset")
+			for pt:Dictionary in d.stops.values():
+				if pt.kind!="signal":continue
+				var index:=via.find(pt.id)
+				panel.row("via/%d"%pt.id,d.label(pt.id),"Via %02d"%(index+1) if index>=0 else "Available",
+						"%.0f E · %.0f S. Route the line through the selected signals in order."%[pt.pos.x,pt.pos.z],"Remove" if index>=0 else "Append","Pin")
+		else:
+			for pt:Dictionary in d.stops.values():
+				if pt.id==a or pt.kind!=origin.kind:continue
+				var free:int=d.room(pt.id,c.item)
+				panel.row("target/%d"%pt.id,d.label(pt.id),"%.0f m"%origin.pos.distance_to(pt.pos),
+					"%d free cargo spaces at destination. %d signal waypoints. Check materials and alignment on the next page."%[free,via.size()],"Review","Pin")
+			if panel.rows.is_empty():panel.row("back","No matching stop","Build a second stop","Both stops require grid power and storage within 22 m.","Back")
+		return
+	panel.heading("Commission","FREIGHT CONTROL",["Review"],false)
+	var proposal:Dictionary=c.proposal
+	if proposal.error!="":
+		panel.row("back","Cannot dispatch","","%s"%proposal.error,"Back")
+		return
+	var fuel:=" Uses %d units each of liquid oxygen and hydrogen per round trip."%d.propellant(proposal) if origin.kind=="hopper" else ""
+	var msg:="Deliver %s to the origin.%s"%[d.w.goods(proposal.cost),fuel]
+	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(proposal.duration)],msg,"Commission","","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
+	panel.row("back","Change destination","%d signals"%via.size(),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
+
+
+func _control(panel,line:Dictionary)->void:
+	var id:int=line.id
+	panel.heading("Line %d"%id,"%s  /  %s"%[d.label(line.a).to_upper(),d.label(line.b).to_upper()],["Fleet","Schedule","Service"],false)
+	if panel.tab==0:
+		for v in d.vehicles(id):
+			var boarding:bool=line.kind=="station" and v.mode in ["home","away"] and d.platform(v.id).distance_to(d.w.actor.position)<16.
+			var note:String=v.status
+			var info:="%d aboard · %.0f of %.0f m · %s"%[v.load,v.s,line.length,d.w.item(line.item) if line.item!="" else "Seats"]
+			panel.row("car/%d"%v.id,"%s %d"%[d.CLASS[line.kind],v.id],note,info,
+				"Board" if boarding else "Pin", "Pin" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
+		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),"Cost "+d.w.goods(d.VEHICLE[line.kind])+". Commission at the origin.","Build")
+	elif panel.tab==1:
+		panel.row("enabled","Scheduled departures","Running" if line.enabled else "Paused","Pause after current deliveries. Recall turns cargo around at the next stop.","Pause" if line.enabled else "Resume","Recall")
+		panel.row("interval","Departure spacing","%d s"%line.interval,"Set how often vehicles may depart from the origin.","Longer","Shorter")
+		if line.item!="":
+			panel.row("minimum","Minimum consignment","%d%%"%line.minimum if line.minimum else "Any load",
+					"%d units at origin. %d free at destination. Full-load policy waits for enough storage on both ends."%[d.stock(line.a,line.item),d.room(line.b,line.item)],"Raise","Lower")
+		for uid in line.via:_stop(panel,d.stops[uid])
+	else:
+		if line.kind=="terminal":
+			panel.row("replace","Use latest drive","Recorded path","Recall first, drive a new alignment between these same stops, then replace the route while parked.","Replace")
+		panel.row("recall","Recall all","Return cargo","Stop departure and bring the remaining cargo home on the next return leg.","Recall")
+		panel.row("retire","Retire service","Refund materials","Refund rolling stock and track at origin once every vehicle is home.","Review")
+
+
+func populate(panel)->void:
+	var c:Dictionary=panel.context
+	var id:int=c.get("id",0)
+	if c.has("line") and d.lines.has(c.line):
+		if c.get("confirm",false):
+			panel.heading("Retire line %d"%c.line,"DISPATCH",["Confirm"],false)
+			panel.row("back","Keep service","","No changes.","Back")
+			panel.row("remove","Retire and recover","","Track and rolling stock will be removed. Recover construction materials at the origin.","Retire")
+		else:_control(panel,d.lines[c.line])
+	elif id and id in d.stops:
+		var stop:Dictionary=d.stops[id]
+		if c.has("stage"):_builder(panel,c)
+		else:
+			panel.heading(d.label(id),"LOCAL CONTROL",["Dispatch"],false)
+			if stop.kind=="signal":
+				var owner:int=d.signal_owner(id)
+				panel.row("mode","Path interlock" if stop.path else "Block signal","Reserved %d"%owner if owner else "Clear",
+						"A path signal reserves onward blocks through the next block signal. Consecutive trains must wait until the entire path clears.","Toggle")
+			else:
+				panel.row("new","New service","Origin %d"%id,d.cards[stop.kind].description,"Set cargo")
+			for line:Dictionary in d.lines.values():
+				if id in [line.a,line.b] or id in line.via:_line(panel,line)
+	else:
+		panel.heading("Freight","%d RUNS    %.2f t"%[d.trips,d.tonnes],["Network","Services","Signals"])
+		if panel.tab==1:
+			for line:Dictionary in d.lines.values():_line(panel,line)
+		else:
+			for s:Dictionary in d.stops.values():
+				if (s.kind=="signal")== (panel.tab==2):_stop(panel,s)
+		if panel.rows.is_empty():
+			panel.row("back","No entries","", "Build two powered stops of one type. Place storage near each, then inspect the origin to commission a route.","Back")
+
+
+func _pin(panel,p:Vector3,label:String)->void:
+	d.w.pilot.pin={"pos":p,"name":label}
+	panel.close()
+
+
+func invoke(panel,id:String,aux:bool)->void:
+	var c:Dictionary=panel.context
+	var action:=id.get_slice("/",0)
+	var arg:=id.get_slice("/",1)
+	var uid:=int(arg)
+	var line:Dictionary=d.lines.get(c.get("line",0),{})
+	var message:=""
+	match action:
+		"stop","via","target":
+			if not d.stops.has(uid):return
+			if aux:_pin(panel,d.stops[uid].pos,d.label(uid))
+			elif action=="via":
+				if uid in c.via:c.via.erase(uid)
+				else:c.via.append(uid)
+			elif action=="target":
+				_open(panel,{"id":c.id,"item":c.item,"b":uid,"via":c.via.duplicate(),"stage":"review","proposal":d.proposal(c.id,uid,c.via)})
+			else:_open(panel,{"id":uid})
+		"mode":
+			if d.signal_owner(c.id):message="Wait for this signal to clear"
+			else:d.stops[c.id].path=not d.stops[c.id].path
+		"line":
+			if aux:d.recall(uid)
+			else:_open(panel,{"line":uid})
+		"new":_open(panel,{"id":c.id,"stage":"goods"})
+		"show":panel.tab=1
+		"goods":_open(panel,{"id":c.id,"stage":"stops","item":arg,"via":[]})
+		"reset":c.via=[]
+		"confirm":
+			message=d.create(c.id,c.b,c.item,c.via)
+			if message=="":panel.open("dispatch",{"line":d.lines.keys().back()})
+		"car":
+			if uid not in d.fleet:return
+			if not aux and line.kind=="station" and d.platform(uid).distance_to(d.w.actor.position)<16.:
+				panel.close()
+				d.w.freight.board(uid)
+			else:_pin(panel,d.pose(uid).origin,"Vehicle %d"%uid)
+		"enabled":
+			if aux:d.recall(line.id)
+			else:line.enabled=not line.enabled
+		"interval":line.interval=clampi(line.interval+(-10 if aux else 10),0,600)
+		"minimum":line.minimum=clampi(line.minimum+(-25 if aux else 25),0,100)
+		"add":message=d.add_vehicle(line.id)
+		"recall":d.recall(line.id)
+		"replace":message=d.reroute(line.id)
+		"retire":_open(panel,{"line":line.id,"confirm":true})
+		"remove":
+			message=d.retire(line.id)
+			if message=="":panel.open("dispatch",{"id":0})
+		"back":panel.back()
+	if message!="":d.w.report("Dispatch",message)
+	if panel.visible:panel.rebuild()
