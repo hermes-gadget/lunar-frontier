@@ -25,6 +25,7 @@ var _dark:={}
 var _check_visuals:=-1.
 var hint:=""
 var _visor_at:=-1.
+var _shade_at:=-1.
 var _visor_prefix:=""
 var _second:=-1
 
@@ -142,10 +143,16 @@ func explain(w:Node,id:int)->String:
 	var span:float=f.stable-f.shade if f.stable>=0. else -1.
 	return "Ridge shadow in "+time_text(f.shade)+"\nShadow window   "+time_text(span)
 
+func shade_soon(at:float)->bool:
+	# Allow enough time to hear the call before the array goes dark.
+	var lead:=_shade_at-at
+	return lead>=6. and lead<=90.
+
 func watch(w:Node)->void:
 	if w.net.grid.networks.is_empty():
 		hint=""
 		_visor_prefix=""
+		_shade_at=-1.
 		_last=-1
 		return
 	var slot:=floori(w.elapsed/SLOT)
@@ -160,6 +167,7 @@ func watch(w:Node)->void:
 	_preview={}
 	hint=""
 	_visor_prefix=""
+	_shade_at=-1.
 	var local:=nearby(w)
 	var closest:int=w.net.machines[local].bus if local else -1
 	for bus in w.net.grid.networks.values():
@@ -213,6 +221,7 @@ func _pending(w:Node)->void:
 		var dark:bool=_preview.lit*2<_preview.panels
 		_visor_prefix="RIDGE SHADOW    /    SUN IN " if dark else "SHADOW IN "
 		_visor_at=_preview.stable if dark else _preview.shade
+		_shade_at=-1. if dark else _preview.shade
 		_countdown(w)
 		_preview={}
 	# Prepare the next live power sample, then the next 184 s warning.

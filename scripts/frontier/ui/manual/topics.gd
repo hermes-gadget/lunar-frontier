@@ -195,8 +195,8 @@ const ARTICLES:={
 		"terms":"freight driver dispatch route truck shuttle Kestrel trail recording exchange cargo depot Tern kit vehicle road",
 		"keys":[["log","Field desk"],["use","Inspect stop"]],
 		"steps":[
-			["Stops","Place powered exchanges at least 48 m apart. Keep a powered depot within 22 m of each stop so cargo can enter and leave the route."],
-			["Drive","In Kestrel, open Route recorder. Start and stop within 40 m of the exchanges. Either direction works. Leave room for the return trip."],
+			["Stops","Place powered Tern exchanges at least 48 m apart. Keep a powered depot within 22 m of each. Stock one and leave room at the other."],
+			["Drive","Record in Kestrel within 40 m of each exchange. Either direction works. To resume after a stop, park within 3 m of the last sample."],
 			["Dispatch","Supply one Tern drive kit per vehicle at the cargo origin. In Freight, select the exchange and choose New service. Allow time to recharge."]]},
 	"rail":{"chapter":4,"title":"Rail paths","note":"Signals and grades","icon":"dispatch","link":"dispatch",
 		"terms":"Switchback rail train signal track crossing occupancy block path route passenger freight 14% incline",

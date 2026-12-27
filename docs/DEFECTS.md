@@ -145,6 +145,8 @@
 | F139 | Large enclosure estimates repeatedly walked individual square metres and replaced every finished structure when the player fitted a liner. | Solve on the widest safe grid per construction area and reuse aligned panels. Check geometry against existing saved gas regions, including split and merged rooms. A 224-panel transaction still costs tens of milliseconds. |
 | F140 | A Kestrel parked above the Frost Basin ice seam could neither right itself over the bank nor reliably keep its tilted pose through a reload. | Validate terrain and obstructions along both possible jack arcs, pause for a person or unloaded terrain and restore the real footing on a return trip. A new attempt costs a new stroke. A patch without firm purchase can still be unsafe. |
 | F141 | Stepping out to check a survey or to mine a sample ended the drive. Starting again could erase the recorded road. | Keep the current recording, offer a marker for its endpoint and require either a close rejoin or explicit replacement. Existing freight services retain independent routes. |
+| F142 | The laboratory objective suggested any breathable room. Freight listed a target without a qualifying vehicle, terminal or action. | Name the suitable modules and the prefabricated W03 wing. Read the real delivery count. Link to road and rail guides, kit prices and live line control. Distinguish a full unload from a partial transfer. |
+| F143 | Inez claimed to stand on an empty ramp, announced a loss of sunlight after nightfall and could cheer a cargo train as a truck. | Use the original greeting up to the natural pause after her name. Trigger observations from confirmed local shade and the first Tern leaving with a load. Check again when the desk closes. |
 
 ## Original campaign archive
 

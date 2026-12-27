@@ -9,7 +9,7 @@ const Sleeves:=preload("res://scripts/frontier/crew/sleeves.gd")
 const Ride:=preload("res://scripts/frontier/hab/lift_ride.gd")
 const NAMES:=["Inez","Sam","Noor"]
 const JOBS:=["workbench","greenhouse","control"]
-const CALLS:=[["inez_ramp","inez_seals"],["sam_nursery","sam_water"],["noor_welcome","sam_fresh"]]
+const CALLS:=[["inez_aboard","inez_seals"],["sam_nursery","sam_water"],["noor_welcome","sam_fresh"]]
 const SHIFT:=["work","meal","desk","rest","work","break"]
 const STAY:={"work":29.,"meal":11.,"desk":19.,"rest":14.,"break":9.}
 const PACE:=1.08
@@ -474,8 +474,6 @@ func _table()->void:
 
 func step(dt:float)->void:
 	if staff.is_empty():return
-	if w.freight.transit.trips>0:w.channel.offer("inez_dispatch")
-	if w.net.event_in()<90. and w.net.event_in()>0:w.channel.offer("inez_shadow")
 	_chat+=dt
 	if _chat>146. and staff.size()>=2:
 		_chat=0.

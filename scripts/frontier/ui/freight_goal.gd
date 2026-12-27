@@ -1,0 +1,174 @@
+extends RefCounted
+## The first freight objective can already be complete on entry to Era 05.
+## Follow the dispatcher's ledger even if the player later scraps that line.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const Manual:=preload("res://scripts/frontier/ui/manual/field_manual.gd")
+const Packing:=preload("res://scripts/frontier/ui/packing.gd")
+const GUIDES:={"terminal":"tern","station":"rail","hopper":"hopper"}
+
+static func _service(d)->Dictionary:
+	# Prefer a vehicle which is actually carrying freight. An empty
+	# passenger service has no manifests, even if it has many arrivals.
+	var chosen:Dictionary={}
+	var priority:=-1
+	for v:Dictionary in d.fleet.values():
+		var line:Dictionary=d.lines[v.line]
+		if line.item.is_empty():continue
+		var rank:=int(line.enabled)+2*int(v.load>0)+4*int(v.load>0 and v.mode=="away")
+		if rank>priority:
+			chosen=v
+			priority=rank
+	return chosen
+
+static func report(w:Node)->Dictionary:
+	var d=w.freight.transit
+	var vehicle:=_service(d)
+	var sets:={"terminal":0,"station":0,"hopper":0}
+	var live:={"terminal":0,"station":0,"hopper":0}
+	for stop:Dictionary in d.stops.values():
+		if stop.kind not in sets:continue
+		sets[stop.kind]+=1
+		if w.works.power(stop.id):live[stop.kind]+=1
+	var kind:="terminal"
+	for mode in sets:
+		if sets[mode]>sets[kind]:kind=mode
+	var line:Dictionary=d.lines[vehicle.line] if vehicle else {}
+	if line:kind=line.kind
+	var entry:={"kind":kind,"line":line.get("id",0),"sets":sets,"live":live,"trips":d.trips,
+		"count":sets[kind],"carried":int(vehicle.get("load",0))}
+	var road:bool=kind=="terminal"
+	var rail:bool=kind=="station"
+	var powered:String="%d of %d powered"%[live[kind],sets[kind]]
+	var message:=""
+	var title:="No cargo stops"
+	if line:
+		var reverse:bool=vehicle.has("return_item")
+		var cargo:String=vehicle.return_item if reverse else line.item
+		var a:int=line.b if reverse else line.a
+		var b:int=line.a if reverse else line.b
+		title="Line %02d   /   %s"%[line.id,w.item(cargo)]
+		var homeward:bool=reverse or vehicle.mode=="return"
+		entry.origin=d.label(line.b if homeward else line.a)
+		entry.target=d.label(line.a if homeward else line.b)
+		entry.status=vehicle.status
+		if not line.enabled and not vehicle.load:entry.status="Paused"
+		if vehicle.load>0:
+			message="Unload the entire manifest. %d aboard. Keep room in powered storage within 22 m of the receiving stop."%vehicle.load
+		else:
+			# Show the vehicle's heading above. Availability still belongs
+			# to the upcoming pickup, also while returning empty.
+			var window:Dictionary=d.cargo_window(a,b,cargo)
+			message="Stock within 22 m of origin   %d    /    Room at destination   %d\n"%[window.available,window.free]
+			message+="Keep both stops and their storage powered through unloading."
+	elif entry.count:
+		title=d.cards[kind].name+"   /   "+powered
+		if entry.count<2:message="Build a second %s at least 48 m away. "%d.cards[kind].name
+		elif live[kind]<2:message="Power both stops. "
+		else:message="Open the cargo origin and select New service. "
+		if road:
+			if w.freight.recording:message+="Stop recording within 40 m of the other exchange. "
+			elif w.freight.has_recording():message+="Match both ends of your recording within 40 m. "
+			else:message+="Record the drive between them in Kestrel. "
+			message+="Stock powered depots within 22 m. Unload one full manifest."
+		elif rail:message+="Choose freight and unload a complete run. Use powered depots for solids or tanks for fluids within 22 m. Passenger runs do not count."
+		else:message+="Fuel the origin and use powered depots within 22 m of each pad. Unload a complete manifest."
+	else:
+		message="Power two matching stops at least 48 m apart. Keep a powered depot within 22 m of each. Unload one complete manifest. Belts, passengers and hand deliveries do not count."
+	if d.trips>0:
+		title="%d completed %s"%[d.trips,"delivery" if d.trips==1 else "deliveries"]
+		message="The first run is on file. Outbound and return loads both count. Retiring a line preserves your record."
+	entry.title=title
+	entry.message=message
+	return entry
+
+static func row(b,goal:Dictionary)->void:
+	var info:=report(b.w)
+	var guide:String={"terminal":"Tern guide","station":"Rail guide","hopper":"Hopper guide"}[info.kind]
+	var action:="Line control" if info.line else "Freight" if info.count else "Route kits"
+	b.row("freight",goal.title,goal.note,info.message,action,guide,"DONE" if goal.done else "OPEN",
+		b.OKAY if goal.done else b.WARN,info)
+
+static func _select(b,key:String)->void:
+	for i in b.rows.size():
+		if b.rows[i].id==key:
+			b.choose(i)
+			b._reveal()
+			break
+
+static func setup_rows(panel)->void:
+	for kind in ["terminal","station"]:
+		var card:Dictionary=panel.w.freight.transit.cards[kind]
+		if card.era>panel.w.era():continue
+		var kit:Array=Packing.EXAMPLES[GUIDES[kind]]
+		var mass:float=panel.w.pilot.mass(panel.w.works.packing_bill(kit[3]))
+		var instructions:="Record the drive in Kestrel. Bring one drive kit to the cargo origin, then open that exchange and select New service."
+		if kind=="station":instructions="Use two powered stations. Add signals along the track for bends and crossings. A freight train can also carry a passenger."
+		panel.row("kitlist/"+kind,kit[1],"Two stops    /    %.1f kg"%mass,
+			instructions+"\n\n"+kit[2],"View kit","Guide")
+
+static func prepare(b,kind:String,guide:bool)->void:
+	var key:String=GUIDES[kind]
+	if guide:
+		Manual.article(b,key)
+	else:
+		b.child("packing")
+		b.change_tab(3-b.tab)
+		_select(b,"example/"+key)
+
+static func visit(b,aux:bool)->void:
+	var info:Dictionary=b.current().details
+	if aux:
+		prepare(b,info.kind,true)
+	elif info.line and info.line in b.w.freight.transit.lines:
+		b.child("dispatch",{"line":info.line})
+	else:
+		b.child("dispatch")
+		if not info.count:_select(b,"kitlist/terminal")
+
+static func draw(b,r:Rect2,e:Dictionary)->void:
+	var info:Dictionary=e.details
+	var ink:=D.GREEN if info.trips else D.INK
+	var top:=r.position
+	D.fit(b,top+Vector2.DOWN*21.,info.title,28,r.size.x,ink,b.strong)
+	var body:=r.grow_individual(0,-39.,0,0)
+	var height:=clampf(body.size.y-140.,0.,146.)
+	if height>=82.:
+		var size:=minf(128.,height)
+		var rect:=Rect2(body.position,Vector2(body.size.x,height))
+		if info.line:_line(b,rect,size,info)
+		else:_options(b,rect,size,info)
+		body=body.grow_individual(0,-height-7.,0,0)
+		D.rule(b,body.position,body.size.x)
+		body=body.grow_individual(0,-16.,0,0)
+	elif info.line:
+		D.fit(b,body.position+Vector2.DOWN*19.,info.status,23,body.size.x,D.NOTE,b.strong)
+		body=body.grow_individual(0,-35.,0,0)
+	D.note(b,body,e.description,24,D.INK)
+
+static func _options(b,r:Rect2,size:float,info:Dictionary)->void:
+	var gap:=r.size.x*.5
+	for i in 2:
+		var x:=r.position.x+gap*i
+		var kind:="terminal" if not i else "station"
+		var y:=r.get_center().y
+		var p:=Vector2(x+size+12.,y)
+		var width:=gap-size-18.
+		D.Prints.draw(b,kind,Rect2(x,y-size*.5,size,size))
+		D.fit(b,p-Vector2.DOWN*6.,"Tern exchange" if not i else "Switchback station",26,width,D.INK,b.strong)
+		var label:="Record a drive" if not i else "Lay track"
+		if info.sets[kind]:label="%d / %d powered"%[info.live[kind],info.sets[kind]]
+		D.fit(b,p+Vector2.DOWN*26.,label,23,width,D.NOTE)
+
+static func _line(b,r:Rect2,size:float,info:Dictionary)->void:
+	var y:=r.get_center().y
+	size=minf(size,r.size.x*.17)
+	var p:=Vector2(r.position.x+size+16.,y)
+	var span:=r.size.x-2.*(size+16.)
+	for x in [r.position.x,r.end.x-size]:
+		D.Prints.draw(b,info.kind,Rect2(x,y-size*.5,size,size))
+	D.fit(b,p-Vector2.DOWN*17.,info.origin,24,span*.46,D.INK,b.strong)
+	D.fit(b,p+Vector2(span,-17.),info.target,24,span*.46,D.INK,b.strong,1.)
+	D.rule(b,p,span,D.NOTE,2.)
+	var end:=p+Vector2.RIGHT*span
+	b.draw_polyline(PackedVector2Array([end-Vector2(13.,8.),end,end-Vector2(13.,-8.)]),D.NOTE,2.5,true)
+	D.fit(b,p+Vector2(span*.5,34.),info.status,23,span,D.GREEN if info.trips else D.RED,b.strong,.5)

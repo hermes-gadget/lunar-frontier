@@ -339,6 +339,10 @@ Check the atlas while a factory is running. **Power** shows output, load and ene
 
 ### Record a route for Tern
 
+**Programme → Automate freight** shows your live route or the equipment for a new one. Pick the road or rail kit to review its bill in the packing list. Adjust quantities for existing depots. A Switchback kit covers the rolling stock and up to 180 m of track. Allow extra material for longer lines, signals and local power connections.
+
+A full unload of any nonempty automated shipment earns the first receipt, even before Connected Settlements begins. A passenger ride, a belt delivery or driving the cargo yourself cannot issue this receipt. If only part of the manifest fits, free storage beside the receiving stop. The receipt stays on file if you retire the line.
+
 1. Place a Tern exchange near your production depot. Connect power. Keep a depot within 22 m of each exchange.
 2. Open Kestrel's **Route recorder** within 40 m of the first exchange. Drive a safe route with enough room to turn around. Stepping out ends the recording. You can put the second exchange at the destination afterwards, within 40 m of the last sample.
 3. Use **Follow recording** in Kestrel or select either end in **Polar atlas → Freight**. The arrow follows the bends. The distance is the length remaining along the trail. If you leave the trail, follow **Rejoin** to return. You still control speed, steering and braking. Replacing the recording preserves services that are already running.

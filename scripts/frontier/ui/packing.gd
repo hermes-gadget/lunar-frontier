@@ -9,6 +9,10 @@ const EXAMPLES:={
 		MiningKit.MINE],
 	"gallery":[5,"Gallery survey","A borer and two banks for a short expedition. Fit a cell in each bank. Check Drive speed for heat and power. Set a batch size to save charge between cuts.",
 		MiningKit.GALLERY],
+	"tern":[3,"Tern freight route","Two cargo stops and one vehicle. Use local power. If you have depots at the stops, reduce the quantity on this list.",
+		{"design/terminal":2,"design/depot":2,"item/hauler":1}],
+	"rail":[4,"Switchback freight line","Two bulk stops and a freight train with up to 180 m of track. Supply local power. Longer lines need more track and cable.",
+		{"design/station":2,"design/depot":2,"item/frame":4,"item/motor":2,"item/cable":3,"item/railstock":1}],
 }
 
 static func _name(w:Node,line:String)->String:

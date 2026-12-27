@@ -10,6 +10,7 @@ const Solid:=preload("res://scripts/structures/solid.gd")
 const Craft:=preload("res://assets/nadir/nadir.glb")
 const Lighting:=preload("res://scripts/world/lighting.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
+const Observations:=preload("res://scripts/frontier/crew/observations.gd")
 const Inputs:=preload("res://scripts/input/bindings.gd")
 const Audio:=preload("res://scripts/audio/mix.gd")
 const SunCycle:=2160.
@@ -1119,7 +1120,9 @@ func _physics_process(dt:float)->void:
 	hands.harvesting(gathering,mining_t,_resource.get("pos",Vector3.ZERO),_resource.get("kind")=="seam")
 	hands.sample(dt,actor,work.tool!="",show and show_hands,actor.view_motion)
 	lower.sample(dt,show and show_hands,actor.comfortable)
-	channel.tick(dt,not book.visible and not map.visible)
+	var audible:=not book.visible and not map.visible
+	Observations.sample(self,audible)
+	channel.tick(dt,audible)
 	var speed:=freight.rover.speed_mps if freight.driving else 0.
 	if freight.train:speed=freight.instruments().speed
 	audio.surroundings(dt,actor.comfortable,not actor.comfortable and not freight.riding,freight.riding,speed,actor.velocity.length()/5.,.36 if works.nearest("press",actor.position,16.) else 0.,channel.current!="")

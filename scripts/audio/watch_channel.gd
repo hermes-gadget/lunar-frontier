@@ -9,6 +9,7 @@ const LINES:={
 	"sam_spare":"I've got spare oxygen here. Leave the plant on the priority circuit.",
 	"sam_tea":"Come in, Inez. I saved you a seat by the window.",
 	"inez_ramp":"Hearth, this is Inez. I'm on the ramp.",
+	"inez_aboard":"Hearth, this is Inez.",
 	"inez_seals":"Oh, that's a good seal. Nice work.",
 	"inez_shadow":"Check the reserve. We're about to lose the Sun.",
 	"inez_dispatch":"There goes our first driverless truck. I just waved at it.",

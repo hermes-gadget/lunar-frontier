@@ -4,6 +4,7 @@ extends "res://scripts/frontier/ui/ledger.gd"
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const CrewSupport:=preload("res://scripts/frontier/ui/crew_support.gd")
+const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
 const Makers:=preload("res://scripts/frontier/ui/plant_pages.gd")
 const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
 const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
@@ -235,10 +236,14 @@ func _orders()->void:
 					row("design/mast",goal.title,goal.note,"Power two survey masts at least 120 m apart on the map. One at the factory and another at the ice works make a useful pair. They may share a grid.","Plan relay","","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
 					index+=1
 					continue
+				if goal.topic=="freight":
+					FreightGoal.row(self,goal)
+					index+=1
+					continue
 				if goal.topic in ["crew","watch"]:
 					var advice:="Hearth is your private cabin. Attach Crew quarters C02 to the rear collar or furnish a Living module with a Berth and Galley table. Leave a clear path to both."
 					if goal.topic=="watch":advice="Maintain power and breathing air at Hearth and in the crew rooms. Check Crew if the watch resets."
-					if w.career.era==4:advice="Attach Research wing W03 or fit a Cultivation rack and Analysis bench in a breathable room. Leave an aisle to Hearth and the crew quarters."
+					if w.career.era==4:advice="Connect Research wing W03 for both stations. To furnish your own lab, use a Living module or Control room. Hearth and Crew quarters C02 have fixed interiors.\n\nSupply air and power. Keep a clear path to Inez’s quarters and Hearth."
 					if w.career.era==5:advice="Connect the Recovery cot to the same Hearth as the other crew rooms. Power two survey masts at least 120 m apart."
 					if w.career.era>5:advice="Connect the crew spaces to one Hearth. Keep their air, power and routes through the collars available."
 					row("crew/"+str(index),goal.title,goal.note,goal.note+"\n\n"+advice,"Crew rooms","", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
@@ -315,13 +320,14 @@ func _crew()->void:
 	var state_lab:="READY" if lab else "OPEN" if w.era()>=4 else "ERA 05"
 	if not CrewSupport.row(self,"workshop",w.works.cards.workshop.name,"Sam   /   Prefabricated laboratory"):
 		row("design/workshop","Research wing W03","Sam   /   Prefabricated laboratory","Analysis bench and Cultivation rack included. Extend the line from Hearth or C02. Leave room for both collars. Supply the new volume with air and power.","Plan parts","",state_lab,OKAY if lab else TEXT)
-	row("biosystems","Furnish a laboratory","Living module  +  Analysis bench  +  Cultivation rack","Sam works here. Connect the new room to Inez’s quarters and Hearth. Leave an aisle from the collar to each station. To reuse an existing room, plan only the missing pieces below.","Plan all three","",state_lab,OKAY if lab else TEXT)
-	row("infirmary","Furnish a recovery room","Living module  +  Recovery cot","Noor needs a reachable Recovery cot and two powered survey masts. This plan covers the room and cot. Price a mast below. If you already have space indoors, plan the cot alone.","Plan both","","READY" if facility.has("clinic") else "OPEN" if w.era()>=5 else "ERA 06",OKAY if facility.has("clinic") else TEXT)
+	row("biosystems","Furnish a laboratory","Living module  +  Analysis bench  +  Cultivation rack","Sam needs a clear aisle to both stations from Inez’s quarters and Hearth. This plan includes a new Living module. To reuse a Living module or Control room, price the missing pieces below.","Plan all three","",state_lab,OKAY if lab else TEXT)
+	row("infirmary","Furnish a recovery room","Living module  +  Recovery cot","Noor needs a reachable Recovery cot and two powered survey masts. This plan covers the room and cot. Price a mast below. With space in a Living module or Control room, plan the cot alone.","Plan both","","READY" if facility.has("clinic") else "OPEN" if w.era()>=5 else "ERA 06",OKAY if facility.has("clinic") else TEXT)
 	for key in ["bunk","mess","greenhouse","lab","clinic"]:
 		var ready:bool=key in facility
 		var job:String={"bunk":"Inez   /   Engineering","mess":"Inez   /   Engineering","greenhouse":"Sam   /   Biosystems","lab":"Sam   /   Biosystems","clinic":"Noor   /   Flight"}[key]
 		if CrewSupport.row(self,key,w.works.cards[key].name,job):continue
-		var action:String={"bunk":"Include a separate berth for the first specialist. Crew quarters C02 has one for each arrival.","mess":"Add a Galley table or use the built-in one in C02.","greenhouse":"Install a greenhouse or connect Research wing W03. Maintain light and atmosphere.","lab":"Install an analysis bench or connect Research wing W03. Sam joins after Inez in Connected Settlements.","clinic":"Add a clinic and power two survey masts. Noor joins in Beneath the Surface."}[key]
+		var action:String={"bunk":"Include a separate berth for the first specialist. Crew quarters C02 has one for each arrival.","mess":"Add a Galley table or use the built-in one in C02.","greenhouse":"Fit a Cultivation rack or connect Research wing W03. Maintain light and atmosphere.","lab":"Install an Analysis bench or connect Research wing W03. Sam joins after Inez in Connected Settlements.","clinic":"Add a Recovery cot and power two survey masts. Noor joins in Beneath the Surface."}[key]
+		if not ready and key not in house.blocked:action+="\n\nFit loose furniture in a Living module or Control room. Leave an aisle to the collar."
 		var state:String=w.works.site_name(facility[key]) if ready else house.blocked.get(key,"Not fitted")
 		row("design/"+key,w.works.cards[key].name,job,state+"\n\n"+action,"Plan parts","","READY" if ready else state,OKAY if ready else WARN)
 	var live:bool=duty.powered_sites>=2
@@ -374,6 +380,7 @@ func invoke(id:String,aux:bool)->void:
 		"packing":Packing.invoke(self,id,aux)
 		"orders":
 			if id=="haul":haul.open(self)
+			elif id=="freight":FreightGoal.visit(self,aux)
 			elif id=="orbital":child("port")
 			elif id=="surface":change_tab(1)
 			elif id=="industry":

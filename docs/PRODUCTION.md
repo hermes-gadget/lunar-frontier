@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Connected Settlements now opens the right instrument for a first delivery. A new dispatcher can compare two route kits, price a vehicle and build a packing list. Returning players can inspect the live line from the same objective. Inez checks actual ridge shade and Tern departures before speaking.
+
 - A Kestrel stranded across a ledge can now put its weight on the clear axle and lower the other wheels under hydraulic control. The jack panel shows actual load, tilt, travel and the hold and retract controls. A stopped Tern survey keeps its drive number and samples. Pilots can mark the previous end, resume beside it or confirm a replacement.
 
 The pressure survey now follows local panel edges. It can check a 4 m bay at once and still use the original fine air records when a wall moves or a save loads. Existing supports and collision stay in place when only the seal changes.

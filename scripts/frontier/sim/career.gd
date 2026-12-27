@@ -211,8 +211,9 @@ func checks(w:Node)->Array:
 			_progress("Sustain crew watch",stable,120," s","watch")
 		4:
 			_line("Run two relay stations",powered_sites>=2,"%d / 2 powered   ·   120 m apart"%powered_sites,"relay")
-			_line("Staff a laboratory",crew>=2,"Maintain a Cultivation rack and Analysis bench","crew")
-			_progress("Automate freight",w.freight.transit.trips,1," deliveries")
+			_line("Staff a laboratory",crew>=2,"Sam   ·   Analysis bench and Cultivation rack","crew")
+			var trips:int=w.freight.transit.trips
+			_line("Automate freight",trips>0,"Unload one freight run" if trips==0 else "%d completed %s"%[trips,"delivery" if trips==1 else "deliveries"],"freight")
 		5:
 			_progress("Extract nickel",w.net.produced.get("nickel",0),8)
 			_progress("Extract zircon",w.net.produced.get("zircon",0),6)

@@ -6,6 +6,7 @@ const Career:=preload("res://scripts/frontier/sim/career.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
+const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
 const INSIGNIA:=preload("res://assets/identity/insignia.svg")
 
 static func patch(b,r:Rect2,era:int,locked:bool)->void:
@@ -113,6 +114,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if preview:_unlocks(b,body,era)
 	elif archive:_receipt(b,body,e,era)
 	elif b.tab==1 and e.details.has("quote"):_shipment(b,body,e)
+	elif b.tab==0 and e.id=="freight":FreightGoal.draw(b,body,e)
 	else:
 		var advice:String=e.description.trim_prefix(e.note).strip_edges()
 		if e.note and e.note!=detail:

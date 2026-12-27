@@ -109,6 +109,16 @@ static func _destination(b,id:String,step:int)->Dictionary:
 	if page=="reference":tab=T.CHAPTERS[T.ARTICLES[key].chapter]
 	return {"page":page,"tab":tab,"key":key,"title":title if title else LABELS[page]}
 
+static func article(b,id:String,step:=0)->void:
+	var topic:Dictionary=T.ARTICLES[id]
+	b.child("reference",{"examples":{id:{"step":step,"query":""}}})
+	b.change_tab(topic.chapter-b.tab)
+	for i in b.rows.size():
+		if b.rows[i].id==id:
+			b.choose(i)
+			b._reveal()
+			return
+
 static func _find(b)->Array:
 	var query:=T.terms(b.query).strip_edges()
 	var words:=query.split(" ",false)

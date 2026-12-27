@@ -7,3 +7,5 @@ Inez has a dry, amused response to her first autonomous dispatch. Sam speaks pla
 Run `python3 art/audio/radio/prepare.py` from the repository root. Requires Python 3 and FFmpeg with libvorbis. The script filters the headset band, applies light compression and measures each stem before applying its static trim and limiting peaks. It preserves the length of the countdown. The two last quiet remarks target a lower level than the operational calls. All cues use the dedicated Radio bus in Godot.
 
 The full audio preparation command `bash art/audio/prepare.sh` also runs this step. Import the project again if a runtime file changed. Run `tools/check.sh crew/channel` to check routing, clips, caption timing and interrupted conversations.
+
+The Frontier crew enters through the dry side of the lock. The batch derives `inez_aboard.ogg` from the first 2.16 seconds of `inez_ramp.flac`, with the last 100 ms fading inside the pause. This gives 28 playback cues from 27 original stems. The longer call remains available for the ramp arrival in the original campaign.

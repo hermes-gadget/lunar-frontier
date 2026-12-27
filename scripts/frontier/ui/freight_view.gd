@@ -18,6 +18,7 @@ static func picture(b,id:String)->Array:
 	if b.context.has("stage"):return []
 	var d=b.w.freight.transit
 	var path:=id.get_slice("/",0)
+	if path=="kitlist":return ["design",id.get_slice("/",1)]
 	var uid:=int(id.get_slice("/",1))
 	if path=="stop" and d.stops.has(uid):return ["design",d.stops[uid].kind]
 	if path=="goods" and id.get_slice("/",1)!="":return ["item",id.get_slice("/",1)]

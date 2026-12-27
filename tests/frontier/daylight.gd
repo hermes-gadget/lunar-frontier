@@ -49,6 +49,7 @@ func _initialize()->void:
 	var clear:=w.daylight.forecast(w,1)
 	check(clear.lit==4 and clear.shade>180. and clear.stable>clear.shade,"Starts illuminated with an approaching shadow")
 	check(not w.daylight.hint and w.halts.is_empty(),"No premature halt")
+	check(not w.daylight.shade_soon(w.elapsed),"No unconfirmed radio forecast")
 	var previous:=0.
 	for t in range(608,1489,8):
 		w.visit(t)
@@ -60,12 +61,15 @@ func _initialize()->void:
 			check(w.daylight.hint=="SHADOW IN "+Sun.time_text(eta.shade-1.),"Alarm agrees with the confirmed local horizon")
 			w.visit(t+4.)
 			check(w.daylight.hint=="SHADOW IN "+Sun.time_text(eta.shade-4.),"Countdown advances between terrain samples")
+			check(not w.daylight.shade_soon(t+4.) and w.daylight.shade_soon(t+eta.shade-65.),"Radio lead uses the resolved local shadow")
+			check(not w.daylight.shade_soon(t+eta.shade-3.),"Do not start a call too late to finish")
 	check(w.halts.size()==1 and previous>0.,"One interruption before shadow")
 	check(absf(clear.shade+600.-previous-184.)<9.,"Forecast corresponds to the approaching shadow")
 	check(w.daylight.nearby(w)==3,"Correct local panel")
 	check(w.daylight.hint.begins_with("RIDGE SHADOW"),"Visor distinguishes terrain occlusion")
 	w.visit(1489.5)
 	var f:=w.daylight.forecast(w,1)
+	check(not w.daylight.shade_soon(w.elapsed+f.stable-60.),"Approaching sunrise never triggers a sunset call")
 	var snapshot:Dictionary=w.net.snapshot()
 	var full:=Outlook.sample(w.net,1,w.sunlight,2160)
 	check(full.generation.size()==271 and full.reserve.size()==271,"36-minute forecast, every eight seconds")

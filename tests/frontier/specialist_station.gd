@@ -89,6 +89,7 @@ func scene():
 		check(crew.staff[i].room==1,"Arrive at furnished connected Hearth")
 	crew.arrive(3)
 	check(crew.staff.size()==3 and w.calls.size()==3,"One arrival and call per specialist")
+	check(w.calls[0]==["inez_aboard","inez_seals"],"Greet the operator from the dry side of the lock")
 
 func photo(label:String,at:Vector3,focus:Vector3)->void:
 	if not images or shots.has(label):return

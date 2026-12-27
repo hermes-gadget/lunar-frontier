@@ -2,6 +2,7 @@ extends RefCounted
 ## Context is carried in the field book's navigation history. Opening a
 ## different stop while an order is unfinished never overwrites a live line.
 var d
+const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
 const INFO:=Color("edc38e")
 const LIVE:=Color("7fdbe2")
 const DULL:=Color("b8c0c0")
@@ -402,6 +403,7 @@ func populate(panel)->void:
 		else:
 			for s:Dictionary in d.stops.values():
 				if (s.kind=="signal")== (panel.tab==2):_stop(panel,s)
+		if panel.tab==0 and (not d.trips or panel.rows.is_empty()):FreightGoal.setup_rows(panel)
 		if panel.rows.is_empty():
 			panel.row("back","No entries","", "Build two powered stops of one type. Place storage near each, then inspect the origin to commission a route.","Back")
 
@@ -424,6 +426,9 @@ func invoke(panel,id:String,aux:bool)->void:
 		if d.stops.has(a):_pin(panel,d.stops[a].pos,d.label(a),a)
 		return
 	match action:
+		"kitlist":
+			FreightGoal.prepare(panel,arg,aux)
+			return
 		"obstacle":
 			if aux:panel.back()
 			else:_pin(panel,c.proposal.obstruction,"Track   /   "+c.proposal.fault)

@@ -38,10 +38,19 @@ func supply()->bool:
 	await _sheet("14-bring")
 	await pad(JOY_BUTTON_A)
 	if not verify(b.page=="station" and b.current().id=="air" and b.current().aux=="Use cartridge","Open the existing air bank"):return false
+	var heard:=[]
+	w.channel.started.connect(func(cue):heard.append(cue))
 	await pad(JOY_BUTTON_X)
 	await _sheet("15-supplied")
 	await close_pages()
-	await wait(345)
+	var first:=0
+	while first<345 and w.channel.current!="inez_aboard":
+		await wait()
+		first+=1
+	if not verify(first<345 and w.visor.caption.ends_with("Hearth, this is Inez."),"Arrival and first subtitle agree"):return false
+	await capture("15a-aboard")
+	await wait(345-first)
+	if not verify(heard.slice(0,2)==["inez_aboard","inez_seals"] and "inez_ramp" not in heard,"Both calls describe the pressurised side"):return false
 	await capture("16-arrival")
 	if not verify(not w.pilot.cargo.has("cartridge") and w.career.staff_ok and w.career.crew==1 and w.crew.staff.size()==1,"Pay one cartridge and admit Inez"):return false
 	var earlier:float=w.career.stable
