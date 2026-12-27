@@ -344,18 +344,33 @@ func set_pointer(enabled:bool)->void:
 func _render_case(cache:Dictionary)->void:
 	var body:=Solid.fixed(self,"FieldCase")
 	_module(body,"DropCase")
-	Solid.box(body,Vector3.UP*.26,Vector3(.78,.53,.58))
+	var height:=.53
+	if not cache.get("rescue",false):
+		body.collision_layer=actor.STEP_CARGO
+		height=.28
+		body.get_child(0).scale.y=height/.53
+	Solid.box(body,Vector3.UP*(height*.5),Vector3(.78,height,.59))
 	body.position=cache.pos
 	body.set_meta("piece_id",cache.id)
 	_cache_nodes[cache.id]=body
 
-func make_cache(stock:Dictionary,p:Vector3,rescue:=false)->void:
+func make_cache(stock:Dictionary,p:Vector3,rescue:=false,personal:=false)->void:
 	if stock.is_empty():return
-	var hit:=cast_ray(p+Vector3.UP*.6,p-Vector3.UP*5.)
+	var hit:=cast_ray(p+Vector3.UP*.6,p-Vector3.UP*5.,false)
 	if not hit.is_empty():p=hit.position
 	else:p.y=geo.floor_at(p+Vector3.UP)
+	if personal and not rescue:
+		# Only reuse a case from this kind of drop on the same patch of
+		# ground. Keep incident caches and construction refunds separate.
+		for box:Dictionary in caches.values():
+			if not box.get("personal",false) or box.get("rescue",false):continue
+			if absf(box.pos.y-p.y)>.28 or box.pos.distance_to(p)>1.15:continue
+			if not cast_ray(p+Vector3.UP*.32,box.pos+Vector3.UP*.32,false).is_empty():continue
+			net.merge(box.stock,stock)
+			return
 	var id:=allocate()
 	caches[id]={"id":id,"pos":p,"stock":stock,"rescue":rescue}
+	if personal:caches[id].personal=true
 	_render_case(caches[id])
 
 func remove_cache(id:int)->void:
@@ -412,8 +427,10 @@ func conveyor_floor(at:Vector3)->float:
 		if hab.bounds(piece).grow(.01).has_point(deck):level=maxf(level,deck.y)
 	return level
 
-func cast_ray(a:Vector3,b:Vector3)->Dictionary:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,5))
+func cast_ray(a:Vector3,b:Vector3,loose_cargo:=true)->Dictionary:
+	var layers:=5
+	if loose_cargo:layers|=actor.STEP_CARGO
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,layers))
 
 func hit_id(hit:Dictionary)->int:
 	if hit.is_empty():return 0

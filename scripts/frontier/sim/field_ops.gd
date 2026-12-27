@@ -96,8 +96,9 @@ func collect_tracked(quote:Dictionary)->String:
 	var count:int=w.net.total(quote.parts)
 	return ("Packed" if quote.destination==1 else "Loaded")+" %d   ·   "%count+("List complete" if quote.missing.is_empty() else "%d outstanding"%w.net.total(quote.missing))
 
-func queue_load(id:int)->Dictionary:
-	var due:Dictionary=w.net.queue_missing(id)
+func queue_load(id:int,next_only:=false)->Dictionary:
+	var window:Dictionary=w.net.queue_window(id) if next_only else {}
+	var due:Dictionary=window.get("due",{}) if next_only else w.net.queue_missing(id)
 	var ready:={}
 	var packed:=false
 	var solids:=false
@@ -111,12 +112,67 @@ func queue_load(id:int)->Dictionary:
 		if count>0:ready[key]=count
 	var buffer:Dictionary=w.net.manual_buffer(id)
 	var reason:=""
-	if due.is_empty():reason="Queue supplied"
+	if due.is_empty():reason="Order supplied" if next_only else "Queue supplied"
 	elif not solids:reason="Connect a pipe for the remaining fluids"
 	elif not packed:reason="No matching inputs in your pack"
 	elif ready.is_empty():
 		reason="Buffer full   ·   take outputs or wait" if buffer.free==0 else "Space reserved for the next batch"
-	return {"due":due,"ready":ready,"buffer":buffer,"reason":reason}
+	return {"due":due,"ready":ready,"buffer":buffer,"reason":reason,"order":window.get("order",0)}
+
+
+# A stalled press can be full of perfectly good inputs for later jobs.
+# Offer one reversible withdrawal, protecting the next run and every paid
+# input. Prices are in slots at the machine and kilograms in the pack.
+func relief_quote(id:int)->Dictionary:
+	if not within_reach(id):return {}
+	var window:Dictionary=w.net.queue_window(id)
+	if not window.get("blocked",0):return {}
+	var m:Dictionary=w.net.machines[id]
+	var recipe:Dictionary=w.net.recipes[window.recipe]
+	var keys:Array=m.stock.keys().filter(func(k):return not w.net.items[k].fluid and not is_rare(k))
+	keys.sort_custom(func(a,b):
+		var ka:float=w.net.items[a].kg
+		var kb:float=w.net.items[b].kg
+		return a<b if ka==kb else ka<kb)
+	var space:float=w.pilot.load_limit-w.pilot.load_kg()
+	var size:=maxi(1,maxi(w.net.total(recipe.inputs),w.net.total(recipe.outputs)))
+	var max_runs:=mini(window.runs,floori(float(m.capacity)/size))
+	# Prefer the largest useful batch. Only remove the exact shortfall.
+	# Finished surplus comes first, then future jobs, then excess units
+	# of this same order when an oversized order has filled only one input.
+	for n in range(max_runs,0,-1):
+		var protect:={}
+		var needed:int=n*window.growth-window.space
+		for k in recipe.inputs:
+			protect[k]=maxi(0,n*recipe.inputs[k]-window.promised.get(k,0))
+			needed+=maxi(0,protect[k]-m.stock.get(k,0))
+		var items:={}
+		var kg:=0.
+		for tier in 3:
+			for k in keys:
+				var row:Dictionary=window.room[k]
+				var leave:int=[row.next+row.later,row.order,row.next][tier]
+				var count:int=m.stock[k]-maxi(leave,protect.get(k,0))-items.get(k,0)
+				if count<=0:continue
+				var mass:float=w.net.items[k].kg
+				var fit:=floori((space-kg+.0001)/maxf(.01,mass))
+				var qty:=mini(needed,mini(count,fit))
+				if qty<=0:continue
+				items[k]=int(items.get(k,0))+qty
+				kg+=mass*qty
+				needed-=qty
+				if needed==0:
+					return {"id":id,"parts":items,"kg":kg,"order":window.order,"runs":n}
+	return {}
+
+
+func relieve(quote:Dictionary)->String:
+	if quote.is_empty() or quote!=relief_quote(quote.get("id",0)):
+		return "Stock or order changed   ·   review the buffer"
+	for k in quote.parts:
+		var count:int=w.net.withdraw(quote.id,k,quote.parts[k])
+		w.pilot.retain(k,count)
+	return "Freed %d slots   ·   parts in pack"%w.net.total(quote.parts)
 
 # Draining never touches a running batch, a parcel in a pipe, the sealed
 # atmosphere of a room or a launch manifest. Requote after any stock change.
@@ -183,9 +239,10 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 	if origin.is_empty() and a in w.caches:w.remove_cache(a)
 	return "Moved %d × %s"%[stored,w.item(key)]
 
-func load_queue(id:int)->String:
+func load_queue(id:int,order:=0)->String:
 	if id not in w.net.machines or not within_reach(id):return "Stand beside the machine"
-	var loadout:=queue_load(id)
+	var loadout:=queue_load(id,order!=0)
+	if order and order!=loadout.order:return "Order changed   ·   review inputs"
 	if not loadout.reason.is_empty():return loadout.reason
 	var moved:={}
 	for key in loadout.ready:
@@ -193,14 +250,15 @@ func load_queue(id:int)->String:
 		if amount>0:
 			w.pilot.take(key,amount)
 			moved[key]=amount
-	var left:Dictionary=w.net.queue_missing(id)
-	return "Loaded %d   ·   "%w.net.total(moved)+("Queue supplied" if left.is_empty() else "%d still needed"%w.net.total(left))
+	var left:Dictionary=w.net.queue_window(id).due if order else w.net.queue_missing(id)
+	var supplied:="Order supplied" if order else "Queue supplied"
+	return "Loaded %d   ·   "%w.net.total(moved)+(supplied if left.is_empty() else "%d still needed"%w.net.total(left))
 
 func drop(key:String,count:int)->String:
 	if is_rare(key):return "Research → Finds   ·   use or store discoveries"
 	var n:int=w.pilot.take(key,count)
 	if not n:return "No stock"
-	w.make_cache({key:n},w.actor.position+Vector3.FORWARD.rotated(Vector3.UP,w.actor.yaw)*1.5)
+	w.make_cache({key:n},w.actor.position+Vector3.FORWARD.rotated(Vector3.UP,w.actor.yaw)*1.5,false,true)
 	return "Dropped %d × %s"%[n,w.item(key)]
 
 func craft(key:String,n:int)->String:

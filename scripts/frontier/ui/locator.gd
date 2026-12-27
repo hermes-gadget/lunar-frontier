@@ -78,10 +78,15 @@ static func _producers(w:Node,wanted:Dictionary,exclude:int)->Dictionary:
 static func _queue(b)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
-	var due:Dictionary=w.net.queue_missing(id)
-	b.heading("Queue inputs","%s   %03d    /    Outstanding quantities"%[_title(w,id),id],[])
+	var order:int=b.context.get("order",0)
+	var window:Dictionary=w.net.queue_window(id) if order else {}
+	var due:Dictionary=window.get("due",{}) if order else w.net.queue_missing(id)
+	b.heading("Order #%03d"%order if order else "Queue inputs","%s   %03d    /    Outstanding quantities"%[_title(w,id),id],[])
+	if order and window.get("order",0)!=order:
+		b.row("ready","Order changed","Review the current queue","Return to the machine for the next order.","Return")
+		return
 	if due.is_empty():
-		b.row("ready","Queue supplied","No inputs outstanding","Previous orders, existing stock and parcels on their way cover the remaining work.","Return")
+		b.row("ready","Order supplied" if order else "Queue supplied","No inputs outstanding","Previous orders, existing stock and parcels on their way cover the remaining work.","Return")
 		return
 	# The queue bill has already subtracted everything in this machine,
 	# including useful outputs and inbound parcels. Count each once.

@@ -8,6 +8,9 @@ signal push_off
 signal rail_miss
 
 const GRAVITY := 1.62
+# Ankle-height loose cargo is a foot placement surface and interaction
+# target. It cannot catch the full-height capsule in narrow service aisles.
+const STEP_CARGO := 8
 const WALK := 2.42
 const RUN := 4.72
 const PRECISE := 1.24

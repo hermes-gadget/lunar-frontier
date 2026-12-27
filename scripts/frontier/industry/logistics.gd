@@ -142,6 +142,53 @@ func queue_missing(id:int)->Dictionary:
 	return bill
 
 
+# The paid run belongs to the tool already. At the next changeover the
+# promoted job, if any, goes ahead of the rest of the active order. Credit
+# its predecessor's guaranteed product, never an optional recovery bonus.
+func queue_window(id:int)->Dictionary:
+	if id not in machines or machines[id].jobs.is_empty():return {}
+	var m:Dictionary=machines[id]
+	var bill:=_queue_cost(m)
+	var head:Dictionary=m.jobs.front()
+	var paid:=int(m.progress>0.)
+	var runs:int=head.remaining-paid
+	var promised:=incoming(id)
+	var buffer:=manual_buffer(id)
+	if paid:
+		merge(promised,recipes[m.recipe].outputs)
+		if runs==0 or m.run_next:
+			if m.jobs.size()>1:
+				head=m.jobs[1]
+				runs=head.remaining
+			else:head={}
+	var room:={}
+	var due:={}
+	var gap:={}
+	var growth:=0
+	var recipe:String=head.get("recipe","")
+	if runs:
+		var rule:Dictionary=recipes[recipe]
+		growth=maxi(0,total(rule.outputs)-total(rule.inputs))
+		for k in rule.inputs:
+			var held:int=m.stock.get(k,0)+promised.get(k,0)
+			var need:int=rule.inputs[k]*runs-held
+			if need>0:due[k]=need
+			if rule.inputs[k]>held:gap[k]=rule.inputs[k]-held
+	for key in m.stock:
+		var count:int=m.stock[key]
+		var reserved:=mini(count,bill.get(key,0))
+		var one:int=recipes[recipe].inputs.get(key,0) if runs else 0
+		var next:=mini(reserved,maxi(0,one-promised.get(key,0)))
+		var order:=mini(reserved,maxi(0,one*runs-promised.get(key,0)))
+		room[key]={"next":next,"later":reserved-next,"free":count-reserved,"order":order}
+	# The open buffer includes escrow. Only the finished output will occupy
+	# slots by the time another run can start. Do not unload for a false jam.
+	var space:int=buffer.capacity-buffer.stored-buffer.incoming-m.reserved
+	var blocked:=maxi(0,total(gap)+growth-space) if runs else 0
+	return {"order":head.get("id",0),"recipe":recipe,"runs":runs,"due":due,"gap":gap,
+		"room":room,"blocked":blocked,"space":space,"growth":growth,"promised":promised}
+
+
 func manual_buffer(id:int)->Dictionary:
 	# A running job needs room for its escrow or its output, whichever
 	# is larger. Parcels on their way along belts have first claim too.

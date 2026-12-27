@@ -397,7 +397,7 @@ func invoke(id:String,aux:bool)->void:
 
 func has_amount()->bool:
 	if page=="configure":return tab==1
-	if page=="transfer" and current().get("id","") in ["supply","collect"]:return false
+	if page=="transfer" and current().get("id","") in ["supply","supply_next","make_room","collect"]:return false
 	if page=="packing":return current().get("id","").get_slice("/",0) in ["design","item"]
 	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing")):return false
 	return (page=="craft" and tab!=2) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)

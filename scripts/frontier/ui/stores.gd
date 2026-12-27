@@ -5,11 +5,20 @@ const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 func _stock(b,source:int,destination:int)->void:
 	var w:Node=b.w
 	var stock:Dictionary=w.ops.stock(source)
+	var window:Dictionary=w.net.queue_window(source)
 	var keys:=stock.keys()
 	keys.sort_custom(func(a,c):return w.item(a)<w.item(c))
 	for key in keys:
 		var data:Dictionary=w.net.items[key]
 		var desc:="Each unit weighs %.2f kg.   /   %.2f kg total."%[data.kg,data.kg*stock[key]]
+		var summary:="%.2f kg   /   %s"%[stock[key]*data.kg,data.group]
+		var room:Dictionary=window.get("room",{}).get(key,{})
+		if not room.is_empty():
+			summary="%d next   ·   %d later   ·   %d free"%[room.next,room.later,room.free]
+			desc+="\n\n"+summary+"\n"
+			if room.order>0:desc+="%d reserved for %s. "%[room.order,w.net.recipes[window.recipe].name]
+			if room.free<stock[key]:desc+="Taking reserved parts can stall the queue."
+			else:desc+="You can take this stack without interrupting an order."
 		var action:="Move" if destination else "Drop"
 		if data.fluid:
 			desc+="\n\nUse a pipe to move this fluid. Drain only if you can afford to lose it."
@@ -18,7 +27,8 @@ func _stock(b,source:int,destination:int)->void:
 				if key in w.net.VAPOUR:
 					var remaining:float=w.net.boil_time(station)
 					desc+="\n\n%s   /   next boil-off in %s at current power."%["Insulated" if station.powered else "No power",w.daylight.time_text(remaining)]
-				b.row("stack/"+key,w.item(key),"%.2f kg   /   %s"%[stock[key]*data.kg,data.group],desc,"Plan parts","Review drain","× %d"%stock[key])
+				b.row("stack/"+key,w.item(key),summary,desc,"Plan parts","Review drain","× %d"%stock[key])
+				if not room.is_empty() and not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().room=room
 				continue
 			action=""
 		elif w.ops.is_rare(key):
@@ -38,7 +48,8 @@ func _stock(b,source:int,destination:int)->void:
 					if not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().intake=space.raise_to
 					continue
 				amount=mini(amount,space.room)
-		b.row("stack/"+key,w.item(key),"%.2f kg   /   %s"%[stock[key]*data.kg,data.group],desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
+		b.row("stack/"+key,w.item(key),summary,desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
+		if not room.is_empty() and not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().room=room
 
 func collect_row(b,deck:=false,packing:=false)->void:
 	var w:Node=b.w
@@ -83,7 +94,15 @@ func _near(b,id:int,label:String,where:Vector3,case:bool)->void:
 	for key in contents:detail+="\n%d × %s     %.2f kg"%[contents[key],w.item(key),w.net.items[key].kg*contents[key]]
 	b.row("near/"+str(id),label+"   %03d"%id,note,detail,"Open" if case else "Transfer","","%.1f m"%distance)
 
-func _queued(b,id:int)->void:
+func _parts(w:Node,bill:Dictionary)->String:
+	var parts:={}
+	for key in bill:
+		if parts.size()==4:break
+		parts[key]=bill[key]
+	var more:=bill.size()-parts.size()
+	return w.goods(parts)+("   + %d more"%more if more else "")
+
+func _queued(b,id:int,window:Dictionary)->void:
 	var w:Node=b.w
 	var proposal:Dictionary=w.ops.queue_load(id)
 	var buffer:Dictionary=proposal.buffer
@@ -91,11 +110,42 @@ func _queued(b,id:int)->void:
 	var note:String=proposal.reason if not count else "Pack can supply %d of %d needed"%[count,w.net.total(proposal.due)]
 	var description:="Buffer    /    %d of %d slots used"%[buffer.capacity-buffer.free,buffer.capacity]
 	description+="\n%d stored   ·   %d in process   ·   %d inbound"%[buffer.stored,buffer.processing,buffer.incoming]
-	if count:description+="\n\nLoad now    /    "+w.goods(proposal.ready)
-	if not proposal.due.is_empty():description+="\n\nQueue still needs    /    "+w.goods(proposal.due)
-	description+="\n\nKeep space for the next batch. Supply fluids by pipe."
+	if count:description+="\n\nLoad now    /    "+_parts(w,proposal.ready)
+	if not proposal.due.is_empty():description+="\n\nQueue still needs    /    "+_parts(w,proposal.due)
+	if window.blocked:description+="\n\nFree %d slots to start the next run."%window.blocked
+	elif not window.gap.is_empty():description+="\n\nNext run needs    /    "+w.goods(window.gap)
 	var action:="Load from pack" if count else "Check sources" if not proposal.due.is_empty() else ""
 	b.row("supply","Store queued inputs",note,description,action,"Check sources" if count else "","%d free"%buffer.free,b.OKAY if count or proposal.due.is_empty() else b.WARN)
+	if not window.order:return
+	proposal=w.ops.queue_load(id,true)
+	count=w.net.total(proposal.ready)
+	var product:String=w.net.recipes[window.recipe].name
+	description="%s    /    %d runs remaining"%[product,window.runs]
+	description+="\n\nNext run    /    "+(w.goods(window.gap) if not window.gap.is_empty() else "Inputs covered")
+	if not proposal.due.is_empty():description+="\nThis order    /    "+w.goods(proposal.due)
+	if count:description+="\n\nLoad now    /    "+w.goods(proposal.ready)
+	elif not proposal.due.is_empty():description+="\n\n"+proposal.reason
+	description+="\n\nLeaves parts for other orders in your pack."
+	action="Load this order" if count else "Check sources" if not proposal.due.is_empty() else ""
+	note="%s    ·    %d to load"%[product,count] if count else product+"    ·    "+proposal.reason
+	b.row("supply_next","Store next order only",note,description,action,"Check sources" if count else "","#%03d"%window.order,b.OKAY if count or proposal.due.is_empty() else b.WARN)
+	if not b.rows.is_empty() and b.rows.back().id=="supply_next":b.rows.back().order=window.order
+
+func _relief(b,id:int,window:Dictionary)->void:
+	if not window.get("blocked",0):return
+	var w:Node=b.w
+	var quote:Dictionary=w.ops.relief_quote(id)
+	var product:String=w.net.recipes[window.recipe].name
+	var detail:="%s    /    %d more slots needed for one run"%[product,window.blocked]
+	if not window.gap.is_empty():detail+="\nNext run    /    "+w.goods(window.gap)
+	if quote.is_empty():
+		b.row("make_room","Make room for "+product,"No safe transfer to pack",detail+"\n\nFree pack space, clear outputs or pipe away spare fluids.","","","BLOCKED",b.WARN)
+		return
+	var count:int=w.net.total(quote.parts)
+	detail+="\n\nMove to pack   ·   %.2f kg\n"%quote.kg+w.goods(quote.parts)
+	detail+="\n\nThe next run keeps its inputs. Use Store next order only after collecting the missing parts."
+	b.row("make_room","Make room for "+product,"Free %d slots   ·   %.2f kg to pack"%[count,quote.kg],detail,"Take %d"%count,"","%d runs"%quote.runs,b.WARN)
+	if not b.rows.is_empty() and b.rows.back().id=="make_room":b.rows.back().quote=quote
 
 func _drain(b)->void:
 	var w:Node=b.w
@@ -163,10 +213,15 @@ func populate(b)->void:
 				b.row("follow","Follow recording",w.freight.trace.measure(),desc,"Clear route" if selected else reverse if back else forward,forward if back else reverse)
 		"transfer":
 			var id:int=b.subject()
+			var window:Dictionary=w.net.queue_window(id)
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
+			if not window.get("gap",{}).is_empty():summary+="   /   Next run needs "+w.goods(window.gap)
 			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
-			if b.tab==1 and id in w.net.machines and not w.net.machines[id].jobs.is_empty():_queued(b,id)
+			if b.tab==1 and not window.is_empty():
+				_queued(b,id,window)
+				_relief(b,id,window)
 			_stock(b,id if b.tab==0 else 1,1 if b.tab==0 else id)
+			if b.tab==0:_relief(b,id,window)
 			if b.tab==0 and (id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"):collect_row(b)
 		"inventory","equipment":
 			b.heading("Field inventory","Pilot 01    /    "+summary,["Pack","Equipment","Nearby"])
@@ -286,9 +341,11 @@ func invoke(b,k:String,aux:bool)->void:
 				var message:String=w.ops.collect_tracked(b.current().get("quote",{}))
 				if b.page=="transfer" and b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
 				b.tip(message)
-		"supply":
-			if aux or b.current().verb=="Check sources":b.child("inputs",{"id":b.subject()})
-			else:b.tip(w.ops.load_queue(b.subject()))
+		"make_room":b.tip(w.ops.relieve(b.current().get("quote",{})))
+		"supply","supply_next":
+			var order:int=b.current().get("order",0)
+			if aux or b.current().verb=="Check sources":b.child("inputs",{"id":b.subject(),"order":order})
+			else:b.tip(w.ops.load_queue(b.subject(),order))
 		"board":
 			b.close()
 			if w.freight.driving:w.freight.leave()

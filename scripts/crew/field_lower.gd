@@ -216,7 +216,7 @@ func sample(_dt: float, enabled: bool, room := false, project_body := false, sur
 	var appeared:=draw_feet and not visible
 	basis = Basis(Vector3.UP,_actor.yaw)
 	_facing = global_transform
-	_ray.collision_mask = _actor.collision_mask
+	_ray.collision_mask = _actor.collision_mask | Engineer.STEP_CARGO
 	_space = get_world_3d().direct_space_state
 	_lander = false
 	var velocity := _facing.basis.transposed()*_actor.velocity
