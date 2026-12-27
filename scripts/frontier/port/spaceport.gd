@@ -7,6 +7,8 @@ const Plant=preload("res://scripts/structures/plant.gd")
 const Film=preload("res://scripts/frontier/port/flight.gd")
 const Vehicle=preload("res://scripts/vehicles/flight_art.gd")
 const Checklist=preload("res://scripts/frontier/port/checklist.gd")
+const Service=preload("res://scripts/frontier/port/service_watch.gd")
+const Desk=preload("res://scripts/frontier/port/service_desk.gd")
 const PARTS:={"tanker":1,"oxygen_liquid":24,"hydrogen_liquid":24}
 const RANGE:=110.
 const AIRSIDE:={
@@ -386,6 +388,9 @@ func draw(canvas:Control)->void:
 
 
 func populate(panel:Control)->void:
+	if panel.context.get("turnaround",false):
+		Desk.populate(self,panel,panel.context.get("id",0))
+		return
 	var id:=_pad(panel.context.get("id",0))
 	if panel.context.get("checklist",false):
 		Checklist.populate(self,panel,id)
@@ -431,6 +436,8 @@ func populate(panel:Control)->void:
 	if activity=="Loading" and reason!="":activity="Held  ·  "+reason
 	panel.row("load","Ground service",activity,
 		"Move one tanker from a local depot, then one parcel per second of each cryogen from nearby reservoirs.","Pause" if m.loading or m.automatic else "Load")
+	panel.row("turnaround","Service watch",Service.stage_label(Service.stage(self,id)),
+		"Inspect cargo on the pad, trace shortages or advance to the next handover. Check solar warnings before a long watch.","Review")
 	for key:String in PARTS:
 		var count:=0
 		for source:Dictionary in _sources(id):count+=int(source.stock.get(key,0))
@@ -457,6 +464,9 @@ static func _title(number:int)->String:
 
 
 func invoke(panel:Control,id:String,_aux:bool)->void:
+	if panel.context.get("turnaround",false):
+		Desk.invoke(self,panel,id,_aux)
+		return
 	if id.begins_with("stock_") and id.trim_prefix("stock_") in PARTS:
 		panel.child("sources",{"item":id.trim_prefix("stock_"),"exclude":0})
 		return
@@ -489,6 +499,9 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 		return
 	var m:Dictionary=manifests[uid]
 	match id:
+		"turnaround":
+			panel.child("port",{"id":uid,"turnaround":true})
+			return
 		"select":
 			var keys:=manifests.keys()
 			panel.context["id"]=keys[(keys.find(uid)+1)%keys.size()]

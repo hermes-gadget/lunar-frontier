@@ -441,6 +441,10 @@ The industrial test measures the grid while the chiller runs. Check qualificatio
 
 ### Fly from a permanent spaceport
 
+Select the pad in **Spaceport → Operations**, then open **Service watch**. The coloured tanks show what has actually loaded. **Local** counts powered stores within 110 m. **Short** excludes that stock. Pick a cargo row to inspect the feeder, see what is ahead of your order or find finished supplies elsewhere.
+
+To wait for a handover, start ground service and choose **Start watch** on stable ground. A watch lasts up to 30 minutes and stops when the flight set arrives, both tanks fill or the crew watch clears, whichever stage you chose. Solar warnings, a power interruption, low air and a stopped supply line can return you to real time sooner. Press Interact or Back to stop early. The vehicle stays on the pad until you select **Launch**.
+
 Open **Spaceport → Launch Harrier → Check hold** to see every launch requirement. A fault selects its own row. Choose **Power and service** to inspect the breaker, or select a cargo line and **Find stock**. If the tanks are empty, **View recipes** lists ways to make that fluid. Back returns to your previous check. The pad still needs a separate launch command.
 
 Build a Harrier pad on level ground with a clear sky. Keep the integration hall, mission control, supply depot and separate cryogenic tanks within 110 m of the pad. The pad draws 20 kW even when idle. Inspect any of the three flight buildings in person and choose **Power and service** to open its breaker during shade. Restore all three before loading.

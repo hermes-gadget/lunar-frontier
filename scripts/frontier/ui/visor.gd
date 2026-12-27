@@ -619,6 +619,7 @@ func _draw()->void:
 	_bubble_top=dock
 	if w.fast>0:
 		var mode:="Grid watch" if w.daylight.supervision.enabled else "Shift"
+		if w._service_shift:mode="Pad %03d"%w._service_watch.pad
 		_prompt("%s   ×%d   ·   "%[mode,w.fast]+w.daylight.time_text(w._advance),w.controls.hint("use")+"   Return to real time",warn,dock-90)
 	elif not w.work.tool.is_empty() and w.work.tool!="drive":
 		var projection:=SiteReadout.draw(self,dock)

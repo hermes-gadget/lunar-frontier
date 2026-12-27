@@ -1,0 +1,328 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 720 304" width="2160" height="912" stroke="#16252c" stroke-width="2.7"
+     fill="#f5f1df" stroke-linejoin="round" stroke-linecap="round">
+  <title>Harrier 01 • propulsion, cryogen service and capture</title>
+  <!-- Front elevation with the thrust and docking flanges separated.
+       Local +Y points right on the page. The gauge in the lower margin
+       is sampled twice, from the bottom of each vessel towards its cap. -->
+  <defs>
+    <linearGradient id="foil" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a5542b"/><stop offset="22%" stop-color="#ffa854"/>
+      <stop offset="42%" stop-color="#ffd27f"/><stop offset="64%" stop-color="#dc823e"/>
+      <stop offset="100%" stop-color="#824024"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b9c9c6"/><stop offset="26%" stop-color="#fffcea"/>
+      <stop offset="51%" stop-color="#f8f6e8"/><stop offset="100%" stop-color="#849ca4"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5b7583"/><stop offset="28%" stop-color="#d8e5e3"/>
+      <stop offset="46%" stop-color="#89a0a8"/><stop offset="74%" stop-color="#425964"/>
+      <stop offset="100%" stop-color="#24343c"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#101e27"/><stop offset="55%" stop-color="#30434d"/>
+      <stop offset="100%" stop-color="#192731"/>
+    </linearGradient>
+    <linearGradient id="fuel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b886ee"/><stop offset="22%" stop-color="#d3acff"/>
+      <stop offset="49%" stop-color="#ab74f4"/><stop offset="92%" stop-color="#784bc4"/>
+      <stop offset="100%" stop-color="#9261de"/>
+    </linearGradient>
+    <linearGradient id="oxidizer" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#46cb94"/><stop offset="22%" stop-color="#8fefc4"/>
+      <stop offset="49%" stop-color="#36c78c"/><stop offset="92%" stop-color="#008762"/>
+      <stop offset="100%" stop-color="#00a478"/>
+    </linearGradient>
+    <g id="lug">
+      <path d="M-6-5L-3-8H5L8-5V5L5 8H-3L-6 5Z" fill="#728b92"/>
+      <circle cx="1" r="3.2" stroke-width="1.5"/>
+    </g>
+    <g id="shoe">
+      <path d="M13 7H24L31 13V30L24 36H13Z" fill="#7e969e"/>
+      <path d="M7 5H14L18 9V34L14 38H7Z" fill="url(#foil)"/>
+      <path d="M7 9V34" stroke-width="4"/>
+      <path d="M23 18L102 51M24 26L80 96" fill="none" stroke-width="9"/>
+      <path d="M23 18L102 51M24 26L80 96" fill="none" stroke="#90aaad" stroke-width="4"/>
+      <path d="M25 22L134 79" stroke-width="13"/>
+      <path d="M25 22L134 79" stroke="#b4c7c8" stroke-width="7.5"/>
+      <path d="M41 31L89 56" stroke="#fffce9" stroke-width="8"/>
+      <path d="M79 51L88 56" stroke="#f26329" stroke-width="9"/>
+      <path d="M34 21L27 34M52 29L45 42M97 53L90 66M118 65L113 75"/>
+      <use xlink:href="#lug" x="25" y="22"/>
+      <path d="M32 42L46 63H55L71 78" fill="none" stroke="#8c4925"/>
+      <path d="M25 30L34 41" stroke-width="4"/>
+    </g>
+    <g id="cradle">
+      <path d="M38 17H53L62 24V39L51 46H38Z" fill="#3c5863"/>
+      <path d="M34 15H43V49H34Z" fill="#758992"/>
+      <path d="M48 29L123 73M56 36L93 85" stroke-width="8"/>
+      <path d="M48 29L123 73M56 36L93 85" stroke="#697e86" stroke-width="4"/>
+      <use xlink:href="#shoe"/>
+    </g>
+    <g id="exchanger">
+      <path d="M87 51L97 46H145L157 55V85L125 90L87 76Z" fill="#283b43"/>
+      <path d="M108 47V38L115 32H133L140 39V47" fill="none" stroke-width="9"/>
+      <path d="M108 47V38L115 32H133L140 39V47" fill="none" stroke="#da8d43" stroke-width="4"/>
+      <path d="M97 53H144L150 59V72H97Z" fill="#142630"/>
+      <path d="M102 55V68M110 55V68M118 55V68M126 55V68M134 55V68M142 57V68" stroke="#dda366" stroke-width="4"/>
+      <path d="M102 56H142M102 64H142" stroke="#fcb85b" stroke-width="1.4"/>
+      <path d="M84 49H98V72H84L81 67V54Z" fill="url(#enamel)"/>
+      <path d="M146 47H158V77H146Z" fill="url(#enamel)"/>
+      <path d="M90 78L122 92L161 84" fill="none" stroke-width="6"/>
+      <path d="M101 80L121 88L156 81" fill="none" stroke="#d0883b" stroke-width="3"/>
+    </g>
+    <g id="tail">
+      <use xlink:href="#cradle"/>
+      <use xlink:href="#cradle" transform="translate(0 240) scale(1 -1)"/>
+      <path d="M113 73H153L164 91V149L153 167H113L101 149V91Z" fill="url(#metal)"/>
+      <path d="M138 67H157L168 85V155L157 173H138Z" fill="url(#enamel)"/>
+      <path d="M149 70V170M157 88V152" stroke-width="1.7" stroke="#6b7b7c"/>
+      <path d="M162 89H174V151H162Z" fill="url(#foil)"/>
+      <path d="M174 95H182V145H174Z" fill="url(#metal)"/>
+      <path d="M181 99H192V108H181ZM181 132H192V141H181Z" fill="#829ca1"/>
+      <use xlink:href="#exchanger"/>
+      <use xlink:href="#exchanger" transform="translate(0 240) scale(1 -1)"/>
+      <use xlink:href="#lug" x="136" y="80"/>
+      <use xlink:href="#lug" x="136" y="160"/>
+      <path d="M93 98L108 92H121L130 99V141L121 148H108L93 142Z" fill="url(#foil)"/>
+      <path d="M97 99V141M107 95V145M120 96V144M132 97V143" fill="none" stroke-width="3.5"/>
+      <path d="M94 106H107V134H94Z" fill="url(#enamel)"/>
+      <path d="M32 80Q66 91 83 105Q91 111 100 110V130Q91 129 83 135Q66 149 32 160Z" fill="url(#metal)" stroke-width="3.5"/>
+      <path d="M44 85Q55 120 44 155M55 90Q66 120 55 150M66 96Q75 120 66 144M77 102Q84 120 77 138" fill="none" stroke="#16242c" stroke-width="5"/>
+      <path d="M44 85Q55 120 44 155M55 90Q66 120 55 150" fill="none" stroke="#a8bcc2" stroke-width="2"/>
+      <path d="M66 96Q75 120 66 144M77 102Q84 120 77 138" fill="none" stroke="#df9744" stroke-width="2"/>
+      <path d="M86 103H94V137H86Z" fill="url(#foil)"/>
+      <ellipse cx="32" cy="120" rx="13" ry="40" fill="url(#enamel)" stroke-width="3.5"/>
+      <ellipse cx="32" cy="120" rx="8" ry="34" fill="#101a21" stroke-width="1.3"/>
+      <path d="M32 91Q19 121 32 149" fill="none" stroke="#47616f" stroke-width="2"/>
+      <path d="M129 101H154V139H129Z" fill="#f7f4e4"/>
+      <path d="M134 108H149M134 114H149M134 120H149M134 126H149M134 132H149" stroke-width="2"/>
+    </g>
+    <g id="joint">
+      <path d="M-7-5L-3-9H4L7-5V5L4 9H-3L-7 5Z" fill="#879da4"/>
+      <path d="M-2-7V7M3-7V7" stroke-width="1.8"/>
+    </g>
+    <g id="port">
+      <path d="M0-9H12V9H0Z" fill="url(#foil)"/>
+      <path d="M12-13H19V13H12Z" fill="url(#metal)"/>
+      <path d="M19-9H23V9H19Z" fill="#b8d6da"/>
+      <path d="M15-10V10" stroke="#fbf0d6" stroke-width="1.4"/>
+    </g>
+    <g id="strap">
+      <path d="M-5-41H5V41H-5Z" fill="url(#metal)" stroke-width="2"/>
+      <path d="M-2-38V38" stroke-width="1.6" stroke="#f0eee2"/>
+      <path d="M-7-34H7V-25H-7ZM-7 25H7V34H-7Z" fill="#80979f" stroke-width="2"/>
+      <path d="M-3-30H3M-3 29H3" stroke="#e4e8da" stroke-width="2"/>
+    </g>
+    <g id="cut">
+      <!-- Insulation ring and the open, unpressurised inner vessel. -->
+      <path d="M23-27H135Q157-27 157 0Q157 27 135 27H23Q1 27 1 0Q1-27 23-27Z" fill="#b5c6c6" stroke-width="3"/>
+      <path d="M26-23H132Q153-23 153 0Q153 23 132 23H26Q5 23 5 0Q5-23 26-23Z" fill="url(#glass)" stroke-width="2"/>
+      <path d="M27-19H131M27 19H131M21-12V12M138-12V12" stroke="#516670" fill="none" stroke-width="1.5"/>
+      <path d="M40-17V17M80-17V17M120-17V17" fill="none" stroke="#405763" stroke-width="1.6"/>
+      <path d="M6 0H14M144 0H152" stroke="#b2c0c2" stroke-width="2"/>
+    </g>
+    <g id="pump">
+      <rect x="-20" y="-20" width="40" height="40" rx="6" fill="url(#metal)"/>
+      <circle r="15" fill="#192934"/>
+      <circle r="10" stroke="#db9856" stroke-width="3" fill="#485f69"/>
+      <path d="M0-11V11M-9-5L9 5M-9 5L9-5" fill="none" stroke="#a9c0c7" stroke-width="2"/>
+      <circle r="4.5" fill="#f6e9d4" stroke-width="1.5"/>
+    </g>
+    <g id="thermos">
+      <!-- Upper, port-side hydrogen dome and multilayer blanket. -->
+      <path d="M301 18H479C501 18 514 35 514 58S501 98 479 98H301C276 98 262 82 262 58S276 18 301 18Z" fill="url(#foil)" stroke-width="3.5"/>
+      <path d="M272 37L287 44L276 58L289 81L273 73M505 36L492 46L504 50L499 69L506 78" fill="none" stroke="#a15725" stroke-width="2"/>
+      <path d="M275 32L285 39L280 55M494 27L504 44M487 82L502 72" fill="none" stroke="#ffd483" stroke-width="2.5"/>
+      <path d="M302 19H476V97H302Z" fill="url(#enamel)"/>
+      <path d="M409 20H479V96H409Z" fill="url(#foil)"/>
+      <path d="M409 28V90M424 21V96M439 21V96M454 21V96" stroke="#ad6526" stroke-width="1.8"/>
+      <path d="M367 21H388V96H367Z" fill="#a061e6"/>
+      <use xlink:href="#strap" x="300" y="58"/>
+      <use xlink:href="#strap" x="478" y="58"/>
+      <use xlink:href="#cut" x="310" y="58"/>
+      <path d="M300 14L307 8H467L477 14M322 9V19M450 9V19" fill="none" stroke-width="5"/>
+      <path d="M309 8H465" stroke="#a9b9ba" stroke-width="2.3"/>
+      <path d="M340 8H365M397 8H420" stroke="#ad6ff5" stroke-width="5"/>
+      <use xlink:href="#port" transform="translate(263 58) scale(-1 1)"/>
+      <use xlink:href="#port" x="513" y="58"/>
+      <path d="M243 57H230L221 66V89" fill="none" stroke-width="11"/>
+      <path d="M243 57H230L221 66V89" fill="none" stroke="#b290f4" stroke-width="5"/>
+      <path d="M266 85H295V98H266Z" fill="#d8ddd0"/>
+      <path d="M270 88H285M270 94H285" stroke-width="2.5"/>
+      <!-- Lower, starboard oxygen tank, shorter to clear the sensor bench. -->
+      <path d="M244 142H419C441 142 455 159 455 182S441 222 419 222H244C221 222 207 205 207 182S221 142 244 142Z" fill="url(#foil)" stroke-width="3.5"/>
+      <path d="M220 151L229 161L218 175L235 201L222 207M445 158L434 172L448 180L437 196L441 209" fill="none" stroke="#ac5a26" stroke-width="2.5"/>
+      <path d="M220 166L216 182L227 194M432 150L446 165" fill="none" stroke="#ffdc89" stroke-width="2"/>
+      <path d="M244 143H419V221H244Z" fill="url(#enamel)"/>
+      <path d="M252 143H329V221H252Z" fill="url(#metal)" stroke-width="1.8"/>
+      <path d="M306 143H326V221H306Z" fill="#29be82"/>
+      <use xlink:href="#strap" x="243" y="182"/>
+      <use xlink:href="#strap" x="420" y="182"/>
+      <use xlink:href="#cut" x="253" y="182"/>
+      <path d="M243 225L251 232H409L420 225M266 232V222M395 232V222" fill="none" stroke-width="5"/>
+      <path d="M252 232H408" stroke="#b7c3c1" stroke-width="2.3"/>
+      <path d="M280 232H307M337 232H366" stroke="#28b581" stroke-width="5"/>
+      <use xlink:href="#port" transform="translate(208 182) scale(-1 1)"/>
+      <use xlink:href="#port" x="454" y="182"/>
+      <path d="M196 174V162L211 147V132" fill="none" stroke-width="10"/>
+      <path d="M196 174V162L211 147V132" fill="none" stroke="#57d4a4" stroke-width="4"/>
+      <path d="M427 208H453V221H427Z" fill="#dbe1dc"/>
+      <path d="M432 212H448M432 217H448" stroke-width="2.5"/>
+    </g>
+    <g id="bridge">
+      <path d="M229 124L258 82M456 175L510 115M521 109L502 79M493 126L530 170M550 120L548 156" stroke-width="12"/>
+      <path d="M229 124L258 82M456 175L510 115M521 109L502 79M493 126L530 170M550 120L548 156" stroke="#879aa4" stroke-width="5"/>
+      <path d="M201 100H555V140H201Z" fill="url(#metal)" stroke-width="3"/>
+      <path d="M210 106H551V134H210Z" fill="#182731"/>
+      <path d="M205 102H540M205 138H546" stroke="#d7e1de" stroke-width="2.5"/>
+      <path d="M231 108H371M248 132H377M469 111H536M471 132H539" stroke="#dd9047" stroke-width="3"/>
+      <use xlink:href="#pump" x="222" y="97"/>
+      <use xlink:href="#pump" x="222" y="141"/>
+      <path d="M197 115H226V123H197Z" fill="#df8a43"/>
+      <path d="M244 101H255V139H244Z" fill="url(#enamel)"/>
+      <path d="M260 95H311V137H260Z" fill="url(#enamel)" stroke-width="3"/>
+      <path d="M263 98H308V105H263ZM263 127H308V134H263Z" fill="#ffb64e" stroke="none"/>
+      <path d="M267 98L273 105M276 98L282 105M285 98L291 105M294 98L300 105M267 127L273 134M276 127L282 134M285 127L291 134M294 127L300 134" stroke-width="3"/>
+      <path d="M265 108H306V124H265Z" fill="#273b45" stroke-width="1.8"/>
+      <path d="M270 111V121M279 111V121M288 111V121M297 111V121" stroke="#93b1b4" stroke-width="4"/>
+      <path d="M487 105L511 134L532 106M475 113L499 136L520 106L539 127" fill="none" stroke="#81989c" stroke-width="4"/>
+      <path d="M534 99H548V141H534Z" fill="url(#foil)"/>
+      <path d="M555 105H566V116H555ZM555 124H566V135H555Z" fill="url(#metal)"/>
+    </g>
+    <g id="wing">
+      <path d="M0 9L17 1L34 9L21 7L17 10L13 7ZM3 11L12 9L16 12V24L11 14Z" fill="#18262e" stroke="none"/>
+      <path d="M31 11L22 9L18 12V24L23 14ZM15 26L17 22L19 26Z" fill="#ef5829" stroke="none"/>
+    </g>
+    <g id="livery">
+      <path d="M316 108L322 102H479L485 108V132L479 138H322L316 132Z" fill="#f6f2e4" stroke-width="3.6"/>
+      <path d="M442 103H478L484 109V131L478 137H442Z" fill="#22343c" stroke-width="2"/>
+      <use xlink:href="#wing" transform="translate(320 107)"/>
+      <!-- The ship name is cut from the enamel in block capitals. -->
+      <g fill="#17252d" stroke="none" fill-rule="evenodd" transform="translate(356 111) scale(.95 1)">
+        <path d="M0 0H3V7H7V0H10V18H7V10H3V18H0Z"/>
+        <path d="M12 18L15 0H22L24 18H20L19.6 14H16L15.5 18ZM16.2 11H19.4L18.9 3H17.2Z"/>
+        <g id="letter-r"><path d="M26 0H34L37 3V9L35 11L38 18H34L31 11H29V18H26ZM29 3V8H33L34 7V4L33 3Z"/></g>
+        <use xlink:href="#letter-r" x="14"/>
+        <path d="M54 0H58V18H54ZM61 0H71V3H65V7H70V10H65V15H71V18H61Z"/>
+        <use xlink:href="#letter-r" x="47"/>
+      </g>
+      <path d="M449 111L452 108H461L464 111V129L461 132H452L449 129ZM454 113V127H459V113ZM466 112L472 108H477V132H471V115L466 118Z" fill-rule="evenodd" fill="#f7f4e5" stroke="none"/>
+      <path d="M318 112V128M485 112V128" stroke="#f1662b" stroke-width="4"/>
+      <g transform="translate(262 43)">
+        <rect width="41" height="30" rx="5" fill="#2b1f42"/>
+        <path d="M4 5H9V13H16V5H21V25H16V17H9V25H4ZM24 12L27 10H34L37 13V18L29 22H37V26H24V21L33 16V14H28V16H24Z" stroke="none" fill="#fcf5ee"/>
+        <path d="M4 28H37" stroke="#b17aec" stroke-width="3.5"/>
+      </g>
+      <g transform="translate(417 167)">
+        <rect width="41" height="30" rx="5" fill="#123d34"/>
+        <path d="M4 9L8 5H17L21 9V21L17 25H8L4 21ZM9 10V20H16V10ZM24 12L27 10H34L37 13V18L29 22H37V26H24V21L33 16V14H28V16H24Z" fill-rule="evenodd" fill="#fcf5ee" stroke="none"/>
+        <path d="M4 28H37" stroke="#3ad695" stroke-width="3.5"/>
+      </g>
+      <rect x="312" y="84" width="154" height="14" rx="3" fill="#101e29" stroke-width="1.4"/>
+      <rect x="255" y="142" width="154" height="14" rx="3" fill="#101e29" stroke-width="1.4"/>
+    </g>
+    <g id="eye">
+      <circle r="15" fill="url(#foil)"/>
+      <circle r="11.5" fill="#2e4e62" stroke="#111d27" stroke-width="3"/>
+      <circle r="6" fill="#111f26" stroke-width="1.6"/>
+      <path d="M-7-3Q-5-8 1-8" fill="none" stroke="#79ddff" stroke-width="3"/>
+      <circle cx="4" cy="5" r="2.4" fill="#aff4ff" stroke="none"/>
+    </g>
+    <g id="guidance">
+      <!-- Two optical apertures and a side-looking reflector carried
+           by the bracket above the shorter starboard vessel. -->
+      <path d="M484 149L516 125L550 152M496 210H544L568 188M498 153L555 180" stroke-width="10" fill="none"/>
+      <path d="M484 149L516 125L550 152M496 210H544L568 188M498 153L555 180" stroke="#809399" stroke-width="5" fill="none"/>
+      <path d="M485 151H541L551 161V200L541 210H485L477 201V160Z" fill="url(#foil)" stroke-width="3"/>
+      <path d="M484 157H543V204H484Z" fill="url(#enamel)"/>
+      <path d="M490 163H537L542 168V192L537 197H490L484 191V170Z" fill="#1c303b"/>
+      <use xlink:href="#eye" transform="translate(502 180) scale(.83)"/>
+      <use xlink:href="#eye" transform="translate(528 178) scale(.56)"/>
+      <path d="M521 191H534" stroke="#e15b2b" stroke-width="3"/>
+      <path d="M489 151H531M489 210H531" stroke="#f3e7cd" stroke-width="3"/>
+      <path d="M549 160H560V201H549Z" fill="url(#metal)"/>
+      <path d="M561 183H578V193H561Z" fill="url(#foil)"/>
+      <path d="M560 169H602" stroke-width="3"/>
+      <path d="M564 169H575" stroke="#f26c2a" stroke-width="5"/>
+      <g transform="translate(577 188) rotate(34)">
+        <path d="M5-29Q-24 0 5 29L11 29V-29Z" fill="url(#enamel)"/>
+        <path d="M-6-12Q-13 0-6 12" fill="none" stroke="#e77c32" stroke-width="4"/>
+        <ellipse cx="10" rx="10" ry="30" fill="#dfe5dc" stroke-width="2.5"/>
+        <ellipse cx="10" rx="6" ry="23" fill="#96aab0" stroke-width="1.3"/>
+        <path d="M9-27L35 0L9 27M12 0H37" fill="none" stroke-width="2"/>
+        <path d="M32-4H43V4H32Z" fill="#ef8134"/>
+      </g>
+      <use xlink:href="#lug" x="575" y="186"/>
+    </g>
+    <g id="dock">
+      <!-- Off-axis alignment camera, chequer, twin reagent lines
+           and the driven capture ring. -->
+      <path d="M601 97L618 71H642L656 88M599 143L621 165H652L661 147" fill="none" stroke-width="8"/>
+      <path d="M601 97L618 71H642L656 88M599 143L621 165H652L661 147" fill="none" stroke="#e89649" stroke-width="4"/>
+      <path d="M584 95H599V145H584Z" fill="url(#metal)"/>
+      <path d="M593 89H611V151H593Z" fill="url(#enamel)"/>
+      <path d="M605 81H619V159H605Z" fill="url(#metal)"/>
+      <path d="M619 87L642 91L651 81H671V159H651L642 149L619 153Z" fill="url(#foil)"/>
+      <path d="M623 93V148M633 95V145M644 93V149M672 82V158" stroke="#855432" stroke-width="1.6"/>
+      <path d="M612 92H665M612 148H665" stroke-width="8"/>
+      <path d="M612 92H665M612 148H665" stroke="#bccacc" stroke-width="4"/>
+      <path d="M618 103H650V137H618Z" fill="#263942"/>
+      <path d="M623 110H645M623 130H645" stroke="#f7f3e6" stroke-width="4"/>
+      <path d="M621 120H647" stroke="#ff6730" stroke-width="5"/>
+      <path d="M650 78H662V162H650Z" fill="url(#enamel)"/>
+      <path d="M664 80H676V160H664Z" fill="url(#metal)"/>
+      <path d="M660 82V158" stroke="#fe6b30" stroke-width="4"/>
+      <ellipse cx="677" cy="120" rx="12" ry="43" fill="url(#metal)"/>
+      <path d="M679 78H688V162H679Q661 120 679 78Z" fill="#19272f"/>
+      <ellipse cx="688" cy="120" rx="16" ry="42" fill="url(#enamel)" stroke-width="3"/>
+      <ellipse cx="689" cy="120" rx="11" ry="35" fill="#101b22" stroke-width="2"/>
+      <ellipse cx="690" cy="120" rx="6" ry="26" fill="#4c6572" stroke="#7e979e" stroke-width="2.3"/>
+      <path d="M686 103H697M682 120H695M686 137H697" stroke-width="5"/>
+      <path d="M691 91H697M691 149H697" stroke="#f8c367" stroke-width="4"/>
+      <path d="M668 79H680V86H668ZM666 101H674V111H666ZM666 129H674V139H666ZM668 154H680V161H668Z" fill="#f3a150" stroke-width="2"/>
+      <path d="M686 77H698V83H686ZM686 157H698V163H686Z" fill="#9baeb2"/>
+      <path d="M596 81V52L608 41H635L648 58V76" fill="none" stroke-width="8"/>
+      <path d="M596 81V52L608 41H635L648 58V76" fill="none" stroke="#9aadb4" stroke-width="4"/>
+      <path d="M603 46H648L656 54V73H603Z" fill="url(#enamel)"/>
+      <path d="M613 52H638V68H613Z" stroke-width="1.5" fill="#293b43"/>
+      <path d="M614 53H622V60H614ZM622 60H630V67H622ZM630 53H637V60H630Z" fill="#fbf6e7" stroke="none"/>
+      <path d="M648 48H659V70H648Z" fill="url(#foil)"/>
+      <use xlink:href="#eye" transform="translate(662 59) scale(.63)"/>
+      <path d="M586 113H601M586 127H601" stroke="#283941" stroke-width="6"/>
+      <path d="M586 113H599" stroke="#bc8fff" stroke-width="3"/>
+      <path d="M586 127H599" stroke="#4bdc98" stroke-width="3"/>
+    </g>
+    <g id="jet">
+      <path d="M-8 22L-11 2H7L11 22" fill="#40545d"/>
+      <path d="M-18 0H18V14H-18Z" fill="url(#enamel)"/>
+      <path d="M-14 1V13M14 1V13" stroke="#778f94" stroke-width="2.5"/>
+      <path d="M-18 4L-28 1V13L-18 10ZM18 4L28 1V13L18 10ZM-4 0L-6-7H6L4 0Z" fill="url(#metal)" stroke-width="2.4"/>
+      <circle cy="7" r="5" fill="#b76d37" stroke-width="2.5"/>
+    </g>
+    <path id="level" d="M20 0H126Q146 0 146 22Q146 44 126 44H20Q0 44 0 22Q0 0 20 0Z" stroke="none"/>
+    <g id="baffles" fill="none" stroke-width="1.7">
+      <path d="M22 5H124Q134 5 137 14" stroke="white" stroke-opacity=".76" stroke-width="3"/>
+      <path d="M9 32Q15 39 24 39H123Q136 39 141 28" stroke="#213742" stroke-opacity=".36"/>
+      <path d="M30 2V42M58 2V42M86 2V42M114 2V42" stroke="#16252c" stroke-opacity=".25"/>
+      <path d="M32 4V40M60 4V40M88 4V40M116 4V40" stroke="white" stroke-opacity=".26"/>
+      <path d="M12 22H134" stroke="#16252c" stroke-opacity=".2" stroke-width="2.4"/>
+    </g>
+  </defs>
+  <!-- Locating axes stay visible through the two assembly breaks. -->
+  <g fill="none" stroke="#8a999a" stroke-width="1.6">
+    <path d="M11 120H708M135 76H191M157 162H190M510 81H609M539 152H609"/>
+    <path d="M182 66V84M176 70H188M575 72V90M568 81H582M575 145V160M568 152H582" stroke-width="1.4"/>
+  </g>
+  <use xlink:href="#tail"/>
+  <use xlink:href="#thermos"/>
+  <use xlink:href="#bridge"/>
+  <use xlink:href="#livery"/>
+  <use xlink:href="#guidance"/>
+  <use xlink:href="#dock"/>
+  <use xlink:href="#jet" x="478" y="11"/>
+  <use xlink:href="#jet" transform="translate(420 229) scale(1 -1)"/>
+  <g transform="translate(8 250)"><use xlink:href="#level" fill="url(#fuel)"/><use xlink:href="#baffles"/></g>
+  <g transform="translate(166 250)"><use xlink:href="#level" fill="url(#oxidizer)"/><use xlink:href="#baffles"/></g>
+</svg>

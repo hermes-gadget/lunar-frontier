@@ -82,6 +82,8 @@ var _advance_power:={}
 var _remote_cuts:={}
 var _watch:=preload("res://scripts/frontier/industry/watch_order.gd").new()
 var _tracked_shift:=false
+var _service_watch:=preload("res://scripts/frontier/port/service_watch.gd").new()
+var _service_shift:=false
 var _mine_wait:=0.
 var _mesh:={}
 var _rng:=RandomNumberGenerator.new()
@@ -851,13 +853,17 @@ func solar_position(offset:float)->Vector3:
 func sunlight(point:Vector3,offset:=0.)->float:
 	return daylight.light(self,point,offset)
 
-func advance(seconds:int,tracked:=false,guarded:=false)->void:
+func advance(seconds:int,tracked:=false,guarded:=false,pad_id:=0,goal:="")->void:
 	var zone:=hab.zone_at(actor.position)
 	if zone in hab.pieces and hab.pieces[zone].kind=="shaft":
 		report("Shift clock","Step onto the landing before advancing time")
 		return
 	if freight.riding or port.in_flight() or not actor.is_on_floor():
 		report("Shift clock","Reach stable ground first")
+		return
+	_service_shift=pad_id>0 and _service_watch.begin(port,pad_id,goal)
+	if pad_id and not _service_shift:
+		report("Service watch","Cargo or clearance changed. Check the selected pad.")
 		return
 	_tracked_shift=tracked and _watch.begin(self)
 	if tracked and not _tracked_shift:
@@ -994,6 +1000,13 @@ func _simulate(dt:float,suit:=true)->void:
 					fast=0
 					report("Order ready",works.target_name(pilot.checklist)+"   ·   All parts available here")
 				elif stop!="":_halt(stop)
+			if fast and _service_shift:
+				var result:=_service_watch.check(port)
+				if result in ["Installed","Loaded","Cleared"]:
+					fast=0
+					var note:String={"Installed":"Flight set installed","Loaded":"Both tanks filled","Cleared":"Service checks passed"}[result]
+					report(note,"Pad %03d   /   Review Spaceport before launch"%_service_watch.pad)
+				elif result!="":_halt(result)
 			if ops.forge.is_empty() and _advance<=0.:fast=0
 	if net.event_in()<=120. and not _solar_alert:
 		_solar_alert=true

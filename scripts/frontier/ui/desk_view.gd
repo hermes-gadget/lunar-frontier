@@ -68,6 +68,8 @@ func draw(b)->void:
 		b.manifest.mass(b,Rect2(frame.position,Vector2(frame.size.x,77.)))
 		frame=frame.grow_individual(0,-78.,0,0)
 	var remaining:=F.index(b,frame,_picture,86. if b.page in ["catalog","configure","plan","craft","port"] else 81.)
+	if b.page=="port" and b.context.get("turnaround",false) and b.current().get("id","")!="back":
+		Cards.Programme.Service.clock(b,remaining)
 	if b.page=="dispatch" and b.rows and remaining.size.y>89.:
 		Cards.Freight.alignment(b,remaining.grow_individual(0,-15.,0,0))
 	if b.amount_edit:F.keys(b,left,[["0–9","Quantity"],["Enter","Set"],["Esc","Cancel"]])

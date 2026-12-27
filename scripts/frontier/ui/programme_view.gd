@@ -7,6 +7,7 @@ const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
+const Service:=preload("res://scripts/frontier/ui/service_view.gd")
 const INSIGNIA:=preload("res://assets/identity/insignia.svg")
 
 static func patch(b,r:Rect2,era:int,locked:bool)->void:
@@ -45,7 +46,8 @@ static func _road(b,r:Rect2,era:int,live:int)->void:
 
 static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.page=="port":
-		if b.context.get("checklist",false):_checks(b,r,e)
+		if b.context.get("turnaround",false):Service.draw(b,r,e)
+		elif b.context.get("checklist",false):_checks(b,r,e)
 		else:_port(b,r,e)
 		return true
 	if b.page!="orders":return false

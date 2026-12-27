@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Spaceport now offers a Service watch. Its Harrier drawing shows what is installed. Fuel gauges, the stock ledger and linked stations update together. The watch follows one pad until its next cargo or clearance handover, with a 30-minute limit, Grid watch protections and an explicit launch command.
+
 Cargo now subtracts from the live stack on either side of a transfer after All. Destination capacity remains a separate check at confirmation.
 
 Terns check Kestrel and the connected trailer against the recorded road in both directions. Occupied bays prevent a purchase, an occupied approach holds a paid load and Fleet can mark the obstruction. The system follows the recorded grade even outside visual range.
