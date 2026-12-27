@@ -7,6 +7,7 @@ signal milestone(id:String)
 const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const Solid:=preload("res://scripts/structures/solid.gd")
+const Suit:=preload("res://scripts/crew/field_body.gd")
 const Craft:=preload("res://assets/nadir/nadir.glb")
 const Lighting:=preload("res://scripts/world/lighting.gd")
 const Channel:=preload("res://scripts/audio/watch_channel.gd")
@@ -26,6 +27,7 @@ var lamp:=SpotLight3D.new()
 var channel:=Channel.new()
 var hands:=preload("res://scripts/crew/field_hands.gd").new()
 var lower:=preload("res://scripts/crew/field_lower.gd").new()
+var silhouette:Suit
 var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
 var ops:=preload("res://scripts/frontier/sim/field_ops.gd").new()
 var commission:=preload("res://scripts/frontier/sim/commission.gd").new()
@@ -241,7 +243,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 func snapshot()->Dictionary:
 	return {"schema":Manifest.FORMAT,"seed":world_seed,"district":district,"pilot":pilot.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"pitch":actor.pitch,"yaw":actor.yaw,
-			"rail_step":actor.rail_step,"crouched":actor.crouched},
+			"rail_step":actor.rail_step,"crouched":actor.crouched,"tucked":actor.tucked},
 		"next_id":next_id,"seconds":elapsed,"sandbox":sandbox,"unlimited":unlimited,
 		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
 		"hab":hab.save(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
@@ -252,7 +254,7 @@ func restore(s:Dictionary)->void:
 	next_id=s.next_id
 	elapsed=s.seconds
 	actor.warp(s.actor.p,s.actor.yaw,s.actor.pitch)
-	actor.resume_crouch(s.actor.get("crouched",false))
+	actor.resume_crouch(s.actor.get("crouched",false),s.actor.get("tucked",false))
 	actor.velocity=s.actor.v
 	actor.resume_step(s.actor.get("rail_step"))
 	camera.transform=actor.eye_transform()
@@ -1080,6 +1082,7 @@ func _physics_process(dt:float)->void:
 		geo.follow(actor.position,camera.position)
 		hands.hide()
 		lower.hide()
+		if silhouette:silhouette.sample(dt,Suit.View.OFF,lower,hands,actor.pitch)
 		lamp.visible=false
 		return
 	if _flight_active:
@@ -1120,7 +1123,15 @@ func _physics_process(dt:float)->void:
 	var gathering:bool=_held!="" and _resource.get("id")==_held and show and show_hands
 	hands.harvesting(gathering,mining_t,_resource.get("pos",Vector3.ZERO),_resource.get("kind")=="seam")
 	hands.sample(dt,actor,work.tool!="",show and show_hands,actor.view_motion)
-	lower.sample(dt,show and show_hands,actor.comfortable)
+	var view:=Suit.View.OFF
+	if not freight.riding and not actor.comfortable:
+		if work.mast:view=Suit.View.SURVEY
+		elif show_hands and lighting.sun.shadow_enabled:view=Suit.View.SHADOW
+	if view!=Suit.View.OFF and not silhouette:
+		silhouette=Suit.new()
+		silhouette.setup(actor,lower,hands,lamp)
+	lower.sample(dt,show and show_hands,actor.comfortable,view!=Suit.View.OFF,view==Suit.View.SURVEY)
+	if silhouette:silhouette.sample(dt,view,lower,hands,actor.pitch)
 	var audible:=not book.visible and not map.visible
 	Observations.sample(self,audible)
 	channel.tick(dt,audible)

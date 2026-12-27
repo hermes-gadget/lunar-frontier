@@ -18,6 +18,8 @@ static func valid(state:Dictionary)->bool:
 	if not Pilot.valid(state.pilot):return false
 	if not Carrier.valid(state.freight):return false
 	if not state.actor.get("crouched",false) is bool:return false
+	if not state.actor.get("tucked",false) is bool:return false
+	if state.actor.get("tucked",false) and not state.actor.get("crouched",false):return false
 	if not Collection.valid(state):return false
 	if not Drawers.valid(state):return false
 	for k in ["p","v"]:

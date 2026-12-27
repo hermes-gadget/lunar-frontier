@@ -127,7 +127,7 @@ const ARTICLES:={
 		"steps":[
 			["Profile","Aim into the entrance. Check the end view for walking clearance and leave space for services. Width and height are independent."],
 			["Gradient","A negative grade descends away from you. A 10% grade changes height by one metre in ten. Keep a rail approach within 14%."],
-			["Passage","Route pipes above the walkway. Put away the build tool and hold Precision to crouch under a low span. Move clear to stand.",[["back","Put away"],["slow","Hold to crouch"]]]]},
+			["Passage","Hold Precision to crouch. Your knees tuck under low pipes and cables. Leave over 1.12 m for the pack or 1.9 m to walk upright. Back out if the gap narrows.",[["back","Put away"],["slow","Hold to crouch"]]]]},
 	"plans":{"chapter":2,"title":"Save a design","note":"What moves with a copy","icon":"blueprints","link":"blueprints",
 		"terms":"blueprint template anchor design library selection sample copy layout reconnect materials storage",
 		"keys":[["action","Select piece"],["survey","Review selection"]],

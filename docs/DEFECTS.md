@@ -148,6 +148,8 @@
 | F142 | The laboratory objective suggested any breathable room. Freight listed a target without a qualifying vehicle, terminal or action. | Name the suitable modules and the prefabricated W03 wing. Read the real delivery count. Link to road and rail guides, kit prices and live line control. Distinguish a full unload from a partial transfer. |
 | F143 | Inez claimed to stand on an empty ramp, announced a loss of sunlight after nightfall and could cheer a cargo train as a truck. | Use the original greeting up to the natural pause after her name. Trigger observations from confirmed local shade and the first Tern leaving with a load. Check again when the desk closes. |
 | F144 | A solar array about to enter shade could keep interrupting a factory with ample stored energy or fission supply. | Keep ordinary shift alerts. Grid watch tests the threatened grid under its present load, revisits sustained shade and stops on a projected shortfall or trip. Forecasts cannot promise future fuel deliveries or unchanged demand. |
+| F145 | A 1.197 m sloping pipe caught the crouched pilot at the Frost Basin workshop. Standing up could swing the rucksack through the back of the pipe. | Tuck to 1.12 m only during a crouched crossing. Keep full shoulder width, sweep the pack before both rises, preserve the pose in a save and give a sidestep prompt at a genuinely low joint. |
+| F146 | The input trace drew a belt from an unrelated press for reduction drives already made inside the cell. | Only trace incoming routes for unmet or moving inputs. Keep committed parts at their owning machine. Locations opens real stock and active jobs without replacing a pin. |
 
 ## Original campaign archive
 

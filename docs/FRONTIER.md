@@ -47,7 +47,7 @@ After tracking an order, open **Inventory → Nearby → Collect tracked parts**
 
 Use **Field desk → Packing list** before a longer trip. Combine buildings and loose supplies, or adapt a list under **Examples**. A second press on the same example fills gaps without doubling the quantities. Use left and right to choose a count, then add or remove it. **Plan parts** prices the combined ingredients. **Track on visor** lets individual workshops propose their share of the job. The list stays in your save even if you track a different job.
 
-Close the construction tool and hold **Precision** to crouch. A standing suit needs 1.9 m of headroom. Crouching reduces that to 1.25 m. Release the control after passing under a pipe. If your shoulders would still touch it, take another step before trying to stand. Cargo cases within 4.5 m of each other share a visor label. Use **Nearby** to browse each stack. Recovery labels stay separate.
+Close the construction tool and hold **Precision** to crouch. A standing suit needs 1.9 m of headroom. Crouching reduces that to 1.25 m. Hold it and keep walking to tuck your knees under a lower service pipe or cable. At full tuck you still need about 1.12 m plus clearance. If the visor says the run is too low, back up or sidestep toward a higher section. Release Precision after crossing. The suit stays down until your pack and helmet have room to rise. Cargo cases within 4.5 m of each other share a visor label. Use **Nearby** to browse each stack. Recovery labels stay separate.
 
 To cross a raised belt, walk right up to its side and jump while facing across it. The suit can brace against guides up to 1.5 m above your boots. A taller span needs a crossing or clearance underneath.
 
@@ -247,7 +247,7 @@ If you already have a supply of wire and plate, put it in reach of the machines.
 
 ## Put a workshop to work
 
-Use **Trace inputs** to see what the current run still needs. **In buffer** means that part is ready at the machine. **In batch** means the machine has already taken it, even during a power cut. **Partial** means a delivery is coming and you still need more. Check the second line for future runs before adding another supply belt. Select the numbered **Mark** action to find a feeder even when the current run is covered.
+Use **Trace inputs** to see what the current run still needs. **In buffer** means that part is ready at the machine. **In batch** means the machine has already taken it, even during a power cut. **Partial** means a delivery is coming and you still need more. An ingredient already in the machine stays on its own page without an incoming route. Choose **Locations** to check future supplies. When you still need a delivery, follow the incoming path and use **Mark on visor** to locate its source or blockage.
 
 Under **Service → Drive speed**, use **Enter** or **A** for Slower and **X** for Faster. The lowest setting is 25%. The speed table shows demand, steady temperature and heat trips. A slower machine can run from a weaker grid but may use more energy per part.
 

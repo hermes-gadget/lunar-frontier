@@ -54,6 +54,7 @@ var _grade := 0.
 var _space: PhysicsDirectSpaceState3D
 var _posing:=false
 var _projection:=false
+var fold:=Vector2.ZERO
 var _facing := Transform3D.IDENTITY
 
 
@@ -226,6 +227,7 @@ func sample(_dt: float, enabled: bool, room := false, project_body := false, sur
 	var direction := velocity.normalized()
 	var dip := Engineer.EYE - (_actor.eye_transform().origin.y-_actor.position.y)
 	var crouch := smoothstep(.034,.175,dip)
+	fold=_actor.suit_fold()
 	var floating := smoothstep(.007,.21,_actor.airborne)
 	var motion := clampf(_actor.view_motion,0.,1.)
 	var run := smoothstep(Engineer.WALK,Engineer.RUN,speed)
@@ -233,6 +235,10 @@ func sample(_dt: float, enabled: bool, room := false, project_body := false, sur
 	var u := fposmod(_actor.stride,1.)
 	_grade = 1.-smoothstep(.78,.93,_actor.get_floor_normal().y) if _actor.is_on_floor() else 0.
 	var hips := Vector3(0.,.979-.081*crouch,.166+.010*crouch-.004*_grade)
+	# Settle onto the heels for a service crossing. Both legs still
+	# solve to their own planted ankles, including on a cross grade.
+	hips.y-=.503*fold.x+.080*fold.y
+	hips.z+=.044*fold.x+.027*fold.y
 	hips.x = (.008-.004*_grade)*_actor.leg*weight*sin(PI*u)*motion
 	hips.y -= (.007+.006*cos(TAU*u))*weight*motion
 	for leg in legs:
@@ -329,7 +335,7 @@ func _position_foot(leg: Leg, stride: float, direction: Vector3, weight: float, 
 	# less bend in the uphill knee while preserving each actual strike.
 	var grade := _grade
 	if travel>0.: travel *= 1.-grade
-	var base := Vector3(leg.side*.126,0.,-.065)+direction*travel
+	var base := Vector3(leg.side*(.126+.021*fold.x),0.,-.065)+direction*travel
 	if leg.lock:
 		var anchor := _facing.affine_inverse()*leg.imprint
 		anchor.y = 0.
@@ -355,7 +361,7 @@ func _position_foot(leg: Leg, stride: float, direction: Vector3, weight: float, 
 	leg.lift = lerpf(swing,.071+.044*leg.side*motion,floating)
 	tilt = lerpf(tilt,-.19*leg.side*motion,floating)
 	var slope := Basis(Quaternion(Vector3.UP,floor_plane.normal))
-	var splay := Basis(Vector3.UP,-.045*leg.side)
+	var splay := Basis(Vector3.UP,-(.045+.11*fold.x)*leg.side)
 	leg.sole_frame = slope*splay*Basis(Vector3.RIGHT,tilt)
 	leg.sole = base+Vector3.UP*(height+SHOE_GAP+leg.lift+.16*absf(sin(tilt)))
 	leg.ankle = leg.sole+leg.sole_frame*ANKLE
@@ -373,7 +379,8 @@ func _pose(leg: Leg, pelvis: Transform3D) -> void:
 	var distance := segment.length()
 	var axis := segment/distance
 	var folded := 1.-smoothstep(.49,.603,leg.hip.y-leg.ankle.y)
-	var outside := Vector3(leg.side*(.025-.103*folded-.07*_grade),0.,-1.)
+	# A deep squat brings both knees outside the chest plate.
+	var outside := Vector3(leg.side*(.025-.103*folded-.07*_grade+.27*fold.x),0.,-1.)
 	var pole := (outside-axis*outside.dot(axis)).normalized()
 	var advance := (leg.a*leg.a-leg.b*leg.b+distance*distance)/(2.*distance)
 	leg.knee = leg.hip+axis*advance+pole*sqrt(maxf(0.,leg.a*leg.a-advance*advance))

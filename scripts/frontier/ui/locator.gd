@@ -222,11 +222,13 @@ static func _trace(b)->void:
 	var due:Dictionary=w.net.queue_missing(id) if m.limited else {}
 	b.context.targets={}
 	for key:String in inputs:
-		var info:Dictionary=Trace.find(w.net,id,key)
+		# An inlet is a possible future route, not provenance. A cell
+		# commonly makes its own subassemblies earlier in the same queue.
+		var local:bool=key not in cycle.gap and key not in cycle.pending
+		var info:Dictionary={"focus":0,"source":0,"path":[],"why":"","rank":99} if local else Trace.find(w.net,id,key)
 		var note:="%d per cycle   ·   %d in buffer"%[inputs[key],m.stock.get(key,0)]
 		if cycle.paid:note="%d in batch   ·   %d in buffer"%[m.batch.get(key,0),m.stock.get(key,0)]
 		var noun:String="pipe" if w.net.items[key].fluid else "belt"
-		var local:bool=key not in cycle.gap and key not in cycle.pending
 		if not local and not info.focus:
 			b.row(key,w.item(key),note,"No incoming "+noun+" for this ingredient. Find stock nearby or plan a connection.","Locations","","NO LINE",b.WARN)
 			continue
@@ -246,10 +248,10 @@ static func _trace(b)->void:
 				advice="This run has its full supply."
 				if not cycle.gap.is_empty():advice="Still needed for this run    /    "+w.goods(cycle.gap)
 				elif not cycle.pending.is_empty():advice="On the way    /    "+w.goods(cycle.pending)
-			if not m.limited or due.has(key):
-				var later:String="Later runs" if not m.limited else "%d more needed"%due[key]
-				var source:String="%s at %03d"%[info.why,info.focus] if info.focus else "No "+noun+" connected"
-				advice+="\n"+later+"    /    "+source
+			if due.has(key):
+				advice+="\nLater orders need %d more. Check Locations for stock and active jobs."%due[key]
+			elif not m.limited:
+				advice+="\nCheck Locations for supplies for the next run."
 		else:
 			advice=_advice(w,info,key)
 			if key in cycle.gap and key in cycle.pending:
@@ -265,7 +267,7 @@ static func _trace(b)->void:
 		if info.focus:
 			detail+="\n\n%s   /   %.1f m\n%s"%[noun.capitalize(),length,route]
 			b.context.targets[key]=info.focus
-			action="Mark %03d"%info.focus if local else "Mark on visor"
+			action="Mark on visor"
 		var label:String=reason if local else reason.to_upper()
 		if not local and key in cycle.gap and key in cycle.pending:label="Partial"
 		b.row(key,w.item(key),note,detail,action,"Locations" if info.focus else "",label,b.OKAY if local or (info.rank<3 and label!="Partial") else b.WARN,

@@ -21,6 +21,7 @@ const RAIL_REACH := 1.50
 const EYE := 1.59
 const HEADROOM := 1.9
 const DUCK_HEIGHT := 1.25
+const TUCK_HEIGHT := 1.12
 const RADIUS := .341
 const MAX_GRADE := 40.
 const LOOK_LIMIT := 1.50
@@ -43,9 +44,15 @@ var _weight_shift := 0.
 var _moving := 0.
 var _dip := 0.
 var crouched:=false
+var tucked:=false
 var pipe_contact:=0.
+var line_blocked:=0.
 var overhead_cable:=false
-var _overhead:=PhysicsShapeQueryParameters3D.new()
+var _tuck_for:=0.
+var _line_stall:=0.
+var _overhead:PhysicsShapeQueryParameters3D
+var _shoulders:PhysicsShapeQueryParameters3D
+var _pack:=PhysicsShapeQueryParameters3D.new()
 var _hold := false
 var _floor_grace := 0.
 var _jump_in_progress := false
@@ -72,28 +79,71 @@ func make() -> void:
 	add_child(shape)
 	# Sweep just the part above the shoulders when getting up. Including
 	# the boots here would detect the ground on an incline.
+	_overhead=_clearance(HEADROOM)
+	_shoulders=_clearance(DUCK_HEIGHT)
+	# The rectangular service pack rotates up behind the shoulders.
+	# Its outer corners clear a diagonal pipe later than the helmet.
+	var bag:=BoxShape3D.new()
+	bag.size=Vector3(.50,1.08,.50)
+	_pack.shape=bag
+	_pack.margin=safe_margin
+	_pack.collision_mask=collision_mask
+	_pack.exclude=[get_rid()]
+
+func _clearance(height:float)->PhysicsShapeQueryParameters3D:
+	var query:=PhysicsShapeQueryParameters3D.new()
 	var clearance:=CapsuleShape3D.new()
 	clearance.radius=RADIUS
-	clearance.height=HEADROOM-DUCK_HEIGHT+2.*RADIUS
-	_overhead.shape=clearance
-	_overhead.collision_mask=collision_mask
-	_overhead.exclude=[get_rid()]
+	clearance.height=height-TUCK_HEIGHT+2.*RADIUS
+	query.shape=clearance
+	query.margin=safe_margin
+	query.collision_mask=collision_mask
+	query.exclude=[get_rid()]
+	return query
 
-func _posture(low:bool)->void:
-	if crouched==low:return
+func _posture(low:bool,tuck:=false)->void:
+	if crouched==low and tucked==tuck:return
 	crouched=low
-	if low:pipe_contact=0.
-	var height:=DUCK_HEIGHT if low else HEADROOM
+	tucked=low and tuck
+	pipe_contact=0.
+	line_blocked=0.
+	_line_stall=0.
+	if not low:_tuck_for=0.
+	var height:=TUCK_HEIGHT if tucked else DUCK_HEIGHT if low else HEADROOM
 	shape.shape.height=height
 	shape.position.y=height*.5
 
-func resume_crouch(low:bool)->void:
-	_posture(low)
-	_dip=HEADROOM-DUCK_HEIGHT if low else 0.
+func resume_crouch(low:bool,tuck:=false)->void:
+	_posture(low,tuck)
+	_dip=HEADROOM-(TUCK_HEIGHT if tucked else DUCK_HEIGHT if crouched else HEADROOM)
+	_tuck_for=0.
+	_line_stall=0.
 	pipe_contact=0.
+	line_blocked=0.
 	overhead_cable=false
 
-func _line_overhead()->void:
+func suit_fold()->Vector2:
+	# Use the exact same bend for the sight, the boots and the sun
+	# silhouette. Do not feed camera bob back into the knee joints.
+	return Vector2(smoothstep(.18,HEADROOM-DUCK_HEIGHT-.045,_dip),
+			smoothstep(HEADROOM-DUCK_HEIGHT,HEADROOM-TUCK_HEIGHT-.025,_dip))
+
+func _service_span(body:StaticBody3D,index:int)->bool:
+	# Cable drops and their support columns share the same Line body.
+	# A vertical pole cannot be cleared by lowering the helmet.
+	if not body or body.name!=&"Line":return false
+	var part:=body.shape_owner_get_owner(body.shape_find_owner(index)) as CollisionShape3D
+	if not part or not part.shape is CapsuleShape3D:return false
+	var axis:=part.global_basis.y
+	if absf(axis.y)>=.9:return false
+	# Aim for the local height of this span. Don't fold the suit for
+	# a shin-high tube or the far end of an ascending route.
+	var offset:Vector3=global_position-part.global_position
+	var half:float=part.shape.height*.5-part.shape.radius
+	var along:=clampf(offset.slide(Vector3.UP).dot(axis)/(1.-axis.y*axis.y),-half,half)
+	return axis.y*along-offset.y>TUCK_HEIGHT-RADIUS
+
+func _line_overhead(wish:Vector3)->bool:
 	# A rounded helmet wedged against a pipe as the ground rises can
 	# touch both deck and ceiling in a single slide. Check all contacts,
 	# including any that come after the terrain normal in that slide.
@@ -101,15 +151,41 @@ func _line_overhead()->void:
 		var slide:=get_slide_collision(i)
 		for j in slide.get_collision_count():
 			var body:=slide.get_collider(j) as StaticBody3D
-			if not body or body.name!=&"Line":continue
-			if slide.get_position(j).y<=global_position.y+DUCK_HEIGHT:continue
+			if not _service_span(body,slide.get_collider_shape_index(j)):continue
+			var height:=slide.get_position(j).y-global_position.y
+			if height<=TUCK_HEIGHT-RADIUS:continue
 			overhead_cable=body.get_meta(&"power_line",false)
-			pipe_contact=1.5
-			return
+			if not crouched:
+				pipe_contact=1.5
+				return false
+			if wish.normalized().dot(slide.get_normal(j))>=-.015:continue
+			# Lower only for a real obstruction. The shoulders and pack
+			# retain their full width and both boots stay on the ground.
+			_tuck_for=.55
+			return tucked
+	return false
 
-func _can_stand()->bool:
-	_overhead.transform=Transform3D(Basis.IDENTITY,global_position+Vector3.UP*(HEADROOM-_overhead.shape.height*.5))
-	return get_world_3d().direct_space_state.intersect_shape(_overhead,1).is_empty()
+func _can_rise(test:PhysicsShapeQueryParameters3D,height:float)->bool:
+	var space:=get_world_3d().direct_space_state
+	test.transform=Transform3D(Basis.IDENTITY,global_position+Vector3.UP*(height-test.shape.height*.5))
+	if not space.intersect_shape(test,1).is_empty():return false
+	if height<HEADROOM or comfortable:return true
+	var facing:=Basis(Vector3.UP,yaw)
+	_pack.transform=Transform3D(facing,global_position+facing*Vector3(0.,1.27,.375))
+	return space.intersect_shape(_pack,1).is_empty()
+
+func _next_step(planar:Vector3)->void:
+	# Bend ahead of a low service run, without steering away from the
+	# player's heading on an oblique crossing. The actual movement and
+	# both rises still use the solid suit, even if this preview misses.
+	var lead:=planar*.22
+	var normal:=get_floor_normal()
+	if normal.y>.5:lead.y=-normal.dot(lead)/normal.y
+	_shoulders.transform=Transform3D(Basis.IDENTITY,global_position+lead+Vector3.UP*(DUCK_HEIGHT-_shoulders.shape.height*.5))
+	for hit in get_world_3d().direct_space_state.intersect_shape(_shoulders,4):
+		if _service_span(hit.collider as StaticBody3D,hit.shape):
+			_tuck_for=.55
+			return
 
 
 func seat(riding: bool) -> void:
@@ -218,9 +294,16 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 	if _hold: return
 	var grounded := is_on_floor()
 	pipe_contact=maxf(0.,pipe_contact-dt)
+	line_blocked=maxf(0.,line_blocked-dt)
+	_tuck_for=maxf(0.,_tuck_for-dt)
 	var lowering:=allow_duck and slow and grounded
-	if lowering and _dip>.38:_posture(true)
-	elif crouched and not lowering and grounded and _can_stand():_posture(false)
+	# Wait for the visor to lower before committing the smaller volume.
+	# A trigger release is a request to straighten, never an override.
+	if crouched and grounded:
+		if not lowering and _can_rise(_overhead,HEADROOM):_posture(false)
+		elif _tuck_for>0. and _dip>HEADROOM-TUCK_HEIGHT-.025:_posture(true,true)
+		elif tucked and _tuck_for==0. and _can_rise(_shoulders,DUCK_HEIGHT):_posture(true)
+	elif lowering and _dip>HEADROOM-DUCK_HEIGHT-.045:_posture(true)
 	if crouched:
 		slow=true
 		jump=false
@@ -239,6 +322,8 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 		_floor_grace = COYOTE
 		if floor_is_deck: rate *= 1.3
 		planar = planar.move_toward(desired*pace,rate*dt)
+		if crouched and allow_duck and _tuck_for<.10 and planar.length_squared()>.015:
+			_next_step(planar)
 	else:
 		_floor_grace -= dt
 		# Turning the suit in flight cannot redirect its centre of mass.
@@ -278,8 +363,14 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 	var fall := -velocity.y
 	var before := position
 	move_and_slide()
-	if allow_duck and not crouched and is_on_floor() and (is_on_wall() or is_on_ceiling()):
-		_line_overhead()
+	var tight:=false
+	if allow_duck and is_on_floor() and (is_on_wall() or is_on_ceiling()):
+		tight=_line_overhead(desired)
+	var progress:=(position-before).dot(desired)
+	var effort:=dt*desired.length_squared()
+	_line_stall=_line_stall+dt if tight and progress<effort*.15 else 0.
+	if _line_stall>.10:line_blocked=2.
+	elif progress>effort*.22:line_blocked=0.
 	if _jump_in_progress and is_on_wall():
 		for i in get_slide_collision_count():
 			var collision:=get_slide_collision(i)
@@ -319,6 +410,7 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 	_weight_shift = lerpf(_weight_shift,-.013*amount.x,mix_rate)
 	_moving = lerpf(_moving,clampf(covered/(dt*WALK),0,1) if is_on_floor() else 0.,mix_rate)
 	var bend:=HEADROOM-DUCK_HEIGHT if crouched or lowering else .18 if slow else 0.
+	if tucked or _tuck_for>0.:bend=HEADROOM-TUCK_HEIGHT
 	_dip = lerpf(_dip,bend,mix_rate)
 
 

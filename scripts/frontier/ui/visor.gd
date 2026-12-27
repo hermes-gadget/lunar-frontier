@@ -597,6 +597,7 @@ func _draw()->void:
 	if minimal or w.wheel.visible:return
 	_windows.clear()
 	var seated:bool=w.freight.train!=0
+	var on_foot:bool=not w.freight.riding and not w.work.mast
 	if seated:
 		_windows.append(RailBoard.draw(self))
 	else:
@@ -633,12 +634,17 @@ func _draw()->void:
 		_plaque(box,GLASS,6.,false)
 		paragraph(Vector2(center.x,box.position.y+8+px*.65),footer,px,span.x-870.,CERAMIC,SMALL,1.3,.5)
 		_prompt(w.work.title,w.work.subtitle,warn if w.work.problem!="" else ok,box.position.y-93.)
-	elif w.actor.pipe_contact>0. and not w.actor.crouched and not w.freight.riding:
+	elif w.actor.line_blocked>0. and on_foot:
+		var line:="Cable" if w.actor.overhead_cable else "Pipe"
+		_prompt(line+" too low","Back up or sidestep to a higher span",warn,dock-90)
+	elif w.actor.pipe_contact>0. and not w.actor.crouched and on_foot:
 		var line:="cable" if w.actor.overhead_cable else "pipe"
 		_prompt(w.controls.hint("slow")+"   Duck under "+line,"Hold Precision and walk forward",warn,dock-90)
 	elif w.prompt!="" and not seated:
 		_prompt(w.prompt,w.detail,PAPER,dock-90)
-	elif w.actor.crouched and not w.freight.riding:
+	elif w.actor.tucked and on_foot:
+		_prompt("Knees tucked","Move clear before standing",PAPER,dock-90)
+	elif w.actor.crouched and on_foot:
 		_prompt("Crouched","Move clear and release Precision to stand",PAPER,dock-90)
 	var repeated:bool=w.work.tool!="" and ((headline=="Cannot place" and w.work.problem==sub) or headline=="First breath")
 	if headline=="Installed" and w.work.installed and w.work.tool=="place":repeated=true

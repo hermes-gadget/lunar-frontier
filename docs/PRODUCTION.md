@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Frost Basin’s inclined service runs now have a second, automatic knee tuck. The pilot’s suit appears in survey view and casts the same crouched outline in EVA. The input inspector only draws inbound routes for ingredients the machine still needs.
+
 Grid watch is an optional second action on the shift clock. The new time strip uses the nearest array’s real horizon and the electrical network’s solar events. A supervised shift checks each threatened circuit independently. The ordinary action retains its conservative shade warnings.
 
 The standard route now has a continuous Low recording and a second pass through each of its 128 saves. See the [receipts and reproduction commands](CAMPAIGN_QA.md) for the tested source revision and flight ledger.
