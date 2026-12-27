@@ -262,6 +262,29 @@ func _impact(start: Vector3, velocity: Vector3, radius: float) -> float:
 	return before
 
 
+func _directions() -> Array[Vector3]:
+	var axes: Array[Vector3] = []
+	for key: String in VENTS:
+		axes.append((_marker(key)-_guide).slide(UP).normalized())
+	return axes
+
+
+func _eject(i: int, rng: RandomNumberGenerator, axes: Array[Vector3]) -> Array:
+	var axis := axes[i%2]
+	var lateral := axis.cross(UP)
+	var chip := rng.randf()<.104
+	var radius := rng.randf_range(.013,.042) if chip else rng.randf_range(.006,.018)
+	var side := rng.randf_range(-1.,1.)
+	var start := axis*rng.randf_range(13.16,14.77)+lateral*(side*1.66)
+	start.y = _floor_at(start)+radius+.008
+	var speed := rng.randf_range(5.8,14.4) if chip else rng.randf_range(9.1,37.7)
+	var bearing := axis.rotated(UP,side*-.17+rng.randf_range(-.134,.134))
+	var rise := minf(2.55,speed*rng.randf_range(.033,.103))
+	var velocity := bearing*speed+UP*rise
+	var birth := .107+pow(rng.randf(),1.27)*1.59
+	return [chip, radius, start, velocity, birth]
+
+
 func _spray(count: int) -> void:
 	packets.clear()
 	_last = 0.
@@ -276,22 +299,15 @@ func _spray(count: int) -> void:
 	var bounds := AABB(Vector3.ZERO,Vector3.ONE)
 	var tetra := [Vector3(1.,.2,-.1),Vector3(-.5,.83,.48),Vector3(-.43,-.45,.62),Vector3(-.26,-.51,-.89)]
 	var quad := [Vector2(-1.,-1.),Vector2(-1.,1.),Vector2(1.,1.),Vector2(1.,-1.)]
-	var axes: Array[Vector3] = []
-	for key: String in VENTS:
-		axes.append((_marker(key)-_guide).slide(UP).normalized())
+	var axes := _directions()
 	for i in count:
-		var axis := axes[i%2]
-		var lateral := axis.cross(UP)
-		var chip := rng.randf()<.104
-		var radius := rng.randf_range(.013,.042) if chip else rng.randf_range(.006,.018)
-		var side := rng.randf_range(-1.,1.)
-		var start := axis*rng.randf_range(13.16,14.77)+lateral*(side*1.66)
-		start.y = _floor_at(start)+radius+.008
-		var speed := rng.randf_range(5.8,14.4) if chip else rng.randf_range(9.1,37.7)
-		var bearing := axis.rotated(UP,side*-.17+rng.randf_range(-.134,.134))
-		var rise := minf(2.55,speed*rng.randf_range(.033,.103))
-		var velocity := bearing*speed+UP*rise
-		var birth := .107+pow(rng.randf(),1.27)*1.59
+		var emission := _eject(i,rng,axes)
+		var chip: bool = emission[0]
+		var radius: float = emission[1]
+		var start: Vector3 = emission[2]
+		var velocity: Vector3 = emission[3]
+		var birth: float = emission[4]
+		var rise := velocity.y
 		var duration := _impact(start,velocity,radius)
 		var phase := rng.randf()
 		_last = maxf(_last,birth+duration)

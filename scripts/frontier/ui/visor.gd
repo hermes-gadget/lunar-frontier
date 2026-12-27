@@ -580,6 +580,56 @@ func _trailer_image()->void:
 	draw_texture_rect(image,Rect2(Vector2.ZERO,box.size),false)
 	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*units)
 
+func _approach()->void:
+	# The landing strip is a radar altimeter and a four-valve witness.
+	# Both readings follow the same braking curve as the capsule.
+	var altitude:float=w.Arrival.height(w.descent)
+	var rate:float=w.Arrival.velocity(w.descent)
+	var contact:bool=w.descent<=w.Arrival.HOLD
+	var accent:=ok if contact else warn
+	var edge:=maxf(48.,center.x-892.)
+	var far:=span.x-edge
+	draw_rect(Rect2(0,0,span.x,76),INK)
+	_mark("polar",Vector2(edge+18,38),43.,warn)
+	copy(Vector2(edge+55,38),"NADIR",29,PAPER,strong)
+	draw_rect(Rect2(edge+172,23,2,30),LIP)
+	copy(Vector2(edge+203,38),w.sector(),28,TEXT)
+	var action:="Skip descent"
+	var key:String=w.controls.hint("use")
+	var key_width:=maxf(44.,measure(key,24,strong)+22.)
+	var pad:=far-measure(action,24)-17.-key_width
+	draw_rect(Rect2(pad,18,key_width,40),CERAMIC)
+	copy(Vector2(pad+key_width*.5,38),key,24,INK,strong,.5)
+	copy(Vector2(far,38),action,24,CERAMIC,null,1.)
+	var y:=span.y-55.
+	draw_rect(Rect2(0,y-55,span.x,110),INK)
+	var status:="Surface contact" if contact else ("Final approach" if altitude<25. else "Powered descent")
+	for i in 4:
+		var at:=Vector2(edge+10+24*(i%2),y-12+24*(i/2))
+		draw_circle(at,9.,accent,false,2.4,true)
+		var jet:Node3D=w.arrival.outlets[w.Arrival.BELLS[i]].field
+		if jet.visible:draw_circle(at,5.,accent,true,-1.,true)
+	copy(Vector2(edge+70,y-19),"ONE-WAY LANDER",20,MUTED,SMALL)
+	copy(Vector2(edge+69,y+13),status,31,accent,strong)
+	var left:=edge+411.
+	var right:=far-459.
+	var ratio:=1.-clampf(rate/w.Arrival.velocity(w.TOUCHDOWN),0.,1.)
+	var cursor:=lerpf(left,right,ratio)
+	draw_rect(Rect2(left,y+3,right-left,2),SLATE)
+	draw_rect(Rect2(left,y+3,cursor-left,2),accent)
+	for i in 41:
+		var x:=lerpf(left,right,i/40.)
+		var high:=15. if i%5==0 else 5.
+		draw_rect(Rect2(x-1,y-high-3,2,high),accent if x<=cursor else LIP)
+	draw_colored_polygon(PackedVector2Array([Vector2(cursor,y+7),Vector2(cursor-9,y+20),Vector2(cursor+9,y+20)]),accent)
+	for i in 2:
+		var x:=far-235.+i*235.
+		var unit:="m/s" if i else "m"
+		var value:="%.1f"%rate if i else ("%.1f"%altitude if altitude>=1. else "%.2f"%altitude)
+		copy(Vector2(x,y-21),"DESCENT" if i else "HEIGHT",20,MUTED,SMALL,1.)
+		copy(Vector2(x,y+14),unit,24,CERAMIC,null,1.)
+		copy(Vector2(x-measure(unit,24)-10,y+14),value,36,PAPER,SMALL,1.)
+
 func _draw()->void:
 	if not w or not w.live or w.book.visible or w.map.visible:return
 	# Protect the secondary type on sub-630-line windows. The player's
@@ -587,11 +637,7 @@ func _draw()->void:
 	var screen_height:=size.y*get_viewport().get_final_transform().y.length()
 	layout(Vector2(1450,920),clampf(630./maxf(1.,screen_height),1.,1.17))
 	if w.descent>0.:
-		draw_rect(Rect2(0,0,span.x,74),INK)
-		draw_rect(Rect2(0,span.y-115,span.x,115),INK)
-		copy(Vector2(54,38),"NADIR     /     DESCENT TELEMETRY      +      "+w.sector().to_upper(),21,TEXT,SMALL)
-		copy(Vector2(54,span.y-57),"ONE-WAY LANDING    /    "+("%04d m"%maxi(0,roundi(w.pod.position.y-w.geo.spawn.y))),25,PAPER,SMALL)
-		copy(Vector2(span.x-54,span.y-57),w.controls.hint("use")+"    Skip descent",22,SUB,null,1.)
+		_approach()
 		return
 	if w.port.in_flight():
 		w.port.draw(self)

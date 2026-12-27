@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Nadir now arrives under power. Four outlets follow the actual model, clip the exhaust at ground level and throw a sparse ballistic sheet of soil. The visor shows the district, altitude, speed and cutoff. Setting camera motion to zero keeps a single view until control returns.
+
 Save and load keep the current slot when the pointer crosses another row. The confirmation pairs the current colony and clock with the exact destination. Direct clicks, controller and arrow input stay immediate.
 
 A shared wall protects both rooms. Undo, refits and new partitions check the remaining route from each occupied room to a usable exit. Grading and powered excavation respect the actual access ramp and let the operator repair an old obstruction.

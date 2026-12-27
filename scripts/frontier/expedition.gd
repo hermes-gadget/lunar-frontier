@@ -15,7 +15,8 @@ const Observations:=preload("res://scripts/frontier/crew/observations.gd")
 const Inputs:=preload("res://scripts/input/bindings.gd")
 const Audio:=preload("res://scripts/audio/mix.gd")
 const SunCycle:=2160.
-const TOUCHDOWN:=11.5
+const Arrival:=preload("res://scripts/frontier/play/arrival.gd")
+const TOUCHDOWN:=Arrival.CONTACT+Arrival.HOLD
 var controls:Inputs
 var audio:Audio
 var geo:=preload("res://scripts/frontier/geo/region.gd").new()
@@ -47,6 +48,7 @@ var book:=preload("res://scripts/frontier/ui/book.gd").new()
 var wheel:=preload("res://scripts/frontier/ui/radial.gd").new()
 var map:=preload("res://scripts/frontier/ui/chart.gd").new()
 var pod:StaticBody3D
+var arrival:Arrival
 var quality:=2
 var particles:=1
 var stabilise:=.8
@@ -196,7 +198,11 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	return_walk.update(self,true)
 	_update_sun()
 	live=true
-	if descent>0.:_descend(0.)
+	if descent>0.:
+		arrival=Arrival.new()
+		add_child(arrival)
+		arrival.mount(self)
+		_descend(0.)
 	else:_survey()
 
 func _module(parent:Node3D,key:String)->void:
@@ -213,6 +219,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	actor.view_motion=data.motion*.01
 	particles=data.particles
 	traces.set_detail(particles)
+	if arrival:arrival.configure(particles)
 	geo.set_quality(data.relief)
 	lighting.set_quality(maxi(0,data.shadow-1),data.shadow>0)
 	lighting.contacts.enabled=data.contact and native and lighting.sun.shadow_enabled
@@ -324,23 +331,25 @@ func _impact(speed:float)->void:
 func _descend(dt:float)->void:
 	descent=maxf(0.,descent-dt)
 	var t:=TOUCHDOWN-descent
-	var h:=1.6*pow(maxf(descent-2.,0.),2.)
+	var h:=Arrival.height(descent)
 	pod.position=geo.spawn+Vector3.UP*h
-	var offset:=Vector3(9.+t*.2,1.+t*.42,-13.-.5*t).rotated(Vector3.UP,t*.13)
-	camera.position=pod.position+offset
-	camera.look_at(pod.position+Vector3.UP*1.46)
-	camera.fov=50.
+	if arrival:arrival.frame(self,t,h)
 	hands.hide()
 	lower.hide()
-	if h<=.01 and not _touchdown:
+	if t>=Arrival.CONTACT and not _touchdown:
 		audio.one("crane","Suit",-2.,.74)
 		controls.rumble(.5,.7,.48)
 		_touchdown=true
 	if descent<=0.:
+		if arrival:
+			arrival.hide()
+			arrival.queue_free()
+			arrival=null
 		actor.seat(false)
 		actor.warp(_landing)
 		camera.transform=actor.eye_transform()
 		camera.fov=fov
+		camera.reset_physics_interpolation()
 		report("First breath",controls.hint("survey")+"   Hold to choose a material     /     "+controls.hint("log")+"   Field desk")
 		audio.one("pressure_release")
 		milestone.emit("arrival")
