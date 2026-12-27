@@ -88,6 +88,7 @@ static func adjust(b,key:String,by:int)->void:
 
 static func input(kit,event:InputEvent)->bool:
 	var ctl=kit.w.controls
+	var key:Key=ctl.shortcut_key(event)
 	if ctl.pressed(event,"wheel"):kit.w.book.open("tools")
 	elif ctl.pressed(event,"survey"):Course.change(kit.course,"mode",1)
 	elif ctl.pressed(event,"left") or ctl.pressed(event,"right"):
@@ -95,8 +96,8 @@ static func input(kit,event:InputEvent)->bool:
 		Course.change(kit.course,"grade" if ctl.held("slow") else "count",signum)
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		Course.change(kit.course,"grade" if ctl.held("slow") else "count",1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1)
-	elif event is InputEventKey and event.pressed and event.keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
-		Course.change(kit.course,"grade" if event.keycode in [KEY_UP,KEY_DOWN] else "count",1 if event.keycode in [KEY_UP,KEY_RIGHT] else -1)
+	elif key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
+		Course.change(kit.course,"grade" if key in [KEY_UP,KEY_DOWN] else "count",1 if key in [KEY_UP,KEY_RIGHT] else -1)
 	elif ctl.tool_pressed(event) or ctl.pressed(event,"use"):kit.apply()
 	else:return false
 	kit._timer=0.
@@ -104,8 +105,9 @@ static func input(kit,event:InputEvent)->bool:
 
 
 static func footer(ctl)->String:
-	return "%s  Engage    %s / %s  Length    %s  Profile    %s  Options    %s  Cancel"%[
-		ctl.hint("action"),ctl.hint("left"),ctl.hint("right"),ctl.hint("survey"),ctl.hint("wheel"),ctl.hint("back")]
+	return "%s  Engage    %s / %s  %s    %s  Profile    %s  Options    %s  Cancel"%[
+		ctl.hint("action"),ctl.hint("left"),ctl.hint("right"),"Gradient" if ctl.held("slow") else "Length",
+		ctl.hint("survey"),ctl.hint("wheel"),ctl.hint("back")]
 
 
 static func launch(kit,p:Dictionary)->void:

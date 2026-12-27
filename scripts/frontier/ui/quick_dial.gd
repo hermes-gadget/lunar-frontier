@@ -25,9 +25,8 @@ func field(d,event:InputEvent)->bool:
 		w.set_pointer(true)
 		return true
 	if not event is InputEventKey:return false
-	var key:Key=event.physical_keycode if event.physical_keycode else event.keycode
+	var key:Key=w.controls.shortcut_key(event)
 	if key not in [KEY_H,KEY_BRACKETLEFT,KEY_BRACKETRIGHT,KEY_PAGEUP,KEY_PAGEDOWN]:return false
-	if not Shortcuts.unbound(w.controls,key):return false
 	if key==KEY_H:
 		w.book.open("hotbar")
 		return true

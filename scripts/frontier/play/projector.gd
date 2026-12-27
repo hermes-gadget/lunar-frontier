@@ -261,8 +261,9 @@ func input(event:InputEvent)->bool:
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		_offset+=(1. if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.)*(.25 if w.controls.held("slow") else 1.)
 		return true
-	if event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
-		var change:=Vector3(int(event.keycode==KEY_RIGHT)-int(event.keycode==KEY_LEFT),0,int(event.keycode==KEY_DOWN)-int(event.keycode==KEY_UP))
+	var key:Key=w.controls.shortcut_key(event)
+	if key in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+		var change:=Vector3(int(key==KEY_RIGHT)-int(key==KEY_LEFT),0,int(key==KEY_DOWN)-int(key==KEY_UP))
 		nudge+=change.rotated(Vector3.UP,roundf(w.actor.yaw/(PI*.5))*PI*.5)*.25
 		return true
 	if w.controls.tool_pressed(event) or w.controls.pressed(event,"use"):

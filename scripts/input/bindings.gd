@@ -249,6 +249,14 @@ func sprint() -> bool:
 	return held("run")
 
 
+## Optional field shortcuts must yield even to actions polled while held,
+## such as walking and Precision. Menus handle their own navigation keys.
+func shortcut_key(event: InputEvent) -> Key:
+	if not event is InputEventKey or not event.pressed:return KEY_NONE
+	var key:Key=event.physical_keycode if event.physical_keycode else event.keycode
+	return key if keys.find_key(key)==null else KEY_NONE
+
+
 static func held(op: String) -> bool:
 	return Input.is_action_pressed(id(op))
 

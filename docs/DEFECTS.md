@@ -172,6 +172,7 @@
 | F166 | Sloped tunnels projected level boxes. Round dig and fill tools also used boxes. A station compared an adjustable traction limit with the combined draw. | Use the sampler’s orientation and grade in the wireframe, show the true radius, and label drive demand and the station total separately. |
 | F167 | Running into a 12 cm stone on the Frost Basin approach could stop an engineer indefinitely. | Sweep the suit and pack up, across and down only on a low walkable clast. Confirm the same contact before moving and damp the camera lift. |
 | F168 | The handbook omitted automatic landing and gave the wrong conditions for the faster recovery. The visor key still described the old display. | Index landing terms, explain the reserve and staffed cot at the return site, and describe the current camera and visor modes. |
+| F169 | A rebound movement key could open crafting or dismantling. Arrow movement could shift a projection or alter a Mole pass. | Check whether a key already has an action before using it as a field shortcut. Show the active pass adjustment while Precision is held. |
 
 ## Original campaign archive
 

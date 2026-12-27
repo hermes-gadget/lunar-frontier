@@ -849,8 +849,8 @@ func input(event:InputEvent)->void:
 	elif controls.pressed(event,"back"):work.undo_step()
 	elif controls.tool_pressed(event):_interact(false)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		var key:Key=event.physical_keycode
-		if key in range(KEY_0,KEY_9+1) and pilot.hotbar.has(key-KEY_0) and controls.keys.find_key(key)==null:
+		var key:=controls.shortcut_key(event)
+		if key in range(KEY_0,KEY_9+1) and pilot.hotbar.has(key-KEY_0):
 			var design:String=pilot.hotbar[key-KEY_0]
 			if design in works.cards and works.cards[design].era<=era():work.select("place",design)
 			else:report("Slot unavailable","Choose a design from the current era")

@@ -14,6 +14,8 @@ Under **Settings**, click a value to see its choices or adjust it with the arrow
 
 In **Bindings**, switch devices to see the active key or button. If your new choice belongs to another action, the two assignments swap. Check the message before applying. **Graphics** shows the size of the 3D image alongside the interface resolution. **Accessibility** previews both colour and shape for alerts.
 
+You can give an action a key already used for a field shortcut. For example, bind **C** to movement and use **Field kit → Craft** for the fabricator. Arrow keys assigned to movement stop nudging the construction preview. Menus keep their own navigation controls.
+
 Campaign starts with a sealed pressure liner, a regulator, a gas cartridge, two emergency cells and a set of suit tools. The Nadir pod is inert. Look for an open bench with a clear arc to the low Sun, room for the ramp and a permanent supply of ore within walking distance. All five districts start without buildings. The seed changes small discoveries while the main seams remain in place.
 
 For a construction experiment, choose Sandbox. The catalogue opens immediately. Unlimited materials is a separate choice. Machines still need power and inputs.
@@ -108,7 +110,7 @@ Clear the site before grading. Collect loose cargo and rescue cases. Move the tr
 
 In Era 06, look under **Earthworks** or **Production** for the Mole roadheader. Face its arrow into the hill and provide an 18 kW supply. Inspect the launch skid and choose **Survey a pass**. Check which way the floor slopes before committing. A negative gradient descends into rock. The default tunnel is 48 m long. The cutter can travel 192 m in one pass.
 
-Use the wheel or left and right on the D-pad to change length. Use **G** or **RB** to switch between a tunnel and a graded bed. Open the tool options to set floor height, gradient and cross section. A tunnel needs continuous ground beneath the tracks. If the survey finds an open span, grade a supporting bed first or lower the floor. The projection shows work, energy and spoil before you engage.
+Use the wheel or left and right on the D-pad to change length. Hold **Precision** (Ctrl or LT by default) while adjusting to change the gradient. Use **G** or **RB** to switch between a tunnel and a graded bed. Open the tool options to set floor height, gradient and cross section. A tunnel needs continuous ground beneath the tracks. If the survey finds an open span, grade a supporting bed first or lower the floor. The projection shows work, energy and spoil before you engage.
 
 Move clear of the cutter and engage from the skid. Each completed 8 m stroke changes the actual terrain. Grades can spend loose spoil from previous cuts. A person or structure in the path triggers a hold. Inspect the skid to locate the cutter and resume once the path is clear. Stopping a pass loses partial work on the last stroke. Finished sections remain. Stop before salvaging the skid to move it farther into the tunnel.
 
