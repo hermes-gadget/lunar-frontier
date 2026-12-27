@@ -3,6 +3,8 @@ extends "res://scripts/frontier/industry/logistics.gd"
 const Grid=preload("res://scripts/frontier/industry/grid.gd")
 const Course=preload("res://scripts/frontier/dig/course.gd")
 const SPEEDS:=[100,90,75,50,25]
+const INDUSTRIAL_KW:=75.
+const INDUSTRIAL_HOLD:=60.
 var roadheader:=Callable()
 var grid:=Grid.new()
 var sun_direction:=Vector3.ZERO
@@ -324,7 +326,39 @@ func _operate(m:Dictionary)->void:
 	# Terrain advances only on ticks actually served by this circuit.
 	if m.kind=="roadheader" and roadheader.is_valid():roadheader.call(m,TICK)
 	if m.running:m.shaft+=TICK
+	if m.kind=="cold":_qualify(m)
 	if m.heat>=75. and not m.tripped:m.status="Hot • add radiator or coolant"
+
+
+func _qualify(m:Dictionary)->void:
+	# Test every dispatch interval, including those inside a long shift.
+	# A single powered plant has to hold the same run. A new start needs
+	# a real cryogen batch. Its normal downtime between cycles is fine.
+	var held:float=m.get("firm_seconds",0.)
+	if held>=INDUSTRIAL_HOLD:return
+	var bus:Dictionary=grid.networks[m.bus]
+	if m.tripped or not m.powered or bus.generation<INDUSTRIAL_KW or not bus.shed.is_empty():
+		m.firm_seconds=0.
+	elif (m.running and m.recipe!="") or held>0.:
+		m.firm_seconds=minf(INDUSTRIAL_HOLD,held+TICK)
+
+
+func cold_reading(m:Dictionary)->Dictionary:
+	var bus:Dictionary=grid.networks.get(m.bus,{})
+	var held:float=m.get("firm_seconds",0.)
+	var kw:float=bus.get("generation",0.)
+	var reason:=""
+	if held>=INDUSTRIAL_HOLD:reason="Qualified"
+	elif bus.is_empty():reason="Measuring supply"
+	elif not m.enabled:reason="Enable plant"
+	elif m.tripped:reason="Cool the plant"
+	elif not m.powered:reason="Plant offline"
+	elif not bus.shed.is_empty():reason="Loads shed"
+	elif kw<INDUSTRIAL_KW:reason="Add %.1f kW"%(INDUSTRIAL_KW-kw)
+	elif held==0.:reason="Start a batch"
+	else:reason="On test"
+	return {"id":m.id,"grid":m.bus,"seconds":held,"kw":kw,"reason":reason,
+		"note":"%.1f kW    %d / 60 s   ·   %s"%[kw,floori(held),reason]}
 
 
 func set_pace(id:int,percent:int)->bool:
@@ -499,6 +533,9 @@ func snapshot()->Dictionary:
 
 
 static func valid_recovery(m:Dictionary)->bool:
+	if m.has("firm_seconds"):
+		var t:Variant=m.firm_seconds
+		if m.get("kind")!="cold" or not t is float or not is_finite(t) or t<0. or t>INDUSTRIAL_HOLD or fmod(t,TICK)!=0.:return false
 	var progress:Variant=m.get("progress")
 	var share:Variant=m.get("recovered_share",0.)
 	if not progress is float or not is_finite(progress) or progress<0. or progress>=1.:return false

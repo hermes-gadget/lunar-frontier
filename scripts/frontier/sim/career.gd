@@ -2,6 +2,7 @@ extends RefCounted
 ## Milestones read actual operating data. No global inventory, automatic
 ## production or hidden power source is supplied by the programme.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const RELAY_SPAN:=120.
 const ERAS:=["First Breath","Foundations","Heavy Industry","Water and Air","Connected Settlements","Beneath the Surface","Industrial Independence","Gateway","Mars","Free play"]
 const SHIPMENTS:=[{},{"frame":12,"tiles":8},{"steel":8,"motor":2,"gear":2},
 	{"clean_water":6,"oxygen_pack":3},{"controller":4,"shield":2},{"superalloy":6,"bit":2},
@@ -40,7 +41,7 @@ var housing:=preload("res://scripts/frontier/sim/housing.gd").new()
 var staff_ok:=false
 var stable:=0.
 var safe_home:=0
-var best_kw:=0.
+var industrial:={}
 var powered_sites:=0
 var contract:=0
 var _previous:=[]
@@ -51,7 +52,7 @@ var _t:=0.
 
 func snapshot()->Dictionary:
 	return {"era":era,"counts":counts,"tech":tech,"deliveries":deliveries,"receipts":receipts,
-		"milestones":milestones,"crew":crew,"stable":stable,"best_kw":best_kw,"contract":contract}
+		"milestones":milestones,"crew":crew,"stable":stable,"contract":contract}
 
 func restore(data:Dictionary)->void:
 	for k in snapshot():
@@ -86,11 +87,30 @@ func room_here(w:Node,kind:String)->bool:
 	var id:int=w.hab.zone_at(w.actor.position)
 	return id!=0 and kind in w.hab.room_functions(id)
 
+func measure_sites(net:RefCounted)->void:
+	# Two antennas on one roof cannot stand in for two field sites. A
+	# shared power line between genuinely distinct sites is fine.
+	var towers:Array[Vector2]=[]
+	powered_sites=0
+	industrial={}
+	for m in net.machines.values():
+		if m.kind=="mast" and m.powered and powered_sites<2:
+			var here:=Vector2(m.pos.x,m.pos.z)
+			powered_sites=1
+			for other in towers:
+				if here.distance_squared_to(other)>=RELAY_SPAN*RELAY_SPAN:
+					powered_sites=2
+					break
+			towers.append(here)
+		if m.kind=="cold":
+			var reading:Dictionary=net.cold_reading(m)
+			if industrial.is_empty() or reading.seconds>industrial.seconds or (reading.seconds==industrial.seconds and reading.kw>industrial.kw):
+				industrial=reading
+			if reading.seconds>=net.INDUSTRIAL_HOLD:milestones.heavy_grid=true
+
 func _rooms(w:Node,admit:=true)->void:
 	var active:=[]
 	safe_home=0
-	powered_sites=0
-	var total:=0.
 	for id in w.hab.pieces:
 		var p:Dictionary=w.hab.pieces[id]
 		if w.hab.shape(p)!="module":continue
@@ -100,10 +120,7 @@ func _rooms(w:Node,admit:=true)->void:
 		active.append(id)
 	housing.survey(w.hab,active)
 	rooms=housing.rooms
-	for m in w.net.machines.values():
-		total+=m.generation
-		if m.kind=="mast" and m.powered:powered_sites+=1
-	best_kw=maxf(best_kw,total)
+	measure_sites(w.net)
 	staff_ok=safe_home!=0 and rooms.has("bunk") and rooms.has("mess") and (crew<2 or rooms.has("greenhouse"))
 	var allowed:=0
 	if staff_ok:
@@ -187,15 +204,16 @@ func checks(w:Node)->Array:
 			_line("House the first specialist",crew>=1,housing.note(),"crew")
 			_progress("Sustain crew watch",stable,120," s","watch")
 		4:
-			_progress("Run two relay stations",powered_sites,2)
+			_line("Run two relay stations",powered_sites>=2,"%d / 2 powered   ·   120 m apart"%powered_sites,"relay")
 			_line("Staff a laboratory",crew>=2,"Maintain a Cultivation rack and Analysis bench","crew")
 			_progress("Automate freight",w.freight.transit.trips,1," deliveries")
 		5:
 			_progress("Extract nickel",w.net.produced.get("nickel",0),8)
 			_progress("Extract zircon",w.net.produced.get("zircon",0),6)
-			_line("Complete the crew",crew>=3,"Add a Recovery cot and keep two masts powered","crew")
+			_line("Complete the crew",crew>=3,"Recovery cot and two live masts 120 m apart","crew")
 		6:
-			_progress("Supply heavy industry",best_kw,75," kW peak")
+			var passed:bool=milestones.get("heavy_grid",false)
+			_line("Hold 75 kW at a cryoplant",passed,"60 s qualified" if passed else industrial.get("note","Build a cryogenic plant"),"industrial")
 			_progress("Chill hydrogen",w.net.produced.get("hydrogen_liquid",0),8)
 			_progress("Chill oxygen",w.net.produced.get("oxygen_liquid",0),8)
 		7:

@@ -170,11 +170,23 @@ func _orders()->void:
 		0:
 			var index:=0
 			for goal in w.career.checks(w):
+				if goal.topic=="industrial":
+					var plant:Dictionary=w.career.industrial
+					var details:="Feed hydrogen or oxygen by pipe."
+					if not plant.is_empty():details="Grid %03d   /   Cryogenic plant %03d"%[plant.grid,plant.id]
+					details+="\n\nStart chilling gas on a grid generating at least 75 kW. Keep that plant online and all loads supplied for 60 continuous seconds. A drop below 75 kW resets the test.\n\nUse tracking arrays or a cooled reactor to carry the load. Battery discharge and separate grids add no generation."
+					row("industry",goal.title,goal.note,details,"Plan plant" if plant.is_empty() else "Power forecast","","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+					index+=1
+					continue
+				if goal.topic=="relay":
+					row("design/mast",goal.title,goal.note,"Power two survey masts at least 120 m apart on the map. One at the factory and another at the ice works make a useful pair. They may share a grid.","Plan relay","","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+					index+=1
+					continue
 				if goal.topic in ["crew","watch"]:
 					var advice:="Hearth is your private cabin. Attach Crew quarters C02 to the rear collar or furnish a Living module with a Berth and Galley table. Leave a clear path to both."
 					if goal.topic=="watch":advice="Maintain power and breathing air at Hearth and in the crew rooms. Check Crew if the watch resets."
 					if w.career.era==4:advice="Attach Research wing W03 or fit a Cultivation rack and Analysis bench in a breathable room. Leave an aisle to Hearth and the crew quarters."
-					if w.career.era==5:advice="Connect the Recovery cot to the same Hearth as the other crew rooms. Supply power to two survey masts."
+					if w.career.era==5:advice="Connect the Recovery cot to the same Hearth as the other crew rooms. Power two survey masts at least 120 m apart."
 					if w.career.era>5:advice="Connect the crew spaces to one Hearth. Keep their air, power and routes through the collars available."
 					row("crew/"+str(index),goal.title,goal.note,goal.note+"\n\n"+advice,"Crew rooms","", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
 					index+=1
@@ -255,7 +267,7 @@ func _crew()->void:
 		var state:String=w.works.site_name(facility[key]) if ready else house.blocked.get(key,"Not fitted")
 		row("design/"+key,w.works.cards[key].name,job,state+"\n\n"+action,"Plan parts","","READY" if ready else state,OKAY if ready else WARN)
 	var live:bool=duty.powered_sites>=2
-	row("design/mast","Survey masts","Noor   /   Flight","Supply two survey masts with continuous power. Both can be on the same grid.","Plan parts","","%d / 2"%duty.powered_sites,OKAY if live else WARN)
+	row("design/mast","Survey masts","Noor   /   Flight","Supply two survey masts at least 120 m apart on the map with continuous power. Both can be on the same grid.","Plan parts","","%d / 2"%duty.powered_sites,OKAY if live else WARN)
 
 func _research()->void:
 	heading("Research","Settlement science",["Technology","Methods","Finds","Records","Surveys"])
@@ -300,6 +312,17 @@ func invoke(id:String,aux:bool)->void:
 		"haul":haul.invoke(self,id,aux)
 		"orders":
 			if id=="haul":haul.open(self)
+			elif id=="industry":
+				var plant:Dictionary=w.career.industrial
+				if plant.is_empty():
+					child("plan",{"design":"cold","n":1})
+					return
+				child("grid")
+				for i in rows.size():
+					if w.net.machines.get(int(rows[i].id),{}).get("bus")==plant.grid:
+						choose(i)
+						_reveal()
+						break
 			elif tab==2 and id.is_valid_int() and int(id)>=w.era() and int(id)<9:haul.open(self,"",int(id))
 			elif id.begins_with("crew/"):
 				change_tab(4-tab)

@@ -62,7 +62,7 @@
 | F56 | The independent player's earlier high-range traverse repeatedly stopped for rocks, making a 7.48 km sprint preferable. | Compare the revised contact calculation on a long drive. Preserve full braking for dangerous rises and improve guidance and recovery on smaller obstacles. |
 | F57 | After loading a 2,000-machine colony the solar warning check computed 2,993 terrain rays in one frame. Advance forecasts now use a four-ray background budget. Real supply and the 184 s warning still resolve immediately. The same interval now traces 149 rays. | Profile the remaining 340 ms electrical dispatch, district entry and exterior draw calls. Retest on the target PC. |
 | F58 | The pilot brought back just enough zircon for the current shipment and had to cross 7.5 km again for another unit. The miner and Programme now compare standard requirements across eras. | The Low player test priced two zircon for successive orders, checked the spaceport and pulsed for a real deposit. Recheck at a deep borer. |
-| F59 | The pilot raised the heavy-industry peak with an isolated row of four Sundials serving no equipment. | Require sustained capacity on the working grid and make its qualification visible. |
+| F59 | The pilot raised the heavy-industry peak with an isolated row of four Sundials serving no equipment. A cryoplant now qualifies on its own grid over 120 consecutive dispatches. | Verified half-second interruption, cold load, separate grid, idle equipment and load shedding. Recheck on the flight hardware route. |
 
 ## Original campaign archive
 

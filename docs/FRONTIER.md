@@ -70,6 +70,8 @@ Connect a reserve bank while the grid has surplus power. If the grid is already 
 
 **Network → Power outlook** gives the shortfall at a disconnected load. Failed starts draw no energy. A 12 kW borer needs more than two 6 kW banks at full speed because the wires also use power. At the machine open **Service → Drive speed**. Running at 90% brings the borer down to 10.92 kW. A lower speed reduces the peak load and heat but increases the energy cost of each unit. Work in progress stays in the machine.
 
+**Industrial Independence** tests the electrical island supplying a cryogenic plant. Start chilling oxygen or hydrogen with at least 75 kW of live generation. Keep the plant online and all loads on that grid supplied for a full minute. There can be gaps between batches. Disabling the plant, dropping below 75 kW or shedding even one load resets an unfinished test. Check the timer at the machine or select the objective to see its grid. A reserve bank can support a load but only generators count toward the 75 kW. An earned qualification stays with the settlement.
+
 Find the tunnel tool under **Field desk → Excavation** or hold Field kit and select **Excavate**. Aim for the seam with the scanner and adjust the width, grade and length before cutting.
 
 For a longer wait, move indoors and open **Field desk → Shift clock → Until steady sunlight**. The clock stops for hazards, low oxygen or a lost load. Read the warning and start another shift when you're ready.
@@ -94,7 +96,7 @@ Keep the circulation running. Each Hearth protects one airlock cycle when an ext
 
 Keep both rooms powered and breathable. During Water and Air, Inez calls as soon as the route is available. Maintain that watch for two minutes. In Connected Settlements, **Staff a laboratory** goes straight to Research wing W03. For a custom layout, **Furnish a laboratory** prices a Living module, Cultivation rack and Analysis bench together. Sam needs both stations in the same connected home.
 
-In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Supply two survey masts with power for Noor. If you have a spare corner in a furnished module, scroll down to plan just the missing fixture. Each combined list tracks the pieces you install. Use the status beside each fixture to check pressure, power and access after building.
+In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Noor needs power at two survey masts at least 120 m apart on the map. Try the main factory and ice works. The masts may share a supply. If you have a spare corner in a furnished module, scroll down to plan just the missing fixture. Each combined list tracks the pieces you install. Use the status beside each fixture to check pressure, power and access after building.
 
 ### Upgrade the field kit
 
