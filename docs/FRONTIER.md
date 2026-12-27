@@ -144,6 +144,8 @@ If the suspension reaches full travel and a boulder still supports the keel, ste
 
 If a boulder catches the front or rear of the chassis, back clear and step down. Aim at the loose stone within 8 m and hold **Interact** to split it. Releasing early cancels the cut. The cutter uses 2–4% suit charge and recovers loose fill for grading. Splitting a stone leaves the local mineral seams intact.
 
+Switch to chase view to see the ground around the wheels. The camera rises near a rock and recentres when you reverse. Orbit by hand to inspect either side. Inside a pressurised room, a distant waypoint moves to the compass to leave the centre of the room clear.
+
 Check the atlas while a factory is running. **Power** shows output, load and energy in storage. **Freight** shows the actual parcels delivered over the last minute. **Pressure** lists occupied volumes and their air status. Choose a row with the arrow keys or D-pad, then use Enter or A to mark the destination.
 
 ### Record a route for Tern

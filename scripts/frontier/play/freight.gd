@@ -13,7 +13,7 @@ const REGEN:=.65
 const MAX_REGEN_KW:=18.
 const CELL_KWH:=.94
 const JACK_KWH:=.01 # Hydraulic pump cycle including recovery and stowing.
-const COCKPIT_PITCH:=-.173
+const COCKPIT_PITCH:=-.15
 var w:Node
 var cards:={
 	"kestrel":{"name":"Kestrel S6","era":2,"category":"Vehicles","cost":{"chassis":1,"motor":2,"traction":1},
@@ -48,6 +48,7 @@ var driving:=false
 var _last:=Vector3.ZERO
 var _look_time:=0.
 var _smoothed:=Transform3D.IDENTITY
+var _road_view:=0.
 var _unloaded:=false
 var _tracker:=0.
 
@@ -164,6 +165,7 @@ func board(id:int)->void:
 		_update_deck()
 		_last=rover.position
 		_smoothed=rover.transform
+		_road_view=0.
 		_look_time=0.
 		_camera(0.)
 		w.camera.reset_physics_interpolation()
@@ -328,13 +330,24 @@ func _camera(dt:float)->void:
 		_smoothed.origin=_smoothed.origin.lerp(rover.position,1.-exp(-dt*12.))
 		_smoothed.basis=_smoothed.basis.slerp(rover.basis.orthonormalized(),1.-exp(-dt*6.)).orthonormalized()
 		var center:=_smoothed.origin+Vector3.UP*1.6
-		var offset:=Vector3(0,3.7,10.5).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,_smoothed.basis.get_euler().y+yaw)
+		# Look over the load at low speed when the operator needs a close
+		# view of a stone or a grounded wheel. Let manual orbit take over.
+		var hazard:=rover.terrain_preview.obstacle_distance
+		var rise:=1. if rover.obstacle_stop or rover.high_centered else 0.
+		if hazard>=0. and rover.forward_mps>0.:
+			rise=1.-smoothstep(7.,23.,hazard)
+		if absf(yaw)>.42 or absf(pitch)>.18:rise=0.
+		_road_view=lerpf(_road_view,rise,1.-exp(-dt*(2.6 if rise>_road_view else 1.4)))
+		var offset:=Vector3(0,3.7+_road_view*5.8,10.5-_road_view*1.6).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,_smoothed.basis.get_euler().y+yaw)
 		var hit:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(center,center+offset,1))
 		w.camera.position=center+offset if hit.is_empty() else hit.position+hit.normal*.35
-		w.camera.look_at(center)
+		var ahead:=-_smoothed.basis.z.slide(Vector3.UP).normalized()
+		w.camera.look_at(center+ahead*(_road_view*1.9))
 	else:
 		var eye:=rover.eye_transform()
 		eye.basis=eye.basis.orthonormalized()
+		# Give a seated operator a view over the instrument coaming.
+		eye.origin+=eye.basis*Vector3(0.,.070,-.125)
 		var heading:=Basis(Vector3.UP,rover.rotation.y)
 		eye.basis=eye.basis.slerp(heading,w.stabilise*.7)*Basis.from_euler(Vector3(pitch,yaw,0))
 		w.camera.transform=eye

@@ -186,7 +186,17 @@ func _markers()->void:
 	_used_markers.append(Rect2(center-Vector2(42,42),Vector2(84,84)))
 	if not w.pilot.pin.is_empty():
 		var pin:Dictionary=w.pilot.pin
-		_marker(pin.pos,pin.name,warn,0,true)
+		var delta:Vector3=pin.pos-w.actor.position
+		if w.actor.comfortable and delta.length()>12.:
+			# Preserve the heading while keeping labels off crew and fittings.
+			var bearing:=fposmod(rad_to_deg(atan2(delta.x,-delta.z)),360.)
+			var dir:=Vector2.UP.rotated(deg_to_rad(wrapf(bearing-_az,-180.,180.)))
+			var p:=Vector2(center.x-134.,107.)
+			draw_rect(Rect2(p-Vector2(28.,22.),Vector2(324.,38.)),SHADE)
+			chevron(p-Vector2(0,3)+dir*4.,dir,8.,warn,2.5)
+			clipped(p+Vector2(20.,3.),pin.name,18,194,PAPER,strong)
+			copy(p+Vector2(279.,3.),"%03d°"%posmod(roundi(bearing),360),18,warn,SMALL,1.)
+		else:_marker(pin.pos,pin.name,warn,0,true)
 	if w.pulse>0.:
 		for i in w.returns.size():
 			var p:Dictionary=w.returns[i]
@@ -433,7 +443,8 @@ func _draw()->void:
 	elif w.prompt!="":
 		_prompt(w.prompt,w.detail,PAPER,span.y-170)
 	if duration>0:
-		_prompt(headline,sub,ok,172. if w.freight.riding and not w.pilot.pin.is_empty() else 119.)
+		var compact_pin:bool=not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
+		_prompt(headline,sub,ok,172. if compact_pin else 119.)
 	if radio_t>0 and subtitles:
 		var px:=roundi(21*caption_scale)
 		var height:=wrap_text(caption,px,808).size()*px*1.22+24.
