@@ -33,6 +33,19 @@ tools/lf --headless --import
 tools/lf
 ```
 
+### Large settlements
+
+After importing, run `python3 tools/capacity.py` for a headless profile of 100, 500 and 2,000 working machines. Each size uses its own disposable colony, with two trains, a distant yard, edited terrain and lit interiors. The runner checks cargo, pressure, traffic and production across save and reload. Results go to `build/frontier/capacity`.
+
+For a rendered pass on Fedora, keep the game in the foreground. Use `--sizes 100` for a shorter first check.
+
+```sh
+python3 tools/capacity.py --renderer gl_compatibility --quality low --stills
+python3 tools/capacity.py --renderer forward_plus --quality high --resolution 1920x1080 --stills
+```
+
+### Profiles and packaging
+
 The wrapper keeps development data under `~/.cache/lunar-frontier`. Set `LF_CACHE` to a different absolute directory to work with a separate profile. On either OS, open `project.godot` directly in Godot 4.8 to use the regular editor profile.
 
 `tools/templates.sh` verifies the official Godot export template archive using the published SHA-512 digest and installs only the Linux and Windows x86-64 templates into the private tool cache. Run `tools/package.py` from a clean checkout to import and package both platforms. Binaries stay in `dist/` outside source control. See [build, launch and verification instructions](docs/PACKAGING.md).
