@@ -17,6 +17,7 @@ var controls:Inputs
 var audio:Audio
 var geo:=preload("res://scripts/frontier/geo/region.gd").new()
 var lighting:=Lighting.new()
+var traces:=preload("res://scripts/frontier/geo/contact.gd").new()
 var actor:=preload("res://scripts/actors/eva.gd").new()
 var camera:=Camera3D.new()
 var lamp:=SpotLight3D.new()
@@ -120,6 +121,8 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	add_child(actor)
 	actor.warp(_landing)
 	actor.step.connect(_footfall)
+	add_child(traces)
+	traces.setup(geo,actor,particles)
 	actor.impact.connect(_impact)
 	actor.push_off.connect(func():audio.one("glove","Suit",-6.))
 	actor.rail_miss.connect(func():report("High conveyor","Stand beside a low rail and face across it. Press "+controls.hint("jump")+" to vault."))
@@ -199,6 +202,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	stabilise=data.horizon*.01
 	actor.view_motion=data.motion*.01
 	particles=data.particles
+	traces.set_detail(particles)
 	geo.set_quality(data.relief)
 	lighting.set_quality(maxi(0,data.shadow-1),data.shadow>0)
 	lighting.contacts.enabled=data.contact and native and lighting.sun.shadow_enabled
@@ -905,6 +909,7 @@ func _pilot(dt:float,active:bool)->void:
 
 func _physics_process(dt:float)->void:
 	if not live:return
+	traces.update(dt,camera.transform,freight.rover)
 	if descent>0.:
 		_descend(dt)
 		geo.follow(actor.position,camera.position)

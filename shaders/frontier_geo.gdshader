@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 #include "res://shaders/frontier_geo_relief.gdshaderinc"
 uniform bool traffic = false;
+uniform float contact_y = 0.;
 uniform sampler2D sole_map : filter_linear, repeat_disable;
 uniform sampler2D lane_map : filter_linear, repeat_disable;
 uniform vec4 sole_rect;
@@ -40,16 +41,25 @@ float compressed(vec2 uv) {
 	return dot(d,vec2(-.009,.0035));
 }
 
+// The same XZ can cover the bench, an excavated roof and several galleries.
+// Reject any receiver outside the actual support band of this impression.
+vec3 contact_ink(vec4 ink,float tolerance) {
+	float height = contact_y+(ink.b/max(.0001,ink.a)-.5)*40.;
+	float match_y = 1.-smoothstep(.22+tolerance,.46+tolerance,abs(height-ground_pos.y));
+	return vec3(ink.rg,min(ink.r*2.9,1.))*match_y;
+}
+
 vec3 impression(vec2 xz,inout vec3 n,float dist) {
 	vec2 wide = (xz-lane_rect.xy)*lane_rect.z;
 	float outer = 1.-smoothstep(.365,.488,max(abs(wide.x),abs(wide.y)));
 	if (outer <= 0.) return vec3(0.);
-	vec3 trail = textureLod(lane_map,wide+.5,0.).rgb*outer;
+	float tolerance = clamp(1.-n.y,0.,.22);
+	vec3 trail = contact_ink(textureLod(lane_map,wide+.5,0.),tolerance)*outer;
 	vec2 local = (xz-sole_rect.xy)*sole_rect.z;
-	float detail = 1.-smoothstep(.35,.49,max(abs(local.x),abs(local.y)));
+	float detail = 1.-smoothstep(.266,.49,max(abs(local.x),abs(local.y)));
 	if (detail <= 0.) return trail;
 	vec2 uv = local+.5;
-	vec3 mark = textureLod(sole_map,uv,0.).rgb;
+	vec3 mark = contact_ink(textureLod(sole_map,uv,0.),tolerance);
 	if (mark.b+mark.g+mark.r > .002) {
 		vec2 dx = vec2(sole_rect.w,0.);
 		vec2 slope = vec2(compressed(uv-dx)-compressed(uv+dx),compressed(uv-dx.yx)-compressed(uv+dx.yx));
@@ -152,7 +162,7 @@ void fragment() {
 	}
 	vec4 cliff = scarp(ground_pos,n,marbling,clay,n,range_m);
 	vec3 track = vec3(0.);
-	if (traffic && UV2.y < 1.5) track = impression(xz,n,range_m);
+	if (traffic && n.y > .54 && UV2.y < 1.5) track = impression(xz,n,range_m);
 	n.xz += micro_n * micro*(1.-.48*track.b)*(1.-.58*cliff.a);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float dust = (mix(fines.b,silt.b,streak) - .505) * .86 + (pumice.b - .51) * .62;

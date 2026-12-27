@@ -6,6 +6,8 @@ Campaign starts with a sealed pressure liner, a regulator, a gas cartridge, two 
 
 For a construction experiment, choose Sandbox. The catalogue opens immediately. Unlimited materials is a separate choice. Machines still need power and inputs.
 
+EVA boots and Kestrel tyres leave temporary impressions in the soil. The particle setting controls their range and density along with the dust thrown by each step and wheel. Off releases the track buffers. Use a map pin or a route recording for navigation across saves.
+
 ## Survey and gather
 
 Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible use **Tab** or **X** to limit the pulse to permanent seams. Leave that switch off to include hand samples. Tap the scanner again to repeat the pulse. Compare results on the map. A pulse is temporary, a pin stays with you.
