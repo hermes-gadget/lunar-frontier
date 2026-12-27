@@ -76,7 +76,10 @@ func _control(b,id:int)->void:
 		return
 	if b.tab==2:
 		if not m.is_empty():
-			b.row("toggle","Breaker","Closed" if m.enabled else "Open","Isolate the machine from the supply. The physical wiring remains.","Switch off" if m.enabled else "Switch on")
+			if id in w.works.timers:
+				b.row("toggle","Breaker","Commissioning   ·   %.0f s"%ceil(w.works.timers[id]),"The breaker closes automatically when commissioning completes.","")
+			else:
+				b.row("toggle","Breaker","Closed" if m.enabled else "Open","Isolate the machine from the supply. The physical wiring remains.","Switch off" if m.enabled else "Switch on")
 			b.row("priority","Grid priority","Level "+str(m.priority),"0 remains powered longest. Use 3 for interruptible industrial loads.","Cycle")
 			if m.recipe!="":
 				var duty:Dictionary=w.net.drive_estimate(m)
@@ -358,7 +361,8 @@ func invoke(b,k:String,aux:bool)->void:
 					b.close()
 					w.work.survey(id)
 				"pin":_pin(b,id)
-				"toggle":w.net.machines[id].enabled=not w.net.machines[id].enabled
+				"toggle":
+					if id not in w.works.timers:w.net.machines[id].enabled=not w.net.machines[id].enabled
 				"priority":w.net.machines[id].priority=(w.net.machines[id].priority+1)%4
 				"pace":
 					var m:Dictionary=w.net.machines[id]

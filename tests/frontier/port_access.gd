@@ -9,6 +9,18 @@ func inspect_bay(id:int,label:String)->bool:
 	await capture(label+"-prompt")
 	await tap(KEY_E)
 	if not verify(w.book.visible and w.book.page=="port" and w.book.subject()==w.works.nearest("pad",pos),"Open operations at "+label):return false
+	if not verify(await pick("facility") and w.book.subject()==id and w.book.tab==2,"Service the physical "+label):return false
+	var supply:Dictionary=w.net.machines[id]
+	var enabled:bool=supply.enabled
+	if id in w.works.timers:
+		await tap(KEY_ENTER)
+		if not verify(not supply.enabled,"Cannot bypass commissioning"):return false
+	else:
+		if not verify(await pick("toggle") and supply.enabled!=enabled,"Isolate "+label):return false
+		if not verify(await pick("toggle") and supply.enabled==enabled,"Restore "+label):return false
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	if not verify(w.book.tab==1 and w.book.subject()==id,"Network at "+label):return false
+	await capture(label+"-network")
 	await close_pages()
 	await tap(KEY_T)
 	if not await pick("power"):return false

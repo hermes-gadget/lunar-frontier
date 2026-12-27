@@ -207,15 +207,20 @@ func live_voyage()->bool:
 	return in_flight() and not _voyage.replay
 
 
-func launch(id:int,replay:=false)->String:
+func launch(id:int,replay:=false,recording:=0)->String:
 	if in_flight():return "Flight already in progress"
+	var number:=flights+1
 	if replay:
-		if flights==0 or id not in manifests:return "Complete a flight first"
+		number=recording if recording else flights
+		if number<=0 or number>history.size() or history[number-1].flight!=number:return "Complete a flight first"
+		var original:int=history[number-1].pad
+		if original in manifests:id=original
+		if id not in manifests:return "Build a launch pad to replay the flight"
 	else:
 		var issue:=_launch_hold(id)
 		if issue!="":return issue
-	var number:=flights if replay else flights+1
-	_voyage={"id":id,"number":number,"replay":replay,"seconds":0.}
+	_voyage={"id":id,"number":number,"replay":replay,"seconds":0.,"view":0}
+	if replay:_voyage["radio"]=w.channel.snapshot()
 	if not _begin():
 		_abort()
 		return "Launch held • check flight instruments"
@@ -226,7 +231,15 @@ func _begin()->bool:
 	if _voyage.id not in rigs:return false
 	_film=Film.new()
 	add_child(_film)
-	return _film.begin(w,rigs[_voyage.id],_voyage.number,_voyage.seconds)
+	if not _film.begin(w,rigs[_voyage.id],_voyage.number,_voyage.seconds,_voyage.get("view",0),_voyage.replay):return false
+	_voyage.view=_film.views.mode
+	return true
+
+
+func cycle_view()->void:
+	if not in_flight():return
+	if _film:_voyage.view=_film.views.cycle()
+	else:_voyage.view=(int(_voyage.get("view",0))+1)%Film.Views.NAMES.size()
 
 
 func _abort()->void:
@@ -235,6 +248,7 @@ func _abort()->void:
 		_film.stop()
 		_film.queue_free()
 		_film=null
+	if _voyage.has("radio"):w.channel.restore(_voyage.radio)
 	_voyage.clear()
 	_pose(pad)
 
@@ -327,10 +341,20 @@ func populate(panel:Control)->void:
 		if history.is_empty():panel.row("info","No flights yet","Start with qualification","Complete the launch checklist on the Operations tab.","")
 		for i in range(history.size()-1,-1,-1):
 			var entry:Dictionary=history[i]
-			panel.row("log","Flight %02d   ·   %s"%[entry.flight,_title(entry.flight)],"Pad %d  ·  %d min"%( [entry.pad,int(entry.elapsed/60.)] ),
-				"Delivered to orbit   /   "+(w.goods(entry.spent) if not entry.spent.is_empty() else "Unlimited materials"),"")
-		if flights and id:panel.row("replay","Replay latest flight","Camera recording","Watch the latest departure from this pad. No materials are spent.","Replay")
+			var cargo:String=w.goods(entry.spent) if not entry.spent.is_empty() else "Unlimited materials"
+			var note:="Replay over your current settlement. No cargo is spent."
+			if not id:note="Build a launch pad to replay this flight."
+			elif entry.pad not in manifests:note="Original pad removed. Replay from pad %d at no cost."%id
+			panel.row("replay_%d"%entry.flight,"Flight %02d   ·   %s"%[entry.flight,_title(entry.flight)],"Pad %d  ·  %d min"%[entry.pad,int(entry.elapsed/60.)],
+				"Delivered to orbit   /   "+cargo+"\n"+note,"Replay" if id else "")
 		return
+	# The pad selector can change independently of the facility being serviced.
+	var site:int=panel.context.get("site",0)
+	if site in stations:
+		var card:Dictionary=cards[stations[site].kind]
+		var load_point:Dictionary=w.net.machines[site]
+		panel.row("facility",card.name+"   /   %03d"%site,"%.1f kW   ·   "%card.kw+load_point.status,
+			"Inspect this facility’s breaker, grid priority and network connections.","Power and service")
 	if id==0:
 		panel.row("info","Commission a launch pad","Gateway technology","Build the apron, integration hall and mission control. Supply two tanks and a depot within 110 m.","")
 		return
@@ -343,7 +367,7 @@ func populate(panel:Control)->void:
 		"Within 110 m of the tower, power an integration hall, mission control, one depot and two fluid reservoirs. The pad draws 20 kW.",
 		"Next pad" if manifests.size()>1 else "")
 	panel.row("launch","Launch Harrier","Cleared for flight" if hold=="" else hold,
-		"Follow the launch, docking and transfer. Skip the camera sequence to return to your settlement. The third flight sends Halcyon to Mars.","Launch")
+		"Watch from the ground, control room or orbit. Change views during flight or skip to the handover. Flight 03 sends Halcyon to Mars.","Launch")
 	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
 		"Refill this pad from nearby powered stock after each docking. Flight 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
 	panel.row("load","Ground service","Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by",
@@ -366,8 +390,19 @@ static func _title(number:int)->String:
 
 
 func invoke(panel:Control,id:String,_aux:bool)->void:
+	if id=="facility":
+		var site:int=panel.context.get("site",0)
+		if site in stations:
+			panel.child("station",{"id":site})
+			panel.change_tab(-1)
+		return
 	var uid:=_pad(panel.context.get("id",0))
 	if uid==0:return
+	if id=="launch" or id.begins_with("replay_"):
+		var error:=launch(uid,id!="launch",id.get_slice("_",1).to_int())
+		if error!="":w.report("Launch held",error)
+		else:panel.close()
+		return
 	var m:Dictionary=manifests[uid]
 	match id:
 		"select":
@@ -384,9 +419,4 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 		"auto":
 			m.automatic=not m.automatic
 			m.loading=false
-		"replay","launch":
-			var error:=launch(uid,id=="replay")
-			if error!="":w.report("Launch held",error)
-			else:panel.close()
-			return
 	panel.rebuild()

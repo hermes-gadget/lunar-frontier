@@ -40,7 +40,10 @@ func flight_works()->bool:
 	var air:float=w.pilot.reserve
 	var result:String=w.port.launch(pad_id)
 	if not verify(result=="" and w.port.live_voyage(),"Start real flight "+result):return false
-	await wait(1170)
+	await wait(120)
+	await tap(KEY_V)
+	verify(w.port.snapshot().voyage.view==1,"Camera shortcut selects the ground camera")
+	await wait(1048)
 	verify(is_equal_approx(air,w.pilot.reserve),"Protect the stationary operator")
 	verify(absf(w.elapsed-before-19.5)<.21,"Shift runs once while watching launch")
 	var m:Dictionary=w.net.machines[press]

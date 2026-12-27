@@ -274,6 +274,14 @@ For a continuous supply, try two fission units and two radiator fields. Make a p
 
 Inspect the grid number at Hearth and at the workshop. Connect the two if you want the factory to recharge the habitat reserve. Ordinary power lines carry 64 kW over spans up to 185 m. For longer routes, connect two step-up substations. Their trunk can carry 360 kW and reach 1.4 km. Leave a margin for transmission loss and the next charging cycle.
 
+### Fly from a permanent spaceport
+
+Build a Harrier pad on level ground with a clear sky. Keep the integration hall, mission control, supply depot and separate cryogenic tanks within 110 m of the pad. The pad draws 20 kW even when idle. Inspect any of the three flight buildings in person and choose **Power and service** to open its breaker during shade. Restore all three before loading.
+
+Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. Keep three crew supplied for five minutes before the Mars transfer.
+
+During flight press **V** or **D-pad down** to switch between the director, ground camera, control room when available and orbit. A nearby control room gets a live instrument view even if its window faces away from the pad. The factory keeps working. Press **E** or your Use button to skip the remaining sequence. Choose a recorded delivery on the **Flight log** tab to watch again over the current settlement. Replays pause production and spend no cargo.
+
 ## Default inputs
 
 | Action | Keyboard and mouse | Gamepad |
@@ -292,7 +300,7 @@ Inspect the grid number at Hearth and at the workshop. Connect the two if you wa
 | Field desk | Tab | View |
 | Inventory outside placement | I | D-pad right |
 | Map | M | D-pad up |
-| Survey view while building or driving camera | V | D-pad down |
+| Survey view, driving camera or flight camera | V | D-pad down |
 | Pause and save | Esc | Menu |
 
 Quick save with F5. Press F9 twice to confirm a quick load. You can also save and load through the pause menu. The display, audio and input menus let you adjust individual settings. A separate profile keeps test colonies isolated.

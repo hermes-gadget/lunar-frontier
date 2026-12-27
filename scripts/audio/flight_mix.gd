@@ -31,7 +31,7 @@ var _clock:=0.
 var _audit:=0.
 
 
-func start() -> void:
+func start(at:=0.) -> void:
 	name="FlightRecorder"
 	for i in 3:
 		var feed:=AudioStreamPlayer.new()
@@ -40,7 +40,25 @@ func start() -> void:
 	add_child(music)
 	level=Layer.new(music,"flight",&"Music",-2.)
 	music.stream=SCORE
-	music.play()
+	music.play(at)
+	# On a saved flight only the still-active instruments should reconnect.
+	# The stream playhead advances at the recorded pickup's pitch scale.
+	while cue<CUES.size() and CUES[cue][0]<=at:
+		var row:Array=CUES[cue]
+		_play_cue(cue,(at-row[0])*row[3])
+		cue+=1
+
+
+func _play_cue(index:int,offset:=0.) -> void:
+	var row:Array=CUES[index]
+	if offset>=SIGNALS[row[1]].get_length():return
+	var player:=pickup[index%pickup.size()]
+	player.stop()
+	player.stream=SIGNALS[row[1]]
+	player.bus=&"Vehicles" if row[1]=="engine" else &"Machinery"
+	player.volume_db=row[2]
+	player.pitch_scale=row[3]
+	player.play(offset)
 
 
 func sample(seconds:float,speaking:bool) -> void:
@@ -55,16 +73,8 @@ func sample(seconds:float,speaking:bool) -> void:
 		if music.playing and absf(music.get_playback_position()-seconds)>.4:
 			music.seek(seconds)
 	while cue<CUES.size() and seconds>=CUES[cue][0]:
-		var row:Array=CUES[cue]
-		var player:=pickup[cue%pickup.size()]
+		if seconds-CUES[cue][0]<=.36:_play_cue(cue)
 		cue+=1
-		if seconds-row[0]>.36:continue
-		player.stop()
-		player.stream=SIGNALS[row[1]]
-		player.bus=&"Vehicles" if row[1]=="engine" else &"Machinery"
-		player.volume_db=row[2]
-		player.pitch_scale=row[3]
-		player.play()
 
 
 func finish() -> void:

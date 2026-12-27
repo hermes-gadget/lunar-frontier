@@ -635,7 +635,9 @@ func inspect(id:int)->void:
 		var page:="station"
 		if kind=="kestrel":page="vehicle"
 		elif kind in freight.cards:page="dispatch"
-		elif kind in port.cards:page="port"
+		elif kind in port.cards:
+			book.open("port",{"id":id,"site":id})
+			return
 		if kind=="mast":pilot.visited[id]=true
 		book.open(page,{"id":id})
 
@@ -728,6 +730,7 @@ func input(event:InputEvent)->void:
 	if not live:return
 	if port.in_flight():
 		if controls.pressed(event,"use"):port.skip()
+		elif controls.pressed(event,"camera"):port.cycle_view()
 		return
 	if descent>0.:
 		if controls.pressed(event,"use"):

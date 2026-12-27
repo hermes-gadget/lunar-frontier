@@ -6,7 +6,9 @@ const Space=preload("res://scripts/world/rendezvous.gd")
 const FlightMix=preload("res://scripts/audio/flight_mix.gd")
 const Vehicle=preload("res://scripts/vehicles/flight_art.gd")
 const Plume=preload("res://scripts/vehicles/plume.gd")
+const Views=preload("res://scripts/frontier/port/flight_views.gd")
 const IGNITION:=21.79
+const PREPARE_BY:=15.5
 const CALLS:=[[16.,"noor_start"],[58.24,"noor_dock"],[85.1,"sam_burn"],[97.02,"noor_farewell"]]
 var w:Node
 var site:Node3D
@@ -15,6 +17,7 @@ var field:Node3D
 var quality:=0
 var orders:={"delivered":Vehicle.HOLD}
 var number:=0
+var views:=Views.new()
 var loader:=Loading.new()
 var plume:Node3D
 var orbit:SubViewport
@@ -22,7 +25,6 @@ var mix:Node
 var saved:Dictionary
 var _call:=0
 var _elapsed:=0.
-var _cut:=""
 var _leg:=""
 var _detail:=""
 var _insert:=false
@@ -31,7 +33,7 @@ var _before:=Transform3D.IDENTITY
 var _side:=1.
 
 
-func begin(owner:Node,surface:Node3D,index:int,start:float)->bool:
+func begin(owner:Node,surface:Node3D,index:int,start:float,view:=0,replay:=false)->bool:
 	w=owner
 	site=surface
 	number=index
@@ -49,13 +51,17 @@ func begin(owner:Node,surface:Node3D,index:int,start:float)->bool:
 	orbit=Space.new()
 	add_child(orbit)
 	orbit.prepare(self,site.global_position)
+	views.setup(self,view,replay)
+	# Don't roll the recorder while loading a late checkpoint's orbital art.
+	if start>=PREPARE_BY and not orbit.finish_preparing(self,true):return false
 	mix=FlightMix.new()
 	add_child(mix)
 	w.audio.mute_field()
-	w.channel.clear_channel()
-	mix.start()
+	# A restored channel reconnects at its saved sample on the next tick.
+	if start<=0.:w.channel.clear_channel()
+	mix.start(start)
 	_side=1. if (site.global_basis.inverse()*w.lighting.direction).x>0. else -1.
-	while _call<CALLS.size() and CALLS[_call][0]<start-.25:_call+=1
+	while _call<CALLS.size() and CALLS[_call][0]<=start:_call+=1
 	w.camera.far=maxf(8500.,w.camera.far)
 	return advance(start)
 
@@ -63,7 +69,7 @@ func begin(owner:Node,surface:Node3D,index:int,start:float)->bool:
 func advance(t:float)->bool:
 	_elapsed=t
 	if t>=2. and not orbit.ready_for_flight:
-		var required:=t>=15.5
+		var required:=t>=PREPARE_BY
 		if not orbit.finish_preparing(self,required) and required:return false
 	while _call<CALLS.size() and t>=CALLS[_call][0]:
 		w.channel.priority(CALLS[_call][1])
@@ -77,13 +83,18 @@ func advance(t:float)->bool:
 		site.hull.collision_layer=0
 		site.parts.LaunchHold.hide()
 		plume.hide()
-		_insert=t<Space.HOME
+		_insert=t<Space.HOME or views.mode==Views.ORBITAL
 		orbit.render_target_update_mode=SubViewport.UPDATE_ALWAYS if _insert else SubViewport.UPDATE_DISABLED
 		if _insert:
 			orbit.sample(t)
 			_leg=orbit.leg
 			_detail=orbit.display
-		else:_home(t-Space.HOME)
+		if number==3:
+			if t>=Space.BURN:_burn(t-Space.HOME)
+			# Bring the active surface camera over Hearth before the cut, so
+			# distant terrain and machinery can stream in behind the downlink.
+			if t>=Space.HOME-4.:_home(maxf(0.,t-Space.HOME))
+	views.present(t,_insert)
 	return true
 
 
@@ -95,17 +106,9 @@ func delivered()->bool:
 	return true
 
 
-func _pose(key:String,pose:Transform3D,fov:float,near:=.085)->void:
-	w.camera.global_transform=pose
-	w.camera.near=near
-	w.camera.fov=fov
-	if _cut!=key:w.camera.reset_physics_interpolation()
-	_cut=key
-
-
 func _look(key:String,eye:Vector3,target:Vector3,angle:float)->void:
-	eye.y=maxf(eye.y,field.height(eye.x,eye.z)+2.)
-	_pose(key,Transform3D(Basis.looking_at(target-eye),eye),angle)
+	eye=views.exterior(eye)
+	views.direct(key,Transform3D(Basis.looking_at(target-eye),eye),angle)
 
 
 func _surface(t:float)->void:
@@ -113,7 +116,7 @@ func _surface(t:float)->void:
 		loader.sample(t)
 		var key:=loader.current_view()
 		var aspect:=get_viewport().get_visible_rect().size.aspect()
-		_pose(key,loader.view(key),loader.field_of_view(key,aspect),loader.camera_mounts[key].near_m)
+		views.direct(key,loader.view(key),loader.field_of_view(key,aspect),loader.camera_mounts[key].near_m)
 		_leg="FINAL LOAD"
 		_detail="F07 delivery" if key=="lift" else "Secure payload" if key=="delivery" else "Isolate umbilicals"
 		return
@@ -146,41 +149,37 @@ func _surface(t:float)->void:
 
 
 func _home(t:float)->void:
-	var id:int=w.works.nearest("hearth",site.global_position)
-	var home:Vector3=w.works.sites[id].pos if id else site.global_position
+	var home:=views.home
 	var eye:=home+Vector3(27.-t*1.23,17.-t*.46,73.-t*1.32)
 	eye.y=maxf(eye.y,field.height(eye.x,eye.z)+10.)
-	_look("colony",eye,home+Vector3(-7.+t*.19,6.5+t*.31,-13.),44.)
-	_leg="SURFACE OPERATIONS"
-	_detail="Mars injection confirmed"
+	_look("colony",eye,home+Vector3(-7.+t*.19,10.5+t*.26,-13.),44.)
+	if not _insert:
+		_leg="SURFACE OPERATIONS"
+		_detail="Mars injection confirmed"
+
+
+func _burn(t:float)->void:
 	if not _star:
 		_star=MeshInstance3D.new()
 		var glow:=QuadMesh.new()
-		glow.size=Vector2(24.,24.)
+		glow.size=Vector2(246.,94.)
+		glow.center_offset=Vector3(-61.5,0.,0.)
 		var shader:=ShaderMaterial.new()
-		shader.shader=preload("res://shaders/distant_burn.gdshader")
+		shader.shader=preload("res://shaders/frontier_departure.gdshader")
 		glow.material=shader
 		_star.mesh=glow
 		_star.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_star)
-	var ray:=Vector3(-.61+t*.019,.175+t*.004,-1.).normalized()
-	_star.global_position=home+ray*3600.
-	_star.look_at(eye,Vector3.UP,true)
+	var origin:=site.global_position if views.mode==Views.GROUND else views.home
+	var ray:=Vector3(-.59+t*.026,.254+t*.003,-1.).normalized()
+	_star.global_position=origin+ray*3600.
+	_star.look_at(origin,Vector3.UP,true)
+	_star.rotate_object_local(Vector3.BACK,.28)
+	_star.scale=Vector3.ONE*lerpf(.04,1.,smoothstep(0.,.76,t+Space.HOME-Space.BURN))
 
 
 func draw(canvas:Control)->void:
-	var span:Vector2=canvas.span
-	if _insert:canvas.draw_texture_rect(orbit.get_texture(),Rect2(Vector2.ZERO,span),false)
-	var ink:=Color("07141de8")
-	canvas.draw_rect(Rect2(0,0,span.x,60),ink)
-	canvas.draw_rect(Rect2(0,span.y-78,span.x,78),ink)
-	canvas.copy(Vector2(44,39),"HARRIER   /   %02d     ·     %s"%[number,_leg],22,Color("9ce8ee"))
-	canvas.copy(Vector2(span.x-44,39),_detail,21,Color.WHITE,null,1.)
-	var caption:String=w.channel.current
-	if caption!="" and canvas.subtitles:caption=w.channel.title()+"   ·   "+w.channel.LINES[caption]
-	else:caption="HALCYON    /    Mars transfer" if number==3 else "POLAR ORBIT    /    Tanker service"
-	canvas.copy(Vector2(44,span.y-31),caption,20,Color.WHITE)
-	canvas.copy(Vector2(span.x-44,span.y-31),w.controls.hint("use")+"    Skip flight",20,Color("feb767"),null,1.)
+	views.draw(canvas,_leg,_detail,_elapsed,_insert)
 
 
 func stop()->void:

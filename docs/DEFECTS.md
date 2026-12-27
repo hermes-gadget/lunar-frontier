@@ -73,6 +73,8 @@
 | F67 | Watching a launch froze the factory. Live flights now advance the simulation and keep the operator safe while movement is locked. | The Low pad test verified production during the countdown and an unchanged ledger during replay. Check an unskipped campaign departure. |
 | F68 | A depot with unused space refused ice without explaining the intake cap. The transfer screen now distinguishes restricted material from a full depot and proposes room for this load. | Tested an inbound parcel, a partial fit, a full hold and an extra 110 kg of ice on the standard route. |
 | F69 | Aiming through the open hall and apron missed every support and offered no interaction. The bay now accepts inspection and power connectors within sight. | Reproduced at the pilot’s hall. Verified both open fronts, facing away, a shorter sight line and clearance above the roof. |
+| F70 | A pilot approaching shade could not isolate the 20 kW pad. Physical facilities now expose their breakers and local network independently of the selected launch. Commissioning holds the breaker open. | Checked the hall on an independent save and the active timer on a new apron. |
+| F71 | The apron mast obscured the ground camera in the sunward corner on an independent save. Moved this tripod 2.6 m inward. | Checked the corrected sight line on the same save. Repeat with an actual loaded vehicle. |
 
 ## Original campaign archive
 
