@@ -103,7 +103,8 @@ func _picture(b,id:String)->Array:
 	if page in ["trace","inputs"] and id in w.net.items:return ["item",id]
 	if page=="orders" and b.tab==0:
 		for entry in b.rows:
-			if entry.id==id and entry.readout in ["OPEN","DONE"]:return ["mark","checkmark" if entry.readout=="DONE" else "orders"]
+			if entry.id==id and entry.readout in ["OPEN","DONE","OPTIONAL"]:
+				return Cards.Programme.ObjectivePlates.icon(w,entry)
 	if page=="orders" and b.tab in [2,3] and id.is_valid_int() and int(id)>=0 and int(id)<10:return Cards.Programme.icon(int(id))
 	if page=="orders" and b.tab==4 and id in w.works.SUITES:return ["design",w.works.SUITES[id].parts[1]]
 	if page=="plan" and b.tab==3:return ["design",id] if id in w.works.cards else ["mark","craft"]

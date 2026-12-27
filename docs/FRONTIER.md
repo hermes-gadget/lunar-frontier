@@ -407,6 +407,10 @@ Use this service for a small batch of urgent parts. One flight carries up to eig
 
 ### Programme deliveries
 
+Open **Programme → Objectives** to inspect the next job. Select a mine for kit costs, power draw, output rate and the survey action. A process opens the actual recipe, with a second action for the machine. Delivery orders open **Shipment**. An order opens its tools for review. You still confirm the batch, build, handover or launch yourself.
+
+Choose an era number along the bottom of the page to inspect unlocks. Use **Back** to return from a guide or tool. On a flight order, check the flight number and the selected pad. After the first docking, **Flight 02** must prove automatic service before the **Flight 03** Mars transfer can leave. **Service watch** follows the pad as it reloads.
+
 After the Mars transfer, you can keep building, continue regular tanker flights or take surface contracts. Open **Programme → Surface contracts** for the next order. Track the full shipment, then use the same handover desk as before. Partial deliveries count. A completed contract clears its pin and opens another request.
 
 Open **Programme → Shipment**. Each line shows how many units you carry and how many you have already sent. Choose **Pin handover** to find a desk. Within 13 m of Hearth or a depot, the page counts eligible local stock and previews the exact delivery. **Deliver here** spends only the outstanding quantity, using the pack first, then parked rovers and depots within 22 m of the desk. Partial deliveries count. Return to **Objectives** to check any remaining work.

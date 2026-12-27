@@ -5,6 +5,7 @@ const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const CrewSupport:=preload("res://scripts/frontier/ui/crew_support.gd")
 const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
+const Objectives:=preload("res://scripts/frontier/ui/objectives.gd")
 const Makers:=preload("res://scripts/frontier/ui/plant_pages.gd")
 const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
 const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
@@ -93,6 +94,10 @@ func design_plan()->void:
 func accept(id:="",point:=Vector2.ZERO)->void:
 	if page=="reference" and id.begins_with("figure/"):
 		Manual.jump(self,id)
+		return
+	if page=="orders" and id.begins_with("figure/lock/"):
+		if tab==0 and current().get("id")=="goal/lock":
+			Manual.article(self,"lock",clampi(int(id.get_slice("/",2)),0,2))
 		return
 	if page=="port" and context.get("checklist",false) and id.begins_with("inspection/"):
 		for i in rows.size():
@@ -206,22 +211,14 @@ func _orders()->void:
 		0:
 			var index:=0
 			for goal in w.career.checks(w):
-				if goal.topic in ["orbital","surface"]:
-					var flight:bool=goal.topic=="orbital"
-					var message:="Keep Harrier in service. Load a flight set and both cryogens for each new flight. The three crew members still need powered, breathable rooms."
-					if not flight:message="Supply a contract at Hearth or a construction depot. Partial deliveries count. The next order is available as soon as you finish this one."
-					row(goal.topic,goal.title,goal.note,message,"Spaceport" if flight else "View shipment","","DONE" if goal.done else "OPTIONAL",OKAY if goal.done else TEXT)
-					continue
 				if goal.topic=="industrial":
 					var plant:Dictionary=w.career.industrial
-					var details:="Feed hydrogen or oxygen by pipe."
-					if not plant.is_empty():details="Grid %03d   /   Cryogenic plant %03d"%[plant.grid,plant.id]
-					details+="\n\nStart chilling gas on a grid generating at least 75 kW. Keep that plant online and all loads supplied for 60 continuous seconds. A drop below 75 kW resets the test.\n\nUse tracking arrays or a cooled reactor to carry the load. Battery discharge and separate grids add no generation."
-					row("industry",goal.title,goal.note,details,"Plan plant" if plant.is_empty() else "Power forecast","","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+					var details:="Start chilling gas. Supply all loads on that grid for 60 continuous seconds with at least 75 kW of generation. Battery discharge and other grids do not count."
+					row("industry",goal.title,goal.note,details,"Plan plant" if plant.is_empty() else "Power forecast","Grid guide","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
 					index+=1
 					continue
 				if goal.topic=="relay":
-					row("design/mast",goal.title,goal.note,"Power two survey masts at least 120 m apart on the map. One at the factory and another at the ice works make a useful pair. They may share a grid.","Plan relay","","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+					row("design/mast",goal.title,goal.note,"Power two survey masts at least 120 m apart on the map. One at the factory and another at the ice works make a useful pair. They may share a grid.","Plan relay","Relay guide","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
 					index+=1
 					continue
 				if goal.topic=="freight":
@@ -230,16 +227,16 @@ func _orders()->void:
 					continue
 				if goal.topic in ["crew","watch"]:
 					var advice:="Hearth is your private cabin. Attach Crew quarters C02 to the rear collar or furnish a Living module with a Berth and Galley table. Leave a clear path to both."
-					if goal.topic=="watch":advice="Maintain power and breathing air at Hearth and in the crew rooms. Check Crew if the watch resets."
-					if w.career.era==4:advice="Connect Research wing W03 for both stations. To furnish your own lab, use a Living module or Control room. Hearth and Crew quarters C02 have fixed interiors.\n\nSupply air and power. Keep a clear path to Inez’s quarters and Hearth."
+					if goal.topic=="watch":advice="The watch starts when Inez arrives. Maintain power and breathing air at Hearth and in the crew rooms. An interruption resets the clock."
+					if w.career.era==4:advice="Connect Research wing W03 or furnish a Living module or Control room. Supply air and power. Keep a clear path to Inez’s quarters and Hearth."
 					if w.career.era==5:advice="Connect the Recovery cot to the same Hearth as the other crew rooms. Power two survey masts at least 120 m apart."
-					if w.career.era>5:advice="Connect the crew spaces to one Hearth. Keep their air, power and routes through the collars available."
-					row("crew/"+str(index),goal.title,goal.note,goal.note+"\n\n"+advice,"Crew rooms","", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+					if w.career.era>5:advice="Maintain air and power at Hearth and in the crew rooms. Keep routes to the berth, galley and cultivation rack clear. An interruption resets the clock."
+					var watch:bool=goal.topic=="watch"
+					var label:String=goal.note if watch else {3:"Inez   ·   Berth and galley",4:"Sam   ·   Analysis and crops",5:"Noor   ·   Clinic and relays"}.get(w.career.era,goal.note)
+					row("crew/"+str(index),goal.title,label,advice,"Crew rooms","Crew paths","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"watch":watch,"reading":goal.note})
 					index+=1
 					continue
-				var build:="kestrel" if goal.title=="Build a Kestrel" else "hearth" if goal.title=="Commission Hearth" else ""
-				var verb:="View shipment" if goal.title=="Deliver programme stock" else "Plan parts" if build!="" else ""
-				row("design/"+build if build!="" else "task"+str(index),goal.title,goal.note,goal.note+"\n\n"+Career.FOCUS[w.career.era],verb,"", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+				Objectives.row(self,goal)
 				index+=1
 			haul.link(self)
 		1:
@@ -369,8 +366,10 @@ func invoke(id:String,aux:bool)->void:
 		"orders":
 			if id=="haul":haul.open(self)
 			elif id=="freight":FreightGoal.visit(self,aux)
-			elif id=="orbital":child("port")
-			elif id=="surface":change_tab(1)
+			elif tab==0 and current().get("details",{}).has("objective"):Objectives.visit(self,id,aux)
+			elif tab==0 and aux and id=="industry":Manual.article(self,"power",2)
+			elif tab==0 and aux and id=="design/mast":Manual.article(self,"relay")
+			elif tab==0 and aux and id.begins_with("crew/"):Manual.article(self,"crew",2)
 			elif id=="industry":
 				var plant:Dictionary=w.career.industrial
 				if plant.is_empty():
@@ -398,7 +397,6 @@ func invoke(id:String,aux:bool)->void:
 						_reveal()
 						break
 			elif id in w.works.SUITES:child("plan",{"quarters":true,"suite":id,"n":1})
-			elif id.begins_with("task"):change_tab(1)
 			elif tab==4 and current().details.has("supply"):CrewSupport.visit(self,id,aux)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
 			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})

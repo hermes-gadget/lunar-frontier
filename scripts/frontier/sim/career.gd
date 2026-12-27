@@ -133,10 +133,10 @@ func _rooms(w:Node,admit:=true)->void:
 		w.crew.arrive(crew,housing.home)
 		w.milestone.emit("crew")
 
-func _line(label:String,done:bool,detail:String,topic:="")->void:
+func _line(label:String,done:bool,detail:String,topic:String)->void:
 	_checks.append({"title":label,"done":done,"note":detail,"topic":topic})
 
-func _progress(label:String,current:float,goal:float,suffix:="",topic:="")->void:
+func _progress(label:String,current:float,goal:float,suffix:String,topic:String)->void:
 	_line(label,current>=goal,"%.0f / %.0f%s"%[current,goal,suffix],topic)
 
 func demand()->Dictionary:
@@ -193,20 +193,20 @@ func checks(w:Node)->Array:
 	_checks=[]
 	match era:
 		0:
-			_line("Mine a hand sample",counts.get("samples",0)>0,"Scan iron breccia, basalt or silica")
-			_line("Make a structural part",counts.get("crafted",0)>0,"Use the portable fabricator")
-			_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp")
-			_line("Step into breathable air",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber")
+			_line("Mine a hand sample",counts.get("samples",0)>0,"Scan iron breccia, basalt or silica","sample")
+			_line("Make a structural part",counts.get("crafted",0)>0,"Use the portable fabricator","craft")
+			_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
+			_line("Step into breathable air",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber","lock")
 		1:
-			_line("Power an ore mine",w.net.produced.get("ore",0)>0,"Use a surface miner on an industrial seam")
-			_progress("Press structural frames",w.net.produced.get("frame",0),12)
-			_line("Route frames into storage",counts.get("stored",0)>0,"Belt from a press into a construction depot")
+			_line("Power an ore mine",w.net.produced.get("ore",0)>0,"Use a surface miner on an industrial seam","mine/ore")
+			_progress("Press structural frames",w.net.produced.get("frame",0),12,"","make/press")
+			_line("Route frames into storage",counts.get("stored",0)>0,"Belt from a press into a construction depot","belt")
 		2:
-			_progress("Refine iron",w.net.produced.get("iron",0),10)
-			_line("Build a Kestrel",w.works.count("kestrel")>0,w.goods(w.works.cards.kestrel.cost))
-			_progress("Survey by rover",counts.get("drive",0),350," m")
+			_progress("Refine iron",w.net.produced.get("iron",0),10,"","make/smelter")
+			_line("Build a Kestrel",w.works.count("kestrel")>0,w.goods(w.works.cards.kestrel.cost),"kestrel")
+			_progress("Survey by rover",counts.get("drive",0),350," m","drive")
 		3:
-			_progress("Extract lunar ice",w.net.produced.get("ice",0),12)
+			_progress("Extract lunar ice",w.net.produced.get("ice",0),12,"","mine/ice")
 			_line("House the first specialist",crew>=1,housing.note(),"crew")
 			_progress("Sustain crew watch",stable,120," s","watch")
 		4:
@@ -215,28 +215,28 @@ func checks(w:Node)->Array:
 			var trips:int=w.freight.transit.trips
 			_line("Automate freight",trips>0,"Unload one freight run" if trips==0 else "%d completed %s"%[trips,"delivery" if trips==1 else "deliveries"],"freight")
 		5:
-			_progress("Extract nickel",w.net.produced.get("nickel",0),8)
-			_progress("Extract zircon",w.net.produced.get("zircon",0),6)
+			_progress("Extract nickel",w.net.produced.get("nickel",0),8,"","mine/nickel")
+			_progress("Extract zircon",w.net.produced.get("zircon",0),6,"","mine/zircon")
 			_line("Complete the crew",crew>=3,"Recovery cot and two live masts 120 m apart","crew")
 		6:
 			var passed:bool=milestones.get("heavy_grid",false)
 			_line("Hold 75 kW at a cryoplant",passed,"60 s qualified" if passed else industrial.get("note","Build a cryogenic plant"),"industrial")
-			_progress("Chill hydrogen",w.net.produced.get("hydrogen_liquid",0),8)
-			_progress("Chill oxygen",w.net.produced.get("oxygen_liquid",0),8)
+			_progress("Chill hydrogen",w.net.produced.get("hydrogen_liquid",0),8,"","make/hydrogen_liquid")
+			_progress("Chill oxygen",w.net.produced.get("oxygen_liquid",0),8,"","make/oxygen_liquid")
 		7:
-			_line("Commission the spaceport",w.port.ready_site(),"Build all port elements with local utilities")
-			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens")
-			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking")
+			_line("Commission the spaceport",w.port.ready_site(),"Build all port elements with local utilities","flight/field")
+			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens","flight/load")
+			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking","flight/trial")
 		8:
 			_progress("Sustain all three crew",minf(stable,300.),300," s","watch")
-			_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround")
-			_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight")
+			_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround","flight/turn")
+			_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight","flight/mars")
 		9:
 			var flights:=maxi(0,w.port.flights-3)
 			_line("Orbital contracts",flights>0,"Additional tankers delivered    /    %d"%flights,"orbital")
 			_line("Surface contracts",contract>0,"Orders fulfilled    /    %d"%contract,"surface")
 			return _checks
-	if not demand().is_empty():_line("Deliver programme stock",outstanding().is_empty(),"Complete" if outstanding().is_empty() else w.goods(outstanding())+" · at Hearth or depot")
+	if not demand().is_empty():_line("Deliver programme stock",outstanding().is_empty(),"Complete" if outstanding().is_empty() else w.goods(outstanding())+" · at Hearth or depot","shipment")
 	return _checks
 
 func step(w:Node,dt:float)->void:

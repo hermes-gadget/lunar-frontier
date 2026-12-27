@@ -8,6 +8,7 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
 const Service:=preload("res://scripts/frontier/ui/service_view.gd")
+const ObjectivePlates:=preload("res://scripts/frontier/ui/objective_plates.gd")
 const INSIGNIA:=preload("res://assets/identity/insignia.svg")
 
 static func patch(b,r:Rect2,era:int,locked:bool)->void:
@@ -57,6 +58,9 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.w.sandbox or e.id=="haul":return false
 	var duty=b.w.career
 	var live:int=duty.era
+	if b.tab==0:
+		_objective(b,r,e,live)
+		return true
 	var era:=live
 	var preview:bool=b.tab==2
 	var archive:bool=b.tab==3
@@ -68,8 +72,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var state:="Locked" if era>live else "Complete" if era<live else "Current"
 	if archive:level="Mission archive"
 	elif b.tab==1 and live==9:level="Contract %03d"%(duty.contract+1)
-	if not preview and not archive:
-		state="Objectives" if b.tab==0 else "Shipment"
+	if b.tab==1:state="Shipment"
 	D.heading(b,r,level,Career.ERAS[era],state,D.RED if era>live else D.GREEN if era<live else D.NOTE)
 	var p:=r.position+Vector2.DOWN*131.
 	var side:=clampf(r.size.y*.228,142.,208.)
@@ -88,16 +91,6 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	elif archive:
 		title="Completed after "+e.note
 		detail="Colony time at handover"
-	elif b.tab==0 and era==9:
-		detail="Continue after the Mars transfer"
-	elif b.tab==0:
-		var goals:=0
-		var done:=0
-		for row in b.rows:
-			if row.readout in ["OPEN","DONE"]:goals+=1
-			if row.readout=="DONE":done+=1
-		detail="%d of %d objectives met"%[done,goals]
-		value=float(done)/maxi(1,goals)
 	elif b.tab==1:
 		var requested:int=b.w.net.total(duty.demand())
 		var sent:int=b.w.net.total(duty.deliveries)
@@ -116,7 +109,6 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if preview:_unlocks(b,body,era)
 	elif archive:_receipt(b,body,e,era)
 	elif b.tab==1 and e.details.has("quote"):_shipment(b,body,e)
-	elif b.tab==0 and e.id=="freight":FreightGoal.draw(b,body,e)
 	else:
 		var advice:String=e.description.trim_prefix(e.note).strip_edges()
 		if e.note and e.note!=detail:
@@ -127,6 +119,25 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 			body=body.grow_individual(0,-18.,0,0)
 		D.note(b,body,advice,24,D.INK)
 	return true
+
+static func _objective(b,r:Rect2,e:Dictionary,era:int)->void:
+	var goals:=0
+	var done:=0
+	for row in b.rows:
+		if row.readout in ["OPEN","DONE"]:goals+=1
+		if row.readout=="DONE":done+=1
+	var group:String="Era %02d    /    "%(era+1)+Career.ERAS[era] if era<9 else "After departure"
+	var status:="%d of %d objectives met"%[done,goals] if era<9 else "Optional contracts"
+	var badge:=112.
+	var title:=r
+	if r.size.x>=b.measure(e.name,32,D.TITLE)+badge+170.:
+		patch(b,Rect2(r.position,Vector2.ONE*badge),era,false)
+		title=title.grow_individual(-badge-18.,0,0,0)
+	D.heading(b,title,group,e.name,status,D.GREEN if done==goals and goals else D.NOTE)
+	var body:=r.grow_individual(0,-137.,0,-70.)
+	if e.id=="freight":FreightGoal.draw(b,ObjectivePlates.freight(b,body,e.details),e)
+	else:ObjectivePlates.draw(b,body,e)
+	_road(b,Rect2(r.position.x,r.end.y-54.,r.size.x,54.),era,era)
 
 static func _unlocks(b,r:Rect2,era:int)->void:
 	var line:String=Career.FOCUS[era]

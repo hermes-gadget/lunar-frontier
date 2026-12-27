@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Programme | [Objective diagrams](../scripts/frontier/ui/objective_plates.gd) use [Harrier and Halcyon elevations](../assets/identity/programme_flight.png) rendered from the assembled in-game models. To rebake, point `LF_FRAMES` at an empty directory, run `tools/lf --rendering-method gl_compatibility --windowed --resolution 960x540 --disable-render-loop --single-threaded-scene --fixed-fps 60 -s tests/frontier/objective_prints.gd -- --keep-window --quality=low`, copy the resulting sheet to `assets/identity` and reimport with mipmaps enabled. |
 | Survey relay | The [connection sheet](../scripts/frontier/ui/relay_sheet.gd) uses the mast and store construction plates. The [camera instrument](../scripts/frontier/ui/relay_scope.gd) projects the working radius, powered depots and current receipt in the camera’s heading. |
 | Field trip | [Packing sheets](../scripts/frontier/ui/trip_sheet.gd) compose equipment views from the construction prints and specimen illustrations. Figures use current pack contents, mass and reserved space. |
 | Harrier service elevation | [Vector drawing and fluid strips](../assets/tanker/harrier_plate.svg) with [live levels and indicator lamps](../scripts/frontier/ui/harrier_plate.gd). The [plate proof](../tests/frontier/harrier_plate.gd) checks 24 continuous units and eight indicator bands per vessel. |

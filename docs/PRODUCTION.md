@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Programme objectives open the relevant mining kit, process, machine, crew wing, shipment or flight. The diagrams use the current colony's progress. The flight panels show the actual paid propellant and explain which leg qualifies automatic service.
+
 Remote construction now shows what blocks each camera, which depots can pay and where to move the drawing. Its working area streams collision independently of the operator. Only a previously visited, powered location with its own materials can supply a remote copy.
 
 One trip takes a snapshot of a packing list. Installed pieces and spent supplies count down without deleting the next trip's plan. Each example previews the combined weight and the exact quantities it will add.
