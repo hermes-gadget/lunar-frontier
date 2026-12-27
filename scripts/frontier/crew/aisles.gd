@@ -177,6 +177,17 @@ func connected(id:int,point:Vector3)->Dictionary:
 			queue.append(link.id)
 	return ways
 
+# A pilot can install free-standing furniture with every approach blocked.
+# Check the same walk to a station that the arriving resident would use.
+func reachable(ways:Dictionary,room:int,fixture:int)->bool:
+	if not ways.has(room):return false
+	var role:String={"bunk":"rest","mess":"meal","lab":"desk"}.get(hab.pieces[fixture].kind,"work")
+	var stops:=[]
+	_add_furniture(stops,room,fixture,1,role)
+	for stop in stops:
+		if _walk([],room,ways[room].pos,stop.pos):return true
+	return false
+
 func _marker(id:int,key:String)->Dictionary:
 	var piece:Dictionary=hab.pieces[id]
 	var doc:Dictionary=plans[piece.kind]

@@ -443,13 +443,7 @@ func _clear_pads(ids:Array)->void:
 func on_constructed(ids:Array)->void:
 	_clear_pads(ids)
 	return_walk.update(self,true)
-	if pilot.checklist.has("design"):
-		for id in ids:
-			if works.sites[id].kind==pilot.checklist.design:
-				pilot.checklist.n-=1
-				if pilot.checklist.n<=0:
-					pilot.checklist={}
-					break
+	works.credit_construction(pilot.checklist,ids)
 	hab_view.sync()
 	net_view.refresh(camera.position)
 	hands.event("place")

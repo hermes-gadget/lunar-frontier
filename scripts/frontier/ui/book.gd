@@ -27,6 +27,7 @@ const DESK:={
 const HELP:=[
 	["First breath","The wreck has no supplies. Hold the scanner key to choose a mineral. Pulse again to refresh. Approach an outcrop and hold Interact. For your first home collect 10 ore, 4 basalt and 2 silica. Craft four frames, two batches of plate, two batches of tile and two batches of seals. A full raw load exceeds your pack capacity. Craft while you walk."],
 	["Building Hearth","Allow 14 metres for the ramp. At its console, install the liner and regulator, then test the seal. The first regulator carries 3 kWh. Later homes need power or a cell. Open the outer hatch, step into the lock and cycle again. The suit stows inside."],
+	["Crew housing","Join Crew quarters C02 to Hearth’s rear collar, or attach a Living module or Control room and fit a Berth and Galley table. Keep a path clear to both. At Hearth → Air reserve, use X to add a gas cartridge (300 units). Maintain power. Check Programme → Crew for missing equipment and parts plans."],
 	["Machine ports","Place a miner on an ore seam. Point its right side toward a press, leaving space between them. Feed a depot from the press. Connect a Sundial to both machines and the depot with wire. One miner delivers 6.67 ore per minute. A press uses two every 18 s. A split line needs more input."],
 	["Workshop orders","Use Repeat for continuous production. Batch requests an exact number of runs. Track a design or delivery, then visit a suitable machine. On Tracked, select the steps you want this machine to perform. Connect lines or feed its inputs by hand. Check Queue for missing parts or cancel a pending order."],
 	["Construction supply","Your backpack, parked rover and depots within 22 m of the build anchor supply materials in order. Save a selection as a design. Copying excludes physical cargo, charge, air and upgrades. Before removing a powered installation check its connected loads."],
@@ -135,7 +136,10 @@ func populate()->void:
 		_:maker.populate(self)
 
 func _orders()->void:
-	heading(w.career.name_for(),"Programme  /  Era %02d"%mini(9,w.career.era+1),["Objectives","Shipment","Unlocks","History"],false)
+	heading(w.career.name_for(),"Programme  /  Era %02d"%mini(9,w.career.era+1),["Objectives","Shipment","Unlocks","History","Crew"],false)
+	if tab==4:
+		_crew()
+		return
 	if w.sandbox:
 		row("sandbox","Sandbox","No mandatory orders","All technologies are available. You can build a functioning spaceport and launch from this settlement.","")
 		return
@@ -143,6 +147,13 @@ func _orders()->void:
 		0:
 			var index:=0
 			for goal in w.career.checks(w):
+				if goal.topic in ["crew","watch"]:
+					var advice:="Hearth is your private cabin. Attach Crew quarters C02 to the rear collar or furnish a Living module with a Berth and Galley table. Leave a clear path to both."
+					if goal.topic=="watch":advice="Maintain power and breathing air at Hearth and in the crew rooms. Check Crew if the watch resets."
+					if w.career.era>3:advice="Connect the crew spaces to one Hearth. Keep their air, power and routes through the collars available."
+					row("crew/"+str(index),goal.title,goal.note,goal.note+"\n\n"+advice,"Crew rooms","", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+					index+=1
+					continue
 				var build:="kestrel" if goal.title=="Build a Kestrel" else "hearth" if goal.title=="Commission Hearth" else ""
 				var verb:="View shipment" if goal.title=="Deliver programme stock" else "Plan parts" if build!="" else ""
 				row("design/"+build if build!="" else "task"+str(index),goal.title,goal.note,goal.note+"\n\n"+Career.FOCUS[w.career.era],verb,"", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
@@ -169,6 +180,23 @@ func _orders()->void:
 			for r in w.career.receipts:
 				row(str(r.era),Career.ERAS[r.era],"%.1f hours"%(r.time/3600.),"Delivered\n"+w.goods(r.delivered),"")
 			for note in w.ops.history:row(note,note,"Field log","Recovered during this expedition.","")
+
+func _crew()->void:
+	var duty=w.career
+	var house=duty.housing
+	var facility:Dictionary=house.rooms
+	var c02:Dictionary=w.works.cards.crew_wing
+	var status:="BUILT" if w.works.count("crew_wing")>0 else "AVAILABLE" if w.era()>=c02.era else "ERA 04"
+	row("design/crew_wing","Crew quarters C02",house.note(),"Three berths and a galley in a single furnished wing. Snap its end to the rear of Hearth H01 or to a free corridor. Keep air and power on at Hearth. Inez arrives during Water and Air.","Plan parts","",status)
+	row("quarters","Furnish your own","Living module  +  Berth  +  Galley table","Extend the path from Hearth’s rear collar. Fit both pieces inside a Living module or Control room. Leave walking space beside each piece and keep the passage clear. The original cabin is reserved for you.","Plan all three")
+	for key in ["bunk","mess","greenhouse","lab","clinic"]:
+		var ready:bool=key in facility
+		var job:String={"bunk":"Inez   /   Engineering","mess":"Inez   /   Engineering","greenhouse":"Sam   /   Biosystems","lab":"Sam   /   Biosystems","clinic":"Noor   /   Flight"}[key]
+		var action:String={"bunk":"Include a separate berth for the first specialist. Crew quarters C02 has one for each arrival.","mess":"Add a Galley table or use the built-in one in C02.","greenhouse":"Install a greenhouse or connect Research wing W03. Maintain light and atmosphere.","lab":"Install an analysis bench or connect Research wing W03. Sam joins after Inez in Connected Settlements.","clinic":"Add a clinic and power two survey masts. Noor joins in Beneath the Surface."}[key]
+		var state:String=w.works.site_name(facility[key]) if ready else house.blocked.get(key,"Not fitted")
+		row("design/"+key,w.works.cards[key].name,job,state+"\n\n"+action,"Plan parts","","READY" if ready else state,OKAY if ready else WARN)
+	var live:bool=duty.powered_sites>=2
+	row("design/mast","Survey masts","Noor   /   Flight","Supply two survey masts with continuous power. Both can be on the same grid.","Plan parts","","%d / 2"%duty.powered_sites,OKAY if live else WARN)
 
 func _research()->void:
 	heading("Research","Settlement science",["Technology","Alternate methods","Finds"])
@@ -199,7 +227,9 @@ func invoke(id:String,aux:bool)->void:
 				w.map.open()
 			else:child(id,{"id":0})
 		"orders":
-			if id.begins_with("task"):change_tab(1)
+			if id.begins_with("crew/"):change_tab(4-tab)
+			elif id=="quarters":child("plan",{"quarters":true,"n":1})
+			elif id.begins_with("task"):change_tab(1)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
 			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})
 			elif id=="deliver":
@@ -242,6 +272,9 @@ func adjust(by:int)->void:
 		var before:=quantity()
 		if before>limit:before=limit if by<0 else 0
 		context.n=clampi(before+by,1,limit)
+		if context.has("quarters"):
+			for key in w.works.QUARTERS:
+				if context.has(key):context[key]=mini(context[key],context.n)
 		message=""
 		rebuild()
 	elif page=="tools":projects.adjust(self,by)

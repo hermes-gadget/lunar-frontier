@@ -146,8 +146,27 @@ func workshop_stock(pos:Vector3)->Dictionary:
 	Supply.add(total,buffers)
 	return {"stores":stores,"buffers":buffers,"total":total}
 
+const QUARTERS:=["room","bunk","mess"]
+
+func credit_construction(order:Dictionary,ids:Array)->void:
+	if order.has("design"):
+		for id in ids:
+			if sites[id].kind==order.design:order.n-=1
+		if order.n<=0:order.clear()
+	elif order.has("quarters"):
+		for id in ids:
+			var kind:String=sites[id].kind
+			if kind in QUARTERS:order[kind]=mini(order.n,int(order.get(kind,0))+1)
+		if QUARTERS.all(func(key):return order.get(key,0)>=order.n):order.clear()
+
 func target_items(order:Dictionary)->Dictionary:
 	var count:int=order.get("n",1)
+	if order.has("quarters"):
+		var goals:={}
+		for key in QUARTERS:
+			var left:int=count-order.get(key,0)
+			if left>0:Supply.add(goals,cards[key].cost,left)
+		return goals
 	if order.has("template"):
 		var index:int=order.template
 		if index<0 or index>=templates.size():return {}
@@ -164,6 +183,7 @@ func target_items(order:Dictionary)->Dictionary:
 	return {}
 
 func target_name(order:Dictionary)->String:
+	if order.has("quarters"):return "Furnished living module"
 	if order.has("template") and order.template>=0 and order.template<templates.size():return templates[order.template].name
 	if order.get("design","") in cards:return cards[order.design].name
 	if order.has("shipment"):return "Programme shipment"

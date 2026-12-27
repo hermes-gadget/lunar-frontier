@@ -75,10 +75,10 @@ func _arrival_home()->int:
 			best=id
 	return best
 
-func arrive(number:int)->void:
+func arrive(number:int,quarters:=0)->void:
 	var index:=number-1
 	if index!=staff.size() or index>=NAMES.size():return
-	var home:=_arrival_home()
+	var home:int=quarters if quarters else _arrival_home()
 	if not home or not w.hab.pieces.has(home):return
 	var face:=PI+float(w.hab.pieces[home].yaw)*PI*.5
 	var person:={"pos":_foyer(home,index),"room":home,"dest":home,"timer":1.4+index*1.7,

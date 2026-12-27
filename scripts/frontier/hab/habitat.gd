@@ -196,6 +196,9 @@ func _update()->void:
 				if pieces[fixture].kind=="air_reservoir":circuit.tanks+=1
 		circuit.rooms.sort()
 		circuit.sources.sort()
+		# Rebuilds and quickloads do not draw another tick of energy. Keep
+		# the last physical state of each supply until the next grid step.
+		circuit.active=not circuit.sources.is_empty() and circuit.sources.all(func(source):return state[source].power)
 		circuits[id]=circuit
 
 func _circuit(id:int)->Dictionary:
@@ -272,6 +275,15 @@ func _take_gas(c:Dictionary,amount:float)->float:
 		if remaining<=0.:break
 	return amount-remaining
 
+func _lock_reserve(c:Dictionary)->float:
+	# One complete ingress cycle per Hearth. Gas already in a chamber is
+	# recovered into its circuit when the outer door is requested.
+	var reserve:=0.
+	for source in c.sources:
+		if pieces[source].kind=="hearth":
+			reserve+=maxf(0.,LOCK_VOLUME-state[source].chamber)
+	return reserve
+
 func _recover(c:Dictionary,amount:float)->void:
 	var left:=amount
 	for source in c.get("sources",[]):
@@ -302,7 +314,9 @@ func _step_air(c:Dictionary,dt:float,power:Dictionary)->void:
 	c.active=supplied+.000001>=demand_kw*dt and not c.sources.is_empty()
 	# Finite throughput. Prioritise Hearth so joining empty accommodation
 	# cannot dump a working home's atmosphere into an unfinished branch.
-	var flow:float=25.*c.sources.size()*dt
+	var stored:float=-_lock_reserve(c)
+	for source in c.sources:stored+=state[source].reserve
+	var flow:float=minf(25.*c.sources.size()*dt,maxf(0.,stored))
 	for id in c.rooms:
 		var z:Dictionary=zones[id]
 		if z.leak!=null:
@@ -475,7 +489,8 @@ func _lock_request(id:int,feet:Vector3)->Dictionary:
 		elif available<LOCK_VOLUME-.001:reason="Add breathing air to cycle the lock"
 		if not reason.is_empty():
 			if egress:manual=true
-			elif absf(dz)<=1.85:direction=-1
+			elif absf(dz)<=1.85:
+				return {"message":"Exit to vacuum · "+reason,"target":-1,"egress":false,"manual":manual}
 			else:return {"message":reason,"target":0}
 	var text:="Pressurise and enter" if direction>0 else "Recover air and exit"
 	if dz< -1.85:text="Open outer hatch"
@@ -565,7 +580,7 @@ func inspect(id:int)->Dictionary:
 	var p:Dictionary=pieces[id]
 	var title:String=catalog[p.kind].name
 	var owner:int=owners.get(id,0)
-	var result:={"name":title,"status":"Vacuum · EVA","safe":false,"commissioned":false,"volume":0.,"air":0.,"reserve":0.,"capacity":0.,"kw":0.,"powered":false,"pressure":0.,"temperature":0.,"oxygen":0.,"co2":0.,"deficit":0.,"leak":null,"rooms":[],"charge":0.,"fill_time":0.}
+	var result:={"name":title,"status":"Vacuum · EVA","safe":false,"commissioned":false,"volume":0.,"air":0.,"reserve":0.,"capacity":0.,"kw":0.,"powered":false,"pressure":0.,"temperature":0.,"oxygen":0.,"co2":0.,"deficit":0.,"fill_gap":0.,"lock_air":0.,"cartridges":0,"with_reserve":0,"leak":null,"rooms":[],"charge":0.,"fill_time":0.}
 	if not owner:
 		if catalog[p.kind].rated or p.kind=="air_plant":result.status="Shell incomplete · fit a rated floor, roof and walls"
 		return result
@@ -589,13 +604,17 @@ func inspect(id:int)->Dictionary:
 		result.charge+=state[source].charge/3600.
 	for zone in c.rooms:result.deficit+=zones[zone].volume-zones[zone].air
 	result.fill_time=result.deficit/(25.*maxi(1,c.sources.size()))
-	result.deficit=maxf(0.,result.deficit+c.volume*.25-result.reserve)
+	result.lock_air=_lock_reserve(c)
+	result.fill_gap=maxf(0.,result.deficit+result.lock_air-result.reserve)
+	result.deficit=maxf(0.,result.deficit+maxf(result.lock_air,c.volume*.25)-result.reserve)
+	result.cartridges=ceili(maxf(0.,result.fill_gap-.001)/AIR_PACK.cartridge)
+	result.with_reserve=ceili(maxf(0.,result.deficit-.001)/AIR_PACK.cartridge)
 	if seal_stage(owner)<4:result.status="Pressure test pending   ·   Use the ramp console"
 	elif z.leak!=null:result.status="Leak · seal the opening at %s"%str(z.leak)
 	elif c.sources.is_empty():result.status="Connect to Hearth or install an air plant"
 	elif not result.powered:result.status="Emergency reserve · restore power"
 	elif result.safe:result.status="Breathable · %.0f m³ · %.2f kW"%[z.volume,result.kw]
-	elif result.reserve<=0:result.status="Add breathing air · %.0f units short"%result.deficit
+	elif result.reserve<=result.lock_air+.001:result.status="Add breathing air · %.0f units short"%result.fill_gap
 	else:result.status="Filling · %.0f%% · %.1f s"%[result.pressure*100.,result.fill_time]
 	return result
 
@@ -616,7 +635,7 @@ func restore(data:Dictionary)->void:
 	for id in state:
 		if data.get("state",{}).has(id):
 			state[id].merge(data.state[id],true)
-			if seal_stage(id)<4:_dirty=true
+	_dirty=true
 	_update()
 	for id in zones:
 		if data.get("zones",{}).has(id):

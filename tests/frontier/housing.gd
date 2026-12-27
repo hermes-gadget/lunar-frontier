@@ -1,0 +1,122 @@
+extends "res://tests/frontier/settler.gd"
+## A controlled accommodation fixture. --pilot instead opens an untouched
+## copy of the independent pilot's first crew save and uses normal inputs.
+const Habitat=preload("res://scripts/frontier/hab/habitat.gd")
+const Housing=preload("res://scripts/frontier/sim/housing.gd")
+var hab:=Habitat.new()
+var berths:=Housing.new()
+
+func fit(id:int,kind:String,pos:Vector3)->void:
+	hab.place({"kind":kind,"id":id,"pos":pos,"yaw":0})
+
+func survey_rooms()->void:
+	var active:=[]
+	for id in hab.pieces:
+		if hab.shape(hab.pieces[id])=="module" and hab.inspect(id).commissioned:active.append(id)
+	berths.survey(hab,active)
+
+func pressure()->void:
+	hab.height_at=func(_v):return 0.
+	fit(1,"hearth",Vector3.ZERO)
+	hab.tick(10.)
+	survey_rooms()
+	verify(berths.rooms.is_empty() and berths.note().contains("C02"),"Private cabin")
+	verify(hab.validate({"kind":"bunk","pos":Vector3.ZERO,"yaw":0}).contains("Living module"),"Fixed fittings explain the alternative")
+	fit(2,"room",Vector3.BACK*9.)
+	fit(3,"bunk",Vector3(-1.8,0,10.8))
+	hab.tick(15.)
+	survey_rooms()
+	var report:Dictionary=hab.inspect(1)
+	verify(absf(report.fill_gap-118.)<1. and absf(report.deficit-200.)<1.,"Room air, lock cycle and 25% reserve measured separately")
+	verify(report.reserve==hab.LOCK_VOLUME and hab.inspect(2).status.contains("short"),"A new extension cannot take the final lock cycle")
+	verify(report.cartridges==1 and report.with_reserve==1,"One 300-unit cartridge")
+	verify(berths.blocked.get("bunk")=="Supply breathing air","Air shortage reported")
+	verify(hab.supply(1,"cartridge",1)==1,"Insert exact shortage")
+	hab.tick(10.)
+	survey_rooms()
+	verify(hab.inspect(1).with_reserve==0 and berths.rooms.get("bunk")==2,"Commissioned room")
+	verify(berths.note().contains("Galley"),"Only the table missing")
+	fit(4,"hearth",Vector3.RIGHT*50.)
+	fit(5,"room",Vector3(50,0,9))
+	fit(6,"mess",Vector3(52,0,10))
+	hab.tick(16.)
+	hab.supply(4,"cartridge",1)
+	hab.tick(12.)
+	survey_rooms()
+	verify(hab.room_functions(5).has("mess") and not berths.rooms.has("mess"),"No combining services across two unconnected houses")
+	fit(7,"mess",Vector3(2,0,10))
+	hab.tick(3.)
+	survey_rooms()
+	verify(berths.home==1 and berths.rooms=={"bunk":2,"mess":2},"Joined services through real collar")
+	var restored:=Habitat.new()
+	restored.restore(hab.save())
+	verify(restored.inspect(2).powered and restored.room_functions(2).has("bunk"),"Immediate power on reload")
+	verify(restored.state[1].charge==hab.state[1].charge,"Load never draws power")
+	hab.state[1].charge=0.
+	hab.tick(3.)
+	survey_rooms()
+	verify(berths.home==4 and not berths.rooms.has("bunk") and berths.blocked.get("bunk")=="Restore habitat power","Power loss detected")
+	restored.restore(hab.save())
+	verify(not restored.inspect(2).powered and restored.inspect(5).powered,"Restore independent outages")
+	hab.tick(4.,{1:true})
+	survey_rooms()
+	verify(berths.home==1 and berths.rooms.size()==2,"Automatic recovery")
+	# A solid screen of portable fixtures breaks the route across the room.
+	for i in 3:fit(10+i,"bunk",Vector3((i-1)*2.26,0,7.))
+	hab.tick(1.,{1:true})
+	survey_rooms()
+	verify(not berths.rooms.has("mess") or not berths.rooms.has("bunk"),"Inaccessible furniture never admits crew")
+	for i in 3:hab.remove(10+i)
+	hab.tick(1.,{1:true})
+	survey_rooms()
+	verify(berths.home==1 and berths.rooms.size()==2,"Restored aisle after remodel")
+	fit(21,"crew_wing",Vector3.BACK*18.)
+	fit(22,"workshop",Vector3.BACK*28.)
+	hab.tick(15.,{1:true})
+	report=hab.inspect(1)
+	verify(report.cartridges==1 and report.with_reserve==2,"Different refill and reserve quantities")
+	hab.supply(1,"cartridge",2)
+	hab.tick(35.,{1:true})
+	survey_rooms()
+	verify(berths.rooms.has("greenhouse") and berths.rooms.has("lab"),"Research wing")
+	hab.remove(3)
+	hab.remove(7)
+	hab.tick(2.,{1:true})
+	survey_rooms()
+	verify(berths.rooms.get("bunk")==21 and berths.rooms.get("mess")==21,"Prefab quarters")
+
+func planner(pilot:bool)->bool:
+	await tap(KEY_TAB)
+	if not await pick("orders"):return false
+	if pilot:
+		if not await pick("crew/1"):return false
+	else:await tap(KEY_Q)
+	if not verify(w.book.tab==4 and w.book.current().id=="design/crew_wing","Crew requirements in Programme"):return false
+	await capture("crew")
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	if not verify(w.book.page=="plan" and w.works.target_items(w.book.context)=={"frame":4,"tiles":5,"plate":7,"seal":4},"One plan for a complete living module"):return false
+	await capture("crew-parts")
+	await close_pages()
+	return true
+
+func exercise():
+	var pilot:bool="--pilot" in OS.get_cmdline_user_args()
+	if not pilot:pressure()
+	await cold()
+	if pilot:
+		await tap(KEY_ENTER)
+		if await settle():
+			w=shell.world
+			print("FURNISHED  ",w.career.era,"   ",w.career.crew,"   ",w.career.rooms,"   ",w.career.housing.blocked)
+			verify(w.career.crew==1 and w.career.staff_ok and w.crew.staff.size()==1,"Pilot's actual berth and table qualify after reload")
+			verify(await planner(true),"Independent programme review")
+			await look(w.actor.yaw+PI,0.)
+			await wait(30)
+			await capture("room")
+	else:
+		seed(48211)
+		if await fresh(1):
+			w=shell.world
+			verify(await planner(false),"Review furnishing options")
+	finish()

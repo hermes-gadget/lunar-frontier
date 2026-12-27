@@ -44,8 +44,8 @@ static func build() -> Dictionary:
 		d[row[0]].rated=true
 	_furniture(d,"air_plant","Air plant",5,Vector3(2,2.4,1),{"pump":1,"scrubber":1,"steel":2},"Feed breathing air to fill a sealed factory. Escrow 25% for emergencies.")
 	_furniture(d,"air_reservoir","Air reservoir",3,Vector3(1,2,1),{"frame":1,"seal":2,"plate":2},"Adds 1,000 units of reserve to a sealed room.")
-	_furniture(d,"bunk","Berth",2,Vector3(2.25,1,.9),{"tiles":1,"plate":1},"Furnished rest space.")
-	_furniture(d,"mess","Galley table",2,Vector3(2,.92,1.5),{"plate":2},"A place to share a meal.")
+	_furniture(d,"bunk","Berth",2,Vector3(2.25,1,.9),{"tiles":1,"plate":1},"Reserve a bed for crew. Place in a breathable Living module or Control room with a clear path to Hearth.")
+	_furniture(d,"mess","Galley table",2,Vector3(2,.92,1.5),{"plate":2},"A place to share a meal. Keep an approach clear for crew in a Living module or Control room.")
 	_furniture(d,"workbench","Work bench",1,Vector3(2,1.5,.8),{"frame":1,"wire":2},"Local fabrication workspace.")
 	_furniture(d,"lab","Analysis bench",3,Vector3(2,1.6,.9),{"glass":1,"processor":1},"Study field samples and recovered instruments.")
 	_furniture(d,"clinic","Recovery cot",3,Vector3(2.25,1.5,1),{"medical":1,"cloth":1},"Medical recovery station.")

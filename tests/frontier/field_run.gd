@@ -108,6 +108,7 @@ func mine(k:String,amount:int):
 
 func craft(k:String,count:int):
 	await tap(KEY_C)
+	if k in ["cell","liner","cartridge","regulator"]:await tap(KEY_E)
 	for i in range(count-1):await tap(KEY_RIGHT)
 	if not await pick("field_"+k):return false
 	if not verify(not w.ops.forge.is_empty(),"Fabrication of "+k+" "+w.book.message):return false

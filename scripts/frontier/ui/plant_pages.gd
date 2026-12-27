@@ -56,7 +56,12 @@ func _control(b,id:int)->void:
 		var status:String="Volume    %.0f m³     /     Air    %.1f\nReserve    %.1f    /    Capacity    %.1f\nShortfall    %.1f    /    Charge    %.2f kWh\nCirculation    %.2f kW    /    %.1f °C\nOxygen    %.1f%%    /    CO₂    %.0f ppm"%[info.volume,info.air,info.reserve,info.capacity,info.deficit,info.charge,info.kw,info.temperature,info.oxygen*100,info.co2*1000000]
 		b.row("hull","Atmosphere",info.status,status,"Track leak" if info.leak is Vector3 else "","",("%.0f%%"%(info.pressure*100)),b.OKAY if info.safe else b.WARN)
 		if p.kind in ["hearth","air_plant"]:
-			b.row("air","Air reserve","Transfer from a nearby reservoir","Supply breathing air from a tank within 22 m or use a gas cartridge from your pack.","Pump air","Use cartridge")
+			var unit:float=w.hab.AIR_PACK.cartridge
+			var count:int=w.pilot.cargo.get("cartridge",0)
+			var note:="For full pressure    %d cartridge%s"%[info.cartridges,"" if info.cartridges==1 else "s"]
+			if info.cartridges==0:note="Enough air for full pressure" if info.powered else "Power circulation to fill rooms"
+			var gas:="Connected rooms    %.0f units short\nCartridges to fill    %d\nWith 25%% reserve    %d total\n\nOne gas cartridge supplies %.0f units. Use it here from your pack or pump air from a tank within 22 m."%[info.fill_gap,info.cartridges,info.with_reserve,unit]
+			b.row("air","Air reserve",note,gas,"Pump air","Use cartridge","%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN)
 			if p.kind=="hearth":
 				b.row("cell","Backup power","Portable cell","Connect to external power or use an emergency cell to restore stored energy.","Fit cell")
 				b.row("hand","Hand over goods","Programme deliveries",w.goods(w.career.outstanding()),"Deliver")
@@ -326,7 +331,10 @@ func _supply(b,k:String,aux:bool)->void:
 	if k=="cell" or aux:
 		var key:="cell" if k=="cell" else "cartridge"
 		if not w.pilot.cargo.get(key,0):b.tip("Not in pack")
-		elif w.hab.supply(id,key,1):w.pilot.take(key,1)
+		elif w.hab.supply(id,key,1):
+			w.pilot.take(key,1)
+			if key=="cartridge":b.tip("Added %.0f units of breathing air"%w.hab.AIR_PACK.cartridge)
+			else:b.tip("Added 1 kWh of backup power")
 		else:b.tip("No capacity")
 	else:
 		for m in w.net.machines.values():

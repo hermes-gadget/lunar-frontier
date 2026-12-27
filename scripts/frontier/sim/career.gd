@@ -36,6 +36,7 @@ var receipts:=[]
 var milestones:={}
 var crew:=0
 var rooms:={}
+var housing:=preload("res://scripts/frontier/sim/housing.gd").new()
 var staff_ok:=false
 var stable:=0.
 var safe_home:=0
@@ -75,17 +76,19 @@ func room_here(w:Node,kind:String)->bool:
 	return id!=0 and kind in w.hab.room_functions(id)
 
 func _rooms(w:Node,admit:=true)->void:
-	rooms.clear()
+	var active:=[]
 	safe_home=0
 	powered_sites=0
 	var total:=0.
 	for id in w.hab.pieces:
 		var p:Dictionary=w.hab.pieces[id]
-		if w.hab.shape(p) not in ["module","lock","floor"]:continue
+		if w.hab.shape(p)!="module":continue
 		var report:Dictionary=w.hab.inspect(id)
 		if not report.commissioned:continue
 		if p.kind=="hearth":safe_home=id
-		for key in report.rooms:rooms[key]=id
+		active.append(id)
+	housing.survey(w.hab,active)
+	rooms=housing.rooms
 	for m in w.net.machines.values():
 		total+=m.generation
 		if m.kind=="mast" and m.powered:powered_sites+=1
@@ -100,11 +103,14 @@ func _rooms(w:Node,admit:=true)->void:
 	if admit and crew<allowed:
 		crew+=1
 		w.hab.crew_count=crew
-		w.crew.arrive(crew)
+		w.crew.arrive(crew,housing.home)
 		w.milestone.emit("crew")
 
-func _line(label:String,done:bool,detail:String)->void:_checks.append({"title":label,"done":done,"note":detail})
-func _progress(label:String,current:float,goal:float,suffix:="")->void:_line(label,current>=goal,"%.0f / %.0f%s"%[current,goal,suffix])
+func _line(label:String,done:bool,detail:String,topic:="")->void:
+	_checks.append({"title":label,"done":done,"note":detail,"topic":topic})
+
+func _progress(label:String,current:float,goal:float,suffix:="",topic:="")->void:
+	_line(label,current>=goal,"%.0f / %.0f%s"%[current,goal,suffix],topic)
 
 func demand()->Dictionary:
 	if era==9:
@@ -149,16 +155,16 @@ func checks(w:Node)->Array:
 			_progress("Survey by rover",counts.get("drive",0),350," m")
 		3:
 			_progress("Extract lunar ice",w.net.produced.get("ice",0),12)
-			_line("House the first specialist",crew>=1,"Supply a breathable berth and galley")
-			_progress("Sustain crew watch",stable,120," s")
+			_line("House the first specialist",crew>=1,housing.note(),"crew")
+			_progress("Sustain crew watch",stable,120," s","watch")
 		4:
 			_progress("Run two relay stations",powered_sites,2)
-			_line("Staff a laboratory",crew>=2,"Maintain a greenhouse and an analysis bench")
+			_line("Staff a laboratory",crew>=2,"Maintain a Cultivation rack and Analysis bench","crew")
 			_progress("Automate freight",w.freight.transit.trips,1," deliveries")
 		5:
 			_progress("Extract nickel",w.net.produced.get("nickel",0),8)
 			_progress("Extract zircon",w.net.produced.get("zircon",0),6)
-			_line("Complete the crew",crew>=3,"Add a clinic and keep two masts powered")
+			_line("Complete the crew",crew>=3,"Add a Recovery cot and keep two masts powered","crew")
 		6:
 			_progress("Supply heavy industry",best_kw,75," kW peak")
 			_progress("Chill hydrogen",w.net.produced.get("hydrogen_liquid",0),8)
@@ -168,7 +174,7 @@ func checks(w:Node)->Array:
 			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens")
 			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking")
 		8:
-			_progress("Sustain all three crew",stable,300," s")
+			_progress("Sustain all three crew",stable,300," s","watch")
 			_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround")
 			_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight")
 		9:

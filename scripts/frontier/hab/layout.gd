@@ -263,7 +263,10 @@ func validate(piece:Dictionary,extra:Array=[])->String:
 	var supported:=rooted(piece)
 	var neighbours:=near(piece.pos)+extra
 	for q in neighbours:
-		if _overlap(piece,q):return "Clear of "+str(catalog[q.kind].name)+" required."
+		if _overlap(piece,q):
+			if family=="furniture" and q.kind in ["hearth","crew_wing","workshop"]:
+				return "Fixed interior · furnish a Living module or Control room"
+			return "Clear of "+str(catalog[q.kind].name)+" required."
 		if family=="furniture" and shape(q)=="module":
 			var box:=bounds(piece)
 			for port in sockets(q):

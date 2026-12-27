@@ -37,6 +37,9 @@
 | F31 | The 1.25 km ice waypoint disappeared on boarding Kestrel. | Both views now show the target and range. Confirmed by the pilot after a reload near the seam |
 | F32 | The same route stranded a rover on a large boulder with two marginal wheel contacts and no warning. | Detect the load on the tyres and warn. The pilot and the input replay both recovered from the original save. Reverse and a mid-stroke reload passed |
 | F33 | A second storey could pull a new deck up to a distant wall cap and leave its feet clear of the ground. | Require edge overlap before inheriting that height. Verified a two-storey design selected from the upper storey down, 16 m from the source |
+| F34 | The private Hearth cabin looked like crew housing. Facilities could also qualify at disconnected outposts. | Programme has a Crew tab with a combined parts order and service status. Require a walkable route from one H01. Verified a blocked aisle and a second outpost |
+| F35 | Reloading a staffed home displayed a false outage until the first grid step. | Restore the state of each circuit from its supplies. The fixture checks a live home and a separate outage without advancing time |
+| F36 | An annex could consume all the gas needed to cycle the lock from outside. | Protect 18 units for entry. Unpowered egress still works. Replayed construction and entry with the remaining gas in a normal campaign |
 
 ## Original campaign archive
 

@@ -58,6 +58,14 @@ In Build, select a row to inspect a design. Move the pointer freely while readin
 
 Fit a pressure lift between sealed corridors four metres apart in height. Connect the lower and upper collars on opposite sides. Leave 0.8 kW spare while the lift moves. Call the car from the landing, let an arriving rider step clear, then step fully inside and use the control to ride. The doors wait for a clear threshold. Specialists can call a lift to reach their shifts and your call can wait behind theirs. Restore air and power to resume an interrupted journey.
 
+### Make room for a crew
+
+Hearth H01 has a private bunk and workbench. For Inez connect the end of Crew quarters C02 to the rear collar. Or choose **Programme → Crew → Furnish your own** for a combined parts plan. Snap a Living module to the rear of Hearth and place a Berth and Galley table inside. A Control room will also take furniture. Leave the hatch and an aisle to each piece clear. A table at a distant outpost cannot serve this berth.
+
+Keep the circulation running. Each Hearth protects one airlock cycle when an extension is filling. At Hearth select **Air reserve**. The panel estimates how many gas cartridges will fill the connected rooms and how many give a 25% reserve. One cartridge supplies 300 units. Craft it in **Fabricator → Emergency**, then choose **Use cartridge** in Air reserve. A nearby tank can supply 100-unit packs instead. The lock’s Inspect command works from outside too.
+
+Keep both rooms powered and breathable. During Water and Air, Inez calls as soon as the route is available. Maintain that watch for two minutes. Sam needs a Cultivation rack and an Analysis bench or a Research wing W03. Noor needs a Recovery cot and two powered masts. Check Programme for their arrival eras.
+
 ## Repeat a build
 
 Open **Field desk → Design library → Record a design**. Select each installed piece with Interact and tap Survey to review the selection. The first piece sets the handle. Even if you start upstairs, the lower support snaps to the ground. Include machines, decks, signs and their internal lines. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.
