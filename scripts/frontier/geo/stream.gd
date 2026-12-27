@@ -14,6 +14,7 @@ var _tiles:Dictionary[Vector3i,MeshInstance3D]={}
 var _colliders:Dictionary[Vector2i,StaticBody3D]={}
 var _cache:Dictionary[Vector2i,Dictionary]={}
 var _tasks:Dictionary[Vector2i,Dictionary]={}
+var _upcoming:Dictionary[Vector2i,Dictionary]={}
 var _lod:=1.
 var _eye:=Vector2.INF
 var _anchor:=Vector2.INF
@@ -167,16 +168,37 @@ func _request(k:Vector2i)->void:
 	_tasks[k]={"id":task,"net":job}
 
 
-func _publish(k:Vector2i,wait:=false)->void:
-	var job:=_tasks[k]
-	if not wait and not WorkerThreadPool.is_task_completed(job.id):return
-	WorkerThreadPool.wait_for_task_completion(job.id)
-	var net:Net=job.net
-	_tasks.erase(k)
-	var key:=Vector3i(k.x,TILE,k.y)
+func anticipate(brush:Dictionary)->void:
+	# Work ahead during a powered stroke. A prediction has its own immutable
+	# list of cuts and never touches the live cache, support or collision.
+	for k in Bed.tiles(brush.bounds):
+		if _upcoming.has(k):continue
+		if not _tiles.has(Vector3i(k.x,TILE,k.y)) and not _colliders.has(k):continue
+		var job:=Net.new(_field,k)
+		job.ops.append(brush)
+		var task:=WorkerThreadPool.add_task(job.build,false,"Roadheader surface")
+		_upcoming[k]={"id":task,"net":job,"expires":Time.get_ticks_msec()+15000}
+
+
+func _finish(job:Dictionary)->void:
+	if job.has("id"):
+		WorkerThreadPool.wait_for_task_completion(job.id)
+		job.erase("id")
+
+
+func _bake(net:Net)->Dictionary:
 	var shape:=ConcavePolygonShape3D.new()
 	shape.set_faces(net.faces)
-	_cache[k]={"mesh":net.mesh(),"shape":shape}
+	return {"mesh":net.mesh(),"shape":shape}
+
+
+func _publish(k:Vector2i,wait:=false)->void:
+	var job:=_tasks[k]
+	if not wait and job.has("id") and not WorkerThreadPool.is_task_completed(job.id):return
+	_finish(job)
+	_tasks.erase(k)
+	var key:=Vector3i(k.x,TILE,k.y)
+	_cache[k]=job.ready if job.has("ready") else _bake(job.net)
 	if _tiles.has(key):
 		var node:=_tiles[key]
 		node.scale=Vector3.ONE
@@ -186,24 +208,49 @@ func _publish(k:Vector2i,wait:=false)->void:
 
 
 func _drain()->void:
-	if _tasks.is_empty():return
+	if _tasks.is_empty() and _upcoming.is_empty():return
 	for k:Vector2i in _tasks.keys():
 		if WorkerThreadPool.is_task_completed(_tasks[k].id):
 			_publish(k)
-			break
+			return
+	# Bake one spare mesh and physics shape per frame. Neither joins the
+	# scene until impact. Stop retaining work for paused or cancelled drives.
+	if not _upcoming.is_empty():
+		var now:=Time.get_ticks_msec()
+		for k:Vector2i in _upcoming.keys():
+			var job:=_upcoming[k]
+			if job.has("id") and not WorkerThreadPool.is_task_completed(job.id):continue
+			if now>job.expires:
+				_finish(job)
+				_upcoming.erase(k)
+			elif not job.has("ready"):
+				_finish(job)
+				job.ready=_bake(job.net)
+			else:continue
+			return
 
 
 func changed(keys:Array[Vector2i])->void:
 	for k in keys:
 		_cache.erase(k)
 		if _tasks.has(k):
-			WorkerThreadPool.wait_for_task_completion(_tasks[k].id)
+			_finish(_tasks[k])
 			_tasks.erase(k)
-		if _tiles.has(Vector3i(k.x,TILE,k.y)) or _colliders.has(k):_request(k)
+		var needed:=_tiles.has(Vector3i(k.x,TILE,k.y)) or _colliders.has(k)
+		if _upcoming.has(k):
+			var predicted:=_upcoming[k]
+			_upcoming.erase(k)
+			# A hand edit or a second drive can win this tile. Only publish
+			# the exact ordered CSG committed by the main thread.
+			if needed and predicted.net.ops==_field.sectors[k]:_tasks[k]=predicted
+			else:_finish(predicted)
+		if needed:_request(k)
 	for k in keys:
 		if _tasks.has(k):_publish(k,true)
 
 
 func _exit_tree()->void:
-	for task:Dictionary in _tasks.values():WorkerThreadPool.wait_for_task_completion(task.id)
+	for task:Dictionary in _tasks.values():_finish(task)
+	for task:Dictionary in _upcoming.values():_finish(task)
 	_tasks.clear()
+	_upcoming.clear()

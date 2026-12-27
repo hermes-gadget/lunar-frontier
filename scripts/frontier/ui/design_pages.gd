@@ -1,5 +1,6 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const LINK:={"power":["Power lead","Join any two power terminals. Add substations for long runs."],"belt":["Conveyor","Feed the output of a machine to another input. Use splitters for multiple lines."],"lift":["Vertical conveyor","Bridge two elevations. Both ports retain their direction."],"pipe":["Pipe","Run liquids or gases uphill through pumps. Route excess product to storage."]}
 const BRUSH:={"dig":"Freehand cutter","fill":"Place spoil","grade":"Grade pad","tunnel":"Tunnel profile"}
 const MODES:=["single","line","rectangle","perimeter"]
@@ -59,6 +60,9 @@ func populate(b)->void:
 			b.heading("Earthworks","Grade and excavate",[],false)
 			for k in BRUSH:
 				b.row(k,BRUSH[k],"%.1f m³ loose spoil"%w.ops.spoil,"Aim at bare terrain. Adjust width, height, length and profile under tool options. Cutting consumes charge. The preview protects people and structures. Larger profiles unlock with heavy industry.","Equip")
+			if w.era()>=5:
+				var card:Dictionary=w.works.cards.roadheader
+				b.row("roadheader",card.name,"Powered excavation    ·    18 kW",card.description+"\n\n"+w.goods(card.cost),"Build")
 		"blueprints":
 			b.heading("Design library","Construction",[])
 			if w.era()<1:
@@ -126,6 +130,9 @@ func _tools(b)->void:
 		for action in ["undo","dismantle","sample","selection","blueprints","earth","links","mast"]:
 			b.row(action,action.capitalize(),"Construction","Use the selected field tool.","Use")
 		return
+	if kit.tool=="drive":
+		Operator.options(b)
+		return
 	var props:={}
 	if kit.tool=="link":
 		if kit.kind!="power":
@@ -150,6 +157,10 @@ func adjust(b,by:int)->void:
 	if b.current().is_empty():return
 	var k:String=b.current().id
 	var kit=b.w.work
+	if kit.tool=="drive" and b.tab==0:
+		if k in Operator.OPTIONS:Operator.adjust(b,k,by)
+		else:b.change_tab(by)
+		return
 	var w:Node=b.w
 	var max_dim:=32. if w.era()>=5 else (12. if w.era()>=2 else 8.)
 	match k:
@@ -190,6 +201,9 @@ func invoke(b,k:String,aux:bool)->void:
 				kit.select("place",k)
 		"links","earth":
 			b.close()
+			if k=="roadheader":
+				kit.select("place",k)
+				return
 			kit.select("link" if b.page=="links" else "earth",k)
 			if b.context.has("source"):kit.start=b.context.source
 		"blueprints":
@@ -247,7 +261,8 @@ func invoke(b,k:String,aux:bool)->void:
 			w.pilot.hotbar[int(k)]=b.context.kind
 			b.back()
 		"tools":
-			if k=="filter":b.child("filter",{"kind":kit.kind})
+			if kit.tool=="drive" and b.tab==0:Operator.adjust(b,k,-1 if aux else 1)
+			elif k=="filter":b.child("filter",{"kind":kit.kind})
 			elif k=="undo":
 				var error:String=w.works.undo()
 				b.tip("Recovered last build" if error=="" else error)

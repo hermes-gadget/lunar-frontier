@@ -7,6 +7,7 @@ const Receiver=preload("res://scripts/structures/receiver.gd")
 const Sled=preload("res://scripts/structures/sled.gd")
 const Old=preload("res://scripts/sim/catalog.gd")
 const Fittings=preload("res://scripts/frontier/industry/fittings.gd")
+const Mole=preload("res://scripts/frontier/dig/machine.gd")
 const FONT=preload("res://assets/identity/transit.ttf")
 const PROXY:={"cast":"plate","electronics":"processor","refractory":"ceramic","reservoir":"drum","dewar":"tank","cable":"cable"}
 var net:RefCounted
@@ -69,6 +70,9 @@ func _station(m:Dictionary,preview:=false)->Node3D:
 	var art:String=net.cards[m.kind].art
 	if art=="iris":rig=Iris.make(true,_quality)
 	elif art=="receiver":rig=Receiver.make(true,_quality)
+	elif art=="roadheader":
+		rig=Mole.new()
+		rig.build(preview,_quality)
 	elif art in Old.CARDS:
 		rig=Plant.new()
 		rig.make(art,m.ore,not preview)
@@ -139,6 +143,7 @@ func refresh(eye:Vector3)->void:
 		var direction:Vector3=net.sun_direction
 		if direction.length_squared()<.001:direction=Vector3.FORWARD
 		if m.kind=="iris":rig.sample(1.,rig.basis.inverse()*direction,m.generation>0.,m.generation,m.charge,net.clock)
+		elif m.kind=="roadheader":rig.sample(m,get_process_delta_time())
 		elif m.kind=="receiver":
 			var orbital:=Vector3(sin(net.clock*.015),.68,-.6).normalized()
 			rig.set_link(rig.basis.inverse()*orbital,2 if m.generation>0. else 1,0.,get_process_delta_time())

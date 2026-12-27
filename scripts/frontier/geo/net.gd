@@ -26,7 +26,7 @@ var _natural:=PackedByteArray()
 func _init(bed:Bed,key:Vector2i) -> void:
 	field=bed
 	corner=key
-	ops=bed.sectors[key].duplicate()
+	ops=bed.sectors.get(key,[]).duplicate()
 
 
 func _point(cell:Vector3i,point:Vector3,natural:bool) -> int:

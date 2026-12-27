@@ -2,6 +2,7 @@ extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Spall:=preload("res://scripts/world/spall.gd")
 var w:Node
+var mole:=preload("res://scripts/frontier/dig/head.gd").new()
 var forge:={}
 var fragments:={}
 var spoil:=0.
@@ -10,7 +11,9 @@ var history:=[]
 var _part_ids:={}
 var _clock:=0.
 
-func setup(owner:Node)->void:w=owner
+func setup(owner:Node)->void:
+	w=owner
+	mole.setup(owner)
 
 func snapshot()->Dictionary:
 	return {"forge":forge,"fragments":fragments,"spoil":spoil,"tags":tags,"history":history,"part_ids":_part_ids}
@@ -196,6 +199,7 @@ func calibrate(id:int,key:String,remove:=false)->String:
 	return "Calibrated · level %d"%m[field]
 
 func dismount(id:int)->String:
+	if mole.engaged(id):return "Stop the roadheader pass before dismantling"
 	if id not in _part_ids:return ""
 	for key in _part_ids[id]:
 		if not _part_ids[id][key].is_empty():return "Remove calibration upgrades before dismantling"

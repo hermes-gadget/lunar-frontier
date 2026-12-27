@@ -1,6 +1,7 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
+const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
@@ -41,6 +42,9 @@ func _control(b,id:int)->void:
 				b.row("inclusion","Refractory recovery","%d / 3 fitted"%m.recovery,"Recover eligible material from process waste at increased thermal cost.","Install","Recover")
 		b.row("remove","Dismantle","Recover local materials","Returns "+w.goods(w.works.bills.get(id,{}))+". Links and their contents will also be recovered. Check dependent loads first.","Confirm removal" if b.context.get("confirm",false) else "Review removal")
 		_identify(b,p,hab)
+		return
+	if p.kind=="roadheader":
+		Operator.station(b,m)
 		return
 	if hab:
 		if p.kind=="sign":
@@ -248,6 +252,9 @@ func invoke(b,k:String,aux:bool)->void:
 				b.back()
 				b.tip("Intake unrestricted" if limit<0 else "Intake stopped" if limit==0 else "Intake limit set to %d"%limit)
 		"station":
+			if k.begins_with("mole/"):
+				Operator.operate(b,id,k)
+				return
 			if k.begins_with("line/"):
 				b.child("line",{"id":int(k.substr(5))})
 				return

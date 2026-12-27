@@ -1,6 +1,8 @@
 extends "res://scripts/frontier/industry/logistics.gd"
 ## Authoritative industrial simulation. No camera, scene or player references.
 const Grid=preload("res://scripts/frontier/industry/grid.gd")
+const Course=preload("res://scripts/frontier/dig/course.gd")
+var roadheader:=Callable()
 var grid:=Grid.new()
 var sun_direction:=Vector3.ZERO
 var solar_position:=Callable()
@@ -29,6 +31,9 @@ func add(id:int,kind:String,pos:Vector3,yaw:float,ore:String="")->bool:
 	if id<=0 or id in machines or id in links or kind not in cards:return false
 	if kind in ["digger","bore"] and (ore not in Catalog.RAW or (kind=="digger" and extractor_for(ore)!="digger")):return false
 	var m:=_station(id,kind,pos,yaw,ore,cards[kind])
+	if kind=="roadheader":
+		m.demand=Course.IDLE
+		m.kw=m.demand
 	machines[id]=m
 	var choices:=options(id)
 	if not choices.is_empty():m.recipe=choices[0]
@@ -314,6 +319,8 @@ func _operate(m:Dictionary)->void:
 	elif m.status.begins_with("Needs ") or m.status=="Output blocked":
 		if m.progress>0.:_run(m)
 	else:_run(m)
+	# Terrain advances only on ticks actually served by this circuit.
+	if m.kind=="roadheader" and roadheader.is_valid():roadheader.call(m,TICK)
 	if m.running:m.shaft+=TICK
 	if m.heat>=75. and not m.tripped:m.status="Hot • add radiator or coolant"
 
@@ -459,11 +466,15 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 	if data.get("version",0)!=2 or not data.get("machines") is Dictionary or not data.get("links") is Dictionary:return false
 	for m:Dictionary in data.machines.values():
 		if m.kind!="consumer" and m.kind not in cards:return false
+		if m.kind=="roadheader" and not Course.valid_job(m):return false
 		if m.recipe!="" and m.recipe not in recipes:return false
 	for line:Dictionary in data.links.values():
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
+		if m.kind=="roadheader":
+			m.demand=Course.LOAD if m.has("drive") and m.drive.phase=="cutting" else Course.IDLE
+			m.kw=m.demand
 		if m.kind=="consumer" and m.id in sites:_mount(m,sites[m.id])
 		m.merge({"jobs":[],"run_next":0,"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{}})
 		if not m.limits is Dictionary or (m.kind!="depot" and not m.limits.is_empty()):return false

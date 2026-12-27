@@ -2,6 +2,9 @@ extends Node3D
 ## Building, excavation and routing use the same world-space ray and pivot.
 ## Geometry displayed in the visor is exactly the transaction committed on use.
 const Miniature:=preload("res://scripts/frontier/play/miniature.gd")
+const Operator:=preload("res://scripts/frontier/dig/operator.gd")
+var skid:=0
+var course:={}
 var w:Node
 var tool:=""
 var kind:=""
@@ -83,6 +86,7 @@ func select(mode:String,key:="",plan:=-1)->void:
 	if mode=="place":
 		var forward:Vector3=-w.camera.global_basis.z
 		yaw=posmod(roundi(atan2(-forward.x,-forward.z)/(PI*.5))+2,4)
+		if key=="roadheader":yaw=posmod(yaw+2,4)
 	if mode=="earth":
 		size_m=Vector3.ONE*2. if key in ["dig","fill"] else Vector3(6,5,8)
 		yaw=posmod(roundi(w.actor.yaw/(PI*.5)),4)
@@ -90,8 +94,16 @@ func select(mode:String,key:="",plan:=-1)->void:
 	w.controls.build_context(true)
 	_timer=0.
 
+func survey_drive(id:int)->void:
+	select("drive","roadheader")
+	skid=id
+	var m:Dictionary=w.net.machines[id]
+	course=m.get("drive",{}).get("plan",Operator.Course.STANDARD).duplicate()
+
 func cancel(exit_mast:=true)->void:
 	tool=""
+	skid=0
+	course={}
 	terminals=[]
 	_clear_ghost()
 	kind=""
@@ -173,6 +185,7 @@ func waypoint_height()->float:
 func input(event:InputEvent)->bool:
 	if tool=="":return false
 	if w.controls.pressed(event,"back"):return undo_step()
+	if tool=="drive":return Operator.input(self,event)
 	if w.controls.pressed(event,"survey"):
 		if tool=="selection":
 			w.book.open("selection")
@@ -235,6 +248,9 @@ func _aim()->void:
 	title=""
 	problem=""
 	subtitle=""
+	if tool=="drive":
+		Operator.project(self)
+		return
 	if not locked and (_last_ray.is_empty() or (mast and at.distance_to(w.works.sites[mast].pos)>42.)):
 		problem="Aim at a reachable surface"
 		title=problem
@@ -276,7 +292,8 @@ func _place_preview()->void:
 			var dir:=Vector3.FORWARD.rotated(Vector3.UP,p.yaw*PI*.5)
 			var point:Vector3=p.pos+dir*12.6
 			_paths.append([point+dir*2.,point,point+dir+dir.cross(Vector3.UP)*.6,point,point+dir-dir.cross(Vector3.UP)*.6])
-		if p.kind in w.net.cards:
+		if p.kind=="roadheader":Operator.launch(self,p)
+		elif p.kind in w.net.cards:
 			var dir:=Vector3.RIGHT.rotated(Vector3.UP,p.yaw*PI*.5)
 			var mid:Vector3=w.works.box(p).get_center()
 			_paths.append([mid,mid+dir*1.6,mid+dir+Vector3.UP*.35,mid+dir*1.6,mid+dir-Vector3.UP*.35])
@@ -403,7 +420,13 @@ func apply()->void:
 				anchor.clear()
 				nudge=Vector3.ZERO
 				locked=false
-				if kind in ["hearth","kestrel","pad"]:cancel(false)
+				if kind in ["hearth","kestrel","pad","roadheader"]:cancel(false)
+		"drive":
+			err=w.ops.mole.start(skid,course)
+			if err=="":
+				if not w.works.power(skid):w.report("Mole queued","Connect 18 kW to the skid to start the pass")
+				else:w.report("Mole engaged","18 kW   ·   Inspect the skid to pause or check the pass")
+				cancel(false)
 		"earth":
 			var result:Dictionary=w.ops.terrain(_op,true)
 			if not result.ok:err=result.reason
@@ -430,6 +453,7 @@ func apply()->void:
 
 func footer()->String:
 	var ctl=w.controls
+	if tool=="drive":return Operator.footer(ctl)
 	if tool=="link":return "%s   Connect    %s   Waypoint    %s   Undo point    %s   Options"%[ctl.hint("action"),ctl.hint("survey"),ctl.hint("back"),ctl.hint("wheel")]
 	if tool in ["selection","sample","dismantle"]:return "%s   Apply    %s   Finish    %s   Options"%[ctl.hint("action"),ctl.hint("back"),ctl.hint("wheel")]
 	return "%s  Place    %s / %s  Rotate    %s  Lock    %s  Adjust    %s  Cancel"%[ctl.hint("action"),ctl.hint("left"),ctl.hint("right"),ctl.hint("survey"),ctl.hint("wheel"),ctl.hint("back")]

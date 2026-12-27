@@ -182,6 +182,10 @@ func preview(op:Dictionary,protect:Array=[])->Dictionary:
 	return bed.preview(op,protect)
 
 
+func stage_stroke(op:Dictionary)->void:
+	if _surface:_surface.anticipate(Bed.prepare(op))
+
+
 func edit(op:Dictionary,protect:Array=[])->Dictionary:
 	var quote:=preview(op,protect)
 	if not quote.ok:return quote
