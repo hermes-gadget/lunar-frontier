@@ -1,0 +1,84 @@
+extends SceneTree
+## Reproducible service lines, independent of a pilot's private save.
+const Actor:=preload("res://scripts/actors/eva.gd")
+const Solid:=preload("res://scripts/structures/solid.gd")
+const Visor:=preload("res://scripts/frontier/ui/visor.gd")
+const FRAME:=1./60.
+class Yard extends Node3D:
+	var actor:=Actor.new()
+	var pilot:={"pin":{}}
+	var caches:={}
+
+var yard:=Yard.new()
+var engineer:=yard.actor
+var checks:=0
+var failed:=0
+
+func _initialize():_run.call_deferred()
+
+func check(pass_test:bool,note:String)->void:
+	checks+=1
+	if not pass_test:
+		failed+=1
+		push_error(note)
+
+func move(ticks:int,direction:Vector2,slow:=false,jump:=false):
+	for i in ticks:
+		await physics_frame
+		engineer.travel(FRAME,direction,false,jump,slow,true)
+
+func groups()->void:
+	var visor:=Visor.new()
+	visor.w=yard
+	for i in 25:
+		yard.caches[i]={"id":i,"pos":Vector3(float(i/5)*10.,.25*(i%5),0),"rescue":false}
+	yard.caches[30]={"id":30,"pos":Vector3.RIGHT*700.,"rescue":true}
+	yard.caches[31]={"id":31,"pos":Vector3.RIGHT*500.,"rescue":false}
+	yard.pilot.pin={"id":1}
+	var labels:=visor.cargo_groups()
+	check(labels.size()==4 and labels[0].rescue and labels[0].pos.x==700.,"Always keep a remote recovery case")
+	check(labels[1].count==4 and labels[2].count==5 and labels[3].count==5,"Stack dropped markers and exclude an existing pin")
+	check(yard.caches.size()==27,"Marker limits do not merge inventory")
+	visor.free()
+
+func _run():
+	root.add_child(yard)
+	yard.add_child(engineer)
+	engineer.make()
+	var floor_body:=Solid.fixed(yard,"Deck")
+	Solid.box(floor_body,Vector3.DOWN*.2,Vector3(12.,.4,24.))
+	var pipe:=Solid.fixed(yard,"Line")
+	Solid.strut(pipe,Vector3(-4,1.7,0),Vector3(4,1.7,0),.145)
+	Solid.strut(pipe,Vector3(-4,1.13,-4),Vector3(4,1.13,-4),.145)
+	engineer.warp(Vector3.BACK*2.1)
+	await move(30,Vector2.ZERO)
+	groups()
+	await move(110,Vector2.UP)
+	check(engineer.position.z>.35 and engineer.pipe_contact>0.,"Standing obstruction and precision hint")
+	await move(39,Vector2.UP,true)
+	await move(25,Vector2.ZERO)
+	check(absf(engineer.position.z)<.38 and engineer.crouched,"Do not stand into the pipe")
+	check(engineer.shape.position.y==Actor.DUCK_HEIGHT*.5 and absf(engineer.eye_transform().origin.y-.94)<.04,"Feet stable and head inside capsule")
+	await move(20,Vector2.ZERO,false,true)
+	check(engineer.crouched and absf(engineer.position.y)<.04,"No jump through an overhead pipe")
+	await move(40,Vector2.DOWN)
+	await move(20,Vector2.ZERO)
+	check(not engineer.crouched and is_equal_approx(engineer.shape.shape.height,Actor.HEADROOM),"Stand on reversing")
+	await move(260,Vector2.UP,true)
+	check(engineer.crouched and engineer.position.z> -3.7 and engineer.position.z< -3.2,"Even a crouched engineer cannot pass a low pipe")
+	await move(30,Vector2.ZERO)
+	# The rounded top of the shortened capsule can get closer to this
+	# low pipe than straight shoulders. Check both sides of that limit.
+	check(engineer.crouched and 4.+engineer.position.z<Actor.RADIUS+.145,"Protect the shoulders on release")
+	await move(16,Vector2.DOWN)
+	await move(20,Vector2.ZERO)
+	check(not engineer.crouched and 4.+engineer.position.z>Actor.RADIUS+.145,"Stand once clear of the lower line")
+	engineer.resume_crouch(true)
+	engineer.seat(true)
+	check(not engineer.crouched and is_equal_approx(engineer.shape.shape.height,Actor.HEADROOM),"Check exits with standing dimensions")
+	engineer.seat(false)
+	engineer.resume_crouch(true)
+	engineer.warp(Vector3.RIGHT*2.)
+	check(not engineer.crouched,"Clear posture on rescue")
+	print("Suit clearance   %d checks   %d failures"%[checks,failed])
+	quit(1 if failed else 0)

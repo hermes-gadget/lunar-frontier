@@ -235,7 +235,8 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 
 func snapshot()->Dictionary:
 	return {"schema":Manifest.FORMAT,"seed":world_seed,"district":district,"pilot":pilot.snapshot(),
-		"actor":{"p":actor.position,"v":actor.velocity,"pitch":actor.pitch,"yaw":actor.yaw,"rail_step":actor.rail_step},
+		"actor":{"p":actor.position,"v":actor.velocity,"pitch":actor.pitch,"yaw":actor.yaw,
+			"rail_step":actor.rail_step,"crouched":actor.crouched},
 		"next_id":next_id,"seconds":elapsed,"sandbox":sandbox,"unlimited":unlimited,
 		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
 		"hab":hab.save(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
@@ -246,6 +247,7 @@ func restore(s:Dictionary)->void:
 	next_id=s.next_id
 	elapsed=s.seconds
 	actor.warp(s.actor.p,s.actor.yaw,s.actor.pitch)
+	actor.resume_crouch(s.actor.get("crouched",false))
 	actor.velocity=s.actor.v
 	actor.resume_step(s.actor.get("rail_step"))
 	camera.transform=actor.eye_transform()
@@ -675,6 +677,7 @@ func tool_command(key:String)->void:
 		"craft","blueprints","links","earth":book.open(key)
 		"jet":
 			if not sandbox and not career.has("orbit"):report("Flight unavailable","Research orbital engineering inside a lab")
+			elif not thrust and actor.crouched:report("Stand up before flight","Move clear of overhead equipment")
 			elif not thrust and (pilot.propellant<=0. or pilot.load_kg()>90. or actor.comfortable):report("Flight unavailable","Go outside · load hydrogen · keep cargo under 90 kg")
 			else:
 				thrust=not thrust
@@ -896,7 +899,7 @@ func _pilot(dt:float,active:bool)->void:
 	var axis:=controls.walk() if motion else Vector2.ZERO
 	var before:=actor.position
 	if thrust:_fly(dt,axis,motion)
-	else:actor.travel(dt,axis,motion and controls.sprint(),motion and _jump,motion and controls.held("slow"))
+	else:actor.travel(dt,axis,motion and controls.sprint(),motion and _jump,motion and controls.held("slow"),work.tool=="")
 	_jump=false
 	pilot.travel+=before.distance_to(actor.position)
 	if maxf(absf(actor.position.x),absf(actor.position.z))>7985.:

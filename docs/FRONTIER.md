@@ -20,6 +20,8 @@ After tracking an order, open **Inventory → Nearby → Collect tracked parts**
 
 Use **Field desk → Packing list** before a longer trip. Combine buildings and loose supplies, or adapt a list under **Examples**. A second press on the same example fills gaps without doubling the quantities. Use left and right to choose a count, then add or remove it. **Plan parts** prices the combined ingredients. **Track on visor** lets individual workshops propose their share of the job. The list stays in your save even if you track a different job.
 
+Close the construction tool and hold **Precision** to crouch. A standing suit needs 1.9 m of headroom. Crouching reduces that to 1.25 m. Release the control after passing under a pipe. If your shoulders would still touch it, take another step before trying to stand. Cargo cases within 4.5 m of each other share a visor label. Use **Nearby** to browse each stack. Recovery labels stay separate.
+
 Stand beside a parked rover to choose **Load Kestrel**. The preview credits the deck first, then draws from your pack, nearby depots and cases. It stops at the suspension limit. **Pack the list** works the other way, so check the destination before confirming. Clearing the list leaves all goods where they are.
 
 Get within reach and look at the deposit. Hold **E** or **X** to chip out material. Check your mass in Inventory. Hand samples run out, but you can always return to a suitable seam for another load. If you run out of air your ordinary cargo stays at the recovery marker.
@@ -243,6 +245,7 @@ The finished packs and cartridges travel on belts. Direct both back to the deliv
 | Move and look | WASD, mouse | Left and right sticks |
 | Interact or mine | E | X |
 | Jump or brake | Space | A |
+| Precision or crouch on foot | Hold Ctrl | Hold LT |
 | Scanner | G | RB |
 | Field kit | Q | LB |
 | Build | B | Y |

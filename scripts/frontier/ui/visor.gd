@@ -19,6 +19,10 @@ var _az:=0.
 var _used_markers:Array[Rect2]=[]
 var _text_lines:={}
 var _list_refresh:=0.
+var _cargo_refresh:=0.
+var _cargo_labels:=[]
+var _case_count:=-1
+var _case_pin:Variant
 var _shown:=[]
 var _tracked:={}
 var _goals:={}
@@ -49,6 +53,7 @@ func _process(dt:float)->void:
 		_lane={}
 		_road_hold=0.
 	_list_refresh-=dt
+	_cargo_refresh-=dt
 	if w and w.live and not w.pilot.checklist.is_empty():
 		if _list_refresh<=0. or _tracked!=w.pilot.checklist:
 			_tracked=w.pilot.checklist.duplicate()
@@ -317,9 +322,42 @@ func _markers()->void:
 		if flashes and w.pulse>13.9:
 			var t:=15.-float(w.pulse)
 			draw_arc(center,25+t*400,0,TAU,100,Color(ok,clampf((1.-t)*.6,0.,.6)),2.,true)
+	var pinned:Variant=w.pilot.pin.get("id")
+	if _cargo_refresh<=0. or _case_count!=w.caches.size() or not is_same(_case_pin,pinned):
+		_cargo_labels=cargo_groups()
+		_cargo_refresh=.25
+		_case_count=w.caches.size()
+		_case_pin=pinned
+	for group in _cargo_labels:
+		var label:="Recovery" if group.rescue else "Cargo"
+		if group.count>1:label+=" ×%d"%group.count
+		_marker(group.pos+Vector3.UP*.6,label,ok if group.rescue else PAPER,0,true)
+
+func cargo_groups()->Array:
+	# A row of dropped stacks used to fill the visor with identical labels.
+	# Keep the actual cases separate in the world, inventory and map.
+	var nearby:=[]
 	for cache in w.caches.values():
-		if cache.pos.distance_to(w.actor.position)<250. or cache.rescue:
-			_marker(cache.pos+Vector3.UP*.6,"Recovery" if cache.rescue else "Cargo",PAPER,0,true)
+		if is_same(cache.id,w.pilot.pin.get("id")):continue
+		var dist:float=cache.pos.distance_squared_to(w.actor.position)
+		if dist<=250.*250. or cache.rescue:
+			nearby.append({"pos":cache.pos,"rescue":cache.rescue,"dist":dist,"count":1})
+	nearby.sort_custom(func(a,b):return a.dist<b.dist if a.rescue==b.rescue else a.rescue)
+	var groups:=[]
+	var ordinary:=0
+	for candidate in nearby:
+		var merged:=false
+		for group in groups:
+			if candidate.rescue==group.rescue and candidate.pos.distance_squared_to(group.pos)<=4.5*4.5:
+				group.count+=1
+				merged=true
+				break
+		if merged:continue
+		if not candidate.rescue:
+			if ordinary==3:continue
+			ordinary+=1
+		groups.append(candidate)
+	return groups
 
 func route_target()->Dictionary:
 	if not w.freight.riding or w.pilot.pin.is_empty():return {}
@@ -554,8 +592,12 @@ func _draw()->void:
 		var footer:String=w.work.footer()
 		var px:=18 if measure(footer,18,SMALL)<span.x-670. else 16
 		paragraph(Vector2(center.x,span.y-69),footer,px,span.x-670.,PAPER,SMALL,1.3,.5,true)
+	elif w.actor.pipe_contact>0. and not w.actor.crouched and not w.freight.riding:
+		_prompt(w.controls.hint("slow")+"   Duck under pipe","Hold Precision and walk forward",warn,span.y-170)
 	elif w.prompt!="":
 		_prompt(w.prompt,w.detail,PAPER,span.y-170)
+	elif w.actor.crouched and not w.freight.riding:
+		_prompt("Crouched","Move clear and release Precision to stand",PAPER,span.y-170)
 	if duration>0:
 		var compact_pin:bool=not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
 		_prompt(headline,sub,ok,172. if compact_pin else 119.)

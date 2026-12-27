@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Pipe crossings.** The staged suite passed 249 checks across posture, the first landing, first home, clearance, rescue, manifests and reserve recovery. A further 17 checks on an isolated Low copy of the pilot's settlement covered 16 dropped cases and a real pipe on the route south. The engineer hit the line standing, crouched with LT, released the trigger, saved and reloaded beneath the line, continued south and stood automatically. The keyboard check used Ctrl. The small repeatable `frontier/posture` rig also checks a line too low to cross, shoulder clearance, rescue and separate recovery labels.
+
 **Rover clearance.** Six groups passed 1,062 checks on the staged build. They include two crossings that previously left almost no weight on the wheels, two rocks that require a detour and a rock inside a turning arc. The Low `guided` replay passed nine checks using the same isolated gate checkpoint as `breakaway`. It reversed from a safety stop, steered to the displayed 2.2 m shoulder and passed the rock without grounding or a second stop. The steering, throttle and brake use ordinary key events.
 
 **Expedition supplies.** The Low route from `clinic` through `packing` passed 27 checks. The gallery list weighed 45 kg. Editing the cell count, adapting the example again and reopening the plan after a save preserved the eight material totals and the field recipe preference. The list itself never moved any stock. The headless groups passed 505 numbered checks plus bootstrap. Those checks include an old save without a list, malformed counts, stale deck loads, mixed local sources and a nearly full rover that accepted just one more parcel.

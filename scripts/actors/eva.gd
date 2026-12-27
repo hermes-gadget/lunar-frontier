@@ -16,6 +16,7 @@ const BOUND := 2.12
 const RAIL_PUSH := 2.04
 const EYE := 1.59
 const HEADROOM := 1.9
+const DUCK_HEIGHT := 1.25
 const RADIUS := .341
 const MAX_GRADE := 40.
 const LOOK_LIMIT := 1.50
@@ -37,6 +38,9 @@ var _spring := 0.
 var _weight_shift := 0.
 var _moving := 0.
 var _dip := 0.
+var crouched:=false
+var pipe_contact:=0.
+var _overhead:=PhysicsShapeQueryParameters3D.new()
 var _hold := false
 var _floor_grace := 0.
 var _jump_in_progress := false
@@ -61,9 +65,34 @@ func make() -> void:
 	shape.shape = suit
 	shape.position.y = HEADROOM*.5
 	add_child(shape)
+	# Sweep just the part above the shoulders when getting up. Including
+	# the boots here would detect the ground on an incline.
+	var clearance:=CapsuleShape3D.new()
+	clearance.radius=RADIUS
+	clearance.height=HEADROOM-DUCK_HEIGHT+2.*RADIUS
+	_overhead.shape=clearance
+	_overhead.collision_mask=collision_mask
+	_overhead.exclude=[get_rid()]
+
+func _posture(low:bool)->void:
+	if crouched==low:return
+	crouched=low
+	var height:=DUCK_HEIGHT if low else HEADROOM
+	shape.shape.height=height
+	shape.position.y=height*.5
+
+func resume_crouch(low:bool)->void:
+	_posture(low)
+	_dip=HEADROOM-DUCK_HEIGHT if low else 0.
+	pipe_contact=0.
+
+func _can_stand()->bool:
+	_overhead.transform=Transform3D(Basis.IDENTITY,global_position+Vector3.UP*(HEADROOM-_overhead.shape.height*.5))
+	return get_world_3d().direct_space_state.intersect_shape(_overhead,1).is_empty()
 
 
 func seat(riding: bool) -> void:
+	if riding:resume_crouch(false)
 	rail_step = Vector3.ZERO
 	_jump_in_progress = false
 	_hold = riding
@@ -75,6 +104,7 @@ func seat(riding: bool) -> void:
 
 
 func warp(at: Vector3, heading := 0., tilt := -.063) -> void:
+	resume_crouch(false)
 	rail_step = Vector3.ZERO
 	_jump_in_progress = false
 	position = at
@@ -154,9 +184,17 @@ func resume_step(saved: Variant) -> void:
 	rail_step=saved
 
 
-func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> void:
+func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allow_duck:=false) -> void:
 	if _hold: return
 	var grounded := is_on_floor()
+	pipe_contact=maxf(0.,pipe_contact-dt)
+	var lowering:=allow_duck and slow and grounded
+	if lowering and _dip>.38:_posture(true)
+	elif crouched and not lowering and grounded and _can_stand():_posture(false)
+	if crouched:
+		slow=true
+		jump=false
+		_jump_window=0.
 	var amount := axes.limit_length()
 	var desired := Vector3(amount.x,0,amount.y).rotated(Vector3.UP,yaw)
 	var pace := WALK
@@ -208,6 +246,13 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> v
 	var fall := -velocity.y
 	var before := position
 	move_and_slide()
+	if allow_duck and not crouched and is_on_wall() and is_on_floor():
+		for i in get_slide_collision_count():
+			var hit:=get_slide_collision(i)
+			var body:=hit.get_collider() as StaticBody3D
+			if body and body.name==&"Line" and hit.get_position().y>global_position.y+DUCK_HEIGHT:
+				pipe_contact=1.5
+				break
 	if _jump_in_progress and is_on_wall():
 		for i in get_slide_collision_count():
 			var collision:=get_slide_collision(i)
@@ -246,7 +291,8 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false) -> v
 	_settle += _spring*dt
 	_weight_shift = lerpf(_weight_shift,-.013*amount.x,mix_rate)
 	_moving = lerpf(_moving,clampf(covered/(dt*WALK),0,1) if is_on_floor() else 0.,mix_rate)
-	_dip = lerpf(_dip,.18 if slow else 0.,mix_rate)
+	var bend:=HEADROOM-DUCK_HEIGHT if crouched or lowering else .18 if slow else 0.
+	_dip = lerpf(_dip,bend,mix_rate)
 
 
 func _footfall(force: float) -> void:
