@@ -4,4 +4,16 @@ Meridian is an original display face. Transit is its compact instrument companio
 
 Run `python3 art/identity/meridian.py` from the project root with fontTools 4.69.1 and Shapely 2.2.0. Both TTF outputs are deterministic. The application badge is editable vector art in `assets/identity/patch.svg`.
 
-Capture the original title backdrop after importing the project. Run `LF_SIZE=2560x1440 tools/study.sh "$PWD/captures/identity" 3 title` on a Linux workstation with Xvfb and a Vulkan driver. Review the resulting in-engine PNG before replacing `assets/identity/title.png`. Text and gradients remain independent UI elements.
+## Title photographs
+
+The campaign opens on the completed Hearth. From Gateway onward the latest save changes the view to Harrier. Both come from the same workshop and vehicles in the Ground Crew checkpoint. The six tyre contacts are verified after parking for each shot. The test adjusts daylight and camera position and never writes the colony back. The old Shearwater photograph is preserved in `art/identity/shearwater.png` outside the game export.
+
+To recapture on a Linux workstation with Xvfb and a Vulkan driver, import the project, make a disposable `LF_PROFILE` under `/tmp/lf-` with the Ground Crew save as `quick.lfc`, and run the following commands from the project root. Review the two frames before encoding them. Menus, type and the foreground shadow remain live in the game.
+
+```sh
+export LF_FRAMES="$PWD/build/frontier/title"
+mkdir -p "$LF_FRAMES"
+xvfb-run -a -s '-screen 0 2560x1440x24' tools/lf --resolution 2560x1440 --single-threaded-scene --rendering-method forward_plus --audio-driver Dummy --fixed-fps 60 -s tests/frontier/key_art.gd -- --quality=high --keep-window
+tools/lf --headless -s art/ui/inspection_assets.gd -- --title "$LF_FRAMES/arrival.png" "$LF_FRAMES/flight.png"
+tools/lf --headless --import
+```

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Campaign title.** Two 2560 × 1440 Forward+ High photographs (llvmpipe) from one ordinary Ground Crew save passed all six wheel-contact checks at each site. `front_panel --archive` passed 860 checks at 1280 × 720 on Low. `cover_formats` passed 52 fresh and 60 returning checks at 1024 × 768, 1280 × 800, 1680 × 720 and 1920 × 540, covering a reduced-motion presentation and the full zoom excursion. Use `--harrier` with a Gateway or later save. A displayed colony clock includes advanced shifts.
+
 **Qualification flight on Low.** `tools/frontier.py --quality low --through harrier` extends the route from the launch bench. Three production chapters passed 179 checks and the final two passed 76. The engineer reconnected the upper store, ordered a tanker, sent 48 liquid parcels to pad 157 and watched the launch and docking. The colony returned in the Mars era with one receipt and automatic resupply still enabled after a restart. At 37,035.8 seconds the colony clock included accelerated shifts. This figure does not measure player hours.
 
 **Expedition and settings screens.** At 1280×720, 859 checks on Low went from an empty title screen through mode and site selection, settings, landing, pause, saving and returning to the colony. The interface worktree also passed the 1024×768 route, 44 display recovery checks and two 12-check restart paths. In the integrated tree 304 preference and binding checks, 28 display checks, 133 access checks and 135 field checks passed. Xvfb cannot stand in for a physical display or a controller.

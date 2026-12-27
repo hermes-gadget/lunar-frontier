@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The title responds to the newest valid save. [Hearth and Harrier](../art/identity/README.md) were photographed from a single playable colony. The original fixed-lander photograph lives outside the runtime. Both texture crops keep the ground contacts and the skyline at 4:3 through 32:9.
+
 The player-input route reaches its first docking from real production. It restores the original lift and uses a return loop for bulky parts, leaves pressure and power active through a working shift, loads two propellants separately and audits the paid manifest on restart. The two repeat services are the next campaign checks.
 
 The front end uses a new flight badge, two in-engine photographs and a true-scale north-up chart of the five districts. Settings separate selection from changes. Preset buttons, value pickers and paired keyboard and gamepad bindings have their own targets. The pause menu, save archive and confirmations share the same controls.

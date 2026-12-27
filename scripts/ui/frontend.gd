@@ -4,7 +4,8 @@ const Archive := preload("res://scripts/storage/archive.gd")
 const Regions:=preload("res://scripts/frontier/sim/manifest.gd")
 const Landing:=preload("res://scripts/ui/landing_view.gd")
 const Profile:=preload("res://scripts/ui/profile_view.gd")
-const PICTURE := "res://assets/identity/title.png"
+const HEARTH := "res://assets/identity/title-hearth.webp"
+const HARRIER := "res://assets/identity/title-harrier.webp"
 
 const FRONT := {"continue":"Continue","new":"New expedition","load":"Load game",
 	"settings":"Settings","credits":"Credits","quit":"Quit"}
@@ -51,7 +52,6 @@ func setup(ctl: Inputs, mix: Audio, files: Archive) -> void:
 	attach(ctl,mix)
 	archive=files
 	landings=JSON.parse_string(FileAccess.get_file_as_string("res://assets/frontier_geo/survey.json")).districts
-	if ResourceLoader.exists(PICTURE): art = load(PICTURE)
 	build_version = ProjectSettings.get_setting("application/config/version")
 	name = "FrontEnd"
 
@@ -62,6 +62,9 @@ func show_home(paused := false, at := 0) -> void:
 	var saves:=archive.list_slots()
 	recent=saves[0] if not saves.is_empty() and saves[0].valid else {}
 	latest=recent.get("key","")
+	if not paused:
+		var late:=Landing.Programme.Career.ERAS.find(recent.get("order",""))>=7
+		art=load(HARRIER if late else HEARTH)
 	_tabs = (PAUSE.keys() if paused else FRONT.keys())
 	if latest.is_empty():
 		_tabs.erase("continue")
@@ -262,9 +265,21 @@ func _draw() -> void:
 func _background() -> void:
 	draw_rect(Rect2(Vector2.ZERO,span),INK)
 	if art:
-		var image_size := art.get_size()
-		var factor := maxf(span.x/image_size.x,span.y/image_size.y)
 		var movement := 0. if reduction else (.5+.5*sin(clock*.081-.94))
-		var scaled := image_size*(factor*(1.+.033*movement))
-		var at := (span-scaled)*Vector2(.58,.49)
-		draw_texture_rect(art,Rect2(at,scaled),false)
+		var picture:=framing(movement)
+		draw_texture_rect(art,picture,false)
+		if picture.position.x>0.:
+			fade(Rect2(picture.position.x-1.,0.,picture.size.x*.34,span.y),INK,Color(INK,0.))
+
+func framing(movement:float)->Rect2:
+	# Keep the tyre contacts and tower crown inside the frame. Beyond
+	# cinema width, let the menu shadow meet the left edge of the photo.
+	var size_px:=art.get_size()
+	var late:=art.resource_path==HARRIER
+	var anchor:=Vector2(.84,.43) if late else Vector2(.89,.83)
+	var cover:=maxf(span.x/size_px.x,span.y/size_px.y)*(1.+.033*movement)
+	var limit:=span.y/size_px.y*(1.15 if late else 1.29)
+	var scaled:=size_px*minf(cover,limit)
+	var pos:=(span-scaled)*anchor
+	if scaled.x<span.x:pos.x=span.x-scaled.x
+	return Rect2(pos,scaled)

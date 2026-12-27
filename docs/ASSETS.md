@@ -76,7 +76,7 @@ Both use automatic engine mesh LODs and separate shadow meshes. The source maste
 ### Instruments, type and recordings
 
 * [Meridian and Transit](../art/identity/README.md) are original typefaces drawn in code and exported as regular TTFs. The vector [mission badge](../assets/identity/patch.svg) repeats the two-part wing on the ship and its cargo.
-* The 2560 × 1440 [title image](../assets/identity/title.png) is a staged Godot view of the real Shearwater, Kestrel and Landing Bench. Menu labels, small motion and vignette are drawn in the game.
+* The 2560 × 1440 [Hearth](../assets/identity/title-hearth.webp) and [Harrier](../assets/identity/title-harrier.webp) title photographs are original Godot High captures. Both use the same player-built campaign. [Staging and reproduction](../art/identity/README.md) explain the parked rover, camera and sun positions. Save metadata, menu items, shadow and motion are drawn live.
 * Twelve additional original Sound takes are preserved as lossless FLACs. The [edit script](../art/audio/prepare.sh) produces four stereo 48 kHz beds (suit, cabin, hubs and plant) and sixteen mono effects including boots on two surfaces, regulator, winch, latches, switches and a ranging pulse. The [seam tool](../art/audio/seam.py) overlaps 800 ms of head and tail at constant power for each looping bed. The exterior uses suit and radio pickup rather than general air ambience.
 
 ### Power, process plant and transport

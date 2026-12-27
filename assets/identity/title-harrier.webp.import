@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bya622dsqrf16"
-path="res://.godot/imported/title.png-6d368f7e1ed6fcb72553c7d799101a7c.ctex"
+uid="uid://bbhhydbq0ywmm"
+path="res://.godot/imported/title-harrier.webp-f12848c357082e2a0c3a0f640aec20dc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/identity/title.png"
-dest_files=["res://.godot/imported/title.png-6d368f7e1ed6fcb72553c7d799101a7c.ctex"]
+source_file="res://assets/identity/title-harrier.webp"
+dest_files=["res://.godot/imported/title-harrier.webp-f12848c357082e2a0c3a0f640aec20dc.ctex"]
 
 [params]
 

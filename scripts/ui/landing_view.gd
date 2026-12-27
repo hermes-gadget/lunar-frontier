@@ -200,6 +200,6 @@ static func _selected(b,r:Rect2,slot:Dictionary,saving:bool)->void:
 	var mode:="Sandbox" if slot.creative else "Campaign"
 	S.fit(b,detail+Vector2.DOWN*45.,mode+"   /   "+slot.order,22,w,S.SECOND,null,.5)
 	S.rule(b,Vector2(r.position.x+22.,detail.y+88.),w,S.RIM)
-	b.copy(detail+Vector2.DOWN*127.,"TIME PLAYED",20,S.MUTED,b.SMALL,.5)
+	b.copy(detail+Vector2.DOWN*127.,"COLONY CLOCK",20,S.MUTED,b.SMALL,.5)
 	b.copy(detail+Vector2.DOWN*172.,b.Archive.duration(slot.seconds),34,S.SHELL,b.DISPLAY,.5)
 	if slot.backup:b.copy(Vector2(mid.x,r.end.y-33.),"Restoring from backup",22,S.LACK,b.strong,.5)

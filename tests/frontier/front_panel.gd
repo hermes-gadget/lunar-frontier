@@ -56,6 +56,7 @@ func exercise():
 	if not verify(m.archive.list_slots().is_empty(),"Empty profile required"):
 		finish()
 		return
+	verify(m.art and m.art.resource_path==m.HEARTH,"New arrival sees the first home")
 	await click("new")
 	await inspect("01-campaign")
 	await pad(JOY_BUTTON_DPAD_RIGHT)
