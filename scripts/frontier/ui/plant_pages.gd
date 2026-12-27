@@ -88,7 +88,7 @@ func _control(b,id:int)->void:
 					var row:Dictionary=w.net.drive_estimate(m,"",pct)
 					drive+="\n%s  %d%%    /    %.2f kW    /    %.1f °C%s"%["›" if pct==m.pace else " ",pct,row.kw,row.heat,"    TRIP" if row.trip else ""]
 				drive+="\n\nSteady temperature with current radiators and no coolant. Trips at 90 °C. Slowing saves peak power but costs more per run. Progress is kept."
-				b.row("pace","Drive speed","%.2f kW when running"%w.net.process_kw(m),drive,"Slower" if m.pace>25 else "Faster","Faster" if m.pace<100 and m.pace>25 else "","%d%%"%m.pace)
+				b.row("pace","Drive speed","%.2f kW when running"%w.net.process_kw(m),drive,"Slower","Faster" if m.pace<100 else "","%d%%"%m.pace,b.TEXT,{"minimum":m.pace==25})
 				_calibration(b,m,"crystal")
 				_calibration(b,m,"inclusion")
 		b.row("remove","Dismantle","Recover local materials","Returns "+w.goods(w.works.bills.get(id,{}))+". Links and their contents will also be recovered. Check dependent loads first.","Confirm removal" if b.context.get("confirm",false) else "Review removal")
@@ -263,7 +263,7 @@ func populate(b)->void:
 				var action:="Stop tracking" if w.pilot.checklist==b.context else "Track on visor"
 				var info:String="Using stock\n"+w.goods(plan.used)+"\n\nStill needed\n"+w.goods(plan.missing)+"\n\nProcess energy    %.2f kWh"%(plan.kw_seconds/3600.)
 				if not plan.unavailable.is_empty():info+="\nSome ingredients need a discovery or a later era."
-				b.row("bill","Field recipes first" if portable else "Factory plan",summary,info,action,"Use factory" if portable else "Use field recipes")
+				b.row("bill","Field recipes first" if portable else "Factory plan",summary,info,action,"Use factory" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan})
 				for k in plan.missing:
 					var raw:bool=k in w.net.book.RAW
 					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
@@ -282,7 +282,7 @@ func populate(b)->void:
 					var detail:="Stock is counted once for the whole order. Collect parts in cases and machines before building. Wait for incoming parcels to arrive."
 					if k in local.cases:detail+="\n\n%d in cases within reach    /    Inventory → Nearby"%local.cases[k]
 					var tag:="COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
-					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock" if not w.net.items[k].fluid else "",tag,b.OKAY if ready and not collect else b.WARN)
+					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock" if not w.net.items[k].fluid else "",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
 			elif b.tab==2:
 				for k in plan.runs:
 					var r:Dictionary=w.net.recipes[k]
@@ -292,14 +292,14 @@ func populate(b)->void:
 					Supply.add(source,r.inputs,count)
 					Supply.add(output,r.outputs,count)
 					var batch:String="Inputs for %d runs\n"%count+w.goods(source)+"\n\nProducts\n"+w.goods(output)+"\n\n%.1f s at nominal speed"%(r.seconds*count)
-					b.row(k,r.name,_station(w,r.maker),batch,"","","×%d"%count)
+					b.row(k,r.name,_station(w,r.maker),batch,"","","×%d"%count,b.TEXT,{"runs":count})
 			elif b.tab==3:
 				for k in plan.machines:b.row(k,_station(w,k),"%.0f s of work"%plan.seconds[k],"Machine count assumes a one-minute delivery interval.","","","×%d"%plan.machines[k])
 			else:
 				for k in available:
 					var used:int=plan.used.get(k,0)
 					var details:="Within 22 m\nPack, parked rover and depots   %d\nMachines and incoming parcels   %d\nCases within 9 m   %d\n\nUsed in this estimate    %d\nLeft over    %d\n\nCollect cases and machine stock before building."%[local.stores.get(k,0),local.buffers.get(k,0),local.cases.get(k,0),used,available[k]-used]
-					b.row(k,w.item(k),"%d used by this plan"%used,details,"","","×%d"%available[k])
+					b.row(k,w.item(k),"%d used by this plan"%used,details,"","","×%d"%available[k],b.TEXT,{"local":local,"used":used})
 		"grid":b.power.rows(b)
 		"loads":b.power.loads(b)
 		"sites":
@@ -370,7 +370,10 @@ func invoke(b,k:String,aux:bool)->void:
 				"pace":
 					var m:Dictionary=w.net.machines[id]
 					var index:int=w.net.SPEEDS.find(m.pace)
-					var delta:=-1 if aux or m.pace==25 else 1
+					if not aux and m.pace==25:
+						b.tip("Minimum drive speed   /   X   Faster")
+						return
+					var delta:=-1 if aux else 1
 					var value:int=w.net.SPEEDS[clampi(index+delta,0,w.net.SPEEDS.size()-1)]
 					if w.net.set_pace(id,value):b.tip("Drive set to %d%%   /   %.2f kW active"%[value,w.net.process_kw(m)])
 				"crystal","inclusion":

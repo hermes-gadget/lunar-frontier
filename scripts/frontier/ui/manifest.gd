@@ -1,0 +1,516 @@
+extends RefCounted
+## A stack has a stable row ID even as the quantities inside it change.
+## Queue, relief and collection operations are separate from the cargo grid.
+const S:=preload("res://scripts/frontier/ui/field_style.gd")
+const Minerals:=preload("res://scripts/frontier/ui/mineral_icons.gd")
+const GROUPS:=["All","Samples","Parts","Field kit","Fluids"]
+const ORDER:=["Name","Mass","Count"]
+const OPERATION:={
+	"supply":["deposit","All orders"],"supply_next":["forward","Next order"],
+	"make_room":["withdraw","Make room"],"collect":["collect","Collect list"],
+}
+var columns:=5
+var depth:=3
+var start:=0
+var stacks:=0
+var cells:Array=[]
+var counts:Array[int]=[]
+var cycle:Array[int]=[]
+var _index:={}
+var _axis:=0
+var _order_axis:=0
+
+func active(b)->bool:
+	return b.page=="transfer" or (b.page=="inventory" and b.tab==0)
+
+# Only reorder the visible stacks. The work-order actions above and below
+# the grid keep their places, and a selection follows the material ID.
+func sorted_keys(b,stock:Dictionary)->Array:
+	var keys:=stock.keys()
+	var mode:int=b.context.get("sort",0)
+	var values:={}
+	for key in keys:
+		var amount:float=stock[key]
+		values[key]=amount*b.w.net.items[key].kg if mode==1 else (amount if mode==2 else 0.)
+	keys.sort_custom(func(a,c):
+		if values[a]!=values[c]:return values[a]>values[c]
+		return b.w.item(a)<b.w.item(c))
+	return keys
+
+func _sort(b,direction:int)->void:
+	b.context.sort=posmod(b.context.get("sort",0)+direction,ORDER.size())
+	b.rebuild()
+	b.effect()
+
+static func _group(w:Node,key:String)->int:
+	var item:Dictionary=w.net.items[key]
+	if key in Minerals.INDEX:return 1
+	if item.group=="field":return 3
+	return 4 if item.fluid else 2
+
+func prepare()->void:
+	counts=[0,0,0,0,0]
+
+func includes(b,key:String)->bool:
+	var group:=_group(b.w,key)
+	counts[group]+=1
+	counts[0]+=1
+	var mask:int=b.context.get("family",0)
+	return not mask or mask==group
+
+func arrange(b)->void:
+	columns=5 if b.span.x>=1670. or b.span.x<1. else 4
+	start=0
+	stacks=0
+	for item in b.rows:
+		if item.id.begins_with("stack/"):stacks+=1
+		elif not stacks:start+=1
+	var lower:int=b.rows.size()-start-stacks
+	# Down follows the column. At its bottom, move to the next column's
+	# head. Repeating one direction reaches every stack, even on scant
+	# loads and ragged final rows. Left and right traverse the visual rows.
+	cells=[]
+	cycle.clear()
+	if start:cells.append(range(start))
+	for i in range(start,start+stacks,columns):
+		cells.append(range(i,mini(start+stacks,i+columns)))
+	if lower:cells.append(range(start+stacks,b.rows.size()))
+	for x in columns:
+		for line in cells:
+			if x<line.size():cycle.append(line[x])
+	reveal(b)
+
+func reveal(b)->void:
+	if not stacks:
+		b.top=0
+		return
+	var total:=ceili(float(stacks)/columns)
+	var first:int=maxi(0,b.top-start)/columns
+	var pick:int=clampi(b.selected-start,0,stacks-1)/columns
+	first=clampi(first,maxi(0,pick-depth+1),mini(pick,maxi(0,total-depth)))
+	b.top=start+first*columns
+	b.capacity=depth*columns
+
+func move(b,dir:Vector2i)->void:
+	if cycle.is_empty():return
+	if dir.x and cycle.size()==1 and b.has_amount():
+		b.adjust(dir.x)
+	elif dir.x:
+		b.choose(posmod(b.selected+dir.x,cycle.size()))
+	elif dir.y:
+		b.choose(cycle[posmod(cycle.find(b.selected)+dir.y,cycle.size())])
+	reveal(b)
+
+func page(b,delta:int)->void:
+	if cycle.is_empty():return
+	b.choose(clampi(b.selected+delta*depth*columns,0,b.rows.size()-1))
+	reveal(b)
+
+func pan(b,row:int)->void:
+	if not stacks:return
+	var offset:int=clampi(b.selected-b.top,0,b.capacity-1)
+	b.top=start+row*columns
+	b.choose(clampi(b.top+offset,start,start+stacks-1))
+	reveal(b)
+
+func _filter(b,group:int)->void:
+	if group==b.context.get("family",0):return
+	b.context.family=group
+	b.top=0
+	b.selected=0
+	b.message=""
+	b._reset_detail()
+	b.rebuild(false)
+	b.effect()
+
+func _next_filter(b,direction:int)->void:
+	if counts.is_empty():return
+	var current:int=b.context.get("family",0)
+	for i in range(1,GROUPS.size()):
+		var n:=posmod(current+direction*i,GROUPS.size())
+		if n==0 or counts[n]:
+			_filter(b,n)
+			return
+
+func handle(b,e:InputEvent)->bool:
+	if e is InputEventKey and e.pressed:
+		var key:Key=e.keycode if e.keycode!=KEY_NONE else e.physical_keycode
+		match key:
+			KEY_Z:
+				if not e.echo:_sort(b,-1 if e.shift_pressed else 1)
+				return true
+			KEY_F:
+				if not e.echo:_next_filter(b,-1 if e.shift_pressed else 1)
+				return true
+			KEY_U:
+				if b.page=="inventory" and not e.echo:_inspect(b)
+				return true
+			KEY_MINUS,KEY_LEFT,KEY_KP_SUBTRACT,KEY_EQUAL,KEY_PLUS,KEY_RIGHT,KEY_KP_ADD:
+				if b.has_amount():
+					var d:=-1 if key in [KEY_MINUS,KEY_LEFT,KEY_KP_SUBTRACT] else 1
+					b.adjust(d*10 if e.shift_pressed else d)
+				return true
+			KEY_ENTER,KEY_KP_ENTER:
+				if e.shift_pressed and b.page=="transfer":
+					if not e.echo:_quick(b)
+					return true
+	if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_LEFT_STICK:
+		if b.page=="inventory":_inspect(b)
+		else:_quick(b)
+		return true
+	if e is InputEventJoypadMotion and e.axis==JOY_AXIS_RIGHT_X:
+		var x:=signi(roundi(e.axis_value)) if absf(e.axis_value)>.66 else 0
+		if x and x!=_axis and not _order_axis:_next_filter(b,x)
+		_axis=x
+		return true
+	if e is InputEventJoypadMotion and e.axis==JOY_AXIS_RIGHT_Y and b.note_count<=1:
+		var y:=signi(roundi(e.axis_value)) if absf(e.axis_value)>.66 else 0
+		if y and y!=_order_axis and not _axis:_sort(b,y)
+		_order_axis=y
+		return true
+	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and e.shift_pressed and b.page=="transfer":
+		var pick:Dictionary=b.hit(e.position/b.units)
+		if not pick.get("id","").begins_with("row/stack/"):return false
+		if pick.i>=b.rows.size() or "row/"+b.rows[pick.i].id!=pick.id:
+			b.tip("Stock changed. Choose the item again.")
+			return true
+		b.choose(pick.i)
+		if not e.double_click:_quick(b)
+		return true
+	return false
+
+func control(b,key:String)->bool:
+	if key.begins_with("family/"):
+		_filter(b,int(key.get_slice("/",1)))
+	elif key=="sort":_sort(b,1)
+	elif key=="use_index":_inspect(b)
+	elif key=="quick":_quick(b)
+	else:return false
+	return true
+
+func _uses(w:Node,key:String)->Dictionary:
+	if key not in _index:
+		var products:=[]
+		var designs:=[]
+		for recipe in w.net.recipes.values():
+			if key in recipe.inputs:products.append(recipe.id)
+		for id in w.works.cards:
+			if key in w.works.cards[id].cost:designs.append(id)
+		_index[key]={"products":products,"designs":designs}
+	var found:Dictionary=_index[key]
+	var unlocked:Array=[]
+	for id in found.designs:
+		if w.works.cards[id].era<=w.era():unlocked.append(id)
+	return {"products":found.products,"designs":unlocked}
+
+func _inspect(b)->void:
+	var key:String=b.current().get("id","")
+	if not key.begins_with("stack/"):return
+	key=key.trim_prefix("stack/")
+	var data:=_uses(b.w,key)
+	if not data.products.is_empty():b.child("catalog",{"ingredient":key})
+	elif not data.designs.is_empty():b.child("build",{"ingredient":key})
+	elif key in ["cell","cartridge"]:b.change_tab(1)
+	else:b.tip("No recipes for "+b.w.item(key))
+
+func _quick(b)->void:
+	if b.page!="transfer":return
+	var id:String=b.current().get("id","")
+	if not id.begins_with("stack/"):return
+	# Recheck the live stack against orders before a shortcut can spend
+	# stock. Quick moves may take surplus only. An explicit amount remains
+	# available if the operator really wants to override a reservation.
+	b.rebuild()
+	var row:Dictionary=b.current()
+	if row.get("id","")!=id:
+		b.tip("Stock changed. Review the remaining stacks.")
+		return
+	if not row.verb.begins_with("Move"):
+		b.tip("Review this item before transferring.")
+		return
+	var key:=id.trim_prefix("stack/")
+	var source:int=b.subject() if b.tab==0 else 1
+	var count:int=b.w.ops.stock(source).get(key,0)
+	var free:int=row.get("room",{}).get("free",count)
+	if free<=0:
+		b.tip("All units reserved. Set an amount to take them manually.")
+		return
+	if b.tab==1 and b.subject() in b.w.net.machines:
+		var space:Dictionary=b.w.ops.depot_room(b.subject(),key,free)
+		if not space.is_empty():free=mini(free,space.room)
+		if not free:
+			b.tip("Storage full. Review intake limits.")
+			return
+	var saved:Dictionary=b.context
+	var amount:int=b.quantity()
+	saved.n=free
+	b.effect("submit")
+	b.invoke(id,false)
+	saved.n=amount
+	if b.visible:b.rebuild()
+
+func draw(b,r:Rect2)->void:
+	b.draw_rect(r,S.DEEP)
+	var inner:=r.grow(-12.)
+	var outgoing:bool=b.page=="transfer"
+	if outgoing:_holds(b,Rect2(inner.position,Vector2(inner.size.x,77)))
+	else:mass(b,Rect2(inner.position,Vector2(inner.size.x,77)))
+	inner=inner.grow_individual(0,-79.,0,0)
+	_filters(b,Rect2(inner.position,Vector2(inner.size.x,49.)))
+	inner=inner.grow_individual(0,-62.,0,0)
+	if start:
+		_operations(b,Rect2(inner.position,Vector2(inner.size.x,78.)),range(start))
+		inner=inner.grow_individual(0,-90.,0,0)
+	if b.rows.size()>start+stacks:
+		_operations(b,Rect2(inner.position.x,inner.end.y-76.,inner.size.x,76.),range(start+stacks,b.rows.size()))
+		inner=inner.grow_individual(0,0,0,-88.)
+	depth=maxi(2,floori((inner.size.y+8.)/146.))
+	b.capacity=columns*depth
+	reveal(b)
+	var total:=ceili(float(stacks)/columns)
+	if total>depth:
+		var strip:=Rect2(inner.end.x-20.,inner.position.y,20.,inner.size.y)
+		b.scrollbar(strip,maxi(0,b.top-start)/columns,depth,total)
+		inner=inner.grow_individual(0,0,-29.,0)
+	var step:=(inner.size+Vector2.ONE*7.)/Vector2(columns,depth)
+	var pack:Dictionary=b.w.ops.stock(1)
+	var local:Dictionary=b.w.ops.stock(b.subject()) if outgoing else {}
+	for i in b.capacity:
+		var at:=inner.position+Vector2(i%columns,i/columns)*step
+		var box:=Rect2(at,step-Vector2.ONE*7.)
+		if b.top+i>=start+stacks:
+			if stacks:
+				b.draw_rect(box,Color("151f23"))
+				var p:=box.get_center()
+				b.line(p-Vector2(10,0),p+Vector2(10,0),S.KEY,1.4)
+				b.line(p-Vector2(0,10),p+Vector2(0,10),S.KEY,1.4)
+			continue
+		_tile(b,box,b.top+i,pack,local,outgoing)
+	if not stacks:
+		var at:=inner.get_center()
+		S.Marks.draw(b,"pack",Rect2(at-Vector2(36,109),Vector2.ONE*72.),S.MUTED)
+		var note:="No matches" if b.query!="" or b.context.get("family",0) else "Empty hold" if outgoing and b.tab==0 else "Pack empty"
+		b.copy(at,note,28,S.TEXT,b.strong,.5)
+		if b.context.get("family",0):
+			S.button(b,Rect2(at+Vector2(-109,36),Vector2(218,51)),"Show all","family/0")
+
+func _filters(b,r:Rect2)->void:
+	var sorter:=Rect2(r.end.x-127.,r.position.y,127.,r.size.y)
+	var method:int=b.context.get("sort",0)
+	b.area(sorter,"sort")
+	b.draw_rect(sorter,S.RIM if b.hovered=="sort" else S.KEY)
+	S.Marks.draw(b,"swap",Rect2(sorter.position+Vector2(11.,11.),Vector2.ONE*27.),S.READY)
+	b.copy(sorter.get_center()+Vector2(15.,0),ORDER[method],20,S.TEXT,b.strong,.5)
+	r=r.grow_individual(0,0,-134.,0)
+	var n:=GROUPS.size() if counts[4] or b.context.get("family",0)==4 else GROUPS.size()-1
+	var step:=r.size.x/n
+	for i in n:
+		var box:=Rect2(r.position.x+step*i,r.position.y,step-3.,r.size.y)
+		var key:="family/"+str(i)
+		var active_filter:bool=b.context.get("family",0)==i
+		if counts[i] or active_filter or i==0:b.area(box,key)
+		var inside:=S.SHELL if active_filter else S.KEY if b.hovered==key else S.METAL
+		var ink:=S.DEEP if active_filter else S.TEXT if counts[i] else S.MUTED
+		b.draw_rect(box,inside)
+		var label:String=GROUPS[i]+"   "+str(counts[i])
+		S.fit(b,box.get_center(),label,20,box.size.x-11.,ink,b.strong,.5)
+		if active_filter:b.draw_rect(Rect2(box.position,Vector2(box.size.x,4.)),S.ACCENT)
+
+func _operations(b,r:Rect2,order:Array)->void:
+	if order.is_empty():return
+	var step:=(r.size.x+6.)/order.size()
+	for j in order.size():
+		var index:int=order[j]
+		var box:=Rect2(r.position.x+step*j,r.position.y,step-6.,r.size.y)
+		var entry:Dictionary=b.rows[index]
+		var item:Array=OPERATION.get(entry.id,["collect",entry.name])
+		var key:String="row/"+entry.id
+		var chosen:bool=b.selected==index
+		b.area(box,key,index)
+		b.draw_rect(box,S.SHELL if chosen else S.KEY if b.hovered==key else S.METAL)
+		if chosen:b.draw_rect(Rect2(box.position,Vector2(6,box.size.y)),S.ACCENT)
+		elif b.hovered==key:b.draw_rect(box,S.ACCENT,false,2.)
+		var color:=S.DEEP if chosen else S.TEXT
+		var p:=Vector2(box.position.x+14,box.get_center().y)
+		S.Marks.draw(b,item[0],Rect2(p-Vector2(0,19),Vector2.ONE*38),color)
+		var width:=box.size.x-74.
+		S.fit(b,p+Vector2(48,-13),item[1],21,width,color,b.strong)
+		var desc:String=entry.readout
+		if entry.id=="make_room":desc=entry.note.get_slice("·",0)
+		S.fit(b,p+Vector2(48,14),desc,19,width,S.lamps(b,entry,chosen),b.strong)
+
+func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->void:
+	var e:Dictionary=b.rows[index]
+	var key:String=e.id.trim_prefix("stack/")
+	var id:String="row/"+e.id
+	var sel:bool=index==b.selected
+	var hot:bool=b.hovered==id
+	var take:bool=both and b.tab==0
+	var qty:int=(hold if take else pack).get(key,0)
+	var other:int=(pack if take else hold).get(key,0)
+	var tile:=S.SHELL if sel else S.KEY if hot else S.METAL
+	b.area(box,id,index)
+	b.draw_rect(box,tile)
+	b.draw_rect(Rect2(box.position,Vector2(box.size.x,3.)),S.ACCENT if sel else S.RIM)
+	if sel:b.draw_rect(box,S.ACCENT,false,4.)
+	elif hot:b.draw_rect(box,S.FOCUS,false,2.)
+	var ink:=S.DEEP if sel else S.TEXT
+	var sub:=S.PRINT if sel else S.SECOND
+	var px:=18
+	var lines:PackedStringArray=b.wrap_text(e.name,px,box.size.x-13.,b.strong)
+	var y:=box.end.y-21. if lines.size()==1 else box.end.y-36.
+	var end:=y-11.
+	var label_h:=box.end.y-end+4.
+	b.draw_rect(Rect2(box.position.x+4,end-2,box.size.x-8,label_h-6.),Color(tile.lerp(S.DEEP,.13)))
+	for line in mini(2,lines.size()):
+		S.fit(b,Vector2(box.get_center().x,y),lines[line],px,box.size.x-11.,ink,b.strong,.5,16)
+		y+=21.
+	var value:=str(qty)
+	var right:float=b.measure(value,21,b.strong)+15.
+	var badge:=Rect2(box.end.x-right-8.,box.position.y+8.,right,29.)
+	var at:=Vector2(box.position.x+8,badge.get_center().y)
+	if both:
+		S.Marks.draw(b,"pack" if take else "inventory",Rect2(at-Vector2(0,12),Vector2.ONE*24.),sub)
+		S.fit(b,at+Vector2(29,0),str(other),18,badge.position.x-at.x-31.,sub,b.strong)
+	var reserved:bool=e.get("room",{}).get("free",qty)<qty
+	var image:=box.grow_individual(-6.,-26.,-6.,-label_h+2.)
+	if image.size.y>80.:image=image.grow_individual(0,7.,0,0)
+	S.Parts.draw(b,key,image)
+	b.draw_rect(badge,S.ACCENT if sel else S.DEEP)
+	b.copy(badge.get_center(),value,21,ink,b.strong,.5)
+	if reserved:
+		var lock:=Rect2(box.position.x+8.,end-33.,28.,28.)
+		b.draw_rect(lock,S.DEEP)
+		S.Marks.draw(b,"lock",lock.grow(-3.),S.LACK)
+
+func _holds(b,r:Rect2)->void:
+	var w:Node=b.w
+	var subject:int=b.subject()
+	var span:=floorf(r.size.x*.48)
+	var local:=Rect2(r.position,Vector2(span,r.size.y))
+	var pack:=Rect2(r.end.x-span,r.position.y,span,r.size.y)
+	var at:=Vector2(local.position.x+5.,local.position.y+19.)
+	S.Marks.draw(b,"inventory",Rect2(at-Vector2(0,16),Vector2.ONE*34.),S.SECOND)
+	var name:="Hold"
+	var ratio:=0.
+	var note:=""
+	if subject in w.net.machines:
+		var buffer:Dictionary=w.net.manual_buffer(subject)
+		var count:int=buffer.capacity-buffer.free
+		name="Storage"
+		note="%d / %d slots"%[count,buffer.capacity]
+		ratio=float(count)/maxi(buffer.capacity,1)
+	elif subject==w.freight.vehicle:
+		name="Rover"
+		var weight:float=w.pilot.mass(w.freight.cargo)
+		note="%.1f / %.0f kg"%[weight,w.freight.capacity()]
+		ratio=weight/maxf(1.,w.freight.capacity())
+	else:
+		name="Case"
+		note="%.1f kg"%w.pilot.mass(w.ops.stock(subject))
+	var width:float=span-77.-b.measure(note,20,b.strong)
+	S.fit(b,at+Vector2(47,1),name,21,width,S.TEXT,b.strong)
+	b.copy(Vector2(local.end.x-7.,at.y+1),note,20,S.LACK if ratio>=.9 else S.TEXT,b.strong,1.)
+	S.band(b,Rect2(at.x,at.y+27,span-13.,11.),ratio,S.LACK if ratio>=.9 else S.READY,16)
+	var arrow:=Rect2(r.get_center()-Vector2(17,18),Vector2.ONE*34.)
+	S.Marks.draw(b,"forward" if b.tab==0 else "back",arrow,S.ACCENT)
+	mass(b,pack)
+
+func recipes(b,r:Rect2,key:String)->void:
+	if r.size.y<75.:return
+	var uses:=_uses(b.w,key)
+	var parts:bool=not uses.products.is_empty()
+	var list:Array=uses.products if parts else uses.designs
+	if not list and key not in ["cartridge","cell"]:return
+	var line:=r.position+Vector2(0,22)
+	var heading:="Used in" if parts else "Construction" if list else "Field equipment"
+	S.fit(b,line,heading,22,r.size.x-248.,S.TEXT,b.strong)
+	var label:="View all %d"%list.size() if list else "Equipment"
+	var button:=Rect2(r.end.x-212.,r.position.y,212.,48.)
+	S.button(b,button,label,"use_index","LS" if b.inputs.pad else "U")
+	S.rule(b,r.position+Vector2(0,61.),r.size.x)
+	if r.size.y<143.:return
+	var n:=mini(4,list.size())
+	var span:=r.size.x/4.
+	for i in n:
+		var p:=Vector2(r.position.x+span*(i+.5),r.position.y+69.)
+		var h:=minf(span-13.,r.size.y-125.)
+		var box:=Rect2(p.x-h*.5,p.y,h,h)
+		var id:String=list[i]
+		var label_text:String
+		if parts:
+			var product:=S.product(b.w,id)
+			S.Parts.draw(b,product,box)
+			label_text=b.w.item(product)
+		else:
+			S.Prints.draw(b,id,box)
+			label_text=b.w.works.cards[id].name
+		var lines:PackedStringArray=b.wrap_text(label_text,18,span-8.)
+		for j in mini(lines.size(),2):
+			S.fit(b,Vector2(p.x,box.end.y+16.+j*20.),lines[j],18,span-5.,S.SECOND,b.typeface,.5,16)
+
+func mass(b,r:Rect2)->void:
+	var pilot=b.w.pilot
+	var kg:float=pilot.load_kg()
+	var limit:float=pilot.load_limit
+	var value:=kg/limit
+	var strong:Color=S.LACK if value>.91 else S.TEXT
+	var p:=r.position+Vector2(15,20)
+	S.Marks.draw(b,"pack",Rect2(p-Vector2(0,17),Vector2.ONE*35),S.SECOND)
+	b.copy(p+Vector2(47,1),"Pack",22,S.TEXT,b.strong)
+	var total:="%.1f / %.0f kg"%[kg,limit]
+	var end:=Vector2(r.end.x-14,p.y+1.)
+	b.copy(end,total,22,strong,b.strong,1.)
+	if pilot.reserved_kg>.001 and r.size.x>500.:
+		var n:="%.1f kg reserved"%pilot.reserved_kg
+		S.fit(b,p+Vector2(121,2),n,18,r.size.x-182.-b.measure(total,22,b.strong),S.LACK)
+	var rail:=Rect2(p.x,p.y+26,r.size.x-29.,11.)
+	b.draw_rect(rail,S.KEY)
+	var held:float=pilot.reserved_kg
+	var carried:float=clampf((kg-held)/limit,0.,1.)*rail.size.x
+	b.draw_rect(Rect2(rail.position,Vector2(carried,11)),S.READY if value<.91 else S.LACK)
+	if held>.001:
+		var width:=minf(rail.size.x-carried,rail.size.x*held/limit)
+		b.draw_rect(Rect2(rail.position.x+carried,rail.position.y,width,11),S.ACCENT)
+	for i in range(1,20):
+		b.draw_rect(Rect2(rail.position.x+i*rail.size.x/20.,rail.position.y,2.,rail.size.y),S.DEEP)
+
+
+# Preview exactly the free space the transaction will check. Commands still
+# go through the normal handler, including its fresh reach and stock tests.
+func projected(b,entry:Dictionary)->Dictionary:
+	if b.page!="transfer" or not entry.verb.begins_with("Move"):return entry
+	var w:Node=b.w
+	var key:String=entry.id.trim_prefix("stack/")
+	var id:int=b.subject()
+	var take:bool=b.tab==0
+	var count:int=w.ops.stock(id if take else 1).get(key,0)
+	var space:=count
+	var reason:=""
+	if take:
+		space=w.pilot.room(key)
+		reason="Pack full"
+	elif id==w.freight.vehicle:
+		var kg:float=w.freight.capacity()-w.pilot.mass(w.freight.cargo)
+		space=maxi(0,floori((kg+.0001)/maxf(.01,w.net.items[key].kg)))
+		reason="Rover full"
+	elif id in w.net.machines:
+		space=w.net.manual_space(id,key)
+		reason="No space for this item"
+		var m:Dictionary=w.net.machines[id]
+		if m.limited and m.jobs:
+			reason="No more needed" if not w.net.queue_missing(id).has(key) else "Free storage first"
+	if not w.ops.within_reach(id):
+		space=0
+		reason="Out of reach"
+	var requested:int=mini(count,b.quantity())
+	var moved:=mini(space,requested)
+	var free:=mini(space,entry.get("room",{}).get("free",count))
+	var e:=entry.duplicate()
+	e.move=moved
+	e.spare=free
+	e.verb="Move   ×%d"%moved if moved>0 else reason
+	e.disabled=moved==0
+	if not moved:e.blocked=reason
+	elif requested>moved:e.blocked="Only %d of %d fit."%[moved,requested]
+	return e

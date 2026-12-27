@@ -24,7 +24,9 @@ func click_mouse(button:MouseButton)->void:
 
 func point(delta:Vector2)->void:
 	var e:=InputEventMouseMotion.new()
-	e.relative=delta*w.wheel.units
+	# Input.parse_input_event accepts window motion. A 64 px headless
+	# window still presents the game in a full-size logical viewport.
+	e.relative=root.get_final_transform().basis_xform(delta*maxf(.5,w.wheel.units))
 	e.screen_relative=e.relative
 	event(e)
 	await wait(3)

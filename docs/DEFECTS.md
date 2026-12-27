@@ -84,6 +84,9 @@
 | F78 | A 48/48 press held mesh and later orders while its first order lacked fibre. | Preview a transfer that preserves useful inputs, then load only the next job. Verified the stalled press resumed on its own grid. |
 | F79 | A reload check counted production during the first three live frames as a save error. | Compare time and counts at the restored frame boundary before production resumes. Replayed East Ridge on the standard route. |
 | F80 | Long captions touched the visor controls at maximum scale. Clearing a shortcut could reopen the catalogue on release. | Reserve the controls area when sizing subtitles. Leave a cleared slot empty until the player makes a new selection. |
+| F81 | The drive’s Faster action changed from X to Enter at minimum speed. | Kept Faster on X and disabled Slower at 25%. Verified the limit and both directions from the station panel. |
+| F82 | The standard gallery pilot tried to use a second cartridge at 2,339 seconds of suit air. | Check the reserve before refilling. The return replay completed 30 checks with both ores and a spare cartridge. |
+| F83 | The dial test sent full-screen mouse movement to a 64-pixel headless window. | Apply the root window transform when simulating mouse movement. The same angular thresholds pass headless and on Low. |
 
 ## Original campaign archive
 

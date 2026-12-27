@@ -81,8 +81,9 @@ static func _amount(b,k:String,recipe:Dictionary,count:int,track:=false)->void:
 	var more:=maxi(0,count-booked) if track else count
 	var description:=_description(w,m,recipe,count)
 	if booked>0:description+=("\n1 run already queued" if booked==1 else "\n%d runs already queued"%booked)
-	if track:description+="\n\nCounts nearby machines and incoming parcels. Transfer stock by hand or connect lines."
-	b.row(k,recipe.name,status,description,"Queue ×%d"%more if more else "Review queue","","×%d"%booked if booked else "ADD",b.OKAY if booked else b.TEXT)
+	var guidance:="Counts nearby machines and incoming parcels. Transfer stock by hand or connect lines." if track else ""
+	if track:description+="\n\n"+guidance
+	b.row(k,recipe.name,status,description,"Queue ×%d"%more if more else "Review queue","","×%d"%booked if booked else "ADD",b.OKAY if booked else b.TEXT,{"guidance":guidance})
 
 static func populate(b)->void:
 	var w:Node=b.w
@@ -110,14 +111,16 @@ static func populate(b)->void:
 			var key:="job/"+str(job.id)
 			var confirm:bool=b.context.get("cancel","")==key
 			var note:=_description(w,m,r,job.remaining,m.batch if i==0 else {})
-			if confirm:note+="\n\nCancelling returns unfinished inputs to this station. Finished products stay in its output."
-			elif i>0:note+="\n\nUse Run next to promote this order or choose its place in the queue. Queue inputs is also available there."
+			var advice:=""
+			if confirm:advice="Cancelling returns unfinished inputs to this station. Finished products stay in its output."
+			elif i>0:advice="Use Run next to promote this order or choose its place in the queue. Queue inputs is also available there."
 			elif not helpers.is_empty():
 				var pos:int=helpers.front()
-				note+="\n\nSelect %02d    %s → Run next to make missing parts here."%[pos+1,w.net.recipes[m.jobs[pos].recipe].name]
-			elif m.run_next:note+="\n\nOrder 02 runs after this cycle. Remaining runs resume afterwards."
-			elif m.jobs.size()>1:note+="\n\nSelect a waiting order to run it next or move it."
-			b.row(key,name,state,note,"Confirm cancel" if confirm else "Cancel order","Queue inputs" if i==0 else "Run next / Move","%d / %d"%[job.total-job.remaining,job.total],b.OKAY if i==0 else b.WARN if i in helpers else b.SUB)
+				advice="Select %02d    %s → Run next to make missing parts here."%[pos+1,w.net.recipes[m.jobs[pos].recipe].name]
+			elif m.run_next:advice="Order 02 runs after this cycle. Remaining runs resume afterwards."
+			elif m.jobs.size()>1:advice="Select a waiting order to run it next or move it."
+			if advice:note+="\n\n"+advice
+			b.row(key,name,state,note,"Confirm cancel" if confirm else "Cancel order","Queue inputs" if i==0 else "Run next / Move","%d / %d"%[job.total-job.remaining,job.total],b.OKAY if i==0 else b.WARN if i in helpers else b.SUB,{"guidance":advice})
 		return
 	if b.tab==2:
 		var pinned:Dictionary=w.pilot.checklist
@@ -153,8 +156,11 @@ static func populate(b)->void:
 		var verb:="Replace queue" if confirm else "Run continuously"
 		var desc:=_description(w,m,r,1)
 		var seconds:float=w.net.cycle_seconds(m,k)
-		if not m.jobs.is_empty():desc+="\n\nRepeat replaces all %d queued orders. Select twice to confirm."%m.jobs.size()
-		b.row(k,r.name,"%.1f s   /   %.2f cycles per minute"%[seconds,60./seconds],desc,verb,"","SET" if selected else "",b.OKAY if selected else b.TEXT)
+		var guidance:=""
+		if not m.jobs.is_empty():
+			guidance="Repeat replaces all %d queued orders. Select twice to confirm."%m.jobs.size()
+			desc+="\n\n"+guidance
+		b.row(k,r.name,"%.1f s   /   %.2f cycles per minute"%[seconds,60./seconds],desc,verb,"","SET" if selected else "",b.OKAY if selected else b.TEXT,{"guidance":guidance})
 
 static func _pending(b,m:Dictionary)->Dictionary:
 	var pending:={}

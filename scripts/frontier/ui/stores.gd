@@ -6,8 +6,7 @@ func _stock(b,source:int,destination:int)->void:
 	var w:Node=b.w
 	var stock:Dictionary=w.ops.stock(source)
 	var window:Dictionary=w.net.queue_window(source)
-	var keys:=stock.keys()
-	keys.sort_custom(func(a,c):return w.item(a)<w.item(c))
+	var keys:Array=b.manifest.sorted_keys(b,stock)
 	for key in keys:
 		var data:Dictionary=w.net.items[key]
 		var desc:="Each unit weighs %.2f kg.   /   %.2f kg total."%[data.kg,data.kg*stock[key]]

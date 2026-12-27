@@ -20,6 +20,15 @@ While holding the wheel, press **F** or **Y** to find stored units of the select
 
 **Field desk → Stock finder** also searches manufactured components. Choose a stack to see the locations in distance order. Mark one on the visor, then open the hold in person. A pin saves the location, without reserving goods. Only loose solids in field cases, parked Kestrels, depots and machines appear. Supplies committed to a batch or travelling on a belt remain with the order. The parts planner also has **Find stock** on missing inputs and components.
 
+### Inventory and cargo
+
+Open the pack with **I** or **D-pad right**. Click a stack to inspect it. Moving your pointer over another stack leaves your selection alone. The orange action below the details applies to the selected stack. Double-clicking a stack in the pack does not discard it.
+
+- **WASD** or the **D-pad** moves between stacks. **F** or the right stick horizontally changes the material family. **Z** or the right stick vertically sorts by name, total mass or unit count. Click the sort control beside the family filters for the same choices.
+- **U** or a left-stick click opens uses for a selected material. Follow an ingredient to a recipe or design and go back to the same stack.
+- Change the amount with the left and right arrows or the triggers. Type a quantity and press **Enter** to set it. **Ctrl+A** or a right-stick click selects the whole stack. Review the quantity before dropping cargo or transferring it.
+- At a hold, **Shift+click**, **Shift+Enter** or a left-stick click moves spare stock. This shortcut leaves reserved inputs in the machine. Choosing an explicit quantity lets you take those inputs if you need them elsewhere.
+
 After tracking an order, open **Inventory → Nearby → Collect tracked parts**. Confirm the preview to fill your pack from a parked Kestrel within 10 m, depots within 12 m and cases within 9 m, in that order. The list credits what you carry and reserves space for the field tool. It skips fluids, discoveries and machines. Visit another hold to collect the balance. You can also search **Nearby** by contents, including individual stacks inside mixed cases.
 
 Use **Field desk → Packing list** before a longer trip. Combine buildings and loose supplies, or adapt a list under **Examples**. A second press on the same example fills gaps without doubling the quantities. Use left and right to choose a count, then add or remove it. **Plan parts** prices the combined ingredients. **Track on visor** lets individual workshops propose their share of the job. The list stays in your save even if you track a different job.
@@ -163,6 +172,8 @@ Choose **Track on visor** to watch the finished parts accumulate. Open the pinne
 If you already have a supply of wire and plate, put it in reach of the machines. The planner counts supplies in your pack even when a conveyor cannot reach them. Choose **Use field recipes** on the bill to compare the portable fabricator's costs. Track the revised bill to keep that choice.
 
 ## Put a workshop to work
+
+Under **Service → Drive speed**, use **Enter** or **A** for Slower and **X** for Faster. The lowest setting is 25%. The speed table shows demand, steady temperature and heat trips. A slower machine can run from a weaker grid but may use more energy per part.
 
 Choose a machine in Construction, then open **Tool options** before placing it. Use **Starting recipe** to change the process. **Production limit** sets the number of cycles for each new machine. At zero the machine runs continuously. **Sample** copies the process from an installed machine. Its existing orders stay there.
 

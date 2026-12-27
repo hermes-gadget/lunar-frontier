@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Field desk.** On Low, 102 checks covered the inventory grid, material uses, search, filters, sorting, numeric quantities, reserved cargo, keyboard input, loss of a selected stack, the order queue and a full drive-speed cycle. The inventory retained its material ID while changing order and the press accepted Faster from 25% by key, controller event and click. The pilot’s actual blocked press also passed a 19-check replay at 1280 × 720. A separate campaign fixture checked locked designs and the controller keyboard.
+
 **Operating the launch site.** The Low replay resumed from the northern silica line and used the original yard stores. The first 135 checks cover a five-station parts order, the ice overflow belt and a working return shift. The next 101 cover the walk to the new bench, hall, control room, apron, grid connection and saved commissioning state. The heavier walk carried 123.9 kg in a 135 kg pack. Three facilities drew 26.8 kW in total. The launch checklist detected two dewars, a depot and all three powered buildings within range. This checkpoint ends before loading the rocket.
 
 **Visor and construction shortcuts.** On Low, 192 checks covered the field instruments, scan, enlarged subtitles, packing list, projection, contrast mode and input changes. A second pass covered a pressurised room in 29 checks. At each capture the test compares visible instrument bounds against the screen and each other. A separate 46-check session bound ten designs, saved and restored the wheel, switched between keys, mouse and synthetic controller events and cleared a slot on release.

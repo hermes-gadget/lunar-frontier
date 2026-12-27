@@ -1,4 +1,5 @@
 extends RefCounted
+const S:=preload("res://scripts/frontier/ui/field_style.gd")
 ## Actual generation and storage now, and a steady-load planning projection.
 const Outlook:=preload("res://scripts/frontier/industry/outlook.gd")
 const GREEN:=Color("79e2ca")
@@ -188,6 +189,4 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 	sky+="   ·   "+("Storm now" if event<=0. else "Storm in "+w.daylight.time_text(event))
 	if not next.is_empty():b.clipped(p+Vector2(0,99),next,18,width,b.TEXT)
 	b.clipped(p+Vector2(0,131),sky,18,width,b.SUB)
-	var button:=Vector2(width*.5-6.,56)
-	b.action_button(Rect2(Vector2(p.x,rect.end.y-83),button),entry.verb,"apply",true)
-	b.action_button(Rect2(Vector2(p.x+button.x+12.,rect.end.y-83),button),entry.aux,"aux")
+	S.actions(b,Rect2(p.x,rect.end.y-83.,width,61.),entry)

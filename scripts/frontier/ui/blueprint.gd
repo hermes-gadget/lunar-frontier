@@ -1,4 +1,5 @@
 extends RefCounted
+const S:=preload("res://scripts/frontier/ui/field_style.gd")
 ## Plan view of the saved geometry. The first selected piece is its handle.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const WIRES:={"power":Color("f0b456"),"belt":Color("69e9ce"),"pipe":Color("7dbfff"),"lift":Color("93edde")}
@@ -94,7 +95,4 @@ static func card(b,rect:Rect2,entry:Dictionary)->void:
 	for i in mini(2,lines.size()):
 		var text:String=lines[i]+("  …" if i==1 and lines.size()>2 else "")
 		b.clipped(Vector2(origin.x,screen.end.y+94+i*25),text,19,width,b.TEXT)
-	var bw:=(width-24.)/3.
-	b.action_button(Rect2(origin.x,bottom,bw,56),entry.verb,"apply",true)
-	b.action_button(Rect2(origin.x+bw+12.,bottom,bw,56),"RS   Plan" if w.controls.pad else "P   Plan","design_plan")
-	b.action_button(Rect2(origin.x+2.*(bw+12.),bottom,bw,56),entry.aux,"aux")
+	S.actions(b,Rect2(origin.x,bottom,width,61.),entry,true)

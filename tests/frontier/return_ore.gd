@@ -6,11 +6,15 @@ const ORES:={"nickel":8,"zircon":6}
 func recover_tools()->bool:
 	var id:int=w.works.nearest("bore",w.actor.position)
 	var c:int=w.pilot.cargo.get("cartridge",0)
-	await tap(KEY_I)
-	await tap(KEY_E)
-	if not await pick("gas"):return false
-	await close_pages()
-	if not verify(w.pilot.reserve>900. and w.pilot.cargo.get("cartridge",0)==c-1,"Fit a fresh cartridge before the return journey"):return false
+	# A longer zircon run may have needed the cartridge on the final cut.
+	# The suit rejects another refill while the regulator is still full.
+	var used:=int(w.pilot.reserve<1200.)
+	if used:
+		await tap(KEY_I)
+		await tap(KEY_E)
+		if not await pick("gas"):return false
+		await close_pages()
+	if not verify(w.pilot.reserve>900. and w.pilot.cargo.get("cartridge",0)==c-used,"Air and spare cartridge for the return journey"):return false
 	if not await leave_seam(id):return false
 	if not await walk(PORTAL+ADIT*90.,.5,false):return false
 	for _bank in 2:

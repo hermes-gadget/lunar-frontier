@@ -336,7 +336,7 @@ func draw(canvas:Control)->void:
 
 func populate(panel:Control)->void:
 	var id:=_pad(panel.context.get("id",0))
-	panel.heading("Lunar spaceport","Harrier  /  %02d flights"%flights,["Operations","Flight log"],false)
+	panel.heading("Lunar spaceport","Harrier  /  %02d %s"%[flights,"flight" if flights==1 else "flights"],["Operations","Flight log"],false)
 	if panel.tab==1:
 		if history.is_empty():panel.row("info","No flights yet","Start with qualification","Complete the launch checklist on the Operations tab.","")
 		for i in range(history.size()-1,-1,-1):

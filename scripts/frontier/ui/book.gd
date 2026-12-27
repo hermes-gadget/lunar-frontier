@@ -101,8 +101,7 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 	super.accept(id,point)
 
 func _card(rect:Rect2,entry:Dictionary)->void:
-	if page=="build" and w.works.cards.has(entry.id):projects.diagram(self,rect,entry)
-	elif page=="blueprints" and entry.id.is_valid_int():Blueprint.card(self,rect,entry)
+	if page=="blueprints" and entry.id.is_valid_int():Blueprint.card(self,rect,entry)
 	elif page=="grid":power.draw(self,rect,entry)
 	else:super._card(rect,entry)
 
@@ -249,8 +248,8 @@ func _shipment()->void:
 			info+="\n\nUses your pack first, then parked rovers and depots within 22 m of this desk. Partial deliveries count."
 			status="READY" if quote.missing.is_empty() else "PARTIAL" if action!="" else "NEEDED"
 		elif quote.missing.is_empty():info+="\n\nYour pack holds the complete order."
-		row("deliver","Hand over goods",desk,info,action,"",status,OKAY if status=="READY" else WARN)
-		row("shipment","Plan complete shipment","Combine common ingredients","Trace every remaining delivery together, including common parts and by-products.","Plan parts")
+		row("deliver","Hand over goods",desk,info,action,"",status,OKAY if status=="READY" else WARN,{"quote":quote})
+		row("shipment","Plan complete shipment","Combine common ingredients","Trace every remaining delivery together, including common parts and by-products.","Plan parts","","",TEXT,{"quote":quote})
 	for key in demand:
 		var sent:int=w.career.deliveries.get(key,0)
 		var stock:int=quote.available.get(key,0)
@@ -263,7 +262,7 @@ func _shipment()->void:
 		if sent>=demand[key]:note+="\n\nThis line is complete."
 		elif ready:note+="\n\nReady for handover." if quote.near else "\n\nTake these goods to a handover desk."
 		else:note+="\n\nShort by %d. Open the planner to trace the inputs."%quote.missing[key]
-		row("plan/"+key,w.item(key),text,note,"Plan parts" if sent<demand[key] else "","","%d / %d sent"%[sent,demand[key]],OKAY if ready else TEXT)
+		row("plan/"+key,w.item(key),text,note,"Plan parts" if sent<demand[key] else "","","%d / %d sent"%[sent,demand[key]],OKAY if ready else TEXT,{"quote":quote})
 
 func _crew()->void:
 	var duty=w.career
@@ -435,11 +434,8 @@ func extra_input(e:InputEvent)->bool:
 			close()
 			return true
 		if page=="build" and e.keycode>=KEY_0 and e.keycode<=KEY_9 and not current().is_empty():
-			var number:=int(e.keycode)-KEY_0
-			if current().id in w.works.cards:
-				w.pilot.hotbar[number]=current().id
-				tip("Assigned to "+str(number))
-				return true
+			set_slot(int(e.keycode)-KEY_0)
+			return true
 	if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK:
 		close()
 		return true
@@ -447,30 +443,3 @@ func extra_input(e:InputEvent)->bool:
 		close()
 		return true
 	return false
-
-func illustration(rect:Rect2,entry:Dictionary)->void:
-	if rect.size.y<55:return
-	if has_amount():
-		var pos:=Vector2(rect.position.x,rect.end.y-43)
-		action_button(Rect2(pos,Vector2(76,46)),"−10","ten_less")
-		action_button(Rect2(pos+Vector2(87,0),Vector2(57,46)),"−","prev")
-		copy(pos+Vector2(209,23),"ALL" if quantity()==99999 else "× %d"%quantity(),22,PAPER,SMALL,.5)
-		action_button(Rect2(pos+Vector2(274,0),Vector2(57,46)),"+","next")
-		action_button(Rect2(pos+Vector2(342,0),Vector2(76,46)),"+10","ten_more")
-		if page in ["inventory","transfer"]:
-			action_button(Rect2(pos+Vector2(434,0),Vector2(102,46)),"One" if quantity()==99999 else "All","all")
-		if page=="craft" and not w.ops.forge.is_empty() and rect.size.y>=132.:
-			var f:Dictionary=w.ops.forge
-			var r:Dictionary=w.net.recipes[f.key]
-			var total:int=f.get("total",f.remaining)
-			var box:=Rect2(pos+Vector2(0,-38),Vector2(rect.size.x,8))
-			var remaining:float=(r.seconds*f.remaining-f.time)*(.5 if w.career.has("processing") else 1.)
-			clipped(pos-Vector2(0,65),r.name+"   /   %d of %d runs complete"%[total-f.remaining,total],20,rect.size.x-110.,OKAY,strong)
-			copy(pos+Vector2(rect.size.x,-65),"%d s"%ceili(remaining),19,PAPER,SMALL,1.)
-			draw_rect(box,BORDER)
-			box.size.x*=clampf((total-f.remaining+f.time/r.seconds)/total,0.,1.)
-			draw_rect(box,OKAY)
-	elif page=="tools":
-		var p:=Vector2(rect.position.x,rect.end.y-43)
-		action_button(Rect2(p,Vector2(128,42)),"−","prev")
-		action_button(Rect2(p+Vector2(143,0),Vector2(128,42)),"+","next")
