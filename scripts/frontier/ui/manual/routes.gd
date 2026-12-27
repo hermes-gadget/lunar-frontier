@@ -258,9 +258,12 @@ static func _flight(b,r:Rect2,step:int)->void:
 		for i in 2:
 			var p:=A.at(r,.038,.187+i*.348)
 			var ink:=D.RED if i else D.NOTE
-			var label:String="Below 12 s" if i else "25 s remaining"
-			b.copy(p,label,31,ink,D.TITLE)
+			var label:String="At the mark" if i else "Before the mark"
 			var value:String="Automatic descent" if i else "Choose a landing site"
+			if b.w.unlimited:
+				label="Hold Precision" if i else "Unlimited fuel"
+				value="Descend to land" if i else "Manual landing"
+			D.fit(b,p,label,31,r.size.x*.453,ink,D.TITLE)
 			D.fit(b,p+Vector2.DOWN*39.,value,24,r.size.x*.453,ink,b.strong)
 
 static func draw(b,r:Rect2,id:String,step:int)->void:

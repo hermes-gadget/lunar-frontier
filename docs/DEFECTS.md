@@ -8,8 +8,8 @@
 | F02 | A full placement mesh masked the entrance. Replaced with a translucent projection and relit the cabin. | Verify placement, gauges and interior at multiple resolutions |
 | F03 | Fixed the indoor glove and both sets of boots. Verified a Low lock round trip, plus the indoor outfit at High. | Check physical lighting and reflections on target hardware |
 | F04 | The automated opening remains faster than the first-time target. Collecting, crafting and fitting the air system takes about three minutes on a rehearsed route. | Compare ordinary exploration and menu time before adding any extra work |
-| F05 | The prior benchmark, field guide and long campaign replay describe the five-order game. | Replace their active routes before release |
-| F06 | The port, network and train tests use component fixtures. | Independently validate progression without grants through departure |
+| F05 | The benchmark, field guide and long campaign replay now describe Expansion 2.0. The archive remains labelled. | Compare both native builds on their target systems |
+| F06 | A continuous ordinary campaign reached departure with an operating network and rail freight, using player inputs and 127 matching save handoffs. | Independent exploration remains separate. A scripted run does not measure first-time pacing |
 | F07 | A partly raised first stair and low power leads blocked EVA. Adjusted stair feet to meet the terrain and routed leads overhead. | Replayed the walk, climb and descent with a working lift |
 | F08 | Hovering moved menu focus while crossing the list. Crafting temporarily released pack mass and could displace output. | Click selection and reserved mass now have graphical and headless checks |
 | F09 | Grouped salvage and undo now check the entire selection before changing stock. | Recheck after adding occupied hall layouts |
@@ -168,6 +168,8 @@
 | F162 | Equipment could select a nearer oxygen tank while a full hydrogen tank was in range. Refuelling from a particular tank could also target a different one. | Respect the selected reservoir. Inventory looks for the nearest stocked hydrogen tank within 12 m. Check the before and after contents of three reservoirs. |
 | F163 | Hand tools could bury a recovery case and a working conveyor, cut away the road under a Tern or leave a paid depot suspended above the ground. | Compare actual cuts and fills with cases, machine supports, lines, Switchback legs and live routes. Reject the change before billing spoil. Exercise deep underpasses and excavation of previously buried cases. |
 | F164 | An excavation plan near the north survey edge needed a cold restart, loss of power, streamed completion and an out-of-range final stroke in one test. | Reject a three-stroke pass that leaves the map. Save and reload the legal two-stroke pass, interrupt it and verify the completed grade and spoil at the outer edge. |
+| F165 | Survey before choosing a port could latch an invisible aim point. It could also place a support beyond reach while the HUD promised a connection. | Require a compatible source and apply the same validation to both support inputs. Show the actual next action and recheck it on commit. |
+| F166 | Sloped tunnels projected level boxes. Round dig and fill tools also used boxes. A station compared an adjustable traction limit with the combined draw. | Use the sampler’s orientation and grade in the wireframe, show the true radius, and label drive demand and the station total separately. |
 
 ## Original campaign archive
 

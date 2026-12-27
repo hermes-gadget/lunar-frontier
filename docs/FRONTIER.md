@@ -26,7 +26,7 @@ Research **Orbital engineering** at a working lab. Stand within 12 m of a hydrog
 
 Stay at or below 90 kg of cargo. Switch on the pack from the tool wheel or the equipment page. Use Jump to climb and Precision to descend. Release the controls to brake and hover. You can switch off thrust in the air. Your existing speed carries you until you brake or land.
 
-Read **AGL** as the height of your boots above the nearest solid surface below, including a roof or a cave floor. The white tick on the fuel bar marks the reserve needed for landing. Greater height, drift and mass can move that tick well above 12 seconds. Choose a clear patch early. At the mark the pack takes over, slows sideways motion, coasts and brakes for the surface below. A cliff edge, a sudden obstruction or switching off thrust can still cause a hard landing.
+Read **AGL** as the height of your boots above the nearest solid surface below, including a roof or a cave floor. The white tick on the fuel bar marks the reserve needed for landing. Greater height, drift and mass can move that tick well above 12 seconds. Choose a clear patch early. At the mark the pack takes over, slows sideways motion, coasts and brakes for the surface below. A cliff edge, a sudden obstruction or switching off thrust can still cause a hard landing. In unlimited Sandbox, the fuel level stays constant. There is no reserve mark. Land manually.
 
 ## Survey and gather
 
@@ -179,6 +179,8 @@ If a distant machine loses power repeatedly, the first cut stops your shift. The
 Lock the projection with **G** or **RB**. The rotate buttons change height while you hold **Ctrl** or **LT**. Left lowers and right raises the piece by 25 cm. Release Precision to rotate again. If the anchor sinks into the terrain, read the depth on the visor and raise the piece or grade the site. Check the whole footprint before placing it.
 
 Open **Tool options** to inspect the profile and offsets. The tunnel section shows rise or drop over its full length. The end view shows clearance against a suited operator. Select **Undo last build** to see which installation or line will come out and what you will get back.
+
+During a connection, choose a compatible source first. Aim at open ground to add a support or at a compatible port to finish the run. The projection shows the actual bend. For a tunnel, follow the grade arrow and check the rise or drop before cutting.
 
 Lay a deck, fit a wall to its edge and attach a second deck to the top of that wall. Stairs rise by a full 4 m storey. Keep their foot and landing clear and put storage on the upper level. Select a vertical conveyor when the climb is too steep for a belt. Choose the press as its source and storage as its destination. Give the depot power too.
 
@@ -505,7 +507,9 @@ During flight press **V** or **D-pad down** to switch between the director, grou
 | Switch hotbar | [ and ] or Page Up and Page Down | LT or RT in Quick Build |
 | Edit hotbars | H | Click left stick in Quick Build |
 | Build | B | Y |
-| Position a piece | Left click or E | X |
+| Position a piece | Left click or E | RT or X |
+| Rotate left or right | Z or R | D-pad left or right |
+| Lower or raise the projection | Ctrl + Z or Ctrl + R | LT + D-pad left or right |
 | Lock projection or add a waypoint | G | RB |
 | Adjust tool | Q | LB |
 | Back | Right click or Esc | B |

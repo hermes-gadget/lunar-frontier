@@ -218,5 +218,5 @@ const ARTICLES:={
 		"steps":[
 			["Prepare","Research orbital engineering. Stand within 12 m of a hydrogen tank. In Inventory, open Equipment and choose Flight pack, then Refuel."],
 			["Climb","Stand outside with a load of 90 kg or less. Enable thrust from the tool wheel. Use Jump to climb and Precision to descend.",[["jump","Climb"],["slow","Descend"]]],
-			["Land","Release to brake. AGL is height over the surface. Pick clear ground before the white reserve mark. Auto-land can start early above a crater.",[["slow","Descend"],["wheel","Tool wheel"]]]]},
+			["Land","Release to brake. AGL is height above ground. Choose clear ground before the white fuel mark. With unlimited fuel, land manually.",[["slow","Descend"],["wheel","Tool wheel"]]]]},
 }

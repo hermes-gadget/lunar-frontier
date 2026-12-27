@@ -1,4 +1,60 @@
-# Lunar Frontier · field manual
+# Lunar Frontier
+
+## South Pole • Expansion 2.0
+
+Pick a bench in open sunlight. A little later it might hold a pressure cabin, a ramp and a press. Hours later the same ramp can look out on a railway cutting and the pad that supplies the Mars ship. The player can point to the work that changed that view.
+
+Lunar Frontier is a single-player field engineering game. You travel by EVA, rover or train and inspect equipment where it stands. The operator has personal cargo. Every machine, vehicle and store retains its own stock. The field desk explains how to make a part and why a line has stopped. Moving material, choosing a route and finding room for it remain the player’s decisions.
+
+### Progression
+
+Each order asks for a working capability. Where a shipment is due, the depot hands over real stock and records a receipt. Building ahead is useful. A well-placed first press still supplies parts when the settlement needs a second district.
+
+| Programme | Decision | Proof in the settlement |
+|---|---|---|
+| First Breath | How far can I walk for a better site? | Mine loose rock, fabricate parts, build Hearth, prove the seal and cycle into breathable air. |
+| Foundations | Where should permanent extraction run? | Power a miner, press frames and put them into storage by belt. |
+| Heavy Industry | Where can the first road go? | Refine iron, build Kestrel and drive a survey. |
+| Water and Air | Is ice worth processing at the source? | Extract ice, equip a room for Inez and sustain a staffed shift. |
+| Connected Settlements | Which trip can run without me? | Operate two relays, bring in Sam and complete automated freight. |
+| Beneath the Surface | Should I cut a gallery or drill from above? | Extract nickel and zircon and find room for Noor. |
+| Industrial Independence | Can the cold plant ride out shadow? | Qualify a 75 kW circuit for a minute and liquefy both gases. |
+| Gateway | What can the crew service between departures? | Commission a permanent port, load a tanker and prove rendezvous. |
+| Mars | Can the entire operation run again? | Sustain all three specialists, restore service automatically and complete flight three. |
+
+Stay in the same world after the departure. Further flights and surface contracts consume the output of the factory. A separate sandbox opens the catalogue immediately. The optional supply waiver leaves the network, vehicles and pressure model active.
+
+The design target is 12–20 hours for a new campaign. The [campaign report](CAMPAIGN_QA.md) distinguishes player-input replay, elapsed colony time and independent exploration. A player with a known route, an accelerated clock and a packing list can finish orders much faster.
+
+### The cost of distance
+
+Five districts share a 16 × 16 km survey. Major seams and landmarks occupy fixed locations. The seed changes smaller finds and side passages. Loose specimens run out. Industrial seams keep producing while extraction is powered, cooled and clear of backed-up cargo.
+
+The early scanner and portable tools are enough to reach shelter. The later choice is between carrying a valuable component, connecting a production line, recording a Tern service, building electric rail or sending a small rocket hopper. Distance, grade, stopping space and the empty return all matter. Survey masts offer a remote view of visited sites. To place a design there, keep the mast powered and deliver the bill to a local depot.
+
+Construction spends backpack stock first, then eligible parked rovers and nearby depots. Reusable designs capture equipment settings and connections. They leave gas, charge, inventory and rare upgrades behind. Ordinary structures go up on placement. Airlocks, reactors and the spaceport need commissioning.
+
+### Home and industry
+
+A factory deck gives level ground in vacuum. A finished enclosure can carry an atmosphere once the shell is sealed and connected to air and power. A small control room is cheaper to fill and circulate than a full production hall. Inside breathable rooms the operator stows the suit. Furnishings give the specialists their own work areas and open research and recovery options. There are no individual feeding or sleep schedules for the player to maintain.
+
+Material flow has a direction. A belt needs compatible ports. Pipes need a destination for each by-product. Recipes reserve inputs, run on a powered machine and stop if the output cannot move. The [process book](RECIPES.md) gives full batch sizes and rates, including recovered methods. Optional finds improve yields or speed in exchange for power and heat.
+
+At the pole, a low Sun can disappear behind a nearby ridge. Choose the orientation of an array, store heat, use charged banks or fuel cells, commission cooled fission units or catch orbital power passes. Automated loads protect reserves. Grid watch advances quiet periods and interrupts a shift when the plan becomes unsafe.
+
+### Consequences and scale
+
+EVA and vehicle motion use 1.62 m/s² gravity. Driving, braking and a loaded suit retain inertia. Nadir and the later tanker use the same vacuum plume and ballistic soil model. The flight pack gives the player a late alternative to ramps and long climbs, with a load limit and a measured fuel reserve for landing.
+
+The Sun, manufacturing times, pressure units, cargo capacities and orbital timeline are game abstractions. An emergency costs time and leaves a recoverable case. A missed delivery can be tried again. A hard landing can cost suit air. The satisfaction comes from seeing a route or a circuit continue to work after leaving it alone.
+
+See [Your first expedition](FRONTIER.md) for inputs and the [verification ledger](QA.md) for measured outcomes and outstanding checks.
+
+---
+
+## Earlier five-order edition
+
+The notes below preserve the original design for comparison. Shearwater, the six-kilometre region and the first edition’s order quantities do not describe the current campaign.
 
 ## The promise
 

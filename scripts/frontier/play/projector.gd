@@ -2,6 +2,7 @@ extends Node3D
 ## Building, excavation and routing use the same world-space ray and pivot.
 ## Geometry displayed in the visor is exactly the transaction committed on use.
 const Miniature:=preload("res://scripts/frontier/play/miniature.gd")
+const BrushTrace:=preload("res://scripts/frontier/play/brush_trace.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
 var _budget:=preload("res://scripts/frontier/industry/order_budget.gd").new()
@@ -23,6 +24,7 @@ var fixed:=Vector3.ZERO
 var anchor:={}
 var start:=0
 var via:=[]
+var _support:=Vector3.INF
 var tier:=1
 var filter:=""
 var plan_index:=-1
@@ -134,6 +136,7 @@ func cancel(exit_mast:=true)->void:
 	anchor.clear()
 	start=0
 	via=[]
+	_support=Vector3.INF
 	selection=[]
 	_offset=0.
 	_previous={}
@@ -218,6 +221,15 @@ func orbit(dt:float,active:bool)->void:
 func waypoint_height()->float:
 	return maxf(.6,(4.45 if kind=="power" else 1.)+_offset)
 
+func terminal_name(id:int)->String:
+	var transit=w.freight.transit
+	return transit.label(id) if id in transit.stops else w.works.site_name(id)
+
+func can_add_support()->bool:
+	# The network ignores coincident bends. Don't add an invisible undo
+	# step if a second press lands on the support we just marked.
+	return start!=0 and _support.is_finite() and (via.is_empty() or _support.distance_to(via.back())>.05)
+
 func input(event:InputEvent)->bool:
 	if tool=="":return false
 	if w.controls.pressed(event,"back"):return undo_step()
@@ -226,8 +238,13 @@ func input(event:InputEvent)->bool:
 		if tool=="selection":
 			w.book.open("selection")
 			return true
-		if tool=="link" and start:
-			via.append(_point+Vector3.UP*waypoint_height())
+		if tool=="link":
+			# Survey marks a support even near a terminal, where the main
+			# action would connect. It still needs a source and a surface.
+			if start:
+				_aim()
+				if can_add_support():via.append(_support)
+				_timer=0.
 			return true
 		locked=not locked
 		fixed=_point
@@ -255,6 +272,8 @@ func input(event:InputEvent)->bool:
 
 func _aim()->void:
 	shared_parts={}
+	_support=Vector3.INF
+	if tool=="earth":_op={}
 	installed=false
 	var p:Vector3=w.camera.position
 	var d:Vector3=-w.camera.global_basis.z
@@ -428,8 +447,8 @@ func _earth_preview()->void:
 		_previous=_op.duplicate()
 		_proposal=w.ops.terrain(_op,false)
 		_cooldown=.3
-	if _proposal.has("bounds"):_boxes.append(_proposal.bounds)
-	title=kind.capitalize()+"    /    %.1f m wide   %+.1f m"%[size_m.x,_offset]
+	var grade:="   %+.0f%%"%(slope*100.) if kind in ["grade","tunnel"] else ""
+	title=kind.capitalize()+"    /    %.1f m wide%s   %+.2f m"%[size_m.x,grade,_offset]
 	if _proposal.ok:subtitle="Cut %.1f m³    Fill %.1f m³    Spoil %.1f m³"%[_proposal.cut,_proposal.fill,w.ops.spoil]
 	else:problem=_proposal.reason
 
@@ -443,7 +462,20 @@ func _wire_preview()->void:
 		var out:bool=not start or id==start
 		if w.net.has_port(id,kind,out):
 			terminals.append({"pos":w.net.port(id,kind,out),"kind":kind,"out":out})
+		elif out:
+			# Reject a missing outlet before the operator lays a route.
+			# Switchback loads from nearby storage.
+			title=kind.capitalize()+"    /    "+terminal_name(id)
+			problem="No compatible output port here"
+			if id in w.works.sites:
+				var site:Dictionary=w.works.sites[id]
+				_boxes.append(w.works.box(site))
+				if site.kind=="station":
+					var store:="reservoir" if kind=="pipe" else "depot"
+					problem="Route through a powered %s within 22 m of the station."%store
+			return
 	if start:
+		_support=_point+Vector3.UP*waypoint_height()
 		if target:
 			var key:={"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
 			if key!=_previous or _cooldown<=0. or _proposal.get("world")!=w.works.revision or _proposal.get("terrain")!=w.geo.revision:
@@ -463,16 +495,21 @@ func _wire_preview()->void:
 				if not offer.missing.is_empty():problem="Need "+w.goods(offer.missing)
 				else:shared_parts=_budget.inspect(w.net,offer)
 		else:
-			_paths.append([w.net.port(start,kind,true)]+via+[_point+Vector3.UP*waypoint_height()])
+			_paths.append([w.net.port(start,kind,true)]+via+[_support])
 			var length:float=w.net.distance(PackedVector3Array(_paths[-1]))
 			subtitle="~ %.1f m    /    "%length+w.goods(w.net.material_cost(kind,length,tier))+"    ·    Support +%.2f m"%waypoint_height()
+			# A plumb line ties the floating end of the route to the actual
+			# hit. Keep this dimension out of the measured cable path.
+			_paths.append([_point,_support])
+			var tick:Vector3=w.camera.global_basis.x*.25
+			_paths.append([_support-tick,_support+tick])
 		if w.works.sites.has(start):_boxes.append(w.works.box(w.works.sites[start]))
 	else:
 		var step:=60 if kind=="power" else 24
 		subtitle="First %d m    /    "%step+w.goods(w.net.material_cost(kind,step,tier))
 	if target and w.works.sites.has(target):
 		_boxes.append(w.works.box(w.works.sites[target]))
-		title+="    ·    "+w.works.cards[w.works.sites[target].kind].name
+		title+="    ·    "+terminal_name(target)
 	elif not start:problem="Aim at a machine or terminal"
 
 func _pick_preview()->void:
@@ -506,6 +543,9 @@ func apply()->void:
 	if _repeat>0.:return
 	_aim()
 	if installed:return
+	# The link strip already shows the live obstruction. A notification
+	# here would surface on top of the next valid terminal instead.
+	if tool=="link" and problem!="":return
 	if problem!="":
 		# The stamp strip already names the current site or shortfall.
 		# A second message would resurface over the next valid anchor.
@@ -549,7 +589,8 @@ func apply()->void:
 				if err=="":
 					start=0
 					via=[]
-			else:via.append(_point+Vector3.UP*waypoint_height())
+			elif can_add_support():via.append(_support)
+			else:return
 		"sample":
 			var recipe:String=w.net.machines.get(target,{}).get("recipe","")
 			select("place",w.works.sites[target].kind)
@@ -587,6 +628,9 @@ func preview(dt:float)->void:
 	_stroke.clear_surfaces()
 	_glow.clear_surfaces()
 	if _ghost:_ghost.hide()
+	if tool=="earth":
+		if not _op.is_empty():BrushTrace.draw(self,READY if problem=="" else FAIL)
+		return
 	for mesh in _repeats:mesh.hide()
 	if installed or (_boxes.is_empty() and _paths.is_empty()):return
 	var tint:=READY if problem=="" else FAIL

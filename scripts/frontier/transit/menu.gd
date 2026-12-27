@@ -54,7 +54,7 @@ func _feed(panel,id:int)->void:
 	var text:="Station   %.1f kW   ·   Traction now   %.1f kW\nPeak demand here   %.1f kW\n\n"%[cap,now,cap+rate]
 	if not live:text+="Offline   ·   %.1f kW requested\nLower the limit or check the power forecast.\n\n"%(cap+demand)
 	text+="Both stops feed the train. All services here share this limit. Lower it if either grid sheds loads. More power helps heavy trains accelerate and climb."
-	panel.row("feed/%d"%id,"Traction at %s"%d.label(id),"%.1f kW limit"%rate,text,"Raise","Lower","%.1f kW now"%(cap+now) if live else "Offline",LIVE if live else INFO)
+	panel.row("feed/%d"%id,"Traction at %s"%d.label(id),"%.1f kW traction limit"%rate,text,"Raise","Lower","%.1f kW total"%(cap+now) if live else "Offline",LIVE if live else INFO)
 
 
 func _fuel(line:Dictionary,n:int)->String:

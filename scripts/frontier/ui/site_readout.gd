@@ -52,6 +52,9 @@ static func draw(b,dock:float)->Rect2:
 		if not ready:detail=kit.problem
 	elif kit.tool=="link":
 		mark=kit.kind
+		if kit.start and (not kit.target or not kit._support.is_finite()):
+			name=kit.kind.capitalize()+"    /    From "+kit.terminal_name(kit.start)
+		if kit.via:stage="%d point%s"%[kit.via.size(),"" if kit.via.size()==1 else "s"]
 		if not ready:detail=kit.problem
 	elif kit.tool=="selection":mark="build"
 	if name=="":name="Field kit"
@@ -142,6 +145,25 @@ static func _parts(b,bill:Dictionary,width:float,source:String)->Array:
 	var limited:Array=lines[0]
 	return [limited,[{"key":"","title":"+ %d more    /    Open the parts plan for all materials."%(pieces.size()-limited.size())}]]
 
+static func link_keys(input,kit)->Array:
+	var action:String=input.hint("action")
+	if not kit.start:return [[action,"Pick source"]]
+	var keys:=[]
+	# On open ground both buttons bend the line. At a terminal the tool
+	# connects, but Survey still lets the engineer route around it.
+	if kit.target and kit.problem=="":keys.append([action,"Connect"])
+	if kit.can_add_support():
+		var mark:String=input.hint("survey")
+		if not kit.target:mark=action+" / "+mark
+		keys.append([mark,"Add support"])
+	if input.pad or kit._fine:
+		var turn:String=input.hint("left")+" / "+input.hint("right")
+		keys.append([turn if kit._fine else input.hint("slow")+" + "+turn,"Height"])
+	else:
+		keys.append(["Wheel","Height"])
+		keys.append([input.hint("slow"),"Precision"])
+	return keys
+
 static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 	var input=b.w.controls
 	var edge:=p.x+width
@@ -159,16 +181,12 @@ static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 			if kit._fine:
 				keys.append([input.hint("left"),"Lower"])
 				keys.append([input.hint("right"),"Raise"])
-			else:keys.append([rotate,"Rotate"])
+			elif kit.tool!="earth" or kit.kind not in ["dig","fill"]:keys.append([rotate,"Rotate"])
 			keys.append([input.hint("survey"),"Unlock" if kit.locked else "Lock aim" if width>680. else "Lock"])
 			if not kit._fine:
 				if not input.pad:keys.append(["Wheel","Height"])
 				if kit.anchor.is_empty():keys.append([input.hint("slow"),"Precision"])
-		"link":
-			keys.append([input.hint("action"),"Connect" if kit.start else "Pick source"])
-			if kit.start:
-				keys.append([input.hint("survey"),"Waypoint"])
-				if not input.pad:keys.append(["Wheel","Height"])
+		"link":keys=link_keys(input,kit)
 		"selection":
 			keys.append([input.hint("action"),"Deselect" if kit.target in kit.selection else "Select"])
 			keys.append([input.hint("survey"),"Review"])

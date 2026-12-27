@@ -32,7 +32,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Dense basalt | Foundations | Matching seam | 1 Dense basalt | 17 | 1.42 | 3.53 Dense basalt |
 | Iron breccia | Foundations | Matching seam | 1 Iron breccia | 9 | 1.42 | 6.67 Iron breccia |
 | Silica glass | Foundations | Matching seam | 1 Silica glass | 19 | 1.42 | 3.16 Silica glass |
-| Frozen feed | Water and Air | Matching seam | 1 Frozen feed | 14 | 1.42 | 4.29 Frozen feed |
+| Water ice | Water and Air | Matching seam | 1 Water ice | 14 | 1.42 | 4.29 Water ice |
 | Ilmenite | Connected Settlements | Matching seam | 1 Ilmenite | 22 | 1.42 | 2.73 Ilmenite |
 | Sulphur fines | Connected Settlements | Matching seam | 1 Sulphur fines | 24 | 1.42 | 2.5 Sulphur fines |
 
@@ -149,21 +149,21 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 
 | Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
 |---|---|---|---|---:|---:|---|
-| Cold trap wash † | Water and Air | 1 Frozen feed | 2 Water + 1 Carbon concentrate | 35 | 2.15 | 3.43 Water + 1.71 Carbon concentrate |
-| Deep fraction wash | Water and Air | 1 Frozen feed | 2 Water + 1 Brine | 31 | 2.15 | 3.87 Water + 1.94 Brine |
+| Cold trap wash † | Water and Air | 1 Water ice | 2 Water + 1 Carbon concentrate | 35 | 2.15 | 3.43 Water + 1.71 Carbon concentrate |
+| Deep fraction wash | Water and Air | 1 Water ice | 2 Water + 1 Brine | 31 | 2.15 | 3.87 Water + 1.94 Brine |
 | Distillate polishing | Water and Air | 3 Distilled water | 3 Sterile water | 12 | 2.15 | 15 Sterile water |
 | Distilled water | Water and Air | 1 Water | 3 Distilled water | 15 | 2.15 | 12 Distilled water |
-| Dry ice wash † | Water and Air | 2 Frozen feed + 1 Porous filters | 4 Water + 3 Mineral salts | 37 | 2.365 | 6.49 Water + 4.86 Mineral salts |
-| Filtered recovery † | Water and Air | 2 Frozen feed + 1 Porous filters | 4 Water + 1 Carbon concentrate | 27 | 2.15 | 8.89 Water + 2.22 Carbon concentrate |
-| Low pressure filter † | Water and Air | 2 Frozen feed | 3 Nitrogen + 2 Carbon concentrate | 20 | 1.87 | 9 Nitrogen + 6 Carbon concentrate |
+| Dry ice wash † | Water and Air | 2 Water ice + 1 Porous filters | 4 Water + 3 Mineral salts | 37 | 2.365 | 6.49 Water + 4.86 Mineral salts |
+| Filtered recovery † | Water and Air | 2 Water ice + 1 Porous filters | 4 Water + 1 Carbon concentrate | 27 | 2.15 | 8.89 Water + 2.22 Carbon concentrate |
+| Low pressure filter † | Water and Air | 2 Water ice | 3 Nitrogen + 2 Carbon concentrate | 20 | 1.87 | 9 Nitrogen + 6 Carbon concentrate |
 | Mineral salts | Water and Air | 1 Brine | 4 Mineral salts | 14 | 2.15 | 17.14 Mineral salts |
-| Nitrogen | Water and Air | 1 Frozen feed | 2 Nitrogen | 22 | 2.15 | 5.45 Nitrogen |
+| Nitrogen | Water and Air | 1 Water ice | 2 Nitrogen | 22 | 2.15 | 5.45 Nitrogen |
 | Nutrient solution | Water and Air | 2 Sterile water + 1 Mineral salts | 1 Nutrient solution | 15 | 2.15 | 4 Nutrient solution |
 | Sealant resin | Water and Air | 2 Carbon concentrate + 1 Water | 4 Sealant resin | 23 | 2.15 | 10.43 Sealant resin |
 | Sterile dressing | Water and Air | 1 Thermal cloth + 1 Sterile water | 3 Sterile dressing | 12 | 2.15 | 15 Sterile dressing |
 | Sterile water | Water and Air | 1 Water + 1 Porous filters | 3 Sterile water | 14 | 2.15 | 12.86 Sterile water |
-| Trapped volatiles | Water and Air | 1 Frozen feed | 2 Carbon concentrate | 16 | 2.15 | 7.5 Carbon concentrate |
-| Water | Water and Air | 1 Frozen feed | 2 Water | 26 | 2.15 | 4.62 Water |
+| Trapped volatiles | Water and Air | 1 Water ice | 2 Carbon concentrate | 16 | 2.15 | 7.5 Carbon concentrate |
+| Water | Water and Air | 1 Water ice | 2 Water | 26 | 2.15 | 4.62 Water |
 
 ## Electrolyser
 
@@ -359,11 +359,11 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
 |---|---|---|---|---:|---:|---|
 | High-yield Dense basalt | Beneath the Surface | Matching seam | 3 Dense basalt | 16.5 | 12 | 10.91 Dense basalt |
-| High-yield Frozen feed | Beneath the Surface | Matching seam | 3 Frozen feed | 13.5 | 12 | 13.33 Frozen feed |
 | High-yield Ilmenite | Beneath the Surface | Matching seam | 3 Ilmenite | 21 | 12 | 8.57 Ilmenite |
 | High-yield Iron breccia | Beneath the Surface | Matching seam | 3 Iron breccia | 9 | 12 | 20 Iron breccia |
 | High-yield Silica glass | Beneath the Surface | Matching seam | 3 Silica glass | 18.5 | 12 | 9.73 Silica glass |
 | High-yield Sulphur fines | Beneath the Surface | Matching seam | 3 Sulphur fines | 23 | 12 | 7.83 Sulphur fines |
+| High-yield Water ice | Beneath the Surface | Matching seam | 3 Water ice | 13.5 | 12 | 13.33 Water ice |
 | Nickel ore | Beneath the Surface | Matching seam | 1 Nickel ore | 19 | 12 | 3.16 Nickel ore |
 | Zircon sand | Beneath the Surface | Matching seam | 1 Zircon sand | 27 | 12 | 2.22 Zircon sand |
 
@@ -419,7 +419,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 
 | Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
 |---|---|---|---|---:|---:|---|
-| Argon | Connected Settlements | 2 Frozen feed | 3 Argon | 22 | 7.4 | 8.18 Argon |
+| Argon | Connected Settlements | 2 Water ice | 3 Argon | 22 | 7.4 | 8.18 Argon |
 | Dopant beads | Connected Settlements | 1 Sulphur fines + 1 Silica glass | 4 Dopant beads | 21 | 7.4 | 11.43 Dopant beads |
 | Helium | Connected Settlements | 2 Iron breccia | 1 Helium | 27 | 7.4 | 2.22 Helium |
 | Rare-earth magnet | Connected Settlements | 2 Ilmenite + 1 Magnetic concentrate | 3 Rare-earth magnet | 22 | 7.4 | 8.18 Rare-earth magnet |
@@ -513,7 +513,6 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Flow manifold | 1.2 | Belt | Precision cell · Flow manifold | Precision cell · Pressure pump • Precision cell · Injector plate |
 | Foundation pack | 6.4 | Belt | Sintering press · Foundation pack | — |
 | Front-surface mirror | 0.9 | Belt | Precision cell · Front-surface mirror | Precision cell · Star tracker |
-| Frozen feed | 11 | Belt | Surface miner · Frozen feed • Gallery borer · High-yield Frozen feed | Ice purifier · Cold trap wash † • Ice purifier · Deep fraction wash • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Low pressure filter † • Ice purifier · Nitrogen • Ice purifier · Trapped volatiles • Ice purifier · Water • Isotope separator · Argon |
 | Fuel cell | 1.7 | Belt | Precision cell · Fuel cell • Precision cell · Low-loss fuel cell † | Precision cell · Long-range EVA pack |
 | Fused glass | 4 | Belt | Portable fabricator · Fused glass • Sintering press · Glass anneal • Vacuum furnace · Fused glass | Vacuum furnace · Glass fibre † • Vacuum furnace · Lens blanks • Precision cell · Optical mask • Precision cell · PV diode string • Precision cell · PV laminate |
 | Gas cartridge | 1 | Belt | Portable fabricator · Gas cartridge • Precision cell · Reserve gas | — |
@@ -674,6 +673,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Vacuum sleeve | 2.4 | Belt | Precision cell · Laminated tube † • Precision cell · Vacuum sleeve | Precision cell · Cryocooler • Precision cell · Insulated tank |
 | Vector gimbal | 4 | Belt | Precision cell · Vector gimbal | Precision cell · Capture ring • Precision cell · Inertial unit |
 | Water | 4.5 | Pipe | Ice purifier · Cold trap wash † • Ice purifier · Deep fraction wash • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Water • Chemical works · Unpack water | Ice purifier · Distilled water • Ice purifier · Sealant resin • Ice purifier · Sterile water • Electrolyser · Hydrogen priority · vent oxygen • Electrolyser · Oxygen • Electrolyser · Oxygen priority · vent hydrogen • Electrolyser · Staged hydrogen † • Precision cell · Heat pipe • Chemical works · Bottle water • Chemical works · Sulphate salts |
+| Water ice | 11 | Belt | Surface miner · Water ice • Gallery borer · High-yield Water ice | Ice purifier · Cold trap wash † • Ice purifier · Deep fraction wash • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Low pressure filter † • Ice purifier · Nitrogen • Ice purifier · Trapped volatiles • Ice purifier · Water • Isotope separator · Argon |
 | Wire regenerator | 1.4 | Belt | Precision cell · Wire regenerator | Precision cell · Stirling converter |
 | Wire-purge kit | 2.5 | Belt | Precision cell · Wire-purge kit | Precision cell · Argon brazing † • Precision cell · Gas blanket weld |
 | Wiring loom | 2 | Belt | Precision cell · Wiring loom | Sintering press · Rolled foil cable • Precision cell · PV diode string • Precision cell · Launch umbilical |

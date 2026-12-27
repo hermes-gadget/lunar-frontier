@@ -2,7 +2,7 @@
 
 Start with a pressure suit and a one-way landing pod. Choose where to live, mine your first structural parts and build a home that can hold an atmosphere. Design the factories and freight network that will keep a crew on the Moon and send a ship to Mars.
 
-[First expedition](docs/FRONTIER.md) · [Process book](docs/RECIPES.md) · [Production](docs/PRODUCTION.md) · [Art and sources](docs/ASSETS.md) · [Verification](docs/QA.md) · [Open issues](docs/DEFECTS.md)
+[Game design](docs/DESIGN.md) · [First expedition](docs/FRONTIER.md) · [Process book](docs/RECIPES.md) · [Production](docs/PRODUCTION.md) · [Art and sources](docs/ASSETS.md) · [Verification](docs/QA.md) · [Open issues](docs/DEFECTS.md)
 
 ## Expansion 2.0 • in development
 
@@ -54,4 +54,4 @@ The wrapper keeps development data under `~/.cache/lunar-frontier`. Set `LF_CACH
 
 Run the current clean-profile regression with `tools/check.sh --frontier`. Use `tools/frontier.py --quality low --through harrier` for the [campaign through the first orbital docking](docs/QA.md). Each chapter runs in a fresh process and carries the player's checkpoint forward. Use `tools/lf -- --preview` for a reduced development viewport or `tools/lf -- --safe-video` for display recovery.
 
-The [gallery](docs/GALLERY.md), [campaign report](docs/CAMPAIGN_QA.md) and [films](docs/FOOTAGE.md) document the earlier edition. They remain available for comparison.
+The [continuous 2.0 campaign report](docs/CAMPAIGN_QA.md) follows a single save through the third flight and two later contracts. The [gallery](docs/GALLERY.md) and [films](docs/FOOTAGE.md) include the earlier edition for comparison.
