@@ -276,6 +276,12 @@ For a continuous supply, try two fission units and two radiator fields. Make a p
 
 Inspect the grid number at Hearth and at the workshop. Connect the two if you want the factory to recharge the habitat reserve. Ordinary power lines carry 64 kW over spans up to 185 m. For longer routes, connect two step-up substations. Their trunk can carry 360 kW and reach 1.4 km. Leave a margin for transmission loss and the next charging cycle.
 
+### Separate the propellants
+
+Use one ice purifier to feed an electrolyser. Keep room for both outputs. Place a cryogenic plant beside the stack and attach a gas feed. Give each liquid its own reservoir and set the two outlet pipe filters to **Liquid oxygen** and **Liquid hydrogen**. Power both reservoirs before starting production. The chiller can switch between finite batches on a single gas feed when the pipe clears between orders.
+
+The industrial test measures the grid while the chiller runs. Check qualification at the plant and track the separate production goals in Programme. The first flight needs more than the initial eight units of each product.
+
 ### Fly from a permanent spaceport
 
 Build a Harrier pad on level ground with a clear sky. Keep the integration hall, mission control, supply depot and separate cryogenic tanks within 110 m of the pad. The pad draws 20 kW even when idle. Inspect any of the three flight buildings in person and choose **Power and service** to open its breaker during shade. Restore all three before loading.

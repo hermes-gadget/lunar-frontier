@@ -142,6 +142,8 @@ func _control(b,id:int)->void:
 			summary="%d orders   /   %d runs left on this order\n"%[m.jobs.size(),m.jobs[0].remaining]+summary
 		b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
 		if m.capacity>0:b.row("cargo","Cargo access","%d / %d parcels"%[info.used,m.capacity],w.goods(m.stock),"Transfer")
+		if not info.demand.is_empty():
+			b.row("trace","Trace inputs","Follow belts and pipes","Check the route for each ingredient. Mark a supplier or a blockage on the visor.","Trace supply")
 		if p.kind in ["digger","bore"]:b.haul.link(b,m.ore)
 		if p.kind=="depot":
 			var percent:=roundi(100.*info.used/m.capacity)
@@ -349,6 +351,7 @@ func invoke(b,k:String,aux:bool)->void:
 				"connect":b.child("links",{"source":id})
 				"forecast":b.child("grid")
 				"cargo":b.child("transfer",{"id":id})
+				"trace":b.child("trace",{"id":id})
 				"haul":b.haul.open(b,w.net.machines[id].ore)
 				"limits":b.child("limits",{"id":id})
 				"research":b.child("research")

@@ -2,6 +2,12 @@
 
 ## Expansion 2.0 • first integration
 
+**Industrial Independence.** The Low route from `dewar` to `cold_storage` passed 211 checks. Four hundred and eighty-eight finite order checks include 232 mixed catalogue orders. A six-billet fixture previously ran out of iron before it could smelt titanium. The revised batch order shipped four steel and two titanium for the quoted inputs.
+
+At 240 parcels, the yard depot stopped taking plates. **Trace inputs** traced the route from press 004 through depot 028 to the precision cell. The controller could select the blocked ingredient, see stock, return and mark the depot. This Low run passed 33 checks. Additional cases cover loops, disabled lines, parallel stocks, a live parcel and a pipe with insufficient head.
+
+In a second run the engineer set ore and ice intake to 24 each. The crew kept the workshop powered while the engineer rested at Hearth. The 71.4 kg cold plant kit came from the workshop. Two 40 kW reactors sustained the full 60 s load test. Nine oxygen and eight hydrogen parcels reached the correct powered reservoirs. The first oxygen batch was running before the finite orders went in.
+
 **Quarry line.** Five Low chapters from `quarry_kit` through `stone_delivery` passed 166 checks. At the workshop the player set the intake to 16 basalt, carried a 99 kg kit to a new pit, built two splitters and a miner, and walked out the belt and power lines. A packet already moving at save time covered 367.75 m in 205.5 s. The depot took exactly 16. The product of the three electrical transmission factors was 92.92%. The EVA collision suite passed 57 checks, including a belt just above the ground.
 
 **Airside service.** At the independent pilot’s hall, the Low run found unit 215, isolated and restored its supply, switched to Network and began a cable there. All 15 checks passed. The Low sandbox case passed 37 including the pad commissioning interlock. The pilot’s fourth save also exposed a mast in the ground camera sight line. Checked the new position against that site.

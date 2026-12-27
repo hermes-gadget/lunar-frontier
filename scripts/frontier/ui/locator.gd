@@ -2,6 +2,7 @@ extends RefCounted
 ## Read the same loose stacks as the transfer panel. The result is a
 ## snapshot for navigation. It grants no access to the cargo it describes.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Trace:=preload("res://scripts/frontier/industry/input_trace.gd")
 
 static func _position(w:Node,id:int)->Vector3:
 	if id in w.caches:return w.caches[id].pos
@@ -168,12 +169,70 @@ static func _sources(b)->void:
 	if locations.is_empty() and suppliers.is_empty():
 		b.row("empty","No stored "+w.item(key),"Check other materials","No loose units in a depot, parked vehicle, case or machine. Goods in transit and production batches stay with the order.","Stock finder")
 
+static func _advice(w,info:Dictionary,key:String)->String:
+	var focus:Dictionary=w.net.machines[info.focus]
+	match info.why:
+		"Depot full":
+			var most:=""
+			for item in focus.stock:
+				if most=="" or focus.stock[item]>focus.stock[most]:most=item
+			var note:="Move some stock out, then lower a frequent delivery under Intake limits."
+			if most!="":note+=" Largest stack   ·   %d × %s."%[focus.stock[most],w.item(most)]
+			return note
+		"Intake limit":return "Raise the %d parcel limit for this material at the receiving depot."%focus.limits[key]
+		"Line closed":return "Open the line from the station’s Network tab."
+		"Breaker open","Source offline":return "Check the breaker and the power outlook at the marked station."
+		"Insufficient head":return "Fit a booster or lower the highest point on the pipe."
+		"Filter excludes input":return "Check the line’s cargo filter or add a dedicated line."
+		"Different fluid in tank","Different fluid in pipe":return "Route the other fluid to a separate reservoir."
+		"Buffer full":return "Clear the receiving buffer. Check the outgoing lines for a blockage."
+		"On the way":return "%d in transit. Next parcel reaches the end of this span in about %.0f s."%[info.count,ceil(info.eta)]
+		"In stock":return "%d in the source buffer. Other lines can draw from the same stock."%info.count
+		"Held for production":return "A local order is using this part. Check the source queue before collecting it."
+	return "Inspect production and storage at the marked source."
+
+static func _trace(b)->void:
+	var w:Node=b.w
+	var id:int=b.subject()
+	b.heading("Supply trace","%s   %03d    /    Current recipe"%[_title(w,id),id],[],false)
+	var m:Dictionary=w.net.machines[id]
+	var inputs:Dictionary=w.net.recipes[m.recipe].inputs
+	b.context.targets={}
+	for key:String in inputs:
+		var info:Dictionary=Trace.find(w.net,id,key)
+		var note:="%d per cycle   ·   %d in buffer"%[inputs[key],m.stock.get(key,0)]
+		var noun:String="pipe" if w.net.items[key].fluid else "belt"
+		if not info.focus:
+			b.row(key,w.item(key),note,"No incoming "+noun+" for this ingredient. Find stock nearby or plan a connection.","Locations","","NO LINE",b.WARN)
+			continue
+		var focus:int=info.focus
+		var detail:="%s   ·   %s %03d\n"%[info.why,_title(w,focus),focus]+_advice(w,info,key)
+		var route:="%03d"%info.source
+		var length:=0.
+		for link_id:int in info.path:
+			var link:Dictionary=w.net.links[link_id]
+			length+=link.length
+			route+=" → %03d"%link.b
+		detail+="\n\n%s   /   %.1f m\n%s"%[noun.capitalize(),length,route]
+		b.context.targets[key]=focus
+		b.row(key,w.item(key),note,detail,"Mark on visor","Locations",info.why.to_upper(),b.OKAY if info.rank<3 else b.WARN)
+
 static func populate(b)->void:
 	if b.page=="locator":_list(b)
+	elif b.page=="trace":_trace(b)
 	elif b.page=="inputs":_queue(b)
 	else:_sources(b)
 
 static func invoke(b,id:String,aux:bool)->void:
+	if b.page=="trace":
+		var target:int=b.context.targets.get(id,0)
+		if aux or not target:
+			b.child("sources",{"item":id,"exclude":b.subject()})
+		elif _present(b.w,target):
+			b.w.pilot.pin={"name":b.w.item(id)+" · %03d"%target,"pos":_position(b.w,target),"site":target}
+			b.close()
+		else:b.tip("Route changed")
+		return
 	if b.page=="inputs":
 		if id=="ready":
 			b.back()

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The Low route now supplies the yard from a quarry over three conveyors. It qualifies a cryogenic plant with two reactor feeds, then separates liquid hydrogen and oxygen in powered reservoirs. Trace inputs follows real connections back to suppliers and bottlenecks. The orbital instrument order is next.
+
 The polar field kit has separate Low and High models for ice, silica, natural discoveries and survey equipment. The placement, collision and mining rules are shared between presets.
 
 The main Low route has two working reactors at the yard, an electrical connection to Hearth and five minutes of stable crew service through a solar event. A second colony qualified the 75 kW industrial trial on a solar field and started its port. The 12–20 hour first-play target remains unverified.

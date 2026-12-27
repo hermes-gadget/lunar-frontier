@@ -98,6 +98,11 @@ LEGS = {
     "stone_belt": ("stone_belt", []),
     "stone_power": ("stone_power", []),
     "stone_delivery": ("stone_delivery", []),
+    "dewar": ("dewar", []),
+    "cold_fit": ("cold_fit", []),
+    "liquefier": ("liquefier", []),
+    "cold_start": ("cold_start", []),
+    "cold_storage": ("cold_storage", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)

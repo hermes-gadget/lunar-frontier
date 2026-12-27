@@ -61,6 +61,8 @@ func _init():
 	check(n.cancel_order(2,0)!="","Reject stale cancel")
 	partial_orders()
 	estimates()
+	shared_products()
+	catalogue_orders()
 	rover_plant()
 	rover_plant({"plate":2,"wire":2})
 	late_parcels()
@@ -122,6 +124,53 @@ func estimates()->void:
 	var alt:=n.plan_bundle({"plate":4,"wire":3,"seal":2},2,{}, {},false,true)
 	check(alt.runs=={"field_plate":2,"field_wire":1,"field_seal":1},"Portable substitutions")
 	check(alt.missing=={"ore":3,"silica":1,"basalt":1},"Substitutions adjust the shopping list")
+
+func shared_products()->void:
+	# The first steel order precedes titanium in the shopping list.
+	# Its second batch needs a bloom released by the titanium process.
+	var n:=factory()
+	var supplies:={"ore":3,"basalt":2,"ilmenite":1,"hydrogen":1}
+	var plan:Dictionary=n.plan_bundle({"tube":6,"titanium":2,"plate":4},6,supplies)
+	check(plan.missing.is_empty() and plan.runs.get("iron")==3 and plan.runs.get("steel")==2,"Price a shared byproduct exactly once")
+	var queue:={}
+	for key in plan.runs:
+		if n.recipes[key].maker=="smelter":queue[key]=plan.runs[key]
+	check(queue.keys().find("titanium")<queue.keys().find("steel"),"Release titanium's byproduct before both steel runs")
+	check(n.add(6,"tank",Vector3(10.,0.,-10.),0.),"Add hydrogen reservoir")
+	check(n.wire(21,"pipe",6,2)=="" and n.wire(22,"power",4,6)=="","Connect reservoir")
+	check(n.enqueue_list(2,queue,6)=="","Apply tracked furnace list")
+	for key in supplies:
+		check(n.deposit(6 if key=="hydrogen" else 1,key,supplies[key])==supplies[key],"Charge "+key)
+	n.step(360.)
+	check(n.machines[2].jobs.is_empty() and n.machines[3].stock=={"titanium":2,"steel":4},"All six billets reach the output depot")
+
+func catalogue_orders()->void:
+	# Each combination gets the quoted delivery and a partially stocked
+	# workshop. Replay the grouped batches in the displayed order.
+	var n:=Network.new()
+	var keys:=n.items.keys()
+	for i in keys.size():
+		var goals:={keys[i]:2}
+		goals[keys[(i*5+7)%keys.size()]]=3
+		goals[keys[(i*17+3)%keys.size()]]=2
+		var stock:={"steel":1,"tube":2,"wire":3,"water":1,"basalt":1}
+		var plan:Dictionary=n.plan_bundle(goals,9,stock)
+		if not plan.unavailable.is_empty():continue
+		Network.merge(stock,plan.missing)
+		var error:=""
+		for key in plan.runs:
+			var r:Dictionary=n.recipes[key]
+			for item in r.inputs:
+				var count:int=r.inputs[item]*plan.runs[key]
+				if Network.take(stock,item,count)!=count:
+					error="%s before %s"%[key,item]
+					break
+			if error!="":break
+			for item in r.outputs:stock[item]=int(stock.get(item,0))+r.outputs[item]*plan.runs[key]
+		if error=="":
+			for item in goals:
+				if stock.get(item,0)<goals[item]:error="Missing "+item
+		check(error=="","Tracked order %s   "%str(goals)+error)
 
 func depot_intake()->void:
 	var n:=Network.new()

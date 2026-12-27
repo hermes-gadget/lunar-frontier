@@ -76,6 +76,9 @@
 | F70 | A pilot approaching shade could not isolate the 20 kW pad. Physical facilities now expose their breakers and local network independently of the selected launch. Commissioning holds the breaker open. | Checked the hall on an independent save and the active timer on a new apron. |
 | F71 | The apron mast obscured the ground camera in the sunward corner on an independent save. Moved this tripod 2.6 m inward. | Checked the corrected sight line on the same save. Repeat with an actual loaded vehicle. |
 | F72 | A 40 cm conveyor lip on a ridge fell below the knee probe. The pilot could jump in place indefinitely. Added two lower probes and bounded the initial step by walking speed. | Crossed the original span after reload, then cleared both sides of a 39 cm rail and a 14 cm rail in the EVA suite. |
+| F73 | A single tracked order could ask the furnace for steel before producing its final iron bloom as a byproduct of titanium. Each grouped batch now waits in the estimate until all planned inputs are accounted for. | Reproduced with a six-billet order. Delivered all six without extra ore. Repeated the chiller order on Low. |
+| F74 | A full depot between two working machines left the player looking at an unexplained shortage. Trace inputs now follows connected belts and pipes upstream and marks the affected site. | A saved 240 / 240 depot blocked plates between the press and the precision cell. Verified the controller path to stock and back, then marked the depot. |
+| F75 | The route without optional expeditions reached the isotope separator three frames short and hit the oxygen warning before completing a breaker. | The pilot now uses a regular press order and a spare cartridge. Verified through installation of both cores. |
 
 ## Original campaign archive
 

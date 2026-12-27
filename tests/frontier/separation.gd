@@ -35,8 +35,11 @@ func unload_ore()->bool:
 
 func plant_separator()->bool:
 	rig()
-	for i in 4:
-		if w.ops.stock(store).get("filter",0)>=2:break
+	# Skipping the optional field expedition also skips its spare frames.
+	var frames:=maxi(0,3-int(w.ops.stock(store).get("frame",0))-int(w.pilot.cargo.get("frame",0)))
+	if frames and not await order_batch(press_id,"press",frames):return false
+	for i in 5:
+		if w.ops.stock(store).get("filter",0)>=2 and w.ops.stock(store).get("frame",0)+w.pilot.cargo.get("frame",0)>=3:break
 		if not await rest("1"):return false
 	if not verify(w.ops.stock(store).get("filter",0)>=2,"Filters made from the ceramic in store"):return false
 	if not await stroll(6,-10) or not await stroll(12,-10):return false

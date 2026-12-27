@@ -67,10 +67,16 @@ func shop_pipe()->bool:
 	var wash_id:int=w.works.nearest("purifier",origin)
 	if not await wire("pipe",wash_id,mill,"39-cooling"):return false
 	await tap(KEY_ESCAPE)
-	for i in 8:
+	for i in 12:
 		machine_report()
 		var s:Dictionary=w.ops.stock(store)
 		if s.get("shield",0)>=2 and s.get("breaker",0)>=2 and s.get("radiator",0)>=6 and s.get("frame",0)>=14:break
+		if w.pilot.reserve<=730. and w.pilot.cargo.get("cartridge",0)>0:
+			await tap(KEY_I)
+			await tap(KEY_E)
+			if not await pick("gas"):return false
+			await close_pages()
+			if not verify(w.pilot.reserve>2300.,"Use the spare EVA cartridge before resuming the shift"):return false
 		if not await rest("5" if i==0 else "1"):return false
 	machine_report()
 	var built:Dictionary=w.works.target_items(w.pilot.checklist)
@@ -89,11 +95,12 @@ func collect_core(tag:String)->bool:
 
 func first_core()->bool:
 	rig()
-	await tap(KEY_I)
-	await tap(KEY_E)
-	if not await pick("gas"):return false
-	await close_pages()
-	if not verify(w.pilot.reserve>900.,"Replace breathing gas before the lift"):return false
+	if w.pilot.reserve<1600. and w.pilot.cargo.get("cartridge",0)>0:
+		await tap(KEY_I)
+		await tap(KEY_E)
+		if not await pick("gas"):return false
+		await close_pages()
+	if not verify(w.pilot.reserve>900.,"Sufficient breathing gas before the lift"):return false
 	if not await collect_core("40-carry"):return false
 	if not await pipe_walk(30,-21):return false
 	if not await place("fission",yard(Vector3(41,0,-23)),0,"41-first"):return false

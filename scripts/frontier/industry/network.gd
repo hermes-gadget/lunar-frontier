@@ -510,32 +510,44 @@ func plan_bundle(goals:Dictionary,era:int=8,available:Dictionary={},preferred:Di
 			take(result.stock,key,available_now)
 			result.used[key]=available_now
 		if available_now<goals[key]:result.required[key]=goals[key]-available_now
+	var supply:Dictionary=result.remaining.duplicate()
 	for key:String in result.required:
 		_plan(key,result.required[key],era,preferred,result,{})
-	result.runs=_process_order(result.runs,preferred)
+	merge(supply,result.missing)
+	result.runs=_process_order(result.runs,supply)
 	return result
 
 
-func _process_order(runs:Dictionary,preferred:Dictionary)->Dictionary:
-	# Combining runs after pricing the parts can move a late dependency
-	# behind its consumer. Two wires on hand cover one mesh, for example,
-	# but the combined two-mesh order needs the press to make wire first.
-	var maker:={}
-	for key:String in runs:
-		for item:String in recipes[key].outputs:
-			if not maker.has(item) or key==preferred.get(item,item):maker[item]=key
+func _process_order(runs:Dictionary,supply:Dictionary)->Dictionary:
+	# Pricing combines identical recipes. A combined batch can need both
+	# a primary product and a byproduct made by a different order. Spend
+	# only unreserved stock, quoted raw inputs and earlier batch outputs.
 	var ordered:={}
-	var seen:={}
-	for key:String in runs:_before(key,runs,maker,seen,ordered)
+	var pending:=runs.keys()
+	while not pending.is_empty():
+		var next:=""
+		for key:String in pending:
+			var inputs:Dictionary=recipes[key].inputs
+			var ready:=true
+			for part:String in inputs:
+				if supply.get(part,0)<inputs[part]*runs[key]:
+					ready=false
+					break
+			if ready:
+				next=key
+				break
+		if next=="":
+			# Retain the full quote for an unavailable circular substitution.
+			for key in pending:ordered[key]=runs[key]
+			break
+		pending.erase(next)
+		var rule:Dictionary=recipes[next]
+		var count:int=runs[next]
+		for part:String in rule.inputs:take(supply,part,rule.inputs[part]*count)
+		for part:String in rule.outputs:
+			supply[part]=int(supply.get(part,0))+rule.outputs[part]*count
+		ordered[next]=count
 	return ordered
-
-
-func _before(key:String,runs:Dictionary,maker:Dictionary,seen:Dictionary,ordered:Dictionary)->void:
-	if seen.has(key):return
-	seen[key]=true
-	for part:String in recipes[key].inputs:
-		if maker.has(part):_before(maker[part],runs,maker,seen,ordered)
-	ordered[key]=runs[key]
 
 
 func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack:Dictionary)->void:

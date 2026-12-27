@@ -171,7 +171,7 @@ func populate()->void:
 				row("alerts","Remote power alerts",faults,"The first power loss stops your shift. Further cuts at these sites are grouped until supply is steady for two minutes or you return within 120 m.\n\nChoose Alert again to catch the next cut at any of these sites.","Alert again")
 		"port":w.port.populate(self)
 		"dispatch":w.freight.transit.populate(self)
-		"locator","sources","inputs":Locator.populate(self)
+		"locator","sources","inputs","trace":Locator.populate(self)
 		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.populate(self)
 		"inventory","transfer","drain","craft","equipment","vehicle":stores.populate(self)
 		_:maker.populate(self)
@@ -392,7 +392,7 @@ func invoke(id:String,aux:bool)->void:
 		"dispatch":w.freight.transit.invoke(self,id,aux)
 		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.invoke(self,id,aux)
 		"inventory","transfer","drain","craft","equipment","vehicle":stores.invoke(self,id,aux)
-		"locator","sources","inputs":Locator.invoke(self,id,aux)
+		"locator","sources","inputs","trace":Locator.invoke(self,id,aux)
 		_:maker.invoke(self,id,aux)
 
 func has_amount()->bool:
