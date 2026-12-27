@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+### Boarding Kestrel on a small screen
+
+`drive_labels` boarded an existing Kestrel in campaign, used both analogue triggers and the steering axis, verified that stick Y gives no throttle, changed camera, rebound the four directional keys, tried 125% interface size and dismounted. Local runs passed 17 headless checks and 80 each at 960×540 and 1280×720 Low. The 540-line visor now draws secondary text at approximately 0.583 of design size, up from 0.5. The 720-line default remains 0.667. Verified the cockpit, chase and restored survey mark at 540 lines with `ride_pin` (40 checks) and a 100 m recording with a restart in motion (20 headless). These are injected game events on Linux. Physical controller feel still needs target hardware.
+
 ### Two-way freight
 
 The isolated snapshot `backhaul-ledger03` passed 11 test groups with 792 numbered checks. Compared with the committed files, only three documentation files changed after staging the snapshot. This rerun supersedes a Bash error from editing the active runner and a temporary visor parsing error during the next change.

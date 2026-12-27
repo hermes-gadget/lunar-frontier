@@ -38,8 +38,8 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 
 
-func layout(minimum := Vector2(1248,850)) -> void:
-	units = minf(interface_scale*size.y/1080.,minf(size.x/minimum.x,size.y/minimum.y))
+func layout(minimum := Vector2(1248,850),base_scale:=1.) -> void:
+	units = minf(base_scale*interface_scale*size.y/1080.,minf(size.x/minimum.x,size.y/minimum.y))
 	units = maxf(units,.001)
 	span = size / units
 	center = span * .5

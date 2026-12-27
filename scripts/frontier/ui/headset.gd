@@ -280,7 +280,7 @@ func _legend()->Rect2:
 	var occupied:=Rect2(p,Vector2.ZERO)
 	for i in actions.size():
 		var pair:Array=actions[actions.size()-1-i]
-		var key:String=Hotkeys.dial_key(w.controls) if pair[0]=="quick" else w.controls.hint(pair[0])
+		var key:String=pair[2] if pair.size()>2 else Hotkeys.dial_key(w.controls) if pair[0]=="quick" else w.controls.hint(pair[0])
 		var width:=maxf(42.,measure(key,18,strong)+19.)
 		var label:String=pair[1]
 		if pair[0]=="survey":label="Scan  ·  hold"
@@ -290,7 +290,7 @@ func _legend()->Rect2:
 		fade(Rect2(area.position-Vector2(26,0),Vector2(26,32)),CLEAR,Color("0c1319db") if contrast else Color("0c1319a8"))
 		copy(p-Vector2(width+13,0),label,20,PAPER,strong,1.,true)
 		_plaque(Rect2(r.position+Vector2(0,3),r.size),Color("56636a"),5.,false)
-		_plaque(r,CERAMIC,5.,false)
+		_plaque(r,MINT if pair.size()>2 else CERAMIC,5.,false)
 		copy(r.get_center(),key,18,ENAMEL,strong,.5)
 		occupied=occupied.merge(area).merge(r)
 		p.y-=42.

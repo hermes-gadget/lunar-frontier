@@ -136,6 +136,7 @@
 | F130 | An expedition could reach a deep seam with two reserve banks but insufficient power to cover peak draw and line losses. | Quote the gallery expedition at 75% drive. Prove both 9.30 kW boring jobs start on two charged banks in shadow. Keep the full 12 kW machine rating visible. |
 | F131 | Outbound Terns and Switchbacks always returned empty, even when two sites could supply one another. | Schedule a distinct product to collect at the far stop. Reserve space per vehicle and store the actual cargo separately from the order through recalculation, pause, recall and restart. |
 | F132 | A loaded passenger return could show the outbound icon or lead the pilot to the wrong station. | Select the physical load and destination on board, in the local trace, pin action and waybill. Keep both arrows until the final return unloads. |
+| F133 | A first-time driver could steer with the stick and see no way to pull away. Secondary controls were tiny at 540 lines. | Show both triggers and steering on board, follow key changes and raise the low-resolution visor scale within the existing fit limits. Verified by drive_labels in both camera views. |
 
 ## Original campaign archive
 

@@ -580,7 +580,10 @@ func _trailer_image()->void:
 
 func _draw()->void:
 	if not w or not w.live or w.book.visible or w.map.visible:return
-	layout(Vector2(1450,920))
+	# Protect the secondary type on sub-630-line windows. The player's
+	# scale and our ordinary narrow-window fit still apply independently.
+	var screen_height:=size.y*get_viewport().get_final_transform().y.length()
+	layout(Vector2(1450,920),clampf(630./maxf(1.,screen_height),1.,1.17))
 	if w.descent>0.:
 		draw_rect(Rect2(0,0,span.x,74),INK)
 		draw_rect(Rect2(0,span.y-115,span.x,115),INK)

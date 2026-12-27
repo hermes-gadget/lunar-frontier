@@ -524,7 +524,15 @@ func on_constructed(ids:Array)->void:
 	milestone.emit("construction")
 
 func shortcuts()->Array:
-	if freight.driving:return [["jump","Brake"],["run","High range" if freight.rover.low_range else "Low range"],["use","Dismount"],["camera","Change view"],["log","Vehicle"]]
+	if freight.driving:
+		# Stick Y is never a throttle. Only the two analogue triggers
+		# and the configurable forward/reverse keys drive Kestrel.
+		var pad:bool=controls.pad
+		return [["north","Drive","RT" if pad else controls.hint("north")],
+			["south","Reverse","LT" if pad else controls.hint("south")],
+			["west","Steer","LS" if pad else controls.hint("west")+"  "+controls.hint("east")],
+			["jump","Brake"],["run","High range" if freight.rover.low_range else "Low range"],
+			["use","Dismount"],["camera","Change view"],["log","Vehicle"]]
 	if freight.train:return [["use","Dismount"],["map","Map"],["log","Field desk"]]
 	if work.tool!="":return [["build","Catalogue"],["wheel","Tool options"],["back",work.back_action()]]
 	if work.mast:return [["build","Catalogue"],["camera","Leave mast"]]

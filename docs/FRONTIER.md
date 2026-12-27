@@ -297,6 +297,8 @@ For a long unattended queue, connect a return belt from the output depot to the 
 
 ## Driving and clearing a route
 
+Use **RT** to drive, **LT** to reverse and the **left stick** to steer. On the keyboard, use **W** and **S** with **A** and **D**. The steering stick alone won’t pull away. Look to the right edge of the visor for the current controls, including any keys you’ve changed.
+
 On the right-hand screen the nose points up. Follow the line of a recorded trail or steer towards the tracked survey mark. The grid is 50 m across each square. A barred amber diamond marks a rock in the tyre path. In tunnels the display drops the surface contours and shows surveyed passages. Check the windscreen for fresh cuts and overhead clearance.
 
 **Contact** counts planted tyres. Read the six marks like a plan of the rover, with the front axle at the top. A filled tyre grips, an amber slash indicates slip and an outline means the wheel is off the ground. Grade measures the slope along the vehicle in percent. Bank measures the roll in degrees.
