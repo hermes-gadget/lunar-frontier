@@ -51,6 +51,16 @@ func exercise():
 				await capture("bank")
 			await close_leg(true,false)
 			return
+		var core:int=w.works.nearest("fission",w.actor.position,19.)
+		if core:
+			await face(w.works.sites[core].pos+Vector3.UP*3.35)
+			await capture("reactor")
+			var cooler:int=w.works.nearest("radiator",w.actor.position,14.)
+			if cooler:
+				await face(w.works.sites[cooler].pos+Vector3.UP*1.7)
+				await capture("radiators")
+			await close_leg(true,false)
+			return
 		var stop:int=w.works.nearest("terminal",w.actor.position,24.)
 		if stop and not w.freight.transit.lines.is_empty():
 			await face(w.works.sites[stop].pos+Vector3.UP*1.7)

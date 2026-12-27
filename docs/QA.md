@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Two-core district.** Five Low chapters from `bits` through `intertie` passed 182 checks. The team made the parts for two reactors and two radiator fields, piped purifier output to the precision cell and carried one reactor kit per trip beyond the depot radius. The first core passed commissioning, then the paired circuit delivered 91.408 kW with some sunlight and 80 kW in shade. A long feeder from the factory charged the habitat bank to 0.94 kWh while the crew reached 599 seconds of stable service. Each chapter checked a save and reload.
+
 **Live flight and replay.** A sandbox pad and a local press shared a reactor. After 19.5 seconds of the first countdown, the press had delivered a frame and started its next batch. The suit reserve held while movement was locked. Skipping confirmed the manifest once. Replaying the film changed neither shift time, network time, local stock nor delivery history. The Low session passed 37 checks. Its 32 headless checks and 16 port checks also passed.
 
 **G12 gallery borer.** The Northglass campaign save passed 16 checks on Low and 15 on High. Both views used the same nickel cycle with no accelerated clock. The work lights illuminate the face with the suit lamp off. High preceded a change to the small secondary inscription and the rake angle on the cutters. The completed revision passed the Low test, 204 borer checks, 2,349 detail checks and 202 network checks. The original footprint and port locations remain available to existing galleries.

@@ -4,7 +4,7 @@
 
 The polar field kit has separate Low and High models for ice, silica, natural discoveries and survey equipment. The placement, collision and mining rules are shared between presets.
 
-The campaign replay now drives a round trip to a player-built ilmenite site. A separate standard-recipe route skips every optional specimen and returns with the same cargo. The independent pilot has entered Industrial Independence with both deep resources. The next work follows the campaign through flight hardware and spaceport commissioning, including another pass on long-distance rover travel. The 12–20 hour first-play target is unverified.
+The main Low route has two working reactors at the yard, an electrical connection to Hearth and five minutes of stable crew service through a solar event. A second colony qualified the 75 kW industrial trial on a solar field and started its port. The 12–20 hour first-play target remains unverified.
 
 The automated Low route now returns with Kestrel after commissioning the ice shuttle, manufactures the laboratory kit and houses all three specialists. Programme links each crew arrival to a prefab option or a complete player-furnished room. The infirmary extends the occupied wing beyond Geology. A separate Era 06 fixture has tested the Mole on a 192 m tunnel, including the power, heat and spoil ledger.
 

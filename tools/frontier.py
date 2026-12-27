@@ -88,6 +88,11 @@ LEGS = {
     "separator": ("separation", []),
     "smelting": ("separation", ["--process"]),
     "bits": ("separation", ["--shipment"]),
+    "core_parts": ("industrial_grid", []),
+    "heat_pipes": ("industrial_grid", ["--pipe"]),
+    "first_core": ("industrial_grid", ["--first"]),
+    "twin_cores": ("industrial_grid", ["--second"]),
+    "intertie": ("intertie", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
