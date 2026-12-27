@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+Use `--through return` to bring the first shipment home under manual steering. Kestrel backed clear of the newly built mine, switched between map and vehicle direction controls and used the recorded trail to navigate home in both camera views. In the Low replay its peak lateral separation from the survey after the turn was 2.30 m. The deck held 220 kg on arrival. This passed 33 Low checks, 24 headless checks and 356 geometry checks including crossings, altitude changes, reacquisition and travel in both directions.
+
 The freight suite passed 50 checks. With the operator away, the commissioning screen counted the origin's stocked drive kit and excluded the remote backpack. Returning to the exchange and authorising service debited one kit. Check both the initial route and the additional vehicle screen when changing the supply rules.
 
 The independent pilot's Precision cell had two coils queued behind the winding that needed them. In the Low replay of a copied manual save, moving order 14 to the front consumed four wire, finished both coils and the stalled winding, then started Reduction drive. Both reloads passed, with 33 checks overall. The queue fixture covers another 50 cases including a partly processed order, lost power and cancellation.

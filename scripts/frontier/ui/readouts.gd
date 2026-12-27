@@ -53,6 +53,12 @@ static func status(w:Node,layer:int)->Array:
 						alarm=cabin.charge<.5
 				rows.append(_row(w.works.sites[id].pos,title,detail,alarm))
 		3:
+			if w.freight.has_recording():
+				for back:bool in [true,false]:
+					var pin:Dictionary=w.freight.trail_pin(back)
+					var item:=_row(pin.pos,"Follow to "+pin.name,w.freight.trace.measure()+("   /   Return" if back else "   /   Outbound"))
+					item.pin=pin
+					rows.append(item)
 			for service in w.freight.transit.lines.values():
 				var rate:=0
 				for sample in service.recent:rate+=int(sample[1])

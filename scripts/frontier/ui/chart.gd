@@ -108,6 +108,10 @@ func _track(i:int)->void:
 		level=row.center.y
 		metres=clampf(2.65*row.radius/maxf(500.,minf(area_map.size.x,area_map.size.y)),.088,2.)
 	if layer>=2:metres=minf(metres,.23)
+	if w.pilot.pin.has("trace"):
+		var bounds:Rect2=w.freight.trace.bounds
+		origin=bounds.get_center()
+		metres=clampf(1.2*maxf(bounds.size.x/area_map.size.x,bounds.size.y/area_map.size.y),.15,32.)
 	tip("Tracking   /   "+str(row.name))
 	effect("submit")
 
@@ -196,10 +200,10 @@ func intercept(event:InputEvent)->bool:
 		return true
 	return false
 
-func _spot(point:Vector3,label:String,ink:Color,r:=6.,draw_label:=true)->void:
+func _spot(point:Vector3,label:String,ink:Color,r:=6.,draw_label:=true,pin:Dictionary={})->void:
 	var p:=_screen(point)
 	if not area_map.grow(-14).has_point(p):return
-	marks.append({"pos":point,"name":label})
+	marks.append({"pos":point,"name":label} if pin.is_empty() else pin)
 	draw_circle(p,r+2,INK)
 	draw_circle(p,r,ink)
 	if draw_label and p.x<area_map.end.x-110:clipped(p+Vector2(r+7,0),label,17,minf(area_map.end.x-p.x-15,208),ink,strong)
@@ -294,7 +298,14 @@ func _draw()->void:
 				if id not in w.hab.pieces:continue
 				ink=OKAY if w.hab.inspect(id).get("safe",false) else WARN
 		_spot(site.pos,w.works.cards[site.kind].name,ink,5,metres<.35 or site.kind=="hearth")
-	if not _gallery_pin and not w.pilot.pin.is_empty():_spot(w.pilot.pin.pos,w.pilot.pin.name,COPPER,9)
+	if not _gallery_pin and not w.pilot.pin.is_empty():
+		var highlighted:Dictionary=w.pilot.pin
+		var caption:=true
+		for m in marks:
+			if not m.has("trace") and m.name==highlighted.name and _screen(m.pos).distance_to(_screen(highlighted.pos))<90.:
+				caption=false
+				break
+		_spot(highlighted.pos,highlighted.name,COPPER,9,caption,highlighted)
 	var player:=_screen(w.actor.position)
 	if area_map.has_point(player):chevron(player,Vector2.UP.rotated(-w.actor.yaw),12.,PAPER,6.)
 	var cross:=area_map.get_center()

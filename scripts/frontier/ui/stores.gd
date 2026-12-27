@@ -42,7 +42,22 @@ func populate(b)->void:
 					b.row("jacks","Recovery jacks","Raised","Drive straight clear. The suspension lowers after %d m."%w.freight.rover.JACK_DISTANCE,"")
 				else:
 					b.row("jacks","Deploy jacks","Field recovery · %.2f kWh"%w.freight.JACK_KWH,"Right an overturned rover or lift a grounded chassis. Board and crawl straight clear.","Deploy")
-			b.row("record","Route recorder","%d samples"%w.freight.trail.size(),"Record a drive between powered Tern exchanges. Start and stop within 40 m. Either direction works.\n\nBring a Tern drive kit to the cargo origin. Commission there in Freight.","Stop" if w.freight.recording else "Record","Plan drive kit" if w.era()>=3 else "")
+			var recorded:bool=w.freight.has_recording()
+			var label:String=w.freight.trace.measure()+"   ·   %d samples"%w.freight.trail.size()
+			var note:="Record a drive between powered Tern exchanges. Start and stop within 40 m. Either direction works.\n\nBring a Tern drive kit to the cargo origin. Commission there in Freight."
+			var replace:bool=recorded and b.context.get("replace_trail",false)
+			if replace:note="Replace this recording? Existing services keep their routes.\n\n"+note
+			b.row("record","Route recorder",label,note,"Stop" if w.freight.recording else "Replace" if replace else "Record","Plan drive kit" if w.era()>=3 else "")
+			if recorded:
+				var a:Dictionary=w.freight.trail_pin(true)
+				var z:Dictionary=w.freight.trail_pin(false)
+				var back:bool=w.freight.rover.position.distance_to(z.pos)<=w.freight.rover.position.distance_to(a.pos)
+				var selected:int=w.pilot.pin.get("trace",0)
+				if selected:back=selected<0
+				var forward:="To "+str(z.name)
+				var reverse:="To "+str(a.name)
+				var desc:="Follow the bends of your last drive. You steer and brake. Change direction here or select either end on the Freight map.\n\nStart    /    %s\nEnd      /    %s"%[a.name,z.name]
+				b.row("follow","Follow recording",w.freight.trace.measure(),desc,"Clear route" if selected else reverse if back else forward,forward if back else reverse)
 		"transfer":
 			var id:int=b.subject()
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
@@ -114,6 +129,7 @@ func populate(b)->void:
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
+	if k!="record" or aux:b.context.erase("replace_trail")
 	if b.page=="craft":
 		if k=="cancel":
 			w.ops.cancel_craft()
@@ -153,9 +169,25 @@ func invoke(b,k:String,aux:bool)->void:
 		"cargo":b.child("transfer",{"id":w.freight.vehicle})
 		"record":
 			if aux and w.era()>=3:b.child("plan",{"item":"hauler","n":1})
+			elif w.freight.has_recording() and not b.context.get("replace_trail",false):
+				b.context.replace_trail=true
+				b.tip("Select Replace to erase the recorded drive")
 			else:
 				w.freight.record()
 				b.close()
+		"follow":
+			if not w.freight.has_recording():return
+			var pin:Dictionary=w.pilot.pin
+			if pin.has("trace") and not aux:
+				w.pilot.pin={}
+				b.tip("Route cleared")
+				return
+			var path:Array=w.freight.trail
+			var point:Vector3=w.freight.rover.position
+			var back:bool=point.distance_to(path.back())<=point.distance_to(path.front())
+			if pin.has("trace"):back=pin.trace<0
+			w.pilot.pin=w.freight.trail_pin(back!=aux)
+			b.tip("Following   /   "+w.pilot.pin.name)
 		"charge":b.tip(w.freight.fit_cell())
 		"dock":w.freight.use_reserve=not w.freight.use_reserve
 		"upgrade":

@@ -149,9 +149,42 @@ func route_target()->Dictionary:
 	# Always measure from the vehicle. The chase camera can move many
 	# metres while the rover stays parked at the same set of coordinates.
 	var pos:Vector3=w.freight.rover.global_position if w.freight.driving else w.actor.position
-	var delta:Vector3=pin.pos-pos
+	var reading:Dictionary=w.freight.trail_reading()
+	var point:Vector3=reading.get("aim",pin.pos)
+	var delta:Vector3=point-pos
 	var bearing:=fposmod(rad_to_deg(atan2(delta.x,-delta.z)),360.)
-	return {"pos":pin.pos,"name":pin.name,"range":delta.length(),"bearing":bearing}
+	return {"pos":point,"name":pin.name,"range":reading.get("remaining",delta.length()),"bearing":bearing,"trace":reading}
+
+func _trace_marks(guide:Dictionary)->void:
+	var camera:Camera3D=w.camera
+	var dir:float=w.pilot.pin.trace
+	var route=w.freight.trace
+	var clip:=Rect2(56,202,span.x-112,span.y-490)
+	var silhouette:=Rect2()
+	if w.freight.chase:
+		var pose:Transform3D=w.freight.rover.global_transform
+		silhouette.position=camera.unproject_position(pose.origin)/units
+		for x in [-1.8,1.8]:
+			for z in [-2.85,2.85]:
+				for y in [.1,2.9]:
+					silhouette=silhouette.expand(camera.unproject_position(pose*Vector3(x,y,z))/units)
+		silhouette=silhouette.grow(12.)
+	var last:=Vector2.INF
+	for distance in [8.,14.,22.,32.,45.,60.]:
+		var at:float=guide.s+distance*dir
+		if at<0. or at>route.length:break
+		var point:Vector3=route.sample(at)+Vector3.UP*.32
+		if camera.is_position_behind(point):continue
+		var px:Vector2=camera.unproject_position(point)/units
+		if not clip.has_point(px) or silhouette.has_point(px) or px.distance_to(last)<15.:continue
+		if duration>0. and absf(px.x-center.x)<span.x*.5-450. and px.y<330.:continue
+		last=px
+		var radius:float=clampf(11.-distance*.14,3.,10.)
+		var ahead:Vector3=route.sample(at+4.*dir)+Vector3.UP*.32
+		var arrow:=camera.unproject_position(ahead)/units-px
+		var facing:=Vector2.UP.rotated(clampf(atan2(arrow.x,maxf(.25,-arrow.y)),-1.1,1.1))
+		chevron(px,facing,radius,INK,6.)
+		chevron(px,facing,radius,ok,3.)
 
 func _ride_pin()->void:
 	var target:=route_target()
@@ -160,16 +193,27 @@ func _ride_pin()->void:
 	var metric:="%.2f km"%(metres*.001) if metres>=1000. else "%d m"%roundi(metres)
 	var bearing:="%03d°"%posmod(roundi(target.bearing),360)
 	var line2:=bearing+"    /    "+metric
+	var guide:Dictionary=target.trace
+	var guided:=not guide.is_empty()
+	var tint:=warn
+	if guided:
+		if guide.rejoin:line2="Rejoin   /   %.0f m"%guide.drift
+		else:
+			tint=ok
+			line2="Arrived" if guide.arrived else "Trail   /   "+metric
 	var panel:=Rect2(center.x-195.,89.,390.,70.)
 	draw_rect(panel,SHADE)
 	var diff:=wrapf(target.bearing-_az,-180.,180.)
 	var dir:=Vector2.UP.rotated(deg_to_rad(diff))
 	var indicator:=panel.position+Vector2(35.,35.)
 	draw_circle(indicator,21.,INK)
-	if metres>5.:chevron(indicator+dir*7,dir,11.,warn,3.)
+	if metres>5. and not guide.get("arrived",false):chevron(indicator+dir*7,dir,11.,tint,3.)
 	else:draw_circle(indicator,7.,ok)
 	clipped(panel.position+Vector2(70,20),target.name,20,305,PAPER,strong)
-	copy(panel.position+Vector2(70,49),line2,18,warn,SMALL)
+	copy(panel.position+Vector2(70,49),line2,18,tint,SMALL)
+	if guided and not guide.rejoin:
+		if not guide.arrived:_trace_marks(guide)
+		return
 	var camera:Camera3D=w.camera
 	if metres<5. or camera.is_position_behind(target.pos):return
 	var pt:Vector2=camera.unproject_position(target.pos)/units

@@ -27,6 +27,7 @@ var train:=0
 var cargo:={}
 var _displayed:={}
 var trail:Array[Vector3]=[]
+var trace:=preload("res://scripts/frontier/play/track_log.gd").new()
 var recording:=false
 var chase:=false
 var energy:=1.
@@ -221,13 +222,31 @@ func leave(force:=false)->bool:
 
 func record()->void:
 	recording=not recording
-	if recording:trail.clear()
-	if rover and (trail.is_empty() or trail.back().distance_to(rover.position)>.2):trail.append(rover.position)
-	w.report("Recording Tern route" if recording else "Route recorded","%d survey points"%trail.size())
+	if recording:
+		if w.pilot.pin.has("trace"):w.pilot.pin={}
+		trail.clear()
+		trace.load_path(trail)
+	if rover and (trail.is_empty() or trail.back().distance_to(rover.position)>.2):trace.append(rover.position)
+	if recording:w.report("Recording Tern route","Step out at the destination to finish")
+	else:w.report("Route recorded",trace.measure()+"  ·  %d survey points"%trail.size())
+
+func has_recording()->bool:
+	return not recording and trace.length>=6. and trail.size()>1
+
+func trail_pin(back:bool)->Dictionary:
+	if not has_recording():return {}
+	var destination:Vector3=trail.front() if back else trail.back()
+	var stop:int=w.works.nearest("terminal",destination,40.)
+	var title:String=("Trail start" if back else "Trail end") if not stop else transit.label(stop)
+	return {"name":title,"pos":destination,"trace":-1 if back else 1}
+
+func trail_reading()->Dictionary:
+	if not driving or not has_recording() or not w.pilot.pin.has("trace"):return {}
+	return trace.read(rover.global_position,w.pilot.pin.trace<0,rover.forward_mps)
 
 func instruments()->Dictionary:
 	if train:return {"name":"RAIL","speed":0.,"charge":1.}
-	var mode:="RECORD" if recording else "KESTREL"
+	var mode:="REC  "+trace.measure() if recording else "KESTREL"
 	if rover.low_range:mode+="  ·  L"
 	if rover.jacked:mode="JACKS  %d m"%ceili(rover.jack_remaining) if rover.jack_remaining>0. else "LOWERING"
 	return {"name":mode,"speed":rover.forward_mps,"charge":energy}
@@ -296,7 +315,7 @@ func drive(dt:float,active:bool)->void:
 		_tracker-=int(_tracker)
 	_last=rover.position
 	if recording and (trail.is_empty() or trail.back().distance_to(rover.position)>6.):
-		trail.append(rover.position)
+		trace.append(rover.position)
 	w.actor.position=rover.position
 	w.actor.yaw=rover.rotation.y
 	_camera(dt)
@@ -397,6 +416,7 @@ func snapshot()->Dictionary:
 func restore(data:Dictionary)->void:
 	transit.restore(data.transit)
 	trail.assign(data.trail)
+	trace.load_path(trail)
 	if data.vehicle:
 		install(w.works.sites[data.vehicle])
 		rover.recover(data.pose)
@@ -422,4 +442,11 @@ func restore(data:Dictionary)->void:
 
 func capacity()->float:return 1600. if upgrade else CAPACITY
 
-func draw_map(chart)->void:transit.draw_map(chart)
+func draw_map(chart)->void:
+	transit.draw_map(chart)
+	if trail.size()<2:return
+	var interval:=maxi(1,ceili(trail.size()/500.))
+	for i in range(0,trail.size()-1,interval):
+		chart._line(trail[i],trail[mini(trail.size()-1,i+interval)],Color("7cebdd"))
+	chart._spot(trail.front(),"REC  01",Color("7cebdd"),5,chart.metres<.5,trail_pin(true))
+	chart._spot(trail.back(),"REC" if recording else "REC  02",Color("7cebdd"),5,chart.metres<.5,trail_pin(false))

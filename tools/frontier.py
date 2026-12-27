@@ -31,6 +31,7 @@ LEGS = {
     "trail": ("ice_trail", []),
     "ice": ("frozen", []),
     "haul": ("first_load", []),
+    "return": ("homeward", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {
