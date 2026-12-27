@@ -117,6 +117,11 @@ LEGS = {
     "orbital_shift": ("orbital_shift", []),
     "integration_hall": ("integration_hall", []),
     "launch_bench": ("launch_bench", []),
+    "upper_intake": ("upper_intake", []),
+    "tanker_tooling": ("tanker_tooling", []),
+    "tanker_shift": ("tanker_shift", []),
+    "ground_crew": ("ground_crew", []),
+    "harrier": ("harrier", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)

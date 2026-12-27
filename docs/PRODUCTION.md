@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The player-input route reaches its first docking from real production. It restores the original lift and uses a return loop for bulky parts, leaves pressure and power active through a working shift, loads two propellants separately and audits the paid manifest on restart. The two repeat services are the next campaign checks.
+
 The front end uses a new flight badge, two in-engine photographs and a true-scale north-up chart of the five districts. Settings separate selection from changes. Preset buttons, value pickers and paired keyboard and gamepad bindings have their own targets. The pause menu, save archive and confirmations share the same controls.
 
 A full workshop can stage reserved products at a local depot if it has a compatible working return conveyor. The factory has to provide both routes, room at the depot and power. Flight operations now show thermal protection, local power shortfalls, the cooling forecast and when the final crew watch begins.

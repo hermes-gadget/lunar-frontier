@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Qualification flight on Low.** `tools/frontier.py --quality low --through harrier` extends the route from the launch bench. Three production chapters passed 179 checks and the final two passed 76. The engineer reconnected the upper store, ordered a tanker, sent 48 liquid parcels to pad 157 and watched the launch and docking. The colony returned in the Mars era with one receipt and automatic resupply still enabled after a restart. At 37,035.8 seconds the colony clock included accelerated shifts. This figure does not measure player hours.
+
 **Expedition and settings screens.** At 1280×720, 859 checks on Low went from an empty title screen through mode and site selection, settings, landing, pause, saving and returning to the colony. The interface worktree also passed the 1024×768 route, 44 display recovery checks and two 12-check restart paths. In the integrated tree 304 preference and binding checks, 28 display checks, 133 access checks and 135 field checks passed. Xvfb cannot stand in for a physical display or a controller.
 
 **Gateway logistics.** The production, transfer and reservation tests passed 975 checks. In a stopped colony, a saved manifest held one tanker, 22 liquid oxygen and 23 liquid hydrogen. Both reservoirs held only vapour. On Low the new build filled and reloaded the paid manifest without draining either gas, passing 18 checks. The spaceport panel identified a thermal hold at 86 °C and the automatic reset below 45 °C, then ran the launch, archive and replay for 41 checks. A separate Low flight from a manually supplied colony passed 55 camera and replay checks.

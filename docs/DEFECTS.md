@@ -94,6 +94,7 @@
 | F88 | Liquid deliveries stopped after ground service took the last liquid from a reservoir containing vapour. | Refill the matching liquid. Count the gas against capacity and keep unfiltered cold plant outlets from taking process gas. Verified on the interrupted colony. |
 | F89 | A thermal trip appeared as a 20 kW shortage and the Gateway watch appeared to reset after docking. | Show the temperature, reset point and cooling forecast. Start displaying the five-minute watch when the final era begins. |
 | F90 | The display recovery baseline could retain an earlier VSync state. | Read the active driver state when opening settings. Checked timeout, cancellation, failed writes and unsupported modes on Xvfb. |
+| F91 | When frames were running without drawing, a fixed frame count could expire before the loading threads finished. | Bound the test by elapsed time and yield during asynchronous loading. Restarted the Low campaign from the assembly checkpoint and completed the flight. |
 
 ## Original campaign archive
 

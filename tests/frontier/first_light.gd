@@ -77,11 +77,14 @@ func cold():
 	await capture("00-title")
 
 func settle():
-	for i in 5000:
-		if not shell.loading:break
-		if not images:OS.delay_msec(4)
+	# Asset staging runs on worker threads. With the render loop disabled
+	# an arbitrary number of fixed frames can pass before a single upload.
+	var deadline:=Time.get_ticks_msec()+180000
+	while shell.loading and Time.get_ticks_msec()<deadline:
+		if not images or not RenderingServer.render_loop_enabled:OS.delay_msec(4)
 		await process_frame
 	await wait(3)
+	if shell.loading:printerr("Still loading ",shell.menu.load_label,"   ",shell.menu.progress)
 	return verify(shell.world!=null and not shell.loading and shell.world.live,"Live session")
 
 func fresh(mode:=0,district:=0):
