@@ -66,7 +66,7 @@ static func build() -> Dictionary:
 	_furniture(d,"lab","Analysis bench",3,Vector3(2,1.6,.9),{"glass":1,"processor":1},"Study field samples and recovered instruments.")
 	_furniture(d,"clinic","Recovery cot",3,Vector3(2.25,1.5,1),{"medical":1,"cloth":1},"Restore suit air and battery three times faster while in this powered room.")
 	_furniture(d,"greenhouse","Cultivation rack",3,Vector3(2,2,.9),{"grow_bed":1,"nutrient":1},"Scrub carbon dioxide across connected rooms. Save 120 W per person with each of the first two racks.")
-	_furniture(d,"observatory","Survey terminal",4,Vector3(1.6,1.6,.75),{"camera":1,"lenses":1},"Long-range survey and weather analysis.")
+	_furniture(d,"observatory","Survey terminal",4,Vector3(1.6,1.6,.75),{"camera":1,"lenses":1},"Spend a survey credit from the lab to mark the nearest uncharted find of your chosen type.")
 	_furniture(d,"recreation","Reading sofa",3,Vector3(2,1,1),{"cloth":2,"plate":1},"A quiet spot for two specialists between watches. Leave room in front of the seat.")
 	_furniture(d,"chair","Chair",1,Vector3(.68,1,.7),{"plate":1},"Compact seat with colour-matched fabric.")
 	_furniture(d,"lamp","Task light",1,Vector3(.42,1.6,.42),{"wire":1,"glass":1},"Warm floor light with a copper reflector.")

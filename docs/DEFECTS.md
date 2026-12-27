@@ -181,6 +181,7 @@
 | F175 | Remapping Survey to Y could display Hold Y + Y. Binding Survey or Put away to Tab or X could make the seams filter inaccessible while scanning. | Resolve distinct shortcuts for the current device while protecting the hold and cancel actions. Test the resulting input events and on-screen hints. |
 | F176 | Low and Medium local lighting rendered identical habitat lamps. High and Ultra had the same limitation. | Set independent fade distances for the four levels. Limit task-light shadows to a short distance near the viewer. |
 | F177 | On the Northglass slope, the roll gauge looked level while the chassis pitched 44° and four tyres hung free. | Wait for sustained power with no useful movement. Show total tilt, wheel contact and the current opposite drive binding. Clear the indication when the driver reverses or releases power. |
+| F178 | Beyond the tenth expedition record the same field notes repeated. With no finds remaining a note pointed to itself. | Give all eighty serials distinct entries, preserve archived coordinates and mark the nearest matching recovered specimen when necessary. |
 
 ## Original campaign archive
 

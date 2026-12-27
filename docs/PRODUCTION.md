@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Each of the eighty expedition logs now has its own title, observation and scientific lead. A depleted area points to a recovered specimen. The survey terminal explains where to get a credit.
+
 A Kestrel pushing into a steep slope can now show its full tilt, planted tyres and the current escape control in the cab and chase views. It leaves normal starts, braking and clearance guidance alone.
 
 Four levels now set how far habitat lights reach, including in new rooms. Near task lights cast shadows at High and Ultra.

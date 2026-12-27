@@ -244,6 +244,8 @@ Open **Field desk → Research**. Each technology lists its work station, era an
 - **Scientific instrument.** Open **Methods** to compare the regular and alternate process, including inputs, outputs, cycle time and power. Confirm your choice to consume one instrument. You can study ahead of the current era. Once the machinery is available, select the known method to plan its output or choose it in the machine's process list.
 - **Survey credit.** Use the secondary action on a known method to repeat the study. The lab keeps enough instruments in the region for all 45 methods. Spend a credit at a powered Survey terminal under **Surveys** to locate a remaining crystal, inclusion, instrument or record. Return to the same page to mark the result again.
 - **Expedition log.** Choose **Transcribe** in Finds. The text and a location remain in **Records**. Mark the coordinates on your visor to investigate.
+
+The region holds 80 distinct records. Each one describes a specimen or an instrument. If you already recovered every find of that type, the entry shows a recovered site.
 - **Resonant crystal.** At a machine, open **Service → Resonant calibration**. Check cycle time and demand at each level before fitting the crystal. A faster drive needs a stronger grid and more cooling.
 - **Refractory inclusion.** Choose **Service → Refractory recovery**. Each inclusion recovers a quarter of the material normally lost in processing and adds 15% drive power. Each process keeps its own residue. The separator contributes up to one extra output per cycle when enough mass and space are available. Remove samples with **Recover** before dismantling the machine.
 

@@ -2,6 +2,9 @@ extends "res://tests/frontier/first_light.gd"
 ## Controlled inventory fixtures. The analysis_bench and reclamation replays
 ## obtain the actual finds in a campaign and operate a press by hand.
 const Manifest=preload("res://scripts/frontier/sim/manifest.gd")
+const Specimens=preload("res://scripts/frontier/sim/specimens.gd")
+const LEADS:=["crystal","instrument","inclusion","instrument","crystal",
+	"inclusion","instrument","crystal","inclusion","instrument"]
 const ALT:="method_compacted_beam"
 var w:Node
 var lab:RefCounted
@@ -88,14 +91,41 @@ func check_surveys()->void:
 	for k in ["crystal","inclusion","instrument","log"]:
 		verify(lab.chart(w,k)=="" and w.pilot.pin.get("item")==k and w.pilot.pin.get("amount")==1,"Pin an actual remaining "+k)
 	verify(lab.remaining()==11,"Spend exactly one credit per success")
-	for i in 10:
+	check_records()
+
+func check_records()->void:
+	if not verify(lab.RECORDS.size()==80 and lab.RECORDS.size()==lab.CATEGORIES.log,"One story per serial"):return
+	var titles:={}
+	var texts:={}
+	var leads:={}
+	# Recover out of order. The first entry the player opens can be the last
+	# sheet the crew left, including when transcribed from the actual desk.
+	var b=w.book
+	for i in range(79,-1,-1):
 		var serial:="log_%03d"%i
 		acquire(serial)
-		verify(lab.transcribe(w,serial).begins_with("Filed") and not w.ops.fragments.has(serial),"Transcribe "+serial)
+		if i==79:
+			b.open("research")
+			b.change_tab(2-b.tab)
+			b.query=serial
+			b.rebuild()
+			if not verify(b.current().get("verb")=="Transcribe","Find the final log in Finds"):return
+			b.invoke(b.current().id,false)
+			b.close()
+		else:verify(lab.transcribe(w,serial).begins_with("Filed"),"Transcribe "+serial)
+		if not verify(serial in lab.notes and not w.ops.fragments.has(serial),"Filed "+serial):return
 		verify(lab.transcribe(w,serial).contains("unavailable"),"Only once per record")
-		if serial in lab.notes:
-			var target:String=lab.notes[serial].target
-			verify(target in w.geo.survey.catalog and w.geo.survey.catalog[target].amount>0,"Record leads to a live signal")
+		var note:Dictionary=lab.notes[serial]
+		var title:String=note.title.substr(6).strip_edges().to_lower()
+		var body:String=note.text.strip_edges().to_lower()
+		verify(note.title.begins_with("%02d    "%(i+1)) and title and title.length()<=20 and title not in titles,"Distinct short title "+serial)
+		verify(body and body.length()<=128 and body not in texts,"Distinct compact text "+serial)
+		var target:Dictionary=w.geo.survey.catalog.get(note.target,{})
+		verify(target.get("item")==LEADS[i%10] and target.amount==1 and note.target not in leads,"Distinct live lead of the original kind "+serial)
+		titles[title]=true
+		texts[body]=true
+		leads[note.target]=true
+	check_archive()
 	var saved:Dictionary=w.snapshot()
 	verify(Manifest.valid(saved),"Spent instruments and recovered logs survive validation")
 	damaged(saved,func(s):s.ops.collection.studies["instrument_008"]="press","standard method study")
@@ -105,6 +135,49 @@ func check_surveys()->void:
 	damaged(saved,func(s):s.ops.collection.notes.erase("log_004"),"lost field record")
 	damaged(saved,func(s):s.industry.learned.clear(),"unknown method proof")
 	damaged(saved,func(s):s.ops.collection.notes["log_006"]=false,"malformed field record")
+
+func check_archive()->void:
+	var old:Dictionary=w.snapshot().duplicate(true)
+	var data:Dictionary=old.ops.collection
+	for i in range(10,80):
+		var first:Dictionary=data.notes["log_%03d"%(i%10)]
+		var repeat:Dictionary=data.notes["log_%03d"%i]
+		repeat.title="%02d    %s"%[i+1,first.title.substr(6)]
+		repeat.text=first.text
+	verify(Manifest.valid(old),"Legacy archive still loads")
+	var restored:=Specimens.new()
+	restored.restore(data)
+	verify(restored.notes==lab.notes,"Refresh repeated text and retain all coordinates")
+	verify(data.notes.log_079.title=="80    A way home","Do not modify the incoming save")
+	restored.restore(restored.snapshot())
+	verify(restored.notes==lab.notes,"Current archive is stable")
+	data.notes.log_079.text="Extra writing on the back"
+	restored.restore(data)
+	verify(restored.notes.log_079==data.notes.log_079,"Leave nonstandard text intact")
+
+	var b=w.book
+	var last:Dictionary=lab.notes.log_079
+	b.open("research")
+	b.change_tab(3-b.tab)
+	b.query=last.title.substr(6)
+	b.rebuild()
+	if not verify(b.rows.size()==1 and b.current().id=="note/log_079" and last.text in b.current().description,"Search a filed title in Records"):return
+	b.invoke(b.current().id,false)
+	verify(not b.visible and w.pilot.pin.get("id")==last.target,"Mark the actual scientific instrument")
+	for i in lab.CATEGORIES.instrument:
+		var serial:="instrument_%03d"%i
+		if serial!=last.target and w.geo.survey.catalog[serial].amount:acquire(serial)
+	var origin:Vector3=w.geo.survey.catalog.log_079.anchor
+	verify(lab._lead(w,origin,"instrument")==last.target,"Reuse a lead only when no other instrument is left")
+	acquire(last.target)
+	var resolved:Dictionary=w.geo.survey.catalog[lab._lead(w,origin,"instrument")]
+	verify(resolved.item=="instrument" and resolved.amount==0,"Exhausted instrument leads still match the story")
+	b.open("research")
+	b.change_tab(3-b.tab)
+	b.query=last.title.substr(6)
+	b.rebuild()
+	verify(b.current().get("readout")=="RECOVERED" and b.current().verb=="","Recovered leads no longer offer to mark")
+	b.close()
 
 func check_installation()->void:
 	var p:=room+Vector3(5,0,0)
