@@ -57,6 +57,45 @@ Reopening the saves in the later reader proves compatibility with those files. A
 
 ---
 
+### Continuing a paid campaign after departure
+
+The following branches use the same settlement as the Low campaign. The extra flights used player controls in headless Godot with normal campaign bills. Colony time includes off-duty shifts. These branches did not capture rendered films or measure frame pacing.
+
+* [Quick turn](../tests/frontier/quick_turn.gd) used one pad. The next tanker arrived 5,136.6 seconds after Flight 03. The operator staged one extra unit of liquid oxygen to cover boil-off. The three legs passed 169 checks.
+* [Two towers](../tests/frontier/two_towers.gd) resumed from `transfer_fuel` **before** Flight 03. The operator built a second pad, loaded it and serviced the two pads in succession. This changes the time of the Mars departure relative to the main log above.
+
+| Flight | Pad | Docking time in colony seconds | Result |
+|---:|---:|---:|---|
+| 01 | 156 | 36,741.4 | Inherited receipt |
+| 02 | 156 | 49,640.6 | Inherited receipt |
+| 03 | 156 | 63,658.3 | Mars departure |
+| 04 | 177 | 63,740.8 | Quick turn and Two towers in 82.5 s |
+| 05 | 156 | 69,542.2 | Second delivery after departure |
+| 06 | 156 | 74,699.3 | Triple watch in 3 h 04 min 01 s |
+
+Each flight used one new tanker and 24 units each of liquid oxygen and liquid hydrogen. The final load left 55 min 59 s to spare. Quick save and reload retained both pads, six receipts, free play and the Daybreak, Second light and Formation prints. The paired route passed 622 checks across completed legs. One interrupted fifth-flight filling process exited with status 143. The tester resumed from its ordinary Hearth quick save at 65,444.4 seconds without repeating the order. All four later flight sequences ran without using Skip. Two early legs were repeated on the checked-in test. Their decoded quick saves matched the originals outside the two wall-clock fields.
+
+To repeat this branch from a clean checkout, first import the game. Set `journey` to the recorded campaign directory. The commands below reuse one disposable profile between legs. Verify the source checkpoint with the archive audit above before copying it.
+
+```sh
+export LF_PROFILE="$(mktemp -d /tmp/lf-two-towers-XXXXXXXX)"
+colony="$LF_PROFILE/godot/app_userdata/Lunar Frontier/colonies"
+mkdir -p "$colony"
+cp "$journey/transfer_fuel/quick.lfc" "$colony/quick.lfc"
+for step in start build factory chill pair factory chill delivery factory chill delivery
+do
+    set --
+    if [ "$step" != start ]
+    then
+        set -- "--$step"
+    fi
+    tools/lf --headless --single-threaded-scene --audio-driver Dummy --fixed-fps 60 \
+        --disable-render-loop -s tests/frontier/two_towers.gd -- --preview "$@" || break
+done
+```
+
+Use `--supervise` to resume a partially completed `--chill` leg from its Hearth quick save. The script expects the preceding chapter's exact layout, campaign inventory and pad numbers.
+
 ## Original game archive
 
 The following records concern the original five-order campaign, before the Expansion 2.0 reset.

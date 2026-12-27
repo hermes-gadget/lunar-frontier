@@ -6,11 +6,13 @@ Start with a pressure suit and a one-way landing pod. Choose where to live, mine
 
 [![Nadir landing at the south pole](captures/frontier/second-shift/nadir.jpg)](docs/GALLERY.md)
 
-[Gameplay gallery](docs/GALLERY.md) · [First Breath film](docs/FOOTAGE.md) · [Native builds](docs/PACKAGING.md) · [Campaign log](docs/CAMPAIGN_QA.md)
+[Gameplay gallery](docs/GALLERY.md) · [First Breath film](docs/FOOTAGE.md) · [Native builds](docs/PACKAGING.md) · [Campaign log](docs/CAMPAIGN_QA.md) · [Benchmarks](docs/BENCHMARK.md)
 
 ## Expansion 2.0 • South Pole
 
-Lunar Frontier is an original offline, single-player Godot game for Linux and Windows PCs. The expansion replaces the earlier five-order campaign with a new region, five landing sites, a manual start, modular pressure habitats, player-built production lines and repeat tanker service. The [verification ledger](docs/QA.md) identifies which sections have been played through so far.
+Lunar Frontier is an original offline, single-player Godot game for Linux and Windows PCs. The expansion replaces the earlier five-order campaign with a new region, five landing sites, a manual start, modular pressure habitats, player-built production lines and repeat tanker service. Check the [playable systems and their limits](docs/RELEASE_SCOPE.md) and the [build verification report](docs/RELEASE_QA.md).
+
+Use the [offline process book](tools/line_book/README.md) to work out a line's ingredients, machines, power and transport. The [flight log](tools/flight_log/README.md) follows a recorded colony through the ending. It includes the unmodified saves and a Linux helper to try a checkpoint in a fresh temporary profile.
 
 **Every normal 2.0 launch removes recognised 1.x colony slots and their recovery copies.** Before switching versions, close the game and back up the [colonies folder](docs/PACKAGING.md#protect-an-earlier-campaign) outside the game’s data directory. Settings and bindings carry over. Use a separate profile to keep the earlier edition playable alongside the expansion.
 

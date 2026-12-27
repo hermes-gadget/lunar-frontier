@@ -2,6 +2,12 @@
 
 ## Expansion 2.0 • first integration
 
+The [release report](RELEASE_QA.md) separates native package checks, the first-play controller run, the Low campaign and the additional paid flights. See the [scope table](RELEASE_SCOPE.md) for tested mechanics, costs and limits.
+
+**5d49d39 release.** All 133 headless Frontier groups and 19 Python tests passed. Three accelerated runs reported Jolt job-capacity warnings. The paced repeats passed 127 checks with no warnings. Extracted Linux binaries covered a new campaign, a campaign before departure, Flight 03 through the autosave and a separate Chapter 001 replay. Each was checked after a second process loaded the profile.
+
+**Frost Basin · two cold loads.** The pilot's 03:55:43 save passed 11 checks on Low with virtual controller input. The 04:05:43 save passed 15, covering a pinned shipment ahead of Programme, the capacity reading, the power forecast and the completed liquid oxygen objective. The first attempt opened the pinned list and toggled tracking in a disposable copy. The repeat selected Programme below it using the original save. Grid 002 had 19 connected Sundials, 87.4 kW of installed peak and no generation until the ridge shadow cleared.
+
 **Power at night.** An independent controller run in Frost Basin showed 0.0 kW of generation and advice to add only 33.6 kW for a 75 kW trial. The two new capacity assertions failed on the previous version. `industrial_power` now passes 140 checks including an isolated source, a disabled tracker, a ridge shadow and an orbital receiver between passes. On Low at 1280 × 720 the operator’s unmodified 03:48:11 save showed Plant 092 on Grid 002, 0.0 kW live, 41.4 kW connected peak and 33.6 kW missing. The oxygen page separates the production target from the optional storage step. The first read before grid dispatch correctly showed Measuring supply. The replay waits for the grid to update.
 
 The blank wall in `survey_prints` expected 14 prints after the fifteenth was added. The corrected fixture checks the title at position 15, the three earned prints and the hint for the first field log separately. It passed 307 checks. The objectives fixture passed 258.
