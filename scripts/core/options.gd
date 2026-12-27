@@ -483,6 +483,9 @@ func render(view: Viewport) -> void:
 
 
 func world_effects(world: Node, force := false) -> void:
+	if world.has_method("apply_preferences"):
+		world.apply_preferences(data,native,quality())
+		return
 	var weather = world.valley.lighting
 	var env: Environment = weather.env
 	var sun: DirectionalLight3D = weather.sun

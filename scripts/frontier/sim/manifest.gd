@@ -1,0 +1,21 @@
+extends RefCounted
+const Pilot:=preload("res://scripts/frontier/sim/pilot_record.gd")
+const DISTRICTS:=["Landing Bench","Meridian Ridge","Frost Basin","Tycho Scar","Hollow Highlands"]
+const BRIEF:=["Level shelves · balanced deposits · long sightlines", "Long daylight · steep freight approaches", "Nearby ice · long periods of shade", "Metal-rich cliffs · scarce volatiles", "Early cave access · broken ground"]
+const FORMAT:=2
+
+static func valid(state:Dictionary)->bool:
+	if state.get("schema")!=FORMAT or not state.get("district") is int or state.district<0 or state.district>=DISTRICTS.size():return false
+	if not state.get("seed") is int or not state.get("next_id") is int or state.next_id<2:return false
+	if not state.get("seconds") is float or state.seconds<0 or not is_finite(state.seconds):return false
+	if not state.get("sandbox") is bool or not state.get("unlimited") is bool or (state.unlimited and not state.sandbox):return false
+	for key in ["actor","pilot","geography","hab","industry","construction","freight","career","port"]:
+		if not state.get(key) is Dictionary:return false
+	if not Pilot.valid(state.pilot):return false
+	for k in ["p","v"]:
+		if not state.actor.get(k) is Vector3 or not state.actor[k].is_finite():return false
+	for k in ["yaw","pitch"]:
+		if not state.actor.get(k) is float or not is_finite(state.actor[k]):return false
+	if not state.career.get("era") is int or state.career.era<0 or state.career.era>9:return false
+	var p:Vector3=state.actor.p
+	return absf(p.x)<8100. and absf(p.z)<8100. and absf(p.y)<12000.

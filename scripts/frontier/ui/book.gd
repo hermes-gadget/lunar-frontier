@@ -1,0 +1,195 @@
+extends "res://scripts/frontier/ui/ledger.gd"
+## Pages are projections of world state. They hold identifiers only so that a
+## dismantled building or a depleted container cannot keep a stale inventory.
+const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Makers:=preload("res://scripts/frontier/ui/plant_pages.gd")
+const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
+const SupplyPages:=preload("res://scripts/frontier/ui/stores.gd")
+const Career:=preload("res://scripts/frontier/sim/career.gd")
+const DESK:={
+	"orders":["Programme","Deliveries and operating milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
+	"craft":["Field fabricator","Turn samples into structural parts","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
+	"inventory":["Inventory","Pack, supplies and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
+	"build":["Construction","Architecture and industrial facilities","Choose a design and aim at the terrain. Turn the projection, then lock it for precise adjustment. All materials stay local."],
+	"links":["Networks","Belts, power leads, pipes and lifts","Connect the output terminal first. Add route points over rough terrain. A link carries only what its destination accepts."],
+	"atlas":["Polar atlas","Survey, geology and live networks","View recent scanner returns and leave a pin on your visor."],
+	"catalog":["Process index","Find a product or trace an ingredient","Inspect rates, power and the machines required for each process. The planner suggests a bill using local stock."],
+	"grid":["Power forecast","Load, reserves and shadow","Review each electrical island, stored energy, the next solar event and predicted generation."],
+	"sites":["Settlements","Inspect, locate or operate a relay","Visit a powered mast before using it from home. Remote construction requires research and a stocked local depot."],
+	"research":["Research","Upgrade tools and analyse lost equipment","Use the field bench inside Hearth and fit a lab to your home to unlock alternate processing methods."],
+	"dispatch":["Freight","Surface routes and interdistrict trains","Drive a route with Kestrel and record the trail. Assign a Tern service or lay an electrified line between bulk stations."],
+	"port":["Spaceport","Tanker service and departure","Bring a permanent launch apron online. Replenish the local tanks and dispatch repeated service flights."],
+	"shift":["Shift clock","Advance to the next event","Stop time compression at a forecast hazard or low reserve. When you are inside a powered room, your suit recharges."],
+	"reference":["Field manual","Controls and engineering references","Read the field notes at any time. Guidance intensity is adjustable in Settings."]
+}
+const HELP:=[
+	["First breath","The wreck has no supplies. Hold the scanner key to choose a mineral. Pulse again to refresh. Approach an outcrop and hold Interact. For your first home collect 10 ore, 4 basalt and 2 silica. Craft four frames, two batches of plate, two batches of tile and two batches of seals. A full raw load exceeds your pack capacity. Craft while you walk."],
+	["Building Hearth","Select Home in Construction. Give the arrow at the entrance at least 13 metres of clear ground. Set the frame on a gentle slope and allow the seal test to finish. At the ramp, cycle the outer hatch. Walk to the middle of the lock, cycle again, then enter the cabin. The suit stows automatically."],
+	["Machine ports","Place a miner on an ore seam. Point its right side toward a press, leaving space between them. Feed a depot from the press. Connect a Sundial to both machines and the depot with wire. One miner delivers 6.67 ore per minute. A press uses two every 18 s. A split line needs more input."],
+	["Construction supply","Your backpack, parked rover and depots within 22 m of the build anchor supply materials in order. Save a selection as a design. Copying excludes physical cargo, charge, air and upgrades. Before removing a powered installation check its connected loads."],
+	["Inside and outside","An ordinary factory stays in vacuum. Use rated decks, walls and ceilings with an air plant and a sealed access port. The reserve gauge includes an extra quarter-volume for emergencies. Bring air from the chemical plant. Costs grow with room volume."],
+	["Geology","Hand samples run out. Permanent seams support miners and slow hand collection of basic minerals. Use excavated spoil to fill low spots. Set width, height, length and slope in tool options. Travel deep into the lava tubes for scientific instruments and natural inclusions."],
+	["Traffic","Build Kestrel with a fabricated chassis. Start recording near a Tern terminal and drive to a second one. Park near a battery for charging. Rail stations carry bulk cargo. Rocket hoppers trade propellant for quick delivery of small quantities."],
+	["Grid protection","Wire separate grids or use pylons for long distances. Priority 0 is served first. Check the Sun forecast and stores before adding a new load. A solar event reduces generation temporarily. Banks and thermal storage bridge outages. Install radiators before running hot machinery."],
+	["Breakdowns","If your reserve runs low, fit a fresh gas cartridge or get to a powered habitat. Emergency recovery leaves a marked cache where you called it. Your tools and essential survival parts stay with you. The colony clock advances by five minutes."],
+	["Survey relays","Connect a mast to power. Switch view within 36 m to inspect from above. Movement pans the camera. Sprint and precision adjust height. Once you have robotics, you can use a visited mast from home to place saved designs with local materials."],
+	["Flight","Unlock orbital engineering at a powered analysis bench. Fill the flight pack at a local hydrogen tank. Engage thrust from the tool wheel. Jump climbs and Precision descends. Release the controls for braking. Leave a landing reserve. A full industrial pack is too heavy to fly."]
+]
+var maker:=Makers.new()
+var projects:=Projects.new()
+var stores:=SupplyPages.new()
+
+func quantity()->int:return context.get("n",1)
+func child(id:String,args:Dictionary={})->void:open(id,args,true)
+func subject()->int:return context.get("id",0)
+func finish(message_text:String)->void:
+	close()
+	w.report("Field kit",message_text)
+
+func populate()->void:
+	match page:
+		"desk":
+			heading("Field desk","Operations   /   "+w.sector(),[])
+			for key in DESK:
+				var d:Array=DESK[key]
+				row(key,d[0],d[1],d[2],"Open","","›",OKAY)
+		"reference":
+			heading("Field manual","Reference",[])
+			for r in HELP:row(r[0],r[0],"Engineering notes",r[1],"")
+		"orders":_orders()
+		"research":_research()
+		"shift":
+			heading("Shift clock","Operations",[],false)
+			for m in [1,5,15,30,60]:
+				row(str(m),"%d minute%s"%[m,"" if m==1 else "s"],"Advance at up to 60×","Stay still during a shift. Power, production, air and transport continue. Interact to stop. Solar event in %d s."%w.net.event_in(),"Start shift")
+		"port":w.port.populate(self)
+		"dispatch":w.freight.transit.populate(self)
+		"build","links","tools","selection","earth","blueprints","hotbar","filter":projects.populate(self)
+		"inventory","transfer","craft","equipment","vehicle":stores.populate(self)
+		_:maker.populate(self)
+
+func _orders()->void:
+	heading(w.career.name_for(),"Programme  /  Era %02d"%mini(9,w.career.era+1),["Objectives","Shipment","Unlocks","History"],false)
+	if w.sandbox:
+		row("sandbox","Sandbox","No mandatory orders","All technologies are available. You can build a functioning spaceport and launch from this settlement.","")
+		return
+	match tab:
+		0:
+			var index:=0
+			for goal in w.career.checks(w):
+				row("task"+str(index),goal.title,goal.note,goal.note+"\n\n"+Career.FOCUS[w.career.era],"View shipment" if goal.title=="Deliver programme stock" else "","", "DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+				index+=1
+		1:
+			var depot:int=w.works.nearest("depot",w.actor.position,13.)
+			if not depot:depot=w.works.nearest("hearth",w.actor.position,13.)
+			if w.career.demand().is_empty():
+				row("none","No cargo due","Infrastructure qualification",Career.FOCUS[w.career.era],"")
+				return
+			row("deliver","Hand over goods","At Hearth or a construction depot","Outstanding\n"+w.goods(w.career.outstanding())+"\n\nOnly requested stock is consumed. Partial deliveries count.","Deliver here","","IN RANGE" if depot else "TRAVEL",OKAY if depot else WARN)
+			for key in w.career.demand():
+				var qty:int=w.career.demand()[key]
+				row("plan/"+key,w.item(key),"Required for "+w.career.name_for(),"Use the planner to trace missing inputs.","Plan parts","","%d / %d"%[w.career.deliveries.get(key,0),qty])
+		2:
+			for i in Career.ERAS.size():
+				var names:PackedStringArray=[]
+				for card in w.works.cards.values():
+					if card.era==i:names.append(card.name)
+				row(str(i),Career.ERAS[i],"%d designs"%names.size(),Career.FOCUS[i]+"\n\n"+"  ·  ".join(names),"","","OPEN" if i<=w.era() else "LOCKED")
+		3:
+			for r in w.career.receipts:
+				row(str(r.era),Career.ERAS[r.era],"%.1f hours"%(r.time/3600.),"Delivered\n"+w.goods(r.delivered),"")
+			for note in w.ops.history:row(note,note,"Field log","Recovered during this expedition.","")
+
+func _research()->void:
+	heading("Research","Settlement science",["Technology","Alternate methods","Finds"])
+	if tab==0:
+		for k in Career.TECH:
+			var t:Array=Career.TECH[k]
+			var here:bool=w.career.room_here(w,t[2])
+			row("tech/"+k,t[1],Career.ERAS[t[0]]+"  /  "+w.works.cards[t[2]].name,t[4]+"\n\n"+w.goods(t[3])+"\n\n"+("Station in range" if here else "Work from inside the corresponding room."),"Install" if not w.career.has(k) else "","","FITTED" if w.career.has(k) else "RESEARCH")
+	elif tab==1:
+		for r in w.net.recipes.values():
+			if not r.alternate:continue
+			row("method/"+r.id,r.name,Career.ERAS[r.era]+"  /  "+w.net.cards[r.maker].name,"Consumes one recovered instrument at an analysis bench.\n\n"+w.goods(r.inputs)+"\n→ "+w.goods(r.outputs),"Analyse" if not w.net.learned.has(r.id) else "","","KNOWN" if w.net.learned.has(r.id) else "1 FIND")
+	else:
+		for id in w.ops.fragments:
+			var key:String=w.ops.fragments[id]
+			row(id,w.item(key),id,"Fit crystals to boost machine speed and inclusions for waste recovery. Each upgrade increases heat. Study instruments at a powered analysis bench.","")
+
+func invoke(id:String,aux:bool)->void:
+	match page:
+		"desk":
+			if id=="atlas":
+				close()
+				w.map.open()
+			else:child(id,{"id":0})
+		"orders":
+			if id.begins_with("task"):change_tab(1)
+			elif id=="deliver":
+				var desk:int=w.works.nearest("depot",w.actor.position,13.)
+				if not desk:desk=w.works.nearest("hearth",w.actor.position,13.)
+				tip(w.career.deliver(w,desk))
+			elif id.begins_with("plan/"):
+				var k:=id.substr(5)
+				child("plan",{"item":k,"n":w.career.outstanding().get(k,1)})
+		"research":
+			if id.begins_with("tech/"):tip(w.career.research(w,id.substr(5)))
+			elif id.begins_with("method/"):tip(w.ops.analyse(id.substr(7)))
+		"shift":
+			close()
+			w.advance(int(id)*60)
+		"port":w.port.invoke(self,id,aux)
+		"dispatch":w.freight.transit.invoke(self,id,aux)
+		"build","links","tools","selection","earth","blueprints","hotbar","filter":projects.invoke(self,id,aux)
+		"inventory","transfer","craft","equipment","vehicle":stores.invoke(self,id,aux)
+		_:maker.invoke(self,id,aux)
+
+func adjust(by:int)->void:
+	if page in ["craft","transfer","inventory","plan"]:
+		var values:=[1,2,4,8,10,12,16,20,24,32,50,100]
+		if page in ["transfer","inventory"]:values.append(99999)
+		context.n=values[posmod(values.find(quantity())+by,values.size())]
+		rebuild()
+	elif page=="tools":projects.adjust(self,by)
+	elif page=="dispatch" and w.freight.transit.has_method("adjust"):w.freight.transit.adjust(self,by)
+	else:change_tab(by)
+
+func extra_input(e:InputEvent)->bool:
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_TAB and page=="desk":
+			close()
+			return true
+		if page=="build" and e.keycode>=KEY_0 and e.keycode<=KEY_9 and not current().is_empty():
+			var number:=int(e.keycode)-KEY_0
+			if current().id in w.works.cards:
+				w.pilot.hotbar[number]=current().id
+				tip("Assigned to "+str(number))
+				return true
+	if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK:
+		close()
+		return true
+	if page in ["inventory","build"] and close_shortcut(e,page,[KEY_Y] if page=="build" else []):
+		close()
+		return true
+	return false
+
+func illustration(rect:Rect2,entry:Dictionary)->void:
+	if rect.size.y<55:return
+	if page in ["inventory","transfer","craft","plan"]:
+		var pos:=Vector2(rect.position.x,rect.end.y-43)
+		action_button(Rect2(pos,Vector2(55,42)),"−","prev")
+		action_button(Rect2(pos+Vector2(225,0),Vector2(55,42)),"+","next")
+		copy(pos+Vector2(140,22),"ALL" if quantity()>100 else "× %d"%quantity(),22,PAPER,SMALL,.5)
+		if page=="craft" and not w.ops.forge.is_empty():
+			var f:Dictionary=w.ops.forge
+			var r:Dictionary=w.net.recipes[f.key]
+			var box:=Rect2(pos+Vector2(308,18),Vector2(rect.size.x-313,7))
+			draw_rect(box,BORDER)
+			box.size.x*=clampf(f.time/r.seconds,0.,1.)
+			draw_rect(box,OKAY)
+	elif page=="tools":
+		var p:=Vector2(rect.position.x,rect.end.y-43)
+		action_button(Rect2(p,Vector2(128,42)),"−","prev")
+		action_button(Rect2(p+Vector2(143,0),Vector2(128,42)),"+","next")
+	elif page=="build" and rect.size.y>130. and w.works.cards.has(entry.id):
+		projects.diagram(self,rect,w.works.cards[entry.id])

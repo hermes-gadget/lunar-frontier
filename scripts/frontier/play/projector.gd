@@ -1,0 +1,465 @@
+extends Node3D
+## Building, excavation and routing use the same world-space ray and pivot.
+## Geometry displayed in the visor is exactly the transaction committed on use.
+var w:Node
+var tool:=""
+var kind:=""
+var yaw:=0
+var paint:=0
+var style:="single"
+var nudge:=Vector3.ZERO
+var locked:=false
+var fixed:=Vector3.ZERO
+var anchor:={}
+var start:=0
+var via:=[]
+var tier:=1
+var filter:=""
+var plan_index:=-1
+var selection:=[]
+var size_m:=Vector3(4.,4.,6.)
+var slope:=0.
+var title:=""
+var subtitle:=""
+var problem:=""
+var target:=0
+var mast:=0
+var remote:=0
+var focus:=Vector3.ZERO
+var tilt:=-.84
+var direction:=0.
+var altitude:=17.
+var _point:=Vector3.ZERO
+var _stroke:=ImmediateMesh.new()
+var _glow:=ImmediateMesh.new()
+var _active:=[]
+var _wires:=[]
+var _op:={}
+var _route:={}
+var _timer:=0.
+var _repeat:=0.
+var _cooldown:=0.
+var _offset:=0.
+var _fine:=false
+var _previous:={}
+var _proposal:={}
+var _boxes:=[]
+var _paths:=[]
+var _last_ray:={}
+var _ghost:Node3D
+var _ghost_kind:=""
+var _signal:=ShaderMaterial.new()
+const READY:=Color("6af1d2")
+const FAIL:=Color("ff8058")
+const PALE:=Color("ffcf77")
+
+func setup(owner:Node)->void:
+	w=owner
+	_signal.shader=preload("res://shaders/field_projection.gdshader")
+	for mesh in [_stroke,_glow]:
+		var part:=MeshInstance3D.new()
+		add_child(part)
+		part.mesh=mesh
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m:=StandardMaterial3D.new()
+		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo=true
+		m.no_depth_test=mesh==_stroke
+		m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode=BaseMaterial3D.CULL_DISABLED
+		m.render_priority=30 if mesh==_stroke else 25
+		part.material_override=m
+
+func select(mode:String,key:="",plan:=-1)->void:
+	cancel(false)
+	tool=mode
+	kind=key
+	if mode=="stamp":plan_index=plan
+	if mode=="link":
+		w.net_view.ports(key)
+		filter=""
+	if mode=="place":
+		var forward:Vector3=-w.camera.global_basis.z
+		yaw=posmod(roundi(atan2(-forward.x,-forward.z)/(PI*.5))+2,4)
+	if mode=="earth":
+		size_m=Vector3.ONE*2. if key in ["dig","fill"] else Vector3(6,5,8)
+		yaw=posmod(roundi(w.actor.yaw/(PI*.5)),4)
+		if key=="tunnel":_offset=-.5
+	w.controls.build_context(true)
+	_timer=0.
+
+func cancel(exit_mast:=true)->void:
+	tool=""
+	_clear_ghost()
+	kind=""
+	title=""
+	subtitle=""
+	problem=""
+	nudge=Vector3.ZERO
+	locked=false
+	anchor.clear()
+	start=0
+	via=[]
+	selection=[]
+	_offset=0.
+	_previous={}
+	plan_index=-1
+	_stroke.clear_surfaces()
+	_glow.clear_surfaces()
+	w.net_view.ports("")
+	w.controls.build_context(false)
+	if exit_mast:
+		mast=0
+		remote=0
+		w.hab_view.isolate()
+
+func undo_step()->bool:
+	if not via.is_empty():via.pop_back()
+	elif start:start=0
+	elif not anchor.is_empty():anchor.clear()
+	elif locked:
+		locked=false
+		nudge=Vector3.ZERO
+	elif tool!="":cancel(false)
+	elif mast:cancel()
+	else:return false
+	return true
+
+func survey(id:int=0)->void:
+	if mast and not id:
+		cancel()
+		return
+	var here:Vector3=w.actor.position
+	if not id:id=w.works.nearest("mast",here,36.)
+	if not id or not w.works.power(id):
+		w.report("Survey mast","Stand within 36 m of a powered relay")
+		return
+	if here.distance_to(w.works.sites[id].pos)>36.:
+		if not (w.works.remote_ok(id) and (w.career.has("robotics") or w.sandbox) and w.actor.comfortable):
+			w.report("Remote survey","Visit the site and supply a powered relay and depot. Operate it from home.")
+			return
+		remote=id
+	mast=id
+	focus=w.works.sites[id].pos
+	direction=w.actor.yaw
+	altitude=17.
+	tilt=-.96
+	w.report("Relay %03d"%id,"Move to pan · look to orbit · jump and precision to elevate")
+
+func orbit(dt:float,active:bool)->void:
+	if not mast:return
+	if not w.works.power(mast) or (remote and (not w.works.remote_ok(remote) or not w.actor.comfortable)):
+		w.report("Survey link lost","Check mast power and atmosphere")
+		cancel()
+		return
+	if active:
+		var change:Vector2=w.controls.look(dt)
+		direction-=change.x
+		tilt=clampf(tilt-change.y,-1.54,-.38)
+		var axis:Vector2=w.controls.walk()
+		focus+=Vector3(axis.x,0,axis.y).rotated(Vector3.UP,direction)*dt*maxf(8.,altitude*.65)
+		var base:Vector3=w.works.sites[mast].pos
+		focus=base+(focus-base).limit_length(36.)
+		altitude=clampf(altitude+dt*12.*(float(w.controls.held("jump"))-float(w.controls.held("slow"))),4.,65.)
+	var pose:=Basis(Vector3.UP,direction)*Basis(Vector3.RIGHT,tilt)
+	w.camera.transform=Transform3D(pose,focus+pose.z*altitude)
+
+func input(event:InputEvent)->bool:
+	if tool=="":return false
+	if w.controls.pressed(event,"back"):return undo_step()
+	if w.controls.pressed(event,"survey"):
+		if tool=="selection":
+			w.book.open("selection")
+			return true
+		if tool=="link" and start:
+			via.append(_point+Vector3.UP*maxf(.6,1.+_offset))
+			return true
+		locked=not locked
+		fixed=_point
+		if not locked:nudge=Vector3.ZERO
+		return true
+	if w.controls.pressed(event,"wheel"):
+		w.book.open("tools")
+		return true
+	if w.controls.pressed(event,"left") or w.controls.pressed(event,"right"):
+		var sign_turn:=1 if w.controls.pressed(event,"right") else -1
+		if w.controls.held("slow"):_offset+=sign_turn*.25
+		else:yaw=posmod(yaw+sign_turn,4)
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		_offset+=(1. if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.)*(.25 if w.controls.held("slow") else 1.)
+		return true
+	if event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+		var change:=Vector3(int(event.keycode==KEY_RIGHT)-int(event.keycode==KEY_LEFT),0,int(event.keycode==KEY_DOWN)-int(event.keycode==KEY_UP))
+		nudge+=change.rotated(Vector3.UP,roundf(w.actor.yaw/(PI*.5))*PI*.5)*.25
+		return true
+	if w.controls.tool_pressed(event) or w.controls.pressed(event,"use"):
+		apply()
+		return true
+	return false
+
+func _aim()->void:
+	var p:Vector3=w.camera.position
+	var d:Vector3=-w.camera.global_basis.z
+	var reach:=95. if mast else 26.
+	_last_ray=w.cast_ray(p,p+d*reach)
+	target=w.hit_id(_last_ray)
+	var at:Vector3=_last_ray.get("position",p+d*reach)
+	if not target and tool in ["link","selection","dismantle","sample"]:
+		target=w.nearest_terminal(at,3.5,tool=="link")
+	if locked:at=fixed
+	_point=at
+	_fine=w.controls.held("slow")
+	_active=[]
+	_wires=[]
+	_boxes=[]
+	_paths=[]
+	title=""
+	problem=""
+	subtitle=""
+	if not locked and (_last_ray.is_empty() or (mast and at.distance_to(w.works.sites[mast].pos)>42.)):
+		problem="Aim at a reachable surface"
+		title=problem
+		return
+	if remote and tool!="stamp":
+		problem="Remote survey · choose a saved design"
+		title=problem
+		return
+	match tool:
+		"place","stamp":_place_preview()
+		"earth":_earth_preview()
+		"link":_wire_preview()
+		"selection","dismantle","sample":_pick_preview()
+	if problem!="":subtitle=problem
+
+func _place_preview()->void:
+	var at:=_point
+	if tool=="stamp":
+		var plan:Dictionary=w.works.stamp(plan_index,at+nudge+Vector3.UP*_offset,yaw)
+		_active=plan.parts
+		_wires=plan.links
+		title=plan.name
+	else:
+		var piece:Dictionary=w.works.snap(kind,at,yaw,_fine,paint)
+		piece.pos+=nudge+Vector3.UP*_offset
+		if anchor.is_empty():_active=[piece]
+		else:_active=w.hab.cell_range(anchor,piece.pos,style)
+		title=w.works.cards[kind].name
+		if style!="single" and w.hab.catalog.has(kind):
+			title+="   /   "+style+"   ×%d"%_active.size()
+	for p in _active:
+		_boxes.append(w.works.box(p))
+		if p.kind=="hearth":
+			var dir:=Vector3.FORWARD.rotated(Vector3.UP,p.yaw*PI*.5)
+			var point:Vector3=p.pos+dir*12.6
+			_paths.append([point+dir*2.,point,point+dir+dir.cross(Vector3.UP)*.6,point,point+dir-dir.cross(Vector3.UP)*.6])
+		if p.kind in w.net.cards:
+			var dir:=Vector3.RIGHT.rotated(Vector3.UP,p.yaw*PI*.5)
+			var mid:Vector3=w.works.box(p).get_center()
+			_paths.append([mid,mid+dir*1.6,mid+dir+Vector3.UP*.35,mid+dir*1.6,mid+dir-Vector3.UP*.35])
+	var key:={"first":_active.front(),"end":_active.back(),"count":_active.size(),"revision":w.works.revision,"geo":w.geo.revision}
+	if key!=_previous or _cooldown<=0.:
+		_previous=key
+		_proposal=w.works.proposal(_active,remote)
+		_cooldown=.4
+	problem=_proposal.error
+	if not _proposal.has("receipt"):return
+	var receipt:Dictionary=_proposal.receipt
+	if problem=="" and not receipt.missing.is_empty():problem="Need "+w.goods(receipt.missing)
+	if problem=="":
+		var names:PackedStringArray=[]
+		for line in receipt.lines:names.append(w.works.source_names[line.id])
+		subtitle="Unlimited materials" if w.unlimited else " + ".join(names)+"    /    "+w.goods(_proposal.cost)
+	if locked:title+="    ·    Locked"
+	if _offset!=0.:title+="    %+.2f m"%_offset
+
+func _earth_preview()->void:
+	var at:=_point+nudge+Vector3.UP*_offset
+	var turn:=yaw*PI*.5
+	if kind=="tunnel":at+=Vector3.FORWARD.rotated(Vector3.UP,turn)*(size_m.z*.5-.75)
+	_op={"mode":kind,"pos":at,"size":size_m,"yaw":turn,"slope":slope}
+	if _previous!=_op or _cooldown<=0.:
+		_previous=_op.duplicate()
+		_proposal=w.ops.terrain(_op,false)
+		_cooldown=.3
+	if _proposal.has("bounds"):_boxes.append(_proposal.bounds)
+	title=kind.capitalize()+"    /    %.1f m wide   %+.1f m"%[size_m.x,_offset]
+	if _proposal.ok:subtitle="Cut %.1f m³    Fill %.1f m³    Spoil %.1f m³"%[_proposal.cut,_proposal.fill,w.ops.spoil]
+	else:problem=_proposal.reason
+
+func _wire_preview()->void:
+	if start and not w.net.machines.has(start):start=0
+	title=kind.capitalize()+"   /   "+("Choose source" if not start else "Choose destination")
+	if target not in w.net.machines:target=0
+	if start:
+		_route={"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
+		if target:
+			_paths.append(w.net.path(kind,start,target,via))
+			problem=w.works.validate_wire(_route)
+			if problem=="":subtitle=w.goods(w.works.line_cost(_route))
+		else:
+			_paths.append([w.net.port(start,kind,true)]+via+[_point+Vector3.UP*(1.+_offset)])
+			subtitle="Survey to add a waypoint · %.2f m"%(1.+_offset)
+		if w.works.sites.has(start):_boxes.append(w.works.box(w.works.sites[start]))
+	if target and w.works.sites.has(target):
+		_boxes.append(w.works.box(w.works.sites[target]))
+		title+="    ·    "+w.works.cards[w.works.sites[target].kind].name
+	elif not start:problem="Aim at a machine or terminal"
+
+func _pick_preview()->void:
+	title=tool.capitalize()
+	if tool=="selection":title+="    /    %d selected"%selection.size()
+	for id in selection:
+		if w.works.sites.has(id):_boxes.append(w.works.box(w.works.sites[id]))
+	if w.works.sites.has(target):
+		var p:Dictionary=w.works.sites[target]
+		title+=" · "+w.works.cards[p.kind].name
+		_boxes.append(w.works.box(p))
+	elif w.net.links.has(target) and tool=="dismantle":
+		title+=" · "+w.net.links[target].kind
+		_paths.append(w.net.links[target].path)
+	else:
+		problem="Aim at an installed piece"
+		return
+	if tool=="dismantle":
+		problem=w.works.can_remove(target)
+		subtitle="Recover "+w.goods(w.works.bills.get(target,{}))
+	if tool=="selection":subtitle="Select pieces, then "+w.controls.hint("survey")+" to review"
+
+func apply()->void:
+	if _repeat>0.:return
+	_aim()
+	if problem!="":
+		w.report("Cannot place",problem)
+		return
+	var err:=""
+	match tool:
+		"place","stamp":
+			if tool=="place" and style!="single" and w.hab.catalog.has(kind) and anchor.is_empty():
+				anchor=_active[0].duplicate()
+				return
+			err=w.works.place(_active,remote,_wires)
+			if err=="":
+				anchor.clear()
+				nudge=Vector3.ZERO
+				locked=false
+				if kind in ["hearth","kestrel","pad"]:cancel(false)
+		"earth":
+			var result:Dictionary=w.ops.terrain(_op,true)
+			if not result.ok:err=result.reason
+			_repeat=.18
+		"link":
+			if not start:start=target
+			elif target:
+				err=w.works.connect_line(_route)
+				if err=="":
+					start=0
+					via=[]
+			else:via.append(_point+Vector3.UP*maxf(.6,1.+_offset))
+		"sample":select("place",w.works.sites[target].kind)
+		"dismantle":err=w.works.dismantle(target)
+		"selection":
+			if target in selection:selection.erase(target)
+			else:selection.append(target)
+	if err!="":w.report("Field kit",err)
+	else:
+		w.audio.one("lock","Suit",-.5,1.12)
+		w.controls.rumble(.12,.19,.09)
+	_previous={}
+	_timer=0.
+
+func footer()->String:
+	var ctl=w.controls
+	if tool=="link":return "%s   Connect    %s   Waypoint    %s   Undo point    %s   Options"%[ctl.hint("action"),ctl.hint("survey"),ctl.hint("back"),ctl.hint("wheel")]
+	if tool in ["selection","sample","dismantle"]:return "%s   Apply    %s   Finish    %s   Options"%[ctl.hint("action"),ctl.hint("back"),ctl.hint("wheel")]
+	return "%s  Place    %s / %s  Rotate    %s  Lock    %s  Adjust    %s  Cancel"%[ctl.hint("action"),ctl.hint("left"),ctl.hint("right"),ctl.hint("survey"),ctl.hint("wheel"),ctl.hint("back")]
+
+func preview(dt:float)->void:
+	_repeat-=dt
+	_cooldown-=dt
+	if tool=="":return
+	_timer-=dt
+	if _timer>0.:return
+	_timer=.055 if tool!="earth" else .12
+	_aim()
+	_stroke.clear_surfaces()
+	_glow.clear_surfaces()
+	if _ghost:_ghost.hide()
+	if _boxes.is_empty() and _paths.is_empty():return
+	var tint:=READY if problem=="" else FAIL
+	if tool=="dismantle":tint=PALE
+	var model:=false
+	if _active.size()==1 and tool in ["place","stamp"]:model=_hologram(_active[0],tint)
+	_stroke.surface_begin(Mesh.PRIMITIVE_LINES)
+	if not model and not _boxes.is_empty():_glow.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for bounds:AABB in _boxes:
+		if model:
+			for idx in [0,1,4,5]:
+				var pt:=bounds.get_endpoint(idx)
+				for axis in [1,2,4]:
+					var delta:=bounds.get_endpoint(idx^axis)-pt
+					_segment(pt,pt+delta.limit_length(.75),tint)
+			continue
+		for i in 8:
+			for bit in [1,2,4]:
+				if i&bit:continue
+				_segment(bounds.get_endpoint(i),bounds.get_endpoint(i|bit),tint)
+		for face in [[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[0,2,6,4],[1,3,7,5]]:
+			for i in [0,1,2,2,3,0]:
+				_glow.surface_set_color(Color(tint,.13))
+				_glow.surface_add_vertex(bounds.get_endpoint(face[i]))
+	if not model and not _boxes.is_empty():_glow.surface_end()
+	for path in _paths:
+		for i in range(1,path.size()):_segment(path[i-1],path[i],tint)
+	_stroke.surface_end()
+
+func _segment(a:Vector3,b:Vector3,tint:Color)->void:
+	_stroke.surface_set_color(tint)
+	_stroke.surface_add_vertex(a)
+	_stroke.surface_set_color(tint)
+	_stroke.surface_add_vertex(b)
+
+func _clear_ghost()->void:
+	if _ghost:
+		_ghost.hide()
+		_ghost.queue_free()
+		_ghost=null
+	_ghost_kind=""
+
+func _hologram(piece:Dictionary,tint:Color)->bool:
+	if piece.kind!=_ghost_kind:
+		_clear_ghost()
+		var model:Node3D
+		if piece.kind in w.hab.catalog:
+			var p:Dictionary=piece.duplicate()
+			p.id=-1
+			model=w.hab_view._spawn(p,true)
+		elif piece.kind in w.net.cards:
+			model=w.net_view._station({"kind":piece.kind,"ore":piece.get("ore","ore"),"id":-1,
+				"pos":piece.pos,"yaw":piece.yaw*PI*.5,"size":w.net.cards[piece.kind].size},true)
+		elif piece.kind=="kestrel":model=preload("res://assets/rover/kestrel_s6.glb").instantiate()
+		elif piece.kind=="pad":model=preload("res://scripts/structures/launch_site.gd").make("launch",false)
+		else:return false
+		_ghost=Node3D.new()
+		add_child(_ghost)
+		_collect_meshes(model,Transform3D.IDENTITY)
+		model.free()
+		_ghost_kind=piece.kind
+	_signal.set_shader_parameter("signal_color",tint)
+	_ghost.position=piece.pos
+	_ghost.rotation.y=piece.yaw*PI*.5
+	_ghost.show()
+	return true
+
+func _collect_meshes(branch:Node3D,pose:Transform3D)->void:
+	# Flatten presentation only. Ghosts must never have collision, lights,
+	# scripted ticking, power accounts, storage or any other gameplay state.
+	if branch is MeshInstance3D and branch.mesh:
+		var model:=MeshInstance3D.new()
+		model.mesh=branch.mesh
+		model.transform=pose
+		model.material_override=_signal
+		model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ghost.add_child(model)
+	for child in branch.get_children():
+		if child is Node3D and child.visible:_collect_meshes(child,pose*child.transform)

@@ -29,3 +29,6 @@ __pycache__/
 
 # Original Kestrel maps are loaded through the GLB.
 /assets/rover/textures/*.import
+
+# Local expansion design document
+/docs/EXPANSION_PLAN.md

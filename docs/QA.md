@@ -1,5 +1,22 @@
 # Verification ledger
 
+## Expansion 2.0 • first integration
+
+Run `tools/check.sh --frontier` from the project root after importing with Godot 4.8. Twelve isolated trials passed. These include 757 terrain checks, 399 habitation checks, the catalogue audit (244 items, 363 processes, 45 alternatives), production, freight, port, profile reset and input replays. System tests use controlled fixtures. They do not establish campaign completion.
+
+```sh
+export LF_PROFILE="$(mktemp -d /tmp/lf-field-XXXXXXXX)"
+export LF_FRAMES="$PWD/build/frontier/opening"
+tools/lf --single-threaded-scene --fixed-fps 60 --rendering-method gl_compatibility \
+  -s tests/frontier/field_run.gd -- --preview --quality=low
+```
+
+The Low replay uses Godot input events, a fresh save and normal inventory rules. It reads player and world state for aim and assertions. It renders selected frames to keep software rendering manageable. At Landing Bench, seed 115810, it passed 48 checks through the first save. The route gathers 10 iron breccia, four basalt and two silica, makes all four construction materials, places Hearth and enters through both lock doors. This rehearsed route takes about 164 simulation seconds. It gives no estimate of a human first playthrough. A separate 18-check replay covers keyboard and synthetic controller navigation, map, crafting, inventory and quick restore before construction.
+
+Review hardware uses Xvfb and Mesa llvmpipe. VSync cannot be changed here. The native Windows runtime, physical controller and target GPU remain open. See [defects](DEFECTS.md).
+
+## Original campaign archive
+
 ## Release checks
 
 The clean GitHub checkout at `6bfff9e` passed **131 of 131 cases**, each in a separate profile. This includes 42 scene replays with drawing disabled. The [campaign report](CAMPAIGN_QA.md) covers a second clean run from landing to free play with 2,658 input checks at 48 stops. There is separate [independent player evidence](#independent-route-from-the-fifth-order-to-mars) and a [gallery](GALLERY.md) from the actual game.

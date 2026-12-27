@@ -1,5 +1,18 @@
 # Open issues and verification gaps
 
+## Expansion 2.0
+
+| ID | Observation | Next check |
+|---|---|---|
+| F01 | Fixed the ramp prompt opening the inspection menu outside lock range. The replay now walks through both doors. | Revisit after building a second module |
+| F02 | A full placement mesh masked the entrance. Replaced with a translucent projection and relit the cabin. | Verify placement, gauges and interior at multiple resolutions |
+| F03 | Breathable status changes in the cabin while an EVA glove remains visible. | Inspect the complete transition including crew |
+| F04 | The automated opening is substantially faster than the design target. | Obtain a first-time route and tune resource decisions |
+| F05 | The prior benchmark, field guide and long campaign replay describe the five-order game. | Replace their active routes before release |
+| F06 | The port, network and train tests use component fixtures. | Independently validate progression without grants through departure |
+
+## Original campaign archive
+
 | ID | Observation | Next check |
 |---|---|---|
 | D01 | Xvfb OpenGL backend could not change VSync. Current Display and benchmark reports show the mode returned by the backend | Compare requested and effective modes on physical hardware |

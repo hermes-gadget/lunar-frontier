@@ -1,5 +1,13 @@
 # Production board
 
+## Expansion 2.0
+
+The first integration joins the new polar region, excavation, modular rooms, production, dispatch and spaceport to one playable session. The opening replay covers a bare landing through the first breathable home. Upcoming checks move from occupied structures and two-storey production to interdistrict transport, crew, research and a sustained Mars service. Verify each stage with ordinary player inputs, fault recovery and save restoration. Follow with clean native packaging and independent play.
+
+See [Frontier controls](FRONTIER.md), [verification](QA.md) and [known gaps](DEFECTS.md). The detailed working design is kept local.
+
+## Original campaign archive
+
 **Finish at midnight UK time, Saturday 26 into Sunday 27 December 2026 (00:00 GMT).** This replaces the original 24-hour cutoff.
 
 ## Final shift

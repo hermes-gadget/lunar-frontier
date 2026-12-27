@@ -1,0 +1,233 @@
+extends RefCounted
+const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+
+func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
+
+func _recipe(b,r:Dictionary,config:=false)->void:
+	var w:Node=b.w
+	var note:=_station(w,r.maker)+"    /    %.1f s"%r.seconds
+	var desc:String="Input   /   "+(w.goods(r.inputs) if not r.inputs.is_empty() else "Geological seam")+"\n\nOutput   /   "+w.goods(r.outputs)
+	desc+="\n\n%.2f cycles/min    ·    %.2f kW"%[60./r.seconds,r.kw]
+	if r.alternate:desc+="\nRecovered field method"
+	var known:bool=w.sandbox or (r.era<=w.era() and (not r.alternate or w.net.learned.has(r.id)))
+	var verb:="Configure" if config else "Plan output"
+	b.row(r.id,r.name,note,desc,verb if known else "View requirements","",("SET" if config and w.net.machines[b.subject()].recipe==r.id else "ERA %02d"%(r.era+1)),b.OKAY if known else b.WARN)
+
+func _control(b,id:int)->void:
+	var w:Node=b.w
+	if not id in w.works.sites:return
+	var p:Dictionary=w.works.sites[id]
+	var card:Dictionary=w.works.cards[p.kind]
+	b.heading(card.name,"Station   /   %03d"%id,["Operation","Network","Service"],false)
+	var m:Dictionary=w.net.machines.get(id,{})
+	var hab:bool=id in w.hab.pieces
+	if b.tab==1:
+		if not m.is_empty():
+			b.row("connect","Route a connection","Power and materials","Select a network type. The first compatible port will be the source.","Connect")
+			b.row("forecast","Power outlook","Generation, losses and reserves",_forecast(w,id),"All grids")
+		for link in w.net.links.values():
+			if link.a!=id and link.b!=id:continue
+			var other:int=link.b if link.a==id else link.a
+			var label:String=w.works.cards[w.works.sites[other].kind].name
+			b.row("line/"+str(link.id),label,"To" if link.a==id else "From",_stats(w,link),"Inspect line","",link.kind.to_upper())
+		return
+	if b.tab==2:
+		if not m.is_empty():
+			b.row("toggle","Breaker","Closed" if m.enabled else "Open","Isolate the machine from the supply. The physical wiring remains.","Switch off" if m.enabled else "Switch on")
+			b.row("priority","Grid priority","Level "+str(m.priority),"0 remains powered longest. Use 3 for interruptible industrial loads.","Cycle")
+			if m.recipe!="":
+				b.row("crystal","Resonant calibration","%d / 3 fitted"%m.boost,"+25%, +50% or +100% process speed. Increased power and heat.","Install","Recover")
+				b.row("inclusion","Refractory recovery","%d / 3 fitted"%m.recovery,"Recover eligible material from process waste at increased thermal cost.","Install","Recover")
+		b.row("remove","Dismantle","Recover local materials","Returns "+w.goods(w.works.bills.get(id,{}))+". Links and their contents will also be recovered. Check dependent loads first.","Confirm removal" if b.context.get("confirm",false) else "Review removal")
+		return
+	if hab:
+		var info:Dictionary=w.hab.inspect(id)
+		var status:String="Volume    %.0f m³     /     Air    %.1f\nReserve    %.1f    /    Capacity    %.1f\nShortfall    %.1f    /    Charge    %.2f kWh\nCirculation    %.2f kW    /    %.1f °C\nOxygen    %.1f%%    /    CO₂    %.0f ppm"%[info.volume,info.air,info.reserve,info.capacity,info.deficit,info.charge,info.kw,info.temperature,info.oxygen*100,info.co2*1000000]
+		b.row("hull","Atmosphere",info.status,status,"Track leak" if info.leak is Vector3 else "","",("%.0f%%"%(info.pressure*100)),b.OKAY if info.safe else b.WARN)
+		if p.kind in ["hearth","air_plant"]:
+			b.row("air","Air reserve","Transfer from a nearby reservoir","Supply breathing air from a tank within 22 m or use a gas cartridge from your pack.","Pump air","Use cartridge")
+			if p.kind=="hearth":
+				b.row("cell","Backup power","Portable cell","Connect to external power or use an emergency cell to restore stored energy.","Fit cell")
+				b.row("hand","Hand over goods","Programme deliveries",w.goods(w.career.outstanding()),"Deliver")
+		b.row("research","Settlement research","Home functions",", ".join(info.rooms),"Research")
+	elif not m.is_empty():
+		var info:Dictionary=w.net.inspect(id)
+		var summary:String="%.2f kW   /   %.1f °C   /   %.1f%% complete\n\nStock    "%[m.kw,m.heat,m.progress*100]+w.goods(m.stock)
+		if not info.demand.is_empty():summary+="\n\nDemand / min    "+w.goods(info.demand)+"\nReceived / min    "+w.goods(info.delivered)
+		if not info.output.is_empty():summary+="\nPotential / min    "+w.goods(info.output)
+		var recipe:String=w.net.recipes[m.recipe].name if m.recipe!="" else card.name
+		var active:bool=not w.net.options(id,w.era(),w.sandbox).is_empty()
+		b.row("config",recipe,m.status,summary,"Choose recipe" if active else "Inspect power","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
+		if m.capacity>0:b.row("cargo","Cargo access","%d / %d parcels"%[info.used,m.capacity],w.goods(m.stock),"Transfer")
+		if p.kind=="depot":b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Deliver")
+		if p.kind=="mast":b.row("mast","Survey view","Powered relay","Use an elevated view to position new structures.","View")
+		if p.kind=="tank":b.row("fuel","Flight pack","Hydrogen","Fill your EVA pack with up to six batches of hydrogen.","Refuel")
+	if not m.is_empty():b.row("connect","Add a connection","Power and freight","Pay for wiring from your pack and local stock.","Connect")
+	b.row("pin","Pin on visor","Navigation",card.description,"Mark")
+
+func _forecast(w:Node,id:int)->String:
+	var f:Dictionary=w.net.forecast(id,180.,w.sunlight)
+	if f.is_empty():return "Waiting for the next grid dispatch"
+	return "Generation    %.2f kW\nLoad    %.2f kW   /   Served    %.2f kW\nLine loss    %.2f kW\nStorage    %.2f / %.2f kWh\n\nIn 3 min    %.2f kW forecast\nSolar event    %.0f s\nThermal headroom    %.1f °C\nReserve    %s"%[f.generation,f.request,f.served,f.loss,f.charge,f.capacity,f.projected,f.event_in,f.thermal_margin,"stable" if f.outage_in<0 else "%.0f s"%f.outage_in]
+
+func _stats(w:Node,l:Dictionary)->String:
+	return "Terminal %d   →   %d\n%s\nPriority %d   /   Tier %d\nFilter    %s\nDelivered    %d   /   In transit    %d\nRate    %.1f/min"%[l.a,l.b,l.status,l.priority,l.tier,w.item(l.filter) if l.filter!="" else "Any",l.delivered,l.packets.size(),l.rate]
+
+func populate(b)->void:
+	var w:Node=b.w
+	var id:int=b.subject()
+	match b.page:
+		"station":_control(b,id)
+		"line":
+			if not w.net.links.has(id):return
+			var l:Dictionary=w.net.links[id]
+			b.heading(l.kind.capitalize()+"   /   %03d"%id,"Route control",[],false)
+			b.row("switch","Isolation",l.status,_stats(w,l),"Stop" if l.enabled else "Resume")
+			if l.kind!="power":
+				b.row("filter","Cargo filter",w.item(l.filter) if l.filter!="" else "Any",_stats(w,l),"Set filter")
+				b.row("priority","Output priority",str(l.priority),"Serve 0 first. Lines at the same priority share output. Use 3 for overflow.","Cycle")
+				b.row("reverse","Reverse direction","Swap source and destination","Both ports must support the new direction.","Reverse")
+				b.row("upgrade","Increase throughput","Tier %d of 5"%l.tier,"Upgrade in place. Cargo already in transit stays on the line.","Upgrade")
+			b.row("remove","Disconnect","Refund materials","The delivered items stay in place. Recover packets still in transit.","Confirm" if b.context.get("confirm",false) else "Review")
+		"configure":
+			b.heading("Choose process","Operation   /   %03d"%id,[])
+			for k in w.net.options(id,w.era(),w.sandbox):_recipe(b,w.net.recipes[k],true)
+		"catalog":
+			var labels:=["All","Unlocked","Recovered"]
+			var areas:=[]
+			for r in w.net.recipes.values():
+				if not r.maker in areas:
+					areas.append(r.maker)
+					labels.append(_station(w,r.maker))
+			b.heading("Process index","%d methods"%w.net.recipes.size(),labels)
+			for r in w.net.recipes.values():
+				if b.tab==1 and (r.era>w.era() or r.alternate and not w.net.learned.has(r.id)):continue
+				if b.tab==2 and not r.alternate:continue
+				if b.tab>=3 and areas[b.tab-3]!=r.maker:continue
+				_recipe(b,r)
+		"plan":
+			var key:String=b.context.item
+			b.heading(w.item(key),"Parts planner  /  ×%d"%b.quantity(),["Bill","Processes","Capacity"],false)
+			var plan:Dictionary=w.net.plan(key,b.quantity(),w.era(),w.works.available(w.actor.position),b.context.get("preferred",{}))
+			if b.tab==0:
+				b.row("bill","Local shortfall","Existing parts counted first","Raw demand   /   "+w.goods(plan.missing)+"\n\nProcess energy   /   %.2f kWh\n\nTargeting a batch per minute. This estimate assumes full power and open outputs."%(plan.kw_seconds/3600.),"")
+				for k in plan.missing:b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),"Locate available material or produce it locally.","Scan" if k in w.net.book.RAW else "Index")
+			elif b.tab==1:
+				for k in plan.runs:
+					var r:Dictionary=w.net.recipes[k]
+					b.row(k,r.name,_station(w,r.maker),"In   "+w.goods(r.inputs)+"\nOut   "+w.goods(r.outputs),"","","×%d"%plan.runs[k])
+			else:
+				for k in plan.machines:b.row(k,_station(w,k),"%.0f s of work"%plan.seconds[k],"Machine count assumes a one-minute delivery interval.","","","×%d"%plan.machines[k])
+		"sites","grid":
+			b.heading("Power forecast" if b.page=="grid" else "Field stations",w.sector(),["Grid circuits"] if b.page=="grid" else ["All","Masts","Home","Machinery"])
+			var seen:=[]
+			for site in w.works.sites.values():
+				var card:Dictionary=w.works.cards[site.kind]
+				var distance:float=w.actor.position.distance_to(site.pos)
+				if b.page=="grid":
+					if not site.id in w.net.machines:continue
+					var m:Dictionary=w.net.machines[site.id]
+					if m.bus in seen:continue
+					seen.append(m.bus)
+					b.row(str(site.id),"Grid %03d"%m.bus,card.name,_forecast(w,site.id),"Mark","","%.0f m"%distance)
+					continue
+				if (b.tab==1 and site.kind!="mast") or (b.tab==2 and not site.id in w.hab.pieces) or (b.tab==3 and not site.kind in w.net.cards):continue
+				var note:String=card.category+"    /    %03d"%site.id
+				if w.net.machines.has(site.id):note=w.net.machines[site.id].status
+				b.row(str(site.id),card.name,note,card.description,"Mark","Relay" if site.kind=="mast" else ("Inspect" if distance<=10. else ""),"%.0f m"%distance)
+
+func invoke(b,k:String,aux:bool)->void:
+	var w:Node=b.w
+	var id:int=b.subject()
+	match b.page:
+		"configure":
+			var err:String=w.net.configure(id,k)
+			if err!="":b.tip(err)
+			else:b.back()
+		"station":
+			if k.begins_with("line/"):
+				b.child("line",{"id":int(k.substr(5))})
+				return
+			match k:
+				"config":
+					if not w.net.options(id,w.era(),w.sandbox).is_empty():b.child("configure",{"id":id})
+					else:b.child("grid")
+				"connect":b.child("links",{"source":id})
+				"forecast":b.child("grid")
+				"cargo":b.child("transfer",{"id":id})
+				"research":b.child("research")
+				"hand":b.tip(w.career.deliver(w,id))
+				"mast":
+					b.close()
+					w.work.survey(id)
+				"pin":_pin(b,id)
+				"toggle":w.net.machines[id].enabled=not w.net.machines[id].enabled
+				"priority":w.net.machines[id].priority=(w.net.machines[id].priority+1)%4
+				"crystal","inclusion":b.tip(w.ops.calibrate(id,k,aux))
+				"cell","air":_supply(b,k,aux)
+				"fuel":b.tip(w.ops.fuel())
+				"hull":
+					w.pilot.pin={"name":"Leak","pos":w.hab.inspect(id).leak}
+					b.close()
+				"remove":_remove(b,id)
+		"line":
+			var l:Dictionary=w.net.links[id]
+			match k:
+				"switch":l.enabled=not l.enabled
+				"filter":b.child("filter",{"id":id,"kind":l.kind})
+				"priority":l.priority=(l.priority+1)%4
+				"reverse":b.tip(w.net.reverse(id))
+				"upgrade":b.tip(w.works.upgrade(id))
+				"remove":_remove(b,id)
+		"catalog":
+			var r:Dictionary=w.net.recipes[k]
+			var key:String=r.outputs.keys()[0]
+			if r.era>w.era() or (r.alternate and not w.net.learned.has(k) and not w.sandbox):b.tip("Requires "+w.career.ERAS[r.era]+(" and instrument analysis" if r.alternate else ""))
+			else:b.child("plan",{"item":key,"preferred":{key:k}})
+		"plan":
+			var key:=k.substr(5)
+			if key in w.net.book.RAW:
+				b.close()
+				w.pilot.preferred=key
+				w.scan()
+			else:b.child("catalog")
+		"sites","grid":
+			var uid:=int(k)
+			if not aux:_pin(b,uid)
+			elif w.works.sites[uid].kind=="mast":
+				b.close()
+				w.work.survey(uid)
+			else:
+				b.close()
+				w.inspect(uid)
+
+func _pin(b,id:int)->void:
+	var p:Dictionary=b.w.works.sites[id]
+	b.w.pilot.pin={"name":b.w.works.cards[p.kind].name,"pos":p.pos}
+	b.close()
+
+func _remove(b,id:int)->void:
+	if not b.context.get("confirm",false):
+		b.context.confirm=true
+		b.tip("Confirm to disconnect and remove")
+	else:
+		var error:String=b.w.works.dismantle(id)
+		if error!="":b.tip(error)
+		else:b.finish("Supplies recovered")
+
+func _supply(b,k:String,aux:bool)->void:
+	var w:Node=b.w
+	var id:int=b.subject()
+	if k=="cell" or aux:
+		var key:="cell" if k=="cell" else "cartridge"
+		if not w.pilot.cargo.get(key,0):b.tip("Not in pack")
+		elif w.hab.supply(id,key,1):w.pilot.take(key,1)
+		else:b.tip("No capacity")
+	else:
+		for m in w.net.machines.values():
+			if m.kind=="tank" and m.pos.distance_to(w.works.sites[id].pos)<22. and m.stock.get("air",0)>0:
+				var n:int=w.hab.supply(id,"air",m.stock.air)
+				w.net.withdraw(m.id,"air",n)
+				b.tip("Transferred %d air packs"%n)
+				return
+		b.tip("No air reservoir within 22 m")

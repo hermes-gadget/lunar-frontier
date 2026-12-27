@@ -1,5 +1,16 @@
 # Asset register
 
+## Expansion 2.0
+
+| Family | Original source and runtime |
+|---|---|
+| Rook polar massif | [Relief, field detail and catalogue](../art/frontier_geo/README.md) for the 16 km square region |
+| Hearth modular works | [Blender kit](../art/frontier_hab/README.md) with 25 parts, 81,046 triangles and reusable material maps |
+| Nadir, Switchback and Skipjack | [Capsule, rolling stock, cargo hopper and supply case](../art/nadir/README.md) |
+| Construction projector | [Godot shader](../shaders/field_projection.gdshader) applied to the production meshes |
+
+## Original asset families
+
 All game-specific art is created for Lunar Frontier. The Blender convention is metres, +Z up, +Y forward. In Godot these are +Y up, −Z forward. The attachment origin is at ground level unless noted. Keep the editable source separate from its export, retain useful mechanical pivots and record geometry, UVs, materials, texture sizes, LODs and generation steps with each family.
 
 | Family | Role | State |

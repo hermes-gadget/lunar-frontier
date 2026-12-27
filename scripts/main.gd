@@ -8,7 +8,8 @@ const Options := preload("res://scripts/core/options.gd")
 const Front := preload("res://scripts/ui/frontend.gd")
 const Settings := preload("res://scripts/ui/settings.gd")
 const Archive := preload("res://scripts/storage/archive.gd")
-const GAME := "res://scripts/session/expedition.gd"
+const BENCHMARK_GAME := "res://scripts/session/expedition.gd"
+const GAME := "res://scripts/frontier/expedition.gd"
 
 const MATERIALS := [
 	"res://assets/terrain/clasts.glb",
@@ -16,7 +17,7 @@ const MATERIALS := [
 	"res://assets/terrain/ejecta.png",
 	"res://assets/terrain/breccia.png",
 	"res://assets/terrain/home.png",
-	"res://assets/lander/shearwater_07.glb",
+	"res://assets/nadir/nadir.glb",
 	"res://assets/hands/echo.glb",
 	"res://assets/hands/boots.glb",
 	"res://assets/crew/traverse.glb",
@@ -95,7 +96,10 @@ func _ready() -> void:
 			if str(action).begins_with("lf_"):InputMap.action_erase_events(action)
 		add_child(benchmark)
 		benchmark.begin.call_deferred()
-	else:_title()
+	else:
+		var reset:=archive.activate_frontier()
+		_title()
+		if reset:menu.tip("2.0    /    Earlier colonies reset. Settings and bindings retained.",12.)
 
 
 func _preferences() -> void:
@@ -119,7 +123,7 @@ func _release_world() -> void:
 		remove_child(world)
 		world.queue_free()
 		world=null
-		terrain.restore_terrain()
+		if benchmark:terrain.restore_terrain()
 	audio.mute_field()
 	controls.clear()
 	_since_save=0.
@@ -175,7 +179,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 	get_tree().paused=false
 	await get_tree().process_frame
 	if shutting_down: return
-	if not _terrain_loaded:
+	if benchmark and not _terrain_loaded:
 		_load_thread = Thread.new()
 		if _load_thread.start(terrain.read)!=OK:
 			_terrain_loaded=terrain.read()
@@ -197,7 +201,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 			if shutting_down: return
 			if ResourceLoader.load_threaded_get_status(item)==ResourceLoader.THREAD_LOAD_LOADED:
 				staged.append(ResourceLoader.load_threaded_get(item))
-		_game_script=load(GAME)
+		_game_script=load(BENCHMARK_GAME if benchmark else GAME)
 		staged.clear()
 	if shutting_down: return
 	menu.progress=.64
@@ -208,7 +212,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 		if shutting_down: return
 		_terrain_loaded=bool(_load_thread.wait_to_finish())
 		_load_thread=null
-	if not _terrain_loaded or not _game_script or not _game_script.can_instantiate():
+	if (benchmark and not _terrain_loaded) or not _game_script or not _game_script.can_instantiate():
 		loading=false
 		if benchmark:
 			benchmark.fail("Could not start the benchmark colony")
@@ -223,12 +227,13 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 	add_child(world)
 	var sandbox: bool = state.get("sandbox",mode in ["sandbox","unlimited"])
 	var unlimited: bool = state.get("unlimited",mode=="unlimited")
-	world.begin(terrain,controls,audio,options.quality(),sandbox,unlimited)
+	if benchmark:world.begin(terrain,controls,audio,options.quality(),sandbox,unlimited)
+	else:world.begin(controls,audio,options.quality(),menu.district,menu.world_seed,sandbox,unlimited,state)
 	options.world_effects(world,true)
 	world.screen_requested.connect(_screen)
 	world.pointer_requested.connect(_pointer)
 	world.milestone.connect(_milestone_event)
-	if mode=="restore": world.restore(state)
+	if mode=="restore" and benchmark:world.restore(state)
 	menu.progress=.96
 	menu.load_label="Bringing the visor online"
 	await get_tree().process_frame
@@ -248,7 +253,7 @@ func _save(slot: String, quiet := false) -> bool:
 	_since_save=0.
 	_milestone=false
 	if not quiet:
-		var note:String=Archive.NAMES[slot]+"    /    "+("Before ignition" if world.flight else world.sector())
+		var note:String=Archive.NAMES[slot]+"    /    "+world.sector()
 		world.report("Colony saved",note)
 	return true
 
@@ -269,7 +274,7 @@ func _process(dt: float) -> void:
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.]
 	if benchmark or not world or loading or get_tree().paused: return
 	_confirm_quick=maxf(0.,_confirm_quick-dt)
-	if world.flight:return
+	if world.port.in_flight():return
 	_since_save += dt
 	var interval: float = [0.,120.,300.,600.,900.][options.data.autosave]
 	if interval>0. and (_since_save>=interval or (_milestone and _since_save>=8.)):
@@ -283,7 +288,7 @@ func _pause() -> void:
 	get_tree().paused=true
 	controls.clear()
 	_pointer(true)
-	menu.readout="Flight    /    Saves return to G01 before ignition" if world.flight else world.sector()+"   /   "+Archive.duration(world.elapsed)
+	menu.readout=world.sector()+"   /   "+Archive.duration(world.elapsed)
 	menu.show_home(true)
 	for layer: AudioStreamPlayer in audio.beds.values(): layer.stream_paused=true
 
@@ -301,8 +306,7 @@ func _screen(which: String) -> void:
 	if world.open_screen(which): return
 	if which=="log":
 		_pause()
-	elif which=="build" and not world.arrival.deployed():
-		world.report("Field pack sealed","Collect the two starter crates at Shearwater.")
+
 
 
 func _input(event: InputEvent) -> void:
@@ -350,7 +354,7 @@ func shutdown(status := 0) -> void:
 	if world:
 		world.process_mode=Node.PROCESS_MODE_DISABLED
 		world.channel.clear_channel()
-		if world.flight:world.flight.mix.finish()
+		if benchmark and world.flight:world.flight.mix.finish()
 	if _load_thread and _load_thread.is_started():
 		_load_thread.wait_to_finish()
 		_load_thread=null

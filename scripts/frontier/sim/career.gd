@@ -1,0 +1,209 @@
+extends RefCounted
+## Milestones read actual operating data. No global inventory, automatic
+## production or hidden power source is supplied by the programme.
+const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const ERAS:=["First Breath","Foundations","Heavy Industry","Water and Air","Connected Settlements","Beneath the Surface","Industrial Independence","Gateway","Mars","Free play"]
+const SHIPMENTS:=[{},{"frame":12,"tiles":8},{"steel":8,"motor":2,"gear":2},
+	{"clean_water":6,"oxygen_pack":3},{"controller":4,"shield":2},{"superalloy":6,"bit":2},
+	{"flight_rack":2,"guidance":1},{},{},{}]
+const FOCUS:=[
+	"Find iron breccia, basalt and silica. Craft at your suit, then build Hearth on a gentle slope.",
+	"Build a miner on an ore seam. Connect its outlet to the press, then route finished frames to storage.",
+	"Refine iron and alloy in a furnace. Use a precision cell for moving parts and a rover chassis.",
+	"Find ice. Separate its products and give each a destination. Keep Hearth supplied through shade.",
+	"Connect a distant site, commission an analysis bench and automate a delivery.",
+	"Locate deep seams, excavate access and use the gallery borer for refractory ores.",
+	"Balance heat, reliable power and cryogenic processing. Make flight hardware before committing to the port.",
+	"Connect a launch apron, fabrication, telemetry and storage. Qualify an uncrewed tanker.",
+	"Supply two follow-up flights without cutting power or air to the crew. Confirm Mars departure.",
+	"Continue building or accept another long-haul supply contract."
+]
+const TECH:={
+	"construction":[1,"Construction","workbench",{"frame":4,"bracket":4},"Double blueprint dimensions to 48 × 48 × 32 m."],
+	"geology":[2,"Geology","workbench",{"glass":3,"wire":2},"Detect underground discoveries within 350 m and survey portals."],
+	"processing":[2,"Processing","workbench",{"gear":2,"plate":3},"Parallel dies halve portable fabrication time."],
+	"logistics":[3,"Logistics","workbench",{"motor":1,"steel":2},"Stronger backpack frame raises capacity to 195 kg."],
+	"energy":[3,"Energy","workbench",{"battery_cell":1,"cable":3},"Regenerative field charging doubles lamp endurance."],
+	"life":[3,"Life support","clinic",{"medical":1,"filter":2},"Regenerative scrubber extends EVA time by a third."],
+	"robotics":[4,"Robotics","lab",{"controller":1,"camera":1},"Operate visited survey masts from home and place local blueprints."],
+	"orbit":[6,"Orbital engineering","lab",{"flight_rack":1,"motor":2},"Equip a sustained-flight pack. Refuel from hydrogen at a tank."]}
+
+var era:=0
+var counts:={}
+var tech:={}
+var deliveries:={}
+var receipts:=[]
+var milestones:={}
+var crew:=0
+var rooms:={}
+var staff_ok:=false
+var stable:=0.
+var safe_home:=0
+var best_kw:=0.
+var powered_sites:=0
+var contract:=0
+var _previous:=[]
+var _checks:=[]
+var _advice:=""
+var _hint:=""
+var _t:=0.
+
+func snapshot()->Dictionary:
+	return {"era":era,"counts":counts,"tech":tech,"deliveries":deliveries,"receipts":receipts,
+		"milestones":milestones,"crew":crew,"stable":stable,"best_kw":best_kw,"contract":contract}
+
+func restore(data:Dictionary)->void:
+	for k in snapshot():
+		if data.has(k):set(k,data[k])
+
+func record(key:String,n:=1)->void:counts[key]=counts.get(key,0)+n
+func has(key:String)->bool:return tech.has(key)
+func name_for()->String:return ERAS[era]
+
+func research(w:Node,key:String)->String:
+	var t:Array=TECH[key]
+	if has(key):return "Already installed"
+	if w.era()<t[0]:return "Available in "+ERAS[t[0]]
+	if not w.sandbox and not room_here(w,t[2]):return "Work inside a breathable room with a "+w.works.cards[t[2]].name
+	if not w.works.spend(w.actor.position,t[3]):return "Need "+w.goods(t[3])
+	tech[key]=true
+	if key=="logistics":w.pilot.load_limit=195.
+	return "Installed · "+t[1]
+
+func room_here(w:Node,kind:String)->bool:
+	var id:int=w.hab.zone_at(w.actor.position)
+	return id!=0 and kind in w.hab.room_functions(id)
+
+func _rooms(w:Node)->void:
+	rooms.clear()
+	safe_home=0
+	powered_sites=0
+	var total:=0.
+	for id in w.hab.pieces:
+		var p:Dictionary=w.hab.pieces[id]
+		if w.hab.shape(p) not in ["module","lock","floor"]:continue
+		var report:Dictionary=w.hab.inspect(id)
+		if not report.commissioned:continue
+		if p.kind=="hearth":safe_home=id
+		for key in report.rooms:rooms[key]=id
+	for m in w.net.machines.values():
+		total+=m.generation
+		if m.kind=="mast" and m.powered:powered_sites+=1
+	best_kw=maxf(best_kw,total)
+	staff_ok=safe_home!=0 and rooms.has("bunk") and rooms.has("mess") and (crew<2 or rooms.has("greenhouse"))
+	var allowed:=0
+	if staff_ok:
+		allowed=1
+		if rooms.has("greenhouse") and rooms.has("lab"):allowed=2
+		if allowed==2 and rooms.has("clinic") and powered_sites>=2:allowed=3
+	allowed=mini(allowed,clampi(w.era()-2,0,3))
+	if crew<allowed:
+		crew+=1
+		w.hab.crew_count=crew
+		w.crew.arrive(crew)
+		w.milestone.emit("crew")
+
+func _line(label:String,done:bool,detail:String)->void:_checks.append({"title":label,"done":done,"note":detail})
+func _progress(label:String,current:float,goal:float,suffix:="")->void:_line(label,current>=goal,"%.0f / %.0f%s"%[current,goal,suffix])
+
+func demand()->Dictionary:
+	if era==9:
+		return [{"steel":20,"chassis":1},{"blade":6,"shield":4},{"service":1,"guidance":2}][contract%3]
+	return SHIPMENTS[era]
+
+func outstanding()->Dictionary:return Supply.shortfall(demand(),deliveries)
+
+func deliver(w:Node,id:int)->String:
+	if w.sandbox:return "Sandbox has no delivery requirements"
+	if id not in w.works.sites or w.works.sites[id].kind not in ["hearth","depot"]:return "Use Hearth or a depot"
+	var p:Vector3=w.works.sites[id].pos
+	if w.actor.position.distance_to(p)>13.:return "Move closer to the handover desk"
+	var have:Dictionary=w.works.available(p)
+	var giving:={}
+	for k in outstanding():
+		var n:=mini(outstanding()[k],have.get(k,0))
+		if n>0:giving[k]=n
+	if giving.is_empty() or not w.works.spend(p,giving):return "No requested goods here"
+	Supply.add(deliveries,giving)
+	if era==9 and outstanding().is_empty():
+		contract+=1
+		deliveries.clear()
+		return "Contract fulfilled · "+str(contract)+" supplied"
+	return "Received · "+w.goods(giving)
+
+func checks(w:Node)->Array:
+	_checks=[]
+	match era:
+		0:
+			_line("Mine a hand sample",counts.get("samples",0)>0,"Scan iron breccia, basalt or silica")
+			_line("Make a structural part",counts.get("crafted",0)>0,"Use the portable fabricator")
+			_line("Commission Hearth",safe_home!=0,"Place H01, then allow the air test to complete")
+			_line("Step into breathable air",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber")
+		1:
+			_line("Power an ore mine",w.net.produced.get("ore",0)>0,"Use a surface miner on an industrial seam")
+			_progress("Press structural frames",w.net.produced.get("frame",0),12)
+			_line("Route frames into storage",counts.get("stored",0)>0,"Belt from a press into a construction depot")
+		2:
+			_progress("Refine iron",w.net.produced.get("iron",0),10)
+			_line("Build a Kestrel",w.works.count("kestrel")>0,"Assemble a chassis and traction pack")
+			_progress("Survey by rover",counts.get("drive",0),350," m")
+		3:
+			_progress("Process lunar ice",w.net.produced.get("ice",0),12)
+			_line("House the first specialist",crew>=1,"Supply a breathable berth and galley")
+			_progress("Sustain crew watch",stable,120," s")
+		4:
+			_progress("Run two relay stations",powered_sites,2)
+			_line("Staff a laboratory",crew>=2,"Maintain a greenhouse and an analysis bench")
+			_progress("Automate freight",w.freight.transit.trips,1," deliveries")
+		5:
+			_progress("Extract nickel",w.net.produced.get("nickel",0),8)
+			_progress("Extract zircon",w.net.produced.get("zircon",0),6)
+			_line("Complete the crew",crew>=3,"Add a clinic and keep two masts powered")
+		6:
+			_progress("Supply heavy industry",best_kw,75," kW peak")
+			_progress("Chill hydrogen",w.net.produced.get("hydrogen_liquid",0),8)
+			_progress("Chill oxygen",w.net.produced.get("oxygen_liquid",0),8)
+		7:
+			_line("Commission the spaceport",w.port.ready_site(),"Build all port elements with local utilities")
+			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens")
+			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking")
+		8:
+			_progress("Sustain all three crew",stable,300," s")
+			_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround")
+			_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight")
+		9:
+			_progress("Supply additional flights",w.port.flights,4)
+	if not demand().is_empty():_line("Deliver programme stock",outstanding().is_empty(),"Complete" if outstanding().is_empty() else w.goods(outstanding())+" · at Hearth or depot")
+	return _checks
+
+func step(w:Node,dt:float)->void:
+	_t+=dt
+	if _t<1.:return
+	var period:=_t
+	_t=0.
+	_rooms(w)
+	if w.actor.comfortable:counts.inside=1
+	stable=stable+period if crew>0 and staff_ok else 0.
+	if w.sandbox:
+		_hint="Build without limits" if w.unlimited else "All technologies available"
+		_advice="Power and local stock still matter."
+		return
+	if era==1:
+		for m in w.net.machines.values():
+			if m.kind=="depot" and m.arrivals.any(func(e):return e[1]=="frame"):counts.stored=1
+	for task in checks(w):
+		if not task.done:
+			_hint=task.title
+			_advice=task.note
+			return
+	if era<9:
+		receipts.append({"era":era,"time":w.elapsed,"delivered":deliveries.duplicate()})
+		era+=1
+		deliveries.clear()
+		stable=0.
+		w.visor.order=name_for()
+		w.report(name_for(),FOCUS[era])
+		w.milestone.emit("era_"+str(era))
+
+func objective(_w:Node)->String:return _hint if _hint!="" else "Choose a site"
+func advice(_w:Node)->String:return _advice if _advice!="" else FOCUS[era]

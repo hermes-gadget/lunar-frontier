@@ -6,7 +6,9 @@ extends RefCounted
 const FOLDER := "user://colonies/"
 const MAGIC := 0x4C465231
 const FORMAT := 1
-const MAX_BYTES := 48*1024*1024
+const MAX_BYTES := 192*1024*1024
+const Expansion := preload("res://scripts/frontier/sim/manifest.gd")
+var frontier := false
 const HEADER := 48
 const Crossing:=preload("res://scripts/sim/crossing.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
@@ -219,6 +221,26 @@ static func _valid(state: Dictionary) -> bool:
 	return true
 
 
+func activate_frontier() -> int:
+	# Only retire recognised format-1 saves in the game's fixed slot list.
+	# Unknown files, settings, future formats and expansion backups are left alone.
+	frontier=true
+	var removed:=0
+	for slot in ALL:
+		for suffix in ["",".previous",".part"]:
+			var path:=path_for(slot)+str(suffix)
+			if not FileAccess.file_exists(path):continue
+			var f:=FileAccess.open(path,FileAccess.READ)
+			if not f or f.get_length()<HEADER or f.get_32()!=MAGIC or f.get_32()!=FORMAT:continue
+			f.close()
+			if DirAccess.remove_absolute(path)==OK:removed+=1
+	return removed
+
+
+func _accepts(state:Dictionary) -> bool:
+	return Expansion.valid(state) if frontier else _valid(state)
+
+
 func _decode(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path): return {}
 	var f := FileAccess.open(path,FileAccess.READ)
@@ -227,7 +249,7 @@ func _decode(path: String) -> Dictionary:
 	if f.get_32()!=MAGIC:
 		error = "Unrecognised save header."
 		return {}
-	if f.get_32()!=FORMAT:
+	if f.get_32()!=(Expansion.FORMAT if frontier else FORMAT):
 		error = "This save needs a different game version."
 		return {}
 	var unpacked := f.get_32()
@@ -245,7 +267,7 @@ func _decode(path: String) -> Dictionary:
 	if not result is Dictionary or not result.has_all(["state","info"]): return {}
 	if not result.info is Dictionary or not result.info.has_all(["stamp","date","sector","order","seconds","creative"]):
 		return {}
-	if not result.state is Dictionary or not _valid(result.state): return {}
+	if not result.state is Dictionary or not _accepts(result.state): return {}
 	return result
 
 
@@ -272,7 +294,7 @@ func read(slot: String) -> Dictionary:
 func save(slot: String, state: Dictionary, sector: String, order: String) -> bool:
 	error = ""
 	var path := path_for(slot)
-	if path.is_empty() or not _valid(state):
+	if path.is_empty() or not _accepts(state):
 		error = "Could not validate the colony."
 		return false
 	if DirAccess.make_dir_recursive_absolute(FOLDER)!=OK:
@@ -298,7 +320,7 @@ func save(slot: String, state: Dictionary, sector: String, order: String) -> boo
 		error = "Cannot open the temporary save. Check write access."
 		return false
 	f.store_32(MAGIC)
-	f.store_32(FORMAT)
+	f.store_32(Expansion.FORMAT if frontier else FORMAT)
 	f.store_32(data.size())
 	f.store_32(compressed.size())
 	f.store_buffer(_digest(compressed))

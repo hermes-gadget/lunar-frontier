@@ -1,0 +1,828 @@
+extends Node3D
+## Offline authority for a 16 km expedition. Input owns no material accounts.
+## A single clock drives every district, including those outside the camera.
+signal screen_requested(which:String)
+signal pointer_requested(visible:bool)
+signal milestone(id:String)
+const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
+const Solid:=preload("res://scripts/structures/solid.gd")
+const Craft:=preload("res://assets/nadir/nadir.glb")
+const Lighting:=preload("res://scripts/world/lighting.gd")
+const Channel:=preload("res://scripts/audio/watch_channel.gd")
+const Inputs:=preload("res://scripts/input/bindings.gd")
+const Audio:=preload("res://scripts/audio/mix.gd")
+const SunCycle:=2160.
+const TOUCHDOWN:=11.5
+var controls:Inputs
+var audio:Audio
+var geo:=preload("res://scripts/frontier/geo/region.gd").new()
+var lighting:=Lighting.new()
+var actor:=preload("res://scripts/actors/eva.gd").new()
+var camera:=Camera3D.new()
+var lamp:=SpotLight3D.new()
+var channel:=Channel.new()
+var hands:=preload("res://scripts/crew/field_hands.gd").new()
+var lower:=preload("res://scripts/crew/field_lower.gd").new()
+var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
+var ops:=preload("res://scripts/frontier/sim/field_ops.gd").new()
+var career:=preload("res://scripts/frontier/sim/career.gd").new()
+var hab:=preload("res://scripts/frontier/hab/habitat.gd").new()
+var hab_view:=preload("res://scripts/frontier/hab/view.gd").new()
+var net:=preload("res://scripts/frontier/industry/network.gd").new()
+var net_view:=preload("res://scripts/frontier/industry/view.gd").new()
+var works:=preload("res://scripts/frontier/sim/works.gd").new()
+var work:=preload("res://scripts/frontier/play/projector.gd").new()
+var freight:=preload("res://scripts/frontier/play/freight.gd").new()
+var crew:=preload("res://scripts/frontier/play/specialists.gd").new()
+var port:=preload("res://scripts/frontier/port/spaceport.gd").new()
+var visor:=preload("res://scripts/frontier/ui/visor.gd").new()
+var book:=preload("res://scripts/frontier/ui/book.gd").new()
+var wheel:=preload("res://scripts/frontier/ui/radial.gd").new()
+var map:=preload("res://scripts/frontier/ui/chart.gd").new()
+var pod:StaticBody3D
+var quality:=2
+var particles:=1
+var stabilise:=.8
+var fov:=72.
+var show_hands:=true
+var sandbox:=false
+var unlimited:=false
+var world_seed:=0
+var district:=0
+var next_id:=2
+var elapsed:=0.
+var live:=false
+var descent:=0.
+var fast:=0
+var free_look:=true
+var thrust:=false
+var caches:={}
+var pulse:=0.
+var returns:=[]
+var prompt:=""
+var detail:=""
+var mining_t:=0.
+var _cache_nodes:={}
+var _jump:=false
+var _target:=0
+var _resource:={}
+var _held:=""
+var _timer:=0.
+var _sim_dt:=0.
+var _advance:=0.
+var _advance_power:={}
+var _mine_wait:=0.
+var _mesh:={}
+var _rng:=RandomNumberGenerator.new()
+var _sun:={}
+var _sun_bucket:=-1
+var _solar_alert:=false
+var _last_inside:=false
+var _dock:=0
+var _landing:=Vector3.ZERO
+var _touchdown:=false
+var _flight_active:=false
+var _simulated:=0.
+
+func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,free_stock:bool,save:Dictionary={})->void:
+	controls=input
+	audio=mix
+	quality=level
+	district=save.get("district",entry)
+	world_seed=save.get("seed",code)
+	sandbox=save.get("sandbox",creative)
+	unlimited=save.get("unlimited",free_stock)
+	_rng.seed=world_seed
+	geo.configure(world_seed,district,save.get("geography",{}))
+	geo.set_quality(quality)
+	add_child(geo)
+	add_child(lighting)
+	lighting.setup(geo.material,quality,geo.rock_material)
+	hab.height_at=geo.height_at
+	hab.floor_at=geo.floor_at
+	hab.solid=geo.solid
+	pilot.items=net.items
+	var kit:=Craft.instantiate()
+	for part in kit.find_children("*","MeshInstance3D",true,false):_mesh[str(part.name)]=part.mesh
+	kit.free()
+	pod=Solid.fixed(self,"Nadir")
+	_module(pod,"Nadir")
+	Solid.column(pod,Vector3(0,1.72,0),1.29,2.8)
+	for i in 4:
+		var foot:=Vector3.FORWARD.rotated(Vector3.UP,PI*.25+i*PI*.5)
+		Solid.strut(pod,foot*1.1+Vector3.UP*1.4,foot*2.16+Vector3.UP*.13,.12)
+	pod.position=geo.spawn
+	_landing=geo.ground(Vector2(geo.spawn.x,geo.spawn.z-3.45))+Vector3.UP*.12
+	actor.make()
+	add_child(actor)
+	actor.warp(_landing)
+	actor.step.connect(_footfall)
+	actor.impact.connect(_impact)
+	actor.push_off.connect(func():audio.one("glove","Suit",-6.))
+	add_child(camera)
+	camera.near=.045
+	camera.far=21000.
+	camera.fov=fov
+	camera.transform=actor.eye_transform()
+	camera.current=true
+	camera.add_child(lamp)
+	lamp.position=Vector3(-.15,.1,0.)
+	lamp.spot_range=47.
+	lamp.spot_angle=35.
+	lamp.spot_attenuation=.9
+	lamp.light_energy=18.
+	lamp.light_color=Color("f5fbff")
+	lamp.visible=false
+	hands.setup(camera,quality)
+	lower.setup(actor,camera,quality)
+	add_child(channel)
+	channel.started.connect(_subtitle)
+	add_child(freight)
+	freight.setup(self)
+	add_child(port)
+	port.setup(self)
+	add_child(crew)
+	crew.setup(self)
+	works.setup(self)
+	ops.setup(self)
+	add_child(hab_view)
+	add_child(net_view)
+	add_child(work)
+	work.setup(self)
+	var overlay:=CanvasLayer.new()
+	overlay.layer=20
+	add_child(overlay)
+	for ui in [visor,wheel,map,book]:overlay.add_child(ui)
+	visor.w=self
+	wheel.w=self
+	wheel.hide()
+	map.setup(self)
+	book.setup(self)
+	if save.is_empty():
+		descent=TOUCHDOWN
+		actor.seat(true)
+		if sandbox:
+			pilot.propellant=180.
+			for id in career.TECH:career.tech[id]=true
+			pilot.load_limit=195.
+	else:restore(save)
+	geo.follow(actor.position,camera.position)
+	hab_view.setup(hab)
+	net_view.setup(net,quality)
+	net_view.refresh(camera.position)
+	visor.order=career.name_for()
+	_update_sun()
+	live=true
+	if descent>0.:_descend(0.)
+	else:_survey()
+
+func _module(parent:Node3D,key:String)->void:
+	var part:=MeshInstance3D.new()
+	part.mesh=_mesh[key]
+	parent.add_child(part)
+
+func apply_preferences(data:Dictionary,native:bool,level:int)->void:
+	quality=level
+	fov=data.fov
+	camera.fov=fov
+	show_hands=data.view_hands
+	stabilise=data.horizon*.01
+	actor.view_motion=data.motion*.01
+	particles=data.particles
+	geo.set_quality(data.relief)
+	lighting.set_quality(maxi(0,data.shadow-1),data.shadow>0)
+	lighting.contacts.enabled=data.contact and native and lighting.sun.shadow_enabled
+	lighting.env.glow_enabled=data.bloom
+	lighting.env.ssao_enabled=data.ao>0 and native
+	lighting.env.ssil_enabled=data.indirect>0 and native
+	lighting.env.ssr_enabled=data.reflection>0 and native
+	lighting.env.ssr_max_steps=[12,18,32,48,72][data.reflection]
+	lighting.env.tonemap_exposure=1.19*data.exposure*.01
+	lamp.shadow_enabled=data.lights>=2
+	hab_view.set_lighting(true)
+	net_view.setup(net,level)
+	hands.setup(camera,level)
+	lower.set_detail(level)
+	if freight.rover:
+		freight.rover.assist_enabled=data.assist
+		freight.console.set_detail(level)
+		freight.hands.set_detail(level)
+		for light in freight.rover.art.lights:light.shadow_enabled=data.lights>=2
+	for ui in [visor,wheel,book,map]:ui.interface_scale=data.ui_scale*.01
+	visor.guidance=data.objectives
+	visor.subtitles=data.subtitles
+	visor.caption_scale=data.caption_size*.01
+	visor.contrast=data.contrast
+	visor.flashes=data.flashes
+	visor.ok=[Color("8fe6da"),Color("6cc5ff"),Color("a8f6c1")][data.color_mode]
+	visor.warn=[Color("ff8b49"),Color("ffc45c"),Color("dcacff")][data.color_mode]
+
+func snapshot()->Dictionary:
+	return {"schema":Manifest.FORMAT,"seed":world_seed,"district":district,"pilot":pilot.snapshot(),
+		"actor":{"p":actor.position,"v":actor.velocity,"pitch":actor.pitch,"yaw":actor.yaw},
+		"next_id":next_id,"seconds":elapsed,"sandbox":sandbox,"unlimited":unlimited,
+		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
+		"hab":hab.save(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
+		"crew":crew.staff,"caches":caches,"ops":ops.snapshot(),"channel":channel.snapshot(),
+		"thrust":thrust,"descent":descent,"pending":_sim_dt,"seams":wheel.seam}
+
+func restore(s:Dictionary)->void:
+	next_id=s.next_id
+	elapsed=s.seconds
+	actor.warp(s.actor.p,s.actor.yaw,s.actor.pitch)
+	actor.velocity=s.actor.v
+	camera.transform=actor.eye_transform()
+	pilot.restore(s.pilot)
+	ops.restore(s.ops)
+	works.restore(s.construction)
+	net.restore(s.industry)
+	hab.restore(s.hab)
+	career.restore(s.career)
+	crew.restore(s.crew)
+	freight.restore(s.freight)
+	port.restore(s.port)
+	caches=s.caches
+	for cache in caches.values():_render_case(cache)
+	channel.restore(s.channel)
+	thrust=s.thrust
+	descent=s.descent
+	_sim_dt=s.get("pending",0.)
+	wheel.seam=s.get("seams",false)
+	if descent>0.:actor.seat(true)
+	actor.comfortable=hab.breathable(actor.position)
+	_last_inside=actor.comfortable
+	hands.room(_last_inside,true)
+
+func sector()->String:
+	var which:=district
+	var distance:=INF
+	for i in geo.survey.landings.size():
+		var p:Vector3=geo.survey.landings[i]
+		var dist:=actor.position.distance_squared_to(p)
+		if dist<distance:
+			distance=dist
+			which=i
+	return Manifest.DISTRICTS[which]
+
+func allocate()->int:
+	next_id+=1
+	return next_id-1
+
+func item(key:String)->String:return net.items.get(key,{}).get("name",key.capitalize())
+func goods(stock:Dictionary)->String:
+	var labels:PackedStringArray=[]
+	for k in stock:
+		var count:String=("%.1f"%stock[k]) if stock[k] is float else str(stock[k])
+		labels.append(count+" × "+item(k))
+	return "   ·   ".join(labels) if labels.size() else "None"
+
+func era()->int:return 8 if sandbox else mini(career.era,8)
+func occupants()->Array:return [actor.position]+crew.positions()
+func report(label:String,note:="")->void:visor.notify(label,note)
+func _subtitle(key:String)->void:visor.radio(channel.title()+"   ·   "+Channel.LINES[key])
+
+func _footfall(_pos:Vector3,_normal:Vector3,_left:bool,metal:bool,force:float)->void:
+	audio.pace(metal or actor.comfortable,force)
+func _impact(speed:float)->void:
+	hands.event("land")
+	controls.rumble(.2,.25,.14)
+	if speed>7. and not actor.comfortable:
+		pilot.reserve=maxf(0.,pilot.reserve-15.*(speed-7.))
+		report("Hard landing","Reserve used to stabilise suit")
+
+func _descend(dt:float)->void:
+	descent=maxf(0.,descent-dt)
+	var t:=TOUCHDOWN-descent
+	var h:=1.6*pow(maxf(descent-2.,0.),2.)
+	pod.position=geo.spawn+Vector3.UP*h
+	var offset:=Vector3(9.+t*.2,1.+t*.42,-13.-.5*t).rotated(Vector3.UP,t*.13)
+	camera.position=pod.position+offset
+	camera.look_at(pod.position+Vector3.UP*1.46)
+	camera.fov=50.
+	hands.hide()
+	lower.hide()
+	if h<=.01 and not _touchdown:
+		audio.one("crane","Suit",-2.,.74)
+		controls.rumble(.5,.7,.48)
+		_touchdown=true
+	if descent<=0.:
+		actor.seat(false)
+		actor.warp(_landing)
+		camera.transform=actor.eye_transform()
+		camera.fov=fov
+		report("First breath",controls.hint("survey")+"   Hold to choose a material     /     "+controls.hint("log")+"   Field desk")
+		audio.one("pressure_release")
+		milestone.emit("arrival")
+
+func set_pointer(enabled:bool)->void:
+	free_look=not enabled
+	controls.clear()
+	pointer_requested.emit(enabled)
+
+func _render_case(cache:Dictionary)->void:
+	var body:=Solid.fixed(self,"FieldCase")
+	_module(body,"DropCase")
+	Solid.box(body,Vector3.UP*.26,Vector3(.78,.53,.58))
+	body.position=cache.pos
+	body.set_meta("piece_id",cache.id)
+	_cache_nodes[cache.id]=body
+
+func make_cache(stock:Dictionary,p:Vector3,rescue:=false)->void:
+	if stock.is_empty():return
+	var hit:=cast_ray(p+Vector3.UP*.6,p-Vector3.UP*5.)
+	if not hit.is_empty():p=hit.position
+	else:p.y=geo.floor_at(p+Vector3.UP)
+	var id:=allocate()
+	caches[id]={"id":id,"pos":p,"stock":stock,"rescue":rescue}
+	_render_case(caches[id])
+
+func remove_cache(id:int)->void:
+	caches.erase(id)
+	_cache_nodes[id].queue_free()
+	_cache_nodes.erase(id)
+	if pilot.pin.get("id")==id:pilot.pin={}
+
+func refund(stock:Dictionary,pos:Vector3)->void:
+	var extra:={}
+	for k in stock:
+		var held:=0
+		if actor.position.distance_to(pos)<30.:held=pilot.retain(k,stock[k])
+		var left:int=stock[k]-held
+		if left>0:extra[k]=left
+	make_cache(extra,pos+Vector3.RIGHT*1.5)
+
+func recover(reason:String)->void:
+	if port.in_flight():return
+	if descent>0.:
+		descent=0.
+		_descend(0.)
+		return
+	freight.leave(true)
+	book.close()
+	if map.visible:map.back()
+	work.cancel()
+	wheel.dismiss()
+	thrust=false
+	fast=0
+	ops.cancel_craft()
+	var origin:=actor.position
+	make_cache(pilot.recover(),origin,true)
+	for i in 300:_simulate(1.,false)
+	var point:=_landing
+	var distance:=INF
+	for p in hab.pieces.values():
+		if p.kind!="hearth" or p.pos.distance_to(origin)>=distance or not hab.inspect(p.id).safe:continue
+		point=hab.inside(p.id)
+		distance=p.pos.distance_to(origin)
+	actor.warp(point)
+	camera.transform=actor.eye_transform()
+	geo.follow(point)
+	report(reason,"Emergency return · 5 min elapsed · ordinary cargo left at the incident")
+	milestone.emit("recovery")
+
+func cast_ray(a:Vector3,b:Vector3)->Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,5))
+
+func hit_id(hit:Dictionary)->int:
+	if hit.is_empty():return 0
+	var node:Node=hit.collider
+	while node and node!=self:
+		if node.has_meta("piece_id"):return node.get_meta("piece_id")
+		node=node.get_parent()
+	return 0
+
+func nearest_terminal(point:Vector3,radius:float,network_only:=false)->int:
+	var best:=radius
+	var id:=0
+	for p in works.sites.values():
+		if network_only and not net.machines.has(p.id):continue
+		var box:=works.box(p)
+		var d:=point.distance_to(point.clamp(box.position,box.end))
+		if d<best:
+			id=p.id
+			best=d
+	return id
+
+func on_constructed(ids:Array)->void:
+	hab_view.sync()
+	net_view.refresh(camera.position)
+	hands.event("place")
+	var p:Dictionary=works.sites[ids.front()]
+	if p.kind=="hearth":
+		pilot.pin={"name":"Hearth · airlock","pos":hab.entry(p.id),"id":p.id}
+		report("Hearth commissioned for test","Approach the marked ramp and cycle the lock.")
+	else:report("Installed",works.cards[p.kind].name+("   × %d"%ids.size() if ids.size()>1 else ""))
+	milestone.emit("construction")
+
+func shortcuts()->Array:
+	if freight.riding:return [["use","Dismount"],["camera","Change view"],["log","Field desk"]]
+	if work.tool!="":return [["build","Catalogue"],["wheel","Tool options"],["back","Put away"]]
+	if work.mast:return [["build","Catalogue"],["camera","Leave mast"]]
+	return [["survey","Scan  /  hold"],["wheel","Field kit"],["build","Build"],["log","Field desk"]]
+
+func scan()->void:
+	returns=geo.nearest(pilot.preferred,actor.position,3,"seam" if wheel.seam else "")
+	for d in returns:pilot.visited[d.id]=true
+	if career.has("geology"):
+		for find in geo.nearest("",actor.position,2,"rare"):
+			if find.pos.distance_to(actor.position)<350.:
+				pilot.visited[find.id]=true
+				returns.append(find)
+	pulse=15.
+	hands.event("survey")
+	audio.one("scan","Interface")
+	controls.rumble(.14,.13,.19)
+	report(item(pilot.preferred)+("  /  Industrial seams" if wheel.seam else "  /  Survey"),"%d returns     ·     %s   Track on map"%[returns.size(),controls.hint("map")])
+
+func _survey()->void:
+	var feet:=actor.position
+	var sight:=-camera.global_basis.z
+	var look:=cast_ray(camera.position,camera.position+sight*8.)
+	_target=hit_id(look)
+	_dock=0
+	_resource={}
+	prompt=""
+	detail=""
+	if freight.riding:
+		if freight.driving and freight.energy<.15:prompt="Low traction charge"
+		return
+	if work.mast or work.tool!="":return
+	var distance:=5.
+	for d in geo.deposits:
+		if d.amount==0:continue
+		var dist:=feet.distance_to(d.pos)
+		if dist>distance:continue
+		var dp:=sight.dot(camera.position.direction_to(d.pos+Vector3.UP*.42))
+		if dp<.38 and dist>1.7:continue
+		if geo.covers_ray(camera.position,d.pos+Vector3.UP*.48,.32):continue
+		distance=dist
+		_resource=d
+	for p in hab.near(feet,16.):
+		if p.kind not in ["hearth","airlock","gate","lift","shaft"]:continue
+		var local:=hab.turn(feet-p.pos,-p.yaw)
+		if p.kind in ["hearth","airlock"]:
+			if p.kind=="hearth":local.z+=6.8
+			if absf(local.x)<2.15 and absf(local.z)<8.4 and absf(local.y)<2.3:
+				if local.z>1.8 and (local.z>4.1 or sight.dot(feet.direction_to(hab.entry(p.id)))<.15):continue
+				_dock=p.id
+				break
+		elif _target==p.id:_dock=p.id
+	if _dock:
+		var state:Dictionary=hab.state[_dock]
+		prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
+		detail="Airlock  /  %.0f%%     ·     %s   Inspect"%[state.chamber/18.*100.,controls.hint("action")]
+		if state.target!=0:prompt="Lock cycling"
+		elif state.outer>.96 and not hab.chamber_at(feet):prompt="Outer hatch open · enter the chamber"
+		elif state.inner>.96 and hab.chamber_at(feet):prompt="Inner hatch open · enter the room"
+		_target=_dock
+		return
+	if _target in caches:
+		prompt=controls.hint("use")+"   Recover cargo"
+		detail=goods(caches[_target].stock)
+		return
+	if _target in works.sites:
+		var site:Dictionary=works.sites[_target]
+		prompt=controls.hint("use")+"   "+works.cards[site.kind].name
+		detail=net.machines[_target].status if _target in net.machines else works.cards[site.kind].category
+		if _target in hab.pieces:detail=hab.inspect(_target).status
+		if _target in works.timers:detail="Commissioning in %.1f s"%works.timers[_target]
+		return
+	if _target in net.links:
+		prompt=controls.hint("use")+"   Inspect "+net.links[_target].kind
+		detail=net.links[_target].status
+		return
+	if not _resource.is_empty():
+		var d:=_resource
+		var amount:="Permanent seam" if d.amount<0 else "%d remaining"%d.amount
+		prompt=controls.hint("use")+"   "+("Recover" if d.kind=="rare" else "Mine")+"   /   "+item(d.item)
+		detail=amount+"   ·   "+("Hold to extract" if d.tier==0 or d.kind=="sample" else "Industrial survey")
+		if d.tier>0 and d.kind=="seam":prompt=item(d.item)+"   /   Miner required"
+		return
+	if not look.is_empty() and look.collider==pod:
+		prompt="Nadir   /   Descent stage spent"
+		detail="No life support or stores · choose a site for Hearth"
+	elif not ops.forge.is_empty():
+		prompt=net.recipes[ops.forge.key].name+"   /   Fabricating"
+		detail="%d remaining"%ops.forge.remaining
+
+func inspect(id:int)->void:
+	if id in caches:book.open("transfer",{"id":id})
+	elif id in net.links:book.open("line",{"id":id})
+	elif id in works.sites:
+		var kind:String=works.sites[id].kind
+		var page:="station"
+		if kind=="kestrel":page="vehicle"
+		elif kind in freight.cards:page="dispatch"
+		elif kind in port.cards:page="port"
+		if kind=="mast":pilot.visited[id]=true
+		book.open(page,{"id":id})
+
+func _interact(primary:bool)->void:
+	if fast:
+		fast=0
+		report("Shift ended","Returned to real time")
+		return
+	if freight.riding:
+		if primary:freight.leave()
+		return
+	_survey()
+	if _dock and primary:
+		report("Access",hab.interact(_dock,actor.position))
+		audio.one("latch")
+	elif _target:
+		inspect(_target)
+	elif not _resource.is_empty():
+		_held=_resource.id
+		mining_t=.01
+		hands.event("grab")
+	elif primary:
+		var room:=hab.zone_at(actor.position)
+		if room in works.sites:inspect(room)
+
+func _mining(dt:float)->void:
+	_mine_wait-=dt
+	if _mine_wait>0. and not controls.tool_held():_held=""
+	if _held=="" or _mine_wait>0.:return
+	if _resource.is_empty() or _resource.id!=_held or not free_look:
+		_held=""
+		mining_t=0.
+		return
+	mining_t+=dt/(3.25 if _resource.kind=="seam" else .7)
+	if mining_t<1:return
+	var message:=ops.collect(_resource)
+	report(message,"%.1f kg carried"%pilot.mass(pilot.cargo))
+	mining_t=0.
+	if controls.tool_held() and message.begins_with("+") and _resource.amount!=0:
+		_mine_wait=.21
+		hands.event("grab")
+	else:_held=""
+
+func tool_command(key:String)->void:
+	match key:
+		"craft","blueprints","links","earth":book.open(key)
+		"jet":
+			if not sandbox and not career.has("orbit"):report("Flight unavailable","Research orbital engineering inside a lab")
+			elif not thrust and (pilot.propellant<=0. or pilot.mass(pilot.cargo)>90. or actor.comfortable):report("Flight unavailable","Go outside · load hydrogen · keep cargo under 90 kg")
+			else:
+				thrust=not thrust
+				report("Flight pack","Thrust enabled · Jump climbs, Precision descends" if thrust else "Thrust off")
+		"mast":work.survey()
+		"dismantle","sample","selection":work.select(key)
+		"settings":book.open("tools")
+
+func open_screen(key:String)->bool:
+	if key=="log":book.open("desk")
+	elif key=="map":map.open()
+	else:book.open(key)
+	return true
+
+func cancel_tool()->bool:
+	if book.visible:book.back()
+	elif map.visible:map.back()
+	elif wheel.pressed_at>=0:wheel.dismiss()
+	elif fast:fast=0
+	elif not work.undo_step():return false
+	return true
+
+func input(event:InputEvent)->void:
+	if not live:return
+	if port.in_flight():
+		if controls.pressed(event,"use"):port.skip()
+		return
+	if descent>0.:
+		if controls.pressed(event,"use"):
+			descent=0.
+			_descend(0.)
+		return
+	if book.visible:
+		book.feed(event)
+		return
+	if map.visible:
+		map.feed(event)
+		return
+	if wheel.pressed_at>=0:
+		wheel.feed(event)
+		return
+	if fast:
+		if controls.pressed(event,"use") or controls.pressed(event,"back"):fast=0
+		return
+	if work.input(event):return
+	if controls.pressed(event,"log"):
+		book.open("vehicle" if freight.driving else "desk")
+	elif controls.pressed(event,"map"):map.open()
+	elif controls.pressed(event,"use"):_interact(true)
+	elif controls.pressed(event,"camera"):
+		if freight.driving:freight.chase=not freight.chase
+		elif work.tool!="" or work.mast:work.survey()
+		else:visor.minimal=not visor.minimal
+	elif controls.pressed(event,"light"):
+		if freight.driving:
+			freight.lamps=not freight.lamps
+			freight.rover.set_lights(freight.lamps)
+		else:pilot.lamp=not pilot.lamp
+	elif controls.pressed(event,"run") and freight.driving:freight.rover.low_range=not freight.rover.low_range
+	elif freight.riding:return
+	elif controls.pressed(event,"inventory") or (controls.pad and controls.pressed(event,"right")):book.open("inventory")
+	elif controls.pressed(event,"wheel"):wheel.begin(false)
+	elif controls.pressed(event,"survey"):wheel.begin(true)
+	elif controls.pressed(event,"jump"):_jump=true
+	elif controls.pressed(event,"build"):book.open("build")
+	elif controls.pressed(event,"back"):work.undo_step()
+	elif controls.tool_pressed(event):_interact(false)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var key:Key=event.physical_keycode
+		if key in range(KEY_0,KEY_9+1) and pilot.hotbar.has(key-KEY_0):work.select("place",pilot.hotbar[key-KEY_0])
+		elif key==KEY_C:book.open("craft")
+		elif key==KEY_T:book.open("links")
+		elif key==KEY_DELETE:work.select("dismantle")
+
+func _update_sun()->void:
+	lighting.set_phase(fposmod(elapsed,SunCycle)/SunCycle)
+	geo.illuminate(lighting.direction)
+	net.sun_direction=lighting.direction
+	var bucket:=int(elapsed/8.)
+	if _sun_bucket!=bucket:
+		_sun_bucket=bucket
+		_sun.clear()
+
+func sunlight(point:Vector3,offset:=0.)->float:
+	var key:=Vector4i(roundi(point.x),roundi(point.y),roundi(point.z),roundi(offset))
+	if not _sun.has(key):
+		var dir:=Lighting.solar_direction(fposmod(elapsed+offset,SunCycle)/SunCycle)
+		_sun[key]=1. if geo.sun_visible(point,dir) else 0.
+	return _sun[key]
+
+func advance(seconds:int)->void:
+	if freight.riding or port.in_flight() or not actor.is_on_floor():
+		report("Shift clock","Reach stable ground first")
+		return
+	fast=60
+	_advance=seconds
+	_advance_power={}
+	for m in net.machines.values():_advance_power[m.id]=m.powered
+
+func _halt(detail_text:String)->void:
+	if not fast:return
+	fast=0
+	report("Shift interrupted",detail_text)
+
+func _simulate(dt:float,suit:=true)->void:
+	elapsed+=dt
+	_simulated+=dt
+	if _simulated>=.25:
+		_update_sun()
+		_simulated=0.
+	works.step(dt)
+	ops.step(dt)
+	var demand:=hab.demand()
+	for key in demand:
+		var p:Dictionary=hab.pieces[key]
+		net.consumer(key,p.pos,demand[key],0,hab.catalog[p.kind].size)
+	net.step(dt,sunlight)
+	var power:={}
+	for key in demand:power[key]=works.power(key)
+	hab.tick(dt,power,occupants())
+	freight.step(dt)
+	crew.step(dt)
+	career.step(self,dt)
+	if not port.in_flight():port.step(dt)
+	if suit:
+		var safe:=hab.breathable(actor.position) and not freight.riding
+		if safe!=actor.comfortable:
+			actor.comfortable=safe
+			hands.room(safe)
+			audio.one("regulator")
+			if safe:
+				thrust=false
+				if pilot.pin.get("name")=="Hearth · airlock":pilot.pin={}
+				report("Breathable","Suit stowed · recharging")
+			else:report("EVA","Suit sealed")
+		if safe:
+			pilot.reserve=minf(2400.,pilot.reserve+dt*48.)
+			pilot.charge=minf(1.,pilot.charge+dt*.018)
+		elif not unlimited:
+			var before:=pilot.reserve
+			pilot.reserve=maxf(0.,before-dt*(.75 if career.has("life") else 1.)*(.18 if freight.riding else 1.))
+			if pilot.lamp:pilot.charge=maxf(0.,pilot.charge-dt/(4800. if career.has("energy") else 2400.))
+			for limit in [720.,360.,120.]:
+				if before>limit and pilot.reserve<=limit:
+					_halt("EVA reserve low")
+					report("EVA reserve · %d%%"%roundi(limit/24.),"Return to shelter or fit a gas cartridge in Inventory")
+		if fast:
+			if not safe and pilot.reserve<=720.:_halt("Low oxygen")
+			for id in _advance_power:
+				if _advance_power[id] and not works.power(id):
+					_halt("A circuit has lost power")
+					break
+			if ops.forge.is_empty() and _advance<=0.:fast=0
+	if net.event_in()<=120. and not _solar_alert:
+		_solar_alert=true
+		_halt("Solar warning")
+		report("Solar event approaching","Solar output will fall · check reserves and standby circuits")
+	elif net.event_in()>120.:_solar_alert=false
+
+func _fly(dt:float,axis:Vector2,active:bool)->void:
+	var payload:=pilot.mass(pilot.cargo)
+	if pilot.propellant<=0 or payload>90. or actor.comfortable:
+		thrust=false
+		return
+	var desired:=Vector3(axis.x,0.,axis.y).rotated(Vector3.UP,actor.yaw)*12.
+	var climb:=0.
+	if active:climb=float(controls.held("jump"))-float(controls.held("slow"))
+	if pilot.propellant<12.:
+		climb=-.25
+		desired=Vector3.ZERO
+	if actor.is_on_floor() and climb<=0.:
+		if pilot.propellant<12.:thrust=false
+		actor.travel(dt,axis,false,false)
+		return
+	var v:=actor.velocity
+	var accel:=5.7*124./(124.+payload)
+	desired.y=climb*6.
+	v.y-=1.62*dt
+	var powered:=v.move_toward(desired,accel*dt)
+	if not unlimited:
+		var fuel:=v.distance_to(powered)/1.62
+		var before:=pilot.propellant
+		pilot.propellant=maxf(0.,before-fuel)
+		if before>=25 and pilot.propellant<25:report("25 s hover reserve","Prepare to land · automatic descent at 12 s")
+	actor.velocity=powered
+	actor.floor_snap_length=.01
+	actor.move_and_slide()
+
+func _pilot(dt:float,active:bool)->void:
+	if freight.riding:
+		freight.drive(dt,active)
+		return
+	if active and not work.mast:actor.look(controls.look(dt))
+	var motion:=active and not work.mast
+	var axis:=controls.walk() if motion else Vector2.ZERO
+	var before:=actor.position
+	if thrust:_fly(dt,axis,motion)
+	else:actor.travel(dt,axis,motion and controls.sprint(),motion and _jump,motion and controls.held("slow"))
+	_jump=false
+	pilot.travel+=before.distance_to(actor.position)
+	if maxf(absf(actor.position.x),absf(actor.position.z))>7985.:
+		actor.position.x=clampf(actor.position.x,-7985.,7985.)
+		actor.position.z=clampf(actor.position.z,-7985.,7985.)
+		actor.velocity=Vector3.ZERO
+		report("Survey boundary","Return to the mapped region")
+	if work.mast:work.orbit(dt,active)
+	else:camera.transform=actor.eye_transform()
+
+func _physics_process(dt:float)->void:
+	if not live:return
+	if descent>0.:
+		_descend(dt)
+		geo.follow(actor.position,camera.position)
+		return
+	if port.in_flight():
+		_flight_active=true
+		port.step(dt)
+		channel.tick(dt,true)
+		geo.follow(actor.position,camera.position)
+		hands.hide()
+		lower.hide()
+		lamp.visible=false
+		return
+	if _flight_active:
+		_flight_active=false
+		camera.fov=fov
+		set_pointer(false)
+	_timer-=dt
+	pulse=maxf(0.,pulse-dt)
+	var active:=free_look and not wheel.visible and not fast
+	_pilot(dt,active)
+	geo.follow(actor.position,camera.position)
+	if _timer<=0.:
+		_timer=.13
+		_survey()
+		for site in works.sites.values():
+			if site.kind=="mast" and site.pos.distance_to(actor.position)<16.:pilot.visited[site.id]=true
+		for cave in geo.caves:
+			if cave.pos.distance_to(actor.position)<150.:pilot.visited[cave.name]=true
+	_mining(dt)
+	_sim_dt+=dt*maxi(1,fast)
+	while _sim_dt>=.1:
+		var quantum:=minf(1.,_sim_dt) if fast else .1
+		_sim_dt-=quantum
+		if fast:
+			_advance-=quantum
+			if _advance<=0.:
+				fast=0
+				report("Shift ended","Requested interval complete")
+		_simulate(quantum)
+		if pilot.reserve<=0.:
+			recover("Oxygen reserve exhausted")
+			break
+	if actor.position.y< -3500.:recover("Emergency beacon")
+	work.preview(dt)
+	net_view.refresh(camera.position)
+	freight.transit.refresh(camera.position)
+	lamp.visible=pilot.lamp and pilot.charge>0. and not freight.riding and not work.mast
+	var show:=not freight.riding and not work.mast
+	hands.sample(dt,actor,work.tool!="",show and show_hands,actor.view_motion)
+	lower.sample(dt,show and show_hands,actor.comfortable)
+	channel.tick(dt,not book.visible and not map.visible)
+	var speed:=freight.rover.speed_mps if freight.driving else 0.
+	audio.surroundings(dt,actor.comfortable,not actor.comfortable and not freight.riding,freight.riding,speed,actor.velocity.length()/5.,.36 if works.nearest("press",actor.position,16.) else 0.,channel.current!="")

@@ -1,0 +1,228 @@
+extends "res://scripts/ui/drawing.gd"
+## All numbers here are sampled from the live pilot and settlement.
+var w:Node
+var order:=""
+var headline:=""
+var sub:=""
+var duration:=0.
+var caption:=""
+var radio_t:=0.
+var warn:=COPPER
+var ok:=OKAY
+var contrast:=false
+var guidance:=1
+var subtitles:=true
+var caption_scale:=1.
+var flashes:=true
+var minimal:=false
+var _az:=0.
+var _used_markers:Array[Rect2]=[]
+var _text_lines:={}
+
+func notify(label:String,detail:String,hold:=4.)->void:
+	headline=label
+	sub=detail
+	duration=hold
+
+func radio(text:String,seconds:=5.)->void:
+	caption=text
+	radio_t=seconds
+
+func _process(dt:float)->void:
+	duration=maxf(0.,duration-dt)
+	radio_t=maxf(0.,radio_t-dt)
+	queue_redraw()
+
+func _meter(p:Vector2,text:String,note:String,level:float,ink:Color)->void:
+	copy(p,text,18,TEXT,SMALL,0.,true)
+	copy(p+Vector2(260,0),note,20,ink,SMALL,1.,true)
+	var bar:=Rect2(p+Vector2(0,18),Vector2(260,5))
+	draw_rect(bar,Color("566973"))
+	bar.size.x*=clampf(level,0.,1.)
+	draw_rect(bar,ink)
+
+func _title(p:Vector2,tag:String,label:String,limit:float,ink:=COPPER)->void:
+	line(p-Vector2(16,10),p+Vector2(-16,48),ink,4.)
+	copy(p,tag.to_upper(),17,ink,SMALL,0.,true)
+	clipped(p+Vector2(0,36),label,28,limit,PAPER,strong)
+
+func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false)->void:
+	var camera:Camera3D=w.camera
+	var rect:=Rect2(78,221,span.x-156,span.y-498)
+	var offset:Vector3=pos-camera.global_position
+	var dist:=offset.length()
+	if dist<1.:return
+	var pt:Vector2
+	var tip:Vector2
+	if camera.is_position_behind(pos):
+		var sign_x:=1 if camera.global_basis.x.dot(offset)>0 else -1
+		pt=center+Vector2(sign_x*span.x*.5,0)
+	else:
+		pt=camera.unproject_position(pos)/units
+	var outside:=not rect.has_point(pt)
+	if outside:
+		tip=(pt-center).normalized()
+		pt=pt.clamp(rect.position,rect.end)
+	var metric:="%.2f km"%(dist*.001) if dist>1000 else "%d m"%roundi(dist)
+	if absf(offset.y)>8:metric+="  %+.0f m"%offset.y
+	var s:=label+"   "+metric if selected or number==0 else metric
+	var wid:=measure(s,18,SMALL)+22
+	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,30)
+	var origin:=pt
+	# A pin takes precedence over cargo and scanner echoes. Reserve the
+	# whole label and symbol so points on the same bearing stay distinct.
+	var found:=false
+	for row in [0,1,-1,2,-2,3,-3,4,-4]:
+		pt.y=origin.y+row*84.
+		if pt.y<rect.position.y or pt.y>rect.end.y:continue
+		box.position.y=pt.y+23.
+		var zone:=box.expand(pt-Vector2(20,20)).expand(pt+Vector2(20,20)).grow(4)
+		var crowded:=false
+		for used in _used_markers:
+			if used.intersects(zone):
+				crowded=true
+				break
+		if crowded:continue
+		_used_markers.append(zone)
+		found=true
+		break
+	if not found:return
+	if outside:chevron(pt+tip*27,tip,7.,tint,3.)
+	elif pt!=origin:
+		line(origin,pt,Color(tint,.5),1.5)
+		draw_circle(origin,3.,tint)
+	var r:=17 if selected else 14
+	draw_circle(pt,r+3,INK)
+	for i in 4:
+		line(pt+Vector2.UP.rotated(i*PI/2)*r,pt+Vector2.RIGHT.rotated(i*PI/2)*r,tint,2.)
+	draw_circle(pt,3,tint)
+	draw_rect(box,SHADE)
+	copy(box.get_center(),s,18,tint,SMALL,.5)
+
+func _markers()->void:
+	_used_markers.clear()
+	if not w.pilot.pin.is_empty():
+		var pin:Dictionary=w.pilot.pin
+		_marker(pin.pos,pin.name,warn,0,true)
+	if w.pulse>0.:
+		for i in w.returns.size():
+			var p:Dictionary=w.returns[i]
+			if p.amount==0 or p.id==w.pilot.pin.get("id",""):continue
+			_marker(p.pos+Vector3.UP*.55,p.name,ok,i)
+		if flashes and w.pulse>13.9:
+			var t:=15.-float(w.pulse)
+			draw_arc(center,25+t*400,0,TAU,100,Color(ok,clampf((1.-t)*.6,0.,.6)),2.,true)
+	for cache in w.caches.values():
+		if cache.pos.distance_to(w.actor.position)<250. or cache.rescue:
+			_marker(cache.pos+Vector3.UP*.6,"Recovery" if cache.rescue else "Cargo",PAPER,0,true)
+
+func _compass()->void:
+	var f:Vector3=-w.camera.global_basis.z
+	_az=fposmod(rad_to_deg(atan2(f.x,-f.z)),360.)
+	var cx:=center.x
+	var y:=45.
+	for i in range(-6,7):
+		var deg:=floori(_az/10.)*10+i*10
+		var x:=cx+(deg-_az)*3.4
+		line(Vector2(x,y),Vector2(x,y+6),SUB,1.5)
+		if deg%90==0:copy(Vector2(x,y-15),["N","E","S","W"][posmod(deg/90,4)],17,PAPER,SMALL,.5,true)
+	var face:="%03d°"%posmod(roundi(_az),360)
+	draw_rect(Rect2(cx-42,y-9,84,31),INK)
+	copy(Vector2(cx,y+7),face,20,PAPER,SMALL,.5)
+	chevron(Vector2(cx,y+24),Vector2.DOWN,5.,warn,2.)
+
+func _prompt(label:String,detail:String,ink:Color,y:float)->void:
+	var top:=y<center.y
+	var gutter:=472. if top else 343.
+	var width:=minf(span.x-2.*gutter,maxf(380,maxf(measure(label,24,strong),measure(detail,19))+56))
+	var lines:=PackedStringArray()
+	if detail!="":
+		if measure(detail,19)<=width-44.:lines.append(detail)
+		else:
+			var key:=str(roundi(width))+"|"+detail
+			if not _text_lines.has(key):
+				if _text_lines.size()>64:_text_lines.clear()
+				_text_lines[key]=wrap_text(detail,19,width-44.)
+			lines=_text_lines[key]
+	var extra:=maxi(0,mini(lines.size(),3)-1)*24
+	var box:=Rect2(center.x-width*.5,y if top else y-extra,width,85+extra if detail!="" else 54)
+	draw_rect(box,Color("07121af4") if contrast else DARK)
+	line(box.position,box.position+Vector2(0,box.size.y),ink,4.)
+	clipped(box.position+Vector2(22,26),label,24,width-40,ink,strong)
+	for i in mini(lines.size(),3):
+		var row:=lines[i] if i<2 or lines.size()<=3 else " ".join(lines.slice(2))
+		clipped(box.position+Vector2(22,60+24*i),row,19,width-44,TEXT)
+
+func _draw()->void:
+	if not w or not w.live or w.book.visible or w.map.visible:return
+	layout(Vector2(1450,920))
+	if w.descent>0.:
+		draw_rect(Rect2(0,0,span.x,74),INK)
+		draw_rect(Rect2(0,span.y-115,span.x,115),INK)
+		copy(Vector2(54,38),"NADIR     /     DESCENT TELEMETRY      +      "+w.sector().to_upper(),21,TEXT,SMALL)
+		copy(Vector2(54,span.y-57),"ONE-WAY LANDING    /    "+("%04d m"%maxi(0,roundi(w.pod.position.y-w.geo.spawn.y))),25,PAPER,SMALL)
+		copy(Vector2(span.x-54,span.y-57),w.controls.hint("use")+"    Skip descent",22,SUB,null,1.)
+		return
+	if w.port.in_flight():
+		w.port.draw(self)
+		return
+	if minimal or w.wheel.visible:return
+	fade(Rect2(0,0,span.x,235),Color(INK,.54),CLEAR,true)
+	fade(Rect2(0,span.y-260,span.x,260),CLEAR,Color(INK,.83),true)
+	var pos:Vector3=w.actor.position
+	var p:=Vector2(65,62)
+	_title(p,"SOUTH POLE     /     %02d"%(w.district+1),w.sector(),410,ok)
+	var sun:=rad_to_deg(asin(w.lighting.direction.y))
+	copy(p+Vector2(0,74),"E %+.0f    N %+.0f    SUN %.1f°"%[pos.x,-pos.z,sun],17,TEXT,SMALL,0.,true)
+	_compass()
+	if guidance>0:
+		var anchor:=Vector2(span.x-431,62)
+		_title(anchor,"SANDBOX" if w.sandbox else "ERA   %02d    /    %s"%[mini(9,w.career.era+1),order],w.career.objective(w),384,warn)
+		if guidance==2:paragraph(anchor+Vector2(0,78),w.career.advice(w),19,385,TEXT,null,1.25,0.,true)
+	p=Vector2(51,span.y-151)
+	if w.freight.riding:
+		var info:Dictionary=w.freight.instruments()
+		_meter(p,info.name,"%.0f km/h"%(info.speed*3.6),absf(info.speed)/16.,PAPER)
+		_meter(p+Vector2(0,53),"TRACTION","%d%%"%roundi(info.charge*100.),info.charge,ok)
+	elif w.actor.comfortable:
+		_meter(p,"ROOM","BREATHABLE",1.,ok)
+		_meter(p+Vector2(0,53),"SUIT RACK","CHARGING" if w.pilot.reserve<2399. else "READY",w.pilot.reserve/2400.,PAPER)
+	else:
+		var time:=ceili(w.pilot.reserve)
+		_meter(p,"EVA   /   O₂","%02d:%02d"%[time/60,time%60],time/2400.,ok if time>720 else warn)
+		_meter(p+Vector2(0,53),"PACK CELL","%d%%"%roundi(w.pilot.charge*100.),w.pilot.charge,PAPER)
+		if w.thrust or w.pilot.propellant>0.:
+			_meter(p-Vector2(0,55),"FLIGHT","%.0f s"%w.pilot.propellant,w.pilot.propellant/180.,warn)
+	copy(p+Vector2(0,111),"%.1f / %.0f kg"%[w.pilot.mass(w.pilot.cargo),w.pilot.load_limit],19,TEXT,SMALL,0.,true)
+	if w.work.tool=="" and not w.freight.riding:
+		_markers()
+		draw_circle(center,4.,INK)
+		draw_circle(center,2.3,PAPER)
+	elif w.work.tool!="":
+		draw_arc(center,7,0,TAU,20,PAPER,2.)
+	var actions:Array=w.shortcuts()
+	for i in actions.size():
+		var pt:=Vector2(span.x-55,span.y-54-(actions.size()-i-1)*44)
+		var key:String=w.controls.hint(actions[i][0])
+		var tw:=tag_width(key,17)
+		copy(pt-Vector2(tw+12,0),actions[i][1],19,PAPER,null,1.,true)
+		keycap(pt-Vector2(tw,0),key,17)
+	if w.fast>0:
+		_prompt("Advancing shift     ×%d"%w.fast,w.controls.hint("use")+"   Return to real time",warn,span.y-145)
+	elif w.work.tool!="":
+		_prompt(w.work.title,w.work.subtitle,warn if w.work.problem!="" else ok,span.y-186)
+		var footer:String=w.work.footer()
+		var px:=18 if measure(footer,18,SMALL)<span.x-670. else 16
+		paragraph(Vector2(center.x,span.y-69),footer,px,span.x-670.,PAPER,SMALL,1.3,.5,true)
+	elif w.prompt!="":
+		_prompt(w.prompt,w.detail,PAPER,span.y-170)
+	if duration>0:
+		_prompt(headline,sub,ok,119.)
+	if radio_t>0 and subtitles:
+		var px:=roundi(21*caption_scale)
+		var height:=wrap_text(caption,px,808).size()*px*1.22+24.
+		var dy:=span.y-248.-height
+		draw_rect(Rect2(center.x-418,dy,836,height),DARK)
+		paragraph(Vector2(center.x,dy+12.+px*.61),caption,px,808,PAPER,null,1.22,.5)
+	if w.mining_t>0:
+		draw_arc(center,25,-PI*.5,TAU*w.mining_t-PI*.5,48,ok,4.)

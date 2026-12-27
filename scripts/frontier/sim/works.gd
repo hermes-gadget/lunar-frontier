@@ -1,0 +1,392 @@
+extends RefCounted
+## One construction ledger across all disciplines. An installed entity has a
+## permanent integer ID and a record of what was actually paid to build it.
+const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const LINKS:=["belt","lift","pipe","power"]
+const COMMISSION:={"fission":16.0,"pad":24.0}
+var w:Node
+var cards:={}
+var sites:={}
+var bills:={}
+var timers:={}
+var templates:=[]
+var history:=[]
+var revision:=0
+var source_names:={}
+var blocked:=""
+var _solar_cache:={}
+
+func setup(owner:Node)->void:
+	w=owner
+	for group:Dictionary in [w.hab.catalog,w.net.cards,w.freight.cards,w.port.cards]:
+		for kind in group:
+			assert(not cards.has(kind),"Duplicate building "+str(kind))
+			cards[kind]=group[kind]
+
+func snapshot()->Dictionary:
+	return {"sites":sites,"bills":bills,"timers":timers,"templates":templates}
+
+func restore(s:Dictionary)->void:
+	sites=s.sites
+	bills=s.bills
+	timers=s.timers
+	templates=s.templates
+	revision+=1
+
+func nearest(kind:String,pos:Vector3,range_m:=INF)->int:
+	var best:=0
+	var dist:=range_m*range_m
+	for p in sites.values():
+		if p.kind!=kind:continue
+		var d:=pos.distance_squared_to(p.pos)
+		if d<dist:
+			dist=d
+			best=p.id
+	return best
+
+func count(kind:String)->int:
+	var total:=0
+	for p in sites.values():
+		if p.kind==kind:total+=1
+	return total
+
+func power(id:int)->bool:
+	return w.net.machines.has(id) and w.net.machines[id].powered and not timers.has(id)
+
+func remote_ok(mast:int)->bool:
+	if not w.pilot.visited.has(mast) or sites.get(mast,{}).get("kind")!="mast" or not power(mast):return false
+	for p in sites.values():
+		if p.kind=="depot" and power(p.id) and p.pos.distance_to(sites[mast].pos)<=Supply.RADIUS:return true
+	return false
+
+func sources(pos:Vector3,remote:=0)->Array:
+	var out:=[]
+	if remote and not remote_ok(remote):return out
+	if not remote:
+		source_names[1]="Field pack"
+		out.append({"id":1,"stock":w.pilot.cargo})
+		for vehicle in w.freight.parked(pos,Supply.RADIUS):
+			source_names[vehicle.id]="Kestrel"
+			out.append(vehicle)
+	for p in sites.values():
+		if p.kind=="depot" and pos.distance_to(p.pos)<=Supply.RADIUS and (not remote or power(p.id)):
+			source_names[p.id]="Depot %d"%p.id
+			out.append({"id":p.id,"stock":w.net.machines[p.id].stock})
+	return out
+
+func available(pos:Vector3,remote:=0)->Dictionary:
+	var out:={}
+	for source in sources(pos,remote):Supply.add(out,source.stock)
+	return out
+
+func bill(pos:Vector3,cost:Dictionary,remote:=0)->Dictionary:
+	return Supply.preview(cost,sources(pos,remote),w.unlimited)
+
+func spend(pos:Vector3,cost:Dictionary,remote:=0)->bool:
+	var list:=sources(pos,remote)
+	return Supply.commit(Supply.preview(cost,list,w.unlimited),list)
+
+func dimensions(piece:Dictionary)->Vector3:
+	var size:Vector3=cards[piece.kind].size
+	return size if piece.yaw%2==0 else Vector3(size.z,size.y,size.x)
+
+func box(piece:Dictionary)->AABB:
+	if w.hab.catalog.has(piece.kind):return w.hab.bounds(piece)
+	var size:=dimensions(piece)
+	return AABB(piece.pos-Vector3(size.x,0.,size.z)*.5,size)
+
+func snap(kind:String,pos:Vector3,yaw:int,fine:bool,color:int)->Dictionary:
+	var p:={"kind":kind,"pos":pos,"yaw":posmod(yaw,4),"color":color}
+	if w.hab.catalog.has(kind):
+		p.pos=w.hab.snap(kind,pos,yaw,fine)
+	elif kind in ["digger","bore"]:
+		var best:=8.
+		for point in w.geo.deposits:
+			if point.kind!="seam" or point.pos.distance_to(pos)>=best:continue
+			best=point.pos.distance_to(pos)
+			p.pos=point.pos
+			p.ore=point.item
+			p.seam=point.id
+	elif not fine:
+		p.pos=Vector3(snappedf(pos.x,.5),pos.y,snappedf(pos.z,.5))
+	return p
+
+func _blocked(piece:Dictionary,q:Dictionary)->bool:
+	if w.hab.catalog.has(piece.kind) and w.hab.catalog.has(q.kind):return false
+	return box(piece).grow(-.018).intersects(box(q))
+
+func check(piece:Dictionary,extra:Array=[])->String:
+	var kind:String=piece.kind
+	if not cards.has(kind) or cards[kind].era>w.era():return "Technology locked"
+	var pos:Vector3=piece.pos
+	if absf(pos.x)>7980. or absf(pos.z)>7980.:return "Outside the survey area"
+	var bounds:=box(piece)
+	if bounds.intersects(AABB(w.geo.spawn-Vector3(1.6,0,1.6),Vector3(3.2,3.5,3.2))):return "Keep clear of the descent stage"
+	if bounds.grow(-.035).intersects(AABB(w.actor.position+Vector3(-.31,.08,-.31),Vector3(.62,1.74,.62))):return "Step outside the footprint"
+	if w.hab.catalog.has(kind):
+		var more:=[]
+		for q in extra:
+			if w.hab.catalog.has(q.kind):more.append(q)
+		var reason:String=w.hab.validate(piece,more)
+		if not reason.is_empty():return reason
+	else:
+		if kind in ["digger","bore"]:
+			if not piece.has("ore"):return "Aim at an industrial seam"
+			if w.net.extractor_for(piece.ore)=="bore" and kind!="bore":return "Deep seam · gallery borer required"
+			if piece.ore in ["ice","ilmenite","sulphur"] and w.era()<(3 if piece.ore=="ice" else 4):return "Survey technology locked"
+		var floor_y:float=w.geo.floor_at(pos+Vector3.UP*.5)
+		var supported:=absf(pos.y-floor_y)<1.3
+		for q in w.hab.near(pos)+extra:
+			if not w.hab.catalog.has(q.kind):continue
+			if w.hab.shape(q) in ["floor","roof"] and box(q).grow(.07).has_point(pos):supported=true
+		if not supported:return "Place on solid ground or a deck"
+		if w.geo.solid(pos+Vector3.UP*.35):return "Excavate the site first"
+		if kind in w.freight.cards:
+			var issue:String=w.freight.check(piece)
+			if issue!="":return issue
+	for q in sites.values():
+		if absf(q.pos.x-pos.x)<54 and absf(q.pos.z-pos.z)<54 and _blocked(piece,q):return "Overlaps "+str(cards[q.kind].name)
+	for q in extra:
+		if _blocked(piece,q):return "Overlap in selection"
+	return ""
+
+func proposal(parts:Array,remote:=0)->Dictionary:
+	var costs:={}
+	var seen:=[]
+	var error:=""
+	if parts.is_empty():return {"error":"Choose a design"}
+	if remote and (not remote_ok(remote) or parts[0].pos.distance_to(sites[remote].pos)>36.):return {"error":"Requires a visited powered mast and local depot"}
+	for p in parts:
+		if error.is_empty():error=check(p,seen)
+		seen.append(p)
+		Supply.add(costs,cards[p.kind].cost)
+	var ticket:=bill(parts[0].pos,costs,remote)
+	return {"cost":costs,"receipt":ticket,"error":error}
+
+func _install(piece:Dictionary)->int:
+	var id:int=w.allocate()
+	var p:=piece.duplicate(true)
+	p.id=id
+	sites[id]=p
+	bills[id]=cards[p.kind].cost.duplicate() if not w.unlimited else {}
+	var kind:String=p.kind
+	var turn:float=p.yaw*PI*.5
+	if w.hab.catalog.has(kind):
+		w.hab.place(p)
+		if w.hab.demand().has(id):w.net.consumer(id,p.pos,w.hab.demand()[id],0,cards[kind].size)
+	elif w.net.cards.has(kind):
+		w.net.add(id,kind,p.pos,turn,p.get("ore",""))
+		if p.has("recipe") and p.recipe in w.net.options(id,w.era(),w.sandbox):w.net.configure(id,p.recipe)
+	elif w.freight.cards.has(kind):w.freight.install(p)
+	elif w.port.cards.has(kind):w.port.install(p)
+	if COMMISSION.has(kind):
+		timers[id]=COMMISSION[kind]
+		if w.net.machines.has(id):w.net.machines[id].enabled=false
+	return id
+
+func place(parts:Array,remote:=0,connections:Array=[])->String:
+	var info:=proposal(parts,remote)
+	if info.error!="":return info.error
+	var center:Vector3=parts[0].pos
+	var ticket:Dictionary=info.receipt
+	# Stage machines first so that the actual transformed ports can be
+	# validated. No tick or view synchronization occurs inside this call.
+	if not ticket.missing.is_empty():return "Need "+w.goods(ticket.missing)
+	var list:=sources(center,remote)
+	var ids:=[]
+	var routes:=[]
+	var cost:Dictionary=info.cost
+	var failure:=""
+	for p in parts:ids.append(_install(p))
+	for link in connections:
+		var line:Dictionary=link.duplicate(true)
+		line.a=ids[link.a]
+		line.b=ids[link.b]
+		failure=validate_wire(line)
+		if failure!="":break
+		var charge:=line_cost(line)
+		Supply.add(cost,charge)
+		var uid:int=w.allocate()
+		failure=_connect(uid,line,charge)
+		if failure!="":break
+		routes.append(uid)
+	ticket=Supply.preview(cost,list,w.unlimited)
+	if failure=="" and not Supply.commit(ticket,list):failure="Need "+w.goods(ticket.missing)
+	if failure!="":
+		routes.reverse()
+		for uid in routes:
+			w.net.unwire(uid)
+			bills.erase(uid)
+		ids.reverse()
+		for id in ids:_erase(id)
+		return failure
+	history.append(ids+routes)
+	if history.size()>32:history.pop_front()
+	revision+=1
+	w.on_constructed(ids)
+	return ""
+
+func validate_wire(line:Dictionary)->String:
+	if not w.net.machines.has(line.a) or not w.net.machines.has(line.b):return "Select two compatible terminals"
+	var err:String=w.net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via)
+	if err!="":return err
+	var path:PackedVector3Array=w.net.path(line.kind,line.a,line.b,line.via)
+	for i in range(1,path.size()):
+		var n:=ceili(path[i-1].distance_to(path[i])/.85)
+		for k in range(1,n):
+			var point:=path[i-1].lerp(path[i],float(k)/n)
+			if w.geo.solid(point+Vector3.UP*.06):return "Route intersects terrain · add a support point"
+			for q in w.hab.near(point,13.):
+				if q.kind in ["pressure_wall","pressure_glass","pressure_roof","pressure_floor"] and box(q).has_point(point):
+					return "Use a sealed feed-through"
+	return ""
+
+func line_cost(line:Dictionary)->Dictionary:
+	return w.net.link_cost(line.kind,line.a,line.b,line.tier,line.via)
+
+func _connect(id:int,line:Dictionary,cost:Dictionary)->String:
+	var error:String=w.net.wire(id,line.kind,line.a,line.b,line.filter,line.tier,line.via)
+	if error=="":bills[id]=cost if not w.unlimited else {}
+	return error
+
+func connect_line(line:Dictionary)->String:
+	var error:=validate_wire(line)
+	if error!="":return error
+	var cost:=line_cost(line)
+	var list:=sources(w.net.machines[line.b].pos)
+	var ticket:=Supply.preview(cost,list,w.unlimited)
+	if not ticket.missing.is_empty():return "Need "+w.goods(ticket.missing)
+	var id:int=w.allocate()
+	error=_connect(id,line,cost)
+	if error!="":return error
+	if not Supply.commit(ticket,list):
+		w.net.unwire(id)
+		bills.erase(id)
+		return "Stock changed"
+	history.append([id])
+	revision+=1
+	return ""
+
+func upgrade(id:int)->String:
+	var line:Dictionary=w.net.links[id]
+	var tier:int=line.tier+1
+	if tier>mini(5,1+w.era()/2):return "Next tier locked"
+	var cost:Dictionary=w.net.link_cost(line.kind,line.a,line.b,tier,line.via)
+	var debit:=Supply.shortfall(cost,bills.get(id,{}))
+	var list:=sources(w.net.machines[line.b].pos)
+	var ticket:=Supply.preview(debit,list,w.unlimited)
+	if not ticket.missing.is_empty():return "Need "+w.goods(ticket.missing)
+	var issue:String=w.net.upgrade(id,tier)
+	if issue=="":
+		Supply.commit(ticket,list)
+		Supply.add(bills[id],ticket.paid)
+		revision+=1
+	return issue
+
+func _erase(id:int)->Dictionary:
+	var goods:={}
+	var p:Dictionary=sites[id]
+	if w.net.machines.has(id):goods=w.net.remove(id)
+	if w.hab.pieces.has(id):w.hab.remove(id)
+	if p.kind in w.freight.cards:Supply.add(goods,w.freight.remove(id))
+	if p.kind in w.port.cards:Supply.add(goods,w.port.remove(id))
+	timers.erase(id)
+	sites.erase(id)
+	bills.erase(id)
+	return goods
+
+func can_remove(id:int)->String:
+	if w.net.links.has(id):return ""
+	if not sites.has(id):return "Select an installed piece"
+	if w.ops.dismount(id)!="":return w.ops.dismount(id)
+	var p:Dictionary=sites[id]
+	if w.hab.pieces.has(id):
+		var error:String=w.hab.can_remove(id,w.occupants())
+		if error!="":return error
+		if w.hab.shape(p) in ["floor","roof"]:
+			for q in sites.values():
+				if not w.hab.pieces.has(q.id) and box(p).grow(.08).has_point(q.pos):return "Remove equipment above first"
+	if p.kind in w.freight.cards:return w.freight.can_remove(id)
+	if p.kind in w.port.cards:return w.port.can_remove(id)
+	return ""
+
+func dismantle(id:int)->String:
+	var failure:=can_remove(id)
+	if failure!="":return failure
+	var refund:Dictionary=bills.get(id,{}).duplicate()
+	var pos:Vector3
+	if w.net.links.has(id):
+		pos=w.net.machines[w.net.links[id].a].pos
+		Supply.add(refund,w.net.unwire(id))
+		bills.erase(id)
+	else:
+		pos=sites[id].pos
+		for line in w.net.links.values():
+			if line.a==id or line.b==id:
+				Supply.add(refund,bills.get(line.id,{}))
+				bills.erase(line.id)
+		Supply.add(refund,_erase(id))
+	w.refund(refund,pos)
+	revision+=1
+	return ""
+
+func undo()->String:
+	while not history.is_empty():
+		var ids:Array=history.back()
+		while not ids.is_empty():
+			var id:int=ids.back()
+			if bills.has(id):
+				var error:=dismantle(id)
+				if error!="":return error
+			ids.pop_back()
+		history.pop_back()
+		return ""
+	return "No recent construction"
+
+func record(ids:Array)->String:
+	if ids.is_empty():return "Select a piece to anchor the design"
+	var parts:=[]
+	var connections:=[]
+	var outside:=[]
+	var origin:Vector3=sites[ids[0]].pos
+	var bounds:=box(sites[ids[0]])
+	for id in ids:
+		var p:Dictionary=sites[id]
+		if p.kind in w.freight.cards or p.kind in w.port.cards or p.kind in ["digger","bore"]:return "Keep vehicles, seams and port facilities outside the blueprint"
+		var copy:Dictionary=p.duplicate(true)
+		copy.erase("id")
+		copy.pos-=origin
+		if w.net.cards.has(p.kind):copy.recipe=w.net.machines[id].recipe
+		parts.append(copy)
+		bounds=bounds.merge(box(p))
+	var limit:=Vector3(48,32,48) if w.career.has("construction") else Vector3(24,16,24)
+	if not (limit-bounds.size+Vector3.ONE*.25).is_equal_approx((limit-bounds.size+Vector3.ONE*.25).abs()):return "Reduce to %d × %d × %d m"%[limit.x,limit.z,limit.y]
+	for link in w.net.links.values():
+		var a:int=ids.find(link.a)
+		var b:int=ids.find(link.b)
+		if a<0 and b<0:continue
+		if a<0 or b<0:
+			outside.append({"part":maxi(a,b),"out":a>=0,"kind":link.kind})
+			continue
+		var via:=[]
+		for point in link.via:via.append(point-origin)
+		connections.append({"a":a,"b":b,"kind":link.kind,"tier":link.tier,"filter":link.filter,"via":via})
+	templates.append({"name":"%s · %02d"%[cards[parts[0].kind].name,templates.size()+1],"parts":parts,"links":connections,"outside":outside})
+	return ""
+
+func stamp(index:int,pos:Vector3,yaw:int)->Dictionary:
+	var out:Dictionary=templates[index].duplicate(true)
+	for p in out.parts:
+		p.pos=pos+w.hab.turn(p.pos,yaw)
+		p.yaw=posmod(p.yaw+yaw,4)
+	for line in out.links:
+		for i in line.via.size():line.via[i]=pos+w.hab.turn(line.via[i],yaw)
+	return out
+
+func step(dt:float)->void:
+	for id in timers.keys():
+		timers[id]-=dt
+		if timers[id]<=0.:
+			timers.erase(id)
+			if w.net.machines.has(id):w.net.machines[id].enabled=true
+			w.report(cards[sites[id].kind].name,"Commissioning complete")

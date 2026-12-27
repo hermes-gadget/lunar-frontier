@@ -1,6 +1,7 @@
 class_name ExpeditionMenu
 extends "res://scripts/ui/navigator.gd"
 const Archive := preload("res://scripts/storage/archive.gd")
+const Regions:=preload("res://scripts/frontier/sim/manifest.gd")
 const PICTURE := "res://assets/identity/title.png"
 
 const FRONT := {"continue":"Continue","new":"New expedition","load":"Load game",
@@ -10,7 +11,7 @@ const PAUSE := {"resume":"Resume","save":"Save game","load":"Load game",
 const CONFIRM := {
 	"quit":["Leave Lunar Frontier?","Any progress since your last save will be lost.","Quit"],
 	"title":["Return to the title?","Any progress since your last save will be lost.","Return to title"],
-	"rescue":["Return to Shearwater?","The lander can retrieve your suit and carried supplies. Your equipment and vehicles stay in the field.","Recover suit"],
+	"rescue":["Call emergency recovery?","Return to shelter or the landing site. Lose 5 minutes and leave ordinary cargo in a marked cache.","Recover suit"],
 	"load":["Load this colony?","Progress since your last save will be lost.","Load game"],
 	"save":["Overwrite this slot?","The previous save will be held as a fallback if the new file becomes unreadable.","Save game"]
 }
@@ -32,6 +33,8 @@ var _capacity := 6
 var latest := ""
 var _unlimited := false
 var _scheme := 0
+var district:=0
+var world_seed:=1
 var progress := 0.
 var load_label := ""
 var readout := ""
@@ -74,6 +77,10 @@ func open_sheet(which: String) -> void:
 		_scheme=0
 		_unlimited=false
 		_tabs=["mode","start","back"]
+	elif which=="district":
+		district=0
+		world_seed=randi_range(100000,999999)
+		_tabs=["site0","site1","site2","site3","site4","reroll","launch","back"]
 	elif which=="credits": _tabs=["back"]
 	clear_page()
 
@@ -187,7 +194,12 @@ func accept(target := "", _point := Vector2.ZERO) -> void:
 		"campaign": _select_scheme(0)
 		"sandbox": _select_scheme(1)
 		"unlimited": _unlimited=not _unlimited
-		"start": command.emit("start","campaign" if _scheme==0 else ("unlimited" if _unlimited else "sandbox"))
+		"start": open_sheet("district")
+		"site0","site1","site2","site3","site4":
+			district=int(item.right(1))
+			choose(_tabs.find("launch"))
+		"reroll": world_seed=randi_range(100000,999999)
+		"launch": command.emit("start","campaign" if _scheme==0 else ("unlimited" if _unlimited else "sandbox"))
 		"settings","resume": command.emit(item,"")
 
 
@@ -199,6 +211,10 @@ func back() -> void:
 		clear_page(_before_dialog)
 		return
 	match page:
+		"district":
+			page="new"
+			_select_scheme(_scheme)
+			clear_page(_tabs.find("start"))
 		"title": _ask("quit")
 		"pause": command.emit("resume","")
 		_: show_home(parent_page=="pause",previous_index)
@@ -220,6 +236,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO,span),Color(.01,.024,.036,.81))
 		match page:
 			"new": _new_game()
+			"district": _district()
 			"save","load": _slots()
 			"credits": _credits()
 	if not _confirm_type.is_empty(): _confirm_box()
@@ -315,7 +332,7 @@ func _new_game() -> void:
 		_draw_mode_icon(head+Vector2(39,21),i,COPPER if active else SUB)
 		if active: copy(Vector2(panel.end.x-31,head.y),"SELECTED",19,COPPER,SMALL,1.)
 		copy(head+Vector2(0,91),"Campaign" if i==0 else "Sandbox",38,PAPER,strong)
-		var body := "Begin alone in Shearwater. Establish the station, bring a crew home and fuel a Mars transfer." if i==0 else "Open the full catalogue from arrival. Build freely with working power, production and freight networks."
+		var body := "Land alone. Mine your first shelter, automate industry and supply a crewed Mars transfer." if i==0 else "Open the full catalogue from arrival. Build freely with working power, production and freight networks."
 		paragraph(head+Vector2(0,155),body,24,w-77,TEXT)
 	var y := start.y+h+68.
 	if _scheme==1:
@@ -326,12 +343,33 @@ func _new_game() -> void:
 		copy(Vector2(switch.position.x+28,y),"Unlimited construction materials",24,PAPER,strong)
 		copy(Vector2(switch.end.x-28,y),"ON" if _unlimited else "OFF",23,COPPER if _unlimited else TEXT,SMALL,1.)
 	else:
-		copy(Vector2(r.position.x,y),"Five phases    /    Permanent settlement    /    Continue after launch",23,SUB)
+		copy(Vector2(r.position.x,y),"Nine eras    /    Five landing sites    /    Continue after departure",23,SUB)
 	var bar := Rect2(r.end-Vector2(330,66),Vector2(330,66))
-	action_button(bar,"Begin expedition","start",true,_tabs.find("start"))
+	action_button(bar,"Select district","start",true,_tabs.find("start"))
 	action_button(Rect2(r.position.x,r.end.y-66,199,66),"Back","back",false,_tabs.find("back"))
 	if selected==_tabs.find("start"):
 		draw_rect(bar.grow(6),PAPER,false,2.)
+
+
+func _district() -> void:
+	var r:=_frame("Landing district","02    /    SOUTH POLAR SURVEY     +     256 KM²")
+	var h:=(r.size.y-314.)/5.
+	for i in 5:
+		var card:=Rect2(r.position+Vector2(0,110+i*h),Vector2(r.size.x,h-9))
+		area(card,_tabs[i],i)
+		draw_rect(card,Color("253c48") if selected==i else NAVY)
+		if district==i: draw_rect(card,COPPER,false,2.)
+		var p:=card.position+Vector2(26,card.size.y*.5)
+		copy(p,"%02d"%(i+1),21,COPPER,SMALL)
+		copy(p+Vector2(66,0),Regions.DISTRICTS[i],27,PAPER,strong)
+		clipped(p+Vector2(380,0),Regions.BRIEF[i],22,card.size.x-510,TEXT)
+		if district==i:copy(p+Vector2(card.size.x-50,0),"SET",20,COPPER,SMALL,1.)
+		if selected==i:line(card.position,card.end-Vector2(card.size.x,0),PAPER,6.)
+	var y:=r.end.y-156.
+	action_button(Rect2(r.position.x,y-25,300,57),"Reroll seed   %06d"%world_seed,"reroll",false,5)
+	copy(Vector2(r.position.x+326,y+4),"Changes samples, side caves and discoveries.",22,SUB)
+	action_button(Rect2(r.position.x,r.end.y-66,199,66),"Back","back",false,7)
+	action_button(Rect2(r.end-Vector2(425,66),Vector2(425,66)),"Land at "+Regions.DISTRICTS[district],"launch",true,6)
 
 
 func _draw_mode_icon(p: Vector2, kind: int, tint: Color) -> void:

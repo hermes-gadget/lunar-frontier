@@ -1,0 +1,148 @@
+extends RefCounted
+const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+
+func _stock(b,source:int,destination:int)->void:
+	var w:Node=b.w
+	var stock:Dictionary=w.ops.stock(source)
+	var keys:=stock.keys()
+	keys.sort_custom(func(a,c):return w.item(a)<w.item(c))
+	for key in keys:
+		var data:Dictionary=w.net.items[key]
+		var desc:="Each unit weighs %.2f kg.   /   %.2f kg total."%[data.kg,data.kg*stock[key]]
+		var action:="Move" if destination else "Drop"
+		if data.fluid:
+			desc+="\n\nUse a pipe or pack the material into a sealed drum at a chemical works."
+			action=""
+		elif w.ops.is_rare(key):
+			desc+="\n\nRecovered equipment. Keep it in your pack until you reach a lab or machine."
+			action=""
+		elif destination:desc+="\n\nMove the selected quantity to "+("the field pack" if destination==1 else "local storage")+". Only available space is used."
+		else:desc+="\n\nLeave the selected quantity in a cargo case at your feet."
+		var amount:int=mini(b.quantity(),stock[key])
+		b.row("stack/"+key,w.item(key),"%.2f kg   /   %s"%[stock[key]*data.kg,data.group],desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
+
+func populate(b)->void:
+	var w:Node=b.w
+	var kg:float=w.pilot.mass(w.pilot.cargo)
+	var summary:="%.1f / %.0f kg"%[kg,w.pilot.load_limit]
+	match b.page:
+		"vehicle":
+			b.heading("Kestrel S6","Vehicle    /    %d%% charge"%roundi(w.freight.energy*100.),[],false)
+			b.row("board","Driver seat","Six-wheel drive","Brake to a stop before stepping out. Change view switches between the cabin and chase camera.","Board" if not w.freight.driving else "Leave")
+			if not w.freight.driving:
+				b.row("cargo","Cargo deck","%.0f / %.0f kg"%[w.pilot.mass(w.freight.cargo),w.freight.capacity()],"Transfer goods to or from the parked rover. Within 22 m it can also supply construction.","Transfer")
+				b.row("charge","Traction pack","Charging" if w.freight.charging else "Idle","Park within 12 m of a charged reserve bank or spend an emergency cell for a 10% boost.","Use cell")
+				b.row("upgrade","Cargo suspension","1,600 kg capacity","Strengthen the suspension with a rim upgrade kit. Heavier loads increase energy use.","Install" if not w.freight.upgrade else "")
+				b.row("jacks","Deploy jacks","Field recovery","Right the chassis and free the wheels. Use clear ground.","Right rover")
+			b.row("record","Route recorder","%d samples"%w.freight.trail.size(),"Record from the first Tern stop. Drive to another terminal, stop recording and assign the trail in Freight.","Stop" if w.freight.recording else "Record")
+		"transfer":
+			var id:int=b.subject()
+			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
+			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
+			_stock(b,id if b.tab==0 else 1,1 if b.tab==0 else id)
+		"inventory","equipment":
+			b.heading("Field inventory","Pilot 01    /    "+summary,["Pack","Equipment","Nearby"])
+			if b.tab==0:
+				_stock(b,1,0)
+			elif b.tab==1:
+				b.row("cell","Emergency cell","%d carried"%w.pilot.cargo.get("cell",0),"Refill your lamp and cutter battery. Your suit also recharges inside a breathable habitat.","Fit cell")
+				b.row("gas","Gas cartridge","%d carried"%w.pilot.cargo.get("cartridge",0),"Restore the EVA oxygen reserve. Keep one cartridge for your first Hearth.","Use cartridge")
+				b.row("thrust","Flight pack","%.0f / 180 s"%w.pilot.propellant,"Unlock orbital engineering at a lab. Carry under 90 kg and fill your pack at a hydrogen reservoir. Climb with Jump, descend with Precision.","Toggle flight","Refuel")
+				b.row("craft","Portable fabricator","Hand tooling","Make basic parts from rock samples.","Fabricate")
+			else:
+				for p in w.works.sites.values():
+					var d:float=w.actor.position.distance_to(p.pos)
+					if d>10.:continue
+					if p.kind=="kestrel" or (p.id in w.net.machines and w.net.machines[p.id].capacity>0):
+						b.row("near/"+str(p.id),w.works.cards[p.kind].name,"%.1f m"%d,w.goods(w.ops.stock(p.id)),"Transfer")
+				for cache in w.caches.values():
+					if w.actor.position.distance_to(cache.pos)<9.:b.row("near/"+str(cache.id),"Field case","Local cache",w.goods(cache.stock),"Open")
+		"craft":
+			b.heading("Fabricator","Portable tools    /    "+summary,["Basic parts","Emergency","Current batch"])
+			if b.tab==2:
+				if w.ops.forge.is_empty():b.row("idle","Ready","No batch running","Choose a field process to begin crafting.","")
+				else:
+					var f:Dictionary=w.ops.forge
+					var recipe:Dictionary=w.net.recipes[f.key]
+					b.row("cancel",recipe.name,"%d remaining"%f.remaining,"Unused inputs\n"+w.goods(f.escrow),"Cancel batch")
+				return
+			for r in w.net.recipes.values():
+				if r.maker!="field":continue
+				if (b.tab==1)!=(r.id in ["field_cell","field_liner","field_cartridge","field_regulator"]):continue
+				var cost:={}
+				var result:={}
+				Supply.add(cost,r.inputs,b.quantity())
+				Supply.add(result,r.outputs,b.quantity())
+				var missing:=Supply.shortfall(cost,w.pilot.cargo)
+				var desc:String="In   /   "+w.goods(cost)+"\nOut   /   "+w.goods(result)+"\n\n"
+				if not missing.is_empty():desc+="Need "+w.goods(missing)+"\n"
+				var part:String=r.outputs.keys()[0]
+				var needed:int=w.works.cards.hearth.cost.get(part,0)
+				if needed and not w.works.count("hearth"):desc+="First Hearth   /   %d of %d carried\n"%[w.pilot.cargo.get(part,0),needed]
+				var active:Dictionary=w.ops.forge
+				if not active.is_empty():desc+="\nMaking "+w.net.recipes[active.key].name+"   ·   %d remaining"%active.remaining
+				b.row(r.id,r.name,w.goods(cost),desc,"Fabricate" if active.is_empty() else "Current batch","Scan input","%.0f s"%(r.seconds*b.quantity()*(.5 if w.career.has("processing") else 1.)),b.OKAY if missing.is_empty() else b.WARN)
+
+func invoke(b,k:String,aux:bool)->void:
+	var w:Node=b.w
+	if b.page=="craft":
+		if k=="cancel":
+			w.ops.cancel_craft()
+			b.tip("Unused inputs returned")
+		elif aux:
+			var recipe:Dictionary=w.net.recipes[k]
+			var missing:=Supply.shortfall(recipe.inputs,w.pilot.cargo)
+			var key:String=recipe.inputs.keys()[0] if missing.is_empty() else missing.keys()[0]
+			if key not in ["ore","basalt","silica"]:b.tip("Make "+w.item(key)+" in Basic parts")
+			else:
+				w.pilot.preferred=key
+				b.close()
+				w.wheel.seam=false
+				w.scan()
+		elif not w.ops.forge.is_empty():b.change_tab(2-b.tab)
+		else:b.tip(w.ops.craft(k,b.quantity()))
+		return
+	if k.begins_with("near/"):
+		b.child("transfer",{"id":int(k.substr(5))})
+		return
+	if k.begins_with("stack/"):
+		var item:=k.substr(6)
+		if aux or b.current().verb=="Plan parts":b.child("plan",{"item":item})
+		elif b.page=="inventory":b.tip(w.ops.drop(item,b.quantity()))
+		else:
+			b.tip(w.ops.transfer(b.subject() if b.tab==0 else 1,1 if b.tab==0 else b.subject(),item,b.quantity()))
+			if b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
+		return
+	match k:
+		"board":
+			b.close()
+			if w.freight.driving:w.freight.leave()
+			else:w.freight.board(w.freight.vehicle)
+		"cargo":b.child("transfer",{"id":w.freight.vehicle})
+		"record":
+			w.freight.record()
+			b.close()
+		"charge":
+			if w.freight.energy>.999:b.tip("Already charged")
+			elif w.pilot.take("cell",1):w.freight.energy=minf(1.,w.freight.energy+.1)
+			else:b.tip("Need a cell")
+		"upgrade":
+			if w.works.spend(w.actor.position,{"traction":1}):w.freight.upgrade=true
+			else:b.tip("Need a rim upgrade")
+		"jacks":
+			w.freight.recover()
+			b.finish("Hydraulic jacks deployed")
+		"craft":b.child("craft")
+		"cell":
+			if w.pilot.charge>.999:b.tip("Cell at capacity")
+			elif w.pilot.take("cell",1):w.pilot.charge=1.
+			else:b.tip("Need an emergency cell")
+		"gas":
+			if w.pilot.reserve>2300.:b.tip("Suit already full")
+			elif w.pilot.take("cartridge",1):w.pilot.reserve=2400.
+			else:b.tip("Need a gas cartridge")
+		"thrust":
+			if aux:b.tip(w.ops.fuel())
+			else:
+				b.close()
+				w.tool_command("jet")
