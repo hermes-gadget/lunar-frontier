@@ -90,6 +90,14 @@ func _station(s:Dictionary,preview:=false)->StaticBody3D:
 			if not preview:
 				_cranes[s.id]=crane
 				Solid.box(body,Vector3.UP*3.61,Vector3(5.61,.33,.41))
+		elif s.kind=="terminal":
+			# Carry incoming power across the roof rails so the lane
+			# remains open even when the dock turns to face a new route.
+			var bridge:=[]
+			_span(bridge,Basis.IDENTITY,Vector3.UP*3.66,Vector3(6.34,.27,.44))
+			_span(bridge,Basis.IDENTITY,Vector3.UP*3.83,Vector3(.64,.09,.54))
+			_batch(body,bridge,"3c4850")
+			if not preview:Solid.box(body,Vector3.UP*3.66,Vector3(6.34,.27,.44))
 	var post:Vector3={"hopper":Vector3(-2.1,0,-3.43),"terminal":Vector3(3.34,0,-3.52),
 		"station":Vector3(3.27,0,-4.61),"signal":Vector3(2.3,0,0)}[s.kind]
 	var mast:=_assembly(body,"Semaphore",post)

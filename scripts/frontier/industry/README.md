@@ -7,7 +7,7 @@ Use `network.gd` as a RefCounted. It does not mutate player inventory or authori
 - `cards[kind]` has name, size (Vector3), cost (item counts), era (0–8), kw, category and description.
 - `items[key]` has name, kg, group, fluid. `recipes[id]` has name, maker, era, inputs, outputs, seconds, kw and alternate. The IDs match the existing process book where possible. `learned[id] = true` unlocks alternate processes.
 - `add(id,kind,pos,yaw,ore="")` returns true on success. Specify a seam key when placing digger or bore. Use `extractor_for(ore)` to check. Positions are world base centres. Set yaw in radians.
-- `consumer(id,pos,kw,priority=0,size=Vector3.ONE)` adds or updates a virtual power consumer, e.g. a habitat. The caller supplies its mesh and updates its demand. Scope output to `machines[id].powered` after stepping.
+- `consumer(id,pos,kw,priority=0,size=Vector3.ONE,site={})` adds or updates a virtual power consumer. Supply the building record on installation to locate the power socket on the correct roof or apron. Subsequent calls can update demand alone. Read `machines[id].powered` after stepping.
 - `machines[id]` has id, kind, pos, yaw, stock, recipe, progress (0–1), priority (0 first), enabled, powered, status, kw, heat, generation, charge and capacity. Use `deposit(id,item,count)` and `withdraw(id,item,count)`, returning quantity accepted. `capacity` is in cargo units. Stock excludes the active batch.
 - `options(id,era=8,sandbox=false)` returns recipe IDs. `configure(id,recipe)` returns an empty string on success or an error message. Existing batch is returned to local stock or the action is rejected. `inspect(id)` returns operating data. `plan(item,count,era=8,available={},preferred={})` produces an advisory bill without spending anything.
 

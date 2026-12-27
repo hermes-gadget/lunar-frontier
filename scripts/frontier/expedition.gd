@@ -247,7 +247,7 @@ func restore(s:Dictionary)->void:
 	pilot.restore(s.pilot)
 	ops.restore(s.ops)
 	works.restore(s.construction)
-	net.restore(s.industry)
+	net.restore(s.industry,works.sites)
 	hab.restore(s.hab)
 	career.restore(s.career)
 	commission.restore(s)

@@ -202,7 +202,14 @@ func port(id:int,kind:String,outlet:bool)->Vector3:
 	if kind=="power":
 		point=Vector3(size.x*-.3,maxf(4.45,size.y+.54),-size.z*.35)
 		if m.kind=="pylon":point=Vector3.UP*7.
-		elif m.kind=="consumer":point=Vector3(0.,maxf(3.2,size.y+.4),0.)
+		elif m.kind=="consumer":
+			# Roof bushings serve enclosed rooms and drive-through docks.
+			# Open flight decks need a free-standing service mast to one side.
+			match m.get("site_kind",""):
+				"hopper":point=Vector3(3.44,4.45,-2.38)
+				"pad":point=Vector3(10.8,5.4,-10.8)
+				"telemetry","assembly_hall":point=Vector3(-size.x*.44,maxf(4.45,size.y+.4),-size.z*.45)
+				_:point=Vector3(0.,maxf(3.2,size.y+.4),0.)
 	return m.pos+point.rotated(Vector3.UP,m.yaw)
 
 

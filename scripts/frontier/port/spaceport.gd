@@ -38,8 +38,7 @@ func install(p:Dictionary)->void:
 	stations[p.id]={"id":p.id,"kind":p.kind,"pos":p.pos,"yaw":p.yaw}
 	if p.kind=="pad":
 		manifests[p.id]={"stock":{},"automatic":false,"loading":false,"paid":{},"reloaded":false}
-	w.net.consumer(p.id,p.pos,cards[p.kind].kw,1,cards[p.kind].size)
-	w.net.machines[p.id].yaw=p.yaw*PI*.5
+	w.net.consumer(p.id,p.pos,cards[p.kind].kw,1,cards[p.kind].size,p)
 	_mount(stations[p.id])
 
 

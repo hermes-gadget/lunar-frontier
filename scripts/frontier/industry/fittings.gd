@@ -152,13 +152,27 @@ func equipment(kind:String,size:Vector3)->Node3D:
 	return node
 
 
+static func mounting_height(m:Dictionary)->float:
+	# H01's construction origin is the walkable deck. Land the flange
+	# inside the roof skin (2.81–3.55 m), clear of the pressurised cabin.
+	match m.get("site_kind",""):
+		"hearth":return 3.21
+		"station","terminal":return 3.65
+		"air_plant":return 2.16
+	return .17
+
+
 func insulator(m:Dictionary,socket:Vector3)->Node3D:
 	var node:=Node3D.new()
 	node.position=socket
-	var depth:float=socket.y-m.pos.y
-	var base:=Vector3.DOWN*(depth-.17)
+	var depth:float=socket.y-m.pos.y-mounting_height(m)
+	var base:=Vector3.DOWN*depth
 	rod(base,Vector3.DOWN*.31,.13,"alloy")
-	rod(base,base+Vector3.UP*minf(.86,depth*.38),.23,"dark")
+	if depth<1.5:
+		rod(base,base+Vector3.UP*.16,.44,"dark")
+		rod(base+Vector3.UP*.16,base+Vector3.UP*.21,.34,"copper")
+	else:
+		rod(base,base+Vector3.UP*minf(.86,depth*.38),.23,"dark")
 	rod(Vector3.DOWN*.45,Vector3.ZERO,.09,"copper")
 	for i in 4:
 		var centre:=Vector3.DOWN*(.14+i*.06)

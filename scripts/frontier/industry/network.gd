@@ -36,7 +36,7 @@ func add(id:int,kind:String,pos:Vector3,yaw:float,ore:String="")->bool:
 	return true
 
 
-func consumer(id:int,pos:Vector3,kw:float,priority:int=0,size:Vector3=Vector3.ONE)->void:
+func consumer(id:int,pos:Vector3,kw:float,priority:int=0,size:Vector3=Vector3.ONE,site:Dictionary={})->void:
 	if id<=0 or id in links:return
 	if id not in machines:
 		machines[id]=_station(id,"consumer",pos,0.,"",{"capacity":0,"size":size,"kw":kw})
@@ -45,12 +45,19 @@ func consumer(id:int,pos:Vector3,kw:float,priority:int=0,size:Vector3=Vector3.ON
 	if m.kind!="consumer":return
 	m.priority=priority
 	m.demand=maxf(0.,kw)
-	if m.pos!=pos or m.size!=size:
+	var changed:bool=not site.is_empty() and (m.get("site_kind")!=site.kind or m.yaw!=site.get("yaw",0)*PI*.5)
+	if m.pos!=pos or m.size!=size or changed:
 		m.pos=pos
 		m.size=size
+		if not site.is_empty():_mount(m,site)
 		for line:Dictionary in links.values():
 			if line.a==id or line.b==id:_profile(line)
 		revision+=1
+
+
+static func _mount(m:Dictionary,site:Dictionary)->void:
+	m.site_kind=site.kind
+	m.yaw=site.get("yaw",0)*PI*.5
 
 
 func remove(id:int)->Dictionary:
@@ -444,7 +451,7 @@ func snapshot()->Dictionary:
 		"clock":clock,"pending":_pending,"learned":learned.duplicate(),"produced":produced.duplicate()}
 
 
-func restore(data:Dictionary)->bool:
+func restore(data:Dictionary,sites:Dictionary={})->bool:
 	if data.get("version",0)!=2 or not data.get("machines") is Dictionary or not data.get("links") is Dictionary:return false
 	for m:Dictionary in data.machines.values():
 		if m.kind!="consumer" and m.kind not in cards:return false
@@ -453,6 +460,7 @@ func restore(data:Dictionary)->bool:
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
+		if m.kind=="consumer" and m.id in sites:_mount(m,sites[m.id])
 		m.merge({"jobs":[],"run_next":0,"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{}})
 		if not m.limits is Dictionary or (m.kind!="depot" and not m.limits.is_empty()):return false
 		for key in m.limits:

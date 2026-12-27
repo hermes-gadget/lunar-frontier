@@ -3,10 +3,42 @@ const Network=preload("res://scripts/frontier/industry/network.gd")
 const View=preload("res://scripts/frontier/industry/view.gd")
 func _init()->void:call_deferred("exercise")
 
+func check_feeds(view:Node)->void:
+	var n=Network.new()
+	var sites:={}
+	var origin:=Vector3(3.5,24,-3.)
+	var id:=0
+	for kind in ["hearth","station","terminal","air_plant","hopper","pad","telemetry","assembly_hall"]:
+		id+=1
+		var size:Vector3={"pad":Vector3(26,15.46,26),"hopper":Vector3(8,3,8),
+			"air_plant":Vector3(2,2.4,1)}.get(kind,Vector3(8,4,12))
+		sites[id]={"kind":kind,"yaw":1}
+		n.consumer(id,origin,2.,0,size,sites[id])
+		var socket:Vector3=n.port(id,"power",true)
+		var machine:Dictionary=n.machines[id]
+		if kind in ["pad","hopper","assembly_hall","telemetry"]:
+			assert(absf(socket.x-origin.x)>2. and absf(socket.z-origin.z)>2.)
+			assert(socket.x<origin.x)
+		else:
+			assert(view.tools.mounting_height(machine)>=2.)
+			assert(view.tools.mounting_height(machine)<socket.y-origin.y-.45)
+		n.consumer(id,origin,.2,0,size)
+		assert(n.port(id,"power",false)==socket)
+	var saved:Dictionary=n.snapshot()
+	for m in saved.machines.values():
+		m.erase("site_kind")
+		m.yaw=0.
+	var restored=Network.new()
+	assert(restored.restore(saved,sites))
+	for key in sites:
+		assert(restored.port(key,"power",true)==n.port(key,"power",true))
+		assert(restored.machines[key].site_kind==sites[key].kind)
+
 func exercise()->void:
 	var net=Network.new()
 	var view=View.new()
 	root.add_child(view)
+	check_feeds(view)
 	view.setup(net)
 	var i:=0
 	var by_kind:={}

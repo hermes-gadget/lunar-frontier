@@ -52,7 +52,7 @@ static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0)->Stri
 
 static func register(net,id:int,p:Dictionary,w:Node)->String:
 	if p.kind in ["hearth","air_plant"]:
-		net.consumer(id,p.pos,.05,0,w.hab.catalog[p.kind].size)
+		net.consumer(id,p.pos,.05,0,w.hab.catalog[p.kind].size,p)
 	elif p.kind in net.cards:
 		if not net.add(id,p.kind,p.pos,p.yaw*PI*.5,p.get("ore","")):return "Check the industrial seam"
 		if p.has("priority"):net.machines[id].priority=clampi(p.priority,0,3)

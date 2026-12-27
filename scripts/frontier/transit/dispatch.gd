@@ -62,7 +62,7 @@ func restore(data:Dictionary)->void:
 func install(piece:Dictionary)->void:
 	var card:Dictionary=cards[piece.kind]
 	stops[piece.id]={"id":piece.id,"kind":piece.kind,"pos":piece.pos,"yaw":piece.yaw,"path":false}
-	if card.kw>0.:w.net.consumer(piece.id,piece.pos,card.kw,1,card.size)
+	if card.kw>0.:w.net.consumer(piece.id,piece.pos,card.kw,1,card.size,piece)
 	revision+=1
 
 
