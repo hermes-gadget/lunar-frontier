@@ -120,6 +120,9 @@
 | F114 | A fresh array or ore extractor disappeared under a red overlap projection before the pilot could admire or inspect it. | Hide the repeat preview only over the just-installed piece. Keep adjacent valid snaps active and revalidate when the operator aims away. |
 | F115 | The shade alarm showed a 184-second lookahead alongside a much earlier shadow ETA. | Announce the affected grid once. Show only confirmed times and advance the visor and open station displays between terrain samples. |
 | F116 | A generating Sundial reported zero load, no stock and zero production progress. | Use the electrical display for sources and banks. Nameplate power and displayed generation come from the same dispatch model. |
+| F117 | An isolated Hearth showed a dead bus in the atlas while the internal reserve still supplied the cabin. | Show the measured built-in backup in both atlas filters and Field stations. Check from a restored Frost Basin campaign. |
+| F118 | Delivering the last requirement left a completed page open until the next campaign tick. | Evaluate the completed order on the delivery tick. A new chapter appears immediately and a cold restore retains exactly one receipt. |
+| F119 | Copying a process line discarded operating settings. | Carry configured speed, priority, reserve floor, heat guard and branch order into the plan. Leave charge, materials, temperature and pauses at the original site. Recheck settings before paying. |
 
 ## Original campaign archive
 

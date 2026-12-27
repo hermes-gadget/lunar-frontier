@@ -206,7 +206,7 @@ static func invoke(b,k:String,aux:bool)->void:
 		if error!="":b.tip(error)
 		else:
 			b.change_tab(1)
-			b.tip("%d orders added to this station"%pending.size())
+			b.tip("1 order added to this station" if pending.size()==1 else "%d orders added to this station"%pending.size())
 		return
 	b.context.erase("group")
 	if b.tab==0:

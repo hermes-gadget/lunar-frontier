@@ -1,6 +1,7 @@
 extends "res://scripts/frontier/industry/logistics.gd"
 ## Authoritative industrial simulation. No camera, scene or player references.
 const Grid=preload("res://scripts/frontier/industry/grid.gd")
+const Rules=preload("res://scripts/frontier/industry/load_rules.gd")
 const Course=preload("res://scripts/frontier/dig/course.gd")
 const SPEEDS:=[100,90,75,50,25]
 const INDUSTRIAL_KW:=75.
@@ -286,22 +287,26 @@ static func _steady_heat(power:float,shared:float)->float:
 static func boil_time(m:Dictionary)->float:
 	return maxf(0.,BOIL_INTERVAL-m.boil)/(INSULATED_RATE if m.powered else 1.)
 
-func _thermal(m:Dictionary)->void:
-	var group:Dictionary=grid.networks[m.bus]
+static func advance_heat(m:Dictionary,group:Dictionary,dt:=TICK)->void:
+	# The outlook also uses this transfer function, over a longer dispatch
+	# interval. Preserve the half-second response for a constant heat load.
 	var power:float=m.kw if m.powered else 0.
 	if m.kind=="fission":power=m.generation*.4
 	var heat_load:=maxf(0.,power-4.)
 	var shared:=clampf(group.cooling/maxf(.001,group.dissipation),0.,1.)
-	if m.cooling>0.:m.cooling=maxf(0.,m.cooling-TICK)
+	if m.cooling>0.:m.cooling=maxf(0.,m.cooling-dt)
 	elif heat_load>0. and m.heat>48. and m.stock.get("coolant",0)>0 and m.kind!="chemical":
 		take(m.stock,"coolant",1)
 		m.stock.spent_coolant=int(m.stock.get("spent_coolant",0))+1
-		m.cooling=36.
+		m.cooling=36.-(dt-TICK)
 	if m.cooling>0.:shared=1.
 	var target:=_steady_heat(power,shared)
-	m.heat=lerpf(m.heat,target,TICK/65.)
+	m.heat=lerpf(m.heat,target,TICK/65. if dt==TICK else 1.-pow(1.-TICK/65.,dt/TICK))
 	if m.heat>=90.:m.tripped=true
 	elif m.heat<45.:m.tripped=false
+
+func _thermal(m:Dictionary)->void:
+	advance_heat(m,grid.networks[m.bus])
 	if not m.stock.has("oxygen_liquid") and not m.stock.has("hydrogen_liquid"):return
 	m.boil+=TICK*(INSULATED_RATE if m.powered else 1.)
 	if m.boil<BOIL_INTERVAL:return
@@ -321,6 +326,7 @@ func _operate(m:Dictionary)->void:
 	if not m.enabled:m.status="Isolated"
 	elif not m.commissioned:m.status="Awaiting commissioning"
 	elif m.tripped:m.status="Thermal trip • automatic reset below 45 °C"
+	elif m.get("hold_reason","")!="":m.status=Rules.status(m)
 	elif not m.powered:
 		if m.kind in ["solar","tracking","iris"]:m.status="In terrain shadow"
 		elif m.kind=="receiver":m.status="Awaiting orbital pass"
@@ -339,7 +345,8 @@ func _operate(m:Dictionary)->void:
 	if m.kind=="roadheader" and roadheader.is_valid():roadheader.call(m,TICK)
 	if m.running:m.shaft+=TICK
 	if m.kind=="cold":_qualify(m)
-	if m.heat>=75. and not m.tripped:m.status="Hot • add radiator or coolant"
+	if m.heat>=75. and not m.tripped and m.enabled and m.get("hold_reason","")=="" and not m.get("heat_watch",false):
+		m.status="Hot • add radiator or coolant"
 
 
 func _qualify(m:Dictionary)->void:
@@ -431,7 +438,7 @@ func drive_estimate(m:Dictionary,recipe:="",percent:=0)->Dictionary:
 	var bus:Dictionary=grid.networks.get(m.bus,{})
 	var kw:=process_kw(m,percent,recipe)
 	var demand:float=bus.get("dissipation",0.)
-	if m.enabled and m.commissioned and not m.tripped:demand-=maxf(0.,m.kw-4.)
+	if m.enabled and m.commissioned and not m.tripped and m.get("hold_reason","")=="":demand-=maxf(0.,m.kw-4.)
 	demand=maxf(0.,demand)+maxf(0.,kw-4.)
 	var share:=clampf(bus.get("cooling",0.)/maxf(.001,demand),0.,1.)
 	var seconds:=cycle_seconds(m,recipe,percent)
@@ -595,6 +602,7 @@ func snapshot()->Dictionary:
 
 
 static func valid_recovery(m:Dictionary)->bool:
+	if not Rules.valid(m):return false
 	if m.has("firm_seconds"):
 		var t:Variant=m.firm_seconds
 		if m.get("kind")!="cold" or not t is float or not is_finite(t) or t<0. or t>INDUSTRIAL_HOLD or fmod(t,TICK)!=0.:return false

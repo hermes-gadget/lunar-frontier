@@ -46,15 +46,17 @@ static func status(w:Node,layer:int)->Array:
 				if not grid.has("generation"):continue
 				var id:int=grid.id if grid.shed.is_empty() else grid.shed.front()
 				if not w.works.sites.has(id):continue
-				var title:="Grid %03d   ·   "%grid.id+("Load shed" if not grid.shed.is_empty() else "%d terminals"%grid.members.size())
+				var status:="1 terminal" if grid.members.size()==1 else "%d terminals"%grid.members.size()
+				if not grid.shed.is_empty():status="Load shed"
+				elif not grid.standby.is_empty():status="%d held"%grid.standby.size()
+				var title:="Grid %03d   ·   "%grid.id+status
 				var detail:="%.2f / %.2f kW    %.1f kWh"%[grid.generation,grid.request,grid.charge]
 				var alarm:bool=not grid.shed.is_empty()
-				if grid.members.size()==1 and alarm and w.works.sites[id].kind=="hearth":
-					var cabin:Dictionary=w.hab.inspect(id)
-					if cabin.powered and cabin.charge>0.:
-						title="Hearth   ·   Backup cell"
-						detail="%.2f kW    /    %.2f kWh left"%[grid.request,cabin.charge]
-						alarm=cabin.charge<.5
+				var backup:float=w.works.backup_kwh(id)
+				if grid.members.size()==1 and backup>0.:
+					title=w.works.site_name(id)+"   ·   Backup cell"
+					detail="%.2f kW    /    %.2f kWh left"%[grid.request,backup]
+					alarm=backup<.5
 				rows.append(_row(w.works.sites[id].pos,title,detail,alarm))
 		3:
 			if w.freight.has_recording():
@@ -101,9 +103,8 @@ static func status(w:Node,layer:int)->Array:
 				rows.append(_row(w.hab.pieces[id].pos,name,note,not report.safe))
 		5:
 			for site in w.works.sites.values():
-				var card:Dictionary=w.works.cards[site.kind]
 				var title:String=w.works.site_name(site.id)+"   %03d"%site.id
-				var state:String=w.net.machines.get(site.id,{}).get("status",card.category)
+				var state:String=w.works.site_state(site.id)
 				var row:=_row(site.pos,title,state)
 				row.design=site.kind
 				row.pin={"pos":site.pos,"site":site.id,"name":w.works.site_name(site.id)}

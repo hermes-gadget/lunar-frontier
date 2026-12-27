@@ -48,7 +48,8 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	var wide:=r.size.x
 	var caution:bool=e.verb in ["Confirm cancel","Replace queue"]
 	var ink:=D.RED if caution else S.lamps(b,e,true)
-	if (station or b.tab==3) and not machine.is_empty() and not machine.running:ink=D.RED
+	var paused:bool=machine.get("hold_reason","")!=""
+	if (station or b.tab==3) and not machine.is_empty() and not machine.running:ink=Color("215d82") if paused else D.RED
 	var note:String=e.note
 	if b.page=="configure":
 		if b.tab==0:note="%.2f cycles per minute"%[60./duty.seconds]
@@ -58,7 +59,7 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 		elif e.readout.begins_with("×"):note+="    /    "+e.readout.trim_prefix("×")+" already queued"
 	if b.page=="catalog" and recipe.alternate:note+="    /    Recovered method"
 	D.heading(b,r,note,title,mode,ink)
-	if station or running:F.band(b,Rect2(p.x,p.y+135.,wide,10.),machine.progress,D.GREEN if machine.running else D.RED,24)
+	if station or running:F.band(b,Rect2(p.x,p.y+135.,wide,10.),machine.progress,D.GREEN if machine.running else ink,24)
 	var top:=163. if station or running else 139.
 	var note_h:=clampf(r.size.y*.184,82.,161.)
 	var graph:=r.grow_individual(0,-top,0,-note_h-104.)

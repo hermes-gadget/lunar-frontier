@@ -27,7 +27,7 @@ run_trial() {
 frontier=(
     frontier/bootstrap frontier/manifest frontier/posture frontier/geo frontier/hab_layout frontier/hab_pressure frontier/hab_model
     frontier/industry_catalog frontier/industry frontier/industry_view frontier/industry_detail
-    frontier/industry_screen frontier/grid_cost frontier/transit frontier/port frontier/flight_shift frontier/flight_views
+    frontier/industry_screen frontier/grid_cost frontier/load_rules frontier/rules_panel frontier/transit frontier/port frontier/flight_shift frontier/flight_views
     frontier/first_light frontier/pack_binding frontier/field_run frontier/catalogue frontier/interface frontier/transactions
     frontier/field_drawings frontier/placement_height frontier/array_station
     frontier/daywear_rig frontier/daywear frontier/specialist_station frontier/transit_view frontier/rover_order

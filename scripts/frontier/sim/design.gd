@@ -38,6 +38,7 @@ static func clearance(w:Node,path:PackedVector3Array,extra:Array=[],kind:="belt"
 
 static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0)->String:
 	if line.a not in net.machines or line.b not in net.machines:return "Select two compatible terminals"
+	if not line.get("priority",1) is int or line.get("priority",1) not in range(4):return "Invalid output priority"
 	if line.tier>mini(5,1+w.era()/2):return "Line tier not yet unlocked"
 	if (line.kind=="pipe" and w.era()<3) or (line.kind in ["belt","lift"] and w.era()<1):
 		return "Line technology not yet unlocked"
@@ -57,7 +58,13 @@ static func register(net,id:int,p:Dictionary,w:Node)->String:
 		net.consumer(id,p.pos,.05,0,w.hab.catalog[p.kind].size,p)
 	elif p.kind in net.cards:
 		if not net.add(id,p.kind,p.pos,p.yaw*PI*.5,p.get("ore","")):return "Check the industrial seam"
-		if p.has("priority"):net.machines[id].priority=clampi(p.priority,0,3)
+		if p.has("priority"):
+			if not p.priority is int or p.priority not in range(4):return "Invalid grid priority"
+			net.machines[id].priority=p.priority
+		if p.has("pace") and (not p.pace is int or not net.set_pace(id,p.pace)):return "Invalid drive speed"
+		if p.has("power_floor") or p.has("heat_watch"):
+			if not p.get("power_floor") is int or not p.get("heat_watch") is bool:return "Invalid load control"
+			if not Network.Rules.set_rule(net.machines[id],p.power_floor,p.heat_watch):return "Check automatic load settings"
 		if p.has("limits"):
 			if p.kind!="depot" or not p.limits is Dictionary:return "Invalid depot settings"
 			for key in p.limits:

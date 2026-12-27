@@ -101,6 +101,10 @@ A single ore every nine seconds feeds one run of two ore every eighteen seconds.
 
 ## Work through ridge shadow
 
+Open a machine’s **Service → Automatic loads** to decide which jobs can wait. A reserve of 25%, 50% or 75% lets that drive spend only the charge above the limit in **each** connected bank. Other consumers can still use the reserve. Normal loads and cabin backup charging go first. A paused drive restarts when direct generation covers it or a bank clears the limit by another five percentage points. Choose surplus power to work only with spare generation. Neither mode consumes fuel cells for that drive.
+
+Use **Heat guard** on a remote bore or a busy process line. The drive rests at 75 °C and restarts at 55 °C with its batch intact. Check Power outlook for planned pauses, then add cooling if you need continuous production. A deliberate pause lets you advance the shift. An actual loss of service can still interrupt it.
+
 Use **Operation** on an array to compare its present output to the rated output. A fixed array facing away from the Sun can still generate some power. A generator needs a cable to supply anything else. The shade alarm identifies an affected grid. The visor displays the time to shadow at the nearest solar grid once the terrain scan resolves.
 
 Your panels can lose sight of the Sun while it is still above the horizon. Inspect a station, then open **Network → Power outlook**. The report separates a passing particle storm from the shadow cast by the surrounding hills. A gap between peaks can admit a few seconds of light before half the arrays stay lit for at least 48 seconds. Panel orientation and the rest of your load still matter.

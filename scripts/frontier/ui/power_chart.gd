@@ -14,6 +14,9 @@ const COBALT:=Color("265c89")
 var _key:=[]
 var _series:={}
 
+func invalidate()->void:
+	_key=[]
+
 func _local(w:Node,id:int,bus:Dictionary)->Dictionary:
 	if bus.members.size()!=1 or not w.hab.state.has(id) or w.works.sites[id].kind not in ["hearth","air_plant"]:return {}
 	return {"charge":w.hab.state[id].charge/3600.,"capacity":w.hab.CHARGE_MAX/3600.}
@@ -48,6 +51,9 @@ func rows(b)->void:
 		elif not bus.shed.is_empty():
 			status="SHED" if bus.served>.001 else "OUTAGE"
 			ink=RED
+		elif not bus.standby.is_empty():
+			status="%d HELD"%bus.standby.size()
+			ink=BLUE
 		elif bus.request+bus.loss>bus.generation+.001:
 			status="RESERVE"
 			ink=GOLD
@@ -80,7 +86,9 @@ func loads(b)->void:
 		var display:="%.2f kW"%(m.generation if source else m.kw)
 		if bank:display="%.2f kWh"%m.charge
 		var local:=_local(w,uid,bus)
-		var on_backup:bool=local.get("charge",0.)>.001
+		var backup:float=w.works.backup_kwh(uid)
+		if backup>0.:local={"charge":backup,"capacity":w.hab.CHARGE_MAX/3600.}
+		var on_backup:bool=backup>0.
 		var note:="%s   /   %.0f m"%["Cabin backup" if on_backup else m.status,distance]
 		var guidance:=""
 		var detail:="Priority %d   ·   %.1f °C\n\n"%[m.priority,m.heat]
@@ -88,13 +96,15 @@ func loads(b)->void:
 			var spec:Array=w.net.Grid.STORAGE[m.kind]
 			detail+="Storage   %.2f / %.2f kWh\nDraw   %.2f kW   ·   %.2f kW rated\n"%[m.charge,spec[0],w.net.grid.bank_draw(uid),spec[2]]
 			if m.kind=="battery" and not m.tripped and m.enabled and m.commissioned and m.charge+spec[3]<=spec[0]+.00001:
-				guidance+="\nRecharge from generation or fit a cell beside this bank.\nOperation → Emergency input   ·   +%.2f kWh\n%d portable cells carried"%[spec[3],w.pilot.cargo.get("cell",0)]
+				var cells:int=w.pilot.cargo.get("cell",0)
+				guidance+="\nRecharge from generation or fit a cell beside this bank.\nOperation → Emergency input   ·   +%.2f kWh\n%d portable cell%s carried"%[spec[3],cells,"" if cells==1 else "s"]
 		if source:detail+="Generating   %.2f kW\n"%m.generation
 		if not bank and not source:detail+="Requested   %.2f kW\nSupplied   %.2f kW\n"%[m.kw,m.kw if m.powered else 0.]
 		if on_backup:
 			detail="Cabin backup in use\nStored    %.2f kWh\nLoad    %.2f kW\n"%[local.charge,m.kw]
 			guidance="\nWire a generator to recharge the reserve."
 		elif uid in bus.shed:guidance+="\nLoad shed. Priority 0 stays on longest. Check available output and cable limits. Change priority at the station's Service tab."
+		elif uid in bus.standby:guidance="Automatic pause. The drive will restart when conditions allow. Adjust at Service → Automatic loads."
 		if not m.enabled:guidance+="\nBreaker is open. Close it at the station to reconnect."
 		b.row(str(uid),name,note,detail+guidance,"Mark","Inspect" if distance<=10. else "",display,
 			BLUE if on_backup else RED if uid in bus.shed else GREEN if m.powered else b.SUB,
@@ -110,6 +120,7 @@ func _plot(b,box:Rect2,s:Dictionary)->void:
 	b.draw_rect(box,S.DEEP)
 	var line:=PackedVector2Array()
 	var storage:=PackedVector2Array()
+	var load_line:=PackedVector2Array()
 	for i in n+1:
 		var x:=origin.x+i*dx
 		var y:float=edge-s.generation[i]*dy
@@ -117,9 +128,12 @@ func _plot(b,box:Rect2,s:Dictionary)->void:
 		if i<n:
 			if s.storm[i]:b.draw_rect(Rect2(top_left,Vector2(dx+.2,box.size.y)),Color("eb995e32"))
 			if s.deficit[i]:b.draw_rect(Rect2(top_left,Vector2(dx+.2,box.size.y)),Color("e15d5444"))
+			elif s.deferred[i]>.0001:b.draw_rect(Rect2(top_left,Vector2(dx+.2,6.)),BLUE)
 			b.draw_rect(Rect2(x,y,dx,edge-y),Color("60c8b526"))
 		if i>0:line.append(Vector2(x,line[-1].y))
 		line.append(Vector2(x,y))
+		if i>0:load_line.append(Vector2(x,load_line[-1].y))
+		load_line.append(Vector2(x,edge-s.demand[i]*dy))
 		if s.capacity>0.:storage.append(Vector2(x,edge-s.reserve[i]/s.capacity*box.size.y))
 	for i in 5:
 		var x:=origin.x+box.size.x*.25*i
@@ -134,8 +148,7 @@ func _plot(b,box:Rect2,s:Dictionary)->void:
 		if s.capacity>0.:b.copy(p+Vector2(box.size.x+11.,0),"%d%%"%(i*50),17,BLUE,b.SMALL)
 	b.draw_polyline(line,GREEN,2.6,true)
 	if storage.size()>1:b.draw_polyline(storage,BLUE,2.5,true)
-	var pos:=Vector2(origin.x,edge-s.kw*dy)
-	b.line(pos,pos+Vector2(box.size.x,0),GOLD,2.5)
+	b.draw_polyline(load_line,GOLD,2.5,true)
 
 func draw(b,rect:Rect2,entry:Dictionary)->void:
 	var w:Node=b.w
@@ -145,10 +158,10 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	if not bus.has("request"):return
 	var carried:int=w.pilot.cargo.get("cell",0)
-	var signature:=[id,b.tab,m.bus,w.net.revision,w.geo.revision,floori(w.net.clock/2.),bus.request,bus.shed.duplicate(),bus.discharge,carried]
+	var signature:=[id,b.tab,m.bus,w.net.revision,w.geo.revision,floori(w.net.clock/2.),bus.request,bus.shed.duplicate(),bus.standby.duplicate(),bus.discharge,carried]
 	if signature!=_key:
 		_series=Outlook.sample(w.net,id,w.sunlight,360 if b.tab==0 else 2160,_local(w,id,bus))
-		if not _series.is_empty():_series.recovery=w.net.grid.recovery(w.net,bus,carried)
+		if not _series.is_empty():_series.diagnosis=w.net.grid.recovery(w.net,bus,carried)
 		_key=signature
 	if _series.is_empty():return
 	var s:=_series
@@ -166,7 +179,7 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 	var plot:=display.grow_individual(-87.,-28.,-78. if s.capacity>0. else -22.,-50.)
 	_plot(b,plot,s)
 	var p:=Vector2(display.position.x,display.end.y+37.)
-	var d:Dictionary=s.recovery
+	var d:Dictionary=s.diagnosis
 	var reserve:="%.2f / %.2f kWh   ·   draw %.2f / %.2f kW"%[d.stored,d.capacity,d.draw,bus.discharge]
 	if s.local:reserve="Cabin backup   %.2f / %.2f kWh"%[s.stored,s.capacity]
 	elif s.capacity==0.:reserve="No active banks   ·   store surplus for shade"
@@ -176,7 +189,7 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 	if not s.local:D.fit(b,p+Vector2(0,32),margin,20,width,D.INK)
 	p.y+=33.
 	var title:="Within forecast capacity"
-	var hint:="Projection uses current demand and line loss."
+	var hint:="Peak temperature about %.0f °C at current loads."%s.peak_heat
 	var next:=""
 	var ink:=FOREST
 	if s.local:
@@ -189,10 +202,22 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 		title=d.shed+"   ·   P0 served first"
 		hint=d.action
 		next=d.note
+	elif s.trip>=0. and (s.shortfall<0. or s.trip<=s.shortfall):
+		ink=D.RED
+		title="Station %03d    /    "%s.trip_id+("Thermal trip" if s.trip==0. else "Trip risk in about "+w.daylight.time_text(s.trip))
+		hint="Add cooling or reduce the drive speed."
 	elif s.shortfall>=0.:
 		ink=OCHRE
 		title="Supply gap in "+w.daylight.time_text(s.shortfall)
 		hint="Red bands show a deficit at the current load."
+	elif not bus.standby.is_empty():
+		ink=COBALT
+		title="Automatic pause    /    %.2f kW held"%bus.deferred_kw
+		hint="Blue marks along the top show when drives wait."
+	elif s.hold>=0.:
+		ink=COBALT
+		title="Automatic pause in about "+w.daylight.time_text(s.hold)
+		hint="Blue marks along the top show when drives wait."
 	if s.conditional and next.is_empty():next="Fuel cells use only reactants already on site."
 	D.rule(b,p+Vector2(0,15),width)
 	D.fit(b,p+Vector2(0,44),title,24,width,ink,b.strong)
@@ -289,7 +314,7 @@ func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 		meter=COBALT
 		percent=local.charge/local.capacity
 		caption="Cabin backup"
-		detail="Off-grid air system"
+		detail="Cabin reserve feeds life support only"
 	elif bank:
 		var spec:Array=w.net.Grid.STORAGE[m.kind]
 		labels=["Stored","Generation" if source else "Capacity","Discharge"]

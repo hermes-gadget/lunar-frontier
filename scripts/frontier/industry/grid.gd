@@ -8,6 +8,7 @@ const STORAGE:={"battery":[1.4,6.,6.,.94],"thermal":[6.,8.,9.,.71],"iris":[1.4,1
 const RATED:={"solar":4.6,"tracking":8.8,"iris":16.,"fission":40.,"receiver":82.,"fuel_cell":6.2}
 const SOURCES:=["solar","tracking","fission","receiver","iris"]
 const FLUX:=180. # kJ of recoverable electricity per oxygen/hydrogen pair
+const Rules:=preload("res://scripts/frontier/industry/load_rules.gd")
 var networks:={}
 var _paths:={}
 var _wires:Array[Dictionary]=[]
@@ -20,6 +21,8 @@ var _connected:={}
 var _priorities:Array[int]=[]
 var _sequence:Array[Dictionary]=[]
 var _loads:Array[Dictionary]=[]
+var _flex:Array[Dictionary]=[]
+var _bank_energy:Dictionary={}
 var _reserves:Array[Dictionary]=[]
 const GENERATOR:=1
 const STORE:=2
@@ -302,7 +305,7 @@ func _routes(id:int,bus:Dictionary)->Array:
 	return _paths[id]
 
 
-func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
+func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->float:
 	if need<=0. or bus.available<=0.:return 0.
 	# The only cable from a terminal to a generator is always its first
 	# choice. If this one offer covers the load, avoid constructing routes
@@ -325,9 +328,16 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
 	for route:Array in feeds:
 		var generated:bool=route[3]==0
 		if charging and not generated:break
+		# Protected drives may draw live generation. They never burn fuel
+		# cell reagents. In surplus-only mode they cannot touch a bank.
+		if minimum>0 and (route[3]==2 or (minimum==100 and not generated)):break
 		var source:int=route[0]
 		var ledger:Dictionary=_generation if generated else _supply
 		var offer:float=ledger.get(source,0.)
+		if minimum>0 and not generated and offer>0.:
+			var bank:Array=_bank_energy[source]
+			var used:float=_drawn[source]-offer
+			offer=minf(offer,bank[0]-bank[1]*minimum-used)
 		if offer<=0.:continue
 		var efficiency:float=route[2]
 		var path:Array=route[1]
@@ -336,7 +346,7 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
 			delivered=minf(delivered,maxf(0.,edge.limit-edge.flow)*efficiency)
 		if delivered<=.000001:continue
 		var cost:float=delivered/efficiency
-		ledger[source]=offer-cost
+		ledger[source]-=cost
 		for edge:Dictionary in path:edge.flow+=cost
 		bus.available-=cost
 		bus.loss+=cost-delivered
@@ -347,7 +357,7 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
 	if not charging and remaining>.000001:
 		# Failed claims are rolled back below. Keep their delivered limit
 		# for diagnostics only. No current flowed through those wires.
-		if bus.has("shortfall"):bus.shortfall[id]=remaining
+		if minimum==0 and bus.has("shortfall"):bus.shortfall[id]=remaining
 		for claim:Array in claims:
 			var route:Array=claim[0]
 			var source:int=route[0]
@@ -360,19 +370,64 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
 	return need-remaining
 
 
+func _standby(m:Dictionary,bus:Dictionary,reason:String)->void:
+	m.hold_reason=reason
+	bus.standby.append(m.id)
+	bus.deferred_kw+=m.kw
+
+
+func _managed(dt:float)->void:
+	# A bank's *energy* limit can be lower than its maximum discharge
+	# rating. Remember kW-equivalents for this single interval, before
+	# subtracting priority loads and every preceding drive on this bus.
+	_bank_energy.clear()
+	for m:Dictionary in _reserves:
+		if m.kind not in STORAGE or _supply[m.id]<=0.:continue
+		_bank_energy[m.id]=[m.charge*3600./dt,STORAGE[m.kind][0]*36./dt]
+	for m:Dictionary in _flex:
+		var group:Dictionary=networks[m.bus]
+		var target:int=m.power_floor
+		if not group.shed.is_empty():
+			_standby(m,group,"supply")
+			continue
+		# Require a little headroom to resume under marginal light. A
+		# complete offer of direct power always bypasses this condition.
+		if m.hold_reason=="reserve":target+=Rules.MARGIN
+		if m.kw>.00001 and _allocate(m.id,group,m.kw,false,target)<=0.:
+			_standby(m,group,"surplus" if target==100 else "reserve")
+			continue
+		m.hold_reason=""
+		m.powered=true
+		group.served+=m.kw
+		group.request+=m.kw
+		group.dissipation+=maxf(0.,m.kw-4.)
+
+
 func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 	if _changed(net):_rebuild(net)
 	_loads.clear()
+	_flex.clear()
 	for line:Dictionary in _wires:line.flow=0.
 	for bus:Dictionary in networks.values():
 		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,"bank_in":0.,
-			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"shortfall":{},"hottest":0.,"accessory":0.,"discharge":0.},true)
+			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"shortfall":{},"hottest":0.,"accessory":0.,"discharge":0.,
+			"standby":[],"deferred_kw":0.},true)
 	for m:Dictionary in _sequence:
 		var group:Dictionary=networks[m.bus]
 		var active:bool=m.enabled and not m.tripped and m.commissioned
 		var flags:int=_feeds.get(m.id,0)
 		m.generation=0.
 		m.powered=false
+		group.hottest=maxf(group.hottest,m.heat)
+		if m.has("power_floor"):
+			if not active:m.hold_reason=""
+			elif Rules.cooling(m):
+				_standby(m,group,"heat")
+				continue
+			elif m.power_floor>0:
+				_flex.append(m)
+				continue
+			else:m.hold_reason=""
 		if flags&GENERATOR:
 			m.generation=_raw(m,net.clock,solar,net.sun_direction)
 			_generation[m.id]=m.generation
@@ -399,7 +454,6 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			if demand>0.:group.request+=demand
 			if demand>4.:group.dissipation+=demand-4.
 			if flags and m.kind=="fission" and m.generation>0.:group.dissipation+=12.
-		group.hottest=maxf(group.hottest,m.heat)
 	for m:Dictionary in _loads:
 		var group:Dictionary=networks[m.bus]
 		var draw:float=m.kw
@@ -409,6 +463,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			if m.kind=="radiator":group.cooling+=18.
 		else:group.shed.append(m.id)
 	_top_up_backups(net,dt)
+	if not _flex.is_empty():_managed(dt)
 	for m:Dictionary in _reserves:
 		var group:Dictionary=networks[m.bus]
 		var drawn:=maxf(0.,_drawn[m.id]-_supply[m.id])
@@ -470,6 +525,7 @@ func _charged_trial(net:RefCounted,bus:Dictionary,restore:int=0)->bool:
 		group.available+=trial._supply[uid]
 	for m:Dictionary in _sequence:
 		if m.bus!=bus.id or m.kw<=.00001 or not m.commissioned or not m.enabled or m.tripped:continue
+		if m.get("power_floor",0)>0 or m.get("hold_reason","")=="heat":continue
 		if m.kind in SOURCES or m.kind in STORAGE or m.kind=="fuel_cell":continue
 		if trial._allocate(m.id,group,m.kw)<=0.:return false
 	return true

@@ -55,7 +55,10 @@ func lines()->void:
 	press.batch={"ore":2}
 	press.heat=68.
 	press.priority=0
+	verify(w.net.set_pace(start,75) and w.net.Rules.set_rule(press,50,true),"Protect the original press")
+	press.hold_reason="heat"
 	var line:Dictionary=w.net.links[start+2]
+	line.priority=3
 	line.packets=[{"item":"frame","sent":0.,"duration":4.}]
 	var receiving:int=start+1
 	var capped:Dictionary=w.net.machines[receiving]
@@ -93,6 +96,9 @@ func lines()->void:
 	w.net.set_limit(start+1,"ore",-1)
 	verify(design.parts[1].limits=={"ore":60},"Live edits do not change the blueprint")
 	verify(design.parts[0].recipe==press.recipe and not design.parts[0].has("stock"),"Only settings copied")
+	verify(design.parts[0].power_floor==50 and design.parts[0].heat_watch and design.parts[0].pace==75,"Copy breaker settings and speed")
+	verify(not design.parts[0].has("hold_reason") and not design.parts[0].has("heat"),"Leave transient thermal state behind")
+	verify(design.links[0].priority==3,"Copy overflow priority")
 	verify(design.links[0].filter=="frame" and not design.links[0].has("packets"),"Line filter retained without cargo")
 	var mineral:Dictionary=w.geo.deposits.front().duplicate()
 	w.pilot.pin=mineral
@@ -104,7 +110,25 @@ func lines()->void:
 	verify(w.pilot.cargo==expected,"Exact group refund · "+str(w.pilot.cargo))
 	verify(works.undo()!="" and w.pilot.cargo==expected,"Cannot refund twice")
 	verify(works.record([start])!="","Stale selection handled")
+	var broken_parts:Array=design.parts.duplicate(true)
+	broken_parts[0].power_floor=44
+	reject(broken_parts,design.links,"automatic load")
+	broken_parts[0].power_floor=50
+	broken_parts[0].pace=68
+	reject(broken_parts,design.links,"drive speed")
+	var broken_lines:Array=design.links.duplicate(true)
+	broken_lines[0].priority=5
+	reject(design.parts,broken_lines,"output priority")
 	if not verify(works.place(design.parts,0,design.links)=="","Rebuild rotated blueprint"):return
+	var repeated:Dictionary=w.net.machines[start+4]
+	verify(repeated.heat_watch and repeated.power_floor==50 and repeated.pace==75 and repeated.hold_reason=="","Restore settings without copying the trip")
+	verify(w.net.links[start+6].priority==3 and repeated.priority==0,"Restore grid and output priorities")
+	w.net.Rules.set_rule(repeated,0,false)
+	w.net.set_pace(start+4,100)
+	verify(works.record([start+4])=="","Record a reconfigured copy")
+	var clean:Dictionary=works.templates.back().parts[0]
+	verify(not clean.has("power_floor") and not clean.has("pace"),"Never resurrect a removed controller when recopying")
+	works.discard_template(works.templates.size()-1)
 	verify(w.net.machines[start+4].stock.is_empty() and w.net.links[start+6].packets.is_empty(),"No stock duplication")
 	verify(w.net.machines[start+4].priority==0,"Preserve load priority")
 	verify(works.undo()=="","Undo rotated copy")

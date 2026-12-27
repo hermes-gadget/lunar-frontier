@@ -104,6 +104,20 @@ func discard_template(index:int)->String:
 func power(id:int)->bool:
 	return w.net.machines.has(id) and w.net.machines[id].powered and not timers.has(id)
 
+func backup_kwh(id:int)->float:
+	# The integral cell keeps this source circulating air but cannot power
+	# the external grid. Report the source's own charge, not the whole zone.
+	if power(id) or sites.get(id,{}).get("kind","") not in ["hearth","air_plant"]:return 0.
+	var state:Dictionary=w.hab.state.get(id,{})
+	if not state.get("power",false):return 0.
+	return float(state.get("charge",0.))/3600.
+
+func site_state(id:int)->String:
+	var reserve:=backup_kwh(id)
+	if reserve>0.:return "Backup cell   /   %.2f kWh left"%reserve
+	var card:Dictionary=cards[sites[id].kind]
+	return w.net.machines.get(id,{}).get("status",card.category)
+
 func remote_ok(mast:int)->bool:
 	if not w.pilot.visited.has(mast) or sites.get(mast,{}).get("kind")!="mast" or not power(mast):return false
 	for p in sites.values():
@@ -377,6 +391,7 @@ func _install(piece:Dictionary)->int:
 		assert(issue=="","A verified station diverged from its preview")
 		# A batch belongs to the new machine's queue, never the blueprint.
 		p.erase("start_runs")
+		for field in ["power_floor","heat_watch","pace"]:p.erase(field)
 	elif w.freight.cards.has(kind):w.freight.install(p)
 	elif w.port.cards.has(kind):w.port.install(p)
 	if COMMISSION.has(kind):
@@ -422,6 +437,7 @@ func _connect(id:int,line:Dictionary,cost:Dictionary)->String:
 	var error:String=w.net.wire(id,line.kind,line.a,line.b,line.filter,line.tier,line.via)
 	if error=="":
 		w.net.links[id].automatic=line.get("automatic",line.via.is_empty())
+		w.net.links[id].priority=line.get("priority",1)
 		bills[id]=cost if not w.unlimited else {}
 	return error
 
@@ -618,8 +634,14 @@ func record(ids:Array)->String:
 		var copy:Dictionary=p.duplicate(true)
 		copy.erase("id")
 		copy.pos-=origin
-		if w.net.cards.has(p.kind):copy.recipe=w.net.machines[id].recipe
-		if w.net.cards.has(p.kind):copy.priority=w.net.machines[id].priority
+		if w.net.cards.has(p.kind):
+			var m:Dictionary=w.net.machines[id]
+			copy.recipe=m.recipe
+			copy.priority=m.priority
+			if m.recipe!="" and m.pace!=100:copy.pace=m.pace
+			if m.has("power_floor"):
+				copy.power_floor=m.power_floor
+				copy.heat_watch=m.heat_watch
 		if p.kind=="depot":copy.limits=w.net.machines[id].limits.duplicate()
 		parts.append(copy)
 		bounds=bounds.merge(box(p))
@@ -634,7 +656,7 @@ func record(ids:Array)->String:
 			continue
 		var via:=[]
 		for point in link.via:via.append(point-origin)
-		connections.append({"a":a,"b":b,"kind":link.kind,"tier":link.tier,"filter":link.filter,"via":via,
+		connections.append({"a":a,"b":b,"kind":link.kind,"tier":link.tier,"filter":link.filter,"via":via,"priority":link.priority,
 			"automatic":link.get("automatic",via.is_empty())})
 	templates.append({"name":"%s · %02d"%[site_name(ids.front()),templates.size()+1],"parts":parts,"links":connections,"outside":outside})
 	return ""

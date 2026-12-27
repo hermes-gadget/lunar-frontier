@@ -184,6 +184,10 @@ func deliver(w:Node,id:int)->String:
 		# contract may share the era without sharing any of its parts.
 		if w.pilot.checklist.get("shipment",-1)==9:w.pilot.checklist={}
 		return "Contract fulfilled · "+str(contract)+" supplied"
+	if outstanding().is_empty():
+		var prior:=era
+		review(w)
+		if prior!=era:return ERAS[prior]+" complete    /    "+name_for()+" unlocked"
 	return "Received · "+w.goods(giving)
 
 func checks(w:Node)->Array:

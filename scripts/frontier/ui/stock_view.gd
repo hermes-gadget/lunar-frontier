@@ -29,7 +29,7 @@ static func _stock(b,r:Rect2,e:Dictionary)->void:
 	Art.study(b,box,e.id)
 	var text:=Vector2(box.end.x+33.,box.get_center().y)
 	var qty:=int(data.stored)+int(data.carried)
-	var caption:="%d units"%qty
+	var caption:="1 unit" if qty==1 else "%d units"%qty
 	if queue:caption="%d needed"%data.required
 	var width:=r.end.x-text.x
 	D.fit(b,text-Vector2(0,side*.202),caption,46,width,D.INK,D.TITLE)

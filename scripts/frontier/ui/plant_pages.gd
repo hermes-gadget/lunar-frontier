@@ -3,6 +3,7 @@ const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
 const Packing:=preload("res://scripts/frontier/ui/packing.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
+const ControlPanel:=preload("res://scripts/frontier/ui/load_control.gd")
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
@@ -80,7 +81,11 @@ func _control(b,id:int)->void:
 				b.row("toggle","Breaker","Commissioning   ·   %.0f s"%ceil(w.works.timers[id]),"The breaker closes automatically when commissioning completes.","")
 			else:
 				b.row("toggle","Breaker","Closed" if m.enabled else "Open","Isolate the machine from the supply. The physical wiring remains.","Switch off" if m.enabled else "Switch on")
-			b.row("priority","Grid priority","Level "+str(m.priority),"0 remains powered longest. Use 3 for interruptible industrial loads.","Cycle")
+			var sequence:="Priority 0 goes first. Priority 3 is the first to lose power in a shortage."
+			if m.get("power_floor",0)>0:sequence="Within the automatic loads, 0 goes first and 3 goes last. Normal loads and cabin backup charging always go before them."
+			b.row("priority","Grid priority","Level "+str(m.priority),sequence,"Cycle")
+			if m.kind in ControlPanel.Rules.APPLIES:
+				b.row("rules","Automatic loads",ControlPanel.label(m),"Set a limit on battery use or run on surplus power. Heat guard pauses a hot drive and restarts it after cooling. Both controls keep the current batch.","Set rules")
 			if m.recipe!="":
 				var duty:Dictionary=w.net.drive_estimate(m)
 				var drive:="%.1f s per run   ·   %.3f kWh before losses\nCurrent temperature   %.1f °C\n"%[duty.seconds,duty.kwh,m.heat]
@@ -123,7 +128,9 @@ func _control(b,id:int)->void:
 		b.row("research","Settlement research","Home functions",", ".join(info.rooms),"Research")
 	elif not m.is_empty():
 		var info:Dictionary=w.net.inspect(id)
-		var summary:String="%.2f kW   /   %.1f °C   /   %.1f%% complete\n\nStock    "%[m.kw,m.heat,m.progress*100]+w.goods(m.stock)
+		var summary:="Drawing %.2f kW    /    %.1f °C"%[m.kw if m.powered else 0.,m.heat]
+		if m.recipe!="":summary+="    /    %.1f%% complete"%(m.progress*100.)
+		if m.capacity>0:summary+="\nStock    "+w.goods(m.stock)
 		if not info.demand.is_empty():summary+="\n\nDemand / min    "+w.goods(info.demand)+"\nReceived / min    "+w.goods(info.delivered)
 		if not info.output.is_empty():summary+="\nPotential / min    "+w.goods(info.output)
 		if m.recipe!="" and m.pace!=100:summary+="\nDrive speed    %d%%"%m.pace
@@ -134,17 +141,28 @@ func _control(b,id:int)->void:
 				var light:String=w.daylight.explain(w,id)
 				trial+="\n"+light.trim_prefix("Ridge shadow   ")
 			summary=trial+"\n\n"+summary
-		if m.recipe!="" and m.enabled and not m.powered and not m.tripped:
+		var held:bool=m.get("hold_reason","")!=""
+		if held:
+			summary="Automatic pause    /    Service → Automatic loads\n"+summary
+		elif m.recipe!="" and m.enabled and not m.powered and not m.tripped:
 			summary+="\n\nSee Network → Power outlook. Reduce demand under Service → Drive speed."
 		var recipe:String=w.net.recipes[m.recipe].name if m.recipe!="" else card.name
 		var active:bool=not w.net.options(id,w.era(),w.sandbox).is_empty()
 		if not m.jobs.is_empty():
-			summary="%d orders   /   %d runs left on this order\n"%[m.jobs.size(),m.jobs[0].remaining]+summary
+			var jobs:="1 order" if m.jobs.size()==1 else "%d orders"%m.jobs.size()
+			var left:="1 run" if m.jobs[0].remaining==1 else "%d runs"%m.jobs[0].remaining
+			summary=jobs+"    /    "+left+" left on this order\n"+summary
 		if p.kind in w.net.Grid.SOURCES or p.kind in w.net.Grid.STORAGE or p.kind=="fuel_cell":
 			b.power.station(b,m)
 		else:
-			b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
-		if m.capacity>0:b.row("cargo","Cargo access","%d / %d parcels"%[info.used,m.capacity],w.goods(m.stock),"Transfer")
+			b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "HELD" if held else "OFF",b.OKAY if m.powered else b.TEXT if held else b.WARN)
+		if held:b.row("rules","Automatic loads",ControlPanel.label(m),"The drive resumes automatically when conditions allow. Use Normal supply to permit backup power or turn off the heat guard to stop automatic cooling pauses.","Set rules")
+		if m.capacity>0:
+			var hold:Dictionary=w.net.manual_buffer(id)
+			var space:="%d stored    /    %d free"%[hold.stored,hold.free]
+			if hold.processing or hold.incoming:space+="    /    %d reserved"%(hold.processing+hold.incoming)
+			var contents:String="Storage    %d slots\nCurrent batch    %d    /    In transit    %d\n\nIn storage    "%[hold.capacity,hold.processing,hold.incoming]+w.goods(m.stock)
+			b.row("cargo","Cargo access",space,contents,"Transfer")
 		if not info.demand.is_empty():
 			b.row("trace","Trace inputs","Follow belts and pipes","Check the route for each ingredient. Mark a supplier or a blockage on the visor.","Trace supply")
 		if p.kind in ["digger","bore"]:b.haul.link(b,m.ore)
@@ -156,7 +174,7 @@ func _control(b,id:int)->void:
 		if p.kind=="tank":b.row("fuel","Flight pack","Hydrogen","Fill your EVA pack with up to six batches of hydrogen.","Refuel")
 		if p.kind=="battery":
 			var qty:int=w.pilot.cargo.get("cell",0)
-			var note:="%.2f / 1.40 kWh   ·   %d cells carried"%[m.charge,qty]
+			var note:="%.2f / 1.40 kWh   ·   %d cell%s carried"%[m.charge,qty,"" if qty==1 else "s"]
 			b.row("prime","Emergency input",note,"Transfer one portable cell to the bank for 0.94 kWh. The coupler needs that much free capacity. The bank supplies up to 6 kW. Isolate nonessential loads if needed.","Fit one cell")
 	if not m.is_empty():b.row("connect","Add a connection","Power and freight","Pay for wiring from your pack and local stock.","Connect")
 	b.row("pin","Pin on visor","Navigation",_extraction(w,m) if p.kind in ["digger","bore"] else card.description,"Mark")
@@ -215,6 +233,7 @@ func populate(b)->void:
 	var id:int=b.subject()
 	match b.page:
 		"station":_control(b,id)
+		"rules":ControlPanel.populate(b,id)
 		"limits","intake":_intake(b,id)
 		"line":
 			if not w.net.links.has(id):return
@@ -294,7 +313,7 @@ func populate(b)->void:
 					var output:={}
 					Supply.add(source,r.inputs,count)
 					Supply.add(output,r.outputs,count)
-					var batch:String="Inputs for %d runs\n"%count+w.goods(source)+"\n\nProducts\n"+w.goods(output)+"\n\n%.1f s at nominal speed"%(r.seconds*count)
+					var batch:String=("Inputs for 1 run\n" if count==1 else "Inputs for %d runs\n"%count)+w.goods(source)+"\n\nProducts\n"+w.goods(output)+"\n\n%.1f s at nominal speed"%(r.seconds*count)
 					b.row(k,r.name,_station(w,r.maker),batch,"","","×%d"%count,b.TEXT,{"runs":count})
 			elif b.tab==3:
 				var nearby:={}
@@ -322,7 +341,7 @@ func populate(b)->void:
 				var description:String=card.description
 				if w.net.machines.has(site.id):
 					var machine:Dictionary=w.net.machines[site.id]
-					note=machine.status
+					note=w.works.site_state(site.id)
 					if site.kind in ["digger","bore"]:
 						note=w.item(machine.ore)+"    /    "+note
 						description=_extraction(w,machine)
@@ -333,6 +352,7 @@ func invoke(b,k:String,aux:bool)->void:
 	var id:int=b.subject()
 	match b.page:
 		"configure":Workshop.invoke(b,k,aux)
+		"rules":ControlPanel.invoke(b,k,id)
 		"limits":
 			var m:Dictionary=w.net.machines[id]
 			if k=="catalogue":b.change_tab(2-b.tab)
@@ -357,9 +377,10 @@ func invoke(b,k:String,aux:bool)->void:
 			match k:
 				"config":
 					if not w.net.options(id,w.era(),w.sandbox).is_empty():b.child("configure",{"id":id})
-					else:b.child("grid")
+					else:ControlPanel.forecast(b,id)
 				"connect":b.child("links",{"source":id})
-				"forecast":b.child("grid")
+				"forecast":ControlPanel.forecast(b,id)
+				"rules":b.child("rules",{"id":id})
 				"cargo":b.child("transfer",{"id":id})
 				"trace":b.child("trace",{"id":id})
 				"haul":b.haul.open(b,w.net.machines[id].ore)
@@ -375,8 +396,12 @@ func invoke(b,k:String,aux:bool)->void:
 					w.work.survey(id)
 				"pin":_pin(b,id)
 				"toggle":
-					if id not in w.works.timers:w.net.machines[id].enabled=not w.net.machines[id].enabled
-				"priority":w.net.machines[id].priority=(w.net.machines[id].priority+1)%4
+					if id not in w.works.timers:
+						w.net.machines[id].enabled=not w.net.machines[id].enabled
+						b.power.invalidate()
+				"priority":
+					w.net.machines[id].priority=(w.net.machines[id].priority+1)%4
+					b.power.invalidate()
 				"pace":
 					var m:Dictionary=w.net.machines[id]
 					var index:int=w.net.SPEEDS.find(m.pace)

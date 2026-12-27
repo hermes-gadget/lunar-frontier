@@ -403,7 +403,11 @@ func invoke(id:String,aux:bool)->void:
 			elif id=="done":change_tab(-1)
 			elif id=="deliver":
 				var desk:Dictionary=w.career.handover(w)
-				if desk.near:tip(w.career.deliver(w,desk.id))
+				if desk.near:
+					var before:int=w.career.era
+					var result:String=w.career.deliver(w,desk.id)
+					if before!=w.career.era:change_tab(-1)
+					tip(result)
 				elif desk.id:
 					w.pilot.pin={"pos":desk.site.pos,"name":w.works.site_name(desk.id),"site":desk.id}
 					tip("Pinned   /   "+w.pilot.pin.name)

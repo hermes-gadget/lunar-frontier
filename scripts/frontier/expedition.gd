@@ -873,6 +873,9 @@ func reset_warnings()->void:
 func _shift_power()->String:
 	for id in _advance_power:
 		if works.power(id):continue
+		# A planned stop is not a network outage. A manual disconnect or
+		# a real thermal trip still interrupts the shift.
+		if net.machines.get(id,{}).get("hold_reason","")!="":continue
 		var backup:Dictionary=hab.state.get(id,{})
 		if not backup.get("power",false):
 			if _remote_load(id):

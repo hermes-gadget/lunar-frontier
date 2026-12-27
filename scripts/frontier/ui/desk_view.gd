@@ -10,12 +10,14 @@ const Cards:=preload("res://scripts/frontier/ui/desk_cards.gd")
 const FieldIndex:=preload("res://scripts/frontier/ui/desk_index.gd")
 const Map:=preload("res://scripts/frontier/ui/desk_map.gd")
 const PAGE_MARK:={
+	"rules":"power",
 	"station":"production","plan":"plan","configure":"production","cargo":"inventory",
 	"vehicle":"vehicles","template":"blueprints","shipment":"orders","control":"settings",
 	"intake":"limits","drain":"pipe","inputs":"inputs","sources":"locator","selection":"build",
 	"first_recipe":"config","hotbar":"favourites","haul":"haul","transfer":"swap","loads":"grid",
 }
 const ROW_MARK:={
+	"rules":"power",
 	"toggle":"switch","on":"switch","switch":"switch","connect":"links","forecast":"grid",
 	"limits":"limits","remove":"dismantle","mark":"pin","priority":"importance","hand":"deposit",
 	"load":"deposit","cargo":"inventory","bill":"plan","price":"plan","gas":"gas","thrust":"jet",
@@ -102,6 +104,7 @@ func _picture(b,id:String)->Array:
 			return Cards.Programme.icon(7 if flight<3 else 8 if flight==3 else 9)
 		return ["mark",{"select":"pin","launch":"port","auto":"repeat","load":"deposit","crew":"crew","facility":"service"}.get(id,"play" if id.begins_with("replay_") else "port")]
 	if page=="build" and id in w.works.cards:return ["design",id]
+	if page=="rules" and path=="floor":return ["mark","power" if tail=="0" else "sun" if tail=="100" else "battery"]
 	if path=="design" and tail in w.works.cards:return ["design",tail]
 	if path in ["stack","item","part","scan","need","ore","cost","stock","plan"] and tail in w.net.items:return ["item",tail]
 	if (page in ["configure","catalog","craft","first_recipe"] or (page=="plan" and b.tab==2)) and id in w.net.recipes:return ["item",S.product(w,id)]
