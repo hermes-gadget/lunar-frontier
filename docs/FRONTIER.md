@@ -277,6 +277,8 @@ Freight reserves receiving space for loads already aboard. A local belt or a man
 
 ### Switchback electric rail
 
+The passenger sign reports destination, distance along the track, signals, speed, oxygen reserve and the current load. The small ticks mark the block boundaries. At the receiving platform, step off to let the consist unload.
+
 A rider can travel on a freight service. The train takes an eligible load before leaving. If the origin is short or the destination is full, a passenger can leave empty. **Commission** shows the available load, the receiving space and cargo already promised to the same stores. Check the listed depot’s intake limits before adding another route. To reserve room for ore at a yard served by ice trucks, cap ice at that depot first.
 
 The **Commission** chart follows the train from left to right. The grey profile is ground, the bright line is track and dashed marks are signals. Inspect the steepest grade and tallest support before spending rail packs. The supports can lift a sleeper up to 55 cm to clear a low shoulder. A sustained 14% grade and a 29 m support are the limits. For a red cross, choose **Pin obstruction** to visit the cut, or **Change route** to keep the current waypoints and try another approach. Allow a clear bore at least 3 m wide and 3.6 m tall. Review the final cost at the origin.
@@ -329,7 +331,7 @@ Inspect the grid number at Hearth and at the workshop. Connect the two if you wa
 
 ### Separate the propellants
 
-When you make a full complement of propellant in one plant, check what the electrolyser is already holding. If all the steel and chemical work has left a large stock of oxygen, chill it first. A full oxygen outlet can prevent even one more hydrogen unit from being made. For long shifts, return to Hearth and let the powered site load the pad.
+When you make a full complement of propellant in one plant, check what the electrolyser is already holding. If all the steel and chemical work has left a large stock of oxygen, chill it first. If production stalls, open the cryogenic plant’s Queue. Look for the numbered order marked **Clears feeder**. Choose **Review** with P or the right stick, check the gas, then choose **Run next**. Your original order resumes when the promoted one finishes. For long shifts, return to Hearth and let the powered site load the pad.
 
 Use one ice purifier to feed an electrolyser. Keep room for both outputs. Place a cryogenic plant beside the stack and attach a gas feed. Give each liquid its own reservoir and set the two outlet pipe filters to **Liquid oxygen** and **Liquid hydrogen**. Power both reservoirs before starting production. The chiller can switch between finite batches on a single gas feed when the pipe clears between orders.
 

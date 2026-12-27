@@ -2,6 +2,7 @@ extends RefCounted
 ## Shortcuts only navigate to existing pages or use the normal Pin action.
 ## They never move cargo, spend stock or change a schedule. Every pointer shortcut has a keyboard and pad path.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
+const Paths:=preload("res://scripts/frontier/industry/input_trace.gd")
 
 static func service(b,e:Dictionary)->int:
 	var d=b.w.freight.transit
@@ -27,6 +28,8 @@ static func caption(b,e:Dictionary)->String:
 		if e.id.begins_with("stop/"):return "Open line %03d"%line
 		if e.id.begins_with("line/") or b.context.has("line"):return "Pin destination"
 	if b.page=="configure":
+		if e.details.has("release"):return "Review %02d"%(e.details.index+1)
+		if e.details.get("relieves",false):return ""
 		var window:=queue(b,e)
 		if not window.is_empty() and not window.gap.is_empty():
 			return "Review space" if window.blocked>0 else "Find missing"
@@ -41,6 +44,16 @@ static func go(b)->bool:
 		else:
 			var d=b.w.freight.transit
 			d.invoke(b,"stop/"+str(d.lines[line].b),true)
+		return true
+	if e.details.has("release"):
+		var m:Dictionary=b.w.net.machines.get(b.subject(),{})
+		var candidate:=Paths.relieve(b.w.net,m) if m else {}
+		var at:int=candidate.get("helper",-1)
+		if at<1 or m.jobs[at].id!=e.details.release or e.id!="job/"+str(m.jobs.front().id):
+			b.tip("Queue changed. Review the current order.")
+			b.rebuild()
+			return true
+		b.child("configure",{"id":b.subject(),"moving":e.details.release})
 		return true
 	var window:Dictionary=b.w.net.queue_window(b.subject())
 	if window.get("order",0)!=queue(b,e).order or window.is_empty() or window.gap.is_empty():

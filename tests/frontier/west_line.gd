@@ -1,4 +1,5 @@
 extends "res://tests/frontier/rail_parts.gd"
+const Board:=preload("res://scripts/frontier/ui/rail_board.gd")
 ## Commission a real mine express with the carried stock. Ride the loaded
 ## consist and verify the receiving conveyor respects the workshop limit.
 
@@ -63,6 +64,10 @@ func receiving_ore()->bool:
 	var amount:int=train.load
 	var previous:=start
 	var jump:=0.
+	var sign:=Board.reading(w)
+	if not verify(sign.left>900. and sign.ratio>0. and not sign.platform and sign.number==train.line,"Read the moving line on the passenger display"):return false
+	if not verify(sign.cargo.begins_with(str(amount)) and sign.speed>0.,"Indicate the actual ore load and speed"):return false
+	await capture("139-aboard")
 	for i in 11000:
 		await wait()
 		jump=maxf(jump,w.actor.position.distance_to(previous))
@@ -72,11 +77,14 @@ func receiving_ore()->bool:
 	await wait(400)
 	print("DELIVERY ",train.s," m    step ",jump,"    ",route.delivered," of ",amount,"   ",train.status)
 	if not verify(train.mode=="away" and train.alight and train.grid_kj>paid,"Wait for the passenger at the receiving station"):return false
+	var arrival:=Board.reading(w)
+	if not verify(arrival.platform and arrival.arrived and arrival.left<.1 and arrival.end==sign.end,"Stay oriented towards the arrival platform"):return false
 	if not verify(jump<1. and start.distance_to(w.actor.position)>900.,"No camera jumps on approach"):return false
 	await capture("141-homecoming")
 	await tap(KEY_E)
 	await wait(60)
 	if not verify(not w.freight.riding and w.actor.is_on_floor(),"Step off on the platform"):return false
+	if not verify(Board.reading(w).is_empty(),"Clear the journey panel on foot"):return false
 	await wait(1500)
 	var buffer:int=w.works.nearest("depot",Vector3(145,0,49))
 	var supply:int=w.ops.stock(store).get("ilmenite",0)

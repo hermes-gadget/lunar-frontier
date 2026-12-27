@@ -43,6 +43,36 @@ func shared_depot()->void:
 	n.links[14].enabled=false
 	verify(Budget._forecast(n,draws).is_empty(),"Closed route leaves no live demand")
 
+func cryogen_backlog()->void:
+	var n:=FacNet.new()
+	n.add(1,"electrolyser",Vector3.ZERO,0.)
+	n.add(2,"cold",Vector3(10,0,0),0.)
+	var cell:Dictionary=n.machines[1]
+	var cold:Dictionary=n.machines[2]
+	cell.powered=true
+	cold.powered=true
+	verify(n.wire(3,"pipe",1,2)=="" and n.enqueue(1,"electrolyser",3,8,true)=="","Connect a working gas line")
+	verify(n.enqueue_list(2,{"hydrogen_liquid":3,"oxygen_liquid":24},8,true)=="","Schedule chilling hydrogen before oxygen")
+	cell.stock={"oxygen":47,"water":1}
+	n._prepare(cell)
+	n._prepare(cold)
+	var snapshot:=n.snapshot()
+	var remedy:=Paths.relieve(n,cold)
+	verify(remedy.get("helper")==1 and remedy.item=="oxygen" and remedy.input=="hydrogen" and remedy.qty==47,"Identify the later order that can empty the feeder")
+	verify(snapshot==n.snapshot(),"Queue guidance does not schedule or consume anything")
+	n.links[3].filter="hydrogen"
+	verify(Paths.relieve(n,cold).is_empty(),"One filtered gas line cannot carry the suggested product")
+	verify(n.wire(4,"pipe",1,2,"oxygen")=="" and not Paths.relieve(n,cold).is_empty(),"A second gas outlet enables the alternative order")
+	n.links[4].enabled=false
+	verify(Paths.relieve(n,cold).is_empty(),"Ignore a closed release path")
+	n.links[4].enabled=true
+	n.links[3].packets.append({"item":"hydrogen"})
+	verify(Paths.relieve(n,cold).is_empty(),"No reorder if a usable parcel is already in transit")
+	n.links[3].packets.clear()
+	cell.stock.oxygen-=3
+	n._prepare(cell)
+	verify(Paths.relieve(n,cold).is_empty(),"A working producer does not need intervention")
+
 func loops()->void:
 	var n:=FacNet.new()
 	for i in 4:
@@ -111,6 +141,7 @@ func in_yard()->bool:
 func exercise()->void:
 	loops()
 	shared_depot()
+	cryogen_backlog()
 	if "--blocked" in OS.get_cmdline_user_args() and await join_campaign():
 		await close_leg(await in_yard(),false)
 		return

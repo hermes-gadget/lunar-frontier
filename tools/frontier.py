@@ -152,6 +152,7 @@ SIDE_TRIPS = {
     "provisions": ("cornering",),
     "optics": ("stock_finder",),
     "ilmenite": ("haul",),
+    "transfer_tanker": ("gas_relief",),
 }
 
 

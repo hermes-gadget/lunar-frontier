@@ -2,6 +2,7 @@ extends "res://scripts/frontier/ui/headset.gd"
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 ## All numbers here are sampled from the live pilot and settlement.
 const SiteReadout:=preload("res://scripts/frontier/ui/site_readout.gd")
+const RailBoard:=preload("res://scripts/frontier/ui/rail_board.gd")
 var order:=""
 var headline:=""
 var sub:=""
@@ -585,19 +586,22 @@ func _draw()->void:
 		return
 	if minimal or w.wheel.visible:return
 	_windows.clear()
-	_windows.append(_location())
-	_windows.append(_programme(order,guidance))
-	_compass()
-	_parts_list()
-	var instruments:=_vitals()
-	_windows.append(instruments)
-	_windows.append(_legend())
-	if w.freight.driving:
-		_inclinometer(instruments.position-Vector2(0,80))
-		if w.freight.carrier:_trailer_image()
-	if w.freight.riding:
-		_ride_pin()
-		if w.freight.driving:_boulder_marker()
+	var seated:bool=w.freight.train!=0
+	if seated:
+		_windows.append(RailBoard.draw(self))
+	else:
+		_windows.append(_location())
+		_windows.append(_programme(order,guidance))
+		_compass()
+		_parts_list()
+		var instruments:=_vitals()
+		_windows.append(instruments)
+		_windows.append(_legend())
+		if w.freight.driving:
+			_inclinometer(instruments.position-Vector2(0,80))
+			if w.freight.carrier:_trailer_image()
+			_ride_pin()
+			_boulder_marker()
 	var bar:=_quickbar()
 	if bar.has_area():_windows.append(bar)
 	var dock:=bar.position.y-12. if bar.has_area() else span.y-34.
@@ -620,14 +624,14 @@ func _draw()->void:
 		_prompt(w.work.title,w.work.subtitle,warn if w.work.problem!="" else ok,box.position.y-93.)
 	elif w.actor.pipe_contact>0. and not w.actor.crouched and not w.freight.riding:
 		_prompt(w.controls.hint("slow")+"   Duck under pipe","Hold Precision and walk forward",warn,dock-90)
-	elif w.prompt!="":
+	elif w.prompt!="" and not seated:
 		_prompt(w.prompt,w.detail,PAPER,dock-90)
 	elif w.actor.crouched and not w.freight.riding:
 		_prompt("Crouched","Move clear and release Precision to stand",PAPER,dock-90)
 	var repeated:bool=w.work.tool!="" and ((headline=="Cannot place" and w.work.problem==sub) or headline=="First breath")
 	if duration>0 and not repeated:
 		var compact_pin:bool=not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
-		_prompt(headline,sub,ok,172. if compact_pin else 102.)
+		_prompt(headline,sub,ok,172. if compact_pin or seated else 102.)
 	if radio_t>0 and subtitles:
 		var px:=roundi(21*caption_scale)
 		var width:=minf(808.,span.x-882.)

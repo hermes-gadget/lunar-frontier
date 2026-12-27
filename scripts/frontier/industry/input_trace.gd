@@ -28,6 +28,39 @@ static func _production(net,m:Dictionary,key:String)->String:
 		if key in net.recipes[job.recipe].outputs:return "Queued"
 	return ""
 
+## If a co-product has filled a feeder, a later order may be able to
+## consume it. Verify the actual direction, medium, filter and current
+## demand before suggesting a change. Never resequence on the player's behalf.
+static func relieve(net,m:Dictionary)->Dictionary:
+	if m.jobs.size()<2 or m.progress>0. or not m.status.begins_with("Needs "):return {}
+	var incoming:Dictionary=net.incoming(m.id)
+	var inputs:Dictionary=net.recipes[m.recipe].inputs
+	for key in inputs:
+		if int(m.stock.get(key,0))+int(incoming.get(key,0))>=inputs[key]:continue
+		var trace:=find(net,m.id,key)
+		if trace.get("why")!="Output blocked" or trace.path.size()!=1:continue
+		var feeder:Dictionary=net.machines[trace.source]
+		if feeder.recipe=="" or key not in net.recipes[feeder.recipe].outputs:continue
+		for i in range(1,m.jobs.size()):
+			var rule:Dictionary=net.recipes[m.jobs[i].recipe]
+			for alt in rule.inputs:
+				if alt==key or alt not in net.recipes[feeder.recipe].outputs:continue
+				# A second dedicated line may be the only path for the
+				# alternative gas. An already arriving parcel needs no help.
+				if incoming.get(alt,0)>0:continue
+				for link in net._receivers.get(m.id,[]):
+					if link.a!=feeder.id or not _hold(net,link,alt,false).is_empty():continue
+					if (link.kind=="pipe")!=net.items[alt].fluid:continue
+					var qty:int=net.outbound_stock(feeder,alt,link.filter)
+					if qty<=0:continue
+					var ready:=true
+					for item in rule.inputs:
+						if int(m.stock.get(item,0))+(qty if alt==item else 0)<rule.inputs[item]:
+							ready=false
+							break
+					if ready:return {"helper":i,"site":feeder.id,"input":key,"item":alt,"qty":qty}
+	return {}
+
 static func find(net,sink:int,key:String)->Dictionary:
 	if key not in net.items or sink not in net.machines:return {}
 	# Revisit a junction on an open branch if a shorter, blocked path

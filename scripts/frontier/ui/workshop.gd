@@ -2,6 +2,7 @@ extends RefCounted
 ## A suggestion never installs a recipe or moves cargo. Each station takes
 ## its own orders, from the operator at the console.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Paths:=preload("res://scripts/frontier/industry/input_trace.gd")
 
 static func _count(m:Dictionary,key:String)->int:
 	var n:=0
@@ -101,6 +102,7 @@ static func populate(b)->void:
 			var note:="Idle until the next order" if m.limited else "Continuous operation"
 			b.row("empty","No queued orders",note,"Choose a finite number of runs on Batch. Use Repeat to run continuously. Track a design in Construction to see suggested orders.","Choose batch")
 		var helpers:=_helpers(w,m)
+		var relief:=Paths.relieve(w.net,m) if helpers.is_empty() else {}
 		for i in m.jobs.size():
 			var job:Dictionary=m.jobs[i]
 			var r:Dictionary=w.net.recipes[job.recipe]
@@ -108,11 +110,18 @@ static func populate(b)->void:
 			var state:String=m.status if i==0 else "Waiting"
 			if job.id==m.run_next:state="Next after this run"
 			if i in helpers:state="Supplies order 01"
+			var clears:bool=relief.get("helper",-1)==i
+			if clears:state="Clears feeder %03d"%relief.site
 			var key:="job/"+str(job.id)
 			var confirm:bool=b.context.get("cancel","")==key
 			var note:=_description(w,m,r,job.remaining,m.batch if i==0 else {})
 			var advice:=""
 			if confirm:advice="Cancelling returns unfinished inputs to this station. Finished products stay in its output."
+			elif clears or i==0 and relief:
+				var nameplate:String=w.works.site_name(relief.site)
+				var stock:="%s × %d"%[w.item(relief.item),relief.qty]
+				var action:="Use Run next" if clears else "Review order %02d and choose Run next"%(relief.helper+1)
+				advice="%s is blocking %s %03d. %s to free space for %s."%[stock,nameplate,relief.site,action,w.item(relief.input).to_lower()]
 			elif i>0:advice="Use Run next to promote this order or choose its place in the queue. Queue inputs is also available there."
 			elif not helpers.is_empty():
 				var pos:int=helpers.front()
@@ -120,7 +129,12 @@ static func populate(b)->void:
 			elif m.run_next:advice="Order 02 runs after this cycle. Remaining runs resume afterwards."
 			elif m.jobs.size()>1:advice="Select a waiting order to run it next or move it."
 			if advice:note+="\n\n"+advice
-			b.row(key,name,state,note,"Confirm cancel" if confirm else "Cancel order","Queue inputs" if i==0 else "Run next / Move","%d / %d"%[job.total-job.remaining,job.total],b.OKAY if i==0 else b.WARN if i in helpers else b.SUB,{"guidance":advice})
+			var tint:Color=b.WARN if clears or i in helpers or i==0 and relief else b.OKAY if i==0 else b.SUB
+			var detail:={"guidance":advice,"relieves":clears}
+			if not confirm and i==0 and relief:
+				detail.release=m.jobs[relief.helper].id
+				detail.index=relief.helper
+			b.row(key,name,state,note,"Confirm cancel" if confirm else "Cancel order","Queue inputs" if i==0 else "Run next / Move","%d / %d"%[job.total-job.remaining,job.total],tint,detail)
 		return
 	if b.tab==2:
 		var pinned:Dictionary=w.pilot.checklist
