@@ -143,6 +143,10 @@ LEGS = {
     "transfer_tanker": ("turnaround", ["--dry"]),
     "transfer_fuel": ("turnaround", ["--fuel"]),
     "mars_departure": ("turnaround", ["--third"]),
+    "rover_contract": ("after_mars", []),
+    "rover_handover": ("after_mars", ["--hand-in"]),
+    "shield_contract": ("after_mars", []),
+    "shield_handover": ("after_mars", ["--hand-in"]),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)

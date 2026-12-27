@@ -299,6 +299,8 @@ Use this service for a small batch of urgent parts. One flight carries up to eig
 
 ### Programme deliveries
 
+After the Mars transfer, you can keep building, continue regular tanker flights or take surface contracts. Open **Programme → Surface contracts** for the next order. Track the full shipment, then use the same handover desk as before. Partial deliveries count. A completed contract clears its pin and opens another request.
+
 Open **Programme → Shipment**. Each line shows how many units you carry and how many you have already sent. Choose **Pin handover** to find a desk. Within 13 m of Hearth or a depot, the page counts eligible local stock and previews the exact delivery. **Deliver here** spends only the outstanding quantity, using the pack first, then parked rovers and depots within 22 m of the desk. Partial deliveries count. Return to **Objectives** to check any remaining work.
 
 ### Process the first ice
