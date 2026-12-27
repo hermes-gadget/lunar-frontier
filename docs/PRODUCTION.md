@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Grid watch is an optional second action on the shift clock. The new time strip uses the nearest array’s real horizon and the electrical network’s solar events. A supervised shift checks each threatened circuit independently. The ordinary action retains its conservative shade warnings.
+
 The standard route now has a continuous Low recording and a second pass through each of its 128 saves. See the [receipts and reproduction commands](CAMPAIGN_QA.md) for the tested source revision and flight ledger.
 
 On Low, a soft contact mark sits beneath each loaded Kestrel tyre. The mark disappears when the suspension unloads. This uses the wheel contact probes already sampled by the rover.

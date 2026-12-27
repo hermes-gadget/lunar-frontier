@@ -126,6 +126,10 @@ A single ore every nine seconds feeds one run of two ore every eighteen seconds.
 
 ## Work through ridge shadow
 
+Use **Shift clock** to compare the nearest array’s sunlight (gold) and shade (blue) with the solar event in red. Times run from now to the selected interval. The vertical marker shows an expected early stop. A change in load or air supply can interrupt you sooner.
+
+**Start shift** pauses on a ridge warning. Choose **Grid watch** on the same row to keep working through safe shade. For each affected circuit it projects six minutes using the present load, stored fuel, cable limits, heat and reserve discharge rates. It checks again during prolonged shade. If the outlook fails, a load will drop or a machine will trip, the clock stops. A solar alert, low oxygen or loss of power can still wake you. Press Interact to leave early. You can also use Grid watch while waiting for an order or steady sunlight.
+
 Open a machine’s **Service → Automatic loads** to decide which jobs can wait. A reserve of 25%, 50% or 75% lets that drive spend only the charge above the limit in **each** connected bank. Other consumers can still use the reserve. Normal loads and cabin backup charging go first. A paused drive restarts when direct generation covers it or a bank clears the limit by another five percentage points. Choose surplus power to work only with spare generation. Neither mode consumes fuel cells for that drive.
 
 Use **Heat guard** on a remote bore or a busy process line. The drive rests at 75 °C and restarts at 55 °C with its batch intact. Check Power outlook for planned pauses, then add cooling if you need continuous production. A deliberate pause lets you advance the shift. An actual loss of service can still interrupt it.

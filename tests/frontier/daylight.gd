@@ -5,6 +5,7 @@ const Region:=preload("res://scripts/frontier/geo/region.gd")
 const Network:=preload("res://scripts/frontier/industry/network.gd")
 const Sun:=preload("res://scripts/frontier/industry/daylight.gd")
 const Outlook:=preload("res://scripts/frontier/industry/outlook.gd")
+const Shifts:=preload("res://scripts/frontier/ui/shift_clock.gd")
 
 class Trial extends Node:
 	var net:=Network.new()
@@ -12,6 +13,7 @@ class Trial extends Node:
 	var daylight:=Sun.new()
 	var actor:=Node3D.new()
 	var elapsed:=0.
+	var fast:=0
 	var messages:=[]
 	var halts:=[]
 	func solar_position(offset:float)->Vector3:return daylight.direction(elapsed+offset)
@@ -94,11 +96,66 @@ func _initialize()->void:
 	w.net.machines[3].enabled=false
 	check(w.daylight.forecast(w,1).panels==3,"Disabled panels leave the forecast")
 	cold_ridge(w,f)
+	guarded(w,previous)
 	compare_relief(w)
 	w.free()
 	storage_limits()
 	print("Ridge illumination  %d checks  %d failures"%[checks,failures])
 	quit(int(failures>0))
+
+func guarded(w:Trial,alarm:float)->void:
+	w.daylight=Sun.new()
+	w.fast=60
+	w.halts.clear()
+	w.daylight.begin_shift(true)
+	w.visit(alarm)
+	check(w.halts.size()==1 and "shortfall in" in w.halts.back(),"Unprotected load interrupts before darkness")
+	check(w.net.machines[1].powered,"The guard can intervene before power is lost")
+	w.halts.clear()
+	check(w.net.add(20,"battery",w.actor.position,0.) and w.net.wire(21,"power",20,1)=="","Wire a bank into the real array")
+	w.net.machines[20].charge=1.4
+	w.daylight=Sun.new()
+	w.daylight.begin_shift(true)
+	w.visit(alarm)
+	var guard=w.daylight.supervision
+	check(w.halts.is_empty() and guard.forecasts==1 and "Loads covered" in w.messages.back(),"Adequate storage keeps the shift moving")
+	w.visit(alarm+8.)
+	check(guard.forecasts==1,"No duplicate model for the same event")
+	w.visit(1489.5)
+	check(guard.forecasts==2 and w.halts.is_empty(),"Refresh while arrays are shaded")
+	var before:=w.net.snapshot()
+	var periods:=Shifts.windows(w,3,3600)
+	var matches:=true
+	var m:Dictionary=w.net.machines[3]
+	for t in 3600:
+		var lit:=w.sunlight(m.pos+Vector3.UP*m.size.y*.7,float(t))>0.
+		var shown:=false
+		for span in periods:
+			if span.x<=t and t<span.y:shown=true
+		if shown!=lit:matches=false
+	check(matches and periods.size()>=2 and w.net.snapshot()==before,"Hour chart agrees at every second without drawing power")
+	check(Shifts.windows(w,999,10).is_empty(),"No misleading array when removed")
+	check(Shifts.events(1910.,3600)==[Vector2(0,40),Vector2(2110,2200)],"An event in progress and the next event")
+	check(Shifts.events(1799.,60).is_empty() and Shifts.events(1801.,60)==[Vector2(59,60)],"Respect the right edge of short shifts")
+	w.net.machines[20].charge=.004
+	w.visit(1592.)
+	check(guard.forecasts==3 and w.halts.size()==1 and "shortfall in" in w.halts.back(),"A draining bank re-arms the warning inside shadow")
+	w.halts.clear()
+	w.daylight.begin_shift(true)
+	w.visit(1593.)
+	check(guard.forecasts==1 and w.halts.size()==1,"Resuming inside the same slot still checks actual reserves")
+	check("unavailable" in guard.inspect(w,999),"No supervised shift on a missing forecast")
+	w.daylight.begin_shift(false)
+	check(not guard.enabled and guard.forecasts==0,"Ordinary shift clears supervision")
+	w.net=Network.new()
+	w.net.add(1,"fission",Vector3.ZERO,0.)
+	w.net.step(.5)
+	guard.begin(true)
+	check("Heat trip at 001 in" in guard.inspect(w,1),"Uncooled dispatch projects a trip even without shed loads")
+	w.net.add(2,"radiator",Vector3.FORWARD*7.,0.)
+	w.net.wire(3,"power",1,2)
+	w.net.step(.5)
+	check(guard.inspect(w,1)=="","Powered cooling protects the reactor")
 
 func cold_ridge(w:Trial,f:Dictionary)->void:
 	w.daylight=Sun.new()

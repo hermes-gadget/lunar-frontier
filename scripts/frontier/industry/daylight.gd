@@ -2,6 +2,7 @@ extends RefCounted
 ## The compressed polar orbit repeats every 36 minutes. Cache actual terrain
 ## rays by orbital phase, independently of the rendered shadow distances.
 const Lighting:=preload("res://scripts/world/lighting.gd")
+var supervision:=preload("res://scripts/frontier/industry/shift_guard.gd").new()
 const SLOT:=8
 const PERIOD:=2160
 const COUNT:=270
@@ -148,6 +149,12 @@ func shade_soon(at:float)->bool:
 	var lead:=_shade_at-at
 	return lead>=6. and lead<=90.
 
+func begin_shift(guarded:bool)->void:
+	supervision.begin(guarded)
+	# Already in shadow or returning from a solar alert partway through an
+	# eight-second slot. Check the current loads before advancing further.
+	if guarded:_last=-1
+
 func watch(w:Node)->void:
 	if w.net.grid.networks.is_empty():
 		hint=""
@@ -170,6 +177,8 @@ func watch(w:Node)->void:
 	_shade_at=-1.
 	var local:=nearby(w)
 	var closest:int=w.net.machines[local].bus if local else -1
+	var watched:bool=supervision.enabled and w.fast>0
+	var risk:=""
 	for bus in w.net.grid.networks.values():
 		if bus.sources.is_empty():continue
 		var panels:=_panels(w,bus.id)
@@ -184,16 +193,24 @@ func watch(w:Node)->void:
 			_preview=_new_report(slot,panels,lit)
 			_preview.bus=bus.id
 			hint="RIDGE SHADOW    /    CHECK RESERVES" if dark else "SHADOW APPROACHING"
+		if not dark and not due:supervision.clear(bus.id)
+		if watched and risk=="" and (dark or due):
+			risk=supervision.inspect(w,bus.id)
+			if risk!="":
+				_warned[bus.id]=true
+				_dark[bus.id]=dark
+				continue
 		if dark:
 			if not _dark.get(bus.id,false):
-				w.report("Grid %03d   /   Ridge shadow"%bus.id,"Check reserves and the grid forecast for sustained sunlight")
+				w.report("Grid %03d   /   Ridge shadow"%bus.id,"Grid watch   ·   Loads covered at the current draw" if watched else "Check reserves and the grid forecast for sustained sunlight")
 			_dark[bus.id]=true
 			_warned[bus.id]=true
 		elif due:
 			if not _warned.get(bus.id,false):
 				_warned[bus.id]=true
 				var advice:="Install a reserve bank or supply a generator." if bus.capacity<=0. else "Store energy and prioritise vital circuits."
-				w._halt("Ridge shadow approaching")
+				if watched:advice="Grid watch   ·   Loads covered at the current draw"
+				else:w._halt("Ridge shadow approaching")
 				# The lookahead sample is an alarm threshold, never an ETA.
 				# Only show the arrival time once the intervening rays resolve.
 				w.report("Grid %03d   /   Shade forecast"%bus.id,advice)
@@ -201,6 +218,8 @@ func watch(w:Node)->void:
 			if _dark.get(bus.id,false):w.report("Grid %03d   /   Solar restored"%bus.id,"Arrays clear of terrain")
 			_dark[bus.id]=false
 			_warned[bus.id]=false
+	# Preserve the reason for the stop over routine shade messages.
+	if risk!="":w._halt(risk)
 	_pending(w)
 
 func _countdown(w:Node)->void:

@@ -849,7 +849,7 @@ func solar_position(offset:float)->Vector3:
 func sunlight(point:Vector3,offset:=0.)->float:
 	return daylight.light(self,point,offset)
 
-func advance(seconds:int,tracked:=false)->void:
+func advance(seconds:int,tracked:=false,guarded:=false)->void:
 	var zone:=hab.zone_at(actor.position)
 	if zone in hab.pieces and hab.pieces[zone].kind=="shaft":
 		report("Shift clock","Step onto the landing before advancing time")
@@ -861,6 +861,7 @@ func advance(seconds:int,tracked:=false)->void:
 	if tracked and not _tracked_shift:
 		report("No active parts list","Track a design or programme shipment first")
 		return
+	daylight.begin_shift(guarded)
 	fast=60
 	_advance=seconds
 	_advance_power={}

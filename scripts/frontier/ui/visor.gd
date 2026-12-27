@@ -617,7 +617,8 @@ func _draw()->void:
 	var dock:=bar.position.y-12. if bar.has_area() else span.y-34.
 	_bubble_top=dock
 	if w.fast>0:
-		_prompt("Advancing shift     ×%d"%w.fast,w.controls.hint("use")+"   Return to real time",warn,dock-90)
+		var mode:="Grid watch" if w.daylight.supervision.enabled else "Shift"
+		_prompt("%s   ×%d   ·   "%[mode,w.fast]+w.daylight.time_text(w._advance),w.controls.hint("use")+"   Return to real time",warn,dock-90)
 	elif not w.work.tool.is_empty() and w.work.tool!="drive":
 		var projection:=SiteReadout.draw(self,dock)
 		_windows.append(projection)

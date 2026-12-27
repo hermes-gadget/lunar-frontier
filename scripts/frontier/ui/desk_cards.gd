@@ -18,6 +18,9 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 
 static func draw(b,outer:Rect2,e:Dictionary)->void:
 	var r:=Bench.controls(b,outer,e)
+	if b.page=="shift" and e.id!="alerts":
+		b.Shifts.draw(b,r,e)
+		return
 	if PressureDesk.draw(b,r,e):return
 	if Capacity.draw(b,r,e):return
 	if Seam.draw(b,r,e):return
