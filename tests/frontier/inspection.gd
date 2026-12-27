@@ -38,6 +38,12 @@ func exercise():
 		await capture("bench")
 	else:
 		verify(w.hands.skeleton.get_node("Pressure").is_visible_in_tree(),"Pressure suit outside")
+		var stop:int=w.works.nearest("terminal",w.actor.position,24.)
+		if stop and not w.freight.transit.lines.is_empty():
+			await face(w.works.sites[stop].pos+Vector3.UP*1.7)
+			await capture("exchange")
+			await close_leg(true,false)
+			return
 		var id:int=w.works.nearest("press",w.actor.position)
 		if id:await face(w.works.sites[id].pos+Vector3.UP*1.4)
 		await capture("works")

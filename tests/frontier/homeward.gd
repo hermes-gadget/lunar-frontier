@@ -55,7 +55,7 @@ func turn_round()->bool:
 	await capture("124-return")
 	return true
 
-func follow_home()->bool:
+func follow_route(back:=true,expected_load:=220.,first_shot:=125)->bool:
 	var r:RigidBody3D=w.freight.rover
 	var stalled:=0
 	var farthest:=0.
@@ -69,15 +69,16 @@ func follow_home()->bool:
 		if t%320==0:print("S6  ",_position(r),"  remaining %.1f m   lateral %.1f m   visor %.0f°"%[metres,target.trace.drift,target.bearing])
 		if i<shots.size() and metres<shots[i]:
 			if i!=1:await tap(KEY_V)
-			await capture("%d-guide"%(125+i))
+			await capture("%d-guide"%(first_shot+i))
 			i+=1
 		if target.trace.arrived and r.speed_mps<.24:
 			release()
 			await wait(50)
 			print("ARRIVED ",_position(r),"   largest error ",farthest,"   visor ",target.name,"   stock ",w.freight.cargo)
-			await capture("128-arrived")
-			if not verify(r.position.distance_to(w.freight.trail[0])<6.,"Finish back at the departure point"):return false
-			if not verify(w.freight.rover.load_kg==220. and w.freight.trail.size()>75,"Bring the whole shipment and route home"):return false
+			await capture("%d-arrived"%(first_shot+3))
+			var goal:Vector3=w.freight.trail.front() if back else w.freight.trail.back()
+			if not verify(r.position.distance_to(goal)<6.,"Finish at the selected end of the drive"):return false
+			if not verify(is_equal_approx(w.freight.rover.load_kg,expected_load) and w.freight.trail.size()>75,"Preserve the whole shipment and route"):return false
 			await tap(KEY_E)
 			await wait(65)
 			return verify(not w.freight.driving and w.hab.inspect(home).safe,"Leave the rover with the crew safe")
@@ -96,10 +97,10 @@ func follow_home()->bool:
 		if stalled>80 or not w.freight.driving:break
 	release()
 	print("STALLED ",r.position,"  ",r.rotation_degrees,"  ",w.visor.headline,"   ",w.visor.route_target())
-	return verify(false,"Complete the return using recorded guidance")
+	return verify(false,"Complete the drive using recorded guidance")
 
 func exercise():
 	if not await join_campaign():finish();return
 	if not w.freight.driving and not (await select_return() and await turn_round()):
 		await close_leg(false);return
-	await close_leg(await follow_home())
+	await close_leg(await follow_route())

@@ -35,6 +35,9 @@ LEGS = {
     "treatment": ("treatment", []),
     "water": ("waterworks", []),
     "shadow": ("shadow_shift", []),
+    "kit": ("tern_kit", []),
+    "resupply": ("kit_delivery", []),
+    "service": ("first_service", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {

@@ -325,11 +325,12 @@ func refresh(eye:Vector3)->void:
 		node.transform=pos
 		if line.kind=="terminal":
 			var art:=node as Hauler
-			var working:bool=berth_id>0 and v.get("timer",0.)>0. and d.w.works.power(berth_id)
+			var charging:bool=v.mode=="home" and v.get("plug_kw",0.)>0.
+			var working:bool=berth_id>0 and (charging or v.get("timer",0.)>0.) and d.w.works.power(berth_id)
 			var runout:float=minf(v.s,line.length-v.s)
 			art.position.y+=.14-.125*smoothstep(2.,7.,runout)
-			if working and v.mode=="home" and v.load==0:
-				art.set_tether(_stops[berth_id].to_global(Vector3(3.42,1.08,1.88)),smoothstep(0.,.7,v.timer))
+			if charging:
+				art.set_tether(_stops[berth_id].to_global(Vector3(3.42,1.08,1.88)))
 			else:art.stow_tether()
 			var tray:float=smoothstep(0.,1.6,v.timer) if working and v.load>0 else 0.
 			art.set_transfer(1,tray,-1,.85)

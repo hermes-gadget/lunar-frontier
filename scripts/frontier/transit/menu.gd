@@ -28,15 +28,25 @@ func _stop(panel,s:Dictionary)->void:
 func _line(panel,line:Dictionary)->void:
 	var count:=0
 	var moving:=0
-	var recent:=0
-	for entry in line.recent:recent+=entry[1]
+	var waiting:=""
 	for v in d.vehicles(line.id):
 		count+=1
 		if v.mode in ["out","return"]:moving+=1
+		elif waiting=="":waiting=v.status
 	var cargo:String=d.w.item(line.item) if line.item!="" else "Passenger service"
-	var report:="%s to %s · %.0f m. %d of %d en route. %d consignments delivered."%[
-		d.label(line.a),d.label(line.b),line.length,moving,count,line.arrivals]
-	panel.row("line/%d"%line.id,"Line %d   %s"%[line.id,cargo],"%d/min   %s"%[recent,"Active" if line.enabled else "Paused"],
+	var report:="%s to %s   ·   %.0f m\n%d of %d en route   ·   %d %s"%[
+		d.label(line.a),d.label(line.b),line.length,moving,count,line.arrivals,"delivery" if line.arrivals==1 else "deliveries"]
+	var note:String="Running" if moving else waiting
+	if not line.enabled:note="Paused"
+	var average:float=line.delivered*60./maxf(1.,d.time-line.created)
+	if line.delivered>0:
+		var ago:=maxi(0,floori(d.time-line.last))
+		report+="\nLast delivery   %d:%02d ago   ·   %.1f/min since opening"%[ago/60,ago%60,average]
+		if moving and line.enabled:note="%.1f/min   Active"%average
+	if line.kind=="terminal":
+		var cost:Dictionary=d.running_cost(line,line.item)
+		report+="\n\n%.1f units/min per Tern at full load with a dedicated charger."%cost.rate
+	panel.row("line/%d"%line.id,"Line %d   %s"%[line.id,cargo],note,
 			report,"Control","Recall","%d units total"%line.delivered,LIVE if moving else DULL)
 
 
@@ -100,6 +110,10 @@ func _builder(panel,c:Dictionary)->void:
 		panel.row("back","Cannot dispatch","","%s"%proposal.error,"Back")
 		return
 	var fuel:="\n\nUses %d units each of liquid oxygen and hydrogen per round trip."%d.propellant(proposal) if origin.kind=="hopper" else ""
+	if origin.kind=="terminal":
+		var cost:Dictionary=d.running_cost(proposal,c.item)
+		fuel="\n\nFull load   %.3f kWh per round trip · ~%.1f/min\nCharger at origin   +%.1f kW. Allow extra charge on first departure for a loaded return."%[
+			cost.energy/3600.,cost.rate,d.charger_kw(a)]
 	var msg:=_supplies(a,proposal.cost)+fuel
 	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(proposal.duration)],msg,"Commission","Pin origin","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
 	panel.row("back","Change destination","%d signals"%via.size(),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
@@ -113,12 +127,23 @@ func _control(panel,line:Dictionary)->void:
 			var boarding:bool=line.kind=="station" and v.mode in ["home","away"] and d.platform(v.id).distance_to(d.w.actor.position)<16.
 			var note:String=v.status
 			var info:="%d aboard · %.0f of %.0f m · %s"%[v.load,v.s,line.length,d.w.item(line.item) if line.item!="" else "Seats"]
+			if line.kind=="terminal":
+				info+="\n\nBattery   %.0f Wh    ·    Used   %.0f Wh"%[v.get("battery_kj",0.)/3.6,v.get("used_kj",0.)/3.6]
+				if v.mode=="home" and v.load:
+					var rate:float=v.get("plug_kw",0.) if d.w.works.power(line.a) else 0.
+					info+="\nCharger   %.1f kW at %s. Reserve covers a loaded return."%[rate,d.label(line.a)]
 			panel.row("car/%d"%v.id,"%s %d"%[d.CLASS[line.kind],v.id],note,info,
 				"Board" if boarding else "Pin", "Pin" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
 		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),_supplies(line.a,d.VEHICLE[line.kind]),"Build","Pin origin")
 	elif panel.tab==1:
 		panel.row("enabled","Scheduled departures","Running" if line.enabled else "Paused","Pause after current deliveries. Recall turns cargo around at the next stop.","Pause" if line.enabled else "Resume","Recall")
 		panel.row("interval","Departure spacing","%d s"%line.interval,"Set how often vehicles may depart from the origin.","Longer","Shorter")
+		if line.kind=="terminal":
+			var rate:float=d.charger_kw(line.a)
+			var cost:Dictionary=d.running_cost(line,line.item)
+			var msg:="Shared by all lines from %s. Allow %.1f kW including the exchange. Reduce the rate if other equipment loses power."%[d.label(line.a),rate+d.cards.terminal.kw]
+			msg+="\n\nAt full load   %.3f kWh per trip · ~%.1f/min with one Tern charging."%[cost.energy/3600.,cost.rate]
+			panel.row("charger","Shared charger","%.1f kW"%rate,msg,"Raise","Lower")
 		if line.item!="":
 			panel.row("minimum","Minimum consignment","%d%%"%line.minimum if line.minimum else "Any load",
 					"%d units at origin. %d free at destination. Full-load policy waits for enough storage on both ends."%[d.stock(line.a,line.item),d.room(line.b,line.item)],"Raise","Lower")
@@ -157,7 +182,7 @@ func populate(panel)->void:
 			for line:Dictionary in d.lines.values():
 				if id in [line.a,line.b] or id in line.via:_line(panel,line)
 	else:
-		panel.heading("Freight","%d RUNS    %.2f t"%[d.trips,d.tonnes],["Network","Services","Signals"])
+		panel.heading("Freight","%d %s    %.2f t"%[d.trips,"RUN" if d.trips==1 else "RUNS",d.tonnes],["Network","Services","Signals"])
 		if panel.tab==1:
 			for line:Dictionary in d.lines.values():_line(panel,line)
 		else:
@@ -217,6 +242,10 @@ func invoke(panel,id:String,aux:bool)->void:
 			if aux:d.recall(line.id)
 			else:line.enabled=not line.enabled
 		"interval":line.interval=clampi(line.interval+(-10 if aux else 10),0,600)
+		"charger":
+			var rates:Array=d.Traction.RATES
+			var at:int=rates.find(d.charger_kw(line.a))
+			d.stops[line.a].charger_kw=rates[clampi(at+(-1 if aux else 1),0,rates.size()-1)]
 		"minimum":line.minimum=clampi(line.minimum+(-25 if aux else 25),0,100)
 		"add":message=d.add_vehicle(line.id)
 		"recall":d.recall(line.id)

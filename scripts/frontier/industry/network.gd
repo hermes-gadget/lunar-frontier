@@ -292,6 +292,10 @@ func _thermal(m:Dictionary)->void:
 
 
 func _operate(m:Dictionary)->void:
+	# A berthing vehicle can draw only energy actually served on this
+	# grid tick. The transport clock may subdivide or group these ticks.
+	if m.powered and m.kind=="consumer" and m.get("charger_kw",0.)>0.:
+		m.charger_kj=float(m.get("charger_kj",0.))+minf(m.kw,m.charger_kw)*TICK
 	_thermal(m)
 	if not m.enabled:m.status="Isolated"
 	elif not m.commissioned:m.status="Awaiting commissioning"

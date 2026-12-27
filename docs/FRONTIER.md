@@ -142,6 +142,12 @@ Check the atlas while a factory is running. **Power** shows output, load and ene
 4. Use **Plan drive kit** to check the parts and queue the work at the relevant machines. Bring one kit per Tern to the exchange where the cargo originates. A parked Kestrel or depot can supply the kit within 22 m. The loaded cargo travels from the origin to the destination regardless of the direction you drove.
 5. Open **Freight**. Choose the origin, the goods and the destination. Check the cost and the source of each kit before commissioning. A distant terminal can be pinned for navigation. Stand within 22 m of the origin to start the service.
 
+**Freight → Services → Schedule** sets departure spacing, minimum load and charger power. Each exchange shares a single 1.2–4.8 kW charger among its outgoing vehicles. Add 1.4 kW for the exchange itself. Lower the charging rate if other loads start dropping out. A power cut pauses charging. The hauler keeps its cargo and the energy already paid for.
+
+Each Tern charges for the recorded grade, distance and cargo mass, including a reserve to bring the load back. An empty return leaves more energy aboard for the next departure. The full-load estimate assumes one hauler with exclusive use of the charger. The measured average includes charging, queues, outages and idle time since commissioning.
+
+Freight reserves receiving space for loads already aboard. A local belt or a manual transfer can still fill that space before the vehicle arrives. Clear stock at the destination or recall the vehicle to return the remaining cargo. Change a Tern route by recalling the fleet, recording a new drive between the same two exchanges, then choosing **Service → Use latest drive**.
+
 ### Programme deliveries
 
 Open **Programme → Shipment**. Each line shows how many units you carry and how many you have already sent. Choose **Pin handover** to find a desk. Within 13 m of Hearth or a depot, the page counts eligible local stock and previews the exact delivery. **Deliver here** spends only the outstanding quantity, using the pack first, then parked rovers and depots within 22 m of the desk. Partial deliveries count. Return to **Objectives** to check any remaining work.

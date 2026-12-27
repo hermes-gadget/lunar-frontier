@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+The first automated delivery extends `shadow` through `service`. The Low replay recorded 134 checks in the three stages. The kit took three furnace orders, seven press orders and fourteen assembly orders. Kestrel followed the recorded drive back to the ice mine with the kit. The exchange then secured 48 units of ice and charged at a player-selected 2.4 kW. Reloads during charge and in transit preserved the full load. Depot stock rose from 4 to 52. A repeat after the checklist and camera corrections passed 43 Low checks for the service stage alone.
+
+The Tern fixture uses two genuinely separate battery circuits. It passed 27 checks covering feeder losses, 1.8 kW shares of a 3.6 kW charger, no charging during a power cut, a restored mid-charge save, haul mass, uphill work, receiving limits and changing the recorded route. Both vehicles delivered 48 units. The 61 dispatch checks include a powered recall with cargo, controls, rail signals, depleted rocket fuel and a blocked receiver.
+
 Use `--through shadow` for a working night shift. This follows the real water order, queues five purifier batches with all four yard panels dark, and reloads during the brine run. The Low run produced eight salts, four resin, two spare carbon and three clean water. The two banks discharged from 2.786 to 2.589 kWh during the work. After a walk back through the airlock, steady sunlight restored 2.235 to 2.312 kWh. The home stayed breathable. The shift passed 78 Low and 72 headless checks. The complete Low extension from `shore` through `shadow` passed 455 checks in eight stages.
 
 Run concurrent graphical replays on separate displays with `env -u DISPLAY -u WAYLAND_DISPLAY tools/frontier.py --quality low` on a system with Xvfb. Sharing a display can cause a focus-loss pause. For long replays use a dedicated checkout so the next chapter cannot load code under active development.

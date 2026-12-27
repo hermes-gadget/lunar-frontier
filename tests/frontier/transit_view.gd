@@ -113,10 +113,18 @@ func run()->void:
 	assert(not v._signals[4].stop.visible and v._signals[4].go.visible)
 	assert(v._signals[1].stop.visible)
 	stage.fleet[2].mode="home"
-	stage.fleet[2].load=0
+	stage.fleet[2].load=38
+	stage.fleet[2].timer=0.
+	stage.fleet[2].plug_kw=2.4
 	stage.active=true
 	v.refresh(Vector3.ZERO)
 	assert(v._vehicles[2].get_node("DockingCable").visible)
+	stage.active=false
+	v.refresh(Vector3.ZERO)
+	assert(v._vehicles[2].get_node("DockingCable").visible)
+	stage.fleet[2].plug_kw=0.
+	v.refresh(Vector3.ZERO)
+	assert(not v._vehicles[2].get_node("DockingCable").visible)
 	stage.queue_free()
 	await process_frame
 	print("Transit staging OK")

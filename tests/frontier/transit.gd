@@ -30,7 +30,7 @@ class Yard extends Node:
 	func item(key:String)->String:return key
 	func goods(s:Dictionary)->String:return str(s)
 	func refund(stock:Dictionary,_p:Vector3)->void:returned=stock
-	var pilot:={"cargo":{},"pin":{}}
+	var pilot:={"cargo":{},"pin":{},"checklist":{}}
 
 
 func station(id:int,kind:String,p:Vector3)->void:
@@ -46,6 +46,26 @@ func expect(ok:bool,msg:String)->void:
 	if not ok:
 		faults+=1
 		printerr(msg)
+
+
+func powered_departure(car:int)->void:
+	# The isolated dispatch yard supplies a continuously powered socket.
+	# Use the same half-second consumer meter as a live network.
+	var m:Dictionary=w.net.machines[7]
+	w.net.grid.networks[m.bus]={"cooling":0.,"dissipation":0.}
+	var energy:=0.
+	for i in 2000:
+		w.net._prepare(m)
+		w.net._operate(m)
+		energy+=m.get("charger_kw",0.)*w.net.TICK
+		d.step(w.net.TICK)
+		if d.fleet[car].mode=="out":break
+	var v:Dictionary=d.fleet[car]
+	var line:Dictionary=d.lines[v.line]
+	var reserve:=d.Traction.legs(line,w.net.items[line.item].kg*v.load)
+	expect(energy>0. and is_equal_approx(v.used_kj,reserve.x),"Debit outward work once")
+	expect(absf(energy*d.Traction.CHARGER-v.battery_kj-v.used_kj)<.01,"Metered grid draw equals travel and reserve")
+	expect(v.battery_kj>=reserve.y-.005,"Loaded recall already funded")
 
 
 func _initialize()->void:_run.call_deferred()
@@ -79,6 +99,7 @@ func _run()->void:
 	var kit:Dictionary=d.VEHICLE.terminal
 	w.actor.position=d.stops[8].pos
 	w.pilot.cargo={"hauler":1}
+	w.pilot.checklist={"item":"hauler","n":1}
 	expect(not d.preparation(7,kit).ready,"Remote pack cannot supply a remote origin")
 	d.populate(review)
 	expect(review.rows[0].description.contains("Still needed") and review.rows[0].description.contains("Return to"),"Explain missing origin stock and distance")
@@ -88,6 +109,7 @@ func _run()->void:
 	d.populate(review)
 	expect(review.rows[0].description.contains("Ready at") and not review.rows[0].description.contains("Still needed"),"Stocked drive kit is ready")
 	expect(d.create(7,8,"ore").contains("22 m") and stock.hauler==1 and w.pilot.cargo.hauler==1,"No remote payment or remote operation")
+	expect(w.pilot.checklist.get("n")==1,"Keep the kit pinned after unsuccessful commissioning")
 	w.actor.position=d.stops[7].pos
 	review.rows=[]
 	d.populate(review)
@@ -98,6 +120,7 @@ func _run()->void:
 	expect(review.rows[0].description.contains("Depot 5") and stock.hauler==1,"Preview identifies a paying depot with no debit")
 	review.free()
 	expect(d.create(7,8,"ore")=="","reverse recording")
+	expect(w.pilot.checklist.is_empty(),"Clear the completed drive kit order")
 	expect(not stock.has("hauler") and d.lines[1001].paid==kit,"Use the real kit exactly once")
 	w.unlimited=true
 	w.actor.position=Vector3.ZERO
@@ -115,6 +138,10 @@ func _run()->void:
 	expect(panel.rows[0].id=="car/1002","vehicle control")
 	panel.free()
 	d.step(14.)
+	expect(d.fleet[1002].mode=="home" and d.fleet[1002].load>0 and d.fleet[1002].get("battery_kj",0.)==0.,"No free first departure")
+	expect(is_equal_approx(w.net.machines[7].demand,d.cards.terminal.kw+d.Traction.DEFAULT_KW),"Charger is part of actual grid demand")
+	powered_departure(1002)
+	d.step(6.)
 	expect(d.fleet[1002].mode=="out" and d.fleet[1002].load>0,"cargo in transit")
 	var state:=d.snapshot()
 	var speed:float=d.fleet[1002].s
@@ -172,7 +199,11 @@ func _run()->void:
 	d.step(12.)
 	d.retire(1008)
 	w.net.deposit(5,"basalt",12)
+	w.pilot.checklist={"item":"wire","n":1}
 	expect(d.create(7,8,"basalt")=="","new road line")
+	expect(w.pilot.checklist=={"item":"wire","n":1},"Unrelated planned stock stays pinned")
+	d.step(2.)
+	powered_departure(1011)
 	d.step(20.)
 	w.net.deposit(6,"ore",500)
 	d.step(43.)
