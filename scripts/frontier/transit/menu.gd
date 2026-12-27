@@ -34,6 +34,34 @@ func _feed(panel,id:int)->void:
 	panel.row("feed/%d"%id,"Traction at %s"%d.label(id),"%.1f kW limit"%rate,text,"Raise","Lower","%.1f kW now"%(cap+now) if live else "Offline",LIVE if live else INFO)
 
 
+func _fuel(line:Dictionary,n:int)->String:
+	var h:int=d.stock(line.a,"hydrogen_liquid")
+	var o:int=d.stock(line.a,"oxygen_liquid")
+	return "Liquid hydrogen   %d / %d    ·    Liquid oxygen   %d / %d"%[h,n,o,n]
+
+
+func _hopper(v:Dictionary,line:Dictionary)->String:
+	var text:="%s to %s\n%d aboard   ·   %s   ·   %.1f kg"%[d.label(line.a),d.label(line.b),v.load,d.w.item(line.item),v.load*d.w.net.items[line.item].kg]
+	if v.mode=="home":
+		var quote:Dictionary=d.air.cost(line,line.item,v.load if v.load else -1)
+		text+="\n\n"+("Round trip" if v.load else "Full load")+"   ·   available / needed\n"+_fuel(line,quote.pairs)
+		text+="\nPad battery    %.0f / %.0f kJ"%[v.get("pad_kj",0.),quote.kj]
+		if v.blocked:text+="\n\nWaiting for flight %d to clear both pads."%v.blocked
+		elif v.get("abort","")!="":text+="\n\nLast flight   ·   "+v.abort
+		elif not d.w.works.power(line.a):text+="\n\nCheck the grid or lower the launch feed in Schedule."
+		else:text+="\n\nKeep two powered reservoirs at the origin and a depot at each pad, all within 22 m."
+	else:
+		var flight:int=v.get("reserve",0)
+		var height:float=d.pose(v.id).origin.y-d.stops[line.a].pos.y
+		text+="\n\n%.0f m above origin   ·   %.1f m/s"%[height,v.speed]
+		text+="\nReturn prepaid"+("   ·   %d of each liquid"%flight if flight else "")
+		text+="\nBoth pads reserved until landing."
+		if v.recall:text+="\nReturning any undelivered cargo."
+		elif v.mode=="away":text+="\nFull or unpowered depots trigger a loaded return."
+	text+="\n\nLaunches used   %.1f Wh   ·   %d fuel pairs"%[v.get("grid_kj",0.)/3.6,v.get("paid_pairs",0)]
+	return text
+
+
 func _train(v:Dictionary,line:Dictionary)->String:
 	var back:bool=v.mode in ["return","away"]
 	var stop:int=line.a if back else line.b
@@ -64,6 +92,9 @@ func _stop(panel,s:Dictionary)->void:
 	var distance:float=d.w.actor.position.distance_to(s.pos)
 	var description:String=d.cards[s.kind].description
 	var note:="%.0f m · %s"%[distance,"Connected" if power else "Needs power"]
+	if s.kind=="hopper" and d.air.pads.has(s.id):
+		note="Flight %d · reserved"%d.air.pads[s.id]
+		description+="\n\n"+d.fleet[d.air.pads[s.id]].status
 	if s.kind=="signal":
 		var reserved:int=d.signal_owner(s.id)
 		power=reserved==0
@@ -79,7 +110,7 @@ func _line(panel,line:Dictionary)->void:
 	var holds:=0
 	for v in d.vehicles(line.id):
 		count+=1
-		if line.kind=="station" and v.blocked:
+		if line.kind in ["station","hopper"] and v.blocked:
 			holds+=1
 			waiting=v.status
 		elif v.mode in ["out","return"]:moving+=1
@@ -98,6 +129,11 @@ func _line(panel,line:Dictionary)->void:
 		var cost:Dictionary=d.running_cost(line,line.item)
 		report+="\n\n%.1f units/min per Tern at full load with a dedicated charger."%cost.rate
 	var tally:="%d units total"%line.delivered
+	if line.kind=="hopper":
+		var estimate:Dictionary=d.air.cost(line,line.item)
+		report+="\n\n%.0f s each way   ·   %d of each liquid at full load\n"%[line.duration,estimate.pairs]
+		report+=_fuel(line,estimate.pairs)
+		if holds:note=waiting
 	if line.kind=="station":
 		var quote:Dictionary=d.rail_cost(line,line.item)
 		if line.item=="":
@@ -172,9 +208,16 @@ func _builder(panel,c:Dictionary)->void:
 	if proposal.error!="":
 		panel.row("back","Cannot dispatch","","%s"%proposal.error,"Back")
 		return
-	var fuel:="\n\nUses %d units each of liquid oxygen and hydrogen per round trip."%d.propellant(proposal) if origin.kind=="hopper" else ""
+	var fuel:=""
 	var seconds:float=proposal.duration
-	if origin.kind=="terminal":
+	if origin.kind=="hopper":
+		var quote:Dictionary=d.air.cost(proposal,c.item)
+		var rate:float=origin.get("feed_kw",d.air.Flight.FEED_KW)
+		seconds+=d.air.ARM+quote.grid_kj/rate
+		fuel="\n\n%d parcels   ·   %.1f kg   ·   %.0f m peak above origin\n"%[d.capacity("hopper",c.item),quote.payload,proposal.ballistic.peak-origin.pos.y]
+		fuel+="%.0f s flight   ·   %.1f Wh prep   ·   %.1f kW peak\n\n"%[proposal.duration,quote.grid_kj/3.6,rate+d.cards.hopper.kw]
+		fuel+="Origin tanks   ·   available / needed\n"+_fuel(proposal,quote.pairs)+"\n\nUse powered reservoirs within 22 m. Fuel covers a loaded return. Both pads stay reserved until landing."
+	elif origin.kind=="terminal":
 		var cost:Dictionary=d.running_cost(proposal,c.item)
 		fuel="\n\nFull load   %.3f kWh per round trip · ~%.1f/min\nCharger at origin   +%.1f kW. Allow extra charge on first departure for a loaded return."%[
 			cost.energy/3600.,cost.rate,d.charger_kw(a)]
@@ -211,6 +254,7 @@ func _control(panel,line:Dictionary)->void:
 					var rate:float=v.get("plug_kw",0.) if d.w.works.power(line.a) else 0.
 					info+="\nCharger   %.1f kW at %s. Reserve covers a loaded return."%[rate,d.label(line.a)]
 			if line.kind=="station":info=_train(v,line)
+			if line.kind=="hopper":info=_hopper(v,line)
 			panel.row("car/%d"%v.id,"%s %d"%[d.CLASS[line.kind],v.id],note,info,
 				"Ride back" if again else "Board" if boarding else "Pin", "Pin" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
 		if local:panel.row("call/%d"%local,"Call train",d.label(local),"Bring an empty train to this platform. Follow its approach in Fleet or on the map.","Call train")
@@ -228,6 +272,11 @@ func _control(panel,line:Dictionary)->void:
 			_feed(panel,line.a)
 			_feed(panel,line.b)
 			panel.row("grid","Power forecast","Check both station feeds","Use the grid chart to inspect stored energy and priority shedding.","Inspect")
+		if line.kind=="hopper":
+			var rate:float=d.stops[line.a].get("feed_kw",d.air.Flight.FEED_KW)
+			var note:="One feed prepares all flights here. Allow %.1f kW at launch and %.1f kW when idle. Lower this setting if the grid sheds the pad. The return uses the onboard battery."%[rate+d.cards.hopper.kw,d.cards.hopper.kw]
+			panel.row("launch_feed","Launch feed","%.1f kW"%rate,note,"Raise","Lower")
+			panel.row("grid","Power forecast","Check both pads","Inspect stored energy and priority shedding.","Inspect")
 		if line.item!="":
 			panel.row("minimum","Minimum consignment","%d%%"%line.minimum if line.minimum else "Any load",
 					"%d units at origin. %d free at destination. Full-load policy waits for enough storage on both ends."%[d.stock(line.a,line.item),d.room(line.b,line.item)],"Raise","Lower")
@@ -335,6 +384,11 @@ func invoke(panel,id:String,aux:bool)->void:
 			var current:=levels.find(d.motor.rating(d.stops[uid]))
 			d.stops[uid].rail_kw=levels[clampi(current+(-1 if aux else 1),0,levels.size()-1)]
 		"grid":panel.child("grid")
+		"launch_feed":
+			var stop:Dictionary=d.stops[line.a]
+			var levels:Array=d.air.RATES
+			var current:=levels.find(stop.get("feed_kw",d.air.Flight.FEED_KW))
+			stop.feed_kw=levels[clampi(current+(-1 if aux else 1),0,levels.size()-1)]
 		"enabled":
 			if aux:d.recall(line.id)
 			else:line.enabled=not line.enabled

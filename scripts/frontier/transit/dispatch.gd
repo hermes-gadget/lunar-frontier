@@ -5,6 +5,7 @@ const Profile=preload("res://scripts/frontier/transit/profile.gd")
 const Traction=preload("res://scripts/frontier/transit/traction.gd")
 const Interlock=preload("res://scripts/frontier/transit/interlock.gd")
 const Electric=preload("res://scripts/frontier/transit/electric.gd")
+const Skipjack=preload("res://scripts/frontier/transit/skipjack.gd")
 const Menu=preload("res://scripts/frontier/transit/menu.gd")
 const View=preload("res://scripts/frontier/transit/view.gd")
 const Supply=preload("res://scripts/frontier/sim/supply.gd")
@@ -20,7 +21,7 @@ const CARDS={
 	"signal":{"name":"Rail signal","era":4,"size":Vector3(1.,3.6,1.),"kw":0.,"cost":{"plate":1,"wire":1},
 		"category":"Logistics","description":"Place before laying track. Add to a service as a bend and choose block or path protection. Powered from rail."},
 	"hopper":{"name":"Skipjack pad","era":6,"size":Vector3(8.,3.,8.),"kw":2.,"cost":{"tiles":5,"plate":3,"cable":2},
-		"category":"Logistics","description":"Urgent cargo up to 96 kg. Expend liquid hydrogen and oxygen from nearby tanks for both legs. Keep the departure cone clear."}
+		"category":"Logistics","description":"Fly up to 8 parcels or 96 kg. Power both pads, place depots within 22 m and supply liquid hydrogen and oxygen at the origin. Leave the sky clear."}
 }
 var cards:=CARDS.duplicate(true)
 var w:Node
@@ -37,6 +38,7 @@ var _spatial:={}
 var _conflicts:={}
 var rail:=Interlock.new()
 var motor:=Electric.new()
+var air:=Skipjack.new()
 var _menu:=Menu.new()
 var _view:View
 var seat_eye:=Transform3D.IDENTITY
@@ -47,6 +49,30 @@ func setup(owner:Node)->void:
 	w=owner
 	_menu.d=self
 	rail.build(self)
+	air.bind(self)
+
+
+func flight_conflict(zone:AABB)->String:
+	return air.flight_conflict(zone)
+
+func path_conflict(line:Dictionary)->String:
+	# Apply the same gauge in both build orders. A cable that would block
+	# takeoff must not be routable across the return leg of a paid flight.
+	for active in air.active.values():
+		var crossing:=false
+		if active.has("ballistic"):
+			crossing=Skipjack.Flight.cuts(active.ballistic,line)
+		else:
+			var gauge:=5. if line.kind in ["terminal","station"] else 3.35
+			for i in range(1,line.path.size()):
+				for j in range(1,active.path.size()):
+					var points:=Geometry3D.get_closest_points_between_segments(line.path[i-1],line.path[i],active.path[j-1],active.path[j])
+					if points[0].distance_to(points[1])<gauge:
+						crossing=true
+						break
+				if crossing:break
+		if crossing:return "Wait for Skipjack line %d to land before crossing its corridor"%active.id
+	return ""
 
 
 func snapshot()->Dictionary:
@@ -66,6 +92,7 @@ func restore(data:Dictionary)->void:
 	delivered=data.get("delivered",{}).duplicate()
 	by_mode=data.get("by_mode",{}).duplicate()
 	_reindex()
+	air.bind(self)
 
 
 func install(piece:Dictionary)->void:
@@ -117,8 +144,12 @@ func proposal(a:int,b:int,via:Array=[])->Dictionary:
 				var s:float=0. if id==line.a else line.length
 				var axis:=Profile.sample(line,s+3.5)-Profile.sample(line,s-3.5)
 				platforms[id]=axis.slide(Vector3.UP).normalized()
-	var result:=Profile.build(w,stops[a],stops[b],via,w.freight.trail,platforms)
-	if result.get("error","")=="":result.cost=bill(result.kind,result.length)
+	var result:=Profile.build(w,stops[a],stops[b],via,w.freight.trail,platforms,lines)
+	if result.get("error","")!="":return result
+	if result.kind!="hopper":
+		var conflict:=path_conflict(result)
+		if conflict!="":return {"error":conflict}
+	result.cost=bill(result.kind,result.length)
 	return result
 
 
@@ -356,6 +387,9 @@ func _transfer(stop:int,item:String,n:int,unload:bool)->int:
 
 
 func propellant(line:Dictionary)->int:
+	if line.has("ballistic"):
+		if line.get("item","")!="":return air.cost(line,line.item).pairs
+		return Skipjack.Flight.fuel(line.ballistic,Profile.LIMIT_KG.hopper).pairs
 	return maxi(1,ceili(line.length/3500.))
 
 
@@ -435,6 +469,9 @@ func _blocker(line:Dictionary,car:Dictionary,back:bool)->int:
 
 
 func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
+	if line.kind=="hopper":
+		air.prepare(line,v)
+		return
 	if line.kind=="station":
 		v.draw=true
 		if v.cap_kj<1.:
@@ -461,13 +498,6 @@ func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
 	if rail.protects(line.id) and not rail.admit(line,v,back):
 		v.draw=false
 		return
-	if not back and line.kind=="hopper":
-		var n:=propellant(line)
-		for kind in ["hydrogen_liquid","oxygen_liquid"]:
-			if stock(line.a,kind)<n:
-				v.status="Fuel · %d %s needed"%[n,w.item(kind)]
-				return
-		for kind in ["hydrogen_liquid","oxygen_liquid"]:_transfer(line.a,kind,n,false)
 	if line.kind=="terminal":Traction.debit(line,v,w.net.items[line.item].kg,back)
 	v.phase=0.
 	v.speed=0.
@@ -477,11 +507,35 @@ func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
 	if not back:line.next=time+line.interval
 
 
+func unload(line:Dictionary,v:Dictionary)->void:
+	var delivered_now:=_transfer(line.b,line.item,v.load,true)
+	v.load-=delivered_now
+	if delivered_now>0:
+		line.delivered+=delivered_now
+		line.last=time
+		line.recent.append([time,delivered_now])
+		delivered[line.item]=int(delivered.get(line.item,0))+delivered_now
+		tonnes+=float(w.net.items[line.item].kg)*delivered_now/1000.
+		line.units+=delivered_now
+	if v.load>0:
+		v.status="Blocked · free receiving storage or recall"
+		return
+	trips+=1
+	by_mode[line.kind]=int(by_mode.get(line.kind,0))+1
+	line.arrivals+=1
+	v.timer=2.
+
+
 func _dock(line:Dictionary,v:Dictionary)->void:
 	var home:bool=v.mode=="home"
 	var station:int=line.a if home else line.b
 	var rider:bool=w.freight.train==v.id
 	var live:bool=w.works.power(station)
+	if line.kind=="hopper":
+		if not home:
+			air.turnaround(line,v)
+			return
+		if air.recover(line,v):return
 	if line.kind=="station":
 		if rider and v.get("alight",false):
 			v.status="At platform · dismount"
@@ -489,6 +543,7 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 		v.alight=false
 	if (line.kind!="station" and not live) or (line.kind=="station" and not _traction_live(line,v)):
 		v.status="Restore station power"
+		if line.kind=="hopper":v.status="Power pad %d · check launch feed"%station
 		if line.kind=="station":
 			var dark:int=line.b if w.works.power(line.a) else line.a
 			v.status="Power at %03d · check traction feed"%dark
@@ -511,22 +566,7 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 		return
 	if not home:
 		if v.load>0 and not v.recall:
-			var delivered_now:=_transfer(station,line.item,v.load,true)
-			v.load-=delivered_now
-			if delivered_now>0:
-				line.delivered+=delivered_now
-				line.last=time
-				line.recent.append([time,delivered_now])
-				delivered[line.item]=int(delivered.get(line.item,0))+delivered_now
-				tonnes+=float(w.net.items[line.item].kg)*delivered_now/1000.
-				line.units+=delivered_now
-			if v.load>0:
-				v.status="Blocked · free receiving storage or recall"
-				return
-			trips+=1
-			by_mode[line.kind]=int(by_mode.get(line.kind,0))+1
-			line.arrivals+=1
-			v.timer=2.
+			unload(line,v)
 			return
 		_departure(line,v,true)
 		return
@@ -584,12 +624,7 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 		v.draw=false
 		rail.reset(v)
 	elif line.kind=="hopper":
-		v.phase=minf(1.,v.phase+TICK/line.duration)
-		var t:float=1.-v.phase if back else v.phase
-		var f:float=t*(line.path.size()-1)
-		var i:=mini(floori(f),line.path.size()-2)
-		v.s=lerpf(line.offsets[i],line.offsets[i+1],f-i)
-		if v.phase<1.:return
+		if not air.travel(line,v):return
 	else:
 		var acceleration:=1.1
 		if rail.protects(line.id):remaining=rail.authority(line,v,back)
@@ -615,9 +650,11 @@ func step(dt:float)->void:
 		for line:Dictionary in lines.values():
 			while not line.recent.is_empty() and line.recent[0][0]<time-60.:line.recent.pop_front()
 		motor.distribute(self)
+		air.distribute()
 		var priority:=rail.order()
+		priority.append_array(air.order())
 		for v:Dictionary in fleet.values():
-			if not rail.protects(v.line):priority.append(v)
+			if lines[v.line].kind!="hopper" and not rail.protects(v.line):priority.append(v)
 		for v:Dictionary in priority:
 			var line:Dictionary=lines[v.line]
 			v.previous=v.s
@@ -625,25 +662,34 @@ func step(dt:float)->void:
 			if v.mode in ["home","away"]:_dock(line,v)
 			else:_travel(line,v)
 			if not v.blocked and v.has("waiting"):rail.reset(v)
+			if not v.blocked:v.erase("slot")
 		rail.sync()
+		air.sync()
 		for stop:Dictionary in stops.values():
 			if stop.kind=="signal":continue
 			var demand:float=cards[stop.kind].kw
 			if stop.kind=="terminal":demand+=_plug(stop)
 			if stop.kind=="station":demand+=motor.request(self,stop)
+			if stop.kind=="hopper":demand+=air.request(stop)
 			w.net.consumer(stop.id,stop.pos,demand,w.net.machines[stop.id].priority,cards[stop.kind].size)
+
+
+func frame_fraction(line:Dictionary)->float:
+	var elapsed:=_fraction
+	if line.kind in ["station","hopper"]:
+		# The expedition accumulates tenths of a second before dispatch.
+		# Include that fraction so the passenger moves every physics frame.
+		var pending:Variant=w.get("_sim_dt")
+		if pending is float:elapsed+=pending
+	return clampf(elapsed/TICK,0.,1.)
 
 
 func pose(id:int)->Transform3D:
 	var v:Dictionary=fleet[id]
 	var line:Dictionary=lines[v.line]
-	var elapsed:=_fraction
-	if line.kind=="station":
-		# The expedition accumulates tenths of a second before dispatch.
-		# Include that fraction so the passenger moves every physics frame.
-		var pending:Variant=w.get("_sim_dt")
-		if pending is float:elapsed+=pending
-	return Profile.pose(line,{"s":lerpf(v.previous,v.s,clampf(elapsed/TICK,0.,1.))})
+	var alpha:=frame_fraction(line)
+	if line.kind=="hopper" and line.has("ballistic"):return air.pose(line,v,alpha)
+	return Profile.pose(line,{"s":lerpf(v.previous,v.s,alpha)})
 
 
 func instruments(id:int)->Dictionary:

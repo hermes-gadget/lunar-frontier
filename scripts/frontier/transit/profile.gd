@@ -6,9 +6,10 @@ const CAPACITY={"terminal":48,"station":192,"hopper":8}
 const LIMIT_KG={"terminal":1250.,"station":9600.,"hopper":96.}
 const SPEED={"terminal":13.5,"station":35.}
 const MIN_DISTANCE:=48.
+const Flight=preload("res://scripts/frontier/transit/ballistic.gd")
 
 
-static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Dictionary={})->Dictionary:
+static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Dictionary={},traffic:Dictionary={})->Dictionary:
 	var p:Vector3=a.pos
 	var q:Vector3=b.pos
 	if p.distance_to(q)<MIN_DISTANCE:return {"error":"Keep stops at least 48 m apart"}
@@ -53,7 +54,7 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 			profile=_rail(w,route)
 			if not profile.has("error") and skip_origin:profile.markers.pop_front()
 		"hopper":
-			profile=_flight(w,p,q)
+			profile=Flight.plan(w,a,b,traffic)
 		_:return {"error":"Choose an origin terminal"}
 	if profile.has("error"):return profile
 	var path:PackedVector3Array=profile.path
@@ -72,8 +73,10 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 			for j in range(1,ceili(length/step)):boundaries.append(step*j)
 	boundaries.append(length)
 	var seconds:float=profile.get("duration",length/float(SPEED.get(a.kind,1.)))
-	return {"error":"","path":path,"length":length,"offsets":offsets,"blocks":boundaries,
+	var result:={"error":"","path":path,"length":length,"offsets":offsets,"blocks":boundaries,
 		"duration":seconds,"signals":limits,"via":signals,"kind":a.kind,"a":a.id,"b":b.id}
+	if a.kind=="hopper":result.ballistic=profile.ballistic
+	return result
 
 
 static func _road(w,points:Array)->Dictionary:
@@ -162,23 +165,6 @@ static func _rail(w,controls:Array)->Dictionary:
 				if w.geo.solid(q+offset) or w.geo.solid(q+offset+Vector3.UP*3.1):
 					return {"error":"Clear a 3 m wide, 3.6 m high rail bore near %.0f, %.0f or route via a signal"%[q.x,q.z]}
 	return {"path":path,"markers":markers}
-
-
-static func _flight(w,a:Vector3,b:Vector3)->Dictionary:
-	var distance:=a.distance_to(b)
-	var height:=maxf(22.,distance*.19)
-	var n:=maxi(40,ceili(distance/14.))
-	for i in range(1,n):
-		var t:=float(i)/n
-		var p:=a.lerp(b,t)
-		var ground:float=w.geo.height(p.x,p.z)
-		height=maxf(height,(ground+2.-p.y)/(4.*t*(1.-t)))
-	if height>distance*.66+40.:return {"error":"Flight corridor blocked. Move pads out of steep walls and underground chambers."}
-	var path:=PackedVector3Array()
-	for i in n+1:
-		var t:=float(i)/n
-		path.append(a.lerp(b,t)+Vector3.UP*(.21+4.*height*t*(1.-t)))
-	return {"path":path,"duration":sqrt(8.*height/1.62)}
 
 
 static func sample(line:Dictionary,s:float)->Vector3:

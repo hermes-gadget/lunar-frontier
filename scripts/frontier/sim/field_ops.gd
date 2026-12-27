@@ -258,6 +258,11 @@ func terrain(op:Dictionary,apply:bool)->Dictionary:
 		if piece.pos.distance_to(op.pos)<60.:keep.append(w.works.box(piece))
 	var result:Dictionary=w.geo.preview(op,keep)
 	if not result.ok:return result
+	if result.fill>0. and w.freight.transit.flight_conflict(result.bounds)!="":
+		# Grade tools can dig one end and raise the other. Check the
+		# added material alone, including the edge of rounded fills.
+		result=w.geo.preview(op,keep,w.freight.transit.flight_conflict)
+		if not result.ok:return result
 	var delta:float=result.cut-result.fill
 	if spoil+delta<-.001 and not w.unlimited:
 		return {"ok":false,"reason":"Need %.1f m³ of loose spoil"%(-spoil-delta)}

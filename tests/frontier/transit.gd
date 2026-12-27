@@ -78,6 +78,14 @@ func rail_power(seconds:float)->void:
 			w.net._operate(m)
 		d.step(w.net.TICK)
 
+func hopper_power(seconds:float)->void:
+	# Initial conditioning is metered even while waiting for the tanks.
+	for i in roundi(seconds/w.net.TICK):
+		var m:Dictionary=w.net.machines[9]
+		w.net._prepare(m)
+		w.net._operate(m)
+		d.step(w.net.TICK)
+
 func _initialize()->void:_run.call_deferred()
 
 
@@ -194,12 +202,12 @@ func _run()->void:
 	expect(d.retire(1006)=="","retire tank car")
 	w.net.deposit(5,"frame",8)
 	expect(d.create(9,10,"frame")=="","hopper route")
-	d.step(15.)
+	hopper_power(15.)
 	d.refresh(Vector3.ZERO)
 	expect(d.fleet[1009].mode=="home" and d.fleet[1009].load==8,"no departure without propellant")
 	w.net.deposit(11,"oxygen_liquid",1)
 	w.net.deposit(12,"hydrogen_liquid",1)
-	d.step(9.)
+	hopper_power(9.)
 	d.refresh(Vector3.ZERO)
 	expect(d.fleet[1009].mode=="out" and d.pose(1009).origin.y>10.,"ballistic climb")
 	d.step(95.)

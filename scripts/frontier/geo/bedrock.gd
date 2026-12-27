@@ -203,7 +203,7 @@ func solid(p:Vector3) -> bool:
 # Integrate exactly along Y over the half-metre mesh lattice. For every
 # vertical sample, excavation and filling are measured independently. A
 # repeated brush, or an overlapping tunnel, cannot yield the same spoil twice.
-func preview(op:Dictionary, protect:Array) -> Dictionary:
+func preview(op:Dictionary, protect:Array,check_fill:=Callable()) -> Dictionary:
 	var result:={"ok":false,"cut":0.,"fill":0.,"bounds":AABB(),"reason":"Invalid cutting profile"}
 	if not (op.get("mode","") in CUT_TYPES and op.get("pos") is Vector3):return result
 	var brush:=prepare(op)
@@ -245,9 +245,15 @@ func preview(op:Dictionary, protect:Array) -> Dictionary:
 				var a:=maxf(low,mid) if removing else low
 				var b:=high if removing else minf(high,mid)
 				if b>a:
+					var cell:=AABB(Vector3(x-.25,a,z-.25),Vector3(.5,b-a,.5))
 					for exclusion:AABB in protect:
-						if exclusion.intersects(AABB(Vector3(x-.25,a,z-.25),Vector3(.5,b-a,.5))):
+						if exclusion.intersects(cell):
 							result.reason="Clear people and equipment from the work area"
+							return result
+					if not removing and check_fill.is_valid():
+						var blocked:String=check_fill.call(cell)
+						if blocked!="":
+							result.reason=blocked
 							return result
 					if removing:cut_volume+=(b-a)*.25
 					else:fill_volume+=(b-a)*.25

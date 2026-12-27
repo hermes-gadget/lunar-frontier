@@ -248,6 +248,8 @@ func check(piece:Dictionary,extra:Array=[])->String:
 	var pos:Vector3=piece.pos
 	if absf(pos.x)>7980. or absf(pos.z)>7980.:return "Outside the survey area"
 	var bounds:=box(piece)
+	var airspace:String=w.freight.transit.flight_conflict(bounds)
+	if airspace!="":return airspace
 	if bounds.intersects(AABB(w.geo.spawn-Vector3(1.6,0,1.6),Vector3(3.2,3.5,3.2))):return "Keep clear of the descent stage"
 	if bounds.grow(-.035).intersects(AABB(w.actor.position+Vector3(-.31,.08,-.31),Vector3(.62,1.74,.62))):return "Step outside the footprint"
 	for person:Vector3 in w.crew.positions():

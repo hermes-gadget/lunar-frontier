@@ -183,8 +183,8 @@ func take(id:String,amount:int=1)->int:
 	return n
 
 
-func preview(op:Dictionary,protect:Array=[])->Dictionary:
-	return bed.preview(op,protect)
+func preview(op:Dictionary,protect:Array=[],check_fill:=Callable())->Dictionary:
+	return bed.preview(op,protect,check_fill)
 
 
 func stage_stroke(op:Dictionary)->void:

@@ -5,16 +5,24 @@ In **Field desk → Freight**, pick a stop and choose **New service**. Both ends
 1. **Tern exchange** — Record a Kestrel drive starting and finishing within 40 m of the exchanges. Either direction works. Terns return along the same route, recharge on the origin grid and wait for the next scheduled load. Recall the fleet before replacing the recording.
 2. **Switchback station** — Place rail signals along the intended route. Choose cargo or passenger service. On the destination page, use the Signals tab to append waypoints in order, then return to Stops and pick a destination. Review the track and materials. The alignment supports short bridges, 14% maximum grades, and excavated bores. Leave the approach free of buildings. Tracks can cross one another. An opposing service or conflicting crossing waits for the occupied corridor to clear.
 3. **Rail signal** — A block signal splits a line into occupancy sections. A path signal protects an onward section up to the next block signal. Red indicates an occupied reservation. Long routes without signals have automatic blocks. Add vehicles to a line to run a convoy.
-4. **Passengers** — Select the service, then Board a Switchback at its platform. Disembark using the normal vehicle exit at the next stop. An empty passenger service waits at home until boarded. A freight train can carry a passenger too.
-5. **Skipjack pad** — Power both pads and supply two reservoirs near the origin, one each of liquid hydrogen and liquid oxygen. Review shows the round-trip fuel requirement. Flights carry up to eight units or 96 kg, whichever comes first. The path checks the height of the landscape and follows a ballistic arc under lunar gravity.
+4. **Passengers** — Board a Switchback at either platform. If the train is at the other end, choose **Call train**. A train with a passenger waits at the next stop until you dismount or choose **Ride back**. A freight train can carry a passenger too.
+5. **Skipjack pad** — Power both pads and keep a depot within 22 m of each. Supply two powered reservoirs within 22 m of the origin, one each of liquid hydrogen and liquid oxygen. Keep the sky above both pads clear of structures and cables. Flights carry up to eight parcels or 96 kg, whichever comes first.
 
 Use **Schedule** to pause, change the headway or set a minimum shipment. **Recall** brings undelivered cargo home even when a receiver is full. Retirement refunds the paid vehicle and track construction materials at origin after all vehicles and passengers return.
+
+## Flying urgent cargo
+
+Commissioning shows the prep power, flight duration and available fuel against the amount needed for a full load. The actual fuel order depends on the measured payload and the arc. Each pair contains one 4 kg parcel of liquid oxygen and one 0.5 kg parcel of liquid hydrogen. The origin supplies the electricity and both liquids before takeoff. Lower **Schedule → Launch feed** if the local grid sheds loads during conditioning.
+
+Step off the launch deck. The amber ring marks a pad reserved by a flight. Each flight reserves both pads through its return. A vertical climb and powered pitch-over lead into a coast at 1.62 m/s², followed by braking and vertical touchdown. An offline or full receiver gets eight seconds to recover after landing checks. The craft then returns with the shipment on its prepaid reserve. If the origin cannot unload it, restore power and free space in the local depot.
 
 ## Integration and tests
 
 The freight controller owns one dispatch node and forwards simulation, rendering, inspection, map and save calls. The authoritative clock advances in 0.2 s slices. Trade statistics are cumulative loaded consignments, tonnes and per-item delivered quantities. The command `tools/check.sh frontier/transit` exercises the real industrial storage API, movement, track blocks, passenger power loss, cargo conservation, full destinations, flight fuel, station visuals and ledger population.
 
-The current interlock conservatively waits on whole intersecting routes. Terrain is checked at commissioning. If a route is later obstructed by new construction or excavation, recall and reroute the service manually. Vehicles follow timetables and survey profiles rather than simulating independent rigid bodies. The near-stop power and transfer model abstracts loading arms, reserve charging and storage access. The isolated test does not verify visual clearance on a player-authored alignment.
+Rail reservations release behind the tail. Terns share grade crossings with trains. Hoppers recheck changed terrain, installations and route clearances before launch. Conflicting arcs queue, while flights separated in altitude can share a crossing. The dispatch simulation treats parked reserve vehicles as stored in sidings or service bays.
+
+Run `tests/frontier/rail_blocks.gd` and `tests/frontier/hopper.gd` headlessly for junction, power, recovery and save accounting fixtures. The Low input replay `tests/frontier/hopper_run.gd` uses a disposable profile at 60 fixed physics frames per second. It stages two supplied sandbox pads, commissions a service through the field desk and reloads during coast. Set `LF_FRAMES` to an output directory for selected views.
 
 ## Freight yards and rail signals
 

@@ -183,6 +183,15 @@ Freight reserves receiving space for loads already aboard. A local belt or a man
 3. **Schedule** sets the traction supply at each station from 1.2 to 16 kW, shared by its services. Lower the limit to protect the grid. Higher power helps on slopes and with heavy trains. The cab shows speed, energy in the traction buffer and drive or braking power. A power cut stops the train. Restore both feeds for normal operation or recall it on a single live feed.
 4. Choose **Passenger service** to connect two stations without storage. Use **Call train** at an empty platform, then **Board** in Fleet. The train waits at the destination while you decide whether to dismount or ride back. On a busy line, inspect the waiting train to see which other service owns the block.
 
+### Fly a Skipjack
+
+Use this service for a small batch of urgent parts. One flight carries up to eight parcels or 96 kg, whichever comes first. Check the shipment preview before committing fuel.
+
+1. Build two powered pads at least 48 m apart under open sky. Supply each with a depot within 22 m. Keep the first 16 m above each pad clear. Feed the origin from powered liquid hydrogen and liquid oxygen reservoirs within 22 m.
+2. In **Freight**, choose the goods and destination. Review the delivery time, full-load fuel and charging demand. Flight control checks the ridge line, factory roofs, wiring and existing transport routes before departure.
+3. **Schedule → Launch feed** limits the charger to protect smaller grids. The craft takes off when the charge, fuel and route are ready. Flights sharing a pad or crossing at the same height take turns.
+4. Both pads and the return path stay reserved until touchdown. If the receiver fills up, the craft has enough fuel to bring the whole shipment home. You can keep building under a flight or beside it while the pad is busy.
+
 ### Programme deliveries
 
 Open **Programme → Shipment**. Each line shows how many units you carry and how many you have already sent. Choose **Pin handover** to find a desk. Within 13 m of Hearth or a depot, the page counts eligible local stock and previews the exact delivery. **Deliver here** spends only the outstanding quantity, using the pack first, then parked rovers and depots within 22 m of the desk. Partial deliveries count. Return to **Objectives** to check any remaining work.

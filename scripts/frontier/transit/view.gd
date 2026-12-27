@@ -5,6 +5,7 @@ const Hauler=preload("res://scripts/vehicles/hauler_art.gd")
 const Nadir=preload("res://assets/nadir/nadir.glb")
 const Profile=preload("res://scripts/frontier/transit/profile.gd")
 const Vestibule=preload("res://scripts/frontier/transit/vestibule.gd")
+const Jets=preload("res://scripts/frontier/transit/skipjack_fx.gd")
 const Solid=preload("res://scripts/structures/solid.gd")
 const Infrastructure=preload("res://assets/frontier_transit/infrastructure.glb")
 const FONT=preload("res://assets/identity/transit.ttf")
@@ -110,13 +111,14 @@ func _station(s:Dictionary,preview:=false)->StaticBody3D:
 	var stop:=_assembly(mast,"Stop")
 	stop.material_override=_paint["ff7041"]
 	_signals[s.id]={"go":go,"stop":stop}
+	if s.kind=="hopper":_signals[s.id].ring=Jets.deck(body)
 	Solid.box(body,post+Vector3.UP*.42,Vector3(.69,.85,.67))
 	Solid.column(body,post+Vector3.UP*1.59,.15,1.64)
 	Solid.box(body,post+Vector3.UP*2.78*mast.scale.y,Vector3(.71,1.38*mast.scale.y,.52))
 	for face:float in [-1.,1.]:
 		var glyph:=Label3D.new()
 		glyph.text="%s  %02d"%[d.CLASS[s.kind].to_upper(),s.id]
-		if s.kind=="signal":_signals[s.id].get_or_add("labels",[]).append(glyph)
+		if s.kind in ["signal","hopper"]:_signals[s.id].get_or_add("labels",[]).append(glyph)
 		glyph.font=FONT
 		glyph.font_size=42
 		glyph.pixel_size=.00245
@@ -260,30 +262,14 @@ func _vehicle(line:Dictionary)->Node3D:
 	var shell:=MeshInstance3D.new()
 	shell.mesh=_models[d.CLASS[line.kind]]
 	add_child(shell)
-	if line.kind=="hopper":
-		var torches:=Node3D.new()
-		torches.name="Burn"
-		shell.add_child(torches)
-		var emission:=StandardMaterial3D.new()
-		emission.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		emission.albedo_color=Color("a4ceff")
-		for i in [-1.,1.]:
-			for j in [-1.,1.]:
-				var plume:=MeshInstance3D.new()
-				var cone:=CylinderMesh.new()
-				cone.top_radius=.125
-				cone.bottom_radius=.018
-				cone.height=1.4
-				plume.mesh=cone
-				plume.material_override=emission
-				plume.position=Vector3(i*1.157,-.51,j*.764)
-				torches.add_child(plume)
+	if line.kind=="hopper":shell.add_child(Jets.new())
 	return shell
 
 
 func refresh(eye:Vector3)->void:
 	if _revision!=d.revision:_sync()
 	var rider:int=d.w.freight.train
+	var pads:Dictionary=d.air.pads if d.get("air")!=null else {}
 	if rider and rider in d.fleet and d.seat_id==rider:
 		if not _cab:
 			_cab=Vestibule.new()
@@ -295,6 +281,16 @@ func refresh(eye:Vector3)->void:
 		var owner_id:int=d.signal_owner(id) if d.stops[id].kind=="signal" else 0
 		if rider and d.stops[id].kind=="signal":owner_id=d.rail.ahead(id,d.fleet[rider])
 		var ok:bool=owner_id==0 if d.stops[id].kind=="signal" else d.w.works.power(id)
+		if d.stops[id].kind=="hopper":
+			var held:int=pads.get(id,0)
+			Jets.signal_deck(_signals[id].ring,d.time,ok,held)
+			var state:="FLIGHT  %03d"%held if held else "OPEN" if ok else "OFFLINE"
+			ok=ok and not held
+			for glyph:Label3D in _signals[id].labels:
+				var text:="PAD  %02d   /   %s"%[id,state]
+				if glyph.text!=text:
+					glyph.text=text
+					glyph.modulate=Color("89e6dc" if ok else "ffad64")
 		if d.stops[id].kind=="signal":
 			var mode:="PATH" if d.stops[id].path else "BLOCK"
 			for glyph:Label3D in _signals[id].labels:
@@ -324,8 +320,11 @@ func refresh(eye:Vector3)->void:
 		if v.mode in ["home","away"]:
 			var berth:int=line.a if v.mode=="home" else line.b
 			berth_id=berth
-			if berths.has(berth) and v.id!=d.w.freight.train:hidden=true
-			berths[berth]=true
+			if pads.has(berth):
+				if pads[berth]!=v.id:hidden=true
+			else:
+				if berths.has(berth) and v.id!=d.w.freight.train:hidden=true
+				berths[berth]=true
 			if berth in _cranes and v.get("timer",0.)>0. and d.w.works.power(berth):
 				_cranes[berth].position.z=-1.87*cos(v.timer*1.52)
 		if hidden:
@@ -336,8 +335,8 @@ func refresh(eye:Vector3)->void:
 		if v.id not in _vehicles:
 			var vehicle:=_vehicle(line)
 			var bounds:=Solid.fixed(vehicle,"Docked")
-			var size:Vector3={"station":Vector3(2.65,2.64,8.09),"terminal":Vector3(3.76,2.76,7.44),"hopper":Vector3(2.73,1.88,2.28)}[line.kind]
-			Solid.box(bounds,Vector3.UP*(size.y*.5+.16),size)
+			var size:Vector3={"station":Vector3(2.65,2.64,8.09),"terminal":Vector3(3.76,2.76,7.44),"hopper":Vector3(2.83,2.06,2.47)}[line.kind]
+			Solid.box(bounds,Vector3.UP*(size.y*.5+(.0 if line.kind=="hopper" else .16)),size)
 			_vehicles[v.id]=vehicle
 		var node:Node3D=_vehicles[v.id]
 		var body:=node.get_node("Docked") as StaticBody3D
@@ -362,6 +361,5 @@ func refresh(eye:Vector3)->void:
 			art.set_lights(true,v.mode=="return")
 			art.set_cargo(v.load,d.capacity(line.kind,line.item))
 		if line.kind=="hopper":
-			var flame:=node.get_node("Burn") as Node3D
-			flame.visible=v.mode in ["out","return"] and (v.phase<.14 or v.phase>.82)
-			flame.scale.y=.87+.12*sin(d.time*47.)
+			var t:float=d.air.seconds(line,v,d.frame_fraction(line)) if line.has("duration") else 0.
+			node.get_node("EngineRack").refresh(line,v,t,d.time+d._fraction)

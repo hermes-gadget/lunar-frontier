@@ -14,7 +14,9 @@ static func conflicts(hab,wall:Dictionary,path:PackedVector3Array)->bool:
 		if bounds.intersects_segment(path[i-1],path[i])!=null:return true
 	return false
 
-static func clearance(w:Node,path:PackedVector3Array,extra:Array=[])->String:
+static func clearance(w:Node,path:PackedVector3Array,extra:Array=[],kind:="belt")->String:
+	var airspace:String=w.freight.transit.path_conflict({"kind":kind,"path":path})
+	if airspace!="":return airspace
 	# A twenty-centimetre wall can sit between any two terrain samples.
 	# Intersect the full segment against each nearby rated boundary.
 	var checked:={}
@@ -48,7 +50,7 @@ static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0)->Stri
 	if line.has("detour"):
 		issue=net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via,replace)
 		if issue!="":return issue
-	return clearance(w,net.path(line.kind,line.a,line.b,line.via),extra)
+	return clearance(w,net.path(line.kind,line.a,line.b,line.via),extra,line.kind)
 
 static func register(net,id:int,p:Dictionary,w:Node)->String:
 	if p.kind in ["hearth","air_plant"]:
