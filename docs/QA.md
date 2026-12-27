@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+An isolated copy of the independent pilot’s fifth manual save in Northglass passed 15 headless and 19 Low checks in `tests/frontier/northglass.gd`. Two 6 kW banks carried 1.88 kWh. The two links left 14.992 W undelivered in the failed start. After adjusting the drive on the controller, the borer ran at 90% with 10.92 kW of load. Reloading preserved the partly completed batch. One nickel arrived with another 13.41 W being dissipated in the wires under load. The reserve group passed 45 checks including all five speed settings and old and invalid save fields.
+
 The optional Geology route (`optics`) passed 51 checks on Low starting from the staffed research wing. The engineer priced an upgrade with the portable recipe preference, mined iron and silica, made the components, returned to the original workbench and installed the optics. Exactly three glass and two wire left the pack. Trying again cost nothing. The upgrade and cleared parts list survived reload. The industry and crew groups passed 175 and 36 checks.
 
 In one clean replay the operator sighted through the open centre of the Tern exchange. The test now also aims at the near deck. From the same `shore` checkpoint, `provisions` passed 75 headless and 79 Low checks with 131.5 kg of supplies and the kit estimate available. The input path still needs a physical hit on the exchange.

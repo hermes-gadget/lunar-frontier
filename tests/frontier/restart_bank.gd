@@ -20,6 +20,35 @@ func inspect(cause:String)->Dictionary:
 	check(n.snapshot()==before,"Forecast cannot draw charge or reroute power")
 	return d
 
+func northglass()->void:
+	n=Net.new()
+	check(n.add(37,"bore",Vector3.ZERO,0.,"nickel"),"Gallery borer")
+	for id in [21,22]:
+		n.add(id,"battery",Vector3.RIGHT*(7. if id==21 else -7.),0.)
+		n.machines[id].charge=.94
+		check(n.wire(100+id,"power",id,37)=="","Connect a 6 kW bank")
+	var report:=inspect("cable")
+	var m:Dictionary=n.machines[37]
+	var bus:Dictionary=n.grid.networks[m.bus]
+	check(report.note.contains("90%") and report.action.contains(" W") and bus.shortfall[37]>0.,"Report fractional cable deficit before rollback")
+	check(is_zero_approx(bus.loss) and bus.served==0. and bus.charge==1.88,"Shed drive costs nothing")
+	check(not n.set_pace(22,90) and not n.set_pace(37,0) and not n.set_pace(37,250),"Only legal process speeds")
+	check(n.set_pace(37,90),"Select 90 percent")
+	inspect("")
+	check(m.powered and is_equal_approx(m.kw,10.92) and is_equal_approx(n.cycle_seconds(m),21.5),"Reduced peak changes cadence")
+	check(bus.shortfall.is_empty() and bus.loss>0. and bus.charge<1.88,"Pay actual losses while running")
+	var progress:float=m.progress
+	var peak:=n.process_kw(m,100)
+	for pct in n.SPEEDS:
+		check(n.set_pace(37,pct) and m.progress==progress,"Preserve batch at %d"%pct)
+		check(n.process_kw(m)<=peak and n.process_kw(m)*100./pct>=peak-.00001,"Speed never grants energy at %d"%pct)
+	var saved:=n.snapshot()
+	check(n.restore(saved) and n.machines[37].pace==25,"Keep drive through save")
+	saved.machines[37].pace=-50
+	check(not n.restore(saved),"Reject invalid drive")
+	saved.machines[37].erase("pace")
+	check(n.restore(saved) and n.machines[37].pace==100,"Previously installed drives run at rated speed")
+
 func _init():
 	n.consumer(5,Vector3.LEFT*4.,.38,0)
 	n.consumer(37,Vector3.RIGHT*6.,8.,2)
@@ -47,5 +76,6 @@ func _init():
 	n.consumer(37,Vector3.RIGHT*6.,13.,2)
 	n.machines[40].charge=0.
 	inspect("capacity")
+	northglass()
 	print("Reserve bank   ",count," checks   ",errors," failures")
 	quit(int(errors>0))

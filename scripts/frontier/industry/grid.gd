@@ -228,6 +228,9 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
 		remaining-=delivered
 		if remaining<.000001:break
 	if not charging and remaining>.000001:
+		# Failed claims are rolled back below. Keep their delivered limit
+		# for diagnostics only. No current flowed through those wires.
+		if bus.has("shortfall"):bus.shortfall[id]=remaining
 		for claim:Array in claims:
 			var route:Array=claim[0]
 			var source:int=route[0]
@@ -250,7 +253,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		line.status="Idle" if _state[line.id] else "Isolated"
 	for bus:Dictionary in networks.values():
 		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,"bank_in":0.,
-			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"hottest":0.,"accessory":0.,"discharge":0.},true)
+			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"shortfall":{},"hottest":0.,"accessory":0.,"discharge":0.},true)
 	for m:Dictionary in _sequence:
 		var group:Dictionary=networks[m.bus]
 		var active:bool=m.enabled and not m.tripped and m.commissioned
@@ -413,6 +416,16 @@ func recovery(net:RefCounted,bus:Dictionary,carried:int=-1)->Dictionary:
 		d.cause="cable"
 		d.action="Check cable limits and losses at %03d"%load.id
 		d.note="Shorten the feed or supply the load locally."
+		var gap:float=bus.get("shortfall",{}).get(load.id,0.)
+		if gap>0.:
+			var amount:="%d W"%ceili(gap*1000.) if gap<1. else "%.2f kW"%gap
+			d.action="Cable delivery short by "+amount+" at %03d"%load.id
+			d.note="Add a local supply or check line capacity."
+			if load.recipe!="":
+				for pct:int in net.SPEEDS:
+					if pct>=load.pace or net.process_kw(load,pct)>load.kw-gap:continue
+					d.note="Service → Drive speed   ·   try %d%% (%.2f kW)"%[pct,net.process_kw(load,pct)]
+					break
 	return d
 
 

@@ -20,7 +20,7 @@ func _extraction(w:Node,m:Dictionary)->String:
 	if interval<=0.:return "Select an extraction method."
 	var batch:int=w.net.recipes[m.recipe].outputs.get(m.ore,0)
 	var units:int=m.stock.get(m.ore,0)
-	var lines:="%s   /   %03d\n%d every %.1f s at full power\n%.2f per minute with a clear outlet"%[w.item(m.ore),m.id,batch,interval,batch*60./interval]
+	var lines:="%s   /   %03d\n%d every %.1f s at %d%% speed\n%.2f per minute with a clear outlet"%[w.item(m.ore),m.id,batch,interval,m.pace,batch*60./interval]
 	lines+="\n\nOutput    %d / %d\nPower    %.2f kW"%[units,m.capacity,m.kw]
 	if m.status=="Output blocked":lines+="\n\nCollect the stock or clear the outgoing belt."
 	return lines
@@ -48,6 +48,9 @@ func _control(b,id:int)->void:
 			b.row("toggle","Breaker","Closed" if m.enabled else "Open","Isolate the machine from the supply. The physical wiring remains.","Switch off" if m.enabled else "Switch on")
 			b.row("priority","Grid priority","Level "+str(m.priority),"0 remains powered longest. Use 3 for interruptible industrial loads.","Cycle")
 			if m.recipe!="":
+				var drive:="Active demand    %.2f kW\nCycle    %.1f seconds\n\nReduce peak power and heat at the cost of slower production and more energy per part. The current batch keeps its progress.\n"%[w.net.process_kw(m),w.net.cycle_seconds(m)]
+				for pct in w.net.SPEEDS:drive+="\n%s  %d%%    /    %.2f kW"%["›" if pct==m.pace else " ",pct,w.net.process_kw(m,pct)]
+				b.row("pace","Drive speed","%.2f kW when running"%w.net.process_kw(m),drive,"Slower" if m.pace>25 else "Faster","Faster" if m.pace<100 and m.pace>25 else "","%d%%"%m.pace)
 				b.row("crystal","Resonant calibration","%d / 3 fitted"%m.boost,"+25%, +50% or +100% process speed. Increased power and heat.","Install","Recover")
 				b.row("inclusion","Refractory recovery","%d / 3 fitted"%m.recovery,"Recover eligible material from process waste at increased thermal cost.","Install","Recover")
 		b.row("remove","Dismantle","Recover local materials","Returns "+w.goods(w.works.bills.get(id,{}))+". Links and their contents will also be recovered. Check dependent loads first.","Confirm removal" if b.context.get("confirm",false) else "Review removal")
@@ -85,6 +88,9 @@ func _control(b,id:int)->void:
 		var summary:String="%.2f kW   /   %.1f °C   /   %.1f%% complete\n\nStock    "%[m.kw,m.heat,m.progress*100]+w.goods(m.stock)
 		if not info.demand.is_empty():summary+="\n\nDemand / min    "+w.goods(info.demand)+"\nReceived / min    "+w.goods(info.delivered)
 		if not info.output.is_empty():summary+="\nPotential / min    "+w.goods(info.output)
+		if m.recipe!="" and m.pace!=100:summary+="\nDrive speed    %d%%"%m.pace
+		if m.recipe!="" and m.enabled and not m.powered and not m.tripped:
+			summary+="\n\nSee Network → Power outlook. Reduce demand under Service → Drive speed."
 		var recipe:String=w.net.recipes[m.recipe].name if m.recipe!="" else card.name
 		var active:bool=not w.net.options(id,w.era(),w.sandbox).is_empty()
 		if not m.jobs.is_empty():
@@ -294,6 +300,12 @@ func invoke(b,k:String,aux:bool)->void:
 				"pin":_pin(b,id)
 				"toggle":w.net.machines[id].enabled=not w.net.machines[id].enabled
 				"priority":w.net.machines[id].priority=(w.net.machines[id].priority+1)%4
+				"pace":
+					var m:Dictionary=w.net.machines[id]
+					var index:int=w.net.SPEEDS.find(m.pace)
+					var delta:=-1 if aux or m.pace==25 else 1
+					var value:int=w.net.SPEEDS[clampi(index+delta,0,w.net.SPEEDS.size()-1)]
+					if w.net.set_pace(id,value):b.tip("Drive set to %d%%   /   %.2f kW active"%[value,w.net.process_kw(m)])
 				"crystal","inclusion":b.tip(w.ops.calibrate(id,k,aux))
 				"cell","air":_supply(b,k,aux)
 				"rename":b.lettering.begin(b,"Wayfinding sign" if w.works.sites[id].kind=="sign" else "Site name",w.works.site_name(id),24,w.works.rename.bind(id))

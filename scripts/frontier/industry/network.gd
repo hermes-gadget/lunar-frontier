@@ -2,6 +2,7 @@ extends "res://scripts/frontier/industry/logistics.gd"
 ## Authoritative industrial simulation. No camera, scene or player references.
 const Grid=preload("res://scripts/frontier/industry/grid.gd")
 const Course=preload("res://scripts/frontier/dig/course.gd")
+const SPEEDS:=[100,90,75,50,25]
 var roadheader:=Callable()
 var grid:=Grid.new()
 var sun_direction:=Vector3.ZERO
@@ -24,7 +25,7 @@ func _station(id:int,kind:String,pos:Vector3,yaw:float,ore:String,card:Dictionar
 		"status":"Ready","enabled":true,"powered":false,"heat":20.,"tripped":false,"bus":0,
 		"commissioned":true,"kw":card.kw,"demand":card.kw,"generation":0.,"charge":0.,"fuel":0.,
 		"send_index":0,"receive_index":0,"item_index":0,"arrivals":[],"delivered":{},"shaft":0.,
-		"made":{},"boost":0,"recovery":0,"residue":{},"cooling":0.,"boil":0.,"running":false}
+		"made":{},"pace":100,"boost":0,"recovery":0,"residue":{},"cooling":0.,"boil":0.,"running":false}
 
 
 func add(id:int,kind:String,pos:Vector3,yaw:float,ore:String="")->bool:
@@ -252,8 +253,7 @@ func _prepare(m:Dictionary)->void:
 		m.kw=minf(.04,m.demand)
 		return
 	var r:Dictionary=recipes[m.recipe]
-	var boost:=clampi(m.boost,0,3)
-	m.kw=r.kw*[1.,1.45,2.,3.5][boost]
+	m.kw=process_kw(m)
 	if not m.batch.is_empty() or m.progress>0.:return
 	var waiting:=false
 	for key:String in r.inputs:
@@ -325,8 +325,22 @@ func _operate(m:Dictionary)->void:
 	if m.heat>=75. and not m.tripped:m.status="Hot • add radiator or coolant"
 
 
+func set_pace(id:int,percent:int)->bool:
+	if id not in machines or machines[id].recipe=="" or percent not in SPEEDS:return false
+	machines[id].pace=percent
+	return true
+
+
+func process_kw(m:Dictionary,percent:=0)->float:
+	if m.recipe=="":return m.demand
+	# Control electronics, bearings and fluid circulation take a fixed
+	# share. A slower drive reduces peak demand but costs more per part.
+	var pace:int=m.get("pace",100) if percent==0 else percent
+	return recipes[m.recipe].kw*[1.,1.45,2.,3.5][clampi(m.boost,0,3)]*(.1+.9*pace*.01)
+
+
 static func _interval(m:Dictionary,r:Dictionary)->float:
-	return r.seconds/[1.,1.25,1.5,2.][clampi(m.boost,0,3)]
+	return r.seconds/[1.,1.25,1.5,2.][clampi(m.boost,0,3)]*(100./m.get("pace",100))
 
 
 func cycle_seconds(m:Dictionary)->float:
@@ -476,6 +490,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 	if data.get("version",0)!=2 or not data.get("machines") is Dictionary or not data.get("links") is Dictionary:return false
 	for m:Dictionary in data.machines.values():
 		if m.kind!="consumer" and m.kind not in cards:return false
+		if not m.get("pace",100) is int or m.get("pace",100) not in SPEEDS:return false
 		if m.kind=="roadheader" and not Course.valid_job(m):return false
 		if m.recipe!="" and m.recipe not in recipes:return false
 	for line:Dictionary in data.links.values():
@@ -486,7 +501,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 			m.demand=Course.LOAD if m.has("drive") and m.drive.phase=="cutting" else Course.IDLE
 			m.kw=m.demand
 		if m.kind=="consumer" and m.id in sites:_mount(m,sites[m.id])
-		m.merge({"jobs":[],"run_next":0,"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{}})
+		m.merge({"jobs":[],"run_next":0,"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{},"pace":100})
 		if not m.limits is Dictionary or (m.kind!="depot" and not m.limits.is_empty()):return false
 		for key in m.limits:
 			var count:Variant=m.limits[key]

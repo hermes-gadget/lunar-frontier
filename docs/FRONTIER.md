@@ -60,6 +60,10 @@ Your panels can lose sight of the Sun while it is still above the horizon. Inspe
 
 Connect a reserve bank while the grid has surplus power. If the grid is already dark, an emergency cell from your pack supplies 0.94 kWh through the bank's **Emergency input**. A bank can deliver up to 6 kW. Open breakers on nonessential machines if demand is higher. Machines retain work in progress during an outage.
 
+**Network → Power outlook** gives the shortfall at a disconnected load. Failed starts draw no energy. A 12 kW borer needs more than two 6 kW banks at full speed because the wires also use power. At the machine open **Service → Drive speed**. Running at 90% brings the borer down to 10.92 kW. A lower speed reduces the peak load and heat but increases the energy cost of each unit. Work in progress stays in the machine.
+
+Find the tunnel tool under **Field desk → Excavation** or hold Field kit and select **Excavate**. Aim for the seam with the scanner and adjust the width, grade and length before cutting.
+
 For a longer wait, move indoors and open **Field desk → Shift clock → Until steady sunlight**. The clock stops for hazards, low oxygen or a lost load. Read the warning and start another shift when you're ready.
 
 **A dark grid with energy left** can be short of power at the present instant. The power chart shows output now, total bank rating and the first load disconnected. Each Reserve bank can supply up to 6 kW. A second, empty bank adds no usable output. At the numbered bank choose **Operation → Emergency input** to transfer a cell, or let spare generation recharge it. A cell adds 0.94 kWh. If the site is still short, shed a workshop load, provide local generation or check the feed cable.
