@@ -49,6 +49,7 @@
 | F43 | A straight bearing back from the mine sent the driver across steep ground. | Follow either direction of a recorded drive. Check long trips and multi-route interchanges. |
 | F44 | The delivery counter looked empty with a complete order in the pack. | Split available and sent quantities. Tested the same order at the mine and the depot. |
 | F45 | Kestrel could roll past 100° on a turn across a boulder between ground probes. | Added a swept obstacle check, a bank indicator and high-range brake hold. Verified low range, reverse, manual braking and a loaded return. Check unfamiliar slopes on the next pilot run. |
+| F46 | A single accelerated drive crashed in the Godot mixer while copying playback routing. | Continuous tracks now change gain on their own mixer buses. Stress and driving repeats passed. The original fault was intermittent. Continue watching long replays. |
 
 ## Original campaign archive
 

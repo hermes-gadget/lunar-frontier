@@ -1,4 +1,5 @@
 extends Node
+const Layer=preload("res://scripts/audio/layer.gd")
 ## Instrument feeds from the cargo lift, clamp and thrust frame. These
 ## signals travel with the camera feeds, not through the vacuum.
 const SCORE:=preload("res://assets/audio/music/crossing.ogg")
@@ -22,6 +23,7 @@ const CUES:=[
 	[71.42,"dog",-10.,.86], [82.03,"engine",-10.,.86]
 ]
 var music:=AudioStreamPlayer.new()
+var level:Layer
 var pickup:Array[AudioStreamPlayer]=[]
 var cue:=0
 var _duck:=0.
@@ -36,9 +38,8 @@ func start() -> void:
 		add_child(feed)
 		pickup.append(feed)
 	add_child(music)
-	music.bus=&"Music"
+	level=Layer.new(music,"flight",&"Music",-2.)
 	music.stream=SCORE
-	music.volume_db=-2.
 	music.play()
 
 
@@ -46,7 +47,7 @@ func sample(seconds:float,speaking:bool) -> void:
 	var dt:=maxf(seconds-_clock,0.)
 	_clock=seconds
 	_duck=move_toward(_duck,1. if speaking else 0.,dt*(6. if speaking else 1.9))
-	music.volume_db=-2.-_duck*6.
+	level.set_gain(-2.-_duck*6.)
 	# Keep the two crescendos on the burns if the renderer falls behind.
 	_audit+=dt
 	if _audit>.7:

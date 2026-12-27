@@ -6,11 +6,15 @@ const BUSES := ["Music","Interface","Suit","Vehicles","Machinery","Radio"]
 const FACTORY := {"Master":.86,"Music":.6,"Interface":.83,"Suit":.89,
 	"Vehicles":.88,"Machinery":.82,"Radio":1.}
 const LOOPS := {"cabin":"Machinery","suit":"Suit","motor":"Vehicles","plant":"Machinery"}
+const Layer=preload("res://scripts/audio/layer.gd")
 const EFFECTS := ["heel_1","heel_2","heel_3","deck_1","deck_2","deck_3",
 	"pressure_release","regulator","latch","lock","glove","crane","select","submit","back","scan"]
 
 var music := AudioStreamPlayer.new()
 var beds := {}
+var stems:Dictionary[String,Layer]={}
+var title_bus:Layer
+var _fade:Tween
 var library := {}
 var levels := FACTORY.duplicate()
 var _dial := 0
@@ -40,13 +44,12 @@ func _ready() -> void:
 		add_child(voice)
 		_players.append(voice)
 	add_child(music)
-	music.bus = &"Music"
+	title_bus=Layer.new(music,"title",&"Music",-3.)
 	for key: String in LOOPS:
 		var bed := AudioStreamPlayer.new()
 		add_child(bed)
 		bed.stream = load("res://assets/audio/loops/"+key+".ogg")
-		bed.bus = LOOPS[key]
-		bed.volume_db = -72
+		stems[key]=Layer.new(bed,key,LOOPS[key],-72.)
 		beds[key] = bed
 
 
@@ -60,23 +63,25 @@ func apply_volumes(gains: Dictionary) -> void:
 
 
 func title() -> void:
+	if _fade and _fade.is_valid():_fade.kill()
+	title_bus.set_gain(-3.)
 	if music.playing: return
 	music.stream = preload("res://assets/audio/music/highlands.ogg")
-	music.volume_db = -3.
 	music.play()
 
 
 func fade_music(seconds: float) -> void:
 	if not music.playing: return
-	var t := create_tween()
-	t.tween_property(music,"volume_db",-50.,seconds).set_trans(Tween.TRANS_SINE)
-	t.tween_callback(music.stop)
+	if _fade and _fade.is_valid():_fade.kill()
+	_fade=create_tween()
+	_fade.tween_method(title_bus.set_gain,title_bus.db,-50.,seconds).set_trans(Tween.TRANS_SINE)
+	_fade.tween_callback(music.stop)
 
 
 func mute_field() -> void:
-	for bed: AudioStreamPlayer in beds.values():
-		bed.stop()
-		bed.volume_db = -72.
+	for key in beds:
+		beds[key].stop()
+		stems[key].set_gain(-72.)
 	for voice in _players:
 		if voice.bus != &"Interface": voice.stop()
 
@@ -84,6 +89,7 @@ func mute_field() -> void:
 func stand_down() -> void:
 	# Stop the mixer before destroying the stream resources. The audio
 	# driver consumes queued stop requests on a different clock.
+	if _fade and _fade.is_valid():_fade.kill()
 	for player: AudioStreamPlayer in get_children():
 		player.stop()
 		player.stream = null
@@ -115,9 +121,11 @@ func _blend(key: String, strength: float, dt: float, pitch := 1.) -> void:
 	if target > .001 and not bed.playing:
 		bed.play()
 	if not bed.playing: return
-	var level := lerpf(db_to_linear(bed.volume_db),target,1.-exp(-dt*4.))
-	bed.volume_db = linear_to_db(maxf(.0001,level))
-	bed.pitch_scale = lerpf(bed.pitch_scale,pitch,1.-exp(-dt*6.))
+	var stem:Layer=stems[key]
+	var level := lerpf(db_to_linear(stem.db),target,1.-exp(-dt*4.))
+	stem.set_gain(linear_to_db(maxf(.0001,level)))
+	if absf(bed.pitch_scale-pitch)>.0001:
+		bed.pitch_scale = lerpf(bed.pitch_scale,pitch,1.-exp(-dt*6.))
 	if level<.001 and target<.001: bed.stop()
 
 

@@ -23,7 +23,7 @@ func trial() -> void:
 	root.add_child(deck)
 	deck.start()
 	expect(absf(deck.SCORE.get_length()-106.)<.05,"Score duration")
-	expect(not deck.SCORE.loop and deck.music.bus==&"Music","Music control")
+	expect(not deck.SCORE.loop and AudioServer.get_bus_send(deck.level.index)==&"Music","Music control")
 	var previous:=-1.
 	var free:=[0.,0.,0.]
 	for i in Flight.CUES.size():
@@ -48,9 +48,9 @@ func trial() -> void:
 	paused=false
 	await process_frame
 	deck.sample(98.,true)
-	expect(deck.music.volume_db<-7.,"Radio has priority")
+	expect(AudioServer.get_bus_volume_db(deck.level.index)<-7.,"Radio has priority")
 	deck.sample(99.,false)
-	expect(deck.music.volume_db>-3.,"Return to score")
+	expect(AudioServer.get_bus_volume_db(deck.level.index)>-3. and deck.music.volume_db==0.,"Return to score on the fixed playback route")
 	deck.finish()
 	for player:AudioStreamPlayer in deck.get_children():
 		expect(not player.playing and player.stream==null,"Clean shutdown")
