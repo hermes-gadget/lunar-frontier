@@ -174,6 +174,7 @@
 | F168 | The handbook omitted automatic landing and gave the wrong conditions for the faster recovery. The visor key still described the old display. | Index landing terms, explain the reserve and staffed cot at the return site, and describe the current camera and visor modes. |
 | F169 | A rebound movement key could open crafting or dismantling. Arrow movement could shift a projection or alter a Mole pass. | Check whether a key already has an action before using it as a field shortcut. Show the active pass adjustment while Precision is held. |
 | F170 | Control labels were visible in the manual but missing from search. Jump could open the flight pack while Sprint returned nothing. | Index the printed labels and aliases on each control sheet. Give an exact label priority over an incidental mention. |
+| F171 | If only a complete temporary file survived a failed first save, a retry truncated the sole valid copy before verifying the new one. | Identify the generation used by Load. Promote a lone temporary file to the backup before opening the new writer. Fail safely if the move is blocked. |
 
 ## Original campaign archive
 

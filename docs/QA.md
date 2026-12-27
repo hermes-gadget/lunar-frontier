@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Interrupted replacement saves.** Before the change, retrying a save recovered solely from `.part` left no fallback. The original assertion fails if the user then loses the replacement. With the change, `frontier/bootstrap` preserved the selected copy byte for byte in all 19 readable layouts out of 27 combinations of missing, truncated and good primary, previous and temporary files. A deliberately obstructed rename returned an error with the temporary file intact. `frontier/manifest` passed 46 checks and `visual/continuity` passed 31, with all 14 jobs dispatched at quit. These are file fault tests in private Linux profiles.
+
 **Control lookup.** The full handbook passed 501 checks, material lookup passed 170 and field shortcuts passed 53. Sixteen searches use the same text input as a player. “Jump” reaches the foot controls, “turn left” reaches projection controls, “back” reaches menu navigation and “hide HUD” reaches the visor.
 
 **Field bindings.** Nine suites passed 876 checks on the merged source, including 53 targeted shortcut checks. A paid Mole, an active construction projection and the walking controls all received real Godot input events. Rebinding walking to C, T, Delete or a number no longer opens a second tool or changes slots. Arrow travel can pass a projection without moving its target. The tests include keyboard repeat, both radial paths, synthetic controller input and the displayed gradient modifier.

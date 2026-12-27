@@ -48,5 +48,78 @@ func _initialize():
 	broken.store_32(0)
 	broken.close()
 	assert(archive.read("slot1").state.seconds==1. and archive.used_backup)
+	# Retry an interrupted first save, both with no primary and with a
+	# damaged primary still in place. A second failure must be recoverable.
+	for slot in ["slot3","slot4"]:
+		var path:=Archive.path_for(slot)
+		assert(archive.save(slot,record,"Test","Interrupted"),archive.error)
+		var original:=FileAccess.get_file_as_bytes(path)
+		assert(DirAccess.rename_absolute(path,path+".part")==OK)
+		if slot=="slot4":
+			var invalid:=FileAccess.open(path,FileAccess.WRITE)
+			invalid.store_buffer(PackedByteArray(Array(range(64))))
+			invalid.close()
+			# A failed promotion must not open the only recovery file
+			# for writing. Obstruct the destination in our test profile.
+			var occupied:=path+".previous"
+			assert(DirAccess.make_dir_absolute(occupied)==OK)
+			assert(not archive.save(slot,record,"Test","No promotion"))
+			assert(archive.error=="Could not preserve the recovered save.")
+			assert(FileAccess.get_file_as_bytes(path+".part")==original)
+			assert(DirAccess.remove_absolute(occupied)==OK)
+		assert(archive.read(slot).state==record and archive.used_backup)
+		var next:Dictionary=record.duplicate(true)
+		next.seconds=3.
+		assert(archive.save(slot,next,"Test","Retry"),archive.error)
+		assert(archive.read(slot).state==next and not archive.used_backup)
+		assert(FileAccess.get_file_as_bytes(path+".previous")==original)
+		assert(DirAccess.remove_absolute(path)==OK)
+		assert(archive.read(slot).state==record and archive.used_backup)
+	rotation_layouts(archive,record)
 	print("FRONTIER PASS · atomic spending, pilot capacity, rescue, version reset, archive fallback")
 	quit()
+
+
+func rotation_layouts(archive,record:Dictionary)->void:
+	# Missing, corrupt or valid in each of three positions. Give each valid
+	# file a different clock to catch a fallback in the wrong order.
+	var path:=Archive.path_for("slot5")
+	var paths:=[path,path+".previous",path+".part"]
+	var bytes:Array[PackedByteArray]=[]
+	var save:=record.duplicate(true)
+	for i in 3:
+		save.seconds=10.+i
+		assert(archive.save("slot5",save,"Test","Rotation"))
+		bytes.append(FileAccess.get_file_as_bytes(path))
+	save.seconds=20.
+	var readable:=0
+	for layout in 27:
+		var keep:=-1
+		var code:=layout
+		for i in 3:
+			var mode:=code%3
+			code=code/3
+			if FileAccess.file_exists(paths[i]):assert(DirAccess.remove_absolute(paths[i])==OK)
+			if mode==0:continue
+			var f:=FileAccess.open(paths[i],FileAccess.WRITE)
+			if mode==1:f.store_buffer(bytes[i].slice(0,40))
+			else:
+				f.store_buffer(bytes[i])
+				if keep<0:keep=i
+			f.close()
+		var chosen:Dictionary=archive.read("slot5")
+		if keep<0:assert(chosen.is_empty())
+		else:
+			assert(chosen.state.seconds==10.+keep)
+			readable+=1
+		assert(archive.save("slot5",save,"Test","Replacement"),archive.error)
+		assert(archive.read("slot5").state==save)
+		assert(not FileAccess.file_exists(path+".part"))
+		assert(DirAccess.remove_absolute(path)==OK)
+		var fallback:Dictionary=archive.read("slot5")
+		if keep<0:assert(fallback.is_empty())
+		else:
+			assert(archive.used_backup and fallback==chosen)
+			assert(FileAccess.get_file_as_bytes(path+".previous")==bytes[keep])
+	assert(readable==19)
+	print("All 27 interrupted layouts · ",readable," readable generations preserved byte for byte")

@@ -310,9 +310,20 @@ func save(slot: String, state: Dictionary, sector: String, order: String) -> boo
 		return false
 	var part := path+".part"
 	var last := path+".previous"
-	var replace := FileAccess.file_exists(path) and not _decode(path).is_empty()
-	if error.begins_with("This save needs"):
-		error = "The slot belongs to another version. Choose an empty slot."
+	# Keep the same generation that read() would recover. A failed first
+	# rename can leave the only complete colony in the temporary file.
+	var keep := ""
+	for candidate: String in [path,last,part]:
+		if not _decode(candidate).is_empty():
+			keep = candidate
+			break
+		if error.begins_with("This save needs"):
+			error = "The slot belongs to another version. Choose an empty slot."
+			return false
+	# Move that copy out of the way before WRITE can truncate it. Leave a
+	# good primary in place until its replacement has passed verification.
+	if keep==part and DirAccess.rename_absolute(part,last)!=OK:
+		error = "Could not preserve the recovered save."
 		return false
 	error = ""
 	var f := FileAccess.open(part,FileAccess.WRITE)
@@ -331,7 +342,7 @@ func save(slot: String, state: Dictionary, sector: String, order: String) -> boo
 	if not ok or _decode(part).is_empty():
 		error = "The new save could not be verified. Check free space."
 		return false
-	if replace and DirAccess.rename_absolute(path,last)!=OK:
+	if keep==path and DirAccess.rename_absolute(path,last)!=OK:
 		error = "Could not preserve the old save."
 		return false
 	if DirAccess.rename_absolute(part,path)!=OK:
