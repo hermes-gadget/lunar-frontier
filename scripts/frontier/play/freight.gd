@@ -71,7 +71,16 @@ func setup(owner:Node)->void:
 	transit=load("res://scripts/frontier/transit/dispatch.gd").new()
 	add_child(transit)
 	transit.setup(w)
+	transit.road_obstacles=road_obstacles
 	cards.merge(transit.cards)
+
+func road_obstacles()->Array:
+	if not rover:return []
+	var bodies:=[transit.Road.shape(rover.transform,transit.Road.CAB,"Kestrel")]
+	if carrier:
+		bodies.append(transit.Road.shape(carrier.transform,Carrier.BED,"Outrider"))
+		bodies.append(transit.Road.shape(carrier.transform,Carrier.DRAWBAR,"Outrider"))
+	return bodies
 
 func check(p:Dictionary)->String:
 	if p.kind=="kestrel":

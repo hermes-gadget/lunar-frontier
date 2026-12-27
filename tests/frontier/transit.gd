@@ -12,6 +12,7 @@ class Yard extends Node:
 	var works:=Works.new()
 	var unlimited:=true
 	var actor:={"position":Vector3.ZERO}
+	var hab:={"catalog":{}}
 	var train:=0
 	var trail:Array[Vector3]=[]
 	var serial:=1000
@@ -32,7 +33,9 @@ class Yard extends Node:
 	func item(key:String)->String:return key
 	func goods(s:Dictionary)->String:return str(s)
 	func refund(stock:Dictionary,_p:Vector3)->void:returned=stock
-	var pilot:={"cargo":{},"pin":{},"checklist":{}}
+	var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new(net.items)
+	var ops:=preload("res://scripts/frontier/sim/field_ops.gd").new()
+	func era()->int:return 5
 
 
 func station(id:int,kind:String,p:Vector3)->void:
@@ -146,9 +149,13 @@ func _run()->void:
 	w.unlimited=true
 	w.actor.position=Vector3.ZERO
 	var panel:=preload("res://scripts/frontier/ui/ledger.gd").new()
+	panel.w=w
+	w.works.cards.merge(d.cards)
+	w.works.cards.merge(w.net.cards)
 	panel.context={"id":0}
 	d.populate(panel)
-	expect(panel.rows.size()==6,"selector shows all powered berths")
+	expect(panel.rows.size()==8 and panel.rows[5].id.begins_with("stop/"),"selector shows all six powered berths")
+	expect(panel.rows[6].id=="kitlist/terminal" and panel.rows[7].id=="kitlist/station","Two priced freight kits before the first trip")
 	panel.rows.clear()
 	panel.context={"id":1,"stage":"goods"}
 	d.populate(panel)

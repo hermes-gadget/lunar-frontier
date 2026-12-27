@@ -3,6 +3,31 @@ extends "res://tests/frontier/kit_delivery.gd"
 ## the charging vehicle and the moving vehicle before its first handover.
 var run_id:=0
 
+func park_clear()->bool:
+	var f=w.freight
+	var d=f.transit
+	var line:Dictionary=d.lines[run_id]
+	if d.road_ahead(line).is_empty():return true
+	var car=f.rover
+	if not await inspect_station(f.vehicle) or not await pick("board"):return false
+	await wait(15)
+	if not verify(f.driving,"Back out of the recorded lane"):return false
+	var origin:Transform3D=car.transform
+	key(KEY_A,true)
+	key(KEY_S,true)
+	for i in 63:
+		await wait(10)
+		if absf((origin.affine_inverse()*car.position).x)>5.7:break
+	key(KEY_A,false)
+	key(KEY_S,false)
+	key(KEY_SPACE,true)
+	await wait(200)
+	key(KEY_SPACE,false)
+	print("BAY   ",_position(car),"   ",d.road_ahead(line,0.,false,50.))
+	await tap(KEY_E)
+	await wait(15)
+	return verify(not f.driving and d.road_ahead(line,0.,false,50.).is_empty(),"Park off the haul road without rewriting the route")
+
 func service()->bool:
 	var d=w.freight.transit
 	if not verify(d.lines.is_empty() and w.pilot.cargo.get("hauler")==1,"Arrive with an unspent kit"):return false
@@ -30,7 +55,7 @@ func service()->bool:
 	if not verify(is_equal_approx(d.charger_kw(far_stop),2.4),"Limit charging to 2.4 kW"):return false
 	await capture("152-throttle")
 	await close_pages()
-	return true
+	return await park_clear()
 
 func consign()->bool:
 	var source:Vector3=w.works.sites[far_stop].pos

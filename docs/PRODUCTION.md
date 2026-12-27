@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Terns check Kestrel and the connected trailer against the recorded road in both directions. Occupied bays prevent a purchase, an occupied approach holds a paid load and Fleet can mark the obstruction. The system follows the recorded grade even outside visual range.
+
 Harrier now has a live range and orbital link, close views of capture and propellant transfer, and a departure pass framed from the operating pad, factory and home. After Halcyon leaves for Mars, regular contracts rendezvous with a supply carrier. The launch clock and manifest remain authoritative across camera changes and replay.
 
 Frost Basin’s inclined service runs now have a second, automatic knee tuck. The pilot’s suit appears in survey view and casts the same crouched outline in EVA. The input inspector only draws inbound routes for ingredients the machine still needs.

@@ -335,13 +335,14 @@ func refresh(eye:Vector3)->void:
 		if v.id not in _vehicles:
 			var vehicle:=_vehicle(line)
 			var bounds:=Solid.fixed(vehicle,"Docked")
-			var size:Vector3={"station":Vector3(2.65,2.64,8.09),"terminal":Vector3(3.76,2.76,7.44),"hopper":Vector3(2.83,2.06,2.47)}[line.kind]
+			var size:Vector3={"station":Vector3(2.65,2.64,8.09),"terminal":d.Road.HAULER,"hopper":Vector3(2.83,2.06,2.47)}[line.kind]
 			Solid.box(bounds,Vector3.UP*(size.y*.5+(.0 if line.kind=="hopper" else .16)),size)
 			_vehicles[v.id]=vehicle
 		var node:Node3D=_vehicles[v.id]
 		var body:=node.get_node("Docked") as StaticBody3D
-		body.collision_layer=1 if berth_id>0 else 0
+		body.collision_layer=1 if berth_id>0 or (v.has("road_hold") and v.speed==0.) else 0
 		if berth_id>0:body.set_meta("piece_id",berth_id)
+		elif body.has_meta("piece_id"):body.remove_meta("piece_id")
 		node.show()
 		node.transform=pos
 		if line.kind=="terminal":

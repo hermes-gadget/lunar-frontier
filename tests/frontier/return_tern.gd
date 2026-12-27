@@ -26,7 +26,10 @@ func _prepare_home()->bool:
 
 func _schedule()->bool:
 	var d=w.freight.transit
+	var exchange:Vector3=w.actor.position
 	if not await service():return false
+	# Rejoin the depot on foot after parking outside the recorded lane.
+	if not await walk(exchange,.65,false):return false
 	var line:Dictionary=d.lines[run_id]
 	if not verify(line.paid=={"hauler":1} and line.length>1300. and line.a==far_stop and line.b==local_stop,"One drive kit and the signed road"):return false
 	await tap(KEY_TAB)

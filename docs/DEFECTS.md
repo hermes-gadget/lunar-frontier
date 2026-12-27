@@ -150,6 +150,8 @@
 | F144 | A solar array about to enter shade could keep interrupting a factory with ample stored energy or fission supply. | Keep ordinary shift alerts. Grid watch tests the threatened grid under its present load, revisits sustained shade and stops on a projected shortfall or trip. Forecasts cannot promise future fuel deliveries or unchanged demand. |
 | F145 | A 1.197 m sloping pipe caught the crouched pilot at the Frost Basin workshop. Standing up could swing the rucksack through the back of the pipe. | Tuck to 1.12 m only during a crouched crossing. Keep full shoulder width, sweep the pack before both rises, preserve the pose in a save and give a sidestep prompt at a genuinely low joint. |
 | F146 | The input trace drew a belt from an unrelated press for reduction drives already made inside the cell. | Only trace incoming routes for unmet or moving inputs. Keep committed parts at their owning machine. Locations opens real stock and active jobs without replacing a pin. |
+| F147 | A loaded Tern drove through Kestrel on the real Frost Basin road. The first braking fix allowed creeping and hard stops. | Check both vehicles and drawbar in 3D against the road, refine the first conflict, hold without taking a second load and expose a rover pin in Fleet. |
+| F148 | The route graphic hid named exchanges behind generic stop numbers. The schedule said fewer units could go than the minimum shown. | Use each exchange name on the diagram and state the actual outward minimum separately from the return rule. |
 
 ## Original campaign archive
 

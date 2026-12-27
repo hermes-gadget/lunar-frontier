@@ -5,7 +5,14 @@ func sign_back_in()->bool:
 	var d=w.freight.transit
 	cold_site=w.works.sites[w.works.nearest("digger",d.stops[far_stop].pos)].pos
 	if not verify(d.trips==1 and d.delivered.get("ice")==48 and w.pilot.checklist.is_empty(),"Tern receipt after cold load"):return false
-	if not await walk(frost(11,12),.7,false):return false
+	# One lane over this ridge. Let the returning Tern get back to the
+	# socket before taking Kestrel down the same centreline in opposition.
+	var v:Dictionary=d.fleet.values()[0]
+	for i in 6:
+		if v.mode=="home":break
+		if not await rest("1"):return false
+	if not verify(v.mode=="home","Wait for the returning lane to clear"):return false
+	if not await walk(w.freight.rover.position,4.,false):return false
 	if not await inspect_station(w.freight.vehicle):return false
 	if w.pilot.pin.has("trace") and not await pick("follow"):return false
 	if not await pick("follow") or not await pick("board"):return false

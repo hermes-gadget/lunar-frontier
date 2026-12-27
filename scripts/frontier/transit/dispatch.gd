@@ -2,6 +2,7 @@ extends Node3D
 ## Freight conserves the actual manifests in transit. Movement and interlocks
 ## run on a fixed clock independently of the camera and driver.
 const Profile=preload("res://scripts/frontier/transit/profile.gd")
+const Road=preload("res://scripts/frontier/transit/road_clearance.gd")
 const Traction=preload("res://scripts/frontier/transit/traction.gd")
 const Returns=preload("res://scripts/frontier/transit/return_cargo.gd")
 const Interlock=preload("res://scripts/frontier/transit/interlock.gd")
@@ -45,6 +46,7 @@ var _view:View
 var seat_eye:=Transform3D.IDENTITY
 var seat_id:=0
 var revision:=0
+var road_obstacles:=Callable()
 
 func setup(owner:Node)->void:
 	w=owner
@@ -201,6 +203,8 @@ func set_return(id:int,key:String)->String:
 func create(a:int,b:int,item:String,via:Array=[])->String:
 	var line:=proposal(a,b,via)
 	if line.error!="":return line.error
+	var bay:=road_ahead(line,0.,false,0.)
+	if bay:return "Move %s off the loading bay first"%bay.name
 	if capacity(line.kind,item)<=0 and not (item=="" and line.kind=="station"):return "Choose cargo within this vehicle's limits"
 	var problem:=_spend(a,line.cost)
 	if not problem.is_empty():return problem
@@ -229,6 +233,8 @@ func _spawn(line:Dictionary)->void:
 func add_vehicle(id:int)->String:
 	if not lines.has(id):return "Service no longer exists"
 	var line:Dictionary=lines[id]
+	var bay:=road_ahead(line,0.,false,0.)
+	if bay:return "Move %s off the loading bay first"%bay.name
 	var charge:Dictionary=VEHICLE[line.kind]
 	var reason:=_spend(line.a,charge)
 	if reason!="":return reason
@@ -548,6 +554,14 @@ func _blocker(line:Dictionary,car:Dictionary,back:bool)->int:
 	return 0
 
 
+func road_ahead(line:Dictionary,at:=0.,back:=false,reach:=Road.APRON)->Dictionary:
+	if line.kind!="terminal" or not road_obstacles.is_valid():return {}
+	return Road.ahead(line,at,back,reach,road_obstacles.call())
+
+func _yield_road(v:Dictionary,hazard:Dictionary)->void:
+	v.road_hold=hazard.name
+	v.status=("Braking   ·   %s ahead" if v.speed>.001 else "Move %s off the road")%hazard.name
+
 func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
 	if line.kind=="hopper":
 		air.prepare(line,v)
@@ -564,6 +578,12 @@ func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
 			var seconds:=ceili(need/(rate*Traction.CHARGER)) if rate>.0 else 0
 			v.status="Charging · %d:%02d"%[seconds/60,seconds%60] if seconds>0 else "Connecting charger"
 			return
+	# Keep the loaded cab on its socket until the apron is clear. Do
+	# not spend the trip's energy or reserve a rail crossing while held.
+	var hazard:=road_ahead(line,v.s,back)
+	if hazard:
+		_yield_road(v,hazard)
+		return
 	# Save enough time for a platform attendant and for the last
 	# carriage to clear a berth on multiple-vehicle services.
 	for peer:Dictionary in fleet.values():
@@ -756,13 +776,22 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 	elif line.kind=="hopper":
 		if not air.travel(line,v):return
 	else:
-		var acceleration:=1.1
+		var acceleration:=Road.BRAKE
 		if rail.protects(line.id):remaining=rail.authority(line,v,back)
 		var speed:float=Profile.SPEED[line.kind]
 		speed=minf(speed,sqrt(remaining*2.*acceleration))
+		var hazard:=road_ahead(line,v.s,back,minf(remaining,Road.horizon(v.speed,TICK)))
+		if hazard:
+			remaining=minf(remaining,hazard.distance)
+			if remaining<.01:remaining=0.
+			speed=minf(speed,Road.safe_speed(remaining,TICK))
 		v.speed=move_toward(v.speed,speed,acceleration*TICK)
 		var movement:=minf(remaining,v.speed*TICK)
 		v.s+=movement*(-1. if back else 1.)
+		if hazard:
+			if remaining-movement<.01:v.speed=0.
+			_yield_road(v,hazard)
+			return
 		if remaining-movement>.01 or v.blocked:return
 		v.erase("permit")
 	v.s=0. if back else line.length
@@ -789,9 +818,14 @@ func step(dt:float)->void:
 		for v:Dictionary in priority:
 			var line:Dictionary=lines[v.line]
 			v.previous=v.s
+			var stopped:bool=v.has("road_hold") and v.speed==0.
+			v.erase("road_hold")
 			if rail.protects(v.line):v.blocked=0
 			if v.mode in ["home","away"]:_dock(line,v)
 			else:_travel(line,v)
+			if not stopped and v.has("road_hold") and v.speed==0. and w.has_method("report"):
+				if w.has_method("_halt"):w._halt(v.status)
+				w.report("Tern %03d waiting"%v.id,v.status+"   ·   The drive is saved")
 			if not v.blocked and v.has("waiting"):rail.reset(v)
 			if not v.blocked:v.erase("slot")
 		rail.sync()

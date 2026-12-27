@@ -92,7 +92,7 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 		freight+=car.load
 		reserved+=assigned.get(car.id,0)
 		if car.load and d.Returns.receiver(line,car)==line.a:returning+=car.load
-		if car.blocked:waiting+=1
+		if car.blocked or car.has("road_hold"):waiting+=1
 		elif car.mode in ["out","return"]:moving+=1
 	var room:int=window.get("free",0)
 	var held:int=assigned.get(selected,0) if selected else reserved
@@ -138,7 +138,8 @@ static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summar
 		if data.back or data.split:name="Home" if i==0 else "Pickup"
 		b.copy(Vector2(x2,r.position.y+30.),name,20,D.SILVER,b.strong,.5)
 		var bottom:=Vector2(x2,r.end.y-29.)
-		S.fit(b,bottom,"%s %03d"%[d.CLASS[kind],id],22,154.,S.READY if lit else S.LACK,D.TITLE,.5)
+		var title:String=d.w.works.sites.get(id,{}).get("label","%s %03d"%[d.CLASS[kind],id])
+		S.fit(b,bottom,title,22,187.,S.READY if lit else S.LACK,D.TITLE,.5)
 		var anchor:=start if i==0 else end
 		b.draw_circle(anchor,6.,S.READY if lit else S.LACK,true,-1.,true)
 	var groups:=[]

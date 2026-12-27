@@ -343,6 +343,8 @@ Check the atlas while a factory is running. **Power** shows output, load and ene
 
 ### Record a route for Tern
 
+Pull off the recorded road before starting service. Leave the loading bay clear for the cab and park the whole trailer on the shoulder. If a truck is waiting, open **Freight → Services → Fleet → Pin rover**. Drive clear and wait for it to pass. It will continue with the cargo already on board. You can keep the route you recorded.
+
 **Programme → Automate freight** shows your live route or the equipment for a new one. Pick the road or rail kit to review its bill in the packing list. Adjust quantities for existing depots. A Switchback kit covers the rolling stock and up to 180 m of track. Allow extra material for longer lines, signals and local power connections.
 
 A full unload of any nonempty automated shipment earns the first receipt, even before Connected Settlements begins. A passenger ride, a belt delivery or driving the cargo yourself cannot issue this receipt. If only part of the manifest fits, free storage beside the receiving stop. The receipt stays on file if you retire the line.

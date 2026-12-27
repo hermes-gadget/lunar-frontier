@@ -135,7 +135,7 @@ func _line(panel,line:Dictionary)->void:
 	var holds:=0
 	for v in d.vehicles(line.id):
 		count+=1
-		if line.kind in ["station","hopper"] and v.blocked:
+		if v.has("road_hold") or (line.kind in ["station","hopper"] and v.blocked):
 			holds+=1
 			waiting=v.status
 		elif v.mode in ["out","return"]:moving+=1
@@ -156,6 +156,9 @@ func _line(panel,line:Dictionary)->void:
 		if moving and line.enabled:note="%.1f/min   Active"%average
 	if line.kind=="terminal":
 		var cost:Dictionary=d.running_cost(line,line.item)
+		if holds:
+			note=waiting
+			report+="\n\n"+waiting+". Open Fleet to pin the rover. The route stays recorded."
 		report+="\n\n%.1f units/min per Tern at full load with a dedicated charger."%(cost.rate+cost.return_rate)
 	var tally:="%d units total"%line.delivered if not home else "%d out   /   %d home"%[line.delivered,home]
 	if line.kind=="hopper":
@@ -270,6 +273,10 @@ func _builder(panel,c:Dictionary)->void:
 	var msg:String=receipt.label+"\n"+receipt.detail+"\n\n"+_supplies(a,proposal.cost)+fuel
 	if c.item!="" and origin.kind!="hopper":msg+="\nAfter commissioning, choose Return cargo in Schedule to collect a second product."
 	var duration:="%.0f m · ~%ds"%[proposal.length,roundi(seconds)]
+	var hazard:Dictionary=d.road_ahead(proposal)
+	if hazard:
+		duration="%s on the road"%hazard.name
+		msg="Move %s clear of the recorded road. The route stays saved.\n\n"%hazard.name+msg
 	panel.row("confirm","Start service",duration if receipt.ready else receipt.label,msg,"Commission","Pin origin",
 		"%03d → %03d"%[a,c.b],LIVE if receipt.ready else INFO,{"receipt":receipt})
 	panel.row("back","Change destination",_count(via.size(),"signal"),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
@@ -315,22 +322,24 @@ func _control(panel,line:Dictionary)->void:
 			if boarding:local=0
 			var again:bool=d.w.freight.train==v.id and v.get("alight",false)
 			var note:String=v.status
+			var stopped:bool=v.has("road_hold")
 			if line.kind=="station" and v.mode in ["home","away"]:
 				var occupant:int=d.rail.boarding_hold(v)
 				if occupant:note=("Dismount to admit train %d" if again else "In siding · wait for train %d")%occupant
 			var cargo:String=d.w.item(d.Returns.item(line,v)) if v.load else "Empty"
 			var info:="%d aboard · %.0f of %.0f m · %s"%[v.load,v.s,line.length,cargo]
 			if line.kind=="terminal":
+				if stopped:info+="\n\nPark clear of the recorded road. This Tern will resume with its cargo."
 				info+="\n\nBattery   %.0f Wh    ·    Used   %.0f Wh"%[v.get("battery_kj",0.)/3.6,v.get("used_kj",0.)/3.6]
 				if v.mode=="home" and v.load and not v.has("return_item"):
 					var rate:float=v.get("plug_kw",0.) if d.w.works.power(line.a) else 0.
 					info+="\nCharger   %.1f kW at %s. Reserve covers a loaded return."%[rate,d.label(line.a)]
 			if line.kind=="station":info=_train(v,line)
 			if line.kind=="hopper":info=_hopper(v,line)
-			if d.Returns.supported(line) and not line.has("return_item") and not v.has("return_item") and not v.blocked:
+			if d.Returns.supported(line) and not line.has("return_item") and not v.has("return_item") and not v.blocked and not stopped:
 				info+="\n\nChoose Return cargo in Schedule to collect a second product on the way home."
 			panel.row("car/%d"%v.id,"%s %d"%[d.CLASS[line.kind],v.id],note,info,
-				"Ride back" if again else "Board" if boarding else "Pin vehicle", "Pin vehicle" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
+				"Ride back" if again else "Board" if boarding else "Pin vehicle", "Pin rover" if stopped else "Pin vehicle" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked or stopped else LIVE)
 		if local:panel.row("call/%d"%local,"Call train",d.label(local),"Bring an empty train to this platform. Follow its approach in Fleet or on the map.","Call train")
 		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),_supplies(line.a,d.VEHICLE[line.kind]),"Build","Pin origin")
 	elif panel.tab==1:
@@ -352,8 +361,9 @@ func _control(panel,line:Dictionary)->void:
 			panel.row("launch_feed","Launch feed","%.1f kW"%rate,note,"Raise","Lower")
 			panel.row("grid","Power forecast","Check both pads","Inspect stored energy and priority shedding.","Inspect")
 		if line.item!="":
+			var units:int=maxi(1,ceili(d.capacity(line.kind,line.item)*float(line.minimum)*.01))
 			panel.row("minimum","Minimum consignment","%d%%"%line.minimum if line.minimum else "Any load",
-					"%d units at origin. %d free at destination. This minimum applies to outward departures only."%[d.stock(line.a,line.item),d.room(line.b,line.item)],"Raise","Lower")
+					"Each outward departure needs at least "+_count(units,"unit")+" at the origin and room for the load at the receiver. Return cargo has no minimum.","Raise","Lower")
 		if d.Returns.supported(line):
 			var key:String=line.get("return_item","")
 			panel.row("return","Return cargo",d.w.item(key) if key!="" else "Return empty",
@@ -460,6 +470,11 @@ func invoke(panel,id:String,aux:bool)->void:
 			if message=="":panel.open("dispatch",{"line":d.lines.keys().back()})
 		"car":
 			if uid not in d.fleet:return
+			if aux and line.kind=="terminal":
+				if d.fleet[uid].has("road_hold") and d.w.freight.rover:
+					_pin(panel,d.w.freight.rover.position,"Kestrel",d.w.freight.vehicle)
+				else:panel.tip("Road clear")
+				return
 			if not aux and d.w.freight.train==uid and d.fleet[uid].get("alight",false):
 				if d.rail.boarding_hold(d.fleet[uid]):
 					message="Dismount to let the incoming train clear, then board again"
