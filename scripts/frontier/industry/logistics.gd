@@ -141,7 +141,18 @@ func queue_missing(id:int)->Dictionary:
 	return bill
 
 
-func manual_space(id:int,key:String)->int:
+func manual_buffer(id:int)->Dictionary:
+	# A running job needs room for its escrow or its output, whichever
+	# is larger. Parcels on their way along belts have first claim too.
+	var m:Dictionary=machines[id]
+	var stored:=total(m.stock)
+	var processing:=maxi(total(m.batch),m.reserved)
+	var on_way:=total(incoming(id))
+	return {"stored":stored,"processing":processing,"incoming":on_way,"capacity":m.capacity,
+		"free":maxi(0,m.capacity-stored-processing-on_way)}
+
+
+func manual_space(id:int,key:String,pending:Dictionary={})->int:
 	# Belts pace their own deliveries. A visitor on foot can unload for
 	# the whole queue, subject to batch, byproduct and parcel reservations.
 	if id not in machines or key not in items or items[key].fluid:return 0
@@ -150,7 +161,7 @@ func manual_space(id:int,key:String)->int:
 	var bill:=queue_missing(id)
 	if key not in bill:return 0
 	var receipts:=incoming(id)
-	var room:int=m.capacity-total(m.stock)-total(receipts)-maxi(total(m.batch),m.reserved)
+	var room:int=m.capacity-total(m.stock)-total(receipts)-maxi(total(m.batch),m.reserved)-total(pending)
 	var next_job:=1 if m.progress>0. and (m.jobs[0].remaining==1 or m.run_next) else 0
 	if next_job<m.jobs.size():
 		var next:Dictionary=recipes[m.jobs[next_job].recipe]
@@ -158,8 +169,8 @@ func manual_space(id:int,key:String)->int:
 		# any net increase in parcel count when the tool ejects its output.
 		room-=maxi(0,total(next.outputs)-total(next.inputs))
 		for k in next.inputs:
-			if k!=key:room-=maxi(0,next.inputs[k]-m.stock.get(k,0)-receipts.get(k,0))
-	return clampi(room,0,bill[key])
+			if k!=key:room-=maxi(0,next.inputs[k]-m.stock.get(k,0)-receipts.get(k,0)-pending.get(k,0))
+	return clampi(room,0,maxi(0,bill[key]-pending.get(key,0)))
 
 
 func deliver_manual(id:int,key:String,n:int)->int:

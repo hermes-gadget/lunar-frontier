@@ -16,6 +16,8 @@ While holding the wheel, press **F** or **Y** to find stored units of the select
 
 **Field desk → Stock finder** also searches manufactured components. Choose a stack to see the locations in distance order. Mark one on the visor, then open the hold in person. A pin saves the location, without reserving goods. Only loose solids in field cases, parked Kestrels, depots and machines appear. Supplies committed to a batch or travelling on a belt remain with the order. The parts planner also has **Find stock** on missing inputs and components.
 
+After tracking an order, open **Inventory → Nearby → Collect tracked parts**. Confirm the preview to fill your pack from a parked Kestrel within 10 m, depots within 12 m and cases within 9 m, in that order. The list credits what you carry and reserves space for the field tool. It skips fluids, discoveries and machines. Visit another hold to collect the balance. You can also search **Nearby** by contents, including individual stacks inside mixed cases.
+
 Get within reach and look at the deposit. Hold **E** or **X** to chip out material. Check your mass in Inventory. Hand samples run out, but you can always return to a suitable seam for another load. If you run out of air your ordinary cargo stays at the recovery marker.
 
 ### Underground navigation
@@ -148,7 +150,7 @@ The planner's **On site** tab includes nearby machines and incoming parcels. A *
 
 If a job is waiting for a part in the same queue, select the job that makes that part and choose **Run next / Move**. Use **Run next** to put it first, or select the job it should follow. A machine that has already taken ingredients finishes its current cycle before changing tools. Any remaining cycles resume after the urgent job.
 
-Choose **Queue inputs** at a machine, or open **Cargo access → Store**. **Store queued inputs** moves the matching parts from your pack for all orders, including later ingredients. The calculation credits current stock, committed inputs, useful products made earlier in the queue and parcels on live lines. Space stays available for the next cycle. A full output buffer still needs unloading.
+Choose **Queue inputs** at a machine, or open **Cargo access → Store**. **Store queued inputs** previews what can move from your pack for all orders, including later ingredients. The buffer shows stored parts, space held for the current batch, inbound parcels and free slots. The calculation credits useful products made earlier in the queue and protects space for the next cycle. If the buffer is full, take the outputs or wait for a belt to carry them away.
 
 Open a depot's **Intake limits** to cap a material, pause new intake or lift the restriction. Use the D-pad, arrows or the on-screen controls to set an exact count. An existing pile can be larger than the new cap. Parcels already on the conveyor may still arrive. The limit is copied into a blueprint.
 

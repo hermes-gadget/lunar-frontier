@@ -22,6 +22,55 @@ func _stock(b,source:int,destination:int)->void:
 		var amount:int=mini(b.quantity(),stock[key])
 		b.row("stack/"+key,w.item(key),"%.2f kg   /   %s"%[stock[key]*data.kg,data.group],desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
 
+func _collect(b)->void:
+	var w:Node=b.w
+	var order:Dictionary=w.pilot.checklist
+	if order.is_empty() or w.works.target_items(order).is_empty():return
+	var quote:Dictionary=w.ops.tracked_load()
+	var count:int=w.net.total(quote.parts)
+	var title:String=w.works.target_name(order)
+	var note:="Already in pack" if quote.missing.is_empty() else "No matching parts nearby"
+	var details:=title+"\n"
+	if count>0:
+		note="%d %s   ·   %.2f kg   ·   %d nearby %s"%[count,"part" if count==1 else "parts",quote.kg,quote.lines.size(),"hold" if quote.lines.size()==1 else "holds"]
+		details+="\nPack now    /    "+w.goods(quote.parts)
+	if quote.limited:
+		if not count:note="Pack full"
+		details+="\n\nFree pack space for the rest."
+	if not quote.missing.is_empty():details+="\n\nStill needed    /    "+w.goods(quote.missing)
+	details+="\n\nTakes only tracked quantities from the parked rover, depots and cases in reach. Machine buffers stay untouched."
+	b.row("collect","Collect tracked parts",note,details,"Pack %.2f kg"%quote.kg if count else "","Find stock",title.to_upper() if title.length()<=18 else "TRACKED",b.OKAY if count else b.SUB)
+	if not b.rows.is_empty() and b.rows.back().id=="collect":b.rows.back().quote=quote
+
+func _near(b,id:int,label:String,where:Vector3,case:bool)->void:
+	var w:Node=b.w
+	if not w.ops.within_reach(id):return
+	var stock:Dictionary=w.ops.stock(id)
+	# Put the matching stack first on the short line. The complete list
+	# remains searchable, including items beyond the visible text.
+	var contents:={}
+	for key in stock:
+		if not b.query.is_empty() and w.item(key).to_lower().contains(b.query.to_lower()):contents[key]=stock[key]
+	contents.merge(stock)
+	var note:String="Empty" if stock.is_empty() else w.goods(contents)
+	var distance:float=w.actor.position.distance_to(where)
+	var detail:="%.2f kg total"%w.pilot.mass(stock)
+	for key in contents:detail+="\n%d × %s     %.2f kg"%[contents[key],w.item(key),w.net.items[key].kg*contents[key]]
+	b.row("near/"+str(id),label+"   %03d"%id,note,detail,"Open" if case else "Transfer","","%.1f m"%distance)
+
+func _queued(b,id:int)->void:
+	var w:Node=b.w
+	var proposal:Dictionary=w.ops.queue_load(id)
+	var buffer:Dictionary=proposal.buffer
+	var count:int=w.net.total(proposal.ready)
+	var note:String=proposal.reason if not count else "Pack can supply %d of %d needed"%[count,w.net.total(proposal.due)]
+	var description:="Buffer    /    %d of %d slots used"%[buffer.capacity-buffer.free,buffer.capacity]
+	description+="\n%d stored   ·   %d in process   ·   %d inbound"%[buffer.stored,buffer.processing,buffer.incoming]
+	if count:description+="\n\nLoad now    /    "+w.goods(proposal.ready)
+	if not proposal.due.is_empty():description+="\n\nQueue still needs    /    "+w.goods(proposal.due)
+	description+="\n\nKeep space for the next batch. Supply fluids by pipe."
+	b.row("supply","Store queued inputs",note,description,"Load from pack" if count else "","","%d free"%buffer.free,b.OKAY if count or proposal.due.is_empty() else b.WARN)
+
 func populate(b)->void:
 	var w:Node=b.w
 	var kg:float=w.pilot.load_kg()
@@ -69,12 +118,9 @@ func populate(b)->void:
 			var id:int=b.subject()
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
 			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
-			if b.tab==1 and id in w.net.machines and not w.net.machines[id].jobs.is_empty():
-				var due:Dictionary=w.net.queue_missing(id)
-				var need:int=w.net.total(due)
-				var note:String="Inputs for all orders\n"+(w.goods(due) if need else "Queue supplied")+"\n\nUse matching cargo from your pack. This leaves room for goods on the way. Supply fluids by pipe."
-				b.row("supply","Store queued inputs","%d still required"%need if need else "All inputs covered",note,"Load from pack" if need else "")
+			if b.tab==1 and id in w.net.machines and not w.net.machines[id].jobs.is_empty():_queued(b,id)
 			_stock(b,id if b.tab==0 else 1,1 if b.tab==0 else id)
+			if b.tab==0 and (id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"):_collect(b)
 		"inventory","equipment":
 			b.heading("Field inventory","Pilot 01    /    "+summary,["Pack","Equipment","Nearby"])
 			if b.tab==0:
@@ -87,13 +133,12 @@ func populate(b)->void:
 				w.return_walk.update(w,true)
 				b.row("walk","Return on foot",w.return_walk.summary(),w.return_walk.detail(w),"Mark entrance" if w.return_walk.safe else "Mark landmark")
 			else:
+				_collect(b)
 				for p in w.works.sites.values():
-					var d:float=w.actor.position.distance_to(p.pos)
-					if d>10.:continue
 					if p.kind=="kestrel" or (p.id in w.net.machines and w.net.machines[p.id].capacity>0):
-						b.row("near/"+str(p.id),w.works.cards[p.kind].name,"%.1f m"%d,w.goods(w.ops.stock(p.id)),"Transfer")
+						_near(b,p.id,w.works.cards[p.kind].name,w.freight.rover.position if p.kind=="kestrel" else p.pos,false)
 				for cache in w.caches.values():
-					if w.actor.position.distance_to(cache.pos)<9.:b.row("near/"+str(cache.id),"Field case","Local cache",w.goods(cache.stock),"Open")
+					_near(b,cache.id,"Recovery case" if cache.get("rescue",false) else "Field case",cache.pos,true)
 				b.row("locator","Stock finder","Search other sites","Find stores beyond arm’s reach. Mark a location or open a nearby hold.","Locate cargo")
 		"craft":
 			b.heading("Fabricator","Portable tools    /    "+summary,["Basic parts","Emergency","Current batch"])
@@ -173,6 +218,12 @@ func invoke(b,k:String,aux:bool)->void:
 			if b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
 		return
 	match k:
+		"collect":
+			if aux:b.child("locator")
+			else:
+				var message:String=w.ops.collect_tracked(b.current().get("quote",{}))
+				if b.page=="transfer" and b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
+				b.tip(message)
 		"supply":b.tip(w.ops.load_queue(b.subject()))
 		"board":
 			b.close()

@@ -22,6 +22,20 @@ func price_recovery()->bool:
 	if not await stroll(24,-21.5) or not await order_batch(mill,"medical",1,"04-medical"):return false
 	return await reload()
 
+func pack_list(label:String)->bool:
+	await tap(KEY_I)
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	if not verify(w.book.tab==2 and w.book.current().get("id")=="collect","Tracked parts at the top of Nearby"):return false
+	var receipt:Dictionary=w.book.current().quote
+	if not verify(not receipt.parts.is_empty(),"Matching stock within reach"):return false
+	print("LOCAL PACKING  ",receipt)
+	await capture(label)
+	var previous:float=w.pilot.load_kg()
+	await pad(JOY_BUTTON_A)
+	if not verify(is_equal_approx(w.pilot.load_kg(),previous+receipt.kg),"Pack only the quoted load"):return false
+	await close_pages()
+	return true
+
 func fill_order()->bool:
 	wash=w.works.nearest("purifier",origin)
 	if not await stroll(18,-21) or not await stroll(18,-10) or not await stroll(6,-10):return false
@@ -36,9 +50,7 @@ func fill_order()->bool:
 		if w.pilot.reserve<400.:break
 	account("RECOVERY")
 	var kit:Dictionary=w.works.target_items(w.pilot.checklist)
-	for k in kit:
-		var n:=mini(kit[k]-w.pilot.cargo.get(k,0),w.ops.stock(store).get(k,0))
-		if n>0 and not await cargo(store,k,n):return false
+	if not await pack_list("04-packing"):return false
 	var remaining:Dictionary=w.career.Supply.shortfall(kit,w.pilot.cargo)
 	if not remaining.is_empty():
 		# Without the reclaimed stock the final frame is still upstairs.
@@ -46,7 +58,7 @@ func fill_order()->bool:
 		if not await stroll(-10,-10) or not await stroll(-10,6):return false
 		if not await stroll(5,6) or not await stroll(15,6) or not await stroll(15,17) or not await stroll(23,17):return false
 		var deck:Vector3=w.works.sites[storehouse].pos
-		if not await walk(deck+Vector3.BACK*3.5,.37,false) or not await cargo(storehouse,"frame",1):return false
+		if not await walk(deck+Vector3.BACK*3.5,.37,false) or not await pack_list("04-upstairs"):return false
 		if not await stroll(23,17) or not await stroll(15,17) or not await stroll(15,6):return false
 		if not await stroll(5,6) or not await stroll(-10,6) or not await stroll(-10,-10):return false
 	print("HABITAT KIT  ",w.pilot.cargo,"   ",w.pilot.load_kg()," kg  air ",w.pilot.reserve)

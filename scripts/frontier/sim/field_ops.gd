@@ -49,6 +49,67 @@ func within_reach(id:int)->bool:
 func stock(id:int)->Dictionary:return _stock(id)
 func is_rare(key:String)->bool:return key in collection.CATEGORIES
 
+func tracked_load()->Dictionary:
+	# This is a walk-up transfer. Do not borrow the wider build radius,
+	# reach a remote site, or remove input or output from a live machine.
+	var need:=Supply.shortfall(w.works.target_items(w.pilot.checklist),w.pilot.cargo)
+	var sources:Array=w.freight.parked(w.actor.position,10.)
+	for m in w.net.machines.values():
+		if m.kind=="depot" and within_reach(m.id):sources.append(m)
+	for c in w.caches.values():
+		if within_reach(c.id):sources.append(c)
+	var supply:=Supply.preview(need,sources)
+	var parts:={}
+	var lines:=[]
+	var kg:=0.
+	var space:float=w.pilot.load_limit-w.pilot.load_kg()
+	var limited:=false
+	for line in supply.lines:
+		var take:={}
+		for key in line.parts:
+			var item:Dictionary=w.net.items[key]
+			if item.fluid or is_rare(key):continue
+			var fit:=maxi(0,floori((space-kg+.0001)/maxf(.01,item.kg)))
+			var count:=mini(line.parts[key],fit)
+			if count<line.parts[key]:limited=true
+			if count>0:
+				take[key]=count
+				kg+=count*item.kg
+		if not take.is_empty():
+			lines.append({"id":line.id,"parts":take})
+			Supply.add(parts,take)
+	return {"parts":parts,"lines":lines,"kg":kg,"missing":Supply.shortfall(need,parts),"limited":limited}
+
+func collect_tracked(quote:Dictionary)->String:
+	if quote.is_empty() or quote!=tracked_load():return "Load changed   ·   review the new quantities"
+	if quote.parts.is_empty():return "No tracked cargo in reach"
+	for line in quote.lines:
+		for key in line.parts:transfer(line.id,1,key,line.parts[key])
+	var count:int=w.net.total(quote.parts)
+	return "Packed %d   ·   "%count+("List complete" if quote.missing.is_empty() else "%d outstanding"%w.net.total(quote.missing))
+
+func queue_load(id:int)->Dictionary:
+	var due:Dictionary=w.net.queue_missing(id)
+	var ready:={}
+	var packed:=false
+	var solids:=false
+	for key in due:
+		if w.net.items[key].fluid or is_rare(key):continue
+		solids=true
+		var count:=mini(due[key],w.pilot.cargo.get(key,0))
+		if count==0:continue
+		packed=true
+		count=mini(count,w.net.manual_space(id,key,ready))
+		if count>0:ready[key]=count
+	var buffer:Dictionary=w.net.manual_buffer(id)
+	var reason:=""
+	if due.is_empty():reason="Queue supplied"
+	elif not solids:reason="Connect a pipe for the remaining fluids"
+	elif not packed:reason="No matching inputs in your pack"
+	elif ready.is_empty():
+		reason="Buffer full   ·   take outputs or wait" if buffer.free==0 else "Space reserved for the next batch"
+	return {"due":due,"ready":ready,"buffer":buffer,"reason":reason}
+
 func transfer(a:int,b:int,key:String,count:int)->String:
 	if a==b or not within_reach(a) or not within_reach(b):return "Stand by the cargo hold"
 	if is_rare(key):return "Use special finds at the lab or on equipment"
@@ -78,16 +139,14 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 
 func load_queue(id:int)->String:
 	if id not in w.net.machines or not within_reach(id):return "Stand beside the machine"
-	var due:Dictionary=w.net.queue_missing(id)
-	if due.is_empty():return "Queue supplied"
+	var loadout:=queue_load(id)
+	if not loadout.reason.is_empty():return loadout.reason
 	var moved:={}
-	for key in due:
-		if w.net.items[key].fluid or is_rare(key):continue
-		var amount:int=w.net.deliver_manual(id,key,mini(due[key],w.pilot.cargo.get(key,0)))
+	for key in loadout.ready:
+		var amount:int=w.net.deliver_manual(id,key,loadout.ready[key])
 		if amount>0:
 			w.pilot.take(key,amount)
 			moved[key]=amount
-	if moved.is_empty():return "Check needed inputs, pack and buffer space"
 	var left:Dictionary=w.net.queue_missing(id)
 	return "Loaded %d   ·   "%w.net.total(moved)+("Queue supplied" if left.is_empty() else "%d still needed"%w.net.total(left))
 
