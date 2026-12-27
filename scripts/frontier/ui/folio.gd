@@ -101,16 +101,20 @@ static func footer(b,r:Rect2)->void:
 	else:page_controls(b,Rect2(point.x,point.y-26.,r.size.x,52.))
 
 static func actions(b,r:Rect2,e:Dictionary,label:="")->Rect2:
-	if e.verb=="":return r
+	if e.verb=="" and e.aux=="":return r
 	if label=="":label=e.verb
 	var axis:=r.end.y-66.
-	var primary:=clampf(b.measure(label,24,b.strong)+119.,223.,r.size.x*.484)
+	var primary:=clampf(b.measure(label,24,b.strong)+119.,223.,r.size.x*(.484 if e.aux!="" else .735)) if label!="" else 0.
 	var button:=Rect2(r.end.x-primary,axis,primary,66.)
-	D.button(b,button,"apply",label,"A" if b.inputs.pad else "Enter",true)
+	if primary>0.:
+		var blocked:bool=e.get("disabled",false)
+		var danger:bool=e.verb.begins_with("Confirm ")
+		if blocked:D.fit(b,button.get_center(),label,23,button.size.x,D.RED,b.strong,.5)
+		else:D.button(b,button,"apply",label,"A" if b.inputs.pad else "Enter",true,danger)
 	if e.aux!="":
 		var span:=clampf(b.measure(e.aux,24,b.strong)+99.,184.,r.size.x-primary-26.)
-		button=Rect2(button.position.x-14.-span,axis,span,66.)
-		D.button(b,button,"aux",e.aux,"X")
+		button=Rect2(button.position.x-(14. if primary else 0.)-span,axis,span,66.)
+		D.button(b,button,"aux",e.aux,"X",primary==0.)
 	return Rect2(r.position.x,axis,button.position.x-r.position.x-20.,66.)
 
 static func guidance(b,r:Rect2,e:Dictionary,text:String,label:="")->void:
@@ -128,3 +132,123 @@ static func guidance(b,r:Rect2,e:Dictionary,text:String,label:="")->void:
 			D.fit(b,Vector2(slot.position.x,mid+28.*(i-(lines.size()-1)*.5)),lines[i],22,slot.size.x,D.NOTE)
 	else:
 		D.note(b,Rect2(slot.position.x,r.end.y-101.,slot.size.x,101.),text,21,D.NOTE)
+
+static func counter(b,r:Rect2,name:String,everything:=false)->void:
+	# Quantity, digit entry and wheel input all share one physical control.
+	b.amount_area=r
+	var legend:=minf(b.measure(name,24,D.TITLE)+34.,r.size.x*.21)
+	if r.size.x<547.:legend=0.
+	if legend>0.:D.fit(b,Vector2(r.position.x,r.get_center().y),name,24,legend-10.,D.INK,D.TITLE)
+	var gaps:=5 if everything else 4
+	var unit:=(r.size.x-legend-6.*gaps)/(7.9 if everything else 6.55)
+	var x:=r.position.x+legend
+	for key in ["ten_less","prev","amount","next","ten_more","all"]:
+		if key=="all" and not everything:break
+		var width:float=unit*{"amount":2.05,"all":1.35,"ten_more":1.25,"ten_less":1.25}.get(key,1.)
+		var cell:=Rect2(x,r.position.y,width,r.size.y)
+		b.area(cell,key)
+		var hot:bool=b.hovered==key
+		var edit:bool=key=="amount" and b.amount_edit
+		if key=="amount":
+			var count:="All" if b.quantity()==99999 else str(b.quantity())
+			if b.amount_edit:count=b._digits+"▏" if b._digits!="" else "▏"
+			b.draw_rect(cell,D.LIGHT)
+			b.draw_rect(cell,D.ORANGE if hot or edit else D.RULE,false,2.)
+			D.fit(b,cell.get_center(),count,29,width-9.,D.INK,D.TITLE,.5)
+		else:
+			b.draw_rect(cell,D.INK if hot else D.FAINT)
+			var text:String={"ten_less":"−10","prev":"−","next":"+","ten_more":"+10","all":"One" if b.quantity()==99999 else "All"}[key]
+			D.fit(b,cell.get_center(),text,24,width-7.,D.LIGHT if hot else D.INK,b.strong,.5)
+		x+=width+6.
+
+static func heading(b,r:Rect2,icon:String,caption:="")->Rect2:
+	var name:String=b.title if not caption else caption
+	var at:=r.position+Vector2(0,54.)
+	S.stamp(b,Rect2(at-Vector2(0,28),Vector2.ONE*56),icon,D.PAPER)
+	D.rule(b,at+Vector2(2.,34.),51.,D.ORANGE,4.)
+	var width:=minf(r.size.x*.417,320.) if b.searchable else 0.
+	if b.searchable:search(b,Rect2(r.end.x-width,at.y-26.,width,54.))
+	D.fit(b,at+Vector2(77.,-2.),name,42,r.size.x-width-98.,D.LIGHT,D.TITLE)
+	D.rule(b,r.position+Vector2.DOWN*100.,r.size.x,D.STEEL)
+	if b.tabs.size()>1:
+		tabs(b,Rect2(r.position.x,r.position.y+108.,r.size.x,60.))
+		return r.grow_individual(0,-184.,0,-73.)
+	return r.grow_individual(0,-119.,0,-73.)
+
+static func keys(b,r:Rect2,labels:Array)->void:
+	D.rule(b,Vector2(r.position.x,r.end.y-66.),r.size.x,D.STEEL)
+	if b.searching or b.message!="":footer(b,r);return
+	var point:=Vector2(r.position.x,r.end.y-33.)
+	for pair in labels:
+		var w:float=b.measure(pair[1],20)
+		var group:float=S.key_size(b,pair[0],20)+w+10.
+		if point.x+group>r.end.x:break
+		point.x+=D.key(b,point,pair[0],true)+10.
+		if pair[1]!="":b.copy(point,pair[1],20,D.SILVER)
+		point.x+=w+23.
+
+static func pager(b,r:Rect2,pages:int)->void:
+	b.notes_area=r
+	b.note_count=pages
+	b.note_index=clampi(b.note_index,0,pages-1)
+	var p:=Vector2(r.position.x,r.end.y-45.)
+	for dir in 2:
+		var button:=Rect2(p+Vector2.RIGHT*142.*dir,Vector2(56.,45.))
+		var id:="note_next" if dir else "note_prev"
+		b.area(button,id)
+		b.draw_rect(button,D.LIGHT if b.hovered==id else D.FAINT)
+		b.chevron(button.get_center(),Vector2.RIGHT if dir else Vector2.LEFT,7.,D.INK,3.)
+	b.copy(p+Vector2(99.,22.),"%d / %d"%[b.note_index+1,pages],20,D.INK,b.strong,.5)
+	D.fit(b,p+Vector2(220.,23.),"Right stick   ↑ ↓" if b.inputs.pad else "Wheel   or   ,  .",20,r.size.x-220.,D.NOTE)
+
+static func band(b,area:Rect2,fraction:float,ink:Color,ticks:=0)->void:
+	b.draw_rect(area,D.FAINT)
+	if fraction>0.:b.draw_rect(Rect2(area.position,Vector2(area.size.x*minf(fraction,1.),area.size.y)),ink)
+	for i in range(1,mini(61,ticks)):
+		b.draw_rect(Rect2(area.position.x+area.size.x*i/ticks,area.position.y,2.,area.size.y),D.PAPER)
+
+static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
+	b.capacity=maxi(3,floori(r.size.y/spacing))
+	b._reveal()
+	var bar:bool=b.rows.size()>b.capacity
+	var step:float=r.size.y/b.capacity
+	var width:=r.size.x-(27. if bar else 0.)
+	var used:=0.
+	for i in range(b.top,mini(b.rows.size(),b.top+b.capacity)):
+		var e:Dictionary=b.rows[i]
+		var box:=Rect2(r.position.x,r.position.y+used,width,step-2.)
+		used+=step
+		var id:String="row/"+e.id
+		b.area(box,id,i)
+		var selected:bool=i==b.selected
+		var inside:bool=b.hovered==id
+		if selected or inside:
+			b.draw_rect(box,D.LIFT if selected else Color("24373d"))
+			b.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),D.ORANGE if selected else D.SILVER)
+		else:D.rule(b,box.end-Vector2.RIGHT*(box.size.x-15.),box.size.x-26.,Color(D.STEEL,.44))
+		var at:=Vector2(box.position.x+16.,box.get_center().y)
+		var icon:Array=picture.call(b,e.id) if picture.is_valid() else []
+		if icon:
+			var h:=minf(step-13.,78.) if icon[0]!="mark" else 42.
+			var tile:=Rect2(at-Vector2.DOWN*h*.5,Vector2.ONE*h)
+			if icon[0]=="item":D.Parts.draw(b,icon[1],tile)
+			elif icon[0]=="design":D.Prints.draw(b,icon[1],tile)
+			else:D.Marks.draw(b,icon[1],tile,D.ORANGE if selected else D.SILVER)
+			at.x+=h+17.
+		var end:=box.end.x-13.
+		var span:=end-at.x
+		var big:=29 if span>442. else 27
+		var status:String=e.readout
+		if status.length()>=4 and status.to_upper()==status and status.is_valid_identifier():status=status.capitalize()
+		var reserve:float=minf(span*.41,b.measure(status,22,b.strong)+17.) if status else 0.
+		var note:bool=not e.note.is_empty()
+		var axis:=at-Vector2.DOWN*(14. if note else 0.)
+		if reserve>0. and note and b.measure(e.name,big,D.TITLE)>span-reserve:
+			reserve=0.
+			status=""
+		D.fit(b,axis,e.name,big,span-reserve,D.LIGHT,D.TITLE)
+		if status:D.fit(b,Vector2(end,axis.y),status,21,reserve-10.,S.lamps(b,e,false),b.strong,1.)
+		if note:D.fit(b,at+Vector2.DOWN*17.,e.note,20,span,D.SILVER)
+	if bar:b.scrollbar(Rect2(r.end.x-19.,r.position.y,19.,r.size.y),b.top,b.capacity,b.rows.size())
+	if b.rows.is_empty():D.fit(b,r.position+Vector2(14.,27.),"No entries",23,r.size.x-30.,D.SILVER)
+	return r.grow_individual(0,-used,0,0)

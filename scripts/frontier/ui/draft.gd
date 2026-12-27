@@ -24,6 +24,8 @@ static func fit(b,at:Vector2,label:String,size:int,width:float,tint:Color,font:F
 	if label.is_empty() or width<6.:return
 	var length:float=b.measure(label,size,font)
 	var px:=size if length<=width else maxi(mini(size,minimum),floori(size*width/length))
+	# Hinting can round individual glyphs up at the new size.
+	while px>minimum and b.measure(label,px,font)>width:px-=1
 	b.clipped(at-Vector2.RIGHT*minf(width,b.measure(label,px,font))*align,label,px,width,tint,font)
 
 static func rule(b,p:Vector2,width:float,tint:=RULE,thick:=1.45)->void:
@@ -63,6 +65,7 @@ static func actions(b,r:Rect2,e:Dictionary,plan:=false,need:=false)->void:
 	var aux:float=0. if e.aux.is_empty() else minf(255.,r.size.x*(.31 if plan else .42))
 	var extra:float=minf(254.,r.size.x*.309) if plan else 0.
 	var first:=r.size.x-aux-extra-gap*(int(aux>0.)+int(extra>0.))
+	if not plan:first=minf(first,358.)
 	var missing:bool=plan and need and not b.context.has("assign_slot")
 	var left:=r.position.x
 	var right:=r.end.x

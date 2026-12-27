@@ -22,7 +22,7 @@ PLATE = os.environ.get("LF_PLATE", "")
 if PLATE not in {"", "study", "elevation"}:
     raise ValueError("Expected study or elevation")
 GRID = 7 if PLATE else 16
-TILE = {"":128, "study":384, "elevation":192}[PLATE]
+TILE = {"":256, "study":384, "elevation":192}[PLATE]
 TAU = math.tau
 X, Y, Z = Vector((1.0, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0))
 STUDIO = Vector((5.2, -8.2, 6.5)).to_track_quat("Z", "Y").inverted().to_matrix()
@@ -1024,7 +1024,7 @@ else:
 const Minerals:=preload("res://scripts/frontier/ui/mineral_icons.gd")
 const SHEET:=preload("res://assets/identity/components.png")
 const COLUMNS:=16
-const TILE:=128
+const TILE:=256
 const INDEX:={
 """)
         for i in range(0, len(ITEMS), 5):

@@ -29,7 +29,7 @@
 
 ### Rebuild the field catalogue
 
-Use `blender -b --factory-startup --threads 2 --python-exit-code 1 -P art/ui/components.py` for the component sheet. The design sheet uses the actual colony models. Run `tests/frontier/design_prints.gd` with the graphical Compatibility renderer, the Low preset, a disposable profile and an empty `LF_FRAMES` directory. Check the sheet against the catalogue before replacing the imported artwork. The atlas checks also catch missing and empty cells.
+Use `LF_SAMPLES=36 blender -b --factory-startup --threads 2 --python-exit-code 1 -P art/ui/components.py` for the 4096 × 4096 component sheet. Each of the 236 drawings has its own 256 × 256 cell. The design sheet uses the actual colony models. Run `tests/frontier/design_prints.gd` with the graphical Compatibility renderer, the Low preset, a disposable profile and an empty `LF_FRAMES` directory. Check the sheet against the catalogue before replacing the imported artwork. The atlas checks also catch missing and empty cells.
 
 ## Original asset families
 

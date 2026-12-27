@@ -1,8 +1,11 @@
 extends RefCounted
+const Workshop:=preload("res://scripts/frontier/ui/build_desk.gd")
 ## The house instrument, tool index, category rail and launcher. Transaction
 ## details are in desk_cards.gd. Both layers read the actual menu rows.
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
+const Cargo:=preload("res://scripts/frontier/ui/cargo_sheet.gd")
 const Cards:=preload("res://scripts/frontier/ui/desk_cards.gd")
+const FieldIndex:=preload("res://scripts/frontier/ui/desk_index.gd")
 const Map:=preload("res://scripts/frontier/ui/desk_map.gd")
 const PAGE_MARK:={
 	"station":"production","plan":"plan","configure":"production","cargo":"inventory",
@@ -30,8 +33,15 @@ func setup(b)->void:
 	map.setup(b)
 
 func draw(b)->void:
+	if b.page!="desk" or b.lettering.active:map.hide()
+	if Workshop.draw(b):return
+	if b.page=="desk":
+		FieldIndex.draw(b,map)
+		return
+	if b.manifest.active(b) or b.page in ["equipment","inventory"]:
+		Cargo.draw(b)
+		return
 	if b.page=="research":
-		map.hide()
 		Cards.Research.draw(b)
 		return
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.014,.02,.03,.53))
@@ -42,9 +52,7 @@ func draw(b)->void:
 	_header(b,Rect2(shell.position,Vector2(size.x,90.)))
 	var body:=shell.grow_individual(-22,-106,-22,-77)
 	var foot:=Rect2(shell.position.x,shell.end.y-61.,shell.size.x,61.)
-	var desk:bool=b.page=="desk"
 	var building:bool=b.page=="build"
-	if not desk or b.lettering.active:map.hide()
 	if b.tabs.size()>1:
 		if building:
 			var left:=226. if body.size.x>=1580 else 207.
@@ -53,18 +61,16 @@ func draw(b)->void:
 		else:
 			_tabs(b,Rect2(body.position,Vector2(body.size.x,61.)))
 			body=body.grow_individual(0,-75,0,0)
-	if desk:_launcher(b,body)
-	else:
-		var pick:=floorf(body.size.x*(.39 if building else .441))
-		if b.page in ["configure","first_recipe","craft","station"]:pick=floorf(body.size.x*.403)
-		if b.manifest.active(b):pick=floorf(body.size.x*.533)
-		var list:=Rect2(body.position,Vector2(pick,body.size.y))
-		var details:=body.grow_individual(-pick-18,0,0,0)
-		if b.manifest.active(b):b.manifest.draw(b,list)
-		else:_list(b,list)
-		b.draw_rect(details,S.METAL)
-		if not b.rows.is_empty():b._card(details,b.current())
-		else:_empty(b,details)
+	var pick:=floorf(body.size.x*(.39 if building else .441))
+	if b.page in ["configure","first_recipe","craft","station"]:pick=floorf(body.size.x*.403)
+	if b.manifest.active(b):pick=floorf(body.size.x*.533)
+	var list:=Rect2(body.position,Vector2(pick,body.size.y))
+	var details:=body.grow_individual(-pick-18,0,0,0)
+	if b.manifest.active(b):b.manifest.draw(b,list)
+	else:_list(b,list)
+	b.draw_rect(details,S.METAL)
+	if not b.rows.is_empty():b._card(details,b.current())
+	else:_empty(b,details)
 	_foot(b,foot)
 
 func _header(b,r:Rect2)->void:
@@ -169,41 +175,6 @@ func _rail(b,r:Rect2)->void:
 		S.stamp(b,Rect2(at-Vector2(0,15),Vector2.ONE*30),label.to_lower(),ink if active else S.SECOND)
 		S.fit(b,at+Vector2(44,0),label,21,box.size.x-65.,ink,b.strong if active else b.typeface)
 		if i<b.tabs.size()-1:S.rule(b,Vector2(box.position.x+10,box.end.y),box.size.x-20.,Color(S.RIM,.45))
-
-func _launcher(b,r:Rect2)->void:
-	b.capacity=21
-	b.top=0
-	var split:=r.size.x*.607
-	var area:=Rect2(r.position,Vector2(split,r.size.y))
-	var info:=r.grow_individual(-split-18,0,0,0)
-	var count:int=b.rows.size()
-	b.draw_rect(info,S.METAL)
-	if not count:
-		_empty(b,info)
-		return
-	var n:=ceili(count*.5)
-	var columns:=2 if count>1 else 1
-	var spacing:=(area.size.x+10.)/columns
-	var slot:=floorf(area.size.y/maxi(9,n))
-	for i in count:
-		var item:Dictionary=b.rows[i]
-		var col:=i/n
-		var box:=Rect2(area.position.x+col*spacing,area.position.y+i%n*slot,spacing-10.,slot-3.)
-		var active:bool=b.selected==i
-		var id:String="row/"+item.id
-		b.area(box,id,i)
-		_focus(b,box,active,b.hovered==id)
-		var ink:Color=S.DEEP if active else S.TEXT
-		var secondary:Color=S.PRINT if active else S.MUTED
-		var d:=minf(46.,slot-18.)
-		var p:=Vector2(box.position.x+19,box.get_center().y)
-		S.stamp(b,Rect2(p-Vector2(0,d*.5),Vector2.ONE*d),item.id,ink if active else S.SHELL)
-		var x:=box.position.x+d+38.
-		var max_width:=box.end.x-x-30.
-		S.fit(b,Vector2(x,p.y-13.),item.name,23,max_width,ink,b.strong)
-		S.fit(b,Vector2(x,p.y+14.),item.note,19,max_width,secondary)
-		if active or b.hovered==id:b.chevron(Vector2(box.end.x-18,p.y),Vector2.RIGHT,7.,S.DARK_ACCENT if active else S.ACCENT,2.5)
-	Cards.desk(b,info,b.current(),map)
 
 func _focus(b,r:Rect2,active:bool,hover:bool)->void:
 	if active:

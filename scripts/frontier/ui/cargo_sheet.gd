@@ -1,0 +1,269 @@
+extends RefCounted
+## Shipping manifest. The open pack on the left and the specimen slip on
+## the right both refer to the live order, including its reserved parts.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const F:=preload("res://scripts/frontier/ui/folio.gd")
+const Art:=preload("res://scripts/frontier/ui/studies.gd")
+
+static func draw(b)->void:
+	var leaves:=F.leaves(b,.518)
+	var left:=leaves[0]
+	var sheet:=leaves[1]
+	var transfer:bool=b.page=="transfer"
+	var pad:bool=b.inputs.pad
+	var frame:=F.heading(b,left,"swap" if transfer else "pack","" if transfer else "Inventory")
+	if not b.manifest.active(b):
+		_companions(b,left,frame,sheet)
+		return
+	b.manifest.draw(b,frame)
+	var keys:=[["D-pad" if pad else "WASD","Select"],["LB RB" if pad else "Q E","Tab"],
+		["RS ↔" if pad else "F","Filter"],["RS ↕" if pad else "Z","Sort"]]
+	if b.has_amount():
+		keys.append(["LT RT" if pad else "← →","Quantity"])
+		keys.append(["RS" if pad else "Ctrl A","All"])
+	if b.amount_edit:keys=[["0–9","Quantity"],["Enter","Set amount"],["Esc","Undo"]]
+	F.keys(b,left,keys)
+	var e:Dictionary=b.current()
+	if e.is_empty():
+		var filtered:bool=b.query!="" or b.context.get("family",0)>0
+		var pack:bool=not transfer or b.tab==1
+		var phrase:="Try another search or show all materials." if filtered else "Gather samples or take finished parts from a machine." if pack else "Use Store to move parts here from your pack."
+		D.heading(b,sheet,"Inventory","No matches" if filtered else "Pack empty" if pack else "Hold empty")
+		D.note(b,sheet.grow_individual(0,-158.,0,0),phrase)
+		return
+	if transfer and e.id.begins_with("stack/"):e=b.manifest.projected(b,e)
+	var area:=sheet
+	if e.verb!="" or e.aux!="":
+		F.actions(b,sheet,e)
+		area=area.grow_individual(0,0,0,-83.)
+	if b.has_amount():
+		F.counter(b,Rect2(area.position.x,area.end.y-58.,area.size.x,58.),"Quantity",true)
+		area=area.grow_individual(0,0,0,-76.)
+	if e.id.begins_with("stack/"):
+		_stack(b,area,e,transfer)
+		return
+	if e.id in ["supply","supply_next","make_room"]:
+		_queued(b,area,e)
+		return
+	D.heading(b,sheet,b.title,e.name)
+	D.note(b,area.grow_individual(0,-145.,0,0),e.description)
+
+static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
+	var key:String=e.id.trim_prefix("stack/")
+	var info:Dictionary=b.w.net.items[key]
+	var take:bool=transfer and b.tab==0
+	var stock:Dictionary=b.w.ops.stock(b.subject() if take else 1)
+	var count:int=stock.get(key,0)
+	var measure:float=info.kg*count
+	var group:String=info.group
+	D.heading(b,r,group.capitalize(),e.name,"In storage" if take else "In pack")
+	var h:=clampf(r.size.y*.398,205.,318.)
+	var face:=Rect2(r.position+Vector2.DOWN*125.,Vector2(r.size.x,h))
+	var part_space:=face.size.x*.515
+	var plate:=Rect2(face.position,Vector2(part_space,h))
+	Art.study(b,plate,key)
+	var w:=face.size.x-part_space-25.
+	var point:=Vector2(plate.end.x+25.,plate.get_center().y)
+	var limit:=30. if w<305. else 36.
+	var total:="× "+str(count)
+	D.fit(b,point-Vector2.DOWN*limit*1.65,total,74,w,D.INK,D.TITLE)
+	D.rule(b,point-Vector2.DOWN*9.,w)
+	for i in 2:
+		var at:=point+Vector2.DOWN*(limit*(i+1)-6.)
+		var width:=w*.38
+		D.fit(b,at,"Stack" if i else "Unit",23,width,D.NOTE)
+		D.fit(b,at+Vector2.RIGHT*w,"%.2f kg"%(measure if i else info.kg),25,w-width,D.INK,D.TITLE,1.)
+	var body:String=e.description.get_slice("\n\n",0)
+	body=e.description.substr(body.length()+2).strip_edges()
+	var area:=r.grow_individual(0,-(125.+h+13.),0,0)
+	if not transfer:
+		var footer:=clampf(area.size.y-68.,157.,257.)
+		b.manifest.recipes(b,Rect2(area.position,Vector2(area.size.x,footer)),key)
+		area=area.grow_individual(0,-footer-9.,0,0)
+		D.note(b,area,body,21)
+		return
+	if "room" in e:
+		body=body.substr(body.find("\n")+1).strip_edges()
+		area=_reserved(b,area,e,count,info.fluid)
+	elif "move" in e:
+		var axis:=area.position+Vector2(0,28.)
+		var cap:=area.size.x*.366
+		D.rule(b,area.position,area.size.x)
+		D.fit(b,axis,b.title if take else "Pack",24,cap,D.INK,D.TITLE)
+		D.fit(b,axis+Vector2.RIGHT*area.size.x,"Pack" if take else b.title,24,cap,D.INK,D.TITLE,1.)
+		var mid:=axis+Vector2.RIGHT*area.size.x*.5
+		b.copy(mid-Vector2(18.,0.),str(e.move),26,D.GREEN,D.TITLE,.5)
+		D.Marks.draw(b,"forward",Rect2(mid+Vector2(17.,-17.),Vector2.ONE*34.),D.GREEN)
+		area=area.grow_individual(0,-59.,0,0)
+	if "blocked" in e:
+		D.fit(b,area.position+Vector2.DOWN*13.,e.blocked,22,area.size.x,D.RED,b.strong)
+		area=area.grow_individual(0,-37.,0,0)
+	if e.get("spare",0)>0:
+		var label:="Move %d spare"%e.spare if "room" in e else "Move stack   ×%d"%e.spare
+		var shortcut:="LS" if b.inputs.pad else "Shift Enter"
+		var button:=Rect2(area.position.x,area.end.y-55.,minf(411.,area.size.x),55.)
+		D.button(b,button,"quick",label,shortcut)
+		area=area.grow_individual(0,0,0,-62.)
+	D.note(b,area,body,21)
+
+static func _reserved(b,r:Rect2,e:Dictionary,count:int,fluid:bool)->Rect2:
+	var slots:=[e.room.next,e.room.later,e.room.free]
+	var names:=["Next run","Later runs","Free to take"]
+	var cell:=r.size.x/3.
+	var x:=r.position.x
+	for i in 3:
+		var point:=r.position+Vector2(i*cell,15.)
+		var ink:Color=[D.RED,D.NOTE,D.GREEN][i]
+		D.fit(b,point,names[i],21,cell-64.,D.INK,b.strong)
+		b.copy(point+Vector2(cell-16.,0.),str(slots[i]),25,ink,D.TITLE,1.)
+		var width:float=r.size.x*slots[i]/maxi(count,1)
+		if width>0.:b.draw_rect(Rect2(x,point.y+26.,maxf(1.,width-3.),10.),ink)
+		x+=width
+	r=r.grow_individual(0,-71.,0,0)
+	var deficit:int=e.get("move",mini(count,b.quantity()))-e.room.free
+	if deficit>0 and not fluid:
+		var warning:="This move takes %d reserved part%s."%[deficit,"s" if deficit>1 else ""]
+		D.fit(b,r.position+Vector2.DOWN*13.,warning,22,r.size.x,D.RED,b.strong)
+		r=r.grow_individual(0,-37.,0,0)
+	return r
+
+static func _queued(b,r:Rect2,e:Dictionary)->void:
+	var w:Node=b.w
+	var queue:Dictionary=w.net.queue_window(b.subject())
+	var release:bool=e.id=="make_room"
+	var one:bool=e.id=="supply_next"
+	var title:="Make room" if release else "Next order" if one else "Load orders"
+	D.heading(b,r,b.title,title,e.readout)
+	r=r.grow_individual(0,-137.,0,0)
+	if queue.is_empty() or (release and not e.has("quote")):
+		D.note(b,r,e.description)
+		return
+	var plan:Dictionary=w.ops.queue_load(b.subject(),one)
+	var buffer:Dictionary=plan.buffer
+	var stock:Dictionary=w.ops.stock(b.subject())
+	var parts:Dictionary=e.quote.parts if release else plan.ready
+	var n:int=w.net.total(parts)
+	var product:String=w.net.recipes[queue.recipe].name if queue.order else "Workshop"
+	var view:=clampf(r.size.y*.32,155.,222.)
+	var rect:=Rect2(r.position,Vector2(view,view))
+	if queue.order:Art.study(b,rect,F.S.product(w,queue.recipe))
+	else:D.Marks.draw(b,"production",rect.grow(-26.),D.NOTE)
+	var axis:=Vector2(rect.end.x+23.,rect.get_center().y)
+	var span:=r.end.x-axis.x
+	D.fit(b,axis-Vector2.DOWN*52.,product,36,span,D.INK,D.TITLE)
+	var status:="%d runs left"%queue.runs if queue.order else "Idle"
+	D.fit(b,axis-Vector2.DOWN*10.,status,23,span,D.NOTE)
+	var goal:="Unload %d parts   /   %.2f kg"%[n,e.quote.kg] if release else "Load %d of %d parts"%[n,w.net.total(plan.due)]
+	if not release and not n:goal=plan.reason
+	D.fit(b,axis+Vector2.DOWN*42.,goal,26,span,D.RED if release or (not n and not plan.due.is_empty()) else D.GREEN,b.strong)
+	var p:=r.position+Vector2.DOWN*(view+27.)
+	var names:=["Stored","In use","On way","Free"] if r.size.x<735. else ["Stored","In process","Incoming","Free"]
+	var figures:=[buffer.stored,buffer.processing,buffer.incoming,buffer.free]
+	var cell:=r.size.x*.25
+	for i in names.size():
+		var point:=p+Vector2.RIGHT*i*cell
+		D.fit(b,point,names[i],20,cell-b.measure(str(figures[i]),24,D.TITLE)-21.,D.NOTE)
+		b.copy(point+Vector2.RIGHT*(cell-13.),str(figures[i]),24,D.RED if i==3 and queue.blocked else D.INK,D.TITLE,1.)
+	var rail:=Rect2(p+Vector2.DOWN*28.,Vector2(r.size.x,12.))
+	F.band(b,rail,1.-float(buffer.free)/buffer.capacity,D.RED if queue.blocked else D.GREEN,buffer.capacity)
+	var guidance:="Other orders stay in your pack." if one else "Inputs for the next run have priority."
+	if release:guidance="Keep the next run’s inputs. Bring the missing parts, then use Store → Next order."
+	elif queue.blocked:guidance="Free %d more slots to start %s."%[queue.blocked,product]
+	elif plan.due.is_empty():guidance="All requested inputs are covered."
+	var area:=r.grow_individual(0,-view-99.,0,-74.)
+	var foot:=Vector2(area.position.x,area.end.y+16.)
+	var lines:PackedStringArray=b.wrap_text(guidance,21,r.size.x)
+	for i in mini(2,lines.size()):
+		D.fit(b,foot+Vector2.DOWN*27.*i,lines[i],21,r.size.x,D.RED if queue.blocked and not release else D.NOTE)
+	var order:Array=parts.keys() if release else queue.gap.keys()
+	if not release:
+		for source in [parts,plan.due]:
+			for k in source:
+				if k not in order:order.append(k)
+	if order.is_empty():return
+	var at:=area.position+Vector2.DOWN*13.
+	var cols:=[r.size.x*.629,r.size.x*.81,r.size.x]
+	var labels:=["Stored","Leave","Take"] if release else ["Next run","Order" if one else "Queue","Load"]
+	b.copy(at,"Parts to unload" if release else "Missing inputs",22,D.INK,b.strong)
+	for i in 3:b.copy(at+Vector2.RIGHT*cols[i],labels[i],20,D.NOTE,b.strong,1.)
+	D.rule(b,at+Vector2.DOWN*24.,r.size.x,D.INK,2.)
+	var limit:=maxi(1,floori((area.size.y-38.)/58.))
+	var start:=0
+	if limit<order.size():
+		limit=maxi(1,floori((area.size.y-95.)/58.))
+		F.pager(b,area,ceili(float(order.size())/limit))
+		start=b.note_index*limit
+	for k in order.slice(start,start+limit):
+		at.y+=58.
+		Art.specimen(b,k,at+Vector2.RIGHT*25.,52.)
+		D.fit(b,at+Vector2.RIGHT*64.,w.item(k),22,cols[0]-153.,D.INK,b.strong)
+		var qty:int=parts.get(k,0)
+		var figures_row:=[stock[k],stock[k]-qty,qty] if release else [queue.gap.get(k,0),plan.due.get(k,0),qty]
+		for j in 3:
+			var ink:=D.GREEN if j==2 and qty else D.RED if j==0 and figures_row[0] and not release else D.INK
+			b.copy(at+Vector2.RIGHT*cols[j],str(figures_row[j]) if figures_row[j] or release else "–",24,ink,D.TITLE,1.)
+		D.rule(b,at+Vector2.DOWN*28.,r.size.x)
+
+static func _emblem(b,id:String)->Array:
+	if id.begins_with("near/"):
+		var site:Dictionary=b.w.works.sites.get(int(id.get_slice("/",1)),{})
+		return ["design",site.kind] if site else ["mark","inventory"]
+	var art:={"cell":"cell","gas":"cartridge","thrust":"suit_pack","craft":"toolkit","walk":"dust_boot"}
+	if art.has(id):return ["item",art[id]]
+	return ["mark","locator" if id=="locator" else "pack"]
+
+static func _companions(b,left:Rect2,frame:Rect2,r:Rect2)->void:
+	b.manifest.mass(b,Rect2(frame.position,Vector2(frame.size.x,77.)))
+	F.index(b,frame.grow_individual(0,-79.,0,0),_emblem,106. if b.tab==1 else 85.)
+	F.footer(b,left)
+	var e:Dictionary=b.current()
+	if e.is_empty():
+		D.heading(b,r,"Inventory","No matches")
+		D.note(b,r.grow_individual(0,-144.,0,0),"Clear the search to see all entries.")
+		return
+	D.heading(b,r,b.tabs[b.tab],e.name,e.readout if e.readout!="" else e.note if b.tab==1 else "")
+	F.actions(b,r,e)
+	r=r.grow_individual(0,-127.,0,-88. if e.verb!="" or e.aux!="" else 0.)
+	if e.id.begins_with("near/"):
+		var stock:Dictionary=b.w.ops.stock(int(e.id.get_slice("/",1)))
+		_nearby(b,r,stock)
+		return
+	var key:=_emblem(b,e.id)
+	if key[0]=="item":
+		var side:=minf(r.size.x*.57,r.size.y*.519)
+		var box:=Rect2(r.get_center().x-side*.5,r.position.y+12.,side,side)
+		Art.study(b,box,key[1])
+		r=r.grow_individual(0,-side-49.,0,0)
+		var pilot=b.w.pilot
+		var slot:Dictionary={
+			"cell":["Suit charge",pilot.charge],
+			"gas":["Oxygen",pilot.reserve/pilot.EVA_SECONDS],
+			"thrust":["Propellant",pilot.propellant/180.],
+			"craft":["Pack mass",pilot.load_kg()/pilot.load_limit],
+			"walk":["Oxygen",pilot.reserve/pilot.EVA_SECONDS],
+		}
+		var reading:Array=slot[e.id]
+		b.copy(r.position,reading[0],29,D.INK,D.TITLE)
+		b.copy(Vector2(r.end.x,r.position.y),"%d%%"%roundi(reading[1]*100.),29,D.INK,D.TITLE,1.)
+		F.band(b,Rect2(r.position+Vector2.DOWN*33.,Vector2(r.size.x,11.)),reading[1],D.GREEN,20)
+		r=r.grow_individual(0,-77.,0,0)
+	D.note(b,r,e.description,24)
+
+static func _nearby(b,r:Rect2,stock:Dictionary)->void:
+	var mass:float=b.w.pilot.mass(stock)
+	D.fit(b,r.position+Vector2.DOWN*31.,"%.2f kg"%mass if stock else "Empty",36,r.size.x,D.INK,D.TITLE)
+	r=r.grow_individual(0,-81.,0,0)
+	var limit:=maxi(1,floori(r.size.y/66.))
+	var offset:=0
+	if stock.size()>limit:
+		limit=maxi(1,floori((r.size.y-64.)/66.))
+		F.pager(b,r,ceili(float(stock.size())/limit))
+		offset=b.note_index*limit
+	var at:=r.position+Vector2.DOWN*32.
+	for k in b.manifest.sorted_keys(b,stock).slice(offset,offset+limit):
+		Art.specimen(b,k,at+Vector2.RIGHT*32.,60.)
+		D.fit(b,at+Vector2.RIGHT*86.,b.w.item(k),25,r.size.x-301.,D.INK,b.strong)
+		D.fit(b,at+Vector2.RIGHT*(r.size.x-138.),"× %d"%stock[k],25,70.,D.INK,D.TITLE,1.)
+		b.copy(at+Vector2.RIGHT*r.size.x,"%.2f kg"%(stock[k]*b.w.net.items[k].kg),21,D.NOTE,b.strong,1.)
+		D.rule(b,at+Vector2.DOWN*32.,r.size.x)
+		at.y+=66.

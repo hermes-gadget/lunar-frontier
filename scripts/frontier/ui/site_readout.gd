@@ -1,0 +1,175 @@
+extends RefCounted
+## Installation strip. Read the cached proposal from the actual projector;
+## the strip never performs another collision or supply query.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+
+static func draw(b,dock:float)->Rect2:
+	var w:Node=b.w
+	var kit=w.work
+	var projection:bool=kit.tool in ["place","stamp"]
+	var has_site:bool=projection and not kit._active.is_empty()
+	var missing:Dictionary=kit.shortage()
+	var ready:bool=kit.problem==""
+	var tone:Color=b.ok if ready else Color("ffcd7d") if missing else b.warn
+	var name:String=kit.title
+	var detail:String=kit.subtitle
+	var stage:=""
+	var facts:=PackedStringArray()
+	var bill:={}
+	var mark:=kit.tool as String
+	if projection:
+		name=w.works.cards[kit.kind].name if kit.tool=="place" else w.works.templates[kit.plan_index].name
+		if kit.tool=="place" and kit.first_recipe!="" and kit.recipes.size()>1:
+			name+="    /    "+w.net.recipes[kit.first_recipe].name
+			if kit.first_runs>0:name+=" ×%d"%kit.first_runs
+		if kit.tool=="stamp":
+			mark="blueprints"
+			if kit.terminals:name+="    /    %d external"%kit.terminals.size()
+		var group:bool=kit.tool=="place" and kit.kind in w.hab.catalog and kit.style!="single"
+		if group:name+="    /    "+kit.style.capitalize()+" ×%d"%maxi(1,kit._active.size())
+		stage="Ready" if ready else "Blocked"
+		if missing:stage="%d short"%w.net.total(missing)
+		if not has_site:detail=kit.problem
+		else:
+			var pos:Vector3=kit._active[0].pos
+			facts.append("%.1f m"%pos.distance_to(w.camera.global_position))
+			facts.append("%03d°"%posmod(kit.yaw*90,360))
+			if kit._offset!=0.:facts.append("%+.2f m"%kit._offset)
+			if kit.locked:facts.append("Locked")
+			elif kit._fine:facts.append("Precision")
+			if missing:
+				bill=missing
+				detail=""
+			elif ready:
+				bill=kit._proposal.receipt.paid
+				detail=kit.subtitle.get_slice("    /    ",0)
+	elif kit.tool=="earth":
+		stage="Clear" if ready else "Blocked"
+		mark="earth"
+		if not ready:detail=kit.problem
+	elif kit.tool=="link":
+		mark=kit.kind
+		if not ready:detail=kit.problem
+	elif kit.tool=="selection":mark="build"
+	if name=="":name="Field kit"
+	# The gloves track vertical FOV. Keep the raised wrist scanner and
+	# the pointing fingertips clear, even on a wider or taller display.
+	var left:=maxf(425.,b.center.x-b.span.y*.331)
+	var right:=minf(b.span.x-425.,b.center.x+b.span.y*.405)
+	var width:=minf(980.,right-left)
+	var usable:=width-46.
+	var goods:=_parts(b,bill,usable,detail)
+	var rows:=PackedStringArray()
+	if goods.is_empty() and detail!="" and detail!=name:rows=b.wrap_text(detail,22,usable)
+	var count:=maxi(goods.size(),mini(3,rows.size()))
+	var h:=125.+count*(42. if goods else 29.)
+	var box:=Rect2((left+right-width)*.5,dock-h,width,h)
+	b.draw_rect(box,Color("0e181dfb") if b.contrast else Color("121e24f5"))
+	b.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),tone)
+	var p:=box.position+Vector2(21.,31.)
+	var icon:=Rect2(p-Vector2(0.,28.),Vector2.ONE*60.)
+	if kit.tool=="place":D.Prints.draw(b,kit.kind,icon)
+	else:D.Marks.draw(b,mark,icon.grow(-12.),tone)
+	var x:=box.end.x-20.
+	if stage:
+		b.copy(Vector2(x,p.y),stage,27,tone,D.TITLE,1.)
+		x-=b.measure(stage,27,D.TITLE)+28.
+	var title:Vector2=p+Vector2.RIGHT*72.
+	var avail:=x-title.x
+	var metrics:="    ".join(facts)
+	while not facts.is_empty() and b.measure(metrics,22)+b.measure(name,26,D.TITLE)+23.>avail:
+		facts.remove_at(0)
+		metrics="    ".join(facts)
+	if not metrics.is_empty():
+		b.copy(Vector2(x,p.y+1.),metrics,22,D.SILVER,null,1.)
+		avail-=b.measure(metrics,22)+23.
+	D.fit(b,title,name,32,avail,D.LIGHT,D.TITLE)
+	var at:=box.position+Vector2(24.,66.)
+	if goods:
+		for line in goods:
+			var px:=at.x
+			for item in line:
+				if item.key!="":
+					D.Parts.draw(b,item.key,Rect2(px,at.y,40.,40.))
+					px+=45.
+				b.copy(Vector2(px,at.y+20.),item.title,21,D.LIGHT if not missing else Color("ffe3ad"))
+				px+=b.measure(item.title,21)+20.
+			at.y+=42.
+	else:
+		for i in count:
+			var text:String=rows[i] if i<2 or rows.size()<=3 else " ".join(rows.slice(2))
+			D.fit(b,at+Vector2.DOWN*(15.+i*29.),text,22,usable,D.LIGHT if ready else tone)
+	D.rule(b,Vector2(box.position.x+21.,box.end.y-49.),width-42.,D.STEEL)
+	_hints(b,Vector2(box.position.x+21.,box.end.y-23.),usable,kit,not missing.is_empty())
+	if has_site and not kit.anchor.is_empty():_anchor(b,kit.anchor.pos,box.position.y)
+	return box
+
+static func _parts(b,bill:Dictionary,width:float,source:String)->Array:
+	if bill.is_empty():return []
+	var pieces:=[]
+	if source!="":pieces.append({"key":"","title":source})
+	for key in bill:pieces.append({"key":key,"title":"%d × "%bill[key]+b.w.item(key)})
+	var lines:=[]
+	for compact in [false,true]:
+		lines=[[]]
+		var used:=0.
+		for entry in pieces:
+			if compact and entry.key!="":entry.title=str(bill[entry.key])
+			if entry.key=="" and b.measure(entry.title,21)>width*.57:entry.title="Local stock"
+			var size:float=b.measure(entry.title,21)+(0. if entry.key=="" else 45.)
+			if used+size>width and used>0.:
+				lines.append([])
+				used=0.
+			lines.back().append(entry)
+			used+=size+20.
+		if lines.size()==2 and lines[0].size()>lines[1].size()+1:
+			var last:Dictionary=lines[0].back()
+			var next:float=b.measure(last.title,21)+(0. if last.key=="" else 45.)
+			if used+next<=width:lines[1].push_front(lines[0].pop_back())
+		if lines.size()<=2:return lines
+	var limited:Array=lines[0]
+	return [limited,[{"key":"","title":"+ %d more    /    Open the parts plan for all materials."%(pieces.size()-limited.size())}]]
+
+static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
+	var input=b.w.controls
+	var edge:=p.x+width
+	var keys:=[]
+	var title:="Place"
+	if kit.tool=="place" and kit.style!="single" and kit.kind in b.w.hab.catalog:
+		title="Set anchor" if kit.anchor.is_empty() else "Build"
+	if kit.tool=="earth":title="Cut" if kit.kind in ["tunnel","dig"] else "Fill" if kit.kind=="fill" else "Grade"
+	if shortage:keys.append([input.hint("wheel")+" → "+("RS" if input.pad else "P"),"Plan parts"])
+	elif kit.tool in ["place","stamp","earth"]:keys.append([input.hint("action"),title])
+	match kit.tool:
+		"place","stamp","earth":
+			var rotate:String=input.hint("left")+" "+input.hint("right")
+			keys.append([rotate,"Rotate"])
+			keys.append([input.hint("survey"),"Unlock" if kit.locked else "Lock aim" if width>680. else "Lock"])
+			if not kit.anchor.is_empty():keys.append([input.hint("back"),"Reset anchor"])
+			if not input.pad:keys.append(["Wheel","Height"])
+			if kit.anchor.is_empty():keys.append([input.hint("slow"),"Precision"])
+		"link":
+			keys.append([input.hint("action"),"Connect" if kit.start else "Pick source"])
+			if kit.start:
+				keys.append([input.hint("survey"),"Waypoint"])
+				keys.append([input.hint("back"),"Undo point"])
+		"selection":
+			keys.append([input.hint("action"),"Deselect" if kit.target in kit.selection else "Select"])
+			keys.append([input.hint("survey"),"Review"])
+		_:keys.append([input.hint("action"),kit.tool.capitalize()])
+	for item in keys:
+		var extent:float=b.measure(item[0],20,b.strong)+b.measure(item[1],21)+33.
+		if p.x+extent>edge:break
+		p.x+=D.key(b,p,item[0],true)+9.
+		b.copy(p,item[1],21,D.LIGHT)
+		p.x+=b.measure(item[1],21)+24.
+
+static func _anchor(b,point:Vector3,top:float)->void:
+	var camera:Camera3D=b.w.camera
+	if camera.is_position_behind(point):return
+	var p:Vector2=camera.unproject_position(point)/b.units
+	if p.y<205. or p.y>top-40.:return
+	p.x=clampf(p.x,39.,b.span.x-39.)
+	b.draw_circle(p,16.,D.INK,true,-1.,true)
+	b.draw_circle(p,12.,Color("ffcf77"),true,-1.,true)
+	b.draw_circle(p,5.,D.INK,true,-1.,true)

@@ -9,9 +9,11 @@ var finish:=-1
 var _base:=0.
 var _model_origin:=Vector3.ZERO
 var _radius:=1.
+var projected:=Rect2()
+var base_y:=0.
 
 func _init()->void:
-	size=Vector2i(512,416)
+	size=Vector2i(640,480)
 	own_world_3d=true
 	transparent_bg=true
 	handle_input_locally=false
@@ -53,6 +55,7 @@ func present(w:Node,kind:String,colour:int)->void:
 	for item:GeometryInstance3D in display.get_children():
 		var rect:=item.transform*item.get_aabb()
 		bounds=rect if not bounds.has_volume() else bounds.merge(rect)
+	base_y=bounds.position.y
 	_model_origin=bounds.get_center()
 	_radius=maxf(bounds.size.length(),.5)
 	_base=-.81 if kind in ["hearth","crew_wing","workshop","kestrel"] else -.62
@@ -69,4 +72,10 @@ func view(angle:float)->void:
 		box=rect if not box.has_volume() else box.merge(rect)
 	camera.size=maxf(.15,maxf(box.size.y,box.size.x*size.y/size.x)*1.1)
 	camera.position+=camera.basis*Vector3(box.get_center().x,box.get_center().y,0.)
+	var extent:=Vector2(box.size.x,box.size.y)*size.y/camera.size
+	projected=Rect2((Vector2(size)-extent)*.5,extent)
 	render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func on_sheet(p:Vector3)->Vector2:
+	var local:=camera.transform.affine_inverse()*p
+	return Vector2(size)*.5+Vector2(local.x,-local.y)*size.y/camera.size

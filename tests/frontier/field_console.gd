@@ -50,6 +50,7 @@ func _pack()->void:
 	await capture("10-desk")
 	if not await click("row/inventory"):return
 	verify(b.page=="inventory" and b.tab==0,"Open the pack from the desk with a single click")
+	verify(not b.view.map.visible,"Hide relief map on a child page")
 	await _loop()
 	if not await _select("stack/wire"):return
 	await capture("11-pack")
@@ -115,6 +116,12 @@ func _pack()->void:
 	var old:Dictionary=w.pilot.cargo.duplicate()
 	b._pointer_action(b.hit(point))
 	verify(w.pilot.cargo==old and b.message.contains("changed"),"A removed stack cannot activate its neighbour")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	if not verify(b.tab==1 and b.current().id=="cell","Inspect suit equipment with shoulder"):return
+	await capture("13-suit")
+	if not await click("tab/2"):return
+	if not verify(b.tab==2 and not b.rows.is_empty(),"Nearby stock tab can be clicked"):return
+	await capture("14-local")
 	b.close()
 
 func _commission()->bool:
@@ -137,6 +144,8 @@ func _transfer()->void:
 	var m:Dictionary=w.net.machines[press]
 	b.open("transfer",{"id":press})
 	await _loop()
+	if not await _select("make_room"):return
+	await capture("19-release")
 	if not await _select("stack/mesh"):return
 	await capture("20-take")
 	verify(b.current().room.free==3,"Identify stock beyond all orders")

@@ -3,7 +3,7 @@ extends RefCounted
 const Minerals:=preload("res://scripts/frontier/ui/mineral_icons.gd")
 const SHEET:=preload("res://assets/identity/components.png")
 const COLUMNS:=16
-const TILE:=128
+const TILE:=256
 const INDEX:={
 	"adapter":0,"aerogel":1,"aggregate":2,"air":3,"air_loop":4,
 	"alloy":5,"alternator":6,"ammonia":7,"anchor":8,"anode":9,

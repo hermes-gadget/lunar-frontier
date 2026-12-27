@@ -55,6 +55,7 @@ var _paths:=[]
 var terminals:=[]
 var _last_ray:={}
 var _ghost:Node3D
+var _repeats:Array[Node3D]=[]
 var _ghost_kind:=""
 var _signal:=ShaderMaterial.new()
 const READY:=Color("6af1d2")
@@ -496,6 +497,10 @@ func footer()->String:
 	if tool in ["selection","sample","dismantle"]:return "%s   Apply    %s   Finish    %s   Options"%[ctl.hint("action"),ctl.hint("back"),ctl.hint("wheel")]
 	return "%s  Place    %s / %s  Rotate    %s  Lock    %s  Adjust    %s  Cancel"%[ctl.hint("action"),ctl.hint("left"),ctl.hint("right"),ctl.hint("survey"),ctl.hint("wheel"),ctl.hint("back")]
 
+func shortage()->Dictionary:
+	if tool not in ["place","stamp"] or _active.is_empty():return {}
+	return _proposal.get("receipt",{}).get("missing",{})
+
 func preview(dt:float)->void:
 	_repeat-=dt
 	_cooldown-=dt
@@ -507,16 +512,21 @@ func preview(dt:float)->void:
 	_stroke.clear_surfaces()
 	_glow.clear_surfaces()
 	if _ghost:_ghost.hide()
+	for mesh in _repeats:mesh.hide()
 	if _boxes.is_empty() and _paths.is_empty():return
 	var tint:=READY if problem=="" else FAIL
-	if tool=="dismantle":tint=PALE
+	if tool=="dismantle" or not shortage().is_empty():tint=PALE
 	var model:=false
 	if _active.size()==1 and tool in ["place","stamp"]:model=_hologram(_active[0],tint)
 	elif tool=="stamp" and not _active.is_empty():model=_assembly(tint)
+	elif tool=="place" and _active.size()>1:model=_repeat_models(tint)
 	_stroke.surface_begin(Mesh.PRIMITIVE_LINES)
 	if not model and not _boxes.is_empty():_glow.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for bounds:AABB in _boxes:
 		if model:
+			if _active.size()>1 or bounds.size.y<.65:
+				for edge in [[2,3],[3,7],[7,6],[6,2]]:
+					_segment(bounds.get_endpoint(edge[0]),bounds.get_endpoint(edge[1]),tint)
 			for idx in [0,1,4,5]:
 				var pt:=bounds.get_endpoint(idx)
 				for axis in [1,2,4]:
@@ -543,6 +553,10 @@ func _segment(a:Vector3,b:Vector3,tint:Color)->void:
 	_stroke.surface_add_vertex(b)
 
 func _clear_ghost()->void:
+	for mesh in _repeats:
+		mesh.hide()
+		mesh.queue_free()
+	_repeats.clear()
 	if _ghost:
 		_ghost.hide()
 		_ghost.queue_free()
@@ -560,6 +574,27 @@ func _hologram(piece:Dictionary,tint:Color)->bool:
 	_ghost.position=piece.pos
 	_ghost.rotation.y=piece.yaw*PI*.5
 	_ghost.show()
+	return true
+
+func _repeat_models(tint:Color)->bool:
+	# A short run uses the actual kit model at every projected transform.
+	# Large floors retain the cheap volume preview. Share meshes and shader
+	# state while the endpoint moves instead of spawning nodes each frame.
+	var count:=_active.size()
+	if count>(12 if w.quality==0 else 32):return false
+	if not _hologram(_active[0],tint):return false
+	if count*_ghost.get_child_count()>(230 if w.quality==0 else 850):
+		_ghost.hide()
+		return false
+	for i in range(1,count):
+		if _repeats.size()<i:
+			var model:Node3D=_ghost.duplicate(0)
+			add_child(model)
+			_repeats.append(model)
+		var image:=_repeats[i-1]
+		image.position=_active[i].pos
+		image.rotation.y=_active[i].yaw*PI*.5
+		image.show()
 	return true
 
 func _assembly(tint:Color)->bool:

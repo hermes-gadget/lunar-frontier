@@ -12,24 +12,25 @@ const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
 const DESK:={
-	"orders":["Programme","Deliveries and operating milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
-	"craft":["Field fabricator","Turn samples into structural parts","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
-	"inventory":["Inventory","Pack, supplies and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
-	"locator":["Stock finder","Locate stored materials and parts","Search stored cargo by material. Mark a machine, field case, depot or parked vehicle. Collect what you need on site."],
+	# Keep the two columns in navigation order. A tracked list goes first.
+	"orders":["Programme","Orders and milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
+	"inventory":["Inventory","Pack and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
+	"craft":["Field fabricator","Make parts by hand","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
+	"locator":["Stock finder","Find stored materials","Search stored cargo by material. Mark a machine, field case, depot or parked vehicle. Collect what you need on site."],
 	"packing":["Packing list","Prepare an expedition","Combine buildings and supplies. Check the weight, plan shared ingredients, then load your pack or a parked rover."],
-	"build":["Construction","Architecture and industrial facilities","Choose a design and aim at the terrain. Turn the projection, then lock it for precise adjustment. All materials stay local."],
-	"blueprints":["Design library","Record, name and reuse layouts","Select installed pieces to save an arrangement of machines, structures and internal connections. Place another copy with local supplies."],
-	"links":["Networks","Belts, power leads, pipes and lifts","Connect the output terminal first. Add route points over rough terrain. A link carries only what its destination accepts."],
-	"atlas":["Polar atlas","Survey, geology and live networks","View recent scanner returns and leave a pin on your visor."],
-	"catalog":["Process index","Find a product or trace an ingredient","Inspect rates, power and the machines required for each process. The planner suggests a bill using local stock."],
-	"grid":["Power forecast","Load, reserves and shadow","Review each electrical island, stored energy, the next solar event and predicted generation."],
-	"sites":["Settlements","Inspect, locate or operate a relay","Visit a powered mast before using it from home. Remote construction requires research and a stocked local depot."],
-	"research":["Research","Upgrade tools and analyse lost equipment","Use the field bench inside Hearth and fit a lab to your home to unlock alternate processing methods."],
-	"dispatch":["Freight","Surface routes and interdistrict trains","Drive a route with Kestrel and record the trail. Assign a Tern service or lay an electrified line between bulk stations."],
-	"port":["Spaceport","Tanker service and departure","Bring a permanent launch apron online. Replenish the local tanks and dispatch repeated service flights."],
-	"shift":["Shift clock","Advance to the next event","Stop time compression at a forecast hazard or low reserve. When you are inside a powered room, your suit recharges."],
-	"reference":["Field manual","Controls and engineering references","Read the field notes at any time. Guidance intensity is adjustable in Settings."],
-	"earth":["Excavation","Cut a tunnel, grade a pad or place spoil","Select a tool here or hold Field kit and choose Excavate. Adjust the width and slope in Tool options. The suit cutter consumes battery charge."]
+	"atlas":["Polar atlas","Terrain and scanner results","View recent scanner returns and leave a pin on your visor."],
+	"research":["Research","Upgrades and discoveries","Use the field bench inside Hearth and fit a lab to your home to unlock alternate processing methods."],
+	"shift":["Shift clock","Wait for the next event","Stop time compression at a forecast hazard or low reserve. When you are inside a powered room, your suit recharges."],
+	"reference":["Field manual","Controls and field notes","Read the field notes at any time. Guidance intensity is adjustable in Settings."],
+	"build":["Construction","Structures and machines","Choose a design and aim at the terrain. Turn the projection, then lock it for precise adjustment. All materials stay local."],
+	"earth":["Excavation","Grade, cut and fill","Select a tool here or hold Field kit and choose Excavate. Adjust the width and slope in Tool options. The suit cutter consumes battery charge."],
+	"blueprints":["Design library","Save and reuse layouts","Select installed pieces to save an arrangement of machines, structures and internal connections. Place another copy with local supplies."],
+	"links":["Networks","Power, belts and pipes","Connect the output terminal first. Add route points over rough terrain. A link carries only what its destination accepts."],
+	"catalog":["Process index","Recipes and production rates","Inspect rates, power and the machines required for each process. The planner suggests a bill using local stock."],
+	"grid":["Power forecast","Loads and reserves","Review each electrical island, stored energy, the next solar event and predicted generation."],
+	"sites":["Settlements","Outposts and relays","Visit a powered mast before using it from home. Remote construction requires research and a stocked local depot."],
+	"dispatch":["Freight","Terns, trains and hoppers","Drive a route with Kestrel and record the trail. Assign a Tern service or lay an electrified line between bulk stations."],
+	"port":["Spaceport","Tankers and departures","Bring a permanent launch apron online. Replenish the local tanks and dispatch repeated service flights."],
 }
 const HELP:=[
 	["First breath","The wreck has no supplies. Hold the scanner key to choose a mineral. Pulse again to refresh. Approach an outcrop and hold Interact. For your first home collect 10 ore, 4 basalt and 2 silica. Craft four frames, two batches of plate, two batches of tile and two batches of seals. A full raw load exceeds your pack capacity. Craft while you walk."],
@@ -63,6 +64,8 @@ func _process(dt:float)->void:
 	super._process(dt)
 	if DisplayServer.get_name()=="headless":return
 	var design:String=current().get("id","") if page=="build" and visible else ""
+	if visible and page=="tools" and tab==0 and current().get("id","")=="paint" and w.work.tool=="place":
+		design=w.work.kind
 	if not w.works.cards.has(design):design=""
 	if design!=_selected_design:
 		_selected_design=design
@@ -87,12 +90,23 @@ func rotate_model(direction:int)->void:
 	_angle+=direction*PI*.25
 	showroom.view(_angle)
 
+func projection_plan()->bool:
+	return page=="tools" and tab==0 and w.work.tool in ["place","stamp"]
+
 func design_plan()->void:
 	var key:String=current().get("id","")
 	if page=="build" and key in w.works.cards:child("plan",{"design":key,"n":1})
 	elif page=="blueprints" and key.is_valid_int():child("plan",{"template":int(key),"n":1})
+	elif projection_plan():
+		var kit=w.work
+		if kit.tool=="stamp":child("plan",{"template":kit.plan_index,"n":1})
+		else:child("plan",{"design":kit.kind,"n":maxi(1,kit._active.size()) if not kit.anchor.is_empty() else 1})
 
 func accept(id:="",point:=Vector2.ZERO)->void:
+	if id.begins_with("tool/"):
+		if _drawn_id==current().get("id",""):projects.option(self,id)
+		else:tip("Choose the control again.")
+		return
 	if id=="review_path":
 		if _drawn_id==current().get("id",""):Links.go(self)
 		else:tip("Selection changed. Check the item first.")
@@ -432,7 +446,7 @@ func extra_input(e:InputEvent)->bool:
 	if page in ["configure","dispatch"] and e.is_pressed() and not e.is_echo():
 		if (e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK):
 			return Links.go(self)
-	if page in ["build","blueprints"] and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK)):
+	if (page in ["build","blueprints"] or projection_plan()) and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK)):
 		design_plan()
 		return true
 	if page=="build" and e is InputEventKey and e.pressed and e.keycode in [KEY_Z,KEY_R]:

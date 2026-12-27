@@ -4,6 +4,25 @@ const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const LINK:={"power":["Power lead","Join any two power terminals. Add substations for long runs."],"belt":["Conveyor","Feed the output of a machine to another input. Use splitters for multiple lines."],"lift":["Vertical conveyor","Bridge two elevations. Both ports retain their direction."],"pipe":["Pipe","Run liquids or gases uphill through pumps. Route excess product to storage."]}
 const BRUSH:={"dig":"Freehand cutter","fill":"Place spoil","grade":"Grade pad","tunnel":"Tunnel profile"}
 const MODES:=["single","line","rectangle","perimeter"]
+const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
+const NAMES:={"style":"Build pattern","paint":"Paint trim","isolate":"Section cut","grade":"Tunnel grade",
+	"east":"East offset","north":"North offset","elevation":"Vertical offset","tier":"Line tier",
+	"filter":"Product filter","width":"Width","height":"Height","length":"Length"}
+const ACTIONS:={
+	"links":["Connect","Power and transport","Select a source first. Extend the route with supports, then choose the other terminal."],
+	"earth":["Earthworks","Cut, fill and grade","Dig into rock, level a building site or drive a tunnel. The preview shows excavation volume and any clearance issues."],
+	"blueprints":["Design library","Save or place an assembly","Record a group of installed pieces or project a saved design. Use the planner to check the parts available here."],
+	"dismantle":["Dismantle","Recover one piece","Aim at a machine, building piece or line. Review the returned materials and disconnected lines before removing it."],
+	"sample":["Sample","Copy one installation","Aim at an installed piece to equip its design. Sampling production equipment also copies its recipe."],
+	"settings":["Tool options","Projection and quick access","Configure the active tool, assign shortcuts or isolate a floor for interior work."],
+	"undo":["Undo last build","Recover installed parts","Recover the last construction if it is still safe to remove. This can include a whole floor or design."],
+	"selection":["Select pieces","Record or salvage a group","Select the anchor first. Add installed pieces, then review the group before saving a design or recovering materials."],
+	"mast":["Survey mast","Elevated construction","Use a nearby survey mast to look down on the site while building."]
+}
+
+func _action(b,key:String)->void:
+	var item:Array=ACTIONS[key]
+	b.row(key,item[0],item[1],item[2],"Use" if key in ["mast","selection","undo","sample","dismantle"] else "Open")
 
 func _summary(plan:Dictionary)->String:
 	return "%d piece%s   ·   %d internal link%s"%[plan.parts.size(),"" if plan.parts.size()==1 else "s",plan.links.size(),"" if plan.links.size()==1 else "s"]
@@ -22,11 +41,18 @@ func populate(b)->void:
 			var group:String=groups[b.tab] if b.query=="" else "Results"
 			if group=="Utilities":
 				for op in ["links","earth","blueprints","dismantle","sample","settings"]:
-					b.row(op,op.capitalize(),"Field tools","Select a tool, or hold the tool wheel in the field.","Open")
+					_action(b,op)
 				return
 			var stock:Dictionary=w.works.available(w.actor.position)
 			var keys:Array=w.works.cards.keys()
-			if group=="Favourites":keys=w.pilot.favourites
+			if group=="Results":
+				# An exact part code takes precedence over partial matches, e.g.
+				# "press" should reach the press before a pressure corridor.
+				var code:String=b.query.strip_edges().to_lower()
+				if code in keys:
+					keys.erase(code)
+					keys.push_front(code)
+			elif group=="Favourites":keys=w.pilot.favourites
 			elif group=="Recent":
 				keys=[]
 				for site in w.works.sites.values():
@@ -45,8 +71,8 @@ func populate(b)->void:
 				var note:="%s    /    %.1f × %.1f m"%[card.category,size.x,size.z]
 				if card.get("kw",0.)>0.:note+="    /    %.2f kW"%card.kw
 				if not allowed:note="Unlocks in "+w.career.ERAS[card.era]
-				var verb:="Assign & equip" if assign else "Place"
-				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN)
+				var verb:="Assign & equip" if assign else "Place" if fit else "Preview"
+				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN,{"stock":stock,"missing":{} if w.unlimited else missing})
 		"links":
 			b.heading("Connect","Directional networks",[],false)
 			for k in LINK:
@@ -57,11 +83,12 @@ func populate(b)->void:
 				var pricing:String="First %d m    /    "%length+w.goods(rate)
 				var rate_text:String="Each additional %d m or part thereof adds "%length+w.item("wire" if k=="power" else "tube" if k=="pipe" else "plate").to_lower()+"."
 				var instructions:String="Choose a source, then a destination. Add supports with "+w.controls.hint("survey")+". The preview prices the full routed length."
-				b.row(k,LINK[k][0],pricing,LINK[k][1]+"\n\n"+pricing+"\n"+rate_text+"\n\n"+instructions,"Start link")
+				b.row(k,LINK[k][0],pricing,LINK[k][1]+"\n\n"+pricing+"\n"+rate_text+"\n\n"+instructions,"Start link","","",b.TEXT,{"rate":rate,"range":length,"guide":LINK[k][1]+"\n"+rate_text+"\n"+instructions})
 		"earth":
 			b.heading("Earthworks","Grade and excavate",[],false)
+			var purpose:={"dig":"Recover loose spoil","fill":"Raise ground with spoil","grade":"Level a building site","tunnel":"Cut an underground passage"}
 			for k in BRUSH:
-				b.row(k,BRUSH[k],"%.1f m³ loose spoil"%w.ops.spoil,"Aim at bare terrain. Adjust width, height, length and profile under tool options. Cutting consumes charge. The preview protects people and structures. Larger profiles unlock with heavy industry.","Equip")
+				b.row(k,BRUSH[k],purpose[k],"Aim at bare terrain. Adjust width, height, length and profile under tool options. Cutting consumes charge. The preview protects people and structures. Larger profiles unlock with heavy industry.","Equip")
 			if w.era()>=5:
 				var card:Dictionary=w.works.cards.roadheader
 				b.row("roadheader",card.name,"Powered excavation    ·    18 kW",card.description+"\n\n"+w.goods(card.cost),"Build")
@@ -134,11 +161,11 @@ func _tools(b)->void:
 	if b.tab==1:
 		for i in range(1,11):
 			var key:String=w.pilot.hotbar.get(i%10,"")
-			b.row("quick/"+str(i%10),"Slot %d"%(i%10),w.works.cards[key].name if key!="" else "Empty","Assign the current projection or recall the saved piece.","Equip" if key!="" else "Assign","Reassign")
+			b.row("quick/"+str(i%10),"Slot %d"%(i%10),w.works.cards[key].name if key!="" else "Empty","Assign the current projection or recall the saved piece.","Equip" if key!="" else "Assign","Reassign" if key!="" else "")
 		return
 	if b.tab==2:
 		for action in ["undo","dismantle","sample","selection","blueprints","earth","links","mast"]:
-			b.row(action,action.capitalize(),"Construction","Use the selected field tool.","Use")
+			_action(b,action)
 		return
 	if kit.tool=="drive":
 		Operator.options(b)
@@ -155,7 +182,7 @@ func _tools(b)->void:
 			props.length="%.1f m"%kit.size_m.z
 		if kit.kind=="tunnel":props.grade="%+.0f%%"%(kit.slope*100.)
 	else:
-		props={"style":kit.style.capitalize(),"paint":["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"][kit.paint]}
+		props={"style":kit.style.capitalize(),"paint":COLOURS[kit.paint]}
 		if kit.tool=="place" and kit.recipes.size()>1:
 			b.row("first_recipe","Starting recipe",w.net.recipes[kit.first_recipe].name,
 				"Choose the process before connecting the supply. Applies to each machine placed with this projection. Sample a machine to copy its recipe.","Choose recipe","Default")
@@ -172,11 +199,12 @@ func _tools(b)->void:
 				info="Each machine stops after this order.\n\nNeeds    "+w.goods(bill)+"\nMakes    "+w.goods(made)
 			b.row("first_runs","Production limit",rate,info,"Add cycle","Continuous" if times else "")
 	if kit.tool!="":
-		props.merge({"east":"%+.2f m"%kit.nudge.x,"north":"%+.2f m"%-kit.nudge.z,"elevation":"%+.2f m"%kit._offset})
+		props.merge({"east":"%+.2f m"%kit.nudge.x,"north":"%+.2f m"%(0.-kit.nudge.z),"elevation":"%+.2f m"%kit._offset})
 	props["isolate"]="All floors" if is_inf(w.hab_view._cut) else "Below %.1f m"%w.hab_view._cut
 	for k in props:
-		b.row(k,k.capitalize(),props[k],"Use left or right to adjust. Changes apply to the live projection. Elevation adjusts the vertical datum. Isolate cuts away higher levels for interior work.","Change","Reset")
-	b.row("reset","Show all floors","Default view","Clear height and position adjustments.","Reset")
+		var action:="Choose product" if k=="filter" else "Change"
+		b.row(k,NAMES[k],props[k],"",action,"Clear" if k=="filter" else "Reset")
+	b.row("reset","Reset tool","Restore defaults","Clear offsets and the section cut. Restore default pattern, paint, line and excavation settings. Installed pieces are unaffected.","Reset tool")
 
 func adjust(b,by:int)->void:
 	if b.current().is_empty():return
@@ -193,12 +221,19 @@ func adjust(b,by:int)->void:
 			var index:int=kit.recipes.find(kit.first_recipe)
 			kit.first_recipe=kit.recipes[posmod(index+by,kit.recipes.size())]
 		"first_runs":kit.first_runs=clampi(kit.first_runs+by,0,9999)
-		"style":kit.style=MODES[posmod(MODES.find(kit.style)+by,MODES.size())]
+		"style":
+			kit.style=MODES[posmod(MODES.find(kit.style)+by,MODES.size())]
+			if kit.style=="single":kit.anchor.clear()
 		"paint":kit.paint=posmod(kit.paint+by,7)
 		"east":kit.nudge.x+=by*.25
 		"north":kit.nudge.z-=by*.25
 		"elevation":kit._offset+=by*.25
 		"tier":kit.tier=clampi(kit.tier+by,1,mini(5,1+w.era()/2))
+		"filter":
+			var keys:=[""]
+			for key in w.net.items:
+				if w.net.items[key].fluid==(kit.kind=="pipe"):keys.append(key)
+			kit.filter=keys[posmod(keys.find(kit.filter)+by,keys.size())]
 		"width":
 			kit.size_m.x=clampf(kit.size_m.x+by,1,max_dim)
 			if kit.kind in ["dig","fill"]:kit.size_m=Vector3.ONE*kit.size_m.x
@@ -210,6 +245,42 @@ func adjust(b,by:int)->void:
 			w.hab_view.isolate((w.actor.position.y+3.9) if is_inf(top) else top+by*4.)
 		_:b.change_tab(by)
 	b.rebuild()
+
+func option(b,id:String)->void:
+	if b.page!="tools" or b.tab!=0:return
+	var target:=id.get_slice("/",1)
+	var key:String=b.current().get("id","")
+	if target in ["style","paint"] and target==key:
+		var now:int=b.w.work.paint if target=="paint" else MODES.find(b.w.work.style)
+		adjust(b,int(id.get_slice("/",2))-now)
+		return
+	for i in b.rows.size():
+		if b.rows[i].id==target:
+			b.choose(i)
+			b._reveal()
+			return
+
+func _reset(b,key:String)->void:
+	var kit=b.w.work
+	var all:bool=key=="reset"
+	if all or key=="east":kit.nudge.x=0.
+	if all or key=="north":kit.nudge.z=0.
+	if all or key=="elevation":kit._offset=-.5 if kit.kind=="tunnel" else 0.
+	if all or key=="paint":kit.paint=0
+	if all or key=="style":
+		kit.style="single"
+		kit.anchor.clear()
+	if all or key=="filter":kit.filter=""
+	if all or key=="tier":kit.tier=1
+	if all or key=="isolate":b.w.hab_view.isolate()
+	if kit.tool=="earth":
+		if all or key=="grade":kit.slope=0.
+		if all or key=="width":
+			if kit.kind in ["dig","fill"]:kit.size_m=Vector3.ONE*2.
+			else:kit.size_m.x=6.
+		if all or key=="height":kit.size_m.y=5.
+		if all or key=="length":kit.size_m.z=8.
+		if kit.kind in ["dig","fill"]:kit.size_m=Vector3.ONE*kit.size_m.x
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
@@ -300,14 +371,14 @@ func invoke(b,k:String,aux:bool)->void:
 				else:b.child("first_recipe")
 			elif k=="first_runs":
 				kit.first_runs=0 if aux else mini(kit.first_runs+1,9999)
-			elif k=="filter":b.child("filter",{"kind":kit.kind})
+			elif k=="filter" and not aux:b.child("filter",{"kind":kit.kind})
 			elif k=="undo":
 				var error:String=w.works.undo()
 				b.tip("Recovered last build" if error=="" else error)
 			elif k.begins_with("quick/"):
 				var i:=int(k.substr(6))
 				if aux or not w.pilot.hotbar.has(i):
-					if kit.tool!="place":b.tip("Choose a projection first")
+					if kit.tool!="place":b.child("build",{"assign_slot":i})
 					else:w.pilot.hotbar[i]=kit.kind
 				else:
 					b.close()
@@ -315,14 +386,7 @@ func invoke(b,k:String,aux:bool)->void:
 			elif b.tab==2:
 				b.close()
 				w.tool_command(k)
-			elif k=="reset" or aux:
-				kit.nudge=Vector3.ZERO
-				kit._offset=0.
-				kit.paint=0
-				kit.style="single"
-				kit.filter=""
-				kit.tier=1
-				w.hab_view.isolate()
+			elif k=="reset" or aux:_reset(b,k)
 			else:adjust(b,1)
 
 func diagram(b,rect:Rect2,entry:Dictionary)->void:

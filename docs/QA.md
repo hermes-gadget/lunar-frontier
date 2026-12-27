@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Field desk, pack and drafting table.** The Low sandbox run in `tests/frontier/drawing_board.gd` passed 146 checks at 1280 × 720, including layout extents, paint, floor height, section cut, line placement and network controls. `field_console.gd` passed 109 at 1152 × 864 and another 109 at 1280 × 720 in a clean export of the Git index with the new 256-pixel item plates. Check both the empty and reserved capacities of an active press. Mouse, keyboard and injected pad events must all reach the spare-stock action. The independent standard recipe journey from `bits` through `harrier` passed 1,404 checks across 34 Low sections in a separate checkout.
+
 **Research notebook.** On the same live campaign save, `tests/frontier/lab_notebook.gd` passed 364 checks on Low at 1024 × 768 and 366 at 1280 × 720. It walks all 45 method IDs and verifies 38 product drawings against the ordinary recipe, crosses five tabs with the pointer, empties and clears a search, and navigates technology by controller events. Reviewed representative pages at 150% interface scale including a three-input order and a byproduct. This is software rendering and simulated gamepad input.
 
 **Running the standard route again.** Use `tools/frontier.py --standard --resume <journey> --after bits --through twin_cores` to revisit the reactor order. This checks the saved chapter digest before copying it. The standard press turned out four tubes and four blocks while the receiving depot held 240 of 240. Metering the mine to 24 at the start of the order freed the belt. Power parts, cooling loop, first core and final pair passed 40, 28, 22 and 39 checks with those player inputs.

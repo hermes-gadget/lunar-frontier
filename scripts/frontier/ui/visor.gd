@@ -1,6 +1,7 @@
 extends "res://scripts/frontier/ui/headset.gd"
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 ## All numbers here are sampled from the live pilot and settlement.
+const SiteReadout:=preload("res://scripts/frontier/ui/site_readout.gd")
 var order:=""
 var headline:=""
 var sub:=""
@@ -463,7 +464,7 @@ func _terminals()->void:
 	# Screen-space leaders stay legible in the translucent model, even at
 	# oblique angles where an intake and outlet overlap in projection.
 	var camera:Camera3D=w.camera
-	var visible_area:=Rect2(38,185,span.x-76,span.y-458)
+	var visible_area:=Rect2(38,185,span.x-76,minf(span.y-458.,_bubble_top-202.))
 	var used:Array[Rect2]=[]
 	for port in w.work.terminals:
 		if camera.is_position_behind(port.pos):continue
@@ -603,6 +604,10 @@ func _draw()->void:
 	_bubble_top=dock
 	if w.fast>0:
 		_prompt("Advancing shift     ×%d"%w.fast,w.controls.hint("use")+"   Return to real time",warn,dock-90)
+	elif not w.work.tool.is_empty() and w.work.tool!="drive":
+		var projection:=SiteReadout.draw(self,dock)
+		_windows.append(projection)
+		_bubble_top=projection.position.y
 	elif w.work.tool!="":
 		var footer:String=w.work.footer()
 		var px:=18 if measure(footer,18,SMALL)<span.x-870. else 16
@@ -619,7 +624,8 @@ func _draw()->void:
 		_prompt(w.prompt,w.detail,PAPER,dock-90)
 	elif w.actor.crouched and not w.freight.riding:
 		_prompt("Crouched","Move clear and release Precision to stand",PAPER,dock-90)
-	if duration>0:
+	var repeated:bool=w.work.tool!="" and ((headline=="Cannot place" and w.work.problem==sub) or headline=="First breath")
+	if duration>0 and not repeated:
 		var compact_pin:bool=not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
 		_prompt(headline,sub,ok,172. if compact_pin else 102.)
 	if radio_t>0 and subtitles:

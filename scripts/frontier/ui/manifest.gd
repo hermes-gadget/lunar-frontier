@@ -2,6 +2,8 @@ extends RefCounted
 ## A stack has a stable row ID even as the quantities inside it change.
 ## Queue, relief and collection operations are separate from the cargo grid.
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Minerals:=preload("res://scripts/frontier/ui/mineral_icons.gd")
 const GROUPS:=["All","Samples","Parts","Field kit","Fluids"]
 const ORDER:=["Name","Mass","Count"]
@@ -250,8 +252,7 @@ func _quick(b)->void:
 	if b.visible:b.rebuild()
 
 func draw(b,r:Rect2)->void:
-	b.draw_rect(r,S.DEEP)
-	var inner:=r.grow(-12.)
+	var inner:=r
 	var outgoing:bool=b.page=="transfer"
 	if outgoing:_holds(b,Rect2(inner.position,Vector2(inner.size.x,77)))
 	else:mass(b,Rect2(inner.position,Vector2(inner.size.x,77)))
@@ -309,7 +310,7 @@ func _filters(b,r:Rect2)->void:
 		var key:="family/"+str(i)
 		var active_filter:bool=b.context.get("family",0)==i
 		if counts[i] or active_filter or i==0:b.area(box,key)
-		var inside:=S.SHELL if active_filter else S.KEY if b.hovered==key else S.METAL
+		var inside:=D.PAPER if active_filter else D.STEEL if b.hovered==key else D.LIFT
 		var ink:=S.DEEP if active_filter else S.TEXT if counts[i] else S.MUTED
 		b.draw_rect(box,inside)
 		var label:String=GROUPS[i]+"   "+str(counts[i])
@@ -327,7 +328,7 @@ func _operations(b,r:Rect2,order:Array)->void:
 		var key:String="row/"+entry.id
 		var chosen:bool=b.selected==index
 		b.area(box,key,index)
-		b.draw_rect(box,S.SHELL if chosen else S.KEY if b.hovered==key else S.METAL)
+		b.draw_rect(box,D.PAPER if chosen else D.STEEL if b.hovered==key else D.LIFT)
 		if chosen:b.draw_rect(Rect2(box.position,Vector2(6,box.size.y)),S.ACCENT)
 		elif b.hovered==key:b.draw_rect(box,S.ACCENT,false,2.)
 		var color:=S.DEEP if chosen else S.TEXT
@@ -348,11 +349,11 @@ func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->voi
 	var take:bool=both and b.tab==0
 	var qty:int=(hold if take else pack).get(key,0)
 	var other:int=(pack if take else hold).get(key,0)
-	var tile:=S.SHELL if sel else S.KEY if hot else S.METAL
+	var tile:=D.PAPER if sel else D.STEEL if hot else D.LIFT
 	b.area(box,id,index)
 	b.draw_rect(box,tile)
-	b.draw_rect(Rect2(box.position,Vector2(box.size.x,3.)),S.ACCENT if sel else S.RIM)
-	if sel:b.draw_rect(box,S.ACCENT,false,4.)
+	b.draw_rect(Rect2(box.position,Vector2(box.size.x,3.)),D.ORANGE if sel else D.LIFT)
+	if sel:b.draw_rect(box,D.ORANGE,false,3.)
 	elif hot:b.draw_rect(box,S.FOCUS,false,2.)
 	var ink:=S.DEEP if sel else S.TEXT
 	var sub:=S.PRINT if sel else S.SECOND
@@ -375,9 +376,9 @@ func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->voi
 	var reserved:bool=e.get("room",{}).get("free",qty)<qty
 	var image:=box.grow_individual(-6.,-26.,-6.,-label_h+2.)
 	if image.size.y>80.:image=image.grow_individual(0,7.,0,0)
-	S.Parts.draw(b,key,image)
-	b.draw_rect(badge,S.ACCENT if sel else S.DEEP)
-	b.copy(badge.get_center(),value,21,ink,b.strong,.5)
+	Art.specimen(b,key,image.get_center(),minf(image.size.x,image.size.y))
+	b.draw_rect(badge,D.PAPER if sel else D.LIFT)
+	b.copy(badge.get_center(),value,23,ink,D.TITLE,.5)
 	if reserved:
 		var lock:=Rect2(box.position.x+8.,end-33.,28.,28.)
 		b.draw_rect(lock,S.DEEP)
@@ -424,11 +425,11 @@ func recipes(b,r:Rect2,key:String)->void:
 	if not list and key not in ["cartridge","cell"]:return
 	var line:=r.position+Vector2(0,22)
 	var heading:="Used in" if parts else "Construction" if list else "Field equipment"
-	S.fit(b,line,heading,22,r.size.x-248.,S.TEXT,b.strong)
+	D.fit(b,line,heading,29,r.size.x-248.,D.INK,D.TITLE)
 	var label:="View all %d"%list.size() if list else "Equipment"
 	var button:=Rect2(r.end.x-212.,r.position.y,212.,48.)
-	S.button(b,button,label,"use_index","LS" if b.inputs.pad else "U")
-	S.rule(b,r.position+Vector2(0,61.),r.size.x)
+	D.button(b,button,"use_index",label,"LS" if b.inputs.pad else "U")
+	D.rule(b,r.position+Vector2(0,61.),r.size.x)
 	if r.size.y<143.:return
 	var n:=mini(4,list.size())
 	var span:=r.size.x/4.
@@ -440,14 +441,14 @@ func recipes(b,r:Rect2,key:String)->void:
 		var label_text:String
 		if parts:
 			var product:=S.product(b.w,id)
-			S.Parts.draw(b,product,box)
+			Art.specimen(b,product,box.get_center(),box.size.y)
 			label_text=b.w.item(product)
 		else:
 			S.Prints.draw(b,id,box)
 			label_text=b.w.works.cards[id].name
 		var lines:PackedStringArray=b.wrap_text(label_text,18,span-8.)
 		for j in mini(lines.size(),2):
-			S.fit(b,Vector2(p.x,box.end.y+16.+j*20.),lines[j],18,span-5.,S.SECOND,b.typeface,.5,16)
+			D.fit(b,Vector2(p.x,box.end.y+16.+j*21.),lines[j],19,span-5.,D.INK,b.strong,.5,16)
 
 func mass(b,r:Rect2)->void:
 	var pilot=b.w.pilot

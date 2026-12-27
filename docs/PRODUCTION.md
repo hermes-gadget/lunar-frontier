@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The Field desk has one-click entries and a local relief map. The construction binder draws machine profiles, the footprint and height of the actual part, section cuts and multi-piece placement previews. The pack opens an illustrated specimen sheet with a use index, queue reservations and the mass of each proposed shipment.
+
 The research notebook uses Apogee, original display lettering with fixed-width numerals. The bench photographs match workshop components. Method comparisons use the actual primary output, batch duration and machine power, with a separate line for each byproduct. The energy figure charges the entire cycle to the primary output.
 
 Freight inspectors follow a recorded route or live train and show cargo, destination capacity and charging. The forecast covers a six-minute window or a full shift. Research compares the actual recipe inputs, outputs, energy per item and rates side by side. Dispatch previews the elevation from the train's own path. The temporary survey data stays out of the running fleet and saves.
