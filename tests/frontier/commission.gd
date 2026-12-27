@@ -54,6 +54,27 @@ func backup_shift()->void:
 		verify(w._advance_power.has(home) and w._shift_power().is_empty(),"Resume deliberately on local power")
 		regulator.power=false
 		verify(w._shift_power().contains("Power lost"),"Interrupt on actual loss of life support")
+		verify(w.shift_warnings()=="" and w._shift_power().contains("Power lost"),"Keep local life support alerts active")
+		var here:Vector3=w.actor.position
+		w.actor.position+=Vector3.RIGHT*300.
+		verify(w._shift_power().contains("Power lost") and w.shift_warnings()=="%03d"%home,"Interrupt on first remote cut")
+		verify(w._shift_power().is_empty(),"Group a flickering remote alarm")
+		station.powered=true
+		w._remote_cuts[home]=w.elapsed-119.
+		w._age_remote_cuts()
+		verify(not w.shift_warnings().is_empty(),"Keep alert grouped through a brief recovery")
+		w._remote_cuts[home]=w.elapsed-120.
+		w._age_remote_cuts()
+		station.powered=false
+		verify(w.shift_warnings().is_empty() and w._shift_power().contains("Power lost"),"Two stable minutes re-arm interruption")
+		w.book.open("shift")
+		verify(w.book.rows.back().id=="alerts" and w.book.rows.front().description.contains("Remote power loss"),"Acknowledge remote cuts in the shift clock")
+		w.book.invoke("alerts",false)
+		w.book.close()
+		verify(w.shift_warnings().is_empty() and w._shift_power().contains("Power lost"),"Re-arm on demand")
+		w.actor.position=here
+		w._age_remote_cuts()
+		verify(w.shift_warnings().is_empty() and w._shift_power().contains("Power lost"),"Returning to the station restores alarms")
 	station.powered=external
 	regulator.power=local
 	regulator.charge=real_charge

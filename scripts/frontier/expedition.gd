@@ -74,6 +74,7 @@ var _timer:=0.
 var _sim_dt:=0.
 var _advance:=0.
 var _advance_power:={}
+var _remote_cuts:={}
 var _watch:=preload("res://scripts/frontier/industry/watch_order.gd").new()
 var _tracked_shift:=false
 var _mine_wait:=0.
@@ -788,11 +789,45 @@ func advance(seconds:int,tracked:=false)->void:
 			# no interruption of service. Warn on crossing two minutes left.
 			_advance_power[m.id]=backup.get("charge",0.)>=120.*m.demand
 
+# A marginal grid can flicker dozens of times at the same ridge crossing.
+# Announce the first loss, then group repeat losses at that remote load
+# until supply has been stable for two minutes. Never group a local loss.
+func _remote_load(id:int)->bool:
+	if id not in net.machines or net.machines[id].pos.distance_squared_to(actor.position)<=120.*120.:return false
+	if id in hab.state:
+		var room:int=hab.zone_at(actor.position)
+		if room and id in hab._circuit(room).get("sources",[]):return false
+	return true
+
+func _age_remote_cuts()->void:
+	if _remote_cuts.is_empty():return
+	for id in _remote_cuts.keys():
+		if not _remote_load(id):
+			_remote_cuts.erase(id)
+		elif not works.power(id) and not hab.state.get(id,{}).get("power",false):
+			_remote_cuts[id]=elapsed
+		elif elapsed-_remote_cuts[id]>=120.:
+			_remote_cuts.erase(id)
+
+func shift_warnings()->String:
+	var labels:=PackedStringArray()
+	for id in _remote_cuts:
+		labels.append("%03d"%id)
+		if labels.size()==4:break
+	return ", ".join(labels)+("   +%d"%(_remote_cuts.size()-4) if _remote_cuts.size()>4 else "")
+
+func reset_warnings()->void:
+	_remote_cuts.clear()
+
 func _shift_power()->String:
 	for id in _advance_power:
 		if works.power(id):continue
 		var backup:Dictionary=hab.state.get(id,{})
-		if not backup.get("power",false):return net.grid.interruption(net,id)
+		if not backup.get("power",false):
+			if _remote_load(id):
+				if _remote_cuts.has(id):continue
+				_remote_cuts[id]=elapsed
+			return net.grid.interruption(net,id)
 		var draw:float=net.machines[id].demand
 		if _advance_power[id] and backup.charge<120.*draw:
 			return "Air supply %03d   ·   Under 2 min of backup power"%id
@@ -823,6 +858,7 @@ func _simulate(dt:float,suit:=true)->void:
 	var power:={}
 	for key in demand:power[key]=works.power(key)
 	hab.tick(dt,power,occupants())
+	_age_remote_cuts()
 	commission.step(dt)
 	freight.step(dt)
 	crew.step(dt)

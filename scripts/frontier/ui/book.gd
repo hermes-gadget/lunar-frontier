@@ -156,7 +156,8 @@ func populate()->void:
 		"packing":Packing.populate(self)
 		"research":_research()
 		"shift":
-			heading("Shift clock","Operations",[],false)
+			var faults:String=w.shift_warnings()
+			heading("Shift clock","Operations" if faults.is_empty() else "Recent power loss   /   "+faults,[],false)
 			if not w.works.target_items(w.pilot.checklist).is_empty():
 				row("ready","Until tracked order is ready",w.works.target_name(w.pilot.checklist),"Wait for finished parts to reach your pack, parked rover or depot within 22 m. Stops on a warning, loss of power or 35 seconds without progress. Maximum wait 30 minutes.","Watch order")
 			var panel:int=w.daylight.nearby(w)
@@ -165,6 +166,9 @@ func populate()->void:
 				row("sunrise","Until steady sunlight",w.daylight.time_text(span.stable)+"   /   nearest solar grid",w.daylight.explain(w,panel)+"\n\nStops for a solar warning, power interruption or low oxygen. Return to a breathable room for a long wait.","Start shift")
 			for m in [1,5,15,30,60]:
 				row(str(m),"%d minute%s"%[m,"" if m==1 else "s"],"Advance at up to 60×","Stay still during a shift. Power, production, air and transport continue. Interact to stop. Solar event in %d s."%w.net.event_in(),"Start shift")
+			if not faults.is_empty():
+				for entry in rows:entry.description+="\n\nRemote power loss   /   "+faults+"\nRepeat alerts resume after 2 min of steady supply."
+				row("alerts","Remote power alerts",faults,"The first power loss stops your shift. Further cuts at these sites are grouped until supply is steady for two minutes or you return within 120 m.\n\nChoose Alert again to catch the next cut at any of these sites.","Alert again")
 		"port":w.port.populate(self)
 		"dispatch":w.freight.transit.populate(self)
 		"locator","sources","inputs":Locator.populate(self)
@@ -374,6 +378,10 @@ func invoke(id:String,aux:bool)->void:
 			elif tab==2:science.select_find(self,id)
 			elif tab>=3:science.select_record(self,id)
 		"shift":
+			if id=="alerts":
+				w.reset_warnings()
+				tip("Repeat alerts restored")
+				return
 			close()
 			if id=="ready":w.advance(1800,true)
 			elif id=="sunrise":

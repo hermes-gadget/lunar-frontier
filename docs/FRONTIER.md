@@ -86,6 +86,8 @@ Find the tunnel tool under **Field desk → Excavation** or hold Field kit and s
 
 For a longer wait, move indoors and open **Field desk → Shift clock → Until steady sunlight**. The clock stops for hazards, low oxygen or a lost load. Read the warning and start another shift when you're ready.
 
+If a distant machine loses power repeatedly, the first cut stops your shift. The clock lists the affected sites and groups further cuts at those machines until each has had two minutes of steady service or you return within 120 m. Use **Remote power alerts → Alert again** to restore those warnings immediately. Oxygen, nearby power failures and your room's life support still interrupt a shift.
+
 **A dark grid with energy left** can be short of power at the present instant. The power chart shows output now, total bank rating and the first load disconnected. Each Reserve bank can supply up to 6 kW. A second, empty bank adds no usable output. At the numbered bank choose **Operation → Emergency input** to transfer a cell, or let spare generation recharge it. A cell adds 0.94 kWh. If the site is still short, shed a workshop load, provide local generation or check the feed cable.
 
 ## Expanding upwards
