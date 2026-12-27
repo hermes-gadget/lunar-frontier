@@ -96,6 +96,9 @@ func stow(depot:Dictionary,first:int)->bool:
 	await tap(KEY_ENTER)
 	if not verify(w.book.page=="packing","Open packing from the field desk"):return false
 	await pad(JOY_BUTTON_DPAD_DOWN)
+	if not verify(w.book.current().id=="trip","One-trip tracking is separate from the reusable bill"):return false
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	if not verify(w.book.current().id=="collect","First load destination is the pack"):return false
 	await pad(JOY_BUTTON_DPAD_DOWN)
 	if not verify(w.book.current().id=="stow","Load the deck separately from the pack"):return false
 	await capture("05-load-deck")

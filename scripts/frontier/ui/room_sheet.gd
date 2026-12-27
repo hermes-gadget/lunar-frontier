@@ -54,21 +54,31 @@ static func _proof(b,r:Rect2,index:int)->void:
 static func _editions(b,r:Rect2,data:Dictionary)->void:
 	var keys:=Editions.available(b.w)
 	var p:=r.position+Vector2.DOWN*24.
-	var spacing:=(r.size.y-98.)/6.
-	D.fit(b,p,"Cabin prints",36,r.size.x,D.INK,D.TITLE)
+	var survey:bool=data.edition>=Editions.SERIES
+	var first:=Editions.SERIES if survey else 0
+	var count:=Editions.MILESTONES.size() if survey else Editions.SERIES
+	var spacing:=(r.size.y-98.)/count
+	D.fit(b,p,"Survey prints" if survey else "Cabin prints",36,r.size.x,D.INK,D.TITLE)
 	D.rule(b,p+Vector2.DOWN*28.,r.size.x,D.INK,2.)
-	for i in Editions.TITLES.size():
-		var on_wall:int=b.w.hab.state[data.room].get("edition",0)
+	var on_wall:int=b.w.hab.state[data.room].get("edition",0)
+	for row in count:
+		var i:=first+row
 		var here:bool=i==on_wall
 		var active:=keys.has(i)
-		var y:=p.y+28.+spacing*(i+.5)
+		var y:=p.y+28.+spacing*(row+.5)
 		if here:b.draw_rect(Rect2(p.x,y-12.,8.,24.),D.ORANGE)
 		var ink:=PINE if here else D.INK if active else D.NOTE
 		var ref:="—" if not i else "%02d"%i
 		b.copy(Vector2(p.x+16.,y),ref,19,ink,b.strong)
-		D.fit(b,Vector2(p.x+66.,y),Editions.TITLES[i] if active else ["","","","First arrival","First harvest","First flight"][i],23,r.size.x-70.,ink,D.TITLE if active else null)
+		var title:String=Editions.TITLES[i]
+		if not active:
+			if survey:title="First log" if row==0 else "%d logs"%Editions.MILESTONES[row]
+			else:title=["","","","First arrival","First harvest","First flight"][i]
+		D.fit(b,Vector2(p.x+66.,y),title,23,r.size.x-70.,ink,D.TITLE if active else null)
 		D.rule(b,Vector2(p.x,y+spacing*.5),r.size.x)
-	D.fit(b,Vector2(p.x,r.end.y-13.),"Proof   /   "+data.stat,20,r.size.x,D.NOTE,b.strong)
+	var footer:="Proof   /   "+str(data.stat)
+	if survey:footer="Records   /   %d of %d"%[b.w.ops.collection.notes.size(),Editions.MILESTONES.back()]
+	D.fit(b,Vector2(p.x,r.end.y-13.),footer,20,r.size.x,D.NOTE,b.strong)
 
 static func _detail(b,r:Rect2,data:Dictionary,info:Dictionary,plan:bool)->void:
 	var p:=r.position+Vector2.DOWN*28.

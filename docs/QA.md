@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+**Survey series.** `survey_prints` collected the fixtures in reverse serial order and used a gamepad at every threshold. Low at 1280 × 720 passed 313 checks, including the seven captured proofs, the room mesh, taking prints down and restoring the last one through F9. Headless totals were 306 for the series, 673 for cabin geometry including all separations, 88 at the room desk and 847 at the lab. These fixtures simulate the 80 site visits.
+
+**Packing order.** `collect` now checks One trip, Collect and Load in sequence before operating the rover deck. The 71 checks passed in a clean copy and again in the working tree. The old replay stopped one row early after One trip was added.
+
 **Version boundary.** `frontier/bootstrap` restored format 1 files to a recognised slot and both recovery paths after the initial sweep. A new Archive instance retired those three copies on the next activation. It preserved a separate backup and an unknown format. Both generated desktop readmes describe the repeat behaviour. The same test covers all 27 interrupted layouts of current slots.
 
 `frontier/specimens` passed 847 checks in the integrated tree. It files all 80 serials, checks title and text uniqueness, follows the last lead from search to an actual scientific instrument and exhausts the instrument category. An older archive keeps every surveyed coordinate and only verbatim repeats receive new copy. The test also checks the original input dictionary for mutations.

@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Survey prints | Six original [ink illustrations](../scripts/frontier/hab/editions.gd) use the same separation paths for room proofs and physical wall meshes. The polar chart has one tick for each of the 80 records. |
 | Terrain tools | Live [dig, fill and sloping tunnel wireframes](../scripts/frontier/play/brush_trace.gd), derived from the terrain sampler. The engineering display shows the cut direction and grade in world space. |
 | Controls and settings | [Binding diagrams](../scripts/ui/binding_plate.gd) and [readouts](../scripts/ui/settings_gauges.gd) drawn from live input assignments, pending preferences and actual screen dimensions. |
 | Nadir arrival | The original [pod](../art/nadir/build.py) with [four exhaust fields, valve lights and soil trajectories](../scripts/frontier/play/arrival.gd). Shares the launch plume shaders and impact solver. No stock sequence or atmospheric smoke. |

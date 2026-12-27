@@ -216,6 +216,8 @@ Fit a pressure lift between sealed corridors four metres apart in height. Connec
 
 Inspect a Living module or Control room to name it, hang a wall print or set the light for a watch. The floor plan shows where to stand to use the furniture. A blocked fitting needs a clear aisle. Power, a sound seal and a breathable room keep the services available.
 
+In **Wall print**, cycle in either direction to see a proof and hang it. Two prints are ready when you arrive. Welcome a specialist, serve a harvest and send up a tanker for three more. The six survey prints unlock after you transcribe 1, 5, 15, 30, 50 and 80 different expedition logs in **Finds**. Choose **Bare wall** to take a print down. No print is consumed when you hang it.
+
 - A **Work bench** speeds field fabrication by 50% while you work in the room. It still uses your pack. Step out and the job continues at field speed.
 - Each freestanding **Berth** has a private drawer with space for twelve ordinary parcels. It opens mechanically during a blackout. Construction, blueprints and machine queues leave these supplies alone.
 - A **Recovery cot** triples suit recharge speed. If a specialist can reach the cot at the return site, emergency recovery takes three minutes instead of five.

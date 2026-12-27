@@ -36,7 +36,7 @@ frontier=(
     frontier/refit frontier/refit_station frontier/factory_scale frontier/pressure_grids frontier/pressure_access frontier/lock_access
     frontier/handbook frontier/manual_lookup frontier/freight_prints
     frontier/hotbar_records frontier/named_hotbars frontier/hotbar_field frontier/field_shortcuts frontier/visual_choices
-    frontier/room_services frontier/room_desk frontier/crew_dispatch frontier/berth_stock frontier/hold_slots frontier/common_room
+    frontier/room_services frontier/room_desk frontier/crew_dispatch frontier/berth_stock frontier/hold_slots frontier/common_room frontier/survey_prints
     frontier/field_drawings frontier/placement_height frontier/site_instruments frontier/array_station frontier/relay_access
     frontier/daywear_rig frontier/daywear frontier/specialist_station frontier/observations frontier/transit_view frontier/rover_order
     frontier/daylight frontier/batch_orders frontier/queue_moves frontier/sampler_rig frontier/sampler_run frontier/outcrop_view frontier/control_room

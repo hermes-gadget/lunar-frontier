@@ -82,15 +82,13 @@ static func _prints(b,room:int,info:Dictionary)->void:
 	var next:=Editions.next_print(b.w,index,1)
 	var title:String=Editions.TITLES[index]
 	var line:="Choose a print for the wall beside the nameplate."
-	if not keys.has(3):line+=" Welcome a specialist to add Third place."
-	elif not keys.has(4):line+=" Serve a harvest at the galley to add Night garden."
-	elif not keys.has(5):line+=" Fly a mission to add Ascent."
-	else:line+=" The collection is complete."
+	if keys.size()==Editions.TITLES.size():line+=" The collection is complete."
+	else:line+=" "+Editions.survey_hint(b.w.ops.collection.notes.size())
 	var installed:="On the wall" if index else "Next print"
 	var data:=_data(room,"print",room,"favourites",title if index else Editions.TITLES[next],installed)
 	data.edition=index if index else next
 	data.ready=info.commissioned
-	b.row("favourites","Wall print",title,line,"Next print","Previous","%d / 5"%(keys.size()-1),b.TEXT,data)
+	b.row("favourites","Wall print",title,line,"Next print","Previous","%d / %d"%[keys.size()-1,Editions.TITLES.size()-1],b.TEXT,data)
 
 static func _tea(b,room:int,info:Dictionary,selected:=0)->void:
 	var w:Node=b.w

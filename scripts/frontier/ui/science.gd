@@ -1,6 +1,7 @@
 extends RefCounted
 ## Operating data, sample provenance and physical storage share one desk.
 ## The page holds IDs only. Actions resolve the actual room and inventory.
+const Editions:=preload("res://scripts/frontier/hab/editions.gd")
 const USES:={
 	"crystal":"Fit on a working machine under Service → Resonant calibration. Each step increases throughput, power and heat.",
 	"inclusion":"Fit under Service → Refractory recovery. The machine can reclaim a fraction of its process waste. It needs extra cooling.",
@@ -91,7 +92,7 @@ func finds(b)->void:
 	for serial in w.ops.fragments:
 		var key:String=w.ops.fragments[serial]
 		var info:=_origin(w,serial)+"\n\n"+str(USES[key])
-		if key=="log":info+="\n\nTranscribing preserves the survey coordinates and frees one kilogram in your pack."
+		if key=="log":info+="\n\n"+Editions.survey_hint(lab.notes.size())+" Transcribing frees 1 kg in your pack."
 		elif not local.is_empty():info+="\n\nStore at bench %03d. Only this room can issue it again."%local.front()
 		else:info+="\n\nVisit a powered lab to store this find."
 		b.row("carry/"+serial,w.item(key),serial.replace("_"," "),info,"Transcribe" if key=="log" else "Store" if not local.is_empty() else "Find lab","","PACK",b.OKAY)
@@ -126,7 +127,13 @@ func select_find(b,id:String)->void:
 		"search":b.change_tab(-2)
 		"carry":
 			var key:String=parts[1]
-			if w.ops.fragments.get(key)=="log":b.tip(lab.transcribe(w,key))
+			if w.ops.fragments.get(key)=="log":
+				var before:int=lab.notes.size()
+				var result:String=lab.transcribe(w,key)
+				var index:=Editions.MILESTONES.find(lab.notes.size())
+				if lab.notes.size()>before and index>=0:
+					result+="    ·    New wall print    "+Editions.TITLES[Editions.SERIES+index]
+				b.tip(result)
 			elif lab.benches(w).is_empty():_pin(b,w.career.rooms.get("lab",0))
 			else:b.tip(lab.store(w,key))
 		"drawer","fitted":
