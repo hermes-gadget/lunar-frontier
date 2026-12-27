@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+**Flight electronics.** The Low campaign continued from cold storage through `polymer`, `film_stock`, `avionics` and `flight_racks`. All 172 input and save checks passed. The crew delivered two flight racks and a guidance unit from the original yard to open Gateway. The on-site run ended at 26,188 seconds of colony time including accelerated shifts. First-time player duration still needs separate measurement.
+
+A separate 31-check placement scenario selected a recipe, adjusted and reset its production limit, placed two chemical works in succession, reloaded and sampled a station. The copy inherited the process. The original stations alone had orders. A sight line exactly on a shared terrain edge placed the second machine at the intended grid point.
+
 **Outrider R2.** In the Low sandbox with material costs on, the engineer fitted a chassis, loaded 250 iron parcels, drove through a 25° turn, restored in motion and reversed under the aft camera. The 84 checks include unloading, returning a single paid kit, free fitting, a 430 m return and recovering a save without a trailer. Controller events were synthetic. The fixture seeded the rover and cargo.
 
 The separate drawbar rig passed 47 checks including joint error, grounded wheels, folding, hill starts and a blocked reverse. A ballistic drop measured 1.620 m/s². Motor work to reach 2.5 m/s was 10.16 kJ solo, 11.23 kJ towing empty and 14.71 kJ with 900 kg on the axle. These are simulation measurements.

@@ -154,6 +154,10 @@ If you already have a supply of wire and plate, put it in reach of the machines.
 
 ## Put a workshop to work
 
+Choose a machine in Construction, then open **Tool options** before placing it. Use **Starting recipe** to change the process. **Production limit** sets the number of cycles for each new machine. At zero the machine runs continuously. **Sample** copies the process from an installed machine. Its existing orders stay there.
+
+For example, if your chemical works and furnace share a carbon supply, choose Polymer beads and limit the first order to one cycle. Four beads leave the works and the remaining carbon stays available to make silicon. Inspect the works to queue another order whenever you need more.
+
 Inspect a machine and choose **Recipes and orders**. The first tab sets continuous production. The **Batch** tab queues an exact number of runs. On **Tracked**, select a single process or use the second action to queue all listed steps on this machine. Search narrows the list. Confirm the group before leaving the station. **Queue** shows the active order and lets you cancel a specific job. Cancelling returns unfinished ingredients to the machine.
 
 One possible layout uses a shared depot, a smelter, a press and a precision cell. Connect each machine's output to the depot and run a return belt to its input. Feed the depot from a mine and bring in basalt and silica. Isolate any competing outlets. Visit each station to choose the work it will do. Materials travel through the belts, so inspect incoming rates if a machine is starved.

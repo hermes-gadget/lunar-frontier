@@ -83,14 +83,18 @@ func remove(id:int)->Dictionary:
 
 
 func options(id:int,era:int=8,sandbox:bool=false)->Array[String]:
-	var result:Array[String]=[]
-	if id not in machines:return result
+	if id not in machines:return []
 	var m:Dictionary=machines[id]
+	return processes_for(m.kind,m.ore,era,sandbox)
+
+
+func processes_for(kind:String,ore:String,era:int,sandbox:bool)->Array[String]:
+	var result:Array[String]=[]
 	for key:String in recipes:
 		var rule:Dictionary=recipes[key]
-		if rule.maker!=m.kind or rule.era>era:continue
+		if rule.maker!=kind or rule.era>era:continue
 		if rule.alternate and not sandbox and not learned.get(key,false):continue
-		if m.kind in ["digger","bore"] and not rule.outputs.has(m.ore):continue
+		if kind in ["digger","bore"] and not rule.outputs.has(ore):continue
 		result.append(key)
 	return result
 

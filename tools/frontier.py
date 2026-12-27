@@ -103,6 +103,10 @@ LEGS = {
     "liquefier": ("liquefier", []),
     "cold_start": ("cold_start", []),
     "cold_storage": ("cold_storage", []),
+    "polymer": ("polymer", []),
+    "film_stock": ("film_stock", []),
+    "avionics": ("avionics", []),
+    "flight_racks": ("flight_racks", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)

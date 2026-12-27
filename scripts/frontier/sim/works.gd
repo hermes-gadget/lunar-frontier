@@ -374,6 +374,8 @@ func _install(piece:Dictionary)->int:
 	if w.net.cards.has(kind) or kind in ["hearth","air_plant"]:
 		var issue:=Design.register(w.net,id,p,w)
 		assert(issue=="","A verified station diverged from its preview")
+		# A batch belongs to the new machine's queue, never the blueprint.
+		p.erase("start_runs")
 	elif w.freight.cards.has(kind):w.freight.install(p)
 	elif w.port.cards.has(kind):w.port.install(p)
 	if COMMISSION.has(kind):

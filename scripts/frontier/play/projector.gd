@@ -8,6 +8,9 @@ var course:={}
 var w:Node
 var tool:=""
 var kind:=""
+var recipes:Array[String]=[]
+var first_recipe:=""
+var first_runs:=0
 var yaw:=0
 var paint:=0
 var style:="single"
@@ -84,6 +87,9 @@ func select(mode:String,key:="",plan:=-1)->void:
 		w.net_view.ports(key)
 		filter=""
 	if mode=="place":
+		if key in w.net.cards and key not in ["digger","bore"]:
+			recipes=w.net.processes_for(key,"",w.era(),w.sandbox)
+			if not recipes.is_empty():first_recipe=recipes.front()
 		var forward:Vector3=-w.camera.global_basis.z
 		yaw=posmod(roundi(atan2(-forward.x,-forward.z)/(PI*.5))+2,4)
 		if key=="roadheader":yaw=posmod(yaw+2,4)
@@ -107,6 +113,9 @@ func cancel(exit_mast:=true)->void:
 	terminals=[]
 	_clear_ghost()
 	kind=""
+	recipes.clear()
+	first_recipe=""
+	first_runs=0
 	title=""
 	subtitle=""
 	problem=""
@@ -222,6 +231,16 @@ func _aim()->void:
 	var d:Vector3=-w.camera.global_basis.z
 	var reach:=95. if mast else 26.
 	_last_ray=w.cast_ray(p,p+d*reach)
+	if _last_ray.is_empty() and tool in ["place","stamp","earth"]:
+		# A direct ray through a shared triangle edge can miss both faces.
+		# Accept only coincident ground on both sides, never a nearby site.
+		var step:Vector3=w.camera.global_basis.x*.005
+		var left:Dictionary=w.cast_ray(p-step,p+d*reach-step)
+		if not left.is_empty() and not w.hit_id(left):
+			var right:Dictionary=w.cast_ray(p+step,p+d*reach+step)
+			if not right.is_empty() and not w.hit_id(right) and left.position.distance_to(right.position)<.03:
+				_last_ray=left
+				_last_ray.position=left.position.lerp(right.position,.5)
 	target=w.hit_id(_last_ray)
 	var at:Vector3=_last_ray.get("position",p+d*reach)
 	var bay:=false
@@ -287,10 +306,14 @@ func _place_preview()->void:
 		title=plan.name
 	else:
 		var piece:Dictionary=w.works.snap(kind,at,yaw,_fine,paint)
+		if first_recipe!="" and (first_recipe!=recipes.front() or first_runs>0):piece.recipe=first_recipe
+		if first_runs>0:piece.start_runs=first_runs
 		piece.pos+=nudge+Vector3.UP*_offset
 		if anchor.is_empty():_active=[piece]
 		else:_active=w.hab.cell_range(anchor,piece.pos,style)
 		title=w.works.cards[kind].name
+		if recipes.size()>1:title+="   /   "+w.net.recipes[first_recipe].name
+		if first_runs>0:title+="   ×%d"%first_runs
 		if style!="single" and w.hab.catalog.has(kind):
 			title+="   /   "+style+"   ×%d"%_active.size()
 	for p in _active:
@@ -451,7 +474,10 @@ func apply()->void:
 					start=0
 					via=[]
 			else:via.append(_point+Vector3.UP*waypoint_height())
-		"sample":select("place",w.works.sites[target].kind)
+		"sample":
+			var recipe:String=w.net.machines.get(target,{}).get("recipe","")
+			select("place",w.works.sites[target].kind)
+			if recipe in recipes:first_recipe=recipe
 		"dismantle":err=w.works.dismantle(target)
 		"selection":
 			if target in selection:selection.erase(target)

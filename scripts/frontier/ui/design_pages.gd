@@ -104,6 +104,14 @@ func populate(b)->void:
 				details="Construction materials\n"+w.goods(plan.cost)+"\n\nStored and in transit\n"+w.goods(plan.stock)+"\n\nSurplus goes into cargo cases at the site."
 			b.row("delete","Salvage selection",summary,details,"Review removal" if not b.context.get("confirm",false) else "Confirm salvage")
 		"tools":_tools(b)
+		"first_recipe":
+			b.heading("Starting recipe",w.works.cards[kit.kind].name+"    /    Before placement",[])
+			for key:String in kit.recipes:
+				var rule:Dictionary=w.net.recipes[key]
+				var inputs:String=w.goods(rule.inputs)
+				var note:="%.1f s per cycle    /    %.2f kW"%[rule.seconds,rule.kw]
+				var instructions:String="Requires    "+inputs+"\nMakes    "+w.goods(rule.outputs)+"\n\nStarts when power and materials arrive. Change the recipe at the machine after placement."
+				b.row(key,rule.name,note,instructions,"Use recipe","","SELECTED" if key==kit.first_recipe else "",b.OKAY if key==kit.first_recipe else b.TEXT)
 		"hotbar":
 			b.heading("Quick access","Assign a slot",[],false)
 			for key in range(1,11):
@@ -146,6 +154,21 @@ func _tools(b)->void:
 		if kit.kind=="tunnel":props.grade="%+.0f%%"%(kit.slope*100.)
 	else:
 		props={"style":kit.style.capitalize(),"paint":["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"][kit.paint]}
+		if kit.tool=="place" and kit.recipes.size()>1:
+			b.row("first_recipe","Starting recipe",w.net.recipes[kit.first_recipe].name,
+				"Choose the process before connecting the supply. Applies to each machine placed with this projection. Sample a machine to copy its recipe.","Choose recipe","Default")
+		if kit.tool=="place" and kit.first_recipe!="":
+			var times:int=kit.first_runs
+			var rate:String="Continuous" if not times else ("%d cycle"%times if times==1 else "%d cycles"%times)
+			var info:="Use left or right to set the first order. Continuous production keeps drawing materials from incoming lines."
+			if times:
+				var rule:Dictionary=w.net.recipes[kit.first_recipe]
+				var bill:Dictionary=rule.inputs.duplicate()
+				var made:Dictionary=rule.outputs.duplicate()
+				for key in bill:bill[key]*=times
+				for key in made:made[key]*=times
+				info="Each machine stops after this order.\n\nNeeds    "+w.goods(bill)+"\nMakes    "+w.goods(made)
+			b.row("first_runs","Production limit",rate,info,"Add cycle","Continuous" if times else "")
 	if kit.tool!="":
 		props.merge({"east":"%+.2f m"%kit.nudge.x,"north":"%+.2f m"%-kit.nudge.z,"elevation":"%+.2f m"%kit._offset})
 	props["isolate"]="All floors" if is_inf(w.hab_view._cut) else "Below %.1f m"%w.hab_view._cut
@@ -164,6 +187,10 @@ func adjust(b,by:int)->void:
 	var w:Node=b.w
 	var max_dim:=32. if w.era()>=5 else (12. if w.era()>=2 else 8.)
 	match k:
+		"first_recipe":
+			var index:int=kit.recipes.find(kit.first_recipe)
+			kit.first_recipe=kit.recipes[posmod(index+by,kit.recipes.size())]
+		"first_runs":kit.first_runs=clampi(kit.first_runs+by,0,9999)
 		"style":kit.style=MODES[posmod(MODES.find(kit.style)+by,MODES.size())]
 		"paint":kit.paint=posmod(kit.paint+by,7)
 		"east":kit.nudge.x+=by*.25
@@ -252,6 +279,9 @@ func invoke(b,k:String,aux:bool)->void:
 					else:
 						kit.cancel(false)
 						b.finish("Selection salvaged")
+		"first_recipe":
+			if k in kit.recipes:kit.first_recipe=k
+			b.back()
 		"filter":
 			var value:="" if k=="any" else k
 			if b.subject() in w.net.links:w.net.links[b.subject()].filter=value
@@ -262,6 +292,11 @@ func invoke(b,k:String,aux:bool)->void:
 			b.back()
 		"tools":
 			if kit.tool=="drive" and b.tab==0:Operator.adjust(b,k,-1 if aux else 1)
+			elif k=="first_recipe":
+				if aux:kit.first_recipe=kit.recipes.front()
+				else:b.child("first_recipe")
+			elif k=="first_runs":
+				kit.first_runs=0 if aux else mini(kit.first_runs+1,9999)
 			elif k=="filter":b.child("filter",{"kind":kit.kind})
 			elif k=="undo":
 				var error:String=w.works.undo()

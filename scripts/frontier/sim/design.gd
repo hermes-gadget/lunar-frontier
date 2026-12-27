@@ -70,6 +70,9 @@ static func register(net,id:int,p:Dictionary,w:Node)->String:
 				if p.has("recipe"):return "Research the saved recipe first"
 				recipe=options[0] if not options.is_empty() else ""
 			if recipe=="":net.machines[id].recipe=""
+			elif p.has("start_runs"):
+				if not p.start_runs is int:return "Choose a whole number of cycles"
+				return net.enqueue(id,recipe,p.start_runs,w.era(),w.sandbox)
 			else:return net.configure(id,recipe)
 	return ""
 
