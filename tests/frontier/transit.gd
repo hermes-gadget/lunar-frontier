@@ -139,9 +139,12 @@ func _run()->void:
 	d.populate(review)
 	expect(review.rows[0].description.contains("Field pack"),"Operator with kit pays first")
 	w.pilot.cargo={}
+	var before:=stock.duplicate()
 	review.rows=[]
 	d.populate(review)
-	expect(review.rows[0].description.contains("Depot 5") and stock.hauler==1,"Preview identifies a paying depot with no debit")
+	expect(d.preparation(7,kit).ticket.lines==[{"id":5,"parts":kit}],"Quote the complete kit from the origin depot")
+	expect(review.rows[0].description.contains("Depot 005") and not review.rows[0].description.contains("Field pack"),"Preview identifies the paying depot")
+	expect(stock==before and stock.hauler==1 and w.pilot.cargo.is_empty(),"Reviewing a freight quote debits neither store")
 	review.free()
 	expect(d.create(7,8,"ore")=="","reverse recording")
 	expect(w.pilot.checklist.is_empty(),"Clear the completed drive kit order")
