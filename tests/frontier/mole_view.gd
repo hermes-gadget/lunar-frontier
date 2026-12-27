@@ -33,6 +33,11 @@ func _run()->void:
 	if _operator() and _interrupt():
 		w.net.machines[power].enabled=true
 		w.net.step(.5)
+		# A separate lighting comparison can be made at any solar longitude.
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--phase="):
+				w.elapsed=float(arg.get_slice("=",1))*w.SunCycle
+				w._update_sun()
 		var m:Dictionary=w.net.machines[skid]
 		check(m.running,"live cutter")
 		var rig=w.net_view.stations[skid].rig
