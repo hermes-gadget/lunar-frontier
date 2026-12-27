@@ -15,3 +15,14 @@ Use **Schedule** to pause, change the headway or set a minimum shipment. **Recal
 The freight controller owns one dispatch node and forwards simulation, rendering, inspection, map and save calls. The authoritative clock advances in 0.2 s slices. Trade statistics are cumulative loaded consignments, tonnes and per-item delivered quantities. The command `tools/check.sh frontier/transit` exercises the real industrial storage API, movement, track blocks, passenger power loss, cargo conservation, full destinations, flight fuel, station visuals and ledger population.
 
 The current interlock conservatively waits on whole intersecting routes. Terrain is checked at commissioning. If a route is later obstructed by new construction or excavation, recall and reroute the service manually. Vehicles follow timetables and survey profiles rather than simulating independent rigid bodies. The near-stop power and transfer model abstracts loading arms, reserve charging and storage access. The isolated test does not verify visual clearance on a player-authored alignment.
+
+## Freight yards and rail signals
+
+The first surveyed route sets the exchange's or station's lane bearing. A bend places its signal beside the actual smoothed centre line. Leave clearance around the survey point for this alignment. A red horizontal bar means an occupied section or an unpowered stop. A mint chevron means clear track or a powered stop. The bridge runs along the car roof while the manifest is secured. Tern extends a side tray for cargo and deploys the tether during a scheduled recharge. Stationary vehicles have boarding colliders. Vehicles in motion follow the route simulation and do not collide with the engineer.
+
+Headless staging and daylight inspection use the same test scene. The second command needs a display and captures one image per station type with the Low profile.
+
+```sh
+tools/check.sh frontier/transit frontier/transit_view
+tools/lf --resolution 1040x620 --fixed-fps 30 -s tests/frontier/transit_view.gd -- --frames=/tmp/lf-transit-frames
+```

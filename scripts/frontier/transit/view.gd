@@ -3,7 +3,13 @@ extends Node3D
 ## remain on the terrain. Parallel guideway pieces share one draw per finish.
 const Hauler=preload("res://scripts/vehicles/hauler_art.gd")
 const Nadir=preload("res://assets/nadir/nadir.glb")
+const Profile=preload("res://scripts/frontier/transit/profile.gd")
+const Solid=preload("res://scripts/structures/solid.gd")
+const Infrastructure=preload("res://assets/frontier_transit/infrastructure.glb")
+const FONT=preload("res://assets/identity/transit.ttf")
+const PLATFORMS={"terminal":"Exchange","station":"Switchyard","hopper":"LaunchRing"}
 var d
+var _cranes:={}
 var _stops:={}
 var _signals:={}
 var _vehicles:={}
@@ -28,23 +34,19 @@ func _init()->void:
 	for label in ["Switchback","Skipjack"]:
 		_models[label]=scene.find_child(label,true,false).mesh
 	scene.free()
+	scene=Infrastructure.instantiate()
+	for piece:MeshInstance3D in scene.find_children("*","MeshInstance3D",true,false):
+		_models[String(piece.name)]=piece.mesh
+	scene.free()
 
 
-func _piece(host:Node3D,center:Vector3,size:Vector3,tone:String,solid:=false)->MeshInstance3D:
-	var part:=MeshInstance3D.new()
-	part.mesh=_box
-	part.position=center
-	part.scale=size
-	part.material_override=_paint[tone]
-	host.add_child(part)
-	if solid:
-		var bound:=CollisionShape3D.new()
-		var shape:=BoxShape3D.new()
-		shape.size=size
-		bound.shape=shape
-		bound.position=center
-		host.add_child(bound)
-	return part
+func _assembly(host:Node3D,key:String,point:=Vector3.ZERO)->MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	node.mesh=_models[key]
+	node.name=key
+	node.position=point
+	host.add_child(node)
+	return node
 
 
 func _station(s:Dictionary,preview:=false)->StaticBody3D:
@@ -52,6 +54,7 @@ func _station(s:Dictionary,preview:=false)->StaticBody3D:
 	body.position=s.pos
 	body.rotation.y=float(s.yaw)*PI*.5
 	body.collision_layer=1
+	body.collision_mask=0
 	body.set_meta("piece_id",s.id)
 	body.name="Freight_%d"%s.id
 	if not preview:
@@ -59,51 +62,86 @@ func _station(s:Dictionary,preview:=false)->StaticBody3D:
 		_stops[s.id]=body
 	if s.kind!="signal":
 		var size:Vector3=d.cards[s.kind].size
-		_piece(body,Vector3(0,.06,0),Vector3(size.x,.12,size.z),"3c4850",true)
-		for i in [-1,1]:
-			_piece(body,Vector3(i*(size.x*.5-.12),.126,0),Vector3(.155,.025,size.z-.1),"de5827")
-			for j in range(-6,7):
-				_piece(body,Vector3(i*(size.x*.5-.34),.133,j*.52),Vector3(.28,.031,.14),"d1cbb7")
-		for i in range(-3,4):
-			_piece(body,Vector3(i*.77,.124,0),Vector3(.75,.014,size.z-.12),"182127")
+		var key:String=PLATFORMS[s.kind]
+		var near:=_assembly(body,key)
+		if not preview:
+			var far:=_assembly(body,key+"Far")
+			far.visibility_range_begin=82.
+			far.visibility_range_begin_margin=6.
+			near.visibility_parent=near.get_path_to(far)
+			Solid.box(body,Vector3(0,.073,0),Vector3(size.x,.146,size.z))
 		if s.kind=="hopper":
-			for k in 24:
-				var pt:=Vector3(0,.142,2.52).rotated(Vector3.UP,k*TAU/24.)
-				_piece(body,pt,Vector3(.58,.024,.12),"d1cbb7").rotation.y=k*TAU/24.
-		# Gantry stays open to the approach axis. Both side islands repeat
-		# the alternating copper, enamel and dark rail-car sight lines.
-		if s.kind!="hopper":
-			for side in [-1.,1.]:
-				var x:float=side*(size.x*.5-.37)
-				var face:=Vector3(x,0,-1.85)
-				_piece(body,face+Vector3.UP*.52,Vector3(.66,.92,4.12),"182127",true)
-				_piece(body,face+Vector3.UP*1.02,Vector3(.73,.14,4.23),"de5827")
-				for j in 4:
-					var panel:=face+Vector3(0,.61,-1.55+j*1.03)
-					_piece(body,panel,Vector3(.7,.59,.96),"d1cbb7")
-					_piece(body,panel+Vector3(0,.13,0),Vector3(.72,.14,.44),"3c4850")
-				if s.kind=="station":
-					for j in [-1.,1.]:
-						_piece(body,face+Vector3(0,2.06,j*1.71),Vector3(.18,2.22,.18),"3c4850",true)
-					_piece(body,face+Vector3(0,3.24,0),Vector3(.94,.21,4.48),"d1cbb7")
-					_piece(body,face+Vector3(0,3.09,0),Vector3(.34,.08,3.31),"ffe0a3")
-	# Off-axis signal lights keep the route centre unobstructed.
-	var post:=Vector3(3.32,0,2.7) if s.kind!="signal" else Vector3(2.3,0,0)
-	_piece(body,post+Vector3.UP*.55,Vector3(.6,1.1,.7),"3c4850",true)
-	_piece(body,post+Vector3.UP*.68,Vector3(.68,.66,.77),"d1cbb7")
-	_piece(body,post+Vector3.UP*1.95,Vector3(.16,2.45,.19),"98876d",true)
-	_piece(body,post+Vector3.UP*2.93,Vector3(.52,.96,.44),"182127")
-	for y in [.41,.95,2.53,3.35]:_piece(body,post+Vector3.UP*y,Vector3(.63,.061,.46),"de5827")
-	var signal_light:=_piece(body,post+Vector3.UP*2.96,Vector3(.34,.44,.47),"89e6dc")
+			if not preview:
+				Solid.column(body,Vector3.UP*.18,2.84,.08)
+				for side:float in [-1.,1.]:
+					for facing:float in [-1.,1.]:
+						Solid.box(body,Vector3(side*3.03,.41,facing*3.12),Vector3(.95,.82,.87))
+					Solid.box(body,Vector3(side*3.47,.34,0),Vector3(.19,.3,5.5))
+		elif not preview:
+			var edge:=3.12 if s.kind=="station" else 3.6
+			for side:float in [-1.,1.]:
+				Solid.box(body,Vector3(edge*side,.64,0),Vector3(1.08,1.12,4.))
+				Solid.box(body,Vector3(edge*side,2.11,0),Vector3(.64,.96,1.52))
+				for facing:float in [-1.,1.]:
+					Solid.box(body,Vector3(edge*side,2.27,facing*1.97),Vector3(.35,2.42,.4))
+				Solid.box(body,Vector3(edge*side,3.637,0),Vector3(1.5,.38,5.56))
+		if s.kind=="station":
+			var crane:=_assembly(body,"Crane")
+			if not preview:
+				_cranes[s.id]=crane
+				Solid.box(body,Vector3.UP*3.61,Vector3(5.61,.33,.41))
+	var post:Vector3={"hopper":Vector3(-2.1,0,-3.43),"terminal":Vector3(3.34,0,-3.52),
+		"station":Vector3(3.27,0,-4.61),"signal":Vector3(2.3,0,0)}[s.kind]
+	var mast:=_assembly(body,"Semaphore",post)
+	if s.kind=="hopper":mast.scale.y=.82
+	var go:=_assembly(mast,"Go")
+	go.material_override=_paint["89e6dc"]
 	if preview:return body
-	_signals[s.id]=signal_light
-	var glyph:=Label3D.new()
-	glyph.text="%s  •  %02d"%[d.CLASS[s.kind].to_upper(),s.id]
-	glyph.font_size=54
-	glyph.pixel_size=.0025
-	glyph.position=post+Vector3(0,1.25,.28)
-	body.add_child(glyph)
+	var stop:=_assembly(mast,"Stop")
+	stop.material_override=_paint["ff7041"]
+	_signals[s.id]={"go":go,"stop":stop}
+	Solid.box(body,post+Vector3.UP*.42,Vector3(.69,.85,.67))
+	Solid.column(body,post+Vector3.UP*1.59,.15,1.64)
+	Solid.box(body,post+Vector3.UP*2.78*mast.scale.y,Vector3(.71,1.38*mast.scale.y,.52))
+	for face:float in [-1.,1.]:
+		var glyph:=Label3D.new()
+		glyph.text="%s  %02d"%[d.CLASS[s.kind].to_upper(),s.id]
+		if s.kind=="signal":_signals[s.id].get_or_add("labels",[]).append(glyph)
+		glyph.font=FONT
+		glyph.font_size=42
+		glyph.pixel_size=.00245
+		glyph.outline_size=13
+		glyph.double_sided=false
+		glyph.no_depth_test=true
+		glyph.position=Vector3(0,1.87,face*.32)
+		glyph.rotation.y=PI if face<0. else 0.
+		glyph.visibility_range_end=35.
+		glyph.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mast.add_child(glyph)
 	return body
+
+
+# A platform is a survey datum. Route construction sets the lane bearing.
+# Bend signals belong beside the smoothed curve rather than at a control
+# point in empty ground. Restore the survey heading on retirement.
+func _align(s:Dictionary)->void:
+	var body:Node3D=_stops[s.id]
+	body.position=s.pos
+	body.rotation.y=float(s.yaw)*PI*.5
+	if s.kind=="hopper":return
+	for line:Dictionary in d.lines.values():
+		var heading:=Vector3.ZERO
+		if line.a==s.id or line.b==s.id:
+			var at:float=0. if line.a==s.id else line.length
+			heading=Profile.sample(line,at+3.5)-Profile.sample(line,at-3.5)
+		elif s.kind=="signal" and line.get("signals",{}).has(s.id):
+			var at:float=line.signals[s.id]
+			var center:=Profile.sample(line,at)
+			body.position=center-Vector3.UP*.44
+			heading=Profile.sample(line,at+1.)-Profile.sample(line,at-1.)
+		if heading.length_squared()<.001:continue
+		body.rotation.y=atan2(-heading.x,-heading.z)
+		break
 
 
 func _batch(root:Node3D,items:Array,finish:String)->void:
@@ -124,8 +162,14 @@ func _span(parts:Array,basis:Basis,point:Vector3,size:Vector3)->void:
 
 
 func _track(line:Dictionary)->void:
-	var parts:=Node3D.new()
+	var parts:=StaticBody3D.new()
+	parts.collision_layer=1
+	parts.collision_mask=0
+	parts.set_meta("service_id",line.id)
 	add_child(parts)
+	var conduit:=[]
+	var chairs:=[]
+	var braces:=[]
 	var rails:=[]
 	var ties:=[]
 	var supports:=[]
@@ -139,19 +183,39 @@ func _track(line:Dictionary)->void:
 		var length:=u.distance_to(v)
 		for side in [-1.,1.]:
 			_span(rails,b,mid+b.x*side*.972-b.y*.084,Vector3(.15,.168,length+.07))
-		var n:=ceili(length/1.7)
+		_span(conduit,b,mid-b.y*.23,Vector3(.12,.11,length+.01))
+		var n:=ceili(length/1.25)
 		for j in n:
 			var at:=u.lerp(v,float(j)/n)-b.y*.21
 			_span(ties,b,at,Vector3(2.65,.108,.34))
+			for side:float in [-1.,1.]:
+				_span(chairs,b,at+b.x*side*.972+b.y*.031,Vector3(.341,.126,.258))
+		var top:=Solid.box(parts,mid-b.y*.16,Vector3(2.42,.31,length+.02))
+		top.basis=b
 		var height:float=u.y-d.w.geo.floor_at(u)-.23
 		if i%2==0 or height>.24:
 			_span(supports,b,u-b.y*.28,Vector3(2.44,.14,.45))
 			if height>.12:
 				for side in [-1.,1.]:
 					_span(supports,Basis.IDENTITY,u+b.x*side*.84-Vector3.UP*(height*.5+.26),Vector3(.19,height+.16,.19))
+					var anchor:Vector3=u+b.x*side*.84-Vector3.UP*(height+.19)
+					_span(supports,Basis.IDENTITY,anchor,Vector3(.68,.213,.67))
+					_span(conduit,Basis.IDENTITY,anchor+Vector3.UP*.14,Vector3(.295,.24,.29))
+					if height>.72:Solid.box(parts,u+b.x*side*.84-Vector3.UP*(height*.5+.26),Vector3(.21,height+.16,.21))
+			if height>1.15:
+				var modules:=maxi(1,ceili(height/2.2))
+				var rise:float=height/modules
+				for level in modules:
+					for side:float in [-1.,1.]:
+						var delta:Vector3=b.x*side*1.68+Vector3.UP*rise
+						var brace:=Basis(Quaternion(Vector3.UP,delta.normalized()))
+						_span(braces,brace,u-Vector3.UP*(.24+rise*(level+.5)),Vector3(.075,delta.length(),.085))
 			if i%8==0:
 				_span(marks,b,u+b.x*1.29-b.y*.14,Vector3(.09,.14,.27))
-	_batch(parts,rails,"98876d")
+	_batch(parts,rails,"d1cbb7")
+	_batch(parts,conduit,"de5827")
+	_batch(parts,chairs,"98876d")
+	_batch(parts,braces,"3c4850")
 	_batch(parts,ties,"3c4850")
 	_batch(parts,supports,"d1cbb7")
 	_batch(parts,marks,"ffe0a3")
@@ -166,9 +230,12 @@ func _sync()->void:
 				nodes[id].queue_free()
 				nodes.erase(id)
 	for id in _signals.keys():
-		if id not in d.stops:_signals.erase(id)
+		if id not in d.stops:
+			_signals.erase(id)
+			_cranes.erase(id)
 	for s:Dictionary in d.stops.values():
 		if not _stops.has(s.id):_station(s)
+		_align(s)
 	for line:Dictionary in d.lines.values():
 		if line.kind=="station" and line.id not in _tracks:_track(line)
 	_revision=d.revision
@@ -208,26 +275,58 @@ func refresh(eye:Vector3)->void:
 	if _revision!=d.revision:_sync()
 	for id in _signals:
 		var ok:bool=d.signal_owner(id)==0 if d.stops[id].kind=="signal" else d.w.works.power(id)
-		_signals[id].material_override=_paint["89e6dc" if ok else "ff7041"]
+		if d.stops[id].kind=="signal":
+			var mode:="PATH" if d.stops[id].path else "BLOCK"
+			for glyph:Label3D in _signals[id].labels:
+				var text:="%s   %02d   /   %s"%[mode,id,"CLEAR" if ok else "HOLD"]
+				if glyph.text!=text:
+					glyph.text=text
+					glyph.modulate=Color("89e6dc" if ok else "ff8c5a")
+		_signals[id].go.visible=ok
+		_signals[id].stop.visible=not ok
+		if _cranes.has(id):_cranes[id].position.z=-1.87
 	var berths:={}
 	for v:Dictionary in d.fleet.values():
 		var line:Dictionary=d.lines[v.line]
 		var pos:Transform3D=d.pose(v.id)
 		var hidden:=pos.origin.distance_squared_to(eye)>1400.*1400.
+		var berth_id:=0
 		if v.mode in ["home","away"]:
 			var berth:int=line.a if v.mode=="home" else line.b
+			berth_id=berth
 			if berths.has(berth) and v.id!=d.w.freight.train:hidden=true
 			berths[berth]=true
+			if berth in _cranes and v.get("timer",0.)>0. and d.w.works.power(berth):
+				_cranes[berth].position.z=-1.87*cos(v.timer*1.52)
 		if hidden:
-			if v.id in _vehicles:_vehicles[v.id].hide()
+			if v.id in _vehicles:
+				_vehicles[v.id].hide()
+				_vehicles[v.id].get_node("Docked").collision_layer=0
 			continue
-		if v.id not in _vehicles:_vehicles[v.id]=_vehicle(line)
+		if v.id not in _vehicles:
+			var vehicle:=_vehicle(line)
+			var bounds:=Solid.fixed(vehicle,"Docked")
+			var size:Vector3={"station":Vector3(2.65,2.64,8.09),"terminal":Vector3(3.76,2.76,7.44),"hopper":Vector3(2.73,1.88,2.28)}[line.kind]
+			Solid.box(bounds,Vector3.UP*(size.y*.5+.16),size)
+			_vehicles[v.id]=vehicle
 		var node:Node3D=_vehicles[v.id]
+		var body:=node.get_node("Docked") as StaticBody3D
+		body.collision_layer=1 if berth_id>0 else 0
+		if berth_id>0:body.set_meta("piece_id",berth_id)
 		node.show()
 		node.transform=pos
 		if line.kind=="terminal":
 			var art:=node as Hauler
-			art.position.y+=.095
+			var working:bool=berth_id>0 and v.get("timer",0.)>0. and d.w.works.power(berth_id)
+			var runout:float=minf(v.s,line.length-v.s)
+			art.position.y+=.14-.125*smoothstep(2.,7.,runout)
+			if working and v.mode=="home" and v.load==0:
+				art.set_tether(_stops[berth_id].to_global(Vector3(3.42,1.08,1.88)),smoothstep(0.,.7,v.timer))
+			else:art.stow_tether()
+			var tray:float=smoothstep(0.,1.6,v.timer) if working and v.load>0 else 0.
+			art.set_transfer(1,tray,-1,.85)
+			art.set_work_lights(working)
+			art.set_scanner(sin(d.time*1.6)*.53 if working else 0.)
 			art.set_travel(lerpf(v.previous,v.s,clampf(d._fraction/d.TICK,0.,1.)))
 			art.set_lights(true,v.mode=="return")
 			art.set_cargo(v.load,d.capacity(line.kind,line.item))

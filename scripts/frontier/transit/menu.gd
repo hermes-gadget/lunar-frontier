@@ -17,7 +17,11 @@ func _stop(panel,s:Dictionary)->void:
 	var distance:float=d.w.actor.position.distance_to(s.pos)
 	var description:String=d.cards[s.kind].description
 	var note:="%.0f m · %s"%[distance,"Connected" if power else "Needs power"]
-	if s.kind=="signal":note="Path" if s.path else "Block"
+	if s.kind=="signal":
+		var reserved:int=d.signal_owner(s.id)
+		power=reserved==0
+		note=("Path" if s.path else "Block")+(" · Clear" if power else " · Train %d"%reserved)
+		description="The horizontal bar means reserved. The chevron means clear. "+description
 	panel.row("stop/%d"%s.id,label,note,description,"Inspect","Pin","%.0f E   %.0f S"%[s.pos.x,s.pos.z],LIVE if power else INFO)
 
 
@@ -128,7 +132,7 @@ func populate(panel)->void:
 			if stop.kind=="signal":
 				var owner:int=d.signal_owner(id)
 				panel.row("mode","Path interlock" if stop.path else "Block signal","Reserved %d"%owner if owner else "Clear",
-						"A path signal reserves onward blocks through the next block signal. Consecutive trains must wait until the entire path clears.","Toggle")
+						"The bar means reserved and the chevron means clear. A path interlock protects onward blocks through the next block signal.","Toggle")
 			else:
 				panel.row("new","New service","Origin %d"%id,d.cards[stop.kind].description,"Set cargo")
 			for line:Dictionary in d.lines.values():

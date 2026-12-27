@@ -1,0 +1,175 @@
+{
+  "id": "infrastructure",
+  "units": "metres",
+  "forward_godot": [
+    0,
+    0,
+    -1
+  ],
+  "authorship": "Original Lunar Frontier procedural meshes, texture fields, crest and displays. DejaVu Sans rasterized lettering.",
+  "source": "art/frontier_transit/infrastructure.blend",
+  "generator": "art/frontier_transit/build.py",
+  "blender_version": "4.5.18 LTS",
+  "source_bytes": 7875802,
+  "runtime": "assets/frontier_transit/infrastructure.glb",
+  "runtime_bytes": 10410184,
+  "sha256": "a37533ec878bcbb10f5d86027f0451a3086fc47590a80626599126a7888acfd4",
+  "source_triangles": 67444,
+  "runtime_triangles": 67444,
+  "runtime_meshes": 10,
+  "materials": 16,
+  "lod": "Dedicated distance meshes for rail, road and hopper platforms, plus automatic mesh LOD.",
+  "textures": {
+    "sw07_enamel_grain.png": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_orm.png": [
+      1024,
+      1024
+    ],
+    "sw07_enamel_n.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_grain.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_orm.png": [
+      1024,
+      1024
+    ],
+    "sw07_blanket_n.png": [
+      1024,
+      1024
+    ],
+    "sw07_grip_grain.png": [
+      512,
+      512
+    ],
+    "sw07_grip_n.png": [
+      512,
+      512
+    ],
+    "sw07_cloth_grain.png": [
+      512,
+      512
+    ],
+    "sw07_cloth_n.png": [
+      512,
+      512
+    ],
+    "sw07_stencil.png": [
+      4096,
+      2048
+    ],
+    "sw07_mfd.png": [
+      1536,
+      1024
+    ]
+  },
+  "embedded_images": 10,
+  "nodes": [
+    {
+      "name": "Switchyard",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 22520
+    },
+    {
+      "name": "Exchange",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 19292
+    },
+    {
+      "name": "LaunchRing",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 18192
+    },
+    {
+      "name": "SwitchyardFar",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 196
+    },
+    {
+      "name": "ExchangeFar",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 172
+    },
+    {
+      "name": "LaunchRingFar",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 404
+    },
+    {
+      "name": "Crane",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 2876
+    },
+    {
+      "name": "Semaphore",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 3696
+    },
+    {
+      "name": "Stop",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 56
+    },
+    {
+      "name": "Go",
+      "parent": null,
+      "godot_pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "source_triangles": 40
+    }
+  ]
+}
