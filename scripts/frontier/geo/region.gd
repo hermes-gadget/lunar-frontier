@@ -1,0 +1,159 @@
+extends Node3D
+## Public 2.0 terrain API. Keep gameplay queries live offscreen. The render
+## view and the physical observer can move independently for relay building.
+const Bed=preload("res://scripts/frontier/geo/bedrock.gd")
+const Survey=preload("res://scripts/frontier/geo/survey.gd")
+const Surface=preload("res://scripts/frontier/geo/stream.gd")
+const Outcrops=preload("res://scripts/frontier/geo/outcrops.gd")
+const SPAWNS=Survey.SPAWNS
+const LIMIT=Bed.LIMIT
+const SAFE_LIMIT=LIMIT-8
+var bed:=Bed.new()
+var survey:=Survey.new()
+var material:=ShaderMaterial.new()
+var rock_material:=ShaderMaterial.new()
+var deposits:Array[Dictionary]=[]
+var caves:Array[Dictionary]=[]
+var spawn:=Vector3.ZERO
+var world_seed:=0
+var district:=0
+var revision:int:
+	get:return bed.revision
+var _surface:Surface
+var _geology:Outcrops
+var _quality:=2
+var _configured:=false
+
+
+func configure(seed_value:int,entry:int=0,saved:Dictionary={}) -> void:
+	world_seed=int(saved.get("seed",seed_value))
+	district=clampi(int(saved.get("district",entry)),0,SPAWNS.size()-1)
+	bed.load_survey()
+	survey.generate(bed,world_seed,saved.get("taken",{}))
+	deposits=survey.deposits
+	caves=survey.caves
+	spawn=survey.landings[district]
+	for record:Dictionary in saved.get("edits",[]):
+		if record.get("mode") in Bed.CUT_TYPES and record.get("pos") is Vector3:
+			bed.add(Bed.prepare(record))
+	if not bed.edits.is_empty():survey.settle()
+	material.shader=preload("res://shaders/frontier_geo.gdshader")
+	rock_material.shader=preload("res://shaders/frontier_geo_clast.gdshader")
+	for m:ShaderMaterial in [material,rock_material]:
+		m.set_shader_parameter("relief",bed.relief)
+		m.set_shader_parameter("drift",bed.detail)
+		m.set_shader_parameter("grain",preload("res://assets/terrain/fines.png"))
+	material.set_shader_parameter("breccia",preload("res://assets/terrain/breccia.png"))
+	material.set_shader_parameter("deposit",preload("res://assets/terrain/ejecta.png"))
+	rock_material.set_shader_parameter("dust",preload("res://assets/terrain/ejecta.png"))
+	_configured=true
+	if is_inside_tree():_setup()
+
+
+func _ready()->void:
+	if _configured:_setup()
+
+
+func _setup()->void:
+	_surface=Surface.new()
+	_surface.prepare(bed,material,_quality)
+	add_child(_surface)
+	_geology=Outcrops.new()
+	_geology.prepare(bed,survey,rock_material,_quality)
+	add_child(_geology)
+
+
+func snapshot()->Dictionary:
+	return {"version":1,"seed":world_seed,"district":district,"taken":survey.taken.duplicate(),"edits":bed.edits.duplicate(true)}
+
+
+func follow(physical:Vector3,view:Vector3=Vector3.INF)->void:
+	if _surface==null:return
+	if not view.is_finite():view=physical
+	_surface.follow(physical,view)
+	_geology.follow(physical,view)
+
+
+func set_quality(level:int)->void:
+	_quality=clampi(level,0,3)
+	if _surface:_surface.set_quality(_quality)
+	if _geology:_geology.set_quality(_quality)
+
+
+func illuminate(sun:Vector3,scale_factor:float=1.)->void:
+	for m:ShaderMaterial in [material,rock_material]:
+		m.set_shader_parameter("sun_vector",sun*scale_factor)
+
+
+func height(x:float,z:float)->float:return bed.top(x,z)
+func height_at(p:Vector2)->float:return bed.top(p.x,p.y)
+func ground(p:Vector2)->Vector3:return Vector3(p.x,height_at(p),p.y)
+func floor_at(p:Vector3)->float:return bed.below(p)
+func solid(p:Vector3)->bool:return bed.solid(p)
+func texture()->Texture2D:return bed.relief
+
+
+func up(x:float,z:float,step:=1.)->Vector3:
+	return Vector3(height(x-step,z)-height(x+step,z),step*2.,height(x,z-step)-height(x,z+step)).normalized()
+
+
+func covers_ray(start:Vector3,end:Vector3,interval:=4.)->bool:
+	var length:=start.distance_to(end)
+	var direction:=start.direction_to(end)
+	var t:=.3
+	while t<length-.12:
+		var p:=start+direction*t
+		if absf(p.x)>LIMIT or absf(p.z)>LIMIT:break
+		if solid(p):return true
+		t+=minf(maxf(interval,.15),.32 if bed.sectors.has(Bed.key(p.x,p.z)) else maxf(.4,t*.12))
+	return false
+
+
+func sun_visible(origin:Vector3,direction:Vector3)->bool:
+	if direction.y<=0.:return false
+	var distance:=.4
+	while distance<24000.:
+		var p:=origin+direction*distance
+		if absf(p.x)>LIMIT or absf(p.z)>LIMIT:return true
+		if solid(p):return false
+		distance+=.4 if distance<80. and bed.sectors.has(Bed.key(p.x,p.z)) else clampf(distance*.026,1.,24.)
+	return true
+
+
+func nearest(item:String,source:Vector3,count:int=3,kind:String="")->Array:
+	var results:=[]
+	for d in deposits:
+		if d.amount==0 or (item!="" and d.item!=item) or (kind!="" and d.kind!=kind):continue
+		var dist:=source.distance_squared_to(d.pos)
+		var j:=0
+		while j<results.size() and source.distance_squared_to(results[j].pos)<=dist:j+=1
+		if j>=count:continue
+		results.insert(j,d)
+		if results.size()>count:results.pop_back()
+	return results
+
+
+func take(id:String,amount:int=1)->int:
+	if amount<=0 or not survey.catalog.has(id):return 0
+	var d:=survey.catalog[id]
+	if d.amount<0:return amount
+	var n:=mini(amount,d.amount)
+	d.amount-=n
+	survey.taken[id]=int(survey.taken.get(id,0))+n
+	if _geology and d.amount==0:_geology.invalidate()
+	return n
+
+
+func preview(op:Dictionary,protect:Array=[])->Dictionary:
+	return bed.preview(op,protect)
+
+
+func edit(op:Dictionary,protect:Array=[])->Dictionary:
+	var quote:=preview(op,protect)
+	if not quote.ok:return quote
+	var brush:=Bed.prepare(op)
+	bed.add(brush)
+	survey.settle()
+	if _surface:_surface.changed(Bed.tiles(brush.bounds))
+	if _geology:_geology.invalidate()
+	return quote
