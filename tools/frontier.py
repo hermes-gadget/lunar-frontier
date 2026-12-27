@@ -60,6 +60,10 @@ LEGS = {
     "medical": ("medical", []),
     "clinic": ("recovery_room", []),
     "packing": ("packing", []),
+    "outcrops": ("field_supply", []),
+    "drive_parts": ("survey_works", []),
+    "borer": ("survey_load", []),
+    "pack_rover": ("rim_pack", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)

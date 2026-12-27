@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Eastbound preparations.** Continue from `packing` through `pack_rover` to visit two permanent seams, split the work between field gear and three factories, then exchange the loads at the western gate. On Low, the engineer harvested nine silica and six basalt, manufactured a borer, fitted two spare cartridges to the list and loaded the 45 kg order. Three hand carries returned 16 ilmenite and ten ice to storage. An eastern nickel reading more than 7 km away remained pinned after boarding and saving. The four additional chapters passed 170 Low checks. The standard branch repeated `packing` through `borer` with 127 headless checks.
+
 **Backup during a shift.** A commissioned regulator switched to a local cell during a simulated wait, warned below two minutes of remaining charge, then stopped on actual service loss when the pilot resumed. Five groups passed 428 checks. In the gallery production replay, the same packing order that was still incomplete after eight interruptions now finished in two waits. The shift clock still pauses for approaching shadow.
 
 **Grid dispatch.** The isolated 500- and 2,000-machine capacity runs reduced median power evaluation from 7.92 to 4.29 ms and from 31.87 to 20.36 ms respectively. The first evaluation after loading fell from 72.63 to 36.77 ms and from 223.76 to 176.96 ms. These timings include the first local sunlight samples. Cold dispatch remains a source of hitches. The comparison covered 1,728 matching dispatch states across 72 networks. Ten integrated groups passed 704 checks, including shared branches, equal routes, priority changes, breakers, fuel accounting, train signals, shore charging and the Mole.
