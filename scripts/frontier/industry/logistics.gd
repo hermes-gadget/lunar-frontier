@@ -237,6 +237,27 @@ func deliver_manual(id:int,key:String,n:int)->int:
 	return count
 
 
+func _queue_hold(m:Dictionary,key:String,bills:Dictionary)->int:
+	if not bills.has(m.id):bills[m.id]=_queue_cost(m)
+	var required:int=bills[m.id].get(key,0)
+	# The active tool may be waiting on a different ingredient. Protect
+	# the full bill for this input even when the buffer is almost full.
+	if key in recipes[m.recipe].inputs:return required
+	return mini(int(m.capacity/3.),required)
+
+
+func outbound_stock(m:Dictionary,key:String,filter:="")->int:
+	# Trace an existing connection without making a reservation. Present
+	# the same free quantity the dispatch loop could transfer right now.
+	var bills:={}
+	if not _offers(m,key,filter,bills):return 0
+	var units:int=m.stock.get(key,0)
+	if bills.has(m.id):
+		units=maxi(0,units-_queue_hold(m,key,bills))
+		if key not in recipes[m.recipe].outputs:units=mini(units,m.dispatch.get(key,0))
+	return units
+
+
 func _offers(m:Dictionary,key:String,filter:="",bills:Dictionary={})->bool:
 	if m.kind in THROUGH:return true
 	if m.kind=="fuel_cell":return key=="water"
@@ -253,9 +274,9 @@ func _offers(m:Dictionary,key:String,filter:="",bills:Dictionary={})->bool:
 		# orders can still spill excess to a connected depot.
 		# Every outlet shares one cost projection for this movement tick.
 		# Dispatch changes the stock, never the outstanding jobs.
-		if not bills.has(m.id):bills[m.id]=_queue_cost(m)
-		var hold:=mini(int(m.capacity/3.),bills[m.id].get(key,0))
-		if m.stock.get(key,0)<=hold:return false
+		# After a tool change an old output may double as a new input.
+		# Each withdrawal consumes its dispatch tag too.
+		return m.stock.get(key,0)>_queue_hold(m,key,bills)
 	# A completed order may leave output in the buffer while the station
 	# starts another process. Never ship an input back to its own supplier.
 	if m.dispatch.get(key,0)>0 and not recipes[m.recipe].inputs.has(key):return true

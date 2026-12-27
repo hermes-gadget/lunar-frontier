@@ -50,7 +50,8 @@ static func find(net,sink:int,key:String)->Dictionary:
 				if p.item!=key:continue
 				parcels+=1
 				eta=minf(eta,maxf(0.,p.sent+p.duration-net.clock))
-			var has_goods:bool=sender.stock.get(key,0)>0 and net._offers(sender,key,line.filter)
+			var available:int=net.outbound_stock(sender,key,line.filter) if sender.stock.get(key,0)>0 else 0
+			var has_goods:=available>0
 			var hold:Dictionary=state.hold
 			if hold.is_empty():hold=_hold(net,line,key,parcels>0)
 			var open:bool=hold.is_empty()
@@ -69,7 +70,7 @@ static func find(net,sink:int,key:String)->Dictionary:
 			if rank<best.rank:
 				var focus:int=sender.id if open else hold.at
 				best={"source":sender.id,"focus":focus,"why":why,"rank":rank,"path":[],
-					"count":parcels if parcels else sender.stock.get(key,0) if has_goods else 0,
+					"count":parcels if parcels else available,
 					"eta":eta if parcels else 0.}
 				selected=entry
 			if sender.kind not in net.THROUGH or visited.get(sender.id,false) or (sender.id in visited and not open):continue

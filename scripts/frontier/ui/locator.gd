@@ -192,7 +192,7 @@ static func _advice(w,info:Dictionary,key:String)->String:
 		"Different fluid in tank","Different fluid in pipe":return "Route the other fluid to a separate reservoir."
 		"Buffer full":return "Clear the receiving buffer. Check the outgoing lines for a blockage."
 		"On the way":return "%d in transit. Next parcel reaches the end of this span in about %.0f s."%[info.count,ceil(info.eta)]
-		"In stock":return "%d in the source buffer. Other lines can draw from the same stock."%info.count
+		"In stock":return "%d available for dispatch. Other lines can draw from the same stock."%info.count
 		"Held for production":return "A local order is using this part. Check the source queue before collecting it."
 	return "Inspect production and storage at the marked source."
 

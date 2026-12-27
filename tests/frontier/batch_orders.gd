@@ -70,6 +70,7 @@ func _init():
 	stage_future_parts()
 	depot_intake()
 	send_last_plate()
+	send_surplus_water()
 	print("Finite workshop orders  %d checks  %d failures"%[checks,failures])
 	quit(int(failures>0))
 
@@ -246,6 +247,39 @@ func send_last_plate()->void:
 	n.step(100.)
 	check(n.machines[1].jobs.is_empty() and n.machines[1].stock.is_empty(),"Plate does not stay on idle press")
 	check(n.machines[2].stock=={"plate":1,"fasteners":4},"Receive spare plate along with fasteners")
+
+func send_surplus_water()->void:
+	# Six units are on the product side when the die changes. Two clean
+	# water runs and one later resin run require three. The other three
+	# can supply the electrolyser even while we wait for porous filters.
+	var n:=Network.new()
+	n.add(1,"purifier",Vector3.ZERO,0.)
+	n.add(2,"electrolyser",Vector3.RIGHT*14.,0.)
+	for i in 5:
+		n.add(10+i,"solar",Vector3(i*6.,0.,-12.),0.)
+		n.wire(30+i,"power",1,10+i)
+	n.wire(40,"power",1,2)
+	check(n.enqueue_list(1,{"purifier":3,"clean_water":2,"resin":1},8)=="","Queue water, sterile water and resin")
+	check(n.enqueue(2,"electrolyser",5,8)=="","Prepare electrolysis")
+	check(n.deliver_manual(1,"ice",3)==3,"Deliver three ice")
+	n.step(120.)
+	check(n.machines[1].stock=={"water":6} and n.machines[1].recipe=="clean_water","Hold six units through the tool change")
+	check(n.wire(41,"pipe",1,2,"water")=="","Connect the waiting electrolyser")
+	check(n.outbound_stock(n.machines[1],"water","water")==3,"Trace quotes the free part of the tank")
+	n.step(130.)
+	var stack:Dictionary=n.machines[2]
+	var taken:int=stack.stock.get("hydrogen",0)+stack.batch.get("water",0)+stack.stock.get("water",0)
+	check(n.machines[1].stock.get("water",0)==3 and taken==3,"Release only the three surplus units")
+	var next:=Network.new()
+	check(next.restore(n.snapshot()),"Restore a partially fulfilled chemical chain")
+	next.step(60.)
+	check(next.machines[1].stock.get("water",0)==3,"Protect the active and later inputs after restore")
+	check(next.outbound_stock(next.machines[1],"water","water")==0,"Reserved water is not advertised a second time")
+	check(next.machines[2].stock=={"oxygen":3,"hydrogen":3},"Finish the paid electrolysis cycle once")
+	next.deliver_manual(1,"filter",2)
+	next.deliver_manual(1,"carbon",2)
+	next.step(90.)
+	check(next.machines[1].jobs.is_empty() and next.machines[1].stock=={"clean_water":6,"resin":4},"Finish both local orders from the reserved water")
 
 func rover_plant(on_hand:Dictionary={})->void:
 	# Dedicated routes in both directions. Each station chooses its own

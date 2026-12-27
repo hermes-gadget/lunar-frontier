@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+A queued machine can send spare intermediate products to the next station even when it is using the same material in its current recipe. Dispatch reserves enough inputs for the remaining jobs. The supply trace reports what can leave now.
+
 A complete western rail route runs from the workshop over the ridge to the ilmenite field. Cable supports follow the ground at each surveyed bend. The freight survey subtracts incoming reservations at shared depots, and boarding a freight service at the first dock cycle now allows it to take an available load.
 
 The main menu opens over the colony photograph. The setup and save screens use the survey relief and a clear district-centre pin. Ten drawn mission insignia identify campaign eras in the archive and programme. Settings keep the selected option’s explanation visible alongside a full row of controls. Pause now clears the field display even when a controller opened it from a menu.

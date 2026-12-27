@@ -104,6 +104,7 @@
 | F98 | Boarding at the instant a freight service was commissioned could bypass its loading cycle and take an empty train past a full mine depot. | Check the actual manifest before a passenger departure. Load if the minimum and receiving capacity allow it, or preserve the stock for a later journey. |
 | F99 | A second freight route could claim the final spaces at a shared receiving yard without explaining the shortage during a new route survey. | Review powered holds, intake limits and outstanding reservations using the same calculation as dispatch. Identify the store, item and reserved amount before commissioning. |
 | F100 | A cable routed by hand over a steep ridge could float between the player’s bends. | Ground the insulator posts on the edited terrain and test the geometry along the 1.3 km crossing. |
+| F101 | A purifier waiting for filters locked six units of water, including three the local queue would never use. One missing parcel stalled electrolysis, titanium and the next tanker. | Allow surplus previously produced stock to leave while protecting the entire active input bill. Debit the output tag on every withdrawal and show the available amount on the supply trace. Reproduced through a mid-cycle save. |
 
 ## Original campaign archive
 
