@@ -63,7 +63,12 @@ func pit_stop(refill_only:=false,shore:=false)->bool:
 	if not verify(w.actor.comfortable,"Suit stows on the second visit"):return false
 	if refill_only:
 		await capture("92-recharge")
-		if not await rest("1") or not verify(w.pilot.reserve>=2399.,"H01 restored the suit"):return false
+		# Weather advisories end a shift early. Acknowledge the stop and
+		# check the suit gauge before leaving through the airlock.
+		for shift in 3:
+			if not await rest("1"):return false
+			if w.pilot.reserve>=2399.:break
+		if not verify(w.pilot.reserve>=2399.,"H01 restored the suit"):return false
 		if not await exit_hearth():return false
 		if shore:
 			if not await walk(surface(center+Vector3(27,0,16)),.65):return false

@@ -39,6 +39,8 @@ LEGS = {
     "resupply": ("kit_delivery", []),
     "service": ("first_service", []),
     "roster": ("roster", []),
+    "cultivation": ("cultivation", []),
+    "research": ("research_wing", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {
