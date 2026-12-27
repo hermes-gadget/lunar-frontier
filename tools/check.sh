@@ -29,7 +29,7 @@ frontier=(
     frontier/industry_catalog frontier/industry frontier/industry_view frontier/transit frontier/port
     frontier/first_light frontier/field_run frontier/catalogue frontier/interface frontier/transactions
     frontier/daywear_rig frontier/daywear frontier/specialist_station frontier/transit_view frontier/rover_order
-    frontier/daylight frontier/batch_orders frontier/sampler_rig frontier/sampler_run frontier/outcrop_view frontier/control_room
+    frontier/daylight frontier/batch_orders frontier/queue_moves frontier/sampler_rig frontier/sampler_run frontier/outcrop_view frontier/control_room
     frontier/clasts frontier/shore_power frontier/crew_lift frontier/commission frontier/seal_console frontier/return_walk
     frontier/interiors frontier/interiors_catalogue frontier/ice_grade frontier/lettering frontier/housing frontier/restart_bank
     frontier/cavern frontier/gallery_chart frontier/route_changes frontier/rack

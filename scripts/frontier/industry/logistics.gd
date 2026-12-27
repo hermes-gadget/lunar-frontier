@@ -81,7 +81,8 @@ func available_space(id:int,key:String)->int:
 		limit=mini(limit,maxi(3,rule.inputs.get(key,1)*3))
 		if m.limited and rule.inputs.has(key):
 			if m.jobs.is_empty():return 0
-			var remaining:int=rule.inputs[key]*m.jobs[0].remaining-m.batch.get(key,0)
+			var runs:int=1 if m.run_next else m.jobs[0].remaining
+			var remaining:int=rule.inputs[key]*runs-m.batch.get(key,0)
 			limit=mini(limit,remaining)
 	var room:int=m.capacity-total(m.stock)-maxi(total(m.batch),m.reserved)
 	return maxi(0,mini(room,limit-int(m.stock.get(key,0))))
@@ -101,8 +102,16 @@ func _queue_cost(m:Dictionary)->Dictionary:
 	# subsequent job cannot retroactively pay for an earlier one's inputs.
 	var cost:={}
 	var made:={}
-	for i in m.jobs.size():
-		var job:Dictionary=m.jobs[i]
+	var jobs:Array=m.jobs
+	if m.run_next:
+		# Cost the paid cycle, the promoted order, then the remainder.
+		# This projection never splits a real order or creates an ID.
+		var current:Dictionary=jobs[0]
+		jobs=jobs.duplicate()
+		jobs[0]={"recipe":current.recipe,"remaining":1}
+		jobs.insert(2,{"recipe":current.recipe,"remaining":current.remaining-1})
+	for i in jobs.size():
+		var job:Dictionary=jobs[i]
 		var r:Dictionary=recipes[job.recipe]
 		for k in r.inputs:
 			var amount:int=r.inputs[k]*job.remaining
@@ -142,7 +151,7 @@ func manual_space(id:int,key:String)->int:
 	if key not in bill:return 0
 	var receipts:=incoming(id)
 	var room:int=m.capacity-total(m.stock)-total(receipts)-maxi(total(m.batch),m.reserved)
-	var next_job:=1 if m.progress>0. and m.jobs[0].remaining==1 else 0
+	var next_job:=1 if m.progress>0. and (m.jobs[0].remaining==1 or m.run_next) else 0
 	if next_job<m.jobs.size():
 		var next:Dictionary=recipes[m.jobs[next_job].recipe]
 		# Leave the active order enough space for missing ingredients and

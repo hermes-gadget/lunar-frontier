@@ -9,12 +9,66 @@ static func _count(m:Dictionary,key:String)->int:
 		if job.recipe==key:n+=job.remaining
 	return n
 
-static func _description(w:Node,r:Dictionary,n:int)->String:
+static func _description(w:Node,r:Dictionary,n:int,held:Dictionary={})->String:
 	var inputs:={}
 	var outputs:={}
 	Supply.add(inputs,r.inputs,n)
 	Supply.add(outputs,r.outputs,n)
-	return "Input\n"+(w.goods(inputs) if inputs else "Geological seam")+"\n\nOutput\n"+w.goods(outputs)+"\n\n%.1f s   /   %.2f kW at nominal speed"%[r.seconds*n,r.kw]
+	var load:String="Input\n"+(w.goods(inputs) if inputs else "Geological seam")
+	if held:
+		Supply.add(inputs,held,-1)
+		load="In process   ·   "+w.goods(held)
+		if inputs:load+="\nLater runs   ·   "+w.goods(inputs)
+	return load+"\n\nOutput\n"+w.goods(outputs)+"\n\n%.1f s   /   %.2f kW at nominal speed"%[r.seconds*n,r.kw]
+
+static func _move_page(b,m:Dictionary)->void:
+	var net=b.w.net
+	var index:int=net.order_index(m.id,b.context.moving)
+	if index<1:
+		b.heading("Move order","Station %03d"%m.id,[],false)
+		b.row("return","Order already finished" if index<0 else "Already first in line","","The queue changed while you were deciding.","Back to queue")
+		return
+	var job:Dictionary=m.jobs[index]
+	var recipe:Dictionary=net.recipes[job.recipe]
+	b.heading(recipe.name,"Move order   /   %02d of %02d"%[index+1,m.jobs.size()],[],false)
+	var active:bool=m.progress>0.
+	var lead:String=net.recipes[m.recipe].name
+	var desc:="Finish the current run of "+lead+" first." if active else "Move ahead of "+lead+" immediately."
+	if active and m.jobs[0].remaining>1:desc+=" The rest of that order resumes afterwards."
+	desc+="\n\n"+_description(b.w,recipe,job.remaining)
+	b.row("next","Run next","After the active run" if active else "First in the queue",desc,"Run next","Queue inputs")
+	for i in m.jobs.size():
+		if i==index:continue
+		var anchor:Dictionary=m.jobs[i]
+		var dest:int=i+1 if i>index else i+2
+		var name:String=net.recipes[anchor.recipe].name
+		var note:="Position %02d   ·   after all remaining runs"%dest
+		var detail:="Keep this order together. Start after "+name+" finishes all its runs."
+		b.row("after/"+str(anchor.id),"After %02d    %s"%[i+1,name],note,detail+"\n\n"+_description(b.w,recipe,job.remaining),"Move to %02d"%dest,"Queue inputs")
+
+static func _move(b,m:Dictionary,k:String)->void:
+	var order:int=b.context.moving
+	var net=b.w.net
+	var reason:String="" if k=="return" else net.move_order(m.id,order,0 if k=="next" else int(k.trim_prefix("after/")))
+	b.back()
+	for i in b.rows.size():
+		if b.rows[i].id=="job/"+str(order):b.choose(i)
+	if reason!="":b.tip(reason)
+	elif k!="return":
+		var position:int=net.order_index(m.id,order)+1
+		var label:String=net.recipes[m.jobs[position-1].recipe].name
+		b.tip(label+"   ·   "+("After the current run" if k=="next" and position==2 else "Queue position %02d"%position))
+
+static func _helpers(w:Node,m:Dictionary)->Array:
+	var sources:=[]
+	if m.jobs.size()<2 or m.progress>0.:return sources
+	var missing:=Supply.shortfall(w.net.recipes[m.recipe].inputs,m.stock)
+	for i in range(1,m.jobs.size()):
+		for key in w.net.recipes[m.jobs[i].recipe].outputs:
+			if missing.has(key):
+				sources.append(i)
+				break
+	return sources
 
 static func _amount(b,k:String,recipe:Dictionary,count:int,track:=false)->void:
 	var w:Node=b.w
@@ -32,6 +86,9 @@ static func populate(b)->void:
 	var id:int=b.subject()
 	if id not in w.net.machines:return
 	var m:Dictionary=w.net.machines[id]
+	if b.context.has("moving"):
+		_move_page(b,m)
+		return
 	var card:Dictionary=w.net.cards[m.kind]
 	var jobs:="1 order" if m.jobs.size()==1 else "%d orders"%m.jobs.size()
 	b.heading(card.name,"Station %03d    /    "%id+jobs,["Repeat","Batch","Tracked","Queue"])
@@ -39,15 +96,25 @@ static func populate(b)->void:
 		if m.jobs.is_empty():
 			var note:="Idle until the next order" if m.limited else "Continuous operation"
 			b.row("empty","No queued orders",note,"Choose a finite number of runs on Batch. Use Repeat to run continuously. Track a design in Construction to see suggested orders.","Choose batch")
+		var helpers:=_helpers(w,m)
 		for i in m.jobs.size():
 			var job:Dictionary=m.jobs[i]
 			var r:Dictionary=w.net.recipes[job.recipe]
 			var name:="%02d    %s"%[i+1,r.name]
 			var state:String=m.status if i==0 else "Waiting"
+			if job.id==m.run_next:state="Next after this run"
+			if i in helpers:state="Supplies order 01"
 			var key:="job/"+str(job.id)
 			var confirm:bool=b.context.get("cancel","")==key
-			var note:=_description(w,r,job.remaining)+"\n\nCancelling returns unfinished inputs to this station. Finished products stay in its output."
-			b.row(key,name,state,note,"Confirm cancel" if confirm else "Cancel order","Queue inputs","%d / %d"%[job.total-job.remaining,job.total],b.OKAY if i==0 else b.SUB)
+			var note:=_description(w,r,job.remaining,m.batch if i==0 else {})
+			if confirm:note+="\n\nCancelling returns unfinished inputs to this station. Finished products stay in its output."
+			elif i>0:note+="\n\nUse Run next to promote this order or choose its place in the queue. Queue inputs is also available there."
+			elif not helpers.is_empty():
+				var pos:int=helpers.front()
+				note+="\n\nSelect %02d    %s → Run next to make missing parts here."%[pos+1,w.net.recipes[m.jobs[pos].recipe].name]
+			elif m.run_next:note+="\n\nOrder 02 runs after this cycle. Remaining runs resume afterwards."
+			elif m.jobs.size()>1:note+="\n\nSelect a waiting order to run it next or move it."
+			b.row(key,name,state,note,"Confirm cancel" if confirm else "Cancel order","Queue inputs" if i==0 else "Run next / Move","%d / %d"%[job.total-job.remaining,job.total],b.OKAY if i==0 else b.WARN if i in helpers else b.SUB)
 		return
 	if b.tab==2:
 		var pinned:Dictionary=w.pilot.checklist
@@ -97,6 +164,12 @@ static func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
 	var m:Dictionary=w.net.machines[id]
+	if b.context.has("moving"):
+		if aux:
+			b.child("transfer",{"id":id})
+			b.change_tab(1)
+		else:_move(b,m,k)
+		return
 	if b.tab==2 and aux:
 		var pending:=_pending(b,m)
 		if pending.is_empty():return
@@ -124,8 +197,14 @@ static func invoke(b,k:String,aux:bool)->void:
 			b.back()
 	elif b.tab==3:
 		if aux and k!="empty":
-			b.child("transfer",{"id":id})
-			b.change_tab(1)
+			b.context.erase("cancel")
+			var order:=int(k.trim_prefix("job/"))
+			var index:int=w.net.order_index(id,order)
+			if index<0:b.tip("Order has already finished")
+			elif index>0:b.child("configure",{"id":id,"moving":order})
+			else:
+				b.child("transfer",{"id":id})
+				b.change_tab(1)
 			return
 		if k=="empty":
 			b.change_tab(-2)

@@ -17,7 +17,7 @@ func extractor_for(key:String)->String:
 func _station(id:int,kind:String,pos:Vector3,yaw:float,ore:String,card:Dictionary)->Dictionary:
 	return {"id":id,"kind":kind,"pos":pos,"yaw":yaw,"ore":ore,"size":card.size,
 		"stock":{},"capacity":card.capacity,"limits":{},"recipe":"","progress":0.,"batch":{},"reserved":0,
-		"limited":false,"jobs":[],"dispatch":{},"completed":0,"serial":0,
+		"limited":false,"jobs":[],"run_next":0,"dispatch":{},"completed":0,"serial":0,
 		"priority":1 if kind in ["radiator","mast","pump","pylon"] else 2,
 		"status":"Ready","enabled":true,"powered":false,"heat":20.,"tripped":false,"bus":0,
 		"commissioned":true,"kw":card.kw,"demand":card.kw,"generation":0.,"charge":0.,"fuel":0.,
@@ -85,6 +85,7 @@ func configure(id:int,recipe:String)->String:
 	if total(m.stock)+total(m.batch)>m.capacity:return "Clear output space before changing tools"
 	m.limited=false
 	m.jobs.clear()
+	m.run_next=0
 	if recipe==m.recipe:
 		m.status="Ready"
 		revision+=1
@@ -132,6 +133,42 @@ func enqueue_list(id:int,requests:Dictionary,era:int,sandbox:=false)->String:
 	return ""
 
 
+func order_index(id:int,order:int)->int:
+	if id not in machines:return -1
+	var jobs:Array=machines[id].jobs
+	for i in jobs.size():
+		if jobs[i].id==order:return i
+	return -1
+
+
+func move_order(id:int,order:int,after:int=0)->String:
+	# Both references are permanent station-local IDs. A menu left open
+	# during production must never accidentally move a different order.
+	var source:=order_index(id,order)
+	if source<0:return "Order already finished"
+	if source==0:return "Already first in the queue"
+	if order==after:return "Choose another order"
+	var m:Dictionary=machines[id]
+	var dest:=order_index(id,after)+1
+	if after!=0 and dest==0:return "Destination order already finished"
+	if dest>source:dest-=1
+	var active:bool=m.progress>0. or not m.batch.is_empty()
+	var interrupt:=after==0 and active
+	if interrupt:dest=1
+	m.jobs.insert(dest,m.jobs.pop_at(source))
+	if dest==1 or source==1 or dest==0:m.run_next=0
+	if interrupt and m.jobs[0].remaining>1:
+		# Keep the paid batch attached to its original order. Once the
+		# cycle completes, the chosen order precedes the remaining runs.
+		m.run_next=order
+	if dest==0:
+		m.recipe=m.jobs[0].recipe
+		m.status="Ready"
+		m.running=false
+	revision+=1
+	return ""
+
+
 func cancel_order(id:int,index:int)->String:
 	if id not in machines:return "Unknown station"
 	var m:Dictionary=machines[id]
@@ -143,6 +180,7 @@ func cancel_order(id:int,index:int)->String:
 		m.reserved=0
 		m.progress=0.
 		m.running=false
+	if index<=1:m.run_next=0
 	m.jobs.remove_at(index)
 	if index==0:
 		if not m.jobs.is_empty():m.recipe=m.jobs[0].recipe
@@ -155,6 +193,13 @@ func _finish_cycle(m:Dictionary)->void:
 	if not m.limited:return
 	var current:Dictionary=m.jobs.front()
 	current.remaining-=1
+	if m.run_next:
+		m.run_next=0
+		m.jobs.push_front(m.jobs.pop_at(1))
+		m.recipe=m.jobs.front().recipe
+		m.status="Ready"
+		revision+=1
+		return
 	if current.remaining>0:return
 	m.completed+=1
 	m.jobs.pop_front()
@@ -408,7 +453,7 @@ func restore(data:Dictionary)->bool:
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
-		m.merge({"jobs":[],"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{}})
+		m.merge({"jobs":[],"run_next":0,"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{}})
 		if not m.limits is Dictionary or (m.kind!="depot" and not m.limits.is_empty()):return false
 		for key in m.limits:
 			var count:Variant=m.limits[key]
@@ -416,14 +461,19 @@ func restore(data:Dictionary)->bool:
 		if not m.jobs is Array or not m.dispatch is Dictionary or not m.limited is bool:return false
 		if not m.serial is int or m.serial<0 or not m.completed is int or m.completed<0:return false
 		if m.jobs.size()>64 or (not m.limited and not m.jobs.is_empty()):return false
-		var last:=0
+		var seen:={}
 		for job in m.jobs:
 			if not job is Dictionary or not recipes.has(job.get("recipe")):return false
 			if recipes[job.recipe].maker!=m.kind or not job.get("remaining") is int:return false
 			if not job.get("total") is int or job.remaining<1 or job.remaining>job.total or job.total>9999:return false
-			if not job.get("id") is int or job.id<=last or job.id>m.serial:return false
-			last=job.id
+			if not job.get("id") is int or job.id<=0 or job.id>m.serial or seen.has(job.id):return false
+			seen[job.id]=true
 		if not m.jobs.is_empty() and m.jobs[0].recipe!=m.recipe:return false
+		if not m.run_next is int:return false
+		if m.run_next:
+			if m.jobs.size()<2 or m.run_next!=m.jobs[1].id or m.jobs[0].remaining<2:return false
+			if not m.progress is float or not is_finite(m.progress) or m.progress<=0. or m.progress>=1.:return false
+			if m.batch!=recipes[m.recipe].inputs or m.reserved!=total(recipes[m.recipe].outputs):return false
 	links=data.links.duplicate(true)
 	# Retain paid costs and traffic. Re-anchor older low cable runs at
 	# the current sockets, preserving the engineer's intermediate points.
