@@ -121,6 +121,44 @@ func positions()->Array:
 	for person in staff:out.append(_point(person))
 	return out
 
+func _outside_work(spot:Vector3,boxes:Array)->bool:
+	var bounds:=AABB(spot+Vector3(-.4,.06,-.4),Vector3(.8,1.74,.8))
+	for box:AABB in boxes:
+		if box.intersects(bounds):return false
+	return true
+
+func _refuge(p:Dictionary,boxes:Array)->Vector3:
+	# Stay on the same walkable floor, outside the preview and clear of
+	# the operator, other residents, and their pending destinations.
+	for radius:float in [.9,1.4,1.95,2.6,3.45]:
+		for i in 16:
+			var end:Vector3=p.pos+Vector3.RIGHT.rotated(Vector3.UP,TAU*i/16.)*radius
+			if not _lanes.clear(p.room,p.pos,end) or not _outside_work(end,boxes):continue
+			if w.actor.position.distance_to(end)<1.:continue
+			var valid:=true
+			for peer in staff:
+				if is_same(peer,p):continue
+				var mark:Vector3=peer.post.get("pos",peer.pos)
+				if end.distance_to(mark)<.9 or end.distance_to(_point(peer))<.9:
+					valid=false
+					break
+			if valid:return end
+	return Vector3.INF
+
+func make_room(boxes:Array)->void:
+	for p in staff:
+		if p.room not in w.hab.pieces or not _lanes.safe(p.room):continue
+		if not Ride.current(p).is_empty() or w.hab.shape(w.hab.pieces[p.room])!="module":continue
+		if _outside_work(_point(p),boxes):continue
+		if p.post.get("role")=="clear" and _outside_work(p.post.pos,boxes):continue
+		var stand:=_refuge(p,boxes)
+		if not stand.is_finite():continue
+		_cancel(p)
+		var delta:Vector3=stand-p.pos
+		p.post={"pos":stand,"station":p.room,"role":"clear","action":"idle","room":p.room,"face":atan2(delta.x,delta.z)}
+		p.route=[{"pos":stand,"room":p.room}]
+		p.timer=6.
+
 func _assign(i:int,p:Dictionary)->void:
 	var ways:=_lanes.connected(p.room,p.pos)
 	var reserved:=[]

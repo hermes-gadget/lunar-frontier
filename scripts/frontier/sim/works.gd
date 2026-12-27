@@ -6,6 +6,7 @@ const Design:=preload("res://scripts/frontier/sim/design.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const LINKS:=["belt","lift","pipe","power"]
 const COMMISSION:={"fission":16.0,"pad":24.0}
+const CREW_CLEARANCE:="Hold steady for the crew to move aside"
 var w:Node
 var cards:={}
 var sites:={}
@@ -249,6 +250,8 @@ func check(piece:Dictionary,extra:Array=[])->String:
 	var bounds:=box(piece)
 	if bounds.intersects(AABB(w.geo.spawn-Vector3(1.6,0,1.6),Vector3(3.2,3.5,3.2))):return "Keep clear of the descent stage"
 	if bounds.grow(-.035).intersects(AABB(w.actor.position+Vector3(-.31,.08,-.31),Vector3(.62,1.74,.62))):return "Step outside the footprint"
+	for person:Vector3 in w.crew.positions():
+		if bounds.grow(-.035).intersects(AABB(person+Vector3(-.29,.08,-.29),Vector3(.58,1.7,.58))):return CREW_CLEARANCE
 	if w.hab.catalog.has(kind):
 		var more:=[]
 		for q in extra:

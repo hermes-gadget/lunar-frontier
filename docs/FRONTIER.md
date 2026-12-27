@@ -94,6 +94,8 @@ In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Sup
 
 ### Upgrade the field kit
 
+When moving furniture, leave space for a specialist to stand at the new location. Keep the pressure collars clear. If a resident is in the footprint, hold the projection steady and give them time to walk around it. A blocked aisle can keep an otherwise powered room out of service. Check **Programme → Crew** after the change.
+
 Open **Field desk → Research**. Each technology lists its work station, era and missing parts. Choose **Plan parts** to price it and track the components on the visor. Switch between field recipes and factory production in the bill. Once you have the goods at a powered, breathable station, choose **Install**. The workbench in Hearth or the research wing can fit Geology. Its optics extend the survey to cave openings and underground discoveries.
 
 ## Repeat a build

@@ -56,6 +56,7 @@
 | F50 | The pilot's two 6 kW banks were 15 W short of starting a 12 kW borer. A cancelled start showed zero line loss. | Report the attempted delivery gap separately from losses under load. Offer a lower drive speed. On Low the saved borer started at 90%, resumed mid-cycle and mined nickel. |
 | F51 | The scanner could send the engineer nearly 5 km away even with 128 iron stored by an operating mine. | Keep survey returns geological and show a separate stock locator. Tested the nearest source, a remote pin and local collection. |
 | F52 | A string mineral ID compared with an integer case or building ID interrupted drawing and could abort a refund partway through demolition. | Use type-safe comparisons across the visor, mining, lock, pickup and salvage paths. Replayed dismantling a connected borer with its seam pinned and checked the full return after reload. Already lost parts require the earlier save. |
+| F53 | A new furniture footprint could overlap a resident. Blocking that placement alone left the operator waiting while a long work routine continued. | Recheck the footprint before spending and let a steady projection prompt the specialist to walk to nearby free floor. The Low replay moved the lab bench and verified a return to work. A fully obstructed floor still requires another layout. |
 
 ## Original campaign archive
 

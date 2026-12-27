@@ -42,6 +42,8 @@ LEGS = {
     "cultivation": ("cultivation", []),
     "research": ("research_wing", []),
     "optics": ("spectrometer", []),
+    "discovery": ("discovery", []),
+    "remodel": ("lab_remodel", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {

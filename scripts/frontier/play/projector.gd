@@ -299,8 +299,13 @@ func _place_preview()->void:
 			_paths.append([mid,mid+dir*1.6,mid+dir+Vector3.UP*.35,mid+dir*1.6,mid+dir-Vector3.UP*.35])
 	var key:={"first":_active.front(),"end":_active.back(),"count":_active.size(),"revision":w.works.revision,"geo":w.geo.revision,"plan":plan_index}
 	if key!=_previous or _cooldown<=0.:
+		var still:bool=key==_previous
 		_previous=key
 		_proposal=w.works.proposal(_active,remote,_wires,outside)
+		# A passing preview should not disturb a shift. Only ask someone
+		# to step aside after holding the projection in the same place.
+		if still and _proposal.error==w.works.CREW_CLEARANCE:
+			w.crew.make_room(_boxes)
 		_cooldown=.4
 	_paths.append_array(_proposal.paths)
 	terminals=_proposal.ports
