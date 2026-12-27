@@ -2,6 +2,12 @@
 
 ## Expansion 2.0 • first integration
 
+### In-place line upgrades
+
+The independent Frost Basin Manual 06 at 1,110 s had four loose wire in Precision cell 022 and none in local construction stock. `cost-belt06` at Low 960 × 720 and 125% and `cost-belt07` at Low 1280 × 720 and 110% each passed 49 checks. Follow the controller from Network to Belt 025, compare ratings up to tier five, open the wire locations, jump to the correct unlock and pin the bill. After a reload the player collected one wire using Cargo access, fitted tier two by mouse, then reloaded again. No stock grants. The rating changed from 15 to 30 per minute. The receiver still could not use pressed plate.
+
+`line_fit` passed 38 checks with controlled stock. Coverage includes remote sources, a swapped payer, locked tiers, a four-tier jump with two parcels in flight, a free lower tier, disconnect recovery, motor wire and pipe speed. The 55 route-change checks and the industry screen passed alongside it.
+
 ### Home activities and workstation inventory
 
 The merged `watch-meal02` scene passed 348 checks on High with Forward+ at 2560 × 1440. The staged three-person meal includes the physical print, label, crop, dishes and poses, with a 0.706 m minimum spacing between seated specialists. This is an isolated room render on software Vulkan. `rooms-live01` ran the interactive floor plan, lighting, nutrition, drawer and power transitions on Low at 1152 × 740 with 94 checks. `living-manual01` exercised seven Home topics at 960 × 540, 125% scale, with 258 checks. The operator manual now has 28 articles.

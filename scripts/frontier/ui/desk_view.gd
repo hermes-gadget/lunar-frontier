@@ -10,6 +10,7 @@ const Cards:=preload("res://scripts/frontier/ui/desk_cards.gd")
 const FieldIndex:=preload("res://scripts/frontier/ui/desk_index.gd")
 const Map:=preload("res://scripts/frontier/ui/desk_map.gd")
 const PAGE_MARK:={
+	"capacity":"belt",
 	"retrofit":"pressure","reline":"pressure",
 	"rules":"power",
 	"station":"production","plan":"plan","configure":"production","cargo":"inventory",
@@ -111,6 +112,8 @@ func _picture(b,id:String)->Array:
 		return ["mark",{"select":"pin","launch":"port","auto":"repeat","load":"deposit","crew":"crew","facility":"service"}.get(id,"play" if id.begins_with("replay_") else "port")]
 	if page=="build" and id in w.works.cards:return ["design",id]
 	if page=="rules" and path=="floor":return ["mark","power" if tail=="0" else "sun" if tail=="100" else "battery"]
+	if page=="capacity" and path=="grade":
+		return ["mark","lock" if (int(tail)-1)*2>w.era() else "speed"]
 	if path=="design" and tail in w.works.cards:return ["design",tail]
 	if path in ["stack","item","part","scan","need","ore","cost","stock","plan"] and tail in w.net.items:return ["item",tail]
 	if (page in ["configure","catalog","craft","first_recipe"] or (page=="plan" and b.tab==2)) and id in w.net.recipes:return ["item",S.product(w,id)]

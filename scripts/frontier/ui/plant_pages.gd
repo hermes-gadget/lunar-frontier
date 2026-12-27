@@ -6,6 +6,7 @@ const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const ControlPanel:=preload("res://scripts/frontier/ui/load_control.gd")
 const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const RoomDesk:=preload("res://scripts/frontier/ui/room_desk.gd")
+const Capacity:=preload("res://scripts/frontier/ui/line_capacity.gd")
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
@@ -244,6 +245,7 @@ func populate(b)->void:
 	match b.page:
 		"station":_control(b,id)
 		"retrofit","reline":PressureDesk.populate(b,id)
+		"capacity":Capacity.tiers(b,id)
 		"rules":ControlPanel.populate(b,id)
 		"limits","intake":_intake(b,id)
 		"line":
@@ -256,7 +258,7 @@ func populate(b)->void:
 				b.row("priority","Output priority",str(l.priority),"Serve 0 first. Lines at the same priority share output. Use 3 for overflow.","Cycle")
 				_routing(b,l,true)
 				_routing(b,l,false)
-				b.row("upgrade","Increase throughput","Tier %d of 5"%l.tier,"Upgrade in place. Cargo already in transit stays on the line.","Upgrade")
+				Capacity.row(b,l)
 			b.row("remove","Disconnect","Refund materials","The delivered items stay in place. Recover packets still in transit.","Confirm" if b.context.get("confirm",false) else "Review")
 		"configure":Workshop.populate(b)
 		"catalog":
@@ -365,6 +367,7 @@ func invoke(b,k:String,aux:bool)->void:
 		"configure":Workshop.invoke(b,k,aux)
 		"rules":ControlPanel.invoke(b,k,id)
 		"retrofit","reline":PressureDesk.invoke(b,id,k)
+		"capacity":Capacity.invoke(b,id,aux)
 		"limits":
 			var m:Dictionary=w.net.machines[id]
 			if k=="catalogue":b.change_tab(2-b.tab)
@@ -464,7 +467,7 @@ func invoke(b,k:String,aux:bool)->void:
 						b.context.erase("edit")
 						var error:String=w.works.change_route(id,k=="reverse")
 						b.tip(error if error!="" else "Route updated")
-				"upgrade":b.tip(w.works.upgrade(id))
+				"upgrade":b.child("capacity",{"id":id})
 				"remove":_remove(b,id)
 		"catalog":
 			var r:Dictionary=w.net.recipes[k]

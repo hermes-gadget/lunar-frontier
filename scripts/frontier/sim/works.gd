@@ -209,6 +209,10 @@ func packing_bill(lines:Dictionary)->Dictionary:
 
 func target_items(order:Dictionary)->Dictionary:
 	var count:int=order.get("n",1)
+	if order.has("link_tier"):
+		if not order.link_tier is int or not order.get("grade") is int:return {}
+		var tier:=upgrade_quote(order.link_tier,order.grade)
+		return tier.cost if not tier.error else {}
 	if order.has("refit"):
 		var token:=[order.refit,order.get("mode",""),w.hab.revision,w.net.revision,w.unlimited]
 		if token!=_refit_key:
@@ -245,6 +249,7 @@ func target_items(order:Dictionary)->Dictionary:
 	return {}
 
 func target_name(order:Dictionary)->String:
+	if order.has("link_tier"):return "Line upgrade"
 	if order.has("refit"):return "Factory pressure refit"
 	if order.has("packing"):return "Expedition supplies"
 	if order.has("tech") and order.tech in w.career.TECH:return w.career.TECH[order.tech][1]
@@ -502,21 +507,37 @@ func change_route(id:int,flip:=false)->String:
 	revision+=1
 	return ""
 
-func upgrade(id:int)->String:
-	var line:Dictionary=w.net.links[id]
-	var tier:int=line.tier+1
-	if tier>mini(5,1+w.era()/2):return "Next tier locked"
-	var cost:Dictionary=w.net.link_cost(line.kind,line.a,line.b,tier,line.via)
-	var debit:=Supply.shortfall(cost,bills.get(id,{}))
-	var list:=sources(w.net.machines[line.b].pos)
-	var ticket:=Supply.preview(debit,list,w.unlimited)
-	if not ticket.missing.is_empty():return "Need "+w.goods(ticket.missing)
-	var issue:String=w.net.upgrade(id,tier)
-	if issue=="":
-		Supply.commit(ticket,list)
-		Supply.add(bills[id],ticket.paid)
-		revision+=1
-	return issue
+func upgrade_quote(id:int,tier:=0)->Dictionary:
+	var line:Dictionary=w.net.links.get(id,{})
+	if line.is_empty() or id not in bills:return {"error":"Line no longer installed"}
+	if line.kind=="power":return {"error":"Power leads have a fixed rating"}
+	if not tier:tier=line.tier+1
+	if tier<=line.tier or tier>5:return {"error":"Select a higher tier"}
+	var next:Dictionary=w.net.performance(line.kind,line.length,tier)
+	# The installed machine already owns the lower tiers. The ledger only
+	# holds paid material, including when leaving unlimited stock mode.
+	var cost:=Supply.shortfall(w.net.material_cost(line.kind,line.length,tier),
+		w.net.material_cost(line.kind,line.length,line.tier))
+	var receipt:=bill(w.actor.position,cost)
+	var era:int=(tier-1)*2
+	var error:="" if era<=w.era() else "Unlock in "+str(w.career.ERAS[era])
+	return {"id":id,"a":line.a,"b":line.b,"kind":line.kind,"length":line.length,"before":line.tier,
+		"tier":tier,"target":next,"era":era,"cost":receipt.paid,"receipt":receipt,"error":error}
+
+func upgrade(id:int,tier:=0,estimate:Dictionary={})->String:
+	var offer:=upgrade_quote(id,tier)
+	if offer.error:return offer.error
+	if estimate and estimate!=offer:return "Stock or route changed · review the bill"
+	var ticket:Dictionary=offer.receipt
+	if ticket.missing:return "Need "+w.goods(ticket.missing)
+	if not Supply.commit(ticket,sources(w.actor.position)):return "Stock changed · review the bill"
+	var issue:String=w.net.upgrade(id,offer.tier)
+	assert(issue=="","Validated line changed during its transaction")
+	Supply.add(bills[id],ticket.paid)
+	if w.pilot.checklist.get("link_tier")==id and w.pilot.checklist.get("grade",6)<=offer.tier:
+		w.pilot.checklist={}
+	revision+=1
+	return ""
 
 func _erase(id:int)->Dictionary:
 	var goods:={}
@@ -606,6 +627,7 @@ func salvage(ids:Array)->String:
 		Supply.add(refunds[a],bills.get(id,{}))
 		Supply.add(refunds[a],w.net.unwire(id))
 		bills.erase(id)
+		if w.pilot.checklist.get("link_tier")==id:w.pilot.checklist={}
 	var places:={}
 	for id in refunds:places[id]=w.net.machines[id].pos
 	for id in plan.parts:

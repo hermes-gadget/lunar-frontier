@@ -230,6 +230,10 @@ The planner's **On site** tab counts machines and incoming parcels within 22 m, 
 
 ### Loading and scheduling a job
 
+**Upgrade a working line.** Open either endpoint, choose **Network**, select the belt, lift or pipe and choose **Increase throughput → Review tiers**. Compare the rated capacity, trip time and recent deliveries. Check the receiving machine if the current flow says it cannot use the cargo. Changing speed leaves the filter, route and output priority alone.
+
+Choose a tier to see the extra parts it needs. You can skip intermediate tiers and pay their combined difference once. **Plan parts** gives you a tracking list. With one material short, **Find stock** locates other supplies. Collect loose stock from a machine through **Cargo access**. Fitting draws from your pack, then parked Kestrels and construction depots within 22 m. Cargo already moving keeps its place. Disconnecting returns paid parts and undelivered cargo.
+
 While building, an amber **Queued work** line warns when drawing from a depot would leave a connected order short. It considers scheduled production and parcels already moving along the route. You can make or carry spare parts first, or place the piece and resupply the machine later. The estimate leaves cargo and orders untouched.
 
 In **Cargo access → Store**, check the destination’s free spaces and its separate limit for the selected material. If the cap stops a handoff, **Edit limit** suggests enough room for what you selected, including any deliveries in transit. Apply it, then confirm the transfer. When the entire depot is full, move stock out first.

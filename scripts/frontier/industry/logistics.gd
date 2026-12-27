@@ -400,7 +400,9 @@ static func material_cost(kind:String,length:float,tier:int=1)->Dictionary:
 			bill["plate"]=maxi(1,ceili(length/24.))
 			if kind=="lift":bill["wire"]=1
 	if tier>1 and kind!="power":
-		for i in range(1,mini(tier,5)):bill[["","wire","gear","circuit","superalloy"][i]]=maxi(1,ceili(length/48.))
+		for i in range(1,mini(tier,5)):
+			var material:String=["","wire","gear","circuit","superalloy"][i]
+			bill[material]=bill.get(material,0)+maxi(1,ceili(length/48.))
 	return bill
 
 
@@ -451,14 +453,17 @@ func wire(id:int,kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[
 	return ""
 
 
+static func performance(kind:String,length:float,tier:int)->Dictionary:
+	var speed:float=(3. if kind=="pipe" else 1.8)*pow(1.48,tier-1)
+	var transit:=maxf(TICK,length/speed)
+	var rate:int=RATES[tier-1]
+	return {"speed":speed,"transit":transit,"limit":rate,"slots":maxi(1,ceili(transit*rate/60.)+1)}
+
 func _profile(line:Dictionary)->void:
 	line.path=path(line.kind,line.a,line.b,line.via)
 	line.length=distance(line.path)
 	line.cost=link_cost(line.kind,line.a,line.b,line.tier,line.via)
-	line.speed=(3. if line.kind=="pipe" else 1.8)*pow(1.48,line.tier-1)
-	line.transit=maxf(TICK,line.length/line.speed)
-	line.limit=RATES[line.tier-1]
-	line.slots=maxi(1,ceili(line.transit*line.limit/60.)+1)
+	line.merge(performance(line.kind,line.length,line.tier),true)
 	var rise:=0.
 	for point:Vector3 in line.path:rise=maxf(rise,point.y-line.path[0].y)
 	line.head=(84. if machines[line.a].kind=="pump" else 12.)-rise
@@ -493,8 +498,12 @@ func upgrade(id:int,tier:int)->String:
 	if id not in links:return "Unknown line"
 	var line:Dictionary=links[id]
 	if line.kind=="power" or tier<=line.tier or tier>5:return "Select a higher cargo tier"
+	# Keep the installed path and each parcel's physical position. Fresh
+	# loads must never appear to overtake cargo sent at the old speed.
 	line.tier=tier
-	_profile(line)
+	line.cost=material_cost(line.kind,line.length,tier)
+	line.merge(performance(line.kind,line.length,tier),true)
+	retime(line)
 	revision+=1
 	return ""
 
@@ -529,14 +538,17 @@ func apply_change(proposal:Dictionary)->void:
 	var flip:bool=line.a!=proposal.a
 	line.merge(proposal,true)
 	if flip:line.packets.reverse()
-	for packet:Dictionary in line.packets:
-		var t:=clampf((clock-packet.sent)/packet.duration,0.,1.)
-		packet.duration=line.transit
-		packet.sent=clock-(1.-t if flip else t)*packet.duration
+	retime(line,flip)
 	if flip:
 		line.history.clear()
 		line.rate=0.
 	_index()
+
+func retime(line:Dictionary,flip:=false)->void:
+	for packet:Dictionary in line.packets:
+		var t:=clampf((clock-packet.sent)/packet.duration,0.,1.)
+		packet.duration=line.transit
+		packet.sent=clock-(1.-t if flip else t)*packet.duration
 
 
 func reverse(id:int)->String:

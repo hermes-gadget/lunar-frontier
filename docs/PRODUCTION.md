@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+**Live line upgrades.** Belts, lifts and pipes can jump directly to an available tier. The review shows the installed route, measured flow, rated throughput, ETA, incremental bill, first local machine with a missing part and the era for a locked tier. The order can be tracked, sourced and paid in the field.
+
 The home now supports useful furniture and visible work breaks. The operator can name a room, change its lamps, choose prints, use a private berth drawer, fabricate on a powered bench, recharge at a cot and invite specialists to a meal. Occupied, powered rooms share cultivation credits across their own air circuit. Emergency care requires a reachable specialist and equipment at the recovery home.
 
 The Field manual has 27 three-step illustrated articles, seven examples with adjustable inputs and a searchable material index. Material results distinguish what is carried, what a local job can draw from and what needs hauling. A related-page shortcut opens the selected destination and preserves the topic for the return journey.
