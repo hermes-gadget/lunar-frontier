@@ -2,6 +2,14 @@
 
 ## Expansion 2.0 • first integration
 
+### Equipment before departure
+
+- After the pilot advanced to Water and Air, `seam-ship04` repeated 71 checks at Low 960 × 720 with 125% type. The same seam was now usable. The kit combined with an existing list, stayed idempotent on a second visit, equipped the miner and restored with the map pin. The suit workshop's ongoing field-frame order was accounted for in the inventory comparison.
+
+- The independent Frost Basin pilot drove 752 m for water ice before its extraction era. The original Manual 06 at 1,943 s now opens a kit at that same seam. Low `seam-lock03` passed 71 checks, including the price, active unlock, real pulse, map, key and controller paths, and mouse hit areas with extra rare returns.
+- Low `ice-outing02` at 1280 × 720 passed 38 checks. Starting with the pilot's unmodified 2,438 s return, the player installed a miner on natural ice, a bank, one power line and one cell via normal controls. Its 37 kg debit matched exactly. One batch took 14 seconds at 1.42 kW. The player collected 11 kg of water ice, then saved and reloaded with 0.934 kWh left before the reload.
+- `miner-gallery02` passed 226 checks on a new paid sandbox, including mouse access on all eight materials, dual-bank pricing, a tracked order and cold restore. `industry` passed 291 checks including all eight first batches powered in darkness. Other merged coverage includes Survey, the full field opening, manual, material lookups, transfers, manifest, field dial and accountancy.
+
 ### Named hotbars and quick selection
 
 - Merged Low replay `dial-projection01` at 1280 × 720 with 125% type passed 283 checks. It covers a ten-piece set, a new projection, trigger changes, a rebound key, controller assignment, direct mouse selection and clearing without changing a crossed slot.

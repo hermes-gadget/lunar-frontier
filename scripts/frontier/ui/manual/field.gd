@@ -85,7 +85,7 @@ static func _mineral(b)->String:
 	return b.context.get("settings",{}).get("scan",b.w.pilot.preferred)
 
 static func industrial(b)->bool:
-	return b.w.net.book.RAW[_mineral(b)]>0
+	return not b.w.net.hand_mineable(_mineral(b))
 
 static func scanner_note(b,step:int,copy:String)->String:
 	if step==0:return copy.replace("Hold Survey","Hold Survey ("+A.binding(b,"survey")+")")

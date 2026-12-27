@@ -10,6 +10,7 @@ const Cards:=preload("res://scripts/frontier/ui/desk_cards.gd")
 const FieldIndex:=preload("res://scripts/frontier/ui/desk_index.gd")
 const Map:=preload("res://scripts/frontier/ui/desk_map.gd")
 const PAGE_MARK:={
+	"seam":"seam",
 	"capacity":"belt",
 	"retrofit":"pressure","reline":"pressure",
 	"rules":"power",
@@ -84,6 +85,11 @@ func _picture(b,id:String)->Array:
 	var w:Node=b.w
 	var path:=id.get_slice("/",0)
 	var tail:=id.get_slice("/",1)
+	if page=="seam":
+		if id=="install":return ["design",w.net.extractor_for(b.context.item)]
+		if path=="kit":return ["mark",{"portable":"battery","mine":"sun","gallery":"seam","grid":"power"}.get(tail,"packing")]
+		return ["mark","scanner" if id=="pulse" else "locator"]
+	if page=="haul" and id in w.net.items:return ["item",id]
 	if page=="sources":
 		if id=="carried":return ["mark","pack"]
 		var uid:=int(tail) if path=="making" else int(id)

@@ -554,7 +554,8 @@ func scan()->void:
 		var saved:Dictionary=wheel.Locator.summary(self,pilot.preferred).get(pilot.preferred,{})
 		if not saved.is_empty() and saved.nearest+40.<natural:
 			result="Stock at %s   ·   Hold %s + %s   Find stock"%[wheel.distance_text(saved.nearest),controls.hint("survey"),"Y" if controls.pad else "F"]
-	visor.notify(item(pilot.preferred)+("  /  Industrial seams" if wheel.seam else "  /  Survey"),result,4.,true)
+	var method:String=book.Seam.method(self,pilot.preferred)
+	visor.notify(item(pilot.preferred)+"  /  "+method,result,4.,true)
 
 func _survey()->void:
 	var feet:=actor.position
@@ -645,8 +646,10 @@ func _survey()->void:
 		var d:=_resource
 		var amount:="Permanent seam" if d.amount<0 else "%d remaining"%d.amount
 		prompt=controls.hint("use")+"   "+("Recover" if d.kind=="rare" else "Mine")+"   /   "+item(d.item)
-		detail=amount+"   ·   "+("Hold to extract" if d.tier==0 or d.kind=="sample" else "Industrial survey")
-		if d.tier>0 and d.kind=="seam":prompt=item(d.item)+"   /   Miner required"
+		detail=amount+"   ·   Hold to extract"
+		if d.kind=="seam" and not net.hand_mineable(d.item):
+			prompt=controls.hint("use")+"   Mining kit   /   "+item(d.item)
+			detail=book.Seam.method(self,d.item)+"   ·   Powered extraction"
 		return
 	if not look.is_empty() and not actor.comfortable:
 		var rock:=geo.target_rock(camera.position,sight,actor.get_rid(),8.)
@@ -697,6 +700,11 @@ func _interact(primary:bool)->void:
 	elif _target:
 		inspect(_target)
 	elif not _resource.is_empty():
+		if _resource.kind=="seam" and not net.hand_mineable(_resource.item):
+			_held=""
+			mining_t=0.
+			book.open("seam",{"item":_resource.item})
+			return
 		_held=_resource.id
 		mining_t=.01
 		hands.event("grab")

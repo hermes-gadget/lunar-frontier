@@ -21,6 +21,26 @@ func extractor_for(key:String)->String:
 	if key not in Catalog.RAW:return ""
 	return "bore" if Catalog.RAW[key]==3 else "digger"
 
+func hand_mineable(key:String)->bool:
+	return Catalog.RAW.get(key,-1)==0
+
+func extraction_era(key:String)->int:
+	var kind:=extractor_for(key)
+	if kind=="" or key not in recipes:return 99
+	return maxi(cards[kind].era,recipes[key].era)
+
+func extraction(key:String,pace:=100)->Dictionary:
+	# The survey and the installed machine use the same cycle ticks, drive
+	# overhead and recipe gate. An early return is not a production unlock.
+	var machine:=extractor_for(key)
+	if machine=="" or key not in recipes:return {}
+	var setup:={"boost":0,"recovery":0,"recipe":key,"pace":pace}
+	var seconds:=cycle_seconds(setup)
+	var batch:int=recipes[key].outputs[key]
+	return {"key":key,"machine":machine,"name":cards[machine].name,"hand":hand_mineable(key),
+		"era":extraction_era(key),"scan":Catalog.PULSE_ERA[key],"pace":pace,"seconds":seconds,
+		"kw":process_kw(setup),"batch":batch,"rate":60.*batch/seconds}
+
 
 func _station(id:int,kind:String,pos:Vector3,yaw:float,ore:String,card:Dictionary)->Dictionary:
 	return {"id":id,"kind":kind,"pos":pos,"yaw":yaw,"ore":ore,"size":card.size,

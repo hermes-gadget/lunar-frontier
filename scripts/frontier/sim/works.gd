@@ -2,6 +2,7 @@ extends RefCounted
 ## One construction ledger across all disciplines. An installed entity has a
 ## permanent integer ID and a record of what was actually paid to build it.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const MiningKit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
 const Retrofit:=preload("res://scripts/frontier/hab/retrofit.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
@@ -209,6 +210,9 @@ func packing_bill(lines:Dictionary)->Dictionary:
 
 func target_items(order:Dictionary)->Dictionary:
 	var count:int=order.get("n",1)
+	if order.has("seam_kit"):
+		if not order.seam_kit is String or not order.get("kit") is String:return {}
+		return packing_bill(MiningKit.lines(w.net,order.seam_kit,order.kit))
 	if order.has("link_tier"):
 		if not order.link_tier is int or not order.get("grade") is int:return {}
 		var tier:=upgrade_quote(order.link_tier,order.grade)
@@ -249,6 +253,7 @@ func target_items(order:Dictionary)->Dictionary:
 	return {}
 
 func target_name(order:Dictionary)->String:
+	if order.get("seam_kit") is String and order.seam_kit in w.net.book.RAW:return w.item(order.seam_kit)+" kit"
 	if order.has("link_tier"):return "Line upgrade"
 	if order.has("refit"):return "Factory pressure refit"
 	if order.has("packing"):return "Expedition supplies"
@@ -317,9 +322,9 @@ func check(piece:Dictionary,extra:Array=[])->String:
 		if not reason.is_empty():return reason
 	else:
 		if kind in ["digger","bore"]:
-			if not piece.has("ore"):return "Aim at an industrial seam"
+			if not piece.get("ore") is String or not w.net.extractor_for(piece.ore):return "Aim at an industrial seam"
 			if w.net.extractor_for(piece.ore)=="bore" and kind!="bore":return "Deep seam · gallery borer required"
-			if piece.ore in ["ice","ilmenite","sulphur"] and w.era()<(3 if piece.ore=="ice" else 4):return "Survey technology locked"
+			if w.era()<w.net.extraction_era(piece.ore):return "Extract in "+str(w.career.ERAS[w.net.extraction_era(piece.ore)])
 		var floor_y:float=w.geo.floor_at(pos+Vector3.UP*.5)
 		var supported:=absf(pos.y-floor_y)<1.3
 		for q in w.hab.near(pos)+extra:

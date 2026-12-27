@@ -55,7 +55,26 @@ You can lay lines for later recipes. For example, while a separator produces arg
 
 Stand beside a parked rover to choose **Load Kestrel**. The preview credits the deck first, then draws from your pack, nearby depots and cases. It stops at the suspension limit. **Pack the list** works the other way, so check the destination before confirming. Clearing the list leaves all goods where they are.
 
-Get within reach and look at the deposit. Hold **E** or **X** to chip out material. Check your mass in Inventory. Hand samples run out, but you can always return to a suitable seam for another load. If you run out of air your ordinary cargo stays at the recovery marker.
+Get within reach and look at a sample or a hand-mineable seam. Hold **E** or **X** to chip out material. Check your mass in Inventory. Hand samples run out, but you can always return to a suitable seam for another load. If you run out of air your ordinary cargo stays at the recovery marker.
+
+### Prepare a mining trip
+
+The scanner can detect a seam one era before powered extraction opens. The atlas shows the tool or hand-mining option with each seam. The bars at the right show signal strength. A strong signal can still be under rock.
+
+| Material | First survey | First powered extraction | Method |
+|---|---|---|---|
+| Iron breccia, dense basalt, silica glass | 01 | 02 | Hand from arrival or surface miner |
+| Water ice | 03 | 04 | Surface miner |
+| Ilmenite, sulphur | 04 | 05 | Surface miner |
+| Nickel, zircon | 05 | 06 | Gallery borer |
+
+Select a seam in **Survey**. Click **Mining kit**, press **K** or click the left stick. Back returns to the same map view. You can also reach the kit through **Programme → Unlocks → Price era**, or with **Interact** when looking at a machine-only deposit.
+
+Choose **Price kit** to break the job down into parts. **Add to list** fills any gaps in the packing list and keeps larger existing counts. Nothing leaves a machine or your pack until you transfer goods or build. In the kit, select the machine itself to start a projection when it is unlocked.
+
+For a **Short shift**, bring two frames, three plates, five wire, one silica and a cell. The 37 kg covers a miner, reserve bank and one short power lead. Connect the bank, fit the cell and collect from the miner through **Cargo access**. The **Surface outpost** adds an array, depot and extra materials for nearby connections. Take spare wire, plates and supplies for the return trip.
+
+For a **Gallery survey**, clear working space, fit a cell to each bank, connect both to the borer and select **75%** drive. This leaves headroom for line losses. Check heat before a long production run.
 
 ### Underground navigation
 

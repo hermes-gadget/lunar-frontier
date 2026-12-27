@@ -104,8 +104,12 @@ func populate(b)->void:
 		var can_scan:bool=w.era()>=unlock
 		if not can_scan and unlock<9:details+="\n\nScan from "+Career.ERAS[unlock]+"."
 		var action:="Find stock" if other else "Scan seams" if can_scan else ""
-		var extra:="Scan seams" if can_scan and other else ""
-		b.row(key,w.item(key),"%.1f kg   /   %d available here"%[each*qty,access],details,action,extra,"×%d"%qty,b.OKAY if access>=qty else b.TEXT)
+		var extra:="Mining kit" if action else ""
+		if not action:action="Mining kit"
+		var brief:={"qty":qty,"mass":each*qty,"packed":packed,"near":maxi(0,access-packed),"stored":other,
+			"stages":"\n".join(stages),"unit":w.net.extraction(key)}
+		var method:String=b.Seam.method(w,key)
+		b.row(key,w.item(key),method+"    /    %.1f kg"%(each*qty),details,action,extra,"×%d"%qty,b.OKAY if access>=qty else b.TEXT,{"haul":brief})
 	if keys.is_empty():b.row("clear","No raw materials due","Check operating milestones","No remaining deliveries here. Switch tabs to see later orders.","")
 	var terms:="Standard recipes with a fresh batch per era. Quantities cover undelivered orders. They do not subtract stock, active jobs or spare parts.\n\nNearby supply includes parked rovers and depots within 22 m. Stored totals include those holds and machine buffers."
 	if last>=7:
@@ -116,7 +120,9 @@ func populate(b)->void:
 func invoke(b,key:String,aux:bool)->void:
 	var w:Node=b.w
 	if not w.net.book.RAW.has(key):return
-	if not aux and b.current().verb=="Find stock":
+	if aux or b.current().verb=="Mining kit":
+		b.child("seam",{"item":key})
+	elif b.current().verb=="Find stock":
 		b.child("sources",{"item":key})
 	elif w.era()>=w.net.book.PULSE_ERA[key]:
 		b.close()

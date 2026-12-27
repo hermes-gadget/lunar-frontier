@@ -31,6 +31,7 @@ func _init() -> void:
 	items.ore.name="Iron breccia"
 	items.basalt.name="Dense basalt"
 	items.silica.name="Silica glass"
+	items.ice.name="Water ice"
 	for key:String in portable:item(key,portable[key],1.,"field")
 	item("nickel","Nickel ore",12.)
 	item("sulphur","Sulphur fines",8.,"refractory")

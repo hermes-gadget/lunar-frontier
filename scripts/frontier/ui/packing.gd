@@ -1,13 +1,14 @@
 extends RefCounted
 ## The packing list is a reusable shopping list. Planning and pinning are
 ## independent of moving stock. Only a quoted local transfer spends cargo.
+const MiningKit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 const EXAMPLES:={
 	"walk":[0,"Long EVA","A spare cutter charge and oxygen for the return walk.",
 		{"item/cell":1,"item/cartridge":2}],
 	"mine":[2,"Surface outpost","A small mine with local storage. Add belt and cable materials for longer spans.",
-		{"design/digger":1,"design/depot":1,"design/solar":1,"design/battery":1,"item/cell":1,"item/plate":2,"item/wire":3}],
+		MiningKit.MINE],
 	"gallery":[5,"Gallery survey","A borer and two banks for a short expedition. Fit a cell in each bank. Check Drive speed for heat and power. Set a batch size to save charge between cuts.",
-		{"design/bore":1,"design/battery":2,"item/wire":4,"item/cell":3,"item/cartridge":2}],
+		MiningKit.GALLERY],
 }
 
 static func _name(w:Node,line:String)->String:
@@ -118,6 +119,6 @@ static func invoke(b,id:String,aux:bool)->void:
 		_:
 			if id.begins_with("example/"):
 				var spec:Dictionary=EXAMPLES[id.get_slice("/",1)][3]
-				for line in spec:w.pilot.packing[line]=maxi(w.pilot.packing.get(line,0),spec[line])
+				w.pilot.packing=MiningKit.merge(w.pilot.packing,spec)
 				b.change_tab(1)
 			else:b.tip(change(w,id,b.quantity()*(-1 if aux else 1)))

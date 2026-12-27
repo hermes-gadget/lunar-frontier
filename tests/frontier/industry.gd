@@ -1,5 +1,6 @@
 extends SceneTree
 const Network=preload("res://scripts/frontier/industry/network.gd")
+const Kits=preload("res://scripts/frontier/sim/mining_kit.gd")
 var failed:=0
 var checks:=0
 
@@ -9,6 +10,38 @@ func check(ok:bool,reason:String)->void:
 		failed+=1
 		push_error(reason)
 
+
+func remote_kits()->void:
+	var gate:={"ore":1,"silica":1,"basalt":1,"ice":3,"ilmenite":4,"sulphur":4,"nickel":5,"zircon":5}
+	for key:String in gate:
+		var n:=Network.new()
+		var down:bool=gate[key]==5
+		var unit:Dictionary=n.extraction(key,75 if down else 100)
+		var plan:=Kits.lines(n,key,"gallery" if down else "portable")
+		check(unit.hand==(key in ["ore","basalt","silica"]),"Hand access for "+key)
+		check(unit.machine==("bore" if down else "digger") and unit.era==gate[key] and unit.scan+1==unit.era,"Advance survey for "+key)
+		check(n.add(1,unit.machine,Vector3.ZERO,0.,key),"Mount equipment for "+key)
+		var m:Dictionary=n.machines[1]
+		if down:check(n.set_pace(1,75),"Match the proposed borer setting")
+		var banks:int=plan["design/battery"]
+		check(banks<=plan["item/wire"] and banks<=plan["item/cell"],"One lead and cell per bank")
+		var bill:=0
+		for i in banks:
+			check(n.add(i+2,"battery",Vector3(8.,0.,8.*i),0.),"Connect remote reserve")
+			n.machines[i+2].charge=n.Grid.STORAGE.battery[3]
+			check(n.wire(i+10,"power",i+2,1)=="","Energise remote cut")
+			bill+=n.links[i+10].cost.wire
+		check(bill<=plan["item/wire"],"Enough cable in the kit")
+		n.step(unit.seconds-n.TICK,0.)
+		check(m.stock.is_empty() and m.powered and is_equal_approx(m.kw,unit.kw),"Power and no early output "+key)
+		n.step(n.TICK,0.)
+		check(m.stock.get(key,0)==unit.batch,"First batch from the kit in shadow · "+key)
+		check(is_equal_approx(n.inspect(1).output[key],unit.rate),"Planned and installed yield "+key)
+	var prior:={"item/cell":7,"design/digger":1,"item/cartridge":3}
+	var joined:=Kits.merge(prior,Kits.MINE)
+	check(joined["item/cell"]==7 and joined["design/digger"]==1 and joined["item/cartridge"]==3,"No loss or duplicate")
+	check(prior.size()==3 and Kits.merge(joined,Kits.MINE)==joined,"Side-effect free and idempotent")
+	check(not Kits.lines(Network.new(),"zircon","portable") and not Kits.lines(Network.new(),"unknown","mine"),"No incompatible survey loads")
 
 func mine_rates()->void:
 	var n:=Network.new()
@@ -52,6 +85,7 @@ func physical_ports()->void:
 	check(n.can_wire("belt",5,1,"nickel")!="","A zircon seam cannot produce nickel")
 
 func _init()->void:
+	remote_kits()
 	mine_rates()
 	physical_ports()
 	var net=Network.new()

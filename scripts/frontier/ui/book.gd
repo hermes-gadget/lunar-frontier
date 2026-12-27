@@ -8,6 +8,7 @@ const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
 const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
 const SupplyPages:=preload("res://scripts/frontier/ui/stores.gd")
 const Packing:=preload("res://scripts/frontier/ui/packing.gd")
+const Seam:=preload("res://scripts/frontier/ui/seam_sheet.gd")
 const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
@@ -129,6 +130,11 @@ func _card(rect:Rect2,entry:Dictionary)->void:
 func quantity()->int:return context.get("n",1)
 func child(id:String,args:Dictionary={})->void:open(id,args,true)
 
+func back()->void:
+	var atlas:bool=page=="seam" and context.get("atlas",false) and history.is_empty()
+	super.back()
+	if atlas and not visible:w.map.resume_survey()
+
 func _cancel_analysis()->void:
 	if page!="research" or not context.has("analyse"):return
 	context.erase("analyse")
@@ -174,6 +180,7 @@ func populate()->void:
 		"reference":Manual.populate(self)
 		"orders":_orders()
 		"haul":haul.populate(self)
+		"seam":Seam.populate(self)
 		"packing":Packing.populate(self)
 		"research":_research()
 		"shift":
@@ -359,6 +366,7 @@ func invoke(id:String,aux:bool)->void:
 			else:child(id,{"id":0})
 		"reference":Manual.invoke(self,id,aux)
 		"haul":haul.invoke(self,id,aux)
+		"seam":Seam.invoke(self,id,aux)
 		"packing":Packing.invoke(self,id,aux)
 		"orders":
 			if id=="haul":haul.open(self)
@@ -436,7 +444,7 @@ func has_amount()->bool:
 	if page=="configure":return tab==1
 	if page=="transfer" and current().get("id","") in ["supply","supply_next","make_room","collect"]:return false
 	if page=="packing":return current().get("id","").get_slice("/",0) in ["design","item"]
-	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing") or context.has("refit") or context.has("link_tier")):return false
+	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing") or context.has("refit") or context.has("link_tier") or context.has("seam_kit")):return false
 	return (page=="craft" and tab!=2) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:

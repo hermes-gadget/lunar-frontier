@@ -358,7 +358,7 @@ func collect(d:Dictionary)->String:
 	if w.geo.covers_ray(w.actor.position+Vector3.UP*1.3,d.pos+Vector3.UP*.45,.22):return "Excavate a clear path"
 	var key:String=d.item
 	if w.pilot.room(key)==0:return "Pack full · craft or unload"
-	if d.kind=="seam" and d.tier>0:return "Industrial seam · install "+w.works.cards[w.net.extractor_for(key)].name
+	if d.kind=="seam" and not w.net.hand_mineable(key):return "Industrial seam · install "+w.works.cards[w.net.extractor_for(key)].name
 	if not w.geo.take(d.id,1):return "Depleted"
 	w.pilot.retain(key,1)
 	w.pilot.visited[d.id]=true

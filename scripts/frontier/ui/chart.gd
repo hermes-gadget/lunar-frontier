@@ -55,6 +55,20 @@ func back()->void:
 	hide()
 	w.set_pointer(false)
 
+func resume_survey()->void:
+	_refresh_sidebar()
+	show()
+	w.set_pointer(true)
+	queue_redraw()
+
+func _kit()->void:
+	var key:=survey_item()
+	if key=="":
+		tip("Select a permanent seam")
+		return
+	hide()
+	w.book.open("seam",{"item":key,"atlas":true})
+
 func _screen(p:Vector3)->Vector2:return area_map.get_center()+(_xz(p)-origin)/metres
 
 func _fit()->void:
@@ -177,6 +191,7 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 		"clear":w.pilot.pin={}
 		"center":_home()
 		"fit":_fit()
+		"mining":_kit()
 		"layer-prev":change_tab(-1)
 		"layer-next":change_tab(1)
 		"slice-up":level+=5.
@@ -230,6 +245,7 @@ func intercept(event:InputEvent)->bool:
 			KEY_EQUAL:_zoom(.72)
 			KEY_C:_home()
 			KEY_F:_fit()
+			KEY_K:_kit()
 			KEY_LEFT:_page(-1)
 			KEY_RIGHT:_page(1)
 			KEY_PAGEUP:level+=5.
@@ -243,6 +259,7 @@ func intercept(event:InputEvent)->bool:
 		match event.button_index:
 			JOY_BUTTON_Y:_home()
 			JOY_BUTTON_RIGHT_STICK:_fit()
+			JOY_BUTTON_LEFT_STICK:_kit()
 			JOY_BUTTON_DPAD_LEFT:_page(-1)
 			JOY_BUTTON_DPAD_RIGHT:_page(1)
 			_:return false

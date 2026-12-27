@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+**Equipment before departure.** All eight minerals use one extraction rating for Survey, Price era, handbook and placement. The scanner can see a seam one era before powered extraction. Mining kit compares a short shift, supplied mine, cave survey or existing grid as applicable. Price a load without visiting the site, collect it on a reusable packing list, then project the machine at an accessible seam.
+
 **Named construction sets.** Four sets of ten slots share one editor, a controller and mouse dial, keyboard selection and a practice page in the illustrated manual. Campaign locks apply to old assignments. A missing design remains replaceable and each older colony starts with its original single set selected.
 
 **Live line upgrades.** Belts, lifts and pipes can jump directly to an available tier. The review shows the installed route, measured flow, rated throughput, ETA, incremental bill, first local machine with a missing part and the era for a locked tier. The order can be tracked, sourced and paid in the field.

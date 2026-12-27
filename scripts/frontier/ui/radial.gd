@@ -245,7 +245,9 @@ func _readout()->void:
 		return
 	var sensor:="seam" if seam else "scanner"
 	Marks.draw(self,sensor if materials else "tools",Rect2(center-Vector2(21,102),Vector2(42,42)),ORANGE)
-	copy(center-Vector2(0,40),"SEAMS ONLY" if materials and seam else ("ALL DEPOSITS" if materials else "FIELD KIT"),19,ORANGE,SMALL,.5)
+	var survey:="SEAMS ONLY" if seam else "ALL DEPOSITS"
+	if materials and not w.net.hand_mineable(k):survey=w.book.Seam.method(w,k,true).to_upper()
+	copy(center-Vector2(0,40),survey if materials else "FIELD KIT",19,ORANGE,SMALL,.5)
 	var px:=29
 	while px>21 and measure(labels[index],px,strong)>227:px-=1
 	copy(center-Vector2(0,5),labels[index],px,CERAMIC,strong,.5)

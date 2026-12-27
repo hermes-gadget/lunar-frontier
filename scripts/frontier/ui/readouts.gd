@@ -25,6 +25,7 @@ static func status(w:Node,layer:int)->Array:
 				var echo:Dictionary=w.readings.get(d.id,{})
 				var text:=Sounding.stratum(d,echo)
 				var row:=_row(d.pos,d.name,text)
+				if d.kind=="seam":row.method=w.book.Seam.method(w,d.item)
 				row.echo=echo
 				row.number=w.returns.find(d)+1
 				row.pin=d.duplicate()

@@ -119,9 +119,9 @@ static func populate(b,id:String,step:int,landing:bool)->void:
 		copy="No unlocked design or process calls for this material. Store it until needed. Find locations shows where you already have supplies."
 	elif entry[0]=="scan":
 		copy="Use Survey to locate this mineral. Hold Interact at a loose sample to collect it. Permanent seams support industrial extraction."
-		if w.net.book.RAW[key]>0:
+		if not w.net.hand_mineable(key):
 			var machine:String=w.works.cards[w.net.extractor_for(key)].name
-			copy="Use Survey to locate a seam. This mineral has no hand samples. Install a %s on the seam to extract it."%machine.to_lower()
+			copy="No hand samples. Open Mining kit from a survey return. Install a %s from %s."%[machine.to_lower(),w.career.ERAS[w.net.extraction_era(key)]]
 		dest={"page":"reference","tab":"Field","key":"scan","title":"Scanner guide","args":{"id":0,"settings":{"scan":key}}}
 	elif entry[0]=="equipment":
 		copy="Keep this supply in your field pack. Open Equipment to check the quantity you carry before leaving shelter."

@@ -116,14 +116,34 @@ func _readout(row:Dictionary,index:int,r:Rect2)->void:
 	if row.has("echo"):
 		var quality:int=row.echo.get("confidence",0)
 		var evidence:String="  ·  "+Sounding.QUALITY[quality]+" confidence" if quality>0 else ""
-		clipped(base,row.detail+evidence,19,width,note)
+		if row.has("method"):
+			var depth:float=row.echo.get("depth",row.pin.get("depth",0.))
+			var profile:String="↓%.0f m"%depth if depth>=.5 else "Seam"
+			var label:String=row.method+"  ·  "+profile
+			var right:=0.
+			if quality>0:
+				right=45.
+				for j in 3:
+					var height:=8.+7.*j
+					draw_rect(Rect2(base.x+width-34.+j*12.,base.y+10.-height,8.,height),accent if j<quality else Color(note,.28))
+			if measure(label,19,strong)>width-right:label=w.book.Seam.method(w,row.pin.item,true)+"  ·  "+profile
+			clipped(base,label,19,width-right,note,strong)
+		else:
+			clipped(base,row.detail+evidence,19,width,note)
 	else:
 		clipped(base,row.detail,19,width,Color("9d351c") if row.alarm and on else (WARN if row.alarm else note),strong)
-	var guide:="%s    %s    %+.0f m"%[bearing,distance,vector.y]
+	var guide:="%s    %s    %+d m"%[bearing,distance,roundi(vector.y)]
 	var tracked:bool=w.pilot.pin.get("pos")==row.pos
 	chevron(base+Vector2(8,34),Vector2.UP.rotated(deg_to_rad(Sounding.bearing(vector))),7.,accent,2.5)
 	clipped(base+Vector2(26,34),guide,19,width-54.,accent,SMALL)
 	if tracked:Marks.draw(self,"pinned",Rect2(r.end.x-44.,base.y+19.,29.,29.),accent)
+
+func survey_item()->String:
+	if layer!=0 or rows.is_empty():return ""
+	var i:int=cursor if cursor>=0 else first
+	if i>=rows.size():return ""
+	var pin:Dictionary=rows[i].get("pin",{})
+	return pin.item if pin.get("kind")=="seam" else ""
 
 func _sidebar()->void:
 	var x:=area_map.end.x+16.
@@ -132,10 +152,13 @@ func _sidebar()->void:
 	var pages:=ceili(float(total)/3.)
 	var page_text:="%02d / %02d"%[1+first/3,pages] if pages>0 else ""
 	var headline:String=Readouts.HEADINGS[layer]
+	var survey:bool=survey_item()!=""
 	if layer==0:headline="PULSE RETURNS"
+	if survey and pages>1:headline="PULSE  "+page_text
 	draw_rect(Rect2(x,108,SIDE,y-108),RECESS)
-	clipped(Vector2(x+15,134),headline,21,262 if pages>1 else 366,SEAGLASS,SMALL)
-	copy(Vector2(x+SIDE-(126 if pages>1 else 18),134),page_text,19,SUB,SMALL,1.)
+	clipped(Vector2(x+15,134),headline,21,163 if survey and pages>1 else 262 if pages>1 else 266 if survey else 366,SEAGLASS,SMALL)
+	if survey:_button(Rect2(x+SIDE-(311. if pages>1 else 205.),111,193.,48.),"mining","","Mining kit","LS" if inputs.pad else "K")
+	else:copy(Vector2(x+SIDE-(126 if pages>1 else 18),134),page_text,19,SUB,SMALL,1.)
 	if pages>1:
 		_button(Rect2(x+SIDE-110,111,48,46),"prev","back")
 		_button(Rect2(x+SIDE-56,111,48,46),"next","forward")
@@ -158,7 +181,7 @@ func _sidebar()->void:
 		copy(Vector2(x+22,pin_top+119),"Pan to a point and press A" if inputs.pad else "Click a point on the map",21,SUB)
 	else:
 		var vec:Vector3=pin.pos-w.actor.position
-		var path:="%03d°    %s    %+.0f m relative"%[Sounding.bearing(vec),Sounding.distance(vec.length()),vec.y]
+		var path:="%03d°    %s    %+d m relative"%[Sounding.bearing(vec),Sounding.distance(vec.length()),roundi(vec.y)]
 		clipped(Vector2(x+22,pin_top+119),path,20,SIDE-44.,TEXT,SMALL)
 	_button(Rect2(x+20,y-86,218,59),"clear","","Clear pin","X")
 	_button(Rect2(x+249,y-86,227,59),"center","","Recenter","Y" if inputs.pad else "C")
