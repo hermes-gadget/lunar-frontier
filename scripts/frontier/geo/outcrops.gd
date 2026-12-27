@@ -90,6 +90,34 @@ func invalidate(tiles:Array[Vector2i]=[])->void:
 func spall_mesh()->Mesh:
 	return _rocks[9*4]
 
+
+func _track_height(row:Array,port:Vector3,lateral:float)->float:
+	# Project the collision hull along the road. The high corner of a
+	# rotated bounding box can be empty, or well outside either tyre.
+	# Clip the convex silhouette to the actual width of the wheel paths.
+	const EDGE:=1.84
+	var axes:Basis=row[0].basis
+	var hull:ConvexPolygonShape3D=_hulls[row[1]]
+	var section:=PackedVector2Array()
+	var top:=Vector2(0.,-INF)
+	for local in hull.points:
+		var delta:=axes*local
+		var v:=Vector2(lateral+delta.dot(port),delta.y)
+		section.append(v)
+		if v.y>top.y:top=v
+	if absf(top.x)<=EDGE:return maxf(0.,top.y)
+	var border:=Geometry2D.convex_hull(section)
+	var peak:=0.
+	var edge:=signf(top.x)*EDGE
+	for i in range(1,border.size()):
+		var a:=border[i-1]
+		var b:=border[i]
+		if absf(a.x)<=EDGE:peak=maxf(peak,a.y)
+		if (a.x-edge)*(b.x-edge)<0.:
+			peak=maxf(peak,lerpf(a.y,b.y,inverse_lerp(a.x,b.x,edge)))
+	return peak
+
+
 func driving_hazard(at:Vector3,heading:Vector3,speed:float,yaw_rate:float)->Vector3:
 	# Test the swept wheel tracks against the collision detail, independent
 	# of graphics settings. Only consider loose rock on this driving level.
@@ -117,7 +145,10 @@ func driving_hazard(at:Vector3,heading:Vector3,speed:float,yaw_rate:float)->Vect
 			if miss>radius+1.95:continue
 			var range_m:=maxf(0.,along-radius)
 			if nearest.x>=0. and range_m>=nearest.x:continue
-			nearest=Vector3(range_m,delta.y,height if absf(lateral)<radius+1.45 else 0.)
+			# Keep the full steering envelope for the initial speed reduction.
+			# Use the collision shape before ordering a full stop.
+			var contact:=_track_height(row,port,lateral) if range_m<14. else height
+			nearest=Vector3(range_m,delta.y,contact)
 	return nearest
 
 
@@ -155,9 +186,14 @@ func target_rock(eye:Vector3,ray:Vector3,operator:RID,reach:float)->Dictionary:
 	var body:=hit.collider as StaticBody3D
 	if not body or body.get_parent()!=self:return {}
 	var shape:=body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape3D
-	if not shape or not shape.has_meta(&"clast"):return {}
+	return describe_rock(shape,hit.position)
+
+
+func describe_rock(shape:CollisionShape3D,position:Vector3)->Dictionary:
+	if not is_instance_valid(shape) or not shape.is_inside_tree() or not shape.has_meta(&"clast"):return {}
+	if shape.get_parent().get_parent()!=self or _cleared.has(shape.get_meta(&"clast")):return {}
 	var width:=shape.transform.basis.x.length()
-	return {"id":shape.get_meta(&"clast"),"position":shape.global_position,"contact":hit.position,
+	return {"id":shape.get_meta(&"clast"),"position":shape.global_position,"contact":position,
 		"width":width,"tint":shape.get_meta(&"albedo"),"cost":clampi(1+ceili(width*.66),2,4)}
 
 

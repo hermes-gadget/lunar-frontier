@@ -141,6 +141,23 @@ func cut_rock(rock:Dictionary)->String:
 	# or a parked vehicle may roll in front of the cutter.
 	var found:Dictionary=w.geo.target_rock(w.camera.position,-w.camera.global_basis.z,w.actor.get_rid(),8.)
 	if found.is_empty() or found.id!=rock.id:return "Rock outside cutter reach"
+	return _split(found)
+
+func keel_rock()->Dictionary:
+	# A port on the deployed jack carriage guides the cutter to the rock
+	# physically supporting this rover. It cannot clear nearby terrain.
+	var vehicle=w.freight.rover
+	if not is_instance_valid(vehicle) or w.freight.riding or not vehicle.parked:return {}
+	if vehicle.jack_stroke<vehicle.JACK_LIFT or not vehicle.high_centered or not vehicle.keel_on_rock:return {}
+	if w.actor.position.distance_to(vehicle.position)>8. or not is_instance_valid(vehicle.keel_contact):return {}
+	return w.geo.supported_rock(vehicle.keel_contact)
+
+func cut_keel(id:Vector3i)->String:
+	var rock:=keel_rock()
+	if rock.is_empty() or rock.id!=id:return "Check the contact under the raised chassis"
+	return _split(rock)
+
+func _split(found:Dictionary)->String:
 	var cost:float=found.cost*.01
 	if not w.unlimited and w.pilot.charge+.000001<cost:return "Recharge the cutter first"
 	if not w.geo.clear_rock(found.id):return "Loose rock already clear"

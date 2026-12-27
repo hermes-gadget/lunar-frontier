@@ -91,6 +91,11 @@ func clear_rock(id:Vector3i)->bool:
 	return _geology!=null and _geology.clear_rock(id)
 
 
+func supported_rock(shape:CollisionShape3D)->Dictionary:
+	if not _geology or not is_instance_valid(shape) or not shape.is_inside_tree():return {}
+	return _geology.describe_rock(shape,shape.global_position+Vector3.UP*.45)
+
+
 func spall_mesh()->Mesh:
 	return _geology.spall_mesh() if _geology else null
 

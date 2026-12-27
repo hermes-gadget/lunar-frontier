@@ -502,6 +502,10 @@ func _survey()->void:
 		elif freight.driving and freight.rover.high_centered:
 			prompt="Chassis grounded"
 			detail="Step out to deploy the recovery jacks"
+			if freight.rover.jacked:
+				if freight.rover.jack_stroke<freight.rover.JACK_LIFT:detail="Raising the chassis"
+				elif freight.rover.keel_on_rock:detail="Step out   /   Kestrel   /   Split trapped boulder"
+				else:detail="Jacks at full travel   /   Check the ground under the chassis"
 		return
 	if work.mast or work.tool!="":return
 	var distance:=5.

@@ -79,6 +79,16 @@ func _run()->void:
 	var fill:Vector3=rows[2][0].origin
 	var spare:Array=rows[3]
 	var world:Vector3=rock[0].origin
+	for sample:Array in rows:
+		var hull:ConvexPolygonShape3D=geo._geology._hulls[sample[1]]
+		var axes:Basis=sample[0].basis
+		var height:=0.
+		for vertex in hull.points:height=maxf(height,(axes*vertex).y)
+		var path:=geo._geology._track_height(sample,Vector3.RIGHT,0.)
+		expect(is_equal_approx(path,height),"Wheel path samples the actual hull")
+		var shoulder:=geo._geology._track_height(sample,Vector3.RIGHT,2.35)
+		expect(shoulder>=0. and shoulder<=path+.001,"Suppress empty bounding corners")
+		expect(geo._geology._track_height(sample,Vector3.RIGHT,-8.)==0.,"No obstruction outside the vehicle width")
 	geo.follow(world)
 	await physics_frame
 	var target:=_hit(geo,rock)

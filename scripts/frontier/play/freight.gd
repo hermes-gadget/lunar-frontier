@@ -272,7 +272,7 @@ func _obstruction(dt:float,throttle:float,brake:float)->void:
 	if not _blocked_at.is_finite() and rover.high_centered and rover.keel_on_rock and absf(throttle)>.4 and brake==0.:
 		if rover.jacked and rover.jack_stroke<Vehicle.JACK_LIFT:return
 		_blocked_at=rover.position
-		if rover.jacked:w.report("Jacks at full travel","Step out and split the exposed edge of the boulder")
+		if rover.jacked:w.report("Jacks at full travel","Step out   /   Kestrel   /   Split trapped boulder")
 		else:w.report("Boulder under chassis","Step out, deploy jacks at the rover, then crawl straight clear")
 		return
 	var contact:=rover.blocked_by_rock

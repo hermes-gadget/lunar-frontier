@@ -50,6 +50,7 @@ var _keel_rest := 0.0
 var high_centered: bool:
 	get:return _keel_rest >= .8
 var keel_on_rock:=false
+var keel_contact:CollisionShape3D
 var jack_stroke:=0.
 var jack_remaining:=0.
 var jacked:bool:
@@ -259,6 +260,7 @@ func recover(at: Transform3D) -> void:
 	retardation_w = 0.0
 	_keel_rest = 0.0
 	keel_on_rock=false
+	keel_contact=null
 	jack_remaining=0.
 	jack_stroke=0.
 	_assist.reset()
@@ -409,25 +411,27 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		_wheel_phase[i] = fposmod(_wheel_phase[i] + _angular_rate[i] * step, TAU)
 
 
-func _clast(state:PhysicsDirectBodyState3D,i:int)->bool:
+func _clast(state:PhysicsDirectBodyState3D,i:int)->CollisionShape3D:
 	var body:=state.get_contact_collider_object(i) as StaticBody3D
-	if not body:return false
+	if not body:return null
 	var owner_id:=body.shape_find_owner(state.get_contact_collider_shape(i))
 	var shape:=body.shape_owner_get_owner(owner_id) as CollisionShape3D
-	return shape and shape.has_meta(&"clast")
+	return shape if shape and shape.has_meta(&"clast") else null
 
 
 func _detect_keel_rest(state:PhysicsDirectBodyState3D,load_n:float)->void:
 	# Two or more wheels can brush the regolith at full droop yet support
 	# almost no weight. Require a settled hull contact to exclude lunar hops.
 	keel_on_rock=false
+	keel_contact=null
 	var resting:=false
 	if (grounded_wheels<2 or load_n<mass*LUNAR_G*.5) and state.linear_velocity.length_squared()<.12*.12 \
 			and state.angular_velocity.length_squared()<.08*.08:
 		for i in state.get_contact_count():
 			if state.get_contact_local_normal(i).y<.35:continue
 			resting=true
-			if _clast(state,i):
+			keel_contact=_clast(state,i)
+			if keel_contact:
 				keel_on_rock=true
 				break
 	_keel_rest=_keel_rest+state.step if resting else 0.

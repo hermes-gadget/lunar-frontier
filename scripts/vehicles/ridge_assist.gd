@@ -8,6 +8,10 @@ const HALF_WIDTH := 1.545
 const MOON_G := 1.62
 const CRUISE := 16.0
 const CRAWL := 2.35
+const ROCK_CRAWL:=1.55
+# A 1.25 m wheel can traverse the low, sloped shoulder of many clasts.
+# Reserve the latched hold for a wall close to a wheel diameter high.
+const STOP_RISE:=1.12
 const APPROACH_DECEL := 1.42
 
 var limit_mps := CRUISE
@@ -16,6 +20,7 @@ var bank_distance:=0.
 var lip_distance:=-1.
 var obstacle_scan:=Callable()
 var obstacle_distance:=-1.
+var obstacle_rise:=0.
 var obstruction:=false
 var _next_sample := 0.0
 
@@ -31,6 +36,7 @@ func _clear_preview() -> void:
 	bank_distance=0.
 	lip_distance=-1.
 	obstacle_distance=-1.
+	obstacle_rise=0.
 	obstruction=false
 
 
@@ -54,9 +60,11 @@ func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
 				# Keep a boulder in view across the steering transient.
 				var hit:Vector3=obstacle_scan.call(state.transform.origin,direction,speed,sweep)
 				obstacle_distance=hit.x
-				obstruction=hit.z>.84
+				obstacle_rise=hit.z
+				obstruction=hit.z>=STOP_RISE
 				if hit.x>=0.:
-					limit_mps=minf(limit_mps,_approach(CRAWL,hit.x,hit.y,speed))
+					var cap:=ROCK_CRAWL if hit.z>=.48 and not obstruction else CRAWL
+					limit_mps=minf(limit_mps,_approach(cap,hit.x,hit.y,speed))
 	if limit_mps >= CRUISE:
 		return 0.0
 	return smoothstep(limit_mps - 0.75, limit_mps + 0.53, speed)

@@ -39,7 +39,14 @@ func populate(b)->void:
 				b.row("upgrade","Cargo suspension","1,600 kg capacity","Strengthen the suspension with a rim upgrade kit. Heavier loads increase energy use.","Install" if not w.freight.upgrade else "")
 				var raised:bool=w.freight.rover.jacked and w.freight.rover.basis.y.y>=.64
 				if raised:
-					b.row("jacks","Recovery jacks","Raised","Drive straight clear. The suspension lowers after %d m."%w.freight.rover.JACK_DISTANCE,"")
+					var rock:Dictionary=w.ops.keel_rock()
+					if not rock.is_empty():
+						var confirm:bool=b.context.get("keel")==rock.id
+						b.row("keel","Split trapped boulder","Jacks at full travel    /    %.1f m rock"%rock.width,
+							"Guide the suit cutter through the jack port to the rock under the chassis. Clear its full width before driving.\n\nCutter    %d%% cost    /    %d%% available"%[rock.cost,roundi(w.pilot.charge*100.)],
+							"Confirm cut" if confirm else "Connect cutter","","BLOCKED",b.WARN)
+					else:
+						b.row("jacks","Recovery jacks","Raised","Drive straight clear. The suspension lowers after %d m."%ceili(w.freight.rover.jack_remaining),"")
 				else:
 					b.row("jacks","Deploy jacks","Field recovery · %.2f kWh"%w.freight.JACK_KWH,"Right an overturned rover or lift a grounded chassis. Board and crawl straight clear.","Deploy")
 			var recorded:bool=w.freight.has_recording()
@@ -130,6 +137,7 @@ func populate(b)->void:
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
 	if k!="record" or aux:b.context.erase("replace_trail")
+	if k!="keel" or aux:b.context.erase("keel")
 	if b.page=="craft":
 		if k=="cancel":
 			w.ops.cancel_craft()
@@ -193,6 +201,17 @@ func invoke(b,k:String,aux:bool)->void:
 		"upgrade":
 			if w.works.spend(w.actor.position,{"traction":1}):w.freight.upgrade=true
 			else:b.tip("Need a rim upgrade")
+		"keel":
+			var rock:Dictionary=w.ops.keel_rock()
+			if rock.is_empty():b.tip("No boulder supporting the jacks")
+			elif b.context.get("keel")!=rock.id:
+				b.context.keel=rock.id
+				b.tip("Confirm to split the rock under Kestrel")
+			else:
+				var result:String=w.ops.cut_keel(rock.id)
+				b.context.erase("keel")
+				if result.begins_with("Boulder split"):b.finish(result)
+				else:b.tip(result)
 		"jacks":
 			var reason:String=w.freight.recover()
 			if reason!="":b.tip(reason)

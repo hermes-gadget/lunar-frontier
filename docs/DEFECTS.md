@@ -51,6 +51,8 @@
 | F45 | Kestrel could roll past 100° on a turn across a boulder between ground probes. | Added a swept obstacle check, a bank indicator and high-range brake hold. Verified low range, reverse, manual braking and a loaded return. Check unfamiliar slopes on the next pilot run. |
 | F46 | A single accelerated drive crashed in the Godot mixer while copying playback routing. | Continuous tracks now change gain on their own mixer buses. Stress and driving repeats passed. The original fault was intermittent. Continue watching long replays. |
 | F47 | The pilot found three identical miners in Settlements, all claiming one parcel per nine seconds. | Show the actual mineral, installed extraction speed, batches, stock and live status. Search by mineral and pin a named return. Confirmed ilmenite takes 22 s per parcel in the pilot's colony. |
+| F48 | High-range assist repeatedly halted at the shoulders of low rocks, including on the survey lap. | Clip actual collision hulls to the tyre paths and crawl over lower edges. Preserve a brake hold for tall faces. Replayed the survey and pilot's drive. Watch lateral roll on side slopes. |
+| F49 | On a 1.55 m stone, Kestrel kept asking for jacks already at full travel. | Identify the supporting stone from actual contact. While parked, connect the suit cutter through the raised jack and confirm the cut. Replayed through reload, verified the cost and drove away. |
 
 ## Original campaign archive
 
