@@ -119,6 +119,10 @@ If a distant machine loses power repeatedly, the first cut stops your shift. The
 
 ## Expanding upwards
 
+Lock the projection with **G** or **RB**. The rotate buttons change height while you hold **Ctrl** or **LT**. Left lowers and right raises the piece by 25 cm. Release Precision to rotate again. If the anchor sinks into the terrain, read the depth on the visor and raise the piece or grade the site. Check the whole footprint before placing it.
+
+Open **Tool options** to inspect the profile and offsets. The tunnel section shows rise or drop over its full length. The end view shows clearance against a suited operator. Select **Undo last build** to see which installation or line will come out and what you will get back.
+
 Lay a deck, fit a wall to its edge and attach a second deck to the top of that wall. Stairs rise by a full 4 m storey. Keep their foot and landing clear and put storage on the upper level. Select a vertical conveyor when the climb is too steep for a belt. Choose the press as its source and storage as its destination. Give the depot power too.
 
 In Build, select a row to inspect a design. Move the pointer freely while reading the details. Use the action button or double click to take the selected design into the field. Rotate its model with Z and R or the triggers. Search across categories if you know its name. When crafting, the mass of materials already in the fabricator still counts against your pack limit.

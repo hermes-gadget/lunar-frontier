@@ -9,9 +9,8 @@ const WIRES:={"power":Color("a66608"),"belt":Color("16705a"),"pipe":Color("30699
 
 static func plane(p:Vector3)->Vector2:return Vector2(p.x,p.z)
 
-static func _selection(w)->Dictionary:
+static func _selection(w,ids:Array)->Dictionary:
 	var plan:={"parts":[],"outside":[],"links":[],"paths":[],"ports":[]}
-	var ids:Array=w.work.selection
 	if ids.is_empty() or not w.works.sites.has(ids[0]):return plan
 	var origin:Vector3=w.works.sites[ids[0]].pos
 	for id in ids:
@@ -117,11 +116,11 @@ static func _map(b,r:Rect2,parts:Dictionary,drawing:Dictionary,selected:int)->vo
 		b.copy(p+Vector2(distance+13.,0.),"%d m"%metres,18,D.INK,D.TITLE)
 		break
 
-static func _legend(b,r:Rect2,key:Dictionary,plan:Dictionary,selected:int)->void:
+static func _legend(b,r:Rect2,key:Dictionary,plan:Dictionary,selected:int,removing:=false)->void:
 	var anchor:String=plan.parts.front().kind
 	var p:=r.position+Vector2.DOWN*18.
 	b.draw_circle(p+Vector2.RIGHT*9.,8.,D.ORANGE,true,-1.,true)
-	D.fit(b,p+Vector2.RIGHT*31.,"Anchor    /    "+b.w.works.cards[anchor].name,25,r.size.x-31.,D.INK,D.TITLE)
+	D.fit(b,p+Vector2.RIGHT*31.,("Remove    /    " if removing else "Anchor    /    ")+b.w.works.cards[anchor].name,25,r.size.x-31.,D.RED if removing else D.INK,D.TITLE)
 	p.y+=33.
 	var outside:int=plan.outside.size()
 	var hold:=minf(r.size.y*.42,59.+36.*outside) if outside else 0.
@@ -144,7 +143,7 @@ static func _legend(b,r:Rect2,key:Dictionary,plan:Dictionary,selected:int)->void
 	if not outside:return
 	p.y=r.end.y-hold
 	D.rule(b,p,r.size.x)
-	b.copy(p+Vector2.DOWN*25.,"Reconnect %d"%outside,25,D.INK,D.TITLE)
+	b.copy(p+Vector2.DOWN*25.,("Disconnect %d" if removing else "Reconnect %d")%outside,25,D.RED if removing else D.INK,D.TITLE)
 	var max_items:=mini(outside,maxi(1,floori((hold-51.)/36.)))
 	var first:=clampi(selected-max_items+1,0,outside-max_items)
 	for i in range(first,first+max_items):
@@ -158,13 +157,24 @@ static func _legend(b,r:Rect2,key:Dictionary,plan:Dictionary,selected:int)->void
 		if line.kind!="power" and not line.out:b.draw_circle(at,4.,D.PAPER,true,-1.,true)
 		D.fit(b,at+Vector2.RIGHT*24.,text,21,r.size.x-37.,D.INK)
 
+static func _drawing(b,r:Rect2,model:Dictionary,plan:Dictionary,drawing:Dictionary,selected:int,removing:bool)->void:
+	var width:=floorf(r.size.x*.56)
+	_map(b,Rect2(r.position,Vector2(width,r.size.y)),model,drawing,selected)
+	_legend(b,r.grow_individual(-width-31.,0,0,0),model.legend,plan,selected,removing)
+
+static func removal(b,r:Rect2,e:Dictionary,ids:Array)->void:
+	if not e.has("_plan"):
+		e._plan=_selection(b.w,ids)
+		if not e._plan.get("parts",[]).is_empty():e._sheet=_layout(b.w,e._plan,e._plan)
+	if e.has("_sheet"):_drawing(b,r,e._sheet,e._plan,e._plan,-1,true)
+
 static func card(b,r:Rect2,e:Dictionary)->void:
 	var w:Node=b.w
 	var edit:bool=b.page=="selection"
 	var archive:bool=b.page=="blueprints"
 	var index:int=-1 if edit else int(e.id) if archive else b.context.index
 	if not e.has("_plan"):
-		e._plan=_selection(w) if edit else w.works.templates[index]
+		e._plan=_selection(w,w.work.selection) if edit else w.works.templates[index]
 	var plan:Dictionary=e._plan
 	if plan.is_empty() or plan.parts.is_empty():
 		D.heading(b,r,b.title,e.name)
@@ -199,7 +209,5 @@ static func card(b,r:Rect2,e:Dictionary)->void:
 		D.note(b,body.grow_individual(0,-body.size.y+space-24.,0,0),e.description,23,D.INK)
 	var selected:=int(e.id.get_slice("/",1)) if e.id.begins_with("edge/") else -1
 	var top:=body.grow_individual(0,0,0,-space-24.)
-	var width:=floorf(top.size.x*.56)
-	_map(b,Rect2(top.position,Vector2(width,top.size.y)),model,drawing,selected)
-	_legend(b,top.grow_individual(-width-31.,0,0,0),model.legend,plan,selected)
+	_drawing(b,top,model,plan,drawing,selected,e.id=="delete")
 	D.actions(b,bottom,e,archive,missing)

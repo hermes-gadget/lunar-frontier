@@ -152,10 +152,14 @@ static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 	match kit.tool:
 		"place","stamp","earth":
 			var rotate:String=input.hint("left")+" "+input.hint("right")
-			keys.append([rotate,"Rotate"])
+			if kit._fine:
+				keys.append([input.hint("left"),"Lower"])
+				keys.append([input.hint("right"),"Raise"])
+			else:keys.append([rotate,"Rotate"])
 			keys.append([input.hint("survey"),"Unlock" if kit.locked else "Lock aim" if width>680. else "Lock"])
-			if not input.pad:keys.append(["Wheel","Height"])
-			if kit.anchor.is_empty():keys.append([input.hint("slow"),"Precision"])
+			if not kit._fine:
+				if not input.pad:keys.append(["Wheel","Height"])
+				if kit.anchor.is_empty():keys.append([input.hint("slow"),"Precision"])
 		"link":
 			keys.append([input.hint("action"),"Connect" if kit.start else "Pick source"])
 			if kit.start:

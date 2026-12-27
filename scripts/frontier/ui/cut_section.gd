@@ -4,256 +4,181 @@ extends RefCounted
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Design:=preload("res://scripts/frontier/ui/design_pages.gd")
 
-static func _measure(b,a:Vector2,z:Vector2,label:String,accent:=false)->void:
-	var ink:=D.RED if accent else D.NOTE
-	var dir:=a.direction_to(z)
-	var end:=dir.orthogonal()*10.
-	b.line(a,z,ink,1.8)
-	b.line(a-end,a+end,ink,2.)
-	b.line(z-end,z+end,ink,2.)
-	var p:=a.lerp(z,.5)
-	var size:=Vector2(b.measure(label,26,D.TITLE)+16.,31.)
-	b.draw_rect(Rect2(p-size*.5,size),D.PAPER)
-	b.copy(p,label,26,ink,D.TITLE,.5)
+const Ground:=preload("res://scripts/frontier/ui/ground_section.gd")
+const Offset:=preload("res://scripts/frontier/ui/offset_plot.gd")
+const Course:=preload("res://scripts/frontier/dig/course.gd")
 
-static func _tabs(b,r:Rect2,values:Dictionary,selected:String,interactive:=true)->void:
+static func _tabs(b,r:Rect2,values:Dictionary,selected:String,labels:Dictionary=Design.NAMES)->void:
 	var w:=(r.size.x+6.)/values.size()
 	for i in values.size():
 		var id:String=values.keys()[i]
 		var slot:=Rect2(r.position.x+i*w,r.end.y-94.,w-6.,94.)
-		var active:bool=interactive and id==selected
-		if interactive:
-			b.area(slot,"tool/"+id)
-			if b.hovered=="tool/"+id or active:b.draw_rect(slot,D.LIGHT if not active else D.FAINT)
+		var active:=id==selected
+		b.area(slot,"tool/"+id)
+		if b.hovered=="tool/"+id or active:b.draw_rect(slot,D.FAINT if active else D.LIGHT)
 		D.rule(b,slot.position,slot.size.x,D.ORANGE if active else D.RULE,4. if active else 1.5)
 		var p:=slot.get_center()
-		var label:String=Design.NAMES.get(id,id)
-		D.fit(b,p-Vector2.DOWN*16.,label,21,w-18.,D.NOTE,null,.5)
-		D.fit(b,p+Vector2.DOWN*17.,values[id],28,w-18.,D.RED if active else D.INK,D.TITLE,.5)
-
-static func _hatched(b,shape:PackedVector2Array,colour:Color)->void:
-	b.draw_colored_polygon(shape,Color(colour,.2))
-	var left:float=INF
-	var right:float=-INF
-	var bottom:float=-INF
-	for p in shape:
-		left=minf(left,p.x)
-		right=maxf(right,p.x)
-		bottom=maxf(bottom,p.y)
-	var start:=left
-	while start<right+750.:
-		var origin:=Vector2(start,bottom+1.)
-		var path:=PackedVector2Array([origin,origin-Vector2(760.,760.)])
-		for clipped in Geometry2D.intersect_polyline_with_polygon(path,shape):
-			if clipped.size()>1:b.draw_polyline(clipped,Color(colour,.76),1.9,true)
-		start+=16.
-
-static func _round(b,p:Vector2,radius:float,fill:bool)->void:
-	var arc:=PackedVector2Array()
-	for i in 55:
-		var unit:=Vector2.from_angle(PI*i/54.)
-		arc.append(p+Vector2(unit.x,-unit.y if fill else unit.y)*radius)
-	var tone:=D.GREEN if fill else D.RED
-	_hatched(b,arc,tone)
-	b.draw_polyline(arc,tone,3.,true)
-	b.draw_arc(p,radius,0.,TAU,96,D.NOTE,1.3,true)
-	b.draw_circle(p,6.,D.ORANGE,true,-1.,true)
+		D.fit(b,p-Vector2.DOWN*17.,labels.get(id,id),21,w-18.,D.NOTE,null,.5)
+		var side:=43. if active and slot.size.x>=180. else 0.
+		D.fit(b,p+Vector2.DOWN*17.,values[id],28,w-side*2.-12.,D.RED if active else D.INK,D.TITLE,.5)
+		if side:
+			for step in [-1,1]:
+				var action:="tool/"+id+("/less" if step<0 else "/more")
+				var x:=slot.position.x if step<0 else slot.end.x-side
+				var button:=Rect2(x,slot.position.y+4.,side,slot.size.y-4.)
+				b.area(button,action)
+				if b.hovered==action:b.draw_rect(button,D.LIGHT)
+				b.chevron(button.get_center(),Vector2.RIGHT*step,7.,D.INK,2.6)
 
 static func excavation(b,r:Rect2,mode:String,key:String)->void:
 	var kit=b.w.work
 	var controls:bool=b.page=="tools"
 	var round_cut:=mode in ["dig","fill"]
-	var fill:=mode=="fill"
 	var dims:Vector3=kit.size_m if controls else Vector3.ONE*2. if round_cut else Vector3(6.,5.,8.)
-	var slope:float=kit.slope if controls and mode=="tunnel" else 0.
-	var values:={"width":"%.1f m"%dims.x}
-	if not round_cut:
-		values["height"]="%.1f m"%dims.y
-		values["length"]="%.1f m"%dims.z
-	if mode=="tunnel":values.grade="%+.0f%%"%(slope*100.)
-	var board:=r.grow_individual(0,0,0,-131.)
-	var plot:=board.grow_individual(0,-33.,0,-152.)
-	var center:=plot.get_center()
-	var bottom:=plot.end.y
-	var scale:=minf(plot.size.x*.63/dims.z,plot.size.y/(dims.y+absf(slope)*dims.z))
-	var half:=dims.z*scale*.5
-	var rise:=dims.y*scale*.5
-	var climb:=dims.z*slope*scale*.5
-	var terrain_y:=center.y if mode!="tunnel" else center.y-rise-absf(climb)-12.
-	var bed:=PackedVector2Array()
-	for i in 61:
-		var t:=i/60.
-		var noise:=sin(t*71.)*1.5+sin(t*29.)*2.3+sin(t*119.)
-		var y:=terrain_y+noise
-		if mode=="grade":y+=.9*(.5-t)*plot.size.y
-		bed.push_back(Vector2(lerpf(plot.position.x+14.,plot.end.x-14.,t),y))
-	var body:=bed.duplicate()
-	body.push_back(Vector2(bed[-1].x,bottom+4.))
-	body.push_back(Vector2(bed[0].x,bottom+4.))
-	b.draw_colored_polygon(body,D.FAINT)
-	for j in range(1,5):
-		var trace:=PackedVector2Array()
-		for i in bed.size():
-			var sample:=bed[i]
-			sample.y=lerpf(sample.y,bottom,float(j)/5.)+sin(.24*i+j)*4.
-			trace.push_back(sample)
-		b.draw_polyline(trace,Color("adb6ad"),1.2,true)
-	b.draw_polyline(bed,D.NOTE,2.5,true)
-	if round_cut:_round(b,center,half,fill)
-	elif mode=="tunnel":
-		var left:=center+Vector2(-half,rise+climb)
-		var right:=center+Vector2(half,rise-climb)
-		var lift:=Vector2.UP*rise*2.
-		var shape:=PackedVector2Array([left,right,right+lift,left+lift])
-		b.draw_colored_polygon(shape,D.PAPER)
-		_hatched(b,shape,D.RED)
-		shape.append(left)
-		b.draw_polyline(shape,D.RED,2.5,true)
-		_measure(b,right+Vector2.RIGHT*65.,right+lift+Vector2.RIGHT*65.,"%.1f m"%dims.y,key=="height")
-	else:
-		for i:float in [-1.,1.]:
-			var side:=center+Vector2.RIGHT*half*i
-			var outer:=side-Vector2.DOWN*half*i*plot.size.y*.9/(plot.size.x-28.)
-			_hatched(b,PackedVector2Array([center,side,outer]),D.RED if i>0 else D.GREEN)
-		b.line(center-Vector2.RIGHT*half,center+Vector2.RIGHT*half,D.INK,3.5)
-		b.draw_circle(center,5.,D.ORANGE,true,-1.,true)
-	for x in [center.x-half,center.x+half]:
-		b.line(Vector2(x,bottom+9.),Vector2(x,bottom+39.),D.NOTE,1.5)
-	_measure(b,Vector2(center.x-half,bottom+32.),Vector2(center.x+half,bottom+32.),"%.1f m"%dims.z,key=="length" or round_cut)
-	_tabs(b,board,values,key,controls)
+	var slope:float=0. if round_cut else kit.slope
+	var board:=r.grow_individual(0,0,0,-124. if controls else -157.)
+	Ground.draw(b,board.grow_individual(0,0,0,-113. if controls else 0.),mode,dims,slope,key)
 	var message:String={
-		"dig":"Remove rock with a spherical cut. The excavated material becomes loose spoil for filling and grading.",
-		"fill":"Build up the ground using loose spoil. Cut rock first if the tool runs short.",
-		"grade":"Level a pad at the chosen height. The cutter removes high ground and uses spoil to fill the low side.",
-		"tunnel":"Cut a passage forward from the entrance. Negative grade descends away from you. Check the visor for clearance before cutting."
+		"dig":"Aim at bare rock. The spherical cutter turns excavated material into loose spoil for grading or filling.",
+		"fill":"Raise the surface with loose spoil. If you run short, cut rock first to refill the tool.",
+		"grade":"Cut the high side and fill the low side. Height sets how far the tool can reach above and below the pad.",
+		"tunnel":"Aim at the entrance. A negative grade descends away from you. Check the visor for clearance before cutting."
 	}[mode]
-	if not controls:message+=" Use "+b.w.controls.hint("wheel")+" to adjust the profile."
-	D.note(b,r.grow_individual(0,-r.size.y+105.,0,0),message,23,D.INK)
+	if controls:
+		var values:={"width":"%.1f m"%dims.x}
+		if round_cut:
+			values.east="%+.2f m"%kit.nudge.x
+			values.north="%+.2f m"%(0.-kit.nudge.z)
+			values.elevation="%+.2f m"%kit._offset
+		else:
+			values.height="%.1f m"%dims.y
+			values.length="%.1f m"%dims.z
+			values.grade="%+.0f%%"%(slope*100.)
+		var labels:=Design.NAMES.duplicate()
+		if mode=="grade":labels.grade="Pad grade"
+		_tabs(b,board,values,key,labels)
+		D.note(b,r.grow_individual(0,-r.size.y+100.,0,0),message,23,D.INK)
+	else:
+		D.rule(b,Vector2(r.position.x,board.end.y+22.),r.size.x,D.INK,2.)
+		var tips:=r.grow_individual(0,-r.size.y+113.,0,0)
+		var width:=tips.size.x*.63
+		D.note(b,Rect2(tips.position,Vector2(width,tips.size.y)),message,23,D.INK)
+		for i in 2:
+			var at:=tips.position+Vector2(width+39.,i*48.+16.)
+			var offset:=D.key(b,at,b.inputs.hint("survey" if i==0 else "wheel"))+13.
+			var caption:="Lock aim" if i==0 else "Set width" if round_cut else "Adjust profile"
+			D.fit(b,at+Vector2.RIGHT*offset,caption,22,r.end.x-at.x-offset,D.NOTE,b.strong)
 
-static func line(b,r:Rect2,e:Dictionary,kind:String)->void:
-	var editing:bool=b.page=="tools"
-	var tier:int=b.w.work.tier if editing else 1
-	var specimens:Array={"power":["solar","press"],"pipe":["purifier","tank"],"belt":["digger","press"],"lift":["digger","junction"]}[kind]
-	var zone:=r.grow_individual(0,0,0,-301.)
-	var s:=minf(zone.size.x*.303,zone.size.y-77.)
-	var offset:=zone.size.y*.12 if kind=="lift" else 0.
-	var points:=[Vector2(zone.position.x+zone.size.x*.18,zone.get_center().y+offset),Vector2(zone.position.x+zone.size.x*.82,zone.get_center().y-offset)]
-	var a:Vector2=points[0]+Vector2.RIGHT*s*.35
-	var z:Vector2=points[1]-Vector2.RIGHT*s*.35
-	var middle:=r.get_center().x
-	var wire:=PackedVector2Array([a,Vector2(middle,a.y),Vector2(middle,z.y),z])
-	b.draw_polyline(wire,D.INK,8.,true)
-	b.draw_polyline(wire,D.ORANGE if kind=="power" else D.GREEN,4.,true)
-	for i in 2:
-		var pt:Vector2=points[i]
-		D.Prints.draw(b,specimens[i],Rect2(pt-Vector2.ONE*s*.5,Vector2.ONE*s))
-		var tag:String=["Source","Destination"][i] if kind!="power" else ["Generator","Load"][i]
-		b.copy(Vector2(pt.x,zone.position.y+19.),tag,23,D.NOTE,b.strong,.5)
-		var node:Vector2=a.lerp(wire[1],.52) if i==0 else wire[2].lerp(z,.48)
-		b.draw_circle(node,15.,D.INK,true,-1.,true)
-		if kind=="power":b.draw_circle(node,7.,D.ORANGE,true,-1.,true)
-		else:b.chevron(node,Vector2.RIGHT,7.,D.LIGHT,3.)
-	var length:=60 if kind=="power" else 24
-	var bill:Dictionary=b.w.net.material_cost(kind,length,tier) if editing else e.details.rate
-	var strip:=Rect2(r.position.x,zone.end.y+13.,r.size.x,99.)
-	D.rule(b,strip.position,strip.size.x,D.INK,2.)
-	b.copy(strip.position+Vector2.DOWN*29.,"First %d m"%length,26,D.INK,D.TITLE)
-	D.fit(b,strip.position+Vector2.DOWN*68.,b.w.goods(bill),23,r.size.x,D.INK,b.strong)
-	var guide:String=e.details.get("guide","")
-	if editing:
-		var product:String=b.w.work.filter
-		var name:String=b.w.item(product) if product else "Any compatible product"
-		guide="Tier %d    /    %s\nChoose the product to carry. The installed route keeps its own settings."%[tier,name]
-	D.note(b,r.grow_individual(0,-r.size.y+168.,0,0),guide,23,D.INK)
+static func drive(b,r:Rect2,e:Dictionary)->void:
+	var pass_data:Dictionary=b.w.work.course
+	var dims:=Vector3(pass_data.width,pass_data.height,pass_data.count*Course.TRAVEL)
+	var strip:=r.grow_individual(0,0,0,-119.)
+	Ground.draw(b,strip.grow_individual(0,0,0,-117.),pass_data.mode,dims,pass_data.grade*.01,e.id,pass_data)
+	var values:={"mode":pass_data.mode.capitalize(),"count":"%d m"%dims.z,"grade":"%+d%%"%pass_data.grade,
+		"lift":"%+.2f m"%(pass_data.lift*.25),"width":"%d m"%dims.x,"height":"%d m"%dims.y}
+	_tabs(b,strip,values,e.id,{"mode":"Profile","count":"Length","grade":"Grade","lift":"Floor","width":"Width","height":"Height"})
+	D.note(b,r.grow_individual(0,-r.size.y+96.,0,0),e.description.get_slice("\n",0),23,D.INK)
 
 static func _storeys(b,panel:Rect2,cut:float)->void:
-	# A schematic section in 4 m increments referenced to the operator.
-	# Only the housing renderer is clipped, never the physical structure.
+	# The example follows the cut at the same four-metre pitch as the tool.
+	# Isolating a level hides modules by base height, without removing them.
 	var deck:=panel.size.y*.274
 	var base:=panel.get_center().y+deck*.5
 	var origin:float=b.w.actor.position.y
-	var left:=panel.position.x+145.
-	var right:=panel.end.x-76.
-	var count:=4
-	var bay:=(right-left)/count
-	for floor_idx in range(-1,2):
-		var level:float=origin+floor_idx*4.
-		var y:float=base-floor_idx*deck
-		var visible:bool=level<cut
-		var ink:=D.NOTE if visible else D.RULE
-		D.fit(b,Vector2(panel.position.x+10.,y),"%.1f m"%level,23,121.,ink,D.TITLE)
-		b.line(Vector2(left-28.,y),Vector2(left-16.,y),ink,2.)
-		for i in count:
-			var wall:=Rect2(left+bay*i,y-deck,bay,deck)
-			if not visible:
-				b.draw_dashed_line(wall.position,Vector2(wall.position.x,y),ink,2.,8.)
-				b.draw_dashed_line(wall.position,Vector2(wall.end.x,wall.position.y),ink,2.,8.)
-				continue
-			b.draw_rect(wall,D.FAINT)
-			b.draw_rect(wall.grow_individual(-9.,-9.,-9.,-12.),D.PAPER)
-			b.draw_rect(wall,ink,false,2.)
-			b.line(Vector2(wall.position.x+8.,y-13.),Vector2(wall.end.x-8.,y-13.),ink,2.)
-			var stud:=wall.get_center()
-			var port:=Rect2(stud-Vector2(bay*.24,deck*.28),Vector2(bay*.48,deck*.5))
-			b.draw_rect(port,D.FAINT)
-			b.line(port.position,port.end,D.RULE,2.)
-			b.line(Vector2(port.end.x,port.position.y),Vector2(port.position.x,port.end.y),D.RULE,2.)
-		if visible:b.line(Vector2(left,y),Vector2(right,y),D.INK,3.)
-		else:
-			b.draw_dashed_line(Vector2(left,y),Vector2(right,y),ink,2.,8.)
-			b.draw_dashed_line(Vector2(right,y),Vector2(right,y-deck),ink,2.,8.)
+	var left:=panel.position.x+153.
+	var right:=panel.end.x-64.
+	var bay:=(right-left)/4.
+	var middle:=0 if is_inf(cut) else ceili((cut-origin)*.25)-1
+	for row in range(-1,2):
+		var level:=origin+(middle+row)*4.
+		var y:=base-row*deck
+		var visible:=level<cut
+		var ink:=D.INK if visible else D.NOTE
+		var label:=Vector2(left-43.,y-5.)
+		D.fit(b,label,"%.1f m"%level,24,110.,ink,D.TITLE,1.)
+		if middle+row==0:D.fit(b,label-Vector2.DOWN*32.,"Your level",21,112.,D.RED,b.strong,1.)
+		b.line(Vector2(left-30.,y),Vector2(left-11.,y),ink,2.)
+		if not visible:
+			for i in 5:
+				var p:=Vector2(left+bay*i,y)
+				b.draw_dashed_line(p,p-Vector2.DOWN*deck,D.RULE,2.,8.)
+			b.draw_dashed_line(Vector2(left,y-deck),Vector2(right,y-deck),D.RULE,2.,8.)
+			b.copy(Vector2(left+bay*.5,y-deck*.5),"Hidden",22,D.NOTE,b.strong,.5)
+			continue
+		var floor:=Rect2(left,y-deck,bay*4.,deck)
+		b.draw_rect(floor,D.STEEL)
+		var fittings:Array=[["air_plant","air_reservoir","workbench","lab"],
+			["greenhouse","plant","mess","clinic"],["bunk","recreation","chair","lamp"]][posmod(middle+row+1,3)]
+		for i in 4:
+			var room:=Rect2(left+bay*i,y-deck,bay,deck)
+			var inner:=room.grow_individual(-7.,-10.,-7.,-13.)
+			var d:=minf(12.,inner.size.y*.17)
+			var a:=inner.position
+			var z:=inner.end
+			var face:=PackedVector2Array([a+Vector2.DOWN*d,a+Vector2.RIGHT*d,Vector2(z.x-d,a.y),Vector2(z.x,a.y+d),
+				Vector2(z.x,z.y-d),z-Vector2.RIGHT*d,Vector2(a.x+d,z.y),Vector2(a.x,z.y-d)])
+			b.draw_colored_polygon(face,D.LIFT)
+			b.draw_polyline(face+PackedVector2Array([face[0]]),D.SILVER,2.,true)
+			var light:=Vector2(room.get_center().x-bay*.14,a.y+3.)
+			D.rule(b,light,bay*.28,D.LIGHT,4.)
+			D.Prints.draw(b,fittings[i],inner.grow(-3.))
+			var brace:=room.position+Vector2.DOWN*deck*.25
+			b.line(brace,brace+Vector2.DOWN*deck*.5,D.INK,6.)
+			b.line(brace,brace+Vector2.DOWN*deck*.17,D.ORANGE,5.)
+		D.rule(b,Vector2(left,y-6.),floor.size.x,D.INK,6.)
+		D.rule(b,Vector2(left+8.,y-8.),floor.size.x-16.,D.SILVER,2.)
 	if is_inf(cut):return
-	var line_y:=clampf(base-(cut-origin)*deck*.25,panel.position.y+7.,panel.end.y-7.)
-	b.line(Vector2(left-14.,line_y),Vector2(right+52.,line_y),D.ORANGE,4.)
-	b.chevron(Vector2(right+27.,line_y),Vector2.LEFT,10.,D.RED,4.)
+	var line_y:=base-(cut-origin-middle*4.)*deck*.25
+	b.line(Vector2(left-10.,line_y),Vector2(right+51.,line_y),D.ORANGE,5.)
+	b.chevron(Vector2(right+29.,line_y),Vector2.LEFT,11.,D.RED,4.)
 
-static func _offset_grid(b,panel:Rect2,key:String,delta:Vector2)->void:
+static func _support(b,panel:Rect2)->void:
 	var kit=b.w.work
-	var section:bool=key=="elevation"
-	var dims:=Vector2.ZERO
-	if kit.tool=="place":
-		var size:Vector3=b.w.works.dimensions({"kind":kit.kind,"yaw":kit.yaw})
-		dims=Vector2(size.x,size.y if section else size.z)
-	var quantum:=.25
-	var extent:=dims*.5+delta.abs()
-	while extent.x*26./quantum>panel.size.x*.34 or extent.y*26./quantum>panel.size.y*.31:
-		quantum*=2.
-	var step:=26./quantum
-	var c:=panel.get_center()+Vector2.DOWN*(dims.y*step*.5 if section else 0.)
-	var at:=c+delta*step
-	var first:=c-((c-panel.position)/26.).floor()*26.
-	for i in ceili(panel.size.x/26.):
-		var x:=first.x+i*26.
-		if x<=panel.end.x:b.line(Vector2(x,panel.position.y),Vector2(x,panel.end.y),D.RULE if x==c.x else D.FAINT,1.4)
-	for i in ceili(panel.size.y/26.):
-		var y:=first.y+i*26.
-		if y<=panel.end.y:D.rule(b,Vector2(panel.position.x,y),panel.size.x,D.RULE if y==c.y else D.FAINT)
-	var main:=D.NOTE
-	var active:=D.ORANGE
-	if dims!=Vector2.ZERO:
-		var footprint:=Rect2(at-dims*Vector2(.5,1. if section else .5)*step,dims*step)
-		var before:=Rect2(footprint.position+c-at,footprint.size)
-		if delta!=Vector2.ZERO:b.draw_rect(before,main,false,2.)
-		b.draw_rect(footprint,Color("19262c20"))
-		b.draw_rect(footprint,active,false,3.)
-		if footprint.size.x>=116.:
-			var origin:=Vector2(footprint.position.x,footprint.end.y+32.)
-			_measure(b,origin,origin+Vector2.RIGHT*footprint.size.x,"%.1f m"%dims.x)
-		if footprint.size.y>=90.:
-			var origin:=Vector2(footprint.end.x+62.,footprint.position.y)
-			_measure(b,origin,origin+Vector2.DOWN*footprint.size.y,"%.1f m"%dims.y)
-	b.line(c,at,D.RED,3.)
-	b.draw_circle(c,5.,main,true,-1.,true)
-	b.draw_circle(at,11.,D.RED,false,2.,true)
-	for axis in [Vector2.RIGHT,Vector2.DOWN]:
-		b.line(at-axis*20.,at-axis*6.,D.INK,2.)
-		b.line(at+axis*6.,at+axis*20.,D.INK,2.)
-	var right:=panel.end.x-23.
-	if not section:
-		b.copy(Vector2(c.x,panel.position.y+19.),"N",20,main,b.strong,.5)
-		b.copy(Vector2(right,c.y),"E",20,main,b.strong,.5)
-	else:b.copy(Vector2(right,c.y-16.),"0 m",20,main,null,1.)
-	b.copy(panel.position+Vector2(14.,22.),"%.2f m / div"%quantum,20,main)
+	var height:float=kit.waypoint_height()
+	var reference:float=b.w.actor.HEADROOM
+	var scale:=minf((panel.size.y-112.)/maxf(reference,height),panel.size.x*.18/reference)
+	var base:=panel.end.y-52.
+	var top:=base-height*scale
+	var x:=panel.position.x+panel.size.x*.55
+	var foot:=Vector2(x,base)
+	var pin:=Vector2(x,top)
+	var power:bool=kit.kind=="power"
+	var pipe:bool=kit.kind=="pipe"
+	var ink:=Color("c8841c") if power else Color("296893") if pipe else D.GREEN
+	Ground.shale(b,panel,base,base)
+	Ground.suit_figure(b,Vector2(panel.position.x+panel.size.x*.19,base),reference*scale)
+	if power and height<=18.:
+		b.line(foot,pin,D.INK,18.)
+		b.line(foot,pin,D.SILVER,12.)
+		b.line(foot,foot.lerp(pin,.19),D.STEEL,27.)
+		b.line(foot.lerp(pin,.19),foot.lerp(pin,.26),D.ORANGE,20.)
+		b.line(foot-Vector2.RIGHT*27.,foot+Vector2.RIGHT*27.,D.INK,10.)
+		for i in 4:
+			var insulator:=pin+Vector2.DOWN*(15.+i*8.)
+			b.line(insulator-Vector2.RIGHT*14.,insulator+Vector2.RIGHT*14.,D.INK,4.)
+	elif pipe or power:
+		b.draw_dashed_line(foot,pin,D.NOTE,2.,9.)
+	else:
+		var count:=maxi(1,roundi((base-top)/48.))
+		for i in count:
+			var dir:=1. if i%2==0 else -1.
+			b.line(foot.lerp(pin,float(i)/count)-Vector2.RIGHT*dir*19.,foot.lerp(pin,float(i+1)/count)+Vector2.RIGHT*dir*19.,D.STEEL,4.)
+		for side:float in [-1.,1.]:
+			var dx:=Vector2.RIGHT*side*20.
+			b.line(foot+dx,pin+dx,D.INK,10.)
+			b.line(foot+dx,pin+dx,D.SILVER,5.)
+		b.line(foot-Vector2.RIGHT*34.,foot+Vector2.RIGHT*34.,D.INK,10.)
+	for side:float in [-1.,1.]:
+		var end:=pin+Vector2(panel.size.x*.176*side,14. if power else 0.)
+		b.line(pin,end,D.INK,11. if power else 24.)
+		b.line(pin,end,ink,5. if power else 18.)
+		if not power:b.chevron(pin.lerp(end,.65),Vector2.RIGHT,6.,D.LIGHT,3.)
+	b.draw_circle(pin,15.,D.INK,true,-1.,true)
+	b.draw_circle(pin,10.,D.LIGHT,true,-1.,true)
+	b.draw_circle(pin,7.,D.ORANGE,true,-1.,true)
+	var origin:=Vector2(panel.end.x-82.,base)
+	b.draw_dashed_line(pin+Vector2.RIGHT*(panel.size.x*.185),Vector2(origin.x-6.,top),D.NOTE,1.5,7.)
+	Ground.measure(b,origin,Vector2(origin.x,top),"%.2f m"%height,true)
 
 static func positioning(b,stage:Rect2,key:String)->void:
 	var kit=b.w.work
@@ -264,11 +189,17 @@ static func positioning(b,stage:Rect2,key:String)->void:
 	var north:float=0.-kit.nudge.z
 	var z:float=kit._offset
 	if key=="isolate":_storeys(b,panel,cut)
-	else:_offset_grid(b,panel,key,Vector2(0.,-z) if key=="elevation" else Vector2(dx,-north))
+	elif kit.tool=="link":_support(b,panel)
+	else:Offset.draw(b,panel,key=="elevation",Vector2(0.,-z) if key=="elevation" else Vector2(dx,-north))
 	var controls:={"east":"%+.2f m"%dx,"north":"%+.2f m"%north,"elevation":"%+.2f m"%z}
-	if kit.tool.is_empty():controls={}
+	if not Design.uses_offset(kit.tool):controls={}
+	var labels:=Design.NAMES
+	if kit.tool=="link":
+		controls={"elevation":"%.2f m"%kit.waypoint_height()}
+		labels={"elevation":"Support height","isolate":"Section cut"}
 	controls.isolate="All" if is_inf(cut) else "%.1f m"%cut
-	_tabs(b,r,controls,key)
+	_tabs(b,r,controls,key,labels)
 	var text:String="Each step offsets the projection by 25 cm. Lock the point with "+b.w.controls.hint("survey")+" before making fine adjustments."
-	if key=="isolate":text="Hide floors above the cut while building inside. Each step moves the cut by one storey. Reset shows all floors."
+	if key=="isolate":text="Hide modules that start at or above the cut. Each step moves the cut one storey. Reset shows all floors."
+	elif kit.tool=="link":text="Choose a source, then press "+b.w.controls.hint("survey")+" to add a point this far above your aim. Existing points keep their height."
 	D.note(b,stage.grow_individual(0,-stage.size.y+106.,0,0),text,23,D.INK)

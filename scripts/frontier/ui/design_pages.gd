@@ -1,20 +1,30 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
-const LINK:={"power":["Power lead","Join any two power terminals. Add substations for long runs."],"belt":["Conveyor","Feed the output of a machine to another input. Use splitters for multiple lines."],"lift":["Vertical conveyor","Bridge two elevations. Both ports retain their direction."],"pipe":["Pipe","Run liquids or gases uphill through pumps. Route excess product to storage."]}
+const LINK:={
+	"power":["Power lead","Join two power terminals in either order. Use a pair of substations for long spans."],
+	"belt":["Conveyor","Start at a machine’s output and finish at an input. A splitter can feed several lines."],
+	"lift":["Vertical conveyor","Start at the output. Choose an input on another level to route the belt up or down."],
+	"pipe":["Pipe","Run one fluid per pipe. A pump raises the line’s reach from 12 m to 84 m above its outlet."],
+}
 const BRUSH:={"dig":"Freehand cutter","fill":"Place spoil","grade":"Grade pad","tunnel":"Tunnel profile"}
 const MODES:=["single","line","rectangle","perimeter"]
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 const NAMES:={"style":"Build pattern","paint":"Paint trim","isolate":"Section cut","grade":"Tunnel grade",
 	"east":"East offset","north":"North offset","elevation":"Vertical offset","tier":"Line tier",
 	"filter":"Product filter","width":"Width","height":"Height","length":"Length"}
+const VERBS:={"width":"Widen 1 m","length":"Extend 1 m","height":"Add 1 m","grade":"Raise grade",
+	"east":"East 25 cm","north":"North 25 cm","elevation":"Raise 25 cm","filter":"Choose product",
+	"tier":"Next tier","style":"Next pattern","paint":"Next colour","isolate":"Raise cut"}
+const PASS_COMMANDS:={"count":["Add stroke","Remove stroke"],"grade":["Raise grade","Lower grade"],
+	"lift":["Raise 25 cm","Lower 25 cm"],"width":["Widen 1 m","Narrow 1 m"],"height":["Raise 1 m","Lower 1 m"]}
 const ACTIONS:={
 	"links":["Connect","Power and transport","Select a source first. Extend the route with supports, then choose the other terminal."],
 	"earth":["Earthworks","Cut, fill and grade","Dig into rock, level a building site or drive a tunnel. The preview shows excavation volume and any clearance issues."],
-	"blueprints":["Design library","Save or place an assembly","Record a group of installed pieces or project a saved design. Use the planner to check the parts available here."],
+	"blueprints":["Design library","Save or place a plan","Record a group of installed pieces or project a saved design. Use the planner to check the parts available here."],
 	"dismantle":["Dismantle","Recover one piece","Aim at a machine, building piece or line. Review the returned materials and disconnected lines before removing it."],
-	"sample":["Sample","Copy one installation","Aim at an installed piece to equip its design. Sampling production equipment also copies its recipe."],
-	"settings":["Tool options","Projection and quick access","Configure the active tool, assign shortcuts or isolate a floor for interior work."],
+	"sample":["Sample","Copy one installation","Aim at an installed piece to copy its design. If its recipe is available, the new projection starts with that recipe."],
+	"settings":["Tool options","Offsets and shortcuts","Configure the active tool, assign shortcuts or isolate a floor for interior work."],
 	"undo":["Undo last build","Recover installed parts","Recover the last construction if it is still safe to remove. This can include a whole floor or design."],
 	"selection":["Select pieces","Record or salvage a group","Select the anchor first. Add installed pieces, then review the group before saving a design or recovering materials."],
 	"mast":["Survey mast","Elevated construction","Use a nearby survey mast to look down on the site while building."]
@@ -22,7 +32,24 @@ const ACTIONS:={
 
 func _action(b,key:String)->void:
 	var item:Array=ACTIONS[key]
-	b.row(key,item[0],item[1],item[2],"Use" if key in ["mast","selection","undo","sample","dismantle"] else "Open")
+	if key=="undo":
+		# Work backwards exactly as Works.undo does, without consuming empty
+		# entries merely because the player opened the inspector.
+		var works=b.w.works
+		var ids:=[]
+		for i in range(works.history.size()-1,-1,-1):
+			ids=works.history[i].filter(func(id):return works.bills.has(id))
+			if ids:break
+		var note:String="No recent construction"
+		if ids:
+			var id:int=ids.front()
+			if id in works.sites:note=works.cards[works.sites[id].kind].name
+			elif id in b.w.net.links:note=LINK[b.w.net.links[id].kind][0]
+			if ids.size()>1:note+="    + %d"%(ids.size()-1)
+		b.row(key,item[0],note,item[2],"Undo build" if ids else "","","",b.TEXT,{"ids":ids})
+		return
+	var action:="Equip" if key in ["selection","sample","dismantle"] else "Use" if key=="mast" else "Open"
+	b.row(key,item[0],item[1],item[2],action)
 
 func _summary(plan:Dictionary)->String:
 	return "%d piece%s   ·   %d internal link%s"%[plan.parts.size(),"" if plan.parts.size()==1 else "s",plan.links.size(),"" if plan.links.size()==1 else "s"]
@@ -78,12 +105,12 @@ func populate(b)->void:
 			for k in LINK:
 				if k=="pipe" and w.era()<3:continue
 				if k in ["belt","lift"] and w.era()<1:continue
-				var length:=60 if k=="power" else 24
-				var rate:Dictionary=w.net.material_cost(k,length,1)
-				var pricing:String="First %d m    /    "%length+w.goods(rate)
-				var rate_text:String="Each additional %d m or part thereof adds "%length+w.item("wire" if k=="power" else "tube" if k=="pipe" else "plate").to_lower()+"."
-				var instructions:String="Choose a source, then a destination. Add supports with "+w.controls.hint("survey")+". The preview prices the full routed length."
-				b.row(k,LINK[k][0],pricing,LINK[k][1]+"\n\n"+pricing+"\n"+rate_text+"\n\n"+instructions,"Start link","","",b.TEXT,{"rate":rate,"range":length,"guide":LINK[k][1]+"\n"+rate_text+"\n"+instructions})
+				# The projector keeps the tier when changing tools, but clears the filter.
+				var span:=60 if k=="power" else 24
+				var rate:Dictionary=w.net.material_cost(k,span,kit.tier)
+				var cost:String=w.goods(rate) if rate.size()==1 else "%d parts"%w.net.total(rate)
+				var note:="First %d m   ·   "%span+cost
+				b.row(k,LINK[k][0],note,LINK[k][1],"Start link","","",b.TEXT,{"rate":rate,"range":span})
 		"earth":
 			b.heading("Earthworks","Grade and excavate",[],false)
 			var purpose:={"dig":"Recover loose spoil","fill":"Raise ground with spoil","grade":"Level a building site","tunnel":"Cut an underground passage"}
@@ -91,7 +118,8 @@ func populate(b)->void:
 				b.row(k,BRUSH[k],purpose[k],"Aim at bare terrain. Adjust width, height, length and profile under tool options. Cutting consumes charge. The preview protects people and structures. Larger profiles unlock with heavy industry.","Equip")
 			if w.era()>=5:
 				var card:Dictionary=w.works.cards.roadheader
-				b.row("roadheader",card.name,"Powered excavation    ·    18 kW",card.description+"\n\n"+w.goods(card.cost),"Build")
+				var stock:Dictionary=w.works.available(w.actor.position)
+				b.row("roadheader",card.name,"Powered excavation",card.description,"Build","","",b.TEXT,{"stock":stock})
 		"blueprints":
 			b.heading("Design library","Construction",[])
 			if w.era()<1:
@@ -154,6 +182,9 @@ func populate(b)->void:
 				if i.fluid==(b.context.kind=="pipe"):
 					b.row(key,i.name,i.group,"Restrict the line to this product.","Set filter")
 
+static func uses_offset(tool:String)->bool:
+	return tool in ["place","stamp","earth"]
+
 func _tools(b)->void:
 	var w:Node=b.w
 	var kit=w.work
@@ -169,6 +200,10 @@ func _tools(b)->void:
 		return
 	if kit.tool=="drive":
 		Operator.options(b)
+		for row in b.rows:
+			if row.id in PASS_COMMANDS:
+				row.verb=PASS_COMMANDS[row.id][0]
+				row.aux=PASS_COMMANDS[row.id][1]
 		return
 	var props:={}
 	if kit.tool=="link":
@@ -180,7 +215,7 @@ func _tools(b)->void:
 		if kit.kind not in ["dig","fill"]:
 			props.height="%.1f m"%kit.size_m.y
 			props.length="%.1f m"%kit.size_m.z
-		if kit.kind=="tunnel":props.grade="%+.0f%%"%(kit.slope*100.)
+		if kit.kind in ["grade","tunnel"]:props.grade="%+.0f%%"%(kit.slope*100.)
 	else:
 		props={"style":kit.style.capitalize(),"paint":COLOURS[kit.paint]}
 		if kit.tool=="place" and kit.recipes.size()>1:
@@ -198,13 +233,22 @@ func _tools(b)->void:
 				for key in made:made[key]*=times
 				info="Each machine stops after this order.\n\nNeeds    "+w.goods(bill)+"\nMakes    "+w.goods(made)
 			b.row("first_runs","Production limit",rate,info,"Add cycle","Continuous" if times else "")
-	if kit.tool!="":
+	if kit.tool=="link":
+		props.elevation="%.2f m"%kit.waypoint_height()
+	elif uses_offset(kit.tool):
 		props.merge({"east":"%+.2f m"%kit.nudge.x,"north":"%+.2f m"%(0.-kit.nudge.z),"elevation":"%+.2f m"%kit._offset})
 	props["isolate"]="All floors" if is_inf(w.hab_view._cut) else "Below %.1f m"%w.hab_view._cut
 	for k in props:
-		var action:="Choose product" if k=="filter" else "Change"
-		b.row(k,NAMES[k],props[k],"",action,"Clear" if k=="filter" else "Reset")
+		var label:String="Support height" if kit.tool=="link" and k=="elevation" else NAMES[k]
+		if k=="grade" and kit.kind=="grade":label="Pad grade"
+		var action:String=VERBS.get(k,"Change")
+		if kit.tool=="link" and k=="elevation":action="Raise support"
+		if k=="isolate" and is_inf(w.hab_view._cut):action="Isolate floor"
+		b.row(k,label,props[k],"",action,"Clear" if k=="filter" else "Reset")
 	b.row("reset","Reset tool","Restore defaults","Clear offsets and the section cut. Restore default pattern, paint, line and excavation settings. Installed pieces are unaffected.","Reset tool")
+
+static func line_tiers(w)->int:
+	return mini(w.net.RATES.size(),1+w.era()/2)
 
 func adjust(b,by:int)->void:
 	if b.current().is_empty():return
@@ -227,8 +271,15 @@ func adjust(b,by:int)->void:
 		"paint":kit.paint=posmod(kit.paint+by,7)
 		"east":kit.nudge.x+=by*.25
 		"north":kit.nudge.z-=by*.25
-		"elevation":kit._offset+=by*.25
-		"tier":kit.tier=clampi(kit.tier+by,1,mini(5,1+w.era()/2))
+		"elevation":
+			if kit.tool=="link" and kit.waypoint_height()<=.6:
+				# The field wheel may have gone below the physical stop. Resume
+				# at the closest available quarter metre above it.
+				if by<0:return
+				kit._offset=0.
+				kit._offset=floorf((.6-kit.waypoint_height())*4.)*.25
+			kit._offset+=by*.25
+		"tier":kit.tier=clampi(kit.tier+by,1,line_tiers(w))
 		"filter":
 			var keys:=[""]
 			for key in w.net.items:
@@ -247,9 +298,25 @@ func adjust(b,by:int)->void:
 	b.rebuild()
 
 func option(b,id:String)->void:
+	if b.page in ["earth","links"] and id.begins_with("tool/browse/") and b.rows.size()>1:
+		b.choose(posmod(b.selected+int(id.get_slice("/",2)),b.rows.size()))
+		b._reveal()
+		return
 	if b.page!="tools" or b.tab!=0:return
 	var target:=id.get_slice("/",1)
 	var key:String=b.current().get("id","")
+	if target==key and id.get_slice("/",2) in ["less","more"]:
+		adjust(b,1 if id.ends_with("/more") else -1)
+		return
+	if target=="filter" and key==target:
+		invoke(b,key,false)
+		return
+	if target=="tier" and b.w.work.tool=="link" and id.get_slice_count("/")>2:
+		for i in b.rows.size():
+			if b.rows[i].id=="tier":
+				b.choose(i)
+				adjust(b,int(id.get_slice("/",2))-b.w.work.tier)
+				return
 	if target in ["style","paint"] and target==key:
 		var now:int=b.w.work.paint if target=="paint" else MODES.find(b.w.work.style)
 		adjust(b,int(id.get_slice("/",2))-now)

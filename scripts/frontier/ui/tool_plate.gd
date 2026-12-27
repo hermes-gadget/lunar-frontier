@@ -1,6 +1,8 @@
 extends RefCounted
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Sheet:=preload("res://scripts/frontier/ui/assembly_sheet.gd")
+const Route:=preload("res://scripts/frontier/ui/route_sheet.gd")
+const Actions:=preload("res://scripts/frontier/ui/kit_actions.gd")
 const Profile:=preload("res://scripts/frontier/ui/cut_section.gd")
 const Design:=preload("res://scripts/frontier/ui/design_pages.gd")
 const Trim:=preload("res://scripts/frontier/hab/catalog.gd")
@@ -23,24 +25,41 @@ static func picture(b,id:String)->Array:
 static func draw(b,r:Rect2,e:Dictionary)->void:
 	var kit=b.w.work
 	var option:bool=b.page=="tools" and b.tab==0
+	if b.page=="links" or (option and kit.tool=="link" and e.id in ["tier","filter"]):
+		Route.draw(b,r,e,e.id if b.page=="links" else kit.kind)
+		return
 	var context:String=b.title
 	var detail:=""
 	if option:
 		context=b.w.works.cards[kit.kind].name if kit.tool=="place" else Design.BRUSH.get(kit.kind,b.title)
-	elif b.page=="earth":detail="%.1f m³ loose spoil"%b.w.ops.spoil
+		if kit.tool=="stamp":context=b.w.works.templates[kit.plan_index].name
+		if kit.tool=="earth":detail="%.1f m³ loose spoil"%b.w.ops.spoil
+		if kit.tool=="link":context=Design.LINK[kit.kind][0]
+		if e.id=="isolate":detail="Example section"
+		if kit.tool=="drive":
+			context=b.w.works.cards.roadheader.name
+			detail="%d strokes"%kit.course.count if kit.course.count>1 else "1 stroke"
+	elif b.page=="earth":
+		context=e.note
+		if e.id!="roadheader":detail="%.1f m³ loose spoil"%b.w.ops.spoil
 	elif b.page=="tools":context=b.tabs[b.tab]
 	elif b.page=="template":context=b.title
+	if e.id in ["sample","dismantle"]:detail="Example"
+	if e.id=="undo":detail=e.note
 	D.heading(b,r,context,e.name,detail)
 	D.actions(b,Rect2(r.position.x,r.end.y-63.,r.size.x,63.),e,b.projection_plan())
 	var stage:=r.grow_individual(0,-150.,0,-94. if e.verb else 0.)
 	if e.id in ["new","selection","blueprints"] and not option:
 		_example(b,stage,e)
-	elif b.page=="links" or (option and kit.tool=="link" and e.id in ["tier","filter"]):
-		Profile.line(b,stage,e,e.id if b.page=="links" else kit.kind)
+	elif e.id in ["sample","dismantle"]:Actions.sample(b,stage,e)
+	elif e.id in ["settings","reset"]:Actions.presets(b,stage,e)
+	elif e.id=="undo":Actions.undo(b,stage,e)
+	elif b.page=="earth" and e.id=="roadheader":_skid(b,stage,e)
 	elif (b.page=="earth" and e.id in Design.BRUSH) or (option and kit.tool=="earth" and e.id in ["width","height","length","grade"]):
 		Profile.excavation(b,stage,e.id if b.page=="earth" else kit.kind,e.id)
 	elif b.page=="tools" and b.tab==1:_quick(b,stage,e)
-	elif option and kit.tool!="drive":
+	elif option and kit.tool=="drive":Profile.drive(b,stage,e)
+	elif option:
 		match e.id:
 			"style":_pattern(b,stage)
 			"paint":_paint(b,stage)
@@ -208,13 +227,33 @@ static func _batch(b,r:Rect2,e:Dictionary)->void:
 	var text:String=e.description if e.id=="first_recipe" else "Stop after this order. Reset for continuous production." if kit.first_runs else "Each machine repeats this recipe as long as it has materials and power."
 	D.note(b,r.grow_individual(0,-r.size.y+94.,0,0),text,23,D.INK)
 
+static func _skid(b,r:Rect2,e:Dictionary)->void:
+	var card:Dictionary=b.w.works.cards.roadheader
+	var specs:=r.grow_individual(0,0,0,-311.)
+	var side:=minf(specs.size.x*.45,specs.size.y)
+	var center:=Vector2(specs.position.x+specs.size.x*.225,specs.get_center().y)
+	D.Prints.draw(b,"roadheader",Rect2(center-Vector2.ONE*side*.5,Vector2.ONE*side))
+	var labels:=["Stroke","Tether","Cutting load"]
+	var values:=["%d m"%Profile.Course.TRAVEL,"%d m"%(Profile.Course.TRAVEL*Profile.Course.LIMIT),"%d kW"%Profile.Course.LOAD]
+	var step:=minf(85.,specs.size.y/3.)
+	var col:=Vector2(specs.get_center().x,center.y-step)
+	for i in 3:
+		var at:=col+Vector2.DOWN*i*step
+		D.rule(b,at+Vector2.DOWN*step*.5,specs.size.x*.5)
+		b.copy(at,labels[i],24,D.NOTE,b.strong)
+		b.copy(Vector2(r.end.x,at.y),values[i],34,D.INK,D.TITLE,1.)
+	var text:="Face the cut. Connect power behind the skid and fit radiators. Inspect the skid to survey a tunnel or grade."
+	D.note(b,Rect2(r.position.x,specs.end.y+19.,r.size.x,93.),text,23,D.INK)
+	Sheet.bill(b,r.grow_individual(0,-r.size.y+181.,0,0),card.cost,e.details.stock,b.w.unlimited)
+
 static func _action(b,r:Rect2,e:Dictionary)->void:
 	var active:String=b.w.work.kind
 	var id:String=e.id
-	var sample:String={"undo":"deck","selection":"press","sample":"assembler","earth":"roadheader","links":"junction",
-		"blueprints":"press","dismantle":"press","mast":"mast","settings":"workbench","roadheader":"roadheader"}.get(id,active)
+	var sample:String="mast" if id=="mast" else active
 	var box:=r.grow_individual(0,0,0,-maxf(207.,r.size.y*.37))
-	if sample in D.Prints.ORDER:D.Prints.draw(b,sample,box.grow(-14.))
+	if id=="earth":Profile.Ground.draw(b,box,"dig",Vector3.ONE*2.,0.,"")
+	elif id=="links":Route.diagram(b,box,"belt" if b.w.era()>=1 else "power",0,"")
+	elif sample in D.Prints.ORDER:D.Prints.draw(b,sample,box.grow(-14.))
 	else:D.Marks.draw(b,picture(b,id)[1],box.grow(-66.),D.NOTE)
 	D.rule(b,Vector2(r.position.x,box.end.y+13.),r.size.x)
 	D.note(b,r.grow_individual(0,-box.size.y-41.,0,0),e.description,25,D.INK)

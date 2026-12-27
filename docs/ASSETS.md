@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Construction sections | [Two original operator poses](../assets/identity/field_operator.svg) for cut profiles and support heights. GDScript draws the sectional geometry from the current tool. |
 | Expedition setup | [Flight wordmark](../assets/identity/expedition.svg), two High inspection photographs, and a north-up relief chart generated from the game terrain. [Rebuild instructions](../art/ui/README.md) |
 | Research notebook | [Apogee type source](../art/identity/apogee.py), [specimen views](../art/ui/README.md) and 49 paired [workshop drawings](../scripts/frontier/ui/studies.gd). |
 | Component index | [Blender assemblies](../art/ui/components.py) and [photographed material cells](../scripts/frontier/ui/swatches.gd) for cargo, work orders and ingredient selection. |

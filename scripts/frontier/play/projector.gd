@@ -357,6 +357,8 @@ func _place_preview()->void:
 	_paths.append_array(_proposal.paths)
 	terminals=_proposal.ports
 	problem=_proposal.error
+	if _active.size()==1 and problem!="":
+		problem=_height_advice(_active[0],problem)
 	if not _proposal.has("receipt"):return
 	var receipt:Dictionary=_proposal.receipt
 	if problem=="" and not receipt.missing.is_empty():problem="Need "+w.goods(receipt.missing)
@@ -371,6 +373,24 @@ func _place_preview()->void:
 		title+="    /    %d external"%outside.size()
 	if locked:title+="    ·    Locked"
 	if _offset!=0.:title+="    %+.2f m"%_offset
+
+func _height_advice(piece:Dictionary,issue:String)->String:
+	# Keep the structural verdict intact. An invalid support is deferred
+	# when quoting a group that includes its own foundations.
+	if not issue.begins_with("Needs support") and issue not in [
+		"Place on solid ground or a deck","Grade the ground or raise the deck.","Excavate the site first"
+	]:return issue
+	if piece.kind in w.hab.catalog and w.hab.shape(piece) not in ["module","floor","lock","column","lift","slope"]:
+		return issue
+	var pos:Vector3=piece.pos
+	var depth:float=w.geo.floor_at(pos)-pos.y
+	var controls=w.controls
+	if depth>.1 and w.geo.solid(pos+Vector3.UP*.1):
+		if depth>6.:return "Inside rock. Clear the site or aim at an exposed surface."
+		return "Buried %.2f m. Raise with %s + %s or grade the site."%[depth,controls.hint("slow"),controls.hint("right")]
+	if _offset>0. and depth<-.5:
+		return "No support below. Lower with %s + %s or build a foundation."%[controls.hint("slow"),controls.hint("left")]
+	return issue
 
 func _earth_preview()->void:
 	var at:=_point+nudge+Vector3.UP*_offset
@@ -513,7 +533,7 @@ func footer()->String:
 	if tool=="drive":return Operator.footer(ctl)
 	if tool=="link":return "%s   Connect    %s   Waypoint    %s   Undo point    %s   Options"%[ctl.hint("action"),ctl.hint("survey"),ctl.hint("back"),ctl.hint("wheel")]
 	if tool in ["selection","sample","dismantle"]:return "%s   Apply    %s   Finish    %s   Options"%[ctl.hint("action"),ctl.hint("back"),ctl.hint("wheel")]
-	return "%s  Place    %s / %s  Rotate    %s  Lock    %s  Adjust    %s  Cancel"%[ctl.hint("action"),ctl.hint("left"),ctl.hint("right"),ctl.hint("survey"),ctl.hint("wheel"),ctl.hint("back")]
+	return "%s  Place    %s / %s  %s    %s  Lock    %s  Adjust    %s  Cancel"%[ctl.hint("action"),ctl.hint("left"),ctl.hint("right"),"Lower / Raise" if _fine else "Rotate",ctl.hint("survey"),ctl.hint("wheel"),ctl.hint("back")]
 
 func shortage()->Dictionary:
 	if tool not in ["place","stamp"] or _active.is_empty():return {}

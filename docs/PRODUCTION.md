@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Construction instrument pages now draw the section, offset, cable, lift, roadheader cut or refundable installation under inspection. Scale figures and separate end views put dimensions in context. The gamepad strip distinguishes vertical selection from horizontal adjustment. In the field, Precision shows the actual height controls and a buried projection explains how to raise it.
+
 The benchmark now exercises the actual South Pole game from reproduced campaign checkpoints. It verifies that machines deliver, the player places arrays, the train carries a passenger and the tanker ignites. The previous lander workload is available under a separate command-line option. Comparison CSVs identify the route.
 
 The Inventory row under gamepad bindings now shows and reassigns the actual button shared with right rotation. The swap dialog names both actions. The settings pages explain how the same controls behave on foot and with a placement projection.

@@ -88,8 +88,20 @@ static func _index(b,r:Rect2)->void:
 	if b.query!="":name="Matches"
 	var annotation:="Designs" if build else name
 	var count:="%02d / %02d"%[b.selected+1,b.rows.size()] if b.rows else "0"
-	D.fit(b,area.position+Vector2(8.,17.),annotation,23,area.size.x-100.,D.SILVER)
-	b.copy(Vector2(area.end.x,area.position.y+17.),count,23,D.SILVER,D.TITLE,1.)
+	var inspect:bool=b.page in ["earth","links"] and b.rows.size()>1
+	D.fit(b,area.position+Vector2(8.,17.),annotation,23,area.size.x-(212. if inspect else 100.),D.SILVER)
+	if inspect:
+		# In these two lists a row click equips immediately. The arrows let
+		# the mouse inspect a profile without equipping it and closing the kit.
+		var at:=Vector2(area.end.x-100.,area.position.y+17.)
+		b.copy(at,count,23,D.SILVER,D.TITLE,.5)
+		for side in [-1,1]:
+			var tile:=Rect2(at+Vector2(side*73.-26.,-23.),Vector2(52.,46.))
+			var id:="tool/browse/"+str(side)
+			b.area(tile,id)
+			if b.hovered==id:b.draw_rect(tile,D.STEEL)
+			b.chevron(tile.get_center(),Vector2.RIGHT*side,7.,D.LIGHT,2.6)
+	else:b.copy(Vector2(area.end.x,area.position.y+17.),count,23,D.SILVER,D.TITLE,1.)
 	_entries(b,area.grow_individual(0,-49.,0,0))
 	_foot(b,Rect2(inner.position.x,r.end.y-57.,inner.size.x,47.))
 
@@ -175,6 +187,12 @@ static func _entries(b,r:Rect2)->void:
 			if locked:info="Era %02d"%(card.era+1)
 			if e.id in b.w.pilot.favourites:first="★  "+first
 			if not need and not locked:light=D.MINT
+		elif b.page in ["earth","links"]:
+			var center:=p+Vector2.RIGHT*55.
+			if b.page=="links":Tools.Route.index(b,center,e.id)
+			elif e.id=="roadheader":D.Prints.draw(b,e.id,Rect2(center-Vector2.ONE*54.,Vector2.ONE*108.))
+			else:Tools.Profile.Ground.index(b,center,e.id)
+			p.x+=129.
 		else:
 			var icon:=Tools.picture(b,e.id)
 			if icon[0]=="design":
@@ -206,9 +224,20 @@ static func _entries(b,r:Rect2)->void:
 
 static func _property(b,e:Dictionary,p:Vector2,end:float,active:bool)->void:
 	var width:=end-p.x-7.
-	var control:bool=active and e.id!="reset"
-	var size:=minf(width*.52,maxf(width*.32,b.measure(e.note,23,b.strong)+96.))
-	D.fit(b,p,e.name,24,width-size-7.,D.LIGHT,b.strong if active else null)
+	var control:bool=active and e.id not in ["reset","defaults","view"]
+	var note:String=e.note
+	if e.id=="count" and b.w.work.tool=="drive":note=note.get_slice("    ",0)
+	var gutter:=87. if control else 13.
+	var minimum:float=b.measure(note,19,D.TITLE)+gutter
+	var size:=minf(width-b.measure(e.name,19,b.strong)-9.,maxf(width*.51,minimum))
+	var stacked:=size<minimum
+	if stacked:
+		size=98. if control else 0.
+		D.fit(b,p-Vector2.DOWN*15.,e.name,21,width-size,D.SILVER)
+		D.fit(b,p+Vector2.DOWN*15.,note,25,width-size,D.LIGHT,D.TITLE)
+	else:
+		D.fit(b,p,e.name,24,width-size-7.,D.LIGHT,b.strong if active else null)
+		D.fit(b,Vector2(end-size*.5-5.,p.y),note,25,size-gutter,D.LIGHT if active else D.SILVER,D.TITLE,.5)
 	if control:
 		for i in 2:
 			var id:="prev" if i==0 else "next"
@@ -217,7 +246,6 @@ static func _property(b,e:Dictionary,p:Vector2,end:float,active:bool)->void:
 			b.area(tile,id)
 			if b.hovered==id:b.draw_rect(tile,D.STEEL)
 			b.chevron(at,Vector2.LEFT if i==0 else Vector2.RIGHT,7.,D.PAPER,2.5)
-	D.fit(b,Vector2(end-size*.5-5.,p.y),e.note,23,size-87. if control else size-13.,D.LIGHT if active else D.SILVER,b.strong,.5)
 
 static func _slots(b,r:Rect2)->void:
 	D.rule(b,r.position,r.size.x,D.STEEL)
@@ -238,6 +266,16 @@ static func _slots(b,r:Rect2)->void:
 			b.draw_rect(Rect2(tile.position,Vector2(21.,22.)),D.DARK)
 		b.copy(tile.position+Vector2(10.,11.) if name!="" else tile.get_center(),str(n),20,D.LIGHT if name!="" else D.SILVER,b.strong,.5)
 
+static func _pad_axis(b,p:Vector2,axis:Vector2)->void:
+	# At 720p the font's double arrows collapse into two dots. Continue the
+	# D-pad keycap and draw both arrowheads at the full height of the key.
+	var tail:=Rect2(p.x-1.,p.y-15.,24.,30.)
+	b.draw_rect(tail,D.STEEL)
+	b.draw_rect(tail.grow_individual(0,0,0,-2.8),D.PAPER)
+	var center:=tail.get_center()-Vector2(2.,1.5)
+	b.line(center-axis*7.,center+axis*7.,D.INK,2.5)
+	for dir:Vector2 in [axis,-axis]:b.chevron(center+dir*6.,dir,5.,D.INK,2.5)
+
 static func _foot(b,r:Rect2)->void:
 	var pad:bool=b.inputs.pad
 	var p:=Vector2(r.position.x,r.get_center().y)
@@ -247,15 +285,28 @@ static func _foot(b,r:Rect2)->void:
 	if b.searching:
 		D.fit(b,p,"Enter    Finish typing       Esc    Cancel",21,r.size.x,D.LIGHT)
 		return
-	var labels:=[["D-pad" if pad else "↑ ↓","Select"]]
+	var vertical:="D-pad" if pad else "↑ ↓"
+	var labels:=[[vertical,"Select",Vector2.UP]]
+	if b.page in ["earth","links"]:
+		labels=[[vertical,"Inspect",Vector2.UP]] if b.rows.size()>1 else []
+		labels.append(["A" if pad else "Click",b.current().verb])
 	if b.tabs.size()>1:labels.append(["LB RB" if pad else "Q E","Group" if b.page=="build" else "Tab"])
-	if b.page=="tools" and b.tab==0:labels.append(["← →","Adjust"])
-	elif b.page not in ["links","earth"]:labels.append(["A" if pad else "2× click","Use"])
+	if b.page=="tools" and b.tab==0 and b.current().id not in ["reset","defaults","view"]:
+		labels.append(["D-pad" if pad else "← →","Adjust",Vector2.RIGHT])
+	elif b.page not in ["links","earth"] and b.current().get("verb","")!="":labels.append(["A" if pad else "2× click","Use"])
+	var compact:=r.size.x<520.
+	var spacing:=13. if compact else 27.
+	var px:=20 if compact else 21
 	for pair in labels:
-		if p.x+b.measure(pair[0]+pair[1],22)+46.>r.end.x:break
-		p.x+=D.key(b,p,pair[0],true)+9.
-		b.copy(p,pair[1],21,D.SILVER)
-		p.x+=b.measure(pair[1],21)+27.
+		var legend:float=b.measure(pair[1],px)
+		var key:float=maxf(29.,b.measure(pair[0],18 if pair[0].length()>3 else 20,b.strong)+14.)
+		var tail:=23. if pad and pair.size()>2 else 0.
+		if p.x+key+tail+legend+8.>r.end.x:break
+		p.x+=D.key(b,p,pair[0],true)
+		if tail:_pad_axis(b,p,pair[2])
+		p.x+=tail+8.
+		b.copy(p,pair[1],px,D.SILVER)
+		p.x+=legend+spacing
 
 static func _empty(b,r:Rect2)->void:
 	var title:="No matches" if b.query else "No designs yet"
