@@ -60,6 +60,8 @@ Review hardware uses Xvfb and Mesa llvmpipe. VSync cannot be changed here. The n
 
 ### From rollout to the first survey
 
+Run `tests/frontier/ride_pin.gd` in a disposable copy of the seated rollout checkpoint. The Low replay passed 22 checks including dismount, ice scan, selecting the deposit with a controller, reboarding, both cameras, closing the chart, loading from the seat and clearing the pin. The second pilot verified the bearing and marker in both views on their own route. The range is measured from the rover even in chase view.
+
 Extend the same Low campaign with `tools/frontier.py --quality low --resume PATH --through survey`. The ninth chapter passed 18 checks and captured six frames. The route drove 422.8 m at up to 11.2 m/s. It started in the cockpit, used low range and chase view for the turnaround, selected high range from a controller event and returned to the workshop. The traction pack drew 132.73 Wh and gained 25.70 Wh on braking. Acceleration, contact and electrical losses are simulated. These figures describe this route in the game.
 
 * On a fork of the same rollout save, `roadside.gd` passed 29 checks at Low. A 3.1 m stone blocked the chassis. The operator backed up, stepped out, cancelled one cut, split the rock with 4% charge, recovered 6.72 m³ of loose fill, reloaded, checked the parked vehicle settings and drove through the opening.

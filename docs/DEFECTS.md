@@ -34,6 +34,8 @@
 | F28 | Aiming down at Meridian Ridge and Tycho Scar could place Hearth over the engineer. | Default projection now allows for the ramp. Locking and building on the second site passed in all five districts |
 | F29 | Rebuilding a pressurised H01 could regenerate the battery and a spent cartridge. | Normal campaign repairs preserve nearby residual charge and require 300 recoverable units to return a cartridge. Retest in a branched atmosphere |
 | F30 | The suit timer ignored the upgraded scrubber and showed no walking estimate. | Equipment now reports time to an entrance with working air. Estimates use direct distance, with no pathfinding around cliffs or excavations |
+| F31 | The 1.25 km ice waypoint disappeared on boarding Kestrel. | Both views now show the target and range. Confirmed by the pilot after a reload near the seam |
+| F32 | The same route stranded a rover on a large boulder with two marginal wheel contacts and no warning. | Reproduce from the occupied vehicle save and test recovery before resuming the haul |
 
 ## Original campaign archive
 

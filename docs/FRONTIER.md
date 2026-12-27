@@ -94,6 +94,8 @@ Open **Field desk → Power forecast**. The orange line shows steady demand with
 
 ## Driving and clearing a route
 
+Select a survey return on the map to keep its bearing and range below the compass in both driving views. The arrow points toward the destination relative to your current view. The diamond marks it in the landscape. Clear tracking on the map to remove both.
+
 Use **Shift** or click the left stick to select low range for a loaded descent or a tight turnaround. The **Draw** gauge measures battery power. **Regen** shows power returning to the pack under braking. Changing direction at speed slows the vehicle first. All six hubs need contact for full traction.
 
 Park within 12 m of an enabled battery bank. **Shore power** uses surplus generation after grid demand and storage. Switch to **Use reserve** at the parked rover to let it draw from the bank too. The 6 kW discharge limit is shared with the site. An emergency cell transfers 0.94 kWh to the 18 kWh traction pack when there is enough room.

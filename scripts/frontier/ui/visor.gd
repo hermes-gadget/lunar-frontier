@@ -143,6 +143,43 @@ func _markers()->void:
 		if cache.pos.distance_to(w.actor.position)<250. or cache.rescue:
 			_marker(cache.pos+Vector3.UP*.6,"Recovery" if cache.rescue else "Cargo",PAPER,0,true)
 
+func route_target()->Dictionary:
+	if not w.freight.riding or w.pilot.pin.is_empty():return {}
+	var pin:Dictionary=w.pilot.pin
+	# Always measure from the vehicle. The chase camera can move many
+	# metres while the rover stays parked at the same set of coordinates.
+	var pos:Vector3=w.freight.rover.global_position if w.freight.driving else w.actor.position
+	var delta:Vector3=pin.pos-pos
+	var bearing:=fposmod(rad_to_deg(atan2(delta.x,-delta.z)),360.)
+	return {"pos":pin.pos,"name":pin.name,"range":delta.length(),"bearing":bearing}
+
+func _ride_pin()->void:
+	var target:=route_target()
+	if target.is_empty():return
+	var metres:float=target.range
+	var metric:="%.2f km"%(metres*.001) if metres>=1000. else "%d m"%roundi(metres)
+	var bearing:="%03d°"%posmod(roundi(target.bearing),360)
+	var line2:=bearing+"    /    "+metric
+	var panel:=Rect2(center.x-195.,89.,390.,70.)
+	draw_rect(panel,SHADE)
+	var diff:=wrapf(target.bearing-_az,-180.,180.)
+	var dir:=Vector2.UP.rotated(deg_to_rad(diff))
+	var indicator:=panel.position+Vector2(35.,35.)
+	draw_circle(indicator,21.,INK)
+	if metres>5.:chevron(indicator+dir*7,dir,11.,warn,3.)
+	else:draw_circle(indicator,7.,ok)
+	clipped(panel.position+Vector2(70,20),target.name,20,305,PAPER,strong)
+	copy(panel.position+Vector2(70,49),line2,18,warn,SMALL)
+	var camera:Camera3D=w.camera
+	if metres<5. or camera.is_position_behind(target.pos):return
+	var pt:Vector2=camera.unproject_position(target.pos)/units
+	if not Rect2(56,202,span.x-112,span.y-490).has_point(pt):return
+	if duration>0. and absf(pt.x-center.x)<span.x*.5-450. and pt.y<330.:return
+	draw_circle(pt,15,INK)
+	for i in 4:
+		line(pt+Vector2.UP.rotated(i*PI/2)*12,pt+Vector2.RIGHT.rotated(i*PI/2)*12,warn,2.)
+	draw_circle(pt,3,warn)
+
 func _compass()->void:
 	var f:Vector3=-w.camera.global_basis.z
 	_az=fposmod(rad_to_deg(atan2(f.x,-f.z)),360.)
@@ -270,7 +307,8 @@ func _draw()->void:
 		load_note="DECK   %.0f / %.0f kg"%[w.freight.rover.load_kg,w.freight.capacity()]
 		if w.pilot.reserve<720.:load_note="EVA  ·  %d%% O₂"%roundi(w.pilot.reserve/24.)
 	copy(p+Vector2(0,111),load_note,19,warn if w.freight.driving and w.pilot.reserve<720. else TEXT,SMALL,0.,true)
-	if w.work.tool=="" and not w.freight.riding:
+	if w.freight.riding:_ride_pin()
+	elif w.work.tool=="":
 		_markers()
 		draw_circle(center,4.,INK)
 		draw_circle(center,2.3,PAPER)
@@ -294,7 +332,7 @@ func _draw()->void:
 	elif w.prompt!="":
 		_prompt(w.prompt,w.detail,PAPER,span.y-170)
 	if duration>0:
-		_prompt(headline,sub,ok,119.)
+		_prompt(headline,sub,ok,172. if w.freight.riding and not w.pilot.pin.is_empty() else 119.)
 	if radio_t>0 and subtitles:
 		var px:=roundi(21*caption_scale)
 		var height:=wrap_text(caption,px,808).size()*px*1.22+24.
