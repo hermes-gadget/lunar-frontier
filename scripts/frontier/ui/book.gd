@@ -44,6 +44,7 @@ const HELP:=[
 ]
 var maker:=Makers.new()
 var projects:=Projects.new()
+var science:=preload("res://scripts/frontier/ui/science.gd").new()
 var stores:=SupplyPages.new()
 var power:=preload("res://scripts/frontier/ui/power_chart.gd").new()
 const Showroom:=preload("res://scripts/frontier/ui/showroom.gd")
@@ -103,6 +104,22 @@ func _card(rect:Rect2,entry:Dictionary)->void:
 
 func quantity()->int:return context.get("n",1)
 func child(id:String,args:Dictionary={})->void:open(id,args,true)
+
+func _cancel_analysis()->void:
+	if page!="research" or not context.has("analyse"):return
+	context.erase("analyse")
+	context.erase("sample")
+	message=""
+	rebuild()
+
+func choose(i:int)->void:
+	if selected!=i:_cancel_analysis()
+	super.choose(i)
+
+func change_tab(direction:int)->void:
+	_cancel_analysis()
+	super.change_tab(direction)
+
 func subject()->int:return context.get("id",0)
 func finish(message_text:String)->void:
 	close()
@@ -237,7 +254,7 @@ func _crew()->void:
 	row("design/mast","Survey masts","Noor   /   Flight","Supply two survey masts with continuous power. Both can be on the same grid.","Plan parts","","%d / 2"%duty.powered_sites,OKAY if live else WARN)
 
 func _research()->void:
-	heading("Research","Settlement science",["Technology","Alternate methods","Finds"])
+	heading("Research","Settlement science",["Technology","Methods","Finds","Records","Surveys"])
 	if tab==0:
 		var local:Dictionary=w.works.available(w.actor.position)
 		for k in Career.TECH:
@@ -259,14 +276,10 @@ func _research()->void:
 				info+="\n\nRequired    "+w.goods(t[3])
 				info+="\n\nMissing here    "+w.goods(missing) if not missing.is_empty() else "\n\nLocal stock complete"
 			row("tech/"+k,t[1],Career.ERAS[t[0]]+"  /  "+station,info,"" if fitted else "Install" if terms.ready else "Plan parts","Plan parts" if terms.ready else "","FITTED" if fitted else state,OKAY if fitted or terms.ready else TEXT)
-	elif tab==1:
-		for r in w.net.recipes.values():
-			if not r.alternate:continue
-			row("method/"+r.id,r.name,Career.ERAS[r.era]+"  /  "+w.net.cards[r.maker].name,"Consumes one recovered instrument at an analysis bench.\n\n"+w.goods(r.inputs)+"\n→ "+w.goods(r.outputs),"Analyse" if not w.net.learned.has(r.id) else "","","KNOWN" if w.net.learned.has(r.id) else "1 FIND")
-	else:
-		for id in w.ops.fragments:
-			var key:String=w.ops.fragments[id]
-			row(id,w.item(key),id,"Fit crystals to boost machine speed and inclusions for waste recovery. Each upgrade increases heat. Study instruments at a powered analysis bench.","")
+	elif tab==1:science.methods(self)
+	elif tab==2:science.finds(self)
+	elif tab==3:science.records(self)
+	elif tab==4:science.surveys(self)
 
 func invoke(id:String,aux:bool)->void:
 	match page:
@@ -312,7 +325,9 @@ func invoke(id:String,aux:bool)->void:
 				if not w.career.has(key) and (aux or not terms.ready):
 					child("plan",{"tech":key,"n":1})
 				else:tip(w.career.research(w,key))
-			elif id.begins_with("method/"):tip(w.ops.analyse(id.substr(7)))
+			elif id.begins_with("method/"):science.select_method(self,id.substr(7),aux)
+			elif tab==2:science.select_find(self,id)
+			elif tab>=3:science.select_record(self,id)
 		"shift":
 			close()
 			if id=="ready":w.advance(1800,true)

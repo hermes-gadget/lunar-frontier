@@ -196,6 +196,36 @@ func process_case()->void:
 
 func recovery()->void:
 	var n:=Network.new()
+	var press:=Network.new()
+	press.add(9,"press",Vector3.ZERO,0.)
+	var m:Dictionary=press.machines[9]
+	var normal:=press.process_kw(m)
+	press.deposit(9,"ore",4)
+	var half:=roundi(press.cycle_seconds(m)/press.TICK/2.)
+	for k in half:press._run(m)
+	m.recovery=2
+	check(is_equal_approx(press.process_kw(m),normal*1.30),"Separators draw 15% extra drive power each")
+	for k in half:press._run(m)
+	check(m.stock.frame==1 and is_equal_approx(m.residue.press,2.),"Retrofitting halfway recovers only its share of waste")
+	for k in half:press._run(m)
+	check(is_equal_approx(m.recovered_share,.25),"Half cycle with two inclusions")
+	var saved:=press.snapshot()
+	var resume:=Network.new()
+	check(resume.restore(saved),"Restore a part-processed batch")
+	m=resume.machines[9]
+	m.recovery=0
+	for k in half:resume._run(m)
+	check(m.stock.frame==2 and is_equal_approx(m.residue.press,4.) and m.recovered_share==0.,"Removing an inclusion keeps only earlier work")
+	saved.machines[9].recovered_share=.6
+	check(not Network.new().restore(saved),"Invalid waste balance refused")
+	var bare:=Network.new()
+	bare.add(7,"digger",Vector3.ZERO,0.,"ore")
+	var miner:Dictionary=bare.machines[7]
+	var raw_kw:=bare.process_kw(miner)
+	miner.recovery=3
+	check(is_equal_approx(bare.process_kw(miner),raw_kw),"Bypass the recovery stage on an extractor")
+	for i in roundi(bare.cycle_seconds(miner)/bare.TICK):bare._run(miner)
+	check(miner.stock==bare.recipes.ore.outputs and miner.residue.is_empty(),"Never recover extra raw material from a seam")
 	n.add(1,"press",Vector3.ZERO,0.)
 	n.add(2,"solar",Vector3.RIGHT*8.,0.)
 	n.wire(3,"power",1,2)

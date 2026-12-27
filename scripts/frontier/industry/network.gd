@@ -25,7 +25,7 @@ func _station(id:int,kind:String,pos:Vector3,yaw:float,ore:String,card:Dictionar
 		"status":"Ready","enabled":true,"powered":false,"heat":20.,"tripped":false,"bus":0,
 		"commissioned":true,"kw":card.kw,"demand":card.kw,"generation":0.,"charge":0.,"fuel":0.,
 		"send_index":0,"receive_index":0,"item_index":0,"arrivals":[],"delivered":{},"shaft":0.,
-		"made":{},"pace":100,"boost":0,"recovery":0,"residue":{},"cooling":0.,"boil":0.,"running":false}
+		"made":{},"pace":100,"boost":0,"recovery":0,"recovered_share":0.,"residue":{},"cooling":0.,"boil":0.,"running":false}
 
 
 func add(id:int,kind:String,pos:Vector3,yaw:float,ore:String="")->bool:
@@ -107,6 +107,7 @@ func configure(id:int,recipe:String)->String:
 	m.batch={}
 	m.reserved=0
 	m.progress=0.
+	m.recovered_share=0.
 	m.recipe=recipe
 	m.running=false
 	m.status="Ready"
@@ -192,6 +193,7 @@ func cancel_order(id:int,index:int)->String:
 		m.batch={}
 		m.reserved=0
 		m.progress=0.
+		m.recovered_share=0.
 		m.running=false
 	if index<=1:m.run_next=0
 	m.jobs.remove_at(index)
@@ -336,7 +338,11 @@ func process_kw(m:Dictionary,percent:=0)->float:
 	# Control electronics, bearings and fluid circulation take a fixed
 	# share. A slower drive reduces peak demand but costs more per part.
 	var pace:int=m.get("pace",100) if percent==0 else percent
-	return recipes[m.recipe].kw*[1.,1.45,2.,3.5][clampi(m.boost,0,3)]*(.1+.9*pace*.01)
+	var r:Dictionary=recipes[m.recipe]
+	# Running spent material through a separator adds drive power and
+	# consequently heat. A process with no waste bypasses the separator.
+	var load:=1.+(.15*clampi(m.recovery,0,3) if r.waste_kg>0. else 0.)
+	return r.kw*[1.,1.45,2.,3.5][clampi(m.boost,0,3)]*(.1+.9*pace*.01)*load
 
 
 static func _interval(m:Dictionary,r:Dictionary)->float:
@@ -359,19 +365,24 @@ func _run(m:Dictionary)->void:
 		m.batch=r.inputs.duplicate()
 		for key:String in m.batch:withdraw(m.id,key,m.batch[key])
 		m.reserved=total(r.outputs)
+		m.recovered_share=0.
 	m.running=true
 	m.status="Running"
-	m.progress+=TICK/_interval(m,r)
+	var worked:=TICK/_interval(m,r)
+	# Count only the fraction processed while an inclusion was installed.
+	# This stays with the batch through outages and save/reload.
+	if m.recovery and r.waste_kg>0.:
+		m.recovered_share+=minf(1.-m.progress,worked)*.25*m.recovery
+	m.progress+=worked
 	if m.progress<.9999999:return
 	var out:Dictionary=r.outputs.duplicate()
 	# An inclusion recovers part of the otherwise discarded *mass*, never a
 	# fraction of free output. Keep credits isolated by process.
-	if m.recovery>0 and not r.inputs.is_empty():
+	if m.recovered_share>0.:
 		var key:String=out.keys()[0]
-		var waste:=maxf(0.,book.mass(r.inputs)-book.mass(out))
-		var credit:float=m.residue.get(m.recipe,0.)+waste*clampf(float(m.recovery)*.25,0.,.75)
-		if credit>=items[key].kg and total(m.stock)+m.reserved<m.capacity:
-			credit-=items[key].kg
+		var credit:float=m.residue.get(m.recipe,0.)+r.waste_kg*m.recovered_share
+		if credit+.0000001>=items[key].kg and total(m.stock)+m.reserved<m.capacity:
+			credit=maxf(0.,credit-items[key].kg)
 			out[key]+=1
 		m.residue[m.recipe]=minf(credit,items[key].kg)
 	merge(m.stock,out)
@@ -381,6 +392,7 @@ func _run(m:Dictionary)->void:
 	m.reserved=0
 	m.batch={}
 	m.progress=0.
+	m.recovered_share=0.
 	_finish_cycle(m)
 
 
@@ -486,17 +498,26 @@ func snapshot()->Dictionary:
 		"clock":clock,"pending":_pending,"learned":learned.duplicate(),"produced":produced.duplicate()}
 
 
+static func valid_recovery(m:Dictionary)->bool:
+	var progress:Variant=m.get("progress")
+	var share:Variant=m.get("recovered_share",0.)
+	if not progress is float or not is_finite(progress) or progress<0. or progress>=1.:return false
+	if not share is float or not is_finite(share) or share<0. or share>progress*.75+.000001:return false
+	return share==0. or (m.get("batch") is Dictionary and not m.batch.is_empty())
+
 func restore(data:Dictionary,sites:Dictionary={})->bool:
 	if data.get("version",0)!=2 or not data.get("machines") is Dictionary or not data.get("links") is Dictionary:return false
 	for m:Dictionary in data.machines.values():
 		if m.kind!="consumer" and m.kind not in cards:return false
 		if not m.get("pace",100) is int or m.get("pace",100) not in SPEEDS:return false
 		if m.kind=="roadheader" and not Course.valid_job(m):return false
+		if not valid_recovery(m):return false
 		if m.recipe!="" and m.recipe not in recipes:return false
 	for line:Dictionary in data.links.values():
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
+		if not m.has("recovered_share"):m.recovered_share=0.
 		if m.kind=="roadheader":
 			m.demand=Course.LOAD if m.has("drive") and m.drive.phase=="cutting" else Course.IDLE
 			m.kw=m.demand

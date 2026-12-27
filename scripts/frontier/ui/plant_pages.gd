@@ -25,6 +25,36 @@ func _extraction(w:Node,m:Dictionary)->String:
 	if m.status=="Output blocked":lines+="\n\nCollect the stock or clear the outgoing belt."
 	return lines
 
+func _calibration(b,m:Dictionary,key:String)->void:
+	var w:Node=b.w
+	var resonant:=key=="crystal"
+	var level:int=m.boost if resonant else m.recovery
+	var recipe:Dictionary=w.net.recipes[m.recipe]
+	var label:="Resonant calibration" if resonant else "Refractory recovery"
+	var eligible:bool=resonant or recipe.waste_kg>0.
+	var available:int=w.pilot.cargo.get(key,0)
+	var note:="%d / 3 fitted    ·    %d in pack"%[level,available]
+	var lines:String=recipe.name+"\n"
+	if resonant:
+		lines+="The drive runs faster at the cost of extra power and heat. Rates include the current speed setting.\n"
+	elif eligible:
+		var product:String=recipe.outputs.keys()[0]
+		lines+="%.2f kg waste per cycle. Each inclusion reclaims a quarter and adds 15%% drive power.\n"%recipe.waste_kg
+		lines+="%.2f / %.2f kg towards %s. Up to one extra per cycle.\n"%[m.residue.get(m.recipe,0.)+m.recovered_share*recipe.waste_kg,w.net.items[product].kg,w.item(product)]
+	else:
+		lines+="No recoverable waste in this recipe. The separator is idle. Select another process before fitting an inclusion.\n"
+	if eligible:
+		var trial:=m.duplicate()
+		for i in 4:
+			if resonant:trial.boost=i
+			else:trial.recovery=i
+			var output:="%.1f s"%w.net.cycle_seconds(trial) if resonant else "%.2f kg"%(.25*i*recipe.waste_kg)
+			lines+="\n%s  %d fitted    /    %s per cycle    /    %.2f kW"%["›" if level==i else " ",i,output,w.net.process_kw(trial)]
+	var fitted:Array=w.ops._part_ids.get(m.id,{}).get(key,[])
+	if not fitted.is_empty():lines+="\n\nRecover returns "+str(fitted.back()).replace("_"," ")+" to your pack."
+	var action:="Install" if available and level<3 and eligible else "Finds"
+	b.row(key,label,note,lines,action,"Recover" if level else "")
+
 func _control(b,id:int)->void:
 	var w:Node=b.w
 	if not id in w.works.sites:return
@@ -51,8 +81,8 @@ func _control(b,id:int)->void:
 				var drive:="Active demand    %.2f kW\nCycle    %.1f seconds\n\nReduce peak power and heat at the cost of slower production and more energy per part. The current batch keeps its progress.\n"%[w.net.process_kw(m),w.net.cycle_seconds(m)]
 				for pct in w.net.SPEEDS:drive+="\n%s  %d%%    /    %.2f kW"%["›" if pct==m.pace else " ",pct,w.net.process_kw(m,pct)]
 				b.row("pace","Drive speed","%.2f kW when running"%w.net.process_kw(m),drive,"Slower" if m.pace>25 else "Faster","Faster" if m.pace<100 and m.pace>25 else "","%d%%"%m.pace)
-				b.row("crystal","Resonant calibration","%d / 3 fitted"%m.boost,"+25%, +50% or +100% process speed. Increased power and heat.","Install","Recover")
-				b.row("inclusion","Refractory recovery","%d / 3 fitted"%m.recovery,"Recover eligible material from process waste at increased thermal cost.","Install","Recover")
+				_calibration(b,m,"crystal")
+				_calibration(b,m,"inclusion")
 		b.row("remove","Dismantle","Recover local materials","Returns "+w.goods(w.works.bills.get(id,{}))+". Links and their contents will also be recovered. Check dependent loads first.","Confirm removal" if b.context.get("confirm",false) else "Review removal")
 		_identify(b,p,hab)
 		return
@@ -306,7 +336,11 @@ func invoke(b,k:String,aux:bool)->void:
 					var delta:=-1 if aux or m.pace==25 else 1
 					var value:int=w.net.SPEEDS[clampi(index+delta,0,w.net.SPEEDS.size()-1)]
 					if w.net.set_pace(id,value):b.tip("Drive set to %d%%   /   %.2f kW active"%[value,w.net.process_kw(m)])
-				"crystal","inclusion":b.tip(w.ops.calibrate(id,k,aux))
+				"crystal","inclusion":
+					if not aux and b.current().verb=="Finds":
+						b.child("research")
+						b.change_tab(2-b.tab)
+					else:b.tip(w.ops.calibrate(id,k,aux))
 				"cell","air":_supply(b,k,aux)
 				"rename":b.lettering.begin(b,"Wayfinding sign" if w.works.sites[id].kind=="sign" else "Site name",w.works.site_name(id),24,w.works.rename.bind(id))
 				"paint":w.works.paint_site(id,-1 if aux else 1)

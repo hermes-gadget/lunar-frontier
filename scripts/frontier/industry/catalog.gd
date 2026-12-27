@@ -109,6 +109,11 @@ func _init() -> void:
 				items[key].kg=items[key].kg*mass_in/mass_out
 				changed=true
 		if not changed:break
+	# All byproducts (including empty containers) retain their own mass.
+	# Only the balance may feed a refractory recovery stage.
+	for rule:Dictionary in recipes.values():
+		var waste:=mass(rule.inputs)-mass(rule.outputs)
+		rule.waste_kg=waste if waste>.000001 else 0.
 
 
 func mass(stock:Dictionary)->float:

@@ -46,7 +46,9 @@ func locate()->bool:
 	var p:Vector3=w.works.sites[depot].pos
 	if w.actor.comfortable and not await exit_hearth():return false
 	if not await walk(surface(Vector3(30,0,-20)),.6):return false
-	if not await walk(surface(Vector3(156,0,45)),1.):return false
+	# Kestrel may park either side of the fuel receiver on the ice run.
+	# Enter by the south aisle instead of walking through the vehicle bay.
+	if not await walk(surface(Vector3(136,0,49)),1.):return false
 	if not await walk(surface(Vector3(159,0,49)),.6):return false
 	if not await walk(surface(p+Vector3(-6,0,6)),.6):return false
 	await tap(KEY_TAB)

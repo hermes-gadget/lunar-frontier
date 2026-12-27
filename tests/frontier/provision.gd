@@ -17,7 +17,7 @@ func order_batch(id:int,k:String,runs:int,shot:="")->bool:
 func stockroom()->bool:
 	var p:Vector3=w.works.sites[home].pos
 	if not await walk(surface(p+Vector3(27,0,16)),.65):return false
-	if not await walk(yard(Vector3(-11,0,-13)),.8):return false
+	if not await walk(yard(Vector3(-31,0,-10)),.8):return false
 	if not await stroll(-7,-10) or not await stroll(6,-10):return false
 	return true
 

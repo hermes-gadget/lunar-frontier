@@ -3,6 +3,7 @@ const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Spall:=preload("res://scripts/world/spall.gd")
 var w:Node
 var mole:=preload("res://scripts/frontier/dig/head.gd").new()
+var collection:=preload("res://scripts/frontier/sim/specimens.gd").new()
 var forge:={}
 var fragments:={}
 var spoil:=0.
@@ -16,12 +17,13 @@ func setup(owner:Node)->void:
 	mole.setup(owner)
 
 func snapshot()->Dictionary:
-	return {"forge":forge,"fragments":fragments,"spoil":spoil,"tags":tags,"history":history,"part_ids":_part_ids}
+	return {"forge":forge,"fragments":fragments,"spoil":spoil,"tags":tags,"history":history,"part_ids":_part_ids,"collection":collection.snapshot()}
 
 func restore(data:Dictionary)->void:
 	for k in ["forge","fragments","spoil","tags","history"]:
 		if data.has(k):set(k,data[k])
 	_part_ids=data.get("part_ids",{})
+	collection.restore(data.get("collection",{}))
 	_reserve_mass()
 
 func _reserve_mass()->void:
@@ -45,7 +47,7 @@ func within_reach(id:int)->bool:
 	return w.net.machines.has(id) and w.net.machines[id].pos.distance_to(w.actor.position)<12.
 
 func stock(id:int)->Dictionary:return _stock(id)
-func is_rare(key:String)->bool:return key in ["crystal","instrument","log","inclusion"]
+func is_rare(key:String)->bool:return key in collection.CATEGORIES
 
 func transfer(a:int,b:int,key:String,count:int)->String:
 	if a==b or not within_reach(a) or not within_reach(b):return "Stand by the cargo hold"
@@ -90,7 +92,7 @@ func load_queue(id:int)->String:
 	return "Loaded %d   ·   "%w.net.total(moved)+("Queue supplied" if left.is_empty() else "%d still needed"%w.net.total(left))
 
 func drop(key:String,count:int)->String:
-	if is_rare(key):return "Store discoveries on your suit"
+	if is_rare(key):return "Research → Finds   ·   use or store discoveries"
 	var n:int=w.pilot.take(key,count)
 	if not n:return "No stock"
 	w.make_cache({key:n},w.actor.position+Vector3.FORWARD.rotated(Vector3.UP,w.actor.yaw)*1.5)
@@ -195,6 +197,7 @@ func collect(d:Dictionary)->String:
 
 func calibrate(id:int,key:String,remove:=false)->String:
 	if not within_reach(id) or id not in w.net.machines:return "Stand beside a machine"
+	if key not in ["crystal","inclusion"]:return "Select a calibration sample"
 	var m:Dictionary=w.net.machines[id]
 	if m.recipe=="":return "Select a process first"
 	var field:="boost" if key=="crystal" else "recovery"
@@ -206,6 +209,7 @@ func calibrate(id:int,key:String,remove:=false)->String:
 		w.pilot.retain(key,1)
 		m[field]-=1
 		return "Recovered "+w.item(key)
+	if key=="inclusion" and w.net.recipes[m.recipe].waste_kg<=0.:return "This process has no recoverable waste"
 	if m[field]>=3:return "Calibration at maximum"
 	var serial=fragments.find_key(key)
 	if serial==null or w.pilot.take(key,1)==0:return "Find a "+w.item(key)+" first"
@@ -216,6 +220,7 @@ func calibrate(id:int,key:String,remove:=false)->String:
 	return "Calibrated · level %d"%m[field]
 
 func dismount(id:int)->String:
+	if collection.drawers.has(id):return "Empty the specimen drawer first   ·   Research → Finds"
 	if mole.engaged(id):return "Stop the roadheader pass before dismantling"
 	if id not in _part_ids:return ""
 	for key in _part_ids[id]:
@@ -223,14 +228,7 @@ func dismount(id:int)->String:
 	return ""
 
 func analyse(key:String)->String:
-	if not w.career.room_here(w,"lab"):return "Requires an analysis bench in this room"
-	if key not in w.net.recipes or not w.net.recipes[key].alternate or w.net.learned.has(key):return "Select an unknown method"
-	var serial=fragments.find_key("instrument")
-	if serial==null or w.pilot.take("instrument",1)==0:return "Recover a scientific instrument first"
-	w.net.learned[key]=true
-	fragments.erase(serial)
-	history.append("Research · "+w.net.recipes[key].name)
-	return "Learned "+w.net.recipes[key].name
+	return collection.study(w,key)
 
 func prime(id:int)->String:
 	if not within_reach(id) or w.net.machines.get(id,{}).get("kind")!="battery":return "Stand beside a reserve bank"

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The Low campaign has reached a staffed lab remodel and an alternate production order using real finds. The independent pilot has entered Industrial Independence with both deep resources. The next work follows the campaign through flight hardware and spaceport commissioning, including another pass on long-distance rover travel. The 12–20 hour first-play target is unverified.
+
 The automated Low route now returns with Kestrel after commissioning the ice shuttle, manufactures the laboratory kit, houses a second specialist and fits Geology at Hearth. Programme links the next crew arrival to a prefab option or a complete player-furnished room. A separate Era 06 fixture has tested the Mole on a 192 m tunnel, including the power, heat and spoil ledger.
 
 The field scanner can now find stored materials by site. A marginal grid gives the shortfall in watts and can run production at a reduced speed. The independent player used the advice to start a nickel borer on two charged banks. Switchback passed a two-process passenger journey. A Skipjack flew a powered round trip with a midair reload in a sandbox yard. Verify large rail and hopper networks under campaign load.

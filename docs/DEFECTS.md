@@ -57,6 +57,9 @@
 | F51 | The scanner could send the engineer nearly 5 km away even with 128 iron stored by an operating mine. | Keep survey returns geological and show a separate stock locator. Tested the nearest source, a remote pin and local collection. |
 | F52 | A string mineral ID compared with an integer case or building ID interrupted drawing and could abort a refund partway through demolition. | Use type-safe comparisons across the visor, mining, lock, pickup and salvage paths. Replayed dismantling a connected borer with its seam pinned and checked the full return after reload. Already lost parts require the earlier save. |
 | F53 | A new furniture footprint could overlap a resident. Blocking that placement alone left the operator waiting while a long work routine continued. | Recheck the footprint before spending and let a steady projection prompt the specialist to walk to nearby free floor. The Low replay moved the lab bench and verified a return to work. A fully obstructed floor still requires another layout. |
+| F54 | A late separator installation could recover an entire batch. Power and heat stayed unchanged. | Charge only for processed material, meter 15% extra drive demand per active level, preserve earned residue across a reload and bypass zero-waste operations. Half-cycle tests and a Low four-cycle order pass. |
+| F55 | The stock finder replay crossed Kestrel's parking bay. One clean run walked into the loaded vehicle. | Approach through the south aisle. The same Low checkpoint now passes all 46 checks. |
+| F56 | The independent player's earlier high-range traverse repeatedly stopped for rocks, making a 7.48 km sprint preferable. | Compare the revised contact calculation on a long drive. Preserve full braking for dangerous rises and improve guidance and recovery on smaller obstacles. |
 
 ## Original campaign archive
 
