@@ -20,6 +20,7 @@ const JACK_LIFT := .47
 const JACK_REACH := .555
 const JACK_DISTANCE := 7.
 const JACK_SPEED := 1.85
+const PARK_DELAY := .5
 const MAX_SPEED := 16.0
 const REVERSE_SPEED := 5.2
 const LOW_FORWARD := 3.2
@@ -64,6 +65,8 @@ var retardation_w := 0.0
 var _traction_ratio := TREAD_GRIP
 var _traction_ceiling := TREAD_GRIP
 var parked := true
+var parking_hold:bool:
+	get:return parked and freeze and _park_timer>=PARK_DELAY and not _missing_tile
 var assist_enabled := true
 var low_range := false
 var assist_active := false
@@ -234,19 +237,23 @@ func exit_position() -> Vector3:
 func recover(at: Transform3D) -> void:
 	# The caller chooses a clear landing point. Preserve heading and gentle slopes,
 	# discard an inverted or singular frame, and come to rest with the brake set.
-	_wake()
 	var up := at.basis.y.normalized()
 	if up.dot(Vector3.UP) < 0.80:
 		up = Vector3.UP
 	var forward := -at.basis.z.slide(up)
 	if forward.length_squared() < 0.001:
 		forward = Vector3.FORWARD.slide(up)
-	var aligned := Transform3D(Basis.looking_at(forward.normalized(), up), at.origin)
+	restore_pose(Transform3D(Basis.looking_at(forward.normalized(), up), at.origin))
+
+
+func restore_pose(at: Transform3D) -> void:
+	# Loading an archive must preserve an overturned shell and its drawbar.
+	_wake()
 	if is_inside_tree():
-		global_transform = aligned
+		global_transform = at
 		reset_physics_interpolation()
 	else:
-		transform = aligned
+		transform = at
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	drive(0.0, 0.0, 1.0, true)
@@ -285,6 +292,64 @@ func deploy_jacks()->void:
 	_wake()
 
 
+func jack_support(at:Transform3D)->bool:
+	var space:=get_world_3d().direct_space_state
+	for i in WHEEL_COUNT:
+		var rise:=_probe(i,space,at*_axles[i],at.basis.y,-at.basis.z,JACK_REACH,false)
+		if rise>=-JACK_REACH and rise<=BUMP:return true
+	return false
+
+
+func guide_jacks(at:Transform3D)->void:
+	# The pump carries the shell during righting. Let the visible arms
+	# follow the surface, but never invent spring pressure or drive torque.
+	freeze_mode=RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze=true
+	global_transform=at
+	grounded_wheels=0
+	var space:=get_world_3d().direct_space_state
+	for i in WHEEL_COUNT:
+		var rise:=_probe(i,space,at*_axles[i],at.basis.y,-at.basis.z,JACK_REACH)
+		wheel_grounded[i]=rise>=-JACK_REACH
+		if wheel_grounded[i]:grounded_wheels+=1
+		wheel_heights[i]=RADIUS+clampf(rise,-JACK_REACH,BUMP) if wheel_grounded[i] else RADIUS-DROOP
+		wheel_pressure[i]=0.
+		art.move_wheel(i,wheel_heights[i],0.,_wheel_phase[i],JACK_LIFT)
+
+
+func parked_axles()->Dictionary:
+	# A held vehicle has no running suspension solver. Keep the last real
+	# contact geometry so restoring it does not require dropping it again.
+	# A jack or a grounded keel must reacquire its live rock contact.
+	if not parking_hold or jacked or high_centered:return {}
+	return axle_record()
+
+
+func axle_record()->Dictionary:
+	return {"heights":wheel_heights.duplicate(),"pressure":wheel_pressure.duplicate(),
+		"steer":wheel_yaw.duplicate(),"spin":_wheel_phase.duplicate(),
+		"points":contact_points.duplicate(),"normals":contact_normals.duplicate(),
+		"ground":wheel_grounded.duplicate()}
+
+
+func restore_axles(saved:Dictionary,pumping:=false)->void:
+	if saved.is_empty() or jacked or not parked:return
+	wheel_heights=saved.heights.duplicate()
+	wheel_pressure=saved.pressure.duplicate()
+	wheel_yaw=saved.steer.duplicate()
+	_wheel_phase=saved.spin.duplicate()
+	contact_points=saved.points.duplicate()
+	contact_normals=saved.normals.duplicate()
+	wheel_grounded.assign(saved.ground)
+	grounded_wheels=wheel_grounded.count(true)
+	_park_timer=0. if pumping else PARK_DELAY
+	linear_velocity=Vector3.ZERO
+	angular_velocity=Vector3.ZERO
+	if pumping:freeze_mode=RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze=true
+	_sync_art(JACK_LIFT if pumping else jack_stroke)
+
+
 func _move_jacks(step:float)->void:
 	if not parked:
 		jack_remaining=maxf(0.,jack_remaining-speed_mps*step)
@@ -309,7 +374,7 @@ func _physics_process(delta: float) -> void:
 	var settled := grounded_wheels >= 4 and not stowing and linear_velocity.length() < 0.044 \
 			and angular_velocity.length() < 0.03 and (_keel_rest==0. or high_centered)
 	_park_timer = _park_timer + delta if parked and settled else 0.0
-	if parked and (_missing_tile or _park_timer >= 0.5):
+	if parked and (_missing_tile or _park_timer >= PARK_DELAY):
 		linear_velocity = Vector3.ZERO
 		angular_velocity = Vector3.ZERO
 		speed_mps = 0.0
@@ -318,9 +383,9 @@ func _physics_process(delta: float) -> void:
 		_sync_art()
 
 
-func _sync_art() -> void:
+func _sync_art(stroke:float=jack_stroke) -> void:
 	for i in WHEEL_COUNT:
-		art.move_wheel(i, wheel_heights[i], wheel_yaw[i], _wheel_phase[i],jack_stroke)
+		art.move_wheel(i, wheel_heights[i], wheel_yaw[i], _wheel_phase[i],stroke)
 	var new_speed := roundi(speed_mps * 10.0)
 	if _displayed != new_speed:
 		_displayed = new_speed
@@ -484,7 +549,7 @@ func _powertrain() -> void:
 
 
 func _probe(i: int, space: PhysicsDirectSpaceState3D, axle: Vector3, up: Vector3,
-		forward: Vector3,reach:float=DROOP) -> float:
+		forward: Vector3,reach:float=DROOP,store:=true) -> float:
 	# Sample the contact arc so a crest reaches the leading cleats before the hub.
 	var travel := -INF
 	var right := forward.cross(up)
@@ -503,8 +568,9 @@ func _probe(i: int, space: PhysicsDirectSpaceState3D, axle: Vector3, up: Vector3
 		var contact_height := (point - axle).dot(up) - rise
 		if contact_height > travel:
 			travel = contact_height
-			contact_points[i] = point
-			contact_normals[i] = normal
+			if store:
+				contact_points[i] = point
+				contact_normals[i] = normal
 	return travel
 
 

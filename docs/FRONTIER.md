@@ -327,6 +327,8 @@ Park within 12 m of an enabled battery bank. **Shore power** uses surplus genera
 
 If **Chassis grounded** appears, step out and select **Deploy jacks** on the parked rover. Each stroke uses 0.01 kWh. Board again and drive straight forwards or backwards in a slow crawl. The suspension starts returning to normal after 7 m. Steering across the obstacle can catch the chassis again.
 
+If Kestrel tips against a ledge, pack the trailer and step clear of the cab. **Deploy jacks** checks the ground and the space above the deck, then uses the clear axle to right the rover. **Hold** pauses the pump. **Cancel lift** lowers it to its original footing. A person or obstruction in the path stops the pump until the path clears. A cancelled stroke still costs 0.01 kWh. Wait for all six tyres to settle before you pull away.
+
 If the suspension reaches full travel and a boulder still supports the keel, step out and inspect Kestrel. Choose **Split trapped boulder** and confirm the cost. The service port guides the suit cutter to the supporting rock even when the wheel blocks your view. The charge comes from your suit. The broken rock goes into loose fill. Wait for wheel contact before boarding.
 
 If a boulder catches the front or rear of the chassis, back clear and step down. Aim at the loose stone within 8 m and hold **Interact** to split it. Releasing early cancels the cut. The cutter uses 2–4% suit charge and recovers loose fill for grading. Splitting a stone leaves the local mineral seams intact.
@@ -342,6 +344,8 @@ Check the atlas while a factory is running. **Power** shows output, load and ene
 3. Use **Follow recording** in Kestrel or select either end in **Polar atlas → Freight**. The arrow follows the bends. The distance is the length remaining along the trail. If you leave the trail, follow **Rejoin** to return. You still control speed, steering and braking. Replacing the recording preserves services that are already running.
 4. Use **Plan drive kit** to check the parts and queue the work at the relevant machines. Bring one kit per Tern to the exchange where the cargo originates. A parked Kestrel or depot can supply the kit within 22 m. The loaded cargo travels from the origin to the destination regardless of the direction you drove.
 5. Open **Freight**. Choose the origin, the goods and the destination. Check the cost and the source of each kit before commissioning. A distant terminal can be pinned for navigation. Stand within 22 m of the origin to start the service.
+
+To continue a drive after stopping, park within 3 m of the recorded end at the same level. Brake and select **Resume recording** in Kestrel. If you have driven away, choose **Mark end** to find the last sample. Select **New drive** and confirm **Replace** only when you want to discard this survey. Terns in service keep their own routes.
 
 **Freight → Services → Schedule** sets departure spacing, minimum load and charger power. Each exchange shares a single 1.2–4.8 kW charger among its outgoing vehicles. Add 1.4 kW for the exchange itself. Lower the charging rate if other loads start dropping out. A power cut pauses charging. The hauler keeps its cargo and the energy already paid for.
 

@@ -167,6 +167,21 @@ func populate(b)->void:
 		"drain":_drain(b)
 		"vehicle":
 			b.heading("Kestrel S6","Vehicle    /    %d%% charge"%roundi(w.freight.energy*100.),[],false)
+			if w.freight.swing.active:
+				var arc=w.freight.swing
+				var state:="Retracting" if arc.returning else "Lifting"
+				var detail:="Keep clear of the wheels. Hold to stop the pump."
+				if arc.held:
+					state="Held"
+					detail="The pump is stopped. Continue to retract the jacks." if arc.returning else "The pump is stopped. Continue to finish righting Kestrel."
+				elif not arc.obstacle.is_empty():
+					state="Blocked"
+					detail=arc.obstacle+". The pump restarts when clear. Hold to keep it stopped."
+				detail+="\n\nResume lift to reverse the retraction." if arc.returning else "\n\nCancel to return to the original footing."
+				detail+=" The pump has used %.2f kWh."%w.freight.JACK_KWH
+				b.row("jack_cycle","Righting Kestrel",state+"   ·   %d%%"%roundi(100.*arc.phase),detail,
+					"Continue" if arc.held else "Hold","Resume lift" if arc.returning else "Cancel lift")
+				return
 			b.row("board","Driver seat","Six-wheel drive","Brake to a stop before stepping out. Change view switches between the cabin and chase camera.","Board" if not w.freight.driving else "Leave")
 			if not w.freight.driving:
 				b.row("cargo","Cargo deck","%s / %.0f kg"%[Gauge.kg_text(w.pilot.mass(w.freight.cargo)),w.freight.capacity()],"Transfer goods to or from the parked rover. Within 22 m it can also supply construction.","Transfer")
@@ -182,7 +197,7 @@ func populate(b)->void:
 					b.row("carrier","Outrider R2 trailer","%.1f / 900 kg towed"%towed,text,"Pack trailer")
 				else:
 					b.row("carrier","Outrider R2 trailer","+900 kg   ·   1 rover chassis","Park on level ground with 6 m clear behind Kestrel. Fit a two-wheel trailer from one modular rover chassis. More inertia, 9 m/s towing limit.","Attach","Plan chassis")
-				var raised:bool=w.freight.rover.jacked and w.freight.rover.basis.y.y>=.64
+				var raised:bool=w.freight.rover.jacked and not w.freight.tipped()
 				if raised:
 					var rock:Dictionary=w.ops.keel_rock()
 					if not rock.is_empty():
@@ -192,14 +207,34 @@ func populate(b)->void:
 							"Confirm cut" if confirm else "Connect cutter","","BLOCKED",b.WARN)
 					else:
 						b.row("jacks","Recovery jacks","Raised","Drive straight clear. The suspension lowers after %d m."%ceili(w.freight.rover.jack_remaining),"")
+				elif not w.freight.rover.high_centered and not w.freight.tipped():
+					b.row("jacks","Recovery jacks","Stowed","The tyres support the chassis. Try low range to pull away. Use the jacks if the underside rests on a rock or Kestrel tips over.","")
 				else:
-					b.row("jacks","Deploy jacks","Field recovery · %.2f kWh"%w.freight.JACK_KWH,"Right an overturned rover or lift a grounded chassis. Board and crawl straight clear.","Deploy")
+					var text:="Lift a grounded chassis. Board and crawl straight clear. The suspension lowers after 7 m."
+					if w.freight.tipped():text="Step clear of the cab. Right the rover on this spot if both tracks have firm ground. Beside a ledge the pump can ease it onto one axle."
+					b.row("jacks","Deploy jacks","Field recovery · %.2f kWh"%w.freight.JACK_KWH,text,"Deploy")
 			var recorded:bool=w.freight.has_recording()
-			var label:String=w.freight.trace.measure()+"   ·   %d samples"%w.freight.trail.size()
+			var stopped:bool=not w.freight.recording and not w.freight.trail.is_empty()
+			var label:String=w.freight.trace.measure()+"   ·   %d sample%s"%[w.freight.trail.size(),"" if w.freight.trail.size()==1 else "s"]
 			var note:="Record a drive between powered Tern exchanges. Start and stop within 40 m. Either direction works.\n\nBring a Tern drive kit to the cargo origin. Commission there in Freight."
-			var replace:bool=recorded and b.context.get("replace_trail",false)
-			if replace:note="Replace this recording? Existing services keep their routes.\n\n"+note
-			b.row("record","Route recorder",label,note,"Stop" if w.freight.recording else "Replace" if replace else "Record","Plan drive kit" if w.era()>=3 else "")
+			var replace:bool=stopped and b.context.get("replace_trail",-1)==w.freight.trail_id
+			if replace:note="Replace drive %02d? This erases your recording. Existing services keep their routes.\n\nChoose Resume to continue from this end instead."%w.freight.trail_id
+			elif stopped:note="Choose Resume to extend this drive. A new recording replaces it after confirmation. Existing Terns keep their routes."
+			elif w.freight.recording:note="Step out or select Stop to finish. You can resume at the same end after a break.\n\nFinish within 40 m of a powered exchange for Tern service."
+			b.row("record","Route recorder",label,note,"Stop" if w.freight.recording else "Replace" if replace else "New drive" if stopped else "Record","Plan drive kit" if w.era()>=3 else "")
+			if stopped:
+				var gap:float=w.freight.rover.position.distance_to(w.freight.trail.back())
+				var reason:String=w.freight.resume_reason(w.freight.trail_id)
+				var text:="Continue from the last sample." if w.freight.driving else "Resume here, then board Kestrel to continue."
+				text+=" Step out to finish.\n\nResume within %.0f m of the same end. Existing Terns keep their routes."%w.freight.trace.RESUME_RADIUS
+				var point:=""
+				if reason!="":
+					text=reason+". The start and all earlier samples stay in place."
+					if recorded:
+						point="Mark end"
+						text+="\n\nMark the end to guide Kestrel back to the last sample."
+				b.row("resume","Resume recording","Drive %02d   ·   %.1f m to end"%[w.freight.trail_id,gap],text,"Resume" if reason=="" else "",point,
+					"READY" if reason=="" else "ON HOLD",b.TEXT if reason=="" else b.WARN,{"trail_id":w.freight.trail_id})
 			if recorded:
 				var a:Dictionary=w.freight.trail_pin(true)
 				var z:Dictionary=w.freight.trail_pin(false)
@@ -355,12 +390,22 @@ func invoke(b,k:String,aux:bool)->void:
 		"cargo":b.child("transfer",{"id":w.freight.vehicle})
 		"record":
 			if aux and w.era()>=3:b.child("plan",{"item":"hauler","n":1})
-			elif w.freight.has_recording() and not b.context.get("replace_trail",false):
-				b.context.replace_trail=true
+			elif not w.freight.recording and not w.freight.trail.is_empty() and b.context.get("replace_trail",-1)!=w.freight.trail_id:
+				b.context.replace_trail=w.freight.trail_id
 				b.tip("Select Replace to erase the recorded drive")
 			else:
 				w.freight.record()
 				b.close()
+		"resume":
+			var serial:int=b.current().details.get("trail_id",-1)
+			if aux:
+				if serial==w.freight.trail_id and w.freight.has_recording():
+					w.pilot.pin=w.freight.trail_pin(false)
+					b.tip("Marked   /   "+w.pilot.pin.name)
+				return
+			var result:String=w.freight.resume_recording(serial)
+			if result!="":b.tip(result)
+			else:b.close()
 		"follow":
 			if not w.freight.has_recording():return
 			var pin:Dictionary=w.pilot.pin
@@ -394,8 +439,13 @@ func invoke(b,k:String,aux:bool)->void:
 		"jacks":
 			var reason:String=w.freight.recover()
 			if reason!="":b.tip(reason)
+			elif w.freight.swing.active:b.finish("Lifting Kestrel · inspect to hold or cancel")
 			elif w.freight.rover.jacked:b.finish("Jacks deployed · board and drive straight clear")
 			else:b.finish("Kestrel upright")
+		"jack_cycle":
+			if not w.freight.swing.active:return
+			w.freight.control_jacks(aux)
+			if aux:b.finish("Retracting jacks" if w.freight.swing.returning else "Continuing lift")
 		"craft":b.child("craft")
 		"walk":
 			w.return_walk.mark(w)

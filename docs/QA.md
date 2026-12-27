@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Kestrel, interrupted survey and rim recovery.** Replayed two unmodified Frost Basin saves in separate profiles against the integrated tree. At 1,943 s (`bank-integrate01`, 48 checks) stopped the pump, cancelled, retried, righted from 54.5° to 10.7° and drove 12.01 m with the full 90 kg. Measured 0.337 m of lateral settlement and at most 11.6 mm per step in the controlled lift. At 1,682 s (`drive-extend01`, 40 checks) dismounted, rejoined the drive and extended 60 points to 63, 353.29 m to 371.31 m. These runs were headless. The vehicle worktree also exercised the same incidents on Low with both 960 × 540 and 1280 × 720 layouts, 69 and 59 checks respectively. A separately paid service run kept the original 683 timetable path points through an edited survey and reload, delivering 48 ice and 2 return frames (67 checks). The nine integrated `rock-bank01` regressions cover a live obstruction at 44.7% lift, ice grades, route records, driving, collisions, clearance, manifest, hitch and towing (775 checks). A support sensor can read one contact during the pivot. This does not imply all six wheels stay down throughout the lift.
+
 ### Large-shell cost and archive equivalence
 
 Replayed 420 seeded layouts against the enclosure solver in `9331ee7`, including 1, 2 and 4 m edges, shifted origins, partly open roofs, shared partitions, stacked storeys and distant sites. 44,520 comparisons agreed for cell membership, ownership, shared sides, which rooms leaked, exact volumes and point lookups. A leak marker may move along the same opening to the centre of an unsealed span. `pressure_grids` adds 546 checks including gas and temperature through subdivision, recombination, venting and save/restore.

@@ -6,6 +6,7 @@ const D:=preload("res://scripts/frontier/ui/draft.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const Waybill:=preload("res://scripts/frontier/ui/return_sheet.gd")
+const RoverSheet:=preload("res://scripts/frontier/ui/rover_sheet.gd")
 
 static func picture(b,id:String)->Array:
 	if id.begins_with("pickup/"):
@@ -30,6 +31,7 @@ static func picture(b,id:String)->Array:
 	return []
 
 static func draw(b,r:Rect2,e:Dictionary)->bool:
+	if b.page=="vehicle":return RoverSheet.draw(b,r,e)
 	if b.page!="dispatch" or b.context.has("confirm"):return false
 	var d=b.w.freight.transit
 	if e.id=="return" or e.id.begins_with("pickup/"):

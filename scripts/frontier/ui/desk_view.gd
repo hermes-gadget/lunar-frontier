@@ -104,6 +104,10 @@ func _picture(b,id:String)->Array:
 	if page=="orders" and b.tab in [2,3] and id.is_valid_int() and int(id)>=0 and int(id)<10:return Cards.Programme.icon(int(id))
 	if page=="orders" and b.tab==4 and id in w.works.SUITES:return ["design",w.works.SUITES[id].parts[1]]
 	if page=="plan" and b.tab==3:return ["design",id] if id in w.works.cards else ["mark","craft"]
+	if page=="vehicle":
+		var symbol:String={"board":"vehicles","jacks":"lift","jack_cycle":"lift","keel":"tools",
+			"record":"stop" if w.freight.recording else "trace","resume":"play","follow":"pin"}.get(id,"")
+		if symbol!="":return ["mark",symbol]
 	if page=="dispatch":
 		var illustration:=Cards.Freight.picture(b,id)
 		if illustration:return illustration

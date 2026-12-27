@@ -1,5 +1,7 @@
 extends SceneTree
 const Recorder:=preload("res://scripts/frontier/play/track_log.gd")
+const Profile:=preload("res://scripts/frontier/transit/profile.gd")
+const Archive:=preload("res://scripts/frontier/sim/carrier_record.gd")
 var checks:=0
 var errors:=0
 
@@ -9,7 +11,47 @@ func expect(value:bool,what:String)->void:
 		errors+=1
 		push_error(what)
 
+func floor_at(_point:Vector3)->float:return 0.
+
+func _resume()->void:
+	var survey:=Recorder.new()
+	var path:Array[Vector3]=[Vector3.LEFT*90.,Vector3(-30.,0.,7.),Vector3.LEFT*6.,Vector3.ZERO]
+	survey.load_path(path)
+	var a:={"id":3,"kind":"terminal","pos":path[0]}
+	var b:={"id":7,"kind":"terminal","pos":path[-1]}
+	var booked:=Profile.build({"geo":self},a,b,[],path)
+	expect(booked.error=="" and booked.path.size()>20,"Assign a real Tern alignment")
+	var service:=booked.duplicate(true)
+	var saved:=path.duplicate()
+	var length:=survey.length
+	var join:=Vector3(2.9,0.,0.)
+	for p:Vector3 in [join,join+Vector3.UP*.8,join+Vector3.LEFT*.8,Vector3.RIGHT*.65,Vector3.ZERO]:
+		survey.join_at=join
+		survey.survey(p,true)
+		expect(path==saved and survey.length==length and not survey.join_at.is_finite(),"No spur at "+str(p))
+	var record:={"recording":true,"trail":path,"trail_id":12,"trail_join":join}
+	expect(Archive.valid(record),"Archive a stopped rejoin")
+	for field in ["trail_id","trail","recording","trail_join"]:
+		var bad:=record.duplicate(true)
+		bad[field]={"trail_id":-1,"trail":[],"recording":false,"trail_join":Vector3.INF}[field]
+		expect(not Archive.valid(bad),"Reject bad rejoin "+field)
+	record.trail_join=Vector3.RIGHT*3.01
+	expect(not Archive.valid(record),"A resume cannot bridge a gap")
+	survey.join_at=join
+	survey.survey(Vector3.RIGHT*5.99)
+	expect(path==saved and survey.join_at==join,"Wait for normal sample spacing")
+	survey.survey(Vector3.RIGHT*6.1)
+	expect(path.size()==5 and not survey.join_at.is_finite(),"Insert first genuine new sample")
+	survey.survey(Vector3.RIGHT*8.9,true)
+	expect(path.size()==6 and is_equal_approx(survey.length,length+8.9),"Preserve the short final segment")
+	expect(path.slice(0,4)==saved and booked==service,"Recorded extension cannot redirect the assigned Tern")
+	path.clear()
+	survey.load_path(path)
+	survey.survey(Vector3.FORWARD*45.)
+	expect(path.size()==1 and booked==service,"Replacing the trace cannot alter the assigned Tern")
+
 func _initialize()->void:
+	_resume()
 	var trace:=Recorder.new()
 	var points:Array[Vector3]=[]
 	trace.load_path(points)

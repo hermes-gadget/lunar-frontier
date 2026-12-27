@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+- A Kestrel stranded across a ledge can now put its weight on the clear axle and lower the other wheels under hydraulic control. The jack panel shows actual load, tilt, travel and the hold and retract controls. A stopped Tern survey keeps its drive number and samples. Pilots can mark the previous end, resume beside it or confirm a replacement.
+
 The pressure survey now follows local panel edges. It can check a 4 m bay at once and still use the original fine air records when a wall moves or a save loads. Existing supports and collision stay in place when only the seal changes.
 
 Hearth, its airlock, C02 and W03 now sit on individual adjustable piles. The mounting points follow the models, the bases follow the actual floor or regolith and the legs have physical clearance.

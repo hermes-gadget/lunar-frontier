@@ -143,6 +143,8 @@
 | F137 | A furnished berth with low pressure sent the player to a second furniture plan. Gas, oxygen and reservoir stock were easy to confuse. | Use the fitted room’s live circuit, price the missing gas with field recipes and show the reserve or a local marker. Check the same room through pressurisation and a cold restart. |
 | F138 | The ten Hearth mounts and six C02 mounts hovered above the hillside in a pilot save. | Extend surveyed anchors to their local terrain or supporting deck. Check physical contact, grade changes, removal and the original colony on Low and High. |
 | F139 | Large enclosure estimates repeatedly walked individual square metres and replaced every finished structure when the player fitted a liner. | Solve on the widest safe grid per construction area and reuse aligned panels. Check geometry against existing saved gas regions, including split and merged rooms. A 224-panel transaction still costs tens of milliseconds. |
+| F140 | A Kestrel parked above the Frost Basin ice seam could neither right itself over the bank nor reliably keep its tilted pose through a reload. | Validate terrain and obstructions along both possible jack arcs, pause for a person or unloaded terrain and restore the real footing on a return trip. A new attempt costs a new stroke. A patch without firm purchase can still be unsafe. |
+| F141 | Stepping out to check a survey or to mine a sample ended the drive. Starting again could erase the recorded road. | Keep the current recording, offer a marker for its endpoint and require either a close rejoin or explicit replacement. Existing freight services retain independent routes. |
 
 ## Original campaign archive
 

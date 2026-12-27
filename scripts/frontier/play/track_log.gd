@@ -1,16 +1,20 @@
 extends RefCounted
 ## Cumulative odometry over the unedited recorder samples. Guidance and
 ## freight share the survey, but a driver's position never edits the route.
+const INTERVAL:=6.
+const RESUME_RADIUS:=INTERVAL*.5
 var points:Array[Vector3]=[]
 var offsets:=PackedFloat64Array()
 var length:=0.
 var bounds:=Rect2()
+var join_at:=Vector3.INF
 var _segment:=-1
 var _back:=false
 var _last:=Vector3.INF
 
 func load_path(samples:Array[Vector3])->void:
 	points=samples
+	join_at=Vector3.INF
 	offsets.clear()
 	length=0.
 	_segment=-1
@@ -19,7 +23,23 @@ func load_path(samples:Array[Vector3])->void:
 
 func append(p:Vector3)->void:
 	points.append(p)
+	join_at=Vector3.INF
 	_measure(points.size()-1)
+
+func survey(p:Vector3,final:=false)->void:
+	# Resume from the existing sample. Reboarding, settling on the springs
+	# or stopping immediately must not add a second end or a short spur.
+	if points.is_empty():
+		append(p)
+		return
+	var delta:Vector3=p-points.back()
+	if not final and delta.length()<=INTERVAL:return
+	var span:=Vector2(delta.x,delta.z).length()
+	if join_at.is_finite():
+		var from_join:=Vector2(p.x-join_at.x,p.z-join_at.z).length()
+		if minf(span,from_join)>1.:append(p)
+		if final:join_at=Vector3.INF
+	elif span>.2:append(p)
 
 func _measure(i:int)->void:
 	var p:=Vector2(points[i].x,points[i].z)

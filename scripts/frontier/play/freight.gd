@@ -1,5 +1,7 @@
 extends Node3D
 const Vehicle:=preload("res://scripts/vehicles/kestrel.gd")
+const JackPlan:=preload("res://scripts/frontier/play/jack_plan.gd")
+const JackArc:=preload("res://scripts/frontier/sim/jack_arc.gd")
 const Carrier:=preload("res://scripts/frontier/play/carrier.gd")
 const Instruments:=preload("res://scripts/vehicles/instruments.gd")
 const Hands:=preload("res://scripts/crew/driver_hands.gd")
@@ -14,6 +16,9 @@ const REGEN:=.65
 const MAX_REGEN_KW:=18.
 const CELL_KWH:=.94
 const JACK_KWH:=.01 # Hydraulic pump cycle including recovery and stowing.
+# Stream retains relief for 67 m, with up to 9 m between anchor updates.
+# Bring the full 8 m drawbar assembly inside the live tiles before release.
+const PARK_RANGE:=48.
 const COCKPIT_PITCH:=-.212
 const CabMap:=preload("res://scripts/frontier/ui/cab_map.gd")
 var w:Node
@@ -30,6 +35,7 @@ var train:=0
 var cargo:={}
 var _displayed:={}
 var trail:Array[Vector3]=[]
+var trail_id:=0
 var trace:=preload("res://scripts/frontier/play/track_log.gd").new()
 var recording:=false
 var terrain_assist:=true
@@ -39,6 +45,8 @@ var lamps:=false
 var yaw:=0.
 var pitch:=0.
 var charging:=false
+var swing:=JackArc.new()
+var _jack:=JackPlan.new()
 var use_reserve:=false
 var pack_kw:=0.
 var indicated_kw:=0.
@@ -75,6 +83,8 @@ func install(p:Dictionary)->void:
 		transit.install(p)
 		return
 	vehicle=p.id
+	_unloaded=false
+	swing=JackArc.new()
 	energy=1.
 	lamps=false
 	charging=false
@@ -105,7 +115,9 @@ func install(p:Dictionary)->void:
 
 func can_remove(id:int)->String:
 	if id!=vehicle:return transit.can_remove(id)
+	if swing.active:return "Finish the jack cycle first"
 	if driving:return "Leave the driver's seat first"
+	if recording:return "Stop the recorder before dismantling Kestrel"
 	if carrier:return "Pack the Outrider trailer before dismantling Kestrel"
 	if energy<.98:return "Recharge traction pack before dismantling"
 	return ""
@@ -128,7 +140,7 @@ func remove(id:int)->Dictionary:
 	return stock
 
 func parked(pos:Vector3,radius:float)->Array:
-	if not vehicle or driving or not rover.parked:return []
+	if not vehicle or driving or swing.active or not rover.parked:return []
 	if rover.position.distance_to(pos)<=radius or carrier and carrier.position.distance_to(pos)<=radius:
 		return [{"id":vehicle,"stock":cargo}]
 	return []
@@ -148,6 +160,7 @@ func _uncouple()->void:
 	carrier=null
 
 func change_carrier()->String:
+	if swing.active:return "Finish the jack cycle first"
 	if not rover or not rover.parked or riding:return "Park and step out first"
 	if parked(w.actor.position,10.).is_empty():return "Stand beside the rover or trailer"
 	if rover.linear_velocity.length()>.2 or rover.angular_velocity.length()>.15:return "Wait for Kestrel to settle"
@@ -168,6 +181,7 @@ func change_carrier()->String:
 	return "Outrider coupled   /   %.0f kg capacity"%capacity()
 
 func fit_suspension()->String:
+	if swing.active:return "Finish the jack cycle first"
 	if not rover or driving or not rover.parked:return "Park and step out first"
 	if upgrade:return "Suspension already upgraded"
 	if not w.works.spend(w.actor.position,{"traction":1}):return "Need a rim upgrade"
@@ -214,6 +228,9 @@ func _update_deck()->void:
 
 func board(id:int)->void:
 	if riding:return
+	if id==vehicle and swing.active:
+		w.report("Jacks in use","Hold or retract at Kestrel")
+		return
 	w.book.close()
 	w.work.cancel()
 	w.actor.seat(true)
@@ -290,24 +307,48 @@ func record()->void:
 	recording=not recording
 	if recording:
 		if w.pilot.pin.has("trace"):w.pilot.pin={}
+		trail_id+=1
 		trail.clear()
 		trace.load_path(trail)
-	if rover and (trail.is_empty() or trail.back().distance_to(rover.position)>.2):trace.append(rover.position)
+	if rover:trace.survey(rover.position,not recording)
 	if recording:w.report("Recording Tern route","Step out at the destination to finish")
-	else:w.report("Route recorded",trace.measure()+"  ·  %d survey points"%trail.size())
+	else:
+		if has_recording() and _pinned():w.pilot.pin=trail_pin(w.pilot.pin.trace<0)
+		w.report("Route recorded",trace.measure()+"  ·  %d survey point%s"%[trail.size(),"" if trail.size()==1 else "s"])
+
+func resume_reason(id:int)->String:
+	if swing.active:return "Finish the jack cycle first"
+	if not rover or recording or trail.is_empty() or id!=trail_id:return "No stopped drive here"
+	var end:Vector3=trail.back()
+	if rover.position.distance_to(end)>trace.RESUME_RADIUS:
+		return "Park within %.0f m of the recorded end"%trace.RESUME_RADIUS
+	if absf(rover.position.y-end.y)>1.2:return "Return to the level of the last sample"
+	if rover.linear_velocity.length()>1.2:return "Brake below 4 km/h to resume"
+	return ""
+
+func resume_recording(id:int)->String:
+	var reason:=resume_reason(id)
+	if not reason.is_empty():return reason
+	recording=true
+	trace.join_at=rover.position
+	w.report("Drive %02d resumed"%id,trace.measure()+("  ·  Step out to finish" if driving else "  ·  Board Kestrel to continue"))
+	return ""
+
+func _pinned()->bool:
+	return w.pilot.pin.has("trace") and w.pilot.pin.get("trail_id",trail_id)==trail_id
 
 func has_recording()->bool:
-	return not recording and trace.length>=6. and trail.size()>1
+	return not recording and trace.length>=trace.INTERVAL and trail.size()>1
 
 func trail_pin(back:bool)->Dictionary:
 	if not has_recording():return {}
 	var destination:Vector3=trail.front() if back else trail.back()
 	var stop:int=w.works.nearest("terminal",destination,40.)
 	var title:String=("Trail start" if back else "Trail end") if not stop else transit.label(stop)
-	return {"name":title,"pos":destination,"trace":-1 if back else 1}
+	return {"name":title,"pos":destination,"trace":-1 if back else 1,"trail_id":trail_id}
 
 func trail_reading()->Dictionary:
-	if not driving or not has_recording() or not w.pilot.pin.has("trace"):return {}
+	if not driving or not has_recording() or not _pinned():return {}
 	return trace.read(rover.global_position,w.pilot.pin.trace<0,rover.forward_mps)
 
 func instruments()->Dictionary:
@@ -387,8 +428,7 @@ func drive(dt:float,active:bool)->void:
 		w.career.record("drive",int(_tracker))
 		_tracker-=int(_tracker)
 	_last=rover.position
-	if recording and (trail.is_empty() or trail.back().distance_to(rover.position)>6.):
-		trace.append(rover.position)
+	if recording:trace.survey(rover.position)
 	w.actor.position=rover.position
 	w.actor.yaw=rover.rotation.y
 	_camera(dt)
@@ -426,16 +466,24 @@ func _camera(dt:float)->void:
 		eye.basis=eye.basis.slerp(heading,w.stabilise*.7)*Basis.from_euler(Vector3(pitch,yaw,0))
 		w.camera.transform=eye
 
+func tipped()->bool:
+	return rover!=null and rover.basis.y.y<JackArc.TIP_UP
+
 func recover()->String:
 	if not rover or riding or not rover.parked:return "Park and step out first"
+	if swing.active:return "Jacks already engaged"
 	if carrier:return "Pack the Outrider trailer before deploying the jacks"
-	var tipped:=rover.basis.y.y<.64
-	if rover.jacked and not tipped:return "Struts raised · drive straight to clear the chassis"
+	if rover.jacked and not tipped():return "Struts raised · drive straight to clear the chassis"
 	if rover.linear_velocity.length()>.2 or rover.angular_velocity.length()>.15:return "Wait for the rover to settle"
 	if energy*PACK_KWH<JACK_KWH:return "Fit a cell before using the jacks"
-	if tipped:
-		var reason:=_right_shell()
-		if reason!="":return reason
+	if tipped():
+		var plan:=_jack.plan(rover)
+		if not plan.error.is_empty():return plan.error
+		if plan.axle:
+			swing.begin(rover.global_transform,plan)
+			rover.restore_pose(swing.start)
+			rover.guide_jacks(swing.start)
+		else:rover.recover(plan.pose)
 	elif rover.high_centered:
 		rover.deploy_jacks()
 		_blocked_at=Vector3.INF
@@ -443,26 +491,37 @@ func recover()->String:
 	energy-=JACK_KWH/PACK_KWH
 	return ""
 
-func _right_shell()->String:
-	# Keep the same XZ and support surface, including decks above a ravine.
-	# Reject a blocked destination instead of searching for an easier road.
-	var p:=rover.global_position
-	var space:=get_world_3d().direct_space_state
-	var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*.2,p-Vector3.UP*3.6,1))
-	if hit.is_empty() or hit.normal.y<.8:return "No stable surface within jack reach"
-	var forward:=(-rover.global_basis.z).slide(hit.normal)
-	if forward.length_squared()<.01:forward=Vector3.FORWARD.slide(hit.normal)
-	var pose:=Transform3D(Basis.looking_at(forward.normalized(),hit.normal),hit.position+Vector3.UP*.09)
-	var check:=PhysicsShapeQueryParameters3D.new()
-	check.collision_mask=7
-	check.exclude=[rover.get_rid()]
-	for piece in rover.get_children():
-		if not piece is CollisionShape3D:continue
-		check.shape=piece.shape
-		check.transform=pose*piece.transform
-		if not space.intersect_shape(check,1).is_empty():return "Clear the space beside the rover"
-	rover.recover(pose)
-	return ""
+func control_jacks(reverse:bool)->void:
+	if not swing.active:return
+	if reverse:
+		swing.returning=not swing.returning
+		swing.held=false
+	else:swing.held=not swing.held
+
+func _physics_process(dt:float)->void:
+	if not swing.active or not rover or swing.held:return
+	# Unlike a colony shift, a jack stroke runs on physical time. Never
+	# advance the arm against a missing tile, a new obstacle or a person.
+	if _unloaded or w and w.actor.position.distance_to(rover.position)>PARK_RANGE:return
+	var target:=0. if swing.returning else 1.
+	var next:=move_toward(swing.phase,target,dt/JackArc.SECONDS)
+	var blocked:=_jack.obstruction(rover,swing,next)
+	if blocked!=swing.obstacle:
+		swing.obstacle=blocked
+		if w and not blocked.is_empty():w.report("Jacks on hold",blocked)
+	if not blocked.is_empty():return
+	swing.phase=next
+	if next!=target:
+		rover.guide_jacks(JackArc.pose(swing.start,swing.landing,next))
+		return
+	rover.freeze_mode=RigidBody3D.FREEZE_MODE_STATIC
+	# Retraction restores the original tilted frame. The pump was used,
+	# so neither reversing nor finishing can credit energy to the pack.
+	rover.restore_pose(swing.start if swing.returning else swing.landing)
+	if w:
+		if swing.returning:w.report("Jacks retracted","Returned to original footing")
+		else:w.report("Kestrel upright","Let the suspension settle")
+	swing.axle=0
 
 func prepare_charge()->void:
 	if not rover:return
@@ -486,10 +545,12 @@ func step(dt:float)->void:
 	if carrier:carrier.art.set_detail(w.quality)
 	_update_deck()
 	if not driving:
-		var far:bool=w.actor.position.distance_to(rover.position)>74.
-		if far!=_unloaded:
-			rover.freeze=far
-			if carrier:carrier.freeze=far
+		var far:bool=w.actor.position.distance_to(rover.position)>PARK_RANGE
+		if far!=_unloaded or (far and not rover.freeze):
+			# Crossing a stream boundary must not release an engaged
+			# parking brake. Board, loading and the jacks wake the rig.
+			rover.freeze=far or swing.active or rover.parking_hold
+			if carrier:carrier.freeze=rover.freeze
 			_unloaded=far
 		_consume(LIGHT_KW if lamps else 0.,dt)
 		var grid=w.net.grid
@@ -499,11 +560,21 @@ func step(dt:float)->void:
 	else:charging=false
 
 func snapshot()->Dictionary:
-	var rec:={"cargo":cargo,"trail":trail,"recording":recording,"energy":energy,"train":train,"driving":driving,"vehicle":vehicle,
+	var rec:={"cargo":cargo.duplicate(),"trail":trail.duplicate(),"trail_id":trail_id,"recording":recording,
+		"energy":energy,"train":train,"driving":driving,"vehicle":vehicle,
 		"lamps":lamps,"chase":chase,"yaw":yaw,"pitch":pitch,"upgrade":upgrade,"use_reserve":use_reserve,"transit":transit.snapshot()}
+	if recording and trace.join_at.is_finite():rec.trail_join=trace.join_at
 	if rover:rec.merge({"pose":rover.transform,"linear":rover.linear_velocity,"angular":rover.angular_velocity,
 		"jack_stroke":rover.jack_stroke,"jack_remaining":rover.jack_remaining,
 		"low_range":rover.low_range,"distance_fraction":_tracker})
+	if swing.active:
+		rec.jack_arc=swing.snapshot()
+		rec.jack_axles=rover.axle_record()
+		rec.linear=Vector3.ZERO
+		rec.angular=Vector3.ZERO
+	elif rover and not driving:
+		var axles:=rover.parked_axles()
+		if not axles.is_empty():rec.parked_axles=axles
 	if upgrade:rec["upgrade_paid"]=upgrade_paid
 	if carrier:rec["carrier"]=carrier.snapshot()
 	return rec
@@ -511,10 +582,12 @@ func snapshot()->Dictionary:
 func restore(data:Dictionary)->void:
 	transit.restore(data.transit)
 	trail.assign(data.trail)
+	trail_id=data.get("trail_id",int(not trail.is_empty()))
 	trace.load_path(trail)
+	trace.join_at=data.get("trail_join",Vector3.INF)
 	if data.vehicle:
 		install(w.works.sites[data.vehicle])
-		rover.recover(data.pose)
+		rover.restore_pose(data.pose)
 		rover.jack_stroke=clampf(data.get("jack_stroke",0.),0.,Vehicle.JACK_LIFT)
 		rover.jack_remaining=clampf(data.get("jack_remaining",0.),0.,Vehicle.JACK_DISTANCE)
 		rover.linear_velocity=data.linear
@@ -526,9 +599,6 @@ func restore(data:Dictionary)->void:
 	if rover:
 		if data.has("carrier"):
 			var saved:Dictionary=data.carrier
-			# Restore both bodies together. Righting the tractor alone on a
-			# steep bank would tear a loaded drawbar off its mounting.
-			rover.transform=data.pose
 			_couple(saved.pose,saved.paid)
 			carrier.linear_velocity=saved.linear
 			carrier.angular_velocity=saved.angular
@@ -537,11 +607,18 @@ func restore(data:Dictionary)->void:
 			carrier.rate=saved.rate.duplicate()
 		rover.low_range=data.get("low_range",false)
 		_update_deck()
-		if carrier and not driving and w.actor.position.distance_to(rover.position)>74.:
-			# Neither axle can probe an unstreamed surface on the first tick.
-			_unloaded=true
-			rover.freeze=true
-			carrier.freeze=true
+		if not driving:
+			rover.restore_axles(data.get("parked_axles",{}))
+			_unloaded=w.actor.position.distance_to(rover.position)>PARK_RANGE
+			if data.has("jack_arc"):
+				swing.restore(data.jack_arc)
+				# Region.follow publishes the collision tiles after restore.
+				# Preserve actual arm travel even on a held or remote lift.
+				rover.restore_axles(data.jack_axles,true)
+			if _unloaded:rover.freeze=true
+			if carrier and rover.freeze:
+				carrier.freeze=true
+				carrier.art.sync(carrier)
 		_last=rover.position
 		_tracker=data.get("distance_fraction",0.)
 		_smoothed=rover.transform
