@@ -18,7 +18,7 @@ static func draw(b,outer:Rect2,e:Dictionary)->void:
 	if b.page=="dispatch" and b.context.has("survey") and e.id in ["confirm","obstacle"]:
 		RailSurvey.draw(b,r,e,D.note)
 		return
-	if b.page=="loads" and b.power.equipment(b,r,e,D.note):return
+	if b.page in ["loads","station"] and b.power.equipment(b,r,e,D.note):return
 	if Sheet.draw(b,r,e):return
 	if Stock.draw(b,r,e):return
 	if Programme.draw(b,r,e):return

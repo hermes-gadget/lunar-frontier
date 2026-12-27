@@ -213,9 +213,43 @@ func _meters(b,r:Rect2,labels:Array,values:Array,colours:Array)->void:
 		D.fit(b,mid-Vector2(0,17.),labels[i],20,width-22.,D.NOTE,null,.5)
 		D.fit(b,mid+Vector2(0,15.),values[i],30,width-22.,colours[i],D.TITLE,.5)
 
+func station_note(w:Node,m:Dictionary)->String:
+	var notice:=""
+	if not m.enabled:notice="Breaker open. Close it under Service to reconnect."
+	elif m.tripped:notice="Waiting for a safe restart below 45 °C."
+	elif not m.commissioned:notice="Commissioning in progress."
+	elif m.kind in w.daylight.SOLAR:notice=w.daylight.explain(w,m.id)
+	elif m.kind=="fuel_cell":
+		if m.stock.get("water",0)>=12:notice="Water outlet full. Empty it to use another fuel pair."
+		else:notice="Runs on demand. Available fuel pairs    %d"%mini(m.stock.get("hydrogen",0),m.stock.get("oxygen",0))
+	elif m.kind=="receiver":
+		var phase:=fposmod(w.net.clock,420.)
+		if w.net.Grid.event_in(w.net.clock)==0.:notice="Orbital relay offline during solar events."
+		elif m.generation>0.:notice="Pass ends in "+w.daylight.time_text(148.-phase)
+		else:notice="Next pass in "+w.daylight.time_text(420.-phase)
+	elif m.kind=="fission":notice="Keep a radiator online to prevent thermal trips."
+	elif m.kind in w.net.Grid.STORAGE:
+		var limits:Array=w.net.Grid.STORAGE[m.kind]
+		notice="Accepts up to %.1f kW    /    %.0f%% charge efficiency"%[limits[1],limits[3]*100.]
+	return notice
+
+func station(b,m:Dictionary)->void:
+	var w:Node=b.w
+	var source:bool=m.kind in w.net.Grid.RATED
+	var bank:bool=m.kind in w.net.Grid.STORAGE
+	var notice:=station_note(w,m)
+	var output:="%.2f kW"%m.generation if source else "%.2f kWh"%m.charge
+	var detail:="Generating    "+output if source else "Stored    "+output
+	if notice!="":detail+="\n\n"+notice
+	var label:="Power generation" if source else "Energy storage"
+	if source and bank:label="Solar and storage"
+	b.row("config",label,m.status,detail,"Inspect power","",output,b.OKAY if m.powered else b.WARN,
+		{"unit":m.id,"local":{},"source":source,"bank":bank,"guidance":notice})
+
 func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	var w:Node=b.w
-	var id:=int(e.id)
+	if b.page=="station" and not e.details.has("unit"):return false
+	var id:int=e.details.unit if b.page=="station" else int(e.id)
 	if not w.net.machines.has(id) or not e.details.has("source"):return false
 	var m:Dictionary=w.net.machines[id]
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
@@ -224,7 +258,7 @@ func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	var bank:bool=e.details.bank
 	var local:Dictionary=e.details.local
 	var backup:bool=local.get("charge",0.)>.001
-	D.heading(b,r,b.title,e.name,e.readout)
+	D.heading(b,r,"Grid %03d    /    Station %03d"%[bus.id,id] if b.page=="station" else b.title,e.name,e.readout)
 	r=r.grow_individual(0,-140.,0,0)
 	var side:=clampf(r.size.y*.394,173.,268.)
 	var drawing:=Rect2(r.position,Vector2.ONE*side)
@@ -258,20 +292,26 @@ func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 		detail="Off-grid air system"
 	elif bank:
 		var spec:Array=w.net.Grid.STORAGE[m.kind]
-		labels=["Stored","Capacity","Discharge"]
-		values=["%.2f kWh"%m.charge,"%.2f kWh"%spec[0],"%.2f kW"%w.net.grid.bank_draw(id)]
+		labels=["Stored","Generation" if source else "Capacity","Discharge"]
+		values=["%.2f kWh"%m.charge,"%.2f kW"%m.generation if source else "%.2f kWh"%spec[0],"%.2f kW"%w.net.grid.bank_draw(id)]
 		colours=[COBALT,D.INK,OCHRE]
 		meter=COBALT
 		percent=m.charge/spec[0]
 		caption="Charge level"
-		detail="Grid %03d    /    %.2f kW rated discharge"%[bus.id,spec[2]]
+		detail="%.2f kWh capacity    /    %.2f kW rated discharge"%[spec[0],spec[2]]
 	elif source:
 		labels=["Generation","Grid output","Demand"]
 		values=["%.2f kW"%m.generation,"%.2f kW"%bus.generation,"%.2f kW"%bus.request]
 		colours=[FOREST,D.INK,OCHRE]
 		meter=FOREST
-		percent=m.generation/maxf(.001,bus.generation)
-		caption="Share of grid output"
+		if b.page=="station":
+			var rated:float=w.net.Grid.RATED[m.kind]
+			percent=m.generation/rated
+			caption="Output    /    %.2f kW rated"%rated
+			if bus.members.size()==1:detail="No outgoing cable. Connect a machine or bank."
+		else:
+			percent=m.generation/maxf(.001,bus.generation)
+			caption="Share of grid output"
 	_meters(b,rail,labels,values,colours)
 	var pos:=Vector2(r.position.x,rail.end.y+39.)
 	b.copy(pos,caption,22,D.INK,b.strong)
@@ -280,5 +320,5 @@ func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	D.fit(b,pos+Vector2.DOWN*74.,detail,22,r.size.x,D.INK)
 	var start:=pos.y+109.
 	var body:=Rect2(r.position.x,start,r.size.x,r.end.y-start)
-	notes.call(b,body,e.details.guidance)
+	notes.call(b,body,station_note(w,m) if b.page=="station" else e.details.guidance)
 	return true

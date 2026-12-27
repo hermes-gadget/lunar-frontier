@@ -24,6 +24,9 @@ var _warned:={}
 var _dark:={}
 var _check_visuals:=-1.
 var hint:=""
+var _visor_at:=-1.
+var _visor_prefix:=""
+var _second:=-1
 
 static func time_text(seconds:float)->String:
 	if seconds<0.:return "none this cycle"
@@ -142,6 +145,7 @@ func explain(w:Node,id:int)->String:
 func watch(w:Node)->void:
 	if w.net.grid.networks.is_empty():
 		hint=""
+		_visor_prefix=""
 		_last=-1
 		return
 	var slot:=floori(w.elapsed/SLOT)
@@ -155,6 +159,7 @@ func watch(w:Node)->void:
 	_cursor=0
 	_preview={}
 	hint=""
+	_visor_prefix=""
 	var local:=nearby(w)
 	var closest:int=w.net.machines[local].bus if local else -1
 	for bus in w.net.grid.networks.values():
@@ -170,7 +175,7 @@ func watch(w:Node)->void:
 		if bus.id==closest and (dark or due):
 			_preview=_new_report(slot,panels,lit)
 			_preview.bus=bus.id
-			hint="RIDGE SHADOW    /    CHECK RESERVES" if dark else "SHADOW WITHIN "+time_text((slot+LEAD)*SLOT-w.elapsed)
+			hint="RIDGE SHADOW    /    CHECK RESERVES" if dark else "SHADOW APPROACHING"
 		if dark:
 			if not _dark.get(bus.id,false):
 				w.report("Grid %03d   /   Ridge shadow"%bus.id,"Check reserves and the grid forecast for sustained sunlight")
@@ -181,14 +186,21 @@ func watch(w:Node)->void:
 				_warned[bus.id]=true
 				var advice:="Install a reserve bank or supply a generator." if bus.capacity<=0. else "Store energy and prioritise vital circuits."
 				w._halt("Ridge shadow approaching")
-				w.report("Grid %03d   /   Shadow within "%bus.id+time_text((slot+LEAD)*SLOT-w.elapsed),advice)
+				# The lookahead sample is an alarm threshold, never an ETA.
+				# Only show the arrival time once the intervening rays resolve.
+				w.report("Grid %03d   /   Shade forecast"%bus.id,advice)
 		else:
 			if _dark.get(bus.id,false):w.report("Grid %03d   /   Solar restored"%bus.id,"Arrays clear of terrain")
 			_dark[bus.id]=false
 			_warned[bus.id]=false
 	_pending(w)
 
+func _countdown(w:Node)->void:
+	_second=floori(w.elapsed)
+	hint=_visor_prefix+time_text(maxf(0.,_visor_at-w.elapsed) if _visor_at>=0. else -1.)
+
 func _pending(w:Node)->void:
+	if _visor_prefix!="" and _second!=floori(w.elapsed):_countdown(w)
 	if _preview.is_empty() and _warm.is_empty():return
 	var limit:=_traced+RAYS_PER_TICK
 	if not _preview.is_empty():
@@ -198,8 +210,10 @@ func _pending(w:Node)->void:
 			_preview=cached
 		elif not _scan(w,_preview,limit):return
 		_report_cache[bus]=_preview
-		var f:=_times(w,_preview)
-		hint="RIDGE SHADOW    /    SUN IN "+time_text(f.stable) if f.lit*2<f.panels else "SHADOW IN "+time_text(f.shade)
+		var dark:bool=_preview.lit*2<_preview.panels
+		_visor_prefix="RIDGE SHADOW    /    SUN IN " if dark else "SHADOW IN "
+		_visor_at=_preview.stable if dark else _preview.shade
+		_countdown(w)
 		_preview={}
 	# Prepare the next live power sample, then the next 184 s warning.
 	# Production always asks for the real ray even if this work is not done.

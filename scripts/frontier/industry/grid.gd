@@ -5,6 +5,7 @@ const CYCLE:=2160.
 const EVENT_AT:=1860.
 const EVENT_DURATION:=90.
 const STORAGE:={"battery":[1.4,6.,6.,.94],"thermal":[6.,8.,9.,.71],"iris":[1.4,16.,16.,.82]}
+const RATED:={"solar":4.6,"tracking":8.8,"iris":16.,"fission":40.,"receiver":82.,"fuel_cell":6.2}
 const SOURCES:=["solar","tracking","fission","receiver","iris"]
 const FLUX:=180. # kJ of recoverable electricity per oxygen/hydrogen pair
 var networks:={}
@@ -113,10 +114,9 @@ static func _raw(m:Dictionary,stamp:float,solar:Variant,dir:Vector3,offset:=0.)-
 			if m.kind=="solar" and dir.length_squared()>.01:
 				var n:=Vector3.FORWARD.rotated(Vector3.UP,m.yaw)
 				sun*=.62+.38*maxf(0.,dir.dot(n))
-			var watts:=4.6 if m.kind=="solar" else 8.8 if m.kind=="tracking" else 16.
-			return watts*sun*(.18 if event else 1.)
-		"fission":return 40.
-		"receiver":return 82. if not event and fposmod(stamp,420.)<148. else 0.
+			return RATED[m.kind]*sun*(.18 if event else 1.)
+		"fission":return RATED.fission
+		"receiver":return RATED.receiver if not event and fposmod(stamp,420.)<148. else 0.
 	return 0.
 
 
@@ -389,7 +389,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		elif flags&CELL:
 			var pairs:=mini(m.stock.get("hydrogen",0),m.stock.get("oxygen",0))
 			if m.stock.get("water",0)>=12:pairs=0
-			_supply[m.id]=minf(6.2,(m.fuel+FLUX*pairs)/dt) if active else 0.
+			_supply[m.id]=minf(RATED.fuel_cell,(m.fuel+FLUX*pairs)/dt) if active else 0.
 			_drawn[m.id]=_supply[m.id]
 			group.available+=_supply[m.id]
 			m.powered=_supply[m.id]>0. or (active and m.stock.has("water"))

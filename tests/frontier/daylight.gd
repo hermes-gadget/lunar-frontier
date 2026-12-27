@@ -52,7 +52,14 @@ func _initialize()->void:
 	var previous:=0.
 	for t in range(608,1489,8):
 		w.visit(t)
-		if w.halts and previous==0.:previous=float(t)
+		if w.halts and previous==0.:
+			previous=float(t)
+			check("Shade forecast" in w.messages.back() and "within" not in w.messages.back(),"Alarm lead time is not presented as a second ETA")
+			var eta:=w.daylight.forecast(w,1)
+			w.visit(t+1.)
+			check(w.daylight.hint=="SHADOW IN "+Sun.time_text(eta.shade-1.),"Alarm agrees with the confirmed local horizon")
+			w.visit(t+4.)
+			check(w.daylight.hint=="SHADOW IN "+Sun.time_text(eta.shade-4.),"Countdown advances between terrain samples")
 	check(w.halts.size()==1 and previous>0.,"One interruption before shadow")
 	check(absf(clear.shade+600.-previous-184.)<9.,"Forecast corresponds to the approaching shadow")
 	check(w.daylight.nearby(w)==3,"Correct local panel")
@@ -105,6 +112,8 @@ func cold_ridge(w:Trial,f:Dictionary)->void:
 	var before:=w.daylight._traced
 	var current:=w.daylight.forecast(w,1)
 	check(current==f and w.daylight._traced==before,"Opening the completed local forecast reuses the result")
+	w.visit(1493.5)
+	check(w.daylight.hint.ends_with(Sun.time_text(f.stable-4.)),"Return-of-sun countdown also advances between samples")
 
 func direct(bed:Region.Bed,origin:Vector3,direction:Vector3)->bool:
 	if direction.y<=0.:return false

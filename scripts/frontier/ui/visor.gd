@@ -636,6 +636,7 @@ func _draw()->void:
 	elif w.actor.crouched and not w.freight.riding:
 		_prompt("Crouched","Move clear and release Precision to stand",PAPER,dock-90)
 	var repeated:bool=w.work.tool!="" and ((headline=="Cannot place" and w.work.problem==sub) or headline=="First breath")
+	if headline=="Installed" and w.work.installed and w.work.tool=="place":repeated=true
 	if duration>0 and not repeated:
 		var compact_pin:bool=not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
 		_prompt(headline,sub,ok,172. if compact_pin or seated else 102.)

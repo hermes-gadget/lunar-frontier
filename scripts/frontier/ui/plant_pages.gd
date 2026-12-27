@@ -140,7 +140,10 @@ func _control(b,id:int)->void:
 		var active:bool=not w.net.options(id,w.era(),w.sandbox).is_empty()
 		if not m.jobs.is_empty():
 			summary="%d orders   /   %d runs left on this order\n"%[m.jobs.size(),m.jobs[0].remaining]+summary
-		b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
+		if p.kind in w.net.Grid.SOURCES or p.kind in w.net.Grid.STORAGE or p.kind=="fuel_cell":
+			b.power.station(b,m)
+		else:
+			b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
 		if m.capacity>0:b.row("cargo","Cargo access","%d / %d parcels"%[info.used,m.capacity],w.goods(m.stock),"Transfer")
 		if not info.demand.is_empty():
 			b.row("trace","Trace inputs","Follow belts and pipes","Check the route for each ingredient. Mark a supplier or a blockage on the visor.","Trace supply")

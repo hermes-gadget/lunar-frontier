@@ -56,6 +56,8 @@ var _boxes:=[]
 var _paths:=[]
 var terminals:=[]
 var _last_ray:={}
+var _built:Array=[]
+var installed:=false
 var _ghost:Node3D
 var _repeats:Array[Node3D]=[]
 var _ghost_kind:=""
@@ -110,6 +112,8 @@ func survey_drive(id:int)->void:
 	course=m.get("drive",{}).get("plan",Operator.Course.STANDARD).duplicate()
 
 func cancel(exit_mast:=true)->void:
+	_built=[]
+	installed=false
 	shared_parts={}
 	tool=""
 	skid=0
@@ -244,6 +248,7 @@ func input(event:InputEvent)->bool:
 
 func _aim()->void:
 	shared_parts={}
+	installed=false
 	var p:Vector3=w.camera.position
 	var d:Vector3=-w.camera.global_basis.z
 	var reach:=95. if mast else 26.
@@ -305,11 +310,26 @@ func _aim()->void:
 	match tool:
 		"place","stamp":
 			_place_preview()
+			if not _built.is_empty():
+				installed=_looking_at_build()
+				if not installed:_built=[]
 			if apron:title+="    /    Ramp clearance    ·    "+w.controls.hint("slow")+"   Precision"
 		"earth":_earth_preview()
 		"link":_wire_preview()
 		"selection","dismantle","sample":_pick_preview()
 	if problem!="":subtitle=problem
+
+func _looking_at_build()->bool:
+	# Keep the installed model visible until the operator aims away. A
+	# neighbouring snap point, including a stacked floor, remains buildable.
+	if problem=="" or locked or _fine or not anchor.is_empty() or nudge!=Vector3.ZERO:return false
+	if target in _built and target in w.works.sites:return true
+	# A miner snaps back to the seam even when the reticle hits the ground
+	# through its frame. Newly installed collision shapes can also take a tick.
+	if _active.is_empty():return false
+	var first:Dictionary=_active[0]
+	var site:Dictionary=w.works.sites.get(_built[0],{})
+	return not site.is_empty() and site.kind==first.kind and site.pos.distance_squared_to(first.pos)<.04
 
 func _place_preview()->void:
 	var at:=_point
@@ -477,6 +497,7 @@ func _pick_preview()->void:
 func apply()->void:
 	if _repeat>0.:return
 	_aim()
+	if installed:return
 	if problem!="":
 		w.report("Cannot place",problem)
 		return
@@ -488,6 +509,12 @@ func apply()->void:
 				return
 			err=w.works.place(_active,remote,_wires)
 			if err=="":
+				_built=w.works.history.back().slice(0,_active.size())
+				installed=true
+				_stroke.clear_surfaces()
+				_glow.clear_surfaces()
+				if _ghost:_ghost.hide()
+				for mesh in _repeats:mesh.hide()
 				if tool=="stamp" and w.pilot.checklist.get("template",-1)==plan_index:
 					w.pilot.checklist.n-=1
 					if w.pilot.checklist.n<=0:w.pilot.checklist={}
@@ -536,7 +563,7 @@ func footer()->String:
 	return "%s  Place    %s / %s  %s    %s  Lock    %s  Adjust    %s  Cancel"%[ctl.hint("action"),ctl.hint("left"),ctl.hint("right"),"Lower / Raise" if _fine else "Rotate",ctl.hint("survey"),ctl.hint("wheel"),ctl.hint("back")]
 
 func shortage()->Dictionary:
-	if tool not in ["place","stamp"] or _active.is_empty():return {}
+	if installed or tool not in ["place","stamp"] or _active.is_empty():return {}
 	return _proposal.get("receipt",{}).get("missing",{})
 
 func preview(dt:float)->void:
@@ -551,7 +578,7 @@ func preview(dt:float)->void:
 	_glow.clear_surfaces()
 	if _ghost:_ghost.hide()
 	for mesh in _repeats:mesh.hide()
-	if _boxes.is_empty() and _paths.is_empty():return
+	if installed or (_boxes.is_empty() and _paths.is_empty()):return
 	var tint:=READY if problem=="" else FAIL
 	if tool=="dismantle" or not shortage().is_empty():tint=PALE
 	var model:=false

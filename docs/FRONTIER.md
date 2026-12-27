@@ -101,6 +101,8 @@ A single ore every nine seconds feeds one run of two ore every eighteen seconds.
 
 ## Work through ridge shadow
 
+Use **Operation** on an array to compare its present output to the rated output. A fixed array facing away from the Sun can still generate some power. A generator needs a cable to supply anything else. The shade alarm identifies an affected grid. The visor displays the time to shadow at the nearest solar grid once the terrain scan resolves.
+
 Your panels can lose sight of the Sun while it is still above the horizon. Inspect a station, then open **Network → Power outlook**. The report separates a passing particle storm from the shadow cast by the surrounding hills. A gap between peaks can admit a few seconds of light before half the arrays stay lit for at least 48 seconds. Panel orientation and the rest of your load still matter.
 
 Connect a reserve bank while the grid has surplus power. If the grid is already dark, an emergency cell from your pack supplies 0.94 kWh through the bank's **Emergency input**. A bank can deliver up to 6 kW. Open breakers on nonessential machines if demand is higher. Machines retain work in progress during an outage.

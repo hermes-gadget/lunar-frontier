@@ -117,6 +117,9 @@
 | F111 | The benchmark still exercised the short lander campaign. Its first expanded version overlaid a tracked supply list and faced the underside of a pipe. | Validate five scenes from the live expedition, keep the status strip clear of the tracked list, reframe the workshop and verify no player files change. |
 | F112 | Tool pages showed unrelated structures and left the size of an excavation or the result of Undo to guesswork. | Illustrate the selected operation from the same dimensions, controls, installed terminals and undo record used by construction. |
 | F113 | In Frost Basin, LT plus D-pad buried a locked Hearth while the visor still said Rotate. The resulting support warning could send the pilot looking for extra foundations. | Change the visor keys while Precision is held. Measure shallow burial at the active footprint and name the bound controls for raising or lowering a projection. Leave the structural checks unchanged. |
+| F114 | A fresh array or ore extractor disappeared under a red overlap projection before the pilot could admire or inspect it. | Hide the repeat preview only over the just-installed piece. Keep adjacent valid snaps active and revalidate when the operator aims away. |
+| F115 | The shade alarm showed a 184-second lookahead alongside a much earlier shadow ETA. | Announce the affected grid once. Show only confirmed times and advance the visor and open station displays between terrain samples. |
+| F116 | A generating Sundial reported zero load, no stock and zero production progress. | Use the electrical display for sources and banks. Nameplate power and displayed generation come from the same dispatch model. |
 
 ## Original campaign archive
 

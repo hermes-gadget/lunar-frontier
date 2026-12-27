@@ -9,7 +9,7 @@ static func draw(b,dock:float)->Rect2:
 	var projection:bool=kit.tool in ["place","stamp"]
 	var has_site:bool=projection and not kit._active.is_empty()
 	var missing:Dictionary=kit.shortage()
-	var ready:bool=kit.problem==""
+	var ready:bool=kit.installed or kit.problem==""
 	var tone:Color=b.ok if ready else Color("ffcd7d") if missing else b.warn
 	var name:String=kit.title
 	var detail:String=kit.subtitle
@@ -29,7 +29,10 @@ static func draw(b,dock:float)->Rect2:
 		if group:name+="    /    "+kit.style.capitalize()+" ×%d"%maxi(1,kit._active.size())
 		stage="Ready" if ready else "Blocked"
 		if missing:stage="%d short"%w.net.total(missing)
-		if not has_site:detail=kit.problem
+		if kit.installed:
+			stage="Installed"
+			detail="Aim elsewhere to place another."
+		elif not has_site:detail=kit.problem
 		else:
 			var pos:Vector3=kit._active[0].pos
 			facts.append("%.1f m"%pos.distance_to(w.camera.global_position))
@@ -147,7 +150,8 @@ static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 	if kit.tool=="place" and kit.style!="single" and kit.kind in b.w.hab.catalog:
 		title="Set anchor" if kit.anchor.is_empty() else "Build"
 	if kit.tool=="earth":title="Cut" if kit.kind in ["tunnel","dig"] else "Fill" if kit.kind=="fill" else "Grade"
-	if shortage:keys.append([input.hint("wheel")+" → "+("RS" if input.pad else "P"),"Plan parts"])
+	if kit.installed:keys.append([input.hint("back"),kit.back_action()])
+	elif shortage:keys.append([input.hint("wheel")+" → "+("RS" if input.pad else "P"),"Plan parts"])
 	elif kit.tool in ["place","stamp","earth"]:keys.append([input.hint("action"),title])
 	match kit.tool:
 		"place","stamp","earth":
