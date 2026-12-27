@@ -31,6 +31,19 @@ func flight_works()->bool:
 	w.net.deposit(stations.second,"hydrogen_liquid",24)
 	await wait(90)
 	if not verify(w.port.ready_site(),"Live complex "+w.port._block(pad_id)):return false
+	var tower:Dictionary=w.net.machines[pad_id]
+	tower.heat=86.
+	tower.tripped=true
+	await wait(40)
+	w.book.open("port",{"id":pad_id})
+	await wait(6)
+	var advisory:Dictionary=w.book.current()
+	if not verify(advisory.id=="select" and advisory.note.contains("45 °C") and advisory.description.contains("Thermal trip"),"Read the cooling hold remotely"):return false
+	await capture("00-thermal")
+	w.book.close()
+	tower.heat=44.8
+	await wait(70)
+	if not verify(w.port.ready_site(),"Automatic recovery after the reset threshold"):return false
 	w.port.manifests[pad_id].loading=true
 	w.port.step(24.)
 	if not verify(w.port.loaded(pad_id),"Paid load"):return false

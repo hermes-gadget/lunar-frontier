@@ -155,7 +155,33 @@ func drive_curve()->void:
 	n.step(450.)
 	check(absf(m.heat-cool.heat)<.1,"Radiator equilibrium matches the forecast")
 
+func turnaround()->void:
+	for liquid:String in Net.VAPOUR:
+		var n:=yard()
+		var gas:String=Net.VAPOUR[liquid]
+		var other:="hydrogen_liquid" if liquid=="oxygen_liquid" else "oxygen_liquid"
+		var plant:Dictionary=n.machines[1]
+		check(n.configure(1,liquid)=="","Set process "+liquid)
+		check(n.add(21,"tank",Vector3(14,0,-12),0.),"Add cryogenic reservoir")
+		check(n.wire(22,"power",1,21)=="" and n.wire(23,"pipe",1,21)=="","Any-fluid delivery")
+		check(n.deposit(21,gas,2)==2,"Residual vapour after loading")
+		check(n.deposit(21,other,1)==0 and n.deposit(21,"water",1)==0,"Exclude unrelated fluids")
+		check(not n._offers(plant,gas) and n._offers(plant,gas,gas),"Gas recovery requires explicit filter")
+		check(n.deposit(1,gas,3)==3,"Supply "+gas)
+		n.step(2.)
+		check(n.links[23].packets.is_empty(),"Any cannot ship incoming gas")
+		n.step(96.)
+		var store:Dictionary=n.machines[21].stock
+		check(store.get(liquid,0)>0 and store.get(gas)==2,"Deliver liquid into residual vapour")
+		var loaded:int=n.withdraw(21,liquid,99)
+		check(loaded>0 and n.deposit(21,liquid,loaded)==loaded,"Reload after last liquid parcel")
+		var spare:int=n.machines[21].capacity-n.total(store)
+		check(n.deposit(21,liquid,10000)==spare,"Vapour occupies finite volume")
+		var restored:=Net.new()
+		check(restored.restore(n.snapshot()) and restored.machines[21].stock==store,"Save both phases")
+
 func _init()->void:
+	turnaround()
 	qualify()
 	interrupt()
 	relays()

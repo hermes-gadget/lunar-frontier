@@ -15,7 +15,7 @@ static func _hold(net,line:Dictionary,key:String,travelling:bool)->Dictionary:
 		if not a.powered:return {"at":a.id,"why":"Source offline"}
 		if b.kind=="depot" and key in b.limits and b.stock.get(key,0)>=b.limits[key]:
 			return {"at":b.id,"why":"Intake limit"}
-	if b.kind in net.STORAGE and not b.stock.is_empty() and key not in b.stock:
+	if b.kind in net.STORAGE and not net.compatible_fluid(b,key):
 		return {"at":b.id,"why":"Different fluid in tank"}
 	if net.total(b.stock)+maxi(net.total(b.batch),b.reserved)>=b.capacity:
 		return {"at":b.id,"why":"Depot full" if b.kind=="depot" else "Buffer full"}
@@ -50,7 +50,7 @@ static func find(net,sink:int,key:String)->Dictionary:
 				if p.item!=key:continue
 				parcels+=1
 				eta=minf(eta,maxf(0.,p.sent+p.duration-net.clock))
-			var has_goods:bool=sender.stock.get(key,0)>0 and net._offers(sender,key)
+			var has_goods:bool=sender.stock.get(key,0)>0 and net._offers(sender,key,line.filter)
 			var hold:Dictionary=state.hold
 			if hold.is_empty():hold=_hold(net,line,key,parcels>0)
 			var open:bool=hold.is_empty()

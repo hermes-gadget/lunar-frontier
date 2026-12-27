@@ -223,6 +223,8 @@ Use **Find stock** to check existing storage or **Scan seams** to send a new sur
 
 A mixed queue can fill a workshop with supplies for later orders. Check the next job first. **Make room** lists the surplus solids that can go back in your pack while preserving the parts needed for the next runs. If the pack is too heavy, store some cargo or move the spare fluid by pipe. **Store next order only** then loads what will fit for the earliest unpaid job. Leave room in the output depot for the finished goods.
 
+For a long unattended queue, connect a return belt from the output depot to the same machine. A press or assembly cell short of space can send earlier products to that depot and call them back later. Leave capacity in the depot and check the filter in both directions. The belts still take time to move each piece. Hand-loaded parts stay at the machine.
+
 ## Driving and clearing a route
 
 The display above Kestrel's cargo deck shows the heaviest material and the combined mass on board. Open **Cargo deck** for the full manifest. The rover can carry 1,100 kg before the suspension upgrade. Park close to a new build site to supply it directly.
@@ -317,13 +319,17 @@ Inspect the grid number at Hearth and at the workshop. Connect the two if you wa
 
 Use one ice purifier to feed an electrolyser. Keep room for both outputs. Place a cryogenic plant beside the stack and attach a gas feed. Give each liquid its own reservoir and set the two outlet pipe filters to **Liquid oxygen** and **Liquid hydrogen**. Power both reservoirs before starting production. The chiller can switch between finite batches on a single gas feed when the pipe clears between orders.
 
+The reservoirs can hold liquid and its own vapour together. Gas still takes up space after loading a flight. Send it back for chilling on a filtered line or vent surplus gas. An unfiltered outlet at the chiller carries liquid. To divert incoming gas, give its outlet a matching gas filter.
+
 The industrial test measures the grid while the chiller runs. Check qualification at the plant and track the separate production goals in Programme. The first flight needs more than the initial eight units of each product.
 
 ### Fly from a permanent spaceport
 
 Build a Harrier pad on level ground with a clear sky. Keep the integration hall, mission control, supply depot and separate cryogenic tanks within 110 m of the pad. The pad draws 20 kW even when idle. Inspect any of the three flight buildings in person and choose **Power and service** to open its breaker during shade. Restore all three before loading.
 
-Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. Keep three crew supplied for five minutes before the Mars transfer.
+Check the pad temperature and forecast on **Field desk → Spaceport**. A thermal trip at 90 °C stops ground service. It resets automatically below 45 °C. Fit a powered radiator on the same grid if the sustained temperature is too high.
+
+Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. The final five-minute crew watch starts when all Gateway objectives are complete. Keep the three crew supplied until departure.
 
 During flight press **V** or **D-pad down** to switch between the director, ground camera, control room when available and orbit. A nearby control room gets a live instrument view even if its window faces away from the pad. The factory keeps working. Press **E** or your Use button to skip the remaining sequence. Choose a recorded delivery on the **Flight log** tab to watch again over the current settlement. Replays pause production and spend no cargo.
 

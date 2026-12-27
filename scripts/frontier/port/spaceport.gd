@@ -10,7 +10,7 @@ const RANGE:=110.
 const AIRSIDE:={
 	"pad":{"name":"Harrier launch pad","category":"Spaceport","size":Vector3(26,15.46,26),
 		"cost":{"pad":4,"truss":3,"railstock":2,"motor":2,"breaker":1},"era":7,"kw":20.,
-		"description":"Permanent tower, service lift and apron. Grade a clear site under open sky. Needs a 20 kW feed."},
+		"description":"Permanent tower, service lift and apron. Grade a clear site under open sky. Supply 20 kW and radiator cooling on the same grid."},
 	"assembly_hall":{"name":"Flight integration hall","category":"Spaceport","size":Vector3(9,7.32,12),
 		"cost":{"frame":8,"truss":2,"controller":1,"motor":1},"era":7,"kw":4.4,
 		"description":"Mate tanker stages and install flight systems within 110 m of a launch pad."},
@@ -122,17 +122,43 @@ func _sources(id:int)->Array:
 	return result
 
 
+func _utility(id:int)->String:
+	var m:Dictionary=w.net.machines[id]
+	if not m.tripped and m.enabled and w.works.power(id):return ""
+	var tag:String={"pad":"Pad","assembly_hall":"Hall","telemetry":"Control"}[stations[id].kind]+" %03d"%id
+	if w.works.timers.has(id):return tag+"  ·  commissioning %d s"%ceili(w.works.timers[id])
+	if not m.enabled:return tag+"  ·  breaker open"
+	if m.tripped:return tag+"  ·  trip %d °C  /  reset <45 °C"%ceili(m.heat)
+	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
+	var shortfall:float=bus.get("shortfall",{}).get(id,0.)
+	if shortfall>0.:return tag+"  ·  %.1f kW short"%shortfall
+	return tag+"  ·  supply %.1f kW"%m.demand
+
+
+func _service_note(id:int)->String:
+	var m:Dictionary=w.net.machines[id]
+	var forecast:Dictionary=w.net.drive_estimate(m)
+	if m.tripped:
+		var correction:="Connect another powered radiator to the pad grid." if forecast.trip else "Cooling is sufficient at the current load."
+		return "Thermal trip at 90 °C. Now %d °C. Resets automatically below 45 °C. "%ceili(m.heat)+correction
+	if not m.enabled and not w.works.timers.has(id):return "Close the pad breaker in Power and service to restore ground operations."
+	if forecast.trip:
+		return "At this load the pad will reach %d °C and trip at 90 °C. Connect a powered radiator to the pad grid."%ceili(forecast.heat)
+	return "Within 110 m, power a hall, mission control, a depot and two tanks. Pad   /   20 kW   ·   %d °C   ·   %d °C sustained"%[ceili(m.heat),ceili(forecast.heat)]
+
+
 func _block(id:int)->String:
 	if id not in manifests:return "Build a launch pad"
-	if not w.works.power(id):return "Commission the pad and supply 20 kW"
+	var fault:=_utility(id)
+	if fault!="":return fault
 	var pos:Vector3=stations[id].pos
 	for kind:String in ["assembly_hall","telemetry"]:
-		var found:=false
+		var reason:String="Power "+cards[kind].name+" within 110 m"
 		for p:Dictionary in stations.values():
-			if p.kind==kind and p.pos.distance_to(pos)<=RANGE and w.works.power(p.id):
-				found=true
-				break
-		if not found:return "Power "+cards[kind].name+" within 110 m"
+			if p.kind!=kind or p.pos.distance_to(pos)>RANGE:continue
+			reason=_utility(p.id)
+			if reason=="":break
+		if reason!="":return reason
 	var tanks:=0
 	var depot:=false
 	for m:Dictionary in _sources(id):
@@ -362,15 +388,18 @@ func populate(panel:Control)->void:
 	var m:Dictionary=manifests[id]
 	var hold:=_launch_hold(id)
 	var reason:=_block(id)
-	var state:="Ready" if reason=="" else reason
-	panel.row("select","Pad %d   ·   %s"%[id,_title(flights+1)],state,
-		"Within 110 m of the tower, power an integration hall, mission control, one depot and two fluid reservoirs. The pad draws 20 kW.",
+	var pad:Dictionary=w.net.machines[id]
+	var state:="Ready  ·  %d °C"%ceili(pad.heat) if reason=="" else reason
+	if reason=="" and w.net.drive_estimate(pad).trip:state="Cooling needed  ·  %d °C"%ceili(pad.heat)
+	panel.row("select","Pad %d   ·   %s"%[id,_title(flights+1)],state,_service_note(id),
 		"Next pad" if manifests.size()>1 else "")
 	panel.row("launch","Launch Harrier","Cleared for flight" if hold=="" else hold,
 		"Watch from the ground, control room or orbit. Change views during flight or skip to the handover. Flight 03 sends Halcyon to Mars.","Launch")
 	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
 		"Refill this pad from nearby powered stock after each docking. Flight 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
-	panel.row("load","Ground service","Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by",
+	var activity:="Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by"
+	if activity=="Loading" and reason!="":activity="Held  ·  "+reason
+	panel.row("load","Ground service",activity,
 		"Move one tanker from a local depot, then one parcel per second of each cryogen from nearby reservoirs.","Pause" if m.loading or m.automatic else "Load")
 	for key:String in PARTS:
 		var count:=0
@@ -378,7 +407,10 @@ func populate(panel:Control)->void:
 		panel.row("stock_"+key,w.net.items[key].name,"%d / %d loaded   ·   %d in stores"%[m.stock.get(key,0),PARTS[key],count],
 			"Feed solid parts by belt into the depot. Feed oxygen and hydrogen through separate pipes to the two cryogenic reservoirs.","")
 	if flights>=1 and not w.sandbox:
-		panel.row("crew","Crew service","%d / 300 s  ·  %d / 3 crew"%[mini(300,int(w.career.stable)),w.career.crew],"Hold power, breathable air and supplies for all three crew before the transfer burn.","")
+		var active:bool=w.career.era>=8
+		var service:="Starts after Gateway"
+		if active:service="%d / 300 s  ·  %d / 3 crew"%[mini(300,int(w.career.stable)),w.career.crew]
+		panel.row("crew","Crew service",service,"The five-minute watch starts when Gateway is complete. Maintain breathable crew quarters, bunks, cultivation and mess service through the transfer burn.","")
 
 
 static func _title(number:int)->String:

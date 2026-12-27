@@ -7,6 +7,7 @@ class Fixture extends Node3D:
 	var net:=Network.new()
 	var port:=Port.new()
 	var works=self
+	var timers:={}
 	var geo=self
 	var actor=self
 	var camera:=Camera3D.new()
@@ -62,10 +63,24 @@ func run()->void:
 	root.add_child(w)
 	var port:=w.port
 	check(port.ready_site(),"Operational service buildings")
+	var pad:Dictionary=w.net.machines[1]
+	pad.enabled=false
+	w.timers[1]=9.3
+	check(port._block(1).contains("commissioning 10 s"),"Commissioning timer takes precedence over breaker")
+	w.timers.clear()
+	check(port._block(1).contains("breaker open"),"Report a user-isolated pad")
+	pad.enabled=true
+	pad.tripped=true
+	pad.heat=77.
+	check(port._launch_hold(1).contains("77 °C") and port._block(1).contains("<45 °C"),"Remote thermal hold even on the tick of a trip")
+	check(port._service_note(1).contains("radiator"),"Suggest sustainable heat rejection")
+	pad.tripped=false
+	pad.heat=35.
 	check(not port.loaded() and port.launch(1)!="","Block empty pad")
 	port.manifests[1].loading=true
 	port.step(10.)
 	w.net.machines[2].powered=false
+	check(port._block(1).begins_with("Hall 002"),"Identify the failed support station")
 	port.step(10.)
 	check(port.manifests[1].stock.oxygen_liquid==10 and not port.ready_site(),"Power loss stops service")
 	w.net.machines[2].powered=true

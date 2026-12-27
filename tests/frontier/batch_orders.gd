@@ -67,6 +67,7 @@ func _init():
 	rover_plant({"plate":2,"wire":2})
 	late_parcels()
 	stage_queue()
+	stage_future_parts()
 	depot_intake()
 	send_last_plate()
 	print("Finite workshop orders  %d checks  %d failures"%[checks,failures])
@@ -87,6 +88,33 @@ func partial_orders()->void:
 	n.step(25.)
 	check(n.machines[3].stock=={"steel":4},"Drain completed work")
 	check(n.machines[1].stock=={"ore":6,"basalt":2},"No excess after removing a pending order")
+
+func stage_future_parts()->void:
+	var n:=factory()
+	var m:Dictionary=n.machines[2]
+	check(n.enqueue_list(2,{"fibre":1,"steel":4},3)=="","Queue bulky fibre ahead of steel")
+	m.stock={"iron":8,"basalt":1,"ore":m.capacity-9}
+	m.dispatch={"iron":8}
+	n.deposit(1,"basalt",4)
+	n.step(12.)
+	check(m.stock.iron==8 and n.queue_window(2).blocked==7,"A one-way outlet cannot take reserved products")
+	check(n.wire(21,"belt",3,2,"ore",3)=="","Build a restricted return")
+	n.step(12.)
+	check(m.stock.iron==8,"A mismatched return filter cannot take the iron")
+	n.links[21].filter="iron"
+	n.links[21].enabled=false
+	n.step(12.)
+	check(m.stock.iron==8,"A closed return cannot take the iron")
+	n.links[21].enabled=true
+	n.step(9.)
+	check(m.stock.iron==5 and m.dispatch.iron==5,"Stage three parts at normal belt speed")
+	var b:=Network.new()
+	check(b.restore(bytes_to_var(var_to_bytes(n.snapshot()))),"Reload while staging to a depot")
+	b.step(255.)
+	n.step(255.)
+	check(n.snapshot()==b.snapshot(),"Identical orders and packets after reload")
+	check(m.jobs.is_empty() and m.stock=={"ore":m.capacity-9},"Only unassigned hand stock remains")
+	check(n.machines[3].stock=={"fibre":8,"steel":8} and n.links[21].delivered==7,"Exactly seven parts return on the belt")
 
 func stage_queue()->void:
 	var n:=factory()

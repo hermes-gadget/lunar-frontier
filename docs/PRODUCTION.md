@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+A full workshop can stage reserved products at a local depot if it has a compatible working return conveyor. The factory has to provide both routes, room at the depot and power. Flight operations now show thermal protection, local power shortfalls, the cooling forecast and when the final crew watch begins.
+
 Survey pulses now have matching numbers on the visor, terrain map and illustrated contact list. The six atlas layers share page, selection and navigation controls. When routing a line on foot the engineer can crouch under an existing pipe without dropping the projected span.
 
 The Low campaign now commissions Harrier with locally made parts. A filtered line takes overflow ice up to the old mezzanine. The ground floor can then accept the electronics for mission control. Two walks to the bench behind the tank farm supply the integration hall, control room and launch apron.

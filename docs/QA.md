@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Gateway logistics.** The production, transfer and reservation tests passed 975 checks. In a stopped colony, a saved manifest held one tanker, 22 liquid oxygen and 23 liquid hydrogen. Both reservoirs held only vapour. On Low the new build filled and reloaded the paid manifest without draining either gas, passing 18 checks. The spaceport panel identified a thermal hold at 86 °C and the automatic reset below 45 °C, then ran the launch, archive and replay for 41 checks. A separate Low flight from a manually supplied colony passed 55 camera and replay checks.
+
 **Polar atlas and reversing camera.** Two Low sessions passed 154 checks in a working colony and 130 in a new district at 1280×720. These covered direct hits on the numbered returns, anchored zoom, pan without moving the active pin, pagination, gamepad selection, scaling and six overlays. A separate cave crossing passed 281 checks. Returning from a fully laden turn, the Low towing run passed 90 checks. The High rear view passed 17 after moving the cockpit hints away from the physical monitor. These runs used software rendering and synthetic gamepad events.
 
 **Field desk.** On Low, 102 checks covered the inventory grid, material uses, search, filters, sorting, numeric quantities, reserved cargo, keyboard input, loss of a selected stack, the order queue and a full drive-speed cycle. The inventory retained its material ID while changing order and the press accepted Faster from 25% by key, controller event and click. The pilot’s actual blocked press also passed a 19-check replay at 1280 × 720. A separate campaign fixture checked locked designs and the controller keyboard.

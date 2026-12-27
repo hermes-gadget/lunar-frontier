@@ -67,6 +67,13 @@ func set_limit(id:int,key:String,limit:int)->bool:
 	return true
 
 
+func compatible_fluid(m:Dictionary,key:String)->bool:
+	if m.stock.is_empty() or m.stock.has(key):return true
+	# Loading a pad can take the last liquid without emptying its vapour.
+	# Refill that same dewar, accounting for gas still taking up space.
+	return m.kind=="tank" and VAPOUR.has(key) and m.stock.size()==1 and m.stock.has(VAPOUR[key])
+
+
 func available_space(id:int,key:String)->int:
 	if id not in machines:return 0
 	var m:Dictionary=machines[id]
@@ -74,7 +81,7 @@ func available_space(id:int,key:String)->int:
 	var limit:int=m.capacity
 	if m.kind=="depot":limit=m.limits.get(key,m.capacity)
 	elif m.kind in STORAGE:
-		if not m.stock.is_empty() and not m.stock.has(key):return 0
+		if not compatible_fluid(m,key):return 0
 	elif m.kind=="fuel_cell":limit=mini(limit,int(m.capacity/3.))
 	elif m.kind not in THROUGH:
 		# Leave discrete slots for other ingredients and for blocked byproducts.
@@ -230,10 +237,13 @@ func deliver_manual(id:int,key:String,n:int)->int:
 	return count
 
 
-func _offers(m:Dictionary,key:String)->bool:
+func _offers(m:Dictionary,key:String,filter:="",bills:Dictionary={})->bool:
 	if m.kind in THROUGH:return true
 	if m.kind=="fuel_cell":return key=="water"
 	if m.recipe=="":return false
+	# The cold plant shares an inventory between incoming gas and the
+	# finished liquid. Only a dedicated gas line can tap the feed side.
+	if m.kind=="cold" and key in ["oxygen","hydrogen"]:return filter==key
 	if m.limited and m.jobs.is_empty() and m.dispatch.get(key,0)>0:
 		# This finished recipe is still displayed, but no more runs will
 		# consume its ingredients. Release unused earlier output.
@@ -241,12 +251,15 @@ func _offers(m:Dictionary,key:String)->bool:
 	if m.limited and not m.jobs.is_empty() and m.dispatch.get(key,0)>0:
 		# Hold local intermediates for the next tool change. Very large
 		# orders can still spill excess to a connected depot.
-		var hold:=mini(int(m.capacity/3.),_queue_cost(m).get(key,0))
+		# Every outlet shares one cost projection for this movement tick.
+		# Dispatch changes the stock, never the outstanding jobs.
+		if not bills.has(m.id):bills[m.id]=_queue_cost(m)
+		var hold:=mini(int(m.capacity/3.),bills[m.id].get(key,0))
 		if m.stock.get(key,0)<=hold:return false
 	# A completed order may leave output in the buffer while the station
 	# starts another process. Never ship an input back to its own supplier.
 	if m.dispatch.get(key,0)>0 and not recipes[m.recipe].inputs.has(key):return true
-	return key in recipes[m.recipe].outputs or key=="spent_coolant" or key in VAPOUR.values() and m.kind=="cold"
+	return key in recipes[m.recipe].outputs or key=="spent_coolant"
 
 
 func port(id:int,kind:String,outlet:bool)->Vector3:
@@ -382,7 +395,7 @@ func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[],r
 		var dest:Dictionary=machines[b]
 		if not accepts(dest,filter) and not _ports(dest.kind).sink.has(filter):
 			return "Destination cannot receive "+items[filter].name
-		if not _offers(source,filter) and (source.kind in ["digger","bore"] or not _ports(source.kind).source.has(filter)):
+		if not _offers(source,filter,filter) and (source.kind in ["digger","bore"] or not _ports(source.kind).source.has(filter)):
 			return "Source does not produce "+items[filter].name
 	for point in via:
 		if not point is Vector3 or not point.is_finite():return "Invalid route point"
@@ -571,7 +584,26 @@ func _delivery_space(dest:Dictionary,item:String)->int:
 	return maxi(0,mini(room,free))
 
 
-func _send(m:Dictionary,outputs:Array)->void:
+func _stage_part(m:Dictionary,line:Dictionary,dest:Dictionary)->String:
+	# A long queue can reserve many different products in one machine.
+	# Use a two-way depot as temporary storage only when those reservations
+	# stop the next run. Leave hand-delivered parts and active inputs alone.
+	if not m.limited or m.jobs.is_empty() or m.dispatch.is_empty() or m.progress>0.:return ""
+	if line.kind=="pipe" or dest.kind!="depot" or not dest.enabled or not dest.powered:return ""
+	var recipe:Dictionary=recipes[m.recipe]
+	if m.capacity-total(m.stock)>=maxi(total(recipe.inputs),total(recipe.outputs)):return ""
+	if queue_window(m.id).blocked<=0:return ""
+	for key:String in m.stock:
+		if key in recipe.inputs or items[key].fluid or not m.dispatch.get(key,0):continue
+		if line.filter!="" and line.filter!=key:continue
+		if _delivery_space(dest,key)==0:continue
+		for back in _receivers.get(m.id,[]):
+			if back.a!=dest.id or not back.enabled or back.kind=="pipe":continue
+			if back.filter=="" or back.filter==key:return key
+	return ""
+
+
+func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
 	var start:int=m.send_index
 	for priority in 4:
 		for i in outputs.size():
@@ -585,7 +617,7 @@ func _send(m:Dictionary,outputs:Array)->void:
 				var candidates:Array=m.stock.keys()
 				for j in candidates.size():
 					var item:String=candidates[(m.item_index+j)%candidates.size()]
-					if not _offers(m,item) or items[item].fluid!=(line.kind=="pipe"):continue
+					if not _offers(m,item,line.filter,bills) or items[item].fluid!=(line.kind=="pipe"):continue
 					if line.filter!="" and line.filter!=item:continue
 					if line.medium!="" and line.medium!=item:continue
 					if not accepts(dest,item):continue
@@ -593,6 +625,7 @@ func _send(m:Dictionary,outputs:Array)->void:
 					key=item
 					m.item_index+=j+1
 					break
+				if key=="":key=_stage_part(m,line,dest)
 				if key=="":break
 				withdraw(m.id,key,1)
 				if line.kind=="pipe":line.medium=key
@@ -602,7 +635,7 @@ func _send(m:Dictionary,outputs:Array)->void:
 			if m.stock.is_empty():return
 
 
-func _idle_status(line:Dictionary)->String:
+func _idle_status(line:Dictionary,bills:Dictionary={})->String:
 	var source:Dictionary=machines[line.a]
 	var receiver:Dictionary=machines[line.b]
 	if not source.enabled:return "Source paused"
@@ -612,7 +645,7 @@ func _idle_status(line:Dictionary)->String:
 	for key:String in source.stock:
 		# A press can be carrying ore between frame batches. Only eligible
 		# outbound products are evidence of a blocked output.
-		if not _offers(source,key) or items[key].fluid!=(line.kind=="pipe"):continue
+		if not _offers(source,key,line.filter,bills) or items[key].fluid!=(line.kind=="pipe"):continue
 		if line.filter!="" and line.filter!=key:
 			if blocked=="":blocked="Waiting for "+str(items[line.filter].name)
 			continue
@@ -624,21 +657,25 @@ func _idle_status(line:Dictionary)->String:
 			continue
 		if available_space(receiver.id,key)<=0:
 			blocked="Receiving buffer full"
+			if receiver.kind in STORAGE and not compatible_fluid(receiver,key):
+				blocked="Contains "+str(items[receiver.stock.keys().front()].name)
 			if receiver.kind=="depot" and receiver.limits.has(key) and receiver.stock.get(key,0)>=receiver.limits[key]:
 				blocked="%s intake limit · %d"%[items[key].name,receiver.limits[key]]
 			continue
 		return "Queued for pickup"
 	if blocked!="":return blocked
+	if _stage_part(source,line,receiver)!="":return "Staging at depot"
 	if source.limited and source.jobs.is_empty():return "Source order complete"
 	if source.running or not source.batch.is_empty():return "Waiting for next batch"
 	return "Waiting for cargo"
 
 
 func _move()->void:
+	var bills:={}
 	for id:int in _receivers:_arrive(machines[id],_receivers[id])
 	for id:int in _senders:
 		var m:Dictionary=machines[id]
-		if m.powered and m.enabled and not m.stock.is_empty():_send(m,_senders[id])
+		if m.powered and m.enabled and not m.stock.is_empty():_send(m,_senders[id],bills)
 	for line:Dictionary in links.values():
 		if line.kind=="power":continue
 		while not line.history.is_empty() and line.history.front()<=clock-WINDOW:line.history.pop_front()
@@ -648,4 +685,4 @@ func _move()->void:
 		elif line.kind=="pipe" and line.head<0:line.status="Insufficient head • fit a booster"
 		elif line.full:line.status="Buffer blocked"
 		elif not line.packets.is_empty():line.status="In transit"
-		else:line.status=_idle_status(line)
+		else:line.status=_idle_status(line,bills)
