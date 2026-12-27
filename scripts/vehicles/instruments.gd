@@ -99,13 +99,36 @@ func set_detail(quality: int) -> void:
 
 func bind_navigation(survey:Plot.Chart) -> void:
 	if not _render or console:return
-	console=Plot.new()
-	console.build(survey,_quality)
+	var plot:=Plot.new()
+	plot.build(survey,_quality)
+	mount_plot(plot)
+
+
+func mount_plot(plot:Plot) -> void:
+	assert(_render and not console)
+	console=plot
 	add_child(console)
 	_plot_face=_panel(_screen.get_parent(),"TraverseChart",Vector2(.488,.244),_screen.position,Color.WHITE)
 	var glass:=_plot_face.material_override as StandardMaterial3D
 	glass.albedo_texture=console.get_texture()
 	_plot_face.hide()
+
+
+func speed_in_view(camera: Camera3D, margin := 10.) -> bool:
+	# A cropped or tiny pilot display needs the visor repeater. Test the
+	# actual digits and unit mark, including changes in seat pose and FOV.
+	if not _pilot or not _pilot.is_visible_in_tree():
+		return false
+	var rect := camera.get_viewport().get_visible_rect().grow(-margin)
+	var pose := _pilot.global_transform
+	var at := pose.origin
+	if camera.is_position_behind(at):
+		return false
+	for point: Vector3 in [Vector3(-.086, .04, .003), Vector3(.19, .04, .003),
+			Vector3(-.086, -.04, .003), Vector3(.19, -.04, .003)]:
+		if not rect.has_point(camera.unproject_position(pose * point)):
+			return false
+	return camera.unproject_position(at).distance_to(camera.unproject_position(at + pose.basis.y * .05)) >= 16.
 
 
 func bind_inset(rect: TextureRect) -> void:

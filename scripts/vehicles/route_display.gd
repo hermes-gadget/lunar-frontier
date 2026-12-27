@@ -50,24 +50,28 @@ var _cell_limit:=1.
 
 
 func build(survey:Chart,quality:int) -> void:
-	name="SurfacePlot"
-	disable_3d=true
-	gui_disable_input=true
-	render_target_update_mode=SubViewport.UPDATE_DISABLED
-	size_2d_override=Vector2i(640,320)
-	size_2d_override_stretch=true
 	_chart=survey
 	_clearance.setup(survey.game.yard.rocks)
 	survey.game.yard.rocks.cuts_changed.connect(_rocks_changed)
-	var ground:=ColorRect.new()
-	ground.name="Relief"
-	ground.size=Vector2(320.,320.)
 	_map.shader=SLOPES
 	_map.set_shader_parameter("elevation",survey.field.texture())
 	_map.set_shader_parameter("extent",Vector2(320.,320.)*METRES_PER_PIXEL)
 	_map.set_shader_parameter("metres_per_pixel",METRES_PER_PIXEL)
 	_map.set_shader_parameter("interval",2.)
 	_map.set_shader_parameter("overlay",1)
+	_screen(quality)
+
+
+func _screen(quality:int) -> void:
+	name="SurfacePlot"
+	disable_3d=true
+	gui_disable_input=true
+	render_target_update_mode=SubViewport.UPDATE_DISABLED
+	size_2d_override=Vector2i(640,320)
+	size_2d_override_stretch=true
+	var ground:=ColorRect.new()
+	ground.name="Relief"
+	ground.size=Vector2(320.,320.)
 	ground.material=_map
 	add_child(ground)
 	_plot=Node2D.new()
@@ -93,15 +97,20 @@ func in_cabin() -> bool:
 	return pilot.driving and not pilot.chase and not _chart.game.fabricator.operating()
 
 
-func sample(delta:float,enabled:bool) -> void:
+func _due(delta:float,enabled:bool) -> bool:
 	if not enabled:
 		render_target_update_mode=SubViewport.UPDATE_DISABLED
 		_delay=0.
-		return
+		return false
 	_delay-=delta
-	if _delay>1e-6:return
+	if _delay>1e-6:return false
 	_delay=maxf(0.,_delay+1./HZ[_zoom])
 	refreshes+=1
+	return true
+
+
+func sample(delta:float,enabled:bool) -> void:
+	if not _due(delta,enabled):return
 	read(_chart)
 	if _checked_at.distance_squared_to(_at)>196. or _revision!=_chart.game.yard.revision:
 		if _revision!=_chart.game.yard.revision or _clearance.cache_full():

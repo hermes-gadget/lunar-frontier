@@ -235,6 +235,10 @@ For a long unattended queue, connect a return belt from the output depot to the 
 
 ## Driving and clearing a route
 
+On the right-hand screen the nose points up. Follow the line of a recorded trail or steer towards the tracked survey mark. The grid is 50 m across each square. A barred amber diamond marks a rock in the tyre path. In tunnels the display drops the surface contours and shows surveyed passages. Check the windscreen for fresh cuts and overhead clearance.
+
+**Contact** counts planted tyres. Read the six marks like a plan of the rover, with the front axle at the top. A filled tyre grips, an amber slash indicates slip and an outline means the wheel is off the ground. Grade measures the slope along the vehicle in percent. Bank measures the roll in degrees.
+
 The display above Kestrel's cargo deck shows the heaviest material and the combined mass on board. Open **Cargo deck** for the full manifest. The rover can carry 1,100 kg before the suspension upgrade. Park close to a new build site to supply it directly.
 
 For a large delivery, build a modular rover chassis, then park on a level patch with six metres clear behind you. Step out and choose **Outrider R2 trailer → Attach**. The first 1,100 kg rides on Kestrel and the next 900 kg on its two-wheel trailer. The suspension kit raises total payload to 2,500 kg. Transfer or build from either end of the parked rig.

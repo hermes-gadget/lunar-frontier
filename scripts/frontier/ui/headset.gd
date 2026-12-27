@@ -23,6 +23,7 @@ var contrast:=false
 var _air:={}
 var _air_age:=-1.
 var _air_id:=0
+var _using_dash:=false
 var _ring_fast:=PackedVector2Array()
 var _ring_slow:=PackedVector2Array()
 
@@ -192,24 +193,27 @@ func _cabin()->Dictionary:
 	return _air
 
 func _vitals()->Rect2:
-	var box:=Rect2(35,span.y-187.,376.,153.)
+	_using_dash=w.freight.driving and not w.freight.chase and w.freight.console.speed_in_view(w.camera,4. if _using_dash else 16.)
+	var left:=20. if _using_dash else 159.
+	var box:=Rect2(35,span.y-187.,left+217.,153.)
 	var p:=box.position
 	var centre:=p+Vector2(79,77)
-	var ticks:=p+Vector2(159,69)
-	var top:=p+Vector2(159,26)
+	var ticks:=p+Vector2(left,69)
+	var top:=p+Vector2(left,26)
 	var signpos:=p+Vector2(7,-5)
 	var pad:=box
 	_plaque(box,Color("111a1ef2"),13.)
 	_drilled(p+Vector2(15,14))
 	_drilled(box.end-Vector2(14,12))
-	line(p+Vector2(158,45),p+Vector2(355,45),EDGE,1.5)
+	line(p+Vector2(left-1.,45),p+Vector2(left+196.,45),EDGE,1.5)
 	var load:float=w.pilot.load_kg()
 	var cap:float=w.pilot.load_limit
 	if w.freight.riding:
 		var info:Dictionary=w.freight.instruments()
 		var speed:float=info.speed
-		_instrument(centre,absf(speed)/info.get("limit",16.),warn if speed<-.2 else ok,
-			"speed",str(roundi(speed*3.6)),"km/h")
+		if not _using_dash:
+			_instrument(centre,absf(speed)/info.get("limit",16.),warn if speed<-.2 else ok,
+				"speed",str(roundi(speed*3.6)),"km/h")
 		clipped(top,info.name,18,200,CERAMIC,SMALL)
 		if w.freight.driving:
 			var power:float=w.freight.indicated_kw

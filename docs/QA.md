@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Kestrel instruments • 27 Dec.** In the Low 1024 × 768 cockpit, tracking a survey fix, changing to aft camera and returning to chase passed 40 checks. A 2560 × 1440 Forward+ still showed the live contour chart, heading and six wheel glyphs in the cabin. The instrument rig passed 1,071 checks, the recorder 356, terrain 757 and route edits 55. These are instrument and framing checks. Neither a still nor running with a fixed clock measures GPU frame rate.
+
 **Reading a route** — `rail_review.gd` passed 36 Low checks at 1280 × 720. After commissioning a 2,628 m line, the test typed both station names into Dispatch, selected the service with the controller, checked both unpowered feeds, tracked the origin and renamed it again. The map pin and dispatch record agreed. A 1024 × 768 run passed 35 checks before the shorter outage warning was added. The independent yard passed 68 checks. The shared text-entry suite passed 35. The original pilot’s pipe checkpoint passed another 22 checks in `reroute.gd`.
 
 **Kestrel controls** — On Low at 1280 × 720 and 1024 × 768, `ride_pin.gd` passed 29 checks at each size. The water-ice pulse retired on opening the atlas, unrelated notices survived the same action and the selected ice deposit stayed fixed on switching cameras and reloading. The mounted display converted +4 and −2 m/s to +14.4 and −7.2 km/h. An unmounted rover keeps its etched SI scale.

@@ -15,6 +15,7 @@ const MAX_REGEN_KW:=18.
 const CELL_KWH:=.94
 const JACK_KWH:=.01 # Hydraulic pump cycle including recovery and stowing.
 const COCKPIT_PITCH:=-.212
+const CabMap:=preload("res://scripts/frontier/ui/cab_map.gd")
 var w:Node
 var cards:={
 	"kestrel":{"name":"Kestrel S6","era":2,"category":"Vehicles","cost":{"chassis":1,"motor":2,"traction":1},
@@ -94,7 +95,10 @@ func install(p:Dictionary)->void:
 	hands=Hands.new()
 	add_child(console)
 	add_child(hands)
-	console.setup(rover,w.quality,true)
+	if console.setup(rover,w.quality,true) and DisplayServer.get_name()!="headless":
+		var plot:=CabMap.new()
+		plot.setup(w,w.quality)
+		console.mount_plot(plot)
 	hands.setup(rover,w.quality)
 	hands.sample(0.,0.,false,false)
 	_last=p.pos
@@ -413,8 +417,11 @@ func _camera(dt:float)->void:
 	else:
 		var eye:=rover.eye_transform()
 		eye.basis=eye.basis.orthonormalized()
-		# Give a seated operator a view over the instrument coaming.
-		eye.origin+=eye.basis*Vector3(0.,.070,-.125)
+		# Lean slightly towards the centre console on narrow displays.
+		# Keep the same forward axis and the player's chosen field of view.
+		var aspect:float=w.camera.get_viewport().get_visible_rect().size.aspect()
+		var lean:=clampf((1.73-aspect)*.44,0.,.185)
+		eye.origin+=eye.basis*Vector3(lean,.070,-.125)
 		var heading:=Basis(Vector3.UP,rover.rotation.y)
 		eye.basis=eye.basis.slerp(heading,w.stabilise*.7)*Basis.from_euler(Vector3(pitch,yaw,0))
 		w.camera.transform=eye

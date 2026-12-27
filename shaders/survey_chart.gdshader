@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D height_field : filter_linear, repeat_disable;
 uniform vec2 origin;
+uniform vec2 map_right = vec2(1.0,0.0);
 uniform vec2 extent;
 uniform float interval;
 uniform float grid;
@@ -18,7 +19,8 @@ float contour(float h, float width) {
 	return (1.0-smoothstep(0.0,width,distance_px))*(1.0-smoothstep(0.18,0.42,increment));
 }
 void fragment() {
-	vec2 p = origin + (UV-0.5)*extent;
+	vec2 delta=(UV-0.5)*extent;
+	vec2 p=origin+delta.x*map_right+delta.y*vec2(-map_right.y,map_right.x);
 	float y = height(p);
 	float e = max(4.,extent.x*.001);
 	vec2 grade = vec2(height(p-vec2(e,0.))-height(p+vec2(e,0.)),
