@@ -171,6 +171,10 @@ func credit_construction(order:Dictionary,ids:Array)->void:
 
 func target_items(order:Dictionary)->Dictionary:
 	var count:int=order.get("n",1)
+	if order.has("tech"):
+		var key:String=order.tech
+		if key not in w.career.TECH or w.career.has(key):return {}
+		return w.career.TECH[key][3].duplicate()
 	if order.has("quarters"):
 		var goals:={}
 		for key in suite_order(order).parts:
@@ -193,6 +197,7 @@ func target_items(order:Dictionary)->Dictionary:
 	return {}
 
 func target_name(order:Dictionary)->String:
+	if order.has("tech") and order.tech in w.career.TECH:return w.career.TECH[order.tech][1]
 	if order.has("quarters"):return suite_order(order).title
 	if order.has("template") and order.template>=0 and order.template<templates.size():return templates[order.template].name
 	if order.get("design","") in cards:return cards[order.design].name

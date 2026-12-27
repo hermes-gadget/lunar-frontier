@@ -119,8 +119,12 @@ func target(id:int)->bool:
 	approach.y=0
 	var size:Vector3=w.works.dimensions(site)
 	var front:=approach.normalized()*minf(size.x,size.z)*.42
-	for offset in [Vector3.UP*.96,Vector3.UP*1.75,Vector3.UP*.44,Vector3.UP*2.6,Vector3.UP*.18,
-			front+Vector3.UP*size.y*.75,front+Vector3.UP*size.y*.9,front+Vector3.UP*size.y*.4]:
+	var points:=[Vector3.UP*.96,Vector3.UP*1.75,Vector3.UP*.44,Vector3.UP*2.6,Vector3.UP*.18,
+			front+Vector3.UP*size.y*.75,front+Vector3.UP*size.y*.9,front+Vector3.UP*size.y*.4]
+	# A freight lane is open in the middle. Use the near edge of the
+	# walkable deck when the sight line goes straight through the gate.
+	if site.kind in ["terminal","station","hopper"]:points.append(front*.76+Vector3.UP*.1)
+	for offset in points:
 		await face(site.pos+offset)
 		await wait(5)
 		if w.work.tool!="" and w.work.target==id or w.work.tool=="" and w._target==id:return true

@@ -45,10 +45,10 @@ func dispatch()->bool:
 	if not await reload():return false
 	return verify(w.net.machines[mill].jobs.size()>1,"Restore a full assembly queue")
 
-func pit_stop(refill_only:=false,shore:=false)->bool:
+func enter_home(from_east:=false)->bool:
 	var entry:Vector3=w.hab.entry(home)
 	var center:Vector3=w.works.sites[home].pos
-	if not await walk(surface(entry+Vector3(10 if refill_only else -10,0,2)),.7):return false
+	if not await walk(surface(entry+Vector3(10 if from_east else -10,0,2)),.7):return false
 	if not await walk(surface(entry+Vector3.BACK*1.2),.4,false):return false
 	await look(0.,.032)
 	await wait(12)
@@ -60,7 +60,11 @@ func pit_stop(refill_only:=false,shore:=false)->bool:
 	await tap(KEY_E)
 	await wait(350)
 	if not await walk(center+Vector3.BACK*2,.5,false):return false
-	if not verify(w.actor.comfortable,"Suit stows on the second visit"):return false
+	return verify(w.actor.comfortable,"Suit stows on the second visit")
+
+func pit_stop(refill_only:=false,shore:=false)->bool:
+	var center:Vector3=w.works.sites[home].pos
+	if not await enter_home(refill_only):return false
 	if refill_only:
 		await capture("92-recharge")
 		# Weather advisories end a shift early. Acknowledge the stop and

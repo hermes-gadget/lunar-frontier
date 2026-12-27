@@ -84,6 +84,10 @@ Keep both rooms powered and breathable. During Water and Air, Inez calls as soon
 
 In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Supply two survey masts with power for Noor. If you have a spare corner in a furnished module, scroll down to plan just the missing fixture. Each combined list tracks the pieces you install. Use the status beside each fixture to check pressure, power and access after building.
 
+### Upgrade the field kit
+
+Open **Field desk → Research**. Each technology lists its work station, era and missing parts. Choose **Plan parts** to price it and track the components on the visor. Switch between field recipes and factory production in the bill. Once you have the goods at a powered, breathable station, choose **Install**. The workbench in Hearth or the research wing can fit Geology. Its optics extend the survey to cave openings and underground discoveries.
+
 ## Repeat a build
 
 Open **Field desk → Design library → Record a design**. Select each installed piece with Interact and tap Survey to review the selection. The first piece sets the handle. Even if you start upstairs, the lower support snaps to the ground. Include machines, decks, signs and their internal lines. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.

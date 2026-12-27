@@ -187,7 +187,7 @@ func populate(b)->void:
 				_recipe(b,r)
 		"plan":
 			var title:String=w.works.target_name(b.context)
-			var label:="Parts planner" if b.context.has("shipment") else "Parts planner   /   ×%d"%b.quantity()
+			var label:="Parts planner" if not b.has_amount() else "Parts planner   /   ×%d"%b.quantity()
 			b.heading(title,label,["Bill","Components","Processes","Capacity","On site"],false)
 			var local:Dictionary=w.works.workshop_stock(w.actor.position)
 			var available:Dictionary=local.total

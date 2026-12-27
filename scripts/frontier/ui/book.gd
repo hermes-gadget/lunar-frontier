@@ -235,10 +235,26 @@ func _crew()->void:
 func _research()->void:
 	heading("Research","Settlement science",["Technology","Alternate methods","Finds"])
 	if tab==0:
+		var local:Dictionary=w.works.available(w.actor.position)
 		for k in Career.TECH:
 			var t:Array=Career.TECH[k]
-			var here:bool=w.career.room_here(w,t[2])
-			row("tech/"+k,t[1],Career.ERAS[t[0]]+"  /  "+w.works.cards[t[2]].name,t[4]+"\n\n"+w.goods(t[3])+"\n\n"+("Station in range" if here else "Work from inside the corresponding room."),"Install" if not w.career.has(k) else "","","FITTED" if w.career.has(k) else "RESEARCH")
+			var terms:Dictionary=w.career.research_terms(w,k,local)
+			var fitted:bool=w.career.has(k)
+			var station:String=w.works.cards[t[2]].name
+			var missing:Dictionary=terms.missing
+			var state:="ERA %02d"%(t[0]+1) if not terms.available else "NEED PARTS" if not missing.is_empty() else "STATION" if not terms.here else "READY"
+			var info:String=t[4]
+			if fitted:
+				info+="\n\nInstalled in this settlement."
+			else:
+				info+="\n\n"+("Available from "+Career.ERAS[t[0]]+"\n" if not terms.available else "")
+				if w.sandbox:info+="Sandbox installation"
+				elif terms.here:info+=station+" in range"
+				elif t[2]=="workbench":info+="Install inside Hearth or the Research wing."
+				else:info+="Install in a powered, breathable room with a "+station+"."
+				info+="\n\nRequired    "+w.goods(t[3])
+				info+="\n\nMissing here    "+w.goods(missing) if not missing.is_empty() else "\n\nLocal stock complete"
+			row("tech/"+k,t[1],Career.ERAS[t[0]]+"  /  "+station,info,"" if fitted else "Install" if terms.ready else "Plan parts","Plan parts" if terms.ready else "","FITTED" if fitted else state,OKAY if fitted or terms.ready else TEXT)
 	elif tab==1:
 		for r in w.net.recipes.values():
 			if not r.alternate:continue
@@ -286,7 +302,12 @@ func invoke(id:String,aux:bool)->void:
 				var k:=id.substr(5)
 				if w.career.outstanding().has(k):child("plan",{"item":k,"n":w.career.outstanding()[k]})
 		"research":
-			if id.begins_with("tech/"):tip(w.career.research(w,id.substr(5)))
+			if id.begins_with("tech/"):
+				var key:=id.substr(5)
+				var terms:Dictionary=w.career.research_terms(w,key,w.works.available(w.actor.position))
+				if not w.career.has(key) and (aux or not terms.ready):
+					child("plan",{"tech":key,"n":1})
+				else:tip(w.career.research(w,key))
 			elif id.begins_with("method/"):tip(w.ops.analyse(id.substr(7)))
 		"shift":
 			close()
@@ -304,7 +325,7 @@ func invoke(id:String,aux:bool)->void:
 func has_amount()->bool:
 	if page=="configure":return tab==1
 	if page=="transfer" and current().get("id","")=="supply":return false
-	if page=="plan" and context.has("shipment"):return false
+	if page=="plan" and (context.has("shipment") or context.has("tech")):return false
 	return (page=="craft" and tab!=2) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:

@@ -61,13 +61,24 @@ func record(key:String,n:=1)->void:counts[key]=counts.get(key,0)+n
 func has(key:String)->bool:return tech.has(key)
 func name_for()->String:return ERAS[era]
 
-func research(w:Node,key:String)->String:
+func research_terms(w:Node,key:String,local:Dictionary)->Dictionary:
 	var t:Array=TECH[key]
+	var here:bool=w.sandbox or room_here(w,t[2])
+	var available:bool=w.era()>=t[0]
+	var missing:Dictionary={} if w.unlimited else Supply.shortfall(t[3],local)
+	return {"here":here,"available":available,"missing":missing,
+		"ready":here and available and missing.is_empty() and not has(key)}
+
+func research(w:Node,key:String)->String:
 	if has(key):return "Already installed"
-	if w.era()<t[0]:return "Available in "+ERAS[t[0]]
-	if not w.sandbox and not room_here(w,t[2]):return "Work inside a breathable room with a "+w.works.cards[t[2]].name
+	var t:Array=TECH[key]
+	var terms:=research_terms(w,key,w.works.available(w.actor.position))
+	if not terms.available:return "Available in "+ERAS[t[0]]
+	if not terms.here:return "Work inside a breathable room with a "+w.works.cards[t[2]].name
+	if not terms.missing.is_empty():return "Need "+w.goods(terms.missing)
 	if not w.works.spend(w.actor.position,t[3]):return "Need "+w.goods(t[3])
 	tech[key]=true
+	if w.pilot.checklist.get("tech")==key:w.pilot.checklist.clear()
 	if key=="logistics":w.pilot.load_limit=195.
 	return "Installed · "+t[1]
 

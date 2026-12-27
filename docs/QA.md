@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+The optional Geology route (`optics`) passed 51 checks on Low starting from the staffed research wing. The engineer priced an upgrade with the portable recipe preference, mined iron and silica, made the components, returned to the original workbench and installed the optics. Exactly three glass and two wire left the pack. Trying again cost nothing. The upgrade and cleared parts list survived reload. The industry and crew groups passed 175 and 36 checks.
+
+In one clean replay the operator sighted through the open centre of the Tern exchange. The test now also aims at the near deck. From the same `shore` checkpoint, `provisions` passed 75 headless and 79 Low checks with 131.5 kg of supplies and the kit estimate available. The input path still needs a physical hit on the exchange.
+
 The obstacle camera passed 13 checks on Low using an independent player's Manual 03 copy. The camera climbed to 11.10 m above the rover datum on approach and settled to 5.35 m in reverse. The adjusted cockpit viewpoint remained within 17 cm of the seat reference. The new laboratory's 1920 × 1080 High capture shows the remote exchange marker below the compass with the centre aisle and crop bench clear.
 
 On Low, `cultivation` and `research` added 92 and 74 checks. A shadow warning interrupted the first recharge, so the operator stayed inside and checked the gauge again. Two furnace orders, four press orders, three purifier orders and six precision orders converted local stock and incoming ice into electronics, propagation equipment and growth media. The engineer brought 76.6 kg back to Hearth and connected a second living module behind the first. A cartridge covered the 74-unit air shortfall and reserve. Sam arrived only after the bench and crop rack were accessible. Two specialists, their stations and the completed order survived reload at 12,073 seconds on the accelerated campaign clock.
