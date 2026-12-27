@@ -3,7 +3,7 @@ extends "res://tests/frontier/separation.gd"
 ## installs its own pair of 40 kW cores using existing manufacturing lines.
 const CORES:={"design/fission":2,"design/radiator":2,"item/tube":1}
 
-func yard_order(lines:Dictionary,shot:String)->bool:
+func yard_order(lines:Dictionary,shot:String,feeds:Array=[])->bool:
 	await tap(KEY_TAB)
 	if not await pick("packing"):return false
 	if not w.pilot.packing.is_empty():
@@ -24,7 +24,14 @@ func yard_order(lines:Dictionary,shot:String)->bool:
 	var targets:Dictionary=w.works.target_items(w.pilot.checklist)
 	var plan:Dictionary=w.net.plan_bundle(targets,w.era(),w.works.workshop_stock(w.actor.position).total)
 	print("ORDERS  ",targets,"   ",plan.runs,"   missing ",plan.missing)
-	return verify(w.pilot.checklist.has("packing") and plan.missing.is_empty(),"Supply the new construction from local stock")
+	for key in plan.missing:
+		if not verify(key in feeds,"Unexpected shortage of "+key):return false
+		var ready:=false
+		for source in w.net.machines.values():
+			if source.kind=="digger" and source.ore==key and source.enabled and w.works.power(source.id):
+				ready=true
+		if not verify(ready,"Powered upstream supply of "+key):return false
+	return verify(w.pilot.checklist.has("packing"),"Track the construction bill")
 
 func pipe_walk(x:float,z:float)->bool:
 	key(KEY_CTRL,true)

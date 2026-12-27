@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The Low campaign now commissions Harrier with locally made parts. A filtered line takes overflow ice up to the old mezzanine. The ground floor can then accept the electronics for mission control. Two walks to the bench behind the tank farm supply the integration hall, control room and launch apron.
+
 The field instruments now use photographs of the cargo and construction models. Ten shortcuts can be assigned, replaced and cleared from the wheel. The suit, a breathable room and the driver’s seat have separate readouts. Workstations can reserve the inputs for a single order and transfer surplus solids back to a nearby engineer.
 
 The field kit and scanner use an illustrated dial. The survey screen has new Blender studies of all eight scanner minerals, pack and stored counts, and the range to the nearest stored stack. Shared vector symbols are ready for other field instruments.

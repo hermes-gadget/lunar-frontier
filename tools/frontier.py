@@ -112,6 +112,11 @@ LEGS = {
     "glass_trunk": ("glass_trunk", []),
     "glass_power": ("glass_power", []),
     "glass_delivery": ("glass_delivery", []),
+    "orbital_works": ("orbital_works", []),
+    "cold_overflow": ("cold_overflow", []),
+    "orbital_shift": ("orbital_shift", []),
+    "integration_hall": ("integration_hall", []),
+    "launch_bench": ("launch_bench", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
