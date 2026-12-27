@@ -261,10 +261,11 @@ func accept(id := "", point := Vector2.ZERO) -> void:
 		if k=="pause":
 			tip("Pause stays on Esc and Menu so you can always return.")
 			return
-		if bind_pad and inputs.buttons[k]<0:
+		var owner:String=Inputs.pad_owner(k) if bind_pad else k
+		if bind_pad and inputs.buttons[owner]<0:
 			tip("Stick directions and triggers have fixed analogue functions.")
 			return
-		bound_to=k
+		bound_to=owner
 		_confirm("bind")
 	elif id.begins_with("preset:") and k=="preset":
 		prefs.set_preset(int(id.get_slice(":",1)))

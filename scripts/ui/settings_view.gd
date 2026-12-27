@@ -220,7 +220,7 @@ static func _binding(b,r:Rect2,k:String,index:int)->void:
 		var cell:=Rect2(r.position+Vector2.RIGHT*r.size.x*.5*j,Vector2(r.size.x*.5,r.size.y))
 		b.area(cell,id,index)
 		var hot:bool=(b.selected==index and b.bind_pad==pad) or (b._pointed==index and b.hovered==id)
-		var fixed:bool=k=="pause" or (pad and b.inputs.buttons[k]<0)
+		var fixed:bool=k=="pause" or (pad and b.inputs.buttons[b.Inputs.pad_owner(k)]<0)
 		var cap:=cell.grow_individual(-4.,-5.,-4.,-5.)
 		var ink:=D.LIGHT if hot else DISABLED if fixed else D.INK
 		var label:String=b.inputs.pad_name(k) if pad else b.inputs.key_name(k)
@@ -256,6 +256,10 @@ static func _explain(b,k:String)->String:
 	var prefs=b.prefs
 	if b.section==5:
 		if k=="pause":return "Esc and Menu stay assigned to Pause so you can always return."
+		if b.bind_pad and k in ["inventory","right"]:
+			return "This button opens your pack on foot and rotates a piece during placement. Changing it updates both actions."
+		if b.bind_pad and k=="left":
+			return "Hold this button on foot for Quick Build. During placement it rotates a piece to the left."
 		if b.bind_pad and b.inputs.buttons[k]<0:return "This input uses a fixed stick direction or analogue trigger. Its keyboard binding can still change."
 		return "Choose a key or gamepad button to reassign. If another action uses it, the two actions swap controls."
 	if b.section==2:return "Changes are audible immediately. Set the level to zero to mute this channel."
@@ -308,7 +312,10 @@ static func dialog(b)->void:
 			var note:="The previous mode will return in %d seconds."%ceili(b.prefs.trial_remaining)
 			F.confirm(b,"Keep this display mode?",note,"Keep display","ok",b.choice,"desk","Revert")
 		"bind":
-			var inner:=F.notice(b,b.Inputs.ACTIONS[b.bound_to][0],"inputs",Vector2(850.,379.))
+			var title:String=b.Inputs.ACTIONS[b.bound_to][0]
+			if b.bind_pad and b.bound_to=="right":title="Inventory and rotate right"
+			if b.bind_pad and b.bound_to=="left":title="Quick Build and rotate left"
+			var inner:=F.notice(b,title,"inputs",Vector2(850.,379.))
 			var text:="Press a gamepad button." if b.bind_pad else "Press a key or mouse button."
 			var p:=inner.position+Vector2.DOWN*23.
 			b.copy(p,text,28,D.INK,b.strong)

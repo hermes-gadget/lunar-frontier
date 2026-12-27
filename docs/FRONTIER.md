@@ -381,4 +381,6 @@ During flight press **V** or **D-pad down** to switch between the director, grou
 | Survey view, driving camera or flight camera | V | D-pad down |
 | Pause and save | Esc | Menu |
 
+On a controller, **Inventory** and **Rotate right** share one button. Use either row under Settings → Bindings to change both. The rotate-left button opens Quick Build when held on foot. With a keyboard the pack and rotation keys are independent.
+
 Quick save with F5. Press F9 twice to confirm a quick load. You can also save and load through the pause menu. The display, audio and input menus let you adjust individual settings. A separate profile keeps test colonies isolated.

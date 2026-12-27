@@ -113,6 +113,7 @@
 | F107 | The visor kept asking for the atlas after the player pinned a scan. The dashboard also disagreed with the visor’s speed scale. | Consume just the survey notice on opening the chart. Fit a matching km/h scale on the pilot display and check reverse speed as well as forward speed. |
 | F108 | The passenger board could show a custom station name while Dispatch still used a number. Freight dropped the second station entirely on long routes. | Read names from the installed site. Add stop and signal lettering, track the origin by site ID and put each endpoint on its own line above the feed status. |
 | F109 | Kestrel in the expanded region had no live route instrument. At narrow viewing angles the seated driver could also lose the speed dial. | Feed the monitor from the survey grid, recorded trail, hazard probe and six real contact patches. Skip sampling when out of view and show speed whenever the physical dial falls outside the frame. |
+| F110 | The Inventory binding looked disabled and claimed to be analogue even though D-pad right opened the pack. | Let either gamepad row edit the one shared binding. Show its current value everywhere and keep keyboard bindings independent. Checked in Settings, on foot and during construction. |
 
 ## Original campaign archive
 

@@ -270,8 +270,14 @@ func key_name(op: String) -> String:
 	return OS.get_keycode_string(local if local != KEY_NONE else (code as Key))
 
 
+## The same physical control has different jobs in the field and with a
+## build ghost. Keep just one owner in the saved map and when swapping.
+static func pad_owner(op:String)->String:
+	return "right" if op=="inventory" else op
+
+
 func pad_name(op: String) -> String:
-	var code: int = buttons[op]
+	var code: int = buttons[pad_owner(op)]
 	if code<0: return KEYS.get(op,"—")
 	return PAD_LABELS.get(code,"J%d" % code)
 

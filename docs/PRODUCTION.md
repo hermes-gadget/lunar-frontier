@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The Inventory row under gamepad bindings now shows and reassigns the actual button shared with right rotation. The swap dialog names both actions. The settings pages explain how the same controls behave on foot and with a placement projection.
+
 Kestrel now shows a rotating relief chart and six independent tyre contacts in the physical right-hand display. The plotted course follows the current survey fix or trail. Underground the driver sees known galleries instead of the hillside above. Seated framing and a fallback speed readout keep the gauges usable in narrower views.
 
 Stations, exchanges, launch pads and signals take names directly in Dispatch. Freight in the Polar Atlas shows both ends and distinguishes an offline origin, destination or pair. The Kestrel cab and visor agree on road speed, and the current campaign badge follows the engineer between the programme book and visor.

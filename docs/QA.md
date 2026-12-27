@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Shared controller button • 27 Dec.** An independent Frost Basin pilot on Low found a dash and a false analogue warning for Inventory in Settings. A clean input run rebound the pack to right-stick click, tested the displaced lamp, opened Inventory on foot and turned Hearth during placement. The keyboard retained separate keys. The headless run passed 20 checks and the 1280 × 720 Low run passed 28 with captures of the binding, swap dialog, inventory and projection. All 304 preference checks passed. Controller events here were injected. A physical device remains a separate check.
+
 **Kestrel instruments • 27 Dec.** In the Low 1024 × 768 cockpit, tracking a survey fix, changing to aft camera and returning to chase passed 40 checks. A 2560 × 1440 Forward+ still showed the live contour chart, heading and six wheel glyphs in the cabin. The instrument rig passed 1,071 checks, the recorder 356, terrain 757 and route edits 55. These are instrument and framing checks. Neither a still nor running with a fixed clock measures GPU frame rate.
 
 **Reading a route** — `rail_review.gd` passed 36 Low checks at 1280 × 720. After commissioning a 2,628 m line, the test typed both station names into Dispatch, selected the service with the controller, checked both unpowered feeds, tracked the origin and renamed it again. The map pin and dispatch record agreed. A 1024 × 768 run passed 35 checks before the shorter outage warning was added. The independent yard passed 68 checks. The shared text-entry suite passed 35. The original pilot’s pipe checkpoint passed another 22 checks in `reroute.gd`.
