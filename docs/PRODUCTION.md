@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+[First Breath](FOOTAGE.md) shows the new opening, first line, underground and rail journeys and paid departure in 36.8 seconds. The recorder and edit are in source control. The movie, English captions and shot report stay in the local distribution directory.
+
 The post-departure spaceport offers three optional service trials. They measure single turns, changes of pad and a sustained three-delivery watch against the colony clock. Results come from existing receipts. Each first success unlocks a print in every cabin.
 
 Haul estimates separate what the shipment recipes need from how much the installed machines still have to extract. The Service page keeps that count in view while reviewing a borer or surface miner for removal.

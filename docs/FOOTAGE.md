@@ -2,6 +2,30 @@
 
 The films use live Godot renders of Lunar Frontier and original audio. Their MP4 files stay in the local `dist/` folder. The [gallery](GALLERY.md) shows stills from the game.
 
+## First Breath • Expansion 2.0
+
+A 36.8 s cut through Nadir’s landing, Hearth, a moving Kestrel, the first production line, a gallery, the Switchback and flight three. The [new gallery](GALLERY.md) includes the pressure test and the view after departure. This film contains the ending.
+
+The [Godot recorder](../tests/frontier/field_reel.gd) follows the playable opening and reads copies of six paid [campaign checkpoints](CAMPAIGN_QA.md#reproduce-the-campaign-and-check-the-evidence). The [edit](../tools/expedition_reel.py) uses the project’s existing Ignition mix and title artwork. The captures are Medium at 1280 × 720 on the compatibility renderer. The first 1,008 frames are gameplay, including the countdown overlay. The final 96 frames are the title. Each in-shot capture is separated by two 60 Hz physics ticks. Time between shots is cut.
+
+### Reproduce the new cut
+
+Use Linux, Godot 4.8, the Python and FFmpeg tools listed below, and a completed run of the standard campaign. The landing and engineering shots are recorded separately from the launch. Leave time for the 1,008 exposures, especially on a software renderer.
+
+```bash
+tools/lf --headless --import
+journey="$PWD/build/frontier/standard-journey"
+reel="$(mktemp -d /tmp/lf-capture-XXXXXXXX)"
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+tools/expedition_reel.py "$reel" --capture "$journey"
+tools/expedition_reel.py "$reel" --out dist
+tools/expedition_reel.py --verify dist/Lunar-Frontier-First-Breath.mp4
+```
+
+The capture step checks the hash of each required save. Use `--only` with one or more group names to record a subset in fresh subdirectories. The groups are `down`, `opening`, `drive`, `road`, `line`, `cave`, `train` and `flight`. Run the script without arguments to list the exposure ranges. Keep the CSV clock with each group. The encoder writes an MP4, a JSON shot report and optional English subtitles in a separate `.en.srt` file. Verification decodes the video and audio, checks all presentation times, then compares 320 × 180 pictures within shots to flag repeated frames.
+
+## Original campaign films
+
 | Cut | Length | What to look for |
 |---|---:|---|
 | Ignition v2 | 36.8 s | Opening countdown, airlock, machinery and Kestrel, two full Tern passes, then a pause before the engine catches |
@@ -11,7 +35,7 @@ The films use live Godot renders of Lunar Frontier and original audio. Their MP4
 
 The current camera is the default for fresh renders. The delivered `Lunar-Frontier-Ignition-v2.mp4` and `Lunar-Frontier-Trailer-v2.mp4` also have copies under the default filenames without `-v2`. The [motion measurements](QA.md#freight-camera-and-ignition-recut) cover each cut.
 
-## Reproduce on Linux
+### Reproduce the original films on Linux
 
 Use a clean checkout. The [usual engine wrapper](../README.md) needs Godot 4.8 with the Vulkan Forward+ renderer. Install Xvfb, xauth, util-linux, Python 3.10+, NumPy, Pillow, OpenCV for Python and FFmpeg with libx264, AAC and mov_text support. Use a disk with at least 15 GB free. The images are full-size PNGs. Leave the display lock shared with any other running visual tests.
 
