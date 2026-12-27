@@ -3,10 +3,14 @@ extends RefCounted
 ## Group by surface and profile so long runs cost a handful of draw calls.
 const Solid=preload("res://scripts/structures/solid.gd")
 const Rail=preload("res://assets/industry/rail.glb")
+const RailFar=preload("res://assets/industry/rail_far.glb")
+const Detail=preload("res://scripts/frontier/industry/detail.gd")
 const TINT:={"shell":"e6dfce","alloy":"86909a","dark":"26333f","rubber":"171c27",
 	"copper":"c47042","amber":"ff701f","water":"44b6c1","glow":"aae9de","cold":"355a78"}
 var groups:={}
 var meshes:={}
+var _profiles:={}
+var _coarse:={}
 
 
 func _primitive(shape:String,finish:String)->Mesh:
@@ -16,6 +20,7 @@ func _primitive(shape:String,finish:String)->Mesh:
 		var rig:=Rail.instantiate()
 		var part:MeshInstance3D=rig.find_child("RailSpan" if shape=="rail" else "RailSupport",true,false)
 		meshes[key]=part.mesh
+		_profiles[part.mesh]=shape
 		rig.free()
 		return meshes[key]
 	var mesh:PrimitiveMesh
@@ -40,6 +45,38 @@ func _primitive(shape:String,finish:String)->Mesh:
 		mat.emission_energy_multiplier=1.7
 	mesh.material=mat
 	meshes[key]=mesh
+	_profiles[mesh]=shape
+	return mesh
+
+func _distant(shape:String)->Mesh:
+	if shape in _coarse:return _coarse[shape]
+	if shape in ["rail","support"]:
+		var rig:=RailFar.instantiate()
+		var part:MeshInstance3D=rig.find_child("RailSpan" if shape=="rail" else "RailSupport",true,false)
+		_coarse[shape]=part.mesh
+		rig.free()
+		return _coarse[shape]
+	var mesh:PrimitiveMesh
+	match shape:
+		"tube":
+			var tube:=CylinderMesh.new()
+			tube.height=1.
+			tube.radial_segments=10
+			tube.rings=0
+			mesh=tube
+		"dome":
+			var sphere:=SphereMesh.new()
+			sphere.radial_segments=10
+			sphere.rings=4
+			mesh=sphere
+		_:mesh=BoxMesh.new()
+	var mat:=StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	mat.vertex_color_is_srgb=true
+	mat.roughness=.41
+	mat.metallic=.36
+	mesh.material=mat
+	_coarse[shape]=mesh
 	return mesh
 
 
@@ -55,7 +92,8 @@ func rod(a:Vector3,b:Vector3,width:float,finish:String)->void:
 	put("tube",finish,(a+b)*.5,Vector3(width,span,width),Basis(Quaternion(Vector3.UP,a.direction_to(b))))
 
 
-func flush(node:Node3D)->void:
+func flush(node:Node3D,distance:=false)->void:
+	var profiles:={}
 	for mesh:Mesh in groups.keys():
 		var list:Array=groups[mesh]
 		var mm:=MultiMesh.new()
@@ -66,8 +104,43 @@ func flush(node:Node3D)->void:
 		var part:=MultiMeshInstance3D.new()
 		part.multimesh=mm
 		node.add_child(part)
+		if distance and (not mesh is PrimitiveMesh or not mesh.material.emission_enabled):
+			var shape:String=_profiles[mesh]
+			if shape not in profiles:profiles[shape]=[]
+			profiles[shape].append(part)
+	for shape:String in profiles:
+		_batch(node,shape,profiles[shape])
 	groups.clear()
 
+func _batch(node:Node3D,shape:String,parts:Array)->void:
+	# Distant fittings share a profile, with the finish on each instance.
+	# Keep glowing flow arrows and controller lamps on the original finish.
+	if shape=="box" and parts.size()==1:return
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=_distant(shape)
+	mm.use_colors=mm.mesh is PrimitiveMesh
+	var count:=0
+	for part in parts:count+=part.multimesh.instance_count
+	mm.instance_count=count
+	var offset:=0
+	var box:=AABB()
+	for part in parts:
+		var mesh:Mesh=part.multimesh.mesh
+		var source:=mesh.get_aabb()
+		for at:Transform3D in groups[mesh]:
+			var bounds:=at*source
+			box=box.merge(bounds) if offset else bounds
+			mm.set_instance_transform(offset,at)
+			if mm.use_colors:mm.set_instance_color(offset,mesh.material.albedo_color)
+			offset+=1
+	var distant:=MultiMeshInstance3D.new()
+	distant.multimesh=mm
+	box=box.grow(.06)
+	for part in parts:part.custom_aabb=box
+	distant.custom_aabb=box
+	node.add_child(distant)
+	Detail.pair(node,parts,distant)
 
 func _drum(pos:Vector3,w:float,h:float,surface:String)->void:
 	put("tube",surface,pos+Vector3.UP*h*.5,Vector3(w,h,w))
@@ -82,7 +155,7 @@ func _drum(pos:Vector3,w:float,h:float,surface:String)->void:
 			put("box","dark",tube+Vector3.UP*h*fraction,Vector3(.1,.09,.12))
 
 
-func equipment(kind:String,size:Vector3)->Node3D:
+func equipment(kind:String,size:Vector3,distance:=false)->Node3D:
 	var node:=Node3D.new()
 	var body:=Solid.fixed(node,"Process skid")
 	Solid.box(body,Vector3.UP*size.y*.5,size-Vector3(.15,0,.15))
@@ -148,7 +221,7 @@ func equipment(kind:String,size:Vector3)->Node3D:
 	for i in 6:
 		put("box","alloy",face+Vector3(-.13,-.16-i*.05,.18),Vector3(.35,.024,.03))
 	rod(face+Vector3(.21,-.24,.18),face+Vector3(.21,-.24,.27),.17,"amber")
-	flush(node)
+	flush(node,distance)
 	return node
 
 
@@ -162,7 +235,7 @@ static func mounting_height(m:Dictionary)->float:
 	return .17
 
 
-func insulator(m:Dictionary,socket:Vector3)->Node3D:
+func insulator(m:Dictionary,socket:Vector3,distance:=false)->Node3D:
 	var node:=Node3D.new()
 	node.position=socket
 	var depth:float=socket.y-m.pos.y-mounting_height(m)
@@ -179,7 +252,7 @@ func insulator(m:Dictionary,socket:Vector3)->Node3D:
 		rod(centre-Vector3.UP*.016,centre+Vector3.UP*.016,.23,"shell")
 	put("tube","amber",Vector3.DOWN*.39,Vector3(.18,.1,.18))
 	put("dome","copper",Vector3.ZERO,Vector3(.16,.145,.16))
-	flush(node)
+	flush(node,distance)
 	return node
 
 func _support(at:Vector3,axis:Vector3,height:Callable)->void:
@@ -206,11 +279,12 @@ func _support(at:Vector3,axis:Vector3,height:Callable)->void:
 		var across:=yaw.x*(.23 if i%2==0 else -.23)
 		rod(lower+across,upper-across,.052,"dark")
 
-func route(line:Dictionary,height:=Callable())->Node3D:
+func route(line:Dictionary,height:=Callable(),distance:=false)->Node3D:
 	var node:=Node3D.new()
 	var body:=Solid.fixed(node,"Track" if line.kind in ["lift","belt"] else "Line")
 	body.set_meta(&"piece_id",line.id)
 	var p:PackedVector3Array=line.path
+	var span_count:=0
 	for i in range(1,p.size()):
 		var a:=p[i-1]
 		var b:=p[i]
@@ -223,17 +297,32 @@ func route(line:Dictionary,height:=Callable())->Node3D:
 		if line.kind in ["pipe","power"]:
 			var pipe:bool=line.kind=="pipe"
 			var width:=.29 if pipe else .075
-			rod(a,b,width,"alloy" if pipe else "rubber")
 			Solid.strut(body,a,b,width*.5)
+			var start:=a
 			for j in maxi(1,ceili(length/2.5)):
 				var pos:=a+dir*j*2.5
+				if distance and span_count==8:
+					# Split the visual batch under a collar. The continuous
+					# collision shape and the physical route are unchanged.
+					rod(start,pos,width,"alloy" if pipe else "rubber")
+					flush(node,true)
+					span_count=0
+					start=pos
+				span_count+=1
 				rod(pos-dir*.08,pos+dir*.08,width*1.16,"dark")
 				rod(pos-dir*.038,pos+dir*.038,width*1.21,"water" if pipe else "amber")
+			rod(start,b,width,"alloy" if pipe else "rubber")
 			put("dome","alloy" if pipe else "amber",b,Vector3.ONE*width*1.05)
 			continue
 		var count:=maxi(1,ceili(length/2.))
 		var span:=length/count
 		for j in count:
+			# Limit the distance batch to 16 metres of conveyor. A long
+			# run's midpoint can be far away while the player stands on it.
+			if distance and span_count==8:
+				flush(node,true)
+				span_count=0
+			span_count+=1
 			var pos:=a.lerp(b,(j+.5)/count)
 			put("rail","",pos-rot.y*1.05,Vector3(1.,1.,(span+.02)/2.),rot)
 			if not vertical and j%2==0 and length>=1.2:
@@ -246,5 +335,5 @@ func route(line:Dictionary,height:=Callable())->Node3D:
 				put("box","glow",pos+rot.x*signum*.36+rot.y*.02,Vector3(.056,.022,.26),aim)
 		var block:=Solid.box(body,mid-rot.y*.16,Vector3(1.07,.35,length))
 		block.basis=rot
-	flush(node)
+	flush(node,distance)
 	return node

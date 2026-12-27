@@ -72,7 +72,7 @@ def inventory(path):
                 source = source.with_suffix("")
                 if not source.is_file():
                     raise SystemExit(f"Orphaned import: {source}")
-            elif source.suffix not in {".gd", ".gdshader", ".gdshaderinc", ".tres", ".tscn", ".json", ".lfh"}:
+            elif source.suffix not in {".gd", ".gdshader", ".gdshaderinc", ".res", ".tres", ".tscn", ".json", ".lfh"}:
                 continue
             runtime.append("res://" + source.relative_to(ROOT).as_posix())
     if "res://scenes/main.tscn" not in runtime:

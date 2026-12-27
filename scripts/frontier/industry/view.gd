@@ -7,11 +7,15 @@ const Receiver=preload("res://scripts/structures/receiver.gd")
 const Sled=preload("res://scripts/structures/sled.gd")
 const Old=preload("res://scripts/sim/catalog.gd")
 const Fittings=preload("res://scripts/frontier/industry/fittings.gd")
+const Detail=preload("res://scripts/frontier/industry/detail.gd")
+const Screen=preload("res://scripts/frontier/industry/hearth_screen.gd")
 const Mole=preload("res://scripts/frontier/dig/machine.gd")
 const FONT=preload("res://assets/identity/transit.ttf")
 const PROXY:={"cast":"plate","electronics":"processor","refractory":"ceramic","reservoir":"drum","dewar":"tank","cable":"cable"}
 var net:RefCounted
 var tools:=Fittings.new()
+var detail:=Detail.new()
+var _screen:Screen
 var stations:={}
 var runs:={}
 var insulators:={}
@@ -25,6 +29,11 @@ var _quality:=1
 
 func setup(model:RefCounted,quality:=1)->void:
 	net=model
+	if _screen and quality!=0:_screen.watch(null,[])
+	if _quality!=quality:
+		for entry in stations.values():Detail.configure(entry.rig,quality)
+		for run in runs.values():Detail.configure(run.rig,quality)
+		for rig in insulators.values():Detail.configure(rig,quality)
 	_quality=quality
 	_version=-1
 
@@ -76,12 +85,15 @@ func _station(m:Dictionary,preview:=false)->Node3D:
 	elif art in Old.CARDS:
 		rig=Plant.new()
 		rig.make(art,m.ore,not preview)
-	else:rig=tools.equipment(m.kind,m.size)
+	else:rig=tools.equipment(m.kind,m.size,not preview)
 	rig.position=m.pos
 	rig.rotation.y=m.yaw
 	rig.set_meta(&"piece_id",m.id)
 	for body:StaticBody3D in rig.find_children("*","StaticBody3D",true,false):body.set_meta(&"piece_id",m.id)
-	if not preview:add_child(rig)
+	if not preview:
+		if rig is Plant:detail.install(rig)
+		Detail.configure(rig,_quality)
+		add_child(rig)
 	return rig
 
 
@@ -94,9 +106,17 @@ func _sync(eye:Vector3)->void:
 		if id not in net.machines or not is_same(entry.model,net.machines[id]) or eye.distance_to(entry.model.pos)>radius+60.:
 			entry.rig.queue_free()
 			stations.erase(id)
+	var homes:=[]
 	for m:Dictionary in net.machines.values():
-		if m.id in stations or m.kind=="consumer" or eye.distance_to(m.pos)>radius:continue
+		if m.kind=="consumer":
+			if _quality==0 and m.get("site_kind")=="hearth" and eye.distance_squared_to(m.pos)<1024.:homes.append(m.id)
+			continue
+		if m.id in stations or eye.distance_to(m.pos)>radius:continue
 		stations[m.id]={"rig":_station(m),"model":m}
+	if not homes.is_empty() and not _screen and get_parent() and "hab_view" in get_parent():
+		_screen=Screen.new()
+		add_child(_screen)
+	if _screen:_screen.watch(get_parent(),homes)
 	for id:int in runs.keys():
 		var run:Dictionary=runs[id]
 		if id not in net.links or not is_same(run.line,net.links[id]) or run.path!=net.links[id].path or not _near(run.path,eye,radius+60.):
@@ -104,7 +124,8 @@ func _sync(eye:Vector3)->void:
 			runs.erase(id)
 	for line:Dictionary in net.links.values():
 		if line.id in runs or not _near(line.path,eye,radius):continue
-		var rig:=tools.route(line,support_height)
+		var rig:=tools.route(line,support_height,true)
+		Detail.configure(rig,_quality)
 		add_child(rig)
 		runs[line.id]={"rig":rig,"line":line,"path":line.path.duplicate(),"cars":[]}
 	var sockets:={}
@@ -118,7 +139,8 @@ func _sync(eye:Vector3)->void:
 			sockets[id]=at
 			if id in insulators and insulators[id].position==at:continue
 			if id in insulators:insulators[id].queue_free()
-			var rig:=tools.insulator(m,at)
+			var rig:=tools.insulator(m,at,true)
+			Detail.configure(rig,_quality)
 			add_child(rig)
 			insulators[id]=rig
 	for id in insulators.keys():
