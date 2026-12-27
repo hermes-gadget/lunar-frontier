@@ -1,0 +1,20 @@
+{
+  "asset": "daywear.glb",
+  "blender": "4.5.18 LTS",
+  "sha256": "1d84e052008c66c2186238bc3fa058d0002b01d6e449ef86be0a51494fb6e177",
+  "triangles": {
+    "DayShift": 26448,
+    "Profile": 616,
+    "WorkHands": 156720
+  },
+  "bytes": 11602016,
+  "materials": 18,
+  "maps": [
+    "echo_twill_n.png",
+    "echo_twill_grain.png",
+    "echo_twill_orm.png",
+    "echo_sw07_grip_n.png",
+    "echo_sw07_grip_grain.png"
+  ],
+  "joints": 60
+}

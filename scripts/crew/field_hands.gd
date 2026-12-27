@@ -4,6 +4,7 @@ extends Node3D
 
 const Engineer := preload("res://scripts/actors/eva.gd")
 const ASSET := "res://assets/hands/echo.glb"
+const DAYWEAR := "res://assets/hands/daywear.glb"
 const LOOPS := [&"Poise", &"Cabin", &"Stride", &"Run", &"Float", &"Build"]
 const EVENTS := {
 	&"survey": &"Survey",
@@ -33,6 +34,36 @@ var _building := false
 var _stride := 0.0
 var _last_speed := 0.0
 var _cabin:=false
+var _cuff := 0.
+var _wrist := -1
+var _fingers := -1
+var _authored := Quaternion.IDENTITY
+var _rolled := false
+
+
+## The two existing animation rigs are subsets of the same anatomical bind
+## pose. Map by bone name, preserving all four weights on bending fingers.
+## A hand skin never weights the leg slots (and conversely).
+static func day_layer(source:Node3D, layer:String, destination:Skeleton3D)->MeshInstance3D:
+	var template:=source.find_child(layer,true,false) as MeshInstance3D
+	var armature:=template.get_node(template.skeleton) as Skeleton3D
+	var result:=MeshInstance3D.new()
+	result.name=layer
+	result.mesh=template.mesh
+	var binding:=Skin.new()
+	for i in template.skin.get_bind_count():
+		var bone:=template.skin.get_bind_name(i)
+		if bone==&"":bone=armature.get_bone_name(template.skin.get_bind_bone(i))
+		var index:=destination.find_bone(bone)
+		binding.add_bind(maxi(index,0),template.skin.get_bind_pose(i))
+	result.skin=binding
+	result.skeleton=NodePath("..")
+	destination.add_child(result)
+	result.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	result.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	result.ignore_occlusion_culling=true
+	result.extra_cull_margin=.8
+	return result
 
 
 func setup(camera: Camera3D, quality: int = 2) -> void:
@@ -48,8 +79,13 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 		add_child(_model)
 		player = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		skeleton = _model.find_child("Skeleton3D", true, false) as Skeleton3D
+		var studio:Node3D=(load(DAYWEAR) as PackedScene).instantiate()
+		day_layer(studio,"WorkHands",skeleton)
+		studio.free()
 		_hinge = skeleton.find_bone(&"Hinge")
 		_dial = skeleton.find_bone(&"Sweep")
+		_wrist = skeleton.find_bone(&"RightHand")
+		_fingers = skeleton.find_bone(&"RightMiddle1")
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		for clip in player.get_animation_list():
 			if clip != &"RESET":
@@ -83,7 +119,7 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 			item.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			item.ignore_occlusion_culling = true
 			item.extra_cull_margin = 0.80
-			item.layers = (1 | GLOVE_MASK) if item.name in [&"Gauntlets", &"Pressure"] else 1
+			item.layers = (1 | GLOVE_MASK) if item.name in [&"Gauntlets", &"Pressure", &"WorkHands"] else 1
 			item.lod_bias = (1.7 if item.name == &"Gauntlets" else 1.0) + 0.6 * _quality
 	_spill.visible = _quality >= 2
 	room(_cabin,true)
@@ -100,8 +136,15 @@ func reader_center() -> Vector2:
 func room(inside:bool,force:=false) -> void:
 	if not force and _cabin==inside:return
 	_cabin=inside
+	if not skeleton:return
+	_bounce.light_color=Color("ffe9d4") if inside else Color("e5eef7")
+	_bounce.light_energy=.083 if inside else .15
 	for item in skeleton.get_children():
-		if item is MeshInstance3D:item.set_layer_mask_value(4,inside)
+		if item is MeshInstance3D:
+			match item.name:
+				&"Gauntlets",&"Pressure":item.visible=not inside
+				&"WorkHands":item.visible=inside
+			item.set_layer_mask_value(4,inside)
 
 
 func event(action: StringName) -> void:
@@ -116,6 +159,9 @@ func event(action: StringName) -> void:
 func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion := 1.0) -> void:
 	if not player:
 		return
+	if _rolled:
+		skeleton.set_bone_pose_rotation(_wrist,_authored)
+		_rolled=false
 	# A zoomed lens has its own controls and must never fill with a glove.
 	if not enabled or _eye.fov <= 36.0:
 		if visible:
@@ -127,6 +173,7 @@ func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion :=
 		_building = false
 		_remaining = 0.0
 		_inset = 0.0
+		_cuff = 0.0
 		return
 	var resume := not visible
 	show()
@@ -165,6 +212,15 @@ func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion :=
 	elif activity in [&"Poise", &"Cabin", &"Build"]:
 		advance *= amount
 	player.advance(advance)
+	if _cabin and activity not in [&"Grab",&"Reach"]:
+		# The unencumbered hand rolls inward off the EVA guard. Apply once
+		# after sampling so this is stable even when view motion is disabled.
+		_authored=skeleton.get_bone_pose_rotation(_wrist)
+		var parent:=skeleton.get_bone_global_pose(skeleton.get_bone_parent(_wrist))
+		var axis:=skeleton.get_bone_global_pose(_fingers).origin-skeleton.get_bone_global_pose(_wrist).origin
+		var roll:=Quaternion((parent.basis.inverse()*axis).normalized(),-.48)
+		skeleton.set_bone_pose_rotation(_wrist,roll*_authored)
+		_rolled=true
 	_remaining = maxf(0.0, _remaining - delta)
 	_stride = actor.stride
 	_last_speed = planar
@@ -206,7 +262,11 @@ func _frame_view(dt: float) -> void:
 	# construction controls roll away. Keep the dial circular.
 	var free_dial := activity == &"Survey" or activity == &"Place"
 	_inset = lerpf(_inset, 0.020 if free_dial else 0.0, 1.0 - exp(-dt * 10.0))
-	transform = Transform3D(Basis.from_scale(shape), Vector3.RIGHT * _inset * spread * edge)
+	# Rest the hand below the lip of the view without changing instrument
+	# projection during a scan, reach or placement.
+	var rest:=-.025 if _cabin and activity==&"Cabin" else 0.
+	_cuff=lerpf(_cuff,rest,1.-exp(-dt*14.))
+	transform = Transform3D(Basis.from_scale(shape), Vector3(_inset*edge,_cuff,0)*spread)
 	if _quality >= 2:
 		var active := activity in [&"Survey", &"Build", &"Place", &"Lift"]
 		var goal := 0.0057 if active else 0.0

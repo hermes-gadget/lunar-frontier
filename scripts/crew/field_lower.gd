@@ -39,6 +39,13 @@ var probes := 0
 var _actor: Engineer
 var _eye: Camera3D
 var _shell: MeshInstance3D
+var _uniform: MeshInstance3D
+var _shadow: Node3D
+var _outline: Skeleton3D
+var _arms: Skeleton3D
+var _leg_bones := PackedInt32Array()
+var _arm_bones := PackedInt32Array()
+var _indoors := false
 var _pelvis := -1
 var _rest: Array[Transform3D] = []
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -71,6 +78,20 @@ func setup(actor: Engineer, camera: Camera3D, quality := 2) -> void:
 		_shell.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		_shell.ignore_occlusion_culling = true
 		_shell.extra_cull_margin = .62
+		# Camera arms are compressed to fit the capsule. A separate real-size
+		# silhouette follows both rigs and never occludes the interior camera.
+		_shadow=(load(Hands.DAYWEAR) as PackedScene).instantiate()
+		_shadow.hide()
+		actor.add_child(_shadow)
+		_outline=_shadow.find_child("Skeleton3D",true,false) as Skeleton3D
+		for mesh:MeshInstance3D in _outline.find_children("*","MeshInstance3D",true,false):
+			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			mesh.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+			mesh.layers=1 | 8
+			mesh.extra_cull_margin=.67
+		_uniform=Hands.day_layer(_shadow,"DayShift",rig)
+		_uniform.hide()
+		_leg_bones=_mapping(rig)
 		_pelvis = rig.find_bone(&"Pelvis")
 		for i in rig.get_bone_count():
 			_rest.append(rig.get_bone_global_rest(i))
@@ -101,6 +122,12 @@ func setup(actor: Engineer, camera: Camera3D, quality := 2) -> void:
 			add_child(leg.contact)
 			legs.append(leg)
 		hide()
+	if _shadow.get_parent()!=actor:_shadow.reparent(actor,false)
+	for child in _eye.get_children():
+		if child is Hands and child.skeleton:
+			_arms=child.skeleton
+			_arm_bones=_mapping(_arms,true)
+			break
 	_ray.exclude = [actor.get_rid()]
 	set_detail(quality)
 
@@ -108,6 +135,22 @@ func setup(actor: Engineer, camera: Camera3D, quality := 2) -> void:
 func set_detail(quality: int) -> void:
 	if _shell:
 		_shell.lod_bias = 1.15+.44*clampi(quality,0,3)
+		_uniform.lod_bias=_shell.lod_bias
+
+
+func _mapping(source:Skeleton3D,exclude_hips:=false)->PackedInt32Array:
+	var mapping:=PackedInt32Array()
+	for i in source.get_bone_count():
+		var key:=source.get_bone_name(i)
+		if exclude_hips and key==&"Pelvis":continue
+		var target:=_outline.find_bone(key)
+		if target>=0:mapping.append_array([i,target])
+	return mapping
+
+
+func _shadow_pose(source:Skeleton3D,mapping:PackedInt32Array)->void:
+	for i in range(0,mapping.size(),2):
+		_outline.set_bone_pose(mapping[i+1],source.get_bone_pose(mapping[i]))
 
 
 static func _occlusion() -> ArrayMesh:
@@ -152,13 +195,21 @@ func _planted(foot: Vector3, _normal: Vector3, left: bool, _metal: bool, _intens
 func sample(_dt: float, enabled: bool, room := false, project_body := false, survey := false) -> void:
 	probes = 0
 	if not _actor or not _eye or _actor.collision_mask == 0:
+		if _shadow:_shadow.visible=false
 		_posing=false
 		hide()
 		return
 	var down := rad_to_deg(asin(clampf(_eye.global_basis.z.y,-1.,1.)))
 	var draw_feet:=enabled and _eye.fov>=36. and down>=1. and down+.5*_eye.fov>=59.
 	var entering := not _posing
-	_posing=draw_feet or project_body
+	if _indoors!=room:
+		_indoors=room
+		_shell.visible=not room
+		_uniform.visible=room
+		_uniform.layers=1 | 8
+	var project_cabin:=room and enabled and not project_body
+	_shadow.visible=project_cabin
+	_posing=draw_feet or project_body or project_cabin
 	_projection=not draw_feet and not survey
 	if not draw_feet:hide()
 	if not _posing:return
@@ -200,6 +251,10 @@ func sample(_dt: float, enabled: bool, room := false, project_body := false, sur
 	rig.set_bone_pose(_pelvis,root_pose)
 	for leg in legs:
 		_pose(leg,root_pose)
+	if project_cabin:
+		_shadow.basis=basis
+		_shadow_pose(rig,_leg_bones)
+		if is_instance_valid(_arms):_shadow_pose(_arms,_arm_bones)
 	_shell.layers = 1 | Hands.GLOVE_MASK | (8 if room else 0) | (2 if _lander else 0)
 	_space = null
 	if appeared:
@@ -308,7 +363,8 @@ func _position_foot(leg: Leg, stride: float, direction: Vector3, weight: float, 
 	if leg.contact.visible:
 		var opacity := .58*(1.-smoothstep(0.,.058,leg.lift))
 		leg.ink.albedo_color = Color(1.,1.,1.,opacity)
-		leg.contact.transform = Transform3D(slope*splay,base+Vector3.UP*(height+.011))
+		var sole_scale:=Vector3(.75,1.,.88) if _indoors else Vector3.ONE
+		leg.contact.transform = Transform3D(slope*splay*Basis.from_scale(sole_scale),base+Vector3.UP*(height+.011))
 
 
 func _pose(leg: Leg, pelvis: Transform3D) -> void:

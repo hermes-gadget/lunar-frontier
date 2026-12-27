@@ -1,87 +1,271 @@
 extends Node3D
-## Walking graph follows the collars of the player's actual pressurised home.
+## Each watch is a sequence of walks and tasks on a connected pressure deck.
+## The saved positions are on the floor, including the approach to a seat.
 const Rig:=preload("res://scripts/crew/crew_art.gd")
+const Aisles:=preload("res://scripts/frontier/crew/aisles.gd")
 const NAMES:=["Inez","Sam","Noor"]
 const JOBS:=["workbench","greenhouse","control"]
 const CALLS:=[["inez_ramp","inez_seals"],["sam_nursery","sam_water"],["noor_welcome","sam_fresh"]]
+const SHIFT:=["work","meal","desk","rest","work","break"]
+const STAY:={"work":29.,"meal":11.,"desk":19.,"rest":14.,"break":9.}
+const PACE:=1.08
 var w:Node
 var staff:=[]
 var models:=[]
 var _revision:=-1
 var _chat:=0.
+var _lanes:=Aisles.new()
+var _meals:={}
 
-func setup(owner:Node)->void:w=owner
+func setup(owner:Node)->void:
+	w=owner
+	_lanes.setup(w.hab)
 
 func _spawn(slot:int)->void:
 	var art:=Rig.new()
+	art.name=NAMES[slot]
 	art.configure(NAMES[slot].to_lower(),true)
 	add_child(art)
 	models.append(art)
 
+func _foyer(root:int,slot:int)->Vector3:
+	# Start on the dry side of the lock. Never commandeer an active player
+	# airlock cycle or overlap the pilot when the roster changes.
+	var entry:Dictionary=w.hab.pieces[root]
+	var best:Vector3=w.hab.inside(root)
+	var gap:=-1.
+	var occupied:=positions()+[w.actor.position]
+	for z in [-3.91,-2.84,-1.69,-.51]:
+		for x in [.39,-.39]:
+			var origin:Vector3=entry.pos+w.hab.turn(Vector3(x if slot%2==0 else -x,0,z),entry.yaw)
+			var distance:=INF
+			for at:Vector3 in occupied:distance=minf(distance,origin.distance_to(at))
+			if distance>.95:return origin
+			if distance>gap:
+				gap=distance
+				best=origin
+	return best
+
+func _arrival_home()->int:
+	# A newer outpost may be the global save point while the crew quarters
+	# are still attached to the original Hearth. Prefer a furnished home.
+	var best:int=w.career.safe_home
+	var score:=-1
+	for id in w.hab.pieces:
+		var item:Dictionary=w.hab.pieces[id]
+		if item.kind!="hearth" or not _lanes.safe(id):continue
+		var amenities:={}
+		for room in _lanes.connected(id,item.pos):
+			for service in w.hab.room_functions(room):amenities[service]=true
+		var rank:=int(id==w.career.safe_home)+3*int(amenities.has("bunk"))+3*int(amenities.has("mess"))+2*int(amenities.has("lab"))
+		if rank>score:
+			score=rank
+			best=id
+	return best
+
 func arrive(number:int)->void:
 	var index:=number-1
-	var root:int=w.career.safe_home
-	if root==0 or index in range(staff.size()):return
+	if index!=staff.size() or index>=NAMES.size():return
+	var home:=_arrival_home()
+	if not home or not w.hab.pieces.has(home):return
+	var face:=PI+float(w.hab.pieces[home].yaw)*PI*.5
+	var person:={"pos":_foyer(home,index),"room":home,"dest":home,"timer":1.4+index*1.7,
+		"route":[],"duty":0,"yaw":face,"post":{},"delay":0.,"elapsed":0.,"seat":0.,"onboard":true}
+	staff.append(person)
 	_spawn(index)
-	var origin:Vector3=w.hab.inside(root)
-	staff.append({"pos":origin,"room":root,"dest":root,"timer":2.,"route":[],"duty":0,"yaw":0.})
+	w.hab.crew_count=staff.size()
+	_present(index,person,"idle",0.)
 	w.channel.conversation(CALLS[index])
 	w.report(NAMES[index]+" has arrived",["Systems engineer","Biosystems researcher","Flight specialist"][index])
 
 func restore(data:Array)->void:
-	staff=data
-	for i in staff.size():_spawn(i)
+	for art in models:
+		remove_child(art)
+		art.queue_free()
+	models.clear()
+	staff=data.duplicate(true)
+	_revision=w.hab.revision
+	_meals.clear()
+	for i in staff.size():
+		var p:Dictionary=staff[i]
+		# Legacy centre-point paths have no crossing guards. Replan those on
+		# their current deck, preserving the standing position and duty index.
+		if not p.has("post"):
+			p.route=[]
+			p.timer=0.
+		p.merge({"post":{},"delay":0.,"elapsed":0.,"seat":0.,"onboard":false})
+		_spawn(i)
+		_present(i,p,_activity(i,p),0.)
 	w.hab.crew_count=staff.size()
+
+func _point(person:Dictionary)->Vector3:
+	if person.get("recover",0.)>0.:
+		return person.pos.lerp(person.brace,smoothstep(0.,.6,person.recover))
+	return person.pos.lerp(person.post.get("seat",person.pos),smoothstep(0.,1.,person.seat))
 
 func positions()->Array:
 	var out:=[]
-	for person in staff:out.append(person.pos)
+	for person in staff:out.append(_point(person))
 	return out
 
-func _route(origin:int,target:int)->Array:
-	var queue:=[origin]
-	var previous:={origin:0}
-	while not queue.is_empty():
-		var at:int=queue.pop_front()
-		if at==target:break
-		for next in w.hab.links.get(at,{}).values():
-			if previous.has(next) or not w.hab.zones.has(next):continue
-			if not w.hab.inspect(next).safe:continue
-			previous[next]=at
-			queue.append(next)
-	if not previous.has(target):return []
-	var path:=[]
-	var cursor:=target
-	while cursor!=origin:
-		path.push_front(cursor)
-		cursor=previous[cursor]
-	return path
+func _assign(i:int,p:Dictionary)->void:
+	var ways:=_lanes.connected(p.room,p.pos)
+	var reserved:=[]
+	for other in staff:
+		if is_same(other,p):continue
+		reserved.append(other.post.get("pos",other.pos))
+		if other.post.has("seat"):reserved.append(other.post.seat)
+	var role:String=SHIFT[p.duty%SHIFT.size()]
+	var choice:=_lanes.destination(ways,i,role,reserved)
+	if choice.is_empty():
+		p.post={}
+		p.dest=p.room
+		p.timer=2.5
+		p.duty+=1
+		return
+	p.route=choice.path
+	choice.erase("path")
+	p.post=choice
+	p.dest=choice.room
+	p.timer=STAY[role]+2.4*i
+	p.duty+=1
+	p.onboard=false
+	p.elapsed=0.
+	p.delay=0.
 
-func _assign(i:int,person:Dictionary)->void:
-	var role:String=[JOBS[i],"mess",JOBS[i],"bunk","recreation"][person.duty%5]
-	person.duty+=1
-	var dest:int=w.career.rooms.get(role,w.career.safe_home)
-	if not dest or not w.hab.pieces.has(dest):return
-	var path:=_route(person.room,dest)
-	if path.is_empty() and person.room!=dest:return
-	var here:Dictionary=w.hab.pieces[person.room]
-	person.route.append({"pos":here.pos,"room":here.id})
-	for next in path:
-		for slot in w.hab.links.get(here.id,{}):
-			if w.hab.links[here.id][slot]!=next:continue
-			for socket in w.hab.sockets(here):
-				if socket.slot==slot:person.route.append({"pos":socket.pos,"room":next})
-		here=w.hab.pieces[next]
-		person.route.append({"pos":here.pos,"room":next})
-	var end:Vector3=here.pos+w.hab.turn(Vector3(.72*(i-1),0,.8-i*.51),here.yaw)
-	for item in w.hab.fixtures.get(dest,[]):
-		var p:Dictionary=w.hab.pieces[item]
-		if p.kind==role:
-			end=p.pos+w.hab.turn(Vector3(0,0,-1.08),p.yaw)
-			break
-	person.route.append({"pos":end,"room":dest})
-	person.dest=dest
-	person.timer=34.+8.*i
+func _cancel(p:Dictionary)->void:
+	if p.seat>0.:
+		p.brace=_point(p)
+		p.recover=.6
+	p.route=[]
+	p.post={}
+	p.dest=p.room
+	p.timer=.08
+	p.elapsed=0.
+	p.seat=0.
+	p.delay=0.
+	p.duty=maxi(0,p.duty-1)
+
+func _spacing(p:Dictionary,candidate:Vector3)->bool:
+	for other in staff:
+		if is_same(other,p):continue
+		var there:=_point(other)
+		if candidate.distance_squared_to(there)<minf(.69*.69,p.pos.distance_squared_to(there)):return false
+		if other.seat>0. and candidate.distance_squared_to(other.pos)<minf(.69*.69,p.pos.distance_squared_to(other.pos)):return false
+	var player:Vector3=w.actor.position
+	return candidate.distance_squared_to(player)>=minf(.72*.72,p.pos.distance_squared_to(player))
+
+func _walk(p:Dictionary,dt:float)->bool:
+	var target:Dictionary=p.route[0]
+	var gate:=target.has("from")
+	if gate and not _lanes.open(target.from,target.slot,target.room):
+		_cancel(p)
+		return false
+	var delta:Vector3=target.pos-p.pos
+	var stride:=minf(delta.length(),PACE*dt)
+	var forward:=delta.normalized()
+	var next:Vector3=p.pos+forward*stride
+	if not _spacing(p,next):
+		# Sidestep on the room floor. At a hatch the two approach lanes
+		# already occupy all the clear width, so wait for the threshold.
+		var yielded:=false
+		if not gate:
+			for angle in [-.92,.92,-1.58,1.58,-2.07,2.07]:
+				next=p.pos+forward.rotated(Vector3.UP,angle)*stride
+				if _spacing(p,next) and _lanes.clear(p.room,p.pos,next) and _lanes.clear(p.room,next,target.pos):
+					yielded=true
+					break
+		p.delay+=dt
+		if p.delay>4.:
+			_cancel(p)
+			p.duty+=1
+			return false
+		if not yielded:return false
+	else:p.delay=0.
+	if delta.length_squared()>.0001:p.yaw=atan2(-forward.x,-forward.z)
+	p.pos=next
+	if gate:
+		var here:int=w.hab.zone_at(next)
+		if here==target.room:p.room=here
+	if next.distance_to(target.pos)<.012:
+		p.room=target.room
+		p.route.pop_front()
+	return true
+
+func _activity(i:int,p:Dictionary)->String:
+	if not p.route.is_empty():return "walk"
+	if p.seat>.22:return "seated"
+	if p.post.is_empty():return "idle"
+	var phase:float=p.elapsed
+	if p.post.role=="work" and p.post.action=="operate":
+		# Each operator has a dedicated animation in Traverse. Break its
+		# repetitions with a check of the wrist log or a bedside sample.
+		if i==0 and fmod(phase,13.)>9.:return "inspect"
+		if i==1 and fmod(phase,18.)>13.:return "crouch"
+		if i==2 and fmod(phase,17.)<5.:return "inspect"
+	if p.post.role=="meal" and phase>3. and phase<7.:return "inspect"
+	if p.post.role=="rest" and phase<4.:return "inspect"
+	return p.post.action
+
+func _step_person(i:int,p:Dictionary,dt:float)->String:
+	if p.get("recover",0.)>0.:
+		p.recover=maxf(0.,p.recover-dt)
+		return "idle"
+	if not w.hab.pieces.has(p.room):
+		# Normally impossible: deconstruction checks positions(). Repair a
+		# missing saved room only if the standing point itself has no deck.
+		var here:int=w.hab.zone_at(p.pos)
+		if not w.hab.pieces.has(here):
+			here=w.career.safe_home
+			if not here:return "idle"
+			p.pos=_foyer(here,i)
+		p.room=here
+		_cancel(p)
+	if not _lanes.safe(p.room):
+		if not p.post.is_empty() or not p.route.is_empty():_cancel(p)
+		return "idle"
+	if not p.route.is_empty():return "walk" if _walk(p,dt) else "idle"
+	p.timer-=dt
+	p.elapsed+=dt
+	if p.post.has("face"):p.yaw=p.post.face
+	if p.post.has("seat"):
+		var goal:=1. if p.timer>.8 and p.elapsed>.4 else 0.
+		p.seat=move_toward(p.seat,goal,dt*1.52)
+	if p.timer<=0. and p.seat<=0.:
+		_assign(i,p)
+	return _activity(i,p)
+
+func _present(i:int,p:Dictionary,action:String,dt:float)->void:
+	var art:Node3D=models[i]
+	art.position=_point(p)
+	art.rotation.y=lerp_angle(art.rotation.y,p.yaw,clampf(dt*6.,0.,1.)) if dt>0. else p.yaw
+	var delta:Vector3=w.actor.position-art.position
+	var inside:bool=w.hab.breathable(art.position)
+	art.set_inside(inside)
+	var visible_now:=delta.length_squared()<150.*150.
+	if art.visible!=visible_now:
+		art.visible=visible_now
+		art.player.active=visible_now
+		if visible_now:art.reset_physics_interpolation()
+	if not visible_now:return
+	if inside and action=="idle" and delta.length_squared()<17. and delta.dot(-art.basis.z)>.2:
+		art.set_look_target(w.actor.position+Vector3.UP*1.59)
+	else:art.clear_look_target()
+	art.set_activity(action if inside else "idle",PACE if action=="walk" else 0.)
+	if dt==0.:art.reset_physics_interpolation()
+
+func _table()->void:
+	var view=w.get("hab_view")
+	if view==null:return
+	var meals:={}
+	for i in staff.size():
+		var p:Dictionary=staff[i]
+		if p.post.get("role")=="meal" and p.route.is_empty():meals[p.room]=meals.get(p.room,0)|(1<<i)
+	for room in meals.keys()+_meals.keys():
+		if meals.get(room,0)==_meals.get(room,0):continue
+		var rig:Dictionary=view.animate.get(room,{})
+		if rig.has("wing"):rig.wing.set_crew(staff.size(),meals.get(room,0))
+	_meals=meals
 
 func step(dt:float)->void:
 	if staff.is_empty():return
@@ -91,30 +275,17 @@ func step(dt:float)->void:
 	if _chat>146. and staff.size()>=2:
 		_chat=0.
 		w.channel.conversation(["inez_parts","sam_basil","inez_keep"])
+	var changed:bool=_revision!=w.hab.revision
 	for i in staff.size():
-		var person:Dictionary=staff[i]
-		var art:Node3D=models[i]
-		var room:int=person.room
-		if _revision!=w.hab.revision:person.route=[]
-		if room not in w.hab.pieces or not w.hab.inspect(room).safe:
-			if w.career.safe_home:
-				person.room=w.career.safe_home
-				person.pos=w.hab.inside(person.room)
-			person.route=[]
-		person.timer-=dt
-		if person.timer<=0. and person.route.is_empty() and person.room in w.hab.pieces:_assign(i,person)
-		var walking:bool=not person.route.is_empty()
-		if walking:
-			var target:Dictionary=person.route[0]
-			var dir:Vector3=target.pos-person.pos
-			if dir.length()>.02:person.yaw=atan2(-dir.x,-dir.z)
-			person.pos=person.pos.move_toward(target.pos,1.08*dt)
-			if person.pos.distance_to(target.pos)<.02:
-				person.room=target.room
-				person.route.pop_front()
-		art.position=person.pos
-		art.rotation.y=lerp_angle(art.rotation.y,person.yaw,clampf(dt*6.,0.,1.))
-		art.visible=art.position.distance_to(w.actor.position)<150.
-		art.set_inside(w.hab.breathable(person.pos))
-		art.set_activity("walk" if walking else ("operate" if person.duty%2 else "inspect"),1.08 if walking else 0.)
+		var p:Dictionary=staff[i]
+		if changed and (not p.route.is_empty() or not p.post.is_empty() and not w.hab.pieces.has(p.post.station)):
+			_cancel(p)
+		var remaining:float=dt
+		var action:="idle"
+		while remaining>0.:
+			var tick:=minf(.12,remaining)
+			action=_step_person(i,p,tick)
+			remaining-=tick
+		_present(i,p,action,dt)
+	_table()
 	_revision=w.hab.revision
