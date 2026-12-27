@@ -63,6 +63,32 @@ func _calibration(b,m:Dictionary,key:String)->void:
 	var action:="Install" if available and level<3 and eligible else "Finds"
 	b.row(key,label,note,lines,action,"Recover" if level else "")
 
+func _removal_row(b,p:Dictionary)->void:
+	var w:Node=b.w
+	var note:="Recover local materials"
+	var details:String="Returns "+w.goods(w.works.bills.get(p.id,{}))+". Links and their contents will also be recovered. Check dependent loads first."
+	var armed:bool=b.context.get("confirm",false)
+	var vent:=""
+	if p.kind=="hearth":
+		var plan:Dictionary=w.works.salvage_plan([p.id])
+		if plan.error:
+			b.row("remove","Dismantle","Keep installed",plan.error,"","","BLOCKED",b.WARN)
+			return
+		var parts:Dictionary=plan.cost.duplicate()
+		Supply.add(parts,plan.stock)
+		details="Returns    "+w.goods(parts)
+		vent=w.commission.vent_note(plan.hearth_vent)
+		if vent:
+			armed=armed and b.context.get("venting",false)
+			note="Remaining air will vent"
+			details=vent+"\n\n"+details
+		elif plan.stock.has("cartridge"):
+			note="Recover a full cartridge"
+			details="Hearth can bottle %.0f units of air.\n\n"%w.hab.START_AIR+details
+		if plan.links:details+="\n\nDisconnects the power lines at Hearth."
+	var action:="Confirm venting" if vent else "Confirm removal"
+	b.row("remove","Dismantle",note,details,action if armed else "Review removal","","AIR LOSS" if vent else "",b.WARN if vent else b.TEXT)
+
 func _control(b,id:int)->void:
 	var w:Node=b.w
 	if not id in w.works.sites:return
@@ -104,7 +130,7 @@ func _control(b,id:int)->void:
 				b.row("pace","Drive speed","%.2f kW when running"%w.net.process_kw(m),drive,"Slower","Faster" if m.pace<100 else "","%d%%"%m.pace,b.TEXT,{"minimum":m.pace==25})
 				_calibration(b,m,"crystal")
 				_calibration(b,m,"inclusion")
-		b.row("remove","Dismantle","Recover local materials","Returns "+w.goods(w.works.bills.get(id,{}))+". Links and their contents will also be recovered. Check dependent loads first.","Confirm removal" if b.context.get("confirm",false) else "Review removal")
+		_removal_row(b,p)
 		_identify(b,p,hab)
 		return
 	if p.kind=="roadheader":
@@ -559,9 +585,20 @@ func _pin(b,id:int)->void:
 	b.close()
 
 func _remove(b,id:int)->void:
-	if not b.context.get("confirm",false):
+	var vent:=false
+	if b.w.works.sites.get(id,{}).get("kind")=="hearth":
+		var plan:Dictionary=b.w.works.salvage_plan([id])
+		if plan.error:
+			b.context.erase("confirm")
+			b.tip(plan.error)
+			return
+		vent=plan.hearth_vent>.001
+	# A nearby extension can consume the last complete cartridge while
+	# this page is open. Show the new warning before accepting the loss.
+	if not b.context.get("confirm",false) or (vent and not b.context.get("venting",false)):
 		b.context.confirm=true
-		b.tip("Confirm to disconnect and remove")
+		b.context.venting=vent
+		b.tip("Confirm to vent air and dismantle" if vent else "Confirm to disconnect and remove")
 	else:
 		var error:String=b.w.works.dismantle(id)
 		if error!="":b.tip(error)

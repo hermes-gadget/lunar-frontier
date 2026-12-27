@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+A paid sandbox Hearth admits a single cartridge. Dismantling, selection, Undo and the service panel agree about how much air will vent. If a full reserve becomes partial during review, the service panel asks for a fresh decision.
+
 Nadir now arrives under power. Four outlets follow the actual model, clip the exhaust at ground level and throw a sparse ballistic sheet of soil. The visor shows the district, altitude, speed and cutoff. Setting camera motion to zero keeps a single view until control returns.
 
 Save and load keep the current slot when the pointer crosses another row. The confirmation pairs the current colony and clock with the exact destination. Direct clicks, controller and arrow input stay immediate.

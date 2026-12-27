@@ -118,6 +118,8 @@ Choose Hearth in Build and aim at level terrain. Leave 14 m from the centre of t
 2. Admit the cartridge and watch the pressure rise. Hold pressure for four seconds to prove the seal. The first regulator carries 3 kWh. Connect subsequent homes to the grid or bring an emergency cell. If the test stops, restore power to resume with the air already inside.
 3. Open the outer hatch and walk into the middle of the lock. Cycle again and wait for the inner door. Check the room and suit indicators before entering.
 
+Dismantling a paid Hearth can refill one cartridge if at least 300 units remain inside it. Air already sent into extensions stays there. Check the vent warning before you remove a home. Unlimited-material builds return no cartridge.
+
 The visor gives a direct walking estimate when you travel away from home. Open **Inventory → Equipment → Return on foot** to mark the nearest usable entrance. The estimate includes cycling time. Leave extra margin for cliffs, tunnels and detours. An unpowered lock can still work by hand if the room is breathable and has gas to fill the chamber.
 
 If you use or lose the initial kit, make a replacement in **Craft → Emergency**. Emergency recovery refills your suit and costs five minutes. Your tools and remaining survival supplies travel with you. Ordinary items stay in a marked case at the incident site, including materials from interrupted crafting. Before your first home you return to the pod. The pod supplies no air.

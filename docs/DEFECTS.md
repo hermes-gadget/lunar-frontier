@@ -161,6 +161,7 @@
 | F155 | A ramp could be buried with a fill operation. The first repair also blocked recovery on the harmless 7 cm final step. | Share the actual ramp profile between terrain, construction, collision and drawing. Allow the 22 cm grounded step. Check the higher span, powered cuts, lifts, repaired legacy approaches and the first paid commission. |
 | F156 | Moving the mouse from Manual 02 to the footer could silently retarget Save to 06. Reproduced on disk with 02 absent and 06 written. | Keep the chosen slot during pointer travel, show its number on the action and compare colonies before overwrite or load. Confirm backup bytes, cancellation and actual restored state. |
 | F157 | Nadir appeared to float to a stop. The first live engine test also passed the wrong terrain function to the launch effects. | Align with the four bell lips, query the actual bed surface by horizontal coordinates, and synchronise cutoff, valve lights and the contact pulse on the same contact tick. Exercise the full landing before scanning. |
+| F158 | Paid Sandbox retained a full cartridge on the parts receipt after commissioning. A partly used Hearth could vent 236 units and still return the pack. | Retire the bottle when admitting its contents. Repair old receipts on load. Recover one paid unit only from 300 actual units of air and show any venting on all removal paths. |
 
 ## Original campaign archive
 

@@ -18,10 +18,18 @@ func restore(save:Dictionary)->void:
 		if w.hab.pieces[id].kind!="hearth":continue
 		virgin=false
 		if w.hab.seal_stage(id)<4:pending[id]=true
+		elif w.sandbox:
+			# Older paid sandbox saves left a second copy in the bill
+			# after the entire kit was commissioned automatically.
+			w.works.bills.get(id,{}).erase("cartridge")
 	flight_kj=clampf(save.get("flight_kj",w.hab.CHARGE_MAX if virgin else 0.),0.,w.hab.CHARGE_MAX)
 
 func build(id:int)->void:
-	if w.sandbox:return
+	if w.sandbox:
+		# A ready H01 already holds its 300 units as gas. Free shells
+		# have an empty bill and can never refund bottled air.
+		w.works.bills[id].erase("cartridge")
+		return
 	w.hab.set_stage(id,0)
 	pending[id]=true
 
@@ -135,23 +143,34 @@ func step(dt:float)->void:
 		w._timer=0.
 		w.milestone.emit("sealed")
 
-func can_pack_air(id:int)->bool:
-	if w.sandbox or not w.hab.state.has(id) or not w.hab.zones.has(id):return false
-	if w.hab.pieces[id].kind!="hearth" or w.hab.seal_stage(id)<3:return false
-	if w.works.bills.get(id,{}).has("cartridge"):return false
+func air_recovery(id:int)->Dictionary:
+	var out:={"pack":false,"vent":0.}
+	if not w.hab.state.has(id) or not w.hab.zones.has(id):return out
+	if w.hab.pieces[id].kind!="hearth" or w.hab.seal_stage(id)<3:return out
 	var s:Dictionary=w.hab.state[id]
-	return s.reserve+s.chamber+w.hab.zones[id].air>=w.hab.START_AIR-.00001
+	out.vent=s.reserve+s.chamber+w.hab.zones[id].air
+	var bill:Dictionary=w.works.bills.get(id,{})
+	if bill.has("cartridge") or (w.sandbox and bill.is_empty()):return out
+	if out.vent>=w.hab.START_AIR-.00001:
+		out.pack=true
+		out.vent=maxf(0.,out.vent-w.hab.START_AIR)
+	return out
+
+func vent_note(units:float)->String:
+	if units<=.001:return ""
+	var note:="Hearth will vent %.1f units of air."%units
+	if units<w.hab.START_AIR:return note+" A gas cartridge needs %.0f units."%w.hab.START_AIR
+	return note+" Only one paid cartridge per shell can be recovered."
 
 func reclaim(id:int)->Dictionary:
 	var source:Dictionary=w.hab.state[id]
 	pending.erase(id)
-	if w.sandbox:return {}
 	# Only an engineer at the site can transfer charge into the field
 	# regulator. Remote demolition deposits parts at the site.
-	if w.actor.position.distance_to(w.hab.pieces[id].pos)<30.:
+	if not w.sandbox and w.actor.position.distance_to(w.hab.pieces[id].pos)<30.:
 		flight_kj=minf(w.hab.CHARGE_MAX,flight_kj+source.charge)
 	var result:={}
-	if can_pack_air(id):
+	if air_recovery(id).pack:
 		var remaining:float=w.hab.START_AIR
 		for key in ["reserve","chamber"]:
 			var amount:=minf(source[key],remaining)

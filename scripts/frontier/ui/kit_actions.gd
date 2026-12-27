@@ -44,6 +44,7 @@ static func undo(b,r:Rect2,e:Dictionary)->void:
 		var effects:=[]
 		if parts:effects.append("Remove %d piece%s"%[parts.size(),"" if parts.size()==1 else "s"])
 		if plan.links:effects.append("Disconnect %d line%s"%[plan.links.size(),"" if plan.links.size()==1 else "s"])
+		if plan.hearth_vent>.001:effects.push_front("Vent %.1f units of air"%plan.hearth_vent)
 		result="    /    ".join(effects)
 		if plan.cost:text="Recover    "+b.w.goods(plan.cost)
 		if plan.stock:text+=("\n" if text else "")+"Stored or in transit    "+b.w.goods(plan.stock)

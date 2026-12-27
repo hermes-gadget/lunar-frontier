@@ -170,15 +170,26 @@ func populate(b)->void:
 				b.row("edge/"+str(i),type+"   /   "+label,direction,desc,"")
 			b.row("erase","Remove from library","Keep all installed structures","Only the saved design will be removed. Other designs and built equipment stay in place.","Confirm removal" if b.context.get("erase",false) else "Review removal")
 		"selection":
-			b.heading("Edit selection","%d installed pieces"%kit.selection.size(),[],false)
+			var n:int=kit.selection.size()
+			b.heading("Edit selection","%d installed piece%s"%[n,"" if n==1 else "s"],[],false)
 			b.row("save","Save blueprint","Stored in this colony","Your first selected piece is the anchor. Recipe settings and internal links are included. Cargo and unique discoveries remain at the original site.","Record")
 			var plan:Dictionary=w.works.salvage_plan(kit.selection)
 			var summary:String=plan.error
+			var vent:String=w.commission.vent_note(plan.hearth_vent)
 			var details:="The full selection must be safe to remove. Check occupied rooms, cargo and connected equipment."
 			if summary.is_empty():
-				summary="%d pieces    /    %d lines to disconnect"%[plan.parts.size(),plan.links.size()]
-				details="Construction materials\n"+w.goods(plan.cost)+"\n\nStored and in transit\n"+w.goods(plan.stock)+"\n\nSurplus goes into cargo cases at the site."
-			b.row("delete","Salvage selection",summary,details,"Review removal" if not b.context.get("confirm",false) else "Confirm salvage")
+				var count:int=plan.parts.size()
+				var lines:int=plan.links.size()
+				summary="%d piece%s"%[count,"" if count==1 else "s"]
+				if lines:summary+="    /    Disconnect %d line%s"%[lines,"" if lines==1 else "s"]
+				details="Materials    "+w.goods(plan.cost)
+				if plan.stock:details+="\nStored and in transit    "+w.goods(plan.stock)
+				details+="\nSurplus goes into cargo cases at the site."
+				if vent:details=vent+"\n"+details
+			else:details=plan.error+"\n\n"+details
+			var armed:bool=b.context.get("confirm",false) and (not vent or b.context.get("venting",false))
+			var action:="Confirm venting" if vent else "Confirm salvage"
+			b.row("delete","Salvage selection",summary,details,action if armed else "Review removal","","AIR LOSS" if vent else "",b.WARN if vent else b.TEXT)
 		"tools":_tools(b)
 		"first_recipe":
 			b.heading("Starting recipe",w.works.cards[kit.kind].name+"    /    Before placement",[])
@@ -431,11 +442,14 @@ func invoke(b,k:String,aux:bool)->void:
 					kit.cancel(false)
 					b.finish("Saved to design library")
 			else:
-				var error:String=w.works.can_remove_group(kit.selection)
+				var quote:Dictionary=w.works.salvage_plan(kit.selection)
+				var error:String=quote.error
+				var vent:bool=quote.hearth_vent>.001
 				if error!="":b.tip(error)
-				elif not b.context.get("confirm",false):
+				elif not b.context.get("confirm",false) or (vent and not b.context.get("venting",false)):
 					b.context.confirm=true
-					b.tip("Confirm to dismantle the selected pieces")
+					b.context.venting=vent
+					b.tip("Confirm to vent air and dismantle" if vent else "Confirm to dismantle the selected pieces")
 				else:
 					error=w.works.salvage(kit.selection)
 					if error!="":b.tip(error)
