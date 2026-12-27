@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The pressure survey now follows local panel edges. It can check a 4 m bay at once and still use the original fine air records when a wall moves or a save loads. Existing supports and collision stay in place when only the seal changes.
+
 Hearth, its airlock, C02 and W03 now sit on individual adjustable piles. The mounting points follow the models, the bases follow the actual floor or regolith and the legs have physical clearance.
 
 A fitted berth or lab can now tell you how much air its room still needs and find the correct reserve. Use a charged reservoir, plan missing Gas cartridges from field recipes or mark the source from a remote site.

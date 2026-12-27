@@ -29,7 +29,7 @@ frontier=(
     frontier/industry_catalog frontier/industry frontier/industry_view frontier/industry_detail
     frontier/industry_screen frontier/grid_cost frontier/load_rules frontier/rules_panel frontier/transit frontier/port frontier/flight_shift frontier/flight_views
     frontier/first_light frontier/pack_binding frontier/field_run frontier/catalogue frontier/interface frontier/transactions
-    frontier/refit frontier/refit_station frontier/factory_scale
+    frontier/refit frontier/refit_station frontier/factory_scale frontier/pressure_grids
     frontier/handbook frontier/manual_lookup frontier/freight_prints
     frontier/hotbar_records frontier/named_hotbars frontier/hotbar_field
     frontier/room_services frontier/room_desk frontier/crew_dispatch frontier/berth_stock frontier/hold_slots frontier/common_room

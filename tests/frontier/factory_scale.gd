@@ -25,6 +25,8 @@ func large_hall()->bool:
 		w.net.machines[id].stock=loads[i].duplicate()
 		stores.append(id)
 	w.pilot.cargo.clear()
+	# A real refit starts with the factory already present on screen.
+	w.hab_view.sync()
 	var started:=Time.get_ticks_usec()
 	var memo:={}
 	var scan:=Sheet.projection(w,entrance,memo)
@@ -47,9 +49,22 @@ func large_hall()->bool:
 	verify(shorted.missing=={"plate":1},"Do not use stock outside the construction site")
 	reject_fit(shorted,"need")
 	w.net.machines[stores[4]].stock.plate+=1
+	var originals:={}
+	for part in scan.targets:originals[part]=w.hab_view.models[part]
 	started=Time.get_ticks_usec()
-	if not fit(entrance):return false
-	print("SCALE   ",(Time.get_ticks_usec()-started)/1000.," ms to validate, exchange and refresh views")
+	var live:=Refit.quote(w,entrance,"room")
+	var reviewed:=Time.get_ticks_usec()
+	if not verify(Refit.fit(w,live)=="","Approve the reviewed 224-panel upgrade"):return false
+	var charged:=Time.get_ticks_usec()
+	print("SCALE   ",(reviewed-started)/1000.," ms fresh estimate   ",(charged-reviewed)/1000.," ms to validate, exchange and refresh views")
+	var kept:=0
+	var lined:=0
+	for part in originals:
+		var node:Node=w.hab_view.models[part]
+		if node==originals[part] and node.get_meta("record").kind==scan.targets[part]:kept+=1
+		if node.has_node("SealFlange"):lined+=1
+	verify(kept==223 and lined==224 and originals[entrance]!=w.hab_view.models[entrance],"Keep 223 supports and swap the one hatch")
+	verify(w.hab.hull.visits==768 and w.hab.hull.cells.size()==12288,"Visit 4 m blocks and keep fine gas transfer")
 	verify(not is_same(Sheet.projection(w,entrance,memo),scan),"Invalidate after a structural change")
 	for i in 5:verify(w.net.machines[stores[i]].stock.is_empty(),"Exactly charge local store "+str(i))
 	verify(w.net.machines[stores[5]].stock=={"plate":10},"Remote inventory unchanged")
@@ -66,6 +81,9 @@ func large_hall()->bool:
 	h.tick(1967.,{air:true})
 	verify(h.inspect(entrance).reserve==61500. and h.vented==0.,"Full recovery")
 	if not verify(works.undo()=="","Restore the shed after recovering the air"):return false
+	for part in originals:
+		if w.hab_view.models[part].has_node("SealFlange"):lined-=1
+	verify(lined==224,"Remove all pressure seals on undo")
 	var stock:Dictionary=w.pilot.cargo.duplicate()
 	for cache in w.caches.values():Supply.add(stock,cache.stock)
 	verify(stock==parts and not w.caches.is_empty(),"Overflow paid back in local cases")

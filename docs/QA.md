@@ -2,6 +2,14 @@
 
 ## Expansion 2.0 • first integration
 
+### Large-shell cost and archive equivalence
+
+Replayed 420 seeded layouts against the enclosure solver in `9331ee7`, including 1, 2 and 4 m edges, shifted origins, partly open roofs, shared partitions, stacked storeys and distant sites. 44,520 comparisons agreed for cell membership, ownership, shared sides, which rooms leaked, exact volumes and point lookups. A leak marker may move along the same opening to the centre of an unsealed span. `pressure_grids` adds 546 checks including gas and temperature through subdivision, recombination, venting and save/restore.
+
+The 64 × 64 × 12 m fixture now visits 768 blocks and keeps all 12,288 original atmospheric records. The crew can keep 223 ordinary panels seated while converting one into a docking wall. All 224 seals and their removal were checked. Low 960×540 with 125% interface passed 78 checks through survey, purchase, lock installation, refill and gas recovery. The headless runs passed pressure 87, layout 72, refit 261, console 51 and scale 45.
+
+A second comparison used the same timed fixture on both revisions, with the empty shed already visible in both. Three runs each in interleaved order. Fresh quote plus confirmation fell from a median 276.1 ms (196.3–372.7) to 55.0 ms (54.3–81.8). Confirmation, stock exchange and model refresh alone fell from 209.0 to 38.4 ms median. All six passed 45 checks each. These are CPU wall times under concurrent development loads in the headless engine. A short hitch remains possible on a very large refit.
+
 ### Landing piles in Frost Basin
 
 A pilot landed Hearth on rising ground. Its ten pads sat 0.45–1.75 m clear, and all six C02 pads sat 0.59–2.09 m clear. Reused the GLB contact survey in `assets/footings/contacts.json`. `landing_piles` passed 217 placement checks including a collision ray under each seat, all four yaws, changing terrain, a bearing deck and removal. Habitat model and collision 288, commissioning 94 and furnished room 76 also passed. Replayed the pilot’s gas refill and crew arrival after fitting the legs (12 headless checks). Captured the unmodified 3,167 s colony on Low at 960×540 with `bearing_view` (26 checks), and the same three views at 2560×1440 High on software Vulkan with a separate review harness (six checks before the per-foot assertions were added).

@@ -84,6 +84,25 @@ func _physics_process(dt:float)->void:
 	sync()
 	_frame_dt=0.
 
+func _change_liner(base:Node3D,p:Dictionary)->bool:
+	# Plain panels keep the same structure, surface finish and collision
+	# after sealing. A docking hatch or feed-through still needs a rebuild.
+	var old:Dictionary=base.get_meta("record")
+	if Catalog.LINERS.get(old.kind)!=p.kind and Catalog.LINERS.get(p.kind)!=old.kind:return false
+	var updated:=old.duplicate()
+	updated.kind=p.kind
+	if updated!=p:return false
+	if hab.catalog[p.kind].rated:
+		_flanges.attach(base,hab.catalog[p.kind].size,false,Hearth.LIGHT_MASK)
+	else:
+		var strip:=base.get_node_or_null("SealFlange")
+		if not strip:return false
+		base.remove_child(strip)
+		strip.queue_free()
+	base.name="Hab_%s_%s"%[p.kind,p.id]
+	base.set_meta("record",updated)
+	return true
+
 func sync()->void:
 	if hab==null:return
 	var refit:bool=_revision!=hab.revision
@@ -92,6 +111,7 @@ func sync()->void:
 		_next_poll=0.
 		for id in models.keys():
 			if not hab.pieces.has(id) or hab.pieces[id]!=models[id].get_meta("record"):
+				if id in hab.pieces and _change_liner(models[id],hab.pieces[id]):continue
 				if id==_watch_id:_release_watch()
 				if models[id].get_meta("record").kind=="control":_rooms-=1
 				remove_child(models[id])

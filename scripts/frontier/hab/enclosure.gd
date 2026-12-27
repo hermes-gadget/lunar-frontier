@@ -1,22 +1,31 @@
 extends RefCounted
-## Rated factory shells. Sparse 1 m² columns use four stacked 1 m³ cells
-## per run: all kit walls start/end on 4 m storey boundaries. Face keys
-## use integer quarter-metres so separate local grids cannot drift together.
+## Rated shells. Keep a canonical 1 × 4 × 1 m atmosphere ledger. Trace
+## connected spaces in larger blocks only when every edge fits that grid.
+## Keys use integer quarter-metres, including the local storey origin.
+const Grid:=preload("res://scripts/frontier/hab/shell_grid.gd")
 const DELTA := [Vector3i(4,0,0),Vector3i(-4,0,0),Vector3i(0,0,4),Vector3i(0,0,-4),Vector3i(0,16,0),Vector3i(0,-16,0)]
 var cells:Dictionary={}
 var owners:Dictionary={}
-# A partition can belong to two enclosed rooms. Keep both sides for
-# refit estimates and safety checks, even when a station shows one side.
 var boundaries:Dictionary={}
 var shared:Dictionary={}
 var leaks:Dictionary={}
 var volumes:Dictionary={}
+var visits:=0
+var _phases:={}
+var _steps:={1:DELTA}
 
 static func key(p:Vector3)->Vector3i:
 	return Vector3i((p*4.).round())
 
 static func centre(k:Vector3i)->Vector3:
 	return Vector3(k)*.25+Vector3(.5,2,.5)
+
+func _directions(step:int)->Array:
+	if not _steps.has(step):
+		var offsets:=[]
+		for d:Vector3i in DELTA:offsets.append(d if d.y else d*step)
+		_steps[step]=offsets
+	return _steps[step]
 
 func rebuild(model)->void:
 	cells.clear()
@@ -25,29 +34,34 @@ func rebuild(model)->void:
 	shared.clear()
 	leaks.clear()
 	volumes.clear()
+	_phases.clear()
+	visits=0
 	var caps:={}
 	var walls:={}
 	var base:={}
-	for p in model.pieces.values():
-		if not model.catalog[p.kind].rated:continue
-		var size:Vector3=model.dims(p)
-		if size.y<1.:
-			var start:=key(p.pos-Vector3(size.x,0,size.z)*.5)
-			for x in int(size.x):
-				for z in int(size.z):
-					var point:=start+Vector3i(x*4,0,z*4)
+	var steps:={}
+	var grid:=Grid.new(model)
+	for p:Dictionary in grid.panels:
+		var step:int=p.layout.step
+		var corner:Vector3i=p.corner
+		var width:Vector3i=p.extent
+		if p.cap:
+			for x in range(0,width.x,step*4):
+				for z in range(0,width.z,step*4):
+					var point:=corner+Vector3i(x,0,z)
 					var column:=Vector2i(point.x,point.z)
-					if not caps.has(column):caps[column]=[]
+					if not caps.has(column):
+						caps[column]=[]
+						steps[column]=step
 					caps[column].append(point.y)
 					base[point]=p.id
 		else:
-			var step:=Vector3.RIGHT if size.x>size.z else Vector3.BACK
-			var side:=Vector3.BACK if size.x>size.z else Vector3.RIGHT
-			var width:=roundi(maxf(size.x,size.z))
-			for i in width:
-				var start:Vector3=p.pos+step*(i-width*.5)
-				# X and Z face midpoints are offset by half a metre.
-				walls[key(start-side*.5)]=p.id
+			var along:=Vector3i.RIGHT if width.x else Vector3i.BACK
+			var side:=Vector3i.BACK if width.x else Vector3i.RIGHT
+			var face:=corner-side*(step*2)
+			for i in range(0,maxi(width.x,width.z),step*4):
+				walls[face+along*i]=p.id
+	var blocks:={}
 	for column:Vector2i in caps:
 		var ys:Array=caps[column]
 		ys.sort()
@@ -56,20 +70,30 @@ func rebuild(model)->void:
 			if height%16 or height>1024:continue
 			var start:=Vector3i(column.x,ys[i],column.y)
 			if model.catalog[model.pieces[base[start]].kind].shape!="floor":continue
+			_phases[Vector3i(posmod(start.x,4),posmod(start.y,16),posmod(start.z,4))]=true
 			for y in range(ys[i],ys[i+1],16):
-				cells[Vector3i(column.x,y,column.y)]=0
+				blocks[Vector3i(column.x,y,column.y)]=0
+	visits=blocks.size()
 	var zone:=0
-	for seed:Vector3i in cells:
-		if cells[seed]!=0:continue
+	for seed:Vector3i in blocks:
+		if blocks[seed]!=0:continue
 		zone-=1
-		cells[seed]=zone
+		blocks[seed]=zone
 		volumes[zone]=0.
-		boundaries[zone]={}
+		var faces:={}
+		boundaries[zone]=faces
+		var step:int=steps[Vector2i(seed.x,seed.z)]
+		var offsets:=_directions(step)
+		var half:=Vector3(step*.5,2.,step*.5)
 		var stack:=[seed]
 		while not stack.is_empty():
 			var here:Vector3i=stack.pop_back()
-			volumes[zone]+=4.
-			for offset:Vector3i in DELTA:
+			volumes[zone]+=4.*step*step
+			# Keep edits exact even when the next rebuild changes scale.
+			for dx in step:
+				for dz in step:
+					cells[here+Vector3i(dx*4,0,dz*4)]=zone
+			for offset:Vector3i in offsets:
 				var there:=here+offset
 				var id:int
 				if offset.y:
@@ -79,19 +103,32 @@ func rebuild(model)->void:
 				if id:
 					if owners.get(id,zone)!=zone:shared[id]=true
 					owners[id]=zone
-					boundaries[zone][id]=true
+					faces[id]=true
 					continue
-				if not cells.has(there):
-					if not leaks.has(zone):leaks[zone]=(centre(here)+centre(there))*.5
-				elif cells[there]==0:
-					cells[there]=zone
+				if not blocks.has(there):
+					if not leaks.has(zone):leaks[zone]=Vector3(here)*.25+half+Vector3(offset)*.125
+				elif blocks[there]==0:
+					blocks[there]=zone
 					stack.append(there)
 
 func locate(p:Vector3)->int:
-	# The storey origins are local. Query around the nearest whole metre
-	# without assuming a grid's phase relative to sea level.
 	if cells.is_empty():return 0
 	var hi:=Vector3i((p*4.).floor())
+	var best:=256
+	var found:=0
+	# Most settlements have one datum. Check only the real grid phases.
+	# Resolve overlaps in the same x, z, y order as the fine grid.
+	if _phases.size()<=32:
+		for origin:Vector3i in _phases:
+			var delta:=hi-origin
+			var shift:=Vector3i(posmod(delta.x,4),posmod(delta.y,16),posmod(delta.z,4))
+			var rank:=shift.x*64+shift.z*16+shift.y
+			if rank>=best:continue
+			var id:int=cells.get(hi-shift,0)
+			if id:
+				best=rank
+				found=id
+		return found
 	for x in 4:
 		for z in 4:
 			var column:=hi-Vector3i(x,0,z)
