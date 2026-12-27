@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+### Landing piles in Frost Basin
+
+A pilot landed Hearth on rising ground. Its ten pads sat 0.45–1.75 m clear, and all six C02 pads sat 0.59–2.09 m clear. Reused the GLB contact survey in `assets/footings/contacts.json`. `landing_piles` passed 217 placement checks including a collision ray under each seat, all four yaws, changing terrain, a bearing deck and removal. Habitat model and collision 288, commissioning 94 and furnished room 76 also passed. Replayed the pilot’s gas refill and crew arrival after fitting the legs (12 headless checks). Captured the unmodified 3,167 s colony on Low at 960×540 with `bearing_view` (26 checks), and the same three views at 2560×1440 High on software Vulkan with a separate review harness (six checks before the per-foot assertions were added).
+
 ### First crew pressure diagnosis
 
 `crew_reserve` replays two separate field saves. At 3,167 s the furnished annex held 138 of 200 units and the old menu offered a second bed. Three assertions failed. Low 1280×720 passed 22 checks showing the missing 62, one Gas cartridge, the field method, a jump to Air reserve and a second path from the empty station. A 540p run at 125% passed 21 checks before the default recipe switch. At 3,266 s, `--supply` passed 12 headless and 18 graphical checks. The operator spent the newly made cartridge, admitted Inez and kept the watch, cargo and roster over a cold reload. The independent pilot also solved the shortage with the field recipe and reached Connected Settlements.

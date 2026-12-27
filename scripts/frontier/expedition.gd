@@ -183,7 +183,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 		_clear_pads(works.sites.keys())
 	geo.follow(actor.position,camera.position)
 	hab_view.set_quality(quality)
-	hab_view.setup(hab,net,works.sites)
+	hab_view.setup(hab,net,works.sites,geo)
 	net_view.setup(net,quality)
 	net_view.refresh(camera.position)
 	visor.order=career.name_for()

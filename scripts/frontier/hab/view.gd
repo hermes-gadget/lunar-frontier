@@ -18,6 +18,11 @@ const Wing := preload("res://scripts/structures/annex.gd")
 const Solid := preload("res://scripts/structures/solid.gd")
 const Catalog := preload("res://scripts/frontier/hab/catalog.gd")
 const Flange := preload("res://scripts/frontier/hab/flange.gd")
+const LandingPiles:=preload("res://scripts/frontier/hab/landing_piles.gd")
+var _piles:=LandingPiles.new()
+var _feet:={}
+var _surface
+var _relief:=-1
 var _flanges:=Flange.new()
 const Furniture := {"bunk":"Cot","chair":"Chair","recreation":"Sofa","lamp":"Lamp","greenhouse":"Nursery","plant":"Planter","sign":"Stand","air_plant":"Machine","air_reservoir":"Tank"}
 var hab
@@ -43,8 +48,9 @@ var _last_seen := 0.
 var _rooms := 0
 var _frame_dt := 0.
 
-func setup(model, network=null, sites:Dictionary={})->void:
+func setup(model, network=null, sites:Dictionary={},surface=null)->void:
 	hab=model
+	_surface=surface
 	_network=network
 	_sites=sites
 	for scene:PackedScene in [Kit, Interior, Elevator]:
@@ -80,6 +86,7 @@ func _physics_process(dt:float)->void:
 
 func sync()->void:
 	if hab==null:return
+	var refit:bool=_revision!=hab.revision
 	if _revision!=hab.revision:
 		_revision=hab.revision
 		_next_poll=0.
@@ -90,9 +97,16 @@ func sync()->void:
 				remove_child(models[id])
 				models[id].queue_free()
 				models.erase(id)
+				_feet.erase(id)
 				animate.erase(id)
 		for id in hab.pieces:
 			if not models.has(id):_spawn(hab.pieces[id])
+	if _surface and _relief!=_surface.revision:
+		_relief=_surface.revision
+		refit=true
+	if refit:
+		for id in _feet:
+			_piles.fit(models[id],id,_piles.profile(hab,hab.pieces[id]),Hearth.LIGHT_MASK)
 	for id in animate:
 		_update(id,animate[id])
 	if _rooms>0 and _clock>=_next_poll and is_inside_tree():
@@ -143,6 +157,7 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 	if not preview:
 		add_child(base)
 		models[p.id]=base
+		if p.kind in LandingPiles.KINDS:_feet[p.id]=true
 	var action:={"doors":{},"lamps":[],"powered":null,"base":base}
 	var family:String=hab.shape(p)
 	var size:Vector3=hab.catalog[p.kind].size

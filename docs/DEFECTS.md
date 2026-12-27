@@ -141,6 +141,7 @@
 | F135 | It was easy to mistake the landing under the pointer for the one chosen and lose track of the selected district during loading. | Separate preview, selection and archive markers and show a measured terrain profile through launch and Continue. Verified at four aspect and size combinations plus a complete save and reload. |
 | F136 | A high pipe on a slope could block forward motion while the visor showed no reason. | Inspect the wall and ceiling contacts within each grounded slide. Clear the hint after lowering the suit and distinguish power lines. Replayed in the original Frost Basin workshop. |
 | F137 | A furnished berth with low pressure sent the player to a second furniture plan. Gas, oxygen and reservoir stock were easy to confuse. | Use the fitted room’s live circuit, price the missing gas with field recipes and show the reserve or a local marker. Check the same room through pressurisation and a cold restart. |
+| F138 | The ten Hearth mounts and six C02 mounts hovered above the hillside in a pilot save. | Extend surveyed anchors to their local terrain or supporting deck. Check physical contact, grade changes, removal and the original colony on Low and High. |
 
 ## Original campaign archive
 
