@@ -76,7 +76,6 @@ static func draw(b,outer:Rect2,e:Dictionary)->void:
 		_queued(b,r,e)
 		return
 	if b.page=="loads" and b.power.equipment(b,r,e,notes):return
-	if Research.draw(b,r,e,notes):return
 	if Freight.draw(b,r,e,notes):return
 	if Sheet.draw(b,r,e,pager):return
 	if Programme.draw(b,r,e,notes,pager):return

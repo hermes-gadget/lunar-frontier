@@ -5,6 +5,7 @@
 | Family | Original source and runtime |
 |---|---|
 | Expedition setup | [Flight wordmark](../assets/identity/expedition.svg), two High inspection photographs, and a north-up relief chart generated from the game terrain. [Rebuild instructions](../art/ui/README.md) |
+| Research notebook | [Apogee type source](../art/identity/apogee.py), [specimen views](../art/ui/README.md) and 49 paired [workshop drawings](../scripts/frontier/ui/studies.gd). |
 | Component index | [Blender assemblies](../art/ui/components.py) and [photographed material cells](../scripts/frontier/ui/swatches.gd) for cargo, work orders and ingredient selection. |
 | Design index | [In-engine turntable](../tests/frontier/design_prints.gd) and [catalogue lookup](../scripts/frontier/ui/prints.gd) for the construction wheel and workbench. |
 | Field instruments | [100 original vector pictograms](../assets/identity/marks.svg) with [common symbol keys](../scripts/frontier/ui/marks.gd) and [eight rendered mineral samples](../assets/identity/hand_samples.png) from [the editable study](../art/lithology/hand_samples.blend). |

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The research notebook uses Apogee, original display lettering with fixed-width numerals. The bench photographs match workshop components. Method comparisons use the actual primary output, batch duration and machine power, with a separate line for each byproduct. The energy figure charges the entire cycle to the primary output.
+
 Freight inspectors follow a recorded route or live train and show cargo, destination capacity and charging. The forecast covers a six-minute window or a full shift. Research compares the actual recipe inputs, outputs, energy per item and rates side by side. Dispatch previews the elevation from the train's own path. The temporary survey data stays out of the running fleet and saves.
 
 The title responds to the newest valid save. [Hearth and Harrier](../art/identity/README.md) were photographed from a single playable colony. The original fixed-lander photograph lives outside the runtime. Both texture crops keep the ground contacts and the skyline at 4:3 through 32:9.

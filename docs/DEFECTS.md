@@ -96,6 +96,7 @@
 | F90 | The display recovery baseline could retain an earlier VSync state. | Read the active driver state when opening settings. Checked timeout, cancellation, failed writes and unsupported modes on Xvfb. |
 | F91 | When frames were running without drawing, a fixed frame count could expire before the loading threads finished. | Bound the test by elapsed time and yield during asynchronous loading. Restarted the Low campaign from the assembly checkpoint and completed the flight. |
 | F92 | A straight alignment could reject a whole mine approach because the uphill end of one sleeper clipped a low shoulder. The operator could only read coordinates. | Fit short adjustable feet, reapply the grade limit, check all three cross-section samples and mark the first unresolved cut on the distance plot and map. |
+| F93 | On a 4:3 screen the research tab strip hid the first category and long process names were clipped. | Keep all five tabs in view and give long input names two lines. Check the large interface scale and a return to Technology from Surveys. |
 
 ## Original campaign archive
 

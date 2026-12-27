@@ -1,0 +1,130 @@
+extends RefCounted
+## Controls shared by the bound field manuals. Content owns its drawing area,
+## and input still goes through the field book so the visible row wins.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const S:=preload("res://scripts/frontier/ui/field_style.gd")
+
+static func leaves(b,ratio:=.367)->Array[Rect2]:
+	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.01,.015,.02,.65))
+	var size:=Vector2(minf(1812.,b.span.x-48.),minf(1010.,b.span.y-54.)).floor()
+	var cover:=Rect2((b.center-size*.5).round(),size)
+	var split:=floorf(size.x*ratio)
+	var index:=Rect2(cover.position,Vector2(split,size.y))
+	var sheet:=cover.grow_individual(-split,0,0,0)
+	b.draw_rect(index,D.DARK)
+	D.face(b,sheet)
+	return [index.grow_individual(-26.,0,-26.,0),sheet.grow_individual(-41.,-31.,-40.,-34.)]
+
+static func search(b,r:Rect2)->void:
+	b.area(r,"search")
+	var focus:bool=b.searching or b.hovered=="search"
+	if focus:b.draw_rect(r,D.LIFT)
+	D.rule(b,Vector2(r.position.x,r.end.y-2.),r.size.x,D.ORANGE if focus else D.STEEL,2.)
+	var mid:=r.get_center().y
+	S.Marks.draw(b,"search",Rect2(r.position.x+7,mid-15,31,31),D.SILVER)
+	var live:bool=not b.query.is_empty() or b.searching
+	var value:String=b.query+("▏" if b.searching else "") if live else "Search"
+	var width:=r.size.x-96.
+	while live and b.measure(value,23)>width and value.length()>1:value=value.substr(1)
+	D.fit(b,Vector2(r.position.x+46.,mid),value,23,width,D.LIGHT if live else D.SILVER)
+	if not b.query.is_empty():
+		var box:=Rect2(r.end.x-50.,r.position.y,50.,r.size.y)
+		b.area(box,"clear_search")
+		S.Marks.draw(b,"close",Rect2(box.get_center()-Vector2.ONE*15,Vector2.ONE*30),D.ORANGE if b.hovered=="clear_search" else D.PAPER)
+	elif not live:D.key(b,Vector2(r.end.x-36.,mid),"Y" if b.inputs.pad else "/",true)
+
+static func tabs(b,r:Rect2)->void:
+	b.tab_area=r
+	var count:int=b.tabs.size()
+	if count<=1:return
+	var start:=r.position.x
+	var middle:=r.get_center().y
+	var width:=r.size.x
+	var font_size:=26 if width>548. else 23
+	var cap:=mini(count,maxi(3,floori(width/89.)))
+	var first:=clampi(b.tab-cap/2,0,count-cap)
+	var lengths:=PackedFloat32Array()
+	var total:=0.
+	for i in range(first,first+cap):
+		var w:=maxf(54.,b.measure(b.tabs[i],font_size,D.TITLE))
+		total+=w
+		lengths.append(w)
+	var gap:=(width-total)/cap
+	D.rule(b,Vector2(start,r.end.y-2.),width,D.STEEL)
+	for i in range(first,first+cap):
+		var x:=lengths[i-first]+gap
+		var tab:=Rect2(start,r.position.y,x,r.size.y)
+		var id:="tab/"+str(i)
+		b.area(tab,id)
+		var active:bool=i==b.tab
+		if b.hovered==id:b.draw_rect(tab,D.LIFT)
+		D.fit(b,Vector2(start+x*.5,middle-3.),b.tabs[i],font_size,x-10.,D.LIGHT if active else D.SILVER,D.TITLE,.5)
+		if active:D.rule(b,Vector2(start,r.end.y-5.),x,D.ORANGE,5.)
+		start+=x
+
+static func page_controls(b,r:Rect2)->void:
+	if b.message!="" or b.searching:return
+	var is_pad:bool=b.inputs.pad
+	var x:=r.position.x
+	var y:=r.get_center().y
+	var labels:=[["D-pad" if is_pad else "↑ ↓","Select"],["LB" if is_pad else "Q",""],["RB" if is_pad else "E","Tab"]]
+	if b.rows.size()>b.capacity:labels.append(["LT RT" if is_pad else "PgUp Dn","Page"])
+	elif not is_pad:labels.append(["2× click","Use"])
+	for i in labels.size():
+		var label:Array=labels[i]
+		var size:float=S.key_size(b,label[0],20)+10.
+		var extent:float=b.measure(label[1],20)+size
+		if x+extent>r.end.x:break
+		if i in [1,2]:
+			var id:="prev_tab" if i==1 else "next_tab"
+			var box:=Rect2(x-5.,r.position.y,size,r.size.y)
+			b.area(box,id)
+			if b.hovered==id:b.draw_rect(box,D.STEEL)
+		x+=D.key(b,Vector2(x,y),label[0],true)+10.
+		if label[1]!="":
+			b.copy(Vector2(x,y),label[1],20,D.SILVER)
+			x+=b.measure(label[1],20)+23.
+
+static func footer(b,r:Rect2)->void:
+	var point:=Vector2(r.position.x,r.end.y-37.)
+	if b.searching:
+		var label:String="Type to search    Enter   Done    Esc   Clear"
+		if b.inputs.pad:label="["+b.LETTERS[b._pad_keys]+"]     A   Add     X   Delete     Y   Done"
+		D.fit(b,point,label,22,r.size.x,D.LIGHT)
+	elif b.message!="":
+		var msg:=Rect2(r.position.x,point.y-30.,r.size.x,62.)
+		b.draw_rect(msg,D.LIFT)
+		b.draw_rect(Rect2(msg.position,Vector2(5.,msg.size.y)),D.ORANGE)
+		var lines:PackedStringArray=b.wrap_text(b.message,20,r.size.x-26.)
+		for i in mini(2,lines.size()):
+			D.fit(b,point+Vector2(16.,i*25.-(12. if lines.size()>1 else 0.)),lines[i],20,r.size.x-26.,D.LIGHT)
+	else:page_controls(b,Rect2(point.x,point.y-26.,r.size.x,52.))
+
+static func actions(b,r:Rect2,e:Dictionary,label:="")->Rect2:
+	if e.verb=="":return r
+	if label=="":label=e.verb
+	var axis:=r.end.y-66.
+	var primary:=clampf(b.measure(label,24,b.strong)+119.,223.,r.size.x*.484)
+	var button:=Rect2(r.end.x-primary,axis,primary,66.)
+	D.button(b,button,"apply",label,"A" if b.inputs.pad else "Enter",true)
+	if e.aux!="":
+		var span:=clampf(b.measure(e.aux,24,b.strong)+99.,184.,r.size.x-primary-26.)
+		button=Rect2(button.position.x-14.-span,axis,span,66.)
+		D.button(b,button,"aux",e.aux,"X")
+	return Rect2(r.position.x,axis,button.position.x-r.position.x-20.,66.)
+
+static func guidance(b,r:Rect2,e:Dictionary,text:String,label:="")->void:
+	var slot:=actions(b,r,e,label)
+	if text=="":return
+	if e.verb=="":slot=Rect2(r.position.x,r.end.y-66.,r.size.x,66.)
+	if slot.size.x<370.:
+		D.fit(b,Vector2(r.position.x,r.end.y-91.),text,21,r.size.x,D.NOTE)
+		return
+	var lines:PackedStringArray=b.wrap_text(text,22,slot.size.x)
+	var mid:=slot.get_center().y
+	if lines.size()<=3:
+		mid=minf(mid,r.end.y-14.*lines.size())
+		for i in lines.size():
+			D.fit(b,Vector2(slot.position.x,mid+28.*(i-(lines.size()-1)*.5)),lines[i],22,slot.size.x,D.NOTE)
+	else:
+		D.note(b,Rect2(slot.position.x,r.end.y-101.,slot.size.x,101.),text,21,D.NOTE)

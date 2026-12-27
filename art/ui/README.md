@@ -66,3 +66,12 @@ The test also supports 1024×768. On a headless Linux machine, prefix
 the executable with `xvfb-run -a -s '-screen 0 1920x1080x24'` to supply
 the graphical display. The test selects higher presets in the menu,
 then discards them before entering the world.
+
+## Laboratory drawings
+
+The two seven-column sheets photograph the same 49 original assemblies in the same order. A 384 px oblique view shows a workshop specimen and a 192 px elevation records its front. The address table is in [studies.gd](../../scripts/frontier/ui/studies.gd). Leave the plate variable unset to rebuild the full component swatch sheet. To rebuild only the laboratory drawings, run the following from the repository root.
+
+```sh
+LF_PLATE=study LF_SAMPLES=36 blender -b --factory-startup --threads 3 --python-exit-code 1 -P art/ui/components.py
+LF_PLATE=elevation LF_SAMPLES=20 blender -b --factory-startup --threads 3 --python-exit-code 1 -P art/ui/components.py
+```

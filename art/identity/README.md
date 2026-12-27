@@ -4,6 +4,10 @@ Meridian is an original display face. Transit is its compact instrument companio
 
 Run `python3 art/identity/meridian.py` from the project root with fontTools 4.69.1 and Shapely 2.2.0. Both TTF outputs are deterministic. The application badge is editable vector art in `assets/identity/patch.svg`.
 
+## Apogee
+
+The field books use [Apogee](apogee.py), an original condensed display face drawn with cubic curves and milled corners. It has mixed case, 510-unit tabular figures and paired spacing. Rebuild the TrueType file with `uv run --no-project --with fonttools==4.69.1 --with shapely==2.1.2 python art/identity/apogee.py`. The build fixes the font timestamp for a byte-identical repeat. Body copy uses Godot’s bundled Open Sans.
+
 ## Title photographs
 
 The campaign opens on the completed Hearth. From Gateway onward the latest save changes the view to Harrier. Both come from the same workshop and vehicles in the Ground Crew checkpoint. The six tyre contacts are verified after parking for each shot. The test adjusts daylight and camera position and never writes the colony back. The old Shearwater photograph is preserved in `art/identity/shearwater.png` outside the game export.

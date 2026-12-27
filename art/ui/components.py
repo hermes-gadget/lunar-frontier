@@ -16,11 +16,18 @@ from mathutils import Matrix, Vector
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = Path(os.environ.get("LF_FRAMES", ROOT / "assets/identity"))
 OUTPUT.mkdir(exist_ok=True, parents=True)
-GRID = 16
-TILE = 128
+# Laboratory folio. Use the same workshop drawings as the pocket index,
+# photographed individually at higher resolution from two calibrated views.
+PLATE = os.environ.get("LF_PLATE", "")
+if PLATE not in {"", "study", "elevation"}:
+    raise ValueError("Expected study or elevation")
+GRID = 7 if PLATE else 16
+TILE = {"":128, "study":384, "elevation":192}[PLATE]
 TAU = math.tau
 X, Y, Z = Vector((1.0, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0))
 STUDIO = Vector((5.2, -8.2, 6.5)).to_track_quat("Z", "Y").inverted().to_matrix()
+if PLATE:
+    STUDIO = Vector((4.9, -10., 7.5) if PLATE=="study" else (0., -10., 0.)).to_track_quat("Z", "Y").inverted().to_matrix()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
@@ -33,7 +40,7 @@ scene.render.film_transparent = True
 scene.render.image_settings.file_format = "PNG"
 scene.render.image_settings.color_mode = "RGBA"
 scene.render.image_settings.color_depth = "8"
-scene.render.filepath = str(OUTPUT / "components.png")
+scene.render.filepath = str(OUTPUT / ((PLATE or "components") + ".png"))
 scene.world = bpy.data.worlds.new("White bounce")
 scene.world.use_nodes = True
 scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.5, 0.58, 0.72, 1.0)
@@ -948,8 +955,8 @@ def tile(n, key):
     obj.location = Vector(((n % GRID) - (GRID - 1) * 0.5, (GRID - 1) * 0.5 - (n // GRID), 0))
     if len(points) < 12000:
         bevel = obj.modifiers.new("Edge highlights", "BEVEL")
-        bevel.width = 0.024
-        bevel.segments = 1
+        bevel.width = 0.016 if PLATE else 0.024
+        bevel.segments = 2 if PLATE else 1
         bevel.limit_method = "ANGLE"
         bevel.angle_limit = 0.53
         bevel.harden_normals = True
@@ -989,14 +996,30 @@ umbilical vacuum_foil vacuum_jacket valves wafer water wick winding wire
 zirconia zirconium
 """.split()
 
+if PLATE:
+    studies = """
+        frame plate titanium iron ceramic water oxygen
+        cable clad seal anchor steel fibre alloy
+        foil bearing drive winding toolkit hydrogen nitrogen
+        resin mesh coolant cathode battery_cell fuel_cell scrubber
+        medical substrate chip controller lenses shield vacuum_jacket
+        rotor alternator oxygen_liquid camera gear pack flight_rack
+        instrument crystal inclusion log transceiver motor processor
+    """.split()
+    assert set(studies).issubset(ITEMS), set(studies).difference(ITEMS)
+    ITEMS = studies
 assert len(set(ITEMS)) == len(ITEMS) <= GRID**2
 for i, key in enumerate(ITEMS):
     tile(i, key)
 bpy.ops.render.render(write_still=True)
 
-target = OUTPUT / "swatches.gd" if "LF_FRAMES" in os.environ else ROOT / "scripts/frontier/ui/swatches.gd"
-with target.open("w") as f:
-    f.write("""extends RefCounted
+if PLATE:
+    # Never overwrite the pack's complete swatch index with a subset.
+    print("Folio",PLATE," ".join(ITEMS))
+else:
+    target = OUTPUT / "swatches.gd" if "LF_FRAMES" in os.environ else ROOT / "scripts/frontier/ui/swatches.gd"
+    with target.open("w") as f:
+        f.write("""extends RefCounted
 ## Addresses for the fabrication drawings. Generated with art/ui/components.py.
 const Minerals:=preload("res://scripts/frontier/ui/mineral_icons.gd")
 const SHEET:=preload("res://assets/identity/components.png")
@@ -1004,9 +1027,9 @@ const COLUMNS:=16
 const TILE:=128
 const INDEX:={
 """)
-    for i in range(0, len(ITEMS), 5):
-        f.write("\t" + ",".join(f'"{name}":{i + j}' for j, name in enumerate(ITEMS[i : i + 5])) + ",\n")
-    f.write("""}
+        for i in range(0, len(ITEMS), 5):
+            f.write("\t" + ",".join(f'"{name}":{i + j}' for j, name in enumerate(ITEMS[i : i + 5])) + ",\n")
+        f.write("""}
 
 static func draw(canvas:Control,key:String,box:Rect2)->void:
 	if key in Minerals.INDEX:

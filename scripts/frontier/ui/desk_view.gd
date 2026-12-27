@@ -30,6 +30,10 @@ func setup(b)->void:
 	map.setup(b)
 
 func draw(b)->void:
+	if b.page=="research":
+		map.hide()
+		Cards.Research.draw(b)
+		return
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.014,.02,.03,.53))
 	var size:=Vector2(minf(1736.,b.span.x-64.),minf(1030.,b.span.y-54.)).floor()
 	var shell:=Rect2((b.center-size*.5).round(),size)
@@ -330,9 +334,6 @@ func _picture(b,id:String)->Array:
 	var w:Node=b.w
 	var path:=id.get_slice("/",0)
 	var tail:=id.get_slice("/",1)
-	if page=="research":
-		var tech:=Cards.Research.picture(b,id)
-		if tech:return tech
 	if page=="dispatch":
 		var illustration:=Cards.Freight.picture(b,id)
 		if illustration:return illustration
@@ -353,7 +354,6 @@ func _picture(b,id:String)->Array:
 	if path in S.Marks.IDS:return ["mark",path]
 	if page=="reference":return ["mark","reference"]
 	if page=="shift":return ["mark","shift"]
-	if page=="research":return ["mark","research"]
 	return []
 
 func _foot(b,r:Rect2)->void:
