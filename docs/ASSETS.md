@@ -4,7 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
-| Mole roadheader | [Parametric cutter and service skid](../scripts/frontier/dig/machine.gd) with twin tracks, a helical drum, telescoping arm, umbilicals and work light. Compare the same pass in [Mole view](../tests/frontier/mole_view.gd) at arrival and with `--phase=0.174`. |
+| Mole roadheader | [Original Blender assembly and rebuild instructions](../art/mole/README.md) and [runtime articulation](../scripts/frontier/dig/machine.gd). Moving track links, pick drum, hydraulic arm, feeder, cable drum and tool lights. Compare the same pass in [Mole view](../tests/frontier/mole_view.gd) at arrival and with `--phase=0.174`. |
 | Survey galleries | [20 landmark profiles, 28 generated fractures and 57 side passages](../art/caverns/README.md) with editable rock spires, mineral clusters and instruments |
 | Rook polar massif | [Relief, field detail and catalogue](../art/frontier_geo/README.md) for the 16 km square region |
 | Hearth modular works | [Blender kit](../art/frontier_hab/README.md) with 25 parts, 81,046 triangles and reusable material maps |

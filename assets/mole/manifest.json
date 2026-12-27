@@ -1,0 +1,46 @@
+{
+  "source": "art/mole/mole.blend",
+  "generator": "art/mole/build.py",
+  "blender": "4.5.18 LTS",
+  "units": "metres",
+  "travel_axis_godot": "-Z",
+  "wheel_axis_godot": "X",
+  "track_links": 32,
+  "umbilical_sections": 12,
+  "low": {
+    "asset": "mole_low.glb",
+    "triangles": {
+      "Cradle": 6204,
+      "Reel": 1120,
+      "Beacon": 36,
+      "Crawler": 2824,
+      "Shoes": 192,
+      "Hubs": 1576,
+      "Boom": 688,
+      "Rams": 140,
+      "Feed": 20,
+      "Scavenge": 20,
+      "Drum": 8512,
+      "Guard": 1024
+    },
+    "assembly_triangles": 30324
+  },
+  "high": {
+    "asset": "mole.glb",
+    "triangles": {
+      "Cradle": 20796,
+      "Reel": 3212,
+      "Beacon": 76,
+      "Crawler": 8944,
+      "Shoes": 392,
+      "Hubs": 2712,
+      "Boom": 1568,
+      "Rams": 460,
+      "Feed": 52,
+      "Scavenge": 52,
+      "Drum": 32416,
+      "Guard": 3568
+    },
+    "assembly_triangles": 90256
+  }
+}
