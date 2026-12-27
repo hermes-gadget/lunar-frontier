@@ -44,18 +44,33 @@ func reload()->bool:
 	var position:Vector3=w.actor.position
 	var map:Dictionary=w.works.sites.duplicate(true)
 	var carried:Dictionary=w.net.produced.duplicate()
+	var tick:float=w.net.clock
+	# The first live frames can finish an order, even while the rover is
+	# stationary. Check the exact production ledger while the restored
+	# scene is mounted but before its physics and grid have resumed.
+	var boundary:={}
+	var previous_id:=old.get_instance_id()
+	var observe:=func():
+		if shell.loading and shell.world and shell.world.get_instance_id()!=previous_id and shell.world.live:
+			boundary.clock=shell.world.net.clock
+			boundary.produced=shell.world.net.produced.duplicate()
+	process_frame.connect(observe)
 	await tap(KEY_F5)
 	await tap(KEY_F9)
 	await tap(KEY_F9)
-	if not await settle():return false
+	var loaded:bool=await settle()
+	process_frame.disconnect(observe)
+	if not loaded:return false
 	w=shell.world
+	if not verify(boundary.get("clock")==tick and boundary.get("produced")==carried,"Restore exact pre-tick totals"):return false
+	if carried!=w.net.produced:print("Production resumed at ",tick," s   →   ",w.net.clock," s")
 	# Only a parked rover is allowed to settle on its struts. Every other
 	# field on the rover and all fixed site records must still match.
 	var vehicle:int=w.freight.vehicle
 	if vehicle and map.has(vehicle) and w.works.sites.has(vehicle):
 		if not verify(map[vehicle].pos.distance_to(w.works.sites[vehicle].pos)<.20,"Restored vehicle on the same ground"):return false
 		map[vehicle].pos=w.works.sites[vehicle].pos
-	return verify(old!=w and w.actor.position.distance_to(position)<.2 and w.pilot.cargo==stored and w.works.sites==map and w.net.produced==carried,"Restored session, site, inventory and progress")
+	return verify(old!=w and w.actor.position.distance_to(position)<.2 and w.pilot.cargo==stored and w.works.sites==map and w.net.clock>=tick,"Restored session, site, inventory and progress")
 
 func exit_hearth()->bool:
 	var cabin:Dictionary=w.works.sites[home]

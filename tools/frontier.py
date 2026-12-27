@@ -107,6 +107,11 @@ LEGS = {
     "film_stock": ("film_stock", []),
     "avionics": ("avionics", []),
     "flight_racks": ("flight_racks", []),
+    "silica_kit": ("silica_kit", []),
+    "northern_glass": ("northern_glass", []),
+    "glass_trunk": ("glass_trunk", []),
+    "glass_power": ("glass_power", []),
+    "glass_delivery": ("glass_delivery", []),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
