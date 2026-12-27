@@ -148,7 +148,7 @@ func checks(w:Node)->Array:
 			_line("Build a Kestrel",w.works.count("kestrel")>0,w.goods(w.works.cards.kestrel.cost))
 			_progress("Survey by rover",counts.get("drive",0),350," m")
 		3:
-			_progress("Process lunar ice",w.net.produced.get("ice",0),12)
+			_progress("Extract lunar ice",w.net.produced.get("ice",0),12)
 			_line("House the first specialist",crew>=1,"Supply a breathable berth and galley")
 			_progress("Sustain crew watch",stable,120," s")
 		4:

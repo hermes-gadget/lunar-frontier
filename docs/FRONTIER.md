@@ -100,6 +100,8 @@ Use **Shift** or click the left stick to select low range for a loaded descent o
 
 Park within 12 m of an enabled battery bank. **Shore power** uses surplus generation after grid demand and storage. Switch to **Use reserve** at the parked rover to let it draw from the bank too. The 6 kW discharge limit is shared with the site. An emergency cell transfers 0.94 kWh to the 18 kWh traction pack when there is enough room.
 
+If **Chassis grounded** appears, step out and select **Deploy jacks** on the parked rover. Each stroke uses 0.01 kWh. Board again and drive straight forwards or backwards in a slow crawl. The suspension starts returning to normal after 7 m. Steering across the obstacle can catch the chassis again.
+
 If a boulder catches the front or rear of the chassis, back clear and step down. Aim at the loose stone within 8 m and hold **Interact** to split it. Releasing early cancels the cut. The cutter uses 2–4% suit charge and recovers loose fill for grading. Splitting a stone leaves the local mineral seams intact.
 
 Check the atlas while a factory is running. **Power** shows output, load and energy in storage. **Freight** shows the actual parcels delivered over the last minute. **Pressure** lists occupied volumes and their air status. Choose a row with the arrow keys or D-pad, then use Enter or A to mark the destination.

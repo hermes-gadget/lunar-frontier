@@ -62,6 +62,8 @@ Review hardware uses Xvfb and Mesa llvmpipe. VSync cannot be changed here. The n
 
 ### From rollout to the first survey
 
+At E −576, N +804 the pilot stopped on a 3.47 m boulder with only about 2.5% of vehicle weight on the wheels. A second attempt from an unmodified copy in Low confirmed the warning, jacks and reload partway through the stroke. The replay covered 14 m, topping out at 1.76 m/s during the crawl. The pilot recovered independently. From another copy, the reverse run passed 29 checks. The forward continuation passed 30 and stopped within 2 m of the pinned ice seam. The standard ice grade fixture reconstructs the contact on surveyed geometry with empty, standard and upgraded loads. Use `--incident` only with a disposable copy of the saved incident. It quicksaves over the copy.
+
 Run `tests/frontier/ride_pin.gd` in a disposable copy of the seated rollout checkpoint. The Low replay passed 22 checks including dismount, ice scan, selecting the deposit with a controller, reboarding, both cameras, closing the chart, loading from the seat and clearing the pin. The second pilot verified the bearing and marker in both views on their own route. The range is measured from the rover even in chase view.
 
 Extend the same Low campaign with `tools/frontier.py --quality low --resume PATH --through survey`. The ninth chapter passed 18 checks and captured six frames. The route drove 422.8 m at up to 11.2 m/s. It started in the cockpit, used low range and chase view for the turnaround, selected high range from a controller event and returned to the workshop. The traction pack drew 132.73 Wh and gained 25.70 Wh on braking. Acceleration, contact and electrical losses are simulated. These figures describe this route in the game.

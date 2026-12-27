@@ -36,7 +36,11 @@ func populate(b)->void:
 				var state:="%.2f kW in"%w.net.grid.shore_kw if w.freight.charging else "Standby"
 				b.row("dock","Shore power",state+"  ·  "+("Use reserve" if w.freight.use_reserve else "Surplus only"),"Park within 12 m of a bank. Surplus mode protects backup power. Use reserve also draws stored energy after grid loads are served.","Switch mode")
 				b.row("upgrade","Cargo suspension","1,600 kg capacity","Strengthen the suspension with a rim upgrade kit. Heavier loads increase energy use.","Install" if not w.freight.upgrade else "")
-				b.row("jacks","Deploy jacks","Field recovery","Right the chassis and free the wheels. Use clear ground.","Right rover")
+				var raised:bool=w.freight.rover.jacked and w.freight.rover.basis.y.y>=.64
+				if raised:
+					b.row("jacks","Recovery jacks","Raised","Drive straight clear. The suspension lowers after %d m."%w.freight.rover.JACK_DISTANCE,"")
+				else:
+					b.row("jacks","Deploy jacks","Field recovery · %.2f kWh"%w.freight.JACK_KWH,"Right an overturned rover or lift a grounded chassis. Board and crawl straight clear.","Deploy")
 			b.row("record","Route recorder","%d samples"%w.freight.trail.size(),"Record from the first Tern stop. Drive to another terminal, stop recording and assign the trail in Freight.","Stop" if w.freight.recording else "Record")
 		"transfer":
 			var id:int=b.subject()
@@ -155,8 +159,10 @@ func invoke(b,k:String,aux:bool)->void:
 			if w.works.spend(w.actor.position,{"traction":1}):w.freight.upgrade=true
 			else:b.tip("Need a rim upgrade")
 		"jacks":
-			w.freight.recover()
-			b.finish("Hydraulic jacks deployed")
+			var reason:String=w.freight.recover()
+			if reason!="":b.tip(reason)
+			elif w.freight.rover.jacked:b.finish("Jacks deployed · board and drive straight clear")
+			else:b.finish("Kestrel upright")
 		"craft":b.child("craft")
 		"walk":
 			w.return_walk.mark(w)

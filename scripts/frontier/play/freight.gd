@@ -10,6 +10,7 @@ const EFFICIENCY:=.86
 const REGEN:=.65
 const MAX_REGEN_KW:=18.
 const CELL_KWH:=.94
+const JACK_KWH:=.01 # Hydraulic pump cycle including recovery and stowing.
 const COCKPIT_PITCH:=-.173
 var w:Node
 var cards:={
@@ -191,6 +192,7 @@ func instruments()->Dictionary:
 	if train:return {"name":"RAIL","speed":0.,"charge":1.}
 	var mode:="RECORD" if recording else "KESTREL"
 	if rover.low_range:mode+="  ·  L"
+	if rover.jacked:mode="JACKS  %d m"%ceili(rover.jack_remaining) if rover.jack_remaining>0. else "LOWERING"
 	return {"name":mode,"speed":rover.forward_mps,"charge":energy}
 
 func _consume(kw:float,dt:float)->void:
@@ -208,6 +210,12 @@ func fit_cell()->String:
 
 func _obstruction(dt:float,throttle:float,brake:float)->void:
 	if _blocked_at.is_finite() and _blocked_at.distance_squared_to(rover.position)>25.:_blocked_at=Vector3.INF
+	if not _blocked_at.is_finite() and rover.high_centered and rover.keel_on_rock and absf(throttle)>.4 and brake==0.:
+		if rover.jacked and rover.jack_stroke<Vehicle.JACK_LIFT:return
+		_blocked_at=rover.position
+		if rover.jacked:w.report("Jacks at full travel","Step out and split the exposed edge of the boulder")
+		else:w.report("Boulder under chassis","Step out, deploy jacks at the rover, then crawl straight clear")
+		return
 	var contact:=rover.blocked_by_rock
 	if _blocked_at.is_finite() or contact*throttle<.4 or brake>.0:
 		_blocked_for=0.
@@ -272,11 +280,42 @@ func _camera(dt:float)->void:
 		eye.basis=eye.basis.slerp(heading,w.stabilise*.7)*Basis.from_euler(Vector3(pitch,yaw,0))
 		w.camera.transform=eye
 
-func recover()->void:
-	if not rover or driving:return
-	var p:=rover.position
-	p.y=w.geo.floor_at(p+Vector3.UP)+.76
-	rover.recover(Transform3D(Basis(Vector3.UP,rover.rotation.y),p))
+func recover()->String:
+	if not rover or riding or not rover.parked:return "Park and step out first"
+	var tipped:=rover.basis.y.y<.64
+	if rover.jacked and not tipped:return "Struts raised · drive straight to clear the chassis"
+	if rover.linear_velocity.length()>.2 or rover.angular_velocity.length()>.15:return "Wait for the rover to settle"
+	if energy*PACK_KWH<JACK_KWH:return "Fit a cell before using the jacks"
+	if tipped:
+		var reason:=_right_shell()
+		if reason!="":return reason
+	elif rover.high_centered:
+		rover.deploy_jacks()
+		_blocked_at=Vector3.INF
+	else:return "Wheels supporting the chassis · check for a blocked path"
+	energy-=JACK_KWH/PACK_KWH
+	return ""
+
+func _right_shell()->String:
+	# Keep the same XZ and support surface, including decks above a ravine.
+	# Reject a blocked destination instead of searching for an easier road.
+	var p:=rover.global_position
+	var space:=get_world_3d().direct_space_state
+	var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*.2,p-Vector3.UP*3.6,1))
+	if hit.is_empty() or hit.normal.y<.8:return "No stable surface within jack reach"
+	var forward:=(-rover.global_basis.z).slide(hit.normal)
+	if forward.length_squared()<.01:forward=Vector3.FORWARD.slide(hit.normal)
+	var pose:=Transform3D(Basis.looking_at(forward.normalized(),hit.normal),hit.position+Vector3.UP*.09)
+	var check:=PhysicsShapeQueryParameters3D.new()
+	check.collision_mask=7
+	check.exclude=[rover.get_rid()]
+	for piece in rover.get_children():
+		if not piece is CollisionShape3D:continue
+		check.shape=piece.shape
+		check.transform=pose*piece.transform
+		if not space.intersect_shape(check,1).is_empty():return "Clear the space beside the rover"
+	rover.recover(pose)
+	return ""
 
 func prepare_charge()->void:
 	if not rover:return
@@ -314,6 +353,7 @@ func snapshot()->Dictionary:
 	var rec:={"cargo":cargo,"trail":trail,"recording":recording,"energy":energy,"train":train,"driving":driving,"vehicle":vehicle,
 		"lamps":lamps,"chase":chase,"yaw":yaw,"pitch":pitch,"upgrade":upgrade,"use_reserve":use_reserve,"transit":transit.snapshot()}
 	if rover:rec.merge({"pose":rover.transform,"linear":rover.linear_velocity,"angular":rover.angular_velocity,
+		"jack_stroke":rover.jack_stroke,"jack_remaining":rover.jack_remaining,
 		"low_range":rover.low_range,"distance_fraction":_tracker})
 	return rec
 
@@ -323,6 +363,8 @@ func restore(data:Dictionary)->void:
 	if data.vehicle:
 		install(w.works.sites[data.vehicle])
 		rover.recover(data.pose)
+		rover.jack_stroke=clampf(data.get("jack_stroke",0.),0.,Vehicle.JACK_LIFT)
+		rover.jack_remaining=clampf(data.get("jack_remaining",0.),0.,Vehicle.JACK_DISTANCE)
 		rover.linear_velocity=data.linear
 		rover.angular_velocity=data.angular
 		rover.set_lights(data.lamps)

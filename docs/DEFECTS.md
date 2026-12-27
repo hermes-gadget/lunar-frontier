@@ -35,7 +35,7 @@
 | F29 | Rebuilding a pressurised H01 could regenerate the battery and a spent cartridge. | Normal campaign repairs preserve nearby residual charge and require 300 recoverable units to return a cartridge. Retest in a branched atmosphere |
 | F30 | The suit timer ignored the upgraded scrubber and showed no walking estimate. | Equipment now reports time to an entrance with working air. Estimates use direct distance, with no pathfinding around cliffs or excavations |
 | F31 | The 1.25 km ice waypoint disappeared on boarding Kestrel. | Both views now show the target and range. Confirmed by the pilot after a reload near the seam |
-| F32 | The same route stranded a rover on a large boulder with two marginal wheel contacts and no warning. | Reproduce from the occupied vehicle save and test recovery before resuming the haul |
+| F32 | The same route stranded a rover on a large boulder with two marginal wheel contacts and no warning. | Detect the load on the tyres and warn. The pilot and the input replay both recovered from the original save. Reverse and a mid-stroke reload passed |
 
 ## Original campaign archive
 

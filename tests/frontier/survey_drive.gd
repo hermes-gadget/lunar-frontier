@@ -1,7 +1,7 @@
 extends "res://tests/frontier/rollout.gd"
 ## Drive the survey leg with normal throttle, steering, brake and range controls.
 var _pedals:={}
-var _stride:=0.
+var _drive_distance:=0.
 var _air:=0
 var _running:=0
 var _discontinuity:=0.
@@ -55,7 +55,7 @@ func run_to(x:float,z:float,speed:float,stop:=false,radius:=4.)->bool:
 			return verify(false,"Driver remains seated")
 		stalled=stalled+1 if r.speed_mps<.16 else 0
 		var travel:float=r.position.distance_to(last)
-		_stride+=travel
+		_drive_distance+=travel
 		_discontinuity=maxf(_discontinuity,travel*15.)
 		_running+=1
 		_air+=int(r.grounded_wheels==0)
@@ -92,9 +92,9 @@ func survey_lap()->bool:
 	if not await run_to(151,42,10.,true):return false
 	release()
 	await wait(60)
-	print("SURVEY  %.1f m   peak %.1f m/s   regen %.2f Wh   drawn %.2f Wh   free %d/%d"%[_stride,_discontinuity,_regen*18000.,_draw*18000.,_air,_running])
+	print("SURVEY  %.1f m   peak %.1f m/s   regen %.2f Wh   drawn %.2f Wh   free %d/%d"%[_drive_distance,_discontinuity,_regen*18000.,_draw*18000.,_air,_running])
 	print("Trip  ",w.career.counts,"  ",w.career.objective(w))
-	if not verify(_discontinuity<25. and _stride>=350. and w.career.counts.get("drive",0)-start_at>=350,"350 m earned at road speed"):return false
+	if not verify(_discontinuity<25. and _drive_distance>=350. and w.career.counts.get("drive",0)-start_at>=350,"350 m earned at road speed"):return false
 	if not verify(_regen>.0003 and _draw>2.*_regen and _draw<.03,"Energy recovered on braking, less than the cost of driving"):return false
 	await capture("80-park")
 	await tap(KEY_E)

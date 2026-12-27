@@ -103,7 +103,7 @@ func handover()->bool:
 	await capture("95-water")
 	if not verify(w.career.era==3 and w.career.counts.get("drive",0)>=350,"Enter Water and Air"):return false
 	if not await reload():return false
-	return verify(w.career.era==3 and w.career.objective(w)=="Process lunar ice","Reopen onto the next programme")
+	return verify(w.career.era==3 and w.career.objective(w)=="Extract lunar ice","Reopen onto the next programme")
 
 func finish_parts()->bool:
 	for i in 4:

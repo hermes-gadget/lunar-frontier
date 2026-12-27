@@ -13,6 +13,8 @@ var model: Node3D
 var wheels: Array[Node3D] = []
 var bogies: Array[Node3D] = []
 var arms: Array[Node3D] = []
+var _pin_y:=PackedFloat32Array()
+var _jacks:MultiMeshInstance3D
 var pivots: Array[Node3D] = []
 var lights: Array[SpotLight3D] = []
 var cabin: OmniLight3D
@@ -42,6 +44,7 @@ func make() -> void:
 		pivots.append(_part("Steer_"+key))
 		bogies.append(_part("Suspension_"+key))
 		arms.append(_part("Wishbone_"+key))
+		_pin_y.append(arms.back().position.y)
 
 	var dial := _part("PilotDisplay")
 	speed = Label3D.new()
@@ -99,12 +102,54 @@ func display_speed(mps: float) -> void:
 	speed.text = "%.1f" % absf(mps)
 
 
-func move_wheel(index: int, height: float, steer: float, phase: float) -> void:
+func _make_jacks()->void:
+	# Each pair of inner pins rides down two hydraulic guides. Draw all
+	# twelve piston rods and their sleeves together during a recovery.
+	var part:=CylinderMesh.new()
+	part.height=1.
+	part.radial_segments=12
+	part.rings=0
+	var finish:=StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo=true
+	finish.metallic=.63
+	finish.roughness=.32
+	part.material=finish
+	_jacks=MultiMeshInstance3D.new()
+	_jacks.name="JackGuides"
+	_jacks.multimesh=MultiMesh.new()
+	_jacks.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+	_jacks.multimesh.use_colors=true
+	_jacks.multimesh.mesh=part
+	_jacks.multimesh.instance_count=arms.size()*4
+	for i in _jacks.multimesh.instance_count:
+		_jacks.multimesh.set_instance_color(i,Color("ef7229") if i%2 else Color("cbd4d7"))
+	model.add_child(_jacks)
+
+
+func _move_jack(i:int,drop:float)->void:
+	if not _jacks:_make_jacks()
+	_jacks.visible=true
+	arms[i].position.y=_pin_y[i]-drop
+	for j in 2:
+		var low:=arms[i].position+Vector3(.0,-.036,.348 if j else -.348)
+		var rod:=Transform3D(Basis.from_scale(Vector3(.072,.14+drop,.072)),low+Vector3.UP*(.07+drop*.5))
+		var sleeve:=Transform3D(Basis.from_scale(Vector3(.103,.18,.103)),low+Vector3.UP*(drop+.069))
+		_jacks.multimesh.set_instance_transform(i*4+j*2,rod)
+		_jacks.multimesh.set_instance_transform(i*4+j*2+1,sleeve)
+
+
+func move_wheel(index: int, height: float, steer: float, phase: float,stroke:=0.) -> void:
 	bogies[index].position.y = height
 	pivots[index].rotation.y = steer
 	wheels[index].rotation.x = -phase
 	var side := 1.0 if index % 2 else -1.0
-	arms[index].rotation.z = asin(clampf((height - RADIUS) / (side * 0.566), -1.0, 1.0))
+	var drop:=clampf(RADIUS-height,0.,stroke)
+	if stroke>0.:
+		_move_jack(index,drop)
+	elif _jacks:
+		_jacks.visible=false
+		arms[index].position.y=_pin_y[index]
+	arms[index].rotation.z = asin(clampf((height + drop - RADIUS) / (side * 0.566), -1.0, 1.0))
 
 
 func set_hatch(amount: float) -> void:

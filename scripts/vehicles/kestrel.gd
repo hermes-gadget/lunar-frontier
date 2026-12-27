@@ -13,6 +13,13 @@ const HALF_TRACK := 1.545
 const HALF_BASE := 1.810
 const DROOP := 0.245
 const BUMP := 0.215
+# Latch the six active struts at a higher ride height for one short crawl.
+# The visible suspension arms are 566 mm long. Keep some extension in
+# reserve even at full lift and never drive a tyre past the arm's reach.
+const JACK_LIFT := .47
+const JACK_REACH := .555
+const JACK_DISTANCE := 7.
+const JACK_SPEED := 1.85
 const MAX_SPEED := 16.0
 const REVERSE_SPEED := 5.2
 const LOW_FORWARD := 3.2
@@ -42,6 +49,11 @@ var grounded_wheels := 0
 var _keel_rest := 0.0
 var high_centered: bool:
 	get:return _keel_rest >= .8
+var keel_on_rock:=false
+var jack_stroke:=0.
+var jack_remaining:=0.
+var jacked:bool:
+	get:return jack_remaining>0. or jack_stroke>0.
 var blocked_by_rock := 0.0 # +1 ahead, -1 astern, 0 clear
 # Mechanical power at loaded hubs. Only active electric braking is
 # recoverable. Rolling resistance, suspension and tyre scrub are losses.
@@ -245,6 +257,9 @@ func recover(at: Transform3D) -> void:
 	propulsion_w = 0.0
 	retardation_w = 0.0
 	_keel_rest = 0.0
+	keel_on_rock=false
+	jack_remaining=0.
+	jack_stroke=0.
 	_assist.reset()
 	assist_active = false
 	assist_brake = 0.0
@@ -257,6 +272,18 @@ func recover(at: Transform3D) -> void:
 		wheel_pressure[i] = 0.0
 		_angular_rate[i] = 0.0
 	_sync_art()
+
+
+func deploy_jacks()->void:
+	jack_remaining=JACK_DISTANCE
+	_wake()
+
+
+func _move_jacks(step:float)->void:
+	if not parked:
+		jack_remaining=maxf(0.,jack_remaining-speed_mps*step)
+	var target:=JACK_LIFT if jack_remaining>0. else 0.
+	jack_stroke=move_toward(jack_stroke,target,.205*step)
 
 
 func _wake() -> void:
@@ -272,8 +299,9 @@ func _physics_process(delta: float) -> void:
 	if art == null or freeze:
 		return
 	_sync_art()
-	var settled := grounded_wheels >= 4 and linear_velocity.length() < 0.044 \
-			and angular_velocity.length() < 0.03
+	var stowing:=jacked and jack_stroke!=JACK_LIFT
+	var settled := grounded_wheels >= 4 and not stowing and linear_velocity.length() < 0.044 \
+			and angular_velocity.length() < 0.03 and (_keel_rest==0. or high_centered)
 	_park_timer = _park_timer + delta if parked and settled else 0.0
 	if parked and (_missing_tile or _park_timer >= 0.5):
 		linear_velocity = Vector3.ZERO
@@ -286,7 +314,7 @@ func _physics_process(delta: float) -> void:
 
 func _sync_art() -> void:
 	for i in WHEEL_COUNT:
-		art.move_wheel(i, wheel_heights[i], wheel_yaw[i], _wheel_phase[i])
+		art.move_wheel(i, wheel_heights[i], wheel_yaw[i], _wheel_phase[i],jack_stroke)
 	var new_speed := roundi(speed_mps * 10.0)
 	if _displayed != new_speed:
 		_displayed = new_speed
@@ -300,6 +328,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var step := state.step
 	forward_mps = -pose.basis.z.dot(state.linear_velocity)
 	speed_mps = state.linear_velocity.slide(pose.basis.y).length()
+	if jacked:_move_jacks(step)
 	_throttle = move_toward(_throttle, _wanted_throttle, step * 3.7)
 	_steer = move_toward(_steer, _wanted_steer, step * (4.8 if _wanted_steer == 0.0 else 2.7))
 	_brake = move_toward(_brake, _wanted_brake, step * 8.0)
@@ -316,6 +345,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var space := state.get_space_state()
 	var total_load := 0.0
 	var com := pose * center_of_mass
+	var droop:=minf(DROOP,JACK_REACH-jack_stroke)
 	grounded_wheels = 0
 	for i in WHEEL_COUNT:
 		var hub := _axles[i]
@@ -323,28 +353,24 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var forward := -pose.basis.z.rotated(pose.basis.y, wheel_yaw[i])
 		_wheel_forward[i] = forward
 		var axle := pose * hub
-		var height := _probe(i, space, axle, pose.basis.y, forward)
-		wheel_grounded[i] = height >= -DROOP
-		var target := RADIUS + clampf(height, -DROOP, BUMP)
+		var height := _probe(i, space, axle, pose.basis.y, forward,droop+jack_stroke)
+		wheel_grounded[i] = height >= -(droop+jack_stroke)
+		var target := RADIUS + clampf(height, -(droop+jack_stroke), BUMP)
 		wheel_heights[i] = maxf(target, move_toward(wheel_heights[i], target, step * 2.30))
 		if wheel_grounded[i]:
 			grounded_wheels += 1
 			var offset := contact_points[i] - com
 			_contact_velocity[i] = state.linear_velocity + state.angular_velocity.cross(offset)
 			var compression_rate := -_contact_velocity[i].dot(contact_normals[i])
-			wheel_pressure[i] = _support(height, compression_rate)
+			# Hydraulic relief yields first if an extended tyre meets a high
+			# step. The ordinary bump stop still protects the chassis.
+			var deflection:=minf(height+jack_stroke,maxf(.14,height))
+			wheel_pressure[i] = _support(deflection, compression_rate,droop)
 			total_load += wheel_pressure[i]
 		else:
 			wheel_pressure[i] = 0.0
 	blocked_by_rock = _rock_contact(state)
-	# A high-centred rover has too few wheels down to dismount, but can
-	# still stand upright. Require a settled hull contact, even at zero
-	# forward speed. Losing wheel contact on a lunar hop is normal.
-	if not parked and grounded_wheels < 2 and state.get_contact_count() > 0 \
-			and state.linear_velocity.length_squared() < .12*.12 and state.angular_velocity.length_squared() < .08*.08:
-		_keel_rest += step
-	else:
-		_keel_rest = 0.0
+	_detect_keel_rest(state,total_load)
 	# A parked save may restore outside the player's collision tile. Distinguish
 	# unloaded relief from an actual airborne vehicle before letting it settle.
 	_missing_tile = false
@@ -360,6 +386,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# until the middle bogies carry weight again.
 	var tail_share := (wheel_pressure[4] + wheel_pressure[5]) / reference
 	_traction_ceiling = _traction_ratio * (1. - .68 * smoothstep(.84, .98, tail_share))
+	if jacked:_traction_ceiling*=center_of_mass.y/(center_of_mass.y+jack_stroke)
 	propulsion_w = 0.0
 	retardation_w = 0.0
 	for i in WHEEL_COUNT:
@@ -372,6 +399,30 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		_wheel_phase[i] = fposmod(_wheel_phase[i] + _angular_rate[i] * step, TAU)
 
 
+func _clast(state:PhysicsDirectBodyState3D,i:int)->bool:
+	var body:=state.get_contact_collider_object(i) as StaticBody3D
+	if not body:return false
+	var owner_id:=body.shape_find_owner(state.get_contact_collider_shape(i))
+	var shape:=body.shape_owner_get_owner(owner_id) as CollisionShape3D
+	return shape and shape.has_meta(&"clast")
+
+
+func _detect_keel_rest(state:PhysicsDirectBodyState3D,load_n:float)->void:
+	# Two or more wheels can brush the regolith at full droop yet support
+	# almost no weight. Require a settled hull contact to exclude lunar hops.
+	keel_on_rock=false
+	var resting:=false
+	if (grounded_wheels<2 or load_n<mass*LUNAR_G*.5) and state.linear_velocity.length_squared()<.12*.12 \
+			and state.angular_velocity.length_squared()<.08*.08:
+		for i in state.get_contact_count():
+			if state.get_contact_local_normal(i).y<.35:continue
+			resting=true
+			if _clast(state,i):
+				keel_on_rock=true
+				break
+	_keel_rest=_keel_rest+state.step if resting else 0.
+
+
 func _rock_contact(state: PhysicsDirectBodyState3D) -> float:
 	# A terrain ray also hits ramps and the ground under a tyre. Only a
 	# chassis contact opposing the powered direction can be a blocked path.
@@ -381,12 +432,7 @@ func _rock_contact(state: PhysicsDirectBodyState3D) -> float:
 	var back:=state.transform.basis.z * direction
 	for i in state.get_contact_count():
 		if state.get_contact_local_normal(i).dot(back)<.50:continue
-		var body:=state.get_contact_collider_object(i) as StaticBody3D
-		if not body:continue
-		var owner_id:=body.shape_find_owner(state.get_contact_collider_shape(i))
-		var shape:=body.shape_owner_get_owner(owner_id) as CollisionShape3D
-		# The splitter uses this per-shape ID. One body contains a whole tile.
-		if shape and shape.has_meta(&"clast"):return direction
+		if _clast(state,i):return direction
 	return 0.
 
 
@@ -396,17 +442,20 @@ func _powertrain() -> void:
 	# Steering requests a slower corner before the tyres run out of grip.
 	if low_range:
 		limit = LOW_REVERSE if direction<0. else LOW_FORWARD
+	if jacked:limit=JACK_SPEED
 	limit *= 1.0 - (.18 if low_range else .50) * _steer * _steer
 	var rate := direction * forward_mps
 	var torque := 1.0 - smoothstep(limit * 0.79, limit * 1.045, rate)
 	var motor := _throttle * torque * DRY_MASS * 1.53
+	if jacked:motor*=.63
 	if direction < 0.0:
 		motor *= 0.79
 	_brake_fraction = maxf(_brake, smoothstep(limit, limit + 3.0, rate) * absf(_throttle) * 0.49)
-	if low_range:
+	if low_range or jacked:
 		# Hold a low descent speed even with the trigger released. The
 		# retarders still share the measured wheel loads and grip limits.
 		var gear_limit:=LOW_REVERSE if forward_mps<0. else LOW_FORWARD
+		if jacked:gear_limit=JACK_SPEED
 		_brake_fraction=maxf(_brake_fraction,smoothstep(gear_limit*.94,gear_limit*1.17,speed_mps))
 	_brake_fraction = maxf(_brake_fraction, assist_brake)
 	if rate < -0.32:
@@ -417,7 +466,7 @@ func _powertrain() -> void:
 
 
 func _probe(i: int, space: PhysicsDirectSpaceState3D, axle: Vector3, up: Vector3,
-		forward: Vector3) -> float:
+		forward: Vector3,reach:float=DROOP) -> float:
 	# Sample the contact arc so a crest reaches the leading cleats before the hub.
 	var travel := -INF
 	var right := forward.cross(up)
@@ -425,7 +474,7 @@ func _probe(i: int, space: PhysicsDirectSpaceState3D, axle: Vector3, up: Vector3
 		var base := axle + forward * probe.z + right * probe.x
 		var rise := probe.y
 		_ray.from = base + up * 1.03
-		_ray.to = base - up * (DROOP - rise)
+		_ray.to = base - up * (reach - rise)
 		var hit := space.intersect_ray(_ray)
 		if hit.is_empty():
 			continue
@@ -441,16 +490,16 @@ func _probe(i: int, space: PhysicsDirectSpaceState3D, axle: Vector3, up: Vector3
 	return travel
 
 
-func _support(height: float, down_speed: float) -> float:
+func _support(height: float, down_speed: float,droop:float=DROOP) -> float:
 	# Progressive bump stop under a compressed, precharged strut. The extension
 	# curve falls to zero at full droop, retaining useful travel over hollows.
 	var spring := 10300.0
 	var pressure := DRY_PRELOAD + spring * height
 	if height < 0.0:
-		var compression := maxf(0.0, 1.0 + height / DROOP)
+		var compression := maxf(0.0, 1.0 + height / droop)
 		pressure = DRY_PRELOAD * pow(compression, 2.5)
-		spring = 2.5 * DRY_PRELOAD / DROOP
-	var taper := smoothstep(-DROOP, -DROOP * 0.39, height)
+		spring = 2.5 * DRY_PRELOAD / droop
+	var taper := smoothstep(-droop, -droop * 0.39, height)
 	var damping := 1.51 * sqrt(spring * mass / WHEEL_COUNT) * taper
 	pressure += damping * down_speed
 	pressure += 31000.0 * maxf(0.0, height - 0.132)
