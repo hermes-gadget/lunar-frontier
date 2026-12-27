@@ -14,23 +14,29 @@ Get within reach and look at the deposit. Hold **E** or **X** to chip out materi
 
 ## Pressurise Hearth
 
-Build one of each of the following batches in the portable fabricator. Open it with **C** or **Field kit → Craft**. Adjust the run size with left and right.
+Make your structural parts in the portable fabricator. Open it with **C** or **Field kit → Craft**. Adjust the run size with left and right.
 
 | Material to collect | Use |
 |---|---|
-| 10 iron breccia | 4 frames and 4 plates |
-| 4 dense basalt | Tiles and seal stock |
-| 2 silica glass | Combine with basalt for seals |
+| 10 iron breccia | Four batches of frames and two of plates |
+| 4 dense basalt | Two batches of tiles and stock for seals |
+| 2 silica glass | Combine with remaining basalt for two batches of seals |
 
 You need **four of each finished part**. Look at the recipe yield before choosing the run size. Hearth also uses the three pressure components supplied at landing.
 
-Choose Hearth in Build and aim at level terrain. Rotate the ramp toward an open approach. A green projection is clear to place. Close the tool and wait for the cabin to report breathable. From the ramp, request a cycle to the surface. Step into the lock and cycle to the cabin. Check the room and suit indicators before leaving the lock.
+Choose Hearth in Build and aim at level terrain. Rotate the ramp toward an open approach. A green projection is clear to place. Close the tool and wait for the cabin to report breathable. From the ramp, request a cycle to the surface. Step into the lock and cycle to the cabin. The outer door can stay open while you step inside. Use the lock control again to pressurise the chamber and wait for the inner door. Check the room and suit indicators before leaving the lock.
 
 ## First production line
 
 Look for a permanent ore seam. Place a mine, press and depot and give them a source of electricity. The construction menu shows the materials needed for each. Use Connect to attach the electrical leads, then run a belt from the mine to the press and another from the press to storage. Inspect the press and choose the structural frame recipe.
 
 A single ore every nine seconds feeds one run of two ore every eighteen seconds. A second machine competing for this supply will slow the first. Watch delivered rates and local buffers before buying a faster belt. Store twelve frames and eight sintered tiles for Foundations. Inspect a depot to make deliveries.
+
+## Expanding upwards
+
+Lay a deck, fit a wall to its edge and attach a second deck to the top of that wall. Stairs rise by a full 4 m storey. Keep their foot and landing clear and put storage on the upper level. Select a vertical conveyor when the climb is too steep for a belt. Choose the press as its source and storage as its destination. Give the depot power too.
+
+In Build, select a row to inspect a design. Move the pointer freely while reading the details. Use the action button or double click to take the selected design into the field. Rotate its model with Z and R or the triggers. Search across categories if you know its name. When crafting, the mass of materials already in the fabricator still counts against your pack limit.
 
 ## Default inputs
 

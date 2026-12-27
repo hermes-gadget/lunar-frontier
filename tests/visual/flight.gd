@@ -1,5 +1,5 @@
 extends SceneTree
-## Replay input events through the game's actual main scene. At fixed 60 Hz
+## Archived campaign fixtures use the fixed-region test scene. At fixed 60 Hz
 ## force a render only at designated samples when running on software Vulkan.
 var game: Node
 var root_app: Node
@@ -111,7 +111,7 @@ func boot() -> void:
 			DirAccess.make_dir_recursive_absolute(out)
 	if captures:
 		RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_DISABLED)
-	if change_scene_to_file("res://scenes/main.tscn")!=OK:
+	if change_scene_to_file("res://tests/visual/fixed_region.tscn")!=OK:
 		quit(1)
 		return
 	await tick(3)

@@ -18,6 +18,7 @@ func _init()->void:
 	check(net.add(4,"solar",Vector3(4,0,10),0.),"solar")
 	check(net.add(5,"battery",Vector3(12,0,10),0.),"battery")
 	for i in [1,2,3,5]:check(net.wire(10+i,"power",4,i)=="","wire")
+	for point in net.links[11].path:check(point.y>3.6,"Walk and drive under power spans")
 	check(net.wire(17,"belt",1,2)=="","line")
 	check(net.wire(18,"belt",2,3)!="","reject steep route")
 	check(net.wire(18,"lift",2,3)=="","lift")

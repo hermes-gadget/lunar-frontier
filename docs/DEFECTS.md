@@ -10,6 +10,9 @@
 | F04 | The automated opening is substantially faster than the design target. | Obtain a first-time route and tune resource decisions |
 | F05 | The prior benchmark, field guide and long campaign replay describe the five-order game. | Replace their active routes before release |
 | F06 | The port, network and train tests use component fixtures. | Independently validate progression without grants through departure |
+| F07 | A partly raised first stair and low power leads blocked EVA. Adjusted stair feet to meet the terrain and routed leads overhead. | Replayed the walk, climb and descent with a working lift |
+| F08 | Hovering moved menu focus while crossing the list. Crafting temporarily released pack mass and could displace output. | Click selection and reserved mass now have graphical and headless checks |
+| F09 | A grouped salvage or undo can remove part of a selection before encountering an occupied room. | Validate the full group, including supports, before mutation |
 
 ## Original campaign archive
 

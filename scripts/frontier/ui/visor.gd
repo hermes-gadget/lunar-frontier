@@ -193,7 +193,7 @@ func _draw()->void:
 		_meter(p+Vector2(0,53),"PACK CELL","%d%%"%roundi(w.pilot.charge*100.),w.pilot.charge,PAPER)
 		if w.thrust or w.pilot.propellant>0.:
 			_meter(p-Vector2(0,55),"FLIGHT","%.0f s"%w.pilot.propellant,w.pilot.propellant/180.,warn)
-	copy(p+Vector2(0,111),"%.1f / %.0f kg"%[w.pilot.mass(w.pilot.cargo),w.pilot.load_limit],19,TEXT,SMALL,0.,true)
+	copy(p+Vector2(0,111),"%.1f / %.0f kg"%[w.pilot.load_kg(),w.pilot.load_limit],19,TEXT,SMALL,0.,true)
 	if w.work.tool=="" and not w.freight.riding:
 		_markers()
 		draw_circle(center,4.,INK)

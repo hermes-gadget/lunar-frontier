@@ -47,15 +47,16 @@ func _piece(host:Node3D,center:Vector3,size:Vector3,tone:String,solid:=false)->M
 	return part
 
 
-func _station(s:Dictionary)->void:
+func _station(s:Dictionary,preview:=false)->StaticBody3D:
 	var body:=StaticBody3D.new()
 	body.position=s.pos
 	body.rotation.y=float(s.yaw)*PI*.5
 	body.collision_layer=1
 	body.set_meta("piece_id",s.id)
 	body.name="Freight_%d"%s.id
-	add_child(body)
-	_stops[s.id]=body
+	if not preview:
+		add_child(body)
+		_stops[s.id]=body
 	if s.kind!="signal":
 		var size:Vector3=d.cards[s.kind].size
 		_piece(body,Vector3(0,.06,0),Vector3(size.x,.12,size.z),"3c4850",true)
@@ -93,13 +94,16 @@ func _station(s:Dictionary)->void:
 	_piece(body,post+Vector3.UP*1.95,Vector3(.16,2.45,.19),"98876d",true)
 	_piece(body,post+Vector3.UP*2.93,Vector3(.52,.96,.44),"182127")
 	for y in [.41,.95,2.53,3.35]:_piece(body,post+Vector3.UP*y,Vector3(.63,.061,.46),"de5827")
-	_signals[s.id]=_piece(body,post+Vector3.UP*2.96,Vector3(.34,.44,.47),"89e6dc")
+	var signal_light:=_piece(body,post+Vector3.UP*2.96,Vector3(.34,.44,.47),"89e6dc")
+	if preview:return body
+	_signals[s.id]=signal_light
 	var glyph:=Label3D.new()
 	glyph.text="%s  •  %02d"%[d.CLASS[s.kind].to_upper(),s.id]
 	glyph.font_size=54
 	glyph.pixel_size=.0025
 	glyph.position=post+Vector3(0,1.25,.28)
 	body.add_child(glyph)
+	return body
 
 
 func _batch(root:Node3D,items:Array,finish:String)->void:

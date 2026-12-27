@@ -412,9 +412,42 @@ func _lock_request(id:int,feet:Vector3)->Dictionary:
 			if egress:manual=true
 			elif absf(dz)<=1.85:direction=-1
 			else:return {"message":reason,"target":0}
-	var text:="Cycle to cabin" if direction>0 else "Cycle to surface"
+	var text:="Pressurise and enter" if direction>0 else "Recover air and exit"
+	if dz< -1.85:text="Open outer hatch"
+	elif dz>1.85:text="Open inner hatch"
 	if manual:text="Hand crank · "+text
 	return {"message":text,"target":direction,"egress":egress,"manual":manual}
+
+# A lock keeps its target while the open door is held for an occupant.
+# Only an unfinished cycle should mask the next available command.
+func lock_control(id:int,feet:Vector3)->Dictionary:
+	_update()
+	var p:Dictionary=pieces[id]
+	var s:Dictionary=state[id]
+	var dz:float=_local(p,feet).z+(6.8 if p.kind=="hearth" else 0.)
+	var threshold:=1.65 if p.kind=="hearth" else 1.85
+	var note:=""
+	if s.target==1 and s.inner<.999:
+		if s.outer>.001:note="Closing outer hatch"
+		elif s.chamber<LOCK_VOLUME-.001:note="Pressurising"
+		else:note="Opening inner hatch"
+	elif s.target==-1 and s.outer<.999:
+		if s.inner>.001:note="Closing inner hatch"
+		elif s.chamber>.001:note="Recovering air"
+		else:note="Opening outer hatch"
+	if absf(absf(dz)-threshold)<.665:
+		if (dz<0 and s.target==1 and s.outer>.001) or (dz>0 and s.target==-1 and s.inner>.001):
+			note="Step clear of the hatch"
+		elif note.is_empty():note="Step through the hatch"
+	elif (dz< -1.85 and s.outer>=.999) or (dz>1.85 and s.inner>=.999):
+		note="Walk into the lock"
+	if not note.is_empty():return {"message":note,"enabled":false}
+	var request:=_lock_request(id,feet)
+	var exit_hint:=""
+	if absf(dz)<threshold-.55:
+		if s.inner>=.999 and not s.get("entered_from_inside",false):exit_hint="Inner hatch open · walk into the cabin"
+		elif s.outer>=.999 and s.get("entered_from_inside",false):exit_hint="Outer hatch open · walk outside"
+	return {"message":request.message,"enabled":request.target!=0,"exit_hint":exit_hint}
 
 func hint(id:int,feet:Vector3)->String:
 	_update()
@@ -437,6 +470,7 @@ func interact(id:int,feet:Vector3)->String:
 		lock.target=request.target
 		lock.manual=request.manual
 		lock.egress=request.egress
+		if chamber_at(feet)!=id:lock.entered_from_inside=request.egress
 		lock.held=18. if lock.manual else 12.
 	if p.kind in ["gate","shaft","lift"]:
 		state[id].open=not state[id].open

@@ -18,6 +18,14 @@ func restore(data:Dictionary)->void:
 	for k in ["forge","fragments","spoil","tags","history"]:
 		if data.has(k):set(k,data[k])
 	_part_ids=data.get("part_ids",{})
+	_reserve_mass()
+
+func _reserve_mass()->void:
+	if forge.is_empty():
+		w.pilot.reserved_kg=0.
+		return
+	var recipe:Dictionary=w.net.recipes[forge.key]
+	w.pilot.reserved_kg=maxf(w.pilot.mass(forge.escrow),w.pilot.mass(recipe.outputs)*forge.remaining)
 
 func _stock(id:int)->Dictionary:
 	if id==1:return w.pilot.cargo
@@ -72,15 +80,20 @@ func craft(key:String,n:int)->String:
 	Supply.add(cost,r.inputs,n)
 	var missing:=Supply.shortfall(cost,w.pilot.cargo)
 	if not missing.is_empty():return "Need "+w.goods(missing)
+	if w.pilot.load_kg()-w.pilot.mass(cost)+w.pilot.mass(r.outputs)*n>w.pilot.load_limit+.0001:
+		return "Free space for the finished parts first"
 	Supply.add(w.pilot.cargo,cost,-1)
-	forge={"key":key,"remaining":n,"time":0.,"escrow":cost}
+	forge={"key":key,"remaining":n,"total":n,"time":0.,"escrow":cost}
+	_reserve_mass()
 	w.audio.one("glove")
 	return "Fabricating · "+r.name
 
 func cancel_craft()->void:
 	if forge.is_empty():return
-	w.refund(forge.escrow,w.actor.position)
+	var returned:Dictionary=forge.escrow
 	forge.clear()
+	_reserve_mass()
+	w.refund(returned,w.actor.position)
 
 func step(dt:float)->void:
 	if forge.is_empty():return
@@ -90,10 +103,11 @@ func step(dt:float)->void:
 		forge.time-=r.seconds
 		forge.remaining-=1
 		Supply.add(forge.escrow,r.inputs,-1)
+		_reserve_mass()
 		w.career.record("crafted")
 		w.refund(r.outputs,w.actor.position)
 	if forge.remaining==0:
-		w.report("Batch complete",r.name+" · ready in your pack or local case")
+		w.report("Batch complete",r.name+" · stored in your pack")
 		w.audio.one("latch")
 		forge.clear()
 

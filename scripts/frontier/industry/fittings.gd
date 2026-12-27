@@ -152,9 +152,49 @@ func equipment(kind:String,size:Vector3)->Node3D:
 	return node
 
 
-func route(line:Dictionary)->Node3D:
+func insulator(m:Dictionary,socket:Vector3)->Node3D:
 	var node:=Node3D.new()
-	var body:=Solid.fixed(node,"Line")
+	node.position=socket
+	var depth:float=socket.y-m.pos.y
+	var base:=Vector3.DOWN*(depth-.17)
+	rod(base,Vector3.DOWN*.31,.13,"alloy")
+	rod(base,base+Vector3.UP*minf(.86,depth*.38),.23,"dark")
+	rod(Vector3.DOWN*.45,Vector3.ZERO,.09,"copper")
+	for i in 4:
+		var centre:=Vector3.DOWN*(.14+i*.06)
+		rod(centre-Vector3.UP*.016,centre+Vector3.UP*.016,.23,"shell")
+	put("tube","amber",Vector3.DOWN*.39,Vector3(.18,.1,.18))
+	put("dome","copper",Vector3.ZERO,Vector3(.16,.145,.16))
+	flush(node)
+	return node
+
+func _support(at:Vector3,axis:Vector3,height:Callable)->void:
+	var direction:=Vector3(axis.x,0.,axis.z).normalized()
+	var yaw:=Basis.looking_at(direction,Vector3.UP)
+	var drop:=.746
+	if height.is_valid():drop=at.y-float(height.call(at))
+	if drop<.06:return
+	if drop<2.15:
+		put("support","",at,Vector3(1.,drop/.746,1.),yaw)
+		return
+	# Keep the bogie saddle and foot proportions on elevated spans.
+	put("support","",at,Vector3.ONE,yaw)
+	var floor_at:=at-Vector3.UP*drop
+	put("box","dark",floor_at+Vector3.UP*.075,Vector3(.84,.15,.57),yaw)
+	for side in [-1.,1.]:
+		var offset:Vector3=yaw.x*side*.23
+		rod(floor_at+offset,at+offset-Vector3.UP*.61,.14,"alloy")
+		rod(floor_at+offset+Vector3.UP*.19,floor_at+offset+Vector3.UP*.32,.18,"amber")
+	var steps:=maxi(1,ceili((drop-.86)/1.35))
+	for i in steps:
+		var lower:=floor_at+Vector3.UP*(.18+(drop-.86)*i/steps)
+		var upper:=lower+Vector3.UP*(drop-.86)/steps
+		var across:=yaw.x*(.23 if i%2==0 else -.23)
+		rod(lower+across,upper-across,.052,"dark")
+
+func route(line:Dictionary,height:=Callable())->Node3D:
+	var node:=Node3D.new()
+	var body:=Solid.fixed(node,"Track" if line.kind in ["lift","belt"] else "Line")
 	body.set_meta(&"piece_id",line.id)
 	var p:PackedVector3Array=line.path
 	for i in range(1,p.size()):
@@ -182,8 +222,8 @@ func route(line:Dictionary)->Node3D:
 		for j in count:
 			var pos:=a.lerp(b,(j+.5)/count)
 			put("rail","",pos-rot.y*1.05,Vector3(1.,1.,(span+.02)/2.),rot)
-			if not vertical and j%2==0:
-				put("support","",pos-rot.y*.304,Vector3.ONE,rot)
+			if not vertical and j%2==0 and length>=1.2:
+				_support(pos-rot.y*.304,dir,height)
 			if vertical:
 				for side:float in [-1.,1.]:
 					put("box","amber",pos+rot.x*(side*.55),Vector3(.09,.13,span),rot)

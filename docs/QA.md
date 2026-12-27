@@ -2,7 +2,7 @@
 
 ## Expansion 2.0 • first integration
 
-Run `tools/check.sh --frontier` from the project root after importing with Godot 4.8. Twelve isolated trials passed. These include 757 terrain checks, 399 habitation checks, the catalogue audit (244 items, 363 processes, 45 alternatives), production, freight, port, profile reset and input replays. System tests use controlled fixtures. They do not establish campaign completion.
+Run `tools/check.sh --frontier` from the project root after importing with Godot 4.8. Fifteen isolated trials passed. These include 757 terrain checks, 403 habitation checks, the catalogue audit (244 items, 363 processes, 45 alternatives), production, freight, port, profile reset and input replays. System tests use controlled fixtures. They do not establish campaign completion.
 
 ```sh
 export LF_PROFILE="$(mktemp -d /tmp/lf-field-XXXXXXXX)"
@@ -12,6 +12,14 @@ tools/lf --single-threaded-scene --fixed-fps 60 --rendering-method gl_compatibil
 ```
 
 The Low replay uses Godot input events, a fresh save and normal inventory rules. It reads player and world state for aim and assertions. It renders selected frames to keep software rendering manageable. At Landing Bench, seed 115810, it passed 48 checks through the first save. The route gathers 10 iron breccia, four basalt and two silica, makes all four construction materials, places Hearth and enters through both lock doors. This rehearsed route takes about 164 simulation seconds. It gives no estimate of a human first playthrough. A separate 18-check replay covers keyboard and synthetic controller navigation, map, crafting, inventory and quick restore before construction.
+
+### From home to the first depot order
+
+Run `tools/frontier.py --quality low` to replay the first three chapters. The script starts each chapter in a new process with an isolated profile and carries forward just the previous chapter’s unmodified quick save. Look in `build/frontier/journey-*` for the logs, stills, save files and a report of checks and SHA-256 digests. The headless option omits screenshots. High uses Forward+.
+
+The three-stage Low run passed 212 checks and produced 36 review images, with 1,097.5 metres walked and 963.2 simulation seconds elapsed at the end. The uninterrupted headless replay passed 167 checks at Landing Bench, covering hand fabrication, seam search, a solar-powered mine and press, pausing a belt to cause starvation, recovery, constructing and climbing two decks, moving production upstairs, delivering twelve frames and eight tiles and reloading into Heavy Industry. It travelled about 1.1 km on foot. The construction catalogue replay exercises all 79 preview models. The interface trial covers pointer focus, synthetic controller selection, pack capacity during crafting and restore.
+
+A separate player used only screenshots and normal input commands to land on seed 307387, gather materials, build Hearth and reach the breathable cabin. This exposed a confusing lock prompt after the outer door opened. The prompt now distinguishes door movement from waiting for the next cycle.
 
 Review hardware uses Xvfb and Mesa llvmpipe. VSync cannot be changed here. The native Windows runtime, physical controller and target GPU remain open. See [defects](DEFECTS.md).
 

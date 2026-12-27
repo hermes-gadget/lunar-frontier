@@ -1,6 +1,7 @@
 extends Node3D
 ## Building, excavation and routing use the same world-space ray and pivot.
 ## Geometry displayed in the visor is exactly the transaction committed on use.
+const Miniature:=preload("res://scripts/frontier/play/miniature.gd")
 var w:Node
 var tool:=""
 var kind:=""
@@ -164,6 +165,9 @@ func orbit(dt:float,active:bool)->void:
 	var pose:=Basis(Vector3.UP,direction)*Basis(Vector3.RIGHT,tilt)
 	w.camera.transform=Transform3D(pose,focus+pose.z*altitude)
 
+func waypoint_height()->float:
+	return maxf(.6,(4.45 if kind=="power" else 1.)+_offset)
+
 func input(event:InputEvent)->bool:
 	if tool=="":return false
 	if w.controls.pressed(event,"back"):return undo_step()
@@ -172,7 +176,7 @@ func input(event:InputEvent)->bool:
 			w.book.open("selection")
 			return true
 		if tool=="link" and start:
-			via.append(_point+Vector3.UP*maxf(.6,1.+_offset))
+			via.append(_point+Vector3.UP*waypoint_height())
 			return true
 		locked=not locked
 		fixed=_point
@@ -298,8 +302,8 @@ func _wire_preview()->void:
 			problem=w.works.validate_wire(_route)
 			if problem=="":subtitle=w.goods(w.works.line_cost(_route))
 		else:
-			_paths.append([w.net.port(start,kind,true)]+via+[_point+Vector3.UP*(1.+_offset)])
-			subtitle="Survey to add a waypoint · %.2f m"%(1.+_offset)
+			_paths.append([w.net.port(start,kind,true)]+via+[_point+Vector3.UP*waypoint_height()])
+			subtitle="Survey to add a waypoint · %.2f m"%waypoint_height()
 		if w.works.sites.has(start):_boxes.append(w.works.box(w.works.sites[start]))
 	if target and w.works.sites.has(target):
 		_boxes.append(w.works.box(w.works.sites[target]))
@@ -355,7 +359,7 @@ func apply()->void:
 				if err=="":
 					start=0
 					via=[]
-			else:via.append(_point+Vector3.UP*maxf(.6,1.+_offset))
+			else:via.append(_point+Vector3.UP*waypoint_height())
 		"sample":select("place",w.works.sites[target].kind)
 		"dismantle":err=w.works.dismantle(target)
 		"selection":
@@ -429,37 +433,12 @@ func _clear_ghost()->void:
 func _hologram(piece:Dictionary,tint:Color)->bool:
 	if piece.kind!=_ghost_kind:
 		_clear_ghost()
-		var model:Node3D
-		if piece.kind in w.hab.catalog:
-			var p:Dictionary=piece.duplicate()
-			p.id=-1
-			model=w.hab_view._spawn(p,true)
-		elif piece.kind in w.net.cards:
-			model=w.net_view._station({"kind":piece.kind,"ore":piece.get("ore","ore"),"id":-1,
-				"pos":piece.pos,"yaw":piece.yaw*PI*.5,"size":w.net.cards[piece.kind].size},true)
-		elif piece.kind=="kestrel":model=preload("res://assets/rover/kestrel_s6.glb").instantiate()
-		elif piece.kind=="pad":model=preload("res://scripts/structures/launch_site.gd").make("launch",false)
-		else:return false
-		_ghost=Node3D.new()
+		_ghost=Miniature.meshes(w,piece,_signal)
+		if not _ghost:return false
 		add_child(_ghost)
-		_collect_meshes(model,Transform3D.IDENTITY)
-		model.free()
 		_ghost_kind=piece.kind
 	_signal.set_shader_parameter("signal_color",tint)
 	_ghost.position=piece.pos
 	_ghost.rotation.y=piece.yaw*PI*.5
 	_ghost.show()
 	return true
-
-func _collect_meshes(branch:Node3D,pose:Transform3D)->void:
-	# Flatten presentation only. Ghosts must never have collision, lights,
-	# scripted ticking, power accounts, storage or any other gameplay state.
-	if branch is MeshInstance3D and branch.mesh:
-		var model:=MeshInstance3D.new()
-		model.mesh=branch.mesh
-		model.transform=pose
-		model.material_override=_signal
-		model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_ghost.add_child(model)
-	for child in branch.get_children():
-		if child is Node3D and child.visible:_collect_meshes(child,pose*child.transform)

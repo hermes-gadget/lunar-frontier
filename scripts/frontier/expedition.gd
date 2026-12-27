@@ -119,6 +119,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	actor.step.connect(_footfall)
 	actor.impact.connect(_impact)
 	actor.push_off.connect(func():audio.one("glove","Suit",-6.))
+	actor.rail_miss.connect(func():report("High conveyor","Stand beside a low rail and face across it. Press "+controls.hint("jump")+" to vault."))
 	add_child(camera)
 	camera.near=.045
 	camera.far=21000.
@@ -147,6 +148,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	ops.setup(self)
 	add_child(hab_view)
 	add_child(net_view)
+	net_view.support_height=conveyor_floor
 	add_child(work)
 	work.setup(self)
 	var overlay:=CanvasLayer.new()
@@ -219,7 +221,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 
 func snapshot()->Dictionary:
 	return {"schema":Manifest.FORMAT,"seed":world_seed,"district":district,"pilot":pilot.snapshot(),
-		"actor":{"p":actor.position,"v":actor.velocity,"pitch":actor.pitch,"yaw":actor.yaw},
+		"actor":{"p":actor.position,"v":actor.velocity,"pitch":actor.pitch,"yaw":actor.yaw,"rail_step":actor.rail_step},
 		"next_id":next_id,"seconds":elapsed,"sandbox":sandbox,"unlimited":unlimited,
 		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
 		"hab":hab.save(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
@@ -231,6 +233,7 @@ func restore(s:Dictionary)->void:
 	elapsed=s.seconds
 	actor.warp(s.actor.p,s.actor.yaw,s.actor.pitch)
 	actor.velocity=s.actor.v
+	actor.resume_step(s.actor.get("rail_step"))
 	camera.transform=actor.eye_transform()
 	pilot.restore(s.pilot)
 	ops.restore(s.ops)
@@ -380,6 +383,15 @@ func recover(reason:String)->void:
 	report(reason,"Emergency return · 5 min elapsed · ordinary cargo left at the incident")
 	milestone.emit("recovery")
 
+func conveyor_floor(at:Vector3)->float:
+	var level:float=geo.floor_at(at)
+	for piece in hab.near(at,24.):
+		if hab.shape(piece) not in ["floor","roof"] or piece.pos.y>=at.y:continue
+		var deck:Vector3=at
+		deck.y=piece.pos.y
+		if hab.bounds(piece).grow(.01).has_point(deck):level=maxf(level,deck.y)
+	return level
+
 func cast_ray(a:Vector3,b:Vector3)->Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,5))
 
@@ -468,12 +480,16 @@ func _survey()->void:
 				break
 		elif _target==p.id:_dock=p.id
 	if _dock:
-		var state:Dictionary=hab.state[_dock]
-		prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
-		detail="Airlock  /  %.0f%%     ·     %s   Inspect"%[state.chamber/18.*100.,controls.hint("action")]
-		if state.target!=0:prompt="Lock cycling"
-		elif state.outer>.96 and not hab.chamber_at(feet):prompt="Outer hatch open · enter the chamber"
-		elif state.inner>.96 and hab.chamber_at(feet):prompt="Inner hatch open · enter the room"
+		detail=controls.hint("action")+"   Inspect"
+		if hab.pieces[_dock].kind in ["airlock","hearth"]:
+			var control:Dictionary=hab.lock_control(_dock,feet)
+			prompt=(controls.hint("use")+"   " if control.enabled else "")+control.message
+			detail="Lock pressure   %.0f%%     ·     "%[hab.state[_dock].chamber/hab.LOCK_VOLUME*100.]+detail
+			if not control.get("exit_hint","").is_empty():
+				detail=prompt+"     ·     "+detail
+				prompt=control.exit_hint
+			if pilot.pin.get("id")==_dock and pilot.pin.get("name")=="Hearth · airlock":pilot.pin={}
+		else:prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
 		_target=_dock
 		return
 	if _target in caches:
@@ -527,7 +543,9 @@ func _interact(primary:bool)->void:
 		return
 	_survey()
 	if _dock and primary:
-		report("Access",hab.interact(_dock,actor.position))
+		if hab.pieces[_dock].kind in ["airlock","hearth"]:
+			if not hab.lock_control(_dock,actor.position).enabled:return
+		hab.interact(_dock,actor.position)
 		audio.one("latch")
 	elif _target:
 		inspect(_target)
@@ -550,7 +568,7 @@ func _mining(dt:float)->void:
 	mining_t+=dt/(3.25 if _resource.kind=="seam" else .7)
 	if mining_t<1:return
 	var message:=ops.collect(_resource)
-	report(message,"%.1f kg carried"%pilot.mass(pilot.cargo))
+	report(message,"%.1f kg carried"%pilot.load_kg())
 	mining_t=0.
 	if controls.tool_held() and message.begins_with("+") and _resource.amount!=0:
 		_mine_wait=.21
@@ -562,7 +580,7 @@ func tool_command(key:String)->void:
 		"craft","blueprints","links","earth":book.open(key)
 		"jet":
 			if not sandbox and not career.has("orbit"):report("Flight unavailable","Research orbital engineering inside a lab")
-			elif not thrust and (pilot.propellant<=0. or pilot.mass(pilot.cargo)>90. or actor.comfortable):report("Flight unavailable","Go outside · load hydrogen · keep cargo under 90 kg")
+			elif not thrust and (pilot.propellant<=0. or pilot.load_kg()>90. or actor.comfortable):report("Flight unavailable","Go outside · load hydrogen · keep cargo under 90 kg")
 			else:
 				thrust=not thrust
 				report("Flight pack","Thrust enabled · Jump climbs, Precision descends" if thrust else "Thrust off")
@@ -722,7 +740,7 @@ func _simulate(dt:float,suit:=true)->void:
 	elif net.event_in()>120.:_solar_alert=false
 
 func _fly(dt:float,axis:Vector2,active:bool)->void:
-	var payload:=pilot.mass(pilot.cargo)
+	var payload:=pilot.load_kg()
 	if pilot.propellant<=0 or payload>90. or actor.comfortable:
 		thrust=false
 		return

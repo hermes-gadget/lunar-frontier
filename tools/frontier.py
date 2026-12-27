@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Replay contiguous player journeys across cold starts. Preserve the evidence."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+SAVE = Path("godot/app_userdata/Lunar Frontier/colonies/quick.lfc")
+LEGS = {
+    "hearth": ("field_run", []),
+    "line": ("foundations", []),
+    "storey": ("upper_deck", ["--from-line"]),
+}
+FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
+
+
+def digest(save):
+    return hashlib.sha256(save.read_bytes()).hexdigest()
+
+
+def run_leg(name, previous, out, config):
+    trial, flags = LEGS[name]
+    chapter = out / name
+    chapter.mkdir()
+    command = ["tools/lf", "--single-threaded-scene", "--audio-driver", "Dummy", "--fixed-fps", "60"]
+    if config.quality == "headless":
+        command += ["--headless", "--disable-render-loop"]
+    else:
+        if not os.environ.get("DISPLAY"):
+            command[:0] = ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24"]
+        command += ["--rendering-method", "gl_compatibility" if config.quality == "low" else "forward_plus"]
+    command += ["-s", f"tests/frontier/{trial}.gd", "--"]
+    if config.quality in ("headless", "low"):
+        command.append("--preview")
+    if config.quality != "headless":
+        command.append("--quality=" + config.quality)
+    command += flags
+    log = chapter / "session.log"
+    print(f"Playing {name} · {log}", flush=True)
+    start = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="lf-replay-", dir="/tmp") as profile:
+        save = Path(profile) / SAVE
+        if previous:
+            save.parent.mkdir(parents=True)
+            shutil.copyfile(previous, save)
+        env = dict(os.environ, LF_PROFILE=profile, LF_FRAMES=str(chapter))
+        with log.open("w") as stream:
+            result = subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
+        text = log.read_text(errors="replace")
+        check = re.search(r"Frontier integration\s+(\d+) checks\s+0 failures", text)
+        if result.returncode or not check or FAILURE.search(text) or not save.exists():
+            sys.exit(f"{name} did not complete. See {log}.\n" + "\n".join(text.splitlines()[-12:]))
+        checkpoint = chapter / "quick.lfc"
+        shutil.copyfile(save, checkpoint)
+    count = len(list(chapter.glob("*.png")))
+    if config.quality != "headless" and not count:
+        sys.exit(f"No screenshots written. See {log}.")
+    entry = dict(chapter=name, command=command, checks=int(check.group(1)), images=count,
+                 input=digest(previous) if previous else None, output=digest(checkpoint),
+                 wall_seconds=round(time.monotonic() - start, 2),
+                 warnings=[line for line in text.splitlines() if line.startswith("WARNING:")])
+    print(f"Passed {entry['checks']} checks · {count} frames · {entry['wall_seconds']} s", flush=True)
+    return checkpoint, entry
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quality", choices=["headless", "low", "high"], default="headless")
+    parser.add_argument("--through", choices=LEGS, default=list(LEGS)[-1])
+    parser.add_argument("--output", type=Path, help="New folder under which to keep logs, saves and stills")
+    config = parser.parse_args()
+    out = (config.output or ROOT / "build/frontier" / time.strftime("journey-%Y%m%d-%H%M%S")).resolve()
+    out.mkdir(parents=True, exist_ok=False)
+    manifest = {
+        "quality": config.quality,
+        "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+        "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)),
+        "seed": 115810,
+        "legs": [],
+    }
+    previous = None
+    for name in LEGS:
+        previous, entry = run_leg(name, previous, out, config)
+        manifest["legs"].append(entry)
+        (out / "report.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        if name == config.through:
+            break
+    print(f"Journey complete · {sum(row['checks'] for row in manifest['legs'])} checks · {out}")
+
+
+if __name__ == "__main__":
+    main()

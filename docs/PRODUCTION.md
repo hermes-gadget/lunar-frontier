@@ -2,7 +2,7 @@
 
 ## Expansion 2.0
 
-The first integration joins the new polar region, excavation, modular rooms, production, dispatch and spaceport to one playable session. The opening replay covers a bare landing through the first breathable home. Upcoming checks move from occupied structures and two-storey production to interdistrict transport, crew, research and a sustained Mars service. Verify each stage with ordinary player inputs, fault recovery and save restoration. Follow with clean native packaging and independent play.
+The first integration joins the new polar region, excavation, modular rooms, production, dispatch and spaceport to one playable session. The opening replay covers a bare landing, the first breathable home and two-storey production through the first depot order. Next, test construction recovery, occupied structures, interdistrict transport, crew, research and a sustained Mars service. Verify each stage with ordinary player inputs, fault recovery and save restoration. Follow with clean native packaging and independent play.
 
 See [Frontier controls](FRONTIER.md), [verification](QA.md) and [known gaps](DEFECTS.md). The detailed working design is kept local.
 

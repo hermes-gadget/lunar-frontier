@@ -20,6 +20,9 @@ var rescued := 0
 var travel := 0.0
 var visited := {}
 var load_limit := MAX_KG
+# The unfinished batch is still inside the suit. Derived from field_ops
+# on restore so there is only one saved copy of the ingredients.
+var reserved_kg:=0.
 var items:Dictionary
 
 func _init(definitions:Dictionary={}) -> void:
@@ -33,7 +36,10 @@ func mass(stock:Dictionary) -> float:
 
 func room(key:String) -> int:
 	if not items.has(key) or items[key].fluid:return 0
-	return maxi(0,floori((load_limit-mass(cargo)+.0001)/maxf(.01,items[key].kg)))
+	return maxi(0,floori((load_limit-load_kg()+.0001)/maxf(.01,items[key].kg)))
+
+func load_kg()->float:
+	return mass(cargo)+reserved_kg
 
 func retain(key:String,n:int)->int:
 	var count:=clampi(n,0,room(key))

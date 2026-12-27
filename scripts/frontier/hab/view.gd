@@ -111,7 +111,7 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 				_draw(base,"Truss")
 				Solid.box(body,Vector3(0,-.25,0),size)
 			"slope":
-				_slope(base,body,p.kind=="stairs")
+				_slope(base,body,p)
 			"lift":
 				for s in [-1.,1.]:
 					for t in [-1.,1.]:
@@ -199,19 +199,32 @@ func _lip(base:Node3D,p:Dictionary,z:float,y:float,width:float)->void:
 	mesh.rotation.x=angle
 	Solid.box(Solid.fixed(base,"Deck"),centre+down*.06,Vector3(width,.12,axis.length()),angle)
 
-func _slope(base:Node3D,body:StaticBody3D,steps:bool)->void:
+func _slope(base:Node3D,body:StaticBody3D,p:Dictionary)->void:
+	var steps:bool=p.kind=="stairs"
 	var w:=4. if steps else 8.
-	var slope:=atan(.5)
-	var centre:=Vector3.UP*2.
+	# Keep a four metre rise between decks. At grade the lower stringer
+	# telescopes to meet the soil, rather than leaving an impassable kerb.
+	var at:Vector3=p.pos+hab.turn(Vector3.BACK*4.,p.yaw)
+	var toe:float=hab.floor_level(at+Vector3.UP)-p.pos.y-.1
+	if toe< -1.65 or toe>.85:toe=0.
+	for q in hab.near(at,12.):
+		if hab.shape(q) in ["floor","roof"] and hab.bounds(q).grow(.06).has_point(at):
+			toe=0.
+			break
+	var rise:=4.-toe
+	var slope:=atan(rise/8.)
+	var centre:=Vector3.UP*(toe+rise*.5)
 	var down:=Vector3.DOWN.rotated(Vector3.RIGHT,slope)
-	var length:=sqrt(80.)
+	var length:=Vector2(8.,rise).length()
 	if steps:
-		for i in 20:
-			_draw(base,"Step",Vector3(0,i*.2+.1,3.8-i*.4),Vector3(1,1,.92))
+		var count:=ceili(rise/.2)
+		for i in count:
+			var t:=(i+.5)/count
+			_draw(base,"Step",Vector3(0,toe+t*rise,4.-t*8.),Vector3(1,1,.92*20./count))
 	else:
 		for x in [-2.,2.]:
 			for z in [-1.,1.]:
-				var deck:=_draw(base,"Deck",Vector3(x,2-z,2*z),Vector3(1,1,length/8))
+				var deck:=_draw(base,"Deck",Vector3(x,centre.y-rise*z*.25,2*z),Vector3(1,1,length/8))
 				deck.rotation.x=slope
 	for signum in [-1.,1.]:
 		var rail:=_draw(base,"Rail",centre+Vector3.RIGHT*signum*(w*.5-.08),Vector3(length*.25,1,1))
@@ -334,11 +347,11 @@ func _furniture(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:D
 			_lamp(base,action,Vector3(0,1.75,-.42),.36,Color("b8ebd8"),2.)
 		"sign":
 			var label:=Label3D.new()
-			label.text=p.label
+			label.text=p.get("label","FIELD WORKS")
 			label.position=Vector3(.12,1.22,-.057)
 			label.rotation.y=PI
 			label.pixel_size=.004
-			label.font_size=mini(39,roundi(485./maxi(1,p.label.length())))
+			label.font_size=mini(39,roundi(485./maxi(1,label.text.length())))
 			label.outline_size=0
 			base.add_child(label)
 	Solid.box(body,Vector3.UP*size.y*.5,size)

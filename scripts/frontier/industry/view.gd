@@ -13,6 +13,8 @@ var net:RefCounted
 var tools:=Fittings.new()
 var stations:={}
 var runs:={}
+var insulators:={}
+var support_height:=Callable()
 var _markers:={}
 var _mode:=""
 var _origin:=Vector3.INF
@@ -94,9 +96,27 @@ func _sync(eye:Vector3)->void:
 			runs.erase(id)
 	for line:Dictionary in net.links.values():
 		if line.id in runs or not _near(line.path,eye,radius):continue
-		var rig:=tools.route(line)
+		var rig:=tools.route(line,support_height)
 		add_child(rig)
 		runs[line.id]={"rig":rig,"line":line,"path":line.path.duplicate(),"cars":[]}
+	var sockets:={}
+	for run in runs.values():
+		if run.line.kind!="power":continue
+		for id in [run.line.a,run.line.b]:
+			if id in sockets:continue
+			var m:Dictionary=net.machines[id]
+			if m.kind=="pylon":continue
+			var at:Vector3=net.port(id,"power",true)
+			sockets[id]=at
+			if id in insulators and insulators[id].position==at:continue
+			if id in insulators:insulators[id].queue_free()
+			var rig:=tools.insulator(m,at)
+			add_child(rig)
+			insulators[id]=rig
+	for id in insulators.keys():
+		if id not in sockets:
+			insulators[id].queue_free()
+			insulators.erase(id)
 	_relabel()
 
 

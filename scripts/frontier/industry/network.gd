@@ -282,6 +282,10 @@ func restore(data:Dictionary)->bool:
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
 	machines=data.machines.duplicate(true)
 	links=data.links.duplicate(true)
+	# Retain paid costs and traffic. Re-anchor older low cable runs at
+	# the current sockets, preserving the engineer's intermediate points.
+	for line:Dictionary in links.values():
+		if line.kind=="power":_profile(line)
 	learned=data.learned.duplicate()
 	produced=data.produced.duplicate()
 	clock=data.clock

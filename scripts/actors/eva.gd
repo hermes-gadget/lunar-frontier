@@ -116,6 +116,13 @@ func _brace(heading: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
 	var knee := global_position + Vector3.UP*.58
 	var side := space.intersect_ray(PhysicsRayQueryParameters3D.create(knee,knee+heading*.87,collision_mask))
+	# New open-frame guideways have clearance below the rail. Probe across
+	# the narrow conveyor bed as well, without vaulting solid walls.
+	if side.is_empty():
+		for height in [.89,1.12]:
+			knee.y=global_position.y+height
+			side=space.intersect_ray(PhysicsRayQueryParameters3D.create(knee,knee+heading*.87,collision_mask))
+			if not side.is_empty():break
 	if side.is_empty() or not side.collider is StaticBody3D or side.collider.name!=&"Track":
 		return false
 	var normal:Vector3=side.normal
@@ -126,7 +133,7 @@ func _brace(heading: Vector3) -> bool:
 	if top.is_empty() or top.collider!=side.collider or top.normal.y<.86:return false
 	var lip:float=top.position.y+.025
 	var height:=lip-global_position.y
-	if height>1.25:return false
+	if height>1.25 or height<.01:return false
 	var rise:float=(BOUND-sqrt(BOUND*BOUND-2.*GRAVITY*height))/GRAVITY
 	var gap:float=(side.position-knee).dot(across)-RADIUS-.01
 	var approach:=across*maxf(0.,gap)/rise

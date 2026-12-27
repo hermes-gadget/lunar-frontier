@@ -189,11 +189,17 @@ func page_button(direction:int) -> void:
 
 func scrollbar(box:Rect2,top:int,capacity:int,total:int) -> void:
 	# All dimensions are in this canvas's units, including pointer hits.
+	if total<=capacity or capacity<=0 or box.size.y<=box.size.x*2:
+		_grab=-1.
+		_range=0
+		_rail=Rect2()
+		_thumb=Rect2()
+		return
 	var extent:=box.size.x
 	var centre:=box.get_center().x
 	_rail=box.grow_individual(0,-extent,0,-extent)
 	_range=maxi(0,total-capacity)
-	var h:=maxf(36.,_rail.size.y*capacity/total)
+	var h:=minf(_rail.size.y,maxf(36.,_rail.size.y*capacity/total))
 	var y:=_rail.position.y+(_rail.size.y-h)*top/maxi(_range,1)
 	_thumb=Rect2(box.position.x,y,extent,h)
 	if _grab<0.:_row_anchor=selected-top

@@ -47,6 +47,10 @@ var _landing_notified := false
 var benchmark:Node
 
 
+func _fixed_region() -> bool:
+	return benchmark!=null
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
@@ -97,7 +101,7 @@ func _ready() -> void:
 		add_child(benchmark)
 		benchmark.begin.call_deferred()
 	else:
-		var reset:=archive.activate_frontier()
+		var reset:=0 if _fixed_region() else archive.activate_frontier()
 		_title()
 		if reset:menu.tip("2.0    /    Earlier colonies reset. Settings and bindings retained.",12.)
 
@@ -123,7 +127,7 @@ func _release_world() -> void:
 		remove_child(world)
 		world.queue_free()
 		world=null
-		if benchmark:terrain.restore_terrain()
+		if _fixed_region():terrain.restore_terrain()
 	audio.mute_field()
 	controls.clear()
 	_since_save=0.
@@ -179,7 +183,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 	get_tree().paused=false
 	await get_tree().process_frame
 	if shutting_down: return
-	if benchmark and not _terrain_loaded:
+	if _fixed_region() and not _terrain_loaded:
 		_load_thread = Thread.new()
 		if _load_thread.start(terrain.read)!=OK:
 			_terrain_loaded=terrain.read()
@@ -201,7 +205,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 			if shutting_down: return
 			if ResourceLoader.load_threaded_get_status(item)==ResourceLoader.THREAD_LOAD_LOADED:
 				staged.append(ResourceLoader.load_threaded_get(item))
-		_game_script=load(BENCHMARK_GAME if benchmark else GAME)
+		_game_script=load(BENCHMARK_GAME if _fixed_region() else GAME)
 		staged.clear()
 	if shutting_down: return
 	menu.progress=.64
@@ -212,7 +216,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 		if shutting_down: return
 		_terrain_loaded=bool(_load_thread.wait_to_finish())
 		_load_thread=null
-	if (benchmark and not _terrain_loaded) or not _game_script or not _game_script.can_instantiate():
+	if (_fixed_region() and not _terrain_loaded) or not _game_script or not _game_script.can_instantiate():
 		loading=false
 		if benchmark:
 			benchmark.fail("Could not start the benchmark colony")
@@ -227,13 +231,13 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 	add_child(world)
 	var sandbox: bool = state.get("sandbox",mode in ["sandbox","unlimited"])
 	var unlimited: bool = state.get("unlimited",mode=="unlimited")
-	if benchmark:world.begin(terrain,controls,audio,options.quality(),sandbox,unlimited)
+	if _fixed_region():world.begin(terrain,controls,audio,options.quality(),sandbox,unlimited)
 	else:world.begin(controls,audio,options.quality(),menu.district,menu.world_seed,sandbox,unlimited,state)
 	options.world_effects(world,true)
 	world.screen_requested.connect(_screen)
 	world.pointer_requested.connect(_pointer)
 	world.milestone.connect(_milestone_event)
-	if mode=="restore" and benchmark:world.restore(state)
+	if mode=="restore" and _fixed_region():world.restore(state)
 	menu.progress=.96
 	menu.load_label="Bringing the visor online"
 	await get_tree().process_frame
@@ -274,7 +278,7 @@ func _process(dt: float) -> void:
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.]
 	if benchmark or not world or loading or get_tree().paused: return
 	_confirm_quick=maxf(0.,_confirm_quick-dt)
-	if world.port.in_flight():return
+	if (world.flight if _fixed_region() else world.port.in_flight()):return
 	_since_save += dt
 	var interval: float = [0.,120.,300.,600.,900.][options.data.autosave]
 	if interval>0. and (_since_save>=interval or (_milestone and _since_save>=8.)):
@@ -354,7 +358,7 @@ func shutdown(status := 0) -> void:
 	if world:
 		world.process_mode=Node.PROCESS_MODE_DISABLED
 		world.channel.clear_channel()
-		if benchmark and world.flight:world.flight.mix.finish()
+		if _fixed_region() and world.flight:world.flight.mix.finish()
 	if _load_thread and _load_thread.is_started():
 		_load_thread.wait_to_finish()
 		_load_thread=null

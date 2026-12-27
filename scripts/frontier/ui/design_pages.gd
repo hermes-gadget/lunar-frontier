@@ -9,12 +9,12 @@ func populate(b)->void:
 	var kit=w.work
 	match b.page:
 		"build":
-			var groups:=["Home","Favourites","Recent"]
+			var groups:=["Available","Home","Structure","Production","Power","Logistics","Favourites","Recent"]
 			for card in w.works.cards.values():
 				if card.category not in groups:groups.append(card.category)
 			groups.append("Utilities")
 			b.heading("Construction","Field kit    /    "+w.career.name_for(),groups)
-			var group:String=groups[b.tab]
+			var group:String=groups[b.tab] if b.query=="" else "Results"
 			if group=="Utilities":
 				for op in ["links","earth","blueprints","dismantle","sample","settings"]:
 					b.row(op,op.capitalize(),"Field tools","Select a tool, or hold the tool wheel in the field.","Open")
@@ -29,17 +29,18 @@ func populate(b)->void:
 					keys.push_front(site.kind)
 			for k in keys:
 				var card:Dictionary=w.works.cards[k]
-				if group not in ["Recent","Favourites"] and card.category!=group:continue
+				if group not in ["Available","Results","Recent","Favourites"] and card.category!=group:continue
 				var allowed:bool=card.era<=w.era()
+				if group=="Available" and not allowed:continue
 				var missing:=Supply.shortfall(card.cost,stock)
 				var fit:bool=missing.is_empty() or w.unlimited
 				var tag:="READY" if fit else "PLAN"
 				if not allowed:tag="ERA %02d"%(card.era+1)
-				var note:String=w.goods(card.cost)
-				var summary:String=card.description+"\n\n"+note
-				if not allowed:summary+="\nUnlocks in "+w.career.ERAS[card.era]
-				elif not fit:summary+="\n\nMissing here   /   "+w.goods(missing)
-				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,summary,"Place" if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN)
+				var size:Vector3=card.size
+				var note:="%s    /    %.1f × %.1f m"%[card.category,size.x,size.z]
+				if card.get("kw",0.)>0.:note+="    /    %.2f kW"%card.kw
+				if not allowed:note="Unlocks in "+w.career.ERAS[card.era]
+				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,"Place" if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN)
 		"links":
 			b.heading("Connect","Directional networks",[],false)
 			for k in LINK:
@@ -214,19 +215,50 @@ func invoke(b,k:String,aux:bool)->void:
 				w.hab_view.isolate()
 			else:adjust(b,1)
 
-func diagram(b,rect:Rect2,card:Dictionary)->void:
-	var dims:Vector3=card.size
-	var scale:=minf((rect.size.y-46)/maxf(1.,dims.y+(dims.x+dims.z)*.36),rect.size.x*.58/(dims.x+dims.z))
-	var origin:=rect.get_center()+Vector2(0,dims.y*scale*.5-12.)
-	var points:=[]
-	for i in 8:
-		var x:=dims.x*(float(i&1)-.5)
-		var z:=dims.z*(float((i>>1)&1)-.5)
-		points.append(origin+Vector2((x-z)*.8,(x+z)*.36-dims.y*(i>>2))*scale)
-	for face in [[0,1,5,4],[1,3,7,5],[3,2,6,7],[4,5,7,6]]:
-		var q:=PackedVector2Array()
-		for i in face:q.append(points[i])
-		b.draw_colored_polygon(q,Color(b.OKAY,.07))
-		q.append(q[0])
-		b.draw_polyline(q,Color(b.OKAY,.72),1.5,true)
-	b.copy(Vector2(origin.x,rect.end.y-10),"%.1f × %.1f m   /   %.1f m high"%[dims.x,dims.z,dims.y],17,b.SUB,b.SMALL,.5)
+func diagram(b,rect:Rect2,entry:Dictionary)->void:
+	var w:Node=b.w
+	var card:Dictionary=w.works.cards[entry.id]
+	var stock:Dictionary=w.works.available(w.actor.position)
+	var size:Vector3=card.size
+	var width:=rect.size.x-60.
+	var origin:=rect.position+Vector2(30,35)
+	b.clipped(origin,entry.name,30,width-142,b.PAPER,b.strong)
+	b.copy(origin+Vector2(width,0),entry.readout,20,entry.tint,b.SMALL,1.)
+	b.clipped(origin+Vector2(0,41),entry.note+"    /    %.1f m high"%size.y,20,width,b.SUB)
+	b.line(origin+Vector2(0,69),origin+Vector2(width,69),b.BORDER,1.5)
+	var px:=21 if width>620 else 19
+	var dy:float=b.paragraph(origin+Vector2(0,101),entry.description,px,width,b.TEXT)
+	var lower:=rect.end.y-121
+	var split:=width*.47
+	var height:=lower-dy-10.
+	var preview:=Rect2(origin.x,dy+8,split-20,height-54)
+	var mid:=preview.get_center()
+	b.draw_rect(preview,Color("0b1a24"))
+	var art:Texture2D=b.thumbnail(entry.id)
+	if art:
+		var fit:=minf(preview.size.x/art.get_width(),preview.size.y/art.get_height())
+		var scaled:=art.get_size()*fit
+		b.draw_texture_rect(art,Rect2(mid-scaled*.5,scaled),false)
+	b.action_button(Rect2(preview.position.x,lower-44,51,46),"‹","turn_left")
+	b.action_button(Rect2(preview.end.x-51,lower-44,51,46),"›","turn_right")
+	b.copy(Vector2(mid.x,lower-21),"LT / RT" if w.controls.pad else "Z / R",18,b.SUB,b.SMALL,.5)
+	var start:=origin.x+split
+	var rhs:=origin.x+width
+	b.copy(Vector2(start,dy+23),"MATERIALS",17,b.SUB,b.SMALL)
+	b.copy(Vector2(rhs,dy+23),"OWN / NEED",16,b.SUB,b.SMALL,1.)
+	var line_h:=minf(44.,(height-54.)/maxi(1,card.cost.size()))
+	var at:=dy+53.+line_h*.5
+	for k in card.cost:
+		var need:int=card.cost[k]
+		var have:int=stock.get(k,0)
+		var color:Color=b.OKAY if w.unlimited or have>=need else b.WARN
+		var avail:="∞" if w.unlimited else str(have)
+		var value:=avail+" / "+str(need)
+		var field:float=b.measure(value,19,b.SMALL)+20
+		b.line(Vector2(start,at-line_h*.5),Vector2(rhs,at-line_h*.5),Color(b.BORDER,.43))
+		b.clipped(Vector2(start,at),w.item(k),20,rhs-start-field,b.PAPER)
+		b.copy(Vector2(rhs,at),value,19,color,b.SMALL,1.)
+		at+=line_h
+	var bw:=width*.5-6.
+	b.action_button(Rect2(origin.x,rect.end.y-83,bw,56),entry.verb,"apply",true)
+	b.action_button(Rect2(origin.x+bw+12.,rect.end.y-83,bw,56),entry.aux,"aux")

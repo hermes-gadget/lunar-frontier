@@ -38,6 +38,50 @@ const HELP:=[
 var maker:=Makers.new()
 var projects:=Projects.new()
 var stores:=SupplyPages.new()
+const Showroom:=preload("res://scripts/frontier/ui/showroom.gd")
+var showroom:Showroom
+var _angle:=0.
+var _selected_design:=""
+var _settled:=0.
+
+func _process(dt:float)->void:
+	super._process(dt)
+	if DisplayServer.get_name()=="headless":return
+	var design:String=current().get("id","") if page=="build" and visible else ""
+	if not w.works.cards.has(design):design=""
+	if design!=_selected_design:
+		_selected_design=design
+		_settled=0.
+		_angle=0.
+	if design=="":
+		if showroom and showroom.design!="":showroom.present(w,"",0)
+		return
+	_settled+=dt
+	if _settled<.055:return
+	if not showroom:
+		showroom=Showroom.new()
+		add_child(showroom)
+	showroom.present(w,design,w.work.paint)
+
+func thumbnail(key:String)->Texture2D:
+	if not showroom or showroom.design!=key or not showroom.display:return null
+	return showroom.get_texture()
+
+func rotate_model(direction:int)->void:
+	if not showroom:return
+	_angle+=direction*PI*.25
+	showroom.view(_angle)
+
+func accept(id:="",point:=Vector2.ZERO)->void:
+	if id=="turn_left" or id=="turn_right":
+		rotate_model(1 if id=="turn_right" else -1)
+		return
+	super.accept(id,point)
+
+func _card(rect:Rect2,entry:Dictionary)->void:
+	if page=="build" and w.works.cards.has(entry.id):projects.diagram(self,rect,entry)
+	else:super._card(rect,entry)
+
 
 func quantity()->int:return context.get("n",1)
 func child(id:String,args:Dictionary={})->void:open(id,args,true)
@@ -144,17 +188,29 @@ func invoke(id:String,aux:bool)->void:
 		"inventory","transfer","craft","equipment","vehicle":stores.invoke(self,id,aux)
 		_:maker.invoke(self,id,aux)
 
+func has_amount()->bool:
+	return (page=="craft" and tab!=2) or page in ["transfer","plan"] or (page=="inventory" and tab==0)
+
+func page_button(direction:int)->void:
+	if page=="build" and inputs.pad:rotate_model(direction)
+	else:super.page_button(direction)
+
 func adjust(by:int)->void:
-	if page in ["craft","transfer","inventory","plan"]:
-		var values:=[1,2,4,8,10,12,16,20,24,32,50,100]
-		if page in ["transfer","inventory"]:values.append(99999)
-		context.n=values[posmod(values.find(quantity())+by,values.size())]
+	if has_amount():
+		var limit:=100 if page in ["craft","plan"] else 9999
+		var before:=quantity()
+		if before>limit:before=limit if by<0 else 0
+		context.n=clampi(before+by,1,limit)
+		message=""
 		rebuild()
 	elif page=="tools":projects.adjust(self,by)
 	elif page=="dispatch" and w.freight.transit.has_method("adjust"):w.freight.transit.adjust(self,by)
 	else:change_tab(by)
 
 func extra_input(e:InputEvent)->bool:
+	if page=="build" and e is InputEventKey and e.pressed and e.keycode in [KEY_Z,KEY_R]:
+		rotate_model(1 if e.keycode==KEY_R else -1)
+		return true
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_TAB and page=="desk":
 			close()
@@ -175,21 +231,27 @@ func extra_input(e:InputEvent)->bool:
 
 func illustration(rect:Rect2,entry:Dictionary)->void:
 	if rect.size.y<55:return
-	if page in ["inventory","transfer","craft","plan"]:
+	if has_amount():
 		var pos:=Vector2(rect.position.x,rect.end.y-43)
-		action_button(Rect2(pos,Vector2(55,42)),"−","prev")
-		action_button(Rect2(pos+Vector2(225,0),Vector2(55,42)),"+","next")
-		copy(pos+Vector2(140,22),"ALL" if quantity()>100 else "× %d"%quantity(),22,PAPER,SMALL,.5)
-		if page=="craft" and not w.ops.forge.is_empty():
+		action_button(Rect2(pos,Vector2(76,46)),"−10","ten_less")
+		action_button(Rect2(pos+Vector2(87,0),Vector2(57,46)),"−","prev")
+		copy(pos+Vector2(209,23),"ALL" if quantity()==99999 else "× %d"%quantity(),22,PAPER,SMALL,.5)
+		action_button(Rect2(pos+Vector2(274,0),Vector2(57,46)),"+","next")
+		action_button(Rect2(pos+Vector2(342,0),Vector2(76,46)),"+10","ten_more")
+		if page in ["inventory","transfer"]:
+			action_button(Rect2(pos+Vector2(434,0),Vector2(102,46)),"One" if quantity()==99999 else "All","all")
+		if page=="craft" and not w.ops.forge.is_empty() and rect.size.y>=132.:
 			var f:Dictionary=w.ops.forge
 			var r:Dictionary=w.net.recipes[f.key]
-			var box:=Rect2(pos+Vector2(308,18),Vector2(rect.size.x-313,7))
+			var total:int=f.get("total",f.remaining)
+			var box:=Rect2(pos+Vector2(0,-38),Vector2(rect.size.x,8))
+			var remaining:float=(r.seconds*f.remaining-f.time)*(.5 if w.career.has("processing") else 1.)
+			clipped(pos-Vector2(0,65),r.name+"   /   %d of %d runs complete"%[total-f.remaining,total],20,rect.size.x-110.,OKAY,strong)
+			copy(pos+Vector2(rect.size.x,-65),"%d s"%ceili(remaining),19,PAPER,SMALL,1.)
 			draw_rect(box,BORDER)
-			box.size.x*=clampf(f.time/r.seconds,0.,1.)
+			box.size.x*=clampf((total-f.remaining+f.time/r.seconds)/total,0.,1.)
 			draw_rect(box,OKAY)
 	elif page=="tools":
 		var p:=Vector2(rect.position.x,rect.end.y-43)
 		action_button(Rect2(p,Vector2(128,42)),"−","prev")
 		action_button(Rect2(p+Vector2(143,0),Vector2(128,42)),"+","next")
-	elif page=="build" and rect.size.y>130. and w.works.cards.has(entry.id):
-		projects.diagram(self,rect,w.works.cards[entry.id])

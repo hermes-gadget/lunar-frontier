@@ -133,6 +133,7 @@ func exercise():
 	await capture("06-fabricator")
 	await tap(KEY_ESCAPE)
 	await tap(KEY_B)
+	await wait(9)
 	await capture("07-architecture")
 	verify(w.book.current().id=="hearth","First home selected")
 	await tap(KEY_ENTER)

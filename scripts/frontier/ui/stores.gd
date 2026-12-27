@@ -23,8 +23,9 @@ func _stock(b,source:int,destination:int)->void:
 
 func populate(b)->void:
 	var w:Node=b.w
-	var kg:float=w.pilot.mass(w.pilot.cargo)
+	var kg:float=w.pilot.load_kg()
 	var summary:="%.1f / %.0f kg"%[kg,w.pilot.load_limit]
+	if w.pilot.reserved_kg>.001:summary+="   ·   %.1f kg in tool"%w.pilot.reserved_kg
 	match b.page:
 		"vehicle":
 			b.heading("Kestrel S6","Vehicle    /    %d%% charge"%roundi(w.freight.energy*100.),[],false)
@@ -70,18 +71,32 @@ func populate(b)->void:
 				if r.maker!="field":continue
 				if (b.tab==1)!=(r.id in ["field_cell","field_liner","field_cartridge","field_regulator"]):continue
 				var cost:={}
-				var result:={}
 				Supply.add(cost,r.inputs,b.quantity())
-				Supply.add(result,r.outputs,b.quantity())
 				var missing:=Supply.shortfall(cost,w.pilot.cargo)
-				var desc:String="In   /   "+w.goods(cost)+"\nOut   /   "+w.goods(result)+"\n\n"
-				if not missing.is_empty():desc+="Need "+w.goods(missing)+"\n"
 				var part:String=r.outputs.keys()[0]
-				var needed:int=w.works.cards.hearth.cost.get(part,0)
-				if needed and not w.works.count("hearth"):desc+="First Hearth   /   %d of %d carried\n"%[w.pilot.cargo.get(part,0),needed]
 				var active:Dictionary=w.ops.forge
-				if not active.is_empty():desc+="\nMaking "+w.net.recipes[active.key].name+"   ·   %d remaining"%active.remaining
-				b.row(r.id,r.name,w.goods(cost),desc,"Fabricate" if active.is_empty() else "Current batch","Scan input","%.0f s"%(r.seconds*b.quantity()*(.5 if w.career.has("processing") else 1.)),b.OKAY if missing.is_empty() else b.WARN)
+				var in_progress:bool=active.get("key")==r.id
+				var count:int=active.get("total",active.remaining) if in_progress else b.quantity()
+				var quantity:int=count*r.outputs[part]
+				var seconds:float=r.seconds*count*(.5 if w.career.has("processing") else 1.)
+				var note:="Makes %d    ·    %d run%s"%[quantity,count,"" if count==1 else "s"]
+				var desc:=""
+				var tag:="%.0f s"%seconds
+				if in_progress:
+					note="In production    ·    "+note
+					desc="Reserved in the tool\n"+w.goods(active.escrow)+"\n\nYour pack keeps room for the finished parts."
+					tag="MAKING"
+				else:
+					desc="Ingredients    /    carried and required"
+					for ingredient in cost:
+						var have:int=w.pilot.cargo.get(ingredient,0)
+						desc+="\n%s     %d / %d"%[w.item(ingredient),have,cost[ingredient]]
+						if ingredient in missing:desc+="   ·   %d short"%missing[ingredient]
+				var needed:int=w.works.cards.hearth.cost.get(part,0)
+				if needed and not w.works.count("hearth"):
+					desc+="\n\nFirst Hearth    /    %d of %d carried"%[w.pilot.cargo.get(part,0),needed]
+				var colour:Color=b.OKAY if in_progress or missing.is_empty() else b.WARN
+				b.row(r.id,r.name,note,desc,"Fabricate" if active.is_empty() else "Current batch","Scan input" if not in_progress else "",tag,colour)
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
@@ -91,7 +106,9 @@ func invoke(b,k:String,aux:bool)->void:
 			b.tip("Unused inputs returned")
 		elif aux:
 			var recipe:Dictionary=w.net.recipes[k]
-			var missing:=Supply.shortfall(recipe.inputs,w.pilot.cargo)
+			var parts:={}
+			Supply.add(parts,recipe.inputs,b.quantity())
+			var missing:=Supply.shortfall(parts,w.pilot.cargo)
 			var key:String=recipe.inputs.keys()[0] if missing.is_empty() else missing.keys()[0]
 			if key not in ["ore","basalt","silica"]:b.tip("Make "+w.item(key)+" in Basic parts")
 			else:

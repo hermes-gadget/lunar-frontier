@@ -95,7 +95,7 @@ func mine(k:String,amount:int):
 
 func craft(k:String,count:int):
 	await tap(KEY_C)
-	for i in range([1,2,4,8,10,12,16,20,24,32,50,100].find(count)):await tap(KEY_RIGHT)
+	for i in range(count-1):await tap(KEY_RIGHT)
 	if not await pick("field_"+k):return false
 	if not verify(not w.ops.forge.is_empty(),"Fabrication of "+k+" "+w.book.message):return false
 	if k=="frame":await capture("13-making-frames")

@@ -93,7 +93,12 @@ func port(id:int,kind:String,outlet:bool)->Vector3:
 	var sign_x:=1. if outlet else -1.
 	var point:=Vector3(size.x*.5*sign_x,minf(1.05,size.y*.5),0.)
 	if kind=="pipe":point=Vector3(size.x*.5*sign_x,minf(1.62,size.y*.64),size.z*.24)
-	if kind=="power":point=Vector3(0.,minf(1.15,size.y*.5),-size.z*.46)
+	# String the drop above the lane. The rear ceramic standoff keeps a
+	# default span clear of a suit and rover even at maximum cable sag.
+	if kind=="power":
+		point=Vector3(size.x*-.3,maxf(4.45,size.y+.54),-size.z*.35)
+		if m.kind=="pylon":point=Vector3.UP*7.
+		elif m.kind=="consumer":point=Vector3(0.,maxf(3.2,size.y+.4),0.)
 	return m.pos+point.rotated(Vector3.UP,m.yaw)
 
 

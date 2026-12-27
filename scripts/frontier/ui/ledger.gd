@@ -15,7 +15,8 @@ var page:=""
 var history:=[]
 var context:={}
 var w:Node
-var _stable_key:=""
+var _places:={}
+var _double_click:=false
 var _elapsed:=0.
 var _pad_keys:=0
 const LETTERS:="ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789"
@@ -27,6 +28,7 @@ func setup(owner:Node)->void:
 	hide()
 
 func open(which:String,args:Dictionary={},nested:=false)->void:
+	if visible:_remember()
 	if nested and visible:history.append([page,context,tab,selected,top,query])
 	else:history.clear()
 	page=which
@@ -35,13 +37,30 @@ func open(which:String,args:Dictionary={},nested:=false)->void:
 	top=0
 	query=""
 	searching=false
+	message=""
 	show()
 	clear_page()
+	var saved:Dictionary=_places.get(which,{})
+	if not saved.is_empty():
+		tab=saved.tab
+		top=saved.top
 	rebuild(false)
+	if not saved.is_empty():
+		for i in rows.size():
+			if rows[i].id==saved.id:
+				selected=i
+				top=saved.top
+				_reveal()
+				break
 	w.set_pointer(true)
+
+func _remember()->void:
+	if page in ["build","catalog","research","reference"] and query.is_empty() and not current().is_empty():
+		_places[page]={"tab":tab,"top":top,"id":current().id}
 
 func close()->void:
 	if not visible:return
+	_remember()
 	history.clear()
 	searching=false
 	hide()
@@ -58,6 +77,8 @@ func back()->void:
 	if history.is_empty():
 		close()
 		return
+	_remember()
+	message=""
 	var previous:Array=history.pop_back()
 	page=previous[0]
 	context=previous[1]
@@ -84,6 +105,8 @@ func heading(label:String,group:String,choices:Array,allow_search:=true)->void:
 func populate()->void:pass
 func invoke(_id:String,_secondary:bool)->void:pass
 func adjust(_by:int)->void:pass
+func adjust_large(by:int)->void:adjust(by*10)
+func has_amount()->bool:return false
 func extra_input(_event:InputEvent)->bool:return false
 func illustration(_area:Rect2,_row:Dictionary)->void:pass
 
@@ -125,6 +148,7 @@ func change_tab(direction:int)->void:
 	if tabs.size()<2:return
 	tab=posmod(tab+direction,tabs.size())
 	top=0
+	message=""
 	clear_page()
 	rebuild(false)
 
@@ -170,12 +194,25 @@ func intercept(event:InputEvent)->bool:
 	if searchable and event.is_pressed() and ((event is InputEventKey and event.keycode==KEY_SLASH) or (event is InputEventJoypadButton and event.button_index==JOY_BUTTON_Y)):
 		searching=true
 		return true
+	# The selected entry is latched. Moving diagonally across other rows
+	# on the way to a button must never change what that button will buy.
+	if event is InputEventMouseMotion:
+		pointer=event.position/units
+		hovered=hit(pointer).get("id","")
+		return true
+	if event is InputEventMouseButton:
+		_double_click=event.double_click
+	if event is InputEventKey and event.pressed and has_amount() and event.shift_pressed and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+		adjust_large(1 if event.keycode==KEY_RIGHT else -1)
+		return true
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
 		page_button(-1 if event.keycode==KEY_PAGEUP else 1)
 		return true
 	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
 		if event.axis_value>.75 and _elapsed>.18:
-			page_button(-1 if event.axis==JOY_AXIS_TRIGGER_LEFT else 1)
+			var direction:=-1 if event.axis==JOY_AXIS_TRIGGER_LEFT else 1
+			if has_amount():adjust_large(direction)
+			else:page_button(direction)
 			_elapsed=0.
 		return true
 	return extra_input(event)
@@ -193,12 +230,22 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 	if id=="prev" or id=="next":
 		adjust(-1 if id=="prev" else 1)
 		return
+	if id in ["ten_less","ten_more"]:
+		adjust_large(-1 if id=="ten_less" else 1)
+		return
+	if id=="all":
+		context.n=99999 if context.get("n",1)!=99999 else 1
+		rebuild()
+		return
 	if id=="aux":
 		secondary()
 		return
 	if id.begins_with("row/"):
 		var key:=id.substr(4)
 		if current().get("id","")!=key:return
+		if not _double_click and page not in ["desk","links","earth"]:
+			message=""
+			return
 	if current().is_empty() or current().verb=="":return
 	effect("submit")
 	invoke(current().id,false)
@@ -235,20 +282,23 @@ func _draw()->void:
 	var tab_y:=p.y+114
 	var usable:=width
 	if tabs.size()>1:
-		var visible_tabs:=mini(7,tabs.size())
+		var visible_tabs:=mini(7 if width>1460. else 6,tabs.size())
 		var first:=clampi(tab-visible_tabs/2,0,tabs.size()-visible_tabs)
-		var tw:=(usable-58)/visible_tabs
+		var tw:=(usable-106)/visible_tabs
 		for i in range(first,first+visible_tabs):
-			var zone:=Rect2(p.x+29+(i-first)*tw,tab_y-26,tw-3,52)
+			var zone:=Rect2(p.x+53+(i-first)*tw,tab_y-26,tw-3,52)
 			area(zone,"tab/"+str(i))
 			draw_rect(zone,Color("29404b") if i==tab or hovered=="tab/"+str(i) else NAVY)
 			var px:=21 if measure(tabs[i],21,strong)<zone.size.x-10 else 18
 			copy(zone.get_center(),tabs[i],px,PAPER if i==tab else SUB,strong,.5)
 			if i==tab:line(zone.end-Vector2(zone.size.x,0),zone.end,COPPER,4.)
 		for side in [-1,1]:
-			var mid:=Vector2(p.x+14 if side<0 else p.x+width-14,tab_y)
-			chevron(mid,Vector2(side,0),7.,SUB,2.)
-			area(Rect2(mid-Vector2(14,27),Vector2(28,54)),"tab/"+str(posmod(tab+side,tabs.size())))
+			var mid:=Vector2(p.x+24 if side<0 else p.x+width-24,tab_y)
+			var slot:=Rect2(mid-Vector2(24,26),Vector2(48,52))
+			var arrow:="tab/"+str(posmod(tab+side,tabs.size()))
+			draw_rect(slot,Color("314c5a") if hovered==arrow else NAVY)
+			chevron(mid,Vector2(side,0),8.,PAPER,2.)
+			area(slot,arrow)
 	var y:=tab_y+48 if tabs.size()>1 else tab_y-9
 	var list_height:=frame.end.y-y-92.
 	var left:=floorf(width*.48)
@@ -262,6 +312,7 @@ func _draw()->void:
 		var active:=selected==i
 		area(rect,"row/"+entry.id,i)
 		draw_rect(rect,Color("25404e") if active else Color("101f2b"))
+		if hovered=="row/"+entry.id:draw_rect(rect,OKAY,false,2.)
 		if active:line(rect.position,rect.position+Vector2(0,rect.size.y),COPPER,5.)
 		var at:=rect.position+Vector2(21,rect.size.y*.5)
 		var suffix_width:=measure(entry.readout,20,SMALL)
@@ -276,10 +327,16 @@ func _draw()->void:
 	var n:=("%02d / %02d"%[selected+1,rows.size()]) if not rows.is_empty() else "—"
 	copy(foot,n,19,COPPER,SMALL)
 	var help:="LB / RB   Category      ↑ ↓   Select      A   Use      X   Alternate      B   Back" if inputs.pad else "Q / E   Category      ↑ ↓   Select      Enter   Use      X   Alternate      Esc   Back"
-	if searching:help=("D-pad   Choose    [ "+LETTERS[_pad_keys]+" ]    A   Add    X   Delete    Y   Done") if inputs.pad else "Type to filter this category     •     Enter to finish"
+	if has_amount():
+		help="D-pad   Select / quantity      LT / RT   ±10      A   Use      X   Alternate      B   Back" if inputs.pad else "↑ ↓   Select      ← →   Quantity      Shift + ← →   ±10      Enter   Use      X   Alternate"
+	elif not inputs.pad and page not in ["desk","links","earth"]:
+		help="Click to select     Double-click to use      Q / E   Category      Enter   Use      X   Alternate"
+	if searching:help=("D-pad   Choose    [ "+LETTERS[_pad_keys]+" ]    A   Add    X   Delete    Y   Done") if inputs.pad else ("Search all designs" if page=="build" else "Type to filter this category")+"     •     Enter to finish"
 	if context.has("help") and not searching:help=context.help
-	clipped(foot+Vector2(140,0),help,20,width-148,SUB)
-	draw_note()
+	if not message.is_empty() and not searching:
+		line(foot+Vector2(135,-17),foot+Vector2(135,17),COPPER,4.)
+		clipped(foot+Vector2(156,0),message,21,width-168,PAPER,strong)
+	else:clipped(foot+Vector2(140,0),help,20,width-148,SUB)
 
 func _card(rect:Rect2,entry:Dictionary)->void:
 	var p:=rect.position+Vector2(31,36)

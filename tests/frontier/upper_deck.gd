@@ -1,0 +1,113 @@
+extends "res://tests/frontier/foundations.gd"
+var deck_id:=0
+var loft_id:=0
+
+func diagnose()->bool:
+	var conveyor:=0
+	for line in w.net.links.values():
+		if line.kind=="belt" and line.a==miner:conveyor=line.id
+	if not verify(conveyor!=0,"Working supply chain"):return false
+	if not await toggle_line(miner,conveyor):return false
+	await wait(2460)
+	if not await inspect_station(press_id):return false
+	await capture("28-starved")
+	var press:Dictionary=w.net.machines[press_id]
+	print("DIAGNOSTIC ",press.status,"    ",press.stock)
+	if not verify(press.status.contains("Needs") and press.powered,"Input starvation distinguished from power"):return false
+	await close_pages()
+	if not await cargo(miner,"ore",1):return false
+	if not await toggle_line(miner,conveyor):return false
+	if not await craft("plate",1):return false
+	if not await cargo(press_id,"frame",11):return false
+	print("WORK SITE ",w.actor.position," ",w.pilot.cargo)
+	return true
+
+func structure()->bool:
+	var origin:Vector3=w.works.sites[miner].pos
+	if not await walk(surface(origin+Vector3(16,0,6)),.6,false):return false
+	if not await walk(surface(origin+Vector3(20,0,10)),.5,false):return false
+	var aim:=surface(origin+Vector3(23,0,1))
+	if not await place("deck",aim,0,"29-plate"):return false
+	deck_id=last_id
+	var base:Vector3=w.works.sites[deck_id].pos
+	if not await place("wall",base+Vector3.FORWARD*3.91):return false
+	var wall:int=last_id
+	if not await project("deck",w.works.sites[wall].pos+Vector3.UP*3.91):return false
+	if not await commit_projection("deck","30-upstairs"):return false
+	loft_id=last_id
+	var top:Vector3=w.works.sites[loft_id].pos
+	if not verify(top.distance_to(base+Vector3.UP*4.)<.12,"Second storey aligns with original plate"):return false
+	if not await walk(surface(base+Vector3.BACK*15),.6,false):return false
+	if not await place("stairs",surface(base+Vector3.BACK*8),0,"31-stairs"):return false
+	if not await walk(base+Vector3(0,4,3.4),.32,false):return false
+	if not verify(w.actor.position.y>top.y-.4,"Climb to second level"):return false
+	if not await place("depot",top+Vector3.FORWARD*.4,0,"32-store"):return false
+	storehouse=last_id
+	await capture("33-installed")
+	return true
+
+func commission_store()->bool:
+	var top:Vector3=w.works.sites[loft_id].pos
+	var vantage:=surface(top+Vector3(-8.,0,7.))
+	if not await walk(surface(top+Vector3.BACK*17),.5,false):return false
+	if not await walk(surface(top+Vector3(-8,0,17)),.6,false):return false
+	if not await walk(vantage,.6,false):return false
+	if not await wire("lift",press_id,storehouse,"34-lift"):return false
+	if not await wire("power",press_id,storehouse,"35-feeder"):return false
+	await tap(KEY_ESCAPE)
+	await wait(1440)
+	await face(top-Vector3(4,2.,0))
+	await capture("36-running")
+	var m:Dictionary=w.net.machines[storehouse]
+	print("LIFT  ",m.status," ",m.stock," / ",w.career.counts)
+	if not verify(m.powered and m.stock.get("frame",0)>0 and w.career.counts.get("stored")==1,"Upstairs delivery counted"):return false
+	return true
+
+func deliver_foundations()->bool:
+	var vantage:=w.actor.position as Vector3
+	if not await harvest("basalt",4):return false
+	if not await craft("tiles",4):return false
+	if not await walk(vantage,.55):return false
+	var top:Vector3=w.works.sites[loft_id].pos
+	if not await walk(surface(top+Vector3(-8,0,17)),.6,false):return false
+	if not await walk(surface(top+Vector3.BACK*17),.55,false):return false
+	if not await walk(top+Vector3.BACK*3.5,.32,false):return false
+	if not await inspect_station(storehouse):return false
+	await capture("37-depot")
+	print("DELIVERY  ",w.net.machines[storehouse].stock," / ",w.career.outstanding())
+	if not await pick("hand"):return false
+	await wait(120)
+	await close_pages()
+	await tap(KEY_TAB)
+	if not await pick("orders"):return false
+	await capture("38-heavy")
+	if not verify(w.career.era==2,"Heavy Industry unlocked"):return false
+	await close_pages()
+	return await reload()
+
+func in_field()->bool:
+	var args:=OS.get_cmdline_user_args()
+	if "--from-store" in args or "--from-lift" in args:
+		miner=w.works.nearest("digger",w.actor.position)
+		press_id=w.works.nearest("press",w.actor.position)
+		storehouse=w.works.nearest("depot",w.actor.position)
+		loft_id=w.works.nearest("deck",w.works.sites[storehouse].pos)
+		if not "--from-lift" in args and not await commission_store():return false
+		return true if "--through-lift" in args else await deliver_foundations()
+	if not "--from-line" in args:
+		if not await shift():return false
+	miner=w.works.nearest("digger",w.actor.position)
+	press_id=w.works.nearest("press",w.actor.position)
+	if not verify(miner>0 and press_id>0,"Seam working"):return false
+	if not await diagnose():return false
+	if "--through-diagnosis" in args:return true
+	if not await structure():return false
+	if "--through-store" in args:return true
+	if not await commission_store():return false
+	return await deliver_foundations()
+
+func exercise():
+	if not await join_campaign():
+		finish()
+		return
+	await close_leg(await in_field())

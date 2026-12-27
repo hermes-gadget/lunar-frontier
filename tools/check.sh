@@ -24,12 +24,18 @@ run_trial() {
     grep -E '^(WARNING|    at:)' "$log" || true
     tail -n 2 "$log"
 }
+frontier=(
+    frontier/bootstrap frontier/geo frontier/hab_layout frontier/hab_pressure frontier/hab_model
+    frontier/industry_catalog frontier/industry frontier/industry_view frontier/transit frontier/port
+    frontier/first_light frontier/field_run frontier/catalogue frontier/interface frontier/upper_deck
+)
 if [[ "${1:-}" == "--frontier" ]]; then
-    set -- frontier/bootstrap frontier/geo frontier/hab_layout frontier/hab_pressure frontier/hab_model frontier/industry_catalog frontier/industry frontier/industry_view frontier/transit frontier/port frontier/first_light frontier/field_run
+    set -- "${frontier[@]}"
 elif (($#==0)); then
     set -- relief cables/geometry cables/clearance cables/fan shadows/horizon shadows/relief luminaires/rig structures eva crew/rig crew/channel hands/rig hands/driver boots/fit kestrel_finish/rig vehicles/drive vehicles/obstruction vehicles/payload vehicles/switchback vehicles/polar weighbridge/reading weighbridge/transfer input/construction input/horizon input/observer instruments/rig orbit/rig plume/rig coupler/rig guides/rig guides/routes guides/service footings/geometry soil/rig flight_loading/rig flight_loading/sound field_generator/rig field_generator/grid iris/rig iris/thermodynamics iris/grid relics/rig options settings/display settings/access profiling/record power_review/alignment power_review/panel power_review/balance power_review/shift sim/grid sim/surplus sim/outage sim/orbital meridian/receiver_test sim/generators sim/shore sim/recipes sim/yard sim/veins \
         commissions/monitor commissions/works commissions/postflight commissions/gallery condition/monitor condition/workshop range/survey range/checkout range/map visual/terrace intake/road intake/policy intake/console sim/feed sim/turnout sim/overpass sim/bill sim/methods sim/work_orders sim/receipts sim/docking visual/delivery_radius sim/long_shadow sim/handoff sim/provisions sim/airlock routes/history routes/recon routes/survey routes/region routes/dispatch visual/works visual/mixed_input visual/mirrors visual/yoke visual/approach visual/vault visual/systems visual/descent visual/flight visual/footprints visual/eva_suit visual/sunwalk visual/reader visual/panels visual/menu_focus visual/prospect visual/pack visual/continuity visual/quarters \
         visual/watch_floor visual/tern visual/harbor visual/roadboard visual/turning visual/road_notes visual/apron visual/flight_deck visual/finish_line visual/boarding visual/first_light visual/first_order visual/parcels visual/map visual/power visual/surplus visual/iris visual/meridian visual/splitter visual/footings visual/overpass
+    set -- "$@" "${frontier[@]}"
 fi
 for trial in "$@"; do
     run_trial "$trial" --preview
