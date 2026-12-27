@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The post-departure spaceport offers three optional service trials. They measure single turns, changes of pad and a sustained three-delivery watch against the colony clock. Results come from existing receipts. Each first success unlocks a print in every cabin.
+
 Haul estimates separate what the shipment recipes need from how much the installed machines still have to extract. The Service page keeps that count in view while reviewing a borer or surface miner for removal.
 
 Cabin owners can earn six new original wall prints by filing expedition records. The research desk previews the next illustration, the room desk shows the proof and the mounted print survives a save. The series reflects progress already made in that colony.

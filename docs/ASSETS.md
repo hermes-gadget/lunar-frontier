@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Flight prints | Three [orbital service prints](../scripts/frontier/hab/editions.gd) show Harrier, twin towers and formation flying. Their artwork appears on the [trial sheet](../scripts/frontier/ui/programme_view.gd) and the cabin wall. |
 | Survey prints | Six original [ink illustrations](../scripts/frontier/hab/editions.gd) use the same separation paths for room proofs and physical wall meshes. The polar chart has one tick for each of the 80 records. |
 | Terrain tools | Live [dig, fill and sloping tunnel wireframes](../scripts/frontier/play/brush_trace.gd), derived from the terrain sampler. The engineering display shows the cut direction and grade in world space. |
 | Controls and settings | [Binding diagrams](../scripts/ui/binding_plate.gd) and [readouts](../scripts/ui/settings_gauges.gd) drawn from live input assignments, pending preferences and actual screen dimensions. |

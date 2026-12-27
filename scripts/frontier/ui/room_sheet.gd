@@ -27,7 +27,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var width:=body.end.x-at.x
 	var item:=Rect2(at,Vector2(width,picture.size.y))
 	if data.room_op=="print":
-		_proof(b,picture,data.edition)
+		proof(b,picture,data.edition)
 		_editions(b,item,data)
 	else:
 		if plan:_plan(b,picture,module,data)
@@ -38,7 +38,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var notes:=Rect2(line+Vector2.DOWN*16.,Vector2(body.size.x,body.end.y-line.y-16.))
 	D.note(b,notes,e.description,25,D.INK)
 
-static func _proof(b,r:Rect2,index:int)->void:
+static func proof(b,r:Rect2,index:int)->void:
 	var px:=minf((r.size.y-13.)/397.,(r.size.x-26.)/300.)
 	var start:=r.get_center()-Vector2(150.,198.5)*px
 	var frame:=Rect2(start,Vector2(300.,397.)*px)
@@ -54,11 +54,12 @@ static func _proof(b,r:Rect2,index:int)->void:
 static func _editions(b,r:Rect2,data:Dictionary)->void:
 	var keys:=Editions.available(b.w)
 	var p:=r.position+Vector2.DOWN*24.
-	var survey:bool=data.edition>=Editions.SERIES
-	var first:=Editions.SERIES if survey else 0
-	var count:=Editions.MILESTONES.size() if survey else Editions.SERIES
+	var fleet:bool=data.edition>=Editions.FLEET
+	var survey:bool=not fleet and data.edition>=Editions.SERIES
+	var first:=Editions.FLEET if fleet else Editions.SERIES if survey else 0
+	var count:=Editions.Trials.JOBS.size() if fleet else Editions.MILESTONES.size() if survey else Editions.SERIES
 	var spacing:=(r.size.y-98.)/count
-	D.fit(b,p,"Survey prints" if survey else "Cabin prints",36,r.size.x,D.INK,D.TITLE)
+	D.fit(b,p,"Flight prints" if fleet else "Survey prints" if survey else "Cabin prints",36,r.size.x,D.INK,D.TITLE)
 	D.rule(b,p+Vector2.DOWN*28.,r.size.x,D.INK,2.)
 	var on_wall:int=b.w.hab.state[data.room].get("edition",0)
 	for row in count:
@@ -72,7 +73,8 @@ static func _editions(b,r:Rect2,data:Dictionary)->void:
 		b.copy(Vector2(p.x+16.,y),ref,19,ink,b.strong)
 		var title:String=Editions.TITLES[i]
 		if not active:
-			if survey:title="First log" if row==0 else "%d logs"%Editions.MILESTONES[row]
+			if fleet:title=Editions.Trials.JOBS[row].name
+			elif survey:title="First log" if row==0 else "%d logs"%Editions.MILESTONES[row]
 			else:title=["","","","First arrival","First harvest","First flight"][i]
 		D.fit(b,Vector2(p.x+66.,y),title,23,r.size.x-70.,ink,D.TITLE if active else null)
 		D.rule(b,Vector2(p.x,y+spacing*.5),r.size.x)

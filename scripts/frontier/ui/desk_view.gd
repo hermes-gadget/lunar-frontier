@@ -116,6 +116,7 @@ func _picture(b,id:String)->Array:
 		var illustration:=Cards.Freight.picture(b,id)
 		if illustration:return illustration
 	if page=="port":
+		if id.begins_with("service_trial/"):return ["mark",["repeat","pin","crew"][int(id.get_slice("/",1))]]
 		if b.context.get("checklist",false):
 			for row in b.rows:
 				if row.id==id:return ["mark","checkmark" if row.details.go else "warning"]

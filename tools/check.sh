@@ -30,7 +30,7 @@ frontier=(
     frontier/bootstrap frontier/manifest frontier/posture frontier/pack_clearance frontier/ankle_steps frontier/geo frontier/earth_edges frontier/hab_layout frontier/hab_pressure frontier/hab_model frontier/landing_piles
     frontier/industry_catalog frontier/industry frontier/industry_view frontier/industry_detail
     frontier/industry_screen frontier/grid_cost frontier/load_rules frontier/rules_panel frontier/transit
-    frontier/port frontier/harrier_plate frontier/service_watch frontier/flight_shift frontier/flight_views
+    frontier/port frontier/harrier_plate frontier/service_watch frontier/service_trials frontier/flight_shift frontier/flight_views
     frontier/objective_prints frontier/objectives
     frontier/first_light frontier/touchdown frontier/flight_pack frontier/pack_binding frontier/field_run frontier/catalogue frontier/interface frontier/transactions
     frontier/refit frontier/refit_station frontier/factory_scale frontier/pressure_grids frontier/pressure_access frontier/lock_access

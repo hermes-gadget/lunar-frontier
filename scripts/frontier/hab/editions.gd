@@ -1,11 +1,15 @@
 extends RefCounted
 ## Small screen prints on the spare panel beside a room's rear hatch.
 ## The wall engraving and field book proof use the same ink separations.
+const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
 const TITLES := ["Bare wall","Earthrise","First light","Third place","Night garden","Ascent",
-	"Blue seam","Switchback","Long watch","Ice road","Crossing","Full circle"]
+	"Blue seam","Switchback","Long watch","Ice road","Crossing","Full circle",
+	"Daybreak","Second light","Formation"]
 const NOTES := ["","SOUTH POLE","LUNAR DAWN","CREW QUARTERS","FIRST HARVEST","FLIGHT SERIES",
-	"UNDERGROUND","ORE EXPRESS","FAR SIGNAL","CRATER DRIVE","EARTHBOUND","EIGHTY RECORDS"]
+	"UNDERGROUND","ORE EXPRESS","FAR SIGNAL","CRATER DRIVE","EARTHBOUND","EIGHTY RECORDS",
+	"QUICK TURN","TWO TOWERS","TRIPLE WATCH"]
 const SERIES := 6
+const FLEET := 12
 const MILESTONES := [1,5,15,30,50,80]
 const SCALE := .002
 const PAPER := Color("fff4d9")
@@ -28,6 +32,8 @@ static func available(w)->Array:
 	var filed:int=w.ops.collection.notes.size()
 	for i in MILESTONES.size():
 		if filed>=MILESTONES[i]:keys.append(SERIES+i)
+	if w.port.flights>3:
+		for i in Trials.earned(w.port.history):keys.append(FLEET+i)
 	return keys
 
 static func survey_hint(filed:int)->String:
@@ -299,6 +305,76 @@ func _circle()->void:
 		var major:=i%10==0
 		_beam(GOLD if major else PAPER,centre+axis*(94. if major else 106.),centre+axis*117.,5. if major else 2.5)
 
+# Printed as a set. The same little Harrier flies one, two and then
+# three sorties as you turn the page. No scene or texture is captured.
+func _harrier(base:Vector2,tip:Vector2,trail:float)->void:
+	var heading:=(tip-base).normalized()
+	var across:=heading.orthogonal()
+	var size:=(tip-base).length()
+	var heel:=base-heading*trail
+	_beam(COPPER,base,heel,.16*size)
+	_beam(GOLD,base,heel,.07*size)
+	_beam(SEA,base,base+heading*size*.68,size*.27)
+	_beam(MIST,base+heading*size*.13,base+heading*size*.80,size*.21)
+	_beam(PAPER,base+heading*size*.19+across*size*.04,base+heading*size*.82+across*size*.04,size*.13)
+	_beam(COPPER,base+heading*size*.64,base+heading*size*.73,size*.25)
+	blocks.append([PAPER,PackedVector2Array([base+heading*.78*size+across*.11*size,tip,base+heading*.78*size-across*.11*size])])
+	_beam(NAVY,base+heading*size*.03,base+heading*size*.08,size*.28)
+
+func _morning()->void:
+	_disc(COPPER,151,229,104,54)
+	for i in 8:
+		var y:=220.+i*16.
+		var half:=sqrt(104.*104.-pow(y-229.,2.))
+		_box(GOLD,151.-half,y,2.*half,3.+.7*i)
+	_harrier(Vector2(151,222),Vector2(151,106),128.)
+	_ink(INK,[18,215,60,248,81,251,120,293,168,309,234,254,282,237,282,353,18,353])
+	_ink(SEA,[18,215,60,248,81,251,120,293,80,269,60,256,71,275,18,246])
+	_ink(SEA,[190,293,234,254,282,237,282,261,256,255,232,282,241,260])
+	_ink(NAVY,[18,274,108,321,168,332,226,293,282,285,282,353,18,353])
+	_disc(PAPER,151,294,5)
+	_ink(GOLD,[151,274,154,291,165,294,154,297,151,321,148,297,137,294,148,291])
+
+func _pads()->void:
+	_disc(SEA,164,201,68)
+	_disc(LEAF,167,210,58)
+	_disc(SEA,172,205,41)
+	_disc(MIST,195,164,18)
+	_disc(SEA,189,170,16)
+	_disc(MIST,140,233,15)
+	_disc(LEAF,142,235,12)
+	_ink(LEAF,[18,266,76,238,137,294,174,258,211,278,282,235,282,353,18,353])
+	_ink(INK,[18,293,112,266,158,283,184,277,222,288,282,255,282,353,18,353])
+	_harrier(Vector2(102,178),Vector2(102,104),121.)
+	_harrier(Vector2(230,231),Vector2(230,169),75.)
+	for x:int in [71,200]:
+		_box(SEA,x-5,229,11,73)
+		_box(PAPER,x-4,227,3,74)
+		_box(MIST,x+2,234,16,4)
+		_box(MIST,x+2,267,16,4)
+		_beam(MIST,Vector2(x,245),Vector2(x+14,236),3.)
+		_beam(MIST,Vector2(x,279),Vector2(x+14,269),3.)
+		_box(SEA,x-11,298,57,12)
+		_disc(GOLD,x,223,4)
+	_ink(NAVY,[18,289,74,303,135,301,225,307,282,277,282,353,18,353])
+	_box(COPPER,71,316,164,3)
+	for x in [72,232]:_disc(GOLD,x,318,5)
+
+func _formation()->void:
+	_disc(SEA,80,173,56)
+	_disc(LEAF,70,170,45)
+	_disc(INK,65,168,38)
+	_disc(SEA,51,150,11)
+	_disc(LEAF,49,148,9)
+	_disc(MIST,97,184,12)
+	_disc(LEAF,100,181,10)
+	_harrier(Vector2(80,237),Vector2(171,146),81.)
+	_harrier(Vector2(155,225),Vector2(258,122),149.)
+	_harrier(Vector2(169,276),Vector2(245,200),90.)
+	_ink(SEA,[18,280,59,298,102,290,162,322,193,307,221,297,282,268,282,353,18,353])
+	_ink(INK,[18,284,59,301,102,290,83,304,116,315,161,329,219,300,244,307,282,271,282,353,18,353])
+	_ink(NAVY,[18,324,58,315,119,333,164,337,242,315,282,317,282,353,18,353])
+
 func _engrave(index:int)->Array:
 	_box(PAPER,0,0,300,397)
 	_box(COPPER,18,19,53,8)
@@ -320,6 +396,9 @@ func _engrave(index:int)->Array:
 		9:_ice_road()
 		10:_crossing()
 		11:_circle()
+		12:_morning()
+		13:_pads()
+		14:_formation()
 	for i in 3:_box([COPPER,LEAF,INK][i],18+12*i,371,9,9)
 	return blocks
 

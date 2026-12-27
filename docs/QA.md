@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Service trials.** `port` delivered four paid flights using stock fixtures and replayed the fourth without an extra receipt (31 checks). `service_trials` passed 123 headless and 129 on Low at 960 × 540 with 125% UI. Constructed histories exercise the time limits, complete and partial payments, expiry, replay safety, a removed pad, a second pad, overlapping attempts and malformed records. The real paid Mars save passed 84 checks with a controller at 1280 × 720 and the second surface contract passed 82 headless. Reading the trials advanced only the normal port clock. All 128 archived campaign saves still passed 4,980 checks. The two-pad and triple-watch time targets remain provisional until tested in a full production colony.
+
 **Orders and extraction.** A Low gamepad replay at 1280 × 720 on the `drive_test` checkpoint passed 36 checks, including six captures of the haul, borer and removal controls. The `nickel` chapter with completed output passed 30 headless checks. `industry` passed 304. A separate copy of the pilot’s Northglass arrival and the ready site passed 25 checks each. The two-era estimate gives 4 nickel and 2 zircon. Through Mars uses 7 and 3. Both screens show the separate 8 and 6 machine goals at arrival.
 
 **Survey series.** `survey_prints` collected the fixtures in reverse serial order and used a gamepad at every threshold. Low at 1280 × 720 passed 313 checks, including the seven captured proofs, the room mesh, taking prints down and restoring the last one through F9. Headless totals were 306 for the series, 673 for cabin geometry including all separations, 88 at the room desk and 847 at the lab. These fixtures simulate the 80 site visits.

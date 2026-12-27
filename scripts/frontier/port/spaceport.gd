@@ -10,7 +10,8 @@ const Vehicle=preload("res://scripts/vehicles/flight_art.gd")
 const Checklist=preload("res://scripts/frontier/port/checklist.gd")
 const Service=preload("res://scripts/frontier/port/service_watch.gd")
 const Desk=preload("res://scripts/frontier/port/service_desk.gd")
-const PARTS:={"tanker":1,"oxygen_liquid":24,"hydrogen_liquid":24}
+const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
+const PARTS:=Trials.PARTS
 const RANGE:=110.
 const AIRSIDE:={
 	"pad":{"name":"Harrier launch pad","category":"Spaceport","size":Vector3(26,15.46,26),
@@ -318,6 +319,7 @@ func _finish()->void:
 		w.report("Launch held","Transfer unconfirmed. The load is still on the pad.")
 		return
 	var m:Dictionary=manifests[pad]
+	var previous:=Trials.earned(history) if number>3 else []
 	history.append({"flight":number,"pad":pad,"elapsed":w.elapsed,"spent":m.paid.duplicate()})
 	m.paid.clear()
 	m.stock.clear()
@@ -331,8 +333,14 @@ func _finish()->void:
 	# Archive replays and aborted launches never reach this boundary.
 	delivered.emit()
 	var message:=["","Qualification complete","Tanker service certified","Halcyon is bound for Mars"]
-	w.report(message[number] if number<=3 else "Contract flight %d delivered"%number,
-		"Enable automatic turnaround at a supplied pad." if number==1 else "Return to the field desk for the next commission.")
+	var follow:="Enable automatic turnaround at a supplied pad." if number==1 else "Return to the field desk for the next commission."
+	if number==3:follow="Open Service trials at the spaceport for optional delivery records."
+	if number>3:
+		var prizes:=PackedStringArray()
+		for index in Trials.earned(history):
+			if index not in previous:prizes.append(Trials.JOBS[index].print)
+		follow="New wall art   ·   "+", ".join(prizes) if prizes else "Check your delivery times under Service trials."
+	w.report(message[number] if number<=3 else "Contract flight %d delivered"%number,follow)
 	w.milestone.emit("departure" if number==3 else "tanker_"+str(number))
 
 
@@ -398,7 +406,12 @@ func populate(panel:Control)->void:
 	if panel.context.get("checklist",false):
 		Checklist.populate(self,panel,id)
 		return
-	panel.heading("Lunar spaceport","Harrier  /  %02d %s"%[flights,"flight" if flights==1 else "flights"],["Operations","Flight log"],false)
+	var pages:=["Operations","Flight log"]
+	if flights>=3:pages.append("Service trials")
+	panel.heading("Lunar spaceport","Harrier  /  %02d %s"%[flights,"flight" if flights==1 else "flights"],pages,false)
+	if panel.tab==2:
+		Trials.populate(self,panel)
+		return
 	if panel.tab==1:
 		if history.is_empty():panel.row("info","No flights yet","Start with qualification","Complete the launch checklist on the Operations tab.","")
 		for i in range(history.size()-1,-1,-1):
@@ -467,6 +480,9 @@ static func _title(number:int)->String:
 
 
 func invoke(panel:Control,id:String,_aux:bool)->void:
+	if id.begins_with("service_trial/"):
+		Trials.visit(panel)
+		return
 	if panel.context.get("turnaround",false):
 		Desk.invoke(self,panel,id,_aux)
 		return

@@ -24,6 +24,8 @@ Each order asks for a working capability. Where a shipment is due, the depot han
 
 Stay in the same world after the departure. Further flights and surface contracts consume the output of the factory. A separate sandbox opens the catalogue immediately. The optional supply waiver leaves the network, vehicles and pressure model active.
 
+Three optional [service trials](FRONTIER.md#service-trials-after-departure) ask whether the yard can turn another tanker within two hours, serve a second pad in half an hour and supply three more flights in one four-hour watch. Each pays out once as a cabin print. The flight log keeps the fastest run. A missed window costs nothing.
+
 The design target is 12–20 hours for a new campaign. The [campaign report](CAMPAIGN_QA.md) distinguishes player-input replay, elapsed colony time and independent exploration. A player with a known route, an accelerated clock and a packing list can finish orders much faster.
 
 ### The cost of distance

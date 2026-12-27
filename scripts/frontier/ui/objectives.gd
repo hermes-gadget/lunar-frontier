@@ -166,7 +166,7 @@ static func _flight(b,goal:Dictionary,kind:String)->void:
 					primary=watch
 					secondary=checks if held else launch
 				elif kind=="mars":brief="Keep all three specialists supplied through a five-minute watch. Clear the launch holds and send the third tanker to Halcyon."
-				if kind=="orbital":brief="Load another flight set and keep the crew supplied. Each additional launch fulfils one orbital contract."
+				if kind=="orbital":brief="Supply another tanker and keep the crew safe. Open Service trials at the spaceport to earn cabin prints for fast deliveries."
 	else:
 		pad=0
 		match kind:

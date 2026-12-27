@@ -140,7 +140,23 @@ func run()->void:
 	port.skip()
 	check(port.flights==3 and w.events.size()==3 and port.history.size()==3,"No credit on replay")
 	port.step(24.)
-	check(port.remove(1)==Port.PARTS and port.remove(1)=={},"Return real fourth cargo once")
+	check(port.Trials.earned(port.history).is_empty(),"No challenge credit for flight three or its replay")
+	await process_frame
+	w.elapsed=7100.
+	check(port.loaded() and port.launch(1)=="","A fourth paid load can depart after the replay")
+	port.skip()
+	check(port.flights==4 and w.events.back()=="tanker_4" and port.history.back().spent==Port.PARTS,"One more real receipt")
+	check(port.Trials.earned(port.history)==[0] and "Daybreak" in w.message,"Earn a single-pad speed print once")
+	await process_frame
+	var before:=port.history.duplicate(true)
+	check(port.launch(1,true,4)=="","Review the record flight")
+	port.skip()
+	check(port.history==before and port.Trials.earned(port.history)==[0],"Replays never start a new window or add a second flight")
+	w.net.deposit(4,"tanker",1)
+	w.net.deposit(5,"oxygen_liquid",24)
+	w.net.deposit(6,"hydrogen_liquid",24)
+	port.step(24.)
+	check(port.remove(1)==Port.PARTS and port.remove(1)=={},"Return real fifth cargo once")
 	# Allow the audio thread to consume stop requests before scene teardown.
 	OS.delay_msec(150)
 	w.queue_free()

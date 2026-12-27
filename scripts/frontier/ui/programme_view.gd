@@ -8,6 +8,8 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
 const Service:=preload("res://scripts/frontier/ui/service_view.gd")
+const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
+const Room:=preload("res://scripts/frontier/ui/room_sheet.gd")
 const ObjectivePlates:=preload("res://scripts/frontier/ui/objective_plates.gd")
 const INSIGNIA:=preload("res://assets/identity/insignia.svg")
 
@@ -49,6 +51,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.page=="port":
 		if b.context.get("turnaround",false):Service.draw(b,r,e)
 		elif b.context.get("checklist",false):_checks(b,r,e)
+		elif e.details.has("trial"):_trial(b,r,e)
 		else:_port(b,r,e)
 		return true
 	if b.page!="orders":return false
@@ -275,6 +278,47 @@ static func _pressure(b,r:Rect2,e:Dictionary)->void:
 	D.rule(b,edge,r.size.x)
 	D.fit(b,edge+Vector2.DOWN*37.,b.w.works.site_name(data.site),27,r.size.x,D.INK,b.strong)
 	D.note(b,r.grow_individual(0,-side-96.,0,0),e.description,23,D.INK)
+
+static func _trial(b,r:Rect2,e:Dictionary)->void:
+	var data:Dictionary=e.details
+	var trial:int=data.trial
+	var job:Dictionary=Trials.JOBS[trial]
+	var current:Dictionary=data.active
+	var best:Dictionary=data.best
+	var mark:="Print earned" if data.earned else "Optional"
+	D.heading(b,r,"Service trials    /    %02d"%[trial+1],e.name,mark,D.GREEN if data.earned else D.NOTE)
+	var body:=r.grow_individual(0,-145.,0,0)
+	var picture:=Rect2(body.position,Vector2(body.size.x*.42,minf(body.size.y*.63,body.size.x*.51)))
+	Room.proof(b,picture,Room.Editions.FLEET+trial)
+	var x:=picture.end.x+24.
+	var width:=body.end.x-x
+	var h:=picture.size.y
+	var y:=picture.position.y
+	D.fit(b,Vector2(x,y+h*.07),e.note,32,width,D.INK,D.TITLE)
+	D.rule(b,Vector2(x,y+h*.16),width,D.INK,2.)
+	var first:="Best time" if not best else "Best    /    Flights %02d–%02d"%[best.start,best.finish]
+	D.fit(b,Vector2(x,y+h*.26),first,22,width,D.NOTE,b.strong)
+	D.fit(b,Vector2(x,y+h*.39),Trials.stamp(best.time) if best else "No time yet",48,width,D.GREEN if data.earned else D.INK,D.TITLE)
+	D.rule(b,Vector2(x,y+h*.515),width)
+	var heading:="Next attempt"
+	var time:="Ready to start"
+	var detail:="Deliver one paid load to begin."
+	if current:
+		heading="Time left    /    Flight %02d"%current.flight
+		time=Trials.stamp(current.left)
+		if trial==1:detail="Leave from a pad other than %03d."%current.pad
+		elif trial==2:detail="%d of 3 delivered this watch"%current.done
+		else:detail="Use any supplied pad."
+	D.fit(b,Vector2(x,y+h*.615),heading,22,width,D.NOTE,b.strong)
+	D.fit(b,Vector2(x,y+h*.755),time,43,width,D.INK,D.TITLE)
+	D.fit(b,Vector2(x,y+h*.91),detail,21,width,D.INK,b.strong)
+	var note:=Vector2(body.position.x,picture.end.y+16.)
+	D.rule(b,note,body.size.x,D.INK,2.)
+	note.y+=17.
+	var terms:="Paid deliveries start the clock. Replays give no credit."
+	if b.w.unlimited:terms="Unlimited cargo breaks the run. Switch to paid materials before loading."
+	elif data.earned:terms="Hang "+str(job.print)+" in a cabin under Wall print. A faster run replaces your record."
+	D.note(b,Rect2(note,Vector2(body.size.x,body.end.y-note.y)),e.description+" "+terms,23,D.INK)
 
 static func _port(b,r:Rect2,e:Dictionary)->void:
 	var w:Node=b.w

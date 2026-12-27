@@ -83,6 +83,8 @@ static func _prints(b,room:int,info:Dictionary)->void:
 	var title:String=Editions.TITLES[index]
 	var line:="Choose a print for the wall beside the nameplate."
 	if keys.size()==Editions.TITLES.size():line+=" The collection is complete."
+	elif index>=Editions.FLEET or (b.w.port.flights>=3 and not keys.has(Editions.FLEET)):
+		line+=" Earn flight prints in Lunar spaceport under Service trials."
 	else:line+=" "+Editions.survey_hint(b.w.ops.collection.notes.size())
 	var installed:="On the wall" if index else "Next print"
 	var data:=_data(room,"print",room,"favourites",title if index else Editions.TITLES[next],installed)

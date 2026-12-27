@@ -511,6 +511,18 @@ For a close view of the docking collar, choose **Director** on approach. The gro
 
 During flight press **V** or **D-pad down** to switch between the director, ground camera, control room when available and orbit. A nearby control room gets a live instrument view even if its window faces away from the pad. The factory keeps working. Press **E** or your Use button to skip the remaining sequence. Choose a recorded delivery on the **Flight log** tab to watch again over the current settlement. Replays pause production and spend no cargo.
 
+### Service trials after departure
+
+After Flight 03, open **Lunar spaceport → Service trials**. Each trial unlocks a print for **Wall print** in a Living module or Control room. Select **Best flight** to find the winning receipt in the log. You can review it before choosing Replay.
+
+| Trial | Between confirmed deliveries | Wall print |
+|---|---|---|
+| Quick turn | Deliver another tanker within two hours from any pad. | Daybreak |
+| Two towers | Deliver the next tanker from a different pad within 30 minutes. Load both pads before sending the first. | Second light |
+| Triple watch | Deliver three more tankers within four hours. Use one or several pads. | Formation |
+
+Each fully paid flight, starting with the Mars delivery, opens a new attempt on the colony clock. Shift advances count. A missed window has no penalty. Each new delivery starts another window, and your best result stays in the log. Loads using any unlimited materials interrupt the sequence. Replays leave your records untouched.
+
 ## Default inputs
 
 | Action | Keyboard and mouse | Gamepad |
