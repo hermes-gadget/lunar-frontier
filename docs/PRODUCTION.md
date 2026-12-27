@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+A Kestrel pushing into a steep slope can now show its full tilt, planted tyres and the current escape control in the cab and chase views. It leaves normal starts, braking and clearance guidance alone.
+
 Four levels now set how far habitat lights reach, including in new rooms. Near task lights cast shadows at High and Ultra.
 
 Scanner shortcuts now move to a free key when the player assigns Survey or Put away to a scanner control. The field manual, visor and wheel all use the same choices.

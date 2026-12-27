@@ -373,6 +373,8 @@ Park within 12 m of an enabled battery bank. **Shore power** uses surplus genera
 
 If **Chassis grounded** appears, step out and select **Deploy jacks** on the parked rover. Each stroke uses 0.01 kWh. Board again and drive straight forwards or backwards in a slow crawl. The suspension starts returning to normal after 7 m. Steering across the obstacle can catch the chassis again.
 
+If the rover barely moves under power, watch for the tilt warning. The small diagram looks down at Kestrel, nose up. Filled tyres have contact. Hollow tyres are off the ground. Straighten the wheels and use the indicated direction to back away from a steep face.
+
 If Kestrel tips against a ledge, pack the trailer and step clear of the cab. **Deploy jacks** checks the ground and the space above the deck, then uses the clear axle to right the rover. **Hold** pauses the pump. **Cancel lift** lowers it to its original footing. A person or obstruction in the path stops the pump until the path clears. A cancelled stroke still costs 0.01 kWh. Wait for all six tyres to settle before you pull away.
 
 If the suspension reaches full travel and a boulder still supports the keel, step out and inspect Kestrel. Choose **Split trapped boulder** and confirm the cost. The service port guides the suit cutter to the supporting rock even when the wheel blocks your view. The charge comes from your suit. The broken rock goes into loose fill. Wait for wheel contact before boarding.

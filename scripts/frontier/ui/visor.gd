@@ -93,6 +93,17 @@ func _monitor_road(dt:float)->void:
 		if not car.jacked:advice=w.controls.hint("use")+"  Exit · deploy jacks"
 		elif car.jack_stroke<car.JACK_LIFT:advice="Lifting chassis"
 		else:advice="Exit · use jack port"
+	elif w.freight.stall_direction:
+		_lane={}
+		var tilt:=rad_to_deg(acos(clampf(car.basis.y.y,-1.,1.)))
+		label="%d° tilt · %d/6 tyres"%[roundi(tilt),car.grounded_wheels]
+		var reverse:bool=w.freight.stall_direction>0
+		# Sticks steer. Only triggers and the rebindable movement keys drive.
+		var binding:="south" if reverse else "north"
+		if w.controls.pad:binding="slow" if reverse else "action"
+		var key:String=w.controls.hint(binding)
+		advice=key+("  Reverse straight" if reverse else "  Pull forward")
+		if measure(advice,18)>216.:advice=key+("  Reverse" if reverse else "  Forward")
 	elif car.jacked:
 		_lane={}
 		label="Raised suspension"
@@ -135,7 +146,7 @@ func _monitor_road(dt:float)->void:
 		else:advice="Check your line"
 	road_warning=label
 	_road_advice=advice
-	_road_hold=.55
+	_road_hold=0. if w.freight.stall_direction else .55
 
 
 func _clearance(at:Vector2)->void:
@@ -207,12 +218,34 @@ func _boulder_marker()->void:
 		chevron(ink,move,12.,ok,4.)
 
 
+func _axles(hub:Vector2)->void:
+	# From above, nose up. A roll pointer alone looks level on a steep
+	# climb. Filled tyres touch the ground, hollow ones hang free.
+	line(hub-Vector2(0,13),hub+Vector2(0,18),SUB,2.)
+	chevron(hub-Vector2(0,20),Vector2.UP,7.,PAPER,2.5)
+	for axle in 3:
+		var mid:=hub+Vector2.DOWN*(axle*18.-16.)
+		line(mid-Vector2(12,0),mid+Vector2(12,0),SUB,2.)
+		for side in 2:
+			var on:bool=w.freight.rover.wheel_grounded[axle*2+side]
+			var tyre:=Rect2(mid+Vector2(34.*side-22.,-6.),Vector2(10,12))
+			if on:draw_rect(tyre,ok)
+			else:draw_rect(tyre,warn,false,2.)
+
+
 func _inclinometer(at:Vector2)->void:
 	if road_warning=="":return
 	if not _lane.is_empty():_clearance(at-Vector2(0.,72.))
 	draw_rect(Rect2(at,Vector2(307,71)),Color("07121aef"))
 	draw_rect(Rect2(at,Vector2(4,71)),warn)
 	var hub:=at+Vector2(43,36)
+	if w.freight.stall_direction:_axles(hub)
+	else:_roll(hub)
+	clipped(at+Vector2(83,29),road_warning,22,216,warn,strong)
+	clipped(at+Vector2(83,54),_road_advice,18,216,TEXT)
+
+
+func _roll(hub:Vector2)->void:
 	var arm:=Vector2.RIGHT.rotated(w.freight.rover.roll_angle())*21.
 	draw_arc(hub,25.,PI,TAU,24,Color(SUB,.9),1.6,true)
 	for side in [-1.,1.]:
@@ -220,8 +253,6 @@ func _inclinometer(at:Vector2)->void:
 		draw_circle(hub+arm*side,3.4,warn)
 	draw_line(hub-arm,hub+arm,warn,3.,true)
 	draw_circle(hub,4.,PAPER)
-	clipped(at+Vector2(83,29),road_warning,22,216,warn,strong)
-	clipped(at+Vector2(83,54),_road_advice,18,216,TEXT)
 
 func _parts_list()->void:
 	if w.pilot.checklist.is_empty() or w.freight.riding or w.work.tool!="":return

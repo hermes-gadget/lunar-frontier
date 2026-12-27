@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+**Northglass approach.** On the field pilot’s saved slope, 389 ticks at full power moved Kestrel 29 mm. Its roll was 1.2° while total tilt was 44.4°. Two tyres had contact. The same copied colony passed 773 checks at 1280 × 720 Low with controller events. Both views showed the reverse binding and a six-wheel contact diagram. After jacking, all six wheels touched but the climb remained blocked. Reverse cleared more than eight metres and dismissed the warning. All 28 sampled driving measurements on the isolated change matched the previous controller. The integrated clearance, road clearance, jack and low-step tests passed 57, 50, 56 and 44 checks. The accelerated jack run logged a Jolt job pool wait. Both jack and step tests passed again at ordinary physics speed without that warning.
+
+**Raised entry.** Updated the standalone Hearth console to call the shared approach geometry and check the deployed tread is solid and extends beyond the threshold. The clean import passed all 35 panel checks.
+
 **Local light levels.** In a furnished pressure room the task lamp kept the same energy and remained lit across all four tiers. Its visibility range increased at every setting and local shadows appeared on High and Ultra. Room desk passed 88 checks, interior geometry 196, independent graphics 24 and general options 304.
 
 **Transit geometry.** A standalone staging fixture had no road-clearance dimensions. Its first refresh stopped at the docked Tern. Supplying the production road definitions restored the full test. It now asserts that the collision box on the Tern matches the dimensions used for an unloaded district. The clean import reports `Transit staging OK`.

@@ -54,6 +54,9 @@ var pack_kw:=0.
 var indicated_kw:=0.
 var _blocked_for:=0.
 var _blocked_at:=Vector3.INF
+var _stall_time:=0.
+var stall_direction:int:
+	get:return int(signf(_stall_time)) if absf(_stall_time)>=1. else 0
 var upgrade:=false
 var upgrade_paid:=false
 var riding:bool:
@@ -310,6 +313,7 @@ func leave(force:=false)->bool:
 				w.report("Exit obstructed","Park on open ground")
 				return false
 		rover.drive(0.,0.,1.,true)
+		_stall_time=0.
 		console.sample(.0,false,0.)
 		hands.sample(0.,0.,false,false)
 		driving=false
@@ -396,6 +400,17 @@ func fit_cell()->String:
 	return "Cell fitted · %.2f kWh on board"%(energy*PACK_KWH)
 
 func _obstruction(dt:float,throttle:float,brake:float)->void:
+	# A climb can leave only the rear tyres on the ground, without any
+	# rock contact or lateral roll. Require a sustained, unbraked demand
+	# in one direction on a settled hull, excluding starts and jumps.
+	if absf(throttle)<.4 or brake>0. or rover.obstacle_stop or rover.blocked_by_rock!=0. \
+			or rover.linear_velocity.length_squared()>.24*.24 or rover.angular_velocity.length_squared()>.10*.10 \
+			or (rover.high_centered and rover.keel_on_rock) or (rover.jacked and rover.jack_stroke<Vehicle.JACK_LIFT) \
+			or (rover.grounded_wheels>=4 and rover.basis.y.y>.91 and not rover.high_centered):
+		_stall_time=0.
+	else:
+		if _stall_time*throttle<0.:_stall_time=0.
+		_stall_time+=signf(throttle)*dt
 	if _blocked_at.is_finite() and _blocked_at.distance_squared_to(rover.position)>25.:_blocked_at=Vector3.INF
 	if not _blocked_at.is_finite() and rover.high_centered and rover.keel_on_rock and absf(throttle)>.4 and brake==0.:
 		if rover.jacked and rover.jack_stroke<Vehicle.JACK_LIFT:return

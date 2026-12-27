@@ -133,6 +133,70 @@ func _sweep()->void:
 	check(geo.driving_contact().is_empty(),"No old contact through a roof")
 
 
+func _grade()->void:
+	# Frost Basin, en route to Northglass. The chase view looks level,
+	# yet a loaded Kestrel is sitting on its rear tyres with its nose up.
+	geo.free()
+	geo=Region.new()
+	geo.configure(798855,2)
+	geo.set_quality(0)
+	root.add_child(geo)
+	var start:=Vector3(7080.74121,-53.263435,-655.646973)
+	var frame:=Basis(Vector3(.039387,-.016088,.999094),Vector3(-.694545,.718394,.038949),Vector3(-.718370,-.695451,.017121))
+	geo.follow(start)
+	car.terrain_preview.obstacle_scan=geo.driving_hazard
+	car.restore_pose(Transform3D(frame.orthonormalized(),start))
+	car.set_load(88.)
+	car.low_range=true
+	car.linear_velocity=Vector3(.00282,.00259,-.00051)
+	car.angular_velocity=Vector3(-.00063,-.00048,.00336)
+	w.controls.pad=true
+	w.freight.driving=true
+	car.drive(1.,0.,0.,false)
+	for i in 389:
+		await physics_frame
+		w.freight._obstruction(1./60.,1.,0.)
+		visor._monitor_road(1./60.)
+		if i==29:check(not visor._road_advice.contains("LT"),"No stall hint at a normal start")
+	print("Northglass  ",car.position,"   ",car.grounded_wheels," tyres  ",visor.road_warning,"    ",visor._road_advice)
+	check(car.grounded_wheels==2 and absf(car.roll_angle())<.08 and car.speed_mps<.12,"Stopped on rear axle with little roll")
+	check(visor.road_warning.contains("2/6") and visor.road_warning.contains("°"),"Visible pitch and tyre contact")
+	check(visor._road_advice.contains("LT") and visor._road_advice.contains("Reverse"),"Reverse trigger for a forward stall")
+	w.controls.pad=false
+	w.controls.keys.south=KEY_J
+	visor._monitor_road(1./60.)
+	check(visor._road_advice.begins_with("J "),"Show the remapped reverse key")
+	w.controls.keys.south=KEY_BACKSPACE
+	visor._monitor_road(1./60.)
+	check(visor._road_advice.contains("Reverse") and visor.measure(visor._road_advice,18)<=216.,"Fit a long binding")
+	w.controls.pad=true
+	w.freight._obstruction(.6,-1.,0.)
+	check(not w.freight.stall_direction,"A change of direction gets a new launch interval")
+	w.freight._obstruction(.6,-1.,0.)
+	visor._monitor_road(1./60.)
+	check(visor._road_advice.begins_with("RT "),"Drive forward if reverse stalls")
+	w.freight._obstruction(1.5,-1.,1.)
+	visor._monitor_road(1./60.)
+	check(not w.freight.stall_direction and visor.road_warning.is_empty(),"The driver's brake cancels the alert")
+	car.drive(0.,0.,1.,true)
+	w.freight.driving=false
+	for i in 120:await physics_frame
+	check(w.freight.recover()=="","Deploy the jacks after the chassis settles")
+	for i in 170:await physics_frame
+	w.freight.driving=true
+	car.drive(1.,0.,0.,false)
+	for i in 210:
+		await physics_frame
+		w.freight._obstruction(1./60.,1.,0.)
+	visor._monitor_road(1./60.)
+	check(car.jacked and visor.road_warning.contains("6/6") and visor._road_advice.contains("LT"),"Stalled on six raised struts")
+	car.drive(-1.,0.,0.,false)
+	for i in 350:
+		await physics_frame
+		w.freight._obstruction(1./60.,-1.,0.)
+	check(not w.freight.stall_direction and start.distance_to(car.position)>5.,"No stale warning backing clear")
+
+
 func _run()->void:
 	geo.configure(115810)
 	geo.set_quality(0)
@@ -152,6 +216,7 @@ func _run()->void:
 	for site in SITES.size():await _drive(site)
 	for site in [0,3]:await _drive(site,true)
 	await _recovery()
+	await _grade()
 	visor.free()
 	w.free()
 	geo.free()

@@ -171,7 +171,10 @@ func _run()->void:
 	view.setup(hab)
 	# The ramp sits under base and uses the view's deck materials. Keep
 	# the view alive through the final rotation and ramp teardown.
-	view._lip(base,{"yaw":0,"pos":base.position},-12.6,-.90,2.05)
+	view._lip(base,{"id":1,"kind":"hearth","yaw":0,"pos":base.position})
+	var deck:=base.get_node("AccessDeck") as StaticBody3D
+	check(deck.visible and deck.collision_layer==1,"Raised console has a solid approach")
+	check(deck.get_meta("foot").z < -12.6,"Tread reaches beyond the Hearth threshold")
 	await physics_frame
 	clearance()
 	await shoot("08-raised",Vector3(0,.01,-17.),Vector3(-.19,.38,-10.5))
