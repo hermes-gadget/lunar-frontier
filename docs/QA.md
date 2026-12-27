@@ -53,6 +53,16 @@ Extend the same Low campaign with `tools/frontier.py --quality low --resume PATH
 * The electrical test passed 25 checks. It verifies a 6.1 kW demand on a charged 6 kW bank, shared discharge, wire losses, interruption, full charge, isolation and the energy cost of charging cabin reserves. The 55 construction transaction checks include local stock and in-flight parcels. Clast and pressure suites passed 38 and 87 checks respectively.
 * Legacy vehicle physics tests covered normal driving, payload braking, obstructions, switchbacks and the polar route. Native hardware validation remains open.
 
+### Heavy Industry and power limits
+
+The tenth Low chapter, `tools/frontier.py --quality low --resume PATH --through heavy`, passed 88 checks with 18 frames on the saved survey. Across the ten connected chapters, 611 checks and 107 selected frames cover landing to the first Water and Air objective. The colony clock reached 4,046 seconds including accelerated shifts. The ten chapters were recorded across several development revisions. They establish continuity of the unmodified save files, not single-revision timing.
+
+The operator capped a 197-parcel ore stock at 60 without discarding it, requested the steel, gear and motor shipment, placed 13 local process orders and collected basalt. The clock stopped when the 6 kW bank could not carry 6.28 kW in shade. Fabricated plates and wire, gathered silica and commissioned a second bank. The two banks supplied the full load. Time advance stopped again for a storm warning and then for local delivery. The eight steel billets, two hub motors and two gears were accepted. A cold reload verified the new era.
+
+* An independent Low player continued their fourth manual save with a different layout. They completed Kestrel, drove 567 m, used recovery jacks after a rollover, delivered Heavy Industry and saved Water and Air at 41:03 on the in-game clock. Their test used normal controls and screenshots. Their choices prompted changes to buffer accounting, the 6 kW warning and the airlock threshold.
+* The controller staging replay passed 28 checks, including unloading six basalt for later orders while a different recipe ran. The power screen replay passed 20 checks across the short and full-cycle forecasts, equipment filters and the cabin backup.
+* 240 workshop checks include two parallel intakes, preloading, in-flight claims and releasing the last spare plate. 36 daylight checks verify read-only grid simulation, priority shedding, the horizon, battery service and finite reactants. 58 construction checks cover limits copied into a blueprint.
+
 ## Original campaign archive
 
 ## Release checks

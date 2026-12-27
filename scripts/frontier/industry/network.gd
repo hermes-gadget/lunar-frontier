@@ -16,7 +16,7 @@ func extractor_for(key:String)->String:
 
 func _station(id:int,kind:String,pos:Vector3,yaw:float,ore:String,card:Dictionary)->Dictionary:
 	return {"id":id,"kind":kind,"pos":pos,"yaw":yaw,"ore":ore,"size":card.size,
-		"stock":{},"capacity":card.capacity,"recipe":"","progress":0.,"batch":{},"reserved":0,
+		"stock":{},"capacity":card.capacity,"limits":{},"recipe":"","progress":0.,"batch":{},"reserved":0,
 		"limited":false,"jobs":[],"dispatch":{},"completed":0,"serial":0,
 		"priority":1 if kind in ["radiator","mast","pump","pylon"] else 2,
 		"status":"Ready","enabled":true,"powered":false,"heat":20.,"tripped":false,"bus":0,
@@ -408,7 +408,11 @@ func restore(data:Dictionary)->bool:
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
-		m.merge({"jobs":[],"limited":false,"dispatch":{},"completed":0,"serial":0})
+		m.merge({"jobs":[],"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{}})
+		if not m.limits is Dictionary or (m.kind!="depot" and not m.limits.is_empty()):return false
+		for key in m.limits:
+			var count:Variant=m.limits[key]
+			if not key is String or not accepts(m,key) or not count is int or count<0 or count>m.capacity:return false
 		if not m.jobs is Array or not m.dispatch is Dictionary or not m.limited is bool:return false
 		if not m.serial is int or m.serial<0 or not m.completed is int or m.completed<0:return false
 		if m.jobs.size()>64 or (not m.limited and not m.jobs.is_empty()):return false

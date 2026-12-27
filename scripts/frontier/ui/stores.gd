@@ -42,6 +42,11 @@ func populate(b)->void:
 			var id:int=b.subject()
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
 			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
+			if b.tab==1 and id in w.net.machines and not w.net.machines[id].jobs.is_empty():
+				var due:Dictionary=w.net.queue_missing(id)
+				var need:int=w.net.total(due)
+				var note:String="Inputs for all orders\n"+(w.goods(due) if need else "Queue supplied")+"\n\nUse matching cargo from your pack. This leaves room for goods on the way. Supply fluids by pipe."
+				b.row("supply","Store queued inputs","%d still required"%need if need else "All inputs covered",note,"Load from pack" if need else "")
 			_stock(b,id if b.tab==0 else 1,1 if b.tab==0 else id)
 		"inventory","equipment":
 			b.heading("Field inventory","Pilot 01    /    "+summary,["Pack","Equipment","Nearby"])
@@ -133,6 +138,7 @@ func invoke(b,k:String,aux:bool)->void:
 			if b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
 		return
 	match k:
+		"supply":b.tip(w.ops.load_queue(b.subject()))
 		"board":
 			b.close()
 			if w.freight.driving:w.freight.leave()

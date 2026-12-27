@@ -57,12 +57,22 @@ func accepts(m:Dictionary,key:String)->bool:
 	return key in recipes[m.recipe].inputs or (key=="coolant" and m.kind!="chemical")
 
 
+func set_limit(id:int,key:String,limit:int)->bool:
+	if id not in machines:return false
+	var m:Dictionary=machines[id]
+	if m.kind!="depot" or not accepts(m,key) or limit< -1 or limit>m.capacity:return false
+	if limit==-1:m.limits.erase(key)
+	else:m.limits[key]=limit
+	return true
+
+
 func available_space(id:int,key:String)->int:
 	if id not in machines:return 0
 	var m:Dictionary=machines[id]
 	if not accepts(m,key):return 0
 	var limit:int=m.capacity
-	if m.kind in STORAGE:
+	if m.kind=="depot":limit=m.limits.get(key,m.capacity)
+	elif m.kind in STORAGE:
 		if not m.stock.is_empty() and not m.stock.has(key):return 0
 	elif m.kind=="fuel_cell":limit=mini(limit,int(m.capacity/3.))
 	elif m.kind not in THROUGH:
@@ -86,10 +96,85 @@ func deposit(id:int,key:String,count:int)->int:
 	return quantity
 
 
+func _queue_cost(m:Dictionary)->Dictionary:
+	# Reserve earlier products for later recipes at the same station. A
+	# subsequent job cannot retroactively pay for an earlier one's inputs.
+	var cost:={}
+	var made:={}
+	for i in m.jobs.size():
+		var job:Dictionary=m.jobs[i]
+		var r:Dictionary=recipes[job.recipe]
+		for k in r.inputs:
+			var amount:int=r.inputs[k]*job.remaining
+			if i==0:amount-=m.batch.get(k,0)
+			amount-=take(made,k,amount)
+			if amount>0:cost[k]=int(cost.get(k,0))+amount
+		for k in r.outputs:
+			made[k]=int(made.get(k,0))+int(r.outputs[k])*job.remaining
+	return cost
+
+
+func incoming(id:int)->Dictionary:
+	var deliveries:={}
+	for line in _receivers.get(id,[]):
+		if not line.enabled or (line.kind=="pipe" and line.head<0.):continue
+		for packet in line.packets:
+			deliveries[packet.item]=int(deliveries.get(packet.item,0))+1
+	return deliveries
+
+
+func queue_missing(id:int)->Dictionary:
+	if id not in machines:return {}
+	var m:Dictionary=machines[id]
+	var bill:=_queue_cost(m)
+	for stock in [m.stock,incoming(id)]:
+		for key in stock:take(bill,key,stock[key])
+	return bill
+
+
+func manual_space(id:int,key:String)->int:
+	# Belts pace their own deliveries. A visitor on foot can unload for
+	# the whole queue, subject to batch, byproduct and parcel reservations.
+	if id not in machines or key not in items or items[key].fluid:return 0
+	var m:Dictionary=machines[id]
+	if not m.limited or m.jobs.is_empty():return _delivery_space(m,key)
+	var bill:=queue_missing(id)
+	if key not in bill:return 0
+	var receipts:=incoming(id)
+	var room:int=m.capacity-total(m.stock)-total(receipts)-maxi(total(m.batch),m.reserved)
+	var next_job:=1 if m.progress>0. and m.jobs[0].remaining==1 else 0
+	if next_job<m.jobs.size():
+		var next:Dictionary=recipes[m.jobs[next_job].recipe]
+		# Leave the active order enough space for missing ingredients and
+		# any net increase in parcel count when the tool ejects its output.
+		room-=maxi(0,total(next.outputs)-total(next.inputs))
+		for k in next.inputs:
+			if k!=key:room-=maxi(0,next.inputs[k]-m.stock.get(k,0)-receipts.get(k,0))
+	return clampi(room,0,bill[key])
+
+
+func deliver_manual(id:int,key:String,n:int)->int:
+	if n<1:return 0
+	var count:=mini(n,manual_space(id,key))
+	if count:
+		var m:Dictionary=machines[id]
+		m.stock[key]=int(m.stock.get(key,0))+count
+	return count
+
+
 func _offers(m:Dictionary,key:String)->bool:
 	if m.kind in THROUGH:return true
 	if m.kind=="fuel_cell":return key=="water"
 	if m.recipe=="":return false
+	if m.limited and m.jobs.is_empty() and m.dispatch.get(key,0)>0:
+		# This finished recipe is still displayed, but no more runs will
+		# consume its ingredients. Release unused earlier output.
+		return true
+	if m.limited and not m.jobs.is_empty() and m.dispatch.get(key,0)>0:
+		# Hold local intermediates for the next tool change. Very large
+		# orders can still spill excess to a connected depot.
+		var hold:=mini(int(m.capacity/3.),_queue_cost(m).get(key,0))
+		if m.stock.get(key,0)<=hold:return false
 	# A completed order may leave output in the buffer while the station
 	# starts another process. Never ship an input back to its own supplier.
 	if m.dispatch.get(key,0)>0 and not recipes[m.recipe].inputs.has(key):return true
@@ -337,6 +422,11 @@ func _arrive(m:Dictionary,inputs:Array)->void:
 
 func _receive(m:Dictionary,key:String)->bool:
 	if deposit(m.id,key,1)>0:return true
+	# The limit applies to dispatch. A shipment already on a belt owns
+	# a physical berth even if the operator later stops intake.
+	if m.kind=="depot" and accepts(m,key) and total(m.stock)<m.capacity:
+		m.stock[key]=int(m.stock.get(key,0))+1
+		return true
 	# An order can change while a paid parcel is moving. It still owns
 	# space in the station's intake. Leave it recoverable there instead
 	# of blocking a mixed belt in front of the next recipe's inputs.
@@ -414,6 +504,8 @@ func _idle_status(line:Dictionary)->String:
 			continue
 		if available_space(receiver.id,key)<=0:
 			blocked="Receiving buffer full"
+			if receiver.kind=="depot" and receiver.limits.has(key) and receiver.stock.get(key,0)>=receiver.limits[key]:
+				blocked="%s intake limit · %d"%[items[key].name,receiver.limits[key]]
 			continue
 		return "Queued for pickup"
 	if blocked!="":return blocked

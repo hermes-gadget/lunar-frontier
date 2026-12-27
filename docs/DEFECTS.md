@@ -27,6 +27,10 @@
 | F21 | The parts planner overlooked goods already in a machine. | The estimate includes local buffers and live incoming parcels. The building ledger excludes both |
 | F22 | An overloaded 6 kW bank showed zero seconds left while holding 0.93 kWh. | The forecast now reports stored energy and discharge limits when loads are shed |
 | F23 | A stopped Kestrel could not identify an obstructing boulder. Editing the ground could remove every rock in a sector. | The road replay checks a sustained stop, a cancelled cut, fragments, reload and driving through the opening. Ground edits check individual rocks |
+| F24 | Loading basalt for later furnace orders failed until the active process changed. | Manual delivery and Store queued inputs now cover the whole queue. Tested through controller and direct transfer |
+| F25 | A completed fastener job held the last plate needed by the motor workshop. | Idle ordered machines release unneeded dispatch stock. Replayed the stalled colony into Water and Air |
+| F26 | Continuous ore intake could monopolise the mixed depot. | Per-item limits preserve inbound cargo, resume automatically below the cap and survive blueprint copying |
+| F27 | A projection using gross demand would drain cells even for disconnected loads. | The forecast simulates the priority and wire rules on a copy. A standalone Hearth reports its own reserve |
 
 ## Original campaign archive
 

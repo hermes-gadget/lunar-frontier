@@ -64,6 +64,9 @@ func _init():
 	rover_plant()
 	rover_plant({"plate":2,"wire":2})
 	late_parcels()
+	stage_queue()
+	depot_intake()
+	send_last_plate()
 	print("Finite workshop orders  %d checks  %d failures"%[checks,failures])
 	quit(int(failures>0))
 
@@ -83,6 +86,33 @@ func partial_orders()->void:
 	check(n.machines[3].stock=={"steel":4},"Drain completed work")
 	check(n.machines[1].stock=={"ore":6,"basalt":2},"No excess after removing a pending order")
 
+func stage_queue()->void:
+	var n:=factory()
+	var m:Dictionary=n.machines[2]
+	check(n.enqueue_list(2,{"iron":4,"steel":2,"fibre":1},2)=="","Three stages")
+	check(n.queue_missing(2)=={"ore":4,"basalt":3},"Use early products in later work")
+	check(n.deliver_manual(2,"basalt",99)==3,"Unload later orders while making iron")
+	check(n.deliver_manual(2,"basalt",1)==0 and n.deliver_manual(2,"iron",1)==0,"Do not overfill")
+	check(n.deliver_manual(2,"ore",8)==4 and n.queue_missing(2).is_empty(),"Load all orders once")
+	n.step(10.)
+	check(not m.batch.is_empty() and n.queue_missing(2).is_empty(),"Active inputs already committed")
+	check(n.machines[1].stock.is_empty(),"No depot feed")
+	n.step(260.)
+	check(m.jobs.is_empty() and m.stock.is_empty() and n.machines[3].stock=={"steel":4,"fibre":8},"Retain enough iron even with an outgoing conveyor")
+	var line:=factory()
+	line.enqueue(2,"iron",4,2)
+	line.deposit(1,"ore",4)
+	line.step(2.)
+	var paid:=int(line.links[19].packets.size())
+	check(paid>0 and line.deliver_manual(2,"ore",4)==4-paid,"Respect incoming conveyor reservations")
+	line.step(110.)
+	check(line.machines[2].stock.is_empty() and line.machines[3].stock=={"iron":4},"No duplicate inputs")
+	var big:=factory()
+	big.enqueue_list(2,{"iron":2,"fibre":200},2)
+	var room:int=big.machines[2].capacity
+	check(big.deliver_manual(2,"basalt",room)==room-1 and big.deliver_manual(2,"ore",1)==1,"Preserve a slot for first cycle")
+	check(big.cancel_order(2,1)=="" and big.withdraw(2,"basalt",room)==room-1,"Cancelled future inputs recoverable")
+
 func estimates()->void:
 	var n:=Network.new()
 	var stock:={"motor":2,"steel":1,"ore":6}
@@ -92,6 +122,53 @@ func estimates()->void:
 	var alt:=n.plan_bundle({"plate":4,"wire":3,"seal":2},2,{}, {},false,true)
 	check(alt.runs=={"field_plate":2,"field_wire":1,"field_seal":1},"Portable substitutions")
 	check(alt.missing=={"ore":3,"silica":1,"basalt":1},"Substitutions adjust the shopping list")
+
+func depot_intake()->void:
+	var n:=Network.new()
+	for i in 3:n.add(i+1,"depot",Vector3(i*14.,0,0),0.)
+	n.add(4,"solar",Vector3(14.,0.,14.),0.)
+	for i in [1,2,3]:check(n.wire(i+4,"power",i,4)=="","Depot power")
+	check(n.wire(8,"belt",1,2,"",3)=="","First incoming line")
+	check(n.wire(9,"belt",3,2,"",3)=="","Second incoming line")
+	for i in [1,3]:n.deposit(i,"ore",12)
+	check(not n.set_limit(2,"water",1) and not n.set_limit(2,"ore",241) and not n.set_limit(4,"ore",1),"Reject fluid, excess, non-depot")
+	check(n.set_limit(2,"ore",5),"Five ore per depot")
+	n.step(12.)
+	var d:Dictionary=n.machines[2]
+	check(d.stock=={"ore":5} and n.incoming(2).is_empty(),"Parallel intakes respect one limit")
+	check(n.links[8].status.contains("intake limit"),"Conveyor shows limit")
+	check(n.deliver_manual(2,"ore",1)==0 and n.deposit(2,"basalt",2)==2,"Only ore intake stops")
+	check(n.set_limit(2,"ore",10),"Raise ceiling")
+	n.step(1.)
+	var at_limit:int=n.incoming(2).get("ore",0)
+	check(at_limit>0,"Parcels moving")
+	check(n.set_limit(2,"ore",0),"Close receiving")
+	n.step(10.)
+	check(d.stock.ore==5+at_limit and n.incoming(2).is_empty(),"Allow committed goods through")
+	var data:=n.snapshot()
+	var next:=Network.new()
+	check(next.restore(data) and next.machines[2].limits=={"ore":0},"Persist stopped intake")
+	check(next.set_limit(2,"ore",-1),"Lift restriction")
+	next.step(40.)
+	check(next.machines[2].stock=={"ore":24,"basalt":2},"Resume without loss")
+	data.machines[2].limits.ore=-2
+	check(not n.restore(data),"Reject invalid negative setting")
+
+func send_last_plate()->void:
+	# A finished fastener order still displays the die that uses plates.
+	# The last surplus plate must be released for motor housings.
+	var n:=Network.new()
+	n.add(1,"press",Vector3.ZERO,0.)
+	n.add(2,"depot",Vector3.RIGHT*14.,0.)
+	n.add(3,"solar",Vector3.FORWARD*10.,0.)
+	n.wire(4,"belt",1,2)
+	n.wire(5,"power",1,3)
+	n.wire(6,"power",2,3)
+	n.enqueue_list(1,{"plate":1,"fasteners":1},2)
+	for k in n.queue_missing(1):n.deliver_manual(1,k,n.queue_missing(1)[k])
+	n.step(100.)
+	check(n.machines[1].jobs.is_empty() and n.machines[1].stock.is_empty(),"Plate does not stay on idle press")
+	check(n.machines[2].stock=={"plate":1,"fasteners":4},"Receive spare plate along with fasteners")
 
 func rover_plant(on_hand:Dictionary={})->void:
 	# Dedicated routes in both directions. Each station chooses its own

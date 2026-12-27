@@ -61,7 +61,10 @@ func _control(b,id:int)->void:
 			summary="%d orders   /   %d runs left on this order\n"%[m.jobs.size(),m.jobs[0].remaining]+summary
 		b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
 		if m.capacity>0:b.row("cargo","Cargo access","%d / %d parcels"%[info.used,m.capacity],w.goods(m.stock),"Transfer")
-		if p.kind=="depot":b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Deliver")
+		if p.kind=="depot":
+			var percent:=roundi(100.*info.used/m.capacity)
+			b.row("limits","Intake limits","%d / %d parcels   ·   %d restricted"%[info.used,m.capacity,m.limits.size()],"Keep room for other materials by limiting frequent deliveries. Existing stock stays in storage and cargo already travelling can still arrive.","Set limits","","%d%% full"%percent,b.WARN if percent>=85 else b.TEXT)
+			b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Deliver")
 		if p.kind=="mast":b.row("mast","Survey view","Powered relay","Use an elevated view to position new structures.","View")
 		if p.kind=="tank":b.row("fuel","Flight pack","Hydrogen","Fill your EVA pack with up to six batches of hydrogen.","Refuel")
 		if p.kind=="battery":
@@ -99,6 +102,7 @@ func populate(b)->void:
 	var id:int=b.subject()
 	match b.page:
 		"station":_control(b,id)
+		"limits","intake":_intake(b,id)
 		"line":
 			if not w.net.links.has(id):return
 			var l:Dictionary=w.net.links[id]
@@ -169,19 +173,13 @@ func populate(b)->void:
 					var used:int=plan.used.get(k,0)
 					var details:="Within 22 m\nPack, parked rover and depots   %d\nMachines and incoming parcels   %d\n\nUsed in this estimate    %d\nLeft over    %d\n\nCollect machine stock before construction. Planning never moves inventory."%[local.stores.get(k,0),local.buffers.get(k,0),used,available[k]-used]
 					b.row(k,w.item(k),"%d used by this plan"%used,details,"","","×%d"%available[k])
-		"sites","grid":
-			b.heading("Power forecast" if b.page=="grid" else "Field stations",w.sector(),["Grid circuits"] if b.page=="grid" else ["All","Masts","Home","Machinery"])
-			var seen:=[]
+		"grid":b.power.rows(b)
+		"loads":b.power.loads(b)
+		"sites":
+			b.heading("Field stations",w.sector(),["All","Masts","Home","Machinery"])
 			for site in w.works.sites.values():
 				var card:Dictionary=w.works.cards[site.kind]
 				var distance:float=w.actor.position.distance_to(site.pos)
-				if b.page=="grid":
-					if not site.id in w.net.machines:continue
-					var m:Dictionary=w.net.machines[site.id]
-					if m.bus in seen:continue
-					seen.append(m.bus)
-					b.row(str(site.id),"Grid %03d"%m.bus,card.name,_forecast(w,site.id),"Mark","","%.0f m"%distance)
-					continue
 				if (b.tab==1 and site.kind!="mast") or (b.tab==2 and not site.id in w.hab.pieces) or (b.tab==3 and not site.kind in w.net.cards):continue
 				var note:String=card.category+"    /    %03d"%site.id
 				if w.net.machines.has(site.id):note=w.net.machines[site.id].status
@@ -192,6 +190,20 @@ func invoke(b,k:String,aux:bool)->void:
 	var id:int=b.subject()
 	match b.page:
 		"configure":Workshop.invoke(b,k,aux)
+		"limits":
+			var m:Dictionary=w.net.machines[id]
+			if k=="catalogue":b.change_tab(2-b.tab)
+			elif aux:
+				if m.limits.has(k):w.net.set_limit(id,k,-1)
+				else:w.net.set_limit(id,k,0)
+			else:
+				var start:int=m.limits.get(k,m.stock.get(k,0))
+				b.child("intake",{"id":id,"item":k,"n":maxi(1,start)})
+		"intake":
+			var limit:int=b.quantity() if k=="set" else -1 if k=="clear" else 0 if k=="stop" else int(k)
+			if w.net.set_limit(id,b.context.item,limit):
+				b.back()
+				b.tip("Intake unrestricted" if limit<0 else "Intake stopped" if limit==0 else "Intake limit set to %d"%limit)
 		"station":
 			if k.begins_with("line/"):
 				b.child("line",{"id":int(k.substr(5))})
@@ -203,6 +215,7 @@ func invoke(b,k:String,aux:bool)->void:
 				"connect":b.child("links",{"source":id})
 				"forecast":b.child("grid")
 				"cargo":b.child("transfer",{"id":id})
+				"limits":b.child("limits",{"id":id})
 				"research":b.child("research")
 				"hand":b.tip(w.career.deliver(w,id))
 				"mast":
@@ -257,10 +270,13 @@ func invoke(b,k:String,aux:bool)->void:
 				w.pilot.preferred=key
 				w.scan()
 			else:b.child("catalog")
-		"sites","grid":
+		"grid":
+			if aux:_pin(b,int(k))
+			else:b.child("loads",{"id":int(k)})
+		"sites","loads":
 			var uid:=int(k)
 			if not aux:_pin(b,uid)
-			elif w.works.sites[uid].kind=="mast":
+			elif b.page=="sites" and w.works.sites[uid].kind=="mast":
 				b.close()
 				w.work.survey(uid)
 			else:
@@ -297,3 +313,38 @@ func _supply(b,k:String,aux:bool)->void:
 				b.tip("Transferred %d air packs"%n)
 				return
 		b.tip("No air reservoir within 22 m")
+
+func _intake(b,id:int)->void:
+	var w:Node=b.w
+	if not w.net.machines.has(id):return
+	var m:Dictionary=w.net.machines[id]
+	var incoming:Dictionary=w.net.incoming(id)
+	var note:="Parcels already on the way can still arrive. Existing stock stays available. New deliveries resume when the count falls below the limit."
+	if b.page=="intake":
+		var selected:String=b.context.item
+		var status:="%d stored   /   %d inbound"%[m.stock.get(selected,0),incoming.get(selected,0)]
+		b.heading(w.item(selected),"Depot %03d   /   "%id+status,[],false)
+		b.row("set","Set parcel limit","Limit   %d of %d"%[b.quantity(),m.capacity],note,"Apply   ×%d"%b.quantity())
+		for percent in [25,50,75]:
+			var n:=roundi(m.capacity*percent/100.)
+			b.row(str(n),"%d%% of depot"%percent,"Limit   %d of %d"%[n,m.capacity],note,"Apply   ×%d"%n)
+		b.row("stop","Stop intake","Keep existing goods",note,"Stop")
+		b.row("clear","Remove limit","Allow unrestricted deliveries",note,"Clear")
+		return
+	b.heading("Intake limits","Depot %03d    /    %d free"%[id,m.capacity-w.net.total(m.stock)],["On site","Restricted","All solids"])
+	var keys:Array=[]
+	for key in w.net.items:
+		if not w.net.accepts(m,key) or w.ops.is_rare(key):continue
+		if b.tab==0 and not (key in m.stock or key in incoming):continue
+		if b.tab==1 and not m.limits.has(key):continue
+		keys.append(key)
+	keys.sort_custom(func(a,c):return w.item(a)<w.item(c))
+	if keys.is_empty():
+		b.row("catalogue","Select a material","All solids","Set a limit before the first delivery arrives.","Browse")
+	for key in keys:
+		var cap:int=m.limits.get(key,-1)
+		var existing:int=m.stock.get(key,0)
+		var amount:="No cap" if cap<0 else "Closed" if cap==0 else "Max %d"%cap
+		var status:="%d stored   /   %d inbound"%[existing,incoming.get(key,0)]
+		var hint:=note+"\n\n"+("No limit set." if cap<0 else "Intake stopped." if cap==0 else "Accept up to %d parcels."%cap)
+		b.row(key,w.item(key),status,hint,"Edit limit","Stop intake" if cap<0 else "Remove limit",amount,b.WARN if cap>=0 and existing>=cap else b.OKAY)

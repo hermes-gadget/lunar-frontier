@@ -50,6 +50,7 @@ func lines()->void:
 	verify(w.pilot.cargo.is_empty(),"Exact debit")
 	verify(w.net.links[start+2].path==preview.paths[0],"Installed path matches the projected path")
 	var press:Dictionary=w.net.machines[start]
+	verify(w.net.set_limit(start+1,"ore",60),"Set blueprint receiving limit")
 	press.stock={"frame":3}
 	press.batch={"ore":2}
 	press.heat=68.
@@ -69,6 +70,9 @@ func lines()->void:
 	verify(works.record([start,start+1])=="","Record design")
 	var design:Dictionary=works.stamp(0,foundation,1)
 	verify(design.parts[1].pos.is_equal_approx(foundation+Vector3.FORWARD*10.),"Rotate relative to anchor")
+	verify(design.parts[1].limits=={"ore":60},"Blueprint preserves depot limits")
+	w.net.set_limit(start+1,"ore",-1)
+	verify(design.parts[1].limits=={"ore":60},"Live edits do not change the blueprint")
 	verify(design.parts[0].recipe==press.recipe and not design.parts[0].has("stock"),"Only settings copied")
 	verify(design.links[0].filter=="frame" and not design.links[0].has("packets"),"Line filter retained without cargo")
 	verify(works.undo()=="" and works.sites.is_empty() and w.net.links.is_empty(),"Complete group undo")

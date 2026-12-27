@@ -71,6 +71,8 @@ var _timer:=0.
 var _sim_dt:=0.
 var _advance:=0.
 var _advance_power:={}
+var _watch:=preload("res://scripts/frontier/industry/watch_order.gd").new()
+var _tracked_shift:=false
 var _mine_wait:=0.
 var _mesh:={}
 var _rng:=RandomNumberGenerator.new()
@@ -720,9 +722,17 @@ func solar_position(offset:float)->Vector3:
 func sunlight(point:Vector3,offset:=0.)->float:
 	return daylight.light(self,point,offset)
 
-func advance(seconds:int)->void:
+func advance(seconds:int,tracked:=false)->void:
+	var zone:=hab.zone_at(actor.position)
+	if zone in hab.pieces and hab.pieces[zone].kind=="shaft":
+		report("Shift clock","Step onto the landing before advancing time")
+		return
 	if freight.riding or port.in_flight() or not actor.is_on_floor():
 		report("Shift clock","Reach stable ground first")
+		return
+	_tracked_shift=tracked and _watch.begin(self)
+	if tracked and not _tracked_shift:
+		report("No active parts list","Track a design or programme shipment first")
 		return
 	fast=60
 	_advance=seconds
@@ -789,6 +799,12 @@ func _simulate(dt:float,suit:=true)->void:
 				if not works.power(id):
 					_halt("A circuit has lost power")
 					break
+			if fast and _tracked_shift:
+				var stop:=_watch.check(self)
+				if stop=="Ready":
+					fast=0
+					report("Order ready",works.target_name(pilot.checklist)+"   ·   All parts available here")
+				elif stop!="":_halt(stop)
 			if ops.forge.is_empty() and _advance<=0.:fast=0
 	if net.event_in()<=120. and not _solar_alert:
 		_solar_alert=true

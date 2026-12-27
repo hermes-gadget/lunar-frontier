@@ -39,6 +39,7 @@ const HELP:=[
 var maker:=Makers.new()
 var projects:=Projects.new()
 var stores:=SupplyPages.new()
+var power:=preload("res://scripts/frontier/ui/power_chart.gd").new()
 const Showroom:=preload("res://scripts/frontier/ui/showroom.gd")
 var showroom:Showroom
 var _angle:=0.
@@ -88,6 +89,7 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 
 func _card(rect:Rect2,entry:Dictionary)->void:
 	if page=="build" and w.works.cards.has(entry.id):projects.diagram(self,rect,entry)
+	elif page=="grid":power.draw(self,rect,entry)
 	else:super._card(rect,entry)
 
 
@@ -114,6 +116,8 @@ func populate()->void:
 		"research":_research()
 		"shift":
 			heading("Shift clock","Operations",[],false)
+			if not w.works.target_items(w.pilot.checklist).is_empty():
+				row("ready","Until tracked order is ready",w.works.target_name(w.pilot.checklist),"Wait for finished parts to reach your pack, parked rover or depot within 22 m. Stops on a warning, loss of power or 35 seconds without progress. Maximum wait 30 minutes.","Watch order")
 			var panel:int=w.daylight.nearby(w)
 			var span:Dictionary=w.daylight.forecast(w,panel)
 			if not span.is_empty() and span.lit*2<span.panels and span.stable>0.:
@@ -206,7 +210,8 @@ func invoke(id:String,aux:bool)->void:
 			elif id.begins_with("method/"):tip(w.ops.analyse(id.substr(7)))
 		"shift":
 			close()
-			if id=="sunrise":
+			if id=="ready":w.advance(1800,true)
+			elif id=="sunrise":
 				var f:Dictionary=w.daylight.forecast(w,w.daylight.nearby(w))
 				if not f.is_empty() and f.stable>0.:w.advance(ceili(f.stable)+1)
 			else:w.advance(int(id)*60)
@@ -218,8 +223,9 @@ func invoke(id:String,aux:bool)->void:
 
 func has_amount()->bool:
 	if page=="configure":return tab==1
+	if page=="transfer" and current().get("id","")=="supply":return false
 	if page=="plan" and context.has("shipment"):return false
-	return (page=="craft" and tab!=2) or page in ["transfer","plan"] or (page=="inventory" and tab==0)
+	return (page=="craft" and tab!=2) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:
 	if page=="build" and inputs.pad:rotate_model(direction)
@@ -228,6 +234,7 @@ func page_button(direction:int)->void:
 func adjust(by:int)->void:
 	if has_amount():
 		var limit:=100 if page in ["craft","plan"] else 9999
+		if page=="intake":limit=w.net.machines[subject()].capacity
 		var before:=quantity()
 		if before>limit:before=limit if by<0 else 0
 		context.n=clampi(before+by,1,limit)

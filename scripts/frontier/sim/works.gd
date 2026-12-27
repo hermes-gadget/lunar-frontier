@@ -457,6 +457,7 @@ func record(ids:Array)->String:
 		copy.erase("id")
 		copy.pos-=origin
 		if w.net.cards.has(p.kind):copy.recipe=w.net.machines[id].recipe
+		if p.kind=="depot":copy.limits=w.net.machines[id].limits.duplicate()
 		parts.append(copy)
 		bounds=bounds.merge(box(p))
 	var limit:=Vector3(48,32,48) if w.career.has("construction") else Vector3(24,16,24)

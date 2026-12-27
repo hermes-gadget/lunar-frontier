@@ -58,7 +58,11 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 		var space:float=w.freight.capacity()-w.pilot.mass(w.freight.cargo)
 		stored=mini(quantity,maxi(0,floori((space+.0001)/maxf(.01,w.net.items[key].kg))))
 		if stored:w.freight.cargo[key]=w.freight.cargo.get(key,0)+stored
-	elif w.net.machines.has(b):stored=w.net.deposit(b,key,quantity)
+	elif w.net.machines.has(b):
+		stored=w.net.deliver_manual(b,key,quantity)
+		if stored<=0 and w.net.machines[b].limited:
+			if not w.net.queue_missing(b).has(key):return "No more needed by this queue"
+			return "Clear outputs to free queue space"
 	if stored==0:return "Full or incompatible hold"
 	if a in w.net.machines:w.net.withdraw(a,key,stored)
 	else:
@@ -66,6 +70,21 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 		if origin[key]==0:origin.erase(key)
 	if origin.is_empty() and a in w.caches:w.remove_cache(a)
 	return "Moved %d × %s"%[stored,w.item(key)]
+
+func load_queue(id:int)->String:
+	if id not in w.net.machines or not _local(id):return "Stand beside the machine"
+	var due:Dictionary=w.net.queue_missing(id)
+	if due.is_empty():return "Queue supplied"
+	var moved:={}
+	for key in due:
+		if w.net.items[key].fluid or is_rare(key):continue
+		var amount:int=w.net.deliver_manual(id,key,mini(due[key],w.pilot.cargo.get(key,0)))
+		if amount>0:
+			w.pilot.take(key,amount)
+			moved[key]=amount
+	if moved.is_empty():return "Check needed inputs, pack and buffer space"
+	var left:Dictionary=w.net.queue_missing(id)
+	return "Loaded %d   ·   "%w.net.total(moved)+("Queue supplied" if left.is_empty() else "%d still needed"%w.net.total(left))
 
 func drop(key:String,count:int)->String:
 	if is_rare(key):return "Store discoveries on your suit"

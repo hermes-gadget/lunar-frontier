@@ -70,6 +70,16 @@ Take the chassis, both motors and a rim upgrade to a clear patch of ground or bu
 
 The planner's **On site** tab includes nearby machines and incoming parcels. A **Collect** label means enough parts are nearby, but you need to move them out of the equipment. Construction draws only from your backpack, parked Kestrel and depots.
 
+### Loading and scheduling a job
+
+Choose **Queue inputs** at a machine, or open **Cargo access → Store**. **Store queued inputs** moves the matching parts from your pack for all orders, including later ingredients. The calculation credits current stock, committed inputs, useful products made earlier in the queue and parcels on live lines. Space stays available for the next cycle. A full output buffer still needs unloading.
+
+Open a depot's **Intake limits** to cap a material, pause new intake or lift the restriction. Use the D-pad, arrows or the on-screen controls to set an exact count. An existing pile can be larger than the new cap. Parcels already on the conveyor may still arrive. The limit is copied into a blueprint.
+
+Open **Field desk → Power forecast**. The orange line shows steady demand with line loss. Green shows generation and blue shows the percentage remaining in active banks. Red time bands mark loads that would be disconnected if current requests continued. Forecasts include terrain, storms, wire capacity, priority, available reactants and discharge limits. New recipes and deliveries can change the result. Check **Equipment** for individual stations.
+
+**Shift clock → Until tracked order is ready** waits for all finished goods in local construction stock. It stops for a grid interruption, a forecast warning, oxygen at 30%, a heat trip or 35 seconds without progress. Check nearby machine outputs and conveyor status when a job stalls.
+
 ## Driving and clearing a route
 
 Use **Shift** or click the left stick to select low range for a loaded descent or a tight turnaround. The **Draw** gauge measures battery power. **Regen** shows power returning to the pack under braking. Changing direction at speed slows the vehicle first. All six hubs need contact for full traction.

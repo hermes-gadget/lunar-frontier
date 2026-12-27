@@ -47,7 +47,7 @@ static func populate(b)->void:
 			var key:="job/"+str(job.id)
 			var confirm:bool=b.context.get("cancel","")==key
 			var note:=_description(w,r,job.remaining)+"\n\nCancelling returns unfinished inputs to this station. Finished products stay in its output."
-			b.row(key,name,state,note,"Confirm cancel" if confirm else "Cancel order","","%d / %d"%[job.total-job.remaining,job.total],b.OKAY if i==0 else b.SUB)
+			b.row(key,name,state,note,"Confirm cancel" if confirm else "Cancel order","Queue inputs","%d / %d"%[job.total-job.remaining,job.total],b.OKAY if i==0 else b.SUB)
 		return
 	if b.tab==2:
 		var pinned:Dictionary=w.pilot.checklist
@@ -123,6 +123,10 @@ static func invoke(b,k:String,aux:bool)->void:
 			b.query=""
 			b.back()
 	elif b.tab==3:
+		if aux and k!="empty":
+			b.child("transfer",{"id":id})
+			b.change_tab(1)
+			return
 		if k=="empty":
 			b.change_tab(-2)
 			return

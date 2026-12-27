@@ -47,6 +47,11 @@ static func register(net,id:int,p:Dictionary,w:Node)->String:
 		net.consumer(id,p.pos,.05,0,w.hab.catalog[p.kind].size)
 	elif p.kind in net.cards:
 		if not net.add(id,p.kind,p.pos,p.yaw*PI*.5,p.get("ore","")):return "Check the industrial seam"
+		if p.has("limits"):
+			if p.kind!="depot" or not p.limits is Dictionary:return "Invalid depot settings"
+			for key in p.limits:
+				if not key is String or not p.limits[key] is int or not net.set_limit(id,key,p.limits[key]):
+					return "Check depot intake limits"
 		var recipe:String=p.get("recipe",net.machines[id].recipe)
 		if not recipe.is_empty():
 			var options:Array=net.options(id,w.era(),w.sandbox)
