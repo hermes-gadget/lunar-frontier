@@ -1,5 +1,6 @@
 extends Node3D
 const Vehicle:=preload("res://scripts/vehicles/kestrel.gd")
+const Contacts:=preload("res://scripts/frontier/play/tyre_contacts.gd")
 const JackPlan:=preload("res://scripts/frontier/play/jack_plan.gd")
 const JackArc:=preload("res://scripts/frontier/sim/jack_arc.gd")
 const Carrier:=preload("res://scripts/frontier/play/carrier.gd")
@@ -27,6 +28,7 @@ var cards:={
 	"size":Vector3(4.,3.5,6.8),"kw":0.,"description":"Six-wheel electric survey rover. Carry 1,100 kg and record a route for your autonomous freight fleet."}}
 var transit:Node
 var rover:Vehicle
+var _contacts:Contacts
 var carrier:Carrier
 var console:Instruments
 var hands:Hands
@@ -100,6 +102,9 @@ func install(p:Dictionary)->void:
 	rover.make(w.quality)
 	rover.set_meta("piece_id",vehicle)
 	add_child(rover)
+	_contacts=Contacts.new()
+	rover.add_child(_contacts)
+	_contacts.setup(rover,w.quality)
 	rover.recover(Transform3D(Basis(Vector3.UP,p.yaw*PI*.5),p.pos+Vector3.UP*.25))
 	console=Instruments.new()
 	hands=Hands.new()
@@ -129,6 +134,7 @@ func remove(id:int)->Dictionary:
 	console.queue_free()
 	hands.queue_free()
 	rover=null
+	_contacts=null
 	var stock:=cargo.duplicate()
 	cargo.clear()
 	if upgrade_paid:stock.traction=stock.get("traction",0)+1
@@ -542,6 +548,7 @@ func step(dt:float)->void:
 	transit.step(dt)
 	if not rover:return
 	w.works.sites[vehicle].pos=rover.position
+	if _contacts:_contacts.set_detail(w.quality)
 	if carrier:carrier.art.set_detail(w.quality)
 	_update_deck()
 	if not driving:

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+On Low, a soft contact mark sits beneath each loaded Kestrel tyre. The mark disappears when the suspension unloads. This uses the wheel contact probes already sampled by the rover.
+
 Connected Settlements now opens the right instrument for a first delivery. A new dispatcher can compare two route kits, price a vehicle and build a packing list. Returning players can inspect the live line from the same objective. Inez checks actual ridge shade and Tern departures before speaking.
 
 - A Kestrel stranded across a ledge can now put its weight on the clear axle and lower the other wheels under hydraulic control. The jack panel shows actual load, tilt, travel and the hold and retract controls. A stopped Tern survey keeps its drive number and samples. Pilots can mark the previous end, resume beside it or confirm a replacement.
