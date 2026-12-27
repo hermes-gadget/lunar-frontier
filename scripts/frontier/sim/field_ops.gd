@@ -181,19 +181,47 @@ func relieve(quote:Dictionary)->String:
 # Draining never touches a running batch, a parcel in a pipe, the sealed
 # atmosphere of a room or a launch manifest. Requote after any stock change.
 func drain_quote(id:int,key:String,count:int)->Dictionary:
-	if count<=0 or id not in w.net.machines or not within_reach(id):return {}
+	if count<=0 or (id not in w.net.machines and id not in w.caches) or not within_reach(id):return {}
 	if key not in w.net.items or not w.net.items[key].fluid:return {}
-	var m:Dictionary=w.net.machines[id]
-	var held:int=m.stock.get(key,0)
+	var held:int=_stock(id).get(key,0)
 	if held<=0:return {}
 	var n:=mini(count,held)
-	return {"id":id,"key":key,"units":n,"held":held,"kg":n*w.net.items[key].kg}
+	return {"id":id,"key":key,"units":n,"held":held,"kg":n*w.net.items[key].kg,"ground":id in w.caches}
+
+func _empty_case(id:int,key:String,n:int)->int:
+	var contents:Dictionary=w.caches[id].stock
+	var taken:int=w.net.take(contents,key,n)
+	if contents.is_empty():w.remove_cache(id)
+	return taken
 
 func drain(quote:Dictionary)->String:
 	if quote.is_empty() or quote!=drain_quote(quote.get("id",0),quote.get("key",""),quote.get("units",0)):
 		return "Stock or distance changed   ·   review the loss again"
-	var n:int=w.net.withdraw(quote.id,quote.key,quote.units)
+	var n:int=_empty_case(quote.id,quote.key,quote.units) if quote.ground else w.net.withdraw(quote.id,quote.key,quote.units)
 	return "Drained %d × %s   ·   %.2f kg lost"%[n,w.item(quote.key),quote.kg]
+
+# Salvaged fluid stays sealed in the case until a local tank accepts it.
+# Quote both endpoints together. Only remove units the receiver took.
+func recovery_options(id:int,key:String,count:int)->Array:
+	if id not in w.caches:return []
+	var source:=drain_quote(id,key,count)
+	if source.is_empty():return []
+	var targets:=[]
+	for m:Dictionary in w.net.machines.values():
+		if m.kind=="tank" and within_reach(m.id):targets.append(m.id)
+	var space:Dictionary=w.freight.transit.receiving_space(targets,key)
+	var options:=[]
+	for tank:int in space:
+		options.append({"source":source,"tank":tank,"free":space[tank],"units":mini(space[tank],source.units)})
+	return options
+
+func recover_fluid(quote:Dictionary)->String:
+	var s:Dictionary=quote.get("source",{})
+	if quote not in recovery_options(s.get("id",0),s.get("key",""),s.get("units",0)):
+		return "Stock, space or distance changed   ·   check both holds"
+	var moved:int=w.net.deposit(quote.tank,s.key,quote.units)
+	_empty_case(s.id,s.key,moved)
+	return "Recovered %d × %s   ·   tank %03d"%[moved,w.item(s.key),quote.tank]
 
 # A free slot is not necessarily free for this material. Count inbound
 # deliveries just as the automatic depot intake does.

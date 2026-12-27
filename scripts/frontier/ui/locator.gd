@@ -44,7 +44,7 @@ static func summary(w:Node,only:="",exclude:=0,fluids:=false)->Dictionary:
 		var distance:float=w.actor.position.distance_to(_position(w,id))
 		for key in stack:
 			if only!="" and key!=only:continue
-			if stack[key]<=0 or not (_solid(w,key) or (fluids and w.net.items[key].fluid)):continue
+			if stack[key]<=0 or not (_solid(w,key) or ((fluids or id in w.caches) and w.net.items[key].fluid)):continue
 			var entry:Dictionary=totals.get_or_add(key,{"qty":0,"nearest":INF,"places":0,"id":0})
 			entry.qty+=stack[key]
 			entry.places+=1
@@ -131,7 +131,8 @@ static func _list(b)->void:
 	for key in keys:
 		var item:Dictionary=totals[key]
 		var note:="%s away   /   %d location%s"%[b.distance_text(item.nearest),item.places,"s" if item.places!=1 else ""]
-		var text:="In your pack    %d\nStored elsewhere    %d\n\nChoose a location to mark it on your visor. Machine stock changes as orders and shipments run.\n\nOnly loose, solid cargo is shown."%[w.pilot.cargo.get(key,0),item.qty]
+		var text:="In your pack    %d\nStored elsewhere    %d\n\nChoose a location to mark it on your visor. Machine stock changes as orders and shipments run."%[w.pilot.cargo.get(key,0),item.qty]
+		if w.net.items[key].fluid:text+="\n\nOnly sealed cases are shown. Recover the contents into a nearby reservoir."
 		b.row(key,w.item(key),note,text,"Locations","Plan parts","×%d"%item.qty,b.TEXT,
 			{"nearest":item.id,"stored":item.qty,"places":item.places,"carried":w.pilot.cargo.get(key,0)})
 	if totals.is_empty():b.row("empty","No stored materials","Your pack is separate","Stock a depot or machine, park a loaded rover or drop a case to find it here.","")
@@ -139,11 +140,12 @@ static func _list(b)->void:
 static func _sources(b)->void:
 	var w:Node=b.w
 	var key:String=b.context.item
-	var fluid:bool=b.context.has("exclude") and w.net.items[key].fluid
+	var fluid:bool=w.net.items[key].fluid
 	var locations:=[]
 	var count:=0
 	for id in _locations(w):
 		if id==b.context.get("exclude",0) or not _present(w,id):continue
+		if fluid and not b.context.has("exclude") and id not in w.caches:continue
 		var qty:int=w.ops.stock(id).get(key,0)
 		if qty<=0 or not (fluid or _solid(w,key)):continue
 		var distance:float=w.actor.position.distance_to(_position(w,id))
@@ -153,13 +155,15 @@ static func _sources(b)->void:
 	b.heading(w.item(key),"Stock finder    /    %d stored    ·    %d in pack"%[count,w.pilot.cargo.get(key,0)],[])
 	for source in locations:
 		var id:int=source.id
-		var local:bool=not fluid and w.ops.within_reach(id)
+		var sealed:bool=fluid and id in w.caches
+		var local:bool=(not fluid or sealed) and w.ops.within_reach(id)
 		var kind:=_kind(w,id)
 		var title:=_title(w,id)
 		var range_text:String=b.distance_text(source.distance)
-		var note:="%s    /    %03d    ·    %s"%[range_text,id,"Pipe connection" if fluid else "Within reach" if local else "Collect on site"]
+		var note:="%s    /    %03d    ·    %s"%[range_text,id,"Sealed case" if sealed else "Pipe connection" if fluid else "Within reach" if local else "Collect on site"]
 		var text:="%s    ×%d\n%.1f kg    /    %s away\n\n"%[w.item(key),source.qty,w.net.items[key].kg*source.qty,range_text]
-		if fluid:text+="Use a pipe to supply this fluid. Check flow direction and pressure at the destination."
+		if sealed:text+="Use Recover fluid while standing near the case and a compatible reservoir. Pipe it from the reservoir."
+		elif fluid:text+="Use a pipe to supply this fluid. Check flow direction and pressure at the destination."
 		elif kind in ["depot","kestrel"]:
 			text+="Supplies construction within 22 m of the build anchor."
 			if source.distance<=Supply.RADIUS:text+=" This stock is available to build here."
@@ -335,7 +339,7 @@ static func invoke(b,id:String,aux:bool)->void:
 	if not _present(w,uid) or (not producer and w.ops.stock(uid).get(key,0)<1):
 		b.tip("Stock has moved")
 		return
-	if not producer and not aux and not w.net.items[key].fluid and w.ops.within_reach(uid):
+	if not producer and not aux and (not w.net.items[key].fluid or uid in w.caches) and w.ops.within_reach(uid):
 		b.child("transfer",{"id":uid})
 		for i in b.rows.size():
 			if b.rows[i].id=="stack/"+key:

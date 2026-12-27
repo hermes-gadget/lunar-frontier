@@ -76,7 +76,8 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if archive:level="Mission archive"
 	elif b.tab==1 and live==9:level="Contract %03d"%(duty.contract+1)
 	if b.tab==1:state="Shipment"
-	D.heading(b,r,level,Career.ERAS[era],state,D.RED if era>live else D.GREEN if era<live else D.NOTE)
+	var heading:String=Career.SURFACE[duty.surface_slot].name if b.tab==1 and live==9 else Career.ERAS[era]
+	D.heading(b,r,level,heading,state,D.RED if era>live else D.GREEN if era<live else D.NOTE)
 	var p:=r.position+Vector2.DOWN*131.
 	var side:=clampf(r.size.y*.228,142.,208.)
 	patch(b,Rect2(p,Vector2.ONE*side),era,era>live)
@@ -316,7 +317,7 @@ static func _trial(b,r:Rect2,e:Dictionary)->void:
 	D.rule(b,note,body.size.x,D.INK,2.)
 	note.y+=17.
 	var terms:="Paid deliveries start the clock. Replays give no credit."
-	if b.w.unlimited:terms="Unlimited cargo breaks the run. Switch to paid materials before loading."
+	if b.w.unlimited:terms="Start a campaign or choose a new sandbox with unlimited materials off to earn trials."
 	elif data.earned:terms="Hang "+str(job.print)+" in a cabin under Wall print. A faster run replaces your record."
 	D.note(b,Rect2(note,Vector2(body.size.x,body.end.y-note.y)),e.description+" "+terms,23,D.INK)
 

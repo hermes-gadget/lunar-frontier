@@ -16,10 +16,17 @@ func _stock(b,source:int,destination:int)->void:
 			summary="%d next   ·   %d later   ·   %d free"%[room.next,room.later,room.free]
 			desc+="\n\n"+summary+"\n"
 			if room.order>0:desc+="%d reserved for %s. "%[room.order,w.net.recipes[window.recipe].name]
-			if room.free<stock[key]:desc+="Taking reserved parts can stall the queue."
+			if data.fluid:
+				if room.free<stock[key]:desc+="Draining reserved fluid can stall this order."
+				else:desc+="No units reserved for an order."
+			elif room.free<stock[key]:desc+="Taking reserved parts can stall the queue."
 			else:desc+="You can take this stack without interrupting an order."
 		var action:="Move" if destination else "Drop"
 		if data.fluid:
+			if source in w.caches:
+				desc+="\n\nSealed salvage. Stand within 9 m of this case and 12 m of a compatible fluid reservoir. Choose a tank to recover the selected amount."
+				b.row("stack/"+key,w.item(key),summary,desc,"Recover fluid","Review drain","× %d"%stock[key])
+				continue
 			desc+="\n\nUse a pipe to move this fluid. Drain only if you can afford to lose it."
 			if source in w.net.machines:
 				var station:Dictionary=w.net.machines[source]
@@ -147,15 +154,31 @@ func _relief(b,id:int,window:Dictionary)->void:
 	b.row("make_room","Make room for "+product,"Free %d slots   ·   %.2f kg to pack"%[count,quote.kg],detail,"Take %d"%count,"","1 run" if quote.runs==1 else "%d runs"%quote.runs,b.WARN)
 	if not b.rows.is_empty() and b.rows.back().id=="make_room":b.rows.back().quote=quote
 
+func _decant(b)->void:
+	var w:Node=b.w
+	var key:String=b.context.key
+	var label:String=w.item(key)
+	b.heading("Recover "+label,"Field case %03d   /   choose a reservoir"%b.subject(),[],false)
+	for q:Dictionary in b.context.options:
+		var distance:float=w.actor.position.distance_to(w.net.machines[q.tank].pos) if q.tank in w.net.machines else INF
+		var note:="%d spaces free    /    %.1f m away"%[q.free,distance]
+		var info:="%s    × %d\n%.2f kg to reservoir %03d\n%d left in the case"%[label,q.units,w.net.items[key].kg*q.units,q.tank,q.source.held-q.units]
+		if q.units<q.source.units:info+="\n\nOnly part of the selected amount fits. The rest stays sealed."
+		info+="\n\nSpace for incoming pipes and freight is reserved."
+		b.row("tank/"+str(q.tank),w.works.site_name(q.tank),note,info,"Transfer %d"%q.units,"","× %d"%q.units,b.OKAY,{"quote":q})
+	if b.context.options.is_empty():
+		b.row("keep","No tank in reach","Keep the sealed fluid","Stand within 9 m of the case and 12 m of a fluid reservoir. It must be empty or compatible with "+label+". Allow room for arriving cargo.","Return to case")
+
 func _drain(b)->void:
 	var w:Node=b.w
 	var q:Dictionary=b.context.quote
 	var name:String=w.item(q.key)
-	var available:int=w.net.machines.get(q.id,{}).get("stock",{}).get(q.key,0)
+	var available:int=w.ops.stock(q.id).get(q.key,0)
 	var detail:="Lose %d × %s    /    %.2f kg\nRemaining    %d of %d"%[q.units,name,q.kg,q.held-q.units,q.held]
-	detail+="\n\nThis cannot be recovered. Active batches and cargo in transit stay in place. Isolate incoming pipes to prevent refilling."
+	if q.ground:detail+="\n\nDraining is permanent. Choose Keep fluid to recover it into a nearby reservoir instead."
+	else:detail+="\n\nThis cannot be recovered. Active batches and cargo in transit stay in place. Isolate incoming pipes to prevent refilling."
 	if available!=q.held:detail+="\n\nStock changed. Return to cargo to review the amount."
-	b.heading("Drain "+name,"Station %03d   /   loss preview"%q.id,[],false)
+	b.heading("Drain "+name,("Field case" if q.ground else "Station")+" %03d   /   loss preview"%q.id,[],false)
 	b.row("keep","Keep fluid","Return to cargo",detail,"Cancel")
 	b.row("discard","Drain %d × %s"%[q.units,name],"Lose %.2f kg"%q.kg,detail,"Confirm drain","","LOSS",b.WARN)
 
@@ -165,6 +188,7 @@ func populate(b)->void:
 	var summary:="%.1f / %.0f kg"%[kg,w.pilot.load_limit]
 	if w.pilot.reserved_kg>.001:summary+="   ·   %.1f kg in tool"%w.pilot.reserved_kg
 	match b.page:
+		"decant":_decant(b)
 		"drain":_drain(b)
 		"vehicle":
 			b.heading("Kestrel S6","Vehicle    /    %d%% charge"%roundi(w.freight.energy*100.),[],false)
@@ -323,11 +347,20 @@ func populate(b)->void:
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
-	if b.page=="drain":
+	if b.page in ["drain","decant"]:
 		if aux:return
-		var note:String=w.ops.drain(b.context.quote) if k=="discard" else ""
+		var id:int=b.subject()
+		var note:=""
+		if k=="discard":note=w.ops.drain(b.context.quote)
+		elif k.begins_with("tank/"):note=w.ops.recover_fluid(b.current().details.quote)
 		b.back()
-		if note!="":b.tip(note)
+		if id not in w.caches and id not in w.net.machines:
+			if b.page=="transfer" and b.subject()==id:
+				b.query=""
+				b.back()
+		if note!="":
+			if b.visible:b.tip(note)
+			else:w.report("Field kit",note)
 		return
 	if k!="record" or aux:b.context.erase("replace_trail")
 	if k!="keel" or aux:b.context.erase("keel")
@@ -361,9 +394,13 @@ func invoke(b,k:String,aux:bool)->void:
 		if not aux and b.current().get("intake",0)>0:
 			b.child("intake",{"id":b.subject(),"item":item,"n":b.current().intake})
 			return
+		if not aux and b.page=="transfer" and b.tab==0 and b.subject() in w.caches and w.net.items[item].fluid:
+			var options:Array=w.ops.recovery_options(b.subject(),item,b.quantity())
+			b.child("decant",{"id":b.subject(),"key":item,"options":options})
+			return
 		if aux and b.page=="transfer" and b.tab==0 and w.net.items[item].fluid:
 			var quote:Dictionary=w.ops.drain_quote(b.subject(),item,b.quantity())
-			if quote.is_empty():b.tip("Stand by the station and check its stock")
+			if quote.is_empty():b.tip("Stand by the cargo and check its stock")
 			else:b.child("drain",{"id":b.subject(),"quote":quote})
 			return
 		if aux or b.current().verb=="Plan parts":b.child("plan",{"item":item})

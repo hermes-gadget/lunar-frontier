@@ -2,6 +2,10 @@
 
 ## Expansion 2.0
 
+Field cases now keep salvaged liquid sealed until the engineer selects a nearby reservoir or explicitly accepts the loss. The stock finder lists these cases. Reservoir space takes incoming pipes and freight into account. The analysis bench opens when its processor can be made. A new sandbox states how the unlimited-materials choice affects flight rewards.
+
+The post-departure desk rotates six surface orders. The last three supply a pair of field geologists, a shelter and a new freight route. Six handovers earn the Freight yard print. A saved order from the original three-request rotation keeps its customer and quantities until delivered.
+
 [First Breath](FOOTAGE.md) shows the new opening, first line, underground and rail journeys and paid departure in 36.8 seconds. The recorder and edit are in source control. The movie, English captions and shot report stay in the local distribution directory.
 
 The post-departure spaceport offers three optional service trials. They measure single turns, changes of pad and a sustained three-delivery watch against the colony clock. Results come from existing receipts. Each first success unlocks a print in every cabin.

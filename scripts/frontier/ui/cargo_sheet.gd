@@ -178,7 +178,7 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 
 static func _reserved(b,r:Rect2,e:Dictionary,count:int,fluid:bool)->Rect2:
 	var slots:=[e.room.next,e.room.later,e.room.free]
-	var names:=["Next run","Later runs","Free to take"]
+	var names:=["Next run","Later runs","Unreserved" if fluid else "Free to take"]
 	var cell:=r.size.x/3.
 	var x:=r.position.x
 	for i in 3:

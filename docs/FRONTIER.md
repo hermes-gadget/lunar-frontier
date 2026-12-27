@@ -453,6 +453,17 @@ Choose an era number along the bottom of the page to inspect unlocks. Use **Back
 
 After the Mars transfer, you can keep building, continue regular tanker flights or take surface contracts. Open **Programme → Surface contracts** for the next order. Track the full shipment, then use the same handover desk as before. Partial deliveries count. A completed contract clears its pin and opens another request.
 
+| Customer | Supply |
+|---|---|
+| Ridge convoy | 20 steel billets and 1 modular rover chassis |
+| Crater shelter | 6 compressor blades and 4 radiation shields |
+| Relay watch | 1 orbital service module and 2 guidance packages |
+| Traverse party | 2 long-range EVA packs and 3 field service kits |
+| Winter quarters | 1 air circulation unit and 4 airlock overhaul kits |
+| Night freight | 1 Tern drive kit and 2 tracking array kits |
+
+Six completed contracts unlock **Freight yard** in the cabin print menu. The customers then repeat. Long-range EVA packs are freight for the geologists. To fly yourself, research Orbital engineering.
+
 Open **Programme → Shipment**. Each line shows how many units you carry and how many you have already sent. Choose **Pin handover** to find a desk. Within 13 m of Hearth or a depot, the page counts eligible local stock and previews the exact delivery. **Deliver here** spends only the outstanding quantity, using the pack first, then parked rovers and depots within 22 m of the desk. Partial deliveries count. Return to **Objectives** to check any remaining work.
 
 ### Process the first ice
@@ -464,6 +475,8 @@ The finished packs and cartridges travel on belts. Direct both back to the deliv
 ### Manage a fluid tank
 
 A tank must be empty to accept a different fluid. Route its contents to another tank first if you want to keep them. Check **Cargo access → Take** for the next boil-off time of chilled fuel. Powered insulation slows warming.
+
+**Recover fluid from a field case.** Dismantling a loaded tank, pipe or pad can leave sealed fluid in a case. Use **Stock finder** to locate it. Stand within 9 m of the case and 12 m of a compatible fluid reservoir. Open the case, set the quantity, choose **Recover fluid** and check the destination. Space promised to incoming pipes and trains stays reserved. Anything that does not fit remains in the case. Empty the last stack to clear the case from the site.
 
 To discard unwanted fluid, isolate its supply, choose a quantity and select **Review drain**. The preview shows the units and mass you will lose. The first option keeps the fluid. **Confirm drain** checks that the stock still matches the preview. Contents of a running batch and parcels already in a pipe stay in place.
 

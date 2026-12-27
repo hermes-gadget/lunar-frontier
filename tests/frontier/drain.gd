@@ -69,6 +69,15 @@ func trial()->void:
 	quote=w.ops.drain_quote(press_id,"coolant",2)
 	w.ops.drain(quote)
 	verify(press.dispatch.coolant==1 and press.stock=={"ore":2,"coolant":1} and press.batch=={"ore":2},"Only loose fluid and its matching dispatch credit leave")
+	var water:int=w.next_id
+	w.pilot.cargo=works.cards.purifier.cost.duplicate()
+	if not verify(works.place([piece("purifier",Vector3.LEFT*9.)])=="","Add a purifier"):return
+	w.net.machines[water].stock={"water":4}
+	if not verify(w.net.enqueue(water,"purifier",1,8)=="","Active purifier queue"):return
+	w.book.open("transfer",{"id":water})
+	var tank_row:Dictionary=w.book.current()
+	verify(tank_row.id=="stack/water" and tank_row.room.free==4 and tank_row.description.contains("No units reserved") and not tank_row.description.contains("take this stack") and tank_row.description.contains("Use a pipe"),"Never offer a fluid hand transfer")
+	await capture("03-water")
 
 func exercise()->void:
 	await cold()

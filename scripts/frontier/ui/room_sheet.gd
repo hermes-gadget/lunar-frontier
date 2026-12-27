@@ -57,9 +57,9 @@ static func _editions(b,r:Rect2,data:Dictionary)->void:
 	var fleet:bool=data.edition>=Editions.FLEET
 	var survey:bool=not fleet and data.edition>=Editions.SERIES
 	var first:=Editions.FLEET if fleet else Editions.SERIES if survey else 0
-	var count:=Editions.Trials.JOBS.size() if fleet else Editions.MILESTONES.size() if survey else Editions.SERIES
+	var count:=Editions.TITLES.size()-first if fleet else Editions.MILESTONES.size() if survey else Editions.SERIES
 	var spacing:=(r.size.y-98.)/count
-	D.fit(b,p,"Flight prints" if fleet else "Survey prints" if survey else "Cabin prints",36,r.size.x,D.INK,D.TITLE)
+	D.fit(b,p,"Service prints" if fleet else "Survey prints" if survey else "Cabin prints",36,r.size.x,D.INK,D.TITLE)
 	D.rule(b,p+Vector2.DOWN*28.,r.size.x,D.INK,2.)
 	var on_wall:int=b.w.hab.state[data.room].get("edition",0)
 	for row in count:
@@ -73,7 +73,8 @@ static func _editions(b,r:Rect2,data:Dictionary)->void:
 		b.copy(Vector2(p.x+16.,y),ref,19,ink,b.strong)
 		var title:String=Editions.TITLES[i]
 		if not active:
-			if fleet:title=Editions.Trials.JOBS[row].name
+			if i==Editions.YARD:title="Six surface deliveries"
+			elif fleet:title=Editions.Trials.JOBS[row].name
 			elif survey:title="First log" if row==0 else "%d logs"%Editions.MILESTONES[row]
 			else:title=["","","","First arrival","First harvest","First flight"][i]
 		D.fit(b,Vector2(p.x+66.,y),title,23,r.size.x-70.,ink,D.TITLE if active else null)

@@ -15,8 +15,10 @@ static func _plan(design:String,verb:="Plan parts")->Dictionary:
 
 static func _row(b,goal:Dictionary,id:String,plate:String,subject:String,note:String,brief:String,primary:Dictionary,secondary:={})->void:
 	var state:="DONE" if goal.done else "OPTIONAL" if b.w.career.era==9 else "OPEN"
+	# A previous handover cannot complete the next customer's order.
+	if id=="surface":state="OPTIONAL" if b.w.career.deliveries.is_empty() else "PARTIAL"
 	b.row(id,goal.title,note,brief,primary.verb,secondary.get("verb",""),state,
-		b.OKAY if goal.done else b.TEXT if state=="OPTIONAL" else b.WARN,
+		b.OKAY if state=="DONE" else b.TEXT if state=="OPTIONAL" else b.WARN,
 		{"objective":plate,"subject":subject,"primary":primary,"secondary":secondary,"era":b.w.career.era})
 
 static func _field_recipe(w:Node)->String:
@@ -110,8 +112,12 @@ static func row(b,goal:Dictionary)->void:
 			var due:Dictionary=w.career.outstanding()
 			var note:String=goal.note if contract else "%d parcels due"%w.net.total(due) if due else "Shipment complete"
 			var plan:=_open("Plan cargo","plan","",{"shipment":w.career.era,"n":1}) if due else {}
+			var advice:="Stand within 13 m of Hearth or a construction depot. Open Shipment to deliver from your pack and local stores. Partial deliveries count."
+			if contract:
+				advice=w.career.SURFACE[w.career.surface_slot].brief+"\n\nDeliver at Hearth or a depot within 13 m. Partial deliveries count."
+				if w.career.contract<w.career.SURFACE.size():advice+=" Six deliveries unlock the Freight yard print."
 			_row(b,goal,"surface" if contract else "goal/delivery","shipment","",note,
-				"Stand within 13 m of Hearth or a construction depot. Open Shipment to deliver from your pack and local stores. Partial deliveries count.",
+				advice,
 				_open("View shipment","shipment"),plan)
 		_:
 			_row(b,goal,"goal/work","work","",goal.note,goal.note,_guide("Finding work","work"))

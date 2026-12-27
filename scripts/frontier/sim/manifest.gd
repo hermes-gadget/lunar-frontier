@@ -6,6 +6,7 @@ const DISTRICTS:=["Landing Bench","Meridian Ridge","Frost Basin","Tycho Scar","H
 const BRIEF:=["Level shelves · balanced deposits · long sightlines", "Long daylight · steep freight approaches", "Nearby ice · long periods of shade", "Metal-rich cliffs · scarce volatiles", "Early cave access · broken ground"]
 const Carrier:=preload("res://scripts/frontier/sim/carrier_record.gd")
 const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
+const Career:=preload("res://scripts/frontier/sim/career.gd")
 const FORMAT:=2
 
 static func valid(state:Dictionary)->bool:
@@ -29,5 +30,9 @@ static func valid(state:Dictionary)->bool:
 	for k in ["yaw","pitch"]:
 		if not state.actor.get(k) is float or not is_finite(state.actor[k]):return false
 	if not state.career.get("era") is int or state.career.era<0 or state.career.era>9:return false
+	var slot:Variant=state.career.get("surface_slot",0)
+	if not slot is int or slot<0 or slot>=Career.SURFACE.size():return false
+	var delivered:Variant=state.career.get("contract",0)
+	if not delivered is int or delivered<0:return false
 	var p:Vector3=state.actor.p
 	return absf(p.x)<8100. and absf(p.z)<8100. and absf(p.y)<12000.

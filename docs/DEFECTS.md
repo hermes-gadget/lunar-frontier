@@ -184,6 +184,10 @@
 | F178 | Beyond the tenth expedition record the same field notes repeated. With no finds remaining a note pointed to itself. | Give all eighty serials distinct entries, preserve archived coordinates and mark the nearest matching recovered specimen when necessary. |
 | F179 | The native readmes said old slots were removed on first start, even though the game checks every launch. | Correct both readmes and verify restored legacy copies and a backup outside the recognised slots. |
 | F180 | At Northglass the pilot could have brought home the full order quantity yet still needed to travel back for an extraction goal. | Show both quantities side by side and warn of unfinished machine output before removing a rig. Already extracted output counts for orders too. |
+| F181 | A dismantled tank put water in a case the suit could never empty. Refunded pipe and pad contents had the same risk. | Recover fluid offers compatible reservoirs in reach. Verify the selected quantity, source, destination and committed space again before moving any units. Allow a reviewed drain and retire the empty case. |
+| F182 | A purifier with an active queue labelled surplus water as available to take by hand. | Label the amount Unreserved. Check that a solid stack still has the take action and a fluid stack has pipe guidance. |
+| F183 | Flight trials implied the player could turn off unlimited materials mid-game. The analysis bench was listed one phase before its processor. | Clarify that sandbox settings are picked at creation. Offer the bench in Connected Settlements and validate standard recipe unlocks against each design bill. |
+| F184 | Four finished kits had no customer. A previous surface delivery also left a new open request marked Done. | Add field and shelter orders, preserve earlier part payments and distinguish optional and partly supplied requests. Test the next cycle and earned cabin print. |
 
 ## Original campaign archive
 

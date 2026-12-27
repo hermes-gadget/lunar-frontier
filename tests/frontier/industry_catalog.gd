@@ -1,5 +1,6 @@
 extends SceneTree
 const Book=preload("res://scripts/frontier/industry/catalog.gd")
+const Career=preload("res://scripts/frontier/sim/career.gd")
 var failed:=0
 
 func _init()->void:
@@ -35,10 +36,14 @@ func _init()->void:
 				used[part]=true
 				if part not in seen:bad("Unreachable building at %d %s: %s" % [era,key,part])
 	if book.recipes.size()<300 or book.items.size()<200 or alts<45:bad("Catalogue short")
+	for order in Career.SURFACE:
+		for key in order.cargo:
+			if key not in seen or order.cargo[key]<1:bad("Invalid surface order for "+key)
+			used[key]=true
 	for key:String in book.items:
 		if key not in seen and key not in ["crystal","inclusion","instrument","log"]:bad("No recipe "+key)
 		if book.items[key].kg<=0.001:bad("Invalid mass "+key)
-		if key not in used and key not in ["crystal","inclusion","instrument","log","cell","liner","cartridge","regulator","medical","tanker","traction","pad","railstock","toolkit","grow_bed","hauler","air_loop","oxygen_liquid","hydrogen_liquid","suit_pack","seal_kit"]:print("terminal ",key)
+		if key not in used and key not in ["crystal","inclusion","instrument","log","cell","liner","cartridge","regulator","medical","tanker","traction","pad","railstock","grow_bed","hauler","oxygen_liquid","hydrogen_liquid"]:bad("Unclaimed end product "+key)
 	print("%d items, %d methods, %d alternatives. %d defects." % [book.items.size(),book.recipes.size(),alts,failed])
 	quit(int(failed>0))
 

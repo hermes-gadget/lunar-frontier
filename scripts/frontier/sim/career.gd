@@ -9,6 +9,20 @@ const ERAS:=["First Breath","Foundations","Heavy Industry","Water and Air","Conn
 const SHIPMENTS:=[{},{"frame":12,"tiles":8},{"steel":8,"motor":2,"gear":2},
 	{"clean_water":6,"oxygen_pack":3},{"controller":4,"shield":2},{"superalloy":6,"bit":2},
 	{"flight_rack":2,"guidance":1},{},{},{}]
+# Keep the first three requests in the original order for open 2.0 saves.
+const SURFACE:=[
+	{"name":"Ridge convoy","cargo":{"steel":20,"chassis":1},
+		"brief":"A freight crew needs a second carrier to run the ridge road through the long shadow."},
+	{"name":"Crater shelter","cargo":{"blade":6,"shield":4},
+		"brief":"A shelter below the rim needs new compressor blades for its air plant and shielding for the exposed entrance."},
+	{"name":"Relay watch","cargo":{"service":1,"guidance":2},
+		"brief":"The far-side relay has lost attitude control. Send a service module with a spare guidance set."},
+	{"name":"Traverse party","cargo":{"suit_pack":2,"toolkit":3},
+		"brief":"Two geologists will survey a skylight on foot. Send long-range EVA packs and field service kits."},
+	{"name":"Winter quarters","cargo":{"air_loop":1,"seal_kit":4},
+		"brief":"Dust has scored the hatch seals in a remote shelter. Overhaul the airlocks and replace its circulation unit."},
+	{"name":"Night freight","cargo":{"hauler":1,"tracking_kit":2},
+		"brief":"A second ice route opens at shift change. Supply a Tern drive kit and solar trackers for the two charging stations."}]
 const FOCUS:=[
 	"Find iron breccia, basalt and silica. Craft at your suit, then build Hearth on a gentle slope.",
 	"Build a miner on an ore seam. Connect its outlet to the press, then route finished frames to storage.",
@@ -46,6 +60,7 @@ var safe_home:=0
 var industrial:={}
 var powered_sites:=0
 var contract:=0
+var surface_slot:=0
 var _previous:=[]
 var _checks:=[]
 var _advice:=""
@@ -54,11 +69,14 @@ var _t:=0.
 
 func snapshot()->Dictionary:
 	return {"era":era,"counts":counts,"tech":tech,"deliveries":deliveries,"receipts":receipts,
-		"milestones":milestones,"crew":crew,"stable":stable,"contract":contract}
+		"milestones":milestones,"crew":crew,"stable":stable,"contract":contract,"surface_slot":surface_slot}
 
 func restore(data:Dictionary)->void:
 	for k in snapshot():
 		if data.has(k):set(k,data[k])
+	# An older settlement may already have paid for part of request 4 or
+	# later. Its current bill still belongs to the three-request rotation.
+	if not data.has("surface_slot"):surface_slot=posmod(contract,3)
 
 func record(key:String,n:=1)->void:counts[key]=counts.get(key,0)+n
 func has(key:String)->bool:return tech.has(key)
@@ -142,8 +160,7 @@ func _progress(label:String,current:float,goal:float,suffix:String,topic:String)
 	_line(label,current>=goal,"%.0f / %.0f%s"%[current,goal,suffix],topic)
 
 func demand()->Dictionary:
-	if era==9:
-		return [{"steel":20,"chassis":1},{"blade":6,"shield":4},{"service":1,"guidance":2}][contract%3]
+	if era==9:return SURFACE[surface_slot].cargo
 	return SHIPMENTS[era]
 
 func outstanding()->Dictionary:return Supply.shortfall(demand(),deliveries)
@@ -180,11 +197,13 @@ func deliver(w:Node,id:int)->String:
 	Supply.add(deliveries,giving)
 	if era==9 and outstanding().is_empty():
 		contract+=1
+		surface_slot=(surface_slot+1)%SURFACE.size()
 		deliveries.clear()
 		# A tracked order belongs to the shipment just delivered. A new
 		# contract may share the era without sharing any of its parts.
 		if w.pilot.checklist.get("shipment",-1)==9:w.pilot.checklist={}
-		return "Contract fulfilled · "+str(contract)+" supplied"
+		if contract==SURFACE.size():return "Six deliveries   ·   Freight yard print unlocked"
+		return "Contract %03d supplied   ·   Next   %s"%[contract,SURFACE[surface_slot].name]
 	if outstanding().is_empty():
 		var prior:=era
 		review(w)
@@ -236,7 +255,7 @@ func checks(w:Node)->Array:
 		9:
 			var flights:=maxi(0,w.port.flights-3)
 			_line("Orbital contracts",flights>0,"Additional tankers delivered    /    %d"%flights,"orbital")
-			_line("Surface contracts",contract>0,"Orders fulfilled    /    %d"%contract,"surface")
+			_line("Surface contracts",contract>0,"%s    /    %d fulfilled"%[SURFACE[surface_slot].name,contract],"surface")
 			return _checks
 	if not demand().is_empty():_line("Deliver programme stock",outstanding().is_empty(),"Complete" if outstanding().is_empty() else w.goods(outstanding())+" · at Hearth or depot","shipment")
 	return _checks

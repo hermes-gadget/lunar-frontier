@@ -412,6 +412,17 @@ func room(id:int,key:String)->int:
 	return n
 
 
+# A hand transfer cannot spend space reserved for a train or a pipe.
+func receiving_space(sites:Array,key:String)->Dictionary:
+	var space:={}
+	if sites.is_empty():return space
+	var due:=_reservations()
+	for id:int in sites:
+		var n:=_free(id,key,due)
+		if n>0:space[id]=n
+	return space
+
+
 func _reservations(assigned:Dictionary={})->Dictionary:
 	# Reserve space before loading another vehicle. A delivery is still
 	# allowed to stall if a player or a local conveyor fills that space.

@@ -30,7 +30,7 @@ frontier=(
     frontier/bootstrap frontier/manifest frontier/posture frontier/pack_clearance frontier/ankle_steps frontier/geo frontier/earth_edges frontier/hab_layout frontier/hab_pressure frontier/hab_model frontier/landing_piles
     frontier/industry_catalog frontier/industry frontier/industry_view frontier/industry_detail
     frontier/industry_screen frontier/grid_cost frontier/load_rules frontier/rules_panel frontier/transit
-    frontier/port frontier/harrier_plate frontier/service_watch frontier/service_trials frontier/flight_shift frontier/flight_views
+    frontier/port frontier/harrier_plate frontier/service_watch frontier/service_trials frontier/surface_service frontier/flight_shift frontier/flight_views
     frontier/objective_prints frontier/objectives
     frontier/first_light frontier/touchdown frontier/flight_pack frontier/pack_binding frontier/field_run frontier/catalogue frontier/interface frontier/transactions
     frontier/refit frontier/refit_station frontier/factory_scale frontier/pressure_grids frontier/pressure_access frontier/lock_access
@@ -45,7 +45,7 @@ frontier=(
     frontier/cavern frontier/earth_access frontier/earth_rim frontier/gallery_chart frontier/route_changes frontier/line_fit frontier/rack frontier/collect frontier/track_log frontier/clearance
     frontier/districts frontier/tern_power frontier/mix_stress frontier/roadheader frontier/rail_blocks frontier/rail_review frontier/mole_art
     frontier/return_freight frontier/road_clearance frontier/return_route frontier/freight_goal
-    frontier/hopper frontier/hopper_run frontier/specimens frontier/lithology frontier/contact frontier/industrial_power frontier/drain
+    frontier/hopper frontier/hopper_run frontier/specimens frontier/lithology frontier/contact frontier/industrial_power frontier/drain frontier/case_salvage
     frontier/borer_art frontier/port_access frontier/supply_trace frontier/drawbar frontier/tow frontier/starting_recipe
     frontier/field_dial frontier/quick_build frontier/design_prints frontier/queue_relief frontier/field_console frontier/survey_channel
     frontier/mining_equipment

@@ -19,7 +19,7 @@ func surface_order()->bool:
 	if not await queue_at(press_id,"148-extrusion"):return false
 	if not await stroll(3,-7) or not await pipe_walk(3,-12):return false
 	if not await stroll(10,-11) or not await stroll(18,-12) or not await stroll(18,-21):return false
-	if w.career.contract%3==1:
+	if w.career.surface_slot==1:
 		if not await order_batch(mill,"blade",plan.runs.blade,"149-blades"):return false
 	elif not await queue_at(mill,"149-chassis"):return false
 	return await reload()
@@ -50,7 +50,7 @@ func file()->bool:
 	var due:Dictionary=w.career.outstanding()
 	var current:int=w.career.contract
 	if not await back_to_air():return false
-	if current%3==1:
+	if w.career.surface_slot==1:
 		if not await move_blocks():return false
 	else:
 		if not await work_shift("SURFACE",24,true):return false

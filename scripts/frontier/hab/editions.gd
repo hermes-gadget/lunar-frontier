@@ -4,12 +4,13 @@ extends RefCounted
 const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
 const TITLES := ["Bare wall","Earthrise","First light","Third place","Night garden","Ascent",
 	"Blue seam","Switchback","Long watch","Ice road","Crossing","Full circle",
-	"Daybreak","Second light","Formation"]
+	"Daybreak","Second light","Formation","Freight yard"]
 const NOTES := ["","SOUTH POLE","LUNAR DAWN","CREW QUARTERS","FIRST HARVEST","FLIGHT SERIES",
 	"UNDERGROUND","ORE EXPRESS","FAR SIGNAL","CRATER DRIVE","EARTHBOUND","EIGHTY RECORDS",
-	"QUICK TURN","TWO TOWERS","TRIPLE WATCH"]
+	"QUICK TURN","TWO TOWERS","TRIPLE WATCH","SURFACE SERVICE"]
 const SERIES := 6
 const FLEET := 12
+const YARD := 15
 const MILESTONES := [1,5,15,30,50,80]
 const SCALE := .002
 const PAPER := Color("fff4d9")
@@ -34,6 +35,7 @@ static func available(w)->Array:
 		if filed>=MILESTONES[i]:keys.append(SERIES+i)
 	if w.port.flights>3:
 		for i in Trials.earned(w.port.history):keys.append(FLEET+i)
+	if w.career.contract>=w.career.SURFACE.size():keys.append(YARD)
 	return keys
 
 static func survey_hint(filed:int)->String:
@@ -375,6 +377,44 @@ func _formation()->void:
 	_ink(INK,[18,284,59,301,102,290,83,304,116,315,161,329,219,300,244,307,282,271,282,353,18,353])
 	_ink(NAVY,[18,324,58,315,119,333,164,337,242,315,282,317,282,353,18,353])
 
+func _yard()->void:
+	# A low sun behind a lattice gantry. One container hangs above a flatbed.
+	_disc(GOLD,206,213,64)
+	_ink(SEA,[18,235,65,209,117,234,196,213,243,239,282,231,282,353,18,353])
+	_ink(LEAF,[18,245,64,228,108,248,173,237,259,256,282,252,282,353,18,353])
+	_box(INK,18,271,264,82)
+	_box(MIST,18,301,264,3)
+	_box(NAVY,18,306,264,5)
+	for x in [40,244]:
+		_box(NAVY,x,154,13,143)
+		_box(PAPER,x,169,3,96)
+		_box(COPPER,x,265,3,32)
+		_box(NAVY,x-6,292,25,9)
+	for i in 8:
+		var x:=31+i*30
+		_ink(MIST,[x,158,x+13,137,x+17,137,x+4,158])
+		_ink(MIST,[x+13,137,x+17,137,x+30,158,x+26,158])
+	_box(COPPER,27,133,247,5)
+	_box(PAPER,27,158,247,5)
+	_box(NAVY,113,155,42,13)
+	_box(COPPER,119,160,29,5)
+	for x in [125,141]:_box(NAVY,x,168,2,30)
+	_ink(NAVY,[95,218,126,195,142,195,173,218,166,218,140,198,128,198,102,218])
+	_box(NAVY,94,215,80,42)
+	_box(COPPER,95,217,78,32)
+	_box(PAPER,95,217,78,4)
+	for x in range(100,170,9):_box(GOLD,x,224,3,22)
+	for x in [84,110,170,199]:
+		_disc(NAVY,x,292,10,16)
+		_disc(MIST,x,292,4,12)
+	_box(PAPER,67,277,152,8)
+	_ink(PAPER,[177,277,177,251,205,251,219,268,219,277])
+	_ink(NAVY,[183,256,203,256,211,267,183,267])
+	_box(COPPER,67,280,98,5)
+	_ink(NAVY,[18,346,89,322,109,322,41,353,18,353])
+	_ink(NAVY,[154,353,183,322,204,322,232,353])
+	for i in 6:_box(GOLD,31+i*41,316,29,3)
+
 func _engrave(index:int)->Array:
 	_box(PAPER,0,0,300,397)
 	_box(COPPER,18,19,53,8)
@@ -399,6 +439,7 @@ func _engrave(index:int)->Array:
 		12:_morning()
 		13:_pads()
 		14:_formation()
+		YARD:_yard()
 	for i in 3:_box([COPPER,LEAF,INK][i],18+12*i,371,9,9)
 	return blocks
 
