@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+For the 75 kW cryogenic trial, the programme shows live generation and the peak of connected generators separately when output falls short. Chilling a batch earns progress immediately. A reservoir keeps the plant from filling up.
+
 Field cases now keep salvaged liquid sealed until the engineer selects a nearby reservoir or explicitly accepts the loss. The stock finder lists these cases. Reservoir space takes incoming pipes and freight into account. The analysis bench opens when its processor can be made. A new sandbox states how the unlimited-materials choice affects flight rewards.
 
 The post-departure desk rotates six surface orders. The last three supply a pair of field geologists, a shelter and a new freight route. Six handovers earn the Freight yard print. A saved order from the original three-request rotation keeps its customer and quantities until delivered.

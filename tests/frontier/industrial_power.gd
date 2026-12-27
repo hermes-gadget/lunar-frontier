@@ -109,9 +109,11 @@ func temporary_shade()->void:
 	n.step(.5,0.)
 	var reading:=n.cold_reading(plant)
 	check(reading.kw==40. and reading.reason=="Ridge shadow","A shaded 35.2 kW field can recover the missing 35 kW")
+	check(is_equal_approx(reading.get("peak",-1.),75.2),"Show connected peak separately from current output")
 	n.machines[6].enabled=false
 	n.step(.5,0.)
 	check(n.cold_reading(plant).reason=="Add at least 8.6 kW","Exclude isolated or disabled generators from the estimate")
+	check(is_equal_approx(n.cold_reading(plant).get("peak",-1.),66.4),"The shortfall plus enabled peak accounts for the full target")
 	n.machines[6].enabled=true
 	n.clock=n.grid.EVENT_AT
 	n.step(.5,1.)
@@ -125,6 +127,7 @@ func temporary_shade()->void:
 	n.machines[6].enabled=false
 	n.step(.5,0.)
 	check(n.cold_reading(plant).reason=="Wait for relay pass","Sufficient cyclical generation")
+	check(is_equal_approx(n.cold_reading(plant).peak,148.4),"Count the 82 kW receiver in the peak during a gap between passes")
 
 func drive_curve()->void:
 	var n:=Net.new()

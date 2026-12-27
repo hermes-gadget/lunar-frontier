@@ -382,23 +382,24 @@ func _qualify(m:Dictionary)->void:
 		m.firm_seconds=minf(INDUSTRIAL_HOLD,held+TICK)
 
 
-func _trial_supply(bus:Dictionary)->String:
+func _trial_supply(bus:Dictionary,reading:Dictionary)->String:
 	# Only the connected, commissioned generators count. Their best
 	# output is an upper bound. The trial still uses measured generation.
 	var installed:=0.
-	var receiver:=false
+	var relay_peak:=0.
 	var shadow:=false
 	for id in bus.sources:
 		var source:Dictionary=machines[id]
 		var peak:=Grid._raw(source,0.,1.,Vector3.ZERO)
 		if peak==0.:continue
 		if source.kind=="receiver":
-			receiver=true
+			relay_peak+=peak
 			continue
 		installed+=peak
 		if source.generation<=0.:shadow=true
+	reading.peak=installed+relay_peak
 	if installed<INDUSTRIAL_KW:
-		if receiver:return "Wait for relay pass" if event_in()>0. else "Solar event"
+		if relay_peak>0.:return "Wait for relay pass" if event_in()>0. else "Solar event"
 		return "Add at least %.1f kW"%(INDUSTRIAL_KW-installed)
 	if event_in()==0.:return "Solar event"
 	if shadow:return "Ridge shadow"
@@ -408,6 +409,7 @@ func cold_reading(m:Dictionary)->Dictionary:
 	var bus:Dictionary=grid.networks.get(m.bus,{})
 	var held:float=m.get("firm_seconds",0.)
 	var kw:float=bus.get("generation",0.)
+	var reading:={"id":m.id,"grid":m.bus,"seconds":held,"kw":kw}
 	var reason:=""
 	if held>=INDUSTRIAL_HOLD:reason="Qualified"
 	elif bus.is_empty():reason="Measuring supply"
@@ -415,11 +417,12 @@ func cold_reading(m:Dictionary)->Dictionary:
 	elif m.tripped:reason="Cool the plant"
 	elif not m.powered:reason="Plant offline"
 	elif not bus.shed.is_empty():reason="Loads shed"
-	elif kw<INDUSTRIAL_KW:reason=_trial_supply(bus)
+	elif kw<INDUSTRIAL_KW:reason=_trial_supply(bus,reading)
 	elif held==0.:reason="Start a batch"
 	else:reason="On test"
-	return {"id":m.id,"grid":m.bus,"seconds":held,"kw":kw,"reason":reason,
-		"note":"%.1f kW    %d / 60 s   ·   %s"%[kw,floori(held),reason]}
+	reading.reason=reason
+	reading.note="%.1f kW    %d / 60 s   ·   %s"%[kw,floori(held),reason]
+	return reading
 
 
 func set_pace(id:int,percent:int)->bool:

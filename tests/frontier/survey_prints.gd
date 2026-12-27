@@ -23,7 +23,8 @@ func series()->bool:
 	var unlocked:=Plates.available(w)
 	if not verify(unlocked==[0,1,2,3],"Crew prints only at first"):return false
 	if not await open_prints():return false
-	verify(b.current().description.contains("first log") and b.current().readout=="3 / 14","Find the new series from a blank wall")
+	verify(Plates.TITLES[15]=="Freight yard" and b.current().readout=="3 / 15","Fifteen prints include the surface service award and exclude the blank wall")
+	verify(b.current().description.contains("first log"),"Find the new series from a blank wall")
 	b.close()
 	for i in 80:
 		var serial:="log_%03d"%(79-i)

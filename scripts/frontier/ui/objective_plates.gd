@@ -306,7 +306,7 @@ static func _industry(b,r:Rect2)->void:
 	A.machine(b,"cold",A.at(r,.206,.393),side)
 	var label:="Plant %03d   /   Grid %03d"%[plant.id,plant.grid] if plant else "Cryogenic plant"
 	A.caption(b,A.at(r,.207,.885),label,r.size.x*.412)
-	for row in [["Generation",.256,"kw",b.w.net.INDUSTRIAL_KW,"kW"],["Continuous run",.653,"seconds",b.w.net.INDUSTRIAL_HOLD,"s"]]:
+	for row in [["Generating now",.218,"kw",b.w.net.INDUSTRIAL_KW,"kW"],["Continuous run",.691,"seconds",b.w.net.INDUSTRIAL_HOLD,"s"]]:
 		var value:float=plant.get(row[2],0.)
 		var width:=r.size.x*.524
 		var p:=A.at(r,.458,row[1])
@@ -314,6 +314,10 @@ static func _industry(b,r:Rect2)->void:
 		D.fit(b,p,row[0],27,width*.536,D.INK,D.TITLE)
 		D.fit(b,p+Vector2.RIGHT*width,"%.1f / %d %s"%[value,row[3],row[4]],27,width*.44,ink,D.TITLE,1.)
 		F.band(b,Rect2(p+Vector2.DOWN*34.,Vector2(width,16.)),value/row[3],ink)
+		if row[2]=="kw" and plant.has("peak"):
+			var cap:=A.at(r,.458,.474)
+			D.fit(b,cap,"Connected peak",24,width*.65,D.NOTE,D.TITLE)
+			D.fit(b,cap+Vector2.RIGHT*width,"%.1f kW"%plant.peak,24,width*.34,D.INK,D.TITLE,1.)
 
 static func _turnaround(b,r:Rect2,pad:int)->String:
 	var port=b.w.port
