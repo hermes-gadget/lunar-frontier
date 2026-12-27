@@ -185,6 +185,8 @@ Inspect a Living module or Control room to name it, hang a wall print or set the
 
 Hearth H01 has a private bunk and workbench. For Inez connect the end of Crew quarters C02 to the rear collar. Or choose **Programme → Crew → Furnish your own** for a combined parts plan. Snap a Living module to the rear of Hearth and place a Berth and Galley table inside. A Control room will also take furniture. Leave the hatch and an aisle to each piece clear. A table at a distant outpost cannot serve this berth.
 
+On **Programme → Crew**, select the underfilled room or its installed furniture. **Plan gas** prices the missing Gas cartridges and opens on field recipes. An Oxygen cartridge serves a different purpose. If a nearby tank holds breathing air, pump that first. **Air reserve** opens the console when you’re there. Away from home, mark it on the visor. Keep power on while the pressure rises.
+
 Keep the circulation running. Each Hearth protects one airlock cycle when an extension is filling. At Hearth select **Air reserve**. The panel estimates how many gas cartridges will fill the connected rooms and how many give a 25% reserve. One cartridge supplies 300 units. Craft it in **Fabricator → Emergency**, then choose **Use cartridge** in Air reserve. A nearby tank can supply 100-unit packs instead. The lock’s Inspect command works from outside too.
 
 Keep both rooms powered and breathable. During Water and Air, Inez calls as soon as the route is available. Maintain that watch for two minutes. In Connected Settlements, **Staff a laboratory** goes straight to Research wing W03. For a custom layout, **Furnish a laboratory** prices a Living module, Cultivation rack and Analysis bench together. Sam needs both stations in the same connected home.

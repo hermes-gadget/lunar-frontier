@@ -2,6 +2,12 @@
 
 ## Expansion 2.0 • first integration
 
+### First crew pressure diagnosis
+
+`crew_reserve` replays two separate field saves. At 3,167 s the furnished annex held 138 of 200 units and the old menu offered a second bed. Three assertions failed. Low 1280×720 passed 22 checks showing the missing 62, one Gas cartridge, the field method, a jump to Air reserve and a second path from the empty station. A 540p run at 125% passed 21 checks before the default recipe switch. At 3,266 s, `--supply` passed 12 headless and 18 graphical checks. The operator spent the newly made cartridge, admitted Inez and kept the watch, cargo and roster over a cold reload. The independent pilot also solved the shortage with the field recipe and reached Connected Settlements.
+
+The controlled `crew_dispatch` fixture passed 24 checks including remote marking, a 224 unit shortfall, two and three tank parcels, a spare oxygen cartridge left untouched, live pressurisation and staff returning to duty. Housing, crew lifts, pressure, commissioning and return walk reported 36, 487, 87, 94 and 62 checks.
+
 ### Crouch at a high service crossing
 
 In a 3,015 s Frost Basin save, Jolt classified the contact 1.87 m above the pilot as a ceiling and produced a simultaneous terrain contact. The old wall-only branch missed it. The initial `pipe_outlet` replay failed both obstruction assertions. At Low 720p the correction passed all 12, from holding the stick into the hidden pipe through a jump attempt, LT and a 2.49 m walk into the clear. A stand-alone 2.004 m centreline fixture also failed the hint before the fix and now passes 20 checks including the reverse cable and rescue controls in three runs. Clearance (45) and line fitting (38) passed. The fixed-clock posture reruns intermittently reported the Jolt worker wait already reproduced in T01. It did not appear in the Low game replay.

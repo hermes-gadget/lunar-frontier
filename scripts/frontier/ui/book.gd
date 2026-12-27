@@ -3,6 +3,7 @@ extends "res://scripts/frontier/ui/ledger.gd"
 ## dismantled building or a depleted container cannot keep a stale inventory.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
+const CrewSupport:=preload("res://scripts/frontier/ui/crew_support.gd")
 const Makers:=preload("res://scripts/frontier/ui/plant_pages.gd")
 const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
 const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
@@ -307,16 +308,19 @@ func _crew()->void:
 	var facility:Dictionary=house.rooms
 	var c02:Dictionary=w.works.cards.crew_wing
 	var status:="BUILT" if w.works.count("crew_wing")>0 else "AVAILABLE" if w.era()>=c02.era else "ERA 04"
-	row("design/crew_wing","Crew quarters C02",house.note(),"Three berths and a galley in a single furnished wing. Snap its end to the rear of Hearth H01 or to a free corridor. Keep air and power on at Hearth. Inez arrives during Water and Air.","Plan parts","",status)
+	if not CrewSupport.row(self,"crew_wing",w.works.cards.crew_wing.name,house.note()):
+		row("design/crew_wing","Crew quarters C02",house.note(),"Three berths and a galley in a single furnished wing. Snap its end to the rear of Hearth H01 or to a free corridor. Keep air and power on at Hearth. Inez arrives during Water and Air.","Plan parts","",status)
 	row("quarters","Furnish your own quarters","Living module  +  Berth  +  Galley table","Extend the path from Hearth’s rear collar. Fit both pieces inside a Living module or Control room. Leave walking space beside each piece and keep the passage clear. The original cabin is reserved for you.","Plan all three")
 	var lab:bool=facility.has("greenhouse") and facility.has("lab")
 	var state_lab:="READY" if lab else "OPEN" if w.era()>=4 else "ERA 05"
-	row("design/workshop","Research wing W03","Sam   /   Prefabricated laboratory","Analysis bench and Cultivation rack included. Extend the line from Hearth or C02. Leave room for both collars. Supply the new volume with air and power.","Plan parts","",state_lab,OKAY if lab else TEXT)
+	if not CrewSupport.row(self,"workshop",w.works.cards.workshop.name,"Sam   /   Prefabricated laboratory"):
+		row("design/workshop","Research wing W03","Sam   /   Prefabricated laboratory","Analysis bench and Cultivation rack included. Extend the line from Hearth or C02. Leave room for both collars. Supply the new volume with air and power.","Plan parts","",state_lab,OKAY if lab else TEXT)
 	row("biosystems","Furnish a laboratory","Living module  +  Analysis bench  +  Cultivation rack","Sam works here. Connect the new room to Inez’s quarters and Hearth. Leave an aisle from the collar to each station. To reuse an existing room, plan only the missing pieces below.","Plan all three","",state_lab,OKAY if lab else TEXT)
 	row("infirmary","Furnish a recovery room","Living module  +  Recovery cot","Noor needs a reachable Recovery cot and two powered survey masts. This plan covers the room and cot. Price a mast below. If you already have space indoors, plan the cot alone.","Plan both","","READY" if facility.has("clinic") else "OPEN" if w.era()>=5 else "ERA 06",OKAY if facility.has("clinic") else TEXT)
 	for key in ["bunk","mess","greenhouse","lab","clinic"]:
 		var ready:bool=key in facility
 		var job:String={"bunk":"Inez   /   Engineering","mess":"Inez   /   Engineering","greenhouse":"Sam   /   Biosystems","lab":"Sam   /   Biosystems","clinic":"Noor   /   Flight"}[key]
+		if CrewSupport.row(self,key,w.works.cards[key].name,job):continue
 		var action:String={"bunk":"Include a separate berth for the first specialist. Crew quarters C02 has one for each arrival.","mess":"Add a Galley table or use the built-in one in C02.","greenhouse":"Install a greenhouse or connect Research wing W03. Maintain light and atmosphere.","lab":"Install an analysis bench or connect Research wing W03. Sam joins after Inez in Connected Settlements.","clinic":"Add a clinic and power two survey masts. Noor joins in Beneath the Surface."}[key]
 		var state:String=w.works.site_name(facility[key]) if ready else house.blocked.get(key,"Not fitted")
 		row("design/"+key,w.works.cards[key].name,job,state+"\n\n"+action,"Plan parts","","READY" if ready else state,OKAY if ready else WARN)
@@ -389,6 +393,10 @@ func invoke(id:String,aux:bool)->void:
 				var target:="design/crew_wing"
 				if w.career.era==4:target="design/workshop"
 				elif w.career.era==5:target="infirmary" if not w.career.rooms.has("clinic") else "design/mast"
+				for entry in rows:
+					if entry.details.has("supply"):
+						target=entry.id
+						break
 				for i in rows.size():
 					if rows[i].id==target:
 						choose(i)
@@ -396,6 +404,7 @@ func invoke(id:String,aux:bool)->void:
 						break
 			elif id in w.works.SUITES:child("plan",{"quarters":true,"suite":id,"n":1})
 			elif id.begins_with("task"):change_tab(1)
+			elif tab==4 and current().details.has("supply"):CrewSupport.visit(self,id,aux)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
 			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})
 			elif id=="done":change_tab(-1)

@@ -7,6 +7,7 @@ const FITTED:={"crew_wing":["bunk","mess"],"workshop":["lab","greenhouse"]}
 var home:=0
 var rooms:={}
 var blocked:={}
+var blocked_at:={}
 var _links:=Aisles.new()
 var _last:=[]
 var _revision:=-1
@@ -49,18 +50,26 @@ func survey(hab:RefCounted,active:Array)->void:
 
 func _diagnose(hab:RefCounted)->void:
 	blocked={}
+	blocked_at={}
 	for id in hab.pieces:
 		var kind:String=hab.pieces[id].kind
 		for key in FITTED.get(kind,[kind]):
 			if key not in NEEDS or key in rooms:continue
 			var report:Dictionary=hab.inspect(id)
+			if key in blocked_at and home:
+				# An unconnected spare bed at a remote site shouldn't
+				# hide a repair in the selected crew's own circuit.
+				if hab._source(blocked_at[key])==home and hab._source(id)!=home:continue
 			var note:="Connect to Hearth"
 			if report.commissioned:note=hab.fittings.blocked.get(id,"Check access from Hearth")
 			elif report.volume>0.:
-				if not report.powered:note="Restore habitat power"
-				elif report.pressure<.92:note="Supply breathing air"
+				if report.leak is Vector3:note="Seal the leak"
+				elif not hab._source(id):note="Connect to Hearth"
+				elif not report.powered:note="Restore habitat power"
+				elif report.pressure<.92:note="Supply breathing air" if report.cartridges else "Filling room"
 				else:note="Check life support"
 			blocked[key]=note
+			blocked_at[key]=id
 
 func note()->String:
 	if not home:return "Restore air and power at Hearth"

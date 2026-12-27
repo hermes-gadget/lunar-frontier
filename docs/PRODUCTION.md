@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+A fitted berth or lab can now tell you how much air its room still needs and find the correct reserve. Use a charged reservoir, plan missing Gas cartridges from field recipes or mark the source from a remote site.
+
 The visor now recognises low clearance against the top of a helmet, including a pipe just above the field of view on a slope. Cable and pipe contacts have separate hints.
 
 Compare all five sites by their terrain. The previewed district, committed landing and archived landing have separate labels. The survey stays in view during launch and Continue.

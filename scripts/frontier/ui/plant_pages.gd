@@ -8,6 +8,7 @@ const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const RoomDesk:=preload("res://scripts/frontier/ui/room_desk.gd")
 const Capacity:=preload("res://scripts/frontier/ui/line_capacity.gd")
 const Trace:=preload("res://scripts/frontier/industry/input_trace.gd")
+const CrewSupport:=preload("res://scripts/frontier/ui/crew_support.gd")
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
@@ -133,7 +134,8 @@ func _control(b,id:int)->void:
 			var note:="For full pressure    %d cartridge%s"%[info.cartridges,"" if info.cartridges==1 else "s"]
 			if info.cartridges==0:note="Enough air for full pressure" if info.powered else "Power circulation to fill rooms"
 			var gas:="Connected rooms    %.0f units short\nCartridges to fill    %d\nWith 25%% reserve    %d total\n\nOne gas cartridge supplies %.0f units. Use it here from your pack or pump air from a tank within 22 m."%[info.fill_gap,info.cartridges,info.with_reserve,unit]
-			if not held:b.row("air","Air reserve",note,gas,"Pump air","Use cartridge","%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN)
+			var plan:bool=info.cartridges>count and not CrewSupport.tank(w,id)
+			if not held:b.row("air","Air reserve",note,gas,"Plan gas" if plan else "Pump air","Use cartridge" if count or not plan else "","%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN)
 			b.row("cell","Backup power","Portable cell","Connect to external power or use an emergency cell to restore stored energy.","Fit cell")
 			if p.kind=="hearth":
 				b.row("hand","Hand over goods","Programme deliveries",w.goods(w.career.outstanding()),"Deliver")
@@ -564,14 +566,17 @@ func _supply(b,k:String,aux:bool)->void:
 			if key=="cartridge":b.tip("Added %.0f units of breathing air"%w.hab.AIR_PACK.cartridge)
 			else:b.tip("Added 1 kWh of backup power")
 		else:b.tip("No capacity")
+	elif b.current().verb=="Plan gas":
+		var needed:int=w.hab.inspect(id).cartridges
+		if needed>w.pilot.cargo.get("cartridge",0):b.child("plan",{"item":"cartridge","n":needed,"portable":true})
+		else:b.tip("Already supplied")
 	else:
-		for m in w.net.machines.values():
-			if m.kind=="tank" and m.pos.distance_to(w.works.sites[id].pos)<22. and m.stock.get("air",0)>0:
-				var n:int=w.hab.supply(id,"air",m.stock.air)
-				w.net.withdraw(m.id,"air",n)
-				b.tip("Transferred %d air packs"%n)
-				return
-		b.tip("No air reservoir within 22 m")
+		var pump:=CrewSupport.tank(w,id)
+		if pump:
+			var n:int=w.hab.supply(id,"air",w.net.machines[pump].stock.air)
+			w.net.withdraw(pump,"air",n)
+			b.tip("Transferred %d air packs"%n)
+		else:b.tip("No air reservoir within 22 m")
 
 func _intake(b,id:int)->void:
 	var w:Node=b.w

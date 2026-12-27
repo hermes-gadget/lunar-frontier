@@ -225,6 +225,9 @@ static func _crew(b,r:Rect2,e:Dictionary)->void:
 	elif e.id.begins_with("design/"):parts.append(e.id.trim_prefix("design/"))
 	D.heading(b,r,"Crew quarters and workspaces",e.name,e.readout,S.lamps(b,e,true))
 	var stage:=r.grow_individual(0,-156.,0,0)
+	if e.details.has("supply"):
+		_pressure(b,stage,e)
+		return
 	if parts:
 		var width:=r.size.x/parts.size()
 		var height:=minf(stage.size.y*.52,width-28.)
@@ -238,6 +241,25 @@ static func _crew(b,r:Rect2,e:Dictionary)->void:
 	D.rule(b,stage.position,stage.size.x)
 	D.fit(b,stage.position+Vector2(0,33),e.note,25,stage.size.x,D.INK,b.strong)
 	D.note(b,stage.grow_individual(0,-70.,0,0),e.description,24,D.INK)
+
+static func _pressure(b,r:Rect2,e:Dictionary)->void:
+	var data:Dictionary=e.details
+	var side:=minf(r.size.x*.35,r.size.y*.41)
+	var left:=Rect2(r.position,Vector2.ONE*side)
+	Art.study(b,left,"cartridge" if data.needed else "air")
+	var axis:=Vector2(left.end.x+34.,left.get_center().y)
+	var width:=r.end.x-axis.x
+	var gap:="Air supplied" if data.filling else "%d units short"%ceili(data.gap-.001)
+	D.fit(b,axis-Vector2.DOWN*side*.22,gap,41,width,D.GREEN if data.filling else D.RED,D.TITLE)
+	D.fit(b,axis,"Room pressure   /   %.0f%%"%(100.*data.pressure),25,width,D.INK,b.strong)
+	var bar:=Rect2(axis+Vector2.DOWN*side*.14,Vector2(width,13.))
+	b.draw_rect(bar,D.RULE)
+	bar.size.x*=clampf(data.pressure,0.,1.)
+	b.draw_rect(bar,D.GREEN)
+	var edge:=Vector2(r.position.x,left.end.y+26.)
+	D.rule(b,edge,r.size.x)
+	D.fit(b,edge+Vector2.DOWN*37.,b.w.works.site_name(data.site),27,r.size.x,D.INK,b.strong)
+	D.note(b,r.grow_individual(0,-side-96.,0,0),e.description,23,D.INK)
 
 static func _port(b,r:Rect2,e:Dictionary)->void:
 	var w:Node=b.w
