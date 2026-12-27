@@ -1,6 +1,7 @@
 extends RefCounted
 ## Workbench schematic. Inlet and outlet quantities always refer to the
 ## number of cycles shown in the header. Machine stock is local, never pack.
+const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 
 static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
@@ -83,6 +84,16 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 		if body=="":
 			if running:body="In process    /    "+w.goods(machine.batch)
 			else:body="Stock counts this machine only. Move parts by hand or connect its inputs."
+	var queue:=Links.queue(b,e)
+	if not queue.is_empty() and not queue.gap.is_empty():
+		# When a paid cycle is already finishing, the next unpaid run can
+		# belong to the second order. The relief quote may cover many runs.
+		var position:int=w.net.order_index(machine.id,queue.order)
+		if position>=0:
+			var need:String="Next cycle    /    Order %02d needs "%(position+1)+w.goods(queue.gap)
+			if queue.blocked>0:
+				need+="    /    %d slot%s short"%[queue.blocked,"" if queue.blocked==1 else "s"]
+			body=need+"\n"+body
 	notes.call(b,rest,body)
 	return true
 

@@ -2,6 +2,7 @@ extends "res://scripts/frontier/ui/ledger.gd"
 ## Pages are projections of world state. They hold identifiers only so that a
 ## dismantled building or a depleted container cannot keep a stale inventory.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const Makers:=preload("res://scripts/frontier/ui/plant_pages.gd")
 const Projects:=preload("res://scripts/frontier/ui/design_pages.gd")
 const Blueprint:=preload("res://scripts/frontier/ui/blueprint.gd")
@@ -92,6 +93,10 @@ func design_plan()->void:
 	elif page=="blueprints" and key.is_valid_int():child("plan",{"template":int(key),"n":1})
 
 func accept(id:="",point:=Vector2.ZERO)->void:
+	if id=="review_path":
+		if _drawn_id==current().get("id",""):Links.go(self)
+		else:tip("Selection changed. Check the item first.")
+		return
 	if id=="design_plan":
 		design_plan()
 		return
@@ -308,7 +313,8 @@ func _research()->void:
 				else:info+="Install in a powered, breathable room with a "+station+"."
 				info+="\n\nRequired    "+w.goods(t[3])
 				info+="\n\nMissing here    "+w.goods(missing) if not missing.is_empty() else "\n\nLocal stock complete"
-			row("tech/"+k,t[1],Career.ERAS[t[0]]+"  /  "+station,info,"" if fitted else "Install" if terms.ready else "Plan parts","Plan parts" if terms.ready else "","FITTED" if fitted else state,OKAY if fitted or terms.ready else TEXT)
+			row("tech/"+k,t[1],Career.ERAS[t[0]]+"  /  "+station,info,"" if fitted else "Install" if terms.ready else "Plan parts","Plan parts" if terms.ready else "","FITTED" if fitted else state,OKAY if fitted or terms.ready else TEXT,
+				{"terms":terms,"fitted":fitted,"stock":local})
 	elif tab==1:science.methods(self)
 	elif tab==2:science.finds(self)
 	elif tab==3:science.records(self)
@@ -423,6 +429,9 @@ func adjust(by:int)->void:
 	else:change_tab(by)
 
 func extra_input(e:InputEvent)->bool:
+	if page in ["configure","dispatch"] and e.is_pressed() and not e.is_echo():
+		if (e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK):
+			return Links.go(self)
 	if page in ["build","blueprints"] and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK)):
 		design_plan()
 		return true

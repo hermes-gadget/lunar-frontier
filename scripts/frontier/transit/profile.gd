@@ -6,6 +6,10 @@ const CAPACITY={"terminal":48,"station":192,"hopper":8}
 const LIMIT_KG={"terminal":1250.,"station":9600.,"hopper":96.}
 const SPEED={"terminal":13.5,"station":35.}
 const MIN_DISTANCE:=48.
+const BED_HEIGHT:=.44
+const MAX_SHIM:=.55
+const MAX_GRADE:=.14
+const MAX_SPAN_HEIGHT:=29.
 const Flight=preload("res://scripts/frontier/transit/ballistic.gd")
 
 
@@ -75,6 +79,7 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 	var seconds:float=profile.get("duration",length/float(SPEED.get(a.kind,1.)))
 	var result:={"error":"","path":path,"length":length,"offsets":offsets,"blocks":boundaries,
 		"duration":seconds,"signals":limits,"via":signals,"kind":a.kind,"a":a.id,"b":b.id}
+	if a.kind=="station":result.bed=profile.bed
 	if a.kind=="hopper":result.ballistic=profile.ballistic
 	return result
 
@@ -111,6 +116,45 @@ static func _append_span(path:PackedVector3Array,q:Vector3)->void:
 	for j in range(1,segments+1):path.append(p.lerp(q,float(j)/segments))
 
 
+static func _support_shoulders(w,path:PackedVector3Array)->bool:
+	# Sleepers span both rails. On a transverse slope, the uphill end can
+	# hit ground while the centre is clear. Allow a short adjustable foot
+	# under either end of the span. Never add offsets cumulatively.
+	var lift:=PackedFloat32Array()
+	var changed:=false
+	lift.resize(path.size())
+	for i in range(1,path.size()):
+		var step:=path[i]-path[i-1]
+		var side:=Vector3(step.z,0.,-step.x).normalized()*1.4
+		for sample in 4:
+			var point:=path[i].lerp(path[i-1],float(sample)/3.)
+			for offset:Vector3 in [-side,Vector3.ZERO,side]:
+				var edge:=point+offset
+				if not w.geo.solid(edge):continue
+				var shoulder:float=w.geo.floor_at(edge+Vector3.UP*MAX_SHIM)
+				var need:=shoulder-edge.y+.10
+				if need<=0. or need>MAX_SHIM:continue
+				changed=true
+				lift[i]=maxf(lift[i],need)
+				lift[i-1]=maxf(lift[i-1],need)
+	for i in path.size():
+		if lift[i]>0.:path[i]+=Vector3.UP*lift[i]
+	return changed
+
+
+static func _grade(path:PackedVector3Array)->void:
+	# The backward pass starts the climb early enough for both directions.
+	for reverse in [false,true]:
+		for j in range(1,path.size()):
+			var i:=path.size()-1-j if reverse else j
+			var prev:=i+1 if reverse else i-1
+			var at:=path[i]
+			var delta:=path[prev]-at
+			var step:=Vector2(delta.x,delta.z).length()
+			at.y=maxf(at.y,path[prev].y-step*MAX_GRADE)
+			path[i]=at
+
+
 static func _rail(w,controls:Array)->Dictionary:
 	var path:=PackedVector3Array([controls[0]])
 	var markers:=[]
@@ -138,33 +182,61 @@ static func _rail(w,controls:Array)->Dictionary:
 		var floor_m:float=w.geo.floor_at(at+Vector3.UP*.8)
 		if i==0 or i==path.size()-1:floor_m=maxf(floor_m,at.y)
 		bed.append(floor_m)
-		at.y=floor_m+.44
+		at.y=floor_m+BED_HEIGHT
 		path[i]=at
-	# Build short viaducts over hollows. A cutting through high ground must
-	# already exist, so a route cannot be drawn through solid terrain.
-	for reverse in [false,true]:
-		for j in range(1,path.size()):
-			var i:=path.size()-1-j if reverse else j
-			var prev:=i+1 if reverse else i-1
-			var at:=path[i]
-			var delta:=path[prev]-at
-			var step:=Vector2(delta.x,delta.z).length()
-			at.y=maxf(at.y,path[prev].y-step*.14)
-			path[i]=at
+	# Check the shoulder against the true graded track, including viaducts.
+	# Correct a shortfall once and enforce approach grades again.
+	_grade(path)
+	if _support_shoulders(w,path):_grade(path)
 	for i in path.size():
 		var at:=path[i]
 		var rise:=at.y-bed[i]
-		if rise>29. or (rise>1.05 and i in [0,path.size()-1]):
-			return {"error":"Track exceeds a 14% approach or 29 m bridge. Add signals along a gentler route or excavate."}
+		if rise>MAX_SPAN_HEIGHT or (rise>1.05 and i in [0,path.size()-1]):
+			return {"error":"Track exceeds a 14% approach or 29 m bridge. Add signals along a gentler route or excavate.","fault":"Grade limit",
+				"obstruction":Vector3(at.x,bed[i],at.z),"fault_index":i,"path":path,"bed":bed}
 		if i==0:continue
 		var flat:=path[i]-path[i-1]
 		var side:=Vector3(flat.z,0.,-flat.x).normalized()*1.4
-		for sample in 3:
+		for sample in 4:
 			var q:=at.lerp(path[i-1],float(sample)/3.)
 			for offset:Vector3 in [-side,Vector3.ZERO,side]:
-				if w.geo.solid(q+offset) or w.geo.solid(q+offset+Vector3.UP*3.1):
-					return {"error":"Clear a 3 m wide, 3.6 m high rail bore near %.0f, %.0f or route via a signal"%[q.x,q.z]}
-	return {"path":path,"markers":markers}
+				var ground:bool=w.geo.solid(q+offset)
+				if ground or w.geo.solid(q+offset+Vector3.UP*3.1):
+					return {"error":"Clear a 3 m wide, 3.6 m high rail bore near %.0f, %.0f or route via a signal"%[q.x,q.z],
+						"fault":"Cut the bank" if ground else "Low ceiling","obstruction":q+offset,"fault_index":i,"path":path,"bed":bed}
+	return {"path":path,"markers":markers,"bed":bed}
+
+
+# Compute the overview once per survey. Horizontal positions follow arc
+# length, even where a curve has more samples than a straight segment.
+static func elevations(line:Dictionary)->Dictionary:
+	var path:PackedVector3Array=line.path
+	var bed:PackedFloat32Array=line.bed
+	var length:=0.
+	var distance:=PackedFloat32Array([0.])
+	var grade:=0.
+	var tallest:=0.
+	var top:float=path[0].y
+	var bottom:float=bed[0]
+	for i in path.size():
+		if i:
+			var delta:=path[i]-path[i-1]
+			length+=delta.length()
+			distance.append(length)
+			grade=maxf(grade,absf(delta.y)/maxf(.001,Vector2(delta.x,delta.z).length()))
+		top=maxf(top,path[i].y)
+		bottom=minf(bottom,bed[i])
+		tallest=maxf(tallest,path[i].y-bed[i])
+	var low:=floorf(bottom)-1.
+	var high:=maxf(low+4.,ceilf(top)+1.)
+	var surface:=PackedVector2Array()
+	var track:=PackedVector2Array()
+	for i in path.size():
+		var u:=distance[i]/maxf(length,.001)
+		surface.append(Vector2(u,(high-bed[i])/(high-low)))
+		track.append(Vector2(u,(high-path[i].y)/(high-low)))
+	return {"surface":surface,"track":track,"low":low,"high":high,"length":length,
+		"grade":grade*100.,"height":tallest,"fault_metres":distance[line.get("fault_index",0)]}
 
 
 static func sample(line:Dictionary,s:float)->Vector3:

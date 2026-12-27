@@ -9,8 +9,8 @@ func order_chiller()->bool:
 		var count:int=w.pilot.cargo.get(key,0)
 		if count>0 and not await cargo(store,key,count,false):return false
 	# Permanent feeders can crowd out intermediate goods. Reserve more
-	# room by letting the workshop work down its buffer of raw ore.
-	if not await intake("ore",24) or not await intake("ice",24):return false
+	# room by letting the workshop work down its buffer of ice.
+	if not await intake("ice",24):return false
 	if not await yard_order(CHILL_LINE,"59-cold-chain"):return false
 	if not await queue_at(furnace,"60-metal"):return false
 	if not await stroll(3,-12) or not await pipe_walk(3,-7) or not await stroll(4,-4):return false

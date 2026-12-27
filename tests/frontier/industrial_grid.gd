@@ -41,9 +41,21 @@ func pipe_walk(x:float,z:float)->bool:
 	await wait(26)
 	return reached
 
+func intake(key:String,n:int)->bool:
+	if not await inspect_station(store) or not await pick("limits"):return false
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	if not await pick(key):return verify(false,"Find "+key+" under all solids")
+	var count:int=w.book.quantity()
+	for i in absi(n-count):await tap(KEY_RIGHT if n>count else KEY_LEFT)
+	if not await pick("set"):return false
+	await close_pages()
+	return verify(w.net.machines[store].limits.get(key)==n,"Meter "+key+" at the depot")
+
 func power_parts()->bool:
 	rig()
 	if not await stroll(6,-10):return false
+	# Leave enough space for press output while the automatic mine runs.
+	if not await intake("ore",24):return false
 	if not await cargo(store,"wire",4,false):return false
 	if not await yard_order(CORES,"35-reactors"):return false
 	if not await queue_at(furnace,"36-shields"):return false
@@ -65,12 +77,23 @@ func machine_report()->void:
 	var menu:Dictionary=w.works.target_items(w.pilot.checklist)
 	print("AWAITING ",w.career.Supply.shortfall(menu,s),"   ",w.actor.position-origin)
 
+func watch_air()->bool:
+	if w.pilot.reserve>730. or not w.pilot.cargo.get("cartridge",0):return true
+	await tap(KEY_I)
+	await tap(KEY_E)
+	if not await pick("gas"):return false
+	await close_pages()
+	return verify(w.pilot.reserve>2300.,"Use the spare EVA cartridge before resuming the shift")
+
 func shop_pipe()->bool:
 	rig()
-	for i in 8:
+	# The standard shield recipe needs another run at the press.
+	# A tube at the press still has to travel to the construction depot.
+	for i in 16:
 		machine_report()
 		if w.ops.stock(store).get("tube",0)>=1:break
-		if not await rest("1"):return false
+		if not await watch_air() or not await rest("1"):return false
+	if not verify(w.ops.stock(store).get("tube",0)>=1,"Cooling tube reached the depot"):return false
 	var wash_id:int=w.works.nearest("purifier",origin)
 	if not await wire("pipe",wash_id,mill,"39-cooling"):return false
 	await tap(KEY_ESCAPE)
@@ -78,12 +101,7 @@ func shop_pipe()->bool:
 		machine_report()
 		var s:Dictionary=w.ops.stock(store)
 		if s.get("shield",0)>=2 and s.get("breaker",0)>=2 and s.get("radiator",0)>=6 and s.get("frame",0)>=14:break
-		if w.pilot.reserve<=730. and w.pilot.cargo.get("cartridge",0)>0:
-			await tap(KEY_I)
-			await tap(KEY_E)
-			if not await pick("gas"):return false
-			await close_pages()
-			if not verify(w.pilot.reserve>2300.,"Use the spare EVA cartridge before resuming the shift"):return false
+		if not await watch_air():return false
 		if not await rest("5" if i==0 else "1"):return false
 	machine_report()
 	var built:Dictionary=w.works.target_items(w.pilot.checklist)

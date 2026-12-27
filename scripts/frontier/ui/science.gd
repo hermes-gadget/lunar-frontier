@@ -35,6 +35,7 @@ func methods(b)->void:
 		if product in _regular:
 			var base:Dictionary=_regular[product]
 			info+="\n\nStandard   ·   "+w.net.cards[base.maker].name+"\n"+_batch(w,base)
+		var comparison:=info
 		var repeat:bool=known and not w.sandbox and room_for_repeat and not source.is_empty()
 		var can_plan:bool=known and r.era<=w.era()
 		var confirming:bool=b.context.get("analyse")==r.id and b.context.get("sample")==source.get("serial")
@@ -53,7 +54,8 @@ func methods(b)->void:
 			elif source.is_empty():info+="\n\nNo instrument in your pack or in this room."
 			else:info+="\n\nConsumes "+source.serial.replace("_"," ")+" from "+("your pack" if not source.id else "bench %03d"%source.id)+"."
 			action="Confirm study" if confirming else "Analyse" if not source.is_empty() else "Finds"
-		b.row("method/"+r.id,r.name,note,info,action,alternate,"KNOWN" if known else "1 FIND",b.OKAY if known else b.TEXT)
+		b.row("method/"+r.id,r.name,note,info,action,alternate,"KNOWN" if known else "1 FIND",b.OKAY if known else b.TEXT,
+			{"standard":_regular.get(product,{}).get("id",""),"guidance":info.trim_prefix(comparison).strip_edges()})
 
 func select_method(b,key:String,aux:bool)->void:
 	var w:Node=b.w

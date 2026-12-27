@@ -8,7 +8,7 @@ const PAGE_MARK:={
 	"station":"production","plan":"plan","configure":"production","cargo":"inventory",
 	"vehicle":"vehicles","template":"blueprints","shipment":"orders","control":"settings",
 	"intake":"limits","drain":"pipe","inputs":"inputs","sources":"locator","selection":"build",
-	"first_recipe":"config","hotbar":"favourites","haul":"haul","transfer":"swap",
+	"first_recipe":"config","hotbar":"favourites","haul":"haul","transfer":"swap","loads":"grid",
 }
 const ROW_MARK:={
 	"toggle":"switch","on":"switch","switch":"switch","connect":"links","forecast":"grid",
@@ -248,6 +248,9 @@ func _list(b,r:Rect2)->void:
 		b.area(box,id,i)
 		_focus(b,box,active,hot)
 		_entry(b,box,entry,active,hot)
+	if key=="dispatch" and b.rows and not bar:
+		var used:float=rh*b.rows.size()+16.
+		Cards.Freight.alignment(b,inset.grow_individual(0,-used,0,0))
 	b.scrollbar(Rect2(inset.end.x-gap,inset.position.y,gap,inset.size.y),b.top,b.capacity,b.rows.size())
 	if b.rows.is_empty():
 		var p:=inset.position+Vector2(15,31)
@@ -327,6 +330,12 @@ func _picture(b,id:String)->Array:
 	var w:Node=b.w
 	var path:=id.get_slice("/",0)
 	var tail:=id.get_slice("/",1)
+	if page=="research":
+		var tech:=Cards.Research.picture(b,id)
+		if tech:return tech
+	if page=="dispatch":
+		var illustration:=Cards.Freight.picture(b,id)
+		if illustration:return illustration
 	if page=="port":
 		if id.begins_with("stock_"):return ["item",id.trim_prefix("stock_")]
 		return ["mark",{"select":"pin","launch":"port","auto":"repeat","load":"deposit","crew":"crew","facility":"service"}.get(id,"play" if id.begins_with("replay_") else "port")]
@@ -337,7 +346,7 @@ func _picture(b,id:String)->Array:
 	if page=="configure" and path=="job":
 		var offset:int=w.net.order_index(b.subject(),int(tail))
 		if offset>=0:return ["item",S.product(w,w.net.machines[b.subject()].jobs[offset].recipe)]
-	if page=="sites" and int(id) in w.works.sites:return ["design",w.works.sites[int(id)].kind]
+	if page in ["sites","grid","loads"] and id.is_valid_int() and int(id) in w.works.sites:return ["design",w.works.sites[int(id)].kind]
 	if page in ["filter","locator","limits","inventory","sources","plan"] and id in w.net.items:return ["item",id]
 	if page=="links" and id in LINK_MARK:return ["mark",id]
 	if path in ROW_MARK:return ["mark",ROW_MARK[path]]

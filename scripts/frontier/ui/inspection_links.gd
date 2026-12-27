@@ -1,0 +1,84 @@
+extends RefCounted
+## Shortcuts only navigate to existing pages or use the normal Pin action.
+## They never move cargo, spend stock or change a schedule. Every pointer shortcut has a keyboard and pad path.
+const S:=preload("res://scripts/frontier/ui/field_style.gd")
+
+static func service(b,e:Dictionary)->int:
+	var d=b.w.freight.transit
+	if b.context.has("line"):return b.context.line
+	if e.id.begins_with("line/"):return int(e.id.get_slice("/",1))
+	if e.id.begins_with("stop/"):
+		var uid:=int(e.id.get_slice("/",1))
+		for line in d.lines.values():
+			if uid in [line.a,line.b]:return line.id
+	return 0
+
+static func queue(b,e:Dictionary)->Dictionary:
+	if b.page!="configure" or b.tab!=3 or not e.get("id","").begins_with("job/"):return {}
+	if b.context.get("cancel","")==e.id:return {}
+	if not e.has("_window"):e._window=b.w.net.queue_window(b.subject())
+	return e._window
+
+static func caption(b,e:Dictionary)->String:
+	if e.is_empty():return ""
+	if b.page=="dispatch" and not b.context.has("stage") and not b.context.has("confirm"):
+		var line:int=service(b,e)
+		if not b.w.freight.transit.lines.has(line):return ""
+		if e.id.begins_with("stop/"):return "Open line %03d"%line
+		if e.id.begins_with("line/") or b.context.has("line"):return "Pin destination"
+	if b.page=="configure":
+		var window:=queue(b,e)
+		if not window.is_empty() and not window.gap.is_empty():
+			return "Review space" if window.blocked>0 else "Find missing"
+	return ""
+
+static func go(b)->bool:
+	var e:Dictionary=b.current()
+	if caption(b,e).is_empty():return false
+	if b.page=="dispatch":
+		var line:=service(b,e)
+		if e.id.begins_with("stop/"):b.child("dispatch",{"line":line})
+		else:
+			var d=b.w.freight.transit
+			d.invoke(b,"stop/"+str(d.lines[line].b),true)
+		return true
+	var window:Dictionary=b.w.net.queue_window(b.subject())
+	if window.get("order",0)!=queue(b,e).order or window.is_empty() or window.gap.is_empty():
+		b.tip("Queue changed. Review the current order.")
+		b.rebuild()
+		return true
+	if window.blocked<=0:
+		b.child("inputs",{"id":b.subject(),"order":window.order})
+		return true
+	b.child("transfer",{"id":b.subject()})
+	if b.tab!=1:b.change_tab(1-b.tab)
+	for id in ["make_room","supply_next","supply"]:
+		for i in b.rows.size():
+			if b.rows[i].id!=id:continue
+			b.choose(i)
+			b._reveal()
+			return true
+	return true
+
+static func controls(b,r:Rect2,e:Dictionary)->bool:
+	var job:bool=b.page=="configure" and b.tab==3 and e.id.begins_with("job/")
+	var label:=caption(b,e)
+	if label.is_empty() and not job:return false
+	var adding:bool=not label.is_empty()
+	var second:bool=not e.aux.is_empty()
+	var button_w:=r.size.x-9.*(int(adding)+int(second))
+	var extra:=clampf(button_w*.315,175.,247.) if adding else 0.
+	var main:=(button_w-extra)*(.5 if second else 1.)
+	var action:=Rect2(r.position,Vector2(main,r.size.y))
+	# A cancellation keeps its established binding and still requires a
+	# second confirmation. Draw attention to the supply path first.
+	S.button(b,action,e.verb,"apply","A" if b.inputs.pad else "Enter",not job)
+	if job:
+		var cancel:bool=b.context.get("cancel","")==e.id
+		b.draw_rect(Rect2(action.position,Vector2(6.,action.size.y-4.)),S.FAULT if cancel else S.LACK)
+	if second:
+		var alt:=Rect2(action.end.x+9.,r.position.y,main,r.size.y)
+		S.button(b,alt,e.aux,"aux","X",job and not adding)
+	if adding:
+		S.button(b,Rect2(r.end.x-extra,r.position.y,extra,r.size.y),label,"review_path","RS" if b.inputs.pad else "P",job)
+	return true

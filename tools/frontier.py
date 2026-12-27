@@ -202,10 +202,14 @@ def main():
     source_option.add_argument("--landings", action="store_true",
                                help="Play two independent opening routes in each of the five districts")
     parser.add_argument("--through", choices=LEGS, default=list(LEGS)[-1])
+    parser.add_argument("--after", choices=LEGS,
+                        help="Resume an earlier verified checkpoint in the --resume report")
     parser.add_argument("--standard", action="store_true",
                         help="Use only standard recipes, skipping the optional specimen expedition")
     parser.add_argument("--output", type=Path, help="New folder under which to keep logs, saves and stills")
     config = parser.parse_args()
+    if config.after and not config.resume:
+        parser.error("--after requires a --resume report")
     config.quality = config.quality or ("high" if config.review else "headless")
     if config.standard and (config.review or config.branches or config.landings or config.through in OPTIONAL):
         parser.error("Use --standard on a campaign journey with a required endpoint")
@@ -218,10 +222,13 @@ def main():
         if source.get("seed") != 115810 or not saves or any(name not in LEGS for name in saves):
             parser.error("Choose a campaign report with a matching seed and recognised chapters")
         if config.resume:
-            final = next(reversed(saves))
+            final = config.after or next(reversed(saves))
+            if final not in saves:
+                parser.error(f"No verified {final} checkpoint in this report")
             if source.get("standard"):
                 config.standard = True
-            if config.standard and (config.through in OPTIONAL or OPTIONAL.intersection(saves)):
+            history = list(saves)[:list(saves).index(final)+1]
+            if config.standard and (config.through in OPTIONAL or OPTIONAL.intersection(history)):
                 parser.error("Resume a standard route before the optional expedition or after bypassing it")
             if list(LEGS).index(final) >= list(LEGS).index(config.through):
                 parser.error(f"Choose an endpoint after {final}")

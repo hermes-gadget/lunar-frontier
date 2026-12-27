@@ -5,16 +5,6 @@ const BASALT_PIT:=Vector3(-184.,0.,157.)
 const PIT_SWING:=Vector3(-60.,0.,132.5)
 const YARD_SWING:=Vector3(61.,0.,88.)
 
-func intake(key:String,n:int)->bool:
-	if not await inspect_station(store) or not await pick("limits"):return false
-	await pad(JOY_BUTTON_LEFT_SHOULDER)
-	if not await pick(key):return verify(false,"Find "+key+" under all solids")
-	var count:int=w.book.quantity()
-	for i in absi(n-count):await tap(KEY_RIGHT if n>count else KEY_LEFT)
-	if not await pick("set"):return false
-	await close_pages()
-	return verify(w.net.machines[store].limits.get(key)==n,"Meter "+key+" at the depot")
-
 func quarry_kit()->bool:
 	rig()
 	var centre:Vector3=w.works.sites[home].pos

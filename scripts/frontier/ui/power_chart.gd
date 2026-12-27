@@ -77,18 +77,23 @@ func loads(b)->void:
 		var local:=_local(w,uid,bus)
 		var on_backup:bool=local.get("charge",0.)>.001
 		var note:="%s   /   %.0f m"%["Cabin backup" if on_backup else m.status,distance]
+		var guidance:=""
 		var detail:="Priority %d   ·   %.1f °C\n\n"%[m.priority,m.heat]
 		if bank:
 			var spec:Array=w.net.Grid.STORAGE[m.kind]
 			detail+="Storage   %.2f / %.2f kWh\nDraw   %.2f kW   ·   %.2f kW rated\n"%[m.charge,spec[0],w.net.grid.bank_draw(uid),spec[2]]
 			if m.kind=="battery" and not m.tripped and m.enabled and m.commissioned and m.charge+spec[3]<=spec[0]+.00001:
-				detail+="\nRecharge from generation or fit a cell beside this bank.\nOperation → Emergency input   ·   +%.2f kWh\n%d portable cells carried"%[spec[3],w.pilot.cargo.get("cell",0)]
+				guidance+="\nRecharge from generation or fit a cell beside this bank.\nOperation → Emergency input   ·   +%.2f kWh\n%d portable cells carried"%[spec[3],w.pilot.cargo.get("cell",0)]
 		if source:detail+="Generating   %.2f kW\n"%m.generation
 		if not bank and not source:detail+="Requested   %.2f kW\nSupplied   %.2f kW\n"%[m.kw,m.kw if m.powered else 0.]
-		if on_backup:detail="Cabin backup in use\nStored    %.2f kWh\nLoad    %.2f kW\n\nWire a generator to recharge the reserve."%[local.charge,m.kw]
-		elif uid in bus.shed:detail+="\nLoad shed. Priority 0 stays on longest. Check available output and cable limits. Change priority at the station's Service tab."
-		if not m.enabled:detail+="\nBreaker is open. Close it at the station to reconnect."
-		b.row(str(uid),name,note,detail,"Mark","Inspect" if distance<=10. else "",display,BLUE if on_backup else RED if uid in bus.shed else GREEN if m.powered else b.SUB)
+		if on_backup:
+			detail="Cabin backup in use\nStored    %.2f kWh\nLoad    %.2f kW\n"%[local.charge,m.kw]
+			guidance="\nWire a generator to recharge the reserve."
+		elif uid in bus.shed:guidance+="\nLoad shed. Priority 0 stays on longest. Check available output and cable limits. Change priority at the station's Service tab."
+		if not m.enabled:guidance+="\nBreaker is open. Close it at the station to reconnect."
+		b.row(str(uid),name,note,detail+guidance,"Mark","Inspect" if distance<=10. else "",display,
+			BLUE if on_backup else RED if uid in bus.shed else GREEN if m.powered else b.SUB,
+			{"local":local,"source":source,"bank":bank,"guidance":guidance.strip_edges()})
 
 func _plot(b,box:Rect2,s:Dictionary)->void:
 	var peak:=maxf(2.,ceilf(s.peak*1.12))
@@ -97,7 +102,7 @@ func _plot(b,box:Rect2,s:Dictionary)->void:
 	var n:int=s.generation.size()-1
 	var dx:float=box.size.x/n
 	var dy:float=box.size.y/peak
-	b.draw_rect(box,Color("07131d"))
+	b.draw_rect(box,S.DEEP)
 	var line:=PackedVector2Array()
 	var storage:=PackedVector2Array()
 	for i in n+1:
@@ -116,11 +121,12 @@ func _plot(b,box:Rect2,s:Dictionary)->void:
 		b.line(Vector2(x,origin.y),Vector2(x,edge),Color("40606d88"),1.)
 		var sec:int=s.span*i/4
 		var caption:="NOW" if i==0 else "+%d:%02d"%[sec/60,sec%60]
-		b.copy(Vector2(x,edge+23),caption,17,b.SUB,b.SMALL,0. if i==0 else 1. if i==4 else .5)
+		b.copy(Vector2(x,edge+23),caption,18,S.SECOND,b.SMALL,0. if i==0 else 1. if i==4 else .5)
 	for i in 3:
 		var p:=Vector2(origin.x,edge-box.size.y*.5*i)
 		b.line(p,p+Vector2(box.size.x,0),Color("4b697c87"),1.)
-		b.copy(p-Vector2(12,0),"%.1f"%(peak*.5*i),16,b.SUB,b.SMALL,1.)
+		S.fit(b,p-Vector2(11.,0.),"%.1f"%(peak*.5*i),18,61.,S.SECOND,b.SMALL,1.,16)
+		if s.capacity>0.:b.copy(p+Vector2(box.size.x+11.,0),"%d%%"%(i*50),17,BLUE,b.SMALL)
 	b.draw_polyline(line,GREEN,2.6,true)
 	if storage.size()>1:b.draw_polyline(storage,BLUE,2.5,true)
 	var pos:=Vector2(origin.x,edge-s.kw*dy)
@@ -143,25 +149,26 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 	var s:=_series
 	var p:=rect.position+Vector2(29,32)
 	var width:=rect.size.x-58
-	b.clipped(p,"Grid %03d   /   "%bus.id+("%d stations"%bus.members.size() if bus.members.size()>1 else "Standalone"),28,width,b.PAPER,b.strong)
-	var details:="%.2f / %.2f kW served   ·   %.2f kW line loss"%[bus.served,bus.request,bus.loss]
+	var title_text:="Grid %03d    "%bus.id+("%d stations"%bus.members.size() if bus.members.size()>1 else "Standalone")
+	S.fit(b,p,title_text,27,width*.40,S.SHELL,b.strong)
+	var details:="%.2f / %.2f kW served   ·   %.2f kW loss"%[bus.served,bus.request,bus.loss]
 	if s.local:details="Off-grid air system   ·   %.2f kW load"%bus.request
-	b.clipped(p+Vector2(0,40),details,19,width,b.TEXT)
-	for i in 3:
-		var x:=p+Vector2(width*[0.,.37,.64][i],86)
-		var label:String=["SUPPLY kW","LOAD kW","RESERVE %"][i]
-		if i!=2 or s.capacity>0.:b.copy(x,label,18,[GREEN,GOLD,BLUE][i],b.SMALL)
-	var h:=clampf(rect.size.y-482.,100.,245.)
-	_plot(b,Rect2(p+Vector2(52,116),Vector2(width-52,h)),s)
-	p.y+=h+174.
+	S.fit(b,p+Vector2(width,0),details,20,width*.59,S.SECOND,null,1.)
+	var names:=["Generation","Demand","Reserve"]
+	var amounts:=["%.2f kW"%bus.generation,"%.2f kW"%s.kw,"%.0f%%"%(100.*s.stored/s.capacity) if s.capacity>0. else "None"]
+	_meters(b,Rect2(p+Vector2.DOWN*31.,Vector2(width,77.)),names,amounts,[GREEN,GOLD,BLUE if s.capacity>0. else S.MUTED])
+	var h:=clampf(rect.size.y-507.,115.,265.)
+	var inset:=134. if s.capacity>0. else 72.
+	_plot(b,Rect2(p+Vector2(72.,133.),Vector2(width-inset,h)),s)
+	p.y+=h+181.
 	var d:Dictionary=s.recovery
 	var reserve:="%.2f / %.2f kWh   ·   draw %.2f / %.2f kW"%[d.stored,d.capacity,d.draw,bus.discharge]
 	if s.local:reserve="Cabin backup   %.2f / %.2f kWh"%[s.stored,s.capacity]
 	elif s.capacity==0.:reserve="No active banks   ·   store surplus for shade"
-	b.clipped(p,reserve,21,width,BLUE,b.strong)
+	S.fit(b,p,reserve,22,width,BLUE,b.strong)
 	var margin:="Headroom   %+.2f kW   ·   %.2f kW bank rating"%[d.margin,d.rating]
 	if bus.bank_in+bus.accessory>.001:margin="Headroom   %+.2f kW   ·   %.2f kW charging"%[d.margin,bus.bank_in+bus.accessory]
-	if not s.local:b.clipped(p+Vector2(0,32),margin,19,width,b.TEXT)
+	if not s.local:S.fit(b,p+Vector2(0,32),margin,20,width,S.TEXT)
 	p.y+=33.
 	var title:="Within forecast capacity"
 	var hint:="Projection uses current demand and line loss."
@@ -182,11 +189,91 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 		title="Supply gap in "+w.daylight.time_text(s.shortfall)
 		hint="Red bands show a deficit at the current load."
 	if s.conditional and next.is_empty():next="Fuel cells use only reactants already on site."
-	b.clipped(p+Vector2(0,38),title,23,width,ink,b.strong)
-	b.clipped(p+Vector2(0,70),hint,19,width,b.TEXT)
+	S.rule(b,p+Vector2(0,15),width)
+	S.fit(b,p+Vector2(0,44),title,24,width,ink,b.strong)
+	S.fit(b,p+Vector2(0,77),hint,20,width,S.TEXT)
 	var sky:String=w.daylight.explain(w,id).split("\n")[0]
 	var event:float=w.net.event_in()
 	sky+="   ·   "+("Storm now" if event<=0. else "Storm in "+w.daylight.time_text(event))
-	if not next.is_empty():b.clipped(p+Vector2(0,99),next,18,width,b.TEXT)
-	b.clipped(p+Vector2(0,131),sky,18,width,b.SUB)
+	if not next.is_empty():S.fit(b,p+Vector2(0,106),next,19,width,S.SECOND)
+	S.fit(b,p+Vector2(0,142),sky,20,width,S.SECOND)
 	S.actions(b,Rect2(p.x,rect.end.y-83.,width,61.),entry)
+
+func _meters(b,r:Rect2,labels:Array,values:Array,colours:Array)->void:
+	var width:=r.size.x/3.
+	for i in 3:
+		var slot:=Rect2(r.position+Vector2.RIGHT*i*width,Vector2(width-4.,r.size.y))
+		b.draw_rect(slot,S.DEEP)
+		b.draw_rect(Rect2(slot.position,Vector2(5.,slot.size.y)),colours[i])
+		var mid:=slot.get_center()
+		S.fit(b,mid-Vector2(0,17.),labels[i],20,width-22.,S.SECOND,null,.5)
+		S.fit(b,mid+Vector2(0,15.),values[i],25,width-22.,colours[i],b.strong,.5)
+
+func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
+	var w:Node=b.w
+	var id:=int(e.id)
+	if not w.net.machines.has(id) or not e.details.has("source"):return false
+	var m:Dictionary=w.net.machines[id]
+	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
+	if not bus.has("request"):return false
+	var source:bool=e.details.source
+	var bank:bool=e.details.bank
+	var local:Dictionary=e.details.local
+	var backup:bool=local.get("charge",0.)>.001
+	var side:=clampf(r.size.y*.328,151.,221.)
+	var drawing:=Rect2(r.position,Vector2.ONE*side)
+	S.window(b,drawing)
+	S.reticle(b,drawing,34.)
+	var design:String=w.works.sites.get(id,{}).get("kind",m.kind)
+	if design in S.Prints.ORDER:S.Prints.draw(b,design,drawing.grow(-5.))
+	else:S.Marks.draw(b,"power",drawing.grow(-25.),S.SHELL)
+	var p:=Vector2(drawing.end.x+26.,drawing.get_center().y)
+	var width:=r.end.x-p.x
+	var hue:=RED if id in bus.shed or m.tripped else (BLUE if backup else GREEN if m.powered else GOLD)
+	S.fit(b,p-Vector2(0.,53.),e.name,30,width,S.SHELL,b.strong)
+	S.fit(b,p-Vector2(0.,3.),e.note,23,width,hue,b.strong)
+	var priority:="Priority %d    /    %.1f °C"%[m.priority,m.heat]
+	S.fit(b,p+Vector2(0.,44.),priority,22,width,S.SECOND)
+	var rail:=Rect2(r.position.x,drawing.end.y+24.,r.size.x,clampf(r.size.y*.155,76.,96.))
+	var supplied:float=m.kw if m.powered else 0.
+	var labels:=["Requested","Supplied","Grid loss"]
+	var values:=["%.2f kW"%m.kw,"%.2f kW"%supplied,"%.2f kW"%bus.loss]
+	var colours:=[GOLD,hue,S.SECOND]
+	var meter:=hue
+	var percent:float=supplied/maxf(.001,m.kw)
+	var caption:="Demand supplied" if m.kw>0. else "No demand"
+	var detail:="Grid %03d    /    %.2f kW served of %.2f kW requested"%[bus.id,bus.served,bus.request]
+	if backup:
+		labels=["Stored","Capacity","Load"]
+		values=["%.2f kWh"%local.charge,"%.2f kWh"%local.capacity,"%.2f kW"%m.kw]
+		colours=[BLUE,S.SHELL,GOLD]
+		meter=BLUE
+		percent=local.charge/local.capacity
+		caption="Cabin backup"
+		detail="Off-grid air system"
+	elif bank:
+		var spec:Array=w.net.Grid.STORAGE[m.kind]
+		labels=["Stored","Capacity","Discharge"]
+		values=["%.2f kWh"%m.charge,"%.2f kWh"%spec[0],"%.2f kW"%w.net.grid.bank_draw(id)]
+		colours=[BLUE,S.SHELL,GOLD]
+		meter=BLUE
+		percent=m.charge/spec[0]
+		caption="Charge level"
+		detail="Grid %03d    /    %.2f kW rated discharge"%[bus.id,spec[2]]
+	elif source:
+		labels=["Generation","Grid output","Demand"]
+		values=["%.2f kW"%m.generation,"%.2f kW"%bus.generation,"%.2f kW"%bus.request]
+		colours=[GREEN,S.SHELL,GOLD]
+		meter=GREEN
+		percent=m.generation/maxf(.001,bus.generation)
+		caption="Share of grid output"
+	_meters(b,rail,labels,values,colours)
+	var pos:=Vector2(r.position.x,rail.end.y+39.)
+	b.copy(pos,caption,22,S.SHELL,b.strong)
+	b.copy(pos+Vector2.RIGHT*r.size.x,"%.0f%%"%(percent*100.),22,meter,b.strong,1.)
+	S.band(b,Rect2(pos+Vector2.DOWN*25.,Vector2(r.size.x,12.)),percent,meter,24)
+	S.fit(b,pos+Vector2.DOWN*74.,detail,22,r.size.x,S.TEXT)
+	var start:=pos.y+109.
+	var body:=Rect2(r.position.x,start,r.size.x,r.end.y-start)
+	notes.call(b,body,e.details.guidance)
+	return true

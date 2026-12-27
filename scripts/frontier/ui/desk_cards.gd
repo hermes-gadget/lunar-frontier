@@ -2,7 +2,11 @@ extends RefCounted
 ## Inspectors share one stable lower edge. Their action and amount controls
 ## remain available even when the operator pages through long diagnostics.
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
+const Research:=preload("res://scripts/frontier/ui/research_view.gd")
+const Freight:=preload("res://scripts/frontier/ui/freight_view.gd")
+const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const Sheet:=preload("res://scripts/frontier/ui/order_sheet.gd")
+const RailSurvey:=preload("res://scripts/frontier/ui/rail_survey.gd")
 const Programme:=preload("res://scripts/frontier/ui/programme_view.gd")
 const Process:=preload("res://scripts/frontier/ui/process_view.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
@@ -44,7 +48,8 @@ static func draw(b,outer:Rect2,e:Dictionary)->void:
 	var design:bool=b.page=="build" and key in b.w.works.cards
 	var control:bool=b.page=="tools" and b.tab==0
 	if e.verb!="":
-		S.actions(b,Rect2(r.position.x,r.end.y-61,r.size.x,61.),e,design)
+		var controls:=Rect2(r.position.x,r.end.y-61,r.size.x,61.)
+		if not Links.controls(b,controls,e):S.actions(b,controls,e,design)
 		r=r.grow_individual(0,0,0,-79.)
 	if b.has_amount():
 		_amount(b,Rect2(r.position.x,r.end.y-58,r.size.x,58.))
@@ -55,6 +60,9 @@ static func draw(b,outer:Rect2,e:Dictionary)->void:
 		S.button(b,Rect2(p+Vector2(122,0),Vector2(112,52)),"+","next")
 		b.copy(p+Vector2(254,25),"← →    Adjust",20,S.SECOND)
 		r=r.grow_individual(0,0,0,-70.)
+	if b.page=="dispatch" and b.context.has("survey") and key in ["confirm","obstacle"]:
+		RailSurvey.draw(b,r,e,notes)
+		return
 	if design:
 		_building(b,r,e)
 		return
@@ -67,6 +75,9 @@ static func draw(b,outer:Rect2,e:Dictionary)->void:
 	if b.page=="transfer" and key in ["supply","supply_next","make_room"]:
 		_queued(b,r,e)
 		return
+	if b.page=="loads" and b.power.equipment(b,r,e,notes):return
+	if Research.draw(b,r,e,notes):return
+	if Freight.draw(b,r,e,notes):return
 	if Sheet.draw(b,r,e,pager):return
 	if Programme.draw(b,r,e,notes,pager):return
 	if Process.draw(b,r,e,notes):return

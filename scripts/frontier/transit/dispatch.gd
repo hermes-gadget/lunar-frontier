@@ -189,6 +189,8 @@ func create(a:int,b:int,item:String,via:Array=[])->String:
 	if capacity(line.kind,item)<=0 and not (item=="" and line.kind=="station"):return "Choose cargo within this vehicle's limits"
 	var problem:=_spend(a,line.cost)
 	if not problem.is_empty():return problem
+	# The survey is a placement aid. Only the approved path is permanent.
+	line.erase("bed")
 	var uid:int=w.allocate()
 	line.merge({"id":uid,"item":item,"interval":20,"minimum":0,"enabled":true,
 		"start":time,"next":time,"delivered":0,"arrivals":0,"last":0.,"units":0,

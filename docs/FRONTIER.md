@@ -225,6 +225,8 @@ Use **Find stock** to check existing storage or **Scan seams** to send a new sur
 
 ### A full input bin
 
+If the press shows **Order complete** and the next machine still needs an ingredient, check the receiving depot. The mine may be refilling every slot that a factory frees. Lower the intake limit on raw ore and run a batch that consumes it, or move excess ore to another depot. A limit controls new deliveries and leaves existing stock in place. For a stalled machine queue, use **Review space** to see a transfer before moving anything. Press **P** or click the right stick to open that shortcut.
+
 A mixed queue can fill a workshop with supplies for later orders. Check the next job first. **Make room** lists the surplus solids that can go back in your pack while preserving the parts needed for the next runs. If the pack is too heavy, store some cargo or move the spare fluid by pipe. **Store next order only** then loads what will fit for the earliest unpaid job. Leave room in the output depot for the finished goods.
 
 For a long unattended queue, connect a return belt from the output depot to the same machine. A press or assembly cell short of space can send earlier products to that depot and call them back later. Leave capacity in the depot and check the filter in both directions. The belts still take time to move each piece. Hand-loaded parts stay at the machine.
@@ -272,6 +274,8 @@ Each Tern charges for the recorded grade, distance and cargo mass, including a r
 Freight reserves receiving space for loads already aboard. A local belt or a manual transfer can still fill that space before the vehicle arrives. Clear stock at the destination or recall the vehicle to return the remaining cargo. Change a Tern route by recalling the fleet, recording a new drive between the same two exchanges, then choosing **Service → Use latest drive**.
 
 ### Switchback electric rail
+
+The **Commission** chart follows the train from left to right. The grey profile is ground, the bright line is track and dashed marks are signals. Inspect the steepest grade and tallest support before spending rail packs. The supports can lift a sleeper up to 55 cm to clear a low shoulder. A sustained 14% grade and a 29 m support are the limits. For a red cross, choose **Pin obstruction** to visit the cut, or **Change route** to keep the current waypoints and try another approach. Allow a clear bore at least 3 m wide and 3.6 m tall. Review the final cost at the origin.
 
 1. Power a station at each end. Budget 2.4 kW per station plus traction. Bring four frames, two motors and two cables per train to the origin. The track bill depends on the route. Use depots for solids or reservoirs for liquids within 22 m of each platform.
 2. Place signals at bends before building the line. In **Freight** choose an origin, load and destination. Add signals in travel order on the Signals tab before reviewing the alignment. Block signals separate trains until the last car clears. A path interlock reserves the way ahead before a train enters the approach. Routes that cross at grade share a reservation.

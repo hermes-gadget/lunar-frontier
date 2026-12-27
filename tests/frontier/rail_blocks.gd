@@ -4,6 +4,36 @@ extends "res://tests/frontier/transit.gd"
 class Bridge extends Yard:
 	func floor_at(p:Vector3)->float:return 8. if p.y>6. else 0.
 
+class Embankment extends Yard:
+	var height_m:=.68
+	var roof:=false
+	func floor_at(p:Vector3)->float:
+		return height_m if p.x>42. and p.x<56. and p.z>1. else 0.
+	func solid(p:Vector3)->bool:
+		return p.y<floor_at(p) or (roof and p.x>61. and p.x<67. and p.y>2.)
+
+func _bed()->void:
+	var site:=Embankment.new()
+	var path:=[Vector3.ZERO,Vector3(100,0,0)]
+	var track:Dictionary=Dispatch.Profile._rail(site,path)
+	expect(not track.has("error"),"Level a modest high shoulder across both rails")
+	if track.has("path"):
+		var peak:=0.
+		for i in range(1,track.path.size()):
+			var p:Vector3=track.path[i]
+			var step:Vector3=p-track.path[i-1]
+			peak=maxf(peak,p.y)
+			expect(absf(step.y)<=.14*step.slide(Vector3.UP).length()+.00001,"Keep eased grade under the 14 percent limit")
+		expect(peak>.68 and peak<1. and is_equal_approx(track.path[0].y,.44),"Shims apply locally")
+	site.height_m=1.2
+	track=Dispatch.Profile._rail(site,path)
+	expect(track.has("obstruction") and track.obstruction.z>1. and track.fault_index>0,"A high bank still needs a cut or signal")
+	site.height_m=0.
+	site.roof=true
+	track=Dispatch.Profile._rail(site,path)
+	expect(track.has("obstruction") and track.obstruction.x>61.,"A low tunnel roof cannot be treated as ballast")
+	site.free()
+
 var metered:=0.
 var feed:={}
 
@@ -325,6 +355,7 @@ func _road()->void:
 	expect(d.fleet[tern.id].mode=="home" and d.delivered.get("ore")==42 and w.net.machines[6].stock.get("ore")==42,"Tern clears the crossing and unloads once after a cold restart")
 
 func _run():
+	_bed()
 	_crossing()
 	_bridge()
 	_followers()

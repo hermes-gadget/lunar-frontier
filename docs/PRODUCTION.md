@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Freight inspectors follow a recorded route or live train and show cargo, destination capacity and charging. The forecast covers a six-minute window or a full shift. Research compares the actual recipe inputs, outputs, energy per item and rates side by side. Dispatch previews the elevation from the train's own path. The temporary survey data stays out of the running fleet and saves.
+
 The title responds to the newest valid save. [Hearth and Harrier](../art/identity/README.md) were photographed from a single playable colony. The original fixed-lander photograph lives outside the runtime. Both texture crops keep the ground contacts and the skyline at 4:3 through 32:9.
 
 The player-input route reaches its first docking from real production. It restores the original lift and uses a return loop for bulky parts, leaves pressure and power active through a working shift, loads two propellants separately and audits the paid manifest on restart. The two repeat services are the next campaign checks.

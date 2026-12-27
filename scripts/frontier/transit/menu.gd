@@ -6,6 +6,9 @@ const INFO:=Color("edc38e")
 const LIVE:=Color("7fdbe2")
 const DULL:=Color("b8c0c0")
 
+static func _count(n:int,noun:String)->String:
+	return "%d %s"%[n,noun if n==1 else noun+"s"]
+
 
 func _open(panel,fields:Dictionary)->void:
 	panel.open("dispatch",fields,true)
@@ -138,9 +141,9 @@ func _line(panel,line:Dictionary)->void:
 		var quote:Dictionary=d.rail_cost(line,line.item)
 		if line.item=="":
 			tally="%d rides"%line.get("passengers",0)
-			report="%s to %s   ·   %.0f m\n%d trains   ·   ~%d s one way"%[d.label(line.a),d.label(line.b),line.length,count,ceili(quote.out)]
+			report="%s to %s   ·   %.0f m\n%s   ·   ~%d s one way"%[d.label(line.a),d.label(line.b),line.length,_count(count,"train"),ceili(quote.out)]
 		else:report+="\nUp to %.1f/min per full train on a clear line"%quote.rate
-		report+="\n\n%d blocks   ·   %d junctions   ·   %d held"%[line.blocks.size()-1,d.rail.zones[line.id].size(),holds]
+		report+="\n\n%s   ·   %s   ·   %d held"%[_count(line.blocks.size()-1,"block"),_count(d.rail.zones[line.id].size(),"junction"),holds]
 		if holds:
 			note=waiting
 			report+="\n"+waiting
@@ -200,12 +203,19 @@ func _builder(panel,c:Dictionary)->void:
 				var free:int=d.room(pt.id,c.item)
 				var desc:="%d free cargo spaces at destination."%free if c.item!="" else "Seat only. No cargo store required."
 				panel.row("target/%d"%pt.id,d.label(pt.id),"%.0f m"%origin.pos.distance_to(pt.pos),
-					desc+" %d signal waypoints. Check materials and alignment on the next page."%via.size(),"Review","Pin")
+					desc+" "+_count(via.size(),"signal waypoint")+". Check materials and alignment on the next page.","Review","Pin")
 			if panel.rows.is_empty():panel.row("back","No matching stop","Build a second stop","Power both stations. No cargo storage required." if c.item=="" else "Both stops require grid power and storage within 22 m.","Back")
 		return
 	panel.heading("Commission","FREIGHT CONTROL",["Review"],false)
 	var proposal:Dictionary=c.proposal
+	if proposal.has("bed") and not c.has("survey"):
+		c.survey=d.Profile.elevations(proposal)
 	if proposal.error!="":
+		if proposal.has("obstruction"):
+			panel.row("obstacle",proposal.fault,"%.0f m from %s"%[c.survey.fault_metres,d.label(a)],proposal.error,
+				"Pin obstruction","Change route","",INFO)
+			panel.row("back","Change destination",_count(via.size(),"signal"),"Choose another destination or add signal waypoints to bypass the marked section.","Back")
+			return
 		panel.row("back","Cannot dispatch","","%s"%proposal.error,"Back")
 		return
 	var fuel:=""
@@ -224,11 +234,14 @@ func _builder(panel,c:Dictionary)->void:
 	elif origin.kind=="station":
 		var quote:Dictionary=d.rail_cost(proposal,c.item)
 		seconds=quote.out
-		fuel="\n\n%d blocks   ·   ~%.3f kWh round trip\nPeak station loads   %.1f / %.1f kW"%[proposal.blocks.size()-1,quote.energy,d.cards.station.kw+d.motor.rating(origin),d.cards.station.kw+d.motor.rating(d.stops[c.b])]
-		fuel+="\nClear route estimate with dedicated feeds. Change traction limits in Schedule."
+		fuel="~%.3f kWh round trip   ·   %.1f / %.1f kW peak at stations"%[quote.energy,d.cards.station.kw+d.motor.rating(origin),d.cards.station.kw+d.motor.rating(d.stops[c.b])]
+		if c.has("survey"):
+			c.survey.seconds=seconds
+			c.survey.draw=fuel
+		fuel="\n\n"+fuel+"\nClear route estimate with dedicated feeds. Change traction limits in Schedule."
 	var msg:=_supplies(a,proposal.cost)+fuel
 	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(seconds)],msg,"Commission","Pin origin","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
-	panel.row("back","Change destination","%d signals"%via.size(),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
+	panel.row("back","Change destination",_count(via.size(),"signal"),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
 
 
 func _control(panel,line:Dictionary)->void:
@@ -343,6 +356,10 @@ func invoke(panel,id:String,aux:bool)->void:
 		if d.stops.has(a):_pin(panel,d.stops[a].pos,d.label(a))
 		return
 	match action:
+		"obstacle":
+			if aux:panel.back()
+			else:_pin(panel,c.proposal.obstruction,"Track   /   "+c.proposal.fault)
+			return
 		"kit":panel.child("plan",{"item":"hauler","n":1})
 		"stop","via","target":
 			if not d.stops.has(uid):return

@@ -95,6 +95,7 @@
 | F89 | A thermal trip appeared as a 20 kW shortage and the Gateway watch appeared to reset after docking. | Show the temperature, reset point and cooling forecast. Start displaying the five-minute watch when the final era begins. |
 | F90 | The display recovery baseline could retain an earlier VSync state. | Read the active driver state when opening settings. Checked timeout, cancellation, failed writes and unsupported modes on Xvfb. |
 | F91 | When frames were running without drawing, a fixed frame count could expire before the loading threads finished. | Bound the test by elapsed time and yield during asynchronous loading. Restarted the Low campaign from the assembly checkpoint and completed the flight. |
+| F92 | A straight alignment could reject a whole mine approach because the uphill end of one sleeper clipped a low shoulder. The operator could only read coordinates. | Fit short adjustable feet, reapply the grade limit, check all three cross-section samples and mark the first unresolved cut on the distance plot and map. |
 
 ## Original campaign archive
 
