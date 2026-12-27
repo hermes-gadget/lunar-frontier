@@ -453,6 +453,13 @@ func adjust(by:int)->void:
 		if page=="packing" and current().id.begins_with("design/"):limit=100
 		if page=="intake":limit=w.net.machines[subject()].capacity
 		var before:=quantity()
+		# All follows the selected stack, including after a tab change.
+		# Convert it to an actual count before subtracting any units.
+		if before==99999 and by<0 and manifest.active(self):
+			var row_id:String=current().get("id","")
+			if row_id.begins_with("stack/"):
+				var source:=subject() if page=="transfer" and tab==0 else 1
+				before=w.ops.stock(source).get(row_id.trim_prefix("stack/"),0)
 		if before>limit:before=limit if by<0 else 0
 		context.n=clampi(before+by,1,limit)
 		if context.has("quarters"):

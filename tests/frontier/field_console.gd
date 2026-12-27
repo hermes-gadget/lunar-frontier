@@ -107,6 +107,26 @@ func _pack()->void:
 	verify(b.quantity()==last,"Release stops repeats")
 	await pad(JOY_BUTTON_RIGHT_STICK)
 	verify(b.quantity()==99999,"All parcels on controller")
+	await _step(JOY_AXIS_TRIGGER_LEFT)
+	verify(b.quantity()==2,"All minus one follows the selected three-unit ore stack")
+	await pad(JOY_BUTTON_RIGHT_STICK)
+	if not await click("prev"):return
+	verify(b.quantity()==2,"Pointer subtracts from the real count")
+	for state in [true,false]:
+		var all_key:=InputEventKey.new()
+		all_key.physical_keycode=KEY_A
+		all_key.keycode=KEY_A
+		all_key.ctrl_pressed=true
+		all_key.pressed=state
+		event(all_key)
+		await wait()
+	verify(b.quantity()==99999,"Ctrl A selects all")
+	await tap(KEY_MINUS)
+	verify(b.quantity()==2,"Minus uses the selected stack on the keyboard")
+	await pad(JOY_BUTTON_RIGHT_STICK)
+	if not await click("ten_less"):return
+	verify(b.quantity()==1,"A coarse step stops at one")
+	await pad(JOY_BUTTON_RIGHT_STICK)
 	if not await click("all"):return
 	verify(b.quantity()==1,"Reset to one by mouse")
 	if not await click("row/stack/plate"):return

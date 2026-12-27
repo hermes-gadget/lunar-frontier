@@ -40,7 +40,7 @@ Open the pack with **I** or **D-pad right**. Click a stack to inspect it. Moving
 
 - **WASD** or the **D-pad** moves between stacks. **F** or the right stick horizontally changes the material family. **Z** or the right stick vertically sorts by name, total mass or unit count. Click the sort control beside the family filters for the same choices.
 - **U** or a left-stick click opens uses for a selected material. Follow an ingredient to a recipe or design and go back to the same stack.
-- Change the amount with the left and right arrows or the triggers. Type a quantity and press **Enter** to set it. **Ctrl+A** or a right-stick click selects the whole stack. Review the quantity before dropping cargo or transferring it.
+- Change the amount with the left and right arrows or the triggers. Type a quantity and press **Enter** to set it. **Ctrl+A** or a right-stick click selects the whole stack. Subtract one to leave one behind. The move button shows how many fit. Review the quantity before dropping cargo or transferring it.
 - At a hold, **Shift+click**, **Shift+Enter** or a left-stick click moves spare stock. This shortcut leaves reserved inputs in the machine. Choosing an explicit quantity lets you take those inputs if you need them elsewhere.
 
 After tracking an order, open **Inventory → Nearby → Collect tracked parts**. Confirm the preview to fill your pack from a parked Kestrel within 10 m, depots within 12 m and cases within 9 m, in that order. The list credits what you carry and reserves space for the field tool. It skips fluids, discoveries and machines. Visit another hold to collect the balance. You can also search **Nearby** by contents, including individual stacks inside mixed cases.

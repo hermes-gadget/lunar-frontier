@@ -152,6 +152,7 @@
 | F146 | The input trace drew a belt from an unrelated press for reduction drives already made inside the cell. | Only trace incoming routes for unmet or moving inputs. Keep committed parts at their owning machine. Locations opens real stock and active jobs without replacing a pin. |
 | F147 | A loaded Tern drove through Kestrel on the real Frost Basin road. The first braking fix allowed creeping and hard stops. | Check both vehicles and drawbar in 3D against the road, refine the first conflict, hold without taking a second load and expose a rover pin in Fleet. |
 | F148 | The route graphic hid named exchanges behind generic stop numbers. The schedule said fewer units could go than the minimum shown. | Use each exchange name on the diagram and state the actual outward minimum separately from the return rule. |
+| F149 | Subtracting one from All selected 9,998 units even for a stack of 25. A smaller stack moved in full. | Resolve the selected material and current source on the first subtraction. Keep All dynamic while it remains selected. Verify both directions at depot 014 and keyboard, controller and pointer input. |
 
 ## Original campaign archive
 
