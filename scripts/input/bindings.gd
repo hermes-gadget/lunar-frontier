@@ -270,12 +270,46 @@ static func released(event: InputEvent, op: String) -> bool:
 
 
 func key_name(op: String) -> String:
-	var code: int = keys[op]
+	return _key_label(keys[op])
+
+
+static func _key_label(code:int)->String:
 	if code<0:
 		return MOUSE_LABELS.get(-code,"M%d" % -code)
 	if DisplayServer.get_name()=="headless": return OS.get_keycode_string(code as Key)
 	var local := DisplayServer.keyboard_get_keycode_from_physical(code as Key)
 	return OS.get_keycode_string(local if local != KEY_NONE else (code as Key))
+
+
+## Survey stays held until release. Back must still cancel the wheel.
+## Each has its own spare in case both scanner shortcuts are occupied.
+func _scan_code(op:String,controller:bool)->int:
+	var profile:=buttons if controller else keys
+	var code:int
+	if op=="seams":code=JOY_BUTTON_X if controller else KEY_TAB
+	else:code=JOY_BUTTON_Y if controller else KEY_F
+	var first:int=JOY_BUTTON_RIGHT_SHOULDER if controller else KEY_G
+	var second:int=JOY_BUTTON_LEFT_SHOULDER if controller else KEY_R
+	if code==profile.survey:return second if first==profile.back else first
+	if code==profile.back:return first if second==profile.survey else second
+	return code
+
+
+func scan_action(event:InputEvent)->String:
+	var code:int
+	if event is InputEventJoypadButton and event.pressed:code=event.button_index
+	elif event is InputEventKey and event.pressed and not event.echo:
+		code=event.physical_keycode if event.physical_keycode else event.keycode
+	else:return ""
+	var controller:=event is InputEventJoypadButton
+	if code==_scan_code("seams",controller):return "seams"
+	if code==_scan_code("stock",controller):return "stock"
+	return ""
+
+
+func scan_hint(op:String)->String:
+	var code:=_scan_code(op,pad)
+	return PAD_LABELS[code] if pad else _key_label(code)
 
 
 ## The same physical control has different jobs in the field and with a

@@ -2,6 +2,7 @@ extends "res://tests/frontier/roadheader.gd"
 ## A field shortcut may use a free key. An assigned key belongs to the
 ## configured action, including while projecting a piece or a Mole pass.
 const MOVE:={"north":KEY_UP,"south":KEY_DOWN,"west":KEY_LEFT,"east":KEY_RIGHT}
+const Figure:=preload("res://scripts/frontier/ui/manual/figures.gd")
 
 func _send(e:InputEvent)->void:
 	Input.parse_input_event(e)
@@ -20,6 +21,67 @@ func _press(k:Key,down:=true,repeat_key:=false)->void:
 func _tap(k:Key)->void:
 	_press(k)
 	_press(k,false)
+
+func _scanner_event(controller:bool,code:int,down:=true)->void:
+	if controller:
+		var e:=InputEventJoypadButton.new()
+		e.button_index=code as JoyButton
+		e.pressed=down
+		_send(e)
+	elif code<0:
+		var e:=InputEventMouseButton.new()
+		e.button_index=(-code) as MouseButton
+		e.pressed=down
+		_send(e)
+	else:_press(code as Key,down)
+
+func _survey_pair(controller:bool,trigger:int,cancel:int,seams:int,stock:int)->void:
+	controls.reset()
+	controls.rebind("survey",trigger,controller)
+	controls.rebind("back",cancel,controller)
+	var seam_label:String=controls.PAD_LABELS[seams] if controller else OS.get_keycode_string(seams as Key)
+	var stock_label:String=controls.PAD_LABELS[stock] if controller else OS.get_keycode_string(stock as Key)
+	var pair:=seam_label+" / "+stock_label
+	w.wheel.seam=false
+	w.pulse=0.
+	for code in [cancel,seams,stock]:
+		_scanner_event(controller,trigger)
+		w.elapsed+=.25
+		w.wheel._process(0.)
+		check(w.wheel.visible and w.wheel.materials,"Survey held "+pair)
+		check(Figure.binding(w.book,"seams")==seam_label and Figure.binding(w.book,"stock")==stock_label,"Manual controls "+pair)
+		_scanner_event(controller,code)
+		if code==seams and not controller:_press(code,true,true)
+		_scanner_event(controller,code,false)
+		if code==seams:check(w.wheel.visible and w.wheel.seam,"Seams toggled once "+pair)
+		_scanner_event(controller,trigger,false)
+		check(w.wheel.pressed_at<0. and not w.wheel.visible,"Wheel released "+pair)
+		if code==cancel:check(not w.wheel.seam and not w.book.visible and w.pulse==0.,"Cancel without scanning "+pair)
+		if code==seams:check(w.pulse>0.,"Release commits scan "+pair)
+		if code==stock:
+			check(w.book.visible and w.book.page=="sources" and w.book.context.item=="zircon" and w.pulse==0.,"Find stock without scanning "+pair)
+			w.book.close()
+		w.pulse=0.
+	w.wheel.seam=false
+	_scanner_event(controller,trigger)
+	_scanner_event(controller,trigger,false)
+	check(("Hold "+controls.hint("survey")+" + "+stock_label+" ") in w.visor.sub,"Stock prompt "+pair)
+
+func _scanner()->void:
+	w.career.era=4
+	w.pilot.preferred="zircon"
+	var id:=w.next_id
+	w.make_cache({"zircon":1},w.actor.position+Vector3.RIGHT*2.)
+	_survey_pair(false,KEY_G,-MOUSE_BUTTON_RIGHT,KEY_TAB,KEY_F)
+	_survey_pair(false,KEY_F,KEY_TAB,KEY_R,KEY_G)
+	_survey_pair(false,KEY_TAB,KEY_F,KEY_G,KEY_R)
+	_survey_pair(false,KEY_TAB,KEY_G,KEY_R,KEY_F)
+	_survey_pair(true,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y)
+	_survey_pair(true,JOY_BUTTON_Y,JOY_BUTTON_X,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER)
+	_survey_pair(true,JOY_BUTTON_X,JOY_BUTTON_Y,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_LEFT_SHOULDER)
+	_survey_pair(true,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_Y,JOY_BUTTON_X,JOY_BUTTON_RIGHT_SHOULDER)
+	w.remove_cache(id)
+	controls.reset()
 
 func _wheel(choice:String)->void:
 	_press(KEY_Q)
@@ -146,6 +208,7 @@ func _run()->void:
 	_field()
 	_hotbars()
 	_project()
+	_scanner()
 	_pass()
 	w.free()
 	mix.stand_down()

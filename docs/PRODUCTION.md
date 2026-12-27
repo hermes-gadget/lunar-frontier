@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Scanner shortcuts now move to a free key when the player assigns Survey or Put away to a scanner control. The field manual, visor and wheel all use the same choices.
+
 Rock and gravel detail now controls its own draw radius. A newly built Kestrel uses the selected lamp shadows immediately. First-person suit visibility follows the player into the cab and the yoke keeps moving when the gloves are hidden.
 
 The packager verifies the archived bytes against the manifest and compares the game data, guides, notices and benchmark across platforms before making the pair available.

@@ -579,7 +579,7 @@ func scan()->void:
 	if not wheel.seam and natural>80.:
 		var saved:Dictionary=wheel.Locator.summary(self,pilot.preferred).get(pilot.preferred,{})
 		if not saved.is_empty() and saved.nearest+40.<natural:
-			result="Stock at %s   ·   Hold %s + %s   Find stock"%[wheel.distance_text(saved.nearest),controls.hint("survey"),"Y" if controls.pad else "F"]
+			result="Stock at %s   ·   Hold %s + %s   Find stock"%[wheel.distance_text(saved.nearest),controls.hint("survey"),controls.scan_hint("stock")]
 	var method:String=book.Seam.method(self,pilot.preferred)
 	visor.notify(item(pilot.preferred)+"  /  "+method,result,4.,true)
 

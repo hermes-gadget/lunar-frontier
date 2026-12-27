@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Remapped scanner.** All 165 `field_shortcuts` checks passed on the merged code. The eight key and gamepad layouts cover held input, cancel, release, key repeat, display hints, seams and the source of a real stock search. `handbook` passed 501, `manual_lookup` 170, `field_dial` 22 and `quick_build` 36. In a separate accelerated run Jolt briefly exhausted its job pool in `ankle_steps`. It waited and passed all 44 checks. The clean import and previous ordinary-time runs had no such warning.
+
 **Independent graphics settings.** The first test failed eight checks. Low and Ultra rock detail both drew 52 batches on Low terrain. With separate controls, the same camera now draws 52 and 382 batches without rebuilding terrain or changing nearby collision bodies. All 24 checks passed, including changing the lighting before Kestrel exists and steering with hidden gloves. The Low rollout replay passed 21 checks with a downward look at the yoke, gloves off, then gloves on. The grip rig passed 1,262 checks. Clasts, ankle steps, geography, caverns, roadheader, clearance and rover order passed 50, 44, 757, 1,743, 145, 45 and 204 checks. The sandbox berth regression now compares each debit with the actual inventory loss and accounts for the cartridge as 300 gas units. It passed all 95 checks in the clean import.
 
 **Depot quote.** The clean suite exposed an obsolete unpadded depot name. Capturing the actual Tern quote showed `Depot 005`, 100 ore and the one drive kit still in stock. The corrected `transit` regression additionally checks the full receipt source and the unchanged pack and depot before commissioning. All 73 checks passed against both the working source and the isolated import.

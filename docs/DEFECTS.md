@@ -178,6 +178,7 @@
 | F172 | Editing the field guide during an early test export produced different Linux and Windows copies. | Check all shared files across both platforms. Reject changed, missing or added ZIP entries and preserve each platform’s launch instructions. |
 | F173 | Terrain geometry overrode the separate rock and gravel detail setting. Applying unrelated preferences rebuilt the ground mesh. | Separate the two controls at initialisation and on Apply. Rebuild only the affected batches. |
 | F174 | Kestrel ignored hidden gloves and initial headlamp shadows followed vehicle model detail. | Apply display choices when assembling the rover and in the occupied cockpit. Keep steering and cockpit controls live while hiding the suit. |
+| F175 | Remapping Survey to Y could display Hold Y + Y. Binding Survey or Put away to Tab or X could make the seams filter inaccessible while scanning. | Resolve distinct shortcuts for the current device while protecting the hold and cancel actions. Test the resulting input events and on-screen hints. |
 
 ## Original campaign archive
 

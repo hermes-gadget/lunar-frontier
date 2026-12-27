@@ -142,12 +142,18 @@ func feed(event:InputEvent)->void:
 		return
 	if not visible:return
 	if quick and dial.feed(self,event):return
-	if (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y):
-		if materials:
+	if materials:
+		var action:String=w.controls.scan_action(event)
+		if action=="seams":
+			_toggle_seam()
+			return
+		if action=="stock":
 			var key:String=options[index]
 			dismiss()
 			w.book.open("sources",{"item":key})
-		elif quick:dial.assign(self)
+			return
+	elif (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y):
+		if quick:dial.assign(self)
 		else:quick_build()
 		return
 	if event is InputEventMouseMotion:
@@ -163,12 +169,10 @@ func feed(event:InputEvent)->void:
 		elif event.keycode>=KEY_1 and event.keycode<KEY_1+mini(9,options.size()):_focus(event.keycode-KEY_1,true)
 		elif event.keycode in [KEY_RIGHT,KEY_DOWN]:_focus(index+1,true)
 		elif event.keycode in [KEY_LEFT,KEY_UP]:_focus(index-1,true)
-		elif event.keycode==KEY_TAB and materials:_toggle_seam()
 		elif event.keycode in [KEY_ENTER,KEY_KP_ENTER]:accept()
 	if event is InputEventJoypadButton and event.pressed:
 		if event.button_index in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_DOWN]:_focus(index+1,true)
 		elif event.button_index in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_UP]:_focus(index-1,true)
-		elif event.button_index==JOY_BUTTON_X and materials:_toggle_seam()
 		elif event.button_index==JOY_BUTTON_A:accept()
 
 func _toggle_seam()->void:
@@ -272,8 +276,8 @@ func _controls()->void:
 	var pad:bool=w.controls.pad
 	var actions:=[[w.controls.hint(_trigger),"Release to scan" if materials else "Release to use"]]
 	if materials:
-		actions.append(["X" if pad else "Tab","All deposits" if seam else "Seams only"])
-		actions.append(["Y" if pad else "F","Find stock"])
+		actions.append([w.controls.scan_hint("seams"),"All deposits" if seam else "Seams only"])
+		actions.append([w.controls.scan_hint("stock"),"Find stock"])
 	else:
 		actions.append(["Y" if pad else "F","Quick build"])
 	actions.append([w.controls.hint("back"),"Cancel"])

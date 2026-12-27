@@ -6,12 +6,11 @@ const BLUE:=Color("296893")
 
 static func binding(b,key:String)->String:
 	var pad:bool=b.inputs.pad
-	# Only menu navigation and the open wheel's secondary buttons are
-	# fixed. In the field, ask the active input profile on every redraw.
+	# Menu navigation is fixed. Field and scanner shortcuts follow the
+	# active input profile on every redraw.
 	match key:
 		"tabs":return "LB RB" if pad else "Q E"
-		"seams":return "X" if pad else "Tab"
-		"stock":return "Y" if pad else "F"
+		"seams","stock":return b.inputs.scan_hint(key)
 		"bar_edit":return "LS click" if pad else "H"
 		"bar_name":return "Y" if pad else "R"
 		"bar_clear":return "RS click" if pad else "Del"
