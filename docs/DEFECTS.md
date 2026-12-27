@@ -123,6 +123,10 @@
 | F117 | An isolated Hearth showed a dead bus in the atlas while the internal reserve still supplied the cabin. | Show the measured built-in backup in both atlas filters and Field stations. Check from a restored Frost Basin campaign. |
 | F118 | Delivering the last requirement left a completed page open until the next campaign tick. | Evaluate the completed order on the delivery tick. A new chapter appears immediately and a cold restore retains exactly one receipt. |
 | F119 | Copying a process line discarded operating settings. | Carry configured speed, priority, reserve floor, heat guard and branch order into the plan. Leave charge, materials, temperature and pauses at the original site. Recheck settings before paying. |
+| F120 | An industrial hall sealed before its air plant was installed could leave its controls unreachable. | Permit a dry auxiliary-lock crossing only when both spaces are empty and the gas supply is isolated. Offer external air and cell service at the docking wall. |
+| F121 | A full hall had no controlled way to recover air before changing its shell. | Require an empty hall and locks, available storage and power. Hold vacuum until the operator requests a refill. Protect live boundaries throughout the transaction. |
+| F122 | A large pressure estimate repeated its full enclosure survey on menu refresh. | Keep the geometric survey until the building or network changes. Recheck local supply, occupants and gas and independently reconstruct the order on confirmation. |
+| F123 | A new operator faced a long manufacturing list without seeing the machine queue shortcut. | Show a batch hint on applicable factory plans and point to Tracked at the machine. |
 
 ## Original campaign archive
 

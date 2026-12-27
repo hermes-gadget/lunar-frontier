@@ -3,11 +3,13 @@ extends "res://scripts/frontier/hab/layout.gd"
 ## Dormant rooms use the same mass and energy rules as occupied rooms.
 const Enclosure := preload("res://scripts/frontier/hab/enclosure.gd")
 const Lift := preload("res://scripts/frontier/hab/pressure_lift.gd")
+const Recovery:=preload("res://scripts/frontier/hab/reclamation.gd")
 const CELL_KWS := 3600.
 const CHARGE_MAX := 3.*CELL_KWS
 const LOCK_VOLUME := 18.
 const AIR_PACK := {"air":100.,"cartridge":300.}
 const START_AIR := 300.
+const FLOW_PER_PLANT:=25.
 const VOLUME := {"hearth":144.,"crew_wing":200.,"workshop":200.}
 const TRANSIT := ["hearth","airlock"]
 var hull := Enclosure.new()
@@ -153,7 +155,7 @@ func _update()->void:
 				var size:=dims_local(p)
 				zones[id]=_new_zone(VOLUME.get(p.kind,size.x*size.z*size.y))
 			owners[id]=id
-		if family in ["module","lock"] or p.kind=="bulkhead":
+		if family in ["module","lock"] or p.kind in Catalog.DOCKS:
 			links[id]={}
 			for s in sockets(p):
 				var key:=Enclosure.key(s.pos)
@@ -177,7 +179,7 @@ func _update()->void:
 			if owner:owners[id]=owner
 	for id in zones:
 		if circuits_by_zone.has(id):continue
-		var circuit:={"rooms":[],"sources":[],"volume":0.,"tanks":0,"active":false,"draw":0.}
+		var circuit:={"rooms":[],"sources":[],"locks":[],"volume":0.,"tanks":0,"active":false,"draw":0.}
 		var queue:=[id]
 		while not queue.is_empty():
 			var here:int=queue.pop_back()
@@ -200,6 +202,9 @@ func _update()->void:
 		# the last physical state of each supply until the next grid step.
 		circuit.active=not circuit.sources.is_empty() and circuit.sources.all(func(source):return state[source].power)
 		circuits[id]=circuit
+	for id in links:
+		if pieces[id].kind=="airlock" and owners.get(id,0)<0:
+			_circuit(id).locks.append(id)
 
 func _circuit(id:int)->Dictionary:
 	var zone:int=owners.get(id,id)
@@ -224,17 +229,26 @@ func supply(id:int,item:String,amount:int)->int:
 		unit.charge+=CELL_KWS*accepted
 		return accepted
 	if AIR_PACK.has(item):
+		if Recovery.selected(self,_circuit(id)):return 0
 		var count:=clampi(floori((_capacity(source)-unit.reserve)/AIR_PACK[item]),0,amount)
 		unit.reserve+=AIR_PACK[item]*count
 		return count
 	return 0
 
+static func circulation(volume:float,rooms:=1)->float:
+	return .5*rooms+.004*volume
+
+static func pump_load(volume:float)->float:
+	return .25+.003*volume
+
 func _draw(c:Dictionary)->float:
-	var load:float=.5*c.rooms.size()+.004*float(c.volume)
+	if Recovery.selected(self,c):
+		return circulation(c.volume)+pump_load(c.volume) if zones[c.rooms[0]].air>.001 else .05*c.sources.size()
+	var load:=circulation(c.volume,c.rooms.size())
 	for zone in c.rooms:
 		var z:Dictionary=zones[zone]
 		if zone>0 and pieces[zone].kind=="shaft" and state[zone].lift!=Lift.target(state[zone]):load+=Lift.MOTOR_KW
-		if z.air<z.volume-.01 and z.leak==null:load+=.25+.003*z.volume
+		if z.air<z.volume-.01 and z.leak==null:load+=pump_load(z.volume)
 		load+=.49*z.crew
 	return load
 
@@ -282,6 +296,7 @@ func _lock_reserve(c:Dictionary)->float:
 	for source in c.sources:
 		if pieces[source].kind=="hearth":
 			reserve+=maxf(0.,LOCK_VOLUME-state[source].chamber)
+	for lock in c.locks:reserve+=maxf(0.,LOCK_VOLUME-state[lock].chamber)
 	return reserve
 
 func _recover(c:Dictionary,amount:float)->void:
@@ -316,13 +331,21 @@ func _step_air(c:Dictionary,dt:float,power:Dictionary)->void:
 	# cannot dump a working home's atmosphere into an unfinished branch.
 	var stored:float=-_lock_reserve(c)
 	for source in c.sources:stored+=state[source].reserve
-	var flow:float=minf(25.*c.sources.size()*dt,maxf(0.,stored))
+	var flow:float=minf(FLOW_PER_PLANT*c.sources.size()*dt,maxf(0.,stored))
+	var evacuating:=Recovery.selected(self,c)
+	# Finish an EVA maintenance crossing before a newly fed plant can
+	# start filling the empty hall behind the open inner door.
+	for lock in c.locks:
+		if state[lock].inner>0. and state[lock].chamber<=.001:flow=0.
 	for id in c.rooms:
 		var z:Dictionary=zones[id]
 		if z.leak!=null:
 			var lost:=minf(z.air,z.volume*dt*.08)
 			z.air-=lost
 			vented+=lost
+			continue
+		if evacuating:
+			Recovery.step(self,c,z,dt)
 			continue
 		if c.active:
 			var filled:=_take_gas(c,minf(z.volume-z.air,flow))
@@ -403,6 +426,16 @@ func accessible(id:int,slot:int)->bool:
 		if not Lift.docked(state[peer],height-pieces[peer].pos.y>2.):return false
 	return true
 
+func _vacuum_crossing(id:int)->bool:
+	# Newly sealed factory. Both spaces must be empty and isolated from
+	# incoming gas. A partly filled or unsafe pressure room stays locked.
+	var owner:int=owners.get(id,0)
+	if owner>=0 or zones[owner].air>.001 or state[id].chamber>.001:return false
+	if Recovery.selected(self,_circuit(id)):return true
+	for source in _circuit(id).sources:
+		if state[source].reserve>.001:return false
+	return true
+
 func _step_lock(id:int,dt:float,occupants:Array)->void:
 	var p:Dictionary=pieces[id]
 	var lock:Dictionary=state[id]
@@ -423,7 +456,8 @@ func _step_lock(id:int,dt:float,occupants:Array)->void:
 	var speed:=dt*(.5 if lock.manual else 1.7)
 	var circuit:=_circuit(id)
 	var safe:=owners.has(id) and _safe(zones[owners[id]])
-	if lock.target==1 and (not owners.has(id) or (not safe and not lock.egress)):lock.target=0
+	var dry:bool=lock.target==1 and _vacuum_crossing(id)
+	if lock.target==1 and (not owners.has(id) or (not safe and not lock.egress and not dry)):lock.target=0
 	if lock.target!=1 and not at_inner:lock.inner=move_toward(lock.inner,0.,speed)
 	if lock.target!=-1 and not at_outer:lock.outer=move_toward(lock.outer,0.,speed)
 	if lock.target==-1 and lock.inner==0.:
@@ -432,7 +466,7 @@ func _step_lock(id:int,dt:float,occupants:Array)->void:
 		lock.chamber-=recovered
 		if lock.chamber<=.001:lock.outer=move_toward(lock.outer,1.,speed)
 	if lock.target==1 and lock.outer==0.:
-		var gas:=_take_gas(circuit,minf(LOCK_VOLUME-lock.chamber,speed*9.))
+		var gas:=0. if dry else _take_gas(circuit,minf(LOCK_VOLUME-lock.chamber,speed*9.))
 		lock.chamber+=gas
 		if gas<=0. and lock.egress and owners.has(id):
 			# A resident can always get out. Equalise a depleted installation
@@ -441,7 +475,7 @@ func _step_lock(id:int,dt:float,occupants:Array)->void:
 			var borrowed:=minf(minf(LOCK_VOLUME-lock.chamber,speed*9.),room.air)
 			room.air-=borrowed
 			lock.chamber+=borrowed
-		if lock.chamber>=LOCK_VOLUME-.001 or (lock.egress and zones[owners[id]].air<=.001):
+		if dry or lock.chamber>=LOCK_VOLUME-.001 or (lock.egress and zones[owners[id]].air<=.001):
 			lock.inner=move_toward(lock.inner,1.,speed)
 
 func tick(dt:float,power:Dictionary={},occupants:Array=[])->void:
@@ -451,6 +485,10 @@ func tick(dt:float,power:Dictionary={},occupants:Array=[])->void:
 	for feet:Vector3 in occupants:
 		var id:=zone_at(feet)
 		if id:zones[id].crew+=1
+		elif not hull.cells.is_empty():
+			var lock:=chamber_at(feet)
+			var owner:int=owners.get(lock,0)
+			if owner<0 and Recovery.selected(self,_circuit(lock)):zones[owner].crew+=1
 	for c in circuits.values():_step_air(c,dt,power)
 	for id in state:
 		var unit:Dictionary=state[id]
@@ -482,9 +520,12 @@ func _lock_request(id:int,feet:Vector3)->Dictionary:
 	var manual:bool=not circuit.get("active",false)
 	var reason:=""
 	if direction>0:
+		if _vacuum_crossing(id):
+			return {"message":"Hand crank · EVA into vacuum" if not egress else "Hand crank · Open inner hatch","target":1,"manual":true,"egress":egress}
 		var available:float=lock.chamber
 		for source in circuit.get("sources",[]):available+=state[source].reserve
 		if not owners.has(id):reason="Connect the rear collar to a safe room"
+		elif Recovery.selected(self,circuit):reason="Recovering air · wait for vacuum"
 		elif not _safe(zones[owners[id]]):reason="Inner hatch sealed · check air and power"
 		elif available<LOCK_VOLUME-.001:reason="Add breathing air to cycle the lock"
 		if not reason.is_empty():
@@ -509,7 +550,7 @@ func lock_control(id:int,feet:Vector3)->Dictionary:
 	var note:=""
 	if s.target==1 and s.inner<.999:
 		if s.outer>.001:note="Closing outer hatch"
-		elif s.chamber<LOCK_VOLUME-.001:note="Pressurising"
+		elif s.chamber<LOCK_VOLUME-.001 and not _vacuum_crossing(id):note="Pressurising"
 		else:note="Opening inner hatch"
 	elif s.target==-1 and s.outer<.999:
 		if s.inner>.001:note="Closing inner hatch"
@@ -526,7 +567,10 @@ func lock_control(id:int,feet:Vector3)->Dictionary:
 	var request:=_lock_request(id,feet)
 	var exit_hint:=""
 	if absf(dz)<threshold-.55:
-		if s.inner>=.999 and not s.get("entered_from_inside",false):exit_hint="Inner hatch open · walk into the cabin"
+		if s.inner>=.999 and not s.get("entered_from_inside",false):
+			exit_hint="Inner hatch open · walk into the cabin"
+			if owners.get(id,0)<0:
+				exit_hint="Stay suited · hall in vacuum" if _vacuum_crossing(id) else "Inner hatch open · walk into the hall"
 		elif s.outer>=.999 and s.get("entered_from_inside",false):exit_hint="Outer hatch open · walk outside"
 	return {"message":request.message,"enabled":request.target!=0,"exit_hint":exit_hint}
 
@@ -603,7 +647,7 @@ func inspect(id:int)->Dictionary:
 		result.capacity+=_capacity(source)
 		result.charge+=state[source].charge/3600.
 	for zone in c.rooms:result.deficit+=zones[zone].volume-zones[zone].air
-	result.fill_time=result.deficit/(25.*maxi(1,c.sources.size()))
+	result.fill_time=result.deficit/(FLOW_PER_PLANT*maxi(1,c.sources.size()))
 	result.lock_air=_lock_reserve(c)
 	result.fill_gap=maxf(0.,result.deficit+result.lock_air-result.reserve)
 	result.deficit=maxf(0.,result.deficit+maxf(result.lock_air,c.volume*.25)-result.reserve)
@@ -612,6 +656,7 @@ func inspect(id:int)->Dictionary:
 	if seal_stage(owner)<4:result.status="Pressure test pending   ·   Use the ramp console"
 	elif z.leak!=null:result.status="Leak · seal the opening at %s"%str(z.leak)
 	elif c.sources.is_empty():result.status="Connect to Hearth or install an air plant"
+	elif Recovery.selected(self,c):result.status=Recovery.report(self,id).status
 	elif not result.powered:result.status="Emergency reserve · restore power"
 	elif result.safe:result.status="Breathable · %.0f m³ · %.2f kW"%[z.volume,result.kw]
 	elif result.reserve<=result.lock_air+.001:result.status="Add breathing air · %.0f units short"%result.fill_gap

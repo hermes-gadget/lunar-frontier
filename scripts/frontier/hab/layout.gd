@@ -68,7 +68,7 @@ func sockets(piece:Dictionary)->Array:
 	var out:=[]
 	var item:Dictionary=catalog[piece.kind]
 	var mask:int=item.ports
-	if piece.kind=="bulkhead":mask=5
+	if piece.kind in Catalog.DOCKS:mask=5
 	if not mask:return out
 	var yaw:=int(piece.get("yaw",0))
 	for i in 4:
@@ -76,7 +76,7 @@ func sockets(piece:Dictionary)->Array:
 		var dir:=turn(DIRS[i],yaw)
 		var dist:float=item.size.x*.5 if i%2 else item.size.z*.5
 		if piece.kind=="hearth":dist=5.
-		if piece.kind=="bulkhead":dist=0.
+		if piece.kind in Catalog.DOCKS:dist=0.
 		var at:Vector3=piece.pos+dir*dist
 		out.append({"pos":at,"dir":dir,"slot":i})
 		if piece.kind=="shaft":

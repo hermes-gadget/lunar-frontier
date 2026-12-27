@@ -14,6 +14,8 @@ const Commission := preload("res://scripts/frontier/sim/commission.gd")
 const Wing := preload("res://scripts/structures/annex.gd")
 const Solid := preload("res://scripts/structures/solid.gd")
 const Catalog := preload("res://scripts/frontier/hab/catalog.gd")
+const Flange := preload("res://scripts/frontier/hab/flange.gd")
+var _flanges:=Flange.new()
 const Furniture := {"bunk":"Cot","chair":"Chair","recreation":"Sofa","lamp":"Lamp","greenhouse":"Nursery","plant":"Planter","sign":"Stand","air_plant":"Machine","air_reservoir":"Tank"}
 var hab
 var _network
@@ -192,6 +194,8 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 				_lift(base,action)
 			"furniture":
 				_furniture(base,body,p,size,action)
+	if hab.catalog[p.kind].rated:
+		_flanges.attach(base,size,p.kind in Catalog.DOCKS,Hearth.LIGHT_MASK)
 	if preview:return base
 	if p.kind=="control":_rooms+=1
 	if family in ["module","lock"] and not action.has("hearth") and not action.has("wing"):
@@ -367,8 +371,8 @@ func _opening(parent:Node3D,action:Dictionary,slot:int,at:Vector3,yaw:float,wide
 	_doors(face,action,slot,Vector3.ZERO,0)
 
 func _wall(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
-	if p.kind=="bulkhead":
-		_opening(base,action,0,Vector3.ZERO,0,true)
+	if p.kind in Catalog.DOCKS:
+		_opening(base,action,0,Vector3.ZERO,0,size.x>4.)
 		return
 	if p.kind=="gate":
 		var shutter:=AnimatableBody3D.new()
@@ -387,7 +391,7 @@ func _wall(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictio
 	for i in roundi(size.x/4):
 		_draw(base,sheet,Vector3(2-size.x*.5+4*i,0,0))
 	Solid.box(body,Vector3.UP*2,size)
-	if p.kind=="pressure_port":
+	if p.kind in Catalog.FEEDS:
 		_draw(base,"Transfer")
 		_draw(base,"Transfer",Vector3.ZERO,Vector3.ONE,PI)
 
@@ -613,7 +617,7 @@ func _update(id:int,a:Dictionary)->void:
 	for slot in a.doors:
 		var fraction:=0.
 		if p.kind=="airlock":fraction=unit.outer if slot==0 else unit.inner
-		elif p.kind=="bulkhead":fraction=1. if hab.accessible(id,0) or hab.accessible(id,2) else 0.
+		elif p.kind in Catalog.DOCKS:fraction=1. if hab.accessible(id,0) or hab.accessible(id,2) else 0.
 		else:fraction=_opening_fraction(id,a,slot)
 		a.doors[slot][0].position.x=-.47-fraction
 		a.doors[slot][1].position.x=.47+fraction

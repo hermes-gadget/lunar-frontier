@@ -38,7 +38,13 @@ func _action(b,key:String)->void:
 		var works=b.w.works
 		var ids:=[]
 		for i in range(works.history.size()-1,-1,-1):
-			ids=works.history[i].filter(func(id):return works.bills.has(id))
+			var pending:Dictionary=works.history_item(i)
+			if pending.has("refit"):
+				var n:int=pending.ids.size()
+				var caption:="Pressure refit   /   %d panel%s"%[n,"" if n==1 else "s"]
+				b.row(key,"Undo pressure refit",caption,"Restore the original pieces on site.","Undo refit","","",b.TEXT,pending)
+				return
+			ids=pending.ids
 			if ids:break
 		var note:String="No recent construction"
 		if ids:

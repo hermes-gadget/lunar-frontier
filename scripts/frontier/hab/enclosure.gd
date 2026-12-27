@@ -5,6 +5,10 @@ extends RefCounted
 const DELTA := [Vector3i(4,0,0),Vector3i(-4,0,0),Vector3i(0,0,4),Vector3i(0,0,-4),Vector3i(0,16,0),Vector3i(0,-16,0)]
 var cells:Dictionary={}
 var owners:Dictionary={}
+# A partition can belong to two enclosed rooms. Keep both sides for
+# refit estimates and safety checks, even when a station shows one side.
+var boundaries:Dictionary={}
+var shared:Dictionary={}
 var leaks:Dictionary={}
 var volumes:Dictionary={}
 
@@ -17,6 +21,8 @@ static func centre(k:Vector3i)->Vector3:
 func rebuild(model)->void:
 	cells.clear()
 	owners.clear()
+	boundaries.clear()
+	shared.clear()
 	leaks.clear()
 	volumes.clear()
 	var caps:={}
@@ -49,7 +55,7 @@ func rebuild(model)->void:
 			var height:int=ys[i+1]-ys[i]
 			if height%16 or height>1024:continue
 			var start:=Vector3i(column.x,ys[i],column.y)
-			if model.pieces[base[start]].kind!="pressure_floor":continue
+			if model.catalog[model.pieces[base[start]].kind].shape!="floor":continue
 			for y in range(ys[i],ys[i+1],16):
 				cells[Vector3i(column.x,y,column.y)]=0
 	var zone:=0
@@ -58,6 +64,7 @@ func rebuild(model)->void:
 		zone-=1
 		cells[seed]=zone
 		volumes[zone]=0.
+		boundaries[zone]={}
 		var stack:=[seed]
 		while not stack.is_empty():
 			var here:Vector3i=stack.pop_back()
@@ -70,7 +77,9 @@ func rebuild(model)->void:
 				else:
 					id=walls.get(here+offset/2,0)
 				if id:
+					if owners.get(id,zone)!=zone:shared[id]=true
 					owners[id]=zone
+					boundaries[zone][id]=true
 					continue
 				if not cells.has(there):
 					if not leaks.has(zone):leaks[zone]=(centre(here)+centre(there))*.5

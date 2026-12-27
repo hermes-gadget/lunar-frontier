@@ -38,6 +38,14 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 	elif not make:summary="All components located"
 	D.fit(b,at+Vector2(0,size*.768),summary,22,width,colour if not make or plan.unavailable else D.NOTE)
 	var list:=r.grow_individual(0,-size-169.,0,0)
+	if make and not plan.unavailable and not info.get("portable",false):
+		for recipe in plan.runs:
+			if w.net.recipes[recipe].maker=="field":continue
+			var cue:="At each machine, open Tracked and queue the listed steps."
+			if w.pilot.checklist!=info:cue="Track this plan, then open Tracked at each machine to queue its steps."
+			D.fit(b,list.position+Vector2.DOWN*9.,cue,21,list.size.x,D.GREEN,b.strong)
+			list=list.grow_individual(0,-43.,0,0)
+			break
 	var parts:=missing.keys()
 	for item in used:
 		if item not in missing:parts.append(item)

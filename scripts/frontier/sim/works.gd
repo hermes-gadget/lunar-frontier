@@ -3,6 +3,7 @@ extends RefCounted
 ## permanent integer ID and a record of what was actually paid to build it.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
+const Retrofit:=preload("res://scripts/frontier/hab/retrofit.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const LINKS:=["belt","lift","pipe","power"]
 const COMMISSION:={"fission":16.0,"pad":24.0}
@@ -14,6 +15,8 @@ var bills:={}
 var timers:={}
 var templates:=[]
 var _drawings:={}
+var _refit_key:=[]
+var _refit_cost:={}
 var history:=[]
 var revision:=0
 var source_names:={}
@@ -206,6 +209,15 @@ func packing_bill(lines:Dictionary)->Dictionary:
 
 func target_items(order:Dictionary)->Dictionary:
 	var count:int=order.get("n",1)
+	if order.has("refit"):
+		var token:=[order.refit,order.get("mode",""),w.hab.revision,w.net.revision,w.unlimited]
+		if token!=_refit_key:
+			_refit_key=token
+			_refit_cost={}
+			if order.refit is int and sites.has(order.refit) and order.get("mode") is String:
+				var offer:=Retrofit.quote(w,order.refit,order.mode)
+				if offer.order:_refit_cost=offer.order.cost
+		return _refit_cost.duplicate()
 	if order.has("packing"):return packing_bill(w.pilot.packing)
 	if order.has("tech"):
 		var key:String=order.tech
@@ -233,6 +245,7 @@ func target_items(order:Dictionary)->Dictionary:
 	return {}
 
 func target_name(order:Dictionary)->String:
+	if order.has("refit"):return "Factory pressure refit"
 	if order.has("packing"):return "Expedition supplies"
 	if order.has("tech") and order.tech in w.career.TECH:return w.career.TECH[order.tech][1]
 	if order.has("quarters"):return suite_order(order).title
@@ -606,9 +619,21 @@ func salvage(ids:Array)->String:
 	revision+=1
 	return ""
 
+func history_item(index:int)->Dictionary:
+	var entry:Variant=history[index]
+	if entry is Dictionary:
+		if Retrofit.Account.valid(w,entry):return {"ids":entry.ids,"refit":entry}
+		return {"ids":[]}
+	return {"ids":entry.filter(func(id):return bills.has(id))}
+
 func undo()->String:
 	while not history.is_empty():
-		var remaining:Array=history.back().filter(func(id):return bills.has(id))
+		var pending:=history_item(-1)
+		if pending.has("refit"):
+			var problem:=Retrofit.undo(w,pending.refit)
+			if not problem:history.pop_back()
+			return problem
+		var remaining:Array=pending.ids
 		if not remaining.is_empty():
 			var error:=salvage(remaining)
 			if error!="":return error

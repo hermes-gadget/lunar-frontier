@@ -9,12 +9,14 @@ const Sheet:=preload("res://scripts/frontier/ui/order_sheet.gd")
 const Stock:=preload("res://scripts/frontier/ui/stock_view.gd")
 const RailSurvey:=preload("res://scripts/frontier/ui/rail_survey.gd")
 const LoadControl:=preload("res://scripts/frontier/ui/load_control.gd")
+const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const Programme:=preload("res://scripts/frontier/ui/programme_view.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
 
 static func draw(b,outer:Rect2,e:Dictionary)->void:
 	var r:=Bench.controls(b,outer,e)
+	if PressureDesk.draw(b,r,e):return
 	if LoadControl.draw(b,r,e):return
 	if Bench.draw(b,r,e):return
 	if b.page=="dispatch" and b.context.has("survey") and e.id in ["confirm","obstacle"]:

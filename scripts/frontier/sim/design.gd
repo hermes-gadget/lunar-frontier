@@ -4,7 +4,9 @@ extends RefCounted
 const Network:=preload("res://scripts/frontier/industry/network.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
-const SEALED:=["pressure_wall","pressure_glass","pressure_floor","pressure_roof"]
+const SEALED:=["pressure_wall","pressure_glass","pressure_floor","pressure_roof",
+	"pressure_half_floor","pressure_quarter_floor","pressure_half_roof","pressure_quarter_roof",
+	"pressure_half_wall","bulkhead","half_bulkhead"]
 var network:=Network.new()
 
 static func conflicts(hab,wall:Dictionary,path:PackedVector3Array)->bool:

@@ -10,6 +10,7 @@ const Cards:=preload("res://scripts/frontier/ui/desk_cards.gd")
 const FieldIndex:=preload("res://scripts/frontier/ui/desk_index.gd")
 const Map:=preload("res://scripts/frontier/ui/desk_map.gd")
 const PAGE_MARK:={
+	"retrofit":"pressure","reline":"pressure",
 	"rules":"power",
 	"station":"production","plan":"plan","configure":"production","cargo":"inventory",
 	"vehicle":"vehicles","template":"blueprints","shipment":"orders","control":"settings",
@@ -17,6 +18,8 @@ const PAGE_MARK:={
 	"first_recipe":"config","hotbar":"favourites","haul":"haul","transfer":"swap","loads":"grid",
 }
 const ROW_MARK:={
+	"reclaim":"oxygen",
+	"retrofit":"pressure","reline":"pressure","sleeve":"pressure","seam":"pin","estimate":"plan",
 	"rules":"power",
 	"toggle":"switch","on":"switch","switch":"switch","connect":"links","forecast":"grid",
 	"limits":"limits","remove":"dismantle","mark":"pin","priority":"importance","hand":"deposit",

@@ -2,6 +2,12 @@
 
 ## Expansion 2.0 • first integration
 
+### Working factory pressure conversions
+
+- `refit` passed 261 checks on paid and unlimited stock, old receipts, missing material, a shutter, two adjoining 4 m bays, a live pressure boundary, cable crossings, hand-cranked access and the recovery pump. The test changes stock deliberately, including overfilling the available recovery capacity, then adds a reservoir. It checks gas conservation on every step through a partial save and restore.
+- `liner-low03` ran the paid `refit_station` fixture at 960 × 540 with 125% type. 78 checks and 18 frames covered pad and mouse use, a shortfall, a pinned parts list, depot debit, retaining an installed live power cable, filling a 256 m³ bay from outside and restoring during recovery. The pump returned all 300 units to the plant. The fixture seeds the original structure, position, parts and battery charge.
+- `press-factory04` passed 42 checks on a synthetic 224-panel shed. It used five stocked depots, rejected a missing plate despite a sixth distant store, measured 49,152 m³ and a 12,288-unit reserve, and verified 344.814 kW during pumping and 197.108 kW after filling. Simulated power and a pre-existing shell isolate the capacity case. On this shared CPU the first estimate took 82 ms, subsequent price refreshes averaged 3.3 ms and a full exchange and view rebuild took 383 ms. This is a synchronous construction cost, separate from frame throughput.
+
 ### Interruptible production and the Frost Basin handoff
 
 - `control-low02` opened the live Service panel at 960 × 540, 125% UI. A press drawing from two unequal banks paused at a 75% floor. Saving and loading preserved its two ore. Lowering the setting to 50% by mouse exposed 0.238 kWh at the higher bank and the press made one frame. 58 checks passed.

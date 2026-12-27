@@ -6,6 +6,11 @@ const N := 1
 const E := 2
 const S := 4
 const W := 8
+const DOCKS:=["bulkhead","half_bulkhead"]
+const FEEDS:=["pressure_port","pressure_half_port"]
+const LINERS:={"deck":"pressure_floor","half_deck":"pressure_half_floor","quarter_deck":"pressure_quarter_floor",
+	"roof":"pressure_roof","half_roof":"pressure_half_roof","quarter_roof":"pressure_quarter_roof",
+	"wall":"pressure_wall","half_wall":"pressure_half_wall","window":"pressure_glass"}
 
 static func build() -> Dictionary:
 	var d := {}
@@ -26,6 +31,8 @@ static func build() -> Dictionary:
 	_add(d,"window","Glazed wall","Structure",1,Vector3(8,4,.2),{"frame":1,"glass":2},"Observation glazing for an unpressurised building.","wall")
 	_add(d,"gate","Hangar shutter","Structure",2,Vector3(8,4,.2),{"frame":2,"plate":2,"wire":1},"Raise the shutter for vehicles and freight.","wall")
 	_add(d,"roof","Roof","Structure",1,Vector3(8,.24,8),{"plate":4},"Supported factory cap at wall-top height.","roof")
+	_add(d,"half_roof","Half roof","Structure",1,Vector3(4,.24,8),{"plate":2},"Close a four metre bay. Upgrade the roof in place for pressure.","roof")
+	_add(d,"quarter_roof","Quarter roof","Structure",1,Vector3(4,.24,4),{"plate":1},"Close a small service bay or a corner of a larger hall.","roof")
 	_add(d,"foot","Foundation jack","Structure",1,Vector3(.64,4,.64),{"frame":1},"A four metre load-bearing jack.","column")
 	_add(d,"beam","Truss beam","Structure",1,Vector3(8,.5,.48),{"frame":1},"Carries the floor above across an eight metre span.","beam")
 	_add(d,"ramp","Vehicle ramp","Access",1,Vector3(8,4,8),{"frame":3,"plate":2},"Drive up one deck in the forward direction.","slope")
@@ -35,13 +42,22 @@ static func build() -> Dictionary:
 	_add(d,"lift","Personnel lift","Access",3,Vector3(4,4,4),{"frame":3,"motor":1,"wire":2},"Stand on the carriage to change levels.","lift")
 	for row in [
 		["pressure_floor","Pressure deck",Vector3(8,.24,8),"floor",{"frame":4,"plate":4,"seal":4}],
+		["pressure_half_floor","Half pressure deck",Vector3(4,.24,8),"floor",{"frame":2,"plate":2,"seal":2}],
+		["pressure_quarter_floor","Quarter pressure deck",Vector3(4,.24,4),"floor",{"frame":1,"plate":1,"seal":1}],
 		["pressure_roof","Pressure canopy",Vector3(8,.24,8),"roof",{"plate":4,"seal":4}],
+		["pressure_half_roof","Half pressure canopy",Vector3(4,.24,8),"roof",{"plate":2,"seal":2}],
+		["pressure_quarter_roof","Quarter pressure canopy",Vector3(4,.24,4),"roof",{"plate":1,"seal":1}],
 		["pressure_wall","Pressure wall",Vector3(8,4,.2),"wall",{"plate":4,"seal":2}],
+		["pressure_half_wall","Half pressure wall",Vector3(4,4,.2),"wall",{"plate":2,"seal":1}],
 		["pressure_glass","Pressure glazing",Vector3(8,4,.2),"wall",{"glass":4,"seal":2}],
 		["pressure_port","Sealed feed-through",Vector3(8,4,.2),"wall",{"plate":3,"seal":4,"cable":1}],
+		["pressure_half_port","Half feed-through",Vector3(4,4,.2),"wall",{"plate":2,"seal":3,"cable":1}],
+		["half_bulkhead","Half docking wall",Vector3(4,4,.2),"wall",{"plate":2,"seal":3,"motor":1}],
 		["bulkhead","Lock docking wall",Vector3(8,4,.2),"wall",{"plate":3,"seal":4,"motor":1}]]:
 		_add(d,row[0],row[1],"Pressure",5,row[2],row[4],"Rated boundary. Seal all six faces and install an air plant.",row[3])
 		d[row[0]].rated=true
+	for kind in DOCKS:d[kind].description="Fit an auxiliary lock outside this docking wall to enter a pressurised hall."
+	for kind in FEEDS:d[kind].description="Rated crossing for cables, conveyors and pipes through a pressure wall."
 	_furniture(d,"air_plant","Air plant",5,Vector3(2,2.4,1),{"pump":1,"scrubber":1,"steel":2},"Feed breathing air to fill a sealed factory. Escrow 25% for emergencies.")
 	_furniture(d,"air_reservoir","Air reservoir",3,Vector3(1,2,1),{"frame":1,"seal":2,"plate":2},"Adds 1,000 units of reserve to a sealed room.")
 	_furniture(d,"bunk","Berth",2,Vector3(2.25,1,.9),{"tiles":1,"plate":1},"Reserve a bed for crew. Place in a breathable Living module or Control room with a clear path to Hearth.")

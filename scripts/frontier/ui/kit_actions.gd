@@ -8,6 +8,21 @@ const Trim:=preload("res://scripts/frontier/hab/catalog.gd")
 
 static func undo(b,r:Rect2,e:Dictionary)->void:
 	var ids:Array=e.details.ids
+	if e.details.has("refit"):
+		var order:Dictionary=e.details.refit
+		var frame:=r.grow_individual(0,0,0,-218.)
+		Library.removal(b,frame,e,ids)
+		D.rule(b,Vector2(r.position.x,frame.end.y+12.),r.size.x,D.INK,2.)
+		var issue:String=b.w.works.Retrofit.check_undo(b.w,order)
+		var summary:="Restore %d panel%s in place"%[ids.size(),"" if ids.size()==1 else "s"]
+		D.fit(b,Vector2(r.position.x,frame.end.y+59.),summary,30,r.size.x,D.INK,D.TITLE)
+		var lines:=[]
+		if issue:lines.append(issue)
+		if order.returning:lines.append("Put back    "+b.w.goods(order.returning))
+		if order.cost:lines.append("Recover    "+b.w.goods(order.cost))
+		if not lines:lines.append("No stock changes")
+		D.note(b,r.grow_individual(0,-frame.size.y-78.,0,0),"\n".join(lines),21,D.RED if issue else D.INK)
+		return
 	if ids.is_empty():
 		var symbol:=Rect2(r.get_center()-Vector2(95.,201.),Vector2.ONE*190.)
 		D.Marks.draw(b,"back",symbol,D.NOTE)

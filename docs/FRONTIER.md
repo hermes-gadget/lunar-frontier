@@ -135,6 +135,16 @@ Lay a deck, fit a wall to its edge and attach a second deck to the top of that w
 
 In Build, select a row to inspect a design. Move the pointer freely while reading the details. Use the action button or double click to take the selected design into the field. Rotate its model with Z and R or the triggers. Search across categories if you know its name. When crafting, the mass of materials already in the fabricator still counts against your pack limit.
 
+### Convert an EVA workshop
+
+Inspect a wall, plate or roof and choose **Pressure refit** once industrial pressure unlocks. A blue-green compression strip identifies a rated panel. The four and eight metre kits share the same grid. Ordinary panels shelter equipment but leave the suit on.
+
+1. Inspect the ground-level wall where you want an entrance. **Whole enclosure** follows that room's perimeter. Use a floor to select the correct side of a shared partition. Mark an open seam to find a missing panel. A vehicle shutter needs a separate, deliberate conversion to a personnel doorway.
+2. Read the survey. The amber square marks the docking wall and blue rings show feed-throughs for existing cables, belts and pipes. A crossing through a roof or floor must be rerouted. Consumption figures assume an empty hall. Each occupant adds 0.49 kW. An empty 8 × 8 × 4 m bay needs 256 air units, plus 64 in reserve. One powered plant can fill it in just over ten seconds.
+3. Review the bill. It deducts materials already installed. Select **Plan materials** to track the extra parts or fit individual panels as supplies arrive. The crew draws on your pack, parked Kestrels and depots within 22 m of the selected panel. Unused parts return to the pack or a case. Undo restores the previous panels when you bring any returned parts back to the worksite.
+4. Attach an **Auxiliary lock** outside the docking wall, with the rear collar against the wall. When both sides are empty, crank the hatches to enter in your suit. Install an air plant inside and connect power through a feed-through. Supply air from inside or at the outside coupling. The pressure test determines when you can remove the suit.
+5. To rebuild, leave the hall and cycle the lock out to vacuum. At the docking wall use **Recover atmosphere**. Check tank capacity and confirm the pump-down. Add an air reservoir if storage is short. Loss of power or an occupied lock pauses recovery. Stored air stays in the plant while you work in vacuum. Choose **Resume filling** after sealing the hall.
+
 ### Pressure lifts
 
 Fit a pressure lift between sealed corridors four metres apart in height. Connect the lower and upper collars on opposite sides. Leave 0.8 kW spare while the lift moves. Call the car from the landing, let an arriving rider step clear, then step fully inside and use the control to ride. The doors wait for a clear threshold. Specialists can call a lift to reach their shifts and your call can wait behind theirs. Restore air and power to resume an interrupted journey.

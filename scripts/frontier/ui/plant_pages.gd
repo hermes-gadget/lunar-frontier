@@ -4,6 +4,7 @@ const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
 const Packing:=preload("res://scripts/frontier/ui/packing.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const ControlPanel:=preload("res://scripts/frontier/ui/load_control.gd")
+const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
@@ -76,6 +77,7 @@ func _control(b,id:int)->void:
 			b.row("line/"+str(link.id),label,"To" if link.a==id else "From",_stats(w,link),"Inspect line","",link.kind.to_upper())
 		return
 	if b.tab==2:
+		if hab:PressureDesk.station(b,p)
 		if not m.is_empty():
 			if id in w.works.timers:
 				b.row("toggle","Breaker","Commissioning   ·   %.0f s"%ceil(w.works.timers[id]),"The breaker closes automatically when commissioning completes.","")
@@ -106,6 +108,8 @@ func _control(b,id:int)->void:
 		if p.kind=="sign":
 			_identify(b,p,true)
 			return
+		PressureDesk.station(b,p)
+		if PressureDesk.Refit.eligible(p.kind) and not card.rated:return
 		var info:Dictionary=w.hab.inspect(id)
 		if w.commission.pending.has(id):
 			var test:Dictionary=w.commission.hint(id)
@@ -115,15 +119,17 @@ func _control(b,id:int)->void:
 			return
 		var status:String="Volume    %.0f m³     /     Air    %.1f\nReserve    %.1f    /    Capacity    %.1f\nShortfall    %.1f    /    Charge    %.2f kWh\nCirculation    %.2f kW    /    %.1f °C\nOxygen    %.1f%%    /    CO₂    %.0f ppm"%[info.volume,info.air,info.reserve,info.capacity,info.deficit,info.charge,info.kw,info.temperature,info.oxygen*100,info.co2*1000000]
 		b.row("hull","Atmosphere",info.status,status,"Track leak" if info.leak is Vector3 else "","",("%.0f%%"%(info.pressure*100)),b.OKAY if info.safe else b.WARN)
-		if p.kind in ["hearth","air_plant"]:
+		var service:bool=(p.kind in PressureDesk.Refit.Kit.DOCKS or p.kind=="airlock") and w.hab.owners.get(id,0)<0 and w.hab._source(id)!=0
+		if p.kind in ["hearth","air_plant"] or service:
+			var held:bool=p.kind!="hearth" and PressureDesk.recovery_row(b,id)
 			var unit:float=w.hab.AIR_PACK.cartridge
 			var count:int=w.pilot.cargo.get("cartridge",0)
 			var note:="For full pressure    %d cartridge%s"%[info.cartridges,"" if info.cartridges==1 else "s"]
 			if info.cartridges==0:note="Enough air for full pressure" if info.powered else "Power circulation to fill rooms"
 			var gas:="Connected rooms    %.0f units short\nCartridges to fill    %d\nWith 25%% reserve    %d total\n\nOne gas cartridge supplies %.0f units. Use it here from your pack or pump air from a tank within 22 m."%[info.fill_gap,info.cartridges,info.with_reserve,unit]
-			b.row("air","Air reserve",note,gas,"Pump air","Use cartridge","%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN)
+			if not held:b.row("air","Air reserve",note,gas,"Pump air","Use cartridge","%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN)
+			b.row("cell","Backup power","Portable cell","Connect to external power or use an emergency cell to restore stored energy.","Fit cell")
 			if p.kind=="hearth":
-				b.row("cell","Backup power","Portable cell","Connect to external power or use an emergency cell to restore stored energy.","Fit cell")
 				b.row("hand","Hand over goods","Programme deliveries",w.goods(w.career.outstanding()),"Deliver")
 		b.row("research","Settlement research","Home functions",", ".join(info.rooms),"Research")
 	elif not m.is_empty():
@@ -233,6 +239,7 @@ func populate(b)->void:
 	var id:int=b.subject()
 	match b.page:
 		"station":_control(b,id)
+		"retrofit","reline":PressureDesk.populate(b,id)
 		"rules":ControlPanel.populate(b,id)
 		"limits","intake":_intake(b,id)
 		"line":
@@ -353,6 +360,7 @@ func invoke(b,k:String,aux:bool)->void:
 	match b.page:
 		"configure":Workshop.invoke(b,k,aux)
 		"rules":ControlPanel.invoke(b,k,id)
+		"retrofit","reline":PressureDesk.invoke(b,id,k)
 		"limits":
 			var m:Dictionary=w.net.machines[id]
 			if k=="catalogue":b.change_tab(2-b.tab)
@@ -381,6 +389,9 @@ func invoke(b,k:String,aux:bool)->void:
 				"connect":b.child("links",{"source":id})
 				"forecast":ControlPanel.forecast(b,id)
 				"rules":b.child("rules",{"id":id})
+				"retrofit":b.child("retrofit",{"id":id})
+				"reclaim":PressureDesk.reclaim(b,id)
+				"fit_lock","fit_plant":PressureDesk.equip(b,k)
 				"cargo":b.child("transfer",{"id":id})
 				"trace":b.child("trace",{"id":id})
 				"haul":b.haul.open(b,w.net.machines[id].ore)

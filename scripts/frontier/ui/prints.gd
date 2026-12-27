@@ -18,6 +18,8 @@ const ORDER:=[
 	"bore","roadheader","iris","fission","cold","receiver",
 	"kestrel","terminal","station","signal","hopper","pad",
 	"assembly_hall","telemetry",
+	"half_roof","quarter_roof","pressure_half_floor","pressure_quarter_floor",
+	"pressure_half_roof","pressure_quarter_roof","pressure_half_wall","pressure_half_port","half_bulkhead",
 ]
 
 static func draw(canvas:Control,key:String,box:Rect2,tint:=Color.WHITE)->void:
