@@ -1,7 +1,12 @@
 extends "res://tests/frontier/tanker_shift.gd"
 ## Replenish the flight tanks from the moon ice arriving at the original
 ## depot. No pass-through pipe can put gas directly into a pad manifest.
-func liquid_order(pairs:int)->bool:
+func return_from_chiller()->bool:
+	if not await stroll(32,-28) or not await stroll(30,-21):return false
+	if not await pipe_walk(24,-21.5) or not await pipe_walk(18,-21):return false
+	return await back_to_air()
+
+func liquid_order(pairs:int,watch_inside:=false)->bool:
 	rig()
 	var wash:int=w.works.nearest("purifier",origin)
 	stack_id=w.works.nearest("electrolyser",origin)
@@ -11,8 +16,14 @@ func liquid_order(pairs:int)->bool:
 	if not await order_batch(wash,"purifier",ceili(pairs/2.)):return false
 	if not await pipe_walk(24,-21.5) or not await order_batch(stack_id,"electrolyser",pairs):return false
 	if not await pipe_walk(30,-21) or not await stroll(32,-28) or not await stroll(34,-31):return false
-	if not await order_batch(chiller,"hydrogen_liquid",pairs):return false
-	if not await order_batch(chiller,"oxygen_liquid",pairs,"113-dewar"):return false
+	# Refining the tanker hardware consumes hydrogen. On later launches
+	# the oxygen left over from those runs can fill the electrolyser before
+	# all 24 hydrogen units are made. Chill the overstocked gas first.
+	var order:=["hydrogen_liquid","oxygen_liquid"]
+	if w.ops.stock(stack_id).get("oxygen",0)>=pairs:order.reverse()
+	print("CHILL ORDER  ",order,"    ",w.ops.stock(stack_id))
+	if not await order_batch(chiller,order.front(),pairs):return false
+	if not await order_batch(chiller,order.back(),pairs,"113-dewar"):return false
 	cryo_state(chiller)
 	var m:Dictionary=w.port.manifests[flight]
 	if not m.automatic and not m.loading:
@@ -21,8 +32,11 @@ func liquid_order(pairs:int)->bool:
 		await capture("114-count")
 		await close_pages()
 		if not verify(m.loading,"Local ground crew accepts order"):return false
+	# An entire second fill takes longer than a safe single EVA. Let
+	# ground operations work while the engineer is back in Hearth.
+	if watch_inside and not await return_from_chiller():return false
 	for i in 14:
-		if w.pilot.reserve<745.:break
+		if not watch_inside and w.pilot.reserve<745.:break
 		if not await rest("1" if w.pilot.reserve<1000. else "5"):return false
 		cryo_state(chiller)
 		print("FILL ",m.stock,"    ",w.port._launch_hold(flight))

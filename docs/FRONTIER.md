@@ -329,6 +329,8 @@ Inspect the grid number at Hearth and at the workshop. Connect the two if you wa
 
 ### Separate the propellants
 
+When you make a full complement of propellant in one plant, check what the electrolyser is already holding. If all the steel and chemical work has left a large stock of oxygen, chill it first. A full oxygen outlet can prevent even one more hydrogen unit from being made. For long shifts, return to Hearth and let the powered site load the pad.
+
 Use one ice purifier to feed an electrolyser. Keep room for both outputs. Place a cryogenic plant beside the stack and attach a gas feed. Give each liquid its own reservoir and set the two outlet pipe filters to **Liquid oxygen** and **Liquid hydrogen**. Power both reservoirs before starting production. The chiller can switch between finite batches on a single gas feed when the pipe clears between orders.
 
 The reservoirs can hold liquid and its own vapour together. Gas still takes up space after loading a flight. Send it back for chilling on a filtered line or vent surplus gas. An unfiltered outlet at the chiller carries liquid. To divert incoming gas, give its outlet a matching gas filter.

@@ -5,9 +5,7 @@ const SWITCHBILL:={"design/station":2,"design/depot":1,"design/signal":1,"design
 	"item/railstock":15,"item/frame":4,"item/cable":8,"item/motor":2,"item/plate":5,"item/wire":56}
 
 func leave_cold_plant()->bool:
-	if not await stroll(32,-28) or not await stroll(30,-21):return false
-	if not await pipe_walk(24,-21.5) or not await pipe_walk(18,-21):return false
-	if not await back_to_air() or not await rest("1"):return false
+	if not await return_from_chiller() or not await rest("1"):return false
 	if not verify(w.pilot.reserve>2300.,"Start the west line with a full suit"):return false
 	return await out_to_work()
 

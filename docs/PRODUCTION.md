@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+`tests/frontier/turnaround.gd` plays the second and third complete flights from the station platform. It uses the first workshop, one new filter return lift and the ore line, lets the plant run from Hearth and files each flight separately. A full electrolyser can block an entire queue. Order the most abundant process gas first.
+
 The field desk now pairs a continuous graphite index with an ivory working sheet. Large-print drawings of actual materials, stations and ten original mission patches identify the subject. The planner opens source bearings, process timing and machine time. Programme, flight checks and replay receipts read from the player’s own saves. Green and red states have explicit labels or symbols.
 
 A queued machine can send spare intermediate products to the next station even when it is using the same material in its current recipe. Dispatch reserves enough inputs for the remaining jobs. The supply trace reports what can leave now.

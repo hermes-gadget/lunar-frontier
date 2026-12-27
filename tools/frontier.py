@@ -134,6 +134,15 @@ LEGS = {
     "rail_delivery": ("rail_parts", ["--deliver"]),
     "ore_express": ("west_line", []),
     "ore_arrival": ("west_line", ["--arrive"]),
+    "service_order": ("turnaround", []),
+    "filter_return": ("turnaround", ["--filters"]),
+    "service_tanker": ("turnaround", ["--dry"]),
+    "service_fuel": ("turnaround", ["--fuel"]),
+    "repeat_service": ("turnaround", ["--second"]),
+    "transfer_order": ("turnaround", []),
+    "transfer_tanker": ("turnaround", ["--dry"]),
+    "transfer_fuel": ("turnaround", ["--fuel"]),
+    "mars_departure": ("turnaround", ["--third"]),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
