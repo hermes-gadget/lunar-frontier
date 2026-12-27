@@ -1,0 +1,20 @@
+{
+  "blender": "4.5.18 LTS",
+  "sha256": "19c3baedbcbdbe88a33ca6ec52d09520b983a9f2f6860a46120441902d626f5c",
+  "triangles": {
+    "LiftPad_mesh": 3222,
+    "LiftGuide_mesh": 7856,
+    "LiftCar_mesh": 6888,
+    "LiftMark1_mesh": 536,
+    "LiftMark2_mesh": 544
+  },
+  "materials": 14,
+  "maps": [
+    "../frontier_hab/kit_Hearth_Ceramic_N.png",
+    "../frontier_hab/kit_Hearth_Ceramic_ORM.png",
+    "../frontier_hab/kit_Hearth_Turned_N.png",
+    "../frontier_hab/kit_Hearth_Turned_ORM.png",
+    "../frontier_hab/kit_Hearth_Twill_N.png",
+    "../frontier_hab/kit_Hearth_Twill_ORM.png"
+  ]
+}

@@ -13,6 +13,10 @@ tools/lf --single-threaded-scene --fixed-fps 60 --rendering-method gl_compatibil
 
 The Low replay uses Godot input events, a fresh save and normal inventory rules. It reads player and world state for aim and assertions. It renders selected frames to keep software rendering manageable. At Landing Bench, seed 115810, it passed 48 checks through the first save. The route gathers 10 iron breccia, four basalt and two silica, makes all four construction materials, places Hearth and enters through both lock doors. This rehearsed route takes about 164 simulation seconds. It gives no estimate of a human first playthrough. A separate 18-check replay covers keyboard and synthetic controller navigation, map, crafting, inventory and quick restore before construction.
 
+### Crossing floors
+
+`tools/check.sh frontier/crew_lift` exercises crew routes through two consecutive pressure lifts, shared calls, interrupted trips, blocked doors, removal of a destination, both pilot rides and two mid-journey reloads. The [visual route](../art/lift/README.md) uses an instrumented two-level settlement. Check the passenger's feet against the moving platform, the sill interlock and the landing indicators. The initial Low and High passes cover a crew ride. A full campaign with this arrangement remains a separate check.
+
 ### From home to the first depot order
 
 Run `tools/frontier.py --quality low` to replay the opening chapters. The script starts each chapter in a new process with an isolated profile and carries forward just the previous chapter’s unmodified quick save. Look in `build/frontier/journey-*` for the logs, stills, save files and a report of checks and SHA-256 digests. The headless option omits screenshots. High uses Forward+. To examine the same colony at 1600 × 900 on High without replaying every step, use `tools/frontier.py --review build/frontier/journey-NAME --through storey` with your Low output folder. The review checks the digests before and after each load.

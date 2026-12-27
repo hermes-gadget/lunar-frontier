@@ -2,6 +2,7 @@ extends "res://scripts/frontier/hab/layout.gd"
 ## Independent pressure domains. Breaking a connection shuts its collars.
 ## Dormant rooms use the same mass and energy rules as occupied rooms.
 const Enclosure := preload("res://scripts/frontier/hab/enclosure.gd")
+const Lift := preload("res://scripts/frontier/hab/pressure_lift.gd")
 const CELL_KWS := 3600.
 const CHARGE_MAX := 3.*CELL_KWS
 const LOCK_VOLUME := 18.
@@ -31,6 +32,7 @@ func place(piece:Dictionary)->void:
 	var role:=shape(record)
 	if role in ["module","lock","lift"] or record.kind in ["air_plant","air_reservoir","gate"]:
 		state[id]=_initial_state(record)
+		if record.kind=="shaft":Lift.initialise(state[id])
 	revision+=1
 	_faces_dirty=_faces_dirty or catalog[record.kind].rated
 	_dirty=_dirty or _faces_dirty or role in ["module","lock","furniture"]
@@ -209,6 +211,7 @@ func _draw(c:Dictionary)->float:
 	var load:float=.5*c.rooms.size()+.004*float(c.volume)
 	for zone in c.rooms:
 		var z:Dictionary=zones[zone]
+		if zone>0 and pieces[zone].kind=="shaft" and state[zone].lift!=Lift.target(state[zone]):load+=Lift.MOTOR_KW
 		if z.air<z.volume-.01 and z.leak==null:load+=.25+.003*z.volume
 		load+=.49*z.crew
 	return load
@@ -332,7 +335,9 @@ func breathable(feet:Vector3)->bool:
 	var id:=zone_at(feet)
 	return id!=0 and _safe(zones[id])
 
-func accessible(id:int,slot:int)->bool:
+# Pressure connectivity and a physically clear floor are distinct. Routes
+# can call an absent carriage, but neither door opens above an empty well.
+func passage(id:int,slot:int)->bool:
 	_update()
 	if not links.has(id) or not links[id].has(slot):return false
 	var peer:int=links[id][slot]
@@ -340,6 +345,25 @@ func accessible(id:int,slot:int)->bool:
 	var room:int=owners.get(id,0)
 	var linked:int=owners.get(peer,0)
 	return room!=0 and linked!=0 and _safe(zones[room]) and _safe(zones[linked])
+
+func lift_online(id:int)->bool:
+	_update()
+	return zones.has(id) and _circuit(id).get("active",false) and _safe(zones[id])
+
+func lift_landing(id:int,upper:bool)->bool:
+	for face in [0,2]:
+		var slot:int=face+(4 if upper else 0)
+		if passage(id,slot) and zones.has(links[id][slot]):return true
+	return false
+
+func accessible(id:int,slot:int)->bool:
+	if not passage(id,slot):return false
+	var peer:int=links[id][slot]
+	if pieces[id].kind=="shaft" and not Lift.docked(state[id],slot>=4):return false
+	if pieces[peer].kind=="shaft":
+		var height:float=pieces[id].pos.y+(Lift.HEIGHT if slot>=4 else 0.)
+		if not Lift.docked(state[peer],height-pieces[peer].pos.y>2.):return false
+	return true
 
 func _step_lock(id:int,dt:float,occupants:Array)->void:
 	var p:Dictionary=pieces[id]
@@ -395,7 +419,8 @@ func tick(dt:float,power:Dictionary={},occupants:Array=[])->void:
 		match pieces[id].kind:
 			"hearth","airlock":_step_lock(id,dt,occupants)
 			"gate":unit.outer=move_toward(unit.outer,1. if unit.open else 0.,dt*.5)
-			"lift","shaft":unit.lift=move_toward(unit.lift,4. if unit.open else 0.,dt*1.4)
+			"shaft":Lift.step(self,id,dt,occupants)
+			"lift":unit.lift=move_toward(unit.lift,4. if unit.open else 0.,dt*1.4)
 
 func _lock_direction(id:int,feet:Vector3)->int:
 	var p:Dictionary=pieces[id]
@@ -472,7 +497,8 @@ func hint(id:int,feet:Vector3)->String:
 	if p.kind in TRANSIT:
 		return _lock_request(id,feet).message
 	if p.kind=="gate":return "Lower shutter" if state[id].open else "Raise shutter"
-	if p.kind in ["shaft","lift"]:return "Lower carriage" if state[id].open else "Raise carriage"
+	if p.kind=="shaft":return Lift.control(self,id,feet)
+	if p.kind=="lift":return "Lower carriage" if state[id].open else "Raise carriage"
 	return inspect(id).get("status","")
 
 func interact(id:int,feet:Vector3)->String:
@@ -488,7 +514,8 @@ func interact(id:int,feet:Vector3)->String:
 		lock.egress=request.egress
 		if chamber_at(feet)!=id:lock.entered_from_inside=request.egress
 		lock.held=18. if lock.manual else 12.
-	if p.kind in ["gate","shaft","lift"]:
+	if p.kind=="shaft":return Lift.control(self,id,feet,true)
+	if p.kind in ["gate","lift"]:
 		state[id].open=not state[id].open
 	return message
 

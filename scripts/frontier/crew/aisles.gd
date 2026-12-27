@@ -116,21 +116,41 @@ func _walk(path:Array,id:int,from:Vector3,to:Vector3)->bool:
 	return not points.is_empty()
 
 func open(id:int,slot:int,next:int)->bool:
-	if hab.links.get(id,{}).get(slot)!=next or not hab.accessible(id,slot):return false
-	for place in [id,next]:
-		if not hab.zones.has(place):return false
-		if hab.pieces[place].kind=="shaft" and hab.state[place].lift>.04:return false
-	return true
+	return hab.zones.has(id) and hab.zones.has(next) and hab.links.get(id,{}).get(slot)==next and hab.accessible(id,slot)
+
+# A shaft is a transport edge, never a walkable column. A resident may
+# cross to another collar on this floor or take the car to the other one.
+# There must be a real pressure deck outside each door, including at the
+# destination. Do not route through airlocks or an exposed personnel lift.
+func landings(shaft:int)->Array:
+	var stops:=[]
+	for door in hab.sockets(hab.pieces[shaft]):
+		var peer:int=hab.links.get(shaft,{}).get(door.slot,0)
+		if not hab.zones.has(peer) or not hab.pieces.has(peer) or not hab.passage(shaft,door.slot):continue
+		var room:Dictionary=hab.pieces[peer]
+		if room.kind=="shaft" or absf(room.pos.y-door.pos.y)>.01:continue
+		var through:Vector3=door.pos+door.dir.cross(Vector3.UP)*LANE
+		var enter:Vector3=through+door.dir
+		if not clear(peer,through,enter):continue
+		stops.append({"room":peer,"gate":door.slot,"pos":enter})
+	return stops
 
 func _exits(id:int)->Array:
 	var exits:=[]
 	for door in hab.sockets(hab.pieces[id]):
-		if door.slot>=4:continue
 		var peer:int=hab.links.get(id,{}).get(door.slot,0)
-		if not peer or not hab.zones.has(peer) or not open(id,door.slot,peer):continue
-		if absf(hab.pieces[peer].pos.y-door.pos.y)>.01:continue
+		if not peer or not hab.zones.has(peer) or not hab.passage(id,door.slot):continue
 		var through:Vector3=door.pos+door.dir.cross(Vector3.UP)*LANE
 		if not _free(deck(id),_local(hab.pieces[id],through-door.dir),_local(hab.pieces[id],through)):continue
+		if hab.pieces[peer].kind=="shaft":
+			if not hab.lift_online(peer):continue
+			for stop in landings(peer):
+				if stop.room==id:continue
+				var ride:Dictionary=stop.duplicate()
+				ride.merge({"shaft":peer,"origin":id,"slot":door.slot,"stage":0})
+				exits.append({"id":stop.room,"exit":through-door.dir,"enter":stop.pos,"ride":ride})
+			continue
+		if absf(hab.pieces[peer].pos.y-door.pos.y)>.01:continue
 		if not _free(deck(peer),_local(hab.pieces[peer],through),_local(hab.pieces[peer],through+door.dir)):continue
 		exits.append({"id":peer,"slot":door.slot,"exit":through-door.dir,"enter":through+door.dir})
 	return exits
@@ -145,12 +165,14 @@ func connected(id:int,point:Vector3)->Dictionary:
 	while not queue.is_empty():
 		var here:int=queue.pop_front()
 		var leg:Dictionary=ways[here]
+		if hab.pieces[here].kind=="shaft":continue
 		for link in _exits(here):
 			if ways.has(link.id):continue
 			var path:Array=leg.path.duplicate()
 			if not _walk(path,here,leg.pos,link.exit):continue
 			# Different right-hand lanes let two people pass even in a hatch.
-			path.append({"pos":link.enter,"room":link.id,"from":here,"slot":link.slot})
+			if link.has("ride"):path.append(link.ride)
+			else:path.append({"pos":link.enter,"room":link.id,"from":here,"slot":link.slot})
 			ways[link.id]={"path":path,"pos":link.enter}
 			queue.append(link.id)
 	return ways

@@ -46,6 +46,10 @@ Lay a deck, fit a wall to its edge and attach a second deck to the top of that w
 
 In Build, select a row to inspect a design. Move the pointer freely while reading the details. Use the action button or double click to take the selected design into the field. Rotate its model with Z and R or the triggers. Search across categories if you know its name. When crafting, the mass of materials already in the fabricator still counts against your pack limit.
 
+### Pressure lifts
+
+Fit a pressure lift between sealed corridors four metres apart in height. Connect the lower and upper collars on opposite sides. Leave 0.8 kW spare while the lift moves. Call the car from the landing, let an arriving rider step clear, then step fully inside and use the control to ride. The doors wait for a clear threshold. Specialists can call a lift to reach their shifts and your call can wait behind theirs. Restore air and power to resume an interrupted journey.
+
 ## Repeat a build
 
 Record a selection from the design library. The first item becomes your handle for placing it. Select pieces in any order. You can include upper decks, machines and their internal lines. Pick a ground-level part first to make the next copy easier to position. The preview includes the cost of the actual cable, belt, pipe or lift spans. Check which ports you need to reconnect. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.

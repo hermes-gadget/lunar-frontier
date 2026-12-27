@@ -13,7 +13,7 @@
 | F07 | A partly raised first stair and low power leads blocked EVA. Adjusted stair feet to meet the terrain and routed leads overhead. | Replayed the walk, climb and descent with a working lift |
 | F08 | Hovering moved menu focus while crossing the list. Crafting temporarily released pack mass and could displace output. | Click selection and reserved mass now have graphical and headless checks |
 | F09 | Grouped salvage and undo now check the entire selection before changing stock. | Recheck after adding occupied hall layouts |
-| F10 | The third crew member and work schedules have fixture coverage. | Crew currently navigate a single connected floor and cannot operate an elevator |
+| F10 | Crew now call, board, ride and leave pressure lifts on their way to work. Fixtures cover return routes, shared calls, power loss and a removed landing. | Revisit when the first ordinary campaign recruits an upstairs specialist |
 | F11 | Service platforms orient to the first assigned route. | Check clearance at multi-route junctions |
 | F12 | A loaded campaign briefly showed the opening objective. The first frame now uses the restored era. | Continue checking after later era transitions |
 | F13 | A precision cell stalled at 79.5% behind a ridge. The power readout only warned about particle storms. | Replayed the stalled save, forecast the terrain opening and completed the same part with one emergency cell |

@@ -3,6 +3,9 @@ extends Node3D
 ## Blender drawings. Walk surfaces use smooth collision at human-scale edges.
 const Kit := preload("res://assets/frontier_hab/kit.glb")
 const Interior := preload("res://assets/control/control.glb")
+const Elevator := preload("res://assets/lift/lift.glb")
+const Lift := preload("res://scripts/frontier/hab/pressure_lift.gd")
+const Digits := preload("res://assets/identity/transit.ttf")
 const Watch := preload("res://scripts/frontier/hab/watch.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
 const Wing := preload("res://scripts/structures/annex.gd")
@@ -28,11 +31,12 @@ var _watch_id := 0
 var _watch: Watch
 var _last_seen := 0.
 var _rooms := 0
+var _frame_dt := 0.
 
 func setup(model, network=null)->void:
 	hab=model
 	_network=network
-	for scene:PackedScene in [Kit, Interior]:
+	for scene:PackedScene in [Kit, Interior, Elevator]:
 		var kit:=scene.instantiate()
 		for piece:MeshInstance3D in kit.find_children("*","MeshInstance3D",true,false):
 			parts[String(piece.name)]=piece.mesh
@@ -53,7 +57,9 @@ func set_lighting(enabled:bool)->void:
 func _physics_process(dt:float)->void:
 	if hab==null:return
 	_clock+=dt
+	_frame_dt=dt
 	sync()
+	_frame_dt=0.
 
 func sync()->void:
 	if hab==null:return
@@ -362,14 +368,99 @@ func _wall(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictio
 func _lift(base:Node3D,action:Dictionary)->void:
 	var car:=AnimatableBody3D.new()
 	car.sync_to_physics=false
+	car.name="Deck"
 	base.add_child(car)
 	_deck(car,car,Vector3(3.78,.24,3.78))
 	action.lift=car
 
+func _actuator(parent:Node3D,at:Vector3,yaw:float)->Label3D:
+	var plate:=_draw(parent,"LiftPad",at,Vector3.ONE,yaw)
+	var label:=Label3D.new()
+	label.font=Digits
+	label.font_size=38
+	label.outline_size=0
+	label.pixel_size=.00176
+	label.position=Vector3(0,.047,.127)
+	label.visibility_range_end=14.
+	plate.add_child(label)
+	return label
+
+func _shaft(base:Node3D,body:StaticBody3D,action:Dictionary)->void:
+	_lift(base,action)
+	var car:AnimatableBody3D=action.lift
+	var pit:=Node3D.new()
+	pit.position.y=-.275
+	base.add_child(pit)
+	_deck(pit,Solid.fixed(pit,"Deck"),Vector3(4,.24,4))
+	_draw(base,"LiftGuide")
+	_draw(car,"LiftCar")
+	action.cab=[]
+	action.halls={}
+	action.bindings=-1
+	for signum in [-1.,1.]:
+		var pad:=Vector3(1.49*signum,1.421,0.)
+		action.cab.append(_actuator(car,pad,-PI*.5*signum))
+		Solid.box(car,Vector3(1.42*signum,1.4,0.),Vector3(.29,.76,.46))
+		Solid.box(car,Vector3(1.51*signum,.56,0.),Vector3(.22,1.11,2.84))
+		for level in 2:
+			# Extend onto the landing side of the neighbouring module's
+			# hatch. The player can target this button even with both leaves
+			# closed, without changing which piece owns the neighbouring wall.
+			var slot:=(2 if signum>0 else 0)+4*level
+			var landing:=Solid.fixed(base,"LiftCall"+str(slot))
+			landing.rotation.y=0. if signum>0 else PI
+			landing.position=Vector3(0,level*4,signum*2.37)
+			var point:=Vector3(1.456,1.53,0.)
+			var label:=_actuator(landing,point,0.)
+			var mark:=_draw(landing,"LiftMark"+str(level+1),Vector3(0,3.02,-.05))
+			Solid.box(landing,point+Vector3.BACK*.056,Vector3(.45,.72,.204))
+			var panel:=Solid.box(landing,mark.position,Vector3(1.65,.385,.131))
+			action.halls[slot]={"plate":landing,"label":label,"mark":mark,"panel":panel}
+			landing.visible=false
+			landing.collision_layer=0
+
+func _indicate(label:Label3D,text:String)->void:
+	if label.text==text:return
+	label.text=text
+	label.modulate=Color("ff9054") if text in ["HOLD","NO AIR","OFF","CREW","WAIT","LOCK"] else Color("87f3dd")
+
+func _show_lift(id:int,a:Dictionary,u:Dictionary)->void:
+	var online:bool=hab.lift_online(id)
+	if a.bindings!=hab.revision:
+		a.bindings=hab.revision
+		for slot:int in a.halls:
+			var wall:StaticBody3D=a.halls[slot].plate
+			var room:int=hab.links[id].get(slot,0)
+			wall.visible=hab.zones.has(room) and hab.pieces[room].kind!="shaft"
+			wall.collision_layer=1 if wall.visible else 0
+			if wall.visible:
+				var deep:bool=hab.pieces[room].kind in ["hearth","crew_wing","workshop"]
+				wall.position.z=(2.555 if deep else 2.37)*signf(wall.position.z)
+				# Standard collars carry a seal plaque here. Reuse its bracket.
+				# The deeper crew and research wings have a lower ceiling.
+				a.halls[slot].mark.position.y=2.751 if deep else 3.02
+				a.halls[slot].panel.position.y=a.halls[slot].mark.position.y
+	var tag:=""
+	if not online:tag="NO AIR" if a.powered else "OFF"
+	elif u.blocked:tag="HOLD"
+	elif u.driver>0:tag="CREW"
+	elif u.driver<0:tag="WAIT"
+	var cab:=tag
+	if cab=="":cab=("DOWN" if u.open else "UP") if hab.lift_landing(id,not u.open) else "LOCK"
+	for label:Label3D in a.cab:_indicate(label,cab)
+	for slot:int in a.halls:
+		var pad:Dictionary=a.halls[slot]
+		if not pad.plate.visible:continue
+		var glyph:=tag
+		if online and u.hall==int(slot>=4):glyph="WAIT"
+		if glyph=="" and not hab.passage(id,slot):glyph="LOCK"
+		if glyph=="":glyph="HERE" if Lift.docked(u,slot>=4) else "CALL"
+		_indicate(pad.label,glyph)
+
 func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
 	var mask:int=hab.catalog[p.kind].ports
 	if p.kind=="airlock":mask=5
-	if p.kind=="shaft":_lift(base,action)
+	if p.kind=="shaft":_shaft(base,body,action)
 	else:_deck(base,body,size)
 	_shoes(base,body,p)
 	var top:=Node3D.new()
@@ -395,7 +486,10 @@ func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dict
 					var blank:="Glass" if (p.kind=="control" or i==1) and p.kind!="airlock" else "Panel"
 					for t in roundi(w/4):_draw(side,blank,Vector3(2-w*.5+4*t,0,0))
 				Solid.box(Solid.fixed(side,"SealedWalls"),Vector3.UP*2,Vector3(w,4,.28))
-		_lamp(base,action,Vector3(0,3.21+storey*4,0),1.21)
+		if p.kind=="shaft":
+			if storey==0:_lamp(action.lift,action,Vector3(0,2.88,0),1.06)
+			else:_lamp(base,action,Vector3.UP*7.21,.21)
+		else:_lamp(base,action,Vector3(0,3.21+storey*4,0),1.21)
 	if size.x>4:
 		for x in [-2.,2.]:
 			for z in [-2.,2.]:
@@ -439,6 +533,18 @@ func _furniture(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:D
 			base.add_child(label)
 	Solid.box(body,Vector3.UP*size.y*.5,size)
 
+func _opening_fraction(id:int,a:Dictionary,slot:int)->float:
+	var goal:=1. if hab.accessible(id,slot) else 0.
+	var peer:int=hab.links.get(id,{}).get(slot,0)
+	if hab.pieces[id].kind!="shaft" and (not peer or hab.pieces[peer].kind!="shaft"):return goal
+	# Both the car collar and the module's leaves slide in step. Finish
+	# the closing stroke before the drive's mechanical interlock releases.
+	if not a.has("slides"):a.slides={}
+	var rate:=1./(Lift.SEAL_TIME-.08)
+	var value:=move_toward(a.slides.get(slot,goal),goal,_frame_dt*rate) if _frame_dt>0. else goal
+	a.slides[slot]=value
+	return value
+
 func _update(id:int,a:Dictionary)->void:
 	var p:Dictionary=hab.pieces[id]
 	var unit:Dictionary=hab.state.get(id,{})
@@ -454,18 +560,27 @@ func _update(id:int,a:Dictionary)->void:
 			row[0].light_energy=row[1] if powered else .12
 			row[0].light_color=row[2] if powered else Color("ff8849")
 	if a.has("hearth"):
-		a.hearth.set_doors(unit.inner,unit.outer,1. if hab.accessible(id,2) else 0.)
+		a.hearth.set_doors(unit.inner,unit.outer,_opening_fraction(id,a,2))
 		if _crew!=hab.crew_count:a.hearth.set_crew(hab.crew_count)
 	if a.has("wing"):
-		a.wing.set_rear(1. if hab.accessible(id,2) else 0.)
+		a.wing.set_rear(_opening_fraction(id,a,2))
 		if _crew!=hab.crew_count:a.wing.set_crew(hab.crew_count)
 		if powered:a.wing.sample(_clock)
-	if a.has("lift"):a.lift.position.y=unit.lift
+	if a.has("lift"):
+		if p.kind=="shaft":
+			# The simulation advances in tenths. Feed the actual moving
+			# collision body at the physics rate so boots track the deck.
+			var car:AnimatableBody3D=a.lift
+			if a.bindings<0 or _frame_dt<=0. or absf(car.position.y-unit.lift)>.35:
+				car.position.y=unit.lift
+			else:car.position.y=move_toward(car.position.y,unit.lift,Lift.RATE*_frame_dt)
+			_show_lift(id,a,unit)
+		else:a.lift.position.y=unit.lift
 	if a.has("shutter"):a.shutter.position.y=unit.outer*3.66
 	for slot in a.doors:
 		var fraction:=0.
 		if p.kind=="airlock":fraction=unit.outer if slot==0 else unit.inner
 		elif p.kind=="bulkhead":fraction=1. if hab.accessible(id,0) or hab.accessible(id,2) else 0.
-		else:fraction=1. if hab.accessible(id,slot) else 0.
+		else:fraction=_opening_fraction(id,a,slot)
 		a.doors[slot][0].position.x=-.47-fraction
 		a.doors[slot][1].position.x=.47+fraction

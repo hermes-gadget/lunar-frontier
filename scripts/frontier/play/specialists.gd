@@ -3,6 +3,7 @@ extends Node3D
 ## The saved positions are on the floor, including the approach to a seat.
 const Rig:=preload("res://scripts/crew/crew_art.gd")
 const Aisles:=preload("res://scripts/frontier/crew/aisles.gd")
+const Ride:=preload("res://scripts/frontier/hab/lift_ride.gd")
 const NAMES:=["Inez","Sam","Noor"]
 const JOBS:=["workbench","greenhouse","control"]
 const CALLS:=[["inez_ramp","inez_seals"],["sam_nursery","sam_water"],["noor_welcome","sam_fresh"]]
@@ -20,6 +21,17 @@ var _meals:={}
 func setup(owner:Node)->void:
 	w=owner
 	_lanes.setup(w.hab)
+	process_physics_priority=5 # sample after the visible carriage
+
+func _physics_process(_dt:float)->void:
+	if staff.is_empty():return
+	var view=w.get("hab_view")
+	if not view:return
+	for i in staff.size():
+		var p:Dictionary=staff[i]
+		if not p.route.is_empty() and p.route[0].get("shaft")==p.room:
+			var car:Dictionary=view.animate.get(p.room,{})
+			if car.has("lift"):models[i].position.y=car.base.position.y+car.lift.position.y
 
 func _spawn(slot:int)->void:
 	var art:=Rig.new()
@@ -96,6 +108,7 @@ func restore(data:Array)->void:
 		p.merge({"post":{},"delay":0.,"elapsed":0.,"seat":0.,"onboard":false})
 		_spawn(i)
 		_present(i,p,_activity(i,p),0.)
+	Ride.reconcile(w.hab,staff)
 	w.hab.crew_count=staff.size()
 
 func _point(person:Dictionary)->Vector3:
@@ -158,7 +171,7 @@ func _spacing(p:Dictionary,candidate:Vector3)->bool:
 func _walk(p:Dictionary,dt:float)->bool:
 	var target:Dictionary=p.route[0]
 	var gate:=target.has("from")
-	if gate and not _lanes.open(target.from,target.slot,target.room):
+	if absf(target.pos.y-p.pos.y)>.02 or gate and not _lanes.open(target.from,target.slot,target.room):
 		_cancel(p)
 		return false
 	var delta:Vector3=target.pos-p.pos
@@ -166,6 +179,10 @@ func _walk(p:Dictionary,dt:float)->bool:
 	var forward:=delta.normalized()
 	var next:Vector3=p.pos+forward*stride
 	if not _spacing(p,next):
+		# Queue on the approach lane. Walking around the first person in
+		# line would block the sill sensor and strand the current rider.
+		if p.route.size()>1 and p.route[1].has("shaft") and delta.length()<1.8:
+			return false
 		# Sidestep on the room floor. At a hatch the two approach lanes
 		# already occupy all the clear width, so wait for the threshold.
 		var yielded:=false
@@ -193,6 +210,7 @@ func _walk(p:Dictionary,dt:float)->bool:
 	return true
 
 func _activity(i:int,p:Dictionary)->String:
+	if not Ride.current(p).is_empty():return "idle"
 	if not p.route.is_empty():return "walk"
 	if p.seat>.22:return "seated"
 	if p.post.is_empty():return "idle"
@@ -221,6 +239,11 @@ func _step_person(i:int,p:Dictionary,dt:float)->String:
 			p.pos=_foyer(here,i)
 		p.room=here
 		_cancel(p)
+	if w.hab.pieces[p.room].kind=="shaft" and Ride.current(p).is_empty():
+		Ride.recover(self,p)
+		return "idle"
+	if not Ride.current(p).is_empty():
+		return "walk" if Ride.step(self,i+1,p,dt) else "idle"
 	if not _lanes.safe(p.room):
 		if not p.post.is_empty() or not p.route.is_empty():_cancel(p)
 		return "idle"
@@ -279,7 +302,13 @@ func step(dt:float)->void:
 	for i in staff.size():
 		var p:Dictionary=staff[i]
 		if changed and (not p.route.is_empty() or not p.post.is_empty() and not w.hab.pieces.has(p.post.station)):
-			_cancel(p)
+			var ride:=Ride.current(p)
+			if not ride.is_empty() and ride.stage>Ride.CALL:
+				# Finish the reserved crossing before recomputing the route.
+				# Never drop an operator in an empty mid-shaft waypoint.
+				ride.replan=true
+				ride.verify=true
+			else:_cancel(p)
 		var remaining:float=dt
 		var action:="idle"
 		while remaining>0.:
