@@ -18,6 +18,11 @@ const PHASE={
 	"ice":Vector3(.0,.25,.79),"ilmenite":Vector3(.68,.42,.64),"sulphur":Vector3(.12,.61,.54),
 	"nickel":Vector3(.74,.38,.62),"zircon":Vector3(.16,.36,.53),"crystal":Vector3(.035,.23,.78),
 	"inclusion":Vector3(.58,.4,.65)}
+const TRACK_EDGE:=1.84
+const TYRE_INNER:=1.30
+const SKIRT:=1.24
+const BYPASS_PAD:=.38
+var road_contact:Dictionary={}
 var _bed:Bed
 var _map:Survey
 var _rocks:Array[Mesh]=[]
@@ -84,6 +89,7 @@ func _drop_body(k:Vector2i)->void:
 
 
 func invalidate(tiles:Array[Vector2i]=[])->void:
+	road_contact={}
 	for k in tiles:
 		_zones.erase(k)
 		_drop_body(k)
@@ -98,37 +104,107 @@ func spall_mesh()->Mesh:
 	return _rocks[9*4]
 
 
-func _track_height(row:Array,port:Vector3,lateral:float)->float:
-	# Project the collision hull along the road. The high corner of a
-	# rotated bounding box can be empty, or well outside either tyre.
-	# Clip the convex silhouette to the actual width of the wheel paths.
-	const EDGE:=1.84
+func _cross_section(row:Array,port:Vector3,lateral:float)->PackedVector2Array:
+	# The mesh bounds contain empty corners. Project the same convex hull
+	# used for driving onto a plane through the wheels, in metres.
 	var axes:Basis=row[0].basis
 	var hull:ConvexPolygonShape3D=_hulls[row[1]]
 	var section:=PackedVector2Array()
-	var top:=Vector2(0.,-INF)
 	for local in hull.points:
 		var delta:=axes*local
-		var v:=Vector2(lateral+delta.dot(port),delta.y)
-		section.append(v)
-		if v.y>top.y:top=v
-	if absf(top.x)<=EDGE:return maxf(0.,top.y)
-	var border:=Geometry2D.convex_hull(section)
+		section.append(Vector2(lateral+delta.dot(port),delta.y))
+	return Geometry2D.convex_hull(section)
+
+
+static func _peak(section:PackedVector2Array,lo:float,hi:float)->float:
 	var peak:=0.
-	var edge:=signf(top.x)*EDGE
-	for i in range(1,border.size()):
-		var a:=border[i-1]
-		var b:=border[i]
-		if absf(a.x)<=EDGE:peak=maxf(peak,a.y)
-		if (a.x-edge)*(b.x-edge)<0.:
-			peak=maxf(peak,lerpf(a.y,b.y,inverse_lerp(a.x,b.x,edge)))
+	for i in range(1,section.size()):
+		var a:=section[i-1]
+		var b:=section[i]
+		if a.x>=lo and a.x<=hi:peak=maxf(peak,a.y)
+		if (a.x-lo)*(b.x-lo)<0.:peak=maxf(peak,lerpf(a.y,b.y,inverse_lerp(a.x,b.x,lo)))
+		if (a.x-hi)*(b.x-hi)<0.:peak=maxf(peak,lerpf(a.y,b.y,inverse_lerp(a.x,b.x,hi)))
 	return peak
 
 
+func _track_height(row:Array,port:Vector3,lateral:float)->float:
+	return _peak(_cross_section(row,port,lateral),-TRACK_EDGE,TRACK_EDGE)
+
+
+func _bypass(point:Vector3,forward:Vector3,port:Vector3,ignore:Vector3i)->Vector3:
+	# A local clearance hint only. Decline a side squeezed by an adjacent
+	# boulder, severe crossfall, cliff edge or open shaft.
+	var centre:=Bed.key(point.x,point.z)
+	for i in range(-1,2):
+		for j in range(-1,2):
+			for row:Array in _zones.get(centre+Vector2i(i,j)*Bed.TILE,[]):
+				if row[3]==ignore:continue
+				var d:Vector3=row[0].origin-point
+				if absf(d.dot(forward))>7. or absf(d.dot(port))>5.:continue
+				if _track_height(row,port,d.dot(port))>.29:return Vector3.INF
+	point.y=_bed.top(point.x,point.z)
+	for t:float in [-3.4,0.,3.4]:
+		var across:=point+forward*t
+		var a:=across+port*1.545
+		var b:=across-port*1.545
+		var h1:=_bed.top(a.x,a.z)
+		var h2:=_bed.top(b.x,b.z)
+		if absf(h1-h2)>1.24 or maxf(absf(h1-point.y),absf(h2-point.y))>1.72:return Vector3.INF
+	return point
+
+
+func _readout(row:Array,at:Vector3,heading:Vector3,port:Vector3,lateral:float,
+		section:PackedVector2Array,rise:float)->Dictionary:
+	var pose:Transform3D=row[0]
+	var hull:ConvexPolygonShape3D=_hulls[row[1]]
+	var summit:=Vector3(0.,-INF,0.)
+	var limits:=Vector2(INF,-INF)
+	var approach:=INF
+	for local in hull.points:
+		var p:=pose*local
+		if p.y>summit.y:summit=p
+		var x:=(p-at).dot(port)
+		limits.x=minf(limits.x,x)
+		limits.y=maxf(limits.y,x)
+		if p.y>=pose.origin.y+.2 and absf(x)<TRACK_EDGE+.15:
+			approach=minf(approach,(p-at).dot(heading))
+	if not is_finite(approach):approach=(pose.origin-at).dot(heading)
+	var middle:=pose.origin-port*lateral
+	var shift:=0.
+	var gap:=Vector3.INF
+	var left:=limits.y+TRACK_EDGE+BYPASS_PAD
+	var right:=limits.x-TRACK_EDGE-BYPASS_PAD
+	# Positive cross-track values mean port, looking along the motion.
+	# Keep a near-tie steady while a wheel rides over uneven ground.
+	var prefer_left:=absf(left)<absf(right)
+	if absf(left+right)<.45 and road_contact.get("id")==row[3] and road_contact.port.dot(port)>.9:
+		prefer_left=road_contact.shift>0.
+	var turn_only:=_peak(section,-TRACK_EDGE,TRACK_EDGE)<.30
+	for offset:float in ([left,right] if prefer_left else [right,left]):
+		# A stone in a possible turn but clear of the straight line is
+		# a reason to ease steering, never an invitation to turn into it.
+		if turn_only:break
+		if absf(offset)>6.:continue
+		var crossing:=_bypass(middle+port*offset,heading,port,row[3])
+		if not crossing.is_finite() or absf(crossing.y-pose.origin.y)>2.25:continue
+		gap=crossing
+		shift=offset
+		break
+	var wheels:=Vector2(_peak(section,TYRE_INNER,TRACK_EDGE),_peak(section,-TRACK_EDGE,-TYRE_INNER))
+	var keel:=_peak(section,-SKIRT,SKIRT)
+	return {"id":row[3],"point":summit,"span":limits,"port":port,"heading":heading,
+			"gap":gap,"shift":shift,"nose":maxf(0.,approach-2.46),"rise":rise,
+			"wheels":wheels,"keel":keel,"turn_only":turn_only}
+
+
 func driving_hazard(at:Vector3,heading:Vector3,speed:float,yaw_rate:float)->Vector3:
-	# Test the swept wheel tracks against the collision detail, independent
-	# of graphics settings. Only consider loose rock on this driving level.
+	# Keep the public braking sample compact. The driver display shares the
+	# accepted hull, not the nearest screen-space rock or a different LOD.
 	var nearest:=Vector3(-1.,0.,0.)
+	var shoulder:=nearest
+	var chosen:Array=[]
+	var profile:=PackedVector2Array()
+	var rise:=0.
 	var reach:=clampf(speed*speed/2.45+speed*.6+10.,16.,74.)
 	var port:=Vector3.UP.cross(heading)
 	for tile in _physical:
@@ -139,24 +215,35 @@ func driving_hazard(at:Vector3,heading:Vector3,speed:float,yaw_rate:float)->Vect
 			if along<.1 or along>reach+4.:continue
 			var lateral:=delta.dot(port)
 			if absf(lateral)>18. or absf(delta.y)>3.+along*.65:continue
-			# Use the outside of the vehicle's turn envelope. The steering
-			# can unwind before contact, so retain the tangent as well.
 			var seconds:=minf(along/maxf(1.,speed),2.75)
 			var offset:=clampf(.5*yaw_rate*speed*seconds*seconds,-10.,10.)
 			var miss:=absf(lateral-clampf(lateral,minf(0.,offset),maxf(0.,offset)))
 			if miss>6.:continue
 			var box:AABB=pose*_rocks[row[1]*4].get_aabb()
-			var height:=box.end.y-pose.origin.y
-			if height<.30:continue
+			if box.end.y-pose.origin.y<.30:continue
 			var radius:=.5*maxf(box.size.x,box.size.z)
 			if miss>radius+1.95:continue
 			var range_m:=maxf(0.,along-radius)
 			if nearest.x>=0. and range_m>=nearest.x:continue
-			# Keep the full steering envelope for the initial speed reduction.
-			# Use the collision shape before ordering a full stop.
-			var contact:=_track_height(row,port,lateral) if range_m<14. else height
-			nearest=Vector3(range_m,delta.y,contact)
-	return nearest
+			# Retain the turn envelope for initial braking. At close range
+			# require the hull to actually reach a tyre or the belly pan.
+			var section:=_cross_section(row,port,lateral)
+			var sweep:=offset if range_m>=14. else 0.
+			var contact:=_peak(section,-TRACK_EDGE+minf(0.,sweep),TRACK_EDGE+maxf(0.,sweep))
+			if contact<.30:
+				if shoulder.x<0. or range_m<shoulder.x:
+					shoulder=Vector3(range_m,delta.y,0. if range_m<14. else box.end.y-pose.origin.y)
+				continue
+			chosen=row
+			profile=section
+			rise=contact
+			nearest=Vector3(range_m,delta.y,contact if range_m<14. else box.end.y-pose.origin.y)
+	if not chosen.is_empty():
+		var lateral:float=(chosen[0].origin-at).dot(port)
+		road_contact=_readout(chosen,at,heading,port,lateral,profile,rise)
+		road_contact.make_read_only()
+	else:road_contact={}
+	return nearest if nearest.x>=0. else shoulder
 
 
 func settle_foundations(bounds:Array[AABB])->void:

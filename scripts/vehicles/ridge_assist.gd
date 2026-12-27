@@ -19,13 +19,17 @@ var bank_degrees:=0.
 var bank_distance:=0.
 var lip_distance:=-1.
 var obstacle_scan:=Callable()
+var contact:Dictionary={}
 var obstacle_distance:=-1.
 var obstacle_rise:=0.
 var obstruction:=false
 var _next_sample := 0.0
+var _idle_sample:=0.
+var _backing:=false
 
 
 func reset() -> void:
+	_idle_sample=0.
 	_next_sample = 0.0
 	limit_mps = CRUISE
 	_clear_preview()
@@ -35,16 +39,57 @@ func _clear_preview() -> void:
 	bank_degrees=0.
 	bank_distance=0.
 	lip_distance=-1.
+	contact={}
 	obstacle_distance=-1.
 	obstacle_rise=0.
 	obstruction=false
 
 
+func _rocks(at:Vector3,direction:Vector3,speed:float,sweep:float)->void:
+	var hit:Vector3=obstacle_scan.call(at,direction,speed,sweep)
+	if hit.x<0.:return
+	var source:=obstacle_scan.get_object()
+	var detailed:bool=source and source.has_method(&"driving_contact")
+	if detailed:contact=source.driving_contact()
+	var cap:=ROCK_CRAWL if hit.z>=.48 and hit.z<STOP_RISE else CRAWL
+	# Retain the conservative speed envelope at the shoulder of a bend.
+	# Never mark, latch or hide a measured impact behind an empty corner.
+	if detailed and contact.is_empty():
+		if speed>=1.1:limit_mps=minf(limit_mps,_approach(cap,hit.x,hit.y,speed))
+		return
+	obstacle_distance=hit.x
+	obstacle_rise=contact.get("rise",hit.z)
+	obstruction=obstacle_rise>=STOP_RISE
+	if speed<1.1:return
+	# A small crown between the tyres can strand the pan if we brake
+	# to walking pace on top of it. Preserve the driver's momentum only
+	# below the 690 mm bevel, with both wheel lines clear and little bank.
+	# The normal gear, grade and grip limits still apply. Never add torque.
+	if not contact.is_empty() and obstacle_rise>=.55 and obstacle_rise<=.86 and bank_degrees<13.:
+		var tyres:Vector2=contact.wheels
+		var higher:=maxf(tyres.x,tyres.y)
+		if contact.keel-higher>.35:
+			cap=4.15 if obstacle_rise<=.69 and higher<.24 else CRAWL
+	limit_mps=minf(limit_mps,_approach(cap,hit.x,hit.y,speed))
+
+
 func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
-		speed: float,steer_rate:=0.) -> float:
+		speed: float,steer_rate:=0.,demand:=0.) -> float:
 	if speed < 1.1:
-		reset()
+		# Maintain a usable warning at rest, including after the driver
+		# releases the accelerator. Do not brake against a reversing driver.
+		_next_sample=0.
+		limit_mps=CRUISE
+		_idle_sample-=state.step
+		var backing:=demand<-.05 or (absf(demand)<.05 and state.linear_velocity.dot(state.transform.basis.z)>.12)
+		if _idle_sample<=0. or _backing!=backing:
+			_backing=backing
+			_idle_sample=INTERVAL
+			_clear_preview()
+			var heading:=(state.transform.basis.z if backing else -state.transform.basis.z).slide(Vector3.UP).normalized()
+			if obstacle_scan.is_valid() and not heading.is_zero_approx():_rocks(state.transform.origin,heading,speed,0.)
 		return 0.0
+	_idle_sample=0.
 	_next_sample -= state.step
 	if _next_sample <= 0.0:
 		_next_sample = INTERVAL
@@ -58,13 +103,7 @@ func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
 			if obstacle_scan.is_valid():
 				var sweep:=turn if absf(turn)>absf(steer_rate) else steer_rate
 				# Keep a boulder in view across the steering transient.
-				var hit:Vector3=obstacle_scan.call(state.transform.origin,direction,speed,sweep)
-				obstacle_distance=hit.x
-				obstacle_rise=hit.z
-				obstruction=hit.z>=STOP_RISE
-				if hit.x>=0.:
-					var cap:=ROCK_CRAWL if hit.z>=.48 and not obstruction else CRAWL
-					limit_mps=minf(limit_mps,_approach(cap,hit.x,hit.y,speed))
+				_rocks(state.transform.origin,direction,speed,sweep)
 	if limit_mps >= CRUISE:
 		return 0.0
 	return smoothstep(limit_mps - 0.75, limit_mps + 0.53, speed)

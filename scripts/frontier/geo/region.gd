@@ -83,9 +83,16 @@ func target_rock(eye:Vector3,ray:Vector3,operator:RID=RID(),reach:float=18.)->Di
 
 func driving_hazard(at:Vector3,heading:Vector3,speed:float,turn:float)->Vector3:
 	# Ignore surface rocks when driving beneath an intact roof.
-	if not _geology or bed.top(at.x,at.z)>at.y+3.:return Vector3(-1.,0.,0.)
+	if not _geology:return Vector3(-1.,0.,0.)
+	if bed.top(at.x,at.z)>at.y+3.:
+		_geology.road_contact={}
+		return Vector3(-1.,0.,0.)
 	return _geology.driving_hazard(at,heading,speed,turn)
 
+
+func driving_contact()->Dictionary:
+	# Read the footprint selected by the most recent driving_hazard call.
+	return _geology.road_contact if _geology else {}
 
 func clear_rock(id:Vector3i)->bool:
 	return _geology!=null and _geology.clear_rock(id)

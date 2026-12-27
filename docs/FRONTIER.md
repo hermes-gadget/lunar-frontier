@@ -182,6 +182,8 @@ Use **Shift** or click the left stick to select low range for a loaded descent o
 
 An amber gauge shows the actual body lean and a warning when the next turn crosses boulders, a sharp crest or a steep bank. Watch the approach speed and brake early. Terrain assist compares the rock with the path of the tyres. In high range it slows for a low shoulder and can hold Kestrel short of a tall obstacle. If **Boulder stop** appears, reverse and choose another line, or engage low range for deliberate contact. With terrain assist off the warnings remain and you control the brakes.
 
+After backing up, look for the cyan arrows beside the rock. The distance beside **Pass right** or **Pass left** is the lateral offset needed to clear it. Steer early, straighten the rover and check the ground beyond. **Ease the turn** means the rock is on the turning arc. **No clear shoulder** means you need to back out farther and choose a new line.
+
 Park within 12 m of an enabled battery bank. **Shore power** uses surplus generation after grid demand and storage. Switch to **Use reserve** at the parked rover to let it draw from the bank too. The 6 kW discharge limit is shared with the site. An emergency cell transfers 0.94 kWh to the 18 kWh traction pack when there is enough room.
 
 If **Chassis grounded** appears, step out and select **Deploy jacks** on the parked rover. Each stroke uses 0.01 kWh. Board again and drive straight forwards or backwards in a slow crawl. The suspension starts returning to normal after 7 m. Steering across the obstacle can catch the chassis again.

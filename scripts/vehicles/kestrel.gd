@@ -55,6 +55,7 @@ var jack_stroke:=0.
 var jack_remaining:=0.
 var jacked:bool:
 	get:return jack_remaining>0. or jack_stroke>0.
+var blocking_clast:CollisionShape3D
 var blocked_by_rock := 0.0 # +1 ahead, -1 astern, 0 clear
 # Mechanical power at loaded hubs. Only active electric braking is
 # recoverable. Rolling resistance, suspension and tyre scrub are losses.
@@ -255,6 +256,7 @@ func recover(at: Transform3D) -> void:
 	speed_mps = 0.0
 	forward_mps = 0.0
 	grounded_wheels = 0
+	blocking_clast=null
 	blocked_by_rock = 0.0
 	propulsion_w = 0.0
 	retardation_w = 0.0
@@ -339,7 +341,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# Countersteering rear axle and an inside/outside Ackermann correction.
 	var curvature := _steer * minf(MAX_CURVATURE, CORNER_ACCEL / maxf(1.0, speed_mps * speed_mps))
 	if not parked and (assist_enabled or _assist.obstacle_scan.is_valid()):
-		var requested:=_assist.brake(state,_ray,speed_mps,-curvature*forward_mps)
+		var requested:=_assist.brake(state,_ray,speed_mps,-curvature*forward_mps,_wanted_throttle)
 		assist_brake=requested if assist_enabled else 0.
 	else:
 		_assist.reset()
@@ -348,7 +350,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# Hold only the normal wheel brakes. Reverse and low gear stay usable.
 	if not assist_enabled or parked or low_range or jacked or _wanted_throttle<=.01:
 		obstacle_stop=false
-	elif _assist.obstruction and _assist.obstacle_distance<=4.8 and forward_mps>1.:
+	elif _assist.obstruction and _assist.obstacle_distance<=4.8 and forward_mps>1. and speed_mps>=1.1:
 		obstacle_stop=true
 	if obstacle_stop:assist_brake=1.
 	assist_active = assist_brake > _brake + 0.025 and grounded_wheels > 0
@@ -438,6 +440,7 @@ func _detect_keel_rest(state:PhysicsDirectBodyState3D,load_n:float)->void:
 
 
 func _rock_contact(state: PhysicsDirectBodyState3D) -> float:
+	blocking_clast=null
 	# A terrain ray also hits ramps and the ground under a tyre. Only a
 	# chassis contact opposing the powered direction can be a blocked path.
 	if parked or speed_mps>.22 or grounded_wheels<2 or _brake_fraction>.05 or absf(_throttle)<.4:
@@ -446,7 +449,8 @@ func _rock_contact(state: PhysicsDirectBodyState3D) -> float:
 	var back:=state.transform.basis.z * direction
 	for i in state.get_contact_count():
 		if state.get_contact_local_normal(i).dot(back)<.50:continue
-		if _clast(state,i):return direction
+		blocking_clast=_clast(state,i)
+		if blocking_clast:return direction
 	return 0.
 
 

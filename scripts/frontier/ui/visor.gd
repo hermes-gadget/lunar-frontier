@@ -24,6 +24,8 @@ var _tracked:={}
 var _goals:={}
 var _available:={}
 var road_warning:=""
+var road_offset:=0.
+var _lane:Dictionary={}
 var _road_advice:=""
 var _road_hold:=0.
 
@@ -43,6 +45,8 @@ func _process(dt:float)->void:
 		_monitor_road(dt)
 	else:
 		road_warning=""
+		road_offset=0.
+		_lane={}
 		_road_hold=0.
 	_list_refresh-=dt
 	if w and w.live and not w.pilot.checklist.is_empty():
@@ -66,21 +70,45 @@ func _monitor_road(dt:float)->void:
 	var lean:=absf(rad_to_deg(car.roll_angle()))
 	var label:=""
 	var advice:=""
-	if car.obstacle_stop:
+	_lane=preview.contact
+	road_offset=0.
+	if car.high_centered and car.keel_on_rock:
+		_lane={}
+		label="Keel on rock"
+		if not car.jacked:advice=w.controls.hint("use")+"  Exit · deploy jacks"
+		elif car.jack_stroke<car.JACK_LIFT:advice="Lifting chassis"
+		else:advice="Exit · use jack port"
+	elif car.jacked:
+		_lane={}
+		label="Raised suspension"
+		advice="Crawl straight clear"
+	elif car.obstacle_stop:
 		label="Boulder stop"
-		advice="Reverse  /  %s low"%w.controls.hint("run")
+		advice="Reverse to turn"
+	elif car.blocked_by_rock!=0.:
+		if is_instance_valid(car.blocking_clast) and _lane.get("id")!=car.blocking_clast.get_meta(&"clast"):
+			_lane={}
+		label="Boulder ahead" if car.blocked_by_rock>0. else "Boulder behind"
+		advice="Back clear or cut" if car.blocked_by_rock>0. else "Pull forward or cut"
 	elif lean>=13.:
 		label="Lean  %d°"%roundi(lean)
 		advice="Slow and level out"
 	elif preview.obstacle_distance>=0.:
-		var where:="Rock behind" if car.forward_mps<0. else "Boulder"
-		label="%s   %d m"%[where,ceili(preview.obstacle_distance)]
+		var backing:bool=car.forward_mps<-.1 if _lane.is_empty() else _lane.heading.dot(car.global_basis.z)>0.
+		var where:="Rock behind" if backing else "Boulder"
+		var distance:float=_lane.get("nose",preview.obstacle_distance)
+		label="%s   %d m"%[where,ceili(distance)]
+		if distance<.4 and car.speed_mps<.35:
+			advice="Pull forward or cut" if backing else "Back clear or cut"
 	elif car.bank_warning():
 		label="Bank %d°   %d m"%[roundi(preview.bank_degrees),ceili(preview.bank_distance)]
 	elif preview.lip_distance>=0.:
 		label="Sharp crest   %d m"%ceili(preview.lip_distance)
 	elif car.assist_active:
 		label="Rough ground"
+	if not _lane.is_empty():
+		# Project port/starboard into the driver's frame even while backing.
+		road_offset=_lane.shift*signf(_lane.port.dot(car.global_basis.x))
 	if label=="":
 		_road_hold-=dt
 		if _road_hold<=0. or (car.forward_mps<-.1 and road_warning=="Boulder stop"):road_warning=""
@@ -88,13 +116,85 @@ func _monitor_road(dt:float)->void:
 	if advice=="":
 		if not car.assist_enabled:advice="Manual braking"
 		elif car.assist_active:advice="Braking   %d km/h"%roundi(car.terrain_limit_mps*3.6)
+		elif not _lane.is_empty() and _lane.nose<4.:advice="Reverse to turn"
 		else:advice="Check your line"
 	road_warning=label
 	_road_advice=advice
 	_road_hold=.55
 
+
+func _clearance(at:Vector2)->void:
+	# A compact overhead view remains readable when the tyre, nose or
+	# cargo deck hides the contact from the driver's chosen camera.
+	var axle:Vector3=w.freight.rover.global_basis.x
+	var orientation:=signf(_lane.port.dot(axle))
+	var extent:Vector2=_lane.span*orientation
+	var left:=clampf(minf(extent.x,extent.y)*9.,-30.,30.)
+	var right:=clampf(maxf(extent.x,extent.y)*9.,-30.,30.)
+	var hub:=at+Vector2(43,37)
+	draw_rect(Rect2(at,Vector2(307,70)),Color("07121aef"))
+	draw_rect(Rect2(at,Vector2(4,70)),ok if road_offset!=0. else warn)
+	draw_rect(Rect2(hub+Vector2(-29,-26),Vector2(58,52)),INK)
+	for signum in [-1.,1.]:
+		var x:float=signum*14.
+		line(hub+Vector2(x,-24.),hub+Vector2(x,22.),Color(SUB,.6),2.)
+		for y in [0.,10.,20.]:
+			line(hub+Vector2(x,y-3),hub+Vector2(x,y+3),PAPER,5.)
+	line(hub+Vector2(-10.,-3.),hub+Vector2(10.,-3.),SUB,2.)
+	var rect:=Rect2(hub+Vector2(left,-24),Vector2(maxf(4.,right-left),13))
+	draw_rect(rect,warn)
+	draw_rect(rect,INK,false,1.7)
+	var lane:="Check both sides"
+	var warning:="No clear shoulder"
+	if _lane.turn_only:
+		lane="Ease the turn"
+		warning="Rock inside arc"
+	elif road_offset!=0.:
+		lane="Pass left" if road_offset<0. else "Pass right"
+		warning="%.1f m to clear"%absf(road_offset)
+		chevron(at+Vector2(269,36),Vector2.RIGHT*signf(road_offset),13.,ok,4.)
+	copy(at+Vector2(83,25),lane,22,ok if road_offset!=0. else warn,strong)
+	copy(at+Vector2(83,50),warning,18,TEXT)
+
+
+func _boulder_marker()->void:
+	if _lane.is_empty():return
+	var camera:Camera3D=w.camera
+	var p:Vector3=_lane.point
+	if camera.is_position_behind(p):return
+	var clip:=Rect2(64.,185.,span.x-128.,span.y-424.)
+	var pt:=camera.unproject_position(p)/units
+	if not clip.has_point(pt):return
+	if duration>0. and absf(pt.x-center.x)<span.x*.5-450. and pt.y<330.:return
+	if pt.x<362. and pt.y>span.y-386.:return
+	# The amber reticle is pinned to the measured hull, including when
+	# occluded by the cab. The paired chevrons indicate lateral clearance.
+	var r:=clampf(25.-camera.position.distance_to(p)*.42,12.,22.)
+	for i in 4:
+		var a:=Vector2.RIGHT.rotated(i*PI*.5)
+		var b:=a.rotated(PI*.5)
+		var corner:=pt+(a+b)*r
+		for v:Vector2 in [a,b]:
+			line(corner,corner-v*r*.66,INK,6.5)
+			line(corner,corner-v*r*.66,warn,3.5)
+	draw_circle(pt,5.,INK)
+	draw_circle(pt,3.,warn)
+	if road_offset==0.:return
+	var gap:Vector3=_lane.gap+Vector3.UP*.14
+	if camera.is_position_behind(gap):return
+	var target:=camera.unproject_position(gap)/units
+	if not clip.has_point(target) or target.distance_to(pt)<r+34.:return
+	if target.x<362. and target.y>span.y-386.:return
+	var move:=pt.direction_to(target)
+	for slide in [0.,14.]:
+		var ink:Vector2=target-move*slide
+		chevron(ink,move,12.,INK,7.)
+		chevron(ink,move,12.,ok,4.)
+
+
 func _inclinometer(at:Vector2)->void:
 	if road_warning=="":return
+	if not _lane.is_empty():_clearance(at-Vector2(0.,72.))
 	draw_rect(Rect2(at,Vector2(307,71)),Color("07121aef"))
 	draw_rect(Rect2(at,Vector2(4,71)),warn)
 	var hub:=at+Vector2(43,36)
@@ -430,7 +530,9 @@ func _draw()->void:
 		load_note="DECK   %.0f / %.0f kg"%[w.freight.rover.load_kg,w.freight.capacity()]
 		if w.pilot.reserve<720.:load_note="EVA  ·  %d%% O₂"%roundi(w.pilot.reserve/24.)
 	copy(p+Vector2(0,111),load_note,19,warn if w.freight.driving and w.pilot.reserve<720. else TEXT,SMALL,0.,true)
-	if w.freight.riding:_ride_pin()
+	if w.freight.riding:
+		_ride_pin()
+		if w.freight.driving:_boulder_marker()
 	elif w.work.tool=="":
 		_markers()
 		draw_circle(center,4.,INK)

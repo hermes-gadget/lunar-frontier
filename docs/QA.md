@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Rover clearance.** Six groups passed 1,062 checks on the staged build. They include two crossings that previously left almost no weight on the wheels, two rocks that require a detour and a rock inside a turning arc. The Low `guided` replay passed nine checks using the same isolated gate checkpoint as `breakaway`. It reversed from a safety stop, steered to the displayed 2.2 m shoulder and passed the rock without grounding or a second stop. The steering, throttle and brake use ordinary key events.
+
 **Expedition supplies.** The Low route from `clinic` through `packing` passed 27 checks. The gallery list weighed 45 kg. Editing the cell count, adapting the example again and reopening the plan after a save preserved the eight material totals and the field recipe preference. The list itself never moved any stock. The headless groups passed 505 numbered checks plus bootstrap. Those checks include an old save without a list, malformed counts, stale deck loads, mixed local sources and a nearly full rover that accepted just one more parcel.
 
 **Tracked pickups.** The new `frontier/collect` sandbox fixture passed 35 checks with Low rendering. It collected nine plates from three sources, refused a stale quote, left a distant case intact, searched a recovery case by contents and reserved space for an unfinished hand batch. A full 80-slot precision cell accepted no wire, then took exactly three units once three slots were free. A staged headless run passed 535 checks and the industry view test. The revised two-chapter infirmary journey passed 128 Low checks and 129 on the standard headless route. The first packed 15 parts in one visit. The second collected the outstanding frame from the upstairs depot.
