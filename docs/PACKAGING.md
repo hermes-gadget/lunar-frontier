@@ -1,5 +1,14 @@
 # Native packages
 
+## Protect an earlier campaign
+
+Every normal 2.0 launch removes recognised 1.x colony slots, including their `.previous` and `.part` recovery copies. Close both versions before switching. Copy the entire `colonies` folder somewhere outside the game’s data directory and keep the copy there. Restoring a 1.x slot to the shared folder only protects it until the next 2.0 launch. The benchmark opens without consulting colony slots.
+
+| System | Default location |
+|---|---|
+| Linux | `~/.local/share/godot/app_userdata/Lunar Frontier/colonies` or the equivalent under `$XDG_DATA_HOME` |
+| Windows | `%APPDATA%\Godot\app_userdata\Lunar Frontier\colonies` |
+
 ## Build on Linux
 
 Use the official Godot 4.8 stable editor for Linux x86-64 and its matching export templates. The command line needs Bash, git, curl, unzip, sha512sum and Python 3.10 or later. Blender is only needed to change an authored model. The game uses the exported assets in the checkout.

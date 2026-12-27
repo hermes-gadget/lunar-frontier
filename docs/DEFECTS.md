@@ -182,6 +182,7 @@
 | F176 | Low and Medium local lighting rendered identical habitat lamps. High and Ultra had the same limitation. | Set independent fade distances for the four levels. Limit task-light shadows to a short distance near the viewer. |
 | F177 | On the Northglass slope, the roll gauge looked level while the chassis pitched 44° and four tyres hung free. | Wait for sustained power with no useful movement. Show total tilt, wheel contact and the current opposite drive binding. Clear the indication when the driver reverses or releases power. |
 | F178 | Beyond the tenth expedition record the same field notes repeated. With no finds remaining a note pointed to itself. | Give all eighty serials distinct entries, preserve archived coordinates and mark the nearest matching recovered specimen when necessary. |
+| F179 | The native readmes said old slots were removed on first start, even though the game checks every launch. | Correct both readmes and verify restored legacy copies and a backup outside the recognised slots. |
 
 ## Original campaign archive
 

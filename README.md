@@ -8,7 +8,7 @@ Start with a pressure suit and a one-way landing pod. Choose where to live, mine
 
 Lunar Frontier is an original offline, single-player Godot game for Linux and Windows PCs. The expansion replaces the earlier five-order campaign with a new region, five landing sites, a manual start, modular pressure habitats, player-built production lines and repeat tanker service. The [verification ledger](docs/QA.md) identifies which sections have been played through so far.
 
-**Starting this version retires previous campaign saves.** It removes recognised format 1 colony slots and their old backups. Settings and bindings are retained. Use a separate profile to keep the earlier edition playable alongside the expansion.
+**Every normal 2.0 launch removes recognised 1.x colony slots and their recovery copies.** Before switching versions, close the game and back up the [colonies folder](docs/PACKAGING.md#protect-an-earlier-campaign) outside the game’s data directory. Settings and bindings carry over. Use a separate profile to keep the earlier edition playable alongside the expansion.
 
 ```sh
 export LF_PROFILE="$(mktemp -d /tmp/lf-new-XXXXXXXX)"

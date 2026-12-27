@@ -164,9 +164,10 @@ South Pole   /   2.0   /   {platform} x86-64
 Extract this entire folder before playing. Keep LunarFrontier.pck beside the launcher.
 {start}
 
-Returning from the lander campaign? Back up your colonies before starting.
-Version 2.0 removes recognised 1.x saves in the game slots on first start.
-Your settings and South Pole saves are kept.
+Returning from the lander campaign? Close the game and copy the colonies folder
+to a separate location before switching versions. Every normal 2.0 launch
+removes recognised 1.x saves and their recovery copies from the game slots.
+Your settings and South Pole saves are kept. See the data location below.
 
 Choose New expedition, a mode and one of five landing districts. In Campaign
 the pod is spent. Survey a place for Hearth and collect the first materials.

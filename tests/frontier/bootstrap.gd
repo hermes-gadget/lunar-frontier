@@ -37,6 +37,18 @@ func _initialize():
 	assert(archive.activate_frontier()==1)
 	assert(FileAccess.file_exists(Archive.path_for("slot2")))
 	assert(archive.activate_frontier()==0)
+	# Restoring old slots between launches has the same effect the second time.
+	# A user's separate backup outside the recognised slots stays untouched.
+	var backup:=Archive.FOLDER.path_join("spare-copy.lfc")
+	for path in [Archive.path_for("slot1"),Archive.path_for("slot1")+".previous",Archive.path_for("slot1")+".part",backup]:
+		var old:=FileAccess.open(path,FileAccess.WRITE)
+		old.store_32(Archive.MAGIC)
+		old.store_32(1)
+		old.store_buffer(PackedByteArray(Array(range(48))))
+		old.close()
+	assert(Archive.new().activate_frontier()==3)
+	assert(FileAccess.file_exists(backup) and FileAccess.file_exists(Archive.path_for("slot2")))
+	assert(archive.activate_frontier()==0)
 	var record={"schema":2,"district":3,"seed":55,"next_id":2,"seconds":1.0,"sandbox":false,"unlimited":false,
 		"actor":{"p":Vector3(7800,112,-200),"v":Vector3.ZERO,"yaw":0.0,"pitch":0.0},
 		"pilot":pilot.snapshot(),"geography":{},"hab":{},"industry":{},"construction":{},"freight":{},"port":{},"career":{"era":0}}

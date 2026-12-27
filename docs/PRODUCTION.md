@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The first page of both portable builds warns returning players that every normal launch retires recognised 1.x saves and recovery copies. The guide lists the two platform data paths.
+
 Each of the eighty expedition logs now has its own title, observation and scientific lead. A depleted area points to a recovered specimen. The survey terminal explains where to get a credit.
 
 A Kestrel pushing into a steep slope can now show its full tilt, planted tyres and the current escape control in the cab and chase views. It leaves normal starts, braking and clearance guidance alone.
