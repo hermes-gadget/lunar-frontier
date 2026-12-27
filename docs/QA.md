@@ -99,6 +99,12 @@ Extend the same Low campaign with `tools/frontier.py --quality low --resume PATH
 * The electrical test passed 25 checks. It verifies a 6.1 kW demand on a charged 6 kW bank, shared discharge, wire losses, interruption, full charge, isolation and the energy cost of charging cabin reserves. The 55 construction transaction checks include local stock and in-flight parcels. Clast and pressure suites passed 38 and 87 checks respectively.
 * Legacy vehicle physics tests covered normal driving, payload braking, obstructions, switchbacks and the polar route. Native hardware validation remains open.
 
+### Reading a Kestrel load
+
+Run `tools/check.sh frontier/rack weighbridge/reading weighbridge/transfer frontier/transit`. The controlled rack fixture passed 96 checks. It fills the original chassis to 1,100 kg, fits cargo suspension, takes the load to 1,600 kg and spends the material at a nearby construction site. Seven further product types test small weights and packaging after the deck empties. Allow one 10 Hz freight tick for the three real-world gauges to catch up.
+
+An optional independent save replay in `tests/frontier/cargo_deck.gd` passed 71 checks on Low. The operator opened a Tern drive kit plan from the recorder on a controller without changing the saved trail, transferred three units of ice, loaded a 0.4 kg tube and checked a mixed hold before reloading 33 kg of ice. The labels on both sides and at the tailgate follow the same mass as the manifest and suspension.
+
 ### Heavy Industry and power limits
 
 The tenth Low chapter, `tools/frontier.py --quality low --resume PATH --through heavy`, passed 88 checks with 18 frames on the saved survey. Across the ten connected chapters, 611 checks and 107 selected frames cover landing to the first Water and Air objective. The colony clock reached 4,046 seconds including accelerated shifts. The ten chapters were recorded across several development revisions. They establish continuity of the unmodified save files, not single-revision timing.

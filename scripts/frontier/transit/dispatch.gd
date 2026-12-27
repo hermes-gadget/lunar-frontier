@@ -11,7 +11,7 @@ const CLASS={"terminal":"Tern","station":"Switchback","hopper":"Skipjack","signa
 const VEHICLE={"terminal":{"hauler":1},"station":{"frame":4,"motor":2,"cable":2},"hopper":{"engine":1,"tank":1}}
 const CARDS={
 	"terminal":{"name":"Tern exchange","era":3,"size":Vector3(8.8,4.,10.),"kw":1.4,"cost":{"frame":3,"cable":1},
-		"category":"Logistics","description":"Power both stops and drive between them. Place a depot within 22 m at each end for autonomous Tern deliveries."},
+		"category":"Logistics","description":"Power two exchanges with a depot within 22 m of each. Record the drive in Kestrel. Each vehicle needs one Tern drive kit at the origin."},
 	"station":{"name":"Switchback station","era":4,"size":Vector3(8.,4.,14.),"kw":2.4,"cost":{"frame":4,"cable":2,"railstock":1},
 		"category":"Logistics","description":"Electric bulk freight and passenger stop. Route track through signals. Use a nearby depot for solids or a fluid reservoir for tank cars."},
 	"signal":{"name":"Rail signal","era":4,"size":Vector3(1.,3.6,1.),"kw":0.,"cost":{"plate":1,"wire":1},
@@ -107,7 +107,7 @@ func proposal(a:int,b:int,via:Array=[])->Dictionary:
 func _spend(a:int,parts:Dictionary)->String:
 	var p:Vector3=stops[a].pos
 	if not w.unlimited and p.distance_to(w.actor.position)>22.:
-		return "Visit the origin to commission rolling stock"
+		return "Commission within 22 m of %s · bring %s"%[label(a),w.goods(parts)]
 	if not w.works.spend(p,parts):
 		var missing:=Supply.shortfall(parts,w.works.available(p))
 		return "Deliver "+w.goods(missing)+" to "+label(a)

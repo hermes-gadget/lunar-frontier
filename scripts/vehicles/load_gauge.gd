@@ -17,6 +17,7 @@ const SHORT := {"ore":"ORE", "frame":"FRAMES", "ice":"ICE", "silica":"SILICA",
 
 var model: Node3D
 var mass_kg := 0.0
+var rated_kg := 0.0
 var product := ""
 var mixed := false
 var bars := 0
@@ -103,21 +104,30 @@ func display(stock: Dictionary) -> void:
 		if kg > biggest:
 			biggest = kg
 			lead = key
-	var total := Yard.Line.mass(stock)
-	if _shown and lead == product and mixed == (count > 1) and mass_kg == total:
+	var label:String=SHORT.get(lead,Yard.Catalog.CARGO.get(lead,{}).get("code",lead))
+	weigh(lead,label,count>1,Yard.Line.mass(stock),Yard.TRUCK_LIMIT)
+
+
+static func kg_text(kg:float)->String:
+	return ("%.2f"%kg).trim_suffix("0").trim_suffix(".0")
+
+
+func weigh(lead:String,label:String,combined:bool,total:float,capacity:float)->void:
+	if not model or capacity<=0.:return
+	if _shown and lead == product and mixed == combined and mass_kg == total and rated_kg==capacity:
 		return
 	_shown = true
 	product = lead
 	mass_kg = total
-	mixed = count > 1
-	var fraction := mass_kg / Yard.TRUCK_LIMIT
+	mixed = combined
+	rated_kg = capacity
+	var fraction := mass_kg / rated_kg
 	var tint := EMPTY
 	state = "empty"
 	bars = 0
 	var cargo := "EMPTY"
 	if not product.is_empty():
-		var info: Dictionary = Yard.Catalog.CARGO[product]
-		cargo = SHORT.get(product, info.get("code", product))
+		cargo = label
 		if mixed:
 			cargo += "+"
 		tint = NEAR_FULL if fraction >= AMBER else WORKING
@@ -129,5 +139,5 @@ func display(stock: Dictionary) -> void:
 			state = "full"
 	_lit.albedo_color = tint
 	lamps.multimesh.visible_instance_count = bars * NAMES.size()
-	_write(mass_labels, "%d KG" % roundi(mass_kg), tint)
+	_write(mass_labels, kg_text(mass_kg)+" KG", tint)
 	_write(stock_labels, cargo, Color("ebf4ef") if bars else EMPTY)

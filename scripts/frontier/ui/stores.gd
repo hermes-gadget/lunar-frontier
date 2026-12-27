@@ -1,5 +1,6 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 
 func _stock(b,source:int,destination:int)->void:
 	var w:Node=b.w
@@ -31,7 +32,7 @@ func populate(b)->void:
 			b.heading("Kestrel S6","Vehicle    /    %d%% charge"%roundi(w.freight.energy*100.),[],false)
 			b.row("board","Driver seat","Six-wheel drive","Brake to a stop before stepping out. Change view switches between the cabin and chase camera.","Board" if not w.freight.driving else "Leave")
 			if not w.freight.driving:
-				b.row("cargo","Cargo deck","%.0f / %.0f kg"%[w.pilot.mass(w.freight.cargo),w.freight.capacity()],"Transfer goods to or from the parked rover. Within 22 m it can also supply construction.","Transfer")
+				b.row("cargo","Cargo deck","%s / %.0f kg"%[Gauge.kg_text(w.pilot.mass(w.freight.cargo)),w.freight.capacity()],"Transfer goods to or from the parked rover. Within 22 m it can also supply construction.","Transfer")
 				b.row("charge","Traction pack","%.2f / 18 kWh"%(w.freight.energy*w.freight.PACK_KWH),"One emergency cell restores 0.94 kWh. The pack needs room for the whole cell.","Use cell")
 				var state:="%.2f kW in"%w.net.grid.shore_kw if w.freight.charging else "Standby"
 				b.row("dock","Shore power",state+"  ·  "+("Use reserve" if w.freight.use_reserve else "Surplus only"),"Park within 12 m of a bank. Surplus mode protects backup power. Use reserve also draws stored energy after grid loads are served.","Switch mode")
@@ -41,7 +42,7 @@ func populate(b)->void:
 					b.row("jacks","Recovery jacks","Raised","Drive straight clear. The suspension lowers after %d m."%w.freight.rover.JACK_DISTANCE,"")
 				else:
 					b.row("jacks","Deploy jacks","Field recovery · %.2f kWh"%w.freight.JACK_KWH,"Right an overturned rover or lift a grounded chassis. Board and crawl straight clear.","Deploy")
-			b.row("record","Route recorder","%d samples"%w.freight.trail.size(),"Record from the first Tern stop. Drive to another terminal, stop recording and assign the trail in Freight.","Stop" if w.freight.recording else "Record")
+			b.row("record","Route recorder","%d samples"%w.freight.trail.size(),"Record a drive between powered Tern exchanges. Start and stop within 40 m. Either direction works.\n\nBring a Tern drive kit to the cargo origin. Commission there in Freight.","Stop" if w.freight.recording else "Record","Plan drive kit" if w.era()>=3 else "")
 		"transfer":
 			var id:int=b.subject()
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
@@ -151,8 +152,10 @@ func invoke(b,k:String,aux:bool)->void:
 			else:w.freight.board(w.freight.vehicle)
 		"cargo":b.child("transfer",{"id":w.freight.vehicle})
 		"record":
-			w.freight.record()
-			b.close()
+			if aux and w.era()>=3:b.child("plan",{"item":"hauler","n":1})
+			else:
+				w.freight.record()
+				b.close()
 		"charge":b.tip(w.freight.fit_cell())
 		"dock":w.freight.use_reserve=not w.freight.use_reserve
 		"upgrade":

@@ -2,6 +2,8 @@ extends Node3D
 const Vehicle:=preload("res://scripts/vehicles/kestrel.gd")
 const Instruments:=preload("res://scripts/vehicles/instruments.gd")
 const Hands:=preload("res://scripts/crew/driver_hands.gd")
+const Pallet:=preload("res://scripts/structures/freight.gd")
+const CRATES:={"cast":"plate","electronics":"processor","refractory":"ceramic","reservoir":"drum","dewar":"tank","cable":"cable"}
 const CAPACITY:=1100.
 const PACK_KWH:=18.
 const AUX_KW:=1.45 # cabin circulation, avionics and thermal control
@@ -23,6 +25,7 @@ var hands:Hands
 var vehicle:=0
 var train:=0
 var cargo:={}
+var _displayed:={}
 var trail:Array[Vector3]=[]
 var recording:=false
 var chase:=false
@@ -74,6 +77,7 @@ func install(p:Dictionary)->void:
 	_blocked_at=Vector3.INF
 	_tracker=0.
 	rover=Vehicle.new()
+	_displayed.clear()
 	rover.make(w.quality)
 	rover.set_meta("piece_id",vehicle)
 	add_child(rover)
@@ -110,6 +114,39 @@ func parked(pos:Vector3,radius:float)->Array:
 	if vehicle and not driving and rover.position.distance_to(pos)<=radius and rover.parked:return [{"id":vehicle,"stock":cargo}]
 	return []
 
+func _update_deck()->void:
+	# Construction can withdraw from a parked truck without opening its
+	# manifest. Always use the same item definitions for suspension and art.
+	var art=rover.art
+	if _displayed==cargo and art.gauge.rated_kg==capacity():return
+	_displayed=cargo.duplicate()
+	var total:float=w.pilot.mass(cargo)
+	rover.set_load(total)
+	var lead:=""
+	var biggest:=0.
+	for key:String in cargo:
+		if not w.net.items.has(key):continue
+		var kg:float=w.net.items[key].kg*cargo[key]
+		if kg>biggest:
+			lead=key
+			biggest=kg
+	var title:String=art.gauge.SHORT.get(lead,lead.to_upper().replace("_"," "))
+	if title.length()>9:title=title.left(8)+"…"
+	art.gauge.weigh(lead,title,cargo.size()>1,total,capacity())
+	if lead==art.current_cargo:return
+	if lead=="":
+		art.stow("",null)
+		return
+	if lead in Pallet.Catalog.CARGO:
+		art.stow(lead,Pallet.item(lead))
+		return
+	var proxy:String=CRATES.get(w.net.items[lead].group,"plate")
+	var packed:=load(Pallet.Catalog.crate(proxy)) as PackedScene
+	var box:=packed.instantiate() as Node3D
+	box.set_meta(&"product",lead)
+	Pallet.mark(box,lead,{"tone":Pallet.Catalog.CARGO[proxy].tone,"code":title.left(7)})
+	art.stow(lead,box)
+
 func board(id:int)->void:
 	if riding:return
 	w.book.close()
@@ -120,7 +157,7 @@ func board(id:int)->void:
 	if id==vehicle and id:
 		driving=true
 		pitch=0. if chase else COCKPIT_PITCH
-		rover.set_load(w.pilot.mass(cargo))
+		_update_deck()
 		_last=rover.position
 		_smoothed=rover.transform
 		_look_time=0.
@@ -336,8 +373,8 @@ func step(dt:float)->void:
 	transit.step(dt)
 	if not rover:return
 	w.works.sites[vehicle].pos=rover.position
+	_update_deck()
 	if not driving:
-		rover.set_load(w.pilot.mass(cargo))
 		var far:bool=w.actor.position.distance_to(rover.position)>74.
 		if far!=_unloaded:
 			rover.freeze=far
@@ -372,7 +409,7 @@ func restore(data:Dictionary)->void:
 	use_reserve=data.get("use_reserve",false)
 	if rover:
 		rover.low_range=data.get("low_range",false)
-		rover.set_load(w.pilot.mass(cargo))
+		_update_deck()
 		_last=rover.position
 		_tracker=data.get("distance_fraction",0.)
 		_smoothed=rover.transform

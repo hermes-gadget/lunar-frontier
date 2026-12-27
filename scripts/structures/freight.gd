@@ -15,8 +15,8 @@ static func item(cargo: String, distant:=false) -> Node3D:
 	return box
 
 
-static func mark(box:Node3D, cargo:String) -> void:
-	var info:Dictionary=Catalog.CARGO[cargo]
+static func mark(box:Node3D, cargo:String,info:Dictionary={}) -> void:
+	if info.is_empty():info=Catalog.CARGO[cargo]
 	if not info.has("code"): return
 	var band:=box.find_child("ColorBand",true,false) as MeshInstance3D
 	if band==null: return

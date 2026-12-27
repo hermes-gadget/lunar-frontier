@@ -173,7 +173,10 @@ func show_load(stock:Dictionary) -> void:
 		key=item
 		biggest=amount
 	gauge.display(stock)
-	if key==current_cargo: return
+	if key!=current_cargo:stow(key,Freight.item(key) if key!="" else null)
+
+
+func stow(key:String,package:Node3D)->void:
 	current_cargo=key
 	if is_instance_valid(stowed):
 		stowed.hide()
@@ -181,6 +184,6 @@ func show_load(stock:Dictionary) -> void:
 		stowed=null
 	for i in 2:
 		_part("SampleCase_"+str(i)).visible=key.is_empty()
-	if key!="":
-		stowed=Freight.item(key)
+	if package:
+		stowed=package
 		_part("CargoAnchor").add_child(stowed)

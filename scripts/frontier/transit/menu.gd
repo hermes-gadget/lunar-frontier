@@ -85,7 +85,7 @@ func _builder(panel,c:Dictionary)->void:
 		panel.row("back","Cannot dispatch","","%s"%proposal.error,"Back")
 		return
 	var fuel:=" Uses %d units each of liquid oxygen and hydrogen per round trip."%d.propellant(proposal) if origin.kind=="hopper" else ""
-	var msg:="Deliver %s to the origin.%s"%[d.w.goods(proposal.cost),fuel]
+	var msg:="Commission within 22 m of %s.\n\nBring %s.%s"%[d.label(a),d.w.goods(proposal.cost),fuel]
 	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(proposal.duration)],msg,"Commission","","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
 	panel.row("back","Change destination","%d signals"%via.size(),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
 
@@ -135,6 +135,10 @@ func populate(panel)->void:
 						"The bar means reserved and the chevron means clear. A path interlock protects onward blocks through the next block signal.","Toggle")
 			else:
 				panel.row("new","New service","Origin %d"%id,d.cards[stop.kind].description,"Set cargo")
+				if stop.kind=="terminal":
+					var ready:int=d.stock(id,"hauler")
+					var note:="%d in local storage"%ready if ready else "One per vehicle"
+					panel.row("kit","Tern drive kit",note,"Assemble the kit in a Precision cell before leaving. Keep it with the cargo at this origin, or bring it back in Kestrel. You can record in either direction.","Plan drive kit")
 			for line:Dictionary in d.lines.values():
 				if id in [line.a,line.b] or id in line.via:_line(panel,line)
 	else:
@@ -161,6 +165,7 @@ func invoke(panel,id:String,aux:bool)->void:
 	var line:Dictionary=d.lines.get(c.get("line",0),{})
 	var message:=""
 	match action:
+		"kit":panel.child("plan",{"item":"hauler","n":1})
 		"stop","via","target":
 			if not d.stops.has(uid):return
 			if aux:_pin(panel,d.stops[uid].pos,d.label(uid))
