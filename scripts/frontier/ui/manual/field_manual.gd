@@ -69,6 +69,9 @@ static func _destination(b,id:String,step:int)->Dictionary:
 			tab="Pressure"
 			key=["pressure_port","air_plant","air_reservoir"][step]
 		"crew":tab="Crew"
+		"furnish":
+			tab="Furnishings"
+			key=["bunk","workbench","greenhouse"][step]
 		"supply":
 			if step==2:page="locator"
 		"earth":key=["dig","fill","grade"][step]

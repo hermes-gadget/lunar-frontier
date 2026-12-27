@@ -33,13 +33,7 @@ func restore(data:Dictionary)->void:
 	for key in snapshot():set(key,data.get(key,{}))
 
 func benches(w:Node)->Array:
-	var room:int=w.hab.zone_at(w.actor.position)
-	if not room or "lab" not in w.hab.room_functions(room):return []
-	var ids:=[]
-	var owner:int=w.hab.owners.get(room,0)
-	if w.hab.pieces.get(owner,{}).get("kind")=="workshop":ids.append(owner)
-	for id in w.hab.fixtures.get(owner,[]):
-		if w.hab.pieces[id].kind=="lab":ids.append(id)
+	var ids:Array=w.hab.stations_at(w.actor.position,"lab")
 	ids.sort_custom(func(a,b):
 		return w.actor.position.distance_squared_to(w.hab.pieces[a].pos)<w.actor.position.distance_squared_to(w.hab.pieces[b].pos))
 	return ids

@@ -2,6 +2,7 @@ extends "res://scripts/frontier/hab/layout.gd"
 ## Independent pressure domains. Breaking a connection shuts its collars.
 ## Dormant rooms use the same mass and energy rules as occupied rooms.
 const Enclosure := preload("res://scripts/frontier/hab/enclosure.gd")
+const Fittings := preload("res://scripts/frontier/hab/fittings.gd")
 const Lift := preload("res://scripts/frontier/hab/pressure_lift.gd")
 const Recovery:=preload("res://scripts/frontier/hab/reclamation.gd")
 const CELL_KWS := 3600.
@@ -20,8 +21,12 @@ var owners := {}
 var circuits := {}
 var circuits_by_zone := {}
 var fixtures := {}
+var fittings := Fittings.new()
+var galley := preload("res://scripts/frontier/hab/galley.gd").new()
 var vented := 0.
 var crew_count := 0
+var residents := []
+var drawers := preload("res://scripts/frontier/hab/drawers.gd").new()
 var _dirty := false
 var _faces_dirty := false
 
@@ -31,6 +36,8 @@ func place(piece:Dictionary)->void:
 	record.id=id
 	pieces[id]=record
 	index_piece(record)
+	galley.install(record)
+	if record.kind=="bunk":drawers.holds[id]={}
 	var role:=shape(record)
 	if role in ["module","lock","lift"] or record.kind in ["air_plant","air_reservoir","gate"]:
 		state[id]=_initial_state(record)
@@ -65,6 +72,8 @@ func set_stage(id:int,phase:int)->void:
 func remove(id:int)->void:
 	if not pieces.has(id):return
 	var piece:Dictionary=pieces[id]
+	galley.remove(id)
+	drawers.holds.erase(id)
 	if state.has(id):
 		vented+=state[id].chamber+state[id].reserve
 		state.erase(id)
@@ -85,6 +94,7 @@ func can_remove_group(removed:Dictionary,occupants:Array=[])->String:
 	_update()
 	for id in removed:
 		if not pieces.has(id):return "No structure here."
+		if not drawers.holds.get(id,{}).is_empty():return "Empty the Berth drawer first"
 		var p:Dictionary=pieces[id]
 		var box:=bounds(p).grow(.4)
 		for at:Vector3 in occupants:
@@ -179,7 +189,7 @@ func _update()->void:
 			if owner:owners[id]=owner
 	for id in zones:
 		if circuits_by_zone.has(id):continue
-		var circuit:={"rooms":[],"sources":[],"locks":[],"volume":0.,"tanks":0,"active":false,"draw":0.}
+		var circuit:={"rooms":[],"sources":[],"volume":0.,"locks":[],"tanks":0,"trays":{},"active":false,"draw":0.}
 		var queue:=[id]
 		while not queue.is_empty():
 			var here:int=queue.pop_back()
@@ -205,6 +215,7 @@ func _update()->void:
 	for id in links:
 		if pieces[id].kind=="airlock" and owners.get(id,0)<0:
 			_circuit(id).locks.append(id)
+	fittings.rebuild(self)
 
 func _circuit(id:int)->Dictionary:
 	var zone:int=owners.get(id,id)
@@ -245,11 +256,14 @@ func _draw(c:Dictionary)->float:
 	if Recovery.selected(self,c):
 		return circulation(c.volume)+pump_load(c.volume) if zones[c.rooms[0]].air>.001 else .05*c.sources.size()
 	var load:=circulation(c.volume,c.rooms.size())
+	# Cultivation offsets the work of the scrubber. It never supplies fill
+	# gas, runs a pump for free or changes the cost of an unoccupied room.
+	var per_person:=Fittings.PERSON_KW-Fittings.TRAY_KW*fittings.trays(c)
 	for zone in c.rooms:
 		var z:Dictionary=zones[zone]
 		if zone>0 and pieces[zone].kind=="shaft" and state[zone].lift!=Lift.target(state[zone]):load+=Lift.MOTOR_KW
 		if z.air<z.volume-.01 and z.leak==null:load+=pump_load(z.volume)
-		load+=.49*z.crew
+		load+=per_person*z.crew
 	return load
 
 func demand()->Dictionary:
@@ -337,6 +351,7 @@ func _step_air(c:Dictionary,dt:float,power:Dictionary)->void:
 	# start filling the empty hall behind the open inner door.
 	for lock in c.locks:
 		if state[lock].inner>0. and state[lock].chamber<=.001:flow=0.
+	var filtering:=.00004+.00002*fittings.trays(c)
 	for id in c.rooms:
 		var z:Dictionary=zones[id]
 		if z.leak!=null:
@@ -347,13 +362,13 @@ func _step_air(c:Dictionary,dt:float,power:Dictionary)->void:
 		if evacuating:
 			Recovery.step(self,c,z,dt)
 			continue
+		# Do not charge a newly commissioned tray for time spent filling
+		# or conditioning this deck during a long simulation step.
+		var planted:bool=c.active and c.trays.has(id) and seal_stage(id)==4 and _safe(z)
 		if c.active:
 			var filled:=_take_gas(c,minf(z.volume-z.air,flow))
 			flow-=filled
 			z.air+=filled
-			var filtering:=.00004
-			for f in fixtures.get(id,[]):
-				if pieces[f].kind=="greenhouse":filtering+=.00002
 			z.co2=move_toward(z.co2,.0004,dt*filtering)
 			z.oxygen=move_toward(z.oxygen,.209,dt*filtering)
 			z.temperature=move_toward(z.temperature,21.,dt*.16)
@@ -362,6 +377,7 @@ func _step_air(c:Dictionary,dt:float,power:Dictionary)->void:
 		var respiration:float=dt*float(z.crew)*.0015/maxf(z.volume,1.)
 		z.co2+=respiration
 		z.oxygen=maxf(0.,z.oxygen-respiration)
+		if planted and _safe(z):galley.grow(fittings.installed[id].greenhouse,dt)
 
 func _local(p:Dictionary,feet:Vector3)->Vector3:
 	return turn(feet-p.pos,-p.yaw)
@@ -490,6 +506,7 @@ func tick(dt:float,power:Dictionary={},occupants:Array=[])->void:
 			var owner:int=owners.get(lock,0)
 			if owner<0 and Recovery.selected(self,_circuit(lock)):zones[owner].crew+=1
 	for c in circuits.values():_step_air(c,dt,power)
+	galley.clear_table(dt)
 	for id in state:
 		var unit:Dictionary=state[id]
 		match pieces[id].kind:
@@ -603,20 +620,39 @@ func interact(id:int,feet:Vector3)->String:
 		state[id].open=not state[id].open
 	return message
 
+func working(room:int)->bool:
+	_update()
+	return zones.has(room) and seal_stage(room)==4 and zones[room].leak==null and _safe(zones[room]) and _circuit(room).active
+
 func room_functions(id:int)->Array:
 	_update()
-	var owner:int=owners.get(id,0)
-	var results:=[]
-	if not owner or seal_stage(owner)<4 or not _safe(zones[owner]) or not _circuit(id).active:return results
-	if owner>0:
-		match pieces[owner].kind:
-			"hearth":results=["home","workbench"]
-			"control":results=["control"]
-			"crew_wing":results=["bunk","mess","recreation"]
-			"workshop":results=["lab","greenhouse","workbench"]
-	for f in fixtures.get(owner,[]):
-		if not results.has(pieces[f].kind):results.append(pieces[f].kind)
-	return results
+	var room:int=owners.get(id,id)
+	return fittings.installed[room].keys() if working(room) else []
+
+func stations_at(feet:Vector3,kind:String)->Array:
+	var room:=zone_at(feet)
+	if not working(room):return []
+	return fittings.stations(room,kind,feet)
+
+func fabrication_rate(feet:Vector3)->float:
+	# The starter cabin still supports every workbench research project.
+	# A full-size bench, free-standing or in W03, adds the second tool head.
+	for id:int in stations_at(feet,"workbench"):
+		if pieces[id].kind!="hearth":return Fittings.BENCH_RATE
+	return 1.
+
+func recovery_rate(feet:Vector3)->float:
+	return Fittings.CLINIC_RATE if not stations_at(feet,"clinic").is_empty() else 1.
+
+func local_crew(id:int)->int:
+	# The roster owns the actual rooms on every load. In the absence of
+	# a roster keep the count supplied by standalone habitat previews.
+	if residents.is_empty():return crew_count
+	var circuit:int=circuits_by_zone.get(owners.get(id,id),0)
+	var count:=0
+	for room:int in residents:
+		if circuit and circuits_by_zone.get(room,0)==circuit:count+=1
+	return count
 
 func inspect(id:int)->Dictionary:
 	_update()
@@ -640,7 +676,7 @@ func inspect(id:int)->Dictionary:
 	result.oxygen=z.oxygen
 	result.co2=z.co2
 	result.safe=seal_stage(owner)==4 and _safe(z)
-	result.commissioned=result.safe and result.powered
+	result.commissioned=result.safe and result.powered and z.leak==null
 	result.rooms=room_functions(id)
 	for source in c.sources:
 		result.reserve+=state[source].reserve
@@ -659,16 +695,41 @@ func inspect(id:int)->Dictionary:
 	elif Recovery.selected(self,c):result.status=Recovery.report(self,id).status
 	elif not result.powered:result.status="Emergency reserve · restore power"
 	elif result.safe:result.status="Breathable · %.0f m³ · %.2f kW"%[z.volume,result.kw]
+	elif result.pressure>=.92:
+		if z.co2>=.01:result.status="Filtering carbon dioxide · %.0f ppm"%(z.co2*1000000.)
+		elif z.oxygen<=.185:result.status="Restoring oxygen · %.1f%%"%(z.oxygen*100.)
+		else:result.status="Conditioning room · %.1f °C"%z.temperature
 	elif result.reserve<=result.lock_air+.001:result.status="Add breathing air · %.0f units short"%result.fill_gap
 	else:result.status="Filling · %.0f%% · %.1f s"%[result.pressure*100.,result.fill_time]
 	return result
 
+# Look-at text can show local contents, but a pressure or power warning
+# must always replace a routine readout, including the unpowered drawer.
+func site_hint(id:int)->String:
+	var info:=inspect(id)
+	if not info.get("commissioned",false):return info.get("status","")
+	if id in fittings.blocked:return fittings.blocked[id]
+	if id in drawers.holds:
+		var used:int=drawers.CAPACITY-drawers.space(id)
+		return "Breathable · Drawer %d / %d"%[used,drawers.CAPACITY]
+	if pieces[id].kind=="greenhouse":
+		var bed:Dictionary=galley.beds[id]
+		var ready:="ripe" if galley.ripe(id) else "%d s to harvest"%ceili(galley.GROW-bed.growth)
+		return "Breathable · %s · %s"%[galley.PLANTS[bed.crop],ready]
+	if id in galley.servings:
+		return "Breathable · "+galley.DISHES[galley.servings[id].crop]
+	return info.status
+
 func save()->Dictionary:
 	_update()
-	return {"pieces":pieces.duplicate(true),"state":state.duplicate(true),"zones":zones.duplicate(true),"vented":vented,"crew":crew_count}
+	return {"pieces":pieces.duplicate(true),"state":state.duplicate(true),"zones":zones.duplicate(true),
+		"vented":vented,"crew":crew_count,"galley":galley.snapshot(),"drawers":drawers.snapshot()}
 
 func restore(data:Dictionary)->void:
 	pieces.clear()
+	residents.clear()
+	galley.beds.clear()
+	drawers.holds.clear()
 	sectors.clear()
 	state.clear()
 	zones.clear()
@@ -689,4 +750,6 @@ func restore(data:Dictionary)->void:
 				zones[id][key]=previous[key]
 	vented=data.get("vented",0.)
 	crew_count=data.get("crew",0)
+	galley.restore(self,data.get("galley",{}))
+	drawers.restore(data.get("drawers",{}))
 	revision+=1

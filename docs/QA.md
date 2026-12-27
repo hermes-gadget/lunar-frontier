@@ -2,6 +2,12 @@
 
 ## Expansion 2.0 • first integration
 
+### Home activities and workstation inventory
+
+The merged `watch-meal02` scene passed 348 checks on High with Forward+ at 2560 × 1440. The staged three-person meal includes the physical print, label, crop, dishes and poses, with a 0.706 m minimum spacing between seated specialists. This is an isolated room render on software Vulkan. `rooms-live01` ran the interactive floor plan, lighting, nutrition, drawer and power transitions on Low at 1152 × 740 with 94 checks. `living-manual01` exercised seven Home topics at 960 × 540, 125% scale, with 258 checks. The operator manual now has 28 articles.
+
+The paid berth, paused conveyor, crew lift and habitat tests passed on the merged build. The drawer test stales the stock preview, leaves the room, restarts with work in progress and exercises a full pack during a blackout. The saved drawer, ingredients, paid freight and public construction stock stay separate. The room tests include a pressure breach and a dry factory. The archive checks run under `frontier/bootstrap` and `frontier/manifest`. The separate commissioning, handbook, receipts and material lookup reruns also passed.
+
 ### Illustrated field manual
 
 The merged manual passed 451 navigation and example checks, including the 64 × 64 m pressure calculation, and 170 campaign lookup checks. `guide-house03` ran all six Home topics through their three figures at 1152 × 740, 125% type, with 223 checks. `guide-demo01` exercised the seven adjustable examples at 960 × 540, 125% type, with 237 checks. `guide-products01` exercised all eligible designs including the new pressure kit, local and remote stores, specialist freight, raw materials, established lines and launch supplies in the Low sandbox at 1152 × 740. All 3,991 checks passed. The original freight plate atlas is reproducible from `tests/frontier/freight_prints.gd`.

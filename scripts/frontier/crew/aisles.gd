@@ -5,13 +5,20 @@ const CLEARANCE := .34
 const LANE := .39
 const NAMES := ["Inez","Sam","Noor"]
 const WINGS := ["workshop","crew_wing"]
-var hab
+var _hab:WeakRef
+var hab:
+	get:return _hab.get_ref()
 var decks := {}
 var plans := {}
 var _version := -1
 
-func setup(h)->void:
-	hab=h
+func setup(h,fixtures_only:=false)->void:
+	# A habitat also keeps an aisle graph for the pilot's local equipment.
+	# Let the habitat disappear on a new game without a reference cycle.
+	_hab=weakref(h)
+	decks.clear()
+	_version=-1
+	if fixtures_only:return
 	for key in WINGS:
 		var file:String="res://assets/settlement/"+key+".json"
 		plans[key]=JSON.parse_string(FileAccess.get_file_as_string(file))
@@ -181,12 +188,18 @@ func connected(id:int,point:Vector3)->Dictionary:
 # Check the same walk to a station that the arriving resident would use.
 func reachable(ways:Dictionary,room:int,fixture:int)->bool:
 	if not ways.has(room):return false
-	var role:String={"bunk":"rest","mess":"meal","lab":"desk"}.get(hab.pieces[fixture].kind,"work")
-	var stops:=[]
-	_add_furniture(stops,room,fixture,1,role)
-	for stop in stops:
+	for stop in approaches(room,fixture):
 		if _walk([],room,ways[room].pos,stop.pos):return true
 	return false
+
+func approaches(room:int,fixture:int)->Array:
+	var role:String={
+		"bunk":"rest","mess":"meal","recreation":"break","chair":"break",
+		"lab":"desk","workbench":"desk","observatory":"desk"
+	}.get(hab.pieces[fixture].kind,"work")
+	var stops:=[]
+	_add_furniture(stops,room,fixture,1,role)
+	return stops
 
 func _marker(id:int,key:String)->Dictionary:
 	var piece:Dictionary=hab.pieces[id]
@@ -211,7 +224,7 @@ func _add_furniture(stops:Array,id:int,item:int,slot:int,role:String)->void:
 			score=7
 		"break":
 			if f.kind not in ["recreation","chair","plant"]:return
-			score=7
+			score=11 if f.kind!="plant" else 7
 		"desk":
 			if f.kind not in ["lab","workbench","observatory"]:return
 			act="inspect"
@@ -222,15 +235,36 @@ func _add_furniture(stops:Array,id:int,item:int,slot:int,role:String)->void:
 			score=12-jobs.find(f.kind)*2
 			act="operate"
 	var size:Vector3=hab.catalog[f.kind].size
-	# A prop may be against a wall. Try both sides before rejecting the mark.
+	# A desk has instruments across its back, and seats require a clear
+	# approach from the front. The cultivation trays open on either face.
 	for side in [Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT]:
+		if side==Vector3.BACK and f.kind in ["workbench","lab","observatory"]:continue
+		if side.x and f.kind=="greenhouse":continue
 		var dir:Vector3=hab.turn(side,f.yaw)
 		var local:Vector3=side*(size*.5+Vector3.ONE*.46)
-		var spot:=_stop(id,_world(f,local),-dir,act,item,score)
-		if f.kind in ["recreation","chair"] and side==Vector3.FORWARD:
-			spot.seat=f.pos
-			spot.face=atan2(-dir.x,-dir.z)
-		stops.append(spot)
+		if f.kind=="mess" and side.z!=0.:
+			# Preserve the centre approach for standing access when a seat
+			# is blocked. Real places on the cushion rank above it.
+			stops.append(_stop(id,_world(f,local),-dir,act,item,score))
+			# The real galley has two cushioned places on either long edge.
+			# The hip is .094 m behind the rig origin in the Seated clip.
+			for x:float in [-.414,.414]:
+				var at:=Vector3.RIGHT*x
+				var place:=_stop(id,_world(f,local+at),-dir,act,item,10+int(x*side.z<0.))
+				place.seat=_world(f,at+side*.523)
+				place.dining=true
+				if x*side.z>0.:place.cup=0 if x<0. else 1
+				stops.append(place)
+			continue
+		if f.kind in ["recreation","chair"]:
+			for offset:float in ([-.45,.45] if f.kind=="recreation" else [0.]):
+				var at:=Vector3.RIGHT*offset
+				var spot:=_stop(id,_world(f,local+at),dir,act,item,score)
+				spot.seat=_world(f,at+Vector3.FORWARD*.078)
+				spot.lounge=true
+				stops.append(spot)
+			break
+		stops.append(_stop(id,_world(f,local),-dir,act,item,score))
 		score-=1
 
 func _stations(id:int,slot:int,role:String)->Array:
@@ -266,6 +300,15 @@ func destination(ways:Dictionary,slot:int,role:String,reserved:Array)->Dictionar
 	for id in ways:
 		if hab.room_functions(id).is_empty():continue
 		options.append_array(_stations(id,slot,role))
+	return _choose(ways,options,role,reserved)
+
+func tea(ways:Dictionary,room:int,slot:int,reserved:Array,table:int)->Dictionary:
+	if not ways.has(room) or not hab.working(room):return {}
+	var options:=_stations(room,slot,"meal")
+	if table:options=options.filter(func(spot):return spot.station==table)
+	return _choose(ways,options,"meal",reserved)
+
+func _choose(ways:Dictionary,options:Array,role:String,reserved:Array)->Dictionary:
 	options.sort_custom(func(a,b):return a.score>b.score)
 	for stop in options:
 		var blocked:=false

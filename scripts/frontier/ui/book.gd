@@ -331,7 +331,7 @@ func _research()->void:
 				info+="\n\n"+("Available from "+Career.ERAS[t[0]]+"\n" if not terms.available else "")
 				if w.sandbox:info+="Sandbox installation"
 				elif terms.here:info+=station+" in range"
-				elif t[2]=="workbench":info+="Install inside Hearth or the Research wing."
+				elif t[2]=="workbench":info+="Install at a clear Work bench, inside Hearth or in the Research wing."
 				else:info+="Install in a powered, breathable room with a "+station+"."
 				info+="\n\nRequired    "+w.goods(t[3])
 				info+="\n\nMissing here    "+w.goods(missing) if not missing.is_empty() else "\n\nLocal stock complete"

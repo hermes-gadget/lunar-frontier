@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The home now supports useful furniture and visible work breaks. The operator can name a room, change its lamps, choose prints, use a private berth drawer, fabricate on a powered bench, recharge at a cot and invite specialists to a meal. Occupied, powered rooms share cultivation credits across their own air circuit. Emergency care requires a reachable specialist and equipment at the recovery home.
+
 The Field manual has 27 three-step illustrated articles, seven examples with adjustable inputs and a searchable material index. Material results distinguish what is carried, what a local job can draw from and what needs hauling. A related-page shortcut opens the selected destination and preserves the topic for the return journey.
 
 A factory can switch from EVA work to a pressure-rated shell without dismantling its line. The estimate identifies the actual perimeter, existing crossings, access, fill time, sustained demand and local stock. A reversible air pump enables a second refit after commissioning. Nine new four-metre roof and pressure variants have individual catalogue renders.

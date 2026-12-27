@@ -93,6 +93,13 @@ const ARTICLES:={
 			["Connect","Connect crew quarters to a free pressure collar, or use a living module or control room. Supply the connected rooms with power and air."],
 			["Furnish","Hearth’s bunk is private. Fit a berth and a galley table in a living module or control room. Keep the table out of the doorway."],
 			["Walk through","Trace a clear path from the collar to each fixture. Check Programme under Crew for the missing rooms, fittings and parts plans."]]},
+	"furnish":{"chapter":1,"title":"Making a home","note":"Storage, care and meals","icon":"home","link":"build",
+		"terms":"quarters berth drawer private locker storage lights wall art print lighting colour nameplate clinic work bench fabrication tea galley table recovery cot hospital greenhouse basil radish sorrel crop harvest",
+		"keys":[["use","Inspect room"],["build","Furnish"]],
+		"steps":[
+			["Settle in","Inspect a living module to name it, set the lights and hang a print. Goods left in a berth drawer stay out of construction stock."],
+			["Work and rest","Keep a clear aisle to each fitting. Work benches speed up fabrication. A recovery cot restores suit air and charge faster in a powered room."],
+			["Share a meal","Choose the next crop at a cultivation rack. Use the galley table to serve a ripe tray or call a tea break and keep the harvest."]]},
 	"project":{"chapter":2,"title":"Place a projection","note":"Aim, turn and offset","icon":"build","link":"build",
 		"terms":"build construction blueprint rotation placement precision fine alignment controls east north vertical offsets pattern floor section cut",
 		"keys":[["left","Rotate left"],["right","Rotate right"],["action","Place"]],

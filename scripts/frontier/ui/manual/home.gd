@@ -4,6 +4,9 @@ extends RefCounted
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const A:=preload("res://scripts/frontier/ui/manual/figures.gd")
 const Examples:=preload("res://scripts/frontier/ui/manual/examples.gd")
+const Fittings:=preload("res://scripts/frontier/hab/fittings.gd")
+const Galley:=preload("res://scripts/frontier/hab/galley.gd")
+const Drawers:=preload("res://scripts/frontier/hab/drawers.gd")
 const AIR:=Color("c0dbd5")
 const VOID:=Color("c6c8c2")
 const WARM:=Color("e5c6b8")
@@ -321,6 +324,22 @@ static func _refit(b,r:Rect2,step:int)->void:
 	else:
 		A.symbol(b,"oxygen",A.at(r,.5,.121),minf(42.,height*.21),D.GREEN)
 
+static func _furnish(b,r:Rect2,step:int)->void:
+	var side:=minf(r.size.x*.344,r.size.y*.681)
+	var one:=A.at(r,.219,.366)
+	var two:=A.at(r,.781,.366)
+	A.machine(b,["room","workbench","greenhouse"][step],one,side)
+	A.machine(b,["bunk","clinic","mess"][step],two,side)
+	if step==1:
+		var pos:=A.at(r,.5,.112)
+		b.line(pos,A.at(r,.5,.689),D.RULE,2.)
+	else:A.arrow(b,A.at(r,.412,.366),A.at(r,.588,.366),D.GREEN)
+	var captions:=[["Living module","%d private slots"%Drawers.CAPACITY],
+		["×%.1f craft speed"%Fittings.BENCH_RATE,"×%.0f suit recovery"%Fittings.CLINIC_RATE],
+		["%.0f s to harvest"%Galley.GROW,"Meal for the watch"]][step] as Array
+	A.caption(b,A.at(r,.219,.868),captions[0],r.size.x*.425,D.INK,25)
+	A.caption(b,A.at(r,.781,.868),captions[1],r.size.x*.425,D.INK,25)
+
 static func draw(b,r:Rect2,id:String,step:int)->void:
 	match id:
 		"seal":_seal(b,r,step)
@@ -328,3 +347,4 @@ static func draw(b,r:Rect2,id:String,step:int)->void:
 		"rooms":_rooms(b,r,step)
 		"refit":_refit(b,r,step)
 		"crew":_crew(b,r,step)
+		"furnish":_furnish(b,r,step)

@@ -14,6 +14,7 @@ static func _locations(w:Node)->Array:
 	var vehicle:int=w.freight.vehicle
 	if vehicle and not w.freight.driving and w.freight.rover.parked and vehicle not in ids:ids.append(vehicle)
 	ids.append_array(w.caches.keys())
+	ids.append_array(w.hab.drawers.holds.keys())
 	return ids
 
 static func _solid(w:Node,key:String)->bool:
@@ -21,10 +22,11 @@ static func _solid(w:Node,key:String)->bool:
 
 static func _present(w:Node,id:int)->bool:
 	if id==w.freight.vehicle:return id!=0 and not w.freight.driving and w.freight.rover.parked
-	return id in w.caches or (id in w.works.sites and id in w.net.machines)
+	return id in w.caches or (id in w.works.sites and (id in w.net.machines or id in w.hab.drawers.holds))
 
 static func _title(w:Node,id:int)->String:
 	if id in w.caches:return "Recovery case" if w.caches[id].get("rescue",false) else "Field case"
+	if id in w.hab.drawers.holds:return w.works.site_name(id)+" drawer"
 	return w.works.site_name(id)
 
 static func _kind(w:Node,id:int)->String:
@@ -162,6 +164,7 @@ static func _sources(b)->void:
 			text+="Supplies construction within 22 m of the build anchor."
 			if source.distance<=Supply.RADIUS:text+=" This stock is available to build here."
 		elif kind=="case":text+="Carry the goods back to a vehicle or depot, or collect them into your pack."
+		elif kind=="bunk":text+="Personal storage. Collect supplies by hand from this berth."
 		else:text+="Machine buffer    /    "+str(w.net.machines[id].status)+"\nRemoving inputs can interrupt production."
 		text+="\n\n"+("Open this hold to choose a quantity." if local else "Mark this location and return in person. Marking does not reserve stock.")
 		b.row(str(id),title,note,text,"Open cargo" if local else "Mark on visor","Mark on visor" if local else "","×%d"%source.qty,b.OKAY if local else b.TEXT,

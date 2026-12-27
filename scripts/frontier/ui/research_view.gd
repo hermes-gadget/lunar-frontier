@@ -254,7 +254,7 @@ static func _upgrade(b,r:Rect2,e:Dictionary,k:String)->void:
 	var line:=Vector2(p.x,r.end.y-109.)
 	D.rule(b,line,r.size.x)
 	var info:String="Install at a powered "+str(w.works.cards[tech[2]].name).to_lower()+" in a sealed room."
-	if tech[2]=="workbench":info="Install at the workbench in Hearth or a Research wing."
+	if tech[2]=="workbench":info="Use a clear Work bench, Hearth or a Research wing."
 	if fitted:info="Available throughout this settlement."
 	elif w.sandbox:info="Sandbox • No workbench required."
 	elif not terms.available:info="Available from "+w.career.ERAS[tech[0]]+"."

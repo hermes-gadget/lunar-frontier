@@ -38,12 +38,14 @@ func _stock(id:int)->Dictionary:
 	if w.caches.has(id):return w.caches[id].stock
 	if id==w.freight.vehicle and id!=0:return w.freight.cargo
 	if w.net.machines.has(id):return w.net.machines[id].stock
+	if w.hab.drawers.holds.has(id):return w.hab.drawers.holds[id]
 	return {}
 
 func within_reach(id:int)->bool:
 	if id==1:return true
 	if w.caches.has(id):return w.caches[id].pos.distance_to(w.actor.position)<9.
 	if id==w.freight.vehicle and id!=0:return not w.freight.parked(w.actor.position,10.).is_empty()
+	if w.hab.drawers.holds.has(id):return w.hab.drawers.accessible(w.hab,id,w.actor.position)
 	return w.net.machines.has(id) and w.net.machines[id].pos.distance_to(w.actor.position)<12.
 
 func stock(id:int)->Dictionary:return _stock(id)
@@ -211,6 +213,7 @@ func depot_room(id:int,key:String,request:int)->Dictionary:
 
 func transfer(a:int,b:int,key:String,count:int)->String:
 	if a==b or not within_reach(a) or not within_reach(b):return "Stand by the cargo hold"
+	if a!=1 and b!=1 and (a in w.hab.drawers.holds or b in w.hab.drawers.holds):return "Move drawer contents through your pack"
 	if is_rare(key):return "Use special finds at the lab or on equipment"
 	var origin:=_stock(a)
 	var quantity:=mini(count,origin.get(key,0))
@@ -218,12 +221,17 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 	var stored:=0
 	if b==1:
 		stored=w.pilot.retain(key,quantity)
+	elif b in w.hab.drawers.holds:
+		if w.net.items[key].fluid:return "Use a pipe or sealed container"
+		stored=w.hab.drawers.deposit(b,key,quantity)
+		if not stored:return "Drawer full   ·   take a parcel first"
 	elif b==w.freight.vehicle:
 		if w.net.items[key].fluid:return "Use a pipe or sealed container"
 		var space:float=w.freight.capacity()-w.pilot.mass(w.freight.cargo)
 		stored=mini(quantity,maxi(0,floori((space+.0001)/maxf(.01,w.net.items[key].kg))))
 		if stored:w.freight.cargo[key]=w.freight.cargo.get(key,0)+stored
 	elif w.net.machines.has(b):
+		if w.net.machines[b].kind in ["digger","bore"]:return "Output only   ·   use Take to collect ore"
 		stored=w.net.deliver_manual(b,key,quantity)
 		if stored<=0 and w.net.machines[b].kind=="depot":
 			var note:String=depot_room(b,key,quantity).get("reason","")
@@ -285,10 +293,15 @@ func cancel_craft()->void:
 	_reserve_mass()
 	w.refund(returned,w.actor.position)
 
+func craft_rate()->float:
+	return (2. if w.career.has("processing") else 1.)*w.hab.fabrication_rate(w.actor.position)
+
 func step(dt:float)->void:
 	if forge.is_empty():return
 	var r:Dictionary=w.net.recipes[forge.key]
-	forge.time+=dt*(2. if w.career.has("processing") else 1.)
+	# Store work already performed. Leaving the bench changes subsequent
+	# ticks, never the escrow, output count or work that has been paid for.
+	forge.time+=dt*craft_rate()
 	while forge.time>=r.seconds and forge.remaining>0:
 		forge.time-=r.seconds
 		forge.remaining-=1

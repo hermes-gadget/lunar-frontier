@@ -17,12 +17,15 @@ func survey(hab:RefCounted,active:Array)->void:
 		_hab=hab
 		_links.setup(hab)
 		_revision=-1
-	if _last==active and _revision==hab.revision:return
+	if _last==active and _revision==hab.revision:
+		# A room can stay unavailable after a fault changes, for example
+		# when the pump comes back before enough air has been supplied.
+		if not blocked.is_empty():_diagnose(hab)
+		return
 	_last=active
 	_revision=hab.revision
 	home=0
 	rooms={}
-	blocked={}
 	var best:=-1
 	for id in active:
 		if hab.pieces[id].kind!="hearth":continue
@@ -42,16 +45,20 @@ func survey(hab:RefCounted,active:Array)->void:
 			home=id
 			rooms=services
 			best=score
+	_diagnose(hab)
+
+func _diagnose(hab:RefCounted)->void:
+	blocked={}
 	for id in hab.pieces:
 		var kind:String=hab.pieces[id].kind
 		for key in FITTED.get(kind,[kind]):
 			if key not in NEEDS or key in rooms:continue
 			var report:Dictionary=hab.inspect(id)
 			var note:="Connect to Hearth"
-			if report.commissioned:note="Check access from Hearth"
+			if report.commissioned:note=hab.fittings.blocked.get(id,"Check access from Hearth")
 			elif report.volume>0.:
 				if not report.powered:note="Restore habitat power"
-				elif report.pressure<.93:note="Supply breathing air"
+				elif report.pressure<.92:note="Supply breathing air"
 				else:note="Check life support"
 			blocked[key]=note
 

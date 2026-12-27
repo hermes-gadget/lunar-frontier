@@ -84,8 +84,7 @@ func research(w:Node,key:String)->String:
 	return "Installed · "+t[1]
 
 func room_here(w:Node,kind:String)->bool:
-	var id:int=w.hab.zone_at(w.actor.position)
-	return id!=0 and kind in w.hab.room_functions(id)
+	return not w.hab.stations_at(w.actor.position,kind).is_empty()
 
 func measure_sites(net:RefCounted)->void:
 	# Two antennas on one roof cannot stand in for two field sites. A

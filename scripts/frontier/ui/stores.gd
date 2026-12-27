@@ -214,6 +214,7 @@ func populate(b)->void:
 			var id:int=b.subject()
 			var window:Dictionary=w.net.queue_window(id)
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
+			if id in w.hab.drawers.holds:name=w.works.site_name(id)+" drawer"
 			if not window.get("gap",{}).is_empty():summary+="   /   Next run needs "+w.goods(window.gap)
 			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
 			if b.tab==1 and not window.is_empty():
@@ -237,6 +238,7 @@ func populate(b)->void:
 				collect_row(b)
 				collect_row(b,true)
 				for p in w.works.sites.values():
+					if p.kind=="bunk":_near(b,p.id,w.works.site_name(p.id)+" drawer",p.pos,false)
 					if p.kind=="kestrel" or (p.id in w.net.machines and w.net.machines[p.id].capacity>0):
 						_near(b,p.id,w.works.cards[p.kind].name,w.freight.rover.position if p.kind=="kestrel" else p.pos,false)
 				for cache in w.caches.values():
@@ -251,6 +253,7 @@ func populate(b)->void:
 					var recipe:Dictionary=w.net.recipes[f.key]
 					b.row("cancel",recipe.name,"%d remaining"%f.remaining,"Unused inputs\n"+w.goods(f.escrow),"Cancel batch")
 				return
+			var rate:float=w.ops.craft_rate()
 			for r in w.net.recipes.values():
 				if r.maker!="field":continue
 				if (b.tab==1)!=(r.id in ["field_cell","field_liner","field_cartridge","field_regulator"]):continue
@@ -262,7 +265,7 @@ func populate(b)->void:
 				var in_progress:bool=active.get("key")==r.id
 				var count:int=active.get("total",active.remaining) if in_progress else b.quantity()
 				var quantity:int=count*r.outputs[part]
-				var seconds:float=r.seconds*count*(.5 if w.career.has("processing") else 1.)
+				var seconds:float=r.seconds*count/rate
 				var note:="Makes %d    ·    %d run%s"%[quantity,count,"" if count==1 else "s"]
 				var desc:=""
 				var tag:="%.0f s"%seconds

@@ -4,6 +4,9 @@ extends Node3D
 const Kit := preload("res://assets/frontier_hab/kit.glb")
 const Interior := preload("res://assets/control/control.glb")
 const Interiors := preload("res://scripts/frontier/hab/interiors.gd")
+const Cabin := preload("res://scripts/frontier/hab/cabin.gd")
+const Tableware := preload("res://scripts/frontier/hab/tableware.gd")
+const Nursery := preload("res://scripts/frontier/hab/nursery.gd")
 const Elevator := preload("res://assets/lift/lift.glb")
 const Lift := preload("res://scripts/frontier/hab/pressure_lift.gd")
 const Digits := preload("res://assets/identity/transit.ttf")
@@ -19,6 +22,7 @@ var _flanges:=Flange.new()
 const Furniture := {"bunk":"Cot","chair":"Chair","recreation":"Sofa","lamp":"Lamp","greenhouse":"Nursery","plant":"Planter","sign":"Stand","air_plant":"Machine","air_reservoir":"Tank"}
 var hab
 var _network
+var _sites:Dictionary
 var models := {}
 var parts := {}
 var animate := {}
@@ -29,7 +33,6 @@ var _revision := -1
 var _clock := 0.
 var _ink := 0
 var _cut := INF
-var _crew := -1
 var _lights_enabled := true
 var _quality := 2
 var _emergency := {}
@@ -40,9 +43,10 @@ var _last_seen := 0.
 var _rooms := 0
 var _frame_dt := 0.
 
-func setup(model, network=null)->void:
+func setup(model, network=null, sites:Dictionary={})->void:
 	hab=model
 	_network=network
+	_sites=sites
 	for scene:PackedScene in [Kit, Interior, Elevator]:
 		var kit:=scene.instantiate()
 		for piece:MeshInstance3D in kit.find_children("*","MeshInstance3D",true,false):
@@ -89,10 +93,8 @@ func sync()->void:
 				animate.erase(id)
 		for id in hab.pieces:
 			if not models.has(id):_spawn(hab.pieces[id])
-		_crew=-1
 	for id in animate:
 		_update(id,animate[id])
-	_crew=hab.crew_count
 	if _rooms>0 and _clock>=_next_poll and is_inside_tree():
 		_next_poll=_clock+.25
 		_observe()
@@ -198,9 +200,12 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		_flanges.attach(base,size,p.kind in Catalog.DOCKS,Hearth.LIGHT_MASK)
 	if preview:return base
 	if p.kind=="control":_rooms+=1
-	if family in ["module","lock"] and not action.has("hearth") and not action.has("wing"):
+	if (family in ["module","lock"] or p.kind in ["lamp","greenhouse"]) and not action.has("hearth") and not action.has("wing"):
 		action.strips=_find_strips(base)
-	if not action.doors.is_empty() or not action.lamps.is_empty() or action.has("station") or family in ["module","lock","lift"] or p.kind=="gate":
+	if p.kind in ["room","control"]:action.cabin=Cabin.new(base)
+	if p.kind in ["mess","crew_wing"]:action.table=Tableware.new(base,p.kind=="crew_wing")
+	if p.kind=="bunk":action.drawer=preload("res://scripts/frontier/hab/casework.gd").new(base)
+	if not action.doors.is_empty() or not action.lamps.is_empty() or action.has("station") or family in ["module","lock","lift"] or p.kind in ["bunk","gate"]:
 		animate[p.id]=action
 	for obj:CollisionObject3D in base.find_children("*","CollisionObject3D",true,false):obj.set_meta("piece_id",p.id)
 	base.set_meta("piece_id",p.id)
@@ -546,12 +551,18 @@ func _furniture(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:D
 		action.station.install(base,body,p,size,_quality)
 		return
 	var main:String=Furniture[p.kind]
-	_draw(base,main)
+	# The original loose cushions differed from the seated rig's 467 mm
+	# datum. Fit the backs and the front edge clear of the crew's shins.
+	if p.kind=="chair":_draw(base,main,Vector3.ZERO,Vector3(1.,.467/.613,1.))
+	elif p.kind=="recreation":_draw(base,main,Vector3.ZERO,Vector3(1.,.467/.573,.78))
+	else:_draw(base,main)
 	match p.kind:
 		"lamp":_lamp(base,action,Vector3.UP*1.23,.86)
 		"greenhouse":
+			var plants:=[]
 			for x in [-.57,0.,.57]:
-				for y in [.15,1.13]:_draw(base,"Planter",Vector3(x,y,0),Vector3.ONE*.91)
+				for y in [.15,1.13]:plants.append(_draw(base,"Planter",Vector3(x,y,0),Vector3.ONE*.91))
+			if base.is_inside_tree():action.garden=Nursery.new(base,plants)
 			_lamp(base,action,Vector3(0,1.75,-.42),.36,Color("b8ebd8"),2.)
 		"sign":
 			var label:=Label3D.new()
@@ -580,17 +591,28 @@ func _update(id:int,a:Dictionary)->void:
 	var p:Dictionary=hab.pieces[id]
 	var unit:Dictionary=hab.state.get(id,{})
 	var powered:bool=hab._circuit(id).get("active",false)
-	if a.has("station") and (a.powered!=powered or _crew!=hab.crew_count):a.station.sample(powered,hab.crew_count)
-	if a.powered!=powered:
+	var crew:int=hab.local_crew(id)
+	var changed:bool=a.get("crew",-1)!=crew
+	a.crew=crew
+	if a.has("table"):a.table.sample(crew,hab.galley.servings.get(id,{}).get("crop",-1))
+	if a.has("drawer"):a.drawer.sample(hab.drawers.space(id))
+	if a.has("garden"):a.garden.sample(hab.galley,id,hab.working(hab.owners.get(id,0)) and not hab.fittings.blocked.has(id))
+	if a.has("station") and (a.powered!=powered or changed):a.station.sample(powered,crew)
+	var setting:=0
+	if a.has("cabin"):
+		a.cabin.sync(_sites.get(id,{}).get("label",""),unit)
+		setting=clampi(unit.get("lighting",0),0,Cabin.LIGHTS.size()-1)
+	if a.powered!=powered or a.get("lighting",0)!=setting:
 		a.powered=powered
+		a.lighting=setting
 		if a.has("strips"):
 			for strip in a.strips:strip[0].set_surface_override_material(strip[1],null if powered else strip[2])
 		if id==_watch_id:_next_poll=0.
 		if a.has("hearth"):a.hearth.set_power(powered)
 		if a.has("wing"):a.wing.set_power(powered)
 		for row in a.lamps:
-			row[0].light_energy=row[1] if powered else .12
-			row[0].light_color=row[2] if powered else Color("ff8849")
+			row[0].light_energy=row[1]*Cabin.ENERGY[setting] if powered else .12
+			row[0].light_color=(Cabin.HUES[setting] if setting else row[2]) if powered else Color("ff8849")
 	if a.has("hearth"):
 		a.hearth.set_doors(unit.inner,unit.outer,_opening_fraction(id,a,2))
 		if hab.zones.has(id):
@@ -598,10 +620,10 @@ func _update(id:int,a:Dictionary)->void:
 			var supply:Dictionary=_network.machines.get(id,{}) if _network else {}
 			var online:bool=supply.get("powered",false) and supply.get("kw",0.)>0.
 			a.console.update_console(hab.seal_stage(id),Commission.progress(unit),z.air/z.volume,unit.charge/3600.,online)
-		if _crew!=hab.crew_count:a.hearth.set_crew(hab.crew_count)
+		if changed:a.hearth.set_crew(crew)
 	if a.has("wing"):
 		a.wing.set_rear(_opening_fraction(id,a,2))
-		if _crew!=hab.crew_count:a.wing.set_crew(hab.crew_count)
+		if changed:a.wing.set_crew(crew,a.wing.dinner)
 		if powered:a.wing.sample(_clock)
 	if a.has("lift"):
 		if p.kind=="shaft":

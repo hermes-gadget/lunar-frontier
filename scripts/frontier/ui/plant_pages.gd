@@ -5,6 +5,7 @@ const Packing:=preload("res://scripts/frontier/ui/packing.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const ControlPanel:=preload("res://scripts/frontier/ui/load_control.gd")
 const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
+const RoomDesk:=preload("res://scripts/frontier/ui/room_desk.gd")
 const COLOURS:=["Orange","Marine","Ice","Amber","Lilac","Ivory","Graphite"]
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
@@ -67,6 +68,7 @@ func _control(b,id:int)->void:
 	var m:Dictionary=w.net.machines.get(id,{})
 	var hab:bool=id in w.hab.pieces
 	if b.tab==1:
+		if hab and m.is_empty():RoomDesk.network(b,p)
 		if not m.is_empty():
 			b.row("connect","Route a connection","Power and materials","Select a network type. The first compatible port will be the source.","Connect")
 			b.row("forecast","Power outlook","Generation, losses and reserves",_forecast(w,id),"All grids")
@@ -117,8 +119,10 @@ func _control(b,id:int)->void:
 			b.row("seal",test.message,"H01   /   Ramp console",test.detail+"\n\nThe liner, regulator and air cartridge are part of the kit. Complete installation at the exterior ramp.","Operate" if near and test.enabled else ("Return to ramp" if near else "Mark ramp"))
 			b.row("pressure","Pressure test",info.status,"Volume    %.0f m³\nFill    %.0f%%\nLaunch reserve    %.2f kWh\nBackup    %.2f kWh"%[info.volume,info.pressure*100.,w.commission.flight_kj/3600.,w.hab.state[id].charge/3600.],"")
 			return
+		if info.commissioned:RoomDesk.populate(b,p,info)
 		var status:String="Volume    %.0f m³     /     Air    %.1f\nReserve    %.1f    /    Capacity    %.1f\nShortfall    %.1f    /    Charge    %.2f kWh\nCirculation    %.2f kW    /    %.1f °C\nOxygen    %.1f%%    /    CO₂    %.0f ppm"%[info.volume,info.air,info.reserve,info.capacity,info.deficit,info.charge,info.kw,info.temperature,info.oxygen*100,info.co2*1000000]
-		b.row("hull","Atmosphere",info.status,status,"Track leak" if info.leak is Vector3 else "","",("%.0f%%"%(info.pressure*100)),b.OKAY if info.safe else b.WARN)
+		b.row("hull","Atmosphere",info.status,status,"Track leak" if info.leak is Vector3 else "","",("%.0f%%"%(info.pressure*100)),b.OKAY if info.commissioned else b.WARN)
+		if not info.commissioned:RoomDesk.populate(b,p,info)
 		var service:bool=(p.kind in PressureDesk.Refit.Kit.DOCKS or p.kind=="airlock") and w.hab.owners.get(id,0)<0 and w.hab._source(id)!=0
 		if p.kind in ["hearth","air_plant"] or service:
 			var held:bool=p.kind!="hearth" and PressureDesk.recovery_row(b,id)
@@ -376,6 +380,10 @@ func invoke(b,k:String,aux:bool)->void:
 				b.back()
 				b.tip("Intake unrestricted" if limit<0 else "Intake stopped" if limit==0 else "Intake limit set to %d"%limit)
 		"station":
+			var details:Dictionary=b.current().get("details",{})
+			if details.has("room_op") or details.has("supply"):
+				RoomDesk.invoke(b,details,aux)
+				return
 			if k.begins_with("mole/"):
 				Operator.operate(b,id,k)
 				return

@@ -49,7 +49,8 @@ func _visit(id:String,step:int)->bool:
 func _chapter(tab:int)->bool:
 	var b=w.book
 	if tab!=b.tab and not await click("tab/"+str(tab)):return false
-	if not verify(b.rows.size()==[6,6,5,6,5][tab] and b.tab==tab,"Chapter "+str(tab)):return false
+	var entries:=T.ARTICLES.values().filter(func(record):return record.chapter==tab).size()
+	if not verify(b.rows.size()==entries+int(tab==0) and b.tab==tab,"Chapter "+str(tab)):return false
 	var n:=0
 	for id in T.ARTICLES:
 		var t:Dictionary=T.ARTICLES[id]

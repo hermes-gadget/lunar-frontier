@@ -27,8 +27,15 @@ static func draw(b)->void:
 	if e.is_empty():
 		var filtered:bool=b.query!="" or b.context.get("family",0)>0
 		var pack:bool=not transfer or b.tab==1
+		if not filtered and not pack and b.subject() in b.w.net.machines:
+			_station(b,sheet)
+			return
 		var phrase:="Try another search or show all materials." if filtered else "Gather samples or take finished parts from a machine." if pack else "Use Store to move parts here from your pack."
-		D.heading(b,sheet,"Inventory","No matches" if filtered else "Pack empty" if pack else "Hold empty")
+		var title:="No matches" if filtered else "Pack empty" if pack else "Hold empty"
+		if not filtered and not pack and b.subject() in b.w.hab.drawers.holds:
+			title="Drawer empty"
+			phrase="Switch to Store to leave up to %d parcels under this bunk. Only you can move them."%b.w.hab.drawers.CAPACITY
+		D.heading(b,sheet,"Inventory",title)
 		D.note(b,sheet.grow_individual(0,-158.,0,0),phrase)
 		return
 	if transfer and e.id.begins_with("stack/"):e=b.manifest.projected(b,e)
@@ -47,6 +54,58 @@ static func draw(b)->void:
 		return
 	D.heading(b,sheet,b.title,e.name)
 	D.note(b,area.grow_individual(0,-145.,0,0),e.description)
+
+# The slot ledger is separate from the stacks that can actually be taken.
+# Keep the material already charged into a tool and cargo still on a line
+# visible through a power cut, even when nothing remains on the shelf.
+static func pending(w:Node,id:int)->String:
+	var m:Dictionary=w.net.machines[id]
+	var slots:Dictionary=w.net.manual_buffer(id)
+	var notes:PackedStringArray=[]
+	if slots.processing and m.recipe in w.net.recipes:
+		var count:="1 slot" if slots.processing==1 else "%d slots"%slots.processing
+		var output:String=w.goods(w.net.recipes[m.recipe].outputs)
+		if m.batch.is_empty():notes.append("The current run reserves %s for %s."%[count,output])
+		else:
+			notes.append("The batch holds %s for its inputs or output, whichever needs more room."%count)
+			notes.append("In process    /    "+w.goods(m.batch))
+			notes.append("Output    /    "+output)
+	if slots.incoming:
+		notes.append("Incoming cargo reserves space until it arrives.\n"+w.goods(w.net.incoming(id)))
+	return "\n\n".join(notes)
+
+static func _station(b,r:Rect2)->void:
+	var w:Node=b.w
+	var id:int=b.subject()
+	var m:Dictionary=w.net.machines[id]
+	var inbound:Dictionary=w.net.incoming(id)
+	var batch:bool=m.reserved>0 and m.recipe in w.net.recipes
+	var product:String=F.S.product(w,m.recipe) if batch else inbound.keys().front() if inbound else ""
+	var heading:="Next output" if batch else "On the way" if inbound else "No cargo"
+	D.heading(b,r,b.title,heading)
+	var span:=clampf(r.size.y*.33,195.,291.)
+	var box:=Rect2(r.position+Vector2.DOWN*135.,Vector2.ONE*span)
+	if product!="":Art.study(b,box,product)
+	else:F.S.Prints.draw(b,m.kind,box.grow(-10.))
+	var point:=Vector2(box.end.x+23.,box.get_center().y)
+	var width:=r.end.x-point.x
+	var label:String=w.item(product) if product!="" else "No stored stacks"
+	D.fit(b,point-Vector2.DOWN*56.,label,45,width,D.INK,D.TITLE)
+	D.fit(b,point,m.status,25,width,D.GREEN if m.running else D.NOTE,b.strong)
+	if batch:
+		D.fit(b,point+Vector2.DOWN*48.,"Batch   %d%%"%floori(m.progress*100.),24,width,D.INK)
+		F.band(b,Rect2(point+Vector2.DOWN*78.,Vector2(width,12.)),m.progress,D.GREEN if m.running else D.ORANGE,10)
+	D.rule(b,r.position+Vector2.DOWN*(164.+span),r.size.x)
+	var note:=pending(w,id)
+	if m.kind in ["digger","bore"]:
+		if note!="":note+="\n\n"
+		note+="Collect ore here after a run finishes, or send it along a belt. This extractor takes no cargo from your pack."
+	elif note=="":
+		if m.kind in ["depot","junction"]:note="Use Store to move dry cargo here from your pack."
+		elif m.kind in w.net.STORAGE or m.kind in ["radiator","fuel_cell"]:note="Supply this station by pipe."
+		elif m.recipe in w.net.recipes:note="Inputs for the next run\n"+w.goods(w.net.recipes[m.recipe].inputs)
+		else:note="Check Operation before delivering materials."
+	D.note(b,r.grow_individual(0,-191.-span,0,0),note)
 
 static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 	var key:String=e.id.trim_prefix("stack/")
@@ -98,12 +157,23 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 	if "blocked" in e:
 		D.fit(b,area.position+Vector2.DOWN*13.,e.blocked,22,area.size.x,D.RED,b.strong)
 		area=area.grow_individual(0,-37.,0,0)
+		if not take and e.blocked=="Drawer full":
+			body="Switch to Take to free space. Parcels stay in your pack until you move them."
+		elif take and e.blocked=="Pack full":
+			body="Free at least %.2f kg in your pack to take one unit."%maxf(.01,info.kg-(b.w.pilot.load_limit-b.w.pilot.load_kg()))
+		elif e.blocked=="Out of reach":
+			body="Return to this hold before moving cargo."
+		elif e.blocked=="Output only":
+			body="Use Take to collect a finished batch. An extractor accepts no cargo from your pack."
 	if e.get("spare",0)>0:
 		var label:="Move %d spare"%e.spare if "room" in e else "Move stack   ×%d"%e.spare
 		var shortcut:="LS" if b.inputs.pad else "Shift Enter"
 		var button:=Rect2(area.position.x,area.end.y-55.,minf(411.,area.size.x),55.)
 		D.button(b,button,"quick",label,shortcut)
 		area=area.grow_individual(0,0,0,-62.)
+	if transfer and b.subject() in b.w.net.machines and not info.fluid and not "room" in e and not "blocked" in e:
+		var note:=pending(b.w,b.subject())
+		if note!="":body=note
 	D.note(b,area,body,21)
 
 static func _reserved(b,r:Rect2,e:Dictionary,count:int,fluid:bool)->Rect2:

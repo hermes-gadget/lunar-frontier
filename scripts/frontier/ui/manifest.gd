@@ -11,6 +11,8 @@ const OPERATION:={
 	"supply":["deposit","All orders"],"supply_next":["forward","Next order"],
 	"make_room":["withdraw","Make room"],"collect":["collect","Collect list"],
 }
+const SLOT_LABELS:=["Stored","Batch hold","Incoming","Free"]
+const SLOT_INKS:=[S.READY,S.LACK,Color("9cd8f8"),S.MUTED]
 var columns:=5
 var depth:=3
 var start:=0
@@ -254,9 +256,11 @@ func _quick(b)->void:
 func draw(b,r:Rect2)->void:
 	var inner:=r
 	var outgoing:bool=b.page=="transfer"
-	if outgoing:_holds(b,Rect2(inner.position,Vector2(inner.size.x,77)))
+	var slots:Dictionary=b.w.net.manual_buffer(b.subject()) if outgoing and b.subject() in b.w.net.machines else {}
+	if outgoing:_holds(b,Rect2(inner.position,Vector2(inner.size.x,77)),slots)
 	else:mass(b,Rect2(inner.position,Vector2(inner.size.x,77)))
 	inner=inner.grow_individual(0,-79.,0,0)
+	if not slots.is_empty():inner=inner.grow_individual(0,-39.,0,0)
 	_filters(b,Rect2(inner.position,Vector2(inner.size.x,49.)))
 	inner=inner.grow_individual(0,-62.,0,0)
 	if start:
@@ -291,6 +295,9 @@ func draw(b,r:Rect2)->void:
 		var at:=inner.get_center()
 		S.Marks.draw(b,"pack",Rect2(at-Vector2(36,109),Vector2.ONE*72.),S.MUTED)
 		var note:="No matches" if b.query!="" or b.context.get("family",0) else "Empty hold" if outgoing and b.tab==0 else "Pack empty"
+		if note=="Empty hold":
+			if slots:note="Nothing ready to take"
+			elif b.subject() in b.w.hab.drawers.holds:note="Drawer empty"
 		b.copy(at,note,28,S.TEXT,b.strong,.5)
 		if b.context.get("family",0):
 			S.button(b,Rect2(at+Vector2(-109,36),Vector2(218,51)),"Show all","family/0")
@@ -384,7 +391,7 @@ func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->voi
 		b.draw_rect(lock,S.DEEP)
 		S.Marks.draw(b,"lock",lock.grow(-3.),S.LACK)
 
-func _holds(b,r:Rect2)->void:
+func _holds(b,r:Rect2,slots:Dictionary)->void:
 	var w:Node=b.w
 	var subject:int=b.subject()
 	var span:=floorf(r.size.x*.48)
@@ -395,12 +402,16 @@ func _holds(b,r:Rect2)->void:
 	var name:="Hold"
 	var ratio:=0.
 	var note:=""
-	if subject in w.net.machines:
-		var buffer:Dictionary=w.net.manual_buffer(subject)
-		var count:int=buffer.capacity-buffer.free
+	if not slots.is_empty():
 		name="Storage"
-		note="%d / %d slots"%[count,buffer.capacity]
-		ratio=float(count)/maxi(buffer.capacity,1)
+		note="%d / %d free"%[slots.free,slots.capacity]
+		ratio=1.-float(slots.free)/maxi(slots.capacity,1)
+	elif subject in w.hab.drawers.holds:
+		var limit:int=w.hab.drawers.CAPACITY
+		var used:int=limit-w.hab.drawers.space(subject)
+		name="Drawer"
+		note="%d / %d slots"%[used,limit]
+		ratio=float(used)/limit
 	elif subject==w.freight.vehicle:
 		name="Rover"
 		var weight:float=w.pilot.mass(w.freight.cargo)
@@ -412,10 +423,36 @@ func _holds(b,r:Rect2)->void:
 	var width:float=span-77.-b.measure(note,20,b.strong)
 	S.fit(b,at+Vector2(47,1),name,21,width,S.TEXT,b.strong)
 	b.copy(Vector2(local.end.x-7.,at.y+1),note,20,S.LACK if ratio>=.9 else S.TEXT,b.strong,1.)
-	S.band(b,Rect2(at.x,at.y+27,span-13.,11.),ratio,S.LACK if ratio>=.9 else S.READY,16)
+	var rail:=Rect2(at.x,at.y+27,span-13.,11.)
+	if slots:_slots(b,rail,r.size.x-10.,slots)
+	else:S.band(b,rail,ratio,S.LACK if ratio>=.9 else S.READY,12 if subject in w.hab.drawers.holds else 16)
 	var arrow:=Rect2(r.get_center()-Vector2(17,18),Vector2.ONE*34.)
 	S.Marks.draw(b,"forward" if b.tab==0 else "back",arrow,S.ACCENT)
 	mass(b,pack)
+
+# The machine holds space for the larger of the charged inputs and
+# expected output. Only a stored parcel can appear as a stack below.
+func _slots(b,rail:Rect2,width:float,slots:Dictionary)->void:
+	var figures:=[slots.stored,slots.processing,slots.incoming,slots.free]
+	var scale:=rail.size.x/maxi(slots.capacity,1)
+	var step:=width*.25
+	var x:=rail.position.x
+	b.draw_rect(rail,S.DEEP)
+	for i in figures.size():
+		var p:=rail.position+Vector2(step*i,39.)
+		var ink:Color=SLOT_INKS[i]
+		var label:String=SLOT_LABELS[i]+"   "+str(figures[i])
+		var swatch:=Rect2(p-Vector2(0,6),Vector2.ONE*12.)
+		if i==3:b.draw_rect(swatch,ink,false,2.)
+		else:b.draw_rect(swatch,ink)
+		S.fit(b,p+Vector2.RIGHT*21.,label,20,step-27.,S.TEXT if figures[i] else S.MUTED,b.strong)
+		if i==3 or not figures[i]:continue
+		var w:=minf(rail.end.x-x,scale*figures[i])
+		if w>0.:b.draw_rect(Rect2(x,rail.position.y,w,rail.size.y),ink)
+		x+=w
+	var ticks:int=slots.capacity if slots.capacity<=24 else 16
+	for j in range(1,ticks):
+		b.draw_rect(Rect2(rail.position.x+rail.size.x*j/ticks,rail.position.y,1.75,rail.size.y),S.METAL)
 
 func recipes(b,r:Rect2,key:String)->void:
 	if r.size.y<75.:return
@@ -491,6 +528,9 @@ func projected(b,entry:Dictionary)->Dictionary:
 	if take:
 		space=w.pilot.room(key)
 		reason="Pack full"
+	elif id in w.hab.drawers.holds:
+		space=w.hab.drawers.space(id)
+		reason="Drawer full"
 	elif id==w.freight.vehicle:
 		var kg:float=w.freight.capacity()-w.pilot.mass(w.freight.cargo)
 		space=maxi(0,floori((kg+.0001)/maxf(.01,w.net.items[key].kg)))
@@ -499,7 +539,8 @@ func projected(b,entry:Dictionary)->Dictionary:
 		space=w.net.manual_space(id,key)
 		reason="No space for this item"
 		var m:Dictionary=w.net.machines[id]
-		if m.limited and m.jobs:
+		if m.kind in ["digger","bore"]:reason="Output only"
+		elif m.limited and m.jobs:
 			reason="No more needed" if not w.net.queue_missing(id).has(key) else "Free storage first"
 	if not w.ops.within_reach(id):
 		space=0

@@ -155,6 +155,13 @@ Fit a pressure lift between sealed corridors four metres apart in height. Connec
 
 ### Make room for a crew
 
+Inspect a Living module or Control room to name it, hang a wall print or set the light for a watch. The floor plan shows where to stand to use the furniture. A blocked fitting needs a clear aisle. Power, a sound seal and a breathable room keep the services available.
+
+- A **Work bench** speeds field fabrication by 50% while you work in the room. It still uses your pack. Step out and the job continues at field speed.
+- Each freestanding **Berth** has a private drawer with space for twelve ordinary parcels. It opens mechanically during a blackout. Construction, blueprints and machine queues leave these supplies alone.
+- A **Recovery cot** triples suit recharge speed. If a specialist can reach the cot at the return site, emergency recovery takes three minutes instead of five.
+- The first two working **Cultivation racks** each save 120 W of air processing per person. A tray takes 120 seconds to grow. Choose the next planting, then serve the harvest at a **Galley table** to start another crop. Call a tea break if you want to save the greens. Specialists go back to work on their own.
+
 Hearth H01 has a private bunk and workbench. For Inez connect the end of Crew quarters C02 to the rear collar. Or choose **Programme → Crew → Furnish your own** for a combined parts plan. Snap a Living module to the rear of Hearth and place a Berth and Galley table inside. A Control room will also take furniture. Leave the hatch and an aisle to each piece clear. A table at a distant outpost cannot serve this berth.
 
 Keep the circulation running. Each Hearth protects one airlock cycle when an extension is filling. At Hearth select **Air reserve**. The panel estimates how many gas cartridges will fill the connected rooms and how many give a 25% reserve. One cartridge supplies 300 units. Craft it in **Fabricator → Emergency**, then choose **Use cartridge** in Air reserve. A nearby tank can supply 100-unit packs instead. The lock’s Inspect command works from outside too.

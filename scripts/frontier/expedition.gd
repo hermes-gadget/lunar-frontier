@@ -183,7 +183,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 		_clear_pads(works.sites.keys())
 	geo.follow(actor.position,camera.position)
 	hab_view.set_quality(quality)
-	hab_view.setup(hab,net)
+	hab_view.setup(hab,net,works.sites)
 	net_view.setup(net,quality)
 	net_view.refresh(camera.position)
 	visor.order=career.name_for()
@@ -391,6 +391,15 @@ func refund(stock:Dictionary,pos:Vector3)->void:
 		if left>0:extra[k]=left
 	make_cache(extra,pos+Vector3.RIGHT*1.5)
 
+func _nearest_home(origin:Vector3)->int:
+	var home:=0
+	var distance:=INF
+	for p in hab.pieces.values():
+		if p.kind!="hearth" or p.pos.distance_to(origin)>=distance or not hab.inspect(p.id).safe:continue
+		distance=p.pos.distance_to(origin)
+		home=p.id
+	return home
+
 func recover(reason:String)->void:
 	if port.in_flight():return
 	if descent>0.:
@@ -407,18 +416,24 @@ func recover(reason:String)->void:
 	ops.cancel_craft()
 	var origin:=actor.position
 	make_cache(pilot.recover(),origin,true)
-	for i in 300:_simulate(1.,false)
-	var point:=_landing
-	var distance:=INF
-	for p in hab.pieces.values():
-		if p.kind!="hearth" or p.pos.distance_to(origin)>=distance or not hab.inspect(p.id).safe:continue
-		point=hab.inside(p.id)
-		distance=p.pos.distance_to(origin)
+	var home:=_nearest_home(origin)
+	var clinic:=crew.recovery_room(home)
+	# Check the reserved room and receiving Hearth on every step, even
+	# when daylight might bring a failed circuit back before the return.
+	for i in 180:
+		_simulate(1.,false)
+		if clinic and (not hab.working(home) or not hab.working(clinic)):clinic=0
+	var aid:=clinic!=0 and home==_nearest_home(origin) and crew.assisted(home)
+	if not aid:
+		for i in 120:_simulate(1.,false)
+		home=_nearest_home(origin)
+	var point:=hab.inside(home) if home else _landing
 	actor.warp(point)
 	camera.transform=actor.eye_transform()
 	geo.follow(point)
 	return_walk.update(self,true)
-	report(reason,"Emergency return · 5 min elapsed · ordinary cargo left at the incident")
+	var recovery:="Crew clinic · 3 min elapsed" if aid else "Emergency return · 5 min elapsed"
+	report(reason,recovery+" · ordinary cargo left at the incident")
 	milestone.emit("recovery")
 
 func conveyor_floor(at:Vector3)->float:
@@ -619,7 +634,7 @@ func _survey()->void:
 		var site:Dictionary=works.sites[_target]
 		prompt=controls.hint("use")+"   "+works.site_name(_target)
 		detail=net.machines[_target].status if _target in net.machines else works.cards[site.kind].category
-		if _target in hab.pieces:detail=hab.inspect(_target).status
+		if _target in hab.pieces:detail=hab.site_hint(_target)
 		if _target in works.timers:detail="Commissioning in %.1f s"%works.timers[_target]
 		return
 	if _target in net.links:
@@ -899,7 +914,6 @@ func _simulate(dt:float,suit:=true)->void:
 		_update_sun()
 		_simulated=0.
 	works.step(dt)
-	ops.step(dt)
 	var demand:=hab.demand()
 	for key in demand:
 		var p:Dictionary=hab.pieces[key]
@@ -912,6 +926,7 @@ func _simulate(dt:float,suit:=true)->void:
 	var power:={}
 	for key in demand:power[key]=works.power(key)
 	hab.tick(dt,power,occupants())
+	ops.step(dt)
 	_age_remote_cuts()
 	commission.step(dt)
 	freight.step(dt)
@@ -935,8 +950,9 @@ func _simulate(dt:float,suit:=true)->void:
 				report("Breathable","Suit stowed · recharging")
 			else:report("EVA","Suit sealed")
 		if safe:
-			pilot.reserve=minf(2400.,pilot.reserve+dt*48.)
-			pilot.charge=minf(1.,pilot.charge+dt*.018)
+			var rest:=dt*hab.recovery_rate(actor.position)
+			pilot.reserve=minf(2400.,pilot.reserve+rest*48.)
+			pilot.charge=minf(1.,pilot.charge+rest*.018)
 		elif not unlimited:
 			var before:=pilot.reserve
 			pilot.reserve=maxf(0.,before-dt*(.75 if career.has("life") else 1.)*(.18 if freight.riding else 1.))

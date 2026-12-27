@@ -7,6 +7,7 @@ const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const Process:=preload("res://scripts/frontier/ui/process_view.gd")
+const RoomSheet:=preload("res://scripts/frontier/ui/room_sheet.gd")
 
 static func controls(b,r:Rect2,e:Dictionary)->Rect2:
 	if e.verb!="" or e.aux!="":
@@ -29,6 +30,9 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 		if e.id=="cancel" and current!="":
 			_fabricate(b,r,e,current)
 			return true
+	if b.page=="station" and e.details.has("room_op"):
+		RoomSheet.draw(b,r,e)
+		return true
 	if b.page=="station" and e.id=="pace":
 		_speed(b,r,e)
 		return true
@@ -47,7 +51,8 @@ static func _fabricate(b,r:Rect2,e:Dictionary,id:String)->void:
 	var bag:Dictionary=w.pilot.cargo
 	var missing:=Supply.shortfall(cost,bag)
 	var wanted:int=w.works.cards.hearth.cost.get(key,0) if not w.works.count("hearth") else 0
-	var timing:float=count*recipe.seconds*(.5 if w.career.has("processing") else 1.)
+	var rate:float=w.ops.craft_rate()
+	var timing:float=count*recipe.seconds/rate
 	var status:="Ready" if missing.is_empty() else "%d short"%w.net.total(missing)
 	var colour:=D.GREEN if missing.is_empty() or active else D.RED
 	var note:="%d run%s    /    %.1f seconds"%[count,"s" if count!=1 else "",timing]
@@ -60,7 +65,12 @@ static func _fabricate(b,r:Rect2,e:Dictionary,id:String)->void:
 	elif not forge.is_empty():
 		status="Tool busy"
 		colour=D.NOTE
-	D.heading(b,r,"Portable fabricator",w.item(key),status,colour)
+	var caption:="Portable fabricator"
+	if rate>1.:
+		var station:="Work bench"
+		if w.career.has("processing"):station="Work bench + parallel dies" if rate>2. else "Parallel dies"
+		caption=station+"    /    ×%.1f speed"%rate
+	D.heading(b,r,caption,w.item(key),status,colour)
 	var h:=clampf(r.size.y*.365,218.,333.)
 	var pic:=Rect2(r.position+Vector2.DOWN*131.,Vector2(r.size.x*.435,h))
 	Art.study(b,pic,key)
