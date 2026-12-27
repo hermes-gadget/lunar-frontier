@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     viewBox="0 0 384 256" width="768" height="512"
+     viewBox="0 0 576 256" width="1152" height="512"
      stroke="#172328" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="#f6f5ee">
   <!-- One 192 x 256 cell per pose. The sole is at y=251, helmet at y=5.
-       Centre of the boot stance at x=78. The cutter exits at (181,131). -->
+       Centre of the boot stance at x=78. The cutter exits at (181,131).
+       In the crouch the visor top is at y=89 (162 units at the same scale). -->
   <defs>
     <g id="boot">
       <path d="M0 0h31l2 10 12 5q4 2 4 7v5H0Z" fill="#46595f"/>
@@ -106,5 +107,41 @@
     <path d="m112 99 10-5 13 25-12 5Z" fill="#46595f" stroke-width="3"/>
     <path d="m124 99 8-6 13 9 1 10-9 10-7-4Z" fill="#b5c5c8" stroke-width="3"/>
     <path d="m134 115 8-6 5 4-5 7-6 2Z" stroke-width="2"/>
+  </g>
+  <!-- Low passage. The trailing knee tucks under the pack. The forward
+       glove rests on the raised knee, with the left boot up on its toe. -->
+  <g transform="translate(384 0)">
+    <path d="M20 210 9 217l-4 21 6 12 17-1 4-14 13-4 3-16Z" fill="#46595f"/>
+    <path d="m15 222-2 12 4 8 6-3 2-12Z" fill="#b5c5c8" stroke="none"/>
+    <path d="M13 217 8 236l5 13" fill="none" stroke-width="2.4"/>
+    <path d="m35 208 39 10 13 18-7 10-36-4-20-8Z" fill="#91a7ac"/>
+    <path d="m33 214-5 16m13-14-5 17m11-15-5 17" stroke="#46595f" stroke-width="2.7"/>
+    <path d="M53 191 81 191 97 222 82 248 66 244 48 213Z" fill="#b5c5c8"/>
+    <path d="m78 217 17 4 1 16-10 10-14-3Z" fill="#46595f" stroke-width="3"/>
+    <path d="M46 187 119 169 140 178 142 194 129 228 96 230 105 205l-37 10-19-5-6-8Z"/>
+    <path d="M58 201 111 191 125 199l-14 26-12 1 10-23-41 10-11-3Z" fill="#b5c5c8" stroke="none"/>
+    <path d="M79 181 85 205m2-25 6 24m2-27 6 24m2-26 6 24" stroke="#46595f" stroke-width="2.4"/>
+    <path d="m135 178 9 1 4 13-8 10-10-2-2-11Z" fill="#46595f" stroke-width="3"/>
+    <path d="m107 204 23 5m-26 2 23 5" stroke="#46595f" stroke-width="2"/>
+    <path d="m103 212 29 5-3 8-29-5Z" fill="#ee582c" stroke="none"/>
+    <use xlink:href="#boot" transform="translate(95 224)"/>
+    <path d="m53 134 17-24" stroke-width="3"/>
+    <path d="m69 111 6-10" stroke-width="5"/>
+    <path d="m19 177 28-51 11-2 31 17-37 61-29-16Z" fill="#b5c5c8"/>
+    <path d="m44 136 11-6 20 11-30 50-20-11Z" stroke="none"/>
+    <path d="m45 135 26 15-4 7-26-15Z" stroke="none" fill="#ee582c"/>
+    <path d="m39 150 13 8-11 19-13-7Z" fill="#46595f" stroke-width="2"/>
+    <path d="m40 155 6 4m-9 1 6 4m-9 1 6 4" stroke="#b5c5c8" stroke-width="2.2"/>
+    <path d="M30 191q-9 24 12 25l11-11" fill="none" stroke-width="8"/>
+    <path d="M30 191q-9 24 12 25l11-11" fill="none" stroke="#b5c5c8" stroke-width="3"/>
+    <use xlink:href="#body" transform="translate(62 207) rotate(32) translate(-75 -139)"/>
+    <use xlink:href="#helmet" transform="translate(41 84) rotate(7 80 32)"/>
+    <path d="M80 157q1-14 13-15l32 26 24-4 8 22-39 8q-9 1-14-5Z"/>
+    <path d="m91 165 31 21 29-7 2 6-34 7-10-3Z" fill="#b5c5c8" stroke="none"/>
+    <use xlink:href="#shoulder" transform="translate(92 157) rotate(-39) translate(-74 -80)"/>
+    <path d="m108 183 11-15m-6 19 12-16m-6 17 10-15" stroke="#46595f" stroke-width="2.5"/>
+    <path d="m141 164 11-2 5 25-11 2Z" fill="#46595f" stroke-width="2.8"/>
+    <path d="m153 166 10-2 11 11 2 8-10 4-9-5Z" fill="#b5c5c8" stroke-width="3"/>
+    <path d="m157 173 8 8 7-4" fill="none" stroke-width="2.5"/>
   </g>
 </svg>

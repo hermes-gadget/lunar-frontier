@@ -14,6 +14,10 @@ EVA boots and Kestrel tyres leave temporary impressions in the soil. The particl
 
 ## Survey and gather
 
+Open **Field desk → Field manual** for a drawing of any step. Search for a material, a control or a symptom such as a stuck hatch. The **Source**, **Uses** and **Stock** views can take you from an ingredient to a scan, a recipe, a vehicle, a building, a connection or a programme shipment. Back returns to the same drawing.
+
+Try changing a scanner target, a hall footprint or a batch size in the manual. Use the arrows on the sheet, Page Up and Page Down, or the two triggers. These examples leave the live equipment alone. The related action opens the appropriate tool or shows its unlock requirement.
+
 Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible use **Tab** or **X** to limit the pulse to permanent seams. Leave that switch off to include hand samples. Tap the scanner again to repeat the pulse. Compare results on the map. A pulse is temporary, a pin stays with you.
 
 Open **M** or **D-pad up**. The numbers on the visor match the map and its illustrated list. The bars show how clear the return was at the time of the pulse. Intervening ground and a range beyond 1 km each cost one bar. Depth is measured from the surface above the deposit. A clear signal inside a cave can still be far underground.

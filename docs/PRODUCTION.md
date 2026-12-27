@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The Field manual has 27 three-step illustrated articles, seven examples with adjustable inputs and a searchable material index. Material results distinguish what is carried, what a local job can draw from and what needs hauling. A related-page shortcut opens the selected destination and preserves the topic for the return journey.
+
 A factory can switch from EVA work to a pressure-rated shell without dismantling its line. The estimate identifies the actual perimeter, existing crossings, access, fill time, sustained demand and local stock. A reversible air pump enables a second refit after commissioning. Nine new four-metre roof and pressure variants have individual catalogue renders.
 
 Industrial drives can protect each bank separately or run on spare generation only. The power outlook simulates both the charge rule and the thermal cutout, including coolant use. Operators can preserve the settings in a blueprint and pause a batch across saves. Two independent Frost Basin findings led to corrected generator readings and an immediate handoff after the final delivery.

@@ -41,6 +41,9 @@ func setup(b)->void:
 
 func draw(b)->void:
 	if b.page!="desk" or b.lettering.active:map.hide()
+	if b.page=="reference":
+		b.Manual.draw(b)
+		return
 	if Workshop.draw(b):return
 	if b.page=="desk":
 		FieldIndex.draw(b,map)

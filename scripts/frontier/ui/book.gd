@@ -21,7 +21,7 @@ const DESK:={
 	"atlas":["Polar atlas","Terrain and scanner results","View recent scanner returns and leave a pin on your visor."],
 	"research":["Research","Upgrades and discoveries","Use the field bench inside Hearth and fit a lab to your home to unlock alternate processing methods."],
 	"shift":["Shift clock","Wait for the next event","Stop time compression at a forecast hazard or low reserve. When you are inside a powered room, your suit recharges."],
-	"reference":["Field manual","Controls and field notes","Read the field notes at any time. Guidance intensity is adjustable in Settings."],
+	"reference":["Field manual","Illustrated field notes","Look up a material, a control or a fault. Step through a drawing and jump to the matching instrument."],
 	"build":["Construction","Structures and machines","Choose a design and aim at the terrain. Turn the projection, then lock it for precise adjustment. All materials stay local."],
 	"earth":["Excavation","Grade, cut and fill","Select a tool here or hold Field kit and choose Excavate. Adjust the width and slope in Tool options. The suit cutter consumes battery charge."],
 	"blueprints":["Design library","Save and reuse layouts","Select installed pieces to save an arrangement of machines, structures and internal connections. Place another copy with local supplies."],
@@ -32,23 +32,7 @@ const DESK:={
 	"dispatch":["Freight","Terns, trains and hoppers","Drive a route with Kestrel and record the trail. Assign a Tern service or lay an electrified line between bulk stations."],
 	"port":["Spaceport","Tankers and departures","Bring a permanent launch apron online. Replenish the local tanks and dispatch repeated service flights."],
 }
-const HELP:=[
-	["First breath","The wreck has no supplies. Hold the scanner key to choose a mineral. Pulse again to refresh. Approach an outcrop and hold Interact. For your first home collect 10 ore, 4 basalt and 2 silica. Craft four frames, two batches of plate, two batches of tile and two batches of seals. A full raw load exceeds your pack capacity. Craft while you walk."],
-	["Building Hearth","Allow 14 metres for the ramp. At its console, install the liner and regulator, then test the seal. The first regulator carries 3 kWh. Later homes need power or a cell. Open the outer hatch, step into the lock and cycle again. The suit stows inside."],
-	["Crew housing","Join Crew quarters C02 to Hearth’s rear collar, or attach a Living module or Control room and fit a Berth and Galley table. Keep a path clear to both. At Hearth → Air reserve, use X to add a gas cartridge (300 units). Maintain power. Check Programme → Crew for missing equipment and parts plans."],
-	["Machine ports","Place a miner on an ore seam. Point its right side toward a press, leaving space between them. Feed a depot from the press. Connect a Sundial to both machines and the depot with wire. One miner delivers 6.67 ore per minute. A press uses two every 18 s. A split line needs more input."],
-	["Workshop orders","Use Repeat for continuous production. Batch requests an exact number of runs. Track a design or delivery, then visit a suitable machine. On Tracked, select the steps you want this machine to perform. Connect lines or feed its inputs by hand. Check Queue for missing parts or cancel a pending order."],
-	["Factory passages","Close the build tool and hold Precision to crouch beneath a high pipe. Your suit needs 1.25 m crouched and 1.9 m standing. Move clear to stand. Set waypoints on longer runs to keep the walking route free."],
-	["Packing list","Combine buildings and loose supplies. Edit quantities or adapt an example to your site. Plan parts checks shared ingredients once. Stand near your parked rover to load the deck. Cases on the same patch share a visor marker. Inventory → Nearby lists each one."],
-	["Construction supply","Your backpack, parked rover and depots within 22 m of the build anchor supply materials in order. Save a selection as a design. Copying excludes physical cargo, charge, air and upgrades. Before removing a powered installation check its connected loads."],
-	["Inside and outside","An ordinary factory stays in vacuum. Use rated decks, walls and ceilings with an air plant and a sealed access port. The reserve gauge includes an extra quarter-volume for emergencies. Bring air from the chemical plant. Costs grow with room volume."],
-	["Geology","Hand samples run out. Permanent seams support miners and slow hand collection of basic minerals. Hold Field kit and select Excavate to cut a tunnel. Set its width, height, length and slope in tool options. Use spoil to fill low spots. Search lava tubes for instruments and natural inclusions."],
-	["Traffic","Build two powered Tern exchanges with depots within 22 m. Make a Tern drive kit in a Precision cell. Record the drive in Kestrel, starting and ending within 40 m of the stops. Drive either way. Commission at the cargo origin with the kit. Rail carries bulk loads. Hoppers trade propellant for time."],
-	["Grid protection","Wire separate grids or use pylons for long distances. Priority 0 is served first. Check the Sun forecast and stores before adding a new load. A solar event reduces generation temporarily. Banks and thermal storage bridge outages. Install radiators before running hot machinery."],
-	["Breakdowns","See Inventory → Equipment for a direct walking estimate or to fit a gas cartridge. Emergency recovery takes five minutes and leaves ordinary cargo in a marked cache. Your tools and survival kit stay with you. Replacement pressure parts are in Craft."],
-	["Survey relays","Connect a mast to power. Switch view within 36 m to inspect from above. Movement pans the camera. Sprint and precision adjust height. Once you have robotics, you can use a visited mast from home to place saved designs with local materials."],
-	["Flight","Unlock orbital engineering at a powered analysis bench. Fill the flight pack at a local hydrogen tank. Engage thrust from the tool wheel. Jump climbs and Precision descends. Release the controls for braking. Leave a landing reserve. A full industrial pack is too heavy to fly."]
-]
+const Manual:=preload("res://scripts/frontier/ui/manual/field_manual.gd")
 var maker:=Makers.new()
 var projects:=Projects.new()
 var science:=preload("res://scripts/frontier/ui/science.gd").new()
@@ -103,6 +87,9 @@ func design_plan()->void:
 		else:child("plan",{"design":kit.kind,"n":maxi(1,kit._active.size()) if not kit.anchor.is_empty() else 1})
 
 func accept(id:="",point:=Vector2.ZERO)->void:
+	if page=="reference" and id.begins_with("figure/"):
+		Manual.jump(self,id)
+		return
 	if page=="port" and context.get("checklist",false) and id.begins_with("inspection/"):
 		for i in rows.size():
 			if rows[i].id==id.trim_prefix("inspection/"):
@@ -160,6 +147,7 @@ func choose(i:int)->void:
 
 func change_tab(direction:int)->void:
 	_cancel_analysis()
+	if page=="reference":query=""
 	if page=="packing":
 		context.n=1
 		context.erase("clear_list")
@@ -180,9 +168,7 @@ func populate()->void:
 			for key in DESK:
 				var d:Array=DESK[key]
 				row(key,d[0],d[1],d[2],"Open","","›",OKAY)
-		"reference":
-			heading("Field manual","Reference",[])
-			for r in HELP:row(r[0],r[0],"Engineering notes",r[1],"")
+		"reference":Manual.populate(self)
 		"orders":_orders()
 		"haul":haul.populate(self)
 		"packing":Packing.populate(self)
@@ -368,6 +354,7 @@ func invoke(id:String,aux:bool)->void:
 				close()
 				w.map.open()
 			else:child(id,{"id":0})
+		"reference":Manual.invoke(self,id,aux)
 		"haul":haul.invoke(self,id,aux)
 		"packing":Packing.invoke(self,id,aux)
 		"orders":
@@ -450,6 +437,7 @@ func has_amount()->bool:
 	return (page=="craft" and tab!=2) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:
+	if page=="reference" and Manual.Examples.change(self,direction):return
 	if page=="build" and inputs.pad:rotate_model(direction)
 	else:super.page_button(direction)
 
@@ -466,6 +454,7 @@ func adjust(by:int)->void:
 				if context.has(key):context[key]=mini(context[key],context.n)
 		message=""
 		rebuild()
+	elif page=="reference":Manual.adjust(self,by)
 	elif page=="tools":projects.adjust(self,by)
 	elif page=="dispatch" and w.freight.transit.has_method("adjust"):w.freight.transit.adjust(self,by)
 	else:change_tab(by)

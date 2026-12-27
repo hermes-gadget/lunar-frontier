@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+### Illustrated field manual
+
+The merged manual passed 451 navigation and example checks, including the 64 × 64 m pressure calculation, and 170 campaign lookup checks. `guide-house03` ran all six Home topics through their three figures at 1152 × 740, 125% type, with 223 checks. `guide-demo01` exercised the seven adjustable examples at 960 × 540, 125% type, with 237 checks. `guide-products01` exercised all eligible designs including the new pressure kit, local and remote stores, specialist freight, raw materials, established lines and launch supplies in the Low sandbox at 1152 × 740. All 3,991 checks passed. The original freight plate atlas is reproducible from `tests/frontier/freight_prints.gd`.
+
 ### Working factory pressure conversions
 
 - `refit` passed 261 checks on paid and unlimited stock, old receipts, missing material, a shutter, two adjoining 4 m bays, a live pressure boundary, cable crossings, hand-cranked access and the recovery pump. The test changes stock deliberately, including overfilling the available recovery capacity, then adds a reservoir. It checks gas conservation on every step through a partial save and restore.
