@@ -224,6 +224,13 @@ func _aim()->void:
 	_last_ray=w.cast_ray(p,p+d*reach)
 	target=w.hit_id(_last_ray)
 	var at:Vector3=_last_ray.get("position",p+d*reach)
+	var bay:=false
+	if not target and tool=="link" and kind=="power" and not w.port.stations.is_empty():
+		var opening:Dictionary=w.port_target(p,at)
+		if not opening.is_empty():
+			bay=true
+			target=opening.id
+			at=opening.position
 	if not target and tool in ["link","selection","dismantle","sample"]:
 		target=w.nearest_terminal(at,3.5,tool=="link")
 	_fine=w.controls.held("slow")
@@ -251,7 +258,7 @@ func _aim()->void:
 	if tool=="drive":
 		Operator.project(self)
 		return
-	if not locked and (_last_ray.is_empty() or (mast and at.distance_to(w.works.sites[mast].pos)>42.)):
+	if not locked and ((_last_ray.is_empty() and not bay) or (mast and at.distance_to(w.works.sites[mast].pos)>42.)):
 		problem="Aim at a reachable surface"
 		title=problem
 		return

@@ -423,6 +423,27 @@ func hit_id(hit:Dictionary)->int:
 		node=node.get_parent()
 	return 0
 
+# The launch apron and the integration hall have open bays. A ray aimed
+# through one can miss every structural member. Clip the fallback to the
+# first physical obstruction and preserve direct hits on real equipment.
+func port_target(eye:Vector3,end:Vector3)->Dictionary:
+	var best:=INF
+	var result:={}
+	for site:Dictionary in port.stations.values():
+		if site.kind not in ["pad","assembly_hall"]:continue
+		var bounds:=works.box(site)
+		var crossing:Variant=bounds.intersects_segment(eye,end)
+		if crossing==null:continue
+		if bounds.has_point(eye):
+			var inward:Vector3=site.pos-eye
+			inward.y=0.
+			if inward.dot(end-eye)<=0.:continue
+		var d:=eye.distance_squared_to(crossing)
+		if d<best:
+			result={"id":site.id,"position":crossing}
+			best=d
+	return result
+
 func nearest_terminal(point:Vector3,radius:float,network_only:=false)->int:
 	var best:=radius
 	var id:=0
@@ -567,6 +588,8 @@ func _survey()->void:
 		else:prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
 		_target=_dock
 		return
+	if not _target and _resource.is_empty() and not port.stations.is_empty():
+		_target=port_target(camera.position,look.get("position",camera.position+sight*8.)).get("id",0)
 	if _target in caches:
 		prompt=controls.hint("use")+"   Recover cargo"
 		detail=goods(caches[_target].stock)

@@ -27,6 +27,17 @@ func _stock(b,source:int,destination:int)->void:
 		elif destination:desc+="\n\nMove the selected quantity to "+("the field pack" if destination==1 else "local storage")+". Only available space is used."
 		else:desc+="\n\nLeave the selected quantity in a cargo case at your feet."
 		var amount:int=mini(b.quantity(),stock[key])
+		if source==1 and destination in w.net.machines and action!="":
+			var space:Dictionary=w.ops.depot_room(destination,key,amount)
+			if not space.is_empty():
+				desc+="\n\n%d stored   ·   %d inbound   ·   %d spaces free\nIntake limit   %d    /    room for %d"%[space.held,space.arriving,space.free,space.limit,space.room]
+				if space.reason!="":
+					var edit:bool=space.raise_to>0
+					var note:="Raise the limit to accept this delivery. Goods stay in your pack until you move them." if edit else "Clear space before moving this cargo."
+					b.row("stack/"+key,w.item(key),space.reason,desc+"\n\n"+note,"Edit limit" if edit else "","Plan parts","× %d"%stock[key],b.WARN)
+					if not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().intake=space.raise_to
+					continue
+				amount=mini(amount,space.room)
 		b.row("stack/"+key,w.item(key),"%.2f kg   /   %s"%[stock[key]*data.kg,data.group],desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
 
 func collect_row(b,deck:=false,packing:=false)->void:
@@ -246,6 +257,9 @@ func invoke(b,k:String,aux:bool)->void:
 		return
 	if k.begins_with("stack/"):
 		var item:=k.substr(6)
+		if not aux and b.current().get("intake",0)>0:
+			b.child("intake",{"id":b.subject(),"item":item,"n":b.current().intake})
+			return
 		if aux and b.page=="transfer" and b.tab==0 and w.net.items[item].fluid:
 			var quote:Dictionary=w.ops.drain_quote(b.subject(),item,b.quantity())
 			if quote.is_empty():b.tip("Stand by the station and check its stock")

@@ -162,6 +162,8 @@ The planner's **On site** tab counts machines and incoming parcels within 22 m, 
 
 ### Loading and scheduling a job
 
+In **Cargo access → Store**, check the destination’s free spaces and its separate limit for the selected material. If the cap stops a handoff, **Edit limit** suggests enough room for what you selected, including any deliveries in transit. Apply it, then confirm the transfer. When the entire depot is full, move stock out first.
+
 If a job is waiting for a part in the same queue, select the job that makes that part and choose **Run next / Move**. Use **Run next** to put it first, or select the job it should follow. A machine that has already taken ingredients finishes its current cycle before changing tools. Any remaining cycles resume after the urgent job.
 
 Choose **Queue inputs** at a machine, or open **Cargo access → Store**. **Store queued inputs** previews what can move from your pack for all orders, including later ingredients. The buffer shows stored parts, space held for the current batch, inbound parcels and free slots. The calculation credits useful products made earlier in the queue and protects space for the next cycle. If the buffer is full, take the outputs or wait for a belt to carry them away.

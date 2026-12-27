@@ -135,6 +135,24 @@ func drain(quote:Dictionary)->String:
 	var n:int=w.net.withdraw(quote.id,quote.key,quote.units)
 	return "Drained %d × %s   ·   %.2f kg lost"%[n,w.item(quote.key),quote.kg]
 
+# A free slot is not necessarily free for this material. Count inbound
+# deliveries just as the automatic depot intake does.
+func depot_room(id:int,key:String,request:int)->Dictionary:
+	var m:Dictionary=w.net.machines.get(id,{})
+	if m.get("kind","")!="depot" or not w.net.accepts(m,key):return {}
+	var inbound:Dictionary=w.net.incoming(id)
+	var held:int=m.stock.get(key,0)
+	var arriving:int=inbound.get(key,0)
+	var free:=maxi(0,m.capacity-w.net.total(m.stock)-w.net.total(inbound))
+	var limit:int=m.limits.get(key,m.capacity)
+	var accept:=maxi(0,limit-held-arriving)
+	var reason:=""
+	if free==0:reason="Depot full   ·   free space or wait for an outgoing belt"
+	elif accept==0:reason="%s intake limit   ·   %d stored   /   %d allowed"%[w.item(key),held,limit]
+	var edit:bool=free>0 and accept==0 and limit<m.capacity
+	return {"reason":reason,"held":held,"arriving":arriving,"free":free,"limit":limit,
+		"room":mini(free,accept),"raise_to":mini(m.capacity,held+arriving+mini(request,free)) if edit else 0}
+
 func transfer(a:int,b:int,key:String,count:int)->String:
 	if a==b or not within_reach(a) or not within_reach(b):return "Stand by the cargo hold"
 	if is_rare(key):return "Use special finds at the lab or on equipment"
@@ -151,6 +169,9 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 		if stored:w.freight.cargo[key]=w.freight.cargo.get(key,0)+stored
 	elif w.net.machines.has(b):
 		stored=w.net.deliver_manual(b,key,quantity)
+		if stored<=0 and w.net.machines[b].kind=="depot":
+			var note:String=depot_room(b,key,quantity).get("reason","")
+			if note!="":return note
 		if stored<=0 and w.net.machines[b].limited:
 			if not w.net.queue_missing(b).has(key):return "No more needed by this queue"
 			return "Clear outputs to free queue space"

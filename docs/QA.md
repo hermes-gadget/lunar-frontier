@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Loading and access.** The standard-recipe run had 60 ice at a depot with a 60-unit ice limit and 40 free spaces after unloading the ilmenite. Raising that limit to 70 from the transfer screen allowed the last ten units aboard to move. The resumed Low departure passed 54 checks. The independent pilot’s open assembly bay had no aim target between its uprights. The pilot save now passed nine Low checks for inspection and starting a power cable, and another 28 passed at a test hall and launch pad. Seven headless groups passed 457 checks.
+
 **Two-core district.** Five Low chapters from `bits` through `intertie` passed 182 checks. The team made the parts for two reactors and two radiator fields, piped purifier output to the precision cell and carried one reactor kit per trip beyond the depot radius. The first core passed commissioning, then the paired circuit delivered 91.408 kW with some sunlight and 80 kW in shade. A long feeder from the factory charged the habitat bank to 0.94 kWh while the crew reached 599 seconds of stable service. Each chapter checked a save and reload.
 
 **Live flight and replay.** A sandbox pad and a local press shared a reactor. After 19.5 seconds of the first countdown, the press had delivered a frame and started its next batch. The suit reserve held while movement was locked. Skipping confirmed the manifest once. Replaying the film changed neither shift time, network time, local stock nor delivery history. The Low session passed 37 checks. Its 32 headless checks and 16 port checks also passed.

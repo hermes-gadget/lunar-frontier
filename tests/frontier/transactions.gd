@@ -57,6 +57,20 @@ func lines()->void:
 	press.priority=0
 	var line:Dictionary=w.net.links[start+2]
 	line.packets=[{"item":"frame","sent":0.,"duration":4.}]
+	var receiving:int=start+1
+	var capped:Dictionary=w.net.machines[receiving]
+	w.net.set_limit(receiving,"frame",1)
+	var held:Dictionary=w.ops.depot_room(receiving,"frame",7)
+	verify(held.free==239 and held.room==0 and held.arriving==1 and held.raise_to==8,"Reserve a travelling frame when proposing the new limit")
+	verify(held.reason.contains("intake limit") and held.room==w.net.manual_space(receiving,"frame"),"Intake limit is distinct from a full building")
+	w.net.set_limit(receiving,"frame",4)
+	var partial:Dictionary=w.ops.depot_room(receiving,"frame",7)
+	verify(partial.room==3 and partial.raise_to==0,"Offer a partial handover before editing the cap")
+	capped.stock.ice=239
+	var full:Dictionary=w.ops.depot_room(receiving,"frame",7)
+	verify(full.room==0 and full.reason.contains("Depot full") and full.raise_to==0,"No limit change can overfill a depot")
+	capped.stock.erase("ice")
+	w.net.set_limit(receiving,"frame",-1)
 	var initial:Dictionary=works.available(foundation)
 	var planning:Dictionary=works.workshop_stock(foundation)
 	verify(planning.buffers=={"frame":4} and planning.total.get("frame",0)==initial.get("frame",0)+4,"Count local machine outputs and incoming parcels once, exclude committed inputs")

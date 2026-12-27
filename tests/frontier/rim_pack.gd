@@ -18,7 +18,21 @@ func haul_out()->bool:
 		var n:=10 if material=="ice" else 8
 		if not await cargo(car,material,n):return false
 		if not await stroll(-10,-11) or not await stroll(6,-10):return false
-		if not await cargo(store,material,n,false):return false
+		if w.net.manual_space(store,material)==0:
+			if not await inspect_station(store) or not await pick("cargo"):return false
+			await tap(KEY_E)
+			for i in n-1:await tap(KEY_RIGHT)
+			if not await highlight("stack/"+material):return false
+			await capture("14-ice-cap")
+			if not verify(w.book.current().verb=="Edit limit","Intake advice beside a blocked transfer"):return false
+			await pad(JOY_BUTTON_A)
+			if not verify(w.book.page=="intake" and w.book.quantity()==w.ops.stock(store)[material]+n,"Quote space for the whole load"):return false
+			await pad(JOY_BUTTON_A)
+			if not verify(w.book.page=="transfer" and w.pilot.cargo.get(material)==n,"Raising the cap does not move goods"):return false
+			await pad(JOY_BUTTON_A)
+			if not verify(not w.pilot.cargo.has(material),"Complete the transfer in the same menu"):return false
+			await close_pages()
+		elif not await cargo(store,material,n,false):return false
 		if not await stroll(-10,-11) or not await stroll(-15,-14):return false
 	var rover=w.freight.rover
 	print("DEPART  ",w.freight.cargo,"  ",rover.position,"  ",rover.rotation_degrees,"  ",rover.load_kg," kg  battery ",w.freight.energy)
