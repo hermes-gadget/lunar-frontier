@@ -4,7 +4,11 @@ Start with a pressure suit and a one-way landing pod. Choose where to live, mine
 
 [Game design](docs/DESIGN.md) · [First expedition](docs/FRONTIER.md) · [Process book](docs/RECIPES.md) · [Production](docs/PRODUCTION.md) · [Art and sources](docs/ASSETS.md) · [Verification](docs/QA.md) · [Open issues](docs/DEFECTS.md)
 
-## Expansion 2.0 • in development
+[![Nadir landing at the south pole](captures/frontier/second-shift/nadir.jpg)](docs/GALLERY.md)
+
+[Gameplay gallery](docs/GALLERY.md) · [First Breath film](docs/FOOTAGE.md) · [Native builds](docs/PACKAGING.md) · [Campaign log](docs/CAMPAIGN_QA.md)
+
+## Expansion 2.0 • South Pole
 
 Lunar Frontier is an original offline, single-player Godot game for Linux and Windows PCs. The expansion replaces the earlier five-order campaign with a new region, five landing sites, a manual start, modular pressure habitats, player-built production lines and repeat tanker service. The [verification ledger](docs/QA.md) identifies which sections have been played through so far.
 
