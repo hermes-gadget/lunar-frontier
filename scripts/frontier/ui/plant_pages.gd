@@ -79,8 +79,12 @@ func _control(b,id:int)->void:
 			b.row("toggle","Breaker","Closed" if m.enabled else "Open","Isolate the machine from the supply. The physical wiring remains.","Switch off" if m.enabled else "Switch on")
 			b.row("priority","Grid priority","Level "+str(m.priority),"0 remains powered longest. Use 3 for interruptible industrial loads.","Cycle")
 			if m.recipe!="":
-				var drive:="Active demand    %.2f kW\nCycle    %.1f seconds\n\nReduce peak power and heat at the cost of slower production and more energy per part. The current batch keeps its progress.\n"%[w.net.process_kw(m),w.net.cycle_seconds(m)]
-				for pct in w.net.SPEEDS:drive+="\n%s  %d%%    /    %.2f kW"%["›" if pct==m.pace else " ",pct,w.net.process_kw(m,pct)]
+				var duty:Dictionary=w.net.drive_estimate(m)
+				var drive:="%.1f s per run   ·   %.3f kWh before losses\nCurrent temperature   %.1f °C\n"%[duty.seconds,duty.kwh,m.heat]
+				for pct in w.net.SPEEDS:
+					var row:Dictionary=w.net.drive_estimate(m,"",pct)
+					drive+="\n%s  %d%%    /    %.2f kW    /    %.1f °C%s"%["›" if pct==m.pace else " ",pct,row.kw,row.heat,"    TRIP" if row.trip else ""]
+				drive+="\n\nSteady temperature with current radiators and no coolant. Trips at 90 °C. Slowing saves peak power but costs more per run. Progress is kept."
 				b.row("pace","Drive speed","%.2f kW when running"%w.net.process_kw(m),drive,"Slower" if m.pace>25 else "Faster","Faster" if m.pace<100 and m.pace>25 else "","%d%%"%m.pace)
 				_calibration(b,m,"crystal")
 				_calibration(b,m,"inclusion")

@@ -6,7 +6,7 @@ const EXAMPLES:={
 		{"item/cell":1,"item/cartridge":2}],
 	"mine":[2,"Surface outpost","A small mine with local storage. Add belt and cable materials for longer spans.",
 		{"design/digger":1,"design/depot":1,"design/solar":1,"design/battery":1,"item/cell":1,"item/plate":2,"item/wire":3}],
-	"gallery":[5,"Gallery survey","A borer and two reserve banks for short runs below ground. Check the draw and reduce the speed before starting. Add cooling and a supply line for sustained production.",
+	"gallery":[5,"Gallery survey","A borer and two banks for a short expedition. Fit a cell in each bank. Check Drive speed for heat and power. Set a batch size to save charge between cuts.",
 		{"design/bore":1,"design/battery":2,"item/wire":4,"item/cell":3,"item/cartridge":2}],
 }
 

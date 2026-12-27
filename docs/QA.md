@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Drive and batch forecasts.** A Low expedition started the Northglass borer on two emergency cells, saw a thermal trip predicted at 90% and cut eight nickel at 75%. The menu showed 25.5 s per unit, 9.30 kW and 0.527 kWh per batch before cable losses. The four counted test groups passed 566 checks and the machine screen test passed. At constant power the drive matched the 85 °C forecast to within 0.1 °C after 475.5 s. Raising the setting caused a thermal trip. A powered radiator restored operation and the drive settled at the predicted 32 °C.
+
 **Industrial sunlight.** The pilot's second manual save from seed 307387 showed zero output from 23 panels. On Low, the same cryoplant now reports ridge shadow, a brief window in 3m 03s and sustained Sun in 11m 19s. The replay passed nine checks. The industrial, grid and daylight groups passed 1,659 checks including disabled generators, receiver passes, solar events and a half-second loss of power. The forecast never advances the 60-second qualification clock.
 
 **Finding queue inputs.** The staged inventory fixture passed 60 headless checks and 70 with Low captures. Its controller path followed five outstanding wires to three cases, checked wire recipes, selected the nearest stack and returned to the machine. It also marked an upstream pipe, scanned an ice seam, and credited two loose frames against production while keeping them out of the building budget. The queue, machine UI, interface and route groups passed separately. To run `staging`, continue `assembly --through-home` from `workcell` in a disposable profile, then open that save in `staging`. The replay passed 56 checks through sunrise and 23 more on the trip to the furnace.

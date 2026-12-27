@@ -65,6 +65,7 @@
 | F59 | The pilot raised the heavy-industry peak with an isolated row of four Sundials serving no equipment. A cryoplant now qualifies on its own grid over 120 consecutive dispatches. | Verified half-second interruption, cold load, separate grid, idle equipment and load shedding. Recheck on the flight hardware route. |
 | F60 | A tracked order suggested making two frames that were sitting in a case 5 m away. The planner now counts cases within reach. Machine queues link directly to the missing part's storage locations, production methods and seam scanner. | Check transfers at the industrial site with long queues. Nearby cases still need collection before building. |
 | F61 | A shaded 23-panel field prompted the engineer to add another 75 kW. The trial now distinguishes temporary shade, solar disruption and scheduled receiver passes from a real shortfall in installed capacity. | Confirmed at the pilot's cryoplant on Low. Keep measuring actual power throughout the test. |
+| F62 | A borer drawing 10.92 kW started on two banks, then tripped from heat. The drive table now estimates sustained temperatures at all five settings. Workshop times and costs use actual drive speed and fitted upgrades. | Verified the 75% batch and 90% warning at Northglass. The forecast assumes other loads stay steady. |
 
 ## Original campaign archive
 

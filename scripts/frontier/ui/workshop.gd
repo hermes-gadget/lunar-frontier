@@ -9,7 +9,7 @@ static func _count(m:Dictionary,key:String)->int:
 		if job.recipe==key:n+=job.remaining
 	return n
 
-static func _description(w:Node,r:Dictionary,n:int,held:Dictionary={})->String:
+static func _description(w:Node,m:Dictionary,r:Dictionary,n:int,held:Dictionary={})->String:
 	var inputs:={}
 	var outputs:={}
 	Supply.add(inputs,r.inputs,n)
@@ -19,7 +19,10 @@ static func _description(w:Node,r:Dictionary,n:int,held:Dictionary={})->String:
 		Supply.add(inputs,held,-1)
 		load="In process   ·   "+w.goods(held)
 		if inputs:load+="\nLater runs   ·   "+w.goods(inputs)
-	return load+"\n\nOutput\n"+w.goods(outputs)+"\n\n%.1f s   /   %.2f kW at nominal speed"%[r.seconds*n,r.kw]
+	var duty:Dictionary=w.net.drive_estimate(m,r.id)
+	var drive:="%.1f s   /   %.2f kW at %d%% speed\n%.3f kWh for %d full %s before losses"%[duty.seconds*n,duty.kw,m.pace,duty.kwh*n,n,"run" if n==1 else "runs"]
+	if duty.trip:drive+="\nHeat trip on sustained runs. Check Service → Drive speed."
+	return load+"\n\nOutput\n"+w.goods(outputs)+"\n\n"+drive
 
 static func _move_page(b,m:Dictionary)->void:
 	var net=b.w.net
@@ -35,7 +38,7 @@ static func _move_page(b,m:Dictionary)->void:
 	var lead:String=net.recipes[m.recipe].name
 	var desc:="Finish the current run of "+lead+" first." if active else "Move ahead of "+lead+" immediately."
 	if active and m.jobs[0].remaining>1:desc+=" The rest of that order resumes afterwards."
-	desc+="\n\n"+_description(b.w,recipe,job.remaining)
+	desc+="\n\n"+_description(b.w,m,recipe,job.remaining)
 	b.row("next","Run next","After the active run" if active else "First in the queue",desc,"Run next","Queue inputs")
 	for i in m.jobs.size():
 		if i==index:continue
@@ -44,7 +47,7 @@ static func _move_page(b,m:Dictionary)->void:
 		var name:String=net.recipes[anchor.recipe].name
 		var note:="Position %02d   ·   after all remaining runs"%dest
 		var detail:="Keep this order together. Start after "+name+" finishes all its runs."
-		b.row("after/"+str(anchor.id),"After %02d    %s"%[i+1,name],note,detail+"\n\n"+_description(b.w,recipe,job.remaining),"Move to %02d"%dest,"Queue inputs")
+		b.row("after/"+str(anchor.id),"After %02d    %s"%[i+1,name],note,detail+"\n\n"+_description(b.w,m,recipe,job.remaining),"Move to %02d"%dest,"Queue inputs")
 
 static func _move(b,m:Dictionary,k:String)->void:
 	var order:int=b.context.moving
@@ -74,9 +77,9 @@ static func _amount(b,k:String,recipe:Dictionary,count:int,track:=false)->void:
 	var w:Node=b.w
 	var m:Dictionary=w.net.machines[b.subject()]
 	var booked:=_count(m,k)
-	var status:=("1 run" if count==1 else "%d runs"%count)+"   /   %.1f s"%(recipe.seconds*count)
+	var status:=("1 run" if count==1 else "%d runs"%count)+"   /   %.1f s"%(w.net.cycle_seconds(m,k)*count)
 	var more:=maxi(0,count-booked) if track else count
-	var description:=_description(w,recipe,count)
+	var description:=_description(w,m,recipe,count)
 	if booked>0:description+=("\n1 run already queued" if booked==1 else "\n%d runs already queued"%booked)
 	if track:description+="\n\nCounts nearby machines and incoming parcels. Transfer stock by hand or connect lines."
 	b.row(k,recipe.name,status,description,"Queue ×%d"%more if more else "Review queue","","×%d"%booked if booked else "ADD",b.OKAY if booked else b.TEXT)
@@ -106,7 +109,7 @@ static func populate(b)->void:
 			if i in helpers:state="Supplies order 01"
 			var key:="job/"+str(job.id)
 			var confirm:bool=b.context.get("cancel","")==key
-			var note:=_description(w,r,job.remaining,m.batch if i==0 else {})
+			var note:=_description(w,m,r,job.remaining,m.batch if i==0 else {})
 			if confirm:note+="\n\nCancelling returns unfinished inputs to this station. Finished products stay in its output."
 			elif i>0:note+="\n\nUse Run next to promote this order or choose its place in the queue. Queue inputs is also available there."
 			elif not helpers.is_empty():
@@ -148,9 +151,10 @@ static func populate(b)->void:
 		var selected:bool=m.recipe==k and not m.limited
 		var confirm:bool=b.context.get("replace","")==k
 		var verb:="Replace queue" if confirm else "Run continuously"
-		var desc:=_description(w,r,1)
+		var desc:=_description(w,m,r,1)
+		var seconds:float=w.net.cycle_seconds(m,k)
 		if not m.jobs.is_empty():desc+="\n\nRepeat replaces all %d queued orders. Select twice to confirm."%m.jobs.size()
-		b.row(k,r.name,"%.1f s   /   %.2f cycles per minute"%[r.seconds,60./r.seconds],desc,verb,"","SET" if selected else "",b.OKAY if selected else b.TEXT)
+		b.row(k,r.name,"%.1f s   /   %.2f cycles per minute"%[seconds,60./seconds],desc,verb,"","SET" if selected else "",b.OKAY if selected else b.TEXT)
 
 static func _pending(b,m:Dictionary)->Dictionary:
 	var pending:={}

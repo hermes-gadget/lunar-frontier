@@ -274,6 +274,9 @@ func _prepare(m:Dictionary)->void:
 	m.status="Ready"
 
 
+static func _steady_heat(power:float,shared:float)->float:
+	return 20.+minf(power,4.)*3.+maxf(0.,power-4.)*10.*(1.-shared)
+
 func _thermal(m:Dictionary)->void:
 	var group:Dictionary=grid.networks[m.bus]
 	var power:float=m.kw if m.powered else 0.
@@ -286,7 +289,7 @@ func _thermal(m:Dictionary)->void:
 		m.stock.spent_coolant=int(m.stock.get("spent_coolant",0))+1
 		m.cooling=36.
 	if m.cooling>0.:shared=1.
-	var target:=20.+minf(power,4.)*3.+heat_load*10.*(1.-shared)
+	var target:=_steady_heat(power,shared)
 	m.heat=lerpf(m.heat,target,TICK/65.)
 	if m.heat>=90.:m.tripped=true
 	elif m.heat<45.:m.tripped=false
@@ -389,26 +392,42 @@ func set_pace(id:int,percent:int)->bool:
 	return true
 
 
-func process_kw(m:Dictionary,percent:=0)->float:
-	if m.recipe=="":return m.demand
+func process_kw(m:Dictionary,percent:=0,recipe:="")->float:
+	if recipe=="":recipe=m.recipe
+	if recipe=="":return m.demand
 	# Control electronics, bearings and fluid circulation take a fixed
 	# share. A slower drive reduces peak demand but costs more per part.
 	var pace:int=m.get("pace",100) if percent==0 else percent
-	var r:Dictionary=recipes[m.recipe]
+	var r:Dictionary=recipes[recipe]
 	# Running spent material through a separator adds drive power and
 	# consequently heat. A process with no waste bypasses the separator.
 	var load:=1.+(.15*clampi(m.recovery,0,3) if r.waste_kg>0. else 0.)
 	return r.kw*[1.,1.45,2.,3.5][clampi(m.boost,0,3)]*(.1+.9*pace*.01)*load
 
 
-static func _interval(m:Dictionary,r:Dictionary)->float:
-	return r.seconds/[1.,1.25,1.5,2.][clampi(m.boost,0,3)]*(100./m.get("pace",100))
+static func _interval(m:Dictionary,r:Dictionary,percent:=0)->float:
+	var pace:int=m.get("pace",100) if percent==0 else percent
+	return r.seconds/[1.,1.25,1.5,2.][clampi(m.boost,0,3)]*(100./pace)
 
 
-func cycle_seconds(m:Dictionary)->float:
+func cycle_seconds(m:Dictionary,recipe:="",percent:=0)->float:
 	# Finished batches start the following cycle on a whole grid tick.
-	if m.recipe=="":return 0.
-	return TICK*ceilf(_interval(m,recipes[m.recipe])*.9999999/TICK)
+	if recipe=="":recipe=m.recipe
+	if recipe=="":return 0.
+	return TICK*ceilf(_interval(m,recipes[recipe],percent)*.9999999/TICK)
+
+func drive_estimate(m:Dictionary,recipe:="",percent:=0)->Dictionary:
+	# Assume sustained operation with the current radiator field. Replace
+	# this load in the heat balance. A coolant dose is temporary.
+	var bus:Dictionary=grid.networks.get(m.bus,{})
+	var kw:=process_kw(m,percent,recipe)
+	var demand:float=bus.get("dissipation",0.)
+	if m.enabled and m.commissioned and not m.tripped:demand-=maxf(0.,m.kw-4.)
+	demand=maxf(0.,demand)+maxf(0.,kw-4.)
+	var share:=clampf(bus.get("cooling",0.)/maxf(.001,demand),0.,1.)
+	var seconds:=cycle_seconds(m,recipe,percent)
+	var heat:=_steady_heat(kw,share)
+	return {"kw":kw,"seconds":seconds,"kwh":seconds*kw/3600.,"heat":heat,"trip":heat>90.}
 
 
 func _run(m:Dictionary)->void:
