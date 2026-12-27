@@ -2,19 +2,24 @@ extends RefCounted
 ## The cameras share one flight clock. A cut never replays a command, cue or
 ## docking sample. Only the cabin needs an extra view of the surface world.
 const Space:=preload("res://scripts/world/rendezvous.gd")
+const Downlink:=preload("res://scripts/frontier/port/downlink.gd")
+const Pass:=preload("res://scripts/frontier/port/settlement_pass.gd")
+const Scope:=preload("res://scripts/frontier/port/flight_scope.gd")
 enum { DIRECTOR, GROUND, CONTROL, ORBITAL }
 const NAMES:=["Director","Ground","Control room","Orbital"]
-const INK:=Color("07141df0")
-const CYAN:=Color("9ce8ee")
-const AMBER:=Color("feb767")
+const D:=preload("res://scripts/frontier/ui/draft.gd")
 var mode:=DIRECTOR
 var home:=Vector3.ZERO
+var settlement:=Pass.new()
+var _readout:=Downlink.new()
 var _flight:Node3D
 var _w:Node
 var _site:Node3D
 var _replay:=false
 var _room:Transform3D
 var _room_available:=false
+var _gallery:=0
+var _scope:Scope
 var _last_mode:=-1
 var _last_cut:=""
 var _key:=""
@@ -24,6 +29,7 @@ var _near:=.085
 var _relay:SubViewport
 var _relay_eye:Camera3D
 var _relay_cut:=""
+var _coverage:Environment
 var _tripod:Vector3
 var _range_eye:Vector3
 var _roofs:Array[AABB]=[]
@@ -34,16 +40,26 @@ func setup(flight:Node3D,requested:int,replay:bool)->void:
 	_w=flight.w
 	_site=flight.site
 	_replay=replay
+	# Hold shadow detail in the deep craters. This lens shares the live
+	# sky and grade, without changing the settlement's sun or exposure.
+	_coverage=_w.lighting.env.duplicate()
+	_coverage.ambient_light_energy=1.02
+	_coverage.ambient_light_color=Color(.52,.57,.68)
+	_w.camera.environment=_coverage
 	var hub:int=_w.works.nearest("hearth",_site.global_position)
 	home=_w.works.sites[hub].pos if hub else _site.global_position
 	# A subterranean Hearth can be well below the local skyline. Keep the
 	# exterior shot over the operating port in that case.
-	if home.y+5.<_w.geo.height(home.x,home.z):home=_site.global_position
+	if home.y+5.<_w.geo.height(home.x,home.z):
+		home=_site.global_position
+		hub=0
 	if _w.works.has_method("box"):
 		for p:Dictionary in _w.works.sites.values():
-			if p.pos.distance_squared_to(_site.global_position)>10000. and p.pos.distance_squared_to(home)>10000.:continue
+			if p.pos.distance_squared_to(_site.global_position)>200.*200. and p.pos.distance_squared_to(home)>100.*100.:continue
 			var bounds:AABB=_w.works.box(p)
 			if bounds.end.y>minf(home.y,_site.global_position.y)+2.:_roofs.append(bounds)
+	settlement.setup(_w,_site.global_position,home,hub,_roofs)
+	_readout.setup(_flight,replay,home,settlement.name)
 	var sun:Vector3=_site.global_basis.inverse()*_w.lighting.direction
 	var tripod:=Vector3(11.8 if sun.x>0. else -11.8,2.18,12.1 if sun.z>=0. else -12.1)
 	# The power mast at local (10.8, -10.8) would bisect the tanker here.
@@ -87,6 +103,7 @@ func _find_room()->void:
 			pan=atan2(pad.x-eye.x,pad.z-eye.z)+.43
 		var ray:=Vector3(sin(pan),-.026,cos(pan))
 		_room=_look(gallery.to_global(eye),gallery.to_global(eye+ray))
+		_gallery=p.id
 		_room_available=true
 
 
@@ -95,6 +112,17 @@ func cycle()->int:
 	# A replay can outlive a demolished tracking station.
 	if mode==CONTROL and not _room_available:mode=ORBITAL
 	return mode
+
+
+func suspend()->void:
+	if _relay:_relay.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	if _scope:_scope.hide()
+
+
+func sky_origin()->Vector3:
+	if mode==GROUND:return _range_eye
+	if _key in ["colony","hearth"]:return _pose.origin
+	return _room.origin if mode==CONTROL else _site.global_position
 
 
 static func _look(eye:Vector3,target:Vector3)->Transform3D:
@@ -137,6 +165,8 @@ func _surface_feed()->void:
 		_relay.name="SurfaceRelay"
 		_relay.gui_disable_input=true
 		_relay_eye=Camera3D.new()
+		_relay_eye.environment=_coverage
+		_relay_eye.cull_mask=_flight.saved.mask
 		_relay.add_child(_relay_eye)
 		_flight.add_child(_relay)
 		_relay_eye.current=true
@@ -177,27 +207,35 @@ func _orbital(t:float)->void:
 		var centre:Vector3=_site.tanker.global_position+Vector3.UP*4.8
 		var eye:=centre+_site.global_basis*Vector3(_flight._side*(39.-sweep*26.),58.+sweep*16.,34.+sweep*9.)
 		_take("overhead",_look(eye,centre),32.)
-		return
-	if t<Space.APPROACH:return
-	# A continuous exterior tracking shot. Keep both ships in frame through
-	# capture, then follow Halcyon as Harrier falls clear of the burn.
-	var orbit:SubViewport=_flight.orbit
-	var approach:=smoothstep(Space.APPROACH,Space.CONTACT,t)
-	var departing:=smoothstep(Space.RELEASE-3.,Space.BURN+7.,t)
-	var bearing:=lerpf(-.69,1.09,smoothstep(Space.APPROACH,Space.HOME+6.,t))
-	var distance:=108.-approach*32.+departing*42.
-	var offset:=Vector3(cos(bearing)*distance,47.-approach*42.+departing*32.,sin(bearing)*distance)
-	# Lift the point of aim as the near solar wing turns broadside.
-	var target:Vector3=orbit.halcyon.position+Vector3(0.,approach*4.-.24*orbit.gap*(1.-departing),departing*10.)
-	orbit.eye.transform=_look(target+offset,target)
-	orbit.eye.near=.12
-	var aspect:=orbit.size.x/float(orbit.size.y)
-	orbit.eye.fov=rad_to_deg(2.*atan(.45*maxf(1.,1.67/aspect)))
+
+
+func _expose_surface(t:float,insert:bool)->void:
+	# The full-screen orbital viewport covers the whole 3D scene. Keep
+	# streaming the survey and advancing the shift, but skip the hidden
+	# draw until the four-second run-in to the first surface cut.
+	var camera:Camera3D=_w.camera
+	var mask:int=_flight.saved.mask
+	if insert and mode in [DIRECTOR,ORBITAL] and t<Space.HOME-4.:
+		# An adapting lens still needs the underlying scene for metering.
+		var optics:CameraAttributes=camera.attributes
+		if not optics:optics=camera.get_world_3d().camera_attributes
+		if not optics or not optics.auto_exposure_enabled:mask=0
+	if camera.cull_mask!=mask:camera.cull_mask=mask
+	if _coverage.tonemap_exposure!=_w.lighting.env.tonemap_exposure:
+		_coverage.tonemap_exposure=_w.lighting.env.tonemap_exposure
 
 
 func present(t:float,insert:bool)->void:
+	_expose_surface(t,insert)
 	if _relay and (mode!=CONTROL or insert):
 		_relay.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	if mode==CONTROL and _gallery and not _scope:
+		_scope=Scope.new()
+		_flight.add_child(_scope)
+		_scope.mount(_w.port.rigs[_gallery])
+	if _scope:
+		_scope.visible=mode==CONTROL and _w.works.power(_gallery)
+		if _scope.visible:_scope.sample(_flight,t)
 	match mode:
 		GROUND:_ground(t)
 		CONTROL:
@@ -215,16 +253,15 @@ func present(t:float,insert:bool)->void:
 func _monitor(canvas:Control,source:Texture2D,insert:bool,t:float)->void:
 	var span:Vector2=canvas.span
 	var ratio:=.43 if _last_mode==CONTROL else .37
-	var rect:=Rect2(Vector2(46.,137.),span*ratio)
-	var frame:=rect.grow_individual(5.,40.,5.,5.)
-	canvas.draw_rect(frame,INK)
+	var rect:=Rect2(Vector2(clampf(span.x*.024,33.,63.)+5.,144.),span*ratio)
+	var frame:=rect.grow_individual(5.,48.,5.,5.)
+	canvas.draw_rect(frame,Downlink.INK)
 	canvas.draw_texture_rect(source,rect,false)
-	var label:="RANGE   /   HARRIER" if t<Space.INSERT else "ORBITAL LINK" if insert else "SURFACE LINK"
-	canvas.draw_circle(frame.position+Vector2(21.,20.),4.,CYAN)
-	canvas.copy(frame.position+Vector2(37.,20.),label,17,CYAN,canvas.SMALL)
-	canvas.copy(Vector2(frame.end.x-15.,frame.position.y+20.),"REPLAY" if _replay else "LIVE",17,AMBER,canvas.SMALL,1.)
-	canvas.draw_rect(Rect2(frame.position,Vector2(68.,3.)),CYAN)
-	canvas.draw_rect(Rect2(frame.end-Vector2(68.,3.),Vector2(68.,3.)),CYAN)
+	var label:="Range camera" if t<Space.INSERT else "Orbital link" if insert else "Surface link"
+	var tint:=Downlink.COPPER if _replay else D.MINT
+	canvas.draw_circle(frame.position+Vector2(23.,24.),5.,tint)
+	canvas.copy(frame.position+Vector2(41.,24.),label,25,D.LIGHT,D.TITLE)
+	canvas.copy(Vector2(frame.end.x-16.,frame.position.y+24.),"Replay" if _replay else "Live",22,tint,canvas.strong,1.)
 
 
 func draw(canvas:Control,leg:String,detail:String,t:float,insert:bool)->void:
@@ -235,31 +272,4 @@ func draw(canvas:Control,leg:String,detail:String,t:float,insert:bool)->void:
 		canvas.draw_texture_rect(_flight.orbit.get_texture(),Rect2(Vector2.ZERO,span),false)
 	elif _last_mode==CONTROL or (insert and _last_mode==GROUND):
 		_monitor(canvas,_flight.orbit.get_texture() if insert else _relay.get_texture(),insert,t)
-	canvas.draw_rect(Rect2(0,0,span.x,66),INK)
-	canvas.draw_rect(Rect2(0,span.y-82,span.x,82),INK)
-	var prefix:="REPLAY   /   " if _replay else ""
-	canvas.copy(Vector2(44,34),prefix+"HARRIER   /   %02d     ·     %s"%[_flight.number,leg],22,CYAN)
-	canvas.copy(Vector2(span.x-44,34),detail,21,Color.WHITE,null,1.)
-	var y:=span.y-40.
-	var key:String=_w.controls.hint("camera")
-	var skip:String=_w.controls.hint("use")+"    Skip flight"
-	var current:String=NAMES[_last_mode]
-	var edge:float=span.x-44.-canvas.measure(skip,20)-42.
-	canvas.copy(Vector2(span.x-44,y),skip,20,AMBER,null,1.)
-	var switch_to:=key+"    Change view   /   "+current
-	canvas.copy(Vector2(edge,y),switch_to,20,CYAN,null,1.)
-	var available:float=edge-canvas.measure(switch_to,20)-84.
-	var caption:String=_w.channel.current
-	var speaking:bool=caption!="" and canvas.subtitles
-	if speaking:caption=_w.channel.title()+"   ·   "+_w.channel.LINES[caption]
-	else:caption="HALCYON    /    Mars transfer" if _flight.number==3 else "POLAR ORBIT    /    Tanker service"
-	var size:=roundi(20.*canvas.caption_scale) if speaking else 20
-	var lines:PackedStringArray=canvas.wrap_text(caption,size,available)
-	var first:=y-(lines.size()-1)*size*.57
-	for i in lines.size():canvas.copy(Vector2(44,first+i*size*1.14),lines[i],size,Color.WHITE)
-	var duration:=106. if _flight.number==3 else 78.
-	var p:=clampf(t/duration,0.,1.)
-	canvas.draw_rect(Rect2(0,span.y-84,span.x,2),Color("375060"))
-	canvas.draw_rect(Rect2(0,span.y-85,span.x*p,3),CYAN)
-	for cue:float in [_flight.IGNITION,Space.INSERT,Space.CONTACT,Space.RELEASE,Space.BURN,Space.HOME]:
-		if cue<duration:canvas.draw_rect(Rect2(span.x*cue/duration,span.y-88,3.,9.),CYAN if cue<=t else Color("6f8a96"))
+	_readout.draw(canvas,_flight,NAMES[_last_mode],leg,detail,t,insert)

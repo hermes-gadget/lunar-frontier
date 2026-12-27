@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Harrier now has a live range and orbital link, close views of capture and propellant transfer, and a departure pass framed from the operating pad, factory and home. After Halcyon leaves for Mars, regular contracts rendezvous with a supply carrier. The launch clock and manifest remain authoritative across camera changes and replay.
+
 Frost Basin’s inclined service runs now have a second, automatic knee tuck. The pilot’s suit appears in survey view and casts the same crouched outline in EVA. The input inspector only draws inbound routes for ingredients the machine still needs.
 
 Grid watch is an optional second action on the shift clock. The new time strip uses the nearest array’s real horizon and the electrical network’s solar events. A supervised shift checks each threatened circuit independently. The ordinary action retains its conservative shade warnings.

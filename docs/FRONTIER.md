@@ -447,6 +447,8 @@ Check the pad temperature and forecast on **Field desk → Spaceport**. A therma
 
 Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. The final five-minute crew watch starts when all Gateway objectives are complete. Keep the three crew supplied until departure.
 
+For a close view of the docking collar, choose **Director** on approach. The ground and control-room feeds keep an orbital link open while Harrier is out of sight. Watch both propellant counters. Flight 03 ends over your settlement. Later flights supply a new carrier.
+
 During flight press **V** or **D-pad down** to switch between the director, ground camera, control room when available and orbit. A nearby control room gets a live instrument view even if its window faces away from the pad. The factory keeps working. Press **E** or your Use button to skip the remaining sequence. Choose a recorded delivery on the **Flight log** tab to watch again over the current settlement. Replays pause production and spend no cargo.
 
 ## Default inputs

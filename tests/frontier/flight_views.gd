@@ -64,6 +64,40 @@ func check(ok:bool,label:String)->void:
 		failed+=1
 
 
+func lens()->Dictionary:
+	return {"pose":w.camera.global_transform,"fov":w.camera.fov,"near":w.camera.near,"far":w.camera.far,
+			"environment":w.camera.environment,"mask":w.camera.cull_mask}
+
+
+func supply_mark(mesh:MeshInstance3D)->bool:
+	for i in mesh.mesh.get_surface_count():
+		var letters:=mesh.get_surface_override_material(i) as ShaderMaterial
+		if letters and letters.get_shader_parameter("freight")!=null:return true
+	return false
+
+
+func formation_visible(orbit:SubViewport)->bool:
+	# Check real mounts at both extremities. Reserve the top and bottom
+	# ninth of the screen for telemetry and enlarged radio captions.
+	var anchors:Array[Vector3]=[]
+	for key in ["FootLF","FootLR","FootRF","FootRR","CaptureRing"]:
+		anchors.append(orbit.harrier.socket(key))
+	for key in ["EngineLeft","EngineRight","SightGallery","DockRing"]:
+		anchors.append(orbit.halcyon.socket(key))
+	for key in ["WingLeft","WingRight"]:
+		var wing:MeshInstance3D=orbit.halcyon.parts[key]
+		var bounds:=wing.get_aabb()
+		var tip:=bounds.get_center()
+		tip.x=bounds.position.x if key=="WingLeft" else bounds.end.x
+		anchors.append(wing.to_global(tip))
+	var world_to_eye:Transform3D=orbit.eye.global_transform.affine_inverse()
+	for point:Vector3 in anchors:
+		var p:=world_to_eye*point
+		var half:float=-p.z*tan(deg_to_rad(orbit.eye.fov)*.5)
+		if half<=0. or absf(p.x)>half*orbit._aspect*.98 or absf(p.y)>half*.78:return false
+	return true
+
+
 func cut(view:int)->void:
 	var film:Node=w.port._film
 	var before:=[film._elapsed,film._call,film.mix.cue,w.channel.current,film.mix,film.orbit]
@@ -72,6 +106,9 @@ func cut(view:int)->void:
 	check(film.views.mode==view and w.port._voyage.view==view,"Select "+Views.NAMES[view])
 	check([film._elapsed,film._call,film.mix.cue,w.channel.current,film.mix,film.orbit]==before,"Cut preserves clock, sounds and orbit")
 	check(w.camera.global_transform.is_finite() and root.get_camera_3d()==w.camera,"Keep player camera")
+	var covered:bool=film._insert and view in [Views.DIRECTOR,Views.ORBITAL] and film._elapsed<Views.Space.HOME-4.
+	check(w.camera.cull_mask==(0 if covered else film.saved.mask),"Restore surface layers for each visible angle")
+	check(w.camera.environment.tonemap_exposure==w.lighting.env.tonemap_exposure,"Stable exposure on every cut")
 
 
 func capture(key:String):
@@ -90,9 +127,11 @@ func capture(key:String):
 
 func resume(legacy:=false):
 	var state:Dictionary=bytes_to_var(var_to_bytes(w.port.snapshot()))
+	var mask:int=w.port._film.saved.mask
 	if legacy:state.voyage.erase("view")
 	var radio:Dictionary=bytes_to_var(var_to_bytes(w.channel.snapshot()))
 	w.port.restore(state)
+	check(w.camera.cull_mask==mask,"Releasing a film restores the player mask before resuming")
 	w.channel.restore(radio)
 	await process_frame
 	w.port.step(0.)
@@ -123,6 +162,8 @@ func mars_transfer():
 		continuous=continuous and film.mix.cue>=cues and w.camera.global_transform.is_finite()
 		if film._insert:continuous=continuous and film.orbit.eye.transform.is_finite()
 		cues=film.mix.cue
+		if frame in [42*60,44*60,74*60,86*60]:
+			check(formation_visible(film.orbit),"Both spacecraft clear of the frame rails at %d s"%(frame/60))
 		if frame==86*60:
 			check(film.views.mode==Views.GROUND and film._star.is_visible_in_tree(),"Burn visible from the ground")
 			await capture("burn")
@@ -130,10 +171,15 @@ func mars_transfer():
 			await capture("control")
 			cut(Views.ORBITAL)
 			await capture("departure")
+		if frame==91*60:
+			check(film._insert and w.camera.cull_mask==film.saved.mask,"Prewarm the live settlement before exposure")
 		if frame==98*60:
 			check(film._insert and film.orbit.drive>0.,"Keep tracking after the director cuts to the settlement")
 			cut(Views.DIRECTOR)
 			await capture("settlement")
+		if frame==104*60:
+			check(film.views._key=="colony" and not film.views.settlement.shelter,"A pad without an accessible Hearth keeps its port view")
+			check(not film._insert and film.orbit.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Suspend the orbital viewport over the settlement")
 		if frame%180==0:await process_frame
 	w.channel.started.disconnect(listen)
 	check(continuous and cues==19 and not pad.in_flight(),"Continuous flight through all 19 instrument cues")
@@ -147,14 +193,19 @@ func exercise():
 	w.camera.current=true
 	w.camera.position=Vector3(1.,5.,8.)
 	w.camera.fov=74.
+	w.camera.environment=w.lighting.env.duplicate()
+	w.camera.set_cull_mask_value(11,false)
 	screen.port=w.port
 	root.add_child(screen)
 	var pad:=w.port
-	var initial:=[w.camera.global_transform,w.camera.fov,w.camera.near,w.camera.far]
+	var initial:=lens()
+	var ambient:float=w.lighting.env.ambient_light_energy
 	pad.manifests[1].loading=true
 	pad.step(24.)
 	check(pad.launch(1)=="" and pad.live_voyage(),"Launch qualification")
 	pad.step(8.)
+	check(w.camera.environment!=initial.environment and w.camera.environment!=w.lighting.env,"Separate flight exposure")
+	check(w.camera.environment.sky==w.lighting.env.sky and w.lighting.env.ambient_light_energy==ambient,"Share the live sky without changing settlement lighting")
 	check(pad._film.views.mode==Views.DIRECTOR and not pad._film.views._relay,"Director starts without a second surface render")
 	var lift:Transform3D=w.camera.global_transform
 	await capture("load")
@@ -163,9 +214,13 @@ func exercise():
 	cut(Views.CONTROL)
 	check(pad.rigs[3].zone(w.camera.global_position)=="gallery","Inside the installed tracking gallery")
 	check(pad._film.views._relay.find_world_3d()==w.camera.get_world_3d(),"Monitor shares the active settlement")
+	check(pad._film.views._relay_eye.environment==w.camera.environment,"Relay uses the same surface exposure")
+	check(pad._film.views._relay_eye.cull_mask==initial.mask,"Relay respects the player layer mask")
+	check(pad._film.views._scope.visible and pad._film.views._scope._channel.text=="IGNITION","Live countdown on the gallery desk")
 	await capture("gallery")
 	cut(Views.ORBITAL)
 	check(pad._film.views._relay.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Suspend unused relay")
+	check(not pad._film.views._scope.visible,"Suspend the cabin instrument outside the gallery")
 	cut(Views.DIRECTOR)
 	check(w.camera.global_transform.is_equal_approx(lift),"Return to the same cargo lift shot")
 	pad.step(8.2)
@@ -187,6 +242,7 @@ func exercise():
 	w.channel.tick(.2,true)
 	check(pad._film.orbit.link.engaged and w.channel.current=="noor_dock","Dock in control-room view")
 	await resume()
+	check(pad._film.views._scope._channel.text.contains("OXYGEN"),"Restore the two propellant readings on contact")
 	var ports:Transform3D=pad._film.orbit.eye.transform
 	cut(Views.ORBITAL)
 	check(not pad._film.orbit.eye.transform.is_equal_approx(ports),"Track both ships externally")
@@ -196,7 +252,7 @@ func exercise():
 	pad.skip()
 	pad.skip()
 	check(w.events==["tanker_1"] and not pad.live_voyage(),"One credit on skip")
-	check(initial==[w.camera.global_transform,w.camera.fov,w.camera.near,w.camera.far],"Restore player lens and pose")
+	check(initial==lens(),"Restore player environment, lens and pose")
 	w.career.era=8
 	w.career.stable=300.
 	pad.manifests[1].automatic=true
@@ -205,7 +261,44 @@ func exercise():
 		pad.step(24.)
 		check(pad.launch(1)=="","Launch %d"%n)
 		if n==3:await mars_transfer()
-		else:pad.skip()
+		else:
+			pad.step(42.)
+			w.channel.tick(7.,true)
+			check(w.camera.cull_mask==0,"Full-screen orbit skips the hidden surface render")
+			if n==2:
+				if RenderingServer.get_current_rendering_method()!="gl_compatibility":
+					var lens_meter:=CameraAttributesPractical.new()
+					lens_meter.auto_exposure_enabled=true
+					w.camera.attributes=lens_meter
+					pad.step(0.)
+					check(w.camera.cull_mask==initial.mask,"Keep the live image for an adapting lens")
+					w.camera.attributes=null
+					w.camera.get_world_3d().camera_attributes=lens_meter
+					pad.step(0.)
+					check(w.camera.cull_mask==initial.mask,"Respect exposure inherited from the world")
+					w.camera.get_world_3d().camera_attributes=null
+					pad.step(0.)
+				await resume()
+				check(w.camera.cull_mask==0 and pad._film.saved.mask==initial.mask,"A mid-orbit restore keeps the original surface layers")
+			else:
+				await capture("contract")
+				var interrupted:SubViewport=pad._film.orbit
+				pad._abort()
+				check(interrupted.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Retire the aborted stream immediately")
+				check(initial==lens() and pad.loaded(1),"Abort restores the camera and leaves the paid cargo")
+				check(pad.launch(1)=="","Retry the interrupted flight")
+				pad.step(42.)
+				w.channel.tick(7.,true)
+				await capture("retry")
+			var orbit:SubViewport=pad._film.orbit
+			check(formation_visible(orbit),"Service flight %d shows both vehicles on approach"%n)
+			check(supply_mark(orbit.halcyon.parts.Spine)==(n>3) and supply_mark(orbit.link.parts.FlightPlate)==(n>3),"Only the contract uses the supply markings")
+			pad.step(4.)
+			if n==2:check(orbit._shot=="alignment","Second flight uses the installed Harrier alignment sight")
+			pad.step(31.6)
+			check(pad._film._leg=="RELEASE" and pad._film.orbit.drive==0.,"Service flight %d ends with the transfer port clear"%n)
+			pad.skip()
+		check(initial==lens(),"Return to the player after flight %d"%n)
 	check(w.events==["tanker_1","tanker_2","departure","tanker_4"],"Mission credits once each")
 	await process_frame
 	var panel:=Ledger.new()
@@ -220,10 +313,12 @@ func exercise():
 	panel.free()
 	check(pad.in_flight() and not pad.live_voyage() and pad._voyage.number==3,"Replay selected log entry")
 	pad.step(64.)
+	check(not supply_mark(pad._film.orbit.halcyon.parts.Spine),"Contract paint cannot appear on a Mars replay")
 	cut(Views.GROUND)
 	await resume()
 	pad.skip()
 	check(pad.snapshot()==before and w.channel.snapshot()==voice and w.events.size()==4,"Replay preserves port, radio and achievements")
+	check(initial==lens(),"Restore the original environment after a resumed replay")
 	await process_frame
 	pad.remove(3)
 	check(pad.launch(1,true,3)=="","Replay after tracking station removal")

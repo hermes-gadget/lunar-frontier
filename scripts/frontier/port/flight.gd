@@ -2,7 +2,7 @@ extends Node3D
 ## Surface coverage is filmed at the player's apron. The orbital viewport
 ## stages metre-scale docking over the live survey, then cuts back to Hearth.
 const Loading=preload("res://scripts/structures/flight_loading.gd")
-const Space=preload("res://scripts/world/rendezvous.gd")
+const Space=preload("res://scripts/frontier/port/orbital_camera.gd")
 const FlightMix=preload("res://scripts/audio/flight_mix.gd")
 const Vehicle=preload("res://scripts/vehicles/flight_art.gd")
 const Plume=preload("res://scripts/vehicles/plume.gd")
@@ -41,7 +41,8 @@ func begin(owner:Node,surface:Node3D,index:int,start:float,view:=0,replay:=false
 	field=w.geo
 	quality=w.quality
 	_before=site.tanker.transform
-	saved={"view":w.camera.global_transform,"fov":w.camera.fov,"near":w.camera.near,"far":w.camera.far}
+	saved={"view":w.camera.global_transform,"fov":w.camera.fov,"near":w.camera.near,
+			"far":w.camera.far,"environment":w.camera.environment,"mask":w.camera.cull_mask}
 	site.show_load(Vehicle.HOLD,true,false,true)
 	site.sequence=true
 	if not loader.setup(site,quality):return false
@@ -86,14 +87,15 @@ func advance(t:float)->bool:
 		_insert=t<Space.HOME or views.mode==Views.ORBITAL
 		orbit.render_target_update_mode=SubViewport.UPDATE_ALWAYS if _insert else SubViewport.UPDATE_DISABLED
 		if _insert:
+			orbit.tracking=views.mode==Views.ORBITAL
 			orbit.sample(t)
 			_leg=orbit.leg
 			_detail=orbit.display
 		if number==3:
-			if t>=Space.BURN:_burn(t-Space.HOME)
-			# Bring the active surface camera over Hearth before the cut, so
+			# Bring the active surface camera over the yard before the cut, so
 			# distant terrain and machinery can stream in behind the downlink.
 			if t>=Space.HOME-4.:_home(maxf(0.,t-Space.HOME))
+			if t>=Space.BURN:_burn(t-Space.HOME)
 	views.present(t,_insert)
 	return true
 
@@ -141,18 +143,30 @@ func _surface(t:float)->void:
 		var dolly:=clampf((t-18.76)*.19,0.,1.)
 		_look("deck",site.to_global(Vector3(_side*(19.5-dolly*2.4),4.67+dolly*2.15,22.)),target-Vector3.UP*1.73,45.+age*4.)
 	elif age<5.93:
-		_look("track",site.to_global(Vector3(_side*59.,5.,47.)),target,19.)
+		if number==2:
+			var u:=smoothstep(2.47,5.93,age)
+			var eye:=site.to_global(Vector3(_side*(34.+9.*u),19.3+11.*u,31.))
+			_look("gantry",eye,target-Vector3.UP,29.)
+		else:_look("track",site.to_global(Vector3(_side*59.,5.,47.)),target,19.)
+	elif age<8.03:
+		# Keep the works that fed this flight beneath the rising tanker.
+		var u:=smoothstep(5.93,8.03,age)
+		var side:=views.settlement.departure.rotated(Vector3.UP,-.4+.45*u)
+		var eye:=target+side*(18.+4.*u)+Vector3.UP*(30.+3.*u)
+		_look("yard",eye,target-Vector3.UP*3.8,43.)
 	else:
-		_look("climb",site.to_global(Vector3(-45.+(age-6.)*5.9,climb+25.,39.)),target-Vector3.UP*4.,34.)
+		# The final chase picks up the sunward side at any launch hour.
+		var u:=smoothstep(8.03,Space.INSERT-IGNITION,age)
+		var sun:Vector3=w.lighting.direction
+		var flank:=Vector3(sun.x,0.,sun.z).normalized().rotated(Vector3.UP,-.53+.49*u)
+		var eye:=target+flank*(39.+6.*u)+Vector3.UP*(23.-13.*u)
+		_look("climb",eye,target-Vector3.UP*2.4,34.)
 	_leg="ASCENT" if age>0. else "COUNTDOWN"
 	_detail="%d m    /    %.1f m/s"%[roundi(climb),4.7*run] if age>0. else "T − %.1f s"%(IGNITION-t)
 
 
 func _home(t:float)->void:
-	var home:=views.home
-	var eye:=home+Vector3(27.-t*1.23,17.-t*.46,73.-t*1.32)
-	eye.y=maxf(eye.y,field.height(eye.x,eye.z)+10.)
-	_look("colony",eye,home+Vector3(-7.+t*.19,10.5+t*.26,-13.),44.)
+	views.settlement.return_view(views,t)
 	if not _insert:
 		_leg="SURFACE OPERATIONS"
 		_detail="Mars injection confirmed"
@@ -170,12 +184,16 @@ func _burn(t:float)->void:
 		_star.mesh=glow
 		_star.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_star)
-	var origin:=site.global_position if views.mode==Views.GROUND else views.home
-	var ray:=Vector3(-.59+t*.026,.254+t*.003,-1.).normalized()
+	# The distant burn must not parallax across a cut to a different
+	# district. Place it relative to the actual camera at the same bearing.
+	var origin:=views.sky_origin()
+	var ray:=views.settlement.burn_ray(t)
 	_star.global_position=origin+ray*3600.
 	_star.look_at(origin,Vector3.UP,true)
 	_star.rotate_object_local(Vector3.BACK,.28)
-	_star.scale=Vector3.ONE*lerpf(.04,1.,smoothstep(0.,.76,t+Space.HOME-Space.BURN))
+	var ignition:=smoothstep(0.,.76,t+Space.HOME-Space.BURN)
+	var distance:=1.-.22*smoothstep(1.,12.,t)
+	_star.scale=Vector3.ONE*lerpf(.04,1.42,ignition)*distance
 
 
 func draw(canvas:Control)->void:
@@ -183,6 +201,10 @@ func draw(canvas:Control)->void:
 
 
 func stop()->void:
+	# queue_free is deferred. A retry or restore can already own the
+	# screen by the time this node actually leaves the tree.
+	if orbit:orbit.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	views.suspend()
 	if mix:mix.finish()
 	if loader.active:loader.reset()
 	if is_instance_valid(site):
@@ -197,5 +219,7 @@ func stop()->void:
 		w.camera.fov=saved.fov
 		w.camera.near=saved.near
 		w.camera.far=saved.far
+		w.camera.environment=saved.environment
+		w.camera.cull_mask=saved.mask
 		w.camera.reset_physics_interpolation()
 	w.channel.clear_channel()

@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Harrier downlink | [Flight instruments](../scripts/frontier/port/downlink.gd), [gallery screen](../scripts/frontier/port/flight_scope.gd), [orbital optics](../scripts/frontier/port/orbital_camera.gd) and the [supply carrier stencil](../assets/tanker/freight.svg) on the existing flight models. |
 | Field suit at low service lines | The [shadow and survey rig](../scripts/crew/field_body.gd) uses the existing full suit with [articulated boots and knees](../scripts/crew/field_lower.gd). The visor keeps the first-person limbs. |
 | Low tyre contact | [Shared radial mesh](../scripts/frontier/play/tyre_contacts.gd) on the six existing suspension contacts. Allocated on demand on Low. |
 | Hearth greeting | [Inez’s original mono stem](../art/audio/radio/inez_ramp.flac) has a 2.16 s [cabin edit](../assets/audio/radio/inez_aboard.ogg). [The radio batch](../art/audio/radio/prepare.py) renders both versions from one recording. |

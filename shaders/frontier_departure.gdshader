@@ -14,5 +14,6 @@ void fragment() {
 	jet *= exp(-p.y * p.y / (width * width));
 	ALBEDO = vec3(0.92, 0.98, 1.0) * core
 		+ vec3(0.29, 0.62, 1.0) * (halo + jet * 1.6);
-	ALPHA = 1.0 - smoothstep(0.4, 0.5, abs(UV.y - 0.5));
+	// Leave no hard edge on the black sky at the back of the jet.
+	ALPHA = smoothstep(0.0, 0.22, UV.x) * (1.0 - smoothstep(0.4, 0.5, abs(UV.y - 0.5)));
 }
