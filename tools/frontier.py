@@ -122,6 +122,18 @@ LEGS = {
     "tanker_shift": ("tanker_shift", []),
     "ground_crew": ("ground_crew", []),
     "harrier": ("harrier", []),
+    "switchyard_order": ("switchyard_order", []),
+    "switchyard_shift": ("switchyard_shift", []),
+    "switchyard": ("switchyard", []),
+    "lineman": ("lineman", []),
+    "pass_signals": ("traction", []),
+    "west_line": ("traction", ["--west"]),
+    "high_wire": ("high_wire", []),
+    "grid_return": ("high_wire", ["--return"]),
+    "rail_parts": ("rail_parts", []),
+    "rail_delivery": ("rail_parts", ["--deliver"]),
+    "ore_express": ("west_line", []),
+    "ore_arrival": ("west_line", ["--arrive"]),
 }
 OPTIONAL = {"discovery", "remodel", "study", "reclamation"}
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)

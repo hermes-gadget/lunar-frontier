@@ -182,6 +182,11 @@ func _run()->void:
 	w.freight.train=1004
 	expect(d.platform(1004).is_finite(),"boarding platform")
 	rail_power(3.)
+	expect(d.fleet[1004].load==100 and not d.fleet[1005].load,"Boarding preserves the first available load")
+	var hold:=d.cargo_window(1,2,"ore")
+	expect(hold.booked.get("ore")==100 and hold.free==d.room(2,"ore") and hold.ready==0,"The route review accounts for an inbound load")
+	expect(d.cargo_window(1,2,"").is_empty(),"A seat-only service has no freight claim")
+	rail_power(8.)
 	d.refresh(Vector3.ZERO)
 	expect(d.fleet[1004].mode=="out" and not d.platform(1004).is_finite(),"passenger trip")
 	var eye:=d.passenger(1004)

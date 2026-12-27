@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+A complete western rail route runs from the workshop over the ridge to the ilmenite field. Cable supports follow the ground at each surveyed bend. The freight survey subtracts incoming reservations at shared depots, and boarding a freight service at the first dock cycle now allows it to take an available load.
+
 The main menu opens over the colony photograph. The setup and save screens use the survey relief and a clear district-centre pin. Ten drawn mission insignia identify campaign eras in the archive and programme. Settings keep the selected option’s explanation visible alongside a full row of controls. Pause now clears the field display even when a controller opened it from a menu.
 
 The final transfer records the career receipt before saving the departure. A colony which has already met the crew requirement opens directly into Free play from that slot. Halcyon’s departure stays in the archive while the pad offers further cargo contracts.

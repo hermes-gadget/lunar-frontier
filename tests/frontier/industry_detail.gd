@@ -103,6 +103,19 @@ func _routes()->void:
 				check(part.custom_aabb==box and part.visibility_range_end==pair[1].visibility_range_begin,"Distance gap on "+kind)
 		active.free()
 		old.free()
+	var cable:={"id":424,"kind":"power","path":PackedVector3Array([Vector3(0,7,0),Vector3(6,9,0),Vector3(36,7,2)])}
+	var ground:=func(p:Vector3)->float:return p.x*.5
+	for manual in [false,true]:
+		cable.via=[cable.path[1]] if manual else []
+		var run:=_view.tools.route(cable,ground,true)
+		var supports:=0
+		for hit in run.find_children("*","CollisionShape3D",true,false):
+			if hit.shape is CylinderShape3D:
+				supports+=1
+				check(hit.position.is_equal_approx(Vector3(6,6,0)) and is_equal_approx(hit.shape.height,6.),"Support meets ground below the marked point")
+				check(hit.get_parent().get_meta(&"piece_id")==424,"Cable can be selected from the foot")
+		check(supports==int(manual),"Only actual support points have a physical post")
+		run.free()
 
 func _pictures()->void:
 	if not _profile.begins_with("/tmp/lf-") or not OS.get_user_data_dir().begins_with(_profile+"/"):

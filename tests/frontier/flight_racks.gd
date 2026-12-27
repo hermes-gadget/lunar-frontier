@@ -16,22 +16,24 @@ func out_to_work()->bool:
 	if not await stroll(-4,-14) or not await stroll(-2,-10):return false
 	return await pipe_walk(4,-12) and await stroll(8,-12)
 
-func work_shift(label:String,limit:int)->bool:
+func work_shift(label:String,limit:int,local_depots:=false)->bool:
 	var targets:Dictionary=w.works.target_items(w.pilot.checklist)
 	var old:=[]
 	var stalled:=0
 	for cycle in limit:
-		var due:Dictionary=w.career.Supply.shortfall(targets,w.ops.stock(store))
+		var ready:Dictionary=w.works.available(w.net.machines[store].pos) if local_depots else w.ops.stock(store)
+		var due:Dictionary=w.career.Supply.shortfall(targets,ready)
 		if due.is_empty():return true
 		print(label,"  ",cycle+1,"   ",due,"   ",w.pilot.reserve)
-		var state:=[w.net.produced.duplicate(),w.ops.stock(store).duplicate()]
+		var state:=[w.net.produced.duplicate(),ready.duplicate()]
 		stalled=stalled+1 if state==old else 0
 		if stalled>=3:break
 		old=state
 		if not await rest("5"):return false
 		machine_report()
 	account("STATUS")
-	return verify(w.career.Supply.shortfall(targets,w.ops.stock(store)).is_empty(),"Remaining parts for "+label)
+	var stock:Dictionary=w.works.available(w.net.machines[store].pos) if local_depots else w.ops.stock(store)
+	return verify(w.career.Supply.shortfall(targets,stock).is_empty(),"Remaining parts for "+label)
 
 func hand_in()->bool:
 	rig()

@@ -356,11 +356,18 @@ func _free(site:int,key:String,expected:Dictionary)->int:
 
 
 func room(id:int,key:String)->int:
+	var targets:=stores(id,key)
+	if targets.is_empty():return 0
+	var due:=_reservations()
+	var n:=0
+	for site in targets:n+=_free(site,key,due)
+	return n
+
+
+func _reservations()->Dictionary:
 	# Reserve space before loading another vehicle. A delivery is still
 	# allowed to stall if a player or a local conveyor fills that space.
 	# Allocate by store to cover exchanges that share one receiving yard.
-	var targets:=stores(id,key)
-	if targets.is_empty():return 0
 	var due:={}
 	for v:Dictionary in fleet.values():
 		if not v.load or v.recall or v.mode=="return":continue
@@ -374,9 +381,28 @@ func room(id:int,key:String)->int:
 			claims[line.item]=int(claims.get(line.item,0))+n
 			remaining-=n
 			if not remaining:break
-	var n:=0
-	for site in targets:n+=_free(site,key,due)
-	return n
+	return due
+
+
+func cargo_window(a:int,b:int,key:String)->Dictionary:
+	# Quote the same eligible holds as a real pickup. The open amount
+	# includes depot intake limits and other lines' outstanding claims.
+	if key=="" or a not in stops or b not in stops or key not in w.net.items:return {}
+	var due:=_reservations()
+	var free:=0
+	var destinations:=stores(b,key)
+	var booked:={}
+	var stores_at:=[]
+	for site in destinations:
+		var space:=_free(site,key,due)
+		free+=space
+		stores_at.append({"id":site,"free":space,"held":due.get(site,{})})
+		for item in due.get(site,{}):
+			booked[item]=booked.get(item,0)+due[site][item]
+	var have:=stock(a,key)
+	var cap:=capacity(stops[a].kind,key)
+	return {"item":key,"available":have,"free":free,"capacity":cap,"ready":mini(cap,mini(have,free)),
+		"destinations":stores_at,"booked":booked}
 
 
 func _transfer(stop:int,item:String,n:int,unload:bool)->int:
@@ -580,11 +606,17 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 	if time<line.next and not rider:
 		v.status="Timetable · %ds"%ceili(line.next-time)
 		return
-	if v.load==0 and line.item!="" and not rider:
+	if v.load==0 and line.item!="":
 		var cap:=capacity(line.kind,line.item)
 		var available:=stock(line.a,line.item)
 		var space:=room(line.b,line.item)
 		var required:=maxi(1,ceili(cap*float(line.minimum)*.01))
+		# Boarding during the first dock tick must not skip an available
+		# load. A passenger may still leave an idle yard empty. Respect
+		# the scheduled minimum rather than claiming a partial shipment.
+		if rider and mini(available,space)<required:
+			_departure(line,v,false)
+			return
 		if available<required:
 			v.status="Loading · %d/%d available"%[available,required]
 			return

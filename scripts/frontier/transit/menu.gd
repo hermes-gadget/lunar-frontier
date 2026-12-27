@@ -14,6 +14,25 @@ func _open(panel,fields:Dictionary)->void:
 	panel.open("dispatch",fields,true)
 
 
+func _manifest(a:int,b:int,item:String)->Dictionary:
+	var window:Dictionary=d.cargo_window(a,b,item)
+	if window.is_empty():return {"label":"Passenger service","detail":"No cargo store required.","ready":true}
+	var label:="%s   ·   %d / %d ready"%[d.w.item(item),window.ready,window.capacity]
+	var detail:="%d at origin    /    %d free at destination"%[window.available,window.free]
+	if window.destinations.is_empty():
+		var kind:="reservoir" if d.w.net.items[item].fluid else "depot"
+		detail+="\nSupply a powered "+kind+" within 22 m of "+d.label(b)+"."
+	elif not window.free:
+		var holds:=PackedStringArray()
+		for site in window.destinations:holds.append("%03d"%site.id)
+		detail+="\nCheck outlet space and intake limits at "+", ".join(holds)+"."
+	if not window.booked.is_empty():
+		detail+="\nAlready reserved    /    "+d.w.goods(window.booked)
+	if not window.available:detail+="\nBring cargo to powered storage at "+d.label(a)+"."
+	if not window.ready:label=d.w.item(item)+"   ·   "+("No space" if not window.free else "No stock")
+	return {"label":label,"detail":detail,"ready":window.ready>0}
+
+
 func _signal(id:int)->String:
 	var owner:int=d.signal_owner(id)
 	var detail:="A chevron means clear. A bar protects a train or an approach it has reserved."
@@ -200,10 +219,10 @@ func _builder(panel,c:Dictionary)->void:
 		else:
 			for pt:Dictionary in d.stops.values():
 				if pt.id==a or pt.kind!=origin.kind:continue
-				var free:int=d.room(pt.id,c.item)
-				var desc:="%d free cargo spaces at destination."%free if c.item!="" else "Seat only. No cargo store required."
+				var check:=_manifest(a,pt.id,c.item)
+				var desc:String=check.label+"\n"+check.detail
 				panel.row("target/%d"%pt.id,d.label(pt.id),"%.0f m"%origin.pos.distance_to(pt.pos),
-					desc+" "+_count(via.size(),"signal waypoint")+". Check materials and alignment on the next page.","Review","Pin")
+					desc+"\n\n"+_count(via.size(),"signal waypoint")+". Review materials and alignment next.","Review","Pin","" if check.ready else "Waiting",LIVE if check.ready else INFO)
 			if panel.rows.is_empty():panel.row("back","No matching stop","Build a second stop","Power both stations. No cargo storage required." if c.item=="" else "Both stops require grid power and storage within 22 m.","Back")
 		return
 	panel.heading("Commission","FREIGHT CONTROL",["Review"],false)
@@ -239,8 +258,11 @@ func _builder(panel,c:Dictionary)->void:
 			c.survey.seconds=seconds
 			c.survey.draw=fuel
 		fuel="\n\n"+fuel+"\nClear route estimate with dedicated feeds. Change traction limits in Schedule."
-	var msg:=_supplies(a,proposal.cost)+fuel
-	panel.row("confirm","Start service","%.0f m · ~%ds"%[proposal.length,roundi(seconds)],msg,"Commission","Pin origin","%s to %s"%[d.label(a),d.label(c.b)],LIVE)
+	var receipt:=_manifest(a,c.b,c.item)
+	var msg:String=receipt.label+"\n"+receipt.detail+"\n\n"+_supplies(a,proposal.cost)+fuel
+	var duration:="%.0f m · ~%ds"%[proposal.length,roundi(seconds)]
+	panel.row("confirm","Start service",duration if receipt.ready else receipt.label,msg,"Commission","Pin origin",
+		"%03d → %03d"%[a,c.b],LIVE if receipt.ready else INFO,{"receipt":receipt})
 	panel.row("back","Change destination",_count(via.size(),"signal"),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
 
 

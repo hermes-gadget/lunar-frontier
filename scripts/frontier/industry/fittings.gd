@@ -279,6 +279,26 @@ func _support(at:Vector3,axis:Vector3,height:Callable)->void:
 		var across:=yaw.x*(.23 if i%2==0 else -.23)
 		rod(lower+across,upper-across,.052,"dark")
 
+func _stand(body:StaticBody3D,at:Vector3,height:Callable)->void:
+	# Only a hand-placed support gets a mast. The six interpolated points
+	# along an ordinary cable describe its sag, not a row of pylons.
+	if not height.is_valid():return
+	var drop:=at.y-float(height.call(at))
+	if drop<.43 or drop>18.:return
+	var foot:=at-Vector3.UP*drop
+	var shoe:=foot+Vector3.UP*minf(.42,drop*.28)
+	var head:=at-Vector3.UP*minf(.38,drop*.32)
+	Solid.column(body,foot.lerp(at,.5),.112,drop)
+	rod(foot-Vector3.UP*.12,foot+Vector3.UP*.12,.57,"dark")
+	rod(foot+Vector3.UP*.1,shoe,.31,"alloy")
+	rod(shoe,head,.148,"shell")
+	rod(shoe,shoe+Vector3.UP*minf(.18,drop*.15),.198,"amber")
+	rod(head,at,.103,"copper")
+	for i in 4:
+		var centre:=head.lerp(at,(i+1.)/5.)
+		rod(centre-Vector3.UP*.016,centre+Vector3.UP*.016,.27,"dark")
+	put("dome","copper",at,Vector3.ONE*.16)
+
 func route(line:Dictionary,height:=Callable(),distance:=false)->Node3D:
 	var node:=Node3D.new()
 	var body:=Solid.fixed(node,"Track" if line.kind in ["lift","belt"] else "Line")
@@ -297,6 +317,7 @@ func route(line:Dictionary,height:=Callable(),distance:=false)->Node3D:
 		if line.kind in ["pipe","power"]:
 			var pipe:bool=line.kind=="pipe"
 			var width:=.29 if pipe else .075
+			if not pipe and i>1 and not line.get("via",[]).is_empty():_stand(body,a,height)
 			Solid.strut(body,a,b,width*.5)
 			var start:=a
 			for j in maxi(1,ceili(length/2.5)):

@@ -2,7 +2,7 @@ extends "res://tests/frontier/pit.gd"
 ## These are ordinary links placed by hand at ground level. Keep the cable
 ## parallel but walk clear of the item carriers on the return trip.
 
-func span(kind:String,a:int,b:int,stops:Array,shot:="")->bool:
+func span(kind:String,a:int,b:int,stops:Array,shot:="",floor_length:=100.)->bool:
 	var before:int=w.net.links.size()
 	await tap(KEY_T)
 	if not await pick(kind) or not await target(a):return false
@@ -19,7 +19,7 @@ func span(kind:String,a:int,b:int,stops:Array,shot:="")->bool:
 	if not verify(w.net.links.size()==before+1 and w.work.tool=="","Build and release "+kind):return false
 	var line:Dictionary=w.net.links.values().back()
 	print("SPAN   ",kind,"   ",a," → ",b,"   %.2f m   "%line.length,w.pilot.cargo)
-	return verify(line.kind==kind and line.a==a and line.b==b and line.length>100.,"Delivered span")
+	return verify(line.kind==kind and line.a==a and line.b==b and line.length>floor_length,"Delivered span")
 
 func conveyor()->bool:
 	rig()

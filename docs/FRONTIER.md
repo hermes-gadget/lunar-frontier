@@ -275,6 +275,8 @@ Freight reserves receiving space for loads already aboard. A local belt or a man
 
 ### Switchback electric rail
 
+A rider can travel on a freight service. The train takes an eligible load before leaving. If the origin is short or the destination is full, a passenger can leave empty. **Commission** shows the available load, the receiving space and cargo already promised to the same stores. Check the listed depot’s intake limits before adding another route. To reserve room for ore at a yard served by ice trucks, cap ice at that depot first.
+
 The **Commission** chart follows the train from left to right. The grey profile is ground, the bright line is track and dashed marks are signals. Inspect the steepest grade and tallest support before spending rail packs. The supports can lift a sleeper up to 55 cm to clear a low shoulder. A sustained 14% grade and a 29 m support are the limits. For a red cross, choose **Pin obstruction** to visit the cut, or **Change route** to keep the current waypoints and try another approach. Allow a clear bore at least 3 m wide and 3.6 m tall. Review the final cost at the origin.
 
 1. Power a station at each end. Budget 2.4 kW per station plus traction. Bring four frames, two motors and two cables per train to the origin. The track bill depends on the route. Use depots for solids or reservoirs for liquids within 22 m of each platform.
