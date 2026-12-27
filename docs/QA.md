@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Tunnel tile edges.** At the outer four corners, `earth_edges` passed 621 checks through cuts, streaming, restore and repeat excavation. The original dense probe missed floor or ceiling in 308 of 51,040 vertical rays. The repeat missed none. Integrated regressions passed 1,743 cavern checks on 189 paths, 757 terrain checks and 145 powered roadheader checks.
+
 **Control diagrams.** `frontier/settings_readback` on integrated Low, 960 × 540 at 125% passed 3,498 checks. The test remaps a real descent skip, swaps a keyboard and a gamepad binding, exercises fixed controls and the inventory shortcut, checks the visor against a selected colour pair, saves settings and discards another change from pause. The isolated change passed 3,498 at 1280 × 720 and 3,723 at 1024 × 768. `pack_binding` and the options suite passed 20 and 304 checks. These are injected events on Linux Xvfb. Physical gamepad feel is still unverified.
 
 **Hearth material balance.** `hearth_ledger` passed 61 integrated paid-sandbox assertions. A 300-unit cartridge is recovered once, 236 after expanding into a corridor cannot fill a cartridge, and a free build yields none. Coverage includes older receipts, a changed quote between confirmations, repeat installation, Undo and dismantling a selection. Also passed transactions (92), commission and pressure access (94 each), refits (51). In the isolated change, Low 1280 × 720 and 960 × 540 at 125% each passed 79 checks. The ordinary east route passed 49 and the small-screen airlock run passed 69.

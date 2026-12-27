@@ -119,6 +119,8 @@ func build() -> void:
 			prev_clean=natural
 	tint.resize(vertices.size())
 	normals.resize(vertices.size())
+	var contact:=PackedVector3Array()
+	contact.resize(vertices.size())
 	for key:Vector3i in _map:
 		var idx:=_map[key]
 		var pt:=vertices[idx]/float(_counts[idx])
@@ -134,6 +136,14 @@ func build() -> void:
 		var cover:=field.base(corner.x+pt.x,corner.y+pt.z)-pt.y
 		tint[idx]=Vector2(1.,clampf(cover*.1,0.,1.))
 		vertices[idx]=pt
+		# Jolt quantizes each triangle mesh separately. A ray exactly on
+		# a tile boundary can pass through both rounded edges. Overlap
+		# just the outer collision edges by a millimetre on each side.
+		if key.x==0:pt.x-=.001
+		elif key.x==N:pt.x+=.001
+		if key.z==0:pt.z-=.001
+		elif key.z==N:pt.z+=.001
+		contact[idx]=pt
 	var write:=0
 	for j in range(0,indices.size(),3):
 		var a:=indices[j]
@@ -151,9 +161,9 @@ func build() -> void:
 		indices[write+1]=b
 		indices[write+2]=c
 		write+=3
-		faces.append(vertices[a])
-		faces.append(vertices[b])
-		faces.append(vertices[c])
+		faces.append(contact[a])
+		faces.append(contact[b])
+		faces.append(contact[c])
 	indices.resize(write)
 	for idx in normals.size():
 		normals[idx]=normals[idx].normalized() if normals[idx].length_squared()>0. else Vector3.UP

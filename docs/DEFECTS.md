@@ -163,6 +163,7 @@
 | F157 | Nadir appeared to float to a stop. The first live engine test also passed the wrong terrain function to the launch effects. | Align with the four bell lips, query the actual bed surface by horizontal coordinates, and synchronise cutoff, valve lights and the contact pulse on the same contact tick. Exercise the full landing before scanning. |
 | F158 | Paid Sandbox retained a full cartridge on the parts receipt after commissioning. A partly used Hearth could vent 236 units and still return the pack. | Retire the bottle when admitting its contents. Repair old receipts on load. Recover one paid unit only from 300 actual units of air and show any venting on all removal paths. |
 | F159 | Bindings could obscure a new selection with the previous fixed-control warning. Shared inputs and swaps gave little indication of the resulting layout. | Draw the saved assignments beside the action, keep the fixed reason with its row, and show the resulting swap. Test the remapped input in play and check the scaled 4:3 footer. |
+| F160 | At −7,968 m a vertical ray could miss both the floor and the ceiling at a gallery tile join before and after reload. | Overlap the outer collision vertices by a millimetre per tile. Probe the centre of every join and its immediate neighbours at all four corners across streaming and save/load. |
 
 ## Original campaign archive
 

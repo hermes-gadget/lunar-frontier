@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Underground collision extends one millimetre past the outer edge of a terrain tile. Neighbouring galleries now meet at the surveyed corners even when Jolt rounds the two meshes in opposite directions. Saved edits and visible geometry are unchanged.
+
 Bindings now shows the assigned button, the other control in a swap and the action which actually owns a shared shortcut. Graphics compares the internal and display resolutions. Accessibility previews each colour pair on real status marks.
 
 A paid sandbox Hearth admits a single cartridge. Dismantling, selection, Undo and the service panel agree about how much air will vent. If a full reserve becomes partial during review, the service panel asks for a fresh decision.
