@@ -303,6 +303,7 @@ func route(line:Dictionary,height:=Callable(),distance:=false)->Node3D:
 	var node:=Node3D.new()
 	var body:=Solid.fixed(node,"Track" if line.kind in ["lift","belt"] else "Line")
 	body.set_meta(&"piece_id",line.id)
+	if line.kind=="power":body.set_meta(&"power_line",true)
 	var p:PackedVector3Array=line.path
 	var span_count:=0
 	for i in range(1,p.size()):

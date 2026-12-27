@@ -139,6 +139,7 @@
 | F133 | A first-time driver could steer with the stick and see no way to pull away. Secondary controls were tiny at 540 lines. | Show both triggers and steering on board, follow key changes and raise the low-resolution visor scale within the existing fit limits. Verified by drive_labels in both camera views. |
 | F134 | Supply trace blamed the last feeder even when the current run was stocked, in progress or finished. | Separate the current run from replenishment, subtract only moving deliveries and expose the remaining shortage. Reproduced and resolved through all three states in Frost Basin. |
 | F135 | It was easy to mistake the landing under the pointer for the one chosen and lose track of the selected district during loading. | Separate preview, selection and archive markers and show a measured terrain profile through launch and Continue. Verified at four aspect and size combinations plus a complete save and reload. |
+| F136 | A high pipe on a slope could block forward motion while the visor showed no reason. | Inspect the wall and ceiling contacts within each grounded slide. Clear the hint after lowering the suit and distinguish power lines. Replayed in the original Frost Basin workshop. |
 
 ## Original campaign archive
 

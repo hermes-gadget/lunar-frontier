@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The visor now recognises low clearance against the top of a helmet, including a pipe just above the field of view on a slope. Cable and pipe contacts have separate hints.
+
 Compare all five sites by their terrain. The previewed district, committed landing and archived landing have separate labels. The survey stays in view during launch and Continue.
 
 Supply trace highlights a stocked machine and names what it still needs. The console distinguishes a parcel on the way, a reserved input, a shortage for a later run and a completed order.

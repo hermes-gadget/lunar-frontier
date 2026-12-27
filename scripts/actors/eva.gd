@@ -44,6 +44,7 @@ var _moving := 0.
 var _dip := 0.
 var crouched:=false
 var pipe_contact:=0.
+var overhead_cable:=false
 var _overhead:=PhysicsShapeQueryParameters3D.new()
 var _hold := false
 var _floor_grace := 0.
@@ -81,6 +82,7 @@ func make() -> void:
 func _posture(low:bool)->void:
 	if crouched==low:return
 	crouched=low
+	if low:pipe_contact=0.
 	var height:=DUCK_HEIGHT if low else HEADROOM
 	shape.shape.height=height
 	shape.position.y=height*.5
@@ -89,6 +91,21 @@ func resume_crouch(low:bool)->void:
 	_posture(low)
 	_dip=HEADROOM-DUCK_HEIGHT if low else 0.
 	pipe_contact=0.
+	overhead_cable=false
+
+func _line_overhead()->void:
+	# A rounded helmet wedged against a pipe as the ground rises can
+	# touch both deck and ceiling in a single slide. Check all contacts,
+	# including any that come after the terrain normal in that slide.
+	for i in get_slide_collision_count():
+		var slide:=get_slide_collision(i)
+		for j in slide.get_collision_count():
+			var body:=slide.get_collider(j) as StaticBody3D
+			if not body or body.name!=&"Line":continue
+			if slide.get_position(j).y<=global_position.y+DUCK_HEIGHT:continue
+			overhead_cable=body.get_meta(&"power_line",false)
+			pipe_contact=1.5
+			return
 
 func _can_stand()->bool:
 	_overhead.transform=Transform3D(Basis.IDENTITY,global_position+Vector3.UP*(HEADROOM-_overhead.shape.height*.5))
@@ -261,13 +278,8 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 	var fall := -velocity.y
 	var before := position
 	move_and_slide()
-	if allow_duck and not crouched and is_on_wall() and is_on_floor():
-		for i in get_slide_collision_count():
-			var hit:=get_slide_collision(i)
-			var body:=hit.get_collider() as StaticBody3D
-			if body and body.name==&"Line" and hit.get_position().y>global_position.y+DUCK_HEIGHT:
-				pipe_contact=1.5
-				break
+	if allow_duck and not crouched and is_on_floor() and (is_on_wall() or is_on_ceiling()):
+		_line_overhead()
 	if _jump_in_progress and is_on_wall():
 		for i in get_slide_collision_count():
 			var collision:=get_slide_collision(i)

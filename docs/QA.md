@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+### Crouch at a high service crossing
+
+In a 3,015 s Frost Basin save, Jolt classified the contact 1.87 m above the pilot as a ceiling and produced a simultaneous terrain contact. The old wall-only branch missed it. The initial `pipe_outlet` replay failed both obstruction assertions. At Low 720p the correction passed all 12, from holding the stick into the hidden pipe through a jump attempt, LT and a 2.49 m walk into the clear. A stand-alone 2.004 m centreline fixture also failed the hint before the fix and now passes 20 checks including the reverse cable and rescue controls in three runs. Clearance (45) and line fitting (38) passed. The fixed-clock posture reruns intermittently reported the Jolt worker wait already reproduced in T01. It did not appear in the Low game replay.
+
 ### District comparison and archive continuity
 
 `tools/lf --headless -s art/ui/landing_sections.gd -- --check` confirmed five sets of 201 samples taken at 20 m intervals across each original landing. Low 1280×720 `front_panel --archive` passed 1,987 checks after integration. Confirmed Hollow Highlands, seed 885564, on the landing and warm Continue screens. The isolated graphics pass also verified 668 checks per configuration on Low 960×540, 960×720 at 125%, 2560×1080 and High 2560×1440 Forward+ on llvmpipe. Checks include stale profile rejection and moving the preview without moving the committed landing.

@@ -633,7 +633,8 @@ func _draw()->void:
 		paragraph(Vector2(center.x,box.position.y+8+px*.65),footer,px,span.x-870.,CERAMIC,SMALL,1.3,.5)
 		_prompt(w.work.title,w.work.subtitle,warn if w.work.problem!="" else ok,box.position.y-93.)
 	elif w.actor.pipe_contact>0. and not w.actor.crouched and not w.freight.riding:
-		_prompt(w.controls.hint("slow")+"   Duck under pipe","Hold Precision and walk forward",warn,dock-90)
+		var line:="cable" if w.actor.overhead_cable else "pipe"
+		_prompt(w.controls.hint("slow")+"   Duck under "+line,"Hold Precision and walk forward",warn,dock-90)
 	elif w.prompt!="" and not seated:
 		_prompt(w.prompt,w.detail,PAPER,dock-90)
 	elif w.actor.crouched and not w.freight.riding:
