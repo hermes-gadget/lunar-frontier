@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The field desk now pairs a continuous graphite index with an ivory working sheet. Large-print drawings of actual materials, stations and ten original mission patches identify the subject. The planner opens source bearings, process timing and machine time. Programme, flight checks and replay receipts read from the player’s own saves. Green and red states have explicit labels or symbols.
+
 A queued machine can send spare intermediate products to the next station even when it is using the same material in its current recipe. Dispatch reserves enough inputs for the remaining jobs. The supply trace reports what can leave now.
 
 A complete western rail route runs from the workshop over the ridge to the ilmenite field. Cable supports follow the ground at each surveyed bend. The freight survey subtracts incoming reservations at shared depots, and boarding a freight service at the first dock cycle now allows it to take an available load.

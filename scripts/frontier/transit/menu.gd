@@ -291,7 +291,7 @@ func _control(panel,line:Dictionary)->void:
 			if line.kind=="station":info=_train(v,line)
 			if line.kind=="hopper":info=_hopper(v,line)
 			panel.row("car/%d"%v.id,"%s %d"%[d.CLASS[line.kind],v.id],note,info,
-				"Ride back" if again else "Board" if boarding else "Pin", "Pin" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
+				"Ride back" if again else "Board" if boarding else "Pin vehicle", "Pin vehicle" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked else LIVE)
 		if local:panel.row("call/%d"%local,"Call train",d.label(local),"Bring an empty train to this platform. Follow its approach in Fleet or on the map.","Call train")
 		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),_supplies(line.a,d.VEHICLE[line.kind]),"Build","Pin origin")
 	elif panel.tab==1:

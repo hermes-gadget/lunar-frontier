@@ -267,7 +267,7 @@ func populate(b)->void:
 				for k in plan.missing:
 					var raw:bool=k in w.net.book.RAW
 					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
-					b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),note,"Scan" if raw else "Index","Find stock" if not w.net.items[k].fluid else "")
+					b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),note,"Scan" if raw else "Index","Find stock")
 				if b.context.has("packing"):
 					b.row("packing","Edit packing list","Buildings and supplies","Review quantities or load your equipment here.","Open list")
 				elif b.context.has("design") or b.context.has("item"):
@@ -282,7 +282,7 @@ func populate(b)->void:
 					var detail:="Stock is counted once for the whole order. Collect parts in cases and machines before building. Wait for incoming parcels to arrive."
 					if k in local.cases:detail+="\n\n%d in cases within reach    /    Inventory → Nearby"%local.cases[k]
 					var tag:="COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
-					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock" if not w.net.items[k].fluid else "",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
+					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
 			elif b.tab==2:
 				for k in plan.runs:
 					var r:Dictionary=w.net.recipes[k]
@@ -294,12 +294,19 @@ func populate(b)->void:
 					var batch:String="Inputs for %d runs\n"%count+w.goods(source)+"\n\nProducts\n"+w.goods(output)+"\n\n%.1f s at nominal speed"%(r.seconds*count)
 					b.row(k,r.name,_station(w,r.maker),batch,"","","×%d"%count,b.TEXT,{"runs":count})
 			elif b.tab==3:
-				for k in plan.machines:b.row(k,_station(w,k),"%.0f s of work"%plan.seconds[k],"Machine count assumes a one-minute delivery interval.","","","×%d"%plan.machines[k])
+				var nearby:={}
+				for m in w.net.machines.values():
+					if m.kind in plan.machines and m.pos.distance_squared_to(w.actor.position)<=Supply.RADIUS*Supply.RADIUS:
+						nearby[m.kind]=int(nearby.get(m.kind,0))+1
+				for k in plan.machines:
+					var seats:int=1 if k=="field" else nearby.get(k,0)
+					var quantity_hint:="One tool" if k=="field" else "×%d"%plan.machines[k]
+					b.row(k,_station(w,k),"%.1f s of work"%plan.seconds[k],"Nominal work time without transport or other orders.","","",quantity_hint,b.TEXT,{"plan":plan,"nearby":seats})
 			else:
 				for k in available:
 					var used:int=plan.used.get(k,0)
 					var details:="Within 22 m\nPack, parked rover and depots   %d\nMachines and incoming parcels   %d\nCases within 9 m   %d\n\nUsed in this estimate    %d\nLeft over    %d\n\nCollect cases and machine stock before building."%[local.stores.get(k,0),local.buffers.get(k,0),local.cases.get(k,0),used,available[k]-used]
-					b.row(k,w.item(k),"%d used by this plan"%used,details,"","","×%d"%available[k],b.TEXT,{"local":local,"used":used})
+					b.row(k,w.item(k),"%d used by this plan"%used,details,"Find stock","","×%d"%available[k],b.TEXT,{"local":local,"used":used})
 		"grid":b.power.rows(b)
 		"loads":b.power.loads(b)
 		"sites":
@@ -418,6 +425,9 @@ func invoke(b,k:String,aux:bool)->void:
 			if r.era>w.era() or (r.alternate and not w.net.learned.has(k) and not w.sandbox):b.tip("Requires "+w.career.ERAS[r.era]+(" and instrument analysis" if r.alternate else ""))
 			else:b.child("plan",{"item":key,"preferred":{key:k}})
 		"plan":
+			if b.tab==4:
+				if k in w.net.items:b.child("sources",{"item":k,"exclude":0})
+				return
 			if k=="packing" or k.begins_with("add/"):
 				if aux or k=="packing":b.child("packing")
 				else:b.tip(Packing.change(w,k.substr(4),b.quantity()))
@@ -437,7 +447,7 @@ func invoke(b,k:String,aux:bool)->void:
 				return
 			var key:=k.substr(5)
 			if aux:
-				b.child("sources",{"item":key})
+				b.child("sources",{"item":key,"exclude":0})
 				return
 			if k.begins_with("part/"):
 				var goals:Dictionary=w.works.target_items(b.context)

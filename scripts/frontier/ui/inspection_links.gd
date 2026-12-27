@@ -1,7 +1,7 @@
 extends RefCounted
 ## Shortcuts only navigate to existing pages or use the normal Pin action.
 ## They never move cargo, spend stock or change a schedule. Every pointer shortcut has a keyboard and pad path.
-const S:=preload("res://scripts/frontier/ui/field_style.gd")
+const D:=preload("res://scripts/frontier/ui/draft.gd")
 
 static func service(b,e:Dictionary)->int:
 	var d=b.w.freight.transit
@@ -72,13 +72,13 @@ static func controls(b,r:Rect2,e:Dictionary)->bool:
 	var action:=Rect2(r.position,Vector2(main,r.size.y))
 	# A cancellation keeps its established binding and still requires a
 	# second confirmation. Draw attention to the supply path first.
-	S.button(b,action,e.verb,"apply","A" if b.inputs.pad else "Enter",not job)
+	D.button(b,action,"apply",e.verb,"A" if b.inputs.pad else "Enter",not job,e.verb.begins_with("Confirm "))
 	if job:
 		var cancel:bool=b.context.get("cancel","")==e.id
-		b.draw_rect(Rect2(action.position,Vector2(6.,action.size.y-4.)),S.FAULT if cancel else S.LACK)
+		b.draw_rect(Rect2(action.position,Vector2(6.,action.size.y-4.)),D.RED if cancel else D.ORANGE)
 	if second:
 		var alt:=Rect2(action.end.x+9.,r.position.y,main,r.size.y)
-		S.button(b,alt,e.aux,"aux","X",job and not adding)
+		D.button(b,alt,"aux",e.aux,"X",job and not adding)
 	if adding:
-		S.button(b,Rect2(r.end.x-extra,r.position.y,extra,r.size.y),label,"review_path","RS" if b.inputs.pad else "P",job)
+		D.button(b,Rect2(r.end.x-extra,r.position.y,extra,r.size.y),"review_path",label,"RS" if b.inputs.pad else "P",job)
 	return true

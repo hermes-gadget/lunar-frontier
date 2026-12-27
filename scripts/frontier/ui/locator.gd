@@ -117,7 +117,8 @@ static func _queue(b)->void:
 		elif carried:detail+="\n\nReturn to Store queued inputs to unload from your pack."
 		var alternate:="Scan seam" if raw else "View methods"
 		var trace:bool=stored>0 or key in making
-		b.row(key,w.item(key),note,detail,"Locations" if trace else alternate,alternate if trace else "",tag,b.WARN if short else b.OKAY)
+		b.row(key,w.item(key),note,detail,"Locations" if trace else alternate,alternate if trace else "",tag,b.WARN if short else b.OKAY,
+			{"required":due[key],"carried":carried,"stored":stored,"short":short})
 
 static func _list(b)->void:
 	var w:Node=b.w
@@ -129,7 +130,8 @@ static func _list(b)->void:
 		var item:Dictionary=totals[key]
 		var note:="%s away   /   %d location%s"%[b.distance_text(item.nearest),item.places,"s" if item.places!=1 else ""]
 		var text:="In your pack    %d\nStored elsewhere    %d\n\nChoose a location to mark it on your visor. Machine stock changes as orders and shipments run.\n\nOnly loose, solid cargo is shown."%[w.pilot.cargo.get(key,0),item.qty]
-		b.row(key,w.item(key),note,text,"Locations","Plan parts","×%d"%item.qty)
+		b.row(key,w.item(key),note,text,"Locations","Plan parts","×%d"%item.qty,b.TEXT,
+			{"nearest":item.id,"stored":item.qty,"places":item.places,"carried":w.pilot.cargo.get(key,0)})
 	if totals.is_empty():b.row("empty","No stored materials","Your pack is separate","Stock a depot or machine, park a loaded rover or drop a case to find it here.","")
 
 static func _sources(b)->void:
@@ -162,7 +164,8 @@ static func _sources(b)->void:
 		elif kind=="case":text+="Carry the goods back to a vehicle or depot, or collect them into your pack."
 		else:text+="Machine buffer    /    "+str(w.net.machines[id].status)+"\nRemoving inputs can interrupt production."
 		text+="\n\n"+("Open this hold to choose a quantity." if local else "Mark this location and return in person. Marking does not reserve stock.")
-		b.row(str(id),title,note,text,"Open cargo" if local else "Mark on visor","Mark on visor" if local else "","×%d"%source.qty,b.OKAY if local else b.TEXT)
+		b.row(str(id),title,note,text,"Open cargo" if local else "Mark on visor","Mark on visor" if local else "","×%d"%source.qty,b.OKAY if local else b.TEXT,
+			{"site":id,"kind":kind,"qty":source.qty,"pos":_position(w,id),"loose":count,"fluid":fluid})
 	var suppliers:Array=[]
 	if b.context.has("exclude"):
 		suppliers=_producers(w,{key:1},b.context.exclude).get(key,[])
@@ -170,9 +173,17 @@ static func _sources(b)->void:
 		var title:String=_title(w,job.id)+"   %03d"%job.id
 		var note:String=job.status+"   /   "+b.distance_text(job.distance)
 		var text:="%s\n%d × %s per cycle\n\n%s\n\nThis output may serve another order. It counts as stock only when ready to collect."%[job.recipe,job.units,w.item(key),job.status]
-		b.row("making/"+str(job.id),title,note,text,"Mark on visor","",["RUNNING","QUEUED","CHECK"][job.rank],b.OKAY if job.rank==0 else b.WARN)
-	if locations.is_empty() and suppliers.is_empty():
-		b.row("empty","No stored "+w.item(key),"Check other materials","No loose units in a depot, parked vehicle, case or machine. Goods in transit and production batches stay with the order.","Stock finder")
+		b.row("making/"+str(job.id),title,note,text,"Mark on visor","",["RUNNING","QUEUED","CHECK"][job.rank],b.OKAY if job.rank==0 else b.WARN,
+			{"site":job.id,"kind":_kind(w,job.id),"pos":_position(w,job.id),"job":job,"loose":count,"fluid":fluid})
+	var held:int=w.pilot.cargo.get(key,0)
+	if held>0 and not fluid:
+		b.row("carried","Field pack","Already carried","These parts travel with you. Open the pack to review this stack.","Open pack","","×%d"%held,b.OKAY,
+			{"carried":held,"loose":count})
+	elif locations.is_empty() and suppliers.is_empty():
+		var advice:="No loose units in storage. Goods in transit and active batches stay with their orders."
+		if fluid:advice="No fluid available in a reservoir or machine. Use a separate pipe for each fluid."
+		var raw:bool=key in w.net.book.RAW
+		b.row("empty",w.item(key),"None in storage",advice,"Scan for seams" if raw else "View recipes","Stock finder")
 
 static func _advice(w,info:Dictionary,key:String)->String:
 	var focus:Dictionary=w.net.machines[info.focus]
@@ -220,7 +231,8 @@ static func _trace(b)->void:
 			route+=" → %03d"%link.b
 		detail+="\n\n%s   /   %.1f m\n%s"%[noun.capitalize(),length,route]
 		b.context.targets[key]=focus
-		b.row(key,w.item(key),note,detail,"Mark on visor","Locations",info.why.to_upper(),b.OKAY if info.rank<3 else b.WARN)
+		b.row(key,w.item(key),note,detail,"Mark on visor","Locations",info.why.to_upper(),b.OKAY if info.rank<3 else b.WARN,
+			{"focus":focus,"path":info.path,"start":info.source,"reason":info.why,"length":length,"advice":_advice(w,info,key)})
 
 static func populate(b)->void:
 	if b.page=="locator":_list(b)
@@ -253,8 +265,28 @@ static func invoke(b,id:String,aux:bool)->void:
 	if b.page=="locator":
 		b.child("plan" if aux else "sources",{"item":id})
 		return
+	if id=="carried":
+		var held:String=b.context.item
+		if not b.w.pilot.cargo.has(held):
+			b.tip("Stock has moved")
+			return
+		b.child("inventory")
+		for i in b.rows.size():
+			if b.rows[i].id=="stack/"+held:
+				b.choose(i)
+				b._reveal()
+				break
+		return
 	if id=="empty":
-		if not b.history.is_empty() and b.history.back()[0]=="locator":b.back()
+		if not aux:
+			var supply:String=b.context.item
+			if supply in b.w.net.book.RAW:
+				b.w.pilot.preferred=supply
+				b.w.wheel.seam=true
+				b.close()
+				b.w.scan()
+			else:b.child("catalog",{"output":supply})
+		elif not b.history.is_empty() and b.history.back()[0]=="locator":b.back()
 		else:b.child("locator")
 		return
 	var producer:=id.begins_with("making/")

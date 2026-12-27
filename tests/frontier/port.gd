@@ -2,6 +2,12 @@ extends SceneTree
 const Network=preload("res://scripts/frontier/industry/network.gd")
 const Port=preload("res://scripts/frontier/port/spaceport.gd")
 
+class StaleSelection extends Control:
+	var context:={"id":1}
+	var message:=""
+	func current()->Dictionary:return {"details":{"held":true}}
+	func tip(description:String)->void:message=description
+
 class Fixture extends Node3D:
 	signal milestone(event:String)
 	var net:=Network.new()
@@ -22,6 +28,9 @@ class Fixture extends Node3D:
 	var unlimited:=false
 	var events:=[]
 	var message:=""
+	var obstruction:=0
+	func solid(point:Vector3)->bool:
+		return obstruction>0 and is_equal_approx(point.y-port.stations[1].pos.y,float(obstruction))
 	func height(_x:float,_z:float)->float:return 0.
 	func texture()->Texture2D:return null
 	func nearest(_key:String,_pos:Vector3)->int:return 0
@@ -63,6 +72,9 @@ func run()->void:
 	root.add_child(w)
 	var port:=w.port
 	check(port.ready_site(),"Operational service buildings")
+	w.obstruction=108
+	check(port._obstruction(1)==108 and port._block(1).contains("above"),"Survey reports the same obstruction that blocks loading")
+	w.obstruction=0
 	var pad:Dictionary=w.net.machines[1]
 	pad.enabled=false
 	w.timers[1]=9.3
@@ -85,6 +97,10 @@ func run()->void:
 	check(port.manifests[1].stock.oxygen_liquid==10 and not port.ready_site(),"Power loss stops service")
 	w.net.machines[2].powered=true
 	port.step(14.)
+	var click:=StaleSelection.new()
+	port.invoke(click,"launch",false)
+	check(click.message.begins_with("Ready now") and not port.in_flight() and port.loaded(1),"A former Check hold selection requires explicit launch confirmation")
+	click.free()
 	check(port.loaded() and port.launch(1)=="","Qualified for launch")
 	check(port.in_flight() and port.can_remove(1)!="","Lock pad")
 	port.step(6.)

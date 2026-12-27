@@ -105,6 +105,8 @@
 | F99 | A second freight route could claim the final spaces at a shared receiving yard without explaining the shortage during a new route survey. | Review powered holds, intake limits and outstanding reservations using the same calculation as dispatch. Identify the store, item and reserved amount before commissioning. |
 | F100 | A cable routed by hand over a steep ridge could float between the player’s bends. | Ground the insulator posts on the edited terrain and test the geometry along the 1.3 km crossing. |
 | F101 | A purifier waiting for filters locked six units of water, including three the local queue would never use. One missing parcel stalled electrolysis, titanium and the next tanker. | Allow surplus previously produced stock to leave while protecting the entire active input bill. Debit the output tag on every withdrawal and show the available amount on the supply trace. Reproduced through a mid-cycle save. |
+| F102 | Completing the Mars transfer could leave the last programme page marked locked with a fourth compulsory launch, and a pinned shipment could survive its handover. | Read the current era from the career ledger. Show optional surface and orbital work separately. Retire the tracked shipment when its contract closes. |
+| F103 | Check hold repeated the same reason and gave no way to inspect the affected service. | Show every flight check and select the first fault. Open the service switch, stock, process or crew sheet. A diagnostic click can never authorise a launch. |
 
 ## Original campaign archive
 

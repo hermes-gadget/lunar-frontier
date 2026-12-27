@@ -1,6 +1,9 @@
 extends RefCounted
 ## Workbench schematic. Inlet and outlet quantities always refer to the
 ## number of cycles shown in the header. Machine stock is local, never pack.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const F:=preload("res://scripts/frontier/ui/folio.gd")
+const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 
@@ -44,10 +47,8 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	var p:=r.position
 	var wide:=r.size.x
 	var caution:bool=e.verb in ["Confirm cancel","Replace queue"]
-	var ink:=S.FAULT if caution else S.lamps(b,e,false)
-	if (station or b.tab==3) and not machine.is_empty() and not machine.running:ink=S.LACK
-	S.fit(b,p+Vector2(0,17),title,30,wide-123.,S.TEXT,b.strong)
-	S.fit(b,p+Vector2(wide,18),mode,23,120.,ink,b.strong,1.)
+	var ink:=D.RED if caution else S.lamps(b,e,true)
+	if (station or b.tab==3) and not machine.is_empty() and not machine.running:ink=D.RED
 	var note:String=e.note
 	if b.page=="configure":
 		if b.tab==0:note="%.2f cycles per minute"%[60./duty.seconds]
@@ -56,18 +57,15 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 		elif e.readout=="SET":note+="    /    Running this recipe"
 		elif e.readout.begins_with("×"):note+="    /    "+e.readout.trim_prefix("×")+" already queued"
 	if b.page=="catalog" and recipe.alternate:note+="    /    Recovered method"
-	S.fit(b,p+Vector2(0,55),note,21,wide,ink,b.strong)
-	if station or running:S.band(b,Rect2(p.x,p.y+79,wide,7.),machine.progress,S.READY if machine.running else S.LACK,24)
-	else:S.rule(b,p+Vector2(0,80),wide)
-	var compact:=r.size.y<520.
-	var note_h:=clampf(r.size.y*.215,83.,189.)
-	var graph:=r.grow_individual(0,-91. if compact else -104.,0,-note_h-(69. if compact else 97.))
-	if cat:
-		graph=graph.grow_individual(0,0,0,69.)
+	D.heading(b,r,note,title,mode,ink)
+	if station or running:F.band(b,Rect2(p.x,p.y+135.,wide,10.),machine.progress,D.GREEN if machine.running else D.RED,24)
+	var top:=163. if station or running else 139.
+	var note_h:=clampf(r.size.y*.184,82.,161.)
+	var graph:=r.grow_individual(0,-top,0,-note_h-104.)
 	_diagram(b,graph,machine,recipe,n,running)
-	var readings:=Rect2(graph.position.x,graph.end.y+(10. if compact else 20.),wide,45. if compact else 57.)
+	var readings:=Rect2(graph.position.x,graph.end.y+19.,wide,63.)
 	_duty(b,readings,duty,n,machine)
-	var foot:=readings.end.y+(12. if compact else 17.)
+	var foot:=readings.end.y+22.
 	var rest:=Rect2(readings.position.x,foot,wide,r.end.y-foot)
 	var body:=""
 	if station:
@@ -105,12 +103,10 @@ static func _diagram(b,r:Rect2,m:Dictionary,rule:Dictionary,n:int,running:bool)-
 	var right:=Rect2(r.end.x-outlet+10.,r.position.y,outlet-10.,r.size.y)
 	var mid:=r.grow_individual(-inlet,0,-outlet,0)
 	var cell:=mid.get_center()
-	var dark:=Color(S.DEEP,.59)
-	b.draw_rect(left,dark)
-	b.draw_rect(right,dark)
+
 	if rule.inputs.is_empty():
-		S.Marks.draw(b,"seam",Rect2(left.get_center()-Vector2(50,71),Vector2.ONE*100.),S.SECOND)
-		b.copy(left.get_center()+Vector2(0,55),"Geological seam",21,S.TEXT,b.strong,.5)
+		S.Marks.draw(b,"seam",Rect2(left.get_center()-Vector2(50,71),Vector2.ONE*100.),D.NOTE)
+		b.copy(left.get_center()+Vector2(0,55),"Geological seam",21,D.INK,b.strong,.5)
 	else:
 		var stock:Dictionary=m.stock.duplicate() if local else {}
 		if running:
@@ -121,47 +117,47 @@ static func _diagram(b,r:Rect2,m:Dictionary,rule:Dictionary,n:int,running:bool)-
 	var name:String="Field tool" if rule.maker=="field" else b.w.net.cards[rule.maker].name
 	var y:=window.get_center().y
 	for x in [mid.position.x-2.,mid.end.x-22.]:
-		S.Marks.draw(b,"forward",Rect2(x,y-15.,26.,30.),S.READY)
-	if rule.maker=="field":S.Marks.draw(b,"craft",window.grow(-side*.14),S.TEXT)
+		S.Marks.draw(b,"forward",Rect2(x,y-15.,26.,30.),D.GREEN)
+	if rule.maker=="field":S.Marks.draw(b,"craft",window.grow(-side*.14),D.INK)
 	else:S.Prints.draw(b,rule.maker,window)
-	S.fit(b,Vector2(cell.x,window.end.y+21),name,21,mid.size.x-4.,S.TEXT,b.strong,.5,16)
+	D.fit(b,Vector2(cell.x,window.end.y+24),name,23,mid.size.x-4.,D.INK,D.TITLE,.5,16)
 	if rule.outputs.size()==1:
 		var product:String=rule.outputs.keys().front()
-		var h:=minf(right.size.y-91.,right.size.x-31.)
+		var h:=maxf(40.,minf(right.size.y-86.,right.size.x-18.))
 		var img:=Rect2(right.get_center()-Vector2(h*.5,h*.5+18.),Vector2.ONE*h)
-		S.Parts.draw(b,product,img)
+		Art.study(b,img,product)
 		var at:=Vector2(right.get_center().x,img.end.y+17.)
-		S.fit(b,at,b.w.item(product),21,right.size.x-17.,S.TEXT,b.strong,.5)
-		S.fit(b,at+Vector2(0,29),"× %d"%(rule.outputs[product]*n),23,right.size.x-17.,S.READY,b.strong,.5)
+		D.fit(b,at,b.w.item(product),21,right.size.x-17.,D.INK,b.strong,.5)
+		D.fit(b,at+Vector2(0,32),"× %d"%(rule.outputs[product]*n),29,right.size.x-17.,D.GREEN,D.TITLE,.5)
 	else:_side(b,right,"Outlet",rule.outputs,n,{},false)
 
 static func _side(b,r:Rect2,head:String,parts:Dictionary,n:int,stock:Dictionary,local:bool)->void:
-	var inner:=r.grow(-13.)
+	var inner:=r.grow_individual(-1.,-9.,-9.,-10.)
 	var p:=inner.position+Vector2(0,13.)
 	var ready:=head=="Outlet"
 	var label:="Stock / Need" if local else "Output" if ready else "Required"
-	b.copy(p,head,20,S.TEXT,b.strong)
-	b.copy(Vector2(inner.end.x,p.y),label,18,S.SECOND,b.typeface,1.)
-	S.rule(b,p+Vector2(0,22),inner.size.x,S.KEY)
+	b.copy(p,head,20,D.INK,b.strong)
+	b.copy(Vector2(inner.end.x,p.y),label,18,D.NOTE,b.typeface,1.)
+	D.rule(b,p+Vector2(0,22),inner.size.x,D.RULE)
 	var rows:=inner.grow_individual(0,-36,0,0)
-	var height:=minf(98.,rows.size.y/parts.size())
+	var height:=minf(112.,rows.size.y/parts.size())
 	var y:=rows.get_center().y-height*(parts.size()-1)*.5
 	for k in parts:
 		var need:int=parts[k]*n
 		var have:int=stock.get(k,0)
 		var qty:="%d / %d"%[have,need] if local else "× %d"%need
-		var col:=S.LACK if local and have<need else S.READY if local or ready else S.TEXT
-		var side:=minf(69.,height-3.)
+		var col:=D.RED if local and have<need else D.GREEN if local or ready else D.INK
+		var side:=clampf(height-5.,18.,81.)
 		var at:=Vector2(rows.position.x,y)
-		S.Parts.draw(b,k,Rect2(at-Vector2(0,side*.5),Vector2.ONE*side))
+		Art.specimen(b,k,at+Vector2.RIGHT*side*.5,side)
 		at.x+=side+10.
 		var room:=rows.end.x-at.x
 		var width:float=b.measure(qty,19,b.strong)
 		if height>=57.:
-			S.fit(b,at-Vector2(0,13),b.w.item(k),21,room,S.TEXT,b.strong,0.,16)
-			b.copy(at+Vector2(0,14),qty,20,col,b.strong)
+			D.fit(b,at-Vector2(0,13),b.w.item(k),21,room,D.INK,b.strong,0.,16)
+			b.copy(at+Vector2(0,15),qty,22,col,D.TITLE)
 		else:
-			S.fit(b,at,b.w.item(k),19,room-width-7.,S.TEXT,b.typeface,0.,16)
+			D.fit(b,at,b.w.item(k),19,room-width-7.,D.INK,b.typeface,0.,16)
 			b.copy(Vector2(rows.end.x,y),qty,19,col,b.strong,1.)
 		y+=height
 
@@ -172,9 +168,9 @@ static func _duty(b,r:Rect2,duty:Dictionary,n:int,m:Dictionary)->void:
 		values.append("%d%%"%m.pace)
 		keys.append("speed")
 	var width:=r.size.x/values.size()
-	S.rule(b,r.position,r.size.x)
-	S.rule(b,Vector2(r.position.x,r.end.y),r.size.x)
+	D.rule(b,r.position,r.size.x)
+	D.rule(b,Vector2(r.position.x,r.end.y),r.size.x)
 	for i in values.size():
 		var p:=Vector2(r.position.x+width*i+11.,r.get_center().y)
-		S.Marks.draw(b,keys[i],Rect2(p-Vector2(0,16),Vector2(32,32)),S.SECOND)
-		S.fit(b,p+Vector2(45,0),values[i],21,width-58.,S.TEXT,b.strong)
+		S.Marks.draw(b,keys[i],Rect2(p-Vector2(0,16),Vector2(32,32)),D.NOTE)
+		D.fit(b,p+Vector2(43,0),values[i],26,width-52.,D.INK,D.TITLE)

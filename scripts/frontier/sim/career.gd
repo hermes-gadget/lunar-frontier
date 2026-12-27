@@ -180,6 +180,9 @@ func deliver(w:Node,id:int)->String:
 	if era==9 and outstanding().is_empty():
 		contract+=1
 		deliveries.clear()
+		# A tracked order belongs to the shipment just delivered. A new
+		# contract may share the era without sharing any of its parts.
+		if w.pilot.checklist.get("shipment",-1)==9:w.pilot.checklist={}
 		return "Contract fulfilled · "+str(contract)+" supplied"
 	return "Received · "+w.goods(giving)
 
@@ -225,7 +228,10 @@ func checks(w:Node)->Array:
 			_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround")
 			_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight")
 		9:
-			_progress("Supply additional flights",w.port.flights,4)
+			var flights:=maxi(0,w.port.flights-3)
+			_line("Orbital contracts",flights>0,"Additional tankers delivered    /    %d"%flights,"orbital")
+			_line("Surface contracts",contract>0,"Orders fulfilled    /    %d"%contract,"surface")
+			return _checks
 	if not demand().is_empty():_line("Deliver programme stock",outstanding().is_empty(),"Complete" if outstanding().is_empty() else w.goods(outstanding())+" · at Hearth or depot")
 	return _checks
 
@@ -264,6 +270,10 @@ func refresh(w:Node,rebuild:=false)->bool:
 	if w.sandbox:
 		_hint="Build without limits" if w.unlimited else "All technologies available"
 		_advice="Power and local stock still matter."
+		return false
+	if era==9:
+		_hint="Free play"
+		_advice=FOCUS[era]
 		return false
 	for task in checks(w):
 		if not task.done:

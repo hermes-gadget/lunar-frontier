@@ -37,45 +37,68 @@ static func tabs(b,r:Rect2)->void:
 	b.tab_area=r
 	var count:int=b.tabs.size()
 	if count<=1:return
-	var start:=r.position.x
-	var middle:=r.get_center().y
-	var width:=r.size.x
-	var font_size:=26 if width>548. else 23
-	var cap:=mini(count,maxi(3,floori(width/89.)))
+	# A process index can have as many tabs as the workshop has stations.
+	# Keep both page directions reachable with the mouse at every width.
+	var many:=count>5
+	var cap:=3 if many else count
 	var first:=clampi(b.tab-cap/2,0,count-cap)
-	var lengths:=PackedFloat32Array()
-	var total:=0.
+	var width:=r.size.x
+	var start:=r.position.x
+	if many:
+		for direction in [-1,1]:
+			var box:=Rect2(start if direction<0 else r.end.x-54.,r.position.y,54.,r.size.y-4.)
+			var id:="prev_tab" if direction<0 else "next_tab"
+			b.area(box,id)
+			if b.hovered==id:b.draw_rect(box,D.LIFT)
+			b.chevron(box.get_center(),Vector2.RIGHT*direction,8.,D.LIGHT,2.8)
+		start+=56.
+		width-=112.
+	var titles:=[]
+	var widths:=PackedFloat32Array()
+	var sum:=0.
+	var px:=26 if r.size.x>548. else 23
 	for i in range(first,first+cap):
-		var w:=maxf(54.,b.measure(b.tabs[i],font_size,D.TITLE))
-		total+=w
-		lengths.append(w)
-	var gap:=(width-total)/cap
-	D.rule(b,Vector2(start,r.end.y-2.),width,D.STEEL)
-	for i in range(first,first+cap):
-		var x:=lengths[i-first]+gap
-		var tab:=Rect2(start,r.position.y,x,r.size.y)
-		var id:="tab/"+str(i)
+		var label:String=b.tabs[i]
+		if label=="Current batch":label="Batch"
+		if label=="Basic parts" and width<514.:label="Parts"
+		if label=="On site" and width<570.:label="Local"
+		if label=="Components" and width<570.:label="Parts"
+		if label=="Processes" and width<570.:label="Recipes"
+		titles.append(label)
+		var w:=maxf(50.,b.measure(label,px,D.TITLE))
+		widths.append(w)
+		sum+=w
+	D.rule(b,Vector2(r.position.x,r.end.y-2.),r.size.x,D.STEEL)
+	var spare:=maxf(0.,width-sum)
+	for i in cap:
+		var ratio:float=widths[i]/sum
+		var span:=widths[i]+spare/cap if spare else (width-40.*cap)*ratio+40.
+		var tab:=Rect2(start,r.position.y,span,r.size.y)
+		var id:="tab/"+str(i+first)
 		b.area(tab,id)
-		var active:bool=i==b.tab
+		var selected:bool=i+first==b.tab
 		if b.hovered==id:b.draw_rect(tab,D.LIFT)
-		D.fit(b,Vector2(start+x*.5,middle-3.),b.tabs[i],font_size,x-10.,D.LIGHT if active else D.SILVER,D.TITLE,.5)
-		if active:D.rule(b,Vector2(start,r.end.y-5.),x,D.ORANGE,5.)
-		start+=x
+		D.fit(b,tab.get_center()-Vector2.DOWN*3.,titles[i],px,span-10.,D.LIGHT if selected else D.SILVER,D.TITLE,.5)
+		if selected:D.rule(b,Vector2(start,r.end.y-5.),span,D.ORANGE,5.)
+		start+=span
 
 static func page_controls(b,r:Rect2)->void:
 	if b.message!="" or b.searching:return
 	var is_pad:bool=b.inputs.pad
 	var x:=r.position.x
 	var y:=r.get_center().y
-	var labels:=[["D-pad" if is_pad else "↑ ↓","Select"],["LB" if is_pad else "Q",""],["RB" if is_pad else "E","Tab"]]
-	if b.rows.size()>b.capacity:labels.append(["LT RT" if is_pad else "PgUp Dn","Page"])
+	var labels:=[["D-pad" if is_pad else "↑ ↓","Select"]]
+	var tabs_present:bool=b.tabs.size()>1
+	if tabs_present:labels.append_array([["LB" if is_pad else "Q",""],["RB" if is_pad else "E","Tab"]])
+	if b.has_amount():labels.append(["← →","Quantity"])
+	elif b.rows.size()>b.capacity:labels.append(["LT RT" if is_pad else "PgUp Dn","Page"])
 	elif not is_pad:labels.append(["2× click","Use"])
 	for i in labels.size():
 		var label:Array=labels[i]
 		var size:float=S.key_size(b,label[0],20)+10.
 		var extent:float=b.measure(label[1],20)+size
 		if x+extent>r.end.x:break
-		if i in [1,2]:
+		if tabs_present and i in [1,2]:
 			var id:="prev_tab" if i==1 else "next_tab"
 			var box:=Rect2(x-5.,r.position.y,size,r.size.y)
 			b.area(box,id)
@@ -104,6 +127,11 @@ static func actions(b,r:Rect2,e:Dictionary,label:="")->Rect2:
 	if e.verb=="" and e.aux=="":return r
 	if label=="":label=e.verb
 	var axis:=r.end.y-66.
+	if e.id=="pace" and e.details.get("minimum",false):
+		var up:=Rect2(r.end.x-218.,axis,218.,66.)
+		D.button(b,up,"aux",e.aux,"X",true)
+		D.fit(b,Vector2(r.position.x,up.get_center().y),"Minimum speed",23,r.size.x-246.,D.NOTE,b.strong)
+		return Rect2()
 	var primary:=clampf(b.measure(label,24,b.strong)+119.,223.,r.size.x*(.484 if e.aux!="" else .735)) if label!="" else 0.
 	var button:=Rect2(r.end.x-primary,axis,primary,66.)
 	if primary>0.:
@@ -233,6 +261,7 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 			var tile:=Rect2(at-Vector2.DOWN*h*.5,Vector2.ONE*h)
 			if icon[0]=="item":D.Parts.draw(b,icon[1],tile)
 			elif icon[0]=="design":D.Prints.draw(b,icon[1],tile)
+			elif icon[0]=="patch":b.draw_texture_rect_region(icon[1],tile,icon[2])
 			else:D.Marks.draw(b,icon[1],tile,D.ORANGE if selected else D.SILVER)
 			at.x+=h+17.
 		var end:=box.end.x-13.
@@ -243,12 +272,10 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 		var reserve:float=minf(span*.41,b.measure(status,22,b.strong)+17.) if status else 0.
 		var note:bool=not e.note.is_empty()
 		var axis:=at-Vector2.DOWN*(14. if note else 0.)
-		if reserve>0. and note and b.measure(e.name,big,D.TITLE)>span-reserve:
-			reserve=0.
-			status=""
-		D.fit(b,axis,e.name,big,span-reserve,D.LIGHT,D.TITLE)
-		if status:D.fit(b,Vector2(end,axis.y),status,21,reserve-10.,S.lamps(b,e,false),b.strong,1.)
-		if note:D.fit(b,at+Vector2.DOWN*17.,e.note,20,span,D.SILVER)
+		var below:bool=reserve>0. and note and b.measure(e.name,big,D.TITLE)>span-reserve
+		D.fit(b,axis,e.name,big,span if below else span-reserve,D.LIGHT,D.TITLE)
+		if status:D.fit(b,Vector2(end,at.y+17. if below else axis.y),status,20 if below else 21,reserve-10.,S.lamps(b,e,false),b.strong,1.)
+		if note:D.fit(b,at+Vector2.DOWN*17.,e.note,20,span-reserve if below else span,D.SILVER)
 	if bar:b.scrollbar(Rect2(r.end.x-19.,r.position.y,19.,r.size.y),b.top,b.capacity,b.rows.size())
 	if b.rows.is_empty():D.fit(b,r.position+Vector2(14.,27.),"No entries",23,r.size.x-30.,D.SILVER)
 	return r.grow_individual(0,-used,0,0)

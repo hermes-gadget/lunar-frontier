@@ -103,6 +103,20 @@ func design_plan()->void:
 		else:child("plan",{"design":kit.kind,"n":maxi(1,kit._active.size()) if not kit.anchor.is_empty() else 1})
 
 func accept(id:="",point:=Vector2.ZERO)->void:
+	if page=="port" and context.get("checklist",false) and id.begins_with("inspection/"):
+		for i in rows.size():
+			if rows[i].id==id.trim_prefix("inspection/"):
+				choose(i)
+				_reveal()
+				break
+		return
+	if page=="orders" and id.begins_with("era/") and not w.sandbox:
+		var era:=int(id.get_slice("/",1))
+		if era>=0 and era<Career.ERAS.size():
+			change_tab(2-tab)
+			choose(era)
+			_reveal()
+		return
 	if id.begins_with("tool/"):
 		if _drawn_id==current().get("id",""):projects.option(self,id)
 		else:tip("Choose the control again.")
@@ -206,6 +220,12 @@ func _orders()->void:
 		0:
 			var index:=0
 			for goal in w.career.checks(w):
+				if goal.topic in ["orbital","surface"]:
+					var flight:bool=goal.topic=="orbital"
+					var message:="Keep Harrier in service. Load a flight set and both cryogens for each new flight. The three crew members still need powered, breathable rooms."
+					if not flight:message="Supply a contract at Hearth or a construction depot. Partial deliveries count. The next order is available as soon as you finish this one."
+					row(goal.topic,goal.title,goal.note,message,"Spaceport" if flight else "View shipment","","DONE" if goal.done else "OPTIONAL",OKAY if goal.done else TEXT)
+					continue
 				if goal.topic=="industrial":
 					var plant:Dictionary=w.career.industrial
 					var details:="Feed hydrogen or oxygen by pipe."
@@ -240,10 +260,12 @@ func _orders()->void:
 				var names:PackedStringArray=[]
 				for card in w.works.cards.values():
 					if card.era==i:names.append(card.name)
-				row(str(i),Career.ERAS[i],"%d designs"%names.size(),Career.FOCUS[i]+"\n\n"+"  ·  ".join(names),"Price era" if i>=w.era() and i<9 else "","","OPEN" if i<=w.era() else "LOCKED")
+				var label:="%d designs"%names.size() if names else "Repeat contracts" if i==9 else "Crew and flight qualification"
+				row(str(i),Career.ERAS[i],label,Career.FOCUS[i]+"\n\n"+"  ·  ".join(names),"Price era" if i>=w.career.era and i<9 else "","","OPEN" if i<=w.career.era else "LOCKED")
 		3:
 			for r in w.career.receipts:
-				row(str(r.era),Career.ERAS[r.era],"%.1f hours"%(r.time/3600.),"Delivered\n"+w.goods(r.delivered),"")
+				var t:=roundi(r.time)
+				row(str(r.era),Career.ERAS[r.era],"%02d:%02d:%02d"%[t/3600,t/60%60,t%60],"Delivered\n"+w.goods(r.delivered),"","","",TEXT,{"delivered":r.delivered})
 			for note in w.ops.history:row(note,note,"Field log","Recovered during this expedition.","")
 
 func _shipment()->void:
@@ -350,6 +372,8 @@ func invoke(id:String,aux:bool)->void:
 		"packing":Packing.invoke(self,id,aux)
 		"orders":
 			if id=="haul":haul.open(self)
+			elif id=="orbital":child("port")
+			elif id=="surface":change_tab(1)
 			elif id=="industry":
 				var plant:Dictionary=w.career.industrial
 				if plant.is_empty():
@@ -361,7 +385,7 @@ func invoke(id:String,aux:bool)->void:
 						choose(i)
 						_reveal()
 						break
-			elif tab==2 and id.is_valid_int() and int(id)>=w.era() and int(id)<9:haul.open(self,"",int(id))
+			elif tab==2 and id.is_valid_int() and int(id)>=w.career.era and int(id)<9:haul.open(self,"",int(id))
 			elif id.begins_with("crew/"):
 				change_tab(4-tab)
 				var target:="design/crew_wing"

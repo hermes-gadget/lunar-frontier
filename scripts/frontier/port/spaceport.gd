@@ -6,6 +6,7 @@ const Site=preload("res://scripts/structures/launch_site.gd")
 const Plant=preload("res://scripts/structures/plant.gd")
 const Film=preload("res://scripts/frontier/port/flight.gd")
 const Vehicle=preload("res://scripts/vehicles/flight_art.gd")
+const Checklist=preload("res://scripts/frontier/port/checklist.gd")
 const PARTS:={"tanker":1,"oxygen_liquid":24,"hydrogen_liquid":24}
 const RANGE:=110.
 const AIRSIDE:={
@@ -114,11 +115,11 @@ func _pad(id:int=0)->int:
 	return chosen
 
 
-func _sources(id:int)->Array:
+func _sources(id:int,include_offline:=false)->Array:
 	var result:=[]
 	if id not in stations:return result
 	for m:Dictionary in w.net.machines.values():
-		if m.kind not in ["depot","tank"] or not w.works.power(m.id):continue
+		if m.kind not in ["depot","tank"] or not (include_offline or w.works.power(m.id)):continue
 		if m.pos.distance_to(stations[id].pos)<=RANGE:result.append(m)
 	return result
 
@@ -148,18 +149,36 @@ func _service_note(id:int)->String:
 	return "Within 110 m, power a hall, mission control, a depot and two tanks. Pad   /   20 kW   ·   %d °C   ·   %d °C sustained"%[ceili(m.heat),ceili(forecast.heat)]
 
 
+func _support(id:int,kind:String)->int:
+	var fallback:=0
+	var distance:=INF
+	for p:Dictionary in stations.values():
+		if p.kind!=kind:continue
+		var gap:float=p.pos.distance_to(stations[id].pos)
+		if gap>RANGE:continue
+		if _utility(p.id)=="":return p.id
+		if gap<distance:
+			fallback=p.id
+			distance=gap
+	return fallback
+
+
+func _obstruction(id:int)->int:
+	if w.geo.has_method("solid"):
+		for rise in range(4,125,4):
+			if w.geo.solid(stations[id].pos+Vector3.UP*rise):return rise
+	return 0
+
+
 func _block(id:int)->String:
 	if id not in manifests:return "Build a launch pad"
 	var fault:=_utility(id)
 	if fault!="":return fault
-	var pos:Vector3=stations[id].pos
 	for kind:String in ["assembly_hall","telemetry"]:
-		var reason:String="Power "+cards[kind].name+" within 110 m"
-		for p:Dictionary in stations.values():
-			if p.kind!=kind or p.pos.distance_to(pos)>RANGE:continue
-			reason=_utility(p.id)
-			if reason=="":break
-		if reason!="":return reason
+		var site:=_support(id,kind)
+		if not site:return "Power "+cards[kind].name+" within 110 m"
+		fault=_utility(site)
+		if fault!="":return fault
 	var tanks:=0
 	var depot:=false
 	for m:Dictionary in _sources(id):
@@ -167,9 +186,7 @@ func _block(id:int)->String:
 		else:depot=true
 	if not depot:return "Power a construction depot within 110 m"
 	if tanks<2:return "Power two cryogenic reservoirs within 110 m"
-	if w.geo.has_method("solid"):
-		for rise in range(4,125,4):
-			if w.geo.solid(pos+Vector3.UP*rise):return "Clear the space above the tower"
+	if _obstruction(id):return "Clear the space above the tower"
 	return ""
 
 
@@ -219,6 +236,10 @@ func _launch_hold(id:int)->String:
 	if issue!="":return issue
 	if not loaded(id):return "Finish loading the flight set and cryogens"
 	if flights==1 and not manifests[id].reloaded:return "Complete automatic turnaround after qualification"
+	return _crew_hold()
+
+
+func _crew_hold()->String:
 	if not w.sandbox and flights>0:
 		if w.career.era<8:return "Complete Gateway qualification"
 		if w.career.crew<3 or not w.career.staff_ok:return "Restore life support for all three specialists"
@@ -366,6 +387,9 @@ func draw(canvas:Control)->void:
 
 func populate(panel:Control)->void:
 	var id:=_pad(panel.context.get("id",0))
+	if panel.context.get("checklist",false):
+		Checklist.populate(self,panel,id)
+		return
 	panel.heading("Lunar spaceport","Harrier  /  %02d %s"%[flights,"flight" if flights==1 else "flights"],["Operations","Flight log"],false)
 	if panel.tab==1:
 		if history.is_empty():panel.row("info","No flights yet","Start with qualification","Complete the launch checklist on the Operations tab.","")
@@ -375,8 +399,9 @@ func populate(panel:Control)->void:
 			var note:="Replay over your current settlement. No cargo is spent."
 			if not id:note="Build a launch pad to replay this flight."
 			elif entry.pad not in manifests:note="Original pad removed. Replay from pad %d at no cost."%id
-			panel.row("replay_%d"%entry.flight,"Flight %02d   ·   %s"%[entry.flight,_title(entry.flight)],"Pad %d  ·  %d min"%[entry.pad,int(entry.elapsed/60.)],
-				"Delivered to orbit   /   "+cargo+"\n"+note,"Replay" if id else "")
+			var stamp:="%02dh %02dm"%[int(entry.elapsed/3600.),int(entry.elapsed/60.)%60]
+			panel.row("replay_%d"%entry.flight,"Flight %02d   ·   %s"%[entry.flight,_title(entry.flight)],"Pad %03d  ·  %s"%[entry.pad,stamp],
+				"Delivered to orbit   /   "+cargo+"\n"+note,"Replay" if id else "","","",panel.TEXT,{"spent":entry.spent,"note":note})
 		return
 	# The pad selector can change independently of the facility being serviced.
 	var site:int=panel.context.get("site",0)
@@ -399,7 +424,7 @@ func populate(panel:Control)->void:
 		"Next pad" if manifests.size()>1 else "")
 	var purpose:="Flight 03 sends Halcyon to Mars." if flights<3 else "The next tanker supplies a new orbital contract. Halcyon has departed."
 	panel.row("launch","Launch Harrier","Cleared for flight" if hold=="" else hold,
-		purpose+" Watch from the ground, control room or orbit. Change views during flight or skip to the handover.","Launch")
+		purpose+" Watch from the ground, control room or orbit. Change views during flight or skip to the handover.","Launch" if hold=="" else "Check hold","","",panel.TEXT,{"held":hold!=""})
 	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
 		"Refill this pad from nearby powered stock after each docking. Flight 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
 	var activity:="Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by"
@@ -410,7 +435,7 @@ func populate(panel:Control)->void:
 		var count:=0
 		for source:Dictionary in _sources(id):count+=int(source.stock.get(key,0))
 		panel.row("stock_"+key,w.net.items[key].name,"%d / %d loaded   ·   %d in stores"%[m.stock.get(key,0),PARTS[key],count],
-			"Feed solid parts by belt into the depot. Feed oxygen and hydrogen through separate pipes to the two cryogenic reservoirs.","")
+			"Feed solid parts by belt into the depot. Feed oxygen and hydrogen through separate pipes to the two cryogenic reservoirs.","Find stock")
 	if flights>=1 and not w.sandbox:
 		var active:bool=w.career.era>=8
 		var service:="Starts after Gateway"
@@ -420,7 +445,7 @@ func populate(panel:Control)->void:
 			service="Watch complete   ·   %d / 3 crew"%w.career.crew
 			note="Mars service certified. Keep all three specialists supplied for future contract launches."
 			if not w.career.staff_ok:service="Restore crew support"
-		panel.row("crew","Crew service",service,note,"")
+		panel.row("crew","Crew service",service,note,"Crew quarters")
 
 
 static func _title(number:int)->String:
@@ -432,6 +457,16 @@ static func _title(number:int)->String:
 
 
 func invoke(panel:Control,id:String,_aux:bool)->void:
+	if id.begins_with("stock_") and id.trim_prefix("stock_") in PARTS:
+		panel.child("sources",{"item":id.trim_prefix("stock_"),"exclude":0})
+		return
+	if id=="crew":
+		panel.child("orders")
+		panel.change_tab(4)
+		return
+	if panel.context.get("checklist",false):
+		Checklist.invoke(self,panel,id)
+		return
 	if id=="facility":
 		var site:int=panel.context.get("site",0)
 		if site in stations:
@@ -440,6 +475,13 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 		return
 	var uid:=_pad(panel.context.get("id",0))
 	if uid==0:return
+	if id=="launch" and panel.current().get("details",{}).get("held",false):
+		# A stale click on a diagnostic must never start a newly cleared flight.
+		if _launch_hold(uid).is_empty():panel.tip("Ready now. Select Launch to confirm.")
+		else:
+			panel.child("port",{"id":uid,"checklist":true})
+			Checklist.first_hold(panel)
+		return
 	if id=="launch" or id.begins_with("replay_"):
 		var error:=launch(uid,id!="launch",id.get_slice("_",1).to_int())
 		if error!="":w.report("Launch held",error)

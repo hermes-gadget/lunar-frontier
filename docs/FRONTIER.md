@@ -335,6 +335,8 @@ The industrial test measures the grid while the chiller runs. Check qualificatio
 
 ### Fly from a permanent spaceport
 
+Open **Spaceport → Launch Harrier → Check hold** to see every launch requirement. A fault selects its own row. Choose **Power and service** to inspect the breaker, or select a cargo line and **Find stock**. If the tanks are empty, **View recipes** lists ways to make that fluid. Back returns to your previous check. The pad still needs a separate launch command.
+
 Build a Harrier pad on level ground with a clear sky. Keep the integration hall, mission control, supply depot and separate cryogenic tanks within 110 m of the pad. The pad draws 20 kW even when idle. Inspect any of the three flight buildings in person and choose **Power and service** to open its breaker during shade. Restore all three before loading.
 
 Check the pad temperature and forecast on **Field desk → Spaceport**. A thermal trip at 90 °C stops ground service. It resets automatically below 45 °C. Fit a powered radiator on the same grid if the sustained temperature is too high.

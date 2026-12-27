@@ -1,4 +1,6 @@
 extends RefCounted
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const F:=preload("res://scripts/frontier/ui/folio.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 ## Actual generation and storage now, and a steady-load planning projection.
 const Outlook:=preload("res://scripts/frontier/industry/outlook.gd")
@@ -6,6 +8,9 @@ const GREEN:=Color("79e2ca")
 const BLUE:=Color("88bdfa")
 const GOLD:=Color("ffb575")
 const RED:=Color("ff8576")
+const FOREST:=Color("096450")
+const OCHRE:=Color("924119")
+const COBALT:=Color("265c89")
 var _key:=[]
 var _series:={}
 
@@ -147,67 +152,66 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 		_key=signature
 	if _series.is_empty():return
 	var s:=_series
-	var p:=rect.position+Vector2(29,32)
-	var width:=rect.size.x-58
-	var title_text:="Grid %03d    "%bus.id+("%d stations"%bus.members.size() if bus.members.size()>1 else "Standalone")
-	S.fit(b,p,title_text,27,width*.40,S.SHELL,b.strong)
+	var width:=rect.size.x
+	var count:="%d stations"%bus.members.size() if bus.members.size()>1 else "Standalone"
 	var details:="%.2f / %.2f kW served   ·   %.2f kW loss"%[bus.served,bus.request,bus.loss]
 	if s.local:details="Off-grid air system   ·   %.2f kW load"%bus.request
-	S.fit(b,p+Vector2(width,0),details,20,width*.59,S.SECOND,null,1.)
+	D.heading(b,rect,details,"Grid %03d"%bus.id,count)
 	var names:=["Generation","Demand","Reserve"]
 	var amounts:=["%.2f kW"%bus.generation,"%.2f kW"%s.kw,"%.0f%%"%(100.*s.stored/s.capacity) if s.capacity>0. else "None"]
-	_meters(b,Rect2(p+Vector2.DOWN*31.,Vector2(width,77.)),names,amounts,[GREEN,GOLD,BLUE if s.capacity>0. else S.MUTED])
-	var h:=clampf(rect.size.y-507.,115.,265.)
-	var inset:=134. if s.capacity>0. else 72.
-	_plot(b,Rect2(p+Vector2(72.,133.),Vector2(width-inset,h)),s)
-	p.y+=h+181.
+	_meters(b,Rect2(rect.position+Vector2.DOWN*135.,Vector2(width,77.)),names,amounts,[FOREST,OCHRE,COBALT if s.capacity>0. else D.NOTE])
+	var h:=clampf(rect.size.y-565.,183.,352.)
+	var display:=Rect2(rect.position+Vector2.DOWN*229.,Vector2(width,h))
+	b.draw_rect(display,D.DARK)
+	var plot:=display.grow_individual(-87.,-28.,-78. if s.capacity>0. else -22.,-50.)
+	_plot(b,plot,s)
+	var p:=Vector2(display.position.x,display.end.y+37.)
 	var d:Dictionary=s.recovery
 	var reserve:="%.2f / %.2f kWh   ·   draw %.2f / %.2f kW"%[d.stored,d.capacity,d.draw,bus.discharge]
 	if s.local:reserve="Cabin backup   %.2f / %.2f kWh"%[s.stored,s.capacity]
 	elif s.capacity==0.:reserve="No active banks   ·   store surplus for shade"
-	S.fit(b,p,reserve,22,width,BLUE,b.strong)
+	D.fit(b,p,reserve,22,width,COBALT,b.strong)
 	var margin:="Headroom   %+.2f kW   ·   %.2f kW bank rating"%[d.margin,d.rating]
 	if bus.bank_in+bus.accessory>.001:margin="Headroom   %+.2f kW   ·   %.2f kW charging"%[d.margin,bus.bank_in+bus.accessory]
-	if not s.local:S.fit(b,p+Vector2(0,32),margin,20,width,S.TEXT)
+	if not s.local:D.fit(b,p+Vector2(0,32),margin,20,width,D.INK)
 	p.y+=33.
 	var title:="Within forecast capacity"
 	var hint:="Projection uses current demand and line loss."
 	var next:=""
-	var ink:=GREEN
+	var ink:=FOREST
 	if s.local:
-		ink=BLUE if s.stored>.001 else RED
+		ink=COBALT if s.stored>.001 else D.RED
 		title="Reserve empty"
 		if s.stored>.001:title="Cabin power   ·   "+w.daylight.time_text(s.stored*3600./maxf(.001,s.kw))+" left"
 		hint="Connect external power or fit a portable cell."
 	elif not bus.shed.is_empty():
-		ink=RED
+		ink=D.RED
 		title=d.shed+"   ·   P0 served first"
 		hint=d.action
 		next=d.note
 	elif s.shortfall>=0.:
-		ink=GOLD
+		ink=OCHRE
 		title="Supply gap in "+w.daylight.time_text(s.shortfall)
 		hint="Red bands show a deficit at the current load."
 	if s.conditional and next.is_empty():next="Fuel cells use only reactants already on site."
-	S.rule(b,p+Vector2(0,15),width)
-	S.fit(b,p+Vector2(0,44),title,24,width,ink,b.strong)
-	S.fit(b,p+Vector2(0,77),hint,20,width,S.TEXT)
+	D.rule(b,p+Vector2(0,15),width)
+	D.fit(b,p+Vector2(0,44),title,24,width,ink,b.strong)
+	D.fit(b,p+Vector2(0,77),hint,20,width,D.INK)
 	var sky:String=w.daylight.explain(w,id).split("\n")[0]
 	var event:float=w.net.event_in()
 	sky+="   ·   "+("Storm now" if event<=0. else "Storm in "+w.daylight.time_text(event))
-	if not next.is_empty():S.fit(b,p+Vector2(0,106),next,19,width,S.SECOND)
-	S.fit(b,p+Vector2(0,142),sky,20,width,S.SECOND)
-	S.actions(b,Rect2(p.x,rect.end.y-83.,width,61.),entry)
+	if not next.is_empty():D.fit(b,p+Vector2(0,106),next,19,width,D.NOTE)
+	D.fit(b,p+Vector2(0,142),sky,20,width,D.NOTE)
+	F.actions(b,rect,entry)
 
 func _meters(b,r:Rect2,labels:Array,values:Array,colours:Array)->void:
 	var width:=r.size.x/3.
 	for i in 3:
 		var slot:=Rect2(r.position+Vector2.RIGHT*i*width,Vector2(width-4.,r.size.y))
-		b.draw_rect(slot,S.DEEP)
-		b.draw_rect(Rect2(slot.position,Vector2(5.,slot.size.y)),colours[i])
+		if i:b.draw_rect(Rect2(slot.position+Vector2.DOWN*4.,Vector2(1.6,slot.size.y-8.)),D.RULE)
 		var mid:=slot.get_center()
-		S.fit(b,mid-Vector2(0,17.),labels[i],20,width-22.,S.SECOND,null,.5)
-		S.fit(b,mid+Vector2(0,15.),values[i],25,width-22.,colours[i],b.strong,.5)
+		D.fit(b,mid-Vector2(0,17.),labels[i],20,width-22.,D.NOTE,null,.5)
+		D.fit(b,mid+Vector2(0,15.),values[i],30,width-22.,colours[i],D.TITLE,.5)
 
 func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	var w:Node=b.w
@@ -220,25 +224,26 @@ func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	var bank:bool=e.details.bank
 	var local:Dictionary=e.details.local
 	var backup:bool=local.get("charge",0.)>.001
-	var side:=clampf(r.size.y*.328,151.,221.)
+	D.heading(b,r,b.title,e.name,e.readout)
+	r=r.grow_individual(0,-140.,0,0)
+	var side:=clampf(r.size.y*.394,173.,268.)
 	var drawing:=Rect2(r.position,Vector2.ONE*side)
-	S.window(b,drawing)
-	S.reticle(b,drawing,34.)
+
 	var design:String=w.works.sites.get(id,{}).get("kind",m.kind)
 	if design in S.Prints.ORDER:S.Prints.draw(b,design,drawing.grow(-5.))
-	else:S.Marks.draw(b,"power",drawing.grow(-25.),S.SHELL)
+	else:S.Marks.draw(b,"power",drawing.grow(-25.),D.INK)
 	var p:=Vector2(drawing.end.x+26.,drawing.get_center().y)
 	var width:=r.end.x-p.x
-	var hue:=RED if id in bus.shed or m.tripped else (BLUE if backup else GREEN if m.powered else GOLD)
-	S.fit(b,p-Vector2(0.,53.),e.name,30,width,S.SHELL,b.strong)
-	S.fit(b,p-Vector2(0.,3.),e.note,23,width,hue,b.strong)
+	var hue:=D.RED if id in bus.shed or m.tripped else (COBALT if backup else FOREST if m.powered else OCHRE)
+	D.fit(b,p-Vector2(0.,53.),w.works.cards.get(design,{}).get("name",e.name),33,width,D.INK,D.TITLE)
+	D.fit(b,p-Vector2(0.,3.),e.note,23,width,hue,b.strong)
 	var priority:="Priority %d    /    %.1f °C"%[m.priority,m.heat]
-	S.fit(b,p+Vector2(0.,44.),priority,22,width,S.SECOND)
+	D.fit(b,p+Vector2(0.,44.),priority,22,width,D.NOTE)
 	var rail:=Rect2(r.position.x,drawing.end.y+24.,r.size.x,clampf(r.size.y*.155,76.,96.))
 	var supplied:float=m.kw if m.powered else 0.
 	var labels:=["Requested","Supplied","Grid loss"]
 	var values:=["%.2f kW"%m.kw,"%.2f kW"%supplied,"%.2f kW"%bus.loss]
-	var colours:=[GOLD,hue,S.SECOND]
+	var colours:=[OCHRE,hue,D.NOTE]
 	var meter:=hue
 	var percent:float=supplied/maxf(.001,m.kw)
 	var caption:="Demand supplied" if m.kw>0. else "No demand"
@@ -246,8 +251,8 @@ func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	if backup:
 		labels=["Stored","Capacity","Load"]
 		values=["%.2f kWh"%local.charge,"%.2f kWh"%local.capacity,"%.2f kW"%m.kw]
-		colours=[BLUE,S.SHELL,GOLD]
-		meter=BLUE
+		colours=[COBALT,D.INK,OCHRE]
+		meter=COBALT
 		percent=local.charge/local.capacity
 		caption="Cabin backup"
 		detail="Off-grid air system"
@@ -255,24 +260,24 @@ func equipment(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 		var spec:Array=w.net.Grid.STORAGE[m.kind]
 		labels=["Stored","Capacity","Discharge"]
 		values=["%.2f kWh"%m.charge,"%.2f kWh"%spec[0],"%.2f kW"%w.net.grid.bank_draw(id)]
-		colours=[BLUE,S.SHELL,GOLD]
-		meter=BLUE
+		colours=[COBALT,D.INK,OCHRE]
+		meter=COBALT
 		percent=m.charge/spec[0]
 		caption="Charge level"
 		detail="Grid %03d    /    %.2f kW rated discharge"%[bus.id,spec[2]]
 	elif source:
 		labels=["Generation","Grid output","Demand"]
 		values=["%.2f kW"%m.generation,"%.2f kW"%bus.generation,"%.2f kW"%bus.request]
-		colours=[GREEN,S.SHELL,GOLD]
-		meter=GREEN
+		colours=[FOREST,D.INK,OCHRE]
+		meter=FOREST
 		percent=m.generation/maxf(.001,bus.generation)
 		caption="Share of grid output"
 	_meters(b,rail,labels,values,colours)
 	var pos:=Vector2(r.position.x,rail.end.y+39.)
-	b.copy(pos,caption,22,S.SHELL,b.strong)
+	b.copy(pos,caption,22,D.INK,b.strong)
 	b.copy(pos+Vector2.RIGHT*r.size.x,"%.0f%%"%(percent*100.),22,meter,b.strong,1.)
-	S.band(b,Rect2(pos+Vector2.DOWN*25.,Vector2(r.size.x,12.)),percent,meter,24)
-	S.fit(b,pos+Vector2.DOWN*74.,detail,22,r.size.x,S.TEXT)
+	F.band(b,Rect2(pos+Vector2.DOWN*25.,Vector2(r.size.x,12.)),percent,meter,24)
+	D.fit(b,pos+Vector2.DOWN*74.,detail,22,r.size.x,D.INK)
 	var start:=pos.y+109.
 	var body:=Rect2(r.position.x,start,r.size.x,r.end.y-start)
 	notes.call(b,body,e.details.guidance)

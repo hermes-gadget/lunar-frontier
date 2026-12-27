@@ -2,6 +2,7 @@ extends RefCounted
 ## A linear diagram of the selected service. Its axis is distance along
 ## the recorded alignment. Room is the dispatcher's value after reserving
 ## space for vehicles already carrying cargo to the receiving stores.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 
@@ -21,14 +22,14 @@ static func picture(b,id:String)->Array:
 	if path in icons:return ["mark",icons[path]]
 	return []
 
-static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
+static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.page!="dispatch" or b.context.has("stage") or b.context.has("confirm"):return false
 	var d=b.w.freight.transit
 	var stop:bool=e.id.begins_with("stop/")
 	var service:=Links.service(b,e)
 	if not service or not service in d.lines:
 		if stop and d.stops.has(int(e.id.get_slice("/",1))):
-			_stop(b,r,e,d.stops[int(e.id.get_slice("/",1))],notes)
+			_stop(b,r,e,d.stops[int(e.id.get_slice("/",1))])
 			return true
 		return false
 	var line:Dictionary=d.lines[service]
@@ -36,31 +37,22 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	if not e.has("_route"):e._route=_snapshot(b,line)
 	var snapshot:Dictionary=e._route
 	var selected:int=int(e.id.get_slice("/",1)) if e.id.begins_with("car/") else 0
-	var header:=r.position
-	var mark:=Rect2(header,Vector2(84.,84.))
-	if stop:S.Prints.draw(b,line.kind,mark)
-	elif line.item!="":S.Parts.draw(b,line.item,mark)
-	else:S.Marks.draw(b,"crew",mark.grow(-10.),S.SHELL)
-	var ink:=S.SECOND
-	if stop:ink=S.READY if b.w.works.power(int(e.id.get_slice("/",1))) else S.LACK
-	elif (selected or e.id.begins_with("line/")) and snapshot.blocked:ink=S.LACK
-	var tag_width:float=minf(r.size.x*.31,b.measure(e.readout,21,b.strong)+12.) if e.readout!="" else 0.
-	var text:=header+Vector2(103.,22.)
-	S.fit(b,text,e.name,31,r.size.x-105.-tag_width,S.TEXT,b.strong)
-	S.fit(b,Vector2(r.end.x,text.y),e.readout,21,tag_width,S.SHELL,b.strong,1.)
-	S.fit(b,text+Vector2(0.,42.),e.note,23,r.size.x-112.,ink)
-	var h:=clampf(r.size.y*.355,172.,244.)
-	var rail:=Rect2(header+Vector2.DOWN*102.,Vector2(r.size.x,h))
+	var ink:=D.NOTE
+	if stop:ink=D.GREEN if b.w.works.power(int(e.id.get_slice("/",1))) else D.RED
+	elif (selected or e.id.begins_with("line/")) and snapshot.blocked:ink=D.RED
+	D.heading(b,r,e.note,e.name,e.readout,ink)
+	var h:=clampf(r.size.y*.302,188.,266.)
+	var rail:=Rect2(r.position+Vector2.DOWN*141.,Vector2(r.size.x,h))
 	_trace(b,rail,line,snapshot,selected,e.id.begins_with("line/"))
-	var counters:=Rect2(rail.position.x,rail.end.y+14.,rail.size.x,clampf(r.size.y*.127,61.,85.))
+	var counters:=Rect2(rail.position.x,rail.end.y+15.,rail.size.x,clampf(r.size.y*.106,69.,91.))
 	_figures(b,counters,line,snapshot)
-	var top:=counters.end.y+19.
+	var top:=counters.end.y+23.
 	var info:=Rect2(r.position.x,top,r.size.x,r.end.y-top)
 	var guidance:String=e.description
 	if stop and snapshot.cars:
 		var state:String=snapshot.cars[0].status
 		guidance="%s    /    %s"%[d.label(line.a)+" → "+d.label(line.b),state]+"\n"+guidance
-	notes.call(b,info,guidance)
+	D.note(b,info,guidance,23,D.INK)
 	return true
 
 static func _snapshot(b,line:Dictionary)->Dictionary:
@@ -80,7 +72,7 @@ static func _snapshot(b,line:Dictionary)->Dictionary:
 			"blocked":waiting>0 or (not empty and room==0),"aboard":freight}
 
 static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summary:bool)->void:
-	S.window(b,r)
+	b.draw_rect(r,D.DARK)
 	var d=b.w.freight.transit
 	var mid:=r.get_center()
 	var width:=r.size.x
@@ -109,11 +101,10 @@ static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summar
 		var lit:bool=b.w.works.power(id)
 		var image:=minf(99.,r.size.y-74.)
 		var box:=Rect2(side-Vector2.ONE*image*.5,Vector2.ONE*image)
-		b.draw_rect(box,S.DEEP)
 		S.Prints.draw(b,kind,box)
-		b.copy(Vector2(x2,r.position.y+30.),"FROM" if i==0 else "TO",19,S.SECOND,b.SMALL,.5)
+		b.copy(Vector2(x2,r.position.y+30.),"Origin" if i==0 else "Receiver",20,D.SILVER,b.strong,.5)
 		var bottom:=Vector2(x2,r.end.y-29.)
-		S.fit(b,bottom,d.label(id),22,141.,S.READY if lit else S.LACK,b.strong,.5)
+		S.fit(b,bottom,"%s %03d"%[d.CLASS[kind],id],22,154.,S.READY if lit else S.LACK,D.TITLE,.5)
 		var anchor:=start if i==0 else end
 		b.draw_circle(anchor,6.,S.READY if lit else S.LACK,true,-1.,true)
 	var groups:=[]
@@ -144,35 +135,38 @@ static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summar
 static func _figures(b,r:Rect2,line:Dictionary,data:Dictionary)->void:
 	var labels:=["At origin","Aboard","Free at receiver"]
 	var values:=[str(data.stock),str(data.aboard),str(data.room)]
-	var inks:=[S.SHELL if data.stock else S.LACK,S.SHELL,S.READY if data.room else S.LACK]
+	var inks:=[D.INK if data.stock else D.RED,D.INK,D.GREEN if data.room else D.RED]
 	if line.item=="":
 		labels=["Trains","Moving","Rides"]
 		values=[str(data.cars.size()),str(data.moving),str(line.get("passengers",0))]
-		inks=[S.SHELL,S.SHELL,S.READY]
+		inks=[D.INK,D.INK,D.GREEN]
 	var width:=r.size.x/3.
 	for i in 3:
 		var mid:=Vector2(r.position.x+width*(i+.5),r.get_center().y)
 		var p:=mid-Vector2(0.,16.)
-		S.fit(b,p,labels[i],20,width-14.,S.SECOND,null,.5)
-		S.fit(b,p+Vector2.DOWN*33.,values[i],27,width-14.,inks[i],b.strong,.5)
+		D.fit(b,p,labels[i],20,width-14.,D.NOTE,null,.5)
+		D.fit(b,p+Vector2.DOWN*33.,values[i],31,width-14.,inks[i],D.TITLE,.5)
 		if i:
 			var a:=Vector2(mid.x-width*.5,r.position.y+6.)
-			b.line(a,a+Vector2.DOWN*(r.size.y-12.),S.RIM,1.7)
-	S.rule(b,Vector2(r.position.x,r.end.y+2.),r.size.x,S.RIM)
+			b.line(a,a+Vector2.DOWN*(r.size.y-12.),D.RULE,1.7)
+	D.rule(b,Vector2(r.position.x,r.end.y+2.),r.size.x,D.RULE)
 
-static func _stop(b,r:Rect2,e:Dictionary,site:Dictionary,notes:Callable)->void:
-	var side:=minf(202.,r.size.y*.33)
-	var box:=Rect2(r.position,Vector2.ONE*side)
-	S.window(b,box)
-	S.reticle(b,box,32.)
-	S.Prints.draw(b,site.kind,box.grow(-4.))
-	var p:=Vector2(box.end.x+27.,box.get_center().y)
-	var w:=r.end.x-p.x
-	S.fit(b,p-Vector2(0.,45.),e.name,31,w,S.TEXT,b.strong)
-	S.fit(b,p,e.note,23,w,S.SECOND)
-	S.fit(b,p+Vector2(0.,42.),e.readout,20,w,S.MUTED,b.SMALL)
-	S.rule(b,r.position+Vector2.DOWN*(side+25.),r.size.x)
-	notes.call(b,r.grow_individual(0,-side-53.,0,0),e.description)
+static func _stop(b,r:Rect2,e:Dictionary,site:Dictionary)->void:
+	var w:Node=b.w
+	var live:bool=w.works.power(site.id)
+	D.heading(b,r,e.note,e.name,e.readout,D.GREEN if live else D.RED)
+	var side:=minf(325.,r.size.y*.38)
+	var image:=Rect2(r.position+Vector2.DOWN*143.,Vector2.ONE*side)
+	D.Prints.draw(b,site.kind,image)
+	var p:=Vector2(image.end.x+32.,image.position.y+side*.27)
+	var width:=r.end.x-p.x
+	var position:Vector3=site.pos
+	D.fit(b,p,"Powered" if live else "Offline",39,width,D.GREEN if live else D.RED,D.TITLE)
+	D.fit(b,p+Vector2(0,side*.23),"East  %+.0f m     /     North  %+.0f m"%[position.x,-position.z],24,width,D.INK)
+	D.fit(b,p+Vector2(0,side*.423),"Elevation  %+.0f m"%position.y,23,width,D.NOTE)
+	var area:=r.grow_individual(0,-side-171.,0,0)
+	D.rule(b,area.position,area.size.x)
+	D.note(b,area.grow_individual(0,-25.,0,0),e.description,23,D.INK)
 
 static func alignment(b,r:Rect2)->void:
 	# Use spare space below a short service list for the driven bends. A long
@@ -200,10 +194,10 @@ static func alignment(b,r:Rect2)->void:
 	var scale:=minf((plot.size.x-76.)/maxf(1.,bounds.size.x),(plot.size.y-64.)/maxf(1.,bounds.size.y))
 	var offset:=plot.get_center()-bounds.get_center()*scale
 	var path:=Transform2D(0.,Vector2.ONE*scale,0.,offset)*track
-	S.window(b,tile,S.BODY)
+	D.rule(b,tile.position,tile.size.x,D.STEEL)
 	S.reticle(b,plot,38.)
 	var label:String={"terminal":"Recorded drive","station":"Rail alignment","hopper":"Flight path"}.get(line.kind,"Alignment")
-	b.copy(tile.position+Vector2(22.,29.),label,23,S.SHELL,b.strong)
+	b.copy(tile.position+Vector2(10.,29.),label,27,D.LIGHT,D.TITLE)
 	b.copy(Vector2(tile.end.x-22.,tile.position.y+29.),"LINE %03d"%line.id,19,S.MUTED,b.SMALL,1.)
 	var north:=Vector2(plot.end.x-13.,plot.position.y+29.)
 	b.chevron(north-Vector2(0,11.),Vector2.UP,7.,S.SHELL,2.5)
