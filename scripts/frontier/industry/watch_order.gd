@@ -63,8 +63,11 @@ func check(w:Node)->String:
 		last_move=w.elapsed
 		snapshot=sample
 	if w.elapsed-last_move>=STALL:
-		var nearby:Dictionary=w.works.workshop_stock(w.actor.position).total
-		if Supply.shortfall(goals,nearby).is_empty():reason="Collect the finished parts from nearby machines"
+		var local:Dictionary=w.works.workshop_stock(w.actor.position)
+		if Supply.shortfall(goals,local.total).is_empty():
+			reason="Collect the finished parts from nearby machines"
+			for key in due:
+				if key in local.cases:reason="Inventory → Nearby   ·   collect from cases and machines"
 		elif diagnosis!="":reason="Order stalled   /   "+diagnosis
 		else:reason="No progress   /   Check recipes and delivery lines"
 	return reason

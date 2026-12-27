@@ -147,4 +147,58 @@ func workshop()->void:
 	m.stock.clear()
 	w.pilot.cargo.clear()
 	verify(w.ops.load_queue(id).contains("No matching"),"Differentiate missing parts")
+	m.stock.wire=1
+	var first:int=w.next_id
+	w.make_cache({"wire":3,"frame":2},w.actor.position+Vector3.LEFT*2.)
+	w.make_cache({"wire":1,"frame":4},w.actor.position+Vector3.RIGHT*13.)
+	w.book.rebuild()
+	if not verify(w.book.current().verb=="Check sources","Input shortage links to the stock list"):return
+	await pad(JOY_BUTTON_A)
+	var choice:Dictionary=w.book.current()
+	if not verify(w.book.page=="inputs" and choice.id=="wire" and choice.note=="5 needed   ·   0 carried   ·   5 stored","Exclude credited machine stock, count all external wire once"):return
+	await capture("06-needed")
+	await pad(JOY_BUTTON_X)
+	if not verify(w.book.page=="catalog" and not w.book.rows.is_empty(),"Find relevant production methods"):return
+	for recipe in w.book.rows:verify(w.net.recipes[recipe.id].outputs.has("wire"),"Only show wire producers")
+	await pad(JOY_BUTTON_B)
+	await pad(JOY_BUTTON_A)
+	if not verify(w.book.page=="sources" and w.book.current().id==str(first),"Nearest case is first"):return
+	await capture("07-nearest")
+	await pad(JOY_BUTTON_A)
+	verify(w.book.page=="transfer" and w.book.current().id=="stack/wire","Transfer focuses requested input")
+	for i in 3:await pad(JOY_BUTTON_B)
+	verify(w.book.page=="transfer" and w.book.subject()==id and w.book.current().id=="supply","Back to the original store command")
 	w.book.close()
+	w.pilot.cargo={"frame":3}
+	w.pilot.checklist={"item":"frame","n":5}
+	var nearby:Dictionary=works.workshop_stock(w.actor.position)
+	verify(nearby.stores.frame==3 and nearby.cases.frame==2 and nearby.total.frame==5,"Only reachable cases count towards production planning")
+	w.book.open("configure",{"id":id})
+	for i in 2:await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	verify(w.book.context.get("runs",{"missing":1}).is_empty() and w.book.current().id=="empty","Five local frames require no new production")
+	verify(works.available(w.actor.position).frame==3 and w.caches[first].stock.frame==2,"No loose cases spent on construction")
+	w.book.close()
+	await pipe_supply()
+
+func pipe_supply()->void:
+	at(110,14)
+	var source:int=w.next_id
+	w.pilot.cargo=works.cards.purifier.cost.duplicate()
+	if not verify(works.place([piece("purifier")])=="","Place purifier"):return
+	var sink:int=w.next_id
+	w.pilot.cargo=works.cards.electrolyser.cost.duplicate()
+	if not verify(works.place([piece("electrolyser",Vector3.RIGHT*10.)])=="","Place electrolyser"):return
+	w.actor.position=foundation+Vector3(5.,0.,5.)
+	w.net.machines[source].stock={"water":3}
+	if not verify(w.net.enqueue(sink,"hydrogen_only",2,8)=="","Order H₂"):return
+	w.book.open("inputs",{"id":sink})
+	verify(w.book.current().readout=="PIPE","Indicate the need for a pipe")
+	await pad(JOY_BUTTON_A)
+	if not verify(w.book.page=="sources" and w.book.current().verb=="Mark on visor","No hand transfer of fluids at any distance"):return
+	await pad(JOY_BUTTON_A)
+	verify(not w.book.visible and w.pilot.pin.get("site")==source and not w.pilot.cargo.has("water"),"Mark upstream machine")
+	if not verify(w.net.enqueue(source,"purifier",5,8)=="","Order water"):return
+	w.book.open("inputs",{"id":source})
+	verify(w.book.current().readout=="MINE ×5","An empty ore supply suggests extraction")
+	await pad(JOY_BUTTON_A)
+	verify(not w.book.visible and w.pilot.preferred=="ice" and w.wheel.seam and not w.returns.is_empty(),"Scan for an ice seam")

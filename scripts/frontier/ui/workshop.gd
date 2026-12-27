@@ -133,7 +133,7 @@ static func populate(b)->void:
 			if k not in eligible:continue
 			found=true
 			_amount(b,k,w.net.recipes[k],runs[k],true)
-		if not found:b.row("empty","No steps for this machine",w.works.target_name(pinned),"Local stock, nearby machine buffers and incoming parcels count first. Check On site in the parts planner. Move required goods to a depot or your pack.","")
+		if not found:b.row("empty","No steps for this machine",w.works.target_name(pinned),"Reachable cases, local stock, nearby machine buffers and incoming parcels count first. Check On site in the parts planner. Move required goods to a depot or your pack.","")
 		var pending:=_pending(b,m)
 		if pending.size()>1:
 			var confirm:bool=b.context.get("group",{})==pending

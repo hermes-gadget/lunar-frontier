@@ -167,7 +167,7 @@ func populate()->void:
 				row(str(m),"%d minute%s"%[m,"" if m==1 else "s"],"Advance at up to 60×","Stay still during a shift. Power, production, air and transport continue. Interact to stop. Solar event in %d s."%w.net.event_in(),"Start shift")
 		"port":w.port.populate(self)
 		"dispatch":w.freight.transit.populate(self)
-		"locator","sources":Locator.populate(self)
+		"locator","sources","inputs":Locator.populate(self)
 		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.populate(self)
 		"inventory","transfer","craft","equipment","vehicle":stores.populate(self)
 		_:maker.populate(self)
@@ -384,7 +384,7 @@ func invoke(id:String,aux:bool)->void:
 		"dispatch":w.freight.transit.invoke(self,id,aux)
 		"build","links","tools","selection","earth","blueprints","template","hotbar","filter":projects.invoke(self,id,aux)
 		"inventory","transfer","craft","equipment","vehicle":stores.invoke(self,id,aux)
-		"locator","sources":Locator.invoke(self,id,aux)
+		"locator","sources","inputs":Locator.invoke(self,id,aux)
 		_:maker.invoke(self,id,aux)
 
 func has_amount()->bool:

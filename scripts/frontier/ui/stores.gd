@@ -76,7 +76,8 @@ func _queued(b,id:int)->void:
 	if count:description+="\n\nLoad now    /    "+w.goods(proposal.ready)
 	if not proposal.due.is_empty():description+="\n\nQueue still needs    /    "+w.goods(proposal.due)
 	description+="\n\nKeep space for the next batch. Supply fluids by pipe."
-	b.row("supply","Store queued inputs",note,description,"Load from pack" if count else "","","%d free"%buffer.free,b.OKAY if count or proposal.due.is_empty() else b.WARN)
+	var action:="Load from pack" if count else "Check sources" if not proposal.due.is_empty() else ""
+	b.row("supply","Store queued inputs",note,description,action,"Check sources" if count else "","%d free"%buffer.free,b.OKAY if count or proposal.due.is_empty() else b.WARN)
 
 func populate(b)->void:
 	var w:Node=b.w
@@ -232,7 +233,9 @@ func invoke(b,k:String,aux:bool)->void:
 				var message:String=w.ops.collect_tracked(b.current().get("quote",{}))
 				if b.page=="transfer" and b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
 				b.tip(message)
-		"supply":b.tip(w.ops.load_queue(b.subject()))
+		"supply":
+			if aux or b.current().verb=="Check sources":b.child("inputs",{"id":b.subject()})
+			else:b.tip(w.ops.load_queue(b.subject()))
 		"board":
 			b.close()
 			if w.freight.driving:w.freight.leave()

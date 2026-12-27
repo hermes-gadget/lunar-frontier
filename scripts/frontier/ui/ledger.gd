@@ -42,7 +42,7 @@ func open(which:String,args:Dictionary={},nested:=false)->void:
 	message=""
 	show()
 	clear_page()
-	var saved:Dictionary=_places.get(which,{})
+	var saved:Dictionary={} if context.has("output") else _places.get(which,{})
 	if not saved.is_empty():
 		tab=saved.tab
 		top=saved.top
@@ -57,7 +57,7 @@ func open(which:String,args:Dictionary={},nested:=false)->void:
 	w.set_pointer(true)
 
 func _remember()->void:
-	if page in ["build","catalog","research","reference"] and query.is_empty() and not current().is_empty():
+	if page in ["build","catalog","research","reference"] and not context.has("output") and query.is_empty() and not current().is_empty():
 		_places[page]={"tab":tab,"top":top,"id":current().id}
 
 func close()->void:

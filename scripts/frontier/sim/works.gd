@@ -135,6 +135,11 @@ func available(pos:Vector3,remote:=0)->Dictionary:
 func workshop_stock(pos:Vector3)->Dictionary:
 	var stores:=available(pos)
 	var buffers:={}
+	var cases:={}
+	# A case can prevent duplicate manufacturing while it remains
+	# in reach. Construction still requires a real transfer.
+	for c in w.caches.values():
+		if pos.distance_squared_to(c.pos)<81.:Supply.add(cases,c.stock)
 	var receipts:={}
 	for m in w.net.machines.values():
 		if m.kind=="consumer" or m.pos.distance_squared_to(pos)>Supply.RADIUS*Supply.RADIUS:continue
@@ -146,7 +151,8 @@ func workshop_stock(pos:Vector3)->Dictionary:
 		for p in line.packets:buffers[p.item]=int(buffers.get(p.item,0))+1
 	var total:Dictionary=stores.duplicate()
 	Supply.add(total,buffers)
-	return {"stores":stores,"buffers":buffers,"total":total}
+	Supply.add(total,cases)
+	return {"stores":stores,"buffers":buffers,"cases":cases,"total":total}
 
 const SUITES:={
 	"quarters":{"title":"Furnished living module","parts":["room","bunk","mess"]},

@@ -150,13 +150,15 @@ One possible layout uses a shared depot, a smelter, a press and a precision cell
 
 Take the chassis, both motors and a rim upgrade to a clear patch of ground or build within 22 m of their depot. Place Kestrel from Vehicles. Brake to a stop before exiting.
 
-The planner's **On site** tab includes nearby machines and incoming parcels. A **Collect** label means enough parts are nearby, but you need to move them out of the equipment. Construction draws only from your backpack, parked Kestrel and depots.
+The planner's **On site** tab counts machines and incoming parcels within 22 m, plus field and recovery cases within 9 m. A **Collect** label means enough parts are nearby. Collect the parts or wait for their delivery before building. Construction draws only from your backpack, parked Kestrel and depots.
 
 ### Loading and scheduling a job
 
 If a job is waiting for a part in the same queue, select the job that makes that part and choose **Run next / Move**. Use **Run next** to put it first, or select the job it should follow. A machine that has already taken ingredients finishes its current cycle before changing tools. Any remaining cycles resume after the urgent job.
 
 Choose **Queue inputs** at a machine, or open **Cargo access → Store**. **Store queued inputs** previews what can move from your pack for all orders, including later ingredients. The buffer shows stored parts, space held for the current batch, inbound parcels and free slots. The calculation credits useful products made earlier in the queue and protects space for the next cycle. If the buffer is full, take the outputs or wait for a belt to carry them away.
+
+Use **Check sources** to see how many of each missing part you carry, how many are stored elsewhere and how many you still need to make. **Locations** opens the nearest supply first. You can take parts within reach, mark a distant store, or mark a fluid source to plan a pipe. Stock in another machine may be needed by its own orders. Select **View methods** to compare recipes for that part, or **Scan seam** to search for a raw material. Back returns to the selected input.
 
 Open a depot's **Intake limits** to cap a material, pause new intake or lift the restriction. Use the D-pad, arrows or the on-screen controls to set an exact count. An existing pile can be larger than the new cap. Parcels already on the conveyor may still arrive. The limit is copied into a blueprint.
 

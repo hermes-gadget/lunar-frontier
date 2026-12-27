@@ -214,6 +214,14 @@ func populate(b)->void:
 			b.row("remove","Disconnect","Refund materials","The delivered items stay in place. Recover packets still in transit.","Confirm" if b.context.get("confirm",false) else "Review")
 		"configure":Workshop.populate(b)
 		"catalog":
+			if b.context.has("output"):
+				var product:String=b.context.output
+				b.heading(w.item(product),"Process index    /    Methods for this material",[])
+				for r in w.net.recipes.values():
+					if r.outputs.has(product):_recipe(b,r)
+				if b.rows.is_empty() and b.query.is_empty():
+					b.row("none","No production method","Field acquisition","Look for this item while exploring.","")
+				return
 			var labels:=["All","Unlocked","Recovered"]
 			var areas:=[]
 			for r in w.net.recipes.values():
@@ -258,7 +266,8 @@ func populate(b)->void:
 				for k in goals:
 					var ready:bool=not plan.required.has(k)
 					var collect:bool=ready and local.stores.get(k,0)<goals[k]
-					var detail:="Stock is counted once for the whole order. Collect parts in machines or on lines before building. Plan a single component to compare methods."
+					var detail:="Stock is counted once for the whole order. Collect parts in cases and machines before building. Wait for incoming parcels to arrive."
+					if k in local.cases:detail+="\n\n%d in cases within reach    /    Inventory → Nearby"%local.cases[k]
 					var tag:="COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
 					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock" if not w.net.items[k].fluid else "",tag,b.OKAY if ready and not collect else b.WARN)
 			elif b.tab==2:
@@ -276,7 +285,7 @@ func populate(b)->void:
 			else:
 				for k in available:
 					var used:int=plan.used.get(k,0)
-					var details:="Within 22 m\nPack, parked rover and depots   %d\nMachines and incoming parcels   %d\n\nUsed in this estimate    %d\nLeft over    %d\n\nCollect machine stock before construction. Planning never moves inventory."%[local.stores.get(k,0),local.buffers.get(k,0),used,available[k]-used]
+					var details:="Within 22 m\nPack, parked rover and depots   %d\nMachines and incoming parcels   %d\nCases within 9 m   %d\n\nUsed in this estimate    %d\nLeft over    %d\n\nCollect cases and machine stock before building."%[local.stores.get(k,0),local.buffers.get(k,0),local.cases.get(k,0),used,available[k]-used]
 					b.row(k,w.item(k),"%d used by this plan"%used,details,"","","×%d"%available[k])
 		"grid":b.power.rows(b)
 		"loads":b.power.loads(b)
@@ -387,7 +396,7 @@ func invoke(b,k:String,aux:bool)->void:
 				"remove":_remove(b,id)
 		"catalog":
 			var r:Dictionary=w.net.recipes[k]
-			var key:String=r.outputs.keys()[0]
+			var key:String=b.context.get("output",r.outputs.keys()[0])
 			if r.era>w.era() or (r.alternate and not w.net.learned.has(k) and not w.sandbox):b.tip("Requires "+w.career.ERAS[r.era]+(" and instrument analysis" if r.alternate else ""))
 			else:b.child("plan",{"item":key,"preferred":{key:k}})
 		"plan":
