@@ -12,6 +12,10 @@ EVA boots and Kestrel tyres leave temporary impressions in the soil. The particl
 
 Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible use **Tab** or **X** to limit the pulse to permanent seams. Leave that switch off to include hand samples. Tap the scanner again to repeat the pulse. Compare results on the map. A pulse is temporary, a pin stays with you.
 
+Pick a sector with the mouse or right stick. For one step at a time, use the scroll wheel, arrow keys or D-pad. The numbered keys around the rim jump straight to an option. To confirm before releasing, click or press **Enter** or **A**. Right-click or press **B** to cancel. The field kit wheel uses the same controls.
+
+The central readout shows how many units are in your pack, how many are stored at other sites and how far away the nearest stack is.
+
 While holding the wheel, press **F** or **Y** to find stored units of the selected mineral. A pulse still looks for workable deposits. If you have already shipped a closer supply, the visor points out the distance to your stock.
 
 **Field desk → Stock finder** also searches manufactured components. Choose a stack to see the locations in distance order. Mark one on the visor, then open the hold in person. A pin saves the location, without reserving goods. Only loose solids in field cases, parked Kestrels, depots and machines appear. Supplies committed to a batch or travelling on a belt remain with the order. The parts planner also has **Find stock** on missing inputs and components.

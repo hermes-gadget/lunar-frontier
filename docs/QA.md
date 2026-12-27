@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Field wheels.** The new campaign on Low passed 30 checks on the three-material dial. A Low continuation at Gateway passed 27 on the eight-material dial. Each switched between mouse, number keys, right stick and D-pad, cancelled a selection, confirmed a tool, toggled seams and checked the threshold at the edge of a sector. A D-pad selection persisted with the stick held down. Hardware input remains a separate check.
+
 **Flight electronics.** The Low campaign continued from cold storage through `polymer`, `film_stock`, `avionics` and `flight_racks`. All 172 input and save checks passed. The crew delivered two flight racks and a guidance unit from the original yard to open Gateway. The on-site run ended at 26,188 seconds of colony time including accelerated shifts. First-time player duration still needs separate measurement.
 
 A separate 31-check placement scenario selected a recipe, adjusted and reset its production limit, placed two chemical works in succession, reloaded and sampled a station. The copy inherited the process. The original stations alone had orders. A sight line exactly on a shared terrain edge placed the second machine at the intended grid point.

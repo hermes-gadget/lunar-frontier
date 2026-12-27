@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="960" height="960" fill="none" stroke="#fff" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Row 0 -->
+  <g id="orders" transform="translate(0 0)"><path d="M10 6H6V28H26V6H22 M12 4H20V9H12Z M10 17L14 21L22 13 M11 25H21"/></g>
+  <g id="craft" transform="translate(32 0)"><path d="M10 10L28 27 M12 20L4 28 M20 12L23 9L24 5L28 3L29 4L27 8L23 9 M3 12L11 4L18 5L14 8L6 16Z"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M2 12L11 3L16 8L7 17Z M11 13L14 10L30 26L26 30Z"/></g>
+  <g id="inventory" transform="translate(64 0)"><path d="M3 10L16 4L29 10V23L16 29L3 23Z M3 10L16 16L29 10 M16 16V29 M10 13L23 7"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M8 13L11 14V19L8 18Z"/></g>
+  <g id="locator" transform="translate(96 0)"><path d="M16 3V9 M16 23V29 M3 16H9 M23 16H29"/><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="3.2" stroke="none" fill="#fff"/></g>
+  <g id="packing" transform="translate(128 0)"><path d="M9 4H27V15H9Z M5 7V12 M5 20V25 M10 10H15 M11 21H17 M11 26H15 M20 23L23 26L29 19"/></g>
+  <g id="build" transform="translate(160 0)"><path d="M8 28L16 8L24 28 M5 15Q16 24 27 15 M16 3V6"/><circle cx="16" cy="7" r="3.5"/></g>
+  <g id="blueprints" transform="translate(192 0)"><path d="M4 8C4 3 11 3 11 8V25C11 20 4 20 4 25Z M4 25Q4 28 8 28H28V8H12 M16 13H23V21H20 M16 22V17H19"/></g>
+  <g id="links" transform="translate(224 0)"><path d="M5 6H10V11H5Z M22 21H27V26H22Z M15 6H23Q28 6 28 11Q28 16 23 16H9Q4 16 4 21Q4 26 9 26H17"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M3 4H12V13H3Z M20 19H29V28H20Z"/></g>
+  <g id="atlas" transform="translate(256 0)"><path d="M4 8L12 4L20 8L28 4V24L20 28L12 24L4 28Z M12 4V14 M12 20V24 M20 8V12 M20 18V28 M8 21L12 17L16 18L23 12"/><circle cx="23" cy="12" r="2" stroke="none" fill="#fff"/></g>
+  <g id="catalog" transform="translate(288 0)"><path d="M4 8H11V15H4Z M21 4H28V11H21Z M21 21H28V28H21Z M11 12H16V8H20 M16 12V24H20"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M3 7H12V16H3Z"/></g>
+  <!-- Row 1 -->
+  <g id="grid" transform="translate(0 32)"><path d="M4 5V27H29 M8 18L13 12L18 17L27 7 M9 24V22 M15 24V19 M21 24V18 M27 24V14"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M22 5H29V12Z"/></g>
+  <g id="sites" transform="translate(32 32)"><path d="M3 26H29 M5 26V16L10 11H14L19 16V26 M10 26V20H14V26 M21 12H25L28 16V22 M23 12V4 M19 4H27"/></g>
+  <g id="research" transform="translate(64 32)"><path d="M11 4H21 M13 5V13L5 25L7 28H25L27 25L19 13V5 M10 19H22"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M8 26L11 21H21L24 26H8Z"/><circle cx="14" cy="24" r="2" stroke="none" fill="#fff"/><circle cx="10" cy="10" r="1.4" stroke="none" fill="#fff"/><circle cx="23" cy="14" r="1.4" stroke="none" fill="#fff"/></g>
+  <g id="dispatch" transform="translate(96 32)"><path d="M9 25L5 29 M23 25L27 29 M8 4H24L26 9V22L23 25H9L6 22V9Z M7 16H25 M9 9H23 M16 9V16"/><circle cx="11" cy="20.5" r="1.8" stroke="none" fill="#fff"/><circle cx="21" cy="20.5" r="1.8" stroke="none" fill="#fff"/></g>
+  <g id="port" transform="translate(128 32)"><path d="M11 20H21V11L16 3L11 11Z M11 14L6 19V24L11 21 M21 14L26 19V24L21 21 M16 24V29"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M10 21H22V24H10Z"/><circle cx="16" cy="13" r="2.25" stroke="none" fill="#fff"/></g>
+  <g id="shift" transform="translate(160 32)"><path d="M16 8V16L22 19 M4 16H6 M26 16H28 M16 26V28"/><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="1.8" stroke="none" fill="#fff"/></g>
+  <g id="reference" transform="translate(192 32)"><path d="M16 9V27 M4 5Q10 4 16 9Q22 4 28 5V24Q22 23 16 27Q10 23 4 24Z M8 11L12 12 M8 16L12 17 M20 12L24 11 M20 17L24 16"/></g>
+  <g id="earth" transform="translate(224 32)"><path d="M18 4L28 14 M22 10L13 19 M10 15L4 21V28H11L17 22Z M11 28L13 26 M20 23L23 26L25 25L29 28"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M3 24L8 29H3Z"/></g>
+  <g id="scanner" transform="translate(256 32)"><path d="M16 16L28 5 M28 13V20 M25 24Q21 29 15 28 M10 27Q4 24 4 16Q4 4 16 4L20 5 M9 16Q9 9 16 9 M23 16Q23 23 16 23"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M17 16L24 17L22 12Z"/><circle cx="16" cy="16" r="2.6" stroke="none" fill="#fff"/></g>
+  <g id="dismantle" transform="translate(288 32)"><path d="M5 7L16 3L27 7L16 12Z M5 7V23L13 27 M16 12V17 M27 7V14 M21 19L29 27 M29 19L21 27"/></g>
+  <!-- Row 2 -->
+  <g id="mast" transform="translate(0 64)"><path d="M10 29L16 12L22 29 M13 23H19 M11 7Q7 12 11 17 M21 7Q25 12 21 17 M7 4Q0 12 7 20 M25 4Q32 12 25 20"/><circle cx="16" cy="12" r="2.7" stroke="none" fill="#fff"/></g>
+  <g id="jet" transform="translate(32 64)"><path d="M4 10L8 5L12 10V20H4Z M20 10L24 5L28 10V20H20Z M12 11H20 M12 16H20 M8 24V29 M24 24V29 M5 24V26 M27 24V26"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M3 19H13V22H3Z M19 19H29V22H19Z"/></g>
+  <g id="seam" transform="translate(64 64)"><path d="M3 12L9 9L14 10L18 6L25 8L29 6 M3 23L10 20L16 22L21 19L29 20 M4 28L11 25"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M3 16L10 13L15 14L19 10L26 12L29 10V15L22 16L16 19L10 17L3 19Z"/></g>
+  <g id="oxygen" transform="translate(96 64)"><path d="M13 10Q13 4 8 4Q3 4 3 10V20Q3 26 8 26Q13 26 13 20Z M19 18Q19 14 23 14Q27 14 27 18C27 21 19 24 19 28H28"/></g>
+  <g id="battery" transform="translate(128 64)"><path d="M3 9H25V23H3Z"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M27 13H30V19H27Z M6 12H10V20H6Z M12 12H16V20H12Z M18 12H22V20H18Z"/></g>
+  <g id="pack" transform="translate(160 64)"><path d="M8 8L11 5H21L24 8V28H8Z M13 5V3H19V5 M8 13H24 M12 18H20V24H12Z M5 14H3V24H5 M27 14H29V24H27"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M12 11H20V15H12Z"/></g>
+  <g id="sun" transform="translate(192 64)"><path d="M25.50,16.00 29.00,16.00M22.72,22.72 25.19,25.19M16.00,25.50 16.00,29.00M9.28,22.72 6.81,25.19M6.50,16.00 3.00,16.00M9.28,9.28 6.81,6.81M16.00,6.50 16.00,3.00M22.72,9.28 25.19,6.81"/><circle cx="16" cy="16" r="6"/></g>
+  <g id="sample" transform="translate(224 64)"><path d="M12 5H27V20H23 M5 12H20V27H5Z M12 5V8 M9 20H16 M12.5 16.5V23.5"/></g>
+  <g id="settings" transform="translate(256 64)"><path d="M4 8H10 M16 8H28 M4 16H19 M25 16H28 M4 24H8 M14 24H28"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M9 4.5H16V11.5H9Z M18 12.5H25V19.5H18Z M7 20.5H14V27.5H7Z"/></g>
+  <g id="desk" transform="translate(288 64)"><path d="M3 6H29V23H3Z M12 28H20 M16 23V28 M8 11L11 14L8 17 M15 17H21"/></g>
+  <!-- Row 3 -->
+  <g id="available" transform="translate(0 96)"><path d="M4 5H13V14H4Z M19 5H28V14H19Z M4 19H13V28H4Z M18 23L21 26L29 18"/></g>
+  <g id="home" transform="translate(32 96)"><path d="M3 26V13L9 7H22L28 13V26Z M8 26V16L10 14H15L17 16V26 M21 15H24V19H21 M6 29V26 M25 29V26"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M9 3H22V5H9Z"/></g>
+  <g id="structure" transform="translate(64 96)"><path d="M4 7H28V25H4Z M4 7L16 25L28 7 M4 25L10 16 M22 16L28 25"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M3 4H29V8H3Z M3 24H29V28H3Z"/></g>
+  <g id="production" transform="translate(96 96)"><path d="M3 26V12L11 17V12L19 17L21 5H26L29 26Z M8 21H10 M15 21H17 M22 21H24 M21 10H26"/></g>
+  <g id="power" transform="translate(128 96)"><path stroke="none" fill="#fff" fill-rule="evenodd" d="M17 2H26L19 13H28L10 31L14 19H5Z"/></g>
+  <g id="logistics" transform="translate(160 96)"><path d="M7 17H25C31 17 31 26 25 26H7C1 26 1 17 7 17Z M8 5H17V13H8Z M21 9H28 M25 6L28 9L25 12"/><circle cx="8" cy="21.5" r="2" stroke="none" fill="#fff"/><circle cx="16" cy="21.5" r="2" stroke="none" fill="#fff"/><circle cx="24" cy="21.5" r="2" stroke="none" fill="#fff"/></g>
+  <g id="favourites" transform="translate(192 96)"><path d="M16 3L20 12L29 13L22 19L24 28L16 23L8 28L10 19L3 13L12 12Z"/></g>
+  <g id="recent" transform="translate(224 96)"><path d="M4 5V12H11 M5 11A12 12 0 1 1 5 21 M16 9V16L22 20"/></g>
+  <g id="access" transform="translate(256 96)"><path d="M3 25H10V19H16V13H22V7H29 M3 18L15 6 M8 6H15V13"/></g>
+  <g id="pressure" transform="translate(288 96)"><path d="M5 23A12 12 0 1 1 27 23 M3 17H7 M7 9L10 12 M16 5V9 M25 9L22 12 M25 17H29 M10 27H22 M16 18L22 12"/><circle cx="16" cy="18" r="3" stroke="none" fill="#fff"/></g>
+  <!-- Row 4 -->
+  <g id="furnishings" transform="translate(0 128)"><path d="M4 16H9V21H23V16H28V26H4Z M7 16V9L10 6H22L25 9V16 M7 26V29 M25 26V29 M16 6V17"/></g>
+  <g id="vehicles" transform="translate(32 128)"><path d="M3 20V12H16L20 7H25L29 15V21H28 M23 7V14H28 M3 17H18 M3 12V8H13V12"/><circle cx="8" cy="23" r="3.2"/><circle cx="16" cy="23" r="3.2"/><circle cx="24" cy="23" r="3.2"/></g>
+  <g id="utilities" transform="translate(64 128)"><path d="M5 11L13 3L21 11 M8 9L4 13L8 17L12 13 M14 16L26 28L29 25L17 13 M20 4L28 12 M25 16L28 13 M5 28L12 21"/></g>
+  <g id="weight" transform="translate(96 128)"><path d="M9 12H23L28 27H4Z"/><circle cx="16" cy="8" r="4"/></g>
+  <g id="belt" transform="translate(128 128)"><path d="M8 11H24A6 6 0 0 1 24 23H8A6 6 0 0 1 8 11Z M10 7H23 M20 4L23 7"/><circle cx="9" cy="17" r="2.5" stroke="none" fill="#fff"/><circle cx="16" cy="17" r="2.5" stroke="none" fill="#fff"/><circle cx="23" cy="17" r="2.5" stroke="none" fill="#fff"/></g>
+  <g id="lift" transform="translate(160 128)"><path d="M4 6V27H19V6 M8 15H15V22H8Z M25 4V26 M21 8L25 4L29 8 M21 22L25 26L29 22"/></g>
+  <g id="pipe" transform="translate(192 128)"><path d="M4 10H20V6H28V16L24 20H10V24H4Z M7 6V27 M25 5V22"/></g>
+  <g id="filter" transform="translate(224 128)"><path d="M4 6H28L19 17V24L13 28V17Z"/></g>
+  <g id="crew" transform="translate(256 128)"><path d="M5 27V23L10 18H19L24 23V27 M22 7Q27 12 22 15 M25 19L29 23V27"/><circle cx="14.5" cy="10" r="5"/></g>
+  <g id="lock" transform="translate(288 128)"><path d="M6 14H26V28H6Z M10 13V10A6 6 0 0 1 22 10V13 M16 21V23"/><circle cx="16" cy="20" r="2.3" stroke="none" fill="#fff"/></g>
+  <!-- Row 5 -->
+  <g id="search" transform="translate(0 160)"><path d="M21 21L28 28"/><circle cx="13" cy="13" r="9.5"/></g>
+  <g id="back" transform="translate(32 160)"><path d="M27 16H5L15 6 M5 16L15 26"/></g>
+  <g id="forward" transform="translate(64 160)"><path d="M5 16H27L17 6 M27 16L17 26"/></g>
+  <g id="close" transform="translate(96 160)"><path d="M6 6L26 26 M6 26L26 6"/></g>
+  <g id="check" transform="translate(128 160)"><path d="M4 17L12 25L28 7"/></g>
+  <g id="pinned" transform="translate(160 160)"><path d="M15 4L28 17 M17 6L10 13L5 12L20 27L19 22L26 15 M12 20L4 28"/></g>
+  <g id="swap" transform="translate(192 160)"><path d="M4 10H28L22 4 M28 22H4L10 28"/></g>
+  <g id="more" transform="translate(224 160)"><path d="M16 5V27 M5 16H27"/></g>
+  <g id="less" transform="translate(256 160)"><path d="M5 16H27"/></g>
+  <g id="rotate" transform="translate(288 160)"><path d="M4 8V16H12 M4 16A12 12 0 1 1 13 28 M13 16L16 13L19 16L16 19Z"/></g>
+  <!-- Row 6 -->
+  <g id="config" transform="translate(0 192)"><path d="M12 4V8L9 10L5 8L2 15L6 17V20L4 23L10 28L14 24H18L22 28L28 23L26 20V17L30 15L27 8L23 10L20 8V4Z"/><circle cx="16" cy="16" r="4"/></g>
+  <g id="repeat" transform="translate(32 192)"><path d="M4 16V14L9 9H27L22 4 M28 16V18L23 23H5L10 28 M22 14L27 9 M5 23L10 18"/></g>
+  <g id="batch" transform="translate(64 192)"><path d="M5 20H12V27H5Z M20 20H27V27H20Z M12 6H20V14H12Z"/></g>
+  <g id="queue" transform="translate(96 192)"><path d="M4 6H19 M4 13H17 M4 20H13 M4 27H10 M21 17V22H25"/><circle cx="22" cy="21" r="8"/></g>
+  <g id="pace" transform="translate(128 192)"><path d="M4 23V16A12 12 0 0 1 28 16V23 M16 16L24 9 M8 16H4 M10 10L8 8 M16 8V4 M24 16H28 M7 27H25"/><circle cx="16" cy="16" r="3" stroke="none" fill="#fff"/></g>
+  <g id="temperature" transform="translate(160 192)"><path d="M12 18V7A4 4 0 0 1 20 7V18A7 7 0 1 1 12 18Z M16 14V22 M24 8H28 M24 13H27"/><circle cx="16" cy="23" r="3" stroke="none" fill="#fff"/></g>
+  <g id="switch" transform="translate(192 192)"><path d="M16 3V17 M10 7A11 11 0 1 0 22 7"/></g>
+  <g id="trace" transform="translate(224 192)"><path d="M5 16H10L14 5L18 26L22 16H28"/></g>
+  <g id="inputs" transform="translate(256 192)"><path d="M4 7H11L20 16L11 25H4 M4 16H26L21 11 M26 16L21 21"/></g>
+  <g id="service" transform="translate(288 192)"><path d="M20 4Q11 4 12 13L4 21L4 25L7 28L11 28L19 20Q28 21 28 12L23 14L18 9Z"/><circle cx="9" cy="23" r="2" stroke="none" fill="#fff"/></g>
+  <!-- Row 7 -->
+  <g id="haul" transform="translate(0 224)"><path d="M3 24V8H17V21 M17 11H24L29 17V24H27 M21 12V17H28 M13 24H19"/><circle cx="9" cy="24" r="3.5"/><circle cx="23" cy="24" r="3.5"/></g>
+  <g id="collect" transform="translate(32 224)"><path d="M4 17L7 9H11 M21 9H25L28 17V26H4V17 M5 17H10L13 21H19L22 17H27 M16 3V15L12 11 M16 15L20 11"/></g>
+  <g id="deposit" transform="translate(64 224)"><path d="M4 18V27H28V18 M16 5V21 M10 15L16 21L22 15"/></g>
+  <g id="withdraw" transform="translate(96 224)"><path d="M4 18V27H28V18 M16 5V21 M10 11L16 5L22 11"/></g>
+  <g id="plan" transform="translate(128 224)"><path d="M10 4H4V28H24V22 M15 4H24V7 M9 12H15 M9 18H11 M10 23H12 M15 22L16 17L26 7L30 11L20 21Z"/></g>
+  <g id="limits" transform="translate(160 224)"><path d="M4 5V28 M28 5V28 M10 11L5 16L10 21 M22 11L27 16L22 21 M5 16H27"/></g>
+  <g id="importance" transform="translate(192 224)"><path d="M5 17L16 6L27 17 M5 26L16 15L27 26"/></g>
+  <g id="warning" transform="translate(224 224)"><path d="M16 4L29 27H3Z M16 12V18"/><circle cx="16" cy="22.5" r="1.7" stroke="none" fill="#fff"/></g>
+  <g id="notice" transform="translate(256 224)"><path d="M13 15H16V23 M13 23H19"/><circle cx="16" cy="16" r="12"/><circle cx="16" cy="10" r="1.6" stroke="none" fill="#fff"/></g>
+  <g id="checkmark" transform="translate(288 224)"><path d="M10 16L14 20L22 12"/><circle cx="16" cy="16" r="12"/></g>
+  <!-- Row 8 -->
+  <g id="gas" transform="translate(0 256)"><path d="M8 25V10L12 6H20L24 10V25L21 28H11Z M16 2V6 M12 3H20 M8 22H24"/><circle cx="16" cy="14" r="3" stroke="none" fill="#fff"/></g>
+  <g id="walk" transform="translate(32 256)"><path d="M12 15L14 10L20 11L22 15L27 17 M14 26L18 20L21 24L22 29 M16 12L15 18L11 22L5 24 M11 9L6 15"/><circle cx="19" cy="5" r="3" stroke="none" fill="#fff"/></g>
+  <g id="beacon" transform="translate(64 256)"><path d="M16 8V24 M7 28H25 M10 28L16 20L22 28 M11 4Q6 8 11 12 M21 4Q26 8 21 12"/><circle cx="16" cy="8" r="2" stroke="none" fill="#fff"/></g>
+  <g id="light" transform="translate(96 256)"><path d="M6 7H18L23 3V26L18 22H6Z M25 10L29 8 M25 15H29 M25 20L29 22 M3 11V18"/></g>
+  <g id="helmet" transform="translate(128 256)"><path d="M8 25L5 21V13L10 5H22L27 13V21L24 25Z M11 29H21 M10 11H22L24 14V18L21 21H11L8 18V14Z"/></g>
+  <g id="airlock" transform="translate(160 256)"><path d="M7 26V8L11 4H21L25 8V26L22 29H10Z M16 4V9 M16 23V29 M3 15H7 M25 15H29"/><circle cx="16" cy="16" r="5"/></g>
+  <g id="clinic" transform="translate(192 256)"><path d="M6 8H26L29 11V25H3V11Z M11 8V4H21V8"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M14 11H18V15H22V19H18V23H14V19H10V15H14Z"/></g>
+  <g id="greenhouse" transform="translate(224 256)"><path d="M16 29V18 M16 26Q5 26 5 14Q12 14 16 19 M16 20Q14 6 28 4Q28 19 16 20Z M16 19L22 12"/></g>
+  <g id="moon" transform="translate(256 256)"><path d="M21 5A12 12 0 1 0 27 21A11 11 0 0 1 21 5Z M25 9V15 M22 12H28"/></g>
+  <g id="signal" transform="translate(288 256)"><path d="M5 21V26 M12 16V26 M19 11V26 M26 6V26"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M4 20H6V27H4Z M11 15H13V27H11Z M18 10H20V27H18Z M25 5H27V27H25Z"/></g>
+  <!-- Row 9 -->
+  <g id="polar" transform="translate(0 288)"><path d="M16 3L27 27L16 22L5 27Z"/><path stroke="none" fill="#fff" fill-rule="evenodd" d="M16 5L26 26L16 21Z"/></g>
+  <g id="pin" transform="translate(32 288)"><path d="M24 17L16 29L8 17A9.6 9.6 0 1 1 24 17Z"/><circle cx="16" cy="12" r="3.3" stroke="none" fill="#fff"/></g>
+  <g id="cancel" transform="translate(64 288)"><path d="M9 9L23 23"/><circle cx="16" cy="16" r="12"/></g>
+  <g id="floor" transform="translate(96 288)"><path d="M3 20L11 14L29 14L21 20Z M3 20V25H21V20 M21 25L29 19V14 M15 4V10L11 7 M15 10L19 7"/></g>
+  <g id="rename" transform="translate(128 288)"><path d="M23 4L28 9L11 26L4 28L6 21Z M19 8L24 13 M6 21L11 26 M18 28H28"/></g>
+  <g id="pause" transform="translate(160 288)"><path stroke="none" fill="#fff" fill-rule="evenodd" d="M6 5H13V27H6Z M19 5H26V27H19Z"/></g>
+  <g id="play" transform="translate(192 288)"><path stroke="none" fill="#fff" fill-rule="evenodd" d="M8 4V28L28 16Z"/></g>
+  <g id="stop" transform="translate(224 288)"><path stroke="none" fill="#fff" fill-rule="evenodd" d="M5 5H27V27H5Z"/></g>
+  <g id="speed" transform="translate(256 288)"><path stroke="none" fill="#fff" fill-rule="evenodd" d="M3 5V27L18 16Z M16 5V27L31 16Z"/></g>
+  <g id="star" transform="translate(288 288)"><path stroke="none" fill="#fff" fill-rule="evenodd" d="M16 3L20 12L29 13L22 19L24 28L16 23L8 28L10 19L3 13L12 12Z"/></g>
+</svg>

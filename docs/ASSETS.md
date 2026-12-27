@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Field instruments | [100 original vector pictograms](../assets/identity/marks.svg) with [common symbol keys](../scripts/frontier/ui/marks.gd) and [eight rendered mineral samples](../assets/identity/hand_samples.png) from [the editable study](../art/lithology/hand_samples.blend). |
 | Outrider R2 | [Rebuild in Blender](../art/rover/outrider.py) with two detail levels and [independent suspension and yaw](../scripts/frontier/play/carrier.gd). The 5,866 and 24,106 triangle totals exclude the wheels shared with Kestrel. |
 | G12 gallery borer | [Blender files and rebuild instructions](../art/borer/README.md) and [animated machine](../scripts/frontier/industry/borer.gd). Twin screws, carriage, discharge hatch, temperature dials and light strips respond to the actual cutting cycle. |
 | Exposures and survey equipment | [Ten Blender models](../art/lithology/README.md) with layered ice, glassy silica, crystals, inclusions, recorders and survey instruments. [Mesh counts](../assets/lithology/manifest.json) total 16,462 triangles on Low and 37,832 on High across the kit. |

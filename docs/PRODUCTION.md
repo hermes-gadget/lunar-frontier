@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The field kit and scanner use an illustrated dial. The survey screen has new Blender studies of all eight scanner minerals, pack and stored counts, and the range to the nearest stored stack. Shared vector symbols are ready for other field instruments.
+
 The Landing Bench Low run qualified the industrial grid, stored liquid oxygen and hydrogen and supplied the flight electronics for Gateway. The yard consumed a single batch of polymer, then used the remaining carbon to smelt silicon. The next orders cover the permanent spaceport and its first tanker.
 
 Kestrel can tow a separate, articulated two-wheel Outrider. Both share a single cargo ledger. The towing limit, reverse camera, work light, drawbar protection and terrain tracks follow the coupled vehicle. The artist source is `art/rover/outrider.py`. Low and High bodywork share the existing S6 wheel models.

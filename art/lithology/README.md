@@ -1,5 +1,20 @@
 # Exposures and survey equipment
 
+## Hand samples
+
+The scanner and inventory use eight original Cycles renders packed into a
+1024 × 512 sheet. The first row runs from iron breccia through dense basalt,
+silica glass and ice. The second contains ilmenite, sulphur, nickel ore and
+zircon sand. The colours follow the game's visual survey key. Each collection
+in `hand_samples.blend` contains the individual pieces of one mineral study.
+Regenerate the study and the transparent sheet with the command below.
+
+```sh
+blender -b --factory-startup -t 2 --python-exit-code 1 -P art/lithology/hand_samples.py
+```
+
+## Outcrops
+
 Run from the project root with Blender 4.5 LTS. The generator rebuilds both
 GLBs, the triangle manifest and the editable High assembly in `lithology.blend`.
 
