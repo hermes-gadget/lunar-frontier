@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The field instruments now use photographs of the cargo and construction models. Ten shortcuts can be assigned, replaced and cleared from the wheel. The suit, a breathable room and the driver’s seat have separate readouts. Workstations can reserve the inputs for a single order and transfer surplus solids back to a nearby engineer.
+
 The field kit and scanner use an illustrated dial. The survey screen has new Blender studies of all eight scanner minerals, pack and stored counts, and the range to the nearest stored stack. Shared vector symbols are ready for other field instruments.
 
 The Landing Bench Low run qualified the industrial grid, stored liquid oxygen and hydrogen and supplied the flight electronics for Gateway. The yard consumed a single batch of polymer, then used the remaining carbon to smelt silicon. The next orders cover the permanent spaceport and its first tanker.

@@ -1,0 +1,311 @@
+extends "res://scripts/ui/drawing.gd"
+## Shared instrument faces. The visor reads the same world as the field
+## manual, with no simulation or inventory state maintained in the renderer.
+const Marks:=preload("res://scripts/frontier/ui/marks.gd")
+const Swatches:=preload("res://scripts/frontier/ui/swatches.gd")
+const Prints:=preload("res://scripts/frontier/ui/prints.gd")
+const CERAMIC:=Color("ebe8dc")
+const ENAMEL:=Color("151e23")
+const SLATE:=Color("27373f")
+const LIP:=Color("7d8d90")
+const MINT:=Color("87e2c3")
+const ORANGE:=Color("ff793d")
+const MUTED:=Color("bec9c6")
+const GLASS:=Color("10181de8")
+const EDGE:=Color("84a1a680")
+const NOTCH:=Color("0a0f12")
+const BEARINGS:=["N","NE","E","SE","S","SW","W","NW"]
+var w:Node
+var ok:=MINT
+var warn:=ORANGE
+var contrast:=false
+var _air:={}
+var _air_age:=-1.
+var _air_id:=0
+var _ring_fast:=PackedVector2Array()
+var _ring_slow:=PackedVector2Array()
+
+func _ready()->void:
+	super()
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for i in range(51):
+		var ray:=Vector2.DOWN.rotated(deg_to_rad(35.+i*5.8))
+		var marks:=_ring_slow if i%5==0 else _ring_fast
+		marks.append(ray*(41. if i%5==0 else 45.))
+		marks.append(ray*49.)
+
+func _plaque(box:Rect2,colour:=GLASS,r:=10.,edge:=true)->void:
+	var p:=box.position
+	var z:=box.end
+	var points:=PackedVector2Array([p,Vector2(z.x-r,p.y),Vector2(z.x,p.y+r),z,
+		Vector2(p.x+r,z.y),Vector2(p.x,z.y-r)])
+	draw_colored_polygon(points,Color(colour,1.) if contrast else colour)
+	if edge:
+		points.append(p)
+		draw_polyline(points,Color(LIP if contrast else EDGE),1.4,true)
+
+func _mark(key:String,at:Vector2,side:float,tint:=CERAMIC)->void:
+	Marks.draw(self,key,Rect2(at-Vector2.ONE*side*.5,Vector2.ONE*side),tint)
+
+func _drilled(at:Vector2)->void:
+	draw_circle(at,4.,NOTCH,true,-1.,true)
+	draw_circle(at,3.,LIP,true,-1.,true)
+	draw_line(at-Vector2(-1.6,1.6),at+Vector2(-1.6,1.6),ENAMEL,1.6,true)
+
+func _ticks(at:Vector2,width:float,value:float,ink:Color,count:=14,thickness:=6.)->void:
+	var len:=width/count
+	var n:=clampi(ceili(value*count),0,count)
+	for i in count:
+		draw_rect(Rect2(at.x+len*i,at.y,len-2,thickness),ink if i<n else Color("48565b"))
+
+func _reading(at:Vector2,mark:String,value:String,ratio:float,ink:Color,title:="",width:=162.)->void:
+	_mark(mark,at+Vector2(11,4),27.,ink)
+	if title!="":copy(at+Vector2(37,0),title,16,MUTED,SMALL)
+	copy(at+Vector2(width+34,0),value,20,CERAMIC,strong,1.)
+	_ticks(at+Vector2(34,15),width,ratio,ink)
+
+func _instrument(at:Vector2,ratio:float,tint:Color,mark:String,value:String,legend:String)->void:
+	draw_circle(at,67.,NOTCH,true,-1,true)
+	draw_arc(at,67.,0,TAU,90,LIP,1.65,true)
+	draw_arc(at,61.,0,TAU,90,SLATE,6.,true)
+	var a:=deg_to_rad(125.)
+	var b:=deg_to_rad(290.)
+	draw_arc(at,56.,a,a+b,78,Color("3c494d"),8.,true)
+	var r:=clampf(ratio,0.,1.)
+	if r>0.:
+		draw_arc(at,56.,a,a+b*r,78,tint,7.,true)
+		draw_circle(at+Vector2.RIGHT.rotated(a+b*r)*56.,4.,CERAMIC,true,-1,true)
+	draw_set_transform(at*units,0.,Vector2.ONE*units)
+	draw_multiline(_ring_slow,Color("b7c8c7"),1.8,true)
+	draw_multiline(_ring_fast,Color("778689"),1.,true)
+	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*units)
+	_mark(mark,at+Vector2(0,-23),24.,tint)
+	copy(at+Vector2(0,6),value,27 if value.length()>=5 else 32,CERAMIC,strong,.5)
+	copy(at+Vector2(0,34),legend,16,tint,SMALL,.5)
+
+func _location()->Rect2:
+	var p:Vector3=w.actor.position
+	var label:String=w.sector()
+	var light:float=rad_to_deg(asin(clampf(w.lighting.direction.y,-1.,1.)))
+	var box:=Rect2(34,30,362,84)
+	var at:=box.position
+	_plaque(box)
+	_plaque(Rect2(at+Vector2(6,6),Vector2(70,72)),CERAMIC,8.,false)
+	_mark("polar",at+Vector2(41,33),42.,ENAMEL)
+	copy(at+Vector2(41,62),"S  %02d"%(w.Manifest.DISTRICTS.find(label)+1),16,ENAMEL,SMALL,.5)
+	clipped(at+Vector2(90,27),label,25,256,CERAMIC,strong)
+	var coords:="E %+.0f   N %+.0f"%[p.x,-p.z]
+	copy(at+Vector2(90,60),coords,18,MUTED,SMALL)
+	_drilled(at+Vector2(345,65))
+	var hint:String=w.daylight.hint.replace("RIDGE SHADOW    /    SUN IN ","SUN IN ").replace("RIDGE SHADOW    /    CHECK RESERVES","RIDGE SHADOW")
+	var info:="%.1f°"%light if hint=="" else "%.1f°   %s"%[light,hint]
+	var shade:=Rect2(at+Vector2(10,84),Vector2(maxf(126,measure(info,17,SMALL)+67.),36))
+	_plaque(shade,Color("10181ddd"),7,false)
+	_mark("sun",shade.position+Vector2(21,18),24.,warn if hint!="" else CERAMIC)
+	copy(shade.position+Vector2(43,18),info,17,warn if hint!="" else CERAMIC,SMALL)
+	return box.merge(shade)
+
+func _programme(name:String,guidance:int)->Rect2:
+	if guidance==0:return Rect2()
+	var number:int=w.career.era+1
+	var sandbox:bool=w.sandbox
+	var title:String="Sandbox" if sandbox else name
+	var task:String=w.career.objective(w)
+	var lines:=wrap_text(task,25,328,strong)
+	var info:=wrap_text(w.career.advice(w),19,394) if guidance==2 else PackedStringArray()
+	var cap:=22+lines.size()*29
+	var height:=42+cap+(info.size()*24+9 if info.size() else 0)
+	var box:=Rect2(span.x-463,30,429,height)
+	_plaque(box)
+	var p:=box.position
+	var tint:=warn if not sandbox else ok
+	_plaque(Rect2(p+Vector2(8,8),Vector2(61,cap+12)),tint,8,false)
+	var at:=p+Vector2(38,14+cap*.5)
+	if sandbox or number>9:
+		_mark("build" if sandbox else "star",at,36,ENAMEL)
+	else:
+		copy(at-Vector2(0,16),"ERA",16,ENAMEL,SMALL,.5)
+		copy(at+Vector2(0,10),"%02d"%number,29,ENAMEL,DISPLAY,.5)
+	copy(p+Vector2(84,23),title.to_upper(),17,tint,SMALL)
+	var y:=56.
+	for line_text in lines:
+		clipped(p+Vector2(84,y),line_text,25,330,CERAMIC,strong)
+		y+=29.
+	if info.size():
+		y+=3.
+		line(p+Vector2(18,y-14),p+Vector2(411,y-14),EDGE,1.)
+		for text in info:
+			copy(p+Vector2(18,y+6),text,19,TEXT)
+			y+=24.
+	return box
+
+func _heading(azimuth:float)->void:
+	# Swing the tape beneath a fixed sight. Half-winds and ten-degree
+	# ticks never print across the numerical window.
+	var length:=minf(290.,(span.x-990.)*.5)
+	var y:=48.
+	var x:=center.x
+	fade(Rect2(x-length-12,y-34,length+12,63),CLEAR,Color("091116eb"))
+	fade(Rect2(x,y-34,length+12,63),Color("091116eb"),CLEAR)
+	var step:=length/65.
+	var marks:=PackedVector2Array()
+	for i in range(-13,15):
+		var angle:=floori(azimuth/5.)*5+i*5
+		var dx:=(angle-azimuth)*step
+		if absf(dx)>length or absf(dx)<50.:continue
+		var cardinal:=angle%45==0
+		var p:=Vector2(x+dx,y+15)
+		marks.append(p)
+		marks.append(p-Vector2(0,15 if cardinal else 10 if angle%10==0 else 5))
+		if cardinal and absf(dx)>62.:
+			var label:String=BEARINGS[posmod(angle/45,8)]
+			copy(p-Vector2(0,31),label,22 if label.length()==1 else 17,warn if angle%360==0 else CERAMIC,strong,.5,true)
+	draw_multiline(marks,Color("dce2dd"),1.7,true)
+	_plaque(Rect2(x-47,24,94,42),Color("0c1319fc"),7)
+	copy(Vector2(x,45),"%03d°"%posmod(roundi(azimuth),360),23,CERAMIC,SMALL,.5)
+	draw_colored_polygon(PackedVector2Array([Vector2(x-8,68),Vector2(x+8,68),Vector2(x,78)]),warn)
+	if w.pilot.pin.has("pos"):
+		var delta:Vector3=w.pilot.pin.pos-w.actor.position
+		var deg:=rad_to_deg(atan2(delta.x,-delta.z))
+		var off:=wrapf(deg-azimuth,-180.,180.)*step
+		var pos:=Vector2(x+clampf(off,-length,length),74.)
+		if absf(off)>length:chevron(pos,Vector2.RIGHT*signf(off),7.,warn,3.)
+		elif absf(off)>15.:_mark("pin",pos,21.,warn)
+
+func _aux_strip(at:Vector2,mark:String,label:String,tint:Color=CERAMIC,value:=-1.)->void:
+	var height:=43. if value>=0. else 36.
+	var width:=maxf(220.,measure(label,18,SMALL)+61.)
+	var box:=Rect2(at.x,at.y-height,width,height)
+	_plaque(box,Color("10181dec"),6.,false)
+	_mark(mark,box.position+Vector2(21,height*.5),24,tint)
+	copy(box.position+Vector2(42,18),label,18,tint,SMALL)
+	if value>=0.:_ticks(box.position+Vector2(42,32),width-54,value,tint,22,4.)
+
+func _cabin()->Dictionary:
+	if not w.actor.comfortable:return {}
+	var id:int=w.hab.zone_at(w.actor.position)
+	if _air_id!=id or w.elapsed-_air_age>=.5 or w.elapsed<_air_age:
+		_air_id=id
+		_air_age=w.elapsed
+		_air=w.hab.inspect(id)
+	return _air
+
+func _vitals()->Rect2:
+	var box:=Rect2(35,span.y-187.,376.,153.)
+	var p:=box.position
+	var centre:=p+Vector2(79,77)
+	var ticks:=p+Vector2(159,69)
+	var top:=p+Vector2(159,26)
+	var signpos:=p+Vector2(7,-5)
+	var pad:=box
+	_plaque(box,Color("111a1ef2"),13.)
+	_drilled(p+Vector2(15,14))
+	_drilled(box.end-Vector2(14,12))
+	line(p+Vector2(158,45),p+Vector2(355,45),EDGE,1.5)
+	var load:float=w.pilot.load_kg()
+	var cap:float=w.pilot.load_limit
+	if w.freight.riding:
+		var info:Dictionary=w.freight.instruments()
+		var speed:float=info.speed
+		_instrument(centre,absf(speed)/info.get("limit",16.),warn if speed<-.2 else ok,
+			"speed",str(roundi(speed*3.6)),"km/h")
+		clipped(top,info.name,18,200,CERAMIC,SMALL)
+		if w.freight.driving:
+			var power:float=w.freight.indicated_kw
+			var display:="%.0f%%"%(info.charge*100.)
+			_reading(ticks,"battery",display,info.charge,ok if info.charge>.15 else warn,"TRACTION")
+			var flow:="REGEN" if power<-.1 else "DRAW"
+			_aux_strip(signpos,"power","%s   %.1f kW"%[flow,absf(power)],ok if power<-.1 else CERAMIC)
+			pad=pad.expand(signpos-Vector2(0,36))
+			load=w.freight.rover.load_kg
+			if w.freight.carrier:load+=w.freight.carrier.payload
+			cap=w.freight.capacity()
+		else:
+			_reading(ticks,"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.reserve/2400.,ok if w.pilot.reserve>720. else warn,"EVA O₂")
+	elif w.actor.comfortable:
+		var here:=_cabin()
+		var pressure:float=here.get("pressure",0.)
+		if here.get("safe",false):
+			_instrument(centre,pressure,ok,"pressure","%d%%"%roundi(100.*pressure),"AIR")
+			copy(top,"O₂ %.1f%%   %.1f°C"%[here.oxygen*100.,here.temperature],19,ok,SMALL)
+		else:
+			_instrument(centre,w.pilot.reserve/2400.,ok,"home","EVA","RACK")
+			copy(top,"BREATHABLE",19,ok,SMALL)
+		var stored:float=minf(w.pilot.reserve/2400.,w.pilot.charge)
+		_reading(ticks,"helmet","Ready" if stored>.9999 else "%d%%"%floori(stored*100.),stored,ok,"SUIT")
+	else:
+		var urgent:bool=w.return_walk.urgent
+		var low:bool=w.pilot.reserve<720.
+		var time:int=w.return_walk.reserve_seconds(w)
+		_instrument(centre,w.pilot.reserve/2400.,warn if low or urgent else ok,
+			"helmet",w.return_walk.duration(time),"O₂")
+		if urgent or (w.return_walk.safe and w.return_walk.distance>45.):
+			var note:String="Airlock   ~"+w.return_walk.duration(w.return_walk.seconds) if w.return_walk.safe else "No usable airlock"
+			_aux_strip(signpos,"walk",note,warn if urgent else CERAMIC)
+			pad=pad.expand(signpos-Vector2(0,36))
+			signpos.y-=40.
+		if w.thrust or w.pilot.propellant>0.:
+			_aux_strip(signpos,"jet","Flight    %.0f s"%w.pilot.propellant,warn if w.thrust else ok,w.pilot.propellant/180.)
+			pad=pad.expand(signpos-Vector2(0,43))
+		var mode:="EVA   /   VACUUM"
+		if w.actor.crouched:mode="EVA   /   CROUCH"
+		elif w.work.mast:mode="SURVEY MAST"
+		elif w.thrust:mode="EVA   /   FLIGHT"
+		copy(top,mode,18,warn if urgent else CERAMIC,SMALL)
+		if w.pilot.lamp:_mark("light",top+Vector2(182,0),24,warn)
+		_reading(ticks,"battery","%d%%"%roundi(w.pilot.charge*100.),w.pilot.charge,ok if w.pilot.charge>.15 else warn,"CELL")
+	if w.freight.driving and w.pilot.reserve<720.:
+		_reading(ticks+Vector2(0,47),"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.reserve/2400.,warn,"EVA O₂")
+	else:
+		var text:="%.0f / %.0f kg"%[load,cap] if w.freight.driving else "%.1f / %.0f kg"%[load,cap]
+		_reading(ticks+Vector2(0,47),"weight" if w.freight.driving else "pack",text,load/cap,warn if load/cap>.91 else CERAMIC)
+	return pad
+
+func _legend()->Rect2:
+	var actions:Array=w.shortcuts()
+	if not w.freight.riding and w.work.tool=="" and not w.work.mast:
+		actions.insert(2,["right" if w.controls.pad else "inventory","Inventory"])
+		if w.controls.pad:actions.insert(3,["left","Quick build"])
+	var p:=Vector2(span.x-35,span.y-53)
+	var occupied:=Rect2(p,Vector2.ZERO)
+	for i in actions.size():
+		var pair:Array=actions[actions.size()-1-i]
+		var key:String=w.controls.hint(pair[0])
+		var width:=maxf(42.,measure(key,18,strong)+19.)
+		var label:String=pair[1]
+		if pair[0]=="survey":label="Scan  ·  hold"
+		var r:=Rect2(p-Vector2(width,16),Vector2(width,32))
+		var area:=Rect2(r.position-Vector2(measure(label,20,strong)+32.,0.),Vector2(measure(label,20,strong)+32.,32.))
+		draw_rect(area,Color("0c1319db") if contrast else Color("0c1319a8"))
+		fade(Rect2(area.position-Vector2(26,0),Vector2(26,32)),CLEAR,Color("0c1319db") if contrast else Color("0c1319a8"))
+		copy(p-Vector2(width+13,0),label,20,PAPER,strong,1.,true)
+		_plaque(Rect2(r.position+Vector2(0,3),r.size),Color("56636a"),5.,false)
+		_plaque(r,CERAMIC,5.,false)
+		copy(r.get_center(),key,18,ENAMEL,strong,.5)
+		occupied=occupied.merge(area).merge(r)
+		p.y-=42.
+	return occupied
+
+func _quickbar()->Rect2:
+	if w.pilot.hotbar.is_empty() or w.freight.riding or w.fast>0:return Rect2()
+	if w.work.tool!="" and w.work.tool!="place":return Rect2()
+	var slots:=[]
+	for i in range(1,11):
+		if w.pilot.hotbar.get(i%10,"") in Prints.ORDER:slots.append(i%10)
+	if slots.is_empty():return Rect2()
+	var wide:=minf(70.,(span.x-858.)/slots.size())
+	var dim:=Vector2(wide*slots.size()+12,wide+12)
+	var where:=Rect2(Vector2(center.x-dim.x*.5,span.y-dim.y-25),dim)
+	_plaque(where,Color("111a1ef2"),8.)
+	for j in slots.size():
+		var idx:int=slots[j]
+		var key:String=w.pilot.hotbar[idx]
+		var selected:bool=w.work.tool=="place" and w.work.kind==key
+		var box:=Rect2(where.position+Vector2(8+j*wide,8),Vector2.ONE*(wide-4.))
+		draw_rect(box,Color("3c494c") if selected else SLATE)
+		Prints.draw(self,key,box.grow(-2.))
+		if selected:draw_rect(box,warn,false,2.5)
+		var label:=Rect2(box.position,Vector2(22,22))
+		draw_rect(label,warn if selected else CERAMIC)
+		copy(label.get_center(),str(idx),17,ENAMEL,strong,.5)
+	return where

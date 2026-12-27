@@ -1,6 +1,7 @@
 extends "res://scripts/ui/drawing.gd"
 const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Samples:=preload("res://scripts/frontier/ui/mineral_icons.gd")
+const Prints:=preload("res://scripts/frontier/ui/prints.gd")
 const Marks:=preload("res://scripts/frontier/ui/marks.gd")
 const CERAMIC:=Color("ebe8dc")
 const GRAPHITE:=Color("151e23")
@@ -19,6 +20,10 @@ var options:=[]
 var labels:=[]
 var index:=0
 var materials:=false
+var quick:=false
+var _trigger:="wheel"
+var _last_slot:=0
+var _cleared:=-1
 var offset:=Vector2.ZERO
 var pressed_at:=-1.
 var seam:=false
@@ -31,6 +36,8 @@ var _sound_time:=-1.
 func begin(scan:bool)->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	materials=scan
+	quick=false
+	_trigger="survey" if scan else "wheel"
 	offset=Vector2.ZERO
 	_moving=false
 	_pointer=Vector2.ZERO
@@ -55,6 +62,32 @@ func begin(scan:bool)->void:
 		show()
 	w.controls.clear()
 	queue_redraw()
+
+func quick_build(direct:=false)->void:
+	if direct:
+		begin(false)
+		_trigger="left"
+	quick=true
+	_cleared=-1
+	materials=false
+	options.clear()
+	labels.clear()
+	for n in range(1,11):
+		var kind:String=w.pilot.hotbar.get(n%10,"")
+		if kind not in w.works.cards:kind=""
+		options.append(kind)
+		labels.append(w.works.cards[kind].name if kind!="" else "Choose a design")
+	var choice:=_last_slot
+	if options[choice]=="":
+		for i in 10:
+			if options[i]!="":choice=i;break
+	_focus(choice,true)
+
+func _assign()->void:
+	var slot:=(index+1)%10
+	_last_slot=index
+	dismiss()
+	w.book.open("build",{"assign_slot":slot})
 
 func dismiss()->void:
 	hide()
@@ -105,6 +138,13 @@ func _process(_dt:float)->void:
 
 func accept()->void:
 	var key:String=options[index]
+	if quick:
+		if key=="" or w.works.cards[key].era>w.era():_assign()
+		else:
+			_last_slot=index
+			dismiss()
+			w.work.select("place",key)
+		return
 	dismiss()
 	if materials:
 		w.pilot.preferred=key
@@ -112,17 +152,28 @@ func accept()->void:
 	else:w.tool_command(key)
 
 func feed(event:InputEvent)->void:
-	if w.controls.released(event,"survey" if materials else "wheel"):
-		accept()
+	if w.controls.released(event,_trigger):
+		if quick and index==_cleared:dismiss()
+		else:accept()
 		return
 	if w.controls.pressed(event,"back"):
 		dismiss()
 		return
 	if not visible:return
-	if materials and ((event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y)):
-		var key:String=options[index]
-		dismiss()
-		w.book.open("sources",{"item":key})
+	if (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y):
+		if materials:
+			var key:String=options[index]
+			dismiss()
+			w.book.open("sources",{"item":key})
+		elif quick:_assign()
+		else:quick_build()
+		return
+	if quick and ((event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_DELETE) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_X)):
+		w.pilot.hotbar.erase((index+1)%10)
+		_cleared=index
+		options[index]=""
+		labels[index]="Choose a design"
+		queue_redraw()
 		return
 	if event is InputEventMouseMotion:
 		offset=(offset+event.relative/maxf(.5,units)).limit_length(108.)
@@ -133,7 +184,8 @@ func feed(event:InputEvent)->void:
 		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:_focus(index+1,true)
 		elif event.button_index==MOUSE_BUTTON_LEFT:accept()
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode>=KEY_1 and event.keycode<KEY_1+options.size():_focus(event.keycode-KEY_1,true)
+		if quick and event.keycode==KEY_0:_focus(9,true)
+		elif event.keycode>=KEY_1 and event.keycode<KEY_1+mini(9,options.size()):_focus(event.keycode-KEY_1,true)
 		elif event.keycode in [KEY_RIGHT,KEY_DOWN]:_focus(index+1,true)
 		elif event.keycode in [KEY_LEFT,KEY_UP]:_focus(index-1,true)
 		elif event.keycode==KEY_TAB and materials:_toggle_seam()
@@ -168,6 +220,14 @@ func _sector(i:int,step:float)->void:
 		draw_arc(center,342,left,right,n,ORANGE,10.,true)
 		draw_arc(center,146,left,right,n,ORANGE,7.,true)
 	var at:=center+d*241.
+	if quick:
+		var tile:=Rect2(at-Vector2.ONE*53.,Vector2.ONE*106.)
+		if options[i]=="":Marks.draw(self,"more",tile.grow(-30.),Color(ink,.42))
+		else:Prints.draw(self,options[i],tile)
+		var tag:=center+d*351.
+		draw_circle(tag,16.,ORANGE if picked else GRAPHITE,true,-1,true)
+		copy(tag,str((i+1)%10),19,ink,strong,.5)
+		return
 	var wide:=options.size()<6
 	# Give long captions on the two lower diagonals room at the rim.
 	if materials and d.y>.25 and d.y<.96:
@@ -200,6 +260,14 @@ func _readout()->void:
 	var k:String=options[index]
 	draw_circle(center,136.,GRAPHITE,true,-1,true)
 	draw_arc(center,130.,0.,TAU,112,Color("52646c"),1.4,true)
+	if quick:
+		Marks.draw(self,"build",Rect2(center-Vector2(20,110),Vector2(40,40)),ORANGE)
+		copy(center-Vector2(0,51),"SLOT  "+str((index+1)%10),20,ORANGE,SMALL,.5)
+		var rows:=wrap_text(labels[index],24,210,strong)
+		paragraph(center+Vector2(0,4-14*(rows.size()-1)),labels[index],24,210.,CERAMIC,strong,1.17,.5)
+		var state:="Assign" if k=="" else ("Replace" if w.works.cards[k].era>w.era() else "Equip")
+		copy(center+Vector2(0,78),state,20,MINT,strong,.5)
+		return
 	var sensor:="seam" if seam else "scanner"
 	Marks.draw(self,sensor if materials else "tools",Rect2(center-Vector2(21,102),Vector2(42,42)),ORANGE)
 	copy(center-Vector2(0,40),"SEAMS ONLY" if materials and seam else ("ALL DEPOSITS" if materials else "FIELD KIT"),19,ORANGE,SMALL,.5)
@@ -222,10 +290,15 @@ func _readout()->void:
 
 func _controls()->void:
 	var pad:bool=w.controls.pad
-	var actions:=[[w.controls.hint("survey" if materials else "wheel"),"Release to scan" if materials else "Release to use"]]
+	var actions:=[[w.controls.hint(_trigger),"Release to scan" if materials else "Release to use"]]
 	if materials:
 		actions.append(["X" if pad else "Tab","All deposits" if seam else "Seams only"])
 		actions.append(["Y" if pad else "F","Find stock"])
+	elif quick:
+		actions.append(["Y" if pad else "F","Assign"])
+		actions.append(["X" if pad else "Del","Clear slot"])
+	else:
+		actions.append(["Y" if pad else "F","Quick build"])
 	actions.append([w.controls.hint("back"),"Cancel"])
 	var width:=-28.
 	for pair in actions:width+=tag_width(pair[0],19)+measure(pair[1],21,strong)+39.

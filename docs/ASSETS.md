@@ -4,6 +4,8 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Component index | [Blender assemblies](../art/ui/components.py) and [photographed material cells](../scripts/frontier/ui/swatches.gd) for cargo, work orders and ingredient selection. |
+| Design index | [In-engine turntable](../tests/frontier/design_prints.gd) and [catalogue lookup](../scripts/frontier/ui/prints.gd) for the construction wheel and workbench. |
 | Field instruments | [100 original vector pictograms](../assets/identity/marks.svg) with [common symbol keys](../scripts/frontier/ui/marks.gd) and [eight rendered mineral samples](../assets/identity/hand_samples.png) from [the editable study](../art/lithology/hand_samples.blend). |
 | Outrider R2 | [Rebuild in Blender](../art/rover/outrider.py) with two detail levels and [independent suspension and yaw](../scripts/frontier/play/carrier.gd). The 5,866 and 24,106 triangle totals exclude the wheels shared with Kestrel. |
 | G12 gallery borer | [Blender files and rebuild instructions](../art/borer/README.md) and [animated machine](../scripts/frontier/industry/borer.gd). Twin screws, carriage, discharge hatch, temperature dials and light strips respond to the actual cutting cycle. |
@@ -22,6 +24,10 @@
 | Thumper B18 | [Editable Blender model, build and replay](../art/sampler/README.md) for the tethered percussion sampler and articulated glove |
 | Mineral outcrops | [Mineral finishes](../shaders/frontier_outcrop.gdshader), [fractured clusters](../scripts/frontier/geo/outcrops.gd) and [instrument cases](../scripts/frontier/geo/specimen.gd) |
 | Control room | [Watch desk, glazing and working instruments](../art/control/README.md) with [live air and grid readings](../scripts/frontier/hab/watch.gd) |
+
+### Rebuild the field catalogue
+
+Use `blender -b --factory-startup --threads 2 --python-exit-code 1 -P art/ui/components.py` for the component sheet. The design sheet uses the actual colony models. Run `tests/frontier/design_prints.gd` with the graphical Compatibility renderer, the Low preset, a disposable profile and an empty `LF_FRAMES` directory. Check the sheet against the catalogue before replacing the imported artwork. The atlas checks also catch missing and empty cells.
 
 ## Original asset families
 

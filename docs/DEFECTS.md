@@ -81,6 +81,9 @@
 | F75 | The route without optional expeditions reached the isotope separator three frames short and hit the oxygen warning before completing a breaker. | The pilot now uses a regular press order and a spare cartridge. Verified through installation of both cores. |
 | F76 | A chemical plant started on graphite before the operator could configure it. Continuous polymer then held the furnace’s remaining carbon. | The projection now accepts a starting recipe and a cycle limit. Verified one polymer run, silicon smelting and the full electronics shipment on Low. |
 | F77 | A construction ray through a terrain edge missed both faces at (172, 53). | Placement now probes 5 mm to either side of a miss and accepts only matching surfaces. Verified the original sight line and repeated placement. |
+| F78 | A 48/48 press held mesh and later orders while its first order lacked fibre. | Preview a transfer that preserves useful inputs, then load only the next job. Verified the stalled press resumed on its own grid. |
+| F79 | A reload check counted production during the first three live frames as a save error. | Compare time and counts at the restored frame boundary before production resumes. Replayed East Ridge on the standard route. |
+| F80 | Long captions touched the visor controls at maximum scale. Clearing a shortcut could reopen the catalogue on release. | Reserve the controls area when sizing subtitles. Leave a cleared slot empty until the player makes a new selection. |
 
 ## Original campaign archive
 

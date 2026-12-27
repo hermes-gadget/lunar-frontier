@@ -136,6 +136,12 @@ Open **Field desk → Research**. Each technology lists its work station, era an
 - **Resonant crystal.** At a machine, open **Service → Resonant calibration**. Check cycle time and demand at each level before fitting the crystal. A faster drive needs a stronger grid and more cooling.
 - **Refractory inclusion.** Choose **Service → Refractory recovery**. Each inclusion recovers a quarter of the material normally lost in processing and adds 15% drive power. Each process keeps its own residue. The separator contributes up to one extra output per cycle when enough mass and space are available. Remove samples with **Recover** before dismantling the machine.
 
+## Quick Build
+
+Select a design in Build and press a number to bind it. In the field, press that number to equip the piece. The ten positions run clockwise from **1** at the top through **0**.
+
+For the wheel, hold **D-pad left** outside placement. You can also hold the field kit open with **Q** or **LB** and tap **F** or **Y**. Point at a slot and release. An empty slot opens the catalogue and equips the design you choose. Press **F** or **Y** over a filled slot to replace it. **Delete** or **X** clears a shortcut and leaves the installed buildings intact. Your shortcuts stay with the colony.
+
 ## Repeat a build
 
 Open **Field desk → Design library → Record a design**. Select each installed piece with Interact and tap Survey to review the selection. The first piece sets the handle. Even if you start upstairs, the lower support snaps to the ground. Include machines, decks, signs and their internal lines. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.
@@ -197,6 +203,10 @@ For example, pricing Beneath the Surface and Industrial Independence together sh
 These are raw amounts for fresh batches using standard recipes. Delivered goods come off the bill. Stock, installed upgrades and active work orders are shown separately or left out. The estimate for the spaceport includes its three buildings and remaining flight cargo at the closest pad. Price tanks, depots, power and connections separately. For the exact bill in your present workshop use **Shipment → Plan complete shipment**.
 
 Use **Find stock** to check existing storage or **Scan seams** to send a new survey pulse. Scanning is available at the same era as on the mineral wheel. Looking at future costs alone reveals no deposits.
+
+### A full input bin
+
+A mixed queue can fill a workshop with supplies for later orders. Check the next job first. **Make room** lists the surplus solids that can go back in your pack while preserving the parts needed for the next runs. If the pack is too heavy, store some cargo or move the spare fluid by pipe. **Store next order only** then loads what will fit for the earliest unpaid job. Leave room in the output depot for the finished goods.
 
 ## Driving and clearing a route
 
@@ -312,6 +322,7 @@ During flight press **V** or **D-pad down** to switch between the director, grou
 | Precision or crouch on foot | Hold Ctrl | Hold LT |
 | Scanner | G | RB |
 | Field kit | Q | LB |
+| Quick Build wheel | Hold Q, tap F | Hold D-pad left outside placement, or hold LB and tap Y |
 | Build | B | Y |
 | Position a piece | Left click or E | X |
 | Lock projection or add a waypoint | G | RB |

@@ -17,7 +17,8 @@ func populate(b)->void:
 			for card in w.works.cards.values():
 				if card.category not in groups:groups.append(card.category)
 			groups.append("Utilities")
-			b.heading("Construction","Field kit    /    "+w.career.name_for(),groups)
+			var assign:bool=b.context.has("assign_slot")
+			b.heading("Assign slot %d"%b.context.assign_slot if assign else "Construction","Field kit    /    "+w.career.name_for(),groups)
 			var group:String=groups[b.tab] if b.query=="" else "Results"
 			if group=="Utilities":
 				for op in ["links","earth","blueprints","dismantle","sample","settings"]:
@@ -44,7 +45,8 @@ func populate(b)->void:
 				var note:="%s    /    %.1f × %.1f m"%[card.category,size.x,size.z]
 				if card.get("kw",0.)>0.:note+="    /    %.2f kW"%card.kw
 				if not allowed:note="Unlocks in "+w.career.ERAS[card.era]
-				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,"Place" if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN)
+				var verb:="Assign & equip" if assign else "Place"
+				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN)
 		"links":
 			b.heading("Connect","Directional networks",[],false)
 			for k in LINK:
@@ -224,6 +226,7 @@ func invoke(b,k:String,aux:bool)->void:
 				b.child("orders")
 				b.change_tab(2)
 			else:
+				if b.context.has("assign_slot"):w.pilot.hotbar[b.context.assign_slot]=k
 				b.close()
 				kit.select("place",k)
 		"links","earth":

@@ -2,6 +2,12 @@
 
 ## Expansion 2.0 • first integration
 
+**Visor and construction shortcuts.** On Low, 192 checks covered the field instruments, scan, enlarged subtitles, packing list, projection, contrast mode and input changes. A second pass covered a pressurised room in 29 checks. At each capture the test compares visible instrument bounds against the screen and each other. A separate 46-check session bound ten designs, saved and restored the wheel, switched between keys, mouse and synthetic controller events and cleared a slot on release.
+
+**At the press.** The component and design sheets passed 966 checks. A full input bin and transfers into a limited pack passed 36 checks. In the independent pilot’s own colony, 19 more checks confirmed that the queued press resumed after the operator freed slots and loaded fibre.
+
+**Northern glass line.** The Low run from Gateway to `glass_delivery` passed 155 checks. Three conveyor runs carried silica across 419.17 m in 233.50 s. The power feed delivered 92.07% of its input. The standard route separately verifies counts and clock on the first restored frame so an active conveyor cannot move cargo during comparison.
+
 **Field wheels.** The new campaign on Low passed 30 checks on the three-material dial. A Low continuation at Gateway passed 27 on the eight-material dial. Each switched between mouse, number keys, right stick and D-pad, cancelled a selection, confirmed a tool, toggled seams and checked the threshold at the edge of a sector. A D-pad selection persisted with the stick held down. Hardware input remains a separate check.
 
 **Flight electronics.** The Low campaign continued from cold storage through `polymer`, `film_stock`, `avionics` and `flight_racks`. All 172 input and save checks passed. The crew delivered two flight racks and a guidance unit from the original yard to open Gateway. The on-site run ended at 26,188 seconds of colony time including accelerated shifts. First-time player duration still needs separate measurement.

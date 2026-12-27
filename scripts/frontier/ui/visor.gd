@@ -1,15 +1,11 @@
-extends "res://scripts/ui/drawing.gd"
+extends "res://scripts/frontier/ui/headset.gd"
 ## All numbers here are sampled from the live pilot and settlement.
-var w:Node
 var order:=""
 var headline:=""
 var sub:=""
 var duration:=0.
 var caption:=""
 var radio_t:=0.
-var warn:=COPPER
-var ok:=OKAY
-var contrast:=false
 var guidance:=1
 var subtitles:=true
 var caption_scale:=1.
@@ -17,6 +13,8 @@ var flashes:=true
 var minimal:=false
 var _az:=0.
 var _used_markers:Array[Rect2]=[]
+var _windows:Array[Rect2]=[]
+var _bubble_top:=0.
 var _text_lines:={}
 var _list_refresh:=0.
 var _cargo_refresh:=0.
@@ -217,32 +215,28 @@ func _parts_list()->void:
 	if w.pilot.checklist.is_empty() or w.freight.riding or w.work.tool!="":return
 	if _goals.is_empty() or _tracked!=w.pilot.checklist:return
 	var extra:=_goals.size()-_shown.size()
-	var panel:=Rect2(49,194 if w.daylight.hint!="" else 159,372,60+32*mini(7,_goals.size()))
-	draw_rect(panel,Color("07121ae6") if contrast else Color("07121abe"))
-	var p:=panel.position+Vector2(15,29)
-	clipped(p,w.works.target_name(_tracked),21,340,PAPER,strong)
+	var panel:=Rect2(35,163,365,56+44*_shown.size()+(31 if extra else 0))
+	_windows.append(panel)
+	_plaque(panel,GLASS,10.)
+	var p:=panel.position+Vector2(13,25)
+	_mark("pinned",p+Vector2(16,0),25.,warn)
+	clipped(p+Vector2(40,0),w.works.target_name(_tracked),21,292,CERAMIC,strong)
+	line(p+Vector2(4,20),p+Vector2(335,20),EDGE,1.)
 	for k in _shown:
-		p.y+=32
+		p.y+=44
 		var need:int=_goals[k]
 		var have:int=mini(need,_available.get(k,0))
-		clipped(p,w.item(k),19,218,TEXT)
-		copy(p+Vector2(341,0),"%d / %d"%[have,need],19,ok if have==need else warn,SMALL,1.)
-	if extra:clipped(p+Vector2(0,32),"+ %d more    /    Field desk"%extra,18,340,TEXT)
+		var tint:=ok if have==need else warn
+		Swatches.draw(self,k,Rect2(p+Vector2(-1,-18),Vector2(36,36)))
+		var number:="%d/%d"%[have,need]
+		var available:=289.-measure(number,18,SMALL)
+		clipped(p+Vector2(45,-3),w.item(k),19,available,CERAMIC)
+		copy(p+Vector2(338,-3),number,18,tint,SMALL,1.)
+		draw_rect(Rect2(p.x+45,p.y+13,293.,3.),SLATE)
+		draw_rect(Rect2(p.x+45,p.y+13,293.*have/maxi(1,need),3.),tint)
+	if extra:clipped(p+Vector2(45,37),"+ %d more    /    Field desk"%extra,18,284,MUTED)
 
-func _meter(p:Vector2,text:String,note:String,level:float,ink:Color)->void:
-	copy(p,text,18,TEXT,SMALL,0.,true)
-	copy(p+Vector2(260,0),note,20,ink,SMALL,1.,true)
-	var bar:=Rect2(p+Vector2(0,18),Vector2(260,5))
-	draw_rect(bar,Color("566973"))
-	bar.size.x*=clampf(level,0.,1.)
-	draw_rect(bar,ink)
-
-func _title(p:Vector2,tag:String,label:String,limit:float,ink:=COPPER)->void:
-	line(p-Vector2(16,10),p+Vector2(-16,48),ink,4.)
-	copy(p,tag.to_upper(),17,ink,SMALL,0.,true)
-	clipped(p+Vector2(0,36),label,28,limit,PAPER,strong)
-
-func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false)->void:
+func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,material:="")->void:
 	var camera:Camera3D=w.camera
 	var rect:=Rect2(78,221,span.x-156,span.y-498)
 	var offset:Vector3=pos-camera.global_position
@@ -262,8 +256,9 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false)->vo
 	var metric:="%.2f km"%(dist*.001) if dist>1000 else "%d m"%roundi(dist)
 	if absf(offset.y)>8:metric+="  %+.0f m"%offset.y
 	var s:=label+"   "+metric if selected or number==0 else metric
-	var wid:=measure(s,18,SMALL)+22
-	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,30)
+	var icon:=material in Swatches.Minerals.INDEX or material in Swatches.INDEX
+	var wid:=measure(s,18,SMALL)+(52 if icon else 22)
+	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,36)
 	var origin:=pt
 	# A pin takes precedence over cargo and scanner echoes. Reserve the
 	# whole label and symbol so points on the same bearing stay distinct.
@@ -292,11 +287,13 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false)->vo
 	for i in 4:
 		line(pt+Vector2.UP.rotated(i*PI/2)*r,pt+Vector2.RIGHT.rotated(i*PI/2)*r,tint,2.)
 	draw_circle(pt,3,tint)
-	draw_rect(box,SHADE)
-	copy(box.get_center(),s,18,tint,SMALL,.5)
+	_plaque(box,GLASS,6.,false)
+	if icon:Swatches.draw(self,material,Rect2(box.position+Vector2(4,2),Vector2(32,32)))
+	copy(box.get_center()+Vector2(15 if icon else 0,0),s,18,tint,SMALL,.5)
 
 func _markers()->void:
 	_used_markers.clear()
+	_used_markers.append_array(_windows)
 	# Keep the cut progress ring and projection cursor clear of labels.
 	_used_markers.append(Rect2(center-Vector2(42,42),Vector2(84,84)))
 	if not w.pilot.pin.is_empty():
@@ -318,7 +315,7 @@ func _markers()->void:
 			# Mineral identifiers are strings. A pinned case or airlock has
 			# a numeric ID and can share the visor with a survey pulse.
 			if p.amount==0 or is_same(p.id,w.pilot.pin.get("id")) or p.id==w._held:continue
-			_marker(p.pos+Vector3.UP*.55,p.name,ok,i)
+			_marker(p.pos+Vector3.UP*.55,p.name,ok,i,false,p.item)
 		if flashes and w.pulse>13.9:
 			var t:=15.-float(w.pulse)
 			draw_arc(center,25+t*400,0,TAU,100,Color(ok,clampf((1.-t)*.6,0.,.6)),2.,true)
@@ -418,7 +415,7 @@ func _ride_pin()->void:
 			tint=ok
 			line2="Arrived" if guide.arrived else "Trail   /   "+metric
 	var panel:=Rect2(center.x-195.,89.,390.,70.)
-	draw_rect(panel,SHADE)
+	_plaque(panel)
 	var diff:=wrapf(target.bearing-_az,-180.,180.)
 	var dir:=Vector2.UP.rotated(deg_to_rad(diff))
 	var indicator:=panel.position+Vector2(35.,35.)
@@ -443,23 +440,13 @@ func _ride_pin()->void:
 func _compass()->void:
 	var f:Vector3=-w.camera.global_basis.z
 	_az=fposmod(rad_to_deg(atan2(f.x,-f.z)),360.)
-	var cx:=center.x
-	var y:=45.
-	for i in range(-6,7):
-		var deg:=floori(_az/10.)*10+i*10
-		var x:=cx+(deg-_az)*3.4
-		line(Vector2(x,y),Vector2(x,y+6),SUB,1.5)
-		if deg%90==0:copy(Vector2(x,y-15),["N","E","S","W"][posmod(deg/90,4)],17,PAPER,SMALL,.5,true)
-	var face:="%03d°"%posmod(roundi(_az),360)
-	draw_rect(Rect2(cx-42,y-9,84,31),INK)
-	copy(Vector2(cx,y+7),face,20,PAPER,SMALL,.5)
-	chevron(Vector2(cx,y+24),Vector2.DOWN,5.,warn,2.)
+	_heading(_az)
 
 func _terminals()->void:
 	# Screen-space leaders stay legible in the translucent model, even at
 	# oblique angles where an intake and outlet overlap in projection.
 	var camera:Camera3D=w.camera
-	var visible_area:=Rect2(38,139,span.x-76,span.y-412)
+	var visible_area:=Rect2(38,185,span.x-76,span.y-458)
 	var used:Array[Rect2]=[]
 	for port in w.work.terminals:
 		if camera.is_position_behind(port.pos):continue
@@ -488,25 +475,65 @@ func _terminals()->void:
 
 func _prompt(label:String,detail:String,ink:Color,y:float)->void:
 	var top:=y<center.y
-	var gutter:=472. if top else 343.
-	var width:=minf(span.x-2.*gutter,maxf(380,maxf(measure(label,24,strong),measure(detail,19))+56))
+	var gutter:=472. if top else 423.
+	var lead:=""
+	var icon:=""
+	var section:=""
+	if not top and w.work.tool=="":
+		var button:String=w.controls.hint("use")
+		if label.begins_with(button+"   "):
+			lead=button
+			label=label.substr(button.length()).strip_edges()
+		if w._target in w.works.sites:
+			icon=w.works.sites[w._target].kind
+			section="design"
+		elif w._target in w.caches:
+			icon="inventory"
+		elif not w._resource.is_empty():
+			icon=w._resource.item
+			section="item"
+	elif not top and w.work.tool=="place":
+		icon=w.work.kind
+		section="design"
+	elif not top and w.work.tool=="link":
+		icon=w.work.kind
+	var keywidth:=maxf(48.,measure(lead,21,strong)+22.)+14. if lead!="" else 0.
+	var symbol:=65. if icon!="" else 0.
+	var strip:=symbol+keywidth+44.
+	var width:=minf(span.x-2.*gutter,maxf(330,maxf(measure(label,23,strong),measure(detail,20))+strip))
 	var lines:=PackedStringArray()
 	if detail!="":
-		if measure(detail,19)<=width-44.:lines.append(detail)
+		if measure(detail,20)<=width-strip:lines.append(detail)
 		else:
-			var key:=str(roundi(width))+"|"+detail
+			var key:=str(roundi(width-strip))+"|"+detail
 			if not _text_lines.has(key):
 				if _text_lines.size()>64:_text_lines.clear()
-				_text_lines[key]=wrap_text(detail,19,width-44.)
+				_text_lines[key]=wrap_text(detail,20,width-strip)
 			lines=_text_lines[key]
-	var extra:=maxi(0,mini(lines.size(),3)-1)*24
-	var box:=Rect2(center.x-width*.5,y if top else y-extra,width,85+extra if detail!="" else 54)
-	draw_rect(box,Color("07121af4") if contrast else DARK)
-	line(box.position,box.position+Vector2(0,box.size.y),ink,4.)
-	clipped(box.position+Vector2(22,26),label,24,width-40,ink,strong)
+	var extra:=maxi(0,mini(lines.size(),3)-1)*25
+	var box:=Rect2(center.x-width*.5,y if top else y-extra,width,84+extra if detail!="" else 58)
+	_windows.append(box)
+	if not top:_bubble_top=minf(_bubble_top,box.position.y)
+	_plaque(box,Color("10191ff5"))
+	var p:=box.position+Vector2(22,27)
+	if lead!="":
+		var keybox:=Rect2(p.x-7,box.get_center().y-20,keywidth-14.,40)
+		_plaque(keybox,CERAMIC,6.,false)
+		copy(keybox.get_center(),lead,21,ENAMEL,strong,.5)
+		p.x+=keywidth
+	if icon!="":
+		var tile:=Rect2(p.x-4,box.get_center().y-27,54,54)
+		if section=="design":Prints.draw(self,icon,tile)
+		elif section=="item":Swatches.draw(self,icon,tile)
+		else:_mark(icon,tile.get_center(),38.,ink)
+		p.x+=symbol
+	if not lead and not icon:
+		draw_rect(Rect2(box.position.x+6,box.position.y+10,4,box.size.y-26),ink)
+		draw_rect(Rect2(box.position.x+6,box.end.y-12,4,4),ink)
+	clipped(p,label,23,width-strip,ink,strong)
 	for i in mini(lines.size(),3):
 		var row:=lines[i] if i<2 or lines.size()<=3 else " ".join(lines.slice(2))
-		clipped(box.position+Vector2(22,60+24*i),row,19,width-44,TEXT)
+		clipped(p+Vector2(0,32+25*i),row,20,width-strip,TEXT)
 
 func _trailer_image()->void:
 	# The cab's screen sits below the horizon and can be cropped as pitch
@@ -537,94 +564,62 @@ func _draw()->void:
 		w.port.draw(self)
 		return
 	if minimal or w.wheel.visible:return
-	fade(Rect2(0,0,span.x,235),Color(INK,.54),CLEAR,true)
-	fade(Rect2(0,span.y-260,span.x,260),CLEAR,Color(INK,.83),true)
-	var pos:Vector3=w.actor.position
-	var p:=Vector2(65,62)
-	_title(p,"SOUTH POLE     /     %02d"%(w.district+1),w.sector(),410,ok)
-	_parts_list()
-	var sun:=rad_to_deg(asin(w.lighting.direction.y))
-	copy(p+Vector2(0,74),"E %+.0f    N %+.0f    SUN %.1f°"%[pos.x,-pos.z,sun],17,TEXT,SMALL,0.,true)
-	if w.daylight.hint!="":
-		copy(p+Vector2(0,106),w.daylight.hint,18,warn,SMALL,0.,true)
+	_windows.clear()
+	_windows.append(_location())
+	_windows.append(_programme(order,guidance))
 	_compass()
-	if guidance>0:
-		var anchor:=Vector2(span.x-431,62)
-		_title(anchor,"SANDBOX" if w.sandbox else "ERA   %02d    /    %s"%[mini(9,w.career.era+1),order],w.career.objective(w),384,warn)
-		if guidance==2:paragraph(anchor+Vector2(0,78),w.career.advice(w),19,385,TEXT,null,1.25,0.,true)
-	p=Vector2(51,span.y-151)
-	if w.freight.riding:
-		var info:Dictionary=w.freight.instruments()
-		_meter(p,info.name,"%d km/h"%roundi(info.speed*3.6),absf(info.speed)/info.get("limit",16.),PAPER)
-		if w.freight.driving:
-			_inclinometer(p+Vector2(-10,-146))
-			var kw:float=w.freight.indicated_kw
-			var flow:="REGEN" if kw<-.1 else "DRAW"
-			copy(p-Vector2(0,46),flow,18,ok if kw<-.1 else TEXT,SMALL,0.,true)
-			copy(p+Vector2(260,-46),"%.1f kW"%absf(kw),20,ok if kw<-.1 else PAPER,SMALL,1.,true)
-			_meter(p+Vector2(0,53),"TRACTION","%.1f%%"%(info.charge*100.),info.charge,ok if info.charge>.15 else warn)
-		else:
-			_meter(p+Vector2(0,53),"EVA   /   O₂","%d%%"%roundi(w.pilot.reserve/24.),w.pilot.reserve/2400.,ok if w.pilot.reserve>720 else warn)
-	elif w.actor.comfortable:
-		_meter(p,"ROOM","BREATHABLE",1.,ok)
-		_meter(p+Vector2(0,53),"SUIT RACK","CHARGING" if w.pilot.reserve<2399. else "READY",w.pilot.reserve/2400.,PAPER)
-	else:
-		var time:int=w.return_walk.reserve_seconds(w)
-		_meter(p,"EVA   /   O₂",w.return_walk.duration(time),w.pilot.reserve/2400.,ok if w.pilot.reserve>720 and not w.return_walk.urgent else warn)
-		_meter(p+Vector2(0,53),"PACK CELL","%d%%"%roundi(w.pilot.charge*100.),w.pilot.charge,PAPER)
-		if w.thrust or w.pilot.propellant>0.:
-			_meter(p-Vector2(0,55),"FLIGHT","%.0f s"%w.pilot.propellant,w.pilot.propellant/180.,warn)
-		if (w.return_walk.safe and w.return_walk.distance>45.) or w.return_walk.urgent:
-			var y:=-97 if w.thrust or w.pilot.propellant>0. else -44
-			var note:String="LOCK WALK   ~"+w.return_walk.duration(w.return_walk.seconds) if w.return_walk.safe else "NO USABLE LOCK"
-			copy(p+Vector2(0,y),note,18,warn if w.return_walk.urgent else TEXT,SMALL,0.,true)
-	var load_note:="%.1f / %.0f kg"%[w.pilot.load_kg(),w.pilot.load_limit]
+	_parts_list()
+	var instruments:=_vitals()
+	_windows.append(instruments)
+	_windows.append(_legend())
 	if w.freight.driving:
-		var kg:float=w.freight.rover.load_kg
-		if w.freight.carrier:
-			kg+=w.freight.carrier.payload
-			_trailer_image()
-		load_note=("LOAD" if w.freight.carrier else "DECK")+"   %.0f / %.0f kg"%[kg,w.freight.capacity()]
-		if w.pilot.reserve<720.:load_note="EVA  ·  %d%% O₂"%roundi(w.pilot.reserve/24.)
-	copy(p+Vector2(0,111),load_note,19,warn if w.freight.driving and w.pilot.reserve<720. else TEXT,SMALL,0.,true)
+		_inclinometer(instruments.position-Vector2(0,80))
+		if w.freight.carrier:_trailer_image()
 	if w.freight.riding:
 		_ride_pin()
 		if w.freight.driving:_boulder_marker()
-	elif w.work.tool=="":
-		_markers()
-		draw_circle(center,4.,INK)
-		draw_circle(center,2.3,PAPER)
-	elif w.work.tool!="":
-		_terminals()
-		draw_arc(center,7,0,TAU,20,PAPER,2.)
-	var actions:Array=w.shortcuts()
-	for i in actions.size():
-		var pt:=Vector2(span.x-55,span.y-54-(actions.size()-i-1)*44)
-		var key:String=w.controls.hint(actions[i][0])
-		var tw:=tag_width(key,17)
-		copy(pt-Vector2(tw+12,0),actions[i][1],19,PAPER,null,1.,true)
-		keycap(pt-Vector2(tw,0),key,17)
+	var bar:=_quickbar()
+	if bar.has_area():_windows.append(bar)
+	var dock:=bar.position.y-12. if bar.has_area() else span.y-34.
+	_bubble_top=dock
 	if w.fast>0:
-		_prompt("Advancing shift     ×%d"%w.fast,w.controls.hint("use")+"   Return to real time",warn,span.y-145)
+		_prompt("Advancing shift     ×%d"%w.fast,w.controls.hint("use")+"   Return to real time",warn,dock-90)
 	elif w.work.tool!="":
-		_prompt(w.work.title,w.work.subtitle,warn if w.work.problem!="" else ok,span.y-186)
 		var footer:String=w.work.footer()
-		var px:=18 if measure(footer,18,SMALL)<span.x-670. else 16
-		paragraph(Vector2(center.x,span.y-69),footer,px,span.x-670.,PAPER,SMALL,1.3,.5,true)
+		var px:=18 if measure(footer,18,SMALL)<span.x-870. else 16
+		var rows:=wrap_text(footer,px,span.x-870.,SMALL)
+		var height:=rows.size()*px*1.3+16.
+		var width:=minf(span.x-846.,measure(footer,px,SMALL)+38.)
+		var box:=Rect2(center.x-width*.5,dock-height,width,height)
+		_plaque(box,GLASS,6.,false)
+		paragraph(Vector2(center.x,box.position.y+8+px*.65),footer,px,span.x-870.,CERAMIC,SMALL,1.3,.5)
+		_prompt(w.work.title,w.work.subtitle,warn if w.work.problem!="" else ok,box.position.y-93.)
 	elif w.actor.pipe_contact>0. and not w.actor.crouched and not w.freight.riding:
-		_prompt(w.controls.hint("slow")+"   Duck under pipe","Hold Precision and walk forward",warn,span.y-170)
+		_prompt(w.controls.hint("slow")+"   Duck under pipe","Hold Precision and walk forward",warn,dock-90)
 	elif w.prompt!="":
-		_prompt(w.prompt,w.detail,PAPER,span.y-170)
+		_prompt(w.prompt,w.detail,PAPER,dock-90)
 	elif w.actor.crouched and not w.freight.riding:
-		_prompt("Crouched","Move clear and release Precision to stand",PAPER,span.y-170)
+		_prompt("Crouched","Move clear and release Precision to stand",PAPER,dock-90)
 	if duration>0:
 		var compact_pin:bool=not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
-		_prompt(headline,sub,ok,172. if compact_pin else 119.)
+		_prompt(headline,sub,ok,172. if compact_pin else 102.)
 	if radio_t>0 and subtitles:
 		var px:=roundi(21*caption_scale)
-		var height:=wrap_text(caption,px,808).size()*px*1.22+24.
-		var dy:=span.y-248.-height
-		draw_rect(Rect2(center.x-418,dy,836,height),DARK)
-		paragraph(Vector2(center.x,dy+12.+px*.61),caption,px,808,PAPER,null,1.22,.5)
+		var width:=minf(808.,span.x-882.)
+		var height:=wrap_text(caption,px,width).size()*px*1.22+24.
+		var dy:=minf(span.y-200.,_bubble_top-16.)-height
+		var subtitles_box:=Rect2(center.x-width*.5-14.,dy,width+28.,height)
+		_windows.append(subtitles_box)
+		_plaque(subtitles_box,DARK)
+		paragraph(Vector2(center.x,dy+12.+px*.61),caption,px,width,PAPER,null,1.22,.5)
+	if not w.freight.riding:
+		if w.work.tool=="":
+			_markers()
+			draw_circle(center,4.5,INK)
+			draw_circle(center,2.3,PAPER)
+		else:
+			_terminals()
+			draw_arc(center,7,0,TAU,20,INK,4.)
+			draw_arc(center,7,0,TAU,20,PAPER,2.)
 	if w.mining_t>0:
 		draw_arc(center,25,-PI*.5,TAU*w.mining_t-PI*.5,48,ok,4.)
