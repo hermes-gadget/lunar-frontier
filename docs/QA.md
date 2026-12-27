@@ -44,6 +44,10 @@ A separate player used only screenshots and normal input commands to land on see
 * The Low terminal replay continued an ordinary colony and verified live loads, rates, pressure, map paging and controller/keyboard navigation. The rover order test covered a combined 31-process calculation, pinning, reloading and reopening from Construction.
 * An independent screen-only player on seed 307387 completed Foundations in a different layout with one solar array. After a manual save and reload, three more frames reached the depot in 39 simulation seconds. Their feedback led to port labels during placement, line pricing before installation, a distinction between waiting and blocked belts, and network-specific map rows. This remains a small sample of accelerated play.
 
+### Gallery routes and atlas
+
+The 1,743-check cavern fixture sampled 189 paths over four seeds, including 100 Jolt contact probes in Frost Columns. The narrowest sampled headroom was 3.37 m. The dedicated terrain and clast tests passed 757 and 38 checks. The Low atlas replay passed 280 checks for endpoints, connected branches, clear survey posts, keyboard and simulated controller selection, slice height and a saved exit pin. We viewed a natural entrance, a lit underground branch and its directions panel in Low and at 1920 × 1080 using High Forward+ on the software renderer. These measurements establish capsule clearance at the samples. A vehicle needs its own route.
+
 ### Recover a stalled electrolyser
 
 The independent pilot found a 10.49 kW load during ridge shade, a single available 6 kW bank and a remote store on another circuit. Replaying that save, then adding an empty second bank in memory, passed 16 headless checks and 21 graphical checks. Both power panels switched from suggesting more available output to identifying bank 040 for a charge. The pilot recovered independently by fitting a cell. The 19-check reserve fixture also exercises isolation, a constrained cable, priorities and conservation during diagnosis.

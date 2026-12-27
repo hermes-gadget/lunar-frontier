@@ -4,6 +4,7 @@ extends RefCounted
 ## without allocating an 8000 x 8000 x depth voxel slab. Density is evaluated
 ## in local coordinates when the surface is tessellated.
 
+const Cavern = preload("res://scripts/frontier/geo/cavern.gd")
 const TILE := 32
 const LIMIT := 8000
 const EXTENT := 4001
@@ -106,6 +107,8 @@ func add(brush:Dictionary, natural:=false) -> void:
 # the lower and upper bounds. A grade uses the same bed for cut and backfill.
 static func section(q:Vector2, op:Dictionary) -> Vector2:
 	var offset:Vector2=q-op.origin
+	if op.mode=="passage":return Cavern.passage(offset,op)
+	if op.mode=="crest":return Cavern.crest(offset,op)
 	var half:Vector3=op.half
 	var y:float=op.pos.y
 	if op.mode=="dig" or op.mode=="fill":
@@ -162,7 +165,7 @@ static func apply_slice(stack:Array[float],cut:Vector2,kind:String) -> void:
 		combine(stack,cut.x,bed,true)
 		combine(stack,bed,cut.y,false)
 	else:
-		combine(stack,cut.x,cut.y,kind=="fill")
+		combine(stack,cut.x,cut.y,kind=="fill" or kind=="crest")
 
 
 func slice(x:float,z:float,brushes:Array) -> Array[float]:

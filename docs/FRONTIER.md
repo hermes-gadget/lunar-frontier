@@ -12,6 +12,12 @@ Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible u
 
 Get within reach and look at the deposit. Hold **E** or **X** to chip out material. Check your mass in Inventory. Hand samples run out, but you can always return to a suitable seam for another load. If you run out of air your ordinary cargo stays at the recovery marker.
 
+### Underground navigation
+
+Open the atlas and choose **Caves**. Approach either entrance to chart the passages. The survey group for each visited cave has three destinations. Select the primary entrance, the side passage or the second exit with the arrow keys or D-pad, then press Enter or A. The atlas centres on the gallery floor. Green traces the main tube. Copper shows connecting passages. Change the slice height with Page Up and Page Down or move the right stick horizontally.
+
+Each named gallery has a survey post in one of its branches. Its display gives a compass bearing, distance and height difference to the nearest remaining discovery at that site. The bearing is straight through rock, so check the bends before digging. Once the site is clear the post points towards the exit. The chart shows the natural survey. Your excavation marks appear on top of it.
+
 ## Pressurise Hearth
 
 Make your structural parts in the portable fabricator. Open it with **C** or **Field kit → Craft**. Adjust the run size with left and right.

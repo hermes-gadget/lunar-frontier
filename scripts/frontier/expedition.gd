@@ -918,7 +918,7 @@ func _physics_process(dt:float)->void:
 		for site in works.sites.values():
 			if site.kind=="mast" and site.pos.distance_to(actor.position)<16.:pilot.visited[site.id]=true
 		for cave in geo.caves:
-			if cave.pos.distance_to(actor.position)<150.:pilot.visited[cave.name]=true
+			if minf(cave.pos.distance_to(actor.position),cave.exit.distance_to(actor.position))<150.:pilot.visited[cave.name]=true
 	_mining(dt)
 	_sim_dt+=dt*maxi(1,fast)
 	while _sim_dt>=.1:

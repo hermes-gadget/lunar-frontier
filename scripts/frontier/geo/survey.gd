@@ -169,6 +169,8 @@ func generate(bed:Bed,world_seed:int,removed:Dictionary)->void:
 			_mark("deep_%d_%d"%[j,m],"seam",ITEMS[m+6],pt,-1,3,c.name+" · "+TITLES[ITEMS[m+6]])
 	_random_tubes()
 	_survey_finds()
+	# Index side passages last to preserve all original RNG draws and IDs.
+	Bed.Cavern.build(field,caves,world_seed,deposits)
 
 # Recover a sample to the floor of its original layer if the player cuts a
 # trench beneath it or builds a pad. Use the immutable anchor, so a reload

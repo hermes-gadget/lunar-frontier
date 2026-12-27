@@ -5,6 +5,7 @@ const Bed=preload("res://scripts/frontier/geo/bedrock.gd")
 const Survey=preload("res://scripts/frontier/geo/survey.gd")
 const Surface=preload("res://scripts/frontier/geo/stream.gd")
 const Outcrops=preload("res://scripts/frontier/geo/outcrops.gd")
+const GalleryArt=preload("res://scripts/frontier/geo/cavern_art.gd")
 const SPAWNS=Survey.SPAWNS
 const LIMIT=Bed.LIMIT
 const SAFE_LIMIT=LIMIT-8
@@ -21,6 +22,7 @@ var revision:int:
 	get:return bed.revision
 var _surface:Surface
 var _geology:Outcrops
+var _galleries:GalleryArt
 var _cleared:Dictionary[Vector3i,bool]={}
 var _quality:=2
 var _configured:=false
@@ -65,6 +67,9 @@ func _setup()->void:
 	_geology=Outcrops.new()
 	_geology.prepare(bed,survey,rock_material,_quality,_cleared)
 	add_child(_geology)
+	_galleries=GalleryArt.new()
+	_galleries.prepare(bed,survey,_quality)
+	add_child(_galleries)
 
 
 func snapshot()->Dictionary:
@@ -86,6 +91,7 @@ func spall_mesh()->Mesh:
 
 func settle_foundations(bounds:Array[AABB])->void:
 	if _geology and not bounds.is_empty():_geology.settle_foundations(bounds)
+	if _galleries and not bounds.is_empty():_galleries.protect(bounds)
 
 
 func follow(physical:Vector3,view:Vector3=Vector3.INF)->void:
@@ -93,12 +99,14 @@ func follow(physical:Vector3,view:Vector3=Vector3.INF)->void:
 	if not view.is_finite():view=physical
 	_surface.follow(physical,view)
 	_geology.follow(physical,view)
+	_galleries.follow(view)
 
 
 func set_quality(level:int)->void:
 	_quality=clampi(level,0,3)
 	if _surface:_surface.set_quality(_quality)
 	if _geology:_geology.set_quality(_quality)
+	if _galleries:_galleries.set_quality(_quality)
 
 
 func illuminate(sun:Vector3,scale_factor:float=1.)->void:

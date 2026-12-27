@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Survey galleries | [20 landmark profiles, 28 generated fractures and 57 side passages](../art/caverns/README.md) with editable rock spires, mineral clusters and instruments |
 | Rook polar massif | [Relief, field detail and catalogue](../art/frontier_geo/README.md) for the 16 km square region |
 | Hearth modular works | [Blender kit](../art/frontier_hab/README.md) with 25 parts, 81,046 triangles and reusable material maps |
 | Furnished living module | [Workbench, analysis bench, survey desk, clinic and galley](../art/interiors/README.md) with shared finishes and separate Low meshes |

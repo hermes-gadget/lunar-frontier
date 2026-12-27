@@ -1,7 +1,8 @@
 extends RefCounted
 ## Summary rows are snapshots. The map can be open while production, the
 ## rover and freight continue to move. Keep pins independent of these rows.
-const HEADINGS:=["SURVEY","CAVE ENTRANCES","POWER GRIDS","DELIVERIES","ATMOSPHERES","INSTALLATIONS"]
+const Cavern:=preload("res://scripts/frontier/geo/cavern.gd")
+const HEADINGS:=["SURVEY","CAVE SURVEY","POWER GRIDS","DELIVERIES","ATMOSPHERES","INSTALLATIONS"]
 const EMPTY:=[
 	"Pulse the material scanner to bring three nearby readings onto the map.",
 	"Approach a cave entrance to chart it. The slice control reveals terrain at the selected height.",
@@ -25,9 +26,17 @@ static func status(w:Node,layer:int)->Array:
 				row.pin=d.duplicate()
 				rows.append(row)
 		1:
-			for cave in w.geo.caves:
-				if w.pilot.visited.has(cave.name) or cave.pos.distance_to(w.actor.position)<400.:
-					rows.append(_row(cave.pos,cave.name,"%.0f m    /    Floor %+.0f m"%[w.actor.position.distance_to(cave.pos),cave.center.y]))
+			for cave in galleries(w):
+				var start:int=rows.size()
+				rows.append(_row(cave.pos,cave.name,"Entry   /   %.0f m   /   Floor %+.0f m"%[w.actor.position.distance_to(cave.pos),cave.center.y]))
+				if w.pilot.visited.has(cave.name):
+					var stop:=Cavern.station(cave,w.geo.bed)
+					var label:String="Survey post" if cave.major else "Side passage"
+					rows.append(_row(stop,cave.formation,"%s   /   %.0f m"%[label,w.actor.position.distance_to(stop)]))
+					rows.append(_row(cave.exit,cave.name+"   /   Exit","Second portal   /   %.0f m"%w.actor.position.distance_to(cave.exit)))
+				for i in range(start,rows.size()):
+					rows[i].center=cave.center
+					rows[i].radius=cave.length
 		2:
 			for grid in w.net.grid.networks.values():
 				if not grid.has("generation"):continue
@@ -74,3 +83,12 @@ static func status(w:Node,layer:int)->Array:
 				var state:String=w.net.machines.get(site.id,{}).get("status",card.category)
 				rows.append(_row(site.pos,title,"%.0f m   /   %s"%[site.pos.distance_to(w.actor.position),state]))
 	return rows
+
+static func galleries(w:Node)->Array:
+	var known:=[]
+	var close:=[]
+	for c in w.geo.caves:
+		if w.pilot.visited.has(c.name):known.append(c)
+		elif minf(c.pos.distance_to(w.actor.position),c.exit.distance_to(w.actor.position))<400.:close.append(c)
+	known.sort_custom(func(a,b):return a.center.distance_squared_to(w.actor.position)<b.center.distance_squared_to(w.actor.position))
+	return known+close

@@ -16,6 +16,7 @@ var rows:=[]
 var cursor:=-1
 var first:=0
 var _next_refresh:=0.
+var _gallery_pin:=false
 var _pad:=Vector2.ZERO
 
 func setup(owner:Node)->void:
@@ -102,6 +103,10 @@ func _track(i:int)->void:
 	var row:Dictionary=rows[i]
 	w.pilot.pin=row.get("pin",{"pos":row.pos,"name":row.name}).duplicate()
 	origin=_xz(row.pos)
+	if layer==1:
+		origin=_xz(row.center)
+		level=row.center.y
+		metres=clampf(2.65*row.radius/maxf(500.,minf(area_map.size.x,area_map.size.y)),.088,2.)
 	if layer>=2:metres=minf(metres,.23)
 	tip("Tracking   /   "+str(row.name))
 	effect("submit")
@@ -204,10 +209,42 @@ func _line(a:Vector3,b:Vector3,ink:Color)->void:
 	var q:=_screen(b)
 	if area_map.has_point(p) and area_map.has_point(q):line(p,q,ink,2.)
 
+func _gallery(c:Dictionary)->void:
+	var seen:bool=w.pilot.visited.has(c.name)
+	var in_slice:bool=absf(c.center.y-level)<30.
+	if not area_map.grow(c.length/metres+60.).has_point(_screen(c.center)):return
+	if not seen or not in_slice or c.length/metres<18.:
+		_spot(c.pos,c.name,WARN,5.,metres<3.)
+		return
+	var plot:=Readouts.Cavern.chart(c)
+	for trace in plot.branches:
+		for i in range(1,trace.size()):_line(trace[i-1],trace[i],COPPER)
+	for i in range(1,plot.main.size()):_line(plot.main[i-1],plot.main[i],OKAY)
+	_gallery_stop(c.pos,c.name,WARN,c.center,metres<.9)
+	_gallery_stop(c.exit,c.name+"   /   Exit",OKAY,c.center,metres<.65)
+	_gallery_stop(Readouts.Cavern.station(c,w.geo.bed),c.formation,COPPER,c.center,metres<.55)
+
+func _gallery_stop(point:Vector3,label:String,tint:Color,center:Vector3,caption:bool)->void:
+	var pixel:=_screen(point)
+	if not area_map.grow(-14.).has_point(pixel):return
+	var pinned:bool=w.pilot.pin.get("pos")==point
+	_gallery_pin=_gallery_pin or pinned
+	_spot(point,label,tint,6.,false)
+	if pinned:draw_circle(pixel,10.,PAPER,false,2.,true)
+	if not (pinned or caption):return
+	var width:=minf(238.,measure(label,18,strong)+22.)
+	var delta:=pixel-_screen(center)
+	var outward:=delta.normalized()
+	var pos:=pixel+outward*16.-Vector2(width,.0)*(.5-.5*outward.x)-Vector2(0.,16.)*(1.-outward.y)
+	pos=pos.clamp(area_map.position+Vector2(3,3),area_map.end-Vector2(width+3,35))
+	draw_rect(Rect2(pos,Vector2(width,32)),Color(INK,.94))
+	clipped(pos+Vector2(11,16),label,18,width-20.,PAPER if pinned else tint,strong)
+
 func _draw()->void:
 	layout(Vector2(1450,950))
 	areas.clear()
 	marks.clear()
+	_gallery_pin=false
 	area_map=Rect2(45,152,span.x-540,span.y-248)
 	sheet.position=area_map.position*units
 	sheet.size=area_map.size*units
@@ -236,13 +273,7 @@ func _draw()->void:
 		for d in w.returns:
 			if d.amount!=0:_spot(d.pos,d.name,OKAY)
 	elif layer==1:
-		for cave in w.geo.caves:
-			if w.pilot.visited.has(cave.name) or cave.pos.distance_to(w.actor.position)<400.:
-				_spot(cave.pos,cave.name,WARN)
-				if absf(cave.center.y-level)<30:
-					_line(cave.pos,cave.center,OKAY)
-					_line(cave.exit,cave.center,OKAY)
-					_spot(cave.exit,"Outlet",OKAY,4)
+		for cave in Readouts.galleries(w):_gallery(cave)
 		for op in w.geo.snapshot().edits:
 			if absf(op.pos.y-level)<8.:_spot(op.pos,op.mode,SUB,4,false)
 	elif layer in [2,3]:
@@ -263,7 +294,7 @@ func _draw()->void:
 				if id not in w.hab.pieces:continue
 				ink=OKAY if w.hab.inspect(id).get("safe",false) else WARN
 		_spot(site.pos,w.works.cards[site.kind].name,ink,5,metres<.35 or site.kind=="hearth")
-	if not w.pilot.pin.is_empty():_spot(w.pilot.pin.pos,w.pilot.pin.name,COPPER,9)
+	if not _gallery_pin and not w.pilot.pin.is_empty():_spot(w.pilot.pin.pos,w.pilot.pin.name,COPPER,9)
 	var player:=_screen(w.actor.position)
 	if area_map.has_point(player):chevron(player,Vector2.UP.rotated(-w.actor.yaw),12.,PAPER,6.)
 	var cross:=area_map.get_center()
@@ -280,7 +311,10 @@ func _draw()->void:
 	action_button(Rect2(x,625,194,54),"Zoom in","in")
 	action_button(Rect2(x+210,625,200,54),"Zoom out","out")
 	copy(Vector2(x,741),"%+.0f E   %+.0f N   %.1f m/px"%[origin.x,-origin.y,metres],18,SUB,SMALL)
-	if layer==1:copy(Vector2(x,786),"Slice  %+.0f m    /    PgUp · PgDn"%level,19,OKAY)
+	if layer==1:
+		copy(Vector2(x,786),"Slice  %+.0f m    /    "%level+("RS left · right" if inputs.pad else "PgUp · PgDn"),19,OKAY)
+		copy(Vector2(x,821),"Main gallery",17,OKAY,SMALL)
+		copy(Vector2(x+175,821),"Side passages",17,COPPER,SMALL)
 	var help:="LS Pan    RS Zoom / depth    LB RB Layer    A Track    X Clear    Y Recenter" if inputs.pad else "WASD or middle drag   Pan       Wheel   Zoom       Q / E   Layer       Click   Track       C   Recenter"
 	copy(Vector2(48,span.y-45),help,21,TEXT)
 	draw_note()
