@@ -1,0 +1,290 @@
+extends "res://scripts/frontier/industry/logistics.gd"
+## Authoritative industrial simulation. No camera, scene or player references.
+const Grid=preload("res://scripts/frontier/industry/grid.gd")
+var grid:=Grid.new()
+var sun_direction:=Vector3.ZERO
+var learned:={}
+var produced:={}
+var _pending:=0.
+
+
+func extractor_for(key:String)->String:
+	if key not in Catalog.RAW:return ""
+	return "bore" if Catalog.RAW[key]==3 else "digger"
+
+
+func _station(id:int,kind:String,pos:Vector3,yaw:float,ore:String,card:Dictionary)->Dictionary:
+	return {"id":id,"kind":kind,"pos":pos,"yaw":yaw,"ore":ore,"size":card.size,
+		"stock":{},"capacity":card.capacity,"recipe":"","progress":0.,"batch":{},"reserved":0,
+		"priority":1 if kind in ["radiator","mast","pump","pylon"] else 2,
+		"status":"Ready","enabled":true,"powered":false,"heat":20.,"tripped":false,"bus":0,
+		"commissioned":true,"kw":card.kw,"demand":card.kw,"generation":0.,"charge":0.,"fuel":0.,
+		"send_index":0,"receive_index":0,"item_index":0,"arrivals":[],"delivered":{},"shaft":0.,
+		"made":{},"boost":0,"recovery":0,"residue":{},"cooling":0.,"boil":0.,"running":false}
+
+
+func add(id:int,kind:String,pos:Vector3,yaw:float,ore:String="")->bool:
+	if id<=0 or id in machines or id in links or kind not in cards:return false
+	if kind in ["digger","bore"] and (ore not in Catalog.RAW or (kind=="digger" and extractor_for(ore)!="digger")):return false
+	var m:=_station(id,kind,pos,yaw,ore,cards[kind])
+	machines[id]=m
+	var choices:=options(id)
+	if not choices.is_empty():m.recipe=choices[0]
+	revision+=1
+	return true
+
+
+func consumer(id:int,pos:Vector3,kw:float,priority:int=0,size:Vector3=Vector3.ONE)->void:
+	if id<=0 or id in links:return
+	if id not in machines:
+		machines[id]=_station(id,"consumer",pos,0.,"",{"capacity":0,"size":size,"kw":kw})
+		revision+=1
+	var m:Dictionary=machines[id]
+	if m.kind!="consumer":return
+	m.priority=priority
+	m.demand=maxf(0.,kw)
+	if m.pos!=pos or m.size!=size:
+		m.pos=pos
+		m.size=size
+		for line:Dictionary in links.values():
+			if line.a==id or line.b==id:_profile(line)
+		revision+=1
+
+
+func remove(id:int)->Dictionary:
+	var stock:={}
+	if id not in machines:return stock
+	for uid:int in links.keys():
+		if links[uid].a==id or links[uid].b==id:merge(stock,unwire(uid))
+	merge(stock,machines[id].stock)
+	merge(stock,machines[id].batch)
+	machines.erase(id)
+	revision+=1
+	return stock
+
+
+func options(id:int,era:int=8,sandbox:bool=false)->Array[String]:
+	var result:Array[String]=[]
+	if id not in machines:return result
+	var m:Dictionary=machines[id]
+	for key:String in recipes:
+		var rule:Dictionary=recipes[key]
+		if rule.maker!=m.kind or rule.era>era:continue
+		if rule.alternate and not sandbox and not learned.get(key,false):continue
+		if m.kind in ["digger","bore"] and not rule.outputs.has(m.ore):continue
+		result.append(key)
+	return result
+
+
+func configure(id:int,recipe:String)->String:
+	if id not in machines or recipe not in options(id,8,true):return "Wrong recipe for this station"
+	var m:Dictionary=machines[id]
+	if recipe==m.recipe:return ""
+	if total(m.stock)+total(m.batch)>m.capacity:return "Clear output space before changing tools"
+	merge(m.stock,m.batch)
+	m.batch={}
+	m.reserved=0
+	m.progress=0.
+	m.recipe=recipe
+	m.running=false
+	m.status="Ready"
+	revision+=1
+	return ""
+
+
+func event_in()->float:
+	return Grid.event_in(clock)
+
+
+func forecast(id:int,seconds:float=180.,solar:Variant=1.)->Dictionary:
+	return grid.forecast(self,id,seconds,solar)
+
+
+func step(dt:float,sunlight:Variant=1.)->void:
+	if not is_finite(dt) or dt<=0.:return
+	_pending+=dt
+	while _pending+.0000001>=TICK:
+		_pending=maxf(0.,_pending-TICK)
+		clock+=TICK
+		for m:Dictionary in machines.values():_prepare(m)
+		grid.evaluate(self,TICK,sunlight)
+		for m:Dictionary in machines.values():_operate(m)
+		_move()
+
+
+func _prepare(m:Dictionary)->void:
+	m.running=false
+	m.kw=m.demand
+	if not m.enabled or not m.commissioned or m.tripped or m.recipe=="":return
+	var r:Dictionary=recipes[m.recipe]
+	var boost:=clampi(m.boost,0,3)
+	m.kw=r.kw*[1.,1.45,2.,3.5][boost]
+	if not m.batch.is_empty() or m.progress>0.:return
+	var waiting:=false
+	for key:String in r.inputs:
+		if m.stock.get(key,0)<r.inputs[key]:
+			m.status="Needs "+items[key].name
+			waiting=true
+			break
+	if not waiting and total(m.stock)+maxi(0,total(r.outputs)-total(r.inputs))>m.capacity:
+		m.status="Output blocked"
+		waiting=true
+	if waiting:
+		m.kw=m.demand if m.kind=="radiator" else minf(m.demand,.04)
+		return
+	m.status="Ready"
+
+
+func _thermal(m:Dictionary)->void:
+	var group:Dictionary=grid.networks[m.bus]
+	var power:float=m.kw if m.powered else 0.
+	if m.kind=="fission":power=m.generation*.4
+	var heat_load:=maxf(0.,power-4.)
+	var shared:=clampf(group.cooling/maxf(.001,group.dissipation),0.,1.)
+	if m.cooling>0.:m.cooling=maxf(0.,m.cooling-TICK)
+	elif heat_load>0. and m.heat>48. and m.stock.get("coolant",0)>0 and m.kind!="chemical":
+		take(m.stock,"coolant",1)
+		m.stock.spent_coolant=int(m.stock.get("spent_coolant",0))+1
+		m.cooling=36.
+	if m.cooling>0.:shared=1.
+	var target:=20.+minf(power,4.)*3.+heat_load*10.*(1.-shared)
+	m.heat=lerpf(m.heat,target,TICK/65.)
+	if m.heat>=90.:m.tripped=true
+	elif m.heat<45.:m.tripped=false
+	if not m.stock.has("oxygen_liquid") and not m.stock.has("hydrogen_liquid"):return
+	m.boil+=TICK*(.02 if m.powered else 1.)
+	if m.boil<90.:return
+	m.boil-=90.
+	for key:String in VAPOUR:
+		if take(m.stock,key,1):
+			m.stock[VAPOUR[key]]=int(m.stock.get(VAPOUR[key],0))+1
+			break
+
+
+func _operate(m:Dictionary)->void:
+	_thermal(m)
+	if not m.enabled:m.status="Isolated"
+	elif not m.commissioned:m.status="Awaiting commissioning"
+	elif m.tripped:m.status="Thermal trip • automatic reset below 45 °C"
+	elif not m.powered:
+		if m.kind in ["solar","tracking","iris"]:m.status="In shade"
+		elif m.kind=="receiver":m.status="Awaiting orbital pass"
+		elif m.kind=="fuel_cell":m.status="Supply hydrogen and oxygen"
+		elif m.kind in Grid.STORAGE:m.status="Bank depleted"
+		else:m.status="Power deficit • check circuit"
+	elif m.recipe=="":
+		m.status="Generating" if m.generation>0. else "Online"
+		m.running=true
+	elif m.status.begins_with("Needs ") or m.status=="Output blocked":
+		if m.progress>0.:_run(m)
+	else:_run(m)
+	if m.running:m.shaft+=TICK
+	if m.heat>=75. and not m.tripped:m.status="Hot • add radiator or coolant"
+
+
+func _run(m:Dictionary)->void:
+	# Reserve inputs only once electricity is allocated. Keep the full batch
+	# recoverable during an outage, a tool change, or a dismantle.
+	var r:Dictionary=recipes[m.recipe]
+	if m.progress<=0. and m.batch.is_empty():
+		for key:String in r.inputs:
+			if m.stock.get(key,0)<r.inputs[key]:return
+		m.batch=r.inputs.duplicate()
+		for key:String in m.batch:take(m.stock,key,m.batch[key])
+		m.reserved=total(r.outputs)
+	m.running=true
+	m.status="Running"
+	m.progress+=TICK*[1.,1.25,1.5,2.][clampi(m.boost,0,3)]/r.seconds
+	if m.progress<.9999999:return
+	var out:Dictionary=r.outputs.duplicate()
+	# An inclusion recovers part of the otherwise discarded *mass*, never a
+	# fraction of free output. Keep credits isolated by process.
+	if m.recovery>0 and not r.inputs.is_empty():
+		var key:String=out.keys()[0]
+		var waste:=maxf(0.,book.mass(r.inputs)-book.mass(out))
+		var credit:float=m.residue.get(m.recipe,0.)+waste*clampf(float(m.recovery)*.25,0.,.75)
+		if credit>=items[key].kg and total(m.stock)+m.reserved<m.capacity:
+			credit-=items[key].kg
+			out[key]+=1
+		m.residue[m.recipe]=minf(credit,items[key].kg)
+	merge(m.stock,out)
+	merge(m.made,out)
+	merge(produced,out)
+	m.reserved=0
+	m.batch={}
+	m.progress=0.
+
+
+func inspect(id:int)->Dictionary:
+	if id not in machines:return {}
+	var m:Dictionary=machines[id]
+	var demand:={}
+	var arrivals:={}
+	var output:={}
+	if m.recipe!="":
+		var r:Dictionary=recipes[m.recipe]
+		var factor:float=60.*[1.,1.25,1.5,2.][clampi(m.boost,0,3)]/r.seconds
+		for key:String in r.inputs:demand[key]=factor*r.inputs[key]
+		for key:String in r.outputs:output[key]=factor*r.outputs[key]
+	for entry:Array in m.arrivals:
+		if entry[0]>clock-WINDOW:arrivals[entry[1]]=arrivals.get(entry[1],0)+1
+	return {"status":m.status,"demand":demand,"delivered":arrivals,"output":output,
+		"heat":m.heat,"stock":m.stock.duplicate(),"power":m.kw,"generated":m.generation,
+		"forecast":forecast(id),"progress":m.progress,"capacity":m.capacity,"used":total(m.stock)}
+
+
+func plan(item:String,count:int,era:int=8,available:Dictionary={},preferred:Dictionary={})->Dictionary:
+	var result:={"missing":{},"runs":{},"seconds":{},"machines":{},"kw_seconds":0.,
+		"remaining":available.duplicate(),"unavailable":[]}
+	_plan(item,count,era,preferred,result,{})
+	return result
+
+
+func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack:Dictionary)->void:
+	n-=take(result.remaining,key,n)
+	if n<=0:return
+	var choice:Dictionary={}
+	for rule:Dictionary in recipes.values():
+		if not rule.outputs.has(key) or rule.era>era or rule.alternate and not learned.get(rule.id,false):continue
+		if rule.id==preferred.get(key,""):
+			choice=rule
+			break
+		if choice.is_empty() or (choice.maker=="field" and rule.maker!="field") or (rule.id==key and choice.id!=key):
+			choice=rule
+	if key in stack or choice.is_empty() or choice.inputs.is_empty():
+		result.missing[key]=int(result.missing.get(key,0))+n
+		if key in stack or choice.is_empty() and key not in Catalog.RAW:result.unavailable.append(key)
+		return
+	var batches:=ceili(float(n)/choice.outputs[key])
+	stack[key]=true
+	for part:String in choice.inputs:_plan(part,choice.inputs[part]*batches,era,preferred,result,stack)
+	stack.erase(key)
+	for part:String in choice.outputs:
+		var excess:int=choice.outputs[part]*batches-(n if part==key else 0)
+		if excess>0:result.remaining[part]=int(result.remaining.get(part,0))+excess
+	result.runs[choice.id]=int(result.runs.get(choice.id,0))+batches
+	result.seconds[choice.maker]=float(result.seconds.get(choice.maker,0.))+choice.seconds*batches
+	result.machines[choice.maker]=ceili(result.seconds[choice.maker]/60.)
+	result.kw_seconds+=choice.seconds*batches*choice.kw
+
+
+func snapshot()->Dictionary:
+	return {"version":2,"machines":machines.duplicate(true),"links":links.duplicate(true),
+		"clock":clock,"pending":_pending,"learned":learned.duplicate(),"produced":produced.duplicate()}
+
+
+func restore(data:Dictionary)->bool:
+	if data.get("version",0)!=2 or not data.get("machines") is Dictionary or not data.get("links") is Dictionary:return false
+	for m:Dictionary in data.machines.values():
+		if m.kind!="consumer" and m.kind not in cards:return false
+		if m.recipe!="" and m.recipe not in recipes:return false
+	for line:Dictionary in data.links.values():
+		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
+	machines=data.machines.duplicate(true)
+	links=data.links.duplicate(true)
+	learned=data.learned.duplicate()
+	produced=data.produced.duplicate()
+	clock=data.clock
+	_pending=data.pending
+	_index()
+	return true

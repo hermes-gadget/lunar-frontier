@@ -1,0 +1,368 @@
+extends RefCounted
+## Directional lines. Parcels exist either at a station, in a batch or on a
+## line. The rendered carriers interpolate the same time-stamped manifest.
+const Catalog = preload("res://scripts/frontier/industry/catalog.gd")
+const RATES := [15,30,60,120,240]
+const LINKS := ["belt","lift","pipe","power"]
+const STORAGE := ["tank","manifold","pump"]
+const THROUGH := ["depot","junction","tank","manifold","pump"]
+const TICK := .5
+const WINDOW := 60.
+const VAPOUR := {"oxygen_liquid":"oxygen","hydrogen_liquid":"hydrogen"}
+var book := Catalog.new()
+var cards := book.cards
+var items := book.items
+var recipes := book.recipes
+var machines := {}
+var links := {}
+var revision := 0
+var clock := 0.
+var _receivers := {}
+var _senders := {}
+
+
+static func total(stock:Dictionary)->int:
+	var count:=0
+	for key:String in stock:count+=int(stock[key])
+	return count
+
+
+static func merge(target:Dictionary,stock:Dictionary)->void:
+	for key:String in stock:target[key]=int(target.get(key,0))+int(stock[key])
+
+
+static func take(stock:Dictionary,key:String,count:int)->int:
+	var amount:=clampi(count,0,stock.get(key,0))
+	if amount>0:
+		stock[key]-=amount
+		if stock[key]==0:stock.erase(key)
+	return amount
+
+
+func withdraw(id:int,key:String,count:int)->int:
+	if id not in machines:return 0
+	return take(machines[id].stock,key,count)
+
+
+func accepts(m:Dictionary,key:String)->bool:
+	if key not in items:return false
+	if m.kind in STORAGE:return items[key].fluid
+	if m.kind in ["depot","junction"]:return not items[key].fluid
+	if m.kind=="fuel_cell":return key in ["hydrogen","oxygen"]
+	if m.kind=="radiator":return key=="spent_coolant"
+	if m.recipe=="" or m.kind in ["digger","bore"]:return false
+	return key in recipes[m.recipe].inputs or (key=="coolant" and m.kind!="chemical")
+
+
+func available_space(id:int,key:String)->int:
+	if id not in machines:return 0
+	var m:Dictionary=machines[id]
+	if not accepts(m,key):return 0
+	var limit:int=m.capacity
+	if m.kind in STORAGE:
+		if not m.stock.is_empty() and not m.stock.has(key):return 0
+	elif m.kind=="fuel_cell":limit=mini(limit,int(m.capacity/3.))
+	elif m.kind not in THROUGH:
+		# Leave discrete slots for other ingredients and for blocked byproducts.
+		var rule:Dictionary=recipes[m.recipe]
+		limit=mini(limit,maxi(3,rule.inputs.get(key,1)*3))
+	var room:int=m.capacity-total(m.stock)-maxi(total(m.batch),m.reserved)
+	return maxi(0,mini(room,limit-int(m.stock.get(key,0))))
+
+
+func deposit(id:int,key:String,count:int)->int:
+	if count<=0:return 0
+	var quantity:=mini(count,available_space(id,key))
+	if quantity:
+		var stock:Dictionary=machines[id].stock
+		stock[key]=int(stock.get(key,0))+quantity
+	return quantity
+
+
+func _offers(m:Dictionary,key:String)->bool:
+	if m.kind in THROUGH:return true
+	if m.kind=="fuel_cell":return key=="water"
+	if m.recipe=="":return false
+	return key in recipes[m.recipe].outputs or key=="spent_coolant" or key in VAPOUR.values() and m.kind=="cold"
+
+
+func port(id:int,kind:String,outlet:bool)->Vector3:
+	if id not in machines:return Vector3.ZERO
+	var m:Dictionary=machines[id]
+	var size:Vector3=m.size
+	var sign_x:=1. if outlet else -1.
+	var point:=Vector3(size.x*.5*sign_x,minf(1.05,size.y*.5),0.)
+	if kind=="pipe":point=Vector3(size.x*.5*sign_x,minf(1.62,size.y*.64),size.z*.24)
+	if kind=="power":point=Vector3(0.,minf(1.15,size.y*.5),-size.z*.46)
+	return m.pos+point.rotated(Vector3.UP,m.yaw)
+
+
+func has_port(id:int,kind:String,outlet:bool)->bool:
+	if id not in machines or kind not in LINKS:return false
+	if kind=="power":return true
+	var m:Dictionary=machines[id]
+	if m.kind=="consumer":return false
+	if m.kind in STORAGE or m.kind in ["fuel_cell","radiator"]:return kind=="pipe"
+	if m.kind in ["digger","bore"]:return outlet and kind!="pipe"
+	if m.kind in ["depot","junction"]:return kind!="pipe"
+	if m.recipe=="":return false
+	var r:Dictionary=recipes[m.recipe]
+	if kind=="pipe" and m.kind!="chemical":return true # coolant supply and return
+	for key:String in (r.outputs if outlet else r.inputs):
+		if items[key].fluid==(kind=="pipe"):return true
+	return false
+
+
+func path(kind:String,a:int,b:int,via:Array=[])->PackedVector3Array:
+	if a not in machines or b not in machines:return PackedVector3Array()
+	var p:=port(a,kind,true)
+	var q:=port(b,kind,false)
+	var points:=PackedVector3Array([p])
+	if not via.is_empty():
+		for v in via:
+			if v is Vector3 and v.is_finite() and points[-1].distance_to(v)>.05:points.append(v)
+	elif kind=="power":
+		var distance:=p.distance_to(q)
+		if machines[a].kind=="pylon" and machines[b].kind=="pylon":
+			p=machines[a].pos+Vector3.UP*7.
+			q=machines[b].pos+Vector3.UP*7.
+			points[0]=p
+		for i in range(1,7):
+			var t:=float(i)/7.
+			points.append(p.lerp(q,t)-Vector3.UP*minf(distance*.035,.65)*sin(t*PI))
+	else:
+		var d1:=Vector3.RIGHT.rotated(Vector3.UP,machines[a].yaw)
+		var d2:=Vector3.LEFT.rotated(Vector3.UP,machines[b].yaw)
+		var travel:=p.direction_to(q)
+		var start:=p+d1*minf(.95,p.distance_to(q)*.25)
+		var end:=q+d2*minf(.95,p.distance_to(q)*.25)
+		if p.distance_to(q)>1.2:
+			points.append(start)
+			if d1.dot(travel)<-.25 or d2.dot(-travel)<-.25:
+				# Walk a reversed pair around the rear of the machine footprints.
+				var side:=Vector3.UP.cross(d1)
+				if side.dot(travel)<0:side*=-1.
+				var offset:=maxf(machines[a].size.z,machines[b].size.z)*.5+1.
+				points.append(start+side*offset)
+				points.append(end+side*offset)
+			if kind=="lift" and absf(start.y-end.y)>.1:
+				var elbow:=points[-1].lerp(end,.5)
+				elbow.y=start.y
+				points.append(elbow)
+				elbow.y=end.y
+				points.append(elbow)
+			points.append(end)
+	if points[-1].distance_to(q)>.05:points.append(q)
+	return points
+
+
+static func distance(points:PackedVector3Array)->float:
+	var value:=0.
+	for i in range(1,points.size()):value+=points[i-1].distance_to(points[i])
+	return value
+
+
+func link_cost(kind:String,a:int,b:int,tier:int=1,via:Array=[])->Dictionary:
+	var length:=distance(path(kind,a,b,via))
+	var bill:={}
+	match kind:
+		"power":bill["wire"]=maxi(1,ceili(length/60.))
+		"pipe":bill["tube"]=maxi(1,ceili(length/24.))
+		"belt","lift":
+			bill["plate"]=maxi(1,ceili(length/24.))
+			if kind=="lift":bill["wire"]=1
+	if tier>1 and kind!="power":
+		for i in range(1,mini(tier,5)):bill[["","wire","gear","circuit","superalloy"][i]]=maxi(1,ceili(length/48.))
+	return bill
+
+
+func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[])->String:
+	if a==b:return "Choose two different installations"
+	if a not in machines or b not in machines:return "Select a machine at both ends"
+	if kind not in LINKS or tier<1 or tier>5:return "Unknown line or tier"
+	if not has_port(a,kind,true):return "No compatible output port here"
+	if not has_port(b,kind,false):return "No compatible input port here"
+	if filter!="":
+		if filter not in items or kind=="power" or items[filter].fluid!=(kind=="pipe"):return "Wrong cargo type for this line"
+		if not accepts(machines[b],filter):return "Destination cannot receive "+items[filter].name
+		if not _offers(machines[a],filter):return "Source does not produce "+items[filter].name
+	for point in via:
+		if not point is Vector3 or not point.is_finite():return "Invalid route point"
+	if via.size()>64:return "Add a relay after 64 route points"
+	var points:=path(kind,a,b,via)
+	var length:=distance(points)
+	var limit:=185. if kind=="power" else 240.
+	if kind=="power" and machines[a].kind=="pylon" and machines[b].kind=="pylon":limit=1401.
+	if length<.1:return "Leave room between ports"
+	if length>limit:return "Span exceeds %d m • place a relay" % floori(limit)
+	if kind=="belt":
+		for i in range(1,points.size()):
+			var v:=points[i]-points[i-1]
+			if absf(v.y)>maxf(.25,Vector2(v.x,v.z).length()*.8):return "Grade too steep • fit a lift"
+	for line:Dictionary in links.values():
+		if line.kind!=kind:continue
+		if kind=="power" and line.a==b and line.b==a:return "Power line already present"
+		if line.a==a and line.b==b and line.filter==filter:return "Link already present"
+	return ""
+
+
+func wire(id:int,kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[])->String:
+	if id in links or id in machines or id<1:return "Line ID already in use"
+	var error:=can_wire(kind,a,b,filter,tier,via)
+	if error!="":return error
+	var line:={"id":id,"kind":kind,"a":a,"b":b,"filter":filter,"tier":tier,"via":via.duplicate(),
+		"enabled":true,"priority":1,"packets":[],"status":"Ready","rate":0.,"credit":1.,
+		"history":[],"full":false,"delivered":0,"medium":"","flow":0.,"loss":0.}
+	links[id]=line
+	_profile(line)
+	_index()
+	return ""
+
+
+func _profile(line:Dictionary)->void:
+	line.path=path(line.kind,line.a,line.b,line.via)
+	line.length=distance(line.path)
+	line.cost=link_cost(line.kind,line.a,line.b,line.tier,line.via)
+	line.speed=(3. if line.kind=="pipe" else 1.8)*pow(1.48,line.tier-1)
+	line.transit=maxf(TICK,line.length/line.speed)
+	line.limit=RATES[line.tier-1]
+	line.slots=maxi(1,ceili(line.transit*line.limit/60.)+1)
+	var rise:=0.
+	for point:Vector3 in line.path:rise=maxf(rise,point.y-line.path[0].y)
+	line.head=(84. if machines[line.a].kind=="pump" else 12.)-rise
+	if line.kind=="power":
+		var trunk:bool=machines[line.a].kind=="pylon" and machines[line.b].kind=="pylon"
+		line.limit=360 if trunk else 64
+		line.loss=minf(.25,line.length*(.000028 if trunk else .00019))
+
+
+func _index()->void:
+	_senders.clear()
+	_receivers.clear()
+	for line:Dictionary in links.values():
+		if line.kind=="power":continue
+		if not _senders.has(line.a):_senders[line.a]=[]
+		if not _receivers.has(line.b):_receivers[line.b]=[]
+		_senders[line.a].append(line)
+		_receivers[line.b].append(line)
+	revision+=1
+
+
+func unwire(id:int)->Dictionary:
+	var refunds:={}
+	if id in links:
+		for packet:Dictionary in links[id].packets:refunds[packet.item]=int(refunds.get(packet.item,0))+1
+		links.erase(id)
+		_index()
+	return refunds
+
+
+func upgrade(id:int,tier:int)->String:
+	if id not in links:return "Unknown line"
+	var line:Dictionary=links[id]
+	if line.kind=="power" or tier<=line.tier or tier>5:return "Select a higher cargo tier"
+	line.tier=tier
+	_profile(line)
+	revision+=1
+	return ""
+
+
+func reverse(id:int)->String:
+	if id not in links:return "Unknown line"
+	var line:Dictionary=links[id]
+	if line.kind=="power":return "Power is bidirectional"
+	var via:Array=line.via.duplicate()
+	via.reverse()
+	var error:=can_wire(line.kind,line.b,line.a,line.filter,line.tier,via)
+	if error!="":return error
+	for packet:Dictionary in line.packets:
+		if not accepts(machines[line.a],packet.item):return "Empty the line before reversing it"
+	var start:int=line.a
+	line.a=line.b
+	line.b=start
+	line.via=via
+	_profile(line)
+	line.packets.reverse()
+	for packet:Dictionary in line.packets:
+		var t:=clampf((clock-packet.sent)/packet.duration,0.,1.)
+		packet.duration=line.transit
+		packet.sent=clock-(1.-t)*packet.duration
+	line.history.clear()
+	line.rate=0.
+	_index()
+	return ""
+
+
+func _arrive(m:Dictionary,inputs:Array)->void:
+	var start:int=m.receive_index
+	for i in inputs.size():
+		var idx:=(start+i)%inputs.size()
+		var line:Dictionary=inputs[idx]
+		if line.packets.is_empty():continue
+		if not line.enabled or (line.kind=="pipe" and line.head<0):
+			for packet:Dictionary in line.packets:packet.sent+=TICK
+			continue
+		while not line.packets.is_empty():
+			var p:Dictionary=line.packets.front()
+			if clock<p.sent+p.duration:break
+			if deposit(m.id,p.item,1)==0:
+				line.full=true
+				break
+			line.packets.pop_front()
+			line.full=false
+			line.delivered+=1
+			line.history.append(clock)
+			while not m.arrivals.is_empty() and m.arrivals[0][0]<=clock-WINDOW:m.arrivals.pop_front()
+			m.arrivals.append([clock,p.item])
+			m.receive_index=idx+1
+			if line.packets.is_empty():line.medium=""
+
+
+func _send(m:Dictionary,outputs:Array)->void:
+	var start:int=m.send_index
+	for priority in 4:
+		for i in outputs.size():
+			var idx:=(start+i)%outputs.size()
+			var line:Dictionary=outputs[idx]
+			if line.priority!=priority or not line.enabled or line.full:continue
+			if line.kind=="pipe" and line.head<0:continue
+			var dest:Dictionary=machines[line.b]
+			while line.credit>=1. and line.packets.size()<line.slots:
+				var key:=""
+				var candidates:Array=m.stock.keys()
+				for j in candidates.size():
+					var item:String=candidates[(m.item_index+j)%candidates.size()]
+					if not _offers(m,item) or items[item].fluid!=(line.kind=="pipe"):continue
+					if line.filter!="" and line.filter!=item:continue
+					if line.medium!="" and line.medium!=item:continue
+					if not accepts(dest,item):continue
+					if available_space(dest.id,item)<=0:continue
+					key=item
+					m.item_index+=j+1
+					break
+				if key=="":break
+				take(m.stock,key,1)
+				if line.kind=="pipe":line.medium=key
+				line.packets.append({"item":key,"sent":clock,"duration":line.transit})
+				line.credit-=1.
+				m.send_index=idx+1
+			if m.stock.is_empty():return
+
+
+func _move()->void:
+	for id:int in _receivers:_arrive(machines[id],_receivers[id])
+	for id:int in _senders:
+		var m:Dictionary=machines[id]
+		if m.powered and m.enabled and not m.stock.is_empty():_send(m,_senders[id])
+	for line:Dictionary in links.values():
+		if line.kind=="power":continue
+		while not line.history.is_empty() and line.history.front()<=clock-WINDOW:line.history.pop_front()
+		line.rate=float(line.history.size())
+		line.credit=minf(maxf(1.,TICK*line.limit/60.),line.credit+TICK*line.limit/60.)
+		if not line.enabled:line.status="Closed"
+		elif line.kind=="pipe" and line.head<0:line.status="Insufficient head • fit a booster"
+		elif line.full:line.status="Buffer blocked"
+		elif not line.packets.is_empty():line.status="In transit"
+		elif not machines[line.a].powered:line.status="No source power"
+		elif not machines[line.a].stock.is_empty():line.status="Check recipe, filter or receiving space"
+		else:line.status="Waiting for cargo"

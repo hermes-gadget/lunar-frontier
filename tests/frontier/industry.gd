@@ -1,0 +1,173 @@
+extends SceneTree
+const Network=preload("res://scripts/frontier/industry/network.gd")
+var failed:=0
+var checks:=0
+
+func check(ok:bool,reason:String)->void:
+	checks+=1
+	if not ok:
+		failed+=1
+		push_error(reason)
+
+
+func _init()->void:
+	var net=Network.new()
+	check(net.add(1,"digger",Vector3.ZERO,0.,"ore"),"digger")
+	check(net.add(2,"press",Vector3.RIGHT*8,0.),"press")
+	check(net.add(3,"depot",Vector3(16,8,0),0.),"depot")
+	check(net.add(4,"solar",Vector3(4,0,10),0.),"solar")
+	check(net.add(5,"battery",Vector3(12,0,10),0.),"battery")
+	for i in [1,2,3,5]:check(net.wire(10+i,"power",4,i)=="","wire")
+	check(net.wire(17,"belt",1,2)=="","line")
+	check(net.wire(18,"belt",2,3)!="","reject steep route")
+	check(net.wire(18,"lift",2,3)=="","lift")
+	net.step(120.)
+	print(net.produced," ", net.machines[3].stock)
+	check(net.produced.get("ore")==13,"Ore rate")
+	check(net.machines[3].stock.get("frame",0)>=4,"Frame arrival")
+	var reserve:float=net.machines[5].charge
+	check(reserve>0.,"Surplus stored")
+	net.step(2.,0.)
+	check(net.machines[5].charge<reserve and net.machines[2].powered,"Bank carries press through shade")
+	var state:Dictionary=net.snapshot()
+	var other:=Network.new()
+	check(other.restore(bytes_to_var(var_to_bytes(state))),"Round trip")
+	net.step(120.)
+	for i in 7200:other.step(1./60.)
+	check(net.snapshot()==other.snapshot(),"Clock partition invariance and exact reload")
+	check(net.inspect(2).demand.ore>6. and net.inspect(2).delivered.ore>0,"Inspection rates")
+	var raw:Dictionary={}
+	for id in [2,1,3]:net.merge(raw,net.remove(id))
+	check(raw.frame==net.produced.frame and raw.get("ore",0)+2*raw.frame==net.produced.ore,"Dismantle exactly once")
+	check(net.remove(2).is_empty(),"No double refund")
+	grid_case()
+	fluids()
+	sort_case()
+	process_case()
+	recovery()
+	print("%s checks, %s failures"%[checks,failed])
+	quit(int(failed>0))
+
+
+func grid_case()->void:
+	var n:=Network.new()
+	n.add(1,"solar",Vector3.ZERO,0.)
+	n.consumer(2,Vector3.RIGHT*9.,3.,1)
+	n.consumer(3,Vector3.LEFT*8.,3.,0)
+	n.wire(4,"power",1,2)
+	n.wire(5,"power",1,3)
+	n.step(1.)
+	check(n.machines[3].powered and not n.machines[2].powered,"Protect life support")
+	check(n.forecast(2).loss>0. and n.forecast(3).shed==[2],"Power losses and shedding")
+	n.links[5].enabled=false
+	n.step(1.)
+	check(n.machines[2].powered and not n.machines[3].powered,"Break and restore")
+	n.clock=1859.
+	check(n.event_in()==1.,"Early warning")
+	n.step(1.)
+	check(n.event_in()==0. and not n.machines[2].powered,"Event disruption")
+	n.step(90.,func(_p:Vector3)->bool:return true)
+	check(n.machines[2].powered,"Automatic recovery")
+	n.add(6,"fission",Vector3.BACK*10.,0.)
+	n.step(65.)
+	check(n.machines[6].tripped,"Thermal overload")
+	n.add(7,"radiator",Vector3.BACK*20.,0.)
+	n.wire(8,"power",6,7)
+	n.step(160.)
+	check(not n.machines[6].tripped and n.machines[7].powered,"Automatic cooling")
+	var stack:=Network.new()
+	stack.add(1,"fuel_cell",Vector3.ZERO,0.)
+	stack.consumer(2,Vector3.RIGHT*10.,3.)
+	stack.deposit(1,"oxygen",1)
+	stack.deposit(1,"hydrogen",1)
+	stack.wire(3,"power",1,2)
+	stack.step(55.)
+	check(stack.machines[2].powered and stack.machines[1].stock=={"water":1},"Finite fuel to useful power")
+	stack.step(10.)
+	check(not stack.machines[2].powered,"Fuel depleted")
+
+
+func fluids()->void:
+	var n:=Network.new()
+	n.add(1,"tank",Vector3.ZERO,0.)
+	n.add(2,"pump",Vector3.RIGHT*5,0.)
+	n.add(3,"tank",Vector3(14,40,0),0.)
+	n.add(4,"solar",Vector3(2,0,12),0.)
+	for i in [1,2,3]:n.wire(10+i,"power",4,i)
+	check(n.deposit(1,"water",8)==8 and n.deposit(1,"oxygen",1)==0,"Reservoir product separation")
+	check(n.wire(5,"belt",1,3)!="","Reject inappropriate belt")
+	check(n.wire(5,"pipe",1,3,"water")=="","Accept fluid pipe")
+	n.step(20.)
+	check(n.machines[1].stock.water==8 and n.links[5].head<0.,"Insufficient head")
+	n.unwire(5)
+	n.wire(6,"pipe",1,2,"water")
+	n.wire(7,"pipe",2,3,"water")
+	n.step(56.)
+	check(n.machines[3].stock.get("water")==8,"Booster overcomes head")
+	n.withdraw(3,"water",8)
+	n.deposit(3,"oxygen_liquid",2)
+	n.step(90.,0.)
+	check(n.machines[3].stock=={"oxygen_liquid":1,"oxygen":1},"Boil-off conserves mass")
+
+
+func sort_case()->void:
+	var n:=Network.new()
+	n.add(1,"solar",Vector3.ZERO,0.)
+	for i in [2,3,4]:
+		n.add(i,"depot",Vector3(i*9,0,10),0.)
+		n.wire(10+i,"power",1,i)
+	n.wire(5,"belt",2,3,"ore")
+	n.wire(6,"belt",2,4,"ore")
+	n.deposit(2,"ore",14)
+	n.deposit(2,"frame",6)
+	n.step(50.)
+	check(n.machines[3].stock.ore==7 and n.machines[4].stock.ore==7 and n.machines[2].stock.frame==6,"Fair split and item filter")
+	n.withdraw(3,"ore",7)
+	n.withdraw(4,"ore",7)
+	n.links[6].priority=2
+	for i in 5:
+		n.deposit(2,"ore",1)
+		n.step(8.)
+	n.step(10.)
+	check(n.machines[3].stock.ore==5 and not n.machines[4].stock.has("ore"),"Priority when sending sparse items")
+	n.deposit(2,"ore",1)
+	n.step(.5)
+	check(n.upgrade(5,3)=="" and n.reverse(5)=="","Upgrade and reverse")
+	n.step(20.)
+	check(int(n.machines[2].stock.get("ore",0))+int(n.machines[3].stock.get("ore",0))+int(n.machines[4].stock.get("ore",0))+n.links[5].packets.size()+n.links[6].packets.size()==6,"In-flight conservation")
+	n.links[5].enabled=false
+	n.deposit(4,"ore",240)
+	n.deposit(2,"ore",10)
+	n.step(20.)
+	check(n.machines[2].stock.get("ore",0)>=10,"Full depot blocks upstream")
+
+
+func process_case()->void:
+	var n:=Network.new()
+	n.add(1,"press",Vector3.ZERO,0.)
+	n.add(2,"solar",Vector3.RIGHT*8.,0.)
+	n.wire(3,"power",1,2)
+	check(n.deposit(1,"glass",1)==0 and n.deposit(1,"ore",4)==4,"Manual feed")
+	n.step(10.)
+	check(n.configure(1,"tiles")=="" and n.machines[1].stock.ore==4,"Tool change returns unspent batch")
+	check(n.configure(1,"motor")!="","Wrong tool")
+	n.step(20.)
+	check(n.withdraw(1,"tiles",4)==4 and n.machines[1].stock.ore==2,"Manual collection")
+	check("reinforced" not in n.options(1),"Discovery gate")
+	n.learned.reinforced=true
+	check("reinforced" in n.options(1),"Discovered method")
+	var bill:=n.plan("tanker",1)
+	check(bill.unavailable.is_empty() and bill.missing.get("ice",0)>0 and bill.missing.get("nickel",0)>0,"Advisory multistage order")
+	check(n.produced=={"tiles":4},"Planning never produces cargo")
+
+
+func recovery()->void:
+	var n:=Network.new()
+	n.add(1,"press",Vector3.ZERO,0.)
+	n.add(2,"solar",Vector3.RIGHT*8.,0.)
+	n.wire(3,"power",1,2)
+	n.machines[1].recovery=3
+	n.deposit(1,"ore",6)
+	n.step(60.)
+	check(n.machines[1].stock.frame==5,"Recover only available discarded mass")
+	check(not n.add(4,"digger",Vector3.LEFT*8.,0.,"nickel") and n.add(4,"bore",Vector3.LEFT*8.,0.,"nickel"),"Deep seam equipment")

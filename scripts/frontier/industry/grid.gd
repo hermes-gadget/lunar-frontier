@@ -1,0 +1,270 @@
+extends RefCounted
+## Bus dispatch. Each connected load draws along available paths to actual
+## sources. Link capacities are shared and line losses are paid at the source.
+const CYCLE:=2160.
+const EVENT_AT:=1860.
+const EVENT_DURATION:=90.
+const STORAGE:={"battery":[1.4,6.,6.,.94],"thermal":[6.,8.,9.,.71],"iris":[1.4,16.,16.,.82]}
+const SOURCES:=["solar","tracking","fission","receiver","iris"]
+const FLUX:=180. # kJ of recoverable electricity per oxygen/hydrogen pair
+var networks:={}
+var _paths:={}
+var _wires:={}
+var _revision:=-1
+var _graph:={}
+var _state:={}
+var _sequence:=[]
+var _supply:={}
+var _generation:={}
+var _drawn:={}
+
+
+static func event_in(stamp:float)->float:
+	var time:=fposmod(stamp,CYCLE)
+	if time<EVENT_AT:return EVENT_AT-time
+	if time<EVENT_AT+EVENT_DURATION:return 0.
+	return CYCLE+EVENT_AT-time
+
+
+static func sunlight(solar:Variant,point:Vector3,offset:=0.)->float:
+	if solar is Callable:
+		if not solar.is_valid():return 0.
+		var amount:Variant=solar.call(point,offset) if solar.get_argument_count()==2 else solar.call(point)
+		return clampf(float(amount),0.,1.)
+	return clampf(float(solar),0.,1.)
+
+
+static func _raw(m:Dictionary,stamp:float,solar:Variant,dir:Vector3,offset:=0.)->float:
+	if not m.enabled or m.tripped or not m.commissioned:return 0.
+	var event:=event_in(stamp)==0.
+	match m.kind:
+		"solar","tracking","iris":
+			var sun:=sunlight(solar,m.pos+Vector3.UP*m.size.y*.7,offset)
+			if m.kind=="solar" and dir.length_squared()>.01:
+				var n:=Vector3.FORWARD.rotated(Vector3.UP,m.yaw)
+				sun*=.62+.38*maxf(0.,dir.dot(n))
+			var watts:=4.6 if m.kind=="solar" else 8.8 if m.kind=="tracking" else 16.
+			return watts*sun*(.18 if event else 1.)
+		"fission":return 40.
+		"receiver":return 82. if not event and fposmod(stamp,420.)<148. else 0.
+	return 0.
+
+
+func _changed(net:RefCounted)->bool:
+	if _revision!=net.revision:return true
+	for id:int in _wires:
+		var line:Dictionary=_wires[id]
+		if _state[id]!=_live(net,line):return true
+	for m:Dictionary in _sequence:
+		if _state[m.id]!=m.priority:return true
+	return false
+
+
+func _live(net:RefCounted,line:Dictionary)->bool:
+	if not line.enabled:return false
+	var a:Dictionary=net.machines[line.a]
+	var b:Dictionary=net.machines[line.b]
+	return (a.kind!="pylon" or a.enabled) and (b.kind!="pylon" or b.enabled)
+
+
+func _rebuild(net:RefCounted)->void:
+	_revision=net.revision
+	_graph.clear()
+	_paths.clear()
+	_state.clear()
+	_wires.clear()
+	_sequence.clear()
+	networks.clear()
+	for id:int in net.machines:
+		_graph[id]=[]
+		var m:Dictionary=net.machines[id]
+		m.bus=0
+		_state[id]=m.priority
+		_sequence.append(m)
+	_sequence.sort_custom(func(a:Dictionary,b:Dictionary)->bool:
+		return a.id<b.id if a.priority==b.priority else a.priority<b.priority)
+	for line:Dictionary in net.links.values():
+		if line.kind!="power":continue
+		_wires[line.id]=line
+		_state[line.id]=_live(net,line)
+		if _state[line.id]:
+			_graph[line.a].append(line)
+			_graph[line.b].append(line)
+	for m:Dictionary in _sequence:
+		if m.bus!=0:continue
+		var queue:=[m.id]
+		m.bus=m.id
+		var bus:={"id":m.id,"members":queue,"sources":[],"stores":[],"cells":[]}
+		networks[m.id]=bus
+		var i:=0
+		while i<queue.size():
+			var uid:int=queue[i]
+			var node:Dictionary=net.machines[uid]
+			i+=1
+			if node.kind in SOURCES:bus.sources.append(uid)
+			if node.kind in STORAGE:bus.stores.append(uid)
+			if node.kind=="fuel_cell":bus.cells.append(uid)
+			for line:Dictionary in _graph[uid]:
+				var other:int=line.b if uid==line.a else line.a
+				if net.machines[other].bus!=0:continue
+				net.machines[other].bus=m.id
+				queue.append(other)
+
+
+# Build candidate feeds lazily. The first hop is nearest the consuming machine.
+func _routes(id:int,bus:Dictionary)->Array:
+	if id in _paths:return _paths[id]
+	var bins:=[[],[],[]]
+	var previous:={id:null}
+	var queue:=[id]
+	var index:=0
+	var sources:Dictionary={}
+	for uid:int in bus.sources:sources[uid]=0
+	for uid:int in bus.stores:sources[uid]=1
+	for uid:int in bus.cells:sources[uid]=2
+	while index<queue.size() and not sources.is_empty():
+		var uid:int=queue[index]
+		index+=1
+		if uid in sources:
+			var segment:=[]
+			var cursor:=uid
+			var loss:=1.
+			while cursor!=id:
+				var line:Dictionary=previous[cursor]
+				segment.push_front(line)
+				loss*=1.-line.loss
+				cursor=line.b if line.a==cursor else line.a
+			if uid in bus.sources:bins[0].append([uid,segment,loss,0])
+			if uid in bus.stores:bins[1].append([uid,segment,loss,1])
+			if uid in bus.cells:bins[2].append([uid,segment,loss,2])
+			sources.erase(uid)
+		for edge:Dictionary in _graph[uid]:
+			var other:int=edge.b if uid==edge.a else edge.a
+			if previous.has(other):continue
+			queue.append(other)
+			previous[other]=edge
+	_paths[id]=bins[0]+bins[1]+bins[2]
+	return _paths[id]
+
+
+func _allocate(id:int,bus:Dictionary,need:float,charging:=false)->float:
+	var remaining:=need
+	var claims:=[]
+	if need<=0. or bus.available<=0.:return 0.
+	for route:Array in _routes(id,bus):
+		if charging and route[3]!=0:break
+		var source:int=route[0]
+		var offer:float=_generation[source] if route[3]==0 else _supply.get(source,0.)
+		if offer<=0.:continue
+		var delivered:=minf(remaining,offer*route[2])
+		for edge:Dictionary in route[1]:
+			delivered=minf(delivered,maxf(0.,edge.limit-edge.flow)*route[2])
+		if delivered<=.000001:continue
+		var cost:float=delivered/route[2]
+		if route[3]==0:_generation[source]-=cost
+		else:_supply[source]-=cost
+		for edge:Dictionary in route[1]:edge.flow+=cost
+		bus.available-=cost
+		bus.loss+=cost-delivered
+		claims.append([route,cost,delivered])
+		remaining-=delivered
+		if remaining<.000001:break
+	if not charging and remaining>.000001:
+		for claim:Array in claims:
+			var route:Array=claim[0]
+			var source:int=route[0]
+			if route[3]==0:_generation[source]+=claim[1]
+			else:_supply[source]+=claim[1]
+			for edge:Dictionary in route[1]:edge.flow-=claim[1]
+			bus.available+=claim[1]
+			bus.loss-=claim[1]-claim[2]
+		return 0.
+	return need-remaining
+
+
+func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
+	if _changed(net):_rebuild(net)
+	_supply.clear()
+	_generation.clear()
+	_drawn.clear()
+	for line:Dictionary in _wires.values():
+		line.flow=0.
+		line.status="Idle" if _state[line.id] else "Isolated"
+	for bus:Dictionary in networks.values():
+		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,
+			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"hottest":0.},true)
+	for m:Dictionary in _sequence:
+		var group:Dictionary=networks[m.bus]
+		var active:bool=m.enabled and not m.tripped and m.commissioned
+		m.generation=0.
+		m.powered=false
+		if m.kind in SOURCES:
+			m.generation=_raw(m,net.clock,solar,net.sun_direction)
+			_generation[m.id]=m.generation
+			group.generation+=m.generation
+			group.available+=m.generation
+			m.powered=m.generation>0.
+		if m.kind in STORAGE:
+			var storage:Array=STORAGE[m.kind]
+			_supply[m.id]=minf(storage[2],m.charge*3600./dt) if active else 0.
+			_drawn[m.id]=_supply[m.id]
+			group.available+=_supply[m.id]
+			m.powered=active and (m.charge>0. or m.generation>0.)
+		elif m.kind=="fuel_cell":
+			var pairs:=mini(m.stock.get("hydrogen",0),m.stock.get("oxygen",0))
+			if m.stock.get("water",0)>=12:pairs=0
+			_supply[m.id]=minf(6.2,(m.fuel+FLUX*pairs)/dt) if active else 0.
+			_drawn[m.id]=_supply[m.id]
+			group.available+=_supply[m.id]
+			m.powered=_supply[m.id]>0. or (active and m.stock.has("water"))
+		elif active and m.kw>0.:
+			group.request+=m.kw
+			group.dissipation+=maxf(0.,m.kw-4.)
+		if m.kind=="fission" and m.generation>0.:group.dissipation+=12.
+		group.hottest=maxf(group.hottest,m.heat)
+	for m:Dictionary in _sequence:
+		if not m.enabled or m.tripped or not m.commissioned:continue
+		if m.kind in SOURCES or m.kind in STORAGE or m.kind=="fuel_cell":continue
+		var group:Dictionary=networks[m.bus]
+		m.powered=m.kw<=.00001 or _allocate(m.id,group,m.kw)>0.
+		if m.powered:
+			group.served+=m.kw
+			if m.kind=="radiator":group.cooling+=18.
+		else:group.shed.append(m.id)
+	for m:Dictionary in _sequence:
+		if m.id not in _drawn:continue
+		var group:Dictionary=networks[m.bus]
+		var drawn:=maxf(0.,_drawn[m.id]-_supply[m.id])
+		if m.kind=="fuel_cell":
+			m.generation=drawn
+			group.generation+=drawn
+			if drawn*dt>m.fuel:
+				net.withdraw(m.id,"oxygen",1)
+				net.withdraw(m.id,"hydrogen",1)
+				m.stock.water=int(m.stock.get("water",0))+1
+				m.fuel+=FLUX
+			m.fuel=maxf(0.,m.fuel-drawn*dt)
+			continue
+		var spec:Array=STORAGE[m.kind]
+		m.charge=maxf(0.,m.charge-drawn*dt/3600.)
+		if drawn<.000001 and m.enabled and m.commissioned and not m.tripped and m.charge<spec[0]:
+			var need:=minf(spec[1],(spec[0]-m.charge)*3600./(dt*spec[3]))
+			var received:=_allocate(m.id,group,need,true)
+			m.charge=minf(spec[0],m.charge+received*dt*spec[3]/3600.)
+			if received>0.:m.powered=true
+		group.charge+=m.charge
+		group.capacity+=spec[0]
+	for line:Dictionary in _wires.values():
+		if line.flow>.001:line.status="Near limit" if line.flow>=line.limit*.92 else "Live"
+
+
+func forecast(net:RefCounted,id:int,seconds:float,solar:Variant)->Dictionary:
+	if id not in net.machines or _changed(net):return {}
+	var bus:Dictionary=networks[net.machines[id].bus]
+	var generation:=0.
+	for uid:int in bus.sources:generation+=_raw(net.machines[uid],net.clock+seconds,solar,net.sun_direction,seconds)
+	var deficit:float=bus.request+bus.loss-bus.generation
+	return {"generation":bus.generation,"request":bus.request,"served":bus.served,
+		"loss":bus.loss,"capacity":bus.capacity,"charge":bus.charge,"event_in":event_in(net.clock),
+		"projected":generation,"outage_in":0. if not bus.shed.is_empty() else bus.charge*3600./deficit if deficit>.00001 else -1.,
+		"thermal_margin":maxf(0.,90.-bus.hottest),"cooling":bus.cooling,"shed":bus.shed.duplicate()}
