@@ -98,9 +98,38 @@ func relays()->void:
 	c.measure_sites(n)
 	check(c.powered_sites==1,"A tall tower is still the same location")
 
+func temporary_shade()->void:
+	var n:=yard()
+	var plant:Dictionary=n.machines[1]
+	n.links[12].enabled=false
+	for i in 4:
+		var p:=Vector3((i%2*2-1)*9.,0.,(int(i/2)*2-1)*9.)
+		check(n.add(6+i,"tracking",p,0.),"Install tracker")
+		check(n.wire(16+i,"power",2,6+i)=="","Couple tracker")
+	n.step(.5,0.)
+	var reading:=n.cold_reading(plant)
+	check(reading.kw==40. and reading.reason=="Ridge shadow","A shaded 35.2 kW field can recover the missing 35 kW")
+	n.machines[6].enabled=false
+	n.step(.5,0.)
+	check(n.cold_reading(plant).reason=="Add at least 8.6 kW","Exclude isolated or disabled generators from the estimate")
+	n.machines[6].enabled=true
+	n.clock=n.grid.EVENT_AT
+	n.step(.5,1.)
+	check(n.cold_reading(plant).reason=="Solar event","Panel derating has an end time")
+	n.clock=0.
+	n.step(.5,1.)
+	check(n.cold_reading(plant).reason=="Start a batch","Full output still requires a real batch")
+	check(n.add(10,"receiver",Vector3(18,0,14),0.),"Place receiver")
+	check(n.wire(20,"power",2,10)=="","Connect receiver")
+	n.clock=200.
+	n.machines[6].enabled=false
+	n.step(.5,0.)
+	check(n.cold_reading(plant).reason=="Wait for relay pass","Sufficient cyclical generation")
+
 func _init()->void:
 	qualify()
 	interrupt()
 	relays()
+	temporary_shade()
 	print("Industrial qualification    %d checks   %d failures"%[checks,failures])
 	quit(int(failures>0))

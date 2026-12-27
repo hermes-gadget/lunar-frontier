@@ -122,7 +122,11 @@ func _control(b,id:int)->void:
 		if m.recipe!="" and m.pace!=100:summary+="\nDrive speed    %d%%"%m.pace
 		if p.kind=="cold" and not w.sandbox and w.career.era==6:
 			var duty:Dictionary=w.net.cold_reading(m)
-			summary="Grid %03d   /   75 kW trial\n"%duty.grid+duty.note+"\n\n"+summary
+			var trial:String="Grid %03d   /   75 kW trial\n"%duty.grid+duty.note
+			if duty.reason=="Ridge shadow":
+				var light:String=w.daylight.explain(w,id)
+				trial+="\n"+light.trim_prefix("Ridge shadow   ")
+			summary=trial+"\n\n"+summary
 		if m.recipe!="" and m.enabled and not m.powered and not m.tripped:
 			summary+="\n\nSee Network → Power outlook. Reduce demand under Service → Drive speed."
 		var recipe:String=w.net.recipes[m.recipe].name if m.recipe!="" else card.name

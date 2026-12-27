@@ -64,6 +64,7 @@
 | F58 | The pilot brought back just enough zircon for the current shipment and had to cross 7.5 km again for another unit. The miner and Programme now compare standard requirements across eras. | The Low player test priced two zircon for successive orders, checked the spaceport and pulsed for a real deposit. Recheck at a deep borer. |
 | F59 | The pilot raised the heavy-industry peak with an isolated row of four Sundials serving no equipment. A cryoplant now qualifies on its own grid over 120 consecutive dispatches. | Verified half-second interruption, cold load, separate grid, idle equipment and load shedding. Recheck on the flight hardware route. |
 | F60 | A tracked order suggested making two frames that were sitting in a case 5 m away. The planner now counts cases within reach. Machine queues link directly to the missing part's storage locations, production methods and seam scanner. | Check transfers at the industrial site with long queues. Nearby cases still need collection before building. |
+| F61 | A shaded 23-panel field prompted the engineer to add another 75 kW. The trial now distinguishes temporary shade, solar disruption and scheduled receiver passes from a real shortfall in installed capacity. | Confirmed at the pilot's cryoplant on Low. Keep measuring actual power throughout the test. |
 
 ## Original campaign archive
 
