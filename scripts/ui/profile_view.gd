@@ -3,6 +3,7 @@ extends RefCounted
 ## checkpoints described in art/ui/README.md. The relief and landing circles
 ## use the same north-up metres and origins as the actual polar survey.
 const F:=preload("res://scripts/ui/front_style.gd")
+const Section:=preload("res://scripts/ui/landing_section.gd")
 const S:=F.S
 const D:=F.D
 const Regions:=preload("res://scripts/frontier/sim/manifest.gd")
@@ -55,7 +56,7 @@ static func expedition(b)->void:
 		var key:="A" if b.inputs.pad else "Enter"
 		var action:=Vector2(foot.end.x-672.,p.y)
 		action.x+=D.key(b,action,key)+12.
-		b.copy(action,"Toggle" if b._tabs[b.selected]=="unlimited" else "Choose mode",22,D.NOTE)
+		b.copy(action,"Toggle" if b._tabs[b.selected]=="unlimited" else "Confirm mode",22,D.NOTE)
 	var primary:=Rect2(foot.end-Vector2(363.,65.),Vector2(363.,65.))
 	F.action(b,primary,"Select district","start","A" if b.inputs.pad else "Enter")
 
@@ -89,21 +90,21 @@ static func district(b)->void:
 	var body:Rect2=pages[1]
 	var mode:="Campaign" if b._scheme==0 else ("Unlimited sandbox" if b._unlimited else "Sandbox")
 	var inspect:int=b.selected if b.selected<5 else b.district
-	var district:Array=b.landings[inspect]
-	var side:=minf(left.size.x,left.size.y-177.)
-	var center:=left.get_center()
-	var map:=Rect2(center-Vector2.ONE*side*.5,Vector2.ONE*side)
-	_survey(b,map)
-	var id:=Vector2(map.position.x,map.position.y-53.)
+	var side:=minf(left.size.x,left.size.y-(270. if b.sections else 175.))
+	var map:=Rect2(left.get_center().x-side*.5,left.position.y+57.,side,side)
+	_survey(b,map,inspect)
+	var id:=Vector2(map.position.x,left.position.y+18.)
 	b.copy(id,"South polar survey",40,D.PAPER,D.TITLE)
 	b.copy(Vector2(map.end.x,id.y),"16 × 16 km",23,D.SILVER,b.strong,1.)
-	var pos:=Vector2(map.position.x,map.end.y+48.)
-	var coords:="E  %+d m      N  %+d m"%[roundi(district[0]),roundi(-district[1])]
-	D.fit(b,pos,coords,23,map.size.x-167.,D.PAPER,b.strong)
-	b.copy(Vector2(map.end.x,pos.y),"Elev. %d m"%roundi(district[2]),23,D.PAPER,b.strong,1.)
+	var under:=Rect2(map.position.x,map.end.y+12.,map.size.x,left.end.y-map.end.y-12.)
+	var chosen:bool=b.district==inspect
+	var label:String=("Selected" if chosen else "Preview")+"    /    "+Regions.DISTRICTS[inspect]
+	Section.readout(b,under,inspect,label,S.ACCENT if chosen else D.LIGHT)
 	var title:=body.position+Vector2.DOWN*27.
-	D.fit(b,title,"Landing district",54,body.size.x-80.,D.INK,D.TITLE)
-	b.copy(Vector2(body.end.x,title.y),"2 / 2",27,D.NOTE,D.TITLE,1.)
+	var details:="2 / 2     "+mode
+	var width:float=b.measure(details,24,D.TITLE)
+	D.fit(b,title,"Landing district",54,body.size.x-width-24.,D.INK,D.TITLE)
+	b.copy(Vector2(body.end.x,title.y),details,24,D.NOTE,D.TITLE,1.)
 	D.rule(b,body.position+Vector2.DOWN*75.,body.size.x,D.RULE)
 	var rows:=body.grow_individual(0.,-86.,0.,-202.)
 	var h:=rows.size.y/5.
@@ -112,42 +113,45 @@ static func district(b)->void:
 		b.area(rect,b._tabs[i],i)
 		_site(b,rect,i)
 	var seed:=Rect2(body.position.x,body.end.y-176.,body.size.x,70.)
-	F.action(b,Rect2(seed.position,Vector2(235.,70.)),"Reroll   %06d"%b.world_seed,"reroll")
-	var note:=seed.position+Vector2(251.,22.)
-	b.paragraph(note,"Seed affects samples, side caves and discoveries.",21,seed.size.x-253.,D.NOTE,null,1.22)
+	F.action(b,Rect2(seed.position,Vector2(265.,70.)),"Reroll   %06d"%b.world_seed,"reroll","A" if b.inputs.pad else "Enter")
+	var note:="Seed affects samples, side caves and discoveries."
+	var space:=seed.size.x-285.
+	var y:=22. if b.measure(note,21)>space else 35.
+	b.paragraph(seed.position+Vector2(285.,y),note,21,space,D.NOTE,null,1.22)
 	var footer:=Rect2(body.position.x,body.end.y-69.,body.size.x,69.)
 	D.rule(b,footer.position-Vector2.DOWN*19.,footer.size.x,D.RULE)
 	F.action(b,Rect2(footer.position,Vector2(147.,69.)),"Back","back","B" if b.inputs.pad else "Esc")
 	var target:="Land at "+str(Regions.DISTRICTS[b.district])
 	var primary:=Rect2(footer.position.x+169.,footer.position.y,footer.size.x-169.,69.)
 	F.action(b,primary,target,"launch","A" if b.inputs.pad else "Enter")
-	var caption:=Vector2(map.position.x,map.end.y+83.)
-	if b.selected<=5:
-		caption.x+=D.key(b,caption,"A" if b.inputs.pad else "Enter",true)+12.
-		b.copy(caption,"Choose district" if b.selected<5 else "Reroll seed",21,D.SILVER)
-	b.copy(Vector2(map.end.x,caption.y),mode,21,D.SILVER,null,1.)
 
 static func _site(b,r:Rect2,i:int)->void:
 	var active:bool=b.selected==i
 	var chosen:bool=b.district==i
-	if active:
-		b.draw_rect(r,D.LIGHT)
-		b.draw_rect(Rect2(r.position,Vector2(7.,r.size.y)),D.ORANGE)
+	if active:b.draw_rect(r,D.LIGHT)
 	elif chosen:b.draw_rect(r,Color("dce0d7"))
+	if chosen:b.draw_rect(Rect2(r.position,Vector2(7.,r.size.y)),D.ORANGE)
 	D.rule(b,Vector2(r.position.x,r.end.y),r.size.x)
 	var y:=r.get_center().y
 	var p:=Vector2(r.position.x+75.,y-17.)
 	b.copy(Vector2(r.position.x+39.,p.y),"%02d"%(i+1),24,D.RED if chosen else D.NOTE,D.TITLE,.5)
-	D.fit(b,p,Regions.DISTRICTS[i],34,r.size.x-155.,D.INK,D.TITLE)
+	var end:=r.end.x-15.
+	if active:
+		var text:="Confirm" if chosen else "Select"
+		var key:="A" if b.inputs.pad else "Enter"
+		var cap:float=maxf(29.,b.measure(key,18 if key.length()>3 else 20,b.strong)+14.)
+		end-=b.measure(text,22,b.strong)+cap+11.
+		D.key(b,Vector2(end,p.y),key)
+		b.copy(Vector2(r.end.x-15.,p.y),text,22,D.NOTE,b.strong,1.)
+	elif chosen:
+		b.copy(Vector2(end,p.y),"Selected",22,D.GREEN,b.strong,1.)
+		end-=b.measure("Selected",22,b.strong)+26.
+		F.mark(b,"checkmark",Vector2(end,p.y),31.,D.GREEN)
+	D.fit(b,p,Regions.DISTRICTS[i],34,end-p.x-24.,D.INK,D.TITLE)
 	D.fit(b,p+Vector2.DOWN*37.,Regions.BRIEF[i],22,r.size.x-89.,D.NOTE)
-	if chosen:F.mark(b,"checkmark",Vector2(r.end.x-30.,p.y),31.,D.GREEN)
 
-static func _survey(b,r:Rect2)->void:
-	b.draw_texture_rect(CHART,r,false)
-	b.draw_rect(r,Color("0b192c38"))
-	S.reticle(b,r,r.size.x*.125,S.SHELL)
-	var s:=r.size.x/8.
-	var bar:=Vector2(r.position.x+32.,r.end.y-36.)
+static func legend(b,r:Rect2,s:float,right:=false)->void:
+	var bar:=Vector2(r.end.x-s-105. if right else r.position.x+32.,r.end.y-36.)
 	b.draw_rect(Rect2(bar-Vector2(16.,22.),Vector2(s+102.,43.)),Color("071116e1"))
 	b.line(bar,bar+Vector2.RIGHT*s,S.SHELL,3.)
 	for i in 3:
@@ -159,6 +163,12 @@ static func _survey(b,r:Rect2)->void:
 	b.copy(north+Vector2.DOWN*21.,"N",20,S.SHELL,b.SMALL,.5)
 	b.draw_colored_polygon(PackedVector2Array([north+Vector2(0.,-28.),north+Vector2(-12.,5.),
 			north-Vector2(0.,2.),north+Vector2(12.,5.)]),S.SHELL)
+
+static func _survey(b,r:Rect2,inspect:int)->void:
+	b.draw_texture_rect(CHART,r,false)
+	b.draw_rect(r,Color("0b192c38"))
+	S.reticle(b,r,r.size.x*.125,S.SHELL)
+	legend(b,r,r.size.x/8.)
 	# A chosen district is pinned in orange. White marks the row under
 	# inspection. Both the map and the matching row point to a single ID.
 	for i in 5:
@@ -168,6 +178,7 @@ static func _survey(b,r:Rect2)->void:
 		var active:bool=i==b.selected
 		var hue:=D.ORANGE if chosen else D.LIGHT
 		var radius:=30. if active or chosen else 25.
+		if i==inspect and b.sections:Section.section_line(b,at,r.size.x*Section.WIDTH_M/(2.*SCALE),S.ACCENT if chosen else D.LIGHT)
 		if active:b.draw_circle(at,radius+10.,S.FOCUS,false,3.2,true)
 		b.draw_circle(at,radius+4.,S.DEEP,true,-1.,true)
 		b.draw_circle(at,radius,hue,true,-1.,true)

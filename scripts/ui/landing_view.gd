@@ -5,6 +5,7 @@ const F:=preload("res://scripts/ui/front_style.gd")
 const WORDMARK:=preload("res://assets/identity/expedition.svg")
 const Programme:=preload("res://scripts/frontier/ui/programme_view.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
+const Section:=preload("res://scripts/ui/landing_section.gd")
 
 static func home(b)->void:
 	var pause:bool=b.page=="pause"
@@ -103,14 +104,50 @@ static func credits(b)->void:
 
 static func loading(b)->void:
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),D.DARK)
+	if not b.landing.is_empty():
+		_approach(b,b.landing)
+		return
+	# Fixed-region builds have no district in the polar survey.
 	var width:=minf(1020.,b.span.x-158.)
 	var p:Vector2=b.center-Vector2(width*.5,126.)
 	b.draw_texture_rect(WORDMARK,Rect2(p,Vector2(438.,438.*215./774.)),false)
+	_progress(b,p+Vector2.DOWN*203.,width)
+
+static func _progress(b,p:Vector2,width:float)->void:
 	var pct:=clampf(b.progress,0.,1.)
-	D.fit(b,p+Vector2.DOWN*203.,b.load_label,32,width-140.,D.PAPER,D.TITLE)
-	b.copy(p+Vector2(width,203.),"%d%%"%floori(pct*100.),32,D.LIGHT,D.TITLE,1.)
-	D.rule(b,p+Vector2.DOWN*245.,width,D.STEEL,8.)
-	if pct>0.:D.rule(b,p+Vector2.DOWN*245.,width*pct,D.ORANGE,8.)
+	D.fit(b,p,b.load_label,32,width-97.,D.PAPER,D.TITLE)
+	b.copy(p+Vector2.RIGHT*width,"%d%%"%floori(pct*100.),32,D.LIGHT,D.TITLE,1.)
+	D.rule(b,p+Vector2.DOWN*42.,width,D.STEEL,8.)
+	if pct>0.:D.rule(b,p+Vector2.DOWN*42.,width*pct,D.ORANGE,8.)
+
+static func _approach(b,info:Dictionary)->void:
+	# Hold the actual landing cut on screen as resources stream in. A
+	# restored pilot may have crossed the whole map since their arrival.
+	var index:int=info.district
+	var w:float=b.span.x
+	var h:float=b.span.y
+	var x:=clampf(w*.061,68.,233.)
+	var width:=minf(w*.385,825.)
+	var chart:=Rect2(w*.416,0.,w*.584,h)
+	var metres:=minf(12000.,b.Profile.SCALE*chart.size.x/h)
+	var pin:=_relief(b,chart,index,metres)
+	b.fade(Rect2(chart.position,chart.size*Vector2(.37,1.)),D.DARK,Color(D.DARK,0.))
+	var km:=1000.*chart.size.x/metres
+	b.Profile.legend(b,chart,km*2.,true)
+	if b.sections:Section.section_line(b,pin,km*Section.WIDTH_M/2000.,F.S.ACCENT)
+	b.draw_circle(pin,40.,F.S.DEEP,true,-1.,true)
+	b.draw_circle(pin,35.,F.S.ACCENT,true,-1.,true)
+	b.copy(pin,"%02d"%(index+1),30,F.S.DEEP,b.strong,.5)
+	var logo:=minf(width*.69,438.)
+	b.draw_texture_rect(WORDMARK,Rect2(x,h*.09,logo,logo*215./774.),false)
+	var mode:="Campaign" if not info.sandbox else ("Unlimited sandbox" if info.unlimited else "Sandbox")
+	b.copy(Vector2(x,h*.296),mode,27,D.SILVER,b.strong)
+	b.copy(Vector2(x+width,h*.296),"Seed  %06d"%info.seed,24,D.SILVER,b.strong,1.)
+	D.fit(b,Vector2(x,h*.372),b.Regions.DISTRICTS[index],74,width,D.LIGHT,D.TITLE)
+	D.fit(b,Vector2(x,h*.444),b.Regions.BRIEF[index],26,width,D.PAPER)
+	var origin:=("Original landing" if info.restore else "Landing")+"  %02d"%(index+1)
+	Section.readout(b,Rect2(x,h*.513,width,h*.239),index,origin,F.S.ACCENT)
+	_progress(b,Vector2(x,h*.852),width)
 
 static func slots(b)->void:
 	var saving:bool=b.page=="save"
@@ -220,27 +257,30 @@ static func _record(b,r:Rect2,slot:Dictionary,saving:bool)->void:
 	b.copy(Vector2(center.x,line+92.),b.Archive.duration(slot.seconds),52,D.LIGHT,D.TITLE,.5)
 	if slot.backup:b.copy(Vector2(center.x,r.end.y-9.),"Restoring from backup",22,Color("ffbb89"),b.strong,.5)
 
+static func _relief(b,image:Rect2,index:int,metres:float)->Vector2:
+	var data:Array=b.landings[index]
+	var point:=Vector2(data[0],data[1])
+	var texture:Texture2D=b.Profile.CHART
+	var pixel:float=texture.get_width()/b.Profile.SCALE
+	var origin:=texture.get_size()*.5+point*pixel
+	var size:=image.size*(metres*pixel/image.size.x)
+	var source:=Rect2((origin-size*.5).clamp(Vector2.ZERO,texture.get_size()-size),size)
+	b.draw_texture_rect_region(texture,image,source)
+	b.draw_rect(image,Color("07243933"))
+	return image.position+(origin-source.position)*image.size/size
+
 static func _sector(b,r:Rect2,name:String)->void:
 	# Small archives leave room for the district survey. Save metadata
 	# identifies the nearest district, not the pilot's exact position.
 	var index:int=b.Regions.DISTRICTS.find(name)
 	if index<0 or index>=b.landings.size() or r.size.y<191.:return
-	var data:Array=b.landings[index]
-	var point:=Vector2(data[0],data[1])
-	var texture:Texture2D=b.Profile.CHART
 	var image:=r.grow_individual(0.,-52.,0.,0.)
 	var metres:=10000.
-	var pixel:float=texture.get_width()/b.Profile.SCALE
-	var origin:=texture.get_size()*.5+point*pixel
-	var size:=image.size*(metres*pixel/image.size.x)
-	var source:=Rect2((origin-size*.5).clamp(Vector2.ZERO,texture.get_size()-size),size)
 	var title:="District %02d"%(index+1)
 	var p:=r.position+Vector2.DOWN*19.
 	b.copy(p,title,26,D.INK,D.TITLE)
 	D.fit(b,Vector2(r.end.x,p.y),b.Regions.BRIEF[index],21,r.size.x-156.,D.NOTE,null,1.)
-	b.draw_texture_rect_region(texture,image,source)
-	b.draw_rect(image,Color("07243933"))
-	var pin:=image.position+(origin-source.position)*image.size/size
+	var pin:=_relief(b,image,index,metres)
 	b.draw_circle(pin,21.,D.INK,true,-1.,true)
 	b.draw_circle(pin,16.,D.ORANGE,true,-1.,true)
 	b.draw_circle(pin,6.,D.PAPER,true,-1.,true)

@@ -36,6 +36,8 @@ var _capacity := 6
 var latest := ""
 var recent:Dictionary={}
 var landings:Array=[]
+var sections:Array=[]
+var landing:Dictionary={}
 var _unlimited := false
 var _scheme := 0
 var district:=0
@@ -52,11 +54,13 @@ func setup(ctl: Inputs, mix: Audio, files: Archive) -> void:
 	attach(ctl,mix)
 	archive=files
 	landings=JSON.parse_string(FileAccess.get_file_as_string("res://assets/frontier_geo/survey.json")).districts
+	sections=Profile.Section.read(landings)
 	build_version = ProjectSettings.get_setting("application/config/version")
 	name = "FrontEnd"
 
 
 func show_home(paused := false, at := 0) -> void:
+	landing.clear()
 	parent_page = "pause" if paused else "title"
 	page = parent_page
 	var saves:=archive.list_slots()
@@ -100,7 +104,18 @@ func open_sheet(which: String) -> void:
 	clear_page(district if which=="district" else 0)
 
 
-func begin_loading(label: String) -> void:
+func begin_loading(label: String, mode:="", state:Dictionary={}) -> void:
+	# Keep only scalar survey metadata. In particular, never retain an
+	# archive dictionary or the previous world while preparing its successor.
+	landing={}
+	if mode=="restore":
+		if state.get("district") is int and state.get("seed") is int and state.get("sandbox") is bool and state.get("unlimited") is bool:
+			landing={"district":state.district,"seed":state.seed,"restore":true,
+					"sandbox":state.sandbox,"unlimited":state.unlimited}
+	elif mode in ["campaign","sandbox","unlimited"]:
+		landing={"district":district,"seed":world_seed,"restore":false,
+				"sandbox":mode!="campaign","unlimited":mode=="unlimited"}
+	if not landing.is_empty() and (landing.district<0 or landing.district>=landings.size()):landing.clear()
 	page="loading"
 	load_label=label
 	progress=.0

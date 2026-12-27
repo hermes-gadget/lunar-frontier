@@ -27,6 +27,10 @@ func click(id:String,index:=-1,last:=false,fraction:=.5):
 	var pos:=target(id,index,last,fraction)
 	if pos.x<=0.:return
 	await point_at(pos)
+	press_at(pos)
+	await wait(3)
+
+func press_at(pos:Vector2)->void:
 	for down:bool in [true,false]:
 		var e:=InputEventMouseButton.new()
 		e.position=pos
@@ -34,7 +38,6 @@ func click(id:String,index:=-1,last:=false,fraction:=.5):
 		e.button_index=MOUSE_BUTTON_LEFT
 		e.pressed=down
 		event(e)
-	await wait(3)
 
 func inspect(label:String):
 	await wait(3)
@@ -164,7 +167,9 @@ func archive():
 	await click("new")
 	await click("start")
 	await click("site4")
+	var seed_at_launch:int=m.world_seed
 	await click("launch")
+	verify(m.landing.get("district")==4 and m.landing.get("seed")==seed_at_launch and not m.landing.restore,"Selected survey accompanies launch")
 	if m.page=="loading":await capture("21-loading")
 	if not await settle():return
 	await tap(KEY_E)
@@ -221,6 +226,11 @@ func archive():
 	await click("yes")
 	await inspect("28-continue")
 	verify(m.latest=="slot6" and m.recent.sector=="Hollow Highlands","Continue shows actual save metadata")
-	await click("continue")
+	# Warm restore can finish in the usual three-frame click delay.
+	var button:=target("continue")
+	await point_at(button)
+	press_at(button)
+	verify(shell.loading and m.landing.get("district")==4 and m.landing.get("seed")==seed_at_launch and m.landing.restore,"Continue restores the original survey")
+	await capture("29-restoring")
 	if not await settle():return
 	verify(shell.world.district==4,"Restore same district from title")

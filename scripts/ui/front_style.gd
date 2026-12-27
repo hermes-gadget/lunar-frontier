@@ -57,8 +57,13 @@ static func action(b,r:Rect2,label:String,id:String,shortcut:="")->void:
 		b.draw_rect(r,D.INK if focus else D.LIGHT if b.hovered==id else D.FAINT)
 		var p:=Vector2(r.position.x+24.,r.get_center().y)
 		var ink:=D.LIGHT if focus else D.INK
-		mark(b,"rotate",p,28.,ink)
-		D.fit(b,p+Vector2.RIGHT*27.,label,24,r.size.x-61.,ink,b.strong)
+		if focus:
+			p.x-=11.
+			p.x+=D.key(b,p,shortcut,true)+11.
+		else:
+			mark(b,"rotate",p,28.,ink)
+			p.x+=27.
+		D.fit(b,p,label,24,r.end.x-p.x-11.,ink,b.strong)
 		return
 	command(b,r,label,id,focus,shortcut if focus or id=="back" else "")
 

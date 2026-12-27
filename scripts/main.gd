@@ -180,7 +180,7 @@ func _load(slot: String) -> void:
 func _start(mode: String, state: Dictionary = {}) -> void:
 	if loading or shutting_down: return
 	loading=true
-	menu.begin_loading("Restoring settlement" if mode=="restore" else "Reading the polar survey")
+	menu.begin_loading("Restoring settlement" if mode=="restore" else "Reading the polar survey", "" if _fixed_region() else mode, state)
 	_release_world()
 	audio.fade_music(1.9)
 	get_tree().paused=false

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Compare all five sites by their terrain. The previewed district, committed landing and archived landing have separate labels. The survey stays in view during launch and Continue.
+
 Supply trace highlights a stocked machine and names what it still needs. The console distinguishes a parcel on the way, a reserved input, a shortage for a later run and a completed order.
 
 Kestrel now teaches steering, throttle and reverse when you board. The driving strip follows your input device and directional key bindings, with a larger default visor at 540 lines.

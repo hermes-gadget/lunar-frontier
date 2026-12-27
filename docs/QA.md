@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+### District comparison and archive continuity
+
+`tools/lf --headless -s art/ui/landing_sections.gd -- --check` confirmed five sets of 201 samples taken at 20 m intervals across each original landing. Low 1280×720 `front_panel --archive` passed 1,987 checks after integration. Confirmed Hollow Highlands, seed 885564, on the landing and warm Continue screens. The isolated graphics pass also verified 668 checks per configuration on Low 960×540, 960×720 at 125%, 2560×1080 and High 2560×1440 Forward+ on llvmpipe. Checks include stale profile rejection and moving the preview without moving the committed landing.
+
 ### Supply trace through one complete oxygen order
 
 The independent Frost Basin pilot supplied the unedited 2,909 s Manual 06. A new `oxygen_trace` replay first failed six checks. Machine 022 had both seals, waited for one oxygen and ran once. The trace blamed first an empty press then an electrolyser and eventually reported a shortage after completion. Replayed through the console with pad events, watching two seals and one oxygen enter the batch and four cartridges arrive without a stock grant. The corrected trace passed 18 headless, 27 at Low 1280×720 with 110% UI and 27 at Low 960×540 with 125% UI. Rechecked 27 at 540 after final label casing. The five standard groups for supply tracing, finite orders, reordering, buffer relief and initial recipes passed 54, 516, 50, 36 and 32 checks. Includes partial delivery, paused parcel, blackout, cancellation and continuous mode.
