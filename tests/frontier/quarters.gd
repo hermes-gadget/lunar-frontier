@@ -14,7 +14,8 @@ func load_crew_parts()->bool:
 	if not await stroll(23,17) or not await stroll(15,17):return false
 	if not await stroll(15,6) or not await stroll(5,6):return false
 	if not await stroll(-10,6) or not await stroll(-10,-10):return false
-	if not await stroll(-9,-24):return false
+	# Leave space for the boulder between the parked rover and the bank.
+	if not await stroll(-7,-14) or not await stroll(-9,-24):return false
 	if not await harvest("basalt",6) or not await craft("tiles",3):return false
 	print("MASS  ",w.pilot.load_kg(),"  silica slots ",w.pilot.room("silica"))
 	if not await harvest("silica",3) or not await craft("seal",3):return false

@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+Use `--through shadow` for a working night shift. This follows the real water order, queues five purifier batches with all four yard panels dark, and reloads during the brine run. The Low run produced eight salts, four resin, two spare carbon and three clean water. The two banks discharged from 2.786 to 2.589 kWh during the work. After a walk back through the airlock, steady sunlight restored 2.235 to 2.312 kWh. The home stayed breathable. The shift passed 78 Low and 72 headless checks. The complete Low extension from `shore` through `shadow` passed 455 checks in eight stages.
+
+Run concurrent graphical replays on separate displays with `env -u DISPLAY -u WAYLAND_DISPLAY tools/frontier.py --quality low` on a system with Xvfb. Sharing a display can cause a focus-loss pause. For long replays use a dedicated checkout so the next chapter cannot load code under active development.
+
 Kestrel's loaded turning trial drives at a 3.75 m boulder with 72 kg of frames on board. With just the ground probes it reached 104.77° of roll. On Low the new preview started braking 36.77 m from the centre, stopped 5.26 m from it and limited peak roll to 2.43° on this approach. The driver reversed away. This passed 27 Low checks. On a second road the driver deliberately selected low range, made contact, backed out, split the obstruction and drove through after saving and reloading. That passed 34 Low checks.
 
 The ordinary 1,364 m route now gives a second boulder five more metres of clearance. From `provisions` through `water`, six headless chapters passed 262 checks. The separate 82-check grade test covers disabling the brake while retaining hazard readings. The instrument rig passed 1,071 checks, including the forward display staying in Drive during suspension rebound. The accelerated load and grade trials printed the [T01 job wait](#t01--isolating-the-jolt-warning) and completed.

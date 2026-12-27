@@ -34,6 +34,7 @@ LEGS = {
     "return": ("homeward", []),
     "treatment": ("treatment", []),
     "water": ("waterworks", []),
+    "shadow": ("shadow_shift", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {
