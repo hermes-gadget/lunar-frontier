@@ -4,6 +4,7 @@ extends "res://scripts/ui/drawing.gd"
 const Marks:=preload("res://scripts/frontier/ui/marks.gd")
 const Swatches:=preload("res://scripts/frontier/ui/swatches.gd")
 const Prints:=preload("res://scripts/frontier/ui/prints.gd")
+const Programme:=preload("res://scripts/frontier/ui/programme_view.gd")
 const CERAMIC:=Color("ebe8dc")
 const ENAMEL:=Color("151e23")
 const SLATE:=Color("27373f")
@@ -119,14 +120,14 @@ func _programme(name:String,guidance:int)->Rect2:
 	_plaque(box)
 	var p:=box.position
 	var tint:=warn if not sandbox else ok
-	_plaque(Rect2(p+Vector2(8,8),Vector2(61,cap+12)),tint,8,false)
-	var at:=p+Vector2(38,14+cap*.5)
-	if sandbox or number>9:
-		_mark("build" if sandbox else "star",at,36,ENAMEL)
+	if sandbox:
+		_plaque(Rect2(p+Vector2(10,10),Vector2(60,60)),tint,8,false)
+		_mark("build",p+Vector2(40,40),36,ENAMEL)
 	else:
-		copy(at-Vector2(0,16),"ERA",16,ENAMEL,SMALL,.5)
-		copy(at+Vector2(0,10),"%02d"%number,29,ENAMEL,DISPLAY,.5)
-	copy(p+Vector2(84,23),title.to_upper(),17,tint,SMALL)
+		# Keep the badge alongside the first line when the task wraps.
+		Programme.patch(self,Rect2(p+Vector2(3,4),Vector2(75,75)),number-1,false)
+		if number<=9:title="%02d  /  %s"%[number,title]
+	clipped(p+Vector2(84,23),title.to_upper(),17,332,tint,SMALL)
 	var y:=56.
 	for line_text in lines:
 		clipped(p+Vector2(84,y),line_text,25,330,CERAMIC,strong)

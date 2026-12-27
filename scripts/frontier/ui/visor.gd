@@ -7,6 +7,7 @@ var order:=""
 var headline:=""
 var sub:=""
 var duration:=0.
+var _scan_notice:=false
 var caption:=""
 var radio_t:=0.
 var guidance:=1
@@ -34,10 +35,16 @@ var _lane:Dictionary={}
 var _road_advice:=""
 var _road_hold:=0.
 
-func notify(label:String,detail:String,hold:=4.)->void:
+func notify(label:String,detail:String,hold:=4.,scan:=false)->void:
 	headline=label
 	sub=detail
 	duration=hold
+	_scan_notice=scan
+
+func read_survey()->void:
+	# The atlas has just shown these returns. Never revive its shortcut
+	# on close, or dismiss an unrelated warning that replaced the scan.
+	if _scan_notice:duration=0.
 
 func radio(text:String,seconds:=5.)->void:
 	caption=text

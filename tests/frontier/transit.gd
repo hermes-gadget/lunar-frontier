@@ -27,6 +27,8 @@ class Yard extends Node:
 	func height(_x:float,_z:float)->float:return 0.
 	func solid(p:Vector3)->bool:return p.y<0.
 	func parked(_p:Vector3,_r:float)->Array:return []
+	func has_recording()->bool:return false
+	var transit:Dispatch
 	func item(key:String)->String:return key
 	func goods(s:Dictionary)->String:return str(s)
 	func refund(stock:Dictionary,_p:Vector3)->void:returned=stock
@@ -96,6 +98,7 @@ func _run()->void:
 	d=Dispatch.new()
 	w.add_child(d)
 	d.setup(w)
+	w.transit=d
 	for pair in [[1,"station",Vector3.ZERO],[2,"station",Vector3(300,0,0)],
 			[3,"signal",Vector3(100,0,-20)],[4,"signal",Vector3(180,0,-20)],
 			[5,"depot",Vector3(0,0,12)],[6,"depot",Vector3(300,0,12)],
@@ -172,6 +175,13 @@ func _run()->void:
 	expect(d.fleet[1002].mode=="home" and w.net.machines[5].stock.ore==100,"recall and return cargo")
 	expect(d.retire(1001)=="","retire home")
 	expect(d.create(1,2,"ore",[3,4])=="","signal alignment")
+	expect(w.works.rename("West Quarry",1)=="" and w.works.rename("Hearth Works",2)=="","Rename both ends of a running line")
+	var atlas:=preload("res://scripts/frontier/ui/readouts.gd").status(w,3)
+	expect(atlas.front().name=="West Quarry → Hearth Works","Freight layer uses both station names")
+	w.pilot.pin=atlas.front().pin
+	expect(w.works.rename("Twin Peaks",1)=="" and w.pilot.pin.name==d.label(1) and d.label(1)=="Twin Peaks","Tracked origin follows the station")
+	w.works.rename("",2)
+	expect(d.label(2)=="Switchback 2" and d.label(10001)=="Missing stop","Restored default and removed stop labels")
 	var line:Dictionary=d.lines[1003]
 	d.stops[3].path=true
 	expect(d.path_end(line,0,false)==1,"reserve through path signal")

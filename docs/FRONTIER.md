@@ -277,6 +277,8 @@ Freight reserves receiving space for loads already aboard. A local belt or a man
 
 ### Switchback electric rail
 
+In **Freight**, inspect a stop or signal and choose **Rename**. Use the keyboard or the on-screen keys. Clear the name to restore the original call sign. The atlas shows the loading end above the destination. Track a service to pin its loading platform. If either traction feed fails, the atlas identifies the affected end.
+
 The passenger sign reports destination, distance along the track, signals, speed, oxygen reserve and the current load. The small ticks mark the block boundaries. At the receiving platform, step off to let the consist unload.
 
 A rider can travel on a freight service. The train takes an eligible load before leaving. If the origin is short or the destination is full, a passenger can leave empty. **Commission** shows the available load, the receiving space and cargo already promised to the same stores. Check the listed depot’s intake limits before adding another route. To reserve room for ore at a yard served by ice trucks, cap ice at that depot first.

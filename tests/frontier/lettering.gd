@@ -3,18 +3,6 @@ extends "res://tests/frontier/interface.gd"
 ## search, cancellation and the library. The save goes through F5 and F9.
 var sign_id:=0
 
-func write_text(value:String)->void:
-	for letter in value:
-		var e:=InputEventKey.new()
-		e.keycode=OS.find_keycode_from_string(letter)
-		e.physical_keycode=e.keycode
-		e.unicode=letter.unicode_at(0)
-		e.pressed=true
-		event(e)
-		await wait()
-		key(e.keycode,false)
-	await wait(2)
-
 func labels()->bool:
 	var deck:Dictionary=w.works.snap("deck",Vector3(0.,0.,-21.),0,false,0)
 	var sign:Dictionary={"kind":"sign","pos":deck.pos+Vector3(0.,0.,-1.),"yaw":2,"color":0}

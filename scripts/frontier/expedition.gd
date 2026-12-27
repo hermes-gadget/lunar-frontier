@@ -539,7 +539,7 @@ func scan()->void:
 		var saved:Dictionary=wheel.Locator.summary(self,pilot.preferred).get(pilot.preferred,{})
 		if not saved.is_empty() and saved.nearest+40.<natural:
 			result="Stock at %s   ·   Hold %s + %s   Find stock"%[wheel.distance_text(saved.nearest),controls.hint("survey"),"Y" if controls.pad else "F"]
-	report(item(pilot.preferred)+("  /  Industrial seams" if wheel.seam else "  /  Survey"),result)
+	visor.notify(item(pilot.preferred)+("  /  Industrial seams" if wheel.seam else "  /  Survey"),result,4.,true)
 
 func _survey()->void:
 	var feet:=actor.position

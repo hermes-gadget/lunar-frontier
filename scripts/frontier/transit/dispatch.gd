@@ -122,7 +122,11 @@ func remove(id:int)->Dictionary:
 
 
 func label(id:int)->String:
-	return "%s %d"%[CLASS[stops[id].kind],id] if id in stops else "Missing stop"
+	if id not in stops:return "Missing stop"
+	# Stop records contain signalling state. Resolve names from the actual
+	# site, so a rename takes effect on existing lines and after a reload.
+	var site:Dictionary=w.works.sites.get(id,{})
+	return site.get("label","%s %d"%[CLASS[stops[id].kind],id])
 
 
 func bill(kind:String,length:float)->Dictionary:
@@ -570,11 +574,10 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 			return
 		v.alight=false
 	if (line.kind!="station" and not live) or (line.kind=="station" and not _traction_live(line,v)):
-		v.status="Restore station power"
-		if line.kind=="hopper":v.status="Power pad %d · check launch feed"%station
+		v.status="Power "+label(station)
 		if line.kind=="station":
 			var dark:int=line.b if w.works.power(line.a) else line.a
-			v.status="Power at %03d · check traction feed"%dark
+			v.status="Check feed at "+label(dark)
 			v.draw=v.get("charging",false)
 		return
 	if v.timer>0.:
@@ -641,7 +644,7 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 		v.draw=true
 		if not _traction_live(line,v):
 			var dark:int=line.b if w.works.power(line.a) else line.a
-			v.status="Traction offline · check station %03d"%dark
+			v.status="Check feed at "+label(dark)
 			v.speed=0.
 			v.wheel_kw=0.
 			return

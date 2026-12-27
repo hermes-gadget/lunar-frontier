@@ -21,6 +21,7 @@ const LENS_FOV := 73.0
 
 var rear_active := false
 var gear_code := "P"
+var _kmh := false
 var clearance_m := -1.0
 
 var _vehicle: Kestrel
@@ -54,7 +55,7 @@ var _lamp: SpotLight3D
 var _lamp_mount:=Transform3D.IDENTITY
 
 
-func setup(rover: Kestrel, quality := 2) -> bool:
+func setup(rover: Kestrel, quality := 2, road_units := false) -> bool:
 	if _vehicle:
 		_detach()
 	if not is_inside_tree() or not is_instance_valid(rover) or not rover.is_inside_tree() or not rover.art:
@@ -64,6 +65,7 @@ func setup(rover: Kestrel, quality := 2) -> bool:
 	if not panel or not aft or not rover.art.speed:
 		return false
 	_vehicle = rover
+	_kmh = road_units
 	_render = DisplayServer.get_name() != "headless"
 	set_physics_process(false)
 	set_detail(quality)
@@ -333,13 +335,17 @@ func _mount(panel: Node3D, aft: Node3D) -> void:
 	_pilot = Node3D.new()
 	_pilot.name = "Traction"
 	panel.add_child(_pilot)
-	# Mask only the fixed direction and chevron. All the engraved units, tick
-	# marks, trim, power legends and published bezels remain in place.
+	# The mounted instrument replaces the fixed direction and chevron.
+	# Cover the etched m/s mark only on cabs with a km/h speedometer.
 	_panel(_pilot, "Mode", Vector2(.143, .034), Vector3(.157, .099, .001), BACKING)
 	_badge = _panel(_pilot, "Badge", Vector2(.092, .094), Vector3(-.142, 0., .001), READOUT)
 	_gear = _type("Gear", Vector3(-.142, 0., .002), .093, BACKING)
 	_legend = _type("Direction", Vector3(.157, .099, .002), .031, READOUT)
 	_speed = _type("Velocity", Vector3(0., 0., .003), .075, LIGHT)
+	if _kmh:
+		_panel(_pilot, "Scale", Vector2(.111, .061), Vector3(.143, 0., .001), BACKING)
+		var units := _type("Units", Vector3(.143, 0., .002), .037, READOUT)
+		units.text = "KM/H"
 	_screen = _panel(aft, "AftOptics", Vector2(.488, .244), Vector3(0., 0., .001), Color.WHITE)
 	_screen.hide()
 	_rear_lens()
@@ -353,7 +359,7 @@ func _dial(velocity: float) -> void:
 		var tint := REVERSE if gear_code == "R" else READOUT
 		_legend.modulate = tint
 		(_badge.material_override as StandardMaterial3D).albedo_color = tint
-	var next := signed_speed(velocity)
+	var next := signed_speed(velocity * 3.6 if _kmh and absf(velocity) >= .05 else velocity)
 	if _speed.text != next:
 		_speed.text = next
 

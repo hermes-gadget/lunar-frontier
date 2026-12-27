@@ -9,6 +9,15 @@ func route(post:int)->bool:
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	return await pick("target/%d"%arrival)
 
+func name_stop(id:int,value:String)->bool:
+	w.book.open("dispatch",{"id":id})
+	if not await pick("rename") or not verify(w.book.lettering.active,"Station lettering opens"):return false
+	await write_text(value)
+	await tap(KEY_ENTER)
+	if not verify(w.freight.transit.label(id)==value,"Apply station name to dispatch"):return false
+	w.book.close()
+	return true
+
 func compare()->bool:
 	var p:=at(-2476.,185.)
 	var q:=at(134.,60.)
@@ -44,7 +53,20 @@ func compare()->bool:
 	await capture("02-track")
 	await pad(JOY_BUTTON_A)
 	var lines:Dictionary=w.freight.transit.lines
-	return verify(lines.size()==1 and lines.values()[0].path==valid.path and not lines.values()[0].has("bed"),"Commission only the confirmed alignment")
+	if not verify(lines.size()==1 and lines.values()[0].path==valid.path and not lines.values()[0].has("bed"),"Commission only the confirmed alignment"):return false
+	book.close()
+	if not await name_stop(departure,"West Quarry Transfer") or not await name_stop(arrival,"Hearth Receiving"):return false
+	await tap(KEY_M)
+	for i in 3:await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	if not verify(w.map.visible and w.map.layer==3,"Controller opens freight atlas"):return false
+	if not verify(w.map.rows.front().detail.contains("Both feeds offline") and w.map.rows.front().alarm,"Freight layer distinguishes unpowered endpoints"):return false
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	await capture("03-named-service")
+	if not verify(w.pilot.pin.get("site")==departure and w.pilot.pin.name=="West Quarry Transfer","Track the named loading platform"):return false
+	await pad(JOY_BUTTON_B)
+	if not await name_stop(departure,"Crater West"):return false
+	return verify(w.pilot.pin.name=="Crater West" and w.freight.transit.label(departure)=="Crater West","Dispatch and pin follow the station rename")
 
 func exercise()->void:
 	await cold()

@@ -68,8 +68,21 @@ static func status(w:Node,layer:int)->Array:
 				for sample in service.recent:rate+=int(sample[1])
 				var vehicles:Array=w.freight.transit.vehicles(service.id)
 				var state:String=vehicles.front().status if vehicles else "No vehicle"
-				var title:String=w.freight.transit.label(service.a)+" → "+str(service.b)
-				rows.append(_row(w.works.sites[service.a].pos,title,"%d/min   %s"%[rate,state],not service.enabled))
+				var alarm:bool=not service.enabled
+				if not service.enabled:state="Paused"
+				elif service.kind=="station" and vehicles and not w.freight.transit._traction_live(service,vehicles.front()):
+					# Both full names are already printed above this line.
+					var from:bool=w.works.power(service.a)
+					var to:bool=w.works.power(service.b)
+					state="Destination offline" if from else "Origin offline" if to else "Both feeds offline"
+					alarm=true
+				var start:String=w.freight.transit.label(service.a)
+				var end:String=w.freight.transit.label(service.b)
+				var row:=_row(w.works.sites[service.a].pos,start+" → "+end,"%d/min   %s"%[rate,state],alarm)
+				row.departure=start
+				row.destination=end
+				row.pin={"pos":row.pos,"site":service.a,"name":start}
+				rows.append(row)
 			for link in w.net.links.values():
 				if link.kind=="power":continue
 				var name:String=link.kind.capitalize()+" %03d    %03d → %03d"%[link.id,link.a,link.b]
@@ -93,6 +106,7 @@ static func status(w:Node,layer:int)->Array:
 				var state:String=w.net.machines.get(site.id,{}).get("status",card.category)
 				var row:=_row(site.pos,title,state)
 				row.design=site.kind
+				row.pin={"pos":site.pos,"site":site.id,"name":w.works.site_name(site.id)}
 				rows.append(row)
 	return rows
 

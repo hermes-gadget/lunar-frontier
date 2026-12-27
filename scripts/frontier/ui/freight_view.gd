@@ -18,13 +18,16 @@ static func picture(b,id:String)->Array:
 		return ["item",l.item] if l.item!="" else ["mark","crew"]
 	var icons:={"car":"vehicles","add":"more","enabled":"switch","interval":"pace",
 		"charger":"battery","minimum":"limits","replace":"links","recall":"back",
-		"retire":"dismantle","new":"more","kit":"craft","feed":"power","call":"signal"}
+		"retire":"dismantle","new":"more","kit":"craft","feed":"power","call":"signal","rename":"rename"}
 	if path in icons:return ["mark",icons[path]]
 	return []
 
 static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.page!="dispatch" or b.context.has("stage") or b.context.has("confirm"):return false
 	var d=b.w.freight.transit
+	if e.id=="rename" and d.stops.has(b.subject()):
+		_stop(b,r,e,d.stops[b.subject()])
+		return true
 	var stop:bool=e.id.begins_with("stop/")
 	var service:=Links.service(b,e)
 	if not service or not service in d.lines:
@@ -153,7 +156,8 @@ static func _figures(b,r:Rect2,line:Dictionary,data:Dictionary)->void:
 
 static func _stop(b,r:Rect2,e:Dictionary,site:Dictionary)->void:
 	var w:Node=b.w
-	var live:bool=w.works.power(site.id)
+	var interlock:bool=site.kind=="signal"
+	var live:bool=w.freight.transit.signal_owner(site.id)==0 if interlock else w.works.power(site.id)
 	D.heading(b,r,e.note,e.name,e.readout,D.GREEN if live else D.RED)
 	var side:=minf(325.,r.size.y*.38)
 	var image:=Rect2(r.position+Vector2.DOWN*143.,Vector2.ONE*side)
@@ -161,7 +165,9 @@ static func _stop(b,r:Rect2,e:Dictionary,site:Dictionary)->void:
 	var p:=Vector2(image.end.x+32.,image.position.y+side*.27)
 	var width:=r.end.x-p.x
 	var position:Vector3=site.pos
-	D.fit(b,p,"Powered" if live else "Offline",39,width,D.GREEN if live else D.RED,D.TITLE)
+	var status:="Clear" if live else "Reserved"
+	if not interlock:status="Powered" if live else "Offline"
+	D.fit(b,p,status,39,width,D.GREEN if live else D.RED,D.TITLE)
 	D.fit(b,p+Vector2(0,side*.23),"East  %+.0f m     /     North  %+.0f m"%[position.x,-position.z],24,width,D.INK)
 	D.fit(b,p+Vector2(0,side*.423),"Elevation  %+.0f m"%position.y,23,width,D.NOTE)
 	var area:=r.grow_individual(0,-side-171.,0,0)

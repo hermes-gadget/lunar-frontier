@@ -14,7 +14,7 @@ const REGEN:=.65
 const MAX_REGEN_KW:=18.
 const CELL_KWH:=.94
 const JACK_KWH:=.01 # Hydraulic pump cycle including recovery and stowing.
-const COCKPIT_PITCH:=-.15
+const COCKPIT_PITCH:=-.212
 var w:Node
 var cards:={
 	"kestrel":{"name":"Kestrel S6","era":2,"category":"Vehicles","cost":{"chassis":1,"motor":2,"traction":1},
@@ -94,7 +94,7 @@ func install(p:Dictionary)->void:
 	hands=Hands.new()
 	add_child(console)
 	add_child(hands)
-	console.setup(rover,w.quality)
+	console.setup(rover,w.quality,true)
 	hands.setup(rover,w.quality)
 	hands.sample(0.,0.,false,false)
 	_last=p.pos

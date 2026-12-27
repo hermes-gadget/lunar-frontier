@@ -110,6 +110,8 @@
 | F104 | A construction preview could quote the last wire needed by a running precision cell. Undo point and Put away were shown for the same button. | Trace downstream demand from the actual debited depots. Offset it with available stock, incoming parcels and queued production. Give an advisory before spending. Show the current Back action and clear the advisory on undo. |
 | F105 | A cold plant asking for hydrogen could stay idle indefinitely with 47 oxygen and one water occupying its feeder. | Trace the direct producer, check the line, filter and available gas, then offer the exact waiting order that can draw down the surplus. Review opens the normal move dialog. The operator still chooses whether to promote the order. |
 | F106 | A passenger’s speed gauge covered the train buffer display. The visor offered Dismount at line speed. | Use a passenger sign above the windscreen with the current block, progress along the actual route, oxygen, speed and freight. Show Dismount only at a platform. Keep the arrival label in place until the player leaves. |
+| F107 | The visor kept asking for the atlas after the player pinned a scan. The dashboard also disagreed with the visor’s speed scale. | Consume just the survey notice on opening the chart. Fit a matching km/h scale on the pilot display and check reverse speed as well as forward speed. |
+| F108 | The passenger board could show a custom station name while Dispatch still used a number. Freight dropped the second station entirely on long routes. | Read names from the installed site. Add stop and signal lettering, track the origin by site ID and put each endpoint on its own line above the feed status. |
 
 ## Original campaign archive
 

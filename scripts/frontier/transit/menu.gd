@@ -350,6 +350,8 @@ func populate(panel)->void:
 			for line:Dictionary in d.lines.values():
 				if id in [line.a,line.b] or id in line.via:_line(panel,line)
 			if stop.kind=="station":_feed(panel,id)
+			panel.row("rename","Stop name" if stop.kind!="signal" else "Signal name",d.label(id),
+				"Use a short name on maps, dispatch lists and the passenger display. Clear it to restore the original call sign.","Rename","","%s %03d"%[d.CLASS[stop.kind],id])
 	else:
 		panel.heading("Freight","%d %s    %.2f t"%[d.trips,"RUN" if d.trips==1 else "RUNS",d.tonnes],["Network","Services","Signals"])
 		if panel.tab==1:
@@ -361,8 +363,9 @@ func populate(panel)->void:
 			panel.row("back","No entries","", "Build two powered stops of one type. Place storage near each, then inspect the origin to commission a route.","Back")
 
 
-func _pin(panel,p:Vector3,label:String)->void:
+func _pin(panel,p:Vector3,label:String,site:=0)->void:
 	d.w.pilot.pin={"pos":p,"name":label}
+	if site:d.w.pilot.pin.site=site
 	panel.close()
 
 
@@ -375,7 +378,7 @@ func invoke(panel,id:String,aux:bool)->void:
 	var message:=""
 	if aux and action in ["confirm","add"]:
 		var a:int=c.id if action=="confirm" else line.a
-		if d.stops.has(a):_pin(panel,d.stops[a].pos,d.label(a))
+		if d.stops.has(a):_pin(panel,d.stops[a].pos,d.label(a),a)
 		return
 	match action:
 		"obstacle":
@@ -385,7 +388,7 @@ func invoke(panel,id:String,aux:bool)->void:
 		"kit":panel.child("plan",{"item":"hauler","n":1})
 		"stop","via","target":
 			if not d.stops.has(uid):return
-			if aux:_pin(panel,d.stops[uid].pos,d.label(uid))
+			if aux:_pin(panel,d.stops[uid].pos,d.label(uid),uid)
 			elif action=="via":
 				if uid in c.via:c.via.erase(uid)
 				else:c.via.append(uid)
@@ -393,6 +396,10 @@ func invoke(panel,id:String,aux:bool)->void:
 				_open(panel,{"id":c.id,"item":c.item,"b":uid,"via":c.via.duplicate(),"stage":"review","proposal":d.proposal(c.id,uid,c.via)})
 			else:_open(panel,{"id":uid})
 		"mode":message=d.toggle_signal(c.id)
+		"rename":
+			if c.id in d.stops:
+				panel.lettering.begin(panel,d.cards[d.stops[c.id].kind].name,d.label(c.id),24,d.w.works.rename.bind(c.id))
+			return
 		"line":
 			if aux:d.recall(uid)
 			else:_open(panel,{"line":uid})

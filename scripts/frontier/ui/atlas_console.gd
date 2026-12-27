@@ -96,7 +96,9 @@ func _readout(row:Dictionary,index:int,r:Rect2)->void:
 	var base:=Vector2(tile.end.x+16.,p.y)
 	var width:=r.end.x-base.x-14.
 	var vector:Vector3=row.pos-w.actor.position
-	var title:String=row.name
+	# Use separate lines for endpoints. The long names players give their
+	# stations would otherwise hide the entire destination at small sizes.
+	var title:String=row.get("departure",row.name)
 	var distance:=Sounding.distance(vector.length())
 	var bearing:="%03d°"%Sounding.bearing(vector)
 	if row.has("echo"):
@@ -105,6 +107,12 @@ func _readout(row:Dictionary,index:int,r:Rect2)->void:
 	var bold:=23
 	while measure(title,bold,strong)>width and bold>19:bold-=1
 	clipped(base-Vector2(0,34),title,bold,width,ink,strong)
+	if row.has("destination"):
+		clipped(base,"→  "+row.destination,20,width,ink,strong)
+		var state_colour:=Color("9d351c") if row.alarm and on else (WARN if row.alarm else accent)
+		clipped(base+Vector2(0,34),row.detail,19,width-34.,state_colour,strong)
+		if w.pilot.pin.get("pos")==row.pos:Marks.draw(self,"pinned",Rect2(r.end.x-44.,base.y+19.,29.,29.),accent)
+		return
 	if row.has("echo"):
 		var quality:int=row.echo.get("confidence",0)
 		var evidence:String="  ·  "+Sounding.QUALITY[quality]+" confidence" if quality>0 else ""

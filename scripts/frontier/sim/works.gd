@@ -58,7 +58,8 @@ func count(kind:String)->int:
 func site_name(id:int)->String:
 	if not sites.has(id):return ""
 	var p:Dictionary=sites[id]
-	return p.get("label","FIELD WORKS" if p.kind=="sign" else cards[p.kind].name)
+	if p.has("label"):return p.label
+	return "FIELD WORKS" if p.kind=="sign" else cards[p.kind].name
 
 func rename(value:String,id:int)->String:
 	if id not in sites:return "Site no longer installed"

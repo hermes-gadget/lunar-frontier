@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Stations, exchanges, launch pads and signals take names directly in Dispatch. Freight in the Polar Atlas shows both ends and distinguishes an offline origin, destination or pair. The Kestrel cab and visor agree on road speed, and the current campaign badge follows the engineer between the programme book and visor.
+
 `tests/frontier/turnaround.gd` plays the second and third complete flights from the station platform. It uses the first workshop, one new filter return lift and the ore line, lets the plant run from Hearth and files each flight separately. A full electrolyser can block an entire queue. Order the most abundant process gas first.
 
 The field desk now pairs a continuous graphite index with an ivory working sheet. Large-print drawings of actual materials, stations and ten original mission patches identify the subject. The planner opens source bearings, process timing and machine time. Programme, flight checks and replay receipts read from the player’s own saves. Green and red states have explicit labels or symbols.

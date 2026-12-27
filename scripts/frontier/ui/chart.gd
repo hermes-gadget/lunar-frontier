@@ -34,6 +34,7 @@ func _xz(p:Vector3)->Vector2:return Vector2(p.x,p.z)
 
 func open()->void:
 	show()
+	w.visor.read_survey()
 	clear_page()
 	panning=false
 	_grip=MOUSE_BUTTON_NONE
@@ -469,7 +470,8 @@ func _locations()->void:
 			if patch.has_area():
 				draw_rect(patch,Color(ink,.14))
 				draw_rect(patch,Color(ink,.56),false,1.)
-		_spot(site.pos,w.works.site_name(id),ink,5,metres<.35 or site.kind=="hearth")
+		var label:String=w.works.site_name(id)
+		_spot(site.pos,label,ink,5,metres<.35 or site.kind=="hearth",{"pos":site.pos,"site":id,"name":label})
 	if layer==0:
 		var pilot:=_screen(w.actor.position)
 		_labels.append(Rect2(pilot-Vector2.ONE*18,Vector2.ONE*36))

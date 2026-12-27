@@ -8,11 +8,6 @@ const PALE:=Color("e5e4d4")
 const METAL:=Color("71939b")
 const AMBER:=Color("ffb95c")
 
-static func _stop(w,d,id:int)->String:
-	var site:Dictionary=w.works.sites.get(id,{})
-	if site.get("label","")!="":return site.label
-	return d.label(id)
-
 static func reading(w)->Dictionary:
 	var d=w.freight.transit
 	var v:Dictionary=d.fleet.get(w.freight.train,{})
@@ -34,7 +29,7 @@ static func reading(w)->Dictionary:
 	if v.blocked or platform or v.speed<.1:status=v.status
 	if arrived:status="At platform"
 	var freight:="No cargo" if not v.load else "%d × %s"%[v.load,w.item(line.item)]
-	return {"number":line.id,"start":_stop(w,d,a),"end":_stop(w,d,z),"blocks":line.blocks,
+	return {"number":line.id,"start":d.label(a),"end":d.label(z),"blocks":line.blocks,
 		"reverse":reverse,"arrived":arrived,"platform":platform,"status":status,"cargo":freight,
 		"speed":absf(v.speed)*3.6,"length":total,"left":total-s,"ratio":s/total,"hold":v.blocked}
 
