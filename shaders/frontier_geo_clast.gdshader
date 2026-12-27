@@ -30,7 +30,7 @@ void fragment(){
 	float foot = mix(.49,1.0,skirt);
 	vec3 surface = normalize(axis + vec3(tex.x-.5,tex.y-.5,tex.x-tex.y)*.38);
 	NORMAL = normalize((VIEW_MATRIX * vec4(surface,0.)).xyz);
-	ALBEDO = COLOR.rgb * foot * (1. + silica);
+	ALBEDO = albedo_for_target(COLOR.rgb * foot * (1. + silica));
 	ROUGHNESS = .78 + detail.g*.18;
 	grain_specular = .19;
 	SPECULAR = grain_specular;

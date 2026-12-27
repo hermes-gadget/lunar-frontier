@@ -1,0 +1,21 @@
+{
+  "blender": "4.5.18 LTS",
+  "sha256": "4ad2a89894698e167d1a7746fdce771f1b66f53a3716391a7fa8fe7517161e01",
+  "triangles": {
+    "Dais_mesh": 35372,
+    "BayWindow_mesh": 14812,
+    "Canopy_mesh": 7576,
+    "CabinTag_mesh": 970,
+    "WatchTag_mesh": 1030,
+    "CabinStores_mesh": 5584
+  },
+  "materials": 24,
+  "maps": [
+    "../frontier_hab/kit_Hearth_Ceramic_N.png",
+    "../frontier_hab/kit_Hearth_Ceramic_ORM.png",
+    "../frontier_hab/kit_Hearth_Turned_N.png",
+    "../frontier_hab/kit_Hearth_Turned_ORM.png",
+    "../frontier_hab/kit_Hearth_Twill_N.png",
+    "../frontier_hab/kit_Hearth_Twill_ORM.png"
+  ]
+}

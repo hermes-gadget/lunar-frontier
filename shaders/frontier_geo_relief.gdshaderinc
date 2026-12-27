@@ -14,20 +14,25 @@ float elevation(vec2 xz) {
 
 float sun_blocked(vec3 p, vec3 observer) {
 	if (cascade_range < 0.) return 0.;
-	float dist2 = dot(observer-p,observer-p);
-	float near2 = cascade_range*cascade_range;
-	if (dist2 < near2*.51) return 0.;
+	// A near receiver can be shadowed by a peak many cascades away.
+	// Keep the horizon pass on local ground as well as the distant mesh.
 	float amount = 0.;
-	float t = 138.;
-	for (int i=0; i<20; i++) {
+	float t = 88.;
+	for (int i=0; i<28; i++) {
 		vec3 sample_point = p + t*sun_vector;
 		float rise = elevation(sample_point.xz) - sample_point.y;
 		amount = max(amount, smoothstep(-.00463,.00463,rise/t));
-		t *= 1.21;
+		t *= 1.18;
 	}
-	// Overlap with the last cascade, where receiving light is already
-	// blocked. The Sun must stay hidden all the way through its fade.
-	return cascade_range>0. ? amount*smoothstep(near2*.51,near2*.75,dist2) : amount;
+	return amount;
+}
+
+// These are authored linear reflectances. Compatibility shades in the
+// display colour space, including the products of procedural textures.
+vec3 albedo_for_target(vec3 linear) {
+	if (!OUTPUT_IS_SRGB) return linear;
+	linear=max(linear,vec3(0.));
+	return mix(linear*12.92,1.055*pow(linear,vec3(1./2.4))-.055,step(vec3(.0031308),linear));
 }
 
 float schlick_fifth(float cosine) {

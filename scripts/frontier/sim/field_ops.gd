@@ -59,8 +59,10 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 		if stored:w.freight.cargo[key]=w.freight.cargo.get(key,0)+stored
 	elif w.net.machines.has(b):stored=w.net.deposit(b,key,quantity)
 	if stored==0:return "Full or incompatible hold"
-	origin[key]-=stored
-	if origin[key]==0:origin.erase(key)
+	if a in w.net.machines:w.net.withdraw(a,key,stored)
+	else:
+		origin[key]-=stored
+		if origin[key]==0:origin.erase(key)
 	if origin.is_empty() and a in w.caches:w.remove_cache(a)
 	return "Moved %d × %s"%[stored,w.item(key)]
 
@@ -167,6 +169,15 @@ func analyse(key:String)->String:
 	fragments.erase(serial)
 	history.append("Research · "+w.net.recipes[key].name)
 	return "Learned "+w.net.recipes[key].name
+
+func prime(id:int)->String:
+	if not _local(id) or w.net.machines.get(id,{}).get("kind")!="battery":return "Stand beside a reserve bank"
+	var m:Dictionary=w.net.machines[id]
+	var spec:Array=w.net.grid.STORAGE.battery
+	if m.charge+spec[3]>spec[0]+.00001:return "Bank needs room for a whole cell"
+	if not w.pilot.take("cell",1):return "Carry a portable cell from the fabricator"
+	m.charge+=spec[3]
+	return "Emergency cell fitted · %.2f kWh stored"%m.charge
 
 func fuel()->String:
 	if not w.sandbox and not w.career.has("orbit"):return "Research orbital engineering first"

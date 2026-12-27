@@ -16,7 +16,17 @@ func exercise():
 	print("QUALITY ",w.quality,"  VIEWPORT ",root.size)
 	verify(w.career.objective(w)!="Choose a site","Restored HUD objective before first frame")
 	await wait(5)
-	if w.actor.comfortable:
+	if w.freight.driving:
+		var rover:RigidBody3D=w.freight.rover
+		if w.freight.chase:await tap(KEY_V)
+		await wait(30)
+		verify(w.camera.position.distance_to(rover.position)<4.,"Cockpit camera inside the vehicle")
+		await capture("cockpit")
+		await tap(KEY_V)
+		await wait(70)
+		verify(w.camera.position.distance_to(rover.position)<15.,"Chase camera follows the restored vehicle")
+		await capture("rover")
+	elif w.actor.comfortable:
 		verify(w.hands.skeleton.get_node("WorkHands").is_visible_in_tree(),"Unsuit inside Hearth")
 		await capture("home")
 		await look(-.38,-1.461)

@@ -120,10 +120,10 @@ func sun_visible(origin:Vector3,direction:Vector3)->bool:
 	return true
 
 
-func nearest(item:String,source:Vector3,count:int=3,kind:String="")->Array:
+func nearest(item:String,source:Vector3,count:int=3,kind:String="",exclude:Dictionary={})->Array:
 	var results:=[]
 	for d in deposits:
-		if d.amount==0 or (item!="" and d.item!=item) or (kind!="" and d.kind!=kind):continue
+		if d.amount==0 or (item!="" and d.item!=item) or (kind!="" and d.kind!=kind) or d.id in exclude:continue
 		var dist:=source.distance_squared_to(d.pos)
 		var j:=0
 		while j<results.size() and source.distance_squared_to(results[j].pos)<=dist:j+=1

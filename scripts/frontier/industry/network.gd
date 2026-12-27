@@ -3,6 +3,7 @@ extends "res://scripts/frontier/industry/logistics.gd"
 const Grid=preload("res://scripts/frontier/industry/grid.gd")
 var grid:=Grid.new()
 var sun_direction:=Vector3.ZERO
+var solar_position:=Callable()
 var learned:={}
 var produced:={}
 var _pending:=0.
@@ -16,6 +17,7 @@ func extractor_for(key:String)->String:
 func _station(id:int,kind:String,pos:Vector3,yaw:float,ore:String,card:Dictionary)->Dictionary:
 	return {"id":id,"kind":kind,"pos":pos,"yaw":yaw,"ore":ore,"size":card.size,
 		"stock":{},"capacity":card.capacity,"recipe":"","progress":0.,"batch":{},"reserved":0,
+		"limited":false,"jobs":[],"dispatch":{},"completed":0,"serial":0,
 		"priority":1 if kind in ["radiator","mast","pump","pylon"] else 2,
 		"status":"Ready","enabled":true,"powered":false,"heat":20.,"tripped":false,"bus":0,
 		"commissioned":true,"kw":card.kw,"demand":card.kw,"generation":0.,"charge":0.,"fuel":0.,
@@ -79,8 +81,14 @@ func options(id:int,era:int=8,sandbox:bool=false)->Array[String]:
 func configure(id:int,recipe:String)->String:
 	if id not in machines or recipe not in options(id,8,true):return "Wrong recipe for this station"
 	var m:Dictionary=machines[id]
-	if recipe==m.recipe:return ""
+	if recipe==m.recipe and not m.limited:return ""
 	if total(m.stock)+total(m.batch)>m.capacity:return "Clear output space before changing tools"
+	m.limited=false
+	m.jobs.clear()
+	if recipe==m.recipe:
+		m.status="Ready"
+		revision+=1
+		return ""
 	merge(m.stock,m.batch)
 	m.batch={}
 	m.reserved=0
@@ -90,6 +98,71 @@ func configure(id:int,recipe:String)->String:
 	m.status="Ready"
 	revision+=1
 	return ""
+
+
+func enqueue(id:int,recipe:String,cycles:int,era:int,sandbox:=false)->String:
+	return enqueue_list(id,{recipe:cycles},era,sandbox)
+
+
+func enqueue_list(id:int,requests:Dictionary,era:int,sandbox:=false)->String:
+	# Validate the entire request before changing a running machine. Orders
+	# use the operator's displayed dependency order, not catalogue order.
+	if id not in machines or requests.is_empty():return "No processes selected"
+	var allowed:=options(id,era,sandbox)
+	for key in requests:
+		if key not in allowed:return "Unavailable process"
+		if not requests[key] is int or requests[key]<1 or requests[key]>9999:return "Choose a positive batch count up to 9999"
+	var m:Dictionary=machines[id]
+	var finish:bool=not m.limited and m.progress>0. and requests.keys()[0]!=m.recipe
+	if m.jobs.size()+requests.size()+int(finish)>64:return "Queue full · finish a few orders first"
+	# Finish an already-started run before switching the tool. If it's the
+	# requested product, count the work in progress as the first run.
+	if finish:
+		m.serial+=1
+		m.jobs.append({"recipe":m.recipe,"remaining":1,"total":1,"id":m.serial})
+	m.limited=true
+	if m.jobs.is_empty():
+		m.recipe=requests.keys()[0]
+		m.status="Ready"
+	for recipe in requests:
+		var cycles:int=requests[recipe]
+		m.serial+=1
+		m.jobs.append({"recipe":recipe,"remaining":cycles,"total":cycles,"id":m.serial})
+	revision+=1
+	return ""
+
+
+func cancel_order(id:int,index:int)->String:
+	if id not in machines:return "Unknown station"
+	var m:Dictionary=machines[id]
+	if index<0 or index>=m.jobs.size():return "Order already finished"
+	if index==0:
+		if total(m.stock)+total(m.batch)>m.capacity:return "Free buffer space for the ingredients first"
+		merge(m.stock,m.batch)
+		m.batch={}
+		m.reserved=0
+		m.progress=0.
+		m.running=false
+	m.jobs.remove_at(index)
+	if index==0:
+		if not m.jobs.is_empty():m.recipe=m.jobs[0].recipe
+		m.status="Order complete" if m.jobs.is_empty() else "Ready"
+	revision+=1
+	return ""
+
+
+func _finish_cycle(m:Dictionary)->void:
+	if not m.limited:return
+	var current:Dictionary=m.jobs.front()
+	current.remaining-=1
+	if current.remaining>0:return
+	m.completed+=1
+	m.jobs.pop_front()
+	if m.jobs.is_empty():m.status="Order complete"
+	else:
+		m.recipe=m.jobs.front().recipe
+		m.status="Ready"
+	revision+=1
 
 
 func event_in()->float:
@@ -116,6 +189,9 @@ func _prepare(m:Dictionary)->void:
 	m.running=false
 	m.kw=m.demand
 	if not m.enabled or not m.commissioned or m.tripped or m.recipe=="":return
+	if m.limited and m.jobs.is_empty():
+		m.kw=minf(.04,m.demand)
+		return
 	var r:Dictionary=recipes[m.recipe]
 	var boost:=clampi(m.boost,0,3)
 	m.kw=r.kw*[1.,1.45,2.,3.5][boost]
@@ -167,11 +243,13 @@ func _operate(m:Dictionary)->void:
 	elif not m.commissioned:m.status="Awaiting commissioning"
 	elif m.tripped:m.status="Thermal trip • automatic reset below 45 °C"
 	elif not m.powered:
-		if m.kind in ["solar","tracking","iris"]:m.status="In shade"
+		if m.kind in ["solar","tracking","iris"]:m.status="In terrain shadow"
 		elif m.kind=="receiver":m.status="Awaiting orbital pass"
 		elif m.kind=="fuel_cell":m.status="Supply hydrogen and oxygen"
 		elif m.kind in Grid.STORAGE:m.status="Bank depleted"
 		else:m.status="Power deficit • check circuit"
+	elif m.limited and m.jobs.is_empty():
+		m.status="Order complete"
 	elif m.recipe=="":
 		m.status="Generating" if m.generation>0. else "Online"
 		m.running=true
@@ -190,7 +268,7 @@ func _run(m:Dictionary)->void:
 		for key:String in r.inputs:
 			if m.stock.get(key,0)<r.inputs[key]:return
 		m.batch=r.inputs.duplicate()
-		for key:String in m.batch:take(m.stock,key,m.batch[key])
+		for key:String in m.batch:withdraw(m.id,key,m.batch[key])
 		m.reserved=total(r.outputs)
 	m.running=true
 	m.status="Running"
@@ -208,11 +286,13 @@ func _run(m:Dictionary)->void:
 			out[key]+=1
 		m.residue[m.recipe]=minf(credit,items[key].kg)
 	merge(m.stock,out)
+	merge(m.dispatch,out)
 	merge(m.made,out)
 	merge(produced,out)
 	m.reserved=0
 	m.batch={}
 	m.progress=0.
+	_finish_cycle(m)
 
 
 func inspect(id:int)->Dictionary:
@@ -237,10 +317,10 @@ func plan(item:String,count:int,era:int=8,available:Dictionary={},preferred:Dict
 	return plan_bundle({item:count},era,available,preferred)
 
 
-func plan_bundle(goals:Dictionary,era:int=8,available:Dictionary={},preferred:Dictionary={},sandbox:=false)->Dictionary:
+func plan_bundle(goals:Dictionary,era:int=8,available:Dictionary={},preferred:Dictionary={},sandbox:=false,portable:=false)->Dictionary:
 	var result:={"missing":{},"runs":{},"seconds":{},"machines":{},"kw_seconds":0.,
 		"remaining":available.duplicate(),"unavailable":[],"used":{},"stock":available.duplicate(),
-		"required":{},"sandbox":sandbox}
+		"required":{},"sandbox":sandbox,"portable":portable}
 	# Reserve finished components before recursively pricing their inputs.
 	# Motors used in a chassis cannot also be counted as fitted hub motors.
 	for key:String in goals:
@@ -251,7 +331,30 @@ func plan_bundle(goals:Dictionary,era:int=8,available:Dictionary={},preferred:Di
 		if available_now<goals[key]:result.required[key]=goals[key]-available_now
 	for key:String in result.required:
 		_plan(key,result.required[key],era,preferred,result,{})
+	result.runs=_process_order(result.runs,preferred)
 	return result
+
+
+func _process_order(runs:Dictionary,preferred:Dictionary)->Dictionary:
+	# Combining runs after pricing the parts can move a late dependency
+	# behind its consumer. Two wires on hand cover one mesh, for example,
+	# but the combined two-mesh order needs the press to make wire first.
+	var maker:={}
+	for key:String in runs:
+		for item:String in recipes[key].outputs:
+			if not maker.has(item) or key==preferred.get(item,item):maker[item]=key
+	var ordered:={}
+	var seen:={}
+	for key:String in runs:_before(key,runs,maker,seen,ordered)
+	return ordered
+
+
+func _before(key:String,runs:Dictionary,maker:Dictionary,seen:Dictionary,ordered:Dictionary)->void:
+	if seen.has(key):return
+	seen[key]=true
+	for part:String in recipes[key].inputs:
+		if maker.has(part):_before(maker[part],runs,maker,seen,ordered)
+	ordered[key]=runs[key]
 
 
 func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack:Dictionary)->void:
@@ -266,6 +369,10 @@ func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack
 		if rule.id==preferred.get(key,""):
 			choice=rule
 			break
+		if result.portable and rule.maker=="field":
+			choice=rule
+			if not preferred.has(key):break
+			continue
 		if choice.is_empty() or (choice.maker=="field" and rule.maker!="field") or (rule.id==key and choice.id!=key):
 			choice=rule
 	if key in stack or choice.is_empty() or choice.inputs.is_empty():
@@ -298,6 +405,19 @@ func restore(data:Dictionary)->bool:
 	for line:Dictionary in data.links.values():
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
 	machines=data.machines.duplicate(true)
+	for m:Dictionary in machines.values():
+		m.merge({"jobs":[],"limited":false,"dispatch":{},"completed":0,"serial":0})
+		if not m.jobs is Array or not m.dispatch is Dictionary or not m.limited is bool:return false
+		if not m.serial is int or m.serial<0 or not m.completed is int or m.completed<0:return false
+		if m.jobs.size()>64 or (not m.limited and not m.jobs.is_empty()):return false
+		var last:=0
+		for job in m.jobs:
+			if not job is Dictionary or not recipes.has(job.get("recipe")):return false
+			if recipes[job.recipe].maker!=m.kind or not job.get("remaining") is int:return false
+			if not job.get("total") is int or job.remaining<1 or job.remaining>job.total or job.total>9999:return false
+			if not job.get("id") is int or job.id<=last or job.id>m.serial:return false
+			last=job.id
+		if not m.jobs.is_empty() and m.jobs[0].recipe!=m.recipe:return false
 	links=data.links.duplicate(true)
 	# Retain paid costs and traffic. Re-anchor older low cable runs at
 	# the current sockets, preserving the engineer's intermediate points.

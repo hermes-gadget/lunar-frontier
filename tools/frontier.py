@@ -19,6 +19,10 @@ LEGS = {
     "line": ("foundations", []),
     "storey": ("upper_deck", ["--from-line"]),
     "order": ("rover_order", []),
+    "foundry": ("foundry", []),
+    "workcell": ("workcell", []),
+    "assembly": ("assembly", []),
+    "rollout": ("rollout", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 
@@ -77,16 +81,25 @@ def run_leg(name, previous, out, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quality", choices=["headless", "low", "high"])
-    parser.add_argument("--review", type=Path, help="Capture stills at an existing journey's saved chapters")
+    source_option = parser.add_mutually_exclusive_group()
+    source_option.add_argument("--review", type=Path, help="Capture stills at an existing journey's saved chapters")
+    source_option.add_argument("--resume", type=Path, help="Continue from the last verified chapter of an earlier journey")
     parser.add_argument("--through", choices=LEGS, default=list(LEGS)[-1])
     parser.add_argument("--output", type=Path, help="New folder under which to keep logs, saves and stills")
     config = parser.parse_args()
     config.quality = config.quality or ("high" if config.review else "headless")
     if config.review and config.quality == "headless":
         parser.error("Stills need a graphical renderer")
-    if config.review:
-        source = json.loads((config.review / "report.json").read_text())
+    source_path = config.review or config.resume
+    if source_path:
+        source = json.loads((source_path / "report.json").read_text())
         saves = {row["chapter"]: row["output"] for row in source["legs"]}
+        if source.get("seed") != 115810 or not saves or any(name not in LEGS for name in saves):
+            parser.error("Choose a campaign report with a matching seed and recognised chapters")
+        if config.resume:
+            final = next(reversed(saves))
+            if list(LEGS).index(final) >= list(LEGS).index(config.through):
+                parser.error(f"Choose an endpoint after {final}")
     out = (config.output or ROOT / "build/frontier" / time.strftime("journey-%Y%m%d-%H%M%S")).resolve()
     out.mkdir(parents=True, exist_ok=False)
     manifest = {
@@ -97,7 +110,16 @@ def main():
         "legs": [],
     }
     previous = None
-    for name in LEGS:
+    start_at = 0
+    if config.resume:
+        previous = config.resume / final / "quick.lfc"
+        if digest(previous) != saves[final]:
+            sys.exit(f"Save changed after recording. Check {previous}.")
+        manifest["resume"] = {"chapter": final, "digest": saves[final], "commit": source["commit"]}
+        start_at = list(LEGS).index(final) + 1
+    elif config.review:
+        start_at = list(LEGS).index(next(iter(saves)))
+    for name in list(LEGS)[start_at:]:
         if config.review:
             if name not in saves:
                 break

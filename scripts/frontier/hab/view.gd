@@ -2,12 +2,15 @@ extends Node3D
 ## Modular construction presentation. All mesh families come from original
 ## Blender drawings. Walk surfaces use smooth collision at human-scale edges.
 const Kit := preload("res://assets/frontier_hab/kit.glb")
+const Interior := preload("res://assets/control/control.glb")
+const Watch := preload("res://scripts/frontier/hab/watch.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
 const Wing := preload("res://scripts/structures/annex.gd")
 const Solid := preload("res://scripts/structures/solid.gd")
 const Catalog := preload("res://scripts/frontier/hab/catalog.gd")
 const Furniture := {"bunk":"Cot","clinic":"Cot","mess":"Mess","chair":"Chair","recreation":"Sofa","lamp":"Lamp","workbench":"Bench","lab":"Bench","observatory":"Bench","greenhouse":"Nursery","plant":"Planter","sign":"Stand","air_plant":"Machine","air_reservoir":"Tank"}
 var hab
+var _network
 var models := {}
 var parts := {}
 var animate := {}
@@ -19,13 +22,21 @@ var _ink := 0
 var _cut := INF
 var _crew := -1
 var _lights_enabled := true
+var _emergency := {}
+var _next_poll := 0.
+var _watch_id := 0
+var _watch: Watch
+var _last_seen := 0.
+var _rooms := 0
 
-func setup(model)->void:
+func setup(model, network=null)->void:
 	hab=model
-	var kit:=Kit.instantiate()
-	for piece:MeshInstance3D in kit.find_children("*","MeshInstance3D",true,false):
-		parts[String(piece.name)]=piece.mesh
-	kit.free()
+	_network=network
+	for scene:PackedScene in [Kit, Interior]:
+		var kit:=scene.instantiate()
+		for piece:MeshInstance3D in kit.find_children("*","MeshInstance3D",true,false):
+			parts[String(piece.name)]=piece.mesh
+		kit.free()
 	_revision=-1
 	sync()
 
@@ -48,8 +59,11 @@ func sync()->void:
 	if hab==null:return
 	if _revision!=hab.revision:
 		_revision=hab.revision
+		_next_poll=0.
 		for id in models.keys():
 			if not hab.pieces.has(id) or hab.pieces[id]!=models[id].get_meta("record"):
+				if id==_watch_id:_release_watch()
+				if models[id].get_meta("record").kind=="control":_rooms-=1
 				remove_child(models[id])
 				models[id].queue_free()
 				models.erase(id)
@@ -60,6 +74,43 @@ func sync()->void:
 	for id in animate:
 		_update(id,animate[id])
 	_crew=hab.crew_count
+	if _rooms>0 and _clock>=_next_poll and is_inside_tree():
+		_next_poll=_clock+.25
+		_observe()
+
+func _release_watch()->void:
+	if is_instance_valid(_watch):_watch.free()
+	_watch=null
+	_watch_id=0
+
+func _observe()->void:
+	# No viewport per station. Find the current watch desk through the
+	# existing spatial index. Release its shared atlas when we leave.
+	var eye:=get_viewport().get_camera_3d()
+	var nearest:=0
+	var metres:=10.
+	if eye:
+		for p:Dictionary in hab.near(eye.global_position,9.):
+			if p.kind!="control" or not models[p.id].is_visible_in_tree():continue
+			var point:Vector3=models[p.id].to_local(eye.global_position)
+			if point.y < -.1 or point.y>3.94 or point.z < -2.6 or absf(point.x)>4.1:continue
+			var desk:Vector3=models[p.id].to_global(Watch.OFFSET)
+			if eye.is_position_behind(desk):continue
+			var distance:=desk.distance_to(eye.global_position)
+			if distance<metres:
+				nearest=p.id
+				metres=distance
+	if not nearest:
+		if _watch and _clock-_last_seen>1.:_release_watch()
+		return
+	_last_seen=_clock
+	if nearest!=_watch_id:
+		_release_watch()
+		_watch_id=nearest
+		_watch=Watch.new()
+		models[nearest].add_child(_watch)
+		_watch.install()
+	_watch.refresh(hab,nearest,_network)
 
 func _spawn(p:Dictionary,preview:=false)->Node3D:
 	var base:=Node3D.new()
@@ -122,6 +173,9 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 			"furniture":
 				_furniture(base,body,p,size,action)
 	if preview:return base
+	if p.kind=="control":_rooms+=1
+	if family in ["module","lock"] and not action.has("hearth") and not action.has("wing"):
+		action.strips=_find_strips(base)
 	if not action.doors.is_empty() or not action.lamps.is_empty() or family in ["module","lock","lift"] or p.kind=="gate":
 		animate[p.id]=action
 	for obj:CollisionObject3D in base.find_children("*","CollisionObject3D",true,false):obj.set_meta("piece_id",p.id)
@@ -133,12 +187,29 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		lamp.visible=_lights_enabled
 	return base
 
+func _find_strips(base:Node3D)->Array:
+	var strips:=[]
+	for mesh:MeshInstance3D in base.find_children("*","MeshInstance3D",true,false):
+		for i in mesh.mesh.get_surface_count():
+			var source:=mesh.get_active_material(i) as StandardMaterial3D
+			if not source or not source.emission_enabled:continue
+			if not _emergency.has(source):
+				var dim:=source.duplicate() as StandardMaterial3D
+				dim.albedo_color=Color("602711")
+				dim.emission=Color("e66323")
+				dim.emission_energy_multiplier=.21 if source.resource_name=="Hearth_soft" else .42
+				_emergency[source]=dim
+			strips.append([mesh,i,_emergency[source]])
+	return strips
+
 func _draw(parent:Node3D,part:String,at:=Vector3.ZERO,size:=Vector3.ONE,yaw:=0.)->MeshInstance3D:
 	var mesh:=MeshInstance3D.new()
 	mesh.mesh=parts[part]
 	mesh.position=at
 	mesh.rotation.y=yaw
 	mesh.scale=size
+	if part in ["Canopy","Dais","CabinTag","WatchTag","CabinStores"]:
+		mesh.visibility_range_end=60.
 	mesh.layers|=Hearth.LIGHT_MASK
 	Hearth.finish_glass(mesh,coatings)
 	if _ink!=0:
@@ -318,8 +389,11 @@ func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dict
 				side.position=offset
 				side.rotation.y=yaw
 				base.add_child(side)
-				var blank:="Glass" if (p.kind=="control" or i==1) and p.kind!="airlock" else "Panel"
-				for t in roundi(w/4):_draw(side,blank,Vector3(2-w*.5+4*t,0,0))
+				if p.kind=="control" and i==0:
+					_draw(side,"BayWindow")
+				else:
+					var blank:="Glass" if (p.kind=="control" or i==1) and p.kind!="airlock" else "Panel"
+					for t in roundi(w/4):_draw(side,blank,Vector3(2-w*.5+4*t,0,0))
 				Solid.box(Solid.fixed(side,"SealedWalls"),Vector3.UP*2,Vector3(w,4,.28))
 		_lamp(base,action,Vector3(0,3.21+storey*4,0),1.21)
 	if size.x>4:
@@ -327,11 +401,20 @@ func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dict
 			for z in [-2.,2.]:
 				_lamp(base,action,Vector3(x,3.25,z),.81)
 	if p.kind=="airlock":_lip(base,p,-2.,0,2.05)
+	if p.kind in ["control","room"]:
+		_draw(base,"Canopy")
+		_draw(base,"WatchTag" if p.kind=="control" else "CabinTag")
+		_draw(base,"CabinStores")
 	if p.kind=="control":
+		_draw(base,"Dais")
 		for x in [-1.15,1.15]:
-			_draw(base,"Bench",Vector3(x,0,-2.83),Vector3.ONE,PI)
-			_draw(base,"Chair",Vector3(x,0,-1.6))
-			Solid.box(body,Vector3(x,.5,-2.31),Vector3(2,1.21,2))
+			Solid.box(body,Vector3(x,.744,-2.58),Vector3(2,.14,1.16))
+			Solid.box(body,Vector3(x,.34,-2.78),Vector3(1.96,.68,.71))
+			for edge in [-.735,.735]:
+				Solid.box(body,Vector3(x+edge,.34,-2.29),Vector3(.48,.67,.47))
+			Solid.box(body,Vector3(x,1.11,-2.73),Vector3(1.88,.65,.24))
+			Solid.box(body,Vector3(x,.27,-1.6),Vector3(.61,.54,.6))
+			Solid.box(body,Vector3(x,.77,-1.34),Vector3(.59,.52,.16))
 
 func _furniture(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
 	var main:String=Furniture[p.kind]
@@ -362,6 +445,9 @@ func _update(id:int,a:Dictionary)->void:
 	var powered:bool=hab._circuit(id).get("active",false)
 	if a.powered!=powered:
 		a.powered=powered
+		if a.has("strips"):
+			for strip in a.strips:strip[0].set_surface_override_material(strip[1],null if powered else strip[2])
+		if id==_watch_id:_next_poll=0.
 		if a.has("hearth"):a.hearth.set_power(powered)
 		if a.has("wing"):a.wing.set_power(powered)
 		for row in a.lamps:

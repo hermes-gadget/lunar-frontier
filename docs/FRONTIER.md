@@ -32,6 +32,14 @@ Look for a permanent ore seam. Place a mine, press and depot and give them a sou
 
 A single ore every nine seconds feeds one run of two ore every eighteen seconds. A second machine competing for this supply will slow the first. Watch delivered rates and local buffers before buying a faster belt. Store twelve frames and eight sintered tiles for Foundations. Inspect a depot to make deliveries.
 
+## Work through ridge shadow
+
+Your panels can lose sight of the Sun while it is still above the horizon. Inspect a station, then open **Network → Power outlook**. The report separates a passing particle storm from the shadow cast by the surrounding hills. A gap between peaks can admit a few seconds of light before half the arrays stay lit for at least 48 seconds. Panel orientation and the rest of your load still matter.
+
+Connect a reserve bank while the grid has surplus power. If the grid is already dark, an emergency cell from your pack supplies 0.94 kWh through the bank's **Emergency input**. A bank can deliver up to 6 kW. Open breakers on nonessential machines if demand is higher. Machines retain work in progress during an outage.
+
+For a longer wait, move indoors and open **Field desk → Shift clock → Until steady sunlight**. The clock stops for hazards, low oxygen or a lost load. Read the warning and start another shift when you're ready.
+
 ## Expanding upwards
 
 Lay a deck, fit a wall to its edge and attach a second deck to the top of that wall. Stairs rise by a full 4 m storey. Keep their foot and landing clear and put storage on the upper level. Select a vertical conveyor when the climb is too steep for a belt. Choose the press as its source and storage as its destination. Give the depot power too.
@@ -49,6 +57,16 @@ Salvage previews include connected lines and cargo. Clear people from the work a
 Open the Kestrel in Construction and choose **Plan**, press **P** or click the right stick. The combined estimate reserves completed components first. It counts a part that could go into either the suspension or the drive only once. Review the components, production runs, needed machine time and available local stock on separate tabs. A machine's output stays there until you move it to your pack, a parked rover or a nearby depot.
 
 Choose **Track on visor** to watch the finished parts accumulate. Open the pinned list from the field desk to review the plan anywhere. The amounts change with the parts available at your location. A separate marker on the map still points to the selected deposit or site.
+
+If you already have a supply of wire and plate, put it in reach of the machines. The planner counts supplies in your pack even when a conveyor cannot reach them. Choose **Use field recipes** on the bill to compare the portable fabricator's costs. Track the revised bill to keep that choice.
+
+## Put a workshop to work
+
+Inspect a machine and choose **Recipes and orders**. The first tab sets continuous production. The **Batch** tab queues an exact number of runs. On **Tracked**, select a single process or use the second action to queue all listed steps on this machine. Search narrows the list. Confirm the group before leaving the station. **Queue** shows the active order and lets you cancel a specific job. Cancelling returns unfinished ingredients to the machine.
+
+One possible layout uses a shared depot, a smelter, a press and a precision cell. Connect each machine's output to the depot and run a return belt to its input. Feed the depot from a mine and bring in basalt and silica. Isolate any competing outlets. Visit each station to choose the work it will do. Materials travel through the belts, so inspect incoming rates if a machine is starved.
+
+Take the chassis, both motors and a rim upgrade to a clear patch of ground or build within 22 m of their depot. Place Kestrel from Vehicles. Brake to a stop before exiting.
 
 Check the atlas while a factory is running. **Power** shows output, load and energy in storage. **Freight** shows the actual parcels delivered over the last minute. **Pressure** lists occupied volumes and their air status. Choose a row with the arrow keys or D-pad, then use Enter or A to mark the destination.
 

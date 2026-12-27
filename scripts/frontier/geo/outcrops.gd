@@ -4,10 +4,20 @@ extends Node3D
 const Bed=preload("res://scripts/frontier/geo/bedrock.gd")
 const Survey=preload("res://scripts/frontier/geo/survey.gd")
 const Clasts=preload("res://scripts/world/geology.gd")
-const TONES={"ore":Color(.52,.19,.075),"basalt":Color(.09,.083,.10),"silica":Color(.70,.72,.59),
-	"ice":Color(.46,.74,.98),"ilmenite":Color(.31,.18,.22),"sulphur":Color(.83,.67,.11),
-	"nickel":Color(.38,.46,.34),"zircon":Color(.46,.62,.87),"crystal":Color(.16,.8,.96),
-	"inclusion":Color(.97,.38,.09),"instrument":Color(.9,.76,.42),"log":Color(.65,.86,.73)}
+const Specimen=preload("res://scripts/frontier/geo/specimen.gd")
+const DEPOSIT_SHADER=preload("res://shaders/frontier_outcrop.gdshader")
+# Local ore fraction on host rock, metal fraction and surface roughness are
+# separate from the survey label. Colours are the fresh fractures, not the matrix.
+const TONES={
+	"ore":Color(.37,.14,.059),"basalt":Color(.062,.071,.089),"silica":Color(.64,.652,.559),
+	"ice":Color(.42,.735,.924),"ilmenite":Color(.245,.117,.155),"sulphur":Color(.692,.531,.081),
+	"nickel":Color(.243,.375,.221),"zircon":Color(.364,.481,.765),"crystal":Color(.096,.73,.915),
+	"inclusion":Color(.843,.301,.052)}
+const PHASE={
+	"ore":Vector3(.52,.51,.49),"basalt":Vector3(.17,.84,.71),"silica":Vector3(.04,.35,.68),
+	"ice":Vector3(.0,.25,.79),"ilmenite":Vector3(.68,.42,.64),"sulphur":Vector3(.12,.61,.54),
+	"nickel":Vector3(.74,.38,.62),"zircon":Vector3(.16,.36,.53),"crystal":Vector3(.035,.23,.78),
+	"inclusion":Vector3(.58,.4,.65)}
 var _bed:Bed
 var _map:Survey
 var _rocks:Array[Mesh]=[]
@@ -21,9 +31,10 @@ var _last:=Vector2.INF
 var _old_eye:=Vector2.INF
 var _level:=2
 var _finder:Dictionary[String,Node3D]={}
-var _archive:=StandardMaterial3D.new()
-var _band:=StandardMaterial3D.new()
-var _reflector:=StandardMaterial3D.new()
+var _specimen:=Specimen.new()
+var _mineral:=ShaderMaterial.new()
+var _sun:=Vector3.INF
+var _range:=-2.
 
 
 func prepare(bed:Bed,atlas:Survey,mat:ShaderMaterial,quality:int)->void:
@@ -43,14 +54,11 @@ func prepare(bed:Bed,atlas:Survey,mat:ShaderMaterial,quality:int)->void:
 			_rocks.append(part.mesh)
 			if detail==2:_hulls.append(part.mesh.create_convex_shape(true,false))
 	set_root.free()
-	_archive.albedo_color=Color("ded8ba")
-	_archive.metallic=.53
-	_band.albedo_color=Color("352d2c")
-	_band.metallic=.85
-	_reflector.albedo_color=Color("ff782b")
-	_reflector.emission_enabled=true
-	_reflector.emission=Color("ff6724")
-	_reflector.emission_energy_multiplier=.85
+	_mineral.shader=DEPOSIT_SHADER
+	for key:String in ["relief","drift","grain"]:
+		_mineral.set_shader_parameter(key,mat.get_shader_parameter(key))
+	_mineral.set_shader_parameter("ejecta",mat.get_shader_parameter("dust"))
+	_mineral.set_shader_parameter("breccia",preload("res://assets/terrain/breccia.png"))
 
 
 func set_quality(level:int)->void:
@@ -126,34 +134,43 @@ func _scatter(q:Vector2,sets:Dictionary)->void:
 				sets.get_or_add(style*4,[]).append(r)
 
 
-func _panel(root:Node3D,pos:Vector3,size:Vector3,mat:Material)->void:
-	var part:=MeshInstance3D.new()
-	var shape:=BoxMesh.new()
-	shape.size=size
-	part.mesh=shape
-	part.material_override=mat
-	part.position=pos
-	root.add_child(part)
-
-
 func _instrument(d:Dictionary)->void:
 	if _finder.has(d.id):
 		_finder[d.id].position=d.pos
 		return
-	var station:=Node3D.new()
+	var station:=_specimen.field_case(d.item=="instrument")
 	station.position=d.pos
 	station.rotation=Vector3(-.14,float(d.id.hash()%30)*.15,.12)
 	add_child(station)
 	_finder[d.id]=station
-	_panel(station,Vector3(0,.17,0),Vector3(.58,.41,.4),_archive)
-	for x in [-.21,.21]:
-		_panel(station,Vector3(x,.18,0),Vector3(.045,.43,.43),_band)
-	_panel(station,Vector3(0,.21,.206),Vector3(.25,.17,.03),_band)
-	_panel(station,Vector3(0,.21,.227),Vector3(.14,.037,.02),_reflector)
-	if d.item=="instrument":
-		_panel(station,Vector3(.115,.72,0),Vector3(.028,.75,.028),_band)
-		_panel(station,Vector3(.115,1.06,0),Vector3(.26,.105,.11),_archive)
-		_panel(station,Vector3(.115,1.06,-.062),Vector3(.19,.054,.027),_reflector)
+
+
+# Separate seed stream. Chipped edges and debris must never change the
+# number, shape, or location of the principal ore blocks on a saved site.
+func _chips(sets:Dictionary,d:Dictionary,phase:Color)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=d.id.hash()+671257
+	var large:bool=d.kind=="seam"
+	var quartz:bool=d.item in ["ice","crystal","silica","zircon"]
+	var count:=52 if large else 13
+	for i in count:
+		var angle:=rng.randf_range(0.,TAU)
+		var radius:=rng.randf_range(.2,3.55 if large else .88)
+		var point:Vector3=d.pos+Vector3.RIGHT.rotated(Vector3.UP,angle)*radius
+		point.y=_bed.below(point+Vector3.UP*1.2)
+		if absf(d.pos.y-point.y)>1.18:continue
+		var size:=rng.randf_range(.074,.253)
+		var shape:=Vector3(1.,rng.randf_range(.44,.9),.69)*size
+		var style:=rng.randi_range(0,11)
+		if quartz and i%3==0:
+			style=6
+			shape*=Vector3(.56,1.83,.72)
+		var spin:=Basis(Vector3.UP,rng.randf_range(0.,TAU))*Basis(Vector3.RIGHT,rng.randf_range(-.71,.71))
+		var tint:Color=TONES[d.item]*rng.randf_range(.64,1.13)
+		tint.a=1.
+		var fabric:=phase
+		fabric.b=clampf(fabric.b+rng.randf_range(-.5,.17),0.,1.)
+		sets.get_or_add(_rocks.size()+style*4,[]).append([Transform3D(spin*Basis.from_scale(shape),point),style,tint,fabric])
 
 
 func _ore(q:Vector2,sets:Dictionary,known:Dictionary)->void:
@@ -169,6 +186,9 @@ func _ore(q:Vector2,sets:Dictionary,known:Dictionary)->void:
 		var rng:=RandomNumberGenerator.new()
 		rng.seed=d.id.hash()
 		var seam:bool=d.kind=="seam"
+		var ore:Vector3=PHASE[d.item]
+		var fabric:=Color(ore.x,ore.y,ore.z,float(posmod(d.id.hash(),313))/313.)
+		if dist<60.:_chips(sets,d,fabric)
 		for n in (26 if seam else 7):
 			var offset:=Vector3(rng.randf_range(-1.,1.),0,rng.randf_range(-1.,1.))*(2.8 if seam else .6)
 			if n==0:offset=Vector3.ZERO
@@ -184,11 +204,26 @@ func _ore(q:Vector2,sets:Dictionary,known:Dictionary)->void:
 			var turn:=Basis(Vector3.UP,rng.randf_range(0.,TAU))*Basis(Vector3.FORWARD,rng.randf_range(-.36,.36))
 			var color:Color=TONES[d.item]*rng.randf_range(.73,1.14)
 			color.a=1.
-			var detail:=_level if dist<50. else 0
-			sets.get_or_add(style*4+detail,[]).append([Transform3D(turn*Basis.from_scale(scale3),point),style,color])
+			var detail:=maxi(_level,1) if dist<36. else 0
+			var mix:=fabric
+			mix.b=clampf(mix.b+(.11 if n==0 else rng_variation(n,d.id)),.05,.94)
+			var k:=_rocks.size()+style*4+detail
+			sets.get_or_add(k,[]).append([Transform3D(turn*Basis.from_scale(scale3),point),style,color,mix])
+
+
+static func rng_variation(index:int,key:String)->float:
+	return posmod(hash(key+str(index)),100)/200.-.31
 
 
 func follow(physical:Vector3,viewer:Vector3)->void:
+	var daylight:Variant=_material.get_shader_parameter("sun_vector")
+	var reach:Variant=_material.get_shader_parameter("cascade_range")
+	if daylight is Vector3 and daylight!=_sun:
+		_sun=daylight
+		_mineral.set_shader_parameter("sun_vector",_sun)
+	if reach is float and reach!=_range:
+		_range=reach
+		_mineral.set_shader_parameter("cascade_range",reach)
 	var anchor:=Vector2(physical.x,physical.z)
 	var eye:=Vector2(viewer.x,viewer.z)
 	if _last.distance_squared_to(anchor)<64. and _old_eye.distance_squared_to(eye)<64.:return
@@ -233,8 +268,10 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 			node.multimesh=MultiMesh.new()
 			node.multimesh.transform_format=MultiMesh.TRANSFORM_3D
 			node.multimesh.use_colors=true
-			node.multimesh.mesh=_rocks[idx]
-			node.material_override=_material
+			var ore:=idx>=_rocks.size()
+			node.multimesh.use_custom_data=ore
+			node.multimesh.mesh=_rocks[idx%_rocks.size()]
+			node.material_override=_mineral if ore else _material
 			add_child(node)
 			_groups[idx]=node
 		var batch:=_groups[idx].multimesh
@@ -244,3 +281,4 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 		for i in rows.size():
 			batch.set_instance_transform(i,rows[i][0])
 			batch.set_instance_color(i,rows[i][2])
+			if batch.use_custom_data:batch.set_instance_custom_data(i,rows[i][3])

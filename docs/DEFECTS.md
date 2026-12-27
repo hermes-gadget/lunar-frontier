@@ -16,6 +16,12 @@
 | F10 | The third crew member and work schedules have fixture coverage. | Crew currently navigate a single connected floor and cannot operate an elevator |
 | F11 | Service platforms orient to the first assigned route. | Check clearance at multi-route junctions |
 | F12 | A loaded campaign briefly showed the opening objective. The first frame now uses the restored era. | Continue checking after later era transitions |
+| F13 | A precision cell stalled at 79.5% behind a ridge. The power readout only warned about particle storms. | Replayed the stalled save, forecast the terrain opening and completed the same part with one emergency cell |
+| F14 | Compatibility rendering made mineral deposits almost black in shade. | Matched procedural colour handling and inspected the B18 in shadow and eight sunlit deposits on Low |
+| F15 | Existing wire could put a combined mesh order ahead of wire drawing on the same press. | Ordered the dependencies after grouping runs and tested the complete rover with and without initial stock |
+| F16 | A survey could return an industrial seam directly under an installed miner. | A fresh scan now omits the covered seam. The installation remains visible on the map |
+| F17 | Choosing a filtered recipe left the recipe page open. | The station replay covers applying a replacement recipe, confirming outstanding orders and returning to the parent console |
+| F18 | After a cockpit load the chase camera interpolated from the world origin. A moving switch put the camera 120.91 m away. | Reinitialised the anchor on restore and every cut. Repeated the moving switch at 12.0 m, quickloaded in motion, then switched both ways using controller events |
 
 ## Original campaign archive
 

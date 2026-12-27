@@ -3,6 +3,7 @@ extends Node3D
 ## The expedition owns input, action outcomes, view mode and simulation time.
 
 const Engineer := preload("res://scripts/actors/eva.gd")
+const Sampler := preload("res://scripts/crew/sampler.gd")
 const ASSET := "res://assets/hands/echo.glb"
 const DAYWEAR := "res://assets/hands/daywear.glb"
 const LOOPS := [&"Poise", &"Cabin", &"Stride", &"Run", &"Float", &"Build"]
@@ -19,6 +20,7 @@ const GLOVE_MASK := 1 << 19
 
 var player: AnimationPlayer
 var skeleton: Skeleton3D
+var sampler: Sampler
 var activity: StringName = &""
 var _eye: Camera3D
 var _model: Node3D
@@ -77,6 +79,9 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 		var packed := load(ASSET) as PackedScene
 		_model = packed.instantiate() as Node3D
 		add_child(_model)
+		sampler = Sampler.new()
+		add_child(sampler)
+		sampler.install(GLOVE_MASK)
 		player = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		skeleton = _model.find_child("Skeleton3D", true, false) as Skeleton3D
 		var studio:Node3D=(load(DAYWEAR) as PackedScene).instantiate()
@@ -136,6 +141,8 @@ func reader_center() -> Vector2:
 func room(inside:bool,force:=false) -> void:
 	if not force and _cabin==inside:return
 	_cabin=inside
+	if inside and sampler:
+		sampler.stow()
 	if not skeleton:return
 	_bounce.light_color=Color("ffe9d4") if inside else Color("e5eef7")
 	_bounce.light_energy=.083 if inside else .15
@@ -156,6 +163,14 @@ func event(action: StringName) -> void:
 	_queue = EVENTS[action]
 
 
+func harvesting(active: bool, phase: float, target: Vector3, deep: bool) -> void:
+	if not sampler: return
+	sampler.engaged = active
+	sampler.phase = clampf(phase, 0., 1.)
+	sampler.target = target
+	sampler.deep = deep
+
+
 func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion := 1.0) -> void:
 	if not player:
 		return
@@ -164,6 +179,8 @@ func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion :=
 		_rolled=false
 	# A zoomed lens has its own controls and must never fill with a glove.
 	if not enabled or _eye.fov <= 36.0:
+		if sampler and (sampler.visible or sampler.engaged):
+			sampler.stow()
 		if visible:
 			hide()
 			player.stop()
@@ -181,6 +198,24 @@ func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion :=
 	var planar := Vector2(actor.velocity.x, actor.velocity.z).length()
 	var rising := building and not _building
 	_building = building
+	if sampler:
+		var free := not building and not _cabin and _queue in [&"", &"Grab", &"Touchdown"]
+		if planar >= 3.16:
+			sampler.engaged = false
+		var holding := sampler.visible
+		if sampler.drawing(maxf(dt, 0.), _eye, free):
+			if not holding or activity != &"Grab":
+				# Frame 17 is the authored full finger curl. The tool grip
+				# and the hand share this pose for the entire cut.
+				_begin(&"Grab", 0.)
+				player.seek(player.current_animation_length * 17. / 30., true)
+				_remaining = 0.
+			_queue = &""
+			_frame_view(maxf(dt, 0.))
+			sampler.pose(self, maxf(dt, 0.), amount)
+			return
+		if holding:
+			resume = true
 	if _queue == &"Touchdown" and (amount < 0.05 or building):
 		_queue = &""
 	if _queue != &"":

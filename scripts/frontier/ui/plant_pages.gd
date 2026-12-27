@@ -1,17 +1,17 @@
 extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
 
 func _station(w:Node,key:String)->String:return w.net.cards.get(key,{}).get("name","Field fabricator")
 
-func _recipe(b,r:Dictionary,config:=false)->void:
+func _recipe(b,r:Dictionary)->void:
 	var w:Node=b.w
 	var note:=_station(w,r.maker)+"    /    %.1f s"%r.seconds
 	var desc:String="Input   /   "+(w.goods(r.inputs) if not r.inputs.is_empty() else "Geological seam")+"\n\nOutput   /   "+w.goods(r.outputs)
 	desc+="\n\n%.2f cycles/min    ·    %.2f kW"%[60./r.seconds,r.kw]
 	if r.alternate:desc+="\nRecovered field method"
 	var known:bool=w.sandbox or (r.era<=w.era() and (not r.alternate or w.net.learned.has(r.id)))
-	var verb:="Configure" if config else "Plan output"
-	b.row(r.id,r.name,note,desc,verb if known else "View requirements","",("SET" if config and w.net.machines[b.subject()].recipe==r.id else "ERA %02d"%(r.era+1)),b.OKAY if known else b.WARN)
+	b.row(r.id,r.name,note,desc,"Plan output" if known else "View requirements","","ERA %02d"%(r.era+1),b.OKAY if known else b.WARN)
 
 func _control(b,id:int)->void:
 	var w:Node=b.w
@@ -57,18 +57,32 @@ func _control(b,id:int)->void:
 		if not info.output.is_empty():summary+="\nPotential / min    "+w.goods(info.output)
 		var recipe:String=w.net.recipes[m.recipe].name if m.recipe!="" else card.name
 		var active:bool=not w.net.options(id,w.era(),w.sandbox).is_empty()
-		b.row("config",recipe,m.status,summary,"Choose recipe" if active else "Inspect power","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
+		if not m.jobs.is_empty():
+			summary="%d orders   /   %d runs left on this order\n"%[m.jobs.size(),m.jobs[0].remaining]+summary
+		b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "OFF",b.OKAY if m.powered else b.WARN)
 		if m.capacity>0:b.row("cargo","Cargo access","%d / %d parcels"%[info.used,m.capacity],w.goods(m.stock),"Transfer")
 		if p.kind=="depot":b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Deliver")
 		if p.kind=="mast":b.row("mast","Survey view","Powered relay","Use an elevated view to position new structures.","View")
 		if p.kind=="tank":b.row("fuel","Flight pack","Hydrogen","Fill your EVA pack with up to six batches of hydrogen.","Refuel")
+		if p.kind=="battery":
+			var qty:int=w.pilot.cargo.get("cell",0)
+			var note:="%.2f / 1.40 kWh   ·   %d cells carried"%[m.charge,qty]
+			b.row("prime","Emergency input",note,"Transfer one portable cell to the bank for 0.94 kWh. The coupler needs that much free capacity. The bank supplies up to 6 kW. Isolate nonessential loads if needed.","Fit one cell")
 	if not m.is_empty():b.row("connect","Add a connection","Power and freight","Pay for wiring from your pack and local stock.","Connect")
 	b.row("pin","Pin on visor","Navigation",card.description,"Mark")
 
 func _forecast(w:Node,id:int)->String:
 	var f:Dictionary=w.net.forecast(id,180.,w.sunlight)
 	if f.is_empty():return "Waiting for the next grid dispatch"
-	return "Generation    %.2f kW\nLoad    %.2f kW   /   Served    %.2f kW\nLine loss    %.2f kW\nStorage    %.2f / %.2f kWh\n\nIn 3 min    %.2f kW forecast\nSolar event    %.0f s\nThermal headroom    %.1f °C\nReserve    %s"%[f.generation,f.request,f.served,f.loss,f.charge,f.capacity,f.projected,f.event_in,f.thermal_margin,"stable" if f.outage_in<0 else "%.0f s"%f.outage_in]
+	var sky:String=w.daylight.explain(w,id)
+	var weather:String="Particle storm now" if f.event_in==0 else "Particle storm in "+w.daylight.time_text(f.event_in)
+	var reserve:String="stable" if f.outage_in<0 else w.daylight.time_text(f.outage_in)
+	var backup:String="Storage   %.2f / %.2f kWh   ·   %s"%[f.charge,f.capacity,reserve]
+	if f.capacity==0. and w.works.sites[id].kind=="hearth":
+		backup="Cabin backup   %.2f kWh"%w.hab.inspect(id).charge
+	elif f.capacity==0.:backup="No reserves   ·   install a battery bank"
+	elif f.charge<=.001:backup="Bank empty   ·   fit an emergency cell"
+	return "%s\n%s   ·   18%% output for 90 s\n\nGeneration    %.2f kW   /   +3 min    %.2f kW\nLoad   %.2f kW    Served   %.2f kW\n%s\nLoss    %.2f kW    Heat margin    %.1f °C"%[sky,weather,f.generation,f.projected,f.request,f.served,backup,f.loss,f.thermal_margin]
 
 func _stats(w:Node,l:Dictionary)->String:
 	return "Terminal %d   →   %d\n%s\nPriority %d   /   Tier %d\nFilter    %s\nDelivered    %d   /   In transit    %d\nRate    %.1f/min"%[l.a,l.b,l.status,l.priority,l.tier,w.item(l.filter) if l.filter!="" else "Any",l.delivered,l.packets.size(),l.rate]
@@ -89,9 +103,7 @@ func populate(b)->void:
 				b.row("reverse","Reverse direction","Swap source and destination","Both ports must support the new direction.","Reverse")
 				b.row("upgrade","Increase throughput","Tier %d of 5"%l.tier,"Upgrade in place. Cargo already in transit stays on the line.","Upgrade")
 			b.row("remove","Disconnect","Refund materials","The delivered items stay in place. Recover packets still in transit.","Confirm" if b.context.get("confirm",false) else "Review")
-		"configure":
-			b.heading("Choose process","Operation   /   %03d"%id,[])
-			for k in w.net.options(id,w.era(),w.sandbox):_recipe(b,w.net.recipes[k],true)
+		"configure":Workshop.populate(b)
 		"catalog":
 			var labels:=["All","Unlocked","Recovered"]
 			var areas:=[]
@@ -111,7 +123,8 @@ func populate(b)->void:
 			b.heading(title,label,["Bill","Components","Processes","Capacity","On site"],false)
 			var available:Dictionary=w.works.available(w.actor.position)
 			var goals:Dictionary=w.works.target_items(b.context)
-			var plan:Dictionary=w.net.plan_bundle(goals,w.era(),available,b.context.get("preferred",{}),w.sandbox)
+			var portable:bool=b.context.get("portable",false)
+			var plan:Dictionary=w.net.plan_bundle(goals,w.era(),available,b.context.get("preferred",{}),w.sandbox,portable)
 			if b.tab==0:
 				var need:int=w.net.total(goals)
 				var make:int=w.net.total(plan.required)
@@ -119,7 +132,7 @@ func populate(b)->void:
 				var action:="Stop tracking" if w.pilot.checklist==b.context else "Track on visor"
 				var info:String="Using stock\n"+w.goods(plan.used)+"\n\nStill needed\n"+w.goods(plan.missing)+"\n\nProcess energy    %.2f kWh"%(plan.kw_seconds/3600.)
 				if not plan.unavailable.is_empty():info+="\nSome ingredients need a discovery or a later era."
-				b.row("bill","Local shortfall",summary,info,action)
+				b.row("bill","Field recipes first" if portable else "Factory plan",summary,info,action,"Use factory" if portable else "Use field recipes")
 				for k in plan.missing:
 					var raw:bool=k in w.net.book.RAW
 					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
@@ -168,10 +181,7 @@ func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
 	match b.page:
-		"configure":
-			var err:String=w.net.configure(id,k)
-			if err!="":b.tip(err)
-			else:b.back()
+		"configure":Workshop.invoke(b,k,aux)
 		"station":
 			if k.begins_with("line/"):
 				b.child("line",{"id":int(k.substr(5))})
@@ -194,6 +204,7 @@ func invoke(b,k:String,aux:bool)->void:
 				"crystal","inclusion":b.tip(w.ops.calibrate(id,k,aux))
 				"cell","air":_supply(b,k,aux)
 				"fuel":b.tip(w.ops.fuel())
+				"prime":b.tip(w.ops.prime(id))
 				"hull":
 					w.pilot.pin={"name":"Leak","pos":w.hab.inspect(id).leak}
 					b.close()
@@ -214,6 +225,11 @@ func invoke(b,k:String,aux:bool)->void:
 			else:b.child("plan",{"item":key,"preferred":{key:k}})
 		"plan":
 			if k=="bill":
+				if aux:
+					if b.context.get("portable",false):b.context.erase("portable")
+					else:b.context.portable=true
+					b.tip("Field-kit recipes preferred" if b.context.get("portable",false) else "Factory recipes preferred")
+					return
 				if b.context==w.pilot.checklist:
 					w.pilot.checklist={}
 					b.tip("Tracking stopped")

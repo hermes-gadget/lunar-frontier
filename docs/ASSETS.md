@@ -10,6 +10,9 @@
 | Engineer’s cabin outfit | [Blender day shift rig](../art/daywear/README.md) with hands, boots and full body for indoor shadows |
 | Connected freight | [Platform, gantry and signal source](../art/frontier_transit/README.md) and [freight controls](../scripts/frontier/transit/README.md) |
 | Construction projector | [Godot shader](../shaders/field_projection.gdshader) applied to the production meshes |
+| Thumper B18 | [Editable Blender model, build and replay](../art/sampler/README.md) for the tethered percussion sampler and articulated glove |
+| Mineral outcrops | [Mineral finishes](../shaders/frontier_outcrop.gdshader), [fractured clusters](../scripts/frontier/geo/outcrops.gd) and [instrument cases](../scripts/frontier/geo/specimen.gd) |
+| Control room | [Watch desk, glazing and working instruments](../art/control/README.md) with [live air and grid readings](../scripts/frontier/hab/watch.gd) |
 
 ## Original asset families
 

@@ -2,7 +2,7 @@
 
 ## Expansion 2.0 • first integration
 
-Run `tools/check.sh --frontier` from the project root after importing with Godot 4.8. Twenty trials passed in isolated profiles. The continuous route to the Kestrel planning screen covered 191 checks. These include 757 terrain checks, 406 habitation checks, the catalogue audit (244 items, 363 processes, 45 alternatives), production, freight, port, profile reset and input replays. System tests use controlled fixtures. They do not establish campaign completion.
+Run `tools/check.sh --frontier` from the project root after importing with Godot 4.8. The suite uses isolated profiles. It includes terrain, habitation, the catalogue audit (244 items, 363 processes, 45 alternatives), production, freight, port, profile reset and input replays. System tests use controlled fixtures. They do not establish campaign completion.
 
 ```sh
 export LF_PROFILE="$(mktemp -d /tmp/lf-field-XXXXXXXX)"
@@ -27,6 +27,20 @@ A separate player used only screenshots and normal input commands to land on see
 * `frontier/daywear` plays through both sides of the lock. Low passed 73 checks with seven review frames. `frontier/specialist_station` checks three crew schedules, clearance, room changes, safe routing, emergency suits and restore in controlled rooms. A separate High stills test uses Continue on the campaign save from the first home.
 * The Low terminal replay continued an ordinary colony and verified live loads, rates, pressure, map paging and controller/keyboard navigation. The rover order test covered a combined 31-process calculation, pinning, reloading and reopening from Construction.
 * An independent screen-only player on seed 307387 completed Foundations in a different layout with one solar array. After a manual save and reload, three more frames reached the depot in 39 simulation seconds. Their feedback led to port labels during placement, line pricing before installation, a distinction between waiting and blocked belts, and network-specific map rows. This remains a small sample of accelerated play.
+
+### From ore to the first Kestrel
+
+Run `tools/frontier.py --quality low --through rollout`. To split the route, stop at `--through assembly` and use `--resume PATH --through rollout` in a fresh output directory. The runner verifies the previous save's digest before copying it to another disposable profile. The report identifies the input and output digests for each leg.
+
+The eight-stage Low replay from a new landing passed 505 checks with 83 frames and matching save digests across all seven handoffs. The engineer walked 2,196 m. At the driver seat the colony clock read 3,294 seconds, including accelerated shifts. This is a rehearsed input route. It does not measure first-time campaign duration.
+
+* The site had a working press, mine, elevated store and two solar arrays. The engineer isolated the original feed, gathered supplies, then built a smelter, precision cell, reserve bank, two more panels and a second depot.
+* A portable cell restarted the grid in shadow. The engineer ran separate feed and return belts, queued work at three stations, carried basalt and silica, entered Hearth, acknowledged the storm warning and advanced to steady sunlight. Two of four panels were lit when the clock stopped.
+* The depot received a chassis, two hub motors and a rim upgrade. All three machines completed their queues. The engineer collected those parts, placed the rover and boarded it. The console replay also covers cancellation, controller quantities, filtered recipe replacement and the field substitution estimate.
+* The standalone workshop trial passed 190 checks. It reproduced a deadlock with two spare wires and two spare plates before the ordering fix. The case now finishes on the same raw quote, including through reload. A late packet can reach a station after cancellation without blocking the next order.
+* The separate shadow trial reproduces the ridge above a second pilot's four actual arrays, including a brief gap before sustained Sun. The Low recovery replay used that pilot's manual save, with a rim at 79.5%. The bank retained 0.93 kWh after completion.
+* A separate drive from a Kestrel checkpoint reproduced a 120.91 m chase-camera error. After the fix, the first switch put the camera 12 m from the chassis. A quickload at 8.45 m/s resumed at 8.42 m/s. The Low drive passed 26 checks using keyboard and controller events. This short route encounters a boulder after 117 m. Reloading the original Low rollout checkpoint in Forward+ at High passed ten checks. The 1600 × 900 cockpit and exterior frames show the same colony and the save digest was preserved.
+* The control room fixture checks shared electrical circuits, air readings, control desks, emergency lighting and nearby display allocation. Low and High are separate tests with a fixed colony.
 
 Review hardware uses Xvfb and Mesa llvmpipe. VSync cannot be changed here. The native Windows runtime, physical controller and target GPU remain open. See [defects](DEFECTS.md).
 

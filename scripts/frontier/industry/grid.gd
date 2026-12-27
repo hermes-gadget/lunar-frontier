@@ -262,7 +262,8 @@ func forecast(net:RefCounted,id:int,seconds:float,solar:Variant)->Dictionary:
 	if id not in net.machines or _changed(net):return {}
 	var bus:Dictionary=networks[net.machines[id].bus]
 	var generation:=0.
-	for uid:int in bus.sources:generation+=_raw(net.machines[uid],net.clock+seconds,solar,net.sun_direction,seconds)
+	var dir:Vector3=net.solar_position.call(seconds) if net.solar_position.is_valid() else net.sun_direction
+	for uid:int in bus.sources:generation+=_raw(net.machines[uid],net.clock+seconds,solar,dir,seconds)
 	var deficit:float=bus.request+bus.loss-bus.generation
 	return {"generation":bus.generation,"request":bus.request,"served":bus.served,
 		"loss":bus.loss,"capacity":bus.capacity,"charge":bus.charge,"event_in":event_in(net.clock),

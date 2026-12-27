@@ -3,6 +3,7 @@ const Vehicle:=preload("res://scripts/vehicles/kestrel.gd")
 const Instruments:=preload("res://scripts/vehicles/instruments.gd")
 const Hands:=preload("res://scripts/crew/driver_hands.gd")
 const CAPACITY:=1100.
+const COCKPIT_PITCH:=-.173
 var w:Node
 var cards:={
 	"kestrel":{"name":"Kestrel S6","era":2,"category":"Vehicles","cost":{"chassis":1,"motor":2,"traction":1},
@@ -98,11 +99,27 @@ func board(id:int)->void:
 	pitch=0.
 	if id==vehicle and id:
 		driving=true
+		pitch=0. if chase else COCKPIT_PITCH
 		rover.set_load(w.pilot.mass(cargo))
 		_last=rover.position
 		_smoothed=rover.transform
+		_look_time=0.
+		_camera(0.)
+		w.camera.reset_physics_interpolation()
 		w.audio.one("latch","Vehicles")
 	else:train=id
+
+func switch_view()->void:
+	if not driving:return
+	chase=not chase
+	# Always anchor a cut at the current chassis. The previous chase
+	# position may be kilometres away after driving from the cockpit.
+	_smoothed=rover.transform
+	yaw=0.
+	pitch=0. if chase else COCKPIT_PITCH
+	_look_time=0.
+	_camera(0.)
+	w.camera.reset_physics_interpolation()
 
 func leave(force:=false)->bool:
 	var landing:Vector3=w.actor.position
@@ -160,7 +177,7 @@ func drive(dt:float,active:bool)->void:
 	var look:Vector2=w.controls.look(dt) if active else Vector2.ZERO
 	_look_time=1.4 if look.length()>.0001 else _look_time-dt
 	yaw=wrapf(yaw-look.x,-PI,PI)
-	pitch=clampf(pitch-look.y,-1.15,1.04)
+	pitch=clampf(pitch-look.y,-1.15,.29 if chase else 1.04)
 	if train:
 		var eye:Transform3D=transit.passenger(train)
 		w.actor.position=eye.origin-Vector3.UP*1.59
@@ -171,7 +188,7 @@ func drive(dt:float,active:bool)->void:
 	var brake:=1. if not active or w.controls.held("jump") or energy<=0 else 0.
 	if _look_time<0. and rover.speed_mps>2.:
 		yaw=lerp_angle(yaw,0.,1.-exp(-dt*1.5))
-		pitch=lerpf(pitch,0.,1.-exp(-dt*1.5))
+		pitch=lerpf(pitch,0. if chase else COCKPIT_PITCH,1.-exp(-dt*1.5))
 	if maxf(absf(rover.position.x),absf(rover.position.z))>7960. and (-rover.basis.z*throttle).dot(rover.position)>0.:
 		throttle=0.
 		brake=1.
@@ -188,8 +205,12 @@ func drive(dt:float,active:bool)->void:
 		trail.append(rover.position)
 	w.actor.position=rover.position
 	w.actor.yaw=rover.rotation.y
+	_camera(dt)
+
+func _camera(dt:float)->void:
 	if chase:
-		_smoothed=_smoothed.interpolate_with(rover.transform,1.-exp(-dt*7.))
+		_smoothed.origin=_smoothed.origin.lerp(rover.position,1.-exp(-dt*12.))
+		_smoothed.basis=_smoothed.basis.slerp(rover.basis.orthonormalized(),1.-exp(-dt*6.)).orthonormalized()
 		var center:=_smoothed.origin+Vector3.UP*1.6
 		var offset:=Vector3(0,3.7,10.5).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,_smoothed.basis.get_euler().y+yaw)
 		var hit:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(center,center+offset,1))
@@ -232,7 +253,8 @@ func step(dt:float)->void:
 func snapshot()->Dictionary:
 	var rec:={"cargo":cargo,"trail":trail,"recording":recording,"energy":energy,"train":train,"driving":driving,"vehicle":vehicle,
 		"lamps":lamps,"chase":chase,"yaw":yaw,"pitch":pitch,"upgrade":upgrade,"transit":transit.snapshot()}
-	if rover:rec.merge({"pose":rover.transform,"linear":rover.linear_velocity,"angular":rover.angular_velocity})
+	if rover:rec.merge({"pose":rover.transform,"linear":rover.linear_velocity,"angular":rover.angular_velocity,
+		"low_range":rover.low_range,"distance_fraction":_tracker})
 	return rec
 
 func restore(data:Dictionary)->void:
@@ -245,7 +267,18 @@ func restore(data:Dictionary)->void:
 		rover.angular_velocity=data.angular
 		rover.set_lights(data.lamps)
 	for k in ["cargo","recording","energy","train","driving","lamps","chase","yaw","pitch","upgrade"]:set(k,data[k])
+	if rover:
+		rover.low_range=data.get("low_range",false)
+		rover.set_load(w.pilot.mass(cargo))
+		_last=rover.position
+		_tracker=data.get("distance_fraction",0.)
+		_smoothed=rover.transform
 	if riding:w.actor.seat(true)
+	if driving:
+		rover.drive(0.,0.,0.,false)
+		w.actor.position=rover.position
+		_camera(0.)
+		w.camera.reset_physics_interpolation()
 
 func capacity()->float:return 1600. if upgrade else CAPACITY
 

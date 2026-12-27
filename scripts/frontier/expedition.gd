@@ -74,8 +74,7 @@ var _advance_power:={}
 var _mine_wait:=0.
 var _mesh:={}
 var _rng:=RandomNumberGenerator.new()
-var _sun:={}
-var _sun_bucket:=-1
+var daylight:=preload("res://scripts/frontier/industry/daylight.gd").new()
 var _solar_alert:=false
 var _last_inside:=false
 var _dock:=0
@@ -169,7 +168,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 			pilot.load_limit=195.
 	else:restore(save)
 	geo.follow(actor.position,camera.position)
-	hab_view.setup(hab)
+	hab_view.setup(hab,net)
 	net_view.setup(net,quality)
 	net_view.refresh(camera.position)
 	visor.order=career.name_for()
@@ -441,7 +440,12 @@ func shortcuts()->Array:
 	return [["survey","Scan  /  hold"],["wheel","Field kit"],["build","Build"],["log","Field desk"]]
 
 func scan()->void:
-	returns=geo.nearest(pilot.preferred,actor.position,3,"seam" if wheel.seam else "")
+	# A miner physically covers its deposit. Keep the site on the map,
+	# but lead a new survey to places the engineer can still work.
+	var occupied:={}
+	for site in works.sites.values():
+		if site.has("seam"):occupied[site.seam]=true
+	returns=geo.nearest(pilot.preferred,actor.position,3,"seam" if wheel.seam else "",occupied)
 	for d in returns:pilot.visited[d.id]=true
 	if career.has("geology"):
 		for find in geo.nearest("",actor.position,2,"rare"):
@@ -638,7 +642,7 @@ func input(event:InputEvent)->void:
 	elif controls.pressed(event,"map"):map.open()
 	elif controls.pressed(event,"use"):_interact(true)
 	elif controls.pressed(event,"camera"):
-		if freight.driving:freight.chase=not freight.chase
+		if freight.driving:freight.switch_view()
 		elif work.tool!="" or work.mast:work.survey()
 		else:visor.minimal=not visor.minimal
 	elif controls.pressed(event,"light"):
@@ -666,17 +670,13 @@ func _update_sun()->void:
 	lighting.set_phase(fposmod(elapsed,SunCycle)/SunCycle)
 	geo.illuminate(lighting.direction)
 	net.sun_direction=lighting.direction
-	var bucket:=int(elapsed/8.)
-	if _sun_bucket!=bucket:
-		_sun_bucket=bucket
-		_sun.clear()
+	net.solar_position=solar_position
+
+func solar_position(offset:float)->Vector3:
+	return daylight.direction(elapsed+offset)
 
 func sunlight(point:Vector3,offset:=0.)->float:
-	var key:=Vector4i(roundi(point.x),roundi(point.y),roundi(point.z),roundi(offset))
-	if not _sun.has(key):
-		var dir:=Lighting.solar_direction(fposmod(elapsed+offset,SunCycle)/SunCycle)
-		_sun[key]=1. if geo.sun_visible(point,dir) else 0.
-	return _sun[key]
+	return daylight.light(self,point,offset)
 
 func advance(seconds:int)->void:
 	if freight.riding or port.in_flight() or not actor.is_on_floor():
@@ -685,7 +685,10 @@ func advance(seconds:int)->void:
 	fast=60
 	_advance=seconds
 	_advance_power={}
-	for m in net.machines.values():_advance_power[m.id]=m.powered
+	# A panel entering shadow, a full bank switching off and a relay's
+	# scheduled pass ending are harmless while the loads remain supplied.
+	for m in net.machines.values():
+		if m.powered and m.demand>0.:_advance_power[m.id]=true
 
 func _halt(detail_text:String)->void:
 	if not fast:return
@@ -705,6 +708,7 @@ func _simulate(dt:float,suit:=true)->void:
 		var p:Dictionary=hab.pieces[key]
 		net.consumer(key,p.pos,demand[key],0,hab.catalog[p.kind].size)
 	net.step(dt,sunlight)
+	daylight.watch(self)
 	var power:={}
 	for key in demand:power[key]=works.power(key)
 	hab.tick(dt,power,occupants())
@@ -737,7 +741,7 @@ func _simulate(dt:float,suit:=true)->void:
 		if fast:
 			if not safe and pilot.reserve<=720.:_halt("Low oxygen")
 			for id in _advance_power:
-				if _advance_power[id] and not works.power(id):
+				if not works.power(id):
 					_halt("A circuit has lost power")
 					break
 			if ops.forge.is_empty() and _advance<=0.:fast=0
@@ -844,9 +848,12 @@ func _physics_process(dt:float)->void:
 	if actor.position.y< -3500.:recover("Emergency beacon")
 	work.preview(dt)
 	net_view.refresh(camera.position)
+	daylight.shade_rigs(self)
 	freight.transit.refresh(camera.position)
 	lamp.visible=pilot.lamp and pilot.charge>0. and not freight.riding and not work.mast
 	var show:=not freight.riding and not work.mast
+	var gathering:bool=_held!="" and _resource.get("id")==_held and show and show_hands
+	hands.harvesting(gathering,mining_t,_resource.get("pos",Vector3.ZERO),_resource.get("kind")=="seam")
 	hands.sample(dt,actor,work.tool!="",show and show_hands,actor.view_motion)
 	lower.sample(dt,show and show_hands,actor.comfortable)
 	channel.tick(dt,not book.visible and not map.visible)

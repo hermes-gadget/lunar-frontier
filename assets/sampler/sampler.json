@@ -1,0 +1,21 @@
+{
+  "blender": "4.5.18 LTS",
+  "sha256": "a743e8df82ccb64e364acd99c436064afe378dd5f03ad33d1196142586f2d876",
+  "triangles": {
+    "Carrier_mesh": 27330,
+    "Pointer_mesh": 142,
+    "Percussion_mesh": 2824,
+    "Chuck_mesh": 3912,
+    "Core_mesh": 4112,
+    "Spall_mesh": 36
+  },
+  "materials": 20,
+  "maps": [
+    "../frontier_hab/kit_Hearth_Twill_N.png",
+    "../frontier_hab/kit_Hearth_Twill_ORM.png",
+    "../frontier_hab/kit_Hearth_Ceramic_N.png",
+    "../frontier_hab/kit_Hearth_Ceramic_ORM.png",
+    "../frontier_hab/kit_Hearth_Turned_N.png",
+    "../frontier_hab/kit_Hearth_Turned_ORM.png"
+  ]
+}

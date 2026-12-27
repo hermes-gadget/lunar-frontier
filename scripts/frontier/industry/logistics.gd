@@ -41,7 +41,10 @@ static func take(stock:Dictionary,key:String,count:int)->int:
 
 func withdraw(id:int,key:String,count:int)->int:
 	if id not in machines:return 0
-	return take(machines[id].stock,key,count)
+	var m:Dictionary=machines[id]
+	var amount:=take(m.stock,key,count)
+	if amount and m.dispatch.has(key):take(m.dispatch,key,amount)
+	return amount
 
 
 func accepts(m:Dictionary,key:String)->bool:
@@ -66,6 +69,10 @@ func available_space(id:int,key:String)->int:
 		# Leave discrete slots for other ingredients and for blocked byproducts.
 		var rule:Dictionary=recipes[m.recipe]
 		limit=mini(limit,maxi(3,rule.inputs.get(key,1)*3))
+		if m.limited and rule.inputs.has(key):
+			if m.jobs.is_empty():return 0
+			var remaining:int=rule.inputs[key]*m.jobs[0].remaining-m.batch.get(key,0)
+			limit=mini(limit,remaining)
 	var room:int=m.capacity-total(m.stock)-maxi(total(m.batch),m.reserved)
 	return maxi(0,mini(room,limit-int(m.stock.get(key,0))))
 
@@ -83,6 +90,9 @@ func _offers(m:Dictionary,key:String)->bool:
 	if m.kind in THROUGH:return true
 	if m.kind=="fuel_cell":return key=="water"
 	if m.recipe=="":return false
+	# A completed order may leave output in the buffer while the station
+	# starts another process. Never ship an input back to its own supplier.
+	if m.dispatch.get(key,0)>0 and not recipes[m.recipe].inputs.has(key):return true
 	return key in recipes[m.recipe].outputs or key=="spent_coolant" or key in VAPOUR.values() and m.kind=="cold"
 
 
@@ -313,7 +323,7 @@ func _arrive(m:Dictionary,inputs:Array)->void:
 		while not line.packets.is_empty():
 			var p:Dictionary=line.packets.front()
 			if clock<p.sent+p.duration:break
-			if deposit(m.id,p.item,1)==0:
+			if not _receive(m,p.item):
 				line.full=true
 				break
 			line.packets.pop_front()
@@ -324,6 +334,31 @@ func _arrive(m:Dictionary,inputs:Array)->void:
 			m.arrivals.append([clock,p.item])
 			m.receive_index=idx+1
 			if line.packets.is_empty():line.medium=""
+
+func _receive(m:Dictionary,key:String)->bool:
+	if deposit(m.id,key,1)>0:return true
+	# An order can change while a paid parcel is moving. It still owns
+	# space in the station's intake. Leave it recoverable there instead
+	# of blocking a mixed belt in front of the next recipe's inputs.
+	if m.recipe=="" or m.kind in THROUGH:return false
+	if m.capacity<=total(m.stock)+maxi(total(m.batch),m.reserved):return false
+	m.stock[key]=int(m.stock.get(key,0))+1
+	return true
+
+
+func _delivery_space(dest:Dictionary,item:String)->int:
+	var free:=available_space(dest.id,item)
+	if free<=0:return 0
+	# Count incoming parcels as reservations, including parallel feeders.
+	# The final run of a finite order must not fill a belt with leftovers.
+	var room:int=dest.capacity-total(dest.stock)-maxi(total(dest.batch),dest.reserved)
+	for line in _receivers.get(dest.id,[]):
+		if not line.enabled:continue
+		room-=line.packets.size()
+		for packet in line.packets:
+			if packet.item==item:free-=1
+			elif dest.kind in STORAGE:return 0
+	return maxi(0,mini(room,free))
 
 
 func _send(m:Dictionary,outputs:Array)->void:
@@ -344,12 +379,12 @@ func _send(m:Dictionary,outputs:Array)->void:
 					if line.filter!="" and line.filter!=item:continue
 					if line.medium!="" and line.medium!=item:continue
 					if not accepts(dest,item):continue
-					if available_space(dest.id,item)<=0:continue
+					if _delivery_space(dest,item)<=0:continue
 					key=item
 					m.item_index+=j+1
 					break
 				if key=="":break
-				take(m.stock,key,1)
+				withdraw(m.id,key,1)
 				if line.kind=="pipe":line.medium=key
 				line.packets.append({"item":key,"sent":clock,"duration":line.transit})
 				line.credit-=1.
@@ -362,6 +397,7 @@ func _idle_status(line:Dictionary)->String:
 	var receiver:Dictionary=machines[line.b]
 	if not source.enabled:return "Source paused"
 	if not source.powered:return "No source power"
+	if receiver.limited and receiver.jobs.is_empty():return "Destination order complete"
 	var blocked:=""
 	for key:String in source.stock:
 		# A press can be carrying ore between frame batches. Only eligible
@@ -381,6 +417,7 @@ func _idle_status(line:Dictionary)->String:
 			continue
 		return "Queued for pickup"
 	if blocked!="":return blocked
+	if source.limited and source.jobs.is_empty():return "Source order complete"
 	if source.running or not source.batch.is_empty():return "Waiting for next batch"
 	return "Waiting for cargo"
 

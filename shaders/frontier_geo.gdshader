@@ -172,7 +172,7 @@ void fragment() {
 	// Footprints change local albedo, not emissive brightness. At night a
 	// headlamp illuminates the same disturbed grains as the moving Sun.
 	soil *= 1.0-.38*track.r-.09*track.b+.36*track.g;
-	ALBEDO = soil * packing;
+	ALBEDO = albedo_for_target(soil * packing);
 	ROUGHNESS = clamp(.90 + (pumice.b-.5)*.21 - crystal*.29 - flash*.31 - track.b*.08, .24, 1.0);
 	ROUGHNESS -= cliff.a*.087;
 	grain_specular = .14+.29*crystal+.058*cliff.a;

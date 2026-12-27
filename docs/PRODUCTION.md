@@ -2,7 +2,9 @@
 
 ## Expansion 2.0
 
-The first integration joins the new polar region, excavation, modular rooms, production, dispatch and spaceport to one playable session. The opening replay covers a bare landing, the first breathable home and two-storey production through the first depot order. Group recovery and occupied structures have controlled regressions. The map and combined order planner are covered through the first Kestrel estimate. Take the next campaign replay through vehicle manufacturing and interdistrict transport, then verify crew, research and sustained Mars service. Verify each stage with ordinary player inputs, fault recovery and save restoration. Follow with clean native packaging and independent play.
+The first integration joins the new polar region, excavation, modular rooms, production, dispatch and spaceport to one playable session. The Low campaign route now reaches Kestrel's driver seat from a bare landing. It covers a commissioned home, the two-storey production line, a reserve bank, a return to Hearth during ridge shadow and a three-machine factory with shared storage. Each chapter starts from a real save.
+
+Continue with the rover delivery, ice transport and permanent freight. Verify research, occupied rooms and sustained Mars service with ordinary player inputs, fault recovery and save restoration. Follow with clean native packaging and independent play. The expansion work window ends at midnight UK time, Sunday 27 into Monday 28 December.
 
 See [Frontier controls](FRONTIER.md), [verification](QA.md) and [known gaps](DEFECTS.md). The detailed working design is kept local.
 

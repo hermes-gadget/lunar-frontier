@@ -47,7 +47,7 @@ func _process(dt:float)->void:
 func _parts_list()->void:
 	if w.pilot.checklist.is_empty() or w.freight.riding or w.work.tool!="":return
 	if _goals.is_empty() or _tracked!=w.pilot.checklist:return
-	var panel:=Rect2(49,159,372,60+32*_goals.size())
+	var panel:=Rect2(49,194 if w.daylight.hint!="" else 159,372,60+32*_goals.size())
 	draw_rect(panel,Color("07121ae6") if contrast else Color("07121abe"))
 	var p:=panel.position+Vector2(15,29)
 	clipped(p,w.works.target_name(_tracked),21,340,PAPER,strong)
@@ -126,13 +126,15 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false)->vo
 
 func _markers()->void:
 	_used_markers.clear()
+	# Keep the cut progress ring and projection cursor clear of labels.
+	_used_markers.append(Rect2(center-Vector2(42,42),Vector2(84,84)))
 	if not w.pilot.pin.is_empty():
 		var pin:Dictionary=w.pilot.pin
 		_marker(pin.pos,pin.name,warn,0,true)
 	if w.pulse>0.:
 		for i in w.returns.size():
 			var p:Dictionary=w.returns[i]
-			if p.amount==0 or p.id==w.pilot.pin.get("id",""):continue
+			if p.amount==0 or p.id==w.pilot.pin.get("id","") or p.id==w._held:continue
 			_marker(p.pos+Vector3.UP*.55,p.name,ok,i)
 		if flashes and w.pulse>13.9:
 			var t:=15.-float(w.pulse)
@@ -231,6 +233,8 @@ func _draw()->void:
 	_parts_list()
 	var sun:=rad_to_deg(asin(w.lighting.direction.y))
 	copy(p+Vector2(0,74),"E %+.0f    N %+.0f    SUN %.1f°"%[pos.x,-pos.z,sun],17,TEXT,SMALL,0.,true)
+	if w.daylight.hint!="":
+		copy(p+Vector2(0,106),w.daylight.hint,18,warn,SMALL,0.,true)
 	_compass()
 	if guidance>0:
 		var anchor:=Vector2(span.x-431,62)
@@ -239,7 +243,7 @@ func _draw()->void:
 	p=Vector2(51,span.y-151)
 	if w.freight.riding:
 		var info:Dictionary=w.freight.instruments()
-		_meter(p,info.name,"%.0f km/h"%(info.speed*3.6),absf(info.speed)/16.,PAPER)
+		_meter(p,info.name,"%d km/h"%roundi(info.speed*3.6),absf(info.speed)/16.,PAPER)
 		_meter(p+Vector2(0,53),"TRACTION","%d%%"%roundi(info.charge*100.),info.charge,ok)
 	elif w.actor.comfortable:
 		_meter(p,"ROOM","BREATHABLE",1.,ok)

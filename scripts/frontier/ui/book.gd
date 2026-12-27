@@ -26,6 +26,7 @@ const HELP:=[
 	["First breath","The wreck has no supplies. Hold the scanner key to choose a mineral. Pulse again to refresh. Approach an outcrop and hold Interact. For your first home collect 10 ore, 4 basalt and 2 silica. Craft four frames, two batches of plate, two batches of tile and two batches of seals. A full raw load exceeds your pack capacity. Craft while you walk."],
 	["Building Hearth","Select Home in Construction. Give the arrow at the entrance at least 13 metres of clear ground. Set the frame on a gentle slope and allow the seal test to finish. At the ramp, cycle the outer hatch. Walk to the middle of the lock, cycle again, then enter the cabin. The suit stows automatically."],
 	["Machine ports","Place a miner on an ore seam. Point its right side toward a press, leaving space between them. Feed a depot from the press. Connect a Sundial to both machines and the depot with wire. One miner delivers 6.67 ore per minute. A press uses two every 18 s. A split line needs more input."],
+	["Workshop orders","Use Repeat for continuous production. Batch requests an exact number of runs. Track a design or delivery, then visit a suitable machine. On Tracked, select the steps you want this machine to perform. Connect lines or feed its inputs by hand. Check Queue for missing parts or cancel a pending order."],
 	["Construction supply","Your backpack, parked rover and depots within 22 m of the build anchor supply materials in order. Save a selection as a design. Copying excludes physical cargo, charge, air and upgrades. Before removing a powered installation check its connected loads."],
 	["Inside and outside","An ordinary factory stays in vacuum. Use rated decks, walls and ceilings with an air plant and a sealed access port. The reserve gauge includes an extra quarter-volume for emergencies. Bring air from the chemical plant. Costs grow with room volume."],
 	["Geology","Hand samples run out. Permanent seams support miners and slow hand collection of basic minerals. Use excavated spoil to fill low spots. Set width, height, length and slope in tool options. Travel deep into the lava tubes for scientific instruments and natural inclusions."],
@@ -113,6 +114,10 @@ func populate()->void:
 		"research":_research()
 		"shift":
 			heading("Shift clock","Operations",[],false)
+			var panel:int=w.daylight.nearby(w)
+			var span:Dictionary=w.daylight.forecast(w,panel)
+			if not span.is_empty() and span.lit*2<span.panels and span.stable>0.:
+				row("sunrise","Until steady sunlight",w.daylight.time_text(span.stable)+"   /   nearest solar grid",w.daylight.explain(w,panel)+"\n\nStops for a solar warning, power interruption or low oxygen. Return to a breathable room for a long wait.","Start shift")
 			for m in [1,5,15,30,60]:
 				row(str(m),"%d minute%s"%[m,"" if m==1 else "s"],"Advance at up to 60×","Stay still during a shift. Power, production, air and transport continue. Interact to stop. Solar event in %d s."%w.net.event_in(),"Start shift")
 		"port":w.port.populate(self)
@@ -201,7 +206,10 @@ func invoke(id:String,aux:bool)->void:
 			elif id.begins_with("method/"):tip(w.ops.analyse(id.substr(7)))
 		"shift":
 			close()
-			w.advance(int(id)*60)
+			if id=="sunrise":
+				var f:Dictionary=w.daylight.forecast(w,w.daylight.nearby(w))
+				if not f.is_empty() and f.stable>0.:w.advance(ceili(f.stable)+1)
+			else:w.advance(int(id)*60)
 		"port":w.port.invoke(self,id,aux)
 		"dispatch":w.freight.transit.invoke(self,id,aux)
 		"build","links","tools","selection","earth","blueprints","hotbar","filter":projects.invoke(self,id,aux)
@@ -209,6 +217,7 @@ func invoke(id:String,aux:bool)->void:
 		_:maker.invoke(self,id,aux)
 
 func has_amount()->bool:
+	if page=="configure":return tab==1
 	if page=="plan" and context.has("shipment"):return false
 	return (page=="craft" and tab!=2) or page in ["transfer","plan"] or (page=="inventory" and tab==0)
 
