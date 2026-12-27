@@ -7,11 +7,19 @@ const PERIOD:=2160
 const COUNT:=270
 const SOLAR:=["solar","tracking","iris"]
 const CLEAR_SLOTS:=6
+const LEAD:=23
+const RAYS_PER_TICK:=4
+const SAMPLES_PER_TICK:=320
 var _terrain:=-1
 var _rays:={}
 var _report_cache:={}
 var _last:=-1
 var _network:=-1
+var _landscape:=-1
+var _warm:=[]
+var _cursor:=0
+var _preview:={}
+var _traced:=0
 var _warned:={}
 var _dark:={}
 var _check_visuals:=-1.
@@ -34,6 +42,7 @@ func _visible(w:Node,point:Vector3,slot:int)->bool:
 	var key:=Vector4i(roundi(point.x*2.),roundi(point.y*2.),roundi(point.z*2.),slot)
 	if not _rays.has(key):
 		_rays[key]=w.geo.sun_visible(point,direction(slot*SLOT))
+		_traced+=1
 	return _rays[key]
 
 func light(w:Node,point:Vector3,offset:=0.)->float:
@@ -74,27 +83,46 @@ func forecast(w:Node,id:int)->Dictionary:
 	var info:Dictionary=_report_cache.get(w.net.machines[id].bus,{})
 	if info.get("slot")==slot and info.get("points")==points and _terrain==w.geo.revision:
 		return _times(w,info)
-	var now:=_count(w,points,slot)
-	var threshold:=ceili(points.size()*.5)
-	info={"slot":slot,"points":points,"lit":now,"panels":points.size(),"shade":-1,"first":-1,"stable":-1}
-	var run:=0
-	# A brief gap in the mountains can give just a few seconds of power.
-	# Flag a usable window only after at least 48 s of half-array exposure.
-	for i in range(1,COUNT+CLEAR_SLOTS):
-		var n:=_count(w,points,slot+i)
-		if info.shade<0 and now>=threshold:
-			if n>=threshold:continue
-			info.shade=(slot+i)*SLOT
-		if n and info.first<0:info.first=(slot+i)*SLOT
-		run=run+1 if n>=threshold else 0
-		if run>=CLEAR_SLOTS:
-			info.stable=(slot+i-CLEAR_SLOTS+1)*SLOT
-			break
+	info=_new_report(slot,points,_count(w,points,slot))
+	_scan(w,info)
 	_report_cache[w.net.machines[id].bus]=info
 	return _times(w,info)
 
+func _new_report(slot:int,points:Array,lit:int)->Dictionary:
+	return {"slot":slot,"points":points,"lit":lit,"panels":points.size(),"shade":-1,"first":-1,"stable":-1,
+			"step":1,"run":0,"index":0,"lit_now":0}
+
+func _scan(w:Node,info:Dictionary,limit:=-1)->bool:
+	# Interactive reports resolve immediately. The visor follows the very
+	# same sequence but can yield halfway through an array or a sunrise.
+	var threshold:=ceili(info.panels*.5)
+	var samples:=0
+	# A brief gap in the mountains can give just a few seconds of power.
+	# Flag a usable window only after at least 48 s of half-array exposure.
+	while info.step<COUNT+CLEAR_SLOTS:
+		var slot:int=info.slot+info.step
+		while info.index<info.panels:
+			if limit>=0 and (_traced>=limit or samples>=SAMPLES_PER_TICK):return false
+			if _visible(w,info.points[info.index],slot):info.lit_now+=1
+			info.index+=1
+			samples+=1
+		var n:int=info.lit_now
+		info.index=0
+		info.lit_now=0
+		info.step+=1
+		if info.shade<0 and info.lit>=threshold:
+			if n>=threshold:continue
+			info.shade=slot*SLOT
+		if n and info.first<0:info.first=slot*SLOT
+		info.run=info.run+1 if n>=threshold else 0
+		if info.run>=CLEAR_SLOTS:
+			info.stable=(slot-CLEAR_SLOTS+1)*SLOT
+			break
+	return true
+
 func _times(w:Node,info:Dictionary)->Dictionary:
 	var out:Dictionary=info.duplicate()
+	for key in ["step","run","index","lit_now","bus"]:out.erase(key)
 	for key in ["first","stable","shade"]:
 		if out[key]>=0:out[key]=maxf(0.,out[key]-w.elapsed)
 	return out
@@ -114,11 +142,18 @@ func explain(w:Node,id:int)->String:
 func watch(w:Node)->void:
 	if w.net.grid.networks.is_empty():
 		hint=""
+		_last=-1
 		return
 	var slot:=floori(w.elapsed/SLOT)
-	if slot==_last and _network==w.net.revision:return
+	if slot==_last and _network==w.net.revision and _landscape==w.geo.revision:
+		_pending(w)
+		return
 	_last=slot
 	_network=w.net.revision
+	_landscape=w.geo.revision
+	_warm.clear()
+	_cursor=0
+	_preview={}
 	hint=""
 	var local:=nearby(w)
 	var closest:int=w.net.machines[local].bus if local else -1
@@ -126,29 +161,53 @@ func watch(w:Node)->void:
 		if bus.sources.is_empty():continue
 		var panels:=_panels(w,bus.id)
 		if panels.is_empty():continue
-		var dark:=_count(w,panels,slot)*2<panels.size()
-		# Check a short look-ahead for every grid. Compute the whole window
-		# only on demand, when the terrain moves across its actual sources.
-		var due:=not dark and _count(w,panels,slot+23)*2<panels.size()
+		_warm.append_array(panels)
+		var lit:=_count(w,panels,slot)
+		var dark:=lit*2<panels.size()
+		# Check both time-critical samples synchronously, even during
+		# fast-forward. The long report is only needed on the local visor.
+		var due:=not dark and _count(w,panels,slot+LEAD)*2<panels.size()
+		if bus.id==closest and (dark or due):
+			_preview=_new_report(slot,panels,lit)
+			_preview.bus=bus.id
+			hint="RIDGE SHADOW    /    CHECK RESERVES" if dark else "SHADOW WITHIN "+time_text((slot+LEAD)*SLOT-w.elapsed)
 		if dark:
-			var f:=forecast(w,bus.id)
-			if bus.id==closest:hint="RIDGE SHADOW    /    SUN IN "+time_text(f.stable)
 			if not _dark.get(bus.id,false):
-				w.report("Grid %03d   /   Ridge shadow"%bus.id,"Sustained sunlight in "+time_text(f.stable)+" · check reserves")
+				w.report("Grid %03d   /   Ridge shadow"%bus.id,"Check reserves and the grid forecast for sustained sunlight")
 			_dark[bus.id]=true
 			_warned[bus.id]=true
 		elif due:
-			var f:=forecast(w,bus.id)
-			if bus.id==closest:hint="SHADOW IN "+time_text(f.shade)
 			if not _warned.get(bus.id,false):
 				_warned[bus.id]=true
 				var advice:="Install a reserve bank or supply a generator." if bus.capacity<=0. else "Store energy and prioritise vital circuits."
 				w._halt("Ridge shadow approaching")
-				w.report("Grid %03d   /   Shadow in "%bus.id+time_text(f.shade),advice)
+				w.report("Grid %03d   /   Shadow within "%bus.id+time_text((slot+LEAD)*SLOT-w.elapsed),advice)
 		else:
 			if _dark.get(bus.id,false):w.report("Grid %03d   /   Solar restored"%bus.id,"Arrays clear of terrain")
 			_dark[bus.id]=false
 			_warned[bus.id]=false
+	_pending(w)
+
+func _pending(w:Node)->void:
+	if _preview.is_empty() and _warm.is_empty():return
+	var limit:=_traced+RAYS_PER_TICK
+	if not _preview.is_empty():
+		var bus:int=_preview.bus
+		var cached:Dictionary=_report_cache.get(bus,{})
+		if cached.get("slot")==_last and cached.points==_preview.points:
+			_preview=cached
+		elif not _scan(w,_preview,limit):return
+		_report_cache[bus]=_preview
+		var f:=_times(w,_preview)
+		hint="RIDGE SHADOW    /    SUN IN "+time_text(f.stable) if f.lit*2<f.panels else "SHADOW IN "+time_text(f.shade)
+		_preview={}
+	# Prepare the next live power sample, then the next 184 s warning.
+	# Production always asks for the real ray even if this work is not done.
+	var size:=_warm.size()
+	while _cursor<2*size and _traced<limit:
+		_visible(w,_warm[_cursor%size],_last+1+(LEAD if _cursor>=size else 0))
+		_cursor+=1
+	if _cursor>=2*size:_warm.clear()
 
 func shade_rigs(w:Node)->void:
 	if not RenderingServer.render_loop_enabled or (w.elapsed>=_check_visuals and w.elapsed<_check_visuals+.5):return

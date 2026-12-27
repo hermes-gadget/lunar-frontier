@@ -82,10 +82,64 @@ func _initialize()->void:
 	check(f.first==repeat.first and f.stable==repeat.stable and f.lit==repeat.lit,"Repeating forecast keeps absolute timestamps correct")
 	w.net.machines[3].enabled=false
 	check(w.daylight.forecast(w,1).panels==3,"Disabled panels leave the forecast")
+	cold_ridge(w,f)
+	compare_relief(w)
 	w.free()
 	storage_limits()
 	print("Ridge illumination  %d checks  %d failures"%[checks,failures])
 	quit(int(failures>0))
+
+func cold_ridge(w:Trial,f:Dictionary)->void:
+	w.daylight=Sun.new()
+	w.net.machines[3].enabled=true
+	w.visit(1489.5)
+	check(w.daylight.hint.begins_with("RIDGE SHADOW"),"Cold reload warns on the first tick")
+	check(w.daylight._traced<=4+Sun.RAYS_PER_TICK,"Only current power and a small part of the local report")
+	var worst:=0
+	for i in 150:
+		var total:=w.daylight._traced
+		w.daylight.watch(w)
+		worst=maxi(worst,w.daylight._traced-total)
+	check(worst<=Sun.RAYS_PER_TICK and w.daylight._preview.is_empty(),"Bounded work through a long ridge shadow")
+	check(w.daylight.hint.ends_with(Sun.time_text(f.stable)),"Deferred visor and on-demand report agree on the long window")
+	var before:=w.daylight._traced
+	var current:=w.daylight.forecast(w,1)
+	check(current==f and w.daylight._traced==before,"Opening the completed local forecast reuses the result")
+
+func direct(bed:Region.Bed,origin:Vector3,direction:Vector3)->bool:
+	if direction.y<=0.:return false
+	var distance:=.4
+	while distance<24000.:
+		var p:=origin+direction*distance
+		if absf(p.x)>bed.LIMIT or absf(p.z)>bed.LIMIT:return true
+		if bed.solid(p):return false
+		distance+=.4 if distance<80. and bed.sectors.has(Region.Bed.key(p.x,p.z)) else clampf(distance*.026,1.,24.)
+	return true
+
+func compare_relief(w:Trial)->void:
+	var bed:=w.geo.bed
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=4811
+	for i in 1500:
+		var p:=Vector3(rng.randf_range(-8000.,8000.),0.,rng.randf_range(-8000.,8000.))
+		if i%3==0:p=w.geo.survey.landings[i%5]
+		if i%17==0:p.x=8000. if i%2==0 else -8000.
+		p.y=w.geo.height(p.x,p.z)+rng.randf_range(-.1,11.)
+		var d:=Sun.direction(rng.randf()*Sun.PERIOD)
+		check(bed.sun_visible(p,d)==direct(bed,p,d),"Same horizon at %s looking %s"%[p,d])
+	var eye:=Vector3(0,4,0)
+	var north:=Vector3(0,.128,-.991774)
+	check(bed.sun_visible(eye,north),"Clear before backfill")
+	# Insert a distant obstruction inside a block that was clear. Both
+	# the fine and wide bounds must be invalidated before the next frame.
+	var mound:=eye+north*1107.
+	bed.add(Region.Bed.prepare({"mode":"fill","pos":mound,"size":Vector3.ONE*40.}))
+	check(not direct(bed,eye,north) and not bed.sun_visible(eye,north),"Distant raised ground interrupts a low ray")
+	bed.add(Region.Bed.prepare({"mode":"dig","pos":mound,"size":Vector3.ONE*42.}))
+	check(direct(bed,eye,north) and bed.sun_visible(eye,north),"Reopen the cut through edited ground")
+	var near:=eye+north*11.2
+	bed.add(Region.Bed.prepare({"mode":"fill","pos":near,"size":Vector3.ONE*.5}))
+	check(not direct(bed,eye,north) and not bed.sun_visible(eye,north),"Sub-metre edited shadows keep the smaller step")
 
 func storage_limits()->void:
 	var n:=Network.new()

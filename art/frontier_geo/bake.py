@@ -7,6 +7,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import skyline
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "art/terrain"))
@@ -161,3 +162,4 @@ for label,arr in [("massif",h),("drift",d)]:
     (OUT/(label+".lfh")).write_bytes(raw)
     print(label,arr.shape,arr.min(),arr.max(),len(raw))
 (OUT/"survey.json").write_text(json.dumps(dict(districts=districts,caves=caves),indent=2)+"\n")
+skyline.bake()

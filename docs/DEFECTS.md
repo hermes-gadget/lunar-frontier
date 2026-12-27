@@ -60,7 +60,9 @@
 | F54 | A late separator installation could recover an entire batch. Power and heat stayed unchanged. | Charge only for processed material, meter 15% extra drive demand per active level, preserve earned residue across a reload and bypass zero-waste operations. Half-cycle tests and a Low four-cycle order pass. |
 | F55 | The stock finder replay crossed Kestrel's parking bay. One clean run walked into the loaded vehicle. | Approach through the south aisle. The same Low checkpoint now passes all 46 checks. |
 | F56 | The independent player's earlier high-range traverse repeatedly stopped for rocks, making a 7.48 km sprint preferable. | Compare the revised contact calculation on a long drive. Preserve full braking for dangerous rises and improve guidance and recovery on smaller obstacles. |
-| F57 | After loading a 2,000-machine colony the solar warning check computed 2,993 terrain rays in one frame. Low exterior views also issued 14,214 draws with 60 machines nearby. | Time the same cold start after distributing advance forecast work. Check distant mesh batching and profile again on the target PC. |
+| F57 | After loading a 2,000-machine colony the solar warning check computed 2,993 terrain rays in one frame. Advance forecasts now use a four-ray background budget. Real supply and the 184 s warning still resolve immediately. The same interval now traces 149 rays. | Profile the remaining 340 ms electrical dispatch, district entry and exterior draw calls. Retest on the target PC. |
+| F58 | The pilot brought back just enough zircon for the current shipment and had to cross 7.5 km again for another unit. | Show standard raw requirements across upcoming shipments at the mining site. |
+| F59 | The pilot raised the heavy-industry peak with an isolated row of four Sundials serving no equipment. | Require sustained capacity on the working grid and make its qualification visible. |
 
 ## Original campaign archive
 

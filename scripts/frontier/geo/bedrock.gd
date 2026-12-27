@@ -11,6 +11,10 @@ const EXTENT := 4001
 const CUT_TYPES := ["dig", "tunnel", "grade", "fill"]
 var _map := PackedFloat32Array()
 var _drift := PackedFloat32Array()
+const CELLS:=500
+const BLOCKS:=125
+const BLOCK_START:=CELLS*CELLS
+var _skyline:=PackedFloat32Array()
 var relief: Texture2D
 var detail: Texture2D
 var sectors: Dictionary[Vector2i,Array] = {}
@@ -19,6 +23,9 @@ var revision := 0
 
 
 func load_survey() -> void:
+	var heights:=FileAccess.get_file_as_bytes("res://assets/frontier_geo/skyline.lfh")
+	_skyline=heights.decompress(4*(BLOCK_START+BLOCKS*BLOCKS),FileAccess.COMPRESSION_DEFLATE).to_float32_array()
+	for sector in sectors:_clear_bound(sector)
 	for kind: String in ["massif", "drift"]:
 		var size := EXTENT if kind=="massif" else 1024
 		var data := FileAccess.get_file_as_bytes("res://assets/frontier_geo/"+kind+".lfh")
@@ -96,7 +103,9 @@ static func tiles(bounds:AABB) -> Array[Vector2i]:
 
 func add(brush:Dictionary, natural:=false) -> void:
 	for sector in tiles(brush.bounds):
-		if not sectors.has(sector):sectors[sector]=[]
+		if not sectors.has(sector):
+			sectors[sector]=[]
+			_clear_bound(sector)
 		sectors[sector].append(brush)
 	if not natural:
 		edits.append({"pos":brush.pos,"size":brush.size,"mode":brush.mode,"yaw":brush.yaw,"slope":brush.slope})
@@ -190,6 +199,37 @@ func below(p:Vector3) -> float:
 	for i in range(1,stack.size(),2):
 		if p.y<stack[i]:return stack[i-1]
 	return stack.back()
+
+
+func _clear_bound(sector:Vector2i)->void:
+	if _skyline.is_empty():return
+	var x:=clampi((sector.x+LIMIT)/TILE,0,CELLS-1)
+	var z:=clampi((sector.y+LIMIT)/TILE,0,CELLS-1)
+	_skyline[z*CELLS+x]=INF
+	# A wide sample covers the centre block and all eight neighbours.
+	for row in range(maxi(0,z/4-1),mini(BLOCKS,z/4+2)):
+		for col in range(maxi(0,x/4-1),mini(BLOCKS,x/4+2)):
+			_skyline[BLOCK_START+row*BLOCKS+col]=INF
+
+
+func sun_visible(origin:Vector3,direction:Vector3)->bool:
+	if direction.y<=0.:return false
+	var distance:=.4
+	var unit:=direction.length_squared()<=1.0001
+	while distance<24000.:
+		var p:=origin+direction*distance
+		if absf(p.x)>LIMIT or absf(p.z)>LIMIT:return true
+		var x:=mini(CELLS-1,floori(p.x/TILE)+250)
+		var z:=mini(CELLS-1,floori(p.z/TILE)+250)
+		# From 924 m the step is exactly 24 m. The next five samples
+		# stay within 120 m horizontally and can only gain altitude.
+		if distance>=924. and unit and p.y>_skyline[BLOCK_START+(z/4)*BLOCKS+x/4]:
+			distance+=144.
+			continue
+		var bound:=_skyline[z*CELLS+x]
+		if p.y<=bound and solid(p):return false
+		distance+=.4 if distance<80. and is_inf(bound) and sectors.has(key(p.x,p.z)) else clampf(distance*.026,1.,24.)
+	return true
 
 
 func solid(p:Vector3) -> bool:

@@ -2,6 +2,8 @@
 
 The playable survey spans 16 × 16 km. Rebuild the original 4 m relief, 1 m wheel detail and geodetic catalogue from the checkout with Python 3, NumPy and OpenCV.
 
+The final bake generates `skyline.lfh` from the two saved height fields. To rebuild just the visibility bounds, run `python3 art/frontier_geo/skyline.py`. A 32 m tile includes its shared edge samples and the maximum fine relief. A 128 m block also covers its eight neighbours. Any edit or cavern invalidates both levels in the affected area. `tools/check.sh frontier/daylight` compares the accelerated shadow test against a full march, including raised terrain and a narrow cut.
+
 ```sh
 python3 art/frontier_geo/bake.py
 tools/check.sh frontier/geo

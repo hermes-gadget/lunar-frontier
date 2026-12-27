@@ -149,14 +149,7 @@ func covers_ray(start:Vector3,end:Vector3,interval:=4.)->bool:
 
 
 func sun_visible(origin:Vector3,direction:Vector3)->bool:
-	if direction.y<=0.:return false
-	var distance:=.4
-	while distance<24000.:
-		var p:=origin+direction*distance
-		if absf(p.x)>LIMIT or absf(p.z)>LIMIT:return true
-		if solid(p):return false
-		distance+=.4 if distance<80. and bed.sectors.has(Bed.key(p.x,p.z)) else clampf(distance*.026,1.,24.)
-	return true
+	return bed.sun_visible(origin,direction)
 
 
 func nearest(item:String,source:Vector3,count:int=3,kind:String="",exclude:Dictionary={})->Array:
