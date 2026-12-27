@@ -26,6 +26,7 @@ LEGS = {
     "survey": ("survey_drive", []),
     "heavy": ("heavy", []),
     "quarters": ("quarters", []),
+    "shore": ("life_support", []),
 }
 FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance", re.M)
 SIDE_TRIPS = {

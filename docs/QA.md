@@ -115,6 +115,12 @@ The operator capped a 197-parcel ore stock at 60 without discarding it, requeste
 * The controller staging replay passed 28 checks, including unloading six basalt for later orders while a different recipe ran. The power screen replay passed 20 checks across the short and full-cycle forecasts, equipment filters and the cabin backup.
 * 240 workshop checks include two parallel intakes, preloading, in-flight claims and releasing the last spare plate. 36 daylight checks verify read-only grid simulation, priority shedding, the horizon, battery service and finite reactants. 58 construction checks cover limits copied into a blueprint.
 
+### Shore power for the first resident
+
+The clean Low replay of `8f7daa4` passed 726 checks and produced 122 review frames from landing to the furnished quarters over 11 cold launches. The separate regression run found a teardown error in the H01 test. Keeping the ramp view alive through deck removal fixed the error on ten consecutive launches.
+
+Use `tools/frontier.py --quality low --through shore` to extend the route with local power for Hearth. The engineer refills at H01, mines hand samples on opposite sides of the home and builds a dedicated bank and two arrays. The independent chapter passed 67 Low checks with six frames. Grid 002 supplied 3.09 kW with Inez present. The pilot waited for both the internal reserve and the bank to charge before saving and reloading.
+
 ## Original campaign archive
 
 ## Release checks
