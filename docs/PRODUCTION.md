@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The benchmark now exercises the actual South Pole game from reproduced campaign checkpoints. It verifies that machines deliver, the player places arrays, the train carries a passenger and the tanker ignites. The previous lander workload is available under a separate command-line option. Comparison CSVs identify the route.
+
 The Inventory row under gamepad bindings now shows and reassigns the actual button shared with right rotation. The swap dialog names both actions. The settings pages explain how the same controls behave on foot and with a placement projection.
 
 Kestrel now shows a rotating relief chart and six independent tyre contacts in the physical right-hand display. The plotted course follows the current survey fix or trail. Underground the driver sees known galleries instead of the hillside above. Seated framing and a fallback speed readout keep the gauges usable in narrower views.

@@ -49,6 +49,8 @@ class HostSampleTests(unittest.TestCase):
                  for stamp, demand, rss in [(122,7,9000),(123.5,1.,800),(124.,2.,990),(125.,6.,1700)]]
         devices = [{"unix": 123.2, "gpu_pct": 87., "vram_mib": 1280.}]
         result, = runner.combine(report, cores, devices)
+        self.assertEqual(result["route"], "rook_v1")
+        report["route"] = "south_pole_v2"
         self.assertEqual(result["cpu_samples"], 2)
         self.assertEqual(result["process_cores"], 1.5)
         self.assertEqual(result["peak_process_mib"], 990.)
@@ -57,6 +59,7 @@ class HostSampleTests(unittest.TestCase):
         self.assertEqual(result["render_cpu_ms"], "")
         self.assertEqual(result["one_percent_low"], "")
         empty, = runner.combine(report, [], [])
+        self.assertEqual(empty["route"], "south_pole_v2")
         self.assertEqual(empty["peak_device_vram_mib"], "")
         self.assertEqual(empty["gpu_samples"], 0)
 

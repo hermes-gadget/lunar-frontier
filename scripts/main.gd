@@ -49,7 +49,7 @@ var benchmark:Node
 
 
 func _fixed_region() -> bool:
-	return benchmark!=null
+	return benchmark!=null and benchmark.legacy
 
 
 func _ready() -> void:
@@ -67,6 +67,7 @@ func _ready() -> void:
 			get_tree().quit(2)
 			return
 		benchmark=load("res://scripts/profiling/traverse.gd").new()
+		benchmark.legacy="--benchmark-legacy" in OS.get_cmdline_user_args()
 		options.load_player(true)
 		options.set_preset(level)
 		options.data.v_sync=0

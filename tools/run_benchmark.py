@@ -182,7 +182,8 @@ def combine(report, cpu, gpu):
         device = matching(gpu, start, end)
         ms = lambda value: round(value, 3) if value is not None else ""
         results.append({
-            "preset": report["preset"], "scene": name, "validation_only": report["validation_only"],
+            "route": report.get("route", "rook_v1"), "preset": report["preset"],
+            "scene": name, "validation_only": report["validation_only"],
             "pixels_x": report["display"]["width"], "pixels_y": report["display"]["height"],
             "scale_3d": report["display"]["scale_3d"], "frames": times["samples"],
             "fps": ms(item["fps"]), "one_percent_low": ms(item["one_percent_low"]),

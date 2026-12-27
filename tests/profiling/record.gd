@@ -25,6 +25,13 @@ func _initialize() -> void:
 	check(indicator.anchor([right]).y==indicator.margin,"Right-hand radio notice leaves room on the left")
 	indicator.mode="ignition"
 	check(indicator.anchor([]).y==89.,"Leave the launch time and call sign clear")
+	indicator.mode="habitat"
+	var tracked:=Rect2(35.,163.,365.,100.)
+	check(indicator.polar_anchor([card,tracked,right]).y>tracked.end.y,"Keep the tracked tanker order readable")
+	check(indicator.polar_anchor([right]).y==172.,"Leave the compass in its usual position")
+	indicator.mode="crossing"
+	indicator.span=Vector2(1635.,920.)
+	check(indicator.polar_anchor([]).x+229.==indicator.span.x*.5,"Keep both cab displays clear")
 	indicator.free()
 	var values:=PackedFloat64Array()
 	check(Record.distribution(values).is_empty(),"No GPU samples is not a zero duration")

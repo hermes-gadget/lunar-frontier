@@ -3,6 +3,7 @@ extends Node
 ## All scene changes, image readback and CSV writes are outside the timings.
 const Record:=preload("res://scripts/profiling/flight_recorder.gd")
 const Scenario:=preload("res://scripts/profiling/scenarios.gd")
+const Expedition:=preload("res://scripts/profiling/expansion.gd")
 const Indicator:=preload("res://scripts/profiling/indicator.gd")
 const SMOKE_WARM:=4
 const SMOKE_FRAMES:=8
@@ -10,7 +11,9 @@ var recorder:=Record.new()
 var panel:=Indicator.new()
 var app:Node
 var cases:Array=[]
-var stage:Scenario
+var stage:RefCounted
+var legacy:=false
+var catalogue:Dictionary
 var index:=-1
 var running:=false
 var sampling:=false
@@ -30,12 +33,13 @@ func begin() -> void:
 	var args:=OS.get_cmdline_user_args()
 	smoke="--benchmark-smoke" in args
 	capture="--benchmark-captures" in args
-	cases=Scenario.CASES.keys()
+	catalogue=Scenario.CASES if legacy else Expedition.CASES
+	cases=catalogue.keys()
 	for arg:String in args:
 		if arg.begins_with("--benchmark-only="):
 			cases=[]
 			for key:String in arg.trim_prefix("--benchmark-only=").split(",",false):
-				if not Scenario.CASES.has(key):
+				if not catalogue.has(key):
 					fail("Unknown scene "+key)
 					return
 				if not key in cases:cases.append(key)
@@ -45,6 +49,7 @@ func begin() -> void:
 	if not recorder.begin(get_window(),app.options,smoke,cases):
 		fail(recorder.error)
 		return
+	recorder.report.route="rook_v1" if legacy else "south_pole_v2"
 	app.overlay.add_child(panel)
 	panel.hide()
 	_next()
@@ -61,8 +66,8 @@ func _next() -> void:
 		print("LF_COMPLETE ",ProjectSettings.globalize_path(recorder.folder.path_join("results.json")))
 		app.shutdown()
 		return
-	stage=Scenario.new()
-	var state:=stage.state(cases[index],smoke)
+	stage=Scenario.new() if legacy else Expedition.new()
+	var state:Dictionary=stage.state(cases[index],smoke)
 	if state.is_empty():
 		fail(stage.error)
 		return
@@ -77,7 +82,7 @@ func _next() -> void:
 	samples=0
 	sampling=false
 	panel.stage="%02d/%02d"%[index+1,cases.size()]
-	panel.label=Scenario.CASES[stage.id][0]
+	panel.label=catalogue[stage.id][0]
 	panel.mode=stage.id
 	panel.visor=app.world.visor
 	panel.current="Warmup"
@@ -91,6 +96,9 @@ func _physics_process(dt:float) -> void:
 	var t:=elapsed-Scenario.WARM
 	if smoke:t=elapsed if sampling else -1.
 	stage.simulate(t)
+	if not stage.error.is_empty():
+		fail(stage.error)
+		return
 	elapsed+=dt
 
 
@@ -106,7 +114,7 @@ func _process(_dt:float) -> void:
 		return
 	recorder.frame()
 	samples+=1
-	var ratio:=float(samples)/SMOKE_FRAMES if smoke else (elapsed-Scenario.WARM)/stage.duration
+	var ratio:float=float(samples)/SMOKE_FRAMES if smoke else (elapsed-Scenario.WARM)/stage.duration
 	panel.current="Test" if smoke else "%d%%   /   %s"%[floori(ratio*100.),recorder.report.preset]
 	panel.fraction=clampf(ratio,0.,1.)
 	panel.queue_redraw()
@@ -116,7 +124,7 @@ func _process(_dt:float) -> void:
 
 
 func _complete_scene() -> void:
-	var data:=stage.result()
+	var data:Dictionary=stage.result()
 	data.elapsed=elapsed
 	if not recorder.close_scene(data):
 		fail(recorder.error)

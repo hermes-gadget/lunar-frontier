@@ -43,15 +43,19 @@ The runner writes `comparison.csv`, `reports.json`, host samples and logs in the
 
 ## What runs
 
-Each scenario starts from a copy of the same fifth-order colony. It has 45 installations, 42 leads, 11 conveyor links, three residents, a long-distance Tern and a conditioned flight apron. Scenario staging adjusts the clock, cargo and position. The launch uses the original ready state. The sequence exercises the game systems with scripted inputs. Each measured section follows four seconds of warmup. Scene loading, end captures and file writes are excluded from the samples.
+The South Pole route runs inside the 16 × 16 km campaign. It uses three saved states from the automated campaign on seed 115810. Each begins with 71 installations and three specialists. The train checkpoint has 91 links and the two later checkpoints have 92. Each measured section follows four seconds of warmup. Scene loading, end captures and file writes are excluded from the frame samples.
 
-| Key | Seconds | Workload |
+| Key | Seconds measured | What to watch |
 |---|---:|---|
-| habitat | 16 | Turn through occupied C02 during shadow. Look for lamp leaks, reflection changes, crew motion and clipping. |
-| factory | 21 | Survey the workshop row under a moving Sun. A new job routes frame, water and glass inputs. Check transfers, cable shadows and production starts. |
-| construction | 24 | Project and build twelve arrays from R01. Use 17 portable frames and seven from D01. Check foundation updates, electrical connections and deployment. |
-| crossing | 54 | Drive a 1,050 kg load along the Cold Cut approach. Vehicle forces, collisions, surface patches and marks stay live. Change from cockpit to chase halfway through. |
-| ignition | 30 | Start from G01. Follow the cargo hoist, ignition, exhaust and ascent with the settlement running. |
+| habitat | 16 | Look around the pressurised science wing. Check the furniture, interior light and suited transition. The room must stay breathable. |
+| factory | 21 | Pan along the transfer workshop as the next shipment moves through production. At least one batch must produce goods. |
+| construction | 24 | Install eight Sundial arrays with the player placement tool. This section alone has unlimited materials. Terrain and placement rules still apply. |
+| crossing | 54 | Ride the loaded ore express for at least 900 m. Watch terrain streaming and the passenger view as the train crosses the valley. |
+| ignition | 36 | Launch the third tanker. The sequence must reach engine ignition and continue into ascent over the active colony. |
+
+A smoke run checks a short sample in all five scenes. It places one array, checks that the train moves and that the launch clock advances. It ends before normal production and ignition times. Inspect the **game** section of each result for the actual distance, flight time, parcel count, number of arrays, crew count and pressure state.
+
+Compare files with the same **route** value. New reports identify this route as `south_pole_v2`. The original lander benchmark is available with `--benchmark-legacy` for regression work and has a different workload. Those reports carry `rook_v1`. Results from earlier builds without a route key use the original lander.
 
 ## Read the numbers
 

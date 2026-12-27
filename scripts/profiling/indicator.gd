@@ -5,7 +5,7 @@ var current:=""
 var label:=""
 var fraction:=0.
 var mode:=""
-var visor:SurveyVisor
+var visor:Control
 
 
 ## The normal visor and the benchmark share a logical canvas. Respect the
@@ -20,11 +20,28 @@ func anchor(blockers:Array[Rect2]) -> Vector2:
 	return pos
 
 
+func polar_anchor(blockers:Array[Rect2])->Vector2:
+	if mode=="crossing":return Vector2(span.x*.5-229.,span.y-65.)
+	if mode=="ignition":return Vector2(span.x-495.,123.)
+	var panel:=Rect2(35.,172.,458.,48.)
+	for card:Rect2 in blockers:
+		if card.position.x<100. and card.end.x>panel.position.x and card.position.y<span.y*.5:
+			panel.position.y=maxf(panel.position.y,card.end.y+12.)
+	return panel.position
+
+
 func _draw() -> void:
 	if stage.is_empty() or not is_instance_valid(visor):return
 	interface_scale=visor.interface_scale
-	layout()
-	var pos:=anchor(visor.keep_clear)
+	var pos:Vector2
+	if visor is SurveyVisor:
+		layout()
+		pos=anchor(visor.keep_clear)
+	else:
+		layout(Vector2(1450,920))
+		# Reserve the compass, passenger board and flight caption. This
+		# instrument takes no focus and never replaces the in-game visor.
+		pos=polar_anchor(visor._windows)
 	draw_rect(Rect2(pos,Vector2(458.,46.)),DARK)
 	copy(pos+Vector2(12.,23.),stage,18,COPPER,SMALL)
 	clipped(pos+Vector2(84.,23.),label,20,349.-measure(current,17,SMALL),PAPER,strong)

@@ -114,6 +114,7 @@
 | F108 | The passenger board could show a custom station name while Dispatch still used a number. Freight dropped the second station entirely on long routes. | Read names from the installed site. Add stop and signal lettering, track the origin by site ID and put each endpoint on its own line above the feed status. |
 | F109 | Kestrel in the expanded region had no live route instrument. At narrow viewing angles the seated driver could also lose the speed dial. | Feed the monitor from the survey grid, recorded trail, hazard probe and six real contact patches. Skip sampling when out of view and show speed whenever the physical dial falls outside the frame. |
 | F110 | The Inventory binding looked disabled and claimed to be analogue even though D-pad right opened the pack. | Let either gamepad row edit the one shared binding. Show its current value everywhere and keep keyboard bindings independent. Checked in Settings, on foot and during construction. |
+| F111 | The benchmark still exercised the short lander campaign. Its first expanded version overlaid a tracked supply list and faced the underside of a pipe. | Validate five scenes from the live expedition, keep the status strip clear of the tracked list, reframe the workshop and verify no player files change. |
 
 ## Original campaign archive
 
