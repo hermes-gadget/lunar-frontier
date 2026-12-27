@@ -169,8 +169,9 @@ func _run()->void:
 	var view:=View.new()
 	root.add_child(view)
 	view.setup(hab)
+	# The ramp sits under base and uses the view's deck materials. Keep
+	# the view alive through the final rotation and ramp teardown.
 	view._lip(base,{"yaw":0,"pos":base.position},-12.6,-.90,2.05)
-	view.free()
 	await physics_frame
 	clearance()
 	await shoot("08-raised",Vector3(0,.01,-17.),Vector3(-.19,.38,-10.5))
@@ -191,6 +192,7 @@ func _run()->void:
 		base.rotation.y=PI*i*.5
 		check(panel.aim_point().is_equal_approx(base.to_global(Console.AIM)),"rotated aim %d"%i)
 	base.free()
+	view.free()
 	camera.free()
 	field.free()
 	lighting.free()
