@@ -63,6 +63,8 @@ static func draw(b,dock:float)->Rect2:
 	if goods.is_empty() and detail!="" and detail!=name:rows=b.wrap_text(detail,22,usable)
 	var count:=maxi(goods.size(),mini(3,rows.size()))
 	var h:=125.+count*(42. if goods else 29.)
+	var shared:Dictionary=kit.shared_parts
+	if shared:h+=38.
 	var box:=Rect2((left+right-width)*.5,dock-h,width,h)
 	b.draw_rect(box,Color("0e181dfb") if b.contrast else Color("121e24f5"))
 	b.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),tone)
@@ -99,6 +101,13 @@ static func draw(b,dock:float)->Rect2:
 		for i in count:
 			var text:String=rows[i] if i<2 or rows.size()<=3 else " ".join(rows.slice(2))
 			D.fit(b,at+Vector2.DOWN*(15.+i*29.),text,22,usable,D.LIGHT if ready else tone)
+	if shared:
+		var marker:=Vector2(box.position.x+23.,box.end.y-75.)
+		var amber:=Color("ffcd7d")
+		D.Marks.draw(b,"warning",Rect2(marker-Vector2(0.,14.),Vector2.ONE*28.),amber)
+		var buyer:="Station %03d needs"%shared.destination if shared.orders==1 else "%d stations need"%shared.orders
+		var note:="Queued work    /    %s %d × %s"%[buyer,shared.units,w.item(shared.item)]
+		D.fit(b,marker+Vector2(40.,0),note,22,usable-40.,amber,b.strong)
 	D.rule(b,Vector2(box.position.x+21.,box.end.y-49.),width-42.,D.STEEL)
 	_hints(b,Vector2(box.position.x+21.,box.end.y-23.),usable,kit,not missing.is_empty())
 	if has_site and not kit.anchor.is_empty():_anchor(b,kit.anchor.pos,box.position.y)
@@ -145,14 +154,13 @@ static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 			var rotate:String=input.hint("left")+" "+input.hint("right")
 			keys.append([rotate,"Rotate"])
 			keys.append([input.hint("survey"),"Unlock" if kit.locked else "Lock aim" if width>680. else "Lock"])
-			if not kit.anchor.is_empty():keys.append([input.hint("back"),"Reset anchor"])
 			if not input.pad:keys.append(["Wheel","Height"])
 			if kit.anchor.is_empty():keys.append([input.hint("slow"),"Precision"])
 		"link":
 			keys.append([input.hint("action"),"Connect" if kit.start else "Pick source"])
 			if kit.start:
 				keys.append([input.hint("survey"),"Waypoint"])
-				keys.append([input.hint("back"),"Undo point"])
+				if not input.pad:keys.append(["Wheel","Height"])
 		"selection":
 			keys.append([input.hint("action"),"Deselect" if kit.target in kit.selection else "Select"])
 			keys.append([input.hint("survey"),"Review"])

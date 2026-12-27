@@ -197,6 +197,8 @@ The planner's **On site** tab counts machines and incoming parcels within 22 m, 
 
 ### Loading and scheduling a job
 
+While building, an amber **Queued work** line warns when drawing from a depot would leave a connected order short. It considers scheduled production and parcels already moving along the route. You can make or carry spare parts first, or place the piece and resupply the machine later. The estimate leaves cargo and orders untouched.
+
 In **Cargo access → Store**, check the destination’s free spaces and its separate limit for the selected material. If the cap stops a handoff, **Edit limit** suggests enough room for what you selected, including any deliveries in transit. Apply it, then confirm the transfer. When the entire depot is full, move stock out first.
 
 If a job is waiting for a part in the same queue, select the job that makes that part and choose **Run next / Move**. Use **Run next** to put it first, or select the job it should follow. A machine that has already taken ingredients finishes its current cycle before changing tools. Any remaining cycles resume after the urgent job.

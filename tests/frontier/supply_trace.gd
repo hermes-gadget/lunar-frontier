@@ -2,6 +2,46 @@ extends "res://tests/frontier/dewar.gd"
 ## Diagnostic harness. --blocked opens an unedited save of a congested yard.
 const Paths:=preload("res://scripts/frontier/industry/input_trace.gd")
 const FacNet:=preload("res://scripts/frontier/industry/network.gd")
+const Budget:=preload("res://scripts/frontier/industry/order_budget.gd")
+
+func shared_depot()->void:
+	var n:=FacNet.new()
+	for kind in ["depot","junction","depot","assembler","press"]:
+		var id:=n.machines.size()+1
+		n.add(id,kind,Vector3(10.*id,0,0),0.)
+		n.machines[id].powered=true
+	for link in [[11,1,2],[12,2,3],[13,3,2],[14,3,4],[15,5,3]]:
+		verify(n.wire(link[0],"belt",link[1],link[2])=="","Shared depot and return belt")
+	verify(n.enqueue(4,"coil",3,8,true)=="" and n.enqueue(5,"wire",1,8,true)=="","Order six wire with four in production")
+	var budget:=Budget.new()
+	var draws:=[{"id":1,"parts":{"wire":1}}]
+	var quote:={"lines":draws,"missing":{}}
+	n.deposit(1,"wire",2)
+	var before:=n.snapshot()
+	var shared:=budget.inspect(n,quote)
+	verify(shared.get("item")=="wire" and shared.units==1 and shared.destination==4,"One unit missing after placing a lift")
+	verify(before==n.snapshot(),"No stock, orders or routes change during a preview")
+	verify(budget.inspect(n,{"lines":draws,"missing":{"plate":1}}).is_empty(),"Construction blocked on plate")
+	verify(budget.inspect(n,{"lines":[{"id":9,"parts":{"wire":1}}],"missing":{}}).is_empty(),"Carried stock has no claim on depot wire")
+	n.deposit(3,"wire",1)
+	verify(Budget._forecast(n,draws).is_empty(),"Spare unit and queued production cover the order")
+	n.withdraw(3,"wire",1)
+	n.links[11].filter="plate"
+	verify(Budget._forecast(n,draws).is_empty(),"Only a compatible path exposes a queue")
+	n.links[11].filter=""
+	n.set_limit(3,"wire",0)
+	verify(Budget._forecast(n,draws).is_empty(),"Stopped intake isolates a downstream order")
+	n.set_limit(3,"wire",-1)
+	n.links[14].packets.append({"item":"wire"})
+	verify(Budget._forecast(n,draws).is_empty(),"A parcel already on its way covers the debit")
+	n.links[14].packets.clear()
+	n.links[12].packets.append({"item":"wire"})
+	verify(Budget._forecast(n,draws).is_empty(),"Count a parcel entering an intermediate depot just once")
+	n.links[12].packets.clear()
+	n.enqueue(4,"coil",1,8,true)
+	verify(budget.inspect(n,quote).get("units")==1,"Report only the extra exposure for a job already short")
+	n.links[14].enabled=false
+	verify(Budget._forecast(n,draws).is_empty(),"Closed route leaves no live demand")
 
 func loops()->void:
 	var n:=FacNet.new()
@@ -70,6 +110,7 @@ func in_yard()->bool:
 
 func exercise()->void:
 	loops()
+	shared_depot()
 	if "--blocked" in OS.get_cmdline_user_args() and await join_campaign():
 		await close_leg(await in_yard(),false)
 		return

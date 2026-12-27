@@ -511,7 +511,7 @@ func on_constructed(ids:Array)->void:
 func shortcuts()->Array:
 	if freight.driving:return [["jump","Brake"],["run","High range" if freight.rover.low_range else "Low range"],["use","Dismount"],["camera","Change view"],["log","Vehicle"]]
 	if freight.train:return [["use","Dismount"],["map","Map"],["log","Field desk"]]
-	if work.tool!="":return [["build","Catalogue"],["wheel","Tool options"],["back","Put away"]]
+	if work.tool!="":return [["build","Catalogue"],["wheel","Tool options"],["back",work.back_action()]]
 	if work.mast:return [["build","Catalogue"],["camera","Leave mast"]]
 	return [["survey","Scan  /  hold"],["wheel","Field kit"],["build","Build"],["log","Field desk"]]
 

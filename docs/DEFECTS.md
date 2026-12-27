@@ -107,6 +107,7 @@
 | F101 | A purifier waiting for filters locked six units of water, including three the local queue would never use. One missing parcel stalled electrolysis, titanium and the next tanker. | Allow surplus previously produced stock to leave while protecting the entire active input bill. Debit the output tag on every withdrawal and show the available amount on the supply trace. Reproduced through a mid-cycle save. |
 | F102 | Completing the Mars transfer could leave the last programme page marked locked with a fourth compulsory launch, and a pinned shipment could survive its handover. | Read the current era from the career ledger. Show optional surface and orbital work separately. Retire the tracked shipment when its contract closes. |
 | F103 | Check hold repeated the same reason and gave no way to inspect the affected service. | Show every flight check and select the first fault. Open the service switch, stock, process or crew sheet. A diagnostic click can never authorise a launch. |
+| F104 | A construction preview could quote the last wire needed by a running precision cell. Undo point and Put away were shown for the same button. | Trace downstream demand from the actual debited depots. Offset it with available stock, incoming parcels and queued production. Give an advisory before spending. Show the current Back action and clear the advisory on undo. |
 
 ## Original campaign archive
 

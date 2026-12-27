@@ -3,6 +3,8 @@ extends Node3D
 ## Geometry displayed in the visor is exactly the transaction committed on use.
 const Miniature:=preload("res://scripts/frontier/play/miniature.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
+var _budget:=preload("res://scripts/frontier/industry/order_budget.gd").new()
+var shared_parts:={}
 var skid:=0
 var course:={}
 var w:Node
@@ -108,6 +110,7 @@ func survey_drive(id:int)->void:
 	course=m.get("drive",{}).get("plan",Operator.Course.STANDARD).duplicate()
 
 func cancel(exit_mast:=true)->void:
+	shared_parts={}
 	tool=""
 	skid=0
 	course={}
@@ -138,6 +141,13 @@ func cancel(exit_mast:=true)->void:
 		remote=0
 		w.hab_view.isolate()
 
+func back_action()->String:
+	if not via.is_empty():return "Undo waypoint"
+	if start:return "Clear source"
+	if not anchor.is_empty():return "Reset anchor"
+	if locked:return "Unlock aim"
+	return "Put away"
+
 func undo_step()->bool:
 	if not via.is_empty():via.pop_back()
 	elif start:start=0
@@ -148,6 +158,11 @@ func undo_step()->bool:
 	elif tool!="":cancel(false)
 	elif mast:cancel()
 	else:return false
+	# Retire the old quote with the step it described. The next physics
+	# frame immediately picks the new terminal or placement.
+	shared_parts={}
+	_timer=0.
+	_cooldown=0.
 	return true
 
 func survey(id:int=0)->void:
@@ -228,6 +243,7 @@ func input(event:InputEvent)->bool:
 	return false
 
 func _aim()->void:
+	shared_parts={}
 	var p:Vector3=w.camera.position
 	var d:Vector3=-w.camera.global_basis.z
 	var reach:=95. if mast else 26.
@@ -345,6 +361,7 @@ func _place_preview()->void:
 	var receipt:Dictionary=_proposal.receipt
 	if problem=="" and not receipt.missing.is_empty():problem="Need "+w.goods(receipt.missing)
 	if problem=="":
+		shared_parts=_budget.inspect(w.net,receipt)
 		var names:PackedStringArray=[]
 		for line in receipt.lines:names.append(w.works.source_names[line.id])
 		subtitle="Unlimited materials" if w.unlimited else " + ".join(names)+"    /    "+w.goods(_proposal.cost)
@@ -397,6 +414,7 @@ func _wire_preview()->void:
 				subtitle="%.1f m    /    "%w.net.distance(_paths[-1])+w.goods(bill)
 				if _route.has("detour"):title+="    /    Bypass %03d"%_route.detour
 				if not offer.missing.is_empty():problem="Need "+w.goods(offer.missing)
+				else:shared_parts=_budget.inspect(w.net,offer)
 		else:
 			_paths.append([w.net.port(start,kind,true)]+via+[_point+Vector3.UP*waypoint_height()])
 			var length:float=w.net.distance(PackedVector3Array(_paths[-1]))
