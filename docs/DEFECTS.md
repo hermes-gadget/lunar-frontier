@@ -87,6 +87,9 @@
 | F81 | The drive’s Faster action changed from X to Enter at minimum speed. | Kept Faster on X and disabled Slower at 25%. Verified the limit and both directions from the station panel. |
 | F82 | The standard gallery pilot tried to use a second cartridge at 2,339 seconds of suit air. | Check the reserve before refilling. The return replay completed 30 checks with both ores and a spare cartridge. |
 | F83 | The dial test sent full-screen mouse movement to a 64-pixel headless window. | Apply the root window transform when simulating mouse movement. The same angular thresholds pass headless and on Low. |
+| F84 | Pointing at a loose clast could raise a script error in the new visor. | Replayed the upper deck route with 190 checks and clean output. |
+| F85 | Cockpit hints covered the aft camera on High. | Moved them above the instrument panel and checked the monitor at 1920×1080. |
+| F86 | Crouching to route a feed beneath an existing pipe conflicted with construction shortcuts. | Verified the projected conveyor keeps its first endpoint while the player crosses underneath. |
 
 ## Original campaign archive
 

@@ -12,6 +12,10 @@ EVA boots and Kestrel tyres leave temporary impressions in the soil. The particl
 
 Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible use **Tab** or **X** to limit the pulse to permanent seams. Leave that switch off to include hand samples. Tap the scanner again to repeat the pulse. Compare results on the map. A pulse is temporary, a pin stays with you.
 
+Open **M** or **D-pad up**. The numbers on the visor match the map and its illustrated list. The bars show how clear the return was at the time of the pulse. Intervening ground and a range beyond 1 km each cost one bar. Depth is measured from the surface above the deposit. A clear signal inside a cave can still be far underground.
+
+Click a marker or select its row with **↑ ↓** or the D-pad and confirm with **Enter** or **A**. Use **← →** to turn the page. Drag the map or move the left stick to pan. The mouse wheel zooms around the pointer. On a pad, zoom with the right stick. Press **F** or click the right stick to fit the view, **C** or **Y** to return to your position and **X** to clear the pin. Use **Q E** or the bumpers to compare caves, power, freight, pressure and sites.
+
 Pick a sector with the mouse or right stick. For one step at a time, use the scroll wheel, arrow keys or D-pad. The numbered keys around the rim jump straight to an option. To confirm before releasing, click or press **Enter** or **A**. Right-click or press **B** to cancel. The field kit wheel uses the same controls.
 
 The central readout shows how many units are in your pack, how many are stored at other sites and how far away the nearest stack is.

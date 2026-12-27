@@ -5,6 +5,7 @@ signal screen_requested(which:String)
 signal pointer_requested(visible:bool)
 signal milestone(id:String)
 const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
+const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const Solid:=preload("res://scripts/structures/solid.gd")
 const Craft:=preload("res://assets/nadir/nadir.glb")
 const Lighting:=preload("res://scripts/world/lighting.gd")
@@ -62,6 +63,7 @@ var thrust:=false
 var caches:={}
 var pulse:=0.
 var returns:=[]
+var readings:={}
 var prompt:=""
 var detail:=""
 var mining_t:=0.
@@ -525,6 +527,7 @@ func scan()->void:
 			if find.pos.distance_to(actor.position)<350.:
 				pilot.visited[find.id]=true
 				returns.append(find)
+	readings=Sounding.observe(geo,actor.position+Vector3.UP*(1. if actor.crouched else 1.56),returns)
 	pulse=15.
 	hands.event("survey")
 	audio.one("scan","Interface")
@@ -995,7 +998,11 @@ func _pilot(dt:float,active:bool)->void:
 	var axis:=controls.walk() if motion else Vector2.ZERO
 	var before:=actor.position
 	if thrust:_fly(dt,axis,motion)
-	else:actor.travel(dt,axis,motion and controls.sprint(),motion and _jump,motion and controls.held("slow"),work.tool=="")
+	else:
+		# A line can cross an existing pipe aisle. Precision adjusts the
+		# projection when placing structures, but a live cable has no grid.
+		var duck:bool=work.tool=="" or (work.tool=="link" and not work.mast)
+		actor.travel(dt,axis,motion and controls.sprint(),motion and _jump,motion and controls.held("slow"),duck)
 	_jump=false
 	pilot.travel+=before.distance_to(actor.position)
 	if maxf(absf(actor.position.x),absf(actor.position.z))>7985.:

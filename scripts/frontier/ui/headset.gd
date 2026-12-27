@@ -267,6 +267,9 @@ func _legend()->Rect2:
 		actions.insert(2,["right" if w.controls.pad else "inventory","Inventory"])
 		if w.controls.pad:actions.insert(3,["left","Quick build"])
 	var p:=Vector2(span.x-35,span.y-53)
+	# The physical starboard monitor occupies the bottom quarter of the
+	# windshield view. Leave its clearance reading and guide lines visible.
+	if w.freight.driving and not w.freight.chase:p.y=span.y*.735
 	var occupied:=Rect2(p,Vector2.ZERO)
 	for i in actions.size():
 		var pair:Array=actions[actions.size()-1-i]

@@ -1,4 +1,5 @@
 extends "res://scripts/frontier/ui/headset.gd"
+const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 ## All numbers here are sampled from the live pilot and settlement.
 var order:=""
 var headline:=""
@@ -236,7 +237,7 @@ func _parts_list()->void:
 		draw_rect(Rect2(p.x+45,p.y+13,293.*have/maxi(1,need),3.),tint)
 	if extra:clipped(p+Vector2(45,37),"+ %d more    /    Field desk"%extra,18,284,MUTED)
 
-func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,material:="")->void:
+func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,contact:Dictionary={})->void:
 	var camera:Camera3D=w.camera
 	var rect:=Rect2(78,221,span.x-156,span.y-498)
 	var offset:Vector3=pos-camera.global_position
@@ -253,18 +254,27 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,mate
 	if outside:
 		tip=(pt-center).normalized()
 		pt=pt.clamp(rect.position,rect.end)
-	var metric:="%.2f km"%(dist*.001) if dist>1000 else "%d m"%roundi(dist)
+	var metric:=Sounding.distance(dist)
 	if absf(offset.y)>8:metric+="  %+.0f m"%offset.y
 	var s:=label+"   "+metric if selected or number==0 else metric
-	var icon:=material in Swatches.Minerals.INDEX or material in Swatches.INDEX
-	var wid:=measure(s,18,SMALL)+(52 if icon else 22)
-	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,36)
+	var strata:=""
+	var echo:Dictionary={}
+	var wid:=measure(s,18,SMALL)+22.
+	if not contact.is_empty():
+		var to_ore:Vector3=contact.pos-w.actor.position
+		echo=w.readings.get(contact.id,{})
+		s="%03d°   %s"%[Sounding.bearing(to_ore),Sounding.distance(to_ore.length())]
+		var kind:String=Sounding.NAMES.get(contact.kind,"Find")
+		strata=w.item(contact.item)+"  ·  "+kind
+		if echo.get("depth",0.)>=.5:strata+="  ↓%.0f m"%echo.depth
+		wid=maxf(measure(strata,19,strong),measure(s,18,SMALL)+36.)+70.
+	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,58 if strata else 36)
 	var origin:=pt
 	# A pin takes precedence over cargo and scanner echoes. Reserve the
 	# whole label and symbol so points on the same bearing stay distinct.
 	var found:=false
 	for row in [0,1,-1,2,-2,3,-3,4,-4]:
-		pt.y=origin.y+row*84.
+		pt.y=origin.y+row*(110. if strata else 84.)
 		if pt.y<rect.position.y or pt.y>rect.end.y:continue
 		box.position.y=pt.y+23.
 		var zone:=box.expand(pt-Vector2(20,20)).expand(pt+Vector2(20,20)).grow(4)
@@ -286,10 +296,17 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,mate
 	draw_circle(pt,r+3,INK)
 	for i in 4:
 		line(pt+Vector2.UP.rotated(i*PI/2)*r,pt+Vector2.RIGHT.rotated(i*PI/2)*r,tint,2.)
-	draw_circle(pt,3,tint)
+	if strata:copy(pt,str(number+1),17,tint,strong,.5)
+	else:draw_circle(pt,3,tint)
 	_plaque(box,GLASS,6.,false)
-	if icon:Swatches.draw(self,material,Rect2(box.position+Vector2(4,2),Vector2(32,32)))
-	copy(box.get_center()+Vector2(15 if icon else 0,0),s,18,tint,SMALL,.5)
+	if strata:
+		Swatches.draw(self,contact.item,Rect2(box.position+Vector2(5,6),Vector2(46,46)))
+		copy(box.position+Vector2(56,16),strata,19,tint,strong)
+		copy(box.position+Vector2(56,41),s,18,CERAMIC,SMALL)
+		for bar in 3:
+			var height:=7.+bar*5.
+			draw_rect(Rect2(box.end-Vector2(32.-bar*8.,9.+height),Vector2(5.,height)),tint if bar<echo.get("confidence",0) else LIP.darkened(.55))
+	else:copy(box.get_center(),s,18,tint,SMALL,.5)
 
 func _markers()->void:
 	_used_markers.clear()
@@ -315,7 +332,7 @@ func _markers()->void:
 			# Mineral identifiers are strings. A pinned case or airlock has
 			# a numeric ID and can share the visor with a survey pulse.
 			if p.amount==0 or is_same(p.id,w.pilot.pin.get("id")) or p.id==w._held:continue
-			_marker(p.pos+Vector3.UP*.55,p.name,ok,i,false,p.item)
+			_marker(p.pos+Vector3.UP*.55,p.name,ok,i,false,p)
 		if flashes and w.pulse>13.9:
 			var t:=15.-float(w.pulse)
 			draw_arc(center,25+t*400,0,TAU,100,Color(ok,clampf((1.-t)*.6,0.,.6)),2.,true)
@@ -489,7 +506,9 @@ func _prompt(label:String,detail:String,ink:Color,y:float)->void:
 			section="design"
 		elif w._target in w.caches:
 			icon="inventory"
-		elif not w._resource.is_empty():
+		elif w._resource.get("kind")=="clast":
+			icon="tools"
+		elif w._resource.has("item"):
 			icon=w._resource.item
 			section="item"
 	elif not top and w.work.tool=="place":

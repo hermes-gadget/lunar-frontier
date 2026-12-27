@@ -2,6 +2,7 @@ extends RefCounted
 ## Summary rows are snapshots. The map can be open while production, the
 ## rover and freight continue to move. Keep pins independent of these rows.
 const Cavern:=preload("res://scripts/frontier/geo/cavern.gd")
+const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const HEADINGS:=["SURVEY","CAVE SURVEY","POWER GRIDS","DELIVERIES","ATMOSPHERES","INSTALLATIONS"]
 const EMPTY:=[
 	"Pulse the material scanner to bring three nearby readings onto the map.",
@@ -21,8 +22,11 @@ static func status(w:Node,layer:int)->Array:
 		0:
 			for d in w.returns:
 				if d.amount==0:continue
-				var text:="%s    %.0f m    %+.0f m"%[d.kind.to_upper(),d.pos.distance_to(w.actor.position),d.pos.y-w.actor.position.y]
+				var echo:Dictionary=w.readings.get(d.id,{})
+				var text:=Sounding.stratum(d,echo)
 				var row:=_row(d.pos,d.name,text)
+				row.echo=echo
+				row.number=w.returns.find(d)+1
 				row.pin=d.duplicate()
 				rows.append(row)
 		1:
@@ -87,7 +91,9 @@ static func status(w:Node,layer:int)->Array:
 				var card:Dictionary=w.works.cards[site.kind]
 				var title:String=w.works.site_name(site.id)+"   %03d"%site.id
 				var state:String=w.net.machines.get(site.id,{}).get("status",card.category)
-				rows.append(_row(site.pos,title,"%.0f m   /   %s"%[site.pos.distance_to(w.actor.position),state]))
+				var row:=_row(site.pos,title,state)
+				row.design=site.kind
+				rows.append(row)
 	return rows
 
 static func galleries(w:Node)->Array:

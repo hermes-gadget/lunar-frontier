@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Polar atlas and reversing camera.** Two Low sessions passed 154 checks in a working colony and 130 in a new district at 1280×720. These covered direct hits on the numbered returns, anchored zoom, pan without moving the active pin, pagination, gamepad selection, scaling and six overlays. A separate cave crossing passed 281 checks. Returning from a fully laden turn, the Low towing run passed 90 checks. The High rear view passed 17 after moving the cockpit hints away from the physical monitor. These runs used software rendering and synthetic gamepad events.
+
 **Field desk.** On Low, 102 checks covered the inventory grid, material uses, search, filters, sorting, numeric quantities, reserved cargo, keyboard input, loss of a selected stack, the order queue and a full drive-speed cycle. The inventory retained its material ID while changing order and the press accepted Faster from 25% by key, controller event and click. The pilot’s actual blocked press also passed a 19-check replay at 1280 × 720. A separate campaign fixture checked locked designs and the controller keyboard.
 
 **Operating the launch site.** The Low replay resumed from the northern silica line and used the original yard stores. The first 135 checks cover a five-station parts order, the ice overflow belt and a working return shift. The next 101 cover the walk to the new bench, hall, control room, apron, grid connection and saved commissioning state. The heavier walk carried 123.9 kg in a 135 kg pack. Three facilities drew 26.8 kW in total. The launch checklist detected two dewars, a depot and all three powered buildings within range. This checkpoint ends before loading the rocket.

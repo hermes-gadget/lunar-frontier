@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Survey pulses now have matching numbers on the visor, terrain map and illustrated contact list. The six atlas layers share page, selection and navigation controls. When routing a line on foot the engineer can crouch under an existing pipe without dropping the projected span.
+
 The Low campaign now commissions Harrier with locally made parts. A filtered line takes overflow ice up to the old mezzanine. The ground floor can then accept the electronics for mission control. Two walks to the bench behind the tank farm supply the integration hall, control room and launch apron.
 
 The field instruments now use photographs of the cargo and construction models. Ten shortcuts can be assigned, replaced and cleared from the wheel. The suit, a breathable room and the driver’s seat have separate readouts. Workstations can reserve the inputs for a single order and transfer surplus solids back to a nearby engineer.

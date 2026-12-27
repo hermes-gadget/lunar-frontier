@@ -1,0 +1,170 @@
+extends "res://scripts/ui/navigator.gd"
+## Survey unit shared by the six polar atlas layers. Cue numbers match
+## the visor, including when a sample was exhausted after the pulse.
+const Readouts:=preload("res://scripts/frontier/ui/readouts.gd")
+const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
+const Marks:=preload("res://scripts/frontier/ui/marks.gd")
+const Swatches:=preload("res://scripts/frontier/ui/swatches.gd")
+const Prints:=preload("res://scripts/frontier/ui/prints.gd")
+const MODES:=["Survey","Caves","Power","Freight","Pressure","Sites"]
+const SYMBOL:=["scanner","floor","power","logistics","pressure","sites"]
+const CERAMIC:=Color("ebe8dc")
+const GRAPHITE:=Color("151e23")
+const RECESS:=Color("0d1418")
+const SLATE:=Color("26353c")
+const RIM:=Color("394b53")
+const SIGNAL:=Color("ff793d")
+const SEAGLASS:=Color("87e2c3")
+const SIDE:=496.
+var w:Node
+var origin:=Vector2.ZERO
+var metres:=1.
+var layer:=0
+var level:=0.
+var area_map:=Rect2()
+var rows:=[]
+var cursor:=-1
+var first:=0
+
+func _bounds()->void:
+	area_map=Rect2(16,172,span.x-SIDE-48.,span.y-250.)
+
+func _button(r:Rect2,id:String,symbol:String,label:="",key:="",active:=false)->void:
+	area(r,id)
+	var lit:=hovered==id
+	var fg:=GRAPHITE if active or lit else CERAMIC
+	draw_rect(r,SIGNAL if lit else (CERAMIC if active else RIM))
+	if active:draw_rect(Rect2(r.position,Vector2(r.size.x,4)),SIGNAL)
+	var width:=0. if symbol.is_empty() else 30.
+	if key:width+=maxf(27.,measure(key,18,strong)+16.)
+	if label:width+=measure(label,21,strong)+(11. if width else 0.)
+	var pos:=r.get_center()-Vector2(width*.5,0)
+	if symbol:
+		Marks.draw(self,symbol,Rect2(pos-Vector2(0,15),Vector2(30,30)),fg)
+		pos.x+=30.
+	if key:
+		var cap:=Rect2(pos-Vector2(0,14),Vector2(maxf(27.,measure(key,18,strong)+16.),28))
+		draw_rect(cap,fg)
+		copy(cap.get_center(),key,18,GRAPHITE if fg==CERAMIC else CERAMIC,strong,.5)
+		pos.x+=cap.size.x
+	if label:copy(pos+Vector2(11. if key or symbol else 0.,0),label,21,fg,strong)
+
+func _frame()->void:
+	var r:=area_map
+	draw_rect(Rect2(0,0,span.x,r.position.y),GRAPHITE)
+	draw_rect(Rect2(0,0,16,span.y),GRAPHITE)
+	draw_rect(Rect2(0,r.end.y,span.x,78),GRAPHITE)
+	draw_rect(Rect2(r.end.x,0,span.x-r.end.x,span.y),GRAPHITE)
+	draw_rect(Rect2(16,14,span.x-32,82),CERAMIC)
+	draw_rect(Rect2(16,14,85,82),SIGNAL)
+	Marks.draw(self,"atlas",Rect2(32,28,53,53),GRAPHITE)
+	for x in [24.,93.,span.x-24.]:
+		for y in [23.,87.]:
+			draw_circle(Vector2(x,y),3,Color("566469"))
+			line(Vector2(x-2,y+2),Vector2(x+2,y-2),GRAPHITE,1.)
+	copy(Vector2(124,43),"POLAR ATLAS",35,GRAPHITE,DISPLAY)
+	clipped(Vector2(124,76),"%s     /     Survey %06d"%[w.sector(),w.world_seed],20,span.x-640,SLATE,strong)
+	for i in 6:
+		var start:=Vector2(span.x-235-i*10,28)
+		line(start,start+Vector2(-10,14),Color("a4aca8"),4.)
+	_button(Rect2(span.x-191,29,147,52),"back","","Back",inputs.hint("back"))
+	var x:=r.position.x
+	var tw:=(r.size.x-100.)/6.
+	_button(Rect2(x,108,44,54),"layer-prev","","","LB" if inputs.pad else "Q")
+	for i in MODES.size():
+		_button(Rect2(x+51+tw*i,108,tw-4,54),"tab/"+str(i),SYMBOL[i],MODES[i],"",i==layer)
+	_button(Rect2(r.end.x-44,108,44,54),"layer-next","","","RB" if inputs.pad else "E")
+	draw_rect(r.grow(1),RIM,false,2.)
+
+func _readout(row:Dictionary,index:int,r:Rect2)->void:
+	var id:="readout/"+str(index)
+	area(r,id)
+	var hover:=hovered==id
+	var on:=index==cursor
+	var ink:=GRAPHITE if on else CERAMIC
+	var note:=SLATE if on else Color("c2d1d2")
+	var accent:=Color("075c53") if on else SEAGLASS
+	draw_rect(r,CERAMIC if on else (RIM if hover else SLATE))
+	if on or hover or row.alarm:
+		draw_rect(Rect2(r.position,Vector2(5,r.size.y)),SIGNAL if on or hover else WARN)
+	var p:=r.get_center()
+	var tile:=Rect2(r.position.x+14.,p.y-39.,78.,78.)
+	draw_rect(tile,GRAPHITE)
+	if row.has("echo"):Swatches.draw(self,row.pin.item,tile.grow(-2))
+	elif row.has("design"):Prints.draw(self,row.design,tile.grow(-1))
+	else:Marks.draw(self,"warning" if row.alarm else SYMBOL[layer],tile.grow(-18),WARN if row.alarm else CERAMIC)
+	var base:=Vector2(tile.end.x+16.,p.y)
+	var width:=r.end.x-base.x-14.
+	var vector:Vector3=row.pos-w.actor.position
+	var title:String=row.name
+	var distance:=Sounding.distance(vector.length())
+	var bearing:="%03d°"%Sounding.bearing(vector)
+	if row.has("echo"):
+		draw_rect(Rect2(tile.position-Vector2(4,5),Vector2(25,25)),SEAGLASS)
+		copy(tile.position+Vector2(8,7),str(row.number),19,GRAPHITE,strong,.5)
+	var bold:=23
+	while measure(title,bold,strong)>width and bold>19:bold-=1
+	clipped(base-Vector2(0,34),title,bold,width,ink,strong)
+	if row.has("echo"):
+		var quality:int=row.echo.get("confidence",0)
+		var evidence:String="  ·  "+Sounding.QUALITY[quality]+" confidence" if quality>0 else ""
+		clipped(base,row.detail+evidence,19,width,note)
+	else:
+		clipped(base,row.detail,19,width,Color("9d351c") if row.alarm and on else (WARN if row.alarm else note),strong)
+	var guide:="%s    %s    %+.0f m"%[bearing,distance,vector.y]
+	var tracked:bool=w.pilot.pin.get("pos")==row.pos
+	chevron(base+Vector2(8,34),Vector2.UP.rotated(deg_to_rad(Sounding.bearing(vector))),7.,accent,2.5)
+	clipped(base+Vector2(26,34),guide,19,width-54.,accent,SMALL)
+	if tracked:Marks.draw(self,"pinned",Rect2(r.end.x-44.,base.y+19.,29.,29.),accent)
+
+func _sidebar()->void:
+	var x:=area_map.end.x+16.
+	var y:=area_map.end.y
+	var total:=rows.size()
+	var pages:=ceili(float(total)/3.)
+	var page_text:="%02d / %02d"%[1+first/3,pages] if pages>0 else ""
+	var headline:String=Readouts.HEADINGS[layer]
+	if layer==0:headline="PULSE RETURNS"
+	draw_rect(Rect2(x,108,SIDE,y-108),RECESS)
+	clipped(Vector2(x+15,134),headline,21,262 if pages>1 else 366,SEAGLASS,SMALL)
+	copy(Vector2(x+SIDE-(126 if pages>1 else 18),134),page_text,19,SUB,SMALL,1.)
+	if pages>1:
+		_button(Rect2(x+SIDE-110,111,48,46),"prev","back")
+		_button(Rect2(x+SIDE-56,111,48,46),"next","forward")
+	var pin_top:=y-252.
+	var height:=(pin_top-207.)/3.
+	for i in range(first,mini(total,first+3)):
+		_readout(rows[i],i,Rect2(x+6,168+height*(i-first),SIDE-12,height-5))
+	if rows.is_empty():
+		var centre:=Vector2(x+SIDE*.5,(166.+pin_top)*.5-39.)
+		Marks.draw(self,SYMBOL[layer],Rect2(centre-Vector2(52,73),Vector2.ONE*104),RIM)
+		paragraph(centre+Vector2(0,68),Readouts.EMPTY[layer],23,SIDE-65.,TEXT,null,1.4,.5)
+	else:
+		copy(Vector2(x+SIDE*.5,pin_top-18.),"D-pad   Select         A   Track" if inputs.pad else "↑ ↓    Select         Enter   Track",19,SUB,strong,.5)
+	draw_rect(Rect2(x+6.,pin_top,SIDE-12.,246.),SLATE)
+	Marks.draw(self,"pin",Rect2(x+20,pin_top+16,29,29),SIGNAL)
+	copy(Vector2(x+61,pin_top+31),"TRACKING",20,SIGNAL,SMALL)
+	var pin:Dictionary=w.pilot.pin
+	clipped(Vector2(x+22,pin_top+76),pin.get("name","No active pin"),25,SIDE-44.,CERAMIC,strong)
+	if pin.is_empty():
+		copy(Vector2(x+22,pin_top+119),"Pan to a point and press A" if inputs.pad else "Click a point on the map",21,SUB)
+	else:
+		var vec:Vector3=pin.pos-w.actor.position
+		var path:="%03d°    %s    %+.0f m relative"%[Sounding.bearing(vec),Sounding.distance(vec.length()),vec.y]
+		clipped(Vector2(x+22,pin_top+119),path,20,SIDE-44.,TEXT,SMALL)
+	_button(Rect2(x+20,y-86,218,59),"clear","","Clear pin","X")
+	_button(Rect2(x+249,y-86,227,59),"center","","Recenter","Y" if inputs.pad else "C")
+
+func _footer()->void:
+	draw_rect(Rect2(0,span.y-64.,span.x,64.),RECESS)
+	var keys:=[["LS","Pan"],["RS","Zoom"],["LB RB","Layer"],["A","Track"],["X","Clear"],["Y","Recenter"]] if inputs.pad else [
+		["WASD","Pan"],["Wheel","Zoom"],["Q E","Layer"],["Click","Track"],["F","Fit"],["C","Recenter"]]
+	if layer==1:keys.append(["RS ↔" if inputs.pad else "PgUp PgDn","Slice"])
+	var p:=Vector2(32,span.y-32)
+	for item in keys:
+		var wid:=measure(item[0],18,strong)+18.
+		draw_rect(Rect2(p-Vector2(0,14),Vector2(wid,28.)),CERAMIC)
+		copy(p+Vector2(wid*.5,0),item[0],18,GRAPHITE,strong,.5)
+		p.x+=wid+10.
+		copy(p,item[1],20,CERAMIC)
+		p.x+=measure(item[1],20)+36.

@@ -1,23 +1,22 @@
-extends "res://scripts/ui/navigator.gd"
+extends "res://scripts/frontier/ui/atlas_console.gd"
 const CHART:=preload("res://shaders/survey_chart.gdshader")
-const Readouts:=preload("res://scripts/frontier/ui/readouts.gd")
-const MODES:=["Survey","Caves","Power","Freight","Pressure","Sites"]
-var w:Node
-var origin:=Vector2.ZERO
-var metres:=1.
-var layer:=0
-var level:=0.
-var area_map:=Rect2()
 var sheet:=ColorRect.new()
 var shader:=ShaderMaterial.new()
 var panning:=false
 var marks:=[]
-var rows:=[]
-var cursor:=-1
-var first:=0
 var _next_refresh:=0.
 var _gallery_pin:=false
-var _pad:=Vector2.ZERO
+var _grip:=MOUSE_BUTTON_NONE
+var _press:=Vector2.ZERO
+var _dragged:=false
+var _labels:Array[Rect2]=[]
+var _pending:=[]
+var _focus:={}
+var _pulse_seen:Dictionary={}
+var _spacing:=100.
+var _interval:=5.
+var _fit_on_draw:=false
+var _readout_hits:=[]
 
 func setup(owner:Node)->void:
 	w=owner
@@ -37,11 +36,18 @@ func open()->void:
 	show()
 	clear_page()
 	panning=false
-	_pad=Vector2.ZERO
+	_grip=MOUSE_BUTTON_NONE
+	_bounds()
 	origin=_xz(w.actor.position)
 	level=w.actor.position.y
 	metres=1.25
+	var fresh:bool=w.pulse>0. and not is_same(_pulse_seen,w.readings) and not w.readings.is_empty()
+	if fresh:
+		_pulse_seen=w.readings
+		layer=0
 	_refresh_sidebar(true)
+	_fit_on_draw=fresh
+	if fresh:_fit()
 	w.set_pointer(true)
 
 func back()->void:
@@ -50,10 +56,31 @@ func back()->void:
 
 func _screen(p:Vector3)->Vector2:return area_map.get_center()+(_xz(p)-origin)/metres
 
-func _zoom(by:float)->void:
-	metres=clampf(metres*by,.088,23.)
+func _fit()->void:
+	var footprint:=Rect2(_xz(w.actor.position),Vector2.ZERO)
+	for row in rows:footprint=footprint.expand(_xz(row.pos))
+	if not w.pilot.pin.is_empty() and (layer!=0 or rows.is_empty()):
+		footprint=footprint.expand(_xz(w.pilot.pin.pos))
+	origin=footprint.get_center()
+	metres=clampf(maxf(footprint.size.x/(area_map.size.x-172.),footprint.size.y/(area_map.size.y-252.)),.18,32.)
+	if rows.is_empty() and w.pilot.pin.is_empty():metres=1.25
+	cursor=-1
+
+func _home()->void:
+	origin=_xz(w.actor.position)
+	level=w.actor.position.y
+	cursor=-1
+
+func _zoom(by:float,anchor:=Vector2.INF)->void:
+	var previous:=metres
+	metres=clampf(metres*by,.088,32.)
+	if area_map.has_point(anchor):
+		origin=(origin+(anchor-area_map.get_center())*(previous-metres)).clamp(Vector2.ONE*-8000,Vector2.ONE*8000)
+		cursor=-1
 
 func _pan(by:Vector2)->void:
+	if by.length_squared()<.000001:return
+	cursor=-1
 	origin=(origin+by*metres).clamp(Vector2.ONE*-8000,Vector2.ONE*8000)
 
 func _process(dt:float)->void:
@@ -74,10 +101,11 @@ func _refresh_sidebar(reset:=false)->void:
 		first=0
 	rows=Readouts.status(w,layer)
 	cursor=mini(cursor,rows.size()-1)
-	if first>=rows.size():first=maxi(0,rows.size()-3)
+	if first>=rows.size():first=maxi(0,rows.size()-1)/3*3
 	_next_refresh=.5
 
 func _layer(id:int)->void:
+	_fit_on_draw=false
 	layer=posmod(id,MODES.size())
 	_refresh_sidebar(true)
 
@@ -92,13 +120,14 @@ func _select(dir:int)->void:
 	queue_redraw()
 
 func _page(dir:int)->void:
-	if rows.is_empty():return
+	if rows.size()<=3:return
 	var pages:=ceili(float(rows.size())/3.)
 	first=posmod(first/3+dir,pages)*3
 	cursor=first
 
 func _track(i:int)->void:
 	if i<0 or i>=rows.size():return
+	_fit_on_draw=false
 	cursor=i
 	var row:Dictionary=rows[i]
 	w.pilot.pin=row.get("pin",{"pos":row.pos,"name":row.name}).duplicate()
@@ -112,35 +141,24 @@ func _track(i:int)->void:
 		var bounds:Rect2=w.freight.trace.bounds
 		origin=bounds.get_center()
 		metres=clampf(1.2*maxf(bounds.size.x/area_map.size.x,bounds.size.y/area_map.size.y),.15,32.)
-	tip("Tracking   /   "+str(row.name))
 	effect("submit")
 
-func _sidebar(x:float)->void:
-	var title:String=Readouts.HEADINGS[layer]
-	if layer==0:title+="     /     "+w.item(w.pilot.preferred).to_upper()
-	elif layer==2:title+="    /    GEN · LOAD"
-	if rows.size()>3:
-		action_button(Rect2(x+309,90,45,42),"‹","prev")
-		action_button(Rect2(x+365,90,45,42),"›","next")
-		copy(Vector2(x+249,111),"%d/%d"%[1+first/3,ceili(float(rows.size())/3.)],17,SUB,SMALL)
-	clipped(Vector2(x,111),title,19,238 if rows.size()>3 else 403,COPPER,SMALL)
-	for i in range(first,mini(rows.size(),first+3)):
-		var row:Dictionary=rows[i]
-		var card:=Rect2(x,153+88*(i-first),410,78)
-		var key:="readout/"+str(i)
-		draw_rect(card,Color("24404d") if hovered==key or cursor==i else NAVY)
-		area(card,key)
-		var tint:=WARN if row.alarm else OKAY
-		if cursor==i or row.alarm:line(card.position,card.position+Vector2(0,card.size.y),tint,3.)
-		clipped(card.position+Vector2(15,24),row.name,23,380,PAPER,strong)
-		clipped(card.position+Vector2(15,55),row.detail,18,380,WARN if row.alarm else TEXT,SMALL)
-	if rows.is_empty():paragraph(Vector2(x,172),Readouts.EMPTY[layer],22,404,TEXT)
-	else:copy(Vector2(x,429),"D-pad  ↑ ↓    Select     A    Track" if inputs.pad else "↑ ↓    Select     Enter    Track",16,SUB,SMALL)
-
-func scroll_list(step:int)->void:_zoom(pow(1.45,step))
+func scroll_list(step:int)->void:
+	if pointer.x>area_map.end.x and pointer.y>108.:
+		_page(step)
+	else:_zoom(pow(1.35,step),pointer)
 
 func _pin(point:Vector2)->void:
+	for hit_area in _readout_hits:
+		if hit_area.rect.has_point(point):
+			cursor=-1
+			w.pilot.pin=hit_area.pin.duplicate()
+			effect("submit")
+			return
 	var p:=origin+(point-area_map.get_center())*metres
+	if absf(p.x)>8000 or absf(p.y)>8000:
+		tip("Outside the survey area")
+		return
 	var pin:={"name":"Waypoint","pos":w.geo.ground(p)}
 	var distance:=33.
 	for m in marks:
@@ -148,15 +166,20 @@ func _pin(point:Vector2)->void:
 		if d<distance:
 			pin=m
 			distance=d
+	cursor=-1
 	w.pilot.pin=pin.duplicate()
 	effect("submit")
-	tip(pin.name+"   •   Tracking on visor")
 
 func accept(id:="",point:=Vector2.ZERO)->void:
 	match id:
 		"back":back()
 		"clear":w.pilot.pin={}
-		"center":origin=_xz(w.actor.position)
+		"center":_home()
+		"fit":_fit()
+		"layer-prev":change_tab(-1)
+		"layer-next":change_tab(1)
+		"slice-up":level+=5.
+		"slice-down":level-=5.
 		"in":_zoom(.67)
 		"out":_zoom(1.5)
 		"chart":_pin(point)
@@ -175,11 +198,28 @@ func intercept(event:InputEvent)->bool:
 	if close_shortcut(event,"map"):
 		back()
 		return true
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_MIDDLE:
-		panning=event.pressed
-		return true
+	if (event is InputEventKey or event is InputEventJoypadButton) and event.pressed:_clear_pointer()
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_MIDDLE]:
+		var point:Vector2=event.position/units
+		if event.pressed and hit(point).get("id","")=="chart":
+			_grip=event.button_index
+			_press=point
+			_dragged=false
+			panning=true
+			cursor=-1
+			return true
+		if not event.pressed and _grip==event.button_index:
+			panning=false
+			_grip=MOUSE_BUTTON_NONE
+			if event.button_index==MOUSE_BUTTON_LEFT and not _dragged and point.distance_to(_press)<6. and area_map.has_point(point):
+				_pin(point)
+			return true
 	if panning and event is InputEventMouseMotion:
-		_pan(-event.relative/units)
+		pointer=event.position/units
+		if not _dragged and pointer.distance_to(_press)>5.:
+			_dragged=true
+			_pan(_press-pointer)
+		elif _dragged:_pan(-event.relative/units)
 		return true
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
@@ -187,7 +227,10 @@ func intercept(event:InputEvent)->bool:
 			KEY_DOWN:_select(1)
 			KEY_MINUS:_zoom(1.4)
 			KEY_EQUAL:_zoom(.72)
-			KEY_C:origin=_xz(w.actor.position)
+			KEY_C:_home()
+			KEY_F:_fit()
+			KEY_LEFT:_page(-1)
+			KEY_RIGHT:_page(1)
 			KEY_PAGEUP:level+=5.
 			KEY_PAGEDOWN:level-=5.
 			_:return false
@@ -195,23 +238,15 @@ func intercept(event:InputEvent)->bool:
 	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:
 		_select(1 if event.button_index==JOY_BUTTON_DPAD_DOWN else -1)
 		return true
-	if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y:
-		origin=_xz(w.actor.position)
+	if event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_Y:_home()
+			JOY_BUTTON_RIGHT_STICK:_fit()
+			JOY_BUTTON_DPAD_LEFT:_page(-1)
+			JOY_BUTTON_DPAD_RIGHT:_page(1)
+			_:return false
 		return true
 	return false
-
-func _spot(point:Vector3,label:String,ink:Color,r:=6.,draw_label:=true,pin:Dictionary={})->void:
-	var p:=_screen(point)
-	if not area_map.grow(-14).has_point(p):return
-	marks.append({"pos":point,"name":label} if pin.is_empty() else pin)
-	draw_circle(p,r+2,INK)
-	draw_circle(p,r,ink)
-	if draw_label and p.x<area_map.end.x-110:clipped(p+Vector2(r+7,0),label,17,minf(area_map.end.x-p.x-15,208),ink,strong)
-
-func _line(a:Vector3,b:Vector3,ink:Color)->void:
-	var p:=_screen(a)
-	var q:=_screen(b)
-	if area_map.has_point(p) and area_map.has_point(q):line(p,q,ink,2.)
 
 func _gallery(c:Dictionary)->void:
 	var seen:bool=w.pilot.visited.has(c.name)
@@ -228,7 +263,7 @@ func _gallery(c:Dictionary)->void:
 	_gallery_stop(c.exit,c.name+"   /   Exit",OKAY,c.center,metres<.65)
 	_gallery_stop(Readouts.Cavern.station(c,w.geo.bed),c.formation,COPPER,c.center,metres<.55)
 
-func _gallery_stop(point:Vector3,label:String,tint:Color,center:Vector3,caption:bool)->void:
+func _gallery_stop(point:Vector3,label:String,tint:Color,_centre:Vector3,caption:bool)->void:
 	var pixel:=_screen(point)
 	if not area_map.grow(-14.).has_point(pixel):return
 	var pinned:bool=w.pilot.pin.get("pos")==point
@@ -236,46 +271,174 @@ func _gallery_stop(point:Vector3,label:String,tint:Color,center:Vector3,caption:
 	_spot(point,label,tint,6.,false)
 	if pinned:draw_circle(pixel,10.,PAPER,false,2.,true)
 	if not (pinned or caption):return
-	var width:=minf(238.,measure(label,18,strong)+22.)
-	var delta:=pixel-_screen(center)
-	var outward:=delta.normalized()
-	var pos:=pixel+outward*16.-Vector2(width,.0)*(.5-.5*outward.x)-Vector2(0.,16.)*(1.-outward.y)
-	pos=pos.clamp(area_map.position+Vector2(3,3),area_map.end-Vector2(width+3,35))
-	draw_rect(Rect2(pos,Vector2(width,32)),Color(INK,.94))
-	clipped(pos+Vector2(11,16),label,18,width-20.,PAPER if pinned else tint,strong)
+	_caption(pixel,label,PAPER if pinned else tint,pinned,15.)
 
-func _draw()->void:
-	layout(Vector2(1450,950))
-	areas.clear()
-	marks.clear()
-	_gallery_pin=false
-	area_map=Rect2(45,152,span.x-540,span.y-248)
+func _spot(point:Vector3,label:String,ink:Color,r:=6.,draw_label:=true,pin:Dictionary={})->void:
+	var p:=_screen(point)
+	if not area_map.grow(-14).has_point(p):return
+	marks.append({"pos":point,"name":label} if pin.is_empty() else pin)
+	draw_circle(p,r+2,RECESS,true,-1.,true)
+	draw_circle(p,r,ink,true,-1.,true)
+	if draw_label and point!=w.pilot.pin.get("pos"):_caption(p,label,ink)
+
+func _caption(p:Vector2,label:String,tint:Color,priority:=false,reach:=13.)->void:
+	if not priority and _pending.size()>100:return
+	var entry:=[p,label,tint,reach]
+	if priority:_pending.push_front(entry)
+	else:_pending.append(entry)
+
+func _typeset()->void:
+	# Reserve complete text rectangles, including the four corners of the
+	# instrument. Losing a low-priority label is preferable to losing a pin.
+	for entry in _pending:
+		var p:Vector2=entry[0]
+		var label:String=entry[1]
+		var width:=minf(275.,measure(label,18,strong)+24.)
+		var reach:float=entry[3]
+		var locations:=[Vector2(reach,-16),Vector2(-reach-width,-16),
+			Vector2(-.5*width,reach),Vector2(-.5*width,-reach-32)]
+		for offset in locations:
+			var rect:=Rect2(p+offset,Vector2(width,32))
+			if not area_map.grow(-6).encloses(rect):continue
+			var available:=true
+			for occupied in _labels:
+				if occupied.intersects(rect.grow(3.)):available=false;break
+			if not available:continue
+			_labels.append(rect)
+			draw_rect(rect,Color("0d1418e8"))
+			clipped(rect.position+Vector2(11,16),label,18,width-22.,entry[2],strong)
+			break
+
+static func _clip(a:Vector2,b:Vector2,frame:Rect2)->PackedVector2Array:
+	# Clip both endpoints. Long routes often cross a highly zoomed map
+	# without either station being visible.
+	var delta:=b-a
+	var lo:=0.
+	var hi:=1.
+	for axis in 2:
+		if absf(delta[axis])<.00001:
+			if a[axis]<frame.position[axis] or a[axis]>frame.end[axis]:return PackedVector2Array()
+			continue
+		var s:float=(frame.position[axis]-a[axis])/delta[axis]
+		var t:float=(frame.end[axis]-a[axis])/delta[axis]
+		lo=maxf(lo,minf(s,t))
+		hi=minf(hi,maxf(s,t))
+		if hi<lo:return PackedVector2Array()
+	return PackedVector2Array([a+delta*lo,a+delta*hi])
+
+func _line(a:Vector3,b:Vector3,ink:Color)->void:
+	var clipped_line:=_clip(_screen(a),_screen(b),area_map.grow(-3))
+	if clipped_line.size()<2:return
+	var width:=4. if layer==1 else 2.
+	line(clipped_line[0],clipped_line[1],Color(RECESS,.62),width+3.)
+	line(clipped_line[0],clipped_line[1],ink,width)
+
+func _reading(row:Dictionary)->void:
+	var pos:=_screen(row.pos)
+	if not area_map.grow(-23.).has_point(pos):return
+	var pinned:bool=w.pilot.pin.get("pos")==row.pos
+	var focused:bool=_focus.get("pos")==row.pos
+	var tint:=SIGNAL if pinned else SEAGLASS
+	marks.append(row.pin)
+	var anchor:=pos
+	var offsets:=[Vector2.ZERO]
+	for i in 8:offsets.append(Vector2.RIGHT.rotated(i*PI*.25)*47.)
+	for offset in offsets:
+		var box:=Rect2(anchor+offset-Vector2.ONE*20,Vector2.ONE*40)
+		if not area_map.grow(-3.).encloses(box):continue
+		var free:=true
+		for zone in _labels:
+			if zone.intersects(box):free=false;break
+		if not free:continue
+		pos=anchor+offset
+		break
+	if pos!=anchor:
+		line(anchor,pos,GRAPHITE,4.)
+		line(anchor,pos,tint,2.)
+		draw_circle(anchor,4.,tint)
+	_readout_hits.append({"rect":Rect2(pos-Vector2.ONE*20,Vector2.ONE*40),"pin":row.pin})
+	draw_circle(pos,18.,RECESS,true,-1.,true)
+	draw_circle(pos,14.,tint,true,-1.,true)
+	copy(pos,str(row.number),20,GRAPHITE,strong,.5)
+	if focused or pinned:draw_circle(pos,21.,CERAMIC,false,2.,true)
+	_labels.append(Rect2(pos-Vector2.ONE*16.,Vector2.ONE*32.))
+	var text:=Sounding.distance(row.pos.distance_to(w.actor.position))
+	_caption(pos,text,tint,true,24.)
+
+func _guide(from:Vector2,to:Vector2,tint:Color)->void:
+	var route:=_clip(from,to,area_map.grow(-6))
+	if route.size()<2:return
+	draw_dashed_line(route[0],route[1],Color(RECESS,.75),5.,10.,true,true)
+	draw_dashed_line(route[0],route[1],tint,2.,10.,true,true)
+
+func _terrain()->void:
+	_spacing=10.
+	for spacing in [10.,20.,50.,100.,200.,500.,1000.,2000.,5000.]:
+		_spacing=spacing
+		if _spacing/metres>=90.:break
+	_interval=.5 if metres<.25 else (2. if metres<.8 else (5. if metres<2. else (10. if metres<5. else (20. if metres<10. else 40.))))
 	sheet.position=area_map.position*units
 	sheet.size=area_map.size*units
 	shader.set_shader_parameter("origin",origin)
 	shader.set_shader_parameter("extent",area_map.size*metres)
-	shader.set_shader_parameter("interval",5. if metres<.5 else (15. if metres<4. else 50.))
+	shader.set_shader_parameter("interval",_interval)
+	shader.set_shader_parameter("grid",_spacing)
 	shader.set_shader_parameter("slice",layer==1)
 	shader.set_shader_parameter("slice_level",level)
-	draw_rect(Rect2(0,0,span.x,area_map.position.y),INK)
-	draw_rect(Rect2(0,0,45,span.y),INK)
-	draw_rect(Rect2(0,area_map.end.y,span.x,96),INK)
-	draw_rect(Rect2(area_map.end.x,0,495,span.y),INK)
-	area(area_map,"chart")
-	copy(Vector2(48,51),"Polar atlas",40,PAPER,strong)
-	copy(Vector2(316,52),"%s     /     %06d"%[w.sector().to_upper(),w.world_seed],19,SUB,SMALL)
-	var tw:=area_map.size.x/MODES.size()
-	for i in MODES.size():
-		action_button(Rect2(45+tw*i,93,tw-6,48),MODES[i],"tab/"+str(i),i==layer)
+
+func _legend()->void:
+	var start:=area_map.position+Vector2(16,16)
+	var end:=area_map.end-Vector2(16,16)
+	var coords:=Rect2(start,Vector2(300.,70.))
+	var scale_line:=Rect2(Vector2(start.x,end.y-75.),Vector2(maxf(282.,_spacing/metres+45.),75.))
+	_labels.append(coords)
+	_labels.append(scale_line)
+	draw_rect(coords,Color(RECESS,.9))
+	var north:=start+Vector2(30,42)
+	copy(north-Vector2(0,26),"N",17,CERAMIC,SMALL,.5)
+	draw_colored_polygon(PackedVector2Array([north+Vector2(0,-16),north+Vector2(11,15),north+Vector2(0,10),north+Vector2(-11,15)]),SIGNAL)
+	line(start+Vector2(60,9),start+Vector2(60,61),RIM)
+	copy(start+Vector2(79,21),"E %+.0f    N %+.0f"%[origin.x,-origin.y],20,CERAMIC,SMALL)
+	var height:float=w.geo.height(origin.x,origin.y)
+	copy(start+Vector2(79,49),"Surface   %+.1f m"%height,18,SUB,strong)
+	draw_rect(scale_line,Color(RECESS,.9))
+	var x:=scale_line.position+Vector2(20,24)
+	var step:=_spacing/metres/4.
+	for i in 4:
+		draw_rect(Rect2(x+Vector2(i*step,0),Vector2(step,6)),CERAMIC if i%2==0 else RIM)
+	for at in [x,x+Vector2(4.*step,0)]:
+		line(at-Vector2(0,7),at+Vector2(0,7),CERAMIC)
+	copy(x+Vector2(0,28),Sounding.distance(_spacing),18,CERAMIC,strong)
+	copy(Vector2(scale_line.end.x-17,x.y+28),"Contours %s m"%str(_interval).trim_suffix(".0"),17,SUB,strong,1.)
+	var tools:=Rect2(end-Vector2(211.,48.),Vector2(211.,48.))
+	_labels.append(tools)
+	draw_rect(tools.grow(4.),RECESS)
+	_button(Rect2(tools.position,Vector2(51.,48.)),"out","less")
+	_button(Rect2(tools.position+Vector2(56.,0),Vector2(51.,48.)),"in","more")
+	_button(Rect2(tools.position+Vector2(112.,0),Vector2(99.,48.)),"fit","","Fit","RS" if inputs.pad else "F")
+	if layer==1:
+		var bar:=Rect2(Vector2(end.x-371,start.y),Vector2(371,83))
+		_labels.append(bar)
+		draw_rect(bar,Color(RECESS,.94))
+		var tag:=bar.position+Vector2(17,24)
+		copy(tag,"Slice    %+.0f m"%level,22,CERAMIC,strong)
+		copy(tag+Vector2(0,33),"Main gallery",18,OKAY,strong)
+		copy(tag+Vector2(136,33),"Branches",18,COPPER,strong)
+		_button(Rect2(bar.position+Vector2(248,16),Vector2(48.,50.)),"slice-down","less")
+		_button(Rect2(bar.position+Vector2(305,16),Vector2(48.,50.)),"slice-up","more")
+
+func _locations()->void:
+	var current:Dictionary=w.pilot.pin
+	if not current.is_empty():_guide(_screen(w.actor.position),_screen(current.pos),SIGNAL)
+	if not _focus.is_empty() and current.get("pos")!=_focus.pos:
+		_guide(_screen(w.actor.position),_screen(_focus.pos),SEAGLASS)
 	_spot(w.geo.spawn,"Nadir",SUB)
-	for p in w.caches.values():_spot(p.pos,"Cache",WARN)
+	for p in w.caches.values():_spot(p.pos,"Recovery" if p.get("rescue",false) else "Cargo",WARN)
 	if layer==0:
 		for k in w.pilot.visited:
 			if k is String and w.geo.survey.catalog.has(k):
 				var d:Dictionary=w.geo.survey.catalog[k]
-				if d.amount!=0:_spot(d.pos,d.name,OKAY,4,metres<1.)
-		for d in w.returns:
-			if d.amount!=0:_spot(d.pos,d.name,OKAY)
+				if d.amount!=0 and k not in w.readings:_spot(d.pos,d.name,OKAY,4,metres<1.,d)
 	elif layer==1:
 		for cave in Readouts.galleries(w):_gallery(cave)
 		for op in w.geo.snapshot().edits:
@@ -286,6 +449,8 @@ func _draw()->void:
 			for i in range(1,link.path.size()):_line(link.path[i-1],link.path[i],OKAY if link.enabled else ERROR)
 		if layer==3:w.freight.draw_map(self)
 	for site in w.works.sites.values():
+		var point:=_screen(site.pos)
+		if not area_map.grow(-8).has_point(point):continue
 		var id:int=site.id
 		var ink:=PAPER
 		match layer:
@@ -297,35 +462,61 @@ func _draw()->void:
 			4:
 				if id not in w.hab.pieces:continue
 				ink=OKAY if w.hab.inspect(id).get("safe",false) else WARN
-		_spot(site.pos,w.works.cards[site.kind].name,ink,5,metres<.35 or site.kind=="hearth")
-	if not _gallery_pin and not w.pilot.pin.is_empty():
-		var highlighted:Dictionary=w.pilot.pin
-		var caption:=true
-		for m in marks:
-			if not m.has("trace") and m.name==highlighted.name and _screen(m.pos).distance_to(_screen(highlighted.pos))<90.:
-				caption=false
-				break
-		_spot(highlighted.pos,highlighted.name,COPPER,9,caption,highlighted)
+		if layer in [4,5] and metres<.9:
+			var dim:Vector3=w.works.dimensions(site)
+			var size:=Vector2(dim.x,dim.z)/metres
+			var patch:=area_map.intersection(Rect2(point-size*.5,size))
+			if patch.has_area():
+				draw_rect(patch,Color(ink,.14))
+				draw_rect(patch,Color(ink,.56),false,1.)
+		_spot(site.pos,w.works.site_name(id),ink,5,metres<.35 or site.kind=="hearth")
+	if layer==0:
+		var pilot:=_screen(w.actor.position)
+		_labels.append(Rect2(pilot-Vector2.ONE*18,Vector2.ONE*36))
+		for row in rows:_reading(row)
+	if not _gallery_pin and not current.is_empty() and not (layer==0 and w.readings.has(current.get("id"))):
+		var p:=_screen(current.pos)
+		_spot(current.pos,current.name,SIGNAL,8.,false,current)
+		if area_map.grow(-17.).has_point(p):
+			draw_circle(p,14.,SIGNAL,false,2.,true)
+			_caption(p,current.name,SIGNAL,true,19.)
+	if not _focus.is_empty() and layer!=0:
+		var p:=_screen(_focus.pos)
+		if area_map.grow(-23.).has_point(p):draw_circle(p,20.,CERAMIC,false,2.,true)
 	var player:=_screen(w.actor.position)
-	if area_map.has_point(player):chevron(player,Vector2.UP.rotated(-w.actor.yaw),12.,PAPER,6.)
+	if area_map.grow(-17.).has_point(player):
+		var heading:=Vector2.UP.rotated(-w.actor.yaw)
+		draw_circle(player,16.,RECESS,true,-1.,true)
+		chevron(player,heading,9.,CERAMIC,4.)
+		_labels.append(Rect2(player-Vector2.ONE*14,Vector2.ONE*28))
 	var cross:=area_map.get_center()
 	for i in 4:
 		var v:=Vector2.UP.rotated(i*PI*.5)
-		line(cross+v*6.,cross+v*19.,PAPER,1.5)
-	var x:=area_map.end.x+34
-	action_button(Rect2(span.x-194,25,150,52),"Back","back")
-	_sidebar(x)
-	copy(Vector2(x,464),"TRACKING",19,COPPER,SMALL)
-	clipped(Vector2(x,497),w.pilot.pin.get("name","No active pin"),25,403,PAPER,strong)
-	action_button(Rect2(x,547,194,54),"Clear pin","clear")
-	action_button(Rect2(x+210,547,200,54),"Recenter","center")
-	action_button(Rect2(x,625,194,54),"Zoom in","in")
-	action_button(Rect2(x+210,625,200,54),"Zoom out","out")
-	copy(Vector2(x,741),"%+.0f E   %+.0f N   %.1f m/px"%[origin.x,-origin.y,metres],18,SUB,SMALL)
-	if layer==1:
-		copy(Vector2(x,786),"Slice  %+.0f m    /    "%level+("RS left · right" if inputs.pad else "PgUp · PgDn"),19,OKAY)
-		copy(Vector2(x,821),"Main gallery",17,OKAY,SMALL)
-		copy(Vector2(x+175,821),"Side passages",17,COPPER,SMALL)
-	var help:="LS Pan    RS Zoom / depth    LB RB Layer    A Track    X Clear    Y Recenter" if inputs.pad else "WASD or middle drag   Pan       Wheel   Zoom       Q / E   Layer       Click   Track       C   Recenter"
-	copy(Vector2(48,span.y-45),help,21,TEXT)
+		line(cross+v*17.,cross+v*27.,RECESS,4.)
+		line(cross+v*17.,cross+v*27.,PAPER,2.)
+
+func _draw()->void:
+	layout(Vector2(1450,950))
+	_bounds()
+	if _fit_on_draw:
+		_fit_on_draw=false
+		_fit()
+	areas.clear()
+	marks.clear()
+	_labels.clear()
+	_pending.clear()
+	_readout_hits.clear()
+	_gallery_pin=false
+	_focus={}
+	for i in range(first,mini(rows.size(),first+3)):
+		if hovered=="readout/"+str(i):_focus=rows[i];break
+	if _focus.is_empty() and cursor>=0 and cursor<rows.size():_focus=rows[cursor]
+	_terrain()
+	_frame()
+	area(area_map,"chart")
+	_locations()
+	_legend()
+	_typeset()
+	_sidebar()
+	_footer()
 	draw_note()
