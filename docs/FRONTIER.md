@@ -124,6 +124,8 @@ Select a survey return on the map to keep its bearing and range below the compas
 
 Use **Shift** or click the left stick to select low range for a loaded descent or a tight turnaround. The **Draw** gauge measures battery power. **Regen** shows power returning to the pack under braking. Changing direction at speed slows the vehicle first. All six hubs need contact for full traction.
 
+An amber gauge shows the actual body lean and a warning when the next turn crosses boulders, a sharp crest or a steep bank. Watch the approach speed and brake early. Terrain assist can use the wheel brakes and hold Kestrel short of a tall rock in high range. If **Boulder stop** appears, reverse and choose another line, or engage low range for deliberate contact. With terrain assist off the warnings remain and you control the brakes.
+
 Park within 12 m of an enabled battery bank. **Shore power** uses surplus generation after grid demand and storage. Switch to **Use reserve** at the parked rover to let it draw from the bank too. The 6 kW discharge limit is shared with the site. An emergency cell transfers 0.94 kWh to the 18 kWh traction pack when there is enough room.
 
 If **Chassis grounded** appears, step out and select **Deploy jacks** on the parked rover. Each stroke uses 0.01 kWh. Board again and drive straight forwards or backwards in a slow crawl. The suspension starts returning to normal after 7 m. Steering across the obstacle can catch the chassis again.

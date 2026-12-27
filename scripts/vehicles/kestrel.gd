@@ -65,6 +65,7 @@ var parked := true
 var assist_enabled := true
 var low_range := false
 var assist_active := false
+var obstacle_stop:=false
 var assist_brake := 0.0
 var terrain_limit_mps := MAX_SPEED
 var terrain_preview:RidgeAssist:
@@ -262,6 +263,7 @@ func recover(at: Transform3D) -> void:
 	jack_stroke=0.
 	_assist.reset()
 	assist_active = false
+	obstacle_stop=false
 	assist_brake = 0.0
 	terrain_limit_mps = MAX_SPEED
 	for i in WHEEL_COUNT:
@@ -332,16 +334,24 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_throttle = move_toward(_throttle, _wanted_throttle, step * 3.7)
 	_steer = move_toward(_steer, _wanted_steer, step * (4.8 if _wanted_steer == 0.0 else 2.7))
 	_brake = move_toward(_brake, _wanted_brake, step * 8.0)
-	if assist_enabled and not parked:
-		assist_brake = _assist.brake(state, _ray, speed_mps)
+	# Countersteering rear axle and an inside/outside Ackermann correction.
+	var curvature := _steer * minf(MAX_CURVATURE, CORNER_ACCEL / maxf(1.0, speed_mps * speed_mps))
+	if not parked and (assist_enabled or _assist.obstacle_scan.is_valid()):
+		var requested:=_assist.brake(state,_ray,speed_mps,-curvature*forward_mps)
+		assist_brake=requested if assist_enabled else 0.
 	else:
 		_assist.reset()
 		assist_brake = 0.0
+	# A near vertical step can lift the belly even at walking speed.
+	# Hold only the normal wheel brakes. Reverse and low gear stay usable.
+	if not assist_enabled or parked or low_range or jacked or _wanted_throttle<=.01:
+		obstacle_stop=false
+	elif _assist.obstruction and _assist.obstacle_distance<=4.8 and forward_mps>1.:
+		obstacle_stop=true
+	if obstacle_stop:assist_brake=1.
 	assist_active = assist_brake > _brake + 0.025 and grounded_wheels > 0
 	terrain_limit_mps = _assist.limit_mps
 	_powertrain()
-	# Countersteering rear axle and an inside/outside Ackermann correction.
-	var curvature := _steer * minf(MAX_CURVATURE, CORNER_ACCEL / maxf(1.0, speed_mps * speed_mps))
 	var space := state.get_space_state()
 	var total_load := 0.0
 	var com := pose * center_of_mass

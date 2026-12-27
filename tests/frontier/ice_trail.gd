@@ -40,11 +40,11 @@ func trail()->bool:
 	var args:=OS.get_cmdline_user_args()
 	if "--board" in args:return true
 	if not await drive_leg([Vector2(148,55),Vector2(134,65),Vector2(117,60),Vector2(101,31)],5.2):return false
-	if not await drive_leg([Vector2(42,-77),Vector2(-7,-149),Vector2(-40,-212),Vector2(-51,-253),Vector2(-137,-309)],8.):return false
+	if not await drive_leg([Vector2(42,-77),Vector2(-7,-149),Vector2(-40,-212),Vector2(-51,-253),Vector2(-137,-314)],8.):return false
 	await capture("113-approach")
 	# Skirt the steep rubble fan to the west. Swing south after clearing
 	# the ridge, then take the long smooth approach to the frost field.
-	if not await drive_leg([Vector2(-169,-311),Vector2(-199,-310),Vector2(-229,-322),
+	if not await drive_leg([Vector2(-169,-316),Vector2(-199,-310),Vector2(-229,-322),
 		Vector2(-252,-340),Vector2(-279,-354),Vector2(-291,-383),Vector2(-308,-449),
 		Vector2(-324,-474),Vector2(-350,-490),Vector2(-412,-509)],6.8):return false
 	if not await drive_leg([Vector2(-439,-523),Vector2(-460,-543),Vector2(-475,-570),

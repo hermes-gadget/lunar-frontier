@@ -14,6 +14,9 @@ var limit_mps := CRUISE
 var bank_degrees:=0.
 var bank_distance:=0.
 var lip_distance:=-1.
+var obstacle_scan:=Callable()
+var obstacle_distance:=-1.
+var obstruction:=false
 var _next_sample := 0.0
 
 
@@ -27,10 +30,12 @@ func _clear_preview() -> void:
 	bank_degrees=0.
 	bank_distance=0.
 	lip_distance=-1.
+	obstacle_distance=-1.
+	obstruction=false
 
 
 func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
-		speed: float) -> float:
+		speed: float,steer_rate:=0.) -> float:
 	if speed < 1.1:
 		reset()
 		return 0.0
@@ -44,6 +49,14 @@ func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
 			var turn:=state.angular_velocity.y
 			if absf(turn)>.115:
 				_on_bend(space,ray,state.transform.origin,direction,speed,turn)
+			if obstacle_scan.is_valid():
+				var sweep:=turn if absf(turn)>absf(steer_rate) else steer_rate
+				# Keep a boulder in view across the steering transient.
+				var hit:Vector3=obstacle_scan.call(state.transform.origin,direction,speed,sweep)
+				obstacle_distance=hit.x
+				obstruction=hit.z>.84
+				if hit.x>=0.:
+					limit_mps=minf(limit_mps,_approach(CRAWL,hit.x,hit.y,speed))
 	if limit_mps >= CRUISE:
 		return 0.0
 	return smoothstep(limit_mps - 0.75, limit_mps + 0.53, speed)
@@ -51,7 +64,8 @@ func brake(state: PhysicsDirectBodyState3D, ray: PhysicsRayQueryParameters3D,
 
 # The vehicle can turn across a steep bank while its current tangent still
 # points down a level road. Extend the measured yaw rate for up to 2.4 s.
-# Only the inclinometer uses this prediction. Braking uses ground on course.
+# This ray sample informs the inclinometer. Braking uses the terrain on
+# course and a separate, continuous sweep against loose boulders.
 func _on_bend(space:PhysicsDirectSpaceState3D,ray:PhysicsRayQueryParameters3D,
 		origin:Vector3,direction:Vector3,speed:float,turn:float) -> void:
 	for seconds:float in [1.2,1.8,2.4]:

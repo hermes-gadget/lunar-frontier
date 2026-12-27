@@ -29,6 +29,7 @@ var _displayed:={}
 var trail:Array[Vector3]=[]
 var trace:=preload("res://scripts/frontier/play/track_log.gd").new()
 var recording:=false
+var terrain_assist:=true
 var chase:=false
 var energy:=1.
 var lamps:=false
@@ -78,6 +79,8 @@ func install(p:Dictionary)->void:
 	_blocked_at=Vector3.INF
 	_tracker=0.
 	rover=Vehicle.new()
+	rover.assist_enabled=terrain_assist
+	if w.geo.has_method("driving_hazard"):rover.terrain_preview.obstacle_scan=w.geo.driving_hazard
 	_displayed.clear()
 	rover.make(w.quality)
 	rover.set_meta("piece_id",vehicle)

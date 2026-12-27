@@ -90,6 +90,36 @@ func invalidate(tiles:Array[Vector2i]=[])->void:
 func spall_mesh()->Mesh:
 	return _rocks[9*4]
 
+func driving_hazard(at:Vector3,heading:Vector3,speed:float,yaw_rate:float)->Vector3:
+	# Test the swept wheel tracks against the collision detail, independent
+	# of graphics settings. Only consider loose rock on this driving level.
+	var nearest:=Vector3(-1.,0.,0.)
+	var reach:=clampf(speed*speed/2.45+speed*.6+10.,16.,74.)
+	var port:=Vector3.UP.cross(heading)
+	for tile in _physical:
+		for row in _zones.get(tile,[]):
+			var pose:Transform3D=row[0]
+			var delta:=pose.origin-at
+			var along:=delta.dot(heading)
+			if along<.1 or along>reach+4.:continue
+			var lateral:=delta.dot(port)
+			if absf(lateral)>18. or absf(delta.y)>3.+along*.65:continue
+			# Use the outside of the vehicle's turn envelope. The steering
+			# can unwind before contact, so retain the tangent as well.
+			var seconds:=minf(along/maxf(1.,speed),2.75)
+			var offset:=clampf(.5*yaw_rate*speed*seconds*seconds,-10.,10.)
+			var miss:=absf(lateral-clampf(lateral,minf(0.,offset),maxf(0.,offset)))
+			if miss>6.:continue
+			var box:AABB=pose*_rocks[row[1]*4].get_aabb()
+			var height:=box.end.y-pose.origin.y
+			if height<.30:continue
+			var radius:=.5*maxf(box.size.x,box.size.z)
+			if miss>radius+1.95:continue
+			var range_m:=maxf(0.,along-radius)
+			if nearest.x>=0. and range_m>=nearest.x:continue
+			nearest=Vector3(range_m,delta.y,height if absf(lateral)<radius+1.45 else 0.)
+	return nearest
+
 
 func settle_foundations(bounds:Array[AABB])->void:
 	# Paid structural pieces break up loose stones in their footprint.

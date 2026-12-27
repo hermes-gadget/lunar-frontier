@@ -22,6 +22,9 @@ var _list_refresh:=0.
 var _tracked:={}
 var _goals:={}
 var _available:={}
+var road_warning:=""
+var _road_advice:=""
+var _road_hold:=0.
 
 func notify(label:String,detail:String,hold:=4.)->void:
 	headline=label
@@ -35,6 +38,11 @@ func radio(text:String,seconds:=5.)->void:
 func _process(dt:float)->void:
 	duration=maxf(0.,duration-dt)
 	radio_t=maxf(0.,radio_t-dt)
+	if w and w.live and w.freight.driving:
+		_monitor_road(dt)
+	else:
+		road_warning=""
+		_road_hold=0.
 	_list_refresh-=dt
 	if w and w.live and not w.pilot.checklist.is_empty():
 		if _list_refresh<=0. or _tracked!=w.pilot.checklist:
@@ -43,6 +51,54 @@ func _process(dt:float)->void:
 			_available=w.works.available(w.actor.position)
 			_list_refresh=.5
 	queue_redraw()
+
+func _monitor_road(dt:float)->void:
+	var car=w.freight.rover
+	var preview=car.terrain_preview
+	var lean:=absf(rad_to_deg(car.roll_angle()))
+	var label:=""
+	var advice:=""
+	if car.obstacle_stop:
+		label="Boulder stop"
+		advice="Reverse  /  %s low"%w.controls.hint("run")
+	elif lean>=13.:
+		label="Lean  %d°"%roundi(lean)
+		advice="Slow and level out"
+	elif preview.obstacle_distance>=0.:
+		var where:="Rock behind" if car.forward_mps<0. else "Boulder"
+		label="%s   %d m"%[where,ceili(preview.obstacle_distance)]
+	elif car.bank_warning():
+		label="Bank %d°   %d m"%[roundi(preview.bank_degrees),ceili(preview.bank_distance)]
+	elif preview.lip_distance>=0.:
+		label="Sharp crest   %d m"%ceili(preview.lip_distance)
+	elif car.assist_active:
+		label="Rough ground"
+	if label=="":
+		_road_hold-=dt
+		if _road_hold<=0. or (car.forward_mps<-.1 and road_warning=="Boulder stop"):road_warning=""
+		return
+	if advice=="":
+		if not car.assist_enabled:advice="Manual braking"
+		elif car.assist_active:advice="Braking   %d km/h"%roundi(car.terrain_limit_mps*3.6)
+		else:advice="Check your line"
+	road_warning=label
+	_road_advice=advice
+	_road_hold=.55
+
+func _inclinometer(at:Vector2)->void:
+	if road_warning=="":return
+	draw_rect(Rect2(at,Vector2(307,71)),Color("07121aef"))
+	draw_rect(Rect2(at,Vector2(4,71)),warn)
+	var hub:=at+Vector2(43,36)
+	var arm:=Vector2.RIGHT.rotated(w.freight.rover.roll_angle())*21.
+	draw_arc(hub,25.,PI,TAU,24,Color(SUB,.9),1.6,true)
+	for side in [-1.,1.]:
+		draw_line(hub+Vector2(22*side,0),hub+Vector2(30*side,0),TEXT,2.,true)
+		draw_circle(hub+arm*side,3.4,warn)
+	draw_line(hub-arm,hub+arm,warn,3.,true)
+	draw_circle(hub,4.,PAPER)
+	clipped(at+Vector2(83,29),road_warning,22,216,warn,strong)
+	clipped(at+Vector2(83,54),_road_advice,18,216,TEXT)
 
 func _parts_list()->void:
 	if w.pilot.checklist.is_empty() or w.freight.riding or w.work.tool!="":return
@@ -326,6 +382,7 @@ func _draw()->void:
 		var info:Dictionary=w.freight.instruments()
 		_meter(p,info.name,"%d km/h"%roundi(info.speed*3.6),absf(info.speed)/16.,PAPER)
 		if w.freight.driving:
+			_inclinometer(p+Vector2(-10,-146))
 			var kw:float=w.freight.indicated_kw
 			var flow:="REGEN" if kw<-.1 else "DRAW"
 			copy(p-Vector2(0,46),flow,18,ok if kw<-.1 else TEXT,SMALL,0.,true)

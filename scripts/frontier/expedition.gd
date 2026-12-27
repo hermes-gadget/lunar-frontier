@@ -212,6 +212,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	hab_view.set_quality(level)
 	hab_view.set_lighting(true)
 	net_view.setup(net,level)
+	freight.terrain_assist=data.assist
 	hands.setup(camera,level)
 	lower.set_detail(level)
 	if freight.rover:

@@ -48,7 +48,7 @@
 | F42 | A stalled winding blocked the order for its own coils. | Added queue reordering, then replayed the pilot's order with a save between cycles. |
 | F43 | A straight bearing back from the mine sent the driver across steep ground. | Follow either direction of a recorded drive. Check long trips and multi-route interchanges. |
 | F44 | The delivery counter looked empty with a complete order in the pack. | Split available and sent quantities. Tested the same order at the mine and the depot. |
-| F45 | The independent pilot rolled Kestrel several times crossing broken terrain at high speed. | Recovered with jacks and returned in low range. Measure rollover behaviour and the warnings available to the driver. |
+| F45 | Kestrel could roll past 100° on a turn across a boulder between ground probes. | Added a swept obstacle check, a bank indicator and high-range brake hold. Verified low range, reverse, manual braking and a loaded return. Check unfamiliar slopes on the next pilot run. |
 
 ## Original campaign archive
 

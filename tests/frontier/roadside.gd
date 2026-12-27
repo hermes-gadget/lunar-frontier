@@ -6,11 +6,21 @@ func roadside()->bool:
 	var r:RigidBody3D=w.freight.rover
 	await wait(70)
 	key(KEY_W,true)
-	for i in 30:
+	var stopped:=false
+	for i in 35:
 		await wait(60)
 		print("ROAD  ",r.position,"  ",r.speed_mps,"  rock ",r.blocked_by_rock,"  ",w.visor.headline)
+		if r.obstacle_stop and not stopped and r.speed_mps<.2:
+			stopped=true
+			if not verify(w.visor.road_warning=="Boulder stop","Show cause of stop before contact"):return false
+			if not verify(w.freight.console.gear_code=="D","Keep the dashboard in drive while stopped"):return false
+			await capture("00-stop")
+			await tap(KEY_SHIFT)
+			if not verify(r.low_range and not r.obstacle_stop,"Select crawl to override automatic stop"):return false
 		if w.visor.headline.begins_with("Boulder"):break
 	key(KEY_W,false)
+	if not verify(stopped,"Brake before reaching a solid wall"):return false
+	await tap(KEY_SHIFT)
 	if not verify(w.visor.headline.begins_with("Boulder ahead"),"Identify boulder after sustained contact"):return false
 	await capture("00-blocked")
 	var obstacle:Vector3=r.position-r.basis.z*3.8+Vector3.UP*.71

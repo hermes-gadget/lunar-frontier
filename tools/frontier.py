@@ -39,6 +39,7 @@ FAILURE = re.compile(r"^(?:ERROR:|SCRIPT ERROR:|FAIL |ABORTED)|Leaked instance",
 SIDE_TRIPS = {
     "line": ("duplicate_line",),
     "rollout": ("ride_pin", "road_test", "roadside"),
+    "provisions": ("cornering",),
 }
 
 

@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+Kestrel's loaded turning trial drives at a 3.75 m boulder with 72 kg of frames on board. With just the ground probes it reached 104.77° of roll. On Low the new preview started braking 36.77 m from the centre, stopped 5.26 m from it and limited peak roll to 2.43° on this approach. The driver reversed away. This passed 27 Low checks. On a second road the driver deliberately selected low range, made contact, backed out, split the obstruction and drove through after saving and reloading. That passed 34 Low checks.
+
+The ordinary 1,364 m route now gives a second boulder five more metres of clearance. From `provisions` through `water`, six headless chapters passed 262 checks. The separate 82-check grade test covers disabling the brake while retaining hazard readings. The instrument rig passed 1,071 checks, including the forward display staying in Drive during suspension rebound. The accelerated load and grade trials printed the [T01 job wait](#t01--isolating-the-jolt-warning) and completed.
+
 The district matrix runs all five starts with seeds 115810, 7118 and 601531. It passed 1,837 checks, including paid Hearth parts, breathing, solar mining and 120 sampled paths to the eight primary resources. The longest path measured 7,922 m. The terrain check samples traversability along a route. Extraction at the later seams uses isolated powered test rigs. It does not prove all 120 journeys by rover.
 
 The separate opening replay drove ordinary game controls to a breathable home in all 15 cases, with 742 checks. In Hollow Highlands on seed 601531 the straight walk to the north site ran into a boulder. The eastern site and a detour to the north site both worked.

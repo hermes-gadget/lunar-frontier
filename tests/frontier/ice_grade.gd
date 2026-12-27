@@ -121,6 +121,28 @@ func _overturned():
 	f.free()
 	deck.free()
 
+func _brake_setting()->void:
+	var deck:=_box(Vector3(0,-.5,0),Vector3(90,1,120))
+	var r:=Kestrel.new()
+	r.make(0)
+	root.add_child(r)
+	r.recover(Transform3D(Basis.IDENTITY,Vector3(0,.55,20)))
+	r.terrain_preview.obstacle_scan=func(_at,_direction,_speed,_yaw):return Vector3(3.,0.,1.2)
+	r.assist_enabled=false
+	r.drive(1.,0.,0.,false)
+	await wait(255)
+	verify(r.speed_mps>3. and not r.assist_active and not r.obstacle_stop and r.assist_brake==0.,"Manual driving never engages the obstacle brake")
+	verify(r.terrain_preview.obstruction and r.terrain_preview.obstacle_distance==3.,"Hazard readings in manual mode")
+	r.assist_enabled=true
+	await wait(12)
+	verify(r.obstacle_stop and r.assist_active,"Enable braking mid-drive")
+	r.assist_enabled=false
+	await wait(8)
+	verify(not r.obstacle_stop and r.assist_brake==0.,"Disabling assistance releases hold")
+	r.free()
+	deck.free()
+	await physics_frame
+
 func _standalone():
 	var field:=Region.new()
 	field.configure(WORLD_SEED)
@@ -137,6 +159,7 @@ func _standalone():
 	await _fixture(field,1600.,-1.,true)
 	field.free()
 	await _overturned()
+	await _brake_setting()
 	await process_frame
 	print("Kestrel ice grade   ",checks," checks   ",failures," failures")
 	quit(1 if failures else 0)

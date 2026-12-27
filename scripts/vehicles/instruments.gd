@@ -154,6 +154,9 @@ func sample(delta: float, cockpit_active: bool, drive_request: float, rear_held 
 	if not is_instance_valid(_vehicle):
 		return
 	var velocity := _vehicle.forward_mps
+	# Suspension settling under the obstacle brake is not a gear change.
+	# Otherwise the dashboard swaps to the rear camera during a forward stop.
+	if _vehicle.obstacle_stop and absf(velocity)<.2:velocity=0.
 	gear_code = transmission(_vehicle.parked, velocity, drive_request)
 	if not _render:
 		return

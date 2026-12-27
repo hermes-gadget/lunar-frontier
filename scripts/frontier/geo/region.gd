@@ -81,6 +81,11 @@ func target_rock(eye:Vector3,ray:Vector3,operator:RID=RID(),reach:float=18.)->Di
 	if not _geology:return {}
 	return _geology.target_rock(eye,ray,operator,reach)
 
+func driving_hazard(at:Vector3,heading:Vector3,speed:float,turn:float)->Vector3:
+	# Ignore surface rocks when driving beneath an intact roof.
+	if not _geology or bed.top(at.x,at.z)>at.y+3.:return Vector3(-1.,0.,0.)
+	return _geology.driving_hazard(at,heading,speed,turn)
+
 
 func clear_rock(id:Vector3i)->bool:
 	return _geology!=null and _geology.clear_rock(id)

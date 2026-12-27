@@ -39,6 +39,13 @@ func _run() -> void:
 		rig.sample(.125, true, row[1])
 		check(rig.gear_code == row[2], "Gear at %.3f m/s" % row[0])
 		check(Rig.signed_speed(row[0]) == row[3], "Speed at %.3f m/s" % row[0])
+	rover.obstacle_stop=true
+	rover.forward_mps=-.12
+	rig.sample(.125,true,1.)
+	check(rig.gear_code=="D" and not rig.rear_active,"Brake hold keeps the forward display while the suspension settles")
+	rover.obstacle_stop=false
+	rig.sample(.125,true,-1.)
+	check(rig.gear_code=="R","Back away from the obstacle")
 	for i in range(-20, 21):
 		var c := i / 20. * Rover.MAX_CURVATURE
 		var yaw := PackedFloat32Array()
