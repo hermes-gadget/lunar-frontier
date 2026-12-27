@@ -192,8 +192,8 @@ func _buildings()->void:
 		"Blend breathing gases, package fluid loads and make coolant for demanding machinery.",64,Vector3(4.8,4.3,4.2))
 	_card("radiator","Radiator field","Power","radiator",3,{"radiator":1,"frame":1},.34,
 		"Serves the local power island. Route hot coolant in and recovered coolant out for extra rejection.",64,Vector3(5.8,3.1,3.6))
-	_card("bore","Gallery borer","Production","digger",5,{"truss":1,"motor":1,"controller":1},12.,
-		"Deep extraction and triple-yield shallow mining. Monitor heat and connect radiators.",48)
+	_card("bore","Gallery borer","Production","borer",5,{"truss":1,"motor":1,"controller":1},12.,
+		"Deep extraction and triple-yield shallow mining. Monitor heat and connect radiators.",48,cards.digger.size)
 	_card("roadheader","Mole roadheader","Production","roadheader",5,{"truss":2,"motor":2,"cable":2,"controller":1},18.,
 		"Face the cut. Supply 18 kW from behind and fit radiators. Inspect to tunnel or grade up to 192 m. Loose spoil returns to Earthworks.",0,Vector3(4.8,3.4,5.2))
 	_card("iris","Iris concentrator","Power","iris",5,{"frame":5,"mirror":3,"servo":1,"stirling":1},0.,

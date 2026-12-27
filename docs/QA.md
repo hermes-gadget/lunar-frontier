@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**G12 gallery borer.** The Northglass campaign save passed 16 checks on Low and 15 on High. Both views used the same nickel cycle with no accelerated clock. The work lights illuminate the face with the suit lamp off. High preceded a change to the small secondary inscription and the rake angle on the cutters. The completed revision passed the Low test, 204 borer checks, 2,349 detail checks and 202 network checks. The original footprint and port locations remain available to existing galleries.
+
 **Tank handling.** A local reservoir passed 28 checks headless and 33 at Low. The controller preview showed 8.00 kg at risk for two units of liquid oxygen. Keeping the stock, receiving another unit before confirmation and walking away each prevented any loss. The tank accepted hydrogen only after the final drain. Checks cover duplicate confirmation, untouched batches and dispatch quantities.
 
 **Unfinished orders.** A Low run passed 80 checks, including an empty water supply for an electrolyser. The engineer found the working purifier, marked it on the visor, disabled it and later found the same product second in its queue. The missing count stayed at two throughout. The corresponding headless run passed 69 checks.

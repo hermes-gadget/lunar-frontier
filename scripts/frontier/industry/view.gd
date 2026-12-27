@@ -10,6 +10,7 @@ const Fittings=preload("res://scripts/frontier/industry/fittings.gd")
 const Detail=preload("res://scripts/frontier/industry/detail.gd")
 const Screen=preload("res://scripts/frontier/industry/hearth_screen.gd")
 const Mole=preload("res://scripts/frontier/dig/machine.gd")
+const Borer=preload("res://scripts/frontier/industry/borer.gd")
 const FONT=preload("res://assets/identity/transit.ttf")
 const PROXY:={"cast":"plate","electronics":"processor","refractory":"ceramic","reservoir":"drum","dewar":"tank","cable":"cable"}
 var net:RefCounted
@@ -31,7 +32,9 @@ func setup(model:RefCounted,quality:=1)->void:
 	net=model
 	if _screen and quality!=0:_screen.watch(null,[])
 	if _quality!=quality:
-		for entry in stations.values():Detail.configure(entry.rig,quality)
+		for entry in stations.values():
+			if entry.rig is Borer:entry.rig.set_quality(quality)
+			Detail.configure(entry.rig,quality)
 		for run in runs.values():Detail.configure(run.rig,quality)
 		for rig in insulators.values():Detail.configure(rig,quality)
 	_quality=quality
@@ -82,6 +85,9 @@ func _station(m:Dictionary,preview:=false)->Node3D:
 	elif art=="roadheader":
 		rig=Mole.new()
 		rig.build(preview,_quality)
+	elif art=="borer":
+		rig=Borer.new()
+		rig.build(m.size,preview,_quality)
 	elif art in Old.CARDS:
 		rig=Plant.new()
 		rig.make(art,m.ore,not preview)
@@ -169,7 +175,7 @@ func refresh(eye:Vector3)->void:
 		elif m.kind=="receiver":
 			var orbital:=Vector3(sin(net.clock*.015),.68,-.6).normalized()
 			rig.set_link(rig.basis.inverse()*orbital,2 if m.generation>0. else 1,0.,get_process_delta_time())
-		elif rig is Plant:_sample(rig,m,direction)
+		elif rig is Plant or rig is Borer:_sample(rig,m,direction)
 	for run:Dictionary in runs.values():
 		if run.line.kind in ["belt","lift"]:_traffic(run,eye)
 
@@ -180,6 +186,11 @@ func _sample(rig:Node3D,m:Dictionary,direction:Vector3)->void:
 	elif m.tripped or not m.powered:lamp="fault"
 	elif m.status.begins_with("Needs"):lamp="starved"
 	elif m.status=="Output blocked":lamp="full"
+	if rig is Borer:
+		var phase:float=m.progress
+		if m.running and m.recipe!="":phase=minf(1.,phase+net._pending/net._interval(m,net.recipes[m.recipe]))
+		rig.sample(phase,m.heat,lamp)
+		return
 	var fill:float=float(net.total(m.stock))/maxi(1,m.capacity)
 	var secondary:=0.
 	if m.kind in net.Grid.STORAGE:fill=m.charge/net.Grid.STORAGE[m.kind][0]

@@ -1,0 +1,232 @@
+{
+  "source": "art/borer/borer.blend",
+  "generator": "art/borer/build.py",
+  "blender": "4.5.18 LTS",
+  "units": "metres",
+  "rotation_axis_godot": "Y",
+  "far": {
+    "asset": "borer_far.glb",
+    "triangles": {
+      "Cradle": 3100,
+      "Headstock": 464,
+      "Hatch": 12,
+      "RotorB": 508,
+      "RotorA": 508
+    },
+    "total_triangles": 4592,
+    "surfaces": 5,
+    "godot_positions": {
+      "Cradle": [
+        0,
+        0,
+        0
+      ],
+      "Headstock": [
+        0,
+        0,
+        0
+      ],
+      "Hatch": [
+        0,
+        0,
+        0
+      ],
+      "RotorB": [
+        0,
+        0,
+        -1.6
+      ],
+      "RotorA": [
+        0,
+        0,
+        1.6
+      ]
+    }
+  },
+  "low": {
+    "asset": "borer_low.glb",
+    "triangles": {
+      "Cradle": 17402,
+      "Headstock": 2160,
+      "Hatch": 100,
+      "Pilot": 232,
+      "Work": 144,
+      "RotorB": 2476,
+      "GaugeB": 60,
+      "RotorA": 2476,
+      "GaugeA": 60
+    },
+    "total_triangles": 25110,
+    "surfaces": 9,
+    "godot_positions": {
+      "Cradle": [
+        0,
+        0,
+        0
+      ],
+      "Headstock": [
+        0,
+        0,
+        0
+      ],
+      "Hatch": [
+        0,
+        0,
+        0
+      ],
+      "Pilot": [
+        0,
+        0,
+        0
+      ],
+      "Work": [
+        0,
+        0,
+        0
+      ],
+      "RotorB": [
+        0,
+        0,
+        -1.6
+      ],
+      "GaugeB": [
+        -1.7,
+        2.144,
+        -2.414
+      ],
+      "RotorA": [
+        0,
+        0,
+        1.6
+      ],
+      "GaugeA": [
+        1.7,
+        2.144,
+        2.414
+      ],
+      "RailLeft": [
+        -2.5,
+        1.05,
+        0
+      ],
+      "RailRight": [
+        2.5,
+        1.05,
+        0
+      ],
+      "RailStation": [
+        0,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "PowerPort": [
+        -1.5,
+        5.19,
+        -1.75
+      ],
+      "OperatorPanel": [
+        1.7,
+        1.926,
+        2.465
+      ]
+    }
+  },
+  "high": {
+    "asset": "borer.glb",
+    "triangles": {
+      "Cradle": 80698,
+      "Headstock": 8112,
+      "Hatch": 260,
+      "Pilot": 532,
+      "Work": 336,
+      "RotorB": 8156,
+      "GaugeB": 116,
+      "RotorA": 8156,
+      "GaugeA": 116
+    },
+    "total_triangles": 106482,
+    "surfaces": 22,
+    "godot_positions": {
+      "Cradle": [
+        0,
+        0,
+        0
+      ],
+      "Headstock": [
+        0,
+        0,
+        0
+      ],
+      "Hatch": [
+        0,
+        0,
+        0
+      ],
+      "Pilot": [
+        0,
+        0,
+        0
+      ],
+      "Work": [
+        0,
+        0,
+        0
+      ],
+      "RotorB": [
+        0,
+        0,
+        -1.6
+      ],
+      "GaugeB": [
+        -1.7,
+        2.144,
+        -2.414
+      ],
+      "RotorA": [
+        0,
+        0,
+        1.6
+      ],
+      "GaugeA": [
+        1.7,
+        2.144,
+        2.414
+      ],
+      "RailLeft": [
+        -2.5,
+        1.05,
+        0
+      ],
+      "RailRight": [
+        2.5,
+        1.05,
+        0
+      ],
+      "RailStation": [
+        0,
+        1.05,
+        0
+      ],
+      "LoadPad": [
+        0,
+        1.35,
+        0
+      ],
+      "PowerPort": [
+        -1.5,
+        5.19,
+        -1.75
+      ],
+      "OperatorPanel": [
+        1.7,
+        1.926,
+        2.465
+      ]
+    }
+  }
+}
