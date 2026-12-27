@@ -2,6 +2,10 @@
 
 ## Expansion 2.0 • first integration
 
+The district matrix runs all five starts with seeds 115810, 7118 and 601531. It passed 1,837 checks, including paid Hearth parts, breathing, solar mining and 120 sampled paths to the eight primary resources. The longest path measured 7,922 m. The terrain check samples traversability along a route. Extraction at the later seams uses isolated powered test rigs. It does not prove all 120 journeys by rover.
+
+The separate opening replay drove ordinary game controls to a breathable home in all 15 cases, with 742 checks. In Hollow Highlands on seed 601531 the straight walk to the north site ran into a boulder. The eastern site and a detour to the north site both worked.
+
 The two stages between `return` and `water` passed 142 Low and 138 headless checks. During workshop fabrication the suit warning interrupted the shift at 30%. The engineer walked back, cycled through H01 and topped up before returning to connect the purifier and electrolyser. Two ice made four water. Two went into the six sterile water packs and one into electrolysis. One water and one hydrogen remained. The depot supplied the exact programme order and retained one spare oxygen cartridge. The receipt and Connected Settlements objective survived reload.
 
 The shipment page replay uses the independent pilot's Era 05 manual save at the ilmenite seam and quicksave at depot 014. At 2,515 m from the nearest handover it offered a pin and left cargo alone. At the depot the page showed four carried controllers and two shields, with zero sent. The two controller-driven Low replays passed 13 and 20 checks including a reload into Beneath the Surface. The 73-check transaction suite covers the exact 13 m boundary, partial deliveries from two stores, pack-first spending, excess return and duplicate handovers.
