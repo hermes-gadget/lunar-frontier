@@ -194,6 +194,28 @@ func _cabin()->Dictionary:
 		_air=w.hab.inspect(id)
 	return _air
 
+func _flight_meter(at:Vector2)->Rect2:
+	var jet=w.flight_pack
+	var remaining:float=w.pilot.propellant
+	var tone:=warn if jet.automatic or remaining<jet.reserve+7. else ok
+	var box:=Rect2(at-Vector2(0,81),Vector2(362,81))
+	_plaque(box,GLASS,9.)
+	var p:=box.position
+	_mark("jet",p+Vector2(24,21),27.,tone)
+	var mode:="Auto-land" if jet.automatic else "Flight pack"
+	copy(p+Vector2(46,20),mode,22,tone,strong)
+	copy(p+Vector2(345,20),"%.1f s"%remaining,22,CERAMIC,SMALL,1.)
+	_ticks(p+Vector2(16,39),330,remaining/180.,tone,44,5.)
+	if not w.unlimited:
+		var x:=p.x+16.+330.*clampf(jet.reserve/180.,0.,1.)
+		draw_rect(Rect2(x-2,p.y+35,4,13),CERAMIC)
+	var height:="No return" if is_inf(jet.height) else ("%.1f m"%jet.height if jet.height<100. else "%.0f m"%jet.height)
+	var speed:float=w.actor.velocity.y
+	var arrow:="Up" if speed>.09 else ("Down" if speed<-.09 else "Hold")
+	copy(p+Vector2(16,62),"AGL  "+height,19,TEXT,SMALL)
+	copy(p+Vector2(345,62),arrow+"  %.1f m/s"%absf(speed),19,TEXT,SMALL,1.)
+	return box
+
 func _vitals()->Rect2:
 	_using_dash=w.freight.driving and not w.freight.chase and w.freight.console.speed_in_view(w.camera,4. if _using_dash else 16.)
 	var left:=20. if _using_dash else 159.
@@ -209,7 +231,7 @@ func _vitals()->Rect2:
 	_drilled(box.end-Vector2(14,12))
 	line(p+Vector2(left-1.,45),p+Vector2(left+196.,45),EDGE,1.5)
 	var load:float=w.pilot.load_kg()
-	var cap:float=w.pilot.load_limit
+	var cap:float=w.flight_pack.LIMIT_KG if w.thrust else w.pilot.load_limit
 	if w.freight.riding:
 		var info:Dictionary=w.freight.instruments()
 		var speed:float=info.speed
@@ -251,8 +273,10 @@ func _vitals()->Rect2:
 			_aux_strip(signpos,"walk",note,warn if urgent else CERAMIC)
 			pad=pad.expand(signpos-Vector2(0,36))
 			signpos.y-=40.
-		if w.thrust or w.pilot.propellant>0.:
-			_aux_strip(signpos,"jet","Flight    %.0f s"%w.pilot.propellant,warn if w.thrust else ok,w.pilot.propellant/180.)
+		if w.thrust:
+			pad=pad.merge(_flight_meter(signpos))
+		elif w.pilot.propellant>0.:
+			_aux_strip(signpos,"jet","Flight    %.0f s"%w.pilot.propellant,ok,w.pilot.propellant/180.)
 			pad=pad.expand(signpos-Vector2(0,43))
 		var mode:="EVA   /   VACUUM"
 		if w.actor.crouched:mode="EVA   /   CROUCH"

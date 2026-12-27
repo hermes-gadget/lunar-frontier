@@ -164,6 +164,8 @@
 | F158 | Paid Sandbox retained a full cartridge on the parts receipt after commissioning. A partly used Hearth could vent 236 units and still return the pack. | Retire the bottle when admitting its contents. Repair old receipts on load. Recover one paid unit only from 300 actual units of air and show any venting on all removal paths. |
 | F159 | Bindings could obscure a new selection with the previous fixed-control warning. Shared inputs and swaps gave little indication of the resulting layout. | Draw the saved assignments beside the action, keep the fixed reason with its row, and show the resulting swap. Test the remapped input in play and check the scaled 4:3 footer. |
 | F160 | At −7,968 m a vertical ray could miss both the floor and the ceiling at a gallery tile join before and after reload. | Overlap the outer collision vertices by a millimetre per tile. Probe the centre of every join and its immediate neighbours at all four corners across streaming and save/load. |
+| F161 | The previous 12-second rule emptied a pack carrying 5 kg of cargo 124.81 m above Landing Bench and caused a 20.13 m/s impact. | Compute the reserve from clearance, inertia and available acceleration. Coast to the braking point and limit the final impulse to remaining fuel. Test a quick save during descent, actual deck collision and manual cutoff. |
+| F162 | Equipment could select a nearer oxygen tank while a full hydrogen tank was in range. Refuelling from a particular tank could also target a different one. | Respect the selected reservoir. Inventory looks for the nearest stocked hydrogen tank within 12 m. Check the before and after contents of three reservoirs. |
 
 ## Original campaign archive
 

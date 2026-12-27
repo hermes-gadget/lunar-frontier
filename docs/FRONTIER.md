@@ -20,6 +20,14 @@ For a construction experiment, choose Sandbox. The catalogue opens immediately. 
 
 EVA boots and Kestrel tyres leave temporary impressions in the soil. The particle setting controls their range and density along with the dust thrown by each step and wheel. Off releases the track buffers. Use a map pin or a route recording for navigation across saves.
 
+### Use the EVA flight pack
+
+Research **Orbital engineering** at a working lab. Stand within 12 m of a hydrogen reservoir. **Inventory → Equipment → Flight pack → Refuel** uses the nearest tank with hydrogen. The tank’s own **Refuel** command draws only from that tank. One batch provides 30 seconds of hover. The full pack holds 180 seconds.
+
+Stay at or below 90 kg of cargo. Switch on the pack from the tool wheel or the equipment page. Use Jump to climb and Precision to descend. Release the controls to brake and hover. You can switch off thrust in the air. Your existing speed carries you until you brake or land.
+
+Read **AGL** as the height of your boots above the nearest solid surface below, including a roof or a cave floor. The white tick on the fuel bar marks the reserve needed for landing. Greater height, drift and mass can move that tick well above 12 seconds. Choose a clear patch early. At the mark the pack takes over, slows sideways motion, coasts and brakes for the surface below. A cliff edge, a sudden obstruction or switching off thrust can still cause a hard landing.
+
 ## Survey and gather
 
 Open **Field desk → Field manual** for a drawing of any step. Search for a material, a control or a symptom such as a stuck hatch. The **Source**, **Uses** and **Stock** views can take you from an ingredient to a scan, a recipe, a vehicle, a building, a connection or a programme shipment. Back returns to the same drawing.

@@ -484,7 +484,7 @@ func invoke(b,k:String,aux:bool)->void:
 				"cell","air":_supply(b,k,aux)
 				"rename":b.lettering.begin(b,"Wayfinding sign" if w.works.sites[id].kind=="sign" else "Site name",w.works.site_name(id),24,w.works.rename.bind(id))
 				"paint":w.works.paint_site(id,-1 if aux else 1)
-				"fuel":b.tip(w.ops.fuel())
+				"fuel":b.tip(w.ops.fuel(id))
 				"prime":b.tip(w.ops.prime(id))
 				"hull":
 					w.pilot.pin={"name":"Leak","pos":w.hab.inspect(id).leak}

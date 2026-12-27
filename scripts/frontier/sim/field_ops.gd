@@ -416,11 +416,25 @@ func prime(id:int)->String:
 	m.charge+=spec[3]
 	return "Emergency cell fitted · %.2f kWh stored"%m.charge
 
-func fuel()->String:
+func fuel(id:=0)->String:
 	if not w.sandbox and not w.career.has("orbit"):return "Research orbital engineering first"
 	if w.pilot.propellant>=179.9:return "Flight pack full"
-	var id:int=w.works.nearest("tank",w.actor.position,12.)
-	if not id and not w.unlimited:return "Stand beside a hydrogen reservoir"
+	# A tank's own Refuel action only ever opens that tank. The pack
+	# can find a charged tank behind an empty or oxygen-filled one.
+	if not w.unlimited:
+		var best:=144.
+		if id:
+			var tank:Dictionary=w.net.machines.get(id,{})
+			if tank.get("kind")!="tank" or w.actor.position.distance_squared_to(tank.pos)>best:
+				return "Stand within 12 m of this reservoir"
+		else:
+			for m in w.net.machines.values():
+				if m.kind!="tank" or m.stock.get("hydrogen",0)<=0:continue
+				var dist:float=w.actor.position.distance_squared_to(m.pos)
+				if dist<best or (dist==best and (not id or m.id<id)):
+					best=dist
+					id=m.id
+			if not id:return "Need a tank with hydrogen within 12 m"
 	var n:=ceili((180.-w.pilot.propellant)/30.)
 	if not w.unlimited:n=w.net.withdraw(id,"hydrogen",n)
 	if not n:return "Reservoir needs hydrogen"

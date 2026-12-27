@@ -266,7 +266,7 @@ func populate(b)->void:
 			elif b.tab==1:
 				b.row("cell","Emergency cell","%d carried"%w.pilot.cargo.get("cell",0),"Refill your lamp and cutter battery. Your suit also recharges inside a breathable habitat.","Fit cell")
 				b.row("gas","Gas cartridge","%d carried"%w.pilot.cargo.get("cartridge",0),"Restore the EVA oxygen reserve. Keep one cartridge for your first Hearth.","Use cartridge")
-				b.row("thrust","Flight pack","%.0f / 180 s"%w.pilot.propellant,"Unlock orbital engineering at a lab. Carry under 90 kg and fill your pack at a hydrogen reservoir. Climb with Jump, descend with Precision.","Toggle flight","Refuel")
+				b.row("thrust","Flight pack","%.0f / 180 s"%w.pilot.propellant,"Research orbital engineering. Carry up to 90 kg. Refuel within 12 m of a hydrogen tank. Jump climbs, Precision descends. The white mark reserves fuel for landing.","Toggle flight","Refuel")
 				b.row("craft","Portable fabricator","Hand tooling","Make basic parts from rock samples.","Fabricate")
 				w.return_walk.update(w,true)
 				b.row("walk","Return on foot",w.return_walk.summary(),w.return_walk.detail(w),"Mark entrance" if w.return_walk.safe else "Mark landmark")

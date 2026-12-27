@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The flight pack now reads floor distance in caves and above structures, estimates fuel for braking from the current height, velocity and payload, and warns before taking over. Descent can coast without burning gas. The pilot retains a manual cutoff. Reserving gas for a landing survives a save.
+
 Underground collision extends one millimetre past the outer edge of a terrain tile. Neighbouring galleries now meet at the surveyed corners even when Jolt rounds the two meshes in opposite directions. Saved edits and visible geometry are unchanged.
 
 Bindings now shows the assigned button, the other control in a swap and the action which actually owns a shared shortcut. Graphics compares the internal and display resolutions. Accessibility previews each colour pair on real status marks.

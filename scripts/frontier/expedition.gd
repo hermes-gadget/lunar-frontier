@@ -65,6 +65,7 @@ var descent:=0.
 var fast:=0
 var free_look:=true
 var thrust:=false
+var flight_pack:=preload("res://scripts/frontier/play/flight_pack.gd").new()
 var caches:={}
 var pulse:=0.
 var returns:=[]
@@ -258,7 +259,8 @@ func snapshot()->Dictionary:
 		"geography":geo.snapshot(),"construction":works.snapshot(),"industry":net.snapshot(),
 		"hab":hab.save(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
 		"crew":crew.staff,"caches":caches,"ops":ops.snapshot(),"channel":channel.snapshot(),
-		"flight_kj":commission.flight_kj,"thrust":thrust,"descent":descent,"pending":_sim_dt,"seams":wheel.seam}
+		"flight_kj":commission.flight_kj,"thrust":thrust,"auto_land":thrust and flight_pack.automatic,
+		"descent":descent,"pending":_sim_dt,"seams":wheel.seam}
 
 func restore(s:Dictionary)->void:
 	next_id=s.next_id
@@ -282,6 +284,8 @@ func restore(s:Dictionary)->void:
 	for cache in caches.values():_render_case(cache)
 	channel.restore(s.channel)
 	thrust=s.thrust
+	flight_pack.reset()
+	flight_pack.automatic=thrust and s.get("auto_land",false)
 	descent=s.descent
 	_sim_dt=s.get("pending",0.)
 	wheel.seam=s.get("seams",false)
@@ -427,6 +431,7 @@ func recover(reason:String)->void:
 	work.cancel()
 	wheel.dismiss()
 	thrust=false
+	flight_pack.reset()
 	fast=0
 	ops.cancel_craft()
 	var origin:=actor.position
@@ -772,9 +777,10 @@ func tool_command(key:String)->void:
 		"jet":
 			if not sandbox and not career.has("orbit"):report("Flight unavailable","Research orbital engineering inside a lab")
 			elif not thrust and actor.crouched:report("Stand up before flight","Move clear of overhead equipment")
-			elif not thrust and (pilot.propellant<=0. or pilot.load_kg()>90. or actor.comfortable):report("Flight unavailable","Go outside · load hydrogen · keep cargo under 90 kg")
+			elif not thrust and (pilot.propellant<=0. or pilot.load_kg()>flight_pack.LIMIT_KG or actor.comfortable):report("Flight unavailable","Go outside · load hydrogen · carry up to 90 kg")
 			else:
 				thrust=not thrust
+				flight_pack.reset()
 				report("Flight pack","Thrust enabled · Jump climbs, Precision descends" if thrust else "Thrust off")
 		"mast":work.survey()
 		"dismantle","sample","selection":work.select(key)
@@ -984,6 +990,7 @@ func _simulate(dt:float,suit:=true)->void:
 			audio.one("regulator")
 			if safe:
 				thrust=false
+				flight_pack.reset()
 				if pilot.pin.get("name")=="Hearth · airlock":pilot.pin={}
 				report("Breathable","Suit stowed · recharging")
 			else:report("EVA","Suit sealed")
@@ -1025,35 +1032,6 @@ func _simulate(dt:float,suit:=true)->void:
 		report("Solar event approaching","Solar output will fall · check reserves and standby circuits")
 	elif net.event_in()>120.:_solar_alert=false
 
-func _fly(dt:float,axis:Vector2,active:bool)->void:
-	var payload:=pilot.load_kg()
-	if pilot.propellant<=0 or payload>90. or actor.comfortable:
-		thrust=false
-		return
-	var desired:=Vector3(axis.x,0.,axis.y).rotated(Vector3.UP,actor.yaw)*12.
-	var climb:=0.
-	if active:climb=float(controls.held("jump"))-float(controls.held("slow"))
-	if pilot.propellant<12.:
-		climb=-.25
-		desired=Vector3.ZERO
-	if actor.is_on_floor() and climb<=0.:
-		if pilot.propellant<12.:thrust=false
-		actor.travel(dt,axis,false,false)
-		return
-	var v:=actor.velocity
-	var accel:=5.7*124./(124.+payload)
-	desired.y=climb*6.
-	v.y-=1.62*dt
-	var powered:=v.move_toward(desired,accel*dt)
-	if not unlimited:
-		var fuel:=v.distance_to(powered)/1.62
-		var before:=pilot.propellant
-		pilot.propellant=maxf(0.,before-fuel)
-		if before>=25 and pilot.propellant<25:report("25 s hover reserve","Prepare to land · automatic descent at 12 s")
-	actor.velocity=powered
-	actor.floor_snap_length=.01
-	actor.move_and_slide()
-
 func _pilot(dt:float,active:bool)->void:
 	if freight.riding:
 		freight.drive(dt,active)
@@ -1062,7 +1040,7 @@ func _pilot(dt:float,active:bool)->void:
 	var motion:=active and not work.mast
 	var axis:=controls.walk() if motion else Vector2.ZERO
 	var before:=actor.position
-	if thrust:_fly(dt,axis,motion)
+	if thrust:flight_pack.step(self,dt,axis,motion)
 	else:
 		# A line can cross an existing pipe aisle. Precision adjusts the
 		# projection when placing structures, but a live cable has no grid.
