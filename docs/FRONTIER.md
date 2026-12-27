@@ -2,6 +2,10 @@
 
 ## Touchdown
 
+Select **New expedition**, choose Campaign or Sandbox and select a district on the chart or in the list. Orange marks the current landing site. The light outline follows the location you are inspecting. Confirm the name on the landing button before you descend. **Reroll** changes the seed while keeping your chosen district.
+
+Under **Settings**, click a value to see its choices or adjust it with the arrows. Controls with a lock depend on the rendering method, hardware or another setting. **Apply settings** saves the changes. Confirm a display change only if the new image is usable. Let the countdown run out to restore the previous display.
+
 Campaign starts with a sealed pressure liner, a regulator, a gas cartridge, two emergency cells and a set of suit tools. The Nadir pod is inert. Look for an open bench with a clear arc to the low Sun, room for the ramp and a permanent supply of ore within walking distance. All five districts start without buildings. The seed changes small discoveries while the main seams remain in place.
 
 For a construction experiment, choose Sandbox. The catalogue opens immediately. Unlimited materials is a separate choice. Machines still need power and inputs.

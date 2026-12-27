@@ -1,0 +1,191 @@
+extends "res://tests/frontier/first_light.gd"
+## Front-end pointer and gamepad audit. Use an empty, disposable LF_PROFILE
+## with --quality=low --keep-window and set LF_FRAMES to inspect each screen.
+
+func panel():
+	return shell.settings if shell.settings.visible else shell.menu
+
+func target(id:String,index:=-1,last:=false,fraction:=.5)->Vector2:
+	var view=panel()
+	var point:=Vector2(-1.,-1.)
+	for a in view.areas:
+		if a.id!=id or (index>=0 and index!=a.i):continue
+		point=root.get_final_transform()*((a.rect.position+a.rect.size*Vector2(fraction,.5))*view.units)
+		if not last:break
+	verify(point.x>0.,"Pointer target "+id)
+	return point
+
+func point_at(p:Vector2):
+	var motion:=InputEventMouseMotion.new()
+	motion.position=p
+	motion.global_position=p
+	motion.relative=Vector2(2.,4.)
+	event(motion)
+	await wait(2)
+
+func click(id:String,index:=-1,last:=false,fraction:=.5):
+	var pos:=target(id,index,last,fraction)
+	if pos.x<=0.:return
+	await point_at(pos)
+	for down:bool in [true,false]:
+		var e:=InputEventMouseButton.new()
+		e.position=pos
+		e.global_position=pos
+		e.button_index=MOUSE_BUTTON_LEFT
+		e.pressed=down
+		event(e)
+	await wait(3)
+
+func inspect(label:String):
+	await wait(3)
+	await capture(label)
+	var view=panel()
+	verify(not view.areas.is_empty(),"Visible controls "+label)
+	var bounds:=Rect2(Vector2.ZERO,view.span)
+	for a in view.areas:
+		verify(bounds.encloses(a.rect),label+" visible "+a.id)
+		verify(a.rect.size.x*view.units>=18. and a.rect.size.y*view.units>=18.,label+" usable "+a.id)
+
+func exercise():
+	if not images or not OS.get_environment("LF_PROFILE").begins_with("/tmp/lf-"):
+		printerr("Use a graphical display and an empty LF_PROFILE under /tmp/lf-")
+		quit(2)
+		return
+	await cold()
+	var m=shell.menu
+	if not verify(m.archive.list_slots().is_empty(),"Empty profile required"):
+		finish()
+		return
+	await click("new")
+	await inspect("01-campaign")
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	verify(m._scheme==1,"Stick or D-pad changes mode")
+	await inspect("02-sandbox")
+	await click("unlimited")
+	verify(m._unlimited,"Unlimited switch")
+	await inspect("03-unlimited")
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	await inspect("04-landing")
+	var seed_before:int=m.world_seed
+	await click("site1")
+	verify(m.district==1 and m._tabs[m.selected]=="launch","Map pin selects district without launching")
+	await inspect("05-committed")
+	await click("site4",-1,true)
+	verify(m.district==4,"Text row selects district")
+	await click("reroll")
+	verify(m.world_seed!=seed_before and m.district==4,"Reroll keeps district")
+	await inspect("06-seed")
+	var new_seed:int=m.world_seed
+	await pad(JOY_BUTTON_B)
+	verify(m._scheme==1 and m._unlimited,"Back preserves setup")
+	await click("campaign")
+	await click("start")
+	verify(m.district==4 and m.selected==4 and m.world_seed==new_seed,"Changing mode preserves the surveyed site and seed")
+	await tap(KEY_UP)
+	await tap(KEY_UP)
+	await inspect("07-north")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_ESCAPE)
+	verify(m._tabs[m.selected]=="new","Leaving setup returns to the new expedition command")
+	await click("credits")
+	await inspect("08-credits")
+	await click("back")
+	await click("quit")
+	await point_at(target("yes"))
+	verify(m.selected==0,"Hover alone cannot authorise quitting")
+	await inspect("09-confirm")
+	await pad(JOY_BUTTON_A)
+	verify(m.visible and m._confirm_type=="","Cancel remains the default")
+	await click("settings")
+	await inspect("10-display")
+	var opt=shell.settings
+	await click("cycle",4)
+	verify(opt.modal=="picker","Frame limit picker")
+	await inspect("11-limits")
+	await click("pick:3")
+	verify(opt.prefs.data.cap==3 and opt.modal=="","Choose a limit directly")
+	await click("tab:1")
+	await click("preset:3")
+	verify(opt.prefs.data.preset==3,"Direct Ultra choice")
+	await inspect("12-graphics")
+	await click("preset:0")
+	var initial:int=opt.prefs.data.scale
+	await click("more",1)
+	verify(opt.prefs.data.preset==4 and opt.prefs.data.scale==initial+5,"Increment scale")
+	await click("less",1)
+	verify(opt.prefs.data.scale==initial,"Decrement scale")
+	await click("cycle",4)
+	await inspect("13-aa")
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	verify(opt.modal=="" and opt.prefs.formatted("antialias")=="MSAA 2×","OpenGL AA choices")
+	await click("tab:2")
+	await click("range",0,false,.6)
+	verify(opt.prefs.data.Master==60,"Volume scale")
+	await inspect("14-sound")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await inspect("15-play")
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await click("range",0,false,1.-.002)
+	await inspect("16-access")
+	verify(opt.prefs.data.ui_scale==125,"Maximum interface size")
+	await click("tab:5")
+	await inspect("17-bindings")
+	await click("key",7)
+	verify(opt.modal=="bind" and opt.bound_to=="use","Select a specific binding")
+	await inspect("18-assign")
+	await tap(KEY_ESCAPE)
+	await click("defaults")
+	await inspect("19-reset")
+	await click("cancel")
+	await tap(KEY_ESCAPE)
+	await inspect("20-discard")
+	await click("ok")
+	verify(m.visible and not opt.visible,"Discard returns to title")
+	if "--archive" in OS.get_cmdline_user_args():await archive()
+	finish()
+
+func archive():
+	var m=shell.menu
+	await click("new")
+	await click("start")
+	await click("site4")
+	await click("launch")
+	if m.page=="loading":await capture("21-loading")
+	if not await settle():return
+	await tap(KEY_E)
+	await wait(6)
+	verify(shell.world.district==4,"Landing pin reaches its district")
+	await pad(JOY_BUTTON_START)
+	await inspect("22-pause")
+	await click("save")
+	await inspect("23-empty")
+	await click("slot6")
+	verify(not paused and FileAccess.file_exists(m.archive.path_for("slot6")),"Save to manual 06")
+	await pad(JOY_BUTTON_START)
+	await click("save")
+	await pad(JOY_BUTTON_DPAD_UP)
+	await inspect("24-populated")
+	await pad(JOY_BUTTON_A)
+	verify(m._confirm_type=="save" and m._arg=="slot6" and m.selected==0,"Safe overwrite prompt")
+	await inspect("25-overwrite")
+	await pad(JOY_BUTTON_B)
+	verify(m._tabs[m.selected]=="slot6","Cancel retains the save row")
+	await click("back")
+	await click("rescue")
+	await inspect("26-recovery")
+	await pad(JOY_BUTTON_B)
+	await click("load")
+	await inspect("27-load")
+	await click("slot6")
+	verify(m._confirm_type=="load" and m.selected==0,"Loading from pause requires confirmation")
+	await click("cancel")
+	await click("back")
+	await click("title")
+	await click("yes")
+	await inspect("28-continue")
+	verify(m.latest=="slot6" and m.recent.sector=="Hollow Highlands","Continue shows actual save metadata")
+	await click("continue")
+	if not await settle():return
+	verify(shell.world.district==4,"Restore same district from title")

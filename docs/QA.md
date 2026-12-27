@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Expedition and settings screens.** At 1280×720, 859 checks on Low went from an empty title screen through mode and site selection, settings, landing, pause, saving and returning to the colony. The interface worktree also passed the 1024×768 route, 44 display recovery checks and two 12-check restart paths. In the integrated tree 304 preference and binding checks, 28 display checks, 133 access checks and 135 field checks passed. Xvfb cannot stand in for a physical display or a controller.
+
 **Gateway logistics.** The production, transfer and reservation tests passed 975 checks. In a stopped colony, a saved manifest held one tanker, 22 liquid oxygen and 23 liquid hydrogen. Both reservoirs held only vapour. On Low the new build filled and reloaded the paid manifest without draining either gas, passing 18 checks. The spaceport panel identified a thermal hold at 86 °C and the automatic reset below 45 °C, then ran the launch, archive and replay for 41 checks. A separate Low flight from a manually supplied colony passed 55 camera and replay checks.
 
 **Polar atlas and reversing camera.** Two Low sessions passed 154 checks in a working colony and 130 in a new district at 1280×720. These covered direct hits on the numbered returns, anchored zoom, pan without moving the active pin, pagination, gamepad selection, scaling and six overlays. A separate cave crossing passed 281 checks. Returning from a fully laden turn, the Low towing run passed 90 checks. The High rear view passed 17 after moving the cockpit hints away from the physical monitor. These runs used software rendering and synthetic gamepad events.

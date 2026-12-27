@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The front end uses a new flight badge, two in-engine photographs and a true-scale north-up chart of the five districts. Settings separate selection from changes. Preset buttons, value pickers and paired keyboard and gamepad bindings have their own targets. The pause menu, save archive and confirmations share the same controls.
+
 A full workshop can stage reserved products at a local depot if it has a compatible working return conveyor. The factory has to provide both routes, room at the depot and power. Flight operations now show thermal protection, local power shortfalls, the cooling forecast and when the final crew watch begins.
 
 Survey pulses now have matching numbers on the visor, terrain map and illustrated contact list. The six atlas layers share page, selection and navigation controls. When routing a line on foot the engineer can crouch under an existing pipe without dropping the projected span.

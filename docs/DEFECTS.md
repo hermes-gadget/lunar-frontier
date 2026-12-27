@@ -93,6 +93,7 @@
 | F87 | Later orders could fill the cell with reserved products and strand a capacitor order despite an empty return belt. | Only stage products through a two-way depot when the next cycle lacks room. A filtered return, closed return, save in transit and exact parcel counts passed. |
 | F88 | Liquid deliveries stopped after ground service took the last liquid from a reservoir containing vapour. | Refill the matching liquid. Count the gas against capacity and keep unfiltered cold plant outlets from taking process gas. Verified on the interrupted colony. |
 | F89 | A thermal trip appeared as a 20 kW shortage and the Gateway watch appeared to reset after docking. | Show the temperature, reset point and cooling forecast. Start displaying the five-minute watch when the final era begins. |
+| F90 | The display recovery baseline could retain an earlier VSync state. | Read the active driver state when opening settings. Checked timeout, cancellation, failed writes and unsupported modes on Xvfb. |
 
 ## Original campaign archive
 
