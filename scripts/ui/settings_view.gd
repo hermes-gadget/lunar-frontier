@@ -4,6 +4,7 @@ extends RefCounted
 const F:=preload("res://scripts/ui/front_style.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Instrument:=preload("res://scripts/ui/settings_gauges.gd")
+const Binding:=preload("res://scripts/ui/binding_plate.gd")
 const ICONS:=["desk","sun","signal","helmet","access","inputs"]
 const DISABLED:=Color("596564")
 
@@ -80,9 +81,9 @@ static func _categories(b,r:Rect2)->void:
 static func _detail(b,r:Rect2)->void:
 	var key:String=b.rows[b.selected]
 	var binding:bool=b.section==5
-	var available:bool=binding or b.prefs.allows(key)
+	var available:bool=not b.binding_fixed(key,b.bind_pad) if binding else b.prefs.allows(key)
 	var label:String=b.Inputs.ACTIONS[key][0] if binding else b.Options.LABELS.get(key,key)
-	var status:="%02d / %02d"%[b.selected+1,b.rows.size()] if available else "Unavailable"
+	var status:="%02d / %02d"%[b.selected+1,b.rows.size()] if available else ("Fixed" if binding else "Unavailable")
 	var count_w:float=b.measure(status,22,D.TITLE)
 	var p:=r.position+Vector2.DOWN*19.
 	D.fit(b,p,label,32,r.size.x-count_w-18.,D.LIGHT,D.TITLE)
@@ -95,7 +96,9 @@ static func _detail(b,r:Rect2)->void:
 	var size:=21 if lines.size()>4 else 23
 	p.y=b.paragraph(p,text,size,r.size.x,Color("ffcf8a") if warning else D.SILVER,null,1.29)+14.
 	var height:=r.end.y-p.y
-	if height>=116.:Instrument.draw(b,Rect2(p,Vector2(r.size.x,height)),key)
+	var gauge:=Rect2(p,Vector2(r.size.x,height))
+	if binding and height>=95.:Binding.pair(b,gauge,key)
+	elif height>=(90. if b.section==1 else 116.):Instrument.draw(b,gauge,key)
 
 static func _grid(b,box:Rect2)->void:
 	var n:int=b.rows.size()
@@ -143,7 +146,12 @@ static func _row(b,r:Rect2,k:String,i:int)->void:
 	if bind:_binding(b,ctrl,k,i)
 	elif not allowed:
 		F.mark(b,"lock",Vector2(ctrl.end.x-27.,p.y),27.,text)
-		D.fit(b,Vector2(ctrl.end.x-64.,p.y),b.prefs.formatted(k),23,ctrl.size.x-76.,text,b.strong,1.)
+		# Unsupported effects retain their saved preferences. Do not imply
+		# that a locked effect is running on the current renderer.
+		var value:String=b.prefs.formatted(k)
+		if b.section==1 and not b.prefs.native:value="Bilinear" if k=="upscale" else "Forward+ only"
+		if k=="antialias":value="FSR 2"
+		D.fit(b,Vector2(ctrl.end.x-64.,p.y),value,23,ctrl.size.x-76.,text,b.strong,1.)
 	elif k=="preset":_presets(b,ctrl,i)
 	elif k in b.Options.RANGES or k in b.Options.AUDIO_KEYS:_slider(b,ctrl,k,i)
 	elif b.prefs.data[k] is bool:_switch(b,ctrl,i,b.prefs.data[k])
@@ -220,7 +228,7 @@ static func _binding(b,r:Rect2,k:String,index:int)->void:
 		var cell:=Rect2(r.position+Vector2.RIGHT*r.size.x*.5*j,Vector2(r.size.x*.5,r.size.y))
 		b.area(cell,id,index)
 		var hot:bool=(b.selected==index and b.bind_pad==pad) or (b._pointed==index and b.hovered==id)
-		var fixed:bool=k=="pause" or (pad and b.inputs.buttons[b.Inputs.pad_owner(k)]<0)
+		var fixed:bool=b.binding_fixed(k,pad)
 		var cap:=cell.grow_individual(-4.,-5.,-4.,-5.)
 		var ink:=D.LIGHT if hot else DISABLED if fixed else D.INK
 		var label:String=b.inputs.pad_name(k) if pad else b.inputs.key_name(k)
@@ -231,16 +239,29 @@ static func _binding(b,r:Rect2,k:String,index:int)->void:
 
 static func _footer(b,r:Rect2)->void:
 	var descriptor:="Use for session" if b.prefs.preview or b.prefs.safe else "Apply settings"
-	var width:=minf(r.size.x*.4,288.)
+	var binding:bool=b.section==5
+	var width:=minf(r.size.x*.4,258. if binding else 288.)
 	var apply:=Rect2(r.end.x-width,r.position.y,width,r.size.y)
-	var reset:=Rect2(apply.position-Vector2(217.,0.),Vector2(205.,r.size.y))
+	var span:=178. if binding else 205.
+	var reset:=Rect2(apply.position-Vector2(span+12.,0.),Vector2(span,r.size.y))
 	D.button(b,reset,"defaults","Reset all","Y" if b.inputs.pad else "F1")
 	D.button(b,apply,"apply",descriptor,"X",true)
 	var p:=Vector2(r.position.x,r.get_center().y)
 	var name:String=b.rows[b.selected]
-	var key:="←  →"
+	var key:="D-pad ←→" if b.inputs.pad else "←  →"
 	var label:="Adjust"
-	if b.section==5:label="Binding"
+	if binding:
+		p.x+=D.key(b,p,key)+9.
+		b.copy(p,"Device",22,D.NOTE)
+		p.x+=b.measure("Device",22)+19.
+		if b.binding_fixed(name,b.bind_pad):
+			F.mark(b,"lock",p+Vector2.RIGHT*13.,26.,D.NOTE)
+			p.x+=34.
+			key=""
+			label="Fixed"
+		else:
+			key="A" if b.inputs.pad else "Enter"
+			label="Bind"
 	elif not b.prefs.allows(name):
 		F.mark(b,"lock",p+Vector2.RIGHT*14.,27.,D.NOTE)
 		p.x+=37.
@@ -254,21 +275,16 @@ static func _footer(b,r:Rect2)->void:
 
 static func _explain(b,k:String)->String:
 	var prefs=b.prefs
-	if b.section==5:
-		if k=="pause":return "Esc and Menu stay assigned to Pause so you can always return."
-		if b.bind_pad and k in ["inventory","right"]:
-			return "This button opens your pack on foot and rotates a piece during placement. Changing it updates both actions."
-		if b.bind_pad and k=="left":
-			return "Hold this button on foot for Quick Build. During placement it rotates a piece to the left."
-		if b.bind_pad and b.inputs.buttons[k]<0:return "This input uses a fixed stick direction or analogue trigger. Its keyboard binding can still change."
-		return "Choose a key or gamepad button to reassign. If another action uses it, the two actions swap controls."
+	if b.section==5:return Binding.explain(k,b.bind_pad)
 	if b.section==2:return "Changes are audible immediately. Set the level to zero to mute this channel."
+	if k=="scale":
+		var area:=roundi(prefs.data.scale*prefs.data.scale*.01)
+		return "3D renders about %d%% of the full pixel count. Text stays sharp."%area
 	if not prefs.allows(k):
 		if k=="screen":return "One monitor detected. Connect other displays before starting the game."
 		if k=="resolution":return "Choose Windowed to set the window size. Use 3D resolution in Graphics to change rendering cost in fullscreen."
 		if k=="caption_size":return "Enable Radio subtitles to adjust caption size."
-		if k in ["contact","reflection","indirect","upscale","ao","sharpen","deband"] and not prefs.native:
-			return "This setting requires the Forward+ renderer."
+		if b.section==1 and not prefs.native:return b.Options.DESCRIPTIONS.get(k,"")
 		if k=="antialias":return "FSR 2 already applies temporal antialiasing."
 		if k=="sharpen":return "Choose FSR with 3D resolution below 100% to adjust sharpening."
 	if k=="antialias" and prefs.renderer=="gl_compatibility":
@@ -281,7 +297,8 @@ static func _picker(b)->void:
 	var current:int=options.find(b.prefs.formatted(k))
 	var cols:int=b.picker_columns(options.size())
 	var n:=ceili(options.size()/float(cols))
-	var width:=maxf(717.,cols*346.+76.)
+	var palette:=k=="color_mode"
+	var width:=910. if palette else maxf(717.,cols*346.+76.)
 	var inner:=F.notice(b,b.Options.LABELS.get(k,k),ICONS[b.section],Vector2(width,259.+n*79.))
 	var cells:=inner.grow_individual(0.,0.,0.,-92.)
 	var size:=cells.size/Vector2(cols,n)
@@ -296,7 +313,12 @@ static func _picker(b)->void:
 		if focus or b.hovered==id:b.draw_rect(cell.grow(-1.),D.INK if focus else D.FAINT)
 		if i==current:F.mark(b,"checkmark",Vector2(origin.x+30.,cell.get_center().y),31.,D.MINT if focus else D.GREEN)
 		if b.hovered==id:b.draw_rect(Rect2(origin,Vector2(6.,size.y)),D.ORANGE)
-		D.fit(b,cell.get_center(),options[i],26,size.x-92.,ink,b.strong,.5)
+		if palette:
+			var sample:=Rect2(cell.end.x-380.,origin.y+1.,380.,size.y-2.)
+			b.draw_rect(sample,F.S.DEEP)
+			Instrument.status(b,sample,i)
+			D.fit(b,Vector2(origin.x+64.,cell.get_center().y),options[i],26,size.x-455.,ink,b.strong)
+		else:D.fit(b,cell.get_center(),options[i],26,size.x-92.,ink,b.strong,.5)
 	var foot:=inner.end.y-64.
 	D.button(b,Rect2(inner.position.x,foot,218.,64.),"cancel","Cancel","B" if b.inputs.pad else "Esc")
 	D.button(b,Rect2(inner.end.x-246.,foot,246.,64.),"choose","Choose","A" if b.inputs.pad else "Enter",true)
@@ -315,10 +337,14 @@ static func dialog(b)->void:
 			var title:String=b.Inputs.ACTIONS[b.bound_to][0]
 			if b.bind_pad and b.bound_to=="right":title="Inventory and rotate right"
 			if b.bind_pad and b.bound_to=="left":title="Quick Build and rotate left"
-			var inner:=F.notice(b,title,"inputs",Vector2(850.,379.))
+			var inner:=F.notice(b,title,"inputs",Vector2(950.,408.))
 			var text:="Press a gamepad button." if b.bind_pad else "Press a key or mouse button."
 			var p:=inner.position+Vector2.DOWN*23.
-			b.copy(p,text,28,D.INK,b.strong)
+			var space:=inner.size.x-264.
+			D.fit(b,p,text,28,space,D.INK,b.strong)
 			var device:String=b.inputs.pad_name(b.bound_to) if b.bind_pad else b.inputs.key_name(b.bound_to)
-			D.fit(b,p+Vector2.DOWN*54.,"Current control    /    "+device,24,inner.size.x,D.NOTE)
+			D.fit(b,p+Vector2.DOWN*48.,"Current control    /    "+device,24,space,D.NOTE)
+			D.fit(b,p+Vector2.DOWN*91.,"If the control is in use, the two actions swap.",23,space,D.NOTE)
+			var plate:=Rect2(inner.end.x-247.,inner.position.y+17.,240.,161.)
+			Binding.paint(b,plate,b.bound_to,b.bind_pad)
 			D.button(b,Rect2(inner.position.x,inner.end.y-65.,254.,65.),"cancel","Cancel","Menu" if b.bind_pad else "Esc",true)

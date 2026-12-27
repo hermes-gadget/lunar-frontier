@@ -4,6 +4,7 @@
 
 | Family | Original source and runtime |
 |---|---|
+| Controls and settings | [Binding diagrams](../scripts/ui/binding_plate.gd) and [readouts](../scripts/ui/settings_gauges.gd) drawn from live input assignments, pending preferences and actual screen dimensions. |
 | Nadir arrival | The original [pod](../art/nadir/build.py) with [four exhaust fields, valve lights and soil trajectories](../scripts/frontier/play/arrival.gd). Shares the launch plume shaders and impact solver. No stock sequence or atmospheric smoke. |
 | Pressurised access | [Ramp profile](../scripts/frontier/hab/approach.gd) used for the walked surface, approach safety and the [fitted hardware](../scripts/frontier/hab/view.gd). Repairs reshape the existing colliders and light strips. |
 | Programme | [Objective diagrams](../scripts/frontier/ui/objective_plates.gd) use [Harrier and Halcyon elevations](../assets/identity/programme_flight.png) rendered from the assembled in-game models. To rebake, point `LF_FRAMES` at an empty directory, run `tools/lf --rendering-method gl_compatibility --windowed --resolution 960x540 --disable-render-loop --single-threaded-scene --fixed-fps 60 -s tests/frontier/objective_prints.gd -- --keep-window --quality=low`, copy the resulting sheet to `assets/identity` and reimport with mipmaps enabled. |

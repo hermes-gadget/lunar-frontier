@@ -21,10 +21,13 @@ var _range_box := Rect2()
 var _sizes := {}
 var _saving := false
 var _resolve_device := false
+var _swap_receipt:=""
+var _swap_at:=Vector2i(-1,-1)
 
 
 func open(options: Options, ctl: Inputs, mixer: Audio) -> void:
 	attach(ctl,mixer)
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	prefs = options
 	# The driver can substitute a mode or change it outside this window.
 	# Capture the real baseline for both the display readout and rollback.
@@ -58,6 +61,13 @@ func change_tab(direction: int) -> void:
 func _process(dt: float) -> void:
 	if not visible: return
 	update_nav(dt)
+	# A swap receipt belongs to the edited column and row. Keep unrelated
+	# errors (for example a failed settings write) until their usual timeout.
+	if _swap_receipt!="" and _swap_at!=Vector2i(selected,int(bind_pad)):
+		if message==_swap_receipt:
+			message=""
+			message_t=0.
+		_swap_receipt=""
 	if modal=="video":
 		prefs.trial_remaining = maxf(0.,(_trial_end-Time.get_ticks_msec())*.001)
 		if prefs.trial_remaining<=0.: _rollback()
@@ -135,6 +145,9 @@ func _slide(k: String, point: Vector2) -> void:
 	if k in Options.PROFILE: prefs.data.preset=4
 	if k in Options.AUDIO_KEYS: prefs.apply_mix(audio)
 
+func binding_fixed(k:String,pad:bool)->bool:
+	return k=="pause" or (pad and inputs.buttons[Inputs.pad_owner(k)]<0)
+
 
 func intercept(event: InputEvent) -> bool:
 	if event is InputEventMouseMotion and section==5 and modal.is_empty():
@@ -174,15 +187,17 @@ func intercept(event: InputEvent) -> bool:
 			return true
 		var bindings:Dictionary=inputs.buttons if bind_pad else inputs.keys
 		var other=bindings.find_key(code)
-		message=""
+		_swap_receipt=""
 		if bindings[bound_to]!=code:
 			inputs.rebind(bound_to,code,bind_pad)
 			prefs.remaps = inputs.keys.duplicate()
 			prefs.pad = inputs.buttons.duplicate()
 			if other!=null:
 				var name_after:String=inputs.pad_name(other) if bind_pad else inputs.key_name(other)
-				tip("%s moved to %s." % [Inputs.ACTIONS[other][0],name_after])
+				_swap_receipt="%s moved to %s." % [Inputs.ACTIONS[other][0],name_after]
+				_swap_at=Vector2i(selected,int(bind_pad))
 		_end_modal()
+		if _swap_receipt!="":tip(_swap_receipt)
 		effect("submit")
 		return true
 	if not _drag.is_empty():
@@ -258,14 +273,12 @@ func accept(id := "", point := Vector2.ZERO) -> void:
 	if section==5:
 		if id=="pad": bind_pad=true
 		if id=="key": bind_pad=false
-		if k=="pause":
-			tip("Pause stays on Esc and Menu so you can always return.")
+		# The current row explains its fixed input. A transient warning here
+		# would cover the next action after the player moves on.
+		if binding_fixed(k,bind_pad):
+			effect("back")
 			return
-		var owner:String=Inputs.pad_owner(k) if bind_pad else k
-		if bind_pad and inputs.buttons[owner]<0:
-			tip("Stick directions and triggers have fixed analogue functions.")
-			return
-		bound_to=owner
+		bound_to=Inputs.pad_owner(k) if bind_pad else k
 		_confirm("bind")
 	elif id.begins_with("preset:") and k=="preset":
 		prefs.set_preset(int(id.get_slice(":",1)))
@@ -302,6 +315,9 @@ func _confirm(id: String) -> void:
 
 
 func _end_modal() -> void:
+	if modal=="bind":
+		message=""
+		message_t=0.
 	modal=""
 	areas.clear()
 	_held=Vector2i.ZERO

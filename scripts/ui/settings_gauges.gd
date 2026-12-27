@@ -9,11 +9,10 @@ const POLAR:=preload("res://assets/identity/inspection_freight.webp")
 static func draw(b,r:Rect2,key:String)->void:
 	match b.section:
 		0:_monitor(b,r,key)
-		1:_pixels(b,r)
+		1:_graphics(b,r,key)
 		2:_faders(b,r)
 		3:_stick(b,r)
 		4:_captions(b,r)
-		5:_binding(b,r,key)
 
 static func _monitor(b,r:Rect2,k:String)->void:
 	var mid:=r.get_center()
@@ -44,26 +43,37 @@ static func _monitor(b,r:Rect2,k:String)->void:
 	var base:=Vector2(mid.x,screen.end.y-21.)
 	D.fit(b,base,pixels,26,size.x-8.,D.LIGHT,D.TITLE,.5)
 
-static func _pixels(b,r:Rect2)->void:
-	var value:int=b.prefs.data.scale
-	var ratio:=value*.01
-	var size:=minf((r.size.y-66.)/maxf(1.,ratio),(r.size.x-80.)/(1.+ratio))
-	var p:=r.get_center()+Vector2(size*(ratio-1.)*.5,-17.)
-	var a:=p-Vector2(size*ratio*.5+25.,0.)
-	var z:=p+Vector2(size*.5+25.,0.)
+static func _graphics(b,r:Rect2,key:String)->void:
+	var mid:=r.get_center()
+	if not b.prefs.native and not b.prefs.allows(key):
+		# This limit comes from the renderer, not the quality preset.
+		var current:="OpenGL" if b.prefs.renderer=="gl_compatibility" else "Mobile"
+		F.mark(b,"lock",mid,39.,S.SECOND)
+		for i in 2:
+			var p:=mid+Vector2(r.size.x*(-.265 if i==0 else .265),-21.)
+			b.copy(p,"Current" if i==0 else "Requires",21,S.SECOND,null,.5)
+			b.copy(p+Vector2.DOWN*42.,current if i==0 else "Forward+",33,S.SHELL,D.TITLE,.5)
+		return
+	# Compare the proposed scene buffer and the full-size interface at
+	# the same physical scale. The aspect ratio follows the actual window.
+	var display:Vector2i=b.get_window().size
+	if b.prefs.video_dirty() and b.prefs.data.window==0:display=b.Options.SIZES[b.prefs.data.resolution]
+	var ratio:float=b.prefs.data.scale*.01
+	var frame:=Vector2(display)
+	var fit:=minf((r.size.y-45.)/frame.y,(r.size.x*.5-44.)/frame.x)/maxf(1.,ratio)
+	mid.y-=20.
 	for i in 2:
-		var side:=size*(value*.01 if i==0 else 1.)
-		var rect:=Rect2((a if i==0 else z)-Vector2.ONE*side*.5,Vector2.ONE*side)
-		b.draw_rect(rect,S.METAL)
+		var mult:=ratio if i==0 else 1.
+		var p:=mid+Vector2.RIGHT*r.size.x*(-.265 if i==0 else .265)
+		var size:=frame*fit*mult
+		var face:=Rect2(p-size*.5,size)
 		var ink:=S.ACCENT if i==0 else S.SHELL
-		for j in 9:
-			var x:=side*j/8.
-			var colour:=ink if j in [0,8] else Color(ink,.42)
-			b.line(rect.position+Vector2(x,0.),rect.position+Vector2(x,side),colour,1.6)
-			b.line(rect.position+Vector2(0.,x),rect.position+Vector2(side,x),colour,1.6)
-	F.mark(b,"forward",p,29.,S.SECOND)
-	var pct:=roundi(value*value*.01)
-	S.fit(b,Vector2(p.x,r.end.y-23.),"%d%% scale   /   %d%% pixels"%[value,pct],20,r.size.x-20.,S.SECOND,b.strong,.5)
+		b.draw_rect(face.grow(2.5),ink)
+		F.photo(b,face,POLAR)
+		var label:="3D" if i==0 else "UI"
+		var reading:="%s  %d × %d"%[label,roundi(frame.x*mult),roundi(frame.y*mult)]
+		S.fit(b,Vector2(p.x,r.end.y-15.),reading,21,r.size.x*.47,ink,b.strong,.5)
+	F.mark(b,"forward",mid,31.,S.SECOND)
 
 static func _faders(b,r:Rect2)->void:
 	var mix:Array=b.Options.AUDIO_KEYS
@@ -96,29 +106,26 @@ static func _stick(b,r:Rect2)->void:
 	var text:="Stick dead zone   /   %d%%"%int(b.prefs.data.deadzone)
 	S.fit(b,Vector2(mid.x,r.end.y-23.),text,21,r.size.x-12.,S.TEXT,b.strong,.5)
 
+static func status(b,r:Rect2,mode:int)->void:
+	var ok:Color=[S.READY,Color("6cc5ff"),Color("a8f6c1")][mode]
+	var warn:Color=[Color("ff8549"),Color("ffc45c"),Color("dcacff")][mode]
+	var p:=r.get_center()-Vector2(r.size.x*.25+45.,0.)
+	F.mark(b,"checkmark",p,29.,ok)
+	b.copy(p+Vector2.RIGHT*24.,"Online",22,ok,b.strong)
+	p.x+=r.size.x*.5
+	F.mark(b,"warning",p,29.,warn)
+	b.copy(p+Vector2.RIGHT*24.,"Low air",22,warn,b.strong)
+
 static func _captions(b,r:Rect2)->void:
 	var data:Dictionary=b.prefs.data
-	var ok:Color=[S.READY,Color("6cc5ff"),Color("a8f6c1")][data.color_mode]
-	var warn:Color=[Color("ff8549"),Color("ffc45c"),Color("dcacff")][data.color_mode]
-	var p:=r.position+Vector2(20.,30.)
-	if data.contrast:b.draw_rect(r.grow(-2.),Color.BLACK)
-	F.mark(b,"checkmark",p+Vector2(13.,0.),28.,ok)
-	b.copy(p+Vector2(38.,0.),"Online",21,ok,b.strong)
-	p.x=r.end.x-141.
-	F.mark(b,"warning",p+Vector2(13.,0.),28.,warn)
-	b.copy(p+Vector2(38.,0.),"Low air",21,warn,b.strong)
+	F.photo(b,r,POLAR)
+	var shade:=Color("10181d") if data.contrast else Color("10181de8")
+	var hud:=Rect2(r.position+Vector2(16.,8.),Vector2(r.size.x-32.,clampf(r.size.y*.31,41.,54.)))
+	S.paint(b,hud,shade,11.)
+	status(b,hud,data.color_mode)
 	var label:="Airlock ready." if data.subtitles else "Subtitles off"
-	var px:=roundi(26.*data.caption_size*.01) if data.subtitles else 22
-	var mid:=Vector2(r.get_center().x,r.get_center().y+20.)
-	S.fit(b,mid,label,px,r.size.x-16.,S.SHELL if data.subtitles else S.MUTED,b.strong,.5)
-
-static func _binding(b,r:Rect2,k:String)->void:
-	for i in 2:
-		var centre:=r.position+r.size*Vector2(.25+i*.5,.5)
-		var hot:bool=b.bind_pad==bool(i)
-		var cap:=Rect2(centre-Vector2(r.size.x*.208,39.),Vector2(r.size.x*.416,62.))
-		var label:String=b.inputs.pad_name(k) if i else b.inputs.key_name(k)
-		b.draw_rect(cap,S.SHELL if hot else S.KEY)
-		b.draw_rect(Rect2(cap.position.x,cap.end.y-5.,cap.size.x,5.),S.EDGE if hot else S.RIM)
-		S.fit(b,cap.get_center()-Vector2(0,2.),label,27,cap.size.x-13.,S.DEEP if hot else S.TEXT,b.strong,.5)
-		b.copy(centre+Vector2.DOWN*42.,"Gamepad" if i else "Key / Mouse",19,S.SECOND,null,.5)
+	var px:=roundi(21.*data.caption_size*.01) if data.subtitles else 21
+	var size:=Vector2(b.measure(label,px)+44.,px*1.22+16.)
+	var caption:=Rect2(r.end-Vector2((r.size.x+size.x)*.5,size.y+8.),size)
+	S.paint(b,caption,Color("010306") if data.contrast else b.DARK,8.)
+	b.copy(caption.get_center(),label,px,b.PAPER if data.subtitles else S.MUTED,null,.5)

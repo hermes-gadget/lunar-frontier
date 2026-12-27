@@ -12,6 +12,8 @@ Each profile shows the ground from two kilometres west of the landing site to tw
 
 Under **Settings**, click a value to see its choices or adjust it with the arrows. Controls with a lock depend on the rendering method, hardware or another setting. **Apply settings** saves the changes. Confirm a display change only if the new image is usable. Let the countdown run out to restore the previous display.
 
+In **Bindings**, switch devices to see the active key or button. If your new choice belongs to another action, the two assignments swap. Check the message before applying. **Graphics** shows the size of the 3D image alongside the interface resolution. **Accessibility** previews both colour and shape for alerts.
+
 Campaign starts with a sealed pressure liner, a regulator, a gas cartridge, two emergency cells and a set of suit tools. The Nadir pod is inert. Look for an open bench with a clear arc to the low Sun, room for the ramp and a permanent supply of ore within walking distance. All five districts start without buildings. The seed changes small discoveries while the main seams remain in place.
 
 For a construction experiment, choose Sandbox. The catalogue opens immediately. Unlimited materials is a separate choice. Machines still need power and inputs.

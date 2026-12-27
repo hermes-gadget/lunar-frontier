@@ -18,7 +18,7 @@ tools/lf
 
 ## First shift
 
-The landing chart and list select the same five sites. Confirm the district on the landing button. **Settings → Graphics** has Low through Ultra presets. Use **Access** for readability and motion, and **Bindings** to change keyboard, mouse and controller inputs.
+The landing chart and list select the same five sites. Confirm the district on the landing button. **Settings → Graphics** has Low through Ultra presets. Use **Accessibility** for readability and motion, and **Bindings** to change keyboard, mouse and controller inputs.
 
 Choose **New expedition → Campaign** and a landing district. The pod cannot supply power, air or materials. Hold **G** or **RB** and select a mineral, then release to pulse the scanner. Tap to rescan. Hold **E** or **X** at a sample to mine it. Collect iron breccia, dense basalt and silica glass. Use **C** or **Field kit → Craft** to produce frame sections, plates, seals and tiles. Use **B** or **Y** to project Hearth. Leave space for its access ramp.
 
