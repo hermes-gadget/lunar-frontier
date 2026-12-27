@@ -130,7 +130,10 @@ func _brace(heading: Vector3) -> bool:
 	var across := -Vector3(normal.x,0.,normal.z).normalized()
 	var inside:Vector3=side.position+across*.12
 	var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(inside+Vector3.UP*.72,inside,collision_mask))
-	if top.is_empty() or top.collider!=side.collider or top.normal.y<.86:return false
+	# At a crossing the higher running surface can belong to the other
+	# conveyor. Accept its lip only when both hits are real guideways.
+	if top.is_empty() or top.normal.y<.86:return false
+	if top.collider!=side.collider and not (top.collider is StaticBody3D and top.collider.name==&"Track"):return false
 	var lip:float=top.position.y+.025
 	var height:=lip-global_position.y
 	if height>1.25 or height<.01:return false

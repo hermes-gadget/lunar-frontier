@@ -1,0 +1,115 @@
+extends RefCounted
+## Fit a new run to nearby plant once, when it is quoted. Store the resolved
+## bends with the line, so rebuilding a neighbour never moves installed cargo.
+const MAX_BLOCKS:=16
+const MARGIN:=12.
+
+static func clearance(kind:String)->float:
+	return .24 if kind=="pipe" else .61
+
+static func cuts(box:AABB,points:PackedVector3Array)->bool:
+	for i in range(1,points.size()):
+		if box.intersects_segment(points[i-1],points[i])!=null:return true
+	return false
+
+static func _nearby(source,points:PackedVector3Array,line:Dictionary,endpoints:bool,out:Array)->void:
+	var extent:=AABB(points[0],Vector3.ZERO)
+	for p in points:extent=extent.expand(p)
+	extent=extent.grow(MARGIN)
+	for m:Dictionary in source.machines.values():
+		var size:Vector3=m.size
+		if absf(sin(m.yaw))>.5:size=Vector3(size.z,size.y,size.x)
+		var box:=AABB(m.pos-Vector3(size.x,0.,size.z)*.5,size)
+		if not extent.intersects(box):continue
+		# A route ends exactly on the faces of its own two terminals.
+		var own:bool=endpoints and (m.id==line.a or m.id==line.b)
+		var outer:=box.grow(clearance(line.kind))
+		out.append({"id":m.id,"box":box.grow(-.015) if own else outer,"outer":outer})
+
+static func _flat(v:Vector3)->Vector3:
+	return Vector3(v.x,0.,v.z)
+
+static func _walk(a:Vector3,b:Vector3,obstacles:Array)->PackedVector3Array:
+	# Visibility graph over just the footprints met so far. A hall full of
+	# unrelated machines costs no extra nodes. Raised crossings stay raised.
+	var graph:=AStar3D.new()
+	graph.add_point(0,_flat(a))
+	graph.add_point(1,_flat(b))
+	var masks:=[]
+	for box:AABB in obstacles:
+		var rect:=AABB(box.position*Vector3(1.,0.,1.)-Vector3.UP,Vector3(box.size.x,2.,box.size.z))
+		masks.append(rect)
+		rect=rect.grow(.14)
+		for x in [rect.position.x,rect.end.x]:
+			for z in [rect.position.z,rect.end.z]:
+				graph.add_point(graph.get_point_count(),Vector3(x,0.,z))
+	for i in graph.get_point_count():
+		var p:=graph.get_point_position(i)
+		for j in i:
+			var q:=graph.get_point_position(j)
+			var open:=true
+			for box:AABB in masks:
+				if box.intersects_segment(p,q)!=null:
+					open=false
+					break
+			if open:graph.connect_points(i,j)
+	return graph.get_point_path(0,1)
+
+static func _grade(walk:PackedVector3Array,a:Vector3,b:Vector3,lift:bool)->Array:
+	var span:=0.
+	var widest:=0.
+	var riser:=0
+	for i in range(1,walk.size()):
+		var run:=walk[i].distance_to(walk[i-1])
+		span+=run
+		if run>widest:
+			widest=run
+			riser=i
+	if span<.05:return []
+	var bends:=[a]
+	var along:=0.
+	for i in range(1,walk.size()):
+		var position:=walk[i]
+		along+=position.distance_to(walk[i-1])
+		if lift and absf(a.y-b.y)>.1:
+			if i==riser:
+				var knee:=position.lerp(walk[i-1],.5)
+				bends.append(knee+Vector3.UP*a.y)
+				bends.append(knee+Vector3.UP*b.y)
+			position.y=a.y if i<riser else b.y
+		else:position.y=lerpf(a.y,b.y,along/span)
+		bends.append(position)
+	return bends
+
+static func fit(w:Node,net,line:Dictionary)->String:
+	if line.kind=="power":return ""
+	var points:PackedVector3Array=net.path(line.kind,line.a,line.b,line.via)
+	var plant:=[]
+	_nearby(net,points,line,true,plant)
+	# A quoted blueprint has a local ID space and must also clear the
+	# installed plant, even where those two sets of IDs happen to match.
+	if net!=w.net:_nearby(w.net,points,line,false,plant)
+	var constraints:=[]
+	var first:=0
+	while true:
+		var clear:=true
+		for obstacle in plant:
+			if not cuts(obstacle.box,points):continue
+			if first==0:first=obstacle.id
+			clear=false
+			if not line.via.is_empty() or points.size()<4:
+				return "Route crosses station %03d · adjust supports"%first
+			if constraints.has(obstacle.outer) or constraints.size()>=MAX_BLOCKS:
+				return "Route blocked at %03d · add a support"%first
+			constraints.append(obstacle.outer)
+		if clear:
+			if first!=0:
+				line.via=Array(points.slice(1,points.size()-1))
+				line.detour=first
+			return ""
+		var a:=points[1]
+		var b:=points[-2]
+		var bends:=_grade(_walk(a,b,constraints),a,b,line.kind=="lift")
+		if bends.is_empty():return "Route blocked at %03d · add a support"%first
+		points=net.path(line.kind,line.a,line.b,bends)
+	return ""

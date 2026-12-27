@@ -106,7 +106,7 @@ func handover()->bool:
 	return verify(w.career.era==3 and w.career.objective(w)=="Extract lunar ice","Reopen onto the next programme")
 
 func finish_parts()->bool:
-	for i in 4:
+	for i in 7:
 		var m:Dictionary=w.net.machines[store]
 		# An EVA warning can interrupt the last belt crossing. Walk over
 		# to collect in real time once the final machine has stopped.
@@ -118,7 +118,10 @@ func finish_parts()->bool:
 		if m.stock.get("steel",0)>=8 and m.stock.get("gear",0)>=2 and m.stock.get("motor",0)>=2:
 			await capture("93-finished")
 			return await handover()
-		if w.pilot.reserve<=720.:return verify(false,"Suit reserve too low for next shift")
+		if w.pilot.reserve<=720.:
+			if not await stroll(-8,-11):return false
+			if not await pit_stop(true):return false
+			continue
 		if not await rest("ready"):return false
 		account("PROGRESS")
 	return verify(false,"Factory unable to deliver requested parts")

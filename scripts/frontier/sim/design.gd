@@ -3,6 +3,7 @@ extends RefCounted
 ## filtering, span and routing rules run here and in the installed network.
 const Network:=preload("res://scripts/frontier/industry/network.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const SEALED:=["pressure_wall","pressure_glass","pressure_floor","pressure_roof"]
 var network:=Network.new()
 
@@ -33,13 +34,20 @@ static func clearance(w:Node,path:PackedVector3Array,extra:Array=[])->String:
 				return "Route intersects terrain · add a support point"
 	return ""
 
-static func validate(w:Node,net,line:Dictionary,extra:Array=[])->String:
+static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0)->String:
 	if line.a not in net.machines or line.b not in net.machines:return "Select two compatible terminals"
 	if line.tier>mini(5,1+w.era()/2):return "Line tier not yet unlocked"
 	if (line.kind=="pipe" and w.era()<3) or (line.kind in ["belt","lift"] and w.era()<1):
 		return "Line technology not yet unlocked"
-	var issue:String=net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via)
+	var issue:String=net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via,replace)
 	if issue!="":return issue
+	line.automatic=line.get("automatic",line.via.is_empty())
+	line.erase("detour")
+	issue=Routing.fit(w,net,line)
+	if issue!="":return issue
+	if line.has("detour"):
+		issue=net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via,replace)
+		if issue!="":return issue
 	return clearance(w,net.path(line.kind,line.a,line.b,line.via),extra)
 
 static func register(net,id:int,p:Dictionary,w:Node)->String:
@@ -116,5 +124,6 @@ func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->Strin
 		var cost:=network.link_cost(line.kind,line.a,line.b,line.tier,line.via)
 		Supply.add(info.cost,cost)
 		info.costs.append(cost)
+		info.routes.append(line)
 		info.paths.append(network.links[uid].path)
 	return ""

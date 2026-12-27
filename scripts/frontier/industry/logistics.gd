@@ -279,7 +279,7 @@ static func material_cost(kind:String,length:float,tier:int=1)->Dictionary:
 	return bill
 
 
-func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[])->String:
+func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[],replace:int=0)->String:
 	if a==b:return "Choose two different installations"
 	if a not in machines or b not in machines:return "Select a machine at both ends"
 	if kind not in LINKS or tier<1 or tier>5:return "Unknown line or tier"
@@ -303,7 +303,7 @@ func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[])-
 			var v:=points[i]-points[i-1]
 			if absf(v.y)>maxf(.25,Vector2(v.x,v.z).length()*.8):return "Grade too steep • fit a lift"
 	for line:Dictionary in links.values():
-		if line.kind!=kind:continue
+		if line.id==replace or line.kind!=kind:continue
 		if kind=="power" and line.a==b and line.b==a:return "Power line already present"
 		if line.a==a and line.b==b and line.filter==filter:return "Link already present"
 	return ""
@@ -370,29 +370,54 @@ func upgrade(id:int,tier:int)->String:
 	return ""
 
 
-func reverse(id:int)->String:
-	if id not in links:return "Unknown line"
-	var line:Dictionary=links[id]
+func route_change(line:Dictionary,flip:bool)->Dictionary:
+	var proposal:=line.duplicate()
+	proposal.via=[]
+	if flip:
+		proposal.a=line.b
+		proposal.b=line.a
+		if not line.get("automatic",line.via.is_empty()):
+			proposal.via=line.via.duplicate()
+			proposal.via.reverse()
+	return proposal
+
+
+func preview_change(proposal:Dictionary)->String:
+	var line:Dictionary=links[proposal.id]
 	if line.kind=="power":return "Power is bidirectional"
-	var via:Array=line.via.duplicate()
-	via.reverse()
-	var error:=can_wire(line.kind,line.b,line.a,line.filter,line.tier,via)
-	if error!="":return error
-	for packet:Dictionary in line.packets:
-		if not accepts(machines[line.a],packet.item):return "Empty the line before reversing it"
-	var start:int=line.a
-	line.a=line.b
-	line.b=start
-	line.via=via
-	_profile(line)
-	line.packets.reverse()
+	if line.a!=proposal.a:
+		for packet:Dictionary in line.packets:
+			if not accepts(machines[proposal.b],packet.item):return "Empty the line before reversing it"
+	_profile(proposal)
+	if proposal.slots<line.packets.size():return "Wait for cargo to clear the shorter route"
+	return ""
+
+
+func apply_change(proposal:Dictionary)->void:
+	# The UI and construction ledger must both accept this change first.
+	# Keep the shared line dictionary, parcel order and delivery statistics.
+	var line:Dictionary=links[proposal.id]
+	var flip:bool=line.a!=proposal.a
+	line.merge(proposal,true)
+	if flip:line.packets.reverse()
 	for packet:Dictionary in line.packets:
 		var t:=clampf((clock-packet.sent)/packet.duration,0.,1.)
 		packet.duration=line.transit
-		packet.sent=clock-(1.-t)*packet.duration
-	line.history.clear()
-	line.rate=0.
+		packet.sent=clock-(1.-t if flip else t)*packet.duration
+	if flip:
+		line.history.clear()
+		line.rate=0.
 	_index()
+
+
+func reverse(id:int)->String:
+	if id not in links:return "Unknown line"
+	var proposal:=route_change(links[id],true)
+	var error:=can_wire(proposal.kind,proposal.a,proposal.b,proposal.filter,proposal.tier,proposal.via,id)
+	if error!="":return error
+	error=preview_change(proposal)
+	if error!="":return error
+	apply_change(proposal)
 	return ""
 
 

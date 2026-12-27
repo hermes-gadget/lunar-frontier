@@ -48,6 +48,14 @@ A separate player used only screenshots and normal input commands to land on see
 
 The 1,743-check cavern fixture sampled 189 paths over four seeds, including 100 Jolt contact probes in Frost Columns. The narrowest sampled headroom was 3.37 m. The dedicated terrain and clast tests passed 757 and 38 checks. The Low atlas replay passed 280 checks for endpoints, connected branches, clear survey posts, keyboard and simulated controller selection, slice height and a saved exit pin. We viewed a natural entrance, a lit underground branch and its directions panel in Low and at 1920 × 1080 using High Forward+ on the software renderer. These measurements establish capsule clearance at the samples. A vehicle needs its own route.
 
+### Fitting a route through a working yard
+
+Run `tools/check.sh frontier/route_changes frontier/transactions frontier/industry eva`. The controlled rework test uses a solar array in the middle of a 23.85 m belt. The bypass extends to 25.48 m and costs two plates. The 55 checks cover a short payment, a disabled belt with cargo already moving, fractional progress, a reversal, blueprint reuse, an elevated crossing, refunded material and an unpaid sandbox build. The walking test includes a standing jump at two overlapping guideways.
+
+An independent pilot's oxygen line crossed a depot and a battery. In a disposable copy, `tests/frontier/reroute.gd` opens the electrolyser's network tab, selects that line and reviews the replacement before fitting it. The 22.16 m run became 23.22 m with 11.3 m of head left. Both lengths fit within one tube. All 21 Low checks passed, including persistence after quickload. This optional replay needs the original pilot checkpoint. The geometry and stock tests above generate their own plants.
+
+The revised campaign replay accounts for different belt costs and transit times. It checks the actual iron count after assembling the vehicle parts. If necessary it orders the remaining batch at the furnace. At the suit warning it returns to the airlock to refill before resuming the shift.
+
 ### Recover a stalled electrolyser
 
 The independent pilot found a 10.49 kW load during ridge shade, a single available 6 kW bank and a remote store on another circuit. Replaying that save, then adding an empty second bank in memory, passed 16 headless checks and 21 graphical checks. Both power panels switched from suggesting more available output to identifying bank 040 for a charge. The pilot recovered independently by fitting a cell. The 19-check reserve fixture also exercises isolation, a constrained cable, priorities and conservation during diagnosis.

@@ -327,14 +327,22 @@ func _wire_preview()->void:
 		if w.net.has_port(id,kind,out):
 			terminals.append({"pos":w.net.port(id,kind,out),"kind":kind,"out":out})
 	if start:
-		_route={"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
 		if target:
-			_paths.append(w.net.path(kind,start,target,via))
-			problem=w.works.validate_wire(_route)
+			var key:={"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
+			if key!=_previous or _cooldown<=0. or _proposal.get("world")!=w.works.revision or _proposal.get("terrain")!=w.geo.revision:
+				_previous=key
+				_route=key.duplicate()
+				var issue:String=w.works.validate_wire(_route)
+				_proposal={"world":w.works.revision,"terrain":w.geo.revision,"error":issue,
+					"path":w.net.path(kind,start,target,_route.via)}
+				_cooldown=.35
+			problem=_proposal.error
+			_paths.append(_proposal.path)
 			if problem=="":
 				var bill:Dictionary=w.works.line_cost(_route)
 				var offer:Dictionary=w.works.bill(w.net.machines[target].pos,bill)
 				subtitle="%.1f m    /    "%w.net.distance(_paths[-1])+w.goods(bill)
+				if _route.has("detour"):title+="    /    Bypass %03d"%_route.detour
 				if not offer.missing.is_empty():problem="Need "+w.goods(offer.missing)
 		else:
 			_paths.append([w.net.port(start,kind,true)]+via+[_point+Vector3.UP*waypoint_height()])

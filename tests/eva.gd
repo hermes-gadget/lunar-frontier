@@ -165,6 +165,20 @@ func _run() -> void:
 	await physics_frame
 	actor.travel(DT,Vector2.ZERO,false,true)
 	expect(actor.rail_step==Vector3.ZERO and actor.velocity.y<Suit.JUMP,"Facing away retains the usual jump")
+	var crossing:=base+Vector3.LEFT*9.
+	var lanes:=Node3D.new()
+	stage.add_child(lanes)
+	Pieces.box(Pieces.fixed(lanes,"Track"),crossing+Vector3.UP*.81,Vector3(5.,.35,1.07))
+	var above:=Node3D.new()
+	stage.add_child(above)
+	Pieces.box(Pieces.fixed(above,"Track"),crossing+Vector3.UP*.94+Vector3.FORWARD*.08,Vector3(5.,.35,1.07))
+	actor.warp(crossing+Vector3.BACK*.94+Vector3.UP*.04)
+	await walk(24)
+	await physics_frame
+	actor.travel(DT,Vector2.ZERO,false,true)
+	expect(actor.rail_step.y>1.11,"Use the higher lip when two rails overlap")
+	await walk(170)
+	expect(actor.position.z<crossing.z-.94 and actor.is_on_floor(),"Jump clears the nested guides")
 	var high:=base+Vector3.RIGHT*10.
 	var slope:=Node3D.new()
 	stage.add_child(slope)

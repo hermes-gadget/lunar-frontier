@@ -1,6 +1,26 @@
 extends "res://tests/frontier/assembly.gd"
 ## Finish fabrication and assemble the first surface vehicle from depot goods.
 
+func finish_smelting()->bool:
+	# Reusing existing plate can save an entire batch of metal. Read the
+	# production count independently of the vehicle parts already on hand.
+	var need:int=10-w.net.produced.get("iron",0)
+	if need<=0:return true
+	var cycles:=ceili(float(need)/w.net.recipes.iron.outputs.iron)
+	print("SMELT  left ",need,"  additional runs ",cycles)
+	if not await stroll(5,-11) or not await inspect_station(furnace):return false
+	if not await pick("config"):return false
+	await pad(JOY_BUTTON_RIGHT_SHOULDER)
+	for i in cycles-1:await tap(KEY_RIGHT)
+	if not await pick("iron"):return false
+	if not verify(not w.net.machines[furnace].jobs.is_empty(),"Place additional iron batch"):return false
+	await capture("71-iron")
+	await close_pages()
+	for i in 5:
+		if not await rest("1"):return false
+		if w.net.produced.get("iron",0)>=10:break
+	return await stroll(6,-10)
+
 func delivery()->bool:
 	rig()
 	account("BEFORE")
@@ -13,6 +33,7 @@ func delivery()->bool:
 		if stock.get("chassis",0)>=1 and stock.get("traction",0)>=1 and stock.get("motor",0)>=2:break
 		if w.pilot.reserve<730.:return verify(false,"Return to Hearth for another shift")
 	await capture("71-complete")
+	if not await finish_smelting():return false
 	if not await inspect_station(store):return false
 	await capture("72-stock")
 	await close_pages()

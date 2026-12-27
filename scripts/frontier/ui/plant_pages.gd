@@ -115,6 +115,30 @@ func _forecast(w:Node,id:int)->String:
 func _stats(w:Node,l:Dictionary)->String:
 	return "Terminal %d   →   %d\n%s\nPriority %d   /   Tier %d\nFilter    %s\nDelivered    %d   /   In transit    %d\nRate    %.1f/min"%[l.a,l.b,l.status,l.priority,l.tier,w.item(l.filter) if l.filter!="" else "Any",l.delivered,l.packets.size(),l.rate]
 
+func _routing(b,line:Dictionary,flip:bool)->void:
+	var w:Node=b.w
+	var key:="reverse" if flip else "reroute"
+	var title:="Reverse direction" if flip else "Reroute around plant"
+	var info:="Swap source and destination." if flip else "Replace all bends with a clear route between the same terminals."
+	var quote:Dictionary=w.works.route_quote(line.id,flip)
+	if quote.error!="":
+		b.row(key,title,"%.1f m"%line.length,info+"\n\n"+quote.error,"Check route","","BLOCKED",b.WARN)
+		return
+	if not quote.changed:
+		b.row(key,title,"%.1f m"%line.length,"The line already follows the automatic route.","Check route","","CLEAR",b.OKAY)
+		return
+	var route:Dictionary=quote.line
+	var length:="%.1f m   →   %.1f m"%[line.length,route.length]
+	if route.has("detour"):info+="\nBypass station %03d."%route.detour
+	info+="\n\nCargo stays on the line.\nTransit    %.1f s"%route.transit
+	if line.kind=="pipe":info+="\nHead left    %+.1f m"%route.head
+	info+="\n\n"+("No extra parts" if quote.ticket.paid.is_empty() else "Cost    "+w.goods(quote.ticket.paid))
+	if not quote.refund.is_empty():info+="\nReturn    "+w.goods(quote.refund)
+	if not quote.ticket.missing.is_empty():info+="\nNeed    "+w.goods(quote.ticket.missing)
+	var verb:="Reverse" if flip else "Reroute"
+	if b.context.get("edit","")==key:verb="Confirm"
+	b.row(key,title,length,info,verb)
+
 func populate(b)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
@@ -129,7 +153,8 @@ func populate(b)->void:
 			if l.kind!="power":
 				b.row("filter","Cargo filter",w.item(l.filter) if l.filter!="" else "Any",_stats(w,l),"Set filter")
 				b.row("priority","Output priority",str(l.priority),"Serve 0 first. Lines at the same priority share output. Use 3 for overflow.","Cycle")
-				b.row("reverse","Reverse direction","Swap source and destination","Both ports must support the new direction.","Reverse")
+				_routing(b,l,true)
+				_routing(b,l,false)
 				b.row("upgrade","Increase throughput","Tier %d of 5"%l.tier,"Upgrade in place. Cargo already in transit stays on the line.","Upgrade")
 			b.row("remove","Disconnect","Refund materials","The delivered items stay in place. Recover packets still in transit.","Confirm" if b.context.get("confirm",false) else "Review")
 		"configure":Workshop.populate(b)
@@ -258,11 +283,24 @@ func invoke(b,k:String,aux:bool)->void:
 				"remove":_remove(b,id)
 		"line":
 			var l:Dictionary=w.net.links[id]
+			if k!="remove":b.context.erase("confirm")
+			if k!=b.context.get("edit",""):b.context.erase("edit")
 			match k:
 				"switch":l.enabled=not l.enabled
 				"filter":b.child("filter",{"id":id,"kind":l.kind})
 				"priority":l.priority=(l.priority+1)%4
-				"reverse":b.tip(w.net.reverse(id))
+				"reverse","reroute":
+					var quote:Dictionary=w.works.route_quote(id,k=="reverse")
+					if quote.error!="":b.tip(quote.error)
+					elif not quote.changed:b.tip("Route already clear")
+					elif not quote.ticket.missing.is_empty():b.tip("Need "+w.goods(quote.ticket.missing))
+					elif not b.context.has("edit"):
+						b.context.edit=k
+						b.tip("Confirm to replace the current route")
+					else:
+						b.context.erase("edit")
+						var error:String=w.works.change_route(id,k=="reverse")
+						b.tip(error if error!="" else "Route updated")
 				"upgrade":b.tip(w.works.upgrade(id))
 				"remove":_remove(b,id)
 		"catalog":

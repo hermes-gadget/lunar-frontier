@@ -45,10 +45,10 @@ func dispatch()->bool:
 	if not await reload():return false
 	return verify(w.net.machines[mill].jobs.size()>1,"Restore a full assembly queue")
 
-func pit_stop()->bool:
+func pit_stop(refill_only:=false)->bool:
 	var entry:Vector3=w.hab.entry(home)
 	var center:Vector3=w.works.sites[home].pos
-	if not await walk(surface(entry+Vector3(-10,0,2)),.7):return false
+	if not await walk(surface(entry+Vector3(10 if refill_only else -10,0,2)),.7):return false
 	if not await walk(surface(entry+Vector3.BACK*1.2),.4,false):return false
 	await look(0.,.032)
 	await wait(12)
@@ -61,6 +61,12 @@ func pit_stop()->bool:
 	await wait(350)
 	if not await walk(center+Vector3.BACK*2,.5,false):return false
 	if not verify(w.actor.comfortable,"Suit stows on the second visit"):return false
+	if refill_only:
+		await capture("92-recharge")
+		if not await rest("1") or not verify(w.pilot.reserve>=2399.,"H01 restored the suit"):return false
+		if not await exit_hearth():return false
+		if not await walk(yard(Vector3(-9,0,-10)),.85):return false
+		return await stroll(6,-10)
 	await capture("68-night")
 	if w.pilot.lamp:await tap(KEY_F)
 	if not await rest("sunrise"):return false

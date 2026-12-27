@@ -3,6 +3,7 @@ extends RefCounted
 ## permanent integer ID and a record of what was actually paid to build it.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
+const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const LINKS:=["belt","lift","pipe","power"]
 const COMMISSION:={"fission":16.0,"pad":24.0}
 var w:Node
@@ -276,6 +277,12 @@ func _validate_layout(parts:Array,remote:int)->String:
 		if piece.kind in Design.SEALED:
 			for link in w.net.links.values():
 				if Design.conflicts(w.hab,piece,link.path):return "Use a sealed feed-through around existing lines"
+		if piece.kind in w.net.cards:
+			var volume:=box(piece)
+			for link in w.net.links.values():
+				if link.kind=="power":continue
+				if Routing.cuts(volume.grow(Routing.clearance(link.kind)),link.path):
+					return "Crosses %s %03d · leave room for the line"%[link.kind,link.id]
 		waiting.append(piece)
 	# The anchor is a user's choice. Establish support from the ground up
 	# without rearranging the part numbers referenced by the internal links.
@@ -296,20 +303,20 @@ func _validate_layout(parts:Array,remote:int)->String:
 	return ""
 
 func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dictionary:
-	var quote:={"cost":{},"costs":[],"paths":[],"ports":[],"error":_validate_layout(parts,remote)}
+	var quote:={"cost":{},"costs":[],"paths":[],"ports":[],"routes":[],"error":_validate_layout(parts,remote)}
 	if quote.error!="":return quote
-	if remote:
-		for line in connections:
-			for point in line.via:
-				if point.distance_to(sites[remote].pos)>36.:
-					quote.error="Keep all supports within 36 m of the mast"
-					return quote
 	var machinery:=false
 	for p in parts:
 		Supply.add(quote.cost,cards[p.kind].cost)
 		if p.kind in w.net.cards:machinery=true
 	if machinery or not connections.is_empty() or not external.is_empty():
 		quote.error=_design.quote(w,parts,connections,external,quote)
+		if remote:
+			for line in quote.routes:
+				for point in line.via:
+					if point.distance_to(sites[remote].pos)>36.:
+						quote.error="Keep all supports within 36 m of the mast"
+						return quote
 	if quote.error=="":quote.receipt=bill(parts[0].pos,quote.cost,remote)
 	return quote
 
@@ -345,9 +352,9 @@ func place(parts:Array,remote:=0,connections:Array=[])->String:
 	for p in parts:ids.append(_install(p))
 	var routes:=[]
 	for i in connections.size():
-		var line:Dictionary=connections[i].duplicate()
-		line.a=ids[line.a]
-		line.b=ids[line.b]
+		var line:Dictionary=info.routes[i]
+		line.a=ids[line.a-1]
+		line.b=ids[line.b-1]
 		var uid:int=w.allocate()
 		var failure:=_connect(uid,line,info.costs[i])
 		assert(failure=="","A verified internal link diverged from its preview")
@@ -369,10 +376,13 @@ func line_cost(line:Dictionary)->Dictionary:
 
 func _connect(id:int,line:Dictionary,cost:Dictionary)->String:
 	var error:String=w.net.wire(id,line.kind,line.a,line.b,line.filter,line.tier,line.via)
-	if error=="":bills[id]=cost if not w.unlimited else {}
+	if error=="":
+		w.net.links[id].automatic=line.get("automatic",line.via.is_empty())
+		bills[id]=cost if not w.unlimited else {}
 	return error
 
-func connect_line(line:Dictionary)->String:
+func connect_line(design:Dictionary)->String:
+	var line:=design.duplicate()
 	var error:=validate_wire(line)
 	if error!="":return error
 	var cost:=line_cost(line)
@@ -387,6 +397,36 @@ func connect_line(line:Dictionary)->String:
 		bills.erase(id)
 		return "Stock changed"
 	_log_build([id])
+	return ""
+
+func route_quote(id:int,flip:=false)->Dictionary:
+	if id not in w.net.links:return {"error":"Unknown line"}
+	var current:Dictionary=w.net.links[id]
+	var proposed:Dictionary=w.net.route_change(current,flip)
+	if not flip:proposed.automatic=true
+	var error:=Design.validate(w,w.net,proposed,[],id)
+	if error=="":error=w.net.preview_change(proposed)
+	if error!="":return {"error":error}
+	var paid:Dictionary=bills.get(id,{})
+	var debit:=Supply.shortfall(proposed.cost,current.cost)
+	var refund:=Supply.shortfall(paid,proposed.cost)
+	var pos:Vector3=w.net.machines[proposed.b].pos
+	var ticket:=bill(pos,debit)
+	return {"error":"","changed":flip or proposed.path!=current.path,"line":proposed,
+		"pos":pos,"ticket":ticket,"refund":refund}
+
+func change_route(id:int,flip:=false)->String:
+	var quote:=route_quote(id,flip)
+	if quote.error!="":return quote.error
+	if not quote.changed:return "Route already clear"
+	var ticket:Dictionary=quote.ticket
+	if not ticket.missing.is_empty():return "Need "+w.goods(ticket.missing)
+	if not Supply.commit(ticket,sources(quote.pos)):return "Stock changed · review the route"
+	w.net.apply_change(quote.line)
+	Supply.add(bills[id],ticket.paid)
+	Supply.add(bills[id],quote.refund,-1)
+	if not quote.refund.is_empty():w.refund(quote.refund,quote.pos)
+	revision+=1
 	return ""
 
 func upgrade(id:int)->String:
@@ -550,7 +590,8 @@ func record(ids:Array)->String:
 			continue
 		var via:=[]
 		for point in link.via:via.append(point-origin)
-		connections.append({"a":a,"b":b,"kind":link.kind,"tier":link.tier,"filter":link.filter,"via":via})
+		connections.append({"a":a,"b":b,"kind":link.kind,"tier":link.tier,"filter":link.filter,"via":via,
+			"automatic":link.get("automatic",via.is_empty())})
 	templates.append({"name":"%s · %02d"%[site_name(ids.front()),templates.size()+1],"parts":parts,"links":connections,"outside":outside})
 	return ""
 
