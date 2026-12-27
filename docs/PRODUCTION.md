@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+Field manual search indexes the three controls pages by the words printed alongside each binding. It also recognises phrases such as “hide HUD”, “flashlight” and “rotate right”.
+
 Remapped movement, visor and lamp controls take priority over the field shortcuts and arrow adjustments. The Mole switches its on-screen instruction from Length to Gradient while Precision is held.
 
 - **Surface travel** • Replayed a field pilot’s rock snag on foot. A standing engineer can now step over a low stone when the helmet and pack clear the path and both boots can land on its top. Corrected the recovery times, reserve advice and visor binding.

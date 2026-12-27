@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Control lookup.** The full handbook passed 501 checks, material lookup passed 170 and field shortcuts passed 53. Sixteen searches use the same text input as a player. “Jump” reaches the foot controls, “turn left” reaches projection controls, “back” reaches menu navigation and “hide HUD” reaches the visor.
+
 **Field bindings.** Nine suites passed 876 checks on the merged source, including 53 targeted shortcut checks. A paid Mole, an active construction projection and the walking controls all received real Godot input events. Rebinding walking to C, T, Delete or a number no longer opens a second tool or changes slots. Arrow travel can pass a projection without moving its target. The tests include keyboard repeat, both radial paths, synthetic controller input and the displayed gradient modifier.
 
 - **Ankle-height rocks and suit reference** • `frontier/ankle_steps`, `eva`, `posture`, `clasts`, `handbook`, `flight_pack` and `pack_binding` passed 44, 57, 29, 50, 485, 1,325 and 20 checks. The field pilot’s 12 cm stone at Frost Basin (seed 798855) reproduced the stall from both directions. The same live physics route now clears it. A low beam, pack obstruction, cable and wall still block passage. A second checkout repeated the 180 physics checks without forcing the timestep. The handbook found the reserve instructions using “auto-land”, “autoland” and “flight reserve”.

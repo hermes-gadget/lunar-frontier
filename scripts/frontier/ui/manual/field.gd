@@ -250,6 +250,19 @@ const BINDINGS:=[
 	["tabs","Change tab","swap"],["search","Search","search"],["choose","Confirm","checkmark"],["exit","Return","back"]]
 ]
 
+# Keep the printed labels authoritative. Extra names lead to the sheet
+# with the corresponding button, regardless of the pilot's current remap.
+const CONTROL_ALIASES:=[
+	"walk move run duck crouch helmet light flashlight torch backpack pack use mine gather stick joystick gamepad controller keyboard mouse keys pause",
+	"build rotate left rotate right rotation aim camera hide HUD show HUD visor tool wheel trigger triggers cancel",
+	"map menu navigate arrows d-pad dpad tabs filter select accept enter back"
+]
+
+static func control_terms(step:int)->String:
+	var words:String=CONTROL_ALIASES[step]
+	for entry in BINDINGS[step]:words+=" "+entry[1]
+	return words
+
 static func _controls(b,r:Rect2,step:int)->void:
 	var h:=r.size.y/4.
 	var w:=r.size.x*.468

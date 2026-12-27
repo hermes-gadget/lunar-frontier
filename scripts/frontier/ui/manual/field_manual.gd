@@ -134,8 +134,14 @@ static func _find(b)->Array:
 		var step:=0
 		for i in t.steps.size():
 			var fragment:=T.terms(t.steps[i][0]+" "+t.steps[i][1])
-			text+=fragment
 			var n:=0
+			if id=="controls":
+				var labels:=T.terms(Field.control_terms(i))
+				fragment+=labels
+				# Prefer an exact control over incidental mentions or a word
+				# prefix, e.g. Back in the desk versus backpack on foot.
+				if (labels+" ").contains(" "+query+" "):n+=1
+			text+=fragment
 			for word in words:
 				if fragment.contains(" "+word):n+=1
 			if n>score:

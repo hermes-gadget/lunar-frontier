@@ -95,6 +95,12 @@ func _navigation()->bool:
 		if not _state("flight",2):return false
 		if term=="flight reserve":await _sheet("59-reserve")
 		await tap(KEY_ESCAPE)
+	for test in [["sprint",0],["jump",0],["lamp",0],["flashlight",0],["stick",0],["inventory",0],
+			["turn left",1],["rotate right",1],["hide hud",1],["visor",1],["camera",1],
+			["map",2],["adjust",2],["search",2],["change tab",2],["back",2]]:
+		await type_query(test[0])
+		if not _state("controls",test[1]):return false
+		await tap(KEY_ESCAPE)
 	await type_query("booster pump")
 	if not _state("lines",2):return false
 	await _sheet("60-search")

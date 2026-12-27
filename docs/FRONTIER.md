@@ -34,6 +34,8 @@ Read **AGL** as the height of your boots above the nearest solid surface below, 
 
 Open **Field desk → Field manual** for a drawing of any step. Search for a material, a control or a symptom such as a stuck hatch. The **Source**, **Uses** and **Stock** views can take you from an ingredient to a scan, a recipe, a vehicle, a building, a connection or a programme shipment. Back returns to the same drawing.
 
+Start a search with **/** or **Y**. Try **jump**, **turn left** or **hide HUD** to see that control on its own page. Finish typing before navigating the results. **Enter** or **A** advances the drawing. **X** opens the related tool when available.
+
 Try changing a scanner target, a hall footprint or a batch size in the manual. Use the arrows on the sheet, Page Up and Page Down, or the two triggers. These examples leave the live equipment alone. The related action opens the appropriate tool or shows its unlock requirement.
 
 Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible use **Tab** or **X** to limit the pulse to permanent seams. Leave that switch off to include hand samples. Tap the scanner again to repeat the pulse. Compare results on the map. A pulse is temporary, a pin stays with you.
