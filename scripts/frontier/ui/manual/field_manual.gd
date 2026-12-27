@@ -16,7 +16,7 @@ const Routes:=preload("res://scripts/frontier/ui/manual/routes.gd")
 const LABELS:={"craft":"Fabricator","links":"Connect","orders":"Programme","dispatch":"Freight",
 	"locator":"Stock finder","inventory":"Inventory","packing":"Packing list","research":"Research",
 	"build":"Construction","earth":"Earthworks","blueprints":"Design library","sites":"Settlements",
-	"grid":"Power forecast","catalog":"Process index"}
+	"grid":"Power forecast","catalog":"Process index","hotbar":"Hotbars"}
 
 # Most shortcuts open an instrument. When a tool is still unavailable,
 # take the reader to its unlock requirement instead of a different tool.
@@ -76,6 +76,11 @@ static func _destination(b,id:String,step:int)->Dictionary:
 			if step==2:page="locator"
 		"earth":key=["dig","fill","grade"][step]
 		"passage":key="tunnel"
+		"hotbars":
+			if step==0:
+				page="build"
+				tab="Available"
+				key="hearth"
 		"ports","lines":
 			key="belt" if id=="ports" else ["belt","lift","pipe"][step]
 			var era:=3 if key=="pipe" else 1
@@ -247,6 +252,7 @@ static func _choices(b,r:Rect2,e:Dictionary,t:Dictionary)->void:
 static func _legends(b,r:Rect2,items:Array)->void:
 	var at:=r.position
 	var label:String={"seams":"Scanner","search":"Manual"}.get(items[0][0],"In play")
+	if b.current().id=="hotbars" and items[0][0]=="adjust":label="Hotbars"
 	b.copy(at,label,23,D.NOTE,D.TITLE)
 	at.x+=b.measure(label,23,D.TITLE)+14.
 	b.line(at-Vector2.DOWN*14.,at+Vector2.DOWN*14.,D.RULE,2.)

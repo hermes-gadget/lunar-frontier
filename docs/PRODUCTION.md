@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+**Named construction sets.** Four sets of ten slots share one editor, a controller and mouse dial, keyboard selection and a practice page in the illustrated manual. Campaign locks apply to old assignments. A missing design remains replaceable and each older colony starts with its original single set selected.
+
 **Live line upgrades.** Belts, lifts and pipes can jump directly to an available tier. The review shows the installed route, measured flow, rated throughput, ETA, incremental bill, first local machine with a missing part and the era for a locked tier. The order can be tracked, sourced and paid in the field.
 
 The home now supports useful furniture and visible work breaks. The operator can name a room, change its lamps, choose prints, use a private berth drawer, fabricate on a powered bench, recharge at a cot and invite specialists to a meal. Occupied, powered rooms share cultivation credits across their own air circuit. Emergency care requires a reachable specialist and equipment at the recovery home.

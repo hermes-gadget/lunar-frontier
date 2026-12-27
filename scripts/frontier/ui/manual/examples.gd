@@ -18,6 +18,7 @@ static func _select(b,id:String,name:String,values:Array,initial)->Dictionary:
 		"passage":label="%+d%%"%value if value else "Level"
 		"orders":label="%d runs"%value if value>1 else "1 run"
 		"automatic":label="Keep %d%%"%value
+		"hotbars":label="Slot %d"%value
 	return {"name":name,"values":values,"index":index,"value":value,"label":label}
 
 static func setup(b,id:String,step:int)->Dictionary:
@@ -40,6 +41,8 @@ static func setup(b,id:String,step:int)->Dictionary:
 			if step==0:return _select(b,id,"Bank reserve",[25,50,75],50)
 		"hopper":
 			if step==2:return _select(b,id,"Cargo",["ore","chassis","hauler"],"ore")
+		"hotbars":
+			if step==2:return _select(b,id,"Quick build",[1,2,3,4,5,6,7,8,9,0],1)
 	return {}
 
 static func change(b,by:int)->bool:

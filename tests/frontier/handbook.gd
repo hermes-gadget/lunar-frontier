@@ -67,6 +67,12 @@ func _chapter(tab:int)->bool:
 		await tap(KEY_ENTER)
 		if not _state(id,2):return false
 		await _sheet(stem+"2")
+		if id=="hotbars":
+			await tap(KEY_PAGEDOWN)
+			if not _example_is(2):return false
+			if not await click(A.choice(id,2)+"/sector/2") or not _example_is(3):return false
+			await _sheet(stem+"practice")
+			if not verify(w.pilot.hotbar.is_empty() and w.pilot.bars.active==0,"Practice dial has no effect on saved slots"):return false
 		if not await _visit(id,2):return false
 		await pad(JOY_BUTTON_A)
 		if not _state(id,0):return false

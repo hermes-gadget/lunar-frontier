@@ -21,9 +21,8 @@ var labels:=[]
 var index:=0
 var materials:=false
 var quick:=false
+var dial:=preload("res://scripts/frontier/ui/quick_dial.gd").new()
 var _trigger:="wheel"
-var _last_slot:=0
-var _cleared:=-1
 var offset:=Vector2.ZERO
 var pressed_at:=-1.
 var seam:=false
@@ -63,34 +62,20 @@ func begin(scan:bool)->void:
 	w.controls.clear()
 	queue_redraw()
 
+func shortcut(event:InputEvent)->bool:
+	return dial.field(self,event)
+
 func quick_build(direct:=false)->void:
 	if direct:
 		begin(false)
 		_trigger="left"
 	quick=true
-	_cleared=-1
 	materials=false
-	options.clear()
-	labels.clear()
-	for n in range(1,11):
-		var kind:String=w.pilot.hotbar.get(n%10,"")
-		if kind not in w.works.cards:kind=""
-		options.append(kind)
-		labels.append(w.works.cards[kind].name if kind!="" else "Choose a design")
-	var choice:=_last_slot
-	if options[choice]=="":
-		for i in 10:
-			if options[i]!="":choice=i;break
-	_focus(choice,true)
-
-func _assign()->void:
-	var slot:=(index+1)%10
-	_last_slot=index
-	dismiss()
-	w.book.open("build",{"assign_slot":slot})
+	dial.open(self)
 
 func dismiss()->void:
 	hide()
+	if quick:dial.close(self)
 	w.controls.clear()
 	pressed_at=-1.
 
@@ -139,11 +124,7 @@ func _process(_dt:float)->void:
 func accept()->void:
 	var key:String=options[index]
 	if quick:
-		if key=="" or w.works.cards[key].era>w.era():_assign()
-		else:
-			_last_slot=index
-			dismiss()
-			w.work.select("place",key)
+		dial.equip(self)
 		return
 	dismiss()
 	if materials:
@@ -152,28 +133,22 @@ func accept()->void:
 	else:w.tool_command(key)
 
 func feed(event:InputEvent)->void:
-	if w.controls.released(event,_trigger):
-		if quick and index==_cleared:dismiss()
+	if not dial.mouse and w.controls.released(event,_trigger):
+		if quick and index==dial.cleared:dismiss()
 		else:accept()
 		return
 	if w.controls.pressed(event,"back"):
 		dismiss()
 		return
 	if not visible:return
+	if quick and dial.feed(self,event):return
 	if (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y):
 		if materials:
 			var key:String=options[index]
 			dismiss()
 			w.book.open("sources",{"item":key})
-		elif quick:_assign()
+		elif quick:dial.assign(self)
 		else:quick_build()
-		return
-	if quick and ((event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_DELETE) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_X)):
-		w.pilot.hotbar.erase((index+1)%10)
-		_cleared=index
-		options[index]=""
-		labels[index]="Choose a design"
-		queue_redraw()
 		return
 	if event is InputEventMouseMotion:
 		offset=(offset+event.relative/maxf(.5,units)).limit_length(108.)
@@ -223,6 +198,7 @@ func _sector(i:int,step:float)->void:
 	if quick:
 		var tile:=Rect2(at-Vector2.ONE*53.,Vector2.ONE*106.)
 		if options[i]=="":Marks.draw(self,"more",tile.grow(-30.),Color(ink,.42))
+		elif options[i] not in w.works.cards:Marks.draw(self,"lock",tile.grow(-23.),ink)
 		else:Prints.draw(self,options[i],tile)
 		var tag:=center+d*351.
 		draw_circle(tag,16.,ORANGE if picked else GRAPHITE,true,-1,true)
@@ -265,8 +241,7 @@ func _readout()->void:
 		copy(center-Vector2(0,51),"SLOT  "+str((index+1)%10),20,ORANGE,SMALL,.5)
 		var rows:=wrap_text(labels[index],24,210,strong)
 		paragraph(center+Vector2(0,4-14*(rows.size()-1)),labels[index],24,210.,CERAMIC,strong,1.17,.5)
-		var state:="Assign" if k=="" else ("Replace" if w.works.cards[k].era>w.era() else "Equip")
-		copy(center+Vector2(0,78),state,20,MINT,strong,.5)
+		copy(center+Vector2(0,78),dial.readout(self),20,MINT,strong,.5)
 		return
 	var sensor:="seam" if seam else "scanner"
 	Marks.draw(self,sensor if materials else "tools",Rect2(center-Vector2(21,102),Vector2(42,42)),ORANGE)
@@ -289,14 +264,14 @@ func _readout()->void:
 	draw_colored_polygon(PackedVector2Array([center+ray*153.,center+ray*127.-side,center+ray*127.+side]),ORANGE)
 
 func _controls()->void:
+	if quick:
+		dial.draw(self)
+		return
 	var pad:bool=w.controls.pad
 	var actions:=[[w.controls.hint(_trigger),"Release to scan" if materials else "Release to use"]]
 	if materials:
 		actions.append(["X" if pad else "Tab","All deposits" if seam else "Seams only"])
 		actions.append(["Y" if pad else "F","Find stock"])
-	elif quick:
-		actions.append(["Y" if pad else "F","Assign"])
-		actions.append(["X" if pad else "Del","Clear slot"])
 	else:
 		actions.append(["Y" if pad else "F","Quick build"])
 	actions.append([w.controls.hint("back"),"Cancel"])
@@ -314,7 +289,7 @@ func _draw()->void:
 	if not w or options.is_empty():return
 	layout(Vector2(1170.,964.))
 	draw_rect(Rect2(Vector2.ZERO,span),Color(.015,.022,.027,.48))
-	center.y-=24.
+	center.y-=6. if quick else 24.
 	draw_circle(center,370.,Color("10171bec"),true,-1,true)
 	draw_circle(center,346.,GRAPHITE,true,-1,true)
 	draw_arc(center,368.5,0,TAU,144,Color("69777d"),2.,true)

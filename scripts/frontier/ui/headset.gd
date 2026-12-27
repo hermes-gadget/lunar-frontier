@@ -5,6 +5,8 @@ const Marks:=preload("res://scripts/frontier/ui/marks.gd")
 const Swatches:=preload("res://scripts/frontier/ui/swatches.gd")
 const Prints:=preload("res://scripts/frontier/ui/prints.gd")
 const Programme:=preload("res://scripts/frontier/ui/programme_view.gd")
+const Hotkeys:=preload("res://scripts/frontier/ui/shortcuts.gd")
+const Draft:=preload("res://scripts/frontier/ui/draft.gd")
 const CERAMIC:=Color("ebe8dc")
 const ENAMEL:=Color("151e23")
 const SLATE:=Color("27373f")
@@ -270,7 +272,7 @@ func _legend()->Rect2:
 	var actions:Array=w.shortcuts()
 	if not w.freight.riding and w.work.tool=="" and not w.work.mast:
 		actions.insert(2,["right" if w.controls.pad else "inventory","Inventory"])
-		if w.controls.pad:actions.insert(3,["left","Quick build"])
+		actions.insert(3,["quick","Quick build"])
 	var p:=Vector2(span.x-35,span.y-53)
 	# The physical starboard monitor occupies the bottom quarter of the
 	# windshield view. Leave its clearance reading and guide lines visible.
@@ -278,7 +280,7 @@ func _legend()->Rect2:
 	var occupied:=Rect2(p,Vector2.ZERO)
 	for i in actions.size():
 		var pair:Array=actions[actions.size()-1-i]
-		var key:String=w.controls.hint(pair[0])
+		var key:String=Hotkeys.dial_key(w.controls) if pair[0]=="quick" else w.controls.hint(pair[0])
 		var width:=maxf(42.,measure(key,18,strong)+19.)
 		var label:String=pair[1]
 		if pair[0]=="survey":label="Scan  ·  hold"
@@ -295,21 +297,47 @@ func _legend()->Rect2:
 	return occupied
 
 func _quickbar()->Rect2:
-	if w.pilot.hotbar.is_empty() or w.freight.riding or w.fast>0:return Rect2()
+	if w.freight.riding or w.fast>0:return Rect2()
 	if w.work.tool!="" and w.work.tool!="place":return Rect2()
+	var bars=w.pilot.bars
 	var slots:=[]
 	for i in range(1,11):
-		if w.pilot.hotbar.get(i%10,"") in Prints.ORDER:slots.append(i%10)
-	if slots.is_empty():return Rect2()
-	var wide:=minf(70.,(span.x-858.)/slots.size())
-	var dim:=Vector2(wide*slots.size()+12,wide+12)
+		if w.pilot.hotbar.has(i%10) and w.pilot.hotbar[i%10] in Prints.ORDER:slots.append(i%10)
+	if slots.is_empty():
+		var any:=false
+		for row in bars.slots:
+			if not row.is_empty():any=true;break
+		if not any:return Rect2()
+	var title:String=bars.names[bars.active]
+	if slots.is_empty():title+="   /   Empty"
+	var hint:="" if w.controls.pad else Hotkeys.turn_key(w.controls)
+	var available:=span.x-858.
+	var label_width:=clampf(measure(title,23,Draft.TITLE)+35.+(tag_width(hint,18)+8. if hint else 0.),151.,363.)
+	# Stack the name only where putting it beside the slots would make a
+	# full row of design prints too small to identify.
+	var stacked:=slots.size()*62.+label_width>available
+	var wide:=minf(70.,(available-(0. if stacked else label_width))/maxi(1,slots.size()))
+	var dim:=Vector2(wide*slots.size()+label_width+12,wide+12)
+	if stacked:dim=Vector2(wide*slots.size()+12,wide+54.)
+	if slots.is_empty():dim.y=64.
 	var where:=Rect2(Vector2(center.x-dim.x*.5,span.y-dim.y-25),dim)
 	_plaque(where,Color("111a1ef2"),8.)
+	var start:=where.position+Vector2(8,8)
+	var left:=start.x+8.
+	var right:=where.end.x-13. if stacked else start.x+label_width-12.
+	var y:=start.y+(13. if stacked else (dim.y-12.)*.5-8.)
+	if hint:left+=Draft.key(self,Vector2(left,y),hint,true)+12.
+	Draft.fit(self,Vector2(left,y),title,23,right-left-(78. if stacked else 0.),CERAMIC,Draft.TITLE)
+	var ruler:=Vector2(right-74.,y-3.) if stacked else Vector2(start.x+8.,y+22.)
+	var step:float=(74. if stacked else right-ruler.x)/bars.names.size()
+	for i in bars.names.size():
+		Draft.rule(self,ruler+Vector2.RIGHT*i*step,step-4.,warn if i==bars.active else SLATE,6.)
+	start+=Vector2(0.,42.) if stacked else Vector2(label_width,0.)
 	for j in slots.size():
 		var idx:int=slots[j]
 		var key:String=w.pilot.hotbar[idx]
 		var selected:bool=w.work.tool=="place" and w.work.kind==key
-		var box:=Rect2(where.position+Vector2(8+j*wide,8),Vector2.ONE*(wide-4.))
+		var box:=Rect2(start+Vector2.RIGHT*j*wide,Vector2.ONE*(wide-4.))
 		draw_rect(box,Color("3c494c") if selected else SLATE)
 		Prints.draw(self,key,box.grow(-2.))
 		if selected:draw_rect(box,warn,false,2.5)

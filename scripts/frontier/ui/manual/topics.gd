@@ -135,6 +135,13 @@ const ARTICLES:={
 			["Select","Start a design in the Design library. Select the anchor first, then the other installed pieces. Choose a selected piece again to remove it from the group."],
 			["Review","Review the group before recording it. Recipes and internal connections travel with the design. Stored cargo, charge, air and upgrades stay put."],
 			["Reconnect","Project the saved design with local supplies. Reconnect the external terminals at the new site. The original assembly stays in place.",[["action","Place"],["wheel","Tool options"]]]]},
+	"hotbars":{"chapter":2,"title":"Named hotbars","note":"Assign and recall designs","icon":"favourites","link":"hotbar",
+		"terms":"shortcuts construction quick build wheel dial field kit slots keyboard controller gamepad numbers clear replace switch",
+		"keys":[["build","Construction"],["bar_edit","Hotbars"],["choose","Assign"]],
+		"steps":[
+			["Assign","In Construction, select a design. Click a numbered slot or press its number. On a controller, open Hotbars and choose a slot. This saves a shortcut."],
+			["Organise","Use left or right in Hotbars to switch sets. Rename each set for the job. Clearing a slot leaves every installed piece in place.",[["adjust","Switch"],["bar_name","Rename"],["bar_clear","Clear slot"]]],
+			["Recall","With tools stowed, open Quick build. A filled slot starts a projection. An empty slot opens Construction. Try slot 3 on this practice dial."]]},
 	"ports":{"chapter":3,"title":"Machine ports","note":"From seam to depot","icon":"links","link":"links",
 		"terms":"flow production raw ore source intake output input terminal press miner seam depot conveyor machine side",
 		"keys":[["action","Choose terminal"],["survey","Add support"],["back","Undo step"]],

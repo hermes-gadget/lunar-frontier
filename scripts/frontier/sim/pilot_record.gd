@@ -5,6 +5,7 @@ const MAX_KG := 135.0
 const EVA_SECONDS := 2400.0
 const FUEL := 180.0
 const PROTECTED := ["liner","regulator","cartridge","cell","instrument","crystal","inclusion","log"]
+const Bars:=preload("res://scripts/frontier/sim/hotbars.gd")
 
 var uid := 1
 var cargo := {"liner":1,"regulator":1,"cartridge":1,"cell":2}
@@ -14,7 +15,10 @@ var propellant := 0.0
 var lamp := false
 var preferred := "ore"
 var favourites := []
-var hotbar := {}
+var bars:=Bars.new()
+var hotbar:Dictionary:
+	get:return bars.slots[bars.active]
+	set(value):bars.slots[bars.active]=value
 var pin := {}
 var checklist := {}
 # A reusable list of building and loose item counts. The tracked order
@@ -70,17 +74,19 @@ func recover() -> Dictionary:
 func snapshot()->Dictionary:
 	return {"uid":uid,"cargo":cargo.duplicate(),"reserve":reserve,"charge":charge,
 		"propellant":propellant,"lamp":lamp,"preferred":preferred,"favourites":favourites.duplicate(),
-		"hotbar":hotbar.duplicate(),"pin":pin.duplicate(),"rescued":rescued,"travel":travel,
+		"hotbar":hotbar.duplicate(),"hotbars":bars.snapshot(),"pin":pin.duplicate(),"rescued":rescued,"travel":travel,
 		"visited":visited.duplicate(),"load_limit":load_limit,"checklist":checklist.duplicate(true),
 		"packing":packing.duplicate()}
 
 func restore(s:Dictionary)->void:
 	packing={}
+	bars.restore(s)
 	for key in snapshot():
-		if s.has(key):set(key,s[key])
+		if key not in ["hotbar","hotbars"] and s.has(key):set(key,s[key])
 
 static func valid(s:Dictionary)->bool:
 	if s.get("uid")!=1 or not s.get("cargo") is Dictionary:return false
+	if not Bars.valid(s):return false
 	if not s.get("packing",{}) is Dictionary:return false
 	for line in s.get("packing",{}):
 		if not line is String or line.length()>128 or line.get_slice_count("/")!=2:return false

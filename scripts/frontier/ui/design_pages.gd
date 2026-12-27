@@ -68,9 +68,15 @@ func populate(b)->void:
 			var groups:=["Available","Home","Structure","Production","Power","Logistics","Favourites","Recent"]
 			for card in w.works.cards.values():
 				if card.category not in groups:groups.append(card.category)
-			groups.append("Utilities")
 			var assign:bool=b.context.has("assign_slot")
-			b.heading("Assign slot %d"%b.context.assign_slot if assign else "Construction","Field kit    /    "+w.career.name_for(),groups)
+			if not assign:groups.append("Utilities")
+			var title:="Construction"
+			if assign:
+				# The ordinary catalogue can remember Utilities, a category
+				# which has no assignable designs and is absent in a picker.
+				if b.tab>=groups.size():b.tab=0
+				title="Slot %d   /   %s"%[b.context.assign_slot,w.pilot.bars.names[w.pilot.bars.active]]
+			b.heading(title,"Field kit    /    "+w.career.name_for(),groups)
 			var group:String=groups[b.tab] if b.query=="" else "Results"
 			if group=="Utilities":
 				for op in ["links","earth","blueprints","dismantle","sample","settings"]:
@@ -104,7 +110,7 @@ func populate(b)->void:
 				var note:="%s    /    %.1f × %.1f m"%[card.category,size.x,size.z]
 				if card.get("kw",0.)>0.:note+="    /    %.2f kW"%card.kw
 				if not allowed:note="Unlocks in "+w.career.ERAS[card.era]
-				var verb:="Assign & equip" if assign else "Place" if fit else "Preview"
+				var verb:="Assign" if b.context.get("return_to_bar",false) else "Assign & equip" if assign else "Place" if fit else "Preview"
 				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN,{"stock":stock,"missing":{} if w.unlimited else missing})
 		"links":
 			b.heading("Connect","Directional networks",[],false)
@@ -175,11 +181,7 @@ func populate(b)->void:
 				var note:="%.1f s per cycle    /    %.2f kW"%[rule.seconds,rule.kw]
 				var instructions:String="Requires    "+inputs+"\nMakes    "+w.goods(rule.outputs)+"\n\nStarts when power and materials arrive. Change the recipe at the machine after placement."
 				b.row(key,rule.name,note,instructions,"Use recipe","","SELECTED" if key==kit.first_recipe else "",b.OKAY if key==kit.first_recipe else b.TEXT)
-		"hotbar":
-			b.heading("Quick access","Assign a slot",[],false)
-			for key in range(1,11):
-				var prior:String=w.pilot.hotbar.get(key%10,"")
-				b.row(str(key%10),"Slot %d"%(key%10),w.works.cards[prior].name if prior!="" else "Empty","Assign the selected design. Press its number key from the field or open Quick access on a controller.","Assign")
+		"hotbar":b.Shortcuts.rows(b)
 		"filter":
 			b.heading("Line filter","Throughput",[])
 			b.row("any","All compatible items","Automatic","Send all products accepted by this route.","Set filter")
@@ -194,11 +196,9 @@ static func uses_offset(tool:String)->bool:
 func _tools(b)->void:
 	var w:Node=b.w
 	var kit=w.work
-	b.heading("Tool options","Field kit",["Projection","Quick access","Actions"],false)
+	b.heading("Tool options","Field kit",["Projection","Hotbars","Actions"],false)
 	if b.tab==1:
-		for i in range(1,11):
-			var key:String=w.pilot.hotbar.get(i%10,"")
-			b.row("quick/"+str(i%10),"Slot %d"%(i%10),w.works.cards[key].name if key!="" else "Empty","Assign the current projection or recall the saved piece.","Equip" if key!="" else "Assign","Reassign" if key!="" else "")
+		b.Shortcuts.rows(b)
 		return
 	if b.tab==2:
 		for action in ["undo","dismantle","sample","selection","blueprints","earth","links","mast"]:
@@ -369,8 +369,8 @@ func invoke(b,k:String,aux:bool)->void:
 			elif w.works.cards[k].era>w.era():
 				b.child("orders")
 				b.change_tab(2)
+			elif b.context.has("assign_slot"):b.Shortcuts.pick(b,k)
 			else:
-				if b.context.has("assign_slot"):w.pilot.hotbar[b.context.assign_slot]=k
 				b.close()
 				kit.select("place",k)
 		"links","earth":
@@ -434,9 +434,7 @@ func invoke(b,k:String,aux:bool)->void:
 			if b.subject() in w.net.links:w.net.links[b.subject()].filter=value
 			else:kit.filter=value
 			b.back()
-		"hotbar":
-			w.pilot.hotbar[int(k)]=b.context.kind
-			b.back()
+		"hotbar":b.Shortcuts.invoke(b,aux)
 		"tools":
 			if kit.tool=="drive" and b.tab==0:Operator.adjust(b,k,-1 if aux else 1)
 			elif k=="first_recipe":
@@ -448,14 +446,7 @@ func invoke(b,k:String,aux:bool)->void:
 			elif k=="undo":
 				var error:String=w.works.undo()
 				b.tip("Recovered last build" if error=="" else error)
-			elif k.begins_with("quick/"):
-				var i:=int(k.substr(6))
-				if aux or not w.pilot.hotbar.has(i):
-					if kit.tool!="place":b.child("build",{"assign_slot":i})
-					else:w.pilot.hotbar[i]=kit.kind
-				else:
-					b.close()
-					kit.select("place",w.pilot.hotbar[i])
+			elif k.begins_with("quick/"):b.Shortcuts.invoke(b,aux)
 			elif b.tab==2:
 				b.close()
 				w.tool_command(k)

@@ -6,9 +6,10 @@ const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Sheet:=preload("res://scripts/frontier/ui/assembly_sheet.gd")
 const Tools:=preload("res://scripts/frontier/ui/tool_plate.gd")
 const Library:=preload("res://scripts/frontier/ui/blueprint.gd")
+const Hotbars:=preload("res://scripts/frontier/ui/shortcut_sheet.gd")
 
 static func draw(b)->bool:
-	if b.page not in ["build","tools","links","earth","blueprints","selection","template"]:return false
+	if b.page not in ["build","tools","hotbar","links","earth","blueprints","selection","template"]:return false
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.01,.015,.02,.65))
 	var dim:=Vector2(minf(1812.,b.span.x-48.),minf(1010.,b.span.y-54.)).floor()
 	var body:=Rect2((b.center-dim*.5).round(),dim)
@@ -23,7 +24,8 @@ static func draw(b)->bool:
 		_empty(b,r)
 		return true
 	var e:Dictionary=b.current()
-	if b.page=="build" and e.id in b.w.works.cards:Sheet.draw(b,r,e)
+	if b.Shortcuts.editor(b):Hotbars.draw(b,r,e)
+	elif b.page=="build" and e.id in b.w.works.cards:Sheet.draw(b,r,e)
 	elif b.page in ["template","selection"] or (b.page=="blueprints" and e.id.is_valid_int()):Library.card(b,r,e)
 	else:Tools.draw(b,r,e)
 	return true
@@ -64,7 +66,7 @@ static func _index(b,r:Rect2)->void:
 	D.rule(b,inner.position+Vector2.DOWN*100.,inner.size.x,D.STEEL)
 	var area:=inner.grow_individual(0,-113.,0,-69.)
 	if build and not b.context.has("assign_slot"):
-		_slots(b,Rect2(area.position.x,area.end.y-110.,area.size.x,117.))
+		Hotbars.strip(b,Rect2(area.position.x,area.end.y-110.,area.size.x,117.))
 		area=area.grow_individual(0,0,0,-126.)
 	if build:
 		var width:=minf(area.size.x*.327,222.)
@@ -152,6 +154,9 @@ static func _rail(b,r:Rect2)->void:
 		D.fit(b,Vector2(tile.position.x+53.,y),b.tabs[i],22,tile.size.x-58.,ink,b.strong if active else null)
 
 static func _entries(b,r:Rect2)->void:
+	if b.Shortcuts.editor(b):
+		Hotbars.entries(b,r)
+		return
 	var build:bool=b.page=="build"
 	var options:bool=b.page=="tools" and b.tab==0
 	var cap:=maxi(4,floori(r.size.y/(110. if build else 74. if options or b.page=="tools" else 91.)))
@@ -247,25 +252,6 @@ static func _property(b,e:Dictionary,p:Vector2,end:float,active:bool)->void:
 			if b.hovered==id:b.draw_rect(tile,D.STEEL)
 			b.chevron(at,Vector2.LEFT if i==0 else Vector2.RIGHT,7.,D.PAPER,2.5)
 
-static func _slots(b,r:Rect2)->void:
-	D.rule(b,r.position,r.size.x,D.STEEL)
-	b.copy(r.position+Vector2.DOWN*25.,"Quick access",23,D.LIGHT,b.strong)
-	D.fit(b,Vector2(r.end.x,r.position.y+25.),"Hold D-left in EVA" if b.inputs.pad else "Assign with 1–0",21,r.size.x-178.,D.SILVER,null,1.)
-	var width:=r.size.x/10.
-	for i in 10:
-		var n:=(i+1)%10
-		var tile:=Rect2(r.position.x+width*i,r.position.y+51.,width-3.,62.)
-		var id:="slot/"+str(n)
-		var name:String=b.w.pilot.hotbar.get(n,"")
-		b.area(tile,id)
-		var focus:bool=b.hovered==id or (name!="" and name==b.current().get("id",""))
-		b.draw_rect(tile,D.STEEL if focus else D.LIFT)
-		if focus:D.rule(b,tile.position,tile.size.x,D.ORANGE,3.)
-		if name!="":
-			D.Prints.draw(b,name,tile.grow(-1.))
-			b.draw_rect(Rect2(tile.position,Vector2(21.,22.)),D.DARK)
-		b.copy(tile.position+Vector2(10.,11.) if name!="" else tile.get_center(),str(n),20,D.LIGHT if name!="" else D.SILVER,b.strong,.5)
-
 static func _pad_axis(b,p:Vector2,axis:Vector2)->void:
 	# At 720p the font's double arrows collapse into two dots. Continue the
 	# D-pad keycap and draw both arrowheads at the full height of the key.
@@ -287,13 +273,14 @@ static func _foot(b,r:Rect2)->void:
 		return
 	var vertical:="D-pad" if pad else "↑ ↓"
 	var labels:=[[vertical,"Select",Vector2.UP]]
+	if b.Shortcuts.editor(b):labels=[[vertical,"Slot",Vector2.UP],["D-pad" if pad else "← →","Bar",Vector2.RIGHT]]
 	if b.page in ["earth","links"]:
 		labels=[[vertical,"Inspect",Vector2.UP]] if b.rows.size()>1 else []
 		labels.append(["A" if pad else "Click",b.current().verb])
 	if b.tabs.size()>1:labels.append(["LB RB" if pad else "Q E","Group" if b.page=="build" else "Tab"])
 	if b.page=="tools" and b.tab==0 and b.current().id not in ["reset","defaults","view"]:
 		labels.append(["D-pad" if pad else "← →","Adjust",Vector2.RIGHT])
-	elif b.page not in ["links","earth"] and b.current().get("verb","")!="":labels.append(["A" if pad else "2× click","Use"])
+	elif not b.Shortcuts.editor(b) and b.page not in ["links","earth"] and b.current().get("verb","")!="":labels.append(["A" if pad else "2× click","Use"])
 	var compact:=r.size.x<520.
 	var spacing:=13. if compact else 27.
 	var px:=20 if compact else 21

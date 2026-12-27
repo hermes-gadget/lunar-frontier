@@ -20,6 +20,8 @@ var _double_click:=false
 var _elapsed:=0.
 var _pad_keys:=0
 const LETTERS:="ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789"
+const Shortcuts:=preload("res://scripts/frontier/ui/shortcuts.gd")
+var bar_area:=Rect2()
 var manifest:=preload("res://scripts/frontier/ui/manifest.gd").new()
 var view:=preload("res://scripts/frontier/ui/desk_view.gd").new()
 var note_index:=0
@@ -51,6 +53,7 @@ func clear_page(at:=0)->void:
 	manifest._axis=0
 	manifest._order_axis=0
 	tab_area=Rect2()
+	bar_area=Rect2()
 	super.clear_page(at)
 
 func _reset_detail()->void:
@@ -274,7 +277,7 @@ func _pointer_action(item:Dictionary)->void:
 			queue_redraw()
 			return
 		if current().get("id","")!=key:_double_click=false
-	elif (item.id in ["apply","aux","design_plan","all","amount","quick","use_index"] or item.id.begins_with("slot/")) and _drawn_id!=current().get("id",""):
+	elif (item.id in ["apply","aux","design_plan","all","amount","quick","use_index","bar/edit","bar/clear"] or item.id.begins_with("slot/")) and _drawn_id!=current().get("id",""):
 		tip("Selection changed. Check the item first.")
 		queue_redraw()
 		return
@@ -423,13 +426,7 @@ func intercept(event:InputEvent)->bool:
 	return extra_input(event)
 
 func set_slot(slot:int)->void:
-	var key:String=current().get("id","")
-	if key not in w.works.cards:return
-	if w.works.cards[key].era>w.era():
-		tip("That design is locked")
-		return
-	w.pilot.hotbar[slot]=key
-	tip(current().name+" assigned to "+str(slot))
+	if not context.has("assign_slot"):Shortcuts.catalogue(self,slot)
 
 func accept(id:="",point:=Vector2.ZERO)->void:
 	if manifest.active(self) and manifest.control(self,id):return
@@ -458,6 +455,9 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 		return
 	if id=="search":
 		searching=true
+		return
+	if id.begins_with("bar/"):
+		Shortcuts.act(self,id)
 		return
 	if id.begins_with("tab/"):
 		if not query.is_empty() and page=="build":query=""
@@ -504,6 +504,7 @@ func _draw()->void:
 	notes_area=Rect2()
 	amount_area=Rect2()
 	tab_area=Rect2()
+	bar_area=Rect2()
 	view.draw(self)
 	if lettering.active:lettering.draw(self)
 

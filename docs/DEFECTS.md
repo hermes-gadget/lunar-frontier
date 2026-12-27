@@ -130,6 +130,8 @@
 | F124 | A running batch could look empty after its ingredients left the machine drawer. | Distinguish inventory, committed batch and incoming parcels. Pause both process and conveyor, restore them, then finish exactly one frame. |
 | F125 | Reviewing a belt could immediately spend wire without showing the price or the unlock. | Offer a separate bill, open the relevant era or stock search, and require a matching local receipt to fit a tier. |
 | F126 | Lift upgrades could replace the motor wire in the bill. Parcels could keep the old trip time after an upgrade. | Add the tier cost to the motor, retime every parcel at its current fraction and preserve order. A paid upgrade of a free base refunds only the extra parts. |
+| F127 | One quick row could not keep different layouts for building a home and laying freight. | Provide four independently named sets. Keep the old row and selected set across a save. Reject invalid or duplicate names and locked shortcuts. |
+| F128 | A mouse sweep from a radial sector to Clear could cross a different slot. | Mouse Assign and Clear wait for an explicit slot click. Controller selection and keyboard editing remain direct. |
 
 ## Original campaign archive
 

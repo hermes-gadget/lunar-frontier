@@ -31,6 +31,7 @@ frontier=(
     frontier/first_light frontier/pack_binding frontier/field_run frontier/catalogue frontier/interface frontier/transactions
     frontier/refit frontier/refit_station frontier/factory_scale
     frontier/handbook frontier/manual_lookup frontier/freight_prints
+    frontier/hotbar_records frontier/named_hotbars frontier/hotbar_field
     frontier/room_services frontier/room_desk frontier/berth_stock frontier/hold_slots frontier/common_room
     frontier/field_drawings frontier/placement_height frontier/array_station
     frontier/daywear_rig frontier/daywear frontier/specialist_station frontier/transit_view frontier/rover_order

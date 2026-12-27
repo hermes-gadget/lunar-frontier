@@ -147,6 +147,9 @@ func choose(i:int)->void:
 
 func change_tab(direction:int)->void:
 	_cancel_analysis()
+	if page=="hotbar":
+		Shortcuts.turn(self,direction)
+		return
 	if page=="reference":query=""
 	if page=="packing":
 		context.n=1
@@ -438,7 +441,8 @@ func has_amount()->bool:
 
 func page_button(direction:int)->void:
 	if page=="reference" and Manual.Examples.change(self,direction):return
-	if page=="build" and inputs.pad:rotate_model(direction)
+	if Shortcuts.editor(self):Shortcuts.turn(self,direction)
+	elif page=="build" and inputs.pad:rotate_model(direction)
 	else:super.page_button(direction)
 
 func adjust(by:int)->void:
@@ -455,11 +459,13 @@ func adjust(by:int)->void:
 		message=""
 		rebuild()
 	elif page=="reference":Manual.adjust(self,by)
+	elif Shortcuts.editor(self):Shortcuts.turn(self,by)
 	elif page=="tools":projects.adjust(self,by)
 	elif page=="dispatch" and w.freight.transit.has_method("adjust"):w.freight.transit.adjust(self,by)
 	else:change_tab(by)
 
 func extra_input(e:InputEvent)->bool:
+	if Shortcuts.input(self,e):return true
 	if page in ["configure","dispatch"] and e.is_pressed() and not e.is_echo():
 		if (e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK):
 			return Links.go(self)

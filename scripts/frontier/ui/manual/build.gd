@@ -5,6 +5,7 @@ const D:=preload("res://scripts/frontier/ui/draft.gd")
 const A:=preload("res://scripts/frontier/ui/manual/figures.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
+const Hotbars:=preload("res://scripts/frontier/ui/manual/hotbars.gd")
 
 static func _footprint(b,p:Vector2,side:float,turned:bool)->void:
 	var size:=Vector2(1.,.444)*side if turned else Vector2(.444,1.)*side
@@ -225,3 +226,4 @@ static func draw(b,r:Rect2,id:String,step:int)->void:
 				var slope:float=b.current().details.example.value*.01 if step else 0.
 				A.Ground.draw(b,r,"tunnel",Vector3(6,5,10),slope,"grade" if step else "height")
 		"plans":_plans(b,r,step)
+		"hotbars":Hotbars.draw(b,r,step)

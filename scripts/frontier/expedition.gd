@@ -801,6 +801,7 @@ func input(event:InputEvent)->void:
 		else:pilot.lamp=not pilot.lamp
 	elif controls.pressed(event,"run") and freight.driving:freight.rover.low_range=not freight.rover.low_range
 	elif freight.riding:return
+	elif wheel.shortcut(event):return
 	elif controls.pressed(event,"inventory") or (controls.pad and controls.pressed(event,"right")):book.open("inventory")
 	elif controls.pad and controls.pressed(event,"left"):wheel.quick_build(true)
 	elif controls.pressed(event,"wheel"):wheel.begin(false)
@@ -811,7 +812,7 @@ func input(event:InputEvent)->void:
 	elif controls.tool_pressed(event):_interact(false)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var key:Key=event.physical_keycode
-		if key in range(KEY_0,KEY_9+1) and pilot.hotbar.has(key-KEY_0):
+		if key in range(KEY_0,KEY_9+1) and pilot.hotbar.has(key-KEY_0) and controls.keys.find_key(key)==null:
 			var design:String=pilot.hotbar[key-KEY_0]
 			if design in works.cards and works.cards[design].era<=era():work.select("place",design)
 			else:report("Slot unavailable","Choose a design from the current era")

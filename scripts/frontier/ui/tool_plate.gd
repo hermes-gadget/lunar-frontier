@@ -13,9 +13,6 @@ const ICONS:={"style":"structure","paint":"furnishings","width":"swap","height":
 	"save":"blueprints","delete":"dismantle","erase":"dismantle","materials":"packing","place":"build","edge":"links"}
 
 static func picture(b,id:String)->Array:
-	if b.page=="tools" and id.begins_with("quick/"):
-		var name:String=b.w.pilot.hotbar.get(int(id.get_slice("/",1)),"")
-		return ["design",name] if name!="" else ["mark","more"]
 	if b.page=="blueprints" and id.is_valid_int():
 		return ["design",b.w.works.templates[int(id)].parts[0].kind]
 	if b.page=="earth" and id=="roadheader":return ["design",id]
@@ -57,7 +54,6 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	elif b.page=="earth" and e.id=="roadheader":_skid(b,stage,e)
 	elif (b.page=="earth" and e.id in Design.BRUSH) or (option and kit.tool=="earth" and e.id in ["width","height","length","grade"]):
 		Profile.excavation(b,stage,e.id if b.page=="earth" else kit.kind,e.id)
-	elif b.page=="tools" and b.tab==1:_quick(b,stage,e)
 	elif option and kit.tool=="drive":Profile.drive(b,stage,e)
 	elif option:
 		match e.id:
@@ -166,31 +162,6 @@ static func _paint(b,r:Rect2)->void:
 	var message:="Choose the trim for new pieces. Installed buildings keep their finish."
 	if kit.tool=="stamp":message="Saved designs keep their original finish. This colour applies to new individual pieces."
 	D.note(b,r.grow_individual(0,-r.size.y+88.,0,0),message,24,D.INK)
-
-static func _quick(b,r:Rect2,e:Dictionary)->void:
-	var slot:=int(str(e.id).get_slice("/",1))
-	var existing:String=b.w.pilot.hotbar.get(slot,"")
-	var active:String=b.w.work.kind if b.w.work.tool=="place" else ""
-	var text:="Choose a design from the catalogue to assign it to this slot."
-	if active!="":
-		text="Assign the current projection to slot %d."%slot
-		if existing!="":text="Equip the saved piece or replace it with the current projection."
-	var names:=[existing,active]
-	var half:=r.size.x*.5
-	var y:=r.get_center().y-65.
-	for i in 2:
-		var p:=Vector2(r.position.x+half*(i+.5),y)
-		var side:=minf(half*.79,r.size.y-302.)
-		var box:=Rect2(p-Vector2.ONE*side*.5,Vector2.ONE*side)
-		b.copy(Vector2(p.x,r.position.y+35.),"Saved" if not i else "In hand",23,D.NOTE,b.strong,.5)
-		var name:String=names[i]
-		if name!="":D.Prints.draw(b,name,box)
-		else:D.Marks.draw(b,"more",box.grow(-side*.28),D.RULE)
-		var title:String=b.w.works.cards[name].name if not name.is_empty() else "Empty" if not i else "Catalogue"
-		D.fit(b,Vector2(p.x,r.end.y-182.),title,33,half-29.,D.INK,D.TITLE,.5)
-	b.chevron(Vector2(r.get_center().x,y),Vector2.LEFT,17.,D.ORANGE,6.)
-	D.rule(b,Vector2(r.position.x,r.end.y-129.),r.size.x)
-	D.note(b,r.grow_individual(0,-r.size.y+104.,0,0),text,24,D.INK)
 
 static func _batch(b,r:Rect2,e:Dictionary)->void:
 	var kit=b.w.work

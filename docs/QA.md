@@ -2,6 +2,12 @@
 
 ## Expansion 2.0 • first integration
 
+### Named hotbars and quick selection
+
+- Merged Low replay `dial-projection01` at 1280 × 720 with 125% type passed 283 checks. It covers a ten-piece set, a new projection, trigger changes, a rebound key, controller assignment, direct mouse selection and clearing without changing a crossed slot.
+- `dial-label01` at 960 × 720 with 125% type passed 115 campaign checks including empty and duplicate names, a locked reactor, a retired design and a replacement. The normal walkthrough and practice dial passed 482 headless checks. Material lookups passed 170.
+- `hotbar_records` passed 42 archive tests. The earlier Frost Basin save retained the pilot's inventory, tracked parts and line upgrades over two new saves and reloads in `post-dial-belt` (32 checks). Keyboard and gamepad tests use injected events. Physical controller verification remains open.
+
 ### In-place line upgrades
 
 The independent Frost Basin Manual 06 at 1,110 s had four loose wire in Precision cell 022 and none in local construction stock. `cost-belt06` at Low 960 × 720 and 125% and `cost-belt07` at Low 1280 × 720 and 110% each passed 49 checks. Follow the controller from Network to Belt 025, compare ratings up to tier five, open the wire locations, jump to the correct unlock and pin the bill. After a reload the player collected one wire using Cargo access, fitted tier two by mouse, then reloaded again. No stock grants. The rating changed from 15 to 30 per minute. The receiver still could not use pressed plate.

@@ -188,9 +188,15 @@ Open **Field desk → Research**. Each technology lists its work station, era an
 
 ## Quick Build
 
-Select a design in Build and press a number to bind it. In the field, press that number to equip the piece. The ten positions run clockwise from **1** at the top through **0**.
+You have four hotbars with ten slots each. Start with **Field**, **Structures**, **Factory** and **Freight**, or rename them for particular jobs. Each colony saves its own sets. A colony with a single older hotbar keeps those shortcuts in Field.
+
+Select a design in Build and press a number or click a slot to bind it. In the field, press that number to equip the piece. Slots run clockwise from **1** at the top through **0**. Change sets with **[** and **]** or **Page Up** and **Page Down**. Press **H** to edit or rename them.
+
+**Middle click** opens the dial with a free pointer. Scroll to switch sets. Click a slot to use it, or choose **Assign** or **Clear** first and then click the slot you intend to change. A custom binding takes priority over a field shortcut.
 
 For the wheel, hold **D-pad left** outside placement. You can also hold the field kit open with **Q** or **LB** and tap **F** or **Y**. Point at a slot and release. An empty slot opens the catalogue and equips the design you choose. Press **F** or **Y** over a filled slot to replace it. **Delete** or **X** clears a shortcut and leaves the installed buildings intact. Your shortcuts stay with the colony.
+
+With the wheel open, switch sets with **LT** or **RT**. Click the left stick to edit the selected set. The practice dial in the Build chapter of the field manual leaves your shortcuts unchanged.
 
 ## Repeat a build
 
@@ -406,7 +412,9 @@ During flight press **V** or **D-pad down** to switch between the director, grou
 | Precision or crouch on foot | Hold Ctrl | Hold LT |
 | Scanner | G | RB |
 | Field kit | Q | LB |
-| Quick Build wheel | Hold Q, tap F | Hold D-pad left outside placement, or hold LB and tap Y |
+| Quick Build wheel | Middle click or hold Q and tap F | Hold D-pad left outside placement, or hold LB and tap Y |
+| Switch hotbar | [ and ] or Page Up and Page Down | LT or RT in Quick Build |
+| Edit hotbars | H | Click left stick in Quick Build |
 | Build | B | Y |
 | Position a piece | Left click or E | X |
 | Lock projection or add a waypoint | G | RB |
