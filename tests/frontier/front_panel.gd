@@ -39,12 +39,23 @@ func click(id:String,index:=-1,last:=false,fraction:=.5):
 func inspect(label:String):
 	await wait(3)
 	await capture(label)
+	check_targets(label)
+
+func check_targets(label:String)->void:
 	var view=panel()
 	verify(not view.areas.is_empty(),"Visible controls "+label)
 	var bounds:=Rect2(Vector2.ZERO,view.span)
 	for a in view.areas:
 		verify(bounds.encloses(a.rect),label+" visible "+a.id)
 		verify(a.rect.size.x*view.units>=18. and a.rect.size.y*view.units>=18.,label+" usable "+a.id)
+		# The thumb overlays the track. A setting row owns separate switches
+		# and sliders. All other active regions should be live to the edge.
+		for point:Vector2 in [a.rect.position+Vector2.ONE,a.rect.get_center(),a.rect.end-Vector2.ONE]:
+			var hit:Dictionary=view.hit(point)
+			var same:bool=hit.get("id","")==a.id
+			if a.id=="scroll-track" and hit.get("id")=="scroll-thumb":same=true
+			if a.id=="row":same=hit.get("i",-1)==a.i
+			verify(same,label+" full target "+a.id)
 
 func exercise():
 	if not images or not OS.get_environment("LF_PROFILE").begins_with("/tmp/lf-"):
@@ -57,6 +68,7 @@ func exercise():
 		finish()
 		return
 	verify(m.art and m.art.resource_path==m.HEARTH,"New arrival sees the first home")
+	check_targets("00-title")
 	await click("new")
 	await inspect("01-campaign")
 	await pad(JOY_BUTTON_DPAD_RIGHT)
@@ -158,12 +170,34 @@ func archive():
 	await tap(KEY_E)
 	await wait(6)
 	verify(shell.world.district==4,"Landing pin reaches its district")
+	var visor=shell.world.visor
+	verify(visor.is_visible_in_tree(),"Visor active before pause")
 	await pad(JOY_BUTTON_START)
 	await inspect("22-pause")
+	verify(paused and not visor.is_visible_in_tree(),"Controller pause hides the visor")
+	await pad(JOY_BUTTON_A)
+	verify(not paused and visor.is_visible_in_tree(),"Controller resume restores the visor")
+	await tap(KEY_ESCAPE)
+	verify(paused and not visor.is_visible_in_tree(),"Keyboard pause hides the visor")
+	await tap(KEY_ESCAPE)
+	verify(not paused and visor.is_visible_in_tree(),"Keyboard resume restores the visor")
+	await tap(KEY_B)
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	var book=shell.world.book
+	var focused:String=book.current().get("id","")
+	verify(book.is_visible_in_tree() and not focused.is_empty(),"Catalogue is open")
+	await pad(JOY_BUTTON_START)
+	await inspect("22-pause-tool")
+	verify(paused and not book.is_visible_in_tree(),"Pause does not overlay two menus")
+	await pad(JOY_BUTTON_START)
+	verify(not paused and book.is_visible_in_tree() and book.current().get("id")==focused,"Return to the focused design")
+	await tap(KEY_ESCAPE)
+	await pad(JOY_BUTTON_START)
 	await click("save")
 	await inspect("23-empty")
 	await click("slot6")
 	verify(not paused and FileAccess.file_exists(m.archive.path_for("slot6")),"Save to manual 06")
+	verify(visor.is_visible_in_tree(),"Saving restores the visor")
 	await pad(JOY_BUTTON_START)
 	await click("save")
 	await pad(JOY_BUTTON_DPAD_UP)

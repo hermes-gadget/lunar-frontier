@@ -4,6 +4,7 @@ extends RefCounted
 ## use the same north-up metres and origins as the actual polar survey.
 const F:=preload("res://scripts/ui/front_style.gd")
 const S:=F.S
+const D:=F.D
 const Regions:=preload("res://scripts/frontier/sim/manifest.gd")
 const CHART:=preload("res://assets/identity/landing_chart.webp")
 const INTERIOR:=preload("res://assets/identity/inspection_interior.webp")
@@ -14,118 +15,138 @@ const DESCRIPTIONS:=[
 const SCALE:=16000.
 
 static func expedition(b)->void:
-	var r:=F.plate(b,Vector2(1454.,870.),"New expedition","locator","01 / 02")
-	var cells:=F.body(r)
-	var width:=(cells.size.x-21.)*.5
-	var h:=cells.size.y-109.
+	var frame:=F.frame(b,Vector2(1736.,980.))
+	b.draw_rect(frame,D.PAPER)
+	b.draw_rect(Rect2(frame.position,Vector2(frame.size.x,108.)),D.DARK)
+	var top:=frame.position+Vector2(38.,53.)
+	F.mark(b,"locator",top+Vector2.RIGHT*26.,52.,D.PAPER)
+	b.copy(top+Vector2.RIGHT*73.,"New expedition",54,D.LIGHT,D.TITLE)
+	b.copy(Vector2(frame.end.x-39.,top.y),"1 / 2     Choose a mode",25,D.PAPER,b.strong,1.)
+	var width:=frame.size.x*.5
 	for i in 2:
-		var slot:=Rect2(cells.position+Vector2(i*(width+21.),0.),Vector2(width,h))
-		_mode(b,slot,i)
-	var strip:=Rect2(cells.position.x,cells.end.y-85.,cells.size.x,85.)
-	var mid:=strip.get_center()
+		var rect:=Rect2(frame.position+Vector2(i*width,108.),Vector2(width,frame.size.y-306.))
+		_mode(b,rect,i)
+	var strip:=Rect2(frame.position.x+37.,frame.end.y-187.,frame.size.x-74.,81.)
+	var y:=strip.get_center().y
+	D.rule(b,strip.position-Vector2.DOWN*11.,strip.size.x,D.RULE)
 	if b._scheme==1:
 		b.area(strip,"unlimited",1)
-		var active:bool=b.selected==1
-		b.draw_rect(strip,S.KEY if active else S.DEEP)
-		if active:b.draw_rect(strip,S.FOCUS,false,3.)
-		F.mark(b,"inventory",Vector2(strip.position.x+43.,mid.y),42.,S.TEXT)
-		b.copy(Vector2(strip.position.x+87.,mid.y),"Unlimited construction materials",25,S.TEXT,b.strong)
-		F.toggle(b,strip.grow(-20.),b._unlimited)
+		var focus:bool=b.selected==1
+		var ink:=D.LIGHT if focus else D.INK
+		if focus or b.hovered=="unlimited":b.draw_rect(strip,D.INK if focus else D.LIGHT)
+		F.mark(b,"inventory",Vector2(strip.position.x+35.,y),41.,ink)
+		b.copy(Vector2(strip.position.x+78.,y),"Unlimited construction materials",26,ink,b.strong)
+		var on:bool=b._unlimited
+		var rail:=Rect2(strip.end.x-112.,y-20.,90.,40.)
+		b.draw_rect(rail,D.GREEN if on else D.STEEL)
+		b.draw_rect(Rect2(rail.position+Vector2(47. if on else 5.,5.),Vector2(38.,30.)),D.LIGHT)
+		b.copy(Vector2(rail.position.x-24.,y),"On" if on else "Off",25,ink,b.strong,1.)
 	else:
-		F.mark(b,"orders",Vector2(strip.position.x+37.,mid.y),41.,S.SECOND)
-		b.copy(Vector2(strip.position.x+78.,mid.y),"Nine eras",25,S.SHELL,b.strong)
-		b.copy(Vector2(strip.position.x+243.,mid.y),"Keep building after the departure for Mars.",24,S.SECOND)
-	var idx:int=b._tabs.find("start")
-	F.back(b,r,b._tabs.find("back"))
-	var p:=Vector2(r.position.x+270.,r.end.y-F.FOOT*.5)
-	S.hint(b,p,"LB / RB" if b.inputs.pad else "Q / E","Change mode")
-	var focus:bool=b.selected==idx
-	var confirm:="A" if b.inputs.pad else "Enter"
-	F.button(b,F.right(r,347.),"Select district","start",idx,focus,confirm if focus else "",true)
-
-static func photo(b,r:Rect2,tex:Texture2D)->void:
-	# Frame the action between the helmet readouts in the source capture.
-	var size:=tex.get_size()
-	var safe:=Rect2(size*Vector2(.03,.162),size*Vector2(.94,.565))
-	var half:=r.size*.5*minf(safe.size.x/r.size.x,safe.size.y/r.size.y)
-	var source:=Rect2(safe.get_center()-half,half*2.)
-	b.draw_texture_rect_region(tex,r,source)
-	b.draw_rect(r,Color(0.,0.,0.,.36),false,2.)
+		F.mark(b,"orders",Vector2(strip.position.x+28.,y),41.,D.INK)
+		b.copy(Vector2(strip.position.x+71.,y),"Nine eras",31,D.INK,D.TITLE)
+		b.copy(Vector2(strip.position.x+241.,y),"Keep building after the departure for Mars.",24,D.NOTE)
+	var foot:=Rect2(strip.position.x,frame.end.y-91.,strip.size.x,65.)
+	D.rule(b,foot.position-Vector2.DOWN*11.,foot.size.x,D.RULE)
+	F.action(b,Rect2(foot.position,Vector2(185.,65.)),"Back","back","B" if b.inputs.pad else "Esc")
+	var p:=Vector2(foot.position.x+254.,foot.get_center().y)
+	p.x+=D.key(b,p,"LB  RB" if b.inputs.pad else "Q  E")+14.
+	b.copy(p,"Change mode",22,D.NOTE)
+	if b.selected<b._tabs.find("start"):
+		var key:="A" if b.inputs.pad else "Enter"
+		var action:=Vector2(foot.end.x-672.,p.y)
+		action.x+=D.key(b,action,key)+12.
+		b.copy(action,"Toggle" if b._tabs[b.selected]=="unlimited" else "Choose mode",22,D.NOTE)
+	var primary:=Rect2(foot.end-Vector2(363.,65.),Vector2(363.,65.))
+	F.action(b,primary,"Select district","start","A" if b.inputs.pad else "Enter")
 
 static func _mode(b,r:Rect2,index:int)->void:
 	var campaign:=index==0
 	var id:="campaign" if campaign else "sandbox"
 	var active:bool=b._scheme==index
 	var focus:bool=b.selected==0 and active
+	var hover:bool=b.hovered==id
 	b.area(r,id,0)
-	b.draw_rect(r,S.SHELL if active else S.METAL)
-	var hot:bool=focus or b.hovered==id
-	var image:=Rect2(r.position,Vector2(r.size.x,r.size.y-211.))
-	photo(b,image,INTERIOR if campaign else FREIGHT)
-	if active:
-		b.draw_rect(Rect2(r.position,Vector2(r.size.x,8.)),S.STRIPE)
-		b.draw_rect(Rect2(image.position.x,image.end.y-5.,image.size.x,5.),S.STRIPE)
-	if hot:b.draw_rect(r.grow(3.),S.ACCENT if active else S.FOCUS,false,4.)
-	var p:=Vector2(r.position.x+31.,image.end.y+52.)
-	var colour:=S.DEEP if active else S.SHELL
-	var light:=S.PRINT if active else S.SECOND
-	var target:=Vector2(r.end.x-51.,p.y)
-	b.copy(p,"Campaign" if campaign else "Sandbox",38,colour,b.strong)
-	b.draw_circle(target,21.,S.DEEP if active else S.KEY,true,-1,true)
-	if active:F.mark(b,"checkmark",target,32.,S.SHELL)
-	else:b.draw_circle(target,20.,S.SECOND,false,2.,true)
-	b.paragraph(p+Vector2(0.,60.),DESCRIPTIONS[index],24,r.size.x-62.,light,null,1.27)
+	var summary:=209. if r.size.y>=606. else 191.
+	var image:=r.grow_individual(0.,0.,0.,-summary)
+	F.photo(b,image,INTERIOR if campaign else FREIGHT)
+	if not active:b.draw_rect(image,Color("09131a22") if hover else Color("09131a5c"))
+	var sheet:=Rect2(r.position.x,image.end.y,r.size.x,summary)
+	if active or hover:b.draw_rect(sheet,D.LIGHT if active else D.FAINT)
+	if campaign:b.draw_rect(Rect2(r.end.x-1.,r.position.y,2.,r.size.y),D.RULE)
+	if active:D.rule(b,sheet.position-Vector2.DOWN*3.,sheet.size.x,D.ORANGE,8.)
+	var p:=sheet.position+Vector2(39.,55.)
+	var ink:=D.INK if active else D.NOTE
+	b.copy(p,"Campaign" if campaign else "Sandbox",46,ink,D.TITLE)
+	var button:=Vector2(sheet.end.x-57.,p.y)
+	b.draw_circle(button,21.,D.INK if active else D.NOTE,active,3. if not active else -1.,true)
+	if active:F.mark(b,"check",button,34.,D.LIGHT)
+	if focus or hover:b.draw_circle(button,29.,D.ORANGE,false,3.,true)
+	b.paragraph(p+Vector2.DOWN*57.,DESCRIPTIONS[index],24,r.size.x-78.,ink,null,1.27)
 
 static func district(b)->void:
-	var note:String="CAMPAIGN" if b._scheme==0 else ("UNLIMITED" if b._unlimited else "SANDBOX")
-	var r:=F.plate(b,Vector2(1560.,992.),"Landing district","polar",note+"    02 / 02")
-	var cells:=F.body(r)
-	var side:=minf(cells.size.y,cells.size.x*.495)
-	var chart:=Rect2(cells.position+Vector2(0.,(cells.size.y-side)*.5),Vector2.ONE*side)
-	_survey(b,chart)
-	var x:=chart.end.x+24.
-	var width:=cells.end.x-x
-	var row:=(cells.size.y-103.)/5.
+	var pages:=F.spread(b,Vector2(1750.,1000.),.476)
+	var left:Rect2=pages[0]
+	var body:Rect2=pages[1]
+	var mode:="Campaign" if b._scheme==0 else ("Unlimited sandbox" if b._unlimited else "Sandbox")
+	var inspect:int=b.selected if b.selected<5 else b.district
+	var district:Array=b.landings[inspect]
+	var side:=minf(left.size.x,left.size.y-177.)
+	var center:=left.get_center()
+	var map:=Rect2(center-Vector2.ONE*side*.5,Vector2.ONE*side)
+	_survey(b,map)
+	var id:=Vector2(map.position.x,map.position.y-53.)
+	b.copy(id,"South polar survey",40,D.PAPER,D.TITLE)
+	b.copy(Vector2(map.end.x,id.y),"16 × 16 km",23,D.SILVER,b.strong,1.)
+	var pos:=Vector2(map.position.x,map.end.y+48.)
+	var coords:="E  %+d m      N  %+d m"%[roundi(district[0]),roundi(-district[1])]
+	D.fit(b,pos,coords,23,map.size.x-167.,D.PAPER,b.strong)
+	b.copy(Vector2(map.end.x,pos.y),"Elev. %d m"%roundi(district[2]),23,D.PAPER,b.strong,1.)
+	var title:=body.position+Vector2.DOWN*27.
+	D.fit(b,title,"Landing district",54,body.size.x-80.,D.INK,D.TITLE)
+	b.copy(Vector2(body.end.x,title.y),"2 / 2",27,D.NOTE,D.TITLE,1.)
+	D.rule(b,body.position+Vector2.DOWN*75.,body.size.x,D.RULE)
+	var rows:=body.grow_individual(0.,-86.,0.,-202.)
+	var h:=rows.size.y/5.
 	for i in 5:
-		var rect:=Rect2(x,cells.position.y+i*row,width,row)
+		var rect:=Rect2(rows.position+Vector2.DOWN*i*h,Vector2(rows.size.x,h))
 		b.area(rect,b._tabs[i],i)
-		_site(b,rect.grow_individual(0.,0.,0.,-5.),i)
-	var seed:=Rect2(x,cells.end.y-85.,width,85.)
-	S.rule(b,seed.position,seed.size.x)
-	F.button(b,Rect2(seed.position+Vector2(0.,14.),Vector2(247.,67.)),"Reroll   %06d"%b.world_seed,"reroll",5,b.selected==5)
-	var hint:=Vector2(seed.position.x+268.,seed.position.y+31.)
-	b.paragraph(hint,"Seed affects samples, side caves and discoveries.",21,width-272.,S.SECOND,null,1.22)
-	F.back(b,r,7)
+		_site(b,rect,i)
+	var seed:=Rect2(body.position.x,body.end.y-176.,body.size.x,70.)
+	F.action(b,Rect2(seed.position,Vector2(235.,70.)),"Reroll   %06d"%b.world_seed,"reroll")
+	var note:=seed.position+Vector2(251.,22.)
+	b.paragraph(note,"Seed affects samples, side caves and discoveries.",21,seed.size.x-253.,D.NOTE,null,1.22)
+	var footer:=Rect2(body.position.x,body.end.y-69.,body.size.x,69.)
+	D.rule(b,footer.position-Vector2.DOWN*19.,footer.size.x,D.RULE)
+	F.action(b,Rect2(footer.position,Vector2(147.,69.)),"Back","back","B" if b.inputs.pad else "Esc")
 	var target:="Land at "+str(Regions.DISTRICTS[b.district])
-	var key:="A" if b.inputs.pad else "Enter"
-	F.button(b,F.right(r,447.),target,"launch",6,b.selected==6,key if b.selected==6 else "",true)
-	var p:=Vector2(r.position.x+271.,r.end.y-F.FOOT*.5)
-	if b.selected<5:S.hint(b,p,key,"Choose district")
-	if b.selected==5:S.hint(b,p,key,"Reroll seed")
+	var primary:=Rect2(footer.position.x+169.,footer.position.y,footer.size.x-169.,69.)
+	F.action(b,primary,target,"launch","A" if b.inputs.pad else "Enter")
+	var caption:=Vector2(map.position.x,map.end.y+83.)
+	if b.selected<=5:
+		caption.x+=D.key(b,caption,"A" if b.inputs.pad else "Enter",true)+12.
+		b.copy(caption,"Choose district" if b.selected<5 else "Reroll seed",21,D.SILVER)
+	b.copy(Vector2(map.end.x,caption.y),mode,21,D.SILVER,null,1.)
 
 static func _site(b,r:Rect2,i:int)->void:
 	var active:bool=b.selected==i
 	var chosen:bool=b.district==i
-	var mid:=r.get_center()
-	var text:=S.DEEP if active else S.TEXT
-	var sub:=S.PRINT if active else S.SECOND
-	b.draw_rect(r,S.FOCUS if active else (S.KEY if chosen else S.METAL))
-	if active:b.draw_rect(Rect2(r.position,Vector2(7.,r.size.y)),S.STRIPE)
-	if chosen:F.mark(b,"checkmark",Vector2(r.end.x-35.,mid.y-17.),31.,S.DARK_ACCENT if active else S.ACCENT)
-	var p:=Vector2(r.position.x+86.,mid.y)
-	S.fit(b,p-Vector2(0,17.),Regions.DISTRICTS[i],28,r.size.x-157.,text,b.strong)
-	S.fit(b,p+Vector2(0,20.),Regions.BRIEF[i],22,r.size.x-106.,sub)
-	b.copy(Vector2(r.position.x+43.,mid.y-17.),"%02d"%(i+1),23,S.DARK_ACCENT if active else S.ACCENT,b.SMALL,.5)
+	if active:
+		b.draw_rect(r,D.LIGHT)
+		b.draw_rect(Rect2(r.position,Vector2(7.,r.size.y)),D.ORANGE)
+	elif chosen:b.draw_rect(r,Color("dce0d7"))
+	D.rule(b,Vector2(r.position.x,r.end.y),r.size.x)
+	var y:=r.get_center().y
+	var p:=Vector2(r.position.x+75.,y-17.)
+	b.copy(Vector2(r.position.x+39.,p.y),"%02d"%(i+1),24,D.RED if chosen else D.NOTE,D.TITLE,.5)
+	D.fit(b,p,Regions.DISTRICTS[i],34,r.size.x-155.,D.INK,D.TITLE)
+	D.fit(b,p+Vector2.DOWN*37.,Regions.BRIEF[i],22,r.size.x-89.,D.NOTE)
+	if chosen:F.mark(b,"checkmark",Vector2(r.end.x-30.,p.y),31.,D.GREEN)
 
 static func _survey(b,r:Rect2)->void:
 	b.draw_texture_rect(CHART,r,false)
 	b.draw_rect(r,Color("0b192c38"))
 	S.reticle(b,r,r.size.x*.125,S.SHELL)
 	var s:=r.size.x/8.
-	var top:=r.position+Vector2(14.,14.)
-	var tag:=Rect2(top,Vector2(232.,46.))
-	b.draw_rect(tag,Color("071116e1"))
-	b.copy(tag.get_center(),"SOUTH POLAR SURVEY",20,S.TEXT,b.SMALL,.5)
 	var bar:=Vector2(r.position.x+32.,r.end.y-36.)
 	b.draw_rect(Rect2(bar-Vector2(16.,22.),Vector2(s+102.,43.)),Color("071116e1"))
 	b.line(bar,bar+Vector2.RIGHT*s,S.SHELL,3.)
@@ -145,18 +166,10 @@ static func _survey(b,r:Rect2)->void:
 		var at:=r.get_center()+Vector2(data[0],data[1])*(r.size.x/SCALE)
 		var chosen:bool=i==b.district
 		var active:bool=i==b.selected
-		var hue:=S.ACCENT if chosen else S.FOCUS
+		var hue:=D.ORANGE if chosen else D.LIGHT
 		var radius:=30. if active or chosen else 25.
 		if active:b.draw_circle(at,radius+10.,S.FOCUS,false,3.2,true)
 		b.draw_circle(at,radius+4.,S.DEEP,true,-1.,true)
 		b.draw_circle(at,radius,hue,true,-1.,true)
 		b.copy(at,"%02d"%(i+1),24,S.DEEP,b.strong,.5)
 		b.area(Rect2(at-Vector2.ONE*43.,Vector2.ONE*86.),b._tabs[i],i)
-	if b.selected>=5:return
-	var index:int=b.selected
-	var at:Vector2=r.get_center()+Vector2(b.landings[index][0],b.landings[index][1])*(r.size.x/SCALE)
-	var detail:String="Elev. %d m"%int(b.landings[index][2])
-	var y:=at.y-71. if at.y>r.get_center().y+2. else at.y+71.
-	var plate:=Rect2(Vector2(at.x-84.,y-20.),Vector2(168.,40.))
-	b.draw_rect(plate,S.DEEP)
-	b.copy(plate.get_center(),detail,22,S.SHELL,b.strong,.5)

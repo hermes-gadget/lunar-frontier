@@ -249,7 +249,7 @@ func _draw() -> void:
 		Landing.loading(self)
 		return
 	if parent_page=="title":_background()
-	else:draw_rect(Rect2(Vector2.ZERO,span),Color("02070b60"))
+	else:draw_rect(Rect2(Vector2.ZERO,span),Color("02070b36"))
 	if page in ["title","pause"]:Landing.home(self)
 	else:
 		draw_rect(Rect2(Vector2.ZERO,span),Color("03070b9b"))

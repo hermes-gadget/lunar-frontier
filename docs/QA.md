@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Front-end integration.** `tests/frontier/front_panel.gd` on Low passed 1,728 checks at 1280 × 720 and 1,999 at 1024 × 768 with `--archive`. Checks include the edges and centre of pointer targets, controller and keyboard focus, renderer settings, landing choice, nested pause and restoration of the original construction selection, save and overwrite, recovery and loading. The 1280 × 720 archive variant passed 1,984 checks in the UI worktree before the insignia change. On the software renderer VSync could not be applied. Inputs include simulated pad events.
+
 **Independent campaign to Free play.** A second player-input run on Low, seed 307387, finished the three real tanker deliveries at campaign minutes 586, 655 and 707. The first and third transfers played in full and the second used Skip. The colony clock reached 11 h 47 min 32 s. About 11 h 58 min elapsed from the first pod capture to Free play including investigation, reloads and build changes. This run used several revisions, ending on `65eae90`. It demonstrates reachability, not a clean timing sample for a new player. After reloading, replay cost no cargo or flight and a partial steel order still showed 1/20 after another save and load. The pilot reported the most friction when freeing machine buffers for overlapping orders.
 
 **Departure archive.** `tests/frontier/departure.gd` resumes an isolated copy of the same preflight. Full departure on Low passed 48 checks. Skipping the film in headless mode passed 18. Both measured era 9, Free play, three receipts in the flight history and no active voyage in the immediate autosave. The first postflight visit to the pad now describes the next orbital contract.

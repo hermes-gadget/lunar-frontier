@@ -100,6 +100,7 @@
 | F94 | A child page could inherit the live terrain viewport from the Field desk. | Hide the terrain viewport before handing control to a child or keyboard overlay. The pack test opens it by pointer and checks viewport visibility. |
 | F95 | A loose rock has no item key, so pointing the visor at one could trigger a script error. | Draw the cutter mark for a clast. Repeated a real duplicate-line walk through the rock field at 1024 × 768. |
 | F96 | The transfer to Mars wrote a Mars autosave a fraction of a second before the campaign advanced to Free play. The completed crew counter could read thousands of seconds against a target of 300. | Review the career at completed handover, before writing the archive. Keep the same crew and clock values, cap the display at its target and show the next contract after departure. Full and skipped flights agree in the saved file. |
+| F97 | Controller Pause could draw over an open building list and leave the second screen readable underneath. | Hide the field CanvasLayer during pause and restore its prior visibility and selection on resume. Checked from both the field and a focused catalogue row. |
 
 ## Original campaign archive
 

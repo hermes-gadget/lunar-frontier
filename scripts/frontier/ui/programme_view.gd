@@ -4,33 +4,19 @@ extends RefCounted
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 const BADGES:=["helmet","structure","production","gas","links","seam","power","port","jet","moon"]
-const DYES:=["688ea4","5d9782","cb7449","4c92a3","bf853f","9078aa","688f65","cd734b","c65839","647d9c"]
-
-static func _polygon(b,c:Vector2,radius:float,points:Array,ink:Color)->void:
-	var path:=PackedVector2Array()
-	for p in points:path.append(c+Vector2(p[0],p[1])*radius)
-	b.draw_colored_polygon(path,ink)
-	path.append(path[0])
-	b.draw_polyline(path,ink,1.,true)
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const INSIGNIA:=preload("res://assets/identity/insignia.svg")
 
 static func patch(b,r:Rect2,era:int,locked:bool)->void:
-	var p:=r.get_center()
-	var scale:=minf(r.size.x,r.size.y)*.49
-	var dye:=S.RIM if locked else Color(DYES[era])
-	var outline:=[[0,-1],[.67,-.85],[.94,-.38],[.94,.45],[.54,.77],[0,1],[-.54,.77],[-.94,.45],[-.94,-.38],[-.67,-.85]]
-	for level in [[1.,S.DEEP],[.966,S.SHELL],[.927,S.DEEP],[.875,dye],[.819,S.BODY]]:
-		_polygon(b,p,scale*level[0],outline,level[1])
-	for mark in [[-.46,-.41],[.55,-.26],[-.63,-.13],[.35,-.52]]:
-		var star:=p+Vector2(mark[0],mark[1])*scale
-		b.draw_circle(star,maxf(1.,scale*.017),S.SHELL)
-	b.draw_arc(p+Vector2(.07,.185)*scale,.59*scale,3.26,5.65,31,Color(dye,.58),1.5,true)
-	var width:=scale*.78
-	S.Marks.draw(b,BADGES[era],Rect2(p-Vector2(width*.5,scale*.55),Vector2.ONE*width),S.SHELL)
-	var horizon:=[[-.76,.22],[-.35,.065],[.08,.33],[.41,.14],[.76,.32],[.76,.365],[.45,.62],[0,.81],[-.45,.62],[-.76,.365]]
-	_polygon(b,p,scale,horizon,dye)
-	_polygon(b,p,scale,[[-.76,.36],[-.44,.27],[-.15,.39],[.37,.25],[.76,.35],[.76,.365],[.45,.62],[0,.81],[-.45,.62]],S.DEEP)
-	var text:="LF  %02d"%(era+1) if era<9 else "LUNA"
-	b.copy(p+Vector2.DOWN*.52*scale,text,clampi(roundi(scale*.22),15,23),S.SHELL,b.SMALL,.5)
+	var side:=minf(r.size.x,r.size.y)
+	var rect:=Rect2(r.get_center()-Vector2.ONE*side*.5,Vector2.ONE*side)
+	var src:=Rect2((era%5)*480,(era/5)*480,480,480)
+	var c:=Color(.75,.78,.81) if locked else Color.WHITE
+	b.draw_texture_rect_region(INSIGNIA,rect,src,c)
+	if side>=107.:
+		var text:="LF  %02d"%(era+1) if era<9 else "LUNA"
+		var size:=clampi(roundi(side*.106),13,37)
+		b.copy(rect.get_center()+Vector2.DOWN*side*.268,text,size,Color("fff4d7"),D.TITLE,.5)
 
 static func _road(b,r:Rect2,era:int,live:int)->void:
 	var count:=Career.ERAS.size()

@@ -33,6 +33,7 @@ var menu := Front.new()
 var settings := Settings.new()
 var overlay := CanvasLayer.new()
 var world: Node
+var _paused_field:CanvasLayer
 var shutting_down := false
 var loading := false
 var _load_thread: Thread
@@ -122,6 +123,7 @@ func _title() -> void:
 
 
 func _release_world() -> void:
+	_paused_field=null
 	if is_instance_valid(world):
 		world.process_mode=Node.PROCESS_MODE_DISABLED
 		remove_child(world)
@@ -290,6 +292,12 @@ func _process(dt: float) -> void:
 func _pause() -> void:
 	if not world or loading or menu.visible or settings.visible: return
 	get_tree().paused=true
+	# A controller can pause inside a field menu. Hide its presentation
+	# layer and keep the active page, current focus and HUD state intact.
+	var field:=world.visor.get_parent() as CanvasLayer
+	if field and field.visible:
+		_paused_field=field
+		field.hide()
 	controls.clear()
 	_pointer(true)
 	menu.readout=world.sector()+"   /   "+Archive.duration(world.elapsed)
@@ -298,6 +306,9 @@ func _pause() -> void:
 
 
 func _resume() -> void:
+	if is_instance_valid(_paused_field):
+		_paused_field.show()
+		_paused_field=null
 	get_tree().paused=false
 	menu.visible=false
 	controls.clear()

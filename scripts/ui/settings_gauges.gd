@@ -3,9 +3,10 @@ extends RefCounted
 ## pixel scale, levels and subtitle size without applying a new display mode.
 const F:=preload("res://scripts/ui/front_style.gd")
 const S:=F.S
+const D:=F.D
+const POLAR:=preload("res://assets/identity/inspection_freight.webp")
 
 static func draw(b,r:Rect2,key:String)->void:
-	S.window(b,r)
 	match b.section:
 		0:_monitor(b,r,key)
 		1:_pixels(b,r)
@@ -33,13 +34,15 @@ static func _monitor(b,r:Rect2,k:String)->void:
 	var size:=Vector2(display)
 	size*=minf((r.size.x-44.)/size.x,(r.size.y-52.)/size.y)
 	var screen:=Rect2(mid-size*.5-Vector2.DOWN*10.,size)
-	b.draw_rect(screen.grow(5.),S.SECOND)
-	b.draw_rect(screen,S.BODY)
-	S.reticle(b,screen,maxf(26.,size.x*.125))
+	b.draw_rect(screen.grow(7.),D.SILVER)
+	b.draw_rect(screen.grow(5.),D.INK)
+	F.photo(b,screen,POLAR)
+	b.fade(screen,Color("050d1700"),Color("050d17da"),true)
 	b.draw_rect(Rect2(Vector2(mid.x-6.,screen.end.y+4.),Vector2(12.,14.)),S.RIM)
 	b.draw_rect(Rect2(Vector2(mid.x-37.,screen.end.y+16.),Vector2(74.,4.)),S.SECOND)
 	var pixels:="%d × %d"%[display.x,display.y]
-	S.fit(b,screen.get_center(),pixels,24,size.x-18.,S.TEXT,b.strong,.5)
+	var base:=Vector2(mid.x,screen.end.y-21.)
+	D.fit(b,base,pixels,26,size.x-8.,D.LIGHT,D.TITLE,.5)
 
 static func _pixels(b,r:Rect2)->void:
 	var value:int=b.prefs.data.scale

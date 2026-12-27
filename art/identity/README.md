@@ -21,3 +21,7 @@ xvfb-run -a -s '-screen 0 2560x1440x24' tools/lf --resolution 2560x1440 --single
 tools/lf --headless -s art/ui/inspection_assets.gd -- --title "$LF_FRAMES/arrival.png" "$LF_FRAMES/flight.png"
 tools/lf --headless --import
 ```
+
+## Programme insignia
+
+The ten original mission patches in `assets/identity/insignia.svg` follow the campaign from First Breath to Free play. They share the 240-unit square, warm thread colour and deep border of the flight badge. Each represents a job or place in the game, including the Foundations gantry, the crystal seam and the two relay masts. Edit the paths directly in the SVG. Godot imports a 5 × 2 sheet at 480 px per patch. `Programme.patch` adds the Apogee serial in game so the same art can appear at small scale on the index and larger scale on the colony archive.

@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="960" viewBox="0 0 1200 480">
+  <!-- Programme insignia. Ten 240-unit plates, read left to right.
+       The save book and programme supply the letterpress serial at y=185. -->
+  <!-- First Breath. Lander reflected in a gold visor. -->
+  <g stroke-linejoin="round" transform="translate(0 0)">
+    <circle fill="#0d212c" stroke="#0d212c" stroke-width="10" cx="120" cy="120" r="108"/>
+    <circle fill="#172f3f" stroke="#e7e3cb" stroke-width="5" cx="120" cy="120" r="104"/>
+    <path fill="#87b3bd" d="M21 136 70 110 134 136 175 116 220 140Q195 222 120 222Q46 220 21 136"/>
+    <path fill="#122633" d="M27 149Q80 115 150 146L180 142 211 155Q185 218 120 220Q56 218 27 149"/>
+    <path fill="#ecede0" d="m63 129-9-10V82L67 66Q85 39 120 39T173 66L186 82V119L177 129V151L152 163H88L63 151Z"/>
+    <path fill="#dd5727" d="M53 94H64V117H53ZM176 94H187V117H176ZM90 55H150L146 61H94Z"/>
+    <path fill="#0d202c" d="M70 99Q70 67 94 67H146Q170 67 170 99V117L148 141H92L70 117Z"/>
+    <path fill="#f8b349" d="M77 98Q77 73 97 73H143Q162 73 163 98V109L145 95 130 101 100 95 77 115Z"/>
+    <path fill="#e26e32" d="M77 115 100 95 130 101 145 95 163 109V114L144 133H96Z"/>
+    <path fill="#fff5df" d="M83 92Q85 78 100 78H121L88 92ZM112 112H128V123H112ZM117 103H123V112H117ZM117 123 109 131H105L114 121ZM123 123 131 131H135L126 121Z"/>
+    <path fill="#244052" d="M85 148H155L146 154H94Z"/>
+    <path fill="#fff4d3" d="m48 55 3 7 8 3-8 2-3 8-2-8-8-2 8-3ZM183 43l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+  </g>
+  <!-- Foundations. A gantry spans the cut. -->
+  <g stroke-linejoin="round" transform="translate(240 0)">
+    <path fill="#132a32" stroke="#132a32" stroke-width="13" d="M120 10 210 53V162L120 229 30 162V53Z"/>
+    <path fill="#19353a" stroke="#acd4ba" stroke-width="6" d="M120 13 207 55V160L120 225 33 160V55Z"/>
+    <circle fill="#f07a39" cx="134" cy="86" r="40"/>
+    <path fill="#73aba0" d="M39 89 74 76 119 107 163 95 201 75V155L120 218 39 155Z"/>
+    <path fill="#10272d" d="M39 134 75 116 108 137 145 111 171 130 201 134V157L120 220 39 157Z"/>
+    <path fill="none" stroke="#eae7ce" stroke-width="6" d="M49 149V97H191V149M49 119H191M49 97 67 119 84 97 102 119 120 97 138 119 156 97 173 119 191 97M79 119V155M161 119V155"/>
+    <path fill="#f9f3d7" d="M60 93V70H97V93ZM74 62H82V70H74ZM148 93V81H178V93Z"/>
+    <path fill="#163137" d="M65 75H84V86H65ZM88 75H92V86H88Z"/>
+    <path fill="#da6036" d="M45 126H195V132H45Z"/>
+    <path fill="#a5cab4" d="M39 136 57 130 103 159 88 156 39 143ZM201 129 178 143 158 143 181 134Z"/>
+    <path fill="#f8edcb" d="m69 48 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+  </g>
+  <!-- Heavy Industry. A pour from the inclined furnace. -->
+  <g stroke-linejoin="round" transform="translate(480 0)">
+    <path fill="#231f25" stroke="#231f25" stroke-width="12" d="M120 10 217 45V126Q217 184 120 228Q23 184 23 126V45Z"/>
+    <path fill="#322b2c" stroke="#f49a52" stroke-width="6" d="M120 15 212 48V126Q212 181 120 223Q28 181 28 126V48Z"/>
+    <path fill="#bb4c29" d="M36 123 69 92 109 113 143 72 204 105V127Q204 158 175 174L120 184 64 165Z"/>
+    <path fill="#161e27" d="M35 137 100 123 178 107 205 114V127Q205 175 120 215Q44 179 35 137"/>
+    <path fill="#fff0ce" d="m60 82 66-40L146 77 133 87 143 103 98 130 91 119 78 124Z"/>
+    <path stroke="#14252b" stroke-width="7" fill="none" d="m67 92 67-40M78 110 144 70"/>
+    <circle fill="#14252b" cx="104" cy="88" r="16"/>
+    <circle fill="#ed7834" cx="104" cy="88" r="8"/>
+    <path fill="#ff9c31" d="M118 53Q146 32 157 58Q169 92 158 130L181 145 115 145 143 128Q155 84 143 63L135 56Z"/>
+    <path fill="#ffefae" d="M135 48Q156 46 156 79L151 126 146 133H141Q153 75 138 54Z"/>
+    <path fill="#ee6330" d="M77 138H184L171 159H89Z"/>
+    <path fill="#fcefce" d="M81 139H183L178 145H86ZM173 114 192 83 186 110ZM178 125 199 115 190 127ZM123 127 106 118 110 126Z"/>
+  </g>
+  <!-- Water and Air. Ice, electrolysis and the dark polar rim. -->
+  <g stroke-linejoin="round" transform="translate(720 0)">
+    <circle fill="#152739" stroke="#152739" stroke-width="11" cx="120" cy="120" r="108"/>
+    <circle fill="#183953" stroke="#91d1de" stroke-width="5" cx="120" cy="120" r="104"/>
+    <circle fill="#e98641" cx="174" cy="84" r="22"/>
+    <path fill="#428da5" d="M21 117 60 80 111 123 167 87 219 127Q214 202 120 218Q27 210 21 117"/>
+    <path fill="#85c9d6" d="M23 129 54 114 88 134 161 107 218 139 195 169 50 169Z"/>
+    <path fill="#0e2438" d="M24 142Q61 126 121 145Q178 128 216 148Q196 216 120 220Q47 217 24 142"/>
+    <path fill="#fcf6e0" stroke="#142c42" stroke-width="6" d="M117 32C109 59 71 83 71 112A46 46 0 0 0 163 112C163 86 132 58 117 32Z"/>
+    <path fill="#4f9cb3" d="M117 63Q136 86 146 107Q154 135 123 144L93 132Z"/>
+    <path fill="#152d3e" d="M92 131 117 63 121 111 139 136Q116 151 92 131Z"/>
+    <circle stroke="#faefd4" stroke-width="4" fill="none" cx="83" cy="63" r="10"/>
+    <circle fill="#faefd4" cx="75" cy="40" r="5"/>
+    <circle fill="#faefd4" cx="57" cy="61" r="6"/>
+  </g>
+  <!-- Connected Settlements. Two repeaters follow the polar ridge. -->
+  <g stroke-linejoin="round" transform="translate(960 0)">
+    <path fill="#142738" stroke="#142738" stroke-width="13" d="M10 122 53 30 187 30 230 122 187 210 53 210Z"/>
+    <path fill="#223b4a" stroke="#f0b34e" stroke-width="5" d="M15 122 55 35 185 35 225 122 185 206 55 206Z"/>
+    <path fill="#c56e36" d="M24 125 75 98 115 126 172 83 215 126 178 192 57 192Z"/>
+    <path fill="#122736" d="M26 134 57 119 97 130 129 145 186 103 213 134 179 200H60Z"/>
+    <path fill="none" stroke="#ffedce" stroke-width="5" d="M52 152 71 81 90 152ZM62 119H81M143 129 161 58 179 129ZM151 95H171M82 69Q111 47 147 56M88 79Q114 61 145 67"/>
+    <circle cx="71" cy="81" r="10" fill="#e9813e" stroke="#fff0d5" stroke-width="4"/>
+    <circle cx="161" cy="58" r="10" fill="#e9813e" stroke="#fff0d5" stroke-width="4"/>
+    <path fill="#e9e6d0" d="M44 148H100V155H44ZM135 124H191V131H135ZM117 85l4 11 11 4-11 3-4 11-3-11-11-3 11-4Z"/>
+    <path fill="none" stroke="#ffad48" stroke-width="4" d="M41 164Q136 176 203 142"/>
+  </g>
+  <!-- Beneath the Surface. A headlamp falls on the exposed seam. -->
+  <g stroke-linejoin="round" transform="translate(0 240)">
+    <path fill="#202437" stroke="#202437" stroke-width="11" d="M120 9 204 44 223 119 186 191 120 230 54 191 17 119 36 44Z"/>
+    <path fill="#4d4663" stroke="#ddc1ac" stroke-width="5" d="M120 14 201 48 218 117 183 188 120 225 57 188 22 117 39 48Z"/>
+    <path fill="#141e31" d="M36 127 52 75 90 48 127 66 158 54 192 98 196 128 173 185 120 216 68 182Z"/>
+    <path fill="#e8c6a6" d="M69 76 183 90 157 145Z"/>
+    <path fill="#f18a4e" d="m80 76 98 22-15 27Z"/>
+    <path fill="#797295" d="m44 131 8-41 21 56 22-19 24 24 43-26 38 1-30 49-108-12Z"/>
+    <path fill="#202136" d="M52 134 100 160 136 146 180 146 193 139 170 185 120 213 74 186Z"/>
+    <path fill="#efe8cd" d="M88 150 70 139 66 110 83 122 104 152 92 106 101 89 116 103 120 143 128 114 156 101 151 123 126 156Z"/>
+    <path fill="#c38e99" d="M106 112 114 105 118 148 109 149ZM131 120 153 105 134 142Z"/>
+    <path fill="#ffe5be" d="m162 66 4 12 13 4-13 4-4 12-4-12-12-4 12-4ZM63 64H72V73H63Z"/>
+  </g>
+  <!-- Industrial Independence. A fission core and three radiator fins. -->
+  <g stroke-linejoin="round" transform="translate(240 240)">
+    <circle fill="#162e2c" stroke="#162e2c" stroke-width="11" cx="120" cy="120" r="108"/>
+    <circle fill="#153738" stroke="#e5ebc9" stroke-width="5" cx="120" cy="120" r="104"/>
+    <path fill="#759c78" d="M20 121 61 108 117 139 160 102 220 121A100 100 0 0 1 20 121"/>
+    <path fill="#112d30" d="M27 149 71 145 97 161 162 117 219 135A101 101 0 0 1 27 149"/>
+    <g fill="#e9ead4">
+      <path d="M99 37H141L135 71 120 80 105 71ZM42 123 65 86 91 106 91 124 78 132ZM198 123 175 86 149 106 149 124 162 132Z"/>
+    </g>
+    <circle cx="120" cy="108" r="44" fill="#11292d" stroke="#ffbb4d" stroke-width="5"/>
+    <circle cx="120" cy="108" r="32" fill="#ed713a"/>
+    <circle cx="120" cy="108" r="19" fill="#ffe5a3"/>
+    <ellipse cx="120" cy="108" rx="85" ry="20" fill="none" stroke="#f9f1d1" stroke-width="4" transform="rotate(-38 120 108)"/>
+    <circle cx="183" cy="52" r="7" fill="#f2ab4c"/>
+    <path fill="#fae3a1" d="m67 43 4 11 12 4-12 4-4 11-4-11-11-4 11-4Z"/>
+  </g>
+  <!-- Gateway. The service tower and departing Harrier. -->
+  <g stroke-linejoin="round" transform="translate(480 240)">
+    <path fill="#132735" stroke="#132735" stroke-width="11" d="M120 8 213 63V172L120 230 27 172V63Z"/>
+    <path fill="#1e3d4f" stroke="#eda95d" stroke-width="5" d="M120 14 209 65V170L120 224 31 170V65Z"/>
+    <circle fill="#d96b39" cx="121" cy="106" r="57"/>
+    <path fill="#ecab61" d="M36 151 60 131 96 146 160 113 203 144V157L120 204 36 156Z"/>
+    <path fill="#102533" d="M36 146 77 156 106 150 151 159 180 143 204 148V167L120 217 36 167Z"/>
+    <path fill="none" stroke="#132838" stroke-width="7" d="M70 151V86H91V151M72 86 91 106 72 126 91 146M90 105H113M90 86H104"/>
+    <path fill="#fff0b4" d="M113 130 99 161 119 146 142 161 129 130Z"/>
+    <path fill="#fcf4db" stroke="#1a2c37" stroke-width="5" d="M108 104V62L120 34 132 62V104L146 119V137L129 128H111L94 137V119Z"/>
+    <path fill="#ec6435" d="M111 79H129V97H111Z"/>
+    <path fill="#213545" d="M113 68H127V74H113ZM113 114H127V121H113Z"/>
+    <path fill="#ffefc2" d="m175 60 4 12 12 4-12 4-4 12-4-12-12-4 12-4ZM51 85H59V93H51Z"/>
+  </g>
+  <!-- Mars. Halcyon and the transfer ellipse. -->
+  <g stroke-linejoin="round" transform="translate(720 240)">
+    <circle fill="#172433" stroke="#172433" stroke-width="12" cx="120" cy="120" r="108"/>
+    <circle fill="#162a3a" stroke="#ef9d6d" stroke-width="5" cx="120" cy="120" r="104"/>
+    <circle fill="#ed6c3d" cx="121" cy="103" r="64"/>
+    <path fill="#b64830" d="M57 107 93 93 133 100 155 91 184 106 171 122 141 121 123 133 99 126 76 144Z"/>
+    <path fill="#faad6b" d="M81 67 99 55 111 53 131 58 120 65 110 75 99 68ZM145 72 162 61 179 81 170 75Z"/>
+    <path fill="#f2d4ae" d="M93 47Q121 29 155 49L124 52Z"/>
+    <path fill="none" stroke="#f7edd3" stroke-width="4" d="M170 65Q243 37 187 96Q108 169 49 166Q20 157 57 123"/>
+    <g transform="translate(93 139) rotate(-31)">
+      <path fill="#f8f3d4" stroke="#1f2b3a" stroke-width="4" d="M-48-13H-16V-9H30V-14H47L61 0 47 14H30V9H-16V13H-48Z"/>
+      <path fill="#91c4ce" stroke="#152736" stroke-width="4" d="M-25-39H9V-6H-25ZM-25 6H9V39H-25Z"/>
+      <path fill="#102632" d="M-10-40H-6V-6H-10ZM-10 6H-6V39H-10ZM34-6H48V6H34Z"/>
+      <path fill="#f6ae49" d="M-52-9V9L-75 0Z"/>
+    </g>
+    <path fill="#fff5ce" d="M170 139l3 11 11 3-11 4-3 10-4-10-11-4 11-3ZM50 55l3 8 8 3-8 2-3 9-3-9-8-2 8-3Z"/>
+  </g>
+  <!-- Free play. Earthrise over a settlement in permanent service. -->
+  <g stroke-linejoin="round" transform="translate(960 240)">
+    <path fill="#102735" stroke="#102735" stroke-width="11" d="M120 8 210 40 226 114 198 196 120 230 42 196 14 114 30 40Z"/>
+    <path fill="#17394c" stroke="#f0d39c" stroke-width="6" d="M120 14 206 44 221 114 194 192 120 225 46 192 19 114 34 44Z"/>
+    <circle cx="142" cy="86" r="52" fill="#77bdc8" stroke="#e4ead1" stroke-width="4"/>
+    <path fill="#fcf3d4" d="M99 65 120 50 145 55 152 66 130 63 120 75 106 79ZM154 49 172 61 181 81 175 90 165 81 149 79 162 70Z"/>
+    <path fill="#63878c" d="M24 111 64 73 121 118 183 89 216 123 185 184 53 184Z"/>
+    <path fill="#112739" d="M26 124 95 100 130 128 185 108 214 129 191 188 120 218 50 188Z"/>
+    <path fill="#f0e9ce" d="M49 138H190V152H49ZM65 130A29 29 0 0 1 123 130V146H65ZM128 133V117H174V146H128Z"/>
+    <path fill="#ed6c34" d="M64 126H124V134H64ZM129 122H174V130H129Z"/>
+    <path fill="#102c3a" d="M77 136H93V152H77ZM137 133H165V139H137Z"/>
+    <path stroke="#e9ebd7" fill="none" stroke-width="4" d="M58 144V75M49 85H68M153 119V97M145 99Q154 109 162 99"/>
+    <path fill="#f8b04e" d="m71 38 4 14 14 4-14 5-4 14-5-14-14-5 14-4ZM181 42H188V49H181Z"/>
+    <path fill="#efb670" d="M48 160H188L171 166H78Z"/>
+  </g>
+</svg>
