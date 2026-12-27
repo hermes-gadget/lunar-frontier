@@ -40,7 +40,7 @@ func rows(b)->void:
 			ink=BLUE
 			desc="%.2f kWh backup   ·   %.2f kW load   ·   %.0f m"%[local.charge,bus.request,g.near]
 		elif not bus.shed.is_empty():
-			status="LIMIT" if bus.charge>.001 else "OUTAGE"
+			status="SHED" if bus.served>.001 else "OUTAGE"
 			ink=RED
 		elif bus.request+bus.loss>bus.generation+.001:
 			status="RESERVE"
@@ -77,7 +77,11 @@ func loads(b)->void:
 		var on_backup:bool=local.get("charge",0.)>.001
 		var note:="%s   /   %.0f m"%["Cabin backup" if on_backup else m.status,distance]
 		var detail:="Priority %d   ·   %.1f °C\n\n"%[m.priority,m.heat]
-		if bank:detail+="Storage   %.2f kWh\nMaximum discharge    %.2f kW\n"%[m.charge,w.net.Grid.STORAGE[m.kind][2]]
+		if bank:
+			var spec:Array=w.net.Grid.STORAGE[m.kind]
+			detail+="Storage   %.2f / %.2f kWh\nDraw   %.2f kW   ·   %.2f kW rated\n"%[m.charge,spec[0],w.net.grid.bank_draw(uid),spec[2]]
+			if m.kind=="battery" and not m.tripped and m.enabled and m.commissioned and m.charge+spec[3]<=spec[0]+.00001:
+				detail+="\nRecharge from generation or fit a cell beside this bank.\nOperation → Emergency input   ·   +%.2f kWh\n%d portable cells carried"%[spec[3],w.pilot.cargo.get("cell",0)]
 		if source:detail+="Generating   %.2f kW\n"%m.generation
 		if not bank and not source:detail+="Requested   %.2f kW\nSupplied   %.2f kW\n"%[m.kw,m.kw if m.powered else 0.]
 		if on_backup:detail="Cabin backup in use\nStored    %.2f kWh\nLoad    %.2f kW\n\nWire a generator to recharge the reserve."%[local.charge,m.kw]
@@ -128,9 +132,11 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 	var m:Dictionary=w.net.machines[id]
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	if not bus.has("request"):return
-	var signature:=[id,b.tab,m.bus,w.net.revision,w.geo.revision,floori(w.net.clock/2.),bus.request,bus.shed.duplicate()]
+	var carried:int=w.pilot.cargo.get("cell",0)
+	var signature:=[id,b.tab,m.bus,w.net.revision,w.geo.revision,floori(w.net.clock/2.),bus.request,bus.shed.duplicate(),bus.discharge,carried]
 	if signature!=_key:
 		_series=Outlook.sample(w.net,id,w.sunlight,360 if b.tab==0 else 2160,_local(w,id,bus))
+		if not _series.is_empty():_series.recovery=w.net.grid.recovery(w.net,bus,carried)
 		_key=signature
 	if _series.is_empty():return
 	var s:=_series
@@ -144,15 +150,21 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 		var x:=p+Vector2(width*[0.,.37,.64][i],86)
 		var label:String=["SUPPLY kW","LOAD kW","RESERVE %"][i]
 		if i!=2 or s.capacity>0.:b.copy(x,label,18,[GREEN,GOLD,BLUE][i],b.SMALL)
-	var h:=clampf(rect.size.y-428.,144.,260.)
+	var h:=clampf(rect.size.y-482.,100.,245.)
 	_plot(b,Rect2(p+Vector2(52,116),Vector2(width-52,h)),s)
 	p.y+=h+174.
-	var reserve:="%.2f / %.2f kWh   ·   %.2f kW limit"%[s.stored,s.capacity,bus.discharge]
+	var d:Dictionary=s.recovery
+	var reserve:="%.2f / %.2f kWh   ·   draw %.2f / %.2f kW"%[d.stored,d.capacity,d.draw,bus.discharge]
 	if s.local:reserve="Cabin backup   %.2f / %.2f kWh"%[s.stored,s.capacity]
 	elif s.capacity==0.:reserve="No active banks   ·   store surplus for shade"
 	b.clipped(p,reserve,21,width,BLUE,b.strong)
+	var margin:="Headroom   %+.2f kW   ·   %.2f kW bank rating"%[d.margin,d.rating]
+	if bus.bank_in+bus.accessory>.001:margin="Headroom   %+.2f kW   ·   %.2f kW charging"%[d.margin,bus.bank_in+bus.accessory]
+	if not s.local:b.clipped(p+Vector2(0,32),margin,19,width,b.TEXT)
+	p.y+=33.
 	var title:="Within forecast capacity"
 	var hint:="Projection uses current demand and line loss."
+	var next:=""
 	var ink:=GREEN
 	if s.local:
 		ink=BLUE if s.stored>.001 else RED
@@ -160,27 +172,22 @@ func draw(b,rect:Rect2,entry:Dictionary)->void:
 		if s.stored>.001:title="Cabin power   ·   "+w.daylight.time_text(s.stored*3600./maxf(.001,s.kw))+" left"
 		hint="Connect external power or fit a portable cell."
 	elif not bus.shed.is_empty():
-		var short:float=s.kw-bus.generation-bus.discharge
 		ink=RED
-		title="%d loads offline"%bus.shed.size() if bus.shed.size()>1 else "1 load offline"
-		if short>0. and bus.discharge>0.:
-			title+="   /   %.2f kW over limit"%short
-			hint="Add another bank or reduce load at Service."
-		elif short>0. and bus.capacity>0.:hint="Check bank switches or fit an emergency cell."
-		elif short>0.:hint="Connect a generator or a reserve bank."
-		else:hint="Check cable ratings and grid priorities."
+		title=d.shed+"   ·   P0 served first"
+		hint=d.action
+		next=d.note
 	elif s.shortfall>=0.:
 		ink=GOLD
 		title="Supply gap in "+w.daylight.time_text(s.shortfall)
 		hint="Red bands show a deficit at the current load."
-	if s.conditional:hint="Fuel cells use only reactants already on site."
+	if s.conditional and next.is_empty():next="Fuel cells use only reactants already on site."
 	b.clipped(p+Vector2(0,38),title,23,width,ink,b.strong)
 	b.clipped(p+Vector2(0,70),hint,19,width,b.TEXT)
 	var sky:String=w.daylight.explain(w,id).split("\n")[0]
 	var event:float=w.net.event_in()
 	sky+="   ·   "+("Storm now" if event<=0. else "Storm in "+w.daylight.time_text(event))
-	b.clipped(p+Vector2(0,105),sky,18,width,b.SUB)
-	if bus.accessory>.01:b.clipped(p+Vector2(0,133),"Charging   %.2f kW"%bus.accessory,18,width,b.SUB)
+	if not next.is_empty():b.clipped(p+Vector2(0,99),next,18,width,b.TEXT)
+	b.clipped(p+Vector2(0,131),sky,18,width,b.SUB)
 	var button:=Vector2(width*.5-6.,56)
 	b.action_button(Rect2(Vector2(p.x,rect.end.y-83),button),entry.verb,"apply",true)
 	b.action_button(Rect2(Vector2(p.x+button.x+12.,rect.end.y-83),button),entry.aux,"aux")

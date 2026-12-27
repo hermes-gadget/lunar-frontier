@@ -249,7 +249,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		line.flow=0.
 		line.status="Idle" if _state[line.id] else "Isolated"
 	for bus:Dictionary in networks.values():
-		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,
+		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,"bank_in":0.,
 			"charge":0.,"capacity":0.,"cooling":0.,"dissipation":0.,"shed":[],"hottest":0.,"accessory":0.,"discharge":0.},true)
 	for m:Dictionary in _sequence:
 		var group:Dictionary=networks[m.bus]
@@ -310,6 +310,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		if drawn<.000001 and m.enabled and m.commissioned and not m.tripped and m.charge<spec[0]:
 			var need:=minf(spec[1],(spec[0]-m.charge)*3600./(dt*spec[3]))
 			var received:=_allocate(m.id,group,need,true)
+			group.bank_in+=received
 			m.charge=minf(spec[0],m.charge+received*dt*spec[3]/3600.)
 			if received>0.:m.powered=true
 		group.charge+=m.charge
@@ -317,6 +318,111 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 	_charge_vehicle(net,dt)
 	for line:Dictionary in _wires.values():
 		if line.flow>.001:line.status="Near limit" if line.flow>=line.limit*.92 else "Live"
+
+
+func bank_draw(id:int)->float:
+	# Includes the optional vehicle charger as well as firm demand.
+	return maxf(0.,_drawn.get(id,0.)-_supply.get(id,0.))
+
+
+func _charged_trial(net:RefCounted,bus:Dictionary,restore:int=0)->bool:
+	# Test line limits and losses with charged stores. Dispatch only firm
+	# loads, in their real priority order. All wire flows and offers are
+	# private so inspection cannot move energy or consume fuel.
+	var trial=get_script().new()
+	var group:={"available":0.,"loss":0.,"sources":bus.sources,"stores":bus.stores,"cells":bus.cells}
+	var edges:={}
+	for uid:int in bus.members:
+		trial._graph[uid]=[]
+		for line:Dictionary in _graph[uid]:
+			if not edges.has(line.id):
+				edges[line.id]={"a":line.a,"b":line.b,"loss":line.loss,"limit":line.limit,"flow":0.}
+			trial._graph[uid].append(edges[line.id])
+	for uid:int in bus.sources:
+		trial._generation[uid]=net.machines[uid].generation
+		group.available+=trial._generation[uid]
+	for uid:int in bus.cells:
+		trial._supply[uid]=_drawn.get(uid,0.)
+		group.available+=trial._supply[uid]
+	for uid:int in bus.stores:
+		var m:Dictionary=net.machines[uid]
+		if uid!=restore and (m.tripped or not m.commissioned or not m.enabled):continue
+		trial._supply[uid]=STORAGE[m.kind][2]
+		group.available+=trial._supply[uid]
+	for m:Dictionary in _sequence:
+		if m.bus!=bus.id or m.kw<=.00001 or not m.commissioned or not m.enabled or m.tripped:continue
+		if m.kind in SOURCES or m.kind in STORAGE or m.kind=="fuel_cell":continue
+		if trial._allocate(m.id,group,m.kw)<=0.:return false
+	return true
+
+
+func recovery(net:RefCounted,bus:Dictionary,carried:int=-1)->Dictionary:
+	var ready:=0.
+	var stored:=0.
+	var ceiling:=0.
+	var draw:=0.
+	var bank:=0
+	var offline:=0
+	var depleted:=0
+	for uid:int in bus.stores:
+		var m:Dictionary=net.machines[uid]
+		var spec:Array=STORAGE[m.kind]
+		if not m.enabled or m.tripped or not m.commissioned:
+			if offline==0 or m.charge>net.machines[offline].charge:offline=uid
+			continue
+		stored+=m.charge
+		ready+=spec[0]
+		ceiling+=spec[2]
+		draw+=bank_draw(uid)
+		if _drawn.get(uid,0.)>=spec[2]-.00001:continue
+		depleted+=1
+		if m.kind=="battery" and m.charge+spec[3]<=spec[0]+.00001:
+			if not bank or m.charge<net.machines[bank].charge:bank=uid
+	var firm:float=bus.generation
+	for uid:int in bus.cells:firm+=_supply.get(uid,0.)
+	var margin:float=firm+bus.discharge-bus.request-bus.loss
+	var d:={"margin":margin,"draw":draw,"capacity":ready,"stored":stored,"rating":ceiling,
+		"bank":bank,"cause":"","action":"","note":"","shed":""}
+	if bus.shed.is_empty():return d
+	var load:Dictionary=net.machines[bus.shed.front()]
+	d.shed="%03d   ·   P%d   ·   %.2f kW shed"%[load.id,load.priority,load.kw]
+	if bus.shed.size()>1:d.shed+="   +%d more"%(bus.shed.size()-1)
+	if depleted and firm+ceiling>=bus.request and _charged_trial(net,bus):
+		if bank:
+			d.cause="cell"
+			d.action="Bank %03d empty   ·   "%bank+("craft a cell or recharge" if carried==0 else "fit a cell or recharge")
+			d.note="Operation → Emergency input   ·   +%.2f kWh"%STORAGE.battery[3]
+			if depleted>1:d.note+="   ·   %d low stores"%depleted
+		else:
+			d.cause="charge"
+			d.action="Recharge storage from surplus generation"
+			d.note="Pause other loads until the stores recharge."
+	elif offline and _charged_trial(net,bus,offline):
+		var m:Dictionary=net.machines[offline]
+		d.cause="offline"
+		d.action="Bank %03d   ·   "%offline+("Close breaker" if not m.enabled else "Cool below 45 °C" if m.tripped else "Finish commissioning")
+		d.note="Check Service and recharge before restarting."
+	elif firm+ceiling<bus.request:
+		d.cause="capacity"
+		d.action="Reduce load or connect a charged bank"
+		d.note="Even full, %.2f kW short before losses."%(bus.request-firm-ceiling)
+		if bus.stores.is_empty():
+			d.action="Connect generation or a charged bank"
+			d.note="No reserve connected to this grid."
+	else:
+		d.cause="cable"
+		d.action="Check cable limits and losses at %03d"%load.id
+		d.note="Shorten the feed or supply the load locally."
+	return d
+
+
+func interruption(net:RefCounted,id:int)->String:
+	var m:Dictionary=net.machines.get(id,{})
+	var bus:Dictionary=networks.get(m.get("bus",0),{})
+	var label:="Power lost at %03d   ·   "%id
+	if m.get("tripped",false):return label+"Cool below 45 °C"
+	if id not in bus.get("shed",[]):return label+"Check Service"
+	return label+recovery(net,bus).action
 
 
 func forecast(net:RefCounted,id:int,seconds:float,solar:Variant)->Dictionary:

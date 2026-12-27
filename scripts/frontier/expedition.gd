@@ -824,7 +824,7 @@ func _simulate(dt:float,suit:=true)->void:
 			if not safe and pilot.reserve<=720.:_halt("Low oxygen")
 			for id in _advance_power:
 				if not works.power(id):
-					_halt("A circuit has lost power")
+					_halt(net.grid.interruption(net,id))
 					break
 			if fast and _tracked_shift:
 				var stop:=_watch.check(self)

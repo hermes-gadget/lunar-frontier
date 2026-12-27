@@ -48,6 +48,8 @@ Connect a reserve bank while the grid has surplus power. If the grid is already 
 
 For a longer wait, move indoors and open **Field desk → Shift clock → Until steady sunlight**. The clock stops for hazards, low oxygen or a lost load. Read the warning and start another shift when you're ready.
 
+**A dark grid with energy left** can be short of power at the present instant. The power chart shows output now, total bank rating and the first load disconnected. Each Reserve bank can supply up to 6 kW. A second, empty bank adds no usable output. At the numbered bank choose **Operation → Emergency input** to transfer a cell, or let spare generation recharge it. A cell adds 0.94 kWh. If the site is still short, shed a workshop load, provide local generation or check the feed cable.
+
 ## Expanding upwards
 
 Lay a deck, fit a wall to its edge and attach a second deck to the top of that wall. Stairs rise by a full 4 m storey. Keep their foot and landing clear and put storage on the upper level. Select a vertical conveyor when the climb is too steep for a belt. Choose the press as its source and storage as its destination. Give the depot power too.

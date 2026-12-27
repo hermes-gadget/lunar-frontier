@@ -44,6 +44,10 @@ A separate player used only screenshots and normal input commands to land on see
 * The Low terminal replay continued an ordinary colony and verified live loads, rates, pressure, map paging and controller/keyboard navigation. The rover order test covered a combined 31-process calculation, pinning, reloading and reopening from Construction.
 * An independent screen-only player on seed 307387 completed Foundations in a different layout with one solar array. After a manual save and reload, three more frames reached the depot in 39 simulation seconds. Their feedback led to port labels during placement, line pricing before installation, a distinction between waiting and blocked belts, and network-specific map rows. This remains a small sample of accelerated play.
 
+### Recover a stalled electrolyser
+
+The independent pilot found a 10.49 kW load during ridge shade, a single available 6 kW bank and a remote store on another circuit. Replaying that save, then adding an empty second bank in memory, passed 16 headless checks and 21 graphical checks. Both power panels switched from suggesting more available output to identifying bank 040 for a charge. The pilot recovered independently by fitting a cell. The 19-check reserve fixture also exercises isolation, a constrained cable, priorities and conservation during diagnosis.
+
 ### Housing and crew admission
 
 Continue a Heavy Industry journey with `tools/frontier.py --quality low --resume PATH --through quarters`. The 97-check Low route took four frames out of upstairs storage, crafted and carried the rest in two loads, snapped a Living module to H01, entered using the protected lock air and fitted one cartridge. It then placed a berth and galley, verified the first crew arrival, saved, loaded and maintained a watch through a requested five-minute shift. A copy of a separately played colony with a different room layout qualified immediately on restore. The 30-check housing fixture exercises pressure, loss of supply, separate residences, obstructed approaches and both forms of accommodation.

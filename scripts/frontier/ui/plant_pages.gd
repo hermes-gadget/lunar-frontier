@@ -96,18 +96,20 @@ func _forecast(w:Node,id:int)->String:
 	var sky:String=w.daylight.explain(w,id)
 	var weather:String="Particle storm now" if f.event_in==0 else "Particle storm in "+w.daylight.time_text(f.event_in)
 	var reserve:String="stable" if f.outage_in<0 else w.daylight.time_text(f.outage_in)
-	var backup:String="Storage   %.2f / %.2f kWh   ·   %s"%[f.charge,f.capacity,reserve]
+	var bus:Dictionary=w.net.grid.networks[w.net.machines[id].bus]
+	var d:Dictionary=w.net.grid.recovery(w.net,bus,w.pilot.cargo.get("cell",0))
+	var backup:String="Storage   %.2f / %.2f kWh"%[d.stored,d.capacity]
 	if f.capacity==0. and w.works.sites[id].kind=="hearth":
 		backup="Cabin backup   %.2f kWh"%w.hab.inspect(id).charge
-	elif f.capacity==0.:backup="No reserves   ·   install a battery bank"
-	elif f.charge<=.001:backup="Bank empty   ·   fit an emergency cell"
-	elif not f.shed.is_empty():
-		backup="%.2f kWh stored   ·   %.2f kW output limit"%[f.charge,f.discharge]
-		if f.discharge<.001:backup+="\nBanks isolated   ·   check switches and heat"
-		elif f.request+f.loss>f.discharge+f.generation:backup+="\nOver limit   ·   lower demand or add a bank"
-		else:backup+="\nCheck line capacity and load priorities"
-	else:backup+="\nBank output limit   %.2f kW"%f.discharge
-	if f.accessory>.001:backup+="\nCharging   %.2f kW"%f.accessory
+		if bus.members.size()==1:backup+="   ·   fit a cell or wire external power"
+	elif f.capacity==0.:backup="No reserve storage"
+	else:
+		if f.shed.is_empty():backup+="   ·   "+reserve
+		backup+="\nBank draw   %.2f / %.2f kW now   ·   %.2f kW rated"%[d.draw,f.discharge,d.rating]
+	if bus.bank_in>.001 or f.accessory>.001:backup+="\nCharging   %.2f kW banks   ·   %.2f kW auxiliary"%[bus.bank_in,f.accessory]
+	backup+="\nGrid headroom   %+.2f kW before optional charging"%d.margin
+	if d.shed!="" and not (f.capacity==0. and w.works.sites[id].kind=="hearth" and bus.members.size()==1):
+		backup+="\n\n"+d.shed+"   ·   Service → Priority 0 served first\n"+d.action+"\n"+d.note
 	return "%s\n%s   ·   18%% output for 90 s\n\nGeneration    %.2f kW   /   +3 min    %.2f kW\nLoad   %.2f kW    Served   %.2f kW\n%s\nLoss    %.2f kW    Heat margin    %.1f °C"%[sky,weather,f.generation,f.projected,f.request,f.served,backup,f.loss,f.thermal_margin]
 
 func _stats(w:Node,l:Dictionary)->String:

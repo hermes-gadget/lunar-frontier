@@ -40,6 +40,7 @@
 | F34 | The private Hearth cabin looked like crew housing. Facilities could also qualify at disconnected outposts. | Programme has a Crew tab with a combined parts order and service status. Require a walkable route from one H01. Verified a blocked aisle and a second outpost |
 | F35 | Reloading a staffed home displayed a false outage until the first grid step. | Restore the state of each circuit from its supplies. The fixture checks a live home and a separate outage without advancing time |
 | F36 | An annex could consume all the gas needed to cycle the lock from outside. | Protect 18 units for entry. Unpowered egress still works. Replayed construction and entry with the remaining gas in a normal campaign |
+| F37 | After installing another empty bank in shadow the forecast still advised adding a bank. | Compare usable output with a charged replay of the local circuit. Direct the player to the empty bank, low-priority loads or a limiting cable |
 
 ## Original campaign archive
 

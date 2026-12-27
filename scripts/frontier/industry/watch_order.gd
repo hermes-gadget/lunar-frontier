@@ -46,7 +46,7 @@ func check(w:Node)->String:
 				reason="Heat trip at station %03d"%id
 				return reason
 			if not m.powered and m.kw>.001:
-				reason="No power at station %03d   /   Check grid limits"%id
+				reason=w.net.grid.interruption(w.net,id)
 				return reason
 			sample.append([id,m.recipe,m.progress,m.completed,m.stock.duplicate()])
 			if diagnosis=="" and not m.running:diagnosis="%03d  ·  "%id+m.status
