@@ -1,6 +1,67 @@
-# The campaign under load
+# Campaign verification
 
-## What ran
+## Expansion 2.0 • one continuous Low campaign
+
+A scripted player left the pod at Landing Bench, chose a site for Hearth, supplied three flights and completed two surface contracts after departure. Every leg started a fresh game process using the preceding leg’s ordinary quick save. This is a **simulation and progression test**. The clock includes accelerated shifts, and the driver already knows where to go. It cannot establish how long an unaided player will take.
+
+| Measure | Evidence |
+|---|---|
+| Source and start | [a097b7aac7861aef3ce0faf0758f20f9d22eb3e0](https://github.com/hermes-gadget/lunar-frontier/commit/a097b7aac7861aef3ce0faf0758f20f9d22eb3e0), clean, seed 115810, standard recipes throughout |
+| Renderer | Godot 4.8, Low, OpenGL compatibility, Linux software rendering, Xvfb, dummy audio |
+| Player journey | 128 chapters, 5,580 checks, 672 captured frames, 127 matching save handoffs |
+| Time | 3 h 33 min 16 s of replay processes, including loading and capture. 16 h 23 min 03 s of colony time through the second contract |
+| Final settlement | 71 installations, 92 links, three specialists, zero emergency rescues |
+| Travel and freight | 27.082 km recorded in Kestrel. 26 Tern and seven rail deliveries. 7.206 t total, comprising 354 units of ice and 276 of ilmenite |
+| Warnings | One unsupported VSync notice per process on the virtual display. No failed assertions, script errors or engine errors in this run |
+
+### What the signed receipts show
+
+Times below come from saved programme receipts and flight records, rounded to the nearest second. They can precede the corresponding quick save by several seconds.
+
+| Colony clock | Event | Material delivered |
+|---:|---|---|
+| 00:02:49 | First Breath | Hearth commissioned and entered |
+| 00:16:17 | Foundations | 12 frames and eight tiles |
+| 01:10:54 | Heavy Industry | Eight steel, two motors and two gears |
+| 02:09:21 | Water and Air | Six clean water and three oxygen packs |
+| 04:02:04 | Connected Settlements | Four controllers and two shields |
+| 05:29:55 | Beneath the Surface | Six superalloy and two bits |
+| 07:11:25 | Industrial Independence | Two flight racks and one guidance assembly |
+| 10:12:21 | Gateway qualification | Flight 01 docked |
+| 13:47:21 | Repeat service | Flight 02 docked after automatic turnaround |
+| 15:57:40 | Mars departure | Flight 03 docked and the campaign entered free play |
+| 16:23:03 | Final checkpoint | Rover and shielding contracts fulfilled |
+
+All three flights left pad 156. Each flight consumed a separate tanker, 24 units of liquid hydrogen and 24 units of liquid oxygen. Cumulative paid cost was three tankers and 72 units of each cryogen. The last checkpoint has the same three completed flights and the same nine signed receipts.
+
+### Time spent waiting
+
+The drive and construction episodes use player inputs. Long production orders also use the shift clock. The route logged 255 shift outcomes, including 139 requested durations, 78 ridge warnings and 22 solar event warnings. The other 16 outcomes have different end conditions. For the second and third tanker builds, the driver requested a five-minute shift 19 and 25 times respectively. The third build stopped for 12 ridge warnings, three solar events and ten time limits. This is material friction even in an already supplied colony. These figures describe the recorded revision.
+
+### Reproduce the campaign and check the evidence
+
+From a clean imported project, choose a fresh output directory. Keep the complete run folder together, including the JSON report, each chapter’s log, quick save and PNGs.
+
+```bash
+journey="$PWD/build/frontier/standard-journey"
+python3 tools/frontier.py --standard --quality low --through shield_handover --output "$journey"
+LF_PROFILE="$(mktemp -d)" tools/lf --headless --disable-render-loop --audio-driver Dummy \
+  -s tools/audit_frontier.gd -- "$journey/report.json" --complete
+```
+
+The audit reads each file with the game’s archive reader. It checks the save against the recorded digest, compares consecutive handoffs, checks roster and shipment continuity, checks that earlier flights remain unchanged, reads replay assertions, compares warnings and checks PNG headers and counts. It prints JSON after `JOURNEY` and one `BOUNDARY` line per chapter. To inspect a contiguous partial run, omit `--complete`. Alternate starts, independent side trips and mixed runs from multiple revisions are separate tests.
+
+The current reader passed 4,980 checks on the above campaign. Three separate negative tests changed only disposable copies of the run manifest. It rejected a truncated campaign as incomplete, an input mismatch at the second chapter and a first checkpoint whose digest no longer matched. The final quick save’s SHA-256 was `b1d3500ef6bfbec540cd3052f65be57bd864c1109ddeb26c97adfe4ec1a6d6be`.
+
+Reopening the saves in the later reader proves compatibility with those files. Art, controls and balance changes made after the recorded revision have separate checks in the [verification ledger](QA.md). Target GPU frame times, physical controller behaviour and native Windows execution remain separate hardware checks.
+
+---
+
+## Original game archive
+
+The following records concern the original five-order campaign, before the Expansion 2.0 reset.
+
+### What ran
 
 A player-input replay followed a single settlement through five signed orders and the return to free play. The driver uses the public menus, walks to doors, steers the rover, waits for production and saves through the game's controls. It knows the terrain and can read state to choose inputs. It is a regression test. The [independent player session](QA.md) is separate evidence for discoverability and pacing.
 
@@ -23,7 +84,7 @@ On a clean checkout of `4fef98f`, another complete run with drawing disabled pas
 
 A new checkout of `6bfff9e` with the shutdown change passed **2,658 checks in 48 consecutive steps** with drawing disabled. The archive audit found no warnings in the logs. It confirmed three residents, 45 installations, 16 deliveries, 32.09 km driven and five signed orders after the reload. The player clock reached 2 h 41 min 09 s and the settlement clock reached 8 h 24 min 32 s. The later change to two Switchback waypoints affects the test driver only.
 
-## Low graphics from the ramp to orbit
+### Low graphics from the ramp to orbit
 
 The graphical run used a frozen development snapshot from the scanner work, before the later visor, inventory, cab and shutdown changes. At 1280 × 720 on Low, all 48 stops passed 2,564 checks. The audit opened every primary save, verified the input logs and decoded 56 distinct PNGs. There were no warnings in the accepted logs. The [two interrupted shutdowns](QA.md#quitting-with-work-still-queued) required repeats from the previous verified save.
 
@@ -41,14 +102,14 @@ The final save has five receipts, three residents, 45 installations, 16 Tern del
 
 The local `Lunar-Frontier-Low-QA.zip` contains the original images, a route index, the archive audit and checksums. Each image is a frame requested from the game. The software render was never timed as a real-time benchmark.
 
-### Two later interface checks
+#### Two later interface checks
 
 These two repeats use the same earned approach saves with newer controls. Their checks are counted separately.
 
 * **Far Spur, 38 checks.** The [stock list](../captures/expedition/campaign/low-current-25-stock.jpg) estimates five more loads for the next order at standard yields. Kestrel [left with eight loads](../captures/expedition/campaign/low-current-25-precious.jpg) weighing 1,008 kg. The ninth was refused.
 * **Harbor, 21 checks.** The [visor](../captures/expedition/campaign/low-current-30-field_receipt.jpg) switched from the finished power watch to the cargo order. The factory completed 79 operations and the [hold](../captures/expedition/campaign/low-current-30-tracking.jpg) received exactly 16 items weighing 365 kg.
 
-## Lessons from the drive
+### Lessons from the drive
 
 * An earlier return from Cold Cut put the furnace under load during the eclipse. The warning stopped the clock at operation 50 of 69. The replay now opens the [remote contactor check](../captures/expedition/campaign/low-furnace-reset.jpg), keeps the two iron and one carbon in the batch, waits for sunlight again and verifies completion before [dispatching Tern](../captures/expedition/campaign/low-recovered-dispatch.jpg). Both the active warning and the protective stop on a reloaded save passed.
 * A head-on encounter with Tern blocked a shared section of the return road. The first detour intersected a boulder. The return uses the southern shoulder to avoid that rock. A later graphical run met an outbound truck at the next bend. Tern stopped with **Clear the road** while Kestrel was 6.7 m away. The replay now turns farther south. Repeating from the same mined save with and without drawing passed 24 checks each. Both delivered [all three basalt loads at Harbor](../captures/expedition/campaign/low-current-15-basalt_received.jpg).
@@ -57,7 +118,7 @@ These two repeats use the same earned approach saves with newer controls. Their 
 * On a second replay, the updated rover balanced on an outcrop while leaving the launch stand. The driver passed between the two outcrops and reached the gallery. This chain passed 2,563 checks through 48 primary saves, all five receipts and free play, with 32.05 km driven.
 * At the eastern transmission stop the normal walk action ended short of the cab. The driver retraces the route to the steps before attempting to board.
 
-## Repeat the checks
+### Repeat the checks
 
 Run from the repository root on Linux after Godot import. The full run is long. Each step creates an isolated profile under the system temporary directory. It reads only the campaign saves copied into that profile. Leave the previous step folders in place to audit a resumed chain.
 

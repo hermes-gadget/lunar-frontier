@@ -2,6 +2,8 @@
 
 ## Expansion 2.0
 
+The standard route now has a continuous Low recording and a second pass through each of its 128 saves. See the [receipts and reproduction commands](CAMPAIGN_QA.md) for the tested source revision and flight ledger.
+
 On Low, a soft contact mark sits beneath each loaded Kestrel tyre. The mark disappears when the suspension unloads. This uses the wheel contact probes already sampled by the rover.
 
 Connected Settlements now opens the right instrument for a first delivery. A new dispatcher can compare two route kits, price a vehicle and build a packing list. Returning players can inspect the live line from the same objective. Inez checks actual ridge shade and Tern departures before speaking.

@@ -2,6 +2,8 @@
 
 ## Expansion 2.0 • first integration
 
+**Continuous standard campaign, Low.** [Recorded route and timings](CAMPAIGN_QA.md). A 128-chapter clean run on a097b7a reached the Mars transfer at 15:57:40 colony time and ended two surface contracts later at 16:23:03. 5,580 replay assertions and 672 images. The separate reader on the later tree (`audit-steady02`) passed 4,980 checks and rejected three negative cases. All 127 save handoffs matched. The replay used accelerated time. It does not predict unaided play time.
+
 **Low tyre contact.** Compared the same Kestrel at rest, on the jack pivot, under a lamp and moving. The vehicle checkout recorded 26 live checks (`shade-a`) and 76 on rendered transforms (`tyre-render-b`). In the integrated project, `tyres-inc01` passed 56 contact, 56 jack and 45 clearance checks. The unthrottled jack case emitted one [Jolt job wait](#t01--isolating-the-jolt-warning). Repeating all 56 jack checks with the real-time clock capped at 60 fps (`jack-real01`) passed without that warning. The shaded contact is cosmetic and the physics tests run independently of it.
 
 ### The first freight run and the crew channel
