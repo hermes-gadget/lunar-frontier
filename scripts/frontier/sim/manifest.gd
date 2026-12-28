@@ -7,6 +7,7 @@ const BRIEF:=["Level shelves · balanced deposits · long sightlines", "Long day
 const Carrier:=preload("res://scripts/frontier/sim/carrier_record.gd")
 const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
+const Staged:=preload("res://scripts/frontier/sim/staged_plans.gd")
 const FORMAT:=2
 
 static func valid(state:Dictionary)->bool:
@@ -25,6 +26,7 @@ static func valid(state:Dictionary)->bool:
 	if state.actor.get("tucked",false) and not state.actor.get("crouched",false):return false
 	if not Collection.valid(state):return false
 	if not Drawers.valid(state):return false
+	if not Staged.valid(state):return false
 	for k in ["p","v"]:
 		if not state.actor.get(k) is Vector3 or not state.actor[k].is_finite():return false
 	for k in ["yaw","pitch"]:

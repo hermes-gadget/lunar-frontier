@@ -9,6 +9,7 @@ const Design:=preload("res://scripts/frontier/sim/design.gd")
 const Retrofit:=preload("res://scripts/frontier/hab/retrofit.gd")
 const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 const Relocation:=preload("res://scripts/frontier/sim/relocation.gd")
+const Staged:=preload("res://scripts/frontier/sim/staged_plans.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const LINKS:=["belt","lift","pipe","power"]
 const COMMISSION:={"fission":16.0,"pad":24.0}
@@ -28,6 +29,9 @@ var source_names:={}
 var blocked:=""
 var _design:=Design.new()
 var _moves:=Relocation.new()
+var plans:={}
+var next_plan:=1
+var _staged:=Staged.new()
 
 func setup(owner:Node)->void:
 	w=owner
@@ -37,13 +41,16 @@ func setup(owner:Node)->void:
 			cards[kind]=group[kind]
 
 func snapshot()->Dictionary:
-	return {"sites":sites,"bills":bills,"timers":timers,"templates":templates}
+	return {"sites":sites,"bills":bills,"timers":timers,"templates":templates,
+		"plans":plans.duplicate(true),"next_plan":next_plan}
 
 func restore(s:Dictionary)->void:
 	sites=s.sites
 	bills=s.bills
 	timers=s.timers
 	templates=s.templates
+	plans=s.get("plans",{}).duplicate(true)
+	next_plan=s.get("next_plan",1)
 	_drawings.clear()
 	revision+=1
 
@@ -373,7 +380,23 @@ func move_quote(id:int,piece:Dictionary)->Dictionary:
 	return _moves.preview(w,id,piece)
 
 func relocate(offer:Dictionary)->String:
-	return _moves.commit(w,offer)
+	var error:=_moves.commit(w,offer)
+	if error=="":Staged.reopen(plans,offer.disconnected)
+	return error
+
+func stage(parts:Array,links:Array=[],remote:=0,append_to:=0,title:="")->Dictionary:
+	return _staged.stage(w,parts,links,remote,append_to,title)
+
+func plan_quote(id:int,selected:Array=[],remote:=0,include_links:=true)->Dictionary:
+	return _staged.preview(w,plans.get(id,{}),selected,remote,include_links)
+
+func build_plan(offer:Dictionary)->String:
+	return _staged.commit(w,offer)
+
+func discard_plan(id:int)->String:
+	if not plans.erase(id):return Staged.GONE
+	revision+=1
+	return ""
 
 func _validate_layout(parts:Array,remote:int)->String:
 	if parts.is_empty():return "Choose a design"
@@ -675,6 +698,7 @@ func dismantle(id:int)->String:
 func salvage(ids:Array)->String:
 	var plan:=salvage_plan(ids)
 	if plan.error!="":return plan.error
+	Staged.reopen(plans,plan.links+plan.parts)
 	# The preflight above is the only fallible step. Disconnect all lines
 	# before deleting either endpoint. Refund near each source, even if an
 	# undo happens kilometres from the original build.
