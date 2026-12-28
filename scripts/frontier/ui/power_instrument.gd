@@ -539,7 +539,7 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 				var agg:=_cluster_agg(w,bus,g)
 				var agg_col:=SECOND
 				if _sel!=0 and _sel in g.ids and g.ids.size()>1 and not _expanded.get(key,false):
-					agg="> %03d  %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
+					agg=agg+"  ·  > %03d  %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
 					agg_col=SELECTED
 				D.fit(b,Vector2(hrect.position.x+14.,hrect.position.y+61.),agg,21,hrect.size.x-24.,agg_col, null,0.,18.)
 				if g.ids.size()>1 and _seat_rects.has("e:"+key):
@@ -751,6 +751,7 @@ static func _kind_name(w:Node,kind:String)->String:
 
 func _cluster_label(w:Node,group:Dictionary)->String:
 	var name:=_kind_name(w,group.kind)
+	if group.ids.size()<=1:return "%03d  %s"%[int(group.ids[0]),name]
 	if str(group.role).begins_with("j"):return "%03d  %s"%[int(group.ids[0]),name]
 	return "%s × %d"%[_plural(name),group.ids.size()]
 
