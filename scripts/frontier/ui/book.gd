@@ -127,6 +127,15 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 			var z:=clampi(int(id.get_slice("/",2)),0,3)
 			context.face_zone=z
 			context.face_focus=z
+			context.face_page=0
+			effect()
+			return
+		if id=="face/page/prev":
+			context.face_page=maxi(0,int(context.get("face_page",0))-1)
+			effect()
+			return
+		if id=="face/page/next":
+			context.face_page=int(context.get("face_page",0))+1
 			effect()
 			return
 		if id.begins_with("face/act/"):
