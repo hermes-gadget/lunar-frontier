@@ -151,6 +151,7 @@ func _cancel_analysis()->void:
 	rebuild()
 
 func choose(i:int)->void:
+	if page=="craft" and selected!=i:context.erase("n")
 	if selected!=i:_cancel_analysis()
 	var reset_list:=page=="packing" and selected!=i and (quantity()!=1 or context.has("clear_list"))
 	if reset_list:

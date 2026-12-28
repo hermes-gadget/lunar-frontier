@@ -27,7 +27,9 @@ func exercise():
 	await capture("03-craft")
 	# Supplied pack (test fixture): the ready, making and batch states.
 	w.pilot.cargo.ore=7
-	await wait(6)
+	await tap(KEY_ESCAPE)
+	await tap(KEY_C)
+	await wait(8)
 	await capture("03b-craft-ready")
 	await tap(KEY_ENTER)
 	await wait(12)

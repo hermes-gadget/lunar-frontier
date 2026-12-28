@@ -95,7 +95,8 @@ func full_pack()->bool:
 	if not verify(w.pilot.load_kg()>130.,"Near capacity"):return false
 	await tap(KEY_C)
 	await wait(6)
-	for i in 3:await tap(KEY_RIGHT)
+	# Eight iron against the four-frame Hearth job already quotes four runs.
+	if not verify(w.book.quantity()==4,"Affordable runs are the opening quote"):return false
 	if not await click("row/field_frame"):return false
 	if not verify(w.ops.forge.is_empty() and w.pilot.cargo.ore==8,"Row selection cannot spend stock"):return false
 	if not await click("apply"):return false

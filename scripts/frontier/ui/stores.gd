@@ -306,6 +306,10 @@ func populate(b)->void:
 				b.row("locator","Stock finder","Search other sites","Find stores beyond arm’s reach. Mark a location or open a nearby hold.","Locate cargo")
 		"craft":
 			b.heading("Fabricator","Portable tools    /    "+summary,["Basic parts","Emergency","Current batch"])
+			# Default to the useful quantity for the tracked job, rounded to
+			# whole runs and capped by what the pack can pay for. One run is
+			# still valid; a deliberate adjust replaces this default.
+			if not b.context.has("n"):b.context.n=_useful_runs(w,b)
 			if b.tab==2:
 				if w.ops.forge.is_empty():b.row("idle","Ready","No batch running","Choose a field process to begin crafting.","")
 				else:
@@ -351,6 +355,28 @@ func populate(b)->void:
 				var op:String="batch" if busy else "make"
 				var bound_n:int=active.get("total",1) if in_progress else b.quantity()
 				b.row(r.id,r.name,note,desc,"Fabricate" if not busy else "Current batch","Scan input" if not in_progress else "",tag,colour,{"craft_op":op,"n":bound_n})
+
+static func _useful_runs(w,b)->int:
+	# Runs the player probably wants: enough to cover the unmet First Hearth
+	# requirement, limited by what the pack can pay. Never more than 100.
+	var list:Array=[]
+	for r in w.net.recipes.values():
+		if r.maker!="field":continue
+		if (b.tab==1)!=(r.id in ["field_cell","field_liner","field_cartridge","field_regulator"]):continue
+		list.append(r)
+	if list.is_empty():return 1
+	var r:Dictionary=list[clampi(b.selected,0,list.size()-1)]
+	var part:String=r.outputs.keys()[0]
+	var per:int=r.outputs[part]
+	var need:int=0
+	if w.works.cards.has("hearth") and not w.works.count("hearth"):
+		need=w.works.cards.hearth.cost.get(part,0)
+	var outstanding:int=maxi(0,need-w.pilot.cargo.get(part,0))
+	if outstanding<=0:return 1
+	var afford:int=100
+	for k in r.inputs:afford=mini(afford,int(w.pilot.cargo.get(k,0)/r.inputs[k]))
+	if afford<1:return 1
+	return clampi(mini(afford,int(ceil(float(outstanding)/float(per)))),1,100)
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w

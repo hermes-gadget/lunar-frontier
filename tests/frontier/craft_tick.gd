@@ -25,6 +25,13 @@ func exercise():
 		finish();return
 	if not verify(b.current().verb=="Fabricate","Idle row offers Fabricate"):
 		finish();return
+	# Seven iron against the four-frame Hearth job quotes three runs, not one.
+	if not verify(b.quantity()==3,"Useful quantity defaults to three runs"):
+		finish();return
+	b.adjust(-2)
+	if not verify(b.quantity()==1,"A deliberate step down selects one run"):
+		finish();return
+	await wait(4)
 	await tap(KEY_ENTER)
 	await wait(6)
 	if not verify(w.ops.forge.get("key","")=="field_frame" and w.ops.forge.get("total",0)==1,"Enter started one run at the drawn quote"):
