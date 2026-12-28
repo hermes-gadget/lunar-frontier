@@ -250,8 +250,43 @@ func compact_page(w:Node,bus:Dictionary,t:String,dir:int)->void:
 	var tracks:=_tracks(w,bus)
 	var pages:Array=_cp_pages(t,tracks)
 	if pages.is_empty():return
+	# Branch child: pages are the expanded group's members.
+	for g in tracks.get(t,[]):
+		if g.ids.size()>1 and _expanded.get(str(g.key),false):
+			_cp_tp[t]=clampi(int(_cp_tp.get(t,0))+dir,0,g.ids.size()-1)
+			_track_active=t
+			return
 	_cp_tp[t]=clampi(int(_cp_tp.get(t,0))+dir,0,pages.size()-1)
 	_track_active=t
+
+func _compact_branch(b,w:Node,bus:Dictionary,t:String,key:String,tracks:Dictionary,rec:Dictionary)->void:
+	var g:Dictionary={}
+	for gg in tracks.get(t,[]):
+		if str(gg.key)==key:g=gg
+	if g.is_empty():return
+	var ids:Array=g.ids
+	var ix:int=clampi(int(_cp_tp.get(t,0)),0,ids.size()-1)
+	_cp_tp[t]=ix
+	var L:=30.
+	var R:=1890.
+	D.fit(b,Vector2(L,604.),"%s   ·   member %d of %d"%[_cluster_label(w,g),ix+1,ids.size()],42,1400.,CERAMIC,b.strong,0.,32.)
+	var cbox:=Rect2(R-240.,560.,240.,110.)
+	b.area(cbox,"p/expand/"+key)
+	_rects["p/expand/"+key]=cbox
+	_seat_box(b,cbox,false,_focus_id=="p/expand/"+key,b.hovered==("p/expand/"+key))
+	D.fit(b,cbox.get_center(),"Collapse",40,200.,TEXT,b.strong,.5,32.)
+	var uid:int=int(ids[ix])
+	var mm:Dictionary=w.net.machines[uid]
+	var seat:=Rect2(L,690.,R-L,110.)
+	b.area(seat,"p/pick/"+str(uid))
+	_rects["p/pick/"+str(uid)]=seat
+	_seat_box(b,seat,_sel==uid,_focus_id=="p/pick/"+str(uid),b.hovered==("p/pick/"+str(uid)))
+	D.fit(b,Vector2(seat.position.x+16.,seat.position.y+42.),"%03d  %s"%[uid,_kind_name(w,mm.kind)],40,1100.,TEXT,b.strong,0.,32.)
+	D.fit(b,Vector2(seat.position.x+16.,seat.position.y+88.),"%.2f kW · %s"%[mm.kw if mm.powered else 0.,("Running" if mm.running else str(mm.status))],34,1100.,SECOND, null,0.,26.)
+	D.fit(b,Vector2(seat.end.x-16.,seat.position.y+62.),"%d / %d"%[ix+1,ids.size()],36,220.,SECOND,b.strong,1.,28.)
+	_wide_arrow(b,"p/page/%s/0"%t,Rect2(L,820.,110.,110.),ix>0,"◀")
+	_wide_arrow(b,"p/page/%s/1"%t,Rect2(L+130.,820.,110.,110.),ix+1<ids.size(),"▶")
+	D.fit(b,Vector2(L+260.,884.),"%s branch"%str({"supply":"Supplies","j":"Junctions","load":"Loads"}.get(t,t)),34,900.,SECOND,b.strong,0.,26.)
 
 func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
 	_compact=true
@@ -309,9 +344,20 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	# Instrument y600–930.
 	if _switch==0:
 		var tracks:=_tracks(w,bus)
+		var child_track:=""
+		var child_key:=""
+		for tt in ["supply","j","load"]:
+			for gg in tracks.get(tt,[]):
+				if gg.ids.size()>1 and _expanded.get(str(gg.key),false):
+					child_track=tt
+					child_key=str(gg.key)
+					break
+			if child_key!="":break
+		if child_key!="":
+			_compact_branch(b,w,bus,child_track,child_key,tracks,rec)
 		var cols:Array=[["supply",610.,"Supplies"],["j",450.,"Junctions"],["load",680.,"Loads"]]
 		var x:=L
-		for c in cols:
+		for c in (cols if child_key=="" else []):
 			var t:String=str(c[0])
 			var cw:float=float(c[1])
 			var pages:Array=_cp_pages(t,tracks)
@@ -1300,16 +1346,13 @@ func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
 			break
 	_expanded[key]=true
 	_reveal_pending=key
-	# Compact: open on the first member page of the expanded cluster.
+	# Compact: open the branch child on member one.
 	var tracks2:=_tracks(w,bus)
 	for t2 in ["supply","j","load"]:
 		for g in tracks2[t2]:
 			if str(g.key)==key:
-				var pages2:Array=_cp_pages(t2,tracks2)
-				for pi in pages2.size():
-					if pages2[pi].t=="mem" and str(pages2[pi].g.key)==key:
-						_cp_tp[t2]=pi
-						break
+				_cp_tp[t2]=0
+				break
 
 func page_track(t:String,step:int)->void:
 	var pages:Array=_track_pages.get(t,[[]])
