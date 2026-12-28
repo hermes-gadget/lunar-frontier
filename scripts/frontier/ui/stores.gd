@@ -357,7 +357,16 @@ func populate(b)->void:
 				# purchase. Details keep the displayed quantity for revalidation.
 				var op:String="batch" if busy else "make"
 				var bound_n:int=active.get("total",1) if in_progress else b.quantity()
-				b.row(r.id,r.name,note,desc,"Fabricate" if not busy else "Current batch","Scan input" if not in_progress else "",tag,colour,{"craft_op":op,"n":bound_n})
+				b.row(r.id,r.name,note,desc,"Fabricate" if not busy else "Current batch","Scan input" if not in_progress else "",tag,colour,{"craft_op":op,"n":bound_n,"short":not missing.is_empty()})
+
+static func _scan(b,w,recipe:Dictionary,missing:Dictionary)->void:
+	var key:String=recipe.inputs.keys()[0] if missing.is_empty() else missing.keys()[0]
+	if key not in ["ore","basalt","silica"]:b.tip("Make "+w.item(key)+" in Basic parts")
+	else:
+		w.pilot.preferred=key
+		b.close()
+		w.wheel.seam=false
+		w.scan()
 
 static func _job_parts(w)->Array:
 	# The parts the current tracked job still needs: a genuinely filtered
@@ -450,13 +459,7 @@ func invoke(b,k:String,aux:bool)->void:
 			var parts:={}
 			Supply.add(parts,recipe.inputs,b.quantity())
 			var missing:=Supply.shortfall(parts,w.pilot.cargo)
-			var key:String=recipe.inputs.keys()[0] if missing.is_empty() else missing.keys()[0]
-			if key not in ["ore","basalt","silica"]:b.tip("Make "+w.item(key)+" in Basic parts")
-			else:
-				w.pilot.preferred=key
-				b.close()
-				w.wheel.seam=false
-				w.scan()
+			_scan(b,w,recipe,missing)
 		elif op=="batch" or (op=="" and not w.ops.forge.is_empty()):
 			# The drawn control names the running batch. It can open that
 			# batch view but must never become a fresh paid run, even if the
@@ -468,6 +471,16 @@ func invoke(b,k:String,aux:bool)->void:
 				for i in 4:
 					if b.tab==3:break
 					b.change_tab(1)
+		elif op=="make" and bound.get("short",false):
+			# The drawn control was Scan: confirming scans and never becomes
+			# a purchase because stock arrived between draw and press.
+			var parts:={}
+			Supply.add(parts,w.net.recipes[k].inputs,b.quantity())
+			var missing:=Supply.shortfall(parts,w.pilot.cargo)
+			if missing.is_empty():
+				b.tip("Stock changed. Review the quote.")
+				b.rebuild(false)
+			else:_scan(b,w,w.net.recipes[k],missing)
 		elif op=="make":
 			if not w.ops.forge.is_empty():
 				b.tip("Fabricator busy")

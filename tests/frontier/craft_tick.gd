@@ -73,6 +73,10 @@ func exercise():
 			break
 	if not verify(b.current().verb=="Fabricate","Rebuilt row offers Fabricate again"):
 		finish();return
+	# The rebuilt quote re-quotes the useful quantity for the remaining need.
+	if not verify(b.quantity()==2,"Re-selected quote offers the two affordable runs"):
+		finish();return
+	while b.quantity()>1:b.adjust(-1)
 	b.accept("")
 	await wait(6)
 	if not verify(w.ops.forge.get("key","")=="field_frame" and w.ops.forge.get("total",0)==1,"Fresh activation buys exactly one run"):
@@ -126,5 +130,16 @@ func exercise():
 	b.accept("")
 	await wait(8)
 	if not verify(b.page=="build","A completed job part returns to Build"):
+		finish();return
+	# A shortage row binds Confirm to its drawn Scan action, never to a purchase.
+	w.pilot.cargo.erase("ore")
+	b.open("craft",{})
+	await wait(6)
+	if not verify(b.current().id=="field_plate" and b.current().details.get("short",false),"Shortage row is marked short"):
+		finish();return
+	var ore_before_scan:int=w.pilot.cargo.get("ore",0)
+	b.accept("")
+	await wait(6)
+	if not verify(w.pilot.preferred=="ore" and not b.visible and w.ops.forge.is_empty() and w.pilot.cargo.get("ore",0)==ore_before_scan,"Confirm on a shortage scans, never buys"):
 		finish();return
 	finish()

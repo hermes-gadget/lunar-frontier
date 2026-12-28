@@ -100,7 +100,13 @@ static func _strip(b,w:Node,area:Rect2)->void:
 		Art.specimen(b,part,Vector2(box.position.x+32.,box.position.y+42.),34.)
 		D.fit(b,Vector2(box.position.x+52.,box.position.y+36.),e.name,18,tw-58.,TEXT,b.strong)
 		var readout:String=e.readout
-		D.fit(b,Vector2(box.position.x+52.,box.position.y+54.),readout,16,tw-58.,RUN if readout=="MAKING" else SECOND,null)
+		if w.ops.forge.get("key","")==e.id:readout="MAKING"
+		elif w.ops.receipt.get("key","")==e.id:readout="Complete" if _satisfied(w,part) else "Delivered"
+		D.fit(b,Vector2(box.position.x+52.,box.position.y+54.),readout,16,tw-58.,RUN if readout=="MAKING" or readout=="Complete" else SECOND,null)
+
+static func _satisfied(w,part:String)->bool:
+	var need:int=w.works.cards.hearth.cost.get(part,0) if w.works.cards.has("hearth") else 0
+	return need>0 and not w.works.count("hearth") and w.pilot.cargo.get(part,0)>=need
 
 static func _rail(b,x0:float,x1:float,y:float)->void:
 	# One continuous shadowed beam the three seats stand on.
@@ -199,7 +205,10 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		stroke=clampf(forge.time/maxi(0.001,recipe.seconds),0.,1.)
 		# One frame of unmistakable contact when a run lands, then the ram
 		# resets for the next run.
-		if w.ops.strike>0.:stroke=1.
+		if w.ops.strike>0. and w.ops.strike_key==recipe.id:stroke=1.
+	elif w.ops.strike>0. and w.ops.strike_key==recipe.id:
+		# The batch just paid out: the last strike still holds on the press.
+		stroke=1.
 	_die(b,Vector2(die_x,rail_y),stroke,forge.get("total",0),"%d %s · %d s per run"%[per_run,w.item(part).to_lower()+(("s") if per_run>1 else ""),ceili(recipe.seconds)])
 
 	# Product silhouette: the largest thing on the rail.
@@ -258,7 +267,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		_action(b,button,"apply",("Craft %d %s"%[output,("frame" if part=="frame" and output==1 else ("frames" if part=="frame" else plural))]),true)
 	else:
 		# One orange action: get the missing material. No dead Craft target.
-		_action(b,button,"aux","Scan for "+b.w.item(missing.keys()[0]).to_lower(),true)
+		_action(b,button,"apply","Scan for "+b.w.item(missing.keys()[0]).to_lower(),true)
 
 static func _glyph(b,centre:Vector2,kind:String,ink:Color)->void:
 	if kind=="short":
@@ -326,6 +335,19 @@ static func _batch(b,w:Node,area:Rect2)->void:
 	var e:Dictionary=b.current()
 	if e.is_empty():return
 	if e.id=="idle" or w.ops.forge.is_empty():
+		var paid_out:String=w.ops.receipt.get("key","")
+		if paid_out!="" and w.ops.strike>0. and w.ops.strike_key==paid_out and w.net.recipes.has(paid_out):
+			# The last strike still holds on the Batch tab after the tool empties.
+			var rr:Dictionary=w.net.recipes[paid_out]
+			var rpart:String=rr.outputs.keys()[0]
+			var rail_y:float=area.position.y+area.size.y*.50
+			_rail(b,area.position.x,area.end.x,rail_y)
+			_die(b,Vector2((area.position.x+area.end.x)*.5,rail_y),1.,int(w.ops.receipt.get("n",1)),"%d %s · %d s per run"%[rr.outputs[rpart],w.item(rpart).to_lower()+("s" if rr.outputs[rpart]>1 else ""),ceili(rr.seconds)])
+			Art.specimen(b,rpart,Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y-96.),186.)
+			b.copy(Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y+22.),rr.name,22,TEXT,b.strong,.5)
+			D.fit(b,Vector2(area.position.x,rail_y+92.),"Batch complete   ·   %d of %d runs delivered"%[int(w.ops.receipt.get("n",1)),int(w.ops.receipt.get("n",1))],28,area.size.x*.66,RUN,b.strong)
+			_action(b,Rect2(area.end.x-minf(340.,area.size.x*.26),area.end.y-64.,minf(340.,area.size.x*.26),64.),"apply","Return to recipes",true)
+			return
 		D.fit(b,Vector2(area.position.x,area.position.y+80.),"No batch running",40,area.size.x*.6,CERAMIC,D.TITLE)
 		b.copy(Vector2(area.position.x,area.position.y+134.),"Nothing is in the suit fabricator. Choose a recipe to begin.",24,SECOND)
 		_action(b,Rect2(area.end.x-minf(360.,area.size.x*.26),area.end.y-64.,minf(360.,area.size.x*.26),64.),"tab/1","Browse recipes",true)
@@ -337,6 +359,7 @@ static func _batch(b,w:Node,area:Rect2)->void:
 	var left_s:float=(forge.remaining-forge.time/recipe.seconds)*recipe.seconds/w.ops.craft_rate()
 	var frac:float=clampf(1.-float(forge.remaining)/maxi(1,forge.total)+forge.time/recipe.seconds/maxi(1,forge.total),0.,1.)
 	var stroke:float=clampf(forge.time/maxi(0.001,recipe.seconds),0.,1.)
+	if w.ops.strike>0. and w.ops.strike_key==recipe.id:stroke=1.
 	var x0:float=area.position.x
 	var rail_y:float=area.position.y+area.size.y*.50
 	_rail(b,x0,area.end.x,rail_y)

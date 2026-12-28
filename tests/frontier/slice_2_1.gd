@@ -87,6 +87,27 @@ func exercise():
 		if not w.ops.receipt.is_empty():break
 		await wait(1)
 	await capture("03j-craft-seals-receipt")
+	# A single run: its only strike lands as the receipt settles.
+	w.pilot.cargo={"ore":2}
+	w.book.change_tab(1)
+	await wait(4)
+	for i in w.book.rows.size():
+		if w.book.rows[i].id=="field_frame":
+			w.book.choose(i)
+			break
+	while w.book.quantity()>1:w.book.adjust(-1)
+	await wait(4)
+	await capture("03k-craft-single-quote")
+	await tap(KEY_ENTER)
+	await wait(8)
+	for i in 700:
+		if w.ops.strike>0. and w.ops.strike_key=="field_frame":break
+		await wait(1)
+	await capture("03l-craft-single-contact")
+	for i in 30:
+		if not w.ops.strike>0.:break
+		await wait(1)
+	await capture("03m-craft-single-receipt")
 	await tap(KEY_ESCAPE)
 	await wait(4)
 	await tap(KEY_I)

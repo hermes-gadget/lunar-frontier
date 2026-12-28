@@ -11,6 +11,8 @@ var forge:={}
 var receipt:={}
 ## Short linger that shows the press at contact on a completed run.
 var strike:=0.
+## Recipe whose run landed last, so the hold renders in every view.
+var strike_key:=""
 var fragments:={}
 var spoil:=0.
 var tags:={}
@@ -346,6 +348,7 @@ func step(dt:float)->void:
 		_reserve_mass()
 		w.career.record("crafted")
 		strike=0.18
+		strike_key=r.id
 		w.refund(r.outputs,w.actor.position)
 	if forge.remaining==0:
 		w.report("Batch complete",r.name+" · stored in your pack")
