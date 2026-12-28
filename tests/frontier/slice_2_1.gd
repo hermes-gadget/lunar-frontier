@@ -132,8 +132,21 @@ func exercise():
 					clash=true
 					print("CLASH ",seen[i]," ",seen[j])
 		verify(not clash,"Visor panels do not overlap at the largest caption size")
-		w.visor.caption_scale=1.
+		w.visor.notify("Cannot place","Blocked by the pod",4.)
+		await wait(8)
+		await capture("01r-warning-max-caption")
+		w.visor.duration=0.
 		w.visor.radio_t=0.
+		w.visor.caption_scale=1.
+		await wait(6)
+		# An urgent warning, a queued routine notice and the live action together.
+		w.visor.notify("Cannot place","Blocked by the pod",3.)
+		w.visor.notify("Pack full","Make room",2.)
+		w.visor.radio("FIRST BREATH   ·   The seam is breccia, not regolith. Keep the reticle on the sample and hold to extract.",5.)
+		await wait(10)
+		await capture("01p-warning-notice-caption")
+		await wait(240)
+		await capture("01q-notice-released")
 		await wait(8)
 		await capture("01n-caption-released")
 		# A real hold on the sample: ring, binding and per-unit time.

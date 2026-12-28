@@ -581,7 +581,7 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 		section="design"
 	elif not top and w.work.tool=="link":
 		icon=w.work.kind
-	if compact and _cap_h>0.:
+	if compact and _cap_h>0. and not corner and not top:
 		if lead!="":label=lead+"   "+label
 		lead=""
 		icon=""
@@ -589,7 +589,7 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	var symbol:=65. if icon!="" else 0.
 	var strip:=symbol+keywidth+44.
 	var maxw:float=span.x-2.*gutter
-	if compact and _cap_h>0.:maxw=span.x-34.-423.
+	if compact and _cap_h>0. and not corner and not top:maxw=span.x-34.-423.
 	var width:=minf(maxw,maxf(360,maxf(measure(label,27,strong),measure(detail,24))+strip))
 	var lines:=PackedStringArray()
 	if detail!="":
@@ -603,13 +603,13 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	var step:float=26.0 if compact else 29.0
 	var gap:float=6.0 if compact else 14.0
 	var extra:=maxi(0,mini(lines.size(),5)-1)*step
-	if compact and _cap_h>0.:
+	if compact and _cap_h>0. and not corner and not top:
 		var band:float=_dock-4.-(center.y+span.y*.18)
-		if detail!="" and 92.0+gap+_cap_h>band:
+		if detail!="" and (92.0+extra)+gap+_cap_h>band and 68.0+gap+_cap_h<=band:
 			detail=""
 			lines=PackedStringArray()
-			extra=0.
-		if 68.0+gap+_cap_h>band:return
+			extra=0
+		if (92.0 if detail!="" else 68.0)+extra+gap+_cap_h>band:return
 	var boxh:float=((92.0 if compact else 98.0)+extra) if detail!="" else 68
 	if not top and not corner:
 		y=minf(y,_dock-4.-gap-_cap_h-boxh)
