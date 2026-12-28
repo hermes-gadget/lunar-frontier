@@ -84,10 +84,13 @@ func machine_block(w)->void:
 	await capture("05c-machine-running")
 	# Hold the drive at 50%: distinct labels, distinct numbers.
 	w.net.set_pace(machine,50)
-	await wait(8)
+	await wait(40)
 	var d50:Dictionary=w.net.drive_estimate(m)
 	verify(absf(d50.kw-duty.kw)>.2,"50%% rated draw differs: %.2f vs %.2f"%[d50.kw,duty.kw])
 	verify(absf(d50.seconds-duty.seconds)>.5,"50%% cycle time differs: %.1f vs %.1f"%[d50.seconds,duty.seconds])
+	# Settled dispatch after the next tick must agree with the 50% estimate.
+	if m.powered and m.running:
+		verify(absf(float(m.kw)-d50.kw)<.06,"Settled draw matches the 50%% estimate: %.2f vs %.2f"%[float(m.kw),d50.kw])
 	await capture("05d-machine-half")
 	w.net.set_pace(machine,100)
 	# Let the order finish and look at the idle face again.
