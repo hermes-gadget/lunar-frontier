@@ -267,7 +267,8 @@ func _next_route(route:String)->void:
 	var e:Dictionary=current()
 	if e.is_empty():return
 	if route=="primary":
-		Objectives.visit(self,e.id,false)
+		if e.details.has("objective"):Objectives.visit(self,e.id,false)
+		else:invoke(e.id,false)
 		return
 	if route=="compare":
 		invoke("haul",false)
@@ -525,11 +526,12 @@ func _orders()->void:
 				if goal.topic=="industrial":
 					var plant:Dictionary=w.career.industrial
 					var details:="Start chilling gas. Supply all loads on that grid for 60 continuous seconds with at least 75 kW of generation. Battery discharge and other grids do not count."
-					row("industry",goal.title,goal.note,details,"Plan plant" if plant.is_empty() else "Power forecast","Grid guide","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+					var pverb:="Plan plant" if plant.is_empty() else "Power forecast"
+					row("industry",goal.title,goal.note,details,pverb,"Grid guide","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"primary":{"verb":pverb},"secondary":{"verb":"Grid guide"}})
 					index+=1
 					continue
 				if goal.topic=="relay":
-					row("design/mast",goal.title,goal.note,"Power two survey masts at least 120 m apart on the map. One at the factory and another at the ice works make a useful pair. They may share a grid.","Plan relay","Relay guide","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN)
+					row("design/mast",goal.title,goal.note,"Power two survey masts at least 120 m apart on the map. One at the factory and another at the ice works make a useful pair. They may share a grid.","Plan relay","Relay guide","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"primary":{"verb":"Plan relay"},"secondary":{"verb":"Relay guide"}})
 					index+=1
 					continue
 				if goal.topic=="freight":
@@ -544,7 +546,7 @@ func _orders()->void:
 					if w.career.era>5:advice="Maintain air and power at Hearth and in the crew rooms. Keep routes to the berth, galley and cultivation rack clear. An interruption resets the clock."
 					var watch:bool=goal.topic=="watch"
 					var label:String=goal.note if watch else {3:"Inez   ·   Berth and galley",4:"Sam   ·   Analysis and crops",5:"Noor   ·   Clinic and relays"}.get(w.career.era,goal.note)
-					row("crew/"+str(index),goal.title,label,advice,"Crew rooms","Crew paths","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"watch":watch,"reading":goal.note})
+					row("crew/"+str(index),goal.title,label,advice,"Crew rooms","Crew paths","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"watch":watch,"reading":goal.note,"primary":{"verb":"Crew rooms"},"secondary":{"verb":"Crew paths"}})
 					index+=1
 					continue
 				Objectives.row(self,goal)
