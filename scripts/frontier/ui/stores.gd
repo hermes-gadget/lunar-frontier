@@ -391,18 +391,23 @@ func populate(b)->void:
 				var needed:int=goals.get(part,0)
 				if needed:desc+="\n\nCurrent job    /    %d of %d available"%[available_now.get(part,0),needed]
 				var colour:Color=b.OKAY if in_progress or missing.is_empty() else b.WARN
-				# Bind the drawn control to the operation it shows: while a
-				# batch is running every row is a view of that batch, never a
-				# purchase. Details keep the displayed quantity for revalidation.
+				# Looking for the next mineral is independent of the running job.
+				# A busy row can only navigate, never transfer or purchase.
 				var op:String="batch" if busy else "make"
+				if busy and not in_progress and not missing.is_empty() and missing.keys().all(_can_scan):
+					op="scan"
 				var bound_n:int=active.get("total",1) if in_progress else b.quantity()
 				var collect:Dictionary={}
 				if not busy and not missing.is_empty() and w.ops.receipt.is_empty():
 					collect=w.ops.tracked_load(false,false,cost)
 					if not collect.parts.is_empty():op="collect"
 				var details:={"craft_op":op,"n":bound_n,"short":not missing.is_empty(),"missing":missing,"collect":collect,"needed":needed,"available":available_now.get(part,0)}
-				var verb:="Current batch" if busy else "Collect missing" if op=="collect" else "Fabricate"
-				b.row(r.id,r.name,note,desc,verb,"Choose input" if not busy and (missing.size()>1 or op=="collect") else "",tag,colour,details)
+				var verb:="Scan" if op=="scan" else "Current batch" if busy else "Collect missing" if op=="collect" else "Fabricate"
+				var choose_input:bool=op!="batch" and (missing.size()>1 or op=="collect")
+				b.row(r.id,r.name,note,desc,verb,"Choose input" if choose_input else "",tag,colour,details)
+
+static func _can_scan(part:String)->bool:
+	return part in ["ore","basalt","silica"]
 
 # Recipe navigation never starts production or changes the player's pinned plan.
 func ingredient(b,id:String)->void:
@@ -413,7 +418,8 @@ func ingredient(b,id:String)->void:
 		if b.page=="craft" and b.tab!=3 and to>=0 and to<b.rows.size():b.choose(to)
 		return
 	var e:Dictionary=b.current()
-	if b.page!="craft" or b.tab==3 or e.get("id","")!=k or not b.w.ops.forge.is_empty() or not b.w.ops.receipt.is_empty():return
+	if b.page!="craft" or b.tab==3 or e.get("id","")!=k or not b.w.ops.receipt.is_empty():return
+	if not b.w.ops.forge.is_empty() and (e.details.get("craft_op")!="scan" or b.w.ops.forge.key==k or not _can_scan(part)):return
 	var cost:={}
 	Supply.add(cost,b.w.net.recipes[k].inputs,b.quantity())
 	var short:=Supply.shortfall(cost,b.w.pilot.cargo)
@@ -421,7 +427,7 @@ func ingredient(b,id:String)->void:
 		b.rebuild()
 		b.tip("Ingredients changed. Review the recipe.")
 		return
-	if part in ["ore","basalt","silica"]:
+	if _can_scan(part):
 		b.w.scan_for_recipe(part,k)
 	else:
 		var method:=Job.recipe(b.w,part)
@@ -532,7 +538,7 @@ func invoke(b,k:String,aux:bool)->void:
 				for i in 4:
 					if b.tab==3:break
 					b.change_tab(1)
-		elif op in ["collect","make"] and bound.get("short",false):
+		elif op in ["scan","collect","make"] and bound.get("short",false):
 			var options:Array=bound.missing.keys()
 			var pick:int=b.context.get("ingredient_index",0) if b.context.get("input_recipe","")==k else 0
 			pick=posmod(pick,options.size()+(1 if op=="collect" else 0))

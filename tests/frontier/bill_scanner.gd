@@ -66,4 +66,38 @@ func exercise()->void:
 	await tap(KEY_DOWN)
 	verify(b.current().id!=first and b.page=="craft","Change the active recipe with Down")
 	verify(w.pilot.cargo==pack and w.ops.forge.is_empty(),"Surveying never consumes or queues materials")
+	b.close()
+	w.pilot.cargo.ore=4
+	w.open_recipe("field_frame")
+	await wait(6)
+	await tap(KEY_ENTER)
+	await wait(10)
+	if not verify(w.ops.forge.get("key")=="field_frame" and w.ops.forge.total==2,"Two frames paid before looking for tiles"):finish();return
+	var escrow:Dictionary=w.ops.forge.escrow.duplicate()
+	var held:Dictionary=w.pilot.cargo.duplicate()
+	w.open_recipe("field_tiles")
+	await wait(8)
+	if not verify(b.current().verb=="Scan" and b.current().details.craft_op=="scan","The scanner is independent of suit production"):finish();return
+	await capture("07-making-frames")
+	if images:
+		if not await click("ingredient/field_tiles/basalt"):finish();return
+	else:b.accept("ingredient/field_tiles/basalt")
+	await wait(10)
+	if not verify(not b.visible and w.pilot.preferred=="basalt" and w.resume_recipe=="field_tiles","Scan from tile ingredient during a frame run"):finish();return
+	await tap(KEY_C)
+	verify(b.current().id=="field_tiles","Resume the next recipe while the previous one runs")
+	w.open_recipe("field_seal")
+	await wait(8)
+	b.accept("aux")
+	await wait(3)
+	await capture("08-choose-silica")
+	await tap(KEY_ENTER)
+	verify(not b.visible and w.pilot.preferred=="silica" and w.resume_recipe=="field_seal","Next input and Confirm scan the second missing mineral")
+	verify(w.pilot.cargo==held and w.ops.forge.get("escrow")==escrow and w.ops.forge.get("key")=="field_frame","Scanning never spends, collects or cancels")
+	verify(w.pilot.pin==marker and w.pilot.checklist==tracked,"Scans keep both player pins")
+	await tap(KEY_C)
+	b.accept("ingredient/field_tiles/basalt")
+	verify(b.visible and w.pilot.preferred=="silica","A stale ingredient from another recipe cannot change the scan")
+	await wait(1120)
+	verify(w.pilot.cargo.get("frame")==4 and w.ops.forge.is_empty(),"Original frame job completes exactly once")
 	finish()

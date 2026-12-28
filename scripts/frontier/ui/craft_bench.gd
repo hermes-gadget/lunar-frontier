@@ -208,6 +208,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	var review:bool=not active and not w.ops.receipt.is_empty()
 	var collect:Dictionary=e.details.get("collect",{})
 	var offers:bool=e.details.get("craft_op")=="collect" and not busy and not review
+	var scanning:bool=e.details.get("craft_op")=="scan" and not missing.is_empty()
 	var first:int=1 if offers else 0
 	var selected:int=b.context.get("ingredient_index",0) if b.context.get("input_recipe","")==e.id else 0
 	var options:Array=missing.keys()
@@ -221,7 +222,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 			_pan(b,Vector2(pan_x,py),k,"%d %s left"%[bag.get(k,0),w.item(k).to_lower()],SECOND)
 		else:
 			_pan(b,Vector2(pan_x,py),k,"%d / %d in pack"%[bag.get(k,0),cost[k]],CAUTION if missing.has(k) else SECOND)
-			if k in missing and not busy:
+			if k in missing and (not busy or scanning):
 				var id:String="ingredient/"+e.id+"/"+k
 				var rect:=Rect2(pan_x+106.,py-68.,minf(258.,die_x-pan_x-290.),56.)
 				var on:bool=selected==options.find(k)+first
@@ -275,11 +276,15 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		return
 
 	if busy:
-		# The tool holds someone else's job: no quote, no Craft, no Scan.
 		_glyph(b,Vector2(x0+13.,line_y+13.),"wait",CAUTION)
-		D.fit(b,Vector2(x0+34.,line_y),"Suit fabricator busy",26,area.size.x*.5,CAUTION,b.strong)
+		var status:="Scan while the suit works" if scanning else "Suit fabricator busy"
+		D.fit(b,Vector2(x0+34.,line_y),status,26,area.size.x*.5,CAUTION,b.strong)
 		D.fit(b,Vector2(x1,line_y),w.net.recipes[forge.key].name+" in production",20,area.size.x*.3,SECOND,null,1.)
-		_action(b,Rect2(x1-minf(340.,area.size.x*.26),area.end.y-64.,minf(340.,area.size.x*.26),64.),"tab/3","View batch",true)
+		var command:=Rect2(x1-minf(340.,area.size.x*.26),area.end.y-64.,minf(340.,area.size.x*.26),64.)
+		if scanning:
+			_input_actions(b,command,_input_label(w,options[selected]),options.size())
+		else:
+			_action(b,command,"tab/3","View batch",true)
 		return
 
 	var terms:PackedStringArray=[]
@@ -312,12 +317,15 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		elif collect.get("limited",false):
 			D.fit(b,Vector2(x0,sy+34.),"Pack full   ·   Free space to collect nearby stock",21,area.size.x*.65,CAUTION,b.strong)
 		var label:String="Collect missing" if offers and selected==0 else _input_label(w,options[selected-first])
-		_action(b,button,"apply",label,true)
-		if options.size()+first>1:
-			var cycle:=Rect2(button.position.x-262.,button.position.y,250.,button.size.y)
-			b.area(cycle,"aux")
-			b.draw_rect(cycle,LIFTED if b.hovered=="aux" else DEEP)
-			D.fit(b,cycle.get_center(),"X    Next input",22,cycle.size.x-16.,TEXT,b.strong,.5)
+		_input_actions(b,button,label,options.size()+first)
+
+static func _input_actions(b,button:Rect2,label:String,count:int)->void:
+	_action(b,button,"apply",label,true)
+	if count>1:
+		var cycle:=Rect2(button.position.x-262.,button.position.y,250.,button.size.y)
+		b.area(cycle,"aux")
+		b.draw_rect(cycle,LIFTED if b.hovered=="aux" else DEEP)
+		D.fit(b,cycle.get_center(),"X    Next input",22,cycle.size.x-16.,TEXT,b.strong,.5)
 
 static func _input_label(w:Node,k:String)->String:
 	return ("Scan for " if k in ["ore","basalt","silica"] else "Make ")+w.item(k).to_lower()
@@ -442,7 +450,9 @@ static func _footer(b,box:Rect2)->void:
 	if b.message=="":
 		if b.tab!=3 and b.rows.size()>1:
 			var cue:="D-pad ↑ ↓    Change recipe" if b.inputs.pad else "↑ ↓    Change recipe    ·    Or click a part above"
-			if not b.w.sandbox and b.w.career.era==0:cue+="        Select an ingredient in the recipe to scan for it."
+			var details:Dictionary=b.current().get("details",{})
+			if not b.w.sandbox and b.w.career.era==0 and b.w.ops.receipt.is_empty() and details.get("short",false) and details.get("craft_op")!="batch":
+				cue+="        Select a missing ingredient to find it."
 			D.fit(b,box.position+Vector2(0,box.size.y*.5),cue,22,box.size.x,SECOND,b.strong)
 		return
 	b.draw_rect(box,LIFTED)
