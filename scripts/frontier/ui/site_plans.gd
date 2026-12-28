@@ -44,6 +44,18 @@ static func populate(b)->void:
 	if c.remote!=w.work.remote:
 		_item(b,"close","Survey link changed","Reopen the design library","Back")
 		return
+	if c.mode=="copy":
+		var design:Dictionary=c.plan_data
+		b.heading("Check blueprint","Construction",[],false)
+		_item(b,"copy","Save blueprint","%d pieces    /    %d internal lines"%[design.parts.size(),design.links.size()],"Save")
+		_item(b,"edit","Edit selection","Add or remove individual pieces","Return")
+		for line in design.links:
+			var label:="%s    %03d  →  %03d"%[line.kind.capitalize(),line.a+1,line.b+1]
+			_item(b,"wire/%d"%b.rows.size(),label,"Tier %d    /    %s"%[line.tier,w.item(line.filter) if line.filter else "No filter"],"Internal")
+		for line in design.outside:
+			var side:="Output" if line.out else "Input"
+			_item(b,"wire/%d"%b.rows.size(),line.kind.capitalize()+"    /    "+side,_name(w,design,line.part),"External")
+		return
 	if c.mode in Survey.PAGES:
 		Survey.populate(b)
 		return
@@ -119,6 +131,16 @@ static func invoke(b,id:String)->void:
 	var kit=w.work
 	if id=="close" or kit.remote!=c.remote:
 		b.close()
+		return
+	if c.mode=="copy":
+		if id=="edit":b.close()
+		elif id=="copy":
+			var err:String=w.works.record(c.ids,c.plan_data)
+			if err:b.tip(err)
+			else:
+				kit.cancel(false)
+				b.finish("Saved to design library")
+		elif id.begins_with("wire/"):b.tip("Internal lines copy automatically. Reconnect external lines at the new site.")
 		return
 	if c.mode in Survey.PAGES:
 		Survey.invoke(b,id)
@@ -288,14 +310,15 @@ static func draw(b)->void:
 	if b.rows.size()>6:b.scrollbar(Rect2(at.x+width+2.,at.y,24.,pitch*6.),b.top,6,b.rows.size())
 	var page:=Rect2(at+Vector2(width+36.,0),Vector2(size.x-width-100.,pitch*6.-8.))
 	var p:Dictionary=c if c.has("parts") else b.w.works.plans.get(c.get("plan",0),{})
+	if c.mode=="copy":p=c.plan_data
 	if p:
 		var plot:=page.grow_individual(0.,0.,0.,-205.)
 		_map(b,p,plot)
 		var label:=Rect2(page.position.x,plot.end.y,page.size.x,205.)
 		b.draw_rect(label,Sheet.PAPER)
-		var q:Dictionary=c.get("quote",c)
+		var q:Dictionary=c.get("quote",{"cost":{},"missing":{}} if c.mode=="copy" else c)
 		var status:="%d pieces    /    %d connections"%[p.parts.size(),p.links.size()]
-		if not c.has("parts"):status="%d / %d installed    ·    %d / %d connected"%[p.built.size(),p.parts.size(),p.wired.size(),p.links.size()]
+		if c.mode!="copy" and not c.has("parts"):status="%d / %d installed    ·    %d / %d connected"%[p.built.size(),p.parts.size(),p.wired.size(),p.links.size()]
 		var point:=label.position+Vector2(22.,33.)
 		var space:=label.size.x-44.
 		var bill:String="Parts    "+b.w.goods(q.cost) if q.cost else "No parts quoted"
@@ -303,6 +326,9 @@ static func draw(b)->void:
 		if not summary and q.missing:summary="Short    "+b.w.goods(q.missing)
 		if not summary:summary="No materials reserved" if c.mode=="trace" else "Supplied    ·    Review before building"
 		var alert:bool=q.missing or q.get("problem","")
+		if c.mode=="copy":
+			bill="%d external connections to restore"%p.outside.size()
+			summary="Recipes and settings copy with the machines. Stored cargo stays here."
 		if c.mode in Survey.PAGES:
 			var facts:=Survey.summary(c)
 			if facts:
@@ -316,6 +342,7 @@ static func draw(b)->void:
 			point.y+=30.
 			b.copy(point+Vector2(0,61.),line,24,D.RED if alert else Color("206252"),b.strong)
 	var help:="Select a row    /    Enter to act    ·    Save an outline without spending"
+	if c.mode=="copy":help="Numbers identify the selected pieces. Review the internal lines and external ports before saving."
 	if c.mode=="pattern":help="Left / right    Change size     ·     Select Build to spend or Save outline to supply later."
 	if c.mode=="supports":help="Orange crosses mark unsupported plates. Fitting jacks also builds the floor."
 	if c.mode=="grade":help="Only the marked area changes. Check the price before confirming."

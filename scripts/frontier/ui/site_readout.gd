@@ -205,7 +205,10 @@ static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 				if kit.anchor.is_empty():keys.append([input.hint("slow"),"Precision"])
 		"link":keys=link_keys(input,kit)
 		"selection":
-			keys.append([input.hint("action"),"Deselect" if kit.target in kit.selection else "Select"])
+			if kit.selection_mode=="piece":
+				keys.append([input.hint("action"),"Deselect" if kit.target in kit.selection else "Select"])
+				keys.append([input.hint("wheel"),"Area"])
+			else:keys.append([input.hint("action"),"Start corner" if not kit.anchor else "Add area"])
 			keys.append([input.hint("survey"),"Review"])
 		_:keys.append([input.hint("action"),kit.tool.capitalize()])
 	for item in keys:

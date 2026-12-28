@@ -751,7 +751,15 @@ func undo()->String:
 		history.pop_back()
 	return "No recent construction"
 
-func record(ids:Array)->String:
+func record(ids:Array,reviewed:Dictionary={})->String:
+	var plan:={}
+	var err:=copy_preview(ids,plan)
+	if err:return err
+	if reviewed and reviewed!=plan:return "Layout changed · check the connections again"
+	templates.append(plan)
+	return ""
+
+func copy_preview(ids:Array,result:Dictionary)->String:
 	if ids.is_empty():return "Select a piece to anchor the design"
 	var checked:={}
 	for id in ids:
@@ -792,7 +800,7 @@ func record(ids:Array)->String:
 		for point in link.via:via.append(point-origin)
 		connections.append({"a":a,"b":b,"kind":link.kind,"tier":link.tier,"filter":link.filter,"via":via,"priority":link.priority,
 			"automatic":link.get("automatic",via.is_empty())})
-	templates.append({"name":"%s · %02d"%[site_name(ids.front()),templates.size()+1],"parts":parts,"links":connections,"outside":outside})
+	result.merge({"name":"%s · %02d"%[site_name(ids.front()),templates.size()+1],"parts":parts,"links":connections,"outside":outside})
 	return ""
 
 func drawing(index:int)->Dictionary:

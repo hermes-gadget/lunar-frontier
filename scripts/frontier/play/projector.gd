@@ -41,6 +41,8 @@ var _support:=Vector3.INF
 var tier:=1
 var filter:=""
 var plan_index:=-1
+const CopyArea:=preload("res://scripts/frontier/play/copy_area.gd")
+var selection_mode:="piece"
 var selection:=[]
 var size_m:=Vector3(4.,4.,6.)
 var slope:=0.
@@ -157,6 +159,7 @@ func cancel(exit_mast:=true)->void:
 	via=[]
 	_support=Vector3.INF
 	selection=[]
+	selection_mode="piece"
 	_offset=0.
 	_previous={}
 	plan_index=-1
@@ -606,6 +609,9 @@ func _wire_preview()->void:
 	elif not start:problem="Aim at a machine or terminal"
 
 func _pick_preview()->void:
+	if tool=="selection" and selection_mode!="piece":
+		CopyArea.preview(self)
+		return
 	title=tool.capitalize()
 	if tool=="selection":title+="    /    %d selected"%selection.size()
 	for id in selection:
@@ -718,7 +724,8 @@ func apply()->void:
 			if Change.open_remove(w,[target]):return
 			err=w.works.dismantle(target)
 		"selection":
-			if target in selection:selection.erase(target)
+			if selection_mode!="piece":CopyArea.apply(self)
+			elif target in selection:selection.erase(target)
 			else:selection.append(target)
 	if err!="":w.report("Field kit",err)
 	else:

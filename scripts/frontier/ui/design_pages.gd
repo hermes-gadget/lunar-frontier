@@ -180,7 +180,7 @@ func populate(b)->void:
 		"selection":
 			var n:int=kit.selection.size()
 			b.heading("Edit selection","%d installed piece%s"%[n,"" if n==1 else "s"],[],false)
-			b.row("save","Save blueprint","Stored in this colony","Your first selected piece is the anchor. Recipe settings and internal links are included. Cargo and unique discoveries remain at the original site.","Record")
+			b.row("save","Save blueprint","Review connections first","The first selection is the anchor. Store recipes and internal links. Cargo and unique discoveries stay on site.","Review")
 			var plan:Dictionary=w.works.salvage_plan(kit.selection)
 			var summary:String=plan.error
 			var vent:String=w.commission.vent_note(plan.hearth_vent)
@@ -236,6 +236,11 @@ func _tools(b)->void:
 			if row.id in PASS_COMMANDS:
 				row.verb=PASS_COMMANDS[row.id][0]
 				row.aux=PASS_COMMANDS[row.id][1]
+		return
+	if kit.tool=="selection":
+		b.row("piece","Individual pieces","Add or remove items","Select a piece to toggle its membership.","Use")
+		b.row("floor","One storey","Select two corners","The first point sets the floor level. Includes pivots up to 3.8 m above that floor.","Use")
+		b.row("box","Box selection","Include multiple levels","Set two opposite corners in the world. All equipment anchors inside the box are added to your selection.","Use")
 		return
 	var props:={}
 	if kit.tool=="link":
@@ -457,11 +462,10 @@ func invoke(b,k:String,aux:bool)->void:
 						else:b.back()
 		"selection":
 			if k=="save":
-				var err:String=w.works.record(kit.selection)
+				var plan:={}
+				var err:String=w.works.copy_preview(kit.selection,plan)
 				if err!="":b.tip(err)
-				else:
-					kit.cancel(false)
-					b.finish("Saved to design library")
+				else:b.child("outlines",{"mode":"copy","plan_data":plan,"ids":kit.selection.duplicate(),"remote":kit.remote})
 			else:
 				var quote:Dictionary=w.works.salvage_plan(kit.selection)
 				var error:String=quote.error
@@ -488,7 +492,11 @@ func invoke(b,k:String,aux:bool)->void:
 			b.back()
 		"hotbar":b.Shortcuts.invoke(b,aux)
 		"tools":
-			if kit.tool=="drive" and b.tab==0:Operator.adjust(b,k,-1 if aux else 1)
+			if kit.tool=="selection" and b.tab==0 and k in kit.CopyArea.MODES:
+				kit.selection_mode=k
+				kit.anchor.clear()
+				b.close()
+			elif kit.tool=="drive" and b.tab==0:Operator.adjust(b,k,-1 if aux else 1)
 			elif k=="first_recipe":
 				if aux:kit.first_recipe=kit.recipes.front()
 				else:b.child("first_recipe")
