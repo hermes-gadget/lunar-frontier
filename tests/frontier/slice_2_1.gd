@@ -81,6 +81,18 @@ func exercise():
 			await face(other.pos+Vector3.UP*.48)
 			await wait(12)
 			await capture("01b4-visor-arrived-b")
+			# Hold to depletion at the selected site, then scan again.
+			key(KEY_E,true)
+			for i in 2000:
+				if w.prompt=="":break
+				await wait(1)
+			key(KEY_E,false)
+			await wait(8)
+			verify(w.prompt=="","Depleted sample offers no hold   "+w.prompt)
+			await capture("01b6-visor-depleted")
+			w.scan()
+			await wait(30)
+			await capture("01b7-visor-rescan")
 			# Back to the first site, followed again.
 			w.focus=dp.duplicate()
 			w.actor.warp(dp.pos+away.normalized()*15.+Vector3.UP*.12)
