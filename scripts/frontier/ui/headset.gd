@@ -119,7 +119,7 @@ func _programme(name:String,guidance:int)->Rect2:
 	var info:=wrap_text(w.career.advice(w),19,394) if guidance==2 else PackedStringArray()
 	var cap:=22+lines.size()*29
 	var height:=42+cap+(info.size()*24+9 if info.size() else 0)
-	var box:=Rect2(span.x-463,30,429,height)
+	var box:=Rect2(34.,30.,minf(420.,span.x*.32),height)
 	_plaque(box)
 	var p:=box.position
 	var tint:=warn if not sandbox else ok

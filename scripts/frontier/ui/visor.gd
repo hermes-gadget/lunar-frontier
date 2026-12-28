@@ -681,13 +681,12 @@ func _draw()->void:
 		_windows.append(RailBoard.draw(self))
 	else:
 		var survey:=scope.read(w) if w.work.mast else {}
-		_windows.append(Scope.location(self,survey) if survey else _location())
+		# Goal upper left, thin compass across the top; coordinates, the key
+		# directory and the parts list live in Orders/checklist, not here.
 		_windows.append(_programme(order,guidance))
 		_compass()
-		if not w.work.remote:_parts_list()
 		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals()
 		_windows.append(instruments)
-		_windows.append(_legend())
 		if w.freight.driving:
 			_inclinometer(instruments.position-Vector2(0,80))
 			if w.freight.carrier:_trailer_image()

@@ -197,6 +197,8 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	net_view.setup(net,quality)
 	net_view.refresh(camera.position)
 	visor.order=career.name_for()
+	# A fresh start has no restored hint: derive the opening task now.
+	career.refresh(self)
 	return_walk.update(self,true)
 	_update_sun()
 	live=true
