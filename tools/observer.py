@@ -57,9 +57,25 @@ def display(new):
                     GRANT.unlink(missing_ok=True)
 
 
-def wait_for(path):
+def running(pid):
+    # Xvfb runs on Linux. A launcher awaiting collection can still have a
+    # PID after quitting, but it can no longer submit a frame.
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return state not in {"Z", "X"}
+
+
+def wait_for(path, pid):
     end = time.monotonic() + 600
     while not path.exists():
+        if not running(pid):
+            # The final reply may have been atomically renamed while the
+            # launcher was exiting. Prefer it over the closed-window notice.
+            if path.exists():
+                return
+            raise SystemExit(f"Observer closed without a frame. See {path.parent}/observer.log")
         if time.monotonic() > end:
             raise SystemExit(f"Check {path.parent}/observer.log before sending more inputs")
         time.sleep(0.035)
@@ -133,12 +149,12 @@ def main():
                 job = subprocess.Popen(command, cwd=ROOT, env={**os.environ, "LF_PROFILE": str(folder)},
                                        stdin=subprocess.DEVNULL, stdout=output,
                                        stderr=subprocess.STDOUT, start_new_session=True)
-                (folder / "owner").write_text(str(job.pid))
+                pid = job.pid
+                (folder / "owner").write_text(str(pid))
         else:
             batch = " ".join(sys.argv[2:]).strip() or "see"
-            try:
-                os.kill(int((folder / "owner").read_text()), 0)
-            except ProcessLookupError:
+            pid = int((folder / "owner").read_text())
+            if not running(pid):
                 raise SystemExit(f"Observer already closed. See {folder}/observer.log")
             if inbox.exists() or reply.exists():
                 raise SystemExit("Observer busy. If the previous client disconnected, run "
@@ -148,7 +164,7 @@ def main():
             temp = folder / "input.tmp"
             temp.write_text(batch)
             temp.replace(inbox)
-        wait_for(reply)
+        wait_for(reply, pid)
         receive(reply)
 
 
