@@ -533,7 +533,15 @@ func invoke(b,k:String,aux:bool)->void:
 			else:b.child("drain",{"id":b.subject(),"quote":quote})
 			return
 		if aux or b.current().verb=="Plan parts":b.child("plan",{"item":item})
-		elif b.page=="inventory":b.tip(w.ops.drop(item,b.quantity()))
+		elif b.page=="inventory":
+			# A drop leaves the pack for good: the first Enter arms it, the second commits.
+			var stamp:Dictionary=b.context.get("drop_confirm",{})
+			if stamp.get("item","")!=item or int(stamp.get("n",0))!=b.quantity() or int(stamp.get("at",-1))!=b.selected:
+				b.context["drop_confirm"]={"item":item,"n":b.quantity(),"at":b.selected}
+				b.tip("Enter again to drop %s × %d"%[w.item(item),b.quantity()])
+			else:
+				b.context.erase("drop_confirm")
+				b.tip(w.ops.drop(item,b.quantity()))
 		else:
 			b.tip(w.ops.transfer(b.subject() if b.tab==0 else 1,1 if b.tab==0 else b.subject(),item,b.quantity()))
 			if b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
