@@ -73,7 +73,8 @@ static func tabs(b,r:Rect2)->void:
 	for i in cap:
 		var ratio:float=widths[i]/sum
 		var span:=widths[i]+spare/cap if spare else (width-40.*cap)*ratio+40.
-		var tab:=Rect2(start,r.position.y,span,r.size.y)
+		var inset:=4./pixel_scale(b) if b.page=="loads" and b.context.has("table") else 0.
+		var tab:=Rect2(start+inset,r.position.y,span-inset*2.,r.size.y)
 		var id:="tab/"+str(i+first)
 		b.area(tab,id)
 		var selected:bool=i+first==b.tab
@@ -96,12 +97,13 @@ static func page_controls(b,r:Rect2)->void:
 	for i in labels.size():
 		var label:Array=labels[i]
 		var button:bool=tabs_present and i in [1,2]
-		var size:float=78. if button else S.key_size(b,label[0],20)+10.
+		var side:=clampf(44./pixel_scale(b),66.,77.)
+		var size:float=side+8./pixel_scale(b) if button else S.key_size(b,label[0],20)+10.
 		var extent:float=b.measure(label[1],20)+size
 		if x+extent>r.end.x:break
 		if button:
 			var id:="prev_tab" if i==1 else "next_tab"
-			var box:=Rect2(x,y-33.,66.,66.)
+			var box:=Rect2(x,y-side*.5,side,side)
 			b.area(box,id)
 			b.draw_rect(box,D.STEEL if b.hovered==id else D.LIFT)
 			b.draw_rect(box,D.LIGHT if b.hovered==id else D.STEEL,false,1.5)
@@ -203,8 +205,9 @@ static func heading(b,r:Rect2,icon:String,caption:="")->Rect2:
 	D.fit(b,at+Vector2(77.,-2.),name,42,r.size.x-width-98.,D.LIGHT,D.TITLE)
 	D.rule(b,r.position+Vector2.DOWN*100.,r.size.x,D.STEEL)
 	if b.tabs.size()>1:
-		tabs(b,Rect2(r.position.x,r.position.y+108.,r.size.x,60.))
-		return r.grow_individual(0,-184.,0,-73.)
+		var height:=maxf(60.,44./pixel_scale(b)) if b.page=="loads" and b.context.has("table") else 60.
+		tabs(b,Rect2(r.position.x,r.position.y+108.,r.size.x,height))
+		return r.grow_individual(0,-124.-height,0,-73.)
 	return r.grow_individual(0,-119.,0,-73.)
 
 static func keys(b,r:Rect2,labels:Array)->void:
@@ -247,21 +250,29 @@ static func _compare(b,r:Rect2,ink:Color)->void:
 	b.line(m+Vector2(-7.,6.),m+Vector2(9.,6.),ink,2.4)
 	b.draw_colored_polygon(PackedVector2Array([m+Vector2(-7.,2.),m+Vector2(-14.,6.),m+Vector2(-7.,10.)]),ink)
 
+static func pixel_scale(b)->float:
+	# The window stretches the logical canvas a second time on small PCs.
+	return maxf(.45,b.units*b.get_viewport().get_final_transform().y.length())
+
 static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 	if b.page=="orders" and not b.rows.is_empty() and b.rows.back().details.get("tool",false):
 		_orders_index(b,r,picture)
 		return r
+	var scale:=pixel_scale(b)
+	var table:bool=b.page=="loads" and b.context.has("table")
+	var row_gap:=8./scale if table else 2.
+	if table:spacing=maxf(spacing,52./scale)
 	b.capacity=maxi(3,floori(r.size.y/spacing))
 	b._reveal()
 	var bar:bool=b.rows.size()>b.capacity
 	var step:float=r.size.y/b.capacity
 	# A narrow rail can still have a full-size button and drag target.
-	var rail:=clampf(44./b.units,38.,66.)
-	var width:=r.size.x-(rail+9. if bar else 0.)
+	var rail:=clampf(44./scale,38.,88.)
+	var width:=r.size.x-(rail+maxf(row_gap,9.) if bar else 0.)
 	var used:=0.
 	for i in range(b.top,mini(b.rows.size(),b.top+b.capacity)):
 		var e:Dictionary=b.rows[i]
-		var whole:=Rect2(r.position.x,r.position.y+used,width,step-2.)
+		var whole:=Rect2(r.position.x,r.position.y+used,width,step-row_gap)
 		used+=step
 		var is_tool:bool=e.details.get("tool",false)
 		# Planning tools heading gets its own strip above the tool row, outside
@@ -337,7 +348,7 @@ static func _orders_index(b,r:Rect2,picture:Callable)->void:
 	b._reveal()
 	var bar:bool=objs>b.capacity
 	# A narrow rail can still have a full-size button and drag target.
-	var rail:=clampf(44./b.units,38.,66.)
+	var rail:=clampf(44./pixel_scale(b),38.,88.)
 	var width:=r.size.x-(rail+9. if bar else 0.)
 	var top:=clampi(b.top,0,maxi(0,objs-b.capacity))
 	for i in range(top,mini(objs,top+b.capacity)):

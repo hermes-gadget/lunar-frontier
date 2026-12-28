@@ -80,7 +80,7 @@ static func actions(b,r:Rect2,e:Dictionary,plan:=false,need:=false)->void:
 		button(b,Rect2(right-aux,r.position.y,aux,r.size.y),"aux",e.aux,"X")
 
 static func heading(b,r:Rect2,group:String,title:String,status:="",tint:=NOTE)->void:
-	var close:=Rect2(r.end.x-138.,r.position.y-10.,138.,56.)
+	var close:=Rect2(r.end.x-138.,r.position.y-20.,138.,78.)
 	b.area(close,"back")
 	if b.hovered=="back":b.draw_rect(close,LIGHT)
 	var x:=close.position.x+14.

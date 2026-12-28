@@ -1331,13 +1331,14 @@ func populate_table(b)->void:
 			var gross:float=s.demand[i]
 			var loss_i:float=float(s.losses[i]) if s.has("losses") else rec.bus.loss
 			var served:float=float(s.served[i]) if s.has("served") else maxf(0.,gross-loss_i)
-			var state_short:="Shortfall" if s.deficit[i]==1 else "Storm" if (s.storm.size()>i and s.storm[i]==1) else "Shade" if shade_t[i] else "Served"
+			var state_short:="Shortfall" if s.deficit[i]==1 else "Storm" if (s.storm.size()>i and s.storm[i]==1) else "Shade" if shade_t[i] else "Stable"
 			var state_long:="Shortfall: demand exceeds generation and storage" if state_short=="Shortfall" else "Storm: solar output is reduced" if state_short=="Storm" else "Shade: generation is below the unobstructed peak while demand is served" if state_short=="Shade" else "Demand met from generation and storage"
 			var time:String="Now" if i==0 else _time(i*SLOT)
-			var name:String="%s   Gen %.2f kW   Gross %.2f kW   Served %.2f kW"%[time,s.generation[i],gross,served]
-			var detail:String="At %s\nGenerated %.2f kW · Gross demand %.2f kW\nLine loss %.2f kW · Net demand %.2f kW\nServed %.2f kW · Reserve %.2f / %.2f kWh\n%s"%[time,s.generation[i],gross,loss_i,gross-loss_i,served,s.reserve[i],s.capacity,state_long]
+			var name:String="%s   ·   Served %.2f kW"%[time,served]
+			var load_note:="Gen %.2f kW   ·   Gross %.2f kW"%[s.generation[i],gross]
+			var detail:String="Generated %.2f kW · Gross demand %.2f kW\nLine loss %.2f kW · Net demand %.2f kW\nServed %.2f kW · Reserve %.2f / %.2f kWh\n%s"%[s.generation[i],gross,loss_i,gross-loss_i,served,s.reserve[i],s.capacity,state_long]
 			if i==_cursor:detail+="\nThis sample is on the cursor."
-			b.row("forecast_sample/"+str(i),name,time,detail,("Move cursor" if i!=_cursor else "Cursor here"),"",state_short,TEXT,{"idx":i})
+			b.row("forecast_sample/"+str(i),name,load_note,detail,("Move cursor" if i!=_cursor else "Cursor here"),"",state_short,TEXT,{"idx":i})
 		if n<2:
 			b.row("none","No readings for this horizon","Back","No samples were recorded for this horizon.","Back")
 		return
