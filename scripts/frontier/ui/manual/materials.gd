@@ -85,7 +85,7 @@ static func search(b,query:String,matches:Array)->void:
 
 static func _recipe(rule:Dictionary)->Dictionary:
 	if rule.maker=="field":
-		return {"page":"craft","tab":"Emergency" if rule.id in EMERGENCY else "Basic parts","key":rule.id,"title":"Open recipe"}
+		return {"page":"craft","tab":"Emergency" if rule.id in EMERGENCY else "All recipes","key":rule.id,"title":"Open recipe"}
 	return {"page":"catalog","tab":"All","key":rule.id,"title":"View process"}
 
 static func _target(key:String,fluid:bool)->Dictionary:

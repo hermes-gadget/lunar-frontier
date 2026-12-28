@@ -78,7 +78,7 @@ func _campaign()->bool:
 	if not await _query("liner","liner"):return false
 	await _sheet("86-liner")
 	await tap(KEY_X)
-	if not verify(b.page=="craft" and b.tab==1 and b.current().id=="field_liner","Emergency recipe"):return false
+	if not verify(b.page=="craft" and b.tab==2 and b.current().id=="field_liner","Emergency recipe"):return false
 	await tap(KEY_ESCAPE)
 	return verify(w.ops.forge.is_empty() and w.pilot.preferred=="ore" and w.work.tool=="","No order, survey or tool change")
 

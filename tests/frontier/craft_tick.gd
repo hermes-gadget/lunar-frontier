@@ -80,18 +80,29 @@ func exercise():
 	if not verify(w.pilot.cargo.ore==3,"Fresh run paid two iron"):
 		finish();return
 	# Switching tabs while busy still reaches the Current batch view.
-	b.change_tab(1)
+	b.change_tab(2)
 	await wait(4)
-	if not verify(b.tab==1,"Emergency tab"):
+	if not verify(b.tab==2,"Emergency tab"):
 		finish();return
 	b.accept("")
 	await wait(6)
-	if not verify(b.tab==2 and b.current().id=="cancel","Busy activation from another tab opens the batch, never pays"):
+	if not verify(b.tab==3 and b.current().id=="batch","Busy activation from another tab opens the batch, never pays"):
 		finish();return
 	if not verify(w.pilot.cargo.ore==3 and w.ops.forge.get("total",0)==1,"No second purchase from another tab"):
 		finish();return
+	# Confirm on the batch view returns to the recipes; it never cancels.
+	if not verify(b.current().verb=="Return to recipes","Batch offers Return to recipes by default"):
+		finish();return
 	b.accept("")
 	await wait(6)
-	if not verify(w.ops.forge.is_empty() and w.pilot.cargo.get("frame",0)==1,"Cancelled after one run"):
+	if not verify(b.tab==0 and not w.ops.forge.is_empty() and w.ops.forge.get("total",0)==1,"Confirm on Batch returns without cancelling"):
+		finish();return
+	b.change_tab(3)
+	await wait(4)
+	if not verify(b.tab==3,"Back on the batch tab"):
+		finish();return
+	b.accept("aux")
+	await wait(6)
+	if not verify(w.ops.forge.is_empty() and w.pilot.cargo.get("frame",0)==1,"Cancelled only by the deliberate action"):
 		finish();return
 	finish()

@@ -305,23 +305,26 @@ func populate(b)->void:
 					_near(b,cache.id,"Recovery case" if cache.get("rescue",false) else "Field case",cache.pos,true)
 				b.row("locator","Stock finder","Search other sites","Find stores beyond arm’s reach. Mark a location or open a nearby hold.","Locate cargo")
 		"craft":
-			b.heading("Fabricator","Portable tools    /    "+summary,["Basic parts","Emergency","Current batch"])
+			b.heading("Fabricator","Portable tools    /    "+summary,["For this job","All recipes","Emergency","Batch"])
 			# Default to the useful quantity for the tracked job, rounded to
 			# whole runs and capped by what the pack can pay for. One run is
 			# still valid; a deliberate adjust replaces this default.
 			if not b.context.has("n"):b.context.n=_useful_runs(w,b)
-			if b.tab==2:
+			if b.tab==3:
 				if w.ops.forge.is_empty():b.row("idle","Ready","No batch running","Choose a field process to begin crafting.","")
 				else:
 					var f:Dictionary=w.ops.forge
 					var recipe:Dictionary=w.net.recipes[f.key]
-					b.row("cancel",recipe.name,"%d remaining"%f.remaining,"Unused inputs\n"+w.goods(f.escrow),"Cancel batch","","CANCEL",b.OKAY,{"craft_op":"cancel"})
+					# Confirm returns to the recipes; cancelling is a separate,
+					# deliberate secondary action bound to its own drawn button.
+					b.row("batch",recipe.name,"%d remaining"%f.remaining,"Unused inputs\n"+w.goods(f.escrow),"Return to recipes","Cancel batch","CANCEL",b.OKAY,{"craft_op":"cancel"})
 				return
 			var busy:bool=not w.ops.forge.is_empty()
 			var rate:float=w.ops.craft_rate()
 			for r in w.net.recipes.values():
 				if r.maker!="field":continue
-				if (b.tab==1)!=(r.id in ["field_cell","field_liner","field_cartridge","field_regulator"]):continue
+				if b.tab==2 and r.id not in ["field_cell","field_liner","field_cartridge","field_regulator"]:continue
+				if b.tab==0 and r.outputs.keys()[0] not in _job_parts(w):continue
 				var cost:={}
 				Supply.add(cost,r.inputs,b.quantity())
 				var missing:=Supply.shortfall(cost,w.pilot.cargo)
@@ -356,13 +359,23 @@ func populate(b)->void:
 				var bound_n:int=active.get("total",1) if in_progress else b.quantity()
 				b.row(r.id,r.name,note,desc,"Fabricate" if not busy else "Current batch","Scan input" if not in_progress else "",tag,colour,{"craft_op":op,"n":bound_n})
 
+static func _job_parts(w)->Array:
+	# The parts the current tracked job still needs: a genuinely filtered
+	# "For this job" list rather than a relabelled catalogue.
+	var parts:Array=[]
+	if w.works.cards.has("hearth") and not w.works.count("hearth"):
+		for k in w.works.cards.hearth.cost:
+			if w.pilot.cargo.get(k,0)<w.works.cards.hearth.cost[k]:parts.append(k)
+	return parts
+
 static func _useful_runs(w,b)->int:
 	# Runs the player probably wants: enough to cover the unmet First Hearth
 	# requirement, limited by what the pack can pay. Never more than 100.
 	var list:Array=[]
 	for r in w.net.recipes.values():
 		if r.maker!="field":continue
-		if (b.tab==1)!=(r.id in ["field_cell","field_liner","field_cartridge","field_regulator"]):continue
+		if b.tab==2 and r.id not in ["field_cell","field_liner","field_cartridge","field_regulator"]:continue
+		if b.tab==0 and r.outputs.keys()[0] not in _job_parts(w):continue
 		list.append(r)
 	if list.is_empty():return 1
 	var r:Dictionary=list[clampi(b.selected,0,list.size()-1)]
@@ -400,7 +413,25 @@ func invoke(b,k:String,aux:bool)->void:
 	if b.page=="craft":
 		var bound:Dictionary=b.current().get("details",{})
 		var op:String=bound.get("craft_op","")
-		if k=="cancel":
+		if aux and b.tab==3:
+			# Deliberate cancellation from the batch view only.
+			if w.ops.forge.is_empty():b.tip("No batch running")
+			else:
+				w.ops.cancel_craft()
+				b.tip("Unused inputs returned")
+			return
+		if aux and not w.ops.receipt.is_empty():
+			# Reviewing a finished batch never spends.
+			w.ops.receipt={}
+			b.rebuild(false)
+			return
+		if k=="batch":
+			if w.ops.forge.is_empty():b.tip("Batch complete")
+			else:
+				for i in 4:
+					if b.tab==0:break
+					b.change_tab(-1)
+		elif k=="cancel":
 			if w.ops.forge.is_empty():b.tip("No batch running")
 			else:
 				w.ops.cancel_craft()
@@ -425,14 +456,14 @@ func invoke(b,k:String,aux:bool)->void:
 				b.tip("Batch complete")
 				b.rebuild(false)
 			else:
-				for i in 3:
-					if b.tab==2:break
+				for i in 4:
+					if b.tab==3:break
 					b.change_tab(1)
 		elif op=="make":
 			if not w.ops.forge.is_empty():
 				b.tip("Fabricator busy")
-				for i in 3:
-					if b.tab==2:break
+				for i in 4:
+					if b.tab==3:break
 					b.change_tab(1)
 			elif int(bound.get("n",-1))!=b.quantity():
 				b.tip("Supply changed. Review the amount.")

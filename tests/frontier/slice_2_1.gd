@@ -37,6 +37,8 @@ func exercise():
 	await tap(KEY_E)
 	await wait(4)
 	await tap(KEY_E)
+	await wait(4)
+	await tap(KEY_E)
 	await wait(6)
 	await capture("03d-craft-batch")
 	await tap(KEY_E)

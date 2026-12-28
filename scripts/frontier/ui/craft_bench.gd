@@ -39,7 +39,7 @@ static func _header(b,title:String,sub:String,left:float,right:float,top:float)-
 
 static func _tabs(b,left:float,right:float,y:float)->float:
 	if b.tabs.size()<2:return y
-	var labels:=["For this job","Emergency","Batch"]
+	var labels:=["For this job","All recipes","Emergency","Batch"]
 	var x:=left
 	for i in b.tabs.size():
 		var text:String=labels[i] if i<labels.size() else str(b.tabs[i])
@@ -69,10 +69,10 @@ static func draw(b)->void:
 	b.draw_rect(Rect2(surface.position.x,surface.position.y+4.,surface.size.x,2.),Color("0b1316"))
 	var e:Dictionary=b.current()
 	var title:String=e.get("name","Craft")
-	var sub:="Current batch" if b.tab==2 else ""
+	var sub:="Current batch" if b.tab==3 else ""
 	var y:float=_header(b,title,sub,left,right,top)
 	y=_tabs(b,left,right,y+8.)
-	if b.tab==2:
+	if b.tab==3:
 		_batch(b,w,Rect2(left,y+18.,right-left,span.y-y-18.-m-56.))
 	else:
 		var strip:=Rect2(left,y+10.,right-left,66.)
@@ -124,7 +124,7 @@ static func _pan(b,centre:Vector2,mid:String,label:String,ink:Color)->void:
 	b.draw_rect(Rect2(tray.position.x+14.,tray.end.y-8.,tray.size.x-28.,8.),Color("bdbbb0"))
 	_plate(b,Vector2(centre.x,tray.end.y+34.),label,ink)
 
-static func _die(b,centre:Vector2,stroke:float,ticks:int)->void:
+static func _die(b,centre:Vector2,stroke:float,ticks:int,per_run:="")->void:
 	# Ceramic die block, copper pivots, a ram that travels inside the window
 	# and an ivory index notch that meets the engraved line on the strike.
 	var block:=Rect2(centre.x-170.,centre.y-206.,340.,203.)
@@ -136,20 +136,22 @@ static func _die(b,centre:Vector2,stroke:float,ticks:int)->void:
 	var win:=Rect2(centre.x-62.,block.position.y+50.,124.,92.)
 	b.draw_rect(win,DEEP)
 	b.draw_rect(Rect2(win.position.x,win.position.y+2.,win.size.x,3.),Color("0a1114"))
-	var travel:float=44.
+	var travel:float=50.
 	var ram_h:float=30.
 	var ram:=Rect2(centre.x-52.,win.position.y+8.+(travel-8.)*clampf(stroke,0.,1.),104.,ram_h)
 	b.draw_rect(ram,LIFTED)
 	b.draw_rect(Rect2(ram.position,Vector2(ram.size.x,3.)),Color("5b757e"))
 	b.draw_rect(Rect2(ram.position.x+ram.size.x*.5-3.,ram.position.y+3.,6.,ram.size.y-3.),COPPER)
-	# Engraved strike line along the window floor, notch beneath the ram.
-	b.draw_rect(Rect2(win.position.x+14.,win.end.y-14.,win.size.x-28.,2.),Color("5d7a84"))
-	b.draw_colored_polygon(PackedVector2Array([Vector2(centre.x-11.,win.end.y-24.),Vector2(centre.x+11.,win.end.y-24.),Vector2(centre.x,win.end.y-14.)]),CERAMIC)
+	# The ivory index notch rides the ram face; it meets the engraved strike
+	# line on the window floor exactly when a run completes.
+	b.draw_colored_polygon(PackedVector2Array([Vector2(centre.x-11.,ram.end.y-3.),Vector2(centre.x+11.,ram.end.y-3.),Vector2(centre.x,ram.end.y+9.)]),CERAMIC)
+	b.draw_rect(Rect2(win.position.x+14.,win.end.y-12.,win.size.x-28.,2.),Color("5d7a84"))
 	for i in 4:
 		var px:=block.position.x+42.+i*72.
 		b.draw_circle(Vector2(px,block.end.y-30.),5.,COPPER,true,-1.,true)
 		b.draw_circle(Vector2(px,block.end.y-30.),2.2,DEEP,true,-1.,true)
-	b.copy(Vector2(centre.x,block.end.y+34.),"Suit fabricator",20,SECOND,b.strong,.5)
+	b.copy(Vector2(centre.x,block.end.y+32.),"Suit fabricator",19,SECOND,b.strong,.5)
+	if per_run!="":b.copy(Vector2(centre.x,block.end.y+54.),per_run,20,TEXT,b.strong,.5)
 
 static func _bench(b,w:Node,area:Rect2)->void:
 	var e:Dictionary=b.current()
@@ -179,20 +181,23 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	var die_x:float=(x0+x1)*.5
 	var out_x:float=x1-minf(240.,area.size.x*.15)
 
+	var review:bool=not active and not w.ops.receipt.is_empty()
 	for i in keys.size():
 		var k:String=keys[i]
-		var px:float=pan_x-(i*170.)
-		var paid:bool=active and i==0
-		if paid:
-			_pan(b,Vector2(px,rail_y),k,"Inputs paid",RUN)
+		var py:float=rail_y-i*156.
+		if active:
+			_pan(b,Vector2(pan_x,py),k,"Inputs paid",RUN)
+		elif review:
+			_pan(b,Vector2(pan_x,py),k,"%d %s left"%[bag.get(k,0),w.item(k).to_lower()],SECOND)
 		else:
-			var ink:Color=CAUTION if not missing.is_empty() else RUN
-			_pan(b,Vector2(px,rail_y),k,"%d / %d in pack"%[bag.get(k,0),cost[k]],ink if not missing.is_empty() else SECOND)
+			_pan(b,Vector2(pan_x,py),k,"%d / %d in pack"%[bag.get(k,0),cost[k]],CAUTION if not missing.is_empty() else SECOND)
 
 	var progress:float=0.
+	var stroke:float=0.
 	if active:
 		progress=clampf(1.-float(forge.remaining)/maxi(1,forge.total)+forge.time/maxi(1.,recipe.seconds)/maxi(1,forge.total),0.,1.)
-	_die(b,Vector2(die_x,rail_y),progress,forge.get("total",0))
+		stroke=clampf(forge.time/maxi(0.001,recipe.seconds),0.,1.)
+	_die(b,Vector2(die_x,rail_y),stroke,forge.get("total",0),"%d %s · %d s per run"%[per_run,w.item(part).to_lower()+(("s") if per_run>1 else ""),ceili(recipe.seconds)])
 
 	# Product silhouette: the largest thing on the rail.
 	Art.specimen(b,part,Vector2(out_x,rail_y-96.),186.)
@@ -221,16 +226,20 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		b.copy(Vector2(x0,area.end.y-38.),"Inputs stay in the tool until the batch clears",18,SECOND)
 		return
 
+	if busy:
+		# The tool holds someone else's job: no quote, no Craft, no Scan.
+		_glyph(b,Vector2(x0+13.,line_y+13.),"wait",CAUTION)
+		D.fit(b,Vector2(x0+34.,line_y),"Suit fabricator busy",26,area.size.x*.5,CAUTION,b.strong)
+		D.fit(b,Vector2(x1,line_y),w.net.recipes[forge.key].name+" in production",20,area.size.x*.3,SECOND,null,1.)
+		_action(b,Rect2(x1-minf(340.,area.size.x*.26),area.end.y-64.,minf(340.,area.size.x*.26),64.),"tab/3","View batch",true)
+		return
+
 	var terms:PackedStringArray=[]
 	for k in keys:terms.append("%d %s"%[cost[k],b.w.item(k)])
 	var plural:String=e.name if output==1 else (e.name.to_lower()+"s" if not e.name.ends_with("s") else e.name.to_lower())
 	D.fit(b,Vector2(x0,line_y),"%s  →  %d %s  ·  %d s"%[" + ".join(terms),output,plural,ceili(seconds)],30,area.size.x*.74,CERAMIC,D.TITLE)
 	var sy:float=line_y+46.
-	if busy:
-		_glyph(b,Vector2(x0+13.,sy+10.),"wait",CAUTION)
-		D.fit(b,Vector2(x0+34.,sy),"Suit fabricator busy",24,area.size.x*.5,CAUTION,b.strong)
-		D.fit(b,Vector2(x1,sy),w.net.recipes[forge.key].name+" in production",20,area.size.x*.3,SECOND,null,1.)
-	elif missing.is_empty():
+	if missing.is_empty():
 		_glyph(b,Vector2(x0+13.,sy+10.),"ok",RUN)
 		D.fit(b,Vector2(x0+34.,sy),"Ready to craft",24,area.size.x*.5,RUN,b.strong)
 	else:
@@ -240,14 +249,13 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		D.fit(b,Vector2(x0+34.,sy),"Need "+" + ".join(missing_text),24,area.size.x*.55,CAUTION,b.strong)
 
 	var ctrl_y:float=area.end.y-64.
+	var button:=Rect2(x1-minf(340.,area.size.x*.26),ctrl_y,minf(340.,area.size.x*.26),64.)
 	_stepper(b,Rect2(x0,ctrl_y,minf(560.,area.size.x*.42),64.))
 	if missing.is_empty():
-		_action(b,Rect2(x1-minf(340.,area.size.x*.26),ctrl_y,minf(340.,area.size.x*.26),64.),
-			"apply",("Craft %d %s"%[output,("frame" if part=="frame" and output==1 else ("frames" if part=="frame" else plural))]),true)
+		_action(b,button,"apply",("Craft %d %s"%[output,("frame" if part=="frame" and output==1 else ("frames" if part=="frame" else plural))]),true)
 	else:
 		# One orange action: get the missing material. No dead Craft target.
-		_action(b,Rect2(x1-minf(340.,area.size.x*.26),ctrl_y,minf(340.,area.size.x*.26),64.),
-			"aux","Scan for "+b.w.item(missing.keys()[0]).to_lower(),true)
+		_action(b,button,"aux","Scan for "+b.w.item(missing.keys()[0]).to_lower(),true)
 
 static func _glyph(b,centre:Vector2,kind:String,ink:Color)->void:
 	if kind=="short":
@@ -295,12 +303,17 @@ static func _stepper(b,box:Rect2)->void:
 		bx+=c[2]+6.
 
 static func _action(b,rect:Rect2,id:String,label:String,enabled:bool)->void:
+	# The primary carries its own resolved binding, so the glyph and the verb
+	# on screen always name the same operation.
 	b.area(rect,id)
 	var hot:bool=b.hovered==id
 	if enabled:
 		b.draw_rect(rect,ORANGE if not hot else Color("ffa066"))
 		b.draw_rect(Rect2(rect.position,Vector2(rect.size.x,3.)),Color("ffc09c"))
-		D.fit(b,rect.get_center(),label,26,rect.size.x-24.,ON_CERAMIC,b.strong,.5)
+		var glyph:String="X" if id=="aux" else ("A" if b.inputs.pad else "Enter")
+		var kx:float=rect.position.x+14.
+		kx+=D.key(b,Vector2(kx,rect.get_center().y),glyph,true)+10.
+		D.fit(b,Vector2(kx,rect.get_center().y),label,24,rect.end.x-kx-10.,ON_CERAMIC,b.strong)
 		return
 	b.draw_rect(rect,DEEP)
 	b.draw_rect(rect,Color("48606a"),false,2.)
@@ -309,30 +322,35 @@ static func _action(b,rect:Rect2,id:String,label:String,enabled:bool)->void:
 static func _batch(b,w:Node,area:Rect2)->void:
 	var e:Dictionary=b.current()
 	if e.is_empty():return
-	if e.id=="idle":
+	if e.id=="idle" or w.ops.forge.is_empty():
 		D.fit(b,Vector2(area.position.x,area.position.y+80.),"No batch running",40,area.size.x*.6,CERAMIC,D.TITLE)
 		b.copy(Vector2(area.position.x,area.position.y+134.),"Nothing is in the suit fabricator. Choose a recipe to begin.",24,SECOND)
-		_action(b,Rect2(area.end.x-minf(360.,area.size.x*.26),area.end.y-64.,minf(360.,area.size.x*.26),64.),"tab/0","Browse recipes",true)
+		_action(b,Rect2(area.end.x-minf(360.,area.size.x*.26),area.end.y-64.,minf(360.,area.size.x*.26),64.),"tab/1","Browse recipes",true)
 		return
 	var forge:Dictionary=w.ops.forge
 	var recipe:Dictionary=w.net.recipes[forge.key]
+	var part:String=recipe.outputs.keys()[0]
+	var per:int=recipe.outputs[part]
 	var left_s:float=(forge.remaining-forge.time/recipe.seconds)*recipe.seconds/w.ops.craft_rate()
-	D.fit(b,Vector2(area.position.x,area.position.y+56.),recipe.name,40,area.size.x*.6,CERAMIC,D.TITLE)
-	D.fit(b,Vector2(area.position.x,area.position.y+104.),"Run %d of %d   ·   %d s left"%[forge.total-forge.remaining+1,forge.total,ceili(maxf(0.,left_s))],26,area.size.x*.6,RUN,b.strong)
 	var frac:float=clampf(1.-float(forge.remaining)/maxi(1,forge.total)+forge.time/recipe.seconds/maxi(1,forge.total),0.,1.)
-	_bar(b,Rect2(area.position.x,area.position.y+130.,minf(760.,area.size.x*.6),10.),frac,RUN,maxi(1,forge.total))
-	b.copy(Vector2(area.position.x,area.position.y+170.),"Inputs paid — held in the tool, not in your pack",20,SECOND)
-	var y:float=area.position.y+206.
-	for k in forge.escrow:
-		Art.specimen(b,k,Vector2(area.position.x+24.,y+26.),40.)
-		b.copy(Vector2(area.position.x+56.,y+26.),b.w.item(k),24,TEXT)
-		b.copy(Vector2(area.position.x+400.,y+26.),"%d"%forge.escrow[k],24,SECOND,b.strong)
-		y+=54.
-	# Safe default is the return; Cancel is a separate unfilled action.
+	var stroke:float=clampf(forge.time/maxi(0.001,recipe.seconds),0.,1.)
+	var x0:float=area.position.x
+	var rail_y:float=area.position.y+area.size.y*.50
+	_rail(b,x0,area.end.x,rail_y)
+	# The same live press as the quote, still striking once per run.
+	_die(b,Vector2((x0+area.end.x)*.5,rail_y),stroke,forge.total,"%d %s · %d s per run"%[per,w.item(part).to_lower()+(("s") if per>1 else ""),ceili(recipe.seconds)])
+	Art.specimen(b,part,Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y-96.),186.)
+	b.copy(Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y+22.),recipe.name,22,TEXT,b.strong,.5)
+	D.fit(b,Vector2(x0,rail_y+92.),"Run %d of %d   ·   %d s left"%[forge.total-forge.remaining+1,forge.total,ceili(maxf(0.,left_s))],28,area.size.x*.66,RUN,b.strong)
+	_bar(b,Rect2(x0,rail_y+122.,area.size.x*.66,8.),frac,RUN,forge.total)
+	var paid:PackedStringArray=["Inputs paid"]
+	for k in forge.escrow:paid.append("%d %s"%[forge.escrow[k],b.w.item(k)])
+	b.copy(Vector2(x0,rail_y+156.),"   ·   ".join(paid)+"   ·   held in the tool, not in your pack",20,SECOND)
+	# Confirm returns; Cancel is a separate, deliberate secondary action.
 	var ret:=Rect2(area.end.x-minf(340.,area.size.x*.26),area.end.y-64.,minf(340.,area.size.x*.26),64.)
-	_action(b,ret,"tab/0","Return to recipes",true)
+	_action(b,ret,"apply","Return to recipes",true)
 	var cancel:=Rect2(ret.position.x-260.,area.end.y-64.,236.,64.)
-	b.area(cancel,"apply")
+	b.area(cancel,"aux")
 	b.draw_rect(cancel,DEEP)
 	b.draw_rect(cancel,Color("48606a"),false,2.)
 	D.fit(b,cancel.get_center(),"Cancel batch",24,216.,SECOND,b.strong,.5)
@@ -360,13 +378,9 @@ static func _receipt(b,w:Node,area:Rect2,rail_y:float)->void:
 	var nm:String=w.item(part).to_lower()
 	if gained!=1:nm+="s" if not nm.ends_with("s") else ""
 	D.fit(b,Vector2(area.position.x+34.,line_y),"%d %s added to Pack"%[gained,nm],28,area.size.x*.62,RUN,b.strong)
-	var idx:int=-1
-	for i in b.rows.size():
-		if b.rows[i].id==key:idx=i
-	if idx<0:return
 	var btn:=Rect2(area.end.x-minf(340.,area.size.x*.26),line_y-12.,minf(340.,area.size.x*.26),58.)
-	b.area(btn,"row/"+key,idx)
-	var hot:bool=b.hovered=="row/"+key
+	b.area(btn,"aux")
+	var hot:bool=b.hovered=="aux"
 	b.draw_rect(btn,ORANGE if not hot else Color("ffa066"))
 	b.draw_rect(Rect2(btn.position,Vector2(btn.size.x,3.)),Color("ffc09c"))
 	D.fit(b,btn.get_center(),"Review next batch",26,btn.size.x-24.,ON_CERAMIC,b.strong,.5)
