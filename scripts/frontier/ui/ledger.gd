@@ -485,7 +485,7 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 		var key:=id.substr(4)
 		if current().get("id","")!=key:return
 		if page=="inventory" and tab==0:return
-		if not _double_click and page not in ["desk","links","earth"]:
+		if not _double_click and page not in ["desk","links","earth"] and not current().details.get("tool",false):
 			message=""
 			return
 	if current().is_empty() or current().verb=="":return

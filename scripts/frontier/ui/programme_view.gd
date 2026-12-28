@@ -59,6 +59,9 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.tab==4:
 		_crew(b,r,e)
 		return true
+	if b.page=="orders" and b.tab==0 and e.details.get("tool",false):
+		_tool(b,r,e)
+		return true
 	if b.w.sandbox or e.id=="haul":return false
 	var duty=b.w.career
 	var live:int=duty.era
@@ -133,22 +136,58 @@ static func requirements_target(b,e:Dictionary)->Dictionary:
 	return {}
 
 static func craft_target(w:Node,e:Dictionary)->String:
+	var data:Dictionary=e.details
+	for action in [data.get("primary",{}),data.get("secondary",{})]:
+		if action.get("page","")=="craft":return str(action.get("args",{}).get("recipe",""))
 	if e.get("id","")=="goal/craft":return Objectives._field_recipe(w)
-	return "field_frame"
+	return ""
+
+static func build_target(b,e:Dictionary)->String:
+	var w:Node=b.w
+	var data:Dictionary=e.details
+	for action in [data.get("primary",{}),data.get("secondary",{})]:
+		if action.get("page","")=="build":
+			var key:String=str(action.get("args",{}).get("design",""))
+			if key!="" and w.works.cards.has(key):return key
+	match str(data.get("objective","")):
+		"hearth":return "hearth"
+		"flight":return "pad"
+		"work":return "workbench"
+		"process":return "furnace"
+	return ""
 
 static func next_routes(b,e:Dictionary)->Array:
 	var routes:Array=[]
 	if not requirements_target(b,e).is_empty():routes.append({"id":"requirements","label":"Requirements"})
-	routes.append({"id":"craft","label":"Craft"})
-	routes.append({"id":"build","label":"Build"})
-	routes.append({"id":"pack","label":"Pack"})
-	routes.append({"id":"map","label":"Map"})
+	var data:Dictionary=e.details
+	var obj:String=str(data.get("objective",""))
+	var id:String=str(e.get("id",""))
+	var craftable:bool=id=="goal/craft" or obj in ["hearth","process","sample","craft"]
+	if craftable:routes.append({"id":"craft","label":"Craft"})
+	var buildable:bool=obj in ["hearth","process","work","rover","drive","flight"] or build_target(b,e)!="" or id.begins_with("design/") or id.begins_with("goal/")
+	if buildable:routes.append({"id":"build","label":"Build"})
+	var packable:bool=obj in ["hearth","process","sample","craft","shipment","mine","work","flight"] or id in ["goal/delivery"] or id.begins_with("surface")
+	if packable:routes.append({"id":"pack","label":"Pack"})
+	var mappable:bool=obj in ["mine","sample","rover","drive","flight","hearth"] or id.begins_with("design/mast") or id.begins_with("mine")
+	if mappable:routes.append({"id":"map","label":"Map"})
 	return routes
+
+static func next_stops(b,e:Dictionary)->Array:
+	var out:Array=[]
+	if e.get("details",{}).get("tool",false):return ["next/compare"]
+	var d:Dictionary=e.get("details",{})
+	if str(d.get("primary",{}).get("verb",""))!="":out.append("next/primary")
+	if str(d.get("secondary",{}).get("verb",""))!="":out.append("next/aux")
+	for route in next_routes(b,e):out.append("next/"+str(route.id))
+	out.append("next/plate")
+	return out
 
 static func _next_step(b,r:Rect2,e:Dictionary)->float:
 	var w:Node=b.w
 	var x:=r.position.x
 	var y:=r.position.y
+	var stop:=0
+	var dfocus:=int(b.get("detail_focus"))
 	b.copy(Vector2(x,y+12.),"NEXT STEP",15,D.NOTE,b.strong)
 	y+=25.
 	D.fit(b,Vector2(x,y),e.name,26,r.size.x,D.INK,b.strong)
@@ -166,34 +205,42 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 		var bw:float=minf(r.size.x,maxf(150.,b.measure(label,20,b.strong)+112.))
 		var box:=Rect2(x,y,bw,42.)
 		b.area(box,"next/primary")
-		var hot:bool=b.hovered=="next/primary"
+		var hot:bool=b.hovered=="next/primary" or dfocus==stop
 		b.draw_rect(box,D.INK if not hot else D.LIFT)
 		if hot:b.draw_rect(box,D.FOCUS,false,2.)
 		var kx:float=box.position.x+12.
 		kx+=D.key(b,Vector2(kx,box.get_center().y),"A" if b.inputs.pad else "Enter",true)+8.
 		D.fit(b,Vector2(kx,box.get_center().y),label,20,box.end.x-kx-8.,D.LIGHT,b.strong)
+		if dfocus==stop:b.draw_rect(box.grow(4.),D.FOCUS,false,2.5)
+		stop+=1
 		var bx:=box.end.x+10.
 		var slabel:String=str(secondary.get("verb",""))
 		if slabel!="" and r.end.x-bx>120.:
 			var sw:float=minf(maxf(130.,b.measure(slabel,20,b.strong)+50.),r.end.x-bx)
 			var sbox:=Rect2(bx,y,sw,42.)
 			b.area(sbox,"aux")
-			var shot:bool=b.hovered=="aux"
+			var shot:bool=b.hovered=="aux" or dfocus==stop
 			b.draw_rect(sbox,D.LIGHT if shot else D.PAPER)
 			b.draw_rect(sbox,D.INK if shot else Color(D.INK,.4),false,2.)
+			if dfocus==stop:b.draw_rect(sbox.grow(4.),D.FOCUS,false,2.5)
+			stop+=1
 			D.fit(b,sbox.get_center(),slabel,20,sbox.size.x-12.,D.INK,b.strong,.5)
 		y+=50.
 	var rx:=x
-	for route in next_routes(b,e):
+	var routes:Array=next_routes(b,e)
+	if routes.is_empty() and stop==0:stop=0
+	for route in routes:
 		var rlabel:String=route.label
 		var tw:float=b.measure(rlabel,18,b.strong)
 		if rx+tw>r.end.x:break
 		var rid:String="next/"+route.id
 		var rbox:=Rect2(rx,y,tw,28.)
 		b.area(rbox,rid)
-		var on:bool=b.hovered==rid
+		var on:bool=b.hovered==rid or dfocus==stop
 		b.copy(Vector2(rx,y+12.),rlabel,18,D.INK if on else D.NOTE,b.strong)
 		b.draw_rect(Rect2(rx,y+23.,tw,2.),D.ORANGE if on else Color(D.RULE,.85))
+		if dfocus==stop:b.draw_rect(rbox.grow(5.),D.FOCUS,false,2.)
+		stop+=1
 		rx+=tw+24.
 	y+=34.
 	D.rule(b,Vector2(x,y),r.size.x,D.RULE)
@@ -214,11 +261,46 @@ static func _objective(b,r:Rect2,e:Dictionary,era:int)->void:
 		title=title.grow_individual(-badge-18.,0,0,0)
 	D.heading(b,title,group,e.name,status,D.GREEN if done==goals and goals else D.NOTE)
 	var body:=r.grow_individual(0,-137.,0,-70.)
-	if e.readout!="DONE" and e.details.has("primary") and not e.details.get("group",false) and not e.details.get("tool",false):
+	var stops:Array=next_stops(b,e)
+	if e.readout!="DONE" and not e.details.get("tool",false) and (e.details.has("primary") or not next_routes(b,e).is_empty()):
 		body=body.grow_individual(0,-_next_step(b,body,e),0,0)
 	if e.id=="freight":FreightGoal.draw(b,ObjectivePlates.freight(b,body,e.details),e)
 	else:ObjectivePlates.draw(b,body,e)
+	if int(b.get("detail_focus"))==stops.size()-1 and stops.size()>0:
+		b.draw_rect(Rect2(body.position.x-8.,body.position.y-8.,body.size.x+16.,body.size.y+16.),D.FOCUS,false,2.5)
 	_road(b,Rect2(r.position.x,r.end.y-54.,r.size.x,54.),era,era)
+
+static func _tool(b,r:Rect2,e:Dictionary)->void:
+	var w:Node=b.w
+	var duty=b.w.career
+	var goals:=0
+	var done:=0
+	for x in b.rows:
+		if x.details.get("tool",false) or x.details.get("group",false):continue
+		goals+=1
+		if x.readout=="DONE":done+=1
+	var group:String="Era %02d    /    09"%(clampi(int(duty.era),0,8)+1) if int(duty.era)<9 else "After departure"
+	var status:String="%d of %d objectives met"%[mini(done,goals),goals] if goals>0 else "No objectives this era"
+	D.heading(b,r,group,"Haul estimate",status,D.NOTE)
+	var p:=r.position+Vector2.DOWN*131.
+	var side:=clampf(r.size.y*.228,142.,208.)
+	patch(b,Rect2(p,Vector2.ONE*side),clampi(int(duty.era),0,8),false)
+	var at:=p+Vector2(side+28.,0)
+	var cap:=r.end.x-at.x
+	D.fit(b,at+Vector2(0,side*.278),"Haul estimate",37,cap,D.INK,D.TITLE)
+	D.fit(b,at+Vector2(0,side*.575),"Planning tool   ·   Not counted in objectives",23,cap,D.NOTE)
+	var strip:=Rect2(p.x,p.y+side+12.,r.size.x,53.)
+	_road(b,strip,int(duty.era),int(duty.era))
+	var body:=r.grow_individual(0,r.position.y-strip.end.y-26.,0,0)
+	D.note(b,body,e.description,24,D.INK)
+	var fy:=body.end.y-42.
+	var btn:=Rect2(body.end.x-186.,fy,186.,42.)
+	b.area(btn,"next/compare")
+	var on:bool=b.hovered=="next/compare" or int(b.get("detail_focus"))==0
+	b.draw_rect(btn,D.INK if not on else D.LIFT)
+	if on:b.draw_rect(btn.grow(4.),D.FOCUS,false,2.5)
+	D.fit(b,btn.get_center(),"Compare",20,160.,D.LIGHT,b.strong,.5)
+	D.fit(b,Vector2(body.position.x,fy+21.),"Open the era's Haul estimate. This does not change any objective.",18,body.size.x-210.,D.NOTE)
 
 static func _unlocks(b,r:Rect2,era:int)->void:
 	var line:String=Career.FOCUS[era]

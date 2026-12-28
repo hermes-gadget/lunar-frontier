@@ -50,6 +50,8 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 	var demand:=PackedFloat32Array()
 	var deferred:=PackedFloat32Array()
 	var reserve:=PackedFloat32Array()
+	var served:=PackedFloat32Array()
+	var losses:=PackedFloat32Array()
 	var deficit:=PackedByteArray()
 	var storms:=PackedByteArray()
 	var first:=-1.
@@ -72,6 +74,8 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 		var predicted:Dictionary=engine.networks[model.machines[id].bus]
 		available.append(predicted.generation)
 		demand.append(predicted.request+predicted.loss)
+		served.append(predicted.served)
+		losses.append(predicted.loss)
 		deferred.append(predicted.deferred_kw)
 		if first_hold<0. and not predicted.standby.is_empty():first_hold=i
 		storms.append(int(Grid.event_in(model.clock)==0.))
@@ -93,7 +97,7 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 		deficit.append(int(shed))
 		if shed and first<0.:first=i
 		if first>=0. and recover<0. and not shed:recover=i
-	return {"generation":available,"reserve":reserve,"deficit":deficit,"storm":storms,
+	return {"generation":available,"reserve":reserve,"deficit":deficit,"storm":storms,"served":served,"losses":losses,
 		"demand":demand,"deferred":deferred,"hold":first_hold,"trip":first_trip,"trip_id":trip_id,"peak_heat":peak_heat,
 		"peak":peak,"capacity":capacity,"stored":stored,"kw":kw,"local":not local.is_empty(),
 		"shortfall":first,"recovery":recover,"span":horizon,"conditional":not bus.cells.is_empty()}

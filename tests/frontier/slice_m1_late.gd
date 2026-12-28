@@ -7,6 +7,7 @@ extends "res://tests/frontier/interface.gd"
 ## LF_SLICE_ONLY=power|orders|machine limits the block (compact runs).
 const PFace:=preload("res://scripts/frontier/ui/press_face.gd")
 const PIns:=preload("res://scripts/frontier/ui/power_instrument.gd")
+const ProgrammeView:=preload("res://scripts/frontier/ui/programme_view.gd")
 
 var machine:=0
 
@@ -96,7 +97,15 @@ func machine_block(w)->void:
 		await wait(1)
 	st=PFace.state_line(w,m)
 	if not verify(st=="Order complete · Powered idle","Back to complete: "+st):return
-	await wait(6)
+	verify(absf(float(m.kw)-.04)<.001,"Completion leaves idle draw %.2f"%m.kw)
+	var outs:Array=m.get("outs",[])
+	var win:float=w.net.clock-PFace.WINDOW
+	var inwin:=0
+	for o in outs:
+		if str(o[1])==str(m.recipe) and float(o[0])>win:inwin+=1
+	var meas:String=PFace._measured(w,m,str(m.recipe))
+	verify(meas=="%.1f /min · last 60 s"%float(inwin*60./PFace.WINDOW),"Measured rate from machine history: "+meas)
+	verify(PFace._measured(w,m,"__never__")=="No readings yet","No history reads No readings yet")
 	await capture("05e-machine-complete")
 	# Controller reaches the four zones then the actions; Confirm on a zone
 	# only inspects and never leaves the page.
@@ -107,9 +116,18 @@ func machine_block(w)->void:
 	verify(int(w.book.context.face_focus)==3,"D-pad reaches the fourth zone")
 	w.book.accept("")
 	verify(w.book.page=="station" and w.book.tab==0,"Confirm on a zone only inspects")
+	await capture("05f-machine-focus-zone")
 	w.book.move_focus(Vector2i.DOWN)
 	verify(int(w.book.context.face_focus)==4,"D-pad reaches Recipes and orders")
-	await capture("05f-machine-focus-zone")
+	var ac:=PFace._action_count(w,m)
+	verify(ac>=10,"Action focus count reaches Tools (%d)"%ac)
+	for i in 5:w.book.move_focus(Vector2i.DOWN)
+	verify(int(w.book.context.face_focus)==9,"D-pad reaches Pin on visor")
+	await capture("05g-machine-focus-tools")
+	w.book.accept("face/tool/pin")
+	verify(not w.book.visible,"Pin on visor returns to the visor")
+	await wait(4)
+	await _open_station(machine)
 	w.book.accept("face/zone/0")
 	w.book.accept("")
 	verify(w.book.page=="station","Confirm zone 0 stays on the face")
@@ -139,6 +157,8 @@ func power_block(w)->void:
 	verify(absf(gross-(net+bus.loss))<.011,"Gross = net + loss: %.2f = %.2f + %.2f"%[gross,net,bus.loss])
 	verify(s.generation.size()>=2 and s.demand.size()==s.generation.size(),"Series aligned")
 	verify(s.reserve.size()>=2,"Reserve series present")
+	verify(s.has("served") and s.served.size()==s.generation.size(),"Served series aligned")
+	verify(float(s.served[0])<=gross+.001,"Served at now never exceeds gross")
 	# Every member in exactly one cluster.
 	var groups:Dictionary=b.powerinst._clusters(w,bus)
 	var seen:={}
@@ -149,18 +169,31 @@ func power_block(w)->void:
 			seen[int(uid)]=true
 	verify(not dup and seen.size()==bus.members.size(),"Clusters partition the %d members"%bus.members.size())
 	await capture("06-power")
-	# Select a load terminal and trace its path.
+	# Select a load that the grid actually dispatched to this tick.
 	var load_id:=0
 	for uid in bus.members:
 		if uid in bus.sources or uid in bus.cells or uid in bus.stores:continue
-		if w.net.machines[uid].kind=="pylon":continue
-		if uid==machine:load_id=int(uid)
+		var d0:Dictionary=w.net.grid.dispatch(int(uid))
+		if not d0.is_empty():
+			load_id=int(uid)
+			break
 	if load_id==0:
 		for uid in bus.members:
-			if uid not in bus.sources and uid not in bus.cells and uid not in bus.stores:load_id=int(uid);break
+			if uid in bus.sources or uid in bus.cells or uid in bus.stores:continue
+			if w.net.machines[uid].kind=="pylon":continue
+			load_id=int(uid)
+			break
 	b.accept("p/pick/"+str(load_id))
 	await wait(6)
 	verify(b.powerinst._sel==load_id,"Select terminal from topology")
+	if not w.net.grid.dispatch(load_id).is_empty():
+		var path:Dictionary=b.powerinst._path_edges(w,bus,load_id)
+		verify(path.get("ok",false) and float(path.flow)>0.,"Highlighted path is the recorded dispatch")
+	verify(b.powerinst._stops.size()>=4,"Instrument builds focus stops (%d)"%b.powerinst._stops.size())
+	var f0:String=str(b.powerinst._focus_id)
+	b.move_focus(Vector2i.DOWN)
+	verify(b.powerinst._focus_id!=f0 or b.powerinst._stops.is_empty(),"D-pad moves focus between stops")
+	b.move_focus(Vector2i.UP)
 	await capture("06b-power-selected")
 	# Expand the load cluster that holds the selected terminal.
 	var ckey:String=""
@@ -199,6 +232,7 @@ func power_block(w)->void:
 	await wait(10)
 	if verify(b.page=="loads" and b.context.get("table","")=="timeline","Timeline table opens"):
 		verify(b.rows.size()>1,"Timeline rows %d"%b.rows.size())
+		verify(str(b.rows[0].name).contains("kW") and str(b.rows[0].name).contains("Served"),"Timeline row names carry units and Served")
 		await capture("06g-power-table")
 		b.back()
 		await wait(6)
@@ -238,14 +272,24 @@ func orders_block(w)->void:
 	if not verify(b.current().readout=="OPEN","Fresh entry selects the first unfinished objective: "+str(b.current().name)):return
 	verify(b.current().name=="Supply the Mars transfer","Fresh entry lands on Supply the Mars transfer")
 	await capture("07-orders")
-	# Down crosses the group heading to the tool row.
-	var guard:=0
-	while not b.current().details.get("tool",false) and guard<20:
-		b.move_focus(Vector2i.DOWN)
-		guard+=1
-	verify(b.current().details.get("tool",false),"D-pad reaches the Compare tool row")
+	# Next step lane stops: the selected row hands focus to the lane.
+	var stops:Array=ProgrammeView.next_stops(b,b.current())
+	verify(stops.size()>=3 and stops[0]=="next/primary" and stops[stops.size()-1]=="next/plate","Lane stops primary..plate (%d)"%stops.size())
+	var rlist:Array=ProgrammeView.next_routes(b,b.current())
+	verify(rlist.any(func(rt):return rt.id=="pack"),"Mars lane includes Pack")
+	verify(not rlist.any(func(rt):return rt.id=="craft"),"Mars lane omits Craft (no field frame default)")
+	b.move_focus(Vector2i.DOWN)
+	verify(b.detail_focus==0,"Down from selected row enters the lane")
+	b.move_focus(Vector2i.UP)
+	verify(b.detail_focus==-1,"Up from the first stop returns to the row")
+	# Deliberate tool row: detail keeps the objective count header, lane is Compare.
+	b.choose(tool)
+	await wait(6)
+	verify(b.current().details.get("tool",false),"Tool row selected deliberately")
+	verify(ProgrammeView.next_stops(b,b.current())==["next/compare"],"Tool lane only compares")
 	await capture("07b-orders-tool-focus")
-	# Confirm on the tool opens the haul page once; Back returns to it.
+	b.move_focus(Vector2i.DOWN)
+	verify(b.detail_focus==0,"Down enters Compare stop on the tool row")
 	b.accept("")
 	await wait(10)
 	if verify(b.page=="haul","Compare opens Haul estimate"):
@@ -267,12 +311,33 @@ func orders_block(w)->void:
 		b.change_tab(-1)
 		await wait(6)
 		verify(b.current().readout=="DONE","Tab round-trip restores the deliberate selection")
+		# Single click on the tool row opens once (no double click needed).
+		b.choose(tool)
+		await wait(4)
+		b.accept("row/haul")
+		await wait(8)
+		verify(b.page=="haul","Single click on Compare row opens Haul estimate")
+		b.back()
+		await wait(6)
+		verify(b.page=="orders","Back returns to Orders after single-click open")
 	# Reopen fresh: the default unfinished objective returns.
 	b.close()
 	await wait(4)
 	b.open("orders")
 	await wait(12)
 	verify(b.current().readout=="OPEN","Reopen applies the fresh default")
+	# Explicit link selects that objective.
+	var first_obj_id:String=str(b.rows[0].id)
+	b.close()
+	await wait(4)
+	b.open("orders",{"id":first_obj_id})
+	await wait(10)
+	verify(b.current().id==first_obj_id,"Explicit id selects the linked row")
+	b.close()
+	await wait(4)
+	b.open("orders")
+	await wait(12)
+	verify(b.current().readout=="OPEN","Fresh default restored after linked entry")
 	# Next-step lane routes resolve to real pages and return.
 	var target_route:="pack"
 	b.accept("next/"+target_route)

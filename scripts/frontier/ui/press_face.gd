@@ -40,7 +40,7 @@ static func applies(w:Node,id:int)->bool:
 	return not w.net.options(id,w.era(),w.sandbox).is_empty()
 
 static func _action_count(w:Node,m:Dictionary)->int:
-	return 10 if m.kind in ["digger","bore"] else 9
+	return 11 if m.kind in ["digger","bore"] else 10
 
 func draw(b)->void:
 	var w:Node=b.w
@@ -93,15 +93,20 @@ func draw(b)->void:
 	var state:=state_line(w,m)
 	var recipe_line:=_recipe_line(w,m)
 	var status_ink:=_state_ink(state)
+	var tools_h:=34.
 	if compact:
-		var face_r:=Rect2(left,y,right-left,(span.y-top-160.)*.30)
+		var face_r:=Rect2(left,y,right-left,(span.y-top-190.)*.30)
 		_drawing(b,face_r,m,recipe,duty,face,true)
 		y=face_r.end.y+8.
 		y=_state_row(b,left,right,y,state,recipe_line,status_ink,"face/recipes")
 		y=_strip(b,left,right,y,m,duty,true)
 		y+=4.
+		y=_cycle(b,w,left,right-left,y,m,duty)
+		y+=2.
 		y=_pager(b,left,right,y,face)
-		_zone_block(b,Rect2(left,y,right-left,maxf(120.,span.y-y-mrg-10.)),m,recipe,duty,face,true)
+		_tools_line(b,left,right,span.y-mrg*.6-8.-tools_h,m)
+		_zone_block(b,Rect2(left,y,right-left,maxf(96.,span.y-mrg*.6-8.-tools_h-8.-y)),m,recipe,duty,face,true)
+		_binding_hint(b,left,span.y-mrg*.6-2.,m)
 		return
 	var field_w:float=(right-left)*.40
 	var field_r:=Rect2(left,y,field_w,span.y-y-mrg-18.)
@@ -114,7 +119,36 @@ func draw(b)->void:
 	cy+=8.
 	cy=_cycle(b,w,col_x,col_w,cy,m,duty)
 	cy+=8.
-	_zone_block(b,Rect2(col_x,cy,col_w,span.y-cy-mrg-18.),m,recipe,duty,face,false)
+	_tools_line(b,col_x,right,span.y-mrg-18.-tools_h,m)
+	_zone_block(b,Rect2(col_x,cy,col_w,span.y-cy-mrg-18.-tools_h-4.),m,recipe,duty,face,false)
+	_binding_hint(b,left,span.y-mrg*.6+2.,m)
+
+
+func _tools_line(b,left:float,right:float,y:float,m:Dictionary)->void:
+	var tools:Array=[["pin","Pin on visor",9]]
+	if m.kind in ["digger","bore"]:tools.append(["haul","Haul estimate",10])
+	var x:=left
+	for tool in tools:
+		var id:String="face/tool/"+str(tool[0])
+		var tw:float=b.measure(tool[1],17,b.strong)+28.
+		var box:=Rect2(x,y,tw,32.)
+		b.area(box,id)
+		var hot:bool=b.hovered==id
+		b.draw_rect(box,LIFTED if hot else DEEP)
+		b.draw_rect(box,Color(EDGE,.9) if not hot else FOCUS,false,1.4)
+		D.fit(b,box.get_center(),tool[1],17,tw-10.,TEXT if hot else SECOND,b.strong,.5,13)
+		if int(b.context.get("face_focus",0))==int(tool[2]):
+			b.draw_rect(box.grow(3.),Color("0b1316"),false,3.)
+			b.draw_rect(box.grow(1.5),FOCUS,false,2.)
+		x+=tw+8.
+
+func _binding_hint(b,left:float,y:float,m:Dictionary)->void:
+	var f:=int(b.context.get("face_focus",0))
+	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor","Haul estimate"]
+	var key:String="A" if b.inputs.pad else "Enter"
+	var verb:String=labels[clampi(f,0,labels.size()-1)] if f<labels.size() else "Inspect"
+	var tip:String="D-pad  Focus   ·   %s  %s"%[key,verb]
+	D.fit(b,Vector2(left,y),tip,14,maxf(120.,b.span.x-2.*b.span.x*.026),SECOND, null,0.,11)
 
 static func _state_ink(state:String)->Color:
 	if state.begins_with("Thermal") or state.begins_with("Breaker") or state.begins_with("No power") or state.begins_with("Output full"):return FAULT
@@ -161,18 +195,17 @@ static func _short_item(w:Node,m:Dictionary)->String:
 	return r.inputs.keys()[0] if r.inputs else ""
 
 func _state_row(b,left:float,right:float,y:float,state:String,recipe_line:String,ink:Color,id:String)->float:
-	var glyph:String="A" if b.inputs.pad else "Enter"
 	var label:String="Recipes and orders"
-	var key_w:float=maxf(29.,b.measure(glyph,18,b.strong)+14.)
-	var bw:float=minf(right-left-20.,12.+key_w+8.+b.measure(label,19,b.strong)+14.)
+	var bw:float=minf(right-left-20.,b.measure(label,19,b.strong)+30.)
 	var box:=Rect2(right-bw,y,bw,42.)
 	b.area(box,id)
 	var hot:bool=b.hovered==id
 	b.draw_rect(box,ORANGE if not hot else Color("ffa066"))
 	b.draw_rect(Rect2(box.position,Vector2(box.size.x,3.)),Color("ffc09c"))
-	var kx:float=box.position.x+12.
-	kx+=D.key(b,Vector2(kx,box.get_center().y),glyph,true)+8.
-	D.fit(b,Vector2(kx,box.get_center().y),label,19,box.end.x-kx-8.,ON_CERAMIC,b.strong)
+	D.fit(b,box.get_center(),label,19,bw-16.,ON_CERAMIC,b.strong,.5)
+	if int(b.context.get("face_focus",0))==4:
+		b.draw_rect(box.grow(3.),Color("0b1316"),false,3.)
+		b.draw_rect(box.grow(1.5),FOCUS,false,2.)
 	D.fit(b,Vector2(left,y+13.),state,26,maxf(80.,right-left-bw-18.),ink,b.strong)
 	b.copy(Vector2(left,y+39.),recipe_line,17,SECOND)
 	return y+50.
@@ -273,13 +306,15 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	for k in recipe.get("inputs",{}):
 		lines.append("In stock %d  ·  Per run %d %s"%[m.stock.get(k,0),recipe.inputs[k],w.item(k)])
 	if lines.is_empty():lines.append("No recipe loaded")
-	blocks.append({"name":"Feed throat","qualifier":qualifier,"lines":lines,"action":"Trace supply","id":"feed","ink":CAUTION if not short.is_empty() and not (m.limited and m.jobs.is_empty()) else TEXT})
+	blocks.append({"name":"Feed throat","qualifier":qualifier,"lines":lines,"action":"Trace supply","id":"feed","idx":5,"ink":CAUTION if not short.is_empty() and not (m.limited and m.jobs.is_empty()) else TEXT})
 	# Dies
 	var dlines:Array=[]
 	dlines.append("Drive speed %d%%  ·  Rated draw %.2f kW at %d%% drive"%[m.pace,duty.get("kw",m.demand),m.pace])
 	dlines.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
 	dlines.append("Slowing saves peak power but costs more per run.")
-	blocks.append({"name":"Dies","qualifier":"","lines":dlines,"action":"Set drive speed","id":"dies","ink":TEXT})
+	var st:=state_line(w,m)
+	if st.begins_with("Thermal"):dlines.push_front("Add a radiator or coolant, or lower the drive speed.")
+	blocks.append({"name":"Dies","qualifier":"","lines":dlines,"action":"Set drive speed","id":"dies","idx":6,"ink":TEXT})
 	# Output tray
 	var part:String=""
 	var per:int=0
@@ -298,36 +333,31 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var rated:float=0.
 	if part!="" and not duty.is_empty() and duty.seconds>0.:rated=float(per)*60./duty.seconds
 	slines.append("Rated  %.1f /min at %d%% drive"%[rated,m.pace])
-	slines.append("Measured  "+_measured(w,m,part))
+	slines.append("Measured  "+_measured(w,m,m.recipe))
 	if m.status=="Output blocked":slines.append("Output full")
-	blocks.append({"name":"Output tray","qualifier":"","lines":slines,"action":"Transfer","id":"output","ink":TEXT})
+	blocks.append({"name":"Output tray","qualifier":"","lines":slines,"action":"Transfer","id":"output","idx":7,"ink":TEXT})
 	# Mains feed
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	var mains:Array=[]
 	mains.append("Drawing now %.2f kW  ·  Breaker %s"%[m.kw if m.powered else 0.,"Closed" if m.enabled else "Open"])
 	mains.append("Circuit  Grid %03d  ·  Priority %d"%[bus.get("id",0),m.priority])
 	if m.tripped:mains.append("Thermal trip · restarts below 45 °C")
-	blocks.append({"name":"Mains feed","qualifier":"","lines":mains,"action":"Inspect power","id":"mains","ink":FAULT if (m.tripped or not m.enabled) else TEXT})
+	if st=="Breaker open":mains.append("Recover  Service → Breaker")
+	elif st=="Automatic pause":mains.append("Recover  Service → Automatic loads")
+	blocks.append({"name":"Mains feed","qualifier":"","lines":mains,"action":"Inspect power","id":"mains","idx":8,"ink":FAULT if (m.tripped or not m.enabled) else TEXT})
 	return blocks
 
-func _measured(w:Node,m:Dictionary,part:String)->String:
-	if m.get("completed",0)<=0:return "No readings yet"
-	var key:int=m.id
-	var made_total:=0
-	if part!="":made_total=int(m.made.get(part,0))
-	else:
-		for k in m.made:made_total+=int(m.made[k])
+static func _measured(w:Node,m:Dictionary,recipe_key:String)->String:
+	# The machine's own timestamped outputs for this recipe, last 60 s.
+	var outs:Array=m.get("outs",[])
+	var seen:=false
+	var count:=0
 	var clock:float=w.net.clock
-	var hist:Array=_samples.get(key,[])
-	if hist.is_empty() or int(hist[-1][1])!=made_total or absf(clock-hist[-1][0])>=1.:
-		hist.append([clock,made_total])
-	while hist.size()>2 and hist[0][0]<clock-WINDOW:hist.pop_front()
-	_samples[key]=hist
-	var old_total:int=hist[0][1]
-	var count:int=maxi(0,made_total-old_total)
-	if hist.size()<2 or count<=0:
-		if hist.size()<2:return "0.0 /min · last 60 s"
-		return "0.0 /min · last 60 s"
+	for e in outs:
+		if str(e[1])!=recipe_key:continue
+		seen=true
+		if float(e[0])>clock-WINDOW:count+=1
+	if not seen:return "No readings yet"
 	return "%.1f /min · last 60 s"%[float(count)*60./WINDOW]
 
 func _zone_rows(bk,box:Rect2,block:Dictionary,index:int,wide:bool)->void:
@@ -365,6 +395,10 @@ func _zone_rows(bk,box:Rect2,block:Dictionary,index:int,wide:bool)->void:
 	if focused:
 		bk.draw_rect(box.grow(3.),FOCUS,false,2.5)
 		bk.draw_rect(box.grow(1.),Color("0b1316"),false,1.)
+	var af:int=int(block.get("idx",5))
+	if int(bk.context.get("face_focus",0))==af:
+		bk.draw_rect(abox.grow(3.),Color("0b1316"),false,3.)
+		bk.draw_rect(abox.grow(1.5),FOCUS,false,2.)
 
 func _drawing(b,box:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:int,compact:bool)->void:
 	var w:Node=b.w
@@ -493,9 +527,13 @@ func _drawing(b,box:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:in
 	if cap_y+16.<b.span.y:
 		var cell:=box.size.x/4.
 		for i in labels.size():
-			var ly:=cap_y+8.
 			var lx:=box.position.x+cell*i
-			b.draw_rect(Rect2(lx+8.,cap_y-3.,cell-16.,1.2),Color(EDGE,.9))
+			var cbox:=Rect2(lx+2.,cap_y-4.,cell-4.,22.)
+			b.area(cbox,"face/zone/"+str(i))
+			var from:=Vector2(lx+cell*.5,cap_y-3.)
+			var reg:Rect2=regions[i]
+			var to:=Vector2(clampf(from.x,reg.position.x+4.,reg.end.x-4.),reg.end.y)
+			b.line(from,to,Color(SELECTED if face==i else EDGE,.9),1.5)
 			D.fit(b,Vector2(lx+cell*.5,cap_y+9.),labels[i],15,cell-12.,(CERAMIC if face==i else SECOND),b.strong,.5,12)
 
 static func SYSelected()->Color:return Color(SELECTED,.8)

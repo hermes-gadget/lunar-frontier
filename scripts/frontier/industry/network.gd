@@ -247,7 +247,12 @@ func _finish_cycle(m:Dictionary)->void:
 	if current.remaining>0:return
 	m.completed+=1
 	m.jobs.pop_front()
-	if m.jobs.is_empty():m.status="Order complete"
+	if m.jobs.is_empty():
+		m.status="Order complete"
+		# The finite order is over: dispatch falls to idle draw on the same
+		# tick that removed the job, so no frame shows a running draw.
+		m.kw=minf(.04,m.demand)
+		m.running=false
 	else:
 		m.recipe=m.jobs.front().recipe
 		m.status="Ready"
@@ -503,6 +508,10 @@ func _run(m:Dictionary)->void:
 	merge(m.dispatch,out)
 	merge(m.made,out)
 	merge(produced,out)
+	# Timestamped outputs by recipe: the machine's own production window.
+	if not m.has("outs"):m.outs=[]
+	m.outs.append([clock,m.recipe])
+	while m.outs.size()>64:m.outs.pop_front()
 	m.reserved=0
 	m.batch={}
 	m.progress=0.

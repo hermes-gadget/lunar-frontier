@@ -155,7 +155,8 @@ func populate(b)->void:
 			amount=_orders(qty)
 			details="Era %02d   /   %d extracted   ·   Target %d   ·   "%[goal.stage+1,goal.made,goal.target]+_remaining(goal)+"\n\n"+details
 		b.row(key,w.item(key),note,details,action,extra,amount,b.OKAY if access>=qty else b.TEXT,{"haul":brief})
-	if keys.is_empty():b.row("clear","No raw materials due","Check operating milestones","No remaining deliveries here. Switch tabs to see later orders.","")
+	if keys.is_empty():
+		b.row("clear","No raw materials due","Check operating milestones","No order inputs remain for this horizon. Check the programme objectives for the remaining requirement.","")
 	var terms:="Order inputs cover undelivered goods at standard recipes, with a fresh batch per era. These quantities ignore stock, active jobs and spare parts.\n\nExtraction counts machine output, even after you move or process it. The same parcels can supply orders. Do not add the two figures.\n\nNearby supply includes parked rovers and depots within 22 m. Stored totals include those holds and machine buffers."
 	if last>=7:
 		terms+="\n\nIncludes Harrier buildings and flight cargo. Excludes power, tanks, depots and links."

@@ -32,6 +32,7 @@ var _branches:={}
 var _direct:={}
 var _supply:={}
 var _generation:={}
+var _dispatched:={}
 var _drawn:={}
 # Kestrel plugs into one reserve bank at a time. Charge after normal
 # production and backup storage. Drawing down the bank is opt-in.
@@ -305,6 +306,28 @@ func _routes(id:int,bus:Dictionary)->Array:
 	return _paths[id]
 
 
+func _record_dispatch(id:int,source:int,path:Array,flow:float,kind:int,skip:=false)->void:
+	if flow<=.000001 or skip:return
+	if not _dispatched.has(id):_dispatched[id]=[]
+	var ids:=PackedInt32Array()
+	for edge:Dictionary in path:ids.append(int(edge.id))
+	_dispatched[id].append({"source":source,"edges":ids,"flow":flow,"kind":kind})
+
+
+func dispatch(id:int)->Dictionary:
+	# The route(s) electricity actually took for this terminal on the last
+	# evaluation: source, ordered enabling link ids and delivered kW.
+	if not _dispatched.has(id):return {}
+	var list:Array=_dispatched[id]
+	if list.is_empty():return {}
+	var best:Dictionary=list[0]
+	var total:=0.
+	for entry in list:
+		total+=float(entry.flow)
+		if float(entry.flow)>float(best.flow):best=entry
+	return {"source":int(best.source),"edges":best.edges,"flow":total,"kind":int(best.kind),"routes":list.size()}
+
+
 func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->float:
 	if need<=0. or bus.available<=0.:return 0.
 	# The only cable from a terminal to a generator is always its first
@@ -321,6 +344,7 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 			line.flow+=kw
 			bus.available-=kw
 			bus.loss+=kw-need
+			_record_dispatch(id,producer,[line],need,0,charging)
 			return need
 	var remaining:=need
 	var claims:=[]
@@ -350,6 +374,7 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 		for edge:Dictionary in path:edge.flow+=cost
 		bus.available-=cost
 		bus.loss+=cost-delivered
+		_record_dispatch(id,source,path,delivered,route[3],charging)
 		remaining-=delivered
 		# Only an incomplete firm delivery can require a rollback.
 		if remaining<.000001:return need-remaining
@@ -407,6 +432,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 	if _changed(net):_rebuild(net)
 	_loads.clear()
 	_flex.clear()
+	_dispatched.clear()
 	for line:Dictionary in _wires:line.flow=0.
 	for bus:Dictionary in networks.values():
 		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,"bank_in":0.,

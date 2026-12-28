@@ -252,8 +252,17 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 	var used:=0.
 	for i in range(b.top,mini(b.rows.size(),b.top+b.capacity)):
 		var e:Dictionary=b.rows[i]
-		var box:=Rect2(r.position.x,r.position.y+used,width,step-2.)
+		var whole:=Rect2(r.position.x,r.position.y+used,width,step-2.)
 		used+=step
+		var is_tool:bool=e.details.get("tool",false)
+		# Planning tools heading gets its own strip above the tool row, outside
+		# the hit box and the focus ring.
+		var box:=whole
+		if is_tool:
+			b.draw_rect(Rect2(whole.position.x+4.,whole.position.y+7.,whole.size.x-8.,1.4),Color(D.STEEL,.85))
+			b.copy(Vector2(whole.position.x+10.,whole.position.y+22.),"Planning tools",17,D.LIGHT,b.strong)
+			b.copy(Vector2(whole.position.x+150.,whole.position.y+22.),"Not counted in objectives",14,D.SILVER)
+			box=Rect2(whole.position.x,whole.position.y+29.,whole.size.x,whole.size.y-29.)
 		var id:String="row/"+e.id
 		b.area(box,id,i)
 		var selected:bool=i==b.selected
@@ -263,20 +272,19 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 			b.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),Color("9ad9ec"))
 		elif inside:b.draw_rect(box,Color("24373d"))
 		else:D.rule(b,box.end-Vector2.RIGHT*(box.size.x-15.),box.size.x-26.,Color(D.STEEL,.44))
-		if inside:b.draw_rect(box,D.FOCUS,false,2.)
+		if selected:
+			b.draw_rect(box.grow(2.),Color("0b1316"),false,3.5)
+			b.draw_rect(box,D.FOCUS,false,2.)
+		elif inside:b.draw_rect(box,D.FOCUS,false,2.)
 		var at:=Vector2(box.position.x+16.,box.get_center().y)
-		if e.details.get("tool",false):
-			# Planning tools band inside the top of the tool row (never a focus
-			# stop), then the Compare row: glyph, title, note and the word.
-			b.draw_rect(Rect2(box.position.x+4.,box.position.y+2.,box.size.x-8.,1.4),Color(D.STEEL,.85))
-			b.copy(Vector2(box.position.x+10.,box.position.y+17.),"Planning tools",17,D.LIGHT,b.strong)
-			b.copy(Vector2(box.position.x+150.,box.position.y+17.),"Not counted in objectives",14,D.SILVER)
-			var cy:=box.position.y+box.size.y*.62
+		if is_tool:
+			var cy:=box.get_center().y
 			var cx:=box.position.x+16.
+			var vend:=box.end.x-13.
+			var vw:float=b.measure("Compare",20,b.strong)+8.
+			b.area(Rect2(vend-vw-4.,box.position.y,vw+10.,box.size.y),"compare/"+e.id,i)
 			_compare(b,Rect2(cx,cy-13.,28.,26.),D.LIGHT if selected else D.SILVER)
 			cx+=38.
-			var vend:=box.end.x-13.
-			var vw:float=b.measure("Compare",20,b.strong)+4.
 			D.fit(b,Vector2(vend,cy),e.verb,20,vw,D.SILVER,b.strong,1.)
 			var tspan:=vend-vw-16.-cx
 			D.fit(b,Vector2(cx,cy-13.),e.name,26,tspan,D.LIGHT,D.TITLE)

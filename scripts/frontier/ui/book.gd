@@ -53,6 +53,7 @@ var _angle:=0.
 var _selected_design:=""
 var _settled:=0.
 var _order_tabs:={}
+var detail_focus:=-1
 
 func _process(dt:float)->void:
 	super._process(dt)
@@ -99,6 +100,23 @@ func design_plan()->void:
 func accept(id:String="",point:=Vector2.ZERO)->void:
 	if page=="grid" and (id=="" or id.begins_with("p/")):
 		if id!="":_power_accept(id,point)
+		elif powerinst._focus_id!="":_power_accept(powerinst._focus_id,Vector2.ZERO)
+		return
+	if page=="orders" and id=="" and detail_focus>=0:
+		var e0:Dictionary=current()
+		if not e0.is_empty():
+			var stops:Array=ProgrammeView.next_stops(self,e0)
+			if detail_focus<stops.size():
+				var sid:String=str(stops[detail_focus])
+				if sid=="next/primary":_next_route("primary")
+				elif sid=="next/aux":accept("aux")
+				elif sid=="next/compare":_next_route("compare")
+				elif sid=="next/plate":
+					detail_focus=-1
+					effect()
+		return
+	if page=="orders" and id.begins_with("compare/"):
+		_next_route("compare")
 		return
 	if _face_page():
 		if id=="":
@@ -115,6 +133,11 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 			return
 		if id=="face/recipes":
 			child("configure",{"id":subject()})
+			return
+		if id.begins_with("face/tool/"):
+			var tname:=id.get_slice("/",2)
+			if tname=="pin":invoke("pin",false)
+			elif tname=="haul":invoke("haul",false)
 			return
 	if page=="reference" and id.begins_with("figure/"):
 		Manual.jump(self,id)
@@ -239,6 +262,9 @@ func _next_route(route:String)->void:
 	if route=="primary":
 		Objectives.visit(self,e.id,false)
 		return
+	if route=="compare":
+		invoke("haul",false)
+		return
 	if route=="requirements":
 		var target:Dictionary=ProgrammeView.requirements_target(self,e)
 		if not target.is_empty():child(target.page,target.args)
@@ -246,18 +272,26 @@ func _next_route(route:String)->void:
 	if route=="craft":
 		child("craft")
 		var key:String=ProgrammeView.craft_target(w,e)
-		for i in rows.size():
-			if rows[i].id==key:
-				choose(i)
-				return
-		change_tab(1)
-		for i in rows.size():
-			if rows[i].id==key:
-				choose(i)
-				return
+		if key!="":
+			for i in rows.size():
+				if rows[i].id==key:
+					choose(i)
+					return
+			change_tab(1)
+			for i in rows.size():
+				if rows[i].id==key:
+					choose(i)
+					return
 		return
 	if route=="build":
 		child("build")
+		var want:String=ProgrammeView.build_target(self,e)
+		if want!="":
+			for i in rows.size():
+				if rows[i].id==want:
+					choose(i)
+					_reveal()
+					break
 		return
 	if route=="pack":
 		child("inventory")
@@ -288,6 +322,7 @@ func _cancel_analysis()->void:
 	rebuild()
 
 func choose(i:int)->void:
+	detail_focus=-1
 	var recompute:=false
 	if page=="craft":
 		if selected!=i:
@@ -312,22 +347,29 @@ func change_tab(direction:int)->void:
 		context.n=1
 		context.erase("clear_list")
 		query=""
-	if page=="orders" and not current().is_empty():_order_tabs[tab]=current().id
+	if page=="orders" and not current().is_empty():_order_tabs[tab]={"id":current().id,"top":top}
 	super.change_tab(direction)
 	if page=="orders":
-		var want:String=_order_tabs.get(tab,"")
+		detail_focus=-1
+		var want=_order_tabs.get(tab,{})
 		var found:=-1
-		for i in rows.size():
-			if rows[i].id==want:
-				found=i
-				break
-		if found>=0:selected=found
-		else:_orders_entry()
+		if want is Dictionary and not want.is_empty():
+			for i in rows.size():
+				if rows[i].id==str(want.get("id","")):
+					found=i
+					break
+			if found>=0:
+				selected=found
+				top=clampi(int(want.get("top",0)),0,maxi(0,rows.size()-capacity))
+				_reveal()
+				return
+		_orders_entry()
 		_reveal()
 
 func open(which:String,args:Dictionary={},nested:=false)->void:
 	super.open(which,args,nested)
 	if page=="orders" and visible:
+		detail_focus=-1
 		if not nested:_order_tabs.clear()
 		_orders_entry()
 		_reveal()
@@ -335,25 +377,59 @@ func open(which:String,args:Dictionary={},nested:=false)->void:
 func _orders_entry()->void:
 	# Fresh entry opens the first unfinished piece of work, not a completed row.
 	if rows.is_empty():return
+	detail_focus=-1
 	selected=0
-	var pick=context.get("pick","")
+	var pick=context.get("id","")
+	if not (pick is String) or pick=="" or pick==page:pick=context.get("pick","")
 	if pick is String and pick!="":
 		for i in rows.size():
 			if rows[i].id==pick:
 				selected=i
 				return
 	if tab!=0:return
+	var any_open:=false
 	for i in rows.size():
 		var e:Dictionary=rows[i]
-		if e.details.get("group",false) or e.details.get("tool",false):continue
+		if e.details.get("tool",false) or e.details.get("group",false):continue
 		if e.readout in ["","DONE","LOCKED"]:continue
 		selected=i
-		return
+		any_open=true
+		break
+	if not any_open and w.career.era<9 and not rows.is_empty():
+		# Everything here is done: turn to the next era's programme preview.
+		tab=2
+		rebuild(false)
+		var want:=str(w.career.era+1)
+		for i in rows.size():
+			if rows[i].id==want:
+				selected=i
+				break
+
+var _grid_drag:=false
+func intercept(event:InputEvent)->bool:
+	if page=="grid" and not powerinst._plot.size.x<=0.:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			var p:Vector2=event.position/units
+			if event.pressed and powerinst._plot.has_point(p):
+				_grid_drag=true
+				powerinst.set_cursor_at(p)
+				return true
+			if not event.pressed and _grid_drag:
+				_grid_drag=false
+				return true
+		elif event is InputEventMouseMotion and _grid_drag:
+			powerinst.set_cursor_at(event.position/units)
+			return true
+	return super.intercept(event)
 
 func move_focus(dir:Vector2i)->void:
 	if page=="grid":
-		if dir.x!=0:
+		if dir.y!=0 and not powerinst._stops.is_empty():
+			powerinst._focus=clampi(powerinst._focus+dir.y,0,powerinst._stops.size()-1)
+			powerinst._focus_id=str(powerinst._stops[powerinst._focus])
+		elif dir.x!=0:
 			powerinst._cursor=maxi(0,powerinst._cursor+dir.x)
+		effect()
 		return
 	if _face_page() and (dir.y!=0 or dir.x!=0):
 		var m:Dictionary=w.net.machines.get(subject(),{})
@@ -365,6 +441,22 @@ func move_focus(dir:Vector2i)->void:
 		effect()
 		return
 	if page=="orders" and dir.y!=0 and not rows.is_empty():
+		var cur:Dictionary=current()
+		var stops:Array=ProgrammeView.next_stops(self,cur) if not cur.is_empty() else []
+		if detail_focus>=0:
+			if dir.y>0 and detail_focus+1<stops.size():
+				detail_focus+=1
+				effect()
+				return
+			if dir.y<0 and detail_focus>0:
+				detail_focus-=1
+				effect()
+				return
+			detail_focus=-1
+		if dir.y>0 and not stops.is_empty():
+			detail_focus=0
+			effect()
+			return
 		var i:=posmod(selected+dir.y,rows.size())
 		for attempt in rows.size():
 			if not rows[i].details.get("group",false):
