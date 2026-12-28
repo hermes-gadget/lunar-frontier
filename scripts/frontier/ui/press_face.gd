@@ -851,10 +851,11 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 		if k=="output_tray":rh=maxf(rh,64.)
 		var r:=Rect2(p.x-rw*.5,p.y-rh*.5,rw,rh)
 		if k=="fixed_die":
-			# Outline covers both dies: fixed block to the moving block at its
-			# current stroke (closed 10 U centre spacing, open 26 U).
-			var span_h:=spacing+10.
-			r=Rect2(p.x-rw*.5,p.y-spacing*.5-span_h*.5,rw,maxf(span_h,rh))
+			# Outline covers both die blocks at the current stroke with 3 U of
+			# stroke clearance above the moving block and below the fixed block.
+			var top_y:=p.y-spacing-5.-3.
+			var bot_y:=p.y+5.+3.
+			r=Rect2(p.x-rw*.5,top_y,rw,bot_y-top_y)
 		regions.append(r)
 		var hw:float=maxf(r.size.x,min_hit)
 		var hh:float=maxf(r.size.y,min_hit)
