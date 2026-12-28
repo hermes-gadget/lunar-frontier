@@ -448,6 +448,10 @@ func populate(panel:Control)->void:
 		Trials.populate(self,panel)
 		return
 	if panel.tab==1:
+		# The log can be opened without visiting Operations. Record the
+		# fallback shown for historic launches whose apron was removed.
+		# This must never authorise a fresh launch from a different pad.
+		panel.context["replay_at"]=id
 		if history.is_empty():panel.row("info","No flights yet","Start with qualification","Complete the launch checklist on the Operations tab.","")
 		for i in range(history.size()-1,-1,-1):
 			var entry:Dictionary=history[i]
@@ -563,6 +567,13 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 			panel.change_tab(-1)
 		return
 	var uid:int=panel.context.get("id",0)
+	if id.begins_with("replay_"):
+		var number:=id.trim_prefix("replay_").to_int()
+		if panel.tab!=1 or number<=0 or id!="replay_%d"%number:return
+		var replay_error:=launch(panel.context.get("replay_at",0),true,number)
+		if replay_error!="":panel.tip(replay_error)
+		else:panel.close()
+		return
 	if uid not in manifests:
 		panel.tip("Selected pad removed. Review Operations.")
 		return
@@ -580,8 +591,7 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 		if panel.current().get("id","")!="launch" or data.get("pad")!=uid or data.get("number")!=flights+1 or not data.get("ready",false):
 			panel.tip("Flight changed. Review the selected pad.")
 			return
-	if id=="launch" or id.begins_with("replay_"):
-		var error:=launch(uid,id!="launch",id.get_slice("_",1).to_int())
+		var error:=launch(uid)
 		if error!="":w.report("Launch held",error)
 		else:panel.close()
 		return

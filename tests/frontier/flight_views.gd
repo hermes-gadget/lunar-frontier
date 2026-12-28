@@ -312,6 +312,9 @@ func exercise():
 	pad.invoke(panel,panel.rows[1].id,false)
 	panel.free()
 	check(pad.in_flight() and not pad.live_voyage() and pad._voyage.number==3,"Replay selected log entry")
+	if not pad.in_flight():
+		quit(1)
+		return
 	pad.step(64.)
 	check(not supply_mark(pad._film.orbit.halcyon.parts.Spine),"Contract paint cannot appear on a Mars replay")
 	cut(Views.GROUND)
