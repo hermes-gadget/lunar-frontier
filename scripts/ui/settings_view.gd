@@ -1,6 +1,6 @@
 extends RefCounted
-## The left leaf navigates and describes the focused instrument. On the
-## right, a row inspects the value. Only its actual control changes it.
+## A horizontal bank selects the instrument. Its diagnostics remain visible
+## beside the controls at every scale, including during a slider drag.
 const F:=preload("res://scripts/ui/front_style.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Instrument:=preload("res://scripts/ui/settings_gauges.gd")
@@ -10,16 +10,22 @@ const DISABLED:=Color("596564")
 
 static func settings(b)->void:
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color("03090dbe"))
-	var pages:=F.spread(b,Vector2(1804.,1012.),.335)
-	_categories(b,pages[0])
-	var body:Rect2=pages[1]
-	_header(b,body)
-	_grid(b,body.grow_individual(0.,-132.,0.,-92.))
-	_footer(b,Rect2(body.position.x,body.end.y-62.,body.size.x,62.))
+	var frame:=F.frame(b,Vector2(1804.,1012.))
+	b.draw_rect(frame,D.PAPER)
+	_header(b,Rect2(frame.position,Vector2(frame.size.x,96.)))
+	_categories(b,Rect2(frame.position+Vector2.DOWN*96.,Vector2(frame.size.x,78.)))
+	var work:=frame.grow_individual(0.,-174.,0.,-102.)
+	var width:=floorf(work.size.x*.643)
+	var grid:=Rect2(work.position,Vector2(width,work.size.y))
+	var panel:=work.grow_individual(-width,0.,0.,0.)
+	b.draw_rect(panel,F.RECESS)
+	_grid(b,grid.grow_individual(-26.,-18.,-24.,-11.))
+	_detail(b,panel.grow_individual(-31.,-33.,-31.,-28.))
+	_footer(b,Rect2(frame.position.x+27.,frame.end.y-85.,frame.size.x-55.,68.))
 
 static func _section(b,index:int)->String:
 	var name:String=b.Options.SECTIONS[index]
-	return "Accessibility" if name=="Access" else "Gameplay" if name=="Play" else name
+	return "Accessibility" if name=="Access" else "Gameplay" if name=="Play" else "Controls" if name=="Bindings" else name
 
 static func _header(b,r:Rect2)->void:
 	var prefs=b.prefs
@@ -46,37 +52,35 @@ static func _header(b,r:Rect2)->void:
 			note="%s    /    %d actions"%[device,b.rows.size()]
 	var changed:bool=prefs.changed()
 	if changed:status+="    /    Unapplied" if status!="" else "Unapplied"
-	D.heading(b,r,note,_section(b,b.section),status,D.RED if changed else D.NOTE)
+	if status!="":note+="     /    "+status
+	F.header(b,r,"settings","Settings",note,changed)
 
 static func _categories(b,r:Rect2)->void:
-	var p:=r.position+Vector2.DOWN*23.
-	F.mark(b,"settings",p+Vector2.RIGHT*25.,50.,D.PAPER)
-	b.copy(p+Vector2.RIGHT*67.,"Settings",48,D.LIGHT,D.TITLE)
-	var pad:bool=b.inputs.pad
-	var right:=Vector2(r.end.x-(43. if pad else 29.),p.y)
-	D.key(b,right,"RB" if pad else "E",true)
-	D.key(b,right-Vector2.RIGHT*(54. if pad else 40.),"LB" if pad else "Q",true)
-	D.rule(b,r.position+Vector2.DOWN*69.,r.size.x,D.STEEL,2.)
+	b.draw_rect(r,D.LIFT)
 	var count:int=b.Options.SECTIONS.size()
-	var h:=clampf((r.size.y-83.)*.493/count,54.,71.)
-	p=r.position+Vector2.DOWN*85.
+	var pad:bool=b.inputs.pad
+	var gutter:=67.
+	var width:=(r.size.x-2.*gutter)/count
+	var y:=r.get_center().y
+	D.key(b,Vector2(r.position.x+(11. if pad else 18.),y),"LB" if pad else "Q",true)
+	D.key(b,Vector2(r.end.x-(55. if pad else 48.),y),"RB" if pad else "E",true)
 	for i in count:
-		var tab:=Rect2(p,Vector2(r.size.x,h))
+		var tab:=Rect2(r.position+Vector2.RIGHT*(gutter+i*width),Vector2(width,r.size.y))
 		var id:="tab:"+str(i)
 		b.area(tab,id)
 		var active:bool=i==b.section
 		var hover:bool=b.hovered==id
-		if active or hover:b.draw_rect(tab,D.STEEL if hover else D.LIFT)
-		if active:b.draw_rect(Rect2(p,Vector2(6.,h)),D.ORANGE)
-		var label:Vector2=p+Vector2(18.,h*.5)
-		var ink:=D.LIGHT if active or hover else D.SILVER
-		F.mark(b,ICONS[i],label+Vector2.RIGHT*18.,34.,ink)
-		b.copy(label+Vector2.RIGHT*55.,_section(b,i),27,ink,b.strong if active else null)
-		if active:b.chevron(Vector2(tab.end.x-29.,label.y),Vector2.RIGHT,8.,D.PAPER,3.)
-		p.y+=h
-	D.rule(b,p+Vector2.DOWN*17.,r.size.x,D.STEEL)
-	p.y+=40.
-	_detail(b,Rect2(p,r.end-p))
+		if active or hover:b.draw_rect(tab,D.PAPER if active else D.STEEL)
+		if active:D.rule(b,tab.position,width,D.ORANGE,6.)
+		var ink:=D.INK if active else D.LIGHT
+		var label:=_section(b,i)
+		var symbol:=width>=213.
+		var shift:=22. if symbol else 0.
+		var center:=tab.get_center().x
+		if symbol:
+			var begin:=maxf(tab.position.x+25.,center-.5*b.measure(label,26,b.strong)-23.)
+			F.mark(b,ICONS[i],Vector2(begin,y),34.,ink)
+		D.fit(b,Vector2(center+shift,y),label,26,width-shift*2.-16.,ink,b.strong,.5)
 
 static func _detail(b,r:Rect2)->void:
 	var key:String=b.rows[b.selected]
@@ -84,21 +88,20 @@ static func _detail(b,r:Rect2)->void:
 	var available:bool=not b.binding_fixed(key,b.bind_pad) if binding else b.prefs.allows(key)
 	var label:String=b.Inputs.ACTIONS[key][0] if binding else b.Options.LABELS.get(key,key)
 	var status:="%02d / %02d"%[b.selected+1,b.rows.size()] if available else ("Fixed" if binding else "Unavailable")
-	var count_w:float=b.measure(status,22,D.TITLE)
-	var p:=r.position+Vector2.DOWN*19.
-	D.fit(b,p,label,32,r.size.x-count_w-18.,D.LIGHT,D.TITLE)
-	b.copy(Vector2(r.end.x,p.y),status,22,D.SILVER if available else Color("ffbc76"),D.TITLE,1.)
-	p.y+=49.
+	var p:=r.position+Vector2.DOWN*16.
+	var ink:=D.SILVER if available else F.SAFETY
+	F.mark(b,ICONS[b.section] if available else "lock",p+Vector2.RIGHT*16.,34.,ink)
+	b.copy(p+Vector2.RIGHT*45.,status,24,ink,b.strong)
+	p.y+=63.
+	D.fit(b,p,label,42,r.size.x,D.LIGHT,D.TITLE)
+	p.y+=56.
 	var text:=_explain(b,key)
 	var warning:bool=b.modal.is_empty() and not b.message.is_empty()
 	if warning:text=b.message
-	var lines:PackedStringArray=b.wrap_text(text,23,r.size.x)
-	var size:=21 if lines.size()>4 else 23
-	p.y=b.paragraph(p,text,size,r.size.x,Color("ffcf8a") if warning else D.SILVER,null,1.29)+14.
-	var height:=r.end.y-p.y
-	var gauge:=Rect2(p,Vector2(r.size.x,height))
-	if binding and height>=95.:Binding.pair(b,gauge,key)
-	elif height>=(90. if b.section==1 else 116.):Instrument.draw(b,gauge,key)
+	p.y=b.paragraph(p,text,25,r.size.x,Color("ffcf8a") if warning else D.PAPER,null,1.29)+26.
+	var gauge:=Rect2(p,Vector2(r.size.x,r.end.y-p.y))
+	if binding and gauge.size.y>=120.:Binding.pair(b,gauge,key)
+	elif gauge.size.y>=120.:Instrument.draw(b,gauge,key)
 
 static func _grid(b,box:Rect2)->void:
 	var n:int=b.rows.size()
@@ -110,7 +113,7 @@ static func _grid(b,box:Rect2)->void:
 	b._scroll()
 	var full:bool=n>b.capacity
 	var h:=available/maxi(1,mini(n,b.capacity))
-	var width:=box.size.x-(49. if full else 0.)
+	var width:=box.size.x-(57. if full else 0.)
 	var grid:=Rect2(box.position+Vector2.DOWN*header,Vector2(width,available))
 	if bindings:
 		var p:=box.position+Vector2(19.,header*.5)
@@ -123,7 +126,7 @@ static func _grid(b,box:Rect2)->void:
 		var cell:=Rect2(grid.position+Vector2.DOWN*h*(i-b.first),Vector2(width,h))
 		_row(b,cell,b.rows[i],i)
 	D.rule(b,Vector2(grid.position.x,grid.end.y),width)
-	if full:b.scrollbar(Rect2(grid.end.x+9.,grid.position.y,40.,grid.size.y),b.first,b.capacity,n)
+	if full:b.scrollbar(Rect2(grid.end.x+9.,grid.position.y,48.,grid.size.y),b.first,b.capacity,n)
 
 static func _controls(r:Rect2)->Rect2:
 	var width:=r.size.x*.566
@@ -137,6 +140,7 @@ static func _row(b,r:Rect2,k:String,i:int)->void:
 	if active:
 		b.draw_rect(r,D.LIGHT)
 		b.draw_rect(Rect2(r.position,Vector2(7.,r.size.y)),D.ORANGE)
+	elif b._pointed==i:b.draw_rect(r,D.FAINT)
 	D.rule(b,r.position,r.size.x)
 	var ctrl:=_controls(r)
 	var title:String=b.Inputs.ACTIONS[k][0] if bind else b.Options.LABELS.get(k,k)
@@ -170,13 +174,8 @@ static func _row(b,r:Rect2,k:String,i:int)->void:
 static func _switch(b,r:Rect2,i:int,on:bool)->void:
 	b.area(r,"cycle",i)
 	var mid:=Vector2(r.end.x-58.,r.get_center().y)
-	var rail:=Rect2(mid-Vector2(44.,19.),Vector2(88.,38.))
 	var hot:bool=b.hovered=="cycle" and b._pointed==i
-	b.draw_rect(rail,D.GREEN if on else D.STEEL)
-	var pos:=mid+Vector2(21. if on else -21.,0.)
-	b.draw_rect(Rect2(pos-Vector2(18.,14.),Vector2(36.,28.)),D.LIGHT)
-	if hot:b.draw_rect(rail.grow(3.),D.INK,false,2.)
-	b.copy(mid-Vector2.RIGHT*61.,"On" if on else "Off",23,D.INK,b.strong,1.)
+	F.toggle(b,mid,on,hot,b.pressed("cycle",i))
 
 static func _arrows(b,r:Rect2,i:int,active:bool,numeric:bool)->void:
 	for side in 2:
@@ -185,10 +184,11 @@ static func _arrows(b,r:Rect2,i:int,active:bool,numeric:bool)->void:
 		var target:=Rect2(r.position+Vector2.RIGHT*(r.size.x-55.)*side,Vector2(55.,r.size.y))
 		b.area(target,id,i)
 		var center:=target.get_center()
-		if hot or active:
+		var down:bool=b.pressed(id,i)
+		if hot or active or down:
 			var h:=minf(47.,r.size.y-10.)
-			b.draw_rect(Rect2(center-Vector2(23.,h*.5),Vector2(46.,h)),D.INK if hot else D.FAINT)
-		var ink:=D.LIGHT if hot else D.INK
+			b.draw_rect(Rect2(center-Vector2(23.,h*.5),Vector2(46.,h)),F.SAFETY if down else D.INK if hot else D.FAINT)
+		var ink:=D.LIGHT if hot and not down else D.INK
 		if numeric:F.mark(b,id,center,29.,ink)
 		else:b.chevron(center,Vector2.RIGHT*(1. if side else -1.),8.,ink,2.8)
 
@@ -203,7 +203,7 @@ static func _slider(b,r:Rect2,k:String,i:int)->void:
 	b.draw_rect(axis,D.RULE)
 	if t>0.:b.draw_rect(Rect2(axis.position,Vector2(axis.size.x*t,axis.size.y)),D.ORANGE if b.selected==i else D.STEEL)
 	var grip:=Rect2(axis.position+Vector2(axis.size.x*t-9.,-15.),Vector2(18.,38.))
-	b.draw_rect(grip,D.INK)
+	b.draw_rect(grip,D.RED if b._drag==k else D.INK)
 	b.draw_rect(grip.grow_individual(-7.,-7.,-7.,-7.),D.LIGHT)
 	b.copy(Vector2(r.end.x-102.,r.get_center().y),b.prefs.formatted(k),28,D.INK,D.TITLE,.5)
 
@@ -227,13 +227,15 @@ static func _binding(b,r:Rect2,k:String,index:int)->void:
 		var id:="pad" if pad else "key"
 		var cell:=Rect2(r.position+Vector2.RIGHT*r.size.x*.5*j,Vector2(r.size.x*.5,r.size.y))
 		b.area(cell,id,index)
-		var hot:bool=(b.selected==index and b.bind_pad==pad) or (b._pointed==index and b.hovered==id)
+		var hot:bool=b.selected==index and b.bind_pad==pad
+		var hover:bool=b._pointed==index and b.hovered==id
 		var fixed:bool=b.binding_fixed(k,pad)
 		var cap:=cell.grow_individual(-4.,-5.,-4.,-5.)
 		var ink:=D.LIGHT if hot else DISABLED if fixed else D.INK
 		var label:String=b.inputs.pad_name(k) if pad else b.inputs.key_name(k)
 		if hot:b.draw_rect(cap,D.INK)
 		elif j:b.draw_rect(Rect2(cell.position,Vector2(1.,r.size.y)),D.RULE)
+		if hover:b.draw_rect(cap,D.ORANGE,false,2.5)
 		if fixed:F.mark(b,"lock",Vector2(cap.end.x-19.,cap.get_center().y),22.,ink)
 		D.fit(b,cap.get_center()-Vector2(10. if fixed else 0.,0.),label,23,cap.size.x-(48. if fixed else 12.),ink,b.strong,.5)
 
@@ -245,7 +247,8 @@ static func _footer(b,r:Rect2)->void:
 	var span:=178. if binding else 205.
 	var reset:=Rect2(apply.position-Vector2(span+12.,0.),Vector2(span,r.size.y))
 	D.button(b,reset,"defaults","Reset all","Y" if b.inputs.pad else "F1")
-	D.button(b,apply,"apply",descriptor,"X",true)
+	b.area(apply,"apply")
+	F.primary(b,apply,descriptor,"apply","X")
 	var p:=Vector2(r.position.x,r.get_center().y)
 	var name:String=b.rows[b.selected]
 	var key:="D-pad ←→" if b.inputs.pad else "←  →"

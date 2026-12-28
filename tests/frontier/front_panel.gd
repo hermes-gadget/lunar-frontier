@@ -1,6 +1,7 @@
 extends "res://tests/frontier/first_light.gd"
 ## Front-end pointer and gamepad audit. Use an empty, disposable LF_PROFILE
-## with --quality=low --keep-window and set LF_FRAMES to inspect each screen.
+## with --rendering-method gl_compatibility -- --quality=low --keep-window.
+## Set LF_FRAMES for graphical captures. Headless also exercises live targets.
 
 func panel():
 	return shell.settings if shell.settings.visible else shell.menu
@@ -61,10 +62,16 @@ func check_targets(label:String)->void:
 			verify(same,label+" full target "+a.id)
 
 func exercise():
-	if not images or not OS.get_environment("LF_PROFILE").begins_with("/tmp/lf-"):
-		printerr("Use a graphical display and an empty LF_PROFILE under /tmp/lf-")
+	if not OS.get_environment("LF_PROFILE").begins_with("/tmp/lf-"):
+		printerr("Use an empty LF_PROFILE under /tmp/lf-")
 		quit(2)
 		return
+	if not images:
+		# Give the dummy 64 px window a physical 960 × 540 layout and keep
+		# draw notifications running so pointer tests hit actual controls.
+		root.content_scale_size=Vector2i(960,540)
+		root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		RenderingServer.render_loop_enabled=true
 	await cold()
 	var m=shell.menu
 	if not verify(m.archive.list_slots().is_empty(),"Empty profile required"):
@@ -74,6 +81,8 @@ func exercise():
 	check_targets("00-title")
 	await click("new")
 	await inspect("01-campaign")
+	await point_at(target("sandbox"))
+	verify(m.page=="new" and m._scheme==0,"Inspecting the sandbox control leaves Campaign intact")
 	await pad(JOY_BUTTON_DPAD_RIGHT)
 	verify(m._scheme==1,"Stick or D-pad changes mode")
 	await inspect("02-sandbox")
@@ -81,6 +90,8 @@ func exercise():
 	verify(m._unlimited,"Unlimited switch")
 	await inspect("03-unlimited")
 	await pad(JOY_BUTTON_DPAD_DOWN)
+	await point_at(target("campaign"))
+	verify(m._tabs[m.selected]=="start" and m._scheme==1,"Hover keeps the next action and the chosen mode")
 	await pad(JOY_BUTTON_A)
 	await inspect("04-landing")
 	var seed_before:int=m.world_seed
@@ -96,6 +107,7 @@ func exercise():
 	await pad(JOY_BUTTON_B)
 	verify(m._scheme==1 and m._unlimited,"Back preserves setup")
 	await click("campaign")
+	verify(m.page=="new" and m._scheme==0 and m._tabs[m.selected]=="start","Click selects Campaign without opening the survey")
 	await click("start")
 	verify(m.district==4 and m.selected==4 and m.world_seed==new_seed,"Changing mode preserves the surveyed site and seed")
 	await tap(KEY_UP)
@@ -148,6 +160,8 @@ func exercise():
 	verify(opt.prefs.data.ui_scale==125,"Maximum interface size")
 	await click("tab:5")
 	await inspect("17-bindings")
+	await point_at(target("pad",7))
+	verify(not opt.bind_pad and opt.selected==0,"Passing over a gamepad binding cannot redirect the next edit")
 	await click("key",7)
 	verify(opt.modal=="bind" and opt.bound_to=="use","Select a specific binding")
 	await inspect("18-assign")
@@ -206,6 +220,9 @@ func archive():
 	await pad(JOY_BUTTON_START)
 	await click("save")
 	await pad(JOY_BUTTON_DPAD_UP)
+	await point_at(target("slot1"))
+	await wait(23)
+	verify(m._tabs[m.selected]=="slot6","Settled hover cannot redirect a controller save")
 	await inspect("24-populated")
 	await pad(JOY_BUTTON_A)
 	verify(m._confirm_type=="save" and m._arg=="slot6" and m.selected==0,"Safe overwrite prompt")

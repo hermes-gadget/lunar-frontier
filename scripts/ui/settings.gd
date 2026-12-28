@@ -23,6 +23,7 @@ var _saving := false
 var _resolve_device := false
 var _swap_receipt:=""
 var _swap_at:=Vector2i(-1,-1)
+var _places:={}
 
 
 func open(options: Options, ctl: Inputs, mixer: Audio) -> void:
@@ -34,6 +35,8 @@ func open(options: Options, ctl: Inputs, mixer: Audio) -> void:
 	if DisplayServer.get_name()!="headless":prefs.actual_sync=DisplayServer.window_get_vsync_mode()
 	interface_scale = prefs.data.ui_scale*.01
 	visible = true
+	rows=[]
+	_places.clear()
 	set_section(0)
 	modal = ""
 	_drag = ""
@@ -41,15 +44,18 @@ func open(options: Options, ctl: Inputs, mixer: Audio) -> void:
 
 
 func set_section(index: int) -> void:
+	if not rows.is_empty():
+		_places[section]={"id":rows[selected],"first":first,"pad":bind_pad}
 	message = ""
 	message_t = 0.
 	section = wrapi(index,0,Options.SECTIONS.size())
 	rows = [Options.DISPLAY_KEYS,Options.QUALITY_KEYS,Options.AUDIO_KEYS,Options.PLAY_KEYS,
 		Options.ACCESS_KEYS,Inputs.ACTIONS.keys()][section]
-	first = 0
+	var place:Dictionary=_places.get(section,{})
+	first = place.get("first",0)
 	_drag = ""
-	clear_page()
-	if section==5: bind_pad = inputs.pad
+	clear_page(maxi(0,rows.find(place.get("id",""))))
+	if section==5:bind_pad=place.get("pad",inputs.pad)
 
 
 func change_tab(direction: int) -> void:
@@ -102,7 +108,11 @@ func move_focus(direction: Vector2i) -> void:
 		if bind_pad!=(direction.x>0):
 			bind_pad=direction.x>0
 			effect()
-	else: _shift(rows[selected],direction.x)
+	else:
+		var key:String=rows[selected]
+		# A held stick sets the rocker once. Enter / A still toggles it.
+		if prefs.data[key] is bool and prefs.data[key]==(direction.x>0):return
+		_shift(key,direction.x)
 
 
 func scroll_list(step:int) -> void:
@@ -149,10 +159,12 @@ func binding_fixed(k:String,pad:bool)->bool:
 	return k=="pause" or (pad and inputs.buttons[Inputs.pad_owner(k)]<0)
 
 
+func preview_on_hover(_id:String)->bool:
+	# Passing over a column must never redirect a remap or a digital edit.
+	return false
+
+
 func intercept(event: InputEvent) -> bool:
-	if event is InputEventMouseMotion and section==5 and modal.is_empty():
-		var item:String=hit(event.position/units).get("id","")
-		if item in ["key","pad"]:bind_pad=item=="pad"
 	if modal=="bind":
 		if not event.is_pressed() or event.is_echo(): return true
 		if event is InputEventKey and (event.keycode==KEY_ESCAPE or event.physical_keycode==KEY_ESCAPE):
@@ -305,11 +317,10 @@ func back() -> void:
 func _confirm(id: String) -> void:
 	message = ""
 	_drag=""
-	_held=Vector2i.ZERO
+	reset_navigation()
 	choice=0
 	modal=id
 	areas.clear()
-	hovered=""
 	if id=="video": choice=1
 	effect("submit")
 
@@ -320,8 +331,7 @@ func _end_modal() -> void:
 		message_t=0.
 	modal=""
 	areas.clear()
-	_held=Vector2i.ZERO
-	hovered=""
+	reset_navigation()
 
 
 func _rollback() -> void:

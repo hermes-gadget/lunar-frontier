@@ -11,78 +11,83 @@ const CHART:=preload("res://assets/identity/landing_chart.webp")
 const INTERIOR:=preload("res://assets/identity/inspection_interior.webp")
 const FREIGHT:=preload("res://assets/identity/inspection_freight.webp")
 const DESCRIPTIONS:=[
-	"Land alone. Mine ore, build a shelter and automate your factory. Supply a crew and launch a tanker.",
-	"Every design is unlocked. You still have to supply power, air and freight to keep the factory running."]
+	"Gather ore and build your first shelter. Automate production, bring a crew to the Moon and launch a tanker to Mars.",
+	"Build with every design unlocked. Supply power, air and freight to keep your settlement running."]
 const SCALE:=16000.
 
 static func expedition(b)->void:
-	var frame:=F.frame(b,Vector2(1736.,980.))
-	b.draw_rect(frame,D.PAPER)
-	b.draw_rect(Rect2(frame.position,Vector2(frame.size.x,108.)),D.DARK)
-	var top:=frame.position+Vector2(38.,53.)
-	F.mark(b,"locator",top+Vector2.RIGHT*26.,52.,D.PAPER)
-	b.copy(top+Vector2.RIGHT*73.,"New expedition",54,D.LIGHT,D.TITLE)
-	b.copy(Vector2(frame.end.x-39.,top.y),"1 / 2     Choose a mode",25,D.PAPER,b.strong,1.)
-	var width:=frame.size.x*.5
-	for i in 2:
-		var rect:=Rect2(frame.position+Vector2(i*width,108.),Vector2(width,frame.size.y-306.))
-		_mode(b,rect,i)
-	var strip:=Rect2(frame.position.x+37.,frame.end.y-187.,frame.size.x-74.,81.)
+	var frame:=F.frame(b,Vector2(1740.,971.))
+	var scene:=frame.grow_individual(0.,0.,0.,-118.)
+	var campaign:bool=b._scheme==0
+	var photo:=scene.grow_individual(-scene.size.x*.30,0.,0.,0.)
+	b.draw_rect(scene,F.RECESS)
+	F.photo(b,photo,INTERIOR if campaign else FREIGHT)
+	# The selector sits in the shadow of a single, full-height preview.
+	var shade:=Rect2(photo.position,Vector2(photo.size.x*.13,photo.size.y))
+	b.draw_rect(shade,F.RECESS)
+	b.fade(Rect2(shade.end.x,photo.position.y,photo.size.x*.31,photo.size.y),F.RECESS,Color(F.RECESS,0.))
+	var w:=floorf(scene.size.x*.427)
+	var p:=scene.position+Vector2(51.,55.)
+	b.copy(p,"New expedition    /    1 of 2",26,D.SILVER,b.strong)
+	b.copy(p+Vector2.DOWN*85.,"Choose a mode",70,D.LIGHT,D.TITLE)
+	var control:=Rect2(p+Vector2.DOWN*160.,Vector2(w,97.))
+	b.draw_rect(control.grow(5.),Color("060e11"))
+	for i in 2:_mode(b,Rect2(control.position+Vector2.RIGHT*w*.5*i,Vector2(w*.5,control.size.y)),i)
+	p.y=control.end.y+46.
+	p.x+=D.key(b,p,"LB   RB" if b.inputs.pad else "Q   E",true)+13.
+	b.copy(p,"Switch mode",24,D.PAPER,b.strong)
+	p=Vector2(control.position.x,p.y+88.)
+	b.paragraph(p,DESCRIPTIONS[b._scheme],28,w-11.,D.LIGHT,null,1.32)
+	var strip:=Rect2(p.x,scene.end.y-144.,w,99.)
+	D.rule(b,strip.position-Vector2.DOWN*13.,w,D.STEEL)
 	var y:=strip.get_center().y
-	D.rule(b,strip.position-Vector2.DOWN*11.,strip.size.x,D.RULE)
-	if b._scheme==1:
+	if campaign:
+		F.mark(b,"orders",Vector2(p.x+20.,y),44.,F.SAFETY)
+		b.copy(Vector2(p.x+63.,y-21.),"Nine eras",34,D.LIGHT,D.TITLE)
+		D.fit(b,Vector2(p.x+63.,y+22.),"Keep building after launch.",25,w-63.,D.PAPER)
+	else:
 		b.area(strip,"unlimited",1)
 		var focus:bool=b.selected==1
-		var ink:=D.LIGHT if focus else D.INK
-		if focus or b.hovered=="unlimited":b.draw_rect(strip,D.INK if focus else D.LIGHT)
-		F.mark(b,"inventory",Vector2(strip.position.x+35.,y),41.,ink)
-		b.copy(Vector2(strip.position.x+78.,y),"Unlimited construction materials",26,ink,b.strong)
-		var on:bool=b._unlimited
-		var rail:=Rect2(strip.end.x-112.,y-20.,90.,40.)
-		b.draw_rect(rail,D.GREEN if on else D.STEEL)
-		b.draw_rect(Rect2(rail.position+Vector2(47. if on else 5.,5.),Vector2(38.,30.)),D.LIGHT)
-		b.copy(Vector2(rail.position.x-24.,y),"On" if on else "Off",25,ink,b.strong,1.)
+		var ink:=D.INK if focus else D.LIGHT
+		if focus:b.draw_rect(strip,D.PAPER)
+		elif b.hovered=="unlimited":b.draw_rect(strip,D.LIFT)
+		F.mark(b,"inventory",Vector2(p.x+34.,y),40.,ink)
+		b.copy(Vector2(p.x+70.,y-19.),"Unlimited",32,ink,D.TITLE)
+		b.copy(Vector2(p.x+70.,y+20.),"Building materials",24,ink)
+		F.toggle(b,Vector2(strip.end.x-64.,y),b._unlimited,b.hovered=="unlimited",b.pressed("unlimited"),ink)
+	var base:=Rect2(scene.position.x,scene.end.y,scene.size.x,118.)
+	b.draw_rect(base,D.PAPER)
+	var footer:=base.grow_individual(-42.,-24.,-39.,-24.)
+	F.action(b,Rect2(footer.position,Vector2(172.,70.)),"Back","back","B" if b.inputs.pad else "Esc")
+	var cue:=Vector2(footer.position.x+219.,footer.get_center().y)
+	var key:="A" if b.inputs.pad else "Enter"
+	var name:="Campaign" if campaign else "Sandbox"
+	var focus:String=b._tabs[b.selected]
+	if focus in ["mode","unlimited"]:
+		cue.x+=D.key(b,cue,key)+13.
+		b.copy(cue,"Choose "+name if focus=="mode" else "Toggle materials",25,D.INK,b.strong)
 	else:
-		F.mark(b,"orders",Vector2(strip.position.x+28.,y),41.,D.INK)
-		b.copy(Vector2(strip.position.x+71.,y),"Nine eras",31,D.INK,D.TITLE)
-		b.copy(Vector2(strip.position.x+241.,y),"Keep building after the departure for Mars.",24,D.NOTE)
-	var foot:=Rect2(strip.position.x,frame.end.y-91.,strip.size.x,65.)
-	D.rule(b,foot.position-Vector2.DOWN*11.,foot.size.x,D.RULE)
-	F.action(b,Rect2(foot.position,Vector2(185.,65.)),"Back","back","B" if b.inputs.pad else "Esc")
-	var p:=Vector2(foot.position.x+254.,foot.get_center().y)
-	p.x+=D.key(b,p,"LB  RB" if b.inputs.pad else "Q  E")+14.
-	b.copy(p,"Change mode",22,D.NOTE)
-	if b.selected<b._tabs.find("start"):
-		var key:="A" if b.inputs.pad else "Enter"
-		var action:=Vector2(foot.end.x-672.,p.y)
-		action.x+=D.key(b,action,key)+12.
-		b.copy(action,"Toggle" if b._tabs[b.selected]=="unlimited" else "Confirm mode",22,D.NOTE)
-	var primary:=Rect2(foot.end-Vector2(363.,65.),Vector2(363.,65.))
-	F.action(b,primary,"Select district","start","A" if b.inputs.pad else "Enter")
+		F.mark(b,"checkmark",cue+Vector2.RIGHT*16.,33.,D.GREEN)
+		b.copy(cue+Vector2.RIGHT*47.,name+" selected",25,D.INK,b.strong)
+	F.action(b,Rect2(footer.end-Vector2(403.,70.),Vector2(403.,70.)),"Next   /   Landing site","start",key)
 
 static func _mode(b,r:Rect2,index:int)->void:
-	var campaign:=index==0
-	var id:="campaign" if campaign else "sandbox"
+	var id:="campaign" if index==0 else "sandbox"
 	var active:bool=b._scheme==index
 	var focus:bool=b.selected==0 and active
 	var hover:bool=b.hovered==id
 	b.area(r,id,0)
-	var summary:=209. if r.size.y>=606. else 191.
-	var image:=r.grow_individual(0.,0.,0.,-summary)
-	F.photo(b,image,INTERIOR if campaign else FREIGHT)
-	if not active:b.draw_rect(image,Color("09131a22") if hover else Color("09131a5c"))
-	var sheet:=Rect2(r.position.x,image.end.y,r.size.x,summary)
-	if active or hover:b.draw_rect(sheet,D.LIGHT if active else D.FAINT)
-	if campaign:b.draw_rect(Rect2(r.end.x-1.,r.position.y,2.,r.size.y),D.RULE)
-	if active:D.rule(b,sheet.position-Vector2.DOWN*3.,sheet.size.x,D.ORANGE,8.)
-	var p:=sheet.position+Vector2(39.,55.)
-	var ink:=D.INK if active else D.NOTE
-	b.copy(p,"Campaign" if campaign else "Sandbox",46,ink,D.TITLE)
-	var button:=Vector2(sheet.end.x-57.,p.y)
-	b.draw_circle(button,21.,D.INK if active else D.NOTE,active,3. if not active else -1.,true)
-	if active:F.mark(b,"check",button,34.,D.LIGHT)
-	if focus or hover:b.draw_circle(button,29.,D.ORANGE,false,3.,true)
-	b.paragraph(p+Vector2.DOWN*57.,DESCRIPTIONS[index],24,r.size.x-78.,ink,null,1.27)
+	var cap:=r.grow(-3.)
+	var ink:=D.INK if active else D.LIGHT
+	b.draw_rect(cap,F.COPPER if active else D.STEEL if hover else D.LIFT)
+	if active:
+		b.draw_rect(cap.grow_individual(0.,0.,0.,-6.),D.LIGHT)
+		if focus:D.rule(b,cap.position,cap.size.x,D.ORANGE,7.)
+	var p:=Vector2(r.position.x+40.,r.get_center().y-2.)
+	b.draw_circle(p,17.,ink,active,-1. if active else 2.8,true)
+	if active:F.mark(b,"checkmark",p,29.,D.LIGHT)
+	if hover:b.draw_circle(p,24.,D.ORANGE,false,3.,true)
+	D.fit(b,p+Vector2.RIGHT*35.,"Campaign" if index==0 else "Sandbox",39,r.size.x-86.,ink,D.TITLE)
 
 static func district(b)->void:
 	var pages:=F.spread(b,Vector2(1750.,1000.),.476)

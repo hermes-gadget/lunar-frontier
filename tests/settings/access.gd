@@ -160,6 +160,12 @@ func bind_controls() -> void:
 	check(ctl.keys.survey==KEY_B and ctl.keys.build==KEY_G,"Keyboard collision resolved")
 	check("Construction moved" in panel.message,"Successful remap clears the previous error")
 	await layout_sample("swaps")
+	row("pause")
+	var offset:int=panel.first
+	pad(JOY_BUTTON_LEFT_SHOULDER)
+	pad(JOY_BUTTON_RIGHT_SHOULDER)
+	check(panel.rows[panel.selected]=="pause" and panel.first==offset,"Returning to Controls restores the scrolled action")
+	check(not panel.bind_pad,"Returning by shoulder preserves the edited keyboard column")
 	pad(JOY_BUTTON_X)
 	check(home.visible and home._tabs[home.selected]=="settings","Apply returns to Settings entry")
 
@@ -187,6 +193,8 @@ func customise() -> void:
 	for i in 5:pad(JOY_BUTTON_DPAD_RIGHT)
 	row("contrast")
 	pad(JOY_BUTTON_A)
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	check(prefs.data.contrast,"Holding right cannot toggle an enabled switch off")
 	row("color_mode")
 	for i in 2:pad(JOY_BUTTON_DPAD_RIGHT)
 	row("subtitles")

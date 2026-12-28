@@ -28,6 +28,9 @@ var _grab:=-1.
 var _range:=0
 var _row_anchor:=0
 var _wheel_remainder:=0.
+var _pressed_id:=""
+var _pressed_row:=-1
+var _pressed_until:=0.
 
 
 func attach(controls: Inputs, mixer: Audio) -> void:
@@ -46,13 +49,23 @@ func reset_navigation() -> void:
 	_clear_pointer()
 	_grab=-1.
 	_wheel_remainder=0.
+	_pressed_id=""
 
 
 func _clear_pointer() -> void:
 	hovered=""
 	_pointed=-1
 	_preview_at=-1.
-	_last_mouse=Vector2(-100,-100)
+	# Retain the last physical position. Some backends send another motion
+	# sample on a device switch, even with the mouse completely stationary.
+
+
+func preview_on_hover(_id:String)->bool:
+	return true
+
+
+func pressed(id:String,row:=-1)->bool:
+	return id==_pressed_id and clock<_pressed_until and (row<0 or _pressed_row==row)
 
 
 func close_shortcut(event: InputEvent, op: String, reserved: Array = []) -> bool:
@@ -230,6 +243,9 @@ func _pointer_action(item:Dictionary) -> void:
 			_grab=_thumb.size.y*.5
 			_drag_list(pointer)
 		_:
+			_pressed_id=item.id
+			_pressed_row=item.i
+			_pressed_until=clock+.14
 			if item.i>=0:choose(item.i)
 			accept(item.id,pointer)
 
@@ -253,7 +269,7 @@ func feed(event: InputEvent) -> void:
 		hovered = item.get("id","")
 		_pointed=item.get("i",-1)
 		_preview_at=-1.
-		if _pointed>=0 and _pointed!=selected:
+		if _pointed>=0 and _pointed!=selected and preview_on_hover(hovered):
 			_held=Vector2i.ZERO
 			if preview_delay>0.:_preview_at=clock+preview_delay
 			else:choose(_pointed)
@@ -263,6 +279,7 @@ func feed(event: InputEvent) -> void:
 		_held=Vector2i.ZERO
 		_preview_at=-1.
 		pointer=event.position/units
+		_last_mouse=event.position
 		if event.button_index==MOUSE_BUTTON_RIGHT: back()
 		elif event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
 			var direction:=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1

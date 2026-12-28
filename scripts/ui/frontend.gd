@@ -23,13 +23,13 @@ var archive: Archive
 var art: Texture2D
 var page := ""
 var parent_page := "title"
-var previous_page := ""
-var previous_index := 0
+var _return_id := ""
 var _before_dialog := 0
 var _confirm_type := ""
 var _arg := ""
 var _tabs: Array = []
 var _entries: Array[Dictionary] = []
+var _slot_pinned:=false
 var _top := 0
 var _capacity := 6
 var latest := ""
@@ -82,14 +82,14 @@ func show_home(paused := false, at := 0) -> void:
 
 func open_sheet(which: String) -> void:
 	if which!="district":
-		previous_index=selected
-		previous_page=page
+		_return_id=which
 	page=which
 	_top=0
 	# A slot owns an action in the footer. Keep its target while the pointer
 	# travels over other rows. Direct clicks and digital input stay immediate.
 	preview_delay=SLOT_DWELL if which in ["load","save"] else 0.
 	if which in ["load","save"]:
+		_slot_pinned=false
 		_entries=archive.list_slots(which=="save")
 		_tabs=[]
 		for item in _entries: _tabs.append(item.key)
@@ -137,6 +137,12 @@ func intercept(event: InputEvent) -> bool:
 	return false
 
 
+func preview_on_hover(id:String)->bool:
+	# Only the survey and the archive have a live inspection view. Hovering
+	# an action, mode or checkbox does not move the Enter / A destination.
+	return (page in ["save","load"] and not _slot_pinned) or (page=="district" and id.begins_with("site"))
+
+
 func move_focus(direction: Vector2i) -> void:
 	if not _confirm_type.is_empty():
 		choose(int(direction.x>0 or direction.y>0))
@@ -151,12 +157,14 @@ func move_focus(direction: Vector2i) -> void:
 			effect()
 		return
 	if _tabs.is_empty() or direction.y==0: return
+	if page in ["save","load"]:_slot_pinned=true
 	choose(wrapi(selected+direction.y,0,_tabs.size()))
 	_scroll()
 
 
 func scroll_list(step:int) -> void:
 	if not _confirm_type.is_empty() or _tabs.is_empty():return
+	if page in ["save","load"]:_slot_pinned=false
 	if page in ["save","load"] and _entries.size()>_capacity:
 		pan_to(_top+step,selected-_top)
 	else:choose(clampi(selected+step,0,_tabs.size()-1))
@@ -178,15 +186,16 @@ func _scroll() -> void:
 func change_tab(direction: int) -> void:
 	if page=="new" and _confirm_type.is_empty(): _select_scheme(1-_scheme)
 	elif page in ["load","save"] and _confirm_type.is_empty():
+		_slot_pinned=true
 		choose(clampi(selected+direction*_capacity,0,_tabs.size()-1))
 		_scroll()
 
 
-func _select_scheme(index: int) -> void:
+func _select_scheme(index: int, accepted:=false) -> void:
 	_scheme = index
 	_tabs=["mode","unlimited","start","back"] if index else ["mode","start","back"]
-	selected=0
-	effect()
+	selected=_tabs.find("start") if accepted else 0
+	if not accepted:effect()
 
 
 func _ask(action: String, arg := "") -> void:
@@ -216,6 +225,9 @@ func accept(target := "", _point := Vector2.ZERO) -> void:
 	effect("submit")
 	if page in ["load","save"]:
 		if selected>=_entries.size(): return
+		# Pin digital targets and retries. A passive pointer may still
+		# inspect a fresh list, but cannot silently redirect a later Enter.
+		_slot_pinned=true
 		var save := _entries[selected]
 		if page=="load" and not save.valid:
 			tip("This colony has no readable checkpoint.")
@@ -230,8 +242,8 @@ func accept(target := "", _point := Vector2.ZERO) -> void:
 		"quit","rescue","title": _ask(item)
 		"mode":
 			choose(_tabs.find("start"))
-		"campaign": _select_scheme(0)
-		"sandbox": _select_scheme(1)
+		"campaign","sandbox":
+			_select_scheme(int(item=="sandbox"),true)
 		"unlimited": _unlimited=not _unlimited
 		"start": open_sheet("district")
 		"site0","site1","site2","site3","site4":
@@ -258,7 +270,9 @@ func back() -> void:
 			clear_page(_tabs.find("start"))
 		"title": _ask("quit")
 		"pause": command.emit("resume","")
-		_: show_home(parent_page=="pause",previous_index)
+		_:
+			show_home(parent_page=="pause")
+			selected=maxi(0,_tabs.find(_return_id))
 
 
 func _draw() -> void:

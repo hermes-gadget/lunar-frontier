@@ -7,66 +7,78 @@ const Programme:=preload("res://scripts/frontier/ui/programme_view.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Section:=preload("res://scripts/ui/landing_section.gd")
 
+const SYMBOL:={"continue":"recent","new":"locator","load":"withdraw","settings":"settings",
+	"credits":"crew","quit":"stop","resume":"play","save":"deposit","rescue":"clinic","title":"home"}
+
 static func home(b)->void:
 	var pause:bool=b.page=="pause"
 	var latest:bool=not pause and not b.recent.is_empty()
 	var w:float=b.span.x
 	var h:float=b.span.y
-	var x:=clampf(w*.069,89.,204.)
-	if not b.reduction:x-=11.*(1.-smoothstep(0.,.24,b.page_time))
-	var logo_w:=minf(701.,minf(w*.348,h*.627))
-	var logo_h:=logo_w*215./774.
-	var row:=clampf(h*(.063 if pause else .068),58.,78.)
-	var width:=clampf(logo_w*.80,420.,557.)
-	var bottom:=h-clampf(h*.072,59.,93.)
-	var extra:=38. if latest else 0.
-	var count:int=b._tabs.size()
-	var top:=minf(h*(.406 if pause else .435),bottom-65.-row*count-extra)
-	# The command column sits in the shadow of the ridge. Preserve the
-	# photograph's highlights on the airlock, wheels and near-side terrain.
-	var edge:=x+width*.54
-	var end:=minf(w*.67,x+maxf(width,logo_w)*1.34)
-	b.fade(Rect2(0.,0.,edge,h),Color("02070af4"),Color("071014c4"))
-	b.fade(Rect2(edge,0.,end-edge,h),Color("071014c4"),Color("07101400"))
-	b.veil(Rect2(0.,h*.18,end,h*.82),Vector2.DOWN,.65)
+	var x:=clampf(w*.061,68.,190.)
+	var logo_w:=minf(701.,minf(w*.357,h*.624))
+	var width:=clampf(logo_w*.82,488.,565.)
+	var row:=clampf(h*(.073 if pause else .077),64.,86.)
+	var bottom:=h-clampf(h*.069,54.,91.)
+	var top:=minf(h*(.271 if pause else .424),bottom-73.-row*b._tabs.size()-(37. if latest else 0.)-25.)
 	if pause:
-		b.fade(Rect2(0.,0.,w,h*.25),Color("04080cf2"),Color("04080c00"),true)
-		b.fade(Rect2(0.,h*.63,w,h*.37),Color("04080c00"),Color("04080cef"),true)
-		var origin:=Vector2(x,top-minf(h*.166,197.))
-		b.badge(origin+Vector2.RIGHT*43.,43.,D.LIGHT,D.ORANGE)
-		b.copy(origin+Vector2.RIGHT*112.,"Paused",84,D.LIGHT,D.TITLE)
-		D.fit(b,origin+Vector2.DOWN*92.,b.readout,26,width,D.PAPER,b.strong)
+		# Leave the right-hand view of the actual parked world unobstructed.
+		x=minf(x,96.)
+		var edge:=x*2.+width
+		b.draw_rect(Rect2(0.,0.,edge,h),Color("101d23f3"))
+		b.fade(Rect2(edge,0.,118.,h),Color("04080c85"),Color("04080c00"))
+		var p:=Vector2(x,top-144.)
+		F.mark(b,"pause",p+Vector2.RIGHT*33.,70.,F.SAFETY)
+		b.copy(p+Vector2.RIGHT*89.,"Paused",80,D.LIGHT,D.TITLE)
+		D.fit(b,p+Vector2.DOWN*76.,b.readout,27,width,D.PAPER,b.strong)
+		D.rule(b,Vector2(x,top-22.),width,D.STEEL)
 	else:
-		var y:=maxf(43.,top-logo_h-clampf(h*.109,72.,136.))
-		# Ultrawide cropping lifts the illuminated ridge behind the wordmark.
+		var edge:=x+width*.49
+		var end:=minf(w*.67,x+maxf(width,logo_w)*1.34)
+		b.fade(Rect2(0.,0.,edge,h),Color("02070af4"),Color("071014d9"))
+		b.fade(Rect2(edge,0.,end-edge,h),Color("071014d9"),Color("07101400"))
+		b.veil(Rect2(0.,h*.18,end,h*.82),Vector2.DOWN,.71)
 		if w>1.94*h:b.veil(Rect2(0.,0.,end*1.34,h*.85),Vector2.ZERO,.37)
+		var logo_h:=logo_w*215./774.
+		var y:=maxf(34.,top-logo_h-clampf(h*.102,67.,126.))
 		b.draw_texture_rect(WORDMARK,Rect2(x,y,logo_w,logo_h),false)
 	var labels:Dictionary=b.PAUSE if pause else b.FRONT
-	for i in count:
+	for i in b._tabs.size():
 		var id:String=b._tabs[i]
+		if id==("rescue" if pause else "settings"):
+			D.rule(b,Vector2(x,top+12.),width,D.STEEL)
+			top+=25.
 		var detail:bool=latest and i==0
-		var area:=Rect2(x-53.,top,width+53.,row+(extra if detail else 0.))
-		var active:bool=b._confirm_type.is_empty() and b.selected==i
-		_command(b,area,id,labels[id],i,active,detail)
+		var area:=Rect2(x,top,width,row+(37. if detail else 0.))
+		_command(b,area,id,labels[id],i,detail)
 		top=area.end.y
-	var key:=("B" if b.inputs.pad else "Esc") if pause else ("A" if b.inputs.pad else "Enter")
-	var cap:=D.key(b,Vector2(x,bottom),key,true)
-	b.copy(Vector2(x+cap+12.,bottom),"Resume" if pause else "Select",22,D.PAPER,b.strong)
-	if not pause:b.copy(Vector2(x+minf(width,389.),bottom),"v"+b.build_version,21,D.SILVER,b.strong,1.)
+	if pause:
+		var cap:=D.key(b,Vector2(x,bottom),"B" if b.inputs.pad else "Esc",true)
+		b.copy(Vector2(x+cap+12.,bottom),"Resume",24,D.PAPER,b.strong)
+	else:
+		b.copy(Vector2(x,bottom),"v"+b.build_version,23,D.SILVER,b.strong)
 
-static func _command(b,r:Rect2,id:String,label:String,i:int,active:bool,detail:bool)->void:
-	# The marker, caption and save metadata all belong to one large target.
+static func _command(b,r:Rect2,id:String,label:String,i:int,detail:bool)->void:
 	b.area(r,id,i)
-	var at:=Vector2(r.position.x+53.,r.get_center().y-(19. if detail else 0.))
+	var active:bool=b.selected==i
+	var hot:bool=b.hovered==id
+	var ink:=D.INK if active else D.LIGHT
+	var at:=Vector2(r.position.x+73.,r.get_center().y-(18. if detail else 0.))
 	if active:
-		var points:=PackedVector2Array()
-		for p in [Vector2(-47.,-14.),Vector2(-17.,0.),Vector2(-47.,14.),Vector2(-40.,0.)]:points.append(at+p)
-		b.draw_colored_polygon(points,D.ORANGE)
-	D.fit(b,at,label,52 if active else 43,r.size.x-60.,D.LIGHT if active else Color("c2cccd"),D.TITLE)
+		b.draw_rect(r.grow_individual(0.,-3.,0.,-3.),D.LIGHT)
+		b.draw_rect(Rect2(r.position+Vector2.DOWN*3.,Vector2(10.,r.size.y-6.)),D.ORANGE)
+		var key:="A" if b.inputs.pad else "Enter"
+		var width:=maxf(37.,b.measure(key,22,b.strong)+20.)
+		var cap:=Rect2(r.end.x-width-17.,at.y-18.,width,36.)
+		b.draw_rect(cap,D.INK)
+		b.copy(cap.get_center(),key,22,D.LIGHT,b.strong,.5)
+	elif hot:b.draw_rect(r.grow_individual(0.,-3.,0.,-3.),D.LIFT)
+	F.mark(b,SYMBOL[id],Vector2(r.position.x+41.,at.y),36.,ink if active else F.SAFETY if hot else D.SILVER)
+	D.fit(b,at,label,42,r.size.x-169.,ink,D.TITLE)
 	if detail:
 		var slot:Dictionary=b.recent
 		var text:String=slot.sector+"    /    "+("Backup" if slot.backup else b.Archive.duration(slot.seconds))
-		D.fit(b,at+Vector2.DOWN*42.,text,23,r.size.x-60.,D.PAPER if active else D.SILVER,b.strong)
+		D.fit(b,at+Vector2.DOWN*41.,text,24,r.size.x-86.,D.NOTE if active else D.SILVER,b.strong)
 
 static func ask(b)->void:
 	var action:String=b._confirm_type
@@ -200,109 +212,82 @@ static func slots(b)->void:
 	var n:int=b._entries.size()
 	var chosen:int=b.selected if b._confirm_type.is_empty() else b._before_dialog
 	var slot:Dictionary=b._entries[chosen] if chosen>=0 and chosen<n else {}
-	var pages:=F.spread(b,Vector2(1672.,967.),.33)
-	var spine:Rect2=pages[0]
-	var body:Rect2=pages[1]
-	var count:="%02d / %02d"%[chosen+1,n] if n else ""
-	var source:="Manual saves" if saving else "Colony archive"
-	D.heading(b,body,source,"Save game" if saving else "Load game",count)
-	_record(b,spine,slot,saving)
-	var cells:=body.grow_individual(0.,-137.,0.,-96.)
-	b._capacity=maxi(6,floori(cells.size.y/82.))
+	var frame:=F.frame(b,Vector2(1630.,953.))
+	b.draw_rect(frame,D.PAPER)
+	var note:String="Current colony    /    "+b.readout if saving else "Newest first"
+	F.header(b,Rect2(frame.position,Vector2(frame.size.x,107.)),"deposit" if saving else "withdraw",
+			"Save game" if saving else "Load game",note)
+	var cells:=frame.grow_individual(-32.,-171.,-32.,-117.)
+	b._capacity=maxi(6,floori(cells.size.y/84.))
 	if b._confirm_type.is_empty():b._scroll()
-	var h:=minf(123.,cells.size.y/maxi(1,mini(n,b._capacity)))
+	var h:=minf(114.,cells.size.y/maxi(1,mini(n,b._capacity)))
 	var scroll:bool=n>b._capacity
-	var width:=cells.size.x-(52. if scroll else 0.)
-	if scroll:b.scrollbar(Rect2(cells.end.x-41.,cells.position.y,41.,cells.size.y),b._top,b._capacity,n)
-	if not n:b.copy(cells.position+Vector2(0.,42.),"No saved colonies found.",25,D.NOTE)
+	var width:=cells.size.x-(60. if scroll else 0.)
+	if scroll:b.scrollbar(Rect2(cells.end.x-48.,cells.position.y,48.,cells.size.y),b._top,b._capacity,n)
+	var headings:=["Checkpoint","District","Mode and era","Elapsed","Saved"]
+	for j in headings.size():
+		var p:=cells.position+Vector2(_column(width,j),-31.)
+		b.copy(p,headings[j],24,D.NOTE,b.strong)
+	if not n:
+		b.copy(cells.position+Vector2(0.,42.),"No saved colonies found.",26,D.NOTE)
+		return
 	for i in range(b._top,mini(b._top+b._capacity,n)):
 		var item:Dictionary=b._entries[i]
 		var box:=Rect2(cells.position+Vector2.DOWN*(i-b._top)*h,Vector2(width,h))
 		b.area(box,item.key,i)
-		if b.hovered==item.key and i!=chosen:b.draw_rect(box,D.FAINT)
 		_row(b,box,item,i==chosen)
 	if slot.is_empty():return
 	if not saving and slot.valid and n<=3:
 		_sector(b,cells.grow_individual(0.,-n*h-22.,0.,-14.),slot.sector)
 	D.rule(b,Vector2(cells.position.x,cells.end.y),cells.size.x)
-	var y:=body.end.y-65.
-	var p:=Vector2(body.position.x,y+33.)
+	var p:=Vector2(cells.position.x,cells.end.y+58.)
 	p.x+=D.key(b,p,"↑  ↓")+11.
-	b.copy(p,"Select",22,D.NOTE)
+	b.copy(p,"Select",24,D.NOTE)
 	if scroll:
-		p.x+=97.
+		p.x+=113.
 		p.x+=D.key(b,p,"LB  RB" if b.inputs.pad else "Q  E")+11.
-		b.copy(p,"Page",22,D.NOTE)
+		b.copy(p,"Page",24,D.NOTE)
 	if saving or slot.valid:
 		var caption:=slot_action(b,slot,saving)
-		if saving and slot.exists:caption+="…"
-		var size:=minf(436.,body.size.x-(345. if scroll else 175.))
-		var button:=Rect2(body.end.x-size,y,size,65.)
+		if (saving and slot.exists) or (not saving and b.parent_page=="pause"):caption+="…"
+		var button:=Rect2(cells.end+Vector2(-472.,23.),Vector2(472.,70.))
 		b.area(button,slot.key,chosen)
-		F.command(b,button,caption,slot.key,true,"A" if b.inputs.pad else "Enter")
+		F.primary(b,button,caption,slot.key,"A" if b.inputs.pad else "Enter")
+	else:b.copy(Vector2(cells.end.x,p.y),"No readable checkpoint",25,D.RED,b.strong,1.)
+
+static func _column(width:float,i:int)->float:
+	return floorf(25.+(width-46.)*[0.,.198,.44,.694,.844][i])
 
 static func _row(b,r:Rect2,slot:Dictionary,active:bool)->void:
 	if active:
 		b.draw_rect(r,D.LIGHT)
-		b.draw_rect(Rect2(r.position,Vector2(7.,r.size.y)),D.ORANGE)
+		b.draw_rect(Rect2(r.position,Vector2(8.,r.size.y)),D.ORANGE)
+	elif b.hovered==slot.key:b.draw_rect(r,D.FAINT)
 	D.rule(b,r.position,r.size.x,D.RULE)
 	var label:String=b.Archive.NAMES[slot.key]
-	var p:=Vector2(r.position.x+22.,r.get_center().y)
-	var x:=floorf(r.size.x*.252)
-	var width:=r.size.x-x-203.
+	var y:=r.get_center().y
+	var x:Array=[]
+	for i in 5:x.append(r.position.x+_column(r.size.x,i))
+	var name:=Vector2(x[0],y)
+	var p:=Vector2(x[1],y)
+	var backup:bool=slot.valid and slot.backup
+	D.fit(b,name-Vector2.DOWN*(15. if backup else 0.),label,32,x[1]-x[0]-16.,D.INK,D.TITLE)
+	if backup:b.copy(name+Vector2.DOWN*18.,"Backup",22,D.RED,b.strong)
 	if not slot.valid:
-		D.fit(b,p,label,29,x-14.,D.INK,D.TITLE)
-		D.fit(b,p+Vector2.RIGHT*x,"Unreadable file" if slot.exists else "Empty",23,width,D.RED if slot.exists else D.NOTE)
-		if active:F.mark(b,"deposit" if not slot.exists else "warning",Vector2(r.end.x-39.,p.y),36.,D.INK)
+		F.mark(b,"warning" if slot.exists else "deposit",p+Vector2.RIGHT*16.,33.,D.RED if slot.exists else D.NOTE)
+		b.copy(p+Vector2.RIGHT*49.,"Unreadable file" if slot.exists else "Empty",25,D.RED if slot.exists else D.NOTE)
 		return
-	var mode:="Sandbox" if slot.creative else "Campaign"
-	if slot.backup:mode="Backup"
-	D.fit(b,p-Vector2.DOWN*17.,label,29,x-15.,D.INK,D.TITLE)
-	b.copy(p+Vector2.DOWN*17.,mode,21,D.RED if slot.backup else D.NOTE)
-	D.fit(b,p+Vector2(x,-17.),slot.sector,27,width,D.INK,b.strong)
-	D.fit(b,p+Vector2(x,17.),slot.order,22,width,D.NOTE)
-	b.copy(Vector2(r.end.x-20.,p.y-17.),slot.date.left(10),23,D.INK,b.strong,1.)
-	b.copy(Vector2(r.end.x-20.,p.y+17.),slot.date.right(8),21,D.NOTE,null,1.)
-
-static func _record(b,r:Rect2,slot:Dictionary,saving:bool)->void:
-	var p:=r.position+Vector2.DOWN*27.
-	var name:String=b.Archive.NAMES[slot.key] if slot else "Archive"
-	F.mark(b,"deposit" if saving else "withdraw",p+Vector2.RIGHT*23.,49.,D.PAPER)
-	D.fit(b,p+Vector2.RIGHT*67.,name,46,r.size.x-70.,D.LIGHT,D.TITLE)
-	D.rule(b,r.position+Vector2.DOWN*69.,r.size.x,D.STEEL,2.)
-	if slot.is_empty():return
-	var d:=minf(r.size.x*.67,r.size.y*.345)
-	var center:=Vector2(r.get_center().x,r.position.y+r.size.y*.355)
-	var image:=Rect2(center-Vector2.ONE*d*.5,Vector2.ONE*d)
-	var detail:=Vector2(center.x,r.position.y+r.size.y*.622)
-	if not slot.valid:
-		# Unrecorded colonies have an unnumbered patch, never a fake era.
-		var points:=PackedVector2Array()
-		for i in 8:points.append(center+Vector2.from_angle((i+.5)*TAU/8.)*d*.5)
-		for i in 8:b.draw_dashed_line(points[i],points[(i+1)%8],D.STEEL,3.,13.,true,true)
-		if slot.exists:F.mark(b,"warning",center,d*.55,Color("ffbb89"))
-		else:b.badge(center,d*.273,D.SILVER,D.ORANGE)
-		b.copy(detail,"Unreadable file" if slot.exists else "Empty slot",43,D.LIGHT,D.TITLE,.5)
-		var note:="Save your current expedition here." if saving else "No readable checkpoint."
-		if saving and slot.exists:note="Saving here will replace the damaged file."
-		b.paragraph(detail+Vector2.DOWN*55.,note,23,r.size.x,D.SILVER,null,1.28,.5)
-		if saving:
-			var y:=r.end.y-89.
-			D.rule(b,Vector2(r.position.x,y),r.size.x,D.STEEL)
-			b.copy(Vector2(center.x,y+31.),"Current colony",22,D.SILVER,null,.5)
-			D.fit(b,Vector2(center.x,y+71.),b.readout,24,r.size.x,D.LIGHT,b.strong,.5)
-		return
+	D.fit(b,p,slot.sector,26,x[2]-x[1]-16.,D.INK,b.strong)
 	var era:=Programme.Career.ERAS.find(slot.order)
-	if era<0:F.mark(b,"moon",center,d*.72,D.PAPER)
-	else:Programme.patch(b,image,era,false)
-	D.fit(b,detail,slot.sector,46,r.size.x,D.LIGHT,D.TITLE,.5)
-	var mode:="Sandbox" if slot.creative else "Campaign"
-	D.fit(b,detail+Vector2.DOWN*49.,mode+"   /   "+slot.order,24,r.size.x,D.SILVER,null,.5)
-	var line:=r.end.y-149.
-	D.rule(b,Vector2(r.position.x,line),r.size.x,D.STEEL)
-	b.copy(Vector2(center.x,line+32.),"Colony clock",22,D.SILVER,null,.5)
-	b.copy(Vector2(center.x,line+92.),b.Archive.duration(slot.seconds),52,D.LIGHT,D.TITLE,.5)
-	if slot.backup:b.copy(Vector2(center.x,r.end.y-9.),"Restoring from backup",22,Color("ffbb89"),b.strong,.5)
+	var at:=Vector2(x[2]+31.,y)
+	if era<0:F.mark(b,"moon",at,44.,D.INK)
+	else:Programme.patch(b,Rect2(at-Vector2.ONE*32.,Vector2.ONE*64.),era,false)
+	at.x+=47.
+	b.copy(at-Vector2.DOWN*16.,"Sandbox" if slot.creative else "Campaign",24,D.INK,b.strong)
+	D.fit(b,at+Vector2.DOWN*17.,slot.order,23,x[3]-at.x-13.,D.NOTE)
+	D.fit(b,Vector2(x[3],y),b.Archive.duration(slot.seconds),26,x[4]-x[3]-15.,D.INK,b.strong)
+	b.copy(Vector2(x[4],y-16.),slot.date.left(10),23,D.INK,b.strong)
+	b.copy(Vector2(x[4],y+17.),slot.date.right(8),23,D.NOTE)
 
 static func _relief(b,image:Rect2,index:int,metres:float)->Vector2:
 	var data:Array=b.landings[index]
