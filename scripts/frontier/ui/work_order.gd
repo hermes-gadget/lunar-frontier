@@ -70,7 +70,11 @@ static func populate(b)->void:
 			b.row("ramp","Hearth H01",w.career.advice(w),"","Mark ramp","","",b.TEXT,{"site":home})
 			b.row("seal_guide","First air","Liner, regulator and pressure test","","Guide")
 	elif not w.sandbox and w.career.era==1:
-		b.row("iron","Iron seam","Survey an industrial deposit","","Scan")
+		var fault:=FirstLine.outage(w.net)
+		if fault:
+			var caption:String="Shift clock" if fault.panel else fault.name+"   /   No power"
+			b.row("supply",caption,fault.label,"","Forecast" if fault.panel else "Wire" if fault.cable else "Inspect","","",b.WARN,{"outage":fault})
+		else:b.row("iron","Iron seam","Survey an industrial deposit","","Scan")
 		for key in Job.LINE:
 			var state:=_line_state(w,key)
 			var names:={"digger":"1 iron / 9 s","press":"1 frame / 18 s","depot":"Receive frames by belt","solar":"4.6 kW peak"}
@@ -97,6 +101,7 @@ static func focus_job(b)->void:
 		want="install" if Job.ready(w) else "part/"+Job.next_part(w)
 	elif not w.sandbox and w.career.era==1:
 		if w.job_design in Job.LINE:want="line/"+w.job_design
+		elif not b.rows.is_empty() and b.rows[0].id=="supply":want="supply"
 		elif w.career.outstanding().is_empty():want="orders"
 		elif w.career.counts.get("stored",0)>0:
 			want="basalt" if w.career.outstanding().get("tiles",0)>w.works.available(w.actor.position).get("tiles",0) else "handover"
@@ -121,7 +126,22 @@ static func _build(b,key:String)->void:
 
 static func invoke(b,id:String)->bool:
 	var w:Node=b.w
-	if id.begins_with("part/"):
+	if id=="supply":
+		var hint:Dictionary=b.current().details.get("outage",{})
+		if not hint or hint!=FirstLine.outage(w.net):
+			b.rebuild()
+			b.tip("The power reading changed")
+		elif hint.panel:
+			b.child("shift",{"array":hint.panel})
+			for i in b.rows.size():
+				if b.rows[i].id=="sunrise":b.choose(i);break
+		elif hint.cable:
+			b.close()
+			w.work.select("link","power")
+			var point:Vector3=w.net.port(hint.id,"power",true)
+			if point.distance_to(w.camera.position)<26.:w.work.start=hint.id
+		else:b.child("loads",{"id":hint.id})
+	elif id.begins_with("part/"):
 		var item:=id.trim_prefix("part/")
 		w.job_part=item
 		w.resume_recipe=""
@@ -256,7 +276,17 @@ static func _line(b,r:Rect2)->void:
 	var info:="Connect power, then belt iron into the press and frames into the depot."
 	if trace.get("digger",0) and not trace.get("depot",0):info="Iron feed connected. Run a belt from the press output to a depot input."
 	if made>0 and w.career.counts.get("stored",0)>0:info="For tiles, use basalt in your suit or choose the basalt process at a press."
-	b.paragraph(Vector2(x,y+7.),info,23,width,STEEL,null,1.2)
+	var fault:=FirstLine.outage(w.net)
+	if fault and b.current().id in ["supply","links","line/solar","line/"+fault.machine]:
+		info=fault.info
+	var remaining:=r.end.y-y-7.
+	var lines:PackedStringArray=b.wrap_text(info,23,width)
+	if lines.size()*28.>remaining:
+		var compact:="Power first. Belt iron to the press and frames to storage."
+		if made>0 and w.career.counts.get("stored",0)>0:compact="Make tiles from basalt in your suit or press."
+		if fault:compact="Use a power lead to join the separate grids." if fault.cable else fault.label
+		info=compact
+	b.paragraph(Vector2(x,y+3.),info,23,width,STEEL,null,1.2)
 
 static func draw(b)->void:
 	var w:Node=b.w
@@ -305,7 +335,7 @@ static func draw(b)->void:
 		elif e.details.has("machine"):machine(b,e.details.machine,pic)
 		elif e.id in ["mark","install","ramp"]:machine(b,"hearth",pic)
 		elif e.id=="basalt":Art.specimen(b,"tiles",pic.get_center(),size)
-		else:Mark.draw(b,{"iron":"scanner","handover":"deposit","seal_guide":"reference","current":"orders"}.get(e.id,e.id),pic.grow(-size*.22),MINT)
+		else:Mark.draw(b,{"supply":"power","iron":"scanner","handover":"deposit","seal_guide":"reference","current":"orders"}.get(e.id,e.id),pic.grow(-size*.22),MINT)
 		var name_x:=left+122.
 		var available:=span-122.-252.
 		D.fit(b,Vector2(name_x,point.y-15.),e.name,28,available,PAPER,b.strong)

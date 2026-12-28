@@ -53,6 +53,9 @@ static func draw(b,dock:float)->Rect2:
 			detail=kit.subtitle if kit.problem=="" else kit.problem
 			bill={}
 		elif kit.repeat_build:name+="    /    Repeat"
+		if has_site and kit.kind in w.daylight.SOLAR:
+			var sample:Vector3=kit._active.front().pos+Vector3.UP*w.works.cards[kit.kind].size.y*.7
+			name+="    /    "+("Sunlit" if w.daylight.light(w,sample)>0. else "Ridge shadow")
 		if w.marking_home and kit.kind=="hearth" and has_site and kit.problem=="":
 			stage="Free preview"
 			missing={}

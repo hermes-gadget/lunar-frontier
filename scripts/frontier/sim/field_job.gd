@@ -2,6 +2,7 @@ extends RefCounted
 ## The active bill is a view of local, spendable stock. Queued work is shown
 ## separately so it can never authorise placement or payment.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const FirstLine:=preload("res://scripts/frontier/sim/first_line.gd")
 const SHELL:=["frame","plate","tiles","seal","liner","regulator","cartridge"]
 const LINE:=["digger","press","depot","solar"]
 
@@ -111,6 +112,9 @@ static func foundations(w:Node)->Array:
 		return [w.works.cards[design].name,craft_control(w)+"   Craft "+w.item(part)+"   ×"+str(gap[part])]
 	if w.job_part=="tiles" and due.get("tiles",0)>near.get("tiles",0):
 		return field_step(w,"tiles",near,due)
+	var fault:=FirstLine.outage(w.net)
+	if fault and fault.panel and w.net.produced.get("frame",0)<12:
+		return ["Ridge shadow",log+"   Shift clock   ·   Check sunlight"]
 	if w.net.produced.get("ore",0)==0:
 		for m in w.net.machines.values():
 			if m.kind=="digger" and m.recipe=="ore":
@@ -121,6 +125,8 @@ static func foundations(w:Node)->Array:
 			if d.get("item")=="ore" and d.get("kind")=="seam" and w.actor.position.distance_to(d.pos)<26.:
 				return ["Build on the seam",log+"   Surface miner   ·   Choose a part"]
 		return ["Start the first line",log+"   Foundations   ·   Find an iron seam"]
+	if fault and w.net.produced.get("frame",0)<12:
+		return [fault.name+"   ·   No power",log+"   Check grid %03d"%fault.bus]
 	if w.career.counts.get("stored",0)>0 and due.get("tiles",0)>near.get("tiles",0):
 		var missing:int=due.tiles-near.get("tiles",0)
 		return ["Make %d more tile%s"%[missing,"" if missing==1 else "s"],"%s   Basalt recipes   ·   Frames shipped %d/12"%[log,w.career.deliveries.get("frame",0)]]

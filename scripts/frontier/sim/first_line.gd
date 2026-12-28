@@ -86,3 +86,41 @@ static func suggest(w:Node,kind:String,start:int,reach:float)->Dictionary:
 		best={"pos":pos,"kind":kind,"out":not start,"suggested":true,"id":m.id}
 		distance=delta
 	return best
+
+const Faults:=preload("res://scripts/frontier/industry/faults.gd")
+
+# Surface a symptom only after the grid has actually shed a load. A
+# nearby generator or an intact belt says nothing about electrical reach.
+static func outage(net)->Dictionary:
+	var path:=trace(net)
+	for kind in ["digger","press","depot"]:
+		var options:=[]
+		if path.get(kind,0):options.append(net.machines[path[kind]])
+		else:
+			for m in net.machines.values():
+				if accepts(m,kind):options.append(m)
+		for m in options:
+			if not m.commissioned or m.powered or not m.enabled or m.tripped:continue
+			if not m.status.begins_with("Power deficit") or not m.bus in net.grid.networks:continue
+			var bus:Dictionary=net.grid.networks[m.bus]
+			var reason:String=Faults.supply(net,bus).reason
+			var name:String=net.cards[m.kind].name
+			var cable:=reason in ["No supply connected","Storage only"]
+			var label:="Grid %03d    /    %s"%[m.bus,reason]
+			var info:="%s    ·    %.2f kW generated, %.2f kW needed."%[reason,bus.generation,bus.request]
+			if cable:
+				info="Run a power lead to the "+name.to_lower()+". Belts carry material only."
+				for source in net.machines.values():
+					if source.kind=="solar" and source.bus and source.bus!=m.bus:
+						info="Array %03d is on a separate grid. Connect a power lead to the %s."%[source.id,name.to_lower()]
+						break
+			var panel:=0
+			if reason=="Ridge shadow":
+				for id in bus.sources:
+					var array:Dictionary=net.machines[id]
+					if array.kind in ["solar","tracking","iris"] and array.enabled and array.commissioned and not array.tripped:
+						panel=id
+						break
+				info="The ridge blocks sunlight. Check the shift clock before waiting or moving the array."
+			return {"id":m.id,"panel":panel,"bus":m.bus,"machine":kind,"name":name,"cable":cable,"reason":reason,"label":label,"info":info}
+	return {}

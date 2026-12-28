@@ -11,6 +11,7 @@ func check(value:bool,title:String)->void:
 	push_error(title)
 
 func _init():
+	_supply()
 	var net:=Network.new()
 	for i in 2:
 		var a:=1+i*4
@@ -43,3 +44,22 @@ func _init():
 	check(net.recipes.tiles.inputs.has("ore") and net.recipes.tiles.outputs.tiles==2,"Retain iron tile option")
 	print("First line   %d checks   %d failures"%[checks,errors])
 	quit(int(errors!=0))
+
+func _supply():
+	var net:=Network.new()
+	net.add(1,"digger",Vector3.ZERO,0.,"ore")
+	net.add(2,"solar",Vector3.RIGHT*12.,0.)
+	net.add(3,"press",Vector3.BACK*10.,0.)
+	check(Line.outage(net).is_empty(),"No power lesson before a real outage")
+	net.step(.5,1.)
+	var gap:=Line.outage(net)
+	check(gap.get("id")==1 and gap.get("cable",false) and gap.get("info","").contains("separate grid"),"A disconnected mine needs a lead, not another panel")
+	check(net.wire(4,"power",2,1)=="","Connect the array")
+	net.step(.5,1.)
+	check(Line.outage(net).get("id")==3,"An unpowered press still needs its own connection")
+	net.wire(5,"power",1,3)
+	net.step(.5,0.)
+	gap=Line.outage(net)
+	check(gap.get("reason")=="Ridge shadow" and not gap.get("cable",true),"Ridge shadow on a complete circuit")
+	net.step(.5,1.)
+	check(Line.outage(net).is_empty(),"Restored service clears the hint")

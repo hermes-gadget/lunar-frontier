@@ -1,5 +1,5 @@
 extends RefCounted
-## Time runs left to right. Only the nearest array is pictured. The watch
+## Time runs left to right. Picture the selected array or the nearest one. The watch
 ## checks whole electrical islands against dispatch, losses and temperature.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Grid:=preload("res://scripts/frontier/industry/grid.gd")
@@ -14,12 +14,14 @@ static func populate(b)->void:
 	var w:Node=b.w
 	var faults:String=w.shift_warnings()
 	b.heading("Shift clock","Operations" if faults.is_empty() else "Recent power loss   /   "+faults,[],false)
-	var panel:int=w.daylight.nearby(w)
+	var panel:int=b.context.get("array",0)
+	if not panel:panel=w.daylight.nearby(w)
 	var span:Dictionary=w.daylight.forecast(w,panel)
 	if not w.works.target_items(w.pilot.checklist).is_empty():
 		b.row("ready","Until tracked order is ready",w.works.target_name(w.pilot.checklist),"Wait up to 30 minutes for parts in your pack, a parked rover or a depot within 22 m. Stops after 35 s without progress.","Watch order","Grid watch")
 	if not span.is_empty() and span.lit*2<span.panels and span.stable>0.:
-		b.row("sunrise","Until steady sunlight",Sun.time_text(span.stable)+"   /   nearest solar grid","Wait for at least half the nearest grid’s arrays to see 48 seconds of continuous Sun.","Start shift","Grid watch")
+		var label:="Grid %03d"%w.net.machines[panel].bus
+		b.row("sunrise","Until steady sunlight",Sun.time_text(span.stable)+"   /   "+label,"Wait for at least half this grid’s arrays to see 48 seconds of continuous Sun.","Start shift","Grid watch")
 	for m in [1,5,15,30,60]:
 		var end:int=int(w.elapsed)+60*m
 		var stamp:="Until %02d:%02d   ·   mission time"%[end/3600,end/60%60]
@@ -39,8 +41,8 @@ static func invoke(b,id:String,guarded:bool)->void:
 		return
 	var seconds:int=b.current().details.seconds
 	if id=="sunrise":
-		var f:Dictionary=b.w.daylight.forecast(b.w,b.w.daylight.nearby(b.w))
-		if f.is_empty() or f.stable<=0.:
+		var f:Dictionary=b.w.daylight.forecast(b.w,b.current().details.panel)
+		if f.is_empty() or f.stable<=0. or f.lit*2>=f.panels:
 			b.tip("Sunlight has changed. Check the forecast.")
 			return
 		seconds=ceili(f.stable)+1
