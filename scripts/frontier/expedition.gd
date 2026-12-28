@@ -570,6 +570,9 @@ func scan()->void:
 		if site.has("seam"):occupied[site.seam]=true
 	returns=geo.nearest(pilot.preferred,actor.position,3,"seam" if wheel.seam else "",occupied)
 	for d in returns:pilot.visited[d.id]=true
+	career.record("surveys")
+	# On arrival the contact is done: a new scan follows the nearest again.
+	if not focus.is_empty() and focus.pos.distance_to(actor.position)<6.:focus={}
 	# Keep the focused contact while it still exists; otherwise follow the nearest.
 	if not focus.is_empty():
 		var still:bool=false
@@ -1114,7 +1117,7 @@ func _physics_process(dt:float)->void:
 	if _career_t<=0.:
 		_career_t=.2
 		career.refresh(self)
-	if not focus.is_empty() and (focus.pos.distance_to(actor.position)<6. or focus.get("amount",1)<=0):focus={}
+	if not focus.is_empty() and focus.get("amount",1)<=0:focus={}
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
 	geo.follow(actor.position,camera.position,works.sites[work.mast].pos if work.mast else Vector3.INF)

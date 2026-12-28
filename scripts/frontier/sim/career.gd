@@ -218,17 +218,19 @@ func checks(w:Node)->Array:
 			var ore:int=w.pilot.cargo.get("ore",0)
 			var frames:int=w.pilot.cargo.get("frame",0)
 			var sel:Dictionary=_selected(w)
+			var iron_id:String=str(sel.get("id","")) if sel.get("item","")=="ore" and sel.get("amount",1)!=0 else ""
 			var iron_found:bool=_iron_in(w.returns)
-			var near:bool=not sel.is_empty() and sel.item=="ore" and sel.pos.distance_to(w.actor.position)<6.
-			var started:bool=counts.get("samples",0)>0 or ore>0 or frames>0 or placed or iron_found
-			if not started:
-				if w.returns.is_empty():_line("Build your first shelter",false,"The pod is spent. Find level ground with a clear ramp approach.","hearth")
-				else:_line("Build your first shelter",false,"No iron in range   ·   "+w.controls.hint("survey")+"   Scan again","hearth")
-			_line("Find iron breccia",iron_found or ore>0 or frames>0,w.controls.hint("survey")+"   Scan for iron breccia   ·   Tap to repeat. Hold to choose.","sample")
-			if iron_found and ore==0 and frames==0:_line("Reach the iron breccia",near or ore>0,_contact_text(w),"sample")
-			_line("Mine iron",ore>=2 or frames>0,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
-			if ore>=2 and frames==0:_line("You can craft a frame",false,_craft_text(w),"craft")
-			_line("Craft a structural frame",frames>0 or placed,"Use the portable fabricator","craft")
+			var surveys:int=counts.get("surveys",0)
+			var near:bool=iron_id!="" and sel.pos.distance_to(w.actor.position)<6.
+			var started:bool=counts.get("samples",0)>0 or ore>0 or frames>0 or placed
+			if not placed:
+				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. Find level ground with a clear ramp approach.","hearth")
+				if surveys>0 and not iron_found:_line("Find iron breccia",false,"No iron in range   ·   "+w.controls.hint("survey")+"   Scan again   ·   Hold to change material.","sample")
+				else:_line("Find iron breccia",iron_found or ore>0 or frames>0,w.controls.hint("survey")+"   Scan for iron breccia   ·   Tap to repeat. Hold to choose.","sample")
+				if iron_id!="" and ore==0 and frames==0:_line("Reach the iron breccia",near or ore>0,_contact_text(w),"sample")
+				_line("Mine iron",ore>=2 or frames>0,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
+				if ore>=2 and frames==0:_line("You can craft a frame",false,_craft_text(w),"craft")
+				_line("Craft a structural frame",frames>0,"Use the portable fabricator","craft")
 			_line("Place Hearth",placed,"Set the Hearth on level ground with a clear ramp approach","hearth")
 			if placed:_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
 			_line("Enter home",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber","lock")

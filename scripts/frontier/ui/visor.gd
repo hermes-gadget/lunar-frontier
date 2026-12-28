@@ -21,6 +21,7 @@ var _az:=0.
 var _used_markers:Array[Rect2]=[]
 var _windows:Array[Rect2]=[]
 var _bubble_top:=0.
+var _bubble_bottom:=0.
 var _text_lines:={}
 var _list_refresh:=0.
 var _cargo_refresh:=0.
@@ -46,7 +47,7 @@ func _urgent(label:String)->bool:
 
 func notify(label:String,detail:String,hold:=4.,scan:=false)->void:
 	# A routine notice never replaces a warning; it waits its turn.
-	if duration>0.3 and _urgent(headline) and not _urgent(label):
+	if duration>0. and _urgent(headline) and not _urgent(label):
 		if _notice_queue.size()<3:_notice_queue.append([label,detail,hold,scan])
 		return
 	headline=label
@@ -369,7 +370,7 @@ func _markers()->void:
 	_used_markers.clear()
 	_used_markers.append_array(_windows)
 	# Keep the cut progress ring and projection cursor clear of labels.
-	_used_markers.append(Rect2(center.x-384.,center.y-195.,768.,390.))
+	_used_markers.append(Rect2(center.x-.2*span.x,center.y-.18*span.y,.4*span.x,.36*span.y))
 	if not w.pilot.pin.is_empty():
 		var pin:Dictionary=w.pilot.pin
 		var delta:Vector3=pin.pos-w.actor.position
@@ -590,12 +591,13 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 				if _text_lines.size()>64:_text_lines.clear()
 				_text_lines[key]=wrap_text(detail,24,width-strip)
 			lines=_text_lines[key]
-	var extra:=maxi(0,mini(lines.size(),3)-1)*29
+	var extra:=maxi(0,mini(lines.size(),5)-1)*29
 	var box:=Rect2(center.x-width*.5,y,width,98+extra if detail!="" else 68)
 	# Urgent notices take the upper-right corner instead of the aim.
 	if corner:box.position=Vector2(span.x-34.-width,30.)
 	_windows.append(box)
 	if not top:_bubble_top=minf(_bubble_top,box.position.y)
+	if not top and not corner:_bubble_bottom=maxf(_bubble_bottom,box.end.y)
 	_plaque(box,Color("10191ff5"))
 	var p:=box.position+Vector2(22,27)
 	if lead!="":
@@ -613,7 +615,7 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 		draw_rect(Rect2(box.position.x+6,box.position.y+10,4,box.size.y-26),ink)
 		draw_rect(Rect2(box.position.x+6,box.end.y-12,4,4),ink)
 	clipped(p,label,27,width-strip,ink,strong)
-	for i in mini(lines.size(),3):
+	for i in mini(lines.size(),5):
 		var row:=lines[i] if i<2 or lines.size()<=3 else " ".join(lines.slice(2))
 		clipped(p+Vector2(0,38+29*i),row,24,width-strip,TEXT)
 
@@ -687,7 +689,7 @@ func _draw()->void:
 	# Protect the secondary type on sub-630-line windows. The player's
 	# scale and our ordinary narrow-window fit still apply independently.
 	var screen_height:=size.y*get_viewport().get_final_transform().y.length()
-	layout(Vector2(1450,864),clampf(630./maxf(1.,screen_height),1.,1.25))
+	layout(Vector2(1400,810),clampf(720./maxf(1.,screen_height),1.,1.333))
 	if w.descent>0.:
 		_approach()
 		return
@@ -717,6 +719,7 @@ func _draw()->void:
 	if bar.has_area():_windows.append(bar)
 	var dock:=bar.position.y-12. if bar.has_area() else span.y-34.
 	_bubble_top=dock
+	_bubble_bottom=dock
 	if w.fast>0:
 		var mode:="Grid watch" if w.daylight.supervision.enabled else "Shift"
 		if w._service_shift:mode="Pad %03d"%w._service_watch.pad
@@ -757,7 +760,7 @@ func _draw()->void:
 		var px:=roundi(21*caption_scale)
 		var width:=minf(808.,span.x-882.)
 		var height:=wrap_text(caption,px,width).size()*px*1.22+24.
-		var dy:=minf(span.y-200.,_bubble_top-16.)-height
+		var dy:=minf(dock-12.-height,_bubble_bottom+10.)
 		var subtitles_box:=Rect2(center.x-width*.5-14.,dy,width+28.,height)
 		_windows.append(subtitles_box)
 		_plaque(subtitles_box,DARK)

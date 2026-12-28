@@ -52,16 +52,34 @@ func exercise():
 					w.map._track(i)
 					break
 			await wait(6)
+			if not w.focus.is_empty():other=w.focus.duplicate()
 			await capture("01b1-selector-survey")
 			await tap(KEY_ESCAPE)
 			await wait(8)
-			var back:Vector3=w.actor.position-dp.pos
+			var back:Vector3=w.actor.position-other.pos
 			back.y=0.
+			if back.length()<1.:back=Vector3(1,0,0)
 			await face(w.actor.position+back.normalized()*8.+Vector3.UP*.2)
 			await wait(24)
 			await capture("01b2-visor-select-away")
+			# Go to the selected site: approach, then arrive.
+			var to_b:Vector3=w.actor.position-other.pos
+			to_b.y=0.
+			if to_b.length()<1.:to_b=Vector3(1,0,0)
+			w.actor.warp(other.pos+to_b.normalized()*6.+Vector3.UP*.12)
+			await face(other.pos+Vector3.UP*.2)
+			await wait(10)
+			await capture("01b3-visor-approach-b")
+			await walk(other.pos,3.35)
+			await face(other.pos+Vector3.UP*.48)
+			await wait(12)
+			await capture("01b4-visor-arrived-b")
+			# Back to the first site, followed again.
+			w.focus=dp.duplicate()
+			w.actor.warp(dp.pos+away.normalized()*15.+Vector3.UP*.12)
 			await face(dp.pos+Vector3.UP*.2)
-			await wait(6)
+			await wait(16)
+			await capture("01b5-visor-focus-a")
 		await walk(dp.pos,3.35)
 		await face(dp.pos+Vector3.UP*.48)
 		await wait(20)
