@@ -1,0 +1,90 @@
+extends "res://tests/frontier/first_light.gd"
+## Transaction binding for the field fabricator (plan §4 T1/T2, §5 code entry
+## points). A drawn "Current batch" control must never become a paid run when
+## the batch completes between the draw and the activation.
+var w:Node
+
+func stop()->void:
+	finish()
+
+func exercise():
+	await cold()
+	seed(48211)
+	if not await fresh():
+		finish()
+		return
+	w=shell.world
+	await wait(20)
+	w.pilot.cargo.ore=7
+	await tap(KEY_C)
+	await wait(8)
+	var b=w.book
+	if not verify(b.visible and b.page=="craft","Opened the fabricator"):
+		finish();return
+	if not verify(b.current().id=="field_frame","Structural frame is the first basic recipe"):
+		finish();return
+	if not verify(b.current().verb=="Fabricate","Idle row offers Fabricate"):
+		finish();return
+	await tap(KEY_ENTER)
+	await wait(6)
+	if not verify(w.ops.forge.get("key","")=="field_frame" and w.ops.forge.get("total",0)==1,"Enter started one run at the drawn quote"):
+		finish();return
+	if not verify(w.pilot.cargo.ore==5,"Two iron paid once"):
+		finish();return
+	await wait(46)
+	if not verify(b.current().verb=="Current batch","Running row reads Current batch"):
+		finish();return
+	if not verify(b.current().note.begins_with("In production"),"Paid row reports production, not a shortage"):
+		finish();return
+	var drawn:Array=b.rows.duplicate(true)
+	# Let the batch complete while the player still holds the drawn frame.
+	await wait(600)
+	if not verify(w.ops.forge.is_empty() and w.pilot.cargo.get("frame",0)==1,"Batch completed once"):
+		finish();return
+	b.rows=drawn
+	b.selected=0
+	if not verify(b.current().id=="field_frame" and b.current().verb=="Current batch","Stale frame still reads as the batch view"):
+		finish();return
+	b.accept("")
+	await wait(4)
+	if not verify(w.ops.forge.is_empty() and w.pilot.cargo.ore==5 and w.pilot.cargo.get("frame",0)==1,"Old View batch buys nothing"):
+		finish();return
+	# A double-click carry-through lands on the same drawn control.
+	b.rows=drawn
+	b.selected=0
+	b._double_click=true
+	b.accept("row/field_frame")
+	b._double_click=false
+	await wait(4)
+	if not verify(w.ops.forge.is_empty() and w.pilot.cargo.ore==5,"Double-click spillover buys nothing"):
+		finish();return
+	# A fresh, deliberate activation on the rebuilt quote does pay once.
+	b.rebuild(false)
+	for i in b.rows.size():
+		if b.rows[i].id=="field_frame":
+			b.choose(i)
+			break
+	if not verify(b.current().verb=="Fabricate","Rebuilt row offers Fabricate again"):
+		finish();return
+	b.accept("")
+	await wait(6)
+	if not verify(w.ops.forge.get("key","")=="field_frame" and w.ops.forge.get("total",0)==1,"Fresh activation buys exactly one run"):
+		finish();return
+	if not verify(w.pilot.cargo.ore==3,"Fresh run paid two iron"):
+		finish();return
+	# Switching tabs while busy still reaches the Current batch view.
+	b.change_tab(1)
+	await wait(4)
+	if not verify(b.tab==1,"Emergency tab"):
+		finish();return
+	b.accept("")
+	await wait(6)
+	if not verify(b.tab==2 and b.current().id=="cancel","Busy activation from another tab opens the batch, never pays"):
+		finish();return
+	if not verify(w.pilot.cargo.ore==3 and w.ops.forge.get("total",0)==1,"No second purchase from another tab"):
+		finish();return
+	b.accept("")
+	await wait(6)
+	if not verify(w.ops.forge.is_empty() and w.pilot.cargo.get("frame",0)==1,"Cancelled after one run"):
+		finish();return
+	finish()

@@ -311,8 +311,9 @@ func populate(b)->void:
 				else:
 					var f:Dictionary=w.ops.forge
 					var recipe:Dictionary=w.net.recipes[f.key]
-					b.row("cancel",recipe.name,"%d remaining"%f.remaining,"Unused inputs\n"+w.goods(f.escrow),"Cancel batch")
+					b.row("cancel",recipe.name,"%d remaining"%f.remaining,"Unused inputs\n"+w.goods(f.escrow),"Cancel batch","","CANCEL",b.OKAY,{"craft_op":"cancel"})
 				return
+			var busy:bool=not w.ops.forge.is_empty()
 			var rate:float=w.ops.craft_rate()
 			for r in w.net.recipes.values():
 				if r.maker!="field":continue
@@ -334,6 +335,7 @@ func populate(b)->void:
 					desc="Reserved in the tool\n"+w.goods(active.escrow)+"\n\nYour pack keeps room for the finished parts."
 					tag="MAKING"
 				else:
+					if busy:note="Suit busy    ·    "+note
 					desc="Ingredients    /    carried and required"
 					for ingredient in cost:
 						var have:int=w.pilot.cargo.get(ingredient,0)
@@ -343,7 +345,12 @@ func populate(b)->void:
 				if needed and not w.works.count("hearth"):
 					desc+="\n\nFirst Hearth    /    %d of %d carried"%[w.pilot.cargo.get(part,0),needed]
 				var colour:Color=b.OKAY if in_progress or missing.is_empty() else b.WARN
-				b.row(r.id,r.name,note,desc,"Fabricate" if active.is_empty() else "Current batch","Scan input" if not in_progress else "",tag,colour)
+				# Bind the drawn control to the operation it shows: while a
+				# batch is running every row is a view of that batch, never a
+				# purchase. Details keep the displayed quantity for revalidation.
+				var op:String="batch" if busy else "make"
+				var bound_n:int=active.get("total",1) if in_progress else b.quantity()
+				b.row(r.id,r.name,note,desc,"Fabricate" if not busy else "Current batch","Scan input" if not in_progress else "",tag,colour,{"craft_op":op,"n":bound_n})
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
@@ -365,9 +372,13 @@ func invoke(b,k:String,aux:bool)->void:
 	if k!="record" or aux:b.context.erase("replace_trail")
 	if k!="keel" or aux:b.context.erase("keel")
 	if b.page=="craft":
+		var bound:Dictionary=b.current().get("details",{})
+		var op:String=bound.get("craft_op","")
 		if k=="cancel":
-			w.ops.cancel_craft()
-			b.tip("Unused inputs returned")
+			if w.ops.forge.is_empty():b.tip("No batch running")
+			else:
+				w.ops.cancel_craft()
+				b.tip("Unused inputs returned")
 		elif aux:
 			var recipe:Dictionary=w.net.recipes[k]
 			var parts:={}
@@ -380,8 +391,30 @@ func invoke(b,k:String,aux:bool)->void:
 				b.close()
 				w.wheel.seam=false
 				w.scan()
-		elif not w.ops.forge.is_empty():b.change_tab(2-b.tab)
-		else:b.tip(w.ops.craft(k,b.quantity()))
+		elif op=="batch" or (op=="" and not w.ops.forge.is_empty()):
+			# The drawn control names the running batch. It can open that
+			# batch view but must never become a fresh paid run, even if the
+			# batch finished between the draw and the activation.
+			if w.ops.forge.is_empty():
+				b.tip("Batch complete")
+				b.rebuild(false)
+			else:
+				for i in 3:
+					if b.tab==2:break
+					b.change_tab(1)
+		elif op=="make":
+			if not w.ops.forge.is_empty():
+				b.tip("Fabricator busy")
+				for i in 3:
+					if b.tab==2:break
+					b.change_tab(1)
+			elif int(bound.get("n",-1))!=b.quantity():
+				b.tip("Supply changed. Review the amount.")
+				b.rebuild(false)
+			else:b.tip(w.ops.craft(k,b.quantity()))
+		else:
+			# No operation was bound to the visible row: never spend.
+			b.tip("Choose the recipe again.")
 		return
 	if k.begins_with("near/"):
 		b.child("transfer",{"id":int(k.substr(5))})

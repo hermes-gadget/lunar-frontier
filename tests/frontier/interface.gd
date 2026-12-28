@@ -19,6 +19,7 @@ func move_to(key:String)->bool:
 	await wait()
 	if w.book.hovered!=key:
 		print("POINT ",key," expected ",zone.get_center()," moved to ",w.book.pointer," found ",w.book.hovered," resolution ",root.size,"  screen ",root.get_visible_rect()," units ",w.book.units)
+		return verify(false,"Hover "+key)
 	return true
 
 func click(key:String,double:=false)->bool:
