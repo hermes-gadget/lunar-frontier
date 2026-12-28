@@ -224,12 +224,21 @@ func _power_accept(id:String,point:Vector2)->void:
 	elif id.begins_with("p/cluster/"):
 		powerinst._sel_cluster=id.substr(10)
 		powerinst._sel=0
+		var bn0:Dictionary=powerinst._record(self).get("bus",{})
+		if not bn0.is_empty():powerinst.activate_key(w,bn0,powerinst._sel_cluster)
+	elif id.begins_with("p/page/"):
+		var pt:String=id.get_slice("/",2)
+		var pd:int=int(id.get_slice("/",3))
+		powerinst.page_track(pt,1 if pd>0 else -1)
 	elif id.begins_with("p/expand/"):
 		var key:=id.substr(9)
-		powerinst._expanded[key]=not powerinst._expanded.get(key,false)
+		var bus_now:Dictionary=powerinst._record(self).get("bus",{})
+		powerinst.toggle_expand(w,bus_now,key)
 	elif id.begins_with("p/pick/"):
 		powerinst._sel=int(id.substr(7))
 		powerinst._sel_cluster=""
+		var bn1:Dictionary=powerinst._record(self).get("bus",{})
+		if not bn1.is_empty():powerinst.activate_uid(w,bn1,powerinst._sel)
 
 func _face_page()->bool:
 	return page=="station" and tab==0 and PressFace.applies(w,subject())
@@ -439,8 +448,19 @@ func move_focus(dir:Vector2i)->void:
 		if dir.y!=0 and not powerinst._stops.is_empty():
 			powerinst._focus=clampi(powerinst._focus+dir.y,0,powerinst._stops.size()-1)
 			powerinst._focus_id=str(powerinst._stops[powerinst._focus])
-		elif dir.x!=0 and powerinst._focus_id=="p/cursor":
-			powerinst._cursor=maxi(0,powerinst._cursor+dir.x)
+			var rec0:Dictionary=powerinst._record(self)
+			if not rec0.is_empty():powerinst._reveal_focus(w,rec0.get("bus",{}))
+		elif dir.x!=0:
+			if powerinst._focus_id=="p/cursor":
+				powerinst._cursor=maxi(0,powerinst._cursor+dir.x)
+			else:
+				var tr:String=str(powerinst._track_active)
+				if powerinst._focus_id.begins_with("p/cluster/") or powerinst._focus_id.begins_with("p/expand/"):
+					var ky:String=powerinst._focus_id.substr(powerinst._focus_id.rfind("/")+1)
+					for tt in ["supply","j","load"]:
+						for g in powerinst._tracks(w,powerinst._record(self).get("bus",{})).get(tt,[]):
+							if str(g.key)==ky:tr=str(tt)
+				powerinst.page_track(tr,1 if dir.x>0 else -1)
 		effect()
 		return
 	if _face_page() and (dir.y!=0 or dir.x!=0):

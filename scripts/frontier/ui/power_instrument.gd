@@ -43,6 +43,12 @@ var _focus:=0
 var _focus_id:=""
 var _rects:={}
 var _node_order:Array=[]
+var _tp:={"supply":0,"j":0,"load":0}
+var _track_pages:={"supply":[[]],"j":[[]],"load":[[]]}
+var _track_active:="supply"
+var _seat_rects:={}
+var _reveal_pending:=""
+var _links_note:=""
 
 func invalidate()->void:
 	_sig=[]
@@ -206,10 +212,11 @@ func draw(b)->void:
 	var s:Dictionary=rec.s
 	var phys:Vector2=Vector2(b.get_window().size)
 	var compact:bool=phys.x<1120. or phys.y<640.
-	y=_header(b,w,left,right,y,bus,rec)
-	y=_totals(b,w,left,right,y,rec)
 	var remaining:=span.y-y-mrg*.6-8.
 	if compact:
+		_header(b,w,left,right,y,bus,rec)
+		_totals(b,w,left,right,y,rec)
+		remaining=span.y-(y+140.)-mrg*.6-8.
 		var sw:=Rect2(left,y,right-left,36.)
 		var sp:float=sw.size.x*.5
 		for i in 2:
@@ -235,32 +242,333 @@ func draw(b)->void:
 			_status_block(b,w,left,right,span.y-mrg*.6-42.,rec)
 			_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"],false)
 		return
-	var topo_h:=clampf(remaining*.30,150.,300.)
-	_topology(b,w,Rect2(left,y,right-left,topo_h),bus,rec)
-	y+=topo_h+8.
-	var bottom_h:=96.
-	var timeline_h:=maxf(120.,span.y-y-mrg*.6-8.-bottom_h-8.)
-	var py:=_timeline(b,w,Rect2(left,y,right-left,timeline_h),rec)
-	py=_storage(b,w,Rect2(left,py+2.,right-left,minf(70.,maxf(40.,py+2.+70.))),rec)
-	var cur_y:=py+2.+minf(70.,maxf(40.,py+2.+70.-py-2.)) if false else py
-	_cursor_line(b,w,Rect2(left,span.y-mrg*.6-8.-bottom_h,right-left,44.),rec)
-	_status_block(b,w,left,right,span.y-mrg*.6-8.-44.,rec)
+	# 26-spec wide geometry: fixed outer work rect (36,36,1848,1008) on the
+	# 1920×1080 canvas; the wide header/totals calls above are superseded here.
+	left=36.
+	right=1884.
+	_wide_header(b,w,left,right,bus)
+	_wide_totals(b,w,left,right,rec)
+	_wide_frame(b,w,left,right,bus,rec)
 	_finish_stops(b,w,bus,["p/change"],["p/cursor","p/terminals","p/table","back"])
+
+
+# ---------- 26-spec wide reflow ----------
+var _whelp_set:=""
+
+func _btn(b,id:String,box:Rect2,label:String,size:=27,on:=false)->void:
+	b.area(box,id)
+	_rects[id]=box
+	var hot:bool=b.hovered==id
+	b.draw_rect(box,LIFTED if (on or hot) else DEEP)
+	if hot:b.draw_rect(box,Color(EDGE,.9),false,1.4)
+	if on:b.draw_rect(Rect2(box.position.x,box.end.y-4.,box.size.x,4.),ORANGE)
+	D.fit(b,Vector2(box.position.x+12.,box.get_center().y),label,size,box.size.x-24.,TEXT if (on or hot) else SECOND,b.strong,0.,18.)
+
+func _wide_header(b,w:Node,left:float,right:float,bus:Dictionary)->void:
+	var y:=36.
+	var h:=66.
+	D.fit(b,Vector2(left+12.,y+38.),"Grid %03d"%bus.id,36,260.,CERAMIC,D.TITLE,0.,30.)
+	var count:String="%d terminal%s"%[bus.members.size(),"" if bus.members.size()==1 else "s"]
+	D.fit(b,Vector2(left+300.,y+42.),count,24,200.,SECOND,b.strong,0.,20.)
+	var x:=left+524.
+	var labels:Array=["Next 6 minutes","Full cycle"]
+	var widths:Array=[288.,222.]
+	for i in labels.size():
+		var tid:String="tab/"+str(i)
+		var box:=Rect2(x,y,float(widths[i]),h)
+		b.area(box,tid)
+		_rects[tid]=box
+		if b.tab==i:
+			b.draw_rect(box,LIFTED)
+			b.draw_rect(Rect2(box.position.x,box.end.y-4.,box.size.x,4.),ORANGE)
+		elif b.hovered==tid:b.draw_rect(box,Color(EDGE,.7))
+		D.fit(b,box.get_center(),str(labels[i]),24,float(widths[i])-24.,CERAMIC if b.tab==i else SECOND,b.strong,.5,20.)
+		x+=float(widths[i])+12.
+	var items:=[["p/change","Change grid",222],["p/terminals","Terminals (%d)"%bus.members.size(),222],["p/table","Timeline table",222],["back","Back",120]]
+	for it in items:
+		var bw:float=float(it[2])
+		_btn(b,it[0],Rect2(x,y,bw,h),it[1],24,false)
+		x+=bw+12.
+
+func _wide_totals(b,w:Node,left:float,right:float,rec:Dictionary)->void:
+	var s:Dictionary=rec.s
+	var bus:Dictionary=rec.bus
+	var line:=_canonical(w,rec)
+	D.fit(b,Vector2(left,y0()),line,33,right-left,TEXT,b.strong,0.,26.)
+	var y:=168.
+	var ww:=456.
+	var vals:=[["Generation","%.2f kW"%s.generation[0],RUN],["Gross demand","%.2f kW"%s.demand[0],GOLD],["Reserve",("—" if s.capacity<=0. else "%.0f%%"%(100.*s.reserve[0]/s.capacity)),BLUE]]
+	for i in vals.size():
+		var x:=left+i*(ww+12.)
+		b.draw_rect(Rect2(x,y,ww,54.),PANEL)
+		b.draw_rect(Rect2(x,y,ww,54.),Color(EDGE,.6),false,1.2)
+		D.fit(b,Vector2(x+14.,y+19.),vals[i][0],21,ww-24.,SECOND, null,0.,18.)
+		D.fit(b,Vector2(x+ww-14.,y+34.),vals[i][1],30,ww*.55,vals[i][2],D.TITLE,1.,26.)
+	var chip:=_chip(w,rec)
+	var cink:=_chip_ink(chip)
+	var cx:=left+3*(ww+12.)
+	b.draw_rect(Rect2(cx,y,444.,54.),PANEL)
+	b.draw_rect(Rect2(cx,y,444.,54.),cink,false,2.)
+	D.fit(b,Vector2(cx+222.,y+34.),chip,27,400.,cink,b.strong,.5,20.)
+	b.copy(Vector2(left,y+72.),"Served %.2f kW  ·  Bank draw %.2f / %.2f kW  ·  Headroom %+.2f kW  ·  %s"%[bus.served,s.diagnosis.get("draw",0.),s.diagnosis.get("rating",0.),s.diagnosis.get("margin",0.),_reserve_phrase(w,rec)],19,SECOND)
+
+func y0()->float:return 118.
+
+func _wide_frame(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
+	_caption_wide(b,w,left,right,bus,rec)
+	_topology(b,w,Rect2(left,312.,right-left,258.),bus,rec)
+	_timeline(b,w,Rect2(left,582.,right-left,252.),rec)
+	_storage(b,w,Rect2(left,792.,right-left,84.),rec)
+	_cursor_line(b,w,Rect2(left,888.,right-left,66.),rec)
+	_status_block(b,w,left,right,966.,rec)
+
+func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
+	var y:=234.
+	var tname:String=str({"supply":"Supplies","j":"Junctions","load":"Loads"}.get(_track_active,"Track"))
+	var n:Array=_track_pages.get(_track_active,[[]])
+	var pages_n:int=maxi(1,n.size())
+	var cur:int=clampi(int(_tp.get(_track_active,0)),0,pages_n-1)
+	var range_line:String="%s  ·  page %d / %d"%[tname,cur+1,pages_n]
+	if _links_note!="":range_line+="  ·  "+_links_note
+	D.fit(b,Vector2(right-660.,y+16.),range_line,21,486.,SECOND,b.strong,1.,18.)
+	_wide_arrow(b,"p/page/%s/0"%_track_active,Rect2(right-144.,y,66.,66.),cur>0,"◀")
+	_wide_arrow(b,"p/page/%s/1"%_track_active,Rect2(right-66.,y,66.,66.),cur<pages_n-1,"▶")
+	var line1:String="Grid %03d  ·  %d terminals" % [bus.id,bus.members.size()]
+	if _sel!=0 and w.net.machines.has(_sel):
+		line1+="   ·   Selected %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
+	elif _sel_cluster!="":
+		line1+="   ·   Selected cluster "+_sel_cluster
+	D.fit(b,Vector2(left,y+18.),line1,24,right-left-680.,CERAMIC,b.strong,0.,20.)
+	var path:=_path_edges(w,bus,_sel)
+	if path.get("ok",false) and _sel!=0:
+		var src_m:Dictionary=w.net.machines[path.source]
+		var dst_m:Dictionary=w.net.machines[_sel]
+		var ptxt:String="Committed route %03d %s → %03d %s  ·  %.2f kW"%[path.source,_kind_name(w,src_m.kind),_sel,_kind_name(w,dst_m.kind),float(path.flow)]
+		if float(path.get("total",path.flow))>float(path.flow)+.01:ptxt+="   ·   terminal total %.2f kW"%float(path.total)
+		D.fit(b,Vector2(left,y+52.),ptxt,24,right-left-680.,SELECTED,b.strong,0.,20.)
+	elif _sel!=0:
+		D.fit(b,Vector2(left,y+52.),"No live dispatch to %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)],24,right-left-680.,FAULT,b.strong,0.,20.)
+
+func _wide_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
+	b.area(box,id)
+	_rects[id]=box
+	if _focus_id==id:
+		b.draw_rect(box.grow(3.),Color("0b1316"),false,3.)
+		b.draw_rect(box.grow(1.5),FOCUS,false,2.)
+	var hot:bool=b.hovered==id
+	b.draw_rect(box,LIFTED if (enabled and hot) else DEEP)
+	b.draw_rect(box,Color(EDGE,.9) if enabled else Color(EDGE,.4),false,1.4)
+	D.fit(b,box.get_center(),glyph,30,56.,TEXT if enabled else Color(SECOND,.35),null,.5,20.)
+
+func _tracks(w:Node,bus:Dictionary)->Dictionary:
+	var groups:=_clusters(w,bus)
+	var out:={"supply":[],"j":[],"load":[]}
+	var keys:Array=groups.keys()
+	keys.sort()
+	for key in keys:
+		var g:Dictionary=groups[key]
+		var r:String=str(g.role)
+		var t:String="j" if r.begins_with("j") else ("load" if r=="load" else "supply")
+		out[t].append(g)
+	for t in out:
+		out[t].sort_custom(func(a,c):return str(a.kind)<str(c.kind) or (str(a.kind)==str(c.kind) and int(a.ids[0])<int(c.ids[0])))
+	return out
+
+func _pages_for(groups:Array)->Array:
+	var pages:Array=[]
+	var cur:Array=[]
+	for g in groups:
+		if g.ids.size()>1 and _expanded.get(g.key,false):
+			if not cur.is_empty():
+				pages.append(cur)
+				cur=[]
+			var n:Array=g.ids
+			var chunks:=ceili(float(n.size())/2.)
+			for ci in chunks:
+				var pg:Array=[{"t":"head","g":g,"exp":true,"ci":ci}]
+				for mi in range(ci*2,mini((ci+1)*2,n.size())):
+					pg.append({"t":"mem","uid":int(n[mi])})
+				pages.append(pg)
+		else:
+			cur.append({"t":"head","g":g,"exp":false,"ci":0})
+			if cur.size()>=3:
+				pages.append(cur)
+				cur=[]
+	if not cur.is_empty():pages.append(cur)
+	if pages.is_empty():pages=[[]]
+	return pages
+
+func _track_x(t:String,left:float)->Array:
+	if t=="supply":return [left,600.]
+	if t=="j":return [left+672.,360.]
+	return [left+1104.,744.]
+
+func _reveal_uid(w:Node,bus:Dictionary,uid:int,tracks:Dictionary)->void:
+	var key:=_node_key(w,bus,uid)
+	var t:String="load"
+	for tt in ["supply","j","load"]:
+		for g in tracks[tt]:
+			if str(g.key)==key:t=tt
+	var pages:Array=_track_pages.get(t,[[]])
+	for pi in pages.size():
+		for item in pages[pi]:
+			if item.t=="mem" and int(item.uid)==uid:
+				_tp[t]=pi
+				_track_active=t
+				return
+			if item.t=="head" and str(item.g.key)==key:
+				_tp[t]=pi
+				_track_active=t
+				return
+
+func _reveal_key(w:Node,bus:Dictionary,key:String,tracks:Dictionary)->void:
+	for t in ["supply","j","load"]:
+		var pages:Array=_track_pages.get(t,[[]])
+		for pi in pages.size():
+			for item in pages[pi]:
+				if item.t=="head" and str(item.g.key)==key:
+					_tp[t]=pi
+					_track_active=t
+					return
+
+func _reveal_focus(w:Node,bus:Dictionary)->void:
+	if _focus_id=="" or _track_pages.is_empty():return
+	var tracks:=_tracks(w,bus)
+	if _focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/expand/"):
+		_reveal_key(w,bus,_focus_id.substr(_focus_id.rfind("/")+1),tracks)
+	elif _focus_id.begins_with("p/pick/"):
+		_reveal_uid(w,bus,int(_focus_id.substr(7)),tracks)
+
+func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
+	var tracks:=_tracks(w,bus)
+	for t in ["supply","j","load"]:
+		_track_pages[t]=_pages_for(tracks[t])
+		_tp[t]=clampi(int(_tp.get(t,0)),0,_track_pages[t].size()-1)
+	if _reveal_pending!="":
+		_reveal_key(w,bus,_reveal_pending,tracks)
+		_reveal_pending=""
+	if _sel!=0:_reveal_uid(w,bus,_sel,tracks)
+	elif _sel_cluster!="":_reveal_key(w,bus,_sel_cluster,tracks)
+	if _focus_id!="":_reveal_focus(w,bus)
+	_seat_rects={}
+	var xs_cache:={"supply":_track_x("supply",area.position.x),"j":_track_x("j",area.position.x),"load":_track_x("load",area.position.x)}
+	for t in ["supply","j","load"]:
+		var xs:Array=xs_cache[t]
+		var pg:Array=_track_pages[t][int(_tp[t])]
+		for i in pg.size():
+			var item:Dictionary=pg[i]
+			var y:=area.position.y+i*90.
+			if item.t=="head":
+				var g:Dictionary=item.g
+				var key:String=str(g.key)
+				var ew:float=0.
+				if g.ids.size()>1:ew=228. if t=="supply" else (264. if t=="load" else 120.)
+				var hw:float=float(xs[1])-(ew+12. if ew>0. else 0.)
+				_seat_rects["c:"+key]=Rect2(float(xs[0]),y,hw,78.)
+				if ew>0.:_seat_rects["e:"+key]=Rect2(float(xs[0])+hw+12.,y,ew,78.)
+			else:
+				_seat_rects["m:"+str(int(item.uid))]=Rect2(float(xs[0]),y,float(xs[1]),78.)
+	# wires behind labels
+	var path:=_path_edges(w,bus,_sel)
+	var has_path:bool=path.get("ok",false) and _sel!=0
+	var vis_links:=0
+	var all_links:=0
+	for line in w.net.links.values():
+		if line.kind!="power" or not line.enabled:continue
+		if line.a not in bus.members or line.b not in bus.members:continue
+		all_links+=1
+		var ra:=_seat_for(w,bus,line.a)
+		var rb:=_seat_for(w,bus,line.b)
+		if ra.size==Vector2.ZERO or rb.size==Vector2.ZERO:continue
+		if ra.position==rb.position:continue
+		vis_links+=1
+		var leftr:Rect2=ra if ra.position.x<=rb.position.x else rb
+		var rightr:Rect2=rb if ra.position.x<=rb.position.x else ra
+		var pa:=Vector2(leftr.end.x,leftr.get_center().y)
+		var pb:=Vector2(rightr.position.x,rightr.get_center().y)
+		var on_path:bool=has_path and path.edges.has(int(line.id))
+		var is_sel:bool=_sel_cluster!="" and (_node_key(w,bus,line.a)==_sel_cluster or _node_key(w,bus,line.b)==_sel_cluster)
+		var col:=Color(EDGE,.55)
+		var width:=2.
+		if on_path:col=SELECTED;width=6.
+		elif is_sel:col=ORANGE;width=4.
+		if on_path:_wire(b,pa,pb,Color("0b1316"),width+3.,area)
+		_wire(b,pa,pb,col,width,area)
+	# seats
+	for t in ["supply","j","load"]:
+		var pg:Array=_track_pages[t][int(_tp[t])]
+		for i in pg.size():
+			var item:Dictionary=pg[i]
+			if item.t=="head":
+				var g:Dictionary=item.g
+				var key:String=str(g.key)
+				var hrect:Rect2=_seat_rects["c:"+key]
+				var selected:bool=_sel_cluster==key or (_sel!=0 and _sel in g.ids and g.ids.size()==1)
+				var focus_here:bool=_focus_id==("p/cluster/"+key)
+				b.area(hrect,"p/cluster/"+key)
+				_rects["p/cluster/"+key]=hrect
+				_seat_box(b,hrect,selected,focus_here,b.hovered==("p/cluster/"+key))
+				var nm:=_cluster_label(w,g)
+				D.fit(b,Vector2(hrect.position.x+14.,hrect.position.y+29.),nm,24,hrect.size.x-24.,CERAMIC,b.strong,0.,20.)
+				var agg:=_cluster_agg(w,bus,g)
+				var agg_col:=SECOND
+				if _sel!=0 and _sel in g.ids and g.ids.size()>1 and not _expanded.get(key,false):
+					agg="> %03d  %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
+					agg_col=SELECTED
+				D.fit(b,Vector2(hrect.position.x+14.,hrect.position.y+61.),agg,21,hrect.size.x-24.,agg_col, null,0.,18.)
+				if g.ids.size()>1 and _seat_rects.has("e:"+key):
+					var er:Rect2=_seat_rects["e:"+key]
+					var efocus:bool=_focus_id==("p/expand/"+key)
+					b.area(er,"p/expand/"+key)
+					_rects["p/expand/"+key]=er
+					_seat_box(b,er,false,efocus,b.hovered==("p/expand/"+key))
+					D.fit(b,er.get_center(),("Collapse" if _expanded.get(key,false) else "Expand %d"%g.ids.size()),24,er.size.x-24.,TEXT,b.strong,.5,20.)
+			else:
+				var uid:int=int(item.uid)
+				var rr:Rect2=_seat_rects["m:"+str(uid)]
+				var m:Dictionary=w.net.machines[uid]
+				var fh2:bool=_focus_id==("p/pick/"+str(uid))
+				var sl:bool=_sel==uid
+				b.area(rr,"p/pick/"+str(uid))
+				_rects["p/pick/"+str(uid)]=rr
+				_seat_box(b,rr,sl,fh2,b.hovered==("p/pick/"+str(uid)))
+				var kw:float=m.kw if m.powered or m.generation<=0. else 0.
+				D.fit(b,Vector2(rr.position.x+14.,rr.position.y+29.),"%03d  %s"%[uid,_kind_name(w,m.kind)],24,rr.size.x-24.,TEXT,b.strong,0.,20.)
+				D.fit(b,Vector2(rr.position.x+14.,rr.position.y+61.),"%.2f kW  ·  %s"%[kw,("Running" if m.running else str(m.status))],21,rr.size.x-24.,SECOND, null,0.,18.)
+	_links_note="%d of %d member links"%[vis_links,all_links] if all_links>0 else ""
+
+func _seat_box(b,box:Rect2,selected:bool,focused:bool,hot:bool)->void:
+	b.draw_rect(box,DEEP)
+	if selected:b.draw_rect(box,Color(SELECTED,.16))
+	b.draw_rect(box,SELECTED if selected else (FOCUS if focused else (Color(EDGE,.9) if hot else Color(EDGE,.7))),false,2.5 if (focused or selected) else 1.3)
+
+func _seat_for(w:Node,bus:Dictionary,uid:int)->Rect2:
+	if _seat_rects.has("m:"+str(uid)):return _seat_rects["m:"+str(uid)]
+	var key:=_node_key(w,bus,uid)
+	if _seat_rects.has("c:"+key):return _seat_rects["c:"+key]
+	return Rect2()
+
+func _wire(b,pa:Vector2,pb:Vector2,col:Color,width:float,area:Rect2)->void:
+	var mid:float=(pa.x+pb.x)*.5
+	mid=clampf(mid,area.position.x+8.,area.end.x-8.)
+	b.line(pa,Vector2(mid,pa.y),col,width)
+	b.line(Vector2(mid,pa.y),Vector2(mid,pb.y),col,width)
+	b.line(Vector2(mid,pb.y),pb,col,width)
 
 func _finish_stops(b,w:Node,bus:Dictionary,pre:Array,post:Array,include_nodes:=true)->void:
 	var stops:Array=[]
 	stops.append_array(pre)
-	var groups:=_clusters(w,bus)
 	if include_nodes:
-		for key in _node_order:
-			var g:Dictionary=groups.get(key,{})
-			if g.is_empty():continue
-			if g.ids.size()>1:
-				stops.append("p/cluster/"+str(key))
-				stops.append("p/expand/"+str(key))
-				if _expanded.get(key,false):
-					for uid in g.ids:stops.append("p/pick/"+str(int(uid)))
-			else:stops.append("p/pick/"+str(int(g.ids[0])))
+		var tracks:=_tracks(w,bus)
+		for t in ["supply","j","load"]:
+			for g in tracks[t]:
+				if g.ids.size()>1:
+					stops.append("p/cluster/"+str(g.key))
+					stops.append("p/expand/"+str(g.key))
+					if _expanded.get(g.key,false):
+						for uid in g.ids:stops.append("p/pick/"+str(int(uid)))
+				else:
+					stops.append("p/pick/"+str(int(g.ids[0])))
 	stops.append_array(post)
 	var want:=_focus_id
 	_stops=stops
@@ -268,6 +576,7 @@ func _finish_stops(b,w:Node,bus:Dictionary,pre:Array,post:Array,include_nodes:=t
 	if idx>=0:_focus=idx
 	else:_focus=clampi(_focus,0,maxi(0,_stops.size()-1))
 	_focus_id=str(_stops[_focus]) if not _stops.is_empty() else ""
+	if include_nodes and _focus_id!="":_reveal_focus(w,bus)
 	_draw_focus(b)
 
 func _draw_focus(b)->void:
@@ -441,158 +750,6 @@ func _path_edges(w:Node,bus:Dictionary,sel:int)->Dictionary:
 	result.flow=float(d.flow)
 	result.routes=int(d.get("routes",1))
 	return result
-
-func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
-	b.draw_rect(area,PANEL)
-	b.draw_rect(area,Color(EDGE,.6),false,1.2)
-	var groups:=_clusters(w,bus)
-	var keys:Array=groups.keys()
-	keys.sort()
-	var by_col:={}
-	for key in keys:
-		var g:Dictionary=groups[key]
-		var col:String=str(g.role)
-		if col.begins_with("j"):col="j"
-		if not by_col.has(col):by_col[col]=[]
-		by_col[col].append(key)
-	var columns:=[["src","bank"],["j"],["load"]]
-	var sel_text:="Grid %03d  ·  %d terminals"%[bus.id,bus.members.size()]
-	if _sel!=0 and w.net.machines.has(_sel):
-		sel_text+="   ·   Selected %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
-	elif _sel_cluster!="":sel_text+="   ·   Selected "+_sel_cluster.capitalize()
-	b.copy(Vector2(area.position.x+10.,area.position.y+16.),sel_text,16,SECOND,b.strong)
-	var path:=_path_edges(w,bus,_sel)
-	if path.get("ok",false) and _sel!=0:
-		var src_m:Dictionary=w.net.machines[path.source]
-		var dst_m:Dictionary=w.net.machines[_sel]
-		var ptxt:String="Committed route %03d %s → %03d %s  ·  %.2f kW"%[path.source,_kind_name(w,src_m.kind),_sel,_kind_name(w,dst_m.kind),float(path.flow)]
-		if float(path.get("total",path.flow))>float(path.flow)+.01:ptxt+="   ·   terminal total %.2f kW"%float(path.total)
-		b.copy(Vector2(area.position.x+10.,area.position.y+36.),ptxt,15,SELECTED,b.strong)
-	elif _sel!=0:
-		b.copy(Vector2(area.position.x+10.,area.position.y+36.),"No live dispatch to %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)],15,FAULT)
-	# Stacked placement per band with each node's real height (expanded nodes take
-	# room rather than painting over neighbours). Sub-columns are added as needed.
-	var node_pos:={}
-	var node_rect:={}
-	var node_order:Array=[]
-	var top:=area.position.y+52.
-	var bottom:=area.end.y-10.
-	var max_h:float=maxf(40.,bottom-top)
-	var bands:=[[area.position.x+6.,area.position.x+area.size.x*.30],[area.position.x+area.size.x*.32,area.position.x+area.size.x*.46],[area.position.x+area.size.x*.48,area.end.x-6.]]
-	for c in 3:
-		var list:Array=[]
-		for role in columns[c]:
-			if by_col.has(role):list.append_array(by_col[role])
-		list.sort_custom(func(a,c2):return str(groups[a].kind)<str(groups[c2].kind))
-		if list.is_empty():continue
-		var places:Array=[]
-		var sc:=0
-		var y:=top
-		for key in list:
-			var g:Dictionary=groups[key]
-			var expanded:bool=_expanded.get(key,false) and g.ids.size()>1
-			var h:float=46.
-			if expanded:h+=float(g.ids.size())*20.+4.
-			h=minf(h,max_h)
-			if y+h>bottom+0.5 and y>top+0.5:
-				sc+=1
-				y=top
-			places.append([key,sc,y,h])
-			y+=h+5.
-		var subcols:=sc+1
-		var x0:float=bands[c][0]
-		var x1:float=bands[c][1]
-		var sub_w:float=(x1-x0)/float(subcols)
-		for pl in places:
-			var key:String=pl[0]
-			var x:float=x0+sub_w*int(pl[1])
-			node_rect[key]=Rect2(x+3.,float(pl[2]),sub_w-6.,float(pl[3]))
-			node_pos[key]=node_rect[key].get_center()
-			node_order.append(key)
-	# every enabled power link whose ends are both members (internal links counted)
-	var internal:=0
-	var edges:Array=[]
-	for line in w.net.links.values():
-		if line.kind!="power" or not line.enabled:continue
-		if line.a not in bus.members or line.b not in bus.members:continue
-		var ka:=_node_key(w,bus,line.a)
-		var kb:=_node_key(w,bus,line.b)
-		if ka==kb:
-			internal+=1
-			continue
-		if node_rect.has(ka) and node_rect.has(kb):edges.append([ka,kb,line])
-	var has_path:bool=path.get("ok",false) and _sel!=0
-	for e in edges:
-		var pa:Vector2=node_pos[e[0]]
-		var pb:Vector2=node_pos[e[1]]
-		var line=e[2]
-		var on_path:bool=has_path and path.edges.has(int(line.id))
-		var is_sel:bool=_sel_cluster!="" and (e[0]==_sel_cluster or e[1]==_sel_cluster)
-		if on_path:
-			b.line(pa,pb,Color("0b1316"),6.5)
-			b.line(pa,pb,SELECTED,4.)
-		elif is_sel:
-			b.line(pa,pb,Color("0b1316"),5.)
-			b.line(pa,pb,ORANGE,3.)
-		else:
-			b.line(pa,pb,Color(EDGE,.9 if not has_path else .38),2.)
-	if internal>0:D.fit(b,Vector2(area.end.x-150.,area.position.y+8.),"%d internal links"%internal,12,140.,SECOND,b.strong,1.,10)
-	# nodes
-	for key in node_order:
-		var g:Dictionary=groups[key]
-		var box:Rect2=node_rect[key]
-		var expanded:bool=_expanded.get(key,false) and g.ids.size()>1
-		var holds_sel:bool=_sel!=0 and _sel in g.ids
-		var selected:bool=(g.role!="j" and _sel_cluster==key) or (g.role=="j" and _sel==int(g.ids[0])) or (_sel!=0 and _sel in g.ids and g.ids.size()==1)
-		var hot:bool=b.hovered=="p/cluster/"+key
-		var focus_here:bool=_focus_id==("p/cluster/"+key) or _focus_id==("p/pick/"+str(int(g.ids[0])))
-		b.draw_rect(box,DEEP)
-		b.draw_rect(box,SELECTED if selected else (FOCUS if (hot or focus_here) else Color(EDGE,.9)),false,2. if (selected or focus_here) else 1.3)
-		if g.ids.size()==1:
-			b.area(box,"p/pick/"+str(int(g.ids[0])))
-		elif expanded:
-			b.area(Rect2(box.position,Vector2(box.size.x,42.)),"p/cluster/"+key)
-		else:
-			b.area(box,"p/cluster/"+key)
-		var nm:=_cluster_label(w,g)
-		D.fit(b,Vector2(box.position.x+6.,box.position.y+15.),nm,13,box.size.x-10.,CERAMIC,b.strong,0.,9)
-		var agg:=_cluster_agg(w,bus,g)
-		D.fit(b,Vector2(box.position.x+6.,box.position.y+30.),agg,12,box.size.x-(56. if g.ids.size()>1 else 10.),SECOND, null,0.,9)
-		if g.ids.size()>1:
-			var ebox:=Rect2(box.end.x-52.,box.position.y+2.,46.,20.)
-			b.area(ebox,"p/expand/"+key)
-			var elab:="Collapse" if _expanded.get(key,false) else "Expand"
-			b.draw_rect(ebox,LIFTED if b.hovered==("p/expand/"+key) else DEEP)
-			D.fit(b,ebox.get_center(),elab,10,42.,TEXT if _expanded.get(key,false) else SECOND,b.strong,.5,8)
-		if holds_sel and not expanded and g.ids.size()>1:
-			var sm2:Dictionary=w.net.machines[_sel]
-			D.fit(b,Vector2(box.position.x+6.,box.position.y+42.),"> %03d %s"%[_sel,_kind_name(w,sm2.kind)],12,box.size.x-10.,SELECTED,b.strong,0.,10)
-		if expanded:
-			var rows_y:=box.position.y+44.
-			var avail:float=maxf(1.,box.end.y-rows_y-2.)
-			var narrow:bool=box.size.x<210.
-			var rh:float=minf(28. if narrow else 20.,avail/float(maxi(1,g.ids.size())))
-			var rf:float=12. if rh>=17. else 10.
-			for uid in g.ids:
-				var row:=Rect2(box.position.x+3.,rows_y,box.size.x-6.,rh)
-				b.area(row,"p/pick/"+str(uid))
-				if _sel==uid:b.draw_rect(row,Color(SELECTED,.25))
-				elif b.hovered==("p/pick/"+str(uid)):b.draw_rect(row,Color(EDGE,.5))
-				var m:Dictionary=w.net.machines[uid]
-				var kw:float=m.kw if m.powered or m.generation<=0. else 0.
-				var state_txt:String="Running" if m.running else str(m.status)
-				if narrow and rh>=22.:
-					D.fit(b,Vector2(row.position.x+4.,row.position.y+rh*.32),"%03d  %s"%[uid,_kind_name(w,m.kind)],11,row.size.x-8.,TEXT, null,0.,9.)
-					D.fit(b,Vector2(row.position.x+4.,row.position.y+rh*.74),"%.2f kW  ·  %s"%[kw,state_txt],10,row.size.x-8.,SECOND, null,0.,8.)
-				else:
-					var txt:="%03d  %s  %.2f kW  %s"%[uid,_kind_name(w,m.kind),kw,state_txt]
-					D.fit(b,Vector2(row.position.x+4.,row.get_center().y),txt,rf,row.size.x-8.,TEXT, null,0.,8.)
-				rows_y+=rh
-	# flow label beside the selected terminal
-	if has_path and node_rect.has(_node_key(w,bus,_sel)):
-		var srect:Rect2=node_rect[_node_key(w,bus,_sel)]
-		b.copy(Vector2(srect.position.x+4.,srect.position.y-5.),"%.2f kW"%float(path.flow),13,SELECTED,b.strong)
-	_node_order=node_order
 
 # ---------- timeline ----------
 func _samples_count(s:Dictionary)->int:
@@ -904,3 +1061,40 @@ func set_cursor_at(point:Vector2)->void:
 	if n<2 or _plot.size.x<=0.:return
 	var f:=clampf((point.x-_plot.position.x)/_plot.size.x,0.,1.)
 	_cursor=clampi(roundi(f*(n-1)),0,n-1)
+
+
+func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
+	if _expanded.get(key,false):
+		_expanded[key]=false
+		return
+	var tracks:=_tracks(w,bus)
+	for t in ["supply","j","load"]:
+		var hit:=false
+		for g in tracks[t]:
+			if str(g.key)==key:hit=true;break
+		if hit:
+			for g in tracks[t]:
+				if str(g.key)!=key and _expanded.has(str(g.key)):_expanded[str(g.key)]=false
+			_track_active=t
+			break
+	_expanded[key]=true
+	_reveal_pending=key
+
+func page_track(t:String,step:int)->void:
+	var pages:Array=_track_pages.get(t,[[]])
+	if pages.is_empty():return
+	_track_active=t
+	_tp[t]=clampi(int(_tp.get(t,0))+step,0,pages.size()-1)
+
+
+func activate_key(w:Node,bus:Dictionary,key:String)->void:
+	var tracks:=_tracks(w,bus)
+	for t in ["supply","j","load"]:
+		for g in tracks.get(t,[]):
+			if str(g.key)==key:
+				_track_active=t
+				return
+
+func activate_uid(w:Node,bus:Dictionary,uid:int)->void:
+	var key:=_node_key(w,bus,uid)
+	activate_key(w,bus,key)

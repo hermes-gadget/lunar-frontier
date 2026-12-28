@@ -211,7 +211,13 @@ func power_block(w)->void:
 		b.accept("p/expand/"+ckey)
 		await wait(6)
 		verify(b.powerinst._expanded.get(ckey,false),"Cluster expands in place")
+		await wait(4)
 		await capture("06c-power-expanded")
+		var lpages:Array=b.powerinst._track_pages.get("load",[[]])
+		verify(lpages.size()>1 and int(b.powerinst._tp.get("load",0))==1,"Expanded loads reveal their page (%d pages, page %d)"%[lpages.size(),int(b.powerinst._tp.get("load",0))])
+		b.powerinst.page_track("load",1)
+		verify(int(b.powerinst._tp.get("load",0))==2,"Track pager advances the loads track")
+		b.powerinst.page_track("load",-1)
 	# Cursor stepping and plot click.
 	b.powerinst._cursor=0
 	var cur_stop:int=int(b.powerinst._stops.find("p/cursor"))
