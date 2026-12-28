@@ -113,7 +113,6 @@ def jaws():
     p.plate((0,0,2.347),(1.619,.72,.086),'linen',.042,.009)
     f=wall('y',1,THROAT+.394)
     f.plate((0,2.224,.015),(1.421,.12,.049),'slate',.022,.004)
-    f.label('KEEP CLEAR',0,2.227,.042,.055,'white',gap=.478,weight=.143)
     for s in [-1,1]:
         f.stripes(.512*s,2.225,.042,.221,.078,'orange',4)
         p.disc((s*.428,0,2.396),.223,.079,'iron',22)
@@ -201,7 +200,6 @@ def furnace():
         vent(f,x,1.899,.071,.912,1.397,12,True)
         f.studs(x,1.83,.072,1.013,1.522,.017,hero=True)
         f.plate((x,1.088,.078),(.712,.131,.034),'graphite',.027,.004)
-        f.label('CAUTION',x,1.089,.098,.059,'white',gap=.36)
         for s in [-1,1]:
             f.plate((x+.439*s,1.088,.084),(.076,.116,.051),'bay',.013,.003)
         # Top return headers are enclosed in the louvred side jacket.
@@ -212,12 +210,9 @@ def furnace():
         fence((1.741*side,-1.437),(1.741*side,.236),3.885)
     f=wall('y',-1,1.861)
     f.plate((0,1.825,.017),(.842,1.664,.105),'slate',.061,.009)
-    panel_name(f,0,2.124,.076,'P01','PRESS',.689,.733)
     f.plate((0,1.439,.081),(.61,.373,.051),'graphite',.035,.009)
     for i in range(3):
         f.plate((0,1.345+.096*i,.119),(.488,.046,.032),'orange' if i==2 else 'iron',.011,.004,1)
-    f.label('HEAT',0,1.149,.079,.073,'white')
-    status(f,0,2.806,.022,'Press',.719)
     # A separate emissive family can be darkened when the line stops.
     part('PressHeat')
     for s in (-1,1):
