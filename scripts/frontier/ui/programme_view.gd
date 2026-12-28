@@ -203,47 +203,48 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 	var secondary:Dictionary=data.get("secondary",{})
 	var label:String=str(primary.get("verb",""))
 	if label!="":
-		var bw:float=minf(r.size.x,maxf(150.,b.measure(label,20,b.strong)+112.))
-		var box:=Rect2(x,y,bw,42.)
+		var bw:float=minf(r.size.x,maxf(216.,b.measure(label,27,b.strong)+132.))
+		var box:=Rect2(x,y,bw,66.)
 		b.area(box,"next/primary")
 		var hot:bool=b.hovered=="next/primary" or dfocus==stop
 		b.draw_rect(box,D.INK if not hot else D.LIFT)
 		if hot:b.draw_rect(box,D.FOCUS,false,2.)
 		var kx:float=box.position.x+12.
 		kx+=D.key(b,Vector2(kx,box.get_center().y),"A" if b.inputs.pad else "Enter",true)+8.
-		D.fit(b,Vector2(kx,box.get_center().y),label,20,box.end.x-kx-8.,D.LIGHT,b.strong)
+		D.fit(b,Vector2(kx,box.get_center().y),label,27,box.end.x-kx-8.,D.LIGHT,b.strong)
 		if dfocus==stop:b.draw_rect(box.grow(4.),D.FOCUS,false,2.5)
 		stop+=1
-		var bx:=box.end.x+10.
+		var bx:=box.end.x+12.
 		var slabel:String=str(secondary.get("verb",""))
-		if slabel!="" and r.end.x-bx>120.:
-			var sw:float=minf(maxf(130.,b.measure(slabel,20,b.strong)+50.),r.end.x-bx)
-			var sbox:=Rect2(bx,y,sw,42.)
+		if slabel!="" and r.end.x-bx>216.:
+			var sw:float=minf(maxf(216.,b.measure(slabel,27,b.strong)+72.),r.end.x-bx)
+			var sbox:=Rect2(bx,y,sw,66.)
 			b.area(sbox,"aux")
 			var shot:bool=b.hovered=="aux" or dfocus==stop
 			b.draw_rect(sbox,D.LIGHT if shot else D.PAPER)
 			b.draw_rect(sbox,D.INK if shot else Color(D.INK,.4),false,2.)
 			if dfocus==stop:b.draw_rect(sbox.grow(4.),D.FOCUS,false,2.5)
 			stop+=1
-			D.fit(b,sbox.get_center(),slabel,20,sbox.size.x-12.,D.INK,b.strong,.5)
-		y+=50.
+			D.fit(b,sbox.get_center(),slabel,27,sbox.size.x-24.,D.INK,b.strong,.5)
+		y+=74.
 	var rx:=x
 	var routes:Array=next_routes(b,e)
 	if routes.is_empty() and stop==0:stop=0
 	for route in routes:
 		var rlabel:String=route.label
-		var tw:float=b.measure(rlabel,18,b.strong)
+		var tw:float=maxf(66.,b.measure(rlabel,24,b.strong)+36.)
 		if rx+tw>r.end.x:break
 		var rid:String="next/"+route.id
-		var rbox:=Rect2(rx,y,tw,28.)
+		var rbox:=Rect2(rx,y,tw,66.)
 		b.area(rbox,rid)
 		var on:bool=b.hovered==rid or dfocus==stop
-		b.copy(Vector2(rx,y+12.),rlabel,18,D.INK if on else D.NOTE,b.strong)
-		b.draw_rect(Rect2(rx,y+23.,tw,2.),D.ORANGE if on else Color(D.RULE,.85))
-		if dfocus==stop:b.draw_rect(rbox.grow(5.),D.FOCUS,false,2.)
+		b.draw_rect(rbox,D.LIGHT if on else D.PAPER)
+		b.draw_rect(rbox,D.INK if on else Color(D.INK,.4),false,2.)
+		D.fit(b,rbox.get_center(),rlabel,24,rbox.size.x-20.,D.INK,b.strong,.5,18.)
+		if dfocus==stop:b.draw_rect(rbox.grow(4.),D.FOCUS,false,2.5)
 		stop+=1
-		rx+=tw+24.
-	y+=34.
+		rx+=tw+12.
+	y+=74.
 	D.rule(b,Vector2(x,y),r.size.x,D.RULE)
 	return y-r.position.y+12.
 
@@ -293,13 +294,13 @@ static func _tool(b,r:Rect2,e:Dictionary)->void:
 	_road(b,strip,int(duty.era),int(duty.era))
 	var body:=r.grow_individual(0,r.position.y-strip.end.y-26.,0,0)
 	D.note(b,body,e.description,24,D.INK)
-	var fy:=body.end.y-42.
-	var btn:=Rect2(body.end.x-186.,fy,186.,42.)
+	var fy:=body.end.y-66.
+	var btn:=Rect2(body.end.x-220.,fy,220.,66.)
 	b.area(btn,"next/compare")
 	var on:bool=b.hovered=="next/compare" or int(b.get("detail_focus"))==0
 	b.draw_rect(btn,D.INK if not on else D.LIFT)
 	if on:b.draw_rect(btn.grow(4.),D.FOCUS,false,2.5)
-	D.fit(b,btn.get_center(),"Compare",20,160.,D.LIGHT,b.strong,.5)
+	D.fit(b,btn.get_center(),"Compare",27,196.,D.LIGHT,b.strong,.5)
 	D.fit(b,Vector2(body.position.x,fy+21.),"Open the era's Haul estimate. This does not change any objective.",18,body.size.x-210.,D.NOTE)
 
 static func _unlocks(b,r:Rect2,era:int)->void:
