@@ -88,7 +88,9 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var point:=Vector2(r.position.x,table.end.y+22.)
 	var summary:="Powered stores within 110 m"
 	if e.id=="watch":
-		summary="Stops at handover or a safety alert" if watch else "Flight clearance" if sample.goal=="ready" else "Service instructions"
+		summary="Flight clearance" if sample.goal=="ready" else "Service instructions"
+		if watch:summary="Stops at handover or a safety alert"
+		if sample.goal in ["fuel","tanker"]:summary="Stops at handover, an alert or 90 s without progress"
 	elif e.id=="crew" and b.w.port.flights==2:summary="Crew supplied   /   %d of 300 s"%mini(300,int(b.w.career.stable))
 	D.fit(b,point,summary,21,r.size.x,D.NOTE,b.strong)
 	point.y+=19.

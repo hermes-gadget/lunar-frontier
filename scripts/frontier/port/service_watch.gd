@@ -4,7 +4,7 @@ extends RefCounted
 const Trace:=preload("res://scripts/frontier/industry/input_trace.gd")
 const INTERVAL:=1800
 const STALL:=90.
-const LABEL:={"tanker":"Flight set","oxygen_liquid":"Liquid oxygen","hydrogen_liquid":"Liquid hydrogen"}
+const LABEL:={"tanker":"Tanker","oxygen_liquid":"Liquid oxygen","hydrogen_liquid":"Liquid hydrogen"}
 var pad:=0
 var target:=""
 var _last_change:=0.
@@ -171,7 +171,7 @@ func check(port)->String:
 	_inspect=now+5.
 	var next:=stage(port,pad)
 	if next!=target:
-		if next=="ground":return port._block(pad)
+		if next=="ground":return port._launch_hold(pad)
 		if next=="support":return port._crew_hold()
 		return stage_label(next)
 	if target=="crew":return ""

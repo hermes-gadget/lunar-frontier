@@ -127,7 +127,7 @@ static func _valid_pad(w:Node,id:int)->bool:
 
 static func _flight(b,goal:Dictionary,kind:String)->void:
 	var w:Node=b.w
-	var pad:int=w.port._pad()
+	var pad:int=w.port.flight_status().pad
 	var primary:=_plan("pad","Plan apron")
 	var secondary:=_open("Pad design","build","pad")
 	var note:="Build a launch pad"
@@ -144,7 +144,7 @@ static func _flight(b,goal:Dictionary,kind:String)->void:
 				note="Verify the launch site"
 				brief="The launch pad, integration hall and mission control need local power. Check cooling, storage and distance to the pad in Flight checks."
 			"load":
-				if goal.done:note="Flight set loaded"
+				note="Loaded on pad %03d"%pad if w.port.loaded(pad) else "Check cargo at pad %03d"%pad
 				primary=watch
 				secondary=checks
 				brief="Stock the local depot with a tanker. Pipe each cryogen to its own reservoir. Start ground service and let the pad load all three."
@@ -196,13 +196,15 @@ static func visit(b,id:String,aux:bool)->void:
 	if action.page=="shipment":
 		b.change_tab(1-b.tab)
 		return
+	if action.page=="port" and action.args.get("checklist",false):
+		b.w.port.open_checklist(b,action.args.id)
+		return
 	b.child(action.page,action.args.duplicate())
 	match action.page:
 		"build":b.change_tab(b.tabs.find(b.w.works.cards[action.key].category)-b.tab)
 		"craft":b.change_tab((2 if action.key=="cancel" else 0)-b.tab)
 		"port":
-			if action.args.get("checklist",false):b.w.port.Checklist.first_hold(b)
-			elif action.key.begins_with("replay_"):b.change_tab(1-b.tab)
+			if action.key.begins_with("replay_"):b.change_tab(1-b.tab)
 	if action.key:
 		for i in b.rows.size():
 			if b.rows[i].id==action.key:

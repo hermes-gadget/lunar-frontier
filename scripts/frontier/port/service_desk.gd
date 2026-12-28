@@ -2,11 +2,10 @@ extends RefCounted
 ## The same desk opens from Operations and the programme. Re-enter the
 ## selected pad explicitly, including when it is not the nearest pad.
 const Watch:=preload("res://scripts/frontier/port/service_watch.gd")
-const Checklist:=preload("res://scripts/frontier/port/checklist.gd")
 
 static func _review(port,id:int,next:String,board:Dictionary)->String:
 	match next:
-		"ground":return port._block(id)
+		"ground":return port._launch_hold(id)
 		"controls":return "Enable automatic turnaround for the second flight." if port.flights==1 else "Load once or enable automatic turnaround in Operations."
 		"support":return port._crew_hold()
 		"crew":return "Crew supplied for %d of 300 seconds. Keep all three specialists on station."%int(port.w.career.stable)
@@ -29,8 +28,8 @@ static func populate(port,b,id:int)->void:
 	var watch:=Watch.watchable(next)
 	var action:="Start watch" if watch else "Check hold" if next in ["ground","support"] else "Operations"
 	var advice:=_review(port,id,next,board)
-	b.row("watch",Watch.stage_label(next),"Up to 30 min" if watch else "Flight %02d"%(port.flights+1),
-		advice,action,"Flight checks" if action!="Check hold" else "Operations","",b.TEXT,{"goal":next,"board":board})
+	b.row("watch",Watch.stage_label(next),"Grid watch   ·   up to 30 min" if watch else "Flight %02d"%(port.flights+1),
+		advice,action,"Flight checks" if action!="Check hold" else "Operations","",b.TEXT,{"goal":next,"board":board,"pad":id,"number":port.flights+1})
 	for key:String in board:
 		var item:Dictionary=board[key]
 		var hint:="Loaded" if item.installed==item.required else "In stores" if not item.missing else "Need %d"%item.missing
@@ -43,7 +42,7 @@ static func populate(port,b,id:int)->void:
 
 static func _operations(b,id:int,focus:String)->void:
 	var parent:Array=b.history.back() if b.history else []
-	if parent and parent[0]=="port" and parent[1].get("id")==id and not parent[1].get("turnaround",false):
+	if parent and parent[0]=="port" and parent[1].get("id")==id and not parent[1].get("turnaround",false) and not parent[1].get("checklist",false):
 		b.back()
 	else:b.child("port",{"id":id})
 	for i in b.rows.size():
@@ -60,7 +59,8 @@ static func invoke(port,b,command:String,aux:bool)->void:
 		return
 	if command=="watch":
 		var next:=Watch.stage(port,id)
-		if next!=b.current().details.goal:
+		var quote:Dictionary=b.current().details
+		if next!=quote.goal or id!=quote.pad or quote.number!=port.flights+1:
 			b.tip("Pad status changed. Review the new reading.")
 			b.rebuild()
 			return
@@ -68,8 +68,7 @@ static func invoke(port,b,command:String,aux:bool)->void:
 			b.close()
 			port.w.advance(Watch.INTERVAL,false,true,id,next)
 		elif (next in ["ground","support"])!=aux:
-			b.child("port",{"id":id,"checklist":true})
-			Checklist.first_hold(b)
+			port.open_checklist(b,id)
 		else:
 			var focus:="auto" if port.flights==1 else "load"
 			_operations(b,id,"launch" if next=="ready" else focus)

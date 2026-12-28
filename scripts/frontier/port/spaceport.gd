@@ -27,6 +27,7 @@ const AIRSIDE:={
 var cards:=AIRSIDE.duplicate(true)
 var w:Node
 var flights:=0
+var _selected_pad:=0
 var stations:={}
 var manifests:={}
 var rigs:={}
@@ -98,6 +99,7 @@ func remove(id:int)->Dictionary:
 	if can_remove(id)!="":return {}
 	var stock:Dictionary=manifests.get(id,{}).get("paid",{})
 	manifests.erase(id)
+	if id==_selected_pad:_selected_pad=0
 	stations.erase(id)
 	if id in rigs:
 		rigs[id].queue_free()
@@ -107,6 +109,7 @@ func remove(id:int)->Dictionary:
 
 func _pad(id:int=0)->int:
 	if id in manifests:return id
+	if not id and _selected_pad in manifests:return _selected_pad
 	if manifests.is_empty():return 0
 	var focus:Vector3=stations[id].pos if id in stations else w.actor.position
 	var best:=INF
@@ -236,20 +239,45 @@ func _fill(id:int)->void:
 		w.report("Harrier loaded","Review the launch checklist in Spaceport.")
 
 
-func _launch_hold(id:int)->String:
-	if in_flight():return "Another flight is in progress"
+# A status is a read-only quote for one particular pad. A distant loaded
+# pad cannot clear this one, and a vanished selection must never retarget.
+func flight_status(id:=0)->Dictionary:
+	if not id:id=_pad()
 	var issue:=_block(id)
+	var hold:=_clearance(id,issue)
+	var stock:={}
+	for key in PARTS:stock[key]=manifests.get(id,{}).get("stock",{}).get(key,0)
+	return {"pad":id if id in manifests else 0,"facility_hold":issue,"hold":hold,
+		"number":flights+1,"title":_title(flights+1),"ready":hold=="",
+		"stock":stock,"required":PARTS.duplicate()}
+
+func open_checklist(panel,id:=0)->void:
+	if not id:id=_pad()
+	panel.child("port",{"id":id,"checklist":true})
+	Checklist.first_hold(panel)
+
+func _clearance(id:int,issue:String)->String:
+	if in_flight():return "Another flight is in progress"
 	if issue!="":return issue
-	if not loaded(id):return "Finish loading the flight set and cryogens"
-	if flights==1 and not manifests[id].reloaded:return "Complete automatic turnaround after qualification"
+	var m:Dictionary=manifests[id]
+	if flights==1 and not m.reloaded and not m.automatic:return "Enable automatic turnaround for flight 02"
+	if not loaded(id):
+		if not m.automatic and not m.loading:return "Start ground service"
+		for key:String in PARTS:
+			var n:int=m.stock.get(key,0)
+			if n<PARTS[key]:return "%s   ·   %d / %d loaded"%[Service.LABEL[key],n,PARTS[key]]
+	if flights==1 and not m.reloaded:return "Automatic turnaround check pending"
 	return _crew_hold()
+
+func _launch_hold(id:int)->String:
+	return _clearance(id,_block(id))
 
 
 func _crew_hold()->String:
 	if not w.sandbox and flights>0:
 		if w.career.era<8:return "Complete Gateway qualification"
 		if w.career.crew<3 or not w.career.staff_ok:return "Restore life support for all three specialists"
-		if flights==2 and w.career.stable<300.:return "Keep the crew supplied for five continuous minutes"
+		if flights==2 and w.career.stable<300.:return "Crew supplied   ·   %d / 300 s continuous"%int(w.career.stable)
 	return ""
 
 
@@ -378,7 +406,7 @@ func step(dt:float)->void:
 
 func snapshot()->Dictionary:
 	return {"sites":stations.duplicate(true),"loads":manifests.duplicate(true),"flights":flights,
-		"history":history.duplicate(true),"voyage":_voyage.duplicate(),"clock":_clock}
+		"history":history.duplicate(true),"voyage":_voyage.duplicate(),"clock":_clock,"selected_pad":_selected_pad}
 
 
 func restore(data:Dictionary)->void:
@@ -387,6 +415,8 @@ func restore(data:Dictionary)->void:
 	rigs.clear()
 	stations=data.sites.duplicate(true)
 	manifests=data.loads.duplicate(true)
+	var chosen=data.get("selected_pad",0)
+	_selected_pad=chosen if chosen is int and chosen in manifests else 0
 	flights=data.flights
 	history=data.history.duplicate(true)
 	_clock=data.clock
@@ -402,9 +432,14 @@ func populate(panel:Control)->void:
 	if panel.context.get("turnaround",false):
 		Desk.populate(self,panel,panel.context.get("id",0))
 		return
-	var id:=_pad(panel.context.get("id",0))
+	var requested:int=panel.context.get("id",0)
 	if panel.context.get("checklist",false):
-		Checklist.populate(self,panel,id)
+		Checklist.populate(self,panel,requested if requested in manifests else 0)
+		return
+	var id:=_pad(requested)
+	if requested and requested not in stations and panel.tab==0:
+		panel.heading("Lunar spaceport","Pad removed",[],false)
+		panel.row("reselect","Choose a pad","Pad %03d removed"%requested,"Open Operations again to choose a different pad.","Operations")
 		return
 	var pages:=["Operations","Flight log"]
 	if flights>=3:pages.append("Service trials")
@@ -435,39 +470,56 @@ func populate(panel:Control)->void:
 		panel.row("info","Commission a launch pad","Gateway technology","Build the apron, integration hall and mission control. Supply two tanks and a depot within 110 m.","")
 		return
 	panel.context["id"]=id
+	if site in stations:_selected_pad=id
 	var m:Dictionary=manifests[id]
-	var hold:=_launch_hold(id)
-	var reason:=_block(id)
+	var status:=flight_status(id)
+	var hold:String=status.hold
+	var reason:String=status.facility_hold
+	panel.context.cleared=status.ready
 	var pad:Dictionary=w.net.machines[id]
-	var state:="Ready  ·  %d °C"%ceili(pad.heat) if reason=="" else reason
+	var state:="Facilities online  ·  %d °C"%ceili(pad.heat) if reason=="" else reason
 	if reason=="" and w.net.drive_estimate(pad).trip:state="Cooling needed  ·  %d °C"%ceili(pad.heat)
-	panel.row("select","Pad %d   ·   %s"%[id,_title(flights+1)],state,_service_note(id),
-		"Next pad" if manifests.size()>1 else "")
-	var purpose:="Flight 03 sends Halcyon to Mars." if flights<3 else "The next tanker supplies a new orbital contract. Halcyon has departed."
+	panel.row("select","Pad %03d   ·   %s"%[id,status.title],state,_service_note(id),
+		"Next pad" if manifests.size()>1 else "Flight checks","Mark pad","",panel.TEXT,{"online":reason=="","pad":id})
+	var purpose:="Optional tanker delivery. See Service trials for flight records." if w.sandbox else "Optional supply flight. Surface contracts continue separately in Orders."
+	match flights:
+		0:purpose="Dock the first tanker to qualify Harrier."
+		1:purpose="Dock the second tanker to prove automatic turnaround."
+		2:purpose="Flight 03 sends Halcyon to Mars."
+	# A live ledger refresh can change a held reading while the pointer or
+	# controller is still on it. Require a fresh review before it can launch.
+	if hold!="":panel.context.review_hold=id
+	var review:bool=panel.context.get("review_hold",0)==id
 	panel.row("launch","Launch Harrier","Cleared for flight" if hold=="" else hold,
-		purpose+" Watch from the ground, control room or orbit. Change views during flight or skip to the handover.","Launch" if hold=="" else "Check hold","","",panel.TEXT,{"held":hold!=""})
+		purpose+" Watch from the ground, control room or orbit. Change views during flight or skip to the handover.",
+		"Check hold" if hold!="" else "Review clearance" if review else "Launch","Flight checks","",panel.TEXT,
+		{"held":hold!="","review":review,"pad":id,"number":status.number,"ready":status.ready})
 	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
 		"Refill this pad from nearby powered stock after each docking. Flight 02 requires automatic turnaround. Every launch still needs your command.","Disable" if m.automatic else "Enable")
 	var activity:="Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by"
 	if activity=="Loading" and reason!="":activity="Held  ·  "+reason
-	panel.row("load","Ground service",activity,
-		"Move one tanker from a local depot, then one parcel per second of each cryogen from nearby reservoirs.","Pause" if m.loading or m.automatic else "Load")
+	var procedure:="Move one tanker from a local depot, then one parcel per second of each cryogen from nearby reservoirs."
+	if w.unlimited:procedure="Unlimited supply. Keep facilities powered during loading. Each cryogen loads at one unit per second."
+	panel.row("load","Ground service",activity,procedure,"Pause" if m.loading or m.automatic else "Load")
 	panel.row("turnaround","Service watch",Service.stage_label(Service.stage(self,id)),
-		"Inspect cargo on the pad, trace shortages or advance to the next handover. Check solar warnings before a long watch.","Review")
+		"Trace missing supplies. Wait for one step with Grid watch for up to 30 minutes. Every launch needs your command.","Review")
 	for key:String in PARTS:
 		var count:=0
 		for source:Dictionary in _sources(id):count+=int(source.stock.get(key,0))
-		panel.row("stock_"+key,w.net.items[key].name,"%d / %d loaded   ·   %d in stores"%[m.stock.get(key,0),PARTS[key],count],
+		var supply:="Unlimited supply" if w.unlimited else "%d in stores"%count
+		panel.row("stock_"+key,w.net.items[key].name,"%d / %d loaded   ·   %s"%[m.stock.get(key,0),PARTS[key],supply],
 			"Feed solid parts by belt into the depot. Feed oxygen and hydrogen through separate pipes to the two cryogenic reservoirs.","Find stock")
 	if flights>=1 and not w.sandbox:
 		var active:bool=w.career.era>=8
 		var service:="Starts after Gateway"
-		if active:service="%d / 300 s  ·  %d / 3 crew"%[mini(300,int(w.career.stable)),w.career.crew]
-		var note:="The five-minute watch starts when Gateway is complete. Maintain breathable crew quarters, bunks, cultivation and mess service through the transfer burn."
+		if active:service="%d / 3 crew"%w.career.crew
+		if active and flights==2:service+="   ·   %d / 300 s"%mini(300,int(w.career.stable))
+		var note:="Flight 02 requires three supplied specialists. The five-minute continuous crew watch applies to flight 03."
+		if flights==2:note="Keep the three specialists supplied continuously for five minutes. Service watch tracks this countdown once cargo is aboard."
 		if w.career.era>=9:
 			service="Watch complete   ·   %d / 3 crew"%w.career.crew
 			note="Mars service certified. Keep all three specialists supplied for future contract launches."
-			if not w.career.staff_ok:service="Restore crew support"
+		if active and (w.career.crew<3 or not w.career.staff_ok):service="Restore crew support   ·   %d / 3 crew"%w.career.crew
 		panel.row("crew","Crew service",service,note,"Crew quarters")
 
 
@@ -480,21 +532,29 @@ static func _title(number:int)->String:
 
 
 func invoke(panel:Control,id:String,_aux:bool)->void:
+	if id=="reselect":
+		panel.context.erase("id")
+		panel.context.erase("site")
+		panel.rebuild()
+		return
 	if id.begins_with("service_trial/"):
 		Trials.visit(panel)
 		return
 	if panel.context.get("turnaround",false):
 		Desk.invoke(self,panel,id,_aux)
 		return
-	if id.begins_with("stock_") and id.trim_prefix("stock_") in PARTS:
+	if not _aux and id.begins_with("stock_") and id.trim_prefix("stock_") in PARTS:
 		panel.child("sources",{"item":id.trim_prefix("stock_"),"exclude":0})
 		return
 	if id=="crew":
+		if not _aux and panel.current().details.get("timed",false):
+			panel.child("port",{"id":panel.subject(),"turnaround":true})
+			return
 		panel.child("orders")
 		panel.change_tab(4)
 		return
 	if panel.context.get("checklist",false):
-		Checklist.invoke(self,panel,id)
+		Checklist.invoke(self,panel,id,_aux)
 		return
 	if id=="facility":
 		var site:int=panel.context.get("site",0)
@@ -502,15 +562,24 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 			panel.child("station",{"id":site})
 			panel.change_tab(-1)
 		return
-	var uid:=_pad(panel.context.get("id",0))
-	if uid==0:return
-	if id=="launch" and panel.current().get("details",{}).get("held",false):
-		# A stale click on a diagnostic must never start a newly cleared flight.
-		if _launch_hold(uid).is_empty():panel.tip("Ready now. Select Launch to confirm.")
-		else:
-			panel.child("port",{"id":uid,"checklist":true})
-			Checklist.first_hold(panel)
+	var uid:int=panel.context.get("id",0)
+	if uid not in manifests:
+		panel.tip("Selected pad removed. Review Operations.")
 		return
+	if id=="launch":
+		var data:Dictionary=panel.current().get("details",{})
+		if _aux:
+			open_checklist(panel,uid)
+			return
+		if data.get("held",false) or data.get("review",false):
+			if _launch_hold(uid).is_empty():
+				panel.context.erase("review_hold")
+				panel.tip("Ready now. Select Launch to confirm.")
+			else:open_checklist(panel,uid)
+			return
+		if panel.current().get("id","")!="launch" or data.get("pad")!=uid or data.get("number")!=flights+1 or not data.get("ready",false):
+			panel.tip("Flight changed. Review the selected pad.")
+			return
 	if id=="launch" or id.begins_with("replay_"):
 		var error:=launch(uid,id!="launch",id.get_slice("_",1).to_int())
 		if error!="":w.report("Launch held",error)
@@ -522,8 +591,15 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 			panel.child("port",{"id":uid,"turnaround":true})
 			return
 		"select":
+			if _aux:
+				mark_site(panel,uid)
+				return
+			if manifests.size()==1:
+				open_checklist(panel,uid)
+				return
 			var keys:=manifests.keys()
-			panel.context["id"]=keys[(keys.find(uid)+1)%keys.size()]
+			_selected_pad=keys[(keys.find(uid)+1)%keys.size()]
+			panel.context["id"]=_selected_pad
 		"load":
 			if flights==1 and not m.automatic:
 				w.report("Automatic turnaround required","Enable service at this pad.")
@@ -536,3 +612,11 @@ func invoke(panel:Control,id:String,_aux:bool)->void:
 			m.automatic=not m.automatic
 			m.loading=false
 	panel.rebuild()
+
+func mark_site(panel,site:int)->void:
+	if site not in w.works.sites:
+		panel.tip("Site removed")
+		return
+	var piece:Dictionary=w.works.sites[site]
+	w.pilot.pin={"site":site,"name":w.works.site_name(site),"pos":piece.pos}
+	panel.tip("Marked   /   "+w.pilot.pin.name)

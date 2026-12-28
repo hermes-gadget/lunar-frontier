@@ -94,7 +94,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if preview:
 		title=e.note
 		detail="Available after the preceding era" if era>live else "Designs available to this colony"
-		if era==9:detail="Unlimited time to build after the Mars transfer"
+		if era==9:detail="Free play   ·   Optional surface and tanker contracts"
 		elif era==8:detail="Maintain service through the Mars transfer"
 	elif archive:
 		title="Completed after "+e.note
@@ -501,9 +501,9 @@ static func _port(b,r:Rect2,e:Dictionary)->void:
 	var duty:Dictionary=port.manifests.get(id,{})
 	var flight:int=port.flights+1
 	if e.id.begins_with("replay_"):flight=int(e.id.get_slice("_",1))
-	var ready:bool=not duty.is_empty() and port.loaded(id)
+	var ready:bool=not duty.is_empty() and b.context.get("cleared",false)
 	var tag:="Harrier    /    Flight %02d"%flight
-	var state:="Pad %03d"%id if id else "Spaceport"
+	var state:="Pad %03d    /    %s"%[id,"Cleared" if ready else "Hold"] if id else "Spaceport"
 	if logbook:
 		tag="Harrier    /    Flight log"
 		state="Delivered" if e.id.begins_with("replay_") else ""
@@ -518,9 +518,9 @@ static func _port(b,r:Rect2,e:Dictionary)->void:
 	var text:String=e.note
 	var accent:=D.INK
 	if e.id in ["launch","crew","select"]:
-		var okay:bool=e.id=="launch" and text=="Cleared for flight"
-		if e.id=="crew":okay=w.career.staff_ok
-		if e.id=="select":okay=text.begins_with("Ready")
+		var okay:bool=e.id=="launch" and ready
+		if e.id=="crew":okay=port._crew_hold()==""
+		if e.id=="select":okay=e.details.get("online",false) and not text.begins_with("Cooling")
 		accent=D.GREEN if okay else D.RED
 	var hint:PackedStringArray=b.wrap_text(text,27,width,b.strong)
 	var y:=at.y+side*.5-(hint.size()-1)*17.
@@ -533,9 +533,10 @@ static func _port(b,r:Rect2,e:Dictionary)->void:
 	var records:bool=e.id.begins_with("replay_")
 	if (not logbook and not duty.is_empty()) or records:
 		var manifest:Dictionary=e.details.spent if records else duty.stock
-		var nothing:bool=manifest.is_empty() if records else w.unlimited
+		var nothing:bool=records and manifest.is_empty()
 		var status:="Delivered" if records else "Automatic" if duty.automatic else "Loading" if duty.loading else "Manual"
 		if nothing:status="Unlimited materials"
+		elif not records and w.unlimited:status="Unlimited supply"
 		var cap:=r.size.x
 		b.copy(p,"Orbital delivery" if records else "Launch cargo",22,D.INK,b.strong)
 		b.copy(p+Vector2(cap,0),status,21,D.NOTE,b.strong,1.)
@@ -564,7 +565,7 @@ static func _checks(b,r:Rect2,e:Dictionary)->void:
 	var data:Dictionary=e.details
 	var go:bool=data.go
 	var accent:=D.GREEN if go else D.RED
-	var label:="Flight %02d    /    Pad %03d"%[b.w.port.flights+1,b.subject()]
+	var label:="Flight %02d    /    Pad %03d"%[b.w.port.flights+1,b.subject()] if b.subject() else "Flight %02d"%(b.w.port.flights+1)
 	D.heading(b,r,label,e.name,"Pass" if go else "Hold",accent)
 	var stage:=r.grow_individual(0,-152.,0,0)
 	var side:=minf(stage.size.y*.395,r.size.x*.39)
@@ -591,7 +592,7 @@ static func _checks(b,r:Rect2,e:Dictionary)->void:
 	for row in b.rows:
 		if not row.details.go:failed+=1
 	var total:int=b.rows.size()
-	var line:="All %d checks passed"%total if not failed else "%d of %d checks passed"%[total-failed,total]
+	var line:="Cleared   ·   %d checks"%total if not failed else "Hold   ·   %d of %d passed"%[total-failed,total]
 	b.copy(p,line,24,D.INK,b.strong)
 	b.copy(p+Vector2(r.size.x,0),"Selected    /    %02d"%(b.selected+1),21,D.NOTE,b.strong,1.)
 	p.y+=38.

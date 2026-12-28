@@ -359,7 +359,7 @@ static func _flight(b,r:Rect2,pad:int,e:Dictionary)->String:
 			A.caption(b,A.at(r,x,.776),port.cards[keys[i]].name,r.size.x*.31)
 			A.caption(b,A.at(r,x,.921),state,r.size.x*.31,D.GREEN if state=="Online" else D.RED,25)
 		var issue:String=port._block(pad)
-		return issue if issue else "Pad %03d ready"%pad
+		return issue if issue else "Pad %03d   ·   Facilities online"%pad
 	var title:="On pad %03d"%pad if pad else "Required per flight"
 	if e.id=="flight/load":
 		_load(b,r,"pad",title,port.PARTS,stock,pad!=0)
@@ -371,10 +371,10 @@ static func _flight(b,r:Rect2,pad:int,e:Dictionary)->String:
 		var tile:=float(VESSELS.get_height())
 		var print_rect:=Rect2(tile if transfer else 0.,0.,tile,tile)
 		b.draw_texture_rect_region(VESSELS,A.square(A.at(r,.221,.411),side),print_rect)
-		A.caption(b,A.at(r,.221,.919),"Halcyon" if transfer else "Harrier 01",r.size.x*.425,D.INK,31)
+		A.caption(b,A.at(r,.221,.919),"Halcyon" if transfer else "Harrier %02d"%(port.flights+1),r.size.x*.425,D.INK,31)
 		_goods(b,r.grow_individual(-r.size.x*.458,0,0,0),title,port.PARTS,stock,pad!=0)
 	if not pad:return "Build a launch pad"
 	if e.id=="flight/mars" and port.flights<2:return "Flight 02 must dock first"
-	if e.id=="orbital" or e.readout=="DONE":return e.note
+	if e.id!="orbital" and e.readout=="DONE":return e.note
 	var issue:String=port._launch_hold(pad)
 	return issue if issue else "Cleared for flight %02d"%(port.flights+1)
