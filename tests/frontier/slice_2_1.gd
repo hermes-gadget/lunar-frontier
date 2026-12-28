@@ -119,6 +119,21 @@ func exercise():
 					print("CLASH ",seen[i]," ",seen[j])
 		verify(not clash,"Visor panels do not overlap with a caption showing")
 		w.visor.radio_t=0.
+		# The largest caption setting, same action on screen.
+		w.visor.caption_scale=1.45
+		w.visor.radio("FIRST BREATH   ·   The seam is breccia, not regolith. Keep the reticle on the sample and hold to extract.",6.)
+		await wait(8)
+		await capture("01o-caption-max")
+		clash=false
+		seen=w.visor._windows
+		for i in seen.size():
+			for j in range(i+1,seen.size()):
+				if seen[i].intersects(seen[j]):
+					clash=true
+					print("CLASH ",seen[i]," ",seen[j])
+		verify(not clash,"Visor panels do not overlap at the largest caption size")
+		w.visor.caption_scale=1.
+		w.visor.radio_t=0.
 		await wait(8)
 		await capture("01n-caption-released")
 		# A real hold on the sample: ring, binding and per-unit time.
