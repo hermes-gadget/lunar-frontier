@@ -485,7 +485,12 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 	for m:Dictionary in _loads:
 		var group:Dictionary=networks[m.bus]
 		var draw:float=m.kw
-		m.powered=draw<=.00001 or _allocate(m.id,group,draw)>0.
+		var served_this:=draw<=.00001
+		if not served_this:served_this=_allocate(m.id,group,draw)>0.
+		m.powered=served_this
+		# Last evaluated draw that the circuit actually paid for; survives the
+		# completion tick where operate() switches the machine to idle draw.
+		m["served_last"]=draw if served_this else 0.
 		if m.powered:
 			group.served+=draw
 			if m.kind=="radiator":group.cooling+=18.

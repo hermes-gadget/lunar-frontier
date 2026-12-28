@@ -543,6 +543,7 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	var mains:Array=[]
 	mains.append("Drawing now %.2f kW  ·  Breaker %s"%[m.kw if m.powered else 0.,"Closed" if m.enabled else "Open"])
+	mains.append("Last paid interval %.2f kW"%float(m.get("served_last",m.kw)))
 	mains.append("Circuit  Grid %03d  ·  Priority %d"%[bus.get("id",0),m.priority])
 	if m.tripped:mains.append("Thermal trip · restarts below 45 °C")
 	if "Breaker open" in st:mains.append("Recover  Service → Breaker")

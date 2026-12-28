@@ -111,6 +111,10 @@ func machine_block(w)->void:
 	var meas:String=PFace._measured(w,m,product)
 	verify(meas=="%.1f /min · last 60 s"%float(inwin*60./PFace.WINDOW),"Measured units rate from product history: "+meas)
 	verify(PFace._measured(w,m,"__never__")=="No readings yet","No history reads No readings yet")
+	var sl0:float=float(m.get("served_last",-1.))
+	verify(sl0>=0.,"Circuit records the last paid interval (%.2f kW)"%sl0)
+	await wait(60)
+	verify(absf(float(m.get("served_last",0.))-.04)<.011 or not m.powered,"The next evaluated interval pays the idle draw (%.2f kW)"%float(m.get("served_last",0.)))
 	await capture("05e-machine-complete")
 	# Controller reaches the four zones then the actions; Confirm on a zone
 	# only inspects and never leaves the page.
