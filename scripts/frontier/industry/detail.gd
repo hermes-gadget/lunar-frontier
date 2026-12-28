@@ -24,6 +24,10 @@ func install(rig:Node3D)->void:
 			var source:=root.get_node(binding[1]) as MeshInstance3D
 			var slot:int=binding[0]
 			var index:int=binding[2]
+			# A stale LOD bake must not index past a changed source model; rebake
+			# is the fix (art/plant_lod/README.md), this guard keeps play alive.
+			if slot<0 or slot>=shell.mesh.get_surface_count():continue
+			if index<0 or index>=source.mesh.get_surface_count():continue
 			# Always use the actual source lens or stencil. Circuit power
 			# can change while this surface is outside the close radius.
 			if not shell.mesh.surface_get_material(slot):
