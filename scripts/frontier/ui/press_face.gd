@@ -139,8 +139,12 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	var seat_y:Array=[126.,870.]
 	var fplate:=Rect2(36.,210.,720.,636.)
 	var anchors:Array=[_front_pt(fplate,"feed_throat"),_front_pt(fplate,"fixed_die"),_front_pt(fplate,"output_tray"),_front_pt(fplate,"mains")]
-	# The Output tray leader lands on its outline's upper-left corner, clear of the fill bar.
-	anchors[2]=anchors[2]+Vector2(-40.,-34.)
+	# The Output tray leader lands on its outline's upper-left corner (same rw/rh
+	# as the region drawn in _draw_press_plate), clear of the fill bar.
+	var tfit:=_front_fit(fplate)
+	var thw:=clampf(tfit.size.x*0.16,34.,110.)*0.5
+	var thh:=maxf(clampf(tfit.size.y*0.12,30.,90.),64.)*0.5
+	anchors[2]=anchors[2]+Vector2(-thw,-thh)
 	for i in 4:
 		var sx:float=float(seat_x[i%2])
 		var sy:float=float(seat_y[i/2])
