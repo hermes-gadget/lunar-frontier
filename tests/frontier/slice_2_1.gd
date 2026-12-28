@@ -18,7 +18,14 @@ func exercise():
 	var ui_env:=OS.get_environment("LF_UI_SCALE")
 	if ui_env!="":w.visor.interface_scale=float(ui_env)
 	await wait(24)
+	# Fresh landing: the introduction wins before any survey attempt.
+	if not verify(first_open()=="Build your first shelter","Fresh landing opens on the introduction   "+first_open()):return
 	await capture("01-visor-landing")
+	# Scenery without a deposit: no contextual offer.
+	await face(w.actor.position+Vector3(0,40,0))
+	await wait(20)
+	if not verify(w.prompt=="","Scenery offers no action   "+w.prompt):return
+	await capture("01l-visor-scenery")
 	# The contextual action under the aim, at a surveyed deposit.
 	w.pilot.preferred="ore"
 	w.wheel.seam=false
@@ -289,3 +296,9 @@ func exercise():
 	await tap(KEY_ESCAPE)
 	await wait(4)
 	close_leg(true,false)
+
+
+func first_open()->String:
+	for c in w.career._checks:
+		if not c.get("done",false):return str(c.get("title",""))
+	return ""
