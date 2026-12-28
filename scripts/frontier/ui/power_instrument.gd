@@ -716,7 +716,7 @@ func _cursor_line(b,w:Node,area:Rect2,rec:Dictionary)->void:
 	var ci:=clampi(_cursor,0,n-1)
 	var prefix:="Now" if ci==0 else "Forecast "+_time(ci*SLOT)
 	var gross:float=s.demand[ci]
-	var loss:float=rec.bus.loss
+	var loss:float=float(s.losses[ci]) if s.has("losses") else rec.bus.loss
 	var net:float=gross-loss
 	var served:float=float(s.served[ci]) if s.has("served") else maxf(0.,gross-loss)
 	var line:String="%s  ·  Generated %.2f kW  ·  Gross demand %.2f kW  ·  Net demand %.2f kW  ·  Line loss %.2f kW  ·  Served %.2f kW  ·  Reserve %.2f / %.2f kWh"%[prefix,s.generation[ci],gross,net,loss,served,s.reserve[ci],s.capacity]

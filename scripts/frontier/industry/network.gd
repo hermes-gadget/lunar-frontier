@@ -510,8 +510,10 @@ func _run(m:Dictionary)->void:
 	merge(produced,out)
 	# Timestamped outputs by recipe: the machine's own production window.
 	if not m.has("outs"):m.outs=[]
-	m.outs.append([clock,m.recipe])
-	while m.outs.size()>64:m.outs.pop_front()
+	for part in out:
+		var qty:int=int(out[part])
+		if qty>0:m.outs.append([clock,str(part),qty])
+	while m.outs.size()>96:m.outs.pop_front()
 	m.reserved=0
 	m.batch={}
 	m.progress=0.

@@ -100,11 +100,13 @@ func machine_block(w)->void:
 	verify(absf(float(m.kw)-.04)<.001,"Completion leaves idle draw %.2f"%m.kw)
 	var outs:Array=m.get("outs",[])
 	var win:float=w.net.clock-PFace.WINDOW
+	var product:String=str(w.net.recipes[m.recipe].outputs.keys()[0])
 	var inwin:=0
 	for o in outs:
-		if str(o[1])==str(m.recipe) and float(o[0])>win:inwin+=1
-	var meas:String=PFace._measured(w,m,str(m.recipe))
-	verify(meas=="%.1f /min · last 60 s"%float(inwin*60./PFace.WINDOW),"Measured rate from machine history: "+meas)
+		if str(o[1])==product and float(o[0])>win:inwin+=int(o[2]) if o.size()>2 else 1
+	verify(outs.size()>0 and str(outs[0][1])==product,"Machine history records product units (%s)"%str(outs[0] if outs.size()>0 else []))
+	var meas:String=PFace._measured(w,m,product)
+	verify(meas=="%.1f /min · last 60 s"%float(inwin*60./PFace.WINDOW),"Measured units rate from product history: "+meas)
 	verify(PFace._measured(w,m,"__never__")=="No readings yet","No history reads No readings yet")
 	await capture("05e-machine-complete")
 	# Controller reaches the four zones then the actions; Confirm on a zone

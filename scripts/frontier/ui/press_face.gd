@@ -333,7 +333,7 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var rated:float=0.
 	if part!="" and not duty.is_empty() and duty.seconds>0.:rated=float(per)*60./duty.seconds
 	slines.append("Rated  %.1f /min at %d%% drive"%[rated,m.pace])
-	slines.append("Measured  "+_measured(w,m,m.recipe))
+	slines.append("Measured  "+_measured(w,m,part))
 	if m.status=="Output blocked":slines.append("Output full")
 	blocks.append({"name":"Output tray","qualifier":"","lines":slines,"action":"Transfer","id":"output","idx":7,"ink":TEXT})
 	# Mains feed
@@ -347,18 +347,20 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	blocks.append({"name":"Mains feed","qualifier":"","lines":mains,"action":"Inspect power","id":"mains","idx":8,"ink":FAULT if (m.tripped or not m.enabled) else TEXT})
 	return blocks
 
-static func _measured(w:Node,m:Dictionary,recipe_key:String)->String:
-	# The machine's own timestamped outputs for this recipe, last 60 s.
+static func _measured(w:Node,m:Dictionary,part:String)->String:
+	# Units of this product recovered in the machine's own output history,
+	# last 60 s (batches can yield more than one unit).
+	if part=="":return "No readings yet"
 	var outs:Array=m.get("outs",[])
 	var seen:=false
-	var count:=0
+	var units:=0
 	var clock:float=w.net.clock
 	for e in outs:
-		if str(e[1])!=recipe_key:continue
+		if e.size()<2 or str(e[1])!=part:continue
 		seen=true
-		if float(e[0])>clock-WINDOW:count+=1
+		if float(e[0])>clock-WINDOW:units+=int(e[2]) if e.size()>2 else 1
 	if not seen:return "No readings yet"
-	return "%.1f /min · last 60 s"%[float(count)*60./WINDOW]
+	return "%.1f /min · last 60 s"%[float(units)*60./WINDOW]
 
 func _zone_rows(bk,box:Rect2,block:Dictionary,index:int,wide:bool)->void:
 	var zone_id:String="face/zone/"+str(index)
