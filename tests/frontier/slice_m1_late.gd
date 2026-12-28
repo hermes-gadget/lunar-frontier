@@ -361,6 +361,8 @@ func power_block(w)->void:
 		b.back()
 		await wait(5)
 		verify(b.page=="grid" and not b.powerinst._expanded.values().any(func(v):return v),"Back contracts the expanded cluster before leaving")
+		if compact_run:
+			verify(b.powerinst._sel==load_id and int(b.powerinst._cp_tp.get("load",-1))==parent_page_before,"Contract restores parent page and selection")
 	b.back()
 	await wait(6)
 

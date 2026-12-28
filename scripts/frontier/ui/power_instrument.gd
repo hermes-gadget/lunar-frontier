@@ -821,7 +821,7 @@ func _draw_focus(b)->void:
 	var verb:String=str(verbs.get(_focus_id,""))
 	if verb!="":
 		if _compact:
-			D.fit(b,Vector2(30.,154.),"%s  Focus  ·  %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],20,700.,SECOND,null,0.,16.)
+			D.fit(b,Vector2(30.,132.),"%s  Focus  ·  %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],28,1500.,SECOND,null,0.,22.)
 		else:
 			D.fit(b,Vector2(b.span.x*.026+4.,b.span.y-b.span.x*.026*.62-4.),"D-pad  Focus  \u00b7  %s  %s"%[key,verb],13,600.,SECOND,null,0.,11)
 
