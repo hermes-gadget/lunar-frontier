@@ -233,7 +233,7 @@ func draw(b)->void:
 			py=_storage(b,w,Rect2(left,py,right-left,minf(64.,remaining*.14)),rec)
 			_cursor_line(b,w,Rect2(left,py,right-left,54.),rec)
 			_status_block(b,w,left,right,span.y-mrg*.6-42.,rec)
-			_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"])
+			_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"],false)
 		return
 	var topo_h:=clampf(remaining*.30,150.,300.)
 	_topology(b,w,Rect2(left,y,right-left,topo_h),bus,rec)
@@ -247,15 +247,20 @@ func draw(b)->void:
 	_status_block(b,w,left,right,span.y-mrg*.6-8.-44.,rec)
 	_finish_stops(b,w,bus,["p/change"],["p/cursor","p/terminals","p/table","back"])
 
-func _finish_stops(b,w:Node,bus:Dictionary,pre:Array,post:Array)->void:
+func _finish_stops(b,w:Node,bus:Dictionary,pre:Array,post:Array,include_nodes:=true)->void:
 	var stops:Array=[]
 	stops.append_array(pre)
 	var groups:=_clusters(w,bus)
-	for key in _node_order:
-		var g:Dictionary=groups.get(key,{})
-		if g.is_empty():continue
-		if g.ids.size()>1:stops.append("p/cluster/"+str(key))
-		else:stops.append("p/pick/"+str(int(g.ids[0])))
+	if include_nodes:
+		for key in _node_order:
+			var g:Dictionary=groups.get(key,{})
+			if g.is_empty():continue
+			if g.ids.size()>1:
+				stops.append("p/cluster/"+str(key))
+				stops.append("p/expand/"+str(key))
+				if _expanded.get(key,false):
+					for uid in g.ids:stops.append("p/pick/"+str(int(uid)))
+			else:stops.append("p/pick/"+str(int(g.ids[0])))
 	stops.append_array(post)
 	var want:=_focus_id
 	_stops=stops
@@ -600,6 +605,7 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	# Reserve readout/status block sits below; allocate the plot from the top.
 	var plot:=Rect2(area.position.x+46.,area.position.y+26.,area.size.x-58.,maxf(60.,area.size.y-98.))
 	_plot=plot
+	_rects["p/cursor"]=plot
 	var peak:=maxf(2.,ceilf(s.peak*1.12))
 	var origin:=plot.position
 	var dx:=plot.size.x/float(n-1)

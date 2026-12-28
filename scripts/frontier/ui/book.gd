@@ -207,6 +207,8 @@ func _power_accept(id:String,point:Vector2)->void:
 		child("loads",{"id":powerinst._anchor,"table":"terminals"})
 	elif id=="p/table":
 		child("loads",{"id":powerinst._anchor,"table":"timeline"})
+	elif id=="back":
+		back()
 	elif id=="p/prev":
 		powerinst._cursor=maxi(0,powerinst._cursor-1)
 	elif id=="p/next":
@@ -428,7 +430,7 @@ func move_focus(dir:Vector2i)->void:
 		if dir.y!=0 and not powerinst._stops.is_empty():
 			powerinst._focus=clampi(powerinst._focus+dir.y,0,powerinst._stops.size()-1)
 			powerinst._focus_id=str(powerinst._stops[powerinst._focus])
-		elif dir.x!=0:
+		elif dir.x!=0 and powerinst._focus_id=="p/cursor":
 			powerinst._cursor=maxi(0,powerinst._cursor+dir.x)
 		effect()
 		return

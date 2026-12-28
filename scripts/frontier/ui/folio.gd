@@ -272,10 +272,11 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 			b.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),Color("9ad9ec"))
 		elif inside:b.draw_rect(box,Color("24373d"))
 		else:D.rule(b,box.end-Vector2.RIGHT*(box.size.x-15.),box.size.x-26.,Color(D.STEEL,.44))
-		if selected:
+		var lane_focus:bool=b.page=="orders" and int(b.get("detail_focus"))>=0
+		if selected and not lane_focus:
 			b.draw_rect(box.grow(2.),Color("0b1316"),false,3.5)
 			b.draw_rect(box,D.FOCUS,false,2.)
-		elif inside:b.draw_rect(box,D.FOCUS,false,2.)
+		elif inside and not lane_focus:b.draw_rect(box,D.FOCUS,false,2.)
 		var at:=Vector2(box.position.x+16.,box.get_center().y)
 		if is_tool:
 			var cy:=box.get_center().y

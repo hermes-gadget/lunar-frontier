@@ -211,8 +211,12 @@ func power_block(w)->void:
 		await capture("06c-power-expanded")
 	# Cursor stepping and plot click.
 	b.powerinst._cursor=0
+	var cur_stop:int=int(b.powerinst._stops.find("p/cursor"))
+	if cur_stop>=0:
+		b.powerinst._focus=cur_stop
+		b.powerinst._focus_id="p/cursor"
 	for i in 6:b.move_focus(Vector2i.RIGHT)
-	verify(b.powerinst._cursor==6,"D-pad steps the shared cursor")
+	verify(b.powerinst._cursor==6,"D-pad steps the shared cursor at the cursor stop")
 	await capture("06d-power-cursor")
 	var px:Vector2=b.powerinst._plot.position+Vector2(b.powerinst._plot.size.x*.5,b.powerinst._plot.size.y*.5)
 	b.powerinst.set_cursor_at(px)

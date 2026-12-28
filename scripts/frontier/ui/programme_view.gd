@@ -162,9 +162,9 @@ static func next_routes(b,e:Dictionary)->Array:
 	var data:Dictionary=e.details
 	var obj:String=str(data.get("objective",""))
 	var id:String=str(e.get("id",""))
-	var craftable:bool=id=="goal/craft" or obj in ["hearth","process","sample","craft"]
+	var craftable:bool=craft_target(b.w,e)!=""
 	if craftable:routes.append({"id":"craft","label":"Craft"})
-	var buildable:bool=obj in ["hearth","process","work","rover","drive","flight"] or build_target(b,e)!="" or id.begins_with("design/") or id.begins_with("goal/")
+	var buildable:bool=build_target(b,e)!=""
 	if buildable:routes.append({"id":"build","label":"Build"})
 	var packable:bool=obj in ["hearth","process","sample","craft","shipment","mine","work","flight"] or id in ["goal/delivery"] or id.begins_with("surface")
 	if packable:routes.append({"id":"pack","label":"Pack"})
@@ -276,10 +276,9 @@ static func _tool(b,r:Rect2,e:Dictionary)->void:
 	var duty=b.w.career
 	var goals:=0
 	var done:=0
-	for x in b.rows:
-		if x.details.get("tool",false) or x.details.get("group",false):continue
+	for check in w.career.checks(w):
 		goals+=1
-		if x.readout=="DONE":done+=1
+		if check.get("done",false):done+=1
 	var group:String="Era %02d    /    09"%(clampi(int(duty.era),0,8)+1) if int(duty.era)<9 else "After departure"
 	var status:String="%d of %d objectives met"%[mini(done,goals),goals] if goals>0 else "No objectives this era"
 	D.heading(b,r,group,"Haul estimate",status,D.NOTE)
