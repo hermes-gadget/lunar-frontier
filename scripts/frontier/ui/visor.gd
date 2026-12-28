@@ -22,6 +22,8 @@ var _used_markers:Array[Rect2]=[]
 var _windows:Array[Rect2]=[]
 var _bubble_top:=0.
 var _bubble_bottom:=0.
+var _dock:=0.
+var _cap_h:=0.
 var _text_lines:={}
 var _list_refresh:=0.
 var _cargo_refresh:=0.
@@ -592,6 +594,7 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 				_text_lines[key]=wrap_text(detail,24,width-strip)
 			lines=_text_lines[key]
 	var extra:=maxi(0,mini(lines.size(),5)-1)*29
+	if _cap_h>0. and not top and not corner:y=minf(y,_dock-10.-_cap_h-(98+extra if detail!="" else 68))
 	var box:=Rect2(center.x-width*.5,y,width,98+extra if detail!="" else 68)
 	# Urgent notices take the upper-right corner instead of the aim.
 	if corner:box.position=Vector2(span.x-34.-width,30.)
@@ -614,10 +617,11 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	if not lead and not icon:
 		draw_rect(Rect2(box.position.x+6,box.position.y+10,4,box.size.y-26),ink)
 		draw_rect(Rect2(box.position.x+6,box.end.y-12,4,4),ink)
-	clipped(p,label,27,width-strip,ink,strong)
+	var title_size:=27
+	while title_size>20 and measure(label,title_size,strong)>width-strip:title_size-=1
+	clipped(p,label,title_size,width-strip,ink,strong)
 	for i in mini(lines.size(),5):
-		var row:=lines[i] if i<2 or lines.size()<=3 else " ".join(lines.slice(2))
-		clipped(p+Vector2(0,38+29*i),row,24,width-strip,TEXT)
+		clipped(p+Vector2(0,38+29*i),lines[i],24,width-strip,TEXT)
 
 func _trailer_image()->void:
 	# The cab's screen sits below the horizon and can be cropped as pitch
@@ -689,7 +693,7 @@ func _draw()->void:
 	# Protect the secondary type on sub-630-line windows. The player's
 	# scale and our ordinary narrow-window fit still apply independently.
 	var screen_height:=size.y*get_viewport().get_final_transform().y.length()
-	layout(Vector2(1400,810),clampf(720./maxf(1.,screen_height),1.,1.333))
+	layout(Vector2(1152,648),clampf(720./maxf(1.,screen_height),1.,1.333))
 	if w.descent>0.:
 		_approach()
 		return
@@ -720,6 +724,11 @@ func _draw()->void:
 	var dock:=bar.position.y-12. if bar.has_area() else span.y-34.
 	_bubble_top=dock
 	_bubble_bottom=dock
+	_dock=dock
+	_cap_h=0.
+	if radio_t>0 and subtitles:
+		var cpx:=roundi(21*caption_scale)
+		_cap_h=wrap_text(caption,cpx,minf(808.,span.x-882.)).size()*cpx*1.22+24.
 	if w.fast>0:
 		var mode:="Grid watch" if w.daylight.supervision.enabled else "Shift"
 		if w._service_shift:mode="Pad %03d"%w._service_watch.pad
@@ -760,7 +769,8 @@ func _draw()->void:
 		var px:=roundi(21*caption_scale)
 		var width:=minf(808.,span.x-882.)
 		var height:=wrap_text(caption,px,width).size()*px*1.22+24.
-		var dy:=minf(dock-12.-height,_bubble_bottom+10.)
+		var dy:=_bubble_bottom+10.
+		if _bubble_bottom>=dock-1.:dy=dock-12.-height
 		var subtitles_box:=Rect2(center.x-width*.5-14.,dy,width+28.,height)
 		_windows.append(subtitles_box)
 		_plaque(subtitles_box,DARK)

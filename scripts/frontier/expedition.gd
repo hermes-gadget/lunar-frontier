@@ -568,6 +568,9 @@ func scan()->void:
 	var occupied:={}
 	for site in works.sites.values():
 		if site.has("seam"):occupied[site.seam]=true
+	if _held!="":
+		_held=""
+		mining_t=0.
 	returns=geo.nearest(pilot.preferred,actor.position,3,"seam" if wheel.seam else "",occupied)
 	for d in returns:pilot.visited[d.id]=true
 	career.record("surveys")
@@ -577,7 +580,9 @@ func scan()->void:
 	if not focus.is_empty():
 		var still:bool=false
 		for d in returns:
-			if is_same(d.id,focus.get("id")) and d.amount>0:still=true
+			if is_same(d.id,focus.get("id")) and int(d.amount)!=0:
+				still=true
+				focus=d
 		if not still:focus={}
 	if focus.is_empty() and not returns.is_empty():focus=returns[0].duplicate()
 	if career.has("geology"):
@@ -1117,7 +1122,12 @@ func _physics_process(dt:float)->void:
 	if _career_t<=0.:
 		_career_t=.2
 		career.refresh(self)
-	if not focus.is_empty() and focus.get("amount",1)<=0:focus={}
+	if not focus.is_empty():
+		var live:Dictionary={}
+		for d in geo.deposits:
+			if is_same(d.id,focus.get("id")):live=d
+		if live.is_empty() or int(live.get("amount",1))==0:focus={}
+		else:focus=live
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
 	geo.follow(actor.position,camera.position,works.sites[work.mast].pos if work.mast else Vector3.INF)
