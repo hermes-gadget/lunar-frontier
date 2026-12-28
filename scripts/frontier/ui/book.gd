@@ -114,6 +114,7 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 				elif sid=="next/plate":
 					detail_focus=-1
 					effect()
+				elif sid.begins_with("next/"):_next_route(sid.substr(5))
 		return
 	if page=="orders" and id.begins_with("compare/"):
 		_next_route("compare")
@@ -438,6 +439,7 @@ func move_focus(dir:Vector2i)->void:
 		var f:=clampi(int(context.get("face_focus",0))+step,0,n-1)
 		context.face_focus=f
 		if f<4:context.face_zone=f
+		elif f>=5 and f<=8:context.face_zone=f-5
 		effect()
 		return
 	if page=="orders" and dir.y!=0 and not rows.is_empty():
@@ -453,7 +455,7 @@ func move_focus(dir:Vector2i)->void:
 				effect()
 				return
 			detail_focus=-1
-		if dir.y>0 and not stops.is_empty():
+		elif dir.y>0 and not stops.is_empty():
 			detail_focus=0
 			effect()
 			return

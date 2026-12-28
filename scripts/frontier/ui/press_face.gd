@@ -313,7 +313,7 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	dlines.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
 	dlines.append("Slowing saves peak power but costs more per run.")
 	var st:=state_line(w,m)
-	if st.begins_with("Thermal"):dlines.push_front("Add a radiator or coolant, or lower the drive speed.")
+	if "Thermal trip" in st:dlines.push_front("Add a radiator or coolant, or lower the drive speed.")
 	blocks.append({"name":"Dies","qualifier":"","lines":dlines,"action":"Set drive speed","id":"dies","idx":6,"ink":TEXT})
 	# Output tray
 	var part:String=""
@@ -342,8 +342,8 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	mains.append("Drawing now %.2f kW  ·  Breaker %s"%[m.kw if m.powered else 0.,"Closed" if m.enabled else "Open"])
 	mains.append("Circuit  Grid %03d  ·  Priority %d"%[bus.get("id",0),m.priority])
 	if m.tripped:mains.append("Thermal trip · restarts below 45 °C")
-	if st=="Breaker open":mains.append("Recover  Service → Breaker")
-	elif st=="Automatic pause":mains.append("Recover  Service → Automatic loads")
+	if "Breaker open" in st:mains.append("Recover  Service → Breaker")
+	elif "Automatic pause" in st:mains.append("Recover  Service → Automatic loads")
 	blocks.append({"name":"Mains feed","qualifier":"","lines":mains,"action":"Inspect power","id":"mains","idx":8,"ink":FAULT if (m.tripped or not m.enabled) else TEXT})
 	return blocks
 

@@ -174,6 +174,7 @@ static func next_routes(b,e:Dictionary)->Array:
 
 static func next_stops(b,e:Dictionary)->Array:
 	var out:Array=[]
+	if e.get("readout","")=="DONE":return []
 	if e.get("details",{}).get("tool",false):return ["next/compare"]
 	var d:Dictionary=e.get("details",{})
 	if str(d.get("primary",{}).get("verb",""))!="":out.append("next/primary")

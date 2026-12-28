@@ -325,7 +325,7 @@ func dispatch(id:int)->Dictionary:
 	for entry in list:
 		total+=float(entry.flow)
 		if float(entry.flow)>float(best.flow):best=entry
-	return {"source":int(best.source),"edges":best.edges,"flow":total,"kind":int(best.kind),"routes":list.size()}
+	return {"source":int(best.source),"edges":best.edges,"flow":float(best.flow),"total":total,"kind":int(best.kind),"routes":list.size()}
 
 
 func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->float:
@@ -348,6 +348,7 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 			return need
 	var remaining:=need
 	var claims:=[]
+	var rec_start:int=(_dispatched.get(id,[]) as Array).size() if _dispatched.has(id) else 0
 	var feeds:Array=_paths[id] if id in _paths else _routes(id,bus)
 	for route:Array in feeds:
 		var generated:bool=route[3]==0
@@ -383,6 +384,7 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 		# Failed claims are rolled back below. Keep their delivered limit
 		# for diagnostics only. No current flowed through those wires.
 		if minimum==0 and bus.has("shortfall"):bus.shortfall[id]=remaining
+		if _dispatched.has(id):(_dispatched[id] as Array).resize(mini(rec_start,(_dispatched[id] as Array).size()))
 		for claim:Array in claims:
 			var route:Array=claim[0]
 			var source:int=route[0]

@@ -156,10 +156,10 @@ func _status(w:Node,rec:Dictionary)->Array:
 		if str(d.note)!="":hint+="  ·  "+str(d.note)
 		return [str(d.shed),hint,FAULT]
 	if s.shortfall>=0:
-		var t0:float=s.shortfall*SLOT
-		var t1:float=(s.recovery*SLOT) if s.recovery>=0 else float(s.span)
+		var t0:float=float(s.shortfall)
+		var t1:float=float(s.recovery) if s.recovery>=0 else float(s.span)
 		var hint2:String=""
-		for i in range(s.shortfall,s.reserve.size()):
+		for i in range(int(float(s.shortfall)/SLOT),s.reserve.size()):
 			if s.reserve[i]<=.0001:
 				hint2="Reserve empty at "+_time(i*SLOT)
 				break
@@ -394,7 +394,7 @@ static func _kind_name(w:Node,kind:String)->String:
 
 func _cluster_label(w:Node,group:Dictionary)->String:
 	var name:=_kind_name(w,group.kind)
-	if group.role=="j":return "%03d  %s"%[int(group.ids[0]),name]
+	if str(group.role).begins_with("j"):return "%03d  %s"%[int(group.ids[0]),name]
 	return "%s × %d"%[_plural(name),group.ids.size()]
 
 func _cluster_agg(w:Node,bus:Dictionary,group:Dictionary)->String:
@@ -447,6 +447,7 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 	for key in keys:
 		var g:Dictionary=groups[key]
 		var col:String=str(g.role)
+		if col.begins_with("j"):col="j"
 		if not by_col.has(col):by_col[col]=[]
 		by_col[col].append(key)
 	var columns:=[["src","bank"],["j"],["load"]]
@@ -459,7 +460,8 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 	if path.get("ok",false) and _sel!=0:
 		var src_m:Dictionary=w.net.machines[path.source]
 		var dst_m:Dictionary=w.net.machines[_sel]
-		var ptxt:String="Dispatch %03d %s → %03d %s  ·  %.2f kW"%[path.source,_kind_name(w,src_m.kind),_sel,_kind_name(w,dst_m.kind),float(path.flow)]
+		var ptxt:String="Committed route %03d %s → %03d %s  ·  %.2f kW"%[path.source,_kind_name(w,src_m.kind),_sel,_kind_name(w,dst_m.kind),float(path.flow)]
+		if float(path.get("total",path.flow))>float(path.flow)+.01:ptxt+="   ·   terminal total %.2f kW"%float(path.total)
 		b.copy(Vector2(area.position.x+10.,area.position.y+36.),ptxt,15,SELECTED,b.strong)
 	elif _sel!=0:
 		b.copy(Vector2(area.position.x+10.,area.position.y+36.),"No live dispatch to %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)],15,FAULT)
