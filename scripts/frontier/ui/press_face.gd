@@ -822,7 +822,7 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	# Ivory notch under the moving block meets the fixed-block witness at closure.
 	var closed_enough:bool=spacing<=12.
 	b.draw_rect(Rect2(die_p.x-2.,die_p.y-5.,4.,2.),Color("d9d7cb"))
-	b.draw_rect(Rect2(die_p.x-2.,die_p.y-spacing-7.,4.,2.),Color("f7f5ec") if closed_enough else Color("5a6764"))
+	b.draw_rect(Rect2(die_p.x-2.,die_p.y-spacing+3.,4.,2.),Color("f7f5ec") if closed_enough else Color("5a6764"))
 	var br_p:=_front_pt(plate,"breaker")
 	b.draw_rect(Rect2(br_p.x-16.,br_p.y-9.,32.,18.),Color("1b2a30"))
 	b.draw_rect(Rect2(br_p.x-11.,br_p.y-(7. if m.enabled else -3.),22.,5.),Color("d9d7cb") if m.enabled else Color("c96a4a"))
