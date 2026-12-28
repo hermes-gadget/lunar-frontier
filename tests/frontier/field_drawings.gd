@@ -32,7 +32,8 @@ func _row(key:String)->bool:
 	for i in w.book.rows.size():
 		if w.book.current().id==key:return true
 		await pad(JOY_BUTTON_DPAD_DOWN)
-	return verify(false,"Reach "+key)
+	var b=w.book
+	return verify(false,"Reach %s in %s / %s tab %d, at %s in %s"%[key,w.work.tool,b.page,b.tab,b.current().get("id",""),b.rows.map(func(e):return e.id)])
 
 func _routes()->bool:
 	var b=w.book
@@ -179,7 +180,12 @@ func _actions()->bool:
 		w.work.select(tool)
 		await tap(KEY_Q)
 		if not await click("tab/0") or not await _row("isolate"):return false
-		for row in b.rows:verify(row.id not in ["east","north","elevation"],"No unused offsets for "+tool)
+		for row in b.rows:verify(row.id not in ["east","north","elevation","paint","style"],"No unused construction settings for "+tool)
+		if tool=="selection":
+			await pad(JOY_BUTTON_A)
+			verify(not is_inf(w.hab_view._cut) and b.visible and w.work.tool=="selection","Cut through a storey without losing the box tool")
+			await pad(JOY_BUTTON_X)
+			verify(is_inf(w.hab_view._cut),"Restore the whole building without abandoning selection")
 		await close_pages()
 		await pad(JOY_BUTTON_B)
 	if not verify(w.works.record([skid])=="","Record the installed machine"):return false

@@ -237,13 +237,14 @@ func _tools(b)->void:
 				row.verb=PASS_COMMANDS[row.id][0]
 				row.aux=PASS_COMMANDS[row.id][1]
 		return
+	# Floor isolation is useful during box selection. Keep the shared
+	# section cut below the mode controls instead of leaving this page.
+	var props:={}
 	if kit.tool=="selection":
 		b.row("piece","Individual pieces","Add or remove items","Select a piece to toggle its membership.","Use")
 		b.row("floor","One storey","Select two corners","The first point sets the floor level. Includes pivots up to 3.8 m above that floor.","Use")
 		b.row("box","Box selection","Include multiple levels","Set two opposite corners in the world. All equipment anchors inside the box are added to your selection.","Use")
-		return
-	var props:={}
-	if kit.tool=="link":
+	elif kit.tool=="link":
 		if kit.kind!="power":
 			props["tier"]="Tier %d"%kit.tier
 			props["filter"]="Any product" if kit.filter=="" else w.item(kit.filter)
@@ -253,7 +254,7 @@ func _tools(b)->void:
 			props.height="%.1f m"%kit.size_m.y
 			props.length="%.1f m"%kit.size_m.z
 		if kit.kind in ["grade","tunnel"]:props.grade="%+.0f%%"%(kit.slope*100.)
-	else:
+	elif kit.tool not in ["sample","dismantle","relocate"]:
 		props={"style":kit.style.capitalize(),"paint":COLOURS[kit.paint]}
 		if kit.tool=="place" and kit.recipes.size()>1:
 			b.row("first_recipe","Starting recipe",w.net.recipes[kit.first_recipe].name,
