@@ -17,10 +17,14 @@ var _spacing:=100.
 var _interval:=5.
 var _fit_on_draw:=false
 var _readout_hits:=[]
+var journal:=preload("res://scripts/frontier/ui/atlas_journal.gd").new()
+var searching:=false # Letterboard shares its input surface with the field desk.
+var _lead_notice:=""
 
 func setup(owner:Node)->void:
 	w=owner
 	attach(w.controls,w.audio)
+	w.channel.started.connect(_received)
 	process_mode=Node.PROCESS_MODE_PAUSABLE
 	shader.shader=CHART
 	shader.set_shader_parameter("height_field",w.geo.texture())
@@ -33,6 +37,7 @@ func setup(owner:Node)->void:
 func _xz(p:Vector3)->Vector2:return Vector2(p.x,p.z)
 
 func open()->void:
+	journal.reset(self)
 	show()
 	w.visor.read_survey()
 	clear_page()
@@ -51,7 +56,21 @@ func open()->void:
 	if fresh:_fit()
 	w.set_pointer(true)
 
+func _received(call_id:String)->void:
+	if w.pilot.journal.receive(w,call_id):
+		_lead_notice=w.pilot.journal.ATTACHMENTS[call_id][0]
+
+func open_journal()->void:
+	if not visible:open()
+	journal.open(self)
+
+func rebuild()->void:queue_redraw()
+
+func move_focus(dir:Vector2i)->void:
+	if journal.editor.active:journal.editor.move(dir)
+
 func back()->void:
+	if journal.back(self):return
 	hide()
 	w.set_pointer(false)
 
@@ -99,10 +118,18 @@ func _pan(by:Vector2)->void:
 	origin=(origin+by*metres).clamp(Vector2.ONE*-8000,Vector2.ONE*8000)
 
 func _process(dt:float)->void:
-	if not visible:return
+	if not visible:
+		# Don't overwrite a completed order or the spoken call itself.
+		if _lead_notice and not w.book.visible and w.visor.duration<=0. and w.visor.radio_t<=0.:
+			w.report("New lead   ·   "+_lead_notice,w.controls.hint("map")+"   Map   /   Journal")
+			_lead_notice=""
+		return
 	super._process(dt)
-	_next_refresh-=dt
-	if _next_refresh<=0.:_refresh_sidebar()
+	if journal.active:_lead_notice=""
+	if journal.editor.active or journal.confirm:return
+	if not journal.active and not journal.placing:
+		_next_refresh-=dt
+		if _next_refresh<=0.:_refresh_sidebar()
 	var axes:Vector2=w.controls.walk()
 	_pan(axes*dt*568.)
 	if inputs.pad:
@@ -161,11 +188,22 @@ func _track(i:int)->void:
 	effect("submit")
 
 func scroll_list(step:int)->void:
+	if journal.active and not journal.placing:
+		if area_map.has_point(pointer):_zoom(pow(1.35,step),pointer)
+		else:journal.page(self,step)
+		return
+	if journal.placing:
+		_zoom(pow(1.35,step),pointer)
+		return
 	if pointer.x>area_map.end.x and pointer.y>108.:
 		_page(step)
 	else:_zoom(pow(1.35,step),pointer)
 
 func _pin(point:Vector2)->void:
+	if journal.placing:
+		journal.mark_at(self,point)
+		return
+	if journal.active:return
 	for hit_area in _readout_hits:
 		if hit_area.rect.has_point(point):
 			cursor=-1
@@ -188,6 +226,9 @@ func _pin(point:Vector2)->void:
 	effect("submit")
 
 func accept(id:="",point:=Vector2.ZERO)->void:
+	if journal.active or journal.placing or id in ["journal","marker"]:
+		journal.accept(self,id)
+		return
 	match id:
 		"back":back()
 		"clear":w.pilot.pin={}
@@ -213,9 +254,11 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 func secondary()->void:w.pilot.pin={}
 
 func intercept(event:InputEvent)->bool:
-	if close_shortcut(event,"map"):
+	if journal.editor.active:return journal.intercept(self,event)
+	if close_shortcut(event,"map",[KEY_J,KEY_G,KEY_F]):
 		back()
 		return true
+	if journal.intercept(self,event):return true
 	if (event is InputEventKey or event is InputEventJoypadButton) and event.pressed:_clear_pointer()
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_MIDDLE]:
 		var point:Vector2=event.position/units
@@ -447,12 +490,32 @@ func _legend()->void:
 		_button(Rect2(bar.position+Vector2(248,16),Vector2(48.,50.)),"slice-down","less")
 		_button(Rect2(bar.position+Vector2(305,16),Vector2(48.,50.)),"slice-up","more")
 
+func search_ring(center_px:Vector2,radius:float,ink:Color)->void:
+	var r:=maxf(17.,radius/metres)
+	var frame:=area_map.grow(-3.)
+	if frame.grow(-r).has_area() and frame.grow(-r).has_point(center_px):
+		draw_circle(center_px,r,Color(ink,.11))
+		draw_circle(center_px,r,ink,false,3.,true)
+		return
+	# Zooming or panning shouldn't lose the edge of the search area or
+	# draw over buttons, even if the centre is outside the chart.
+	if not frame.grow(r).has_point(center_px):return
+	var previous:=center_px+Vector2.RIGHT*r
+	for i in range(1,97):
+		var next:=center_px+Vector2.RIGHT.rotated(TAU*i/96.)*r
+		var segment:=_clip(previous,next,frame)
+		if segment.size()==2:line(segment[0],segment[1],ink,3.)
+		previous=next
+
 func _locations()->void:
 	var current:Dictionary=w.pilot.pin
 	if not current.is_empty():_guide(_screen(w.actor.position),_screen(current.pos),SIGNAL)
+	if current.has("lead"):search_ring(_screen(current.pos),journal.J.RADIUS,SIGNAL)
 	if not _focus.is_empty() and current.get("pos")!=_focus.pos:
 		_guide(_screen(w.actor.position),_screen(_focus.pos),SEAGLASS)
 	_spot(w.geo.spawn,"Nadir",SUB)
+	for marker in w.pilot.journal.markers.values():
+		_spot(marker.pos,marker.name,SEAGLASS,6.,metres<2. or layer==5,marker)
 	for p in w.caches.values():_spot(p.pos,"Recovery" if p.get("rescue",false) else "Cargo",WARN)
 	if layer==0:
 		for k in w.pilot.visited:
@@ -529,6 +592,9 @@ func _draw()->void:
 	_readout_hits.clear()
 	_gallery_pin=false
 	_focus={}
+	if journal.active or journal.placing:
+		journal.draw(self)
+		return
 	for i in range(first,mini(rows.size(),first+3)):
 		if hovered=="readout/"+str(i):_focus=rows[i];break
 	if _focus.is_empty() and cursor>=0 and cursor<rows.size():_focus=rows[cursor]

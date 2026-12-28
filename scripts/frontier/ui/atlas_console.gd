@@ -49,11 +49,11 @@ func _button(r:Rect2,id:String,symbol:String,label:="",key:="",active:=false)->v
 		pos.x+=cap.size.x
 	if label:copy(pos+Vector2(11. if key or symbol else 0.,0),label,21,fg,strong)
 
-func _frame()->void:
+func _frame(log_open:=false,placing:=false)->void:
 	var r:=area_map
 	draw_rect(Rect2(0,0,span.x,r.position.y),GRAPHITE)
 	draw_rect(Rect2(0,0,16,span.y),GRAPHITE)
-	draw_rect(Rect2(0,r.end.y,span.x,78),GRAPHITE)
+	draw_rect(Rect2(0,r.end.y,span.x,span.y-r.end.y),GRAPHITE)
 	draw_rect(Rect2(r.end.x,0,span.x-r.end.x,span.y),GRAPHITE)
 	draw_rect(Rect2(16,14,span.x-32,82),CERAMIC)
 	draw_rect(Rect2(16,14,85,82),SIGNAL)
@@ -62,12 +62,13 @@ func _frame()->void:
 		for y in [23.,87.]:
 			draw_circle(Vector2(x,y),3,Color("566469"))
 			line(Vector2(x-2,y+2),Vector2(x+2,y-2),GRAPHITE,1.)
-	copy(Vector2(124,43),"POLAR ATLAS",35,GRAPHITE,DISPLAY)
-	clipped(Vector2(124,76),"%s     /     Survey %06d"%[w.sector(),w.world_seed],20,span.x-640,SLATE,strong)
-	for i in 6:
-		var start:=Vector2(span.x-235-i*10,28)
-		line(start,start+Vector2(-10,14),Color("a4aca8"),4.)
+	copy(Vector2(124,43),"FIELD JOURNAL" if log_open else "POLAR ATLAS",35,GRAPHITE,DISPLAY)
+	clipped(Vector2(124,76),"%s     /     Survey %06d"%[w.sector(),w.world_seed],20,span.x-800.,SLATE,strong)
+	if not placing:
+		_button(Rect2(span.x-640,29,194,52),"journal","atlas" if log_open else "reference","Atlas" if log_open else "Journal","LT" if inputs.pad else "J")
+		_button(Rect2(span.x-433,29,228,52),"marker","pinned","New marker","RT" if inputs.pad else "G")
 	_button(Rect2(span.x-191,29,147,52),"back","","Back",inputs.hint("back"))
+	if log_open:return
 	var x:=r.position.x
 	var tw:=(r.size.x-100.)/6.
 	_button(Rect2(x,108,44,54),"layer-prev","","","LB" if inputs.pad else "Q")

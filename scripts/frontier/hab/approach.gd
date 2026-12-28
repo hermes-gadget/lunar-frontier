@@ -120,8 +120,11 @@ static func earth(w:Node,p:Dictionary,brush:Dictionary)->String:
 	var h=w.hab
 	if p.kind not in h.catalog:return ""
 	var shape:String=h.shape(p)
-	if shape not in ["module","lock","floor","column"]:return ""
 	var level:Callable=w.geo.bed.floor_after.bind(brush)
+	if p.kind in ["sign","lamp"]:
+		if h.rooted(p) and not h.marker_seated(p,level):return SUPPORT
+		return ""
+	if shape not in ["module","lock","floor","column"]:return ""
 	if brush.mode!="fill" and h.rooted(p):
 		var limit:=.55 if shape=="column" else 3.8
 		if p.pos.y-level.call(p.pos)>limit:return SUPPORT

@@ -6,6 +6,7 @@ const EVA_SECONDS := 2400.0
 const FUEL := 180.0
 const PROTECTED := ["liner","regulator","cartridge","cell","instrument","crystal","inclusion","log"]
 const Bars:=preload("res://scripts/frontier/sim/hotbars.gd")
+const Journal:=preload("res://scripts/frontier/sim/field_journal.gd")
 
 var uid := 1
 var cargo := {"liner":1,"regulator":1,"cartridge":1,"cell":2}
@@ -20,6 +21,7 @@ var hotbar:Dictionary:
 	get:return bars.slots[bars.active]
 	set(value):bars.slots[bars.active]=value
 var pin := {}
+var journal:=Journal.new()
 var checklist := {}
 # A reusable list of building and loose item counts. The tracked order
 # references it, so tracking a different job never discards the design.
@@ -104,13 +106,14 @@ func snapshot()->Dictionary:
 		"propellant":propellant,"lamp":lamp,"preferred":preferred,"favourites":favourites.duplicate(),
 		"hotbar":hotbar.duplicate(),"hotbars":bars.snapshot(),"pin":pin.duplicate(),"rescued":rescued,"travel":travel,
 		"visited":visited.duplicate(),"load_limit":load_limit,"checklist":checklist.duplicate(true),
-		"packing":packing.duplicate()}
+		"packing":packing.duplicate(),"journal":journal.snapshot()}
 
 func restore(s:Dictionary)->void:
 	packing={}
 	bars.restore(s)
+	journal.restore(s.get("journal",{}))
 	for key in snapshot():
-		if key not in ["hotbar","hotbars"] and s.has(key):
+		if key not in ["hotbar","hotbars","journal"] and s.has(key):
 			set(key,s[key].duplicate(true) if key in ["packing","checklist"] else s[key])
 
 static func _valid_list(lines:Variant)->bool:
@@ -124,6 +127,12 @@ static func _valid_list(lines:Variant)->bool:
 
 static func valid(s:Dictionary)->bool:
 	if s.get("uid")!=1 or not s.get("cargo") is Dictionary:return false
+	if s.has("journal") and not Journal.valid(s.journal):return false
+	if s.get("pin") is Dictionary:
+		if s.pin.has("marker") and (not s.has("journal") or s.journal.markers.get(s.pin.marker)!=s.pin):return false
+		if s.pin.has("lead"):
+			if not s.has("journal") or not s.journal.heard.get(s.pin.lead,""):return false
+			if not s.pin.get("name") is String or not Journal._inside(s.pin.get("pos")):return false
 	if not Bars.valid(s) or not _valid_list(s.get("packing",{})):return false
 	var order=s.get("checklist",{})
 	if not order is Dictionary:return false

@@ -226,7 +226,15 @@ func _overlap(a:Dictionary,b:Dictionary)->bool:
 		return box.grow(-.16).intersects(bounds(edge))
 	return bounds(a).grow(-.002).intersects(bounds(b).grow(-.002))
 
+func marker_seated(p:Dictionary,level:=Callable())->bool:
+	for offset in ([-.55,0.,.55] if p.kind=="sign" else [0.]):
+		var at:Vector3=p.pos+turn(Vector3(offset,0,0),p.get("yaw",0))
+		var soil:float=level.call(at) if level.is_valid() else floor_level(at)
+		if absf(at.y-soil)>.18:return false
+	return true
+
 func rooted(p:Dictionary)->bool:
+	if p.kind in ["sign","lamp"]:return marker_seated(p)
 	var family:=shape(p)
 	if family in ["roof","beam","furniture","rail","wall"]:return false
 	var offset:float=p.pos.y-floor_level(p.pos)
@@ -276,6 +284,7 @@ func validate(piece:Dictionary,extra:Array=[])->String:
 				var local:=turn(piece.pos-q.pos,-q.get("yaw",0))
 				if local.z< -1.1 and absf(local.x)<2.5:return "Keep the observation desk clear."
 		if not supported:supported=supports(q,piece)
+	if not supported and piece.kind in ["sign","lamp"]:return "Needs support · choose level ground or a deck"
 	if not supported:return "Needs support from the terrain, a deck or an adjoining structure."
 	if family in ["module","lock","floor"] and solid.is_valid():
 		for p:Vector3 in footings(piece):
