@@ -91,6 +91,8 @@ func link(b,ore:="")->void:
 			note="Two eras · "+_orders(count)+" · "+_remaining(goal)
 			details="%s   /   Era %02d\n%d extracted   ·   Target %d\nUse that output for orders too.\n\n"%[w.item(ore),goal.stage+1,goal.made,goal.target]+details
 	b.row("haul","Haul estimate",note,details,"Compare")
+	if b.page=="orders" and not b.rows.is_empty() and b.rows.back().id=="haul":
+		b.rows.back().details["tool"]=true
 
 func open(b,ore:="",stage:=-1)->void:
 	b.child("haul",{"stage":stage})
@@ -108,7 +110,7 @@ func populate(b)->void:
 	var last:int=start if stage>=0 or b.tab==2 else 8 if b.tab==1 else mini(8,start+1)
 	var report:=quote(w,start,last)
 	var title:String=Career.ERAS[start] if last==start else "Eras %02d – %02d"%[start+1,last+1]
-	b.heading("Haul estimate","%s   /   %.0f kg raw"%[title,report.mass],
+	b.heading("Haul estimate","Planning tool   /   Not counted in objectives   /   %s   /   %.0f kg raw"%[title,report.mass],
 			[] if stage>=0 or start==8 else ["Next two eras","Through Mars","Current era"],false)
 	var stored:=Locator.summary(w)
 	var local:Dictionary=w.works.available(w.actor.position)

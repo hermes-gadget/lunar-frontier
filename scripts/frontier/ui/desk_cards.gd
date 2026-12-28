@@ -46,6 +46,7 @@ static func draw(b,outer:Rect2,e:Dictionary)->void:
 static func _plain(b,r:Rect2,e:Dictionary)->void:
 	var w:Node=b.w
 	var group:String=e.note if e.note!="" else b.section
+	if b.page=="haul" and b.section!="":group=b.section
 	D.heading(b,r,group,e.name,e.readout,S.lamps(b,e,true))
 	var area:=r.grow_individual(0,-149.,0,0)
 	var picture:Array=b.view._picture(b,e.id)

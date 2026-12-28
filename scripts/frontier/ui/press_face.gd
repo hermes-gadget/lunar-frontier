@@ -1,0 +1,500 @@
+extends RefCounted
+## 2.1 M1 machine face. The station Operation tab is the straight-on face of
+## the physical machine: a drawn faceplate on the left, the state line, five
+## instrument cells, the cycle band and four zone blocks on the right.
+## The press is the M1 face; the same grammar serves every recorded machine.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const S:=preload("res://scripts/frontier/ui/field_style.gd")
+const Art:=preload("res://scripts/frontier/ui/studies.gd")
+const Trace:=preload("res://scripts/frontier/industry/input_trace.gd")
+const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+
+const BODY:=Color("182227")
+const DEEP:=Color("10181c")
+const LIFTED:=Color("28373c")
+const CERAMIC:=Color("ebe8dc")
+const ON_CERAMIC:=Color("142126")
+const COPPER:=Color("a36948")
+const SELECTED:=Color("9ad9ec")
+const ORANGE:=Color("ff8548")
+const TEXT:=Color("f4f3e9")
+const SECOND:=Color("bdcbce")
+const RUN:=Color("87e2c3")
+const CAUTION:=Color("ffd08a")
+const FAULT:=Color("ff8b7f")
+const EDGE:=Color("33454b")
+const FOCUS:=Color("fff8df")
+const PANEL:=Color("131e23")
+const WINDOW:=60.
+
+var _samples:={}
+
+static func applies(w:Node,id:int)->bool:
+	if id not in w.net.machines:return false
+	if id in w.hab.pieces:return false
+	var m:Dictionary=w.net.machines[id]
+	var kind:String=w.works.sites.get(id,{}).get("kind",m.kind)
+	if kind=="roadheader":return false
+	if kind in w.net.Grid.SOURCES or kind in w.net.Grid.STORAGE or kind=="fuel_cell":return false
+	if not w.net.cards.has(kind):return false
+	return not w.net.options(id,w.era(),w.sandbox).is_empty()
+
+static func _action_count(w:Node,m:Dictionary)->int:
+	return 10 if m.kind in ["digger","bore"] else 9
+
+func draw(b)->void:
+	var w:Node=b.w
+	var id:int=b.subject()
+	if not applies(w,id):return
+	var m:Dictionary=w.net.machines[id]
+	var span:Vector2=b.span
+	b.draw_rect(Rect2(Vector2.ZERO,span),Color(.01,.015,.02,.62))
+	var mrg:float=clampf(span.x*.026,22.,50.)
+	var left:float=mrg
+	var right:float=span.x-mrg
+	var top:float=mrg*.5
+	var surface:=Rect2(left-18.,top-14.,(right-left)+36.,span.y-top-mrg*.55+8.)
+	b.draw_rect(surface,BODY)
+	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,3.)),CERAMIC)
+	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,1.)),DEEP)
+	var face:int=int(b.context.get("face_zone",0))
+	var focus:int=int(b.context.get("face_focus",0))
+	focus=clampi(focus,0,_action_count(w,m)-1)
+	if focus<4:face=focus
+	b.context.face_zone=face
+	b.context.face_focus=focus
+	var compact:bool=span.x<1120. or span.y<640.
+	var title:String=w.works.site_name(id)+"  ·  %03d"%id
+	var y:=top+22.
+	# Identity band: Back, subject, tabs.
+	var back:=Rect2(right-118.,top+8.,118.,42.)
+	b.area(back,"back")
+	if b.hovered=="back":b.draw_rect(back,LIFTED)
+	D.key(b,Vector2(back.position.x+10.,back.get_center().y),"Esc",true)
+	b.copy(Vector2(back.position.x+56.,back.get_center().y),"Back",20,TEXT if b.hovered=="back" else SECOND,b.strong)
+	D.fit(b,Vector2(left,top+26.),title,34,right-left-140.,CERAMIC,D.TITLE)
+	var tx:=left
+	for i in b.tabs.size():
+		var label:String=b.tabs[i]
+		var tw:float=maxf(96.,b.measure(label,22,D.TITLE)+30.)
+		var tbox:=Rect2(tx,top+46.,tw,40.)
+		var tid:String="tab/"+str(i)
+		b.area(tbox,tid)
+		var on:bool=b.tab==i
+		if b.hovered==tid:b.draw_rect(tbox,LIFTED)
+		b.copy(tbox.get_center()+Vector2(0.,-1.),label,22,CERAMIC if on else SECOND,D.TITLE,.5)
+		if on:b.draw_rect(Rect2(tx+6.,top+84.,tw-12.,4.),ORANGE)
+		tx+=tw
+	D.rule(b,Vector2(left,top+86.),right-left,EDGE,1.5)
+	y=top+100.
+	var recipe:Dictionary=w.net.recipes.get(m.recipe,{})
+	var duty:Dictionary=w.net.drive_estimate(m) if m.recipe!="" else {}
+	var state:=state_line(w,m)
+	var recipe_line:=_recipe_line(w,m)
+	var status_ink:=_state_ink(state)
+	if compact:
+		var face_r:=Rect2(left,y,right-left,(span.y-top-160.)*.30)
+		_drawing(b,face_r,m,recipe,duty,face,true)
+		y=face_r.end.y+8.
+		y=_state_row(b,left,right,y,state,recipe_line,status_ink,"face/recipes")
+		y=_strip(b,left,right,y,m,duty,true)
+		y+=4.
+		y=_pager(b,left,right,y,face)
+		_zone_block(b,Rect2(left,y,right-left,maxf(120.,span.y-y-mrg-10.)),m,recipe,duty,face,true)
+		return
+	var field_w:float=(right-left)*.40
+	var field_r:=Rect2(left,y,field_w,span.y-y-mrg-18.)
+	_drawing(b,field_r,m,recipe,duty,face,false)
+	var col_x:=left+field_w+22.
+	var col_w:=right-col_x
+	var cy:=_state_row(b,col_x,right,y,state,recipe_line,status_ink,"face/recipes")
+	cy+=4.
+	cy=_strip(b,col_x,right,cy,m,duty,false)
+	cy+=8.
+	cy=_cycle(b,w,col_x,col_w,cy,m,duty)
+	cy+=8.
+	_zone_block(b,Rect2(col_x,cy,col_w,span.y-cy-mrg-18.),m,recipe,duty,face,false)
+
+static func _state_ink(state:String)->Color:
+	if state.begins_with("Thermal") or state.begins_with("Breaker") or state.begins_with("No power") or state.begins_with("Output full"):return FAULT
+	if state.begins_with("Waiting"):return CAUTION
+	if state.begins_with("Running") or state=="Order complete · Powered idle":return RUN
+	return SECOND
+
+static func _recipe_line(w:Node,m:Dictionary)->String:
+	if m.recipe=="":return "No recipe loaded"
+	var name:String=w.net.recipes[m.recipe].name
+	if m.jobs.is_empty():return name+"  ·  Next recipe"
+	var n:=0
+	for job in m.jobs:n+=job.remaining
+	return name+"  ·  %d run%s queued"%[n,"" if n==1 else "s"]
+
+static func state_line(w:Node,m:Dictionary)->String:
+	if not m.commissioned:return "Awaiting commissioning"
+	if m.limited and m.jobs.is_empty():
+		if not m.enabled:return "Order complete · Breaker open"
+		if m.tripped:return "Order complete · Thermal trip"
+		if str(m.get("hold_reason",""))!="":return "Order complete · Automatic pause"
+		if not m.powered:return "Order complete · No power"
+		return "Order complete · Powered idle"
+	if m.recipe=="":return "Idle · Choose a recipe"
+	if not m.enabled:return "Breaker open"
+	if m.tripped:return "Thermal trip · restarts below 45 °C"
+	if str(m.get("hold_reason",""))!="":return "Automatic pause"
+	if not m.powered:return "No power"
+	var rname:String=w.net.recipes[m.recipe].name
+	if m.running:return "Running · "+rname
+	var cycle:Dictionary=Trace.cycle(w.net,m)
+	if not cycle.gap.is_empty():return "Waiting for "+w.item(cycle.gap.keys()[0])
+	if m.status=="Output blocked":return "Output full"
+	if m.progress>0.:return "Running · "+rname
+	if m.limited and m.jobs.is_empty():return "Order complete · Powered idle"
+	if m.progress<=0. and m.jobs.is_empty() and not m.limited:return "Running · "+rname
+	return "Waiting for "+w.item(_short_item(w,m))
+
+static func _short_item(w:Node,m:Dictionary)->String:
+	if m.recipe=="":return ""
+	var r:Dictionary=w.net.recipes[m.recipe]
+	for k in r.inputs:
+		if m.stock.get(k,0)<r.inputs[k]:return k
+	return r.inputs.keys()[0] if r.inputs else ""
+
+func _state_row(b,left:float,right:float,y:float,state:String,recipe_line:String,ink:Color,id:String)->float:
+	var glyph:String="A" if b.inputs.pad else "Enter"
+	var label:String="Recipes and orders"
+	var key_w:float=maxf(29.,b.measure(glyph,18,b.strong)+14.)
+	var bw:float=minf(right-left-20.,12.+key_w+8.+b.measure(label,19,b.strong)+14.)
+	var box:=Rect2(right-bw,y,bw,42.)
+	b.area(box,id)
+	var hot:bool=b.hovered==id
+	b.draw_rect(box,ORANGE if not hot else Color("ffa066"))
+	b.draw_rect(Rect2(box.position,Vector2(box.size.x,3.)),Color("ffc09c"))
+	var kx:float=box.position.x+12.
+	kx+=D.key(b,Vector2(kx,box.get_center().y),glyph,true)+8.
+	D.fit(b,Vector2(kx,box.get_center().y),label,19,box.end.x-kx-8.,ON_CERAMIC,b.strong)
+	D.fit(b,Vector2(left,y+13.),state,26,maxf(80.,right-left-bw-18.),ink,b.strong)
+	b.copy(Vector2(left,y+39.),recipe_line,17,SECOND)
+	return y+50.
+
+func _strip(b,left:float,right:float,y:float,m:Dictionary,duty:Dictionary,compact:bool)->float:
+	var cells:Array=[]
+	cells.append(["Drawing now","%.2f kW"%(m.kw if m.powered else 0.)])
+	if duty.is_empty():
+		cells.append(["Rated draw","—"])
+		cells.append(["Drive speed","%d%%"%m.pace])
+		cells.append(["Next run","—"])
+	else:
+		cells.append(["Rated draw","%.2f kW at %d%% drive"%[duty.kw,m.pace]])
+		cells.append(["Drive speed","%d%%"%m.pace])
+		cells.append(["Next run","%.1f s · %.3f kWh"%[duty.seconds,duty.kwh]])
+	cells.append(["Temperature","%.1f °C"%m.heat])
+	var gap:=6.
+	var count:=cells.size()
+	var width:float=(right-left-gap*(count-1))/count
+	for i in count:
+		var box:=Rect2(left+i*(width+gap),y,width,54.)
+		b.draw_rect(box,PANEL)
+		b.draw_rect(Rect2(box.position,Vector2(box.size.x,2.)),Color(EDGE,.9))
+		b.copy(Vector2(box.position.x+8.,box.position.y+18.),cells[i][0],14,SECOND)
+		D.fit(b,Vector2(box.position.x+8.,box.position.y+42.),cells[i][1],(18 if count>=5 else 20),box.size.x-14.,TEXT,b.strong,0.,14)
+	if count>=5 and right-left>=560.:
+		var box:=Rect2(left+4*(width+gap),y,width,54.)
+		b.copy(Vector2(box.position.x+8.,box.position.y+52.),"Trip at 90 °C",12,SECOND)
+	return y+58.
+
+func _cycle(b,w:Node,left:float,width:float,y:float,m:Dictionary,duty:Dictionary)->float:
+	var r:Dictionary=w.net.recipes.get(m.recipe,{})
+	var has_cycle:bool=m.progress>0.
+	var stopped:bool=not m.enabled or m.tripped or not m.powered or str(m.get("hold_reason",""))!=""
+	if has_cycle:
+		var frac:float=clampf(m.progress,0.,1.)
+		F_band(b,Rect2(left,y,width,10.),frac,RUN if not stopped else CAUTION,24)
+		var secs:float=(1.-frac)*(duty.get("seconds",0.) if not duty.is_empty() else 0.)
+		b.copy(Vector2(left,y+30.),("Cycle held at %d%%"%roundi(frac*100.)) if stopped else "Cycle %d%% · %d s left"%[roundi(frac*100.),roundi(maxf(0.,secs))],18,RUN if not stopped else CAUTION,b.strong)
+		return y+40.
+	b.copy(Vector2(left,y+10.),"No cycle in progress",18,SECOND)
+	return y+24.
+
+static func F_band(b,area:Rect2,value:float,ink:Color,segments:int)->void:
+	b.draw_rect(area,DEEP)
+	var w:=area.size.x*clampf(value,0.,1.)
+	if w>0.:b.draw_rect(Rect2(area.position,Vector2(w,area.size.y)),ink)
+	for i in range(1,segments):
+		b.draw_rect(Rect2(area.position.x+area.size.x*i/segments,area.position.y,1.75,area.size.y),METAL())
+static func METAL()->Color:return Color(EDGE,.8)
+
+func _pager(b,left:float,right:float,y:float,face:int)->float:
+	var labels:=["Feed throat","Dies","Output tray","Mains feed"]
+	var x:=left
+	for i in labels.size():
+		var tw:float=maxf(86.,b.measure(labels[i],18,b.strong)+24.)
+		var box:=Rect2(x,y,tw,34.)
+		var id:String="face/zone/"+str(i)
+		b.area(box,id)
+		var on:bool=i==face
+		if on:
+			b.draw_rect(box,LIFTED)
+			b.draw_rect(Rect2(box.position.x,box_end(box),tw,3.),SELECTED)
+		elif b.hovered==id:b.draw_rect(box,Color(EDGE,.5))
+		D.fit(b,box.get_center()+Vector2(0.,-1.),labels[i],18,tw-8.,TEXT if on else SECOND,b.strong,.5)
+		x+=tw+6.
+	return y+42.
+static func box_end(box:Rect2)->float:return box.end.y
+
+func _zone_block(b,area:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:int,compact:bool)->void:
+	var w:Node=b.w
+	var blocks:Array=_blocks(w,m,recipe,duty)
+	var top:=area.position.y
+	var height:float=0.
+	if compact:
+		height=minf(64.,maxf(34.,area.size.y/4.2))
+		_zone_rows(b,Rect2(area.position.x,top,area.size.x,minf(area.size.y,150.)),blocks[face],face,false)
+		return
+	var gap:=8.
+	var h:float=(area.size.y-gap*3.)/4.
+	for i in 4:
+		_zone_rows(b,Rect2(area.position.x,top+i*(h+gap),area.size.x,h),blocks[i],i,true)
+
+func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
+	var blocks:Array=[]
+	var rname:String=w.net.recipes.get(m.recipe,{}).get("name","")
+	# Feed throat
+	var feed:String=""
+	var short:Dictionary={}
+	var cycle:Dictionary=Trace.cycle(w.net,m)
+	if not cycle.gap.is_empty():short=cycle.gap
+	var qualifier:String=""
+	if m.limited and m.jobs.is_empty():qualifier="No open order"
+	elif not m.batch.is_empty():qualifier="Inputs in current batch"
+	elif not short.is_empty():qualifier="Needs "+w.goods(short)
+	elif not cycle.pending.is_empty():qualifier="In transit"
+	var lines:Array=[]
+	for k in recipe.get("inputs",{}):
+		lines.append("In stock %d  ·  Per run %d %s"%[m.stock.get(k,0),recipe.inputs[k],w.item(k)])
+	if lines.is_empty():lines.append("No recipe loaded")
+	blocks.append({"name":"Feed throat","qualifier":qualifier,"lines":lines,"action":"Trace supply","id":"feed","ink":CAUTION if not short.is_empty() and not (m.limited and m.jobs.is_empty()) else TEXT})
+	# Dies
+	var dlines:Array=[]
+	dlines.append("Drive speed %d%%  ·  Rated draw %.2f kW at %d%% drive"%[m.pace,duty.get("kw",m.demand),m.pace])
+	dlines.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
+	dlines.append("Slowing saves peak power but costs more per run.")
+	blocks.append({"name":"Dies","qualifier":"","lines":dlines,"action":"Set drive speed","id":"dies","ink":TEXT})
+	# Output tray
+	var part:String=""
+	var per:int=0
+	for k in recipe.get("outputs",{}):
+		part=k
+		per=recipe.outputs[k]
+		break
+	var slines:Array=[]
+	var stock_total:int=w.net.total(m.stock)
+	var buffer_cap:int=m.capacity
+	if part!="":
+		slines.append("In tray  %s × %d"%[w.item(part),m.stock.get(part,0)])
+	else:
+		slines.append("In tray  —")
+	slines.append("Buffer %d / %d"%[stock_total,buffer_cap])
+	var rated:float=0.
+	if part!="" and not duty.is_empty() and duty.seconds>0.:rated=float(per)*60./duty.seconds
+	slines.append("Rated  %.1f /min at %d%% drive"%[rated,m.pace])
+	slines.append("Measured  "+_measured(w,m,part))
+	if m.status=="Output blocked":slines.append("Output full")
+	blocks.append({"name":"Output tray","qualifier":"","lines":slines,"action":"Transfer","id":"output","ink":TEXT})
+	# Mains feed
+	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
+	var mains:Array=[]
+	mains.append("Drawing now %.2f kW  ·  Breaker %s"%[m.kw if m.powered else 0.,"Closed" if m.enabled else "Open"])
+	mains.append("Circuit  Grid %03d  ·  Priority %d"%[bus.get("id",0),m.priority])
+	if m.tripped:mains.append("Thermal trip · restarts below 45 °C")
+	blocks.append({"name":"Mains feed","qualifier":"","lines":mains,"action":"Inspect power","id":"mains","ink":FAULT if (m.tripped or not m.enabled) else TEXT})
+	return blocks
+
+func _measured(w:Node,m:Dictionary,part:String)->String:
+	if m.get("completed",0)<=0:return "No readings yet"
+	var key:int=m.id
+	var made_total:=0
+	if part!="":made_total=int(m.made.get(part,0))
+	else:
+		for k in m.made:made_total+=int(m.made[k])
+	var clock:float=w.net.clock
+	var hist:Array=_samples.get(key,[])
+	if hist.is_empty() or int(hist[-1][1])!=made_total or absf(clock-hist[-1][0])>=1.:
+		hist.append([clock,made_total])
+	while hist.size()>2 and hist[0][0]<clock-WINDOW:hist.pop_front()
+	_samples[key]=hist
+	var old_total:int=hist[0][1]
+	var count:int=maxi(0,made_total-old_total)
+	if hist.size()<2 or count<=0:
+		if hist.size()<2:return "0.0 /min · last 60 s"
+		return "0.0 /min · last 60 s"
+	return "%.1f /min · last 60 s"%[float(count)*60./WINDOW]
+
+func _zone_rows(bk,box:Rect2,block:Dictionary,index:int,wide:bool)->void:
+	var zone_id:String="face/zone/"+str(index)
+	var act_id:String="face/act/"+str(block.id)
+	var selected:bool=int(bk.context.get("face_zone",0))==index
+	var focused:bool=int(bk.context.get("face_focus",0))==index
+	bk.area(box,zone_id)
+	if selected:
+		bk.draw_rect(box,Color(SELECTED,.12))
+		bk.draw_rect(Rect2(box.position,Vector2(4.,box.size.y)),SELECTED)
+	# name + qualifier
+	var tx:=box.position.x+12.
+	D.fit(bk,Vector2(tx,box.position.y+15.),block.name,20,box.size.x-190.,CERAMIC,bk.strong)
+	if block.qualifier!="":
+		D.fit(bk,Vector2(box.end.x-168.,box.position.y+14.),block.qualifier,15,154.,(block.ink if block.ink!=TEXT else SECOND),bk.strong,1.,13)
+	# readings
+	var count:int=maxi(1,block.lines.size())
+	var avail:float=box.size.y-30.
+	var lh:float=minf(18.,avail/float(count))
+	var fsize:=16 if lh>=15.5 else 14
+	var ly:=box.position.y+31.
+	for line in block.lines:
+		if ly>box.end.y-4.:break
+		D.fit(bk,Vector2(tx,ly),line,fsize,box.size.x-178.,block.ink,bk.strong if block.ink!=TEXT else null,0.,13)
+		ly+=lh
+	# named action button, right
+	var abox:=Rect2(box.end.x-158.,box.position.y+14.,146.,36.)
+	var aid:String="face/act/"+str(block.id)
+	bk.area(abox,aid)
+	var hot:bool=bk.hovered==aid
+	bk.draw_rect(abox,LIFTED if hot else DEEP)
+	bk.draw_rect(abox,Color(EDGE,.9) if not hot else FOCUS,false,1.6)
+	D.fit(bk,abox.get_center(),block.action,16,abox.size.x-10.,TEXT if hot else SECOND,bk.strong,.5,13)
+	if focused:
+		bk.draw_rect(box.grow(3.),FOCUS,false,2.5)
+		bk.draw_rect(box.grow(1.),Color("0b1316"),false,1.)
+
+func _drawing(b,box:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:int,compact:bool)->void:
+	var w:Node=b.w
+	var plate:=Rect2(box.position.x,box.position.y+6.,box.size.x,box.size.y-30.)
+	if compact and plate.size.x>plate.size.y*2.2:
+		plate.size.y=minf(plate.size.y,box.size.y-14.)
+	b.draw_rect(Rect2(plate.position+Vector2(4.,5.),plate.size),Color("070d10"))
+	b.draw_rect(plate,CERAMIC)
+	b.draw_rect(Rect2(plate.position,Vector2(plate.size.x,4.)),Color("f7f5ec"))
+	b.draw_rect(Rect2(plate.position.x,plate.end.y-7.,plate.size.x,7.),Color("bdbbb0"))
+	var px:=plate.position.x
+	var py:=plate.position.y
+	var pw:=plate.size.x
+	var ph:=plate.size.y
+	var ink:=Color("435055")
+	var dark:=Color("2c3b41")
+	# copper retaining catches at the four corners
+	for cx in [px+pw*.07,px+pw*.93]:
+		for cy in [py+ph*.06,py+ph*.94]:
+			b.draw_circle(Vector2(cx,cy),5.5,COPPER,true,-1.,true)
+			b.draw_circle(Vector2(cx,cy),2.4,DEEP,true,-1.,true)
+	# --- feed hopper and throat (upper left)
+	var hop_y:=py+ph*.11
+	var hop:=PackedVector2Array([Vector2(px+pw*.10,hop_y),Vector2(px+pw*.42,hop_y),
+		Vector2(px+pw*.34,hop_y+ph*.085),Vector2(px+pw*.18,hop_y+ph*.085)])
+	b.draw_colored_polygon(hop,Color("cfcdc0"))
+	b.draw_polyline(PackedVector2Array([hop[0],hop[1],hop[2],hop[3],hop[0]]),ink,1.6,true)
+	var throat:=Rect2(px+pw*.20,hop_y+ph*.085,pw*.12,ph*.10)
+	b.draw_rect(throat,dark)
+	var fill:float=0.
+	for k in recipe.get("inputs",{}):
+		fill=minf(1.,float(m.stock.get(k,0))/maxf(1.,recipe.inputs[k]))
+		break
+	if fill>0.:
+		b.draw_rect(Rect2(throat.position.x+2.,throat.end.y-2.-(throat.size.y-4.)*fill,throat.size.x-4.,(throat.size.y-4.)*fill),Color("7b969d"))
+	# chute from throat into the die chamber
+	b.draw_rect(Rect2(px+pw*.20,hop_y+ph*.185,pw*.035,ph*.10),ink)
+	b.draw_rect(Rect2(px+pw*.20,hop_y+ph*.27,pw*.20,ph*.025),dark)
+	# --- press frame: top beam, two columns, bottom beam
+	var beam_top:=Rect2(px+pw*.10,py+ph*.30,pw*.80,ph*.055)
+	var beam_bot:=Rect2(px+pw*.10,py+ph*.61,pw*.80,ph*.055)
+	b.draw_rect(beam_top,Color("c9c7bb"));b.draw_rect(beam_bot,Color("c9c7bb"))
+	b.draw_rect(Rect2(beam_top.position,Vector2(beam_top.size.x,3.)),Color("f1efe4"))
+	b.draw_rect(Rect2(beam_bot.position+Vector2(0,beam_bot.size.y-3.),Vector2(beam_bot.size.x,3.)),Color("a9a79c"))
+	for col_x in [px+pw*.10,px+pw*.83]:
+		b.draw_rect(Rect2(col_x,beam_top.end.y,pw*.07,beam_bot.position.y-beam_top.end.y),Color("d7d5c9"))
+		b.draw_rect(Rect2(col_x+2.,beam_top.end.y,pw*.012,beam_bot.position.y-beam_top.end.y),Color("f1efe4"))
+	# heat fins on the top beam
+	for i in 5:
+		b.draw_rect(Rect2(px+pw*.60+i*pw*.035,beam_top.position.y+ph*.015,pw*.016,ph*.025),Color("8a9691"))
+	# --- opposed dies and ram
+	var dy:=py+ph*.475
+	var dh:=ph*.15
+	var fw:=pw*.16
+	var left_x:=px+pw*.175
+	var fixed:=Rect2(left_x,dy-dh*.5,fw,dh)
+	b.draw_rect(fixed,Color("8d968f"))
+	b.draw_rect(fixed.grow(-3.),Color("6e7a75"))
+	# fixed die gripper grooves
+	for i in 3:
+		b.draw_rect(Rect2(fixed.position.x+5.,fixed.position.y+dh*.2+i*dh*.25,fw*.5,2.5),Color("4f5d5c"))
+	var gap_max:=pw*.085
+	var close:float=clampf(m.progress,0.,1.) if m.progress>0. else 0.
+	var mx:=fixed.end.x+gap_max*(1.-close)+pw*.012
+	var moving:=Rect2(mx,dy-dh*.5,fw,dh)
+	b.draw_rect(moving,Color("7f8c8f"))
+	b.draw_rect(moving.grow(-3.),Color("3f5158"))
+	# ivory index notch on the moving die face
+	b.draw_colored_polygon(PackedVector2Array([Vector2(moving.position.x-6.,dy-5.),Vector2(moving.position.x-1.,dy),Vector2(moving.position.x-6.,dy+5.)]),Color("fff4d7"))
+	# workpiece in the gap
+	if close>0.65:
+		b.draw_rect(Rect2(fixed.end.x+2.,dy-5.,maxf(2.,moving.position.x-fixed.end.x-4.),10.),ORANGE)
+	# ram rod and hydraulic cylinder from the moving die to the right column
+	b.draw_rect(Rect2(moving.end.x,dy-dh*.22,pw*.10,dh*.44),Color("5b757e"))
+	b.draw_rect(Rect2(moving.end.x+pw*.10,dy-dh*.32,beam_bot.position.x+beam_bot.size.x-(moving.end.x+pw*.10),dh*.64),Color("34454c"))
+	b.draw_rect(Rect2(moving.end.x+pw*.10,dy-dh*.32,3.,dh*.64),Color("f1efe4"))
+	# guide rails above and below the dies
+	b.draw_rect(Rect2(px+pw*.165,dy-dh*.5-5.,pw*.52,2.5),ink)
+	b.draw_rect(Rect2(px+pw*.165,dy+dh*.5+3.,pw*.52,2.5),ink)
+	# --- output chute and tray
+	var tray:=Rect2(px+pw*.52,py+ph*.755,pw*.34,ph*.105)
+	var chute:=PackedVector2Array([Vector2(fixed.end.x+gap_max*.5,dy+dh*.5+8.),
+		Vector2(fixed.end.x+gap_max*.5+pw*.09,dy+dh*.5+8.),
+		Vector2(tray.position.x+tray.size.x*.30,py+ph*.60),Vector2(tray.position.x+tray.size.x*.06,py+ph*.60)])
+	b.draw_colored_polygon(PackedVector2Array([Vector2(fixed.end.x+gap_max*.5,dy+dh*.5+8.),
+		Vector2(fixed.end.x+gap_max*.5+pw*.09,dy+dh*.5+8.),
+		Vector2(tray.position.x+tray.size.x*.42,py+ph*.745),Vector2(tray.position.x+tray.size.x*.10,py+ph*.745)]),Color("b9b7ab"))
+	b.draw_rect(tray,dark)
+	var part:String=""
+	for k in recipe.get("outputs",{}):
+		part=k
+		break
+	var have:int=m.stock.get(part,0) if part!="" else 0
+	var level:float=clampf(float(have)/maxf(1.,float(m.capacity)),0.,1.)
+	if level>0.:
+		b.draw_rect(Rect2(tray.position.x+3.,tray.end.y-3.-(tray.size.y-6.)*level,tray.size.x-6.,(tray.size.y-6.)*level),Color("c9a27b"))
+	if part!="":
+		Art.specimen(b,part,Vector2(tray.position.x+tray.size.x*.16,tray.get_center().y-4.),minf(40.,tray.size.y-8.))
+	# --- mains terminal box (lower left) with breaker lever
+	var mains:=Rect2(px+pw*.12,py+ph*.74,pw*.24,ph*.13)
+	b.draw_rect(mains,Color("cfcdc0"))
+	b.draw_rect(mains.grow(-4.),dark)
+	b.draw_rect(Rect2(mains.position+Vector2(7.,mains.size.y-19.),Vector2(mains.size.x-14.,12.)),Color("1b2a30"))
+	var lever_p:=Vector2(mains.end.x-16.,mains.get_center().y+2.)
+	var lever_angle:float=(-.55 if m.enabled else 1.05)
+	b.draw_line(lever_p,lever_p+Vector2(sin(lever_angle)*16.,-cos(lever_angle)*16.),ORANGE if m.enabled else FAULT,5.)
+	b.draw_circle(lever_p,4.2,COPPER,true,-1.,true)
+	# conduit from mains box to the frame bottom beam
+	b.draw_rect(Rect2(mains.end.x,dy+dh*.5+ph*.02,beam_bot.position.x+2.-(mains.end.x),ph*.012),ink)
+	# heat shading when hot
+	if m.heat>45.:
+		var glow:=clampf((m.heat-45.)/45.,0.,1.)
+		b.draw_rect(Rect2(beam_top.position.x+beam_top.size.x-26.,beam_top.end.y+4.,16.,ph*.12),Color(1.,.45,.2,glow*.55))
+	# clickable zone regions on the drawing
+	var regions:=[Rect2(px+pw*.08,hop_y-8.,pw*.38,ph*.19),
+		Rect2(fixed.position.x-6.,dy-dh*.62,pw*.50,dh*1.24),
+		Rect2(tray.position.x-8.,tray.position.y-6.,tray.size.x+16.,tray.size.y+10.),
+		Rect2(mains.position.x-6.,mains.position.y-4.,mains.size.x+12.,mains.size.y+8.)]
+	for i in regions.size():
+		b.area(regions[i],"face/zone/"+str(i))
+		if int(b.context.get("face_zone",0))==i:
+			b.draw_rect(regions[i],Color(SELECTED,.8),false,2.)
+	# evenly spaced captions beneath the plate
+	var labels:=["Feed throat","Dies","Output tray","Mains feed"]
+	var cap_y:=plate.end.y+13.
+	if cap_y+16.<b.span.y:
+		var cell:=box.size.x/4.
+		for i in labels.size():
+			var ly:=cap_y+8.
+			var lx:=box.position.x+cell*i
+			b.draw_rect(Rect2(lx+8.,cap_y-3.,cell-16.,1.2),Color(EDGE,.9))
+			D.fit(b,Vector2(lx+cell*.5,cap_y+9.),labels[i],15,cell-12.,(CERAMIC if face==i else SECOND),b.strong,.5,12)
+
+static func SYSelected()->Color:return Color(SELECTED,.8)

@@ -11,6 +11,7 @@ const Service:=preload("res://scripts/frontier/ui/service_view.gd")
 const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
 const Room:=preload("res://scripts/frontier/ui/room_sheet.gd")
 const ObjectivePlates:=preload("res://scripts/frontier/ui/objective_plates.gd")
+const Objectives:=preload("res://scripts/frontier/ui/objectives.gd")
 const INSIGNIA:=preload("res://assets/identity/insignia.svg")
 
 static func patch(b,r:Rect2,era:int,locked:bool)->void:
@@ -124,12 +125,86 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 		D.note(b,body,advice,24,D.INK)
 	return true
 
+static func requirements_target(b,e:Dictionary)->Dictionary:
+	var data:Dictionary=e.details
+	for action in [data.get("primary",{}),data.get("secondary",{})]:
+		if action.get("page","")=="plan":
+			return {"page":"plan","args":action.get("args",{}).duplicate()}
+	return {}
+
+static func craft_target(w:Node,e:Dictionary)->String:
+	if e.get("id","")=="goal/craft":return Objectives._field_recipe(w)
+	return "field_frame"
+
+static func next_routes(b,e:Dictionary)->Array:
+	var routes:Array=[]
+	if not requirements_target(b,e).is_empty():routes.append({"id":"requirements","label":"Requirements"})
+	routes.append({"id":"craft","label":"Craft"})
+	routes.append({"id":"build","label":"Build"})
+	routes.append({"id":"pack","label":"Pack"})
+	routes.append({"id":"map","label":"Map"})
+	return routes
+
+static func _next_step(b,r:Rect2,e:Dictionary)->float:
+	var w:Node=b.w
+	var x:=r.position.x
+	var y:=r.position.y
+	b.copy(Vector2(x,y+12.),"NEXT STEP",15,D.NOTE,b.strong)
+	y+=25.
+	D.fit(b,Vector2(x,y),e.name,26,r.size.x,D.INK,b.strong)
+	y+=35.
+	var goods:Dictionary=w.career.outstanding()
+	if not goods.is_empty():
+		b.copy(Vector2(x,y),"Remaining shipment",15,D.NOTE,b.strong)
+		D.fit(b,Vector2(x+160.,y),w.goods(goods),17,r.size.x-160.,D.INK,b.strong)
+		y+=27.
+	var data:Dictionary=e.details
+	var primary:Dictionary=data.get("primary",{})
+	var secondary:Dictionary=data.get("secondary",{})
+	var label:String=str(primary.get("verb",""))
+	if label!="":
+		var bw:float=minf(r.size.x,maxf(150.,b.measure(label,20,b.strong)+112.))
+		var box:=Rect2(x,y,bw,42.)
+		b.area(box,"next/primary")
+		var hot:bool=b.hovered=="next/primary"
+		b.draw_rect(box,D.INK if not hot else D.LIFT)
+		if hot:b.draw_rect(box,D.FOCUS,false,2.)
+		var kx:float=box.position.x+12.
+		kx+=D.key(b,Vector2(kx,box.get_center().y),"A" if b.inputs.pad else "Enter",true)+8.
+		D.fit(b,Vector2(kx,box.get_center().y),label,20,box.end.x-kx-8.,D.LIGHT,b.strong)
+		var bx:=box.end.x+10.
+		var slabel:String=str(secondary.get("verb",""))
+		if slabel!="" and r.end.x-bx>120.:
+			var sw:float=minf(maxf(130.,b.measure(slabel,20,b.strong)+50.),r.end.x-bx)
+			var sbox:=Rect2(bx,y,sw,42.)
+			b.area(sbox,"aux")
+			var shot:bool=b.hovered=="aux"
+			b.draw_rect(sbox,D.LIGHT if shot else D.PAPER)
+			b.draw_rect(sbox,D.INK if shot else Color(D.INK,.4),false,2.)
+			D.fit(b,sbox.get_center(),slabel,20,sbox.size.x-12.,D.INK,b.strong,.5)
+		y+=50.
+	var rx:=x
+	for route in next_routes(b,e):
+		var rlabel:String=route.label
+		var tw:float=b.measure(rlabel,18,b.strong)
+		if rx+tw>r.end.x:break
+		var rid:String="next/"+route.id
+		var rbox:=Rect2(rx,y,tw,28.)
+		b.area(rbox,rid)
+		var on:bool=b.hovered==rid
+		b.copy(Vector2(rx,y+12.),rlabel,18,D.INK if on else D.NOTE,b.strong)
+		b.draw_rect(Rect2(rx,y+23.,tw,2.),D.ORANGE if on else Color(D.RULE,.85))
+		rx+=tw+24.
+	y+=34.
+	D.rule(b,Vector2(x,y),r.size.x,D.RULE)
+	return y-r.position.y+12.
+
 static func _objective(b,r:Rect2,e:Dictionary,era:int)->void:
-	var goals:=0
+	var checks:Array=b.w.career.checks(b.w)
+	var goals:=checks.size()
 	var done:=0
-	for row in b.rows:
-		if row.readout in ["OPEN","DONE"]:goals+=1
-		if row.readout=="DONE":done+=1
+	for check in checks:
+		if check.get("done",false):done+=1
 	var group:String="Era %02d    /    "%(era+1)+Career.ERAS[era] if era<9 else "After departure"
 	var status:="%d of %d objectives met"%[done,goals] if era<9 else "Optional contracts"
 	var badge:=112.
@@ -139,6 +214,8 @@ static func _objective(b,r:Rect2,e:Dictionary,era:int)->void:
 		title=title.grow_individual(-badge-18.,0,0,0)
 	D.heading(b,title,group,e.name,status,D.GREEN if done==goals and goals else D.NOTE)
 	var body:=r.grow_individual(0,-137.,0,-70.)
+	if e.readout!="DONE" and e.details.has("primary") and not e.details.get("group",false) and not e.details.get("tool",false):
+		body=body.grow_individual(0,-_next_step(b,body,e),0,0)
 	if e.id=="freight":FreightGoal.draw(b,ObjectivePlates.freight(b,body,e.details),e)
 	else:ObjectivePlates.draw(b,body,e)
 	_road(b,Rect2(r.position.x,r.end.y-54.,r.size.x,54.),era,era)

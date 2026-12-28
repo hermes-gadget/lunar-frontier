@@ -1,6 +1,8 @@
 extends RefCounted
 const Workshop:=preload("res://scripts/frontier/ui/build_desk.gd")
 const CraftBench:=preload("res://scripts/frontier/ui/craft_bench.gd")
+const PressFaceScript:=preload("res://scripts/frontier/ui/press_face.gd")
+var press_face
 ## The house instrument, tool index, category rail and launcher. Transaction
 ## details are in desk_cards.gd. Both layers read the actual menu rows.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
@@ -42,6 +44,7 @@ var map:Map
 func setup(b)->void:
 	map=Map.new()
 	map.setup(b)
+	press_face=PressFaceScript.new()
 
 func draw(b)->void:
 	if b.page!="desk" or b.lettering.active:map.hide()
@@ -51,6 +54,12 @@ func draw(b)->void:
 	if Workshop.draw(b):return
 	if b.page=="craft":
 		CraftBench.draw(b)
+		return
+	if b.page=="station" and b.tab==0 and press_face.applies(b.w,b.subject()):
+		press_face.draw(b)
+		return
+	if b.page=="grid":
+		b.powerinst.draw(b)
 		return
 	if b.page=="desk":
 		FieldIndex.draw(b,map)

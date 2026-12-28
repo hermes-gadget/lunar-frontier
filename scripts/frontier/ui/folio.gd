@@ -235,6 +235,14 @@ static func band(b,area:Rect2,fraction:float,ink:Color,ticks:=0)->void:
 	for i in range(1,mini(61,ticks)):
 		b.draw_rect(Rect2(area.position.x+area.size.x*i/ticks,area.position.y,2.,area.size.y),D.PAPER)
 
+static func _compare(b,r:Rect2,ink:Color)->void:
+	var m:=r.get_center()
+	b.draw_rect(Rect2(r.position.x,m.y-1.5,r.size.x,3.),ink)
+	b.line(m+Vector2(-9.,-6.),m+Vector2(7.,-6.),ink,2.4)
+	b.draw_colored_polygon(PackedVector2Array([m+Vector2(7.,-10.),m+Vector2(14.,-6.),m+Vector2(7.,-2.)]),ink)
+	b.line(m+Vector2(-7.,6.),m+Vector2(9.,6.),ink,2.4)
+	b.draw_colored_polygon(PackedVector2Array([m+Vector2(-7.,2.),m+Vector2(-14.,6.),m+Vector2(-7.,10.)]),ink)
+
 static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 	b.capacity=maxi(3,floori(r.size.y/spacing))
 	b._reveal()
@@ -257,6 +265,23 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 		else:D.rule(b,box.end-Vector2.RIGHT*(box.size.x-15.),box.size.x-26.,Color(D.STEEL,.44))
 		if inside:b.draw_rect(box,D.FOCUS,false,2.)
 		var at:=Vector2(box.position.x+16.,box.get_center().y)
+		if e.details.get("tool",false):
+			# Planning tools band inside the top of the tool row (never a focus
+			# stop), then the Compare row: glyph, title, note and the word.
+			b.draw_rect(Rect2(box.position.x+4.,box.position.y+2.,box.size.x-8.,1.4),Color(D.STEEL,.85))
+			b.copy(Vector2(box.position.x+10.,box.position.y+17.),"Planning tools",17,D.LIGHT,b.strong)
+			b.copy(Vector2(box.position.x+150.,box.position.y+17.),"Not counted in objectives",14,D.SILVER)
+			var cy:=box.position.y+box.size.y*.62
+			var cx:=box.position.x+16.
+			_compare(b,Rect2(cx,cy-13.,28.,26.),D.LIGHT if selected else D.SILVER)
+			cx+=38.
+			var vend:=box.end.x-13.
+			var vw:float=b.measure("Compare",20,b.strong)+4.
+			D.fit(b,Vector2(vend,cy),e.verb,20,vw,D.SILVER,b.strong,1.)
+			var tspan:=vend-vw-16.-cx
+			D.fit(b,Vector2(cx,cy-13.),e.name,26,tspan,D.LIGHT,D.TITLE)
+			D.fit(b,Vector2(cx,cy+12.),e.note,17,tspan,D.SILVER)
+			continue
 		var icon:Array=picture.call(b,e.id) if picture.is_valid() else []
 		if icon:
 			var h:=minf(step-13.,78.) if icon[0]!="mark" else 42.

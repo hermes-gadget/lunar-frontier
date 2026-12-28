@@ -1,0 +1,291 @@
+extends "res://tests/frontier/interface.gd"
+## M1 late-game slice evidence: machine face, Power instrument, Orders.
+## Needs the recorded 2.0 campaign checkpoint 123 copied to quick.lfc:
+##   mkdir -p "$LF_PROFILE/godot/app_userdata/Lunar Frontier/colonies"
+##   cp dist/Lunar-Frontier-Flight-Log/checkpoints/123.lfc "$LF_PROFILE/.../colonies/quick.lfc"
+## Run with LF_FRAMES set and a disposable LF_PROFILE under /tmp.
+## LF_SLICE_ONLY=power|orders|machine limits the block (compact runs).
+const PFace:=preload("res://scripts/frontier/ui/press_face.gd")
+const PIns:=preload("res://scripts/frontier/ui/power_instrument.gd")
+
+var machine:=0
+
+func _machine()->int:
+	var w=shell.world
+	for uid in w.net.machines:
+		if not w.works.sites.has(uid):continue
+		var kind:String=w.works.sites[uid].kind
+		if kind in ["press","smelter","crusher","sinter","kiln","assembler"]:
+			return int(uid)
+	if not w.net.machines.is_empty():return int(w.net.machines.keys()[0])
+	return 0
+
+func _open_station(id:int)->void:
+	var w=shell.world
+	w.book.open("station",{"id":id})
+	await wait(12)
+
+func exercise():
+	await cold()
+	await shell._load("quick")
+	if not await settle():
+		finish()
+		return
+	var w=shell.world
+	await wait(24)
+	var only:=OS.get_environment("LF_SLICE_ONLY")
+	machine=_machine()
+	if only=="" or only=="machine":
+		await machine_block(w)
+	if only=="" or only=="power":
+		await power_block(w)
+	if only=="" or only=="orders":
+		await orders_block(w)
+	close_leg(true,false)
+
+func machine_block(w)->void:
+	if machine<=0:return
+	await _open_station(machine)
+	if not verify(w.book.page=="station" and w.book.tab==0,"Station face opens on Operation"):return
+	var m:Dictionary=w.net.machines[machine]
+	await wait(10)
+	if not verify(PFace.applies(w,machine),"Machine face owns the station"):return
+	# Registry face on a finite completed queue: the recorded state.
+	if not m.jobs.is_empty():
+		m.jobs.clear()
+	m.limited=true
+	await wait(12)
+	var st:String=PFace.state_line(w,m)
+	if not verify(st=="Order complete · Powered idle","Completed face state: "+st):return
+	var duty:Dictionary=w.net.drive_estimate(m)
+	verify(absf(duty.seconds-11.0)<.25,"Next run seconds %.2f"%duty.seconds)
+	verify(absf(float(m.kw)-0.04)<.001 or not m.powered,"Drawing now %.2f"%m.kw)
+	await capture("05-machine")
+	# Queue a short order while the feed is empty: Waiting for <item>.
+	var recipe:String=m.recipe
+	var r:Dictionary=w.net.recipes[recipe]
+	var input:String=r.inputs.keys()[0]
+	m.stock.clear()
+	var err:String=w.net.enqueue_list(machine,{recipe:2},w.era(),w.sandbox)
+	verify(err=="","Enqueue accepted: "+err)
+	await wait(20)
+	st=PFace.state_line(w,m)
+	if not verify(st=="Waiting for "+w.item(input),"Shortage state: "+st):return
+	await capture("05b-machine-waiting")
+	# Feed the throat: the die closes and the cycle band runs.
+	m.stock[input]=int(r.inputs[input])*4
+	for i in 60:
+		if m.progress>0.:break
+		await wait(1)
+	verify(m.progress>0.,"Cycle begins once fed")
+	st=PFace.state_line(w,m)
+	verify(st=="Running · "+r.name,"Running state: "+st)
+	await capture("05c-machine-running")
+	# Hold the drive at 50%: distinct labels, distinct numbers.
+	w.net.set_pace(machine,50)
+	await wait(8)
+	var d50:Dictionary=w.net.drive_estimate(m)
+	verify(absf(d50.kw-duty.kw)>.2,"50%% rated draw differs: %.2f vs %.2f"%[d50.kw,duty.kw])
+	verify(absf(d50.seconds-duty.seconds)>.5,"50%% cycle time differs: %.1f vs %.1f"%[d50.seconds,duty.seconds])
+	await capture("05d-machine-half")
+	w.net.set_pace(machine,100)
+	# Let the order finish and look at the idle face again.
+	m.stock[input]=int(r.inputs[input])*8
+	for i in 2200:
+		if m.jobs.is_empty() and m.progress<=0.:break
+		await wait(1)
+	st=PFace.state_line(w,m)
+	if not verify(st=="Order complete · Powered idle","Back to complete: "+st):return
+	await wait(6)
+	await capture("05e-machine-complete")
+	# Controller reaches the four zones then the actions; Confirm on a zone
+	# only inspects and never leaves the page.
+	w.book.context.face_focus=0
+	w.book.context.face_zone=0
+	for i in 3:
+		w.book.move_focus(Vector2i.DOWN)
+	verify(int(w.book.context.face_focus)==3,"D-pad reaches the fourth zone")
+	w.book.accept("")
+	verify(w.book.page=="station" and w.book.tab==0,"Confirm on a zone only inspects")
+	w.book.move_focus(Vector2i.DOWN)
+	verify(int(w.book.context.face_focus)==4,"D-pad reaches Recipes and orders")
+	await capture("05f-machine-focus-zone")
+	w.book.accept("face/zone/0")
+	w.book.accept("")
+	verify(w.book.page=="station","Confirm zone 0 stays on the face")
+	w.book.accept("face/recipes")
+	await wait(8)
+	verify(w.book.page=="configure","Recipes and orders opens the recipe form")
+	w.book.back()
+	await wait(6)
+	verify(w.book.page=="station" and w.book.tab==0,"Back restores the face")
+	w.book.accept("back")
+	await wait(4)
+
+func _load_grid(w)->void:
+	w.book.open("grid")
+	await wait(14)
+
+func power_block(w)->void:
+	await _load_grid(w)
+	if not verify(w.book.page=="grid","Grid opens"):return
+	var b=w.book
+	var rec:Dictionary=b.powerinst._record(b)
+	if not verify(not rec.is_empty(),"One sample record builds"):return
+	var bus:Dictionary=rec.bus
+	var s:Dictionary=rec.s
+	var gross:float=s.demand[0]
+	var net:float=gross-bus.loss
+	verify(absf(gross-(net+bus.loss))<.011,"Gross = net + loss: %.2f = %.2f + %.2f"%[gross,net,bus.loss])
+	verify(s.generation.size()>=2 and s.demand.size()==s.generation.size(),"Series aligned")
+	verify(s.reserve.size()>=2,"Reserve series present")
+	# Every member in exactly one cluster.
+	var groups:Dictionary=b.powerinst._clusters(w,bus)
+	var seen:={}
+	var dup:=false
+	for key in groups:
+		for uid in groups[key].ids:
+			if seen.has(uid):dup=true
+			seen[int(uid)]=true
+	verify(not dup and seen.size()==bus.members.size(),"Clusters partition the %d members"%bus.members.size())
+	await capture("06-power")
+	# Select a load terminal and trace its path.
+	var load_id:=0
+	for uid in bus.members:
+		if uid in bus.sources or uid in bus.cells or uid in bus.stores:continue
+		if w.net.machines[uid].kind=="pylon":continue
+		if uid==machine:load_id=int(uid)
+	if load_id==0:
+		for uid in bus.members:
+			if uid not in bus.sources and uid not in bus.cells and uid not in bus.stores:load_id=int(uid);break
+	b.accept("p/pick/"+str(load_id))
+	await wait(6)
+	verify(b.powerinst._sel==load_id,"Select terminal from topology")
+	await capture("06b-power-selected")
+	# Expand the load cluster that holds the selected terminal.
+	var ckey:String=""
+	var best:=0
+	for key in groups:
+		if groups[key].ids.size()>best:
+			best=groups[key].ids.size()
+			ckey=key
+	if ckey!="":
+		b.accept("p/expand/"+ckey)
+		await wait(6)
+		verify(b.powerinst._expanded.get(ckey,false),"Cluster expands in place")
+		await capture("06c-power-expanded")
+	# Cursor stepping and plot click.
+	b.powerinst._cursor=0
+	for i in 6:b.move_focus(Vector2i.RIGHT)
+	verify(b.powerinst._cursor==6,"D-pad steps the shared cursor")
+	await capture("06d-power-cursor")
+	var px:Vector2=b.powerinst._plot.position+Vector2(b.powerinst._plot.size.x*.5,b.powerinst._plot.size.y*.5)
+	b.powerinst.set_cursor_at(px)
+	var mid:int=b.powerinst._cursor
+	verify(mid>0 and mid<s.generation.size()-1,"Plot click sets the cursor   %d"%mid)
+	await capture("06e-power-cursor-mid")
+	# Terminals table, select row -> back with selection.
+	b.child("loads",{"id":b.powerinst._anchor,"table":"terminals"})
+	await wait(10)
+	if verify(b.page=="loads" and b.context.get("table","")=="terminals","Terminals table opens"):
+		verify(b.rows.size()==bus.members.size(),"Terminals lists every member once (%d)"%b.rows.size())
+		await capture("06f-power-terminals")
+		var pick:int=int(b.rows[0].id)
+		b.invoke(str(pick),false)
+		await wait(8)
+		verify(b.page=="grid","Row confirms back to the instrument")
+	# Timeline table.
+	b.child("loads",{"id":b.powerinst._anchor,"table":"timeline"})
+	await wait(10)
+	if verify(b.page=="loads" and b.context.get("table","")=="timeline","Timeline table opens"):
+		verify(b.rows.size()>1,"Timeline rows %d"%b.rows.size())
+		await capture("06g-power-table")
+		b.back()
+		await wait(6)
+	# Change grid list, then Back.
+	b.child("loads",{"id":b.powerinst._anchor,"table":"grids"})
+	await wait(10)
+	if verify(b.page=="loads" and b.context.get("table","")=="grids","Change grid opens"):
+		await capture("06h-power-grids")
+		b.back()
+		await wait(6)
+	verify(b.page=="grid","Back returns to the instrument")
+	b.back()
+	await wait(4)
+
+func orders_block(w)->void:
+	var b=w.book
+	b.open("orders",{"id":0})
+	await wait(14)
+	if not verify(b.page=="orders","Orders opens"):return
+	var objectives:=0
+	var tool:=-1
+	var group:=-1
+	for i in b.rows.size():
+		var e:Dictionary=b.rows[i]
+		if e.details.get("group",false):group=i
+		elif e.details.get("tool",false):tool=i
+		elif e.readout in ["OPEN","DONE","OPTIONAL","PARTIAL"]:objectives+=1
+	verify(group<0,"Group heading is drawn, not a row")
+	verify(tool==objectives,"Compare tool follows the objective rows")
+	verify(b.rows[tool].verb=="Compare" and b.rows[tool].readout=="","Tool row reads Compare with no status")
+	verify(b.rows[tool].details.tool,"Tool row flagged as a tool")
+	var checks:Array=w.career.checks(w)
+	var done:=0
+	for c in checks:
+		if c.done:done+=1
+	verify(objectives==checks.size(),"Objective rows == checks (%d)"%objectives)
+	if not verify(b.current().readout=="OPEN","Fresh entry selects the first unfinished objective: "+str(b.current().name)):return
+	verify(b.current().name=="Supply the Mars transfer","Fresh entry lands on Supply the Mars transfer")
+	await capture("07-orders")
+	# Down crosses the group heading to the tool row.
+	var guard:=0
+	while not b.current().details.get("tool",false) and guard<20:
+		b.move_focus(Vector2i.DOWN)
+		guard+=1
+	verify(b.current().details.get("tool",false),"D-pad reaches the Compare tool row")
+	await capture("07b-orders-tool-focus")
+	# Confirm on the tool opens the haul page once; Back returns to it.
+	b.accept("")
+	await wait(10)
+	if verify(b.page=="haul","Compare opens Haul estimate"):
+		await capture("07c-orders-haul")
+		b.back()
+		await wait(8)
+	verify(b.page=="orders" and b.current().details.get("tool",false),"Back returns to the tool row")
+	# Deliberate selection of a completed objective is preserved across tabs.
+	var done_row:=-1
+	for i in b.rows.size():
+		if b.rows[i].readout=="DONE":done_row=i;break
+	if done_row>=0:
+		b.choose(done_row)
+		await wait(6)
+		verify(b.current().readout=="DONE","Completed objective deliberately selected")
+		await capture("07d-orders-completed")
+		b.change_tab(1)
+		await wait(6)
+		b.change_tab(-1)
+		await wait(6)
+		verify(b.current().readout=="DONE","Tab round-trip restores the deliberate selection")
+	# Reopen fresh: the default unfinished objective returns.
+	b.close()
+	await wait(4)
+	b.open("orders")
+	await wait(12)
+	verify(b.current().readout=="OPEN","Reopen applies the fresh default")
+	# Next-step lane routes resolve to real pages and return.
+	var target_route:="pack"
+	b.accept("next/"+target_route)
+	await wait(10)
+	verify(b.page=="inventory","Next step Pack route opens Pack")
+	b.back()
+	await wait(8)
+	verify(b.page=="orders","Back returns to Orders from the lane route")
+	verify(b.current().details.has("primary"),"Lane stays on the selected objective")
+	b.accept("next/build")
+	await wait(10)
+	verify(b.page=="build","Next step Build route opens Build")
+	b.back()
+	await wait(8)
+	b.close()
+	await wait(4)

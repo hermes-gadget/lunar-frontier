@@ -45,9 +45,14 @@ var stores:=SupplyPages.new()
 var power:=preload("res://scripts/frontier/ui/power_chart.gd").new()
 const Showroom:=preload("res://scripts/frontier/ui/showroom.gd")
 var showroom:Showroom
+const ProgrammeView:=preload("res://scripts/frontier/ui/programme_view.gd")
+const PressFace:=preload("res://scripts/frontier/ui/press_face.gd")
+const LoadControl:=preload("res://scripts/frontier/ui/load_control.gd")
+var powerinst=preload("res://scripts/frontier/ui/power_instrument.gd").new()
 var _angle:=0.
 var _selected_design:=""
 var _settled:=0.
+var _order_tabs:={}
 
 func _process(dt:float)->void:
 	super._process(dt)
@@ -91,7 +96,26 @@ func design_plan()->void:
 		if kit.tool=="stamp":child("plan",{"template":kit.plan_index,"n":1})
 		else:child("plan",{"design":kit.kind,"n":maxi(1,kit._active.size()) if not kit.anchor.is_empty() else 1})
 
-func accept(id:="",point:=Vector2.ZERO)->void:
+func accept(id:String="",point:=Vector2.ZERO)->void:
+	if page=="grid" and (id=="" or id.begins_with("p/")):
+		if id!="":_power_accept(id,point)
+		return
+	if _face_page():
+		if id=="":
+			_face_confirm()
+			return
+		if id.begins_with("face/zone/"):
+			var z:=clampi(int(id.get_slice("/",2)),0,3)
+			context.face_zone=z
+			context.face_focus=z
+			effect()
+			return
+		if id.begins_with("face/act/"):
+			_face_action(id.get_slice("/",2))
+			return
+		if id=="face/recipes":
+			child("configure",{"id":subject()})
+			return
 	if page=="reference" and id.begins_with("figure/"):
 		Manual.jump(self,id)
 		return
@@ -144,10 +168,103 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 	if id=="design_plan":
 		design_plan()
 		return
+	if page=="orders" and id.begins_with("next/"):
+		_next_route(id.substr(5))
+		return
 	if id=="turn_left" or id=="turn_right":
 		rotate_model(1 if id=="turn_right" else -1)
 		return
 	super.accept(id,point)
+
+func _power_accept(id:String,point:Vector2)->void:
+	if id=="p/change":
+		child("loads",{"id":powerinst._anchor,"table":"grids"})
+	elif id=="p/terminals":
+		child("loads",{"id":powerinst._anchor,"table":"terminals"})
+	elif id=="p/table":
+		child("loads",{"id":powerinst._anchor,"table":"timeline"})
+	elif id=="p/prev":
+		powerinst._cursor=maxi(0,powerinst._cursor-1)
+	elif id=="p/next":
+		powerinst._cursor+=1
+	elif id=="p/plot":
+		powerinst.set_cursor_at(point)
+	elif id.begins_with("p/sw/"):
+		powerinst._switch=clampi(int(id.get_slice("/",2)),0,1)
+	elif id.begins_with("p/cluster/"):
+		powerinst._sel_cluster=id.substr(10)
+		powerinst._sel=0
+	elif id.begins_with("p/expand/"):
+		var key:=id.substr(9)
+		powerinst._expanded[key]=not powerinst._expanded.get(key,false)
+	elif id.begins_with("p/pick/"):
+		powerinst._sel=int(id.substr(7))
+		powerinst._sel_cluster=""
+
+func _face_page()->bool:
+	return page=="station" and tab==0 and PressFace.applies(w,subject())
+
+func _face_confirm()->void:
+	var f:=int(context.get("face_focus",0))
+	if f<4:
+		context.face_zone=f
+		return
+	var id:=subject()
+	if f==4:child("configure",{"id":id})
+	elif f==5:_face_action("feed")
+	elif f==6:_face_action("dies")
+	elif f==7:_face_action("output")
+	elif f==8:_face_action("mains")
+	elif f==9:invoke("pin",false)
+	elif f==10:invoke("haul",false)
+
+func _face_action(kind:String)->void:
+	var id:=subject()
+	if not w.net.machines.has(id):return
+	match kind:
+		"feed":child("trace",{"id":id})
+		"dies":
+			change_tab(2-tab)
+			for i in rows.size():
+				if rows[i].id=="pace":
+					choose(i)
+					_reveal()
+					break
+		"output":child("transfer",{"id":id})
+		"mains":LoadControl.forecast(self,id)
+
+func _next_route(route:String)->void:
+	var e:Dictionary=current()
+	if e.is_empty():return
+	if route=="primary":
+		Objectives.visit(self,e.id,false)
+		return
+	if route=="requirements":
+		var target:Dictionary=ProgrammeView.requirements_target(self,e)
+		if not target.is_empty():child(target.page,target.args)
+		return
+	if route=="craft":
+		child("craft")
+		var key:String=ProgrammeView.craft_target(w,e)
+		for i in rows.size():
+			if rows[i].id==key:
+				choose(i)
+				return
+		change_tab(1)
+		for i in rows.size():
+			if rows[i].id==key:
+				choose(i)
+				return
+		return
+	if route=="build":
+		child("build")
+		return
+	if route=="pack":
+		child("inventory")
+		return
+	if route=="map":
+		close()
+		w.map.open()
 
 func _card(rect:Rect2,entry:Dictionary)->void:
 	if page=="blueprints" and entry.id.is_valid_int():Blueprint.card(self,rect,entry)
@@ -195,7 +312,68 @@ func change_tab(direction:int)->void:
 		context.n=1
 		context.erase("clear_list")
 		query=""
+	if page=="orders" and not current().is_empty():_order_tabs[tab]=current().id
 	super.change_tab(direction)
+	if page=="orders":
+		var want:String=_order_tabs.get(tab,"")
+		var found:=-1
+		for i in rows.size():
+			if rows[i].id==want:
+				found=i
+				break
+		if found>=0:selected=found
+		else:_orders_entry()
+		_reveal()
+
+func open(which:String,args:Dictionary={},nested:=false)->void:
+	super.open(which,args,nested)
+	if page=="orders" and visible:
+		if not nested:_order_tabs.clear()
+		_orders_entry()
+		_reveal()
+
+func _orders_entry()->void:
+	# Fresh entry opens the first unfinished piece of work, not a completed row.
+	if rows.is_empty():return
+	selected=0
+	var pick=context.get("pick","")
+	if pick is String and pick!="":
+		for i in rows.size():
+			if rows[i].id==pick:
+				selected=i
+				return
+	if tab!=0:return
+	for i in rows.size():
+		var e:Dictionary=rows[i]
+		if e.details.get("group",false) or e.details.get("tool",false):continue
+		if e.readout in ["","DONE","LOCKED"]:continue
+		selected=i
+		return
+
+func move_focus(dir:Vector2i)->void:
+	if page=="grid":
+		if dir.x!=0:
+			powerinst._cursor=maxi(0,powerinst._cursor+dir.x)
+		return
+	if _face_page() and (dir.y!=0 or dir.x!=0):
+		var m:Dictionary=w.net.machines.get(subject(),{})
+		var n:=PressFace._action_count(w,m)
+		var step:=dir.y if dir.y!=0 else dir.x
+		var f:=clampi(int(context.get("face_focus",0))+step,0,n-1)
+		context.face_focus=f
+		if f<4:context.face_zone=f
+		effect()
+		return
+	if page=="orders" and dir.y!=0 and not rows.is_empty():
+		var i:=posmod(selected+dir.y,rows.size())
+		for attempt in rows.size():
+			if not rows[i].details.get("group",false):
+				if i!=selected:choose(i)
+				_reveal()
+				return
+			i=posmod(i+dir.y,rows.size())
+		return
+	super.move_focus(dir)
 
 func subject()->int:return context.get("id",0)
 func finish(message_text:String)->void:
@@ -203,6 +381,9 @@ func finish(message_text:String)->void:
 	w.report("Field kit",message_text)
 
 func populate()->void:
+	if page=="loads" and context.has("table"):
+		powerinst.populate_table(self)
+		return
 	match page:
 		"desk":
 			heading("Field desk","Operations   /   "+w.sector(),[])
@@ -267,7 +448,6 @@ func _orders()->void:
 			haul.link(self)
 		1:
 			_shipment()
-			haul.link(self)
 		2:
 			for i in Career.ERAS.size():
 				var names:PackedStringArray=[]
@@ -374,6 +554,9 @@ func _research()->void:
 	elif tab==4:science.surveys(self)
 
 func invoke(id:String,aux:bool)->void:
+	if page=="loads" and context.has("table"):
+		powerinst.invoke_table(self,id,aux)
+		return
 	match page:
 		"desk":
 			if id=="pinned":
