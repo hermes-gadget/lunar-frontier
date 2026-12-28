@@ -1,4 +1,5 @@
 extends RefCounted
+const Check:=preload("res://scripts/frontier/ui/machine_check.gd")
 ## 2.1 M1 machine face. The station Operation tab is the straight-on face of
 ## the physical machine: a drawn faceplate on the left, the state line, five
 ## instrument cells, the cycle band and four zone blocks on the right.
@@ -133,8 +134,8 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	# Face stays stationary. The press sits between two label rails (78 U
 	# each): Feed throat / Dies above, Output tray / Mains feed below.
 	_drawing(b,Rect2(left,204.,720.,666.),m,recipe,duty,face,false,false)
-	var label_names:Array=["Feed throat","Dies","Output tray","Mains feed"]
-	var seat_x:Array=[36.,348.]
+	var label_names:Array=["Feed throat","Dies",_tray_label(m,recipe),"Mains feed"]
+	var seat_x:Array=[36.,402.]
 	var seat_y:Array=[126.,870.]
 	var fplate:=Rect2(36.,210.,720.,636.)
 	var anchors:Array=[_front_pt(fplate,"feed_throat"),_front_pt(fplate,"fixed_die"),_front_pt(fplate,"output_tray"),_front_pt(fplate,"mains")]
@@ -150,7 +151,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	for i in 4:
 		var sx:float=float(seat_x[i%2])
 		var sy:float=float(seat_y[i/2])
-		var sbox:=Rect2(sx,sy,300.,66.)
+		var sbox:=Rect2(sx,sy,354.,66.)
 		var sel:bool=face==i
 		var foc:bool=focus==i
 		var centre:=sbox.get_center()
@@ -158,7 +159,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		b.area(sbox,"face/zone/"+str(i))
 		b.draw_rect(sbox,DEEP)
 		b.draw_rect(sbox,SELECTED if sel else (FOCUS if foc else Color(EDGE,.8)),false,2.5 if (sel or foc) else 1.3)
-		D.fit(b,centre,str(label_names[i]),27,276.,CERAMIC if (sel or foc) else SECOND,b.strong,.5,22.)
+		D.fit(b,centre,str(label_names[i]),27,330.,CERAMIC if (sel or foc) else SECOND,b.strong,.5,22.)
 		if foc:
 			b.draw_rect(sbox.grow(3.),Color("0b1316"),false,3.)
 			b.draw_rect(sbox.grow(1.5),FOCUS,false,2.)
@@ -198,7 +199,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		if str(cells[i][2])!="":D.fit(b,Vector2(mb.position.x+14.,mb.position.y+102.),str(cells[i][2]),18,cw-28.,SECOND, null,0.,16.)
 		mx+=cw+12.
 	# --- Recipe and cycle, y336–414 (two 33-U lines + live bar beside cycle text).
-	D.fit(b,Vector2(colx+8.,358.),recipe_line,33,420.,CERAMIC,b.strong,0.,26.)
+	D.fit(b,Vector2(colx+8.,358.),recipe_line,33,colw-16.,CERAMIC,b.strong,0.,26.)
 	var r2:Dictionary=w.net.recipes.get(m.recipe,{})
 	var has_cycle:bool=m.progress>0.
 	var stopped:bool=not m.enabled or m.tripped or not m.powered or str(m.get("hold_reason",""))!=""
@@ -219,6 +220,9 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	var spread:int=0 if face<=1 else 1
 	var first:=spread*2
 	var per:=4
+	for idx in [first,first+1]:
+		var reading:Dictionary=blocks[idx]
+		reading.lines=_wrap_readings(b,reading.lines,24,colw-36.)
 	var la:int=blocks[first].lines.size()
 	var lb:int=blocks[first+1].lines.size()
 	var pages_n:=maxi(1,maxi(ceili(float(la)/float(per)),ceili(float(lb)/float(per))))
@@ -236,17 +240,18 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 			b.draw_rect(block,Color(SELECTED,.10))
 			b.draw_rect(Rect2(block.position,Vector2(4.,block.size.y)),SELECTED)
 		b.draw_rect(block,Color(EDGE,.7),false,1.3)
-		D.fit(b,Vector2(colx+14.,by+32.),bl.name,33,720.,CERAMIC,b.strong,0.,26.)
-		if bl.qualifier!="":D.fit(b,Vector2(colx+700.,by+32.),str(bl.qualifier),21,240.,(bl.ink if bl.ink!=TEXT else SECOND),b.strong,1.,18.)
+		D.fit(b,Vector2(colx+14.,by+32.),bl.name,33,270.,CERAMIC,b.strong,0.,26.)
+		if bl.qualifier!="":D.fit(b,Vector2(colx+colw-356.,by+32.),str(bl.qualifier),24,colw-646.,(bl.ink if bl.ink!=TEXT else SECOND),b.strong,1.,18.)
 		var nlines:int=bl.lines.size()
 		var lines:Array=[]
 		if nlines<=per:
 			lines=bl.lines
 		else:
-			lines=bl.lines.slice(pg*per,mini(nlines,(pg+1)*per))
+			var start:=mini(pg*per,((nlines-1)/per)*per)
+			lines=bl.lines.slice(start,mini(nlines,start+per))
 		var ly:=by+78.
 		for line in lines:
-			D.fit(b,Vector2(colx+14.,ly),str(line),24,728.,bl.ink,b.strong if bl.ink!=TEXT else null,0.,20.)
+			D.fit(b,Vector2(colx+14.,ly),str(line),24,colw-36.,bl.ink,b.strong,0.,24.)
 			ly+=33.
 		var abox:=Rect2(colx+colw-336.,by,336.,66.)
 		var aid:String="face/act/"+str(bl.id)
@@ -262,22 +267,12 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 			b.draw_rect(abox.grow(3.),Color("0b1316"),false,3.)
 			b.draw_rect(abox.grow(1.5),FOCUS,false,2.)
 	# --- Range and paging, y882–948 (66 tall).
-	var spread_name:String="Feed throat / Dies" if spread==0 else "Output tray / Mains feed"
-	var rtxt:String=""
-	var lo_a:int=mini(pg*per,la) if la>per else 0
-	var hi_a:int=mini((pg+1)*per,la) if la>per else la
-	var lo_b:int=mini(pg*per,lb) if lb>per else 0
-	var hi_b:int=mini((pg+1)*per,lb) if lb>per else lb
-	var tot_lines:int=la+lb
-	var lo_n:int=lo_a+lo_b+1
-	var hi_n:int=hi_a+hi_b
-	var na:String=str(blocks[first].name)
-	var nb:String=str(blocks[first+1].name)
-	var ra:String="%s %d–%d of %d"%[na,(lo_a+1 if la>per else 1),(hi_a if la>per else la),la]
-	var rb:String="%s %d–%d of %d"%[nb,(lo_b+1 if lb>per else 1),(hi_b if lb>per else lb),lb]
-	rtxt="Zones %d–%d of 4  ·  %s  ·  %s"%[first+1,first+2,ra,rb]
-	if pages_n>1:rtxt+="  ·  page %d/%d"%[pg+1,pages_n]
-	D.fit(b,Vector2(colx+8.,915.),rtxt,24,700.,SECOND, null,0.,20.)
+	var rtxt:="Zones %d–%d of 4"%[first+1,first+2]
+	if pages_n>1:
+		rtxt+="   ·   Readings %d / %d"%[pg+1,pages_n]
+	else:
+		rtxt+="   ·   Select a zone on the press"
+	D.fit(b,Vector2(colx+8.,915.),rtxt,24,colw-180.,SECOND,b.strong,0.,22.)
 	var pv:=Rect2(right-144.,882.,66.,66.)
 	var nx:=Rect2(right-66.,882.,66.,66.)
 	_page_arrow(b,"face/page/prev",pv,pg>0,"◀")
@@ -299,6 +294,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 			b.draw_rect(tbox.grow(3.),Color("0b1316"),false,3.)
 			b.draw_rect(tbox.grow(1.5),FOCUS,false,2.)
 		x+=tw+12.
+	_help(b,m,Rect2(right-345.,978.,345.,66.),27)
 	# Binding hint under the face.
 	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor","Haul estimate"]
 	var key:String="A" if b.inputs.pad else "Enter"
@@ -312,6 +308,25 @@ func _page_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
 	D.fit(b,box.get_center(),glyph,30,56.,TEXT if enabled else Color(SECOND,.35),null,.5,20.)
 
 
+
+static func _tray_label(m:Dictionary,recipe:Dictionary)->String:
+	var outputs:Dictionary=recipe.get("outputs",{})
+	if outputs.is_empty():return "Output tray"
+	var qty:int=m.stock.get(outputs.keys().front(),0)
+	return "Output tray   × %d"%qty if qty else "Output tray"
+
+## Keep overlong identifiers readable. wrap_text breaks at spaces only.
+static func _wrap_readings(b,lines:Array,px:int,width:float)->Array:
+	var out:=[]
+	for raw in lines:
+		for line:String in b.wrap_text(str(raw),px,width,b.strong):
+			while line.length()>1 and b.measure(line,px,b.strong)>width:
+				var length:=line.length()-1
+				while length>1 and b.measure(line.left(length),px,b.strong)>width:length-=1
+				out.append(line.left(length))
+				line=line.substr(length)
+			out.append(line)
+	return out
 
 # ---------- 26-spec §5 compact floor (reference px × 2.5 = book U) ----------
 func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:String,recipe_line:String,status_ink:Color,face:int,focus:int)->void:
@@ -341,7 +356,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 	# Face band y160–490: press centred between two side stacks of two labels.
 	_drawing(b,Rect2(380.,158.,1160.,330.),m,recipe,duty,face,true,false)
 	var boxes:Array=[Rect2(left,190.,330.,110.),Rect2(1560.,190.,330.,110.),Rect2(left,320.,330.,110.),Rect2(1560.,320.,330.,110.)]
-	var names:Array=["Feed throat","Dies","Output tray","Mains feed"]
+	var names:Array=["Feed throat","Dies",_tray_label(m,recipe),"Mains feed"]
 	for i in 4:
 		var box:Rect2=boxes[i]
 		var sel:bool=face==i
@@ -357,7 +372,8 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 			b.draw_rect(box.grow(2.),FOCUS,false,2.)
 		D.fit(b,box.get_center(),str(names[i]),40,300.,CERAMIC if sel else SECOND,b.strong,.5,34.)
 	# State + Recipes and orders: y510–620.
-	D.fit(b,Vector2(left,558.),state,44,1340.,status_ink,b.strong,0.,34.)
+	D.fit(b,Vector2(left,558.),state,44,992.,status_ink,b.strong,0.,34.)
+	_help(b,m,Rect2(right-845.,510.,355.,110.),38)
 	var rb:=Rect2(right-470.,510.,470.,110.)
 	b.area(rb,"face/recipes")
 	var rh:bool=b.hovered=="face/recipes"
@@ -367,77 +383,42 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		b.draw_rect(rb.grow(4.),Color("0b1316"),false,3.5)
 		b.draw_rect(rb.grow(2.),FOCUS,false,2.)
 	D.fit(b,rb.get_center(),"Recipes and orders",40,430.,ON_CERAMIC,b.strong,.5,32.)
-	# Drawing now and Drive speed: y640–750.
-	var cells:Array=[["Drawing now","%.2f kW"%(m.kw if m.powered else 0.)],["Drive speed","%d%%"%m.pace]]
-	for i in 2:
-		var cb:=Rect2(left+i*930.,640.,915.,110.)
+	# The cycle belongs to the machine. Paging one instrument never hides it.
+	var progress:=clampf(float(m.progress),0.,1.)
+	var stopped:bool=not m.enabled or m.tripped or not m.powered or m.get("hold_reason","")!=""
+	var cycle:="No active run"
+	if progress>0.:
+		var seconds:=ceili((1.-progress)*float(duty.get("seconds",0.)))
+		cycle="Held at %d%%"%roundi(progress*100.) if stopped else "%d%%  ·  %d s left"%[roundi(progress*100.),seconds]
+	var cells:Array=[["Drawing now","%.2f kW"%(m.kw if m.powered else 0.)],["Drive speed","%d%%"%m.pace],["Cycle",cycle]]
+	for i in cells.size():
+		var cb:=Rect2(left+i*620.,632.,606.,120.)
 		b.draw_rect(cb,PANEL)
 		b.draw_rect(cb,Color(EDGE,.6),false,1.2)
-		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+30.),str(cells[i][0]),36,cb.size.x-32.,SECOND,b.strong,0.,28.)
-		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+78.),str(cells[i][1]),56,cb.size.x-32.,TEXT,D.TITLE,0.,44.)
-	# Selected reading y770–920: zone title plus two-line chunks of its block.
-	var blocks:Array=_blocks(w,m,recipe,duty)
-	var bl:Dictionary=blocks[face]
+		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+29.),cells[i][0],34,cb.size.x-32.,SECOND,b.strong)
+		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+78.),cells[i][1],48,cb.size.x-32.,TEXT,D.TITLE,0.,38.)
+		if i==2 and progress>0.:
+			b.draw_rect(Rect2(cb.position.x,cb.end.y-7.,cb.size.x*progress,7.),CAUTION if stopped else RUN)
+	var bl:Dictionary=_blocks(w,m,recipe,duty)[face]
 	var per:=2
-	# Instrument pages first (measured), then this zone's wrapped lines.
-	var wrapped:Array=[]
-	for raw in bl.lines:
-		for wl in b.wrap_text(str(raw),36,right-left-40.,b.strong):
-			wrapped.append(str(wl))
-	var inst:Array=[]
-	var labels:Array=[]
-	# Cycle first: the instrument's first page is cycle evidence.
-	var has_cycle:bool=m.progress>0.
-	var stopped:bool=not m.enabled or m.tripped or not m.powered or str(m.get("hold_reason",""))!=""
-	if has_cycle:
-		var frac:float=clampf(m.progress,0.,1.)
-		var secs:float=(1.-frac)*(duty.get("seconds",0.) if not duty.is_empty() else 0.)
-		labels.append(("Cycle held at %d%%"%roundi(frac*100.)) if stopped else "Cycle %d%% · %d s left"%[roundi(frac*100.),roundi(maxf(0.,secs))])
-	else:
-		labels.append("No cycle in progress")
-	if duty.is_empty():
-		labels.append("Rated draw —  ·  Drive speed %d%%"%m.pace)
-	else:
-		labels.append("Rated draw %.2f kW at %d%% drive"%[duty.kw,m.pace])
-		labels.append("Next run %.1f s  ·  %.3f kWh"%[duty.seconds,duty.kwh])
-	labels.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
-	if recipe_line!="":labels.append(recipe_line)
-	for raw2 in labels:
-		for wl2 in b.wrap_text(str(raw2),36,right-left-40.,b.strong):
-			inst.append(str(wl2))
-	var zone_pages:=maxi(1,ceili(float(wrapped.size())/float(per)))
-	var inst_pages:=maxi(1,ceili(float(inst.size())/float(per)))
-	var pages_n:=inst_pages+zone_pages
+	var wrapped:=_wrap_readings(b,bl.lines,36,right-left-44.)
+	var pages_n:=maxi(1,ceili(float(wrapped.size())/per))
 	var pg:=clampi(int(b.context.get("face_page",0)),0,pages_n-1)
 	b.context.face_page=pg
-	var sb:=Rect2(left,770.,right-left,150.)
-	b.draw_rect(sb,Color(PANEL,.93))
-	b.draw_rect(sb,Color(EDGE,.8),false,1.4)
-	if pg>=inst_pages:b.draw_rect(Rect2(sb.position,Vector2(5.,sb.size.y)),SELECTED)
-	var hname:String="Instrument" if pg<inst_pages else str(bl.name)
-	var hqual:String="readings" if pg<inst_pages else str(bl.qualifier)
-	D.fit(b,Vector2(left+18.,800.),hname,44,700.,CERAMIC,b.strong,0.,34.)
-	if hqual!="":D.fit(b,Vector2(left+760.,800.),hqual,36,900.,(bl.ink if (bl.ink!=TEXT and pg>=inst_pages) else SECOND),b.strong,1.,28.)
-	var lines:Array=[]
-	if pg<inst_pages:
-		lines=inst.slice(pg*per,mini(inst.size(),(pg+1)*per))
-	else:
-		var zp:=pg-inst_pages
-		lines=wrapped.slice(zp*per,mini(wrapped.size(),(zp+1)*per))
-	var ly:=852.
-	for line in lines:
-		D.fit(b,Vector2(left+18.,ly),str(line),36,right-left-40.,CERAMIC if pg<inst_pages else bl.ink,b.strong,0.,36.)
-		ly+=46.
+	var sb:=Rect2(left,766.,right-left,154.)
+	b.draw_rect(sb,PANEL)
+	b.draw_rect(Rect2(sb.position,Vector2(5.,sb.size.y)),SELECTED)
+	D.fit(b,Vector2(left+20.,797.),bl.name,40,540.,CERAMIC,b.strong,0.,34.)
+	D.fit(b,Vector2(right-20.,797.),bl.qualifier,34,right-left-580.,bl.ink if bl.ink!=TEXT else SECOND,b.strong,1.,30.)
+	var ly:=849.
+	for line in wrapped.slice(pg*per,(pg+1)*per):
+		D.fit(b,Vector2(left+20.,ly),line,36,right-left-44.,bl.ink,b.strong)
+		ly+=45.
 	# Footer y940–1050: arrows, zone/Tools label, action or tool seats.
 	var fy:=940.
 	_page_arrow(b,"face/page/prev",Rect2(left,fy,110.,110.),pg>0,"◀")
 	_page_arrow(b,"face/page/next",Rect2(left+130.,fy,110.,110.),pg+1<pages_n,"▶")
-	var lbl:String=""
-	if pg<inst_pages:
-		lbl="Instrument %d/%d  ·  lines %d–%d of %d"%[pg+1,inst_pages,pg*per+1,mini(inst.size(),(pg+1)*per),inst.size()]
-	else:
-		var zp2:=pg-inst_pages
-		lbl="%s %d/%d  ·  lines %d–%d of %d"%[bl.name,zp2+1,zone_pages,zp2*per+1,mini(wrapped.size(),(zp2+1)*per),wrapped.size()]
+	var lbl:="Reading %d / %d"%[pg+1,pages_n] if pages_n>1 else "All readings"
 	if focus>=9:lbl="Tools"
 	D.fit(b,Vector2(left+250.,fy+55.),lbl,40,560.,SECOND,b.strong,0.,30.)
 	if focus>=9:
@@ -472,6 +453,17 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		b.draw_rect(tbtn,Color(EDGE,.9) if not tbh else FOCUS,false,1.6)
 		D.fit(b,tbtn.get_center(),"Tools",38,190.,TEXT if tbh else SECOND,b.strong,.5,30.)
 
+
+func _help(b,m:Dictionary,box:Rect2,px:int)->void:
+	var label:=Check.caption(b.w,m)
+	if label=="":return
+	b.area(box,"review_path")
+	var hot:bool=b.hovered=="review_path"
+	var colour:=CAUTION if Check.offered(b.w,m) else SECOND
+	b.draw_rect(box,LIFTED if hot else DEEP)
+	b.draw_rect(box,FOCUS if hot else colour,false,2.)
+	var key:="RS" if b.inputs.pad else "P"
+	D.fit(b,box.get_center(),key+"   "+label,px,box.size.x-24.,FOCUS if hot else colour,b.strong,.5,px-4.)
 
 func _tools_line(b,left:float,right:float,y:float,m:Dictionary)->void:
 	var tools:Array=[["pin","Pin on visor",9]]
@@ -656,9 +648,8 @@ func _zone_block(b,area:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,fac
 
 func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var blocks:Array=[]
-	var rname:String=w.net.recipes.get(m.recipe,{}).get("name","")
+	var rname:String=recipe.get("name","")
 	# Feed throat
-	var feed:String=""
 	var short:Dictionary={}
 	var cycle:Dictionary=Trace.cycle(w.net,m)
 	if not cycle.gap.is_empty():short=cycle.gap
@@ -670,16 +661,20 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var lines:Array=[]
 	for k in recipe.get("inputs",{}):
 		lines.append("In stock %d  ·  Per run %d %s"%[m.stock.get(k,0),recipe.inputs[k],w.item(k)])
-	if lines.is_empty():lines.append("No recipe loaded")
+	if lines.is_empty():lines.append("No recipe loaded" if recipe.is_empty() else "Extracting from the seam")
+	if not short.is_empty():lines.append("Missing   "+w.goods(short))
+	if not cycle.pending.is_empty():lines.append("In transit   "+w.goods(cycle.pending))
+	if not recipe.is_empty():lines.append(_recipe_line(w,m))
 	blocks.append({"name":"Feed throat","qualifier":qualifier,"lines":lines,"action":"Trace supply","id":"feed","idx":5,"ink":CAUTION if not short.is_empty() and not (m.limited and m.jobs.is_empty()) else TEXT})
 	# Dies
 	var dlines:Array=[]
-	dlines.append("Drive speed %d%%  ·  Rated draw %.2f kW at %d%% drive"%[m.pace,duty.get("kw",m.demand),m.pace])
 	dlines.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
+	dlines.append("Rated draw %.2f kW at %d%% drive"%[duty.get("kw",m.demand),m.pace])
+	if duty:dlines.append("Next run   %.1f s  ·  %.3f kWh"%[duty.seconds,duty.kwh])
 	dlines.append("Slowing saves peak power but costs more per run.")
 	var st:=state_line(w,m)
 	if "Thermal trip" in st:dlines.push_front("Add a radiator or coolant, or lower the drive speed.")
-	blocks.append({"name":"Dies","qualifier":"","lines":dlines,"action":"Set drive speed","id":"dies","idx":6,"ink":TEXT})
+	blocks.append({"name":"Dies","qualifier":rname,"lines":dlines,"action":"Set drive speed","id":"dies","idx":6,"ink":TEXT})
 	# Output tray
 	var part:String=""
 	var per:int=0
@@ -699,23 +694,25 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var reserved:int=hold.processing+hold.incoming
 	if reserved:buffer+=" · %d reserved"%reserved
 	slines.append(buffer)
+	for k in recipe.get("outputs",{}):
+		if k!=part:slines.append("Also in tray   %s × %d"%[w.item(k),m.stock.get(k,0)])
 	var rated:float=0.
 	if part!="" and not duty.is_empty() and duty.seconds>0.:rated=float(per)*60./duty.seconds
 	slines.append("Rated  %.1f /min at %d%% drive"%[rated,m.pace])
 	slines.append("Measured  "+_measured(w,m,part))
 	if m.status=="Output blocked":slines.append("Output full")
-	blocks.append({"name":"Output tray","qualifier":"","lines":slines,"action":"Transfer","id":"output","idx":7,"ink":TEXT})
+	blocks.append({"name":"Output tray","qualifier":"Output full" if m.status=="Output blocked" else "%d free"%hold.free,"lines":slines,"action":"Transfer","id":"output","idx":7,"ink":TEXT})
 	# Mains feed
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	var mains:Array=[]
 	mains.append("Drawing now %.2f kW  ·  Breaker %s"%[m.kw if m.powered else 0.,"Closed" if m.enabled else "Open"])
 	var sl:float=float(m.get("served_last",-1.))
 	mains.append("Last paid interval —" if sl<0. else "Last paid interval %.2f kW"%sl)
-	mains.append("Circuit  Grid %03d  ·  Priority %d"%[bus.get("id",0),m.priority])
+	mains.append("Requested %.2f kW  ·  Priority %d"%[m.kw,m.priority])
 	if m.tripped:mains.append("Thermal trip · restarts below 45 °C")
 	if "Breaker open" in st:mains.append("Recover  Service → Breaker")
 	elif "Automatic pause" in st:mains.append("Recover  Service → Automatic loads")
-	blocks.append({"name":"Mains feed","qualifier":"","lines":mains,"action":"Inspect power","id":"mains","idx":8,"ink":FAULT if (m.tripped or not m.enabled) else TEXT})
+	blocks.append({"name":"Mains feed","qualifier":"Grid %03d"%bus.get("id",0),"lines":mains,"action":"Inspect power","id":"mains","idx":8,"ink":FAULT if (m.tripped or not m.enabled) else TEXT})
 	return blocks
 
 static func _measured(w:Node,m:Dictionary,part:String)->String:
@@ -852,6 +849,9 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	var br_p:=_front_pt(plate,"breaker")
 	b.draw_rect(Rect2(br_p.x-16.,br_p.y-9.,32.,18.),Color("1b2a30"))
 	b.draw_rect(Rect2(br_p.x-11.,br_p.y-(7. if m.enabled else -3.),22.,5.),Color("d9d7cb") if m.enabled else Color("c96a4a"))
+	var supply_p:=_front_pt(plate,"mains")
+	b.draw_circle(supply_p,10.,DEEP)
+	b.draw_circle(supply_p,6.,RUN if m.powered and m.enabled else FAULT)
 	var tray_p:=_front_pt(plate,"output_tray")
 	var out_k:String=""
 	for k in recipe.get("outputs",{}):
@@ -861,7 +861,7 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	var fill:float=0.
 	if out_k!="":
 		fill=clampf(float(m.stock.get(out_k,0))/maxf(1.,float(m.capacity)),0.,1.)
-	# Tray cue sits inside the output-tray part outline (half-height 15 U min):
+	# Tray cue sits inside the output-tray part outline (half-height 32 U min):
 	# product silhouette above, fill bar, and the live product count.
 	var cnt:int=int(m.stock.get(out_k,0)) if out_k!="" else 0
 	var sil:=Color("a3b1b4") if cnt>0 else Color("42545a")
@@ -875,7 +875,7 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	var heat_p:=_front_pt(plate,"heat_fins")
 	var hot_frac:=clampf((float(m.heat)-20.)/60.,0.,1.)
 	for i in 5:
-		var lit:bool=bool(m.powered) and i<int(round(hot_frac*5.))
+		var lit:bool=i<int(round(hot_frac*5.))
 		b.draw_rect(Rect2(heat_p.x-25.+i*11.,heat_p.y-6.,6.,12.),Color("f0a04a") if lit else Color("4f5d5c"))
 	# --- four zone regions anchored on the plate
 	var keys:=["feed_throat","fixed_die","output_tray","mains"]
@@ -889,7 +889,9 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 		var rw:=clampf(fit.size.x*0.16,34.,110.)
 		var rh:=clampf(fit.size.y*0.12,30.,90.)
 		# The output tray outline carries silhouette, count and bar inside it.
-		if k=="output_tray":rh=maxf(rh,64.)
+		if k=="output_tray":
+			rh=maxf(rh,64.)
+			rw=maxf(rw,88.)
 		var r:=Rect2(p.x-rw*.5,p.y-rh*.5,rw,rh)
 		if k=="fixed_die":
 			# Outline covers both die blocks at the current stroke with 3 U of
@@ -904,7 +906,18 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	for i in regions.size():
 		if hits:b.area(hit_regions[i],"face/zone/"+str(i))
 		if face==i:
-			b.draw_rect(regions[i],Color(SELECTED,.95),false,2.)
+			b.draw_rect(regions[i].grow(2.),DEEP,false,5.)
+			b.draw_rect(regions[i],SELECTED,false,3.)
+			if compact:
+				var side:=i==0 or i==2
+				var zone:Rect2=regions[i]
+				var end:=Vector2(zone.position.x if side else zone.end.x,zone.get_center().y)
+				var start:=Vector2(plate.position.x if side else plate.end.x,245. if i<2 else 375.)
+				var elbow:=Vector2((start.x+end.x)*.5,start.y)
+				var bend:=Vector2(elbow.x,end.y)
+				b.draw_polyline(PackedVector2Array([start,elbow,bend,end]),ON_CERAMIC,6.,true)
+				b.draw_polyline(PackedVector2Array([start,elbow,bend,end]),SELECTED,3.,true)
+				b.draw_circle(end,5.,SELECTED)
 	# --- captions beneath the plate with leaders to their anchors
 	var labels:=["Feed throat","Dies","Output tray","Mains feed"]
 	var cap_y:=plate.end.y+13.

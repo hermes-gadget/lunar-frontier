@@ -6,6 +6,7 @@ extends "res://tests/frontier/interface.gd"
 ## Run with LF_FRAMES set and a disposable LF_PROFILE under /tmp.
 ## LF_SLICE_ONLY=power|orders|machine limits the block (compact runs).
 const PFace:=preload("res://scripts/frontier/ui/press_face.gd")
+const CompactOrders:=preload("res://scripts/frontier/ui/orders_compact.gd")
 const PIns:=preload("res://scripts/frontier/ui/power_instrument.gd")
 const ProgrammeView:=preload("res://scripts/frontier/ui/programme_view.gd")
 
@@ -104,6 +105,11 @@ func machine_block(w)->void:
 	await wait(10)
 	if not verify(PFace.applies(w,machine),"Machine face owns the station"):return
 	var face:=PFace.new()
+	var token:="FRONTIER".repeat(12)
+	var fragments:=PFace._wrap_readings(w.book,[token],36,350.)
+	verify(fragments.size()>1 and "".join(fragments)==token,"Long identifiers survive reading pagination")
+	for fragment in fragments:
+		verify(w.book.measure(fragment,36,w.book.strong)<=350.,"Wrapped fragment fits")
 	var interrupted:={"id":41,"progress":.98,"running":false,"made":{"frame":6}}
 	face._die_spacing(interrupted)
 	interrupted.progress=0.
@@ -164,6 +170,18 @@ func machine_block(w)->void:
 	w.book.queue_redraw()
 	await capture("05t-tray-partial")
 	verify(int(m.stock.get(out_k,0))==4,"Tray paints exactly 4 output units while export is held")
+	verify("× 4" in PFace._tray_label(m,r),"Quantity visible even from the feed zone")
+	w.book.accept("face/zone/2")
+	w.book.queue_redraw()
+	await capture("05t2-tray-selected")
+	if w.book.compact_instrument():
+		w.book.accept("face/page/next")
+		w.book.queue_redraw()
+		await capture("05t3-tray-rates")
+		verify(w.book.context.face_page==1,"Output rates are on the second tray reading")
+		w.book.accept("face/page/prev")
+		verify(w.book.context.face_page==0,"Previous restores local stock")
+	w.book.accept("face/zone/0")
 	shell.get_tree().paused=false
 	w.net.set_pace(machine,100)
 	# Let the order finish and look at the idle face again.
@@ -285,6 +303,12 @@ func power_block(w)->void:
 		verify(path.get("ok",false) and float(path.flow)>0.,"Highlighted path is the recorded dispatch")
 		verify(absf(float(path.get("total",0.))-float(dd.get("total",dd.flow)))<.001,"Route total carried with flow (%.2f vs %.2f)"%[float(path.get("total",-1.)),float(dd.get("total",dd.flow))])
 		verify(path.get("routes",1)==int(dd.get("routes",1)),"Route count carried")
+		var chain:Array=path.get("chain",[])
+		verify(chain.size()==dd.edges.size()+1 and chain.front()==dd.source and chain.back()==load_id,"Trace runs from the actual supplier to selected load")
+		for i in range(1,chain.size()):
+			var edge:Dictionary=w.net.links[dd.edges[dd.edges.size()-i]]
+			verify(chain[i-1] in [edge.a,edge.b] and chain[i] in [edge.a,edge.b],"Every displayed segment follows its paid link")
+		print("DISPATCH ",chain,"   ",path.flow," / ",path.total," kW")
 	verify(b.powerinst._stops.size()>=4,"Instrument builds focus stops (%d)"%b.powerinst._stops.size())
 	var f0:String=str(b.powerinst._focus_id)
 	b.move_focus(Vector2i.DOWN)
@@ -437,6 +461,7 @@ func orders_block(w)->void:
 	verify(objectives==checks.size(),"Objective rows == checks (%d)"%objectives)
 	if not verify(b.current().readout=="OPEN","Fresh entry selects the first unfinished objective: "+str(b.current().name)):return
 	verify(b.current().name=="Supply the Mars transfer","Fresh entry lands on Supply the Mars transfer")
+	verify(CompactOrders.confirm_target(b,b.current())=="next/primary","The index default and Enter both review launch")
 	await capture("07-orders")
 	# Enter directly opens the advertised action. Right visits alternatives.
 	var stops:Array=ProgrammeView.next_stops(b,b.current())
@@ -452,6 +477,11 @@ func orders_block(w)->void:
 	verify(b.page=="orders" and b.current().id=="flight/mars" and b.detail_focus==-1,"Back restores the selected objective")
 	b.move_focus(Vector2i.RIGHT)
 	verify(b.detail_focus==0,"Right enters the lane on the selected row")
+	if b.compact_instrument():
+		b.move_focus(Vector2i.RIGHT)
+		verify(CompactOrders.confirm_target(b,b.current())=="next/aux","Keep the hint on the active secondary button")
+		await capture("07a-orders-aux")
+		b.move_focus(Vector2i.LEFT)
 	b.move_focus(Vector2i.LEFT)
 	verify(b.detail_focus==-1,"Left from the first stop returns to the same row")
 	b.move_focus(Vector2i.DOWN)
@@ -463,6 +493,7 @@ func orders_block(w)->void:
 	await wait(6)
 	verify(b.current().details.get("tool",false),"Tool row selected deliberately")
 	verify(ProgrammeView.next_stops(b,b.current())==["next/compare"],"Tool lane only compares")
+	verify(CompactOrders.confirm_target(b,b.current())=="next/compare","Index default visibly compares Haul")
 	await capture("07b-orders-tool-focus")
 	b.move_focus(Vector2i.RIGHT)
 	verify(b.detail_focus==0,"Right enters the Compare stop on the tool row")

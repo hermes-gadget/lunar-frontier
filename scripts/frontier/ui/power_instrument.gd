@@ -92,6 +92,7 @@ func _record(b)->Dictionary:
 		var s:Dictionary=Outlook.sample(w.net,anchor,w.sunlight,horizon,local)
 		if s.is_empty():return {}
 		s.diagnosis=w.net.grid.recovery(w.net,live,w.pilot.cargo.get("cell",0))
+		if live.shed:s.diagnosis.supply=w.net.faults.supply(w.net,live)
 		_series=s
 		_sig=sig
 	_cursor=clampi(_cursor,0,_series.generation.size()-1)
@@ -162,7 +163,8 @@ func _status(w:Node,rec:Dictionary)->Array:
 	if not bus.shed.is_empty():
 		var hint:String=str(d.action)
 		if str(d.note)!="":hint+="  ·  "+str(d.note)
-		return [str(d.shed),hint,FAULT]
+		var supply:Dictionary=d.supply
+		return ["%s   ·   %.2f kW rated   ·   "%[supply.reason,supply.peak]+str(d.shed),hint,FAULT]
 	if s.shortfall>=0:
 		var t0:float=float(s.shortfall)
 		var t1:float=float(s.recovery) if s.recovery>=0 else float(s.span)
@@ -335,30 +337,18 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	# Row 3 y290–455: canonical totals (two readable lines).
 	D.fit(b,Vector2(L,330.),_canonical(w,rec).rsplit("  ·  ",true,1)[0],40,R-L,TEXT,b.strong,0.,28.)
 	D.fit(b,Vector2(L,392.),"Reserve %.0f%%  ·  %s"%[s_pct(rec), _reserve_phrase(w,rec)],36,R-L,SECOND, null,0.,28.)
-	# Row 4 y475–585: selected route or cursor values.
-	var s:Dictionary=rec.s
-	var sel_line:Array=[]
-	var ci:=clampi(_cursor,0,maxi(0,_samples_count(s)-1))
-	var cur_txt:String="Forecast %s  ·  gen %.2f kW  gross %.2f kW"%[_time(ci*SLOT),s.generation[ci],s.demand[ci]]
-	if _sel!=0 and w.net.machines.has(_sel):
-		sel_line.append("Selected %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)])
-		var path2:=_path_edges(w,bus,_sel)
-		if path2.get("ok",false):
-			var sm:Dictionary=w.net.machines[path2.source]
-			var party:String="Route %03d %s → %03d %s · %.2f kW"%[path2.source,_kind_name(w,sm.kind),_sel,_kind_name(w,w.net.machines[_sel].kind),float(path2.flow)]
-			if int(path2.get("routes",1))>1:party+=" · total %.2f kW"%float(path2.total)
-			if _switch==1:
-				# Timeline keeps the selected route AND the cursor forecast.
-				sel_line[0]="Selected %03d %s · %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind),party]
-				sel_line.append(cur_txt)
-			else:sel_line.append(party)
-		elif _switch==1:sel_line.append(cur_txt)
-	elif _switch==1:
-		sel_line.append(cur_txt)
+	var path:=_path_edges(w,bus,_sel)
+	if path.ok:
+		_route(b,w,Rect2(L,418.,R-L,126.),path,true)
+	elif _sel in bus.members:
+		D.fit(b,Vector2(L,478.),"Selected %03d  %s   ·   No live feed"%[_sel,_kind_name(w,w.net.machines[_sel].kind)],38,R-L,SELECTED,b.strong)
+	elif _sel_cluster!="":
+		var group:Dictionary=_clusters(w,bus).get(_sel_cluster,{})
+		if group:D.fit(b,Vector2(L,478.),"Selected   "+_cluster_label(w,group),38,R-L,SELECTED,b.strong)
 	else:
-		sel_line.append("No terminal selected")
-	D.fit(b,Vector2(L,494.),str(sel_line[0]),40,R-L,SELECTED if _sel!=0 else SECOND,b.strong,0.,30.)
-	if sel_line.size()>1:D.fit(b,Vector2(L,536.),str(sel_line[1]),36,R-L,SELECTED,b.strong,0.,28.)
+		var hint:="Select a load to trace its supply"
+		if bus.shed:hint=rec.s.diagnosis.supply.reason+"   ·   "+rec.s.diagnosis.shed
+		D.fit(b,Vector2(L,478.),hint,38,R-L,SECOND,b.strong)
 	# Instrument y600–930.
 	if _switch==0:
 		var tracks:=_tracks(w,bus)
@@ -373,6 +363,23 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			if child_key!="":break
 		if child_key!="":
 			_compact_branch(b,w,bus,child_track,child_key,tracks,rec)
+		# A selection reveals each endpoint once. Paging away is deliberate,
+		# and a child view owns its own index until the operator returns.
+		var signature:="compact/%s/%s"%[bus.id,_sel]
+		if child_key=="" and signature!=_sel_sig:
+			_sel_sig=signature
+			var anchors:Dictionary={}
+			if path.ok:
+				anchors.supply=path.source
+				for uid:int in path.chain:
+					var node:=_node_for(w,bus,uid)
+					if node.begins_with("j"):anchors.j=uid
+			if _sel in bus.members:
+				var role:=_node_for(w,bus,_sel)
+				anchors["j" if role.begins_with("j") else "load" if role=="load" else "supply"]=_sel
+			for track in anchors:
+				for i in tracks[track].size():
+					if anchors[track] in tracks[track][i].ids:_cp_tp[track]=i
 		var cols:Array=[["supply",610.,"Supplies"],["j",450.,"Junctions"],["load",680.,"Loads"]]
 		var x:=L
 		for c in (cols if child_key=="" else []):
@@ -423,7 +430,10 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			x+=cw+60.
 	else:
 		_timeline(b,w,Rect2(L,600.,R-L,240.),rec)
-		D.fit(b,Vector2(L,880.),"Reserve band and kWh below the kW plot · drag to scrub",32,R-L,SECOND, null,0.,26.)
+		var s:Dictionary=rec.s
+		var ci:=clampi(_cursor,0,maxi(0,_samples_count(s)-1))
+		var values:="Forecast %s  ·  gen %.2f kW  ·  gross %.2f kW  ·  reserve %.2f kWh"%[_time(ci*SLOT),s.generation[ci],s.demand[ci],s.reserve[ci]]
+		D.fit(b,Vector2(L,880.),values,34,R-L,SECOND,b.strong,0.,28.)
 	# Actions y940–1050: Change grid, Terminals, Timeline table.
 	var acts:Array=[["p/change","Change grid",600.],["p/terminals","Terminals (%d)"%bus.members.size(),600.],["p/table","Timeline table",600.]]
 	var ax:=L
@@ -534,40 +544,55 @@ func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		var hi:int=mini(total,ci0*2+2)
 		range_line="%s  ·  %d–%d of %d" % [_cluster_label(w,gg),lo,hi,total]
 	if _links_note!="":range_line+="  ·  "+_links_note
-	D.fit(b,Vector2(right-660.,y+16.),range_line,21,486.,SECOND,b.strong,1.,18.)
+	D.fit(b,Vector2(right-170.,y+32.),range_line,22,492.,SECOND,b.strong,1.,20.)
 	_wide_arrow(b,"p/page/%s/0"%_track_active,Rect2(right-144.,y,66.,66.),cur>0,"◀")
 	_wide_arrow(b,"p/page/%s/1"%_track_active,Rect2(right-66.,y,66.,66.),cur<pages_n-1,"▶")
-	var line1:String="Grid %03d  ·  %d terminals" % [bus.id,bus.members.size()]
-	if _sel!=0 and w.net.machines.has(_sel):
-		line1+="   ·   Selected %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
-	elif _sel_cluster!="":
-		line1+="   ·   Selected cluster "+_sel_cluster
-	# If the selected terminal is not on the visible page, name its page so the
-	# route never disappears silently behind paging.
-	if _sel!=0 and w.net.machines.has(_sel):
-		var skey:=_node_key(w,bus,_sel)
-		var sfound:=false
-		for item in (n[cur] if pages_n>0 else []):
-			if item.t=="head" and str(item.g.key)==skey:sfound=true
-			if item.t=="mem" and int(item.uid)==_sel:sfound=true
-		if not sfound:
-			for t2 in ["supply","j","load"]:
-				var pg2:Array=_track_pages.get(t2,[[]])
-				for pi2 in pg2.size():
-					for item in pg2[pi2]:
-						if (item.t=="head" and str(item.g.key)==skey) or (item.t=="mem" and int(item.uid)==_sel):
-							line1+="   ·   selected on %s page %d/%d"%[str({"supply":"Supplies","j":"Junctions","load":"Loads"}.get(t2,"track")),pi2+1,pg2.size()]
-							break
-	D.fit(b,Vector2(left,y+18.),line1,24,right-left-680.,CERAMIC,b.strong,0.,20.)
 	var path:=_path_edges(w,bus,_sel)
-	if path.get("ok",false) and _sel!=0:
-		var src_m:Dictionary=w.net.machines[path.source]
-		var dst_m:Dictionary=w.net.machines[_sel]
-		var ptxt:String="Committed route %03d %s → %03d %s  ·  %.2f kW"%[path.source,_kind_name(w,src_m.kind),_sel,_kind_name(w,dst_m.kind),float(path.flow)]
-		if int(path.get("routes",1))>1 or float(path.get("total",path.flow))>float(path.flow)+.005:ptxt+="   ·   terminal total %.2f kW"%float(path.total)
-		D.fit(b,Vector2(left,y+52.),ptxt,24,right-left-680.,SELECTED,b.strong,0.,20.)
-	elif _sel!=0:
-		D.fit(b,Vector2(left,y+52.),"No live dispatch to %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)],24,right-left-680.,FAULT,b.strong,0.,20.)
+	if path.ok:
+		_route(b,w,Rect2(left,y-4.,right-left-684.,76.),path,false)
+		return
+	var label:="Grid %03d  ·  %d terminals"%[bus.id,bus.members.size()]
+	if _sel in bus.members:
+		label+="   ·   %03d  %s   ·   No live feed"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
+	elif _sel_cluster!="":
+		var group:Dictionary=_clusters(w,bus).get(_sel_cluster,{})
+		if group:label+="   ·   "+_cluster_label(w,group)
+	D.fit(b,Vector2(left,y+32.),label,26,right-left-684.,CERAMIC,b.strong,0.,22.)
+
+## Keep the actual dispatch visible even while browsing a different page
+## or a cluster's members. Endpoints are independent of the pager seats.
+func _route(b,w:Node,r:Rect2,path:Dictionary,compact:bool)->void:
+	var a:=Vector2(r.position.x+r.size.x*.30,r.get_center().y)
+	var z:=Vector2(r.end.x-r.size.x*.30,a.y)
+	var px:=36 if compact else 23
+	var weight:=5. if compact else 3.
+	var spread:=39. if compact else 25.
+	var col_width:=r.size.x*.28
+	b.draw_rect(r,PANEL)
+	b.line(a,z,SELECTED,weight)
+	b.draw_circle(a,weight*2.,SELECTED)
+	b.draw_colored_polygon(PackedVector2Array([z+Vector2.RIGHT*weight,z+Vector2(-3.,-2.5)*weight,z+Vector2(-3.,2.5)*weight]),SELECTED)
+	var first:Dictionary=w.net.machines[path.source]
+	var last:Dictionary=w.net.machines[_sel]
+	var left:=Vector2(a.x-4.*weight,a.y)
+	var right:=Vector2(z.x+4.*weight,a.y)
+	D.fit(b,left,"%03d  %s"%[first.id,_kind_name(w,first.kind)],px,col_width,SELECTED,b.strong,1.,px-6)
+	D.fit(b,right,"%03d  %s"%[last.id,_kind_name(w,last.kind)],px,col_width,SELECTED,b.strong,0.,px-6)
+	var rate:="%.2f kW"%path.flow
+	if path.routes>1:rate+="   ·   total %.2f kW"%path.total
+	var middle:=r.get_center()
+	D.fit(b,middle-Vector2.DOWN*spread,rate,px,z.x-a.x,TEXT,b.strong,.5,px-4)
+	var n:int=path.chain.size()-2
+	if n<=5:
+		for i in n:
+			var point:=a.lerp(z,(i+1.)/(n+1.))
+			b.draw_circle(point,weight*2.4,SELECTED)
+			b.draw_circle(point,weight*1.35,DEEP)
+			D.fit(b,point+Vector2.DOWN*spread,"%03d"%path.chain[i+1],px-3,(z.x-a.x)/(n+1),TEXT,b.strong,.5,px-6)
+	else:
+		D.fit(b,middle+Vector2.DOWN*spread,"%d intermediate terminals"%n,px-3,z.x-a.x,TEXT,b.strong,.5,px-6)
+	if n==0:
+		D.fit(b,middle+Vector2.DOWN*spread,"Line %03d"%path.edges.keys().front(),px-3,z.x-a.x,SECOND,b.strong,.5,px-6)
 
 func _wide_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
 	if enabled:b.area(box,id)
@@ -685,6 +710,12 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 	_focus_sig=fsig
 	_sel_sig=ssig
 	if focus_fresh and node_focus:_reveal_focus(w,bus)
+	if sel_fresh:
+		var selected_path:=_path_edges(w,bus,_sel)
+		if selected_path.ok:
+			var active:=_track_active
+			_reveal_uid(w,bus,selected_path.source,tracks)
+			_track_active=active
 	if sel_fresh and not node_focus:
 		if _sel!=0:_reveal_uid(w,bus,_sel,tracks)
 		elif _sel_cluster!="":_reveal_key(w,bus,_sel_cluster,tracks)
@@ -998,16 +1029,28 @@ func _path_edges(w:Node,bus:Dictionary,sel:int)->Dictionary:
 	# The route(s) grid dispatch actually used for this terminal on the last
 	# evaluation; never a graph-connectivity guess.
 	var result:= {"ok":false,"node":"","edges":{},"source":0,"flow":0.,"total":0.,"routes":0}
-	if sel==0:return result
+	if sel==0 or sel not in bus.members:return result
 	result.node=_node_key(w,bus,sel)
 	var grid=w.net.grid
 	if not grid.has_method("dispatch"):return result
 	var d:Dictionary=grid.dispatch(sel)
 	if d.is_empty() or float(d.get("flow",0.))<=.00001:return result
-	var set:={}
-	for eid in d.edges:set[int(eid)]=true
+	# Grid stores feeder links from the load back to its source. Validate
+	# every edge against the current bus before drawing the ordered line.
+	var chain:Array[int]=[sel]
+	var edges:={}
+	for eid in d.edges:
+		var link:Dictionary=w.net.links.get(eid,{})
+		if not link.get("enabled",false) or link.kind!="power":return result
+		var cursor:int=chain.back()
+		if cursor!=link.a and cursor!=link.b:return result
+		chain.append(link.b if cursor==link.a else link.a)
+		edges[int(eid)]=true
+	if edges.is_empty() or chain.back()!=d.source or d.source not in bus.members:return result
+	chain.reverse()
 	result.ok=true
-	result.edges=set
+	result.edges=edges
+	result.chain=chain
 	result.source=int(d.source)
 	result.flow=float(d.flow)
 	result.total=float(d.get("total",d.flow))
@@ -1283,7 +1326,7 @@ func populate_table(b)->void:
 			var name:String="%s   Gen %.2f kW   Gross %.2f kW   Served %.2f kW"%[time,s.generation[i],gross,served]
 			var detail:String="At %s\nGenerated %.2f kW · Gross demand %.2f kW\nLine loss %.2f kW · Net demand %.2f kW\nServed %.2f kW · Reserve %.2f / %.2f kWh\n%s"%[time,s.generation[i],gross,loss_i,gross-loss_i,served,s.reserve[i],s.capacity,state_long]
 			if i==_cursor:detail+="\nThis sample is on the cursor."
-			b.row(str(i),name,time,detail,("Move cursor" if i!=_cursor else "Cursor here"),"",state_short,TEXT,{"idx":i})
+			b.row("forecast_sample/"+str(i),name,time,detail,("Move cursor" if i!=_cursor else "Cursor here"),"",state_short,TEXT,{"idx":i})
 		if n<2:
 			b.row("none","No readings for this horizon","Back","No samples were recorded for this horizon.","Back")
 		return
@@ -1354,7 +1397,8 @@ func invoke_table(b,id:String,aux:bool)->void:
 		if id=="none":
 			b.back()
 			return
-		var idx:=int(id)
+		if not id.begins_with("forecast_sample/"):return
+		var idx:=int(id.trim_prefix("forecast_sample/"))
 		_cursor=clampi(idx,0,999999)
 		b.back()
 		return

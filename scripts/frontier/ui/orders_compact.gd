@@ -51,6 +51,16 @@ static func _tabs(b)->void:
 		elif b.hovered==tid:b.draw_rect(box,D.LIFT)
 		D.fit(b,box.get_center(),label,38,width-20.,D.LIGHT,D.TITLE,.5,30.)
 
+## The compact leaf hides the index. Show what Confirm actually does even
+## while focus is still on the underlying row. Hover is preview only.
+static func confirm_target(b,e:Dictionary)->String:
+	var stops:=ProgrammeView.next_stops(b,e)
+	if b.detail_focus>=0:
+		return stops[b.detail_focus] if b.detail_focus<stops.size() else ""
+	if e.get("verb","")=="":return ""
+	if e.details.get("tool",false):return "next/compare"
+	return "next/primary" if "next/primary" in stops else ""
+
 static func _detail(b)->void:
 	var w:Node=b.w
 	var e:Dictionary=b.current()
@@ -61,6 +71,7 @@ static func _detail(b)->void:
 	b.draw_rect(Rect2(30.,290.,1860.,640.),D.PAPER)
 	b.draw_rect(Rect2(30.,290.,1860.,640.),D.RULE,false,2.)
 	var y:=306.
+	var target:=confirm_target(b,e)
 	var is_tool:bool=e.details.get("tool",false)
 	D.fit(b,Vector2(L,y+44.),str(e.name),48,R-L,D.INK,D.TITLE,0.,36.)
 	y+=64.
@@ -81,27 +92,23 @@ static func _detail(b)->void:
 			ty+=48.
 		var cbtn:=Rect2(R-540.,796.,520.,110.)
 		b.area(cbtn,"next/compare")
-		_draw_button(b,cbtn,"Compare",b.detail_focus==0,"next/compare")
+		_draw_button(b,cbtn,"Compare",target=="next/compare","next/compare")
 		_footer(b,pages_t>1,"%d–%d of %d"%[pg_t*per_t+1,mini(body.size(),(pg_t+1)*per_t),body.size()],pages_t)
 		return
 	# Primary and secondary verbs, 110 high.
 	var data:Dictionary=e.details
 	var primary:Dictionary=data.get("primary",{})
 	var secondary:Dictionary=data.get("secondary",{})
-	var stop:=0
-	var dfocus:=int(b.detail_focus)
 	var pverb:String=str(primary.get("verb",""))
 	if pverb!="":
 		var pb:=Rect2(L,y,900.,110.)
 		b.area(pb,"next/primary")
-		_draw_button(b,pb,pverb,dfocus==stop,"next/primary")
-		stop+=1
+		_draw_button(b,pb,pverb,target=="next/primary","next/primary")
 		var sverb:String=str(secondary.get("verb",""))
 		if sverb!="":
 			var sb:=Rect2(L+920.,y,900.,110.)
 			b.area(sb,"aux")
-			_draw_button(b,sb,sverb,dfocus==stop,"aux")
-			stop+=1
+			_draw_button(b,sb,sverb,target=="next/aux","aux")
 		y+=130.
 	# Routes: measured 110-U seats, wrapping to a second row.
 	var rx:=L
@@ -109,15 +116,14 @@ static func _detail(b)->void:
 	var rlist:Array=ProgrammeView.next_routes(b,e)
 	for route in rlist:
 		var rlabel:String=str(route.label)
-		var tw:float=maxf(280.,b.measure(rlabel,40,b.strong)+64.)
+		var tw:float=maxf(280.,b.measure(rlabel,40,b.strong)+140.)
 		if rx+tw>R:
 			y+=row_h
 			rx=L
 		var rb:=Rect2(rx,y,tw,110.)
 		var rid:String="next/"+str(route.id)
 		b.area(rb,rid)
-		_draw_button(b,rb,rlabel,dfocus==stop,rid)
-		stop+=1
+		_draw_button(b,rb,rlabel,target==rid,rid)
 		rx+=tw+20.
 	y+=row_h+4.
 	# Pages: instructions first; freight then pages its manifest 2 rows per page
@@ -136,6 +142,9 @@ static func _detail(b)->void:
 	var pg:=clampi(int(b.context.get("oc_page",0)),0,pages_n-1)
 	b.context.oc_page=pg
 	var box:=Rect2(L+12.,y+4.,R-L-24.,890.-y+2.)
+	if target=="next/plate":
+		b.draw_rect(box,D.NOTE,false,4.)
+		D.fit(b,Vector2(box.end.x-8.,box.end.y-14.),("A" if b.inputs.pad else "Enter")+"   Return to objective",30,640.,D.NOTE,b.strong,1.,28.)
 	var ly:=box.position.y+44.
 	if pg<inst_pages:
 		for i in range(pg*per_t,mini(lines.size(),(pg+1)*per_t)):
@@ -162,9 +171,18 @@ static func _detail(b)->void:
 
 static func _draw_button(b,box:Rect2,label:String,focused:bool,id:String)->void:
 	var hot:bool=b.hovered==id
-	b.draw_rect(box,D.INK if not (focused or hot) else D.LIFT)
-	b.draw_rect(box,D.FOCUS if (focused or hot) else D.INK,false,3. if (focused or hot) else 2.)
-	D.fit(b,box.get_center(),label,40,box.size.x-28.,D.LIGHT,b.strong,.5,32.)
+	b.draw_rect(box,D.LIFT if hot else D.INK)
+	var content:=box.grow(-12.)
+	if focused:
+		b.draw_rect(box.grow(-3.),D.ORANGE,false,6.)
+		var key:="A" if b.inputs.pad else "Enter"
+		var cap:=Rect2(box.position+Vector2(22.,24.),Vector2(70. if b.inputs.pad else 100.,62.))
+		b.draw_rect(cap,D.PAPER)
+		D.fit(b,cap.get_center(),key,32,cap.size.x-10.,D.INK,b.strong,.5,28.)
+		content=content.grow_individual(-cap.size.x-20.,0.,0.,0.)
+	elif hot:
+		b.draw_rect(box.grow(-4.),D.SILVER,false,3.)
+	D.fit(b,content.get_center(),label,40,content.size.x,D.LIGHT,b.strong,.5,32.)
 
 static func _footer(b,page:bool,label:String,pages_n:=1)->void:
 	b.context.oc_pages=pages_n
