@@ -833,6 +833,11 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 		var rw:=clampf(fit.size.x*0.16,34.,110.)
 		var rh:=clampf(fit.size.y*0.12,30.,90.)
 		var r:=Rect2(p.x-rw*.5,p.y-rh*.5,rw,rh)
+		if k=="fixed_die":
+			# Outline covers both dies: fixed block to the moving block at its
+			# current stroke (closed 10 U centre spacing, open 26 U).
+			var span_h:=spacing+10.
+			r=Rect2(p.x-rw*.5,p.y-spacing*.5-span_h*.5,rw,maxf(span_h,rh))
 		regions.append(r)
 		var hw:float=maxf(r.size.x,min_hit)
 		var hh:float=maxf(r.size.y,min_hit)
