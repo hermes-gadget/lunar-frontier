@@ -139,6 +139,8 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	var seat_y:Array=[126.,870.]
 	var fplate:=Rect2(36.,210.,720.,636.)
 	var anchors:Array=[_front_pt(fplate,"feed_throat"),_front_pt(fplate,"fixed_die"),_front_pt(fplate,"output_tray"),_front_pt(fplate,"mains")]
+	# The Output tray leader lands on its outline's upper-left corner, clear of the fill bar.
+	anchors[2]=anchors[2]+Vector2(-40.,-34.)
 	for i in 4:
 		var sx:float=float(seat_x[i%2])
 		var sy:float=float(seat_y[i/2])
