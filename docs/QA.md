@@ -1,5 +1,13 @@
 # Verification ledger
 
+## South Pole 2.1 • recovery
+
+Two unaided keyboard and mouse trials informed the opening. A new pilot reached the cabin, recovered from a reversed belt, delivered 12 frames and eight tiles and unlocked Heavy Industry. Two errors while inspecting an older site proposal required a fix. A second pilot on a later revision stopped after two frames and two plates. They looked for a scanner in the bill, then missed the recipe selector in Craft. The bill now offers scans for missing minerals and Craft labels the illustrated recipe controls. Both trials used isolated display captures on Low. Simulation stops between input batches, so these observations cannot establish human pacing.
+
+The field replay also found a hatch crossing on the eastern approach to the third district that landed exactly on the cabin boundary. The air model treated it as being inside while the order missed the crossing. `districts` now tests that exact position. `hearth_entry` exercises walking through the commissioned lock. `bill_scanner` checks keyboard and mouse targets, returning to Craft, restoring the bill and keeping the player's own pin.
+
+The command `tools/check.sh --frontier` runs the isolated regression groups. `python3 -B tools/frontier.py --landings --quality headless` exercises the opening from both landing directions in all five districts. These are scripted checks. A fresh independent campaign through Mars, reopening the same colony for free play, native hardware tests and human campaign timing remain separate release checks.
+
 ## Expansion 2.0 • first integration
 
 The [release report](RELEASE_QA.md) separates native package checks, the first-play controller run, the Low campaign and the additional paid flights. See the [scope table](RELEASE_SCOPE.md) for tested mechanics, costs and limits.

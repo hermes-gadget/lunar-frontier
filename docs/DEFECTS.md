@@ -1,5 +1,14 @@
 # Open issues and verification gaps
 
+## South Pole 2.1
+
+| Area | Observed behaviour | Verification still needed |
+|---|---|---|
+| First Breath | The chamber handed off to the cabin at exactly five metres while the order waited for a point beyond it. The entry check now shares the cabin boundary. | Retain both directional approaches in the district sweep. |
+| Finding ingredients | A pilot tried to select a mineral from the Hearth bill and saw only tracking. Another trip through Craft stalled on the previous recipe. | Repeat the opening blind with the new scan buttons and recipe selector. |
+| Compact instruments | Earlier captures clipped kit guidance, crowded the forecast and left small scroll controls. | Review rendered controls at both UI scales on Low and High, including the smallest supported window. |
+| Campaign | A developmental run reached Heavy Industry. Scripted replay and restored chapters do not prove independent progression. | Verify a fresh continuous keyboard and mouse campaign, the departure and a free play reload. |
+
 ## Expansion 2.0
 
 | ID | Observation | Next check |

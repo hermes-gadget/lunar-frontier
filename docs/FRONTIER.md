@@ -40,7 +40,9 @@ Read **AGL** as the height of your boots above the nearest solid surface below, 
 
 Your first order is a parts list for Hearth. Select **Structural frame** to open Craft. One frame takes two iron breccia. Scan from the ingredient, gather at a loose sample and use **C** to return to the recipe. Start a batch and keep exploring. Once the frame is ready, select the part you want next. With two missing ingredients you can scan for either one.
 
-The first Craft tab keeps the relevant parts together. The next tab lists your other unlocked recipes. **Collect missing** previews ingredients in nearby stores. Collect first and confirm the batch separately. In **Build**, one click inspects a design. Click a part to open its recipe. Back returns to the same design.
+The first Craft tab keeps the relevant parts together. Click an illustrated part or use **↑ / ↓** to change recipe. The next tab lists your other unlocked recipes. **Collect missing** previews ingredients in nearby stores. Collect first and confirm the batch separately. In **Build**, one click inspects a design. Click a part to open its recipe. Back returns to the same design.
+
+Need several minerals for Hearth? On the **Bill** tab choose **Scan** beside any missing raw material. Follow the bearing, then use **C** to resume a recipe that needs it. Back restores the bill. Tracking an order on the visor and setting a map pin are separate from scanning.
 
 ## Survey and gather
 
