@@ -12,6 +12,9 @@ var skid:=0
 var course:={}
 var w:Node
 const Change:=preload("res://scripts/frontier/ui/change_review.gd")
+const Guides:=preload("res://scripts/frontier/sim/alignment.gd")
+var guides:=[]
+var access:={}
 var moving:=0
 var repeat_build:=false
 var tool:=""
@@ -337,6 +340,8 @@ func _aim()->void:
 				at=proposal
 				apron=true
 	_point=at
+	guides=[]
+	access={}
 	_active=[]
 	_wires=[]
 	_boxes=[]
@@ -359,6 +364,9 @@ func _aim()->void:
 	match tool:
 		"place","stamp":
 			_place_preview()
+			if _active.size()==1:
+				access=Guides.access(w.works,_active.front(),[],moving,true)
+				if problem==w.works.Approach.KEEP and access.has("name"):problem+="   "+access.name
 			if not _built.is_empty():
 				installed=_looking_at_build()
 				if not installed:_built=[]
@@ -403,6 +411,7 @@ func _move_preview()->void:
 		return
 	var piece:Dictionary=w.works.snap(kind,_point,yaw,_fine,paint)
 	if locked:piece.pos=fixed
+	elif not _fine:guides=Guides.align(w,piece,_point,moving)
 	piece.pos+=nudge+Vector3.UP*_offset
 	_active=[piece]
 	_boxes.append(w.works.box(piece))
@@ -432,6 +441,7 @@ func _place_preview()->void:
 		title=plan.name
 	else:
 		var piece:Dictionary=w.works.snap(kind,at,yaw,_fine,paint)
+		if not locked and not _fine:guides=Guides.align(w,piece,at)
 		if first_recipe!="" and (first_recipe!=recipes.front() or first_runs>0):piece.recipe=first_recipe
 		if first_runs>0:piece.start_runs=first_runs
 		piece.pos+=nudge+Vector3.UP*_offset
@@ -769,6 +779,20 @@ func preview(dt:float)->void:
 				_glow.surface_set_color(Color(tint,.13))
 				_glow.surface_add_vertex(bounds.get_endpoint(face[i]))
 	if not model and not _boxes.is_empty():_glow.surface_end()
+	for guide in guides:
+		var a:Vector3=guide[0]
+		var d:Vector3=guide[1]-a
+		var ticks:=maxi(1,ceili(d.length()*1.8))
+		for tick in ticks:
+			_segment(a+d*float(tick)/ticks,a+d*(tick+.62)/ticks,Color("8de5ff"))
+		for end in guide:
+			_segment(end+Vector3.UP*.33,end-Vector3.UP*.33,Color("fff7cc"))
+	for obstruction:AABB in access.get("blocking",[]):
+		for i in 8:
+			for bit in [1,2,4]:
+				if not i&bit:_segment(obstruction.get_endpoint(i),obstruction.get_endpoint(i|bit),Color("ff5443"))
+		for edge in [[0,3],[2,1],[4,7],[6,5],[0,6],[2,4],[1,7],[3,5]]:
+			_segment(obstruction.get_endpoint(edge[0]),obstruction.get_endpoint(edge[1]),Color("ff7653"))
 	for path in _paths:
 		for i in range(1,path.size()):_segment(path[i-1],path[i],tint)
 	_stroke.surface_end()

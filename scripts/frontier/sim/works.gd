@@ -7,6 +7,7 @@ const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
 const MiningKit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
 const Retrofit:=preload("res://scripts/frontier/hab/retrofit.gd")
+const Alignment:=preload("res://scripts/frontier/sim/alignment.gd")
 const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 const Relocation:=preload("res://scripts/frontier/sim/relocation.gd")
 const Staged:=preload("res://scripts/frontier/sim/staged_plans.gd")
@@ -363,14 +364,18 @@ func check(piece:Dictionary,extra:Array=[],moving:=0)->String:
 		if kind in w.freight.cards:
 			var issue:String=w.freight.check(piece)
 			if issue!="":return issue
+	var vehicle:bool=kind in Alignment.VEHICLES
 	for q in sites.values():
 		if moving and q.id==moving:continue
 		if absf(q.pos.x-pos.x)>=54 or absf(q.pos.z-pos.z)>=54:continue
+		if q.kind in Alignment.VEHICLES:vehicle=true
 		if _blocked(piece,q):return "Overlaps "+str(cards[q.kind].name)
 		if _access(piece,bounds,q):return Approach.KEEP
 	for q in extra:
+		if q.kind in Alignment.VEHICLES:vehicle=true
 		if _blocked(piece,q):return "Overlap in selection"
 		if _access(piece,bounds,q):return Approach.KEEP
+	if vehicle:return Alignment.access(self,piece,extra,moving).get("error","")
 	return ""
 
 func can_relocate(id:int)->String:

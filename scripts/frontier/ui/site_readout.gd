@@ -40,6 +40,7 @@ static func draw(b,dock:float)->Rect2:
 			if kit._offset!=0.:facts.append("%+.2f m"%kit._offset)
 			if kit.locked:facts.append("Locked")
 			elif kit._fine:facts.append("Precision")
+			elif kit.guides:facts.append("Aligned   ·   "+w.controls.hint("slow")+"   Release")
 			if missing:
 				bill=missing
 				detail=kit._proposal.get("supply_label","")
@@ -81,6 +82,8 @@ static func draw(b,dock:float)->Rect2:
 	if goods.is_empty() and detail!="" and detail!=name:rows=b.wrap_text(detail,22,usable)
 	var count:=maxi(goods.size(),mini(3,rows.size()))
 	var h:=125.+count*(42. if goods else 29.)
+	var warning:String=kit.access.get("warning","") if ready else ""
+	if warning:h+=36.
 	var shared:Dictionary=kit.shared_parts
 	if shared:h+=38.
 	var box:=Rect2((left+right-width)*.5,dock-h,width,h)
@@ -105,6 +108,9 @@ static func draw(b,dock:float)->Rect2:
 		avail-=b.measure(metrics,22)+23.
 	D.fit(b,title,name,32,avail,D.LIGHT,D.TITLE)
 	var at:=box.position+Vector2(24.,66.)
+	if warning:
+		D.fit(b,at+Vector2(0.,15.),warning,23,usable,Color("ffca77"),b.strong)
+		at.y+=36.
 	if goods:
 		for line in goods:
 			var px:=at.x

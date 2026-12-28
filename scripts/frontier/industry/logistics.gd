@@ -285,7 +285,9 @@ func _offers(m:Dictionary,key:String,filter:="",bills:Dictionary={})->bool:
 
 func port(id:int,kind:String,outlet:bool)->Vector3:
 	if id not in machines:return Vector3.ZERO
-	var m:Dictionary=machines[id]
+	return port_position(machines[id],kind,outlet)
+
+func port_position(m:Dictionary,kind:String,outlet:bool)->Vector3:
 	var size:Vector3=m.size
 	var sign_x:=1. if outlet else -1.
 	var point:=Vector3(size.x*.5*sign_x,minf(1.05,size.y*.5),0.)
@@ -325,8 +327,10 @@ func _ports(kind:String)->Dictionary:
 
 func has_port(id:int,kind:String,outlet:bool)->bool:
 	if id not in machines or kind not in LINKS:return false
+	return has_fitting(machines[id],kind,outlet)
+
+func has_fitting(m:Dictionary,kind:String,outlet:bool)->bool:
 	if kind=="power":return true
-	var m:Dictionary=machines[id]
 	if m.kind=="consumer":return false
 	if m.kind in STORAGE or m.kind in ["fuel_cell","radiator"]:return kind=="pipe"
 	if m.kind in ["digger","bore"]:return outlet and kind!="pipe"
