@@ -809,19 +809,29 @@ func populate_table(b)->void:
 		while t<=int(s.span):
 			idxs.append(clampi(int(round(t/SLOT)),0,n-1))
 			t+=step
-		# boundary rows
+		# boundary rows: storm, shortfall and shade transitions
+		var gmax:=0.
+		for v in s.generation:gmax=maxf(gmax,float(v))
+		var shade_t:Array=[]
+		for i in range(n):
+			shade_t.append(gmax>0. and float(s.generation[i])<gmax*.95 and (s.deficit.size()<=i or s.deficit[i]==0) and float(s.reserve[i])>.0001)
 		for i in range(1,n):
-			if s.storm[i]!=s.storm[i-1] or s.deficit[i]!=s.deficit[i-1]:
+			if s.storm[i]!=s.storm[i-1] or s.deficit[i]!=s.deficit[i-1] or shade_t[i]!=shade_t[i-1]:
 				if i not in idxs:idxs.append(i)
+		if _cursor not in idxs:idxs.append(_cursor)
 		idxs.sort()
 		b.heading("Timeline table","Grid %03d  ·  %d rows"%[bus.id,idxs.size()],["Rows"],false)
 		for i in idxs:
 			var gross:float=s.demand[i]
-			var served:float=float(s.served[i]) if s.has("served") else maxf(0.,gross-rec.bus.loss)
-			var st:="Shortfall" if s.deficit[i]==1 else "Storm" if (s.storm.size()>i and s.storm[i]==1) else "Served"
+			var loss_i:float=float(s.losses[i]) if s.has("losses") else rec.bus.loss
+			var served:float=float(s.served[i]) if s.has("served") else maxf(0.,gross-loss_i)
+			var state_short:="Shortfall" if s.deficit[i]==1 else "Storm" if (s.storm.size()>i and s.storm[i]==1) else "Shade" if shade_t[i] else "Served"
+			var state_long:="Shortfall: demand exceeds generation and storage" if state_short=="Shortfall" else "Storm: solar output is reduced" if state_short=="Storm" else "Shade: generation is below the unobstructed peak while demand is served" if state_short=="Shade" else "Demand met from generation and storage"
 			var time:String="Now" if i==0 else _time(i*SLOT)
-			var name:String="%s   Gen %.2f kW   Gross %.2f kW   Served %.2f kW   Res %.2f kWh   %s"%[time,s.generation[i],gross,served,s.reserve[i],st]
-			b.row(str(i),name,time,"Timeline sample",("Cursor" if i==_cursor else "Move cursor"),"",time,TEXT,{"idx":i})
+			var name:String="%s   Gen %.2f kW   Gross %.2f kW   Served %.2f kW"%[time,s.generation[i],gross,served]
+			var detail:String="At %s\nGenerated %.2f kW · Gross demand %.2f kW\nLine loss %.2f kW · Net demand %.2f kW\nServed %.2f kW · Reserve %.2f / %.2f kWh\n%s"%[time,s.generation[i],gross,loss_i,gross-loss_i,served,s.reserve[i],s.capacity,state_long]
+			if i==_cursor:detail+="\nThis sample is on the cursor."
+			b.row(str(i),name,time,detail,("Move cursor" if i!=_cursor else "Cursor here"),"",state_short,TEXT,{"idx":i})
 		if n<2:
 			b.row("none","No readings for this horizon","Back","No samples were recorded for this horizon.","Back")
 		return
@@ -851,8 +861,10 @@ func populate_table(b)->void:
 			var net:float=gross-bus3.loss
 			var snap:={"bank_in":bus3.bank_in,"accessory":bus3.accessory}
 			var phrase:=_reserve_phrase(w,{"bus":snap,"s":sample})
-			var line:String="Grid %03d · %s  │  Generated %.2f kW · Gross demand %.2f kW · Net demand %.2f kW · Line loss %.2f kW · %s  │  %.0f m"%[bus3.id,_kind_name(w,w.works.sites[anchor].kind),sample.generation[0],gross,net,bus3.loss,phrase,g.near]
-			b.row(str(anchor),line,"Select grid","Open this circuit in the Power forecast.","Select","","%.0f m"%g.near,TEXT,{"idx":anchor})
+			var label:String="Grid %03d · %s"%[bus3.id,_kind_name(w,w.works.sites[anchor].kind)]
+			var note:String="Generated %.2f kW · Net %.2f kW · %s"%[sample.generation[0],net,phrase]
+			var detail2:String="Grid %03d · %s, %.0f m away\nGenerated %.2f kW · Gross demand %.2f kW\nNet demand %.2f kW · Line loss %.2f kW\n%s"%[bus3.id,_kind_name(w,w.works.sites[anchor].kind),g.near,sample.generation[0],gross,net,bus3.loss,phrase]
+			b.row(str(anchor),label,note,detail2,"Select","","%.0f m"%g.near,TEXT,{"idx":anchor})
 		return
 
 func invoke_table(b,id:String,aux:bool)->void:
