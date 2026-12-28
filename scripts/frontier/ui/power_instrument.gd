@@ -943,7 +943,7 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	var n:=_samples_count(s)
 	if n<2:return area.position.y+area.size.y
 	# Reserve readout/status block sits below; allocate the plot from the top.
-	var plot:=Rect2(area.position.x+96.,area.position.y+26.,area.size.x-108.,clampf(area.size.y-98.,60.,144.))
+	var plot:=Rect2(area.position.x+136.,area.position.y+26.,area.size.x-148.,clampf(area.size.y-98.,60.,144.))
 	_plot=plot
 	_rects["p/cursor"]=plot
 	var peak:=maxf(2.,ceilf(s.peak*1.12))
@@ -1013,6 +1013,11 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 		b.draw_dashed_line(dem_line[i],dem_line[i+1],GOLD,2.,4.)
 	for i in n:
 		if n<=60 or i%4==0:b.draw_rect(Rect2(dem_line[i]-Vector2(2.4,2.4),Vector2(4.8,4.8)),GOLD)
+	# cursor
+	var ci:=clampi(_cursor,0,n-1)
+	var cxp:=origin.x+ci*dx
+	b.draw_rect(Rect2(cxp-1.,origin.y-4.,2.,plot.size.y+8.),Color("0b1316"))
+	b.draw_rect(Rect2(cxp-.75,origin.y-4.,1.5,plot.size.y+8.),FOCUS)
 	# x labels over the traces, each on its own dark seat
 	for i in 5:
 		var lx:=origin.x+plot.size.x*.25*i
@@ -1021,11 +1026,6 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 		var lrect:=Rect2(lx-44.,plot.end.y-30.,88.,26.)
 		b.draw_rect(lrect,Color("10181c"))
 		D.fit(b,Vector2(lx,plot.end.y-17.),lcap,21,84.,SECOND,null,(0. if i==0 else 1. if i==4 else .5),16.)
-	# cursor
-	var ci:=clampi(_cursor,0,n-1)
-	var cxp:=origin.x+ci*dx
-	b.draw_rect(Rect2(cxp-1.,origin.y-4.,2.,plot.size.y+8.),Color("0b1316"))
-	b.draw_rect(Rect2(cxp-.75,origin.y-4.,1.5,plot.size.y+8.),FOCUS)
 	# storage strip: its own 84-U band in the wide layout, part of the same scrub target
 	var strip_h:float=84. if area.size.y>=230. else 44.
 	var strip:=Rect2(plot.position.x,plot.end.y+(12. if area.size.y>=230. else 26.),plot.size.x,strip_h)
@@ -1052,9 +1052,10 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 				var p:=curve[i]
 				b.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-3.2),p+Vector2(3.2,0),p+Vector2(0,3.2),p+Vector2(-3.2,0)]),BLUE)
 		b.line(Vector2(cxp,strip.position.y-4.),Vector2(cxp,strip.end.y+4.),FOCUS,1.5)
-		b.copy(Vector2(area.position.x-86.,strip.position.y+26.),"Reserve",21,SECOND)
-		b.copy(Vector2(area.position.x-86.,strip.position.y+52.),"kWh",21,SECOND)
-		b.copy(Vector2(strip.end.x-96.,strip.end.y+24.),"%.1f kWh"%s.capacity,21,SECOND)
+		b.copy(Vector2(area.position.x+2.,strip.position.y+28.),"Reserve",21,SECOND)
+		b.copy(Vector2(area.position.x+2.,strip.position.y+58.),"kWh",21,SECOND)
+		b.draw_rect(Rect2(strip.end.x-132.,strip.position.y+8.,128.,28.),Color("10181cdd"))
+		D.fit(b,Vector2(strip.end.x-10.,strip.position.y+23.),"%.1f kWh"%s.capacity,21,120.,SECOND,null,1.,16.)
 	else:
 		b.copy(Vector2(area.position.x,strip.position.y+20.),"No storage",15,SECOND)
 	_strip=strip
