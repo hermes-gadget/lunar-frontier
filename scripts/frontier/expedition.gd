@@ -353,7 +353,7 @@ func _descend(dt:float)->void:
 		camera.transform=actor.eye_transform()
 		camera.fov=fov
 		camera.reset_physics_interpolation()
-		report("First breath",controls.hint("survey")+"   Hold to choose a material     /     "+controls.hint("log")+"   Field desk")
+		# The landing order carries the opening copy; no caption competes with it.
 		audio.one("pressure_release")
 		milestone.emit("arrival")
 

@@ -38,7 +38,7 @@ const DEFAULTS := {
 	"exposure":100,"fov":71,"motion":80,"horizon":45,"assist":true,
 	"invert":false,"mouse":100,"stick":100,"deadzone":16,"toggle_sprint":false,
 	"subtitles":true,"caption_size":100,"ui_scale":100,"contrast":false,
-	"color_mode":0,"flashes":true,"objectives":1,"autosave":2,"rumble":60,
+	"color_mode":0,"flashes":true,"objectives":2,"autosave":2,"rumble":60,
 	"metric":0,"headphone":false,"view_hands":true
 }
 const SECTIONS := ["Display","Graphics","Sound","Play","Access","Bindings"]
