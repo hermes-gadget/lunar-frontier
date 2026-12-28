@@ -14,6 +14,7 @@ const ACTIONS := {
 	"light": ["Lamp", KEY_F, JOY_BUTTON_RIGHT_STICK],
 	"survey": ["Survey / hold for materials", KEY_G, JOY_BUTTON_RIGHT_SHOULDER],
 	"build": ["Construction", KEY_B, JOY_BUTTON_Y],
+	"craft": ["Field fabricator", KEY_C, -1],
 	"wheel": ["Tool wheel", KEY_Q, JOY_BUTTON_LEFT_SHOULDER],
 	"log": ["Field desk", KEY_TAB, JOY_BUTTON_BACK],
 	"inventory": ["Player inventory", KEY_I, -1],

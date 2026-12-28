@@ -216,13 +216,17 @@ func checks(w:Node)->Array:
 		0:
 			var placed:bool=w.works.count("hearth")>0
 			var ore:int=w.pilot.cargo.get("ore",0)
+			var frames:int=w.pilot.cargo.get("frame",0)
 			var crafted:int=counts.get("crafted",0)
-			var iron:bool=counts.get("samples",0)>0 or ore>0 or crafted>0
-			if not iron and not placed:_line("Build your first shelter",false,"The pod is spent. Find level ground with a clear ramp approach.","hearth")
-			_line("Find iron breccia",iron,w.controls.hint("survey")+"   Scan for iron breccia","sample")
-			_line("Mine iron",ore>=2 or crafted>0 or placed,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
-			if crafted==0 and ore>=2:_line("You can craft a frame",false,"C   Structural frame","craft")
-			_line("Craft a structural frame",crafted>0,"Use the portable fabricator","craft")
+			var returns:int=w.returns.size()
+			var near:bool=returns>0 and w.returns[0].pos.distance_to(w.actor.position)<6.
+			var started:bool=counts.get("samples",0)>0 or ore>0 or returns>0 or crafted>0 or placed
+			if not started:_line("Build your first shelter",false,"The pod is spent. Find level ground with a clear ramp approach.","hearth")
+			_line("Find iron breccia",returns>0 or ore>0 or crafted>0,w.controls.hint("survey")+"   Scan for iron breccia   ·   Tap to repeat. Hold to choose.","sample")
+			if returns>0 and ore==0 and crafted==0:_line("Reach the iron breccia",near or ore>0,_contact_text(w),"sample")
+			_line("Mine iron",ore>=2 or crafted>0,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
+			if ore>=2 and frames==0 and crafted==0:_line("You can craft a frame",false,_craft_text(w),"craft")
+			_line("Craft a structural frame",frames>0 or crafted>0,"Use the portable fabricator","craft")
 			_line("Place Hearth",placed,"Set the Hearth on level ground with a clear ramp approach","hearth")
 			if placed:_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
 			_line("Enter home",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber","lock")
@@ -316,6 +320,23 @@ func refresh(w:Node,rebuild:=false)->bool:
 	_hint="Free play" if era==9 else "Programme complete"
 	_advice=FOCUS[era]
 	return true
+
+static func _contact_text(w:Node)->String:
+	if w.returns.is_empty():return "Return to the surveyed iron breccia"
+	var d:Dictionary=w.returns[0]
+	var delta:Vector3=d.pos-w.actor.position
+	var f:Vector3=-w.camera.global_basis.z
+	var az:float=fposmod(rad_to_deg(atan2(f.x,-f.z)),360.)
+	var deg:float=fposmod(rad_to_deg(atan2(delta.x,-delta.z)),360.)
+	var off:float=wrapf(deg-az,-180.,180.)
+	var turn:String=("Turn left %d°" if off<0. else "Turn right %d°")%absi(roundi(off))
+	if absf(off)<=12.:turn="Straight ahead"
+	return "%s %s · %03d° · %d m · %s"%["←" if off<0. else "→",w.item(d.item),roundi(deg),roundi(delta.length()),turn]
+
+static func _craft_text(w:Node)->String:
+	if w.controls.pad:return "Field desk   →   Craft"
+	var h:String=w.controls.key_name("craft")
+	return (h+"   Structural frame") if h!="" else "Field desk   →   Craft"
 
 func objective(_w:Node)->String:return _hint if _hint!="" else "Choose a site"
 func advice(_w:Node)->String:return _advice if _advice!="" else FOCUS[era]

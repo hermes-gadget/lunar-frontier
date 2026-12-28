@@ -853,7 +853,7 @@ func input(event:InputEvent)->void:
 			var design:String=pilot.hotbar[key-KEY_0]
 			if design in works.cards and works.cards[design].era<=era():work.select("place",design)
 			else:report("Slot unavailable","Choose a design from the current era")
-		elif key==KEY_C:book.open("craft")
+		elif controls.pressed(event,"craft"):book.open("craft")
 		elif key==KEY_T:book.open("links")
 		elif key==KEY_DELETE:work.select("dismantle")
 
