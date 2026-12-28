@@ -556,7 +556,7 @@ func _terminals()->void:
 
 func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	var top:=y<center.y
-	var gutter:=472. if top else 423.
+	var gutter:=minf(472. if top else 423.,span.x*.22)
 	var lead:=""
 	var icon:=""
 	var section:=""
@@ -595,7 +595,7 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 			lines=_text_lines[key]
 	var extra:=maxi(0,mini(lines.size(),5)-1)*29
 	var boxh:=98+extra if detail!="" else 68
-	if not top and not corner:y=minf(y,_dock-10.-_cap_h-boxh)
+	if not top and not corner:y=minf(y,_dock-14.-_cap_h-boxh)
 	var box:=Rect2(center.x-width*.5,y,width,boxh)
 	# Urgent notices take the upper-right corner instead of the aim.
 	if corner:box.position=Vector2(span.x-34.-width,30.)
@@ -724,7 +724,7 @@ func _draw()->void:
 	if bar.has_area():_windows.append(bar)
 	var dock:=bar.position.y-12. if bar.has_area() else span.y-34.
 	_bubble_top=dock
-	_bubble_bottom=dock
+	_bubble_bottom=0.
 	_dock=dock
 	_cap_h=0.
 	if radio_t>0 and subtitles:
@@ -770,8 +770,8 @@ func _draw()->void:
 		var px:=roundi(21*caption_scale)
 		var width:=minf(808.,span.x-882.)
 		var height:=wrap_text(caption,px,width).size()*px*1.22+24.
-		var dy:=_bubble_bottom+10.
-		if _bubble_bottom>=dock-1.:dy=dock-12.-height
+		var dy:=dock-12.-height
+		if _bubble_bottom>0. and _bubble_bottom+10.+height<=dock-4.:dy=_bubble_bottom+10.
 		var subtitles_box:=Rect2(center.x-width*.5-14.,dy,width+28.,height)
 		_windows.append(subtitles_box)
 		_plaque(subtitles_box,DARK)

@@ -227,14 +227,16 @@ func checks(w:Node)->Array:
 				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. Find level ground with a clear ramp approach.","hearth")
 				if ore<2 and frames==0:
 					var looking:String=str(w.pilot.preferred)
-					var find_done:bool=ore>0 or iron_id!=""
+					var find_done:bool=iron_id!="" or frames>0
 					var find_advice:String=w.controls.hint("survey")+"   Scan for iron breccia   ·   Tap to repeat. Hold to choose."
-					if surveys>0 and not find_done:
+					if not find_done and surveys>0:
 						if looking!="ore":find_advice=w.controls.hint("survey")+"   Scan for iron breccia   ·   Hold to change material."
-						else:find_advice="No iron in range   ·   "+w.controls.hint("survey")+"   Scan again   ·   Hold to change material."
+						elif not iron_found:find_advice="No iron in range   ·   "+w.controls.hint("survey")+"   Scan again   ·   Hold to change material."
+						else:find_advice=w.controls.hint("survey")+"   Scan again for iron   ·   or M Track on map"
 					_line("Find iron breccia",find_done,find_advice,"sample")
-					if iron_id!="" and ore==0:_line("Reach the iron breccia",near,_contact_text(w),"sample")
-					_line("Mine iron",false,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
+					if iron_id!="":
+						_line("Reach the iron breccia",near,_contact_text(w),"sample")
+						_line("Mine iron",false,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
 				if ore>=2 and frames==0:_line("You can craft a frame",false,_craft_text(w),"craft")
 				_line("Craft a structural frame",frames>0,"Use the portable fabricator","craft")
 			_line("Place Hearth",placed,"Set the Hearth on level ground with a clear ramp approach","hearth")
@@ -332,12 +334,10 @@ func refresh(w:Node,rebuild:=false)->bool:
 	return true
 
 static func _selected(w:Node)->Dictionary:
-	if not w.focus.is_empty():
-		var key:String=str(w.focus.get("id",""))
-		for d in w.geo.deposits:
-			if str(d.get("id",""))==key:return d
-		return w.focus
-	if not w.returns.is_empty():return w.returns[0]
+	if w.focus.is_empty():return {}
+	var key:String=str(w.focus.get("id",""))
+	for d in w.geo.deposits:
+		if str(d.get("id",""))==key:return d
 	return {}
 
 static func _iron_in(returns:Array)->bool:
