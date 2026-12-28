@@ -118,7 +118,11 @@ func exercise():
 					clash=true
 					print("CLASH ",seen[i]," ",seen[j])
 		verify(not clash,"Visor panels do not overlap with a caption showing")
-		w.visor.radio_t=0.
+		# The caption expires on its own and the action is restored.
+		await wait(400)
+		verify(w.visor.radio_t<=0.,"Caption expires without help")
+		verify(w.prompt!="","Action returns after the caption")
+		await capture("01n-caption-released")
 		# The largest caption setting, same action on screen.
 		w.visor.caption_scale=1.45
 		w.visor.radio("FIRST BREATH   ·   The seam is breccia, not regolith. Keep the reticle on the sample and hold to extract.",6.)
@@ -147,8 +151,6 @@ func exercise():
 		await capture("01p-warning-notice-caption")
 		await wait(240)
 		await capture("01q-notice-released")
-		await wait(8)
-		await capture("01n-caption-released")
 		# A real hold on the sample: ring, binding and per-unit time.
 		key(KEY_E,true)
 		for i in 26:await wait(1)
