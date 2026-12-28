@@ -818,10 +818,10 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	# product silhouette above, fill bar, and the live product count.
 	var cnt:int=int(m.stock.get(out_k,0)) if out_k!="" else 0
 	var sil:=Color("a3b1b4") if cnt>0 else Color("42545a")
-	var sc:=Vector2(tray_p.x-2.,tray_p.y-11.)
+	var sc:=Vector2(tray_p.x-8.,tray_p.y-11.)
 	b.draw_colored_polygon(PackedVector2Array([sc+Vector2(-6.,4.),sc+Vector2(0.,-5.),sc+Vector2(6.,4.)]),sil)
 	if cnt>0:
-		D.fit(b,Vector2(tray_p.x+18.,tray_p.y-8.),str(cnt),28,88.,Color("f4f3e9"),b.strong,0.,18.)
+		D.fit(b,Vector2(tray_p.x+2.,tray_p.y-8.),str(cnt),28,88.,Color("f4f3e9"),b.strong,0.,18.)
 	b.draw_rect(Rect2(tray_p.x-22.,tray_p.y-6.,44.,12.),Color("1b2a30"))
 	if fill>0.005:
 		b.draw_rect(Rect2(tray_p.x-19.,tray_p.y-3.,38.*fill,6.),Color("a3b1b4"))
