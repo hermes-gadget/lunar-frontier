@@ -15,6 +15,8 @@ func exercise():
 		finish()
 		return
 	w=shell.world
+	var ui_env:=OS.get_environment("LF_UI_SCALE")
+	if ui_env!="":w.visor.interface_scale=float(ui_env)
 	await wait(24)
 	await capture("01-visor-landing")
 	# The contextual action under the aim, at a surveyed deposit.
