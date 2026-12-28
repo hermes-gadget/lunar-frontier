@@ -395,14 +395,18 @@ func _orders_entry()->void:
 				return
 	if tab!=0:return
 	var any_open:=false
+	var had_goal:=false
 	for i in rows.size():
 		var e:Dictionary=rows[i]
 		if e.details.get("tool",false) or e.details.get("group",false):continue
+		had_goal=true
 		if e.readout in ["","DONE","LOCKED"]:continue
 		selected=i
 		any_open=true
 		break
-	if not any_open and w.career.era<9 and not rows.is_empty():
+	# Sandbox rows and a check-less list (tool only) are not proof of an era
+	# advancing: only a real all-done programme turns to the next era preview.
+	if not any_open and had_goal and not w.sandbox and w.career.era<9:
 		# Everything here is done: turn to the next era's programme preview.
 		tab=2
 		rebuild(false)
