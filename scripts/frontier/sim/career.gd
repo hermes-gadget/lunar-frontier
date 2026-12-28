@@ -59,8 +59,6 @@ var staff_ok:=false
 var stable:=0.
 var safe_home:=0
 var industrial:={}
-var _entry_prev:=Vector3.ZERO
-var _entry_valid:=false
 var powered_sites:=0
 var contract:=0
 var surface_slot:=0
@@ -389,17 +387,12 @@ func refresh(w:Node,rebuild:=false)->bool:
 	_advice=FOCUS[era]
 	return true
 
-func observe_entry(w:Node)->void:
+func observe_entry(w:Node,prev:Vector3)->void:
 	# Accepted on-foot movement, not the one-second career poll: the engineer
 	# crosses from the airlock chamber through the open inner hatch into the
 	# same real Hearth's breathable cabin. Latch once on the legal crossing.
 	var feet:Vector3=w.actor.position
-	var prev:Vector3=_entry_prev
-	var had:=_entry_valid
-	_entry_prev=feet
-	_entry_valid=true
-	if counts.get("cabin_entered",0)>0:return
-	if not had or w.sandbox:return
+	if counts.get("cabin_entered",0)>0 or w.sandbox or prev==feet:return
 	for p in w.hab.pieces.values():
 		if p.kind!="hearth":continue
 		var id:int=p.id

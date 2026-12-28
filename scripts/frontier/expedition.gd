@@ -5,6 +5,7 @@ signal screen_requested(which:String)
 signal pointer_requested(visible:bool)
 signal milestone(id:String)
 const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
+const RecipePath:=preload("res://scripts/frontier/ui/recipe_path.gd")
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const Solid:=preload("res://scripts/structures/solid.gd")
 const Suit:=preload("res://scripts/crew/field_body.gd")
@@ -276,7 +277,8 @@ func snapshot()->Dictionary:
 		"flight_kj":commission.flight_kj,"thrust":thrust,"auto_land":thrust and flight_pack.automatic,
 		"descent":descent,"pending":_sim_dt,"seams":wheel.seam,
 		"task":{"site":home_site.duplicate(),"part":job_part,"design":job_design,
-			"recipe":resume_recipe,"focus":focus.get("id"),"welcome":welcome_delay}}
+			"recipe":resume_recipe,"path":RecipePath.clean(self,_recipe_path) if resume_recipe!="" else [],
+			"focus":focus.get("id"),"welcome":welcome_delay}}
 
 func restore(s:Dictionary)->void:
 	next_id=s.next_id
@@ -312,7 +314,9 @@ func restore(s:Dictionary)->void:
 			home_site={"kind":"hearth","pos":site.pos,"yaw":posmod(site.yaw,4),"color":0}
 		if str(task.get("part","")) in net.items:job_part=str(task.part)
 		if str(task.get("design","")) in works.cards:job_design=str(task.design)
-		if net.recipes.get(str(task.get("recipe","")),{}).get("maker")=="field":resume_recipe=str(task.recipe)
+		if net.recipes.get(str(task.get("recipe","")),{}).get("maker")=="field":
+			resume_recipe=str(task.recipe)
+			_recipe_path=RecipePath.clean(self,task.get("path",[]))
 		for d in geo.deposits:
 			if is_same(d.id,task.get("focus")) and int(d.get("amount",1))!=0:focus=d
 		if task.get("welcome") is float and is_finite(task.welcome):welcome_delay=clampf(task.welcome,0.,5.)
@@ -1197,6 +1201,9 @@ func _pilot(dt:float,active:bool)->void:
 		var duck:bool=work.tool=="" or (work.tool=="link" and not work.mast)
 		actor.travel(dt,axis,motion and controls.sprint(),motion and _jump,motion and controls.held("slow"),duck)
 	_jump=false
+	# Include the first step after loading a moving engineer. Only an actual
+	# displacement through the open inner hatch can complete First Breath.
+	career.observe_entry(self,before)
 	pilot.travel+=before.distance_to(actor.position)
 	if maxf(absf(actor.position.x),absf(actor.position.z))>7985.:
 		actor.position.x=clampf(actor.position.x,-7985.,7985.)
@@ -1250,7 +1257,6 @@ func _physics_process(dt:float)->void:
 	_contact_step(dt)
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
-	career.observe_entry(self)
 	if welcome_delay>0. and active:
 		welcome_delay=maxf(0.,welcome_delay-dt)
 		if welcome_delay==0.:

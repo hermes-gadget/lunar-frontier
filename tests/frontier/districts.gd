@@ -191,14 +191,15 @@ func _bootstrap()->bool:
 	w.hab.interact(id,w.actor.position)
 	_clock(7.)
 	expect(w.hab.state[id].inner>.98,"inner lock")
-	w.career.observe_entry(w)
+	w.career.observe_entry(w,w.actor.position)
 	expect(not w.actor.comfortable and w.career.era==0,"suit stays on in pressurised lock")
 	expect(w.pilot.reserve>720. and not w.pilot.rescued,"safe suit margin")
 	# _clock runs the model without world physics. Exercise its normal hatch
 	# observation on each side of the threshold, then walk into the cabin.
 	for z in [-5.2,-5.0,-4.9,-1.9]:
+		var before:Vector3=w.actor.position
 		w.actor.warp(origin+Vector3.BACK*z)
-		w.career.observe_entry(w)
+		w.career.observe_entry(w,before)
 		if z==-5.0:
 			expect(w.hab.chamber_at(w.actor.position)==0 and w.career.counts.get("cabin_entered",0)==1,"exact threshold belongs to cabin and counts entry")
 	_clock(3.)
