@@ -231,10 +231,12 @@ func _power_accept(id:String,point:Vector2)->void:
 	elif id.begins_with("p/sw/"):
 		powerinst._switch=clampi(int(id.get_slice("/",2)),0,1)
 	elif id.begins_with("p/cluster/"):
-		powerinst._sel_cluster=id.substr(10)
-		powerinst._sel=0
+		var ckey:String=id.substr(10)
 		var bn0:Dictionary=powerinst._record(self).get("bus",{})
-		if not bn0.is_empty():powerinst.activate_key(w,bn0,powerinst._sel_cluster)
+		var grp:Dictionary=powerinst._clusters(w,bn0).get(ckey,{}) if not bn0.is_empty() else {}
+		powerinst._sel_cluster="" if grp.get("ids",[]).size()==1 else ckey
+		powerinst._sel=int(grp.get("ids",[0])[0]) if grp.get("ids",[]).size()==1 else 0
+		if not bn0.is_empty():powerinst.activate_key(w,bn0,ckey)
 	elif id.begins_with("p/page/"):
 		var pt:String=id.get_slice("/",2)
 		var pd:int=int(id.get_slice("/",3))
@@ -477,9 +479,11 @@ func move_focus(dir:Vector2i)->void:
 		var n:=PressFace._action_count(w,m)
 		var step:=dir.y if dir.y!=0 else dir.x
 		var f:=clampi(int(context.get("face_focus",0))+step,0,n-1)
+		var oz:int=int(context.get("face_zone",0))
 		context.face_focus=f
 		if f<4:context.face_zone=f
 		elif f>=5 and f<=8:context.face_zone=f-5
+		if int(context.get("face_zone",0))!=oz:context.face_page=0
 		effect()
 		return
 	if page=="orders" and (dir.y!=0 or dir.x!=0) and not rows.is_empty():

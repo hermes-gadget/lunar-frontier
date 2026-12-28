@@ -260,7 +260,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 			b.draw_rect(abox.grow(1.5),FOCUS,false,2.)
 	# --- Range and paging, y882–948 (66 tall).
 	var spread_name:String="Feed throat / Dies" if spread==0 else "Output tray / Mains feed"
-	var rtxt:String="%s  ·  page %d of %d" % [spread_name,pg+1,pages_n]
+	var rtxt:String="Zones %d–%d of 4  ·  %s  ·  lines %d of %d" % [spread*2+1,spread*2+2,spread_name,pg+1,pages_n]
 	D.fit(b,Vector2(colx+8.,915.),rtxt,24,700.,SECOND, null,0.,20.)
 	var pv:=Rect2(right-144.,882.,66.,66.)
 	var nx:=Rect2(right-66.,882.,66.,66.)

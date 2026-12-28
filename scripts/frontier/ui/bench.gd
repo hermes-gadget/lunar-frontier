@@ -10,7 +10,9 @@ const Process:=preload("res://scripts/frontier/ui/process_view.gd")
 const RoomSheet:=preload("res://scripts/frontier/ui/room_sheet.gd")
 
 static func controls(b,r:Rect2,e:Dictionary)->Rect2:
-	if e.verb!="" or e.aux!="":
+	if (e.verb!="" or e.aux!="") and not (b.page=="orders" and b.tab==0):
+		# Orders objectives carry their verbs in the NEXT STEP lane; no generic
+		# footer duplicates them or steals the plate's height.
 		var buttons:=Rect2(r.position.x,r.end.y-66.,r.size.x,66.)
 		if not Links.controls(b,buttons,e):F.actions(b,r,e)
 		r=r.grow_individual(0,0,0,-85.)

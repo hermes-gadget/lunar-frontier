@@ -330,6 +330,14 @@ func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	var pages_n:int=maxi(1,n.size())
 	var cur:int=clampi(int(_tp.get(_track_active,0)),0,pages_n-1)
 	var range_line:String="%s  ·  page %d / %d"%[tname,cur+1,pages_n]
+	var pg_items:Array=n[cur] if pages_n>0 else []
+	if not pg_items.is_empty() and pg_items[0].t=="head" and pg_items[0].get("exp",false):
+		var gg:Dictionary=pg_items[0].g
+		var ci0:int=int(pg_items[0].get("ci",0))
+		var total:int=gg.ids.size()
+		var lo:int=ci0*2+1
+		var hi:int=mini(total,ci0*2+2)
+		range_line="%s  ·  %d–%d of %d" % [_cluster_label(w,gg),lo,hi,total]
 	if _links_note!="":range_line+="  ·  "+_links_note
 	D.fit(b,Vector2(right-660.,y+16.),range_line,21,486.,SECOND,b.strong,1.,18.)
 	_wide_arrow(b,"p/page/%s/0"%_track_active,Rect2(right-144.,y,66.,66.),cur>0,"◀")
@@ -576,7 +584,7 @@ func _finish_stops(b,w:Node,bus:Dictionary,pre:Array,post:Array,include_nodes:=t
 					if _expanded.get(g.key,false):
 						for uid in g.ids:stops.append("p/pick/"+str(int(uid)))
 				else:
-					stops.append("p/pick/"+str(int(g.ids[0])))
+					stops.append("p/cluster/"+str(g.key))
 	stops.append_array(post)
 	var want:=_focus_id
 	_stops=stops
@@ -584,7 +592,24 @@ func _finish_stops(b,w:Node,bus:Dictionary,pre:Array,post:Array,include_nodes:=t
 	if idx>=0:_focus=idx
 	else:_focus=clampi(_focus,0,maxi(0,_stops.size()-1))
 	_focus_id=str(_stops[_focus]) if not _stops.is_empty() else ""
-	if include_nodes and _focus_id!="":_reveal_focus(w,bus)
+	if include_nodes and _focus_id!="":
+		_reveal_focus(w,bus)
+		# A paged track must not hide the ring: if the focused node is on another
+		# page, move focus to the first visible node stop (never fire it).
+		if _focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/expand/") or _focus_id.begins_with("p/pick/"):
+			var vis_nodes:Array=[]
+			for t in ["supply","j","load"]:
+				var pg2:Array=_track_pages.get(t,[[]])[clampi(int(_tp.get(t,0)),0,_track_pages.get(t,[[]]).size()-1)]
+				for it in pg2:
+					if it.t=="head":
+						var ky:String=str(it.g.key)
+						vis_nodes.append("p/cluster/"+ky)
+						if it.g.ids.size()>1:vis_nodes.append("p/expand/"+ky)
+					else:vis_nodes.append("p/pick/"+str(int(it.uid)))
+			if not vis_nodes.has(_focus_id) and not vis_nodes.is_empty():
+				_focus_id=str(vis_nodes[0])
+				var ni:=_stops.find(_focus_id)
+				if ni>=0:_focus=ni
 	_draw_focus(b)
 
 func _draw_focus(b)->void:
@@ -891,9 +916,23 @@ func _cursor_line(b,w:Node,area:Rect2,rec:Dictionary)->void:
 	var loss:float=float(s.losses[ci]) if s.has("losses") else rec.bus.loss
 	var net:float=gross-loss
 	var served:float=float(s.served[ci]) if s.has("served") else maxf(0.,gross-loss)
-	var line:String="%s  ·  Generated %.2f kW  ·  Gross demand %.2f kW  ·  Net demand %.2f kW  ·  Line loss %.2f kW  ·  Served %.2f kW  ·  Reserve %.2f / %.2f kWh"%[prefix,s.generation[ci],gross,net,loss,served,s.reserve[ci],s.capacity]
-	b.draw_rect(Rect2(area.position.x,area.position.y,area.size.x,36.),DEEP)
-	D.fit(b,Vector2(area.position.x+10.,area.position.y+18.),line,15,area.size.x-150.,TEXT,b.strong,0.,12)
+	var line1:String="%s  ·  Generated %.2f kW  ·  Gross demand %.2f kW"%[prefix,s.generation[ci],gross]
+	var line2:String="Net %.2f kW  ·  Line loss %.2f kW  ·  Served %.2f kW  ·  Reserve %.2f / %.2f kWh"%[net,loss,served,s.reserve[ci],s.capacity]
+	var wide:bool=area.size.y>=60.
+	b.draw_rect(Rect2(area.position.x,area.position.y,area.size.x,area.size.y if wide else 36.),DEEP)
+	if wide:
+		D.fit(b,Vector2(area.position.x+12.,area.position.y+22.),line1,27,area.size.x-330.,TEXT,b.strong,0.,22.)
+		D.fit(b,Vector2(area.position.x+12.,area.position.y+50.),line2,21,area.size.x-330.,SECOND, null,0.,18.)
+		var pw:=Rect2(area.end.x-144.,area.position.y,66.,66.)
+		var nw:=Rect2(area.end.x-66.,area.position.y,66.,66.)
+		for pair in [[pw,"p/prev","◀"], [nw,"p/next","▶"]]:
+			var box:Rect2=pair[0]
+			b.area(box,pair[1])
+			b.draw_rect(box,LIFTED if b.hovered==pair[1] else PANEL)
+			b.draw_rect(box,Color(EDGE,.9),false,1.2)
+			D.fit(b,box.get_center(),pair[2],30,56.,SECOND,b.strong,.5,20.)
+		return
+	D.fit(b,Vector2(area.position.x+10.,area.position.y+18.),line1+"  ·  Net %.2f kW  ·  Loss %.2f kW  ·  Served %.2f kW  ·  Res %.2f kWh"%[net,loss,served,s.reserve[ci]],15,area.size.x-150.,TEXT,b.strong,0.,12)
 	var pw:=Rect2(area.end.x-118.,area.position.y+4.,56.,28.)
 	var nw:=Rect2(area.end.x-58.,area.position.y+4.,56.,28.)
 	for pair in [[pw,"p/prev","◀"], [nw,"p/next","▶"]]:
