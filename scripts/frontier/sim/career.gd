@@ -224,7 +224,7 @@ func checks(w:Node)->Array:
 			var near:bool=iron_id!="" and sel.pos.distance_to(w.actor.position)<6.
 			var started:bool=counts.get("samples",0)>0 or ore>0 or frames>0 or placed
 			if not placed:
-				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. Find level ground with a clear ramp approach.","hearth")
+				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. "+w.controls.hint("survey")+"   Scan for iron breccia   ·   Then level ground for the Hearth","hearth")
 				if ore<2 and frames==0:
 					var looking:String=str(w.pilot.preferred)
 					var find_done:bool=iron_id!="" or frames>0
@@ -232,7 +232,7 @@ func checks(w:Node)->Array:
 					if not find_done and surveys>0:
 						if looking!="ore":find_advice=w.controls.hint("survey")+"   Scan for iron breccia   ·   Hold to change material."
 						elif not iron_found:find_advice="No iron in range   ·   "+w.controls.hint("survey")+"   Scan again   ·   Hold to change material."
-						else:find_advice=w.controls.hint("survey")+"   Scan again for iron   ·   or M Track on map"
+						else:find_advice=w.controls.hint("survey")+"   Scan again for iron   ·   or "+w.controls.hint("map")+" Track on map"
 					_line("Find iron breccia",find_done,find_advice,"sample")
 					if iron_id!="":
 						_line("Reach the iron breccia",near,_contact_text(w),"sample")

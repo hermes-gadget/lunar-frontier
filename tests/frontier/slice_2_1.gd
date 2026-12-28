@@ -106,6 +106,21 @@ func exercise():
 		await capture("01c-visor-prompt")
 		await wait(30)
 		await capture("01d-visor-prompt-hold")
+		# A large caption with the action still offered, then after it clears.
+		w.visor.radio("FIRST BREATH   ·   The seam is breccia, not regolith. Keep the reticle on the sample and hold to extract.",6.)
+		await wait(8)
+		await capture("01m-caption-action")
+		var clash:=false
+		var seen:Array=w.visor._windows
+		for i in seen.size():
+			for j in range(i+1,seen.size()):
+				if seen[i].intersects(seen[j]):
+					clash=true
+					print("CLASH ",seen[i]," ",seen[j])
+		verify(not clash,"Visor panels do not overlap with a caption showing")
+		w.visor.radio_t=0.
+		await wait(8)
+		await capture("01n-caption-released")
 		# A real hold on the sample: ring, binding and per-unit time.
 		key(KEY_E,true)
 		for i in 26:await wait(1)

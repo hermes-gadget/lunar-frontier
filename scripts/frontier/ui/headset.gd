@@ -227,7 +227,7 @@ func _flight_meter(at:Vector2)->Rect2:
 func _vitals()->Rect2:
 	_using_dash=w.freight.driving and not w.freight.chase and w.freight.console.speed_in_view(w.camera,4. if _using_dash else 16.)
 	var left:=20. if _using_dash else 159.
-	var box:=Rect2(35,span.y-187.,left+217.,153.)
+	var box:=Rect2(35,span.y-187.-w.visor.gauge_lift,left+217.,153.)
 	var p:=box.position
 	var centre:=p+Vector2(79,77)
 	var ticks:=p+Vector2(left,69)

@@ -24,6 +24,7 @@ var _bubble_top:=0.
 var _bubble_bottom:=0.
 var _dock:=0.
 var _cap_h:=0.
+var gauge_lift:=0.
 var _text_lines:={}
 var _list_refresh:=0.
 var _cargo_refresh:=0.
@@ -557,6 +558,7 @@ func _terminals()->void:
 func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	var top:=y<center.y
 	var gutter:=minf(472. if top else 423.,span.x*.22)
+	if gauge_lift>0. and not top:gutter=34.
 	var lead:=""
 	var icon:=""
 	var section:=""
@@ -593,10 +595,17 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 				if _text_lines.size()>64:_text_lines.clear()
 				_text_lines[key]=wrap_text(detail,24,width-strip)
 			lines=_text_lines[key]
-	var extra:=maxi(0,mini(lines.size(),5)-1)*29
-	var boxh:=98+extra if detail!="" else 68
-	if not top and not corner:y=minf(y,_dock-14.-_cap_h-boxh)
+	var compact:bool=span.x<1920.
+	var step:float=26.0 if compact else 29.0
+	var gap:float=10.0 if compact else 14.0
+	var extra:=maxi(0,mini(lines.size(),5)-1)*step
+	var boxh:float=((92.0 if compact else 98.0)+extra) if detail!="" else 68
+	if not top and not corner:
+		y=minf(y,_dock-4.-gap-_cap_h-boxh)
+		y=maxf(y,center.y+span.y*.18)
 	var box:=Rect2(center.x-width*.5,y,width,boxh)
+	if not top and not corner and gauge_lift<=0. and box.position.x<423. and box.end.y>span.y-187.:
+		box.position.x=minf(423.,span.x-34.-width)
 	# Urgent notices take the upper-right corner instead of the aim.
 	if corner:box.position=Vector2(span.x-34.-width,30.)
 	_windows.append(box)
@@ -622,7 +631,7 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	while title_size>20 and measure(label,title_size,strong)>width-strip:title_size-=1
 	clipped(p,label,title_size,width-strip,ink,strong)
 	for i in mini(lines.size(),5):
-		clipped(p+Vector2(0,38+29*i),lines[i],24,width-strip,TEXT)
+		clipped(p+Vector2(0,38+step*i),lines[i],24,width-strip,TEXT)
 
 func _trailer_image()->void:
 	# The cab's screen sits below the horizon and can be cropped as pitch
@@ -727,9 +736,13 @@ func _draw()->void:
 	_bubble_bottom=0.
 	_dock=dock
 	_cap_h=0.
+	gauge_lift=0.
+	var cpad:float=12.0 if span.x<1920. else 24.0
+	var cgap:float=10.0 if span.x<1920. else 14.0
 	if radio_t>0 and subtitles:
 		var cpx:=roundi(21*caption_scale)
-		_cap_h=wrap_text(caption,cpx,minf(808.,span.x-882.)).size()*cpx*1.22+24.
+		_cap_h=wrap_text(caption,cpx,minf(808.,span.x*.56)).size()*cpx*1.22+cpad
+	if span.x<1920. and _cap_h>0.:gauge_lift=maxf(0.,span.y*.32-26.)
 	if w.fast>0:
 		var mode:="Grid watch" if w.daylight.supervision.enabled else "Shift"
 		if w._service_shift:mode="Pad %03d"%w._service_watch.pad
@@ -768,14 +781,14 @@ func _draw()->void:
 		_prompt(headline,sub,warn if w.work.problem!="" else ok,172. if compact_pin or seated else 102.,w.work.problem!="" or headline in ["Cannot place","Too low","Blocked"])
 	if radio_t>0 and subtitles:
 		var px:=roundi(21*caption_scale)
-		var width:=minf(808.,span.x-882.)
-		var height:=wrap_text(caption,px,width).size()*px*1.22+24.
+		var width:=minf(808.,span.x*.56)
+		var height:=wrap_text(caption,px,width).size()*px*1.22+cpad
 		var dy:=dock-12.-height
-		if _bubble_bottom>0. and _bubble_bottom+10.+height<=dock-4.:dy=_bubble_bottom+10.
+		if _bubble_bottom>0. and _bubble_bottom+cgap+height<=dock-4.:dy=_bubble_bottom+cgap
 		var subtitles_box:=Rect2(center.x-width*.5-14.,dy,width+28.,height)
 		_windows.append(subtitles_box)
 		_plaque(subtitles_box,DARK)
-		paragraph(Vector2(center.x,dy+12.+px*.61),caption,px,width,PAPER,null,1.22,.5)
+		paragraph(Vector2(center.x,dy+cpad*.5+px*.61),caption,px,width,PAPER,null,1.22,.5)
 	if not w.freight.riding:
 		if w.work.tool=="":
 			if not w.work.remote:_markers()
