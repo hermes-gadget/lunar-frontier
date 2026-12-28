@@ -17,6 +17,21 @@ func exercise():
 	w=shell.world
 	await wait(24)
 	await capture("01-visor-landing")
+	# The contextual action under the aim, at a surveyed deposit.
+	w.pilot.preferred="ore"
+	w.wheel.seam=false
+	w.scan()
+	for i in 200:
+		if not w.returns.is_empty():break
+		await wait(2)
+	if not w.returns.is_empty():
+		var dp:Dictionary=w.returns[0]
+		w.actor.warp(dp.pos+Vector3(1.5,0.12,1.5))
+		await face(dp.pos+Vector3.UP*.2)
+		await wait(160)
+		await capture("01b-visor-prompt")
+		await wait(30)
+		await capture("01c-visor-prompt-hold")
 	await tap(KEY_B)
 	await wait(8)
 	await capture("02-build")

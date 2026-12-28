@@ -532,7 +532,7 @@ func _terminals()->void:
 		draw_rect(box,tint,false,1.5)
 		copy(box.get_center(),label,22,tint,SMALL,.5,true)
 
-func _prompt(label:String,detail:String,ink:Color,y:float)->void:
+func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	var top:=y<center.y
 	var gutter:=472. if top else 423.
 	var lead:=""
@@ -573,6 +573,8 @@ func _prompt(label:String,detail:String,ink:Color,y:float)->void:
 			lines=_text_lines[key]
 	var extra:=maxi(0,mini(lines.size(),3)-1)*25
 	var box:=Rect2(center.x-width*.5,y if top else y-extra,width,84+extra if detail!="" else 58)
+	# Urgent notices take the upper-right corner instead of the aim.
+	if corner:box.position=Vector2(span.x-34.-width,30.)
 	_windows.append(box)
 	if not top:_bubble_top=minf(_bubble_top,box.position.y)
 	_plaque(box,Color("10191ff5"))
@@ -721,7 +723,8 @@ func _draw()->void:
 		var line:="cable" if w.actor.overhead_cable else "pipe"
 		_prompt(w.controls.hint("slow")+"   Duck under "+line,"Hold Precision and walk forward",warn,dock-90)
 	elif w.prompt!="" and not seated:
-		_prompt(w.prompt,w.detail,PAPER,dock-90)
+		# The one contextual action sits just under the aim, not in the dock.
+		_prompt(w.prompt,w.detail,PAPER,center.y+126.)
 	elif w.actor.tucked and on_foot:
 		_prompt("Knees tucked","Move clear before standing",PAPER,dock-90)
 	elif w.actor.crouched and on_foot:
@@ -730,7 +733,7 @@ func _draw()->void:
 	if headline=="Installed" and w.work.installed and w.work.tool=="place":repeated=true
 	if duration>0 and not repeated:
 		var compact_pin:bool=not w.work.remote and not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
-		_prompt(headline,sub,ok,172. if compact_pin or seated else 102.)
+		_prompt(headline,sub,warn if w.work.problem!="" else ok,172. if compact_pin or seated else 102.,w.work.problem!="" or headline in ["Cannot place","Too low","Blocked"])
 	if radio_t>0 and subtitles:
 		var px:=roundi(21*caption_scale)
 		var width:=minf(808.,span.x-882.)
