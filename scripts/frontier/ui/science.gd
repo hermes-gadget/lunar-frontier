@@ -1,6 +1,6 @@
 extends RefCounted
 ## Operating data, sample provenance and physical storage share one desk.
-## The page holds IDs only. Actions resolve the actual room and inventory.
+## Quotes identify each source by ID. Actions check current stock and location.
 const Editions:=preload("res://scripts/frontier/hab/editions.gd")
 const USES:={
 	"crystal":"Fit on a working machine under Service → Resonant calibration. Each step increases throughput, power and heat.",
@@ -9,6 +9,46 @@ const USES:={
 	"log":"Transcribe the survey record. You can refer back to the coordinates in Records."
 }
 var _regular:={}
+var _shown:={}
+var _bench:=0
+var _review_query:=""
+
+# The book refreshes rows independently of the draw pass. Keep the actual
+# receipt alongside the visible action until the next frame replaces it.
+func present(b,e:Dictionary)->Dictionary:
+	_shown=e
+	if not e.get("id","").begins_with("tech/") or e.verb!="Install":return {}
+	if not e.details.has("bill"):
+		var t:Array=b.w.career.TECH[e.id.get_slice("/",1)]
+		e.details.bill=b.w.works.bill(b.w.actor.position,t[3])
+	return e.details.bill
+
+func select_tech(b,key:String,aux:bool)->void:
+	var w:Node=b.w
+	if w.career.has(key):return
+	var entry:Dictionary=b.current()
+	if _shown.get("id")!=entry.get("id") or entry.get("id")!="tech/"+key:
+		b.tip("Review the selected upgrade first.")
+		return
+	if aux or _shown.verb=="Plan parts":
+		b.child("plan",{"tech":key,"n":1})
+		return
+	var t:Array=w.career.TECH[key]
+	var terms:Dictionary=w.career.research_terms(w,key,w.works.available(w.actor.position))
+	if _shown.verb!="Install" or not terms.ready or _shown.details.get("bill")!=w.works.bill(w.actor.position,t[3]):
+		b.tip("Installation changed. Check the station and parts.")
+		return
+	b.tip(w.career.research(w,key))
+
+# Read a standard drive at full speed, with no process calibration.
+# Duration includes the network's whole-tick rounding. Wh is per primary
+# unit, assigning the full cycle cost to it even if there is a co-product.
+static func performance(w:Node,r:Dictionary)->Dictionary:
+	var drive:={"recipe":r.id,"boost":0,"recovery":0,"pace":100}
+	var seconds:float=w.net.cycle_seconds(drive)
+	var kw:float=w.net.process_kw(drive)
+	var n:int=r.outputs.values()[0]
+	return {"seconds":seconds,"kw":kw,"rate":60.*n/seconds,"wh":kw*seconds/(3.6*n)}
 
 func _variants(w:Node)->void:
 	if not _regular.is_empty():return
@@ -18,13 +58,17 @@ func _variants(w:Node)->void:
 		if not _regular.has(product) or _regular[product].era>r.era:_regular[product]=r
 
 func _batch(w:Node,r:Dictionary)->String:
-	return "%s\n→  %s\n%.1f s    /    %.2f kW    /    %.2f per min"%[w.goods(r.inputs) if not r.inputs.is_empty() else "Seam",w.goods(r.outputs),r.seconds,r.kw,r.outputs.values()[0]*60./r.seconds]
+	var q:=performance(w,r)
+	return "%s\n→  %s\n%.1f s    /    %.2f kW    /    %.2f per min"%[w.goods(r.inputs) if not r.inputs.is_empty() else "Seam",w.goods(r.outputs),q.seconds,q.kw,q.rate]
 
 func methods(b)->void:
 	var w:Node=b.w
 	var lab=w.ops.collection
 	var source:Dictionary=lab.locate_instrument(w)
-	var present:bool=not lab.benches(w).is_empty()
+	var stations:Array=lab.benches(w)
+	if b.context.has("analyse") and (source.get("serial")!=b.context.get("sample") or _bench!=source.get("id") or _review_query!=b.query):
+		b.context.erase("analyse")
+		b.context.erase("sample")
 	var room_for_repeat:bool=lab.credits.size()<lab.credit_limit(w)
 	_variants(w)
 	for r in w.net.recipes.values():
@@ -40,41 +84,68 @@ func methods(b)->void:
 		var repeat:bool=known and not w.sandbox and room_for_repeat and not source.is_empty()
 		var can_plan:bool=known and r.era<=w.era()
 		var confirming:bool=b.context.get("analyse")==r.id and b.context.get("sample")==source.get("serial")
+		var origin:String="your pack" if not source.get("id",0) else "bench %03d"%source.id
+		var sample:String=source.get("serial","").replace("_"," ").capitalize()
 		var action:="Plan output" if can_plan else ""
 		var alternate:=""
 		if known:
 			info+="\n\nMethod known" if can_plan else "\n\nAvailable in "+w.career.ERAS[r.era]
 			if repeat:
-				info+=". Repeat with one instrument for a survey credit."
+				info+=". Study "+sample+" from "+origin+" for one survey credit."
 				alternate="Confirm repeat" if confirming else "Repeat study"
 				if not can_plan:
 					action=alternate
 					alternate=""
 		else:
-			if not present:info+="\n\nBring a scientific instrument to a powered analysis bench."
-			elif source.is_empty():info+="\n\nNo instrument in your pack or in this room."
-			else:info+="\n\nConsumes "+source.serial.replace("_"," ")+" from "+("your pack" if not source.id else "bench %03d"%source.id)+"."
+			if stations.is_empty():info+="\n\nBring a scientific instrument to an Analysis bench in a powered, breathable room."
+			elif source.is_empty():info+="\n\nAnalysis bench %03d needs a scientific instrument from your pack or this room."%stations[0]
+			elif source.id:info+="\n\nStudy consumes "+sample+" from Analysis bench %03d."%source.id
+			else:info+="\n\nAnalysis bench %03d consumes "%stations[0]+sample+" from your pack."
 			action="Confirm study" if confirming else "Analyse" if not source.is_empty() else "Finds"
 		b.row("method/"+r.id,r.name,note,info,action,alternate,"KNOWN" if known else "1 FIND",b.OKAY if known else b.TEXT,
-			{"standard":_regular.get(product,{}).get("id",""),"guidance":info.trim_prefix(comparison).strip_edges()})
+			{"standard":_regular.get(product,{}).get("id",""),"guidance":info.trim_prefix(comparison).strip_edges(),
+			"source":source})
+
+func _visit(b,tab:int,want:String)->void:
+	# A search in Methods should not filter the destination. Back restores
+	# that query, selected recipe and scroll offset through the book's stack.
+	b.child("research")
+	b.change_tab(tab-b.tab)
+	for i in b.rows.size():
+		if b.rows[i].id==want or b.rows[i].name==want or (tab==2 and b.rows[i].id=="search"):
+			b.choose(i)
+			b._reveal()
+			break
 
 func select_method(b,key:String,aux:bool)->void:
 	var w:Node=b.w
+	if _shown.get("id")!="method/"+key:
+		b.tip("Review the selected method first.")
+		return
+	var verb:String=_shown.aux if aux else _shown.verb
 	var r:Dictionary=w.net.recipes[key]
 	var known:bool=w.net.learned.has(key) or w.sandbox
-	if known and not aux and r.era<=w.era():
+	if verb=="Plan output" and known and r.era<=w.era():
 		var product:String=r.outputs.keys()[0]
 		b.child("plan",{"item":product,"preferred":{product:key}})
 		return
-	var source:Dictionary=w.ops.collection.locate_instrument(w)
-	if source.is_empty():
-		b.change_tab(1)
+	if verb=="Finds":
+		_visit(b,2,w.item("instrument"))
 		return
-	if b.context.get("analyse")!=key or b.context.get("sample")!=source.serial:
+	var source:Dictionary=w.ops.collection.locate_instrument(w)
+	if source.is_empty() or source!=_shown.details.source or known!=(_shown.readout=="KNOWN"):
+		b.context.erase("analyse")
+		b.context.erase("sample")
+		b.tip("Study changed. Review the instrument first.")
+		return
+	if verb in ["Analyse","Repeat study"]:
 		b.context.analyse=key
 		b.context.sample=source.serial
+		_bench=source.id
+		_review_query=b.query
 		b.tip("Confirm to consume one instrument")
 		return
+	if verb not in ["Confirm study","Confirm repeat"] or b.context.get("analyse")!=key or b.context.get("sample")!=source.serial or source.id!=_bench:return
 	b.context.erase("analyse")
 	b.context.erase("sample")
 	b.tip(w.ops.collection.confirm_study(w,key) if known else w.ops.analyse(key))
@@ -88,7 +159,7 @@ func finds(b)->void:
 	var w:Node=b.w
 	var lab=w.ops.collection
 	var local:Array=lab.benches(w)
-	var offer:bool=false
+	var instrument:=false
 	for serial in w.ops.fragments:
 		var key:String=w.ops.fragments[serial]
 		var info:=_origin(w,serial)+"\n\n"+str(USES[key])
@@ -96,20 +167,23 @@ func finds(b)->void:
 		elif not local.is_empty():info+="\n\nStore at bench %03d. Only this room can issue it again."%local.front()
 		else:info+="\n\nVisit a powered lab to store this find."
 		b.row("carry/"+serial,w.item(key),serial.replace("_"," "),info,"Transcribe" if key=="log" else "Store" if not local.is_empty() else "Find lab","","PACK",b.OKAY)
-		offer=true
+		if key=="instrument":instrument=true
 	for id in lab.drawers:
 		for serial in lab.drawers[id]:
 			var key:String=lab.drawers[id][serial]
 			var info:=_origin(w,serial)+"\n\n"+str(USES[key])+"\n\nStored at bench %03d. Return to this room to collect it."%id
 			b.row("drawer/%d/%s"%[id,serial],w.item(key),"Analysis bench %03d    /    "%id+serial.replace("_"," "),info,"Collect" if id in local else "Mark on visor","","STORED")
-			offer=true
+			if key=="instrument":instrument=true
 	for id in w.ops._part_ids:
 		for key in w.ops._part_ids[id]:
 			for serial in w.ops._part_ids[id][key]:
 				var details:=_origin(w,serial)+"\n\n"+str(USES[key])+"\n\nReturn to this machine and select Recover under Service."
 				b.row("fitted/%d/%s"%[id,serial],w.item(key),w.works.site_name(id)+"   /   %03d"%id,details,"Mark on visor","","FITTED")
-				offer=true
-	if not offer:b.row("search","Look for instruments","Resonant crystals and field records","Fitting Geology at the workbench adds a 350 m sweep for scientific finds to each mineral scan. Check cave entrances and the slopes beyond camp. Store your finds at a powered analysis bench.","Technology")
+	if not instrument:
+		var lead:="Install Geology at a Work bench. "
+		if w.career.has("geology"):lead="Geology is installed. "
+		var hint:String="Use Survey (%s) in the field to mark up to two scientific finds within 350 m. Check cave entrances and the slopes beyond camp."%w.controls.hint("survey")
+		b.row("search","Look for instruments","No instruments in storage or pack",lead+hint,"View Geology")
 
 func _pin(b,id:int)->void:
 	var w:Node=b.w
@@ -123,8 +197,9 @@ func select_find(b,id:String)->void:
 	var w:Node=b.w
 	var lab=w.ops.collection
 	var parts:=id.split("/")
+	var verb:String=_shown.verb if _shown.get("id")==id else b.current().get("verb","")
 	match parts[0]:
-		"search":b.change_tab(-2)
+		"search":_visit(b,0,"tech/geology")
 		"carry":
 			var key:String=parts[1]
 			if w.ops.fragments.get(key)=="log":
@@ -134,11 +209,11 @@ func select_find(b,id:String)->void:
 				if lab.notes.size()>before and index>=0:
 					result+="    ·    New wall print    "+Editions.TITLES[Editions.SERIES+index]
 				b.tip(result)
-			elif lab.benches(w).is_empty():_pin(b,w.career.rooms.get("lab",0))
+			elif verb=="Find lab":_pin(b,w.career.rooms.get("lab",0))
 			else:b.tip(lab.store(w,key))
 		"drawer","fitted":
 			var site:=int(parts[1])
-			if parts[0]=="drawer" and site in lab.benches(w):b.tip(lab.withdraw(w,site,parts[2]))
+			if parts[0]=="drawer" and verb=="Collect":b.tip(lab.withdraw(w,site,parts[2]))
 			else:_pin(b,site)
 
 func records(b)->void:

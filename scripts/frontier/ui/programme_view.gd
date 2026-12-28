@@ -104,11 +104,12 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 		var sent:int=b.w.net.total(duty.deliveries)
 		detail="%d / %d delivered"%[sent,requested] if requested else "Infrastructure qualification"
 		value=float(sent)/requested if requested else -1.
-	D.fit(b,at+Vector2(0,side*.278),title,37,cap,D.INK,D.TITLE)
+	var projects:=preview and _research_unlocks(b,at,side,cap,era,title)
+	if not projects:D.fit(b,at+Vector2(0,side*.278),title,37,cap,D.INK,D.TITLE)
 	var tag:String=e.readout if not preview and not archive else ""
 	if tag.is_valid_identifier() and tag==tag.to_upper():tag=tag.capitalize()
 	var extra:float=minf(cap*.42,b.measure(tag,22,b.strong)+20.) if tag else 0.
-	D.fit(b,at+Vector2(0,side*.575),detail,23,cap-extra,D.NOTE)
+	if not projects:D.fit(b,at+Vector2(0,side*.575),detail,23,cap-extra,D.NOTE)
 	if tag:D.fit(b,Vector2(r.end.x,at.y+side*.575),tag,22,extra-10.,tint,b.strong,1.)
 	if value>=0.:F.band(b,Rect2(at+Vector2(0,side*.8),Vector2(cap,9.)),value,D.GREEN)
 	var strip:=Rect2(p.x,p.y+side+12.,r.size.x,53.)
@@ -314,6 +315,32 @@ static func _tool(b,r:Rect2,e:Dictionary)->void:
 	if on:b.draw_rect(btn.grow(4.),D.FOCUS,false,2.5)
 	D.fit(b,btn.get_center(),"Compare",27,196.,D.LIGHT,b.strong,.5)
 	D.fit(b,Vector2(body.position.x,fy+21.),"Open the era's Haul estimate. This does not change any objective.",18,body.size.x-210.,D.NOTE)
+
+static func _research_unlocks(b,p:Vector2,height:float,width:float,era:int,title:String)->bool:
+	# Completing an era does not purchase its research. Keep the project
+	# names beside the patch so the design grid retains every paging slot.
+	var fitted:=PackedStringArray()
+	var pending:=PackedStringArray()
+	for key in Career.TECH:
+		var tech:Array=Career.TECH[key]
+		if tech[0]!=era:continue
+		if b.w.career.has(key):fitted.append(tech[1])
+		else:pending.append(tech[1])
+	if fitted.is_empty() and pending.is_empty():return false
+	var locked:bool=era>b.w.career.era
+	var hint:String="Research after "+Career.ERAS[era-1] if locked else "Research"
+	D.fit(b,p+Vector2.DOWN*height*.17,title,37,width,D.INK,D.TITLE)
+	var at:=p+Vector2.DOWN*height*.43
+	D.Marks.draw(b,"research",Rect2(at-Vector2(0,15),Vector2.ONE*30.),D.NOTE)
+	D.fit(b,at+Vector2.RIGHT*40.,hint,24,width-40.,D.NOTE,b.strong)
+	var y:=height*(.67 if fitted and pending else .74)
+	if fitted:
+		D.fit(b,p+Vector2.DOWN*y,"Installed   /   "+", ".join(fitted),26,width,D.GREEN,D.TITLE)
+		y+=height*.212
+	if pending:
+		var state:="Locked" if locked else "Available"
+		D.fit(b,p+Vector2.DOWN*y,state+"   /   "+", ".join(pending),26,width,D.RED if locked else D.INK,D.TITLE)
+	return true
 
 static func _unlocks(b,r:Rect2,era:int)->void:
 	var line:String=Career.FOCUS[era]

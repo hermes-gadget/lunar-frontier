@@ -980,12 +980,7 @@ func invoke(id:String,aux:bool)->void:
 				var k:=id.substr(5)
 				if w.career.outstanding().has(k):child("plan",{"item":k,"n":w.career.outstanding()[k]})
 		"research":
-			if id.begins_with("tech/"):
-				var key:=id.substr(5)
-				var terms:Dictionary=w.career.research_terms(w,key,w.works.available(w.actor.position))
-				if not w.career.has(key) and (aux or not terms.ready):
-					child("plan",{"tech":key,"n":1})
-				else:tip(w.career.research(w,key))
+			if id.begins_with("tech/"):science.select_tech(self,id.substr(5),aux)
 			elif id.begins_with("method/"):science.select_method(self,id.substr(7),aux)
 			elif tab==2:science.select_find(self,id)
 			elif tab>=3:science.select_record(self,id)
