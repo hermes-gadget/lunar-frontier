@@ -26,12 +26,13 @@ static func strip(b,r:Rect2)->void:
 	p.x+=D.key(b,p,"LS click" if b.inputs.pad else "H",true)+9.
 	b.copy(p,"Hotbars",22,D.LIGHT,b.strong)
 	var end:=r.end.x if b.inputs.pad else r.end.x-128.
+	var arrow:=50.
 	for i in 2:
-		var area:=Rect2(edit.end.x if not i else end-44.,edit.position.y,44.,edit.size.y)
+		var area:=Rect2(edit.end.x if not i else end-arrow,edit.position.y,arrow,edit.size.y)
 		var way:=1 if i else -1
 		_hover(b,area,"bar/turn/"+str(way))
 		b.chevron(area.get_center(),Vector2.RIGHT*way,7.,D.PAPER,3.)
-	var box:=Rect2(edit.end.x+44.,edit.position.y,end-edit.end.x-88.,edit.size.y)
+	var box:=Rect2(edit.end.x+arrow,edit.position.y,end-edit.end.x-2.*arrow,edit.size.y)
 	_hover(b,box,"bar/edit")
 	D.fit(b,box.get_center(),bars.names[bars.active],25,box.size.x-4.,D.PAPER,D.TITLE,.5)
 	if not b.inputs.pad:D.fit(b,Vector2(r.end.x,p.y),"Assign 1–0",21,124.,D.SILVER,null,1.)

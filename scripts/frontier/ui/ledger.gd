@@ -282,6 +282,9 @@ func pan_to(first:int,anchor:int)->void:
 
 func _search(delta:String)->void:
 	_reset_detail()
+	# Filtering changes the inspected design before the next draw. A
+	# highlighted material belongs to that design, even if both use iron.
+	if page=="build":context.erase("cost_item")
 	query=(query+delta).left(32)
 	top=0
 	selected=0
@@ -302,6 +305,13 @@ func _pointer_action(item:Dictionary)->void:
 			queue_redraw()
 			return
 		if current().get("id","")!=key:_double_click=false
+	elif item.id.begins_with("cost/"):
+		var design:=current()
+		var bill:Dictionary=design.get("details",{}).get("bill",{})
+		if page!="build" or _drawn_id!=design.get("id","") or not bill.has(item.id.trim_prefix("cost/")):
+			tip("Design changed. Check its materials.")
+			queue_redraw()
+			return
 	elif (item.id in ["apply","aux","design_plan","all","amount","quick","use_index","bar/edit","bar/clear"] or item.id.begins_with("slot/")) and _drawn_id!=current().get("id",""):
 		tip("Selection changed. Check the item first.")
 		queue_redraw()

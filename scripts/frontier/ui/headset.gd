@@ -109,7 +109,7 @@ func _location()->Rect2:
 	copy(shade.position+Vector2(43,18),info,17,warn if hint!="" else CERAMIC,SMALL)
 	return box.merge(shade)
 
-func _programme(name:String,guidance:int)->Rect2:
+func _programme(name:String,guidance:int,advice:String)->Rect2:
 	if guidance==0:return Rect2()
 	var number:int=w.career.era+1
 	var sandbox:bool=w.sandbox
@@ -117,7 +117,7 @@ func _programme(name:String,guidance:int)->Rect2:
 	var task:String=w.career.objective(w)
 	var width:=minf(420.,span.x*.32)
 	var lines:=wrap_text(task,30,width-98.,strong)
-	var info:=wrap_text(w.career.advice(w),24,width-36.) if guidance==2 else PackedStringArray()
+	var info:=wrap_text(advice,24,width-36.) if guidance==2 and advice!="" else PackedStringArray()
 	var cap:=22+lines.size()*34
 	var height:=42+cap+(info.size()*30+12 if info.size() else 0)
 	var box:=Rect2(34.,30.,width,height)
@@ -144,10 +144,10 @@ func _programme(name:String,guidance:int)->Rect2:
 			y+=30.
 	return box
 
-func _heading(azimuth:float)->void:
+func _heading(azimuth:float,left:float,pin:Dictionary)->Rect2:
 	# Swing the tape beneath a fixed sight. Half-winds and ten-degree
 	# ticks never print across the numerical window.
-	var length:=minf(290.,(span.x-990.)*.5)
+	var length:=clampf(center.x-left-12.,65.,290.)
 	var y:=48.
 	var x:=center.x
 	fade(Rect2(x-length-12,y-34,length+12,63),CLEAR,Color("091116eb"))
@@ -169,21 +169,14 @@ func _heading(azimuth:float)->void:
 	_plaque(Rect2(x-47,24,94,42),Color("0c1319fc"),7)
 	copy(Vector2(x,45),"%03d°"%posmod(roundi(azimuth),360),23,CERAMIC,SMALL,.5)
 	draw_colored_polygon(PackedVector2Array([Vector2(x-8,68),Vector2(x+8,68),Vector2(x,78)]),warn)
-	if w.pilot.pin.has("pos"):
-		var delta:Vector3=w.pilot.pin.pos-w.actor.position
+	if pin.has("pos"):
+		var delta:Vector3=pin.pos-w.actor.position
 		var deg:=rad_to_deg(atan2(delta.x,-delta.z))
 		var off:=wrapf(deg-azimuth,-180.,180.)*step
 		var pos:=Vector2(x+clampf(off,-length,length),74.)
 		if absf(off)>length:chevron(pos,Vector2.RIGHT*signf(off),7.,warn,3.)
 		elif absf(off)>15.:_mark("pin",pos,21.,warn)
-	if not w.focus.is_empty():
-		# One cue for the focused contact, independent of the map pin.
-		var delta_f:Vector3=w.focus.pos-w.actor.position
-		var deg_f:=rad_to_deg(atan2(delta_f.x,-delta_f.z))
-		var off_f:=wrapf(deg_f-azimuth,-180.,180.)*step
-		var pos_f:=Vector2(x+clampf(off_f,-length,length),74.)
-		if absf(off_f)>length:chevron(pos_f,Vector2.RIGHT*signf(off_f),7.,ok,3.)
-		elif absf(off_f)>15.:_mark("pin",pos_f,21.,ok)
+	return Rect2(x-length-12.,y-34.,2.*(length+12.),72.)
 
 func _aux_strip(at:Vector2,mark:String,label:String,tint:Color=CERAMIC,value:=-1.)->void:
 	var height:=43. if value>=0. else 36.

@@ -10,16 +10,25 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var missing:int=w.net.total(e.details.missing)
 	var title:String=card.name
 	var legend:String=card.category+"    /    "+w.career.ERAS[card.era]
+	if e.id=="hearth" and b.thumbnail(e.id):
+		legend+="    /    "+hearth_aspect(b.showroom.camera.basis)
 	var status:="Locked    /    Era %02d"%(card.era+1) if locked else ""
-	D.heading(b,r,legend,title,status,D.RED)
+	if e.verb=="Preview":status="%d %s short"%[missing,"part" if missing==1 else "parts"]
+	elif e.verb=="Place":status="Ready  ·  Confirm on site"
+	D.heading(b,r,legend,title,status,D.RED if locked or missing else D.GREEN)
 	var controls:=Rect2(r.position.x,r.end.y-63.,r.size.x,63.)
-	D.actions(b,controls,e,true,missing>0 and not locked)
-	var columns:=2 if card.cost.size()>1 else 1
-	var rows:=ceili(card.cost.size()/float(columns))
+	var free_preview:bool=e.id=="hearth" and e.verb=="Preview"
+	var actions:=e
+	if free_preview:
+		actions=e.duplicate()
+		actions.verb="Preview site (free)"
+	if b.context.has("cost_item"):_part_actions(b,controls,actions)
+	else:D.actions(b,controls,actions,true,missing>0 and not locked and not free_preview)
+	var cost:Dictionary=e.details.get("bill",card.cost)
+	var rows:=ceili(cost.size()*.5)
 	var step:=clampf((r.size.y-615.)/maxi(1,rows),42.,56.)
-	if r.size.y<880. and rows>=4:step=43.
 	var bill_area:=Rect2(r.position.x,controls.position.y-84.-rows*step,r.size.x,60.+rows*step)
-	bill(b,bill_area,e.details.get("bill",card.cost),e.details.stock,w.unlimited)
+	bill(b,bill_area,cost,e.details.stock,w.unlimited)
 	var body:=Rect2(r.position.x,r.position.y+122.,r.size.x,bill_area.position.y-r.position.y-141.)
 	var gap:=30.
 	var x:=floorf(body.size.x*.68)
@@ -41,31 +50,65 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var turn:=Rect2(aside.position.x,aside.end.y-58.,aside.size.x,56.)
 	rotate_controls(b,turn)
 
+static func _part_actions(b,r:Rect2,e:Dictionary)->void:
+	# Enter/A now belongs to the material. Keep the pointer's explicit
+	# apply target in place without advertising the wrong shortcut.
+	var aux:=minf(255.,r.size.x*.31)
+	var plan:=minf(254.,r.size.x*.309)
+	var apply:=Rect2(r.position,Vector2(r.size.x-aux-plan-24.,r.size.y))
+	b.area(apply,"apply")
+	if b.hovered=="apply":b.draw_rect(apply,D.LIGHT)
+	b.draw_rect(apply,D.STEEL,false,2.)
+	D.fit(b,apply.get_center(),e.verb,24,apply.size.x-16.,D.INK,b.strong,.5)
+	D.button(b,Rect2(apply.end.x+12.,r.position.y,plan,r.size.y),"design_plan","Plan parts","RS" if b.inputs.pad else "P")
+	D.button(b,Rect2(r.end.x-aux,r.position.y,aux,r.size.y),"aux",e.aux,"X")
+
+static func part_action(b,key:String)->String:
+	return "Recipe" if b.w.Job.recipe(b.w,key)!="" else "Catalog"
+
+static func material_cells(b,r:Rect2,cost:Dictionary)->Dictionary:
+	var cols:=2 if cost.size()>1 else 1
+	var rows:=ceili(cost.size()*.5)
+	var gap:=28.
+	var width:=(r.size.x-gap*(cols-1))/cols
+	var step:=(r.size.y-58.)/maxi(1,rows)
+	var cells:={}
+	for key in cost:
+		var i:=cells.size()
+		var pos:=r.position+Vector2((width+gap)*floori(float(i)/rows),58.+(i%rows)*step)
+		var cell:=Rect2(pos,Vector2(width,step))
+		cells[key]=cell
+		# Outside Build, unknown IDs fall through to the page's main action.
+		if b.page=="build":b.area(cell,"cost/"+key)
+	return cells
+
 static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->void:
 	D.rule(b,r.position,r.size.x,D.INK,2.6)
 	var p:=r.position+Vector2.DOWN*32.
 	b.copy(p,"Materials",31,D.INK,D.TITLE)
-	if b.page=="build":
-		var note:="← →   Choose part    A   Recipe" if b.inputs.pad else "Select a part to open Craft"
+	var build:bool=b.page=="build"
+	var focus:String=b.context.get("cost_item","") if build else ""
+	if build:
+		var note:="← →   Choose part     A   Open" if b.inputs.pad else "Click a part   or   ← →   then Enter"
+		if b.context.has("assign_slot"):note="Click a part for details"
+		elif focus!="":
+			note=("A   " if b.inputs.pad else "Enter   ")+part_action(b,focus)+"   ·   "+b.w.item(focus)
 		D.fit(b,p+Vector2(183,0),note,22,r.size.x-335.,D.NOTE,b.strong)
 	b.copy(Vector2(r.end.x,p.y),"Unlimited" if unlimited else "Have / Need",22,D.NOTE,null,1.)
-	var cols:=2 if cost.size()>1 else 1
-	var rows:=ceili(cost.size()/float(cols))
-	var gap:=28.
-	var width:=(r.size.x-gap*(cols-1))/cols
-	var step:=(r.size.y-58.)/maxi(1,rows)
-	for i in cost.size():
-		var key:String=cost.keys()[i]
+	var cells:=material_cells(b,r,cost)
+	for key in cost:
 		var required:int=cost[key]
 		var held:int=stock.get(key,0)
 		var enough:bool=held>=required or unlimited
 		var ink:=D.GREEN if enough else D.RED
-		var pos:=r.position+Vector2((width+gap)*(i/rows),58.+(i%rows)*step)
-		var cell:=Rect2(pos.x,pos.y,width,step)
-		b.area(cell,"cost/"+key)
-		if b.hovered=="cost/"+key or b.context.get("cost_item","")==key:
+		var cell:Rect2=cells[key]
+		var pos:=cell.position
+		var width:=cell.size.x
+		var step:=cell.size.y
+		var hot:bool=build and b.hovered=="cost/"+key
+		if hot or focus==key:
 			b.draw_rect(cell,D.LIGHT)
-			b.draw_rect(cell.grow(-2.),D.INK,false,2.)
+			if focus==key:b.draw_rect(cell.grow(-2.),D.INK,false,2.5)
 		D.rule(b,pos,width,D.RULE,1.)
 		var side:=minf(60.,step-3.)
 		var y:=pos.y+step*.5
@@ -73,19 +116,29 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 		var amount:=str(required) if unlimited else "%d / %d"%[held,required]
 		var space:=minf(width*.36,maxf(39. if unlimited else 68.,b.measure(amount,25,D.TITLE)+11.))
 		var x:=pos.x+side+12.
-		var clickable:bool=b.page=="build" and not enough
-		var extra:=108. if clickable else 28.
+		var extra:=110. if build else 28.
 		D.fit(b,Vector2(x,y),b.w.item(key),23,pos.x+width-space-extra-5.-x,D.INK)
 		D.fit(b,Vector2(pos.x+width-extra,y),amount,25,space,ink,D.TITLE,1.)
-		if enough:D.Marks.draw(b,"check",Rect2(pos.x+width-21.,y-11.,22.,22.),ink)
-		elif clickable:
-			var button:=Rect2(pos.x+width-98.,pos.y+3.,98.,step-6.)
-			var highlight:bool=b.hovered=="cost/"+key or b.context.get("cost_item","")==key
-			b.draw_rect(button,Color("ff995b") if highlight else D.DARK)
-			var colour:=D.INK if highlight else D.LIGHT
-			b.copy(button.get_center()-Vector2(7,0),"Recipe",20,colour,b.strong,.5)
+		if enough and not (hot or focus==key):D.Marks.draw(b,"check",Rect2(pos.x+width-22.,y-10.,20.,20.),ink)
+		if build:
+			var button:=Rect2(pos.x+width-100.,pos.y+4.,96.,step-8.)
+			var highlight:bool=hot or focus==key
+			if highlight or not enough:b.draw_rect(button,Color("ff995b") if highlight else D.DARK)
+			var colour:=D.INK if highlight else D.GREEN if enough else D.LIGHT
+			D.fit(b,button.get_center()-Vector2(8,0),part_action(b,key),20,76.,colour,b.strong,.5)
+			if enough and not highlight:continue
 			b.chevron(Vector2(button.end.x-13.,y),Vector2.RIGHT,4.,colour,2.)
-		else:b.draw_rect(Rect2(pos.x+width-16.,y-3.,13.,6.),ink)
+		elif not enough:b.draw_rect(Rect2(pos.x+width-16.,y-3.,13.,6.),ink)
+
+static func hearth_aspect(camera:Basis)->String:
+	# The yaw-zero Hearth ramp is on local -Z. Project it on the camera's
+	# right axis so the cue follows the actual view including its initial offset.
+	var side:=camera.x.dot(Vector3.FORWARD)
+	if absf(side)<.15:return "Ramp facing you" if camera.z.z<0. else "Rear collar facing you"
+	return "Ramp on left" if side<0. else "Ramp on right"
+
+static func view_label(angle:float)->String:
+	return "View %d°"%posmod(roundi(rad_to_deg(angle)),360)
 
 static func rotate_controls(b,r:Rect2)->void:
 	for i in 2:
@@ -95,9 +148,10 @@ static func rotate_controls(b,r:Rect2)->void:
 		b.area(box,id)
 		b.draw_rect(box,D.LIGHT if b.hovered==id else D.FAINT)
 		b.chevron(box.get_center(),Vector2.LEFT if left else Vector2.RIGHT,8.,D.INK,3.)
+	# The showroom orbits the design. It never sets field placement yaw.
+	D.fit(b,r.get_center()-Vector2.DOWN*13.,view_label(b._angle),22,r.size.x-118.,D.INK,b.strong,.5)
 	var label:="LT  Rotate  RT" if b.inputs.pad else "Z  Rotate  R"
-	if b.measure(label,19,b.strong)>r.size.x-118.:label="Rotate"
-	D.fit(b,r.get_center(),label,20,r.size.x-118.,D.INK,b.strong,.5)
+	D.fit(b,r.get_center()+Vector2.DOWN*13.,label,19,r.size.x-118.,D.NOTE,b.strong,.5)
 
 static func model_diagram(b,r:Rect2,key:String)->bool:
 	var image:Texture2D=b.thumbnail(key)

@@ -24,16 +24,21 @@ const COPPER:=Color("bd8358")
 const RULE:=Color("c7cdc4")
 const GREEN:=Color("206453")
 const MINT:=Color("89dfc9")
+const PRESSURE_KIT:=["liner","regulator","cartridge"]
 
 static func active(b)->bool:
 	return b.page=="desk" and not b.context.get("directory",false)
 
 static func _item(b,item:String,count:int,have:int)->void:
-	var running:=Job.pending(b.w,item)
+	var w:Node=b.w
 	var enough:=have>=count
-	var text:="In kit" if enough else "%d remaining"%maxi(0,count-have)
-	if running:text="%d in progress"%running
-	b.row("part/"+item,b.w.item(item),text,"","Inspect" if enough else "Recipe","","%d / %d"%[have,count],b.OKAY if enough else b.WARN,{"part":item,"done":enough})
+	var note:="Pressure kit replacement"
+	if item not in PRESSURE_KIT:
+		var ingredients:PackedStringArray=[]
+		var recipe:Dictionary=w.net.recipes[Job.recipe(w,item)]
+		for key in recipe.inputs:ingredients.append(w.item(key))
+		note=" + ".join(ingredients)
+	b.row("part/"+item,w.item(item),note,"","Inspect" if enough else "Recipe","","%d / %d"%[have,count],b.OKAY if enough else b.WARN,{"part":item,"done":enough})
 
 static func _line_state(w:Node,key:String,path:Dictionary)->Dictionary:
 	# If two factories share a district, describe the press circuit on
@@ -72,11 +77,11 @@ static func populate(b)->void:
 			var bill:=Job.hearth(w)
 			var stock:=Job.stock(w)
 			for k in Job.SHELL:
-				if k in ["regulator","cartridge","liner"] and stock.get(k,0)>=bill[k]:continue
+				if k in PRESSURE_KIT and stock.get(k,0)>=bill[k]:continue
 				_item(b,k,bill[k],stock.get(k,0))
 			if Job.ready(w):
 				b.row("install","Hearth H01","Kit complete","","Place")
-			b.row("mark","Landing site","Preview for free" if w.home_site.is_empty() else "Site marked","","Preview" if w.home_site.is_empty() else "Move site")
+			b.row("mark","Landing site","Optional site mark" if w.home_site.is_empty() else "Site marked","","Free preview" if w.home_site.is_empty() else "Move site")
 		else:
 			var home:int=w.works.nearest("hearth",w.actor.position)
 			b.row("ramp","Hearth H01",w.career.advice(w),"","Mark ramp","","",b.TEXT,{"site":home})
@@ -120,7 +125,10 @@ static func focus_job(b)->void:
 	var w:Node=b.w
 	var want:=""
 	if not w.sandbox and w.career.era==0 and not w.works.count("hearth"):
-		want="install" if Job.ready(w) else "part/"+Job.next_part(w)
+		var part:=Job.next_part(w)
+		# If paid work covers the last shortage, focus its row while it runs.
+		if part=="":part=_batch_part(w)
+		want="install" if Job.ready(w) else "part/"+part
 	elif not w.sandbox and w.career.era==1:
 		if w.job_design in Job.LINE:want="line/"+w.job_design
 		elif not b.rows.is_empty() and b.rows[0].id=="supply":want="supply"
@@ -232,72 +240,90 @@ static func machine(b,key:String,r:Rect2)->void:
 	s*=minf(r.size.x/s.x,r.size.y/s.y)
 	b.draw_texture_rect(texture,Rect2(r.get_center()-s*.5,s),false)
 
-# The order counts finished parts. Explain the selected part in batches,
-# crediting work already in the suit separately from usable supplies.
+static func _batch_part(w:Node)->String:
+	if w.ops.forge.is_empty():return ""
+	return w.net.recipes[w.ops.forge.key].outputs.keys()[0]
+
+# Recipe quantities describe one run. The bill uses finished stock only.
 static func part_brief(w:Node,part:String)->Array:
 	var key:=Job.recipe(w,part)
 	var bill:=Job.hearth(w)
 	if key=="" or not bill.has(part):return []
-	var have:=Job.stock(w)
-	var due:int=bill[part]-have.get(part,0)
-	if due<=0:return [w.item(part),"You have enough for Hearth. Select another part to see its recipe."]
-	var pending:=Job.pending(w,part)
-	if due<=pending:return [w.item(part),"The suit is finishing this part. You can find materials for another one while it runs."]
 	var recipe:Dictionary=w.net.recipes[key]
-	var yield_count:int=recipe.outputs[part]
-	var runs:=ceili(float(due-pending)/yield_count)
-	var required:={}
-	Job.Supply.add(required,recipe.inputs,runs)
-	var shortage:=Job.Supply.shortfall(required,w.pilot.cargo)
-	var title:String=w.item(part)
-	if part=="frame" and not have.get("frame",0) and not pending:
-		if w.pilot.cargo.get("ore",0)>=2:
-			return ["You can craft a frame","Select Recipe to open Craft. Start with one frame and keep exploring while the suit works."]
-		return ["Craft a frame","Select Recipe to open Craft. Scan for iron breccia there. Two pieces make one frame."]
-	var action:="Open Recipe and scan for a missing mineral."
-	if part in ["regulator","liner","cartridge"]:action="Open Recipe to find or craft the ingredients."
-	if shortage.is_empty():action="Your pack has the materials. Open Recipe to craft."
-	elif Job.Supply.shortfall(recipe.inputs,w.pilot.cargo).is_empty():action="Open Recipe to craft a batch now."
-	elif Job.Supply.shortfall(recipe.inputs,have).is_empty():action="Open Recipe to collect nearby supplies."
-	var text:="%d more from %s. %s"%[due-pending,w.goods(required),action]
-	return [title,text]
+	var stock:=Job.stock(w)
+	var due:int=bill[part]-stock.get(part,0)
+	var missing:=Job.Supply.shortfall(recipe.inputs,w.pilot.cargo)
+	var step:="Open Recipe to choose a missing ingredient."
+	if due<=0:step="This part is ready for Hearth."
+	elif due<=Job.pending(w,part):step="The suit is finishing this part."
+	elif missing.is_empty():
+		step="Materials in pack. Open Recipe to craft." if w.ops.forge.is_empty() else "Materials in pack for the next run."
+	elif part=="frame" and stock.get(part,0)==0 and Job.pending(w,part)==0:
+		step="Open Recipe to scan for iron breccia."
+	elif missing.size()==1:
+		step="Next run needs %s. Open Recipe."%w.goods(missing)
+	var inputs:="%s → %d per run"%[w.goods(recipe.inputs),recipe.outputs[part]]
+	return [w.item(part),inputs+"\n"+step]
+
+static func _part_stock(w:Node,part:String,stock:Dictionary)->String:
+	var carried:int=w.pilot.cargo.get(part,0)
+	var nearby:int=stock.get(part,0)-carried
+	var pending:=Job.pending(w,part)
+	var text:="%d carried"%carried
+	if nearby>0:text+="  ·  %d %s"%[nearby,"nearby" if w.home_site.is_empty() else "at site"]
+	if pending:text+="  ·  %d coming"%pending
+	return text
 
 static func _intro(b,r:Rect2)->void:
 	var w:Node=b.w
 	var x:=r.position.x+32.
 	var y:=r.position.y+38.
 	var usable:=r.size.x-64.
-	b.copy(Vector2(x,y),"H01    /    HABITATION",23,STEEL,b.SMALL)
 	var placed:bool=w.works.count("hearth")>0
-	var ready:=not placed and Job.ready(w)
+	var bill:=Job.hearth(w)
+	var stock:=Job.stock(w)
+	var ready:=not placed and Job.Supply.shortfall(bill,stock).is_empty()
+	var stage:="FIRST AIR" if placed else "PLACE SHELTER" if ready else "ASSEMBLE KIT"
+	b.copy(Vector2(x,y),"HEARTH H01    /    "+stage,23,STEEL,b.SMALL)
 	var title:="Enter your home" if placed else "Ready to place" if ready else "Assemble the kit"
 	var advice:String=w.career.advice(w)
-	if not placed and not ready:
-		var part:String=b.current().get("details",{}).get("part","")
+	var quantities:=""
+	if not placed:
+		var selected:Dictionary=b.current()
+		var part:String=selected.get("details",{}).get("part","")
 		var brief:=part_brief(w,part)
-		advice="Select a part to open Craft. To change minerals, choose a different recipe."
+		advice="Use the marked site or choose level ground. Keep the ramp clear." if ready else "Select a part to see its suit recipe."
 		if brief:
 			title=brief[0]
 			advice=brief[1]
-		elif b.current().id=="mark":
+			quantities=_part_stock(w,part,stock)
+		elif selected.get("id")=="mark":
 			title="Choose a site"
-			advice="Preview Hearth for free. Aim at level ground and keep the ramp clear. You can move the site later."
-	# Lay the kit count and all wrapped lines out from the bottom up.
-	# The illustration can give up height, the instructions cannot.
-	var bottom:=r.end.y-(22. if placed else 76.)
-	var text_h:float=b.wrap_text(advice,26,usable).size()*26.*1.32
-	var rule:=minf(bottom-text_h-81.,r.position.y+r.size.y*.66)
-	var picture:=Rect2(x,y+28.,usable,maxf(1.,rule-y-45.))
-	machine(b,"hearth",picture)
+			advice="Aim at level ground and keep the ramp clear. Mark or move the site for free."
+	var art_top:=y+28.
+	var batch:=_batch_part(w)
+	if batch!="":
+		b.copy(Vector2(x,y+37.),"Suit making   %d × %s"%[Job.pending(w,batch),w.item(batch)],24,GREEN,b.strong)
+		art_top+=43.
+	# Anchor the wrapped copy above the kit footer. Give the drawing the
+	# remaining space so longer replacement recipes can reflow at 125%.
+	var lines:PackedStringArray=b.wrap_text(advice,26,usable-3.)
+	var step:=34.
+	var advice_offset:=84. if quantities=="" else 118.
+	var latest:=r.end.y-(30. if placed else 87.)
+	var rule:=minf(latest-(lines.size()-1)*step-advice_offset,r.position.y+r.size.y*.66)
+	var picture:=Rect2(x,art_top,usable,rule-art_top-17.)
+	if picture.has_area() and picture.size.y>0.:machine(b,"hearth",picture)
 	b.line(Vector2(x,rule),Vector2(x+usable,rule),RULE,2.)
 	D.fit(b,Vector2(x,rule+39.),title,36,usable,INK,b.strong)
-	b.paragraph(Vector2(x,rule+89.),advice,26,usable,STEEL,null,1.32)
+	if quantities!="":b.copy(Vector2(x,rule+79.),quantities,24,INK,b.strong)
+	for i in lines.size():b.copy(Vector2(x,rule+advice_offset+i*step),lines[i],26,STEEL)
 	if not placed:
-		var stock:=Job.stock(w)
-		var fitted:=0
-		for part in ["liner","regulator","cartridge"]:
-			if stock.get(part,0):fitted+=1
-		b.copy(Vector2(x,r.end.y-40.),"Pressure kit    %d / 3 supplied"%fitted,23,GREEN if fitted==3 else INK,b.strong)
+		var stocked:=0
+		for part in PRESSURE_KIT:
+			if stock.get(part,0)>=bill[part]:stocked+=1
+		b.line(Vector2(x,r.end.y-63.),Vector2(x+usable,r.end.y-63.),RULE,2.)
+		b.copy(Vector2(x,r.end.y-40.),"Pressure kit    %d / 3 ready"%stocked,23,GREEN if stocked==3 else INK,b.strong)
 
 static func _line(b,r:Rect2)->void:
 	var w:Node=b.w
@@ -380,19 +406,27 @@ static func draw(b)->void:
 	elif not w.sandbox and w.career.era==1:_line(b,pane)
 	else:Plate.draw(b,pane)
 	var start:int=b.rows.size()-TOOLS.size()
-	var pitch:=minf(116.,(bottom-top)/maxi(1,start))
 	var left:=x+24.
 	var span:=pane.position.x-left-26.
+	var readout_x:=left+span-177.
+	var rows_top:=top
+	if not w.sandbox and w.career.era==0 and not w.works.count("hearth"):
+		b.copy(Vector2(left+16.,top+11.),"Hearth parts",21,MINT,b.strong)
+		b.copy(Vector2(readout_x,top+11.),"Ready / Need",20,MINT,b.strong,1.)
+		rows_top+=30.
+	var pitch:=minf(116.,(bottom-rows_top)/maxi(1,start))
 	for i in start:
 		var e:Dictionary=b.rows[i]
-		var line:=Rect2(left,top+i*pitch,span,pitch-4.)
+		var line:=Rect2(left,rows_top+i*pitch,span,pitch-4.)
 		var point:=Vector2(left,line.get_center().y)
 		var chosen:bool=b.selected==i
 		var id:String="row/"+e.id
 		b.area(line,id,i)
 		b.draw_rect(line,Color("30464b") if chosen else Color("233339"))
-		if b.hovered==id:b.draw_rect(line.grow(-1.),PAPER,false,2.)
-		if chosen:b.draw_rect(Rect2(line.position,Vector2(6.,line.size.y)),SIGNAL)
+		if chosen:
+			b.draw_rect(line.grow(-1.),SIGNAL,false,2.)
+			b.draw_rect(Rect2(line.position,Vector2(6.,line.size.y)),SIGNAL)
+		if b.hovered==id:b.draw_rect(line.grow(-5. if chosen else -1.),PAPER,false,2.)
 		var size:=minf(94.,line.size.y*.9)
 		var pic:=Rect2(point+Vector2(16.,-size*.5),Vector2.ONE*size)
 		if e.details.has("part"):Art.specimen(b,e.details.part,pic.get_center(),size)
@@ -403,14 +437,16 @@ static func draw(b)->void:
 		var name_x:=left+size+29.
 		var available:=span-(name_x-left)-(252. if e.readout!="" else 184.)
 		var compact:=line.size.y<62.
-		D.fit(b,Vector2(name_x,point.y-(12. if compact else 15.)),e.name,23 if compact else 28,available,PAPER,b.strong)
+		var name_y:=point.y if e.note=="" else point.y-(12. if compact else 15.)
+		D.fit(b,Vector2(name_x,name_y),e.name,23 if compact else 28,available,PAPER,b.strong)
 		D.fit(b,Vector2(name_x,point.y+(12. if compact else 16.)),e.note,19 if compact else 22,available,Color("c3d2d1"))
 		var complete:bool=e.details.get("done",false) or e.details.get("state",{}).get("running",0)>0
-		b.copy(point+Vector2(span-177.,0),e.readout,25,MINT if complete else PAPER,b.strong,1.)
+		b.copy(Vector2(readout_x,point.y),e.readout,25,MINT if complete else PAPER,b.strong,1.)
 		var height:=minf(52.,line.size.y-6.)
 		var action:=Rect2(line.end.x-162.,point.y-height*.5,148.,height)
 		b.draw_rect(action,SIGNAL if chosen else Color("3a5055"))
-		b.copy(action.get_center(),e.verb,23,INK if chosen else PAPER,b.strong,.5)
+		if e.id=="mark" and not chosen:b.draw_rect(action.grow(-1.),MINT,false,2.)
+		D.fit(b,action.get_center(),e.verb,23,action.size.x-12.,INK if chosen else PAPER,b.strong,.5)
 	var stride:=(width-40.)/TOOLS.size()
 	for i in TOOLS.size():
 		var e:Dictionary=b.rows[start+i]

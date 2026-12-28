@@ -1,5 +1,6 @@
 extends "res://scripts/frontier/ui/headset.gd"
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
+const FieldJob:=preload("res://scripts/frontier/sim/field_job.gd")
 ## All numbers here are sampled from the live pilot and settlement.
 const SiteReadout:=preload("res://scripts/frontier/ui/site_readout.gd")
 const RailBoard:=preload("res://scripts/frontier/ui/rail_board.gd")
@@ -25,6 +26,7 @@ var headline:=""
 var sub:=""
 var duration:=0.
 var _scan_notice:=false
+var _scan_had_focus:=false
 var caption:=""
 var radio_t:=0.
 var guidance:=1
@@ -36,7 +38,6 @@ var _az:=0.
 var _used_markers:Array[Rect2]=[]
 var _windows:Array[Rect2]=[]
 var _bubble_top:=0.
-var _bubble_bottom:=0.
 var _dock:=0.
 var _cap_h:=0.
 var _text_lines:={}
@@ -56,26 +57,28 @@ var _road_advice:=""
 var _road_hold:=0.
 
 var _notice_queue:=[]
-const URGENT:=["Cannot place","Too low","Blocked"]
+const URGENT:=["Cannot place","Cannot move","Too low","Blocked","Low return margin","Shift interrupted","Solar event approaching"]
 
 func _urgent(label:String)->bool:
-	if label in URGENT:return true
-	return w!=null and w.work.problem!="" and label==headline
+	return label in URGENT or label.begins_with("EVA reserve")
 
 func notify(label:String,detail:String,hold:=4.,scan:=false)->void:
 	# A routine notice never replaces a warning; it waits its turn.
 	if duration>0. and _urgent(headline) and not _urgent(label):
-		if _notice_queue.size()<3:_notice_queue.append([label,detail,hold,scan])
+		if scan:_notice_queue=_notice_queue.filter(func(next):return not next[3])
+		if _notice_queue.size()<3:_notice_queue.append([label,detail,hold,scan,w.readings if scan else null])
 		return
 	headline=label
 	sub=detail
 	duration=hold
 	_scan_notice=scan
+	_scan_had_focus=scan and not w.focus.is_empty()
 
 func read_survey()->void:
 	# The atlas has just shown these returns. Never revive its shortcut
 	# on close, or dismiss an unrelated warning that replaced the scan.
 	if _scan_notice:duration=0.
+	_notice_queue=_notice_queue.filter(func(next):return not next[3])
 
 func radio(text:String,seconds:=5.)->void:
 	caption=text
@@ -85,11 +88,12 @@ func _process(dt:float)->void:
 	if receipt_left>0. and showing_receipt():receipt_left=maxf(0.,receipt_left-dt)
 	# Tool readouts retain the immediate verdict. Show any separate notice
 	# after the radio finishes rather than counting down an invisible label.
-	if not (w and radio_t>0. and subtitles and w.work.tool!=""):
+	if not (w and radio_t>0. and subtitles and w.work.tool!="" and not _urgent(headline)):
 		duration=maxf(0.,duration-dt)
 	radio_t=maxf(0.,radio_t-dt)
-	if duration<=0. and not _notice_queue.is_empty():
+	while duration<=0. and not _notice_queue.is_empty():
 		var next:Array=_notice_queue.pop_front()
+		if next[3] and (not is_same(next[4],w.readings) or (w.pulse<=0. and w.focus.is_empty())):continue
 		notify(next[0],next[1],next[2],next[3])
 	if w and w.live and w.freight.driving:
 		_monitor_road(dt)
@@ -315,7 +319,164 @@ func _parts_list()->void:
 		draw_rect(Rect2(p.x+45,p.y+13,293.*have/maxi(1,need),3.),tint)
 	if extra:clipped(p+Vector2(45,37),"+ %d more    /    Orders"%extra,18,284,MUTED)
 
-func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,contact:Dictionary={})->void:
+func _survey_focus()->Dictionary:
+	var target:Dictionary=w.focus
+	if not target.has("id") or not target.has("pos") or target.get("amount",1)==0:return {}
+	# The live tool offer takes over when the selected deposit is under the aim.
+	if target.id==w._held or is_same(target.id,w._resource.get("id")):return {}
+	return target
+
+func _goal_advice(focus:Dictionary,local:bool)->String:
+	if w.work.tool!="" or w.work.mast:return ""
+	if w.career.objective(w)=="You can craft a frame":
+		return _craft_hint("Craft a structural frame")
+	if not focus.is_empty():
+		var recipe:Dictionary=w.net.recipes.get(w.resume_recipe,{})
+		if not local and recipe.get("maker")=="field" and recipe.inputs.has(focus.item):
+			return _craft_hint("Resume "+recipe.name)
+		return ""
+	if local or not w.focus.is_empty():return ""
+	return w.career.advice(w)
+
+func _craft_hint(action:String)->String:
+	var binding:=FieldJob.craft_control(w)
+	if binding==w.controls.hint("craft"):return binding+"   "+action
+	return w.controls.hint("wheel")+"   Field kit → Craft"
+
+func _header_left()->float:
+	var left:=34.
+	for window in _windows:
+		if window.has_area() and window.position.y<70. and window.position.x<100. and window.end.x<center.x-60.:
+			left=maxf(left,window.end.x+18.)
+	return left
+
+func _upper_slot(dim:Vector2,start:=92.)->Rect2:
+	var left:=_header_left()
+	var x:=clampf(center.x-dim.x*.5,left,span.x-dim.x-34.)
+	var box:=Rect2(Vector2(x,start),dim)
+	var limit:=center.y-42.
+	while box.end.y<=limit:
+		var next_y:=box.position.y
+		for window in _windows:
+			if window.grow(8.).intersects(box):next_y=maxf(next_y,window.end.y+8.)
+		if next_y==box.position.y:return box
+		box.position.y=next_y
+	return Rect2()
+
+func _bearing_reading(pos:Vector3,at_pin:bool)->Dictionary:
+	var delta:Vector3=pos-w.actor.position
+	var bearing:=fposmod(rad_to_deg(atan2(delta.x,-delta.z)),360.)
+	var turn:=wrapf(bearing-_az,-180.,180.)
+	var direction:=Vector2.UP.rotated(deg_to_rad(turn))
+	var cue:="Turn %s %d°"%["left" if turn<0. else "right",roundi(absf(turn))]
+	var metric:="%03d°   ·   %s"%[Sounding.bearing(delta),Sounding.distance(delta.length())]
+	if absf(delta.y)>8.:metric+="   ·   %+.0f m vertical"%delta.y
+	if absf(turn)<=12.:
+		cue="Straight ahead"
+		direction=Vector2.UP
+	elif absf(turn)>=168.:
+		cue="Turn around"
+		direction=Vector2.DOWN
+	if at_pin:
+		cue="At pin"
+		metric=Sounding.distance(delta.length())
+		direction=Vector2.ZERO
+	return {"text":metric+"   ·   "+cue,"direction":direction}
+
+func _scan_controls(focused:=true)->String:
+	# Resolve these at draw time so a switch of device or a remap updates the offer.
+	if sub.begins_with("Stock at "):
+		return "%s   ·   Hold %s + %s   Find stock"%[sub.get_slice("   ·   ",0),w.controls.hint("survey"),w.controls.scan_hint("stock")]
+	var bindings:=PackedStringArray([w.controls.hint("map")+"   Survey map"])
+	if w.returns.size()>1:
+		if w.controls.pad:
+			bindings.append("Hold %s + %s   Next contact"%[w.controls.hint("survey"),w.controls.scan_hint("next")])
+		else:
+			var prev:bool=w.controls.keys.find_key(KEY_BRACKETLEFT)==null
+			var next:bool=w.controls.keys.find_key(KEY_BRACKETRIGHT)==null
+			if prev and next:bindings.append("[ ]   Cycle")
+			elif prev:bindings.append("[   Previous contact")
+			elif next:bindings.append("]   Next contact")
+	if focused and not showing_receipt():bindings.append(w.controls.hint("back")+"   Clear focus")
+	return "   ·   ".join(bindings)
+
+func _bearings(focus:Dictionary,pin:Dictionary,shared:bool)->void:
+	if focus.is_empty() and pin.is_empty():return
+	var rows:Array[Dictionary]=[]
+	if not focus.is_empty():
+		var echo:Dictionary=w.readings.get(focus.id,{})
+		var title:String=w.item(focus.item)+"   ·   "+Sounding.NAMES.get(focus.kind,"Find")
+		if echo.get("depth",0.)>=.5:title+=" ↓%.0f m"%echo.depth
+		if shared:title+="   ·   Pinned"
+		var reading:=_bearing_reading(focus.pos,false)
+		if focus.kind in ["seam","sample"]:
+			var method:String=w.book.Seam.method(w,focus.item,true)
+			if method!="":reading.text+="   ·   "+method
+		rows.append({"title":title,"reading":reading,"ink":ok})
+	if not pin.is_empty() and not shared:
+		var here:bool=w.actor.position.distance_squared_to(pin.pos)<2.5*2.5
+		rows.append({"title":"Pin   ·   "+pin.name,"reading":_bearing_reading(pin.pos,here),"ink":warn})
+	var note:=_scan_controls() if not focus.is_empty() and duration>0. and _scan_notice else ""
+	var inset:=72.
+	var wide:=330.
+	for row in rows:
+		var row_width:=maxf(measure(row.title,24,strong),measure(row.reading.text,20))+inset
+		wide=maxf(wide,row_width)
+	wide=maxf(wide,measure(note,19)+38.)
+	wide=minf(minf(wide,630.),span.x-_header_left()-34.)
+	var lines:=wrap_text(note,19,wide-36.) if note!="" else PackedStringArray()
+	var box:=_upper_slot(Vector2(wide,60.*rows.size()+(lines.size()*24.+9. if not lines.is_empty() else 0.)))
+	if not box.has_area() and not lines.is_empty():
+		# The bearing remains when a hazard or a large caption takes the shortcut space.
+		lines.clear()
+		box=_upper_slot(Vector2(wide,60.*rows.size()))
+	if not box.has_area():return
+	_windows.append(box)
+	_plaque(box)
+	var p:=box.position+Vector2(56.,17.)
+	for i in rows.size():
+		var row:=rows[i]
+		if i>0:line(p-Vector2(42.,17.),Vector2(box.end.x-14.,p.y-17.),EDGE,1.)
+		var at:=p+Vector2(-27,13)
+		var dir:Vector2=row.reading.direction
+		if dir==Vector2.ZERO:_mark("pin",at,20.,row.ink)
+		else:chevron(at,dir,10.,row.ink,3.)
+		clipped(p,row.title,24,wide-inset,row.ink,strong)
+		clipped(p+Vector2(0,27),row.reading.text,20,wide-inset,CERAMIC)
+		p.y+=60.
+	if not lines.is_empty():
+		line(p-Vector2(42.,17.),Vector2(box.end.x-14.,p.y-17.),EDGE,1.)
+		for note_line in lines:
+			clipped(Vector2(box.position.x+18.,p.y),note_line,19,wide-36.,MUTED)
+			p.y+=24.
+
+func _bearing_marker(pos:Vector3,tint:Color,pin:bool)->void:
+	var camera:Camera3D=w.camera
+	if camera.is_position_behind(pos):return
+	var point:=camera.unproject_position(pos)/units
+	var viewport:=Rect2(24,92,span.x-48,span.y-144)
+	if not viewport.has_point(point):return
+	# Two nearly coincident markers get small leaders to their actual projections.
+	for offset in [Vector2.ZERO,Vector2(0,-34),Vector2(34,0),Vector2(-34,0)]:
+		var at:Vector2=point+offset
+		var area:=Rect2(at-Vector2.ONE*15.,Vector2.ONE*30.)
+		if not viewport.encloses(area):continue
+		if w.mining_t>0. and at.distance_to(center)<44.:continue
+		if offset!=Vector2.ZERO and _windows.any(func(other):return other.intersects(area.expand(point))):continue
+		if _used_markers.any(func(other):return other.intersects(area)):continue
+		_used_markers.append(area)
+		if offset!=Vector2.ZERO:line(point,at,Color(tint,.7),1.5)
+		# Open centres keep the actual scene and reticle visible through the marks.
+		for i in 4:
+			var a:=Vector2.UP.rotated(i*PI*.5+(0. if pin else PI*.25))
+			var corner:=at+a*13.
+			for side in [-1.,1.]:
+				var end:=corner+(a.rotated(side*PI*.75))*7.
+				line(corner,end,INK,4.)
+				line(corner,end,tint,2.)
+		return
+
+func _marker(pos:Vector3,label:String,tint:Color)->void:
 	var camera:Camera3D=w.camera
 	var rect:=Rect2(78,221,span.x-156,span.y-498)
 	var offset:Vector3=pos-camera.global_position
@@ -334,32 +495,20 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,cont
 		pt=pt.clamp(rect.position,rect.end)
 	var metric:=Sounding.distance(dist)
 	if absf(offset.y)>8:metric+="  %+.0f m"%offset.y
-	var s:=label+"   "+metric if selected or number==0 else metric
-	var strata:=""
-	var echo:Dictionary={}
+	var s:=label+"   "+metric
 	var wid:=measure(s,24,SMALL)+26.
-	if not contact.is_empty():
-		var to_ore:Vector3=contact.pos-w.actor.position
-		echo=w.readings.get(contact.id,{})
-		s="%03d°   %s"%[Sounding.bearing(to_ore),Sounding.distance(to_ore.length())]
-		var kind:String=Sounding.NAMES.get(contact.kind,"Find")
-		if contact.kind in ["seam","sample"]:
-			var method:String=w.book.Seam.method(w,contact.item,true)
-			if method!="":s+="   ·   "+method
-		strata=w.item(contact.item)+"  ·  "+kind
-		if contact.has("turn"):strata+="  ·  "+contact["turn"]
-		if echo.get("depth",0.)>=.5:strata+="  ↓%.0f m"%echo.depth
-		wid=maxf(measure(strata,27,strong),measure(s,24,SMALL)+36.)+74.
-	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,74 if strata else 44)
+	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,44)
 	var origin:=pt
 	# A pin takes precedence over cargo and scanner echoes. Reserve the
 	# whole label and symbol so points on the same bearing stay distinct.
 	var found:=false
 	for row in [0,1,-1,2,-2,3,-3,4,-4]:
-		pt.y=origin.y+row*(110. if strata else 84.)
+		pt.y=origin.y+row*84.
 		if pt.y<rect.position.y or pt.y>rect.end.y:continue
 		box.position.y=pt.y+23.
-		var zone:=box.expand(pt-Vector2(20,20)).expand(pt+Vector2(20,20)).grow(4)
+		var zone:=box.expand(pt-Vector2(20,20)).expand(pt+Vector2(20,20))
+		if outside:zone=zone.expand(pt+tip*27.).grow(8.)
+		else:zone=zone.grow(4.)
 		var crowded:=false
 		for used in _used_markers:
 			if used.intersects(zone):
@@ -374,56 +523,26 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,cont
 	elif pt!=origin:
 		line(origin,pt,Color(tint,.5),1.5)
 		draw_circle(origin,3.,tint)
-	var r:=17 if selected else 14
+	var r:=17
 	draw_circle(pt,r+3,INK)
 	for i in 4:
 		line(pt+Vector2.UP.rotated(i*PI/2)*r,pt+Vector2.RIGHT.rotated(i*PI/2)*r,tint,2.)
-	if strata:copy(pt,str(number+1),17,tint,strong,.5)
-	else:draw_circle(pt,3,tint)
+	draw_circle(pt,3,tint)
 	_plaque(box,GLASS,6.,false)
-	if strata:
-		Swatches.draw(self,contact.item,Rect2(box.position+Vector2(5,10),Vector2(54,54)))
-		copy(box.position+Vector2(66,12),strata,27,tint,strong)
-		copy(box.position+Vector2(66,44),s,24,CERAMIC,SMALL)
-		for bar in 3:
-			var height:=7.+bar*5.
-			draw_rect(Rect2(box.end-Vector2(32.-bar*8.,9.+height),Vector2(5.,height)),tint if bar<echo.get("confidence",0) else LIP.darkened(.55))
-	else:copy(box.get_center(),s,24,tint,SMALL,.5)
+	copy(box.get_center(),s,24,tint,SMALL,.5)
 
-func _markers()->void:
-	_used_markers.clear()
+func _markers(focus:Dictionary,pin:Dictionary,shared:bool)->void:
 	_used_markers.append_array(_windows)
+	# The map pin has priority, including when it is also the survey contact.
+	if not pin.is_empty() and not (w.actor.comfortable and pin.pos.distance_to(w.actor.position)>12.):
+		_bearing_marker(pin.pos+Vector3.UP*.4,warn,true)
+	if not focus.is_empty() and not shared:
+		_bearing_marker(focus.pos+Vector3.UP*.55,ok,false)
 	# Keep the cut progress ring and projection cursor clear of labels.
 	_used_markers.append(Rect2(center.x-.2*span.x,center.y-.18*span.y,.4*span.x,.36*span.y))
-	if not w.pilot.pin.is_empty():
-		var pin:Dictionary=w.pilot.pin
-		var delta:Vector3=pin.pos-w.actor.position
-		if w.actor.comfortable and delta.length()>12.:
-			# Preserve the heading while keeping labels off crew and fittings.
-			var bearing:=fposmod(rad_to_deg(atan2(delta.x,-delta.z)),360.)
-			var dir:=Vector2.UP.rotated(deg_to_rad(wrapf(bearing-_az,-180.,180.)))
-			var p:=Vector2(center.x-134.,107.)
-			draw_rect(Rect2(p-Vector2(28.,22.),Vector2(324.,38.)),SHADE)
-			chevron(p-Vector2(0,3)+dir*4.,dir,8.,warn,2.5)
-			clipped(p+Vector2(20.,3.),pin.name,24,220,PAPER,strong)
-			copy(p+Vector2(300.,3.),"%03d°"%posmod(roundi(bearing),360),24,warn,SMALL,1.)
-		else:_marker(pin.pos,pin.name,warn,0,true)
-	if not w.home_site.is_empty() and w.work.tool=="":
-		_marker(w.home_site.pos,"Hearth site",warn,0,true)
-	if w.pulse>0. or not w.focus.is_empty():
-		# One focused contact, with its turn; the rest stay in the survey list.
-		var f:Dictionary=w.focus
-		if not f.is_empty() and f.get("amount",1)!=0 and f.pos.distance_to(w.actor.position)>=6. and not is_same(f.id,w.pilot.pin.get("id")) and f.id!=w._held:
-			var fd:Vector3=f.pos-w.actor.position
-			var fdeg:=fposmod(rad_to_deg(atan2(fd.x,-fd.z)),360.)
-			var foff:=wrapf(fdeg-_az,-180.,180.)
-			var c:Dictionary=f.duplicate()
-			c["turn"]=("Turn left %d°" if foff<0. else "Turn right %d°")%absi(roundi(foff))
-			if absf(foff)<=12.:c["turn"]="Straight ahead"
-			_marker(f.pos+Vector3.UP*.55,f.name,ok,0,false,c)
-		if flashes and w.pulse>13.9:
-			var t:=15.-float(w.pulse)
-			draw_arc(center,25+t*400,0,TAU,100,Color(ok,clampf((1.-t)*.6,0.,.6)),2.,true)
+	if not w.home_site.is_empty():
+		if pin.is_empty() or pin.pos.distance_squared_to(w.home_site.pos)>1.:
+			_marker(w.home_site.pos,"Hearth site",warn)
 	var pinned:Variant=w.pilot.pin.get("id")
 	if _cargo_refresh<=0. or _case_count!=w.caches.size() or not is_same(_case_pin,pinned):
 		_cargo_labels=cargo_groups()
@@ -433,7 +552,7 @@ func _markers()->void:
 	for group in _cargo_labels:
 		var label:="Recovery" if group.rescue else "Cargo"
 		if group.count>1:label+=" ×%d"%group.count
-		_marker(group.pos+Vector3.UP*.6,label,ok if group.rescue else PAPER,0,true)
+		_marker(group.pos+Vector3.UP*.6,label,ok if group.rescue else PAPER)
 
 func cargo_groups()->Array:
 	# A row of dropped stacks used to fill the visor with identical labels.
@@ -519,7 +638,9 @@ func _ride_pin()->void:
 		else:
 			tint=ok
 			line2="Arrived" if guide.arrived else "Trail   /   "+metric
-	var panel:=Rect2(center.x-195.,89.,390.,70.)
+	var panel:=_upper_slot(Vector2(390.,70.))
+	if not panel.has_area():return
+	_windows.append(panel)
 	_plaque(panel)
 	var diff:=wrapf(target.bearing-_az,-180.,180.)
 	var dir:=Vector2.UP.rotated(deg_to_rad(diff))
@@ -542,10 +663,10 @@ func _ride_pin()->void:
 		line(pt+Vector2.UP.rotated(i*PI/2)*12,pt+Vector2.RIGHT.rotated(i*PI/2)*12,warn,2.)
 	draw_circle(pt,3,warn)
 
-func _compass()->void:
+func _compass(pin:Dictionary)->void:
 	var f:Vector3=-w.camera.global_basis.z
 	_az=fposmod(rad_to_deg(atan2(f.x,-f.z)),360.)
-	_heading(_az)
+	_windows.append(_heading(_az,_header_left(),pin))
 
 func _terminals()->void:
 	# Screen-space leaders stay legible in the translucent model, even at
@@ -583,8 +704,7 @@ func _terminals()->void:
 		draw_rect(box,tint,false,1.5)
 		copy(box.get_center(),label,22,tint,SMALL,.5,true)
 
-func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
-	var top:=y<center.y
+func _prompt(label:String,detail:String,ink:Color,y:float,top:=false)->void:
 	var compact:bool=span.x<1920.
 	var gutter:=minf(472. if top else 423.,span.x*.22)
 	var lead:=""
@@ -610,21 +730,16 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 		section="design"
 	elif not top and w.work.tool=="link":
 		icon=w.work.kind
-	if compact and _cap_h>0. and not corner and not top:
+	if compact and _cap_h>0. and not top:
 		if lead!="":label=lead+"   "+label
 		lead=""
 		icon=""
 	var keywidth:=maxf(54.,measure(lead,25,strong)+24.)+16. if lead!="" else 0.
 	var symbol:=65. if icon!="" else 0.
 	var strip:=symbol+keywidth+44.
-	var maxw:float=span.x-2.*gutter
-	var from_x:=34.
-	if top:
-		for window in _windows:
-			if window.position.y<120. and window.position.x<100. and window.has_area():
-				from_x=maxf(from_x,window.end.x+18.)
-		maxw=minf(maxw,span.x-from_x-34.)
-	if compact and _cap_h>0. and not corner and not top:maxw=span.x-34.-423.
+	var from_x:=_header_left() if top else 423.
+	var maxw:=minf(span.x-2.*gutter,span.x-from_x-34.)
+	if compact and _cap_h>0. and not top:maxw=span.x-from_x-34.
 	var width:=minf(maxw,maxf(360,maxf(measure(label,27,strong),measure(detail,24))+strip))
 	var lines:=PackedStringArray()
 	if detail!="":
@@ -637,29 +752,26 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 			lines=_text_lines[key]
 	var step:float=26.0 if compact else 29.0
 	var gap:float=6.0 if compact else 14.0
-	var extra:=maxi(0,mini(lines.size(),5)-1)*step
-	if compact and _cap_h>0. and not corner and not top:
-		var band:float=_dock-4.-(center.y+span.y*.18)
-		if detail!="" and (92.0+extra)+gap+_cap_h>band and 68.0+gap+_cap_h<=band:
-			detail=""
-			lines=PackedStringArray()
-			extra=0
-		if (92.0 if detail!="" else 68.0)+extra+gap+_cap_h>band:return
-	var boxh:float=((92.0 if compact else 98.0)+extra) if detail!="" else 68
-	if not top and not corner:
-		y=minf(y,_dock-4.-gap-_cap_h-boxh)
-		y=maxf(y,center.y+span.y*.18)
-	var box:=Rect2(center.x-width*.5,y,width,boxh)
-	if not top and not corner and box.position.x<423. and box.end.y>span.y-187.:
-		box.position.x=minf(423.,span.x-34.-width)
-	# Urgent notices take the upper-right corner instead of the aim.
-	if top:box.position.x=maxf(from_x,box.position.x)
-	if corner:
-		box.position=Vector2(span.x-34.-width,30.)
-		if box.position.x<center.x+320.:box.position.y=102.
+	var bottom:=_dock-4.-(gap+_cap_h if _cap_h>0. else 0.)
+	var aim_clear:=center.y+span.y*.18
+	var detail_y:=31. if top else 38.
+	var body_height:=76. if top else 92. if compact else 98.
+	var count:=mini(lines.size(),5)
+	if not top:
+		count=clampi(1+floori((bottom-aim_clear-body_height)/step),0,count)
+	var boxh:=body_height+step*(count-1) if count>0 else 56. if top else 68.
+	var box:Rect2
+	if top:
+		box=_upper_slot(Vector2(width,boxh),y)
+		if not box.has_area() and count>0 and _urgent(label):
+			count=0
+			box=_upper_slot(Vector2(width,56.),y)
+		if not box.has_area():return
+	else:
+		var x:=clampf(center.x-width*.5,from_x,span.x-width-34.)
+		box=Rect2(x,minf(maxf(y,aim_clear),bottom-boxh),width,boxh)
 	_windows.append(box)
 	if not top:_bubble_top=minf(_bubble_top,box.position.y)
-	if not top and not corner:_bubble_bottom=maxf(_bubble_bottom,box.end.y)
 	_plaque(box,Color("10191ff5"))
 	var p:=box.position+Vector2(22,27)
 	if lead!="":
@@ -679,8 +791,8 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	var title_size:=27
 	while title_size>20 and measure(label,title_size,strong)>width-strip:title_size-=1
 	clipped(p,label,title_size,width-strip,ink,strong)
-	for i in mini(lines.size(),5):
-		clipped(p+Vector2(0,38+step*i),lines[i],24,width-strip,TEXT)
+	for i in count:
+		clipped(p+Vector2(0,detail_y+step*i),lines[i],24,width-strip,TEXT)
 
 func _trailer_image()->void:
 	# The cab's screen sits below the horizon and can be cropped as pitch
@@ -748,6 +860,9 @@ func _approach()->void:
 		copy(Vector2(x-measure(unit,24)-10,y+14),value,36,PAPER,SMALL,1.)
 
 func _draw()->void:
+	if capturing:cap_texts.clear()
+	_windows.clear()
+	_used_markers.clear()
 	if not w or not w.live or w.book.visible or w.map.visible:return
 	# Protect the secondary type on sub-630-line windows. The player's
 	# scale and our ordinary narrow-window fit still apply independently.
@@ -760,9 +875,19 @@ func _draw()->void:
 		w.port.draw(self)
 		return
 	if minimal or w.wheel.visible:return
-	_windows.clear()
 	var seated:bool=w.freight.train!=0
 	var on_foot:bool=not w.freight.riding and not w.work.mast
+	var advancing:bool=w.fast>0
+	var navigating:bool=on_foot and not advancing and w.work.tool=="" and not w.work.remote
+	var focus:=_survey_focus() if navigating else {}
+	var pin:Dictionary=w.pilot.pin if w.pilot.pin.has("pos") else {}
+	var shared:bool=not focus.is_empty() and is_same(focus.id,pin.get("id"))
+	var local:bool=w.prompt!=""
+	if w.prompt.ends_with("   /   Fabricating") and (not focus.is_empty() or not pin.is_empty() or guidance==2 and not w.sandbox):local=false
+	if navigating and flashes and w.pulse>13.9:
+		# The sweep is scene feedback. The instrument faces cover its arc.
+		var t:=15.-float(w.pulse)
+		draw_arc(center,25+t*400,0,TAU,100,Color(ok,clampf((1.-t)*.6,0.,.6)),2.,true)
 	if seated:
 		_windows.append(RailBoard.draw(self))
 	else:
@@ -770,8 +895,10 @@ func _draw()->void:
 		# Goal upper left, thin compass across the top; coordinates, the key
 		# directory and the parts list live in Orders/checklist, not here.
 		if showing_receipt():_windows.append(MissionPlate.receipt(self,w.career.era))
-		elif w.welcome_delay<=0.:_windows.append(_programme(w.career.name_for(),guidance))
-		_compass()
+		elif not advancing and w.welcome_delay<=0.:
+			var advice:=_goal_advice(focus,local) if guidance==2 else ""
+			_windows.append(_programme(w.career.name_for(),guidance,advice))
+		if not advancing:_compass({} if navigating else pin)
 		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals()
 		_windows.append(instruments)
 		if w.freight.driving:
@@ -783,15 +910,21 @@ func _draw()->void:
 	if bar.has_area():_windows.append(bar)
 	var dock:=bar.position.y-12. if bar.has_area() else span.y-34.
 	_bubble_top=dock
-	_bubble_bottom=0.
 	_dock=dock
-	_cap_h=0.
-	var cpad:float=8.0 if span.x<1920. else 24.0
-	var cgap:float=6.0 if span.x<1920. else 14.0
-	if radio_t>0 and subtitles:
-		var cpx:=roundi(21*caption_scale)
-		_cap_h=wrap_text(caption,cpx,(minf(808.,span.x-34.-423.-28.) if span.x<1920. else minf(808.,span.x*.56))).size()*cpx*1.22+cpad
-	if w.fast>0:
+	var compact:=span.x<1920.
+	var cpad:=8. if compact else 24.
+	var cgap:=6. if compact else 14.
+	var cpx:=roundi(21*caption_scale)
+	var c_left:=maxf(423. if compact else 34.,_header_left())
+	var cwide:=minf(808. if compact else minf(808.,span.x*.56),span.x-c_left-62.)
+	var caption_lines:=wrap_text(caption,cpx,cwide) if radio_t>0. and subtitles and caption!="" else PackedStringArray()
+	var caption_height:=caption_lines.size()*cpx*1.22+cpad if not caption_lines.is_empty() else 0.
+	var field_caption:bool=caption_height>0. and not advancing and w.work.tool!=""
+	var action:bool=advancing or (not seated and local) or (on_foot and (w.actor.line_blocked>0. or w.actor.pipe_contact>0. or w.actor.crouched or w.actor.tucked))
+	var action_height:=92. if compact else 98.
+	var upper_caption:=field_caption or (action and caption_height>dock-4.-cgap-center.y-span.y*.18-action_height)
+	_cap_h=0. if upper_caption else caption_height
+	if advancing:
 		var mode:="Grid watch" if w.daylight.supervision.enabled else "Shift"
 		if w._service_shift:mode="Pad %03d"%w._service_watch.pad
 		_prompt("%s   ×%d   ·   "%[mode,w.fast]+w.daylight.time_text(w._advance),w.controls.hint("use")+"   Return to real time",warn,dock-90)
@@ -806,8 +939,10 @@ func _draw()->void:
 		var height:=rows.size()*px*1.3+16.
 		var width:=minf(span.x-846.,measure(footer,px,SMALL)+38.)
 		var box:=Rect2(center.x-width*.5,dock-height,width,height)
+		_windows.append(box)
 		_plaque(box,GLASS,6.,false)
 		paragraph(Vector2(center.x,box.position.y+8+px*.65),footer,px,span.x-870.,CERAMIC,SMALL,1.3,.5)
+		_dock=box.position.y
 		_prompt(w.work.title,w.work.subtitle,warn if w.work.problem!="" else ok,box.position.y-93.)
 	elif w.actor.line_blocked>0. and on_foot:
 		var line:="Cable" if w.actor.overhead_cable else "Pipe"
@@ -815,43 +950,49 @@ func _draw()->void:
 	elif w.actor.pipe_contact>0. and not w.actor.crouched and on_foot:
 		var line:="cable" if w.actor.overhead_cable else "pipe"
 		_prompt(w.controls.hint("slow")+"   Duck under "+line,"Hold Precision and walk forward",warn,dock-90)
-	elif w.prompt!="" and not seated:
-		# The one contextual action sits just under the aim, not in the dock.
-		_prompt(w.prompt,w.detail,PAPER,center.y+215.)
+	elif local and not seated:
+		var title:String=w.prompt
+		var detail:String=w.detail
+		var use:String=w.controls.hint("use")+"   "
+		if not w._resource.is_empty():
+			if title.begins_with(use+"Mine   /   "):
+				title=use+"Hold to mine   ·   "+w.item(w._resource.item)
+				detail=detail.replace("   ·   Hold to extract","")
+			elif title.begins_with(use+"Recover   /   "):
+				title=use+"Hold to recover   ·   "+w.item(w._resource.item)
+				detail=detail.replace("   ·   Hold to extract","")
+		_prompt(title,detail,PAPER,center.y+215.)
 	elif w.actor.tucked and on_foot:
 		_prompt("Knees tucked","Move clear before standing",PAPER,dock-90)
 	elif w.actor.crouched and on_foot:
 		_prompt("Crouched","Move clear and release Precision to stand",PAPER,dock-90)
 	var repeated:bool=w.work.tool!="" and ((headline=="Cannot place" and w.work.problem==sub) or headline=="First breath")
 	if headline=="Installed" and w.work.installed and w.work.tool=="place":repeated=true
-	var field_caption:bool=_cap_h>0. and w.work.tool!=""
-	if duration>0 and not repeated and not field_caption:
-		var compact_pin:bool=not w.work.remote and not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
-		_prompt(headline,sub,warn if w.work.problem!="" else ok,172. if compact_pin or seated else 102.,w.work.problem!="" or headline in ["Cannot place","Too low","Blocked"])
-	if radio_t>0 and subtitles:
-		var px:=roundi(21*caption_scale)
-		var cwide:float=minf(808.,span.x-34.-423.-28.) if span.x<1920. else minf(808.,span.x*.56)
-		var width:=cwide
-		var height:=wrap_text(caption,px,width).size()*px*1.22+cpad
-		var dy:=dock-4.-height
-		if field_caption:
-			# The live quote and Confirm hint occupy the bottom of the visor.
-			# Keep the radio above the crosshair without masking either of them.
-			dy=maxf(92.,minf(center.y-64.,_bubble_top-cgap)-height)
-		elif _bubble_bottom>0. and _bubble_bottom+cgap+height<=dock-4.:dy=_bubble_bottom+cgap
-		var cbox_x:float=423. if span.x<1920. else center.x-width*.5-14.
-		var subtitles_box:=Rect2(cbox_x,dy,width+28.,height)
+	if caption_height>0.:
+		var dy:=dock-4.-caption_height
+		if upper_caption:dy=maxf(92.,minf(center.y-64.,_bubble_top-cgap)-caption_height)
+		var x:=clampf(center.x-cwide*.5-14.,c_left,span.x-cwide-62.)
+		var subtitles_box:=Rect2(x,dy,cwide+28.,caption_height)
 		_windows.append(subtitles_box)
 		_plaque(subtitles_box,DARK)
-		paragraph(Vector2(subtitles_box.position.x+14.+width*.5,dy+cpad*.5+px*.61),caption,px,width,PAPER,null,1.22,.5)
-	if not w.freight.riding:
+		for i in caption_lines.size():
+			copy(Vector2(subtitles_box.get_center().x,dy+cpad*.5+cpx*(.61+1.22*i)),caption_lines[i],cpx,PAPER,null,.5)
+	var urgent:=_urgent(headline)
+	if duration>0. and urgent and not repeated:
+		_prompt(headline,sub,warn,92.,true)
+	if navigating:_bearings(focus,pin,shared)
+	if duration>0. and not advancing and not urgent and not repeated and not field_caption:
+		if not _scan_notice:_prompt(headline,sub,ok,92.,true)
+		elif navigating and not _scan_had_focus:
+			_prompt("No "+w.item(w.pilot.preferred).to_lower()+" returns",_scan_controls(false),ok,92.,true)
+	if not w.freight.riding and not advancing:
 		if w.work.tool=="":
-			if not w.work.remote:_markers()
+			if navigating:_markers(focus,pin,shared)
 			draw_circle(center,4.5,INK)
 			draw_circle(center,2.3,PAPER)
 		else:
 			_terminals()
 			draw_arc(center,7,0,TAU,20,INK,4.)
 			draw_arc(center,7,0,TAU,20,PAPER,2.)
-	if w.mining_t>0:
+	if w.mining_t>0. and not advancing:
 		draw_arc(center,25,-PI*.5,TAU*w.mining_t-PI*.5,48,ok,4.)

@@ -7,9 +7,18 @@ const Sheet:=preload("res://scripts/frontier/ui/assembly_sheet.gd")
 const Tools:=preload("res://scripts/frontier/ui/tool_plate.gd")
 const Library:=preload("res://scripts/frontier/ui/blueprint.gd")
 const Hotbars:=preload("res://scripts/frontier/ui/shortcut_sheet.gd")
+const Folio:=preload("res://scripts/frontier/ui/folio.gd")
+
+static func reconcile_part(b)->void:
+	# Search rebuilds the rows without calling choose(). Don't leave Enter
+	# bound to a part of the old design after the result list changes.
+	if b.page!="build" or not b.context.has("cost_item"):return
+	var bill:Dictionary=b.current().get("details",{}).get("bill",{})
+	if b.searching or not bill.has(b.context.cost_item):b.context.erase("cost_item")
 
 static func draw(b)->bool:
 	if b.page not in ["build","tools","hotbar","links","earth","blueprints","selection","template"]:return false
+	reconcile_part(b)
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.01,.015,.02,.65))
 	var dim:=Vector2(minf(1812.,b.span.x-48.),minf(1010.,b.span.y-54.)).floor()
 	var body:=Rect2((b.center-dim*.5).round(),dim)
@@ -68,8 +77,8 @@ static func _index(b,r:Rect2)->void:
 	if build and not b.context.has("assign_slot"):
 		Hotbars.strip(b,Rect2(area.position.x,area.end.y-110.,area.size.x,117.))
 		area=area.grow_individual(0,0,0,-126.)
-	if build:
-		var width:=clampf(area.size.x*.348,187.,222.)
+	if build and not b.tabs.is_empty():
+		var width:=clampf(area.size.x*.37,220.,230.)
 		_rail(b,Rect2(area.position,Vector2(width,area.size.y)))
 		area=area.grow_individual(-width-17.,0,0,0)
 	if not build and b.tabs:
@@ -88,7 +97,7 @@ static func _index(b,r:Rect2)->void:
 		return
 	var name:String=b.tabs[b.tab] if b.tabs.size()>0 else b.section
 	if b.query!="":name="Matches"
-	var annotation:="Designs" if build else name
+	var annotation:="Matches" if build and b.query!="" else "Designs" if build else name
 	var count:="%02d / %02d"%[b.selected+1,b.rows.size()] if b.rows else "0"
 	var inspect:bool=b.page in ["earth","links"] and b.rows.size()>1
 	D.fit(b,area.position+Vector2(8.,17.),annotation,23,area.size.x-(212. if inspect else 100.),D.SILVER)
@@ -108,7 +117,7 @@ static func _index(b,r:Rect2)->void:
 	_foot(b,Rect2(inner.position.x,r.end.y-57.,inner.size.x,47.))
 
 static func _search(b,r:Rect2)->void:
-	b.area(r,"search")
+	b.area(r.grow_individual(0,0,-53. if b.query!="" else 0.,0),"search")
 	var active:bool=b.searching or b.hovered=="search"
 	if active:b.draw_rect(r,D.LIFT)
 	D.rule(b,Vector2(r.position.x,r.end.y-2.),r.size.x,D.ORANGE if active else D.STEEL,2.)
@@ -128,30 +137,59 @@ static func _search(b,r:Rect2)->void:
 static func _rail(b,r:Rect2)->void:
 	b.tab_area=r
 	var count:int=b.tabs.size()
-	var top:=r.position+Vector2(0.,17.)
-	b.copy(top,"Group",22,D.SILVER)
+	var scale:=Folio.pixel_scale(b)
+	var row_gap:=2./scale
+	var minimum:=35./scale
+	var header:=54.
+	var available:=r.size.y-header
+	var page_size:=count
+	if count*(minimum+row_gap)>available:
+		var capacity:=maxi(1,floori((available-minimum-row_gap)/(minimum+row_gap)))
+		# Balance the pages so the last one does not strand a few groups.
+		var pages:=ceili(float(count)/capacity)
+		page_size=ceili(float(count)/pages)
+	var paged:=page_size<count
+	var first:int=b.tab-posmod(b.tab,page_size)
+	var end:=mini(first+page_size,count)
+	var height:=available/page_size-row_gap
+	if paged:height=minf(40./scale,available/(page_size+1)-row_gap)
+	var top:=r.position+Vector2(0.,25.)
+	var heading:="%d–%d of %d"%[first+1,end,count] if paged else "Groups"
+	D.fit(b,top,heading,24,r.size.x-107.,D.SILVER)
 	for i in 2:
 		var id:="prev_tab" if i==0 else "next_tab"
-		var p:=Vector2(r.end.x-87.+43.*i,top.y)
-		var tile:=Rect2(p-Vector2(5.,23.),Vector2(42.,46.))
+		var tile:=Rect2(r.end.x-102.+52.*i,r.position.y,50.,50.)
+		var p:=tile.position+Vector2(4.,25.)
 		b.area(tile,id)
-		if b.hovered==id:b.draw_rect(tile,D.ORANGE)
+		if b.hovered==id:b.draw_rect(tile,D.STEEL)
 		var key:=("LB" if i==0 else "RB") if b.inputs.pad else ("Q" if i==0 else "E")
 		D.key(b,p,key,true)
-	var step:=(r.size.y-49.)/count
-	for i in count:
-		var tile:=Rect2(r.position.x,r.position.y+49.+step*i,r.size.x,step)
+	var px:=clampi(roundi(15./scale),26,30)
+	for i in range(first,end):
+		var tile:=Rect2(r.position.x,r.position.y+header+(height+row_gap)*(i-first),r.size.x,height)
 		var id:="tab/"+str(i)
 		var active:bool=i==b.tab and b.query.is_empty()
 		var hot:bool=b.hovered==id
 		b.area(tile,id)
-		if hot or active:b.draw_rect(tile,D.STEEL if hot else D.LIFT)
+		b.draw_rect(tile,D.STEEL if hot else D.LIFT if active else D.DARK.lightened(.027))
 		if active:b.draw_rect(Rect2(tile.position,Vector2(5.,tile.size.y)),D.ORANGE)
 		var y:=tile.get_center().y
 		var ink:=D.LIGHT if active or hot else D.SILVER
-		var mark:String=b.tabs[i].to_lower()
-		D.Marks.draw(b,mark,Rect2(tile.position.x+10.,y-13.,26.,26.),ink)
-		D.fit(b,Vector2(tile.position.x+43.,y),b.tabs[i],22,tile.size.x-47.,ink,b.strong if active else null)
+		var group:String=b.tabs[i]
+		var mark:="sites" if group=="First line" else group.to_lower()
+		var label:="Unlocked" if group=="Available" else group
+		D.Marks.draw(b,mark,Rect2(tile.position.x+8.,y-13.,26.,26.),ink)
+		D.fit(b,Vector2(tile.position.x+39.,y),label,px,tile.size.x-44.,ink,b.strong if active else null)
+	if paged:
+		# The next page opens on its first category through normal tab input.
+		var target:=end if end<count else 0
+		var id:="tab/"+str(target)
+		var tile:=Rect2(r.position.x,r.position.y+header+(height+row_gap)*page_size,r.size.x,height)
+		b.area(tile,id)
+		b.draw_rect(tile,D.STEEL if b.hovered==id else D.LIFT)
+		b.draw_rect(tile,D.STEEL,false,1.7)
+		D.fit(b,tile.get_center()-Vector2.RIGHT*10.,"Next page" if target else "First page",px,tile.size.x-45.,D.LIGHT,b.strong,.5)
+		b.chevron(Vector2(tile.end.x-19.,tile.get_center().y),Vector2.RIGHT if target else Vector2.LEFT,6.,D.LIGHT,2.4)
 
 static func _entries(b,r:Rect2)->void:
 	if b.Shortcuts.editor(b):
@@ -273,14 +311,21 @@ static func _foot(b,r:Rect2)->void:
 		return
 	var vertical:="D-pad" if pad else "↑ ↓"
 	var labels:=[[vertical,"Select",Vector2.UP]]
+	var part:bool=b.page=="build" and b.context.has("cost_item")
+	var verb:String=b.current().get("verb","")
+	var preview:bool=b.page=="build" and verb=="Preview"
+	if part:
+		var action:=Sheet.part_action(b,b.context.cost_item)
+		labels=[["D-pad" if pad else "← →","Part",Vector2.RIGHT],["A" if pad else "Enter",action],["B" if pad else "Esc","Design"]]
 	if b.Shortcuts.editor(b):labels=[[vertical,"Slot",Vector2.UP],["D-pad" if pad else "← →","Bar",Vector2.RIGHT]]
 	if b.page in ["earth","links"]:
 		labels=[[vertical,"Inspect",Vector2.UP]] if b.rows.size()>1 else []
-		labels.append(["A" if pad else "Click",b.current().verb])
-	if b.tabs.size()>1:labels.append(["LB RB" if pad else "Q E","Group" if b.page=="build" else "Tab"])
+		labels.append(["A" if pad else "Click",verb])
+	if not part and b.tabs.size()>1:labels.append(["LB RB" if pad else "Q E","Group" if b.page=="build" else "Tab"])
 	if b.page=="tools" and b.tab==0 and b.current().id not in ["reset","defaults","view"]:
 		labels.append(["D-pad" if pad else "← →","Adjust",Vector2.RIGHT])
-	elif not b.Shortcuts.editor(b) and b.page not in ["links","earth"] and b.current().get("verb","")!="":labels.append(["A" if pad else "Enter",b.current().verb])
+	elif not part and not preview and not b.Shortcuts.editor(b) and b.page not in ["links","earth"] and verb!="":
+		labels.append(["A" if pad else "Enter",verb])
 	var compact:=r.size.x<520.
 	var spacing:=13. if compact else 27.
 	var px:=20 if compact else 21
