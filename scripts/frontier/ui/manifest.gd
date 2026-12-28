@@ -285,10 +285,9 @@ func draw(b,r:Rect2)->void:
 		var box:=Rect2(at,step-Vector2.ONE*7.)
 		if b.top+i>=start+stacks:
 			if stacks:
-				b.draw_rect(box,Color("151f23"))
-				var p:=box.get_center()
-				b.line(p-Vector2(10,0),p+Vector2(10,0),S.KEY,1.4)
-				b.line(p-Vector2(0,10),p+Vector2(0,10),S.KEY,1.4)
+				# Free space reads as an empty bed, never as a slot waiting for a part.
+				b.draw_rect(box,Color("11191d"))
+				continue
 			continue
 		_tile(b,box,b.top+i,pack,local,outgoing)
 	if not stacks:
