@@ -810,9 +810,10 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	for k in recipe.get("outputs",{}):
 		out_k=str(k)
 		break
+	# Usable tray fill is the product stock against the machine's shared local buffer.
 	var fill:float=0.
 	if out_k!="":
-		fill=clampf(float(m.stock.get(out_k,0))/maxf(1.,float(recipe.outputs[out_k])),0.,1.)
+		fill=clampf(float(m.stock.get(out_k,0))/maxf(1.,float(m.capacity)),0.,1.)
 	# Tray cue sits inside the output-tray part outline (half-height 15 U min).
 	b.draw_rect(Rect2(tray_p.x-22.,tray_p.y-6.,44.,12.),Color("1b2a30"))
 	if fill>0.005:
