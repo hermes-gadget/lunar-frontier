@@ -90,6 +90,11 @@ static func field_step(w:Node,item:String,have:Dictionary,bill:Dictionary)->Arra
 	if short.is_empty():return [goal,action+"   "+("Resume " if w.resume_recipe==key else "Craft ")+w.item(item)]
 	if short.has(w.pilot.preferred) and w.resume_recipe==key:
 		return [goal,scan_text(w,w.pilot.preferred)]
+	if short.size()==1:
+		var part:String=short.keys()[0]
+		if part in ["ore","basalt","silica"]:
+			if w.pilot.preferred==part and not w.wheel.seam:return [goal,scan_text(w,part)]
+			return [goal,action+"   Craft   ·   Find "+w.item(part)]
 	return [goal,action+"   Choose ingredient to scan"]
 
 static func foundations(w:Node)->Array:

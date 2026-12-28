@@ -75,12 +75,15 @@ func choose(i:int)->void:
 		message=""
 	super.choose(i)
 
+func location()->Array:
+	return [page,context,tab,selected,top,query,current().get("id",""),note_index]
+
 func open(which:String,args:Dictionary={},nested:=false)->void:
 	if lettering.active:lettering.close(self)
 	if visible:_remember()
 	# The simulation keeps running while a child screen is open. Store the
 	# parent's stable key as well as a fallback position for a vanished row.
-	if nested and visible:history.append([page,context,tab,selected,top,query,current().get("id",""),note_index])
+	if nested and visible:history.append(location())
 	else:history.clear()
 	page=which
 	context=args

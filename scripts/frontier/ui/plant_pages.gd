@@ -1,4 +1,5 @@
 extends RefCounted
+const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 var chain:=preload("res://scripts/frontier/ui/order_tree.gd").new()
 const Check:=preload("res://scripts/frontier/ui/machine_check.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
@@ -353,11 +354,14 @@ func populate(b)->void:
 				var info:String="Using stock\n"+w.goods(plan.used)+"\n\nStill needed\n"+w.goods(plan.missing)+"\n\nProcess energy    %.2f kWh"%(plan.kw_seconds/3600.)
 				if not plan.unavailable.is_empty():info+="\nSome ingredients need a discovery or a later era."
 				b.row("bill","Field recipes first" if portable else "Production plan",summary,info,action,"Auto select" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan})
-				chain.rows(b,plan,local)
+				var first_home:bool=not w.sandbox and w.career.era==0 and b.context.get("design")=="hearth"
+				if not first_home:chain.rows(b,plan,local)
 				for k in plan.missing:
 					var raw:bool=k in w.net.book.RAW
 					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
-					b.row("scan/"+k,w.item(k),"×"+str(plan.missing[k]),note,"Scan" if raw else "Index","Find stock")
+					var scan_name:String="Scan   /   "+w.item(k) if first_home and raw else w.item(k)
+					b.row("scan/"+k,scan_name,"×"+str(plan.missing[k]),note,"Scan" if raw else "Index","Find stock")
+				if first_home:chain.rows(b,plan,local)
 				if b.context.has("packing"):
 					b.row("packing","Edit packing list","Buildings and supplies","Review quantities or load your equipment here.","Open list")
 				elif b.context.has("design") or b.context.has("item"):
@@ -577,9 +581,7 @@ func invoke(b,k:String,aux:bool)->void:
 				b.child("plan",{"item":key,"n":goals.get(key,1)})
 				return
 			if key in w.net.book.RAW:
-				b.close()
-				w.pilot.preferred=key
-				w.scan()
+				scan_bill(b,key)
 			else:b.child("catalog")
 		"grid":
 			if aux:_pin(b,int(k))
@@ -597,6 +599,26 @@ func invoke(b,k:String,aux:bool)->void:
 			else:
 				b.close()
 				w.inspect(uid)
+
+func scan_bill(b,key:String)->void:
+	var w:Node=b.w
+	if key not in w.net.book.RAW:return
+	if not w.sandbox and w.career.era==0 and b.context.get("design")=="hearth":
+		# A mineral can feed more than one unfinished part. Prefer the
+		# operator's current recipe, then use the order shown on the bill.
+		var stock:=Job.stock(w)
+		var due:=Job.hearth(w)
+		for part in [w.job_part]+due.keys():
+			if not due.has(part) or due[part]<=stock.get(part,0)+Job.pending(w,part):continue
+			var method:=Job.recipe(w,part)
+			if method!="" and key in w.net.recipes[method].inputs:
+				w.scan_for_recipe(key,method,true)
+				return
+	b.close()
+	w.pilot.preferred=key
+	w.focus={}
+	w.wheel.seam=false
+	w.scan()
 
 func _identify(b,p:Dictionary,paintable:bool)->void:
 	var display:String=b.w.works.site_name(p.id)

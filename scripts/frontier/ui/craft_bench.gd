@@ -72,7 +72,7 @@ static func draw(b)->void:
 	if b.tab==3:
 		_batch(b,w,Rect2(left,y+18.,right-left,span.y-y-18.-m-56.))
 	else:
-		var strip:=Rect2(left,y+10.,right-left,66.)
+		var strip:=Rect2(left,y+10.,right-left,90.)
 		_strip(b,w,strip)
 		_bench(b,w,Rect2(left,strip.end.y+8.,right-left,span.y-strip.end.y-8.-m-56.))
 	_footer(b,Rect2(left,span.y-m-50.,right-left,50.))
@@ -99,7 +99,7 @@ static func _strip(b,w:Node,area:Rect2)->void:
 			b.copy(box.get_center(),"◀" if d<0 else "▶",24,TEXT if enabled else EDGE,b.strong,.5)
 		area=area.grow_individual(-65,0,-65,0)
 	var visible:=mini(count,limit)
-	var tw:float=minf(270.,(area.size.x-gap*(visible-1))/visible)
+	var tw:float=minf(348. if b.tab==0 else 295.,(area.size.x-gap*(visible-1))/visible)
 	for i in range(first,mini(count,first+visible)):
 		var e:Dictionary=b.rows[i]
 		var box:=Rect2(area.position.x+(i-first)*(tw+gap),area.position.y,tw,area.size.y)
@@ -107,15 +107,20 @@ static func _strip(b,w:Node,area:Rect2)->void:
 		b.area(box,id,i)
 		var on:bool=i==b.selected
 		var hot:bool=b.hovered==id
-		b.draw_rect(Rect2(box.position.x,box.position.y+14.,box.size.x,box.size.y-14.),DEEP if not (on or hot) else LIFTED)
-		if on:b.draw_rect(Rect2(box.position.x,box.position.y+14.,4.,box.size.y-14.),SELECTED)
+		b.draw_rect(box,DEEP if not (on or hot) else LIFTED)
+		if on:b.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),SELECTED)
+		if hot:b.draw_rect(box,TEXT,false,2.)
 		var part:String=w.net.recipes[e.id].outputs.keys()[0]
-		Art.specimen(b,part,Vector2(box.position.x+32.,box.position.y+42.),34.)
-		D.fit(b,Vector2(box.position.x+52.,box.position.y+36.),e.name,18,tw-58.,TEXT,b.strong)
+		var full:bool=tw>=270.
+		var offset:=80. if full else 54.
+		Art.specimen(b,part,Vector2(box.position.x+offset*.53,box.get_center().y),64. if full else 42.)
+		D.fit(b,Vector2(box.position.x+offset,box.position.y+30.),e.name,23,tw-offset-9.,TEXT,b.strong,0.,17)
 		var readout:String=e.readout
 		if w.ops.forge.get("key","")==e.id:readout="MAKING"
 		elif w.ops.receipt.get("key","")==e.id:readout="Complete" if _satisfied(w,part) else "Delivered"
-		D.fit(b,Vector2(box.position.x+52.,box.position.y+54.),readout,16,tw-58.,RUN if readout=="MAKING" or readout=="Complete" else SECOND,null)
+		elif b.tab==0 and not w.sandbox and w.career.era==0:
+			readout=" + ".join(w.net.recipes[e.id].inputs.keys().map(func(k):return w.item(k)))
+		D.fit(b,Vector2(box.position.x+offset,box.position.y+62.),readout,20,tw-offset-9.,RUN if readout=="MAKING" or readout=="Complete" else SECOND,null,0.,16)
 
 static func _satisfied(w,part:String)->bool:
 	var need:int=Job.parts(w).get(part,0)
@@ -434,7 +439,12 @@ static func _batch(b,w:Node,area:Rect2)->void:
 	D.fit(b,cancel.get_center(),"Cancel batch",24,216.,SECOND,b.strong,.5)
 
 static func _footer(b,box:Rect2)->void:
-	if b.message=="":return
+	if b.message=="":
+		if b.tab!=3 and b.rows.size()>1:
+			var cue:="D-pad ↑ ↓    Change recipe" if b.inputs.pad else "↑ ↓    Change recipe    ·    Or click a part above"
+			if not b.w.sandbox and b.w.career.era==0:cue+="        Select an ingredient in the recipe to scan for it."
+			D.fit(b,box.position+Vector2(0,box.size.y*.5),cue,22,box.size.x,SECOND,b.strong)
+		return
 	b.draw_rect(box,LIFTED)
 	b.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),ORANGE)
 	var lines:PackedStringArray=b.wrap_text(b.message,20,box.size.x-28.)

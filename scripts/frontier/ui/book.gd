@@ -100,6 +100,11 @@ func design_plan()->void:
 		else:child("plan",{"design":kit.kind,"n":maxi(1,kit._active.size()) if not kit.anchor.is_empty() else 1})
 
 func accept(id:String="",point:=Vector2.ZERO)->void:
+	if page=="plan" and id.begins_with("bill_scan/"):
+		var item:=id.trim_prefix("bill_scan/")
+		if current().get("id")=="bill" and current().details.plan.missing.get(item,0)>0:
+			maker.scan_bill(self,item)
+		return
 	if page=="outlines" and id.begins_with("cell/"):
 		SitePlans.cell(self,id.substr(5).to_int())
 		return

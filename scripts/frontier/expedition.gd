@@ -596,11 +596,12 @@ func shortcuts()->Array:
 	if work.mast:return [["build",catalogue],["camera","Leave mast"]]
 	return [["survey","Scan  /  hold"],["wheel","Field kit"],["build","Build"],["log","Orders"]]
 
-func scan_for_recipe(item_id:String,recipe_id:String)->void:
+func scan_for_recipe(item_id:String,recipe_id:String,from_bill:=false)->void:
 	if net.recipes.get(recipe_id,{}).get("maker")!="field":return
 	job_part=net.recipes[recipe_id].outputs.keys()[0]
 	resume_recipe=recipe_id
 	_recipe_path=book.history.duplicate(true)
+	if from_bill:_recipe_path.append(book.location().duplicate(true))
 	book.close()
 	pilot.preferred=item_id
 	wheel.seam=false

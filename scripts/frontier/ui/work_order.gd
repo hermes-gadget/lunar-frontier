@@ -232,6 +232,36 @@ static func machine(b,key:String,r:Rect2)->void:
 	s*=minf(r.size.x/s.x,r.size.y/s.y)
 	b.draw_texture_rect(texture,Rect2(r.get_center()-s*.5,s),false)
 
+# The order counts finished parts. Explain the selected part in batches,
+# crediting work already in the suit separately from usable supplies.
+static func part_brief(w:Node,part:String)->Array:
+	var key:=Job.recipe(w,part)
+	var bill:=Job.hearth(w)
+	if key=="" or not bill.has(part):return []
+	var have:=Job.stock(w)
+	var due:int=bill[part]-have.get(part,0)
+	if due<=0:return [w.item(part),"You have enough for Hearth. Select another part to see its recipe."]
+	var pending:=Job.pending(w,part)
+	if due<=pending:return [w.item(part),"The suit is finishing this part. You can find materials for another one while it runs."]
+	var recipe:Dictionary=w.net.recipes[key]
+	var yield_count:int=recipe.outputs[part]
+	var runs:=ceili(float(due-pending)/yield_count)
+	var required:={}
+	Job.Supply.add(required,recipe.inputs,runs)
+	var shortage:=Job.Supply.shortfall(required,w.pilot.cargo)
+	var title:String=w.item(part)
+	if part=="frame" and not have.get("frame",0) and not pending:
+		if w.pilot.cargo.get("ore",0)>=2:
+			return ["You can craft a frame","Select Recipe to open Craft. Start with one frame and keep exploring while the suit works."]
+		return ["Craft a frame","Select Recipe to open Craft. Scan for iron breccia there. Two pieces make one frame."]
+	var action:="Open Recipe and scan for a missing mineral."
+	if part in ["regulator","liner","cartridge"]:action="Open Recipe to find or craft the ingredients."
+	if shortage.is_empty():action="Your pack has the materials. Open Recipe to craft."
+	elif Job.Supply.shortfall(recipe.inputs,w.pilot.cargo).is_empty():action="Open Recipe to craft a batch now."
+	elif Job.Supply.shortfall(recipe.inputs,have).is_empty():action="Open Recipe to collect nearby supplies."
+	var text:="%d more from %s. %s"%[due-pending,w.goods(required),action]
+	return [title,text]
+
 static func _intro(b,r:Rect2)->void:
 	var w:Node=b.w
 	var x:=r.position.x+32.
@@ -243,8 +273,15 @@ static func _intro(b,r:Rect2)->void:
 	var title:="Enter your home" if placed else "Ready to place" if ready else "Assemble the kit"
 	var advice:String=w.career.advice(w)
 	if not placed and not ready:
-		advice="Choose a part to see its recipe. Scan a missing ingredient directly from Craft."
-		if w.pilot.cargo.get("frame",0)==0:advice="Open Craft to make a structural frame. Your suit needs two pieces of iron breccia."
+		var part:String=b.current().get("details",{}).get("part","")
+		var brief:=part_brief(w,part)
+		advice="Select a part to open Craft. To change minerals, choose a different recipe."
+		if brief:
+			title=brief[0]
+			advice=brief[1]
+		elif b.current().id=="mark":
+			title="Choose a site"
+			advice="Preview Hearth for free. Aim at level ground and keep the ramp clear. You can move the site later."
 	# Lay the kit count and all wrapped lines out from the bottom up.
 	# The illustration can give up height, the instructions cannot.
 	var bottom:=r.end.y-(22. if placed else 76.)

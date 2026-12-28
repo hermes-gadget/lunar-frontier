@@ -77,8 +77,19 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 		var lack:int=missing.get(k,0)
 		var kg:float=w.net.items[k].kg*(got+lack)
 		at=p+Vector2(0,height*.5)
+		# The summary itself is actionable, including when the matching
+		# keyboard row is on another page of a long production order.
+		var span:float=distance[0]-height-121.
+		if lack and k in w.net.book.RAW:
+			var id:="bill_scan/"+k
+			var button:=Rect2(p.x+distance[0]-168.,p.y+4.,92.,height-8.)
+			b.area(Rect2(p.x,p.y+2.,list.size.x,height-4.),id)
+			if b.hovered==id:b.draw_rect(Rect2(p.x,p.y+1.,list.size.x,height-2.),Color("cbded9"))
+			b.draw_rect(button,D.INK if b.hovered==id else D.GREEN)
+			D.fit(b,button.get_center(),"Scan",21,button.size.x-8.,D.LIGHT,b.strong,.5)
+			span=distance[0]-height-189.
 		Art.specimen(b,k,at+Vector2.RIGHT*height*.5,height-5.)
-		D.fit(b,at+Vector2(height+11.,0),w.item(k),22,distance[0]-height-121.,D.INK)
+		D.fit(b,at+Vector2(height+11.,0),w.item(k),22,span,D.INK)
 		b.copy(at+Vector2(distance[0],0),str(got) if got else "–",25,D.GREEN if got else D.NOTE,D.TITLE,1.)
 		b.copy(at+Vector2(distance[1],0),str(lack) if lack else "–",25,D.RED if lack else D.NOTE,D.TITLE,1.)
 		D.fit(b,at+Vector2(distance[2],0),"%.1f kg"%kg,21,list.size.x*.213,D.INK,b.typeface,1.)
