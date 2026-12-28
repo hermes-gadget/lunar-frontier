@@ -138,6 +138,12 @@ func machine_block(w)->void:
 	if m.powered and m.running:
 		verify(absf(float(m.kw)-d50.kw)<.06,"Settled draw matches the 50%% estimate: %.2f vs %.2f"%[float(m.kw),d50.kw])
 	await capture("05d-machine-half")
+	# Positive tray fill: retain a few product units and capture the partial tray.
+	var out_k:String=str(r.outputs.keys()[0])
+	m.stock[out_k]=int(m.stock.get(out_k,0))+4
+	await wait(3)
+	verify(int(m.stock.get(out_k,0))>0,"Tray retains output stock while the press runs")
+	await capture("05t-tray-partial")
 	w.net.set_pace(machine,100)
 	# Let the order finish and look at the idle face again.
 	m.stock[input]=int(r.inputs[input])*8
