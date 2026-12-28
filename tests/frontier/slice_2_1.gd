@@ -97,6 +97,9 @@ func exercise():
 		key(KEY_E,false)
 		await wait(6)
 		await capture("01h-visor-pack-full")
+	if OS.get_environment("LF_SLICE_VISOR")!="":
+		finish()
+		return
 	await tap(KEY_B)
 	await wait(8)
 	await capture("02-build")
