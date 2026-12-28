@@ -76,6 +76,7 @@ var focus:Dictionary={}
 var prompt:=""
 var detail:=""
 var mining_t:=0.
+var _career_t:=0.
 var _cache_nodes:={}
 var _jump:=false
 var _target:=0
@@ -682,7 +683,11 @@ func _survey()->void:
 		return
 	if not _resource.is_empty():
 		var d:=_resource
-		if d.kind=="seam" and not net.hand_mineable(d.item):
+		if pilot.room(d.item)==0:
+			# No room: do not offer an action that cannot be taken.
+			prompt="Pack full"
+			detail=controls.hint("inventory")+"   Make room"
+		elif d.kind=="seam" and not net.hand_mineable(d.item):
 			prompt=controls.hint("use")+"   Mining kit   /   "+item(d.item)
 			detail="Extractor required   ·   "+book.Seam.method(self,d.item)
 		else:
@@ -1105,6 +1110,10 @@ func _physics_process(dt:float)->void:
 		set_pointer(false)
 	_timer-=dt
 	pulse=maxf(0.,pulse-dt)
+	_career_t-=dt
+	if _career_t<=0.:
+		_career_t=.2
+		career.refresh(self)
 	if not focus.is_empty() and (focus.pos.distance_to(actor.position)<6. or focus.get("amount",1)<=0):focus={}
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)

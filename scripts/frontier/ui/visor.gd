@@ -37,7 +37,18 @@ var _lane:Dictionary={}
 var _road_advice:=""
 var _road_hold:=0.
 
+var _notice_queue:=[]
+const URGENT:=["Cannot place","Too low","Blocked"]
+
+func _urgent(label:String)->bool:
+	if label in URGENT:return true
+	return w!=null and w.work.problem!="" and label==headline
+
 func notify(label:String,detail:String,hold:=4.,scan:=false)->void:
+	# A routine notice never replaces a warning; it waits its turn.
+	if duration>0.3 and _urgent(headline) and not _urgent(label):
+		if _notice_queue.size()<3:_notice_queue.append([label,detail,hold,scan])
+		return
 	headline=label
 	sub=detail
 	duration=hold
@@ -55,6 +66,9 @@ func radio(text:String,seconds:=5.)->void:
 func _process(dt:float)->void:
 	duration=maxf(0.,duration-dt)
 	radio_t=maxf(0.,radio_t-dt)
+	if duration<=0. and not _notice_queue.is_empty():
+		var next:Array=_notice_queue.pop_front()
+		notify(next[0],next[1],next[2],next[3])
 	if w and w.live and w.freight.driving:
 		_monitor_road(dt)
 	else:
@@ -301,7 +315,7 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,cont
 	var s:=label+"   "+metric if selected or number==0 else metric
 	var strata:=""
 	var echo:Dictionary={}
-	var wid:=measure(s,18,SMALL)+22.
+	var wid:=measure(s,24,SMALL)+26.
 	if not contact.is_empty():
 		var to_ore:Vector3=contact.pos-w.actor.position
 		echo=w.readings.get(contact.id,{})
@@ -310,8 +324,8 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,cont
 		strata=w.item(contact.item)+"  ·  "+kind
 		if contact.has("turn"):strata+="  ·  "+contact["turn"]
 		if echo.get("depth",0.)>=.5:strata+="  ↓%.0f m"%echo.depth
-		wid=maxf(measure(strata,19,strong),measure(s,18,SMALL)+36.)+70.
-	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,58 if strata else 36)
+		wid=maxf(measure(strata,27,strong),measure(s,24,SMALL)+36.)+74.
+	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,74 if strata else 44)
 	var origin:=pt
 	# A pin takes precedence over cargo and scanner echoes. Reserve the
 	# whole label and symbol so points on the same bearing stay distinct.
@@ -343,19 +357,19 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,cont
 	else:draw_circle(pt,3,tint)
 	_plaque(box,GLASS,6.,false)
 	if strata:
-		Swatches.draw(self,contact.item,Rect2(box.position+Vector2(5,6),Vector2(46,46)))
-		copy(box.position+Vector2(56,16),strata,19,tint,strong)
-		copy(box.position+Vector2(56,41),s,18,CERAMIC,SMALL)
+		Swatches.draw(self,contact.item,Rect2(box.position+Vector2(5,10),Vector2(54,54)))
+		copy(box.position+Vector2(66,12),strata,27,tint,strong)
+		copy(box.position+Vector2(66,44),s,24,CERAMIC,SMALL)
 		for bar in 3:
 			var height:=7.+bar*5.
 			draw_rect(Rect2(box.end-Vector2(32.-bar*8.,9.+height),Vector2(5.,height)),tint if bar<echo.get("confidence",0) else LIP.darkened(.55))
-	else:copy(box.get_center(),s,18,tint,SMALL,.5)
+	else:copy(box.get_center(),s,24,tint,SMALL,.5)
 
 func _markers()->void:
 	_used_markers.clear()
 	_used_markers.append_array(_windows)
 	# Keep the cut progress ring and projection cursor clear of labels.
-	_used_markers.append(Rect2(center-Vector2(42,42),Vector2(84,84)))
+	_used_markers.append(Rect2(center.x-384.,center.y-195.,768.,390.))
 	if not w.pilot.pin.is_empty():
 		var pin:Dictionary=w.pilot.pin
 		var delta:Vector3=pin.pos-w.actor.position
@@ -366,8 +380,8 @@ func _markers()->void:
 			var p:=Vector2(center.x-134.,107.)
 			draw_rect(Rect2(p-Vector2(28.,22.),Vector2(324.,38.)),SHADE)
 			chevron(p-Vector2(0,3)+dir*4.,dir,8.,warn,2.5)
-			clipped(p+Vector2(20.,3.),pin.name,18,194,PAPER,strong)
-			copy(p+Vector2(279.,3.),"%03d°"%posmod(roundi(bearing),360),18,warn,SMALL,1.)
+			clipped(p+Vector2(20.,3.),pin.name,24,220,PAPER,strong)
+			copy(p+Vector2(300.,3.),"%03d°"%posmod(roundi(bearing),360),24,warn,SMALL,1.)
 		else:_marker(pin.pos,pin.name,warn,0,true)
 	if w.pulse>0.:
 		# One focused contact, with its turn; the rest stay in the survey list.
@@ -577,7 +591,7 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 				_text_lines[key]=wrap_text(detail,24,width-strip)
 			lines=_text_lines[key]
 	var extra:=maxi(0,mini(lines.size(),3)-1)*29
-	var box:=Rect2(center.x-width*.5,y if top else y-extra,width,98+extra if detail!="" else 68)
+	var box:=Rect2(center.x-width*.5,y,width,98+extra if detail!="" else 68)
 	# Urgent notices take the upper-right corner instead of the aim.
 	if corner:box.position=Vector2(span.x-34.-width,30.)
 	_windows.append(box)
