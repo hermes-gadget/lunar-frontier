@@ -7,6 +7,8 @@ var w:Node
 var mole:=preload("res://scripts/frontier/dig/head.gd").new()
 var collection:=preload("res://scripts/frontier/sim/specimens.gd").new()
 var forge:={}
+## The last finished batch, kept as a non-spending receipt until reviewed.
+var receipt:={}
 var fragments:={}
 var spoil:=0.
 var tags:={}
@@ -311,6 +313,7 @@ func craft(key:String,n:int)->String:
 	if w.pilot.load_kg()-w.pilot.mass(cost)+w.pilot.mass(r.outputs)*n>w.pilot.load_limit+.0001:
 		return "Free space for the finished parts first"
 	Supply.add(w.pilot.cargo,cost,-1)
+	receipt={}
 	forge={"key":key,"remaining":n,"total":n,"time":0.,"escrow":cost}
 	_reserve_mass()
 	w.audio.one("glove")
@@ -319,6 +322,7 @@ func craft(key:String,n:int)->String:
 func cancel_craft()->void:
 	if forge.is_empty():return
 	var returned:Dictionary=forge.escrow
+	receipt={}
 	forge.clear()
 	_reserve_mass()
 	w.refund(returned,w.actor.position)
@@ -342,6 +346,7 @@ func step(dt:float)->void:
 	if forge.remaining==0:
 		w.report("Batch complete",r.name+" · stored in your pack")
 		w.audio.one("latch")
+		receipt={"key":r.id,"n":forge.total,"outputs":r.outputs.duplicate()}
 		forge.clear()
 
 func cut_rock(rock:Dictionary)->String:

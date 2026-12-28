@@ -207,6 +207,10 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	else:
 		b.copy(Vector2(out_x,rail_y+46.),"%d carried"%have,18,SECOND,null,.5)
 
+	if not active and not w.ops.receipt.is_empty():
+		_receipt(b,w,area,rail_y)
+		return
+
 	var line_y:float=rail_y+88.
 	if active:
 		var left_s:float=(forge.remaining-forge.time/recipe.seconds)*recipe.seconds/rate
@@ -340,3 +344,29 @@ static func _footer(b,box:Rect2)->void:
 	var lines:PackedStringArray=b.wrap_text(b.message,20,box.size.x-28.)
 	for i in mini(2,lines.size()):
 		D.fit(b,Vector2(box.position.x+16.,box.get_center().y+(i-(mini(2,lines.size())-1)*.5)*24.),lines[i],20,box.size.x-30.,TEXT)
+
+
+static func _receipt(b,w:Node,area:Rect2,rail_y:float)->void:
+	# A finished batch leaves a receipt, never a fresh quote: the numbers are
+	# what the pack actually gained, and the only action is to review.
+	var rec:Dictionary=w.ops.receipt
+	var key:String=rec.get("key","")
+	if key=="" or not w.net.recipes.has(key):return
+	var r:Dictionary=w.net.recipes[key]
+	var part:String=r.outputs.keys()[0]
+	var gained:int=int(rec.get("outputs",{}).get(part,0))*int(rec.get("n",1))
+	var line_y:float=rail_y+88.
+	_glyph(b,Vector2(area.position.x+13.,line_y+14.),"ok",RUN)
+	var nm:String=w.item(part).to_lower()
+	if gained!=1:nm+="s" if not nm.ends_with("s") else ""
+	D.fit(b,Vector2(area.position.x+34.,line_y),"%d %s added to Pack"%[gained,nm],28,area.size.x*.62,RUN,b.strong)
+	var idx:int=-1
+	for i in b.rows.size():
+		if b.rows[i].id==key:idx=i
+	if idx<0:return
+	var btn:=Rect2(area.end.x-minf(340.,area.size.x*.26),line_y-12.,minf(340.,area.size.x*.26),58.)
+	b.area(btn,"row/"+key,idx)
+	var hot:bool=b.hovered=="row/"+key
+	b.draw_rect(btn,ORANGE if not hot else Color("ffa066"))
+	b.draw_rect(Rect2(btn.position,Vector2(btn.size.x,3.)),Color("ffc09c"))
+	D.fit(b,btn.get_center(),"Review next batch",26,btn.size.x-24.,ON_CERAMIC,b.strong,.5)
