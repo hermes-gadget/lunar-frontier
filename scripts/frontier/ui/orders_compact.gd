@@ -176,7 +176,7 @@ static func _footer(b,page:bool,label:String,pages_n:=1)->void:
 		var pg:=int(b.context.get("oc_page",0))
 		_arrow(b,"oc/page/0",prev,pg>0,"◀")
 		_arrow(b,"oc/page/1",next,pg+1<pages_n,"▶")
-		D.fit(b,Vector2(1300.,995.),label,36,240.,D.NOTE,b.strong,1.,28.)
+		D.fit(b,Vector2(1540.,995.),label,36,980.,D.NOTE,b.strong,1.,28.)
 
 static func _arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
 	if enabled:b.area(box,id)
