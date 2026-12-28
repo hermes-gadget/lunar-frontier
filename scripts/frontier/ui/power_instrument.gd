@@ -36,8 +36,16 @@ var _switch:=0
 var _plot:=Rect2()
 var _strip:=Rect2()
 var _anchor:=0
-var _last_rec:={}
-var _horizon_used:=360
+var _grid_context:={}
+var _grid_row:=0
+var _grid_opened_at:=0.
+var _grid_tab:=0
+var _circuit:={}
+var _circuit_epoch:=0
+var _wiring_stamp:=[]
+var _table_context:={}
+var _timeline_scope:=[]
+var _grid_choices:={}
 var _stops:Array=[]
 var _focus:=0
 var _focus_id:=""
@@ -57,41 +65,165 @@ func invalidate()->void:
 	_series={}
 
 func _local(w:Node,id:int,bus:Dictionary)->Dictionary:
-	if bus.members.size()!=1 or not w.hab.state.has(id) or w.works.sites[id].kind not in ["hearth","air_plant"]:return {}
+	if bus.members.size()!=1 or not w.hab.state.has(id) or w.works.sites.get(id,{}).get("kind") not in ["hearth","air_plant"]:return {}
 	return {"charge":w.hab.state[id].charge/3600.,"capacity":w.hab.CHARGE_MAX/3600.}
 
-func _horizon(b)->int:
-	return 360 if b.tab==0 else 2160
-
-func _record(b)->Dictionary:
-	var w:Node=b.w
-	if b.page!="grid" and not _last_rec.is_empty():return _last_rec
-	var anchor:=0
-	if b.page=="grid" and not b.rows.is_empty():
-		anchor=int(b.rows[clampi(b.selected,0,b.rows.size()-1)].id)
-	else:
-		anchor=_anchor
-	if anchor<=0 or not w.net.machines.has(anchor):
-		anchor=0
-		for g in w.net.grid.networks.values():
-			if not g.members.is_empty():
-				anchor=int(g.members[0])
-				break
-		if anchor==0:return {}
+func _select_grid(anchor:int)->void:
 	_anchor=anchor
+	_grid_row=0
+	_circuit={}
+	_circuit_epoch+=1
+	_wiring_stamp=[]
+	_cursor=0
+	_plot=Rect2()
+	_sel=0
+	_sel_cluster=""
+	_expanded.clear()
+	_sel_sig=""
+	_focus_sig=""
+	_reveal_pending=""
+	_focus=0
+	_focus_id=""
+	_stops.clear()
+	_track_active="supply"
+	for track in _tp:
+		_tp[track]=0
+		_cp_tp[track]=0
+		_child_ix[track]=0
+	invalidate()
+
+func _live_bus(w:Node,anchor:int)->Dictionary:
 	var m:Dictionary=w.net.machines.get(anchor,{})
-	if m.is_empty():return {}
-	var live:Dictionary=w.net.grid.networks.get(m.bus,{})
-	if live.is_empty() or not live.has("request"):return {}
-	if b.page=="grid":_horizon_used=360 if b.tab==0 else 2160
-	var horizon:=_horizon_used
+	var bus:Dictionary=w.net.grid.networks.get(m.get("bus",0),{})
+	return bus if bus.has("request") and anchor in bus.members else {}
+
+func _line_live(w:Node,line:Dictionary)->bool:
+	if not line.get("enabled",false) or line.kind!="power":return false
+	for uid in [line.a,line.b]:
+		var m:Dictionary=w.net.machines.get(uid,{})
+		if m.is_empty() or (m.kind=="pylon" and not m.enabled):return false
+	return true
+
+func _circuit_key(w:Node,bus:Dictionary)->Dictionary:
+	if bus.is_empty():return {}
+	var neighbours:={}
+	for uid in bus.members:
+		if w.net.machines.get(uid,{}).get("bus",0)!=bus.id:return {}
+		neighbours[uid]=[]
+	var wires:={}
+	for line in w.net.links.values():
+		if line.kind!="power" or (line.a not in neighbours and line.b not in neighbours):continue
+		if not _line_live(w,line):continue
+		# A new connection can precede the dispatch that updates membership.
+		if line.a not in neighbours or line.b not in neighbours:return {}
+		wires[line.id]=Vector2i(line.a,line.b)
+		neighbours[line.a].append(line.b)
+		neighbours[line.b].append(line.a)
+	# Likewise, an open breaker can leave the old members listed for one tick.
+	var first:int=bus.members.front()
+	var reached:={first:true}
+	var pending:=[first]
+	while not pending.is_empty():
+		for uid in neighbours[pending.pop_back()]:
+			if uid in reached:continue
+			reached[uid]=true
+			pending.append(uid)
+	if reached.size()!=neighbours.size():return {}
+	# Dispatch can choose a different root after a priority edit.
+	return {"members":reached,"wires":wires}
+
+func _sync_grid_row(b,live:Dictionary)->void:
+	if int(b.current().get("id","0")) in live.members:return
+	for i in b.rows.size():
+		if int(b.rows[i].id) in live.members:
+			b.selected=i
+			return
+
+func _prune_selection(w:Node,live:Dictionary)->void:
+	if _sel not in live.members:_sel=0
+	var clusters:=_clusters(w,live)
+	if _sel_cluster not in clusters:_sel_cluster=""
+	for key in _expanded.keys():
+		if clusters.get(key,{}).get("ids",[]).size()<2:_expanded.erase(key)
+	_sel_sig=""
+
+func _record(b,verify_wiring:=true)->Dictionary:
+	var w:Node=b.w
+	var opening:Dictionary=b.context
+	var tab:int=b.tab
+	var row_id:=0
+	if b.page=="grid":
+		row_id=int(b.current().get("id","0"))
+	else:
+		if b.history.is_empty() or b.history.back()[0]!="grid":return {}
+		var parent:Array=b.history.back()
+		opening=parent[1]
+		tab=int(parent[2])
+		row_id=int(parent[6])
+	if not is_same(opening,_grid_context):
+		_grid_context=opening
+		b._grid_drag=false
+		_select_grid(int(opening.get("id",row_id)))
+	if _anchor==0:
+		_anchor=int(opening.get("id",row_id))
+	if _anchor==0:
+		for live in w.net.grid.networks.values():
+			if live.has("request") and not live.members.is_empty():
+				_anchor=int(live.members[0])
+				break
+	var live:=_live_bus(w,_anchor)
+	if b.page=="grid":
+		var opened_at:float=b.clock-b.page_time
+		# Page keys and scrolling can step the book's grid rows. A tab or
+		# history restore also moves the index; keep the current terminal then.
+		if b.page_time>0. and tab==_grid_tab and absf(opened_at-_grid_opened_at)<.00001:
+			if row_id!=_grid_row and _grid_row in live.get("members",[]) and b.rows.any(func(row):return int(row.id)==_grid_row):
+				var picked:=_live_bus(w,row_id)
+				if not picked.is_empty() and picked.id!=live.id:
+					_select_grid(row_id)
+					live=picked
+		_grid_opened_at=opened_at
+		_grid_tab=tab
 	var tick:=floori(w.net.clock*2.)
-	var local:=_local(w,anchor,live)
-	var sig:=[anchor,live.id,w.net.revision,w.geo.revision,tick,horizon,live.request,live.shed.duplicate(),live.standby.duplicate(),live.discharge,local]
+	var stamp:=[tick,w.net.revision,live.get("id",0)]
+	# Draws between dispatches can reuse the checked wiring. Actions and
+	# table refreshes also check for edits made before the next dispatch.
+	var circuit:=_circuit
+	if verify_wiring or stamp!=_wiring_stamp:
+		circuit=_circuit_key(w,live)
+		_wiring_stamp=stamp
+	if circuit!=_circuit:
+		_circuit=circuit
+		_circuit_epoch+=1
+		_cursor=0
+		_plot=Rect2()
+		b._grid_drag=false
+		invalidate()
+		if not circuit.is_empty():_prune_selection(w,live)
+	if circuit.is_empty():
+		_cursor=0
+		return {}
+	if b.page=="grid":
+		_sync_grid_row(b,live)
+		_grid_row=int(b.current().get("id","0"))
+	var horizon:=360 if tab==0 else 2160
+	var local:=_local(w,_anchor,live)
+	var carried:int=w.pilot.cargo.get("cell",0)
+	var sig:=[live.id,w.net.revision,w.geo.revision,tick,horizon,live.request,live.shed.duplicate(),
+		live.standby.duplicate(),live.discharge,live.generation,live.loss,live.served,local,carried]
 	if sig!=_sig or _series.is_empty():
-		var s:Dictionary=Outlook.sample(w.net,anchor,w.sunlight,horizon,local)
+		if not _series.is_empty() and _series.span!=horizon:
+			_plot=Rect2()
+			b._grid_drag=false
+		var s:Dictionary=Outlook.sample(w.net,_anchor,w.sunlight,horizon,local)
 		if s.is_empty():return {}
-		s.diagnosis=w.net.grid.recovery(w.net,live,w.pilot.cargo.get("cell",0))
+		# The first plotted reading and its table row are the paid dispatch.
+		s.generation[0]=live.generation
+		s.demand[0]=live.request+live.loss
+		s.losses[0]=live.loss
+		s.served[0]=live.served
+		s.peak=maxf(s.peak,maxf(s.generation[0],s.demand[0]))
+		s.diagnosis=w.net.grid.recovery(w.net,live,carried)
 		if live.shed:s.diagnosis.supply=w.net.faults.supply(w.net,live)
 		_series=s
 		_sig=sig
@@ -101,13 +233,14 @@ func _record(b)->Dictionary:
 		"loss":live.loss,"served":live.served,"generation":live.generation,"bank_in":live.bank_in,
 		"accessory":live.accessory,"shed":live.shed.duplicate(),"standby":live.standby.duplicate(),
 		"deferred_kw":live.deferred_kw,"discharge":live.discharge,"diagnosis":_series.diagnosis}
-	var rec:={"bus":snap,"s":_series,"local":local,"anchor":anchor,"tick":tick,"horizon":horizon}
-	if b.page=="grid":_last_rec=rec
-	return rec
+	return {"bus":snap,"s":_series,"local":local,"anchor":_anchor,"tick":tick,"horizon":horizon}
 
 static func _time(sec:float)->String:
 	var t:=maxi(0,roundi(sec))
 	return "+%d:%02d"%[t/60,t%60]
+
+static func _sample_time(index:int)->String:
+	return "Now" if index==0 else _time(index*SLOT)
 
 static func _plural(name:String)->String:
 	if name.ends_with("y") and name.length()>1 and name[-2].to_lower() not in "aeiou":return name.left(-1)+"ies"
@@ -204,19 +337,26 @@ func draw(b)->void:
 	b.draw_rect(surface,BODY)
 	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,3.)),CERAMIC)
 	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,1.)),DEEP)
-	var rec:Dictionary=_record(b)
+	var rec:Dictionary=_record(b,false)
 	_rects={}
 	_plot=Rect2()
 	var y:=top+14.
 	if rec.is_empty():
+		_compact=b.compact_instrument()
 		_header_static(b,left,right,y,"Grid —")
 		b.copy(Vector2(left,top+150.),"Forecast unavailable",26,TEXT,b.strong)
-		b.copy(Vector2(left,top+186.),"Waiting for the next grid dispatch",19,SECOND)
+		var reason:="Waiting for the next grid dispatch"
+		if _anchor!=0 and not w.net.machines.has(_anchor):
+			reason="The selected terminal is no longer installed"
+		b.copy(Vector2(left,top+186.),reason,19,SECOND)
+		var stops:Array=["back"]
+		if not w.net.grid.networks.is_empty():
+			_btn(b,"p/change",Rect2(left,top+209.,222.,66.),"Change grid",24)
+			stops.push_front("p/change")
+		_finish_stops(b,w,{},stops,[],false)
 		return
 	var bus:Dictionary=rec.bus
-	var s:Dictionary=rec.s
 	var compact:bool=b.compact_instrument()
-	var remaining:=span.y-y-mrg*.6-8.
 	if compact:
 		_compact_grid(b,w,left,right,bus,rec)
 		return
@@ -341,7 +481,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	if path.ok:
 		_route(b,w,Rect2(L,418.,R-L,126.),path,true)
 	elif _sel in bus.members:
-		D.fit(b,Vector2(L,478.),"Selected %03d  %s   ·   No live feed"%[_sel,_kind_name(w,w.net.machines[_sel].kind)],38,R-L,SELECTED,b.strong)
+		D.fit(b,Vector2(L,478.),"Selected "+_selected_terminal(w,rec),38,R-L,SELECTED,b.strong)
 	elif _sel_cluster!="":
 		var group:Dictionary=_clusters(w,bus).get(_sel_cluster,{})
 		if group:D.fit(b,Vector2(L,478.),"Selected   "+_cluster_label(w,group),38,R-L,SELECTED,b.strong)
@@ -432,7 +572,8 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		_timeline(b,w,Rect2(L,600.,R-L,240.),rec)
 		var s:Dictionary=rec.s
 		var ci:=clampi(_cursor,0,maxi(0,_samples_count(s)-1))
-		var values:="Forecast %s  ·  gen %.2f kW  ·  gross %.2f kW  ·  reserve %.2f kWh"%[_time(ci*SLOT),s.generation[ci],s.demand[ci],s.reserve[ci]]
+		var stamp:=_sample_time(ci) if ci==0 else "Forecast "+_sample_time(ci)
+		var values:="%s  ·  gen %.2f kW  ·  gross %.2f kW  ·  reserve %.2f kWh"%[stamp,s.generation[ci],s.demand[ci],s.reserve[ci]]
 		D.fit(b,Vector2(L,880.),values,34,R-L,SECOND,b.strong,0.,28.)
 	# Actions y940–1050: Change grid, Terminals, Timeline table.
 	var acts:Array=[["p/change","Change grid",600.],["p/terminals","Terminals (%d)"%bus.members.size(),600.],["p/table","Timeline table",600.]]
@@ -548,7 +689,7 @@ func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		return
 	var label:="Grid %03d  ·  %d terminals"%[bus.id,bus.members.size()]
 	if _sel in bus.members:
-		label+="   ·   %03d  %s   ·   No live feed"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
+		label+="   ·   "+_selected_terminal(w,rec)
 	elif _sel_cluster!="":
 		var group:Dictionary=_clusters(w,bus).get(_sel_cluster,{})
 		if group:label+="   ·   "+_cluster_label(w,group)
@@ -876,16 +1017,18 @@ func _draw_focus(b)->void:
 	if _focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/pick/"):verb="Select   ·   ← → Page"
 	if _focus_id.begins_with("p/expand/"):verb="Collapse" if _expanded.get(_focus_id.substr(9),false) else "Expand"
 	if verb!="":
+		var hint:="← →  "+verb if _focus_id=="p/cursor" else "%s  %s"%[key,verb]
 		if _compact:
-			D.fit(b,Vector2(30.,132.),"%s  Focus  ·  %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],28,1500.,SECOND,null,0.,22.)
+			D.fit(b,Vector2(30.,132.),"%s  Focus  ·  %s"%["D-pad" if b.inputs.pad else "Arrows",hint],28,1500.,SECOND,null,0.,22.)
 		else:
-			D.fit(b,Vector2(b.span.x*.026+4.,b.span.y-b.span.x*.026*.62-4.),"%s  Focus  ·  %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],18,600.,SECOND,null,0.,15)
+			D.fit(b,Vector2(b.span.x*.026+4.,b.span.y-b.span.x*.026*.62-4.),"%s  Focus  ·  %s"%["D-pad" if b.inputs.pad else "Arrows",hint],18,600.,SECOND,null,0.,15)
 
 func _header_static(b,left:float,right:float,y:float,title:String)->void:
 	b.copy(Vector2(left,y+10.),"POWER FORECAST",14,SECOND,b.strong)
 	D.fit(b,Vector2(left,y+44.),title,36,right-left-120.,CERAMIC,D.TITLE)
 	var back:=Rect2(right-112.,y+6.,112.,40.)
 	b.area(back,"back")
+	_rects["back"]=back
 	if b.hovered=="back":b.draw_rect(back,LIFTED)
 	D.key(b,Vector2(back.position.x+10.,back.get_center().y),"Esc",true)
 	b.copy(Vector2(back.position.x+56.,back.get_center().y),"Back",20,TEXT if b.hovered=="back" else SECOND,b.strong)
@@ -982,7 +1125,7 @@ func _node_key(w:Node,bus:Dictionary,uid:int)->String:
 
 func _clusters(w:Node,bus:Dictionary)->Dictionary:
 	var groups:={}
-	for uid in bus.members:
+	for uid in bus.get("members",[]):
 		var m:Dictionary=w.net.machines.get(uid,{})
 		if m.is_empty():continue
 		var key:=_node_key(w,bus,uid)
@@ -1025,6 +1168,19 @@ func _cluster_agg(w:Node,bus:Dictionary,group:Dictionary)->String:
 	if faults>0 and group.role!="j":text+="  ·  %d fault%s"%[faults,"" if faults==1 else "s"]
 	return text
 
+func _selected_terminal(w:Node,rec:Dictionary)->String:
+	var m:Dictionary=w.net.machines[_sel]
+	var role:=_node_for(w,rec.bus,_sel)
+	var state:="No live feed"
+	match role:
+		"src":state="Generating %.2f kW"%m.generation if m.generation>.001 else "No generation"
+		"bank":state="Stored %.2f kWh"%m.charge
+		_:
+			if role.begins_with("j"):state="Junction" if m.enabled else "Breaker open"
+			elif rec.local.get("charge",0.)>.001:state="Cabin reserve"
+			elif _sel in rec.bus.standby:state="Automatic pause"
+	return "%03d  %s   ·   %s"%[_sel,_kind_name(w,m.kind),state]
+
 func _path_edges(w:Node,bus:Dictionary,sel:int)->Dictionary:
 	# The route(s) grid dispatch actually used for this terminal on the last
 	# evaluation; never a graph-connectivity guess.
@@ -1041,7 +1197,7 @@ func _path_edges(w:Node,bus:Dictionary,sel:int)->Dictionary:
 	var edges:={}
 	for eid in d.edges:
 		var link:Dictionary=w.net.links.get(eid,{})
-		if not link.get("enabled",false) or link.kind!="power":return result
+		if not _line_live(w,link) or link.a not in bus.members or link.b not in bus.members:return result
 		var cursor:int=chain.back()
 		if cursor!=link.a and cursor!=link.b:return result
 		chain.append(link.b if cursor==link.a else link.a)
@@ -1201,7 +1357,7 @@ func _cursor_line(b,w:Node,area:Rect2,rec:Dictionary)->void:
 	var s:Dictionary=rec.s
 	var n:=_samples_count(s)
 	var ci:=clampi(_cursor,0,n-1)
-	var prefix:="Now" if ci==0 else "Forecast "+_time(ci*SLOT)
+	var prefix:=_sample_time(ci) if ci==0 else "Forecast "+_sample_time(ci)
 	var gross:float=s.demand[ci]
 	var loss:float=float(s.losses[ci]) if s.has("losses") else rec.bus.loss
 	var net:float=gross-loss
@@ -1252,11 +1408,26 @@ func _status_block(b,w:Node,left:float,right:float,y:float,rec:Dictionary)->void
 # ---------- subpages (terminals / timeline table / change grid) ----------
 func populate_table(b)->void:
 	var w:Node=b.w
+	var first_open:=not is_same(b.context,_table_context)
+	if first_open:_table_context=b.context
+	var table:String=b.context.get("table","")
+	if table=="grids":
+		_populate_grids(b,first_open)
+		return
 	var rec:Dictionary=_record(b)
-	if rec.is_empty():return
+	if table=="timeline":
+		var scope:Array=[] if rec.is_empty() else [_circuit_epoch,rec.horizon]
+		if first_open:_timeline_scope=scope
+		if scope.is_empty() or scope!=_timeline_scope:
+			b.heading("Timeline table","Forecast unavailable",[],false)
+			b.row("back","Review the grid again","Circuit changed","Return to the grid and reopen the timeline table for current readings.","Back")
+			return
+	if rec.is_empty():
+		b.heading("Terminals","Forecast unavailable",[],false)
+		b.row("back","Waiting for grid dispatch","Terminals unavailable","Return to the grid to review the selected circuit.","Back")
+		return
 	var bus:Dictionary=rec.bus
 	var s:Dictionary=rec.s
-	var table:String=b.context.get("table","")
 	if table=="terminals":
 		var names:=["All","Loads","Sources","Banks"]
 		var all:Array=[]
@@ -1281,6 +1452,7 @@ func populate_table(b)->void:
 			shown.append(uid)
 		b.heading("Grid %03d  ·  Terminals"%bus.id,"%d of %d shown"%[shown.size(),ordered.size()],names,false)
 		for uid in shown:
+			if first_open and uid==_sel:b.selected=b.rows.size()
 			var m:Dictionary=w.net.machines[uid]
 			var src:bool=uid in bus.sources or uid in bus.cells
 			var bank:bool=uid in bus.stores
@@ -1298,7 +1470,7 @@ func populate_table(b)->void:
 				detail="Junction\nLive"
 				reading="Live"
 			else:
-				detail="Load\nPriority %d\nRequested %.2f kW\nServed %.2f kW\nState %s"%[m.priority,m.kw,(m.kw if m.powered else 0.),state]
+				detail="Load\nPriority %d\nRequested %.2f kW\nServed %.2f kW\nState %s"%[m.priority,m.kw,m.get("served_last",0.),state]
 				if m.get("hold_reason","")!="":
 					detail+="\nAutomatic pause · "+str(m.hold_reason).capitalize()+" · Service → Automatic loads"
 				reading="%.2f kW"%m.kw
@@ -1328,12 +1500,14 @@ func populate_table(b)->void:
 		idxs.sort()
 		b.heading("Timeline table","Grid %03d  ·  %d rows"%[bus.id,idxs.size()],["Rows"],false)
 		for i in idxs:
+			if first_open and i==_cursor:b.selected=b.rows.size()
 			var gross:float=s.demand[i]
 			var loss_i:float=float(s.losses[i]) if s.has("losses") else rec.bus.loss
 			var served:float=float(s.served[i]) if s.has("served") else maxf(0.,gross-loss_i)
-			var state_short:="Shortfall" if s.deficit[i]==1 else "Storm" if (s.storm.size()>i and s.storm[i]==1) else "Shade" if shade_t[i] else "Stable"
+			var shortfall:bool=not bus.shed.is_empty() if i==0 else s.deficit[i]==1
+			var state_short:="Shortfall" if shortfall else "Storm" if (s.storm.size()>i and s.storm[i]==1) else "Shade" if shade_t[i] else "Stable"
 			var state_long:="Shortfall: demand exceeds generation and storage" if state_short=="Shortfall" else "Storm: solar output is reduced" if state_short=="Storm" else "Shade: generation is below the unobstructed peak while demand is served" if state_short=="Shade" else "Demand met from generation and storage"
-			var time:String="Now" if i==0 else _time(i*SLOT)
+			var time:=_sample_time(i)
 			var name:String="%s   ·   Served %.2f kW"%[time,served]
 			var load_note:="Gen %.2f kW   ·   Gross %.2f kW"%[s.generation[i],gross]
 			var detail:String="Generated %.2f kW · Gross demand %.2f kW\nLine loss %.2f kW · Net demand %.2f kW\nServed %.2f kW · Reserve %.2f / %.2f kWh\n%s"%[s.generation[i],gross,loss_i,gross-loss_i,served,s.reserve[i],s.capacity,state_long]
@@ -1342,40 +1516,48 @@ func populate_table(b)->void:
 		if n<2:
 			b.row("none","No readings for this horizon","Back","No samples were recorded for this horizon.","Back")
 		return
-	if table=="grids":
-		b.heading("Change grid","Electrical islands",[],false)
-		var list:Array=[]
-		for bus2 in w.net.grid.networks.values():
-			if not bus2.has("generation"):continue
-			var nearest:=INF
-			var site:=0
-			for uid in bus2.members:
-				if uid not in w.works.sites:continue
-				var dist:float=w.actor.position.distance_to(w.works.sites[uid].pos)
-				if dist<nearest:
-					nearest=dist
-					site=uid
-			if site!=0:list.append({"site":site,"near":nearest,"bus":bus2})
-		list.sort_custom(func(a,c):return a.near<c.near)
-		for g in list:
-			var bus3:Dictionary=g.bus
-			var anchor:int=int(g.site)
-			var saved_anchor:=_anchor
-			var local:=_local(w,anchor,bus3)
-			var sample:Dictionary=Outlook.sample(w.net,anchor,w.sunlight,_horizon_used,local) if w.net.machines.has(anchor) else {}
-			if sample.is_empty():continue
-			var gross:float=sample.demand[0]
-			var net:float=gross-bus3.loss
-			var snap:={"bank_in":bus3.bank_in,"accessory":bus3.accessory}
-			var phrase:=_reserve_phrase(w,{"bus":snap,"s":sample})
-			var label:String="Grid %03d · %s"%[bus3.id,_kind_name(w,w.works.sites[anchor].kind)]
-			var note:String="Generated %.2f kW · Net %.2f kW · %s"%[sample.generation[0],net,phrase]
-			var detail2:String="Grid %03d · %s, %.0f m away\nGenerated %.2f kW · Gross demand %.2f kW\nNet demand %.2f kW · Line loss %.2f kW\n%s"%[bus3.id,_kind_name(w,w.works.sites[anchor].kind),g.near,sample.generation[0],gross,net,bus3.loss,phrase]
-			b.row(str(anchor),label,note,detail2,"Select","","%.0f m"%g.near,TEXT,{"idx":anchor})
-		return
+
+func _populate_grids(b,first_open:bool)->void:
+	var w:Node=b.w
+	var tab:int=b.history.back()[2] if not b.history.is_empty() else 0
+	var horizon:=360 if tab==0 else 2160
+	b.heading("Change grid","Electrical islands",[],false)
+	_grid_choices.clear()
+	var nearest_sites:Array=[]
+	for bus in w.net.grid.networks.values():
+		if not bus.has("generation"):continue
+		var nearest:=INF
+		var site:=0
+		for uid in bus.members:
+			if uid not in w.works.sites or uid not in w.net.machines:continue
+			var dist:float=w.actor.position.distance_to(w.works.sites[uid].pos)
+			if dist<nearest:
+				nearest=dist
+				site=uid
+		if site!=0:nearest_sites.append({"site":site,"near":nearest,"bus":bus})
+	nearest_sites.sort_custom(func(a,c):return a.near<c.near)
+	for entry in nearest_sites:
+		var bus:Dictionary=entry.bus
+		var anchor:int=entry.site
+		var circuit:=_circuit_key(w,bus)
+		if circuit.is_empty():continue
+		var local:=_local(w,anchor,bus)
+		var sample:Dictionary=Outlook.sample(w.net,anchor,w.sunlight,horizon,local)
+		if sample.is_empty():continue
+		var phrase:=_reserve_phrase(w,{"bus":bus,"s":sample})
+		var name:=_kind_name(w,w.works.sites[anchor].kind)
+		var label:="Grid %03d · %s"%[bus.id,name]
+		var note:="Generated %.2f kW · Net %.2f kW · %s"%[bus.generation,bus.request,phrase]
+		var details:="Grid %03d · %s, %.0f m away\nGenerated %.2f kW · Gross demand %.2f kW\nNet demand %.2f kW · Line loss %.2f kW\n%s"%[bus.id,name,entry.near,bus.generation,bus.request+bus.loss,bus.request,bus.loss,phrase]
+		if first_open and _anchor in bus.members:b.selected=b.rows.size()
+		b.row(str(anchor),label,note,details,"Select","","%.0f m"%entry.near,TEXT,{"idx":anchor})
+		_grid_choices[anchor]=circuit
 
 func invoke_table(b,id:String,aux:bool)->void:
 	var table:String=b.context.get("table","")
+	if id=="back":
+		b.back()
+		return
 	if table=="terminals":
 		if id=="clear":
 			b.tab=0
@@ -1383,45 +1565,60 @@ func invoke_table(b,id:String,aux:bool)->void:
 			b.rebuild()
 			return
 		var uid:=int(id)
-		if uid in b.w.net.machines:
+		var live_bus:Dictionary=_record(b).get("bus",{})
+		if uid in live_bus.get("members",[]):
 			_sel=uid
 			_sel_cluster=""
+			_sel_sig=""
 			b.back()
-			var live_bus:Dictionary=_record(b).get("bus",{})
-			if uid in live_bus.get("members",[]):
-				activate_uid(b.w,live_bus,uid)
-				if _compact:
-					_switch=0
-					var groups:Array=_tracks(b.w,live_bus).get(_track_active,[])
-					for i in groups.size():
-						var g:Dictionary=groups[i]
-						if uid not in g.ids:continue
-						_expanded.clear()
-						_cp_tp[_track_active]=i
-						_focus_id="p/cluster/"+str(g.key)
-						if g.ids.size()>1:
-							_expanded[str(g.key)]=true
-							_child_ix[_track_active]=g.ids.find(uid)
-							_focus_id="p/pick/"+str(uid)
-						break
+			activate_uid(b.w,live_bus,uid)
+			var key:=_node_key(b.w,live_bus,uid)
+			_focus_id="p/cluster/"+key
+			if _compact:
+				_switch=0
+				var groups:Array=_tracks(b.w,live_bus).get(_track_active,[])
+				for i in groups.size():
+					var g:Dictionary=groups[i]
+					if g.key!=key:continue
+					_expanded.clear()
+					_cp_tp[_track_active]=i
+					if g.ids.size()>1:
+						_expanded[key]=true
+						_child_ix[_track_active]=g.ids.find(uid)
+						_focus_id="p/pick/"+str(uid)
+					break
+			elif _expanded.get(key,false):
+				_focus_id="p/pick/"+str(uid)
+		else:b.tip("Terminal left the selected grid")
 		return
 	if table=="timeline":
 		if id=="none":
 			b.back()
 			return
 		if not id.begins_with("forecast_sample/"):return
-		var idx:=int(id.trim_prefix("forecast_sample/"))
-		_cursor=clampi(idx,0,999999)
+		var sample_id:=id.trim_prefix("forecast_sample/")
+		if not sample_id.is_valid_int():return
+		var idx:=int(sample_id)
+		var rec:=_record(b)
+		if rec.is_empty() or _timeline_scope!=[_circuit_epoch,rec.horizon]:
+			b.rebuild()
+			return
+		if idx<0 or idx>=_samples_count(rec.s):return
+		_cursor=idx
 		b.back()
 		return
 	if table=="grids":
 		var anchor:=int(id)
+		var circuit:=_circuit_key(b.w,_live_bus(b.w,anchor))
+		if circuit.is_empty() or circuit!=_grid_choices.get(anchor,{}):
+			b.tip("Grid changed. Choose it again.")
+			b.rebuild()
+			return
 		b.back()
-		for i in b.rows.size():
-			if b.rows[i].id==str(anchor):
-				b.choose(i)
-				b._reveal()
-				break
+		if b.page=="grid" and circuit!=_circuit:
+			b._grid_drag=false
+			_select_grid(anchor)
+			_sync_grid_row(b,_live_bus(b.w,anchor))
 
 func set_cursor_at(point:Vector2)->void:
 	var n:int=0
@@ -1432,6 +1629,7 @@ func set_cursor_at(point:Vector2)->void:
 
 
 func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
+	if bus.is_empty() or _clusters(w,bus).get(key,{}).get("ids",[]).size()<2:return
 	if _expanded.get(key,false):
 		_expanded[key]=false
 		activate_key(w,bus,key)
@@ -1493,5 +1691,8 @@ func activate_key(w:Node,bus:Dictionary,key:String)->void:
 				return
 
 func activate_uid(w:Node,bus:Dictionary,uid:int)->void:
+	if uid not in bus.members:
+		_sel=0
+		return
 	var key:=_node_key(w,bus,uid)
 	activate_key(w,bus,key)

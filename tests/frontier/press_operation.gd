@@ -1,0 +1,82 @@
+extends SceneTree
+## Read the face between dispatch ticks, including the exact order boundary.
+const Network:=preload("res://scripts/frontier/industry/network.gd")
+const Face:=preload("res://scripts/frontier/ui/press_face.gd")
+
+class World extends Node:
+	var net:=Network.new()
+	func item(key:String)->String:return net.items[key].name
+	func goods(stock:Dictionary)->String:
+		var labels:=PackedStringArray()
+		for key in stock:labels.append("%d × %s"%[stock[key],item(key)])
+		return " · ".join(labels)
+
+var checks:=0
+var failed:=0
+
+func check(ok:bool,label:String)->void:
+	checks+=1
+	if not ok:
+		failed+=1
+		push_error(label)
+
+func _init()->void:
+	var w:=World.new()
+	var n:=w.net
+	var face:=Face.new()
+	n.add(1,"depot",Vector3.ZERO,0.)
+	n.add(2,"press",Vector3.RIGHT*8.,0.)
+	n.add(3,"depot",Vector3.RIGHT*16.,0.)
+	n.add(4,"solar",Vector3(4,0,10),0.)
+	for id in [1,2,3]:check(n.wire(10+id,"power",4,id)=="","Power link")
+	check(n.wire(17,"belt",1,2,"basalt")=="","Feed belt")
+	check(n.wire(18,"belt",2,3,"tiles")=="","Output belt")
+	check(n.enqueue_list(2,{"basalt_tiles":1,"press":1},1)=="","Two different recipes")
+	var m:Dictionary=n.machines[2]
+	var r:Dictionary=n.recipes.basalt_tiles
+	n.machines[1].stock={"basalt":1}
+	n.machines[3].stock={"tiles":n.machines[3].capacity}
+	n.step(n.TICK)
+	check(Face.state_line(w,m)=="In transit · "+w.item("basalt"),"Moving input is not a started run")
+	var before:Dictionary=m.duplicate(true)
+	var links:Dictionary=n.links.duplicate(true)
+	var blocks:=face._blocks(w,m,r,n.drive_estimate(m))
+	check("Belt 017 from 001" in str(blocks[0].lines) and "On line 017 · 1 × "+w.item("basalt") in str(blocks[0].lines),"Actual input cargo and source")
+	check("2 × "+w.item("tiles") in str(blocks[0].lines),"Mounted recipe yield")
+	check("Belt 018 to 003" in str(blocks[2].lines) and "017" not in str(blocks[2].lines),"Output direction")
+	check(m==before and links==n.links,"Readings leave machine and manifests intact")
+	n.links[17].enabled=false
+	n.step(n.TICK)
+	check(Face.state_line(w,m).begins_with("Waiting for") and "Closed" in str(Face._line_readings(w,m,true)),"Closed line retains cargo without promising delivery")
+	n.links[17].enabled=true
+	for tick in 60:
+		n.step(n.TICK)
+		if not m.batch.is_empty():break
+	check(m.batch=={"basalt":1} and Face.state_line(w,m)=="Running · "+r.name,"Paid batch")
+	m.enabled=false
+	n.step(n.TICK)
+	check(Face.state_line(w,m)=="Breaker open" and m.batch=={"basalt":1},"Held batch")
+	m.enabled=true
+	n.step(10.-2.*n.TICK)
+	check(m.made.is_empty() and m.progress>0.,"No early output")
+	n.step(n.TICK)
+	check(m.recipe=="press" and m.made=={"tiles":2} and m.progress==0.,"Ten powered seconds to recipe rollover")
+	check(Face.state_line(w,m)=="Waiting for "+w.item("ore"),"Previous running flag cannot start the next order")
+	check("Receiving buffer full" in str(Face._line_readings(w,m,false)),"Downstream backpressure")
+	blocks=face._blocks(w,m,n.recipes.press,n.drive_estimate(m))
+	check("outside recipe" in str(blocks[0].lines),"Old filter cannot feed the new job")
+	check(Face._tray_count(m,n.recipes.press)==2 and w.item("tiles")+" × 2" in blocks[2].lines[0],"Prior output remains visible after tool change")
+	m.stock={"ore":2,"tiles":m.capacity-2}
+	check(Face.state_line(w,m).begins_with("Ready"),"Full store can still make a frame")
+	n.step(n.cycle_seconds(m))
+	check(Face.state_line(w,m)=="Order complete · Powered idle" and m.made.frame==1,"Finite order ends once")
+	n.enqueue(2,"basalt_tiles",1,1)
+	m.stock={"basalt":1,"tiles":m.capacity-1}
+	n.step(n.TICK)
+	check(m.status=="Output blocked" and Face.state_line(w,m).begins_with("Output full"),"Expanding recipe needs space")
+	check("Free 1 more" in face._blocks(w,m,r,n.drive_estimate(m))[2].qualifier,"Count only extra output slots")
+	n.withdraw(2,"tiles",1)
+	check(Face.state_line(w,m).begins_with("Ready"),"Transfer clears stale block before dispatch")
+	w.free()
+	print("Press operation · %d checks, %d failed"%[checks,failed])
+	quit(1 if failed else 0)

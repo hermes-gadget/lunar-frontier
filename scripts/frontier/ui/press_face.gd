@@ -157,7 +157,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		var centre:=sbox.get_center()
 		b.line(Vector2(centre.x,sbox.end.y if i<2 else sbox.position.y),anchors[i],Color(SELECTED if sel else EDGE,.9),1.6)
 		b.area(sbox,"face/zone/"+str(i))
-		b.draw_rect(sbox,DEEP)
+		b.draw_rect(sbox,LIFTED if b.hovered=="face/zone/"+str(i) else DEEP)
 		b.draw_rect(sbox,SELECTED if sel else (FOCUS if foc else Color(EDGE,.8)),false,2.5 if (sel or foc) else 1.3)
 		D.fit(b,centre,str(label_names[i]),27,330.,CERAMIC if (sel or foc) else SECOND,b.strong,.5,22.)
 		if foc:
@@ -200,14 +200,13 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		mx+=cw+12.
 	# --- Recipe and cycle, y336–414 (two 33-U lines + live bar beside cycle text).
 	D.fit(b,Vector2(colx+8.,358.),recipe_line,33,colw-16.,CERAMIC,b.strong,0.,26.)
-	var r2:Dictionary=w.net.recipes.get(m.recipe,{})
 	var has_cycle:bool=m.progress>0.
 	var stopped:bool=not m.enabled or m.tripped or not m.powered or str(m.get("hold_reason",""))!=""
 	var y2:=400.
 	if has_cycle:
 		var frac:float=clampf(m.progress,0.,1.)
 		var secs:float=(1.-frac)*(duty.get("seconds",0.) if not duty.is_empty() else 0.)
-		var ctxt:String=("Cycle held at %d%%"%roundi(frac*100.)) if stopped else "Cycle %d%% · %d s left"%[roundi(frac*100.),roundi(maxf(0.,secs))]
+		var ctxt:String=("Cycle held at %d%%"%roundi(frac*100.)) if stopped else "Cycle %d%% · %d s left"%[roundi(frac*100.),ceili(maxf(0.,secs))]
 		D.fit(b,Vector2(colx+8.,y2),ctxt,24,420.,RUN if not stopped else CAUTION,b.strong,0.,20.)
 		var bar:=Rect2(right-420.,y2-13.,412.,22.)
 		F_band(b,bar,frac,RUN if not stopped else CAUTION,24)
@@ -271,7 +270,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	if pages_n>1:
 		rtxt+="   ·   Readings %d / %d"%[pg+1,pages_n]
 	else:
-		rtxt+="   ·   Select a zone on the press"
+		rtxt+="   ·   Select a zone label"
 	D.fit(b,Vector2(colx+8.,915.),rtxt,24,colw-180.,SECOND,b.strong,0.,22.)
 	var pv:=Rect2(right-144.,882.,66.,66.)
 	var nx:=Rect2(right-66.,882.,66.,66.)
@@ -299,20 +298,42 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor","Haul estimate"]
 	var key:String="A" if b.inputs.pad else "Enter"
 	var verb:String=labels[clampi(focus,0,labels.size()-1)] if focus<labels.size() else "Inspect"
-	D.fit(b,Vector2(left,966.),"%s  Focus   ·   %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],21,700.,SECOND, null,0.,18.)
+	var hint:="%s  Focus   ·   %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb]
+	if focus<4:
+		hint="D-pad up/down   Zones and actions" if b.inputs.pad else "Up/down   Zones and actions"
+		if pages_n>1:hint+="   ·   Left/right   Readings"
+	D.fit(b,Vector2(left,966.),hint,21,700.,SECOND,null,0.,18.)
 
 func _page_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
 	if enabled:b.area(box,id)
-	b.draw_rect(box,DEEP)
+	b.draw_rect(box,LIFTED if enabled and b.hovered==id else DEEP)
 	b.draw_rect(box,Color(EDGE,.9) if enabled else Color(EDGE,.4),false,1.4)
 	D.fit(b,box.get_center(),glyph,30,56.,TEXT if enabled else Color(SECOND,.35),null,.5,20.)
 
 
 
-static func _tray_label(m:Dictionary,recipe:Dictionary)->String:
+# Dispatch retains completed products across recipe changes. Count only
+# units still stored here, never unrelated ore or parcels already sent.
+static func _tray_stock(m:Dictionary,recipe:Dictionary)->Dictionary:
+	var tray:={}
 	var outputs:Dictionary=recipe.get("outputs",{})
-	if outputs.is_empty():return "Output tray"
-	var qty:int=m.stock.get(outputs.keys().front(),0)
+	if not outputs.is_empty():
+		var part:String=outputs.keys().front()
+		tray[part]=m.stock.get(part,0)
+	if m.kind=="press":
+		for key in m.dispatch:
+			if key in tray:continue
+			var qty:=mini(m.dispatch[key],m.stock.get(key,0))
+			if qty>0:tray[key]=qty
+	return tray
+
+static func _tray_count(m:Dictionary,recipe:Dictionary)->int:
+	var qty:=0
+	for count in _tray_stock(m,recipe).values():qty+=int(count)
+	return qty
+
+static func _tray_label(m:Dictionary,recipe:Dictionary)->String:
+	var qty:=_tray_count(m,recipe)
 	return "Output tray   × %d"%qty if qty else "Output tray"
 
 ## Keep overlong identifiers readable. wrap_text breaks at spaces only.
@@ -349,8 +370,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		tx+=240.
 	var back:=Rect2(right-200.,30.,200.,110.)
 	b.area(back,"back")
-	if b.hovered=="back":b.draw_rect(back,LIFTED)
-	b.draw_rect(back,DEEP)
+	b.draw_rect(back,LIFTED if b.hovered=="back" else DEEP)
 	b.draw_rect(back,Color(EDGE,.9),false,1.5)
 	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
 	# Face band y160–490: press centred between two side stacks of two labels.
@@ -362,7 +382,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		var sel:bool=face==i
 		var foc:bool=focus==i
 		b.area(box,"face/zone/"+str(i))
-		b.draw_rect(box,Color(DEEP,.92))
+		b.draw_rect(box,LIFTED if b.hovered=="face/zone/"+str(i) else Color(DEEP,.92))
 		b.draw_rect(box,Color(EDGE,.8),false,1.5)
 		if sel:
 			b.draw_rect(box,SELECTED,false,3.)
@@ -372,7 +392,8 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 			b.draw_rect(box.grow(2.),FOCUS,false,2.)
 		D.fit(b,box.get_center(),str(names[i]),40,300.,CERAMIC if sel else SECOND,b.strong,.5,34.)
 	# State + Recipes and orders: y510–620.
-	D.fit(b,Vector2(left,558.),state,44,992.,status_ink,b.strong,0.,34.)
+	D.fit(b,Vector2(left,537.),state,44,992.,status_ink,b.strong,0.,34.)
+	D.fit(b,Vector2(left,592.),recipe_line,36,992.,SECOND,b.strong,0.,30.)
 	_help(b,m,Rect2(right-845.,510.,355.,110.),38)
 	var rb:=Rect2(right-470.,510.,470.,110.)
 	b.area(rb,"face/recipes")
@@ -493,17 +514,18 @@ func _binding_hint(b,left:float,y:float,m:Dictionary)->void:
 
 static func _state_ink(state:String)->Color:
 	if state.begins_with("Thermal") or state.begins_with("Breaker") or state.begins_with("No power") or state.begins_with("Output full"):return FAULT
-	if state.begins_with("Waiting"):return CAUTION
+	if state.begins_with("Buffer full"):return FAULT
+	if state.begins_with("Waiting") or state.begins_with("In transit"):return CAUTION
 	if state.begins_with("Running") or state=="Order complete · Powered idle":return RUN
 	return SECOND
 
 static func _recipe_line(w:Node,m:Dictionary)->String:
 	if m.recipe=="":return "No recipe loaded"
 	var name:String=w.net.recipes[m.recipe].name
-	if m.jobs.is_empty():return name+"  ·  Next recipe"
+	if m.jobs.is_empty():return name+("  ·  No open order" if m.limited else "  ·  Continuous")
 	var n:=0
 	for job in m.jobs:n+=job.remaining
-	return name+"  ·  %d run%s queued"%[n,"" if n==1 else "s"]
+	return name+"  ·  %d run%s left%s"%[n,"" if n==1 else "s"," overall" if m.jobs.size()>1 else ""]
 
 static func state_line(w:Node,m:Dictionary)->String:
 	if not m.commissioned:return "Awaiting commissioning"
@@ -519,21 +541,25 @@ static func state_line(w:Node,m:Dictionary)->String:
 	if str(m.get("hold_reason",""))!="":return "Automatic pause"
 	if not m.powered:return "No power"
 	var rname:String=w.net.recipes[m.recipe].name
-	if m.running:return "Running · "+rname
+	# A completed tick may still have running=true after advancing the queue.
+	# Only a paid cycle belongs to the recipe now mounted in the press.
+	if m.progress>0. or not m.batch.is_empty():return "Running · "+rname
 	var cycle:Dictionary=Trace.cycle(w.net,m)
-	if not cycle.gap.is_empty():return "Waiting for "+w.item(cycle.gap.keys()[0])
-	if m.status=="Output blocked":return "Output full"
-	if m.progress>0.:return "Running · "+rname
-	if m.limited and m.jobs.is_empty():return "Order complete · Powered idle"
-	if m.progress<=0. and m.jobs.is_empty() and not m.limited:return "Running · "+rname
-	return "Waiting for "+w.item(_short_item(w,m))
+	if not cycle.gap.is_empty() or not cycle.pending.is_empty():
+		if w.net.total(m.stock)>=m.capacity:return "Buffer full · Clear space for input"
+		if not cycle.gap.is_empty():return "Waiting for "+w.item(cycle.gap.keys()[0])
+		return "In transit · "+w.item(cycle.pending.keys()[0])
+	if _output_shortfall(w,m)>0:return "Output full · Clear buffer space"
+	return "Ready · "+rname
 
-static func _short_item(w:Node,m:Dictionary)->String:
-	if m.recipe=="":return ""
-	var r:Dictionary=w.net.recipes[m.recipe]
-	for k in r.inputs:
-		if m.stock.get(k,0)<r.inputs[k]:return k
-	return r.inputs.keys()[0] if r.inputs else ""
+# Mirror Network._prepare at the boundary before the next dispatch. Inputs
+# consumed by that run release their own slots, even in a full buffer.
+static func _output_shortfall(w:Node,m:Dictionary)->int:
+	if m.recipe=="" or m.progress>0. or not m.batch.is_empty() or (m.limited and m.jobs.is_empty()):return 0
+	var recipe:Dictionary=w.net.recipes[m.recipe]
+	for key in recipe.inputs:
+		if m.stock.get(key,0)<recipe.inputs[key]:return 0
+	return maxi(0,w.net.total(m.stock)+w.net.total(recipe.outputs)-w.net.total(recipe.inputs)-m.capacity)
 
 func _state_row(b,left:float,right:float,y:float,state:String,recipe_line:String,ink:Color,id:String)->float:
 	var label:String="Recipes and orders"
@@ -585,7 +611,7 @@ func _cycle(b,w:Node,left:float,width:float,y:float,m:Dictionary,duty:Dictionary
 		var frac:float=clampf(m.progress,0.,1.)
 		F_band(b,Rect2(left,y,width,10.),frac,RUN if not stopped else CAUTION,24)
 		var secs:float=(1.-frac)*(duty.get("seconds",0.) if not duty.is_empty() else 0.)
-		b.copy(Vector2(left,y+30.),("Cycle held at %d%%"%roundi(frac*100.)) if stopped else "Cycle %d%% · %d s left"%[roundi(frac*100.),roundi(maxf(0.,secs))],18,RUN if not stopped else CAUTION,b.strong)
+		b.copy(Vector2(left,y+30.),("Cycle held at %d%%"%roundi(frac*100.)) if stopped else "Cycle %d%% · %d s left"%[roundi(frac*100.),ceili(maxf(0.,secs))],18,RUN if not stopped else CAUTION,b.strong)
 		return y+40.
 	b.copy(Vector2(left,y+10.),"No cycle in progress",18,SECOND)
 	return y+24.
@@ -646,6 +672,27 @@ func _zone_block(b,area:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,fac
 	for i in 4:
 		_zone_rows(b,Rect2(area.position.x,top+i*(h+gap),area.size.x,h),blocks[i],i,true)
 
+# Use the same directed links and last dispatch readings as Network.
+# A filter describes permitted cargo. Packets describe actual cargo.
+static func _line_readings(w:Node,m:Dictionary,inbound:bool)->Array:
+	var index:Dictionary=w.net._receivers if inbound else w.net._senders
+	var readings:=[]
+	for link:Dictionary in index.get(m.id,[]):
+		var label:="%s %03d %s %03d"%[str(link.kind).capitalize(),link.id,"from" if inbound else "to",link.a if inbound else link.b]
+		var status:String=link.status if link.enabled else "Closed"
+		if link.enabled and link.full:status="Buffer blocked"
+		if link.filter!="":
+			label+=" · Filter "+w.item(link.filter)
+			if inbound and m.recipe!="" and link.filter not in w.net.recipes[m.recipe].inputs and link.filter!="coolant":
+				label+=" (outside recipe)"
+		readings.append(label+" · "+status)
+		if not link.packets.is_empty():
+			var cargo:={}
+			for packet in link.packets:cargo[packet.item]=int(cargo.get(packet.item,0))+1
+			readings.append("On line %03d · "%link.id+w.goods(cargo))
+	if readings.is_empty():readings.append("No inbound line" if inbound else "No outbound line")
+	return readings
+
 func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var blocks:Array=[]
 	var rname:String=recipe.get("name","")
@@ -657,14 +704,20 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	if m.limited and m.jobs.is_empty():qualifier="No open order"
 	elif not m.batch.is_empty():qualifier="Inputs in current batch"
 	elif not short.is_empty():qualifier="Needs "+w.goods(short)
-	elif not cycle.pending.is_empty():qualifier="In transit"
+	elif not cycle.pending.is_empty():qualifier="On line · "+w.goods(cycle.pending)
 	var lines:Array=[]
 	for k in recipe.get("inputs",{}):
 		lines.append("In stock %d  ·  Per run %d %s"%[m.stock.get(k,0),recipe.inputs[k],w.item(k)])
 	if lines.is_empty():lines.append("No recipe loaded" if recipe.is_empty() else "Extracting from the seam")
-	if not short.is_empty():lines.append("Missing   "+w.goods(short))
-	if not cycle.pending.is_empty():lines.append("In transit   "+w.goods(cycle.pending))
-	if not recipe.is_empty():lines.append(_recipe_line(w,m))
+	if m.kind=="press":
+		if not recipe.is_empty():
+			if recipe.inputs.size()==1:lines[0]+=" → "+w.goods(recipe.outputs)
+			else:lines.append("Per run → "+w.goods(recipe.outputs))
+		lines.append_array(_line_readings(w,m,true))
+	else:
+		if not short.is_empty():lines.append("Missing   "+w.goods(short))
+		if not cycle.pending.is_empty():lines.append("In transit   "+w.goods(cycle.pending))
+		if not recipe.is_empty():lines.append(_recipe_line(w,m))
 	blocks.append({"name":"Feed throat","qualifier":qualifier,"lines":lines,"action":"Trace supply","id":"feed","idx":5,"ink":CAUTION if not short.is_empty() and not (m.limited and m.jobs.is_empty()) else TEXT})
 	# Dies
 	var dlines:Array=[]
@@ -685,8 +738,11 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var slines:Array=[]
 	var stock_total:int=w.net.total(m.stock)
 	var buffer_cap:int=m.capacity
-	if part!="":
-		slines.append("In tray  %s × %d"%[w.item(part),m.stock.get(part,0)])
+	var tray:=_tray_stock(m,recipe)
+	if not tray.is_empty():
+		var products:=PackedStringArray()
+		for key in tray:products.append("%s × %d"%[w.item(key),tray[key]])
+		slines.append("In tray  "+" · ".join(products))
 	else:
 		slines.append("In tray  —")
 	var buffer:= "Buffer %d / %d"%[stock_total,buffer_cap]
@@ -700,8 +756,10 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	if part!="" and not duty.is_empty() and duty.seconds>0.:rated=float(per)*60./duty.seconds
 	slines.append("Rated  %.1f /min at %d%% drive"%[rated,m.pace])
 	slines.append("Measured  "+_measured(w,m,part))
-	if m.status=="Output blocked":slines.append("Output full")
-	blocks.append({"name":"Output tray","qualifier":"Output full" if m.status=="Output blocked" else "%d free"%hold.free,"lines":slines,"action":"Transfer","id":"output","idx":7,"ink":TEXT})
+	var shortage:=_output_shortfall(w,m)
+	if m.kind=="press":
+		slines.append_array(_line_readings(w,m,false))
+	blocks.append({"name":"Output tray","qualifier":"Free %d more for next run"%shortage if shortage>0 else "%d free"%hold.free,"lines":slines,"action":"Transfer","id":"output","idx":7,"ink":TEXT})
 	# Mains feed
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	var mains:Array=[]
@@ -853,17 +911,8 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	b.draw_circle(supply_p,10.,DEEP)
 	b.draw_circle(supply_p,6.,RUN if m.powered and m.enabled else FAULT)
 	var tray_p:=_front_pt(plate,"output_tray")
-	var out_k:String=""
-	for k in recipe.get("outputs",{}):
-		out_k=str(k)
-		break
-	# Usable tray fill is the product stock against the machine's shared local buffer.
-	var fill:float=0.
-	if out_k!="":
-		fill=clampf(float(m.stock.get(out_k,0))/maxf(1.,float(m.capacity)),0.,1.)
-	# Tray cue sits inside the output-tray part outline (half-height 32 U min):
-	# product silhouette above, fill bar, and the live product count.
-	var cnt:int=int(m.stock.get(out_k,0)) if out_k!="" else 0
+	var cnt:=_tray_count(m,recipe)
+	var fill:=clampf(float(cnt)/maxf(1.,float(m.capacity)),0.,1.)
 	var sil:=Color("a3b1b4") if cnt>0 else Color("42545a")
 	var sc:=Vector2(tray_p.x-8.,tray_p.y-14.)
 	b.draw_colored_polygon(PackedVector2Array([sc+Vector2(-6.,4.),sc+Vector2(0.,-5.),sc+Vector2(6.,4.)]),sil)

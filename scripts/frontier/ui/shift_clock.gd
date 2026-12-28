@@ -10,6 +10,27 @@ const STORM:=Color("98361d")
 const BLUE:=Color("335c76")
 const WATCH:="A shift pauses for shade. Grid watch keeps going if the next six minutes look safe at this load. Both stop for solar alerts, outages or low air."
 
+static func next_alert(w:Node)->Dictionary:
+	# A solar warning fires once. Resuming during the warning or event can
+	# still reach the following orbit's warning on a long shift.
+	var warning:=Grid.EVENT_AT-120.-fposmod(w.net.clock,Grid.CYCLE)
+	if warning<=0.:
+		warning=0. if w.net.event_in()<=120. and not w._solar_alert else warning+Grid.CYCLE
+	var reason:="Solar alert"
+	if not w.actor.comfortable:
+		if w.pilot.reserve<=720.:return {"seconds":0.,"reason":"Low air"}
+		if not w.unlimited:
+			var oxygen:float=(w.pilot.reserve-720.)/(.75 if w.career.has("life") else 1.)
+			if oxygen<warning:
+				reason="Low air"
+				warning=oxygen
+			if w.return_walk.safe and not w.return_walk.urgent:
+				var margin:=maxf(0.,ReturnWalk.reserve_seconds(w)-w.return_walk.seconds-ReturnWalk.MARGIN)
+				if margin<warning:
+					reason="Low return margin"
+					warning=margin
+	return {"seconds":warning,"reason":reason}
+
 static func populate(b)->void:
 	var w:Node=b.w
 	var faults:String=w.shift_warnings()
@@ -26,9 +47,15 @@ static func populate(b)->void:
 		var end:int=int(w.elapsed)+60*m
 		var stamp:="Until %02d:%02d   ·   mission time"%[end/3600,end/60%60]
 		b.row(str(m),"%d minute%s"%[m,"" if m==1 else "s"],stamp,"Production and freight continue. Use Interact to stop early.","Start shift","Grid watch")
+	var alert:=next_alert(w)
+	var short:String={"Solar alert":"Solar","Low air":"Low air","Low return margin":"Return"}[alert.reason]
+	var readout:=short+(" +"+ReturnWalk.duration(ceili(alert.seconds)) if alert.seconds>0. else " now")
 	for e in b.rows:
 		var seconds:=1800 if e.id=="ready" else ceili(span.stable)+1 if e.id=="sunrise" else int(e.id)*60
-		e.details={"seconds":seconds,"panel":panel,"sun":null}
+		e.details={"seconds":seconds,"panel":panel,"sun":null,"alert":alert}
+		if alert.seconds<=seconds:
+			e.readout=readout
+			e.tint=b.WARN
 		e.description+="\n\n"+WATCH
 		if not faults.is_empty():e.description+="\n\nRemote power loss   /   "+faults+"\nRepeat alerts resume after 2 min of steady supply."
 	if not faults.is_empty():
@@ -126,20 +153,10 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		var tick:="Now" if not i else Sun.time_text(seconds*i*.25)
 		D.fit(b,Vector2(x+scale*i*.25,base),tick,20,scale*.24,D.NOTE,b.strong,0. if i==0 else 1. if i==4 else .5,16)
 	var notes:=base+29.
-	var warning:=eta-120. if eta>120. else INF
-	var reason:="Solar alert"
-	if not w.actor.comfortable and not w.unlimited:
-		var oxygen:=maxf(0.,(w.pilot.reserve-720.)/(.75 if w.career.has("life") else 1.))
-		if oxygen<warning:
-			reason="Low air"
-			warning=oxygen
-		if w.return_walk.safe and not w.return_walk.urgent:
-			var margin:=maxf(0.,ReturnWalk.reserve_seconds(w)-w.return_walk.seconds-ReturnWalk.MARGIN)
-			if margin<warning:
-				reason="Low return margin"
-				warning=margin
+	var warning:float=e.details.alert.seconds
+	var reason:String=e.details.alert.reason
 	if warning<=seconds:
-		var label:=reason+"   ·   "+("Stop in "+Sun.time_text(warning) if warning>0. else "Refill before starting")
+		var label:=reason+"   ·   "+("Expected in "+Sun.time_text(warning) if warning>0. else "Refill before starting" if reason=="Low air" else "Now")
 		var alarm:=x+scale*warning/seconds
 		D.rule(b,Vector2(alarm-1.5,track.position.y-6.),3.,D.INK,track.size.y+12.)
 		D.Marks.draw(b,"shift" if reason=="Solar alert" else "oxygen",Rect2(p.x,notes,29.,29.),D.RED)
