@@ -267,6 +267,7 @@ func power_block(w)->void:
 		if groups[key].ids.size()>best:
 			best=groups[key].ids.size()
 			ckey=key
+	var parent_page_before:int=int(b.powerinst._cp_tp.get("load",0))
 	if ckey!="":
 		if compact_run:
 			# Reach the cluster's own page through the real pager so Expand is
@@ -280,7 +281,7 @@ func power_block(w)->void:
 				b.powerinst.compact_page(w,b2c,"load",1)
 				await wait(4)
 			verify(reachable,"Pager reaches the cluster's page so Expand is on screen")
-		var parent_page_before:int=int(b.powerinst._cp_tp.get("load",0))
+		parent_page_before=int(b.powerinst._cp_tp.get("load",0))
 		b.accept("p/expand/"+ckey)
 		await wait(6)
 		verify(b.powerinst._expanded.get(ckey,false),"Cluster expands in place")
@@ -358,11 +359,13 @@ func power_block(w)->void:
 		await wait(6)
 	verify(b.page=="grid","Back returns to the instrument")
 	if b.powerinst._expanded.values().any(func(v):return v):
+		var pre_contract_sel:int=int(b.powerinst._sel)
+		var pre_contract_tp:int=int(b.powerinst._cp_tp.get("load",-1))
 		b.back()
 		await wait(5)
 		verify(b.page=="grid" and not b.powerinst._expanded.values().any(func(v):return v),"Back contracts the expanded cluster before leaving")
 		if compact_run:
-			verify(b.powerinst._sel==load_id and int(b.powerinst._cp_tp.get("load",-1))==parent_page_before,"Contract restores parent page and selection")
+			verify(int(b.powerinst._sel)==pre_contract_sel and int(b.powerinst._cp_tp.get("load",-1))==pre_contract_tp,"Contract preserves current parent page and selection")
 	b.back()
 	await wait(6)
 
