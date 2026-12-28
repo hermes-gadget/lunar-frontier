@@ -135,6 +135,10 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 		if id=="face/recipes":
 			child("configure",{"id":subject()})
 			return
+		if id=="face/pager/tools":
+			context.face_focus=9
+			effect()
+			return
 		if id.begins_with("face/tool/"):
 			var tname:=id.get_slice("/",2)
 			if tname=="pin":invoke("pin",false)

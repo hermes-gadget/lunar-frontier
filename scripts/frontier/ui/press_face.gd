@@ -272,6 +272,22 @@ func _pager(b,left:float,right:float,y:float,face:int)->float:
 		elif b.hovered==id:b.draw_rect(box,Color(EDGE,.5))
 		D.fit(b,box.get_center()+Vector2(0.,-1.),labels[i],18,tw-8.,TEXT if on else SECOND,b.strong,.5)
 		x+=tw+6.
+	# Fifth pager entry: Tools (Pin, and Haul on extractors), so compact mode can
+	# reach the tools without a wider layout.
+	var tf:=int(b.context.get("face_focus",0))
+	var ton:bool=tf>=9
+	var tl:String="Tools"
+	var tw2:float=maxf(86.,b.measure(tl,18,b.strong)+24.)
+	var tbox:=Rect2(x,y,tw2,34.)
+	b.area(tbox,"face/pager/tools")
+	if ton:
+		b.draw_rect(tbox,LIFTED)
+		b.draw_rect(Rect2(tbox.position.x,tbox.end.y-3.,tw2,3.),SELECTED)
+	elif b.hovered=="face/pager/tools":b.draw_rect(tbox,Color(EDGE,.5))
+	D.fit(b,tbox.get_center()+Vector2(0.,-1.),tl,18,tw2-8.,TEXT if ton else SECOND,b.strong,.5)
+	if tf==9:
+		b.draw_rect(tbox.grow(3.),Color("0b1316"),false,3.)
+		b.draw_rect(tbox.grow(1.5),FOCUS,false,2.)
 	return y+42.
 static func box_end(box:Rect2)->float:return box.end.y
 
