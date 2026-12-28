@@ -277,3 +277,15 @@ static func draw(b,r:Rect2,id:String,step:int)->void:
 				1:_fuel(b,r)
 				2:_load(b,r)
 		"flight":_flight(b,r,step)
+		"launch":
+			if step==1:
+				var cargo:=[]
+				for item in b.w.port.PARTS:
+					cargo.append(["item",item,"%d × %s"%[b.w.port.PARTS[item],b.w.item(item)]])
+				A.sequence(b,r,cargo,false)
+			else:
+				var entries:Array=[
+					[["piece","pad","Open sky"],["piece","assembly_hall","Integration hall"],["piece","telemetry","Mission control"]],
+					[["mark","repeat","Auto turnaround"],["mark","crew","Three specialists"],["mark","shift","Crew service watch"]],
+				][int(step==2)]
+				A.sequence(b,r,entries,false)

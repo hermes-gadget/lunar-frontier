@@ -179,7 +179,7 @@ static func _seal(b,r:Rect2,step:int)->void:
 	A.caption(b,A.at(r,.784,.724),b.w.item(key),r.size.x*.4,D.INK,31)
 	var unit:String=["Part of the shell","%.0f kWh at landing"%(b.w.hab.CHARGE_MAX/3600.),"%.0f units of air"%b.w.hab.START_AIR][step]
 	A.caption(b,A.at(r,.784,.844),unit,r.size.x*.4,D.NOTE,24)
-	var title:String=["Fit pressure liner","Seat regulator","Hold for %.0f seconds"%b.w.commission.HOLD][step]
+	var title:String=["Fit pressure liner","Seat regulator","Admit air and test"][step]
 	A.caption(b,A.at(cut,.555,.948),title,cut.size.x*.85,D.RED,27)
 	A.symbol(b,"oxygen" if step==2 else "power" if step else "pressure",A.at(liner,.363,.54),liner.size.y*.46,D.GREEN if step==2 else D.STEEL)
 

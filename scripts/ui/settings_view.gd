@@ -172,8 +172,10 @@ static func _row(b,r:Rect2,k:String,i:int)->void:
 		D.fit(b,mid,b.prefs.formatted(k),24,field.size.x-(53. if pick else 12.),text,b.strong,.5)
 
 static func _switch(b,r:Rect2,i:int,on:bool)->void:
-	b.area(r,"cycle",i)
 	var mid:=Vector2(r.end.x-58.,r.get_center().y)
+	# Keep the row's full height, but only the label and rocker toggle it.
+	var left:float=mid.x-73.-maxf(b.measure("On",24,b.strong),b.measure("Off",24,b.strong))
+	b.area(Rect2(left,r.position.y,r.end.x-left,r.size.y),"cycle",i)
 	var hot:bool=b.hovered=="cycle" and b._pointed==i
 	F.toggle(b,mid,on,hot,b.pressed("cycle",i))
 
@@ -203,6 +205,7 @@ static func _slider(b,r:Rect2,k:String,i:int)->void:
 	b.draw_rect(axis,D.RULE)
 	if t>0.:b.draw_rect(Rect2(axis.position,Vector2(axis.size.x*t,axis.size.y)),D.ORANGE if b.selected==i else D.STEEL)
 	var grip:=Rect2(axis.position+Vector2(axis.size.x*t-9.,-15.),Vector2(18.,38.))
+	if b.hovered=="range" and b._pointed==i:b.draw_rect(grip.grow(3.),D.ORANGE,false,2.)
 	b.draw_rect(grip,D.RED if b._drag==k else D.INK)
 	b.draw_rect(grip.grow_individual(-7.,-7.,-7.,-7.),D.LIGHT)
 	b.copy(Vector2(r.end.x-102.,r.get_center().y),b.prefs.formatted(k),28,D.INK,D.TITLE,.5)

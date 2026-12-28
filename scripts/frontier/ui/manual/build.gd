@@ -227,3 +227,10 @@ static func draw(b,r:Rect2,id:String,step:int)->void:
 				A.Ground.draw(b,r,"tunnel",Vector3(6,5,10),slope,"grade" if step else "height")
 		"plans":_plans(b,r,step)
 		"hotbars":Hotbars.draw(b,r,step)
+		"relocate":
+			var entries:Array=[
+				[["mark","utilities","Build utilities"],["piece","press","Select machine"],["mark","rotate","Turn or move"]],
+				[["piece","press","Move preview"],["mark","links","Review reroutes"],["mark","checkmark","Confirm move"]],
+				[["mark","dismantle","Select equipment"],["mark","links","Review connections"],["mark","pack","Recover parts"]],
+			][step]
+			A.sequence(b,r,entries)

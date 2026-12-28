@@ -112,22 +112,22 @@ static func populate(b,id:String,step:int,landing:bool)->void:
 	var copy:=""
 	var quote:={}
 	if step==2:
-		copy="Storage excludes your pack and cargo in transit. Local depots and parked rovers are within 22 m of you. Other stores include machines and cases."
-		if item.fluid:copy="Fluid quantities include reservoirs and machine buffers across all sites. Find a location and run a pipe to collect the fluid."
+		copy="Find locations lists stored stock. Local stock is in depots or parked rovers within 22 m. Take goods from machines, cases or drawers before building."
+		if item.fluid:copy="Find locations lists tanks, machine buffers and sealed cases. Pipe from installed stores. Recover a sealed case into a nearby reservoir."
 	elif not entry:
 		entry=["store","tank" if item.fluid else "depot"]
 		copy="No unlocked design or process calls for this material. Store it until needed. Find locations shows where you already have supplies."
 	elif entry[0]=="scan":
-		copy="Use Survey to locate this mineral. Hold Interact at a loose sample to collect it. Permanent seams support industrial extraction."
+		copy="With tools stowed, hold Survey to choose this mineral. Aim at an exposed deposit and hold Interact to mine. A suit batch can run during the scan."
 		if not w.net.hand_mineable(key):
 			var machine:String=w.works.cards[w.net.extractor_for(key)].name
-			copy="No hand samples. Open Mining kit from a survey return. Install a %s from %s."%[machine.to_lower(),w.career.ERAS[w.net.extraction_era(key)]]
+			copy="This mineral has no hand samples. Open Mining kit from a survey return. Install a %s from %s."%[machine.to_lower(),w.career.ERAS[w.net.extraction_era(key)]]
 		dest={"page":"reference","tab":"Field","key":"scan","title":"Scanner guide","args":{"id":0,"settings":{"scan":key}}}
 	elif entry[0]=="equipment":
 		copy="Keep this supply in your field pack. Open Equipment to check the quantity you carry before leaving shelter."
 		dest={"page":"inventory","tab":"Equipment","key":entry[1],"title":"Equipment"}
 	elif entry[0]=="design":
-		copy="Quantities are for one installation. Open Construction to check the other ingredients and which parts are available at your position."
+		copy="Quantities are for one installation. In Build, select a missing part to open its recipe or process. Check local stock before placing."
 		dest={"page":"build","tab":"Available","key":entry[1],"title":"View design"}
 	elif entry[0]=="link":
 		var label:String=b.Projects.LINK[entry[1]][0].to_lower()
@@ -140,7 +140,7 @@ static func populate(b,id:String,step:int,landing:bool)->void:
 	elif entry[0]=="shipment":
 		quote=w.career.handover(w)
 		copy="Move within 13 m of Hearth or a construction depot to hand over goods. The desk checks your pack and nearby storage. Partial deliveries count."
-		if quote.near:copy="Ready here includes your pack, then parked rovers and depots within 22 m of this desk. You can make a partial delivery in Programme."
+		if quote.near:copy="Review the shipment in Orders or Programme. The receipt draws from your pack, parked rovers and depots within 22 m of the handover desk."
 		if not quote.due.has(key):copy="You have delivered the full amount of this part. Check Programme for other supplies or unfinished objectives."
 		dest={"page":"orders","tab":"Shipment","key":"plan/"+key,"title":"View shipment"}
 	elif entry[0]=="manifest":
@@ -149,11 +149,13 @@ static func populate(b,id:String,step:int,landing:bool)->void:
 	else:
 		var rule:Dictionary=w.net.recipes[entry[1]]
 		dest=_recipe(rule)
-		if step==1:copy="One cycle consumes the amount shown. Open the recipe to check the other inputs and any co-products."
-		elif rule.maker=="field":copy="The field fabricator takes the ingredients from your pack. Set the number of runs before you start."
+		if step==1:copy="The amount shown is for one cycle. Open the recipe to check other inputs and anything else it makes."
+		elif rule.maker=="field":copy="Craft takes ingredients from your pack. Check the amount, then confirm Fabricate. You can travel and scan while the batch runs."
 		elif rule.inputs.is_empty():copy="Install the extractor on a suitable seam. The time shown is for one cycle at normal speed."
 		else:copy="The drawing shows one standard cycle. Open the process for power requirements, other outputs and planning."
-	if landing and step==0:copy="Search for the name of any unlocked material to see its recipe, uses and stock. Try frame, wire or basalt."
+	if landing and step==0:
+		copy="Search for a part by name, such as ‘frame’. Try ‘uses wire’ for its uses or ‘stock basalt’ to see where you have it."
+		dest.title="Example recipe"
 	var title:String="Material lookup" if landing else item.name
 	var note:="Search by part name" if landing else "Material    /    "+("Fluid" if item.fluid else "Solid cargo")
 	var details:={"step":step,"item":key,"example":picker,"entry":entry,"destination":dest}

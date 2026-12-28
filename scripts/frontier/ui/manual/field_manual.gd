@@ -13,10 +13,11 @@ const Home:=preload("res://scripts/frontier/ui/manual/home.gd")
 const Build:=preload("res://scripts/frontier/ui/manual/build.gd")
 const Factory:=preload("res://scripts/frontier/ui/manual/factory.gd")
 const Routes:=preload("res://scripts/frontier/ui/manual/routes.gd")
-const LABELS:={"craft":"Fabricator","links":"Connect","orders":"Programme","dispatch":"Freight",
-	"locator":"Stock finder","inventory":"Inventory","packing":"Packing list","research":"Research",
+const LABELS:={"desk":"Orders","craft":"Craft","links":"Connect","orders":"Programme","dispatch":"Freight",
+	"locator":"Stock finder","inventory":"Pack","packing":"Packing list","research":"Research",
 	"build":"Construction","earth":"Earthworks","blueprints":"Design library","sites":"Settlements",
-	"grid":"Power forecast","catalog":"Process index","hotbar":"Hotbars"}
+	"grid":"Power forecast","catalog":"Process index","hotbar":"Hotbars","shift":"Shift clock","port":"Spaceport",
+	"vehicle":"Route recorder"}
 
 # Most shortcuts open an instrument. When a tool is still unavailable,
 # take the reader to its unlock requirement instead of a different tool.
@@ -25,9 +26,14 @@ static func _destination(b,id:String,step:int)->Dictionary:
 	var tab:Variant=null
 	var key:=""
 	var title:=""
+	var args:={"id":0}
 	match id:
 		"breath":
-			if step==2:
+			if step==0:
+				tab="All recipes"
+				key="field_frame"
+			elif step==1:page="desk"
+			else:
 				page="build"
 				tab="Home"
 				key="hearth"
@@ -39,11 +45,30 @@ static func _destination(b,id:String,step:int)->Dictionary:
 			tab="Equipment"
 			key=["gas","cell","walk"][step]
 			title="Equipment"
-		"work":tab=["Objectives","Shipment","Unlocks"][step]
+		"work":
+			if step==0:page="desk"
+			else:tab="Shipment" if step==1 else "Unlocks"
 		"controls":
 			page="reference"
 			key=["reserve","project","work"][step]
 			title=["Suit reserves","Placement","Finding work"][step]
+		"continuity":
+			if step==0:
+				tab="History"
+				title="Programme history"
+			elif step==1:
+				page="build"
+				tab="Available"
+			elif b.w.sandbox:
+				page="port"
+				tab="Operations"
+			elif b.w.career.era==9:
+				tab="Shipment"
+				title="Surface contracts"
+			else:
+				tab="Unlocks"
+				key="9"
+				title="Free play preview"
 		"seal":
 			tab="Emergency"
 			key=["field_liner","field_regulator","field_cartridge"][step]
@@ -81,6 +106,9 @@ static func _destination(b,id:String,step:int)->Dictionary:
 				page="build"
 				tab="Available"
 				key="hearth"
+		"relocate":
+			tab="Utilities"
+			key="dismantle" if step==2 else "relocate"
 		"ports","lines":
 			key="belt" if id=="ports" else ["belt","lift","pipe"][step]
 			var era:=3 if key=="pipe" else 1
@@ -94,7 +122,25 @@ static func _destination(b,id:String,step:int)->Dictionary:
 			key="press"
 		"stalls":
 			if step<2:page="locator"
+		"forecast":
+			if step==1:page="shift"
+			elif step==2 and not b.w.sandbox and b.w.era()<6:
+				page="orders"
+				tab="Unlocks"
+				key="6"
+				title="Industrial Independence"
 		"relay":tab="Masts"
+		"tern":
+			if step==1:
+				if b.w.freight.vehicle:
+					page="vehicle"
+					args.id=b.w.freight.vehicle
+					key="inspect_drive" if b.w.freight.stretch.active() and not b.w.freight.recording else "record"
+				else:
+					page="build"
+					tab="Vehicles"
+					key="kestrel"
+					title="Kestrel design"
 		"rail":
 			if step==1:tab="Signals"
 		"flight":
@@ -106,8 +152,29 @@ static func _destination(b,id:String,step:int)->Dictionary:
 				tab="Equipment"
 				key="thrust"
 				title="Equipment"
+		"launch":
+			if b.w.era()<7:
+				page="orders"
+				tab="Unlocks"
+				key="7"
+				title="Gateway unlocks"
+			else:
+				var pad:int=b.w.port._pad()
+				args.id=pad
+				if step==0:
+					args.checklist=true
+					title="Flight checks"
+				elif step==2 and pad:
+					args.turnaround=true
+					title="Service watch"
+				else:tab="Operations"
+	if page=="grid" and b.w.era()<1:
+		page="orders"
+		tab="Unlocks"
+		key="1"
+		title="Foundations unlocks"
 	if page=="reference":tab=T.CHAPTERS[T.ARTICLES[key].chapter]
-	return {"page":page,"tab":tab,"key":key,"title":title if title else LABELS[page]}
+	return {"page":page,"tab":tab,"key":key,"title":title if title else LABELS[page],"args":args}
 
 static func article(b,id:String,step:=0)->void:
 	var topic:Dictionary=T.ARTICLES[id]
@@ -173,7 +240,7 @@ static func populate(b)->void:
 			continue
 		var t:Dictionary=T.ARTICLES[id]
 		var info:String=T.CHAPTERS[t.chapter]+"    /    "+t.note if query else t.note
-		var action:="Next step" if step<t.steps.size()-1 else "First step"
+		var action:="Next panel" if step<t.steps.size()-1 else "First panel"
 		var dest:=_destination(b,id,step)
 		var description:String=t.steps[step][1]
 		if id=="scan":description=Field.scanner_note(b,step,description)
@@ -209,10 +276,12 @@ static func invoke(b,_id:String,aux:bool)->void:
 	if dest.page=="reference" and not b.history.is_empty() and b.history.back()[0]=="reference":
 		# Cross-references share a single return address, even when moving
 		# back and forth between the operating and fault illustrations.
-		if dest.has("args"):
+		if dest.get("args",{}).has("settings"):
 			b.context.get_or_add("settings",{}).merge(dest.args.settings,true)
 			b.context.get_or_add("examples",{}).erase(dest.key)
 		b.change_tab(b.tabs.find(dest.tab)-b.tab)
+	elif dest.get("args",{}).get("checklist",false):
+		b.w.port.open_checklist(b,dest.args.id)
 	else:
 		b.child(dest.page,dest.get("args",{"id":0}))
 		if dest.tab in b.tabs:b.change_tab(b.tabs.find(dest.tab)-b.tab)

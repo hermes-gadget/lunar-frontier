@@ -88,7 +88,9 @@ static func industrial(b)->bool:
 	return not b.w.net.hand_mineable(_mineral(b))
 
 static func scanner_note(b,step:int,copy:String)->String:
-	if step==0:return copy.replace("Hold Survey","Hold Survey ("+A.binding(b,"survey")+")")
+	if step==0:
+		var select:="right stick or D-pad" if b.inputs.pad else "mouse or arrow keys"
+		return "Put away tools (%s). Hold Survey (%s), choose with %s and release. Tap to repeat. Suit crafting keeps running."%[A.binding(b,"back"),A.binding(b,"survey"),select]
 	if not industrial(b):return copy
 	var key:=_mineral(b)
 	var machine:String=b.w.works.cards[b.w.net.extractor_for(key)].name
@@ -284,3 +286,10 @@ static func draw(b,r:Rect2,id:String,step:int)->void:
 		"reserve":_reserve(b,r,step)
 		"work":_work(b,r,step)
 		"controls":_controls(b,r,step)
+		"continuity":
+			var entries:Array=[
+				[["mark","inventory","Load game"],["piece","hearth","Same colony"],["mark","orders","Current job"]],
+				[["mark","more","New expedition"],["mark","build","Sandbox"],["mark","switch","Unlimited toggle"]],
+				[["mark","port","Mars departure"],["mark","orders","Surface contracts"],["mark","repeat","More flights"]],
+			][step]
+			A.sequence(b,r,entries)

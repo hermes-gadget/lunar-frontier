@@ -47,6 +47,21 @@ static func machine(b,key:String,p:Vector2,side:float,tint:=Color.WHITE)->void:
 static func caption(b,p:Vector2,label:String,width:float,ink:=D.INK,px:=27)->void:
 	D.fit(b,p,label,px,width,ink,D.TITLE,.5)
 
+static func sequence(b,r:Rect2,entries:Array,connected:=true)->void:
+	var width:=r.size.x/entries.size()
+	var side:=minf(width*.69,r.size.y*.57)
+	var previous:=Vector2.ZERO
+	for i in entries.size():
+		var entry:Array=entries[i]
+		var at:=Vector2(r.position.x+width*(i+.5),r.position.y+r.size.y*.43)
+		if i and connected:arrow(b,previous+Vector2.RIGHT*side*.45,at-Vector2.RIGHT*side*.45,D.GREEN)
+		match entry[0]:
+			"piece":machine(b,entry[1],at,side)
+			"item":item(b,entry[1],at,side)
+			_:symbol(b,entry[1],at,side*.6,D.NOTE)
+		caption(b,Vector2(at.x,r.position.y+r.size.y*.84),entry[2],width-12.)
+		previous=at
+
 static func point(b,p:Vector2,ink:=D.ORANGE,radius:=8.)->void:
 	b.draw_circle(p,radius+3.,D.LIGHT,true,-1.,true)
 	b.draw_circle(p,radius,ink,true,-1.,true)

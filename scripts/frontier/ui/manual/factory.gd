@@ -175,3 +175,10 @@ static func draw(b,r:Rect2,id:String,step:int)->void:
 		"power":Energy.power(b,r,step)
 		"stalls":_stalls(b,r,step)
 		"automatic":Energy.automatic(b,r,step)
+		"forecast":
+			var entries:Array=[
+				[["piece","solar","Generation"],["mark","grid","Demand"],["piece","battery","Reserve"]],
+				[["mark","shift","Shift clock"],["mark","sun","Check sunlight"],["mark","stop","Stops for hazards"]],
+				[["piece","cold","Cryogenic plant"],["mark","power","75 kW generated"],["mark","shift","60 s continuous"]],
+			][step]
+			A.sequence(b,r,entries,step!=0)

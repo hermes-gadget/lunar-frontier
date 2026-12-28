@@ -192,6 +192,11 @@ func change_tab(direction: int) -> void:
 
 
 func _select_scheme(index: int, accepted:=false) -> void:
+	# The optional materials row changes every subsequent button index.
+	# Reject hits on the old layout until the next draw.
+	if index!=_scheme:
+		areas.clear()
+		_clear_pointer()
 	_scheme = index
 	_tabs=["mode","unlimited","start","back"] if index else ["mode","start","back"]
 	selected=_tabs.find("start") if accepted else 0

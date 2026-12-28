@@ -53,7 +53,6 @@ func set_section(index: int) -> void:
 		Options.ACCESS_KEYS,Inputs.ACTIONS.keys()][section]
 	var place:Dictionary=_places.get(section,{})
 	first = place.get("first",0)
-	_drag = ""
 	clear_page(maxi(0,rows.find(place.get("id",""))))
 	if section==5:bind_pad=place.get("pad",inputs.pad)
 
@@ -80,6 +79,7 @@ func _process(dt: float) -> void:
 
 
 func move_focus(direction: Vector2i) -> void:
+	_finish_drag()
 	if modal=="picker":
 		var n:=offered(rows[selected]).size()
 		var cols:=picker_columns(n)
@@ -155,6 +155,17 @@ func _slide(k: String, point: Vector2) -> void:
 	if k in Options.PROFILE: prefs.data.preset=4
 	if k in Options.AUDIO_KEYS: prefs.apply_mix(audio)
 
+
+func _finish_drag() -> void:
+	if _drag=="ui_scale": interface_scale=prefs.data.ui_scale*.01
+	_drag=""
+
+
+func reset_navigation() -> void:
+	_finish_drag()
+	super.reset_navigation()
+
+
 func binding_fixed(k:String,pad:bool)->bool:
 	return k=="pause" or (pad and inputs.buttons[Inputs.pad_owner(k)]<0)
 
@@ -216,10 +227,12 @@ func intercept(event: InputEvent) -> bool:
 		if event is InputEventMouseMotion:
 			_slide(_drag,event.position/units)
 			return true
-		if event is InputEventMouseButton and not event.pressed:
-			if _drag=="ui_scale": interface_scale=prefs.data.ui_scale*.01
-			_drag=""
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+			_finish_drag()
 			return true
+		# A wheel, key or button can change the active row before LMB is up.
+		if event.is_pressed() and (event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton):
+			_finish_drag()
 	if event.is_pressed() and not event.is_echo() and modal.is_empty():
 		if event is InputEventJoypadButton and event.button_index==JOY_BUTTON_Y:
 			_confirm("defaults")
@@ -316,7 +329,6 @@ func back() -> void:
 
 func _confirm(id: String) -> void:
 	message = ""
-	_drag=""
 	reset_navigation()
 	choice=0
 	modal=id
@@ -354,6 +366,10 @@ func secondary() -> void:
 
 func _commit() -> void:
 	if modal=="video":
+		# Input can arrive after the deadline but before the next _process.
+		if Time.get_ticks_msec()>=_trial_end:
+			_rollback()
+			return
 		var issue:=prefs.display_issue(get_window())
 		if issue!="":
 			_rollback()
