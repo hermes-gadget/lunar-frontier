@@ -1,14 +1,11 @@
 extends RefCounted
-## Pressure survey, section estimate and final itemised receipt. The small
-## plan is drawn from the actual perimeter on the same grid as the player.
+## Pressure survey, live section and final itemised receipt.
+const Section:=preload("res://scripts/frontier/ui/habitat_section.gd")
 const Refit:=preload("res://scripts/frontier/hab/retrofit.gd")
 const Recovery:=preload("res://scripts/frontier/hab/reclamation.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const TITLE:={"room":"Whole enclosure","door":"Docking wall","feed":"Sealed feed-through","piece":"This panel"}
 const LINE:=Color("1a6277")
-const WALL:=Color("2b3b3f")
-const AMBER:=Color("ae501d")
-const BLUE:=Color("b7d5d3")
 
 static func station(b,p:Dictionary)->void:
 	var w:Node=b.w
@@ -156,105 +153,6 @@ static func _metric(b,r:Rect2,name:String,value:String,tint:=D.INK)->void:
 	D.fit(b,r.position+Vector2.DOWN*16.,name,20,r.size.x,D.NOTE,b.strong)
 	D.fit(b,r.position+Vector2.DOWN*55.,value,32,r.size.x,tint,D.TITLE)
 
-static func _outline(b,r:Rect2,scan:Dictionary,id:int)->void:
-	var w:Node=b.w
-	var extents:=Rect2()
-	var tiles:=[]
-	var walls:=[]
-	for uid in scan.members:
-		if not w.hab.pieces.has(uid):continue
-		var p:Dictionary=w.hab.pieces[uid]
-		var family:String=w.hab.shape(p)
-		if family=="roof":continue
-		var box:AABB=w.hab.bounds(p)
-		var area:=Rect2(box.position.x,box.position.z,box.size.x,box.size.z)
-		var face:={"rect":area,"id":uid,"kind":scan.targets.get(uid,p.kind)}
-		if family=="floor":
-			extents=extents.merge(area) if extents.has_area() else area
-			tiles.append(face)
-		else:walls.append(face)
-	if not extents.has_area():return
-	var scale:=minf((r.size.x-82.)/extents.size.x,(r.size.y-68.)/extents.size.y)
-	var origin:=r.get_center()-extents.get_center()*scale
-	var start:=origin+extents.position*scale
-	var size:=extents.size*scale
-	var edge:=start-Vector2.DOWN*15.
-	b.line(edge,edge+Vector2.RIGHT*size.x,D.NOTE,1.5)
-	for x:float in [0.,size.x]:
-		b.line(edge+Vector2(x,-5.),edge+Vector2(x,5.),D.NOTE,1.5)
-	var caption:=edge+Vector2.RIGHT*size.x*.5
-	b.draw_rect(Rect2(caption-Vector2(31.,14.),Vector2(62.,28.)),D.PAPER)
-	D.fit(b,caption,"%.0f m"%extents.size.x,20,56.,D.NOTE,b.strong,.5)
-	edge=start-Vector2.RIGHT*14.
-	b.line(edge,edge+Vector2.DOWN*size.y,D.NOTE,1.5)
-	for y:float in [0.,size.y]:
-		b.line(edge+Vector2(-5.,y),edge+Vector2(5.,y),D.NOTE,1.5)
-	caption=edge+Vector2(-7.,size.y*.5)
-	b.draw_rect(Rect2(caption-Vector2(24.,14.),Vector2(44.,28.)),D.PAPER)
-	D.fit(b,caption,"%.0f m"%extents.size.y,20,44.,D.NOTE,b.strong,.5)
-	for tile in tiles:
-		var plan:=Rect2(origin+tile.rect.position*scale,tile.rect.size*scale)
-		b.draw_rect(plan.grow(-1.),BLUE if tile.id==id else Color("c9dbd6"))
-		b.draw_rect(plan.grow(-1.),D.SILVER,false,1.)
-	# Upper walls share an edge with the ground floor on this drawing.
-	# Draw ports and collars last so they remain legible in tall bays.
-	for layer in 2:
-		for wall in walls:
-			var key:String=wall.kind
-			var dock:bool=scan.dock==wall.id
-			var port:bool=key in Refit.Kit.FEEDS
-			if (port or dock)!=(layer==1):continue
-			var pos:Vector2=origin+wall.rect.get_center()*scale
-			var offset:=Vector2.RIGHT if wall.rect.size.x>wall.rect.size.y else Vector2.DOWN
-			var half:=offset*maxf(wall.rect.size.x,wall.rect.size.y)*scale*.5
-			b.line(pos-half,pos+half,WALL,4.)
-			if dock or port:
-				b.draw_circle(pos,13.,D.PAPER,true,-1.,true)
-				b.draw_circle(pos,10.,AMBER if dock else LINE,true,-1.,true)
-				if dock:b.draw_rect(Rect2(pos-Vector2.ONE*4.,Vector2.ONE*8.),D.LIGHT)
-				else:b.draw_circle(pos,4.,D.LIGHT,true,-1.,true)
-	if scan.leak is Vector3:
-		var focus:Vector2=origin+Vector2(scan.leak.x,scan.leak.z)*scale
-		b.draw_circle(focus,11.,D.RED,true,-1.,true)
-		for d in [-1.,1.]:
-			var mark:=Vector2(5.,d*5.)
-			b.line(focus-mark,focus+mark,D.LIGHT,2.)
-	for at:Vector3 in scan.plants_at.values():
-		var point:=origin+Vector2(at.x,at.z)*scale
-		var side:=clampf(scale*2.,14.,48.)
-		var plant:=Rect2(point-Vector2.ONE*side*.5,Vector2.ONE*side)
-		b.draw_rect(plant,D.LIGHT)
-		b.draw_rect(plant,D.GREEN,false,2.)
-		D.Marks.draw(b,"oxygen",plant.grow(-2.),D.GREEN)
-	if size.x>=100. and size.y>=75. and not scan.plants:
-		D.fit(b,r.get_center(),"%.0f m³"%scan.volume,22,size.x-24.,D.INK,b.strong,.5)
-
-static func _survey(b,r:Rect2,e:Dictionary,scan:Dictionary)->void:
-	var top:=Rect2(r.position,Vector2(r.size.x,clampf(r.size.y*.48,170.,306.)))
-	var left:=Rect2(top.position,Vector2(top.size.x*.56,top.size.y))
-	_outline(b,left,scan,b.subject())
-	var side:=Rect2(left.end.x+20.,top.position.y,top.size.x-left.size.x-20.,72.)
-	_metric(b,side,"Circulation","%.2f kW"%scan.load)
-	side.position.y+=top.size.y*.34
-	_metric(b,side,"During fill","%.2f kW"%scan.peak)
-	side.position.y+=top.size.y*.34
-	_metric(b,side,"Fill   /   %d plant%s"%[maxi(1,scan.plants),"" if scan.plants<=1 else "s"],"%.1f s"%scan.seconds)
-	var y:=top.end.y+17.
-	D.rule(b,Vector2(r.position.x,y),r.size.x,D.INK,2.)
-	var col:=Rect2(r.position.x,y+19.,r.size.x*.33-10.,75.)
-	_metric(b,col,"Air to fill","%.0f u"%scan.fill)
-	col.position.x+=r.size.x*.333
-	_metric(b,col,"Reserve","%.0f u"%scan.reserve)
-	col.position.x+=r.size.x*.333
-	_metric(b,col,"Shortfall","%.0f u"%scan.gap,D.RED if scan.gap else D.GREEN)
-	y+=111.
-	var key:="Dock   /   %03d"%scan.dock if scan.dock else "No entrance"
-	D.fit(b,Vector2(r.position.x,y),key,21,r.size.x*.37,AMBER,b.strong)
-	D.fit(b,Vector2(r.position.x+r.size.x*.39,y),"%d feed-through%s"%[scan.ports,"" if scan.ports==1 else "s"],21,r.size.x*.33,LINE,b.strong)
-	D.fit(b,Vector2(r.end.x,y),"%d plant%s fitted"%[scan.plants,"" if scan.plants==1 else "s"],21,r.size.x*.26,D.NOTE,null,1.)
-	y+=36.
-	D.note(b,Rect2(r.position.x,y,r.size.x,r.end.y-y),e.description,23,D.INK)
-
 static func _bill(b,r:Rect2,e:Dictionary)->void:
 	var q:Dictionary=e.details.plan
 	if q.order.is_empty():
@@ -294,16 +192,15 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 	D.note(b,Rect2(p,Vector2(width,r.end.y-p.y)),"\n".join(lines),23,D.INK)
 
 static func draw(b,r:Rect2,e:Dictionary)->bool:
+	if Section.draw(b,r,e):return true
 	if b.page=="station" and e.id=="reclaim":
 		_reserve(b,r,e)
 		return true
 	if b.page not in ["retrofit","reline"] or not e.details.has("scan"):return false
-	var scan:Dictionary=e.details.scan
 	var label:String=b.w.works.site_name(b.subject())
 	D.heading(b,r,label,e.name,e.readout,D.RED if e.readout in ["SHORT","CHECK"] else D.GREEN)
 	var area:=r.grow_individual(0,-145.,0,0)
 	if b.page=="reline":_bill(b,area,e)
-	elif e.id in ["room","seam"] and scan.volume:_survey(b,area,e,scan)
 	else:
 		var kind:String=e.details.plan.targets.get(b.subject(),b.w.works.sites[b.subject()].kind)
 		var photo:=Rect2(area.position,Vector2(area.size.x,area.size.y*.58))

@@ -48,9 +48,7 @@ func extend_home(parent:int,remaining:Dictionary,shot:String)->bool:
 	await wait(420)
 	if not await walk(p,.5,false):return false
 	await wait(80)
-	if not await inspect_station(home):return false
-	await tap(KEY_DOWN)
-	if not verify(w.book.current().id=="air","Inspect new air requirement"):return false
+	if not await select_air_supply():return false
 	var info:Dictionary=w.hab.inspect(room_id)
 	print("CONNECTED  ",info)
 	await capture("167-manifold")

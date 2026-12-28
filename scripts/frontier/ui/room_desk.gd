@@ -38,15 +38,29 @@ static func network(b,p:Dictionary)->void:
 	var room:int=h.owners.get(p.id,0)
 	if not room or not h.zones.has(room):return
 	var circuit:Dictionary=h._circuit(room)
-	if circuit.is_empty():return
+	if circuit.is_empty() or circuit.sources.is_empty():return
+	# Reserve and power are shared, but a full Hearth can feed a room
+	# that is still in vacuum. Report the deck we are inspecting.
+	var info:Dictionary=h.inspect(p.id)
+	var reserve:="%.0f / %.0f units    ·    %.2f kWh backup"%[info.reserve,info.capacity,info.charge]
+	var detail:String=info.status
+	if room>0 and h.pieces[room].kind in ROOMS:
+		detail="%s %03d   ·   %.0f%% air\n%s"%[b.w.works.site_name(room),room,info.pressure*100.,_air_advice(h,room,info)]
+	var spaces:int=circuit.rooms.size()
+	detail+="\n\nCircuit   /   %d space%s   ·   %d crew   ·   %.2f kW"%[spaces,"" if spaces==1 else "s",h.local_crew(room),info.kw]
+	var trays:int=h.fittings.trays(circuit)
+	if trays:detail+="\nCultivation saves %d W per person."%roundi(1000.*Fittings.TRAY_KW*trays)
 	for id in circuit.sources:
-		var info:Dictionary=h.inspect(id)
-		var reserve:="%.0f / %.0f units    ·    %.2f kWh backup"%[info.reserve,info.capacity,info.charge]
-		var detail:="%.2f kW for circulation and filtration across %d connected spaces. "%[info.kw,circuit.rooms.size()]
-		var trays:int=h.fittings.trays(circuit)
-		if trays:detail+="Cultivation saves %d W per person. "%roundi(1000.*Fittings.TRAY_KW*trays)
-		detail+="\n\n"+info.status
 		b.row("design/"+h.pieces[id].kind+"/"+str(id),b.w.works.site_name(id),reserve,detail,"Mark supply","","%03d"%id,b.OKAY if info.commissioned else b.WARN,{"supply":id})
+
+static func _air_advice(h,room:int,info:Dictionary,on_plan:=false)->String:
+	if info.commissioned:return "Breathable   ·   %.1f °C"%info.temperature
+	if not h._source(room) or info.leak!=null:return info.status
+	var mark:=" Mark the supply under Network." if on_plan else ""
+	if not info.powered:return "Power offline. Check the supply connection or fit a backup cell."+mark
+	if info.pressure>=.92:return info.status
+	if not info.cartridges:return "Filling. Keep circulation powered."
+	return "Circuit short by %d air units. Top up at Air reserve."%ceili(info.fill_gap-.001)+mark
 
 static func _data(room:int,op:String,item:int,kind:String,stat:String,caption:String)->Dictionary:
 	return {"room":room,"room_op":op,"item":item,"kind":kind,"stat":stat,"caption":caption}
@@ -63,7 +77,7 @@ static func _layout(b,room:int,info:Dictionary)->void:
 	var line:="Choose a room name for the plate above the rear hatch. Inspect each piece of furniture to use it."
 	if kind=="crew_wing":line="Three berths, a galley and a place to sit. Invite the crew for tea or a meal from the common table."
 	if kind=="workshop":line="Use the bench to make parts, study finds in the lab or choose the next crop. The growing trays help filter cabin air."
-	if not info.commissioned:line=info.status+". Keep air and power on to use the equipment."
+	if not info.commissioned:line=_air_advice(h,room,info,true)
 	var fitted:int=h.fixtures.get(room,[]).size()
 	var caption:="%d fitting%s"%[fitted,"s" if fitted!=1 else ""] if free else "%d functions"%count
 	var data:=_data(room,"floor",room,kind,name,caption)

@@ -31,6 +31,16 @@ func rear_collar()->bool:
 	if not verify(w.works.target_items(w.pilot.checklist)=={"plate":3,"tiles":1},"Only furnishings left in tracked plan"):return false
 	return true
 
+func select_air_supply()->bool:
+	# A commissioned Hearth now includes the work order and shift clock.
+	# Follow the actual control, including any optional station services.
+	if not await inspect_station(home):return false
+	for i in w.book.rows.size():
+		if w.book.current().id=="air":
+			return verify(w.book.current().aux=="Use cartridge","Air reserve accepts a carried cartridge")
+		await tap(KEY_DOWN)
+	return verify(false,"Air reserve reachable from the Hearth console")
+
 func charge_room()->bool:
 	var p:Vector3=w.works.sites[home].pos
 	if not await walk(surface(p+Vector3(-11,0,19)),.55):return false
@@ -50,9 +60,7 @@ func charge_room()->bool:
 	if not await walk(p,.5,false):return false
 	await wait(75)
 	if not verify(w.actor.comfortable,"Back in the heated cabin"):return false
-	if not await inspect_station(home):return false
-	await tap(KEY_DOWN)
-	if not verify(w.book.current().id=="air","Air transfer control"):return false
+	if not await select_air_supply():return false
 	var info:Dictionary=w.hab.inspect(room_id)
 	print("PUMP  ",info)
 	if not verify(not info.safe and info.cartridges==1 and info.with_reserve==1,"Meter one cartridge"):return false

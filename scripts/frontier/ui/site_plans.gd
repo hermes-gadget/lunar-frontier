@@ -1,6 +1,7 @@
 extends RefCounted
 ## The tracing table works on the actual saved slot numbers. Only
 ## the final button submits an immutable receipt to the construction ledger.
+const Section:=preload("res://scripts/frontier/ui/habitat_section.gd")
 const Survey:=preload("res://scripts/frontier/ui/foundation_sheet.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Sheet:=preload("res://scripts/frontier/ui/work_order.gd")
@@ -223,6 +224,7 @@ static func _point(pos:Vector3,origin:Vector3,zoom:float,centre:Vector2)->Vector
 	return centre+Vector2(pos.x-origin.x,pos.z-origin.z)*zoom
 
 static func _map(b,p:Dictionary,r:Rect2)->void:
+	if Section.projected(b,r):return
 	var c:Dictionary=b.context
 	var works=b.w.works
 	var box:AABB=works.box(p.parts[0])

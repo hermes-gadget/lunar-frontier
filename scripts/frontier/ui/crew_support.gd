@@ -35,9 +35,12 @@ static func condition(w:Node,key:String)->Dictionary:
 		var units:int=w.net.machines[pump].stock.air if pump else 0
 		var needed:=ceili(maxf(0.,room.fill_gap-units*w.hab.AIR_PACK.air-.001)/w.hab.AIR_PACK.cartridge)
 		var verb:="Air reserve" if access else ("Mark Hearth" if supply.kind=="hearth" else "Mark air plant")
-		var text:="Air reserve at "+name
+		var owner:int=w.hab.owners.get(site,0)
+		var text:="Air reserve at %s %03d"%[name,source]
+		if owner>0 and owner!=site:
+			text="%s %03d   /   Air at %s %03d"%[w.works.site_name(owner),owner,name,source]
 		if room.cartridges==0:
-			text+="\nEnough air in storage. Keep circulation powered while the room fills."
+			text+="\nEnough air in storage. Keep circulation powered."
 		else:
 			if units:text+="\nPump air from tank %03d first. It holds %d units."%[pump,roundi(units*w.hab.AIR_PACK.air)]
 			if needed:
