@@ -22,6 +22,7 @@ func _stock(b,source:int,destination:int)->void:
 			elif room.free<stock[key]:desc+="Taking reserved parts can stall the queue."
 			else:desc+="You can take this stack without interrupting an order."
 		var action:="Move" if destination else "Drop"
+		if not destination and b.page=="inventory" and b.context.get("drop_confirm",{}).get("item","")==key and int(b.context.drop_confirm.get("n",0))==b.quantity() and int(b.context.drop_confirm.get("at",-1))==b.selected:action="Confirm drop"
 		if data.fluid:
 			if source in w.caches:
 				desc+="\n\nSealed salvage. Stand within 9 m of this case and 12 m of a compatible fluid reservoir. Choose a tank to recover the selected amount."
@@ -538,6 +539,7 @@ func invoke(b,k:String,aux:bool)->void:
 			var stamp:Dictionary=b.context.get("drop_confirm",{})
 			if stamp.get("item","")!=item or int(stamp.get("n",0))!=b.quantity() or int(stamp.get("at",-1))!=b.selected:
 				b.context["drop_confirm"]={"item":item,"n":b.quantity(),"at":b.selected}
+				b.rebuild()
 				b.tip("Enter again to drop %s × %d"%[w.item(item),b.quantity()])
 			else:
 				b.context.erase("drop_confirm")
