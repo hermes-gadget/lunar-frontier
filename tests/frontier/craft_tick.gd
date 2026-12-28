@@ -105,4 +105,26 @@ func exercise():
 	await wait(6)
 	if not verify(w.ops.forge.is_empty() and w.pilot.cargo.get("frame",0)==1,"Cancelled only by the deliberate action"):
 		finish();return
+	# A finished batch leaves a receipt: Confirm reviews it and never spends.
+	b.change_tab(-b.tab)
+	w.pilot.cargo.ore=6
+	b.rebuild(false)
+	w.ops.craft("field_frame",3)
+	w.ops.step(1000.)
+	b.rebuild(false)
+	if not verify(w.ops.receipt.get("key","")=="field_frame" and w.pilot.cargo.get("frame",0)==4,"Receipt parked after three frames"):
+		finish();return
+	var ore_before:int=w.pilot.cargo.get("ore",0)
+	b.accept("")
+	await wait(8)
+	if not verify(w.ops.receipt.is_empty() and w.pilot.cargo.get("ore",0)==ore_before and w.pilot.cargo.get("frame",0)==4,"Confirm on a receipt reviews without spending"):
+		finish();return
+	# With the job complete, the receipt's primary returns to Build.
+	w.ops.craft("field_frame",1)
+	w.ops.step(1000.)
+	b.rebuild(false)
+	b.accept("")
+	await wait(8)
+	if not verify(b.page=="build","A completed job part returns to Build"):
+		finish();return
 	finish()

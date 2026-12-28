@@ -324,7 +324,7 @@ func populate(b)->void:
 			for r in w.net.recipes.values():
 				if r.maker!="field":continue
 				if b.tab==2 and r.id not in ["field_cell","field_liner","field_cartridge","field_regulator"]:continue
-				if b.tab==0 and r.outputs.keys()[0] not in _job_parts(w):continue
+				if b.tab==0 and r.outputs.keys()[0] not in _job_parts(w) and r.id!=w.ops.receipt.get("key",""):continue
 				var cost:={}
 				Supply.add(cost,r.inputs,b.quantity())
 				var missing:=Supply.shortfall(cost,w.pilot.cargo)
@@ -420,10 +420,19 @@ func invoke(b,k:String,aux:bool)->void:
 				w.ops.cancel_craft()
 				b.tip("Unused inputs returned")
 			return
-		if aux and not w.ops.receipt.is_empty():
-			# Reviewing a finished batch never spends.
+		if not w.ops.receipt.is_empty():
+			# A receipt owns Confirm: confirming reviews it and never spends.
+			# A finished job part returns to Build to be placed.
+			var done:bool=false
+			var rec:Dictionary=w.ops.receipt
+			if w.net.recipes.has(rec.get("key","")) and w.works.cards.has("hearth") and not w.works.count("hearth"):
+				var out:String=w.net.recipes[rec.key].outputs.keys()[0]
+				var need:int=w.works.cards.hearth.cost.get(out,0)
+				done=need>0 and w.pilot.cargo.get(out,0)>=need
 			w.ops.receipt={}
-			b.rebuild(false)
+			b.context.erase("n")
+			if done:b.child("build")
+			else:b.rebuild(false)
 			return
 		if k=="batch":
 			if w.ops.forge.is_empty():b.tip("Batch complete")

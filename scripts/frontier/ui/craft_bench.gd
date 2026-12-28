@@ -136,7 +136,7 @@ static func _die(b,centre:Vector2,stroke:float,ticks:int,per_run:="")->void:
 	var win:=Rect2(centre.x-62.,block.position.y+50.,124.,92.)
 	b.draw_rect(win,DEEP)
 	b.draw_rect(Rect2(win.position.x,win.position.y+2.,win.size.x,3.),Color("0a1114"))
-	var travel:float=50.
+	var travel:float=41.
 	var ram_h:float=30.
 	var ram:=Rect2(centre.x-52.,win.position.y+8.+(travel-8.)*clampf(stroke,0.,1.),104.,ram_h)
 	b.draw_rect(ram,LIFTED)
@@ -197,6 +197,9 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	if active:
 		progress=clampf(1.-float(forge.remaining)/maxi(1,forge.total)+forge.time/maxi(1.,recipe.seconds)/maxi(1,forge.total),0.,1.)
 		stroke=clampf(forge.time/maxi(0.001,recipe.seconds),0.,1.)
+		# One frame of unmistakable contact when a run lands, then the ram
+		# resets for the next run.
+		if w.ops.strike>0.:stroke=1.
 	_die(b,Vector2(die_x,rail_y),stroke,forge.get("total",0),"%d %s · %d s per run"%[per_run,w.item(part).to_lower()+(("s") if per_run>1 else ""),ceili(recipe.seconds)])
 
 	# Product silhouette: the largest thing on the rail.
@@ -208,7 +211,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		var still:int=forge.remaining*per_run
 		b.copy(Vector2(out_x,rail_y+46.),"%d carried   ·   %d still making"%[have,still],18,RUN,null,.5)
 	elif need and not w.works.count("hearth"):
-		b.copy(Vector2(out_x,rail_y+46.),"Hearth   ·   %d / %d carried"%[have,need],18,SECOND,null,.5)
+		b.copy(Vector2(out_x,rail_y+46.),("Hearth   ·   %d / %d carried   ·   Complete"%[have,need]) if have>=need else "Hearth   ·   %d / %d carried"%[have,need],18,RUN if have>=need else SECOND,null,.5)
 	else:
 		b.copy(Vector2(out_x,rail_y+46.),"%d carried"%have,18,SECOND,null,.5)
 
@@ -378,9 +381,7 @@ static func _receipt(b,w:Node,area:Rect2,rail_y:float)->void:
 	var nm:String=w.item(part).to_lower()
 	if gained!=1:nm+="s" if not nm.ends_with("s") else ""
 	D.fit(b,Vector2(area.position.x+34.,line_y),"%d %s added to Pack"%[gained,nm],28,area.size.x*.62,RUN,b.strong)
-	var btn:=Rect2(area.end.x-minf(340.,area.size.x*.26),line_y-12.,minf(340.,area.size.x*.26),58.)
-	b.area(btn,"aux")
-	var hot:bool=b.hovered=="aux"
-	b.draw_rect(btn,ORANGE if not hot else Color("ffa066"))
-	b.draw_rect(Rect2(btn.position,Vector2(btn.size.x,3.)),Color("ffc09c"))
-	D.fit(b,btn.get_center(),"Review next batch",26,btn.size.x-24.,ON_CERAMIC,b.strong,.5)
+	var need:int=w.works.cards.hearth.cost.get(part,0) if w.works.cards.has("hearth") else 0
+	var complete:bool=need>0 and not w.works.count("hearth") and w.pilot.cargo.get(part,0)>=need
+	# The primary action is bound to review alone, with its own key glyph.
+	_action(b,Rect2(area.end.x-minf(360.,area.size.x*.28),line_y-14.,minf(360.,area.size.x*.28),60.),"apply","Return to Build" if complete else "Review next batch",true)

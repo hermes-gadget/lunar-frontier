@@ -9,6 +9,8 @@ var collection:=preload("res://scripts/frontier/sim/specimens.gd").new()
 var forge:={}
 ## The last finished batch, kept as a non-spending receipt until reviewed.
 var receipt:={}
+## Short linger that shows the press at contact on a completed run.
+var strike:=0.
 var fragments:={}
 var spoil:=0.
 var tags:={}
@@ -331,6 +333,7 @@ func craft_rate()->float:
 	return (2. if w.career.has("processing") else 1.)*w.hab.fabrication_rate(w.actor.position)
 
 func step(dt:float)->void:
+	if strike>0:strike=maxf(0.,strike-dt)
 	if forge.is_empty():return
 	var r:Dictionary=w.net.recipes[forge.key]
 	# Store work already performed. Leaving the bench changes subsequent
@@ -342,6 +345,7 @@ func step(dt:float)->void:
 		Supply.add(forge.escrow,r.inputs,-1)
 		_reserve_mass()
 		w.career.record("crafted")
+		strike=0.18
 		w.refund(r.outputs,w.actor.position)
 	if forge.remaining==0:
 		w.report("Batch complete",r.name+" · stored in your pack")

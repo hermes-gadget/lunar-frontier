@@ -31,6 +31,8 @@ func exercise():
 	await tap(KEY_C)
 	await wait(8)
 	await capture("03b-craft-ready")
+	# Surplus stock: after this batch a further frame is still affordable.
+	w.pilot.cargo.ore=12
 	await tap(KEY_ENTER)
 	await wait(12)
 	await capture("03c-craft-making")
@@ -42,10 +44,49 @@ func exercise():
 	await wait(6)
 	await capture("03d-craft-batch")
 	await tap(KEY_E)
-	await wait(700)
+	# Hold until a run lands: the contact frame of the press, then mid-stroke.
+	for i in 800:
+		if w.ops.strike>0.:break
+		await wait(1)
+	await capture("03c3-craft-contact")
+	await wait(220)
 	await capture("03c2-craft-midstroke")
-	await wait(950)
+	for i in 1600:
+		if not w.ops.receipt.is_empty():break
+		await wait(1)
 	await capture("03e-craft-receipt")
+	# One Confirm reviews the receipt; nothing is spent and the quote returns.
+	await tap(KEY_ENTER)
+	await wait(8)
+	await capture("03f-craft-reviewed")
+	# One more run completes the Hearth's four frames.
+	await tap(KEY_ENTER)
+	await wait(8)
+	for i in 700:
+		if not w.ops.receipt.is_empty():break
+		await wait(1)
+	await capture("03g-craft-complete")
+	await tap(KEY_ENTER)
+	await wait(8)
+	await capture("03h-craft-return-build")
+	# Goal-completing seals: the same receipt on a two-run batch of pairs.
+	w.pilot.cargo={"basalt":4,"silica":4}
+	await tap(KEY_ESCAPE)
+	await wait(4)
+	await tap(KEY_C)
+	await wait(8)
+	for i in w.book.rows.size():
+		if "seal" in w.book.rows[i].id:
+			w.book.choose(i)
+			break
+	await wait(4)
+	await capture("03i-craft-seals-quote")
+	await tap(KEY_ENTER)
+	await wait(8)
+	for i in 900:
+		if not w.ops.receipt.is_empty():break
+		await wait(1)
+	await capture("03j-craft-seals-receipt")
 	await tap(KEY_ESCAPE)
 	await wait(4)
 	await tap(KEY_I)

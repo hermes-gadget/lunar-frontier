@@ -151,8 +151,11 @@ func _cancel_analysis()->void:
 	rebuild()
 
 func choose(i:int)->void:
+	var recompute:=false
 	if page=="craft":
-		if selected!=i:context.erase("n")
+		if selected!=i:
+			context.erase("n")
+			recompute=true
 		if not w.ops.receipt.is_empty():w.ops.receipt={}
 	if selected!=i:_cancel_analysis()
 	var reset_list:=page=="packing" and selected!=i and (quantity()!=1 or context.has("clear_list"))
@@ -160,7 +163,7 @@ func choose(i:int)->void:
 		context.n=1
 		context.erase("clear_list")
 	super.choose(i)
-	if reset_list:rebuild()
+	if reset_list or recompute:rebuild()
 
 func change_tab(direction:int)->void:
 	_cancel_analysis()
