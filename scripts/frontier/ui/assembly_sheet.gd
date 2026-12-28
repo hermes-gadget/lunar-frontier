@@ -58,6 +58,9 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 		var enough:bool=held>=required or unlimited
 		var ink:=D.GREEN if enough else D.RED
 		var pos:=r.position+Vector2((width+gap)*(i/rows),58.+(i%rows)*step)
+		var cell:=Rect2(pos.x,pos.y,width,step)
+		b.area(cell,"cost/"+key)
+		if b.hovered=="cost/"+key:b.draw_rect(cell,D.FAINT)
 		D.rule(b,pos,width,D.RULE,1.)
 		var side:=minf(60.,step-3.)
 		var y:=pos.y+step*.5

@@ -229,6 +229,13 @@ func exercise():
 	await tap(KEY_B)
 	await wait(8)
 	await capture("02-build")
+	# Every material row is a way in to the part: it opens the field recipe that makes it.
+	if w.book.page=="build":
+		w.book.accept("cost/seal")
+		await wait(8)
+		verify(w.book.page=="craft" and w.book.current().id=="field_seal","A material row opens its field recipe")
+		w.book.back()
+		await wait(6)
 	await tap(KEY_ESCAPE)
 	await wait(4)
 	await tap(KEY_C)

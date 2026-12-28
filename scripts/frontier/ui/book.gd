@@ -95,6 +95,26 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 	if page=="reference" and id.begins_with("figure/"):
 		Manual.jump(self,id)
 		return
+	if page=="build" and id.begins_with("cost/"):
+		# A cost row is a way in to the part: it opens the field recipe that makes it.
+		var part:String=id.trim_prefix("cost/")
+		var key:String=""
+		for r in w.net.recipes.values():
+			if r.get("maker","")=="field" and part in r.get("outputs",{}):key=r.id
+		if key=="":
+			tip("No field recipe makes "+w.item(part))
+			return
+		child("craft")
+		for i in rows.size():
+			if rows[i].id==key:
+				choose(i)
+				return
+		change_tab(1)
+		for i in rows.size():
+			if rows[i].id==key:
+				choose(i)
+				return
+		return
 	if page=="orders" and id.begins_with("figure/lock/"):
 		if tab==0 and current().get("id")=="goal/lock":
 			Manual.article(self,"lock",clampi(int(id.get_slice("/",2)),0,2))
