@@ -333,7 +333,10 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			var sm:Dictionary=w.net.machines[path2.source]
 			var party:String="Route %03d %s → %03d %s · %.2f kW"%[path2.source,_kind_name(w,sm.kind),_sel,_kind_name(w,w.net.machines[_sel].kind),float(path2.flow)]
 			if int(path2.get("routes",1))>1:party+=" · total %.2f kW"%float(path2.total)
-			if _switch==1:sel_line.append(cur_txt)
+			if _switch==1:
+				# Timeline keeps the selected route AND the cursor forecast.
+				sel_line[0]="Selected %03d %s · %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind),party]
+				sel_line.append(cur_txt)
 			else:sel_line.append(party)
 		elif _switch==1:sel_line.append(cur_txt)
 	elif _switch==1:

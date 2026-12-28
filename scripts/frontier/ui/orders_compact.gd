@@ -150,7 +150,13 @@ static func _detail(b)->void:
 			D.fit(b,Vector2(row.position.x+12.,ly),str(w.item(k)),36,row.size.x-230.,D.LIGHT,b.strong,0.,30.)
 			D.fit(b,Vector2(row.end.x-12.,ly),"%d / %d"%[int(cargo_stock.get(k,0)),int(w.port.PARTS[k])],36,200.,D.LIGHT,D.TITLE,1.,30.)
 			ly+=52.
-	_footer(b,pages_n>1,"%d–%d of %d"%[pg*per_t+1,mini(lines.size(),(pg+1)*per_t),lines.size()] if pg<inst_pages else "%s %d/%d"%["On pad manifest",pg-inst_pages+1,cargo_pages],pages_n)
+	var flabel:String=""
+	if pg<inst_pages:
+		flabel="%d–%d of %d"%[pg*per_t+1,mini(lines.size(),(pg+1)*per_t),lines.size()]
+		if cargo_pages>0:flabel+=" instructions · Next: Manifest"
+	else:
+		flabel="%s %d/%d"%["On pad manifest",pg-inst_pages+1,cargo_pages]
+	_footer(b,pages_n>1,flabel,pages_n)
 
 static func _draw_button(b,box:Rect2,label:String,focused:bool,id:String)->void:
 	var hot:bool=b.hovered==id
