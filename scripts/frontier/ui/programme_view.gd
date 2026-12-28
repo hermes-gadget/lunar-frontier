@@ -193,9 +193,13 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 	y+=22.
 	var goods:Dictionary=w.career.outstanding()
 	if not goods.is_empty():
-		b.copy(Vector2(x,y),"Remaining shipment",15,D.NOTE,b.strong)
-		D.fit(b,Vector2(x+160.,y),w.goods(goods),17,r.size.x-160.,D.INK,b.strong)
-		y+=27.
+		b.copy(Vector2(x,y),"Remaining shipment",18,D.NOTE,b.strong)
+		var glines:PackedStringArray=b.wrap_text(w.goods(goods),21,r.size.x-220.,b.strong)
+		var gy:=y+22.
+		for gi in mini(2,glines.size()):
+			b.copy(Vector2(x+220.,gy),glines[gi],21,D.INK,b.strong)
+			gy+=25.
+		y=gy+2.
 	var data:Dictionary=e.details
 	var primary:Dictionary=data.get("primary",{})
 	var secondary:Dictionary=data.get("secondary",{})
@@ -231,12 +235,17 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 	var rx:=x
 	var routes:Array=next_routes(b,e)
 	if routes.is_empty() and stop==0:stop=0
+	var row_starts:Array=[]
+	var row_started:=true
 	for route in routes:
 		var rlabel:String=route.label
 		var tw:float=maxf(66.,b.measure(rlabel,24,b.strong)+36.)
 		if rx+tw>r.end.x:
 			y+=78.
 			rx=x
+			row_started=true
+		if row_started:row_starts.append(stop)
+		row_started=false
 		var rid:String="next/"+route.id
 		var rbox:=Rect2(rx,y,tw,66.)
 		b.area(rbox,rid)
@@ -247,6 +256,7 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 		if dfocus==stop:b.draw_rect(rbox.grow(4.),D.FOCUS,false,2.5)
 		stop+=1
 		rx+=tw+12.
+	e.details["route_row_starts"]=row_starts
 	y+=78.
 	D.rule(b,Vector2(x,y),r.size.x,D.RULE)
 	return y-r.position.y+12.

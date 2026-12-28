@@ -561,7 +561,9 @@ func move_focus(dir:Vector2i)->void:
 			if dir.x<0:
 				if sid in route_ids:
 					var pos:=route_ids.find(sid)
-					if pos>0:detail_focus=stops.find(str(route_ids[pos-1]))
+					var row_starts:Array=cur.details.get("route_row_starts",[])
+					if pos>0 and not row_starts.has(detail_focus):
+						detail_focus=stops.find(str(route_ids[pos-1]))
 					else:detail_focus=-1
 				elif sid=="next/aux":
 					var pi:=stops.find("next/primary")

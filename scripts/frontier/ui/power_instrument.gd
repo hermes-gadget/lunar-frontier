@@ -346,6 +346,22 @@ func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		line1+="   ·   Selected %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
 	elif _sel_cluster!="":
 		line1+="   ·   Selected cluster "+_sel_cluster
+	# If the selected terminal is not on the visible page, name its page so the
+	# route never disappears silently behind paging.
+	if _sel!=0 and w.net.machines.has(_sel):
+		var skey:=_node_key(w,bus,_sel)
+		var sfound:=false
+		for item in (n[cur] if pages_n>0 else []):
+			if item.t=="head" and str(item.g.key)==skey:sfound=true
+			if item.t=="mem" and int(item.uid)==_sel:sfound=true
+		if not sfound:
+			for t2 in ["supply","j","load"]:
+				var pg2:Array=_track_pages.get(t2,[[]])
+				for pi2 in pg2.size():
+					for item in pg2[pi2]:
+						if (item.t=="head" and str(item.g.key)==skey) or (item.t=="mem" and int(item.uid)==_sel):
+							line1+="   ·   selected on %s page %d/%d"%[str({"supply":"Supplies","j":"Junctions","load":"Loads"}.get(t2,"track")),pi2+1,pg2.size()]
+							break
 	D.fit(b,Vector2(left,y+18.),line1,24,right-left-680.,CERAMIC,b.strong,0.,20.)
 	var path:=_path_edges(w,bus,_sel)
 	if path.get("ok",false) and _sel!=0:
