@@ -250,10 +250,12 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 		b.area(box,id,i)
 		var selected:bool=i==b.selected
 		var inside:bool=b.hovered==id
-		if selected or inside:
-			b.draw_rect(box,D.LIFT if selected else Color("24373d"))
-			b.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),D.ORANGE if selected else D.SILVER)
+		if selected:
+			b.draw_rect(box,Color("9ad9ec").darkened(.74))
+			b.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),Color("9ad9ec"))
+		elif inside:b.draw_rect(box,Color("24373d"))
 		else:D.rule(b,box.end-Vector2.RIGHT*(box.size.x-15.),box.size.x-26.,Color(D.STEEL,.44))
+		if inside:b.draw_rect(box,D.FOCUS,false,2.)
 		var at:=Vector2(box.position.x+16.,box.get_center().y)
 		var icon:Array=picture.call(b,e.id) if picture.is_valid() else []
 		if icon:

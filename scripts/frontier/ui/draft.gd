@@ -16,6 +16,7 @@ const LIFT:=Color("293b43")
 const STEEL:=Color("46595f")
 const SILVER:=Color("b5c5c8")
 const ORANGE:=Color("ee582c")
+const FOCUS:=Color("fff8df")
 const RED:=Color("9a311c")
 const GREEN:=Color("1e6a56")
 const MINT:=Color("90dfc2")
@@ -51,9 +52,11 @@ static func button(b,r:Rect2,id:String,name:String,shortcut:String,primary:=fals
 	var hot:bool=b.hovered==id
 	var foreground:=LIGHT if primary else RED if alert else INK
 	if primary:
-		b.draw_rect(r,RED if alert else STEEL if hot else INK)
-		if hot:b.draw_rect(Rect2(r.position,Vector2(6.,r.size.y)),ORANGE)
-	elif hot:b.draw_rect(r,LIGHT)
+		b.draw_rect(r,RED if alert else INK)
+		if hot:b.draw_rect(r,FOCUS if not alert else ORANGE,false,2.)
+	elif hot:
+		b.draw_rect(r,LIGHT)
+		b.draw_rect(r,STEEL,false,2.)
 	var y:=r.get_center().y
 	var cap:=key(b,Vector2(r.position.x+14.,y),shortcut,primary)
 	var x:=r.position.x+cap+27.
