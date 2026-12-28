@@ -244,6 +244,9 @@ static func _compare(b,r:Rect2,ink:Color)->void:
 	b.draw_colored_polygon(PackedVector2Array([m+Vector2(-7.,2.),m+Vector2(-14.,6.),m+Vector2(-7.,10.)]),ink)
 
 static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
+	if b.page=="orders" and not b.rows.is_empty() and b.rows.back().details.get("tool",false):
+		_orders_index(b,r,picture)
+		return r
 	b.capacity=maxi(3,floori(r.size.y/spacing))
 	b._reveal()
 	var bar:bool=b.rows.size()>b.capacity
@@ -315,3 +318,87 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 	if bar:b.scrollbar(Rect2(r.end.x-19.,r.position.y,19.,r.size.y),b.top,b.capacity,b.rows.size())
 	if b.rows.is_empty():D.fit(b,r.position+Vector2(14.,27.),"No entries",23,r.size.x-30.,D.SILVER)
 	return r.grow_individual(0,-used,0,0)
+
+
+static func _orders_index(b,r:Rect2,picture:Callable)->void:
+	# 26-spec §3 index: 144-U measured rows on a 156 pitch, plus the Planning
+	# tools heading/note/tool as one unbreakable footer block (260 U).
+	var tool_idx:int=b.rows.size()-1
+	var objs:int=tool_idx
+	var tool_h:=260.
+	var list_h:float=maxf(156.,r.size.y-tool_h)
+	b.capacity=maxi(1,int(list_h/156.))
+	b._reveal()
+	var bar:bool=objs>b.capacity
+	var width:=r.size.x-(27. if bar else 0.)
+	var top:=clampi(b.top,0,maxi(0,objs-b.capacity))
+	for i in range(top,mini(objs,top+b.capacity)):
+		var e:Dictionary=b.rows[i]
+		var box:=Rect2(r.position.x,r.position.y+float(i-top)*156.,width,144.)
+		var id:String="row/"+str(e.id)
+		b.area(box,id,i)
+		var selected:bool=i==b.selected
+		var inside:bool=b.hovered==id
+		var lane_focus:bool=int(b.get("detail_focus"))>=0
+		if selected:
+			b.draw_rect(box,Color("9ad9ec").darkened(.74))
+			b.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),Color("9ad9ec"))
+		elif inside:b.draw_rect(box,Color("24373d"))
+		else:D.rule(b,box.end-Vector2.RIGHT*(box.size.x-15.),box.size.x-26.,Color(D.STEEL,.44))
+		if selected and not lane_focus:
+			b.draw_rect(box.grow(2.),Color("0b1316"),false,3.5)
+			b.draw_rect(box,D.FOCUS,false,2.)
+		elif inside and not lane_focus:b.draw_rect(box,D.FOCUS,false,2.)
+		var gx:=Vector2(box.position.x+18.,box.get_center().y)
+		var icon:Array=picture.call(b,e.id) if picture.is_valid() else []
+		var at:=Vector2(box.position.x+90.,box.get_center().y)
+		if icon:
+			var tile:=Rect2(gx-Vector2(30.,30.),Vector2(60.,60.))
+			if icon[0]=="item":D.Parts.draw(b,icon[1],tile)
+			elif icon[0]=="design":D.Prints.draw(b,icon[1],tile)
+			elif icon[0]=="patch":b.draw_texture_rect_region(icon[1],tile,icon[2])
+			else:D.Marks.draw(b,icon[1],tile,D.ORANGE if selected else D.SILVER)
+		var end:=box.end.x-14.
+		var status:String=str(e.readout)
+		if status.length()>=4 and status.to_upper()==status and status.is_valid_identifier():status=status.capitalize()
+		var reserve:float=minf(168.,b.measure(status,24,b.strong)+12.) if status else 0.
+		var span:=end-at.x
+		D.fit(b,Vector2(at.x,box.get_center().y-22.),e.name,33,span-reserve,D.LIGHT,D.TITLE,0.,26.)
+		if status:D.fit(b,Vector2(end,box.get_center().y-22.),status,24,reserve-8.,S.lamps(b,e,false),b.strong,1.,20.)
+		if not str(e.note).is_empty():
+			var lines:PackedStringArray=b.wrap_text(str(e.note),21,span,b.strong)
+			for j in mini(lines.size(),2):
+				D.fit(b,Vector2(at.x,box.get_center().y+16.+float(j)*27.),lines[j],21,span,D.SILVER, null,0.,18.)
+	# --- unbreakable Planning tools footer
+	var te:Dictionary=b.rows[tool_idx]
+	var fy:=r.end.y-tool_h
+	b.draw_rect(Rect2(r.position.x+4.,fy+4.,width-8.,1.4),Color(D.STEEL,.85))
+	D.fit(b,Vector2(r.position.x+14.,fy+34.),"Planning tools",33,420.,D.LIGHT,b.strong,0.,26.)
+	D.fit(b,Vector2(r.position.x+14.,fy+70.),"Not counted in objectives",21,420.,D.SILVER, null,0.,18.)
+	var tbox:=Rect2(r.position.x,fy+94.,width,144.)
+	var tid:String="row/"+str(te.id)
+	b.area(tbox,tid,tool_idx)
+	var tsel:bool=b.selected==tool_idx
+	var tin:bool=b.hovered==tid
+	var tlane:bool=int(b.get("detail_focus"))>=0
+	if tsel:
+		b.draw_rect(tbox,Color("9ad9ec").darkened(.74))
+		b.draw_rect(Rect2(tbox.position,Vector2(6.,tbox.size.y)),Color("9ad9ec"))
+	elif tin:b.draw_rect(tbox,Color("24373d"))
+	else:D.rule(b,tbox.end-Vector2.RIGHT*(tbox.size.x-15.),tbox.size.x-26.,Color(D.STEEL,.44))
+	if tsel and not tlane:
+		b.draw_rect(tbox.grow(2.),Color("0b1316"),false,3.5)
+		b.draw_rect(tbox,D.FOCUS,false,2.)
+	elif tin and not tlane:b.draw_rect(tbox,D.FOCUS,false,2.)
+	var cy:=tbox.get_center().y
+	var cx:=tbox.position.x+24.
+	var vend:=tbox.end.x-20.
+	var vw:float=b.measure("Compare",27,b.strong)+16.
+	b.area(Rect2(vend-vw-4.,tbox.position.y,vw+12.,tbox.size.y),"compare/"+str(te.id),tool_idx)
+	_compare(b,Rect2(cx,cy-16.,36.,32.),D.LIGHT if tsel else D.SILVER)
+	cx+=52.
+	D.fit(b,Vector2(vend,cy),str(te.verb),27,vw,D.SILVER,b.strong,1.)
+	var tspan:=vend-vw-24.-cx
+	D.fit(b,Vector2(cx,cy-22.),str(te.name),33,tspan,D.LIGHT,D.TITLE,0.,26.)
+	D.fit(b,Vector2(cx,cy+18.),str(te.note),21,tspan,D.SILVER, null,0.,18.)
+	if bar:b.scrollbar(Rect2(r.end.x-19.,r.position.y,19.,list_h),top,b.capacity,objs)
