@@ -272,10 +272,12 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	var tot_lines:int=la+lb
 	var lo_n:int=lo_a+lo_b+1
 	var hi_n:int=hi_a+hi_b
-	if pages_n>1:
-		rtxt="Zones %d–%d of 4  ·  %s  ·  lines %d–%d of %d  ·  page %d/%d" % [first+1,first+2,spread_name,lo_n,hi_n,tot_lines,pg+1,pages_n]
-	else:
-		rtxt="Zones %d–%d of 4  ·  %s  ·  lines %d–%d of %d" % [first+1,first+2,spread_name,lo_n,hi_n,tot_lines]
+	var na:String=str(blocks[first].name)
+	var nb:String=str(blocks[first+1].name)
+	var ra:String="%s %d–%d of %d"%[na,(lo_a+1 if la>per else 1),(hi_a if la>per else la),la]
+	var rb:String="%s %d–%d of %d"%[nb,(lo_b+1 if lb>per else 1),(hi_b if lb>per else lb),lb]
+	rtxt="Zones %d–%d of 4  ·  %s  ·  %s"%[first+1,first+2,ra,rb]
+	if pages_n>1:rtxt+="  ·  page %d/%d"%[pg+1,pages_n]
 	D.fit(b,Vector2(colx+8.,915.),rtxt,24,700.,SECOND, null,0.,20.)
 	var pv:=Rect2(right-144.,882.,66.,66.)
 	var nx:=Rect2(right-66.,882.,66.,66.)
@@ -543,7 +545,8 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	var mains:Array=[]
 	mains.append("Drawing now %.2f kW  ·  Breaker %s"%[m.kw if m.powered else 0.,"Closed" if m.enabled else "Open"])
-	mains.append("Last paid interval %.2f kW"%float(m.get("served_last",m.kw)))
+	var sl:float=float(m.get("served_last",-1.))
+	mains.append("Last paid interval —" if sl<0. else "Last paid interval %.2f kW"%sl)
 	mains.append("Circuit  Grid %03d  ·  Priority %d"%[bus.get("id",0),m.priority])
 	if m.tripped:mains.append("Thermal trip · restarts below 45 °C")
 	if "Breaker open" in st:mains.append("Recover  Service → Breaker")

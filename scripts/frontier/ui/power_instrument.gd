@@ -828,10 +828,10 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 			b.draw_rect(col,Color("eb995e22"))
 			if i>0 and not s.storm[i-1]:
 				b.line(Vector2(x,origin.y),Vector2(x,plot.end.y),Color("d79356"),1.6)
-				b.copy(Vector2(x+4.,origin.y-14.),"Particle storm",13,Color("d79356"),b.strong)
+				b.copy(Vector2(x+4.,origin.y+22.),"Particle storm",13,Color("d79356"),b.strong)
 			if i+1<n and not s.storm[i+1]:
 				b.line(Vector2(x+dx,origin.y),Vector2(x+dx,plot.end.y),Color("d79356"),1.6)
-				b.copy(Vector2(x+dx+4.,origin.y-14.),"Storm ends",13,Color("d79356"),b.strong)
+				b.copy(Vector2(x+dx+4.,origin.y+22.),"Storm ends",13,Color("d79356"),b.strong)
 		if s.deficit.size()>i and s.deficit[i]:
 			# red diagonal hatch
 			var yy:=origin.y
@@ -849,19 +849,17 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 				b.draw_rect(Rect2(x,sy,dx,1.),Color("8fa4ad33"))
 				sy+=6.
 			if i>0 and not (float(s.generation[i-1])<sh):
-				b.copy(Vector2(x+4.,origin.y-14.),"Shade",13,Color(SECOND))
+				b.copy(Vector2(x+4.,origin.y+22.),"Shade",13,Color(SECOND))
 	# axes
 	for gi in 3:
 		var gy:=plot.end.y-plot.size.y*.5*gi
 		b.draw_rect(Rect2(origin.x,gy,plot.size.x,1.),Color("4b697c66"))
 		D.fit(b,Vector2(origin.x-10.,gy),"%.1f kW"%(peak*.5*gi),21,84.,SECOND,null,1.,16.)
-	# x labels
+	# x gridlines now; labels are drawn after traces with backing seats so a
+	# low line or the cursor cannot overpaint them.
 	for i in 5:
 		var x:=origin.x+plot.size.x*.25*i
 		b.draw_rect(Rect2(x,origin.y,1.,plot.size.y),Color("40606d44"))
-		var sec:=int(s.span*i/4)
-		var cap:="Now" if i==0 else _time(sec)
-		D.fit(b,Vector2(x,plot.end.y-14.),cap,21,88.,SECOND,null,(0. if i==0 else 1. if i==4 else .5),16.)
 	# generation line + circle markers
 	var gen_line:=PackedVector2Array()
 	var dem_line:=PackedVector2Array()
@@ -877,6 +875,14 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 		b.draw_dashed_line(dem_line[i],dem_line[i+1],GOLD,2.,4.)
 	for i in n:
 		if n<=60 or i%4==0:b.draw_rect(Rect2(dem_line[i]-Vector2(2.4,2.4),Vector2(4.8,4.8)),GOLD)
+	# x labels over the traces, each on its own dark seat
+	for i in 5:
+		var lx:=origin.x+plot.size.x*.25*i
+		var sec:=int(s.span*i/4)
+		var lcap:="Now" if i==0 else _time(sec)
+		var lrect:=Rect2(lx-44.,plot.end.y-30.,88.,26.)
+		b.draw_rect(lrect,Color("10181c"))
+		D.fit(b,Vector2(lx,plot.end.y-17.),lcap,21,84.,SECOND,null,(0. if i==0 else 1. if i==4 else .5),16.)
 	# cursor
 	var ci:=clampi(_cursor,0,n-1)
 	var cxp:=origin.x+ci*dx
@@ -908,9 +914,9 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 				var p:=curve[i]
 				b.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-3.2),p+Vector2(3.2,0),p+Vector2(0,3.2),p+Vector2(-3.2,0)]),BLUE)
 		b.line(Vector2(cxp,strip.position.y-4.),Vector2(cxp,strip.end.y+4.),FOCUS,1.5)
-		b.copy(Vector2(area.position.x,strip.position.y+10.),"Reserve",12,SECOND)
-		b.copy(Vector2(area.position.x,strip.position.y+28.),"kWh",12,SECOND)
-		b.copy(Vector2(strip.end.x-70.,strip.end.y+10.),"%.1f kWh"%s.capacity,12,SECOND)
+		b.copy(Vector2(area.position.x-86.,strip.position.y+26.),"Reserve",21,SECOND)
+		b.copy(Vector2(area.position.x-86.,strip.position.y+52.),"kWh",21,SECOND)
+		b.copy(Vector2(strip.end.x-96.,strip.end.y+24.),"%.1f kWh"%s.capacity,21,SECOND)
 	else:
 		b.copy(Vector2(area.position.x,strip.position.y+20.),"No storage",15,SECOND)
 	_strip=strip

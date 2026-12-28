@@ -358,11 +358,25 @@ func child(id:String,args:Dictionary={})->void:open(id,args,true)
 
 func back()->void:
 	if page=="grid":
-		var any_exp:=false
-		for k in powerinst._expanded.keys():
-			if powerinst._expanded[k]:any_exp=true
-		if any_exp:
-			for k in powerinst._expanded.keys():powerinst._expanded[k]=false
+		var recb:Dictionary=powerinst._record(self)
+		var busb:Dictionary=recb.get("bus",{})
+		var tracksb:Dictionary=powerinst._tracks(w,busb) if not busb.is_empty() else {}
+		var closed:=false
+		for g in tracksb.get(powerinst._track_active,[]):
+			if powerinst._expanded.get(str(g.key),false):
+				powerinst._expanded[str(g.key)]=false
+				closed=true
+				break
+		if not closed:
+			for tt in ["supply","j","load"]:
+				for g in tracksb.get(tt,[]):
+					if powerinst._expanded.get(str(g.key),false):
+						powerinst._expanded[str(g.key)]=false
+						powerinst._track_active=tt
+						closed=true
+						break
+				if closed:break
+		if closed:
 			effect()
 			return
 	if page=="orders" and detail_focus>=0:
@@ -495,6 +509,13 @@ func move_focus(dir:Vector2i)->void:
 		elif dir.x!=0:
 			if powerinst._focus_id=="p/cursor":
 				powerinst._cursor=maxi(0,powerinst._cursor+dir.x)
+			elif powerinst._focus_id.begins_with("p/cluster/") and dir.x>0 and powerinst._stops.has("p/expand/"+powerinst._focus_id.substr(10)):
+				powerinst._focus_id="p/expand/"+powerinst._focus_id.substr(10)
+				powerinst._focus=powerinst._stops.find(powerinst._focus_id)
+			elif powerinst._focus_id.begins_with("p/expand/") and dir.x<0:
+				powerinst._focus_id="p/cluster/"+powerinst._focus_id.substr(9)
+				var hi:int=int(powerinst._stops.find(powerinst._focus_id))
+				if hi>=0:powerinst._focus=hi
 			else:
 				var tr:String=str(powerinst._track_active)
 				if powerinst._focus_id.begins_with("p/cluster/") or powerinst._focus_id.begins_with("p/expand/"):
@@ -508,8 +529,13 @@ func move_focus(dir:Vector2i)->void:
 	if _face_page() and (dir.y!=0 or dir.x!=0):
 		var m:Dictionary=w.net.machines.get(subject(),{})
 		var n:=PressFace._action_count(w,m)
+		var fcur:=int(context.get("face_focus",0))
+		if dir.x!=0 and fcur<4:
+			context.face_page=clampi(int(context.get("face_page",0))+(1 if dir.x>0 else -1),0,99)
+			effect()
+			return
 		var step:=dir.y if dir.y!=0 else dir.x
-		var f:=clampi(int(context.get("face_focus",0))+step,0,n-1)
+		var f:=clampi(fcur+step,0,n-1)
 		var oz:int=int(context.get("face_zone",0))
 		context.face_focus=f
 		if f<4:context.face_zone=f

@@ -425,6 +425,7 @@ func _managed(dt:float)->void:
 			continue
 		m.hold_reason=""
 		m.powered=true
+		m["served_last"]=m.kw
 		group.served+=m.kw
 		group.request+=m.kw
 		group.dissipation+=maxf(0.,m.kw-4.)
@@ -446,6 +447,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		var flags:int=_feeds.get(m.id,0)
 		m.generation=0.
 		m.powered=false
+		m["served_last"]=0.
 		group.hottest=maxf(group.hottest,m.heat)
 		if m.has("power_floor"):
 			if not active:m.hold_reason=""
