@@ -9,6 +9,8 @@ const Career:=preload("res://scripts/frontier/sim/career.gd")
 
 static func draw(b)->void:
 	if b.tab!=0:return
+	# Legibility is independent of cabin lighting and bright terrain.
+	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color("141f24"))
 	var leaf:String=str(b.context.get("oc_leaf","detail"))
 	_header(b)
 	_tabs(b)
@@ -26,7 +28,7 @@ static func _header(b)->void:
 		goals+=1
 		if c.get("done",false):done+=1
 	D.fit(b,Vector2(40.,88.),title,60,560.,D.LIGHT,D.TITLE,0.,44.)
-	D.fit(b,Vector2(640.,90.),"%d of %d objectives met"%[done,goals],40,600.,D.NOTE,b.strong,0.,30.)
+	D.fit(b,Vector2(640.,90.),"%d of %d objectives met"%[done,goals],40,900.,D.LIGHT,b.strong,0.,30.)
 	var back:=Rect2(1690.,30.,200.,110.)
 	b.area(back,"back")
 	b.draw_rect(back,D.LIFT if b.hovered=="back" else D.PAPER)
@@ -47,7 +49,7 @@ static func _tabs(b)->void:
 			b.draw_rect(box,D.LIFT)
 			b.draw_rect(Rect2(box.position.x,box.end.y-5.,width,5.),D.ORANGE)
 		elif b.hovered==tid:b.draw_rect(box,D.LIFT)
-		D.fit(b,box.get_center(),label,38,width-20.,D.LIGHT if b.tab==i else D.NOTE,D.TITLE,.5,30.)
+		D.fit(b,box.get_center(),label,38,width-20.,D.LIGHT,D.TITLE,.5,30.)
 
 static func _detail(b)->void:
 	var w:Node=b.w
@@ -165,6 +167,7 @@ static func _draw_button(b,box:Rect2,label:String,focused:bool,id:String)->void:
 	D.fit(b,box.get_center(),label,40,box.size.x-28.,D.LIGHT,b.strong,.5,32.)
 
 static func _footer(b,page:bool,label:String,pages_n:=1)->void:
+	b.context.oc_pages=pages_n
 	var obj:=Rect2(40.,940.,460.,110.)
 	b.area(obj,"oc/index")
 	b.draw_rect(obj,D.PAPER)

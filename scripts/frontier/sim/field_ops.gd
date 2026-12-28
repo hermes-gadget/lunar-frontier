@@ -59,12 +59,13 @@ func within_reach(id:int)->bool:
 func stock(id:int)->Dictionary:return _stock(id)
 func is_rare(key:String)->bool:return key in collection.CATEGORIES
 
-func tracked_load(deck:=false,packing:=false)->Dictionary:
+func tracked_load(deck:=false,packing:=false,bill:Dictionary={})->Dictionary:
 	# This is a walk-up transfer. Do not borrow the wider build radius,
 	# reach a remote site, or remove input or output from a live machine.
 	var order:Dictionary={"packing":true} if packing else w.pilot.checklist
 	var destination:int=w.freight.vehicle if deck else 1
-	var need:=Supply.shortfall(w.works.target_items(order),_stock(destination))
+	# A recipe may request just its ingredients without replacing the pinned job.
+	var need:=Supply.shortfall(w.works.target_items(order) if bill.is_empty() else bill,_stock(destination))
 	var sources:Array=w.freight.parked(w.actor.position,10.)
 	if deck:
 		if sources.is_empty():return {}
@@ -95,10 +96,10 @@ func tracked_load(deck:=false,packing:=false)->Dictionary:
 			lines.append({"id":line.id,"parts":take})
 			Supply.add(parts,take)
 	return {"parts":parts,"lines":lines,"kg":kg,"missing":Supply.shortfall(need,parts),"limited":limited,
-		"destination":destination,"packing":packing}
+		"destination":destination,"packing":packing,"bill":bill.duplicate()}
 
 func collect_tracked(quote:Dictionary)->String:
-	if quote.is_empty() or quote!=tracked_load(quote.get("destination",1)!=1,quote.get("packing",false)):
+	if quote.is_empty() or quote!=tracked_load(quote.get("destination",1)!=1,quote.get("packing",false),quote.get("bill",{})):
 		return "Load changed   ·   review the new quantities"
 	if quote.parts.is_empty():return "No tracked cargo in reach"
 	for line in quote.lines:
@@ -354,6 +355,11 @@ func step(dt:float)->void:
 		w.report("Batch complete",r.name+" · stored in your pack")
 		w.audio.one("latch")
 		receipt={"key":r.id,"n":forge.total,"outputs":r.outputs.duplicate()}
+		if w.career.era==0 and r.id=="field_frame" and not w.career.counts.get("first_frame",0):
+			w.career.counts.first_frame=1
+			w.job_part=""
+			w.resume_recipe=""
+			w._recipe_path.clear()
 		forge.clear()
 
 func cut_rock(rock:Dictionary)->String:

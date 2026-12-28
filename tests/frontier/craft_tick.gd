@@ -123,16 +123,21 @@ func exercise():
 	await wait(8)
 	if not verify(w.ops.receipt.is_empty() and w.pilot.cargo.get("ore",0)==ore_before and w.pilot.cargo.get("frame",0)==4,"Confirm on a receipt reviews without spending"):
 		finish();return
-	# With the job complete, the receipt's primary returns to Build.
-	w.ops.craft("field_frame",1)
+	if not verify(b.page=="craft","Four frames alone cannot place Hearth"):finish();return
+	# Last missing pair of seals completes the whole bill.
+	w.pilot.cargo=w.works.cards.hearth.cost.duplicate()
+	w.pilot.cargo.seal=2
+	w.pilot.cargo.basalt=1
+	w.pilot.cargo.silica=1
+	w.ops.craft("field_seal",1)
 	w.ops.step(1000.)
 	b.rebuild(false)
 	b.accept("")
 	await wait(8)
-	if not verify(b.page=="build","A completed job part returns to Build"):
+	if not verify(b.page=="build","Complete Hearth returns to Build"):
 		finish();return
 	# A shortage row binds Confirm to its drawn Scan action, never to a purchase.
-	w.pilot.cargo.erase("ore")
+	w.pilot.cargo={"frame":4}
 	b.open("craft",{})
 	await wait(6)
 	if not verify(b.current().id=="field_plate" and b.current().details.get("short",false),"Shortage row is marked short"):

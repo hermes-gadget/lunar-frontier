@@ -1,6 +1,7 @@
 extends RefCounted
 ## Milestones read actual operating data. No global inventory, automatic
 ## production or hidden power source is supplied by the programme.
+const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const RELAY_SPAN:=120.
 # Lifetime machine output. The same parcels may be processed for shipments.
@@ -189,13 +190,45 @@ func handover(w:Node,id:=0)->Dictionary:
 	return {"id":id,"site":site,"distance":distance,"near":near,"available":have,
 		"giving":giving,"due":due,"missing":Supply.shortfall(due,have)}
 
-func deliver(w:Node,id:int)->String:
+# A review is an offer against one desk, one order and explicit source IDs.
+# Arrivals can increase local stock during review. A stale confirmation is
+# rejected instead of silently replacing a departed rover with Pack goods.
+func shipment(w:Node,id:int,exclude:Array=[],limits:Dictionary={})->Dictionary:
+	var q:=handover(w,id)
+	var sources:=[]
+	var available:={}
+	var inventory:=[]
+	if q.near:
+		for source in w.works.sources(q.site.pos):
+			var goods:={}
+			for item in q.due:
+				if source.stock.get(item,0)>0:goods[item]=source.stock[item]
+			if goods.is_empty():continue
+			inventory.append({"id":source.id,"name":w.works.source_names[source.id],"stock":goods})
+			if source.id in exclude:continue
+			sources.append(source)
+			Supply.add(available,goods)
+	var take:={}
+	for item in q.due:
+		var maximum:=mini(q.due[item],available.get(item,0))
+		var n:=clampi(limits.get(item,maximum),0,maximum)
+		if n>0:take[item]=n
+	return {"id":q.id,"era":era,"contract":contract,"due":q.due,"near":q.near,"all":inventory,
+		"available":available,"receipt":Supply.preview(take,sources),"exclude":exclude.duplicate(),
+		"limits":limits.duplicate(),"missing":Supply.shortfall(q.due,take)}
+
+func deliver(w:Node,id:int,review:Dictionary={})->String:
 	if w.sandbox:return "Sandbox has no delivery requirements"
 	if id not in w.works.sites or w.works.sites[id].kind not in ["hearth","depot"]:return "Use Hearth or a depot"
 	var quote:=handover(w,id)
 	if not quote.near:return "Move closer to the handover desk"
-	var giving:Dictionary=quote.giving
-	if giving.is_empty() or not w.works.spend(quote.site.pos,giving):return "No requested goods here"
+	var offer:Dictionary=shipment(w,id,review.get("exclude",[]),review.get("limits",{}))
+	if not review.is_empty() and review!=offer:return "Stock changed · Review again"
+	var giving:Dictionary=offer.receipt.paid
+	var sources:=[]
+	for source in w.works.sources(quote.site.pos):
+		if source.id not in offer.exclude:sources.append(source)
+	if giving.is_empty() or not Supply.commit(offer.receipt,sources):return "No requested goods here"
 	Supply.add(deliveries,giving)
 	if era==9 and outstanding().is_empty():
 		contract+=1
@@ -226,7 +259,7 @@ func checks(w:Node)->Array:
 			var near:bool=iron_id!="" and sel.pos.distance_to(w.actor.position)<6.
 			var started:bool=counts.get("samples",0)>0 or ore>0 or frames>0 or placed
 			if not placed:
-				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. "+w.controls.hint("survey")+"   Scan for iron breccia   ·   Then level ground for the Hearth","hearth")
+				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. "+w.controls.hint("survey")+"   Scan for iron   ·   "+w.controls.hint("log")+"   Preview Hearth","hearth")
 				if ore<2 and frames==0:
 					var looking:String=str(w.pilot.preferred)
 					var find_done:bool=iron_id!="" or frames>0
@@ -241,6 +274,8 @@ func checks(w:Node)->Array:
 						_line("Mine iron",false,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
 				if ore>=2 and frames==0:_line("You can craft a frame",false,_craft_text(w),"craft")
 				_line("Craft a structural frame",frames>0,"Use the portable fabricator","craft")
+				if not Job.ready(w) and (frames>0 or not w.ops.forge.is_empty() or w.job_part!=""):
+					_line("Finish the Hearth kit",false,w.controls.hint("log")+"   Choose next part","craft")
 			_line("Place Hearth",placed,"Set the Hearth on level ground with a clear ramp approach","hearth")
 			if placed:_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
 			_line("Enter home",counts.get("cabin_entered",0)>0,"Cross the open inner hatch into the Hearth cabin","lock")
@@ -310,7 +345,10 @@ func review(w:Node)->void:
 		stable=0.
 		w.visor.order=name_for()
 		refresh(w)
-		w.report(name_for(),FOCUS[era])
+		if era==1:
+			w.welcome_delay=4.
+			w.visor.duration=0.
+		else:w.report(name_for(),FOCUS[era])
 		w.milestone.emit("era_"+str(era))
 
 func refresh(w:Node,rebuild:=false)->bool:
@@ -332,6 +370,19 @@ func refresh(w:Node,rebuild:=false)->bool:
 		if not task.done:
 			_hint=task.title
 			_advice=task.note
+			if era==0 and not w.works.count("hearth"):
+				var guide:=Job.advice(w)
+				if not guide.is_empty():
+					_hint=guide[0]
+					_advice=guide[1]
+			elif era==1:
+				if w.net.produced.get("ore",0)==0:
+					_hint="Start the first line"
+					_advice=w.controls.hint("log")+"   Foundations   ·   Find an iron seam"
+				elif counts.get("stored",0)>0 and outstanding().get("tiles",0)>0 and w.works.available(w.actor.position).get("tiles",0)<outstanding().tiles:
+					_hint="Make %d tiles"%outstanding().tiles
+					_advice="%s   Basalt recipes   ·   Frames shipped %d/12"%[w.controls.hint("log"),deliveries.get("frame",0)]
+				elif task.topic=="shipment":_advice=w.controls.hint("log")+"   Review shipment at Hearth or a depot"
 			return false
 	_hint="Free play" if era==9 else "Programme complete"
 	_advice=FOCUS[era]

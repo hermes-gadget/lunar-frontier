@@ -1,0 +1,109 @@
+extends "res://tests/frontier/first_light.gd"
+## Regression for the Landing Bench 606183 save. Establish the known site and
+## kit directly, then cross the apron, both hatches and cabin on actual inputs.
+## Pass --retained to use a disposable copy of Manual 01 in the quick slot.
+const Approach:=preload("res://scripts/frontier/hab/approach.gd")
+const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
+var w:Node
+
+func exercise():
+	await cold()
+	if "--retained" in OS.get_cmdline_user_args():
+		await shell._load("quick")
+		if not await settle():
+			finish()
+			return
+		w=shell.world
+	else:
+		await tap(KEY_ENTER)
+		await tap(KEY_ENTER)
+		await tap(KEY_ENTER)
+		shell.menu.world_seed=606183
+		await tap(KEY_ENTER)
+		await tap(KEY_ENTER)
+		if not await settle():
+			finish()
+			return
+		w=shell.world
+		await tap(KEY_E)
+		await wait(36)
+		if not await _fixture():
+			finish()
+			return
+	await wait(120)
+	var id:int=w.works.nearest("hearth",w.actor.position)
+	if not verify(id>0 and w.world_seed==606183,"Reproduce Landing Bench pressure lock"):
+		finish()
+		return
+	var p:Dictionary=w.hab.pieces[id]
+	var drop:float=p.pos.y-.9-w.hab.floor_level(p.pos+Vector3(0,-.9,-12.6))
+	print("ENTRY  nominal 10 cm, actual ",drop," m, boot ",w.actor.position)
+	verify(drop>.09 and drop<.1,"Datum just below legacy lip threshold")
+	verify(Approach.end(w.hab,p).is_finite(),"Tread reaches terrain")
+	await tap(KEY_E)
+	await wait(62)
+	verify(w.hab.state[id].outer>.98,"Outer door opens")
+	key(KEY_W,true)
+	await wait(195)
+	key(KEY_W,false)
+	await wait(18)
+	if not verify(w.hab.chamber_at(w.actor.position)==id,"Walked up without jumping"):
+		print("STOP ",w.actor.position," ",w.prompt)
+		finish()
+		return
+	await tap(KEY_E)
+	await wait(245)
+	verify(w.hab.state[id].inner>.98 and w.hab.breathable(w.actor.position),"Pressurised inner doorway")
+	verify(not w.actor.comfortable and w.career.era==0,"Suit stays on in lock")
+	key(KEY_W,true)
+	await wait(98)
+	key(KEY_W,false)
+	await wait(120)
+	verify(w.hab.zone_at(w.actor.position)==id and w.actor.comfortable,"Stow in actual cabin")
+	verify(w.career.era==1,"Cabin crossing unlocks Foundations")
+	await _high_site()
+	finish()
+
+func _fixture()->bool:
+	var home:={"kind":"hearth","pos":Vector3(8,1,6),"yaw":0,"color":0}
+	var offer:Dictionary=w.works.proposal([home])
+	if not verify(offer.error=="" and offer.landing.is_empty(),"Standard apron in kit · "+offer.error):return false
+	w.pilot.cargo=offer.cost.duplicate()
+	var id:int=w.next_id
+	var err:String=w.works.place([home])
+	if not verify(err=="","Place H01 "+err):return false
+	w.actor.warp(Vector3(8.193361,.004014,-6.838336),-PI+.013)
+	await wait(75)
+	for i in 3:
+		await tap(KEY_E)
+		await wait(105 if i<2 else 700)
+	return verify(w.hab.inspect(id).commissioned,"Commission at the old saved boot position")
+
+func _high_site()->void:
+	var piece:={"kind":"hearth","pos":Vector3(-23,3.4,4),"yaw":0,"color":0}
+	var q:Dictionary=w.works.proposal([piece])
+	if not verify(q.error=="" and q.landing=={"plate":1},"High approach has a priced extension · "+q.error):return
+	w.pilot.cargo=w.works.cards.hearth.cost.duplicate()
+	var previous:Dictionary=w.pilot.cargo.duplicate()
+	var id:int=w.next_id
+	verify(w.works.place([piece])!="" and w.pilot.cargo==previous and w.next_id==id,"Shortage spends nothing")
+	w.pilot.cargo.plate+=1
+	var err:String=w.works.place([piece])
+	if not verify(err=="","Accept high approach · "+err):return
+	verify(w.pilot.cargo.is_empty() and w.works.bills[id].plate==5,"Charge and record extension exactly once")
+	verify(Manifest.valid(w.snapshot()),"Priced tread persists in valid save")
+	var foot:Vector3=piece.pos+Approach.end(w.hab,piece)
+	var start:Vector3=foot+Vector3.FORWARD*1.25
+	start.y=w.hab.floor_level(start)+.025
+	w.actor.warp(start,PI)
+	await wait(25)
+	key(KEY_W,true)
+	await wait(390)
+	key(KEY_W,false)
+	await wait(8)
+	print("HIGH ", start," → ",w.actor.position)
+	verify(w.actor.position.y>piece.pos.y-.15 and w.actor.position.z>piece.pos.z-9.2,"Walk paid extension to the sealed door")
+	var cliff:=piece.duplicate()
+	cliff.pos=Vector3(-45,1,4)
+	var sample:=func(at:Vector3)->float:return -12. if at.z < -8.3 else 0.
+	verify(Approach.landing(w.hab,cliff,sample)!="","Reject a landing over a cliff")

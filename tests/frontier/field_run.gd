@@ -82,12 +82,32 @@ func write_text(value:String)->void:
 
 func pick(k:String)->bool:
 	if not w.book.visible:return false
+	if w.book.page=="desk" and k!="instruments" and not w.book.rows.any(func(e):return e.id==k) and w.book.rows.any(func(e):return e.id=="instruments"):
+		if not await pick("instruments"):return false
+	if w.book._face_page():
+		# Operation is now a faceplate. Exercise the visible actions through
+		# real input instead of looking for hidden legacy ledger rows.
+		if k=="rules":
+			await tap(KEY_Q)
+		else:
+			var actions:={"config":4,"trace":5,"cargo":7,"pin":9,"haul":10}
+			if not actions.has(k):return verify(false,"Unknown machine face action "+k)
+			for i in 12:
+				var pos:int=w.book.context.get("face_focus",0)
+				if pos==actions[k]:
+					await tap(KEY_ENTER)
+					return true
+				await tap(KEY_DOWN if pos<actions[k] else KEY_UP)
+			return verify(false,"Machine face could not reach "+k)
 	for i in w.book.rows.size():
 		if w.book.current().id==k:
 			await tap(KEY_ENTER)
+			if k in ["hand","deliver"] and w.book.page=="handover":
+				if not verify(w.book.current().id=="send","Review physical shipment"):return false
+				await tap(KEY_ENTER)
 			return true
 		await tap(KEY_DOWN)
-	return false
+	return verify(false,"Cannot reach "+k+" in "+w.book.page)
 
 func mine(k:String,amount:int):
 	for attempt in 4:

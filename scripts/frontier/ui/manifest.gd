@@ -5,6 +5,21 @@ const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Minerals:=preload("res://scripts/frontier/ui/mineral_icons.gd")
+const PURPOSE:={
+	"ore":"Iron-rich ore for frames, wiring and plates.",
+	"basalt":"Dense aggregate for sintered tiles and seals.",
+	"silica":"Glass feedstock for solar arrays and pressure seals.",
+	"frame":"Carries structural loads in buildings and machinery.",
+	"plate":"Clads structures and supports conveyor runs.",
+	"seal":"Seals seams around pressurised panels and fittings.",
+	"tiles":"Insulates the shell and equipment against heat.",
+	"wire":"Connects electrical terminals and powers machinery.",
+	"glass":"Protects solar cells and optical equipment.",
+	"cartridge":"Charges a new habitat or tops up suit oxygen.",
+	"cell":"Restores suit charge or powers a pressure test.",
+	"regulator":"Controls gas pressure inside a new habitat.",
+	"liner":"Forms the airtight inner skin of Hearth.",
+}
 const GROUPS:=["All","Samples","Parts","Field kit","Fluids"]
 const ORDER:=["Name","Mass","Count"]
 const OPERATION:={
@@ -202,17 +217,29 @@ func _uses(w:Node,key:String)->Dictionary:
 			if key in w.works.cards[id].cost:designs.append(id)
 		_index[key]={"products":products,"designs":designs}
 	var found:Dictionary=_index[key]
+	var products:=[]
+	for id in found.products:
+		var r:Dictionary=w.net.recipes[id]
+		if r.era<=w.era() and (not r.alternate or w.sandbox or w.net.learned.get(id,false)):products.append(id)
 	var unlocked:Array=[]
 	for id in found.designs:
 		if w.works.cards[id].era<=w.era():unlocked.append(id)
-	return {"products":found.products,"designs":unlocked}
+	return {"products":products,"designs":unlocked}
+
+func purpose(w:Node,key:String)->String:
+	if key in PURPOSE:return PURPOSE[key]
+	var uses:=_uses(w,key)
+	if not uses.products.is_empty():return "Ingredient for "+w.net.recipes[uses.products[0]].name.to_lower()+"."
+	if not uses.designs.is_empty():return "Construction part for "+w.works.cards[uses.designs[0]].name+"."
+	if w.ops.is_rare(key):return "Take this find to a lab or compatible machine."
+	return "No unlocked uses yet."
 
 func _inspect(b)->void:
 	var key:String=b.current().get("id","")
 	if not key.begins_with("stack/"):return
 	key=key.trim_prefix("stack/")
 	var data:=_uses(b.w,key)
-	if not data.products.is_empty():b.child("catalog",{"ingredient":key})
+	if not data.products.is_empty():b.child("catalog",{"ingredient":key,"unlocked_only":true})
 	elif not data.designs.is_empty():b.child("build",{"ingredient":key})
 	elif key in ["cell","cartridge"]:b.change_tab(1)
 	else:b.tip("No recipes for "+b.w.item(key))
@@ -385,6 +412,9 @@ func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->voi
 	Art.specimen(b,key,image.get_center(),minf(image.size.x,image.size.y))
 	b.draw_rect(badge,D.PAPER if sel else D.LIFT)
 	b.copy(badge.get_center(),value,23,ink,D.TITLE,.5)
+	if e.details.get("goal",0)>0:
+		# A small physical tab identifies a tracked stack, without locking it.
+		b.draw_colored_polygon(PackedVector2Array([at+Vector2(0,-13),at+Vector2(19,-13),at+Vector2(19,11),at+Vector2(9,4),at+Vector2(0,11)]),S.DARK_ACCENT if sel else S.ACCENT)
 	if reserved:
 		var lock:=Rect2(box.position.x+8.,end-33.,28.,28.)
 		b.draw_rect(lock,S.DEEP)
@@ -494,7 +524,7 @@ func mass(b,r:Rect2)->void:
 	var strong:Color=S.LACK if value>.91 else S.TEXT
 	var p:=r.position+Vector2(15,20)
 	S.Marks.draw(b,"pack",Rect2(p-Vector2(0,17),Vector2.ONE*35),S.SECOND)
-	b.copy(p+Vector2(47,1),"Pack",22,S.TEXT,b.strong)
+	b.copy(p+Vector2(47,1),"Carried",22,S.TEXT,b.strong)
 	var total:="%.1f / %.0f kg"%[kg,limit]
 	var end:=Vector2(r.end.x-14,p.y+1.)
 	b.copy(end,total,22,strong,b.strong,1.)

@@ -19,7 +19,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var step:=clampf((r.size.y-615.)/maxi(1,rows),42.,56.)
 	if r.size.y<880. and rows>=4:step=43.
 	var bill_area:=Rect2(r.position.x,controls.position.y-84.-rows*step,r.size.x,60.+rows*step)
-	bill(b,bill_area,card.cost,e.details.stock,w.unlimited)
+	bill(b,bill_area,e.details.get("bill",card.cost),e.details.stock,w.unlimited)
 	var body:=Rect2(r.position.x,r.position.y+122.,r.size.x,bill_area.position.y-r.position.y-141.)
 	var gap:=30.
 	var x:=floorf(body.size.x*.68)
@@ -45,6 +45,9 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 	D.rule(b,r.position,r.size.x,D.INK,2.6)
 	var p:=r.position+Vector2.DOWN*32.
 	b.copy(p,"Materials",31,D.INK,D.TITLE)
+	if b.page=="build":
+		var note:="← →   Part recipe" if b.inputs.pad else "Click a part for its recipe"
+		D.fit(b,p+Vector2(183,0),note,22,r.size.x-335.,D.NOTE,b.strong)
 	b.copy(Vector2(r.end.x,p.y),"Unlimited" if unlimited else "Have / Need",22,D.NOTE,null,1.)
 	var cols:=2 if cost.size()>1 else 1
 	var rows:=ceili(cost.size()/float(cols))
@@ -60,7 +63,9 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 		var pos:=r.position+Vector2((width+gap)*(i/rows),58.+(i%rows)*step)
 		var cell:=Rect2(pos.x,pos.y,width,step)
 		b.area(cell,"cost/"+key)
-		if b.hovered=="cost/"+key:b.draw_rect(cell,D.FAINT)
+		if b.hovered=="cost/"+key or b.context.get("cost_item","")==key:
+			b.draw_rect(cell,D.LIGHT)
+			b.draw_rect(cell.grow(-2.),D.INK,false,2.)
 		D.rule(b,pos,width,D.RULE,1.)
 		var side:=minf(60.,step-3.)
 		var y:=pos.y+step*.5

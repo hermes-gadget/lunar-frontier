@@ -545,7 +545,7 @@ func _charged_trial(net:RefCounted,bus:Dictionary,restore:int=0)->bool:
 		trial._graph[uid]=[]
 		for line:Dictionary in _graph[uid]:
 			if not edges.has(line.id):
-				edges[line.id]={"a":line.a,"b":line.b,"loss":line.loss,"limit":line.limit,"flow":0.}
+				edges[line.id]={"id":line.id,"a":line.a,"b":line.b,"loss":line.loss,"limit":line.limit,"flow":0.}
 			trial._graph[uid].append(edges[line.id])
 	for uid:int in bus.sources:
 		trial._generation[uid]=net.machines[uid].generation

@@ -11,7 +11,7 @@ static func draw(b)->void:
 	var sheet:=leaves[1]
 	var transfer:bool=b.page=="transfer"
 	var pad:bool=b.inputs.pad
-	var frame:=F.heading(b,left,"swap" if transfer else "pack","" if transfer else "Inventory")
+	var frame:=F.heading(b,left,"swap" if transfer else "pack","" if transfer else "Pack")
 	if not b.manifest.active(b):
 		_companions(b,left,frame,sheet)
 		return
@@ -115,8 +115,11 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 	var count:int=stock.get(key,0)
 	var measure:float=info.kg*count
 	var group:String=info.group
-	D.heading(b,r,group.capitalize(),e.name,"In storage" if take else "In pack")
-	var h:=clampf(r.size.y*.398,205.,318.)
+	var goal:int=e.details.get("goal",0)
+	var category:String=group.capitalize()
+	if goal>0:category="Tracked   /   "+e.details.get("job","Current job")
+	D.heading(b,r,category,e.name,"In storage" if take else "In pack")
+	var h:=clampf(r.size.y*.398,205.,318.) if transfer else clampf(r.size.y*.34,156.,270.)
 	var face:=Rect2(r.position+Vector2.DOWN*125.,Vector2(r.size.x,h))
 	var part_space:=face.size.x*.515
 	var plate:=Rect2(face.position,Vector2(part_space,h))
@@ -130,16 +133,19 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 	for i in 2:
 		var at:=point+Vector2.DOWN*(limit*(i+1)-6.)
 		var width:=w*.38
+		if i==0 and goal>0:
+			D.fit(b,at,"%d / %d for this job"%[count,goal],24,w,D.GREEN if count>=goal else D.INK,b.strong)
+			continue
 		D.fit(b,at,"Stack" if i else "Unit",23,width,D.NOTE)
 		D.fit(b,at+Vector2.RIGHT*w,"%.2f kg"%(measure if i else info.kg),25,w-width,D.INK,D.TITLE,1.)
 	var body:String=e.description.get_slice("\n\n",0)
 	body=e.description.substr(body.length()+2).strip_edges()
 	var area:=r.grow_individual(0,-(125.+h+13.),0,0)
 	if not transfer:
-		var footer:=clampf(area.size.y-68.,157.,257.)
-		b.manifest.recipes(b,Rect2(area.position,Vector2(area.size.x,footer)),key)
-		area=area.grow_individual(0,-footer-9.,0,0)
-		D.note(b,area,body,21)
+		var armed:bool=e.aux.begins_with("Confirm")
+		var purpose:String="Confirm to leave these parts in a case at your feet." if armed else b.manifest.purpose(b.w,key)
+		D.fit(b,area.position+Vector2.DOWN*16.,purpose,23,area.size.x,D.RED if armed else D.INK,b.strong)
+		b.manifest.recipes(b,area.grow_individual(0,-51.,0,0),key)
 		return
 	if "room" in e:
 		body=body.substr(body.find("\n")+1).strip_edges()

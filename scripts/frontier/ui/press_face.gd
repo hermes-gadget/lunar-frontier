@@ -64,8 +64,7 @@ func draw(b)->void:
 	if focus<4:face=focus
 	b.context.face_zone=face
 	b.context.face_focus=focus
-	var phys:Vector2=Vector2(b.get_window().size)
-	var compact:bool=phys.x<1120. or phys.y<640.
+	var compact:bool=b.compact_instrument()
 	var title:String=w.works.site_name(id)+"  ·  %03d"%id
 	var y:=top+22.
 	if false:
@@ -302,7 +301,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		x+=tw+12.
 	# Binding hint under the face.
 	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor","Haul estimate"]
-	var key:String=str(b.inputs.hint("use"))
+	var key:String="A" if b.inputs.pad else "Enter"
 	var verb:String=labels[clampi(focus,0,labels.size()-1)] if focus<labels.size() else "Inspect"
 	D.fit(b,Vector2(left,966.),"%s  Focus   ·   %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],21,700.,SECOND, null,0.,18.)
 
@@ -695,7 +694,11 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 		slines.append("In tray  %s × %d"%[w.item(part),m.stock.get(part,0)])
 	else:
 		slines.append("In tray  —")
-	slines.append("Buffer %d / %d"%[stock_total,buffer_cap])
+	var buffer:= "Buffer %d / %d"%[stock_total,buffer_cap]
+	var hold:Dictionary=w.net.manual_buffer(m.id)
+	var reserved:int=hold.processing+hold.incoming
+	if reserved:buffer+=" · %d reserved"%reserved
+	slines.append(buffer)
 	var rated:float=0.
 	if part!="" and not duty.is_empty() and duty.seconds>0.:rated=float(per)*60./duty.seconds
 	slines.append("Rated  %.1f /min at %d%% drive"%[rated,m.pace])
@@ -798,12 +801,12 @@ func _front_pt(plate:Rect2,key:String)->Vector2:
 	var d:=_front_fit(plate)
 	return d.position+d.size*a
 
-var _die_prev:Dictionary={}
+var _die_output:Dictionary={}
 var _die_closed_until:Dictionary={}
 
 func _die_closed(m:Dictionary)->bool:
-	# Completion latch: the cycle wrap (progress high -> 0 as the output registers)
-	# holds the die closed for a short paint window.
+	# Only paid product registrations close the dies. An interrupted or
+	# cancelled batch can reset progress without producing anything.
 	return Engine.get_process_frames()<int(_die_closed_until.get(int(m.get("id",0)),0))
 
 func _die_spacing(m:Dictionary)->float:
@@ -811,10 +814,13 @@ func _die_spacing(m:Dictionary)->float:
 	# a held cycle keeps its progress, so the die holds its position.
 	var id:int=int(m.get("id",0))
 	var p:float=clampf(float(m.progress),0.,1.)
-	var prev:float=float(_die_prev.get(id,0.))
-	if prev>0.9 and p<0.5:
-		_die_closed_until[id]=Engine.get_process_frames()+30
-	_die_prev[id]=p
+	var made:=0
+	for amount in m.get("made",{}).values():made+=int(amount)
+	var frame:=Engine.get_process_frames()
+	var prev:Vector2i=_die_output.get(id,Vector2i(made,frame))
+	if frame-prev.y>2 or made<prev.x:_die_closed_until.erase(id)
+	elif made>prev.x:_die_closed_until[id]=frame+30
+	_die_output[id]=Vector2i(made,frame)
 	if _die_closed(m):return 10.
 	if bool(m.running) or p>0.:
 		return lerpf(26.,10.,p)

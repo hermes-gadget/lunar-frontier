@@ -47,6 +47,11 @@ static func forecast(b,id:int)->void:
 			if not pass_own and b.w.net.machines.get(uid,{}).get("bus",0)!=target:continue
 			b.selected=i
 			b._reveal()
+			# From an individual machine, start with the grid's equipment
+			# action in focus. It stays visible in both instrument layouts.
+			b.powerinst._record(b)
+			b.powerinst._focus_id="p/terminals"
+			b.powerinst._focus=maxi(0,b.powerinst._stops.find("p/terminals"))
 			return
 
 static func invoke(b,key:String,id:int)->void:

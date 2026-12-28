@@ -75,7 +75,13 @@ func locate()->bool:
 	if not verify(not sample.is_empty() and sample.pos.distance_to(w.actor.position)>3000. and "Find stock" in w.visor.sub,"Mineral returns stay separate, nearby stock hinted"):return false
 	await capture("05-minerals")
 	await tap(KEY_I)
-	if not await pick("stack/ore"):return false
+	for i in w.book.rows.size():
+		if w.book.current().id=="stack/ore":break
+		await tap(KEY_D)
+	if not verify(w.book.current().id=="stack/ore","Select iron in the pack"):return false
+	await tap(KEY_X)
+	if not verify(w.book.current().aux.begins_with("Confirm"),"Review physical drop"):return false
+	await tap(KEY_X)
 	await close_pages()
 	var cache:int=w.caches.keys().back()
 	if not verify(cache in w.caches and w.caches[cache].stock.get("ore")==1,"Drop a physical iron case"):return false

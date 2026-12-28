@@ -7,6 +7,10 @@ const FRONT:=["hearth","airlock"]
 const KEEP:="Keep the airlock approach clear."
 const SUPPORT:="Move the cut clear of the foundation."
 const LANDING:="Keep solid ground at the foot of the airlock ramp."
+const RELOCATE:="Ramp has no safe landing · rotate Hearth or move to level ground"
+const STANDARD_RUN:=4.
+const MAX_RUN:=9.6
+const EXTRA_SECTION:=3.
 
 static func threshold(p:Dictionary)->Vector3:
 	return Vector3(0,-.9,-12.6) if p.kind=="hearth" else Vector3.FORWARD*2.
@@ -16,10 +20,55 @@ static func end(h,p:Dictionary,level:=Callable())->Vector3:
 	var toe:=threshold(p)
 	var origin:Vector3=h.turn(toe,p.yaw)+p.pos
 	var drop:float=origin.y-level.call(origin)
-	if drop<.1 or drop>4.:return Vector3.INF
-	var foot:=toe+Vector3.FORWARD*maxf(1.5,drop*2.4)
-	foot.y=level.call(h.turn(foot,p.yaw)+p.pos)-p.pos.y-.08
-	return foot
+	# A capsule hitting even a 10 cm toe sees a wall normal beyond 40°.
+	# Seat the lip on the soil for shallow drops too, even on restored sites.
+	if drop<=(0. if p.kind=="hearth" else .1) or drop>4.:return Vector3.INF
+	var run:=maxf(1.5,drop*2.4)
+	# The terrain can fall away under the first proposed foot. Extend to
+	# the nearest usable grade, without changing the built-in lock design.
+	while run<=MAX_RUN+.001:
+		var foot:=toe+Vector3.FORWARD*run
+		foot.y=level.call(h.turn(foot,p.yaw)+p.pos)-p.pos.y-.08
+		if p.kind!="hearth" or absf(foot.y-toe.y)<=run*.72:return foot
+		if run>=MAX_RUN:break
+		run=minf(run+.5,MAX_RUN)
+	return Vector3.INF
+
+# The standard telescoping lip is part of H01. A longer run needs
+# pressed tread sections. Every placement pays for its own terrain.
+static func sections(foot:Vector3)->int:
+	if not foot.is_finite():return 0
+	return maxi(0,ceili((-foot.z-12.6-STANDARD_RUN-.0001)/EXTRA_SECTION))
+
+static func landing(h,p:Dictionary,level:=Callable())->String:
+	if p.kind!="hearth":return ""
+	if not level.is_valid():level=h.floor_level
+	var toe:=threshold(p)
+	var foot:=end(h,p,level)
+	if not foot.is_finite():
+		var at:Vector3=p.pos+h.turn(toe,p.yaw)
+		var drop:float=at.y-level.call(at)
+		# Flush landings need no extension. A buried threshold or a cliff
+		# beyond the outriggers cannot be remedied by the telescoping lip.
+		if drop>0. or drop<-.12:return RELOCATE
+		foot=toe
+	# Sample from the hatch down the fixed ramp, along the extension
+	# and onto solid terrain. Include shoulders for a suited walker.
+	var length:float=-foot.z-8.6
+	var steps:=ceili(length/.5)
+	for x in [-.45,0.,.45]:
+		var last_y:=0.
+		for i in range(steps+4):
+			var d:=length*float(mini(i,steps))/steps+maxi(i-steps,0)*.5
+			var y:=maxf(-.9,-.225*d)
+			if d>4.:y=lerpf(toe.y,foot.y,clampf((d-4.)/maxf(.01,length-4.),0.,1.))
+			var check:Vector3=p.pos+h.turn(Vector3(x,y,-8.6-d),p.yaw)
+			var ground:float=level.call(check)-p.pos.y
+			if i<=steps and ground>y+.26:return RELOCATE
+			var tread:=maxf(ground,y) if i<steps else ground
+			if absf(tread-last_y)>.36:return RELOCATE
+			last_y=tread
+	return ""
 
 static func passage(h,p:Dictionary)->Array[AABB]:
 	var toe:=threshold(p)
@@ -80,6 +129,7 @@ static func earth(w:Node,p:Dictionary,brush:Dictionary)->String:
 	var toe:=threshold(p)
 	var before:=end(h,p)
 	var after:=end(h,p,level)
+	if p.kind=="hearth" and (sections(after)>sections(before) or landing(h,p,level)!=""):return LANDING
 	if before==after:return ""
 	for feet in w.occupants():
 		var local:Vector3=h.turn(feet-p.pos,-p.yaw)

@@ -415,6 +415,11 @@ func breathable(feet:Vector3)->bool:
 	var id:=zone_at(feet)
 	return id!=0 and seal_stage(id)==4 and _safe(zones[id])
 
+# The lock may hold breathable air, but the suit rack is past its inner hatch.
+# Keep gas pressure and eligibility to change out of the suit separate.
+func can_stow(feet:Vector3)->bool:
+	return chamber_at(feet)==0 and breathable(feet)
+
 # Pressure connectivity and a physically clear floor are distinct. Routes
 # can call an absent carriage, but neither door opens above an empty well.
 func passage(id:int,slot:int)->bool:

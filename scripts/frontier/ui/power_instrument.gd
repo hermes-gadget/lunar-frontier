@@ -204,6 +204,7 @@ func draw(b)->void:
 	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,1.)),DEEP)
 	var rec:Dictionary=_record(b)
 	_rects={}
+	_plot=Rect2()
 	var y:=top+14.
 	if rec.is_empty():
 		_header_static(b,left,right,y,"Grid —")
@@ -212,8 +213,7 @@ func draw(b)->void:
 		return
 	var bus:Dictionary=rec.bus
 	var s:Dictionary=rec.s
-	var phys:Vector2=Vector2(b.get_window().size)
-	var compact:bool=phys.x<1120. or phys.y<640.
+	var compact:bool=b.compact_instrument()
 	var remaining:=span.y-y-mrg*.6-8.
 	if compact:
 		_compact_grid(b,w,left,right,bus,rec)
@@ -260,6 +260,20 @@ func compact_page(w:Node,bus:Dictionary,t:String,dir:int)->void:
 	_cp_tp[t]=clampi(int(_cp_tp.get(t,0))+dir,0,pages.size()-1)
 	_track_active=t
 
+func page_visible(w:Node,bus:Dictionary,dir:int)->void:
+	# Vertical motion visits only painted controls. Horizontal navigation
+	# stays in the same column as its cluster or member changes.
+	if _switch!=0:return
+	if _focus_id.begins_with("p/pick/"):
+		compact_page(w,bus,_track_active,dir)
+		return
+	if not _focus_id.begins_with("p/cluster/"):return
+	activate_key(w,bus,_focus_id.substr(10))
+	compact_page(w,bus,_track_active,dir)
+	var pages:Array=_cp_pages(_track_active,_tracks(w,bus))
+	if not pages.is_empty():
+		_focus_id="p/cluster/"+str(pages[int(_cp_tp[_track_active])].g.key)
+
 func _compact_branch(b,w:Node,bus:Dictionary,t:String,key:String,tracks:Dictionary,rec:Dictionary)->void:
 	var g:Dictionary={}
 	for gg in tracks.get(t,[]):
@@ -298,11 +312,11 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	D.fit(b,Vector2(L+560.,90.),"%d terminals"%bus.members.size(),36,420.,SECOND,b.strong,0.,28.)
 	var back:=Rect2(R-200.,30.,200.,110.)
 	b.area(back,"back")
-	if b.hovered=="back":b.draw_rect(back,LIFTED)
-	b.draw_rect(back,DEEP)
+	_rects["back"]=back
+	b.draw_rect(back,LIFTED if b.hovered=="back" else DEEP)
 	b.draw_rect(back,Color(EDGE,.9),false,1.5)
 	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
-	D.fit(b,Vector2(R-240.,74.),("Reserve %s" % _reserve_phrase(w,rec)),36,R-L-260.,SECOND, null,1.,28.)
+	D.fit(b,Vector2(R-240.,74.),_chip(w,rec),36,600.,_chip_ink(_chip(w,rec)),b.strong,1.,28.)
 	# Row 2 y160–270: horizon tabs + view switches, 110 U high.
 	var sw_items:Array=[["tab/0","Next 6 minutes",400.],["tab/1","Full cycle",300.],["p/sw/0","Network",300.],["p/sw/1","Timeline",300.]]
 	var sx:=L
@@ -319,7 +333,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		D.fit(b,box.get_center(),str(it[1]),40,float(it[2])-24.,CERAMIC if on else SECOND,b.strong,.5,32.)
 		sx+=float(it[2])+20.
 	# Row 3 y290–455: canonical totals (two readable lines).
-	D.fit(b,Vector2(L,330.),_canonical(w,rec),40,R-L,TEXT,b.strong,0.,28.)
+	D.fit(b,Vector2(L,330.),_canonical(w,rec).rsplit("  ·  ",true,1)[0],40,R-L,TEXT,b.strong,0.,28.)
 	D.fit(b,Vector2(L,392.),"Reserve %.0f%%  ·  %s"%[s_pct(rec), _reserve_phrase(w,rec)],36,R-L,SECOND, null,0.,28.)
 	# Row 4 y475–585: selected route or cursor values.
 	var s:Dictionary=rec.s
@@ -422,7 +436,13 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		b.draw_rect(box,Color(EDGE,.9) if not hot2 else FOCUS,false,1.6)
 		D.fit(b,box.get_center(),str(it[1]),40,float(it[2])-24.,TEXT if hot2 else SECOND,b.strong,.5,32.)
 		ax+=float(it[2])+20.
-	_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"],false)
+	# Compact columns paint one node or member each. Traverse precisely the
+	# controls the player can see, never the items on a hidden branch.
+	var seats:Array=["p/sw/0","p/sw/1"]
+	for key:String in _rects:
+		if key.begins_with("p/cluster/") or key.begins_with("p/expand/") or key.begins_with("p/pick/") or key=="p/cursor":
+			seats.append(key)
+	_finish_stops(b,w,bus,seats,["p/change","p/terminals","p/table","back"],false)
 
 func s_pct(rec:Dictionary)->float:
 	var s:Dictionary=rec.get("s",{})
@@ -822,11 +842,13 @@ func _draw_focus(b)->void:
 	var key:String="A" if b.inputs.pad else "Enter"
 	var verbs:= {"p/change":"Change grid","p/terminals":"Open terminal list","p/table":"Open timeline table","back":"Back","p/cursor":"Step forecast","p/sw/0":"Show network","p/sw/1":"Show timeline"}
 	var verb:String=str(verbs.get(_focus_id,""))
+	if _focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/pick/"):verb="Select   ·   ← → Page"
+	if _focus_id.begins_with("p/expand/"):verb="Collapse" if _expanded.get(_focus_id.substr(9),false) else "Expand"
 	if verb!="":
 		if _compact:
 			D.fit(b,Vector2(30.,132.),"%s  Focus  ·  %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],28,1500.,SECOND,null,0.,22.)
 		else:
-			D.fit(b,Vector2(b.span.x*.026+4.,b.span.y-b.span.x*.026*.62-4.),"D-pad  Focus  \u00b7  %s  %s"%[key,verb],13,600.,SECOND,null,0.,11)
+			D.fit(b,Vector2(b.span.x*.026+4.,b.span.y-b.span.x*.026*.62-4.),"%s  Focus  ·  %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],18,600.,SECOND,null,0.,15)
 
 func _header_static(b,left:float,right:float,y:float,title:String)->void:
 	b.copy(Vector2(left,y+10.),"POWER FORECAST",14,SECOND,b.strong)
@@ -1223,6 +1245,8 @@ func populate_table(b)->void:
 				reading="Live"
 			else:
 				detail="Load\nPriority %d\nRequested %.2f kW\nServed %.2f kW\nState %s"%[m.priority,m.kw,(m.kw if m.powered else 0.),state]
+				if m.get("hold_reason","")!="":
+					detail+="\nAutomatic pause · "+str(m.hold_reason).capitalize()+" · Service → Automatic loads"
 				reading="%.2f kW"%m.kw
 			b.row(str(uid),name,state,detail,"Select","",reading,TEXT,{"idx":uid})
 		if shown.is_empty():
@@ -1308,6 +1332,23 @@ func invoke_table(b,id:String,aux:bool)->void:
 			_sel=uid
 			_sel_cluster=""
 			b.back()
+			var live_bus:Dictionary=_record(b).get("bus",{})
+			if uid in live_bus.get("members",[]):
+				activate_uid(b.w,live_bus,uid)
+				if _compact:
+					_switch=0
+					var groups:Array=_tracks(b.w,live_bus).get(_track_active,[])
+					for i in groups.size():
+						var g:Dictionary=groups[i]
+						if uid not in g.ids:continue
+						_expanded.clear()
+						_cp_tp[_track_active]=i
+						_focus_id="p/cluster/"+str(g.key)
+						if g.ids.size()>1:
+							_expanded[str(g.key)]=true
+							_child_ix[_track_active]=g.ids.find(uid)
+							_focus_id="p/pick/"+str(uid)
+						break
 		return
 	if table=="timeline":
 		if id=="none":
@@ -1337,6 +1378,14 @@ func set_cursor_at(point:Vector2)->void:
 func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
 	if _expanded.get(key,false):
 		_expanded[key]=false
+		activate_key(w,bus,key)
+		_focus_id="p/cluster/"+key
+		if _compact:
+			var pages:=_cp_pages(_track_active,_tracks(w,bus))
+			for i in pages.size():
+				if str(pages[i].g.key)==key:
+					_cp_tp[_track_active]=i
+					break
 		return
 	var tracks:=_tracks(w,bus)
 	for t in ["supply","j","load"]:
@@ -1356,6 +1405,7 @@ func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
 		for g in tracks2[t2]:
 			if str(g.key)==key:
 				_child_ix[t2]=0
+				if _compact and not g.ids.is_empty():_focus_id="p/pick/"+str(g.ids[0])
 				break
 
 func page_track(t:String,step:int)->void:

@@ -1,10 +1,13 @@
 extends RefCounted
+const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 
 func _stock(b,source:int,destination:int)->void:
 	var w:Node=b.w
 	var stock:Dictionary=w.ops.stock(source)
+	var targets:=Job.parts(w) if b.page=="inventory" else {}
+	var focus:=Job.recipe(w,Job.next_part(w)) if not targets.is_empty() else ""
 	var window:Dictionary=w.net.queue_window(source)
 	var keys:Array=b.manifest.sorted_keys(b,stock)
 	for key in keys:
@@ -22,7 +25,7 @@ func _stock(b,source:int,destination:int)->void:
 			elif room.free<stock[key]:desc+="Taking reserved parts can stall the queue."
 			else:desc+="You can take this stack without interrupting an order."
 		var action:="Move" if destination else "Drop"
-		if not destination and b.page=="inventory" and b.context.get("drop_confirm",{}).get("item","")==key and int(b.context.drop_confirm.get("n",0))==b.quantity() and int(b.context.drop_confirm.get("at",-1))==b.selected:action="Confirm drop"
+		if not destination and b.page=="inventory" and b.context.get("drop_confirm",{}).get("item","")==key and int(b.context.drop_confirm.get("n",0))==b.quantity() and int(b.context.drop_confirm.get("at",-1))==b.selected and b.context.drop_confirm.get("stock",-1)==stock[key]:action="Confirm drop"
 		if data.fluid:
 			if source in w.caches:
 				desc+="\n\nSealed salvage. Stand within 9 m of this case and 12 m of a compatible fluid reservoir. Choose a tank to recover the selected amount."
@@ -55,6 +58,15 @@ func _stock(b,source:int,destination:int)->void:
 					if not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().intake=space.raise_to
 					continue
 				amount=mini(amount,space.room)
+		if b.page=="inventory":
+			var method:=Job.recipe(w,key)
+			if focus!="" and key in w.net.recipes[focus].inputs:method=focus
+			var verb:String="View uses" if method=="" else "Craft "+w.net.recipes[method].name.to_lower()
+			var job:String="Hearth" if w.career.era==0 and not w.sandbox else w.works.target_name(w.pilot.checklist) if not w.pilot.checklist.is_empty() and w.job_design=="" else w.career.name_for()
+			if w.job_design in w.works.cards:job=w.works.cards[w.job_design].name
+			b.row("stack/"+key,w.item(key),summary,desc,verb,action+"  ×%d"%amount if action!="" else "","× %d"%stock[key],b.TEXT,
+				{"recipe":method,"stock":stock[key],"amount":amount,"goal":targets.get(key,0),"job":job})
+			continue
 		b.row("stack/"+key,w.item(key),summary,desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
 		if not room.is_empty() and not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().room=room
 
@@ -285,7 +297,7 @@ func populate(b)->void:
 			if b.tab==0:_relief(b,id,window)
 			if b.tab==0 and (id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"):collect_row(b)
 		"inventory","equipment":
-			b.heading("Field inventory","Pilot 01    /    "+summary,["Pack","Equipment","Nearby"])
+			b.heading("Field inventory","Pilot 01    /    "+summary,["Contents","Equipment","Nearby"])
 			if b.tab==0:
 				_stock(b,1,0)
 			elif b.tab==1:
@@ -310,7 +322,10 @@ func populate(b)->void:
 			# Default to the useful quantity for the tracked job, rounded to
 			# whole runs and capped by what the pack can pay for. One run is
 			# still valid; a deliberate adjust replaces this default.
-			if not b.context.has("n"):b.context.n=_useful_runs(w,b)
+			var goals:=Job.parts(w)
+			var available_now:=Job.stock(w)
+			var todo:=Supply.shortfall(goals,available_now)
+			if not b.context.has("n"):b.context.n=_useful_runs(w,b,todo)
 			if b.tab==3:
 				if w.ops.forge.is_empty() and not w.ops.receipt.is_empty() and w.net.recipes.has(w.ops.receipt.get("key","")):
 					# A finished batch is a real row here so Confirm reaches its
@@ -319,7 +334,7 @@ func populate(b)->void:
 					var rr:Dictionary=w.net.recipes[w.ops.receipt.key]
 					var rpart:String=rr.outputs.keys()[0]
 					var rn:int=int(w.ops.receipt.get("n",1))
-					b.row("receipt",rr.name,"Batch complete","%d of %d runs delivered\n%d added to Pack"%[rn,rn,rn*rr.outputs[rpart]],"Return to Build" if _satisfied(w,rpart) else "Return to recipes","","COMPLETE",b.OKAY,{"craft_op":"receipt"})
+					b.row("receipt",rr.name,"Batch complete","%d of %d runs delivered\n%d added to Pack"%[rn,rn,rn*rr.outputs[rpart]],"Return to Build" if Job.ready(w) else "Return to recipes","","COMPLETE",b.OKAY,{"craft_op":"receipt"})
 				elif w.ops.forge.is_empty():b.row("idle","Ready","No batch running","Choose a field process to begin crafting.","")
 				else:
 					var f:Dictionary=w.ops.forge
@@ -333,7 +348,7 @@ func populate(b)->void:
 			for r in w.net.recipes.values():
 				if r.maker!="field":continue
 				if b.tab==2 and r.id not in ["field_cell","field_liner","field_cartridge","field_regulator"]:continue
-				if b.tab==0 and r.outputs.keys()[0] not in _job_parts(w) and r.id!=w.ops.receipt.get("key",""):continue
+				if b.tab==0 and r.outputs.keys()[0] not in todo and r.id!=w.ops.receipt.get("key","") and r.id!=w.ops.forge.get("key",""):continue
 				var cost:={}
 				Supply.add(cost,r.inputs,b.quantity())
 				var missing:=Supply.shortfall(cost,w.pilot.cargo)
@@ -357,56 +372,58 @@ func populate(b)->void:
 						var have:int=w.pilot.cargo.get(ingredient,0)
 						desc+="\n%s     %d / %d"%[w.item(ingredient),have,cost[ingredient]]
 						if ingredient in missing:desc+="   ·   %d short"%missing[ingredient]
-				var needed:int=w.works.cards.hearth.cost.get(part,0)
-				if needed and not w.works.count("hearth"):
-					desc+="\n\nFirst Hearth    /    %d of %d carried"%[w.pilot.cargo.get(part,0),needed]
+				var needed:int=goals.get(part,0)
+				if needed:desc+="\n\nCurrent job    /    %d of %d available"%[available_now.get(part,0),needed]
 				var colour:Color=b.OKAY if in_progress or missing.is_empty() else b.WARN
 				# Bind the drawn control to the operation it shows: while a
 				# batch is running every row is a view of that batch, never a
 				# purchase. Details keep the displayed quantity for revalidation.
 				var op:String="batch" if busy else "make"
 				var bound_n:int=active.get("total",1) if in_progress else b.quantity()
-				b.row(r.id,r.name,note,desc,"Fabricate" if not busy else "Current batch","Scan input" if not in_progress else "",tag,colour,{"craft_op":op,"n":bound_n,"short":not missing.is_empty()})
+				var collect:Dictionary={}
+				if not busy and not missing.is_empty() and w.ops.receipt.is_empty():
+					collect=w.ops.tracked_load(false,false,cost)
+					if not collect.parts.is_empty():op="collect"
+				var details:={"craft_op":op,"n":bound_n,"short":not missing.is_empty(),"missing":missing,"collect":collect,"needed":needed,"available":available_now.get(part,0)}
+				var verb:="Current batch" if busy else "Collect missing" if op=="collect" else "Fabricate"
+				b.row(r.id,r.name,note,desc,verb,"Choose input" if not busy and (missing.size()>1 or op=="collect") else "",tag,colour,details)
 
-static func _satisfied(w,part:String)->bool:
-	var need:int=w.works.cards.hearth.cost.get(part,0) if w.works.cards.has("hearth") else 0
-	return need>0 and not w.works.count("hearth") and w.pilot.cargo.get(part,0)>=need
-
-static func _scan(b,w,recipe:Dictionary,missing:Dictionary)->void:
-	var key:String=recipe.inputs.keys()[0] if missing.is_empty() else missing.keys()[0]
-	if key not in ["ore","basalt","silica"]:b.tip("Make "+w.item(key)+" in Basic parts")
+# Recipe navigation never starts production or changes the player's pinned plan.
+func ingredient(b,id:String)->void:
+	var k:=id.get_slice("/",1)
+	var part:=id.get_slice("/",2)
+	if id.begins_with("ingredient/strip/"):
+		var to:int=id.get_slice("/",2).to_int()
+		if b.page=="craft" and b.tab!=3 and to>=0 and to<b.rows.size():b.choose(to)
+		return
+	var e:Dictionary=b.current()
+	if b.page!="craft" or b.tab==3 or e.get("id","")!=k or not b.w.ops.forge.is_empty() or not b.w.ops.receipt.is_empty():return
+	var cost:={}
+	Supply.add(cost,b.w.net.recipes[k].inputs,b.quantity())
+	var short:=Supply.shortfall(cost,b.w.pilot.cargo)
+	if short!=e.details.get("missing",{}) or not short.has(part) or b.quantity()!=e.details.n:
+		b.rebuild()
+		b.tip("Ingredients changed. Review the recipe.")
+		return
+	if part in ["ore","basalt","silica"]:
+		b.w.scan_for_recipe(part,k)
 	else:
-		w.pilot.preferred=key
-		b.close()
-		w.wheel.seam=false
-		w.scan()
+		var method:=Job.recipe(b.w,part)
+		if method!="":b.w.open_recipe(method,true)
+		else:b.child("catalog",{"output":part})
 
-static func _job_parts(w)->Array:
-	# The parts the current tracked job still needs: a genuinely filtered
-	# "For this job" list rather than a relabelled catalogue.
-	var parts:Array=[]
-	if w.works.cards.has("hearth") and not w.works.count("hearth"):
-		for k in w.works.cards.hearth.cost:
-			if w.pilot.cargo.get(k,0)<w.works.cards.hearth.cost[k]:parts.append(k)
-	return parts
-
-static func _useful_runs(w,b)->int:
-	# Runs the player probably wants: enough to cover the unmet First Hearth
-	# requirement, limited by what the pack can pay. Never more than 100.
+static func _useful_runs(w,b,todo:Dictionary)->int:
 	var list:Array=[]
 	for r in w.net.recipes.values():
 		if r.maker!="field":continue
 		if b.tab==2 and r.id not in ["field_cell","field_liner","field_cartridge","field_regulator"]:continue
-		if b.tab==0 and r.outputs.keys()[0] not in _job_parts(w):continue
+		if b.tab==0 and r.outputs.keys()[0] not in todo and r.id!=w.ops.receipt.get("key","") and r.id!=w.ops.forge.get("key",""):continue
 		list.append(r)
 	if list.is_empty():return 1
 	var r:Dictionary=list[clampi(b.selected,0,list.size()-1)]
 	var part:String=r.outputs.keys()[0]
 	var per:int=r.outputs[part]
-	var need:int=0
-	if w.works.cards.has("hearth") and not w.works.count("hearth"):
-		need=w.works.cards.hearth.cost.get(part,0)
-	var outstanding:int=maxi(0,need-w.pilot.cargo.get(part,0))
+	var outstanding:int=todo.get(part,0)
 	if outstanding<=0:return 1
 	var afford:int=100
 	for k in r.inputs:afford=mini(afford,int(w.pilot.cargo.get(k,0)/r.inputs[k]))
@@ -444,13 +461,8 @@ func invoke(b,k:String,aux:bool)->void:
 			return
 		if not w.ops.receipt.is_empty():
 			# A receipt owns Confirm: confirming reviews it and never spends.
-			# A finished job part returns to Build to be placed.
-			var done:bool=false
-			var rec:Dictionary=w.ops.receipt
-			if w.net.recipes.has(rec.get("key","")) and w.works.cards.has("hearth") and not w.works.count("hearth"):
-				var out:String=w.net.recipes[rec.key].outputs.keys()[0]
-				var need:int=w.works.cards.hearth.cost.get(out,0)
-				done=need>0 and w.pilot.cargo.get(out,0)>=need
+			# A single completed component is insufficient to place Hearth.
+			var done:=Job.ready(w)
 			var was_batch:bool=b.tab==3
 			w.ops.receipt={}
 			b.context.erase("n")
@@ -473,11 +485,13 @@ func invoke(b,k:String,aux:bool)->void:
 				w.ops.cancel_craft()
 				b.tip("Unused inputs returned")
 		elif aux:
-			var recipe:Dictionary=w.net.recipes[k]
-			var parts:={}
-			Supply.add(parts,recipe.inputs,b.quantity())
-			var missing:=Supply.shortfall(parts,w.pilot.cargo)
-			_scan(b,w,recipe,missing)
+			var options:Array=bound.get("missing",{}).keys()
+			if options.is_empty():return
+			var last:int=b.context.get("ingredient_index",0) if b.context.get("input_recipe","")==k else 0
+			var focus:int=posmod(last+1,options.size()+(1 if op=="collect" else 0))
+			b.context.ingredient_index=focus
+			b.context.input_recipe=k
+			b.queue_redraw()
 		elif op=="batch" or (op=="" and not w.ops.forge.is_empty()):
 			# The drawn control names the running batch. It can open that
 			# batch view but must never become a fresh paid run, even if the
@@ -489,16 +503,19 @@ func invoke(b,k:String,aux:bool)->void:
 				for i in 4:
 					if b.tab==3:break
 					b.change_tab(1)
-		elif op=="make" and bound.get("short",false):
-			# The drawn control was Scan: confirming scans and never becomes
-			# a purchase because stock arrived between draw and press.
-			var parts:={}
-			Supply.add(parts,w.net.recipes[k].inputs,b.quantity())
-			var missing:=Supply.shortfall(parts,w.pilot.cargo)
-			if missing.is_empty():
-				b.tip("Stock changed. Review the quote.")
-				b.rebuild(false)
-			else:_scan(b,w,w.net.recipes[k],missing)
+		elif op in ["collect","make"] and bound.get("short",false):
+			var options:Array=bound.missing.keys()
+			var pick:int=b.context.get("ingredient_index",0) if b.context.get("input_recipe","")==k else 0
+			pick=posmod(pick,options.size()+(1 if op=="collect" else 0))
+			if op=="collect" and pick==0:
+				if int(bound.n)!=b.quantity() or not w.ops.forge.is_empty():
+					b.tip("Batch changed. Review the ingredients.")
+				else:
+					b.tip(w.ops.collect_tracked(bound.collect))
+			else:
+				pick-=1 if op=="collect" else 0
+				if pick>=0 and pick<options.size():ingredient(b,"ingredient/"+k+"/"+str(options[pick]))
+				else:b.tip("Ingredients changed. Review the recipe.")
 		elif op=="make":
 			if not w.ops.forge.is_empty():
 				b.tip("Fabricator busy")
@@ -533,17 +550,26 @@ func invoke(b,k:String,aux:bool)->void:
 			if quote.is_empty():b.tip("Stand by the cargo and check its stock")
 			else:b.child("drain",{"id":b.subject(),"quote":quote})
 			return
-		if aux or b.current().verb=="Plan parts":b.child("plan",{"item":item})
-		elif b.page=="inventory":
-			# A drop leaves the pack for good: the first Enter arms it, the second commits.
-			var stamp:Dictionary=b.context.get("drop_confirm",{})
-			if stamp.get("item","")!=item or int(stamp.get("n",0))!=b.quantity() or int(stamp.get("at",-1))!=b.selected:
-				b.context["drop_confirm"]={"item":item,"n":b.quantity(),"at":b.selected}
-				b.rebuild()
-				b.tip("Enter again to drop %s × %d"%[w.item(item),b.quantity()])
+		if b.page=="inventory":
+			var bound:Dictionary=b.current().details
+			if not aux:
+				b.context.erase("drop_confirm")
+				if bound.recipe!="":b.w.open_recipe(bound.recipe,true)
+				else:b.manifest.control(b,"use_index")
+				return
+			var n:int=w.pilot.cargo.get(item,0)
+			if bound.stock!=n or bound.amount!=mini(b.quantity(),n):
+				b.context.erase("drop_confirm")
+				b.tip("Stack changed. Check the quantity.")
+				return
+			var stamp:={"item":item,"n":b.quantity(),"at":b.selected,"stock":n}
+			if b.context.get("drop_confirm",{})!=stamp or not b.current().aux.begins_with("Confirm"):
+				b.context.drop_confirm=stamp
+				b.tip("Press X again to drop %s × %d"%[w.item(item),bound.amount])
 			else:
 				b.context.erase("drop_confirm")
-				b.tip(w.ops.drop(item,b.quantity()))
+				b.tip(w.ops.drop(item,bound.amount))
+		elif aux or b.current().verb=="Plan parts":b.child("plan",{"item":item})
 		else:
 			b.tip(w.ops.transfer(b.subject() if b.tab==0 else 1,1 if b.tab==0 else b.subject(),item,b.quantity()))
 			if b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()

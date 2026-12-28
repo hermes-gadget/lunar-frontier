@@ -5,6 +5,7 @@ const Miniature:=preload("res://scripts/frontier/play/miniature.gd")
 const BrushTrace:=preload("res://scripts/frontier/play/brush_trace.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
+const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 var _budget:=preload("res://scripts/frontier/industry/order_budget.gd").new()
 var shared_parts:={}
 var skid:=0
@@ -115,6 +116,7 @@ func survey_drive(id:int)->void:
 	course=m.get("drive",{}).get("plan",Operator.Course.STANDARD).duplicate()
 
 func cancel(exit_mast:=true)->void:
+	w.marking_home=false
 	if mast and w.visor.headline==_survey_label():w.visor.duration=0.
 	_built=[]
 	installed=false
@@ -304,11 +306,11 @@ func _aim()->void:
 	_fine=w.controls.held("slow")
 	var apron:=false
 	if locked:at=fixed
-	elif tool=="place" and kind=="hearth" and not mast and not _fine and not target and not _last_ray.is_empty():
+	elif tool=="place" and kind=="hearth" and not mast and not _fine and not target and (not _last_ray.is_empty() or d.y<.12):
 		# An 18 m shell and its projecting ramp cannot straddle the
 		# player's boots. Aim at a shallow apron even on a rising slope.
 		var across:=Vector3(d.x,0.,d.z)
-		if across.length()>.4 and Vector2(at.x-p.x,at.z-p.z).length()<16.:
+		if across.length()>.4 and (_last_ray.is_empty() or Vector2(at.x-p.x,at.z-p.z).length()<16.):
 			var proposal:=p+across.normalized()*18.
 			proposal.y=w.geo.floor_at(proposal)
 			if absf(proposal.y-p.y)<5. and not w.geo.covers_ray(p,proposal+Vector3.UP*1.6,.5):
@@ -330,7 +332,7 @@ func _aim()->void:
 	if tool=="drive":
 		Operator.project(self)
 		return
-	if not locked and ((_last_ray.is_empty() and not bay) or (mast and at.distance_to(w.works.sites[mast].pos)>42.)):
+	if not locked and ((_last_ray.is_empty() and not bay and not apron) or (mast and at.distance_to(w.works.sites[mast].pos)>42.)):
 		problem="Aim at a reachable surface"
 		title=problem
 		return
@@ -384,7 +386,14 @@ func _place_preview()->void:
 		_boxes.append(w.works.box(p))
 		if p.kind=="hearth":
 			var dir:=Vector3.FORWARD.rotated(Vector3.UP,p.yaw*PI*.5)
-			var point:Vector3=p.pos+dir*12.6
+			var toe:Vector3=p.pos+w.hab.turn(Approach.threshold(p),p.yaw)
+			var foot:=Approach.end(w.hab,p)
+			var point:Vector3=p.pos+w.hab.turn(foot,p.yaw) if foot.is_finite() else toe
+			var side:=dir.cross(Vector3.UP)*Approach.LIP_WIDTH*.5
+			# Trace the paid or standard tread at its true height and width.
+			var sill:Vector3=p.pos+dir*8.6
+			_paths.append([sill-side,toe-side,point-side,point+side,toe+side,sill+side])
+			point.y+=.18
 			_paths.append([point+dir*2.,point,point+dir+dir.cross(Vector3.UP)*.6,point,point+dir-dir.cross(Vector3.UP)*.6])
 		if p.kind=="roadheader":Operator.launch(self,p)
 		elif p.kind in w.net.cards:
@@ -407,6 +416,13 @@ func _place_preview()->void:
 	if _active.size()==1 and problem!="":
 		problem=_height_advice(_active[0],problem)
 	if not _proposal.has("receipt"):return
+	if w.marking_home and kind=="hearth":
+		title="Hearth site    /    Free preview"
+		subtitle="Mark this site   ·   No materials spent"
+		if not _proposal.landing.is_empty():subtitle+="   ·   Landing +"+w.goods(_proposal.landing)
+		return
+	if not _proposal.landing.is_empty() and not w.unlimited:
+		title+="   /   Ramp extension +"+w.goods(_proposal.landing)
 	var receipt:Dictionary=_proposal.receipt
 	if problem=="" and not receipt.missing.is_empty():problem=_proposal.get("shortage","Need "+w.goods(receipt.missing))
 	if problem=="":
@@ -542,8 +558,17 @@ func _pick_preview()->void:
 
 func apply()->void:
 	if _repeat>0.:return
+	var shown:Dictionary=_proposal
 	_aim()
 	if installed:return
+	if w.marking_home and kind=="hearth":
+		if _active.is_empty() or problem!="":
+			w.report("Choose clear ground",problem)
+			return
+		w.home_site=_active[0].duplicate()
+		cancel()
+		w.report("Hearth site marked","No materials spent    ·    "+w.controls.hint("log")+"   Parts list")
+		return
 	# The link strip already shows the live obstruction. A notification
 	# here would surface on top of the next valid terminal instead.
 	if tool=="link" and problem!="":return
@@ -555,6 +580,14 @@ func apply()->void:
 	var err:=""
 	match tool:
 		"place","stamp":
+			if not w.unlimited and (_proposal.get("landing",{}) or shown.get("landing",{})):
+				# The placement action accepts the itemised extension. A moving
+				# projection cannot silently add or change the extra debit.
+				var fresh:Dictionary=w.works.proposal(_active,remote,_wires)
+				if shown.get("landing")!=fresh.landing or shown.get("receipt")!=fresh.get("receipt"):
+					_cooldown=0.
+					w.report("Ramp estimate changed","Check the cost or reposition Hearth")
+					return
 			if tool=="place" and style!="single" and w.hab.catalog.has(kind) and anchor.is_empty():
 				anchor=_active[0].duplicate()
 				return

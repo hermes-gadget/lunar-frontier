@@ -1,13 +1,10 @@
 extends RefCounted
-## Craft, 2.1 M1 pass 2: a bench, not a bill.
-## One graphite working surface; a shallow recipe selector; then ore pan,
-## central die and finished part on a single shadowed rail. Quote, paid and
-## blocked states draw different controls, and no state advertises an action
-## it cannot honour. Control ids (row/<id>, tab/N, apply, aux, next, prev,
-## ten_less, ten_more, amount) are unchanged.
+## The fabrication bench displays the ingredients, cycle and finished part.
+## Only the current quote can collect materials or start a run.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
+const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 
 const BODY:=Color("182227")
@@ -83,13 +80,29 @@ static func draw(b)->void:
 static func _strip(b,w:Node,area:Rect2)->void:
 	var count:int=b.rows.size()
 	if count==0:
-		b.copy(area.position+Vector2(4.,40.),"No recipes match",24,SECOND)
+		var note:="No matching recipes"
+		if b.tab==0 and b.query.is_empty():
+			note="Hearth is ready to place   ·   Open Build" if Job.ready(w) else "No suit parts due   ·   Open All recipes to craft other parts"
+		D.fit(b,area.position+Vector2(4.,40.),note,24,area.size.x-8.,SECOND)
 		return
 	var gap:float=8.
-	var tw:float=minf(230.,(area.size.x-gap*(count-1))/count)
-	for i in count:
+	var limit:=maxi(2,floori((area.size.x-130.)/214.))
+	var first:int=floori(float(b.selected)/limit)*limit if count>limit else 0
+	if count>limit:
+		for d in [-1,1]:
+			var box:=Rect2(area.position.x if d<0 else area.end.x-56.,area.position.y+8.,56.,58.)
+			var to:=first+limit if d>0 else first-1
+			var id:="ingredient/strip/"+str(to)
+			var enabled:=to>=0 and to<count
+			if enabled:b.area(box,id)
+			b.draw_rect(box,LIFTED if b.hovered==id else DEEP)
+			b.copy(box.get_center(),"◀" if d<0 else "▶",24,TEXT if enabled else EDGE,b.strong,.5)
+		area=area.grow_individual(-65,0,-65,0)
+	var visible:=mini(count,limit)
+	var tw:float=minf(270.,(area.size.x-gap*(visible-1))/visible)
+	for i in range(first,mini(count,first+visible)):
 		var e:Dictionary=b.rows[i]
-		var box:=Rect2(area.position.x+i*(tw+gap),area.position.y,tw,area.size.y)
+		var box:=Rect2(area.position.x+(i-first)*(tw+gap),area.position.y,tw,area.size.y)
 		var id:String="row/"+e.id
 		b.area(box,id,i)
 		var on:bool=i==b.selected
@@ -105,8 +118,8 @@ static func _strip(b,w:Node,area:Rect2)->void:
 		D.fit(b,Vector2(box.position.x+52.,box.position.y+54.),readout,16,tw-58.,RUN if readout=="MAKING" or readout=="Complete" else SECOND,null)
 
 static func _satisfied(w,part:String)->bool:
-	var need:int=w.works.cards.hearth.cost.get(part,0) if w.works.cards.has("hearth") else 0
-	return need>0 and not w.works.count("hearth") and w.pilot.cargo.get(part,0)>=need
+	var need:int=Job.parts(w).get(part,0)
+	return need>0 and Job.stock(w).get(part,0)>=need
 
 static func _rail(b,x0:float,x1:float,y:float)->void:
 	# One continuous shadowed beam the three seats stand on.
@@ -123,12 +136,12 @@ static func _plate(b,centre:Vector2,text:String,ink:Color)->void:
 	b.copy(Vector2(centre.x,r.get_center().y),text,21,DEEP if ink!=SECOND else SECOND,b.strong,.5)
 
 static func _pan(b,centre:Vector2,mid:String,label:String,ink:Color)->void:
-	# Shallow ore pan: heap, ceramic tray and the reading plate under it.
+	# The reading plate sits beside the pan, leaving the rail and quote clear.
 	var tray:=Rect2(centre.x-88.,centre.y-6.,176.,34.)
-	Art.specimen(b,mid,Vector2(centre.x,centre.y-52.),86.)
+	Art.specimen(b,mid,Vector2(centre.x,centre.y-45.),72.)
 	b.draw_colored_polygon(PackedVector2Array([Vector2(tray.position.x,tray.position.y),Vector2(tray.end.x,tray.position.y),Vector2(tray.end.x-14.,tray.end.y),Vector2(tray.position.x+14.,tray.end.y)]),CERAMIC)
 	b.draw_rect(Rect2(tray.position.x+14.,tray.end.y-8.,tray.size.x-28.,8.),Color("bdbbb0"))
-	_plate(b,Vector2(centre.x,tray.end.y+34.),label,ink)
+	_plate(b,Vector2(centre.x+222.,centre.y-94.),label,ink)
 
 static func _die(b,centre:Vector2,stroke:float,ticks:int,per_run:="")->void:
 	# Ceramic die block, copper pivots, a ram that travels inside the window
@@ -179,7 +192,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	var seconds:float=recipe.seconds*qty/rate
 	var keys:Array=cost.keys()
 
-	var rail_y:float=area.position.y+area.size.y*.62
+	var rail_y:float=area.position.y+minf(area.size.y*.62,area.size.y-242.)
 	var x0:float=area.position.x
 	var x1:float=area.end.x
 	_rail(b,x0,x1,rail_y)
@@ -188,15 +201,31 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	var out_x:float=x1-minf(240.,area.size.x*.15)
 
 	var review:bool=not active and not w.ops.receipt.is_empty()
+	var collect:Dictionary=e.details.get("collect",{})
+	var offers:bool=e.details.get("craft_op")=="collect" and not busy and not review
+	var first:int=1 if offers else 0
+	var selected:int=b.context.get("ingredient_index",0) if b.context.get("input_recipe","")==e.id else 0
+	var options:Array=missing.keys()
+	selected=posmod(selected,maxi(1,options.size()+first))
 	for i in keys.size():
 		var k:String=keys[i]
-		var py:float=rail_y-i*156.
+		var py:float=rail_y-i*minf(164.,(rail_y-area.position.y-112.)/maxi(1,keys.size()-1))
 		if active:
 			_pan(b,Vector2(pan_x,py),k,"Inputs paid",RUN)
 		elif review:
 			_pan(b,Vector2(pan_x,py),k,"%d %s left"%[bag.get(k,0),w.item(k).to_lower()],SECOND)
 		else:
-			_pan(b,Vector2(pan_x,py),k,"%d / %d in pack"%[bag.get(k,0),cost[k]],CAUTION if not missing.is_empty() else SECOND)
+			_pan(b,Vector2(pan_x,py),k,"%d / %d in pack"%[bag.get(k,0),cost[k]],CAUTION if missing.has(k) else SECOND)
+			if k in missing and not busy:
+				var id:String="ingredient/"+e.id+"/"+k
+				var rect:=Rect2(pan_x+106.,py-68.,minf(258.,die_x-pan_x-290.),56.)
+				var on:bool=selected==options.find(k)+first
+				b.area(rect,id)
+				b.draw_rect(rect,LIFTED if b.hovered==id or on else DEEP)
+				b.draw_rect(rect,SELECTED if on else EDGE,false,2.)
+				D.fit(b,rect.get_center(),_input_label(w,k),21,rect.size.x-18.,TEXT,b.strong,.5)
+			else:
+				D.fit(b,Vector2(pan_x+106.,py-43.),w.item(k),23,minf(258.,die_x-pan_x-290.),SECOND,b.strong)
 
 	var progress:float=0.
 	var stroke:float=0.
@@ -209,18 +238,20 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	elif w.ops.strike>0. and w.ops.strike_key==recipe.id:
 		# The batch just paid out: the last strike still holds on the press.
 		stroke=1.
-	_die(b,Vector2(die_x,rail_y),stroke,forge.get("total",0),"%d %s · %d s per run"%[per_run,w.item(part).to_lower()+(("s") if per_run>1 else ""),ceili(recipe.seconds)])
+	_die(b,Vector2(die_x,rail_y),stroke,forge.get("total",0),"%d %s · %d s per run"%[per_run,w.item(part).to_lower()+("s" if per_run>1 and not w.item(part).ends_with("s") else ""),ceili(recipe.seconds)])
 
 	# Product silhouette: the largest thing on the rail.
 	Art.specimen(b,part,Vector2(out_x,rail_y-96.),186.)
 	b.copy(Vector2(out_x,rail_y+22.),e.name,22,TEXT,b.strong,.5)
 	var have:int=bag.get(part,0)
-	var need:int=w.works.cards.hearth.cost.get(part,0) if w.works.cards.has("hearth") else 0
+	var need:int=e.details.get("needed",0)
 	if active:
 		var still:int=forge.remaining*per_run
 		b.copy(Vector2(out_x,rail_y+46.),"%d carried   ·   %d still making"%[have,still],18,RUN,null,.5)
-	elif need and not w.works.count("hearth"):
-		b.copy(Vector2(out_x,rail_y+46.),("Hearth   ·   %d / %d carried   ·   Complete"%[have,need]) if have>=need else "Hearth   ·   %d / %d carried"%[have,need],18,RUN if have>=need else SECOND,null,.5)
+	elif need:
+		var available:int=e.details.get("available",have)
+		var goal:String="Hearth" if w.career.era==0 and not w.sandbox else "Current job"
+		b.copy(Vector2(out_x,rail_y+46.),"%s   ·   %d / %d available"%[goal,available,need],18,RUN if available>=need else SECOND,null,.5)
 	else:
 		b.copy(Vector2(out_x,rail_y+46.),"%d carried"%have,18,SECOND,null,.5)
 
@@ -231,7 +262,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	var line_y:float=rail_y+88.
 	if active:
 		var left_s:float=(forge.remaining-forge.time/recipe.seconds)*recipe.seconds/rate
-		var noun:String=(e.name.to_lower()+"s") if output>1 else e.name.to_lower()
+		var noun:String=(e.name.to_lower()+"s") if output>1 and not e.name.ends_with("s") else e.name.to_lower()
 		D.fit(b,Vector2(x0,line_y),"Making %s   ·   Run %d of %d   ·   %d s left"%[noun,forge.total-forge.remaining+1,forge.total,ceili(maxf(0.,left_s))],28,area.size.x*.70,RUN,b.strong)
 		_bar(b,Rect2(x0,line_y+26.,area.size.x*.70,8.),progress,RUN,forge.total)
 		_action(b,Rect2(x1-minf(300.,area.size.x*.22),line_y-12.,minf(300.,area.size.x*.22),58.),"apply","View batch",true)
@@ -260,14 +291,31 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		_glyph(b,Vector2(x0+13.,sy+10.),"short",CAUTION)
 		D.fit(b,Vector2(x0+34.,sy),"Need "+" + ".join(missing_text),24,area.size.x*.55,CAUTION,b.strong)
 
-	var ctrl_y:float=area.end.y-64.
+	var ctrl_y:float=area.end.y-58.
 	var button:=Rect2(x1-minf(340.,area.size.x*.26),ctrl_y,minf(340.,area.size.x*.26),64.)
 	_stepper(b,Rect2(x0,ctrl_y,minf(560.,area.size.x*.42),64.))
 	if missing.is_empty():
 		_action(b,button,"apply",("Craft %d %s"%[output,("frame" if part=="frame" and output==1 else ("frames" if part=="frame" else plural))]),true)
 	else:
-		# One orange action: get the missing material. No dead Craft target.
-		_action(b,button,"apply","Scan for "+b.w.item(missing.keys()[0]).to_lower(),true)
+		if offers:
+			var sources:PackedStringArray=[]
+			for line in collect.lines:
+				var label:String="Kestrel" if line.id==w.freight.vehicle else "Case" if line.id in w.caches else "Depot"
+				sources.append("%s %03d   ·   %s"%[label,line.id,w.goods(line.parts)])
+			var quote:String="   /   ".join(sources)
+			D.fit(b,Vector2(x0,sy+31.),quote,20,area.size.x*.86,SECOND,b.strong)
+		elif collect.get("limited",false):
+			D.fit(b,Vector2(x0,sy+34.),"Pack full   ·   Free space to collect nearby stock",21,area.size.x*.65,CAUTION,b.strong)
+		var label:String="Collect missing" if offers and selected==0 else _input_label(w,options[selected-first])
+		_action(b,button,"apply",label,true)
+		if options.size()+first>1:
+			var cycle:=Rect2(button.position.x-262.,button.position.y,250.,button.size.y)
+			b.area(cycle,"aux")
+			b.draw_rect(cycle,LIFTED if b.hovered=="aux" else DEEP)
+			D.fit(b,cycle.get_center(),"X    Next input",22,cycle.size.x-16.,TEXT,b.strong,.5)
+
+static func _input_label(w:Node,k:String)->String:
+	return ("Scan for " if k in ["ore","basalt","silica"] else "Make ")+w.item(k).to_lower()
 
 static func _glyph(b,centre:Vector2,kind:String,ink:Color)->void:
 	if kind=="short":
@@ -350,7 +398,7 @@ static func _batch(b,w:Node,area:Rect2)->void:
 			b.copy(Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y+22.),rr.name,22,TEXT,b.strong,.5)
 			D.fit(b,Vector2(area.position.x,rail_y+92.),"Batch complete   ·   %d of %d runs delivered"%[rn,rn],28,area.size.x*.66,RUN,b.strong)
 			D.fit(b,Vector2(area.position.x,rail_y+126.),"%d %s added to Pack"%[rn*rr.outputs[rpart],w.item(rpart).to_lower()+("s" if rn*rr.outputs[rpart]>1 else "")],22,area.size.x*.66,TEXT)
-			_action(b,Rect2(area.end.x-minf(360.,area.size.x*.28),area.end.y-64.,minf(360.,area.size.x*.28),64.),"apply","Return to Build" if _satisfied(w,rpart) else "Return to recipes",true)
+			_action(b,Rect2(area.end.x-minf(360.,area.size.x*.28),area.end.y-64.,minf(360.,area.size.x*.28),64.),"apply","Return to Build" if Job.ready(w) else "Return to recipes",true)
 			return
 		D.fit(b,Vector2(area.position.x,area.position.y+80.),"No batch running",40,area.size.x*.6,CERAMIC,D.TITLE)
 		b.copy(Vector2(area.position.x,area.position.y+134.),"Nothing is in the suit fabricator. Choose a recipe to begin.",24,SECOND)
@@ -408,7 +456,6 @@ static func _receipt(b,w:Node,area:Rect2,rail_y:float)->void:
 	var nm:String=w.item(part).to_lower()
 	if gained!=1:nm+="s" if not nm.ends_with("s") else ""
 	D.fit(b,Vector2(area.position.x+34.,line_y),"%d %s added to Pack"%[gained,nm],28,area.size.x*.62,RUN,b.strong)
-	var need:int=w.works.cards.hearth.cost.get(part,0) if w.works.cards.has("hearth") else 0
-	var complete:bool=need>0 and not w.works.count("hearth") and w.pilot.cargo.get(part,0)>=need
+	var complete:=Job.ready(w)
 	# The primary action is bound to review alone, with its own key glyph.
 	_action(b,Rect2(area.end.x-minf(360.,area.size.x*.28),line_y-14.,minf(360.,area.size.x*.28),60.),"apply","Return to Build" if complete else "Review next batch",true)

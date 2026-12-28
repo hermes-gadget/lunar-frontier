@@ -71,8 +71,11 @@ func choose()->bool:
 	if not await inspect_station(mill_id):return false
 	verify(b.current().readout=="HELD","Operation status")
 	await capture("16-held")
-	if not await _row("cargo"):return false
-	verify("2 reserved" in b.current().note,"Two ore slots reserved")
+	for i in 7:await pad(JOY_BUTTON_DPAD_DOWN)
+	if not verify(b.context.get("face_focus")==7 and b.context.get("face_zone")==2,"Reach the output tray's Transfer control"):return false
+	var face:=preload("res://scripts/frontier/ui/press_face.gd").new()
+	var tray:Dictionary=face._blocks(w,m,w.net.recipes[m.recipe],w.net.drive_estimate(m))[2]
+	verify("2 reserved" in str(tray.lines),"Two ore slots reserved")
 	await capture("17-escrow")
 	await close_pages()
 	if not await reload():return false

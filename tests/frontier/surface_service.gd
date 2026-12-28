@@ -41,6 +41,9 @@ func _request(slot:int)->bool:
 	if not verify(b.tab==1 and b.current().id=="deliver","Reach the handover desk"):return false
 	if not verify(b.current().details.quote.giving=={first:1},"Charge only the carried stack"):return false
 	await pad(JOY_BUTTON_A)
+	if not verify(b.page=="handover" and w.pilot.cargo=={first:1},"Review without spending"):return false
+	await capture("shipment-"+str(slot))
+	await pad(JOY_BUTTON_A)
 	if not verify(w.career.contract==slot and w.career.deliveries=={first:1} and w.pilot.cargo.is_empty(),"Partial delivery recorded"):return false
 	if slot in [3,4,5]:await capture("print-02-shipment-"+str(slot))
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
@@ -57,6 +60,8 @@ func _request(slot:int)->bool:
 		w.pilot.cargo={key:w.career.outstanding()[key],"plate":1}
 		w.book.open("orders")
 		await pad(JOY_BUTTON_RIGHT_SHOULDER)
+		await pad(JOY_BUTTON_A)
+		if not verify(w.book.page=="handover","Review remaining order"):return false
 		await pad(JOY_BUTTON_A)
 		w.book.close()
 		if not verify(w.pilot.cargo=={"plate":1},"Retain unrelated stock"):return false

@@ -68,6 +68,8 @@ func populate(b)->void:
 			var groups:=["Available","Home","Structure","Production","Power","Logistics","Favourites","Recent"]
 			for card in w.works.cards.values():
 				if card.category not in groups:groups.append(card.category)
+			var starter:bool=not w.sandbox and w.career.era==1 and not b.context.has("assign_slot") and not b.context.has("ingredient")
+			if starter:groups.push_front("First line")
 			var assign:bool=b.context.has("assign_slot")
 			if not assign:groups.append("Utilities")
 			var title:="Construction"
@@ -84,7 +86,8 @@ func populate(b)->void:
 				return
 			var stock:Dictionary=w.works.available(w.actor.position)
 			var keys:Array=w.works.cards.keys()
-			if group=="Results":
+			if group=="First line":keys=["digger","press","depot","solar","battery","pylon","junction"]
+			elif group=="Results":
 				# An exact part code takes precedence over partial matches, e.g.
 				# "press" should reach the press before a pressure corridor.
 				var code:String=b.query.strip_edges().to_lower()
@@ -99,10 +102,11 @@ func populate(b)->void:
 					keys.push_front(site.kind)
 			for k in keys:
 				var card:Dictionary=w.works.cards[k]
-				if group not in ["Available","Results","Recent","Favourites"] and card.category!=group:continue
+				if group not in ["First line","Available","Results","Recent","Favourites"] and card.category!=group:continue
 				var allowed:bool=card.era<=w.era()
 				if group=="Available" and not allowed:continue
-				var missing:=Supply.shortfall(card.cost,stock)
+				var bill:Dictionary=w.Job.hearth(w) if k=="hearth" and not w.home_site.is_empty() else card.cost
+				var missing:=Supply.shortfall(bill,stock)
 				var fit:bool=missing.is_empty() or w.unlimited
 				var tag:="READY" if fit else "PLAN"
 				if not allowed:tag="ERA %02d"%(card.era+1)
@@ -111,7 +115,7 @@ func populate(b)->void:
 				if card.get("kw",0.)>0.:note+="    /    %.2f kW"%card.kw
 				if not allowed:note="Unlocks in "+w.career.ERAS[card.era]
 				var verb:="Assign" if b.context.get("return_to_bar",false) else "Assign & equip" if assign else "Place" if fit else "Preview"
-				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN,{"stock":stock,"missing":{} if w.unlimited else missing})
+				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN,{"stock":stock,"bill":bill,"missing":{} if w.unlimited else missing})
 		"links":
 			b.heading("Connect","Directional networks",[],false)
 			for k in LINK:

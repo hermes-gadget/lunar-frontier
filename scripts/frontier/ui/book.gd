@@ -19,8 +19,8 @@ var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
 const DESK:={
 	# Keep the two columns in navigation order. A tracked list goes first.
 	"orders":["Programme","Orders and milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
-	"inventory":["Inventory","Pack and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
-	"craft":["Field fabricator","Make parts by hand","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
+	"inventory":["Pack","Inventory and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
+	"craft":["Craft","Make parts by hand","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
 	"locator":["Stock finder","Find stored materials","Search stored cargo by material. Mark a machine, field case, depot or parked vehicle. Collect what you need on site."],
 	"packing":["Packing list","Prepare an expedition","Combine buildings and supplies. Check the weight, plan shared ingredients, then load your pack or a parked rover."],
 	"atlas":["Polar atlas","Terrain and scanner results","View recent scanner returns and leave a pin on your visor."],
@@ -37,6 +37,8 @@ const DESK:={
 	"dispatch":["Freight","Terns, trains and hoppers","Drive a route with Kestrel and record the trail. Assign a Tern service or lay an electrified line between bulk stations."],
 	"port":["Spaceport","Tankers and departures","Bring a permanent launch apron online. Replenish the local tanks and dispatch repeated service flights."],
 }
+const Delivery:=preload("res://scripts/frontier/ui/dispatch_review.gd")
+const WorkOrder:=preload("res://scripts/frontier/ui/work_order.gd")
 const Manual:=preload("res://scripts/frontier/ui/manual/field_manual.gd")
 var maker:=Makers.new()
 var projects:=Projects.new()
@@ -98,8 +100,23 @@ func design_plan()->void:
 		else:child("plan",{"design":kit.kind,"n":maxi(1,kit._active.size()) if not kit.anchor.is_empty() else 1})
 
 func accept(id:String="",point:=Vector2.ZERO)->void:
+	if page=="build" and id=="" and context.has("cost_item"):id="cost/"+str(context.cost_item)
+	if page=="handover":
+		if id.begins_with("less/") or id.begins_with("more/"):
+			Delivery.adjust(self,id.substr(5),-1 if id.begins_with("less/") else 1)
+			return
+		if id.begins_with("row/"):
+			if id.substr(4)==current().id and not id.begins_with("row/units/"):Delivery.run(self,current().id)
+			return
+	if WorkOrder.active(self) and id.begins_with("diagram/"):
+		WorkOrder.invoke(self,"line/"+id.get_slice("/",1))
+		return
+	if page=="craft" and id.begins_with("ingredient/"):
+		stores.ingredient(self,id)
+		return
 	if page=="orders" and id.begins_with("oc/"):
 		if id=="oc/index":
+			detail_focus=-1
 			context.oc_leaf="index"
 			context.oc_index_page=int(maxi(0,selected)/3)
 			effect()
@@ -131,7 +148,7 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 		if id!="":_power_accept(id,point)
 		elif powerinst._focus_id!="":_power_accept(powerinst._focus_id,Vector2.ZERO)
 		return
-	if page=="orders" and id=="" and (get_window().size.x<1120. or get_window().size.y<640.) and str(context.get("oc_leaf","detail"))=="index":
+	if _compact_orders() and id=="" and context.get("oc_leaf")=="index":
 		context.oc_leaf="detail"
 		context.oc_page=0
 		effect()
@@ -150,17 +167,8 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 					effect()
 				elif sid.begins_with("next/"):_next_route(sid.substr(5))
 		return
-	if page=="orders" and id=="":
-		var e1:Dictionary=current()
-		if not e1.is_empty() and not detail_focus>=0:
-			if e1.details.get("tool",false):
-				_next_route("compare")
-				return
-			var st1:Array=ProgrammeView.next_stops(self,e1)
-			if not st1.is_empty():
-				detail_focus=0
-				effect()
-				return
+	# The selected row already has a primary action. Only Right enters
+	# the extra controls. Confirm must reach Ledger even on legacy rows.
 	if page=="orders" and id.begins_with("compare/"):
 		_next_route("compare")
 		return
@@ -208,18 +216,12 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 		for r in w.net.recipes.values():
 			if r.get("maker","")=="field" and part in r.get("outputs",{}):key=r.id
 		if key=="":
-			tip("No field recipe makes "+w.item(part))
-			return
-		child("craft")
-		for i in rows.size():
-			if rows[i].id==key:
-				choose(i)
-				return
-		change_tab(1)
-		for i in rows.size():
-			if rows[i].id==key:
-				choose(i)
-				return
+			child("catalog",{"output":part})
+		else:
+			w.job_part=part
+			w.resume_recipe=""
+			w.job_design=current().get("id","")
+			w.open_recipe(key,true)
 		return
 	if page=="orders" and id.begins_with("figure/lock/"):
 		if tab==0 and current().get("id")=="goal/lock":
@@ -266,14 +268,6 @@ func _power_accept(id:String,point:Vector2)->void:
 	elif id=="p/table":
 		child("loads",{"id":powerinst._anchor,"table":"timeline"})
 	elif id=="back":
-		# Back contracts an expanded cluster before it leaves the instrument.
-		var any_exp:=false
-		for k in powerinst._expanded.keys():
-			if powerinst._expanded[k]:any_exp=true
-		if any_exp:
-			for k in powerinst._expanded.keys():powerinst._expanded[k]=false
-			effect()
-			return
 		back()
 	elif id=="p/prev":
 		powerinst._cursor=maxi(0,powerinst._cursor-1)
@@ -344,8 +338,12 @@ func _next_route(route:String)->void:
 	var e:Dictionary=current()
 	if e.is_empty():return
 	if route=="primary":
-		if e.details.has("objective"):Objectives.visit(self,e.id,false)
-		else:invoke(e.id,false)
+		detail_focus=-1
+		super.accept("apply")
+		return
+	if route=="aux":
+		detail_focus=-1
+		secondary()
 		return
 	if route=="compare":
 		invoke("haul",false)
@@ -394,34 +392,31 @@ func _card(rect:Rect2,entry:Dictionary)->void:
 func quantity()->int:return context.get("n",1)
 func child(id:String,args:Dictionary={})->void:open(id,args,true)
 
+func _compact_orders()->bool:
+	return page=="orders" and tab==0 and compact_instrument()
+
 func back()->void:
+	if page=="build" and context.has("cost_item"):
+		context.erase("cost_item")
+		queue_redraw()
+		return
 	if page=="grid":
+		_grid_drag=false
 		var recb:Dictionary=powerinst._record(self)
 		var busb:Dictionary=recb.get("bus",{})
 		var tracksb:Dictionary=powerinst._tracks(w,busb) if not busb.is_empty() else {}
-		var closed:=false
-		for g in tracksb.get(powerinst._track_active,[]):
-			if powerinst._expanded.get(str(g.key),false):
-				powerinst._expanded[str(g.key)]=false
-				closed=true
-				break
-		if not closed:
-			for tt in ["supply","j","load"]:
+		if not powerinst._compact or powerinst._switch==0:
+			for tt in [powerinst._track_active,"supply","j","load"]:
 				for g in tracksb.get(tt,[]):
 					if powerinst._expanded.get(str(g.key),false):
-						powerinst._expanded[str(g.key)]=false
-						powerinst._track_active=tt
-						closed=true
-						break
-				if closed:break
-		if closed:
-			effect()
-			return
+						powerinst.toggle_expand(w,busb,str(g.key))
+						effect()
+						return
 	if page=="orders" and detail_focus>=0:
 		detail_focus=-1
 		effect()
 		return
-	if page=="orders" and (get_window().size.x<1120. or get_window().size.y<640.) and str(context.get("oc_leaf","detail"))=="detail":
+	if _compact_orders() and context.get("oc_leaf")=="detail":
 		context.oc_leaf="index"
 		context.oc_index_page=int(maxi(0,selected)/3)
 		effect()
@@ -438,7 +433,12 @@ func _cancel_analysis()->void:
 	rebuild()
 
 func choose(i:int)->void:
+	if page=="build" and selected!=i:context.erase("cost_item")
 	detail_focus=-1
+	if page=="orders" and selected!=i:
+		context.oc_page=0
+		context.oc_index_page=int(maxi(0,i)/3)
+	if page=="inventory" and selected!=i:context.erase("drop_confirm")
 	var recompute:=false
 	if page=="craft":
 		if selected!=i:
@@ -454,7 +454,9 @@ func choose(i:int)->void:
 	if reset_list or recompute:rebuild()
 
 func change_tab(direction:int)->void:
+	context.erase("cost_item")
 	_cancel_analysis()
+	if page=="craft":context.erase("n")
 	if page=="hotbar":
 		Shortcuts.turn(self,direction)
 		return
@@ -467,6 +469,8 @@ func change_tab(direction:int)->void:
 	super.change_tab(direction)
 	if page=="orders":
 		detail_focus=-1
+		context.erase("oc_leaf")
+		context.erase("oc_page")
 		var want=_order_tabs.get(tab,{})
 		var found:=-1
 		if want is Dictionary and not want.is_empty():
@@ -484,6 +488,7 @@ func change_tab(direction:int)->void:
 
 func open(which:String,args:Dictionary={},nested:=false)->void:
 	super.open(which,args,nested)
+	if WorkOrder.active(self):WorkOrder.focus_job(self)
 	if page=="orders" and visible:
 		detail_focus=-1
 		if not nested:_order_tabs.clear()
@@ -527,6 +532,8 @@ func _orders_entry()->void:
 
 var _grid_drag:=false
 func intercept(event:InputEvent)->bool:
+	if _grid_drag and (page!="grid" or not powerinst._plot.has_area() or (event is InputEventMouseMotion and not event.button_mask&MOUSE_BUTTON_MASK_LEFT)):
+		_grid_drag=false
 	if page=="grid" and not powerinst._plot.size.x<=0.:
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 			var p:Vector2=event.position/units
@@ -543,15 +550,34 @@ func intercept(event:InputEvent)->bool:
 	return super.intercept(event)
 
 func move_focus(dir:Vector2i)->void:
+	if page=="build" and dir.x and not searching and not lettering.active and not context.has("assign_slot") and current().get("id") in w.works.cards:
+		var keys:Array=w.works.cards[current().id].cost.keys()
+		if keys.is_empty():return
+		var pos:=keys.find(context.get("cost_item",""))
+		var next:=pos+dir.x
+		if pos<0 and dir.x<0:next=keys.size()-1
+		if next<0 or next>=keys.size():context.erase("cost_item")
+		else:context.cost_item=keys[next]
+		queue_redraw()
+		return
+	if page=="handover" and dir.x:
+		Delivery.adjust(self,current().id,dir.x)
+		return
+	if WorkOrder.active(self) and dir.x:
+		WorkOrder.step(self,dir.x)
+		return
 	if page=="grid":
 		if dir.y!=0 and not powerinst._stops.is_empty():
 			powerinst._focus=clampi(powerinst._focus+dir.y,0,powerinst._stops.size()-1)
 			powerinst._focus_id=str(powerinst._stops[powerinst._focus])
 			var rec0:Dictionary=powerinst._record(self)
-			if not rec0.is_empty():powerinst._reveal_focus(w,rec0.get("bus",{}))
+			if not powerinst._compact and not rec0.is_empty():powerinst._reveal_focus(w,rec0.get("bus",{}))
 		elif dir.x!=0:
 			if powerinst._focus_id=="p/cursor":
-				powerinst._cursor=maxi(0,powerinst._cursor+dir.x)
+				powerinst._cursor=clampi(powerinst._cursor+dir.x,0,maxi(0,powerinst._series.get("generation",[]).size()-1))
+			elif powerinst._compact:
+				var rec:Dictionary=powerinst._record(self)
+				if not rec.is_empty():powerinst.page_visible(w,rec.bus,dir.x)
 			elif powerinst._focus_id.begins_with("p/cluster/") and dir.x>0 and powerinst._stops.has("p/expand/"+powerinst._focus_id.substr(10)):
 				powerinst._focus_id="p/expand/"+powerinst._focus_id.substr(10)
 				powerinst._focus=powerinst._stops.find(powerinst._focus_id)
@@ -590,7 +616,7 @@ func move_focus(dir:Vector2i)->void:
 		# 26-spec §3: Up/Down stays in the index (Down reaches Haul); Right enters
 		# the lane; horizontal motion stays within a route row; Left at a row
 		# start, or Back, returns to the selected index row.
-		var compact_ui:bool=get_window().size.x<1120. or get_window().size.y<640.
+		var compact_ui:=_compact_orders()
 		if compact_ui and detail_focus<0:
 			if str(context.get("oc_leaf","detail"))=="detail" and dir.x<0:
 				context.oc_leaf="index"
@@ -603,7 +629,7 @@ func move_focus(dir:Vector2i)->void:
 				effect()
 				return
 		var cur:Dictionary=current()
-		var stops:Array=ProgrammeView.next_stops(self,cur) if not cur.is_empty() else []
+		var stops:Array=ProgrammeView.next_stops(self,cur) if tab==0 and not cur.is_empty() else []
 		var route_ids:Array=[]
 		for rt in ProgrammeView.next_routes(self,cur):route_ids.append("next/"+str(rt.id))
 		if detail_focus>=0:
@@ -671,16 +697,36 @@ func finish(message_text:String)->void:
 	close()
 	w.report("Field kit",message_text)
 
+func review_delivery(site:=0)->void:
+	var quote:Dictionary=w.career.shipment(w,site)
+	if quote.due.is_empty():
+		tip("No shipment due")
+	elif quote.near:
+		child("handover",{"offer":quote})
+	elif quote.id:
+		var p:Dictionary=w.works.sites[quote.id]
+		w.pilot.pin={"pos":p.pos,"name":w.works.site_name(quote.id),"site":quote.id}
+		tip("Marked "+w.pilot.pin.name+" · Move within 13 m to deliver")
+	else:tip("Build Hearth or a depot to deliver")
+
 func populate()->void:
+	if page=="handover":
+		Delivery.populate(self)
+		return
+	if WorkOrder.active(self):
+		WorkOrder.populate(self)
+		return
 	if page=="loads" and context.has("table"):
 		powerinst.populate_table(self)
 		return
 	match page:
 		"desk":
-			heading("Field desk","Operations   /   "+w.sector(),[])
+			heading("Tools","Operations   /   "+w.sector(),[])
 			if not w.pilot.checklist.is_empty():
 				row("pinned",w.works.target_name(w.pilot.checklist),"Tracked parts list","Recalculate from stock available here. Planning never spends materials.","Open list","Stop tracking","PINNED",OKAY)
 			for key in DESK:
+				var unlock:={"dispatch":2,"port":7,"sites":1,"grid":1,"blueprints":1,"research":1,"links":1}
+				if not w.sandbox and int(unlock.get(key,0))>w.era():continue
 				var d:Array=DESK[key]
 				row(key,d[0],d[1],d[2],"Open","","›",OKAY)
 		"reference":Manual.populate(self)
@@ -768,7 +814,7 @@ func _shipment()->void:
 		var action:="Pin handover" if quote.id else ""
 		var info:String="Bring cargo within 13 m of Hearth or a construction depot.\n\nOutstanding\n"+w.goods(quote.due)
 		if quote.near:
-			action="Deliver here" if not quote.giving.is_empty() else ""
+			action="Review shipment" if not quote.giving.is_empty() else ""
 			info="Ready to hand over\n"+(w.goods(quote.giving) if action!="" else "No requested goods here.")
 			if not quote.missing.is_empty():info+="\n\nStill needed\n"+w.goods(quote.missing)
 			info+="\n\nUses your pack first, then parked rovers and depots within 22 m of this desk. Partial deliveries count."
@@ -846,6 +892,10 @@ func _research()->void:
 	elif tab==4:science.surveys(self)
 
 func invoke(id:String,aux:bool)->void:
+	if page=="handover":
+		Delivery.run(self,id)
+		return
+	if WorkOrder.active(self) and not aux and WorkOrder.invoke(self,id):return
 	if page=="loads" and context.has("table"):
 		powerinst.invoke_table(self,id,aux)
 		return
@@ -902,16 +952,7 @@ func invoke(id:String,aux:bool)->void:
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
 			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})
 			elif id=="done":change_tab(-1)
-			elif id=="deliver":
-				var desk:Dictionary=w.career.handover(w)
-				if desk.near:
-					var before:int=w.career.era
-					var result:String=w.career.deliver(w,desk.id)
-					if before!=w.career.era:change_tab(-1)
-					tip(result)
-				elif desk.id:
-					w.pilot.pin={"pos":desk.site.pos,"name":w.works.site_name(desk.id),"site":desk.id}
-					tip("Pinned   /   "+w.pilot.pin.name)
+			elif id=="deliver":review_delivery()
 			elif id.begins_with("plan/"):
 				var k:=id.substr(5)
 				if w.career.outstanding().has(k):child("plan",{"item":k,"n":w.career.outstanding()[k]})
@@ -938,9 +979,13 @@ func has_amount()->bool:
 	if page=="transfer" and current().get("id","") in ["supply","supply_next","make_room","collect"]:return false
 	if page=="packing":return current().get("id","").get_slice("/",0) in ["design","item"]
 	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing") or context.has("trip") or context.has("refit") or context.has("link_tier") or context.has("seam_kit")):return false
-	return (page=="craft" and tab!=2) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
+	return (page=="craft" and tab!=3) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:
+	if _compact_orders() and context.get("oc_leaf")!="index":
+		context.oc_page=clampi(int(context.get("oc_page",0))+direction,0,maxi(0,int(context.get("oc_pages",1))-1))
+		effect()
+		return
 	if page=="reference" and Manual.Examples.change(self,direction):return
 	if Shortcuts.editor(self):Shortcuts.turn(self,direction)
 	elif page=="build" and inputs.pad:rotate_model(direction)

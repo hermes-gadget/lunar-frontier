@@ -309,6 +309,11 @@ func _access(piece:Dictionary,bounds:AABB,q:Dictionary)->bool:
 	if q.kind in Approach.FRONT and Approach.blocks(w.hab,q,piece,bounds):return true
 	return piece.kind in Approach.FRONT and Approach.blocks(w.hab,piece,q,box(q))
 
+func landing_cost(piece:Dictionary)->Dictionary:
+	if piece.kind!="hearth":return {}
+	var sections:=Approach.sections(Approach.end(w.hab,piece))
+	return {"plate":sections} if sections else {}
+
 func check(piece:Dictionary,extra:Array=[])->String:
 	var kind:String=piece.kind
 	if not cards.has(kind) or cards[kind].era>w.era():return "Technology locked"
@@ -328,6 +333,12 @@ func check(piece:Dictionary,extra:Array=[])->String:
 			if w.hab.catalog.has(q.kind):more.append(q)
 		var reason:String=w.hab.validate(piece,more)
 		if not reason.is_empty():return reason
+		if kind=="hearth":
+			var access:=Approach.landing(w.hab,piece)
+			if access!="":return access
+			for segment in Approach.passage(w.hab,piece):
+				if segment.intersects(AABB(w.geo.spawn-Vector3(1.6,0,1.6),Vector3(3.2,3.5,3.2))):
+					return "Ramp blocked by the descent stage · rotate or reposition"
 	else:
 		if kind in ["digger","bore"]:
 			if not piece.get("ore") is String or not w.net.extractor_for(piece.ore):return "Aim at an industrial seam"
@@ -393,12 +404,14 @@ func _validate_layout(parts:Array,remote:int)->String:
 	return w.hab.Egress.addition(w.hab,parts,w.next_id,w.occupants())
 
 func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dictionary:
-	var quote:={"cost":{},"costs":[],"paths":[],"ports":[],"routes":[],"error":_validate_layout(parts,remote)}
+	var quote:={"cost":{},"landing":{},"costs":[],"paths":[],"ports":[],"routes":[],"error":_validate_layout(parts,remote)}
 	if quote.error!="":return quote
 	var machinery:=false
 	for p in parts:
 		Supply.add(quote.cost,cards[p.kind].cost)
+		if p.kind=="hearth":Supply.add(quote.landing,landing_cost(p))
 		if p.kind in w.net.cards:machinery=true
+	Supply.add(quote.cost,quote.landing)
 	if machinery or not connections.is_empty() or not external.is_empty():
 		quote.error=_design.quote(w,parts,connections,external,quote)
 		if remote:
@@ -427,6 +440,7 @@ func _install(piece:Dictionary)->int:
 	p.id=id
 	sites[id]=p
 	bills[id]=cards[p.kind].cost.duplicate() if not w.unlimited else {}
+	if p.kind=="hearth" and not w.unlimited:Supply.add(bills[id],landing_cost(p))
 	var kind:String=p.kind
 	if w.hab.catalog.has(kind):
 		w.hab.place(p)

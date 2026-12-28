@@ -21,6 +21,8 @@ var _elapsed:=0.
 var _pad_keys:=0
 const LETTERS:="ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789"
 const Shortcuts:=preload("res://scripts/frontier/ui/shortcuts.gd")
+const DeliverySheet:=preload("res://scripts/frontier/ui/dispatch_review.gd")
+const OrdersSheet:=preload("res://scripts/frontier/ui/work_order.gd")
 const OrdersCompact:=preload("res://scripts/frontier/ui/orders_compact.gd")
 var bar_area:=Rect2()
 var manifest:=preload("res://scripts/frontier/ui/manifest.gd").new()
@@ -74,7 +76,9 @@ func choose(i:int)->void:
 func open(which:String,args:Dictionary={},nested:=false)->void:
 	if lettering.active:lettering.close(self)
 	if visible:_remember()
-	if nested and visible:history.append([page,context,tab,selected,top,query])
+	# The simulation keeps running while a child screen is open. Store the
+	# parent's stable key as well as a fallback position for a vanished row.
+	if nested and visible:history.append([page,context,tab,selected,top,query,current().get("id",""),note_index])
 	else:history.clear()
 	page=which
 	context=args
@@ -139,6 +143,16 @@ func back()->void:
 	query=previous[5]
 	clear_page(previous[3])
 	rebuild(false)
+	if previous.size()>6 and previous[6]!="":
+		var index:=rows.find_custom(func(e):return e.id==previous[6])
+		if index>=0:
+			selected=index
+			top=previous[4]
+			if previous.size()>7:note_index=previous[7]
+			_reveal()
+		else:
+			context.erase("drop_confirm")
+			tip("List changed. Review the selection.")
 
 func current()->Dictionary:
 	return rows[selected] if not rows.is_empty() and selected>=0 and selected<rows.size() else {}
@@ -501,9 +515,17 @@ func secondary()->void:
 	if visible:rebuild()
 
 
+func compact_instrument()->bool:
+	var window:=get_window().size
+	return window.x<1120 or window.y<640 or interface_scale>1.
+
 func _draw()->void:
 	if not visible:return
-	layout(Vector2(1456,934))
+	# Fixed instruments switch to larger controls and paginated readings
+	# instead of magnifying one corner and hiding Back or Transfer.
+	var compact_orders:=page=="orders" and tab==0 and compact_instrument()
+	var fixed:bool=compact_orders or page=="grid" or (page=="station" and tab==0 and view.press_face.applies(w,context.get("id",0)))
+	layout(Vector2(1920,1080) if fixed else Vector2(1456,934))
 	areas.clear()
 	if capturing:cap_texts.clear()
 	_drawn_id=current().get("id","")
@@ -512,8 +534,11 @@ func _draw()->void:
 	amount_area=Rect2()
 	tab_area=Rect2()
 	bar_area=Rect2()
-	var win_size:=get_window().size
-	if page=="orders" and tab==0 and (win_size.x<1120. or win_size.y<640.):
+	if page=="handover":DeliverySheet.draw(self)
+	elif OrdersSheet.active(self):
+		view.map.hide()
+		OrdersSheet.draw(self)
+	elif compact_orders:
 		OrdersCompact.draw(self)
 	else:
 		view.draw(self)

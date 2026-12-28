@@ -280,7 +280,7 @@ static func _foot(b,r:Rect2)->void:
 	if b.tabs.size()>1:labels.append(["LB RB" if pad else "Q E","Group" if b.page=="build" else "Tab"])
 	if b.page=="tools" and b.tab==0 and b.current().id not in ["reset","defaults","view"]:
 		labels.append(["D-pad" if pad else "← →","Adjust",Vector2.RIGHT])
-	elif not b.Shortcuts.editor(b) and b.page not in ["links","earth"] and b.current().get("verb","")!="":labels.append(["A" if pad else "2× click","Use"])
+	elif not b.Shortcuts.editor(b) and b.page not in ["links","earth"] and b.current().get("verb","")!="":labels.append(["A" if pad else "Enter",b.current().verb])
 	var compact:=r.size.x<520.
 	var spacing:=13. if compact else 27.
 	var px:=20 if compact else 21

@@ -171,7 +171,7 @@ func _control(b,id:int)->void:
 			if not held:b.row("air","Air reserve",note,gas,"Plan gas" if plan else "Pump air","Use cartridge" if count or not plan else "","%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN)
 			b.row("cell","Backup power","Portable cell","Connect to external power or use an emergency cell to restore stored energy.","Fit cell")
 			if p.kind=="hearth":
-				b.row("hand","Hand over goods","Programme deliveries",w.goods(w.career.outstanding()),"Deliver")
+				b.row("hand","Hand over goods","Programme deliveries",w.goods(w.career.outstanding()),"Review")
 		b.row("research","Settlement research","Home functions",", ".join(info.rooms),"Research")
 	elif not m.is_empty():
 		var info:Dictionary=w.net.inspect(id)
@@ -224,7 +224,7 @@ func _control(b,id:int)->void:
 		if p.kind=="depot":
 			var percent:=roundi(100.*info.used/m.capacity)
 			b.row("limits","Intake limits","%d / %d parcels   ·   %d restricted"%[info.used,m.capacity,m.limits.size()],"Keep room for other materials by limiting frequent deliveries. Existing stock stays in storage and cargo already travelling can still arrive.","Set limits","","%d%% full"%percent,b.WARN if percent>=85 else b.TEXT)
-			b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Deliver")
+			b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Review")
 		if p.kind=="mast":Relay.row(b,id,true)
 		if p.kind=="tank":b.row("fuel","Flight pack","Hydrogen","Fill your EVA pack with up to six batches of hydrogen.","Refuel")
 		if p.kind=="battery":
@@ -322,6 +322,7 @@ func populate(b)->void:
 					labels.append(_station(w,r.maker))
 			b.heading("Process index","%d methods"%w.net.recipes.size(),labels)
 			for r in w.net.recipes.values():
+				if b.context.get("unlocked_only",false) and (r.era>w.era() or r.alternate and not w.sandbox and not w.net.learned.get(r.id,false)):continue
 				if b.tab==1 and (r.era>w.era() or r.alternate and not w.net.learned.has(r.id)):continue
 				if b.tab==2 and not r.alternate:continue
 				if b.tab>=3 and areas[b.tab-3]!=r.maker:continue
@@ -459,7 +460,7 @@ func invoke(b,k:String,aux:bool)->void:
 				"haul":b.haul.open(b,w.net.machines[id].ore)
 				"limits":b.child("limits",{"id":id})
 				"research":b.child("research")
-				"hand":b.tip(w.career.deliver(w,id))
+				"hand":b.review_delivery(id)
 				"seal":
 					if w.commission.at_ramp(id):w.commission.use(id)
 					else:w.pilot.pin={"name":"Hearth · airlock","pos":w.hab.entry(id),"id":id}

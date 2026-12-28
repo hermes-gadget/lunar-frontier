@@ -46,6 +46,12 @@ static func draw(b,dock:float)->Rect2:
 			elif ready:
 				bill=kit._proposal.receipt.paid
 				detail=kit.subtitle.get_slice("    /    ",0)
+		if w.marking_home and kit.kind=="hearth" and has_site and kit.problem=="":
+			stage="Free preview"
+			missing={}
+			bill=kit._proposal.get("landing",{})
+			detail=kit.subtitle
+			tone=b.ok
 	elif kit.tool=="earth":
 		stage="Clear" if ready else "Blocked"
 		mark="earth"
@@ -168,7 +174,7 @@ static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 	var input=b.w.controls
 	var edge:=p.x+width
 	var keys:=[]
-	var title:="Place"
+	var title:="Mark site" if b.w.marking_home else "Place"
 	if kit.tool=="place" and kit.style!="single" and kit.kind in b.w.hab.catalog:
 		title="Set anchor" if kit.anchor.is_empty() else "Build"
 	if kit.tool=="earth":title="Cut" if kit.kind in ["tunnel","dig"] else "Fill" if kit.kind=="fill" else "Grade"

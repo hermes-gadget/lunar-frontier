@@ -73,6 +73,14 @@ var readings:={}
 ## The one contact the visor follows; set by a scan (nearest) or chosen in the
 ## survey list. Retained through the turn until arrival, cancel or a new scan.
 var focus:Dictionary={}
+const Job:=preload("res://scripts/frontier/sim/field_job.gd")
+var marking_home:=false
+var welcome_delay:=0.
+var _recipe_path:Array=[]
+var job_part:=""
+var job_design:=""
+var home_site:Dictionary={}
+var resume_recipe:=""
 var prompt:=""
 var detail:=""
 var mining_t:=0.
@@ -263,7 +271,9 @@ func snapshot()->Dictionary:
 		"hab":hab.save(),"freight":freight.snapshot(),"port":port.snapshot(),"career":career.snapshot(),
 		"crew":crew.staff,"caches":caches,"ops":ops.snapshot(),"channel":channel.snapshot(),
 		"flight_kj":commission.flight_kj,"thrust":thrust,"auto_land":thrust and flight_pack.automatic,
-		"descent":descent,"pending":_sim_dt,"seams":wheel.seam}
+		"descent":descent,"pending":_sim_dt,"seams":wheel.seam,
+		"task":{"site":home_site.duplicate(),"part":job_part,"design":job_design,
+			"recipe":resume_recipe,"focus":focus.get("id"),"welcome":welcome_delay}}
 
 func restore(s:Dictionary)->void:
 	next_id=s.next_id
@@ -292,8 +302,19 @@ func restore(s:Dictionary)->void:
 	descent=s.descent
 	_sim_dt=s.get("pending",0.)
 	wheel.seam=s.get("seams",false)
+	var task=s.get("task",{})
+	if task is Dictionary:
+		var site=task.get("site",{})
+		if site is Dictionary and site.get("pos") is Vector3 and site.pos.is_finite() and site.pos.length()<12000. and site.get("yaw") is int:
+			home_site={"kind":"hearth","pos":site.pos,"yaw":posmod(site.yaw,4),"color":0}
+		if str(task.get("part","")) in net.items:job_part=task.part
+		if str(task.get("design","")) in works.cards:job_design=task.design
+		if net.recipes.get(str(task.get("recipe","")),{}).get("maker")=="field":resume_recipe=task.recipe
+		for d in geo.deposits:
+			if is_same(d.id,task.get("focus")) and int(d.get("amount",1))!=0:focus=d
+		if task.get("welcome") is float and is_finite(task.welcome):welcome_delay=clampf(task.welcome,0.,5.)
 	if descent>0.:actor.seat(true)
-	actor.comfortable=hab.breathable(actor.position)
+	actor.comfortable=hab.can_stow(actor.position)
 	_last_inside=actor.comfortable
 	hands.room(_last_inside,true)
 	career.refresh(self,true)
@@ -524,6 +545,7 @@ func _clear_pads(ids:Array)->void:
 		if piece.kind=="hearth":
 			var entry:Vector3=hab.entry(id)
 			box=box.merge(AABB(entry-Vector3(1.7,.5,1.7),Vector3(3.4,3.,3.4)))
+			for step:AABB in hab.Approach.passage(hab,piece):pads.append(step.grow(.35))
 		pads.append(box)
 	geo.settle_foundations(pads)
 
@@ -535,8 +557,13 @@ func on_constructed(ids:Array)->void:
 	net_view.refresh(camera.position)
 	hands.event("place")
 	var p:Dictionary=works.sites[ids.front()]
+	if p.kind==job_design:job_design=""
 	if p.kind=="hearth":
-		pilot.pin={"name":"Hearth · airlock","pos":hab.entry(p.id),"id":p.id}
+		home_site={}
+		job_part=""
+		resume_recipe=""
+		_recipe_path.clear()
+		if pilot.pin.is_empty():pilot.pin={"name":"Hearth · airlock","pos":hab.entry(p.id),"id":p.id}
 		if commission.pending.has(p.id):report("Hearth shell installed","Fit the liner and regulator at the marked ramp")
 		else:report("Hearth online","Approach the marked ramp and cycle the lock")
 	elif work.tool=="stamp" and work.plan_index>=0 and work.plan_index<works.templates.size():
@@ -556,11 +583,59 @@ func shortcuts()->Array:
 			["west","Steer","LS" if pad else controls.hint("west")+"  "+controls.hint("east")],
 			["jump","Brake"],["run","High range" if freight.rover.low_range else "Low range"],
 			["use","Dismount"],["camera","Change view"],["log","Vehicle"]]
-	if freight.train:return [["use","Dismount"],["map","Map"],["log","Field desk"]]
+	if freight.train:return [["use","Dismount"],["map","Map"],["log","Orders"]]
 	var catalogue:="Design library" if work.remote else "Catalogue"
 	if work.tool!="":return [["build",catalogue],["wheel","Tool options"],["back",work.back_action()]]
 	if work.mast:return [["build",catalogue],["camera","Leave mast"]]
-	return [["survey","Scan  /  hold"],["wheel","Field kit"],["build","Build"],["log","Field desk"]]
+	return [["survey","Scan  /  hold"],["wheel","Field kit"],["build","Build"],["log","Orders"]]
+
+func scan_for_recipe(item_id:String,recipe_id:String)->void:
+	if net.recipes.get(recipe_id,{}).get("maker")!="field":return
+	job_part=net.recipes[recipe_id].outputs.keys()[0]
+	resume_recipe=recipe_id
+	_recipe_path=book.history.duplicate(true)
+	book.close()
+	pilot.preferred=item_id
+	wheel.seam=false
+	focus={}
+	scan()
+
+func open_recipe(key:="",nested:=false)->void:
+	if key=="":key=resume_recipe
+	if key=="" and job_part!="":key=Job.recipe(self,job_part)
+	if key=="" and career.era==0 and not sandbox and pilot.cargo.get("frame",0)==0:key="field_frame"
+	book.open("craft",{},nested)
+	if not nested and key!="" and key==resume_recipe and not _recipe_path.is_empty():
+		book.history=_recipe_path.duplicate(true)
+	if key!="":
+		for i in 3:
+			for j in book.rows.size():
+				if book.rows[j].id==key:
+					if ops.receipt.get("key")==key:book.selected=j
+					else:book.choose(j)
+					book._reveal()
+					return
+			book.change_tab(1)
+		book.change_tab(1)
+
+func cycle_contact(direction:int)->void:
+	var current:=-1
+	for i in returns.size():
+		if is_same(returns[i].get("id"),focus.get("id")):current=i
+	if direction==0:
+		focus={}
+		pulse=0.
+		visor.duration=0.
+		return
+	if returns.is_empty():return
+	for i in returns.size():
+		current=posmod(current+direction,returns.size())
+		var d:Dictionary=returns[current]
+		if int(d.get("amount",1))==0:continue
+		focus=d
+		pulse=15.
+		visor.notify(item(d.item),"Contact %d / %d   ·   %s"%[current+1,returns.size(),book.Seam.method(self,d.item)],2.,true)
+		return
 
 func scan()->void:
 	# A miner physically covers its deposit. Keep the site on the map,
@@ -595,7 +670,9 @@ func scan()->void:
 	hands.event("survey")
 	audio.one("scan","Interface")
 	controls.rumble(.14,.13,.19)
-	var result:="%d returns     ·     %s   Track on map"%[returns.size(),controls.hint("map")]
+	var result:="%d returns   ·   %s   Map"%[returns.size(),controls.hint("map")]
+	if not controls.pad and not controls.keys.find_key(KEY_BRACKETLEFT) and not controls.keys.find_key(KEY_BRACKETRIGHT):
+		result+="   ·   [ ]   Cycle   ·   "+controls.hint("back")+"   Clear"
 	var natural:float=returns.front().pos.distance_to(actor.position) if not returns.is_empty() and returns.front().item==pilot.preferred else INF
 	if not wheel.seam and natural>80.:
 		var saved:Dictionary=wheel.Locator.summary(self,pilot.preferred).get(pilot.preferred,{})
@@ -798,7 +875,8 @@ func _mining(dt:float)->void:
 
 func tool_command(key:String)->void:
 	match key:
-		"craft","blueprints","links","earth":book.open(key)
+		"craft":open_recipe()
+		"blueprints","links","earth":book.open(key)
 		"jet":
 			if not sandbox and not career.has("orbit"):report("Flight unavailable","Research orbital engineering inside a lab")
 			elif not thrust and actor.crouched:report("Stand up before flight","Move clear of overhead equipment")
@@ -848,6 +926,14 @@ func input(event:InputEvent)->void:
 	if fast:
 		if controls.pressed(event,"use") or controls.pressed(event,"back"):fast=0
 		return
+	if work.tool=="" and not freight.riding and (pulse>0. or not focus.is_empty()):
+		var shortcut:=controls.shortcut_key(event)
+		if shortcut in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and not returns.is_empty():
+			cycle_contact(-1 if shortcut==KEY_BRACKETLEFT else 1)
+			return
+		if controls.pressed(event,"back"):
+			cycle_contact(0)
+			return
 	if work.input(event):return
 	if controls.pressed(event,"log"):
 		book.open("vehicle" if freight.driving else "desk")
@@ -873,13 +959,13 @@ func input(event:InputEvent)->void:
 	elif controls.pressed(event,"build"):book.open("blueprints" if work.remote else "build")
 	elif controls.pressed(event,"back"):work.undo_step()
 	elif controls.tool_pressed(event):_interact(false)
+	elif controls.pressed(event,"craft"):open_recipe()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var key:=controls.shortcut_key(event)
 		if key in range(KEY_0,KEY_9+1) and pilot.hotbar.has(key-KEY_0):
 			var design:String=pilot.hotbar[key-KEY_0]
 			if design in works.cards and works.cards[design].era<=era():work.select("place",design)
 			else:report("Slot unavailable","Choose a design from the current era")
-		elif controls.pressed(event,"craft"):book.open("craft")
 		elif key==KEY_T:book.open("links")
 		elif key==KEY_DELETE:work.select("dismantle")
 
@@ -1003,7 +1089,7 @@ func _simulate(dt:float,suit:=true)->void:
 	career.step(self,dt)
 	if not port.in_flight():port.step(dt)
 	if suit:
-		var safe:=hab.breathable(actor.position) and not freight.riding
+		var safe:=hab.can_stow(actor.position) and not freight.riding
 		var was_urgent:=return_walk.urgent
 		return_walk.update(self)
 		if not was_urgent and return_walk.urgent and return_walk.safe and not freight.riding and not safe:
@@ -1126,11 +1212,16 @@ func _physics_process(dt:float)->void:
 		var live:Dictionary={}
 		for d in geo.deposits:
 			if is_same(d.id,focus.get("id")):live=d
-		if live.is_empty() or int(live.get("amount",1))==0:focus={}
+		if live.is_empty() or int(live.get("amount",1))==0 or actor.position.distance_to(live.pos)<2.5:focus={}
 		else:focus=live
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
 	career.observe_entry(self)
+	if welcome_delay>0. and active:
+		welcome_delay=maxf(0.,welcome_delay-dt)
+		if welcome_delay==0.:
+			channel.offer("inez_seals")
+			career.refresh(self)
 	geo.follow(actor.position,camera.position,works.sites[work.mast].pos if work.mast else Vector3.INF)
 	if _timer<=0.:
 		_timer=.13

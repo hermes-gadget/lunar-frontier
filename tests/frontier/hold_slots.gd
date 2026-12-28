@@ -129,6 +129,7 @@ func exercise():
 	if await fresh(2):
 		w=shell.world
 		if not await _miner() or not await _delivery() or not await _press():
+			verify(false,"Complete the reserved-slot exercise")
 			print("STOP   ",w.actor.position,"   ",w.book.page,"   ",w.book.current(),"  ",w.prompt)
 			await capture("failure")
 	finish()

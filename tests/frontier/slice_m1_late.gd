@@ -34,6 +34,8 @@ func exercise():
 		return
 	var w=shell.world
 	await wait(24)
+	if OS.get_environment("LF_UI_SCALE")!="":
+		w.book.interface_scale=float(OS.get_environment("LF_UI_SCALE"))
 	w.book.capturing=true
 	var only:=OS.get_environment("LF_SLICE_ONLY")
 	machine=_machine()
@@ -49,13 +51,21 @@ func _measure_dump(label:String)->void:
 	var dir:String=OS.get_environment("LF_FRAMES")
 	if dir=="" or shell==null or shell.world==null:return
 	var bk=shell.world.book
-	var sc:float=float(bk.units)
+	var physical:Vector2i=DisplayServer.window_get_size()
+	# Panel coordinates pass through its own draw scale and the root
+	# viewport stretch, including any black bars.
+	var xf:Transform2D=root.get_final_transform()*bk.get_global_transform_with_canvas()
+	xf=xf.scaled_local(Vector2.ONE*float(bk.units))
+	var sc:float=xf.x.length()
+	var sy:float=xf.y.length()
+	var clipped:=0
 	var out_areas:Array=[]
 	var rects:Array=[]
 	var min_dim:=99999.
 	for ar in bk.areas:
 		var r:Rect2=ar.get("rect",Rect2())
-		var wr:Rect2=Rect2(r.position*sc,r.size*sc)
+		var wr:Rect2=xf*r
+		if not Rect2(Vector2.ZERO,Vector2(physical)).grow(.5).encloses(wr):clipped+=1
 		out_areas.append({"id":str(ar.get("id","")),"x":snappedf(wr.position.x,.1),"y":snappedf(wr.position.y,.1),"w":snappedf(wr.size.x,.1),"h":snappedf(wr.size.y,.1)})
 		min_dim=minf(min_dim,minf(wr.size.x,wr.size.y))
 		rects.append(wr)
@@ -72,10 +82,11 @@ func _measure_dump(label:String)->void:
 	var outside:=0
 	for t in bk.cap_texts:
 		var tw:float=float(t.w)*sc
-		var th:float=float(t.px)*sc*1.25
-		if float(t.x)*sc+tw>bk.size.x+.5:outside+=1
-		texts.append({"s":str(t.s).substr(0,120),"size":int(t.px),"px":snappedf(float(t.px)*sc,.1),"x":snappedf(float(t.x)*sc,.1),"y":snappedf(float(t.y)*sc,.1),"w":snappedf(tw,.1),"h":snappedf(th,.1)})
-	var rec:Dictionary={"frame":label,"window":[int(bk.size.x),int(bk.size.y)],"ui_scale":float(bk.interface_scale),"units":sc,"page":bk.page,"tab":bk.tab,"areas":out_areas,"texts":texts,"min_target_px":snappedf(min_dim,.1),"min_gap_px":snappedf(min_gap,.1),"texts_past_right":outside}
+		var th:float=float(t.px)*sy*1.25
+		var at:=xf*Vector2(float(t.x),float(t.y))
+		if at.x+tw>physical.x+.5:outside+=1
+		texts.append({"s":str(t.s).substr(0,120),"size":int(t.px),"px":snappedf(float(t.px)*sy,.1),"x":snappedf(at.x,.1),"y":snappedf(at.y,.1),"w":snappedf(tw,.1),"h":snappedf(th,.1)})
+	var rec:Dictionary={"frame":label,"window":[physical.x,physical.y],"canvas":[int(bk.size.x),int(bk.size.y)],"ui_scale":float(bk.interface_scale),"units":sc,"page":bk.page,"tab":bk.tab,"areas":out_areas,"texts":texts,"min_target_px":snappedf(min_dim,.1),"min_gap_px":snappedf(min_gap,.1),"texts_past_right":outside,"targets_offscreen":clipped}
 	var path:String=dir.path_join("measure.jsonl")
 	var f:FileAccess
 	if FileAccess.file_exists(path):f=FileAccess.open(path,FileAccess.READ_WRITE)
@@ -92,6 +103,13 @@ func machine_block(w)->void:
 	var m:Dictionary=w.net.machines[machine]
 	await wait(10)
 	if not verify(PFace.applies(w,machine),"Machine face owns the station"):return
+	var face:=PFace.new()
+	var interrupted:={"id":41,"progress":.98,"running":false,"made":{"frame":6}}
+	face._die_spacing(interrupted)
+	interrupted.progress=0.
+	verify(face._die_spacing(interrupted)==26. and not face._die_closed(interrupted),"Progress reset alone cannot signal output")
+	interrupted.made.frame+=1
+	verify(face._die_spacing(interrupted)==10. and face._die_closed(interrupted),"Completed output closes the dies even if stock has left")
 	# Registry face on a finite completed queue: the recorded state.
 	if not m.jobs.is_empty():
 		m.jobs.clear()
@@ -223,7 +241,7 @@ func power_block(w)->void:
 	if not verify(w.book.page=="grid","Grid opens"):return
 	var b=w.book
 	var rec:Dictionary=b.powerinst._record(b)
-	var compact_run:bool=w.book.get_window().size.x<1120. or w.book.get_window().size.y<640.
+	var compact_run:bool=w.book.compact_instrument()
 	if not verify(not rec.is_empty(),"One sample record builds"):return
 	var bus:Dictionary=rec.bus
 	var s:Dictionary=rec.s
@@ -303,6 +321,18 @@ func power_block(w)->void:
 			verify(int(b.powerinst._cp_tp.get("load",0))==parent_page_before,"Child does not overwrite the parent page index")
 		await wait(4)
 		await capture("06c-power-expanded")
+		if compact_run:
+			verify(b.powerinst._stops.has("p/pick/"+str(groups[ckey].ids[0])),"Compact traversal includes the live member")
+			await tap(KEY_RIGHT)
+			await wait(4)
+			verify(b.powerinst._child_ix.load==1,"Right checks the second member")
+			await tap(KEY_ENTER)
+			verify(b.powerinst._sel==groups[ckey].ids[1],"Confirm selects the second terminal")
+			await tap(KEY_ESCAPE)
+			verify(not b.powerinst._expanded.get(ckey,false) and b.powerinst._focus_id=="p/cluster/"+ckey,"Back restores the visible parent cluster")
+			await tap(KEY_DOWN)
+			await tap(KEY_ENTER)
+			verify(b.powerinst._expanded.get(ckey,false),"Down and Confirm reopen Expand")
 		if not compact_run:
 			var lpages:Array=b.powerinst._track_pages.get("load",[[]])
 			verify(lpages.size()>1 and int(b.powerinst._tp.get("load",0))==1,"Expanded loads reveal their page (%d pages, page %d)"%[lpages.size(),int(b.powerinst._tp.get("load",0))])
@@ -408,7 +438,7 @@ func orders_block(w)->void:
 	if not verify(b.current().readout=="OPEN","Fresh entry selects the first unfinished objective: "+str(b.current().name)):return
 	verify(b.current().name=="Supply the Mars transfer","Fresh entry lands on Supply the Mars transfer")
 	await capture("07-orders")
-	# Next step lane stops: the selected row hands focus to the lane.
+	# Enter directly opens the advertised action. Right visits alternatives.
 	var stops:Array=ProgrammeView.next_stops(b,b.current())
 	verify(stops.size()>=3 and stops[0]=="next/primary" and stops[stops.size()-1]=="next/plate","Lane stops primary..plate (%d)"%stops.size())
 	var rlist:Array=ProgrammeView.next_routes(b,b.current())
@@ -416,9 +446,10 @@ func orders_block(w)->void:
 	verify(not rlist.any(func(rt):return rt.id=="craft"),"Mars lane omits Craft (no field frame default)")
 	b.accept("")
 	await wait(3)
-	verify(b.detail_focus==0,"Confirm on the objective selects it into the lane")
-	b.move_focus(Vector2i.LEFT)
-	verify(b.detail_focus==-1,"Left from the first stop returns to the same row")
+	if not verify(b.page=="port" and b.current().get("id")=="launch","Confirm opens launch review without launching"):return
+	b.back()
+	await wait(3)
+	verify(b.page=="orders" and b.current().id=="flight/mars" and b.detail_focus==-1,"Back restores the selected objective")
 	b.move_focus(Vector2i.RIGHT)
 	verify(b.detail_focus==0,"Right enters the lane on the selected row")
 	b.move_focus(Vector2i.LEFT)
@@ -436,7 +467,7 @@ func orders_block(w)->void:
 	b.move_focus(Vector2i.RIGHT)
 	verify(b.detail_focus==0,"Right enters the Compare stop on the tool row")
 	# Haul row is one hit: no nested compare/ child target.
-	var corders:bool=w.book.get_window().size.x<1120. or w.book.get_window().size.y<640.
+	var corders:bool=w.book.compact_instrument()
 	if corders:
 		b.accept("oc/index")
 		await wait(5)

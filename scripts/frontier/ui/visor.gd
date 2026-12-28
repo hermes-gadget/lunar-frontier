@@ -386,10 +386,12 @@ func _markers()->void:
 			clipped(p+Vector2(20.,3.),pin.name,24,220,PAPER,strong)
 			copy(p+Vector2(300.,3.),"%03d°"%posmod(roundi(bearing),360),24,warn,SMALL,1.)
 		else:_marker(pin.pos,pin.name,warn,0,true)
-	if w.pulse>0.:
+	if not w.home_site.is_empty() and w.work.tool=="":
+		_marker(w.home_site.pos,"Hearth site",warn,0,true)
+	if w.pulse>0. or not w.focus.is_empty():
 		# One focused contact, with its turn; the rest stay in the survey list.
 		var f:Dictionary=w.focus
-		if not f.is_empty() and f.get("amount",1)>0 and f.pos.distance_to(w.actor.position)>=6. and not is_same(f.id,w.pilot.pin.get("id")) and f.id!=w._held:
+		if not f.is_empty() and f.get("amount",1)!=0 and f.pos.distance_to(w.actor.position)>=6. and not is_same(f.id,w.pilot.pin.get("id")) and f.id!=w._held:
 			var fd:Vector3=f.pos-w.actor.position
 			var fdeg:=fposmod(rad_to_deg(atan2(fd.x,-fd.z)),360.)
 			var foff:=wrapf(fdeg-_az,-180.,180.)
@@ -731,7 +733,7 @@ func _draw()->void:
 		var survey:=scope.read(w) if w.work.mast else {}
 		# Goal upper left, thin compass across the top; coordinates, the key
 		# directory and the parts list live in Orders/checklist, not here.
-		_windows.append(_programme(order,guidance))
+		if w.welcome_delay<=0.:_windows.append(_programme(order,guidance))
 		_compass()
 		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals()
 		_windows.append(instruments)
