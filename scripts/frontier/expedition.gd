@@ -682,12 +682,14 @@ func _survey()->void:
 		return
 	if not _resource.is_empty():
 		var d:=_resource
-		var amount:="Permanent seam" if d.amount<0 else "%d remaining"%d.amount
-		prompt=controls.hint("use")+"   "+("Recover" if d.kind=="rare" else "Mine")+"   /   "+item(d.item)
-		detail=amount+"   ·   Hold to extract"
 		if d.kind=="seam" and not net.hand_mineable(d.item):
 			prompt=controls.hint("use")+"   Mining kit   /   "+item(d.item)
-			detail=book.Seam.method(self,d.item)+"   ·   Powered extraction"
+			detail="Extractor required   ·   "+book.Seam.method(self,d.item)
+		else:
+			var kind_word:="Permanent seam" if d.amount<0 else ("Sample" if d.kind=="sample" else "Seam")+" · %d remaining"%d.amount
+			var rate:String="3.25" if d.kind=="seam" else "0.7"
+			prompt=controls.hint("use")+"   "+("Recover" if d.kind=="rare" else "Mine")+"   /   "+item(d.item)
+			detail=kind_word+"   ·   Hold to extract   ·   "+rate+" s per unit"
 		return
 	if not look.is_empty() and not actor.comfortable:
 		var rock:=geo.target_rock(camera.position,sight,actor.get_rid(),8.)
@@ -755,6 +757,7 @@ func _mining(dt:float)->void:
 	if _mine_wait>0. and not controls.tool_held():_held=""
 	if _held=="" or _mine_wait>0.:return
 	if _resource.is_empty() or _resource.id!=_held or not free_look:
+		if _held!="" and mining_t>.04:report("Target lost","Aim at the seam")
 		_held=""
 		mining_t=0.
 		return

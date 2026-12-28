@@ -40,6 +40,16 @@ func exercise():
 		await capture("01c-visor-prompt")
 		await wait(30)
 		await capture("01d-visor-prompt-hold")
+		# A real hold on the sample: ring, binding and per-unit time.
+		key(KEY_E,true)
+		for i in 26:await wait(1)
+		await capture("01e-visor-hold")
+		for i in 120:
+			if w.pilot.cargo.get("ore",0)>0:break
+			await wait(1)
+		key(KEY_E,false)
+		await wait(8)
+		await capture("01f-visor-mined")
 	await tap(KEY_B)
 	await wait(8)
 	await capture("02-build")
