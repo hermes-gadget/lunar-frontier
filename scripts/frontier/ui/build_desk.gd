@@ -13,7 +13,7 @@ static func draw(b)->bool:
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.01,.015,.02,.65))
 	var dim:=Vector2(minf(1812.,b.span.x-48.),minf(1010.,b.span.y-54.)).floor()
 	var body:=Rect2((b.center-dim*.5).round(),dim)
-	var width:=floorf(dim.x*(.398 if b.page=="build" else .368))
+	var width:=floorf(dim.x*(.312 if b.page=="build" else .368))
 	var index:=Rect2(body.position,Vector2(width,dim.y))
 	var page:=body.grow_individual(-width,0,0,0)
 	b.draw_rect(index,D.DARK)
