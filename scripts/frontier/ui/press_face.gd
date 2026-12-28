@@ -378,13 +378,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 			wrapped.append(str(wl))
 	var inst:Array=[]
 	var labels:Array=[]
-	if duty.is_empty():
-		labels.append("Rated draw —  ·  Drive speed %d%%"%m.pace)
-	else:
-		labels.append("Rated draw %.2f kW at %d%% drive"%[duty.kw,m.pace])
-		labels.append("Next run %.1f s  ·  %.3f kWh"%[duty.seconds,duty.kwh])
-	labels.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
-	if recipe_line!="":labels.append(recipe_line)
+	# Cycle first: the instrument's first page is cycle evidence.
 	var has_cycle:bool=m.progress>0.
 	var stopped:bool=not m.enabled or m.tripped or not m.powered or str(m.get("hold_reason",""))!=""
 	if has_cycle:
@@ -393,6 +387,13 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		labels.append(("Cycle held at %d%%"%roundi(frac*100.)) if stopped else "Cycle %d%% · %d s left"%[roundi(frac*100.),roundi(maxf(0.,secs))])
 	else:
 		labels.append("No cycle in progress")
+	if duty.is_empty():
+		labels.append("Rated draw —  ·  Drive speed %d%%"%m.pace)
+	else:
+		labels.append("Rated draw %.2f kW at %d%% drive"%[duty.kw,m.pace])
+		labels.append("Next run %.1f s  ·  %.3f kWh"%[duty.seconds,duty.kwh])
+	labels.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
+	if recipe_line!="":labels.append(recipe_line)
 	for raw2 in labels:
 		for wl2 in b.wrap_text(str(raw2),36,right-left-40.,b.strong):
 			inst.append(str(wl2))

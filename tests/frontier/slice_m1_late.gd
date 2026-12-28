@@ -123,6 +123,11 @@ func machine_block(w)->void:
 	st=PFace.state_line(w,m)
 	verify(st=="Running · "+r.name,"Running state: "+st)
 	await capture("05c-machine-running")
+	# All four zone selections on the live face (selected outline vs separate seats).
+	for zi in [1,2,3,0]:
+		w.book.accept("face/zone/"+str(zi))
+		await wait(4)
+		await capture("05s%d-zone-selected"%zi)
 	# Hold the drive at 50%: distinct labels, distinct numbers.
 	w.net.set_pace(machine,50)
 	await wait(40)
