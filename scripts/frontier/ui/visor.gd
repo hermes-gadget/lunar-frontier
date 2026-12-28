@@ -597,6 +597,12 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	var symbol:=65. if icon!="" else 0.
 	var strip:=symbol+keywidth+44.
 	var maxw:float=span.x-2.*gutter
+	var from_x:=34.
+	if top:
+		for window in _windows:
+			if window.position.y<120. and window.position.x<100. and window.has_area():
+				from_x=maxf(from_x,window.end.x+18.)
+		maxw=minf(maxw,span.x-from_x-34.)
 	if compact and _cap_h>0. and not corner and not top:maxw=span.x-34.-423.
 	var width:=minf(maxw,maxf(360,maxf(measure(label,27,strong),measure(detail,24))+strip))
 	var lines:=PackedStringArray()
@@ -626,7 +632,10 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	if not top and not corner and box.position.x<423. and box.end.y>span.y-187.:
 		box.position.x=minf(423.,span.x-34.-width)
 	# Urgent notices take the upper-right corner instead of the aim.
-	if corner:box.position=Vector2(span.x-34.-width,30.)
+	if top:box.position.x=maxf(from_x,box.position.x)
+	if corner:
+		box.position=Vector2(span.x-34.-width,30.)
+		if box.position.x<center.x+320.:box.position.y=102.
 	_windows.append(box)
 	if not top:_bubble_top=minf(_bubble_top,box.position.y)
 	if not top and not corner:_bubble_bottom=maxf(_bubble_bottom,box.end.y)
@@ -739,7 +748,7 @@ func _draw()->void:
 		var survey:=scope.read(w) if w.work.mast else {}
 		# Goal upper left, thin compass across the top; coordinates, the key
 		# directory and the parts list live in Orders/checklist, not here.
-		if w.welcome_delay<=0.:_windows.append(_programme(order,guidance))
+		if w.welcome_delay<=0.:_windows.append(_programme(w.career.name_for(),guidance))
 		_compass()
 		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals()
 		_windows.append(instruments)

@@ -110,7 +110,7 @@ static func _time(sec:float)->String:
 	return "+%d:%02d"%[t/60,t%60]
 
 static func _plural(name:String)->String:
-	if name.ends_with("y"):return name.left(-1)+"ies"
+	if name.ends_with("y") and name.length()>1 and name[-2].to_lower() not in "aeiou":return name.left(-1)+"ies"
 	if name.ends_with("s") or name.ends_with("x") or name.ends_with("ch") or name.ends_with("sh"):return name+"es"
 	return name+"s"
 

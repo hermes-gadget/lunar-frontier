@@ -46,12 +46,12 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 	var p:=r.position+Vector2.DOWN*32.
 	b.copy(p,"Materials",31,D.INK,D.TITLE)
 	if b.page=="build":
-		var note:="← →   Part recipe" if b.inputs.pad else "Click a part for its recipe"
+		var note:="← →   Choose part    A   Recipe" if b.inputs.pad else "Select a part to open Craft"
 		D.fit(b,p+Vector2(183,0),note,22,r.size.x-335.,D.NOTE,b.strong)
 	b.copy(Vector2(r.end.x,p.y),"Unlimited" if unlimited else "Have / Need",22,D.NOTE,null,1.)
 	var cols:=2 if cost.size()>1 else 1
 	var rows:=ceili(cost.size()/float(cols))
-	var gap:=44.
+	var gap:=28.
 	var width:=(r.size.x-gap*(cols-1))/cols
 	var step:=(r.size.y-58.)/maxi(1,rows)
 	for i in cost.size():
@@ -73,9 +73,18 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 		var amount:=str(required) if unlimited else "%d / %d"%[held,required]
 		var space:=minf(width*.36,maxf(39. if unlimited else 68.,b.measure(amount,25,D.TITLE)+11.))
 		var x:=pos.x+side+12.
-		D.fit(b,Vector2(x,y),b.w.item(key),23,pos.x+width-space-33.-x,D.INK)
-		D.fit(b,Vector2(pos.x+width-28.,y),amount,25,space,ink,D.TITLE,1.)
+		var clickable:bool=b.page=="build" and not enough
+		var extra:=108. if clickable else 28.
+		D.fit(b,Vector2(x,y),b.w.item(key),23,pos.x+width-space-extra-5.-x,D.INK)
+		D.fit(b,Vector2(pos.x+width-extra,y),amount,25,space,ink,D.TITLE,1.)
 		if enough:D.Marks.draw(b,"check",Rect2(pos.x+width-21.,y-11.,22.,22.),ink)
+		elif clickable:
+			var button:=Rect2(pos.x+width-98.,pos.y+3.,98.,step-6.)
+			var highlight:bool=b.hovered=="cost/"+key or b.context.get("cost_item","")==key
+			b.draw_rect(button,Color("ff995b") if highlight else D.DARK)
+			var colour:=D.INK if highlight else D.LIGHT
+			b.copy(button.get_center()-Vector2(7,0),"Recipe",20,colour,b.strong,.5)
+			b.chevron(Vector2(button.end.x-13.,y),Vector2.RIGHT,4.,colour,2.)
 		else:b.draw_rect(Rect2(pos.x+width-16.,y-3.,13.,6.),ink)
 
 static func rotate_controls(b,r:Rect2)->void:

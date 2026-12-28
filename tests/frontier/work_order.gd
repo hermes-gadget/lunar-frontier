@@ -87,10 +87,19 @@ func exercise():
 	var seam:Dictionary=w.focus
 	var site:Vector3=seam.pos
 	w.actor.warp(surface(site+Vector3.RIGHT*12.)+Vector3.UP*.15)
+	await wait(20)
 	await face(site+Vector3.UP*.42)
 	await wait(45)
 	verify(w._outlined_id==seam.id and w._outline_left>0.,"Reveal a nearby seam")
 	await capture("10-sample")
+	if images:
+		for i in w.visor._windows.size():
+			var box:Rect2=w.visor._windows[i]
+			if box.position.y>200.:continue
+			for previous in range(i):
+				verify(not box.intersects(w.visor._windows[previous]),"Guide and scan hints do not overlap")
+	await wait(225)
+	await capture("11-approach")
 	w._contact_step(7.)
 	verify(w._outline_left==0. and w.focus.id==seam.id,"Light fades, bearing persists")
 	w.focus={}
