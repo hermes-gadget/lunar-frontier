@@ -412,9 +412,7 @@ func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->voi
 	Art.specimen(b,key,image.get_center(),minf(image.size.x,image.size.y))
 	b.draw_rect(badge,D.PAPER if sel else D.LIFT)
 	b.copy(badge.get_center(),value,23,ink,D.TITLE,.5)
-	if e.details.get("goal",0)>0:
-		# A small physical tab identifies a tracked stack, without locking it.
-		b.draw_colored_polygon(PackedVector2Array([at+Vector2(0,-13),at+Vector2(19,-13),at+Vector2(19,11),at+Vector2(9,4),at+Vector2(0,11)]),S.DARK_ACCENT if sel else S.ACCENT)
+	if e.details.get("goal",0)>0:_job_flag(b,at,S.DARK_ACCENT if sel else S.ACCENT)
 	if reserved:
 		var lock:=Rect2(box.position.x+8.,end-33.,28.,28.)
 		b.draw_rect(lock,S.DEEP)
@@ -483,6 +481,26 @@ func _slots(b,rail:Rect2,width:float,slots:Dictionary)->void:
 	for j in range(1,ticks):
 		b.draw_rect(Rect2(rail.position.x+rail.size.x*j/ticks,rail.position.y,1.75,rail.size.y),S.METAL)
 
+func _job_flag(b,at:Vector2,ink:Color)->void:
+	b.draw_colored_polygon(PackedVector2Array([at+Vector2(0,-13),at+Vector2(19,-13),at+Vector2(19,11),at+Vector2(9,4),at+Vector2(0,11)]),ink)
+
+func _suit_readout(b,r:Rect2,key:String)->void:
+	var cell:=key=="cell"
+	var pilot=b.w.pilot
+	var ratio:=clampf(pilot.charge if cell else pilot.reserve/2400.,0.,1.)
+	var full:bool=pilot.charge>.999 if cell else pilot.reserve>2300.
+	var at:=r.position+Vector2(0.,22.)
+	var name:="Suit charge" if cell else "Suit oxygen"
+	D.fit(b,at,name,25,r.size.x*.61,D.INK,b.strong)
+	D.fit(b,at+Vector2.RIGHT*r.size.x,"%d%%"%roundi(100.*ratio),27,r.size.x*.35,D.INK,D.TITLE,1.)
+	var rail:=Rect2(r.position+Vector2.DOWN*49.,Vector2(r.size.x,12.))
+	b.draw_rect(rail,D.FAINT)
+	rail.size.x*=ratio
+	b.draw_rect(rail,D.GREEN if ratio>.30 else D.RED)
+	if r.size.y>=106.:
+		var note:="Suit full   ·   Keep as a spare" if full else ("Equipment   /   Fit cell" if cell else "Equipment   /   Use cartridge")
+		D.fit(b,r.position+Vector2.DOWN*87.,note,22,r.size.x,D.NOTE,b.strong)
+
 func recipes(b,r:Rect2,key:String)->void:
 	if r.size.y<75.:return
 	var uses:=_uses(b.w,key)
@@ -496,6 +514,9 @@ func recipes(b,r:Rect2,key:String)->void:
 	var button:=Rect2(r.end.x-212.,r.position.y,212.,48.)
 	D.button(b,button,"use_index",label,"LS" if b.inputs.pad else "U")
 	D.rule(b,r.position+Vector2(0,61.),r.size.x)
+	if not list and r.size.y>=142.:
+		_suit_readout(b,r.grow_individual(0,-70.,0,0),key)
+		return
 	if r.size.y<143.:return
 	var n:=mini(4,list.size())
 	var span:=r.size.x/4.
@@ -531,6 +552,14 @@ func mass(b,r:Rect2)->void:
 	if pilot.reserved_kg>.001 and r.size.x>500.:
 		var n:="%.1f kg reserved"%pilot.reserved_kg
 		S.fit(b,p+Vector2(121,2),n,18,r.size.x-182.-b.measure(total,22,b.strong),S.LACK)
+	elif b.page=="inventory" and b.tab==0:
+		var spare:float=end.x-p.x-210.-b.measure(total,22,b.strong)
+		if spare>=120.:
+			for row in b.rows:
+				if row.details.get("goal",0)<=0:continue
+				_job_flag(b,p+Vector2(170,1),S.ACCENT)
+				S.fit(b,p+Vector2(199,1),row.details.get("job","Current job"),21,spare,S.TEXT,b.strong)
+				break
 	var rail:=Rect2(p.x,p.y+26,r.size.x-29.,11.)
 	b.draw_rect(rail,S.KEY)
 	var held:float=pilot.reserved_kg

@@ -1,0 +1,125 @@
+extends "res://tests/frontier/transactions.gd"
+## Disposable stock. Exercise the book's real action paths without rendering.
+
+func exercise():
+	await cold()
+	seed(48211)
+	if not await fresh(1):finish();return
+	w=shell.world
+	works=w.works
+	at(42,15)
+	w.pilot.cargo=works.cards.kestrel.cost.duplicate()
+	if not verify(works.place([piece("kestrel")])=="","Place rover"):finish();return
+	w.pilot.cargo=works.cards.depot.cost.duplicate()
+	var depot:int=w.next_id
+	if not verify(works.place([piece("depot",Vector3.RIGHT*10.)])=="","Place depot"):finish();return
+	await wait(160)
+	w.actor.position=foundation+Vector3(5.,0.,6.)
+	await wait(12)
+	_pack_review()
+	_transfer_review(depot)
+	finish()
+
+func _pick(key:String)->bool:
+	var b=w.book
+	var index:int=b.rows.find_custom(func(row):return row.id==key)
+	if not verify(index>=0,"Find "+key):return false
+	b.choose(index)
+	return true
+
+func _pack_review()->void:
+	var b=w.book
+	w.pilot.cargo={}
+	for key in w.net.items:
+		if not w.net.items[key].fluid:w.pilot.cargo[key]=1
+	w.pilot.cargo.wire=4
+	w.pilot.checklist={"item":"wire","n":4}
+	b.open("inventory")
+	if not _pick("stack/wire"):return
+	verify(b.rows.size()>b.capacity and b.current().details.goal==4,"Dense pack shows the tracked requirement")
+	b.secondary()
+	verify(b.current().aux.begins_with("Confirm") and w.pilot.cargo.wire==4,"Drop requires review")
+	b.adjust(1)
+	b.adjust(-1)
+	b.secondary()
+	verify(w.pilot.cargo.wire==4,"Restoring an amount cannot restore consent")
+	b.change_tab(1)
+	b.change_tab(-1)
+	if not _pick("stack/wire"):return
+	b.secondary()
+	verify(w.pilot.cargo.wire==4,"Tab round trip cancels drop")
+	b.manifest.control(b,"sort")
+	verify(b.current().id=="stack/wire" and not b.context.has("drop_confirm"),"Re-sort follows wire but cancels drop")
+	b.secondary()
+	w.pilot.cargo.wire=3
+	b.secondary()
+	verify(w.pilot.cargo.wire==3 and not b.context.has("drop_confirm"),"Stale confirmation rejected")
+	b.secondary()
+	b.secondary()
+	verify(w.pilot.cargo.wire==2,"Fresh pair drops exactly one")
+	w.pilot.charge=1.
+	w.pilot.reserve=1200.
+	w.pilot.cargo.erase("cartridge")
+	b.change_tab(1)
+	verify(b.current().id=="cell" and b.current().disabled,"Full battery stays focusable")
+	w.pilot.charge=.5
+	b.accept()
+	verify(w.pilot.cargo.cell==1 and not b.current().disabled,"Disabled action cannot spend after a live change")
+	b.accept()
+	verify(not w.pilot.cargo.has("cell") and b.current().disabled,"Fit once and disable")
+	if not _pick("gas"):return
+	verify(b.current().disabled,"Missing cartridge stays focusable")
+	b.close()
+
+func _transfer_review(depot:int)->void:
+	var b=w.book
+	var rover:int=w.freight.vehicle
+	w.pilot.cargo={}
+	w.pilot.checklist={"item":"plate","n":6}
+	w.freight.cargo={"plate":1}
+	w.net.machines[depot].stock={"plate":2}
+	var crate:int=w.next_id
+	w.make_cache({"plate":3},w.actor.position+Vector3.LEFT*2.)
+	b.open("inventory")
+	b.change_tab(-1)
+	if not _pick("collect"):return
+	var review:String=b.current().description
+	verify(review.contains("Kestrel %03d"%rover) and review.contains("Depot %03d"%depot) and review.contains("Case %03d"%crate),"Review all contributing holds")
+	if not _pick("near/"+str(crate)):return
+	var pos:Vector3=w.caches[crate].pos
+	w.caches[crate].pos+=Vector3.RIGHT*30.
+	b.accept()
+	verify(b.page=="inventory","Expired source cannot open")
+	w.caches[crate].pos=pos
+	b.rebuild()
+	if not _pick("near/"+str(crate)):return
+	b.accept()
+	if not _pick("stack/plate"):return
+	verify(b.title=="Field case %03d"%crate,"Transfer keeps the selected case number")
+	b.accept("all")
+	w.caches[crate].stock.plate=4
+	b.accept()
+	verify(w.pilot.cargo.is_empty(),"All cannot take a newly enlarged stack")
+	w.pilot.reserved_kg=w.pilot.load_limit
+	b.rebuild()
+	verify(b.current().disabled,"Tool mass disables take")
+	w.pilot.reserved_kg=0.
+	b.accept()
+	verify(w.pilot.cargo.is_empty(),"Previously disabled take cannot spend")
+	b.manifest.control(b,"quick")
+	verify(w.pilot.cargo=={"plate":4} and crate not in w.caches,"Quick move removes empty case")
+	b.open("transfer",{"id":depot})
+	w.net.machines[depot].limits.plate=3
+	b.change_tab(1)
+	if not _pick("stack/plate"):return
+	b.accept("all")
+	w.net.machines[depot].limits.plate=5
+	b.accept()
+	verify(w.pilot.cargo.plate==4,"Changed intake cannot silently enlarge a move")
+	b.accept()
+	verify(w.pilot.cargo.plate==1 and w.ops.stock(depot).plate==5,"Fresh move respects intake")
+	b.open("transfer",{"id":rover})
+	if not _pick("stack/plate"):return
+	b.accept()
+	verify(w.pilot.cargo.plate==2 and w.freight.cargo.is_empty(),"Take from parked Kestrel")
+	b.close()

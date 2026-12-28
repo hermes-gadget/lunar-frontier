@@ -120,7 +120,12 @@ static func _site(b,r:Rect2,e:Dictionary)->void:
 	D.fit(b,caption-Vector2(0,h*.244),w.item(key),30,width,D.INK,D.TITLE)
 	var qty:="%d per cycle"%data.job.units if job else "× %d"%data.qty
 	D.fit(b,caption,qty,44,width,D.INK,D.TITLE)
-	var notes:String=data.job.status if job else "Pipe connection" if data.fluid else "Within reach" if e.verb=="Open cargo" else "Collect on site"
+	var notes:="Collect on site"
+	if job:notes=data.job.status
+	elif data.fluid:notes="Sealed case" if data.kind=="case" else "Pipe connection"
+	elif e.verb=="Open cargo":
+		var fit:int=w.pilot.room(key)
+		notes="Within reach" if fit>=data.qty else "Pack full" if fit==0 else "Pack fits %d of %d"%[fit,data.qty]
 	D.fit(b,caption+Vector2(0,h*.23),notes,22,width,F.S.lamps(b,e,true),b.strong)
 	var y:=device.end.y+26.
 	var nav:=Rect2(stage.position.x,y,r.size.x,clampf(stage.size.y*.264,112.,177.))

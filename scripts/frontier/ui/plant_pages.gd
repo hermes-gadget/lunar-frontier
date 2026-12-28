@@ -376,7 +376,8 @@ func populate(b)->void:
 					var detail:="Stock is counted once for the whole order. Collect parts in cases and machines before building. Wait for incoming parcels to arrive."
 					if k in local.cases:detail+="\n\n%d in cases within reach    /    Inventory → Nearby"%local.cases[k]
 					var tag:="IN PROGRESS" if collect and local.free.get(k,0)<goals[k] else "COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
-					b.row("part/"+k,w.item(k),"%d covered   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
+					var covered:int=goals[k]-plan.required.get(k,0)
+					b.row("part/"+k,w.item(k),"%d covered   /   %d required"%[covered,goals[k]],detail,"Plan separately","Find stock",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
 			elif b.tab==2:
 				for k in plan.runs:
 					var r:Dictionary=w.net.recipes[k]

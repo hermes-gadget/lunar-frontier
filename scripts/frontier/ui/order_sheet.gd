@@ -20,10 +20,10 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 	var plan:Dictionary=e.details.plan
 	var used:Dictionary=plan.used
 	var missing:Dictionary=plan.missing
+	var local:Dictionary=e.details.local
 	var info:Dictionary=b.context
 	var need:int=w.net.total(e.details.goals)
 	var make:int=w.net.total(plan.required)
-	var colour:=D.RED if plan.unavailable else D.GREEN
 	D.heading(b,r,e.name,b.title,"%.2f kWh"%(plan.kw_seconds/3600.))
 	var p:=r.position+Vector2(0,137.)
 	var size:=clampf(r.size.y*.207,114.,155.)
@@ -33,12 +33,14 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 	else:D.Marks.draw(b,"packing" if "packing" in info else "plan",box.grow(-17.),D.NOTE)
 	var at:=p+Vector2(size+30.,0)
 	var width:=r.end.x-at.x
-	D.fit(b,at+Vector2(0,size*.2),e.note,27,width,D.INK,D.TITLE)
-	F.band(b,Rect2(at+Vector2(0,size*.446),Vector2(width,11.)),1.-float(make)/maxi(1,need),D.GREEN,mini(need,24))
+	var forecast:="%d of %d covered by forecast"%[need-make,need] if need else "No materials requested"
+	D.fit(b,at+Vector2(0,size*.2),forecast,27,width,D.INK,D.TITLE)
+	if need:F.band(b,Rect2(at+Vector2(0,size*.446),Vector2(width,11.)),float(need-make)/need,D.STEEL,mini(need,24))
 	var summary:="%d processes    /    %d runs"%[plan.runs.size(),w.net.total(plan.runs)]
-	if plan.unavailable:summary="A discovery or a later era unlocks the missing parts."
-	elif not make:summary="Covered by stock or funded work"
-	D.fit(b,at+Vector2(0,size*.768),summary,22,width,colour if not make or plan.unavailable else D.NOTE)
+	if plan.unavailable:summary="Some materials have no usable method in this plan."
+	elif not make:summary="No new runs needed" if need else ""
+	elif not plan.runs:summary="%d still needed"%make
+	D.fit(b,at+Vector2(0,size*.768),summary,22,width,D.RED if plan.unavailable else D.NOTE)
 	var list:=r.grow_individual(0,-size-169.,0,0)
 	if make and not plan.unavailable and not info.get("portable",false):
 		for recipe in plan.runs:
@@ -57,11 +59,13 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 		b.copy(center+Vector2(0,20),"No additional inputs",26,D.INK,b.strong,.5)
 		return
 	p=list.position+Vector2(0,11)
-	var distance:=[list.size.x*.57,list.size.x*.772,list.size.x]
 	b.copy(p,"Materials",21,D.INK,b.strong)
-	for i in 3:
-		var head:String=["Covered","Missing","Mass"][i]
-		b.copy(p+Vector2(distance[i],0),head,20,D.NOTE,b.strong,1.)
+	var columns:=[.38,.489,.625,.736,.851,1.]
+	var headings:=["Free","Incoming","Funded","Missing","Mass"]
+	for i in headings.size():
+		var right:float=p.x+list.size.x*columns[i+1]-8.
+		var wide:float=list.size.x*(columns[i+1]-columns[i])-12.
+		D.fit(b,Vector2(right,p.y),headings[i],20,wide,D.NOTE,b.strong,1.)
 	p.y+=23.
 	D.rule(b,p,list.size.x)
 	var rows:=maxi(1,floori((list.end.y-p.y)/53.))
@@ -76,66 +80,78 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 		var got:int=used.get(k,0)
 		var lack:int=missing.get(k,0)
 		var kg:float=w.net.items[k].kg*(got+lack)
+		var share:=Branches.split(local,k,got)
 		at=p+Vector2(0,height*.5)
 		# The summary itself is actionable, including when the matching
 		# keyboard row is on another page of a long production order.
-		var span:float=distance[0]-height-121.
+		var name_end:float=p.x+list.size.x*columns[0]-14.
 		if lack and k in w.net.book.RAW:
 			var id:="bill_scan/"+k
-			var button:=Rect2(p.x+distance[0]-168.,p.y+4.,92.,height-8.)
+			var button:=Rect2(name_end-82.,p.y+4.,82.,height-8.)
 			b.area(Rect2(p.x,p.y+2.,list.size.x,height-4.),id)
 			if b.hovered==id:b.draw_rect(Rect2(p.x,p.y+1.,list.size.x,height-2.),Color("cbded9"))
 			b.draw_rect(button,D.INK if b.hovered==id else D.GREEN)
 			D.fit(b,button.get_center(),"Scan",21,button.size.x-8.,D.LIGHT,b.strong,.5)
-			span=distance[0]-height-189.
-		Art.specimen(b,k,at+Vector2.RIGHT*height*.5,height-5.)
-		D.fit(b,at+Vector2(height+11.,0),w.item(k),22,span,D.INK)
-		b.copy(at+Vector2(distance[0],0),str(got) if got else "–",25,D.GREEN if got else D.NOTE,D.TITLE,1.)
-		b.copy(at+Vector2(distance[1],0),str(lack) if lack else "–",25,D.RED if lack else D.NOTE,D.TITLE,1.)
-		D.fit(b,at+Vector2(distance[2],0),"%.1f kg"%kg,21,list.size.x*.213,D.INK,b.typeface,1.)
+			name_end=button.position.x-10.
+		var icon:=minf(47.,height-7.)
+		Art.specimen(b,k,at+Vector2.RIGHT*icon*.5,icon)
+		var name_at:=at+Vector2.RIGHT*(icon+10.)
+		D.fit(b,name_at,w.item(k),22,name_end-name_at.x,D.INK)
+		var mass:="%.1f kg"%kg if kg<10000. else "%.2f t"%(kg/1000.)
+		var counts:=[share.free,share.arriving,share.pending,lack]
+		for j in headings.size():
+			var right:float=p.x+list.size.x*columns[j+1]-8.
+			var wide:float=list.size.x*(columns[j+1]-columns[j])-12.
+			var label:String=mass if j==4 else str(counts[j]) if counts[j] else "–"
+			var ink:=D.INK if j==4 else D.NOTE
+			if j<4 and counts[j]:ink=D.RED if j==3 else D.GREEN if j==0 else D.INK
+			D.fit(b,Vector2(right,at.y),label,24,wide,ink,D.TITLE,1.)
 		p.y+=height
 		D.rule(b,p,list.size.x,D.FAINT)
 
 static func _stock(b,r:Rect2,e:Dictionary)->void:
 	var item:String=e.id.trim_prefix("part/")
 	var nearby:Dictionary=e.details.local
-	var collected:int=nearby.forecast.get(item,0)
+	var forecast:int=nearby.forecast.get(item,0)
 	var need:int=e.details.get("goals",{}).get(item,e.details.get("used",0))
 	var stores:int=nearby.immediate.get(item,0)
+	var free:int=nearby.free.get(item,0)
 	var ready:=stores>=need
+	var onsite:bool=b.tab==4
 	var ink:=D.GREEN if ready else D.RED
-	D.heading(b,r,"Within 22 m",e.name,e.readout,ink)
-	var side:=clampf((r.size.y-330.)*.53,151.,244.)
+	var share:=Branches.split(nearby,item,mini(forecast,need))
+	D.heading(b,r,"Within 22 m",e.name)
+	var side:=clampf(r.size.y*.228,133.,188.)
 	var image:=Rect2(r.position+Vector2.DOWN*140.,Vector2.ONE*side)
 	Art.study(b,image,item)
 	var at:=image.position+Vector2(side+34.,0)
 	var width:=r.end.x-at.x
-	var status:="Ready to use" if ready else "%d short"%(need-collected) if collected<need else "In progress" if nearby.free.get(item,0)<need else "Collect %d"%(need-stores)
-	if b.tab==4:status="%d left over"%(collected-need)
-	D.fit(b,at+Vector2(0,side*.272),status,46,width,ink if b.tab==1 else D.INK,D.TITLE)
-	D.fit(b,at+Vector2(0,side*.55),e.note,24,width,D.NOTE)
+	var status:="Ready to use"
+	var detail:="%d build-ready    /    %d needed"%[mini(stores,need),need]
+	if onsite:
+		status="%d free after plan"%(free-share.free)
+		detail="%d incoming   ·   %d funded after plan"%[nearby.arriving.get(item,0)-share.arriving,nearby.pending.get(item,0)-share.pending]
+	elif not ready:
+		if forecast<need:status="%d short"%(need-forecast)
+		elif free<need:status="Await %d"%(need-free)
+		else:status="Collect %d"%(need-stores)
+	D.fit(b,at+Vector2(0,side*.272),status,43,width,D.INK if onsite else ink,D.TITLE)
+	D.fit(b,at+Vector2(0,side*.55),detail,24,width,D.NOTE)
 	var bar:=Rect2(at+Vector2(0,side*.742),Vector2(width,12.))
-	if need:
-		F.band(b,bar,float(collected)/need,D.ORANGE)
+	if need and not onsite:
+		F.band(b,bar,float(forecast)/need,D.ORANGE)
 		b.draw_rect(Rect2(bar.position,Vector2(width*minf(1.,float(stores)/need),bar.size.y)),D.GREEN)
-	var p:=Vector2(r.position.x,image.end.y+51.)
-	var labels:=["Free on site","Committed to orders","In transit, unallocated","Funded work in progress"]
-	var marks:=["pack","orders","links","production"]
-	var values:=[nearby.free.get(item,0),nearby.committed.get(item,0),nearby.arriving.get(item,0),nearby.pending.get(item,0)]
-	var step:=minf(69.,(r.end.y-p.y-75.)/4.)
-	D.rule(b,p-Vector2(0,step*.5),r.size.x)
-	for i in 4:
-		var color:=D.INK if values[i] else D.NOTE
-		D.Marks.draw(b,marks[i],Rect2(p-Vector2(0,18),Vector2.ONE*36),color)
-		D.fit(b,p+Vector2(53,0),labels[i],23,r.size.x-152.,color)
-		b.copy(p+Vector2(r.size.x,0),str(values[i]),31,color,D.TITLE,1.)
-		D.rule(b,p+Vector2(0,step*.5),r.size.x,D.RULE)
-		p.y+=step
+	var y:=image.end.y+24.
+	var table:=Rect2(Vector2(r.position.x,y),Vector2(r.size.x,minf(260.,r.end.y-y-80.)))
+	Branches.stock_table(b,table,item,nearby,share,"This plan")
 	var note:="Construction draws directly from your pack, parked rovers and nearby depots."
 	if nearby.committed.get(item,0):note="Using committed stock can starve another job. Check its source before diverting it."
-	elif not ready and nearby.cases.get(item,0):note="Collect cases from Inventory → Nearby. Transfer parts out of machines before building."
-	elif not ready and (values[2] or values[3]):note="Wait for completion or arrival, then move stock out of the machine before building."
-	elif not ready:note="Bring the missing parts into range before building."
+	elif not onsite and not ready:
+		if forecast<need:note="Bring the remaining parts into range before building."
+		elif free<need:note="Wait for arrival or production, then collect the results before building."
+		elif nearby.cases.get(item,0):note="Collect cases from Inventory → Nearby. Transfer parts out of machines before building."
+		else:note="Transfer free parts out of machine buffers before building."
+	var p:=Vector2(r.position.x,table.end.y+16.)
 	D.note(b,Rect2(p,Vector2(r.size.x,r.end.y-p.y)),note,22)
 
 static func _capacity(b,r:Rect2,e:Dictionary)->void:
@@ -153,15 +169,18 @@ static func _capacity(b,r:Rect2,e:Dictionary)->void:
 	else:D.Prints.draw(b,k,box)
 	var p:=box.position+Vector2(side+28.,0)
 	var width:=r.end.x-p.x
-	var goal:="%.1f s"%seconds if hand else "%d machine%s"%[count,"" if count==1 else "s"]
+	var goal:=Branches.duration(seconds) if hand else "%d machine%s"%[count,"" if count==1 else "s"]
 	D.fit(b,p+Vector2(0,side*.29),goal,52,width,D.INK,D.TITLE)
-	D.fit(b,p+Vector2(0,side*.562),"%.1f s of work at nominal speed"%seconds,23,width,D.NOTE)
+	var workload:="Work at nominal speed" if hand else "%s of work at nominal speed"%Branches.duration(seconds)
+	D.fit(b,p+Vector2(0,side*.562),workload,23,width,D.NOTE)
 	var sub:="Only one job at a time" if hand else "Within 22 m    /    %d installed"%seats
-	D.fit(b,p+Vector2(0,side*.754),sub,22,width,D.GREEN if hand or seats>=count else D.RED,b.strong)
+	D.fit(b,p+Vector2(0,side*.754),sub,22,width,D.NOTE if hand or seats>=count else D.RED,b.strong)
 	var line:=box.end.y+42.
 	b.copy(Vector2(r.position.x,line),"Process",21,D.INK,b.strong)
-	b.copy(Vector2(r.end.x-r.size.x*.204,line),"Runs",21,D.NOTE,b.strong,1.)
-	b.copy(Vector2(r.end.x,line),"Work",21,D.NOTE,b.strong,1.)
+	var columns:=[.505,.645,.82,1.]
+	var headers:=["Runs","Runs/min","Work"]
+	for i in headers.size():
+		D.fit(b,Vector2(r.position.x+r.size.x*columns[i+1],line),headers[i],21,r.size.x*(columns[i+1]-columns[i])-14.,D.NOTE,b.strong,1.)
 	D.rule(b,Vector2(r.position.x,line+23.),r.size.x)
 	var rows:Array=plan.runs.keys().filter(func(id):return b.w.net.recipes[id].maker==k)
 	var body:=r.grow_individual(0,r.position.y-line-25.,0,-82.)
@@ -177,9 +196,12 @@ static func _capacity(b,r:Rect2,e:Dictionary)->void:
 		var runs:int=plan.runs[id]
 		var at:=body.position+Vector2(0,28.+(i-start)*56.)
 		Art.specimen(b,F.S.product(b.w,id),at+Vector2(25.,0.),50.)
-		D.fit(b,at+Vector2(61,0),recipe.name,22,body.size.x*.624-62.,D.INK)
-		b.copy(Vector2(r.end.x-r.size.x*.204,at.y),str(runs),24,D.INK,D.TITLE,1.)
-		b.copy(Vector2(r.end.x,at.y),"%.1f s"%(recipe.seconds*runs),24,D.INK,D.TITLE,1.)
+		D.fit(b,at+Vector2(61,0),recipe.name,22,body.size.x*columns[0]-64.,D.INK)
+		var values:=[str(runs),"%.2f"%(60./recipe.seconds),Branches.duration(recipe.seconds*runs)]
+		for j in values.size():
+			var right:float=r.position.x+r.size.x*columns[j+1]
+			var wide:float=r.size.x*(columns[j+1]-columns[j])-14.
+			D.fit(b,Vector2(right,at.y),values[j],24,wide,D.INK,D.TITLE,1.)
 		D.rule(b,at+Vector2(0,28.),r.size.x,D.FAINT)
 	var foot:="This assumes continuous work at full speed. Allow for other orders, transport, power and recipe changes."
 	if hand:foot="The field fabricator uses the contents of your pack. Switch to factory recipes on the bill to distribute work."

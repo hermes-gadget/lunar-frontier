@@ -4,10 +4,80 @@ const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 
+func _drop_stamp(b,key:String,count:int)->Dictionary:
+	return {"item":key,"n":b.quantity(),"at":b.selected,"stock":count,
+		"family":b.context.get("family",0),"sort":b.context.get("sort",0),"query":b.query}
+
+func _review_drop(b)->void:
+	if not b.context.has("drop_confirm"):return
+	var row:Dictionary=b.current()
+	# A filter or live re-sort can change the tile under the same index.
+	# Discard the intent permanently, even if the old view returns.
+	if b.tab==0 and row.get("aux","").begins_with("Drop"):
+		var key:String=row.id.trim_prefix("stack/")
+		if b.context.drop_confirm==_drop_stamp(b,key,row.details.stock):
+			row.aux="Confirm "+row.aux.to_lower()
+			return
+	b.context.erase("drop_confirm")
+
+func _bind_moves(b,id:int)->void:
+	# Use the same fit calculation as the focused action, including tool
+	# reservations and inbound depot cargo. No machine queue changes here.
+	var w:Node=b.w
+	var source:int=id if b.tab==0 else 1
+	var stock:Dictionary=w.ops.stock(source)
+	for row in b.rows:
+		if not row.id.begins_with("stack/") or not row.verb.begins_with("Move"):continue
+		var preview:Dictionary=b.manifest.projected(b,row)
+		row.details={"hold":id,"source":source,"stock":stock[row.id.trim_prefix("stack/")],
+			"n":b.quantity(),"move":preview.move,"spare":preview.spare}
+		row.disabled=preview.disabled
+
+func _move(b,key:String)->void:
+	var w:Node=b.w
+	var id:int=b.subject()
+	var source:int=id if b.tab==0 else 1
+	var amount:int=b.quantity()
+	var row:Dictionary=b.current()
+	var bound:Dictionary=row.details
+	if bound.has("hold"):
+		var live:Dictionary=b.manifest.projected(b,row)
+		# Quick move rebuilds first, then substitutes the free stack size.
+		var quick:bool=amount!=bound.n
+		var expected:int=bound.spare if quick else bound.move
+		if id!=bound.hold or source!=bound.source or w.ops.stock(source).get(key,0)!=bound.stock or live.move!=expected:
+			b.tip("Cargo changed. Review the move.")
+			return
+		if expected<=0:
+			b.tip(live.get("blocked","No room for this item"))
+			return
+		amount=expected
+	b.tip(w.ops.transfer(source,1 if b.tab==0 else id,key,amount))
+	if id not in w.caches and id not in w.works.sites:b.back()
+
+func _suit_supply(b,cell:bool)->void:
+	var pilot=b.w.pilot
+	var id:="cell" if cell else "gas"
+	var count:int=pilot.cargo.get("cell" if cell else "cartridge",0)
+	var full:bool=pilot.charge>.999 if cell else pilot.reserve>2300.
+	var reason:="Suit full" if full else "None carried" if count==0 else ""
+	var info:="Refill your lamp and cutter battery. Your suit also recharges inside a breathable habitat." if cell else "Restore the EVA oxygen reserve. Keep one cartridge for your first Hearth."
+	var action:="Fit cell" if cell else "Use cartridge"
+	b.row(id,"Emergency cell" if cell else "Gas cartridge","%d carried"%count,info,reason if reason!="" else action)
+	if not b.rows.is_empty() and b.rows.back().id==id:b.rows.back().disabled=reason!=""
+
+func _pack_job(w:Node)->String:
+	# Match the precedence used by Job.parts, including the first Hearth.
+	if w.career.era==0 and not w.sandbox and not w.works.count("hearth"):return "Hearth"
+	if w.job_design in w.works.cards:return w.works.cards[w.job_design].name
+	if not w.pilot.checklist.is_empty():return w.works.target_name(w.pilot.checklist)
+	return w.career.name_for()
+
 func _stock(b,source:int,destination:int)->void:
 	var w:Node=b.w
 	var stock:Dictionary=w.ops.stock(source)
 	var targets:=Job.parts(w) if b.page=="inventory" else {}
+	var job:=_pack_job(w) if not targets.is_empty() else ""
 	var focus:=Job.recipe(w,Job.next_part(w)) if not targets.is_empty() else ""
 	var window:Dictionary=w.net.queue_window(source)
 	var keys:Array=b.manifest.sorted_keys(b,stock)
@@ -26,7 +96,6 @@ func _stock(b,source:int,destination:int)->void:
 			elif room.free<stock[key]:desc+="Taking reserved parts can stall the queue."
 			else:desc+="You can take this stack without interrupting an order."
 		var action:="Move" if destination else "Drop"
-		if not destination and b.page=="inventory" and b.context.get("drop_confirm",{}).get("item","")==key and int(b.context.drop_confirm.get("n",0))==b.quantity() and int(b.context.drop_confirm.get("at",-1))==b.selected and b.context.drop_confirm.get("stock",-1)==stock[key]:action="Confirm drop"
 		if data.fluid:
 			if source in w.caches:
 				desc+="\n\nSealed salvage. Stand within 9 m of this case and 12 m of a compatible fluid reservoir. Choose a tank to recover the selected amount."
@@ -63,8 +132,6 @@ func _stock(b,source:int,destination:int)->void:
 			var method:=Job.recipe(w,key)
 			if focus!="" and key in w.net.recipes[focus].inputs:method=focus
 			var verb:String="View uses" if method=="" else "Craft "+w.net.recipes[method].name.to_lower()
-			var job:String="Hearth" if w.career.era==0 and not w.sandbox else w.works.target_name(w.pilot.checklist) if not w.pilot.checklist.is_empty() and w.job_design=="" else w.career.name_for()
-			if w.job_design in w.works.cards:job=w.works.cards[w.job_design].name
 			b.row("stack/"+key,w.item(key),summary,desc,verb,action+"  ×%d"%amount if action!="" else "","× %d"%stock[key],b.TEXT,
 				{"recipe":method,"stock":stock[key],"amount":amount,"goal":targets.get(key,0),"job":job})
 			continue
@@ -86,6 +153,10 @@ func collect_row(b,deck:=false,packing:=false)->void:
 	if count>0:
 		note="%d %s   ·   %.2f kg   ·   %d nearby %s"%[count,"part" if count==1 else "parts",quote.kg,quote.lines.size(),"hold" if quote.lines.size()==1 else "holds"]
 		details+=("\nLoad now    /    " if deck else "\nPack now    /    ")+w.goods(quote.parts)
+		for line in quote.lines:
+			var name:="Pack" if line.id==1 else "Kestrel" if line.id==w.freight.vehicle else "Case" if line.id in w.caches else "Depot"
+			if line.id!=1:name+=" %03d"%line.id
+			details+="\n"+name+"    /    "+w.goods(line.parts)
 	if quote.limited:
 		if not count:note=target.capitalize()+" full"
 		details+="\n\nFree "+target+" space for the rest."
@@ -304,21 +375,28 @@ func populate(b)->void:
 			var window:Dictionary=w.net.queue_window(id)
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
 			if id in w.hab.drawers.holds:name=w.works.site_name(id)+" drawer"
+			if id in w.caches:
+				name="Recovery case" if w.caches[id].get("rescue",false) else "Field case"
+			var local_hold:bool=id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"
+			if local_hold:name+=" %03d"%id
 			if not window.get("gap",{}).is_empty():summary+="   /   Next run needs "+w.goods(window.gap)
 			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
 			if b.tab==1 and not window.is_empty():
 				_queued(b,id,window)
 				_relief(b,id,window)
 			_stock(b,id if b.tab==0 else 1,1 if b.tab==0 else id)
+			if local_hold:_bind_moves(b,id)
 			if b.tab==0:_relief(b,id,window)
-			if b.tab==0 and (id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"):collect_row(b)
+			if b.tab==0 and local_hold:collect_row(b)
 		"inventory","equipment":
 			b.heading("Field inventory","Pilot 01    /    "+summary,["Contents","Equipment","Nearby"])
+			if b.tab!=0:b.context.erase("drop_confirm")
 			if b.tab==0:
 				_stock(b,1,0)
+				_review_drop(b)
 			elif b.tab==1:
-				b.row("cell","Emergency cell","%d carried"%w.pilot.cargo.get("cell",0),"Refill your lamp and cutter battery. Your suit also recharges inside a breathable habitat.","Fit cell")
-				b.row("gas","Gas cartridge","%d carried"%w.pilot.cargo.get("cartridge",0),"Restore the EVA oxygen reserve. Keep one cartridge for your first Hearth.","Use cartridge")
+				_suit_supply(b,true)
+				_suit_supply(b,false)
 				b.row("thrust","Flight pack","%.0f / 180 s"%w.pilot.propellant,"Research orbital engineering. Carry up to 90 kg. Refuel within 12 m of a hydrogen tank. Jump climbs, Precision descends. The white mark reserves fuel for landing.","Toggle flight","Refuel")
 				b.row("craft","Portable fabricator","Hand tooling","Make basic parts from rock samples.","Fabricate")
 				w.return_walk.update(w,true)
@@ -566,12 +644,20 @@ func invoke(b,k:String,aux:bool)->void:
 			b.tip("Choose the recipe again.")
 		return
 	if k.begins_with("near/"):
-		b.child("transfer",{"id":int(k.substr(5))})
+		var id:=int(k.substr(5))
+		if b.current().get("id")!=k or not w.ops.within_reach(id):
+			b.tip("Hold unavailable. Review nearby cargo.")
+			return
+		b.child("transfer",{"id":id})
 		return
 	if k=="locator":
 		b.child("locator")
 		return
 	if k.begins_with("stack/"):
+		if b.current().get("id")!=k:
+			b.context.erase("drop_confirm")
+			b.tip("Selection changed. Review the stack.")
+			return
 		var item:=k.substr(6)
 		if not aux and b.current().get("intake",0)>0:
 			b.child("intake",{"id":b.subject(),"item":item,"n":b.current().intake})
@@ -593,21 +679,25 @@ func invoke(b,k:String,aux:bool)->void:
 				else:b.manifest.control(b,"use_index")
 				return
 			var n:int=w.pilot.cargo.get(item,0)
-			if bound.stock!=n or bound.amount!=mini(b.quantity(),n):
+			if b.current().aux=="" or bound.stock!=n or bound.amount!=mini(b.quantity(),n):
 				b.context.erase("drop_confirm")
 				b.tip("Stack changed. Check the quantity.")
 				return
-			var stamp:={"item":item,"n":b.quantity(),"at":b.selected,"stock":n}
+			var stamp:=_drop_stamp(b,item,n)
 			if b.context.get("drop_confirm",{})!=stamp or not b.current().aux.begins_with("Confirm"):
 				b.context.drop_confirm=stamp
-				b.tip("Press X again to drop %s × %d"%[w.item(item),bound.amount])
+				var left:int=n-bound.amount
+				var note:="Drop %s × %d? %d left in pack."%[w.item(item),bound.amount,left]
+				if left<bound.goal:note+=" Job needs %d."%bound.goal
+				b.tip(note)
 			else:
 				b.context.erase("drop_confirm")
 				b.tip(w.ops.drop(item,bound.amount))
 		elif aux or b.current().verb=="Plan parts":b.child("plan",{"item":item})
-		else:
-			b.tip(w.ops.transfer(b.subject() if b.tab==0 else 1,1 if b.tab==0 else b.subject(),item,b.quantity()))
-			if b.subject() not in w.caches and b.subject() not in w.works.sites:b.back()
+		else:_move(b,item)
+		return
+	if k in ["cell","gas"] and b.current().get("disabled",false):
+		b.tip(b.current().verb)
 		return
 	match k:
 		"collect","stow":
