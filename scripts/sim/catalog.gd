@@ -93,7 +93,7 @@ const CARDS := {
 }
 const BASIC_CARGO := {
 	"ore":{"name":"Quarry feed","art":"industry/ore","kg":90.,"tone":Color("ffae64")},
-	"frame":{"name":"Build frames","art":"industry/cassette","kg":142.,"tone":Color("e6edef")},
+	"frame":{"name":"Structural frame","art":"industry/cassette","kg":142.,"tone":Color("e6edef")},
 	"ice":{"name":"Frozen feed","art":"industry/ice","kg":105.,"tone":Color("74daf2")},
 	"silica":{"name":"Silica sand","art":"metals/silica","kg":84.,"tone":Color("ecc8a1")},
 	"ilmenite":{"name":"Ilmenite","art":"metals/ilmenite","kg":126.,"tone":Color("b5a5d7")},

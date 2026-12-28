@@ -53,7 +53,7 @@ static func row(b,goal:Dictionary)->void:
 		var product:String=recipe.outputs.keys()[0]
 		var labels:Dictionary={"press":"Plan press","smelter":"Plan furnace","cold":"Plan plant"}
 		var brief:="Pipe gas into a powered cryogenic plant and select the liquid process. Each batch counts as soon as it finishes. For storage, pipe the liquid to a cryogenic reservoir."
-		if key=="press":brief="Feed iron breccia into a powered sintering press. Choose Build frames and clear the output. This order counts machine production."
+		if key=="press":brief="Feed iron breccia into a powered sintering press. Choose Structural frame and clear the output. This order counts machine production."
 		if key=="smelter":brief="Feed iron breccia into a powered vacuum furnace. Clear both iron and aluminium from the output to keep batches moving."
 		_row(b,goal,"make/"+key,"process",key,goal.note+"   ·   "+w.item(product),brief,
 			_open("View process","catalog",key,{"output":product}),_plan(recipe.maker,labels[recipe.maker]))

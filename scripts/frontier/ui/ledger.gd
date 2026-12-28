@@ -147,7 +147,12 @@ func row(id:String,label:String,note:String,description:String,verb:String,aux:=
 	if context.has("ingredient"):
 		if page=="catalog" and context.ingredient not in w.net.recipes.get(id,{}).get("inputs",{}):return
 		if page=="build" and context.ingredient not in w.works.cards.get(id,{}).get("cost",{}):return
-	if not query.is_empty() and not (label+" "+note+" "+id).to_lower().contains(query.to_lower()):return
+	if not query.is_empty():
+		# 2.1 renamed Build frames to Structural frame; the old name stays a
+		# search alias so existing habits and saved searches still reach it.
+		var hay:String=label+" "+note+" "+id
+		if label=="Structural frame":hay+=" build frames"
+		if not hay.to_lower().contains(query.to_lower()):return
 	rows.append({"id":id,"name":label,"note":note,"description":description,"verb":verb,"aux":aux,"readout":readout,"tint":state,"details":details})
 
 func heading(label:String,group:String,choices:Array,allow_search:=true)->void:

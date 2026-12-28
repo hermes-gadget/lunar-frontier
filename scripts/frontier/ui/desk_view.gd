@@ -1,5 +1,6 @@
 extends RefCounted
 const Workshop:=preload("res://scripts/frontier/ui/build_desk.gd")
+const CraftBench:=preload("res://scripts/frontier/ui/craft_bench.gd")
 ## The house instrument, tool index, category rail and launcher. Transaction
 ## details are in desk_cards.gd. Both layers read the actual menu rows.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
@@ -48,6 +49,9 @@ func draw(b)->void:
 		b.Manual.draw(b)
 		return
 	if Workshop.draw(b):return
+	if b.page=="craft":
+		CraftBench.draw(b)
+		return
 	if b.page=="desk":
 		FieldIndex.draw(b,map)
 		return

@@ -528,7 +528,7 @@ func describe(r:Rect2) -> void:
 						strip(p+Vector2(0,514),w,"Grid %02d"%b.id,game.shift.light_status(b),tint)
 						if eta>0.:
 							strip(p+Vector2(0,552),w,"Next light estimate","~%d s at 24×"%ceili(eta/game.shift.SPEED),TEXT)
-				else:strip(p+Vector2(0,424),w,"Build frames pressed",str(yard.printed.get("frame",0)))
+				else:strip(p+Vector2(0,424),w,"Structural frame pressed",str(yard.printed.get("frame",0)))
 			else:
 				var note:String=game.shift.unsafe()
 				paragraph(p+Vector2(0,338),note if note!="" else "The low Sun closes a circuit around the site every 36 minutes of colony time. Check each grid forecast before waiting through a long shadow.",22,w,WARN if note!="" else TEXT)
