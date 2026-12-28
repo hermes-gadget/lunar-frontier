@@ -40,6 +40,7 @@ var trail:Array[Vector3]=[]
 var trail_id:=0
 var trace:=preload("res://scripts/frontier/play/track_log.gd").new()
 var recording:=false
+var stretch:=preload("res://scripts/frontier/play/drive_stretch.gd").new()
 var terrain_assist:=true
 var chase:=false
 var energy:=1.
@@ -143,6 +144,7 @@ func can_remove(id:int)->String:
 	if swing.active:return "Finish the jack cycle first"
 	if driving:return "Leave the driver's seat first"
 	if recording:return "Stop the recorder before dismantling Kestrel"
+	if stretch.active():return "Finish or discard the selected stretch first"
 	if carrier:return "Pack the Outrider trailer before dismantling Kestrel"
 	if energy<.98:return "Recharge traction pack before dismantling"
 	return ""
@@ -331,6 +333,12 @@ func leave(force:=false)->bool:
 	return true
 
 func record()->void:
+	if stretch.active():
+		if not recording:return
+		stretch.trace.survey(rover.position,true)
+		recording=false
+		w.report("Stretch recorded",stretch.trace.measure()+"  ·  Review in Kestrel before replacing")
+		return
 	recording=not recording
 	if recording:
 		if w.pilot.pin.has("trace"):w.pilot.pin={}
@@ -345,6 +353,7 @@ func record()->void:
 
 func resume_reason(id:int)->String:
 	if swing.active:return "Finish the jack cycle first"
+	if stretch.active():return "Finish or discard the selected stretch first"
 	if not rover or recording or trail.is_empty() or id!=trail_id:return "No stopped drive here"
 	var end:Vector3=trail.back()
 	if rover.position.distance_to(end)>trace.RESUME_RADIUS:
@@ -381,6 +390,7 @@ func trail_reading()->Dictionary:
 func instruments()->Dictionary:
 	if train:return transit.instruments(train)
 	var mode:="REC  "+trace.measure() if recording else "KESTREL"
+	if recording and stretch.active():mode="REC  "+stretch.trace.measure()
 	if carrier and not recording:mode="TOW  %d°"%roundi(absf(rad_to_deg(carrier.bend())))
 	if rover.low_range:mode+="  ·  L"
 	if rover.jacked:mode="JACKS  %d m"%ceili(rover.jack_remaining) if rover.jack_remaining>0. else "LOWERING"
@@ -466,7 +476,9 @@ func drive(dt:float,active:bool)->void:
 		w.career.record("drive",int(_tracker))
 		_tracker-=int(_tracker)
 	_last=rover.position
-	if recording:trace.survey(rover.position)
+	if recording:
+		var recorder:=stretch.trace if stretch.active() else trace
+		recorder.survey(rover.position)
 	w.actor.position=rover.position
 	w.actor.yaw=rover.rotation.y
 	_camera(dt)
@@ -602,7 +614,8 @@ func snapshot()->Dictionary:
 	var rec:={"cargo":cargo.duplicate(),"trail":trail.duplicate(),"trail_id":trail_id,"recording":recording,
 		"energy":energy,"train":train,"driving":driving,"vehicle":vehicle,
 		"lamps":lamps,"chase":chase,"yaw":yaw,"pitch":pitch,"upgrade":upgrade,"use_reserve":use_reserve,"transit":transit.snapshot()}
-	if recording and trace.join_at.is_finite():rec.trail_join=trace.join_at
+	if stretch.active():rec.stretch=stretch.snapshot()
+	elif recording and trace.join_at.is_finite():rec.trail_join=trace.join_at
 	if rover:rec.merge({"pose":rover.transform,"linear":rover.linear_velocity,"angular":rover.angular_velocity,
 		"jack_stroke":rover.jack_stroke,"jack_remaining":rover.jack_remaining,
 		"low_range":rover.low_range,"distance_fraction":_tracker})
@@ -624,6 +637,7 @@ func restore(data:Dictionary)->void:
 	trail_id=data.get("trail_id",int(not trail.is_empty()))
 	trace.load_path(trail)
 	trace.join_at=data.get("trail_join",Vector3.INF)
+	stretch.restore(data.get("stretch",{}))
 	if data.vehicle:
 		install(w.works.sites[data.vehicle])
 		rover.restore_pose(data.pose)

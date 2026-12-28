@@ -1,4 +1,5 @@
 extends RefCounted
+const Drive:=preload("res://scripts/frontier/ui/drive_review.gd")
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
@@ -204,6 +205,12 @@ func populate(b)->void:
 		"decant":_decant(b)
 		"drain":_drain(b)
 		"vehicle":
+			if b.context.has("drive_review"):
+				Drive.populate(b)
+				return
+			if b.context.has("trip_cargo"):
+				Drive.trip(b)
+				return
 			b.heading("Kestrel S6","Vehicle    /    %d%% charge"%roundi(w.freight.energy*100.),[],false)
 			if w.freight.swing.active:
 				var arc=w.freight.swing
@@ -251,6 +258,14 @@ func populate(b)->void:
 					var text:="Lift a grounded chassis. Board and crawl straight clear. The suspension lowers after 7 m."
 					if w.freight.tipped():text="Step clear of the cab. Right the rover on this spot if both tracks have firm ground. Beside a ledge the pump can ease it onto one axle."
 					b.row("jacks","Deploy jacks","Field recovery · %.2f kWh"%w.freight.JACK_KWH,text,"Deploy")
+			var f=w.freight
+			var deck:="%s / %.0f kg"%[Gauge.kg_text(w.pilot.mass(f.cargo)),f.capacity()]
+			b.row("trip","Trip cargo",deck+"   ·   "+Drive.charge(f),"Aboard   "+deck+"\nTraction   "+Drive.charge(f)+"\n\nCompare loads on Kestrel with the field pack and depots within 22 m.","Inspect")
+			if f.stretch.active():
+				var cut=f.stretch
+				if f.recording:b.row("record","Recording stretch",cut.trace.measure(),"Stop within 3 m of the end marker. The original drive stays in place until you review both joins.","Stop")
+				b.row("inspect_drive","Review stretch","%.0f to %.0f m"%[f.trace.offsets[cut.first],f.trace.offsets[cut.last]],"Review the selected stretch or discard it to return to the original recording.","Review")
+				return
 			var recorded:bool=w.freight.has_recording()
 			var stopped:bool=not w.freight.recording and not w.freight.trail.is_empty()
 			var label:String=w.freight.trace.measure()+"   ·   %d sample%s"%[w.freight.trail.size(),"" if w.freight.trail.size()==1 else "s"]
@@ -274,6 +289,7 @@ func populate(b)->void:
 				b.row("resume","Resume recording","Drive %02d   ·   %.1f m to end"%[w.freight.trail_id,gap],text,"Resume" if reason=="" else "",point,
 					"READY" if reason=="" else "ON HOLD",b.TEXT if reason=="" else b.WARN,{"trail_id":w.freight.trail_id})
 			if recorded:
+				b.row("inspect_drive","Inspect recording",w.freight.trace.measure(),"Check road clearance and grade. Choose two samples to re-drive the stretch between them.","Inspect")
 				var a:Dictionary=w.freight.trail_pin(true)
 				var z:Dictionary=w.freight.trail_pin(false)
 				var back:bool=w.freight.rover.position.distance_to(z.pos)<=w.freight.rover.position.distance_to(a.pos)
@@ -432,6 +448,19 @@ static func _useful_runs(w,b,todo:Dictionary)->int:
 
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
+	if b.page=="vehicle":
+		if b.context.has("drive_review"):
+			Drive.invoke(b,k,aux)
+			return
+		if b.context.has("trip_cargo"):
+			if not w.freight.driving:b.child("transfer",{"id":w.freight.vehicle})
+			return
+		if k=="trip":
+			b.child("vehicle",{"id":w.freight.vehicle,"trip_cargo":true})
+			return
+		if k=="inspect_drive":
+			Drive.inspect(b)
+			return
 	if b.page in ["drain","decant"]:
 		if aux:return
 		var id:int=b.subject()

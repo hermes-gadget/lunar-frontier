@@ -26,7 +26,10 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 			route=trail.duplicate()
 			if p.distance_to(route.back())<p.distance_to(route.front()):route.reverse()
 			if p.distance_to(route.front())>40. or q.distance_to(route.back())>40.:
-				return {"error":"Park within 40 m of both terminals at the start and end of the recording"}
+				var start:=p.distance_to(route.front())
+				var finish:=q.distance_to(route.back())
+				return {"error":"Drive ends %.0f m from origin and %.0f m from destination · both must be within 40 m"%[start,finish],
+					"road_fault":route.front() if start>40. else route.back()}
 			route.push_front(p)
 			route.append(q)
 			profile=_road(w,route)
@@ -62,8 +65,7 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 		_:return {"error":"Choose an origin terminal"}
 	if profile.has("error"):return profile
 	var path:PackedVector3Array=profile.path
-	var offsets:=PackedFloat32Array([0.])
-	for i in range(1,path.size()):offsets.append(offsets[-1]+path[i-1].distance_to(path[i]))
+	var offsets:=_offsets(path)
 	var length:=float(offsets[-1])
 	var limits:={}
 	var boundaries:=[0.]
@@ -83,6 +85,24 @@ static func build(w,a:Dictionary,b:Dictionary,via:Array,trail:Array,platforms:Di
 	if a.kind=="hopper":result.ballistic=profile.ballistic
 	return result
 
+
+static func _offsets(path:PackedVector3Array)->PackedFloat32Array:
+	var offsets:=PackedFloat32Array([0.])
+	for i in range(1,path.size()):offsets.append(offsets[-1]+path[i-1].distance_to(path[i]))
+	return offsets
+
+# The recorded samples lie at axle height. Before endpoints are assigned,
+# seat the final sample on the terrain just like the rest of the road.
+static func inspect_road(w,trail:Array)->Dictionary:
+	if trail.size()<2:return {"error":"Drive farther before checking grade"}
+	var points:=trail.duplicate()
+	var end:Vector3=points.back()
+	end.y=w.geo.floor_at(end+Vector3.UP*.8)
+	points[-1]=end
+	var road:=_road(w,points)
+	if road.has("error"):return road
+	var offsets:=_offsets(road.path)
+	return {"path":road.path,"kind":"terminal","offsets":offsets,"length":offsets[-1]}
 
 static func _road(w,points:Array)->Dictionary:
 	var path:=PackedVector3Array()
@@ -106,7 +126,7 @@ static func _road(w,points:Array)->Dictionary:
 		path[i]=at
 	for i in range(1,path.size()):
 		if absf(path[i].y-path[i-1].y)>path[i].distance_to(path[i-1])*.55:
-			return {"error":"Road grade too steep near %.0f, %.0f m · drive a gentler approach"%[path[i].x,path[i].z]}
+			return {"road_fault":path[i],"error":"Road grade too steep near %.0f, %.0f m · drive a gentler approach"%[path[i].x,path[i].z]}
 	return {"path":path}
 
 

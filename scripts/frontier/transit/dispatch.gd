@@ -142,6 +142,10 @@ func bill(kind:String,length:float)->Dictionary:
 
 func proposal(a:int,b:int,via:Array=[])->Dictionary:
 	if a not in stops or b not in stops or a==b or stops[a].kind!=stops[b].kind:return {"error":"Choose two stops of the same type"}
+	if stops[a].kind=="terminal" and w.freight.get("recording")==true:
+		return {"error":"Stop Kestrel’s recorder before reviewing the road"}
+	if stops[a].kind=="terminal" and w.freight.get("stretch") and w.freight.stretch.active():
+		return {"error":"Accept or discard the stretch in Kestrel first"}
 	var platforms:={}
 	if stops[a].kind=="station":
 		for line:Dictionary in lines.values():
@@ -201,9 +205,10 @@ func set_return(id:int,key:String)->String:
 	return ""
 
 
-func create(a:int,b:int,item:String,via:Array=[])->String:
+func create(a:int,b:int,item:String,via:Array=[],review:Dictionary={})->String:
 	var line:=proposal(a,b,via)
 	if line.error!="":return line.error
+	if line.kind=="terminal" and review and line.path!=review.get("path"):return "Road changed · review the new drive"
 	var bay:=road_ahead(line,0.,false,0.)
 	if bay:return "Move %s off the loading bay first"%bay.name
 	if capacity(line.kind,item)<=0 and not (item=="" and line.kind=="station"):return "Choose cargo within this vehicle's limits"
@@ -288,14 +293,25 @@ func recall(id:int)->void:
 		if v.mode=="away" and not v.has("return_item"):v.timer=0.
 
 
-func reroute(id:int,via:Array=[])->String:
+func reroute_hold(id:int)->String:
 	if id not in lines:return "Missing route"
 	var line:Dictionary=lines[id]
 	if line.kind!="terminal":return "Retire the line before moving the tracks"
+	if line.enabled:return "Recall the fleet before updating the route"
 	for v:Dictionary in vehicles(id):
-		if v.mode!="home":return "Recall the fleet before updating the route"
+		if v.mode!="home":return "Recall Tern %d · %s"%[v.id,v.status]
+		if v.load:return "Tern %d · %d aboard · %s"%[v.id,v.load,v.status]
+	return ""
+
+func reroute(id:int,via:Array=[],review:Dictionary={})->String:
+	var hold:=reroute_hold(id)
+	if hold!="":return hold
+	var line:Dictionary=lines[id]
 	var revised:=proposal(line.a,line.b,via)
 	if revised.error!="":return revised.error
+	if review and revised.path!=review.get("path"):return "Road changed · review the new drive"
+	var bay:=road_ahead(revised,0.,false,0.)
+	if bay:return "Move %s off the loading bay first"%bay.name
 	line.merge(revised,true)
 	line.erase("traction")
 	_reindex()

@@ -195,6 +195,33 @@ func _supplies(a:int,cost:Dictionary)->String:
 		lines.append("From    /    "+" + ".join(stores))
 	return "\n".join(lines)
 
+func _road_report(road:Dictionary,item:String,back:="")->String:
+	var cost:Dictionary=d.running_cost(road,item,back)
+	var hazard:Dictionary=d.road_ahead(road,0.,false,road.length)
+	var report:="%s → %s   ·   %.0f m"%[d.label(road.a),d.label(road.b),road.length]
+	report+="\n"+d.w.item(item)
+	if back!="":report+="   /   Return "+d.w.item(back)
+	report+="\nGrade clear   ·   "+("%s at %.0f m"%[hazard.name,hazard.at] if hazard else "Road clear")
+	report+="\nFull load   %.0f Wh departure reserve   ·   %.1f kW charger"%[cost.reserve/3.6,d.charger_kw(road.a)]
+	for id:int in [road.a,road.b]:
+		if not d.w.works.power(id):report+="\nPower offline   /   "+d.label(id)
+	return report
+
+func _reroute(panel,c:Dictionary,line:Dictionary)->void:
+	panel.heading("Replace road","Line %d    /    %s → %s"%[line.id,d.label(line.a),d.label(line.b)],[],false)
+	var road:Dictionary=c.proposal
+	var hold:String=d.reroute_hold(line.id)
+	if road.error!="":
+		panel.row("back","Keep current road","%.0f m"%line.length,road.error,"Back")
+		if road.has("road_fault"):panel.row("road_fault","Check recording","Drive in Kestrel",road.error,"Mark problem")
+		return
+	var report:=_road_report(road,line.item,line.get("return_item",""))
+	report+="\n\n"+(hold if hold!="" else "The line will stay paused. Resume in Schedule.")
+	if hold!="":panel.row("recall","Recall fleet",hold,report,"Recall")
+	panel.row("apply_road","Use latest drive","%.0f m → %.0f m"%[line.length,road.length],report,
+		"Confirm" if hold=="" else "","","READY" if hold=="" else "ON HOLD",LIVE if hold=="" else INFO)
+	panel.row("back","Keep current road","%.0f m"%line.length,"Keep the existing road. A recall stays in effect.","Back")
+
 func _builder(panel,c:Dictionary)->void:
 	var a:int=c.id
 	var origin:Dictionary=d.stops[a]
@@ -246,6 +273,8 @@ func _builder(panel,c:Dictionary)->void:
 				"Pin obstruction","Change route","",INFO)
 			panel.row("back","Change destination",_count(via.size(),"signal"),"Choose another destination or add signal waypoints to bypass the marked section.","Back")
 			return
+		if proposal.has("road_fault"):
+			panel.row("road_fault","Check recording","Drive in Kestrel",proposal.error,"Mark problem")
 		panel.row("back","Cannot dispatch","","%s"%proposal.error,"Back")
 		return
 	var fuel:=""
@@ -273,12 +302,17 @@ func _builder(panel,c:Dictionary)->void:
 	var msg:String=receipt.label+"\n"+receipt.detail+"\n\n"+_supplies(a,proposal.cost)+fuel
 	if c.item!="" and origin.kind!="hopper":msg+="\nAfter commissioning, choose Return cargo in Schedule to collect a second product."
 	var duration:="%.0f m · ~%ds"%[proposal.length,roundi(seconds)]
+	if origin.kind=="terminal":
+		msg=_road_report(proposal,c.item)+"\n\n"+msg
 	var hazard:Dictionary=d.road_ahead(proposal)
 	if hazard:
 		duration="%s on the road"%hazard.name
 		msg="Move %s clear of the recorded road. The route stays saved.\n\n"%hazard.name+msg
 	panel.row("confirm","Start service",duration if receipt.ready else receipt.label,msg,"Commission","Pin origin",
 		"%03d → %03d"%[a,c.b],LIVE if receipt.ready else INFO,{"receipt":receipt})
+	if origin.kind=="terminal":
+		panel.row("back","Change destination",d.label(c.b),"Choose a different Tern exchange.","Back")
+		return
 	panel.row("back","Change destination",_count(via.size(),"signal"),"Add waypoints from the Signals tab to route tracks over a ridge or into an excavated tunnel.","Back")
 
 
@@ -329,8 +363,11 @@ func _control(panel,line:Dictionary)->void:
 			var cargo:String=d.w.item(d.Returns.item(line,v)) if v.load else "Empty"
 			var info:="%d aboard · %.0f of %.0f m · %s"%[v.load,v.s,line.length,cargo]
 			if line.kind=="terminal":
-				if stopped:info+="\n\nPark clear of the recorded road. This Tern will resume with its cargo."
-				info+="\n\nBattery   %.0f Wh    ·    Used   %.0f Wh"%[v.get("battery_kj",0.)/3.6,v.get("used_kj",0.)/3.6]
+				info+="\nBattery   %.0f Wh   ·   Used   %.0f Wh"%[v.get("battery_kj",0.)/3.6,v.get("used_kj",0.)/3.6]
+				var needed:float=d._charge_needed(line,v)
+				if needed>0.:info+="   ·   Need +%.0f Wh"%(needed/3.6)
+				info+="\n"+("Road blocked   /   "+str(v.road_hold) if stopped else "No road hold")
+				if stopped:info+=". Park clear to resume with cargo."
 				if v.mode=="home" and v.load and not v.has("return_item"):
 					var rate:float=v.get("plug_kw",0.) if d.w.works.power(line.a) else 0.
 					info+="\nCharger   %.1f kW at %s. Reserve covers a loaded return."%[rate,d.label(line.a)]
@@ -371,7 +408,7 @@ func _control(panel,line:Dictionary)->void:
 		for uid in line.via:_stop(panel,d.stops[uid])
 	else:
 		if line.kind=="terminal":
-			panel.row("replace","Use latest drive","Recorded path","Recall first, drive a new alignment between these same stops, then replace the route while parked.","Replace")
+			panel.row("replace","Review latest drive","Current road   %.0f m"%line.length,"Compare the new road between these exchanges. Recall every Tern and unload at home before replacing.","Review")
 		panel.row("recall","Recall all","Return cargo","Stop departure and bring the remaining cargo home on the next return leg.","Recall")
 		panel.row("retire","Retire service","Refund materials","Refund rolling stock and track at origin once every vehicle is home.","Review")
 
@@ -380,7 +417,8 @@ func populate(panel)->void:
 	var c:Dictionary=panel.context
 	var id:int=c.get("id",0)
 	if c.has("line") and d.lines.has(c.line):
-		if c.get("stage")=="return" and d.Returns.supported(d.lines[c.line]):_pickups(panel,d.lines[c.line])
+		if c.get("stage")=="reroute":_reroute(panel,c,d.lines[c.line])
+		elif c.get("stage")=="return" and d.Returns.supported(d.lines[c.line]):_pickups(panel,d.lines[c.line])
 		elif c.get("confirm",false):
 			panel.heading("Retire line %d"%c.line,"DISPATCH",["Confirm"],false)
 			panel.row("back","Keep service","","No changes.","Back")
@@ -439,6 +477,9 @@ func invoke(panel,id:String,aux:bool)->void:
 		"kitlist":
 			FreightGoal.prepare(panel,arg,aux)
 			return
+		"road_fault":
+			_pin(panel,c.proposal.road_fault,"Check Tern road")
+			return
 		"obstacle":
 			if aux:panel.back()
 			else:_pin(panel,c.proposal.obstruction,"Track   /   "+c.proposal.fault)
@@ -466,7 +507,7 @@ func invoke(panel,id:String,aux:bool)->void:
 		"goods":_open(panel,{"id":c.id,"stage":"stops","item":arg,"via":[]})
 		"reset":c.via=[]
 		"confirm":
-			message=d.create(c.id,c.b,c.item,c.via)
+			message=d.create(c.id,c.b,c.item,c.via,c.proposal)
 			if message=="":panel.open("dispatch",{"line":d.lines.keys().back()})
 		"car":
 			if uid not in d.fleet:return
@@ -521,7 +562,13 @@ func invoke(panel,id:String,aux:bool)->void:
 				return
 		"add":message=d.add_vehicle(line.id)
 		"recall":d.recall(line.id)
-		"replace":message=d.reroute(line.id)
+		"replace":_open(panel,{"line":line.id,"stage":"reroute","proposal":d.proposal(line.a,line.b)})
+		"apply_road":
+			message=d.reroute(line.id,[],c.proposal)
+			if message=="":
+				panel.back()
+				panel.tip("Road replaced · paused")
+				return
 		"retire":_open(panel,{"line":line.id,"confirm":true})
 		"remove":
 			message=d.retire(line.id)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Kestrel's survey strip and the six wheel stations, read from the
 ## same samples and suspension contacts that guide the actual vehicle.
+const Trace:=preload("res://scripts/frontier/play/track_log.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const COPPER:=Color("ffb576")
@@ -9,7 +10,8 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var f=b.w.freight
 	if not f.rover:return false
 	var jack:bool=e.id in ["jacks","keel","jack_cycle"]
-	if not jack and (e.id not in ["record","resume","follow"] or f.trail.is_empty()):return false
+	var review:bool=b.context.has("drive_review") and e.id!="review_back"
+	if not jack and not review and (e.id not in ["record","resume","follow","inspect_drive"] or f.trail.is_empty()):return false
 	var status:String=e.readout
 	var ink:=D.NOTE
 	if e.id=="record":
@@ -27,7 +29,11 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var foot:=Rect2(r.position.x,area.end.y+19.,r.size.x,clampf(r.size.y*.125,78.,102.))
 	S.reticle(b,plot,38.)
 	if jack:_support(b,f,plot,side,foot)
-	else:_survey(b,f,plot,side,foot)
+	else:
+		var span:=Vector2i(-1,-1)
+		if review:span=e.details.get("span",b.context.span)
+		elif f.stretch.active():span=Vector2i(f.stretch.first,f.stretch.last)
+		_survey(b,f,plot,side,foot,span)
 	var top:=foot.end.y+22.
 	D.note(b,Rect2(r.position.x,top,r.size.x,r.end.y-top),e.description,24,D.INK)
 	return true
@@ -40,23 +46,31 @@ static func _marker(b,p:Vector2,end:bool)->void:
 		b.draw_rect(Rect2(p-Vector2.ONE*10.,Vector2.ONE*20.),D.MINT)
 		b.draw_rect(Rect2(p-Vector2.ONE*5.,Vector2.ONE*10.),D.DARK)
 
-static func _waypoint(b,f,p:Vector3,area:Rect2,end:bool)->void:
+static func _waypoint(b,f,p:Vector3,area:Rect2,end:bool,join:=false)->void:
 	var w=b.w
-	var id:int=w.works.nearest("terminal",p,40.)
+	var id:int=0 if join else w.works.nearest("terminal",p,40.)
 	var x:=area.position.x+37.
 	var y:=area.get_center().y
 	var span:=area.end.x-x
 	var header:="LAST SAMPLE" if end else "START"
+	if join:header="REJOIN" if end else "LEAVE"
 	var coord:="E %+.0f    N %+.0f"%[p.x,-p.z]
 	_marker(b,Vector2(area.position.x+10.,y-24.),end)
 	D.fit(b,Vector2(x,y-24.),header,21,span,COPPER if end else D.MINT,b.strong)
 	D.fit(b,Vector2(x,y+16.),f.transit.label(id) if id else coord,33,span,D.PAPER,D.TITLE)
 
-static func _survey(b,f,plot:Rect2,side:Rect2,foot:Rect2)->void:
-	var points:Array=f.trail
+static func _survey(b,f,plot:Rect2,side:Rect2,foot:Rect2,span:Vector2i)->void:
+	var trace:Trace=f.trace
+	var join:=span.x>=0
+	var draft:Trace=f.stretch.trace
+	if join:
+		trace=Trace.new()
+		trace.load_path(f.trail.slice(span.x,span.y+1))
+	var points:Array=trace.points
 	var origin:Vector3=points.front()
 	var last:Vector3=points.back()
-	var bounds:Rect2=f.trace.bounds
+	var bounds:=trace.bounds
+	if join and draft.points:bounds=bounds.merge(draft.bounds)
 	var size:=bounds.size.max(Vector2.ONE*8.)
 	var scale:=minf((plot.size.x-98.)/size.x,(plot.size.y-78.)/size.y)
 	var center:=plot.get_center()
@@ -72,7 +86,7 @@ static func _survey(b,f,plot:Rect2,side:Rect2,foot:Rect2)->void:
 		var i:=mini(step,points.size()-1)
 		var p:Vector3=points[i]
 		line.append(offset+Vector2(p.x,p.z)*scale)
-		profile.append(Vector2(f.trace.offsets[i],p.y))
+		profile.append(Vector2(trace.offsets[i],p.y))
 		low=minf(low,p.y)
 		high=maxf(high,p.y)
 	var north:=plot.position+Vector2(27.,37.)
@@ -83,6 +97,15 @@ static func _survey(b,f,plot:Rect2,side:Rect2,foot:Rect2)->void:
 		b.draw_polyline(line,D.MINT,4.,true)
 		for i in range(0,line.size(),maxi(1,ceili(line.size()/15.))):
 			b.draw_circle(line[i],3.8,D.PAPER,true,-1.,true)
+	if join and draft.points.size()>1:
+		var revised:=PackedVector2Array()
+		for p in draft.points:revised.append(offset+Vector2(p.x,p.z)*scale)
+		b.draw_polyline(revised,S.DEEP,8.,true)
+		b.draw_polyline(revised,COPPER,4.,true)
+	if join and b.context.get("point",Vector3.INF).is_finite():
+		var p:Vector3=b.context.point
+		var mark:=offset+Vector2(p.x,p.z)*scale
+		if plot.grow(-15.).has_point(mark):b.draw_circle(mark,12.,D.RED,false,4.,true)
 	_marker(b,line[0],false)
 	_marker(b,line[-1],true)
 	var rig=f.rover
@@ -92,18 +115,18 @@ static func _survey(b,f,plot:Rect2,side:Rect2,foot:Rect2)->void:
 		b.chevron(here,dir,7.,S.DEEP,7.)
 		b.chevron(here,dir,7.,D.LIGHT,3.)
 	var half:=Rect2(side.position,Vector2(side.size.x,side.size.y*.5))
-	_waypoint(b,f,origin,half,false)
+	_waypoint(b,f,origin,half,false,join)
 	half.position.y=half.end.y
 	D.rule(b,half.position,half.size.x,D.STEEL)
-	_waypoint(b,f,last,half,true)
+	_waypoint(b,f,last,half,true,join)
 	var title:="Elevation    /    %+.1f m"%[last.y-origin.y]
 	D.fit(b,foot.position+Vector2.DOWN*16.,title,22,foot.size.x*.5,D.NOTE,b.strong)
-	D.fit(b,Vector2(foot.end.x,foot.position.y+16.),"Drive %02d    /    "%f.trail_id+f.trace.measure(),24,foot.size.x*.48,D.INK,D.TITLE,1.)
+	D.fit(b,Vector2(foot.end.x,foot.position.y+16.),"Drive %02d    /    "%f.trail_id+trace.measure(),24,foot.size.x*.48,D.INK,D.TITLE,1.)
 	D.rule(b,foot.end-Vector2.RIGHT*foot.size.x,foot.size.x,D.RULE)
 	if profile.size()<2:return
 	for i in profile.size():
 		var h:float=(profile[i].y-low)/maxf(.01,high-low)
-		profile[i]=Vector2(foot.position.x+profile[i].x*foot.size.x/maxf(.01,f.trace.length),foot.end.y-8.-h*(foot.size.y-50.))
+		profile[i]=Vector2(foot.position.x+profile[i].x*foot.size.x/maxf(.01,trace.length),foot.end.y-8.-h*(foot.size.y-50.))
 	b.draw_polyline(profile,D.GREEN,3.,true)
 	b.draw_circle(profile[-1],5.,D.ORANGE,true,-1.,true)
 

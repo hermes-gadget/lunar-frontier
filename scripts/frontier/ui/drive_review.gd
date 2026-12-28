@@ -1,0 +1,181 @@
+extends RefCounted
+## Kestrel's load and recorder are available from the cab and on foot.
+const Profile:=preload("res://scripts/frontier/transit/profile.gd")
+const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
+
+static func charge(f)->String:
+	return "%.2f / %.0f kWh"%[f.energy*f.PACK_KWH,f.PACK_KWH]
+
+static func trip(b)->void:
+	var w=b.w
+	var f=w.freight
+	var deck:float=w.pilot.mass(f.cargo)
+	var label:="Deck + trailer" if f.carrier else "Cargo deck"
+	var power:=charge(f)
+	var onboard:="%s   %s / %.0f kg\nTraction   %s"%[label,Gauge.kg_text(deck),f.capacity(),power]
+	b.heading("Trip cargo","Kestrel    /    "+power,[],true)
+	b.row("trip_deck",label,"%s / %.0f kg"%[Gauge.kg_text(deck),f.capacity()],
+		onboard+"\n\nField pack and depot counts are separate. Depots within 22 m of Kestrel are shown below.","Transfer" if not f.driving else "")
+	var nearby:={}
+	for src:Dictionary in w.works.sources(f.rover.position):
+		if src.id in [1,f.vehicle]:continue
+		for key in src.stock:nearby[key]=nearby.get(key,0)+src.stock[key]
+	var keys:Array=f.cargo.keys()
+	for stock:Dictionary in [w.pilot.cargo,nearby]:
+		for key in stock:
+			if key not in keys:keys.append(key)
+	for key in keys:
+		var n:int=f.cargo.get(key,0)
+		var pack:int=w.pilot.cargo.get(key,0)
+		var depot:int=nearby.get(key,0)
+		if n+pack+depot==0:continue
+		var note:="%d aboard   ·   %d pack   ·   %d depot"%[n,pack,depot]
+		var body:="Aboard   %d × %s   /   %s\nField pack   %d\nDepots within 22 m   %d\n\n%s"%[
+			n,w.item(key),Gauge.kg_text(n*w.net.items[key].kg),pack,depot,onboard]
+		b.row("trip_item/"+key,w.item(key),note,body,"Transfer" if not f.driving and n+pack>0 else "")
+
+static func inspect(b)->void:
+	var f=b.w.freight
+	var stop:int=f.trail.size()-1
+	if stop<1:return
+	var road:=Profile.inspect_road(b.w,f.trail)
+	var fault:String=road.get("error","")
+	var point:Vector3=road.get("road_fault",Vector3.INF)
+	if fault=="":
+		var hit:Dictionary=f.transit.road_ahead(road,0.,false,road.length)
+		if hit:
+			fault="%s on road · %.0f m"%[hit.name,hit.at]
+			point=Profile.sample(road,hit.at)
+	var index:=0
+	if point.is_finite():index=f.trace._closest(point,0,stop,false).index
+	var span:=Vector2i(maxi(0,index-2),mini(stop,index+3))
+	if f.stretch.active():span=Vector2i(f.stretch.first,f.stretch.last)
+	var c:={"id":f.vehicle,"drive_review":true,"serial":f.trail_id,"span":span,"fault":fault,"point":point}
+	if not f.stretch.trace.points.is_empty() and not f.recording:c.check=f.stretch.check(b.w,f.trail)
+	b.child("vehicle",c)
+
+static func _metres(f,i:int)->String:return "%.1f m"%f.trace.offsets[i]
+
+static func _length(f,span:Vector2i)->String:
+	return "%.1f m"%(f.trace.offsets[span.y]-f.trace.offsets[span.x])
+
+static func _selector(b,f,span:Vector2i)->void:
+	var end:bool=b.context.pick_end
+	var start:int=span.x+1 if end else 0
+	var limit:int=f.trail.size() if end else span.y
+	b.heading("End marker" if end else "Start marker","Drive %02d    /    from recorded start"%f.trail_id,[],true)
+	for i in range(start,limit):
+		var p:Vector3=f.trail[i]
+		var pair:=Vector2i(span.x,i) if end else Vector2i(i,span.y)
+		var note:="E %+.0f   N %+.0f   H %+.1f m"%[p.x,-p.z,p.y]
+		var detail:="Selected stretch   %s to %s\n%s"%[_metres(f,pair.x),_metres(f,pair.y),note]
+		b.row("anchor/"+str(i),_metres(f,i),note,detail,"Set end" if end else "Set start","",_length(f,pair),b.TEXT,{"span":pair})
+
+static func populate(b)->void:
+	var f=b.w.freight
+	var c:Dictionary=b.context
+	var span:Vector2i=c.span
+	if c.serial!=f.trail_id or span.y>=f.trail.size():
+		b.heading("Drive changed","Kestrel",[],false)
+		b.row("review_back","Return to Kestrel","","Reopen the current drive.","Back")
+		return
+	if c.has("pick_end"):
+		_selector(b,f,span)
+		return
+	var cut=f.stretch
+	var info:="Drive %02d    /    %s – %s"%[f.trail_id,_metres(f,span.x),_metres(f,span.y)]
+	b.heading("Review stretch",info,[],false)
+	if not cut.trace.points.is_empty():
+		var hold:String=c.get("check","")
+		var msg:="Original   %s   /   Re-drive   %s"%[_length(f,span),cut.trace.measure()]
+		if f.recording:
+			b.row("stretch_stop","Recording stretch",msg,"Stop within 3 m of the end marker. Review the joins before accepting.","Stop","Mark end","REC",b.WARN)
+			return
+		var desc:="Copper shows the re-drive. Accept to replace only the marked stretch. Services keep their roads."
+		if hold!="":desc=hold+". The original drive is unchanged."
+		b.row("stretch_apply","Replace stretch",msg,desc,"Accept" if hold=="" else "","Mark end","JOINED" if hold=="" else "ON HOLD",b.OKAY if hold=="" else b.WARN)
+		var retry:String=cut.start_reason(f)
+		b.row("stretch_again","Re-drive again",retry if retry!="" else "At the start","Record over the draft and mark the end. The original drive stays in place.","Re-drive" if retry=="" else "","Mark start")
+	else:
+		var issue:String=c.fault
+		b.row("stretch_check","Road inspection",issue if issue!="" else "Grade and road clear",
+			issue if issue!="" else "Recorded ground and parked vehicles checked. Terminal approaches are checked in Freight.",
+			"Mark problem" if c.point.is_finite() else "Recheck","Recheck" if c.point.is_finite() else "")
+		b.row("stretch_first","Start marker",_metres(f,span.x),"Choose the first sample to keep at the join.","Choose","Mark start")
+		b.row("stretch_last","End marker",_metres(f,span.y),"Choose where the new drive rejoins the original road.","Choose","Mark end")
+		var reason:String=cut.start_reason(f,span.x)
+		b.row("stretch_go","Re-drive stretch",_length(f,span),
+			reason if reason!="" else "Record from here and mark the end. Stop within 3 m of that marker to review.",
+			"Record" if reason=="" else "","Mark start","READY" if reason=="" else "ON HOLD",b.OKAY if reason=="" else b.WARN)
+	b.row("stretch_drop","Keep original","Discard selection and draft","Leave the original drive and all Tern services unchanged.","Discard" if cut.active() else "Back")
+
+static func _pin(b,index:int,end:bool)->void:
+	b.w.pilot.pin={"name":"Re-drive end" if end else "Re-drive start","pos":b.w.freight.trail[index],"stretch":true}
+	b.tip("Marked   /   "+b.w.pilot.pin.name)
+
+static func invoke(b,k:String,aux:bool)->void:
+	var f=b.w.freight
+	var cut=f.stretch
+	var c:Dictionary=b.context
+	if c.serial!=f.trail_id or k=="review_back":
+		b.back()
+		return
+	var span:Vector2i=c.span
+	if k=="stretch_check":
+		if aux or not c.point.is_finite():
+			b.back()
+			inspect(b)
+		else:
+			b.w.pilot.pin={"name":"Road inspection","pos":c.point}
+			b.tip("Marked   /   road problem")
+		return
+	if k.begins_with("anchor/"):
+		var pair:Vector2i=b.current().details.span
+		c.review.span=pair
+		cut.first=pair.x
+		cut.last=pair.y
+		b.query=""
+		b.searching=false
+		b.back()
+		return
+	if not aux and k in ["stretch_first","stretch_last"]:
+		var selector:=c.duplicate()
+		selector.pick_end=k=="stretch_last"
+		selector.review=c
+		b.child("vehicle",selector)
+		b.choose((span.y-span.x-1) if selector.pick_end else span.x)
+		return
+	if aux or k in ["stretch_go","stretch_again"]:
+		if not cut.active():
+			cut.first=span.x
+			cut.last=span.y
+		if aux:
+			var end:=k in ["stretch_last","stretch_stop","stretch_apply"]
+			_pin(b,span.y if end else span.x,end)
+			return
+		var reason:String=cut.begin(f)
+		if reason!="":
+			b.tip(reason)
+			return
+		_pin(b,span.y,true)
+		b.close()
+		b.w.report("Recording stretch","Stop within 3 m of the end marker")
+		return
+	match k:
+		"stretch_stop":
+			f.record()
+			c.check=cut.check(b.w,f.trail)
+			b.rebuild()
+			return
+		"stretch_apply":
+			var reason:String=cut.apply(f)
+			if reason!="":
+				c.check=reason
+				b.tip(reason)
+				b.rebuild()
+				return
+		"stretch_drop":cut.clear()
+		_:return
+	if b.w.pilot.pin.has("stretch"):b.w.pilot.pin={}
+	b.back()
+	b.tip("Drive updated · services unchanged" if k=="stretch_apply" else "Kept original drive")

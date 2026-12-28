@@ -2,6 +2,7 @@ extends RefCounted
 const Returns:=preload("res://scripts/frontier/transit/return_cargo.gd")
 const Swing:=preload("res://scripts/frontier/sim/jack_arc.gd")
 const Trace:=preload("res://scripts/frontier/play/track_log.gd")
+const Stretch:=preload("res://scripts/frontier/play/drive_stretch.gd")
 const MOUNT:=Vector3(0,.94,3.04)
 const ARM:=3.42
 const EYE:=Vector3(0,MOUNT.y,-ARM)
@@ -71,6 +72,7 @@ static func _recording(freight:Dictionary)->bool:
 	if not freight.get("recording",false) is bool or not freight.get("trail",[]) is Array:return false
 	for p in freight.get("trail",[]):
 		if not p is Vector3 or not p.is_finite():return false
+	if freight.has("stretch") and not Stretch.valid(freight):return false
 	if not freight.has("trail_join"):return true
 	if not freight.trail_join is Vector3 or not freight.trail_join.is_finite():return false
 	if not freight.get("recording",false) or freight.get("trail",[]).is_empty():return false
