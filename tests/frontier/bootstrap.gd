@@ -34,7 +34,25 @@ func _initialize():
 		f.store_32(1 if slot=="slot1" else 77)
 		f.store_buffer(PackedByteArray(Array(range(48))))
 		f.close()
-	assert(archive.activate_frontier()==1)
+	var old_bytes:=FileAccess.get_file_as_bytes(Archive.path_for("slot1"))
+	# A failed archive must leave the slot intact across ordinary saves
+	# and send autosaves to another slot. Retry once the path is clear.
+	var obstacle:=Archive.PRE_FRONTIER.trim_suffix("/")
+	for path in [obstacle,Archive.path_for("auto1")]:
+		var file:=FileAccess.open(path,FileAccess.WRITE)
+		file.store_buffer(old_bytes)
+		file.close()
+	assert(archive.activate_frontier()==0)
+	assert(archive.protected_slots.size()==2 and archive.autoslot()=="auto2")
+	assert(not archive.save("slot1",{},"Test","Test") and archive.error.contains("archived"))
+	assert(FileAccess.get_file_as_bytes(Archive.path_for("slot1"))==old_bytes)
+	assert(FileAccess.get_file_as_bytes(Archive.path_for("auto1"))==old_bytes)
+	assert(DirAccess.remove_absolute(obstacle)==OK)
+	assert(archive.activate_frontier()==2 and archive.protected_slots.is_empty())
+	assert(FileAccess.get_file_as_bytes(Archive.PRE_FRONTIER+"auto1.lfc")==old_bytes)
+	var first:=Archive.PRE_FRONTIER+"slot1.lfc"
+	assert(not FileAccess.file_exists(Archive.path_for("slot1")))
+	assert(FileAccess.get_file_as_bytes(first)==old_bytes)
 	assert(FileAccess.file_exists(Archive.path_for("slot2")))
 	assert(archive.activate_frontier()==0)
 	# Restoring old slots between launches has the same effect the second time.
@@ -47,12 +65,15 @@ func _initialize():
 		old.store_buffer(PackedByteArray(Array(range(48))))
 		old.close()
 	assert(Archive.new().activate_frontier()==3)
+	for suffix in ["",".2",".previous",".part"]:
+		assert(FileAccess.get_file_as_bytes(first+suffix)==old_bytes)
 	assert(FileAccess.file_exists(backup) and FileAccess.file_exists(Archive.path_for("slot2")))
 	assert(archive.activate_frontier()==0)
 	var record={"schema":2,"district":3,"seed":55,"next_id":2,"seconds":1.0,"sandbox":false,"unlimited":false,
 		"actor":{"p":Vector3(7800,112,-200),"v":Vector3.ZERO,"yaw":0.0,"pitch":0.0},
 		"pilot":pilot.snapshot(),"geography":{},"hab":{},"industry":{},"construction":{},"freight":{},"port":{},"career":{"era":0}}
 	assert(archive.save("slot1",record,"Test","Order 1"),archive.error)
+	assert(Archive.new().activate_frontier()==0)
 	assert(archive.read("slot1").state==record)
 	record.seconds=2.
 	assert(archive.save("slot1",record,"Test","Order 1"))
@@ -88,7 +109,7 @@ func _initialize():
 		assert(DirAccess.remove_absolute(path)==OK)
 		assert(archive.read(slot).state==record and archive.used_backup)
 	rotation_layouts(archive,record)
-	print("FRONTIER PASS · atomic spending, pilot capacity, rescue, version reset, archive fallback")
+	print("FRONTIER PASS · atomic spending, pilot capacity, rescue, legacy archive, archive fallback")
 	quit()
 
 

@@ -103,9 +103,10 @@ func _ready() -> void:
 		add_child(benchmark)
 		benchmark.begin.call_deferred()
 	else:
-		var reset:=0 if _fixed_region() else archive.activate_frontier()
+		var archived:=0 if _fixed_region() else archive.activate_frontier()
 		_title()
-		if reset:menu.tip("2.0    /    Earlier colonies reset. Settings and bindings retained.",12.)
+		if archive.protected_slots:menu.tip("Earlier saves need a backup. Their slots are protected.",12.)
+		elif archived:menu.tip("Earlier colonies archived in colonies/legacy-1. Settings retained.",12.)
 
 
 func _preferences() -> void:

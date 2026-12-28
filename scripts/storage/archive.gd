@@ -4,6 +4,7 @@ extends RefCounted
 ## resources are never deserialised from a player save. Each slot keeps its
 ## previous valid generation through a failed write or an interrupted rename.
 const FOLDER := "user://colonies/"
+const PRE_FRONTIER := FOLDER+"legacy-1/"
 const MAGIC := 0x4C465231
 const FORMAT := 1
 const MAX_BYTES := 192*1024*1024
@@ -33,6 +34,7 @@ const NAMES := {"slot1":"Manual 01","slot2":"Manual 02","slot3":"Manual 03","slo
 	"auto2":"Autosave 02","auto3":"Autosave 03"}
 var error := ""
 var used_backup := false
+var protected_slots:Dictionary={}
 
 
 static func path_for(slot: String) -> String:
@@ -222,10 +224,11 @@ static func _valid(state: Dictionary) -> bool:
 
 
 func activate_frontier() -> int:
-	# Only retire recognised format-1 saves in the game's fixed slot list.
-	# Unknown files, settings, future formats and expansion backups are left alone.
+	# Keep the inactive edition outside the slot list. A second import of
+	# the same filename must preserve both generations, even on Windows.
 	frontier=true
-	var removed:=0
+	protected_slots.clear()
+	var moved:=0
 	for slot in ALL:
 		for suffix in ["",".previous",".part"]:
 			var path:=path_for(slot)+str(suffix)
@@ -233,8 +236,16 @@ func activate_frontier() -> int:
 			var f:=FileAccess.open(path,FileAccess.READ)
 			if not f or f.get_length()<HEADER or f.get_32()!=MAGIC or f.get_32()!=FORMAT:continue
 			f.close()
-			if DirAccess.remove_absolute(path)==OK:removed+=1
-	return removed
+			var base:=PRE_FRONTIER+path.get_file()
+			var dest:=base
+			var serial:=1
+			while FileAccess.file_exists(dest):
+				serial+=1
+				dest=base+"."+str(serial)
+			if not FileAccess.file_exists(PRE_FRONTIER.trim_suffix("/")) and DirAccess.make_dir_recursive_absolute(PRE_FRONTIER)==OK and DirAccess.rename_absolute(path,dest)==OK:
+				moved+=1
+			else:protected_slots[slot]=true
+	return moved
 
 
 func _accepts(state:Dictionary) -> bool:
@@ -293,6 +304,9 @@ func read(slot: String) -> Dictionary:
 
 func save(slot: String, state: Dictionary, sector: String, order: String) -> bool:
 	error = ""
+	if slot in protected_slots:
+		error="Earlier save could not be archived. Choose another slot."
+		return false
 	var path := path_for(slot)
 	if path.is_empty() or not _accepts(state):
 		error = "Could not validate the colony."
@@ -384,6 +398,7 @@ func autoslot() -> String:
 	var oldest := INF
 	var slot: String = AUTOS[0]
 	for key: String in AUTOS:
+		if key in protected_slots:continue
 		var record := read(key)
 		if error.begins_with("This save needs"): continue
 		if record.is_empty(): return key
