@@ -413,7 +413,9 @@ func observe_entry(w:Node)->void:
 		if float(lock.get("inner",0.))<.95:continue
 		var a:Vector3=w.hab._local(p,prev)
 		var b:Vector3=w.hab._local(p,feet)
-		if b.z<=-5.0:continue
+		# The threshold belongs to the cabin. On the next tick the previous
+		# point would already be outside the chamber, losing this crossing.
+		if b.z< -5.0:continue
 		if absf(b.x)>2.8 or b.y<-.12 or b.y>2.95:continue
 		if a.z>=-5.0:continue
 		var t:float=(-5.0-a.z)/maxf(.0001,b.z-a.z)
