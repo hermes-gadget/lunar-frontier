@@ -49,6 +49,7 @@ var _track_active:="supply"
 var _seat_rects:={}
 var _reveal_pending:=""
 var _links_note:=""
+var _reveal_sig:=""
 
 func invalidate()->void:
 	_sig=[]
@@ -410,12 +411,15 @@ func _reveal_uid(w:Node,bus:Dictionary,uid:int,tracks:Dictionary)->void:
 		for g in tracks[tt]:
 			if str(g.key)==key:t=tt
 	var pages:Array=_track_pages.get(t,[[]])
+	# exact member rows first, so an expanded group reveals the member's page
 	for pi in pages.size():
 		for item in pages[pi]:
 			if item.t=="mem" and int(item.uid)==uid:
 				_tp[t]=pi
 				_track_active=t
 				return
+	for pi in pages.size():
+		for item in pages[pi]:
 			if item.t=="head" and str(item.g.key)==key:
 				_tp[t]=pi
 				_track_active=t
@@ -448,9 +452,12 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 		_reveal_key(w,bus,_reveal_pending,tracks)
 		_reveal_pending=""
 	var node_focus:bool=_focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/pick/") or _focus_id.begins_with("p/expand/")
-	if _focus_id!="" and node_focus:_reveal_focus(w,bus)
-	if _sel!=0 and not node_focus:_reveal_uid(w,bus,_sel,tracks)
-	elif _sel_cluster!="" and not node_focus:_reveal_key(w,bus,_sel_cluster,tracks)
+	var rsig:String="%s|%d|%s" % [_focus_id if node_focus else "",_sel,_sel_cluster]
+	var fresh:bool=rsig!=_reveal_sig
+	if fresh:_reveal_sig=rsig
+	if fresh and _focus_id!="" and node_focus:_reveal_focus(w,bus)
+	if fresh and _sel!=0 and not node_focus:_reveal_uid(w,bus,_sel,tracks)
+	elif fresh and _sel_cluster!="" and not node_focus:_reveal_key(w,bus,_sel_cluster,tracks)
 	_seat_rects={}
 	var xs_cache:={"supply":_track_x("supply",area.position.x),"j":_track_x("j",area.position.x),"load":_track_x("load",area.position.x)}
 	for t in ["supply","j","load"]:
@@ -736,7 +743,7 @@ func _cluster_agg(w:Node,bus:Dictionary,group:Dictionary)->String:
 func _path_edges(w:Node,bus:Dictionary,sel:int)->Dictionary:
 	# The route(s) grid dispatch actually used for this terminal on the last
 	# evaluation; never a graph-connectivity guess.
-	var result:= {"ok":false,"node":"","edges":{},"source":0,"flow":0.,"routes":0}
+	var result:= {"ok":false,"node":"","edges":{},"source":0,"flow":0.,"total":0.,"routes":0}
 	if sel==0:return result
 	result.node=_node_key(w,bus,sel)
 	var grid=w.net.grid
@@ -749,6 +756,7 @@ func _path_edges(w:Node,bus:Dictionary,sel:int)->Dictionary:
 	result.edges=set
 	result.source=int(d.source)
 	result.flow=float(d.flow)
+	result.total=float(d.get("total",d.flow))
 	result.routes=int(d.get("routes",1))
 	return result
 
@@ -961,6 +969,7 @@ func populate_table(b)->void:
 		return
 	if table=="timeline":
 		var n:=_samples_count(s)
+		_cursor=clampi(_cursor,0,maxi(0,n-1))
 		var idxs:Array=[]
 		var step:=60 if s.span<=360 else 360
 		var t:=0

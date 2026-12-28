@@ -482,23 +482,35 @@ func move_focus(dir:Vector2i)->void:
 		elif f>=5 and f<=8:context.face_zone=f-5
 		effect()
 		return
-	if page=="orders" and dir.y!=0 and not rows.is_empty():
+	if page=="orders" and (dir.y!=0 or dir.x!=0) and not rows.is_empty():
+		# 26-spec §3 focus: Up/Down stays in the index (Down reaches Haul),
+		# Right enters the selected detail, Left/Back returns to the same row.
 		var cur:Dictionary=current()
 		var stops:Array=ProgrammeView.next_stops(self,cur) if not cur.is_empty() else []
 		if detail_focus>=0:
-			if dir.y>0 and detail_focus+1<stops.size():
-				detail_focus+=1
+			if dir.x<0:
+				if detail_focus==0:
+					detail_focus=-1
+				else:
+					detail_focus-=1
 				effect()
 				return
-			if dir.y<0 and detail_focus>0:
-				detail_focus-=1
+			if dir.x>0:
+				if not stops.is_empty():detail_focus=mini(stops.size()-1,detail_focus+1)
 				effect()
 				return
-			detail_focus=-1
-		elif dir.y>0 and not stops.is_empty():
+			var nf:=detail_focus+dir.y
+			if nf<0 or nf>=stops.size():
+				detail_focus=-1
+			else:
+				detail_focus=nf
+			effect()
+			return
+		if dir.x>0 and not stops.is_empty():
 			detail_focus=0
 			effect()
 			return
+		if dir.x!=0:return
 		var i:=posmod(selected+dir.y,rows.size())
 		for attempt in rows.size():
 			if not rows[i].details.get("group",false):

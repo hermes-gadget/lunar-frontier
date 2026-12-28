@@ -193,7 +193,10 @@ func power_block(w)->void:
 	verify(b.powerinst._sel==load_id,"Select terminal from topology")
 	if not w.net.grid.dispatch(load_id).is_empty():
 		var path:Dictionary=b.powerinst._path_edges(w,bus,load_id)
+		var dd:Dictionary=w.net.grid.dispatch(load_id)
 		verify(path.get("ok",false) and float(path.flow)>0.,"Highlighted path is the recorded dispatch")
+		verify(absf(float(path.get("total",0.))-float(dd.get("total",dd.flow)))<.001,"Route total carried with flow (%.2f vs %.2f)"%[float(path.get("total",-1.)),float(dd.get("total",dd.flow))])
+		verify(path.get("routes",1)==int(dd.get("routes",1)),"Route count carried")
 	verify(b.powerinst._stops.size()>=4,"Instrument builds focus stops (%d)"%b.powerinst._stops.size())
 	var f0:String=str(b.powerinst._focus_id)
 	b.move_focus(Vector2i.DOWN)
@@ -216,9 +219,12 @@ func power_block(w)->void:
 		await capture("06c-power-expanded")
 		var lpages:Array=b.powerinst._track_pages.get("load",[[]])
 		verify(lpages.size()>1 and int(b.powerinst._tp.get("load",0))==1,"Expanded loads reveal their page (%d pages, page %d)"%[lpages.size(),int(b.powerinst._tp.get("load",0))])
+		var pbefore:int=int(b.powerinst._tp.get("load",0))
 		b.powerinst.page_track("load",1)
-		verify(int(b.powerinst._tp.get("load",0))==2,"Track pager advances the loads track")
+		await wait(6)
+		verify(int(b.powerinst._tp.get("load",0))==pbefore+1,"Track pager advances and holds (reveal does not undo it)")
 		b.powerinst.page_track("load",-1)
+		await wait(4)
 	# Cursor stepping and plot click.
 	b.powerinst._cursor=0
 	var cur_stop:int=int(b.powerinst._stops.find("p/cursor"))
@@ -243,10 +249,13 @@ func power_block(w)->void:
 		b.invoke(str(pick),false)
 		await wait(8)
 		verify(b.page=="grid","Row confirms back to the instrument")
-	# Timeline table.
+	# Timeline table: a cursor pushed past the end must clamp before insertion.
+	b.powerinst._cursor=s.generation.size()+4
+	await wait(4)
 	b.child("loads",{"id":b.powerinst._anchor,"table":"timeline"})
 	await wait(10)
 	if verify(b.page=="loads" and b.context.get("table","")=="timeline","Timeline table opens"):
+		verify(b.powerinst._cursor<s.generation.size(),"Cursor clamps before table insertion (%d < %d)"%[b.powerinst._cursor,s.generation.size()])
 		verify(b.rows.size()>1,"Timeline rows %d"%b.rows.size())
 		verify(str(b.rows[0].name).contains("kW") and str(b.rows[0].name).contains("Served"),"Timeline row names carry units and Served")
 		await capture("06g-power-table")
@@ -294,18 +303,22 @@ func orders_block(w)->void:
 	var rlist:Array=ProgrammeView.next_routes(b,b.current())
 	verify(rlist.any(func(rt):return rt.id=="pack"),"Mars lane includes Pack")
 	verify(not rlist.any(func(rt):return rt.id=="craft"),"Mars lane omits Craft (no field frame default)")
+	b.move_focus(Vector2i.RIGHT)
+	verify(b.detail_focus==0,"Right enters the lane on the selected row")
+	b.move_focus(Vector2i.LEFT)
+	verify(b.detail_focus==-1,"Left from the first stop returns to the same row")
 	b.move_focus(Vector2i.DOWN)
-	verify(b.detail_focus==0,"Down from selected row enters the lane")
+	verify(b.detail_focus==-1 and b.current().details.get("tool",false),"Down from the last objective reaches Haul directly")
 	b.move_focus(Vector2i.UP)
-	verify(b.detail_focus==-1,"Up from the first stop returns to the row")
+	verify(b.detail_focus==-1 and b.current().name=="Supply the Mars transfer","Up returns to the objective row")
 	# Deliberate tool row: detail keeps the objective count header, lane is Compare.
 	b.choose(tool)
 	await wait(6)
 	verify(b.current().details.get("tool",false),"Tool row selected deliberately")
 	verify(ProgrammeView.next_stops(b,b.current())==["next/compare"],"Tool lane only compares")
 	await capture("07b-orders-tool-focus")
-	b.move_focus(Vector2i.DOWN)
-	verify(b.detail_focus==0,"Down enters Compare stop on the tool row")
+	b.move_focus(Vector2i.RIGHT)
+	verify(b.detail_focus==0,"Right enters the Compare stop on the tool row")
 	b.accept("")
 	await wait(10)
 	if verify(b.page=="haul","Compare opens Haul estimate"):

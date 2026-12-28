@@ -189,10 +189,8 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 	var y:=r.position.y
 	var stop:=0
 	var dfocus:=int(b.get("detail_focus"))
-	b.copy(Vector2(x,y+12.),"NEXT STEP",15,D.NOTE,b.strong)
-	y+=25.
-	D.fit(b,Vector2(x,y),e.name,26,r.size.x,D.INK,b.strong)
-	y+=35.
+	b.copy(Vector2(x,y+12.),"NEXT STEP",18,D.NOTE,b.strong)
+	y+=22.
 	var goods:Dictionary=w.career.outstanding()
 	if not goods.is_empty():
 		b.copy(Vector2(x,y),"Remaining shipment",15,D.NOTE,b.strong)
@@ -226,14 +224,16 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 			if dfocus==stop:b.draw_rect(sbox.grow(4.),D.FOCUS,false,2.5)
 			stop+=1
 			D.fit(b,sbox.get_center(),slabel,27,sbox.size.x-24.,D.INK,b.strong,.5)
-		y+=74.
+		y+=78.
 	var rx:=x
 	var routes:Array=next_routes(b,e)
 	if routes.is_empty() and stop==0:stop=0
 	for route in routes:
 		var rlabel:String=route.label
 		var tw:float=maxf(66.,b.measure(rlabel,24,b.strong)+36.)
-		if rx+tw>r.end.x:break
+		if rx+tw>r.end.x:
+			y+=78.
+			rx=x
 		var rid:String="next/"+route.id
 		var rbox:=Rect2(rx,y,tw,66.)
 		b.area(rbox,rid)
@@ -244,7 +244,7 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 		if dfocus==stop:b.draw_rect(rbox.grow(4.),D.FOCUS,false,2.5)
 		stop+=1
 		rx+=tw+12.
-	y+=74.
+	y+=78.
 	D.rule(b,Vector2(x,y),r.size.x,D.RULE)
 	return y-r.position.y+12.
 

@@ -141,8 +141,28 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	if b.hovered=="back":b.draw_rect(back,LIFTED)
 	D.key(b,Vector2(back.position.x+12.,back.get_center().y),"Esc",true)
 	D.fit(b,Vector2(back.position.x+58.,back.get_center().y),"Back",27,56.,TEXT if b.hovered=="back" else SECOND,b.strong,0.,20.)
-	# Face stays stationary x36–756, y126–948.
-	_drawing(b,Rect2(left,126.,720.,822.),m,recipe,duty,face,false)
+	# Face stays stationary. The press sits between two label rails (78 U
+	# each): Feed throat / Dies above, Output tray / Mains feed below.
+	_drawing(b,Rect2(left,204.,720.,666.),m,recipe,duty,face,false,false)
+	var label_names:Array=["Feed throat","Dies","Output tray","Mains feed"]
+	var seat_x:Array=[36.,348.]
+	var seat_y:Array=[126.,870.]
+	var anchors:Array=[Vector2(36.+720.*.30,204.+196.),Vector2(36.+720.*.47,204.+300.),Vector2(36.+720.*.70,204.+486.),Vector2(36.+720.*.24,204.+500.)]
+	for i in 4:
+		var sx:float=float(seat_x[i%2])
+		var sy:float=float(seat_y[i/2])
+		var sbox:=Rect2(sx,sy,300.,66.)
+		var sel:bool=face==i
+		var foc:bool=focus==i
+		var centre:=sbox.get_center()
+		b.line(Vector2(centre.x,sbox.end.y if i<2 else sbox.position.y),anchors[i],Color(SELECTED if sel else EDGE,.9),1.6)
+		b.area(sbox,"face/zone/"+str(i))
+		b.draw_rect(sbox,DEEP)
+		b.draw_rect(sbox,SELECTED if sel else (FOCUS if foc else Color(EDGE,.8)),false,2.5 if (sel or foc) else 1.3)
+		D.fit(b,centre,str(label_names[i]),27,276.,CERAMIC if (sel or foc) else SECOND,b.strong,.5,22.)
+		if foc:
+			b.draw_rect(sbox.grow(3.),Color("0b1316"),false,3.)
+			b.draw_rect(sbox.grow(1.5),FOCUS,false,2.)
 	# --- State and Recipes and orders, y126–192 (66 tall).
 	var bw:=360.
 	var box:=Rect2(right-bw,126.,bw,66.)
@@ -213,7 +233,6 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		var block:=Rect2(colx,by,colw,210.)
 		var selected:bool=face==idx
 		var focused:bool=focus==idx
-		b.area(block,"face/zone/"+str(idx))
 		b.draw_rect(block,PANEL)
 		if selected:
 			b.draw_rect(block,Color(SELECTED,.10))
@@ -571,7 +590,7 @@ func _zone_rows(bk,box:Rect2,block:Dictionary,index:int,wide:bool)->void:
 		bk.draw_rect(abox.grow(3.),Color("0b1316"),false,3.)
 		bk.draw_rect(abox.grow(1.5),FOCUS,false,2.)
 
-func _drawing(b,box:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:int,compact:bool)->void:
+func _drawing(b,box:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:int,compact:bool,hits:=true)->void:
 	var w:Node=b.w
 	var plate:=Rect2(box.position.x,box.position.y+6.,box.size.x,box.size.y-30.)
 	if compact and plate.size.x>plate.size.y*2.2:
@@ -689,13 +708,13 @@ func _drawing(b,box:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:in
 		Rect2(tray.position.x-8.,tray.position.y-6.,tray.size.x+16.,tray.size.y+10.),
 		Rect2(mains.position.x-6.,mains.position.y-4.,mains.size.x+12.,mains.size.y+8.)]
 	for i in regions.size():
-		b.area(regions[i],"face/zone/"+str(i))
+		if hits:b.area(regions[i],"face/zone/"+str(i))
 		if int(b.context.get("face_zone",0))==i:
 			b.draw_rect(regions[i],Color(SELECTED,.8),false,2.)
 	# evenly spaced captions beneath the plate
 	var labels:=["Feed throat","Dies","Output tray","Mains feed"]
 	var cap_y:=plate.end.y+13.
-	if cap_y+16.<b.span.y:
+	if hits and cap_y+16.<b.span.y:
 		var cell:=box.size.x/4.
 		for i in labels.size():
 			var lx:=box.position.x+cell*i
