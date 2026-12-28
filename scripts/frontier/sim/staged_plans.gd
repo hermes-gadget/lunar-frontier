@@ -328,4 +328,3 @@ func commit(w:Node,offer:Dictionary)->String:
 	if pieces:w.on_constructed(pieces)
 	else:w.net_view.refresh(w.camera.position)
 	return ""
-

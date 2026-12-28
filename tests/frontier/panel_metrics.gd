@@ -1,0 +1,49 @@
+extends "res://tests/frontier/interface.gd"
+## Sample the real controls through deferred CanvasItem draws. No PNG is needed.
+
+func sample_panel(label:String)->Dictionary:
+	await process_frame
+	var sample:=_begin_panel_sample(w)
+	await process_frame
+	if sample.scope.surface=="visor":
+		w.visor.queue_redraw()
+		await process_frame
+	return _end_panel_sample(w,sample,label)
+
+func exercise():
+	await cold()
+	seed(48211)
+	if not await fresh():
+		finish()
+		return
+	w=shell.world
+	var landing:=await sample_panel("visor-100")
+	verify(landing.surface=="visor" and landing.coverage.texts=="copy_calls" and not landing.texts.is_empty(),"Landing samples the visor")
+	if not landing.texts.is_empty():
+		verify(landing.texts.count(landing.texts[0])==1,"Consecutive visor redraws measure just the last visible frame")
+	await tap(KEY_I)
+	var pack:=await sample_panel("pack-100")
+	verify(pack.surface=="book" and pack.page=="inventory" and pack.coverage.targets=="book_hit_areas" and not pack.areas.is_empty(),"Open Pack supplies its live targets")
+	verify(pack.texts.any(func(t):return t.s=="Hearth"),"Stack flags identify the current construction job")
+	verify(pack.texts.any(func(t):return t.s=="Suit charge"),"An emergency cell shows live suit charge")
+	await tap(KEY_ESCAPE)
+	verify(not w.book.visible and w.book.page=="inventory" and not w.book.areas.is_empty(),"Closing Pack leaves the stale cache used by the old sampler")
+	w.visor.interface_scale=1.25
+	w.visor.cap_texts.append({"s":"Stale visor text","px":24,"x":20,"y":40,"w":120})
+	var visor:=await sample_panel("visor-125")
+	verify(visor.surface=="visor" and visor.page=="visor" and visor.tab==null and visor.ui_scale==1.25,"Reopened visor uses its own scale and identity")
+	verify(visor.coverage.texts=="copy_calls" and not visor.texts.is_empty() and not visor.texts.any(func(t):return t.s=="Stale visor text"),"Only the current visor draw supplies text")
+	verify(visor.coverage.targets==null and visor.areas.is_empty() and visor.min_target_px==null and visor.targets_offscreen==null,"Visor targets are explicitly unmeasured")
+	var pending:=_begin_panel_sample(w)
+	var undrawn:=_end_panel_sample(w,pending,"undrawn")
+	verify(undrawn.coverage.texts==null and undrawn.texts.is_empty() and not w.visor.capturing,"A queued redraw alone cannot supply geometry")
+	pending=_begin_panel_sample(w)
+	w.book.open("inventory")
+	var changed:=_end_panel_sample(w,pending,"changed")
+	verify(changed.surface=="book" and changed.coverage.texts==null and changed.coverage.targets==null and changed.areas.is_empty(),"A surface change invalidates the sample")
+	w.book.close()
+	await tap(KEY_M)
+	var atlas:=await sample_panel("atlas")
+	verify(atlas.surface=="atlas" and atlas.coverage.texts==null and atlas.coverage.targets==null,"Atlas coverage is explicit")
+	await tap(KEY_ESCAPE)
+	finish()
