@@ -594,8 +594,9 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 				_text_lines[key]=wrap_text(detail,24,width-strip)
 			lines=_text_lines[key]
 	var extra:=maxi(0,mini(lines.size(),5)-1)*29
-	if _cap_h>0. and not top and not corner:y=minf(y,_dock-10.-_cap_h-(98+extra if detail!="" else 68))
-	var box:=Rect2(center.x-width*.5,y,width,98+extra if detail!="" else 68)
+	var boxh:=98+extra if detail!="" else 68
+	if not top and not corner:y=minf(y,_dock-10.-_cap_h-boxh)
+	var box:=Rect2(center.x-width*.5,y,width,boxh)
 	# Urgent notices take the upper-right corner instead of the aim.
 	if corner:box.position=Vector2(span.x-34.-width,30.)
 	_windows.append(box)
