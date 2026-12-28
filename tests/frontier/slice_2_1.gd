@@ -26,12 +26,20 @@ func exercise():
 		await wait(2)
 	if not w.returns.is_empty():
 		var dp:Dictionary=w.returns[0]
+		# First stand off ~15 m so the single focused contact is in view.
+		var away:Vector3=w.actor.position-dp.pos
+		away.y=0.
+		if away.length()<1.:away=Vector3(1,0,0)
+		w.actor.warp(dp.pos+away.normalized()*15.+Vector3.UP*.12)
+		await face(dp.pos+Vector3.UP*.2)
+		await wait(30)
+		await capture("01b-visor-focus")
 		w.actor.warp(dp.pos+Vector3(1.5,0.12,1.5))
 		await face(dp.pos+Vector3.UP*.2)
 		await wait(160)
-		await capture("01b-visor-prompt")
+		await capture("01c-visor-prompt")
 		await wait(30)
-		await capture("01c-visor-prompt-hold")
+		await capture("01d-visor-prompt-hold")
 	await tap(KEY_B)
 	await wait(8)
 	await capture("02-build")

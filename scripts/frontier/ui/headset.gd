@@ -175,6 +175,14 @@ func _heading(azimuth:float)->void:
 		var pos:=Vector2(x+clampf(off,-length,length),74.)
 		if absf(off)>length:chevron(pos,Vector2.RIGHT*signf(off),7.,warn,3.)
 		elif absf(off)>15.:_mark("pin",pos,21.,warn)
+	if not w.focus.is_empty():
+		# One cue for the focused contact, independent of the map pin.
+		var delta_f:Vector3=w.focus.pos-w.actor.position
+		var deg_f:=rad_to_deg(atan2(delta_f.x,-delta_f.z))
+		var off_f:=wrapf(deg_f-azimuth,-180.,180.)*step
+		var pos_f:=Vector2(x+clampf(off_f,-length,length),74.)
+		if absf(off_f)>length:chevron(pos_f,Vector2.RIGHT*signf(off_f),7.,ok,3.)
+		elif absf(off_f)>15.:_mark("pin",pos_f,21.,ok)
 
 func _aux_strip(at:Vector2,mark:String,label:String,tint:Color=CERAMIC,value:=-1.)->void:
 	var height:=43. if value>=0. else 36.

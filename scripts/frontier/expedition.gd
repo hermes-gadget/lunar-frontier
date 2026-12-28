@@ -70,6 +70,9 @@ var caches:={}
 var pulse:=0.
 var returns:=[]
 var readings:={}
+## The one contact the visor follows; set by a scan (nearest) or chosen in the
+## survey list. Retained through the turn until arrival, cancel or a new scan.
+var focus:Dictionary={}
 var prompt:=""
 var detail:=""
 var mining_t:=0.
@@ -566,6 +569,13 @@ func scan()->void:
 		if site.has("seam"):occupied[site.seam]=true
 	returns=geo.nearest(pilot.preferred,actor.position,3,"seam" if wheel.seam else "",occupied)
 	for d in returns:pilot.visited[d.id]=true
+	# Keep the focused contact while it still exists; otherwise follow the nearest.
+	if not focus.is_empty():
+		var still:bool=false
+		for d in returns:
+			if is_same(d.id,focus.get("id")) and d.amount>0:still=true
+		if not still:focus={}
+	if focus.is_empty() and not returns.is_empty():focus=returns[0].duplicate()
 	if career.has("geology"):
 		for find in geo.nearest("",actor.position,2,"rare"):
 			if find.pos.distance_to(actor.position)<350.:
@@ -1092,6 +1102,7 @@ func _physics_process(dt:float)->void:
 		set_pointer(false)
 	_timer-=dt
 	pulse=maxf(0.,pulse-dt)
+	if not focus.is_empty() and (focus.pos.distance_to(actor.position)<6. or focus.get("amount",1)<=0):focus={}
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
 	geo.follow(actor.position,camera.position,works.sites[work.mast].pos if work.mast else Vector3.INF)

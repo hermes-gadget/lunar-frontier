@@ -308,6 +308,7 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,cont
 		s="%03d°   %s"%[Sounding.bearing(to_ore),Sounding.distance(to_ore.length())]
 		var kind:String=Sounding.NAMES.get(contact.kind,"Find")
 		strata=w.item(contact.item)+"  ·  "+kind
+		if contact.has("turn"):strata+="  ·  "+contact["turn"]
 		if echo.get("depth",0.)>=.5:strata+="  ↓%.0f m"%echo.depth
 		wid=maxf(measure(strata,19,strong),measure(s,18,SMALL)+36.)+70.
 	var box:=Rect2(clampf(pt.x-wid*.5,30.,span.x-wid-30.),pt.y+23,wid,58 if strata else 36)
@@ -369,12 +370,16 @@ func _markers()->void:
 			copy(p+Vector2(279.,3.),"%03d°"%posmod(roundi(bearing),360),18,warn,SMALL,1.)
 		else:_marker(pin.pos,pin.name,warn,0,true)
 	if w.pulse>0.:
-		for i in w.returns.size():
-			var p:Dictionary=w.returns[i]
-			# Mineral identifiers are strings. A pinned case or airlock has
-			# a numeric ID and can share the visor with a survey pulse.
-			if p.amount==0 or is_same(p.id,w.pilot.pin.get("id")) or p.id==w._held:continue
-			_marker(p.pos+Vector3.UP*.55,p.name,ok,i,false,p)
+		# One focused contact, with its turn; the rest stay in the survey list.
+		var f:Dictionary=w.focus
+		if not f.is_empty() and f.get("amount",1)>0 and f.pos.distance_to(w.actor.position)>=6. and not is_same(f.id,w.pilot.pin.get("id")) and f.id!=w._held:
+			var fd:Vector3=f.pos-w.actor.position
+			var fdeg:=fposmod(rad_to_deg(atan2(fd.x,-fd.z)),360.)
+			var foff:=wrapf(fdeg-_az,-180.,180.)
+			var c:Dictionary=f.duplicate()
+			c["turn"]=("Turn left %d°" if foff<0. else "Turn right %d°")%absi(roundi(foff))
+			if absf(foff)<=12.:c["turn"]="Straight ahead"
+			_marker(f.pos+Vector3.UP*.55,f.name,ok,0,false,c)
 		if flashes and w.pulse>13.9:
 			var t:=15.-float(w.pulse)
 			draw_arc(center,25+t*400,0,TAU,100,Color(ok,clampf((1.-t)*.6,0.,.6)),2.,true)

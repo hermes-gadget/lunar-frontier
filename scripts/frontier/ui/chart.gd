@@ -146,6 +146,8 @@ func _track(i:int)->void:
 	cursor=i
 	var row:Dictionary=rows[i]
 	w.pilot.pin=row.get("pin",{"pos":row.pos,"name":row.name}).duplicate()
+	# Choosing a survey row also makes it the contact the visor follows.
+	if layer==0 and row.has("pin") and row.pin.has("item"):w.focus=row.pin.duplicate()
 	origin=_xz(row.pos)
 	if layer==1:
 		origin=_xz(row.center)
