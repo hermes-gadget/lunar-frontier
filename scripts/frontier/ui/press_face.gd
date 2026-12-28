@@ -818,13 +818,13 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	# product silhouette above, fill bar, and the live product count.
 	var cnt:int=int(m.stock.get(out_k,0)) if out_k!="" else 0
 	var sil:=Color("a3b1b4") if cnt>0 else Color("42545a")
-	var sc:=Vector2(tray_p.x-8.,tray_p.y-11.)
+	var sc:=Vector2(tray_p.x-8.,tray_p.y-14.)
 	b.draw_colored_polygon(PackedVector2Array([sc+Vector2(-6.,4.),sc+Vector2(0.,-5.),sc+Vector2(6.,4.)]),sil)
 	if cnt>0:
-		D.fit(b,Vector2(tray_p.x+2.,tray_p.y-8.),str(cnt),28,88.,Color("f4f3e9"),b.strong,0.,18.)
-	b.draw_rect(Rect2(tray_p.x-22.,tray_p.y-6.,44.,12.),Color("1b2a30"))
+		D.fit(b,Vector2(tray_p.x+2.,tray_p.y-6.),str(cnt),28,88.,Color("f4f3e9"),b.strong,0.,18.)
+	b.draw_rect(Rect2(tray_p.x-22.,tray_p.y+6.,44.,12.),Color("1b2a30"))
 	if fill>0.005:
-		b.draw_rect(Rect2(tray_p.x-19.,tray_p.y-3.,38.*fill,6.),Color("a3b1b4"))
+		b.draw_rect(Rect2(tray_p.x-19.,tray_p.y+9.,38.*fill,6.),Color("a3b1b4"))
 	var heat_p:=_front_pt(plate,"heat_fins")
 	var hot_frac:=clampf((float(m.heat)-20.)/60.,0.,1.)
 	for i in 5:
@@ -841,6 +841,8 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 		# Small drawn outline around the physical part; hit target meets the floor.
 		var rw:=clampf(fit.size.x*0.16,34.,110.)
 		var rh:=clampf(fit.size.y*0.12,30.,90.)
+		# The output tray outline carries silhouette, count and bar inside it.
+		if k=="output_tray":rh=maxf(rh,64.)
 		var r:=Rect2(p.x-rw*.5,p.y-rh*.5,rw,rh)
 		if k=="fixed_die":
 			# Outline covers both dies: fixed block to the moving block at its
