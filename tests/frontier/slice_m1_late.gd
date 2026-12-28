@@ -142,6 +142,16 @@ func machine_block(w)->void:
 	w.book.back()
 	await wait(6)
 	verify(w.book.page=="station" and w.book.tab==0,"Back restores the face")
+	# Inspect power opens the circuit anchored on this machine (or, when the
+	# grid list omits the machine itself, another terminal on its bus).
+	w.book.accept("face/act/mains")
+	await wait(12)
+	if verify(w.book.page=="grid","Inspect power opens the Power instrument"):
+		var grec:Dictionary=w.book.powerinst._record(w.book)
+		var anchored:int=int(grec.get("anchor",0))
+		verify(anchored==machine or (w.net.machines.has(anchored) and w.net.machines[anchored].bus==m.bus),"Inspect power anchors on machine %d or its bus (anchor %d, anchor bus %d, machine bus %d)"%[machine,anchored,w.net.machines.get(anchored,{}).get("bus",-1),m.bus])
+		w.book.back()
+		await wait(8)
 	w.book.accept("back")
 	await wait(4)
 

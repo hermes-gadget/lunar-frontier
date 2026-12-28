@@ -38,9 +38,13 @@ static func populate(b,id:int)->void:
 static func forecast(b,id:int)->void:
 	var target:int=b.w.net.machines.get(id,{}).get("bus",-1)
 	b.child("grid")
-	for i in b.rows.size():
-		var uid:=int(b.rows[i].id)
-		if b.w.net.machines.get(uid,{}).get("bus",0)==target:
+	# The machine's own terminal first; another terminal on the same bus only
+	# when the grid list does not include this machine.
+	for pass_own in [true,false]:
+		for i in b.rows.size():
+			var uid:=int(b.rows[i].id)
+			if pass_own and uid!=id:continue
+			if not pass_own and b.w.net.machines.get(uid,{}).get("bus",0)!=target:continue
 			b.selected=i
 			b._reveal()
 			return
