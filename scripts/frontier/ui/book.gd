@@ -100,6 +100,9 @@ func design_plan()->void:
 		else:child("plan",{"design":kit.kind,"n":maxi(1,kit._active.size()) if not kit.anchor.is_empty() else 1})
 
 func accept(id:String="",point:=Vector2.ZERO)->void:
+	if page=="outlines" and id.begins_with("cell/"):
+		SitePlans.cell(self,id.substr(5).to_int())
+		return
 	if page=="build" and id=="" and context.has("cost_item"):id="cost/"+str(context.cost_item)
 	if page=="handover":
 		if id.begins_with("less/") or id.begins_with("more/"):
@@ -550,6 +553,9 @@ func intercept(event:InputEvent)->bool:
 	return super.intercept(event)
 
 func move_focus(dir:Vector2i)->void:
+	if page=="outlines" and dir.x:
+		SitePlans.adjust(self,dir.x)
+		return
 	if page=="build" and dir.x and not searching and not lettering.active and not context.has("assign_slot") and current().get("id") in w.works.cards:
 		var keys:Array=w.works.cards[current().id].cost.keys()
 		if keys.is_empty():return
@@ -710,6 +716,9 @@ func review_delivery(site:=0)->void:
 	else:tip("Build Hearth or a depot to deliver")
 
 func populate()->void:
+	if page=="outlines":
+		SitePlans.populate(self)
+		return
 	if page=="change":
 		Change.populate(self)
 		return
@@ -895,6 +904,9 @@ func _research()->void:
 	elif tab==4:science.surveys(self)
 
 func invoke(id:String,aux:bool)->void:
+	if page=="outlines":
+		if not aux:SitePlans.invoke(self,id)
+		return
 	if page=="change":
 		if not aux:Change.invoke(self,id)
 		return

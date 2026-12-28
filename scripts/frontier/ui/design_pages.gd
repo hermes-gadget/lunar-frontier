@@ -150,6 +150,9 @@ func populate(b)->void:
 				b.row("new","Record a design","Select installed pieces","The first selection sets the anchor. Include machines, decks and fixtures to duplicate their layout, recipes and internal links. Materials come from the local site.","Select pieces")
 			elif not w.works.templates:
 				b.row("blueprints","No saved designs","Remote survey","Leave the mast and open the Design library on foot. Record installed pieces, then return here to project the design.","Back to view")
+			for p in w.works.plans.values():
+				var n:int=p.parts.size()-p.built.size()
+				b.row("draft/"+str(p.id),p.name,"%d unfinished    /    %d routes"%[n,p.links.size()-p.wired.size()],"Choose a section to supply. Outlines provide no support, power or pressure.","Review")
 			for i in w.works.templates.size():
 				var plan:Dictionary=w.works.templates[i]
 				var cost:Dictionary=w.works.template_bill(i)
@@ -276,6 +279,8 @@ func _tools(b)->void:
 		if kit.tool=="link" and k=="elevation":action="Raise support"
 		if k=="isolate" and is_inf(w.hab_view._cut):action="Isolate floor"
 		b.row(k,label,props[k],"",action,"Clear" if k=="filter" else "Reset")
+	if kit.tool in ["place","stamp"] and not kit.moving and not w.marking_home and w.era()>=1 and (kit.tool=="stamp" or kit.kind in w.hab.catalog or kit.kind in w.net.cards):
+		b.row("trace","Save outline","Build later in sections","Save this position without spending materials. Add pieces or routes and build from the Design library.","Review")
 	b.row("reset","Reset tool","Restore defaults","Clear offsets and the section cut. Restore default pattern, paint, line and excavation settings. Installed pieces are unaffected.","Reset tool")
 
 static func line_tiers(w)->int:
@@ -415,6 +420,9 @@ func invoke(b,k:String,aux:bool)->void:
 			if k=="lock":
 				b.tip("Commission Hearth first")
 				return
+			if k.begins_with("draft/"):
+				b.SitePlans.open(b,k.get_slice("/",1).to_int())
+				return
 			if aux and k!="new":
 				b.child("template",{"index":int(k),"relay":kit.remote})
 				return
@@ -481,6 +489,7 @@ func invoke(b,k:String,aux:bool)->void:
 			elif k=="first_runs":
 				kit.first_runs=0 if aux else mini(kit.first_runs+1,9999)
 			elif k=="filter" and not aux:b.child("filter",{"kind":kit.kind})
+			elif k=="trace":b.SitePlans.begin(b)
 			elif k=="repeat":
 				kit.repeat_build=not kit.repeat_build
 				b.rebuild()

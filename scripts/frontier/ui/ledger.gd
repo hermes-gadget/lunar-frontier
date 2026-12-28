@@ -21,6 +21,7 @@ var _elapsed:=0.
 var _pad_keys:=0
 const LETTERS:="ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789"
 const Shortcuts:=preload("res://scripts/frontier/ui/shortcuts.gd")
+const SitePlans:=preload("res://scripts/frontier/ui/site_plans.gd")
 const Change:=preload("res://scripts/frontier/ui/change_review.gd")
 const DeliverySheet:=preload("res://scripts/frontier/ui/dispatch_review.gd")
 const OrdersSheet:=preload("res://scripts/frontier/ui/work_order.gd")
@@ -501,7 +502,7 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 		var key:=id.substr(4)
 		if current().get("id","")!=key:return
 		if page=="inventory" and tab==0:return
-		if not _double_click and page not in ["desk","links","earth","change"] and not current().details.get("tool",false):
+		if not _double_click and page not in ["desk","links","earth","change","outlines"] and not current().details.get("tool",false):
 			message=""
 			return
 	if current().is_empty() or current().verb=="":return
@@ -537,7 +538,8 @@ func _draw()->void:
 	amount_area=Rect2()
 	tab_area=Rect2()
 	bar_area=Rect2()
-	if page=="change":Change.draw(self)
+	if page=="outlines":SitePlans.draw(self)
+	elif page=="change":Change.draw(self)
 	elif page=="handover":DeliverySheet.draw(self)
 	elif OrdersSheet.active(self):
 		view.map.hide()

@@ -17,6 +17,7 @@ var guides:=[]
 var access:={}
 var moving:=0
 var repeat_build:=false
+var outlines:=preload("res://scripts/frontier/play/site_outlines.gd").new()
 var tool:=""
 var kind:=""
 var recipes:Array[String]=[]
@@ -82,6 +83,7 @@ const PALE:=Color("ffcf77")
 
 func setup(owner:Node)->void:
 	w=owner
+	add_child(outlines)
 	_signal.shader=preload("res://shaders/field_projection.gdshader")
 	for mesh in [_stroke,_glow]:
 		var part:=MeshInstance3D.new()
@@ -735,6 +737,7 @@ func shortage()->Dictionary:
 	return _proposal.get("receipt",{}).get("missing",{})
 
 func preview(dt:float)->void:
+	outlines.update(w.works,w.camera.global_position)
 	_repeat-=dt
 	_port_grace=maxf(0.,_port_grace-dt)
 	_cooldown-=dt

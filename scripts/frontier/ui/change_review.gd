@@ -16,6 +16,12 @@ static func open_remove(w:Node,ids:Array,undo:=false)->bool:
 static func populate(b)->void:
 	var w:Node=b.w
 	var c:Dictionary=b.context
+	if c.operation=="summary":
+		b.heading(c.name,"",[],false)
+		b.capacity=3
+		b.row("cancel","Back","","","Back")
+		if c.summary.size()>6:b.row("next","More details","","","Next page")
+		return
 	var q:Dictionary=c.quote
 	var move:bool=c.operation=="move"
 	var name:String=w.works.site_name(q.id) if move else "Selected group"
@@ -50,7 +56,7 @@ static func populate(b)->void:
 static func invoke(b,id:String)->void:
 	var w:Node=b.w
 	var c:Dictionary=b.context
-	var q:Dictionary=c.quote
+	var q:Dictionary=c.get("quote",{})
 	if id=="next":
 		c.sheet=posmod(c.get("sheet",0)+1,ceili(c.summary.size()/6.))
 		b.queue_redraw()
