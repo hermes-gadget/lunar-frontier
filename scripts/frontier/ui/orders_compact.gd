@@ -36,12 +36,12 @@ static func _header(b)->void:
 static func _tabs(b)->void:
 	var count:int=b.tabs.size()
 	if count==0:return
-	var width:float=minf(360.,(1860.-12.*float(count-1))/float(count))
+	var width:float=minf(340.,(1860.-20.*float(count-1))/float(count))
 	for i in count:
 		var label:String=str(b.tabs[i])
 		if label=="Current batch":label="Batch"
 		var tid:String="tab/"+str(i)
-		var box:=Rect2(30.+i*(width+12.),160.,width,110.)
+		var box:=Rect2(30.+i*(width+20.),160.,width,110.)
 		b.area(box,tid)
 		if b.tab==i:
 			b.draw_rect(box,D.LIFT)
@@ -77,7 +77,7 @@ static func _detail(b)->void:
 		for i in range(pg_t*per_t,mini(body.size(),(pg_t+1)*per_t)):
 			D.fit(b,Vector2(L+18.,ty),body[i],36,R-L-36.,D.INK,b.strong,0.,30.)
 			ty+=48.
-		var cbtn:=Rect2(R-540.,836.,520.,110.)
+		var cbtn:=Rect2(R-540.,796.,520.,110.)
 		b.area(cbtn,"next/compare")
 		_draw_button(b,cbtn,"Compare",b.detail_focus==0,"next/compare")
 		_footer(b,pages_t>1,"%d–%d of %d"%[pg_t*per_t+1,mini(body.size(),(pg_t+1)*per_t),body.size()])
@@ -165,15 +165,15 @@ static func _footer(b,page:bool,label:String,pages_n:=1)->void:
 	b.draw_rect(obj,D.INK,false,2.)
 	D.fit(b,obj.get_center(),"Objectives",40,420.,D.INK,b.strong,.5,32.)
 	if page:
-		var prev:=Rect2(1560.,940.,110.,110.)
-		var next:=Rect2(1684.,940.,110.,110.)
+		var prev:=Rect2(1550.,940.,110.,110.)
+		var next:=Rect2(1680.,940.,110.,110.)
 		var pg:=int(b.context.get("oc_page",0))
 		_arrow(b,"oc/page/0",prev,pg>0,"◀")
 		_arrow(b,"oc/page/1",next,pg+1<pages_n,"▶")
 		D.fit(b,Vector2(1300.,995.),label,36,240.,D.NOTE,b.strong,1.,28.)
 
 static func _arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
-	b.area(box,id)
+	if enabled:b.area(box,id)
 	b.draw_rect(box,D.PAPER)
 	b.draw_rect(box,D.INK if enabled else D.FAINT,false,2.)
 	D.fit(b,box.get_center(),glyph,44,90.,D.INK if enabled else D.NOTE,null,.5,32.)

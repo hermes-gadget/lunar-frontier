@@ -268,7 +268,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
 	D.fit(b,Vector2(R-240.,74.),("Reserve %s" % _reserve_phrase(w,rec)),36,R-L-260.,SECOND, null,1.,28.)
 	# Row 2 y160–270: horizon tabs + view switches, 110 U high.
-	var sw_items:Array=[["tab/0","Next 6 minutes",440.],["tab/1","Full cycle",360.],["p/sw/0","Network",360.],["p/sw/1","Timeline",360.]]
+	var sw_items:Array=[["tab/0","Next 6 minutes",400.],["tab/1","Full cycle",300.],["p/sw/0","Network",300.],["p/sw/1","Timeline",300.]]
 	var sx:=L
 	for it in sw_items:
 		var id:String=str(it[0])
@@ -281,7 +281,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			b.draw_rect(Rect2(box.position.x,box.end.y-5.,box.size.x,5.),ORANGE)
 		elif b.hovered==id:b.draw_rect(box,Color(EDGE,.7))
 		D.fit(b,box.get_center(),str(it[1]),40,float(it[2])-24.,CERAMIC if on else SECOND,b.strong,.5,32.)
-		sx+=float(it[2])+12.
+		sx+=float(it[2])+20.
 	# Row 3 y290–455: canonical totals (two readable lines).
 	D.fit(b,Vector2(L,330.),_canonical(w,rec),40,R-L,TEXT,b.strong,0.,28.)
 	D.fit(b,Vector2(L,392.),"Reserve %.0f%%  ·  %s"%[s_pct(rec), _reserve_phrase(w,rec)],36,R-L,SECOND, null,0.,28.)
@@ -304,8 +304,8 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		sel_line.append(cur_txt)
 	else:
 		sel_line.append("No terminal selected")
-	D.fit(b,Vector2(L,500.),str(sel_line[0]),40,R-L,SELECTED if _sel!=0 else SECOND,b.strong,0.,30.)
-	if sel_line.size()>1:D.fit(b,Vector2(L,544.),str(sel_line[1]),36,R-L,SELECTED,b.strong,0.,28.)
+	D.fit(b,Vector2(L,494.),str(sel_line[0]),40,R-L,SELECTED if _sel!=0 else SECOND,b.strong,0.,30.)
+	if sel_line.size()>1:D.fit(b,Vector2(L,536.),str(sel_line[1]),36,R-L,SELECTED,b.strong,0.,28.)
 	# Instrument y600–930.
 	if _switch==0:
 		var tracks:=_tracks(w,bus)
@@ -318,7 +318,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			_cp_tp[t]=clampi(int(_cp_tp.get(t,0)),0,maxi(0,pages.size()-1))
 			var page:Dictionary=pages[int(_cp_tp[t])] if not pages.is_empty() else {}
 			# track heading + range
-			D.fit(b,Vector2(x,570.),"%s %d/%d"%[str(c[2]),int(_cp_tp[t])+1,maxi(1,pages.size())],32,cw,SECOND,b.strong,0.,26.)
+			D.fit(b,Vector2(x,572.),"%s %d/%d"%[str(c[2]),int(_cp_tp[t])+1,maxi(1,pages.size())],32,cw,SECOND,b.strong,0.,26.)
 			var seat:=Rect2(x,582.,cw,110.)
 			if not page.is_empty():
 				var g:Dictionary=page.g
@@ -351,8 +351,8 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 					_seat_box(b,ebox,false,ef,b.hovered==("p/expand/"+key))
 					D.fit(b,ebox.get_center(),"Collapse" if expanded else "Expand %d"%g.ids.size(),40,cw-24.,TEXT,b.strong,.5,32.)
 			# pager row y874–984? keep inside 930: arrows 110 at y820? Place at y810.
-			var pv:=Rect2(x,814.,110.,110.)
-			var nx:=Rect2(x+124.,814.,110.,110.)
+			var pv:=Rect2(x,810.,110.,110.)
+			var nx:=Rect2(x+130.,810.,110.,110.)
 			_wide_arrow(b,"p/page/%s/0"%t,pv,int(_cp_tp[t])>0,"◀")
 			_wide_arrow(b,"p/page/%s/1"%t,nx,int(_cp_tp[t])+1<pages.size(),"▶")
 			x+=cw+60.
@@ -370,7 +370,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		b.draw_rect(box,LIFTED if hot2 else DEEP)
 		b.draw_rect(box,Color(EDGE,.9) if not hot2 else FOCUS,false,1.6)
 		D.fit(b,box.get_center(),str(it[1]),40,float(it[2])-24.,TEXT if hot2 else SECOND,b.strong,.5,32.)
-		ax+=float(it[2])+18.
+		ax+=float(it[2])+20.
 	_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"],false)
 
 func s_pct(rec:Dictionary)->float:

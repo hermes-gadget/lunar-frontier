@@ -321,7 +321,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 			b.draw_rect(Rect2(tx,136.,220.,4.),ORANGE)
 		elif b.hovered==tid:b.draw_rect(tbox,Color(EDGE,.7))
 		D.fit(b,tbox.get_center(),tlabel,40,200.,CERAMIC if b.tab==i else SECOND,D.TITLE,.5,34.)
-		tx+=230.
+		tx+=240.
 	var back:=Rect2(right-200.,30.,200.,110.)
 	b.area(back,"back")
 	if b.hovered=="back":b.draw_rect(back,LIFTED)
@@ -372,7 +372,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 	# Instrument pages first (measured), then this zone's wrapped lines.
 	var wrapped:Array=[]
 	for raw in bl.lines:
-		for wl in b.wrap_text(str(raw),34,right-left-40.,b.strong):
+		for wl in b.wrap_text(str(raw),36,right-left-40.,b.strong):
 			wrapped.append(str(wl))
 	var inst:Array=[]
 	var labels:Array=[]
@@ -383,8 +383,16 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		labels.append("Next run %.1f s  ·  %.3f kWh"%[duty.seconds,duty.kwh])
 	labels.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
 	if recipe_line!="":labels.append(recipe_line)
+	var has_cycle:bool=m.progress>0.
+	var stopped:bool=not m.enabled or m.tripped or not m.powered or str(m.get("hold_reason",""))!=""
+	if has_cycle:
+		var frac:float=clampf(m.progress,0.,1.)
+		var secs:float=(1.-frac)*(duty.get("seconds",0.) if not duty.is_empty() else 0.)
+		labels.append(("Cycle held at %d%%"%roundi(frac*100.)) if stopped else "Cycle %d%% · %d s left"%[roundi(frac*100.),roundi(maxf(0.,secs))])
+	else:
+		labels.append("No cycle in progress")
 	for raw2 in labels:
-		for wl2 in b.wrap_text(str(raw2),34,right-left-40.,b.strong):
+		for wl2 in b.wrap_text(str(raw2),36,right-left-40.,b.strong):
 			inst.append(str(wl2))
 	var zone_pages:=maxi(1,ceili(float(wrapped.size())/float(per)))
 	var inst_pages:=maxi(1,ceili(float(inst.size())/float(per)))
@@ -435,7 +443,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 			b.draw_rect(tbox,Color(EDGE,.9) if not th else FOCUS,false,1.8)
 			D.fit(b,tbox.get_center(),str(tool[1]),36,tw-24.,TEXT if th else SECOND,b.strong,.5,28.)
 			if focus==int(tool[2]):b.draw_rect(tbox.grow(3.),FOCUS,false,3.)
-			tx2+=350.
+			tx2+=360.
 	else:
 		var abox:=Rect2(right-560.,fy,560.,110.)
 		var aid:String="face/act/"+str(bl.id)
@@ -446,7 +454,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		D.fit(b,abox.get_center(),bl.action,40,520.,TEXT if ah else SECOND,b.strong,.5,32.)
 		if focus==int(bl.get("idx",5)):b.draw_rect(abox.grow(3.),FOCUS,false,3.)
 		# Visible Tools seat, independent of the action (110 U, 12 U gap).
-		var tbtn:=Rect2(abox.position.x-232.,fy,220.,110.)
+		var tbtn:=Rect2(abox.position.x-240.,fy,220.,110.)
 		b.area(tbtn,"face/pager/tools")
 		var tbh:bool=b.hovered=="face/pager/tools"
 		b.draw_rect(tbtn,LIFTED if tbh else DEEP)

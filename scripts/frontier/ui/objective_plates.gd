@@ -103,11 +103,11 @@ static func _goods(b,r:Rect2,label:String,contents:Dictionary,stock:Dictionary={
 	D.fit(b,r.position+Vector2.DOWN*19.,label,27,r.size.x,D.NOTE,b.strong)
 	# Mars cargo floor: rows are 82 U when there is room, never squeezed below
 	# what their contents need (no overlap between names, counts and rails).
-	var avail:float=maxf(1.,r.size.y-45.)
+	var avail:float=maxf(1.,r.size.y-42.)
 	var h:float=82.
 	for i in contents.size():
 		var key:String=contents.keys()[i]
-		var line:=Rect2(r.position+Vector2.DOWN*(45.+h*i),Vector2(r.size.x,h))
+		var line:=Rect2(r.position+Vector2.DOWN*(42.+h*i),Vector2(r.size.x,h))
 		D.rule(b,line.position,r.size.x)
 		var side:=minf(128.,minf(h-9.,r.size.x*.253))
 		var p:=Vector2(line.position.x+side*.5,line.get_center().y)
