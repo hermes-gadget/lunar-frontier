@@ -329,20 +329,20 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 					b.area(seat,"p/pick/"+str(uid))
 					_rects["p/pick/"+str(uid)]=seat
 					_seat_box(b,seat,_sel==uid,_focus_id=="p/pick/"+str(uid),b.hovered==("p/pick/"+str(uid)))
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),"%03d  %s"%[uid,_kind_name(w,mm.kind)],36,cw-170.,TEXT,b.strong,0.,28.)
-					D.fit(b,Vector2(seat.end.x-14.,seat.position.y+40.),"%d / %d"%[g.ids.find(uid)+1,g.ids.size()],30,150.,SECOND,b.strong,1.,24.)
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),"%.2f kW · %s"%[mm.kw if mm.powered else 0.,("Running" if mm.running else str(mm.status))],32,cw-28.,SECOND, null,0.,26.)
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),"%03d  %s"%[uid,_kind_name(w,mm.kind)],36,cw-28.,TEXT,b.strong,0.,28.)
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),"%.2f kW · %s"%[mm.kw if mm.powered else 0.,("Running" if mm.running else str(mm.status))],32,cw-170.,SECOND, null,0.,24.)
+					D.fit(b,Vector2(seat.end.x-14.,seat.position.y+84.),"%d / %d"%[g.ids.find(uid)+1,g.ids.size()],30,140.,SECOND,b.strong,1.,24.)
 				else:
 					b.area(seat,"p/cluster/"+key)
 					_rects["p/cluster/"+key]=seat
 					var single:bool=g.ids.size()<=1
 					_seat_box(b,seat,(_sel_cluster==key) or (single and _sel==int(g.ids[0])),_focus_id=="p/cluster/"+key,b.hovered==("p/cluster/"+key))
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),_cluster_label(w,g),36,cw-170.,CERAMIC,b.strong,0.,28.)
-					D.fit(b,Vector2(seat.end.x-14.,seat.position.y+40.),"%d / %d"%[int(_cp_tp[t])+1,maxi(1,pages.size())],30,150.,SECOND,b.strong,1.,24.)
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),_cluster_label(w,g),36,cw-28.,CERAMIC,b.strong,0.,28.)
+					D.fit(b,Vector2(seat.end.x-14.,seat.position.y+84.),"%d / %d"%[int(_cp_tp[t])+1,maxi(1,pages.size())],30,140.,SECOND,b.strong,1.,24.)
 					var agg2:=_cluster_agg(w,bus,g)
 					if _sel!=0 and _sel in g.ids and not single and not expanded:
 						agg2+=" · > %03d"%_sel
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),agg2,32,cw-28.,SELECTED if (_sel in g.ids) else SECOND, null,0.,26.)
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),agg2,32,cw-170.,SELECTED if (_sel in g.ids) else SECOND, null,0.,24.)
 				# Expand / Collapse control, 110 high, full column width.
 				if g.ids.size()>1:
 					var ebox:=Rect2(x,690.,cw,110.)
@@ -772,7 +772,11 @@ func _draw_focus(b)->void:
 	var key:String="A" if b.inputs.pad else "Enter"
 	var verbs:= {"p/change":"Change grid","p/terminals":"Open terminal list","p/table":"Open timeline table","back":"Back","p/cursor":"Step forecast","p/sw/0":"Show network","p/sw/1":"Show timeline"}
 	var verb:String=str(verbs.get(_focus_id,""))
-	if verb!="":D.fit(b,Vector2(b.span.x*.026+4.,b.span.y-b.span.x*.026*.62-4.),"D-pad  Focus  \u00b7  %s  %s"%[key,verb],13,600.,SECOND,null,0.,11)
+	if verb!="":
+		if _compact:
+			D.fit(b,Vector2(30.,154.),"%s  Focus  ·  %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],20,700.,SECOND,null,0.,16.)
+		else:
+			D.fit(b,Vector2(b.span.x*.026+4.,b.span.y-b.span.x*.026*.62-4.),"D-pad  Focus  \u00b7  %s  %s"%[key,verb],13,600.,SECOND,null,0.,11)
 
 func _header_static(b,left:float,right:float,y:float,title:String)->void:
 	b.copy(Vector2(left,y+10.),"POWER FORECAST",14,SECOND,b.strong)

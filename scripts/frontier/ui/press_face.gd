@@ -415,12 +415,12 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		lines=wrapped.slice(zp*per,mini(wrapped.size(),(zp+1)*per))
 	var ly:=852.
 	for line in lines:
-		D.fit(b,Vector2(left+18.,ly),str(line),36,right-left-40.,CERAMIC if pg<inst_pages else bl.ink,b.strong,0.,28.)
+		D.fit(b,Vector2(left+18.,ly),str(line),36,right-left-40.,CERAMIC if pg<inst_pages else bl.ink,b.strong,0.,36.)
 		ly+=46.
 	# Footer y940–1050: arrows, zone/Tools label, action or tool seats.
 	var fy:=940.
 	_page_arrow(b,"face/page/prev",Rect2(left,fy,110.,110.),pg>0,"◀")
-	_page_arrow(b,"face/page/next",Rect2(left+124.,fy,110.,110.),pg+1<pages_n,"▶")
+	_page_arrow(b,"face/page/next",Rect2(left+130.,fy,110.,110.),pg+1<pages_n,"▶")
 	var lbl:String=""
 	if pg<inst_pages:
 		lbl="Instrument %d/%d  ·  lines %d–%d of %d"%[pg+1,inst_pages,pg*per+1,mini(inst.size(),(pg+1)*per),inst.size()]
