@@ -139,7 +139,26 @@ func exercise():
 			await capture("01j-seam-hold")
 			key(KEY_E,false)
 			await wait(6)
+		# A seam that needs a machine: the offer names the extractor, not a hold.
+		w.pilot.preferred="ice"
+		w.scan()
+		for i in 240:
+			if not w.returns.is_empty():break
+			await wait(2)
+		if not w.returns.is_empty() and not w.net.hand_mineable(w.returns[0].get("item","")):
+			var ep:Dictionary=w.returns[0]
+			var eb:Vector3=w.actor.position-ep.pos
+			eb.y=0.
+			if eb.length()<1.:eb=Vector3(1,0,0)
+			w.actor.warp(ep.pos+eb.normalized()*6.+Vector3.UP*.12)
+			await face(ep.pos+Vector3.UP*.2)
+			await wait(16)
+			await walk(ep.pos,3.35)
+			await face(ep.pos+Vector3.UP*.48)
+			await wait(16)
+			await capture("01k-extractor-prompt")
 		w.wheel.seam=false
+		w.pilot.preferred="ore"
 	if OS.get_environment("LF_SLICE_VISOR")!="":
 		finish()
 		return

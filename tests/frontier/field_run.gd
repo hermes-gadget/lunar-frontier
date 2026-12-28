@@ -121,6 +121,13 @@ func mine(k:String,amount:int):
 func craft(k:String,count:int):
 	await tap(KEY_C)
 	if k in ["cell","liner","cartridge","regulator"]:await tap(KEY_E)
+	# The bench opens on "For this job": use All recipes when the part is not listed.
+	var listed:bool=false
+	for i in w.book.rows.size():
+		if w.book.rows[i].id=="field_"+k:listed=true
+	if not listed:
+		w.book.accept("tab/1")
+		await wait(4)
 	# Select the recipe, then set its run count exactly: the opening quote is
 	# the useful quantity for the job, not one run.
 	for i in w.book.rows.size():
