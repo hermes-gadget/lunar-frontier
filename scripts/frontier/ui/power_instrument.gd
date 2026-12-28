@@ -871,10 +871,13 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	var cxp:=origin.x+ci*dx
 	b.draw_rect(Rect2(cxp-1.,origin.y-4.,2.,plot.size.y+8.),Color("0b1316"))
 	b.draw_rect(Rect2(cxp-.75,origin.y-4.,1.5,plot.size.y+8.),FOCUS)
-	b.area(Rect2(origin,plot.size),"p/plot")
-	# storage strip
-	var strip:=Rect2(plot.position.x,plot.end.y+26.,plot.size.x,44.)
+	# storage strip: its own 84-U band in the wide layout, part of the same scrub target
+	var strip_h:float=84. if area.size.y>=230. else 44.
+	var strip:=Rect2(plot.position.x,plot.end.y+26.,plot.size.x,strip_h)
 	_strip=strip
+	_plot=Rect2(plot.position.x,plot.position.y,plot.size.x,strip.end.y-plot.position.y)
+	_rects["p/cursor"]=_plot
+	b.area(Rect2(plot.position.x,plot.position.y,plot.size.x,strip.end.y-plot.position.y),"p/plot")
 	if s.capacity>0.:
 		b.draw_rect(Rect2(strip.position,strip.size),Color(PANEL,.7))
 		b.draw_rect(Rect2(strip.position.x,strip.end.y,strip.size.x,1.),Color(EDGE,.8))
