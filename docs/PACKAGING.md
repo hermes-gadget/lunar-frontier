@@ -2,7 +2,9 @@
 
 ## Protect an earlier campaign
 
-Every normal 2.0 launch removes recognised 1.x colony slots, including their `.previous` and `.part` recovery copies. Close both versions before switching. Copy the entire `colonies` folder somewhere outside the game’s data directory and keep the copy there. Restoring a 1.x slot to the shared folder only protects it until the next 2.0 launch. The benchmark opens without consulting colony slots.
+Version 2.1 reads South Pole 2.0 saves. It moves older format 1 slots and their recovery copies into `colonies/legacy-1`, keeping repeated imports under different names. If a move fails the affected slot is protected against writes. The benchmark ignores colony slots.
+
+Close both versions before backing up the entire `colonies` folder. Keep a copy outside the data directory, especially before running an older executable. Version 2.0 removes recognised 1.x slots on launch.
 
 | System | Default location |
 |---|---|

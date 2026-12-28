@@ -34,9 +34,17 @@ Stay at or below 90 kg of cargo. Switch on the pack from the tool wheel or the e
 
 Read **AGL** as the height of your boots above the nearest solid surface below, including a roof or a cave floor. The white tick on the fuel bar marks the reserve needed for landing. Greater height, drift and mass can move that tick well above 12 seconds. Choose a clear patch early. At the mark the pack takes over, slows sideways motion, coasts and brakes for the surface below. A cliff edge, a sudden obstruction or switching off thrust can still cause a hard landing. In unlimited Sandbox, the fuel level stays constant. There is no reserve mark. Land manually.
 
+## Read a work order
+
+**Tab** or **View** opens the current order on foot. Select a row with the mouse, arrows or D-pad. **Enter** or **A** takes the action printed on the row. Move sideways to the tool strip. **Tools** opens the full directory and search. The settlement clock runs while you read. Use Pause to take a break.
+
+Your first order is a parts list for Hearth. Select **Structural frame** to open Craft. One frame takes two iron breccia. Scan from the ingredient, gather at a loose sample and use **C** to return to the recipe. Start a batch and keep exploring. Once the frame is ready, select the part you want next. With two missing ingredients you can scan for either one.
+
+The first Craft tab keeps the relevant parts together. The next tab lists your other unlocked recipes. **Collect missing** previews ingredients in nearby stores. Collect first and confirm the batch separately. In **Build**, one click inspects a design. Click a part to open its recipe. Back returns to the same design.
+
 ## Survey and gather
 
-Open **Field desk → Field manual** for a drawing of any step. Search for a material, a control or a symptom such as a stuck hatch. The **Source**, **Uses** and **Stock** views can take you from an ingredient to a scan, a recipe, a vehicle, a building, a connection or a programme shipment. Back returns to the same drawing.
+Open **Orders → Tools → Field manual** for a drawing of any step. Search for a material, a control or a symptom such as a stuck hatch. The **Source**, **Uses** and **Stock** views can take you from an ingredient to a scan, a recipe, a vehicle, a building, a connection or a programme shipment. Back returns to the same drawing.
 
 Start a search with **/** or **Y**. Try **jump**, **turn left** or **hide HUD** to see that control on its own page. Finish typing before navigating the results. **Enter** or **A** advances the drawing. **X** opens the related tool when available.
 
@@ -48,6 +56,10 @@ If Survey or Put away uses one of the scanner shortcuts, read the active binding
 
 Open **M** or **D-pad up**. The numbers on the visor match the map and its illustrated list. The bars show how clear the return was at the time of the pulse. Intervening ground and a range beyond 1 km each cost one bar. Depth is measured from the surface above the deposit. A clear signal inside a cave can still be far underground.
 
+A pulse fades. Use **[** and **]** to focus a result from the visor. The bearing stays until you reach the deposit, switch results or clear the focus. Your map pin stays independent.
+
+Open the atlas and press **J** or **LT** for the journal. Read radio calls and expedition logs or inspect a search area. Only **Track** replaces your pin. **G** or **RT** creates a named marker. Digital markers are free. A sign or a light uses construction materials. Leave markers at cave turns you want to remember.
+
 Click a marker or select its row with **↑ ↓** or the D-pad and confirm with **Enter** or **A**. Use **← →** to turn the page. Drag the map or move the left stick to pan. The mouse wheel zooms around the pointer. On a pad, zoom with the right stick. Press **F** or click the right stick to fit the view, **C** or **Y** to return to your position and **X** to clear the pin. Use **Q E** or the bumpers to compare caves, power, freight, pressure and sites.
 
 Pick a sector with the mouse or right stick. For one step at a time, use the scroll wheel, arrow keys or D-pad. The numbered keys around the rim jump straight to an option. To confirm before releasing, click or press **Enter** or **A**. Right-click or press **B** to cancel. The field kit wheel uses the same controls.
@@ -56,7 +68,7 @@ The central readout shows how many units are in your pack, how many are stored a
 
 While holding the wheel, press **F** or **Y** to find stored units of the selected mineral. A pulse still looks for workable deposits. If you have already shipped a closer supply, the visor points out the distance to your stock.
 
-**Field desk → Stock finder** also searches manufactured components. Choose a stack to see the locations in distance order. Mark one on the visor, then open the hold in person. A pin saves the location, without reserving goods. Only loose solids in field cases, parked Kestrels, depots and machines appear. Supplies committed to a batch or travelling on a belt remain with the order. The parts planner also has **Find stock** on missing inputs and components.
+**Orders → Tools → Stock finder** also searches manufactured components. Choose a stack to see the locations in distance order. Mark one on the visor, then open the hold in person. A pin saves the location, without reserving goods. Only loose solids in field cases, parked Kestrels, depots and machines appear. Supplies committed to a batch or travelling on a belt remain with the order. The parts planner also has **Find stock** on missing inputs and components.
 
 ### Inventory and cargo
 
@@ -69,7 +81,7 @@ Open the pack with **I** or **D-pad right**. Click a stack to inspect it. Moving
 
 After tracking an order, open **Inventory → Nearby → Collect tracked parts**. Confirm the preview to fill your pack from a parked Kestrel within 10 m, depots within 12 m and cases within 9 m, in that order. The list credits what you carry and reserves space for the field tool. It skips fluids, discoveries and machines. Visit another hold to collect the balance. You can also search **Nearby** by contents, including individual stacks inside mixed cases.
 
-Use **Field desk → Packing list** before a longer trip. Combine buildings and loose supplies, or adapt a list under **Examples**. A second press on the same example fills gaps without doubling the quantities. Use left and right to choose a count, then add or remove it. **Plan parts** prices the combined ingredients. **Track on visor** lets individual workshops propose their share of the job. The list stays in your save even if you track a different job.
+Use **Orders → Tools → Packing list** before a longer trip. Combine buildings and loose supplies, or adapt a list under **Examples**. A second press on the same example fills gaps without doubling the quantities. Use left and right to choose a count, then add or remove it. **Plan parts** prices the combined ingredients. **Track on visor** lets individual workshops propose their share of the job. The list stays in your save even if you track a different job.
 
 For a single outing, choose **One trip → Track once**. The visor follows a copy. Building a listed machine, paying for a run or freight service, fitting a cell or supplying a crew cartridge crosses off the matching entry. A transfer between holds keeps it on the list. **This trip → Plan remainder** shows what is left after each job. **Pack for trip** or **Load trip kit** collects the balance. Choose **End trip** to stop early. You can edit the reusable list at any time.
 
@@ -124,7 +136,7 @@ Move clear of the cutter and engage from the skid. Each completed 8 m stroke cha
 
 ## Pressurise Hearth
 
-Make your structural parts in the portable fabricator. Open it with **C** or **Field kit → Craft**. Adjust the run size with left and right.
+Open **Craft** with **C** or from **Orders**. The suit runs one batch at a time. It works while you move.
 
 | Material to collect | Use |
 |---|---|
@@ -132,13 +144,13 @@ Make your structural parts in the portable fabricator. Open it with **C** or **F
 | 4 dense basalt | Two batches of tiles and stock for seals |
 | 2 silica glass | Combine with remaining basalt for two batches of seals |
 
-You need **four of each finished part**. Look at the recipe yield before choosing the run size. Hearth also uses the three pressure components supplied at landing.
+You need **four of each finished part**. One batch produces one frame or two plates, tiles or seals. Hearth also uses the three pressure components supplied at landing.
 
-Choose Hearth in Build and aim at level terrain. Leave 14 m from the centre of the home to the end of its ramp. If you aim close to your feet, the projector moves the shell out to leave space. Hold Precision to aim directly. Lock the projection to inspect it. A green projection is clear to place.
+Use **Orders → Landing site** to inspect a location before you pay. The projection shows where the ramp meets the ground. A longer approach needs extra material. Accept the displayed price or choose another site. An unsafe entrance blocks the build. If you aim close to your feet, the projector moves the shell out to leave space. Hold Precision to aim directly. Lock the projection to inspect it. A green projection is clear to place.
 
 1. Walk to the panel beside the ramp. Use **E** or **X** to fit the liner, then seat the regulator. You already paid for both when you placed the shell.
 2. Admit the cartridge and watch the pressure rise. Hold pressure for four seconds to prove the seal. The first regulator carries 3 kWh. Connect subsequent homes to the grid or bring an emergency cell. If the test stops, restore power to resume with the air already inside.
-3. Open the outer hatch and walk into the middle of the lock. Cycle again and wait for the inner door. Check the room and suit indicators before entering.
+3. Open the outer hatch and walk into the middle of the lock. Cycle again and wait for the inner door. Walk through the inner doorway. First Breath ends when the suit comes off in the cabin.
 
 Dismantling a paid Hearth can refill one cartridge if at least 300 units remain inside it. Air already sent into extensions stays there. Check the vent warning before you remove a home. Unlimited-material builds return no cartridge.
 
@@ -150,13 +162,17 @@ If you use or lose the initial kit, make a replacement in **Craft → Emergency*
 
 The [process book](RECIPES.md) lists each material’s sources and uses, inputs, cycle times and output per minute. Read the value at the machine for the installed drive speed, power and calibration.
 
-Look for a permanent ore seam. Place a mine, press and depot and give them a source of electricity. The construction menu shows the materials needed for each. Use Connect to attach the electrical leads, then run a belt from the mine to the press and another from the press to storage. Inspect the press and choose the structural frame recipe.
+Open the **Work order** at Hearth or press **Tab** in the field. Choose a machine on the live diagram to see its parts. Find a permanent iron seam for the surface miner. Make the first press with the suit. Two frames, two tiles and one batch of wire take five iron and one basalt. Two wire remain.
 
-A single ore every nine seconds feeds one run of two ore every eighteen seconds. A second machine competing for this supply will slow the first. Watch delivered rates and local buffers before buying a faster belt. Store twelve frames and eight sintered tiles for Foundations. Inspect a depot to make deliveries.
+Run power leads to the miner, press and depot. Run a belt from the miner outlet to the press input, then a second belt from the press to the depot. A miner supplies one iron every nine seconds. A press uses two iron every eighteen seconds for a structural frame. Follow the actual connected route in the diagram.
+
+Foundations counts extraction, **12 machine-made frames** and at least one belt arrival at storage separately. You can ship those same frames. Make eight tiles from basalt in your suit or at a press. Both basalt and the older iron process remain available at the press.
+
+Review the shipment at Hearth or a construction depot. Adjust quantities or exclude a source. Confirm to hand over the selected stock. Partial deliveries stay credited. Later orders let you expand each finished part into ingredients and machines. The plan counts shared stock once and distinguishes incoming parcels from stock you can spend now. Confirm actual jobs at each machine.
 
 ## Work through ridge shadow
 
-Use **Shift clock** to compare the nearest array’s sunlight (gold) and shade (blue) with the solar event in red. Times run from now to the selected interval. The vertical marker shows an expected early stop. A change in load or air supply can interrupt you sooner.
+Look for **Shift clock** in Foundations, at Hearth or under **Orders → Tools**. A ridge-shadow warning in Foundations opens the affected grid. Otherwise the clock shows the nearest array. Compare sunlight (gold) and shade (blue) with the solar event in red. Times run from now to the selected interval. The vertical marker shows an expected early stop. A change in load or air supply can interrupt you sooner.
 
 **Start shift** pauses on a ridge warning. Choose **Grid watch** on the same row to keep working through safe shade. For each affected circuit it projects six minutes using the present load, stored fuel, cable limits, heat and reserve discharge rates. It checks again during prolonged shade. If the outlook fails, a load will drop or a machine will trip, the clock stops. A solar alert, low oxygen or loss of power can still wake you. Press Interact to leave early. You can also use Grid watch while waiting for an order or steady sunlight.
 
@@ -176,9 +192,9 @@ For a longer cut, compare the steady temperatures under **Drive speed**. The est
 
 For **Industrial Independence**, start a cryogen batch on a grid that can sustain 75 kW. [Compare power sources and cooling](#qualify-the-industrial-grid) before expanding the workshop.
 
-Find the tunnel tool under **Field desk → Excavation** or hold Field kit and select **Excavate**. Aim for the seam with the scanner and adjust the width, grade and length before cutting.
+Find the tunnel tool under **Orders → Tools → Excavation** or hold Field kit and select **Excavate**. Aim for the seam with the scanner and adjust the width, grade and length before cutting.
 
-For a longer wait, move indoors and open **Field desk → Shift clock → Until steady sunlight**. The clock stops for hazards, low oxygen or a lost load. Read the warning and start another shift when you're ready.
+For a longer wait, move indoors and open **Orders → Tools → Shift clock → Until steady sunlight**. The clock stops for hazards, low oxygen or a lost load. Read the warning and start another shift when you're ready.
 
 If a distant machine loses power repeatedly, the first cut stops your shift. The clock lists the affected sites and groups further cuts at those machines until each has had two minutes of steady service or you return within 120 m. Use **Remote power alerts → Alert again** to restore those warnings immediately. Oxygen, nearby power failures and your room's life support still interrupt a shift.
 
@@ -190,7 +206,7 @@ Lock the projection with **G** or **RB**. The rotate buttons change height while
 
 Open **Tool options** to inspect the profile and offsets. The tunnel section shows rise or drop over its full length. The end view shows clearance against a suited operator. Select **Undo last build** to see which installation or line will come out and what you will get back.
 
-During a connection, choose a compatible source first. Aim at open ground to add a support or at a compatible port to finish the run. The projection shows the actual bend. For a tunnel, follow the grade arrow and check the rise or drop before cutting.
+During a connection, choose a compatible source first. Use Survey to add a bend on open ground. A brief slip off a port keeps the terminal selected. Confirm at a compatible destination. The projection shows the actual bend. For a tunnel, follow the grade arrow and check the rise or drop before cutting.
 
 Lay a deck, fit a wall to its edge and attach a second deck to the top of that wall. Stairs rise by a full 4 m storey. Keep their foot and landing clear and put storage on the upper level. Select a vertical conveyor when the climb is too steep for a belt. Choose the press as its source and storage as its destination. Give the depot power too.
 
@@ -237,7 +253,7 @@ In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Noo
 
 When moving furniture, leave space for a specialist to stand at the new location. Keep the pressure collars clear. If a resident is in the footprint, hold the projection steady and give them time to walk around it. A blocked aisle can keep an otherwise powered room out of service. Check **Programme → Crew** after the change.
 
-Open **Field desk → Research**. Each technology lists its work station, era and missing parts. Choose **Plan parts** to price it and track the components on the visor. Switch between field recipes and factory production in the bill. Once you have the goods at a powered, breathable station, choose **Install**. The workbench in Hearth or the research wing can fit Geology. Its optics extend the survey to cave openings and underground discoveries.
+Open **Orders → Tools → Research**. Each technology lists its work station, era and missing parts. Choose **Plan parts** to price it and track the components on the visor. Switch between field recipes and factory production in the bill. Once you have the goods at a powered, breathable station, choose **Install**. The workbench in Hearth or the research wing can fit Geology. Its optics extend the survey to cave openings and underground discoveries.
 
 ### Work with field discoveries
 
@@ -263,9 +279,17 @@ For the wheel, hold **D-pad left** outside placement. You can also hold the fiel
 
 With the wheel open, switch sets with **LT** or **RT**. Click the left stick to edit the selected set. The practice dial in the Build chapter of the field manual leaves your shortcuts unchanged.
 
+## Plan a site
+
+The projector aligns near fittings. Hold Precision to release the snap. Ordinary machines return you to interaction after placement. Enable **Repeat placement** in Tool options for a series. To change an installed machine, select Move, rotate or reposition it and check the list of rerouted and disconnected lines before confirming.
+
+For a row, filled area or perimeter, set two corners and review the dimensions. Inspect unsupported panels. Compare priced footings with a separate cut-and-fill pass. Grading changes the ground and needs its own confirmation.
+
+**Save outline** records a drawing without withdrawing materials. Combine structures, equipment and routes in a site plan. Review the cost and build a supplied section at a time. An outline supplies no support, collision, air or power. Use **Seal analysis** to inspect openings, air volume and pump load before building a breathable hall. An ordinary hall remains in vacuum.
+
 ## Repeat a build
 
-Open **Field desk → Design library → Record a design**. Select each installed piece with Interact and tap Survey to review the selection. The first piece sets the handle. Even if you start upstairs, the lower support snaps to the ground. Include machines, decks, signs and their internal lines. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.
+Open **Orders → Tools → Design library → Record a design**. Select a volume or a single floor, then add or remove individual pieces. Tap Survey to review the connections. The first piece sets the handle. Even if you start upstairs, the lower support snaps to the ground. Include machines, decks, signs and their internal lines. Vehicles, seam equipment, stored goods, process heat and fitted discoveries stay behind.
 
 Open a saved drawing in the library. The cross marks the handle. Gold marks power, green shows belts and blue shows pipes. Hollow circles take input. Filled circles supply output or power. Choose **Manage** to name the design or inspect every external connection. The library keeps recipes, load priorities, filters and depot limits.
 
@@ -273,7 +297,7 @@ Use **P** or click the right stick to see the materials plan. Choose a quantity 
 
 ### Build from a survey mast
 
-Choose **Field desk → Settlements → Masts**. Mark a mast to find it on foot. **Local view** works within 36 m of a powered mast. Move to pan, look to orbit, jump to rise and use Precision to lower the view. Press **V** or **D-pad down** to return to your boots.
+Choose **Orders → Tools → Settlements → Masts**. Mark a mast to find it on foot. **Local view** works within 36 m of a powered mast. Move to pan, look to orbit, jump to rise and use Precision to lower the view. Press **V** or **D-pad down** to return to your boots.
 
 For **Remote view**, visit the mast within 16 m and research Robotics. Supply a powered depot within 22 m of the mast. Return to a breathable room and open the mast from Settlements. The supply sheet lists each depot and the stock there. A disconnected camera offers the next useful action, such as checking the local grid.
 
@@ -329,7 +353,7 @@ When a part is still in production, the source list can show the machine and its
 
 Open a depot's **Intake limits** to cap a material, pause new intake or lift the restriction. Use the D-pad, arrows or the on-screen controls to set an exact count. An existing pile can be larger than the new cap. Parcels already on the conveyor may still arrive. The limit is copied into a blueprint.
 
-Open **Field desk → Power forecast**. The orange line shows steady demand with line loss. Green shows generation and blue shows the percentage remaining in active banks. Red time bands mark loads that would be disconnected if current requests continued. Forecasts include terrain, storms, wire capacity, priority, available reactants and discharge limits. New recipes and deliveries can change the result. Check **Equipment** for individual stations.
+Open **Orders → Tools → Power forecast**. The orange line shows steady demand with line loss. Green shows generation and blue shows the percentage remaining in active banks. Red time bands mark loads that would be disconnected if current requests continued. Forecasts include terrain, storms, wire capacity, priority, available reactants and discharge limits. New recipes and deliveries can change the result. Check **Equipment** for individual stations.
 
 **Shift clock → Until tracked order is ready** waits for all finished goods in local construction stock. It stops for lost service, a forecast warning, oxygen at 30%, a heat trip or 35 seconds without progress. A pressure circuit can switch to its own cell during a shift. The clock stops when the cell drops below two minutes at the current load. If you resume on low backup, losing air plant power will still stop the clock. Check nearby machine outputs and conveyor status when a job stalls.
 
@@ -516,7 +540,7 @@ Open **Spaceport → Launch Harrier → Check hold** to see every launch require
 
 Build a Harrier pad on level ground with a clear sky. Keep the integration hall, mission control, supply depot and separate cryogenic tanks within 110 m of the pad. The pad draws 20 kW even when idle. Inspect any of the three flight buildings in person and choose **Power and service** to open its breaker during shade. Restore all three before loading.
 
-Check the pad temperature and forecast on **Field desk → Spaceport**. A thermal trip at 90 °C stops ground service. It resets automatically below 45 °C. Fit a powered radiator on the same grid if the sustained temperature is too high.
+Check the pad temperature and forecast on **Orders → Tools → Spaceport**. A thermal trip at 90 °C stops ground service. It resets automatically below 45 °C. Fit a powered radiator on the same grid if the sustained temperature is too high.
 
 Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. The final five-minute crew watch starts when all Gateway objectives are complete. Keep the three crew supplied until departure.
 
@@ -559,7 +583,7 @@ Each fully paid flight, starting with the Mars delivery, opens a new attempt on 
 | Lock projection or add a waypoint | G | RB |
 | Adjust tool | Q | LB |
 | Back | Right click or Esc | B |
-| Field desk | Tab | View |
+| Orders | Tab | View |
 | Inventory outside placement | I | D-pad right |
 | Map | M | D-pad up |
 | Hide or show the visor, change survey, driving or flight camera | V | D-pad down |

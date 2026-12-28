@@ -1,5 +1,9 @@
 # Asset register
 
+## South Pole 2.1
+
+The five Survey calls in `assets/audio/radio/survey_*.ogg` use original scripts and synthetic speech created with OpenAI Sound. The takes were filtered for the radio and levelled before conversion to Ogg Vorbis. [Watch channel](../scripts/audio/watch_channel.gd) contains the matching subtitles. The order diagrams reuse the project’s equipment plates, design contact sheet and material illustrations.
+
 ## Expansion 2.0
 
 | Family | Original source and runtime |

@@ -8,13 +8,15 @@ Start with a pressure suit and a one-way landing pod. Choose where to live, mine
 
 [Gameplay gallery](docs/GALLERY.md) · [First Breath film](docs/FOOTAGE.md) · [Native builds](docs/PACKAGING.md) · [Campaign log](docs/CAMPAIGN_QA.md) · [Benchmarks](docs/BENCHMARK.md)
 
-## Expansion 2.0 • South Pole
+## South Pole 2.1 • Development build
 
-Lunar Frontier is an original offline, single-player Godot game for Linux and Windows PCs. The expansion replaces the earlier five-order campaign with a new region, five landing sites, a manual start, modular pressure habitats, player-built production lines and repeat tanker service. Check the [playable systems and their limits](docs/RELEASE_SCOPE.md) and the [build verification report](docs/RELEASE_QA.md).
+Lunar Frontier is an original offline, single-player game for Linux and Windows. Choose one of five landing districts, prospect for minerals, build a pressurised home and design the supply lines that will fuel the Mars departure. The region spans 16 × 16 km.
+
+This branch adds a live work order, illustrated recipes, site plans, equipment relocation, a field journal and flight checklists. See [the new controls](docs/FRONTIER.md) and [current verification](docs/QA.md). The [previous release report](docs/RELEASE_QA.md) covers 2.0.
 
 Use the [offline process book](tools/line_book/README.md) to work out a line's ingredients, machines, power and transport. The [flight log](tools/flight_log/README.md) follows a recorded colony through the ending. It includes the unmodified saves and a Linux helper to try a checkpoint in a fresh temporary profile.
 
-**Every normal 2.0 launch removes recognised 1.x colony slots and their recovery copies.** Before switching versions, close the game and back up the [colonies folder](docs/PACKAGING.md#protect-an-earlier-campaign) outside the game’s data directory. Settings and bindings carry over. Use a separate profile to keep the earlier edition playable alongside the expansion.
+**Returning players can continue a 2.0 colony.** Version 2.1 archives recognised 1.x slots and recovery files in `colonies/legacy-1`. See [save locations](docs/PACKAGING.md#protect-an-earlier-campaign). To try a fresh profile without touching your normal saves, run the following commands from the project directory.
 
 ```sh
 export LF_PROFILE="$(mktemp -d /tmp/lf-new-XXXXXXXX)"
@@ -26,11 +28,13 @@ tools/lf
 
 The landing chart and list select the same five sites. Confirm the district on the landing button. **Settings → Graphics** has Low through Ultra presets. Use **Accessibility** for readability and motion, and **Bindings** to change keyboard, mouse and controller inputs.
 
-Choose **New expedition → Campaign** and a landing district. The pod cannot supply power, air or materials. Hold **G** or **RB** and select a mineral, then release to pulse the scanner. Tap to rescan. Hold **E** or **X** at a sample to mine it. Collect iron breccia, dense basalt and silica glass. Use **C** or **Field kit → Craft** to produce frame sections, plates, seals and tiles. Use **B** or **Y** to project Hearth. Leave space for its access ramp.
+Choose **New expedition → Campaign**. The pod is spent. Press **Tab** to open First Breath. Select the frame to open its recipe, then scan for iron breccia. Hold **E** or **X** at a sample. As soon as you have two iron, open **Craft** with **C** and make one frame. You can keep mining while it runs.
+
+Choose the next part in **Orders**. Click a design in **Build** to inspect it, then select any required part for its recipe. **Place** starts the projection. Mark a site for free or wait until you have the kit. Check the ramp and the price of any extra tread before committing.
 
 At the striped ramp, fit the liner, seat the regulator and run the pressure test with **E** or **X**. Open the outer hatch, stand in the chamber and cycle again. **Inventory → Equipment → Return on foot** gives a walking estimate and lets you mark a usable entrance.
 
-Use the scanner’s **Seams only** mode to choose a permanent mine. Build a power supply and a press, connect their ports and watch the first automated frames arrive at the depot. The field desk shows what the settlement needs next.
+Use the scanner’s **Seams only** mode to choose a permanent mine. Build a power supply and a press, connect their ports and watch the first automated frames arrive at the depot. Orders shows the working line and the delivered quantities separately. Hand over stock at Hearth or a depot.
 
 ## Development
 

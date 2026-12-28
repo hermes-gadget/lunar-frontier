@@ -159,22 +159,21 @@ def manuals(folder, platform, revision):
         saves = r"%APPDATA%\Godot\app_userdata\Lunar Frontier"
         safe = f"{exe} -- --safe-video"
     (folder / "README.txt").write_text(f"""LUNAR FRONTIER
-South Pole   /   2.0   /   {platform} x86-64
+South Pole   /   2.1   /   {platform} x86-64
 
 Extract this entire folder before playing. Keep LunarFrontier.pck beside the launcher.
 {start}
 
-Returning from the lander campaign? Close the game and copy the colonies folder
-to a separate location before switching versions. Every normal 2.0 launch
-removes recognised 1.x saves and their recovery copies from the game slots.
-Your settings and South Pole saves are kept. See the data location below.
+South Pole 2.0 colonies and settings carry over. Earlier 1.x saves move to
+colonies/legacy-1. Keep a separate backup before switching editions.
 
 Choose New expedition, a mode and one of five landing districts. In Campaign
-the pod is spent. Survey a place for Hearth and collect the first materials.
-Hold G or RB to select a mineral. Release to scan. Use E or X to gather.
-C opens the portable fabricator. B or Y opens Build. I or D-pad right opens
-your pack. The field desk is on Tab or View and the map on M or D-pad up.
-Escape or Menu pauses. F5 makes a quick save.
+the pod is spent. Open Orders with Tab or View. Choose Structural frame to
+read the recipe and scan for iron. Hold E or X at a surface sample. With two
+iron, use C or Orders > Craft to make a frame. You can walk while it runs.
+B or Y opens Build. Select a design to inspect its parts. Choose Place when
+ready. I or D-pad right opens your pack. M or D-pad up opens the map.
+Escape backs out of a tool or pauses in the field. F5 makes a quick save.
 
 Guide/FRONTIER.md covers controls, your first airlock, power, freight and flight.
 Guide/RECIPES.md lists batch sizes, power demand and production per minute.
