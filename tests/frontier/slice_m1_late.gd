@@ -374,17 +374,14 @@ func orders_block(w)->void:
 			crew_idx=i
 			break
 	if crew_idx>=0:
-		var orig:String=str(b.rows[crew_idx].readout)
-		b.rows[crew_idx].readout="OPEN"
 		b.choose(crew_idx)
-		await wait(4)
+		b.rows[crew_idx].readout="OPEN"
 		var cstops:Array=ProgrammeView.next_stops(b,b.current())
 		verify(cstops.size()>0 and cstops[0]=="next/primary","Custom crew row exposes a primary stop")
 		b.detail_focus=0
 		b.accept("")
 		await wait(8)
 		verify(b.page=="orders" and b.tab==4,"Lane primary invokes the crew row verb (Crew tab)")
-		b.rows[crew_idx].readout=orig
 		b.change_tab(-4)
 		await wait(6)
 	b.close()
