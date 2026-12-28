@@ -796,9 +796,10 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	# --- state cues drawn over the render at their anchors
 	var running:bool=bool(m.running) and bool(m.powered)
 	var die_p:=_front_pt(plate,"fixed_die")
+	var mov_p:=_front_pt(plate,"moving_die")
 	var gap:=0. if running else 9.
-	b.draw_rect(Rect2(die_p.x-30.,die_p.y+10.,24.,14.),Color("26353b"))
-	b.draw_rect(Rect2(die_p.x+6.,die_p.y+10.+gap,24.,14.),Color("26353b"))
+	b.draw_rect(Rect2(die_p.x-12.,die_p.y-7.,24.,14.),Color("26353b"))
+	b.draw_rect(Rect2(mov_p.x-12.,mov_p.y+gap-7.,24.,14.),Color("26353b"))
 	var br_p:=_front_pt(plate,"breaker")
 	b.draw_rect(Rect2(br_p.x-16.,br_p.y-9.,32.,18.),Color("1b2a30"))
 	b.draw_rect(Rect2(br_p.x-11.,br_p.y-(7. if m.enabled else -3.),22.,5.),Color("d9d7cb") if m.enabled else Color("c96a4a"))
@@ -807,12 +808,12 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	for k in recipe.get("outputs",{}):
 		out_k=str(k)
 		break
-	var fill:float=0.06
+	var fill:float=0.
 	if out_k!="":
-		fill=clampf(float(m.stock.get(out_k,0))/maxf(1.,float(recipe.outputs[out_k])),0.06,1.)
-	elif running:fill=0.35
+		fill=clampf(float(m.stock.get(out_k,0))/maxf(1.,float(recipe.outputs[out_k])),0.,1.)
 	b.draw_rect(Rect2(tray_p.x-34.,tray_p.y+18.,68.,12.),Color("1b2a30"))
-	b.draw_rect(Rect2(tray_p.x-31.,tray_p.y+21.,62.*fill,6.),Color("a3b1b4"))
+	if fill>0.005:
+		b.draw_rect(Rect2(tray_p.x-31.,tray_p.y+21.,62.*fill,6.),Color("a3b1b4"))
 	var heat_p:=_front_pt(plate,"heat_fins")
 	var hot_frac:=clampf((float(m.heat)-20.)/60.,0.,1.)
 	for i in 5:
@@ -821,16 +822,24 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	# --- four zone regions anchored on the plate
 	var keys:=["feed_throat","fixed_die","output_tray","mains"]
 	var regions:Array=[]
+	var hit_regions:Array=[]
+	var fit:=_front_fit(plate)
+	var min_hit:=110. if compact else 66.
 	for k in keys:
 		var p:=_front_pt(plate,k)
-		var rw:=clampf(plate.size.x*0.26,80.,220.)
-		var rh:=clampf(plate.size.y*0.20,66.,170.)
+		# Small drawn outline around the physical part; hit target meets the floor.
+		var rw:=clampf(fit.size.x*0.16,34.,110.)
+		var rh:=clampf(fit.size.y*0.12,30.,90.)
 		var r:=Rect2(p.x-rw*.5,p.y-rh*.5,rw,rh)
-		r=r.intersection(Rect2(plate.position+Vector2(2.,2.),plate.size-Vector2(4.,4.)))
 		regions.append(r)
+		var hw:float=maxf(r.size.x,min_hit)
+		var hh:float=maxf(r.size.y,min_hit)
+		hit_regions.append(Rect2(p.x-hw*.5,p.y-hh*.5,hw,hh))
 	for i in regions.size():
-		if hits:b.area(regions[i],"face/zone/"+str(i))
-		if face==i:b.draw_rect(regions[i],Color(SELECTED,.9),false,2.)
+		if hits:b.area(hit_regions[i],"face/zone/"+str(i))
+		if face==i:
+			b.draw_rect(regions[i],Color(SELECTED,.9),false,2.)
+			b.draw_rect(hit_regions[i],Color(SELECTED,.22),false,1.)
 	# --- captions beneath the plate with leaders to their anchors
 	var labels:=["Feed throat","Dies","Output tray","Mains feed"]
 	var cap_y:=plate.end.y+13.
