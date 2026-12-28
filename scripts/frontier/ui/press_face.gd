@@ -63,7 +63,8 @@ func draw(b)->void:
 	if focus<4:face=focus
 	b.context.face_zone=face
 	b.context.face_focus=focus
-	var compact:bool=span.x<1120. or span.y<640.
+	var phys:Vector2=Vector2(b.get_window().size)
+	var compact:bool=phys.x<1120. or phys.y<640.
 	var title:String=w.works.site_name(id)+"  ·  %03d"%id
 	var y:=top+22.
 	# Identity band: Back, subject, tabs.

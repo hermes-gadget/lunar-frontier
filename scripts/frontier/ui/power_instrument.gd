@@ -184,7 +184,8 @@ func draw(b)->void:
 		return
 	var bus:Dictionary=rec.bus
 	var s:Dictionary=rec.s
-	var compact:bool=span.x<1120. or span.y<640.
+	var phys:Vector2=Vector2(b.get_window().size)
+	var compact:bool=phys.x<1120. or phys.y<640.
 	y=_header(b,w,left,right,y,bus,rec)
 	y=_totals(b,w,left,right,y,rec)
 	var remaining:=span.y-y-mrg*.6-8.
