@@ -104,7 +104,13 @@ func _route()->bool:
 		if not await target(arrival):return false
 		if not verify(kit.problem=="" and Readout.link_keys(w.controls,kit)[0][1]=="Connect","Snap to a valid second terminal"):return false
 		verify(kit.title.contains(kit.port_label(departure)+" ↔ "+kit.port_label(arrival)),"Show both ends of the live cable before purchase")
+		if images:
+			w.visor.cap_texts.clear()
+			w.visor.capturing=true
 		await capture("12-power-link")
+		if images:
+			w.visor.capturing=false
+			verify(w.visor.cap_texts.any(func(t):return t.s.contains(kit.port_label(departure)+" ↔ "+kit.port_label(arrival))),"Both ends fit the visible label")
 		await _trigger(JOY_AXIS_TRIGGER_RIGHT,1.)
 		await _trigger(JOY_AXIS_TRIGGER_RIGHT,0.)
 		verify(not kit.start and w.net.links.values().back().b==arrival,"Commission using the trigger")

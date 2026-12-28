@@ -83,7 +83,10 @@ func radio(text:String,seconds:=5.)->void:
 
 func _process(dt:float)->void:
 	if receipt_left>0. and showing_receipt():receipt_left=maxf(0.,receipt_left-dt)
-	duration=maxf(0.,duration-dt)
+	# Tool readouts retain the immediate verdict. Show any separate notice
+	# after the radio finishes rather than counting down an invisible label.
+	if not (w and radio_t>0. and subtitles and w.work.tool!=""):
+		duration=maxf(0.,duration-dt)
 	radio_t=maxf(0.,radio_t-dt)
 	if duration<=0. and not _notice_queue.is_empty():
 		var next:Array=_notice_queue.pop_front()
@@ -821,7 +824,8 @@ func _draw()->void:
 		_prompt("Crouched","Move clear and release Precision to stand",PAPER,dock-90)
 	var repeated:bool=w.work.tool!="" and ((headline=="Cannot place" and w.work.problem==sub) or headline=="First breath")
 	if headline=="Installed" and w.work.installed and w.work.tool=="place":repeated=true
-	if duration>0 and not repeated:
+	var field_caption:bool=_cap_h>0. and w.work.tool!=""
+	if duration>0 and not repeated and not field_caption:
 		var compact_pin:bool=not w.work.remote and not w.pilot.pin.is_empty() and (w.freight.riding or w.actor.comfortable)
 		_prompt(headline,sub,warn if w.work.problem!="" else ok,172. if compact_pin or seated else 102.,w.work.problem!="" or headline in ["Cannot place","Too low","Blocked"])
 	if radio_t>0 and subtitles:
@@ -830,7 +834,11 @@ func _draw()->void:
 		var width:=cwide
 		var height:=wrap_text(caption,px,width).size()*px*1.22+cpad
 		var dy:=dock-4.-height
-		if _bubble_bottom>0. and _bubble_bottom+cgap+height<=dock-4.:dy=_bubble_bottom+cgap
+		if field_caption:
+			# The live quote and Confirm hint occupy the bottom of the visor.
+			# Keep the radio above the crosshair without masking either of them.
+			dy=maxf(92.,minf(center.y-64.,_bubble_top-cgap)-height)
+		elif _bubble_bottom>0. and _bubble_bottom+cgap+height<=dock-4.:dy=_bubble_bottom+cgap
 		var cbox_x:float=423. if span.x<1920. else center.x-width*.5-14.
 		var subtitles_box:=Rect2(cbox_x,dy,width+28.,height)
 		_windows.append(subtitles_box)

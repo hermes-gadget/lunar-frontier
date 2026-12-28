@@ -27,7 +27,21 @@ func exercise()->void:
 	await tap(KEY_R)
 	await wait(9)
 	if not verify(w.work.moving==id and w.work.problem=="","Rotate in place · "+w.work.problem):finish();return
+	if images:
+		w.visor.cap_texts.clear()
+		w.visor.capturing=true
 	await capture("00-rotate")
+	if images:
+		w.visor.capturing=false
+		verify(w.visor.cap_texts.any(func(t):return t.s.begins_with("Move") and t.s.contains(w.works.cards.press.name)),"The moving press is named on screen")
+		w.visor.caption_scale=1.45
+		w.visor.radio("Survey team, the next cargo transfer is ready at the construction depot.")
+		await capture("00b-captions")
+		var panels:Array=w.visor._windows
+		var subtitle:Rect2=panels.back()
+		for i in panels.size()-1:
+			verify(not subtitle.intersects(panels[i]),"Large radio captions clear the quote and equipment")
+		w.visor.radio_t=0.
 	await tap(KEY_E)
 	if not verify(w.book.visible and w.book.page=="change" and w.book.current().id=="confirm","Itemise move before spending"):finish();return
 	await capture("01-connected")

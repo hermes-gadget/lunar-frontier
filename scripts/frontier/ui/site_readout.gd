@@ -19,7 +19,7 @@ static func draw(b,dock:float)->Rect2:
 	var mark:=kit.tool as String
 	if projection:
 		name=w.works.cards[kit.kind].name if kit.tool=="place" else w.works.templates[kit.plan_index].name
-		if kit.tool=="place" and kit.first_recipe!="" and kit.recipes.size()>1:
+		if kit.tool=="place" and not kit.moving and kit.first_recipe!="" and kit.recipes.size()>1:
 			name+="    /    "+w.net.recipes[kit.first_recipe].name
 			if kit.first_runs>0:name+=" ×%d"%kit.first_runs
 		if kit.tool=="stamp":
@@ -77,14 +77,21 @@ static func draw(b,dock:float)->Rect2:
 	# The gloves track vertical FOV. Keep the raised wrist scanner and
 	# the pointing fingertips clear, even on a wider or taller display.
 	var left:=maxf(425.,b.center.x-b.span.y*.331)
-	var right:=minf(b.span.x-425.,b.center.x+b.span.y*.405)
+	# The gauge occupies only the left corner. Reserve the right glove,
+	# not a second gauge, when the visor is set to its largest size.
+	var right:=minf(b.span.x-38.,b.center.x+b.span.y*.49)
 	var width:=minf(980.,right-left)
 	var usable:=width-46.
+	var stage_span:float=b.measure(stage,27,D.TITLE)+28. if stage else 0.
+	var stacked:bool=stage_span>0. and b.measure(name,21,D.TITLE)>width-113.-stage_span
+	var row_span:float=32. if stacked else 0.
+	if kit.tool=="link" and b.measure(name,19,D.TITLE)>width-113. and kit.start and kit.target and kit.start!=kit.target:
+		name=kit.port_label(kit.start)+(" ↔ " if kit.kind=="power" else " → ")+kit.port_label(kit.target)
 	var goods:=_parts(b,bill,usable,detail)
 	var rows:=PackedStringArray()
 	if goods.is_empty() and detail!="" and detail!=name:rows=b.wrap_text(detail,22,usable)
 	var count:=maxi(goods.size(),mini(3,rows.size()))
-	var h:=125.+count*(42. if goods else 29.)
+	var h:=125.+row_span+count*(42. if goods else 29.)
 	var warning:String=kit.access.get("warning","") if ready else ""
 	if warning:h+=36.
 	var shared:Dictionary=kit.shared_parts
@@ -99,18 +106,21 @@ static func draw(b,dock:float)->Rect2:
 	var x:=box.end.x-20.
 	if stage:
 		b.copy(Vector2(x,p.y),stage,27,tone,D.TITLE,1.)
-		x-=b.measure(stage,27,D.TITLE)+28.
+		x-=stage_span
 	var title:Vector2=p+Vector2.RIGHT*72.
 	var avail:=x-title.x
 	var metrics:="    ".join(facts)
-	while not facts.is_empty() and b.measure(metrics,22)+b.measure(name,26,D.TITLE)+23.>avail:
+	var title_span:float=0. if stacked else b.measure(name,26,D.TITLE)+23.
+	while not facts.is_empty() and b.measure(metrics,22)+title_span>avail:
 		facts.remove_at(0)
 		metrics="    ".join(facts)
 	if not metrics.is_empty():
 		b.copy(Vector2(x,p.y+1.),metrics,22,D.SILVER,null,1.)
 		avail-=b.measure(metrics,22)+23.
-	D.fit(b,title,name,32,avail,D.LIGHT,D.TITLE)
-	var at:=box.position+Vector2(24.,66.)
+	if stacked:
+		D.fit(b,box.position+Vector2(24.,78.),name,26,usable,D.LIGHT,D.TITLE)
+	else:D.fit(b,title,name,32,avail,D.LIGHT,D.TITLE)
+	var at:=box.position+Vector2(24.,66.+row_span)
 	if warning:
 		D.fit(b,at+Vector2(0.,15.),warning,23,usable,Color("ffca77"),b.strong)
 		at.y+=36.
