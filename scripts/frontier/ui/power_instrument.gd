@@ -233,6 +233,7 @@ func draw(b)->void:
 # ---------- 26-spec §5 compact Power (reference px × 2.5 = book U) ----------
 var _compact:=false
 var _cp_tp:={"supply":0,"j":0,"load":0}
+var _child_ix:={"supply":0,"j":0,"load":0}
 
 func _cp_pages(t:String,tracks:Dictionary)->Array:
 	# One cluster per page; when a cluster is expanded its member rows page
@@ -253,7 +254,7 @@ func compact_page(w:Node,bus:Dictionary,t:String,dir:int)->void:
 	# Branch child: pages are the expanded group's members.
 	for g in tracks.get(t,[]):
 		if g.ids.size()>1 and _expanded.get(str(g.key),false):
-			_cp_tp[t]=clampi(int(_cp_tp.get(t,0))+dir,0,g.ids.size()-1)
+			_child_ix[t]=clampi(int(_child_ix.get(t,0))+dir,0,g.ids.size()-1)
 			_track_active=t
 			return
 	_cp_tp[t]=clampi(int(_cp_tp.get(t,0))+dir,0,pages.size()-1)
@@ -265,8 +266,8 @@ func _compact_branch(b,w:Node,bus:Dictionary,t:String,key:String,tracks:Dictiona
 		if str(gg.key)==key:g=gg
 	if g.is_empty():return
 	var ids:Array=g.ids
-	var ix:int=clampi(int(_cp_tp.get(t,0)),0,ids.size()-1)
-	_cp_tp[t]=ix
+	var ix:int=clampi(int(_child_ix.get(t,0)),0,ids.size()-1)
+	_child_ix[t]=ix
 	var L:=30.
 	var R:=1890.
 	D.fit(b,Vector2(L,604.),"%s   ·   member %d of %d"%[_cluster_label(w,g),ix+1,ids.size()],42,1400.,CERAMIC,b.strong,0.,32.)
@@ -1351,7 +1352,7 @@ func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
 	for t2 in ["supply","j","load"]:
 		for g in tracks2[t2]:
 			if str(g.key)==key:
-				_cp_tp[t2]=0
+				_child_ix[t2]=0
 				break
 
 func page_track(t:String,step:int)->void:

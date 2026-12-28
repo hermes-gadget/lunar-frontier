@@ -268,9 +268,24 @@ func power_block(w)->void:
 			best=groups[key].ids.size()
 			ckey=key
 	if ckey!="":
+		if compact_run:
+			# Reach the cluster's own page through the real pager so Expand is
+			# a control that exists in the preceding frame.
+			var b2c:Dictionary=b.powerinst._record(b).get("bus",{})
+			var reachable:=false
+			for ntry in 40:
+				for ar in b.areas:
+					if str(ar.get("id",""))=="p/expand/"+ckey:reachable=true
+				if reachable:break
+				b.powerinst.compact_page(w,b2c,"load",1)
+				await wait(4)
+			verify(reachable,"Pager reaches the cluster's page so Expand is on screen")
+		var parent_page_before:int=int(b.powerinst._cp_tp.get("load",0))
 		b.accept("p/expand/"+ckey)
 		await wait(6)
 		verify(b.powerinst._expanded.get(ckey,false),"Cluster expands in place")
+		if compact_run:
+			verify(int(b.powerinst._cp_tp.get("load",0))==parent_page_before,"Child does not overwrite the parent page index")
 		await wait(4)
 		await capture("06c-power-expanded")
 		if not compact_run:
