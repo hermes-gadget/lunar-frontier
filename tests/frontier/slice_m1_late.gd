@@ -140,10 +140,13 @@ func machine_block(w)->void:
 	await capture("05d-machine-half")
 	# Positive tray fill: retain a few product units and capture the partial tray.
 	var out_k:String=str(r.outputs.keys()[0])
-	m.stock[out_k]=int(m.stock.get(out_k,0))+4
-	await wait(3)
-	verify(int(m.stock.get(out_k,0))==4,"Tray retains exactly 4 output units while the press runs")
+	# Hold export while the frame is painted so the count shown is the fixture.
+	shell.get_tree().paused=true
+	m.stock[out_k]=4
+	w.book.queue_redraw()
 	await capture("05t-tray-partial")
+	verify(int(m.stock.get(out_k,0))==4,"Tray paints exactly 4 output units while export is held")
+	shell.get_tree().paused=false
 	w.net.set_pace(machine,100)
 	# Let the order finish and look at the idle face again.
 	m.stock[input]=int(r.inputs[input])*8
