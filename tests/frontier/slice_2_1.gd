@@ -115,6 +115,31 @@ func exercise():
 		key(KEY_E,false)
 		await wait(6)
 		await capture("01h-visor-pack-full")
+		# A hand-mined seam: the prompt must state 3.25 s per unit.
+		w.pilot.cargo={"ore":2}
+		w.wheel.seam=true
+		w.scan()
+		for i in 240:
+			if not w.returns.is_empty():break
+			await wait(2)
+		if not w.returns.is_empty() and w.returns[0].get("kind","")=="seam":
+			var sp:Dictionary=w.returns[0]
+			var sb:Vector3=w.actor.position-sp.pos
+			sb.y=0.
+			if sb.length()<1.:sb=Vector3(1,0,0)
+			w.actor.warp(sp.pos+sb.normalized()*6.+Vector3.UP*.12)
+			await face(sp.pos+Vector3.UP*.2)
+			await wait(16)
+			await walk(sp.pos,3.35)
+			await face(sp.pos+Vector3.UP*.48)
+			await wait(16)
+			await capture("01i-seam-prompt")
+			key(KEY_E,true)
+			for i in 30:await wait(1)
+			await capture("01j-seam-hold")
+			key(KEY_E,false)
+			await wait(6)
+		w.wheel.seam=false
 	if OS.get_environment("LF_SLICE_VISOR")!="":
 		finish()
 		return
