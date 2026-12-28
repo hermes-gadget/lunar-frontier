@@ -291,8 +291,7 @@ static func _tool(b,r:Rect2,e:Dictionary)->void:
 	patch(b,Rect2(p,Vector2.ONE*side),clampi(int(duty.era),0,8),false)
 	var at:=p+Vector2(side+28.,0)
 	var cap:=r.end.x-at.x
-	D.fit(b,at+Vector2(0,side*.278),"Haul estimate",37,cap,D.INK,D.TITLE)
-	D.fit(b,at+Vector2(0,side*.575),"Planning tool   ·   Not counted in objectives",23,cap,D.NOTE)
+	D.fit(b,at+Vector2(0,side*.30),"Planning tool   ·   Not counted in objectives",23,cap,D.NOTE)
 	var strip:=Rect2(p.x,p.y+side+12.,r.size.x,53.)
 	_road(b,strip,int(duty.era),int(duty.era))
 	var body:=r.grow_individual(0,r.position.y-strip.end.y-26.,0,0)

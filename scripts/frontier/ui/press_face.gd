@@ -213,29 +213,23 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		F_band(b,bar,frac,RUN if not stopped else CAUTION,24)
 	else:
 		D.fit(b,Vector2(colx+8.,y2),"No cycle in progress",24,420.,SECOND, null,0.,20.)
-	# --- Reading window y438–870: two 210-U blocks with 12 gap, spread by zone.
-	# If either block's measured lines exceed one page it takes the window
-	# alone (8 lines per page) so a page never leaves a neighbour blank.
+	# --- Reading window y438–870: always both zones of the spread. A block with
+	# more than four measured lines pages independently while its neighbour
+	# stays visible, so neither arrow can hide an action or focus.
 	var blocks:Array=_blocks(w,m,recipe,duty)
 	var spread:int=0 if face<=1 else 1
 	var first:=spread*2
-	var per_two:=4
-	var solo:int=-1
-	for bi in 2:
-		if blocks[first+bi].lines.size()>per_two:solo=first+bi
-	var shown:Array=[first,first+1] if solo<0 else [solo]
-	var per:int=per_two if solo<0 else 8
-	var max_lines:=1
-	for idx in shown:max_lines=maxi(max_lines,blocks[idx].lines.size())
-	var pages_n:=maxi(1,ceili(float(max_lines)/float(per)))
+	var per:=4
+	var la:int=blocks[first].lines.size()
+	var lb:int=blocks[first+1].lines.size()
+	var pages_n:=maxi(1,maxi(ceili(float(la)/float(per)),ceili(float(lb)/float(per))))
 	var pg:=clampi(int(b.context.get("face_page",0)),0,pages_n-1)
 	b.context.face_page=pg
-	for k in shown.size():
-		var idx:int=int(shown[k])
+	for k in 2:
+		var idx:int=first+k
 		var bl:Dictionary=blocks[idx]
 		var by:=438.+k*222.
-		var bh:=210. if shown.size()==2 else 432.
-		var block:=Rect2(colx,by,colw,bh)
+		var block:=Rect2(colx,by,colw,210.)
 		var selected:bool=face==idx
 		var focused:bool=focus==idx
 		b.draw_rect(block,PANEL)
@@ -245,7 +239,12 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		b.draw_rect(block,Color(EDGE,.7),false,1.3)
 		D.fit(b,Vector2(colx+14.,by+32.),bl.name,33,720.,CERAMIC,b.strong,0.,26.)
 		if bl.qualifier!="":D.fit(b,Vector2(colx+700.,by+32.),str(bl.qualifier),21,240.,(bl.ink if bl.ink!=TEXT else SECOND),b.strong,1.,18.)
-		var lines:Array=bl.lines.slice(pg*per,mini(bl.lines.size(),(pg+1)*per))
+		var nlines:int=bl.lines.size()
+		var lines:Array=[]
+		if nlines<=per:
+			lines=bl.lines
+		else:
+			lines=bl.lines.slice(pg*per,mini(nlines,(pg+1)*per))
 		var ly:=by+78.
 		for line in lines:
 			D.fit(b,Vector2(colx+14.,ly),str(line),24,728.,bl.ink,b.strong if bl.ink!=TEXT else null,0.,20.)
@@ -266,15 +265,17 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	# --- Range and paging, y882–948 (66 tall).
 	var spread_name:String="Feed throat / Dies" if spread==0 else "Output tray / Mains feed"
 	var rtxt:String=""
-	if solo>=0:
-		var sl:int=blocks[solo].lines.size()
-		rtxt="Zone %d  ·  %s  ·  lines %d–%d of %d" % [solo+1,str(blocks[solo].name),pg*per+1,mini(sl,(pg+1)*per),sl]
+	var lo_a:int=mini(pg*per,la) if la>per else 0
+	var hi_a:int=mini((pg+1)*per,la) if la>per else la
+	var lo_b:int=mini(pg*per,lb) if lb>per else 0
+	var hi_b:int=mini((pg+1)*per,lb) if lb>per else lb
+	var tot_lines:int=la+lb
+	var lo_n:int=lo_a+lo_b+1
+	var hi_n:int=hi_a+hi_b
+	if pages_n>1:
+		rtxt="Zones %d–%d of 4  ·  %s  ·  lines %d–%d of %d  ·  page %d/%d" % [first+1,first+2,spread_name,lo_n,hi_n,tot_lines,pg+1,pages_n]
 	else:
-		var t1:int=blocks[first].lines.size()
-		var t2:int=blocks[first+1].lines.size()
-		var lo:int=mini(pg*per,t1)+mini(pg*per,t2)+1
-		var hi:int=mini((pg+1)*per,t1)+mini((pg+1)*per,t2)
-		rtxt="Zones %d–%d of 4  ·  %s  ·  lines %d–%d of %d" % [first+1,first+2,spread_name,lo,hi,t1+t2]
+		rtxt="Zones %d–%d of 4  ·  %s  ·  lines %d–%d of %d" % [first+1,first+2,spread_name,lo_n,hi_n,tot_lines]
 	D.fit(b,Vector2(colx+8.,915.),rtxt,24,700.,SECOND, null,0.,20.)
 	var pv:=Rect2(right-144.,882.,66.,66.)
 	var nx:=Rect2(right-66.,882.,66.,66.)
@@ -299,7 +300,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		x+=tw+12.
 	# Binding hint under the face.
 	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor","Haul estimate"]
-	var key:String="A" if b.inputs.pad else "Enter"
+	var key:String=str(b.inputs.hint("use"))
 	var verb:String=labels[clampi(focus,0,labels.size()-1)] if focus<labels.size() else "Inspect"
 	D.fit(b,Vector2(left,966.),"%s  Focus   ·   %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb],21,700.,SECOND, null,0.,18.)
 

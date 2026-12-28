@@ -352,7 +352,7 @@ func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		var src_m:Dictionary=w.net.machines[path.source]
 		var dst_m:Dictionary=w.net.machines[_sel]
 		var ptxt:String="Committed route %03d %s → %03d %s  ·  %.2f kW"%[path.source,_kind_name(w,src_m.kind),_sel,_kind_name(w,dst_m.kind),float(path.flow)]
-		if float(path.get("total",path.flow))>float(path.flow)+.01:ptxt+="   ·   terminal total %.2f kW"%float(path.total)
+		if int(path.get("routes",1))>1 or float(path.get("total",path.flow))>float(path.flow)+.005:ptxt+="   ·   terminal total %.2f kW"%float(path.total)
 		D.fit(b,Vector2(left,y+52.),ptxt,24,right-left-680.,SELECTED,b.strong,0.,20.)
 	elif _sel!=0:
 		D.fit(b,Vector2(left,y+52.),"No live dispatch to %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)],24,right-left-680.,FAULT,b.strong,0.,20.)
@@ -805,7 +805,7 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	var n:=_samples_count(s)
 	if n<2:return area.position.y+area.size.y
 	# Reserve readout/status block sits below; allocate the plot from the top.
-	var plot:=Rect2(area.position.x+46.,area.position.y+26.,area.size.x-58.,clampf(area.size.y-98.,60.,144.))
+	var plot:=Rect2(area.position.x+96.,area.position.y+26.,area.size.x-108.,clampf(area.size.y-98.,60.,144.))
 	_plot=plot
 	_rects["p/cursor"]=plot
 	var peak:=maxf(2.,ceilf(s.peak*1.12))
@@ -854,14 +854,14 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	for gi in 3:
 		var gy:=plot.end.y-plot.size.y*.5*gi
 		b.draw_rect(Rect2(origin.x,gy,plot.size.x,1.),Color("4b697c66"))
-		S.fit(b,Vector2(origin.x-8.,gy),"%.1f kW"%(peak*.5*gi),13,50.,SECOND,null,1.,11)
+		D.fit(b,Vector2(origin.x-10.,gy),"%.1f kW"%(peak*.5*gi),21,84.,SECOND,null,1.,16.)
 	# x labels
 	for i in 5:
 		var x:=origin.x+plot.size.x*.25*i
 		b.draw_rect(Rect2(x,origin.y,1.,plot.size.y),Color("40606d44"))
 		var sec:=int(s.span*i/4)
 		var cap:="Now" if i==0 else _time(sec)
-		D.fit(b,Vector2(x,plot.end.y+15.),cap,13,80.,SECOND,null,(0. if i==0 else 1. if i==4 else .5),11)
+		D.fit(b,Vector2(x,plot.end.y-14.),cap,21,88.,SECOND,null,(0. if i==0 else 1. if i==4 else .5),16.)
 	# generation line + circle markers
 	var gen_line:=PackedVector2Array()
 	var dem_line:=PackedVector2Array()
@@ -1152,7 +1152,9 @@ func page_track(t:String,step:int)->void:
 	var pages:Array=_track_pages.get(t,[[]])
 	if pages.is_empty():return
 	_track_active=t
-	_tp[t]=clampi(int(_tp.get(t,0))+step,0,pages.size()-1)
+	var oldp:int=int(_tp.get(t,0))
+	_tp[t]=clampi(oldp+step,0,pages.size()-1)
+	if int(_tp[t])==oldp:return
 	# Keep the ring on a seat that is actually painted on the new page, so a
 	# following reveal cannot snap the track back to the old member.
 	if _focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/expand/") or _focus_id.begins_with("p/pick/"):

@@ -292,8 +292,12 @@ func power_block(w)->void:
 		b.back()
 		await wait(6)
 	verify(b.page=="grid","Back returns to the instrument")
+	if b.powerinst._expanded.values().any(func(v):return v):
+		b.back()
+		await wait(5)
+		verify(b.page=="grid" and not b.powerinst._expanded.values().any(func(v):return v),"Back contracts the expanded cluster before leaving")
 	b.back()
-	await wait(4)
+	await wait(6)
 
 func orders_block(w)->void:
 	var b=w.book

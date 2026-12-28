@@ -232,6 +232,14 @@ func _power_accept(id:String,point:Vector2)->void:
 	elif id=="p/table":
 		child("loads",{"id":powerinst._anchor,"table":"timeline"})
 	elif id=="back":
+		# Back contracts an expanded cluster before it leaves the instrument.
+		var any_exp:=false
+		for k in powerinst._expanded.keys():
+			if powerinst._expanded[k]:any_exp=true
+		if any_exp:
+			for k in powerinst._expanded.keys():powerinst._expanded[k]=false
+			effect()
+			return
 		back()
 	elif id=="p/prev":
 		powerinst._cursor=maxi(0,powerinst._cursor-1)
@@ -349,6 +357,14 @@ func quantity()->int:return context.get("n",1)
 func child(id:String,args:Dictionary={})->void:open(id,args,true)
 
 func back()->void:
+	if page=="grid":
+		var any_exp:=false
+		for k in powerinst._expanded.keys():
+			if powerinst._expanded[k]:any_exp=true
+		if any_exp:
+			for k in powerinst._expanded.keys():powerinst._expanded[k]=false
+			effect()
+			return
 	if page=="orders" and detail_focus>=0:
 		detail_focus=-1
 		effect()
