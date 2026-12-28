@@ -710,6 +710,9 @@ func review_delivery(site:=0)->void:
 	else:tip("Build Hearth or a depot to deliver")
 
 func populate()->void:
+	if page=="change":
+		Change.populate(self)
+		return
 	if page=="handover":
 		Delivery.populate(self)
 		return
@@ -892,6 +895,9 @@ func _research()->void:
 	elif tab==4:science.surveys(self)
 
 func invoke(id:String,aux:bool)->void:
+	if page=="change":
+		if not aux:Change.invoke(self,id)
+		return
 	if page=="handover":
 		Delivery.run(self,id)
 		return

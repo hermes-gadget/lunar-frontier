@@ -1,0 +1,46 @@
+extends "res://tests/frontier/relocation.gd"
+## The real Confirm and Back paths must still honour the estimate the
+## player saw, even with simulation running behind the review.
+const Review:=preload("res://scripts/frontier/ui/change_review.gd")
+
+func exercise()->void:
+	await cold()
+	seed(48211)
+	if not await fresh(1):finish();return
+	w=shell.world
+	works=w.works
+	w.pilot.load_limit=600.
+	at(42,15)
+	var run:={"kind":"belt","a":0,"b":1,"filter":"frame","tier":1,"via":[],"priority":3}
+	var id:=_build([piece("press"),piece("depot",Vector3.RIGHT*12.)],[run])
+	if not id:finish();return
+	w.actor.warp(foundation+Vector3.BACK*13.+Vector3.UP*.4)
+	w.pilot.cargo={"plate":3}
+	var m:Dictionary=w.net.machines[id]
+	m.stock={"ore":1}
+	await wait(18)
+	w.work.move_machine(id)
+	await tap(KEY_R)
+	await wait(9)
+	if not verify(w.work.moving==id and w.work.problem=="","Rotate in place · "+w.work.problem):finish();return
+	await tap(KEY_E)
+	if not verify(w.book.visible and w.book.page=="change" and w.book.current().id=="confirm","Itemise move before spending"):finish();return
+	await capture("01-connected")
+	await tap(KEY_ESCAPE)
+	verify(not w.book.visible and w.work.moving==id and works.sites[id].yaw==0,"Back keeps the ghost, world unchanged")
+	await tap(KEY_E)
+	await tap(KEY_ENTER)
+	verify(not w.book.visible and not w.work.moving and works.sites[id].yaw==1,"Confirm rotation, return to interaction")
+	verify(m.stock=={"ore":1} and is_same(m,w.net.machines[id]) and w.net.links.has(id+2),"Original machine, stock and belt survive")
+	if not verify(Review.open_remove(w,[id]),"Occupied, connected equipment needs confirmation"):finish();return
+	await wait(4)
+	await capture("02-remove")
+	m.stock.ore=2
+	await tap(KEY_ENTER)
+	verify(id in works.sites and m.stock.ore==2,"Stock changes invalidate dismantling estimate")
+	Review.open_remove(w,[id])
+	await tap(KEY_ENTER)
+	verify(not id in works.sites and not w.net.links.has(id+2),"Confirm dismantle against fresh estimate")
+	verify(not Review.open_remove(w,[id+1]),"Isolated empty equipment needs one click")
+	verify(Review.needs_review({"parts":[1,2],"links":[],"stock":{},"hearth_vent":0.}),"Group is always reviewed")
+	finish()

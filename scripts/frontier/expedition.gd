@@ -918,7 +918,7 @@ func tool_command(key:String)->void:
 				flight_pack.reset()
 				report("Flight pack","Thrust enabled · Jump climbs, Precision descends" if thrust else "Thrust off")
 		"mast":work.survey()
-		"dismantle","sample","selection":work.select(key)
+		"dismantle","sample","selection","relocate":work.select(key)
 		"settings":book.open("tools")
 
 func open_screen(key:String)->bool:

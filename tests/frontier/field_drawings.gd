@@ -215,6 +215,8 @@ func _actions()->bool:
 	await _sheet("44-line")
 	verify(line in w.net.links,"Reading a recovery quote leaves the cable intact")
 	await pad(JOY_BUTTON_A)
+	if not verify(b.page=="change" and line in w.net.links,"Check the connection before unwiring"):return false
+	await pad(JOY_BUTTON_A)
 	verify(line not in w.net.links and b.current().details.ids==[panel],"Undo only the cable and reveal the previous build")
 	return true
 

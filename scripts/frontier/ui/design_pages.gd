@@ -23,6 +23,7 @@ const ACTIONS:={
 	"earth":["Earthworks","Cut, fill and grade","Dig into rock, level a building site or drive a tunnel. The preview shows excavation volume and any clearance issues."],
 	"blueprints":["Design library","Save or place a plan","Record a group of installed pieces or project a saved design. Use the planner to check the parts available here."],
 	"dismantle":["Dismantle","Recover one piece","Aim at a machine, building piece or line. Review the returned materials and disconnected lines before removing it."],
+	"relocate":["Move equipment","Adjust position or orientation","Select a machine. Rotate in place or release the aim lock to move it. Review changed connections and costs before confirming."],
 	"sample":["Sample","Copy one installation","Aim at an installed piece to copy its design. If its recipe is available, the new projection starts with that recipe."],
 	"settings":["Tool options","Offsets and shortcuts","Configure the active tool, assign shortcuts or isolate a floor for interior work."],
 	"undo":["Undo last build","Recover installed parts","Recover the last construction if it is still safe to remove. This can include a whole floor or design."],
@@ -54,7 +55,7 @@ func _action(b,key:String)->void:
 			if ids.size()>1:note+="    + %d"%(ids.size()-1)
 		b.row(key,item[0],note,item[2],"Undo build" if ids else "","","",b.TEXT,{"ids":ids})
 		return
-	var action:="Equip" if key in ["selection","sample","dismantle"] else "Use" if key=="mast" else "Open"
+	var action:="Equip" if key in ["selection","sample","dismantle","relocate"] else "Use" if key=="mast" else "Open"
 	b.row(key,item[0],item[1],item[2],action)
 
 func _summary(plan:Dictionary)->String:
@@ -81,7 +82,7 @@ func populate(b)->void:
 			b.heading(title,"Field kit    /    "+w.career.name_for(),groups)
 			var group:String=groups[b.tab] if b.query=="" else "Results"
 			if group=="Utilities":
-				for op in ["links","earth","blueprints","dismantle","sample","settings"]:
+				for op in ["links","earth","blueprints","dismantle","relocate","sample","settings"]:
 					_action(b,op)
 				return
 			var stock:Dictionary=w.works.available(w.actor.position)
@@ -223,7 +224,7 @@ func _tools(b)->void:
 		b.Shortcuts.rows(b)
 		return
 	if b.tab==2:
-		for action in ["undo","dismantle","sample","selection","blueprints","earth","links","mast"]:
+		for action in ["undo","dismantle","relocate","sample","selection","blueprints","earth","links","mast"]:
 			_action(b,action)
 		return
 	if kit.tool=="drive":
@@ -261,6 +262,8 @@ func _tools(b)->void:
 				for key in made:made[key]*=times
 				info="Each machine stops after this order.\n\nNeeds    "+w.goods(bill)+"\nMakes    "+w.goods(made)
 			b.row("first_runs","Production limit",rate,info,"Add cycle","Continuous" if times else "")
+	if kit.tool=="place" and not kit.moving and kit.kind in w.net.cards and kit.kind!="roadheader":
+		b.row("repeat","Repeat placement","On" if kit.repeat_build else "Off","Keep this machine on the projector after placing it. Otherwise return to interaction.","Switch off" if kit.repeat_build else "Switch on")
 	if kit.tool=="link":
 		props.elevation="%.2f m"%kit.waypoint_height()
 	elif uses_offset(kit.tool):
@@ -450,7 +453,8 @@ func invoke(b,k:String,aux:bool)->void:
 				var error:String=quote.error
 				var vent:bool=quote.hearth_vent>.001
 				if error!="":b.tip(error)
-				elif not b.context.get("confirm",false) or (vent and not b.context.get("venting",false)):
+				elif not b.context.get("confirm",false) or b.context.get("reviewed")!=quote or (vent and not b.context.get("venting",false)):
+					b.context.reviewed=quote.duplicate(true)
 					b.context.confirm=true
 					b.context.venting=vent
 					b.tip("Confirm to vent air and dismantle" if vent else "Confirm to dismantle the selected pieces")
@@ -477,7 +481,12 @@ func invoke(b,k:String,aux:bool)->void:
 			elif k=="first_runs":
 				kit.first_runs=0 if aux else mini(kit.first_runs+1,9999)
 			elif k=="filter" and not aux:b.child("filter",{"kind":kit.kind})
+			elif k=="repeat":
+				kit.repeat_build=not kit.repeat_build
+				b.rebuild()
 			elif k=="undo":
+				var details:Dictionary=b.current().details
+				if details.has("ids") and not details.has("refit") and b.Change.open_remove(w,details.ids,true):return
 				var error:String=w.works.undo()
 				b.tip("Recovered last build" if error=="" else error)
 			elif k.begins_with("quick/"):b.Shortcuts.invoke(b,aux)

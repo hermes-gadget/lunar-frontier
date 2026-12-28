@@ -26,6 +26,9 @@ func batch()->bool:
 	if not verify(w.work.first_runs==0,"Restore continuous production"):return false
 	await pad(JOY_BUTTON_DPAD_RIGHT)
 	await capture("03-quantity")
+	if not await highlight("repeat"):return false
+	await pad(JOY_BUTTON_A)
+	if not verify(w.work.repeat_build,"Opt in to continuing the series"):return false
 	await close_pages()
 	await wait(10)
 	if not verify(w.work.first_recipe=="polymer" and w.work._active[0].get("recipe")=="polymer","Project the chosen process"):return false

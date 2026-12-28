@@ -11,6 +11,9 @@ var shared_parts:={}
 var skid:=0
 var course:={}
 var w:Node
+const Change:=preload("res://scripts/frontier/ui/change_review.gd")
+var moving:=0
+var repeat_build:=false
 var tool:=""
 var kind:=""
 var recipes:Array[String]=[]
@@ -121,6 +124,8 @@ func survey_drive(id:int)->void:
 
 func cancel(exit_mast:=true)->void:
 	w.marking_home=false
+	moving=0
+	repeat_build=false
 	if mast and w.visor.headline==_survey_label():w.visor.duration=0.
 	_built=[]
 	installed=false
@@ -307,7 +312,7 @@ func _aim()->void:
 			bay=true
 			target=opening.id
 			at=opening.position
-	if not target and tool in ["link","selection","dismantle","sample"]:
+	if not target and tool in ["link","selection","dismantle","sample","relocate"]:
 		target=w.nearest_terminal(at,3.5,tool=="link")
 	_fine=w.controls.held("slow")
 	if tool=="link":
@@ -360,7 +365,7 @@ func _aim()->void:
 			if apron:title+="    /    Ramp clearance    ·    "+w.controls.hint("slow")+"   Precision"
 		"earth":_earth_preview()
 		"link":_wire_preview()
-		"selection","dismantle","sample":_pick_preview()
+		"selection","dismantle","sample","relocate":_pick_preview()
 	if problem!="":subtitle=problem
 
 func _looking_at_build()->bool:
@@ -375,7 +380,47 @@ func _looking_at_build()->bool:
 	var site:Dictionary=w.works.sites.get(_built[0],{})
 	return not site.is_empty() and site.kind==first.kind and site.pos.distance_squared_to(first.pos)<.04
 
+func move_machine(id:int)->void:
+	var issue:String=w.works.can_relocate(id)
+	if issue!="":
+		w.report("Cannot move",issue)
+		return
+	var p:Dictionary=w.works.sites[id]
+	select("place",p.kind)
+	moving=id
+	locked=true
+	fixed=p.pos
+	yaw=p.yaw
+	paint=p.get("color",0)
+	recipes.clear()
+	first_recipe=""
+	_timer=0.
+
+func _move_preview()->void:
+	var origin:Dictionary=w.works.sites.get(moving,{})
+	if not origin:
+		problem="Original machine removed"
+		return
+	var piece:Dictionary=w.works.snap(kind,_point,yaw,_fine,paint)
+	if locked:piece.pos=fixed
+	piece.pos+=nudge+Vector3.UP*_offset
+	_active=[piece]
+	_boxes.append(w.works.box(piece))
+	title="Move   /   "+w.works.site_name(moving)
+	_proposal=w.works.move_quote(moving,piece)
+	_paths.append_array(_proposal.paths)
+	problem=_proposal.error
+	if problem!="":
+		if piece.pos.is_equal_approx(origin.pos) and piece.yaw==origin.yaw:
+			problem="Rotate or "+w.controls.hint("survey")+"   Unlock to reposition"
+		return
+	subtitle="%d rerouted    /    %d disconnected"%[_proposal.rerouted.size(),_proposal.disconnected.size()]
+	if _proposal.cost:subtitle+="    ·    "+w.goods(_proposal.cost)
+
 func _place_preview()->void:
+	if moving:
+		_move_preview()
+		return
 	var at:=_point
 	var outside:=[]
 	if tool=="stamp":
@@ -561,6 +606,9 @@ func _pick_preview()->void:
 	else:
 		problem="Aim at an installed piece"
 		return
+	if tool=="relocate":
+		problem=w.works.can_relocate(target)
+		subtitle="Rotate in place or unlock to reposition"
 	if tool=="dismantle":
 		var plan:Dictionary=w.works.salvage_plan([target])
 		problem=plan.error
@@ -596,7 +644,13 @@ func apply()->void:
 		return
 	var err:=""
 	match tool:
+		"relocate":
+			move_machine(target)
+			return
 		"place","stamp":
+			if moving:
+				w.book.open("change",{"operation":"move","quote":_proposal.duplicate(true)})
+				return
 			if not w.unlimited and (_proposal.get("landing",{}) or shown.get("landing",{})):
 				# The placement action accepts the itemised extension. A moving
 				# projection cannot silently add or change the extra debit.
@@ -622,7 +676,7 @@ func apply()->void:
 				anchor.clear()
 				nudge=Vector3.ZERO
 				locked=false
-				if kind in ["hearth","kestrel","pad","roadheader"]:cancel(false)
+				if kind in ["hearth","kestrel","pad","roadheader"] or (kind in w.net.cards and not repeat_build):cancel(false)
 		"drive":
 			err=w.ops.mole.start(skid,course)
 			if err=="":
@@ -645,7 +699,9 @@ func apply()->void:
 			var recipe:String=w.net.machines.get(target,{}).get("recipe","")
 			select("place",w.works.sites[target].kind)
 			if recipe in recipes:first_recipe=recipe
-		"dismantle":err=w.works.dismantle(target)
+		"dismantle":
+			if Change.open_remove(w,[target]):return
+			err=w.works.dismantle(target)
 		"selection":
 			if target in selection:selection.erase(target)
 			else:selection.append(target)
@@ -665,6 +721,7 @@ func footer()->String:
 
 func shortage()->Dictionary:
 	if installed or tool not in ["place","stamp"] or _active.is_empty():return {}
+	if moving:return _proposal.get("missing",{})
 	return _proposal.get("receipt",{}).get("missing",{})
 
 func preview(dt:float)->void:
