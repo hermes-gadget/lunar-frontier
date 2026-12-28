@@ -266,7 +266,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	b.draw_rect(back,DEEP)
 	b.draw_rect(back,Color(EDGE,.9),false,1.5)
 	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
-	D.fit(b,Vector2(L,74.),("Reserve %s" % _reserve_phrase(w,rec)),36,R-L-240.,SECOND, null,1.,28.)
+	D.fit(b,Vector2(R-240.,74.),("Reserve %s" % _reserve_phrase(w,rec)),36,R-L-260.,SECOND, null,1.,28.)
 	# Row 2 y160–270: horizon tabs + view switches, 110 U high.
 	var sw_items:Array=[["tab/0","Next 6 minutes",440.],["tab/1","Full cycle",360.],["p/sw/0","Network",360.],["p/sw/1","Timeline",360.]]
 	var sx:=L
@@ -288,6 +288,8 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	# Row 4 y475–585: selected route or cursor values.
 	var s:Dictionary=rec.s
 	var sel_line:Array=[]
+	var ci:=clampi(_cursor,0,maxi(0,_samples_count(s)-1))
+	var cur_txt:String="Forecast %s  ·  gen %.2f kW  gross %.2f kW"%[_time(ci*SLOT),s.generation[ci],s.demand[ci]]
 	if _sel!=0 and w.net.machines.has(_sel):
 		sel_line.append("Selected %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)])
 		var path2:=_path_edges(w,bus,_sel)
@@ -295,14 +297,15 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			var sm:Dictionary=w.net.machines[path2.source]
 			var party:String="Route %03d %s → %03d %s · %.2f kW"%[path2.source,_kind_name(w,sm.kind),_sel,_kind_name(w,w.net.machines[_sel].kind),float(path2.flow)]
 			if int(path2.get("routes",1))>1:party+=" · total %.2f kW"%float(path2.total)
-			sel_line.append(party)
+			if _switch==1:sel_line.append(cur_txt)
+			else:sel_line.append(party)
+		elif _switch==1:sel_line.append(cur_txt)
 	elif _switch==1:
-		var ci:=clampi(_cursor,0,maxi(0,_samples_count(s)-1))
-		sel_line.append("Forecast %s  ·  gen %.2f kW  gross %.2f kW"%[_time(ci*SLOT),s.generation[ci],s.demand[ci]])
+		sel_line.append(cur_txt)
 	else:
 		sel_line.append("No terminal selected")
-	D.fit(b,Vector2(L,512.),str(sel_line[0]),40,R-L,SELECTED if _sel!=0 else SECOND,b.strong,0.,30.)
-	if sel_line.size()>1:D.fit(b,Vector2(L,558.),str(sel_line[1]),36,R-L,SELECTED,b.strong,0.,28.)
+	D.fit(b,Vector2(L,500.),str(sel_line[0]),40,R-L,SELECTED if _sel!=0 else SECOND,b.strong,0.,30.)
+	if sel_line.size()>1:D.fit(b,Vector2(L,544.),str(sel_line[1]),36,R-L,SELECTED,b.strong,0.,28.)
 	# Instrument y600–930.
 	if _switch==0:
 		var tracks:=_tracks(w,bus)
@@ -315,8 +318,8 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			_cp_tp[t]=clampi(int(_cp_tp.get(t,0)),0,maxi(0,pages.size()-1))
 			var page:Dictionary=pages[int(_cp_tp[t])] if not pages.is_empty() else {}
 			# track heading + range
-			D.fit(b,Vector2(x,616.),"%s %d/%d"%[str(c[2]),int(_cp_tp[t])+1,maxi(1,pages.size())],32,cw,SECOND,b.strong,0.,26.)
-			var seat:=Rect2(x,632.,cw,110.)
+			D.fit(b,Vector2(x,570.),"%s %d/%d"%[str(c[2]),int(_cp_tp[t])+1,maxi(1,pages.size())],32,cw,SECOND,b.strong,0.,26.)
+			var seat:=Rect2(x,582.,cw,110.)
 			if not page.is_empty():
 				var g:Dictionary=page.g
 				var key:String=str(g.key)
@@ -341,15 +344,15 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),agg2,32,cw-28.,SELECTED if (_sel in g.ids) else SECOND, null,0.,26.)
 				# Expand / Collapse control, 110 high, full column width.
 				if g.ids.size()>1:
-					var ebox:=Rect2(x,752.,cw,110.)
+					var ebox:=Rect2(x,698.,cw,110.)
 					b.area(ebox,"p/expand/"+key)
 					_rects["p/expand/"+key]=ebox
 					var ef:bool=_focus_id=="p/expand/"+key
 					_seat_box(b,ebox,false,ef,b.hovered==("p/expand/"+key))
 					D.fit(b,ebox.get_center(),"Collapse" if expanded else "Expand %d"%g.ids.size(),40,cw-24.,TEXT,b.strong,.5,32.)
 			# pager row y874–984? keep inside 930: arrows 110 at y820? Place at y810.
-			var pv:=Rect2(x,820.,110.,110.)
-			var nx:=Rect2(x+124.,820.,110.,110.)
+			var pv:=Rect2(x,814.,110.,110.)
+			var nx:=Rect2(x+124.,814.,110.,110.)
 			_wide_arrow(b,"p/page/%s/0"%t,pv,int(_cp_tp[t])>0,"◀")
 			_wide_arrow(b,"p/page/%s/1"%t,nx,int(_cp_tp[t])+1<pages.size(),"▶")
 			x+=cw+60.
@@ -496,7 +499,7 @@ func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		D.fit(b,Vector2(left,y+52.),"No live dispatch to %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)],24,right-left-680.,FAULT,b.strong,0.,20.)
 
 func _wide_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
-	b.area(box,id)
+	if enabled:b.area(box,id)
 	_rects[id]=box
 	if _focus_id==id:
 		b.draw_rect(box.grow(3.),Color("0b1316"),false,3.)

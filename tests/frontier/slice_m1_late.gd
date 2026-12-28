@@ -295,7 +295,10 @@ func power_block(w)->void:
 				await wait(4)
 			b.powerinst.page_track("load",-1)
 			await wait(4)
-	# Cursor stepping and plot click.
+	# Cursor stepping and plot click (on the Timeline view at both widths).
+	if compact_run:
+		b.accept("p/sw/1")
+		await wait(6)
 	b.powerinst._cursor=0
 	var cur_stop:int=int(b.powerinst._stops.find("p/cursor"))
 	if cur_stop>=0:
