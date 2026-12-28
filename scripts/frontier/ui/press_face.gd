@@ -797,9 +797,10 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	var running:bool=bool(m.running) and bool(m.powered)
 	var die_p:=_front_pt(plate,"fixed_die")
 	var mov_p:=_front_pt(plate,"moving_die")
-	var gap:=0. if running else 9.
-	b.draw_rect(Rect2(die_p.x-12.,die_p.y-7.,24.,14.),Color("26353b"))
-	b.draw_rect(Rect2(mov_p.x-12.,mov_p.y+gap-7.,24.,14.),Color("26353b"))
+	# Running closes the dies (blocks touching at 10 U centre spacing); idle opens a 26-U gap.
+	var spacing:=10. if running else 26.
+	b.draw_rect(Rect2(die_p.x-12.,die_p.y-5.,24.,10.),Color("26353b"))
+	b.draw_rect(Rect2(mov_p.x-12.,die_p.y-spacing-5.,24.,10.),Color("26353b"))
 	var br_p:=_front_pt(plate,"breaker")
 	b.draw_rect(Rect2(br_p.x-16.,br_p.y-9.,32.,18.),Color("1b2a30"))
 	b.draw_rect(Rect2(br_p.x-11.,br_p.y-(7. if m.enabled else -3.),22.,5.),Color("d9d7cb") if m.enabled else Color("c96a4a"))
@@ -838,8 +839,7 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	for i in regions.size():
 		if hits:b.area(hit_regions[i],"face/zone/"+str(i))
 		if face==i:
-			b.draw_rect(regions[i],Color(SELECTED,.9),false,2.)
-			b.draw_rect(hit_regions[i],Color(SELECTED,.22),false,1.)
+			b.draw_rect(regions[i],Color(SELECTED,.95),false,2.)
 	# --- captions beneath the plate with leaders to their anchors
 	var labels:=["Feed throat","Dies","Output tray","Mains feed"]
 	var cap_y:=plate.end.y+13.
