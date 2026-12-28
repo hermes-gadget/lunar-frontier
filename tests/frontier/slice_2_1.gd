@@ -34,6 +34,32 @@ func exercise():
 		await face(dp.pos+Vector3.UP*.2)
 		await wait(30)
 		await capture("01b-visor-focus")
+		# Switch to another return through the survey selector, then turn away.
+		var other:Dictionary={}
+		for d in w.returns:
+			if not is_same(d.id,dp.id):other=d
+		if not other.is_empty():
+			await tap(KEY_M)
+			await wait(8)
+			w.map._layer(0)
+			await wait(4)
+			for i in w.map.rows.size():
+				var row:Dictionary=w.map.rows[i]
+				var rp:Dictionary=row.get("pin",{})
+				if rp.get("kind","") in ["sample","seam","rare"] and not is_same(rp.get("id"),dp.id):
+					w.map._track(i)
+					break
+			await wait(6)
+			await capture("01b1-selector-survey")
+			await tap(KEY_ESCAPE)
+			await wait(8)
+			var back:Vector3=w.actor.position-dp.pos
+			back.y=0.
+			await face(w.actor.position+back.normalized()*8.+Vector3.UP*.2)
+			await wait(24)
+			await capture("01b2-visor-select-away")
+			await face(dp.pos+Vector3.UP*.2)
+			await wait(6)
 		await walk(dp.pos,3.35)
 		await face(dp.pos+Vector3.UP*.48)
 		await wait(20)
