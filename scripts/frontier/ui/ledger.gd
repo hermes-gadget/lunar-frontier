@@ -525,7 +525,9 @@ func _draw()->void:
 	# instead of magnifying one corner and hiding Back or Transfer.
 	var compact_orders:=page=="orders" and tab==0 and compact_instrument()
 	var fixed:bool=compact_orders or page=="grid" or (page=="station" and tab==0 and view.press_face.applies(w,context.get("id",0)))
-	layout(Vector2(1920,1080) if fixed else Vector2(1456,934))
+	var minimum:=Vector2(1920,1080) if fixed else Vector2(1456,934)
+	if page in ["desk","handover"] and not context.get("directory",false):minimum=Vector2(1456,864)
+	layout(minimum)
 	areas.clear()
 	if capturing:cap_texts.clear()
 	_drawn_id=current().get("id","")

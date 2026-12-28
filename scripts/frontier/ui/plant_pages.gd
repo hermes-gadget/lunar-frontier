@@ -1,4 +1,5 @@
 extends RefCounted
+const Check:=preload("res://scripts/frontier/ui/machine_check.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
 const Packing:=preload("res://scripts/frontier/ui/packing.gd")
@@ -108,6 +109,7 @@ func _control(b,id:int)->void:
 		if not m.is_empty():
 			b.row("connect","Route a connection","Power and materials","Select a network type. The first compatible port will be the source.","Connect")
 			b.row("forecast","Power outlook","Generation, losses and reserves",_forecast(w,id),"All grids")
+			Check.row(b,m)
 		for link in w.net.links.values():
 			if link.a!=id and link.b!=id:continue
 			var other:int=link.b if link.a==id else link.a
@@ -451,6 +453,7 @@ func invoke(b,k:String,aux:bool)->void:
 					else:ControlPanel.forecast(b,id)
 				"connect":b.child("links",{"source":id})
 				"forecast":ControlPanel.forecast(b,id)
+				"fault":Check.invoke(b,w.net.machines.get(id,{}))
 				"rules":b.child("rules",{"id":id})
 				"retrofit":b.child("retrofit",{"id":id})
 				"reclaim":PressureDesk.reclaim(b,id)
@@ -472,6 +475,7 @@ func invoke(b,k:String,aux:bool)->void:
 						w.net.machines[id].enabled=not w.net.machines[id].enabled
 						b.power.invalidate()
 				"priority":
+					w.net.faults.priority(w.net,w.net.machines[id])
 					w.net.machines[id].priority=(w.net.machines[id].priority+1)%4
 					b.power.invalidate()
 				"pace":
@@ -502,7 +506,9 @@ func invoke(b,k:String,aux:bool)->void:
 			if k!="remove":b.context.erase("confirm")
 			if k!=b.context.get("edit",""):b.context.erase("edit")
 			match k:
-				"switch":l.enabled=not l.enabled
+				"switch":
+					l.enabled=not l.enabled
+					if l.enabled:w.net.faults.connection(w.net,l)
 				"filter":b.child("filter",{"id":id,"kind":l.kind})
 				"priority":l.priority=(l.priority+1)%4
 				"reverse","reroute":

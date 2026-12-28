@@ -10,6 +10,8 @@ const BOIL_INTERVAL:=90.
 const INSULATED_RATE:=.02
 var roadheader:=Callable()
 var grid:=Grid.new()
+const Faults:=preload("res://scripts/frontier/industry/faults.gd")
+var faults:=Faults.new()
 var sun_direction:=Vector3.ZERO
 var solar_position:=Callable()
 var learned:={}
@@ -91,6 +93,12 @@ static func _mount(m:Dictionary,site:Dictionary)->void:
 	m.yaw=site.get("yaw",0)*PI*.5
 
 
+func wire(id:int,kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[])->String:
+	var error:=super.wire(id,kind,a,b,filter,tier,via)
+	if error=="":faults.connection(self,links[id])
+	return error
+
+
 func remove(id:int)->Dictionary:
 	var stock:={}
 	if id not in machines:return stock
@@ -98,6 +106,7 @@ func remove(id:int)->Dictionary:
 		if links[uid].a==id or links[uid].b==id:merge(stock,unwire(uid))
 	merge(stock,machines[id].stock)
 	merge(stock,machines[id].batch)
+	faults.forget(id)
 	machines.erase(id)
 	revision+=1
 	return stock
@@ -277,7 +286,9 @@ func step(dt:float,sunlight:Variant=1.)->void:
 		clock+=TICK
 		for m:Dictionary in machines.values():_prepare(m)
 		grid.evaluate(self,TICK,sunlight)
-		for m:Dictionary in machines.values():_operate(m)
+		for m:Dictionary in machines.values():
+			_operate(m)
+			faults.dispatched(self,m)
 		_move()
 
 
@@ -432,6 +443,7 @@ func cold_reading(m:Dictionary)->Dictionary:
 
 func set_pace(id:int,percent:int)->bool:
 	if id not in machines or machines[id].recipe=="" or percent not in SPEEDS:return false
+	if percent<machines[id].pace:faults.lower_drive(self,machines[id])
 	machines[id].pace=percent
 	return true
 
@@ -656,6 +668,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 		if m.recipe!="" and m.recipe not in recipes:return false
 	for line:Dictionary in data.links.values():
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
+	faults=Faults.new()
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
 		if not m.has("recovered_share"):m.recovered_share=0.

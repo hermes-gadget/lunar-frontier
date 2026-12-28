@@ -7,6 +7,10 @@ func exercise():
 	if not await fresh():finish();return
 	w=shell.world
 	var b=w.book
+	var scale:=float(OS.get_environment("LF_UI_SCALE"))
+	if scale>0.:
+		w.visor.interface_scale=scale
+		b.interface_scale=scale
 	await wait(24)
 	await tap(KEY_TAB)
 	await wait(4)
@@ -65,4 +69,57 @@ func exercise():
 	verify(b.page=="build" and b.current().id=="press","Diagram opens the selected machine")
 	await capture("09-press")
 	b.close()
+	w.pilot.cargo={}
+	await wait(20)
+	verify(w.career.objective(w)==w.works.cards.press.name and w.career.advice(w).contains("Craft"),"Selected machine guides part gathering")
+	await tap(KEY_C)
+	verify(b.page=="craft" and b.current().id=="field_frame","Craft shows the press inputs first")
+	b.close()
+	w.pilot.cargo=w.works.cards.press.cost.duplicate()
+	await wait(20)
+	verify(w.career.objective(w)=="Parts ready","Ready for the actual selected machine")
+	w.job_design=""
+	w.job_part=""
+	w.pilot.preferred="ore"
+	w.wheel.seam=true
+	w.scan()
+	if not verify(not w.focus.is_empty(),"Survey an industrial seam"):finish();return
+	var seam:Dictionary=w.focus
+	var site:Vector3=seam.pos
+	w.actor.warp(surface(site+Vector3.RIGHT*12.)+Vector3.UP*.15)
+	await face(site+Vector3.UP*.42)
+	await wait(45)
+	verify(w._outlined_id==seam.id and w._outline_left>0.,"Reveal a nearby seam")
+	await capture("10-sample")
+	w._contact_step(7.)
+	verify(w._outline_left==0. and w.focus.id==seam.id,"Light fades, bearing persists")
+	w.focus={}
+	await wait(20)
+	verify(w.career.objective(w)=="Build on the seam","No scan loop after arrival")
+	var pin:={"name":"Camp","pos":w.home_site.pos,"id":-1}
+	w.pilot.pin=pin.duplicate()
+	w.scan()
+	await wait(10)
+	await tap(KEY_BRACKETRIGHT)
+	verify(w.focus.id!=seam.id and w.pilot.pin==pin,"Cycle contact without replacing pin")
+	await tap(KEY_BRACKETLEFT)
+	verify(w.focus.id==seam.id,"Cycle back")
+	w.cycle_contact(0)
+	await wait(5)
+	verify(w.focus.is_empty() and w._outline_left==0. and w.pilot.pin==pin,"Clear the contact only")
+	w.pilot.pin={}
+	w.wheel.seam=false
+	w.career.era=0
+	w.job_part="seal"
+	w.resume_recipe="field_seal"
+	w.pilot.preferred="silica"
+	w.scan()
+	var selected:String=w.focus.id
+	var marker:Dictionary=w.home_site.duplicate()
+	if not await reload():finish();return
+	verify(not w.home_site.is_empty() and w.home_site.pos.is_equal_approx(marker.pos) and w.home_site.yaw==marker.yaw,"Keep the unpaid site through save and reload")
+	verify(w.job_part=="seal" and w.resume_recipe=="field_seal" and w.focus.get("id")==selected,"Retain recipe and independent survey")
+	await tap(KEY_C)
+	verify(w.book.current().id=="field_seal","Resume exact recipe after reload")
+	w.book.close()
 	finish()

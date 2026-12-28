@@ -2,6 +2,11 @@ extends AudioStreamPlayer
 ## Short exchanges on the engineering channel. Field panels also receive
 ## signals while open, but the reply waits until it can be seen and heard.
 const LINES:={
+	"survey_hearth":"Hearth, this is Survey. Your first factory order's on the console. You can open Orders out in the field, too.",
+	"survey_industry":"That's the last frame accounted for. You've got clearance for heavy industry.",
+	"survey_water":"We can see your tracks from up here. Time to go looking for ice.",
+	"survey_settle":"We've cleared the next crew for descent.",
+	"survey_port":"The manifests check out. Let's get that spaceport built.",
 	"inez_snipe":"That's a Snipe. We learned to land on those. Check the recorder.",
 	"inez_return":"The kettle just clicked off. I keep listening for that engine.",
 	"sam_samples":"The seal's intact. There's still a sample in there.",
@@ -31,7 +36,7 @@ const LINES:={
 	"noor_dock":"Capture confirmed. Both propellant lines are green.",
 	"noor_farewell":"Safe travels. See you on Mars."
 }
-const TITLES:={"inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
+const TITLES:={"survey":"Survey    /    Orbital desk","inez":"Inez    /    Systems","sam":"Sam    /    Biosystems","noor":"Noor    /    Flight"}
 const ARGUMENT:=["inez_parts","sam_basil","inez_keep"]
 const ARRIVAL:=["noor_welcome","sam_fresh"]
 const FLIGHT:=["noor_start","noor_dock","noor_farewell","sam_burn"]

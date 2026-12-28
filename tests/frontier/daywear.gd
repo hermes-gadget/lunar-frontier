@@ -52,7 +52,8 @@ func exercise():
 	if not await walk(pos+Vector3.BACK*6.8,.51,false):
 		finish()
 		return
-	uniform(true)
+	# On the way out the suit must be on before the outer hatch vents.
+	uniform(false)
 	await tap(KEY_E)
 	await wait(300)
 	await inspect_uniform(false,"surface")

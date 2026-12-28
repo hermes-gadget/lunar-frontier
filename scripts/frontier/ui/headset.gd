@@ -115,11 +115,12 @@ func _programme(name:String,guidance:int)->Rect2:
 	var sandbox:bool=w.sandbox
 	var title:String="Sandbox" if sandbox else name
 	var task:String=w.career.objective(w)
-	var lines:=wrap_text(task,30,322,strong)
-	var info:=wrap_text(w.career.advice(w),24,384) if guidance==2 else PackedStringArray()
+	var width:=minf(420.,span.x*.32)
+	var lines:=wrap_text(task,30,width-98.,strong)
+	var info:=wrap_text(w.career.advice(w),24,width-36.) if guidance==2 else PackedStringArray()
 	var cap:=22+lines.size()*34
 	var height:=42+cap+(info.size()*30+12 if info.size() else 0)
-	var box:=Rect2(34.,30.,minf(420.,span.x*.32),height)
+	var box:=Rect2(34.,30.,width,height)
 	_plaque(box)
 	var p:=box.position
 	var tint:=warn if not sandbox else ok
@@ -130,14 +131,14 @@ func _programme(name:String,guidance:int)->Rect2:
 		# Keep the badge alongside the first line when the task wraps.
 		Programme.patch(self,Rect2(p+Vector2(3,4),Vector2(75,75)),number-1,false)
 		if number<=9:title="%02d  /  %s"%[number,title]
-	clipped(p+Vector2(84,23),title.to_upper(),21,332,tint,SMALL)
+	clipped(p+Vector2(84,23),title.to_upper(),21,width-98.,tint,SMALL)
 	var y:=56.
 	for line_text in lines:
-		clipped(p+Vector2(84,y),line_text,30,324,CERAMIC,strong)
+		clipped(p+Vector2(84,y),line_text,30,width-98.,CERAMIC,strong)
 		y+=34.
 	if info.size():
 		y+=3.
-		line(p+Vector2(18,y-14),p+Vector2(411,y-14),EDGE,1.)
+		line(p+Vector2(18,y-14),p+Vector2(width-18.,y-14),EDGE,1.)
 		for text in info:
 			copy(p+Vector2(18,y+6),text,24,TEXT)
 			y+=30.

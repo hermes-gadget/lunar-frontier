@@ -1,6 +1,7 @@
 extends RefCounted
 ## Tab is a live job sheet. The Field kit remains accessible from its tool rail.
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
+const FirstLine:=preload("res://scripts/frontier/sim/first_line.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Mark:=preload("res://scripts/frontier/ui/marks.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
@@ -43,7 +44,7 @@ static func _line_state(w:Node,key:String)->Dictionary:
 		machines+=1
 		if key=="press" and m.recipe!="press":continue
 		if target==0:target=m.id;status=m.status
-		if m.running or (key=="depot" and m.powered and not m.arrivals.is_empty()) or (key=="solar" and m.generation>0.):
+		if FirstLine.active(m):
 			running+=1
 			target=m.id
 			status=m.status
@@ -84,6 +85,8 @@ static func populate(b)->void:
 		for key in ["grid","dispatch","research","port"]:
 			if w.era()>=int({"grid":1,"dispatch":2,"research":2,"port":7}[key]):
 				b.row(key,b.DESK[key][0],b.DESK[key][1],"","Open")
+	if not w.pilot.packing.is_empty():
+		b.row("packing","Packing list","Prepare an expedition","","Open")
 	if not w.pilot.checklist.is_empty():b.row("pinned",w.works.target_name(w.pilot.checklist),"Tracked parts","","View","Unpin")
 	for key in TOOLS:b.row(key,TOOLS[key],"","","Open")
 
@@ -93,13 +96,18 @@ static func focus_job(b)->void:
 	if not w.sandbox and w.career.era==0 and not w.works.count("hearth"):
 		want="install" if Job.ready(w) else "part/"+Job.next_part(w)
 	elif not w.sandbox and w.career.era==1:
-		if w.career.outstanding().is_empty():want="orders"
+		if w.job_design in Job.LINE:want="line/"+w.job_design
+		elif w.career.outstanding().is_empty():want="orders"
 		elif w.career.counts.get("stored",0)>0:
 			want="basalt" if w.career.outstanding().get("tiles",0)>w.works.available(w.actor.position).get("tiles",0) else "handover"
 	for i in b.rows.size():
 		if b.rows[i].id==want:b.choose(i);break
 
 static func _build(b,key:String)->void:
+	if b.w.job_design!=key:
+		b.w.job_part=""
+		b.w.resume_recipe=""
+		b.w._recipe_path.clear()
 	b.w.job_design=key if key!="hearth" else ""
 	b.child("build",{"design":key})
 	b.query=""
@@ -194,7 +202,7 @@ static func _intro(b,r:Rect2)->void:
 	var advice:String=w.career.advice(w)
 	if not placed and not Job.ready(w):
 		advice="Choose a part to see its recipe. Scan a missing ingredient directly from Craft."
-		if w.pilot.cargo.get("frame",0)==0:advice="Start with a structural frame. Your suit makes it from two pieces of iron breccia."
+		if w.pilot.cargo.get("frame",0)==0:advice="Open Craft to make a structural frame. Your suit needs two pieces of iron breccia."
 	b.paragraph(Vector2(x,y+95.),advice,26,usable,STEEL,null,1.32)
 	if not placed:
 		var stock:=Job.stock(w)
@@ -211,6 +219,7 @@ static func _line(b,r:Rect2)->void:
 	b.copy(Vector2(x,y),"IRON    /    FIRST LINE",23,STEEL,b.SMALL)
 	var slot:=width/3.
 	y+=34.
+	var trace:=FirstLine.trace(w.net)
 	for i in 3:
 		var key:String=Job.LINE[i]
 		var state:=_line_state(w,key)
@@ -220,8 +229,18 @@ static func _line(b,r:Rect2)->void:
 		b.area(rr,id)
 		machine(b,key,rr.grow_individual(-3.,-4.,-3.,-54.))
 		var lamp:=Vector2(rr.get_center().x,rr.end.y-15.)
-		if i<2:b.line(lamp,lamp+Vector2.RIGHT*slot,STEEL,2.)
-		b.draw_circle(lamp,9.,GREEN if state.running else COPPER if state.count else Color("a5aba6"))
+		if i<2:
+			var connected:bool=trace.get("digger" if i==0 else "depot",0)!=0
+			var a:=lamp+Vector2.RIGHT*11.
+			var z:=lamp+Vector2.RIGHT*(slot-12.)
+			if connected:
+				b.line(a,z,GREEN,5.)
+				b.chevron(a.lerp(z,.55),Vector2.RIGHT,7.,GREEN,4.)
+			else:b.draw_dashed_line(a,z,Color("a5aba6"),2.,8.)
+		var actual:Dictionary=w.net.machines.get(trace.get(key,0),{})
+		var live:=FirstLine.active(actual)
+		b.draw_circle(lamp,9.,GREEN if live else COPPER if state.count else Color("a5aba6"))
+		if live:b.draw_circle(lamp,4.,PAPER)
 		b.copy(lamp-Vector2(0,28),["Miner","Press","Depot"][i],24,INK,b.strong,.5)
 	y+=r.size.y*.25+29.
 	var made:int=w.net.produced.get("frame",0)
@@ -235,7 +254,8 @@ static func _line(b,r:Rect2)->void:
 		b.draw_rect(Rect2(x,y,width*entry[1]/entry[2],5.),GREEN)
 		y+=r.size.y*.05
 	var info:="Connect power, then belt iron into the press and frames into the depot."
-	if made>0:info="For tiles, use basalt in your suit or choose the basalt process at a press."
+	if trace.get("digger",0) and not trace.get("depot",0):info="Iron feed connected. Run a belt from the press output to a depot input."
+	if made>0 and w.career.counts.get("stored",0)>0:info="For tiles, use basalt in your suit or choose the basalt process at a press."
 	b.paragraph(Vector2(x,y+7.),info,23,width,STEEL,null,1.2)
 
 static func draw(b)->void:

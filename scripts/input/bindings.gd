@@ -287,6 +287,10 @@ static func _key_label(code:int)->String:
 func _scan_code(op:String,controller:bool)->int:
 	var profile:=buttons if controller else keys
 	var code:int
+	if op=="next" and controller:
+		for candidate in [JOY_BUTTON_RIGHT_STICK,JOY_BUTTON_LEFT_STICK,JOY_BUTTON_BACK,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_A]:
+			if candidate not in [profile.survey,profile.back,_scan_code("stock",true),_scan_code("seams",true)]:
+				return candidate
 	if op=="seams":code=JOY_BUTTON_X if controller else KEY_TAB
 	else:code=JOY_BUTTON_Y if controller else KEY_F
 	var first:int=JOY_BUTTON_RIGHT_SHOULDER if controller else KEY_G
@@ -305,6 +309,7 @@ func scan_action(event:InputEvent)->String:
 	var controller:=event is InputEventJoypadButton
 	if code==_scan_code("seams",controller):return "seams"
 	if code==_scan_code("stock",controller):return "stock"
+	if controller and code==_scan_code("next",true):return "next"
 	return ""
 
 

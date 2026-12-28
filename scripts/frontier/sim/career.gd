@@ -259,7 +259,7 @@ func checks(w:Node)->Array:
 			var near:bool=iron_id!="" and sel.pos.distance_to(w.actor.position)<6.
 			var started:bool=counts.get("samples",0)>0 or ore>0 or frames>0 or placed
 			if not placed:
-				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. "+w.controls.hint("survey")+"   Scan for iron   ·   "+w.controls.hint("log")+"   Preview Hearth","hearth")
+				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. "+w.controls.hint("survey")+"   Scan for iron   ·   "+w.controls.hint("log")+"   Orders","hearth")
 				if ore<2 and frames==0:
 					var looking:String=str(w.pilot.preferred)
 					var find_done:bool=iron_id!="" or frames>0
@@ -348,7 +348,10 @@ func review(w:Node)->void:
 		if era==1:
 			w.welcome_delay=4.
 			w.visor.duration=0.
-		else:w.report(name_for(),FOCUS[era])
+		else:
+			var reply:String={2:"survey_industry",3:"survey_water",4:"survey_settle",7:"survey_port"}.get(era,"")
+			if reply!="":w.channel.offer(reply)
+			w.report(name_for(),FOCUS[era])
 		w.milestone.emit("era_"+str(era))
 
 func refresh(w:Node,rebuild:=false)->bool:
@@ -376,12 +379,10 @@ func refresh(w:Node,rebuild:=false)->bool:
 					_hint=guide[0]
 					_advice=guide[1]
 			elif era==1:
-				if w.net.produced.get("ore",0)==0:
-					_hint="Start the first line"
-					_advice=w.controls.hint("log")+"   Foundations   ·   Find an iron seam"
-				elif counts.get("stored",0)>0 and outstanding().get("tiles",0)>0 and w.works.available(w.actor.position).get("tiles",0)<outstanding().tiles:
-					_hint="Make %d tiles"%outstanding().tiles
-					_advice="%s   Basalt recipes   ·   Frames shipped %d/12"%[w.controls.hint("log"),deliveries.get("frame",0)]
+				var guide:=Job.foundations(w)
+				if not guide.is_empty():
+					_hint=guide[0]
+					_advice=guide[1]
 				elif task.topic=="shipment":_advice=w.controls.hint("log")+"   Review shipment at Hearth or a depot"
 			return false
 	_hint="Free play" if era==9 else "Programme complete"
@@ -425,10 +426,7 @@ func observe_entry(w:Node)->void:
 
 static func _selected(w:Node)->Dictionary:
 	if w.focus.is_empty():return {}
-	var key:String=str(w.focus.get("id",""))
-	for d in w.geo.deposits:
-		if str(d.get("id",""))==key:return d
-	return {}
+	return w.geo.survey.catalog.get(str(w.focus.get("id","")),{})
 
 static func _iron_in(returns:Array)->bool:
 	for d in returns:
@@ -448,11 +446,7 @@ static func _contact_text(w:Node)->String:
 	return "%s %s · %03d° · %d m · %s"%["←" if off<0. else "→",w.item(d.item),roundi(deg),roundi(delta.length()),turn]
 
 static func _craft_text(w:Node)->String:
-	if w.controls.pad:
-		var pad:String=w.controls.pad_name("log")
-		return (pad+"   Field desk   →   Craft") if pad!="" else "Field desk   →   Craft"
-	var h:String=w.controls.key_name("craft")
-	return (h+"   Structural frame") if h!="" else "Field desk   →   Craft"
+	return Job.craft_control(w)+"   Craft a structural frame"
 
 func objective(_w:Node)->String:return _hint if _hint!="" else "Choose a site"
 func advice(_w:Node)->String:return _advice if _advice!="" else FOCUS[era]

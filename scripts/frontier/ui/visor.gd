@@ -324,6 +324,9 @@ func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,cont
 		echo=w.readings.get(contact.id,{})
 		s="%03d°   %s"%[Sounding.bearing(to_ore),Sounding.distance(to_ore.length())]
 		var kind:String=Sounding.NAMES.get(contact.kind,"Find")
+		if contact.kind in ["seam","sample"]:
+			var method:String=w.book.Seam.method(w,contact.item,true)
+			if method!="":s+="   ·   "+method
 		strata=w.item(contact.item)+"  ·  "+kind
 		if contact.has("turn"):strata+="  ·  "+contact["turn"]
 		if echo.get("depth",0.)>=.5:strata+="  ↓%.0f m"%echo.depth
@@ -539,6 +542,9 @@ func _terminals()->void:
 		var tint:=Color("ffe090") if power else Color("ffad6c") if port.out else Color("8ce4ff")
 		var label:="POWER" if power else "OUT" if port.out else "IN"
 		if port.kind=="pipe":label="PIPE  "+label
+		if port.get("suggested",false):
+			label="NEXT  "+label
+			tint=ok
 		var dim:=Vector2(42.+measure(label,22,SMALL),39.)
 		var side:=1. if pin.x>=center.x else -1.
 		var pos:=pin+Vector2(33 if side>0 else -33-dim.x,-66 if port.out else 29)

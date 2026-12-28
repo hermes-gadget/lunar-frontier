@@ -38,6 +38,8 @@ var _old_eye:=Vector2.INF
 var _level:=2
 var _finder:Dictionary[String,Node3D]={}
 var _specimen:=Specimen.new()
+var _last_target:=Vector4.ZERO
+var _last_gain:=0.
 var _mineral:=ShaderMaterial.new()
 var _strata:ShaderMaterial
 static var _shadow:ImageTexture
@@ -648,3 +650,12 @@ func _contact_pass(sets:Dictionary,eye:Vector2)->void:
 		patch.position=p[1]-Vector3.UP*depth*.29
 		patch.rotation.y=p[4]
 		patch.size=Vector3(p[2]*1.64,depth,p[3]*1.64)
+
+
+func highlight(target:Vector4,gain:float)->void:
+	if target==_last_target and is_equal_approx(_last_gain,gain):return
+	_last_target=target
+	_last_gain=gain
+	for material in [_mineral,_strata]:
+		material.set_shader_parameter("survey_target",target)
+		material.set_shader_parameter("survey_gain",gain)

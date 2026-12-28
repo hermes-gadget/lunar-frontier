@@ -42,6 +42,20 @@ func _request(slot:int)->bool:
 	if not verify(b.current().details.quote.giving=={first:1},"Charge only the carried stack"):return false
 	await pad(JOY_BUTTON_A)
 	if not verify(b.page=="handover" and w.pilot.cargo=={first:1},"Review without spending"):return false
+	if slot==0:
+		await pad(JOY_BUTTON_DPAD_DOWN)
+		await pad(JOY_BUTTON_DPAD_LEFT)
+		verify(b.current().id=="units/"+first and b.context.offer.receipt.paid.is_empty(),"Set a zero quantity without confirming")
+		await pad(JOY_BUTTON_DPAD_RIGHT)
+		verify(b.context.offer.receipt.paid=={first:1},"Raise quantity through the selected row")
+		for _n in due.size():await pad(JOY_BUTTON_DPAD_DOWN)
+		if not verify(b.current().id=="use/1","Reach field pack source"):return false
+		await pad(JOY_BUTTON_A)
+		verify(b.context.offer.receipt.paid.is_empty() and b.context.offer.exclude==[1],"Exclude the source without losing focus")
+		await pad(JOY_BUTTON_A)
+		verify(b.context.offer.receipt.paid=={first:1} and w.pilot.cargo=={first:1},"Re-include the source without spending")
+		for _n in due.size()+1:await pad(JOY_BUTTON_DPAD_UP)
+		if not verify(b.current().id=="send","Return to delivery confirmation"):return false
 	await capture("shipment-"+str(slot))
 	await pad(JOY_BUTTON_A)
 	if not verify(w.career.contract==slot and w.career.deliveries=={first:1} and w.pilot.cargo.is_empty(),"Partial delivery recorded"):return false

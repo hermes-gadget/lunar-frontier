@@ -1,0 +1,45 @@
+extends SceneTree
+const Network:=preload("res://scripts/frontier/industry/network.gd")
+const Line:=preload("res://scripts/frontier/sim/first_line.gd")
+var checks:=0
+var errors:=0
+
+func check(value:bool,title:String)->void:
+	checks+=1
+	if value:return
+	errors+=1
+	push_error(title)
+
+func _init():
+	var net:=Network.new()
+	for i in 2:
+		var a:=1+i*4
+		var p:=Vector3(0.,0.,float(i)*50.)
+		check(net.add(a,"digger",p,0.,"ore"),"Add iron mine")
+		check(net.add(a+1,"press",p+Vector3.RIGHT*12.,0.),"Add press")
+		check(net.add(a+2,"depot",p+Vector3.RIGHT*25.,0.),"Add receiving depot")
+		check(net.add(a+3,"solar",p+Vector3.BACK*9.,0.),"Add solar")
+		check(net.machines[a+1].recipe=="press","First press starts on frames")
+	check(Line.trace(net)=={"press":2,"digger":0,"depot":0},"No inferred connections")
+	check(net.wire(12,"belt",1,2)=="","Install iron feed")
+	check(net.wire(13,"lift",6,7)=="","Separate lift")
+	var separate:=Line.trace(net)
+	check(not (separate.digger and separate.depot),"Two separate half-lines never display as complete")
+	check(net.add(9,"junction",Vector3(6.,0.,55.),0.),"Insert a splitter")
+	check(net.wire(15,"belt",5,9)=="","Start feeder")
+	check(net.wire(16,"belt",9,6)=="","Finish feeder")
+	check(Line.trace(net)=={"press":6,"digger":5,"depot":7},"Trace through splitter and lift")
+	net.links[16].enabled=false
+	check(not Line.trace(net).depot,"Disabled link breaks continuity")
+	net.links[16].enabled=true
+	net.links[16].filter="basalt"
+	check(not Line.trace(net).depot,"Incompatible filter breaks continuity")
+	net.links[16].filter=""
+	net.machines[2].stock={"basalt":1}
+	check(net.configure(2,"basalt_tiles")=="","Select basalt process")
+	check(net.wire(22,"power",4,2)=="","Power the basalt press")
+	for tick in 115:net.step(.1)
+	check(net.produced.get("tiles",0)==2 and not net.produced.get("frame",0),"A paid ten-second basalt run yields two tiles and no frame credit")
+	check(net.recipes.tiles.inputs.has("ore") and net.recipes.tiles.outputs.tiles==2,"Retain iron tile option")
+	print("First line   %d checks   %d failures"%[checks,errors])
+	quit(int(errors!=0))

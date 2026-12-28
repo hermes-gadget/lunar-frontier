@@ -23,6 +23,10 @@ var nudge:=Vector3.ZERO
 var locked:=false
 var fixed:=Vector3.ZERO
 var anchor:={}
+const FirstLine:=preload("res://scripts/frontier/sim/first_line.gd")
+var _port_grace:=0.
+var _held_terminal:=0
+var _port_aim:=Vector3.ZERO
 var start:=0
 var via:=[]
 var _support:=Vector3.INF
@@ -137,6 +141,8 @@ func cancel(exit_mast:=true)->void:
 	locked=false
 	anchor.clear()
 	start=0
+	_held_terminal=0
+	_port_grace=0.
 	via=[]
 	_support=Vector3.INF
 	selection=[]
@@ -304,6 +310,15 @@ func _aim()->void:
 	if not target and tool in ["link","selection","dismantle","sample"]:
 		target=w.nearest_terminal(at,3.5,tool=="link")
 	_fine=w.controls.held("slow")
+	if tool=="link":
+		if target and target!=start and w.net.has_port(target,kind,not start):
+			_held_terminal=target
+			_port_aim=d
+			_port_grace=.24
+		elif not target and not _fine and _port_grace>0. and _held_terminal!=start and _held_terminal in w.net.machines and _port_aim.dot(d)>.996:
+			target=_held_terminal
+			bay=true
+		else:_port_grace=0.
 	var apron:=false
 	if locked:at=fixed
 	elif tool=="place" and kind=="hearth" and not mast and not _fine and not target and (not _last_ray.is_empty() or d.y<.12):
@@ -474,6 +489,8 @@ func _wire_preview()->void:
 	title=kind.capitalize()+"   /   "+("Choose source" if not start else "Choose destination")
 	if target not in w.net.machines:target=0
 	w.net_view.focus_ports(start,target)
+	var suggested:=FirstLine.suggest(w,kind,start,95. if mast else 26.)
+	if not suggested.is_empty() and suggested.id!=target:terminals.append(suggested)
 	for id in [start,target]:
 		if not id or (start==target and not terminals.is_empty()):continue
 		var out:bool=not start or id==start
@@ -623,7 +640,6 @@ func apply()->void:
 				if err=="":
 					start=0
 					via=[]
-			elif can_add_support():via.append(_support)
 			else:return
 		"sample":
 			var recipe:String=w.net.machines.get(target,{}).get("recipe","")
@@ -653,6 +669,7 @@ func shortage()->Dictionary:
 
 func preview(dt:float)->void:
 	_repeat-=dt
+	_port_grace=maxf(0.,_port_grace-dt)
 	_cooldown-=dt
 	if tool=="":return
 	_timer-=dt

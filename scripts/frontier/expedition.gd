@@ -73,6 +73,8 @@ var readings:={}
 ## The one contact the visor follows; set by a scan (nearest) or chosen in the
 ## survey list. Retained through the turn until arrival, cancel or a new scan.
 var focus:Dictionary={}
+var _outlined_id:=""
+var _outline_left:=0.
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 var marking_home:=false
 var welcome_delay:=0.
@@ -307,9 +309,9 @@ func restore(s:Dictionary)->void:
 		var site=task.get("site",{})
 		if site is Dictionary and site.get("pos") is Vector3 and site.pos.is_finite() and site.pos.length()<12000. and site.get("yaw") is int:
 			home_site={"kind":"hearth","pos":site.pos,"yaw":posmod(site.yaw,4),"color":0}
-		if str(task.get("part","")) in net.items:job_part=task.part
-		if str(task.get("design","")) in works.cards:job_design=task.design
-		if net.recipes.get(str(task.get("recipe","")),{}).get("maker")=="field":resume_recipe=task.recipe
+		if str(task.get("part","")) in net.items:job_part=str(task.part)
+		if str(task.get("design","")) in works.cards:job_design=str(task.design)
+		if net.recipes.get(str(task.get("recipe","")),{}).get("maker")=="field":resume_recipe=str(task.recipe)
 		for d in geo.deposits:
 			if is_same(d.id,task.get("focus")) and int(d.get("amount",1))!=0:focus=d
 		if task.get("welcome") is float and is_finite(task.welcome):welcome_delay=clampf(task.welcome,0.,5.)
@@ -557,7 +559,11 @@ func on_constructed(ids:Array)->void:
 	net_view.refresh(camera.position)
 	hands.event("place")
 	var p:Dictionary=works.sites[ids.front()]
-	if p.kind==job_design:job_design=""
+	if p.kind==job_design:
+		job_design=""
+		job_part=""
+		resume_recipe=""
+		_recipe_path.clear()
 	if p.kind=="hearth":
 		home_site={}
 		job_part=""
@@ -603,6 +609,8 @@ func scan_for_recipe(item_id:String,recipe_id:String)->void:
 func open_recipe(key:="",nested:=false)->void:
 	if key=="":key=resume_recipe
 	if key=="" and job_part!="":key=Job.recipe(self,job_part)
+	if key=="" and career.era==1 and not sandbox and (job_design!="" or pilot.checklist.has("design")):
+		key=Job.recipe(self,Job.next_part(self))
 	if key=="" and career.era==0 and not sandbox and pilot.cargo.get("frame",0)==0:key="field_frame"
 	book.open("craft",{},nested)
 	if not nested and key!="" and key==resume_recipe and not _recipe_path.is_empty():
@@ -618,7 +626,28 @@ func open_recipe(key:="",nested:=false)->void:
 			book.change_tab(1)
 		book.change_tab(1)
 
+# Keep the bearing after the sweep. On approach, briefly reveal the actual
+# surface. A deliberate repeat scan can renew the silhouette at the seam.
+func _contact_step(dt:float)->void:
+	if not focus.is_empty():
+		var contact:Dictionary=geo.survey.catalog.get(focus.get("id",""),{})
+		if contact.is_empty() or contact.amount==0:focus={}
+		else:
+			focus=contact
+			var distance:float=actor.position.distance_to(contact.pos)
+			if distance<24. and _outlined_id!=contact.id:
+				_outlined_id=contact.id
+				_outline_left=6.
+			if distance<2.5:focus={}
+	if _outline_left<=0.:return
+	var shown:Dictionary=geo.survey.catalog.get(_outlined_id,{})
+	_outline_left=maxf(0.,_outline_left-dt)
+	if shown.is_empty() or shown.amount==0 or (not focus.is_empty() and focus.id!=_outlined_id):
+		_outline_left=0.
+	geo.highlight(shown,minf(1.,_outline_left*2.))
+
 func cycle_contact(direction:int)->void:
+	_outlined_id=""
 	var current:=-1
 	for i in returns.size():
 		if is_same(returns[i].get("id"),focus.get("id")):current=i
@@ -638,6 +667,7 @@ func cycle_contact(direction:int)->void:
 		return
 
 func scan()->void:
+	_outlined_id=""
 	# A miner physically covers its deposit. Keep the site on the map,
 	# but lead a new survey to places the engineer can still work.
 	var occupied:={}
@@ -671,6 +701,8 @@ func scan()->void:
 	audio.one("scan","Interface")
 	controls.rumble(.14,.13,.19)
 	var result:="%d returns   ·   %s   Map"%[returns.size(),controls.hint("map")]
+	if controls.pad and returns.size()>1:
+		result+="   ·   Hold "+controls.hint("survey")+" + "+controls.scan_hint("next")+"   Next hit"
 	if not controls.pad and not controls.keys.find_key(KEY_BRACKETLEFT) and not controls.keys.find_key(KEY_BRACKETRIGHT):
 		result+="   ·   [ ]   Cycle   ·   "+controls.hint("back")+"   Clear"
 	var natural:float=returns.front().pos.distance_to(actor.position) if not returns.is_empty() and returns.front().item==pilot.preferred else INF
@@ -1208,19 +1240,14 @@ func _physics_process(dt:float)->void:
 	if _career_t<=0.:
 		_career_t=.2
 		career.refresh(self)
-	if not focus.is_empty():
-		var live:Dictionary={}
-		for d in geo.deposits:
-			if is_same(d.id,focus.get("id")):live=d
-		if live.is_empty() or int(live.get("amount",1))==0 or actor.position.distance_to(live.pos)<2.5:focus={}
-		else:focus=live
+	_contact_step(dt)
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
 	career.observe_entry(self)
 	if welcome_delay>0. and active:
 		welcome_delay=maxf(0.,welcome_delay-dt)
 		if welcome_delay==0.:
-			channel.offer("inez_seals")
+			channel.offer("survey_hearth")
 			career.refresh(self)
 	geo.follow(actor.position,camera.position,works.sites[work.mast].pos if work.mast else Vector3.INF)
 	if _timer<=0.:

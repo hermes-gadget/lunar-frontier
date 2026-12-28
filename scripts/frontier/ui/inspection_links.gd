@@ -1,4 +1,5 @@
 extends RefCounted
+const Check:=preload("res://scripts/frontier/ui/machine_check.gd")
 ## Shortcuts only navigate to existing pages or use the normal Pin action.
 ## They never move cargo, spend stock or change a schedule. Every pointer shortcut has a keyboard and pad path.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
@@ -43,6 +44,7 @@ static func caption(b,e:Dictionary)->String:
 	return ""
 
 static func go(b)->bool:
+	if b.page=="station" and b.tab==0:return Check.open(b)
 	var e:Dictionary=b.current()
 	if caption(b,e).is_empty():return false
 	if b.page=="dispatch":

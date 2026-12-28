@@ -75,11 +75,13 @@ func _route()->bool:
 		if kit.can_add_support() and not kit.target:break
 	if not verify(not kit.target and kit.can_add_support() and kit._point.distance_to(station)>2.,"Reach open ground away from the station"):return false
 	var key:Array=Readout.link_keys(w.controls,kit)[0]
-	verify(key==["LMB / G","Add support"],"Click on bare ground will not build a connection")
+	verify(key==["G","Add support"],"Click on bare ground will not build a connection")
 	var foot:Vector3=kit._point
 	await capture("11-bend")
 	await _mouse(MOUSE_BUTTON_LEFT)
 	await wait(5)
+	if not verify(kit.via.is_empty() and kit.start==departure,"Click off the destination never commits a bend"):return false
+	await tap(KEY_G)
 	if not verify(kit.via.size()==1 and kit.via[0].distance_to(foot+Vector3.UP*4.45)<.04,"Bend exactly over the crosshair"):return false
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(kit.via.size()==1,"Repeating the same support does not add a hidden undo step")

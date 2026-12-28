@@ -209,3 +209,12 @@ func edit(op:Dictionary,protect:Array=[])->Dictionary:
 	if _surface:_surface.changed(tiles)
 	if _geology:_geology.invalidate(tiles)
 	return quote
+
+
+func highlight(contact:Dictionary,gain:float)->void:
+	if not _geology:return
+	if gain<=0. or contact.is_empty():
+		_geology.highlight(Vector4.ZERO,0.)
+		return
+	var pos:Vector3=contact.pos
+	_geology.highlight(Vector4(pos.x,pos.y,pos.z,4.3 if contact.kind=="seam" else 1.45),gain)

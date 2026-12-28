@@ -199,7 +199,17 @@ func receipts(desk:Dictionary,second:Dictionary)->void:
 	w.actor.position=desk.pos+Vector3.BACK*13.
 	offer=w.career.handover(w)
 	verify(offer.near and offer.giving=={"controller":4,"shield":1} and offer.missing=={"shield":1},"Correct partial receipt exactly at 13 m")
-	verify(w.career.deliver(w,desk.id).begins_with("Received"),"Accept requested partial stock")
+	var quoted:Dictionary=w.career.shipment(w,desk.id,[1],{"controller":1})
+	verify(quoted.receipt.paid=={"controller":1} and quoted.receipt.lines==[{"id":desk.id,"parts":{"controller":1}}],"Quantity limit and pack exclusion apply together")
+	verify(quoted.missing=={"controller":3,"shield":2} and current()==before,"Remainder accounts for excluded stock without spending")
+	desk.stock.controller=0
+	before=current()
+	verify(w.career.deliver(w,desk.id,quoted).contains("Stock changed") and current()==before and w.career.deliveries.is_empty(),"Never substitute the pack after stock changes")
+	desk.stock.controller=3
+	quoted=w.career.shipment(w,desk.id)
+	verify(w.career.deliver(w,desk.id,quoted).begins_with("Received"),"Accept requested partial stock")
+	before=current()
+	verify(w.career.deliver(w,desk.id,quoted).contains("Stock changed") and current()==before,"The same confirmation cannot charge twice")
 	verify(w.pilot.cargo.is_empty() and desk.stock=={"controller":1} and second.stock=={"ore":5},"Take pack first and cap by outstanding")
 	verify(w.career.handover(w).giving.is_empty() and w.career.outstanding()=={"shield":1},"Receipt cannot be charged twice")
 	second.stock.shield=2

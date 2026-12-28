@@ -155,12 +155,10 @@ static func link_keys(input,kit)->Array:
 	var action:String=input.hint("action")
 	if not kit.start:return [[action,"Pick source"]]
 	var keys:=[]
-	# On open ground both buttons bend the line. At a terminal the tool
-	# connects, but Survey still lets the engineer route around it.
+	# Missing a terminal must never silently add a support.
 	if kit.target and kit.problem=="":keys.append([action,"Connect"])
 	if kit.can_add_support():
 		var mark:String=input.hint("survey")
-		if not kit.target:mark=action+" / "+mark
 		keys.append([mark,"Add support"])
 	if input.pad or kit._fine:
 		var turn:String=input.hint("left")+" / "+input.hint("right")

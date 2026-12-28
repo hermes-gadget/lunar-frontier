@@ -144,6 +144,10 @@ func feed(event:InputEvent)->void:
 	if quick and dial.feed(self,event):return
 	if materials:
 		var action:String=w.controls.scan_action(event)
+		if action=="next" and w.returns.size()>1:
+			dismiss()
+			w.cycle_contact(1)
+			return
 		if action=="seams":
 			_toggle_seam()
 			return
@@ -278,6 +282,7 @@ func _controls()->void:
 	if materials:
 		actions.append([w.controls.scan_hint("seams"),"All deposits" if seam else "Seams only"])
 		actions.append([w.controls.scan_hint("stock"),"Find stock"])
+		if pad and w.returns.size()>1:actions.append([w.controls.scan_hint("next"),"Next hit"])
 	else:
 		actions.append(["Y" if pad else "F","Quick build"])
 	actions.append([w.controls.hint("back"),"Cancel"])

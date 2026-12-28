@@ -7,6 +7,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D breccia : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ejecta : filter_linear_mipmap_anisotropic, repeat_enable;
+#include "res://shaders/frontier_survey.gdshaderinc"
 varying vec3 ws;
 varying vec3 axis;
 varying float exposure;
@@ -66,5 +67,6 @@ void fragment() {
 	vec2 relief_xy=(chips.xy-.5)*.64+(grit.xy-.5)*.55+(sand.xy-.5)*.24;
 	vec3 detail=vec3(relief_xy.x,relief_xy.y,relief_xy.x-relief_xy.y);
 	vec3 normal=normalize(n+(detail-n*dot(n,detail))*mix(.94,.53,1.-ore.y));
+	EMISSION=survey_rim(ws,NORMAL,VIEW);
 	NORMAL=normalize((VIEW_MATRIX*vec4(normal,0.)).xyz);
 }

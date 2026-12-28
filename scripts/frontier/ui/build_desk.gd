@@ -13,7 +13,7 @@ static func draw(b)->bool:
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.01,.015,.02,.65))
 	var dim:=Vector2(minf(1812.,b.span.x-48.),minf(1010.,b.span.y-54.)).floor()
 	var body:=Rect2((b.center-dim*.5).round(),dim)
-	var width:=floorf(dim.x*(.312 if b.page=="build" else .368))
+	var width:=maxf(542.,floorf(dim.x*.318)) if b.page=="build" else floorf(dim.x*.368)
 	var index:=Rect2(body.position,Vector2(width,dim.y))
 	var page:=body.grow_individual(-width,0,0,0)
 	b.draw_rect(index,D.DARK)
@@ -46,7 +46,7 @@ static func _symbol(b,c:Vector2)->void:
 
 static func _index(b,r:Rect2)->void:
 	var build:bool=b.page=="build"
-	var margin:=26.
+	var margin:=18. if build else 26.
 	var inner:=r.grow_individual(-margin,0,-margin,0)
 	var top:=inner.position+Vector2(0.,53.)
 	_symbol(b,top+Vector2.RIGHT*29.)
@@ -69,7 +69,7 @@ static func _index(b,r:Rect2)->void:
 		Hotbars.strip(b,Rect2(area.position.x,area.end.y-110.,area.size.x,117.))
 		area=area.grow_individual(0,0,0,-126.)
 	if build:
-		var width:=minf(area.size.x*.327,222.)
+		var width:=clampf(area.size.x*.348,187.,222.)
 		_rail(b,Rect2(area.position,Vector2(width,area.size.y)))
 		area=area.grow_individual(-width-17.,0,0,0)
 	if not build and b.tabs:
@@ -150,8 +150,8 @@ static func _rail(b,r:Rect2)->void:
 		var y:=tile.get_center().y
 		var ink:=D.LIGHT if active or hot else D.SILVER
 		var mark:String=b.tabs[i].to_lower()
-		D.Marks.draw(b,mark,Rect2(tile.position.x+14.,y-14.,28.,28.),ink)
-		D.fit(b,Vector2(tile.position.x+53.,y),b.tabs[i],22,tile.size.x-58.,ink,b.strong if active else null)
+		D.Marks.draw(b,mark,Rect2(tile.position.x+10.,y-13.,26.,26.),ink)
+		D.fit(b,Vector2(tile.position.x+43.,y),b.tabs[i],22,tile.size.x-47.,ink,b.strong if active else null)
 
 static func _entries(b,r:Rect2)->void:
 	if b.Shortcuts.editor(b):

@@ -351,15 +351,18 @@ func step(dt:float)->void:
 		strike=0.18
 		strike_key=r.id
 		w.refund(r.outputs,w.actor.position)
+		if w.career.era==0 and r.id=="field_frame" and not w.career.counts.get("first_frame",0):
+			w.career.counts.first_frame=1
+			# A scan or a new part chosen while the suit worked takes precedence.
+			if w.job_part in ["","frame"]:
+				w.job_part=""
+				w.resume_recipe=""
+				w._recipe_path.clear()
+			if forge.remaining>0:w.report("Frame ready",w.controls.hint("log")+"   Choose next part")
 	if forge.remaining==0:
 		w.report("Batch complete",r.name+" · stored in your pack")
 		w.audio.one("latch")
 		receipt={"key":r.id,"n":forge.total,"outputs":r.outputs.duplicate()}
-		if w.career.era==0 and r.id=="field_frame" and not w.career.counts.get("first_frame",0):
-			w.career.counts.first_frame=1
-			w.job_part=""
-			w.resume_recipe=""
-			w._recipe_path.clear()
 		forge.clear()
 
 func cut_rock(rock:Dictionary)->String:

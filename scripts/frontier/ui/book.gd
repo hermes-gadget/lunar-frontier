@@ -1019,7 +1019,7 @@ func adjust(by:int)->void:
 
 func extra_input(e:InputEvent)->bool:
 	if Shortcuts.input(self,e):return true
-	if page in ["configure","dispatch"] and e.is_pressed() and not e.is_echo():
+	if (page in ["configure","dispatch"] or _face_page()) and e.is_pressed() and not e.is_echo():
 		if (e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK):
 			return Links.go(self)
 	if (page in ["build","blueprints"] or projection_plan()) and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_STICK)):

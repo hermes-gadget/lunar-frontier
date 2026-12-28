@@ -60,8 +60,6 @@ static func advice(w:Node)->Array:
 	var have:=stock(w)
 	var bill:=hearth(w)
 	var log_key:String=w.controls.hint("log")
-	var craft_key:String=w.controls.hint("craft") if not w.controls.pad else ""
-	if craft_key in ["","—"]:craft_key=log_key+" → Craft"
 	var missing:=Supply.shortfall(bill,have)
 	if missing.is_empty():
 		return ["Place Hearth",log_key+"   Build at your site or choose clear ground"]
@@ -72,15 +70,58 @@ static func advice(w:Node)->Array:
 	if have.get("frame",0)==0 and have.get("ore",0)>=2 and w.job_part in ["","frame"]:return []
 	if not missing.has(w.job_part):
 		if have.get("frame",0)>0:
-			return ["Frame ready" if have.frame==1 else "Finish Hearth",log_key+"   Choose next part   ·   %d types left"%missing.size()]
+			return ["Frame ready" if have.frame==1 and w.job_part=="" else "Finish Hearth",log_key+"   Choose next part   ·   %d types left"%missing.size()]
 		return []
-	var item:String=w.job_part
+	return field_step(w,w.job_part,have,bill)
+
+static func craft_control(w:Node)->String:
+	var action:String=w.controls.hint("craft") if not w.controls.pad else ""
+	if action in ["","—","Unbound","None"]:return w.controls.hint("log")+" → Craft"
+	return action
+
+static func field_step(w:Node,item:String,have:Dictionary,bill:Dictionary)->Array:
 	var key:=recipe(w,item)
 	var goal:="%s   %d/%d"%[w.item(item),have.get(item,0),bill[item]]
-	if key=="":return [goal,log_key+"   Parts list"]
+	if key=="":return [goal,w.controls.hint("log")+"   Parts list"]
 	var inputs:Dictionary=w.net.recipes[key].inputs
 	var short:=Supply.shortfall(inputs,w.pilot.cargo)
-	if short.is_empty():return [goal,craft_key+"   Resume "+w.item(item)]
+	var action:=craft_control(w)
+	if short.is_empty():return [goal,action+"   "+("Resume " if w.resume_recipe==key else "Craft ")+w.item(item)]
 	if short.has(w.pilot.preferred) and w.resume_recipe==key:
 		return [goal,scan_text(w,w.pilot.preferred)]
-	return [goal,craft_key+"   Choose ingredient to scan"]
+	return [goal,action+"   Choose ingredient to scan"]
+
+static func foundations(w:Node)->Array:
+	var log:String=w.controls.hint("log")
+	var near:=stock(w)
+	var due:Dictionary=w.career.outstanding()
+	var design:String=w.job_design
+	if design=="" and w.pilot.checklist.get("design","") in LINE:
+		design=w.pilot.checklist.design
+	if not w.ops.forge.is_empty():
+		var output:String=w.net.recipes[w.ops.forge.key].outputs.keys()[0]
+		return ["Making "+w.item(output),"%d in progress   ·   %s   Orders"%[pending(w,output),log]]
+	if design in w.works.cards and design!="hearth":
+		var cost:Dictionary=w.works.cards[design].cost
+		var gap:=Supply.shortfall(cost,near)
+		if gap.is_empty():
+			return ["Parts ready",log+"   Place "+w.works.cards[design].name]
+		if w.job_part in gap:return field_step(w,w.job_part,near,cost)
+		var part:String=gap.keys()[0]
+		return [w.works.cards[design].name,craft_control(w)+"   Craft "+w.item(part)+"   ×"+str(gap[part])]
+	if w.job_part=="tiles" and due.get("tiles",0)>near.get("tiles",0):
+		return field_step(w,"tiles",near,due)
+	if w.net.produced.get("ore",0)==0:
+		for m in w.net.machines.values():
+			if m.kind=="digger" and m.recipe=="ore":
+				return ["Power the iron miner",log+"   Connect the line   ·   Power lead"]
+		if w.focus.get("item")=="ore" and w.focus.get("kind")=="seam":
+			return ["Reach the iron seam",log+"   Surface miner   ·   Inspect parts"]
+		for d in w.returns:
+			if d.get("item")=="ore" and d.get("kind")=="seam" and w.actor.position.distance_to(d.pos)<26.:
+				return ["Build on the seam",log+"   Surface miner   ·   Choose a part"]
+		return ["Start the first line",log+"   Foundations   ·   Find an iron seam"]
+	if w.career.counts.get("stored",0)>0 and due.get("tiles",0)>near.get("tiles",0):
+		var missing:int=due.tiles-near.get("tiles",0)
+		return ["Make %d more tile%s"%[missing,"" if missing==1 else "s"],"%s   Basalt recipes   ·   Frames shipped %d/12"%[log,w.career.deliveries.get("frame",0)]]
+	return []
