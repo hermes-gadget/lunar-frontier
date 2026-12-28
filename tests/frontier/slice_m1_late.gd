@@ -199,6 +199,7 @@ func power_block(w)->void:
 	b.move_focus(Vector2i.DOWN)
 	verify(b.powerinst._focus_id!=f0 or b.powerinst._stops.is_empty(),"D-pad moves focus between stops")
 	b.move_focus(Vector2i.UP)
+	await wait(4)
 	await capture("06b-power-selected")
 	# Expand the load cluster that holds the selected terminal.
 	var ckey:String=""

@@ -447,9 +447,10 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 	if _reveal_pending!="":
 		_reveal_key(w,bus,_reveal_pending,tracks)
 		_reveal_pending=""
-	if _sel!=0:_reveal_uid(w,bus,_sel,tracks)
-	elif _sel_cluster!="":_reveal_key(w,bus,_sel_cluster,tracks)
-	if _focus_id!="":_reveal_focus(w,bus)
+	var node_focus:bool=_focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/pick/") or _focus_id.begins_with("p/expand/")
+	if _focus_id!="" and node_focus:_reveal_focus(w,bus)
+	if _sel!=0 and not node_focus:_reveal_uid(w,bus,_sel,tracks)
+	elif _sel_cluster!="" and not node_focus:_reveal_key(w,bus,_sel_cluster,tracks)
 	_seat_rects={}
 	var xs_cache:={"supply":_track_x("supply",area.position.x),"j":_track_x("j",area.position.x),"load":_track_x("load",area.position.x)}
 	for t in ["supply","j","load"]:
