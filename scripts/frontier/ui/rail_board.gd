@@ -27,12 +27,18 @@ static func reading(w)->Dictionary:
 	var block:int=d._block(line,v.s)
 	var status:="Block %02d / %02d"%[block+1,count]
 	if v.blocked or platform or v.speed<.1:status=v.status
+	# A path signal can request several blocks ahead. Only the interlock
+	# knows which block, junction or berth the other vehicle has reserved.
+	var location:=""
+	if v.blocked and not platform:
+		location="In block %02d"%(block+1)
+		if v.get("hold","")!="":status="%s held by #%d"%[v.hold,v.blocked]
 	if arrived:status="At platform"
 	var item:String=v.get("return_item",line.item) if v.load else ""
 	var freight:="No cargo" if item=="" else "%d × %s"%[v.load,w.item(item)]
 	return {"number":line.id,"start":d.label(a),"end":d.label(z),"blocks":line.blocks,
 		"reverse":reverse,"arrived":arrived,"platform":platform,"status":status,"cargo":freight,"item":item,
-		"speed":absf(v.speed)*3.6,"length":total,"left":total-s,"ratio":s/total,"hold":v.blocked}
+		"speed":absf(v.speed)*3.6,"length":total,"left":total-s,"ratio":s/total,"hold":v.blocked,"location":location}
 
 static func _symbol(b,p:Vector2)->void:
 	# Front elevation of the twin-window electric cab, over the rails.
@@ -71,6 +77,9 @@ static func _route(b,c:Dictionary,p:Vector2,width:float)->void:
 	b.draw_circle(front,9.,D.LIGHT)
 	b.draw_circle(front,5.,D.ORANGE)
 	var text:=p+Vector2(0,96)
+	if c.hold and b.measure(c.status,19,b.strong)>width*.44:
+		D.fit(b,text,c.status,21,width,AMBER,b.strong,0.,16)
+		return
 	D.fit(b,text,"From "+c.start,21,width*.54,D.SILVER,b.strong)
 	D.fit(b,text+Vector2(width,0),c.status,21,width*.44,shade if c.hold or c.arrived else D.SILVER,b.strong,1.)
 
@@ -85,8 +94,10 @@ static func draw(b)->Rect2:
 	b.draw_rect(Rect2(at,Vector2(181.,121.)),PALE)
 	b.draw_rect(Rect2(at,Vector2(181.,8.)),D.ORANGE)
 	_symbol(b,at+Vector2(44,65))
-	b.copy(at+Vector2(121,41),"LINE",20,D.INK,b.strong,.5)
-	D.fit(b,at+Vector2(121,79),"%03d"%c.number,43,92.,D.INK,D.TITLE,.5,24)
+	var lift:=16. if c.location else 0.
+	b.copy(at+Vector2(121,41-lift),"LINE",20,D.INK,b.strong,.5)
+	D.fit(b,at+Vector2(121,79-lift),"%03d"%c.number,43,92.,D.INK,D.TITLE,.5,24)
+	if c.location:D.fit(b,at+Vector2(121,100),c.location,18,102.,D.INK,b.strong,.5,15)
 	var actions:=244.
 	var info:=291.
 	var divider:=r.end.x-actions-info

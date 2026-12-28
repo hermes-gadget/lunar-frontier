@@ -42,23 +42,24 @@ static func report(w:Node)->Dictionary:
 	var message:=""
 	var title:="No cargo stops"
 	if line:
-		var reverse:bool=vehicle.has("return_item")
-		var cargo:String=vehicle.return_item if reverse else line.item
-		var a:int=line.b if reverse else line.a
-		var b:int=line.a if reverse else line.b
+		var cargo:String=d.Returns.item(line,vehicle)
+		var receiver:int=d.Returns.receiver(line,vehicle)
+		var recalled:bool=vehicle.load>0 and receiver==line.a and not vehicle.has("return_item")
 		title="Line %02d   /   %s"%[line.id,w.item(cargo)]
-		var homeward:bool=reverse or vehicle.mode=="return"
+		var homeward:bool=receiver==line.a if vehicle.load else vehicle.mode=="return"
 		entry.origin=d.label(line.b if homeward else line.a)
 		entry.target=d.label(line.a if homeward else line.b)
 		entry.status=vehicle.status
-		if not line.enabled and not vehicle.load:entry.status="Paused"
-		if vehicle.load>0:
+		if not line.enabled and not vehicle.load and vehicle.mode=="home":entry.status="Paused"
+		if recalled:
+			message="Recalled · %d aboard. Free powered storage within 22 m of %s. Returning this load earns no delivery."%[vehicle.load,entry.target]
+		elif vehicle.load>0:
 			message="Unload the entire manifest. %d aboard. Keep room in powered storage within 22 m of the receiving stop."%vehicle.load
 		else:
 			# Show the vehicle's heading above. Availability still belongs
 			# to the upcoming pickup, also while returning empty.
-			var window:Dictionary=d.cargo_window(a,b,cargo)
-			message="Stock within 22 m of origin   %d    /    Room at destination   %d\n"%[window.available,window.free]
+			var window:Dictionary=d.cargo_window(line.a,line.b,cargo)
+			message="Stock at %s   %d    /    Room at %s   %d\n"%[d.label(line.a),window.available,d.label(line.b),window.free]
 			message+="Keep both stops and their storage powered through unloading."
 	elif entry.count:
 		title=d.cards[kind].name+"   /   "+powered

@@ -183,8 +183,12 @@ func pages(w:Node,query:="")->Array:
 		var p:Dictionary=markers[id]
 		var where:="E %+.0f    N %+.0f    Height %+.1f m"%[p.pos.x,-p.pos.z,p.pos.y]
 		result[MARKERS].push_front(_row(str(id),p.name,where,"A free digital marker. Stand nearby to fit a physical sign or light.",p.duplicate()))
-	if query!="":
+	var terms:=query.to_lower().split(" ",false)
+	if not terms.is_empty():
 		for i in result.size():
 			result[i]=result[i].filter(func(r):
-				return " ".join([r.title,r.source,r.text,r.get("item",""),r.get("transcript","")]).findn(query)>=0)
+				var entry:=" ".join([r.title,r.source,r.text,r.get("item",""),r.get("transcript","")]).to_lower()
+				for term in terms:
+					if not entry.contains(term):return false
+				return true)
 	return result

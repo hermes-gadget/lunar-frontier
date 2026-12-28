@@ -57,7 +57,7 @@ func _frame(log_open:=false,placing:=false)->void:
 	draw_rect(Rect2(r.end.x,0,span.x-r.end.x,span.y),GRAPHITE)
 	draw_rect(Rect2(16,14,span.x-32,82),CERAMIC)
 	draw_rect(Rect2(16,14,85,82),SIGNAL)
-	Marks.draw(self,"atlas",Rect2(32,28,53,53),GRAPHITE)
+	Marks.draw(self,"reference" if log_open else "atlas",Rect2(32,28,53,53),GRAPHITE)
 	for x in [24.,93.,span.x-24.]:
 		for y in [23.,87.]:
 			draw_circle(Vector2(x,y),3,Color("566469"))
@@ -76,6 +76,14 @@ func _frame(log_open:=false,placing:=false)->void:
 		_button(Rect2(x+51+tw*i,108,tw-4,54),"tab/"+str(i),SYMBOL[i],MODES[i],"",i==layer)
 	_button(Rect2(r.end.x-44,108,44,54),"layer-next","","","RB" if inputs.pad else "E")
 	draw_rect(r.grow(1),RIM,false,2.)
+
+func _bearing(delta:Vector3)->String:
+	if delta.x*delta.x+delta.z*delta.z<.0001:
+		if absf(delta.y)<.5:return "Here"
+		return "Above" if delta.y>0. else "Below"
+	var degrees:=Sounding.bearing(delta)
+	var direction:String=["N","NE","E","SE","S","SW","W","NW"][roundi(degrees/45.)%8]
+	return "%03d° %s"%[degrees,direction]
 
 func _readout(row:Dictionary,index:int,r:Rect2)->void:
 	var id:="readout/"+str(index)
@@ -101,7 +109,7 @@ func _readout(row:Dictionary,index:int,r:Rect2)->void:
 	# stations would otherwise hide the entire destination at small sizes.
 	var title:String=row.get("departure",row.name)
 	var distance:=Sounding.distance(vector.length())
-	var bearing:="%03d°"%Sounding.bearing(vector)
+	var bearing:=_bearing(vector)
 	if row.has("echo"):
 		draw_rect(Rect2(tile.position-Vector2(4,5),Vector2(25,25)),SEAGLASS)
 		copy(tile.position+Vector2(8,7),str(row.number),19,GRAPHITE,strong,.5)
@@ -133,9 +141,10 @@ func _readout(row:Dictionary,index:int,r:Rect2)->void:
 			clipped(base,row.detail+evidence,19,width,note)
 	else:
 		clipped(base,row.detail,19,width,Color("9d351c") if row.alarm and on else (WARN if row.alarm else note),strong)
-	var guide:="%s    %s    %+d m"%[bearing,distance,roundi(vector.y)]
+	var guide:="%s   %s   %+d m"%[bearing,distance,roundi(vector.y)]
 	var tracked:bool=w.pilot.pin.get("pos")==row.pos
-	chevron(base+Vector2(8,34),Vector2.UP.rotated(deg_to_rad(Sounding.bearing(vector))),7.,accent,2.5)
+	if vector.x*vector.x+vector.z*vector.z>=.0001:
+		chevron(base+Vector2(8,34),Vector2.UP.rotated(deg_to_rad(Sounding.bearing(vector))),7.,accent,2.5)
 	clipped(base+Vector2(26,34),guide,19,width-54.,accent,SMALL)
 	if tracked:Marks.draw(self,"pinned",Rect2(r.end.x-44.,base.y+19.,29.,29.),accent)
 
@@ -182,7 +191,7 @@ func _sidebar()->void:
 		copy(Vector2(x+22,pin_top+119),"Pan to a point and press A" if inputs.pad else "Click a point on the map",21,SUB)
 	else:
 		var vec:Vector3=pin.pos-w.actor.position
-		var path:="%03d°    %s    %+d m relative"%[Sounding.bearing(vec),Sounding.distance(vec.length()),roundi(vec.y)]
+		var path:="%s   %s   %+d m relative"%[_bearing(vec),Sounding.distance(vec.length()),roundi(vec.y)]
 		clipped(Vector2(x+22,pin_top+119),path,20,SIDE-44.,TEXT,SMALL)
 	_button(Rect2(x+20,y-86,218,59),"clear","","Clear pin","X")
 	_button(Rect2(x+249,y-86,227,59),"center","","Recenter","Y" if inputs.pad else "C")

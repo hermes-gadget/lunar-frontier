@@ -12,10 +12,11 @@ static func trip(b)->void:
 	var deck:float=w.pilot.mass(f.cargo)
 	var label:="Deck + trailer" if f.carrier else "Cargo deck"
 	var power:=charge(f)
-	var onboard:="%s   %s / %.0f kg\nTraction   %s"%[label,Gauge.kg_text(deck),f.capacity(),power]
+	var free:=Gauge.kg_text(maxf(0.,f.capacity()-deck))
+	var onboard:="%s   %s / %.0f kg   ·   %s kg free\nTraction   %s"%[label,Gauge.kg_text(deck),f.capacity(),free,power]
 	b.heading("Trip cargo","Kestrel    /    "+power,[],true)
 	b.row("trip_deck",label,"%s / %.0f kg"%[Gauge.kg_text(deck),f.capacity()],
-		onboard+"\n\nField pack and depot counts are separate. Depots within 22 m of Kestrel are shown below.","Transfer" if not f.driving else "")
+		onboard+"\n\nOnly cargo aboard counts toward this load. The field pack is separate. Depot counts cover 22 m around Kestrel.","Transfer" if not f.driving else "")
 	var nearby:={}
 	for src:Dictionary in w.works.sources(f.rover.position):
 		if src.id in [1,f.vehicle]:continue
@@ -32,25 +33,38 @@ static func trip(b)->void:
 		var note:="%d aboard   ·   %d pack   ·   %d depot"%[n,pack,depot]
 		var body:="Aboard   %d × %s   /   %s\nField pack   %d\nDepots within 22 m   %d\n\n%s"%[
 			n,w.item(key),Gauge.kg_text(n*w.net.items[key].kg),pack,depot,onboard]
-		b.row("trip_item/"+key,w.item(key),note,body,"Transfer" if not f.driving and n+pack>0 else "")
+		if key=="cell":body+="\nEach pack cell adds %.2f kWh when fitted."%f.CELL_KWH
+		var place:=""
+		if not n:place="Off board" if pack and depot else "Pack only" if pack else "Depot only"
+		b.row("trip_item/"+key,w.item(key),note,body,"Transfer" if not f.driving and n+pack>0 else "","",place)
 
 static func inspect(b)->void:
 	var f=b.w.freight
 	var stop:int=f.trail.size()-1
 	if stop<1:return
-	var road:=Profile.inspect_road(b.w,f.trail)
+	# The profile samples the interior but appends the last point directly.
+	var road:Dictionary={}
+	for sample:Vector3 in f.trail:
+		if absf(sample.x)>8000. or absf(sample.z)>8000.:
+			road={"error":"Outside the survey","road_fault":sample}
+			break
+	if road.is_empty():road=Profile.inspect_road(b.w,f.trail)
 	var fault:String=road.get("error","")
 	var point:Vector3=road.get("road_fault",Vector3.INF)
 	if fault=="":
 		var hit:Dictionary=f.transit.road_ahead(road,0.,false,road.length)
 		if hit:
-			fault="%s on road · %.0f m"%[hit.name,hit.at]
+			fault="%s on road · park clear"%hit.name
 			point=Profile.sample(road,hit.at)
 	var index:=0
-	if point.is_finite():index=f.trace._closest(point,0,stop,false).index
+	var at:=-1.
+	if point.is_finite():
+		var nearest:Dictionary=f.trace._closest(point,0,stop,false)
+		index=nearest.index
+		at=nearest.s
 	var span:=Vector2i(maxi(0,index-2),mini(stop,index+3))
 	if f.stretch.active():span=Vector2i(f.stretch.first,f.stretch.last)
-	var c:={"id":f.vehicle,"drive_review":true,"serial":f.trail_id,"span":span,"fault":fault,"point":point}
+	var c:={"id":f.vehicle,"drive_review":true,"serial":f.trail_id,"span":span,"fault":fault,"point":point,"fault_at":at}
 	if not f.stretch.trace.points.is_empty() and not f.recording:c.check=f.stretch.check(b.w,f.trail)
 	b.child("vehicle",c)
 
@@ -98,9 +112,17 @@ static func populate(b)->void:
 		b.row("stretch_again","Re-drive again",retry if retry!="" else "At the start","Record over the draft and mark the end. The original drive stays in place.","Re-drive" if retry=="" else "","Mark start")
 	else:
 		var issue:String=c.fault
+		var detail:="Recorded ground and parked vehicles checked. Freight checks terminal approaches."
+		if issue!="":
+			detail=issue
+			var at:float=c.get("fault_at",-1.)
+			if at>=0.:
+				var inside:bool=at>=f.trace.offsets[span.x] and at<=f.trace.offsets[span.y]
+				detail+="\nNear %.1f m from start · %s selected stretch."%[at,"inside" if inside else "outside"]
+		detail+="\nEditing Drive %02d leaves Tern roads unchanged."%f.trail_id
 		b.row("stretch_check","Road inspection",issue if issue!="" else "Grade and road clear",
-			issue if issue!="" else "Recorded ground and parked vehicles checked. Terminal approaches are checked in Freight.",
-			"Mark problem" if c.point.is_finite() else "Recheck","Recheck" if c.point.is_finite() else "")
+			detail,
+			"Mark problem" if c.point.is_finite() else "Recheck","Recheck" if c.point.is_finite() else "","CHECK" if issue!="" else "",b.WARN if issue!="" else b.TEXT)
 		b.row("stretch_first","Start marker",_metres(f,span.x),"Choose the first sample to keep at the join.","Choose","Mark start")
 		b.row("stretch_last","End marker",_metres(f,span.y),"Choose where the new drive rejoins the original road.","Choose","Mark end")
 		var reason:String=cut.start_reason(f,span.x)

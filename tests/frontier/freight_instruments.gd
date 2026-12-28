@@ -1,0 +1,93 @@
+extends "res://tests/frontier/drive_stretch.gd"
+## Exercise ledger rows and diagram data without a vehicle renderer.
+const View:=preload("res://scripts/frontier/ui/freight_view.gd")
+const Goal:=preload("res://scripts/frontier/ui/freight_goal.gd")
+
+func _run()->void:
+	w=RoadYard.new()
+	root.add_child(w)
+	w.works.w=w
+	var f:Freight=w.freight
+	w.add_child(f)
+	f.setup(w)
+	d=f.transit
+	f.vehicle=9
+	f.rover=Freight.Vehicle.new()
+	f.driving=true
+	var panel:=Sheet.new()
+	panel.w=w
+	for i in 2:
+		station(5+i,"depot",Vector3(70*i,0,10))
+		station(7+i,"terminal",Vector3(70*i,0,0))
+	w.net.deposit(5,"ice",8)
+	w.net.deposit(6,"ice",40)
+	f.energy=.5
+	w.pilot.cargo={"cell":1}
+	panel.open("vehicle",{"id":9})
+	expect(panel.pick("trip"),"Open the actual trip rows")
+	expect("9.00 / 18 kWh" in panel.rows[0].description and "kg free" in panel.rows[0].description,"Report traction and remaining payload separately")
+	expect(panel.rows[1].readout=="Pack only" and "0.94 kWh" in panel.rows[1].description,"Stored cell is separate from traction charge")
+	expect(panel.rows[2].readout=="Depot only" and "8 depot" in panel.rows[2].note and f.cargo.is_empty(),"Exclude distant stores and leave deck empty")
+	panel.back()
+	f.record()
+	for i in range(1,11):f.trace.survey(Vector3.RIGHT*i*7.)
+	f.rover.position=Vector3.RIGHT*70.
+	f.record()
+	expect(d.create(7,8,"ice")=="","Commission an independent Tern road")
+	var line:Dictionary=d.lines[1001]
+	var car:Dictionary=d.fleet[1002]
+	var path:PackedVector3Array=line.path.duplicate()
+	w.ridge=true
+	Drive.inspect(panel)
+	expect("inside selected" in panel.rows[0].description and panel.rows[0].readout=="CHECK","Locate grade fault by odometer")
+	expect(panel.pick("stretch_last") and panel.pick("anchor/2"),"Move end before grade change")
+	expect("outside selected" in panel.rows[0].description and line.path==path,"A different interval cannot claim the same fault")
+	panel.back()
+	f.stretch.clear()
+	w.ridge=false
+	var original:=f.trail.duplicate()
+	f.trail.assign([Vector3(7993,0,0),Vector3(7999,0,0),Vector3(8001,0,0)])
+	f.trace.load_path(f.trail)
+	Drive.inspect(panel)
+	expect(panel.context.point==f.trail.back() and panel.rows[0].readout=="CHECK","Catch a final sample just outside the survey")
+	panel.back()
+	f.trail.assign(original)
+	f.trace.load_path(f.trail)
+	line.minimum=50
+	var data:=View._snapshot(panel,line,car.id)
+	expect(data.required==24 and data.blocked and "8 available" in data.hold,"Nonzero origin stock can miss the dispatch minimum")
+	w.net.deposit(5,"ice",20)
+	w.net.set_limit(6,"ice",45)
+	data=View._snapshot(panel,line,car.id)
+	expect(data.blocked and "5 free" in data.hold,"Nonzero receiving room can also be short")
+	w.net.set_limit(6,"ice",-1)
+	car.load=24
+	data=View._snapshot(panel,line,car.id)
+	expect("Wh" in data.hold and data.held==24,"Charging hold is distinct from reserved cargo room")
+	car.load=0
+	car.mode="return"
+	car.road_hold="Kestrel"
+	car.status="Move Kestrel off the road"
+	expect(View._snapshot(panel,line).hold==car.status,"Road hazard is visible on line summary")
+	car.erase("road_hold")
+	w.net.withdraw(5,"ice",28)
+	expect(not View._snapshot(panel,line,car.id).blocked,"Empty return needs no outward minimum")
+	car.load=3
+	car.return_item="wire"
+	data=View._snapshot(panel,line,car.id)
+	expect(data.roles==["Receiver","Pickup"] and data.item=="wire","Physical return load sets endpoint roles")
+	car.erase("return_item")
+	car.mode="away"
+	d.recall(line.id)
+	var before:=d.snapshot()
+	data=View._snapshot(panel,line,car.id)
+	var goal:=Goal.report(w)
+	expect(data.recalled and data.roles==["Home","Turnaround"],"Recall is not a second pickup")
+	expect(goal.target==d.label(line.a) and "Recalled" in goal.message,"Objective points to actual receiving store before departure")
+	expect(d.snapshot()==before,"Inspection leaves service and cargo intact")
+	panel.free()
+	f.rover.free()
+	w.queue_free()
+	await process_frame
+	print("%d freight instrument checks · %d failed"%[checks,faults])
+	quit(int(faults>0))

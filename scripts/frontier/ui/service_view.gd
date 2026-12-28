@@ -64,17 +64,21 @@ static func _numbers(b,r:Rect2,data:Dictionary,selected:String)->void:
 		p.y+=height
 	D.rule(b,p,width)
 
+static func _fill(board:Dictionary)->String:
+	var oxygen:Dictionary=board.oxygen_liquid
+	var hydrogen:Dictionary=board.hydrogen_liquid
+	return "To fill   /   Oxygen %d    ·    Hydrogen %d"%[oxygen.required-oxygen.installed,hydrogen.required-hydrogen.installed]
+
 static func draw(b,r:Rect2,e:Dictionary)->void:
-	var id:int=b.subject()
 	if e.id=="back":
 		D.heading(b,r,"Spaceport",e.name)
 		D.note(b,r.grow_individual(0,-150.,0,0),e.description)
 		return
 	var sample:Dictionary=b.rows[0].details
 	var watch:bool=Watch.watchable(sample.goal)
-	var tag:="Flight %02d    /    Pad %03d"%[b.w.port.flights+1,id]
+	var tag:="Flight %02d    /    Pad %03d"%[sample.number,sample.pad]
 	var title:String=e.name
-	var state:="Automatic" if b.w.port.manifests[id].automatic else "Manual"
+	var state:="Automatic" if sample.automatic else "Manual"
 	if not watch and sample.goal!="ready":state="On hold"
 	D.heading(b,r,tag,title,state,D.GREEN if sample.goal=="ready" else D.RED if not watch else D.NOTE)
 	var y:=r.position.y+129.
@@ -90,8 +94,9 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	if e.id=="watch":
 		summary="Flight clearance" if sample.goal=="ready" else "Service instructions"
 		if watch:summary="Stops at handover or a safety alert"
-		if sample.goal in ["fuel","tanker"]:summary="Stops at handover, an alert or 90 s without progress"
-	elif e.id=="crew" and b.w.port.flights==2:summary="Crew supplied   /   %d of 300 s"%mini(300,int(b.w.career.stable))
+		if sample.goal=="tanker":summary="Stops at handover, an alert or 90 s without progress"
+		if sample.goal=="fuel":summary=_fill(sample.board)+"   /   90 s stall limit"
+	elif e.id=="crew":summary=e.note
 	D.fit(b,point,summary,21,r.size.x,D.NOTE,b.strong)
 	point.y+=19.
 	D.note(b,Rect2(point,Vector2(r.size.x,r.end.y-point.y)),e.description,24,D.INK)

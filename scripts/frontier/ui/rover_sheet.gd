@@ -19,7 +19,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 		ink=D.RED if f.recording or e.verb=="Replace" else D.NOTE
 	if e.id=="resume":ink=D.GREEN if e.verb!="" else D.RED
 	if e.id=="jacks" and f.tipped():status="TIPPED"
-	if status in ["TIPPED","BLOCKED"]:ink=D.RED
+	if status in ["TIPPED","BLOCKED","CHECK","ON HOLD"]:ink=D.RED
 	D.heading(b,r,e.note,e.name,status,ink)
 	var h:=clampf(r.size.y*.39,245.,342.)
 	var area:=Rect2(r.position+Vector2.DOWN*141.,Vector2(r.size.x,h))
@@ -102,7 +102,8 @@ static func _survey(b,f,plot:Rect2,side:Rect2,foot:Rect2,span:Vector2i)->void:
 		for p in draft.points:revised.append(offset+Vector2(p.x,p.z)*scale)
 		b.draw_polyline(revised,S.DEEP,8.,true)
 		b.draw_polyline(revised,COPPER,4.,true)
-	if join and b.context.get("point",Vector3.INF).is_finite():
+	var fault_at:float=b.context.get("fault_at",-1.)
+	if join and fault_at>=f.trace.offsets[span.x] and fault_at<=f.trace.offsets[span.y]:
 		var p:Vector3=b.context.point
 		var mark:=offset+Vector2(p.x,p.z)*scale
 		if plot.grow(-15.).has_point(mark):b.draw_circle(mark,12.,D.RED,false,4.,true)
@@ -120,8 +121,9 @@ static func _survey(b,f,plot:Rect2,side:Rect2,foot:Rect2,span:Vector2i)->void:
 	D.rule(b,half.position,half.size.x,D.STEEL)
 	_waypoint(b,f,last,half,true,join)
 	var title:="Elevation    /    %+.1f m"%[last.y-origin.y]
+	if join:title="%.1f – %.1f m"%[f.trace.offsets[span.x],f.trace.offsets[span.y]]
 	D.fit(b,foot.position+Vector2.DOWN*16.,title,22,foot.size.x*.5,D.NOTE,b.strong)
-	D.fit(b,Vector2(foot.end.x,foot.position.y+16.),"Drive %02d    /    "%f.trail_id+trace.measure(),24,foot.size.x*.48,D.INK,D.TITLE,1.)
+	D.fit(b,Vector2(foot.end.x,foot.position.y+16.),("Stretch   /   " if join else "Drive %02d    /    "%f.trail_id)+trace.measure(),24,foot.size.x*.48,D.INK,D.TITLE,1.)
 	D.rule(b,foot.end-Vector2.RIGHT*foot.size.x,foot.size.x,D.RULE)
 	if profile.size()<2:return
 	for i in profile.size():

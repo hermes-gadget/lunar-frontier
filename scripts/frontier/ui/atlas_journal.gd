@@ -20,6 +20,8 @@ var query:=""
 var command:=0
 var confirm:={}
 var _return:={}
+var _before_marker:={}
+var _tab_keys:={}
 var _triggers:={}
 
 func reset(a)->void:
@@ -27,6 +29,7 @@ func reset(a)->void:
 	active=false
 	placing=false
 	_return={}
+	_before_marker={}
 	confirm={}
 	_triggers.clear()
 
@@ -43,9 +46,21 @@ func _reset_input(a)->void:
 	a.areas.clear()
 	a.queue_redraw()
 
+func _view(a)->Dictionary:
+	return {"layer":a.layer,"origin":a.origin,"level":a.level,"metres":a.metres,"first":a.first,"cursor":a.cursor}
+
+func _restore_view(a,view:Dictionary)->void:
+	a.layer=view.layer
+	a.origin=view.origin
+	a.level=view.level
+	a.metres=view.metres
+	a.cursor=view.cursor
+	a.first=view.first
+	if not active:a._refresh_sidebar()
+
 func open(a)->void:
 	if not active:
-		_return={"layer":a.layer,"origin":a.origin,"level":a.level,"metres":a.metres,"first":a.first,"cursor":a.cursor}
+		_return=_view(a)
 		active=true
 		query=""
 		selected=0
@@ -59,16 +74,13 @@ func back(a)->bool:
 	elif confirm:
 		confirm={}
 		command=0
-	elif placing:placing=false
+	elif placing:
+		placing=false
+		_restore_view(a,_before_marker)
+		_before_marker={}
 	elif active:
 		active=false
-		a.layer=_return.layer
-		a.origin=_return.origin
-		a.level=_return.level
-		a.metres=_return.metres
-		a.cursor=_return.cursor
-		a.first=_return.first
-		a._refresh_sidebar()
+		_restore_view(a,_return)
 		_return={}
 	else:return false
 	_reset_input(a)
@@ -84,16 +96,21 @@ func focus(a)->void:
 	a.queue_redraw()
 
 func refresh(a,first_match:=false,key:="")->void:
+	_tab_keys.clear()
 	pages=a.w.pilot.journal.pages(a.w,query)
 	if first_match and not pages[tab]:
 		for i in pages.size():
 			if pages[i]:
 				tab=i
 				break
-	selected=0
+	_select_key(a,key)
+
+func _select_key(a,key:String)->void:
 	for i in pages[tab].size():
-		if pages[tab][i].key==key:selected=i
-	_select(a,selected)
+		if pages[tab][i].key==key:
+			_select(a,i)
+			return
+	_select(a,0)
 
 func _select(a,index:int)->void:
 	selected=posmod(index,pages[tab].size()) if pages[tab] else 0
@@ -102,8 +119,9 @@ func _select(a,index:int)->void:
 	focus(a)
 
 func _tab(a,index:int)->void:
+	_tab_keys[tab]=current().get("key","")
 	tab=posmod(index,J.TAGS.size())
-	_select(a,0)
+	_select_key(a,_tab_keys.get(tab,""))
 	_reset_input(a)
 
 func _actions()->Array:
@@ -127,6 +145,12 @@ func _activate(a,action:String)->void:
 	match action:
 		"track":
 			w.pilot.pin=row.pin.duplicate()
+			# Only an explicit Track commits a new atlas view. Further
+			# browsing stays independent, including the cave slice.
+			focus(a)
+			_return=_view(a)
+			_return.cursor=-1
+			_return.first=0
 			if tab==J.LOGS:w.pilot.visited[row.pin.id]=true
 			a.tip("Tracking   ·   "+str(row.pin.name))
 		"rename":
@@ -174,6 +198,8 @@ func _add(label:String,a,pos:Vector3)->String:
 	var issue:String=journal.mark(pos,label)
 	if issue:return issue
 	placing=false
+	_restore_view(a,_before_marker)
+	_before_marker={}
 	open(a)
 	query=""
 	tab=J.MARKERS
@@ -182,7 +208,8 @@ func _add(label:String,a,pos:Vector3)->String:
 	return ""
 
 func begin_marker(a)->void:
-	if confirm:return
+	if confirm or placing:return
+	_before_marker=_view(a)
 	placing=true
 	_reset_input(a)
 
@@ -214,7 +241,7 @@ func accept(a,id:String)->void:
 	if id=="slice-up" or id=="slice-down":a.level+=5. if id=="slice-up" else -5.;return
 	if placing:
 		if id=="feet" or id=="center-point" or id=="":mark_at(a,a.area_map.get_center(),id=="feet")
-		if id=="fit":a._home()
+		if id=="fit":a._fit()
 		return
 	if id=="fit":focus(a)
 	elif id.begins_with("journal/tab/"):_tab(a,int(id.get_slice("/",2)))
@@ -250,6 +277,7 @@ func intercept(a,e:InputEvent)->bool:
 	if placing:
 		if key==KEY_X or btn==JOY_BUTTON_X:mark_at(a,a.area_map.get_center(),true);return true
 		if key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_K]:return true
+		if btn in [JOY_BUTTON_LEFT_STICK,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:return true
 		return false
 	if not active:return false
 	a._clear_pointer()
@@ -268,7 +296,7 @@ func intercept(a,e:InputEvent)->bool:
 	elif key==KEY_Q or btn==JOY_BUTTON_LEFT_SHOULDER:_tab(a,tab-1)
 	elif key in [KEY_E,KEY_TAB] or btn==JOY_BUTTON_RIGHT_SHOULDER:_tab(a,tab+1)
 	elif key in [KEY_MINUS,KEY_EQUAL]:accept(a,"out" if key==KEY_MINUS else "in")
-	elif btn==JOY_BUTTON_RIGHT_STICK:focus(a)
+	elif key==KEY_C or btn==JOY_BUTTON_RIGHT_STICK:focus(a)
 	elif key in [KEY_ESCAPE,KEY_BACKSPACE] or btn==JOY_BUTTON_B:back(a)
 	return true
 
@@ -320,9 +348,16 @@ func _list(a)->void:
 		a.clipped(p-Vector2(0,16),row.title,23,width-84.,ink,a.strong)
 		var source:String=row.source
 		if row.done:source="Recovered    /    "+source
-		elif row.pin and row.pin.pos==a.w.pilot.pin.get("pos"):source="Tracking    /    "+source
+		elif _tracking(a,row):source="Tracking    /    "+source
 		a.clipped(p+Vector2(0,17),source,19,width-84.,note)
 	_actions_strip(a,x,width)
+
+func _tracking(a,row:Dictionary)->bool:
+	if not row.pin:return false
+	var pin:Dictionary=a.w.pilot.pin
+	for key in ["marker","lead","id"]:
+		if row.pin.has(key):return is_same(pin.get(key),row.pin[key])
+	return pin.get("pos")==row.pin.pos
 
 func _actions_strip(a,x:float,width:float)->void:
 	var actions:=_actions()
@@ -330,13 +365,18 @@ func _actions_strip(a,x:float,width:float)->void:
 	if not actions:
 		a.copy(Vector2(x+12,y+72),"Recovered" if current().get("done") else "Radio transcript",21,a.SUB,a.strong)
 		return
+	if actions==["track"] and a.w.pilot.pin and not _tracking(a,current()):
+		a.clipped(Vector2(x+12,y+94),"Current pin   ·   "+a.w.pilot.pin.name,20,width-24,a.SIGNAL,a.strong)
 	for i in actions.size():
 		var second:=i>=2
 		var columns:=3 if second else mini(2,actions.size())
 		var cell:float=(width+6.)/columns
 		var box:=Rect2(x+cell*(i-2 if second else i),y+(65. if second else 0.),cell-6.,58.)
 		var key:="A" if a.inputs.pad else "↵"
-		a._button(box,"journal/do/"+actions[i],"",LABELS[actions[i]],key if command==i else "",command==i)
+		var label:String=LABELS[actions[i]]
+		if actions[i]=="track" and a.w.pilot.pin:
+			label="Tracking" if _tracking(a,current()) else "Replace pin"
+		a._button(box,"journal/do/"+actions[i],"",label,key if command==i else "",command==i)
 
 func _description(a)->void:
 	var panel:=Rect2(a.area_map.position.x,a.area_map.end.y+10.,a.area_map.size.x,192.)
@@ -371,9 +411,9 @@ func _description(a)->void:
 		tag="TRANSMISSION"
 	if row.pin and not confirm:
 		var delta:Vector3=row.pin.pos-a.w.actor.position
-		tag="%03d°    %s    %+.0f m"%[J.Sounding.bearing(delta),J.Sounding.distance(delta.length()),delta.y]
+		tag="%s   %s   %+d m"%[a._bearing(delta),J.Sounding.distance(delta.length()),roundi(delta.y)]
 	if row.done:tag="RECOVERED"
-	var reserved:=minf(width*.4,a.measure(tag,20,a.strong)+24.)
+	var reserved:=minf(width*.5,a.measure(tag,20,a.strong)+24.)
 	a.clipped(at,label,26,width-reserved,a.CERAMIC,a.strong)
 	Style.fit(a,at+Vector2(width,0),tag,20,reserved-8.,a.SEAGLASS,a.strong,1.)
 	a.line(at+Vector2(0,25),at+Vector2(width,25),a.RIM,2.)

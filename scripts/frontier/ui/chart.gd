@@ -53,7 +53,7 @@ func open()->void:
 		layer=0
 	_refresh_sidebar(true)
 	_fit_on_draw=fresh
-	if fresh:_fit()
+	if fresh:_fit(true)
 	w.set_pointer(true)
 
 func _received(call_id:String)->void:
@@ -90,14 +90,17 @@ func _kit()->void:
 
 func _screen(p:Vector3)->Vector2:return area_map.get_center()+(_xz(p)-origin)/metres
 
-func _fit()->void:
+func _fit(pulse_only:=false)->void:
 	var footprint:=Rect2(_xz(w.actor.position),Vector2.ZERO)
-	for row in rows:footprint=footprint.expand(_xz(row.pos))
-	if not w.pilot.pin.is_empty() and (layer!=0 or rows.is_empty()):
+	if journal.placing:
+		for marker in w.pilot.journal.markers.values():footprint=footprint.expand(_xz(marker.pos))
+	else:
+		for row in rows:footprint=footprint.expand(_xz(row.pos))
+	if not w.pilot.pin.is_empty() and (not pulse_only or rows.is_empty()):
 		footprint=footprint.expand(_xz(w.pilot.pin.pos))
 	origin=footprint.get_center()
 	metres=clampf(maxf(footprint.size.x/(area_map.size.x-172.),footprint.size.y/(area_map.size.y-252.)),.18,32.)
-	if rows.is_empty() and w.pilot.pin.is_empty():metres=1.25
+	if footprint.size==Vector2.ZERO:metres=1.25
 	cursor=-1
 
 func _home()->void:
@@ -473,12 +476,14 @@ func _legend()->void:
 		line(at-Vector2(0,7),at+Vector2(0,7),CERAMIC)
 	copy(x+Vector2(0,28),Sounding.distance(_spacing),18,CERAMIC,strong)
 	copy(Vector2(scale_line.end.x-17,x.y+28),"Contours %s m"%str(_interval).trim_suffix(".0"),17,SUB,strong,1.)
-	var tools:=Rect2(end-Vector2(211.,48.),Vector2(211.,48.))
+	var tools:=Rect2(end-Vector2(246.,48.),Vector2(246.,48.))
 	_labels.append(tools)
 	draw_rect(tools.grow(4.),RECESS)
 	_button(Rect2(tools.position,Vector2(51.,48.)),"out","less")
 	_button(Rect2(tools.position+Vector2(56.,0),Vector2(51.,48.)),"in","more")
-	_button(Rect2(tools.position+Vector2(112.,0),Vector2(99.,48.)),"fit","","Fit","RS" if inputs.pad else "F")
+	var preview:bool=journal.active and not journal.placing
+	var shortcut:="RS" if inputs.pad else ("C" if preview else "F")
+	_button(Rect2(tools.position+Vector2(112.,0),Vector2(134.,48.)),"fit","","Focus" if preview else "Fit",shortcut)
 	if layer==1:
 		var bar:=Rect2(Vector2(end.x-371,start.y),Vector2(371,83))
 		_labels.append(bar)
@@ -584,7 +589,7 @@ func _draw()->void:
 	_bounds()
 	if _fit_on_draw:
 		_fit_on_draw=false
-		_fit()
+		_fit(true)
 	areas.clear()
 	marks.clear()
 	_labels.clear()

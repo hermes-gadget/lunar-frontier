@@ -69,8 +69,10 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var info:=Rect2(r.position.x,top,r.size.x,r.end.y-top)
 	var guidance:String=e.description
 	if stop and snapshot.cars:
-		var state:String=snapshot.cars[0].status
-		guidance="%s    /    %s"%[d.label(line.a)+" → "+d.label(line.b),state]+"\n"+guidance
+		var state:String=snapshot.hold if snapshot.hold!="" else snapshot.cars[0].status
+		guidance="Line %03d   /   %s → %s   ·   %s\n"%[line.id,d.label(line.a),d.label(line.b),state]+guidance
+	elif e.id.begins_with("line/") and snapshot.hold!="" and not guidance.contains(snapshot.hold):
+		guidance=snapshot.hold+"\n"+guidance
 	D.note(b,info,guidance,23,D.INK)
 	return true
 
@@ -79,29 +81,62 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 	var vehicle:Dictionary=d.fleet.get(selected,{})
 	var load:int=vehicle.get("load",0)
 	var back:bool=load>0 and d.Returns.receiver(line,vehicle)==line.a
-	var item:String=vehicle.get("return_item",line.item)
+	var item:String=d.Returns.item(line,vehicle)
+	var recalled:bool=back and not vehicle.has("return_item")
+	var hold:=""
 	var cars:Array=d.vehicles(line.id)
 	var waiting:=0
+	var loading:=false
+	var charging:=""
 	var moving:=0
 	var freight:=0
 	var returning:=0
 	var reserved:=0
-	var window:Dictionary=d.cargo_window(line.b if vehicle.has("return_item") else line.a,line.a if back else line.b,item)
+	var source:int=line.b if vehicle.has("return_item") else line.a
+	var receiver:int=line.a if back else line.b
+	var window:Dictionary=d.cargo_window(source,receiver,item)
 	var assigned:Dictionary=window.get("assigned",{})
 	for car in cars:
+		var focused:bool=not selected or car.id==selected
+		if focused and car.mode=="home" and not car.recall:
+			if not car.load:loading=true
+			elif line.kind=="terminal" and line.enabled and charging=="":
+				var need:float=d._charge_needed(line,car)
+				if need>.002:charging="Tern %d · needs +%d Wh at home"%[car.id,ceili(need/3.6)]
 		freight+=car.load
 		reserved+=assigned.get(car.id,0)
 		if car.load and d.Returns.receiver(line,car)==line.a:returning+=car.load
-		if car.blocked or car.has("road_hold"):waiting+=1
+		if car.blocked or car.has("road_hold"):
+			waiting+=1
+			if focused and hold=="":hold=car.status
 		elif car.mode in ["out","return"]:moving+=1
 	var room:int=window.get("free",0)
 	var held:int=assigned.get(selected,0) if selected else reserved
 	var aboard:int=load if selected else freight
-	var shortfall:bool=held<aboard if aboard else item!="" and room==0
+	var required:=maxi(1,ceili(window.get("capacity",0)*float(line.minimum)*.01))
+	var stock:int=window.get("available",0)
+	var shortfall:bool=held<aboard
+	# Only an empty outward departure needs the scheduled minimum. A
+	# returning Tern can travel empty even when origin stores are dry.
+	if line.kind=="terminal" and line.enabled and loading:
+		if stock<required or room<required:
+			shortfall=true
+			if hold=="":
+				if stock<required:hold="Need %d at origin · %d available"%[required,stock]
+				else:hold="Need %d receiving slots · %d free"%[required,room]
+	elif not aboard and line.kind!="terminal":shortfall=item!="" and room==0
+	if hold=="" and held<aboard:hold="Storage short · %d unreserved aboard"%(aboard-held)
+	if hold=="":hold=charging
 	var split:bool=not selected and freight>0 and (returning>0 or line.has("return_item"))
-	return {"cars":cars,"moving":moving,"waiting":waiting,"stock":window.get("available",0),"room":room,
-			"blocked":waiting>0 or shortfall,"aboard":aboard,"back":back,"item":item,"held":held,
-			"split":split,"returning":returning,"recalled":back and not vehicle.has("return_item")}
+	var roles:=["Origin","Receiver"]
+	if recalled:roles=["Home","Turnaround"]
+	elif back:roles=["Receiver","Pickup"]
+	elif split:roles=["Home","Far stop"]
+	elif vehicle.get("mode")=="return":roles=["Home","Far stop"]
+	return {"cars":cars,"moving":moving,"waiting":waiting,"stock":stock,"room":room,
+			"roles":roles,"hold":hold,"required":required,"loading":loading,
+			"blocked":hold!="" or shortfall,"aboard":aboard,"back":back,"item":item,"held":held,
+			"split":split,"returning":returning,"recalled":recalled}
 
 static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summary:bool)->void:
 	b.draw_rect(r,D.DARK)
@@ -115,7 +150,7 @@ static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summar
 	var kind:String=line.kind
 	var cargo:String=b.w.item(data.item) if data.item!="" else "Passengers"
 	var label:="Line %03d    /    "%line.id+cargo
-	if summary:label="%d of %d en route"%[data.moving,data.cars.size()]
+	if summary:label="Line %03d · %d/%d moving"%[line.id,data.moving,data.cars.size()]
 	S.fit(b,Vector2(mid.x,r.position.y+31.),label,22,width-319.,S.SHELL,b.strong,.5)
 	var length:="%.0f m"%line.length if line.length<1000. else "%.2f km"%(line.length*.001)
 	var schedule:="Paused" if not line.enabled else "%d s spacing"%line.interval
@@ -134,8 +169,7 @@ static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summar
 		var image:=minf(99.,r.size.y-74.)
 		var box:=Rect2(side-Vector2.ONE*image*.5,Vector2.ONE*image)
 		S.Prints.draw(b,kind,box)
-		var name:="Origin" if i==0 else "Receiver"
-		if data.back or data.split:name="Home" if i==0 else "Pickup"
+		var name:String=data.roles[i]
 		b.copy(Vector2(x2,r.position.y+30.),name,20,D.SILVER,b.strong,.5)
 		var bottom:=Vector2(x2,r.end.y-29.)
 		var title:String=d.w.works.sites.get(id,{}).get("label","%s %03d"%[d.CLASS[kind],id])
@@ -155,13 +189,13 @@ static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summar
 			groups.append(group)
 		if v.id==selected:group.id=selected
 		group.n+=1
-		group.blocked=group.blocked or v.blocked
+		group.blocked=group.blocked or v.blocked or v.has("road_hold")
 	for g in groups:
 		var at:Vector2=g.at
 		var colour:=S.LACK if g.blocked else (S.SHELL if line.enabled else S.MUTED)
 		if selected==g.id:
 			b.draw_circle(at,24.,S.ACCENT,true,-1.,true)
-			colour=S.FOCUS
+			if not g.blocked:colour=S.FOCUS
 		b.draw_circle(at,20.,S.DEEP,true,-1.,true)
 		b.draw_circle(at,16.,colour,true,-1.,true)
 		if g.n>1:b.copy(at,str(g.n),19,S.DEEP,b.strong,.5)
@@ -169,6 +203,7 @@ static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summar
 
 static func _figures(b,r:Rect2,line:Dictionary,data:Dictionary)->void:
 	var labels:=["At origin","Aboard","Free at receiver"]
+	if not data.aboard and data.roles[0]=="Home":labels=["Stock at home","Aboard","Free at far stop"]
 	var values:=[str(data.stock),str(data.aboard),str(data.room)]
 	var inks:=[D.INK if data.stock else D.RED,D.INK,D.GREEN if data.room else D.RED]
 	if data.aboard:
@@ -182,6 +217,11 @@ static func _figures(b,r:Rect2,line:Dictionary,data:Dictionary)->void:
 		inks[0]=D.INK
 		values[2]="%d / %d"%[data.held,data.aboard]
 		inks[2]=D.GREEN if data.held>=data.aboard else D.RED
+	elif line.kind=="terminal" and line.enabled and data.loading:
+		labels[1]="Aboard / minimum"
+		values[1]="0 / %d"%data.required
+		inks[0]=D.RED if data.stock<data.required else D.INK
+		inks[2]=D.RED if data.room<data.required else D.GREEN
 	if line.item=="":
 		labels=["Trains","Moving","Rides"]
 		values=[str(data.cars.size()),str(data.moving),str(line.get("passengers",0))]
@@ -245,10 +285,10 @@ static func alignment(b,r:Rect2)->void:
 	var path:=Transform2D(0.,Vector2.ONE*scale,0.,offset)*track
 	D.rule(b,tile.position,tile.size.x,D.STEEL)
 	S.reticle(b,plot,38.)
-	var label:String={"terminal":"Recorded drive","station":"Rail alignment","hopper":"Flight path"}.get(line.kind,"Alignment")
+	var label:String={"terminal":"Tern service road","station":"Rail alignment","hopper":"Flight path"}.get(line.kind,"Alignment")
 	var cars:Array=d.vehicles(line.id)
 	var paired:bool=d.Returns.paired(line,cars)
-	b.copy(tile.position+Vector2(10.,29.),label,27,D.LIGHT,D.TITLE)
+	D.fit(b,tile.position+Vector2(10.,29.),label,27,tile.size.x-180.,D.LIGHT,D.TITLE)
 	var code:="LINE %03d"%line.id
 	b.copy(Vector2(tile.end.x-22.,tile.position.y+29.),("↔   " if paired else "")+code,19,S.MUTED,b.SMALL,1.)
 	var north:=Vector2(plot.end.x-13.,plot.position.y+29.)
@@ -287,7 +327,7 @@ static func alignment(b,r:Rect2)->void:
 		var dot:=offset+Vector2(position.x,position.z)*scale
 		if not plot.has_point(dot):continue
 		b.draw_circle(dot,10.,S.DEEP,true,-1.,true)
-		b.draw_circle(dot,6.,S.READY,true,-1.,true)
+		b.draw_circle(dot,6.,S.LACK if car.blocked or car.has("road_hold") else S.READY,true,-1.,true)
 	for i in 2:
 		var at:=path[0] if i==0 else path[path.size()-1]
 		var number:int=line.a if i==0 else line.b

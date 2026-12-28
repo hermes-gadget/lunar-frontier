@@ -14,11 +14,7 @@ static func _station(port,b,kind:String,site:int,label:String,slot:int=0)->void:
 		return
 	var fault:=""
 	if site in port.stations:fault=port._utility(site)
-	elif not w.works.power(site):
-		var m:Dictionary=w.net.machines[site]
-		fault="Not powered" if m.enabled else "Breaker open"
-		if w.works.timers.has(site):fault="Commissioning"
-		elif m.tripped:fault="Thermal trip"
+	elif not w.works.power(site):fault=port.Desk.store_fault(w,site)
 	var machine:Dictionary=w.net.machines[site]
 	var gap:float=machine.pos.distance_to(port.stations[b.subject()].pos)
 	var status:=fault.get_slice("·",1).strip_edges() if "·" in fault else fault
@@ -50,9 +46,12 @@ static func populate(port,b,id:int)->void:
 	var stores:={"depot":[],"tank":[]}
 	var stock:={}
 	var source_id:={}
+	var offline:={}
 	for m:Dictionary in port._sources(id,true):
 		if not port.w.works.power(m.id):
 			stores[m.kind].append(m.id)
+			for item in port.PARTS:
+				if m.stock.get(item,0)>0 and not offline.has(item):offline[item]=m
 			continue
 		stores[m.kind].push_front(m.id)
 		for item in port.PARTS:
@@ -76,14 +75,17 @@ static func populate(port,b,id:int)->void:
 	var reason:="Start ground service after the depot and tanks are powered. One complete tanker is loaded first, followed by one unit of each cryogen per second."
 	if automatic:reason="The second flight tests repeat service. Enable automatic turnaround on this pad and keep the loading facilities powered until the refill completes."
 	var control:="auto" if automatic or manifest.automatic else "load"
-	var clear:bool=port._launch_hold(id)==""
+	var hold:String=port._launch_hold(id)
+	var clear:=hold==""
 	if automatic and complete and not correct and manifest.automatic:
 		control="turnaround"
 		reason="The loaded tanker stays on this pad. Service watch checks the automatic handover under power."
 	if clear:
 		control="launch"
 		state="Flight cleared"
-		reason="Review the selected pad in Operations. Only Launch commits the cargo."
+		reason=port.Desk.clearance(port,id)
+	elif complete and correct:
+		reason="Load complete on pad %03d. Launch held. %s."%[id,hold]
 	_check(b,"refill","Ground service",correct,state,reason,"Review launch" if clear else "Review controls",{"icon":"repeat","target":control},"Service watch")
 	for key in port.PARTS:
 		var qty:int=manifest.stock.get(key,0)
@@ -91,11 +93,19 @@ static func populate(port,b,id:int)->void:
 		var ready:int=stock.get(key,0)
 		var shortfall:=maxi(0,needed-qty-ready)
 		var source:="construction depots" if key=="tanker" else "cryogenic reservoirs"
-		var detail:="Ground service draws from nearby powered "+source+"."
-		if port.w.unlimited:detail="Unlimited materials are enabled. Service facilities still need power."
-		elif shortfall:detail+=" Deliver %d more."%shortfall
-		var item:={"item":key,"loaded":qty,"required":needed,"ready":ready,"site":source_id.get(key,0)}
-		if item.site:detail+=" First supply   /   %03d"%item.site
+		var detail:="Load from powered "+source+" within 110 m."
+		var site:int=source_id.get(key,0)
+		if qty>=needed:detail="On board pad %03d. No further transfer needed for this flight."%id
+		elif port.w.unlimited:detail="Unlimited materials are enabled. Service facilities still need power."
+		elif shortfall and offline.has(key):
+			var store:Dictionary=offline[key]
+			site=store.id
+			detail="%03d   /   %s. Restore power for %d here."%[site,port.Desk.store_fault(port.w,site),store.stock[key]]
+		else:
+			if shortfall:detail+=" Deliver %d more."%shortfall
+			if site:detail+=" First supply   /   %03d"%site
+		if key!="tanker" and qty<needed:detail="%d left to fill. "%[needed-qty]+detail
+		var item:={"item":key,"loaded":qty,"required":needed,"ready":ready,"site":site}
 		_check(b,"stock_"+key,port.w.item(key),qty>=needed,"%d / %d loaded"%[qty,needed],detail,"Find stock",item,"Mark supply" if item.site else "Service watch")
 	if port.flights>=1 and not port.w.sandbox:
 		var fault:String=port._crew_hold()
@@ -103,7 +113,7 @@ static func populate(port,b,id:int)->void:
 		var service:="%d / 3 on station"%crew.crew
 		if port.flights==2:service+="    ·    %d / 300 s"%mini(300,int(crew.stable))
 		var timed:bool=port.flights==2 and crew.era>=8 and crew.staff_ok and crew.crew>=3 and crew.stable<300.
-		_check(b,"crew","Crew clearance",fault=="",service,fault if fault else "The specialist team is supplied and ready for launch.",
+		_check(b,"crew","Crew clearance",fault=="",service,port.Desk.crew_advice(port),
 			"Service watch" if timed else "Crew quarters",{"icon":"crew","timed":timed},"Crew quarters" if timed else "")
 	if port.in_flight():
 		_check(b,"airborne","Approach occupied",false,"Flight in progress","Wait for the current flight to finish before committing another tanker.","",{"icon":"port"})
