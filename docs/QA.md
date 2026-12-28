@@ -2,6 +2,12 @@
 
 ## South Pole 2.1 • recovery
 
+The December integration ran all 157 groups in the earlier Frontier suite on `4e38c90`. Three headless trials logged Jolt job saturation warnings. The final group reported 28 checks with no failures. The parent process ended before the last group, so this is a review of the individual results, without a suite exit code.
+
+The instrument update adds focused checks for Atlas bearings, construction groups, Craft, Pack, the crew circuit, research, pressure geometry, freight, grid selection, shift alerts, rail holds, launch readiness and menu focus. Run them with `tools/check.sh --frontier`. The new tests also cover two saved-game boundaries. Resuming a mineral survey must retain the original work order and Back path. A saved engineer crossing an open inner hatch on the first tick must earn one receipt. Tests use disposable profiles.
+
+For graphical component captures set `LF_PANEL_METRICS=1` and use `python3 -B tools/check_panels.py --check-png path/to/measure.jsonl` to inspect the recorded target sizes and text bounds. The visor measures text only. Read the actual pictures as well, especially with the UI at 125%.
+
 Two unaided keyboard and mouse trials informed the opening. A new pilot reached the cabin, recovered from a reversed belt, delivered 12 frames and eight tiles and unlocked Heavy Industry. Two errors while inspecting an older site proposal required a fix. A second pilot on a later revision stopped after two frames and two plates. They looked for a scanner in the bill, then missed the recipe selector in Craft. The bill now offers scans for missing minerals and Craft labels the illustrated recipe controls. Both trials used isolated display captures on Low. Simulation stops between input batches, so these observations cannot establish human pacing.
 
 The field replay also found a hatch crossing on the eastern approach to the third district that landed exactly on the cabin boundary. The air model treated it as being inside while the order missed the crossing. `districts` now tests that exact position. `hearth_entry` exercises walking through the commissioned lock. `bill_scanner` checks keyboard and mouse targets, returning to Craft, restoring the bill and keeping the player's own pin.

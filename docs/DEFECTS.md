@@ -4,6 +4,8 @@
 
 | Area | Observed behaviour | Verification still needed |
 |---|---|---|
+| Save continuity | The first movement after a reload could cross the inner hatch without credit. A survey could also lose the route back to its bill. Both failures have focused save and reload regressions in `continuity_extra`. | Recheck independent progression and free play on a frozen candidate. |
+| Crew expansion | The scripted quarters check expected Air reserve exactly one row below Atmosphere. The work order and shift controls can appear between them. The script now uses the visible control and checks its cartridge action. | Replay the previously failed chapter and the research wing when campaign runs resume. |
 | First Breath | The chamber handed off to the cabin at exactly five metres while the order waited for a point beyond it. The entry check now shares the cabin boundary. | Retain both directional approaches in the district sweep. |
 | Finding ingredients | A pilot tried to select a mineral from the Hearth bill and saw only tracking. Another trip through Craft stalled on the previous recipe. | Repeat the opening blind with the new scan buttons and recipe selector. |
 | Compact instruments | Earlier captures clipped kit guidance, crowded the forecast and left small scroll controls. | Review rendered controls at both UI scales on Low and High, including the smallest supported window. |
