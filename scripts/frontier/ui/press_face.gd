@@ -146,8 +146,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	var thh:=maxf(clampf(tfit.size.y*0.12,30.,90.),64.)*0.5
 	anchors[2]=anchors[2]+Vector2(-thw,-thh)
 	# The Dies leader lands on the die outline's upper-left corner, clear of the fixed block.
-	var drun:bool=bool(m.running) and bool(m.powered)
-	var dsp:=10. if drun else 26.
+	var dsp:=_die_spacing(m)
 	anchors[1]=Vector2(anchors[1].x-thw,anchors[1].y-dsp-8.)
 	for i in 4:
 		var sx:float=float(seat_x[i%2])
@@ -799,6 +798,13 @@ func _front_pt(plate:Rect2,key:String)->Vector2:
 	var d:=_front_fit(plate)
 	return d.position+d.size*a
 
+func _die_spacing(m:Dictionary)->float:
+	# Registered travel: open 26 U, closing linearly with cycle progress to 10 U;
+	# a held cycle keeps its progress, so the die holds its position.
+	if bool(m.running) or float(m.progress)>0.:
+		return lerpf(26.,10.,clampf(float(m.progress),0.,1.))
+	return 26.
+
 func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:int,compact:bool,hits:bool,tex:Texture2D)->void:
 	# Aspect-fit original straight-on faceplate render (assets/plates/press_front.png),
 	# with anchors and state cues (dies, breaker, tray, heat) mapped by normalised position.
@@ -808,10 +814,15 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	var running:bool=bool(m.running) and bool(m.powered)
 	var die_p:=_front_pt(plate,"fixed_die")
 	var mov_p:=_front_pt(plate,"moving_die")
-	# Running closes the dies (blocks touching at 10 U centre spacing); idle opens a 26-U gap.
-	var spacing:=10. if running else 26.
+	# Registered travel: blocks close from 26 U to 10 U with cycle progress and
+	# hold at the current fraction when the cycle is interrupted.
+	var spacing:=_die_spacing(m)
 	b.draw_rect(Rect2(die_p.x-12.,die_p.y-5.,24.,10.),Color("26353b"))
 	b.draw_rect(Rect2(mov_p.x-12.,die_p.y-spacing-5.,24.,10.),Color("26353b"))
+	# Ivory notch under the moving block meets the fixed-block witness at closure.
+	var closed_enough:bool=spacing<=12.
+	b.draw_rect(Rect2(die_p.x-2.,die_p.y-5.,4.,2.),Color("d9d7cb"))
+	b.draw_rect(Rect2(die_p.x-2.,die_p.y-spacing-7.,4.,2.),Color("f7f5ec") if closed_enough else Color("5a6764"))
 	var br_p:=_front_pt(plate,"breaker")
 	b.draw_rect(Rect2(br_p.x-16.,br_p.y-9.,32.,18.),Color("1b2a30"))
 	b.draw_rect(Rect2(br_p.x-11.,br_p.y-(7. if m.enabled else -3.),22.,5.),Color("d9d7cb") if m.enabled else Color("c96a4a"))
