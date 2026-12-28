@@ -145,6 +145,10 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	var thw:=clampf(tfit.size.x*0.16,34.,110.)*0.5
 	var thh:=maxf(clampf(tfit.size.y*0.12,30.,90.),64.)*0.5
 	anchors[2]=anchors[2]+Vector2(-thw,-thh)
+	# The Dies leader lands on the die outline's upper-left corner, clear of the fixed block.
+	var drun:bool=bool(m.running) and bool(m.powered)
+	var dsp:=10. if drun else 26.
+	anchors[1]=Vector2(anchors[1].x-thw,anchors[1].y-dsp-8.)
 	for i in 4:
 		var sx:float=float(seat_x[i%2])
 		var sy:float=float(seat_y[i/2])
