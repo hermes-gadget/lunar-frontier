@@ -233,7 +233,7 @@ func draw(b)->void:
 		if _switch==0:
 			_topology(b,w,Rect2(left,y,right-left,remaining*.86),bus,rec)
 			_status_block(b,w,left,right,span.y-mrg*.6-46.,rec)
-			_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/terminals","p/table","back"])
+			_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"])
 		else:
 			var split:=remaining*.52
 			var py:=_timeline(b,w,Rect2(left,y,right-left,split),rec)
