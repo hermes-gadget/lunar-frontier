@@ -68,6 +68,8 @@ func _route()->bool:
 	await tap(KEY_G)
 	await _mouse(MOUSE_BUTTON_LEFT)
 	if not verify(kit.start==departure and not kit.locked,"Pick the station without freezing aim"):return false
+	verify(kit.title.contains(kit.port_label(departure)) and kit.problem.contains("another power terminal"),"Source remains legible after selection")
+	verify(not kit.can_add_support(),"The first terminal cannot be its own waypoint")
 	var station:Vector3=kit._point
 	for yaw in [1.7,-.45,0.,PI,.86]:
 		await look(yaw,-.21)
@@ -101,6 +103,8 @@ func _route()->bool:
 	if arrival:
 		if not await target(arrival):return false
 		if not verify(kit.problem=="" and Readout.link_keys(w.controls,kit)[0][1]=="Connect","Snap to a valid second terminal"):return false
+		verify(kit.title.contains(kit.port_label(departure)+" ↔ "+kit.port_label(arrival)),"Show both ends of the live cable before purchase")
+		await capture("12-power-link")
 		await _trigger(JOY_AXIS_TRIGGER_RIGHT,1.)
 		await _trigger(JOY_AXIS_TRIGGER_RIGHT,0.)
 		verify(not kit.start and w.net.links.values().back().b==arrival,"Commission using the trigger")

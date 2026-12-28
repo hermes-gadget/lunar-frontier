@@ -234,7 +234,7 @@ static func invoke(b,data:Dictionary,aux:bool)->void:
 	if data.has("supply"):
 		var id:int=data.supply
 		if not w.hab.pieces.has(id):return
-		w.pilot.pin={"name":w.works.site_name(id),"pos":w.hab.entry(id) if w.hab.pieces[id].kind=="hearth" else w.hab.pieces[id].pos,"site":id}
+		w.pilot.pin=w.works.site_pin(id)
 		b.close()
 		return
 	var room:int=data.room

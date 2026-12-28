@@ -5,7 +5,22 @@ const SiteReadout:=preload("res://scripts/frontier/ui/site_readout.gd")
 const RailBoard:=preload("res://scripts/frontier/ui/rail_board.gd")
 const Scope:=preload("res://scripts/frontier/ui/relay_scope.gd")
 var scope:=Scope.new()
+const MissionPlate:=preload("res://scripts/frontier/ui/mission_plate.gd")
 var order:=""
+var receipt_left:=0.
+
+func on_milestone(id:String)->void:
+	if not id.begins_with("era_") or w.sandbox:return
+	receipt_left=14. if w.career.era in MissionPlate.FLOW else 0.
+
+func showing_receipt()->bool:
+	return receipt_left>0. and guidance!=0 and not minimal and w.live and not w.port.in_flight() and not w.book.visible and not w.map.visible and not w.wheel.visible and not w.freight.riding and not w.work.mast and w.work.tool=="" and not w.fast
+
+func dismiss_receipt()->bool:
+	if not showing_receipt():return false
+	receipt_left=0.
+	return true
+
 var headline:=""
 var sub:=""
 var duration:=0.
@@ -67,6 +82,7 @@ func radio(text:String,seconds:=5.)->void:
 	radio_t=seconds
 
 func _process(dt:float)->void:
+	if receipt_left>0. and showing_receipt():receipt_left=maxf(0.,receipt_left-dt)
 	duration=maxf(0.,duration-dt)
 	radio_t=maxf(0.,radio_t-dt)
 	if duration<=0. and not _notice_queue.is_empty():
@@ -294,7 +310,7 @@ func _parts_list()->void:
 		copy(p+Vector2(338,-3),number,18,tint,SMALL,1.)
 		draw_rect(Rect2(p.x+45,p.y+13,293.,3.),SLATE)
 		draw_rect(Rect2(p.x+45,p.y+13,293.*have/maxi(1,need),3.),tint)
-	if extra:clipped(p+Vector2(45,37),"+ %d more    /    Field desk"%extra,18,284,MUTED)
+	if extra:clipped(p+Vector2(45,37),"+ %d more    /    Orders"%extra,18,284,MUTED)
 
 func _marker(pos:Vector3,label:String,tint:Color,number:int,selected:=false,contact:Dictionary={})->void:
 	var camera:Camera3D=w.camera
@@ -545,6 +561,8 @@ func _terminals()->void:
 		if port.get("suggested",false):
 			label="NEXT  "+label
 			tint=ok
+		if w.work.tool=="link" and port.has("id"):
+			label+="   "+w.work.port_label(port.id)
 		var dim:=Vector2(42.+measure(label,22,SMALL),39.)
 		var side:=1. if pin.x>=center.x else -1.
 		var pos:=pin+Vector2(33 if side>0 else -33-dim.x,-66 if port.out else 29)
@@ -748,7 +766,8 @@ func _draw()->void:
 		var survey:=scope.read(w) if w.work.mast else {}
 		# Goal upper left, thin compass across the top; coordinates, the key
 		# directory and the parts list live in Orders/checklist, not here.
-		if w.welcome_delay<=0.:_windows.append(_programme(w.career.name_for(),guidance))
+		if showing_receipt():_windows.append(MissionPlate.receipt(self,w.career.era))
+		elif w.welcome_delay<=0.:_windows.append(_programme(w.career.name_for(),guidance))
 		_compass()
 		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals()
 		_windows.append(instruments)

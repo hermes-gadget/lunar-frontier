@@ -30,11 +30,11 @@ const FOCUS:=[
 	"Refine iron and alloy in a furnace. Use a precision cell for moving parts and a rover chassis.",
 	"Find ice. Separate its products and give each a destination. Keep Hearth supplied through shade.",
 	"Connect a distant site, commission an analysis bench and automate a delivery.",
-	"Locate deep seams. Check Polar atlas → Caves for a nearby entrance or open Field desk → Excavation to tunnel. Fit a gallery borer on the seam.",
+	"Locate deep seams. Check Polar atlas → Caves for a nearby entrance or open Orders → Tools → Excavation to tunnel. Fit a gallery borer on the seam.",
 	"Balance heat, reliable power and cryogenic processing. Make flight hardware before committing to the port.",
 	"Connect a launch apron, fabrication, telemetry and storage. Qualify an uncrewed tanker.",
 	"Supply two follow-up flights without cutting power or air to the crew. Confirm Mars departure.",
-	"Continue building or accept another long-haul supply contract."
+	"Keep building or take a supply contract."
 ]
 const TECH:={
 	"construction":[1,"Construction","workbench",{"frame":4,"bracket":4},"Double blueprint dimensions to 48 × 48 × 32 m."],

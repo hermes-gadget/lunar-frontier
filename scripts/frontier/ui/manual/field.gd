@@ -246,7 +246,7 @@ const BINDINGS:=[
 	["survey","Survey","scanner"],["use","Interact","collect"],["light","Suit lamp","light"],["inventory","Inventory","pack"]],
 	[["build","Construction","build"],["wheel","Tool options","config"],["survey","Lock aim","lock"],["action","Place","check"],
 	["left","Turn left","rotate"],["right","Turn right","rotate"],["camera","Change view","mast"],["back","Put away","back"]],
-	[["log","Field desk","desk"],["map","Polar atlas","atlas"],["rows","Selection","queue"],["adjust","Adjust","config"],
+	[["log","Orders","desk"],["map","Polar atlas","atlas"],["rows","Selection","queue"],["adjust","Adjust","config"],
 	["tabs","Change tab","swap"],["search","Search","search"],["choose","Confirm","checkmark"],["exit","Return","back"]]
 ]
 

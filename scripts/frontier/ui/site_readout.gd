@@ -44,7 +44,7 @@ static func draw(b,dock:float)->Rect2:
 			if missing:
 				bill=missing
 				detail=kit._proposal.get("supply_label","")
-			elif ready:
+			elif ready and not kit.moving and kit._proposal.has("receipt"):
 				bill=kit._proposal.receipt.paid
 				detail=kit.subtitle.get_slice("    /    ",0)
 		if kit.moving:
@@ -68,8 +68,8 @@ static func draw(b,dock:float)->Rect2:
 		if not ready:detail=kit.problem
 	elif kit.tool=="link":
 		mark=kit.kind
-		if kit.start and (not kit.target or not kit._support.is_finite()):
-			name=kit.kind.capitalize()+"    /    From "+kit.terminal_name(kit.start)
+		if kit.start and not kit.target:
+			name=kit.kind.capitalize()+"    /    From "+kit.port_label(kit.start)
 		if kit.via:stage="%d point%s"%[kit.via.size(),"" if kit.via.size()==1 else "s"]
 		if not ready:detail=kit.problem
 	elif kit.tool=="selection":mark="build"

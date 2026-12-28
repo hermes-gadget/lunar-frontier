@@ -104,7 +104,7 @@ static func draw(b)->Rect2:
 	if c.item:D.Parts.draw(b,c.item,Rect2(status+Vector2(22.,58.),Vector2.ONE*51.))
 	else:b._mark("weight",status+Vector2(46.,82.),32.,D.SILVER)
 	D.fit(b,status+Vector2(77,84),c.cargo,22,info-89.,PALE,b.strong)
-	var list:=[["map","Map"],["log","Field desk"]]
+	var list:=[["map","Map"],["log","Orders"]]
 	if c.platform:list.push_front(["use","Dismount"])
 	var pos:=active+Vector2(22,61-(list.size()-1)*18)
 	for entry in list:

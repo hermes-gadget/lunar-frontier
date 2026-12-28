@@ -42,6 +42,7 @@ func _init():
 	for tick in 115:net.step(.1)
 	check(net.produced.get("tiles",0)==2 and not net.produced.get("frame",0),"A paid ten-second basalt run yields two tiles and no frame credit")
 	check(net.recipes.tiles.inputs.has("ore") and net.recipes.tiles.outputs.tiles==2,"Retain iron tile option")
+	check(net.recipes.tiles.name.ends_with("Iron") and net.recipes.basalt_tiles.name.ends_with("Basalt"),"Distinguish tile routes before switching a press")
 	print("First line   %d checks   %d failures"%[checks,errors])
 	quit(int(errors!=0))
 

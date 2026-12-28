@@ -222,7 +222,7 @@ func _pin(point:Vector2)->void:
 			pin=m
 			distance=d
 	cursor=-1
-	w.pilot.pin=pin.duplicate()
+	w.pilot.pin=w.works.site_pin(pin.site) if pin.get("site",0) in w.works.sites else pin.duplicate()
 	effect("submit")
 
 func accept(id:="",point:=Vector2.ZERO)->void:

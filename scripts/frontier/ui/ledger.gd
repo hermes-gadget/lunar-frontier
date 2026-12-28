@@ -1,7 +1,7 @@
 extends "res://scripts/ui/navigator.gd"
 ## Shared two-pane field book. The item under the pointer is the item activated,
 ## even if the current row moved during a production update.
-var title:="Field desk"
+var title:="Orders"
 var section:=""
 var tabs:Array=[]
 var tab:=0

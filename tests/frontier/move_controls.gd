@@ -27,6 +27,7 @@ func exercise()->void:
 	await tap(KEY_R)
 	await wait(9)
 	if not verify(w.work.moving==id and w.work.problem=="","Rotate in place · "+w.work.problem):finish();return
+	await capture("00-rotate")
 	await tap(KEY_E)
 	if not verify(w.book.visible and w.book.page=="change" and w.book.current().id=="confirm","Itemise move before spending"):finish();return
 	await capture("01-connected")
@@ -47,4 +48,6 @@ func exercise()->void:
 	verify(not id in works.sites and not w.net.links.has(id+2),"Confirm dismantle against fresh estimate")
 	verify(not Review.open_remove(w,[id+1]),"Isolated empty equipment needs one click")
 	verify(Review.needs_review({"parts":[1,2],"links":[],"stock":{},"hearth_vent":0.}),"Group is always reviewed")
+	w.work.select("place","press")
+	verify(w.work._active.is_empty() and w.work._proposal.is_empty() and w.work.shortage().is_empty(),"New tool cannot draw the last transaction")
 	finish()

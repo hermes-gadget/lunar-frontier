@@ -158,7 +158,7 @@ static func invoke(b,id:String,aux:=false)->void:
 			w.work.outlines.mark(c.points)
 			b.finish("Openings marked for 45 seconds")
 		"airbill":
-			var rows:=[["Room volume","%.0f m³    /    %d rooms"%[q.volume,q.rooms.size()]],["First fill","%.0f air    /    %.0f seconds at rated output"%[q.air,q.seconds]],["Reserve","%.0f units   ·   %.0f additional air needed"%[q.reserve,q.gap]],["Circulation","%.2f kW continuous"%q.load],["First fill demand","%.2f kW total    /    +%.2f kW pump"%[q.peak,q.pump]],["Air plants","%d installed    /    %d rooms without a plant"%[q.plants,q.unserved]]]
+			var rows:=[["Room volume","%.0f m³    /    %d room%s"%[q.volume,q.rooms.size(),"" if q.rooms.size()==1 else "s"]],["First fill","%.0f air    /    %.0f seconds at rated output"%[q.air,q.seconds]],["Reserve","%.0f units   ·   %.0f additional air needed"%[q.reserve,q.gap]],["Circulation","%.2f kW continuous"%q.load],["First fill demand","%.2f kW total    /    +%.2f kW pump"%[q.peak,q.pump]],["Air plants","%d installed    /    %d room%s without a plant"%[q.plants,q.unserved,"" if q.unserved==1 else "s"]]]
 			b.child("change",{"operation":"summary","name":"Life support estimate","summary":rows})
 		"hull":
 			b.child("change",{"operation":"summary","name":"Closing a hall","summary":[["Factory panels","Ordinary cladding leaves the hall in vacuum. Use pressure-rated floors, walls and roofs."],["Access","Use a sealed lock for EVA access. Close any open shutter."],["Service entries","Run cables, belts and pipes through rated service panels."],["Supply","Connect an air plant in each isolated room. Supply air, filling power and continuous circulation."],["Entry","The suit comes off inside a safe pressurised space."]]})

@@ -710,8 +710,7 @@ func review_delivery(site:=0)->void:
 	elif quote.near:
 		child("handover",{"offer":quote})
 	elif quote.id:
-		var p:Dictionary=w.works.sites[quote.id]
-		w.pilot.pin={"pos":p.pos,"name":w.works.site_name(quote.id),"site":quote.id}
+		w.pilot.pin=w.works.site_pin(quote.id)
 		tip("Marked "+w.pilot.pin.name+" · Move within 13 m to deliver")
 	else:tip("Build Hearth or a depot to deliver")
 

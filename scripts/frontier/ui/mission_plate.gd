@@ -1,0 +1,124 @@
+extends RefCounted
+## A programme receipt is a view of the completed shipment. The next
+## order uses the live manifest, even while the receipt is being read.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const Art:=preload("res://scripts/frontier/ui/studies.gd")
+const FLOW:={
+	2:["smelter","assembler","Furnace to precision cell","Smelt iron blooms with basalt for steel. Feed steel and dry bearings to a precision cell to make gears."],
+	3:["purifier","electrolyser","Water and oxygen","Purify ice, then feed the water to an electrolyser. Leave room for both gases."],
+	4:["terminal","lab","Link two settlements","Send a Tern between depots and staff an analysis bench at home."],
+	5:["roadheader","bore","Mine below the surface","Cut a passage or enter a cave. Put a gallery borer on a deep seam."],
+	6:["receiver","cold","Prepare flight propellant","Keep 75 kW available on the cryogenic plant’s grid for one continuous minute."],
+	7:["assembly_hall","pad","Commission the spaceport","Connect the assembly hall, telemetry and launch apron. Check the tanker and both propellants."],
+	8:["tank","pad","Repeat tanker service","Set up automatic turnaround and supply two more flights. Launch approval stays with you."],
+	9:["kestrel","terminal","Surface contracts","Keep flying tankers or supply optional contracts from Hearth and the depots."]
+}
+const INK:=Color("17252a")
+const NOTE:=Color("4c6063")
+const GREEN:=Color("206453")
+const RULE:=Color("c5cec5")
+
+const CARGO:={"frame":"frames","tiles":"tiles","steel":"billets","motor":"motors","gear":"gears",
+	"clean_water":"water","oxygen_pack":"O₂ packs","controller":"controls","shield":"shields",
+	"superalloy":"alloy","bit":"bits","flight_rack":"racks","guidance":"guidance set"}
+
+static func manifest(w:Node,era:int,compact:=false)->String:
+	if not w.career.receipts.is_empty():
+		var last:Dictionary=w.career.receipts.back()
+		if last.era==era-1 and not last.delivered.is_empty():
+			var parts:=PackedStringArray()
+			for item in last.delivered:
+				parts.append("%d %s"%[last.delivered[item],CARGO.get(item,w.item(item).to_lower())])
+			var cargo:=" · ".join(parts)
+			return cargo if compact else w.career.ERAS[era-1]+"   /   "+cargo
+	return w.career.ERAS[era-1]+" complete"
+
+static func _pair(b,r:Rect2,flow:Array,tint:Color)->void:
+	var side:=minf(r.size.y,r.size.x*.41)
+	for i in 2:
+		var mid:=r.get_center()+Vector2.RIGHT*(i*2-1)*r.size.x*.28
+		D.Prints.draw(b,flow[i],Rect2(mid-Vector2.ONE*side*.5,Vector2.ONE*side))
+	var mid:=r.get_center()
+	var arrow:=minf(r.size.x*.054,24.)
+	b.line(mid-Vector2.RIGHT*arrow,mid+Vector2.RIGHT*arrow,tint,3.)
+	b.chevron(mid+Vector2.RIGHT*arrow,Vector2.RIGHT,arrow*.50,tint,3.)
+
+static func receipt(v,era:int)->Rect2:
+	var w:Node=v.w
+	var width:=minf(446.,v.span.x*.335)
+	var flow:Array=FLOW[era]
+	var x:=38.
+	var r:=Rect2(x-12.,24.,width,245.)
+	v._plaque(r)
+	var usable:=width-30.
+	var tick:=Vector2(x,49.)
+	v.line(tick,tick+Vector2(6,6),v.ok,3.)
+	v.line(tick+Vector2(6,6),tick+Vector2(17,-7),v.ok,3.)
+	D.fit(v,tick+Vector2(27,0),manifest(w,era,true),20,usable-27.,v.ok,v.strong)
+	D.fit(v,Vector2(x,82.),w.career.ERAS[era],29,usable,v.CERAMIC,v.strong)
+	_pair(v,Rect2(x,102.,usable,88.),flow,v.warn)
+	D.fit(v,Vector2(x,208.),flow[2],23,usable,v.CERAMIC,v.strong)
+	var hint:String=w.controls.hint("log")+"   Orders      "+w.controls.hint("back")+"   Dismiss"
+	D.fit(v,Vector2(x,244.),hint,20,usable,v.ok)
+	return r
+
+static func _tally(b,r:Rect2,due:Dictionary,stock:Dictionary)->void:
+	var pitch:=minf(84.,r.size.y/maxi(1,due.size()))
+	var row:=0
+	for k in due:
+		var y:=r.position.y+pitch*(row+.5)
+		var actual:int=stock.get(k,0)
+		var side:=minf(64.,pitch-10.)
+		Art.specimen(b,k,Vector2(r.position.x+side*.5,y),side)
+		D.fit(b,Vector2(r.position.x+side+16.,y),b.w.item(k),25,r.size.x-side-147.,INK,b.strong)
+		D.fit(b,Vector2(r.end.x,y),"%d / %d"%[actual,due[k]],25,124.,GREEN if actual>=due[k] else NOTE,b.strong,1.)
+		row+=1
+		D.rule(b,Vector2(r.position.x,r.position.y+pitch*row),r.size.x,RULE,1.5)
+
+static func draw(b,pane:Rect2)->void:
+	var w:Node=b.w
+	var e:Dictionary=b.current()
+	var r:=pane.grow(-28.)
+	var p:=r.position
+	var width:=r.size.x
+	var era:int=w.career.era
+	var mode:String=e.get("id","")
+	var detail:=e.get("note","") as String
+	var title:=e.get("name","") as String
+	var caption:="FIELD KIT"
+	var goods:={}
+	var have:={}
+	var pair:=[]
+	if not w.sandbox and era in FLOW:
+		pair=FLOW[era]
+		caption=manifest(w,era)
+		title=pair[2]
+		detail=pair[3]
+		if mode in ["handover","plan_due"] or era==9 and mode=="current":
+			goods=w.career.demand()
+			have=w.career.deliveries
+			caption="CONTRACT  %03d"%(w.career.contract+1) if era==9 else "SHIPPED   /   REQUIRED"
+			title=w.career.SURFACE[w.career.surface_slot].name if era==9 else w.career.name_for()
+			detail="Review local stock at Hearth or a depot. Partial shipments count." if mode=="handover" else "Open the parts plan to see the outstanding quantities and their production chains."
+		elif era in [7,8] and mode in ["current","flight"]:
+			var flight:Dictionary=w.port.flight_status(e.get("details",{}).get("pad",0))
+			caption="PAD %03d   /   FLIGHT %02d"%[flight.pad,flight.number] if flight.pad else "SPACEPORT   /   NO PAD"
+			title=flight.title
+			detail=flight.hold if not flight.ready else "Cleared for launch. Confirm at the pad."
+			goods=flight.required
+			have=flight.stock
+	if mode in b.DESK or mode in ["journal","pinned","instruments"]:
+		caption="FIELD KIT    /    "+w.sector()
+		title=e.name
+		detail=b.DESK[mode][2] if mode in b.DESK else {"journal":"Review received calls and field recordings. Preview the search area before choosing a new map pin.","pinned":"Review this list against local stock. Nothing is withdrawn while planning.","instruments":"Search all available tools, including the shift clock, excavation controls and field manual."}.get(mode,e.note)
+		pair={"grid":["solar","battery"],"dispatch":["kestrel","terminal"],"research":["workbench","lab"],"port":["assembly_hall","pad"],"journal":["mast","sign"],"build":["deck","workshop"],"craft":["press","assembler"],"inventory":["depot","kestrel"],"packing":["depot","kestrel"]}.get(mode,[])
+	if w.sandbox and pair.is_empty():pair=["deck","workshop"]
+	D.fit(b,p+Vector2(0,14),caption,22,width,GREEN,b.strong)
+	D.rule(b,p+Vector2(0,45),width,RULE,2.)
+	D.fit(b,p+Vector2(0,87),title,34,width,INK,b.strong)
+	var diagram:=Rect2(p+Vector2(0,129),Vector2(width,minf(246.,r.size.y*.42)))
+	if not goods.is_empty():_tally(b,diagram,goods,have)
+	elif not pair.is_empty():_pair(b,diagram,pair,GREEN)
+	else:D.Marks.draw(b,mode,Rect2(diagram.get_center()-Vector2(53,53),Vector2(106,106)),GREEN)
+	var y:=diagram.end.y+28.
+	D.note(b,Rect2(p.x,y,width,r.end.y-y),detail,26,NOTE)

@@ -129,5 +129,5 @@ static func foundations(w:Node)->Array:
 		return [fault.name+"   ·   No power",log+"   Check grid %03d"%fault.bus]
 	if w.career.counts.get("stored",0)>0 and due.get("tiles",0)>near.get("tiles",0):
 		var missing:int=due.tiles-near.get("tiles",0)
-		return ["Make %d more tile%s"%[missing,"" if missing==1 else "s"],"%s   Basalt recipes   ·   Frames shipped %d/12"%[log,w.career.deliveries.get("frame",0)]]
+		return ["Make %d more tile%s"%[missing,"" if missing==1 else "s"],"%s   Tile options   ·   Frames shipped %d/12"%[log,w.career.deliveries.get("frame",0)]]
 	return []

@@ -103,14 +103,22 @@ static func status(w:Node,layer:int)->Array:
 				var state:="Safe" if report.safe else "Suit required"
 				var note:="%s   %.0f%%   %.0f m³   %.1f kW"%[state,report.pressure*100.,report.volume,report.kw]
 				var name:String=("Hall" if zone<0 else report.name)+"   %03d"%absi(zone)
-				rows.append(_row(w.hab.pieces[id].pos,name,note,not report.safe))
+				var target:Dictionary=w.works.site_pin(id)
+				for piece in w.hab.owners:
+					if w.hab.owners[piece]==zone and w.hab.pieces[piece].kind in ["hearth","airlock"]:
+						target=w.works.site_pin(piece)
+						break
+				var row:=_row(target.pos,name,note,not report.safe)
+				row.pin=target
+				rows.append(row)
 		5:
 			for site in w.works.sites.values():
 				var title:String=w.works.site_name(site.id)+"   %03d"%site.id
 				var state:String=w.works.site_state(site.id)
-				var row:=_row(site.pos,title,state)
+				var target:Dictionary=w.works.site_pin(site.id)
+				var row:=_row(target.pos,title,state)
 				row.design=site.kind
-				row.pin={"pos":site.pos,"site":site.id,"name":w.works.site_name(site.id)}
+				row.pin=target
 				rows.append(row)
 	return rows
 

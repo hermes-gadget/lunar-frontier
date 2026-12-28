@@ -191,6 +191,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	add_child(overlay)
 	for ui in [visor,wheel,map,book]:overlay.add_child(ui)
 	visor.w=self
+	milestone.connect(visor.on_milestone)
 	wheel.w=self
 	wheel.hide()
 	map.setup(self)
@@ -792,6 +793,9 @@ func _survey()->void:
 		prompt=controls.hint("use")+"   "+works.site_name(_target)
 		detail=net.machines[_target].status if _target in net.machines else works.cards[site.kind].category
 		if _target in hab.pieces:detail=hab.site_hint(_target)
+		if site.kind in ["hearth","airlock"] and not actor.comfortable and _target in hab.pieces:
+			prompt=controls.hint("use")+"   Inspect "+works.site_name(_target)
+			detail="Entrance ramp    ·    %.0f m"%feet.distance_to(works.site_pin(_target).pos)
 		if _target in works.timers:detail="Commissioning in %.1f s"%works.timers[_target]
 		return
 	if _target in net.links:
@@ -932,6 +936,7 @@ func cancel_tool()->bool:
 	elif map.visible:map.back()
 	elif wheel.pressed_at>=0:wheel.dismiss()
 	elif fast:fast=0
+	elif visor.dismiss_receipt():return true
 	elif not work.undo_step():return false
 	return true
 
@@ -958,6 +963,7 @@ func input(event:InputEvent)->void:
 	if fast:
 		if controls.pressed(event,"use") or controls.pressed(event,"back"):fast=0
 		return
+	if controls.pressed(event,"back") and visor.dismiss_receipt():return
 	if work.tool=="" and not freight.riding and (pulse>0. or not focus.is_empty()):
 		var shortcut:=controls.shortcut_key(event)
 		if shortcut in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and not returns.is_empty():

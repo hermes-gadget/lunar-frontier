@@ -95,15 +95,19 @@ static func page_controls(b,r:Rect2)->void:
 	elif not is_pad:labels.append(["2× click","Use"])
 	for i in labels.size():
 		var label:Array=labels[i]
-		var size:float=S.key_size(b,label[0],20)+10.
+		var button:bool=tabs_present and i in [1,2]
+		var size:float=78. if button else S.key_size(b,label[0],20)+10.
 		var extent:float=b.measure(label[1],20)+size
 		if x+extent>r.end.x:break
-		if tabs_present and i in [1,2]:
+		if button:
 			var id:="prev_tab" if i==1 else "next_tab"
-			var box:=Rect2(x-5.,r.position.y,size,r.size.y)
+			var box:=Rect2(x,y-33.,66.,66.)
 			b.area(box,id)
-			if b.hovered==id:b.draw_rect(box,D.STEEL)
-		x+=D.key(b,Vector2(x,y),label[0],true)+10.
+			b.draw_rect(box,D.STEEL if b.hovered==id else D.LIFT)
+			b.draw_rect(box,D.LIGHT if b.hovered==id else D.STEEL,false,1.5)
+			b.copy(box.get_center(),label[0],22,D.LIGHT,b.strong,.5)
+			x+=size
+		else:x+=D.key(b,Vector2(x,y),label[0],true)+10.
 		if label[1]!="":
 			b.copy(Vector2(x,y),label[1],20,D.SILVER)
 			x+=b.measure(label[1],20)+23.
@@ -251,7 +255,9 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 	b._reveal()
 	var bar:bool=b.rows.size()>b.capacity
 	var step:float=r.size.y/b.capacity
-	var width:=r.size.x-(27. if bar else 0.)
+	# A narrow rail can still have a full-size button and drag target.
+	var rail:=clampf(44./b.units,38.,66.)
+	var width:=r.size.x-(rail+9. if bar else 0.)
 	var used:=0.
 	for i in range(b.top,mini(b.rows.size(),b.top+b.capacity)):
 		var e:Dictionary=b.rows[i]
@@ -315,7 +321,7 @@ static func index(b,r:Rect2,picture:Callable,spacing:=83.)->Rect2:
 		D.fit(b,axis,e.name,big,span if below else span-reserve,D.LIGHT,D.TITLE)
 		if status:D.fit(b,Vector2(end,at.y+17. if below else axis.y),status,20 if below else 21,reserve-10.,S.lamps(b,e,false),b.strong,1.)
 		if note:D.fit(b,at+Vector2.DOWN*17.,e.note,20,span-reserve if below else span,D.SILVER)
-	if bar:b.scrollbar(Rect2(r.end.x-19.,r.position.y,19.,r.size.y),b.top,b.capacity,b.rows.size())
+	if bar:b.scrollbar(Rect2(r.end.x-rail,r.position.y,rail,r.size.y),b.top,b.capacity,b.rows.size())
 	if b.rows.is_empty():D.fit(b,r.position+Vector2(14.,27.),"No entries",23,r.size.x-30.,D.SILVER)
 	return r.grow_individual(0,-used,0,0)
 
@@ -330,7 +336,9 @@ static func _orders_index(b,r:Rect2,picture:Callable)->void:
 	b.capacity=maxi(1,int(list_h/156.))
 	b._reveal()
 	var bar:bool=objs>b.capacity
-	var width:=r.size.x-(27. if bar else 0.)
+	# A narrow rail can still have a full-size button and drag target.
+	var rail:=clampf(44./b.units,38.,66.)
+	var width:=r.size.x-(rail+9. if bar else 0.)
 	var top:=clampi(b.top,0,maxi(0,objs-b.capacity))
 	for i in range(top,mini(objs,top+b.capacity)):
 		var e:Dictionary=b.rows[i]
@@ -400,4 +408,4 @@ static func _orders_index(b,r:Rect2,picture:Callable)->void:
 	var tspan:=vend-vw-24.-cx
 	D.fit(b,Vector2(cx,cy-22.),str(te.name),33,tspan,D.LIGHT,D.TITLE,0.,26.)
 	D.fit(b,Vector2(cx,cy+18.),str(te.note),21,tspan,D.SILVER, null,0.,18.)
-	if bar:b.scrollbar(Rect2(r.end.x-19.,r.position.y,19.,list_h),top,b.capacity,objs)
+	if bar:b.scrollbar(Rect2(r.end.x-rail,r.position.y,rail,list_h),top,b.capacity,objs)

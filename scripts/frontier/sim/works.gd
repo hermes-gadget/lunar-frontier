@@ -78,6 +78,17 @@ func site_name(id:int)->String:
 	if p.has("label"):return p.label
 	return "FIELD WORKS" if p.kind=="sign" else cards[p.kind].name
 
+# A visitor needs the foot of the ramp, including any paid extension.
+# The building origin is still used for construction and supply distance.
+func site_pin(id:int)->Dictionary:
+	var p:Dictionary=sites[id]
+	var pin:={"name":site_name(id),"site":id,"pos":p.pos}
+	if p.kind in Approach.FRONT and id in w.hab.pieces:
+		var toe:=Approach.end(w.hab,p)
+		pin.pos=w.hab.entry(id) if not toe.is_finite() else p.pos+w.hab.turn(toe,p.yaw)+Vector3.UP*.20
+		pin.name+=" · Ramp"
+	return pin
+
 func rename(value:String,id:int)->String:
 	if id not in sites:return "Site no longer installed"
 	var p:Dictionary=sites[id]
@@ -87,7 +98,7 @@ func rename(value:String,id:int)->String:
 	if p.kind=="sign":
 		w.hab.pieces[id].label=site_name(id)
 		w.hab.revision+=1
-	if w.pilot.pin.get("site")==id:w.pilot.pin.name=site_name(id)
+	if w.pilot.pin.get("site")==id:w.pilot.pin.name=site_pin(id).name
 	revision+=1
 	return ""
 

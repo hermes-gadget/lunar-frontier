@@ -48,6 +48,7 @@ func _init() -> void:
 	recipes.kite.outputs={"cable":1}
 	recipes.split_clean.inputs={"clean_water":4}
 	recipes.tiles.outputs={"tiles":2}
+	recipes.tiles.name="Sintered tiles · Iron"
 	# Separate recipe ID keeps fitted iron dies and in-flight batches intact.
 	process("basalt_tiles","press",1,10.,{"basalt":1},{"tiles":2},"Sintered tiles · Basalt")
 	recipes.glass.outputs={"glass":1}

@@ -22,7 +22,7 @@ const AIRSIDE:={
 		"description":"Mate tanker stages and install flight systems within 110 m of a launch pad."},
 	"telemetry":{"name":"Mission control","category":"Spaceport","size":Vector3(13,4.32,13.8),
 		"cost":{"frame":5,"glass":4,"flight_rack":1,"cable":3},"era":7,"kw":2.4,
-		"description":"Clear flights from a powered tracking station within 110 m of the pad. Observe from the field desk."}
+		"description":"Clear flights from a powered tracking station within 110 m of the pad. Observe from Orders."}
 }
 var cards:=AIRSIDE.duplicate(true)
 var w:Node
@@ -361,7 +361,7 @@ func _finish()->void:
 	# Archive replays and aborted launches never reach this boundary.
 	delivered.emit()
 	var message:=["","Qualification complete","Tanker service certified","Halcyon is bound for Mars"]
-	var follow:="Enable automatic turnaround at a supplied pad." if number==1 else "Return to the field desk for the next commission."
+	var follow:="Enable automatic turnaround at a supplied pad." if number==1 else "Return to Orders for the next commission."
 	if number==3:follow="Open Service trials at the spaceport for optional delivery records."
 	if number>3:
 		var prizes:=PackedStringArray()

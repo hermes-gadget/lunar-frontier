@@ -162,6 +162,15 @@ func cancel(exit_mast:=true)->void:
 	selection_mode="piece"
 	_offset=0.
 	_previous={}
+	# Selecting a different tool and drawing can precede its first aim tick.
+	# Never display the previous footprint or receipt against the new tool.
+	_proposal={}
+	_active=[]
+	_wires=[]
+	_boxes=[]
+	_paths=[]
+	guides=[]
+	access={}
 	plan_index=-1
 	_stroke.clear_surfaces()
 	_glow.clear_surfaces()
@@ -246,6 +255,13 @@ func waypoint_height()->float:
 func terminal_name(id:int)->String:
 	var transit=w.freight.transit
 	return transit.label(id) if id in transit.stops else w.works.site_name(id)
+
+func port_label(id:int)->String:
+	var role:String=w.net.machines.get(id,{}).get("kind","")
+	var short:String={"digger":"Miner","press":"Press","depot":"Depot","solar":"Array","station":"Station",
+		"assembler":"Cell","smelter":"Furnace","battery":"Battery","junction":"Junction"}.get(role,"")
+	if short=="":short=terminal_name(id).get_slice(" ",0).left(12)
+	return "%s %03d"%[short,id]
 
 func can_add_support()->bool:
 	# The network ignores coincident bends. Don't add an invisible undo
@@ -548,16 +564,23 @@ func _earth_preview()->void:
 
 func _wire_preview()->void:
 	if start and not w.net.machines.has(start):start=0
-	title=kind.capitalize()+"   /   "+("Choose source" if not start else "Choose destination")
 	if target not in w.net.machines:target=0
+	var power:=kind=="power"
+	var lead:=kind.capitalize()+"   /   "
+	if not start:
+		title=lead+("Choose source" if not target else ("Start at " if power else "From ")+port_label(target))
+	elif not target or target==start:
+		title=lead+"From "+port_label(start)
+	else:
+		title=lead+port_label(start)+(" ↔ " if power else " → ")+port_label(target)
 	w.net_view.focus_ports(start,target)
 	var suggested:=FirstLine.suggest(w,kind,start,95. if mast else 26.)
 	if not suggested.is_empty() and suggested.id!=target:terminals.append(suggested)
-	for id in [start,target]:
-		if not id or (start==target and not terminals.is_empty()):continue
+	for id in [start] if start==target else [start,target]:
+		if not id:continue
 		var out:bool=not start or id==start
 		if w.net.has_port(id,kind,out):
-			terminals.append({"pos":w.net.port(id,kind,out),"kind":kind,"out":out})
+			terminals.append({"pos":w.net.port(id,kind,out),"kind":kind,"out":out,"id":id})
 		elif out:
 			# Reject a missing outlet before the operator lays a route.
 			# Switchback loads from nearby storage.
@@ -571,6 +594,10 @@ func _wire_preview()->void:
 					problem="Route through a powered %s within 22 m of the station."%store
 			return
 	if start:
+		if target==start:
+			if start in w.works.sites:_boxes.append(w.works.box(w.works.sites[start]))
+			problem="Aim at another power terminal." if power else "Aim at the receiving machine’s input."
+			return
 		_support=_point+Vector3.UP*waypoint_height()
 		if target:
 			var key:={"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
@@ -587,6 +614,8 @@ func _wire_preview()->void:
 				var bill:Dictionary=w.works.line_cost(_route)
 				var offer:Dictionary=w.works.bill(w.net.machines[target].pos,bill)
 				subtitle="%.1f m    /    "%w.net.distance(_paths[-1])+w.goods(bill)
+				if not w.sandbox and w.career.era==1 and kind in ["belt","lift"] and w.net.machines[start].kind=="depot" and FirstLine.accepts(w.net.machines[target],"press"):
+					subtitle+="    ·    This feeds the press. To collect frames, start at the press."
 				if _route.has("detour"):title+="    /    Bypass %03d"%_route.detour
 				if not offer.missing.is_empty():problem="Need "+w.goods(offer.missing)
 				else:shared_parts=_budget.inspect(w.net,offer)
@@ -605,7 +634,6 @@ func _wire_preview()->void:
 		subtitle="First %d m    /    "%step+w.goods(w.net.material_cost(kind,step,tier))
 	if target and w.works.sites.has(target):
 		_boxes.append(w.works.box(w.works.sites[target]))
-		title+="    ·    "+terminal_name(target)
 	elif not start:problem="Aim at a machine or terminal"
 
 func _pick_preview()->void:

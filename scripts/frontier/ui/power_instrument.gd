@@ -500,10 +500,7 @@ func _wide_header(b,w:Node,left:float,right:float,bus:Dictionary)->void:
 
 func _wide_totals(b,w:Node,left:float,right:float,rec:Dictionary)->void:
 	var s:Dictionary=rec.s
-	var bus:Dictionary=rec.bus
-	var line:=_canonical(w,rec)
-	D.fit(b,Vector2(left,y0()),line,33,right-left,TEXT,b.strong,0.,26.)
-	var y:=168.
+	var y:=116.
 	var ww:=456.
 	var vals:=[["Generation","%.2f kW"%s.generation[0],RUN],["Gross demand","%.2f kW"%s.demand[0],GOLD],["Reserve",("—" if s.capacity<=0. else "%.0f%%"%(100.*s.reserve[0]/s.capacity)),BLUE]]
 	for i in vals.size():
@@ -519,17 +516,15 @@ func _wide_totals(b,w:Node,left:float,right:float,rec:Dictionary)->void:
 	b.draw_rect(Rect2(cx,y,444.,54.),cink,false,2.)
 	D.fit(b,Vector2(cx+222.,y+34.),chip,27,400.,cink,b.strong,.5,20.)
 
-func y0()->float:return 118.
-
 func _wide_frame(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
-	_topology(b,w,Rect2(left,312.,right-left,258.),bus,rec)
+	_topology(b,w,Rect2(left,260.,right-left,258.),bus,rec)
 	_caption_wide(b,w,left,right,bus,rec)
-	_timeline(b,w,Rect2(left,610.,right-left,242.),rec)
+	_timeline(b,w,Rect2(left,554.,right-left,298.),rec)
 	_cursor_line(b,w,Rect2(left,888.,right-left,66.),rec)
 	_status_block(b,w,left,right,966.,rec)
 
 func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
-	var y:=234.
+	var y:=182.
 	var tname:String=str({"supply":"Supplies","j":"Junctions","load":"Loads"}.get(_track_active,"Track"))
 	var n:Array=_track_pages.get(_track_active,[[]])
 	var pages_n:int=maxi(1,n.size())
@@ -737,12 +732,14 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 				if ew>0.:_seat_rects["e:"+key]=Rect2(float(xs[0])+hw+12.,y,ew,78.)
 			else:
 				_seat_rects["m:"+str(int(item.uid))]=Rect2(float(xs[0]),y,float(xs[1]),78.)
-	# wires behind labels
+	# In route view only the numbered dispatch chain represents a flow.
+	# Wires between collapsed rows would cross unrelated machines.
 	var path:=_path_edges(w,bus,_sel)
 	var has_path:bool=path.get("ok",false) and _sel!=0
 	var vis_links:=0
 	var all_links:=0
 	for line in w.net.links.values():
+		if has_path:break
 		if line.kind!="power" or not line.enabled:continue
 		if line.a not in bus.members or line.b not in bus.members:continue
 		all_links+=1
@@ -755,13 +752,10 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 		var rightr:Rect2=rb if ra.position.x<=rb.position.x else ra
 		var pa:=Vector2(leftr.end.x,leftr.get_center().y)
 		var pb:=Vector2(rightr.position.x,rightr.get_center().y)
-		var on_path:bool=has_path and path.edges.has(int(line.id))
 		var is_sel:bool=_sel_cluster!="" and (_node_key(w,bus,line.a)==_sel_cluster or _node_key(w,bus,line.b)==_sel_cluster)
 		var col:=Color(EDGE,.55)
 		var width:=2.
-		if on_path:col=SELECTED;width=6.
-		elif is_sel:col=ORANGE;width=4.
-		if on_path:_wire(b,pa,pb,Color("0b1316"),width+3.,area)
+		if is_sel:col=ORANGE;width=4.
 		_wire(b,pa,pb,col,width,area)
 	# seats
 	for t in ["supply","j","load"]:
@@ -772,7 +766,9 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 				var g:Dictionary=item.g
 				var key:String=str(g.key)
 				var hrect:Rect2=_seat_rects["c:"+key]
-				var selected:bool=_sel_cluster==key or (_sel!=0 and _sel in g.ids and g.ids.size()==1)
+				var source:bool=has_path and path.source in g.ids
+				var consumer:bool=has_path and _sel in g.ids
+				var selected:bool=source or consumer or _sel_cluster==key or (_sel!=0 and _sel in g.ids and g.ids.size()==1)
 				var focus_here:bool=_focus_id==("p/cluster/"+key)
 				b.area(hrect,"p/cluster/"+key)
 				_rects["p/cluster/"+key]=hrect
@@ -781,7 +777,10 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 				D.fit(b,Vector2(hrect.position.x+14.,hrect.position.y+29.),nm,24,hrect.size.x-24.,CERAMIC,b.strong,0.,20.)
 				var agg:=_cluster_agg(w,bus,g)
 				var agg_col:=SECOND
-				if _sel!=0 and _sel in g.ids and g.ids.size()>1 and not _expanded.get(key,false):
+				if source or consumer:
+					agg=("Source %03d"%path.source if source else "Load %03d"%_sel)+"   ·   "+agg
+					agg_col=SELECTED
+				elif _sel!=0 and _sel in g.ids and g.ids.size()>1 and not _expanded.get(key,false):
 					agg=agg+"  ·  > %03d  %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
 					agg_col=SELECTED
 				D.fit(b,Vector2(hrect.position.x+14.,hrect.position.y+61.),agg,21,hrect.size.x-24.,agg_col, null,0.,18.)
@@ -797,7 +796,7 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 				var rr:Rect2=_seat_rects["m:"+str(uid)]
 				var m:Dictionary=w.net.machines[uid]
 				var fh2:bool=_focus_id==("p/pick/"+str(uid))
-				var sl:bool=_sel==uid
+				var sl:bool=_sel==uid or has_path and path.source==uid
 				b.area(rr,"p/pick/"+str(uid))
 				_rects["p/pick/"+str(uid)]=rr
 				_seat_box(b,rr,sl,fh2,b.hovered==("p/pick/"+str(uid)))
@@ -805,6 +804,7 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 				D.fit(b,Vector2(rr.position.x+14.,rr.position.y+29.),"%03d  %s"%[uid,_kind_name(w,m.kind)],24,rr.size.x-24.,TEXT,b.strong,0.,20.)
 				D.fit(b,Vector2(rr.position.x+14.,rr.position.y+61.),"%.2f kW  ·  %s"%[kw,("Running" if m.running else str(m.status))],21,rr.size.x-24.,SECOND, null,0.,18.)
 	_links_note="%d of %d member links"%[vis_links,all_links] if all_links>0 else ""
+	if has_path:_links_note="%d line%s in route"%[path.edges.size(),"" if path.edges.size()==1 else "s"]
 
 func _seat_box(b,box:Rect2,selected:bool,focused:bool,hot:bool)->void:
 	b.draw_rect(box,DEEP)
@@ -1065,20 +1065,37 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	var s:Dictionary=rec.s
 	var n:=_samples_count(s)
 	if n<2:return area.position.y+area.size.y
-	# Reserve readout/status block sits below; allocate the plot from the top.
-	var plot:=Rect2(area.position.x+136.,area.position.y+26.,area.size.x-148.,clampf(area.size.y-98.,60.,144.))
+	# Legends and time stamps have dedicated rows. A 540-line window
+	# still has room for a 13 px legend and an unobscured trace.
+	var plot:=Rect2(area.position.x+170.,area.position.y+55.,area.size.x-182.,area.size.y-133.)
 	_plot=plot
 	_rects["p/cursor"]=plot
 	var peak:=maxf(2.,ceilf(s.peak*1.12))
 	var origin:=plot.position
 	var dx:=plot.size.x/float(n-1)
 	var dy:=plot.size.y/peak
-	# legend
-	D.fit(b,Vector2(area.position.x,area.position.y+12.),"Generation ● solid    Gross demand ■ dashed",15,area.size.x-210.,SECOND)
-	var fy:=Rect2(area.end.x-190.,area.position.y+2.,190.,20.)
-	D.fit(b,fy.get_center(),"Forecast · steady demand",13,186.,SECOND,b.strong,.5,11)
+	var y:=area.position.y+13.
+	var keys:=[["Generation",RUN],["Gross demand",GOLD],["Shade",SECOND],["Solar event",Color("ffba76")],["Shortfall",FAULT]]
+	var key_x:=area.position.x
+	for i in keys.size():
+		var key:Array=keys[i]
+		var ink:Color=key[1]
+		var a:=Vector2(key_x,y)
+		if i==0:
+			b.line(a,a+Vector2.RIGHT*38.,ink,3.)
+			b.draw_circle(a+Vector2.RIGHT*19.,5.,ink)
+		elif i==1:
+			b.draw_dashed_line(a,a+Vector2.RIGHT*38.,ink,3.,7.)
+			b.draw_rect(Rect2(key_x+14.,y-5.,10.,10.),ink)
+		elif i==2:
+			for row in [-1,0,1]:b.line(a+Vector2(0,row*7),a+Vector2(34,row*7),ink,2.)
+		elif i==3:b.draw_rect(Rect2(key_x+7.,y-10.,21.,20.),ink)
+		else:
+			for tick in 3:b.line(a+Vector2(tick*10.,8.),a+Vector2(tick*10.+10.,-8.),ink,3.)
+		b.copy(a+Vector2.RIGHT*51.,key[0],26,ink,b.strong)
+		key_x+=102.+b.measure(key[0],26,b.strong)
+	D.fit(b,Vector2(area.end.x-8.,y),"Forecast · steady demand",26,area.end.x-key_x-8.,SECOND,b.strong,1.,24)
 	# bands: storm, shade, deficit
-	var installed:=maxf(1.,_installed(w,rec.bus))
 	var gmax:=0.
 	for v in s.generation:gmax=maxf(gmax,float(v))
 	var sh:=gmax*.95
@@ -1086,13 +1103,11 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 		var x:=origin.x+i*dx
 		var col:=Rect2(x,origin.y,dx+0.5,plot.size.y)
 		if s.storm.size()>i and s.storm[i]:
-			b.draw_rect(col,Color("eb995e22"))
+			b.draw_rect(col,Color("eb995e55"))
 			if i>0 and not s.storm[i-1]:
 				b.line(Vector2(x,origin.y),Vector2(x,plot.end.y),Color("d79356"),1.6)
-				b.copy(Vector2(x+4.,origin.y+22.),"Particle storm",13,Color("d79356"),b.strong)
 			if i+1<n and not s.storm[i+1]:
 				b.line(Vector2(x+dx,origin.y),Vector2(x+dx,plot.end.y),Color("d79356"),1.6)
-				b.copy(Vector2(x+dx+4.,origin.y+22.),"Storm ends",13,Color("d79356"),b.strong)
 		if s.deficit.size()>i and s.deficit[i]:
 			# red diagonal hatch
 			var yy:=origin.y
@@ -1102,20 +1117,17 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 			b.draw_rect(col,Color("e15d5422"))
 			if i>0 and not s.deficit[i-1]:
 				b.line(Vector2(x,origin.y),Vector2(x,plot.end.y),FAULT,1.8)
-				b.copy(Vector2(x+4.,origin.y+13.),"Shortfall",13,FAULT,b.strong)
 		elif s.generation.size()>i and float(s.generation[i])<sh and s.deficit.size()>i and s.deficit[i]==0 and s.reserve[i]>.0001:
 			# neutral stipple shade while demand is still served
 			var sy:=origin.y
 			while sy<plot.end.y:
-				b.draw_rect(Rect2(x,sy,dx,1.),Color("8fa4ad33"))
+				b.draw_rect(Rect2(x,sy,dx,1.),Color("8fa4ad65"))
 				sy+=6.
-			if i>0 and not (float(s.generation[i-1])<sh):
-				b.copy(Vector2(x+4.,origin.y+22.),"Shade",13,Color(SECOND))
 	# axes
 	for gi in 3:
 		var gy:=plot.end.y-plot.size.y*.5*gi
 		b.draw_rect(Rect2(origin.x,gy,plot.size.x,1.),Color("4b697c66"))
-		D.fit(b,Vector2(origin.x-10.,gy),"%.1f kW"%(peak*.5*gi),21,84.,SECOND,null,1.,16.)
+		D.fit(b,Vector2(origin.x-10.,gy),"%.1f kW"%(peak*.5*gi),25,153.,SECOND,null,1.,22.)
 	# x gridlines now; labels are drawn after traces with backing seats so a
 	# low line or the cursor cannot overpaint them.
 	for i in 5:
@@ -1146,12 +1158,9 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 		var lx:=origin.x+plot.size.x*.25*i
 		var sec:=int(s.span*i/4)
 		var lcap:="Now" if i==0 else _time(sec)
-		var lrect:=Rect2(lx-44.,plot.end.y-30.,88.,26.)
-		b.draw_rect(lrect,Color("10181c"))
-		D.fit(b,Vector2(lx,plot.end.y-17.),lcap,21,84.,SECOND,null,(0. if i==0 else 1. if i==4 else .5),16.)
-	# storage strip: its own 84-U band in the wide layout, part of the same scrub target
-	var strip_h:float=84. if area.size.y>=230. else 44.
-	var strip:=Rect2(plot.position.x,plot.end.y+(12. if area.size.y>=230. else 26.),plot.size.x,strip_h)
+		var align:=0. if i==0 else 1. if i==4 else .5
+		D.fit(b,Vector2(lx,plot.end.y+20.),lcap,25,158.,SECOND,null,align,22)
+	var strip:=Rect2(plot.position.x,plot.end.y+41.,plot.size.x,52.)
 	_strip=strip
 	_plot=Rect2(plot.position.x,plot.position.y,plot.size.x,strip.end.y-plot.position.y)
 	_rects["p/cursor"]=_plot
@@ -1175,12 +1184,11 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 				var p:=curve[i]
 				b.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-3.2),p+Vector2(3.2,0),p+Vector2(0,3.2),p+Vector2(-3.2,0)]),BLUE)
 		b.line(Vector2(cxp,strip.position.y-4.),Vector2(cxp,strip.end.y+4.),FOCUS,1.5)
-		b.copy(Vector2(area.position.x+2.,strip.position.y+28.),"Reserve",21,SECOND)
-		b.copy(Vector2(area.position.x+2.,strip.position.y+58.),"kWh",21,SECOND)
-		b.draw_rect(Rect2(strip.end.x-132.,strip.position.y+8.,128.,28.),Color("10181cdd"))
-		D.fit(b,Vector2(strip.end.x-10.,strip.position.y+23.),"%.1f kWh"%s.capacity,21,120.,SECOND,null,1.,16.)
+		b.copy(Vector2(area.position.x+2.,strip.position.y+24.),"Reserve",25,SECOND)
+		b.draw_rect(Rect2(strip.end.x-196.,strip.position.y+8.,192.,36.),Color("10181cdd"))
+		D.fit(b,Vector2(strip.end.x-10.,strip.position.y+26.),"%.1f kWh"%s.capacity,25,180.,SECOND,null,1.,21)
 	else:
-		b.copy(Vector2(area.position.x,strip.position.y+20.),"No storage",15,SECOND)
+		b.copy(Vector2(area.position.x,strip.position.y+23.),"No storage",25,SECOND)
 	_strip=strip
 	return strip.end.y
 
@@ -1203,6 +1211,9 @@ func _cursor_line(b,w:Node,area:Rect2,rec:Dictionary)->void:
 	var wide:bool=area.size.y>=60.
 	b.draw_rect(Rect2(area.position.x,area.position.y,area.size.x,area.size.y if wide else 36.),DEEP)
 	if wide:
+		if ci==0:
+			line1="Now   ·   Net demand %.2f kW   ·   Line loss %.2f kW"%[net,loss]
+			line2="Reserve %.2f / %.2f kWh   ·   "%[s.reserve[0],s.capacity]+_reserve_phrase(w,rec)
 		D.fit(b,Vector2(area.position.x+12.,area.position.y+22.),line1,27,area.size.x-330.,TEXT,b.strong,0.,22.)
 		D.fit(b,Vector2(area.position.x+12.,area.position.y+50.),line2,21,area.size.x-330.,SECOND, null,0.,18.)
 		var pw:=Rect2(area.end.x-144.,area.position.y,66.,66.)

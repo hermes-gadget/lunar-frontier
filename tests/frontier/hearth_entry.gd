@@ -36,6 +36,10 @@ func exercise():
 		finish()
 		return
 	var p:Dictionary=w.hab.pieces[id]
+	var pin:Dictionary=w.works.site_pin(id)
+	var atlas:Array=w.map.Readouts.status(w,5)
+	var entry:Dictionary=atlas.filter(func(row):return row.pin.site==id)[0]
+	verify(pin.pos.distance_to(p.pos)>12.5 and pin.name.ends_with("Ramp") and entry.pin==pin,"A map pin points to the ramp, not the centre")
 	var drop:float=p.pos.y-.9-w.hab.floor_level(p.pos+Vector3(0,-.9,-12.6))
 	print("ENTRY  nominal 10 cm, actual ",drop," m, boot ",w.actor.position)
 	verify(drop>.09 and drop<.1,"Datum just below legacy lip threshold")
@@ -61,6 +65,17 @@ func exercise():
 	await wait(120)
 	verify(w.hab.zone_at(w.actor.position)==id and w.actor.comfortable,"Stow in actual cabin")
 	verify(w.career.era==1,"Cabin crossing unlocks Foundations")
+	w.book.open("station",{"id":id})
+	var menu=w.book
+	for i in menu.rows.size():
+		if menu.current().id=="work_order":break
+		await tap(KEY_DOWN)
+	verify(menu.current().id=="work_order","Foundations at Hearth")
+	await tap(KEY_ENTER)
+	verify(menu.page=="desk" and menu.rows.any(func(e):return e.id=="line/press"),"Same diagram as Tab")
+	await tap(KEY_ESCAPE)
+	verify(menu.page=="station" and menu.current().id=="work_order","Return to the Hearth console")
+	menu.close()
 	await _high_site()
 	finish()
 
@@ -93,6 +108,7 @@ func _high_site()->void:
 	verify(w.pilot.cargo.is_empty() and w.works.bills[id].plate==5,"Charge and record extension exactly once")
 	verify(Manifest.valid(w.snapshot()),"Priced tread persists in valid save")
 	var foot:Vector3=piece.pos+Approach.end(w.hab,piece)
+	verify(w.works.site_pin(id).pos.distance_to(foot)<.25,"Follow the extended ramp to its actual landing")
 	var start:Vector3=foot+Vector3.FORWARD*1.25
 	start.y=w.hab.floor_level(start)+.025
 	w.actor.warp(start,PI)

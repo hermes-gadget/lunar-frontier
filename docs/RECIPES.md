@@ -1,6 +1,6 @@
 # South Pole • Process book
 
-363 recipes across 12 types of equipment, including the portable fabricator. The [material index](#material-index) lists all 244 materials, their masses and the machines that make and consume them.
+364 recipes across 12 types of equipment, including the portable fabricator. The [material index](#material-index) lists all 244 materials, their masses and the machines that make and consume them.
 
 Each row describes one batch at normal speed. Read the last column to match continuous production lines. Supply power and enough input for a whole batch, then leave space for every output. A full byproduct port can stall the main product.
 
@@ -13,7 +13,6 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
 |---|---|---|---|---:|---:|---|
 | Aluminium wire | First Breath | 1 Iron breccia | 3 Aluminium wire | 5 | — | 36 Aluminium wire |
-| Build frames | First Breath | 2 Iron breccia | 1 Build frames | 9 | — | 6.67 Build frames |
 | Emergency cell | First Breath | 3 Aluminium wire + 1 Pressed plate + 1 Silica glass | 1 Emergency cell | 15 | — | 4 Emergency cell |
 | Fused glass | First Breath | 2 Silica glass | 2 Fused glass | 7 | — | 17.14 Fused glass |
 | Gas cartridge | First Breath | 2 Iron breccia + 1 Pressure seals | 1 Gas cartridge | 18 | — | 3.33 Gas cartridge |
@@ -23,6 +22,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Pressure liner | First Breath | 3 Pressure seals + 2 Sintered tiles + 1 Pressed plate | 1 Pressure liner | 16 | — | 3.75 Pressure liner |
 | Pressure seals | First Breath | 1 Dense basalt + 1 Silica glass | 2 Pressure seals | 6 | — | 20 Pressure seals |
 | Sintered tiles | First Breath | 1 Dense basalt | 2 Sintered tiles | 4 | — | 30 Sintered tiles |
+| Structural frame | First Breath | 2 Iron breccia | 1 Structural frame | 9 | — | 6.67 Structural frame |
 | Suit regulator | First Breath | 2 Aluminium wire + 1 Porous filters + 2 Pressed plate | 1 Suit regulator | 13 | — | 4.62 Suit regulator |
 
 ## Surface miner
@@ -41,11 +41,10 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
 |---|---|---|---|---:|---:|---|
 | Box section | Foundations | 1 Die blank | 2 Box section | 12 | 2.55 | 10 Box section |
-| Build frames | Foundations | 2 Iron breccia | 1 Build frames | 18 | 2.55 | 3.33 Build frames |
 | Cable ferrule | Foundations | 1 Die blank | 8 Cable ferrule | 8 | 2.55 | 60 Cable ferrule |
-| Cast frame | Foundations | 3 Box section + 2 Service bracket | 1 Build frames | 15 | 2.193 | 4 Build frames |
+| Cast frame | Foundations | 3 Box section + 2 Service bracket | 1 Structural frame | 15 | 2.193 | 4 Structural frame |
 | Ceramic flux † | Foundations | 2 Graded aggregate + 1 Silica glass | 4 Fired ceramic | 17 | 3.315 | 14.12 Fired ceramic |
-| Compacted beam † | Foundations | 3 Iron breccia | 2 Build frames | 22 | 3.442 | 5.45 Build frames |
+| Compacted beam † | Foundations | 3 Iron breccia | 2 Structural frame | 22 | 3.442 | 5.45 Structural frame |
 | Conduit sleeve | Foundations | 1 Porous filters + 1 Silica glass | 3 Conduit sleeve | 10 | 2.55 | 18 Conduit sleeve |
 | Crush gasket | Foundations | 1 Dense basalt + 1 Porous filters | 4 Crush gasket | 11 | 2.55 | 21.82 Crush gasket |
 | Deck grating | Foundations | 2 Die blank | 2 Deck grating | 13 | 2.55 | 9.23 Deck grating |
@@ -68,7 +67,9 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Service bracket | Foundations | 1 Die blank | 3 Service bracket | 11 | 2.55 | 16.36 Service bracket |
 | Silica sealant † | Foundations | 2 Glass frit | 4 Pressure seals | 16 | 3.06 | 15 Pressure seals |
 | Sintered block | Foundations | 2 Graded aggregate + 1 Vacuum mortar | 2 Sintered block | 13 | 2.55 | 9.23 Sintered block |
-| Sintered tiles | Foundations | 1 Iron breccia | 2 Sintered tiles | 10 | 2.55 | 12 Sintered tiles |
+| Sintered tiles · Basalt | Foundations | 1 Dense basalt | 2 Sintered tiles | 10 | 2.55 | 12 Sintered tiles |
+| Sintered tiles · Iron | Foundations | 1 Iron breccia | 2 Sintered tiles | 10 | 2.55 | 12 Sintered tiles |
+| Structural frame | Foundations | 2 Iron breccia | 1 Structural frame | 18 | 2.55 | 3.33 Structural frame |
 | Vacuum mortar | Foundations | 2 Graded aggregate + 1 Silica glass | 4 Vacuum mortar | 9 | 2.55 | 26.67 Vacuum mortar |
 | Aluminium channel | Heavy Industry | 1 Aluminium bars | 2 Aluminium channel | 11 | 2.55 | 10.91 Aluminium channel |
 | Aluminium wire | Heavy Industry | 1 Aluminium bars | 4 Aluminium wire | 10 | 2.55 | 24 Aluminium wire |
@@ -77,7 +78,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Drawn tube | Heavy Industry | 1 Steel billets | 6 Drawn tube | 12 | 2.55 | 30 Drawn tube |
 | Electrode pellet | Heavy Industry | 2 Oxide anode + 1 Dielectric porcelain | 2 Electrode pellet | 12 | 2.55 | 10 Electrode pellet |
 | Fastener set | Heavy Industry | 1 Pressed plate | 4 Fastener set | 8 | 2.55 | 30 Fastener set |
-| Fibre-reinforced frame † | Heavy Industry | 2 Dense basalt + 1 Basalt fibre | 2 Build frames | 20 | 2.55 | 6 Build frames |
+| Fibre-reinforced frame † | Heavy Industry | 2 Dense basalt + 1 Basalt fibre | 2 Structural frame | 20 | 2.55 | 6 Structural frame |
 | Impact blanket | Heavy Industry | 2 Woven mesh + 2 Thermal cloth | 1 Impact blanket | 12 | 2.55 | 5 Impact blanket |
 | Insulation jacket | Heavy Industry | 1 Thermal cloth + 2 Barrier foil | 1 Insulation jacket | 14 | 2.55 | 4.29 Insulation jacket |
 | Light-gauge wire | Heavy Industry | 2 Aluminium channel | 4 Aluminium wire | 15 | 2.193 | 16 Aluminium wire |
@@ -455,7 +456,6 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Breathing air | 0.65 | Pipe | Chemical works · Breathing air • Chemical works · Unpack breathing air | Precision cell · Breathing pack • Precision cell · Reserve gas • Chemical works · Bottle breathing air |
 | Brine | 1 | Pipe | Ice purifier · Deep fraction wash • Chemical works · Unpack brine | Ice purifier · Mineral salts • Chemical works · Bottle brine |
 | Brushless armature | 2 | Belt | Precision cell · Brushless armature | Precision cell · Linear rotor |
-| Build frames | 8 | Belt | Portable fabricator · Build frames • Sintering press · Build frames • Sintering press · Cast frame • Sintering press · Compacted beam † • Sintering press · Fibre-reinforced frame † | — |
 | Cable ferrule | 0.3 | Belt | Sintering press · Cable ferrule | Precision cell · Slip contact • Precision cell · Wiring loom |
 | Capillary bundle | 1.2 | Belt | Precision cell · Capillary bundle | Precision cell · Cryogenic feed line |
 | Capillary wick | 0.2 | Belt | Sintering press · Capillary wick | Precision cell · Wick pipe • Precision cell · Capillary bundle |
@@ -481,7 +481,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Cryogenic valves | 1.1 | Belt | Precision cell · Cryogenic valves | Precision cell · Cryocooler • Precision cell · Cryogenic feed line • Precision cell · Hot section • Precision cell · Injector plate • Precision cell · Insulated tank • Precision cell · Relief regulator • Precision cell · Turbopump |
 | Current limiter | 0.3 | Belt | Precision cell · Current limiter | Precision cell · Smart breaker • Precision cell · Protected bus |
 | Deck grating | 4 | Belt | Sintering press · Deck grating | Sintering press · Pressed section |
-| Dense basalt | 9 | Belt | Surface miner · Dense basalt • Gallery borer · High-yield Dense basalt | Portable fabricator · Insulated harness • Portable fabricator · Porous filters • Portable fabricator · Pressure seals • Portable fabricator · Sintered tiles • Sintering press · Crush gasket • Sintering press · Dust felt • Sintering press · Graded aggregate • Sintering press · Fibre-reinforced frame † • Vacuum furnace · Basalt ceramic † • Vacuum furnace · Basalt fibre • Vacuum furnace · Kiln recovery † • Vacuum furnace · Steel billets |
+| Dense basalt | 9 | Belt | Surface miner · Dense basalt • Gallery borer · High-yield Dense basalt | Portable fabricator · Insulated harness • Portable fabricator · Porous filters • Portable fabricator · Pressure seals • Portable fabricator · Sintered tiles • Sintering press · Crush gasket • Sintering press · Dust felt • Sintering press · Graded aggregate • Sintering press · Sintered tiles · Basalt • Sintering press · Fibre-reinforced frame † • Vacuum furnace · Basalt ceramic † • Vacuum furnace · Basalt fibre • Vacuum furnace · Kiln recovery † • Vacuum furnace · Steel billets |
 | Die blank | 5 | Belt | Sintering press · Die blank | Sintering press · Box section • Sintering press · Cable ferrule • Sintering press · Deck grating • Sintering press · Rapid anchors † • Sintering press · Service bracket |
 | Dielectric porcelain | 1 | Belt | Vacuum furnace · Dielectric porcelain | Sintering press · Electrode pellet • Precision cell · Dry capacitor |
 | Distilled water | 1.5 | Pipe | Ice purifier · Distilled water • Chemical works · Unpack distilled water | Ice purifier · Distillate polishing • Precision cell · Wick pipe • Chemical works · Bottle distilled water • Chemical works · Dual coolant † • Chemical works · Electrolyte • Chemical works · Heat transfer fluid • Chemical works · Nutrient gel • Chemical works · Etchant |
@@ -545,7 +545,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Insulated tank | 8.2 | Belt | Precision cell · Insulated tank • Precision cell · Shielded tank | Precision cell · Propulsion stage • Precision cell · Tanker flight set |
 | Insulation jacket | 1 | Belt | Sintering press · Insulation jacket | Precision cell · Long-range EVA pack • Precision cell · Phase change core • Precision cell · Vacuum sleeve • Precision cell · Thrust chamber |
 | Iron blooms | 6 | Belt | Vacuum furnace · Die recovery • Vacuum furnace · Iron blooms • Vacuum furnace · Mixed metal recovery • Vacuum furnace · Direct reduction † • Vacuum furnace · Hydrogen reduction • Vacuum furnace · Ilmenite separation † | Vacuum furnace · Steel billets • Vacuum furnace · Low-expansion alloy |
-| Iron breccia | 8 | Belt | Surface miner · Iron breccia • Gallery borer · High-yield Iron breccia | Portable fabricator · Aluminium wire • Portable fabricator · Build frames • Portable fabricator · Gas cartridge • Portable fabricator · Pressed plate • Sintering press · Build frames • Sintering press · Compacted beam † • Sintering press · Die blank • Sintering press · Fired ceramic • Sintering press · Sintered tiles • Sintering press · Magnetic concentrate • Vacuum furnace · Aluminium bars • Vacuum furnace · Basalt ceramic † • Vacuum furnace · Iron blooms • Vacuum furnace · Kiln recovery † • Vacuum furnace · Mixed metal recovery • Vacuum furnace · Oxide smelt • Vacuum furnace · Pressure cast † • Vacuum furnace · Rotary crushing • Electrolyser · Oxide electrolysis † • Isotope separator · Helium |
+| Iron breccia | 8 | Belt | Surface miner · Iron breccia • Gallery borer · High-yield Iron breccia | Portable fabricator · Aluminium wire • Portable fabricator · Gas cartridge • Portable fabricator · Pressed plate • Portable fabricator · Structural frame • Sintering press · Compacted beam † • Sintering press · Die blank • Sintering press · Fired ceramic • Sintering press · Sintered tiles · Iron • Sintering press · Structural frame • Sintering press · Magnetic concentrate • Vacuum furnace · Aluminium bars • Vacuum furnace · Basalt ceramic † • Vacuum furnace · Iron blooms • Vacuum furnace · Kiln recovery † • Vacuum furnace · Mixed metal recovery • Vacuum furnace · Oxide smelt • Vacuum furnace · Pressure cast † • Vacuum furnace · Rotary crushing • Electrolyser · Oxide electrolysis † • Isotope separator · Helium |
 | Joint gaiter | 0.5 | Belt | Precision cell · Joint gaiter | Precision cell · Dust covers • Precision cell · Rim tread |
 | Launch umbilical | 6 | Belt | Precision cell · Launch umbilical | Precision cell · Vacuum manifold |
 | Lens blanks | 0.6 | Belt | Vacuum furnace · Lens blanks | Precision cell · Front-surface mirror • Precision cell · Guidance lenses • Precision cell · Resistive lens † |
@@ -634,7 +634,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Silicon ingot | 2 | Belt | Vacuum furnace · Silicon ingot | Vacuum furnace · Fused substrate † • Precision cell · Polished wafers • Chemical works · Silicon precursor |
 | Silicon precursor | 0.7 | Belt | Chemical works · Silicon precursor | Vacuum furnace · Doped substrate |
 | Sintered block | 3 | Belt | Sintering press · Sintered block | Sintering press · Grid pavers • Sintering press · Sintered shield † • Vacuum furnace · Radiation shield |
-| Sintered tiles | 4 | Belt | Portable fabricator · Sintered tiles • Sintering press · Grid pavers • Sintering press · Sintered tiles | Portable fabricator · Pressure liner • Sintering press · Foundation pack • Sintering press · Insulated panel • Precision cell · Hydroponic tray |
+| Sintered tiles | 4 | Belt | Portable fabricator · Sintered tiles • Sintering press · Grid pavers • Sintering press · Sintered tiles · Basalt • Sintering press · Sintered tiles · Iron | Portable fabricator · Pressure liner • Sintering press · Foundation pack • Sintering press · Insulated panel • Precision cell · Hydroponic tray |
 | Slip contact | 0.5 | Belt | Precision cell · Slip contact | Precision cell · Current limiter • Precision cell · Rotor loom • Precision cell · Smart breaker • Precision cell · Disc encoder |
 | Star tracker | 2.7 | Belt | Precision cell · Star tracker | Precision cell · Guidance package |
 | Stator winding | 1.4 | Belt | Precision cell · Sealed winding † • Precision cell · Stator winding | Precision cell · Axial stator • Precision cell · Hub motor • Precision cell · Brushless armature • Precision cell · Linear alternator • Precision cell · Cermet stator † |
@@ -645,6 +645,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Storage cells | 1.433 | Belt | Precision cell · Electrode recovery † • Precision cell · Stacked cells • Precision cell · Storage cells | Precision cell · Drive battery • Precision cell · Protected drive pack |
 | Storage drum | 2.2 | Belt | Precision cell · Storage drum • Chemical works · Unpack breathing air • Chemical works · Unpack brine • Chemical works · Unpack distilled water • Chemical works · Unpack heat transfer fluid • Chemical works · Unpack hot return fluid • Chemical works · Unpack hydrogen • Chemical works · Unpack nitrogen • Chemical works · Unpack oxygen • Chemical works · Unpack water • Chemical works · Unpack argon • Chemical works · Unpack helium • Chemical works · Unpack liquid hydrogen • Chemical works · Unpack liquid oxygen | Precision cell · Gas cylinder • Precision cell · Membrane stack † • Precision cell · Insulated tank • Chemical works · Bottle breathing air • Chemical works · Bottle brine • Chemical works · Bottle distilled water • Chemical works · Bottle heat transfer fluid • Chemical works · Bottle hot return fluid • Chemical works · Bottle hydrogen • Chemical works · Bottle nitrogen • Chemical works · Bottle oxygen • Chemical works · Bottle water • Chemical works · Bottle argon • Chemical works · Bottle helium • Chemical works · Bottle liquid hydrogen • Chemical works · Bottle liquid oxygen |
 | Stranded cable | 0.7 | Belt | Sintering press · Stranded cable | Precision cell · Insulated harness • Precision cell · Rim upgrade • Precision cell · Reclaimed mesh † |
+| Structural frame | 8 | Belt | Portable fabricator · Structural frame • Sintering press · Cast frame • Sintering press · Compacted beam † • Sintering press · Structural frame • Sintering press · Fibre-reinforced frame † | — |
 | Suit regulator | 1 | Belt | Portable fabricator · Suit regulator • Precision cell · Regulator overhaul | Precision cell · Breathing pack |
 | Sulphate salts | 2 | Belt | Chemical works · Sulphate salts | Chemical works · Etchant |
 | Sulphur fines | 8 | Belt | Surface miner · Sulphur fines • Gallery borer · High-yield Sulphur fines | Chemical works · Sulphate salts • Isotope separator · Dopant beads |

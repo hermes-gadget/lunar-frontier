@@ -161,6 +161,12 @@ func _control(b,id:int)->void:
 		if info.commissioned:RoomDesk.populate(b,p,info)
 		var status:String="Volume    %.0f m³     /     Air    %.1f\nReserve    %.1f    /    Capacity    %.1f\nShortfall    %.1f    /    Charge    %.2f kWh\nCirculation    %.2f kW    /    %.1f °C\nOxygen    %.1f%%    /    CO₂    %.0f ppm"%[info.volume,info.air,info.reserve,info.capacity,info.deficit,info.charge,info.kw,info.temperature,info.oxygen*100,info.co2*1000000]
 		b.row("hull","Atmosphere",info.status,status,"Track leak" if info.leak is Vector3 else "","",("%.0f%%"%(info.pressure*100)),b.OKAY if info.commissioned else b.WARN)
+		if p.kind=="hearth" and info.commissioned:
+			if not w.sandbox and w.career.era>0:
+				b.row("work_order","Work order",w.career.name_for(),w.career.advice(w),"Open Orders")
+			if not w.actor.comfortable:
+				b.row("ramp","Airlock entrance","Follow the ramp to cycle the lock.","Mark the foot of the entrance ramp. Walk up to the hatch to cycle it.","Mark ramp")
+			b.row("shift","Shift clock","Check sunlight and advance time","Your factory continues to run. Forecast hazards, power cuts and low air can stop a shift.","View forecast")
 		if not info.commissioned:RoomDesk.populate(b,p,info)
 		var service:bool=(p.kind in PressureDesk.Refit.Kit.DOCKS or p.kind=="airlock") and w.hab.owners.get(id,0)<0 and w.hab._source(id)!=0
 		if p.kind in ["hearth","air_plant"] or service:
@@ -173,7 +179,7 @@ func _control(b,id:int)->void:
 			var plan:bool=info.cartridges>count and not CrewSupport.tank(w,id)
 			if not held:b.row("air","Air reserve",note,gas,"Plan gas" if plan else "Pump air","Use cartridge" if count or not plan else "","%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN)
 			b.row("cell","Backup power","Portable cell","Connect to external power or use an emergency cell to restore stored energy.","Fit cell")
-			if p.kind=="hearth":
+			if p.kind=="hearth" and not w.sandbox and not w.career.outstanding().is_empty():
 				b.row("hand","Hand over goods","Programme deliveries",w.goods(w.career.outstanding()),"Review")
 		b.row("research","Settlement research","Home functions",", ".join(info.rooms),"Research")
 	elif not m.is_empty():
@@ -227,7 +233,7 @@ func _control(b,id:int)->void:
 		if p.kind=="depot":
 			var percent:=roundi(100.*info.used/m.capacity)
 			b.row("limits","Intake limits","%d / %d parcels   ·   %d restricted"%[info.used,m.capacity,m.limits.size()],"Keep room for other materials by limiting frequent deliveries. Existing stock stays in storage and cargo already travelling can still arrive.","Set limits","","%d%% full"%percent,b.WARN if percent>=85 else b.TEXT)
-			b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Review")
+			if not w.sandbox and not w.career.outstanding().is_empty():b.row("hand","Programme stock","Hand over requested items",w.goods(w.career.outstanding()),"Review")
 		if p.kind=="mast":Relay.row(b,id,true)
 		if p.kind=="tank":b.row("fuel","Flight pack","Hydrogen","Fill your EVA pack with up to six batches of hydrogen.","Refuel")
 		if p.kind=="battery":
@@ -358,7 +364,7 @@ func populate(b)->void:
 					var line:String="design/"+b.context.design if b.context.has("design") else "item/"+b.context.item
 					if not w.works.packing_parts(line).is_empty():
 						var note:="%d on list   ·   %.2f kg for this order"%[w.pilot.packing.get(line,0),w.pilot.mass(goals)]
-						b.row("add/"+line,"Add to packing list",note,"Keep this order with other buildings and supplies. Open the combined plan from Field desk.","Add ×%d"%b.quantity(),"Open list")
+						b.row("add/"+line,"Add to packing list",note,"Keep this order with other buildings and supplies. Open the combined plan from Orders → Tools.","Add ×%d"%b.quantity(),"Open list")
 			elif b.tab==1:
 				for k in goals:
 					var ready:bool=not plan.required.has(k)
@@ -456,6 +462,9 @@ func invoke(b,k:String,aux:bool)->void:
 				"config":
 					if not w.net.options(id,w.era(),w.sandbox).is_empty():b.child("configure",{"id":id})
 					else:ControlPanel.forecast(b,id)
+				"work_order":b.child("desk")
+				"ramp":_pin(b,id)
+				"shift":b.child("shift")
 				"connect":b.child("links",{"source":id})
 				"forecast":ControlPanel.forecast(b,id)
 				"fault":Check.invoke(b,w.net.machines.get(id,{}))
@@ -557,7 +566,7 @@ func invoke(b,k:String,aux:bool)->void:
 					b.tip("Tracking stopped")
 				else:
 					w.pilot.checklist=b.context.duplicate(true)
-					b.tip("List pinned · reopen from Field desk")
+					b.tip("List pinned · reopen from Orders")
 				return
 			var key:=k.substr(5)
 			if aux:
@@ -602,7 +611,7 @@ func _pin(b,id:int)->void:
 		label=b.w.item(b.w.net.machines[id].ore)+"   /   %03d"%id
 	elif p.kind in ["mast","depot"] and not p.has("label"):
 		label+="   /   %03d"%id
-	b.w.pilot.pin={"name":label,"pos":p.pos,"site":id}
+	b.w.pilot.pin=b.w.works.site_pin(id) if p.kind in ["hearth","airlock"] else {"name":label,"pos":p.pos,"site":id}
 	b.close()
 
 func _remove(b,id:int)->void:

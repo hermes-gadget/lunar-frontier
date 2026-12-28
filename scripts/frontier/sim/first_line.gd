@@ -91,8 +91,8 @@ const Faults:=preload("res://scripts/frontier/industry/faults.gd")
 
 # Surface a symptom only after the grid has actually shed a load. A
 # nearby generator or an intact belt says nothing about electrical reach.
-static func outage(net)->Dictionary:
-	var path:=trace(net)
+static func outage(net,path:Dictionary={})->Dictionary:
+	if path.is_empty():path=trace(net)
 	for kind in ["digger","press","depot"]:
 		var options:=[]
 		if path.get(kind,0):options.append(net.machines[path[kind]])

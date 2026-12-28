@@ -1,5 +1,6 @@
 extends RefCounted
 ## Tab is a live job sheet. The Field kit remains accessible from its tool rail.
+const Plate:=preload("res://scripts/frontier/ui/mission_plate.gd")
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const FirstLine:=preload("res://scripts/frontier/sim/first_line.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
@@ -34,7 +35,10 @@ static func _item(b,item:String,count:int,have:int)->void:
 	if running:text="%d in progress"%running
 	b.row("part/"+item,b.w.item(item),text,"","Inspect" if enough else "Recipe","","%d / %d"%[have,count],b.OKAY if enough else b.WARN,{"part":item,"done":enough})
 
-static func _line_state(w:Node,key:String)->Dictionary:
+static func _line_state(w:Node,key:String,path:Dictionary)->Dictionary:
+	# If two factories share a district, describe the press circuit on
+	# the drawing even when an unrelated machine is running elsewhere.
+	var preferred:int=path.get(key,0)
 	var machines:int=0
 	var running:int=0
 	var status:=""
@@ -43,12 +47,20 @@ static func _line_state(w:Node,key:String)->Dictionary:
 		if m.kind!=key or (key=="digger" and m.recipe!="ore"):continue
 		machines+=1
 		if key=="press" and m.recipe!="press":continue
+		if preferred and m.id!=preferred:continue
+		if key=="solar" and path.get("press",0):
+			var bus:int=w.net.machines[path.press].bus
+			if bus and m.bus==bus and preferred==0:
+				target=0
+				running=0
+				preferred=m.id
 		if target==0:target=m.id;status=m.status
 		if FirstLine.active(m):
 			running+=1
 			target=m.id
 			status=m.status
 	if machines and not target:status="Select structural frame"
+	if machines>1 and target:status="%03d   /   %s"%[target,status]
 	return {"count":machines,"running":running,"status":status,"id":target}
 
 static func populate(b)->void:
@@ -70,25 +82,35 @@ static func populate(b)->void:
 			b.row("ramp","Hearth H01",w.career.advice(w),"","Mark ramp","","",b.TEXT,{"site":home})
 			b.row("seal_guide","First air","Liner, regulator and pressure test","","Guide")
 	elif not w.sandbox and w.career.era==1:
-		var fault:=FirstLine.outage(w.net)
+		var path:=FirstLine.trace(w.net)
+		var fault:=FirstLine.outage(w.net,path)
 		if fault:
 			var caption:String="Shift clock" if fault.panel else fault.name+"   /   No power"
 			b.row("supply",caption,fault.label,"","Forecast" if fault.panel else "Wire" if fault.cable else "Inspect","","",b.WARN,{"outage":fault})
 		else:b.row("iron","Iron seam","Survey an industrial deposit","","Scan")
 		for key in Job.LINE:
-			var state:=_line_state(w,key)
+			var state:=_line_state(w,key,path)
 			var names:={"digger":"1 iron / 9 s","press":"1 frame / 18 s","depot":"Receive frames by belt","solar":"4.6 kW peak"}
 			b.row("line/"+key,w.works.cards[key].name,names[key] if not state.count else state.status,"","Build","","",b.OKAY,{"machine":key,"state":state})
 		b.row("links","Connect the line","Power and directional belts","","Connect")
-		b.row("basalt","Sintered tiles","Make in suit or press","","Recipe","","%d / 8"%w.career.deliveries.get("tiles",0))
+		b.row("basalt","Sintered tiles","Suit uses basalt. Press takes basalt or iron.","","Suit recipe","","%d / 8"%w.career.deliveries.get("tiles",0))
 		b.row("handover","Foundations shipment","Hearth or construction depot","","Review")
+		if not fault or not fault.panel:
+			b.row("shift","Shift clock","View sunlight and advance time","","Forecast")
 	else:
 		if not w.sandbox:
 			b.row("current",w.career.objective(w),w.career.advice(w),"","Details")
-			if not w.career.outstanding().is_empty():b.row("handover","Shipment",w.goods(w.career.outstanding()),"","Review")
+			if w.career.era in [7,8]:
+				var flight:Dictionary=w.port.flight_status()
+				b.row("flight","Flight %02d   /   %s"%[flight.number,flight.title],"Ready to review" if flight.ready else flight.hold,"","Checklist","","",b.OKAY if flight.ready else b.WARN,{"pad":flight.pad})
+			elif not w.career.outstanding().is_empty():
+				b.row("plan_due","Parts plan",w.goods(w.career.outstanding()),"","Trace")
+				b.row("handover","Shipment","Hearth or construction depot","","Review")
 		for key in ["grid","dispatch","research","port"]:
+			if key=="port" and not w.sandbox and w.career.era in [7,8]:continue
 			if w.era()>=int({"grid":1,"dispatch":2,"research":2,"port":7}[key]):
 				b.row(key,b.DESK[key][0],b.DESK[key][1],"","Open")
+		b.row("journal","Journal","Radio, logs and leads","","Read")
 	if not w.pilot.packing.is_empty():
 		b.row("packing","Packing list","Prepare an expedition","","Open")
 	if not w.pilot.checklist.is_empty():b.row("pinned",w.works.target_name(w.pilot.checklist),"Tracked parts","","View","Unpin")
@@ -175,6 +197,11 @@ static func invoke(b,id:String)->bool:
 		w.resume_recipe=""
 		w.open_recipe("field_tiles",true)
 	elif id=="current":b.child("orders")
+	elif id=="plan_due":b.child("plan",{"shipment":w.career.era,"n":1})
+	elif id=="flight":w.port.open_checklist(b,b.current().details.pad)
+	elif id=="journal":
+		b.close()
+		w.map.open_journal()
 	elif id=="handover":b.review_delivery()
 	elif id=="instruments":b.child("desk",{"directory":true})
 	elif id=="craft":w.open_recipe("",true)
@@ -211,19 +238,23 @@ static func _intro(b,r:Rect2)->void:
 	var y:=r.position.y+38.
 	var usable:=r.size.x-64.
 	b.copy(Vector2(x,y),"H01    /    HABITATION",23,STEEL,b.SMALL)
-	var picture:=Rect2(x,y+42.,usable,r.size.y*.48)
-	machine(b,"hearth",picture)
-	y=picture.end.y+30.
-	b.line(Vector2(x,y),Vector2(x+usable,y),RULE,2.)
 	var placed:bool=w.works.count("hearth")>0
-	var title:="Enter your home" if placed else "Assemble the kit"
-	if not placed and Job.ready(w):title="Ready to place"
-	b.copy(Vector2(x,y+43.),title,36,INK,b.strong)
+	var ready:=not placed and Job.ready(w)
+	var title:="Enter your home" if placed else "Ready to place" if ready else "Assemble the kit"
 	var advice:String=w.career.advice(w)
-	if not placed and not Job.ready(w):
+	if not placed and not ready:
 		advice="Choose a part to see its recipe. Scan a missing ingredient directly from Craft."
 		if w.pilot.cargo.get("frame",0)==0:advice="Open Craft to make a structural frame. Your suit needs two pieces of iron breccia."
-	b.paragraph(Vector2(x,y+95.),advice,26,usable,STEEL,null,1.32)
+	# Lay the kit count and all wrapped lines out from the bottom up.
+	# The illustration can give up height, the instructions cannot.
+	var bottom:=r.end.y-(22. if placed else 76.)
+	var text_h:float=b.wrap_text(advice,26,usable).size()*26.*1.32
+	var rule:=minf(bottom-text_h-81.,r.position.y+r.size.y*.66)
+	var picture:=Rect2(x,y+28.,usable,maxf(1.,rule-y-45.))
+	machine(b,"hearth",picture)
+	b.line(Vector2(x,rule),Vector2(x+usable,rule),RULE,2.)
+	D.fit(b,Vector2(x,rule+39.),title,36,usable,INK,b.strong)
+	b.paragraph(Vector2(x,rule+89.),advice,26,usable,STEEL,null,1.32)
 	if not placed:
 		var stock:=Job.stock(w)
 		var fitted:=0
@@ -242,7 +273,7 @@ static func _line(b,r:Rect2)->void:
 	var trace:=FirstLine.trace(w.net)
 	for i in 3:
 		var key:String=Job.LINE[i]
-		var state:=_line_state(w,key)
+		var state:=_line_state(w,key,trace)
 		var rr:=Rect2(x+i*slot,y,slot-5.,r.size.y*.25)
 		var id:="diagram/"+key
 		if b.hovered==id or b.current().id=="line/"+key:b.draw_rect(rr,Color("d8ded5"))
@@ -262,7 +293,7 @@ static func _line(b,r:Rect2)->void:
 		b.draw_circle(lamp,9.,GREEN if live else COPPER if state.count else Color("a5aba6"))
 		if live:b.draw_circle(lamp,4.,PAPER)
 		b.copy(lamp-Vector2(0,28),["Miner","Press","Depot"][i],24,INK,b.strong,.5)
-	y+=r.size.y*.25+29.
+	y+=r.size.y*.25+22.
 	var made:int=w.net.produced.get("frame",0)
 	var delivered:Dictionary=w.career.deliveries
 	var counts:=[["Mined iron",mini(1,w.net.produced.get("ore",0)),1],["Pressed frames",mini(made,12),12],["Belt arrival",mini(1,w.career.counts.get("stored",0)),1],["Shipped frames",delivered.get("frame",0),12],["Shipped tiles",delivered.get("tiles",0),8]]
@@ -272,21 +303,21 @@ static func _line(b,r:Rect2)->void:
 		y+=24.
 		b.draw_rect(Rect2(x,y,width,5.),RULE)
 		b.draw_rect(Rect2(x,y,width*entry[1]/entry[2],5.),GREEN)
-		y+=r.size.y*.05
+		y+=minf(r.size.y*.05,(r.size.y*.75-300.)/5.+5.)
 	var info:="Connect power, then belt iron into the press and frames into the depot."
 	if trace.get("digger",0) and not trace.get("depot",0):info="Iron feed connected. Run a belt from the press output to a depot input."
-	if made>0 and w.career.counts.get("stored",0)>0:info="For tiles, use basalt in your suit or choose the basalt process at a press."
-	var fault:=FirstLine.outage(w.net)
+	if made>0 and w.career.counts.get("stored",0)>0:info="One basalt makes two tiles in your suit or press. A press can also use iron."
+	var fault:=FirstLine.outage(w.net,trace)
 	if fault and b.current().id in ["supply","links","line/solar","line/"+fault.machine]:
 		info=fault.info
-	var remaining:=r.end.y-y-7.
+	var remaining:=r.end.y-y-17.
 	var lines:PackedStringArray=b.wrap_text(info,23,width)
 	if lines.size()*28.>remaining:
 		var compact:="Power first. Belt iron to the press and frames to storage."
-		if made>0 and w.career.counts.get("stored",0)>0:compact="Make tiles from basalt in your suit or press."
+		if made>0 and w.career.counts.get("stored",0)>0:compact="Use basalt in either tool, or iron in a press."
 		if fault:compact="Use a power lead to join the separate grids." if fault.cable else fault.label
 		info=compact
-	b.paragraph(Vector2(x,y+3.),info,23,width,STEEL,null,1.2)
+	b.paragraph(Vector2(x,y+11.),info,23,width,STEEL,null,1.2)
 
 static func draw(b)->void:
 	var w:Node=b.w
@@ -310,11 +341,7 @@ static func draw(b)->void:
 	b.draw_rect(pane,PAPER)
 	if not w.sandbox and w.career.era==0:_intro(b,pane)
 	elif not w.sandbox and w.career.era==1:_line(b,pane)
-	else:
-		var at:=pane.position+Vector2(34,50)
-		b.copy(at,"CURRENT ORDER" if not w.sandbox else "FIELD KIT",24,STEEL,b.SMALL)
-		b.paragraph(at+Vector2(0,74),w.career.objective(w),36,pane.size.x-68.,INK,b.strong,1.18)
-		b.paragraph(at+Vector2(0,234),w.career.advice(w),27,pane.size.x-68.,STEEL,null,1.3)
+	else:Plate.draw(b,pane)
 	var start:int=b.rows.size()-TOOLS.size()
 	var pitch:=minf(116.,(bottom-top)/maxi(1,start))
 	var left:=x+24.
@@ -335,14 +362,16 @@ static func draw(b)->void:
 		elif e.details.has("machine"):machine(b,e.details.machine,pic)
 		elif e.id in ["mark","install","ramp"]:machine(b,"hearth",pic)
 		elif e.id=="basalt":Art.specimen(b,"tiles",pic.get_center(),size)
-		else:Mark.draw(b,{"supply":"power","iron":"scanner","handover":"deposit","seal_guide":"reference","current":"orders"}.get(e.id,e.id),pic.grow(-size*.22),MINT)
-		var name_x:=left+122.
-		var available:=span-122.-252.
-		D.fit(b,Vector2(name_x,point.y-15.),e.name,28,available,PAPER,b.strong)
-		D.fit(b,Vector2(name_x,point.y+16.),e.note,22,available,Color("c3d2d1"))
+		else:Mark.draw(b,{"supply":"power","iron":"scanner","handover":"deposit","seal_guide":"reference","current":"orders","plan_due":"packing","flight":"port","journal":"reference","pinned":"pin"}.get(e.id,e.id),pic.grow(-size*.22),MINT)
+		var name_x:=left+size+29.
+		var available:=span-(name_x-left)-(252. if e.readout!="" else 184.)
+		var compact:=line.size.y<62.
+		D.fit(b,Vector2(name_x,point.y-(12. if compact else 15.)),e.name,23 if compact else 28,available,PAPER,b.strong)
+		D.fit(b,Vector2(name_x,point.y+(12. if compact else 16.)),e.note,19 if compact else 22,available,Color("c3d2d1"))
 		var complete:bool=e.details.get("done",false) or e.details.get("state",{}).get("running",0)>0
 		b.copy(point+Vector2(span-177.,0),e.readout,25,MINT if complete else PAPER,b.strong,1.)
-		var action:=Rect2(line.end.x-162.,point.y-26.,148.,52.)
+		var height:=minf(52.,line.size.y-6.)
+		var action:=Rect2(line.end.x-162.,point.y-height*.5,148.,height)
 		b.draw_rect(action,SIGNAL if chosen else Color("3a5055"))
 		b.copy(action.get_center(),e.verb,23,INK if chosen else PAPER,b.strong,.5)
 	var stride:=(width-40.)/TOOLS.size()

@@ -7,6 +7,7 @@ func exercise():
 	if not await fresh():finish();return
 	w=shell.world
 	var b=w.book
+	b.capturing=true
 	var scale:=float(OS.get_environment("LF_UI_SCALE"))
 	if scale>0.:
 		w.visor.interface_scale=scale
@@ -15,6 +16,7 @@ func exercise():
 	await tap(KEY_TAB)
 	await wait(4)
 	await capture("01-order")
+	_kit_clearance()
 	if not verify(b.page=="desk" and b.current().id=="part/frame","Tab leads to the active job"):finish();return
 	await tap(KEY_ENTER)
 	await wait(5)
@@ -58,6 +60,7 @@ func exercise():
 	await wait(24)
 	await tap(KEY_TAB)
 	await capture("07-ready")
+	_kit_clearance()
 	b.close()
 	w.career.era=1
 	w.career.refresh(w)
@@ -137,3 +140,16 @@ func exercise():
 	verify(w.book.current().id=="field_seal","Resume exact recipe after reload")
 	w.book.close()
 	finish()
+
+func _kit_clearance()->void:
+	if not images:return
+	var texts:Array=w.book.cap_texts
+	var foots:=texts.filter(func(t):return t.s.begins_with("Pressure kit"))
+	if not verify(foots.size()==1,"Visible pressure kit count"):return
+	var f:Dictionary=foots[0]
+	var met:=0
+	for t in texts:
+		if t.s==f.s or absf(t.x-f.x)>1. or t.y<f.y-170.:continue
+		verify(f.y-t.y>=t.px*1.25,"Pressure kit clear of "+t.s)
+		met+=1
+	verify(met>0,"Measured the wrapped guidance")
