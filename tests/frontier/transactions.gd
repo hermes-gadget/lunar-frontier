@@ -6,6 +6,12 @@ var works:RefCounted
 var foundation:Vector3
 const Supply=preload("res://scripts/frontier/sim/supply.gd")
 
+func capture(label:String):
+	var loop:=RenderingServer.render_loop_enabled
+	if images:RenderingServer.render_loop_enabled=true
+	await super.capture(label)
+	RenderingServer.render_loop_enabled=loop
+
 func piece(kind:String,delta:=Vector3.ZERO,turn:=0)->Dictionary:
 	return {"kind":kind,"pos":foundation+delta,"yaw":turn,"color":0}
 

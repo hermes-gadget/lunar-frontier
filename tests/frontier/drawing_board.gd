@@ -102,7 +102,10 @@ func _floor()->bool:
 func _library()->bool:
 	await tap(KEY_TAB)
 	await wait(5)
-	if not verify(w.book.page=="desk" and w.book.view.map.visible,"Desk shows its locator"):return false
+	if not verify(w.book.page=="desk" and not w.book.view.map.visible,"Tab opens Orders"):return false
+	if not await pick("instruments"):return false
+	await wait(4)
+	if not verify(w.book.page=="desk" and w.book.view.map.visible,"Tools shows its locator"):return false
 	if not await pick("blueprints"):return false
 	await picture("24-library")
 	if not verify(w.book.page=="blueprints" and not w.book.view.map.visible,"Blueprint has the full drawing surface"):return false

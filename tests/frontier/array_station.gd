@@ -1,6 +1,6 @@
 extends "res://tests/frontier/interface.gd"
 ## Reproduce the field report from Frost Basin. Keep the build tool out
-## after RT, re-aim it, then inspect the actual installed array using X.
+## by enabling repeat, then after RT, re-aim it, then inspect the actual installed array using X.
 
 func pull()->void:
 	for value in [1.,0.]:
@@ -17,6 +17,11 @@ func array()->bool:
 	if not await catalogue("solar"):return false
 	await wait(18)
 	if not verify(kit.problem=="","Array site "+kit.problem):return false
+	await tap(KEY_Q)
+	if not await pick("repeat"):return false
+	if not verify(kit.repeat_build,"Repeat placement selected from Tool options"):return false
+	await close_pages()
+	await wait(8)
 	await capture("10-ready")
 	await pull()
 	await wait(36)
@@ -72,7 +77,7 @@ func miner()->bool:
 	await pull()
 	await wait(25)
 	print("MINER ",seam.pos,"  ",kit.target,"  ",kit.problem,"  ",kit.installed)
-	verify(w.works.count("digger")==1 and kit.installed,"Miner stays visible at a snapped seam")
+	verify(w.works.count("digger")==1 and kit.tool=="" and w.works.sites.values().any(func(s):return s.kind=="digger" and s.pos.distance_to(seam.pos)<1.),"A single miner stays on the seam and returns control to the player")
 	verify(not kit._ghost or not kit._ghost.visible,"No red ghost through the frame")
 	await capture("15-miner")
 	await pull()

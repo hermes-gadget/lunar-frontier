@@ -30,7 +30,7 @@ frontier=(
     frontier/bootstrap frontier/manifest frontier/posture frontier/pack_clearance frontier/ankle_steps frontier/geo frontier/earth_edges frontier/hab_layout frontier/hab_pressure frontier/hab_model frontier/landing_piles
     frontier/industry_catalog frontier/industry frontier/industry_view frontier/industry_detail
     frontier/industry_screen frontier/grid_cost frontier/load_rules frontier/rules_panel frontier/transit
-    frontier/port frontier/harrier_plate frontier/service_watch frontier/service_trials frontier/surface_service frontier/flight_shift frontier/flight_views
+    frontier/port frontier/harrier_plate frontier/service_watch frontier/flight_checklist frontier/service_trials frontier/surface_service frontier/flight_shift frontier/flight_views
     frontier/objective_prints frontier/objectives
     frontier/first_light frontier/touchdown frontier/flight_pack frontier/pack_binding frontier/field_run frontier/catalogue frontier/interface frontier/transactions frontier/craft_tick
     frontier/refit frontier/refit_station frontier/factory_scale frontier/pressure_grids frontier/pressure_access frontier/lock_access
@@ -49,7 +49,9 @@ frontier=(
     frontier/borer_art frontier/port_access frontier/supply_trace frontier/drawbar frontier/tow frontier/starting_recipe
     frontier/field_dial frontier/quick_build frontier/design_prints frontier/queue_relief frontier/field_console frontier/survey_channel
     frontier/mining_equipment
- frontier/visor_prompt frontier/hearth_entry frontier/craft_sources frontier/work_order frontier/factory_faults frontier/line_diagram frontier/relocation frontier/move_controls frontier/staged_plans frontier/alignment frontier/outline_controls frontier/site_surveys frontier/survey_controls frontier/copy_controls)
+    frontier/field_journal frontier/visor_prompt frontier/hearth_entry frontier/craft_sources frontier/work_order frontier/factory_faults frontier/line_diagram
+    frontier/relocation frontier/move_controls frontier/staged_plans frontier/alignment frontier/outline_controls frontier/site_surveys frontier/survey_controls frontier/copy_controls
+    frontier/forecast_parts frontier/order_branches)
 if [[ "${1:-}" == "--frontier" ]]; then
     set -- "${frontier[@]}"
 elif (($#==0)); then

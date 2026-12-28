@@ -76,6 +76,10 @@ func exercise()->void:
 	seed(48211)
 	if not await fresh(1):finish();return
 	w=shell.world
+	var scale:=float(OS.get_environment("LF_UI_SCALE"))
+	if scale>0.:
+		w.visor.interface_scale=scale
+		w.book.interface_scale=scale
 	works=w.works
 	w.pilot.load_limit=1000.
 	await review()
