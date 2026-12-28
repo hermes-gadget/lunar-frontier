@@ -317,9 +317,8 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			var pages:Array=_cp_pages(t,tracks)
 			_cp_tp[t]=clampi(int(_cp_tp.get(t,0)),0,maxi(0,pages.size()-1))
 			var page:Dictionary=pages[int(_cp_tp[t])] if not pages.is_empty() else {}
-			# track heading + range
-			D.fit(b,Vector2(x,572.),"%s %d/%d"%[str(c[2]),int(_cp_tp[t])+1,maxi(1,pages.size())],32,cw,SECOND,b.strong,0.,26.)
-			var seat:=Rect2(x,582.,cw,110.)
+			# range is drawn inside the seat's top-right corner (no separate row)
+			var seat:=Rect2(x,560.,cw,110.)
 			if not page.is_empty():
 				var g:Dictionary=page.g
 				var key:String=str(g.key)
@@ -330,29 +329,31 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 					b.area(seat,"p/pick/"+str(uid))
 					_rects["p/pick/"+str(uid)]=seat
 					_seat_box(b,seat,_sel==uid,_focus_id=="p/pick/"+str(uid),b.hovered==("p/pick/"+str(uid)))
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),"%03d  %s"%[uid,_kind_name(w,mm.kind)],36,cw-28.,TEXT,b.strong,0.,28.)
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),"%03d  %s"%[uid,_kind_name(w,mm.kind)],36,cw-170.,TEXT,b.strong,0.,28.)
+					D.fit(b,Vector2(seat.end.x-14.,seat.position.y+40.),"%d / %d"%[g.ids.find(uid)+1,g.ids.size()],30,150.,SECOND,b.strong,1.,24.)
 					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),"%.2f kW · %s"%[mm.kw if mm.powered else 0.,("Running" if mm.running else str(mm.status))],32,cw-28.,SECOND, null,0.,26.)
 				else:
 					b.area(seat,"p/cluster/"+key)
 					_rects["p/cluster/"+key]=seat
 					var single:bool=g.ids.size()<=1
 					_seat_box(b,seat,(_sel_cluster==key) or (single and _sel==int(g.ids[0])),_focus_id=="p/cluster/"+key,b.hovered==("p/cluster/"+key))
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),_cluster_label(w,g),36,cw-28.,CERAMIC,b.strong,0.,28.)
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),_cluster_label(w,g),36,cw-170.,CERAMIC,b.strong,0.,28.)
+					D.fit(b,Vector2(seat.end.x-14.,seat.position.y+40.),"%d / %d"%[int(_cp_tp[t])+1,maxi(1,pages.size())],30,150.,SECOND,b.strong,1.,24.)
 					var agg2:=_cluster_agg(w,bus,g)
 					if _sel!=0 and _sel in g.ids and not single and not expanded:
 						agg2+=" · > %03d"%_sel
 					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),agg2,32,cw-28.,SELECTED if (_sel in g.ids) else SECOND, null,0.,26.)
 				# Expand / Collapse control, 110 high, full column width.
 				if g.ids.size()>1:
-					var ebox:=Rect2(x,698.,cw,110.)
+					var ebox:=Rect2(x,690.,cw,110.)
 					b.area(ebox,"p/expand/"+key)
 					_rects["p/expand/"+key]=ebox
 					var ef:bool=_focus_id=="p/expand/"+key
 					_seat_box(b,ebox,false,ef,b.hovered==("p/expand/"+key))
 					D.fit(b,ebox.get_center(),"Collapse" if expanded else "Expand %d"%g.ids.size(),40,cw-24.,TEXT,b.strong,.5,32.)
 			# pager row y874–984? keep inside 930: arrows 110 at y820? Place at y810.
-			var pv:=Rect2(x,810.,110.,110.)
-			var nx:=Rect2(x+130.,810.,110.,110.)
+			var pv:=Rect2(x,820.,110.,110.)
+			var nx:=Rect2(x+130.,820.,110.,110.)
 			_wide_arrow(b,"p/page/%s/0"%t,pv,int(_cp_tp[t])>0,"◀")
 			_wide_arrow(b,"p/page/%s/1"%t,nx,int(_cp_tp[t])+1<pages.size(),"▶")
 			x+=cw+60.
@@ -363,7 +364,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	var acts:Array=[["p/change","Change grid",600.],["p/terminals","Terminals (%d)"%bus.members.size(),600.],["p/table","Timeline table",600.]]
 	var ax:=L
 	for it in acts:
-		var box:=Rect2(ax,940.,float(it[2]),110.)
+		var box:=Rect2(ax,950.,float(it[2]),110.)
 		b.area(box,str(it[0]))
 		_rects[str(it[0])]=box
 		var hot2:bool=b.hovered==str(it[0])

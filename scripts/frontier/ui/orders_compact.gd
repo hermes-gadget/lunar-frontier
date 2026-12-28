@@ -68,7 +68,7 @@ static func _detail(b)->void:
 	D.fit(b,Vector2(L,y+18.),status_txt,36,R-L,D.NOTE,b.strong,0.,28.)
 	y+=44.
 	if is_tool:
-		var body:PackedStringArray=b.wrap_text(str(e.description),36,R-L,b.strong)
+		var body:PackedStringArray=b.wrap_text(str(e.description),36,R-L-36.,b.strong)
 		var per_t:=2
 		var pages_t:=maxi(1,ceili(float(body.size())/float(per_t)))
 		var pg_t:=clampi(int(b.context.get("oc_page",0)),0,pages_t-1)
@@ -80,7 +80,7 @@ static func _detail(b)->void:
 		var cbtn:=Rect2(R-540.,796.,520.,110.)
 		b.area(cbtn,"next/compare")
 		_draw_button(b,cbtn,"Compare",b.detail_focus==0,"next/compare")
-		_footer(b,pages_t>1,"%d–%d of %d"%[pg_t*per_t+1,mini(body.size(),(pg_t+1)*per_t),body.size()])
+		_footer(b,pages_t>1,"%d–%d of %d"%[pg_t*per_t+1,mini(body.size(),(pg_t+1)*per_t),body.size()],pages_t)
 		return
 	# Primary and secondary verbs, 110 high.
 	var data:Dictionary=e.details
@@ -96,14 +96,14 @@ static func _detail(b)->void:
 		stop+=1
 		var sverb:String=str(secondary.get("verb",""))
 		if sverb!="":
-			var sb:=Rect2(L+912.,y,900.,110.)
+			var sb:=Rect2(L+920.,y,900.,110.)
 			b.area(sb,"aux")
 			_draw_button(b,sb,sverb,dfocus==stop,"aux")
 			stop+=1
-		y+=126.
+		y+=130.
 	# Routes: measured 110-U seats, wrapping to a second row.
 	var rx:=L
-	var row_h:=126.
+	var row_h:=130.
 	var rlist:Array=ProgrammeView.next_routes(b,e)
 	for route in rlist:
 		var rlabel:String=str(route.label)
@@ -116,11 +116,11 @@ static func _detail(b)->void:
 		b.area(rb,rid)
 		_draw_button(b,rb,rlabel,dfocus==stop,rid)
 		stop+=1
-		rx+=tw+12.
+		rx+=tw+20.
 	y+=row_h+4.
 	# Pages: instructions first; freight then pages its manifest 2 rows per page
 	# with the heading repeated (never a compressed plate).
-	var lines:PackedStringArray=b.wrap_text(str(e.description),34,R-L-32.,b.strong)
+	var lines:PackedStringArray=b.wrap_text(str(e.description),34,R-L-52.,b.strong)
 	var per_t:=2
 	var inst_pages:=maxi(1,ceili(float(lines.size())/float(per_t)))
 	var pad:=int(e.details.get("subject",0))
