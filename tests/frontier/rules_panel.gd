@@ -50,6 +50,8 @@ func choose()->bool:
 	await pad(JOY_BUTTON_A)
 	await wait(60)
 	if not verify(m.get("hold_reason")=="reserve" and not m.running and m.power_floor==75,"Automatic pause"):return false
+	var margin:=ControlsPlate.ledger(w,m,75)
+	verify(margin.threshold==80 and ControlsPlate.ledger(w,m,50).threshold==50,"A paused drive shows restart headroom only on the active rule")
 	var held:float=m.progress
 	await capture("12-reserve")
 	if not await _row("heat"):return false

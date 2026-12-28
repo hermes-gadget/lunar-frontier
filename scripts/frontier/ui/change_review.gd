@@ -28,13 +28,13 @@ static func populate(b)->void:
 	var rows:=[]
 	if move:
 		rows.append(["Moving",name])
+		if q.pressure:rows.append(["Life support","A supply line will disconnect. Check backup power."])
 		rows.append(["New heading","%03d°    /    %.1f m"%[q.piece.yaw*90,q.source.pos.distance_to(q.piece.pos)]])
 		rows.append(["Keep","Inventory, calibration, recipe and current jobs"])
 		rows.append(["Reroute","%d line%s    ·    %d items in transit"%[q.rerouted.size(),"" if q.rerouted.size()==1 else "s",q.cargo]])
 		if q.cost:rows.append(["Parts needed",w.goods(q.cost)])
 		if q.refund:rows.append(["Recovered",w.goods(q.refund)])
 		if q.returned:rows.append(["Returned cargo",w.goods(q.returned)])
-		if q.pressure:rows.append(["Life support","A supply line will disconnect. Check backup power."])
 		for id in q.disconnected:rows.append(["Disconnect %03d"%id,str(q.reasons.get(id,"Route no longer fits"))])
 	else:
 		if q.parts.size()==1:name=w.works.site_name(q.parts[0])

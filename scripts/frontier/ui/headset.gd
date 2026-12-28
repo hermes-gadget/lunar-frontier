@@ -118,6 +118,22 @@ func _programme(name:String,guidance:int,advice:String)->Rect2:
 	var width:=minf(420.,span.x*.32)
 	var lines:=wrap_text(task,30,width-98.,strong)
 	var info:=wrap_text(advice,24,width-36.) if guidance==2 and advice!="" else PackedStringArray()
+	# Give the action its own row when it fits the existing advice space.
+	# Read live bindings even while the career text awaits its next refresh.
+	var key:=""
+	var orders:=""
+	if not info.is_empty():
+		if advice.begins_with("The pod is spent."):
+			key=w.controls.hint("survey")
+			orders=w.controls.hint("log")+" Orders"
+			info=PackedStringArray(["Scan for iron","The pod is spent."])
+		elif advice.contains("   "):
+			var lead:=advice.get_slice("   ",0)
+			if lead in [w.controls.hint("survey"),w.controls.hint("craft"),w.controls.hint("wheel"),w.controls.hint("use"),w.controls.hint("log")]:
+				var rows:=wrap_text(advice.substr(lead.length()),24,width-36.-tag_width(lead)-12.)
+				if rows.size()<=info.size():
+					key=lead
+					info=rows
 	var cap:=22+lines.size()*34
 	var height:=42+cap+(info.size()*30+12 if info.size() else 0)
 	var box:=Rect2(34.,30.,width,height)
@@ -139,8 +155,17 @@ func _programme(name:String,guidance:int,advice:String)->Rect2:
 	if info.size():
 		y+=3.
 		line(p+Vector2(18,y-14),p+Vector2(width-18.,y-14),EDGE,1.)
-		for text in info:
-			copy(p+Vector2(18,y+6),text,24,TEXT)
+		var x:=18.
+		if key!="":x+=keycap(p+Vector2(x,y+8),key,20,ENAMEL,ok)+12.
+		for i in info.size():
+			var at:=p+Vector2(x,y+8)
+			if orders!="" and i==1:
+				var right:=p.x+width-18.
+				copy(Vector2(right,at.y),orders,20,CERAMIC,null,1.)
+				clipped(at,info[i],20,right-at.x-measure(orders,20)-12.,MUTED)
+			else:
+				copy(at,info[i],24,ok if key!="" else TEXT)
+			if orders!="":x=18.
 			y+=30.
 	return box
 

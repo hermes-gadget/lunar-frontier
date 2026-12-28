@@ -71,6 +71,10 @@ static func invoke(b,key:String,id:int)->void:
 
 static func ledger(w:Node,m:Dictionary,pct:int)->Dictionary:
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
+	# Match the restart margin on this controller. Selecting a different
+	# reserve clears the hold, so its preview uses the ordinary floor.
+	var restarting:bool=pct==m.get("power_floor",0) and m.get("hold_reason","")=="reserve" and pct>0 and pct<100
+	var threshold:int=pct+Rules.MARGIN if restarting else pct
 	var storage:=0.
 	var capacity:=0.
 	var free:=0.
@@ -81,9 +85,9 @@ static func ledger(w:Node,m:Dictionary,pct:int)->Dictionary:
 		var size:float=w.net.Grid.STORAGE[bank.kind][0]
 		storage+=bank.charge
 		capacity+=size
-		free+=maxf(0.,bank.charge-size*pct*.01)
+		free+=maxf(0.,bank.charge-size*threshold*.01)
 		levels.append({"id":id,"fraction":bank.charge/size})
-	return {"stored":storage,"capacity":capacity,"free":free,"banks":levels.size(),"levels":levels}
+	return {"stored":storage,"capacity":capacity,"free":free,"banks":levels.size(),"levels":levels,"threshold":threshold}
 
 static func _contact(b,p:Vector2,colour:Color)->void:
 	b.draw_circle(p,16.,D.INK,true,-1.,true)
@@ -145,6 +149,9 @@ static func _scale(b,box:Rect2,pct:int,data:Dictionary)->void:
 	if data.banks:
 		heading="%d bank%s    /    %.2f of %.2f kWh"%[data.banks,"s" if data.banks!=1 else "",data.stored,data.capacity]
 		next="%.3f kWh above floor"%data.free if pct>0 and pct<100 else "Storage excluded" if pct==100 else "No reserve limit"
+		if data.threshold!=pct:
+			pct=data.threshold
+			next="Restart > %d%%   ·   %.3f kWh"%[pct,data.free]
 	D.fit(b,box.position,heading,22,width*.57,D.INK,b.strong)
 	D.fit(b,box.position+Vector2.RIGHT*width,next,22,width*.42,COBALT,b.strong,1.)
 	var bar:=Rect2(box.position+Vector2.DOWN*30.,Vector2(width,31.))
