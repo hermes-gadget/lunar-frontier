@@ -153,7 +153,7 @@ static func _detail(b)->void:
 	var flabel:String=""
 	if pg<inst_pages:
 		flabel="%d–%d of %d"%[pg*per_t+1,mini(lines.size(),(pg+1)*per_t),lines.size()]
-		if cargo_pages>0:flabel+=" instructions · Next: Manifest"
+		if cargo_pages>0 and pg+1==inst_pages:flabel+=" instructions · Next: Manifest"
 	else:
 		flabel="%s %d/%d"%["On pad manifest",pg-inst_pages+1,cargo_pages]
 	_footer(b,pages_n>1,flabel,pages_n)
@@ -176,7 +176,10 @@ static func _footer(b,page:bool,label:String,pages_n:=1)->void:
 		var pg:=int(b.context.get("oc_page",0))
 		_arrow(b,"oc/page/0",prev,pg>0,"◀")
 		_arrow(b,"oc/page/1",next,pg+1<pages_n,"▶")
-		D.fit(b,Vector2(1540.,995.),label,36,980.,D.NOTE,b.strong,1.,28.)
+		var lane:=Rect2(520.,955.,1020.,80.)
+		b.draw_rect(lane,D.INK)
+		b.draw_rect(lane,D.INK,false,2.)
+		D.fit(b,Vector2(1532.,995.),label,36,990.,D.PAPER,b.strong,1.,28.)
 
 static func _arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
 	if enabled:b.area(box,id)

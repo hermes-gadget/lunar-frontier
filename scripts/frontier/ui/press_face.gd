@@ -812,9 +812,10 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	var fill:float=0.
 	if out_k!="":
 		fill=clampf(float(m.stock.get(out_k,0))/maxf(1.,float(recipe.outputs[out_k])),0.,1.)
-	b.draw_rect(Rect2(tray_p.x-34.,tray_p.y+18.,68.,12.),Color("1b2a30"))
+	# Tray cue sits inside the output-tray part outline (half-height 15 U min).
+	b.draw_rect(Rect2(tray_p.x-22.,tray_p.y-6.,44.,12.),Color("1b2a30"))
 	if fill>0.005:
-		b.draw_rect(Rect2(tray_p.x-31.,tray_p.y+21.,62.*fill,6.),Color("a3b1b4"))
+		b.draw_rect(Rect2(tray_p.x-19.,tray_p.y-3.,38.*fill,6.),Color("a3b1b4"))
 	var heat_p:=_front_pt(plate,"heat_fins")
 	var hot_frac:=clampf((float(m.heat)-20.)/60.,0.,1.)
 	for i in 5:
