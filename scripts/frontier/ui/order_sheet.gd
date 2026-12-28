@@ -1,13 +1,15 @@
 extends RefCounted
 ## The planner is a quote. Read the same frozen stock snapshot as the index
 ## and never approve a build or reserve a machine in the draw pass.
+const Branches:=preload("res://scripts/frontier/ui/order_tree.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 
 static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.page!="plan":return false
-	if e.id=="bill":_bill(b,r,e)
+	if e.id.begins_with("chain/"):Branches.draw(b,r,e)
+	elif e.id=="bill":_bill(b,r,e)
 	elif b.tab in [1,4] and e.details.has("local"):_stock(b,r,e)
 	elif b.tab==3 and e.details.has("plan"):_capacity(b,r,e)
 	else:return false
@@ -35,7 +37,7 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 	F.band(b,Rect2(at+Vector2(0,size*.446),Vector2(width,11.)),1.-float(make)/maxi(1,need),D.GREEN,mini(need,24))
 	var summary:="%d processes    /    %d runs"%[plan.runs.size(),w.net.total(plan.runs)]
 	if plan.unavailable:summary="A discovery or a later era unlocks the missing parts."
-	elif not make:summary="All components located"
+	elif not make:summary="Covered by stock or funded work"
 	D.fit(b,at+Vector2(0,size*.768),summary,22,width,colour if not make or plan.unavailable else D.NOTE)
 	var list:=r.grow_individual(0,-size-169.,0,0)
 	if make and not plan.unavailable and not info.get("portable",false):
@@ -58,7 +60,7 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 	var distance:=[list.size.x*.57,list.size.x*.772,list.size.x]
 	b.copy(p,"Materials",21,D.INK,b.strong)
 	for i in 3:
-		var head:String=["From stock","Missing","Mass"][i]
+		var head:String=["Covered","Missing","Mass"][i]
 		b.copy(p+Vector2(distance[i],0),head,20,D.NOTE,b.strong,1.)
 	p.y+=23.
 	D.rule(b,p,list.size.x)
@@ -86,9 +88,9 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 static func _stock(b,r:Rect2,e:Dictionary)->void:
 	var item:String=e.id.trim_prefix("part/")
 	var nearby:Dictionary=e.details.local
-	var collected:int=nearby.total.get(item,0)
+	var collected:int=nearby.forecast.get(item,0)
 	var need:int=e.details.get("goals",{}).get(item,e.details.get("used",0))
-	var stores:int=nearby.stores.get(item,0)
+	var stores:int=nearby.immediate.get(item,0)
 	var ready:=stores>=need
 	var ink:=D.GREEN if ready else D.RED
 	D.heading(b,r,"Within 22 m",e.name,e.readout,ink)
@@ -97,7 +99,7 @@ static func _stock(b,r:Rect2,e:Dictionary)->void:
 	Art.study(b,image,item)
 	var at:=image.position+Vector2(side+34.,0)
 	var width:=r.end.x-at.x
-	var status:="Ready to use" if ready else "Collect %d"%(need-stores) if collected>=need else "%d short"%(need-collected)
+	var status:="Ready to use" if ready else "%d short"%(need-collected) if collected<need else "In progress" if nearby.free.get(item,0)<need else "Collect %d"%(need-stores)
 	if b.tab==4:status="%d left over"%(collected-need)
 	D.fit(b,at+Vector2(0,side*.272),status,46,width,ink if b.tab==1 else D.INK,D.TITLE)
 	D.fit(b,at+Vector2(0,side*.55),e.note,24,width,D.NOTE)
@@ -106,12 +108,12 @@ static func _stock(b,r:Rect2,e:Dictionary)->void:
 		F.band(b,bar,float(collected)/need,D.ORANGE)
 		b.draw_rect(Rect2(bar.position,Vector2(width*minf(1.,float(stores)/need),bar.size.y)),D.GREEN)
 	var p:=Vector2(r.position.x,image.end.y+51.)
-	var labels:=["Pack, parked rovers and depots","Machines and incoming parcels","Cases within 9 m"]
-	var marks:=["pack","production","inventory"]
-	var values:=[stores,nearby.buffers.get(item,0),nearby.cases.get(item,0)]
-	var step:=minf(79.,(r.end.y-p.y-75.)/3.)
+	var labels:=["Free on site","Committed to orders","In transit, unallocated","Funded work in progress"]
+	var marks:=["pack","orders","links","production"]
+	var values:=[nearby.free.get(item,0),nearby.committed.get(item,0),nearby.arriving.get(item,0),nearby.pending.get(item,0)]
+	var step:=minf(69.,(r.end.y-p.y-75.)/4.)
 	D.rule(b,p-Vector2(0,step*.5),r.size.x)
-	for i in 3:
+	for i in 4:
 		var color:=D.INK if values[i] else D.NOTE
 		D.Marks.draw(b,marks[i],Rect2(p-Vector2(0,18),Vector2.ONE*36),color)
 		D.fit(b,p+Vector2(53,0),labels[i],23,r.size.x-152.,color)
@@ -119,8 +121,9 @@ static func _stock(b,r:Rect2,e:Dictionary)->void:
 		D.rule(b,p+Vector2(0,step*.5),r.size.x,D.RULE)
 		p.y+=step
 	var note:="Construction draws directly from your pack, parked rovers and nearby depots."
-	if not ready and values[2]:note="Collect cases from Inventory → Nearby. Transfer parts out of machines before building."
-	elif not ready and values[1]:note="Wait for parcels to arrive, then move stock out of the machine before building."
+	if nearby.committed.get(item,0):note="Using committed stock can starve another job. Check its source before diverting it."
+	elif not ready and nearby.cases.get(item,0):note="Collect cases from Inventory → Nearby. Transfer parts out of machines before building."
+	elif not ready and (values[2] or values[3]):note="Wait for completion or arrival, then move stock out of the machine before building."
 	elif not ready:note="Bring the missing parts into range before building."
 	D.note(b,Rect2(p,Vector2(r.size.x,r.end.y-p.y)),note,22)
 

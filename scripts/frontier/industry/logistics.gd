@@ -105,11 +105,10 @@ func deposit(id:int,key:String,count:int)->int:
 	return quantity
 
 
-func _queue_cost(m:Dictionary)->Dictionary:
+func _queue_cost(m:Dictionary,made:Dictionary={})->Dictionary:
 	# Reserve earlier products for later recipes at the same station. A
 	# subsequent job cannot retroactively pay for an earlier one's inputs.
 	var cost:={}
-	var made:={}
 	var jobs:Array=m.jobs
 	if m.run_next:
 		# Cost the paid cycle, the promoted order, then the remainder.

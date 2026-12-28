@@ -143,7 +143,7 @@ func _picture(b,id:String)->Array:
 	if page=="capacity" and path=="grade":
 		return ["mark","lock" if (int(tail)-1)*2>w.era() else "speed"]
 	if path=="design" and tail in w.works.cards:return ["design",tail]
-	if path in ["stack","item","part","scan","need","ore","cost","stock","plan"] and tail in w.net.items:return ["item",tail]
+	if path in ["chain","stack","item","part","scan","need","ore","cost","stock","plan"] and tail in w.net.items:return ["item",tail]
 	if (page in ["configure","catalog","craft","first_recipe"] or (page=="plan" and b.tab==2)) and id in w.net.recipes:return ["item",S.product(w,id)]
 	if page=="configure" and path=="job":
 		var offset:int=w.net.order_index(b.subject(),int(tail))

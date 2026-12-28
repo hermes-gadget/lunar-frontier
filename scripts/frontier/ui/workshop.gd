@@ -1,6 +1,7 @@
 extends RefCounted
 ## A suggestion never installs a recipe or moves cargo. Each station takes
 ## its own orders, from the operator at the console.
+const Forecast:=preload("res://scripts/frontier/industry/parts_forecast.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Paths:=preload("res://scripts/frontier/industry/input_trace.gd")
 
@@ -144,8 +145,7 @@ static func populate(b)->void:
 		# Keep the estimate stable while the player inspects the list. A
 		# fresh visit recomputes it from the pilot's current location.
 		if not b.context.has("runs"):
-			var plan:Dictionary=w.net.plan_bundle(w.works.target_items(pinned),w.era(),w.works.workshop_stock(w.actor.position).total,pinned.get("preferred",{}),w.sandbox,pinned.get("portable",false))
-			b.context.runs=plan.runs
+			b.context.runs=_station_runs(w,m,pinned)
 		var runs:Dictionary=b.context.runs
 		var eligible:Array=w.net.options(id,w.era(),w.sandbox)
 		var found:=false
@@ -176,6 +176,16 @@ static func populate(b)->void:
 			desc+="\n\n"+guidance
 		b.row(k,r.name,"%.1f s   /   %.2f cycles per minute"%[seconds,60./seconds],desc,verb,"","SET" if selected else "",b.OKAY if selected else b.TEXT,{"guidance":guidance})
 
+static func _station_runs(w:Node,m:Dictionary,pinned:Dictionary)->Dictionary:
+	var local:Dictionary=w.works.workshop_stock(w.actor.position)
+	var plan:=Forecast.plan(w,local,pinned,w.works.target_items(pinned))
+	# A funded order is already in the shared forecast. The console
+	# displays a gross target and subtracts this station's queue once.
+	if m.jobs and not w.net.queue_missing(m.id):
+		for key in plan.runs:
+			plan.runs[key]+=_count(m,key)
+	return plan.runs
+
 static func _pending(b,m:Dictionary)->Dictionary:
 	var pending:={}
 	for entry in b.rows:
@@ -194,6 +204,18 @@ static func invoke(b,k:String,aux:bool)->void:
 			b.change_tab(1)
 		else:_move(b,m,k)
 		return
+	if b.tab==2 and b.context.has("runs") and k!="empty":
+		var updated:=_station_runs(w,m,w.pilot.checklist)
+		var changed:bool=updated.get(k,0)!=b.context.runs.get(k,0)
+		if aux:
+			for method in w.net.options(id,w.era(),w.sandbox):
+				if updated.get(method,0)!=b.context.runs.get(method,0):changed=true
+		if changed:
+			b.context.erase("group")
+			b.context.runs=updated
+			b.rebuild()
+			b.tip("Supply or orders changed. Review the updated quantities.")
+			return
 	if b.tab==2 and aux:
 		var pending:=_pending(b,m)
 		if pending.is_empty():return

@@ -556,7 +556,7 @@ func plan(item:String,count:int,era:int=8,available:Dictionary={},preferred:Dict
 
 
 func plan_bundle(goals:Dictionary,era:int=8,available:Dictionary={},preferred:Dictionary={},sandbox:=false,portable:=false)->Dictionary:
-	var result:={"missing":{},"runs":{},"seconds":{},"machines":{},"kw_seconds":0.,
+	var result:={"tree":{},"missing":{},"runs":{},"seconds":{},"machines":{},"kw_seconds":0.,
 		"remaining":available.duplicate(),"unavailable":[],"used":{},"stock":available.duplicate(),
 		"required":{},"sandbox":sandbox,"portable":portable}
 	# Reserve finished components before recursively pricing their inputs.
@@ -568,8 +568,10 @@ func plan_bundle(goals:Dictionary,era:int=8,available:Dictionary={},preferred:Di
 			result.used[key]=available_now
 		if available_now<goals[key]:result.required[key]=goals[key]-available_now
 	var supply:Dictionary=result.remaining.duplicate()
-	for key:String in result.required:
-		_plan(key,result.required[key],era,preferred,result,{})
+	for key:String in goals:
+		var node:={"item":key,"n":int(goals[key]),"required":int(result.required.get(key,0)),"used":int(result.used.get(key,0)),"recipe":"","runs":0,"children":[]}
+		result.tree[key]=node
+		if key in result.required:_plan(key,result.required[key],era,preferred,result,{},node)
 	merge(supply,result.missing)
 	result.runs=_process_order(result.runs,supply)
 	return result
@@ -607,11 +609,13 @@ func _process_order(runs:Dictionary,supply:Dictionary)->Dictionary:
 	return ordered
 
 
-func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack:Dictionary)->void:
+func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack:Dictionary,node:Dictionary)->void:
 	var supplied:=take(result.remaining,key,n)
 	var local:=take(result.stock,key,supplied)
 	if local:result.used[key]=int(result.used.get(key,0))+local
 	n-=supplied
+	node.used+=supplied
+	node.required=n
 	if n<=0:return
 	var choice:Dictionary={}
 	for rule:Dictionary in recipes.values():
@@ -631,7 +635,12 @@ func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack
 		return
 	var batches:=ceili(float(n)/choice.outputs[key])
 	stack[key]=true
-	for part:String in choice.inputs:_plan(part,choice.inputs[part]*batches,era,preferred,result,stack)
+	node.recipe=choice.id
+	node.runs=batches
+	for part:String in choice.inputs:
+		var child:={"item":part,"n":int(choice.inputs[part]*batches),"required":0,"used":0,"recipe":"","runs":0,"children":[]}
+		node.children.append(child)
+		_plan(part,child.n,era,preferred,result,stack,child)
 	stack.erase(key)
 	for part:String in choice.outputs:
 		var excess:int=choice.outputs[part]*batches-(n if part==key else 0)

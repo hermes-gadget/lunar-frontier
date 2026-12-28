@@ -1,4 +1,5 @@
 extends RefCounted
+var chain:=preload("res://scripts/frontier/ui/order_tree.gd").new()
 const Check:=preload("res://scripts/frontier/ui/machine_check.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
@@ -334,18 +335,19 @@ func populate(b)->void:
 			var label:="Parts planner" if not b.has_amount() else "Parts planner   /   ×%d"%b.quantity()
 			b.heading(title,label,["Bill","Components","Processes","Capacity","On site"],false)
 			var local:Dictionary=w.works.workshop_stock(w.actor.position)
-			var available:Dictionary=local.total
+			var available:Dictionary=local.forecast
 			var goals:Dictionary=w.works.target_items(b.context)
 			var portable:bool=b.context.get("portable",false)
-			var plan:Dictionary=w.net.plan_bundle(goals,w.era(),available,b.context.get("preferred",{}),w.sandbox,portable)
+			var plan:Dictionary=chain.Methods.plan(w,local,b.context,goals)
 			if b.tab==0:
 				var need:int=w.net.total(goals)
 				var make:int=w.net.total(plan.required)
-				var summary:="%d wanted    /    %d supplied    /    %d to make"%[need,need-make,make]
+				var summary:="%d wanted    /    %d covered    /    %d to make"%[need,need-make,make]
 				var action:="Stop tracking" if w.pilot.checklist==b.context else "Track on visor"
 				var info:String="Using stock\n"+w.goods(plan.used)+"\n\nStill needed\n"+w.goods(plan.missing)+"\n\nProcess energy    %.2f kWh"%(plan.kw_seconds/3600.)
 				if not plan.unavailable.is_empty():info+="\nSome ingredients need a discovery or a later era."
-				b.row("bill","Field recipes first" if portable else "Factory plan",summary,info,action,"Use factory" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan})
+				b.row("bill","Field recipes first" if portable else "Production plan",summary,info,action,"Auto select" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan})
+				chain.rows(b,plan,local)
 				for k in plan.missing:
 					var raw:bool=k in w.net.book.RAW
 					var note:="Find a mineral deposit to supply this part." if raw else "Unavailable locally. Check the method index for ingredients or a later unlock."
@@ -360,11 +362,11 @@ func populate(b)->void:
 			elif b.tab==1:
 				for k in goals:
 					var ready:bool=not plan.required.has(k)
-					var collect:bool=ready and local.stores.get(k,0)<goals[k]
+					var collect:bool=ready and local.immediate.get(k,0)<goals[k]
 					var detail:="Stock is counted once for the whole order. Collect parts in cases and machines before building. Wait for incoming parcels to arrive."
 					if k in local.cases:detail+="\n\n%d in cases within reach    /    Inventory → Nearby"%local.cases[k]
-					var tag:="COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
-					b.row("part/"+k,w.item(k),"%d on site   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
+					var tag:="IN PROGRESS" if collect and local.free.get(k,0)<goals[k] else "COLLECT" if collect else "READY" if ready else "×%d short"%plan.required[k]
+					b.row("part/"+k,w.item(k),"%d covered   /   %d required"%[available.get(k,0),goals[k]],detail,"Plan separately","Find stock",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
 			elif b.tab==2:
 				for k in plan.runs:
 					var r:Dictionary=w.net.recipes[k]
@@ -385,10 +387,13 @@ func populate(b)->void:
 					var quantity_hint:="One tool" if k=="field" else "×%d"%plan.machines[k]
 					b.row(k,_station(w,k),"%.1f s of work"%plan.seconds[k],"Nominal work time without transport or other orders.","","",quantity_hint,b.TEXT,{"plan":plan,"nearby":seats})
 			else:
-				for k in available:
+				var items:Array=available.keys()
+				for key in local.committed:
+					if not key in items:items.append(key)
+				for k in items:
 					var used:int=plan.used.get(k,0)
-					var details:="Within 22 m\nPack, parked rover and depots   %d\nMachines and incoming parcels   %d\nCases within 9 m   %d\n\nUsed in this estimate    %d\nLeft over    %d\n\nCollect cases and machine stock before building."%[local.stores.get(k,0),local.buffers.get(k,0),local.cases.get(k,0),used,available[k]-used]
-					b.row(k,w.item(k),"%d used by this plan"%used,details,"Find stock","","×%d"%available[k],b.TEXT,{"local":local,"used":used})
+					var details:="%d free    /    %d committed    /    %d incoming"%[local.free.get(k,0),local.committed.get(k,0),local.arriving.get(k,0)]
+					b.row(k,w.item(k),"%d used by this plan"%used,details,"Find stock","","×%d"%available.get(k,0),b.TEXT,{"local":local,"used":used})
 		"grid":b.power.rows(b)
 		"loads":b.power.loads(b)
 		"sites":
@@ -534,6 +539,9 @@ func invoke(b,k:String,aux:bool)->void:
 			if b.tab==4:
 				if k in w.net.items:b.child("sources",{"item":k,"exclude":0})
 				return
+			if k.begins_with("chain/"):
+				chain.invoke(b,k,aux)
+				return
 			if k=="packing" or k.begins_with("add/"):
 				if aux or k=="packing":b.child("packing")
 				else:b.tip(Packing.change(w,k.substr(4),b.quantity()))
@@ -542,7 +550,7 @@ func invoke(b,k:String,aux:bool)->void:
 				if aux:
 					if b.context.get("portable",false):b.context.erase("portable")
 					else:b.context.portable=true
-					b.tip("Field-kit recipes preferred" if b.context.get("portable",false) else "Factory recipes preferred")
+					b.tip("Field-kit recipes preferred" if b.context.get("portable",false) else "Choose usable methods automatically")
 					return
 				if b.context==w.pilot.checklist:
 					w.pilot.checklist={}
