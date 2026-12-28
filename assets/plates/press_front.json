@@ -1,0 +1,20 @@
+{
+  "source": "art/industry/press.blend (P01 sintering press, Blender 4.5.18 LTS)",
+  "view": "front orthographic, -Y look, transparent film, Standard view transform",
+  "pixels": [1864, 1794],
+  "crop": "tight alpha bbox of 2048x1800 render",
+  "anchors": {
+    "feed_throat": [0.50, 0.79],
+    "fixed_die": [0.50, 0.66],
+    "moving_die": [0.50, 0.60],
+    "output_tray": [0.50, 0.73],
+    "mains": [0.86, 0.80],
+    "breaker": [0.88, 0.62],
+    "heat_fins": [0.50, 0.30],
+    "catch_left": [0.10, 0.12],
+    "catch_right": [0.90, 0.12]
+  },
+  "anchor_source": "empties RailStation/RailLeft/RailRight/Anvil/HeatSource/LoadPad/PowerPort/OperatorPanel projected from press.blend; normalised to the render crop",
+  "state_layers": "drawn in-engine over the render: dies open/closed, breaker closed/open, tray level, heat fins",
+  "notes": "first use loads via _front_tex cache; loading per-draw left the texture white on its upload frame"
+}
