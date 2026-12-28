@@ -40,7 +40,6 @@ def platform():
             u=-.576+i*.153
             for t in [-1,1]:
                 f.line((u-side*.037,2.821+t*.067),(u+side*.043,2.821),.069,.033,'bay')
-        f.label('OUTPUT' if side>0 else 'INPUT',.303,2.819,.069,.107,'ink',gap=.313,weight=.14)
         f.studs(0,2.828,.069,1.485,.164,.013)
     TOP.plate((0,0,2.817),(4.067,1.808,.376),'graphite',.087,.016)
     TOP.plate((0,0,3),(3.317,1.261,.122),'titanium',.043,.009)
@@ -139,7 +138,6 @@ def crown():
     p.plate((0,-.1,3.541),(3.294,1.103,.092),'graphite',.066,.009)
     f=wall('y',1,1.818)
     f.plate((0,3.197,.006),(2.172,.331,.086),'linen',.041,.011,4)
-    f.label('SINTERING PRESS',0,3.205,.052,.115,'ink',gap=.287,weight=.145)
     f.plate((0,2.995,.018),(1.537,.066,.061),'graphite',.014,.003)
     f.plate((0,2.991,.058),(1.367,.028,.035),'soft',.009,.002)
     for s in [-1,1]:
@@ -235,13 +233,10 @@ def services():
         f.plate((x,1.947,.143),(.546,1.281,.063),'graphite',.065,.009,5)
         f.studs(x,1.97,.156,.598,1.368,.017,hero=True)
         if s==-1:
-            panel_name(f,x,2.096,.173,'P01','SINTER',.511,.627)
-            status(f,x,1.576,.163,'Press',.477)
             part('PressServices')
         else:
             f.plate((x,2.033,.169),(.447,.627,.059),'linen',.031,.006)
             f.plate((x,2.074,.201),(.376,.378,.033),'smoke',.017,.004)
-            f.label('PRESS',x,2.157,.221,.061,'aqua',gap=.29)
             for i in range(12):
                 f.plate((x+(i-5.5)*.025,2.036,.222),(.014,.059,.007),
                         'gold' if i>=9 else 'dim',0,0)
@@ -250,7 +245,6 @@ def services():
                 f.disc((x+.088*k,1.788,.207),.059,.033,'iron',16)
                 f.disc((x+.088*k,1.788,.239),.046,.041,'orange' if k<0 else 'aqua',16)
             f.plate((x,1.572,.179),(.416,.138,.041),'blue',.029,.004)
-            f.label('CYCLE',x,1.57,.202,.049,'white')
         f.handhold(x,.956,.076,.431,.124,.022,'orange')
         f.plate((x,1.171,.084),(.446,.095,.064),'slate',.016,.004)
         f.stripes(x,1.179,.12,.398,.067,'white',7)
@@ -266,7 +260,7 @@ def services():
 
 
 def press():
-    machine_base('Press',5,4)
+    machine_base('Press',5,4,bus_label=False)
     platform()
     jaws()
     crown()

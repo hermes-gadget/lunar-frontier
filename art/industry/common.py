@@ -96,7 +96,7 @@ def pad(x,y,z=.51,r=.361):
     g.studs(0,0,z+.082,r*1.37,r*1.37,.021)
 
 
-def machine_base(prefix,width,depth):
+def machine_base(prefix,width,depth,bus_label=True):
     """Cross-braced saddle with ground anchors and an embedded through track."""
     import track
     part(prefix+'Saddle')
@@ -157,7 +157,7 @@ def machine_base(prefix,width,depth):
     f.plate((1.91,.962,.103),(.539,.434,.078),'shell',.048,.008)
     for i in (-1,1):
         pipe_union(f,1.91+i*.108,.956,.148,.066,'mint' if i<0 else 'bay')
-    f.label('BUS',1.91,1.103,.146,.039,'ink')
+    if bus_label:f.label('BUS',1.91,1.103,.146,.039,'ink')
     f.studs(1.91,.964,.145,.459,.329,.013,hero=True)
 
 

@@ -36,9 +36,9 @@
     "PistonRight": "Drive local Y from the rest position down by 0.479 m. Use one shared phase for Platen and both pistons."
   },
   "mesh": {
-    "bytes": 8044436,
-    "triangles": 99790,
-    "vertices": 92018,
+    "bytes": 7936320,
+    "triangles": 98392,
+    "vertices": 90034,
     "nodes": {
       "PressSaddle": [
         0,
@@ -141,7 +141,7 @@
         -1.227
       ]
     },
-    "surfaces": 113,
+    "surfaces": 108,
     "materials": 27,
     "normal_mapped_materials": 12,
     "embedded_1024_png": [
