@@ -26,6 +26,7 @@ var first_runs:=0
 var yaw:=0
 var paint:=0
 var style:="single"
+var far_corner:=Vector3.ZERO
 var nudge:=Vector3.ZERO
 var locked:=false
 var fixed:=Vector3.ZERO
@@ -447,6 +448,7 @@ func _place_preview()->void:
 		if first_recipe!="" and (first_recipe!=recipes.front() or first_runs>0):piece.recipe=first_recipe
 		if first_runs>0:piece.start_runs=first_runs
 		piece.pos+=nudge+Vector3.UP*_offset
+		far_corner=piece.pos
 		if anchor.is_empty():_active=[piece]
 		else:_active=w.hab.cell_range(anchor,piece.pos,style)
 		title=w.works.cards[kind].name
@@ -649,6 +651,10 @@ func apply()->void:
 	# The link strip already shows the live obstruction. A notification
 	# here would surface on top of the next valid terminal instead.
 	if tool=="link" and problem!="":return
+	if tool=="place" and not moving and style!="single" and kind in w.hab.catalog and kind!="hearth" and _active:
+		if anchor.is_empty():anchor=_active.front().duplicate()
+		else:w.book.SitePlans.Survey.pattern(w.book)
+		return
 	if problem!="":
 		# The stamp strip already names the current site or shortfall.
 		# A second message would resurface over the next valid anchor.
@@ -671,9 +677,6 @@ func apply()->void:
 					_cooldown=0.
 					w.report("Ramp estimate changed","Check the cost or reposition Hearth")
 					return
-			if tool=="place" and style!="single" and w.hab.catalog.has(kind) and anchor.is_empty():
-				anchor=_active[0].duplicate()
-				return
 			err=w.works.place(_active,remote,_wires)
 			if err=="":
 				_built=w.works.history.back().slice(0,_active.size())

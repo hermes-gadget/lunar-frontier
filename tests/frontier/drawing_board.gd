@@ -90,6 +90,8 @@ func _floor()->bool:
 	await close_pages()
 	await wait(8)
 	await pad(JOY_BUTTON_X)
+	if not verify(b.page=="outlines" and w.works.count("deck")==0,"Check row dimensions and price before spending"):return false
+	await pad(JOY_BUTTON_A)
 	await picture("21-built")
 	if not verify(w.works.count("deck")==n,"Install the projected row once"):return false
 	for part in kit._repeats:

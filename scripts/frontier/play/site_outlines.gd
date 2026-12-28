@@ -1,6 +1,8 @@
 extends MeshInstance3D
 ## A single locally cached line list. The unbuilt geometry is deliberately
 ## absent from physics, logistics, construction support and air volumes.
+var markers:=[]
+var expiry:=0
 var _version:=-1
 var _centre:=Vector3.INF
 var _lines:=ImmediateMesh.new()
@@ -24,12 +26,26 @@ func _line(a:Vector3,b:Vector3,c:Color)->void:
 		_lines.surface_set_color(c)
 		_lines.surface_add_vertex(v)
 
+func mark(points:Array)->void:
+	markers=points.duplicate()
+	expiry=Time.get_ticks_msec()+45000
+	_version=-1
+
 func update(works,centre:Vector3)->void:
-	if _version==works.revision and (not works.plans or _centre.distance_squared_to(centre)<256.):return
+	if markers and Time.get_ticks_msec()>expiry:
+		markers=[]
+		_version=-1
+	if _version==works.revision and ((not works.plans and not markers) or _centre.distance_squared_to(centre)<256.):return
 	_centre=centre
 	_version=works.revision
 	_active=false
 	_lines.clear_surfaces()
+	for pt:Vector3 in markers:
+		for axis in [Vector3.RIGHT,Vector3.BACK]:
+			for dy in [-1.,1.]:
+				var arm:Vector3=axis*.58+Vector3.UP*.58*dy
+				_line(pt-arm,pt+arm,Color("ff853e"))
+		_line(pt,pt+Vector3.UP*2.,Color("fffbb6"))
 	for plan in works.plans.values():
 		for i in plan.parts.size():
 			if i in plan.built:continue

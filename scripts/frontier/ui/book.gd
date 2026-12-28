@@ -905,7 +905,8 @@ func _research()->void:
 
 func invoke(id:String,aux:bool)->void:
 	if page=="outlines":
-		if not aux:SitePlans.invoke(self,id)
+		if aux and context.mode=="pattern":SitePlans.Survey.invoke(self,id,true)
+		elif not aux:SitePlans.invoke(self,id)
 		return
 	if page=="change":
 		if not aux:Change.invoke(self,id)

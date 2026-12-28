@@ -185,10 +185,11 @@ static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 	var edge:=p.x+width
 	var keys:=[]
 	var title:="Review" if kit.moving else "Mark site" if b.w.marking_home else "Place"
-	if kit.tool=="place" and kit.style!="single" and kit.kind in b.w.hab.catalog:
-		title="Set anchor" if kit.anchor.is_empty() else "Build"
+	var array:bool=kit.tool=="place" and kit.style!="single" and kit.kind in b.w.hab.catalog and kit.kind!="hearth"
+	if array:title="First corner" if kit.anchor.is_empty() else "Size & cost"
 	if kit.tool=="earth":title="Cut" if kit.kind in ["tunnel","dig"] else "Fill" if kit.kind=="fill" else "Grade"
 	if kit.installed:keys.append([input.hint("back"),kit.back_action()])
+	elif array:keys.append([input.hint("action"),title])
 	elif shortage:keys.append([input.hint("wheel")+" → "+("RS" if input.pad else "P"),"Plan parts"])
 	elif kit.tool in ["place","stamp","earth"]:keys.append([input.hint("action"),title])
 	match kit.tool:

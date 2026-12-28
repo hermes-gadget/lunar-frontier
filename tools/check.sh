@@ -43,13 +43,13 @@ frontier=(
     frontier/clasts frontier/shore_power frontier/crew_lift frontier/commission frontier/hearth_ledger frontier/seal_console frontier/return_walk
     frontier/interiors frontier/interiors_catalogue frontier/ice_grade frontier/jack_arc frontier/tyre_contacts frontier/lettering frontier/housing frontier/restart_bank
     frontier/cavern frontier/earth_access frontier/earth_rim frontier/gallery_chart frontier/route_changes frontier/line_fit frontier/rack frontier/collect frontier/track_log frontier/clearance
-    frontier/districts frontier/tern_power frontier/mix_stress frontier/roadheader frontier/rail_blocks frontier/rail_review frontier/mole_art
+    frontier/districts frontier/tern_power frontier/drive_stretch frontier/mix_stress frontier/roadheader frontier/rail_blocks frontier/rail_review frontier/mole_art
     frontier/return_freight frontier/road_clearance frontier/return_route frontier/freight_goal
     frontier/hopper frontier/hopper_run frontier/specimens frontier/lithology frontier/contact frontier/industrial_power frontier/drain frontier/case_salvage
     frontier/borer_art frontier/port_access frontier/supply_trace frontier/drawbar frontier/tow frontier/starting_recipe
     frontier/field_dial frontier/quick_build frontier/design_prints frontier/queue_relief frontier/field_console frontier/survey_channel
     frontier/mining_equipment
- frontier/visor_prompt frontier/hearth_entry frontier/craft_sources frontier/work_order frontier/factory_faults frontier/line_diagram frontier/relocation frontier/move_controls frontier/staged_plans frontier/alignment)
+ frontier/visor_prompt frontier/hearth_entry frontier/craft_sources frontier/work_order frontier/factory_faults frontier/line_diagram frontier/relocation frontier/move_controls frontier/staged_plans frontier/alignment frontier/outline_controls frontier/site_surveys frontier/survey_controls)
 if [[ "${1:-}" == "--frontier" ]]; then
     set -- "${frontier[@]}"
 elif (($#==0)); then

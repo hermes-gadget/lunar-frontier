@@ -313,13 +313,19 @@ func unsupported_without(removed:Dictionary)->bool:
 		safe[start.id]=true
 	return false
 
-func cell_range(piece:Dictionary,end:Vector3,mode:="line")->Array:
+func cell_span(piece:Dictionary)->Vector3:
 	var size:=dims(piece)
 	var span:=Vector3(maxf(size.x,1),4,maxf(size.z,1))
 	var wall:=shape(piece) in ["wall","rail"]
 	if wall:
 		span.x=maxf(size.x,size.z)
 		span.z=span.x
+	return span
+
+func cell_count(piece:Dictionary,end:Vector3,mode:String)->Vector3i:
+	var size:=dims(piece)
+	var span:=cell_span(piece)
+	var wall:=shape(piece) in ["wall","rail"]
 	var n:=Vector3i(((end-piece.pos)/span).round().clamp(Vector3.ONE*-31,Vector3.ONE*31))
 	if mode=="line":
 		if wall:
@@ -327,6 +333,12 @@ func cell_range(piece:Dictionary,end:Vector3,mode:="line")->Array:
 			else:n.x=0
 		if absi(n.x)>=absi(n.z):n.z=0
 		else:n.x=0
+	return Vector3i(n.x,0,n.z)
+
+func cell_range(piece:Dictionary,end:Vector3,mode:="line")->Array:
+	var n:=cell_count(piece,end,mode)
+	var span:=cell_span(piece)
+	var wall:=shape(piece) in ["wall","rail"]
 	var out:=[]
 	var nx:=absi(n.x)+1
 	var nz:=absi(n.z)+1

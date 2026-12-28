@@ -80,6 +80,11 @@ func exercise():
 	verify(w.career.objective(w)=="Parts ready","Ready for the actual selected machine")
 	w.job_design=""
 	w.job_part=""
+	var temporary:int=w.next_id
+	verify(w.net.add(temporary,"digger",Vector3(50.,0.,10.),0.,"ore"),"Commission an iron miner")
+	w.career.refresh(w)
+	verify(w.career.objective(w)=="Power the iron miner","No seam search after placing an iron miner")
+	w.net.remove(temporary)
 	w.pilot.preferred="ore"
 	w.wheel.seam=true
 	w.scan()

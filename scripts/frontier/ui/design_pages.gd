@@ -280,6 +280,12 @@ func _tools(b)->void:
 		if k=="isolate" and is_inf(w.hab_view._cut):action="Isolate floor"
 		b.row(k,label,props[k],"",action,"Clear" if k=="filter" else "Reset")
 	if kit.tool in ["place","stamp"] and not kit.moving and not w.marking_home and w.era()>=1 and (kit.tool=="stamp" or kit.kind in w.hab.catalog or kit.kind in w.net.cards):
+		for p in kit._active:
+			if p.kind not in w.hab.catalog:continue
+			if w.hab.shape(p)=="floor":
+				b.row("supports","Footings","Check supports and grading","Price jacks for unsupported deck panels. Preview cut and fill as a separate operation.","Survey")
+			b.row("air","Seal analysis","Vacuum by default","Show gaps and compare life support loads without replacing any panels.","Inspect")
+			break
 		b.row("trace","Save outline","Build later in sections","Save this position without spending materials. Add pieces or routes and build from the Design library.","Review")
 	b.row("reset","Reset tool","Restore defaults","Clear offsets and the section cut. Restore default pattern, paint, line and excavation settings. Installed pieces are unaffected.","Reset tool")
 
@@ -489,6 +495,9 @@ func invoke(b,k:String,aux:bool)->void:
 			elif k=="first_runs":
 				kit.first_runs=0 if aux else mini(kit.first_runs+1,9999)
 			elif k=="filter" and not aux:b.child("filter",{"kind":kit.kind})
+			elif k in ["air","supports"]:
+				if kit._active:b.SitePlans.Survey.study(b,k,kit._active,kit._wires,kit.remote)
+				else:b.tip("Aim at a structure first")
 			elif k=="trace":b.SitePlans.begin(b)
 			elif k=="repeat":
 				kit.repeat_build=not kit.repeat_build
