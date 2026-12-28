@@ -798,11 +798,26 @@ func _front_pt(plate:Rect2,key:String)->Vector2:
 	var d:=_front_fit(plate)
 	return d.position+d.size*a
 
+var _die_prev:Dictionary={}
+var _die_closed_until:Dictionary={}
+
+func _die_closed(m:Dictionary)->bool:
+	# Completion latch: the cycle wrap (progress high -> 0 as the output registers)
+	# holds the die closed for a short paint window.
+	return Engine.get_process_frames()<int(_die_closed_until.get(int(m.get("id",0)),0))
+
 func _die_spacing(m:Dictionary)->float:
 	# Registered travel: open 26 U, closing linearly with cycle progress to 10 U;
 	# a held cycle keeps its progress, so the die holds its position.
-	if bool(m.running) or float(m.progress)>0.:
-		return lerpf(26.,10.,clampf(float(m.progress),0.,1.))
+	var id:int=int(m.get("id",0))
+	var p:float=clampf(float(m.progress),0.,1.)
+	var prev:float=float(_die_prev.get(id,0.))
+	if prev>0.9 and p<0.5:
+		_die_closed_until[id]=Engine.get_process_frames()+30
+	_die_prev[id]=p
+	if _die_closed(m):return 10.
+	if bool(m.running) or p>0.:
+		return lerpf(26.,10.,p)
 	return 26.
 
 func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:int,compact:bool,hits:bool,tex:Texture2D)->void:
@@ -820,7 +835,7 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	b.draw_rect(Rect2(die_p.x-12.,die_p.y-5.,24.,10.),Color("26353b"))
 	b.draw_rect(Rect2(mov_p.x-12.,die_p.y-spacing-5.,24.,10.),Color("26353b"))
 	# Ivory notch under the moving block meets the fixed-block witness at closure.
-	var closed_enough:bool=spacing<=12.
+	var closed_enough:bool=_die_closed(m)
 	b.draw_rect(Rect2(die_p.x-2.,die_p.y-5.,4.,2.),Color("d9d7cb"))
 	b.draw_rect(Rect2(die_p.x-2.,die_p.y-spacing+3.,4.,2.),Color("f7f5ec") if closed_enough else Color("5a6764"))
 	var br_p:=_front_pt(plate,"breaker")
