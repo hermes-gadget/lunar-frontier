@@ -78,8 +78,18 @@ def play(launcher, out, mode="eva", compatibility=False):
 
     def in_menu():
         frame = picture()
-        return sum(min(frame[i:i+3]) > 170 and (i // 3) % 96 > 39
-                   for i in range(0, len(frame), 3)) > 820
+        if sum(min(frame[i:i+3]) > 170 and (i // 3) % 96 > 39
+               for i in range(0, len(frame), 3)) > 820:
+            return True
+        # Craft covers the screen with a dark workbench and a bright action.
+        # The visor also uses graphite. Require both a broad continuous panel
+        # and the action in the lower right before accepting the bench.
+        pixels = list(zip(frame[0::3], frame[1::3], frame[2::3]))
+        panel = sum(17 < r < 42 and 25 < g < 49 and 27 < b < 53 and b > g > r + 4
+                    for r, g, b in pixels)
+        action = sum(r > 205 and 83 < g < 178 and b < 105
+                     for i, (r, g, b) in enumerate(pixels) if i % 96 > 68 and i // 96 > 38)
+        return panel > 2400 and action > 8
 
     def shot(tag):
         target = out / f"{tag}.png"
@@ -103,13 +113,15 @@ def play(launcher, out, mode="eva", compatibility=False):
         raise RuntimeError(f"Timeout during {description}")
 
     def fly():
-        # Spaceport is the last desk entry. Launch follows the pad selector.
+        # The second Orders row reviews the active flight. A cleared
+        # checklist focuses Ground service, which opens launch authorisation.
         actions("Tab", delay=3.)
         wait_for(in_menu, "desk", 55)
-        actions("Up", delay=2.)
+        actions("Down", delay=2.)
         shot("desk")
         actions("Return", delay=3.)
-        actions("Down", delay=2.)
+        shot("checklist")
+        actions("Return", delay=3.)
         shot("authorise")
         prior = {p: p.stat().st_mtime_ns for p in save.parent.glob("auto*.lfc")}
         actions("Return")
