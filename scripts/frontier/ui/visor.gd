@@ -558,21 +558,21 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 		section="design"
 	elif not top and w.work.tool=="link":
 		icon=w.work.kind
-	var keywidth:=maxf(48.,measure(lead,21,strong)+22.)+14. if lead!="" else 0.
+	var keywidth:=maxf(54.,measure(lead,25,strong)+24.)+16. if lead!="" else 0.
 	var symbol:=65. if icon!="" else 0.
 	var strip:=symbol+keywidth+44.
-	var width:=minf(span.x-2.*gutter,maxf(330,maxf(measure(label,23,strong),measure(detail,20))+strip))
+	var width:=minf(span.x-2.*gutter,maxf(360,maxf(measure(label,27,strong),measure(detail,24))+strip))
 	var lines:=PackedStringArray()
 	if detail!="":
-		if measure(detail,20)<=width-strip:lines.append(detail)
+		if measure(detail,24)<=width-strip:lines.append(detail)
 		else:
 			var key:=str(roundi(width-strip))+"|"+detail
 			if not _text_lines.has(key):
 				if _text_lines.size()>64:_text_lines.clear()
-				_text_lines[key]=wrap_text(detail,20,width-strip)
+				_text_lines[key]=wrap_text(detail,24,width-strip)
 			lines=_text_lines[key]
-	var extra:=maxi(0,mini(lines.size(),3)-1)*25
-	var box:=Rect2(center.x-width*.5,y if top else y-extra,width,84+extra if detail!="" else 58)
+	var extra:=maxi(0,mini(lines.size(),3)-1)*29
+	var box:=Rect2(center.x-width*.5,y if top else y-extra,width,98+extra if detail!="" else 68)
 	# Urgent notices take the upper-right corner instead of the aim.
 	if corner:box.position=Vector2(span.x-34.-width,30.)
 	_windows.append(box)
@@ -580,9 +580,9 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	_plaque(box,Color("10191ff5"))
 	var p:=box.position+Vector2(22,27)
 	if lead!="":
-		var keybox:=Rect2(p.x-7,box.get_center().y-20,keywidth-14.,40)
+		var keybox:=Rect2(p.x-7,box.get_center().y-23,keywidth-16.,46)
 		_plaque(keybox,CERAMIC,6.,false)
-		copy(keybox.get_center(),lead,21,ENAMEL,strong,.5)
+		copy(keybox.get_center(),lead,25,ENAMEL,strong,.5)
 		p.x+=keywidth
 	if icon!="":
 		var tile:=Rect2(p.x-4,box.get_center().y-27,54,54)
@@ -593,10 +593,10 @@ func _prompt(label:String,detail:String,ink:Color,y:float,corner:=false)->void:
 	if not lead and not icon:
 		draw_rect(Rect2(box.position.x+6,box.position.y+10,4,box.size.y-26),ink)
 		draw_rect(Rect2(box.position.x+6,box.end.y-12,4,4),ink)
-	clipped(p,label,23,width-strip,ink,strong)
+	clipped(p,label,27,width-strip,ink,strong)
 	for i in mini(lines.size(),3):
 		var row:=lines[i] if i<2 or lines.size()<=3 else " ".join(lines.slice(2))
-		clipped(p+Vector2(0,32+25*i),row,20,width-strip,TEXT)
+		clipped(p+Vector2(0,38+29*i),row,24,width-strip,TEXT)
 
 func _trailer_image()->void:
 	# The cab's screen sits below the horizon and can be cropped as pitch
@@ -668,7 +668,7 @@ func _draw()->void:
 	# Protect the secondary type on sub-630-line windows. The player's
 	# scale and our ordinary narrow-window fit still apply independently.
 	var screen_height:=size.y*get_viewport().get_final_transform().y.length()
-	layout(Vector2(1450,920),clampf(630./maxf(1.,screen_height),1.,1.17))
+	layout(Vector2(1450,864),clampf(630./maxf(1.,screen_height),1.,1.25))
 	if w.descent>0.:
 		_approach()
 		return
@@ -724,7 +724,7 @@ func _draw()->void:
 		_prompt(w.controls.hint("slow")+"   Duck under "+line,"Hold Precision and walk forward",warn,dock-90)
 	elif w.prompt!="" and not seated:
 		# The one contextual action sits just under the aim, not in the dock.
-		_prompt(w.prompt,w.detail,PAPER,center.y+126.)
+		_prompt(w.prompt,w.detail,PAPER,center.y+215.)
 	elif w.actor.tucked and on_foot:
 		_prompt("Knees tucked","Move clear before standing",PAPER,dock-90)
 	elif w.actor.crouched and on_foot:
