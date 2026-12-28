@@ -762,29 +762,36 @@ func _zone_rows(bk,box:Rect2,block:Dictionary,index:int,wide:bool)->void:
 
 
 const FRONT_ANCHORS:={
-	"feed_throat":Vector2(.50,.79),
-	"fixed_die":Vector2(.50,.66),
-	"moving_die":Vector2(.50,.60),
-	"output_tray":Vector2(.50,.73),
-	"mains":Vector2(.86,.80),
-	"breaker":Vector2(.88,.62),
-	"heat_fins":Vector2(.50,.30),
-	"catch_left":Vector2(.10,.12),
-	"catch_right":Vector2(.90,.12)
+	"feed_throat":Vector2(.34,.30),
+	"fixed_die":Vector2(.50,.52),
+	"moving_die":Vector2(.50,.47),
+	"output_tray":Vector2(.50,.86),
+	"mains":Vector2(.82,.80),
+	"breaker":Vector2(.82,.68),
+	"heat_fins":Vector2(.50,.22),
+	"catch_left":Vector2(.08,.12),
+	"catch_right":Vector2(.92,.12)
 }
+const FRONT_PIXELS:=Vector2(1864.,1794.)
+
+func _front_fit(plate:Rect2)->Rect2:
+	# Aspect-fit rect of the front render inside the paper plate (shared by the
+	# drawing, anchors, regions, cues and the wide label leaders).
+	var pad:=maxf(8.,minf(plate.size.x,plate.size.y)*0.04)
+	var avail:=Rect2(plate.position+Vector2(pad,pad),plate.size-Vector2(pad*2.,pad*2.))
+	var ts:=minf(avail.size.x/FRONT_PIXELS.x,avail.size.y/FRONT_PIXELS.y)
+	var dst_size:=FRONT_PIXELS*ts
+	return Rect2(avail.position+(avail.size-dst_size)*0.5,dst_size)
 
 func _front_pt(plate:Rect2,key:String)->Vector2:
 	var a:Vector2=FRONT_ANCHORS.get(key,Vector2(.5,.5))
-	return Vector2(plate.position.x+plate.size.x*a.x,plate.position.y+plate.size.y*a.y)
+	var d:=_front_fit(plate)
+	return d.position+d.size*a
 
 func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:int,compact:bool,hits:bool,tex:Texture2D)->void:
 	# Aspect-fit original straight-on faceplate render (assets/plates/press_front.png),
 	# with anchors and state cues (dies, breaker, tray, heat) mapped by normalised position.
-	var pad:=maxf(8.,minf(plate.size.x,plate.size.y)*0.04)
-	var avail:=Rect2(plate.position+Vector2(pad,pad),plate.size-Vector2(pad*2.,pad*2.))
-	var ts:=minf(avail.size.x/float(tex.get_width()),avail.size.y/float(tex.get_height()))
-	var dst_size:=Vector2(tex.get_width()*ts,tex.get_height()*ts)
-	var dst:=Rect2(avail.position+(avail.size-dst_size)*0.5,dst_size)
+	var dst:=_front_fit(plate)
 	b.draw_texture_rect_region(tex,dst,Rect2(Vector2.ZERO,tex.get_size()),Color(1,1,1,1))
 	# --- state cues drawn over the render at their anchors
 	var running:bool=bool(m.running) and bool(m.powered)
@@ -796,12 +803,20 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	b.draw_rect(Rect2(br_p.x-16.,br_p.y-9.,32.,18.),Color("1b2a30"))
 	b.draw_rect(Rect2(br_p.x-11.,br_p.y-(7. if m.enabled else -3.),22.,5.),Color("d9d7cb") if m.enabled else Color("c96a4a"))
 	var tray_p:=_front_pt(plate,"output_tray")
-	var fill:float=clampf(float(m.get("tray_level",0.45 if running else 0.1)),0.06,1.)
+	var out_k:String=""
+	for k in recipe.get("outputs",{}):
+		out_k=str(k)
+		break
+	var fill:float=0.06
+	if out_k!="":
+		fill=clampf(float(m.stock.get(out_k,0))/maxf(1.,float(recipe.outputs[out_k])),0.06,1.)
+	elif running:fill=0.35
 	b.draw_rect(Rect2(tray_p.x-34.,tray_p.y+18.,68.,12.),Color("1b2a30"))
 	b.draw_rect(Rect2(tray_p.x-31.,tray_p.y+21.,62.*fill,6.),Color("a3b1b4"))
 	var heat_p:=_front_pt(plate,"heat_fins")
+	var hot_frac:=clampf((float(m.heat)-20.)/60.,0.,1.)
 	for i in 5:
-		var lit:bool=running and i<(2+int(round(clampf(float(m.get("duty",0.5)),0.,1.)*3.)))
+		var lit:bool=bool(m.powered) and i<int(round(hot_frac*5.))
 		b.draw_rect(Rect2(heat_p.x-25.+i*11.,heat_p.y-6.,6.,12.),Color("f0a04a") if lit else Color("4f5d5c"))
 	# --- four zone regions anchored on the plate
 	var keys:=["feed_throat","fixed_die","output_tray","mains"]
