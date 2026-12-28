@@ -121,8 +121,20 @@ func mine(k:String,amount:int):
 func craft(k:String,count:int):
 	await tap(KEY_C)
 	if k in ["cell","liner","cartridge","regulator"]:await tap(KEY_E)
-	for i in range(count-1):await tap(KEY_RIGHT)
-	if not await pick("field_"+k):return false
+	# Select the recipe, then set its run count exactly: the opening quote is
+	# the useful quantity for the job, not one run.
+	for i in w.book.rows.size():
+		if w.book.rows[i].id=="field_"+k:
+			w.book.choose(i)
+			break
+	for i in 40:
+		if w.book.quantity()<=count:break
+		await tap(KEY_LEFT)
+	for i in 40:
+		if w.book.quantity()>=count:break
+		await tap(KEY_RIGHT)
+	await wait(4)
+	await tap(KEY_ENTER)
 	if not verify(not w.ops.forge.is_empty(),"Fabrication of "+k+" "+w.book.message):return false
 	if k=="frame":await capture("13-making-frames")
 	await tap(KEY_ESCAPE)

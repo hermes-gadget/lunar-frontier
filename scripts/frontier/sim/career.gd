@@ -214,10 +214,15 @@ func checks(w:Node)->Array:
 	_checks=[]
 	match era:
 		0:
-			_line("Mine a hand sample",counts.get("samples",0)>0,"Scan iron breccia, basalt or silica","sample")
-			_line("Make a structural part",counts.get("crafted",0)>0,"Use the portable fabricator","craft")
-			_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
-			_line("Step into breathable air",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber","lock")
+			var placed:bool=w.works.count("hearth")>0
+			var iron:bool=counts.get("samples",0)>0 or counts.get("crafted",0)>0 or w.pilot.cargo.get("ore",0)>0
+			if not iron and not placed:_line("Build your first shelter",false,"The pod is spent. Find level ground with a clear ramp approach.","hearth")
+			_line("Find iron breccia",iron,w.controls.hint("survey")+"   Scan for iron breccia","sample")
+			if counts.get("crafted",0)==0 and w.pilot.cargo.get("ore",0)>=2:_line("You can craft a frame",false,"C   Structural frame","craft")
+			_line("Craft a structural frame",counts.get("crafted",0)>0,"Use the portable fabricator","craft")
+			_line("Place Hearth",placed,"Set the Hearth on level ground with a clear ramp approach","hearth")
+			if placed:_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
+			_line("Enter home",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber","lock")
 		1:
 			_line("Power an ore mine",w.net.produced.get("ore",0)>=EXTRACTION[era].ore,"Use a surface miner on an industrial seam","mine/ore")
 			_progress("Press structural frames",w.net.produced.get("frame",0),12,"","make/press")
