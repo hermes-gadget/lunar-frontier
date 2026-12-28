@@ -116,6 +116,17 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 					effect()
 				elif sid.begins_with("next/"):_next_route(sid.substr(5))
 		return
+	if page=="orders" and id=="":
+		var e1:Dictionary=current()
+		if not e1.is_empty() and not detail_focus>=0:
+			if e1.details.get("tool",false):
+				_next_route("compare")
+				return
+			var st1:Array=ProgrammeView.next_stops(self,e1)
+			if not st1.is_empty():
+				detail_focus=0
+				effect()
+				return
 	if page=="orders" and id.begins_with("compare/"):
 		_next_route("compare")
 		return
