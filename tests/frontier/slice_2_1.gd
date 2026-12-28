@@ -51,11 +51,22 @@ func exercise():
 	await capture("03c3-craft-contact")
 	await wait(220)
 	await capture("03c2-craft-midstroke")
+	# Move to the Batch tab before the last run lands: its receipt must stay put.
+	await tap(KEY_E)
+	await wait(4)
+	await tap(KEY_E)
+	await wait(4)
+	await tap(KEY_E)
+	await wait(4)
 	for i in 1600:
 		if not w.ops.receipt.is_empty():break
 		await wait(1)
-	await capture("03e-craft-receipt")
-	# One Confirm reviews the receipt; nothing is spent and the quote returns.
+	await capture("03e-batch-contact")
+	for i in 40:
+		if not w.ops.strike>0.:break
+		await wait(1)
+	await capture("03e2-batch-released")
+	# Confirm on the Batch receipt returns to the recipes and never spends.
 	await tap(KEY_ENTER)
 	await wait(8)
 	await capture("03f-craft-reviewed")
@@ -83,12 +94,29 @@ func exercise():
 	await capture("03i-craft-seals-quote")
 	await tap(KEY_ENTER)
 	await wait(8)
+	await tap(KEY_E)
+	await wait(4)
+	await tap(KEY_E)
+	await wait(4)
+	await tap(KEY_E)
+	await wait(4)
 	for i in 900:
 		if not w.ops.receipt.is_empty():break
 		await wait(1)
-	await capture("03j-craft-seals-receipt")
+	await capture("03j-batch-seals-contact")
+	for i in 40:
+		if not w.ops.strike>0.:break
+		await wait(1)
+	await capture("03j2-batch-seals-released")
+	await tap(KEY_ENTER)
+	await wait(8)
+	await capture("03j3-batch-seals-destination")
 	# A single run: its only strike lands as the receipt settles.
 	w.pilot.cargo={"ore":2}
+	await tap(KEY_ESCAPE)
+	await wait(4)
+	await tap(KEY_C)
+	await wait(8)
 	w.book.change_tab(1)
 	await wait(4)
 	for i in w.book.rows.size():

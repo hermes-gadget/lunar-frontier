@@ -142,4 +142,19 @@ func exercise():
 	await wait(6)
 	if not verify(w.pilot.preferred=="ore" and not b.visible and w.ops.forge.is_empty() and w.pilot.cargo.get("ore",0)==ore_before_scan,"Confirm on a shortage scans, never buys"):
 		finish();return
+	# Batch tab: the receipt is a real row, persists, and Confirm reaches its destination.
+	w.pilot.cargo={"ore":6}
+	b.open("craft",{})
+	await wait(4)
+	w.ops.craft("field_frame",2)
+	w.ops.step(1000.)
+	b.change_tab(3)
+	b.rebuild(false)
+	if not verify(b.tab==3 and b.current().id=="receipt" and b.current().verb=="Return to recipes","Batch tab keeps the finished receipt as a row"):
+		finish();return
+	var ore_b:int=w.pilot.cargo.get("ore",0)
+	b.accept("")
+	await wait(8)
+	if not verify(w.ops.receipt.is_empty() and b.page=="craft" and b.tab==0 and w.pilot.cargo.get("ore",0)==ore_b and w.ops.forge.is_empty(),"Confirm on the batch receipt returns to recipes without spending"):
+		finish();return
 	finish()

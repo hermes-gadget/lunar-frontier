@@ -336,17 +336,21 @@ static func _batch(b,w:Node,area:Rect2)->void:
 	if e.is_empty():return
 	if e.id=="idle" or w.ops.forge.is_empty():
 		var paid_out:String=w.ops.receipt.get("key","")
-		if paid_out!="" and w.ops.strike>0. and w.ops.strike_key==paid_out and w.net.recipes.has(paid_out):
-			# The last strike still holds on the Batch tab after the tool empties.
+		if paid_out!="" and w.net.recipes.has(paid_out):
+			# The batch receipt stays on this tab until it is acknowledged; only
+			# the ram's position is timed (contact, then lift).
 			var rr:Dictionary=w.net.recipes[paid_out]
 			var rpart:String=rr.outputs.keys()[0]
+			var rn:int=int(w.ops.receipt.get("n",1))
 			var rail_y:float=area.position.y+area.size.y*.50
+			var hold:bool=w.ops.strike>0. and w.ops.strike_key==paid_out
 			_rail(b,area.position.x,area.end.x,rail_y)
-			_die(b,Vector2((area.position.x+area.end.x)*.5,rail_y),1.,int(w.ops.receipt.get("n",1)),"%d %s · %d s per run"%[rr.outputs[rpart],w.item(rpart).to_lower()+("s" if rr.outputs[rpart]>1 else ""),ceili(rr.seconds)])
+			_die(b,Vector2((area.position.x+area.end.x)*.5,rail_y),1. if hold else 0.,rn,"%d %s · %d s per run"%[rr.outputs[rpart],w.item(rpart).to_lower()+("s" if rr.outputs[rpart]>1 else ""),ceili(rr.seconds)])
 			Art.specimen(b,rpart,Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y-96.),186.)
 			b.copy(Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y+22.),rr.name,22,TEXT,b.strong,.5)
-			D.fit(b,Vector2(area.position.x,rail_y+92.),"Batch complete   ·   %d of %d runs delivered"%[int(w.ops.receipt.get("n",1)),int(w.ops.receipt.get("n",1))],28,area.size.x*.66,RUN,b.strong)
-			_action(b,Rect2(area.end.x-minf(340.,area.size.x*.26),area.end.y-64.,minf(340.,area.size.x*.26),64.),"apply","Return to recipes",true)
+			D.fit(b,Vector2(area.position.x,rail_y+92.),"Batch complete   ·   %d of %d runs delivered"%[rn,rn],28,area.size.x*.66,RUN,b.strong)
+			D.fit(b,Vector2(area.position.x,rail_y+126.),"%d %s added to Pack"%[rn*rr.outputs[rpart],w.item(rpart).to_lower()+("s" if rn*rr.outputs[rpart]>1 else "")],22,area.size.x*.66,TEXT)
+			_action(b,Rect2(area.end.x-minf(360.,area.size.x*.28),area.end.y-64.,minf(360.,area.size.x*.28),64.),"apply","Return to Build" if _satisfied(w,rpart) else "Return to recipes",true)
 			return
 		D.fit(b,Vector2(area.position.x,area.position.y+80.),"No batch running",40,area.size.x*.6,CERAMIC,D.TITLE)
 		b.copy(Vector2(area.position.x,area.position.y+134.),"Nothing is in the suit fabricator. Choose a recipe to begin.",24,SECOND)

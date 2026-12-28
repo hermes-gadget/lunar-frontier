@@ -311,7 +311,15 @@ func populate(b)->void:
 			# still valid; a deliberate adjust replaces this default.
 			if not b.context.has("n"):b.context.n=_useful_runs(w,b)
 			if b.tab==3:
-				if w.ops.forge.is_empty():b.row("idle","Ready","No batch running","Choose a field process to begin crafting.","")
+				if w.ops.forge.is_empty() and not w.ops.receipt.is_empty() and w.net.recipes.has(w.ops.receipt.get("key","")):
+					# A finished batch is a real row here so Confirm reaches its
+					# own destination: Build when the part completes the job,
+					# otherwise back to the recipes.
+					var rr:Dictionary=w.net.recipes[w.ops.receipt.key]
+					var rpart:String=rr.outputs.keys()[0]
+					var rn:int=int(w.ops.receipt.get("n",1))
+					b.row("receipt",rr.name,"Batch complete","%d of %d runs delivered\n%d added to Pack"%[rn,rn,rn*rr.outputs[rpart]],"Return to Build" if _satisfied(w,rpart) else "Return to recipes","","COMPLETE",b.OKAY,{"craft_op":"receipt"})
+				elif w.ops.forge.is_empty():b.row("idle","Ready","No batch running","Choose a field process to begin crafting.","")
 				else:
 					var f:Dictionary=w.ops.forge
 					var recipe:Dictionary=w.net.recipes[f.key]
@@ -358,6 +366,10 @@ func populate(b)->void:
 				var op:String="batch" if busy else "make"
 				var bound_n:int=active.get("total",1) if in_progress else b.quantity()
 				b.row(r.id,r.name,note,desc,"Fabricate" if not busy else "Current batch","Scan input" if not in_progress else "",tag,colour,{"craft_op":op,"n":bound_n,"short":not missing.is_empty()})
+
+static func _satisfied(w,part:String)->bool:
+	var need:int=w.works.cards.hearth.cost.get(part,0) if w.works.cards.has("hearth") else 0
+	return need>0 and not w.works.count("hearth") and w.pilot.cargo.get(part,0)>=need
 
 static func _scan(b,w,recipe:Dictionary,missing:Dictionary)->void:
 	var key:String=recipe.inputs.keys()[0] if missing.is_empty() else missing.keys()[0]
@@ -438,9 +450,14 @@ func invoke(b,k:String,aux:bool)->void:
 				var out:String=w.net.recipes[rec.key].outputs.keys()[0]
 				var need:int=w.works.cards.hearth.cost.get(out,0)
 				done=need>0 and w.pilot.cargo.get(out,0)>=need
+			var was_batch:bool=b.tab==3
 			w.ops.receipt={}
 			b.context.erase("n")
 			if done:b.child("build")
+			elif was_batch:
+				# "Return to recipes" really switches tabs.
+				b.tab=0
+				b.rebuild(false)
 			else:b.rebuild(false)
 			return
 		if k=="batch":
