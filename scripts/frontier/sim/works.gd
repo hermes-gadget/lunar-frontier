@@ -8,6 +8,7 @@ const MiningKit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
 const Retrofit:=preload("res://scripts/frontier/hab/retrofit.gd")
 const Approach:=preload("res://scripts/frontier/hab/approach.gd")
+const Relocation:=preload("res://scripts/frontier/sim/relocation.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const LINKS:=["belt","lift","pipe","power"]
 const COMMISSION:={"fission":16.0,"pad":24.0}
@@ -26,6 +27,7 @@ var revision:=0
 var source_names:={}
 var blocked:=""
 var _design:=Design.new()
+var _moves:=Relocation.new()
 
 func setup(owner:Node)->void:
 	w=owner
@@ -314,7 +316,7 @@ func landing_cost(piece:Dictionary)->Dictionary:
 	var sections:=Approach.sections(Approach.end(w.hab,piece))
 	return {"plate":sections} if sections else {}
 
-func check(piece:Dictionary,extra:Array=[])->String:
+func check(piece:Dictionary,extra:Array=[],moving:=0)->String:
 	var kind:String=piece.kind
 	if not cards.has(kind) or cards[kind].era>w.era():return "Technology locked"
 	var pos:Vector3=piece.pos
@@ -355,6 +357,7 @@ func check(piece:Dictionary,extra:Array=[])->String:
 			var issue:String=w.freight.check(piece)
 			if issue!="":return issue
 	for q in sites.values():
+		if moving and q.id==moving:continue
 		if absf(q.pos.x-pos.x)>=54 or absf(q.pos.z-pos.z)>=54:continue
 		if _blocked(piece,q):return "Overlaps "+str(cards[q.kind].name)
 		if _access(piece,bounds,q):return Approach.KEEP
@@ -362,6 +365,15 @@ func check(piece:Dictionary,extra:Array=[])->String:
 		if _blocked(piece,q):return "Overlap in selection"
 		if _access(piece,bounds,q):return Approach.KEEP
 	return ""
+
+func can_relocate(id:int)->String:
+	return Relocation.issue(w,id)
+
+func move_quote(id:int,piece:Dictionary)->Dictionary:
+	return _moves.preview(w,id,piece)
+
+func relocate(offer:Dictionary)->String:
+	return _moves.commit(w,offer)
 
 func _validate_layout(parts:Array,remote:int)->String:
 	if parts.is_empty():return "Choose a design"
