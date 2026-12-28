@@ -104,7 +104,7 @@ static func _goods(b,r:Rect2,label:String,contents:Dictionary,stock:Dictionary={
 	# Mars cargo floor: rows are 82 U when there is room, never squeezed below
 	# what their contents need (no overlap between names, counts and rails).
 	var avail:float=maxf(1.,r.size.y-45.)
-	var h:float=minf(82.,avail/float(maxi(1,contents.size())))
+	var h:float=clampf(avail/float(maxi(1,contents.size())),60.,110.)
 	for i in contents.size():
 		var key:String=contents.keys()[i]
 		var line:=Rect2(r.position+Vector2.DOWN*(45.+h*i),Vector2(r.size.x,h))
@@ -116,7 +116,7 @@ static func _goods(b,r:Rect2,label:String,contents:Dictionary,stock:Dictionary={
 		var target:int=contents[key]
 		var at:=p+Vector2(side*.5+12.,-8. if show_count else 0.)
 		var span:=line.end.x-at.x
-		var tone:=D.GREEN if show_count and n>=target else D.RED
+		var tone:=D.INK
 		var count:="%d / %d"%[n,target] if show_count else "× %d"%target
 		var figure:float=minf(span*.37,b.measure(count,26,D.TITLE)+7.)
 		var width:=span-figure-8.
@@ -128,7 +128,7 @@ static func _goods(b,r:Rect2,label:String,contents:Dictionary,stock:Dictionary={
 			for j in lines.size():
 				D.fit(b,at+Vector2.DOWN*24.*(j-(lines.size()-1)*.5),lines[j],22,width,D.INK,b.strong)
 		D.fit(b,Vector2(line.end.x,at.y),count,26,figure,tone,D.TITLE,1.)
-		if show_count and h>=68.:F.band(b,Rect2(at+Vector2.DOWN*(h*.5-14.),Vector2(span,8.)),float(n)/target,tone)
+		if show_count:F.band(b,Rect2(at+Vector2.DOWN*(h*.5-14.),Vector2(span,8.)),float(n)/target,D.INK)
 
 static func _load(b,r:Rect2,design:String,label:String,parts:Dictionary,stock:Dictionary={},show_count:=false)->void:
 	var side:=minf(r.size.y-41.,r.size.x*.4)

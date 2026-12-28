@@ -223,6 +223,19 @@ func power_block(w)->void:
 		b.powerinst.page_track("load",1)
 		await wait(6)
 		verify(int(b.powerinst._tp.get("load",0))==pbefore+1,"Track pager advances and holds (reveal does not undo it)")
+		# With a member focused, paging away must hold the new page across frames.
+		var mid_focus:String="p/pick/"+str(load_id)
+		if b.powerinst._stops.has(mid_focus):
+			b.powerinst._focus_id=mid_focus
+			b.powerinst._focus=b.powerinst._stops.find(mid_focus)
+			await wait(4)
+			var pre2:int=int(b.powerinst._tp.get("load",0))
+			b.powerinst.page_track("load",1)
+			await wait(6)
+			await wait(4)
+			verify(int(b.powerinst._tp.get("load",0))==pre2+1,"Focused member paging holds after reveal (%d -> %d)"%[pre2,int(b.powerinst._tp.get("load",0))])
+			b.powerinst.page_track("load",-1)
+			await wait(4)
 		b.powerinst.page_track("load",-1)
 		await wait(4)
 	# Cursor stepping and plot click.
@@ -324,6 +337,14 @@ func orders_block(w)->void:
 	await capture("07b-orders-tool-focus")
 	b.move_focus(Vector2i.RIGHT)
 	verify(b.detail_focus==0,"Right enters the Compare stop on the tool row")
+	# Haul row is one hit: no nested compare/ child target.
+	var extra_hits:=0
+	var has_row:=false
+	for ar in b.areas:
+		var aid:String=str(ar.get("id",""))
+		if aid.begins_with("compare/"):extra_hits+=1
+		if aid=="row/"+str(b.rows[tool].id):has_row=true
+	verify(extra_hits==0 and has_row,"Haul row exposes one hit only")
 	b.accept("")
 	await wait(10)
 	if verify(b.page=="haul","Compare opens Haul estimate"):
@@ -381,7 +402,22 @@ func orders_block(w)->void:
 	await wait(8)
 	verify(b.page=="orders","Back returns to Orders from the lane route")
 	verify(b.current().details.has("primary"),"Lane stays on the selected objective")
-	b.accept("next/build")
+	var rids:Array=[]
+	for rt in rlist:rids.append("next/"+str(rt.id))
+	if rids.size()>=2:
+		b.detail_focus=b.detail_focus  # lane focus already reset by Back below
+	var build_stop:int=stops.find("next/build")
+	if build_stop>=0 and b.detail_focus==-1:
+		b.detail_focus=build_stop
+		b.move_focus(Vector2i.LEFT)
+		verify(b.detail_focus==-1,"Left at the first route (Build) returns to the index")
+		var pack_stop:int=stops.find("next/pack")
+		if pack_stop>build_stop:
+			b.detail_focus=pack_stop
+			b.move_focus(Vector2i.LEFT)
+			verify(b.detail_focus==build_stop,"Left from Pack moves to its route sibling Build")
+	b.detail_focus=stops.find("next/build")
+	b.accept("")
 	await wait(10)
 	verify(b.page=="build","Next step Build route opens Build")
 	b.back()

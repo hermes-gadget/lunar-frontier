@@ -208,14 +208,17 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 		b.draw_rect(box,D.INK if not hot else D.LIFT)
 		if hot:b.draw_rect(box,D.FOCUS,false,2.)
 		var kx:float=box.position.x+12.
-		kx+=D.key(b,Vector2(kx,box.get_center().y),"A" if b.inputs.pad else "Enter",true)+8.
+		if dfocus==stop:kx+=D.key(b,Vector2(kx,box.get_center().y),"A" if b.inputs.pad else "Enter",true)+8.
 		D.fit(b,Vector2(kx,box.get_center().y),label,27,box.end.x-kx-8.,D.LIGHT,b.strong)
 		if dfocus==stop:b.draw_rect(box.grow(4.),D.FOCUS,false,2.5)
 		stop+=1
 		var bx:=box.end.x+12.
 		var slabel:String=str(secondary.get("verb",""))
-		if slabel!="" and r.end.x-bx>216.:
-			var sw:float=minf(maxf(216.,b.measure(slabel,27,b.strong)+72.),r.end.x-bx)
+		if slabel!="":
+			var sw:float=maxf(216.,b.measure(slabel,27,b.strong)+72.)
+			if bx+sw>r.end.x:
+				y+=78.
+				bx=x
 			var sbox:=Rect2(bx,y,sw,66.)
 			b.area(sbox,"aux")
 			var shot:bool=b.hovered=="aux" or dfocus==stop

@@ -349,6 +349,10 @@ func quantity()->int:return context.get("n",1)
 func child(id:String,args:Dictionary={})->void:open(id,args,true)
 
 func back()->void:
+	if page=="orders" and detail_focus>=0:
+		detail_focus=-1
+		effect()
+		return
 	var atlas:bool=page=="seam" and context.get("atlas",false) and history.is_empty()
 	super.back()
 	if atlas and not visible:w.map.resume_survey()
@@ -498,27 +502,54 @@ func move_focus(dir:Vector2i)->void:
 		effect()
 		return
 	if page=="orders" and (dir.y!=0 or dir.x!=0) and not rows.is_empty():
-		# 26-spec §3 focus: Up/Down stays in the index (Down reaches Haul),
-		# Right enters the selected detail, Left/Back returns to the same row.
+		# 26-spec §3: Up/Down stays in the index (Down reaches Haul); Right enters
+		# the lane; horizontal motion stays within a route row; Left at a row
+		# start, or Back, returns to the selected index row.
 		var cur:Dictionary=current()
 		var stops:Array=ProgrammeView.next_stops(self,cur) if not cur.is_empty() else []
+		var route_ids:Array=[]
+		for rt in ProgrammeView.next_routes(self,cur):route_ids.append("next/"+str(rt.id))
 		if detail_focus>=0:
+			if stops.is_empty():
+				detail_focus=-1
+				effect()
+				return
+			detail_focus=clampi(detail_focus,0,stops.size()-1)
+			var sid:String=str(stops[detail_focus])
 			if dir.x<0:
-				if detail_focus==0:
+				if sid in route_ids:
+					var pos:=route_ids.find(sid)
+					if pos>0:detail_focus=stops.find(str(route_ids[pos-1]))
+					else:detail_focus=-1
+				elif sid=="next/aux":
+					var pi:=stops.find("next/primary")
+					detail_focus=pi if pi>=0 else -1
+				elif sid=="next/plate":
+					detail_focus=-1
+				elif detail_focus==0:
 					detail_focus=-1
 				else:
 					detail_focus-=1
 				effect()
 				return
 			if dir.x>0:
-				if not stops.is_empty():detail_focus=mini(stops.size()-1,detail_focus+1)
+				if sid=="next/primary" and stops.has("next/aux"):
+					detail_focus=stops.find("next/aux")
+				elif sid=="next/aux" or sid=="next/primary":
+					var ri:=stops.find("next/"+str(route_ids[0])) if not route_ids.is_empty() else -1
+					if ri>=0:detail_focus=ri
+					elif detail_focus+1<stops.size():detail_focus+=1
+				elif sid in route_ids:
+					var pos2:=route_ids.find(sid)
+					if pos2<route_ids.size()-1:detail_focus=stops.find(str(route_ids[pos2+1]))
+					elif detail_focus+1<stops.size():detail_focus+=1
+				elif detail_focus+1<stops.size():
+					detail_focus+=1
 				effect()
 				return
 			var nf:=detail_focus+dir.y
-			if nf<0 or nf>=stops.size():
-				detail_focus=-1
-			else:
-				detail_focus=nf
+			if nf<0 or nf>=stops.size():detail_focus=-1
+			else:detail_focus=nf
 			effect()
 			return
 		if dir.x>0 and not stops.is_empty():

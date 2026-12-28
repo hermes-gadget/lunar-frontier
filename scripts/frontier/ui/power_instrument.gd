@@ -49,7 +49,8 @@ var _track_active:="supply"
 var _seat_rects:={}
 var _reveal_pending:=""
 var _links_note:=""
-var _reveal_sig:=""
+var _sel_sig:=""
+var _focus_sig:=""
 
 func invalidate()->void:
 	_sig=[]
@@ -311,15 +312,13 @@ func _wide_totals(b,w:Node,left:float,right:float,rec:Dictionary)->void:
 	b.draw_rect(Rect2(cx,y,444.,54.),PANEL)
 	b.draw_rect(Rect2(cx,y,444.,54.),cink,false,2.)
 	D.fit(b,Vector2(cx+222.,y+34.),chip,27,400.,cink,b.strong,.5,20.)
-	b.copy(Vector2(left,y+72.),"Served %.2f kW  ·  Bank draw %.2f / %.2f kW  ·  Headroom %+.2f kW  ·  %s"%[bus.served,s.diagnosis.get("draw",0.),s.diagnosis.get("rating",0.),s.diagnosis.get("margin",0.),_reserve_phrase(w,rec)],19,SECOND)
 
 func y0()->float:return 118.
 
 func _wide_frame(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
-	_caption_wide(b,w,left,right,bus,rec)
 	_topology(b,w,Rect2(left,312.,right-left,258.),bus,rec)
-	_timeline(b,w,Rect2(left,582.,right-left,252.),rec)
-	_storage(b,w,Rect2(left,792.,right-left,84.),rec)
+	_caption_wide(b,w,left,right,bus,rec)
+	_timeline(b,w,Rect2(left,610.,right-left,242.),rec)
 	_cursor_line(b,w,Rect2(left,888.,right-left,66.),rec)
 	_status_block(b,w,left,right,966.,rec)
 
@@ -436,6 +435,13 @@ func _reveal_uid(w:Node,bus:Dictionary,uid:int,tracks:Dictionary)->void:
 func _reveal_key(w:Node,bus:Dictionary,key:String,tracks:Dictionary)->void:
 	for t in ["supply","j","load"]:
 		var pages:Array=_track_pages.get(t,[[]])
+		# An expanded group's header repeats on every member page: if the
+		# current page already shows the key, keep it instead of jumping to page 0.
+		var curp:int=clampi(int(_tp.get(t,0)),0,pages.size()-1)
+		for item in pages[curp]:
+			if item.t=="head" and str(item.g.key)==key:
+				_track_active=t
+				return
 		for pi in pages.size():
 			for item in pages[pi]:
 				if item.t=="head" and str(item.g.key)==key:
@@ -460,12 +466,16 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 		_reveal_key(w,bus,_reveal_pending,tracks)
 		_reveal_pending=""
 	var node_focus:bool=_focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/pick/") or _focus_id.begins_with("p/expand/")
-	var rsig:String="%s|%d|%s" % [_focus_id if node_focus else "",_sel,_sel_cluster]
-	var fresh:bool=rsig!=_reveal_sig
-	if fresh:_reveal_sig=rsig
-	if fresh and _focus_id!="" and node_focus:_reveal_focus(w,bus)
-	if fresh and _sel!=0 and not node_focus:_reveal_uid(w,bus,_sel,tracks)
-	elif fresh and _sel_cluster!="" and not node_focus:_reveal_key(w,bus,_sel_cluster,tracks)
+	var fsig:String=_focus_id if node_focus else ""
+	var ssig:String="%d|%s"%[_sel,_sel_cluster]
+	var focus_fresh:bool=fsig!=_focus_sig
+	var sel_fresh:bool=ssig!=_sel_sig
+	_focus_sig=fsig
+	_sel_sig=ssig
+	if focus_fresh and node_focus:_reveal_focus(w,bus)
+	if sel_fresh and not node_focus:
+		if _sel!=0:_reveal_uid(w,bus,_sel,tracks)
+		elif _sel_cluster!="":_reveal_key(w,bus,_sel_cluster,tracks)
 	_seat_rects={}
 	var xs_cache:={"supply":_track_x("supply",area.position.x),"j":_track_x("j",area.position.x),"load":_track_x("load",area.position.x)}
 	for t in ["supply","j","load"]:
@@ -794,7 +804,7 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	var n:=_samples_count(s)
 	if n<2:return area.position.y+area.size.y
 	# Reserve readout/status block sits below; allocate the plot from the top.
-	var plot:=Rect2(area.position.x+46.,area.position.y+26.,area.size.x-58.,maxf(60.,area.size.y-98.))
+	var plot:=Rect2(area.position.x+46.,area.position.y+26.,area.size.x-58.,clampf(area.size.y-98.,60.,144.))
 	_plot=plot
 	_rects["p/cursor"]=plot
 	var peak:=maxf(2.,ceilf(s.peak*1.12))
@@ -873,7 +883,7 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	b.draw_rect(Rect2(cxp-.75,origin.y-4.,1.5,plot.size.y+8.),FOCUS)
 	# storage strip: its own 84-U band in the wide layout, part of the same scrub target
 	var strip_h:float=84. if area.size.y>=230. else 44.
-	var strip:=Rect2(plot.position.x,plot.end.y+26.,plot.size.x,strip_h)
+	var strip:=Rect2(plot.position.x,plot.end.y+(12. if area.size.y>=230. else 26.),plot.size.x,strip_h)
 	_strip=strip
 	_plot=Rect2(plot.position.x,plot.position.y,plot.size.x,strip.end.y-plot.position.y)
 	_rects["p/cursor"]=_plot
@@ -949,10 +959,15 @@ func _status_block(b,w:Node,left:float,right:float,y:float,rec:Dictionary)->void
 	var line:String=res[0]
 	var hint:String=res[1]
 	var ink:Color=res[2]
+	var s2:Dictionary=rec.get("s",{})
+	if not s2.is_empty():
+		var diag:Dictionary=s2.get("diagnosis",{})
+		var extra:String="Served %.2f kW  ·  Bank draw %.2f / %.2f kW  ·  Headroom %+.2f kW"%[rec.bus.served,diag.get("draw",0.),diag.get("rating",0.),diag.get("margin",0.)]
+		hint=extra+("  ·  "+hint if hint!="" else "")
 	D.rule(b,Vector2(left,y),right-left,EDGE,1.2)
 	D.fit(b,Vector2(left,y+22.),line,21,right-left,ink,b.strong,0.,15)
 	if hint!="":
-		D.fit(b,Vector2(left,y+48.),hint,16,right-left,SECOND, null,0.,13)
+		D.fit(b,Vector2(left,y+48.),hint,18,right-left,SECOND, null,0.,14)
 
 # ---------- subpages (terminals / timeline table / change grid) ----------
 func populate_table(b)->void:
@@ -1137,6 +1152,17 @@ func page_track(t:String,step:int)->void:
 	if pages.is_empty():return
 	_track_active=t
 	_tp[t]=clampi(int(_tp.get(t,0))+step,0,pages.size()-1)
+	# Keep the ring on a seat that is actually painted on the new page, so a
+	# following reveal cannot snap the track back to the old member.
+	if _focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/expand/") or _focus_id.begins_with("p/pick/"):
+		var first:=""
+		for it in pages[int(_tp[t])]:
+			first=("p/cluster/"+str(it.g.key)) if it.t=="head" else ("p/pick/"+str(int(it.uid)))
+			break
+		if first!="":
+			_focus_id=first
+			var ix:=_stops.find(first)
+			if ix>=0:_focus=ix
 
 
 func activate_key(w:Node,bus:Dictionary,key:String)->void:

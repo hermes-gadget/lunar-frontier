@@ -394,7 +394,6 @@ static func _orders_index(b,r:Rect2,picture:Callable)->void:
 	var cx:=tbox.position.x+24.
 	var vend:=tbox.end.x-20.
 	var vw:float=b.measure("Compare",27,b.strong)+16.
-	b.area(Rect2(vend-vw-4.,tbox.position.y,vw+12.,tbox.size.y),"compare/"+str(te.id),tool_idx)
 	_compare(b,Rect2(cx,cy-16.,36.,32.),D.LIGHT if tsel else D.SILVER)
 	cx+=52.
 	D.fit(b,Vector2(vend,cy),str(te.verb),27,vw,D.SILVER,b.strong,1.)
