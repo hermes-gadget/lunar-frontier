@@ -1130,6 +1130,7 @@ func _physics_process(dt:float)->void:
 		else:focus=live
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
+	career.observe_entry(self)
 	geo.follow(actor.position,camera.position,works.sites[work.mast].pos if work.mast else Vector3.INF)
 	if _timer<=0.:
 		_timer=.13

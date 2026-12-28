@@ -58,6 +58,8 @@ var staff_ok:=false
 var stable:=0.
 var safe_home:=0
 var industrial:={}
+var _entry_prev:=Vector3.ZERO
+var _entry_valid:=false
 var powered_sites:=0
 var contract:=0
 var surface_slot:=0
@@ -241,7 +243,7 @@ func checks(w:Node)->Array:
 				_line("Craft a structural frame",frames>0,"Use the portable fabricator","craft")
 			_line("Place Hearth",placed,"Set the Hearth on level ground with a clear ramp approach","hearth")
 			if placed:_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
-			_line("Enter home",counts.get("inside",0)>0,"Cycle the lock from outside and again in the chamber","lock")
+			_line("Enter home",counts.get("cabin_entered",0)>0,"Cross the open inner hatch into the Hearth cabin","lock")
 		1:
 			_line("Power an ore mine",w.net.produced.get("ore",0)>=EXTRACTION[era].ore,"Use a surface miner on an industrial seam","mine/ore")
 			_progress("Press structural frames",w.net.produced.get("frame",0),12,"","make/press")
@@ -290,7 +292,6 @@ func step(w:Node,dt:float)->void:
 	var period:=_t
 	_t=0.
 	_rooms(w)
-	if w.actor.comfortable:counts.inside=1
 	stable=stable+period if crew>0 and staff_ok else 0.
 	if era==1:
 		for m in w.net.machines.values():
@@ -316,6 +317,9 @@ func refresh(w:Node,rebuild:=false)->bool:
 	# Restore the presentation before the first frame. Loading a save must
 	# not advance time, unlock an era or cause a second crew arrival.
 	if rebuild:_rooms(w,false)
+	# Older era-0 saves credited comfort inside the airlock. Entry home now
+	# requires the validated inner-hatch crossing; earned eras are untouched.
+	if era==0 and counts.get("cabin_entered",0)==0:counts.erase("inside")
 	if w.sandbox:
 		_hint="Build without limits" if w.unlimited else "All technologies available"
 		_advice="Power and local stock still matter."
@@ -332,6 +336,41 @@ func refresh(w:Node,rebuild:=false)->bool:
 	_hint="Free play" if era==9 else "Programme complete"
 	_advice=FOCUS[era]
 	return true
+
+func observe_entry(w:Node)->void:
+	# Accepted on-foot movement, not the one-second career poll: the engineer
+	# crosses from the airlock chamber through the open inner hatch into the
+	# same real Hearth's breathable cabin. Latch once on the legal crossing.
+	var feet:Vector3=w.actor.position
+	var prev:Vector3=_entry_prev
+	var had:=_entry_valid
+	_entry_prev=feet
+	_entry_valid=true
+	if counts.get("cabin_entered",0)>0:return
+	if not had or w.sandbox:return
+	for p in w.hab.pieces.values():
+		if p.kind!="hearth":continue
+		var id:int=p.id
+		if w.hab.seal_stage(id)!=4:continue
+		var info:Dictionary=w.hab.inspect(id)
+		if not info.get("commissioned",false):continue
+		if w.hab.chamber_at(prev)!=id:continue
+		if w.hab.chamber_at(feet)!=0 or w.hab.zone_at(feet)!=id:continue
+		if not w.hab.breathable(feet):continue
+		var lock:Dictionary=w.hab.state.get(id,{})
+		if float(lock.get("inner",0.))<.95:continue
+		var a:Vector3=w.hab._local(p,prev)
+		var b:Vector3=w.hab._local(p,feet)
+		if b.z<=-5.0:continue
+		if absf(b.x)>2.8 or b.y<-.12 or b.y>2.95:continue
+		if a.z>=-5.0:continue
+		var t:float=(-5.0-a.z)/maxf(.0001,b.z-a.z)
+		var cross:Vector3=a.lerp(b,clampf(t,0.,1.))
+		if absf(cross.x)>1.4 or cross.y<-.2 or cross.y>2.8:continue
+		counts.cabin_entered=1
+		counts.inside=1
+		w.milestone.emit("home")
+		return
 
 static func _selected(w:Node)->Dictionary:
 	if w.focus.is_empty():return {}
