@@ -21,6 +21,7 @@ var _elapsed:=0.
 var _pad_keys:=0
 const LETTERS:="ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789"
 const Shortcuts:=preload("res://scripts/frontier/ui/shortcuts.gd")
+const OrdersCompact:=preload("res://scripts/frontier/ui/orders_compact.gd")
 var bar_area:=Rect2()
 var manifest:=preload("res://scripts/frontier/ui/manifest.gd").new()
 var view:=preload("res://scripts/frontier/ui/desk_view.gd").new()
@@ -510,7 +511,11 @@ func _draw()->void:
 	amount_area=Rect2()
 	tab_area=Rect2()
 	bar_area=Rect2()
-	view.draw(self)
+	var win_size:=get_window().size
+	if page=="orders" and tab==0 and (win_size.x<1120. or win_size.y<640.):
+		OrdersCompact.draw(self)
+	else:
+		view.draw(self)
 	if lettering.active:lettering.draw(self)
 
 func _card(rect:Rect2,entry:Dictionary)->void:

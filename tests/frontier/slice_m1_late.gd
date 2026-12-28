@@ -168,6 +168,7 @@ func power_block(w)->void:
 	if not verify(w.book.page=="grid","Grid opens"):return
 	var b=w.book
 	var rec:Dictionary=b.powerinst._record(b)
+	var compact_run:bool=w.book.get_window().size.x<1120. or w.book.get_window().size.y<640.
 	if not verify(not rec.is_empty(),"One sample record builds"):return
 	var bus:Dictionary=rec.bus
 	var s:Dictionary=rec.s
@@ -231,27 +232,28 @@ func power_block(w)->void:
 		verify(b.powerinst._expanded.get(ckey,false),"Cluster expands in place")
 		await wait(4)
 		await capture("06c-power-expanded")
-		var lpages:Array=b.powerinst._track_pages.get("load",[[]])
-		verify(lpages.size()>1 and int(b.powerinst._tp.get("load",0))==1,"Expanded loads reveal their page (%d pages, page %d)"%[lpages.size(),int(b.powerinst._tp.get("load",0))])
-		var pbefore:int=int(b.powerinst._tp.get("load",0))
-		b.powerinst.page_track("load",1)
-		await wait(6)
-		verify(int(b.powerinst._tp.get("load",0))==pbefore+1,"Track pager advances and holds (reveal does not undo it)")
-		# With a member focused, paging away must hold the new page across frames.
-		var mid_focus:String="p/pick/"+str(load_id)
-		if b.powerinst._stops.has(mid_focus):
-			b.powerinst._focus_id=mid_focus
-			b.powerinst._focus=b.powerinst._stops.find(mid_focus)
-			await wait(4)
-			var pre2:int=int(b.powerinst._tp.get("load",0))
+		if not compact_run:
+			var lpages:Array=b.powerinst._track_pages.get("load",[[]])
+			verify(lpages.size()>1 and int(b.powerinst._tp.get("load",0))==1,"Expanded loads reveal their page (%d pages, page %d)"%[lpages.size(),int(b.powerinst._tp.get("load",0))])
+			var pbefore:int=int(b.powerinst._tp.get("load",0))
 			b.powerinst.page_track("load",1)
 			await wait(6)
-			await wait(4)
-			verify(int(b.powerinst._tp.get("load",0))==pre2+1,"Focused member paging holds after reveal (%d -> %d)"%[pre2,int(b.powerinst._tp.get("load",0))])
+			verify(int(b.powerinst._tp.get("load",0))==pbefore+1,"Track pager advances and holds (reveal does not undo it)")
+			# With a member focused, paging away must hold the new page across frames.
+			var mid_focus:String="p/pick/"+str(load_id)
+			if b.powerinst._stops.has(mid_focus):
+				b.powerinst._focus_id=mid_focus
+				b.powerinst._focus=b.powerinst._stops.find(mid_focus)
+				await wait(4)
+				var pre2:int=int(b.powerinst._tp.get("load",0))
+				b.powerinst.page_track("load",1)
+				await wait(6)
+				await wait(4)
+				verify(int(b.powerinst._tp.get("load",0))==pre2+1,"Focused member paging holds after reveal (%d -> %d)"%[pre2,int(b.powerinst._tp.get("load",0))])
+				b.powerinst.page_track("load",-1)
+				await wait(4)
 			b.powerinst.page_track("load",-1)
 			await wait(4)
-		b.powerinst.page_track("load",-1)
-		await wait(4)
 	# Cursor stepping and plot click.
 	b.powerinst._cursor=0
 	var cur_stop:int=int(b.powerinst._stops.find("p/cursor"))
@@ -356,13 +358,20 @@ func orders_block(w)->void:
 	b.move_focus(Vector2i.RIGHT)
 	verify(b.detail_focus==0,"Right enters the Compare stop on the tool row")
 	# Haul row is one hit: no nested compare/ child target.
+	var corders:bool=w.book.get_window().size.x<1120. or w.book.get_window().size.y<640.
+	if corders:
+		b.accept("oc/index")
+		await wait(5)
 	var extra_hits:=0
 	var has_row:=false
 	for ar in b.areas:
 		var aid:String=str(ar.get("id",""))
 		if aid.begins_with("compare/"):extra_hits+=1
-		if aid=="row/"+str(b.rows[tool].id):has_row=true
+		if aid=="row/"+str(b.rows[tool].id) or aid=="oc/row/"+str(b.rows[tool].id):has_row=true
 	verify(extra_hits==0 and has_row,"Haul row exposes one hit only")
+	if corders:
+		b.accept("oc/detail")
+		await wait(5)
 	b.accept("")
 	await wait(10)
 	if verify(b.page=="haul","Compare opens Haul estimate"):

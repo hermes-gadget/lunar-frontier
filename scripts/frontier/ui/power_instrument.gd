@@ -216,34 +216,9 @@ func draw(b)->void:
 	var compact:bool=phys.x<1120. or phys.y<640.
 	var remaining:=span.y-y-mrg*.6-8.
 	if compact:
-		_header(b,w,left,right,y,bus,rec)
-		_totals(b,w,left,right,y,rec)
-		remaining=span.y-(y+140.)-mrg*.6-8.
-		var sw:=Rect2(left,y,right-left,36.)
-		var sp:float=sw.size.x*.5
-		for i in 2:
-			var box:=Rect2(sw.position.x+i*sp,sw.position.y,sp,36.)
-			var sid:String="p/sw/"+str(i)
-			b.area(box,sid)
-			_rects[sid]=box
-			if _switch==i:
-				b.draw_rect(box,LIFTED)
-				b.draw_rect(Rect2(box.position.x,box.end.y-4.,sp,4.),ORANGE)
-			D.fit(b,box.get_center(),["Network","Timeline"][i],20,sp-16.,CERAMIC if _switch==i else SECOND,b.strong,.5)
-		y+=44.
-		remaining=span.y-y-mrg*.6-8.
-		if _switch==0:
-			_topology(b,w,Rect2(left,y,right-left,remaining*.86),bus,rec)
-			_status_block(b,w,left,right,span.y-mrg*.6-46.,rec)
-			_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"])
-		else:
-			var split:=remaining*.52
-			var py:=_timeline(b,w,Rect2(left,y,right-left,split),rec)
-			py=_storage(b,w,Rect2(left,py,right-left,minf(64.,remaining*.14)),rec)
-			_cursor_line(b,w,Rect2(left,py,right-left,54.),rec)
-			_status_block(b,w,left,right,span.y-mrg*.6-42.,rec)
-			_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"],false)
+		_compact_grid(b,w,left,right,bus,rec)
 		return
+	_compact=false
 	# 26-spec wide geometry: fixed outer work rect (36,36,1848,1008) on the
 	# 1920×1080 canvas; the wide header/totals calls above are superseded here.
 	left=36.
@@ -252,6 +227,153 @@ func draw(b)->void:
 	_wide_totals(b,w,left,right,rec)
 	_wide_frame(b,w,left,right,bus,rec)
 	_finish_stops(b,w,bus,["p/change"],["p/cursor","p/terminals","p/table","back"])
+
+
+
+# ---------- 26-spec §5 compact Power (reference px × 2.5 = book U) ----------
+var _compact:=false
+var _cp_tp:={"supply":0,"j":0,"load":0}
+
+func _cp_pages(t:String,tracks:Dictionary)->Array:
+	# One cluster per page; when a cluster is expanded its member rows page
+	# one per page with Collapse pinned above (compact keeps 110-U targets).
+	var pages:Array=[]
+	for g in tracks.get(t,[]):
+		if g.ids.size()>1 and _expanded.get(str(g.key),false):
+			for uid in g.ids:pages.append({"t":"mem","g":g,"uid":int(uid)})
+		else:
+			pages.append({"t":"head","g":g})
+	# if expanded: put Collapse at every member page conceptually (drawn via g)
+	return pages
+
+func compact_page(w:Node,bus:Dictionary,t:String,dir:int)->void:
+	var tracks:=_tracks(w,bus)
+	var pages:Array=_cp_pages(t,tracks)
+	if pages.is_empty():return
+	_cp_tp[t]=clampi(int(_cp_tp.get(t,0))+dir,0,pages.size()-1)
+	_track_active=t
+
+func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
+	_compact=true
+	var L:=30.
+	var R:=1890.
+	# Row 1 y30–140: ID, count, Back.
+	D.fit(b,Vector2(L+10.,88.),"Grid %03d"%bus.id,60,520.,CERAMIC,D.TITLE,0.,44.)
+	D.fit(b,Vector2(L+560.,90.),"%d terminals"%bus.members.size(),36,420.,SECOND,b.strong,0.,28.)
+	var back:=Rect2(R-200.,30.,200.,110.)
+	b.area(back,"back")
+	if b.hovered=="back":b.draw_rect(back,LIFTED)
+	b.draw_rect(back,DEEP)
+	b.draw_rect(back,Color(EDGE,.9),false,1.5)
+	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
+	D.fit(b,Vector2(L,74.),("Reserve %s" % _reserve_phrase(w,rec)),36,R-L-240.,SECOND, null,1.,28.)
+	# Row 2 y160–270: horizon tabs + view switches, 110 U high.
+	var sw_items:Array=[["tab/0","Next 6 minutes",440.],["tab/1","Full cycle",360.],["p/sw/0","Network",360.],["p/sw/1","Timeline",360.]]
+	var sx:=L
+	for it in sw_items:
+		var id:String=str(it[0])
+		var box:=Rect2(sx,160.,float(it[2]),110.)
+		b.area(box,id)
+		_rects[id]=box
+		var on:bool=(id.begins_with("tab/") and b.tab==int(id.get_slice("/",1))) or (id.begins_with("p/sw/") and _switch==int(id.get_slice("/",2)))
+		if on:
+			b.draw_rect(box,LIFTED)
+			b.draw_rect(Rect2(box.position.x,box.end.y-5.,box.size.x,5.),ORANGE)
+		elif b.hovered==id:b.draw_rect(box,Color(EDGE,.7))
+		D.fit(b,box.get_center(),str(it[1]),40,float(it[2])-24.,CERAMIC if on else SECOND,b.strong,.5,32.)
+		sx+=float(it[2])+12.
+	# Row 3 y290–455: canonical totals (two readable lines).
+	D.fit(b,Vector2(L,330.),_canonical(w,rec),40,R-L,TEXT,b.strong,0.,28.)
+	D.fit(b,Vector2(L,392.),"Reserve %.0f%%  ·  %s"%[s_pct(rec), _reserve_phrase(w,rec)],36,R-L,SECOND, null,0.,28.)
+	# Row 4 y475–585: selected route or cursor values.
+	var s:Dictionary=rec.s
+	var sel_line:Array=[]
+	if _sel!=0 and w.net.machines.has(_sel):
+		sel_line.append("Selected %03d %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)])
+		var path2:=_path_edges(w,bus,_sel)
+		if path2.get("ok",false):
+			var sm:Dictionary=w.net.machines[path2.source]
+			var party:String="Route %03d %s → %03d %s · %.2f kW"%[path2.source,_kind_name(w,sm.kind),_sel,_kind_name(w,w.net.machines[_sel].kind),float(path2.flow)]
+			if int(path2.get("routes",1))>1:party+=" · total %.2f kW"%float(path2.total)
+			sel_line.append(party)
+	elif _switch==1:
+		var ci:=clampi(_cursor,0,maxi(0,_samples_count(s)-1))
+		sel_line.append("Forecast %s  ·  gen %.2f kW  gross %.2f kW"%[_time(ci*SLOT),s.generation[ci],s.demand[ci]])
+	else:
+		sel_line.append("No terminal selected")
+	D.fit(b,Vector2(L,512.),str(sel_line[0]),40,R-L,SELECTED if _sel!=0 else SECOND,b.strong,0.,30.)
+	if sel_line.size()>1:D.fit(b,Vector2(L,558.),str(sel_line[1]),36,R-L,SELECTED,b.strong,0.,28.)
+	# Instrument y600–930.
+	if _switch==0:
+		var tracks:=_tracks(w,bus)
+		var cols:Array=[["supply",610.,"Supplies"],["j",450.,"Junctions"],["load",680.,"Loads"]]
+		var x:=L
+		for c in cols:
+			var t:String=str(c[0])
+			var cw:float=float(c[1])
+			var pages:Array=_cp_pages(t,tracks)
+			_cp_tp[t]=clampi(int(_cp_tp.get(t,0)),0,maxi(0,pages.size()-1))
+			var page:Dictionary=pages[int(_cp_tp[t])] if not pages.is_empty() else {}
+			# track heading + range
+			D.fit(b,Vector2(x,616.),"%s %d/%d"%[str(c[2]),int(_cp_tp[t])+1,maxi(1,pages.size())],32,cw,SECOND,b.strong,0.,26.)
+			var seat:=Rect2(x,632.,cw,110.)
+			if not page.is_empty():
+				var g:Dictionary=page.g
+				var key:String=str(g.key)
+				var expanded:bool=g.ids.size()>1 and _expanded.get(key,false)
+				if page.t=="mem":
+					var uid:int=int(page.uid)
+					var mm:Dictionary=w.net.machines[uid]
+					b.area(seat,"p/pick/"+str(uid))
+					_rects["p/pick/"+str(uid)]=seat
+					_seat_box(b,seat,_sel==uid,_focus_id=="p/pick/"+str(uid),b.hovered==("p/pick/"+str(uid)))
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),"%03d  %s"%[uid,_kind_name(w,mm.kind)],36,cw-28.,TEXT,b.strong,0.,28.)
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),"%.2f kW · %s"%[mm.kw if mm.powered else 0.,("Running" if mm.running else str(mm.status))],32,cw-28.,SECOND, null,0.,26.)
+				else:
+					b.area(seat,"p/cluster/"+key)
+					_rects["p/cluster/"+key]=seat
+					var single:bool=g.ids.size()<=1
+					_seat_box(b,seat,(_sel_cluster==key) or (single and _sel==int(g.ids[0])),_focus_id=="p/cluster/"+key,b.hovered==("p/cluster/"+key))
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),_cluster_label(w,g),36,cw-28.,CERAMIC,b.strong,0.,28.)
+					var agg2:=_cluster_agg(w,bus,g)
+					if _sel!=0 and _sel in g.ids and not single and not expanded:
+						agg2+=" · > %03d"%_sel
+					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),agg2,32,cw-28.,SELECTED if (_sel in g.ids) else SECOND, null,0.,26.)
+				# Expand / Collapse control, 110 high, full column width.
+				if g.ids.size()>1:
+					var ebox:=Rect2(x,752.,cw,110.)
+					b.area(ebox,"p/expand/"+key)
+					_rects["p/expand/"+key]=ebox
+					var ef:bool=_focus_id=="p/expand/"+key
+					_seat_box(b,ebox,false,ef,b.hovered==("p/expand/"+key))
+					D.fit(b,ebox.get_center(),"Collapse" if expanded else "Expand %d"%g.ids.size(),40,cw-24.,TEXT,b.strong,.5,32.)
+			# pager row y874–984? keep inside 930: arrows 110 at y820? Place at y810.
+			var pv:=Rect2(x,820.,110.,110.)
+			var nx:=Rect2(x+124.,820.,110.,110.)
+			_wide_arrow(b,"p/page/%s/0"%t,pv,int(_cp_tp[t])>0,"◀")
+			_wide_arrow(b,"p/page/%s/1"%t,nx,int(_cp_tp[t])+1<pages.size(),"▶")
+			x+=cw+60.
+	else:
+		_timeline(b,w,Rect2(L,600.,R-L,240.),rec)
+		D.fit(b,Vector2(L,880.),"Reserve band and kWh below the kW plot · drag to scrub",32,R-L,SECOND, null,0.,26.)
+	# Actions y940–1050: Change grid, Terminals, Timeline table.
+	var acts:Array=[["p/change","Change grid",600.],["p/terminals","Terminals (%d)"%bus.members.size(),600.],["p/table","Timeline table",600.]]
+	var ax:=L
+	for it in acts:
+		var box:=Rect2(ax,940.,float(it[2]),110.)
+		b.area(box,str(it[0]))
+		_rects[str(it[0])]=box
+		var hot2:bool=b.hovered==str(it[0])
+		b.draw_rect(box,LIFTED if hot2 else DEEP)
+		b.draw_rect(box,Color(EDGE,.9) if not hot2 else FOCUS,false,1.6)
+		D.fit(b,box.get_center(),str(it[1]),40,float(it[2])-24.,TEXT if hot2 else SECOND,b.strong,.5,32.)
+		ax+=float(it[2])+18.
+	_finish_stops(b,w,bus,["p/sw/0","p/sw/1","p/change"],["p/cursor","p/terminals","p/table","back"],false)
+
+func s_pct(rec:Dictionary)->float:
+	var s:Dictionary=rec.get("s",{})
+	if float(s.get("capacity",0.))<=0.:return 0.
+	return 100.*float(s.reserve[0])/float(s.capacity)
 
 
 # ---------- 26-spec wide reflow ----------
@@ -1169,6 +1291,16 @@ func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
 			break
 	_expanded[key]=true
 	_reveal_pending=key
+	# Compact: open on the first member page of the expanded cluster.
+	var tracks2:=_tracks(w,bus)
+	for t2 in ["supply","j","load"]:
+		for g in tracks2[t2]:
+			if str(g.key)==key:
+				var pages2:Array=_cp_pages(t2,tracks2)
+				for pi in pages2.size():
+					if pages2[pi].t=="mem" and str(pages2[pi].g.key)==key:
+						_cp_tp[t2]=pi
+						break
 
 func page_track(t:String,step:int)->void:
 	var pages:Array=_track_pages.get(t,[[]])

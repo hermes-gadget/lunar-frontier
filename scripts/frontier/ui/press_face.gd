@@ -67,7 +67,7 @@ func draw(b)->void:
 	var compact:bool=phys.x<1120. or phys.y<640.
 	var title:String=w.works.site_name(id)+"  ·  %03d"%id
 	var y:=top+22.
-	if compact:
+	if false:
 		y=top+22.
 		# Identity band: Back, subject, tabs.
 		var back:=Rect2(right-118.,top+8.,118.,42.)
@@ -97,18 +97,7 @@ func draw(b)->void:
 	var status_ink:=_state_ink(state)
 	var tools_h:=34.
 	if compact:
-		var face_r:=Rect2(left,y,right-left,(span.y-top-190.)*.30)
-		_drawing(b,face_r,m,recipe,duty,face,true)
-		y=face_r.end.y+8.
-		y=_state_row(b,left,right,y,state,recipe_line,status_ink,"face/recipes")
-		y=_strip(b,left,right,y,m,duty,true)
-		y+=4.
-		y=_cycle(b,w,left,right-left,y,m,duty)
-		y+=2.
-		y=_pager(b,left,right,y,face)
-		_tools_line(b,left,right,span.y-mrg*.6-8.-tools_h,m)
-		_zone_block(b,Rect2(left,y,right-left,maxf(96.,span.y-mrg*.6-8.-tools_h-8.-y)),m,recipe,duty,face,true)
-		_binding_hint(b,left,span.y-mrg*.6-2.,m)
+		_compact_face(b,w,m,recipe,duty,state,recipe_line,status_ink,face,focus)
 		return
 	_wide_face(b,w,m,recipe,duty,state,recipe_line,status_ink,face,focus)
 
@@ -311,6 +300,117 @@ func _page_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
 	b.draw_rect(box,DEEP)
 	b.draw_rect(box,Color(EDGE,.9) if enabled else Color(EDGE,.4),false,1.4)
 	D.fit(b,box.get_center(),glyph,30,56.,TEXT if enabled else Color(SECOND,.35),null,.5,20.)
+
+
+
+# ---------- 26-spec §5 compact floor (reference px × 2.5 = book U) ----------
+func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:String,recipe_line:String,status_ink:Color,face:int,focus:int)->void:
+	var left:=30.
+	var right:=1890.
+	var sid:int=b.subject()
+	# Identity / tabs / Back: y30–140 (110 U = 44 ref px).
+	D.fit(b,Vector2(left+10.,88.),w.works.site_name(sid)+"  ·  %03d"%sid,52,600.,CERAMIC,D.TITLE,0.,40.)
+	var tx:=650.
+	for i in b.tabs.size():
+		var tlabel:String=str(b.tabs[i])
+		var tid:String="tab/"+str(i)
+		var tbox:=Rect2(tx,30.,220.,110.)
+		b.area(tbox,tid)
+		if b.tab==i:
+			b.draw_rect(tbox,LIFTED)
+			b.draw_rect(Rect2(tx,136.,220.,4.),ORANGE)
+		elif b.hovered==tid:b.draw_rect(tbox,Color(EDGE,.7))
+		D.fit(b,tbox.get_center(),tlabel,40,200.,CERAMIC if b.tab==i else SECOND,D.TITLE,.5,34.)
+		tx+=230.
+	var back:=Rect2(right-200.,30.,200.,110.)
+	b.area(back,"back")
+	if b.hovered=="back":b.draw_rect(back,LIFTED)
+	b.draw_rect(back,DEEP)
+	b.draw_rect(back,Color(EDGE,.9),false,1.5)
+	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
+	# Face band y160–490: press centred between two side stacks of two labels.
+	_drawing(b,Rect2(380.,158.,1160.,330.),m,recipe,duty,face,true,false)
+	var boxes:Array=[Rect2(left,190.,330.,110.),Rect2(1560.,190.,330.,110.),Rect2(left,320.,330.,110.),Rect2(1560.,320.,330.,110.)]
+	var names:Array=["Feed throat","Dies","Output tray","Mains feed"]
+	for i in 4:
+		var box:Rect2=boxes[i]
+		var sel:bool=face==i
+		var foc:bool=focus==i
+		b.area(box,"face/zone/"+str(i))
+		b.draw_rect(box,DEEP)
+		b.draw_rect(box,SELECTED if sel else (FOCUS if foc else Color(EDGE,.8)),false,3.5 if (sel or foc) else 1.5)
+		D.fit(b,box.get_center(),str(names[i]),40,300.,CERAMIC if (sel or foc) else SECOND,b.strong,.5,34.)
+	# State + Recipes and orders: y510–620.
+	D.fit(b,Vector2(left,558.),state,44,1340.,status_ink,b.strong,0.,34.)
+	var rb:=Rect2(right-470.,510.,470.,110.)
+	b.area(rb,"face/recipes")
+	var rh:bool=b.hovered=="face/recipes"
+	b.draw_rect(rb,ORANGE if not rh else Color("ffa066"))
+	b.draw_rect(Rect2(rb.position,Vector2(rb.size.x,4.)),Color("ffc09c"))
+	D.fit(b,rb.get_center(),"Recipes and orders",40,430.,ON_CERAMIC,b.strong,.5,32.)
+	# Drawing now and Drive speed: y640–750.
+	var cells:Array=[["Drawing now","%.2f kW"%(m.kw if m.powered else 0.)],["Drive speed","%d%%"%m.pace]]
+	for i in 2:
+		var cb:=Rect2(left+i*930.,640.,915.,110.)
+		b.draw_rect(cb,PANEL)
+		b.draw_rect(cb,Color(EDGE,.6),false,1.2)
+		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+30.),str(cells[i][0]),36,cb.size.x-32.,SECOND,b.strong,0.,28.)
+		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+78.),str(cells[i][1]),56,cb.size.x-32.,TEXT,D.TITLE,0.,44.)
+	# Selected reading y770–920: zone title plus two-line chunks of its block.
+	var blocks:Array=_blocks(w,m,recipe,duty)
+	var bl:Dictionary=blocks[face]
+	var per:=2
+	var pages_n:=maxi(1,ceili(float(bl.lines.size())/float(per)))
+	var pg:=clampi(int(b.context.get("face_page",0)),0,pages_n-1)
+	b.context.face_page=pg
+	var sb:=Rect2(left,770.,right-left,150.)
+	b.draw_rect(sb,PANEL)
+	b.draw_rect(sb,Color(EDGE,.7),false,1.3)
+	b.draw_rect(Rect2(sb.position,Vector2(5.,sb.size.y)),SELECTED)
+	D.fit(b,Vector2(left+18.,800.),bl.name,44,700.,CERAMIC,b.strong,0.,34.)
+	if bl.qualifier!="":D.fit(b,Vector2(left+760.,800.),str(bl.qualifier),36,900.,(bl.ink if bl.ink!=TEXT else SECOND),b.strong,1.,28.)
+	var lines:Array=bl.lines.slice(pg*per,mini(bl.lines.size(),(pg+1)*per))
+	var ly:=852.
+	for line in lines:
+		D.fit(b,Vector2(left+18.,ly),str(line),36,right-left-36.,bl.ink,b.strong if bl.ink!=TEXT else null,0.,28.)
+		ly+=46.
+	# Footer y940–1050: arrows, zone/Tools label, action or tool seats.
+	var fy:=940.
+	_page_arrow(b,"face/page/prev",Rect2(left,fy,110.,110.),pg>0,"◀")
+	_page_arrow(b,"face/page/next",Rect2(left+124.,fy,110.,110.),pg+1<pages_n,"▶")
+	var lo:=pg*per+1
+	var hi:=mini(bl.lines.size(),(pg+1)*per)
+	var lbl:String=("%s  ·  lines %d–%d of %d"%[bl.name,lo,hi,bl.lines.size()])
+	if focus>=9:lbl="Tools"
+	D.fit(b,Vector2(left+250.,fy+55.),lbl,40,660.,SECOND,b.strong,0.,30.)
+	if focus>=9:
+		var tools:Array=[["pin","Pin on visor",9]]
+		if m.kind in ["digger","bore"]:tools.append(["haul","Haul estimate",10])
+		var tx2:=right-700.
+		for tool in tools:
+			var id:String="face/tool/"+str(tool[0])
+			var tw:float=340.
+			var tbox:=Rect2(tx2,fy,tw,110.)
+			b.area(tbox,id)
+			var th:bool=b.hovered==id
+			b.draw_rect(tbox,LIFTED if th else DEEP)
+			b.draw_rect(tbox,Color(EDGE,.9) if not th else FOCUS,false,1.8)
+			D.fit(b,tbox.get_center(),str(tool[1]),36,tw-24.,TEXT if th else SECOND,b.strong,.5,28.)
+			if focus==int(tool[2]):b.draw_rect(tbox.grow(3.),FOCUS,false,3.)
+			tx2+=350.
+	else:
+		var abox:=Rect2(right-620.,fy,620.,110.)
+		var aid:String="face/act/"+str(bl.id)
+		b.area(abox,aid)
+		var ah:bool=b.hovered==aid
+		b.draw_rect(abox,LIFTED if ah else DEEP)
+		b.draw_rect(abox,Color(EDGE,.9) if not ah else FOCUS,false,1.8)
+		D.fit(b,abox.get_center(),bl.action,40,580.,TEXT if ah else SECOND,b.strong,.5,32.)
+		if focus==int(bl.get("idx",5)):b.draw_rect(abox.grow(3.),FOCUS,false,3.)
+	# Tools entry stays reachable by pointer as well: a 66-U seat beside the label.
+	var toolsbox:=Rect2(left+940.,fy+20.,260.,70.)
+	b.area(toolsbox,"face/pager/tools")
+	if focus>=9:b.draw_rect(toolsbox,LIFTED)
 
 
 func _tools_line(b,left:float,right:float,y:float,m:Dictionary)->void:

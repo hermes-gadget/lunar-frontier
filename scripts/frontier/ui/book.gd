@@ -98,9 +98,43 @@ func design_plan()->void:
 		else:child("plan",{"design":kit.kind,"n":maxi(1,kit._active.size()) if not kit.anchor.is_empty() else 1})
 
 func accept(id:String="",point:=Vector2.ZERO)->void:
+	if page=="orders" and id.begins_with("oc/"):
+		if id=="oc/index":
+			context.oc_leaf="index"
+			context.oc_index_page=int(maxi(0,selected)/3)
+			effect()
+			return
+		if id=="oc/detail":
+			context.oc_leaf="detail"
+			context.oc_page=0
+			effect()
+			return
+		if id.begins_with("oc/row/"):
+			var key:String=id.substr(7)
+			for i in rows.size():
+				if str(rows[i].id)==key:choose(i);break
+			context.oc_leaf="detail"
+			context.oc_page=0
+			effect()
+			return
+		if id.begins_with("oc/page/"):
+			var d:int=int(id.get_slice("/",2))
+			context.oc_page=maxi(0,int(context.get("oc_page",0))+(1 if d>0 else -1))
+			effect()
+			return
+		if id.begins_with("oc/ipage/"):
+			var d2:int=int(id.get_slice("/",2))
+			context.oc_index_page=maxi(0,int(context.get("oc_index_page",0))+(1 if d2>0 else -1))
+			effect()
+			return
 	if page=="grid" and (id=="" or id.begins_with("p/")):
 		if id!="":_power_accept(id,point)
 		elif powerinst._focus_id!="":_power_accept(powerinst._focus_id,Vector2.ZERO)
+		return
+	if page=="orders" and id=="" and (get_window().size.x<1120. or get_window().size.y<640.) and str(context.get("oc_leaf","detail"))=="index":
+		context.oc_leaf="detail"
+		context.oc_page=0
+		effect()
 		return
 	if page=="orders" and id=="" and detail_focus>=0:
 		var e0:Dictionary=current()
@@ -259,7 +293,11 @@ func _power_accept(id:String,point:Vector2)->void:
 	elif id.begins_with("p/page/"):
 		var pt:String=id.get_slice("/",2)
 		var pd:int=int(id.get_slice("/",3))
-		powerinst.page_track(pt,1 if pd>0 else -1)
+		if powerinst._compact:
+			var cbus:Dictionary=powerinst._record(self).get("bus",{})
+			if not cbus.is_empty():powerinst.compact_page(w,cbus,pt,1 if pd>0 else -1)
+		else:
+			powerinst.page_track(pt,1 if pd>0 else -1)
 	elif id.begins_with("p/expand/"):
 		var key:=id.substr(9)
 		var bus_now:Dictionary=powerinst._record(self).get("bus",{})
@@ -381,6 +419,11 @@ func back()->void:
 			return
 	if page=="orders" and detail_focus>=0:
 		detail_focus=-1
+		effect()
+		return
+	if page=="orders" and (get_window().size.x<1120. or get_window().size.y<640.) and str(context.get("oc_leaf","detail"))=="detail":
+		context.oc_leaf="index"
+		context.oc_index_page=int(maxi(0,selected)/3)
 		effect()
 		return
 	var atlas:bool=page=="seam" and context.get("atlas",false) and history.is_empty()
@@ -547,6 +590,18 @@ func move_focus(dir:Vector2i)->void:
 		# 26-spec §3: Up/Down stays in the index (Down reaches Haul); Right enters
 		# the lane; horizontal motion stays within a route row; Left at a row
 		# start, or Back, returns to the selected index row.
+		var compact_ui:bool=get_window().size.x<1120. or get_window().size.y<640.
+		if compact_ui and detail_focus<0:
+			if str(context.get("oc_leaf","detail"))=="detail" and dir.x<0:
+				context.oc_leaf="index"
+				context.oc_index_page=int(maxi(0,selected)/3)
+				effect()
+				return
+			if str(context.get("oc_leaf","detail"))=="index" and dir.x>0:
+				context.oc_leaf="detail"
+				context.oc_page=0
+				effect()
+				return
 		var cur:Dictionary=current()
 		var stops:Array=ProgrammeView.next_stops(self,cur) if not cur.is_empty() else []
 		var route_ids:Array=[]
