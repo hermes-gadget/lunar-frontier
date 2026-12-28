@@ -24,6 +24,8 @@ var margin := 54.
 var span := Vector2(1920,1080)
 var center := span*.5
 var units := 1.
+var capturing:=false
+var cap_texts:Array=[]
 var tight := false
 var typeface := ThemeDB.fallback_font
 var strong := FontVariation.new()
@@ -61,6 +63,8 @@ func copy(p: Vector2, s: String, px: int, colour := PAPER, face: Font = null, al
 		point.x -= measure(s,px,font)*align
 	point.y += (font.get_ascent(px)-font.get_descent(px))*.5
 	point = (point*units).round()/units
+	if capturing:
+		cap_texts.append({"s":s,"px":px,"x":point.x,"y":point.y,"w":measure(s,px,font)})
 	if shadow:
 		draw_string_outline(font,point,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color(.015,.023,.035,.6*colour.a))
 	draw_string(font,point,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,colour)

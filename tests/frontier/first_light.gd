@@ -62,6 +62,7 @@ func capture(label:String):
 	await RenderingServer.frame_post_draw
 	var image:=root.get_texture().get_image()
 	verify(image.save_png(frames.path_join(label+".png"))==OK,"Save review image")
+	if has_method("_measure_dump"):call("_measure_dump",label)
 
 func cold():
 	var profile:=OS.get_environment("LF_PROFILE")

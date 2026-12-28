@@ -34,6 +34,7 @@ func exercise():
 		return
 	var w=shell.world
 	await wait(24)
+	w.book.capturing=true
 	var only:=OS.get_environment("LF_SLICE_ONLY")
 	machine=_machine()
 	if only=="" or only=="machine":
@@ -43,6 +44,46 @@ func exercise():
 	if only=="" or only=="orders":
 		await orders_block(w)
 	close_leg(true,false)
+
+func _measure_dump(label:String)->void:
+	var dir:String=OS.get_environment("LF_FRAMES")
+	if dir=="" or shell==null or shell.world==null:return
+	var bk=shell.world.book
+	var sc:float=float(bk.units)
+	var out_areas:Array=[]
+	var rects:Array=[]
+	var min_dim:=99999.
+	for ar in bk.areas:
+		var r:Rect2=ar.get("rect",Rect2())
+		var wr:Rect2=Rect2(r.position*sc,r.size*sc)
+		out_areas.append({"id":str(ar.get("id","")),"x":snappedf(wr.position.x,.1),"y":snappedf(wr.position.y,.1),"w":snappedf(wr.size.x,.1),"h":snappedf(wr.size.y,.1)})
+		min_dim=minf(min_dim,minf(wr.size.x,wr.size.y))
+		rects.append(wr)
+	var min_gap:=99999.
+	for i in rects.size():
+		for j in range(i+1,rects.size()):
+			var a:Rect2=rects[i]
+			var c:Rect2=rects[j]
+			var dx:float=maxf(a.position.x-c.end.x,c.position.x-a.end.x)
+			var dy:float=maxf(a.position.y-c.end.y,c.position.y-a.end.y)
+			var gap:float=maxf(dx,dy)
+			if gap<min_gap:min_gap=gap
+	var texts:Array=[]
+	var outside:=0
+	for t in bk.cap_texts:
+		var tw:float=float(t.w)*sc
+		var th:float=float(t.px)*sc*1.25
+		if float(t.x)*sc+tw>bk.size.x+.5:outside+=1
+		texts.append({"s":str(t.s).substr(0,120),"size":int(t.px),"px":snappedf(float(t.px)*sc,.1),"x":snappedf(float(t.x)*sc,.1),"y":snappedf(float(t.y)*sc,.1),"w":snappedf(tw,.1),"h":snappedf(th,.1)})
+	var rec:Dictionary={"frame":label,"window":[int(bk.size.x),int(bk.size.y)],"ui_scale":float(bk.interface_scale),"units":sc,"page":bk.page,"tab":bk.tab,"areas":out_areas,"texts":texts,"min_target_px":snappedf(min_dim,.1),"min_gap_px":snappedf(min_gap,.1),"texts_past_right":outside}
+	var path:String=dir.path_join("measure.jsonl")
+	var f:FileAccess
+	if FileAccess.file_exists(path):f=FileAccess.open(path,FileAccess.READ_WRITE)
+	else:f=FileAccess.open(path,FileAccess.WRITE)
+	if f==null:return
+	f.seek_end()
+	f.store_line(JSON.stringify(rec))
+	f.close()
 
 func machine_block(w)->void:
 	if machine<=0:return

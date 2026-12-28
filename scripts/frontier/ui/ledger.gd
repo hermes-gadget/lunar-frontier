@@ -505,6 +505,7 @@ func _draw()->void:
 	if not visible:return
 	layout(Vector2(1456,934))
 	areas.clear()
+	if capturing:cap_texts.clear()
 	_drawn_id=current().get("id","")
 	note_count=0
 	notes_area=Rect2()
