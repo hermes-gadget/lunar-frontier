@@ -139,14 +139,23 @@ func _wrist(person:Rig)->void:
 		person.player.seek(float(tick)/30.,true)
 		var arm:=rig.get_bone_global_pose(fore)*rig.get_bone_global_rest(fore).affine_inverse()
 		var index:=rig.get_bone_global_pose(tip)
-		var gap:=(index.origin+index.basis.y*.021).distance_to(arm*Rest.DIAL)
+		var raw:=index.origin+index.basis.y*.021-arm*Rig.ReaderPose.EVA
+		var gap:=raw.length()
 		lo=minf(lo,gap)
 		hi=maxf(hi,gap)
 		person._reader._process_modification_with_delta(1./30.)
 		var after:=person._reader.contact(rig).length()
 		raised_lo=minf(raised_lo,after)
 		raised_hi=maxf(raised_hi,after)
-		verify(absf(after-gap)<.003,"Preserve authored index contacts")
+		var raised:=rig.get_bone_global_pose(fore)*rig.get_bone_global_rest(fore).affine_inverse()
+		var normal:=(raised.basis*(Rig.ReaderPose.EVA-Rig.ReaderPose.DECK)).normalized()
+		var offset:=raw-person._reader.contact(rig)
+		verify(offset.slide(normal).length()<.0003,"Keep the fingertip over the control")
+		if gap>=.020:
+			verify(offset.length()<.0003,"Preserve full release")
+		if tick in [21,49,76,104,132]:
+			var depth:=.00612 if person.inside else .00426
+			verify(absf(offset.dot(normal)-depth)<.0005,"Reach the glass at key %d"%tick)
 	print("Imported Inspect gap (mm) ",lo*1000.," to ",hi*1000.)
 	print("Raised Inspect gap (mm) ",raised_lo*1000.," to ",raised_hi*1000.)
 	verify(lo<.012 and hi<.038,"Inspect index / left dial")
@@ -212,6 +221,9 @@ func _run()->void:
 		person.skeleton.modifier_callback_mode_process=Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 		var rest:Rest=watch._rest[i]
 		_portrait(person,original)
+		person.set_inside(false)
+		_wrist(person)
+		person.set_inside(true)
 		_wrist(person)
 		for station in [["workbench","lab","workshop"],["lab"],["observatory","lab","workshop"]][i]:
 			_bench(person,rest,station)

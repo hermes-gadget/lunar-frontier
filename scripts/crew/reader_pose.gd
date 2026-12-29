@@ -43,7 +43,8 @@ func _process_modification_with_delta(_dt:float)->void:
 	var arm:=rig.get_bone_global_pose(fore)*rig.get_bone_global_rest(fore).affine_inverse()
 	var original:=arm*EVA
 	var tip:=rig.get_bone_global_pose(index)
-	var strength:=smoothstep(.155,.038,(tip.origin+tip.basis.y*.021).distance_to(original))
+	var gap:=(tip.origin+tip.basis.y*.021).distance_to(original)
+	var strength:=smoothstep(.155,.038,gap)
 	if strength<.001:return
 	# Lift the whole left chain, preserving forearm roll and sleeve folds.
 	# This is a shoulder rotation, never a translation of a skinned bone.
@@ -52,6 +53,11 @@ func _process_modification_with_delta(_dt:float)->void:
 	var raised:=rig.get_bone_global_pose(fore)*rig.get_bone_global_rest(fore).affine_inverse()
 	var face:=EVA.lerp(DECK,strength) if indoor else EVA
 	var move:=raised*face-original
+	# At full press the index skin stands 6.1 mm off the cabin display
+	# or 4.3 mm off the suit glass. Follow its normal only during a tap.
+	if gap<.020:
+		var normal:=(raised.basis*(EVA-DECK)).normalized()
+		move-=normal*smoothstep(.020,.007,gap)*(.006 if indoor else .0041)
 	# Preserve the hand's approach angle. Reconstruct the right elbow
 	# from the imported segment lengths with the authored elbow pole.
 	var hand:=rig.get_bone_global_pose(wrist)
