@@ -3,6 +3,8 @@ extends Node3D
 ## The cockpit, displays and wheel pivots survive save/load and chassis changes.
 ## Local origin is ground level at nominal suspension load.
 
+const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
+const Service:=preload("res://scripts/vehicles/kestrel_service.gd")
 const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 const MODEL := preload("res://assets/rover/kestrel_s6.glb")
 const GLAZING := preload("res://assets/rover/glazing.gdshader")
@@ -15,6 +17,7 @@ var bogies: Array[Node3D] = []
 var arms: Array[Node3D] = []
 var _pin_y:=PackedFloat32Array()
 var _jacks:MultiMeshInstance3D
+var _service:Service
 var pivots: Array[Node3D] = []
 var lights: Array[SpotLight3D] = []
 var cabin: OmniLight3D
@@ -93,7 +96,26 @@ func make() -> void:
 	set_lights(false)
 
 
+func set_detail(level:int)->void:
+	Coatings.apply(model,level)
+	if level>=2 and not _service:
+		_service=Service.new()
+		model.add_child(_service)
+		_service.make(_part("VacuumInterfaces") as MeshInstance3D)
+	if not _service:return
+	_service.set_detail(level)
+	_service.set_lamps(lights[0].visible)
+	if level>=2:
+		for i in wheels.size():_sync_services(i)
+
+
+func _sync_services(i:int)->void:
+	var knuckle:=bogies[i].transform*pivots[i].transform
+	_service.follow(i,knuckle,wheels[i].transform,arms[i].transform)
+
+
 func set_lights(on: bool) -> void:
+	if _service:_service.set_lamps(on)
 	for beam in lights:
 		beam.visible = on
 
@@ -150,6 +172,7 @@ func move_wheel(index: int, height: float, steer: float, phase: float,stroke:=0.
 		_jacks.visible=false
 		arms[index].position.y=_pin_y[index]
 	arms[index].rotation.z = asin(clampf((height + drop - RADIUS) / (side * 0.566), -1.0, 1.0))
+	if _service and _service.visible:_sync_services(index)
 
 
 func set_hatch(amount: float) -> void:

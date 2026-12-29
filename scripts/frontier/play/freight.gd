@@ -134,6 +134,9 @@ func install(p:Dictionary)->void:
 func apply_vehicle_settings()->void:
 	if not rover:return
 	rover.assist_enabled=terrain_assist
+	rover.art.set_detail(w.quality)
+	if _contacts:_contacts.set_detail(w.quality)
+	if carrier:carrier.art.set_detail(w.quality)
 	console.set_detail(w.quality)
 	hands.set_detail(w.quality)
 	hands.set_gloves(w.show_hands)

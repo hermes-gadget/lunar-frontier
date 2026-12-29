@@ -33,11 +33,18 @@ void fragment() {
 	// Keep the pilot's view clear through the inner antireflective coat.
 	float mu = clamp(abs(dot(normalize(NORMAL),VIEW)),0.,1.);
 	float fresnel = (1. - mu) * (1. - mu);
-	float base = FRONT_FACING ? .251 : .072;
-	vec3 tint = FRONT_FACING ? vec3(.044,.098,.144) : vec3(.026,.065,.096);
+	float base = FRONT_FACING ? .236 : .062;
+	vec3 outer = mix(vec3(.044,.084,.123),vec3(.065,.151,.169),fresnel);
+	vec3 tint = FRONT_FACING ? outer : vec3(.026,.065,.096);
+	// Copper bus and a narrow return conductor embedded in the frit.
+	// No extra pane, depth pass or overlay across the sight line.
+	float wire = min(abs(seam-.036),abs(seam-.0435));
+	float traces = 1.-smoothstep(.00069,.00172+.36*footprint,wire);
+	traces *= 1.-smoothstep(.0016,.009,footprint);
 	ALBEDO = mix(tint*(1.-.58*shade),vec3(.016,.026,.035),ceramic);
-	ROUGHNESS = mix(.189,.49,ceramic);
-	METALLIC = .135;
-	SPECULAR = FRONT_FACING ? .32 : .08;
-	ALPHA = mix(base + .30*fresnel + .19*shade, .93, ceramic);
+	ALBEDO = mix(ALBEDO,OUTPUT_IS_SRGB ? vec3(.76,.49,.29) : vec3(.54,.205,.068),traces);
+	ROUGHNESS = mix(mix(.157,.49,ceramic),.32,traces);
+	METALLIC = mix(.125,.73,traces);
+	SPECULAR = FRONT_FACING ? .39 : .074;
+	ALPHA = mix(base + (FRONT_FACING ? .36 : .218)*fresnel + .19*shade, .93, ceramic);
 }
