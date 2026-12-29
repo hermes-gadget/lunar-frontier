@@ -1,10 +1,13 @@
 extends RefCounted
 ## Distance meshes are visual children of their original hinges. The
 ## simulation, status lights, interaction targets and collisions stay live.
+const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
 const Assemblies=preload("res://assets/plant_lod/assemblies.res")
 const Finish=preload("res://scripts/frontier/industry/plant_surface.gdshader")
 const PARTS:=&"industrial_detail"
-const RANGE:=[19.,38.,85.,142.]
+# Low keeps the original working face in reach. Beyond the aisle the
+# pre-baked batches preserve individual pivots, lenses and circuit state.
+const RANGE:=[12.,38.,85.,142.]
 var _sets:Dictionary=Assemblies.get_meta("parts")
 var _finish:=ShaderMaterial.new()
 
@@ -58,6 +61,7 @@ static func pair(rig:Node3D,fine:Array,coarse:GeometryInstance3D)->void:
 	rig.get_meta(PARTS).append([fine,coarse])
 
 static func configure(rig:Node3D,level:int)->void:
+	Coatings.apply(rig,level)
 	if not rig.has_meta(PARTS):return
 	var at:float=RANGE[clampi(level,0,3)]
 	for pair_data in rig.get_meta(PARTS):

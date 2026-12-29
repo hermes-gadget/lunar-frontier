@@ -77,6 +77,16 @@ func _drive(level:int)->void:
 	check(rig._lights.size()==4 and rig._lights.all(func(light):return light.visible and not light.shadow_enabled and light.distance_fade_enabled),"work lights")
 	check(rig._guard.position==rig._drum.position,"stationary cowl follows pickup")
 	check((rig._rams.transform*(Vector3.FORWARD*.61)).distance_to(rig._drum.position+Vector3.BACK*.67)<.001,"ram end in bearing")
+	if level>=2:
+		var pose:=rig._drum.global_transform
+		var shapes:=rig.find_children("*","CollisionShape3D",true,false)
+		for tier:int in [0,3]:
+			rig.set_quality(tier)
+			var kit:=Machine._drawings(tier>=2)
+			check(rig._drum.get_child(0).mesh==kit.Drum and rig._shoes.mesh==kit.Shoes,"Switch cutting head and tracks")
+			check(rig._hubs[0].mesh==kit.Hubs and rig._hubs[1].mesh==kit.Hubs,"Switch both hubs")
+			check(rig._hoses[0].mesh==kit.Feed and rig._hoses[1].mesh==kit.Scavenge,"Switch both hoses")
+			check(rig._drum.global_transform==pose and rig.find_children("*","CollisionShape3D",true,false)==shapes,"Unchanged mechanism and collision")
 	var prev:=rig._drum.transform
 	rig.sample(m,.2)
 	check(prev!=rig._drum.transform and rig._guard.rotation==Vector3.ZERO,"spindle rotates independently")

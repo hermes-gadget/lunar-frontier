@@ -8,10 +8,19 @@ const Detail=preload("res://scripts/frontier/industry/detail.gd")
 const TINT:={"shell":"e6dfce","alloy":"86909a","dark":"26333f","rubber":"171c27",
 	"copper":"c47042","amber":"ff701f","water":"44b6c1","glow":"aae9de","cold":"355a78","frost":"b8d8e5",
 	"locator":"ff792d","phosphor":"bfd4ce","index":"14232c","needle":"ec5819","enamel":"202c34"}
+# Metallic, roughness. Share the stock with the single-surface drawings.
+const FINISHES:={
+	"alloy":Vector2(.78,.36),"copper":Vector2(.81,.32),"dark":Vector2(.43,.48),
+	"rubber":Vector2(.015,.79),"shell":Vector2(.04,.43),"frost":Vector2(.04,.43),
+}
 var groups:={}
 var meshes:={}
 var _profiles:={}
 var _coarse:={}
+
+
+static func metal_rough(finish:String)->Vector2:
+	return FINISHES.get(finish,Vector2(.14,.39))
 
 
 func _primitive(shape:String,finish:String)->Mesh:
@@ -35,11 +44,19 @@ func _primitive(shape:String,finish:String)->Mesh:
 		var barrel:=CylinderMesh.new()
 		barrel.height=1.
 		barrel.radial_segments=24
+		# Straight extrusions never bend along their axis. Keep both
+		# caps and all 24 radial facets, without interior edge loops.
+		barrel.rings=0
 		mesh=barrel
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=Color(TINT[finish])
-	mat.metallic=.69 if finish in ["alloy","copper","dark"] else .19
-	mat.roughness=.37 if finish!="rubber" else .73
+	# Ceramic jacket, brushed stainless, dyed polymer and raw copper.
+	# Keep this differentiation on Low without an additional shader.
+	var rm:=metal_rough(finish)
+	mat.metallic=rm.x
+	mat.roughness=rm.y
+	if shape!="dome" and finish in ["shell","alloy","dark","copper","cold","water","amber","frost"]:
+		mat.resource_name="Fitting_"+shape+"_"+finish
 	if finish in ["glow","locator"]:
 		mat.emission_enabled=true
 		mat.emission=mat.albedo_color
@@ -115,6 +132,11 @@ func flush(node:Node3D,distance:=false)->void:
 		node.add_child(part)
 		if distance and (not mesh is PrimitiveMesh or not mesh.material.emission_enabled):
 			var shape:String=_profiles[mesh]
+			if shape=="rail":
+				# Retain these small CPU blocks (at most eight transforms)
+				# for optional running gear. Never read a GPU batch back.
+				if not node.has_meta(&"rail_sections"):node.set_meta(&"rail_sections",[])
+				node.get_meta(&"rail_sections").append(list)
 			if shape not in profiles:profiles[shape]=[]
 			profiles[shape].append(part)
 	for shape:String in profiles:
@@ -315,6 +337,7 @@ func route(line:Dictionary,height:=Callable(),distance:=false)->Node3D:
 	if line.kind=="power":body.set_meta(&"power_line",true)
 	var p:PackedVector3Array=line.path
 	var span_count:=0
+	var sleeves:Array[Transform3D]=[]
 	for i in range(1,p.size()):
 		var a:=p[i-1]
 		var b:=p[i]
@@ -338,8 +361,14 @@ func route(line:Dictionary,height:=Callable(),distance:=false)->Node3D:
 					rod(start,pos,width,"alloy" if pipe else "rubber")
 					flush(node,true)
 					span_count=0
+					sleeves=[]
 					start=pos
 				span_count+=1
+				if distance and pipe:
+					if sleeves.is_empty():
+						if not node.has_meta(&"pipe_sections"):node.set_meta(&"pipe_sections",[])
+						node.get_meta(&"pipe_sections").append(sleeves)
+					sleeves.append(Transform3D(Basis(Quaternion(Vector3.UP,dir)),pos))
 				rod(pos-dir*.08,pos+dir*.08,width*1.16,"dark")
 				rod(pos-dir*.038,pos+dir*.038,width*1.21,"water" if pipe else "amber")
 			rod(start,b,width,"alloy" if pipe else "rubber")

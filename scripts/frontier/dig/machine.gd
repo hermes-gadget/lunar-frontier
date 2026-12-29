@@ -22,6 +22,7 @@ var _guard:=Node3D.new()
 var _arm:=Node3D.new()
 var _rams:=Node3D.new()
 var _shoes:=MultiMesh.new()
+var _members:Dictionary[MeshInstance3D,String]={}
 var _hubs:Array[Node3D]=[]
 var _hoses:Array[MultiMesh]=[]
 var _lights:Array[Light3D]=[]
@@ -62,8 +63,19 @@ func _fit(parent:Node3D,part:String,kit:Dictionary)->MeshInstance3D:
 	var member:=MeshInstance3D.new()
 	member.name=part
 	member.mesh=kit[part]
+	_members[member]=part
 	parent.add_child(member)
 	return member
+
+
+# Reuse all pivots, colliders and instance transforms while the drill
+# is active. The two hubs share one drawing despite their node names.
+func set_quality(level:int)->void:
+	var kit:=_drawings(level>=2)
+	for member:MeshInstance3D in _members:member.mesh=kit[_members[member]]
+	_shoes.mesh=kit.Shoes
+	_hoses[0].mesh=kit.Feed
+	_hoses[1].mesh=kit.Scavenge
 
 
 func _batch(parent:Node3D,batch:MultiMesh,mesh:Mesh,n:int)->void:
