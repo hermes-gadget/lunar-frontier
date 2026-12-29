@@ -8,6 +8,13 @@ const HAB := preload("res://assets/habitat/habitat.glb")
 const LOCK := preload("res://assets/habitat/airlock.glb")
 const LOCK_OFFSET := Vector3(0,0,-6.80)
 const LIGHT_MASK := 8
+const Rim := preload("res://scripts/world/rim_light.gd")
+const TASKS := {
+	"HabLightBench":[Color("daeeff"),.57],
+	"HabLightGalley":[Color("ffc589"),.49],
+	"HabLightBerth":[Color("ffb074"),.28],
+}
+static var _standby := {}
 
 var cabin: Node3D
 var lock: Node3D
@@ -19,6 +26,9 @@ var pressure := 1.0
 var inside := 0.
 var outside := 0.
 var is_powered := true
+var _strips := []
+var _tasks: Array[SpotLight3D] = []
+var _lighting := 0
 
 
 func make() -> void:
@@ -33,18 +43,47 @@ func make() -> void:
 		dials[label] = [find_child(label+"DialOutside",true,false),find_child(label+"DialInside",true,false)]
 	var coatings := {}
 	for part: MeshInstance3D in find_children("*","MeshInstance3D",true,false):
-		part.layers |= LIGHT_MASK
+		seal_lighting(part)
 		finish_glass(part,coatings)
+		_index_strips(part)
 	for id in ["Inez","Sam","Noor"]:
 		var tag := cabin.find_child("Locker"+id,true,false) as Node3D
 		tags.append(tag)
 		tag.visible = false
 	for id in ["A","B","C","D"]:
-		_lamp(cabin, "HabLight"+id,Color("ffdeb1"),1.28,4.48)
+		_lamp(cabin, "HabLight"+id,Color("ffd7a5"),1.19,4.25)
 	for id in ["A","B"]:
-		_lamp(lock, "LockLight"+id,Color("e3eeff"),.86,3.4)
+		_lamp(lock, "LockLight"+id,Color("dcecff"),.88,3.15)
 	_lamp(lock,"LockLightApron",Color("fff0d8"),.66,4.1,true)
 	set_doors(0.,0.)
+
+
+# These assemblies have separate inner liners and outer jackets. A light
+# above the pressure deck must never illuminate the landing gear, even on
+# shadowless presets. The shared hatch leaves span both sides of the seal.
+static func seal_lighting(part: MeshInstance3D) -> void:
+	var label := String(part.name)
+	if label.ends_with("Shell") or label == "LockRamp" or (label.ends_with("DialOutside") and label!="HabFrontDialOutside"):
+		part.layers &= ~LIGHT_MASK
+	elif label.ends_with("RearL") or label.ends_with("RearR") or label in ["LockOuterL","LockOuterR"]:
+		part.layers |= LIGHT_MASK
+	else:
+		part.layers = (part.layers & ~(Rim.DIRECT | Rim.INDIRECT)) | LIGHT_MASK
+
+
+func _index_strips(part: MeshInstance3D) -> void:
+	# Dim only practical lamps. Status windows and pressure marks are
+	# separate circuits and retain their own emissive colours.
+	for i in part.mesh.get_surface_count():
+		var source := part.get_active_material(i) as StandardMaterial3D
+		if not source or source.resource_name not in ["Hearth_task","Hearth_soft"]:continue
+		if not _standby.has(source):
+			var dim := source.duplicate() as StandardMaterial3D
+			dim.albedo_color = Color("632b13")
+			dim.emission = Color("ff7026")
+			dim.emission_energy_multiplier = .29
+			_standby[source] = dim
+		_strips.append([part,i,_standby[source]])
 
 
 static func finish_glass(part: MeshInstance3D, coatings: Dictionary) -> void:
@@ -55,8 +94,8 @@ static func finish_glass(part: MeshInstance3D, coatings: Dictionary) -> void:
 		if original and original.resource_name in ["Hearth_pane","Hearth_smoke","Hearth_visor"]:
 			if not coatings.has(original):
 				var film := original.duplicate() as StandardMaterial3D
-				film.roughness = .31 if original.resource_name=="Hearth_pane" else .37
-				film.metallic_specular = .27
+				film.roughness = .225 if original.resource_name=="Hearth_pane" else .34
+				film.metallic_specular = .32
 				coatings[original] = film
 			part.set_surface_override_material(i,coatings[original])
 
@@ -70,13 +109,42 @@ func _lamp(root: Node3D, marker: String, hue: Color, energy: float, radius: floa
 	lamp.light_color=hue
 	lamp.omni_range=radius
 	lamp.omni_attenuation=1.34
-	lamp.light_specular=.035
-	lamp.light_size=.19
-	if not apron:
-		lamp.light_cull_mask = LIGHT_MASK
+	lamp.light_specular=.105
+	lamp.light_size=.23
+	lamp.light_cull_mask = (Rim.DIRECT | Rim.INDIRECT) if apron else LIGHT_MASK
 	lamp.set_meta("rated_energy",energy)
 	lamp.set_meta("rated_color",hue)
 	bulbs.append(lamp)
+
+
+func set_task_lighting(level: int) -> void:
+	_lighting = level
+	if level >= 2 and _tasks.is_empty():
+		# Use the three authored sockets. A small downward cone picks out
+		# the work surface without washing the berth or the lock in light.
+		for marker: String in TASKS:
+			var spot := SpotLight3D.new()
+			spot.position.y = -.12
+			spot.rotation.x = -PI*.5
+			spot.spot_angle = 55.
+			spot.spot_range = 2.18
+			spot.spot_attenuation = .8
+			spot.light_cull_mask = LIGHT_MASK
+			spot.shadow_caster_mask = LIGHT_MASK
+			spot.light_color = TASKS[marker][0]
+			spot.light_energy = TASKS[marker][1]
+			spot.light_specular = .22
+			spot.light_size = .074
+			spot.distance_fade_enabled = true
+			spot.distance_fade_shadow = 5.
+			cabin.find_child(marker,true,false).add_child(spot)
+			_tasks.append(spot)
+	for spot in _tasks:
+		spot.visible = is_powered and level >= 2
+		spot.distance_fade_begin = 12. if level==3 else 8.
+		spot.distance_fade_length = 3.
+		# Reserve one near-field map for the instrument shelf on Ultra.
+		spot.shadow_enabled = spot.visible and level==3 and spot.get_parent().name==&"HabLightBench"
 
 
 func _pair(label: String, fraction: float) -> void:
@@ -97,7 +165,11 @@ func set_doors(inner: float, outer: float, rear := 0.) -> void:
 
 
 func set_power(on: bool) -> void:
+	if is_powered == on:return
 	is_powered = on
+	for strip: Array in _strips:
+		strip[0].set_surface_override_material(strip[1],null if on else strip[2])
+	set_task_lighting(_lighting)
 	for lamp in bulbs:
 		lamp.light_energy = float(lamp.get_meta("rated_energy")) if on else .12
 		lamp.light_color = lamp.get_meta("rated_color") if on else Color("ff8345")

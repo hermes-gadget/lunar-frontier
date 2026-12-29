@@ -21,6 +21,8 @@ const Catalog := preload("res://scripts/frontier/hab/catalog.gd")
 const Flange := preload("res://scripts/frontier/hab/flange.gd")
 const LandingPiles:=preload("res://scripts/frontier/hab/landing_piles.gd")
 const Approach:=preload("res://scripts/frontier/hab/approach.gd")
+var _finishes:=preload("res://scripts/frontier/hab/finishes.gd").new()
+var _architecture:=preload("res://scripts/frontier/hab/architecture.gd").new()
 var _piles:=LandingPiles.new()
 var _feet:={}
 var _surface
@@ -72,10 +74,15 @@ func isolate(top:=INF)->void:
 		models[id].visible=hab.pieces[id].pos.y<_cut
 
 func set_quality(level:int)->void:
+	var changed:=_quality!=level
 	_quality=level
 	for a in animate.values():
 		if a.has("console"):a.console.set_quality(level)
 		if a.has("station"):a.station.set_quality(level)
+	if changed:
+		for id in models:
+			_finishes.apply(models[id],level,tread)
+			_architecture.apply(models[id],level,animate.get(id,{}))
 
 func set_lighting(level:int)->void:
 	if level==_lighting:return
@@ -92,6 +99,8 @@ func _light_ranges(model:Node3D,task:bool)->void:
 		if task:
 			lamp.shadow_enabled=_lighting>=2
 			lamp.distance_fade_shadow=14. if _lighting==3 else 7.
+	var room:=model.get_node_or_null("Hearth") as Hearth
+	if room:room.set_task_lighting(_lighting)
 
 func _physics_process(dt:float)->void:
 	if hab==null:return
@@ -255,6 +264,8 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		base.add_child(wing)
 		wing.position.y=-.90
 		wing.make(p.kind)
+		for part:MeshInstance3D in wing.room.find_children("*","MeshInstance3D",true,false):
+			Hearth.seal_lighting(part)
 		action.wing=wing
 		_doors(base,action,0,Vector3(0,0,-4.78),0)
 	else:
@@ -293,6 +304,10 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 	if p.kind=="control":_rooms+=1
 	if (family in ["module","lock"] or p.kind in ["lamp","greenhouse"]) and not action.has("hearth") and not action.has("wing"):
 		action.strips=_find_strips(base)
+	elif action.has("wing"):
+		# Only the room strips follow the emergency circuit. Leave the
+		# independent berth, hatch and machine indicators under their rigs.
+		action.strips=_find_strips(base,true)
 	if p.kind in ["room","control"]:action.cabin=Cabin.new(base)
 	if p.kind in ["mess","crew_wing"]:action.table=Tableware.new(base,p.kind=="crew_wing")
 	if p.kind=="bunk":action.drawer=preload("res://scripts/frontier/hab/casework.gd").new(base)
@@ -300,15 +315,18 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		animate[p.id]=action
 	for obj:CollisionObject3D in base.find_children("*","CollisionObject3D",true,false):obj.set_meta("piece_id",p.id)
 	base.set_meta("piece_id",p.id)
+	if _quality>=2:_finishes.apply(base,_quality,tread)
 	_light_ranges(base,p.kind=="lamp")
+	if _quality>=2:_architecture.apply(base,_quality,action)
 	return base
 
-func _find_strips(base:Node3D)->Array:
+func _find_strips(base:Node3D,practical_only:=false)->Array:
 	var strips:=[]
 	for mesh:MeshInstance3D in base.find_children("*","MeshInstance3D",true,false):
 		for i in mesh.mesh.get_surface_count():
 			var source:=mesh.get_active_material(i) as StandardMaterial3D
 			if not source or not source.emission_enabled:continue
+			if practical_only and source.resource_name not in ["Hearth_task","Hearth_soft"]:continue
 			if not _emergency.has(source):
 				var dim:=source.duplicate() as StandardMaterial3D
 				dim.albedo_color=Color("602711")
@@ -320,7 +338,7 @@ func _find_strips(base:Node3D)->Array:
 
 func _draw(parent:Node3D,part:String,at:=Vector3.ZERO,size:=Vector3.ONE,yaw:=0.)->MeshInstance3D:
 	var mesh:=MeshInstance3D.new()
-	mesh.mesh=parts[part]
+	mesh.mesh=Nursery.planter(-1 if size==Vector3.ONE else 4) if part=="Planter" else parts[part]
 	mesh.position=at
 	mesh.rotation.y=yaw
 	mesh.scale=size
@@ -705,6 +723,7 @@ func _update(id:int,a:Dictionary)->void:
 	if a.powered!=powered or a.get("lighting",0)!=setting:
 		a.powered=powered
 		a.lighting=setting
+		_architecture.circuit(a.base,powered,setting)
 		if a.has("strips"):
 			for strip in a.strips:strip[0].set_surface_override_material(strip[1],null if powered else strip[2])
 		if id==_watch_id:_next_poll=0.
