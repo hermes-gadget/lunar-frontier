@@ -74,6 +74,31 @@ func circulation()->void:
 	check(n.machines[3].rejected_kj>0. and budget(n)<=m.jacket.total+.000001,"Radiator rejects only delivered heat")
 	check(n.machines[3].stock.get("spent_coolant",0)==0,"Water does not create chemical return")
 
+func scheduled_radiator()->void:
+	var n:=rig()
+	var m:Dictionary=n.machines[9]
+	var coolant:={"recipe":"method_coolant_regeneration","sensor":9,"low":0,"high":2}
+	var water:={"recipe":"water_rejection","sensor":9,"low":0,"high":2}
+	check(n.set_program(9,[coolant,water],3)=="","Request both return circuits")
+	n.step(.5)
+	check(m.recipe==coolant.recipe and n.available_space(9,"warm_water")==1,"Prefetch one parcel for the second rule")
+	check(n.available_space(9,"coolant")==0,"Do not import finished coolant")
+	check(n.enqueue(9,coolant.recipe,1,3)=="" and n.available_space(9,"warm_water")==0,"Finite job owns intake")
+	check(n.cancel_order(9,0)=="","Release the finite job")
+	n.step(.5)
+	n.refuge_recipes={9:coolant.recipe}
+	check(n.available_space(9,"warm_water")==0,"Relief permit selects one return fluid")
+	n.refuge_recipes={}
+	check(n.wire(20,"pipe",2,9,"warm_water")=="" and n.wire(21,"pipe",9,2,"water")=="","Close the furnace loop")
+	check(n.deposit(2,"nickel",3)==3 and n.deposit(2,"water",1)==1,"Prime the jacket")
+	n.step(105.)
+	check(n.links[21].delivered>=2 and m.get("rejected_kj",0.)>0.,"Missing spent coolant leaves water circulation available")
+	check(n.set_program(9,[water,coolant],3)=="","Reverse rule priority")
+	n.step(.5)
+	check(m.recipe==water.recipe and n.deposit(9,"spent_coolant",2)==1,"Prefetch a single spent coolant with water first")
+	n.step(8.)
+	check(m.made.get("coolant",0)==1,"Recover coolant when the water circuit is dry")
+
 func store(tier:int)->Net:
 	var n:=rig()
 	powered(n,3,"tank",Vector3.RIGHT*70.)
@@ -185,6 +210,7 @@ func _init()->void:
 	served_heat()
 	reclaim()
 	circulation()
+	scheduled_radiator()
 	distillation()
 	custody()
 	study()

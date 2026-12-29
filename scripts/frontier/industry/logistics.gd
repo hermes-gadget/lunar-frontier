@@ -67,12 +67,13 @@ func accepts(m:Dictionary,key:String)->bool:
 	if m.kind in STORAGE:return items[key].fluid
 	if m.kind in ["depot","junction"]:return not items[key].fluid
 	if m.kind=="fuel_cell":return key in ["hydrogen","oxygen"]
-	if m.kind=="radiator":return key==(Heat.WATER if m.recipe=="water_rejection" else "spent_coolant")
 	if key=="water" and m.has("jacket") and m.jacket.enabled:return true
 	if m.recipe=="" or m.kind in ["digger","bore"]:return false
 	if m.has("program") and not m.limited and not refuge_recipes.has(m.id):
 		for row:Dictionary in m.program:
 			if row.calling and recipes[row.recipe].inputs.has(key):return true
+	# The radiator can prefetch either called return fluid. Fresh coolant is its output.
+	if m.kind=="radiator":return key in recipes[m.recipe].inputs
 	return key in recipes[m.recipe].inputs or (key=="coolant" and m.kind!="chemical")
 
 

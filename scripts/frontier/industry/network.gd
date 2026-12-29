@@ -346,6 +346,11 @@ func forecast(id:int,seconds:float=180.,solar:Variant=1.)->Dictionary:
 	return grid.forecast(self,id,seconds,solar)
 
 
+# A shift can start anywhere in the current cycle, including on reload.
+func until_dispatch()->float:
+	return maxf(.0000001,TICK-_pending)
+
+
 func step(dt:float,sunlight:Variant=1.)->void:
 	grid.backup_kj.clear()
 	grid.shore_kwh=0.

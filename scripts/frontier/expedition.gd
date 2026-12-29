@@ -1310,12 +1310,36 @@ func _simulate(dt:float,suit:=true)->void:
 					var note:String={"Installed":"Flight set installed","Loaded":"Both tanks filled","Cleared":"Service checks passed"}[result]
 					report(note,"Pad %03d   /   Review Spaceport before launch"%_service_watch.pad)
 				elif result!="":_halt(result)
-			if ops.forge.is_empty() and _advance<=0.:fast=0
 	if net.event_in()<=120. and not _solar_alert:
 		_solar_alert=true
 		_halt("Solar warning")
 		report("Solar event approaching","Solar output will fall · check reserves and standby circuits")
 	elif net.event_in()>120.:_solar_alert=false
+
+func _tick_clock(dt:float)->void:
+	if not fast:
+		_sim_dt+=dt
+		while _sim_dt>=.1:
+			_sim_dt-=.1
+			_simulate(.1)
+			if pilot.health<=0.:return
+		return
+
+	# Life support consumes supplies before each dispatch. Do not charge
+	# beyond a delivery, or a timely kit can arrive after a false outage.
+	# Preserve the ordinary unsimulated fraction across the whole shift.
+	# On interruption, discard only the unused accelerated time.
+	var budget:=minf(dt*fast,_advance)
+	while fast and budget>.0000001:
+		var quantum:=minf(budget,net.until_dispatch())
+		budget-=quantum
+		_advance-=quantum
+		_simulate(quantum)
+		if pilot.health<=0.:return
+	if fast and _advance<=.0000001:
+		_advance=0.
+		fast=0
+		report("Shift ended","Requested interval complete")
 
 func _pilot(dt:float,active:bool)->void:
 	pilot.sprinting=false
@@ -1411,19 +1435,10 @@ func _physics_process(dt:float)->void:
 		for cave in geo.caves:
 			if minf(cave.pos.distance_to(actor.position),cave.exit.distance_to(actor.position))<150.:pilot.visited[cave.name]=true
 	_mining(dt)
-	_sim_dt+=dt*maxi(1,fast)
-	while _sim_dt>=.1:
-		var quantum:=minf(1.,_sim_dt) if fast else .1
-		_sim_dt-=quantum
-		if fast:
-			_advance-=quantum
-			if _advance<=0.:
-				fast=0
-				report("Shift ended","Requested interval complete")
-		_simulate(quantum)
-		if pilot.health<=0.:
-			recover(survival.last_harm)
-			return
+	_tick_clock(dt)
+	if pilot.health<=0.:
+		recover(survival.last_harm)
+		return
 	if actor.position.y< -3500.:
 		if not survival.can_return():
 			actor.warp(_landing)

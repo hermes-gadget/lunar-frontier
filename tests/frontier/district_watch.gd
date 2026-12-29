@@ -414,6 +414,36 @@ func shared_pressure()->void:
 	w.survival.grace=0.
 	d.roster[0]=second
 
+# One resident on a proven, grid-fed home. Start four tenths into a
+# dispatch, with enough oxygen for three tenths and the refill due in one.
+func shift_clock()->void:
+	var n=w.net
+	var d=w.districts
+	d.refresh()
+	w.career.refresh(w,true)
+	w._simulate(n.TICK-n._pending)
+	w._simulate(.4)
+	var oxygen:float=n.life_reading(second).oxygen
+	if not verify(d.members(second)==[0] and oxygen>1. and not d.paused(second),"Healthy home before the staggered refill"):return
+	n.life_take_breath(second,oxygen-.3)
+	var kits:float=d.duration(second)
+	var duty:float=w.career.stable
+	var start:float=w.elapsed
+	w._sim_dt=.05
+	w.fast=60
+	w._advance=10.
+	w._physics_process(1./60.)
+	verify(not d.air_stop(second) and w.fast==60 and w.career.staff_ok,"Dispatch before exhaustion preserves the watch")
+	verify(is_equal_approx(n.life_reading(second).oxygen,29.3),"Account for one second of breathing and two oxygen dispatches")
+	verify(is_equal_approx(kits-d.duration(second),1.) and is_equal_approx(w.career.stable,duty+1.),"Exactly one second of duty and supplies")
+	verify(is_equal_approx(w.elapsed-start,1.) and is_equal_approx(w._sim_dt,.05),"Shift preserves normal clock carry")
+	# This time supply is truly late. Stop on the first failed interval.
+	n.life_take_breath(second,n.life_reading(second).oxygen)
+	start=w.elapsed
+	w._physics_process(1./60.)
+	verify(not w.fast and d.air_stop(second) and w.career.stable==0.,"An actual oxygen interruption still stops the shift")
+	verify(is_equal_approx(w.elapsed-start,.1) and is_equal_approx(w._sim_dt,.05),"Unused shift time does not leak into ordinary play")
+
 func exercise()->void:
 	await cold()
 	seed(48211)
@@ -437,4 +467,5 @@ func exercise()->void:
 	w.net.machines[near_press].status=previous
 	transfer_person()
 	shared_pressure()
+	shift_clock()
 	finish()
