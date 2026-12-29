@@ -93,6 +93,24 @@ func site_pin(id:int)->Dictionary:
 		pin.name+=" · Ramp"
 	return pin
 
+# The map keeps the walkable landing. Between the rails, aim at the lock
+# instead of directing the engineer back down a ramp they just climbed.
+func walk_pin(pin:Dictionary,feet:Vector3)->Dictionary:
+	var site:Variant=pin.get("site",pin.get("id"))
+	if not site is int:return pin
+	var p:Dictionary=w.hab.pieces.get(site,{})
+	if p.get("kind")!="hearth" or w.hab.seal_stage(site)<4:return pin
+	var local:Vector3=w.hab.turn(feet-p.pos,-p.yaw)
+	if local.z>=-8.6:
+		if absf(local.x)<=3. and local.z<=5. and (w.hab.chamber_at(feet)==site or w.hab.zone_at(feet)==site):return {}
+		return pin
+	if absf(local.x)>1.05 or local.y>.8 or feet.y<pin.pos.y-.65:return pin
+	var foot:Vector3=w.hab.turn(pin.pos-p.pos,-p.yaw)
+	if local.z<foot.z-2.5:return pin
+	var lock:Dictionary=w.hab.state[site]
+	if lock.get("entered_from_inside",false) and lock.outer>.001:return {}
+	return {"site":site,"hatch":true,"name":site_name(site)+" · Airlock","pos":w.hab.lock_center(site)}
+
 func rename(value:String,id:int)->String:
 	if id not in sites:return "Site no longer installed"
 	var p:Dictionary=sites[id]

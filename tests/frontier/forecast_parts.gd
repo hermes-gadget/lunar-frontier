@@ -59,6 +59,52 @@ func account()->void:
 		station.enabled=state!="disabled"
 		var plan:=price({"item":"frame","n":1})
 		verify(plan.runs.has("field_frame")==(state!="online"),"Choose a usable frame method · "+state)
+	shared_workshop(id,press,id+1,belt)
+
+func shared_workshop(depot:int,press:int,cell:int,feed:Dictionary)->void:
+	# A 24 m factory around a common depot. Neither console is within the
+	# other's 22 m collection radius. Each needs the other for a harness.
+	var d:Dictionary=w.net.machines[depot]
+	var a:Dictionary=w.net.machines[press]
+	var b:Dictionary=w.net.machines[cell]
+	var link:={"kind":"belt","a":press,"b":depot,"filter":"","tier":1,"via":[]}
+	w.pilot.cargo=works.line_cost(link)
+	var return_id:int=w.next_id
+	var error:String=works.connect_line(link)
+	if not verify(error=="","Connect the press output to the common depot · "+error):return
+	var belt:Dictionary=w.net.links[return_id]
+	d.powered=true
+	b.powered=true
+	d.stock={"wire":20,"fibre":4}
+	feed.filter=""
+	b.stock={"cable":7}
+	a.stock={"rope":9}
+	var before:=current()
+	var left:Dictionary=works.workshop_stock(a.pos)
+	var right:Dictionary=works.workshop_stock(b.pos)
+	var bill:={"cable":3}
+	var plan:=Planning.plan(w,left,{},bill)
+	var steps:=Planning.plan(w,right,{},{"cable":10})
+	print("SHARED WORKSHOP   ",plan.runs," / ",steps.runs)
+	verify(left.ready.has("assembler") and plan.runs.get("cable")==3,"Keep the linked cell available at the press")
+	verify(right.ready.has("press") and steps.runs.get("rope")==6,"Include the linked press in the cell's stranded cable estimate")
+	verify(not left.forecast.has("cable") and not right.forecast.has("rope"),"Linked machinery does not extend stock reach")
+	verify(not works.available(a.pos).has("cable") and not works.available(b.pos).has("rope"),"No construction credit for remote stock")
+	verify(Planning.plan(w,right,{"portable":true},{"cable":10}).runs.has("field_cable"),"Honour a deliberate hand process")
+	verify(before==current(),"Workshop planning spends nothing")
+	feed.enabled=false
+	verify(not works.workshop_stock(a.pos).ready.has("assembler"),"A disabled feed cannot add a remote method")
+	feed.enabled=true
+	belt.enabled=false
+	verify(not works.workshop_stock(b.pos).ready.has("press"),"Disconnecting the return removes the press")
+	belt.enabled=true
+	d.powered=false
+	verify(not works.workshop_stock(b.pos).ready.has("press"),"No extension from an idle depot")
+	d.powered=true
+	a.tripped=true
+	verify(not works.workshop_stock(b.pos).ready.has("press"),"Heat trips disable linked methods too")
+	a.tripped=false
+	verify(not works.workshop_stock(b.pos+Vector3.RIGHT*13.).ready.has("press"),"Stand beyond the depot and only local methods remain")
 
 func recovery()->void:
 	# Stand within the purifier's radius but out of reach of the press.

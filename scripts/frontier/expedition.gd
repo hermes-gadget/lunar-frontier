@@ -454,10 +454,13 @@ func remove_cache(id:int)->void:
 func refund(stock:Dictionary,pos:Vector3)->void:
 	var extra:={}
 	for k in stock:
+		# Process counters can supply StringNames. Both the pack and
+		# the on-site case persist item IDs as ordinary strings.
+		var item:=String(k)
 		var held:=0
-		if actor.position.distance_to(pos)<30.:held=pilot.retain(k,stock[k])
+		if actor.position.distance_to(pos)<30.:held=pilot.retain(item,stock[k])
 		var left:int=stock[k]-held
-		if left>0:extra[k]=left
+		if left>0:extra[item]=left
 	make_cache(extra,pos+Vector3.RIGHT*1.5)
 
 func _nearest_home(origin:Vector3)->int:
@@ -792,14 +795,14 @@ static func lamp_power(distance:float)->float:
 	var ratio:=clampf(distance/7.,0.,1.)
 	return .2+17.8*ratio*ratio
 
-func _ramp_bearing(id:int)->String:
-	var delta:Vector3=works.site_pin(id).pos-actor.position
+func _approach_bearing(label:String,point:Vector3)->String:
+	var delta:Vector3=point-actor.position
 	var sight:Vector3=-camera.global_basis.z
 	var turn:float=wrapf(rad_to_deg(atan2(delta.x,-delta.z)-atan2(sight.x,-sight.z)),-180.,180.)
 	var cue:="Ahead"
 	if absf(turn)>165.:cue="Turn around"
 	elif absf(turn)>15.:cue="Turn %s %d°"%["left" if turn<0. else "right",roundi(absf(turn))]
-	return "Ramp   ·   %d m   ·   %s"%[maxi(1,roundi(delta.length())),cue]
+	return "%s   ·   %d m   ·   %s"%[label,maxi(1,roundi(delta.length())),cue]
 
 func _survey()->void:
 	var feet:=actor.position
@@ -873,8 +876,10 @@ func _survey()->void:
 				detail=prompt+"     ·     "+detail
 				prompt=control.exit_hint
 			if control.get("ramp",false):
-				detail=_ramp_bearing(_dock)
-			elif is_same(pilot.pin.get("id"),_dock) and (pilot.pin.get("return",false) or pilot.pin.get("name")=="Hearth · airlock"):pilot.pin={}
+				detail=_approach_bearing("Ramp",works.site_pin(_dock).pos)
+			elif control.get("approach",false):
+				detail=_approach_bearing("Airlock",hab.lock_center(_dock))
+			if not control.get("ramp",false) and is_same(pilot.pin.get("id"),_dock) and (pilot.pin.get("return",false) or pilot.pin.get("name")=="Hearth · airlock"):pilot.pin={}
 		else:prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
 		_target=_dock
 		return
@@ -895,7 +900,9 @@ func _survey()->void:
 		if _target in hab.pieces:detail=hab.site_hint(_target)
 		if site.kind in ["hearth","airlock"] and not actor.comfortable and _target in hab.pieces:
 			prompt=controls.hint("use")+"   Inspect "+works.site_name(_target)
-			detail=_ramp_bearing(_target)
+			var approach:=works.walk_pin(works.site_pin(_target),actor.position)
+			if approach:
+				detail=_approach_bearing("Airlock" if approach.get("hatch",false) else "Ramp",approach.pos)
 		if _target in works.timers:detail="Commissioning in %.1f s"%works.timers[_target]
 		return
 	if _target in net.links:

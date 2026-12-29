@@ -53,6 +53,16 @@ func exercise():
 	verify(w.visor._at_pin(pin,pin.pos) and w.visor._at_pin({"pos":pin.pos},side),"Ramp centre and ordinary markers acknowledge arrival")
 	verify(not w.visor._at_pin({"pos":pin.pos,"name":"Hearth · airlock","id":id},side) and not w.visor._at_pin({"pos":pin.pos,"id":id,"return":true},side),"Automatic and return pins follow the same rail rule")
 	verify(w.visor._at_pin({"pos":pin.pos,"id":"iron-07"},side),"Mineral contacts keep their own arrival radius")
+	var center:Vector3=w.hab.lock_center(id)
+	var far:Vector3=pin.pos+w.hab.turn(Vector3.FORWARD*8.,p.yaw)
+	verify(w.works.walk_pin(pin,far)==pin and w.works.walk_pin(pin,side)==pin,"Approach from outside the rails still leads to the foot")
+	var on_ramp:Vector3=pin.pos.lerp(center,.53)
+	var guide:Dictionary=w.works.walk_pin(pin,on_ramp)
+	verify(guide.get("hatch",false) and guide.pos==center and guide.name.ends_with("Airlock"),"Pin leads up the tread instead of turning back")
+	verify(w.works.walk_pin(pin,pin.pos)==guide and pin==w.works.site_pin(id),"Handoff at the foot leaves the map pin intact")
+	var sample:={"pos":pin.pos,"id":"iron-07"}
+	verify(w.works.walk_pin(sample,on_ramp)==sample and w.works.walk_pin(pin,on_ramp+Vector3.UP*7.)==pin,"Mineral scans and overflight do not acquire a hatch")
+	w.pilot.pin=pin
 	_entry_order("Cycle the lock to enter")
 	var drop:float=p.pos.y-.9-w.hab.floor_level(p.pos+Vector3(0,-.9,-12.6))
 	print("ENTRY  nominal 10 cm, actual ",drop," m, boot ",w.actor.position)
@@ -61,6 +71,13 @@ func exercise():
 	await tap(KEY_E)
 	await wait(62)
 	verify(w.hab.state[id].outer>.98,"Outer door opens")
+	verify(w.detail.begins_with("Airlock") and w.detail.ends_with("Ahead"),"The field prompt agrees with the inward pin")
+	await capture("ramp-lock")
+	var door:Dictionary=w.hab.state[id]
+	var exiting:bool=door.get("entered_from_inside",false)
+	door.entered_from_inside=true
+	verify(w.works.walk_pin(pin,on_ramp).is_empty() and w.hab.lock_control(id,on_ramp).message=="Outer hatch open","Leaving through the open hatch never tells the player to go back in")
+	door.entered_from_inside=exiting
 	key(KEY_W,true)
 	await wait(195)
 	key(KEY_W,false)
@@ -69,6 +86,8 @@ func exercise():
 		print("STOP ",w.actor.position," ",w.prompt)
 		finish()
 		return
+	verify(w.works.walk_pin(pin,w.actor.position).is_empty() and w.pilot.pin==pin,"No return arrow inside the lock or loss of the pin")
+	await capture("ramp-inside")
 	await tap(KEY_E)
 	await wait(245)
 	verify(w.hab.state[id].inner>.98 and w.hab.breathable(w.actor.position),"Pressurised inner doorway")
@@ -83,6 +102,8 @@ func exercise():
 	key(KEY_W,false)
 	await wait(120)
 	verify(w.hab.zone_at(w.actor.position)==id and w.actor.comfortable,"Stow in actual cabin")
+	verify(w.works.walk_pin(pin,w.actor.position).is_empty() and w.works.walk_pin(pin,far)==pin,"Pin is quiet inside and available when leaving")
+	await capture("ramp-cabin")
 	_entry_order("Inside the cabin")
 	verify(w.career.era==0 and w.career.counts.get("cabin_entered",0)>0,"Crossing is recorded. Air and power are still unproven.")
 	verify("Refill needs water" in w.survival.stow_note(),"A breathable cabin must not promise a refill at a dry dock")
@@ -135,6 +156,8 @@ func _high_site()->void:
 	verify(Manifest.valid(w.snapshot()),"Priced tread persists in valid save")
 	var foot:Vector3=piece.pos+Approach.end(w.hab,piece)
 	verify(w.works.site_pin(id).pos.distance_to(foot)<.25,"Follow the extended ramp to its actual landing")
+	var guide:Dictionary=w.works.site_pin(id)
+	verify(w.works.walk_pin(guide,foot)==guide,"Unfinished landing leads to commissioning")
 	var start:Vector3=foot+Vector3.FORWARD*1.25
 	start.y=w.hab.floor_level(start)+.025
 	w.actor.warp(start,PI)

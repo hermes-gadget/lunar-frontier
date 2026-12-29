@@ -162,7 +162,7 @@ Use **Orders → Landing site** to inspect a location before you pay. The projec
 
 1. Walk to the panel beside the ramp. Use **E** or **X** to fit the liner, then seat the regulator. You already paid for both when you placed the shell.
 2. Admit the cartridge and watch the pressure rise. Hold pressure for four seconds to prove the seal. The first regulator carries 3 kWh. Connect subsequent homes to the grid or bring an emergency cell. If the test stops, restore power to resume with the air already inside.
-3. Open the outer hatch and walk into the middle of the lock. Cycle again, wait for the inner door and step into the cabin. Your suit comes off in breathable space. Cabin gas pressurises the rooms. Refilling your tank takes a separate water and electricity supply.
+3. Approach between the orange rails. If you marked the ramp, the visor now points up it toward the airlock. Open the outer hatch and walk into the middle of the lock. Cycle again, wait for the inner door and step into the cabin. Your suit comes off in breathable space. The map keeps your marker for the return trip. Refilling your tank takes a separate water and electricity supply.
 4. Step outside before choosing **Water hose**. If you already have the tool out, use **Back** to stow it and cycle the airlock. Start at the powered station outlet and finish at the Hearth inlet. Allow one insulated harness for every started 24 m. Check the rise and use the indicated flow direction. If you split the line, adjust the valves at the source.
 5. Wire the equipment to a generating circuit and charge a reserve bank. **Life support → Respawn test** shows the current blocker and two automatic checks. Keep the cabin sealed, breathable and supplied with water. Supply 60 consecutive seconds of generation and then 60 seconds on a charged bank. The test isolates the life-support load, so you can leave the rest of the grid connected. Include the water source when checking power. Each reserve bank supplies up to 6 kW. If an expanded home needs more, connect a second bank on the affected circuit. A full battery can still fall short on output.
 6. Walk through the inner hatch into a breathable cabin. First Breath needs both a cabin visit and a proven home. Do them in either order. Moving your base keeps credit for your first visit. The suit dock fills automatically inside Hearth. Electrolysis draws 1.5 kW as it replenishes the gas store. Compression adds 0.5 kW while filling your tank. Check the live demand before putting more machines on the same array.
@@ -386,7 +386,9 @@ One possible layout uses a shared depot, a smelter, a press and a precision cell
 
 Take the chassis, both motors and a rim upgrade to a clear patch of ground or build within 22 m of their depot. Place Kestrel from Vehicles. Brake to a stop before exiting.
 
-The planner's **On site** tab counts machines and incoming parcels within 22 m, plus field and recovery cases within 9 m. A **Collect** label means enough parts are nearby. Collect the parts or wait for their delivery before building. Construction draws only from your backpack, parked Kestrel and depots.
+The planner's **On site** tab counts stock and incoming parcels within 22 m, plus field and recovery cases within 9 m. A **Collect** label means enough parts are nearby. Collect the parts or wait for their delivery before building. Construction draws only from your backpack, parked Kestrel and depots.
+
+Plan a wide workshop around a powered depot. Inside its 22 m radius, the planner can suggest a working machine connected directly to that depot by an enabled belt or lift. A press and a precision cell on opposite sides can both contribute to a harness order. You still have to queue each job, check the direction and filters on the lines and transport the parts. A distant machine's inventory stays out of reach.
 
 ### Measure a working drive
 

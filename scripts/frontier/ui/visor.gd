@@ -915,6 +915,7 @@ func _draw()->void:
 	var valve:bool=w.survival.station!=0 or exposure.valve_target(w)
 	var focus:=_survey_focus() if navigating else {}
 	var pin:Dictionary=w.pilot.pin if w.pilot.pin.has("pos") else {}
+	if navigating and pin:pin=w.works.walk_pin(pin,w.actor.position)
 	var shared:bool=not focus.is_empty() and is_same(focus.id,pin.get("id"))
 	var local:bool=w.prompt!=""
 	if w.prompt.ends_with("   /   Fabricating") and (not focus.is_empty() or not pin.is_empty() or guidance==2 and not w.sandbox):local=false

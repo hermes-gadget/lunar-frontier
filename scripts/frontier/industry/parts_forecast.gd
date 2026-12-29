@@ -16,7 +16,9 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 	for m in net.machines.values():
 		if m.jobs:queued=true
 		if m.kind=="consumer" or m.pos.distance_squared_to(pos)>Supply.RADIUS*Supply.RADIUS:continue
-		if usable(w,m):q.ready[m.kind]=true
+		if usable(w,m):
+			q.ready[m.kind]=true
+			if m.kind=="depot":_linked_drives(w,m.id,q.ready)
 		var inbound:Dictionary=net.incoming(m.id)
 		Supply.add(q.inbound,inbound)
 		var buffer:Dictionary=m.stock.duplicate()
@@ -62,6 +64,18 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 	q.forecast=q.total.duplicate()
 	Supply.add(q.forecast,q.pending)
 	return q
+
+# A press and a cell can stand on opposite sides of the same depot.
+# Keep their methods in the estimate when crossing the workshop. Only
+# direct belt/lift neighbours count, never their stock or promised goods.
+static func _linked_drives(w:Node,depot:int,ready:Dictionary)->void:
+	var net=w.net
+	for ports in [net._senders,net._receivers]:
+		for line:Dictionary in ports.get(depot,[]):
+			if not line.enabled or line.kind not in ["belt","lift"]:continue
+			var m:Dictionary=net.machines[line.b if line.a==depot else line.a]
+			if m.kind in ready or m.kind in ["consumer","junction","depot"]:continue
+			if usable(w,m):ready[m.kind]=true
 
 static func usable(w:Node,m:Dictionary)->bool:
 	return m.get("commissioned",true) and m.enabled and m.powered and not m.tripped and not w.net.held.has(m.id) and w.works.power(m.id)

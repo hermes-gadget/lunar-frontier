@@ -83,7 +83,7 @@ static func _amount(b,k:String,recipe:Dictionary,count:int,track:=false)->void:
 	var more:=maxi(0,count-booked) if track else count
 	var description:=_description(w,m,recipe,count)
 	if booked>0:description+=("\n1 run already queued" if booked==1 else "\n%d runs already queued"%booked)
-	var guidance:="Counts nearby machines and incoming parcels. Transfer stock by hand or connect lines." if track else ""
+	var guidance:="Includes drives belted to a local depot. Only nearby stock and arrivals count. Check the route." if track else ""
 	if track:description+="\n\n"+guidance
 	b.row(k,recipe.name,status,description,"Queue ×%d"%more if more else "Review queue","","×%d"%booked if booked else "ADD",b.OKAY if booked else b.TEXT,{"guidance":guidance})
 

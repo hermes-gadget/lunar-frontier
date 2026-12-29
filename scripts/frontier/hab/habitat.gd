@@ -172,6 +172,10 @@ func inside(id:int)->Vector3:
 	var p:Dictionary=pieces[id]
 	return p.pos+turn(Vector3(0,.06,-2.13 if p.kind=="hearth" else 0.),p.yaw)
 
+func lock_center(id:int)->Vector3:
+	var p:Dictionary=pieces[id]
+	return p.pos+turn(Vector3.FORWARD*6.8,p.yaw) if p.kind=="hearth" else p.pos
+
 func _new_zone(volume:float)->Dictionary:
 	return {"volume":volume,"air":0.,"temperature":21.,"oxygen":.209,"co2":.0004,"leak":null,"crew":0}
 
@@ -646,6 +650,9 @@ func lock_control(id:int,feet:Vector3)->Dictionary:
 			note="Step clear of the hatch"
 		elif note.is_empty() and (s.outer if dz<0 else s.inner)>=.999:
 			note="Step through the hatch"
+	elif dz< -1.85 and s.outer>=.999 and p.kind=="hearth":
+		if s.get("entered_from_inside",false):return {"message":"Outer hatch open","enabled":false}
+		return {"message":"Walk into the lock","enabled":false,"approach":true}
 	elif (dz< -1.85 and s.outer>=.999) or (dz>1.85 and s.inner>=.999):
 		note="Walk into the lock"
 	if not note.is_empty():return {"message":note,"enabled":false}

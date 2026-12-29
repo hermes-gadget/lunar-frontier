@@ -149,7 +149,42 @@ func prove()->bool:
 	for value in [-1.,10800.5,INF,NAN,"invalid"]:
 		damaged.flight_kj=value
 		verify(not Manifest.valid(damaged),"Reject invalid battery")
-	return true
+	return await remote_recovery()
+
+func remote_recovery()->bool:
+	# The earlier partial pack vented. This time the full contents of
+	# the pressure loop return to a field case instead of the backpack.
+	for id in w.caches.keys():w.remove_cache(id)
+	w.actor.warp(Vector3(0.,.1,-24.),0.,0.)
+	await wait(30)
+	w.pilot.cargo=kit.duplicate()
+	w.commission.flight_kj=10800.
+	if not await erect() or not await mount():return false
+	await tap(KEY_E)
+	for step in 18:
+		await wait(60)
+		if w.hab.seal_stage(home)==4:break
+	if not verify(w.hab.inspect(home).commissioned and w.commission.air_recovery(home).pack,"Sealed shell can return one cartridge"):return false
+	w.actor.warp(Vector3(0.,1.,20.),0.,0.)
+	await wait(24)
+	w.book.open("tools")
+	w.book.tab=2
+	w.book.rebuild()
+	if not await pick("undo"):return false
+	if not verify(w.book.page=="change" and w.book.context.operation=="undo","Review remote Undo before recovering the gas"):return false
+	if not await pick("confirm"):return false
+	await close_pages()
+	if not verify(w.caches.size()==1 and not w.works.sites.has(home) and w.pilot.cargo.is_empty(),"One remote case, no duplicate in the suit"):return false
+	var id:int=w.caches.keys()[0]
+	verify(w.caches[id].stock==kit and w.commission.flight_kj==0.,"Every part and exactly one cartridge stay at the site")
+	var valid:=Manifest.valid(w.snapshot())
+	verify(valid,"The refund can be saved before the player returns")
+	# Machinery can also supply StringName keys from its running counters.
+	w.refund({&"water":2,&"spent_kit":1},H01.pos)
+	if not verify(Manifest.valid(w.snapshot()),"Process leftovers fit the same field case format") or not valid:return false
+	var expected:Dictionary=w.caches.duplicate(true)
+	if not await reload():return false
+	return verify(w.caches==expected and w.caches[id].stock==kit and w.pilot.cargo.is_empty(),"Remote salvage survives save and reload intact")
 
 func exercise():
 	await cold()

@@ -178,5 +178,5 @@ func reclaim(id:int)->Dictionary:
 			remaining-=amount
 		var z:Dictionary=w.hab.zones[id]
 		z.air=maxf(0.,z.air-remaining)
-		result.cartridge=1
+		result["cartridge"]=1
 	return result
