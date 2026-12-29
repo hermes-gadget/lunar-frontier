@@ -165,15 +165,21 @@ func run() -> void:
 	while is_inside():
 		while not FileAccess.file_exists(path):OS.delay_msec(28)
 		var command:=FileAccess.get_file_as_string(path).strip_edges()
-		DirAccess.remove_absolute(path)
+		# Keep the request visible until the reply is published. A client
+		# reconnecting during a long advance must not send it a second time.
 		serial+=1
 		if command=="exit":
 			messages=PackedStringArray(["Closing"])
-			respond()
+		else:
+			await dispatch(command)
+		respond()
+		if DirAccess.remove_absolute(path)!=OK:
+			push_error("Failed to acknowledge observer input")
+			quit(2)
+			return
+		if command=="exit":
 			await current_scene.shutdown()
 			return
-		await dispatch(command)
-		respond()
 
 
 func is_inside() -> bool:

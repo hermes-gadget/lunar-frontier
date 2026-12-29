@@ -117,6 +117,26 @@ def resume_saves(source, folder):
             shutil.copy2(record, dest / "expeditions" / record.name)
 
 
+@contextmanager
+def controller(folder):
+    # Recovery must not collect a live client's reply or need a display
+    # lease. A local advisory lock is released even on terminal loss.
+    with (folder / "controller").open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("Observer busy. The current client is still connected.")
+        yield
+
+
+def recover(folder):
+    with controller(folder):
+        reply = folder / "reply"
+        if (folder / "input").exists() and not reply.exists():
+            wait_for(reply, int((folder / "owner").read_text()))
+        receive(reply)
+
+
 def receive(reply):
     # Godot renames its finished reply into place, so an interrupted
     # controller can collect it without issuing another gameplay input.
@@ -138,7 +158,7 @@ def main():
     if sys.argv[1] == "--between-frames":
         return between_frames()
     if sys.argv[1] == "receive":
-        return receive(session_folder(sys.argv[2]) / "reply")
+        return recover(session_folder(sys.argv[2]))
     resume = sys.argv[1] == "resume"
     new = resume or sys.argv[1] == "open"
     folder = Path(tempfile.mkdtemp(prefix="lf-observer-")) if new else session_folder(sys.argv[1])
@@ -148,7 +168,7 @@ def main():
     print(folder, flush=True)
     inbox = folder / "input"
     reply = folder / "reply"
-    with display(new and not resume):
+    with controller(folder), display(new and not resume):
         if new:
             command = ["xvfb-run", "-a", "-s", "-screen 0 2560x1600x24", "tools/lf",
                        "--display-driver", "x11", "--audio-driver", "Dummy",

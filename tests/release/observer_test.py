@@ -32,6 +32,57 @@ class ObserverExit(unittest.TestCase):
                 observer.wait_for(reply, -1)
             self.assertEqual(reply.read_text(), "Closing")
 
+    def test_disconnected_batch_resumes_exactly_once(self):
+        with tempfile.TemporaryDirectory(prefix="lf-observer-") as session:
+            folder = Path(session)
+            pid = os.getpid()
+            (folder / "owner").write_text(str(pid))
+            inbox = folder / "input"
+            inbox.write_text("9000")
+            reply = folder / "reply"
+
+            def complete(path, owner):
+                self.assertEqual((path, owner), (reply, pid))
+                self.assertEqual(inbox.read_text(), "9000")
+                reply.write_text("00001-00.png")
+                inbox.unlink()
+
+            with patch.object(observer, "wait_for", complete), patch("builtins.print") as show:
+                observer.recover(folder)
+                show.assert_called_once_with("00001-00.png")
+                with self.assertRaisesRegex(SystemExit, "No completed reply"):
+                    observer.recover(folder)
+            self.assertFalse((folder / "inputs.txt").exists())
+
+    def test_live_client_exclusively_owns_unread_reply(self):
+        with tempfile.TemporaryDirectory(prefix="lf-observer-") as session:
+            folder = Path(session)
+            reply = folder / "reply"
+            reply.write_text("00001-00.png")
+            with observer.controller(folder):
+                with self.assertRaisesRegex(SystemExit, "still connected"):
+                    observer.recover(folder)
+                self.assertTrue(reply.is_file())
+            with patch("builtins.print") as show:
+                observer.recover(folder)
+                show.assert_called_once_with("00001-00.png")
+
+    def test_batch_blocks_new_input_until_collected(self):
+        with tempfile.TemporaryDirectory(prefix="lf-observer-") as session:
+            folder = Path(session)
+            (folder / "owner").write_text(str(os.getpid()))
+            with patch.object(observer, "LOCK", folder / "lease"), patch.dict(
+                    os.environ, {"LF_LOCK": str(folder / "lease")}), patch(
+                    "sys.argv", ["observer.py", session, "escape"]), patch("builtins.print"):
+                for name in ("input", "reply"):
+                    pending = folder / name
+                    pending.write_text("original")
+                    with self.assertRaisesRegex(SystemExit, "Observer busy"):
+                        observer.main()
+                    self.assertEqual(pending.read_text(), "original")
+                    pending.unlink()
+            self.assertFalse((folder / "inputs.txt").exists())
+
     def test_reopen_preserves_retirement_and_migration_records(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "a"
