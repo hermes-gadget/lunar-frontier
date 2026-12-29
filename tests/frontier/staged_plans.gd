@@ -50,6 +50,129 @@ func _reload()->void:
 	works.restore(bytes_to_var(bytes))
 	verify(works.snapshot()==saved.construction,"Reload slot, placement and connection records")
 
+func _overlapping_stores()->void:
+	var stores:={1:{"frame":4,"wire":2},2:{"frame":4,"wire":4},3:{"frame":4,"wire":8}}
+	var jobs:=[{"sources":[1,2],"cost":{"frame":4,"wire":2}},
+		{"sources":[1,2,3],"cost":{"frame":4,"wire":2}},{"sources":[1],"cost":{"frame":3}}]
+	var before:=stores.duplicate(true)
+	var q:Dictionary=works.Staged._allocate(jobs,stores,{"frame":11,"wire":4})
+	verify(not q.missing and stores==before,"Preview leaves all three stores untouched")
+	verify(q.allocations.frame=={1:{0:1,2:3},2:{0:3,1:1},3:{1:3}},"Move three frame claims across pack, rover and depot for a pack-only job")
+	verify(q.allocations.wire=={1:{0:2},2:{1:2}},"Independent wire draws keep pack and rover priority")
+	# Stress the allocator separately from terrain and geometry. The last
+	# eight pieces need claims held by the first eight, across 32 depots.
+	stores={1:{"frame":16},2:{"frame":16}}
+	for i in 32:stores[i+3]={"frame":128 if i<24 else 124,"wire":64}
+	jobs.clear()
+	for i in 1024:jobs.append({"sources":[1,2,3+i%32] if i<1016 else [1,2],"cost":{"frame":4}})
+	for i in 2048:jobs.append({"sources":[1,2,3+i%32],"cost":{"wire":1}})
+	var cost:={"frame":4096,"wire":2048}
+	var start:=Time.get_ticks_usec()
+	q=works.Staged._allocate(jobs,stores,cost)
+	print("ALLOCATE ",jobs.size()," jobs   ",stores.size()," sources   ",(Time.get_ticks_usec()-start)*.001," ms   missing ",q.missing)
+	verify(not q.missing and q.paid==cost and q.lines.size()==34,"All pieces and routes funded by their own reachable stores")
+	# A shortage at one end cannot borrow an inaccessible surplus.
+	stores[2].frame+=4
+	stores[3].frame+=4
+	stores[34].frame-=4
+	q=works.Staged._allocate(jobs,stores,cost)
+	verify(not q.missing,"Four spare frames in the rover cover the overlap")
+	stores[34].frame-=36
+	stores[3].frame+=36
+	q=works.Staged._allocate(jobs,stores,cost)
+	verify(q.missing=={"frame":36},"Keep isolated jobs short despite spare frames elsewhere")
+
+func _load_floor_stores(first:int,edge:int)->bool:
+	# Ordinary handovers of at most 12 frames per trip. The two central
+	# plates in each half can only draw from the engineer's pack.
+	for slot in [edge,edge+1,4,5]:
+		var id:int=first+slot
+		w.actor.warp(works.sites[id].pos+Vector3.BACK*5.+Vector3.UP*.3)
+		for i in (2 if slot<4 else 1):
+			var count:=12 if slot<4 else 8
+			if not verify(w.pilot.retain("frame",count)==count and w.pilot.load_kg()<=135.,"Carry a depot load within the starting limit"):return false
+			var message:String=w.ops.transfer(1,id,"frame",count)
+			if not verify(not w.pilot.cargo,"Deliver the whole load · "+message):return false
+	w.actor.warp(foundation+Vector3(12.,0.,-7.))
+	return verify(w.pilot.retain("frame",8)==8 and w.pilot.load_kg()==64.,"Carry the final eight frames")
+
+func _ordinary_floor()->bool:
+	at(42.,-16.)
+	foundation.y+=.8
+	var grid:Array=w.hab.cell_range(piece("deck"),foundation+Vector3(40,0,40),"rectangle")
+	for slab in grid:
+		for point in w.hab.footings(slab):foundation.y=maxf(foundation.y,w.geo.height(point.x,point.z)+.25)
+	for slab in grid:slab.pos.y=foundation.y
+	w.actor.warp(foundation+Vector3(12.,0.,-7.))
+	w.pilot.load_limit=w.pilot.MAX_KG
+	w.pilot.cargo.clear()
+	var depots:=[]
+	for delta in [Vector3(-9,0,3),Vector3(-9,0,37),Vector3(49,0,3),Vector3(49,0,37),Vector3(20,0,-8),Vector3(20,0,48)]:
+		var depot:=piece("depot",delta)
+		depot.pos.y=w.geo.floor_at(depot.pos+Vector3.UP*4.)
+		depots.append(depot)
+	var first:int=w.next_id
+	for key in works.cards.depot.cost:w.pilot.retain(key,6*works.cards.depot.cost[key])
+	var error:String=works.place(depots)
+	if not verify(not error and not w.pilot.cargo,"Pay six outside depots from an 84 kg load · "+error):return false
+	if not _load_floor_stores(first,0):return false
+	var direct:Dictionary=works.proposal(grid)
+	var before:=current()
+	if not verify(works.place(grid)!="" and before==current(),"No direct partial purchase at half stock"):return false
+	var saved:Dictionary=works.stage(grid,[],0,0,"Working floor")
+	if not verify(not saved.error,"Save the full working floor · "+saved.error):return false
+	var id:int=saved.id
+	var q:Dictionary=works.plan_quote(id,range(18))
+	var middle:Dictionary=works.plan_quote(id,[14,15]+range(14)+[16,17])
+	print("LIMIT ",w.pilot.load_limit," kg   anchor ",direct.receipt.missing,"   full ",saved.missing,"   west ",q.missing,"   centre first ",middle.missing)
+	verify(saved.cost=={"frame":144} and saved.missing=={"frame":72},"Use every reachable frame for the 6 × 6 estimate")
+	if not verify(not q.error and not middle.error and q.receipt.paid=={"frame":72},"Either selection order can pay the western half · "+q.error):return false
+	var tampered:=q.duplicate(true)
+	var carried:Dictionary=tampered.receipt.allocations.frame[1]
+	if not verify(carried=={14:4,15:4},"Save the carried frames for both central plates"):return false
+	carried.erase(14)
+	carried[0]=4
+	_reject(tampered,"Edited per-plate assignment with the same aggregate bill")
+	var b=w.book
+	before=current()
+	b.open("outlines",{"mode":"plan","plan":id,"selected":range(18),"remote":0,"connect":true})
+	b.choose(b.rows.find_custom(func(row):return row.id=="build"))
+	b.accept()
+	if not verify(b.context.get("armed")=="build","Review the funded section"):return false
+	b.back()
+	verify(not b.visible and before==current(),"Cancel without paying or occupying any plates")
+	# Walk the last four frames out of range without changing total stock.
+	w.actor.warp(works.sites[first].pos+Vector3.BACK*5.)
+	w.ops.transfer(first,1,"frame",4)
+	w.actor.warp(works.sites[first+2].pos+Vector3.BACK*5.)
+	w.ops.transfer(1,first+2,"frame",4)
+	verify(works.plan_quote(id,range(18)).missing=={"frame":4},"An out-of-range depot cannot replenish a missing supply")
+	_reject(q,"A supply moved outside the selected section")
+	w.ops.transfer(first+2,1,"frame",4)
+	w.actor.warp(works.sites[first].pos+Vector3.BACK*5.)
+	w.ops.transfer(1,first,"frame",4)
+	w.actor.warp(foundation+Vector3(12.,0.,-7.))
+	q=works.plan_quote(id,range(18))
+	if not verify(not works.build_plan(q) and w.hab.pieces.size()==18 and not w.pilot.cargo,"Install the supplied half"):return false
+	var paid:Dictionary=works.plans[id].built.duplicate()
+	_reject(q,"Refuse a second payment for those 18 plates")
+	if not verify(shell._save("quick",true),"Archive the half-built floor · "+shell.archive.error):return false
+	if not verify(not works.discard_plan(id) and not works.plans and w.hab.pieces.size()==18,"Discard leaves the 18 paid plates"):return false
+	await shell._load("quick")
+	if not await settle():return false
+	w=shell.world
+	works=w.works
+	if not verify(w.pilot.load_limit==135. and works.plans[id].built==paid and works.history.is_empty(),"Archive restores paid IDs and the starting pack without undo history"):return false
+	q=works.plan_quote(id)
+	if not verify(q.indices==range(18,36) and q.cost=={"frame":72} and q.missing==q.cost,"Only the unpaid half remains"):return false
+	if not _load_floor_stores(first,2):return false
+	q=works.plan_quote(id)
+	print("RELOAD ",paid.size()," paid   remaining ",q.cost,"   sources ",q.receipt.lines)
+	if not verify(not works.build_plan(q) and w.hab.pieces.size()==36 and not works.plans and not w.pilot.cargo,"Finish exactly 36 plates with ordinary carry limits · "+q.error):return false
+	for slot in 6:verify(not w.net.machines[first+slot].stock,"All reachable depot stock spent exactly once")
+	_reject(q,"No second payment on completion")
+	return verify(not works.salvage(works.sites.keys()),"Clear the ordinary floor")
+
 func _floor()->void:
 	var initial_cases:Dictionary=w.caches.duplicate(true)
 	at(42.,-16.)
@@ -552,6 +675,8 @@ func exercise():
 	if not await fresh(1):finish();return
 	w=shell.world
 	works=w.works
+	_overlapping_stores()
+	if not await _ordinary_floor():finish();return
 	w.pilot.load_limit=1500.
 	_floor()
 	_mixed()

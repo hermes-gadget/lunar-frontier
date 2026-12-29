@@ -276,27 +276,92 @@ static func _access(w:Node,q:Dictionary)->String:
 			if pos.distance_to(w.actor.position)>REACH:return "Stand within 64 m of the selected work or use a remote mast"
 	return w.works._validate_layout(q.parts,q.remote) if q.parts else ""
 
-static func _bill(w:Node,q:Dictionary,live:Dictionary)->void:
-	# Each local receipt sees the unpaid balance of the previous one.
-	# A depot at one end of a long row cannot furnish the opposite end.
-	var copied:={}
+# A job without a local supplier may need the pack already assigned to
+# another piece. Follow existing claims to find a chain of replacements.
+# Every edge is a source the original job can reach, even for remote work.
+static func _reroute(jobs:Array,slot:int,need:int,left:Dictionary,claims:Dictionary,closed:Dictionary)->int:
+	var queue:=[]
+	var path:={}
+	for id in jobs[slot].sources:
+		if id not in left or id in closed:continue
+		path[id]={"from":0,"job":slot,"limit":need}
+		queue.append(id)
+	var cursor:=0
+	while cursor<queue.size():
+		var id:int=queue[cursor]
+		cursor+=1
+		var edge:Dictionary=path[id]
+		if left[id]:
+			var qty:=mini(left[id],edge.limit)
+			left[id]-=qty
+			while id:
+				edge=path[id]
+				var users:Dictionary=claims.get_or_add(id,{})
+				users[edge.job]=users.get(edge.job,0)+qty
+				id=edge.from
+				if id:
+					claims[id][edge.job]-=qty
+					if not claims[id][edge.job]:claims[id].erase(edge.job)
+			return qty
+		for owner in claims[id]:
+			for other in jobs[owner].sources:
+				if other not in left or other in path or other in closed:continue
+				path[other]={"from":id,"job":owner,"limit":mini(edge.limit,claims[id][owner])}
+				queue.append(other)
+	# These stores are full of claims that can only use this same set.
+	# No later job can displace them. Skip the set on repeated shortages.
+	for id in queue:closed[id]=true
+	return 0
+
+static func _allocate(jobs:Array,live:Dictionary,cost:Dictionary)->Dictionary:
+	var receipt:={"paid":{},"missing":{},"lines":[],"allocations":{}}
 	var debits:={}
+	for key in cost:
+		var claims:={}
+		var left:={}
+		var spare:=0
+		for id in live:
+			var amount:int=live[id].get(key,0)
+			if amount<=0:continue
+			left[id]=amount
+			spare+=amount
+		var closed:={}
+		for slot in jobs.size():
+			var need:int=jobs[slot].cost.get(key,0)
+			if not need:continue
+			# Preserve pack, rover, depot order whenever it works.
+			for id in jobs[slot].sources:
+				var qty:=mini(need,left.get(id,0))
+				if not qty:continue
+				claims.get_or_add(id,{})[slot]=qty
+				left[id]-=qty
+				need-=qty
+				spare-=qty
+				if not need:break
+			while need and spare:
+				var moved:=_reroute(jobs,slot,need,left,claims,closed)
+				if not moved:break
+				need-=moved
+				spare-=moved
+			if need:receipt.missing[key]=receipt.missing.get(key,0)+need
+		# Keep the source of every piece and route in the reviewed quote.
+		receipt.allocations[key]=claims
+		for id in claims:debits.get_or_add(id,{})[key]=live[id][key]-left[id]
+	for id in live:
+		if id not in debits:continue
+		receipt.lines.append({"id":id,"parts":debits[id]})
+		Supply.add(receipt.paid,debits[id])
+	return receipt
+
+static func _bill(w:Node,q:Dictionary,live:Dictionary)->void:
+	if w.unlimited:return
 	for job in q.jobs:
-		var stores:=[]
+		job.sources=[]
 		for source in w.works.sources(job.pos,q.remote):
-			var id:int=source.id
-			if id not in copied:
-				copied[id]=source.stock.duplicate()
-				live[id]=source.stock
-			stores.append({"id":id,"stock":copied[id]})
-		var receipt:=Supply.preview(job.cost,stores,w.unlimited)
-		Supply.add(q.missing,receipt.missing)
-		for row in receipt.lines:
-			Supply.add(copied[row.id],row.parts,-1)
-			Supply.add(debits.get_or_add(row.id,{}),row.parts)
-	for id in debits:
-		q.receipt.lines.append({"id":id,"parts":debits[id]})
-		Supply.add(q.receipt.paid,debits[id])
+			live[source.id]=source.stock
+			job.sources.append(source.id)
+	q.receipt=_allocate(q.jobs,live,q.cost)
+	q.missing=q.receipt.missing
 
 func preview(w:Node,plan:Dictionary,selected:Array,remote:int,include_links:bool,live:Dictionary={})->Dictionary:
 	var q:={"id":plan.get("id",0),"remote":remote,"include_links":include_links,"indices":[],"connections":[],
