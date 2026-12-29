@@ -303,10 +303,11 @@ func _routing(b,line:Dictionary,flip:bool)->void:
 	info+="\n\nCargo stays on the line.\nTransit    %.1f s"%route.transit
 	if line.kind=="pipe":info+="\nHead left    %+.1f m"%route.head
 	info+="\n\n"+("No extra parts" if quote.ticket.paid.is_empty() else "Cost    "+w.goods(quote.ticket.paid))
+	for debit in quote.ticket.lines:info+="\n"+w.works.source_names[debit.id]+"    "+w.goods(debit.parts)
 	if not quote.refund.is_empty():info+="\nReturn    "+w.goods(quote.refund)
 	if not quote.ticket.missing.is_empty():info+="\nNeed    "+w.goods(quote.ticket.missing)
 	var verb:="Reverse" if flip else "Reroute"
-	if b.context.get("edit","")==key:verb="Confirm"
+	if b.context.get("edit",{}).get("key")==key and b.context.edit.review==quote.review:verb="Confirm"
 	b.row(key,title,length,info,verb)
 
 func populate(b)->void:
@@ -552,7 +553,7 @@ func invoke(b,k:String,aux:bool)->void:
 		"line":
 			var l:Dictionary=w.net.links[id]
 			if k!="remove":b.context.erase("confirm")
-			if k!=b.context.get("edit",""):b.context.erase("edit")
+			if k!=b.context.get("edit",{}).get("key"):b.context.erase("edit")
 			match k:
 				"switch":
 					l.enabled=not l.enabled
@@ -561,15 +562,16 @@ func invoke(b,k:String,aux:bool)->void:
 				"priority":l.priority=(l.priority+1)%4
 				"reverse","reroute":
 					var quote:Dictionary=w.works.route_quote(id,k=="reverse")
+					var edit:Dictionary=b.context.get("edit",{})
+					b.context.erase("edit")
 					if quote.error!="":b.tip(quote.error)
 					elif not quote.changed:b.tip("Route already clear")
 					elif not quote.ticket.missing.is_empty():b.tip("Need "+w.goods(quote.ticket.missing))
-					elif not b.context.has("edit"):
-						b.context.edit=k
+					elif not edit:
+						b.context.edit={"key":k,"review":quote.review.duplicate(true)}
 						b.tip("Confirm to replace the current route")
 					else:
-						b.context.erase("edit")
-						var error:String=w.works.change_route(id,k=="reverse")
+						var error:String=w.works.change_route(id,k=="reverse",edit.review)
 						b.tip(error if error!="" else "Route updated")
 				"upgrade":b.child("capacity",{"id":id})
 				"remove":_remove(b,id)

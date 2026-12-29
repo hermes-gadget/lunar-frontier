@@ -13,6 +13,7 @@ static func _total(w:Node,bill:Dictionary)->String:
 	return "%d parts"%w.net.total(bill)
 
 static func _badge(w:Node,q:Dictionary)->String:
+	if q.access:return "BLOCKED"
 	if q.error:return "ERA %02d"%(q.era+1)
 	if q.receipt.missing:return "%d SHORT"%w.net.total(q.receipt.missing)
 	return "READY"
@@ -37,7 +38,8 @@ static func tiers(b,id:int)->void:
 		if not q.has("target"):continue
 		var needed:bool=not q.receipt.missing.is_empty()
 		var action:="Fit tier %d"%tier
-		if q.error:action="See unlock"
+		if q.access:action="Check access"
+		elif q.error:action="See unlock"
 		elif needed:action="Plan parts"
 		elif q.cost:
 			var qty:int=w.net.total(q.cost)
@@ -53,6 +55,9 @@ static func tiers(b,id:int)->void:
 static func invoke(b,id:int,aux:bool)->void:
 	var w:Node=b.w
 	var q:Dictionary=b.current().details.offer
+	if q.access:
+		b.tip(q.access)
+		return
 	if q.error:
 		b.child("orders")
 		b.change_tab(2)
@@ -139,6 +144,10 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var text:String="In transit    %d    /    "%line.packets.size()+line.status
 	if q.error:text=q.error+"."
 	elif line.kind=="pipe" and line.head<0:text="Pressure head is short by %.1f m. A faster pipe still needs a booster."%absf(line.head)
+	elif q.remote:
+		var names:=PackedStringArray()
+		for source in q.receipt.lines:names.append(w.works.source_names[source.id])
+		text="Supply a powered depot within 22 m of both mast and receiver." if shortage else "Paid from "+" + ".join(names) if names else "No charge"
 	elif shortage:text=_shortage(w,shortage)
 	elif b.page=="capacity":text="Cargo keeps its place. A faster line still needs enough input and clear output space."
 	if not q.error and r.end.y-y>=90.:text="Current flow    /    "+line.status+"\n"+text

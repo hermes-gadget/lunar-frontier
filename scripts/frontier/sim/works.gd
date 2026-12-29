@@ -246,7 +246,7 @@ func target_items(order:Dictionary)->Dictionary:
 		return packing_bill(MiningKit.lines(w.net,order.seam_kit,order.kit))
 	if order.has("link_tier"):
 		if not order.link_tier is int or not order.get("grade") is int:return {}
-		var tier:=upgrade_quote(order.link_tier,order.grade)
+		var tier:=upgrade_terms(order.link_tier,order.grade)
 		return tier.cost if not tier.error else {}
 	if order.has("refit"):
 		var token:=[order.refit,order.get("mode",""),w.hab.revision,w.net.revision,w.unlimited]
@@ -631,26 +631,35 @@ func connect_line(design:Dictionary)->String:
 func route_quote(id:int,flip:=false)->Dictionary:
 	if id not in w.net.links:return {"error":"Unknown line"}
 	var current:Dictionary=w.net.links[id]
+	var remote:int=w.work.remote
+	var access:=Service.line_issue(w,current,remote)
+	if access:return {"error":access}
 	var proposed:Dictionary=w.net.route_change(current,flip)
 	if not flip:proposed.automatic=true
 	var error:=Design.validate(w,w.net,proposed,[],id)
 	if error=="":error=w.net.preview_change(proposed)
+	if error=="" and remote:error=Service.line_issue(w,proposed,remote)
 	if error!="":return {"error":error}
 	var paid:Dictionary=bills.get(id,{})
 	var debit:=Supply.shortfall(proposed.cost,current.cost)
 	var refund:=Supply.shortfall(paid,proposed.cost)
 	var pos:Vector3=w.net.machines[proposed.b].pos
-	var ticket:=bill(pos,debit)
+	var ticket:=bill(pos,debit,remote)
+	# Review geometry and physical debits, leaving live parcel progress
+	# and delivery rates free to advance between the two presses.
+	var review:={"id":id,"a":proposed.a,"b":proposed.b,"tier":proposed.tier,"path":proposed.path,
+		"original":current.path,"remote":remote,"ticket":ticket,"refund":refund}
 	return {"error":"","changed":flip or proposed.path!=current.path,"line":proposed,
-		"pos":pos,"ticket":ticket,"refund":refund}
+		"pos":pos,"remote":remote,"ticket":ticket,"refund":refund,"review":review}
 
-func change_route(id:int,flip:=false)->String:
+func change_route(id:int,flip:=false,estimate:Dictionary={})->String:
 	var quote:=route_quote(id,flip)
 	if quote.error!="":return quote.error
+	if estimate and estimate!=quote.review:return "Stock or route changed · review again"
 	if not quote.changed:return "Route already clear"
 	var ticket:Dictionary=quote.ticket
 	if not ticket.missing.is_empty():return "Need "+w.goods(ticket.missing)
-	if not Supply.commit(ticket,sources(quote.pos)):return "Stock changed · review the route"
+	if not Supply.commit(ticket,sources(quote.pos,quote.remote)):return "Stock changed · review the route"
 	w.net.apply_change(quote.line)
 	Supply.add(bills[id],ticket.paid)
 	Supply.add(bills[id],quote.refund,-1)
@@ -658,7 +667,9 @@ func change_route(id:int,flip:=false)->String:
 	revision+=1
 	return ""
 
-func upgrade_quote(id:int,tier:=0)->Dictionary:
+# Section work and tracked lists need the installed price, independent
+# of where the player is standing. Only a live quote can authorise payment.
+func upgrade_terms(id:int,tier:=0)->Dictionary:
 	var line:Dictionary=w.net.links.get(id,{})
 	if line.is_empty() or id not in bills:return {"error":"Line no longer installed"}
 	if line.kind=="power":return {"error":"Power leads have a fixed rating"}
@@ -669,12 +680,23 @@ func upgrade_quote(id:int,tier:=0)->Dictionary:
 	# holds paid material, including when leaving unlimited stock mode.
 	var cost:=Supply.shortfall(w.net.material_cost(line.kind,line.length,tier),
 		w.net.material_cost(line.kind,line.length,line.tier))
-	var receipt:=bill(w.actor.position,cost)
 	var era:int=(tier-1)*2
 	if line.kind=="pipe":era=maxi(3,era)
 	var error:="" if era<=w.era() else "Unlock in "+str(w.career.ERAS[era])
 	return {"id":id,"a":line.a,"b":line.b,"kind":line.kind,"length":line.length,"before":line.tier,
-		"tier":tier,"target":next,"era":era,"cost":receipt.paid,"receipt":receipt,"error":error}
+		"tier":tier,"target":next,"era":era,"cost":{} if w.unlimited else cost,"error":error}
+
+func upgrade_quote(id:int,tier:=0)->Dictionary:
+	var offer:=upgrade_terms(id,tier)
+	if not offer.has("target"):return offer
+	var line:Dictionary=w.net.links[id]
+	offer.remote=w.work.remote
+	offer.path=line.path.duplicate()
+	offer.access=Service.line_issue(w,line,offer.remote)
+	if offer.access:offer.error=offer.access
+	var pos:Vector3=w.net.machines[line.b].pos if offer.remote else w.actor.position
+	offer.receipt=bill(pos,offer.cost,offer.remote)
+	return offer
 
 func upgrade(id:int,tier:=0,estimate:Dictionary={})->String:
 	var offer:=upgrade_quote(id,tier)
@@ -682,7 +704,8 @@ func upgrade(id:int,tier:=0,estimate:Dictionary={})->String:
 	if estimate and estimate!=offer:return "Stock or route changed · review the bill"
 	var ticket:Dictionary=offer.receipt
 	if ticket.missing:return "Need "+w.goods(ticket.missing)
-	if not Supply.commit(ticket,sources(w.actor.position)):return "Stock changed · review the bill"
+	var pos:Vector3=w.net.machines[offer.b].pos if offer.remote else w.actor.position
+	if not Supply.commit(ticket,sources(pos,offer.remote)):return "Stock changed · review the bill"
 	apply_upgrade(id,offer.tier,ticket.paid)
 	return ""
 

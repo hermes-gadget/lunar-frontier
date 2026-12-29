@@ -86,6 +86,95 @@ func select_mast()->Dictionary:
 	b.change_tab(1)
 	return b.current().details.relay
 
+func camera_use()->void:
+	var kit=w.work
+	w.actor.position=foundation+Vector3.BACK*22.
+	if not verify(kit.survey(mast),"Local survey can start before the first visit"):return
+	kit.tilt=-1.54
+	kit.altitude=9.
+	kit.orbit(0.,false)
+	await wait(3)
+	w._survey()
+	verify(w._target==mast,"The survey ray actually hits the dish")
+	await tap(KEY_E)
+	verify(not w.book.visible and not w.pilot.visited.has(mast),"Survey Use cannot reach the dish or claim a visit")
+	w.book.close()
+	kit.cancel()
+	await tap(KEY_E)
+	verify(not w.book.visible,"Leaving survey retires the camera ray before the next physics tick")
+	w.book.close()
+	w.inspect(mast)
+	verify(not w.pilot.visited.has(mast),"Inspecting the relay from a menu is not a visit")
+	w.book.close()
+	w.actor.position=foundation+Vector3.BACK*90.
+	w.actor.comfortable=true
+	verify(Access.report(w,mast).issue=="visit","Unvisited mast stays locked after leaving local view")
+	w.actor.position=foundation+Vector3.BACK*12.
+	w.inspect(mast)
+	verify(w.pilot.visited.has(mast),"Physical inspection within 16 m registers the visit")
+	w.book.close()
+
+func camera_lines()->void:
+	var kit=w.work
+	var store:Dictionary=w.net.machines[front]
+	var outside:Dictionary=w.net.machines[far]
+	w.unlimited=true
+	var belt:int=w.next_id
+	var issue:String=works.connect_line({"kind":"belt","a":front,"b":far,"tier":1,"filter":"frame","via":[]})
+	w.unlimited=false
+	if not verify(not issue,"Install a test conveyor · "+issue):return
+	var line:Dictionary=w.net.links[belt]
+	w.actor.position=foundation+Vector3.BACK*90.
+	w.actor.comfortable=true
+	w.pilot.cargo={"wire":1}
+	outside.stock.wire=1
+	if not verify(kit.survey(mast) and kit.remote==mast,"Use the visited remote mast"):return
+	kit.focus=line.path[0].lerp(line.path[-1],.5)
+	kit.tilt=-1.54
+	kit.altitude=6.
+	kit.orbit(0.,false)
+	w.net_view.refresh(w.camera.position)
+	await wait(3)
+	w._survey()
+	verify(w._target==belt,"The remote survey ray actually hits the conveyor")
+	await tap(KEY_E)
+	verify(not w.book.visible,"Survey Use cannot operate equipment from the lens")
+	w.book.close()
+	var quote:Dictionary=works.upgrade_quote(belt)
+	verify(quote.receipt.missing=={"wire":1},"Home inventory and unlinked stores cannot fund remote work")
+	var before:=current()
+	verify(works.upgrade(belt,2,quote)!="" and current()==before,"Reject an unfunded upgrade without a debit")
+	if line.tier==1:
+		store.stock.wire=1
+		quote=works.upgrade_quote(belt)
+		verify(quote.receipt.lines==[{"id":front,"parts":{"wire":1}}],"Charge the linked depot within reach of the line")
+		var original:PackedVector3Array=line.path.duplicate()
+		line.path.insert(1,foundation+Vector3.BACK*40.)
+		verify(works.upgrade_quote(belt).error.contains("mast coverage") and works.route_quote(belt).error.contains("mast coverage"),"Check the entire remote conveyor including its bends")
+		line.path=original
+		store.powered=false
+		before=current()
+		verify(works.upgrade(belt,2,quote)!="" and current()==before,"Lost depot power invalidates the reviewed receipt")
+		store.powered=true
+		w.actor.comfortable=false
+		verify(works.upgrade(belt,2,quote)!="" and line.tier==1,"Loss of breathable air blocks the upgrade")
+		w.actor.comfortable=true
+		kit.cancel()
+		verify(works.upgrade(belt,2,quote)!="" and works.upgrade(belt,2)!="" and line.tier==1,"A disconnected survey cannot fall back to carried stock")
+		kit.survey(mast)
+		w.inspect(belt)
+		w.book.invoke("upgrade",false)
+		if verify(w.book.page=="capacity" and w.book.current().id=="grade/2","Review the single-line tier through Network"):
+			await tap(KEY_ENTER)
+			verify(line.tier==2 and not store.stock.has("wire") and outside.stock.wire==1 and w.pilot.cargo=={"wire":1},"Fit the line once with depot stock only")
+		w.book.close()
+	kit.cancel()
+	works.dismantle(belt)
+	outside.stock.erase("wire")
+	w.pilot.cargo={"frame":38}
+	w.actor.comfortable=false
+	w.pilot.visited.erase(mast)
+
 func local()->void:
 	w.actor.position=foundation+Vector3.BACK*4.
 	w.actor.comfortable=false
@@ -242,6 +331,8 @@ func exercise()->void:
 	verify(w.book.page=="plan" and w.book.context.get("design")=="mast","Plan the first mast without placing it")
 	w.book.close()
 	if camera_sites():
+		await camera_use()
+		await camera_lines()
 		local()
 		link()
 		billing()

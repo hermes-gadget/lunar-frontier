@@ -180,6 +180,9 @@ func cancel(exit_mast:=true)->void:
 	w.net_view.ports("")
 	w.controls.build_context(false)
 	if exit_mast:
+		# A second input can arrive before the next physics tick restores
+		# the eye. Retire the survey ray along with the camera controls.
+		if mast:w.camera.transform=w.actor.eye_transform()
 		mast=0
 		remote=0
 		w.hab_view.isolate()

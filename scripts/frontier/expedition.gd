@@ -946,6 +946,10 @@ func _survey()->void:
 		prompt=net.recipes[ops.forge.key].name+"   /   Fabricating"
 		detail="%d remaining"%ops.forge.remaining
 
+func _visit_mast(site:Dictionary)->void:
+	# The network register and the survey lens can both inspect distant sites.
+	if site.kind=="mast" and site.pos.distance_to(actor.position)<16.:pilot.visited[site.id]=true
+
 func inspect(id:int)->void:
 	if id in caches:book.open("transfer",{"id":id})
 	elif id in net.links:book.open("line",{"id":id})
@@ -958,7 +962,7 @@ func inspect(id:int)->void:
 		elif kind in port.cards:
 			book.open("port",{"id":id,"site":id})
 			return
-		if kind=="mast":pilot.visited[id]=true
+		_visit_mast(works.sites[id])
 		book.open(page,{"id":id})
 
 func _interact(primary:bool)->void:
@@ -969,6 +973,9 @@ func _interact(primary:bool)->void:
 	if freight.riding:
 		if primary:freight.leave()
 		return
+	# The lens has its own construction controls. It cannot operate a
+	# physical panel, collect cargo or open a valve under its reticle.
+	if work.mast:return
 	_survey()
 	if primary and (survival.station or works.sites.get(_target,{}).get("kind")=="oxy_station"):
 		report(survival.connect_suit(_target))
@@ -1388,8 +1395,7 @@ func _physics_process(dt:float)->void:
 	if _timer<=0.:
 		_timer=.13
 		_survey()
-		for site in works.sites.values():
-			if site.kind=="mast" and site.pos.distance_to(actor.position)<16.:pilot.visited[site.id]=true
+		for site in works.sites.values():_visit_mast(site)
 		for cave in geo.caves:
 			if minf(cave.pos.distance_to(actor.position),cave.exit.distance_to(actor.position))<150.:pilot.visited[cave.name]=true
 	_mining(dt)

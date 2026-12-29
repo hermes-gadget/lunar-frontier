@@ -5,6 +5,7 @@ const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
 const Design:=preload("res://scripts/frontier/sim/design.gd")
 const CHANGED:="Connections or supplies changed. Review the section again."
+const LOCAL_REACH:=64.
 const PORT_FIELDS:=["name","kind","tier","out","filter","priority"]
 
 static func name_for(w:Node,port:Dictionary,i:int)->String:
@@ -63,7 +64,22 @@ static func _line(socket:Dictionary,target:int)->Dictionary:
 
 static func _reachable(w:Node,pos:Vector3,remote:int)->bool:
 	if remote:return remote in w.works.sites and pos.distance_to(w.works.sites[remote].pos)<=Relay.REACH
-	return pos.distance_to(w.actor.position)<=64.
+	return pos.distance_to(w.actor.position)<=LOCAL_REACH
+
+static func line_issue(w:Node,line:Dictionary,remote:int)->String:
+	if remote:
+		var problem:=Relay.issue(w,remote)
+		if problem:return Relay.reason(problem,remote)
+		for id in [line.a,line.b]:
+			if not _reachable(w,w.net.machines[id].pos,remote):return "Keep both terminals inside mast coverage"
+		for point in line.path:
+			if not _reachable(w,point,remote):return "Keep the full route inside mast coverage"
+		return ""
+	# A long line can also be inspected in the field between its terminals.
+	for i in range(1,line.path.size()):
+		var near:=Geometry3D.get_closest_point_to_segment(w.actor.position,line.path[i-1],line.path[i])
+		if _reachable(w,near,0):return ""
+	return "Approach the line or use a remote survey mast"
 
 static func candidates(w:Node,ids:Array,socket:Dictionary,remote:int)->Array:
 	var results:=[]
@@ -156,7 +172,7 @@ static func step_offer(w:Node,id:int)->Dictionary:
 	var line:Dictionary=w.net.links.get(id,{})
 	if not line:return {"error":"Line no longer installed"}
 	if line.tier>=5:return {"error":"At maximum tier"}
-	var step:Dictionary=w.works.upgrade_quote(id)
+	var step:Dictionary=w.works.upgrade_terms(id)
 	if step.error:return {"error":step.error}
 	return {"error":"","id":id,"cost":step.cost,"kind":line.kind,"a":line.a,"b":line.b,
 		"path":line.path.duplicate(),"filter":line.filter,"before":line.tier,"after":step.tier,

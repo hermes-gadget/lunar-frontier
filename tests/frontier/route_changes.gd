@@ -65,6 +65,17 @@ func refit()->void:
 	verify(proposal.ticket.missing=={"plate":1},"Pay for one additional length")
 	verify(works.change_route(lid).begins_with("Need") and current()==before,"Shortfall keeps the route, stock and parcel")
 	w.pilot.cargo={"plate":1}
+	w.inspect(lid)
+	w.book.invoke("reroute",false)
+	verify(w.book.context.has("edit") and w.pilot.cargo=={"plate":1},"Review the paid bypass in the line panel")
+	w.pilot.cargo={}
+	w.net.machines[line.b].stock={"plate":1}
+	before=current()
+	w.book.invoke("reroute",false)
+	w.book.close()
+	if not verify(current()==before,"Changing the source on confirmation leaves the original conveyor and source stock intact"):return
+	w.net.machines[line.b].stock={}
+	w.pilot.cargo={"plate":1}
 	if not verify(works.change_route(lid)=="","Paid retrofit"):return
 	verify(works.bills[lid]=={"plate":2} and w.pilot.cargo.is_empty(),"Only net parts charged")
 	verify(line.id==lid and not line.enabled and line.priority==3 and line.filter=="ore" and line.delivered==42 and line.history.size()==1,"Keep terminal settings and totals")
