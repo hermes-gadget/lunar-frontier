@@ -62,6 +62,7 @@ func _init():
 	partial_orders()
 	estimates()
 	shared_products()
+	shared_inputs()
 	catalogue_orders()
 	rover_plant()
 	rover_plant({"plate":2,"wire":2})
@@ -172,6 +173,42 @@ func shared_products()->void:
 		check(n.deposit(6 if key=="hydrogen" else 1,key,supplies[key])==supplies[key],"Charge "+key)
 	n.step(360.)
 	check(n.machines[2].jobs.is_empty() and n.machines[3].stock=={"titanium":2,"steel":4},"All six billets reach the output depot")
+
+func shared_inputs()->void:
+	# Both stations want two wire. If the press starts with mesh, the
+	# belts split the only pair and neither machine can finish a cycle.
+	var n:=Network.new()
+	var stock:={"wire":2,"alloy":1}
+	var bill:=n.plan_bundle({"mesh":2,"coil":1},2,stock)
+	check(not bill.missing and bill.runs=={"wire":1,"mesh":1,"coil":1},"Quote exactly one extra wire batch")
+	n.add(1,"depot",Vector3.ZERO,0.)
+	n.add(2,"press",Vector3.RIGHT*14.,0.)
+	n.add(3,"assembler",Vector3.LEFT*14.,0.)
+	n.add(4,"solar",Vector3.BACK*15.,0.)
+	n.add(5,"solar",Vector3.FORWARD*15.,0.)
+	n.add(6,"solar",Vector3(15.,0.,-15.),0.)
+	for id in [2,3,4,5,6]:check(n.wire(id+20,"power",1,id)=="","Power shared workshop")
+	for id in [3,2]:
+		check(n.wire(id+10,"belt",1,id)=="" and n.wire(id+30,"belt",id,1)=="","Share the depot")
+		var steps:={}
+		for key in bill.runs:
+			if n.recipes[key].maker==n.machines[id].kind:steps[key]=bill.runs[key]
+		check(n.enqueue_list(id,steps,2)=="","Confirm local order at station %d"%id)
+	for item in stock:check(n.deposit(1,item,stock[item])==stock[item],"Supply "+item)
+	n.step(140.)
+	check(n.machines[1].stock=={"mesh":2,"coil":1,"wire":2},"Concurrent orders finish with two surplus wire")
+	check(n.machines[2].jobs.is_empty() and n.machines[3].jobs.is_empty(),"No stalled press or assembler")
+
+	# A press can spend the last billet before a furnace starts
+	# superalloy. Queue its replacement before either consumer.
+	var before:=n.snapshot()
+	var supplies:={"titanium":1,"ilmenite":1,"hydrogen":1,"nickel_bar":1,"argon":1}
+	var flight:=n.plan_bundle({"superalloy":2,"clad":2},6,supplies)
+	check(not flight.missing and flight.runs=={"superalloy":1,"clad":1,"titanium":1},"Count one reduction for shared titanium")
+	check(flight.runs.keys()[0]=="titanium","Supply both furnace and press before competing for a billet")
+	var loop:=n.plan_bundle({"water":1},3,{"drum":1},{"water":"open_water"})
+	check("water" in loop.unavailable and loop.runs=={"bottled_water":1,"open_water":1},"Keep an unfunded bottling loop visible")
+	check(n.snapshot()==before,"Quoting a different order leaves the factory alone")
 
 func catalogue_orders()->void:
 	# Each combination gets the quoted delivery and a partially stocked

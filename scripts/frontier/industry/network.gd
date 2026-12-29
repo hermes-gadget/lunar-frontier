@@ -693,9 +693,15 @@ func plan_bundle(goals:Dictionary,era:int=8,available:Dictionary={},preferred:Di
 
 
 func _process_order(runs:Dictionary,supply:Dictionary)->Dictionary:
-	# Pricing combines identical recipes. A combined batch can need both
-	# a primary product and a byproduct made by a different order. Spend
-	# only unreserved stock, quoted raw inputs and earlier batch outputs.
+	# Each station receives just its own rows and can start independently.
+	# If two consumers share the last billet, put its replacement ahead
+	# of both. Otherwise a press can take the billet and strand the furnace
+	# behind its own superalloy order.
+	var demand:={}
+	for key:String in runs:
+		var inputs:Dictionary=recipes[key].inputs
+		for part:String in inputs:
+			demand[part]=int(demand.get(part,0))+inputs[part]*runs[key]
 	var ordered:={}
 	var pending:=runs.keys()
 	while not pending.is_empty():
@@ -703,13 +709,18 @@ func _process_order(runs:Dictionary,supply:Dictionary)->Dictionary:
 		for key:String in pending:
 			var inputs:Dictionary=recipes[key].inputs
 			var ready:=true
+			var shared:=false
 			for part:String in inputs:
-				if supply.get(part,0)<inputs[part]*runs[key]:
+				var held:int=supply.get(part,0)
+				if held<inputs[part]*runs[key]:
 					ready=false
 					break
-			if ready:
-				next=key
-				break
+				if held<demand[part]:shared=true
+			if not ready:continue
+			# A return loop may need its first affordable batch to
+			# release a co-product before the whole bill is covered.
+			if next=="" or not shared:next=key
+			if not shared:break
 		if next=="":
 			# Retain the full quote for an unavailable circular substitution.
 			for key in pending:ordered[key]=runs[key]
@@ -717,7 +728,10 @@ func _process_order(runs:Dictionary,supply:Dictionary)->Dictionary:
 		pending.erase(next)
 		var rule:Dictionary=recipes[next]
 		var count:int=runs[next]
-		for part:String in rule.inputs:take(supply,part,rule.inputs[part]*count)
+		for part:String in rule.inputs:
+			var spent:int=rule.inputs[part]*count
+			take(supply,part,spent)
+			demand[part]-=spent
 		for part:String in rule.outputs:
 			supply[part]=int(supply.get(part,0))+rule.outputs[part]*count
 		ordered[next]=count
