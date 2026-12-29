@@ -163,6 +163,88 @@ func storey()->void:
 	verify(works.undo()=="" and w.pilot.cargo==preview.cost,"Clear the site, retry the same undo")
 	verify(w.works.sites.is_empty(),"Complete removal")
 
+func _parcel_removal(name:String,arrive:bool)->void:
+	var first:int=w.next_id
+	var receiver:=first+1
+	var belt:=first+3
+	var station:=name!="Network line"
+	var field:=name=="Field"
+	var target:=receiver if station else belt
+	var parts:=[piece("depot"),piece("depot",Vector3.RIGHT*15.),piece("battery",Vector3.LEFT*10.)]
+	var routes:=[{"kind":"belt","a":0,"b":1,"tier":1,"filter":"frame","via":[]},
+		{"kind":"power","a":2,"b":0,"tier":1,"filter":"","via":[]}]
+	var price:Dictionary=works.proposal(parts,0,routes)
+	w.pilot.cargo=price.cost.duplicate()
+	if not verify(not works.place(parts,0,routes),"Build the running belt · "+price.error):return
+	w.net.machines[first+2].charge=w.net.Grid.STORAGE.battery[3]
+	w.net.machines[first].stock={"frame":1}
+	var line:Dictionary=w.net.links[belt]
+	for i in 12:
+		w.net.step(.5,0.)
+		if line.packets:break
+	if not verify(line.packets.size()==1,"Dispatch a real frame · "+line.status):return
+	var b=w.book
+	var quote:Dictionary=works.salvage_plan([target])
+	var before:=current()
+	if field:
+		if not verify(b.Change.open_remove(w,[target]) and b.current().id=="cancel","Field review starts on Cancel"):return
+		b.move_focus(Vector2i.RIGHT)
+	else:
+		w.inspect(receiver)
+		b.change_tab(2 if station else 1)
+		if not station:
+			b.choose(b.rows.find_custom(func(row):return row.id=="line/"+str(belt)))
+			b.accept()
+			if not verify(b.page=="line" and b.subject()==belt,"Network opens the receiving line"):return
+		b.choose(b.rows.find_custom(func(row):return row.id=="remove"))
+		b.accept()
+	verify(b.visible and current()==before,name+" · review leaves the equipment and parcel alone")
+	var text:String=str(b.context.summary) if field else b.current().get("description","")
+	verify(text.contains("In transit") and text.contains(w.goods({"frame":1})) and text.contains(w.goods(quote.cost)),name+" · itemise the frame and the paid parts")
+	var sent:float=line.packets[0].sent
+	w.net.step(line.transit+1. if arrive else 1.,0.)
+	print("SALVAGE ",name,"  elapsed ",w.net.clock-sent," / ",line.transit," s   in transit ",line.packets.size(),"   received ",line.delivered)
+	var fresh_quote:Dictionary=works.salvage_plan([target])
+	if arrive:
+		verify(line.delivered==1 and not line.packets and w.net.machines[receiver].stock=={"frame":1},"The parcel arrived while reading")
+		if station:verify(fresh_quote.stock==quote.stock and fresh_quote!=quote,"Depot now owns the same single frame")
+		before=current()
+		b.accept()
+		if not verify(current()==before and b.visible and b.message.contains("changed"),name+" · an arrival needs a fresh review"):return
+		text=str(b.context.summary) if field else b.current().description
+		verify(not text.contains("In transit") and text.contains(w.goods({"frame":1}))==station,name+" · only the receiving depot can now refund this frame")
+		if field:
+			verify(b.current().id=="cancel","Changed field returns default to Cancel")
+			b.move_focus(Vector2i.RIGHT)
+	else:
+		verify(w.net.clock>sent and line.packets.size()==1 and not line.delivered and fresh_quote==quote,name+" · parcel still moving")
+	var expected:Dictionary=quote.cost.duplicate()
+	if station or not arrive:Supply.add(expected,{"frame":1})
+	b.accept()
+	verify(not b.visible and belt not in w.net.links and (receiver in works.sites)!=station,name+" · confirm the current review")
+	verify(w.pilot.cargo==expected,name+" · recover each item exactly once")
+
+func _service_removal()->void:
+	at(42.,15.)
+	var id:int=w.next_id
+	var paid:Dictionary=works.cards.depot.cost
+	w.pilot.cargo=paid.duplicate()
+	if not verify(not works.place([piece("depot")]),"Build an empty depot"):return
+	var b=w.book
+	verify(not b.Change.open_remove(w,[id]),"No field confirmation for an empty isolated depot")
+	w.inspect(id)
+	b.change_tab(2)
+	b.choose(b.rows.find_custom(func(row):return row.id=="remove"))
+	b.accept()
+	verify(not b.visible and id not in works.sites and w.pilot.cargo==paid,"Service also dismantles an empty isolated depot immediately")
+	if b.visible:b.close()
+	if id in works.sites:works.dismantle(id)
+	for path in ["Receiving depot","Network line","Field"]:
+		for arrive in [true,false]:
+			_parcel_removal(path,arrive)
+			if b.visible:b.close()
+			if works.sites:verify(not works.salvage(works.sites.keys()),"Clear the running belt")
+
 func remote_site()->void:
 	at(22.,-25.)
 	var stations:=[piece("mast"),piece("depot",Vector3.RIGHT*9),piece("depot",Vector3.RIGHT*27)]
@@ -437,6 +519,7 @@ func exercise():
 	w.pilot.load_limit=600.
 	lines()
 	storey()
+	_service_removal()
 	remote_site()
 	await _shipment_jobs()
 	finish()

@@ -787,7 +787,8 @@ func salvage_plan(ids:Array)->Dictionary:
 	# Stages the entire set, including utility runs with only one selected
 	# endpoint. A shared belt and the parcels inside it are counted once.
 	var issue:=can_remove_group(ids)
-	var out:={"error":issue,"parts":[],"links":[],"cost":{},"stock":{},"hearth_vent":0.,"pressure":{}}
+	var out:={"error":issue,"parts":[],"links":[],"cost":{},"stock":{},"hearth_vent":0.,"pressure":{},
+		"contents":{},"connections":[]}
 	if issue!="":return out
 	var chosen:={}
 	for id in ids:
@@ -808,11 +809,18 @@ func salvage_plan(ids:Array)->Dictionary:
 			if w.freight.upgrade_paid:Supply.add(out.stock,{"traction":1})
 		if id in w.port.manifests:Supply.add(out.stock,w.port.manifests[id].paid)
 	out.pressure=w.hab.removal_air(out.parts)
+	out.contents=out.stock.duplicate()
 	for line in w.net.links.values():
 		if not (chosen.has(line.id) or chosen.has(line.a) or chosen.has(line.b)):continue
 		out.links.append(line.id)
 		Supply.add(out.cost,bills.get(line.id,{}))
-		for packet in line.packets:Supply.add(out.stock,{packet.item:1})
+		# Parcels return at the sending station. Once delivered they
+		# belong to the receiver, even if the combined count is unchanged.
+		# Ordinary progress along a belt has no effect on this estimate.
+		var cargo:={}
+		for packet in line.packets:Supply.add(cargo,{packet.item:1})
+		out.connections.append({"id":line.id,"kind":line.kind,"a":line.a,"b":line.b,"cargo":cargo})
+		Supply.add(out.stock,cargo)
 	return out
 
 func dismantle(id:int)->String:

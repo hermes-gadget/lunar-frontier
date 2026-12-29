@@ -31,6 +31,17 @@ static func air_note(w:Node,q:Dictionary,brief:=false)->String:
 static func needs_review(q:Dictionary)->bool:
 	return q.parts.size()>1 or not q.links.is_empty() or not q.stock.is_empty() or air_loss(q)
 
+static func recovery_rows(w:Node,q:Dictionary)->Array:
+	var rows:=[]
+	if air_loss(q):rows.append(["Air loss",air_note(w,q)])
+	if q.contents:rows.append(["Contents",w.goods(q.contents)])
+	rows.append(["Recover",w.goods(q.cost) if q.cost else "No paid parts"])
+	for line in q.connections:
+		rows.append(["Disconnect %03d"%line.id,"%s    %03d → %03d"%[line.kind.capitalize(),line.a,line.b]])
+		if line.cargo:rows.append(["In transit",w.goods(line.cargo)+"    /    Return at %03d"%line.a])
+	rows.append(["Overflow","Sealed cases at the original site"])
+	return rows
+
 static func open_remove(w:Node,ids:Array,undo:=false)->bool:
 	var q:Dictionary=w.works.salvage_plan(ids)
 	if q.error!="" or not needs_review(q):return false
@@ -65,11 +76,7 @@ static func populate(b)->void:
 		elif q.parts.is_empty():name="Network connection"
 		rows.append(["Remove",name])
 		if q.parts.size()>1:rows.append(["Pieces",str(q.parts.size())])
-		if q.links:rows.append(["Disconnect","%d line%s"%[q.links.size(),"" if q.links.size()==1 else "s"]])
-		if air_loss(q):rows.append(["Air loss",air_note(w,q)])
-		if q.stock:rows.append(["Contents",w.goods(q.stock)])
-		rows.append(["Recover",w.goods(q.cost) if q.cost else "No paid parts"])
-		rows.append(["Overflow","Sealed cases at the original site"])
+		rows.append_array(recovery_rows(w,q))
 	b.heading("Move equipment" if move else "Dismantle",name,[],false)
 	c.summary=rows
 	b.capacity=3

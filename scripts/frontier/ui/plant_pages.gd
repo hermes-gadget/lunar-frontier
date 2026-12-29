@@ -67,41 +67,42 @@ func _calibration(b,m:Dictionary,key:String)->void:
 	var action:="Install" if available and level<3 and eligible else "Finds"
 	b.row(key,label,note,lines,action,"Recover" if level else "")
 
-func _removal_row(b,p:Dictionary)->void:
+func _removal_row(b,id:int)->void:
 	var w:Node=b.w
+	var plan:Dictionary=w.works.salvage_plan([id])
+	var line:bool=b.page=="line"
+	if plan.error:
+		b.row("remove","Disconnect" if line else "Dismantle","Keep installed",plan.error,"","","BLOCKED",b.WARN)
+		return
+	var armed:bool=b.context.get("reviewed")==plan
+	var rows:=PackedStringArray()
+	for entry in b.Change.recovery_rows(w,plan):rows.append("%s    %s"%entry)
+	var details:="\n".join(rows)
+	if line:
+		details+="\n\nDelivered items stay at the receiver."
+		b.row("remove","Disconnect","Refund materials",details,"Confirm" if armed else "Review")
+		return
+	var p:Dictionary=w.works.sites[id]
 	var note:="Recover local materials"
-	var details:String="Returns "+w.goods(w.works.bills.get(p.id,{}))+". Links and their contents will also be recovered. Check dependent loads first."
-	var armed:bool=b.context.get("confirm",false)
-	var vent:=""
+	var vent:bool=b.Change.air_loss(plan)
 	if p.kind=="oxy_station":
 		note="Release shallow ice"
 		details="Probe seated on shallow ice. Removing it stops suit fills and water delivery to connected homes.\n\n"+details
-	if w.hab.pressure_piece(p.id):
-		var plan:Dictionary=w.works.salvage_plan([p.id])
-		if plan.error:
-			b.row("remove","Dismantle","Keep installed",plan.error,"","","BLOCKED",b.WARN)
-			return
-		armed=armed and b.context.get("reviewed")==plan
-		vent=b.Change.air_note(w,plan)
-		if p.kind=="hearth" or vent:
-			var parts:Dictionary=plan.cost.duplicate()
-			Supply.add(parts,plan.stock)
-			details="Returns    "+w.goods(parts)
-			if plan.links:details+="\n\nDisconnects %d line%s."%[plan.links.size(),"" if plan.links.size()==1 else "s"]
-		if vent:
-			note="Hull breach" if plan.pressure.has("breach") else "Remaining air will vent"
-			details=vent+"\n\n"+details
-		elif p.kind=="hearth" and plan.stock.has("cartridge"):
-			note="Recover a full cartridge"
-			details="Hearth can bottle %.0f units of air.\n\n"%w.hab.START_AIR+details
+	if vent:
+		note="Hull breach" if plan.pressure.has("breach") else "Remaining air will vent"
+	elif p.kind=="hearth" and plan.stock.has("cartridge"):
+		note="Recover a full cartridge"
+		details="Hearth can bottle %.0f units of air.\n\n"%w.hab.START_AIR+details
 	elif p.kind in ["digger","bore"] and p.id in w.net.machines:
 		var ore:String=w.net.machines[p.id].ore
 		var goal:Dictionary=b.haul.extraction(w,ore)
 		if goal and goal.left:
 			note="%s   ·   %d to extract"%[w.item(ore),goal.left]
 			details="Era %02d   /   %d of %d extracted. Only machine output counts. Dismantling keeps your progress.\n\n"%[goal.stage+1,goal.made,goal.target]+details
-	var action:="Confirm venting" if vent else "Confirm removal"
-	b.row("remove","Dismantle",note,details,action if armed else "Review removal","","AIR LOSS" if vent else "",b.WARN if vent else b.TEXT)
+	var action:="Dismantle"
+	if armed:action="Confirm removal"
+	elif b.Change.needs_review(plan) or b.context.has("reviewed"):action="Review removal"
+	b.row("remove","Dismantle",note,details,action,"","AIR LOSS" if vent else "",b.WARN if vent else b.TEXT)
 
 func _control(b,id:int)->void:
 	var w:Node=b.w
@@ -152,7 +153,7 @@ func _control(b,id:int)->void:
 				_calibration(b,m,"inclusion")
 		if w.era()>=3 and w.get("districts") and w.districts.can_assign(id):
 			b.row("jurisdiction","Crew district",w.districts.name(w.districts.owner(id)),b.DistrictPanel.ASSIGN,"Review")
-		_removal_row(b,p)
+		_removal_row(b,id)
 		_identify(b,p,hab)
 		return
 	if p.kind=="roadheader":
@@ -331,7 +332,7 @@ func populate(b)->void:
 				_routing(b,l,true)
 				_routing(b,l,false)
 				Capacity.row(b,l)
-			b.row("remove","Disconnect","Refund materials","The delivered items stay in place. Recover packets still in transit.","Confirm" if b.context.get("confirm",false) else "Review")
+			_removal_row(b,id)
 		"configure":Workshop.populate(b)
 		"catalog":
 			if b.context.has("output"):
@@ -457,6 +458,7 @@ func populate(b)->void:
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
+	if b.page in ["station","line"] and k!="remove":b.context.erase("reviewed")
 	if b.page=="station" and k.begins_with("valve/"):
 		preload("res://scripts/frontier/ui/life_panel.gd").valve(b,k,aux)
 		return
@@ -552,7 +554,6 @@ func invoke(b,k:String,aux:bool)->void:
 				"remove":_remove(b,id)
 		"line":
 			var l:Dictionary=w.net.links[id]
-			if k!="remove":b.context.erase("confirm")
 			if k!=b.context.get("edit",{}).get("key"):b.context.erase("edit")
 			match k:
 				"switch":
@@ -668,36 +669,26 @@ func _pin(b,id:int)->void:
 	b.close()
 
 func _remove(b,id:int)->void:
-	var vent:=false
-	var changed:=false
-	if b.w.hab.pressure_piece(id):
-		var plan:Dictionary=b.w.works.salvage_plan([id])
-		if plan.error:
-			b.context.erase("confirm")
-			b.tip(plan.error)
-			return
-		# A hall can fill or a complete Hearth cartridge can be consumed
-		# between presses. Confirm only the exact loss shown to the player.
-		vent=b.Change.air_loss(plan)
-		if vent:
-			var previous:Dictionary=b.context.get("reviewed",{})
-			b.context.erase("confirm")
-			b.context.erase("reviewed")
-			if b.Change.open_remove(b.w,[id]) and b.Change.air_changed(previous,plan):
-				b.tip(b.Change.AIR_CHANGED)
-			return
-		if b.context.get("reviewed")!=plan:
-			changed=b.Change.air_changed(b.context.get("reviewed",{}),plan)
-			b.context.reviewed=plan.duplicate(true)
-			b.context.erase("confirm")
-	if not b.context.get("confirm",false):
-		b.context.confirm=true
-		if changed:b.tip(b.Change.AIR_CHANGED)
-		else:b.tip("Confirm to disconnect and remove")
-	else:
-		var error:String=b.w.works.dismantle(id)
-		if error!="":b.tip(error)
-		else:b.finish("Supplies recovered")
+	var plan:Dictionary=b.w.works.salvage_plan([id])
+	var previous:Dictionary=b.context.get("reviewed",{})
+	b.context.erase("reviewed")
+	if plan.error:
+		b.tip(plan.error)
+		return
+	# A hall can fill or a complete Hearth cartridge can be consumed
+	# between presses. Always open the cancel-first review for air loss.
+	if b.Change.air_loss(plan):
+		if b.Change.open_remove(b.w,[id]) and b.Change.air_changed(previous,plan):
+			b.tip(b.Change.AIR_CHANGED)
+		return
+	if previous!=plan and (previous or b.Change.needs_review(plan)):
+		b.context.reviewed=plan.duplicate(true)
+		if previous:b.tip("Contents or connections changed. Review again or stop busy lines.")
+		else:b.tip("Check the returns, then confirm removal")
+		return
+	var error:String=b.w.works.dismantle(id)
+	if error!="":b.tip(error)
+	else:b.finish("Supplies recovered")
 
 func _air_row(b,id:int,info:Dictionary)->void:
 	var w:Node=b.w
