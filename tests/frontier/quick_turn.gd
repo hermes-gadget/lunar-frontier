@@ -26,6 +26,24 @@ func service_record(delivered:bool)->bool:
 	await close_pages()
 	return true
 
+# Do not strand the stack's water behind sterile filters for the mill.
+func prioritise_melt(id:int)->bool:
+	var m:Dictionary=w.net.machines[id]
+	var job:Dictionary=m.jobs.back()
+	if not verify(job.recipe=="purifier" and job.total>=13,"Identified extra ice for the stack"):return false
+	if not await inspect_station(id) or not await pick("config"):return false
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	if not verify(w.book.tab==3 and w.book.page=="configure","Queue controls"):return false
+	await pad(JOY_BUTTON_DPAD_UP)
+	if not verify(w.book.current().id=="job/"+str(job.id) and "Run next" in w.book.current().aux,"Review the newest water order"):return false
+	await pad(JOY_BUTTON_X)
+	if not verify(w.book.current().id=="next","Offer Run next"):return false
+	await pad(JOY_BUTTON_A)
+	print("REORDERED  ",m.jobs,"   run_next ",m.run_next)
+	if not verify(m.jobs.front().id==job.id or m.run_next==job.id,"Prioritise water for both lines"):return false
+	await close_pages()
+	return true
+
 func fill_during_assembly()->bool:
 	rig()
 	var id:int=w.works.nearest("pad",origin)
@@ -34,16 +52,17 @@ func fill_during_assembly()->bool:
 	if not await service_record(false):return false
 	# The dry set still needs hydrogen to refine titanium. Chill oxygen
 	# first to leave that supply free and empty the older oxygen buffer.
-	# One parcel boils off in the powered oxygen reservoir during assembly.
+	# The build outlasts one boil-off interval at each powered reservoir.
+	# Pay for a spare parcel of each fuel, including its water and gas.
 	var wash:int=w.works.nearest("purifier",origin)
 	stack_id=w.works.nearest("electrolyser",origin)
 	var chiller:int=w.works.nearest("cold",origin)
 	cryo_state(chiller)
-	if not await order_batch(wash,"purifier",12):return false
-	if not await pipe_walk(24,-21.5) or not await order_batch(stack_id,"electrolyser",24):return false
+	if not await order_batch(wash,"purifier",13) or not await prioritise_melt(wash):return false
+	if not await pipe_walk(24,-21.5) or not await order_batch(stack_id,"electrolyser",25):return false
 	if not await pipe_walk(30,-21) or not await stroll(32,-28) or not await stroll(34,-31):return false
 	if not await order_batch(chiller,"oxygen_liquid",25):return false
-	if not await order_batch(chiller,"hydrogen_liquid",24):return false
+	if not await order_batch(chiller,"hydrogen_liquid",25):return false
 	if not await return_from_chiller():return false
 	if not verify(w.actor.comfortable,"Wait inside Hearth"):return false
 	for i in 16:

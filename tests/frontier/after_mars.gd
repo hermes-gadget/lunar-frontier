@@ -61,6 +61,16 @@ func file()->bool:
 	print("READY  ",quote.id,"   ",quote.giving,"    ",quote.missing)
 	if not verify(quote.giving==due and quote.missing.is_empty(),"Only the requested parts will be taken"):return false
 	await capture("150-contract")
+	var carried:Dictionary=w.pilot.cargo.duplicate()
+	var sent:Dictionary=w.career.deliveries.duplicate()
+	var depot:Dictionary=w.net.machines[store].stock.duplicate()
+	await pad(JOY_BUTTON_A)
+	if not verify(w.book.page=="handover" and w.book.current().id=="send","Review the offered shipment"):return false
+	if not verify(w.book.context.offer.receipt.paid==due and w.career.contract==current,"Show the exact order before accepting"):return false
+	if not verify(w.career.deliveries==sent and w.pilot.cargo==carried,"No early handover from the pack"):return false
+	for item in due:
+		if not verify(w.net.machines[store].stock.get(item,0)>=depot.get(item,0),"Depot keeps "+item+" until confirmation"):return false
+	await capture("150-dispatch")
 	await pad(JOY_BUTTON_A)
 	await wait(14)
 	if not verify(w.career.contract==current+1 and w.career.deliveries.is_empty() and w.pilot.checklist.is_empty(),"Close the contract and clear its pin"):return false
