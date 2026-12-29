@@ -250,6 +250,8 @@ func picker_columns(n:int)->int:
 func offered(k:String)->Array:
 	# Keep the same order as Options.adjust so unsupported AA modes never
 	# appear, and a direct choice applies exactly the same renderer rules.
+	if k=="upscale" and prefs.data.scale==100:return ["Native","FSR 2"]
+	if k=="frame_gen":return ["Off","DLSS 2×" if prefs.dlss_active() else "Motion 2×"]
 	if k=="antialias" and not prefs.native:
 		var modes:=[0,4,5,6] if prefs.renderer=="gl_compatibility" else [0,1,2,4,5,6]
 		var all:=prefs.choices(k)

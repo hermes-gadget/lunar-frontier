@@ -1,0 +1,165 @@
+extends "res://tests/frontier/first_light.gd"
+## Exercise the loaded, powered habitat from a disposable benchmark save.
+## No screenshots or display changes. Apply each set between physics ticks
+## so a comparison of complete expedition records can detect any side effect.
+const Route := preload("res://scripts/profiling/expansion.gd")
+const Lighting := preload("res://scripts/world/lighting.gd")
+const Hearth := preload("res://scripts/structures/hearth.gd")
+const Finishes := preload("res://scripts/frontier/hab/finishes.gd")
+const LAB := 75
+const HOME := 2
+var w: Node
+
+
+func capture(_label:String):
+	pass
+
+
+func _visit(at:Vector3) -> void:
+	w.actor.warp(at,.59,-.15)
+	w.camera.transform=w.actor.eye_transform()
+	w.camera.reset_physics_interpolation()
+	w.geo.follow(at,w.camera.position)
+	await wait(100)
+
+
+func _check_room(id:int) -> bool:
+	return verify(w.actor.comfortable and w.hab.breathable(w.actor.position)
+		and w.hab_view.animate.has(id) and w.hab_view.animate[id].powered,
+		"Occupied powered room %d"%id)
+
+
+func _check_coatings(high:bool) -> void:
+	var coated:=0
+	var conflicts:=0
+	var glass:=0
+	var lit:=0
+	for id in [LAB,HOME]:
+		var model:Node3D=w.hab_view.models[id]
+		for part:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+			if not part.mesh:continue
+			for index in part.mesh.get_surface_count():
+				var material:=part.get_active_material(index)
+				if material is ShaderMaterial and material.shader==Finishes.LINER:
+					coated+=1
+					var original:=part.mesh.surface_get_material(index) as StandardMaterial3D
+					if original and (original.emission_enabled or original.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED):
+						conflicts+=1
+				elif material is StandardMaterial3D:
+					if material.emission_enabled:lit+=1
+					if material.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED:glass+=1
+	verify((coated>0)==high,"Restore original habitat materials on lower presets")
+	verify(conflicts==0,"Keep live optics independent of opaque finishes")
+	verify(lit>0 and glass>0,"Retain powered strips and glazing")
+
+
+func _check_probe(id:int) -> void:
+	var probe:ReflectionProbe=w._optics._probe
+	var active:=0
+	for node:ReflectionProbe in w.hab_view.find_children("*","ReflectionProbe",true,false):
+		if node.is_queued_for_deletion():
+			verify(not node.visible,"Retired captures are hidden immediately")
+		elif node.visible:active+=1
+	verify(active==int(id>0),"Only one occupied room can have a capture")
+	if not id:
+		verify(not is_instance_valid(probe),"Release the current probe")
+		return
+	if not verify(is_instance_valid(probe),"Live room capture"):return
+	verify(probe.get_parent()==w.hab_view.models[id],"Attach to the occupied module")
+	verify(probe.cull_mask==Hearth.LIGHT_MASK and probe.reflection_mask==Hearth.LIGHT_MASK,
+		"Exclude the terrain, pilot and exterior fittings")
+	verify(probe.interior and probe.box_projection and probe.update_mode==ReflectionProbe.UPDATE_ONCE,
+		"Room-local reflections without continuous updates")
+	var point:=probe.to_local(w.actor.position+Vector3.UP)
+	verify(AABB(-probe.size*.5,probe.size).has_point(point),"Occupied volume inside the capture")
+	w._optics.tick(w,.25)
+	verify(w._optics._probe==probe,"Keep the capture across ordinary sampling ticks")
+
+
+func _apply(tier:int, enabled:=true) -> void:
+	var before:Dictionary=w.snapshot().duplicate(true)
+	var daylight:Vector3=w.lighting.direction
+	var prefs=shell.options
+	prefs.set_preset(tier)
+	prefs.data.exposure=85
+	if not enabled:
+		prefs.data.preset=4
+		prefs.data.adaptation=false
+		prefs.data.cabin_reflections=false
+		prefs.data.ridge_light=false
+		prefs.data.shadow=0
+	prefs.world_effects(w)
+	w._optics.tick(w,5.)
+	var gain:=Lighting.CABIN_GAIN if prefs.data.adaptation and w.actor.comfortable else 1.
+	verify(is_equal_approx(w.lighting.env.tonemap_exposure,Lighting.BASE_EXPOSURE*.85*gain),
+		"Preserve manual exposure across graphics changes")
+	verify(w.lighting.sun.shadow_contact_shadows_allow==(prefs.native and prefs.data.contact and prefs.data.shadow>0),
+		"Only a shadow-casting Forward+ sun can enable contact shadows")
+	verify(not w.lighting.contacts.enabled,"No duplicate contact compositor")
+	var ridge:DirectionalLight3D=w._optics._ridge._light
+	if verify(is_instance_valid(ridge),"Outdoor diffuse return"):
+		verify(ridge.visible==prefs.data.ridge_light and (ridge.light_energy>0.)==ridge.visible,
+			"Toggle the terrain return independently")
+		verify(not ridge.shadow_enabled and not ridge.shadow_contact_shadows_allow and ridge.light_specular==0.,
+			"The sampled slopes cannot cast another shadow or add a second glint")
+		verify(not (ridge.light_cull_mask&Hearth.LIGHT_MASK) and ridge.sky_mode==DirectionalLight3D.SKY_MODE_LIGHT_ONLY,
+			"Keep the return out of the pressure-room layer and out of the sky")
+		verify(ridge.light_energy<=w.lighting.sun.light_energy*.1021,"Limit reflected energy at the foot of a slope")
+		var horizon:Vector4=w.lighting.sky_surface.get_shader_parameter("ridge_0")
+		if prefs.data.ridge_light:
+			var heights:PackedFloat32Array=w._optics._ridge._profile
+			verify(heights.size()==12 and horizon.x>=0.,"Surveyed surface reflections")
+			for i in 3:
+				var row:Vector4=w.lighting.sky_surface.get_shader_parameter("ridge_%d"%i)
+				for j in 4:
+					verify(is_equal_approx(row[j],heights[4*i+j]),"Match the local terrain at each bearing")
+		else:
+			verify(horizon.x<0.,"Restore unsurveyed reflections with terrain return off")
+	_check_coatings(tier>=2)
+	_check_probe(LAB if prefs.data.cabin_reflections else 0)
+	verify(w.lighting.direction==daylight and w.snapshot()==before,
+		"Applying preferences preserves the clock, resources, physics and complete save")
+
+
+func _ownership() -> void:
+	var before:Dictionary=w.snapshot().duplicate(true)
+	_check_probe(LAB)
+	var lab:Dictionary=w.hab_view.animate[LAB]
+	# Only the display copy changes. The pressure circuit stays powered.
+	lab.powered=false
+	w._optics.tick(w,.25)
+	_check_probe(0)
+	lab.powered=true
+	w._optics.tick(w,.25)
+	_check_probe(LAB)
+	verify(w.snapshot()==before,"Capture retirement cannot consume air, power or inventory")
+	var old:ReflectionProbe=w._optics._probe
+	await _visit(w.works.sites[HOME].pos+Vector3.UP*.08)
+	if not _check_room(HOME):return
+	_check_probe(HOME)
+	verify(not is_instance_valid(old),"Free the lab probe after entering Hearth")
+	old=w._optics._probe
+	await _visit(w.geo.ground(Vector2(10,-21))+Vector3.UP*.08)
+	verify(not w.actor.comfortable,"Back in vacuum")
+	_check_probe(0)
+	verify(not is_instance_valid(old),"Free the Hearth probe after exiting")
+	w._optics.tick(w,5.)
+	verify(is_equal_approx(w.lighting.env.tonemap_exposure,Lighting.BASE_EXPOSURE*.85),
+		"Keep the user's exposure after leaving the cabin")
+
+
+func exercise():
+	await cold()
+	var fixture:=Route.new()
+	var state:=fixture.state("habitat",false)
+	if not verify(not state.is_empty(),fixture.error):finish();return
+	await shell._start("restore",state)
+	w=shell.world
+	if not verify(is_instance_valid(w) and w.live,"Restore the habitat"):finish();return
+	await _visit(w.works.sites[LAB].pos+Vector3(0,.08,1.2))
+	if not _check_room(LAB):finish();return
+	for tier in [2,3,0,1,2]:_apply(tier)
+	_apply(3,false)
+	_apply(2)
+	await _ownership()
+	finish()

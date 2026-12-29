@@ -23,6 +23,7 @@ var controls:Inputs
 var audio:Audio
 var geo:=preload("res://scripts/frontier/geo/region.gd").new()
 var lighting:=Lighting.new()
+var _optics:=preload("res://scripts/world/field_optics.gd").new()
 var traces:=preload("res://scripts/frontier/geo/contact.gd").new()
 var actor:=preload("res://scripts/actors/eva.gd").new()
 var camera:=Camera3D.new()
@@ -252,7 +253,8 @@ func _module(parent:Node3D,key:String)->void:
 func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	quality=level
 	fov=data.fov
-	camera.fov=fov
+	if is_instance_valid(port._film):port._film.saved.fov=fov
+	else:camera.fov=fov
 	show_hands=data.view_hands
 	stabilise=data.horizon*.01
 	actor.view_motion=data.motion*.01
@@ -260,18 +262,13 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	traces.set_detail(particles)
 	if arrival:arrival.configure(particles)
 	geo.set_quality(data.relief,data.debris)
-	lighting.set_quality(maxi(0,data.shadow-1),data.shadow>0)
-	lighting.contacts.enabled=data.contact and native and lighting.sun.shadow_enabled
-	lighting.env.glow_enabled=data.bloom
-	lighting.env.ssao_enabled=data.ao>0 and native
-	lighting.env.ssil_enabled=data.indirect>0 and native
-	lighting.env.ssr_enabled=data.reflection>0 and native
-	lighting.env.ssr_max_steps=[12,18,32,48,72][data.reflection]
-	lighting.env.tonemap_exposure=1.19*data.exposure*.01
+	_optics.configure(lighting,data,native)
+	port.set_quality(level)
 	lamp.shadow_enabled=data.lights>=2
 	hab_view.set_quality(level)
 	hab_view.set_lighting(data.lights)
 	net_view.setup(net,level)
+	net_view.set_lighting(data.lights)
 	freight.terrain_assist=data.assist
 	hands.setup(camera,level)
 	lower.set_detail(level)
@@ -1396,6 +1393,7 @@ func _refresh_yard()->void:
 
 func _physics_process(dt:float)->void:
 	if not live:return
+	_optics.tick(self,dt)
 	traces.update(dt,camera.transform,freight.rover)
 	if descent>0.:
 		_descend(dt)
@@ -1470,6 +1468,7 @@ func _physics_process(dt:float)->void:
 		lamp.light_energy=lerpf(lamp.light_energy,_beam_target,1.-exp(-speed*dt)) if lamp.visible else _beam_target
 	lamp.visible=lit
 	var show:=not freight.riding and not work.mast
+	if show and show_hands and not actor.comfortable:_optics.light_hands(self,dt)
 	var gathering:bool=_held!="" and _resource.get("id")==_held and show and show_hands
 	hands.harvesting(gathering,mining_t,_resource.get("pos",Vector3.ZERO),_resource.get("kind")=="seam")
 	hands.sample(dt,actor,work.tool!="",show and show_hands,actor.view_motion)

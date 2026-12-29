@@ -64,14 +64,93 @@ func _conflicts() -> void:
 	expect(actual.buttons==controls.buttons and actual.keys==controls.keys,"Repair is stable across restart")
 
 
+func _graphics() -> void:
+	for tier in 4:
+		# Partial presets from versions without cabin optics must never
+		# silently turn expensive features on for a saved Low profile.
+		_store({"preset":tier,"exposure":90,"mouse":120})
+		var legacy:=Options.new()
+		legacy.load_player()
+		expect(legacy.data.cabin_reflections==(tier>=2) and legacy.data.adaptation,"Migrate cabin optics")
+		expect(legacy.data.afterlight,"Expose luminous cave minerals across the presets")
+		expect(not legacy.data.frame_gen and legacy.data.dlss==0 and legacy.data.sun_trace==0,"Opt in to advanced hardware")
+		expect(legacy.data.detail==tier and legacy.data.mouse==120 and legacy.data.exposure==90,"Keep saved overrides")
+	_store({"preset":4,"detail":1,"adaptation":false,"afterlight":false,"shadow":0,"contact":true})
+	var custom:=Options.new()
+	custom.load_player()
+	custom.native=true
+	custom.renderer="forward_plus"
+	expect(custom.data.preset==4 and not custom.data.adaptation and not custom.data.cabin_reflections,"Inherit absent Custom keys from detail")
+	expect(not custom.data.afterlight,"Retain torchlight-only exploration")
+	expect(not custom.allows("contact") and custom.data.contact,"Disabling the Sun preserves the contact preference")
+	custom.adjust("shadow",1)
+	expect(custom.allows("contact"),"Restore contact adjustment with sunlight")
+	custom.set_preset(1)
+	expect(custom.upscaler()==1 and custom.allows("sharpen"),"Spatial FSR below native")
+	custom.data.scale=100
+	expect(custom.upscaler()==0 and custom.formatted("upscale")=="Native","No FSR 1 at native")
+	custom.adjust("upscale",1)
+	expect(custom.upscaler()==2 and not custom.allows("antialias") and custom.allows("sharpen"),"Native FSR 2 owns AA")
+	custom.data.scale=110
+	expect(not custom.allows("upscale") and custom.upscaler()==0 and custom.allows("antialias"),"Supersampling")
+	custom.data.scale=100
+	custom.adjust("upscale",-1)
+	expect(custom.upscaler()==0,"Return to native AA")
+	custom.data.upscale=2
+	custom.native=false
+	custom.renderer="gl_compatibility"
+	expect(custom.allows("ao") and not custom.allows("reflection") and custom.allows("cabin_reflections"),"Compatibility lighting")
+	expect(custom.upscaler()==0 and custom.allows("antialias") and not custom.allows("sharpen") and custom.data.upscale==2,"OpenGL keeps the saved filter")
+	custom.renderer="mobile"
+	expect(custom.allows("deband") and not custom.allows("ao") and not custom.allows("contact"),"Mobile fallback")
+	_store({"preset":4,"dlss":1,"frame_gen":2,"sun_trace":2,"scale":90,"upscale":1})
+	custom.load_player()
+	custom.native=true
+	custom.renderer="forward_plus"
+	# No fake driver calls. Exercise only the settings resolver. A
+	# provider's internal enum is deliberately different from the
+	# persisted quality choice and from every stock upscaler index.
+	custom.device.dlss_mode=-1
+	custom.device.frames=false
+	custom.device.motion=false
+	custom.device.rays=false
+	expect(custom.data.dlss==1 and custom.data.frame_gen and custom.data.sun_trace==2,"Keep unavailable settings")
+	expect(custom.upscaler()==1 and is_equal_approx(custom.render_scale(),.9),"Resume saved FSR filter")
+	expect(not custom.allows("frame_gen") and not custom.allows("dlss") and not custom.allows("sun_trace"),"No unsupported controls")
+	custom.device.dlss_mode=17
+	custom.device.rays=true
+	expect(custom.upscaler()==17 and not custom.allows("frame_gen"),"DLSS alone cannot interpolate")
+	expect(custom.allows("sun_trace") and not custom.allows("scale") and not custom.allows("sharpen"),"Manual scaling yields to DLSS")
+	custom.device.frames=true
+	for percent in [67,58,50,100]:
+		expect(roundi(custom.render_scale()*100.)==percent and custom.allows("frame_gen"),"DLSS presets and Reflex dependency")
+		expect(not custom.allows("upscale") and not custom.allows("antialias"),"One temporal pass")
+		custom.adjust("dlss",1)
+	expect(custom.upscaler()==1 and not custom.allows("frame_gen") and custom.data.frame_gen==2,"Restore saved choices after DLAA")
+	custom.device.motion=true
+	expect(custom.generator()==0,"A saved DLSS selection cannot activate another generator")
+	custom.adjust("frame_gen",1)
+	expect(custom.generator()==1 and custom.formatted("frame_gen")=="Motion 2×","Independent Forward+ interpolation")
+	custom.adjust("dlss",1)
+	expect(custom.generator()==0 and custom.data.frame_gen==1,"Leave presentation to the NVIDIA provider")
+	custom.adjust("frame_gen",1)
+	expect(custom.generator()==2 and custom.formatted("frame_gen")=="DLSS 2×","Independent NVIDIA interpolation")
+	custom.adjust("shadow",-custom.data.shadow)
+	expect(not custom.allows("sun_trace") and custom.data.sun_trace==2,"Trace settings persist without sun maps")
+	custom.cancel()
+	expect(custom.upscaler()==17 and custom.data.shadow>0,"Cancel returns pending optics")
+
+
 func _safe() -> void:
 	_store({"window":2,"screen":4,"resolution":13,"preset":3,"cap":9,"scale":150,
-		"shadow":4,"ui_scale":120,"deadzone":31,"pad":{"use":JOY_BUTTON_Y,"build":JOY_BUTTON_X}})
+		"shadow":4,"ui_scale":120,"deadzone":31,"pad":{"use":JOY_BUTTON_Y,"build":JOY_BUTTON_X},
+		"dlss":2,"sun_trace":3,"frame_gen":2})
 	var prior:=FileAccess.get_file_as_bytes(Options.STORE)
 	var loaded:=Options.new()
 	loaded.load_player()
 	expect(loaded.safe and loaded.data.window==0 and loaded.data.resolution<=2,"Safe window and size")
 	expect(loaded.data.preset==0 and loaded.data.shadow==1 and loaded.data.scale==75,"Safe video takes priority over quality overrides")
+	expect(loaded.data.sun_trace==0 and loaded.data.dlss==0 and not loaded.data.frame_gen,"Safe startup disables device options")
 	expect(loaded.data.deadzone==31 and loaded.data.ui_scale==120,"Keep personal input and legibility preferences")
 	loaded.adjust("exposure",1)
 	expect(loaded.write() and FileAccess.get_file_as_bytes(Options.STORE)==prior,"Temporary session cannot rewrite the normal profile")
@@ -153,6 +232,7 @@ func _run() -> void:
 	Input.flush_buffered_events()
 	input.observe(press,true)
 	expect(input.hint("use")=="X" and input.held("use"),"gamepad interaction")
+	_graphics()
 	_conflicts()
 	print(checked," preference and binding checks, ",failed," failed")
 	audio.mute_field()

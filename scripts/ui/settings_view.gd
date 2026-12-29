@@ -176,6 +176,15 @@ static func _row(b,r:Rect2,k:String,i:int)->void:
 		var value:String=b.prefs.formatted(k)
 		if b.section==1 and not b.prefs.native:value="Bilinear" if k=="upscale" else "Forward+ only"
 		if k=="antialias":value="FSR 2"
+		if k=="contact" and b.prefs.native:value="Sun shadows off"
+		if k=="upscale" and b.prefs.native:value="Supersampling"
+		if k=="sharpen" and b.prefs.native:value="Inactive"
+		if k=="deband":value="Unavailable"
+		if k=="dlss":value="Unavailable"
+		if k=="frame_gen":value="Unavailable"
+		if k=="sun_trace":value="Sun shadows off" if b.prefs.device.rays and not b.prefs.data.shadow else "Unavailable"
+		if k in ["antialias","upscale"] and b.prefs.dlss_active():
+			value="DLAA" if b.prefs.data.dlss==4 else "DLSS"
 		D.fit(b,Vector2(ctrl.end.x-64.,p.y),value,23,ctrl.size.x-76.,text,b.strong,1.)
 	elif k=="preset":_presets(b,ctrl,i)
 	elif k in b.Options.RANGES or k in b.Options.AUDIO_KEYS:_slider(b,ctrl,k,i)
@@ -305,17 +314,40 @@ static func _explain(b,k:String)->String:
 	if b.section==5:return Binding.explain(k,b.bind_pad)
 	if b.section==2:return "Changes are audible immediately. Set the level to zero to mute this channel."
 	if k=="scale":
-		var area:=roundi(prefs.data.scale*prefs.data.scale*.01)
+		var area:=roundi(prefs.render_scale()**2*100.)
+		if prefs.dlss_active():return "DLSS sets 3D resolution. Turn it off to resume manual scaling."
 		return "3D renders about %d%% of the full pixel count. Text stays sharp."%area
 	if not prefs.allows(k):
+		if k=="dlss":return "Requires an RTX GPU, Forward+ and a build with NVIDIA Streamline. Saved preferences return when supported."
+		if k=="frame_gen":
+			if prefs.dlss_active():
+				var tip:="DLSS frame generation requires Reflex and a compatible RTX GPU."
+				if prefs.device.motion and not b.Options.Device.motion_failed:tip+=" Turn off DLSS to use Motion 2× on Vulkan."
+				return tip
+			if b.Options.Device.motion_failed:return "The motion pass failed. Normal rendering is active for this session."
+			return "Motion 2× requires Forward+ with Vulkan motion and depth buffers."
+		if k=="sun_trace":
+			if b.Options.Device.rays_failed:return "Ray tracing could not start. Standard Sun shadows are active for this session."
+			if prefs.device.rays:return "Enable Sun shadows first. Shadow maps cover the distant landscape."
+			return "Requires Forward+ and a Vulkan ray tracing pipeline. Standard Sun shadows remain available."
+		if k in ["upscale","antialias","sharpen"] and prefs.dlss_active():
+			return "DLSS handles reconstruction and antialiasing. Turn it off to resume your saved filters."
+		if k=="contact" and prefs.native:return "Enable Sun shadows to add contact detail."
 		if k=="screen":return "One monitor detected. Connect other displays before starting the game."
 		if k=="resolution":return "Choose Windowed to set the window size. Use 3D resolution in Graphics to change rendering cost in fullscreen."
 		if k=="caption_size":return "Enable Radio subtitles to adjust caption size."
 		if b.section==1 and not prefs.native:return b.Options.DESCRIPTIONS.get(k,"")
 		if k=="antialias":return "FSR 2 already applies temporal antialiasing."
-		if k=="sharpen":return "Choose FSR with 3D resolution below 100% to adjust sharpening."
+		if k=="upscale":return "Set 3D resolution to 100% or below to choose an upscaler."
+		if k=="sharpen":return "Choose FSR below 100%, or FSR 2 at native resolution, to adjust sharpening."
+	if k=="frame_gen" and prefs.dlss_active():
+		return "NVIDIA DLSS Frame Generation with Reflex. Generated frames do not increase simulation speed or the rendered frame counter."
 	if k=="antialias" and prefs.renderer=="gl_compatibility":
 		return "This OpenGL session supports MSAA. Choose Off to reduce video memory use."
+	if k=="shadow" and not prefs.native:
+		return "Change directional shadow range and resolution. This renderer uses up to a 4096-pixel atlas."
+	if k=="ao" and prefs.renderer=="gl_compatibility":
+		return "OpenGL uses a simpler effect to shade narrow gaps around equipment and terrain."
 	return b.Options.DESCRIPTIONS.get(k,"")
 
 static func _picker(b)->void:

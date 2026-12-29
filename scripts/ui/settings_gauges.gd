@@ -58,7 +58,7 @@ static func _graphics(b,r:Rect2,key:String)->void:
 	# the same physical scale. The aspect ratio follows the actual window.
 	var display:Vector2i=b.get_window().size
 	if b.prefs.video_dirty() and b.prefs.data.window==0:display=b.Options.SIZES[b.prefs.data.resolution]
-	var ratio:float=b.prefs.data.scale*.01
+	var ratio:float=b.prefs.render_scale()
 	var frame:=Vector2(display)
 	var fit:=minf((r.size.y-45.)/frame.y,(r.size.x*.5-44.)/frame.x)/maxf(1.,ratio)
 	mid.y-=20.

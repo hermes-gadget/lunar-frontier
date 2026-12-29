@@ -40,6 +40,7 @@ frontier=(
     frontier/field_drawings frontier/placement_height frontier/site_instruments frontier/array_station frontier/relay_access
     frontier/daywear_rig frontier/daywear frontier/specialist_station frontier/observations frontier/transit_view frontier/rover_order
     frontier/daylight frontier/batch_orders frontier/queue_moves frontier/sampler_rig frontier/sampler_run frontier/outcrop_view frontier/control_room
+    frontier/polar_light frontier/industry_finish frontier/field_optics frontier/kestrel_service frontier/pressure_fittings
     frontier/clasts frontier/shore_power frontier/crew_lift frontier/commission frontier/hearth_ledger frontier/seal_console frontier/return_walk
     frontier/interiors frontier/interiors_catalogue frontier/ice_grade frontier/jack_arc frontier/tyre_contacts frontier/lettering frontier/housing frontier/restart_bank
     frontier/cavern frontier/earth_access frontier/earth_rim frontier/gallery_chart frontier/route_changes frontier/line_fit frontier/rack frontier/collect frontier/track_log frontier/clearance

@@ -249,7 +249,7 @@ func _clearance(at:Vector2)->void:
 
 func _boulder_marker()->void:
 	if _lane.is_empty():return
-	var camera:Camera3D=w.camera
+	var camera:Camera3D=w._optics.presentation_camera(w.camera)
 	var p:Vector3=_lane.point
 	if camera.is_position_behind(p):return
 	var clip:=Rect2(64.,185.,span.x-128.,span.y-424.)
@@ -505,7 +505,7 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->voi
 			p.y+=24.
 
 func _bearing_marker(pos:Vector3,tint:Color,pin:bool)->void:
-	var camera:Camera3D=w.camera
+	var camera:Camera3D=w._optics.presentation_camera(w.camera)
 	if camera.is_position_behind(pos):return
 	var point:=camera.unproject_position(pos)/units
 	var viewport:=Rect2(24,92,span.x-48,span.y-144)
@@ -531,7 +531,7 @@ func _bearing_marker(pos:Vector3,tint:Color,pin:bool)->void:
 		return
 
 func _marker(pos:Vector3,label:String,tint:Color)->void:
-	var camera:Camera3D=w.camera
+	var camera:Camera3D=w._optics.presentation_camera(w.camera)
 	var rect:=Rect2(78,221,span.x-156,span.y-498)
 	var offset:Vector3=pos-camera.global_position
 	var dist:=offset.length()
@@ -649,7 +649,7 @@ func route_target()->Dictionary:
 	return {"pos":point,"name":pin.name,"range":reading.get("remaining",delta.length()),"bearing":bearing,"trace":reading}
 
 func _trace_marks(guide:Dictionary)->void:
-	var camera:Camera3D=w.camera
+	var camera:Camera3D=w._optics.presentation_camera(w.camera)
 	var dir:float=w.pilot.pin.trace
 	var route=w.freight.trace
 	var clip:=Rect2(56,202,span.x-112,span.y-490)
@@ -709,7 +709,7 @@ func _ride_pin()->void:
 	if guided and not guide.rejoin:
 		if not guide.arrived:_trace_marks(guide)
 		return
-	var camera:Camera3D=w.camera
+	var camera:Camera3D=w._optics.presentation_camera(w.camera)
 	if metres<5. or camera.is_position_behind(target.pos):return
 	var pt:Vector2=camera.unproject_position(target.pos)/units
 	if not Rect2(56,202,span.x-112,span.y-490).has_point(pt):return
@@ -720,14 +720,14 @@ func _ride_pin()->void:
 	draw_circle(pt,3,warn)
 
 func _compass(pin:Dictionary)->void:
-	var f:Vector3=-w.camera.global_basis.z
+	var f:Vector3=-w._optics.presentation_camera(w.camera).global_basis.z
 	_az=fposmod(rad_to_deg(atan2(f.x,-f.z)),360.)
 	_windows.append(_heading(_az,_header_left(),pin))
 
 func _terminals()->void:
 	# Screen-space leaders stay legible in the translucent model, even at
 	# oblique angles where an intake and outlet overlap in projection.
-	var camera:Camera3D=w.camera
+	var camera:Camera3D=w._optics.presentation_camera(w.camera)
 	var visible_area:=Rect2(38,185,span.x-76,minf(span.y-458.,_bubble_top-202.))
 	var used:Array[Rect2]=[]
 	for port in w.work.terminals:

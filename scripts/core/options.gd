@@ -4,6 +4,8 @@ extends RefCounted
 ## cannot alter the saved mode until it has been confirmed by the player.
 const Audio := preload("res://scripts/audio/mix.gd")
 const Inputs := preload("res://scripts/input/bindings.gd")
+const Optics := preload("res://scripts/world/field_optics.gd")
+const Device := preload("res://scripts/core/graphics_device.gd")
 const STORE := "user://flight-options.json"
 const NAMES := ["Low","Medium","High","Ultra","Custom"]
 const SIZES := [Vector2i(960,540),Vector2i(1024,768),Vector2i(1280,720),Vector2i(1280,800),
@@ -17,10 +19,13 @@ const ACTIVITIES := ["Off","Low","Medium","High","Ultra"]
 const PROFILE := {
 	"scale":[75,90,100,100],
 	"upscale":[0,1,0,0],
+	"dlss":[0,0,0,0],
+	"frame_gen":[0,0,0,0],
 	"sharpen":[50,50,50,50],
 	"antialias":[1,2,3,3],
 	"aniso":[1,2,3,4],
 	"shadow":[1,2,3,4],
+	"sun_trace":[0,0,0,0],
 	"contact":[false,false,true,true],
 	"debris":[0,1,2,3],
 	"relief":[0,1,2,3],
@@ -31,7 +36,11 @@ const PROFILE := {
 	"reflection":[0,0,0,4],
 	"bloom":[false,true,true,true],
 	"deband":[false,true,true,true],
-	"lights":[0,1,2,3]
+	"lights":[0,1,2,3],
+	"ridge_light":[true,true,true,true],
+	"afterlight":[true,true,true,true],
+	"cabin_reflections":[false,false,true,true],
+	"adaptation":[true,true,true,true]
 }
 const DEFAULTS := {
 	"preset":2,"window":0,"resolution":7,"screen":0,"v_sync":1,"cap":0,"counter":false,
@@ -43,8 +52,10 @@ const DEFAULTS := {
 }
 const SECTIONS := ["Display","Graphics","Sound","Play","Access","Bindings"]
 const DISPLAY_KEYS := ["screen","window","resolution","v_sync","cap","counter","exposure","fov"]
-const QUALITY_KEYS := ["preset","scale","upscale","sharpen","antialias","aniso","shadow","contact",
-	"debris","relief","detail","particles","ao","indirect","reflection","bloom","deband","lights"]
+const QUALITY_KEYS := ["preset","scale","upscale","sharpen","antialias","aniso","dlss","frame_gen",
+	"shadow","contact","sun_trace",
+	"debris","relief","detail","particles","ao","indirect","reflection","bloom","deband","lights",
+	"ridge_light","afterlight","cabin_reflections","adaptation"]
 const AUDIO_KEYS := ["Master","Music","Interface","Suit","Vehicles","Machinery","Radio"]
 const PLAY_KEYS := ["mouse","stick","deadzone","invert","toggle_sprint","assist","rumble","autosave","objectives"]
 const ACCESS_KEYS := ["ui_scale","contrast","color_mode","subtitles","caption_size","motion","horizon","flashes","view_hands"]
@@ -61,6 +72,9 @@ const CHOICES := {
 	"preset":NAMES,
 	"antialias":["Off","FXAA","SMAA","TAA","MSAA 2×","MSAA 4×","MSAA 8×"],
 	"upscale":["Bilinear","FSR 1","FSR 2"],
+	"dlss":["Off","Quality","Balanced","Performance","Native DLAA"],
+	"frame_gen":["Off","Motion 2×","DLSS 2×"],
+	"sun_trace":["Off","1 ray","4 rays","12 rays"],
 	"aniso":["Off","2×","4×","8×","16×"],
 	"shadow":ACTIVITIES,"ao":ACTIVITIES,"indirect":ACTIVITIES,"reflection":ACTIVITIES,
 	"debris":TIERS,"relief":TIERS,"detail":TIERS,"particles":ACTIVITIES,"lights":TIERS,
@@ -75,6 +89,10 @@ const LABELS := {
 	"debris":"Rock and gravel detail","relief":"Terrain geometry","detail":"Model detail",
 	"particles":"Track and particle density","ao":"Ambient occlusion","indirect":"Screen-space indirect light",
 	"reflection":"Screen-space reflections","bloom":"Bright lens glow","deband":"Debanding","lights":"Local lighting",
+	"cabin_reflections":"Cabin reflections","adaptation":"Cabin exposure",
+	"ridge_light":"Reflected terrain light",
+	"afterlight":"Cave afterlight",
+	"sun_trace":"Ray-traced sunlight","dlss":"NVIDIA DLSS","frame_gen":"Frame generation",
 	"mouse":"Mouse sensitivity","stick":"Look stick speed","deadzone":"Stick dead zone","invert":"Invert vertical look",
 	"toggle_sprint":"Toggle keyboard sprint","assist":"Crest braking assist","rumble":"Controller vibration",
 	"autosave":"Periodic saving","objectives":"Field guidance","ui_scale":"Interface size",
@@ -111,14 +129,21 @@ const DESCRIPTIONS := {
 	"resolution":"Applies in windowed mode. Use 3D resolution in Graphics to change the cost of fullscreen rendering.",
 	"preset":"A preset resets all graphics options together. Fine adjustments are saved as Custom.",
 	"scale":"Change the 3D pixel count while keeping the instruments at screen resolution. Above 100% renders extra samples.",
-	"upscale":"FSR 2 provides its own temporal smoothing. Upscalers apply below 100% on Forward+.",
+	"upscale":"FSR 1 upscales below 100%. FSR 2 also smooths movement at 100%. Above 100% the extra samples are combined into a native frame.",
 	"antialias":"TAA smooths fine features over time. MSAA adds geometry samples and uses extra video memory.",
 	"aniso":"Higher levels keep distant markings and ground textures sharp at shallow angles.",
 	"debris":"Controls draw distance and small gravel. Large rocks and collision geometry stay in place.",
 	"shadow":"Changes directional shadow resolution, coverage and filtering. Ultra uses an 8192-pixel atlas.",
-	"contact":"Adds fine screen-space shadows under wheels, equipment and boots on Forward+.",
+	"contact":"Adds fine shadows under wheels, equipment and boots. Requires sun shadows and Forward+.",
+	"sun_trace":"Trace sunlight on the terrain and nearby hard finishes. More rays resolve soft shadow edges. Adds GPU and memory cost.",
+	"dlss":"Reconstruct at screen resolution with NVIDIA DLSS. Quality uses two thirds of the width and height. DLAA samples at full resolution.",
+	"frame_gen":"Motion 2× inserts an intermediate view between scene renders. Adds one frame of delay. The HUD stays live. Turn off for fastest response.",
 	"indirect":"Estimates light bounced from visible surfaces. Has the greatest effect indoors.",
 	"reflection":"Reflects visible objects on polished surfaces. Objects outside the view rely on environment reflections.",
+	"cabin_reflections":"Reflect the occupied room in glass and metal, including fittings outside your view. Captures refresh on entry and lighting changes.",
+	"ridge_light":"Estimate light returned by sunlit slopes around you. This gives surface relief and tools definition in shadow.",
+	"afterlight":"Stress in old lava tubes makes mineral seams glow. Turn off to explore by torchlight alone.",
+	"adaptation":"Ease the exposure between vacuum and a pressurised room. Switch off to keep your chosen exposure fixed throughout.",
 	"lights":"Extend the range of room lights. High and Ultra add shadows to task lights, rover beams and the helmet torch.",
 	"assist":"Looks for changes in the terrain ahead and uses the service brakes to reduce the risk of a rollover.",
 	"motion":"Reduce head movement, side lean and landing compression. Set to zero for a fixed helmet.",
@@ -143,7 +168,10 @@ var actual_sync := 1
 var trial_remaining := 0.
 var _old_video := {}
 var _effective := {}
+var _sun_tier := -1
+var _lamp_tier := -1
 var _has_screen := false
+var device := Device.new()
 
 
 func defaults() -> void:
@@ -180,6 +208,7 @@ func _fit_window(index:int,screen:int,startup:=false) -> int:
 func load_player(clean_session:=false) -> void:
 	renderer = RenderingServer.get_current_rendering_method()
 	native = renderer == "forward_plus"
+	device.detect(native)
 	_has_screen = DisplayServer.get_name()!="headless"
 	monitor_count = maxi(1,DisplayServer.get_screen_count()) if _has_screen else 1
 	defaults()
@@ -190,6 +219,12 @@ func load_player(clean_session:=false) -> void:
 	if FileAccess.file_exists(STORE):
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(STORE))
 		if saved is Dictionary:
+			# Older saves omit newer switches. Inherit them from the chosen
+			# tier (or Custom's model detail), never from the startup High.
+			var tier = saved.get("preset",2)
+			if typeof(tier) in [TYPE_INT,TYPE_FLOAT] and tier == 4:tier = saved.get("detail",2)
+			if typeof(tier) in [TYPE_INT,TYPE_FLOAT] and is_finite(tier) and tier >= 0 and tier <= 3:
+				set_preset(int(tier))
 			if not saved.has("objectives") and saved.get("tips",true)==false:data.objectives=0
 			for k: String in data:
 				if saved.has(k):
@@ -305,19 +340,53 @@ func antialias() -> int:
 
 
 func formatted(k: String) -> String:
+	if k=="frame_gen":return choices(k)[generator()]
+	if k=="scale" and dlss_active():return "%d%%"%roundi(render_scale()*100.)
 	if k=="antialias":return choices(k)[antialias()]
+	if k=="upscale" and data.scale==100:return "FSR 2" if upscaler()==2 else "Native"
 	var opts := choices(k)
 	if not opts.is_empty():
 		return opts[clampi(int(data[k]),0,opts.size()-1)]
 	return str(data[k])+limits(k)[3]
 
 
+func upscaler() -> int:
+	if dlss_active():return device.dlss_mode
+	if not native or data.scale>100:return 0
+	if data.scale==100 and data.upscale!=2:return 0
+	return data.upscale
+
+
+func dlss_active() -> bool:
+	return native and device.dlss_mode>=0 and data.dlss>0
+
+
+func generator() -> int:
+	if not allows("frame_gen"):return 0
+	# Preserve the saved choice. Never substitute another generator if
+	# a desktop profile is opened on unsupported hardware.
+	if dlss_active():return 2 if data.frame_gen==2 else 0
+	return 1 if data.frame_gen==1 else 0
+
+
+func render_scale() -> float:
+	return Device.SCALES[data.dlss] if dlss_active() else data.scale*.01
+
+
 func allows(k: String) -> bool:
+	if k=="dlss":return native and device.dlss_mode>=0
+	if k=="frame_gen":return device.frames if dlss_active() else native and device.motion and not Device.motion_failed
+	if k=="sun_trace":return native and device.rays and data.shadow>0 and not Device.rays_failed
+	if k in ["scale","upscale","sharpen","antialias"] and dlss_active():return false
 	if k=="screen": return monitor_count>1
 	if k=="resolution": return data.window==0
-	if not native and k in ["contact","indirect","reflection","ao","upscale","sharpen","deband"]: return false
-	if k=="sharpen": return data.upscale>0 and data.scale<100
-	if k=="antialias": return not (data.upscale==2 and data.scale<100 and native)
+	if not native and k in ["contact","indirect","reflection","upscale","sharpen"]: return false
+	if k=="ao": return native or renderer=="gl_compatibility"
+	if k=="deband": return native or renderer=="mobile"
+	if k=="contact": return data.shadow>0
+	if k=="upscale": return data.scale<=100
+	if k=="sharpen": return upscaler()!=0
+	if k=="antialias": return upscaler()!=2
 	if k=="caption_size": return data.subtitles
 	return true
 
@@ -327,6 +396,9 @@ func adjust(k: String, by: int) -> void:
 	var r := limits(k)
 	var value := int(data[k])+int(r[2])*by
 	if data[k] is bool: data[k]=not data[k]
+	elif k=="frame_gen":data[k]=0 if generator() else (2 if dlss_active() else 1)
+	elif k=="upscale" and data.scale==100:
+		data[k]=2*wrapi(int(upscaler()==2)+by,0,2)
 	elif k=="antialias" and not native:
 		var modes:=[0,4,5,6] if renderer=="gl_compatibility" else [0,1,2,4,5,6]
 		data[k]=modes[wrapi(modes.find(antialias())+by,0,modes.size())]
@@ -457,50 +529,73 @@ func quality() -> int:
 
 func render(view: Viewport) -> void:
 	var aa:=antialias()
-	var upscale: int = int(data.upscale) if native and data.scale<100 else 0
-	var temporal := upscale==2
+	var upscale:=upscaler()
+	var dlss:=dlss_active()
+	var temporal := upscale==2 or dlss
+	var generate := generator()==2
+	if not generate:device.set_generation(view,false)
+	# Drop incompatible sampling modes *before* enabling the new one.
+	# Switching from a temporal upscale back to MSAA must work live.
+	if native and view.scaling_3d_mode!=upscale and view.scaling_3d_mode!=Viewport.SCALING_3D_MODE_BILINEAR:
+		view.scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR
 	if native:view.use_taa = aa==3 and not temporal
 	view.msaa_3d = clampi(aa-3,0,3) as Viewport.MSAA if not temporal else Viewport.MSAA_DISABLED
 	var spatial := aa if aa in [1,2] else 0
 	if renderer!="gl_compatibility":
 		view.screen_space_aa = spatial as Viewport.ScreenSpaceAA if not temporal else Viewport.SCREEN_SPACE_AA_DISABLED
+	view.scaling_3d_scale = render_scale()
 	view.scaling_3d_mode = upscale as Viewport.Scaling3DMode
-	view.scaling_3d_scale = data.scale*.01
+	if generate:device.set_generation(view,view.scaling_3d_mode==upscale)
 	view.fsr_sharpness = 2.-data.sharpen*.02
-	view.use_debanding = data.deband and native
+	view.use_debanding = data.deband and allows("deband")
+	# The engine already subtracts 0.5 mips for TAA and log2(scale)
+	# when upscaling. Keep some of that definition without making thin
+	# veins and machine markings crawl in motion. Canvas stays native.
+	view.texture_mipmap_bias = .22 if dlss else .18 if view.use_taa else .12 if data.scale<90 and renderer!="gl_compatibility" else 0.
 	view.mesh_lod_threshold = 5. if preview else [3.8,2.1,1.1,.62][data.detail]
 	view.anisotropic_filtering_level = data.aniso
+	# Local lamps and sun are independent controls. An EVA torch needs
+	# fine depth in its own atlas even when the sun map is set to Low.
+	var lamps:int=data.lights
+	view.positional_shadow_atlas_size = [512,1024,2048,4096][lamps]
+	view.positional_shadow_atlas_16_bits = lamps<3
 	var shadows: int = data.shadow
-	if shadows!=_effective.get("shadow",-1):
-		RenderingServer.directional_shadow_atlas_set_size([512,1024,2048,4096,8192][shadows],shadows<2)
-		if native:
-			RenderingServer.directional_soft_shadow_filter_set_quality([0,1,2,3,5][shadows])
-			RenderingServer.positional_soft_shadow_filter_set_quality([0,1,2,3,4][shadows])
-	if native and data.ao>0:
-		RenderingServer.environment_set_ssao_quality(data.ao,data.ao<3,.54,2,65.,280.)
+	# The player can revisit the title and apply several changes without
+	# a world. Track global renderer state separately from scene dressing.
+	if shadows!=_sun_tier:
+		_sun_tier=shadows
+		var atlas:int=[512,1024,2048,4096,8192][shadows]
+		# GL includes a distant ridge in the light frustum. At 1536 m,
+		# 16-bit depth would quantise contacts every 23 mm or worse.
+		RenderingServer.directional_shadow_atlas_set_size(atlas if native else mini(atlas,4096),
+			shadows<2 and renderer!="gl_compatibility")
+		# Compatibility maps Soft Low to 5 taps and Soft High to 13.
+		var filters:=[0,2,2,4,4] if renderer=="gl_compatibility" else [0,1,2,4,5]
+		RenderingServer.directional_soft_shadow_filter_set_quality(filters[shadows])
+	if lamps!=_lamp_tier:
+		_lamp_tier=lamps
+		RenderingServer.positional_soft_shadow_filter_set_quality([0,1,3,4][lamps])
+	if allows("ao") and data.ao>0:
+		RenderingServer.environment_set_ssao_quality(data.ao,data.ao<3,.54,2,42.,145.)
 	if native and data.indirect>0:
-		RenderingServer.environment_set_ssil_quality(data.indirect,data.indirect<3,.54,2,50.,175.)
+		RenderingServer.environment_set_ssil_quality(data.indirect,data.indirect<3,.54,2,22.,84.)
+	if native and data.reflection>0:
+		RenderingServer.environment_set_ssr_half_size(data.reflection<4)
 
 
 func world_effects(world: Node, force := false) -> void:
 	if world.has_method("apply_preferences"):
-		world.apply_preferences(data,native,quality())
+		# Expose only the resolved option to the view. Never rewrite the
+		# user's saved choice when switching display or driver.
+		world.apply_preferences(data.merged({"frame_gen":generator()},true),native,quality())
+		_effective = data.duplicate()
 		return
 	var weather = world.valley.lighting
-	var env: Environment = weather.env
-	var sun: DirectionalLight3D = weather.sun
 	if not force and _effective.get("relief")!=data.relief or force and world.quality!=data.relief:
 		world.valley.terrain.change_quality(data.relief)
 	if not force and _effective.get("debris")!=data.debris or force and world.quality!=data.debris:
 		world.valley.geology.set_quality(data.debris)
-	weather.set_quality(maxi(0,data.shadow-1),data.shadow>0)
-	weather.contacts.enabled = data.contact and native and sun.shadow_enabled
-	env.glow_enabled = data.bloom
-	env.ssao_enabled = data.ao>0 and native
-	env.ssil_enabled = data.indirect>0 and native
-	env.ssr_enabled = data.reflection>0 and native
-	env.ssr_max_steps = [12,18,32,48,72][data.reflection]
-	env.tonemap_exposure = 1.19*data.exposure*.01
+	Optics.environment(weather,data,native,false)
 	world.lamp.shadow_enabled = data.lights>=2
 	for light: SpotLight3D in world.pilot.rover.art.lights:
 		light.shadow_enabled = data.lights>=2

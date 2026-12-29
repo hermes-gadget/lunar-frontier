@@ -279,7 +279,7 @@ static func _hints(b,origin:Vector2,lines:Array)->void:
 		origin.y+=36.
 
 static func _anchor(b,point:Vector3,top:float)->void:
-	var camera:Camera3D=b.w.camera
+	var camera:Camera3D=b.w._optics.presentation_camera(b.w.camera)
 	if camera.is_position_behind(point):return
 	var p:Vector2=camera.unproject_position(point)/b.units
 	if p.y<205. or p.y>top-40.:return
