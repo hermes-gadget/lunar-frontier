@@ -11,9 +11,9 @@ from portrait_maps import CAST, SIDE, TILE, HALF, TOP, BOTTOM, pigment, field, s
 
 OUT = Path(__file__).resolve().parents[2] / 'assets/crew'
 # lip half-width, Cupid's bow height, fullness, mouth slope, smile, nasal scale
-FEATURES = [(24.6, 1.28, 1.00, -.052, 3.64, 1.0),
-            (27.5, .91, 1.21, .018, 1.94, 1.10),
-            (22.6, 1.59, .89, -.024, 2.83, .94)]
+FEATURES = [(25.8, 1.28, 1.00, -.052, 3.64, 1.0),
+            (28.2, .91, 1.21, .018, 1.94, 1.10),
+            (24.1, 1.59, .89, -.024, 2.83, .94)]
 
 
 def paint(name, index, measure):
@@ -43,12 +43,12 @@ def paint(name, index, measure):
 
     # Under-plane of the nose, alar crease, cheek hollow and pad of the chin.
     fold = r - (17*nasal + .374*(1645 - y) - .003*(1632 - y)**2)
-    brush((-22, -16, -11), stamp(x, y-1643, 17*nasal, 5.1))
+    brush((-17, -12, -9), stamp(x, y-1643, 17*nasal, 5.1))
     # The nostril is a recessed curved shadow under the ala, not a
     # separate dark mesh jutting out from the cheek.
     wing = r / nasal - 8.7
-    brush((-74, -52, -38), stamp(wing, y-1646.5-.24*wing, 3.7, 1.53))
-    brush((-31, -23, -18), stamp(wing, y-1646.7-.24*wing, 2.8, .76))
+    brush((-51, -36, -28), stamp(wing, y-1646.5-.24*wing, 3.7, 1.53))
+    brush((-23, -17, -14), stamp(wing, y-1646.7-.24*wing, 2.8, .76))
     brush((-20, -15, -13), stamp(r-14*nasal, y-1648, 2.6, 4.3))
     brush((-10, -11, -8), stamp(fold, y-1630, 2.8, 15.4))
     brush((5, -3, -3), stamp(fold-6, y-1635, 8, 16))
@@ -64,8 +64,8 @@ def paint(name, index, measure):
     brush((-18,-12,-11), vermilion*np.clip(h*.45, 0, 1))
     brush((14,10,10), vermilion*stamp(x,h+2.8,16,1.1))
     brush((4,3,3), lines*vermilion)
-    brush((-71,-49,-35), stamp(x,h,span*1.03,.69)*np.clip((1.12-f)*12,0,1))
-    brush((-39,-29,-19), stamp(r-span,h,2.7,1.81))
+    brush((-56,-39,-29), stamp(x,h,span*1.03,.69)*np.clip((1.12-f)*12,0,1))
+    brush((-28,-21,-16), stamp(r-span,h,2.7,1.81))
     grain = noise(252)
     pore = field(rng, SIDE, SIDE)
     brush((1.7,2.2,2.5), noise(63))
@@ -92,6 +92,9 @@ def paint(name, index, measure):
     # Opaque albedo carries micro-roughness in alpha, sampled independently.
     rough = .621 + .023*grain - .153*vermilion - .089*stamp(x,y-1657,16,23)
     rough += .058*stamp(r-39,y-1660,24,21)
+    # Slight pigment valley at the commissures. A softer transition is
+    # important for the oblique view, where mouth corners wrap the cheeks.
+    c += np.array([-8,-7,-6], 'f') * stamp(r-span,h,4.8,3.4)[...,None]
     # Give the nape its own midtone wash. Keep pore response continuous
     # along the rim behind each ear.
     rear = np.clip((1569-y)/9.,0,1)[...,None]

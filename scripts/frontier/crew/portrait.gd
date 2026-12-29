@@ -177,15 +177,15 @@ func _hair()->void:
 		for k in count:
 			var theta:=TAU*k/count
 			var face:=cos(theta)
-			var hairline:=lerpf(1596.,1740.,smoothstep(-.46,.81,face))
+			var hairline:=lerpf(1624.,1739.,smoothstep(-.46,.81,face))
 			if curls:hairline-=4.*maxf(face,0.)
 			if _slot==0:hairline-=10.*sin(3.*theta+.1)*maxf(face,0.)
 			if _slot==2:hairline-=maxf(face,0.)*8.*sin(theta*4.)
-			hairline-=23.*exp(-pow((face-.31)/.135,2))
-			hairline+=1.7*sin(11.*theta)+3.4*sin(5.*theta)+6.*sin(2.*theta)*twist
+			hairline-=21.*exp(-pow((face-.31)/.156,2))
+			hairline+=1.1*sin(11.*theta)+2.1*sin(5.*theta)+6.*sin(2.*theta)*twist
 			var phi:=lerpf(asin(clampf((hairline-1690.)/127.,-1.,1.)),1.565,t)
-			var rib:=sin(49.*theta+twist*45.*t+2.*sin(theta*3.+t*2.))+.21*sin(k*45.+j*12.)
-			if curls:rib=1.3+1.6*sin(29.*theta+sin(42.*t))*cos(32.*t+sin(12.*theta))
+			var rib:=sin(37.*theta+twist*38.*t+2.*sin(theta*3.+t*2.))
+			if curls:rib=1.3+1.3*sin(23.*theta+sin(31.*t))*cos(27.*t+sin(12.*theta))
 			var pressure:=cos(phi)*(1.+.017*rib+.016*cos(6.*theta-4.*t))
 			var x:=sin(theta)*96.*pressure
 			var y:=1690.+127.*sin(phi)
@@ -197,17 +197,20 @@ func _hair()->void:
 			var volume:=Vector3(sin(theta)*cos(phi),sin(phi),-face*cos(phi))
 			if curls:
 				var rosette:=sin(16.*theta+2.*sin(23.*t))*sin(28.*t+2.*sin(theta*8.))
-				pos+=volume*(4.4*rosette+6.6*smoothstep(.14,.46,t)-4.*smoothstep(.26,.0,t))
+				pos+=volume*(3.45*rosette+6.6*smoothstep(.14,.46,t)-4.*smoothstep(.26,.0,t))
 			else:
 				var part:float=.28 if _slot==0 else -.39
 				pos+=volume*crest*(7.4+4.3*cos(4.*theta+2.*t)-8.*exp(-pow((wrapf(theta-part+.19*t,-PI,PI))/.091,2.)))
 				pos.x+=crest*(-9. if _slot==0 else 13.)
 			pos.x+=5.2*sin(PI*t)*face*twist
-			pos.y+=1.3*sin(17.*theta+37.*t)*sin(10.*theta-23.*t)
+			pos.y+=.62*sin(17.*theta+28.*t)*sin(10.*theta-21.*t)
 			pos.y+=rib*1.35*sin(phi)
-			var tuck:=smoothstep(.112,.0,t)
-			pos.z+=16.*maxf(face,0.)*tuck
-			pos.x*=1.-.074*tuck
+			var tuck:=smoothstep(.082,.0,t)
+			# Pull the root row inside the scalp at both temples and the
+			# nape. Preserve a continuous shell beneath the large locks.
+			pos.z+=12.*maxf(face,0.)*tuck
+			pos.z-=11.*maxf(-face,0.)*tuck
+			pos.x*=1.-.068*tuck
 			# Follow groups of strands from root to crown. Avoid bright,
 			# isolated points as the operator looks down at the wrist unit.
 			var lock:=.5+.5*cos(13.*theta+twist*17.*t+sin(theta*3.))
@@ -266,6 +269,8 @@ func _hair()->void:
 			var q:=_v[a+count].lerp(_v[b+count],f-floorf(f))
 			var point:=p.lerp(q,row-floorf(row))*1000.
 			var normal:=_n[a].lerp(_n[b],f-floorf(f)).normalized()
+			var guide:=Vector3(point.x/96.,(point.y-1690.)/127.,point.z/130.).normalized()
+			normal=guide.lerp(normal,.24).normalized()
 			var tangent:=Vector3(cos(angle),0.,sin(angle)).slide(normal).normalized()
 			var arch:=sin(PI*t)
 			var radius:=(8.1 if curls else 9.2)*(.09+.91*arch)

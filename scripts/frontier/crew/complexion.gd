@@ -4,7 +4,7 @@ extends RefCounted
 ## across the seam. Cornea, eyelids, brows and all blink weights stay intact.
 const NAMES:=["Inez","Sam","Noor"]
 # Matches art/crew/unmasked.py (millimetres in bind space).
-const SPAN:=[24.6,27.5,22.6]
+const SPAN:=[25.8,28.2,24.1]
 const HEIGHT:=[1.,1.21,.89]
 const SLOPE:=[-.052,.018,-.024]
 const SMILE:=[3.64,1.94,2.83]
@@ -29,7 +29,12 @@ func fit(rig:Skeleton3D,slot:int)->void:
 			if mat.resource_name=="LF_Suit_Cornea":
 				var uvs:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 				var centre:=Vector2((slot+.5)*320./1024.,1696./2048.)
-				for i in uvs.size():uvs[i]=centre.lerp(uvs[i],.914)
+				# Keep identical image-space convergence for the two orbits.
+				# The wide-set iris pair needs slightly more medial offset.
+				var eye:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+				var inset:float=[.36,.76,.48][slot]*320./(47.*1024.)
+				for i in uvs.size():
+					uvs[i]=centre.lerp(uvs[i],.904)+Vector2(signf(eye[i].x)*inset,0.)
 				arrays[Mesh.ARRAY_TEX_UV]=uvs
 			if mat.resource_name=="LF_Suit_Complexion":
 				_continue(arrays,rig.find_bone(&"Head"))
@@ -37,12 +42,12 @@ func fit(rig:Skeleton3D,slot:int)->void:
 				mat.albedo_texture=load("res://assets/crew/unmasked.png")
 				mat.normal_texture=load("res://assets/crew/unmasked_n.png")
 				mat.normal_enabled=true
-				mat.normal_scale=.58
+				mat.normal_scale=.41
 				mat.albedo_color=Color("f1edec")
 				mat.roughness_texture=mat.albedo_texture
 				mat.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
 				mat.roughness=1.
-				mat.metallic_specular=.26
+				mat.metallic_specular=.21
 				mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 			result.surface_set_material(result.get_surface_count()-1,mat)
@@ -53,9 +58,9 @@ func _nose(r:float,y:float)->float:
 	var a:=r/_nasal
 	var bridge:float=[9.6,7.7,10.8][_slot]*exp(-pow(a/11.,2)-pow((y-1668.)/30.,2))
 	var tip:float=[10.6,11.5,9.7][_slot]*exp(-pow(a/11.,2)-pow((y-1655.)/10.8,2))
-	var wings:=7.6*exp(-pow((a-12.)/6.7,2)-pow((y-1650.)/6.8,2))
-	var septum:=3.7*exp(-pow(a/4.5,2)-pow((y-1646.)/6.,2))
-	var hollow:=1.84*exp(-pow((a-8.5)/3.1,2)-pow((y-1646.)/2.5,2))
+	var wings:=6.1*exp(-pow((a-12.)/6.7,2)-pow((y-1650.)/6.8,2))
+	var septum:=2.9*exp(-pow(a/4.5,2)-pow((y-1646.)/6.,2))
+	var hollow:=.98*exp(-pow((a-8.5)/3.1,2)-pow((y-1646.)/2.5,2))
 	return bridge+tip+wings+septum-hollow
 
 func _uv(x:float,y:float)->Vector2:
@@ -76,16 +81,20 @@ func _continue(a:Array,head:int)->void:
 	var weight:PackedFloat32Array=a[Mesh.ARRAY_WEIGHTS]
 	var triangles:PackedInt32Array=a[Mesh.ARRAY_INDEX]
 	var edge:={}
+	# Select the seam in the untouched bind frame. Comparing new source
+	# rows with a previously raised cheek selected interior vertices and
+	# left overlapping triangles beneath the nose.
+	for i in v.size():
+		var key:=roundi(v[i].x*100000.)
+		if not edge.has(key) or v[i].y<v[edge[key]].y:edge[key]=i
 	var left:Array[int]=[]
 	var right:Array[int]=[]
 	for i in v.size():
 		var p:=v[i]*1000.
 		var y:=p.y
 		var r:=absf(p.x)
-		var x:=roundi(p.x*100.)
 		if p.x<=-85.95:left.append(i)
 		if p.x>=85.95:right.append(i)
-		if not edge.has(x) or y<v[edge[x]].y*1000.:edge[x]=i
 		# Unfold the edge that used to turn inward under the mask.
 		var theta:=sqrt(maxf(.0001,1.-pow(r/86.,2)))
 		var cheek:=_cheek(r,y)
@@ -97,9 +106,9 @@ func _continue(a:Array,head:int)->void:
 		elif y>1730.:
 			p.z=lerpf(p.z,-(114.-(y-1730.)*.28)*theta,smoothstep(1730.,1745.,y))
 			var tuck:=smoothstep(1735.,1748.,y)
-			p.z+=6.*tuck
-			p.x*=1.-.08*tuck
-			p.y+=(y-1730.)*.58
+			p.z+=15.*tuck
+			p.x*=1.-.13*tuck
+			p.y+=(y-1730.)*.35
 		# A cheek continues smoothly into the temporal plane. The
 		# imported edge previously turned under the respirator gasket.
 		p.z=lerpf(p.z,-depth,smoothstep(68.,86.,r))
@@ -110,7 +119,9 @@ func _continue(a:Array,head:int)->void:
 	var columns:=edge.keys()
 	columns.sort()
 	var last:=[]
-	for key in columns:last.append(edge[key])
+	for key in columns:
+		assert(v[edge[key]].y<1.659)
+		last.append(edge[key])
 	# Height, width at the angle of the jaw, depth of the mouth or chin.
 	# The closed lip line follows each subject's own slight smile.
 	for row in [
@@ -134,7 +145,7 @@ func _continue(a:Array,head:int)->void:
 			depth+=[3.4,5.8,4.1][_slot]*exp(-pow(r/37.,2)-pow((y-1592.)/13.,2))
 			var f:float=r/SPAN[_slot]
 			var bow:float=exp(-pow((f-.27)/.24,2.))
-			var shape:=smoothstep(1.04,.53,f)
+			var shape:=smoothstep(1.23,.48,f)
 			var crease:=smoothstep(1.86,1.,f)*exp(-pow((y-1615.)/15.,2))
 			var roll:=0.
 			match int(y):
@@ -146,7 +157,7 @@ func _continue(a:Array,head:int)->void:
 				1614:roll=3.04
 				1611:roll=3.81
 				1608:roll=2.23
-			depth+=.72*roll*shape-1.25*exp(-pow((f-1.)/.31,2))*crease
+			depth+=.68*roll*shape-.78*exp(-pow((f-1.)/.31,2))*crease
 			depth+=1.28*exp(-pow((r-4.)/3.6,2)-pow((y-1631.)/8.,2))
 			var level:float=y+crease*(SMILE[_slot]*minf(f*f,1.)+SLOPE[_slot]*x+.46*bow)
 			level+=(y-1615.)*(HEIGHT[_slot]-1.)*crease
@@ -175,7 +186,7 @@ func _continue(a:Array,head:int)->void:
 			var fraction:=float(k)/sides
 			var angle:=fraction*PI
 			var at:=r.lerp(l,fraction)
-			var radius:=lerpf(13.,112.,smoothstep(1583.,1646.,at.y-8.4))
+			var radius:=lerpf(18.,112.,smoothstep(1576.,1634.,at.y-8.4))
 			radius*=1.-.23*smoothstep(1719.,1764.,at.y)
 			at.x=cos(angle)*(r.x-l.x)*.5
 			at.z+=sin(angle)*radius
@@ -218,8 +229,9 @@ func _continue(a:Array,head:int)->void:
 			avg[b]+=n[a0]+n[c]
 			avg[c]+=n[a0]+n[b]
 		for j in n.size():
-			if absf(v[j].x)>.024 and v[j].y<1.676:
-				n[j]=avg[j].normalized()
+			if v[j].y<1.676:
+				var amount:=maxf(smoothstep(.019,.045,absf(v[j].x)),.39*smoothstep(1.641,1.657,v[j].y))
+				n[j]=n[j].lerp(avg[j].normalized(),amount).normalized()
 	var tangents:=PackedFloat32Array()
 	for normal in n:
 		var tangent:=Vector3.RIGHT.slide(normal).normalized()
