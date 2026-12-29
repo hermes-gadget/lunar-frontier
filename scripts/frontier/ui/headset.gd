@@ -259,7 +259,7 @@ func _vitals(showing_protection:=false)->Rect2:
 	var notice:String="" if showing_protection else w.survival.status_hint()
 	if w.survival.station:notice="O₂ connected   ·   %d%%"%w.pilot.oxygen_percent()
 	if notice!="" and not w.freight.riding:
-		_aux_strip(signpos,"oxygen",notice,ok if w.survival.station else warn)
+		_aux_strip(signpos,"links" if w.survival.station else "home",notice,ok if w.survival.station else warn)
 		pad=pad.expand(signpos-Vector2(0,36))
 		signpos.y-=40.
 	_plaque(box,Color("111a1ef2"),13.)
