@@ -133,7 +133,8 @@ static func outage(net,path:Dictionary={})->Dictionary:
 				info="Run a power lead to the "+name.to_lower()+". Belts carry material only."
 				for source in net.machines.values():
 					if source.kind=="solar" and source.bus and source.bus!=m.bus:
-						info="Array %03d is on a separate grid. Connect a power lead to the %s."%[source.id,name.to_lower()]
+						# The first array in the colony may be kilometres away.
+						info="Solar is on a separate grid. Connect %s %03d to a powered grid with a lead."%[name.to_lower(),m.id]
 						break
 			var panel:=0
 			if reason=="Ridge shadow":

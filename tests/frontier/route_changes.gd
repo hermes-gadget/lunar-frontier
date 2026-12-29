@@ -50,6 +50,9 @@ func refit()->void:
 	var quote:Dictionary=works.proposal(parts)
 	w.pilot.cargo=quote.cost.duplicate()
 	if not verify(works.place(parts)=="","Install bare endpoints and array"):return
+	var attempt:={"kind":"belt","a":id,"b":id+1,"via":[parts[2].pos+Vector3.UP],"filter":"","tier":1}
+	var blockage:String=works.validate_wire(attempt)
+	verify(("Sundial array %03d"%(id+2)) in blockage and "undo" in blockage,"Identify the obstruction and explain how to retry a manual bend")
 	var lid:int=w.allocate()
 	if not verify(w.net.wire(lid,"belt",id,id+1,"ore")=="","Original direct crossing"):return
 	var line:Dictionary=w.net.links[lid]

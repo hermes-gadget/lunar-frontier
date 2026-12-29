@@ -11,38 +11,49 @@ const WATER:=Color("296893")
 static func draw(b,r:Rect2,e:Dictionary,kind:String)->void:
 	var kit=b.w.work
 	var editing:bool=b.page=="tools"
-	var tier:int=kit.tier
+	var source:int=kit.start if editing else b.context.get("source",0)
+	var quote:Dictionary=Design.line_quote(b.w,kind,source) if editing else e.details
+	var tier:int=quote.tier
 	var caption:String=Design.LINK[kind][0] if editing else FEED[kind]
 	var limit:="Two-way" if kind=="power" else "Tier %d    /    %d per min"%[tier,b.w.net.RATES[tier-1]]
+	if quote.hose:
+		caption="Water hose" if editing else "Water only"
+		if b.w.era()<3:limit="240 m max"
+	elif kind=="power" and b.w.era()<b.w.works.cards.pylon.era:
+		limit="Two-way   /   185 m max"
 	D.heading(b,r,caption,e.name,limit)
 	D.actions(b,Rect2(r.position.x,r.end.y-63.,r.size.x,63.),e)
 	var stage:=r.grow_individual(0,-132.,0,-92.)
 	var panel:=Rect2(stage.position,Vector2(stage.size.x,stage.size.y*.53))
-	var source:int=kit.start if editing else b.context.get("source",0)
 	var filter:String=kit.filter if editing else ""
-	diagram(b,panel,kind,source,filter)
+	# Show the correct direction even when Connect was opened from the inlet.
+	var ready:bool=source in b.w.net.machines
+	var valid:bool=not ready or b.w.net.has_port(source,kind,true)
+	if ready and quote.hose:valid=b.w.net.machines[source].kind=="oxy_station"
+	diagram(b,panel,kind,0 if quote.hose and not valid else source,filter)
 	var lower:=stage.grow_individual(0,-panel.size.y-19.,0,0)
 	var split:=floorf(lower.size.x*.49)
 	var left:=Rect2(lower.position,Vector2(split-25.,lower.size.y))
 	var right:=lower.grow_individual(-split-13.,0,0,0)
 	if editing:_options(b,left,e,tier,filter)
-	else:_instructions(b,left,e,kind,source)
-	var step:int=24 if editing else e.details.range
-	var bill:Dictionary=b.w.net.material_cost(kind,step,tier) if editing else e.details.rate
-	_materials(b,right,kind,bill,step,tier)
+	else:_instructions(b,left,e,kind,ready,valid)
+	_materials(b,right,quote)
 
-static func _instructions(b,r:Rect2,e:Dictionary,kind:String,source:int)->void:
+static func _instructions(b,r:Rect2,e:Dictionary,kind:String,ready:bool,valid:bool)->void:
 	D.rule(b,r.position,r.size.x,D.INK,2.)
-	var ready:bool=source in b.w.net.machines
-	var valid:bool=not ready or b.w.net.has_port(source,kind,true)
-	var heading:="Choose a destination" if ready else "In the field"
+	var heading:="In the field"
+	if ready:heading="Choose the other end" if kind=="power" else "Choose a destination"
 	var message:String=e.description
 	if not valid:
 		heading="No matching output"
 		message="This machine cannot supply this line. Clear the source in the field and choose another output."
+		if e.details.hose:
+			heading="Station outlet first"
+			message="Clear the source. Start at the oxygen station outlet and finish at the Hearth inlet."
 	D.fit(b,r.position+Vector2.DOWN*34.,heading,30,r.size.x,D.INK if valid else D.RED,D.TITLE)
 	D.note(b,r.grow_individual(0,-62.,0,-84.),message,23,D.INK)
-	var next:="Adjust support height" if kind=="power" else "Set tier and filter"
+	var fixed:bool=kind=="power" or (kind=="pipe" and b.w.era()<3)
+	var next:="Adjust support height" if fixed else "Set tier and filter"
 	var shortcuts:=[["survey","Add support"],["wheel",next]]
 	if not ready:shortcuts[0]=["action","Pick a terminal" if kind=="power" else "Pick a source"]
 	elif not valid:shortcuts[0]=["back","Clear source"]
@@ -88,11 +99,8 @@ static func _options(b,r:Rect2,e:Dictionary,tier:int,filter:String)->void:
 	D.fit(b,at+Vector2.DOWN*15.,b.w.item(filter) if filter else "Any product",27,r.end.x-at.x-30.,D.INK,D.TITLE)
 	b.chevron(Vector2(r.end.x-15.,at.y),Vector2.RIGHT,7.,D.INK,2.5)
 
-static func _materials(b,r:Rect2,kind:String,bill:Dictionary,span:int,tier:int)->void:
-	# Ask the network which items repeat at each interval. The lift motor
-	# wire can be a one-off cost, or recur at a higher tier.
-	var twice:Dictionary=b.w.net.material_cost(kind,span*2,tier)
-	var thrice:Dictionary=b.w.net.material_cost(kind,span*3,tier)
+static func _materials(b,r:Rect2,quote:Dictionary)->void:
+	var bill:Dictionary=quote.rate
 	D.rule(b,r.position,r.size.x,D.INK,2.)
 	var at:=r.position+Vector2.DOWN*34.
 	b.copy(at,"Materials",30,D.INK,D.TITLE)
@@ -101,9 +109,7 @@ static func _materials(b,r:Rect2,kind:String,bill:Dictionary,span:int,tier:int)-
 	at.y+=26.
 	for key in bill:
 		D.rule(b,at,r.size.x)
-		var interval:="%d per lift"%bill[key]
-		if twice[key]>bill[key]:interval="%d / %d m"%[bill[key],span]
-		elif thrice[key]>twice[key]:interval="%d / %d m"%[bill[key],span*2]
+		var interval:String=quote.intervals[key]
 		var size:=minf(74.,step-6.)
 		var y:=at.y+step*.5
 		D.Parts.draw(b,key,Rect2(at.x,y-size*.5,size,size))
@@ -113,11 +119,20 @@ static func _materials(b,r:Rect2,kind:String,bill:Dictionary,span:int,tier:int)-
 		D.fit(b,Vector2(r.end.x,y),interval,23,97.,D.NOTE,D.TITLE,1.)
 		at.y+=step
 
-static func diagram(b,r:Rect2,kind:String,source:int,filter:String,destination:=0)->void:
+static func examples(w,kind:String,source:int,filter:String,destination:=0)->Array:
 	var objects:Array=EXAMPLES[kind].duplicate()
-	if filter!="":objects=["pump","tank"] if kind=="pipe" else ["junction","depot"]
-	if source in b.w.works.sites:objects[0]=b.w.works.sites[source].kind
-	if destination in b.w.works.sites:objects[1]=b.w.works.sites[destination].kind
+	var start:String=w.works.sites.get(source,{}).get("kind","")
+	if kind=="pipe" and Design.water_hose(w,source):
+		objects=["oxy_station","hearth"]
+	elif kind=="power" and (w.era()<1 or start in ["hearth","oxy_station"]):
+		objects=["hearth","oxy_station"] if start in ["","hearth"] else [start,"hearth"]
+	elif filter!="":objects=["pump","tank"] if kind=="pipe" else ["junction","depot"]
+	if start!="":objects[0]=start
+	if destination in w.works.sites:objects[1]=w.works.sites[destination].kind
+	return objects
+
+static func diagram(b,r:Rect2,kind:String,source:int,filter:String,destination:=0)->void:
+	var objects:=examples(b.w,kind,source,filter,destination)
 	var power:=kind=="power"
 	var rise:=r.size.y*.135 if kind=="lift" else 0.
 	var height:=r.size.y-62.-2.*rise
@@ -155,7 +170,7 @@ static func diagram(b,r:Rect2,kind:String,source:int,filter:String,destination:=
 		b.draw_circle(pin,9.,D.RED if blocked and not i else ink,true,-1.,true)
 		if not power and i:b.draw_circle(pin,5.,D.LIGHT,true,-1.,true)
 		var title:String=(["Generator","Load"] if power else ["Output","Input"])[i]
-		if power and source:title="Terminal"
+		if power and (source or objects[0]=="hearth"):title="Terminal"
 		if blocked and not i:title="No output"
 		b.copy(pin+Vector2(59. if not i else -55.,-46.),title,22,D.RED if blocked and not i else D.NOTE,b.strong,.5)
 

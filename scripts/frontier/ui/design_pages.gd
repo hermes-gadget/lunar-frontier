@@ -2,7 +2,7 @@ extends RefCounted
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const LINK:={
-	"power":["Power lead","Join two power terminals in either order. Use a pair of substations for long spans."],
+	"power":["Power lead","Start at either terminal. For routes over 185 m, use a pair of substations."],
 	"belt":["Conveyor","Start at a machine’s output and finish at an input. A splitter can feed several lines."],
 	"lift":["Vertical conveyor","Start at the output. Choose an input on another level to route the belt up or down."],
 	"pipe":["Pipe","Run one fluid per pipe. A pump raises the line’s reach from 12 m to 84 m above its outlet."],
@@ -19,7 +19,7 @@ const VERBS:={"width":"Widen 1 m","length":"Extend 1 m","height":"Add 1 m","grad
 const PASS_COMMANDS:={"count":["Add stroke","Remove stroke"],"grade":["Raise grade","Lower grade"],
 	"lift":["Raise 25 cm","Lower 25 cm"],"width":["Widen 1 m","Narrow 1 m"],"height":["Raise 1 m","Lower 1 m"]}
 const ACTIONS:={
-	"links":["Connect","Power and transport","Select a source first. Extend the route with supports, then choose the other terminal."],
+	"links":["Connect","Power and transport","Start a power lead at either end. For cargo or water, start at the output. Add supports along the route."],
 	"earth":["Earthworks","Cut, fill and grade","Dig into rock, level a building site or drive a tunnel. The preview shows excavation volume and any clearance issues."],
 	"blueprints":["Design library","Save or place a plan","Record a group of installed pieces or project a saved design. Use the planner to check the parts available here."],
 	"dismantle":["Dismantle","Recover one piece","Aim at a machine, building piece or line. Review the returned materials and disconnected lines before removing it."],
@@ -126,18 +126,22 @@ func populate(b)->void:
 				var verb:="Assign" if b.context.get("return_to_bar",false) else "Assign & equip" if assign else "Place" if fit else "Preview"
 				b.row(k,("★   " if k in w.pilot.favourites else "")+card.name,note,card.description,verb if allowed else "View era","Unstar" if k in w.pilot.favourites else "Favourite",tag,b.OKAY if allowed and fit else b.WARN,{"stock":stock,"bill":bill,"missing":{} if w.unlimited else missing})
 		"links":
-			b.heading("Connect","Directional networks",[],false)
+			b.heading("Connect","Power and transport",[],false)
+			var source:int=b.context.get("source",0)
 			for k in LINK:
-				if k=="pipe" and w.era()<3:
-					b.row(k,"Water hose","First 24 m   ·   1 insulated harness","Join the oxygen station outlet to Hearth. Hoses carry only water. Keep the rise within 12 m.","Start link","","",b.TEXT,{"rate":{"cable":1},"range":24})
-					continue
 				if k in ["belt","lift"] and w.era()<1:continue
-				# The projector keeps the tier when changing tools, but clears the filter.
-				var span:=60 if k=="power" else 24
-				var rate:Dictionary=w.net.material_cost(k,span,kit.tier)
-				var cost:String=w.goods(rate) if rate.size()==1 else "%d parts"%w.net.total(rate)
-				var note:="First %d m   ·   "%span+cost
-				b.row(k,LINK[k][0],note,LINK[k][1],"Start link","","",b.TEXT,{"rate":rate,"range":span})
+				var quote:=line_quote(w,k,source)
+				var cost:String=w.goods(quote.rate) if quote.rate.size()==1 else "%d parts"%w.net.total(quote.rate)
+				var note:="First %d m   ·   "%quote.range+cost
+				var name:String=LINK[k][0]
+				var advice:String=LINK[k][1]
+				if quote.hose:
+					name="Water hose"
+					advice="Start at the oxygen station outlet. Run water to the Hearth inlet. Keep the rise within 12 m."
+					if w.era()>=3:advice="Run water from the station to a water inlet. Keep the rise within 12 m."
+				elif k=="power" and w.era()<w.works.cards.pylon.era:
+					advice="Start at either end. Walk to the other terminal. Link an array to power both."
+				b.row(k,name,note,advice,"Start link","","",b.TEXT,quote)
 		"earth":
 			b.heading("Earthworks","Grade and excavate",[],false)
 			var purpose:={"dig":"Recover loose spoil","fill":"Raise ground with spoil","grade":"Level a building site","tunnel":"Cut an underground passage"}
@@ -229,6 +233,26 @@ func populate(b)->void:
 				var i:Dictionary=w.net.items[key]
 				if i.fluid==(b.context.kind=="pipe"):
 					b.row(key,i.name,i.group,"Restrict the line to this product.","Set filter")
+
+static func water_hose(w,source:int)->bool:
+	return w.era()<3 or w.net.machines.get(source,{}).get("kind")=="oxy_station"
+
+static func line_quote(w,kind:String,source:int)->Dictionary:
+	# A station still uses harnesses after industrial pipes unlock. Only
+	# the early hose has a fixed tier. Other freight keeps the kit setting.
+	var hose:=kind=="pipe" and water_hose(w,source)
+	var tier:int=1 if kind=="power" or (hose and w.era()<3) else w.work.tier
+	var span:=60 if kind=="power" else 24
+	var rate:Dictionary=w.net.material_cost(kind,span,tier,hose)
+	var twice:Dictionary=w.net.material_cost(kind,span*2,tier,hose)
+	var thrice:Dictionary=w.net.material_cost(kind,span*3,tier,hose)
+	var intervals:={}
+	for key in rate:
+		# A lift motor may need wire only once. Tier parts repeat every 48 m.
+		if twice[key]>rate[key]:intervals[key]="%d / %d m"%[rate[key],span]
+		elif thrice[key]>twice[key]:intervals[key]="%d / %d m"%[rate[key],span*2]
+		else:intervals[key]="%d per lift"%rate[key]
+	return {"rate":rate,"range":span,"tier":tier,"hose":hose,"intervals":intervals}
 
 static func uses_offset(tool:String)->bool:
 	return tool in ["place","stamp","earth"]

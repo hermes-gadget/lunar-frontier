@@ -210,16 +210,23 @@ static func populate(b)->void:
 	elif not w.sandbox and w.career.era==1:
 		var path:=FirstLine.trace(w.net)
 		var fault:=FirstLine.outage(w.net,path)
+		# Refresh the diagram and the actionable rows together. A power
+		# dispatch can change the first outage between ledger refreshes.
+		var reading:={"path":path,"outage":fault,"lamps":{}}
 		if fault:
 			var caption:String="Shift clock" if fault.panel else fault.name+"   /   No power"
-			b.row("supply",caption,fault.label,"","Forecast" if fault.panel else "Wire" if fault.cable else "Inspect","","",b.WARN,{"outage":fault})
-		else:b.row("iron","Iron seam","Survey an industrial deposit","","Scan")
+			b.row("supply",caption,fault.label,"","Forecast" if fault.panel else "Wire" if fault.cable else "Inspect","","",b.WARN,reading)
+		else:b.row("iron","Iron seam","Survey an industrial deposit","","Scan","","",b.TEXT,reading)
 		for key in Job.LINE:
 			var state:=_line_state(w,key,path)
+			var live:=FirstLine.active(w.net.machines.get(path.get(key,0),{}))
+			reading.lamps[key]=GREEN if live else COPPER if state.count else Color("a5aba6")
 			var names:={"digger":"1 iron / 9 s","press":"1 frame / 18 s","depot":"Receive frames by belt","solar":"4.6 kW peak"}
 			b.row("line/"+key,w.works.cards[key].name,names[key] if not state.count else state.status,"","Build","","",b.OKAY,{"machine":key,"state":state})
 		var routes:=FirstLine.material_routes(path)
-		b.row("links",routes.name,routes.note,"",routes.verb,"","",b.TEXT,{"routed":path.get("digger",0)!=0 or path.get("depot",0)!=0})
+		var feed:bool=path.get("digger",0)!=0
+		var output:bool=path.get("depot",0)!=0
+		b.row("links",routes.name,routes.note,"",routes.verb,"","",b.TEXT,{"routed":feed or output,"missing_leg":feed!=output})
 		var stock:=foundations_stock(w)
 		b.row("basalt","Sintered tiles","Suit uses basalt. Press takes basalt or iron.","","Suit recipe","",stock.tiles,b.TEXT,{"done":stock.done})
 		b.row("handover","Foundations shipment","Confirm at Hearth or a depot","",stock.verb,"",stock.status,b.TEXT,{"done":stock.ready})
@@ -348,6 +355,13 @@ static func invoke(b,id:String)->bool:
 		if detail.fix.key=="":b.child("life",{"id":detail.site})
 		elif b.LifePanel.feed(w,detail.site)!=detail.path:b.tip("Hose changed   ·   Check the connection")
 		else:b.LifePanel.follow(b,detail.fix,detail.path,true)
+	elif id=="links" and b.current().details.get("missing_leg",false):
+		b.child("links")
+		for i in b.rows.size():
+			if b.rows[i].id=="belt":
+				b.choose(i)
+				b._reveal()
+				break
 	elif id=="supply":
 		var hint:Dictionary=b.current().details.get("outage",{})
 		if not hint or hint!=FirstLine.outage(w.net):
@@ -637,10 +651,10 @@ static func _line(b,r:Rect2)->void:
 	b.copy(Vector2(x,y),"IRON    /    FIRST LINE",23,STEEL,b.SMALL)
 	var slot:=width/3.
 	y+=34.
-	var trace:=FirstLine.trace(w.net)
+	var reading:Dictionary=b.rows[0].details
+	var trace:Dictionary=reading.get("path",{})
 	for i in 3:
 		var key:String=Job.LINE[i]
-		var state:=_line_state(w,key,trace)
 		var rr:=Rect2(x+i*slot,y,slot-5.,r.size.y*.25)
 		var id:="diagram/"+key
 		if b.hovered==id or b.current().id=="line/"+key:b.draw_rect(rr,Color("d8ded5"))
@@ -655,10 +669,9 @@ static func _line(b,r:Rect2)->void:
 				b.line(a,z,GREEN,5.)
 				b.chevron(a.lerp(z,.55),Vector2.RIGHT,7.,GREEN,4.)
 			else:b.draw_dashed_line(a,z,Color("a5aba6"),2.,8.)
-		var actual:Dictionary=w.net.machines.get(trace.get(key,0),{})
-		var live:=FirstLine.active(actual)
-		b.draw_circle(lamp,9.,GREEN if live else COPPER if state.count else Color("a5aba6"))
-		if live:b.draw_circle(lamp,4.,PAPER)
+		var tone:Color=reading.get("lamps",{}).get(key,Color("a5aba6"))
+		b.draw_circle(lamp,9.,tone)
+		if tone==GREEN:b.draw_circle(lamp,4.,PAPER)
 		b.copy(lamp-Vector2(0,28),["Miner","Press","Depot"][i],24,INK,b.strong,.5)
 	y+=r.size.y*.25+22.
 	var made:int=w.net.produced.get("frame",0)
@@ -677,7 +690,7 @@ static func _line(b,r:Rect2)->void:
 	var shipping:bool=selected=="handover" or (made>0 and w.career.counts.get("stored",0)>0 and selected!="basalt")
 	if selected=="basalt":info="One basalt makes two tiles in your suit or press. A press can also use iron."
 	elif shipping:info="Production fills storage. Review and confirm the shipment at Hearth or a depot."
-	var fault:=FirstLine.outage(w.net,trace)
+	var fault:Dictionary=reading.get("outage",{})
 	var show_fault:bool=not fault.is_empty() and selected in ["supply","links","line/solar","line/"+fault.machine]
 	if show_fault:info=fault.info
 	var remaining:=r.end.y-y-17.

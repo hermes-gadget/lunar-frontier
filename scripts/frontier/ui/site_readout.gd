@@ -220,6 +220,8 @@ static func link_keys(input,kit)->Array:
 	else:
 		keys.append(["Wheel","Height"])
 		keys.append([input.hint("slow"),"Precision"])
+	if kit.kind in ["belt","lift"]:
+		keys.append([input.hint("back"),"Undo support" if kit.via else "Clear source"])
 	return keys
 
 static func _commands(b,width:float,kit,shortage:bool)->Array:

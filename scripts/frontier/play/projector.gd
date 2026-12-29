@@ -683,6 +683,7 @@ func _wire_preview()->void:
 	if hose and target and _show_hose():return
 	var suggested:=FirstLine.suggest(w,kind,start,95. if mast else 26.)
 	if not suggested.is_empty() and suggested.id!=target:terminals.append(suggested)
+	var depot_source:bool=not w.sandbox and w.career.era==1 and kind in ["belt","lift"] and w.career.counts.get("stored",0)==0 and w.net.machines.get(source,{}).get("kind")=="depot"
 	for id in [start] if start==target else [start,target]:
 		if not id:continue
 		var out:bool=not start or id==start
@@ -706,6 +707,7 @@ func _wire_preview()->void:
 		if target==start:
 			if start in w.works.sites:_boxes.append(w.works.box(w.works.sites[start]))
 			problem="Aim at another power terminal." if power else "Aim at the receiving machine’s input."
+			if depot_source:problem="For frames, clear this source. Start at the press output and finish at the depot input."
 			if _source_hits>=8:problem=_power_aim_hint()
 			return
 		_support=_point+Vector3.UP*waypoint_height()
@@ -754,6 +756,7 @@ func _wire_preview()->void:
 	else:
 		var step:=60 if kind=="power" else 24
 		subtitle="First %d m    /    "%step+w.goods(w.net.material_cost(kind,step,tier,hose))
+		if depot_source:subtitle+="    ·    For frames, start at the press output."
 	if target and w.works.sites.has(target):
 		_boxes.append(w.works.box(w.works.sites[target]))
 	elif not start:problem="Aim at a machine or terminal"

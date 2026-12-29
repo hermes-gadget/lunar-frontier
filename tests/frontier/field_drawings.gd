@@ -2,6 +2,8 @@ extends "res://tests/frontier/interface.gd"
 ## Run with --fixed-fps 60 --rendering-method gl_compatibility, a disposable
 ## LF_PROFILE and optional LF_FRAMES. Add --large after -- to check 125%.
 
+const ServiceSheet:=preload("res://scripts/frontier/ui/route_sheet.gd")
+
 func click(key:String,double:=false)->bool:
 	if images:return await super.click(key,double)
 	# Headless runs have no canvas or hit regions. Exercise the same dispatch
@@ -232,6 +234,62 @@ func _actions()->bool:
 	verify(line not in w.net.links and b.current().details.ids==[panel],"Undo only the cable and reveal the previous build")
 	return true
 
+func _service_sheets()->bool:
+	# Inspect the same station before and after industrial pipes unlock.
+	await close_pages()
+	var b=w.book
+	var kit=w.work
+	var ice:Dictionary=w.geo.nearest("frost",w.actor.position,1,"frost")[0]
+	var station:int=w.next_id
+	var issue:String=w.works.place([w.works.snap("oxy_station",ice.pos,0,false,0)])
+	if not verify(issue=="","Install an oxygen station · "+issue):return false
+	w.sandbox=false
+	w.career.era=0
+	kit.tier=1
+	b.capturing=true
+	verify(ServiceSheet.examples(w,"power",0,"")==["hearth","oxy_station"],"Show available power terminals")
+	verify(ServiceSheet.examples(w,"pipe",0,"")==["oxy_station","hearth"],"Show the station to Hearth hose direction")
+	b.open("links",{"source":station})
+	if not await _row("power"):return false
+	var entry:Dictionary=b.current()
+	verify(b.rows.size()==2 and "either end" in entry.description and "substation" not in entry.description,"Start a lead from either end before substations unlock")
+	verify(entry.details.rate=={"wire":1} and entry.details.intervals=={"wire":"1 / 60 m"},"Wire price and repeat distance")
+	await _sheet("45-station-power")
+	if images:
+		verify(b.cap_texts.any(func(t):return "185 m" in t.s) and b.cap_texts.any(func(t):return "Hearth" in t.s),"Show the normal lead limit and Hearth")
+		verify(not b.cap_texts.any(func(t):return "press" in t.s.to_lower()),"No press on the opening power sheet")
+	if not await _row("pipe"):return false
+	entry=b.current()
+	verify(entry.name=="Water hose" and entry.details.rate=={"cable":1} and entry.details.intervals=={"cable":"1 / 24 m"},"Station hose quotes a harness every 24 m")
+	await _sheet("46-station-hose")
+	if images:
+		verify(b.cap_texts.any(func(t):return t.s=="1 / 24 m") and b.cap_texts.any(func(t):return "240 m" in t.s),"Render the hose rate and route limit")
+		verify(not b.cap_texts.any(func(t):return "tier and filter" in t.s or "reservoir" in t.s),"No unavailable equipment or options on the hose sheet")
+	w.career.era=2
+	kit.tier=2
+	b.open("links")
+	if not await _row("pipe"):return false
+	verify(b.current().details.rate=={"cable":1},"A retained belt tier cannot add wire to a fixed hose")
+	await pad(JOY_BUTTON_A)
+	if not verify(kit.kind=="pipe" and kit.tier==1 and kit.filter=="water","Equip the quoted fixed hose"):return false
+	kit.cancel()
+	w.career.era=3
+	kit.tier=2
+	b.open("links")
+	if not await _row("pipe"):return false
+	verify(b.current().details.rate=={"tube":1,"wire":1},"Ordinary industrial pipes use tube and tier wire")
+	b.open("links",{"source":station})
+	if not await _row("pipe"):return false
+	verify(b.current().details.intervals=={"cable":"1 / 24 m","wire":"1 / 48 m"},"A station keeps its harness and tier wire")
+	await pad(JOY_BUTTON_A)
+	if not verify(kit.start==station and kit.tier==2,"Keep the industrial tier and station endpoint"):return false
+	await tap(KEY_Q)
+	if not await _row("tier"):return false
+	verify(b.Projects.line_quote(w,kit.kind,kit.start).rate=={"cable":1,"wire":1},"Editing the station line keeps harnesses")
+	await _sheet("47-station-tier")
+	if images:verify(b.cap_texts.any(func(t):return t.s==w.item("cable")),"Station tool options still quote harnesses")
+	return true
+
 func exercise():
 	await cold()
 	seed(48211)
@@ -240,6 +298,6 @@ func exercise():
 	if "--large" in OS.get_cmdline_user_args():w.book.interface_scale=1.25
 	print("BOOK   ",root.size,"    UI scale ",w.book.interface_scale)
 	await wait(86)
-	if not await _routes() or not await _earth() or not await _roadheader() or not await _actions():
+	if not await _routes() or not await _earth() or not await _roadheader() or not await _actions() or not await _service_sheets():
 		verify(false,"Complete the inspection sequence")
 	finish()

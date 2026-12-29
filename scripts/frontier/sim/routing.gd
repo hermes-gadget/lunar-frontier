@@ -81,6 +81,17 @@ static func _grade(walk:PackedVector3Array,a:Vector3,b:Vector3,lift:bool)->Array
 		bends.append(position)
 	return bends
 
+static func _blocked(w:Node,net,id:int,manual:bool)->String:
+	# A template's local IDs are not installed station numbers.
+	if id<0:
+		return "Route crosses planned equipment · adjust supports" if manual else "Route blocked by planned equipment · add a support"
+	if net!=w.net:
+		return "Route crosses station %03d · adjust supports"%id if manual else "Route blocked at %03d · add a support"%id
+	var kind:String=net.machines[id].kind
+	var label:String="%s %03d"%[net.cards.get(kind,{}).get("name","Station"),id]
+	if manual:return "Route crosses %s · undo the last support and aim wider."%label
+	return "%s blocks the route. Aim at open ground beside it to add a support."%label
+
 static func fit(w:Node,net,line:Dictionary,planned:Array=[])->String:
 	if line.kind=="power":return ""
 	var points:PackedVector3Array=net.path(line.kind,line.a,line.b,line.via)
@@ -101,11 +112,9 @@ static func fit(w:Node,net,line:Dictionary,planned:Array=[])->String:
 			if first==0:first=obstacle.id
 			clear=false
 			if not line.via.is_empty() or points.size()<4:
-				if first<0:return "Route crosses planned equipment · adjust supports"
-				return "Route crosses station %03d · adjust supports"%first
+				return _blocked(w,net,first,not line.via.is_empty())
 			if constraints.has(obstacle.outer) or constraints.size()>=MAX_BLOCKS:
-				if first<0:return "Route blocked by planned equipment · add a support"
-				return "Route blocked at %03d · add a support"%first
+				return _blocked(w,net,first,false)
 			constraints.append(obstacle.outer)
 		if clear:
 			if first!=0:
@@ -116,6 +125,6 @@ static func fit(w:Node,net,line:Dictionary,planned:Array=[])->String:
 		var b:=points[-2]
 		var bends:=_grade(_walk(a,b,constraints),a,b,line.kind=="lift")
 		if bends.is_empty():
-			return "Route blocked by planned equipment · add a support" if first<0 else "Route blocked at %03d · add a support"%first
+			return _blocked(w,net,first,false)
 		points=net.path(line.kind,line.a,line.b,bends)
 	return ""

@@ -67,6 +67,7 @@ func _supply():
 	net.step(.5,1.)
 	var gap:=Line.outage(net)
 	check(gap.get("id")==1 and gap.get("cable",false) and gap.get("info","").contains("separate grid"),"A disconnected mine needs a lead, not another panel")
+	check("001" in gap.info and "002" not in gap.info,"Name the load without directing the player to an arbitrary array")
 	check(net.wire(4,"power",2,1)=="","Connect the array")
 	net.step(.5,1.)
 	check(Line.outage(net).get("id")==3,"An unpowered press still needs its own connection")
