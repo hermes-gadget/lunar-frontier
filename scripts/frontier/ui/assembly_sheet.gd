@@ -25,13 +25,14 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	if b.context.has("cost_item"):_part_actions(b,controls,actions)
 	else:D.actions(b,controls,actions,true,missing>0 and not locked and not free_preview)
 	var cost:Dictionary=e.details.get("bill",card.cost)
-	var rows:=ceili(cost.size()*.5)
-	var step:=clampf((r.size.y-615.)/maxi(1,rows),42.,56.)
+	var rows:=_bill_rows(b,r,cost)
+	var step:=clampf((r.size.y-615.)/maxi(1,rows),42.,60.)
 	var bill_area:=Rect2(r.position.x,controls.position.y-84.-rows*step,r.size.x,60.+rows*step)
 	bill(b,bill_area,cost,e.details.stock,w.unlimited)
 	var body:=Rect2(r.position.x,r.position.y+122.,r.size.x,bill_area.position.y-r.position.y-141.)
 	var gap:=30.
-	var x:=floorf(body.size.x*.68)
+	# Leave both turn keys and the full viewing angle beside the model.
+	var x:=minf(floorf(body.size.x*.68),body.size.x-gap-225.)
 	var model:=Rect2(body.position,Vector2(x,body.size.y))
 	var aside:=body.grow_individual(-x-gap,0,0,0)
 	var measured:=model_diagram(b,model,e.id)
@@ -47,7 +48,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		D.fit(b,Vector2(aside.position.x,y),key,22,aside.size.x*.36,D.NOTE)
 		D.fit(b,Vector2(aside.end.x,y),specs[key],22,aside.size.x*.64,D.INK,b.strong,1.)
 		y+=45.
-	var turn:=Rect2(aside.position.x,aside.end.y-58.,aside.size.x,56.)
+	var turn:=Rect2(aside.position.x,aside.end.y-60.,aside.size.x,60.)
 	rotate_controls(b,turn)
 
 static func _part_actions(b,r:Rect2,e:Dictionary)->void:
@@ -66,9 +67,15 @@ static func _part_actions(b,r:Rect2,e:Dictionary)->void:
 static func part_action(b,key:String)->String:
 	return "Recipe" if b.w.Job.recipe(b.w,key)!="" else "Catalog"
 
+static func _bill_rows(b,r:Rect2,cost:Dictionary)->int:
+	# A single list preserves the labels and Recipe buttons for starter
+	# kits on a narrow sheet. Larger bills keep the shorter two columns.
+	if b.page=="build" and r.size.x<760. and cost.size()<=4:return cost.size()
+	return ceili(cost.size()*.5)
+
 static func material_cells(b,r:Rect2,cost:Dictionary)->Dictionary:
-	var cols:=2 if cost.size()>1 else 1
-	var rows:=ceili(cost.size()*.5)
+	var rows:=_bill_rows(b,r,cost)
+	var cols:=2 if rows<cost.size() else 1
 	var gap:=28.
 	var width:=(r.size.x-gap*(cols-1))/cols
 	var step:=(r.size.y-58.)/maxi(1,rows)
@@ -90,6 +97,7 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 	var focus:String=b.context.get("cost_item","") if build else ""
 	if build:
 		var note:="← →   Choose part     A   Open" if b.inputs.pad else "Click a part   or   ← →   then Enter"
+		if r.size.x<715.:note="← →   Part    A   Open" if b.inputs.pad else "Click a part   ·   ← →  Enter"
 		if b.context.has("assign_slot"):note="Click a part for details"
 		elif focus!="":
 			note=("A   " if b.inputs.pad else "Enter   ")+part_action(b,focus)+"   ·   "+b.w.item(focus)
@@ -116,9 +124,15 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 		var amount:=str(required) if unlimited else "%d / %d"%[held,required]
 		var space:=minf(width*.36,maxf(39. if unlimited else 68.,b.measure(amount,25,D.TITLE)+11.))
 		var x:=pos.x+side+12.
-		var extra:=110. if build else 28.
+		var slim:=build and width<350.
+		var extra:=110. if build and not slim else 28.
 		_material_name(b,Vector2(x,y),b.w.item(key),pos.x+width-space-extra-5.-x,step)
 		D.fit(b,Vector2(pos.x+width-extra,y),amount,25,space,ink,D.TITLE,1.)
+		if slim:
+			var tail:=Vector2(cell.end.x-14.,y)
+			if enough and not (hot or focus==key):D.Marks.draw(b,"check",Rect2(tail-Vector2(10.,10.),Vector2(20.,20.)),ink)
+			else:b.chevron(tail,Vector2.RIGHT,5.,D.INK,3.)
+			continue
 		if enough and not (hot or focus==key):D.Marks.draw(b,"check",Rect2(pos.x+width-22.,y-10.,20.,20.),ink)
 		if build:
 			var button:=Rect2(pos.x+width-100.,pos.y+4.,96.,step-8.)
@@ -162,15 +176,15 @@ static func rotate_controls(b,r:Rect2)->void:
 	for i in 2:
 		var left:bool=i==0
 		var id:="turn_left" if left else "turn_right"
-		var box:=Rect2(r.position.x if left else r.end.x-55.,r.position.y,55.,r.size.y)
+		var box:=Rect2(r.position.x if left else r.end.x-60.,r.position.y,60.,r.size.y)
 		b.area(box,id)
 		b.draw_rect(box,D.LIGHT if b.hovered==id else D.FAINT)
 		var key:=("LT" if left else "RT") if b.inputs.pad else ("Z" if left else "R")
 		b.chevron(box.get_center()-Vector2.DOWN*12.,Vector2.LEFT if left else Vector2.RIGHT,7.,D.INK,3.)
 		D.fit(b,box.get_center()+Vector2.DOWN*10.,key,27,box.size.x-6.,D.INK,b.strong,.5)
 	# The showroom orbits the design. It never sets field placement yaw.
-	D.fit(b,r.get_center()-Vector2.DOWN*13.,view_label(b._angle),22,r.size.x-118.,D.INK,b.strong,.5)
-	D.fit(b,r.get_center()+Vector2.DOWN*13.,"Rotate",26,r.size.x-118.,D.NOTE,b.strong,.5)
+	D.fit(b,r.get_center()-Vector2.DOWN*13.,view_label(b._angle),22,r.size.x-128.,D.INK,b.strong,.5)
+	D.fit(b,r.get_center()+Vector2.DOWN*13.,"Rotate",26,r.size.x-128.,D.NOTE,b.strong,.5)
 
 static func model_diagram(b,r:Rect2,key:String)->bool:
 	var image:Texture2D=b.thumbnail(key)

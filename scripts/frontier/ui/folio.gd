@@ -88,6 +88,7 @@ static func page_controls(b,r:Rect2)->void:
 	var is_pad:bool=b.inputs.pad
 	var x:=r.position.x
 	var y:=r.get_center().y
+	var px:=D.key_pixels(b)
 	var labels:=[["D-pad" if is_pad else "↑ ↓","Select"]]
 	var tabs_present:bool=b.tabs.size()>1
 	if tabs_present:labels.append_array([["LB" if is_pad else "Q",""],["RB" if is_pad else "E","Tab"]])
@@ -98,8 +99,8 @@ static func page_controls(b,r:Rect2)->void:
 		var label:Array=labels[i]
 		var button:bool=tabs_present and i in [1,2]
 		var side:=clampf(44./pixel_scale(b),66.,70.)
-		var size:float=side+8./pixel_scale(b) if button else S.key_size(b,label[0],20)+10.
-		var extent:float=b.measure(label[1],20)+size
+		var size:float=side+8./pixel_scale(b) if button else D.key_width(b,label[0])+10.
+		var extent:float=b.measure(label[1],px)+size
 		if x+extent>r.end.x:break
 		if button:
 			var id:="prev_tab" if i==1 else "next_tab"
@@ -111,8 +112,8 @@ static func page_controls(b,r:Rect2)->void:
 			x+=size
 		else:x+=D.key(b,Vector2(x,y),label[0],true)+10.
 		if label[1]!="":
-			b.copy(Vector2(x,y),label[1],20,D.SILVER)
-			x+=b.measure(label[1],20)+23.
+			b.copy(Vector2(x,y),label[1],px,D.SILVER)
+			x+=b.measure(label[1],px)+18.
 
 static func footer(b,r:Rect2)->void:
 	var point:=Vector2(r.position.x,r.end.y-37.)
@@ -201,7 +202,7 @@ static func heading(b,r:Rect2,icon:String,caption:="")->Rect2:
 	S.stamp(b,Rect2(at-Vector2(0,28),Vector2.ONE*56),icon,D.PAPER)
 	D.rule(b,at+Vector2(2.,34.),51.,D.ORANGE,4.)
 	var width:=minf(r.size.x*.417,320.) if b.searchable else 0.
-	if b.searchable:search(b,Rect2(r.end.x-width,at.y-26.,width,54.))
+	if b.searchable:search(b,Rect2(r.end.x-width,at.y-30.,width,60.))
 	D.fit(b,at+Vector2(77.,-2.),name,42,r.size.x-width-98.,D.LIGHT,D.TITLE)
 	D.rule(b,r.position+Vector2.DOWN*100.,r.size.x,D.STEEL)
 	if b.tabs.size()>1:
@@ -210,17 +211,33 @@ static func heading(b,r:Rect2,icon:String,caption:="")->Rect2:
 		return r.grow_individual(0,-124.-height,0,-73.)
 	return r.grow_individual(0,-119.,0,-73.)
 
-static func keys(b,r:Rect2,labels:Array)->void:
-	D.rule(b,Vector2(r.position.x,r.end.y-66.),r.size.x,D.STEEL)
+static func key_wrap(b,width:float,labels:Array)->int:
+	var px:=D.key_pixels(b)
+	var used:=0.
+	for i in labels.size():
+		var pair:Array=labels[i]
+		var extent:float=D.key_width(b,pair[0])+b.measure(pair[1],px)+10.
+		if used+extent>width:return i
+		used+=extent+18.
+	return 0
+
+static func keys(b,r:Rect2,labels:Array,wrap:=0)->void:
+	var tall:=wrap>0
+	var height:=92. if tall else 66.
+	D.rule(b,Vector2(r.position.x,r.end.y-height),r.size.x,D.STEEL)
 	if b.searching or b.message!="":footer(b,r);return
-	var point:=Vector2(r.position.x,r.end.y-33.)
-	for pair in labels:
-		var w:float=b.measure(pair[1],20)
-		var group:float=S.key_size(b,pair[0],20)+w+10.
-		if point.x+group>r.end.x:break
+	var px:=D.key_pixels(b)
+	var point:=Vector2(r.position.x,r.end.y-height*.5-(20. if tall else 0.))
+	for i in labels.size():
+		var pair:Array=labels[i]
+		if tall and i==wrap:
+			point.x=r.position.x
+			point.y+=40.
+		var w:float=b.measure(pair[1],px)
+		if point.x+D.key_width(b,pair[0])+w+10.>r.end.x:break
 		point.x+=D.key(b,point,pair[0],true)+10.
-		if pair[1]!="":b.copy(point,pair[1],20,D.SILVER)
-		point.x+=w+23.
+		if pair[1]!="":b.copy(point,pair[1],px,D.SILVER)
+		point.x+=w+18.
 
 static func pager(b,r:Rect2,pages:int)->void:
 	b.notes_area=r

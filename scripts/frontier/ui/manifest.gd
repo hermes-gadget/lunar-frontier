@@ -296,8 +296,8 @@ func draw(b,r:Rect2)->void:
 	else:mass(b,Rect2(inner.position,Vector2(inner.size.x,77)))
 	inner=inner.grow_individual(0,-79.,0,0)
 	if not slots.is_empty():inner=inner.grow_individual(0,-39.,0,0)
-	_filters(b,Rect2(inner.position,Vector2(inner.size.x,49.)))
-	inner=inner.grow_individual(0,-62.,0,0)
+	_filters(b,Rect2(inner.position,Vector2(inner.size.x,60.)))
+	inner=inner.grow_individual(0,-70.,0,0)
 	if start:
 		_operations(b,Rect2(inner.position,Vector2(inner.size.x,78.)),range(start))
 		inner=inner.grow_individual(0,-90.,0,0)
@@ -342,7 +342,7 @@ func _filters(b,r:Rect2)->void:
 	var method:int=b.context.get("sort",0)
 	b.area(sorter,"sort")
 	b.draw_rect(sorter,S.RIM if b.hovered=="sort" else S.KEY)
-	S.Marks.draw(b,"swap",Rect2(sorter.position+Vector2(11.,11.),Vector2.ONE*27.),S.READY)
+	S.Marks.draw(b,"swap",Rect2(sorter.position+Vector2(11.,(r.size.y-27.)*.5),Vector2.ONE*27.),S.READY)
 	b.copy(sorter.get_center()+Vector2(15.,0),ORDER[method],20,S.TEXT,b.strong,.5)
 	r=r.grow_individual(0,0,-134.,0)
 	var n:=GROUPS.size() if counts[4] or b.context.get("family",0)==4 else GROUPS.size()-1
@@ -523,11 +523,11 @@ func recipes(b,r:Rect2,key:String)->void:
 	var parts:bool=not uses.products.is_empty()
 	var list:Array=uses.products if parts else uses.designs
 	if not list and key not in ["cartridge","cell"]:return
-	var line:=r.position+Vector2(0,22)
+	var line:=r.position+Vector2(0,30)
 	var heading:="Used in" if parts else "Construction" if list else "Field equipment"
 	D.fit(b,line,heading,29,r.size.x-248.,D.INK,D.TITLE)
 	var label:="View all %d"%list.size() if list else "Equipment"
-	var button:=Rect2(r.end.x-212.,r.position.y,212.,48.)
+	var button:=Rect2(r.end.x-212.,r.position.y,212.,60.)
 	D.button(b,button,"use_index",label,"LS" if b.inputs.pad else "U")
 	D.rule(b,r.position+Vector2(0,61.),r.size.x)
 	if not list and r.size.y>=142.:

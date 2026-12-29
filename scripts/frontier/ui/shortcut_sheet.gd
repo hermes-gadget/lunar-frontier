@@ -20,13 +20,13 @@ static func strip(b,r:Rect2)->void:
 	var bars=b.w.pilot.bars
 	b.bar_area=r
 	D.rule(b,r.position,r.size.x,D.STEEL)
-	var edit:=Rect2(r.position,Vector2(133. if not b.inputs.pad else 185.,50.))
+	var edit:=Rect2(r.position,Vector2(133. if not b.inputs.pad else 185.,60.))
 	_hover(b,edit,"bar/edit")
-	var p:=edit.position+Vector2(3.,25.)
+	var p:=edit.position+Vector2(3.,30.)
 	p.x+=D.key(b,p,"LS click" if b.inputs.pad else "H",true)+9.
 	b.copy(p,"Hotbars",22,D.LIGHT,b.strong)
 	var end:=r.end.x if b.inputs.pad else r.end.x-128.
-	var arrow:=50.
+	var arrow:=60.
 	for i in 2:
 		var area:=Rect2(edit.end.x if not i else end-arrow,edit.position.y,arrow,edit.size.y)
 		var way:=1 if i else -1
@@ -39,7 +39,7 @@ static func strip(b,r:Rect2)->void:
 	var width:=r.size.x/COUNT
 	for i in COUNT:
 		var n:=(i+1)%COUNT
-		var tile:=Rect2(r.position.x+width*i,r.position.y+51.,width-3.,62.)
+		var tile:=Rect2(r.position.x+width*i,r.position.y+62.,width-3.,62.)
 		var id:="slot/"+str(n)
 		var name:String=b.w.pilot.hotbar.get(n,"")
 		b.area(tile,id)

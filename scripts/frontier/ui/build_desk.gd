@@ -23,6 +23,11 @@ static func draw(b)->bool:
 	var dim:=Vector2(minf(1812.,b.span.x-48.),minf(1010.,b.span.y-54.)).floor()
 	var body:=Rect2((b.center-dim*.5).round(),dim)
 	var width:=maxf(542.,floorf(dim.x*.318)) if b.page=="build" else floorf(dim.x*.368)
+	if b.page=="build" and not b.context.has("assign_slot"):
+		# Ten number keys, their dividers and both side margins. Spend
+		# the extra width only where the drawing still fits beside them.
+		var slots:=10.*(30./Folio.pixel_scale(b)+3.)+36.
+		width=maxf(width,minf(dim.x-840.,ceilf(slots)))
 	var index:=Rect2(body.position,Vector2(width,dim.y))
 	var page:=body.grow_individual(-width,0,0,0)
 	b.draw_rect(index,D.DARK)
@@ -62,7 +67,7 @@ static func _index(b,r:Rect2)->void:
 	var search:=minf(inner.size.x*.41,285.) if b.searchable else 0.
 	D.fit(b,top+Vector2.RIGHT*78.,b.title,42,inner.size.x-search-89.,D.LIGHT,D.TITLE)
 	if search>0.:
-		_search(b,Rect2(inner.end.x-search,top.y-27.,search,56.))
+		_search(b,Rect2(inner.end.x-search,top.y-30.,search,60.))
 	elif b.tabs.size()>1:
 		for i in 2:
 			var x:=inner.end.x-97.+52.*i
@@ -75,8 +80,8 @@ static func _index(b,r:Rect2)->void:
 	D.rule(b,inner.position+Vector2.DOWN*100.,inner.size.x,D.STEEL)
 	var area:=inner.grow_individual(0,-113.,0,-69.)
 	if build and not b.context.has("assign_slot"):
-		Hotbars.strip(b,Rect2(area.position.x,area.end.y-110.,area.size.x,117.))
-		area=area.grow_individual(0,0,0,-126.)
+		Hotbars.strip(b,Rect2(area.position.x,area.end.y-119.,area.size.x,125.))
+		area=area.grow_individual(0,0,0,-132.)
 	if build and not b.tabs.is_empty():
 		var width:=clampf(area.size.x*.37,220.,230.)
 		_rail(b,Rect2(area.position,Vector2(width,area.size.y)))
@@ -140,7 +145,7 @@ static func _rail(b,r:Rect2)->void:
 	var scale:=Folio.pixel_scale(b)
 	var row_gap:=2./scale
 	var minimum:=35./scale
-	var header:=54.
+	var header:=64.
 	var available:=r.size.y-header
 	var page_size:=count
 	if count*(minimum+row_gap)>available:
@@ -153,17 +158,16 @@ static func _rail(b,r:Rect2)->void:
 	var end:=mini(first+page_size,count)
 	var height:=available/page_size-row_gap
 	if paged:height=minf(40./scale,available/(page_size+1)-row_gap)
-	var top:=r.position+Vector2(0.,25.)
+	var top:=r.position+Vector2(0.,30.)
 	var heading:="%d–%d of %d"%[first+1,end,count] if paged else "Groups"
-	D.fit(b,top,heading,24,r.size.x-107.,D.SILVER)
+	D.fit(b,top,heading,24,r.size.x-128.,D.SILVER)
 	for i in 2:
 		var id:="prev_tab" if i==0 else "next_tab"
-		var tile:=Rect2(r.end.x-102.+52.*i,r.position.y,50.,50.)
-		var p:=tile.position+Vector2(4.,25.)
+		var tile:=Rect2(r.end.x-122.+62.*i,r.position.y,60.,60.)
 		b.area(tile,id)
 		if b.hovered==id:b.draw_rect(tile,D.STEEL)
 		var key:=("LB" if i==0 else "RB") if b.inputs.pad else ("Q" if i==0 else "E")
-		D.key(b,p,key,true)
+		D.key(b,tile.get_center()-Vector2.RIGHT*D.key_width(b,key)*.5,key,true)
 	var px:=clampi(roundi(15./scale),26,30)
 	for i in range(first,end):
 		var tile:=Rect2(r.position.x,r.position.y+header+(height+row_gap)*(i-first),r.size.x,height)
@@ -294,7 +298,8 @@ static func _property(b,e:Dictionary,p:Vector2,end:float,active:bool)->void:
 static func _pad_axis(b,p:Vector2,axis:Vector2)->void:
 	# At 720p the font's double arrows collapse into two dots. Continue the
 	# D-pad keycap and draw both arrowheads at the full height of the key.
-	var tail:=Rect2(p.x-1.,p.y-15.,24.,30.)
+	var height:=float(D.key_pixels(b)+10)
+	var tail:=Rect2(p.x-1.,p.y-height*.5,24.,height)
 	b.draw_rect(tail,D.STEEL)
 	b.draw_rect(tail.grow_individual(0,0,0,-2.8),D.PAPER)
 	var center:=tail.get_center()-Vector2(2.,1.5)
@@ -329,10 +334,10 @@ static func _foot(b,r:Rect2)->void:
 		labels.append(["A" if pad else "Enter",verb])
 	var compact:=r.size.x<520.
 	var spacing:=13. if compact else 27.
-	var px:=20 if compact else 21
+	var px:=maxi(20 if compact else 21,D.key_pixels(b))
 	for pair in labels:
 		var legend:float=b.measure(pair[1],px)
-		var key:float=maxf(29.,b.measure(pair[0],18 if pair[0].length()>3 else 20,b.strong)+14.)
+		var key:=D.key_width(b,pair[0])
 		var tail:=23. if pad and pair.size()>2 else 0.
 		if p.x+key+tail+legend+8.>r.end.x:break
 		p.x+=D.key(b,p,pair[0],true)

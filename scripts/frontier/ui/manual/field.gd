@@ -296,7 +296,7 @@ static func _controls(b,r:Rect2,step:int)->void:
 		p.y+=h*.5
 		A.symbol(b,entry[2],p+Vector2.RIGHT*23.,42.,D.NOTE)
 		var key:=A.binding(b,entry[0])
-		var offset:=maxf(29.,b.measure(key,18 if key.length()>3 else 20,b.strong)+14.)
+		var offset:=D.key_width(b,key)
 		D.key(b,p+Vector2.RIGHT*(w-offset),key)
 		D.fit(b,p+Vector2.RIGHT*61.,entry[1],27,w-offset-73.,D.INK,D.TITLE)
 

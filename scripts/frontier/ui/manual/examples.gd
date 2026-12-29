@@ -76,7 +76,7 @@ static func _button(b,r:Rect2,id:String,right:bool)->void:
 	var center:=r.get_center()
 	var sign:=1. if right else -1.
 	b.chevron(center-Vector2.RIGHT*sign*31.,Vector2.RIGHT*sign,7.,D.RED if hot else D.INK,3.5)
-	var cap:=maxf(29.,b.measure(label,20 if b.inputs.pad else 18,b.strong)+14.)
+	var cap:=D.key_width(b,label)
 	D.key(b,center+Vector2(sign*15.-cap*.5,0.),label)
 
 static func draw(b,r:Rect2,e:Dictionary)->void:

@@ -15,14 +15,16 @@ static func draw(b)->void:
 	if not b.manifest.active(b):
 		_companions(b,left,frame,sheet)
 		return
-	b.manifest.draw(b,frame)
 	var keys:=[["D-pad" if pad else "WASD","Select"],["LB RB" if pad else "Q E","Tab"],
 		["RS ↔" if pad else "F","Filter"],["RS ↕" if pad else "Z","Sort"]]
 	if b.has_amount():
 		keys.append(["LT RT" if pad else "← →","Quantity"])
 		keys.append(["RS" if pad else "Ctrl A","All"])
 	if b.amount_edit:keys=[["0–9","Quantity"],["Enter","Set amount"],["Esc","Undo"]]
-	F.keys(b,left,keys)
+	var wrap:=F.key_wrap(b,left.size.x,keys)
+	if wrap:frame=frame.grow_individual(0,0,0,-26.)
+	b.manifest.draw(b,frame)
+	F.keys(b,left,keys,wrap)
 	var e:Dictionary=b.current()
 	if e.is_empty():
 		var filtered:bool=b.query!="" or b.context.get("family",0)>0
@@ -41,10 +43,14 @@ static func draw(b)->void:
 	if transfer and e.id.begins_with("stack/"):e=b.manifest.projected(b,e)
 	var area:=sheet
 	if e.verb!="" or e.aux!="":
-		F.actions(b,sheet,e)
+		# The sheet already names this part. Keep the full output label
+		# when the selected stack is an input to another tracked item.
+		var action:String=e.verb
+		if action=="Craft "+e.name.to_lower() and b.measure(action,20,b.strong)+119.>sheet.size.x*.484:action="Craft"
+		F.actions(b,sheet,e,action)
 		area=area.grow_individual(0,0,0,-83.)
 	if b.has_amount():
-		F.counter(b,Rect2(area.position.x,area.end.y-58.,area.size.x,58.),"Quantity",true)
+		F.counter(b,Rect2(area.position.x,area.end.y-60.,area.size.x,60.),"Quantity",true)
 		area=area.grow_individual(0,0,0,-76.)
 	if e.id.begins_with("stack/"):
 		_stack(b,area,e,transfer)

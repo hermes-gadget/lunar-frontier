@@ -564,7 +564,9 @@ static func _intro(b,r:Rect2)->void:
 		if station:
 			var details:Dictionary=b.rows[0].details
 			if not details.has("raw"):details.raw=w.goods(Job.station_plan(w).missing)
-			D.fit(b,Vector2(x,r.end.y-40.),"From scratch    "+details.raw,23,usable,GREEN,b.strong)
+			var list:String="From scratch    "+details.raw
+			if b.measure(list,19,b.strong)>usable:list="Raw    "+details.raw
+			D.fit(b,Vector2(x,r.end.y-40.),list,23,usable,GREEN,b.strong)
 		else:
 			var stocked:=0
 			for part in PRESSURE_KIT:
@@ -588,7 +590,9 @@ static func _selectors(b,area:Rect2)->void:
 		var p:=Vector2(rect.position.x+104.,rect.get_center().y)
 		var space:=width-120.
 		D.fit(b,p+Vector2.UP*15.,e.name,25,space,PAPER,b.strong)
-		D.fit(b,p+Vector2.DOWN*15.,e.note,21,space,MINT if active_project else Color("c3d2d1"))
+		var note:String=e.note
+		if b.measure(note,19)>space:note=note.trim_prefix("Suggested   ·   ")
+		D.fit(b,p+Vector2.DOWN*15.,note,21,space,MINT if active_project else Color("c3d2d1"))
 
 static func _line(b,r:Rect2)->void:
 	var w:Node=b.w
@@ -672,7 +676,7 @@ static func draw(b)->void:
 		if status=="":status="Prove a home or death ends the colony"
 		var tone:=MINT if proven else Color("ffc88c")
 		D.fit(b,Vector2(right-210.,y+51.),status,23,width-680.,tone,b.strong,1.)
-	button(b,Rect2(right-168.,y+18.,148.,58.),"back","B    Back" if b.inputs.pad else "Esc   Back")
+	button(b,Rect2(right-168.,y+17.,148.,60.),"back","B    Back" if b.inputs.pad else "Esc   Back")
 	var top:=y+100.
 	var bottom:=frame.end.y-162.
 	var pane:=Rect2(x+width*.585,top,width*.415-20.,bottom-top)
@@ -698,11 +702,16 @@ static func draw(b)->void:
 	var pitch:=minf(116.,(bottom-rows_top)/maxi(1,start-first))
 	for i in range(first,start):
 		var e:Dictionary=b.rows[i]
-		var line:=Rect2(left,rows_top+(i-first)*pitch,span,pitch-4.)
+		# Share each rounded boundary. Adding a fractional pitch to the
+		# previous origin separately can put one point in two hit targets.
+		var y0:=roundf(rows_top+(i-first)*pitch)
+		var y1:=roundf(rows_top+(i-first+1)*pitch)
+		var line:=Rect2(left,y0,span,y1-y0-4.)
 		var point:=Vector2(left,line.get_center().y)
 		var chosen:bool=b.selected==i
 		var id:String="row/"+e.id
-		b.area(line,id,i)
+		# Include the seam on each side of a row in its hit target.
+		b.area(line.grow_individual(0.,2.,0.,2.),id,i)
 		b.draw_rect(line,Color("3c5558") if b.hovered==id else Color("30464b") if chosen else Color("233339"))
 		if chosen:
 			b.draw_rect(line.grow(-1.),SIGNAL,false,2.)
@@ -771,8 +780,12 @@ static func draw(b)->void:
 		b.area(rect,id,start+i)
 		b.draw_rect(rect,SIGNAL if chosen else Color("3c5558") if b.hovered==id else Color("2b3e43"))
 		var colour:=INK if chosen else PAPER
-		Mark.draw(b,BUTTONS[e.id],Rect2(rect.position+Vector2(16,17),Vector2(40,40)),colour)
-		b.copy(rect.get_center()+Vector2(20,0),e.name,25,colour,b.strong,.5)
+		# Keep the label centred in the space left by its icon.
+		var side:=32. if rect.size.x<204. else 40.
+		var edge:=10. if rect.size.x<204. else 16.
+		Mark.draw(b,BUTTONS[e.id],Rect2(rect.position+Vector2(edge,(rect.size.y-side)*.5),Vector2.ONE*side),colour)
+		var space:=rect.grow_individual(-edge-side-6.,0,-edge,0)
+		D.fit(b,space.get_center(),e.name,25,space.size.x,colour,b.strong,.5)
 	var at:=Vector2(left,frame.end.y-33.)
 	if b.message!="":
 		D.fit(b,at,b.message,24,width-70.,PAPER)

@@ -255,8 +255,7 @@ static func _arrange(b,keys:Array,width:float)->Array:
 	var lines:=[[]]
 	var used:=0.
 	for item in keys:
-		# Match D.key including its minimum and the smaller long-label font.
-		var key_width:=maxf(29.,b.measure(item[0],18 if item[0].length()>3 else 20,b.strong)+14.)
+		var key_width:=D.key_width(b,item[0])
 		var extent:float=key_width+b.measure(item[1],21)+9.
 		if used>0. and used+extent>width:
 			lines.append([])

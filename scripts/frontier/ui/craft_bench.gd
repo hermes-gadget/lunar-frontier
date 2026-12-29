@@ -24,7 +24,7 @@ const CONTROL_HEIGHT:=72.
 
 static func _header(b,title:String,left:float,right:float,top:float)->float:
 	D.fit(b,Vector2(left,top+36.),title,42,minf(900.,(right-left)*.62),CERAMIC,D.TITLE)
-	var back:=Rect2(right-150.,top-6.,150.,54.)
+	var back:=Rect2(right-150.,top-2.,150.,60.)
 	b.area(back,"back")
 	if b.hovered=="back":b.draw_rect(back,LIFTED)
 	var key_at:=Vector2(back.position.x+12.,back.get_center().y)
@@ -40,7 +40,7 @@ static func _tabs(b,left:float,right:float,y:float)->float:
 	for i in b.tabs.size():
 		var text:String=labels[i] if i<labels.size() else str(b.tabs[i])
 		var tw:float=maxf(108.,b.measure(text,25,D.TITLE)+36.)
-		var tab:=Rect2(x,y+4.,tw,52.)
+		var tab:=Rect2(x,y+3.,tw,60.)
 		var id:String="tab/"+str(i)
 		b.area(tab,id)
 		var on:bool=i==b.tab
@@ -49,11 +49,11 @@ static func _tabs(b,left:float,right:float,y:float)->float:
 		if on:D.rule(b,Vector2(x+8.,tab.end.y-4.),tw-16.,ORANGE,4.)
 		x+=tw+6.
 	if b.tab!=3 and b.rows.size()>1:
-		var tip:=Vector2(right-232.,y+30.)
+		var tip:=Vector2(right-232.,y+33.)
 		if tip.x>x+10.:
 			tip.x+=S.keycap(b,tip,"↑ ↓",false,24)+12.
 			b.copy(tip,"Recipe",27,SECOND,b.strong)
-	return y+60.
+	return y+66.
 
 static func draw(b)->void:
 	var w:Node=b.w
@@ -114,9 +114,9 @@ static func _strip(b,w:Node,area:Rect2)->void:
 		if hot:b.draw_rect(box,TEXT,false,2.)
 		var part:String=w.net.recipes[e.id].outputs.keys()[0]
 		var full:bool=tw>=270.
-		var offset:=80. if full else 54.
-		Art.specimen(b,part,Vector2(box.position.x+offset*.53,box.get_center().y),64. if full else 42.)
-		D.fit(b,Vector2(box.position.x+offset,box.position.y+28.),e.name,25,tw-offset-9.,TEXT,b.strong,0.,20)
+		var offset:=80. if full else 43. if tw<250. else 54.
+		Art.specimen(b,part,Vector2(box.position.x+offset*.53,box.get_center().y),64. if full else offset-11.)
+		D.fit(b,Vector2(box.position.x+offset,box.position.y+28.),e.name,25,tw-offset-9.,TEXT,b.strong,0.,18)
 		var readout:String=e.readout
 		if w.ops.forge.get("key","")==e.id:readout="MAKING"
 		elif w.ops.receipt.get("key","")==e.id:readout="Complete" if _satisfied(w,part) else "Delivered"
@@ -278,6 +278,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		var available:int=e.details.get("available",have)
 		var goal:String=Job.label(w) if Job.opening(w) else "Current job"
 		out_note="%s · %d / %d available"%[goal,available,need]
+		if b.measure(out_note,22,b.strong)>out_width-20.:out_note="%s · %d / %d"%[goal,available,need]
 		if available>=need:out_ink=RUN
 	D.fit(b,Vector2(out_x,rail_y+86.),out_note,26,out_width-20.,out_ink,b.strong,.5,22)
 

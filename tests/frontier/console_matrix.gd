@@ -5,6 +5,7 @@ extends "res://tests/frontier/panel_metrics.gd"
 var scales:=[1.,1.25]
 var suffix:=""
 var examined:=0
+var reading_units:={}
 
 func capture(label:String):
 	if label in ["00-title","01-site","02-descent"]:return
@@ -22,6 +23,24 @@ func _plate(label:String,page:="")->void:
 	var r:Dictionary=await sample_panel(name)
 	if not verify(r.coverage.texts=="copy_calls" and r.texts.size()>=3,"Measure actual "+name):return
 	var instrument=w.book
+	# A minimum width once silently flattened the entire upper half of
+	# Interface size on 4:3. Check the actual type in the rendered window.
+	if page in ["desk","build","craft","inventory","life","district"] and r.window[1]>=540:
+		var hints:Array=r.texts.filter(func(t):return t.s in ["WASD","Ctrl A","Enter","Select","Q E","Filter","Esc"])
+		verify(not hints.is_empty() and hints.all(func(t):return t.px>=11.99),"Readable keys in "+name)
+		if label=="05-pack":
+			for key in ["WASD","Filter","Sort","Ctrl A"]:
+				verify(r.texts.any(func(t):return t.s==key),"Pack shortcut "+key+" in "+name)
+		if label in ["02-orders","03-build","04-craft","05-pack"]:
+			for t in r.texts:
+				if "…" in t.s:verify(false,"Clipped opening label "+t.s+" in "+name)
+		if label in ["03-build","04-craft"]:verify(hints.any(func(t):return t.s=="Enter"),"Visible primary key in "+name)
+		if r.window[0]>=960:
+			for a in r.areas:
+				verify(minf(a.w,a.h)>=29.99,"At least 30 px for "+a.id+" in "+name)
+		if r.window[0]*3==r.window[1]*4:
+			if suffix=="-100":reading_units[label]=r.units
+			elif suffix=="-125":verify(r.units>reading_units.get(label,INF)*1.08,"Larger 4:3 page in "+name)
 	if page in ["station","grid"] or (page=="orders" and instrument.compact_instrument()):
 		var spare:=maxf(0,instrument.span.x-1920.)
 		var back:=find_box("back")
@@ -87,7 +106,8 @@ func _plate(label:String,page:="")->void:
 				if a.id=="scroll-thumb" and b.id=="scroll-track":
 					verify(b.rect.grow(.1).encloses(a.rect) and w.book.hit(a.rect.get_center()).get("id")==a.id,"Drag thumb wins inside its own rail")
 					continue
-				if a.rect.grow(-.05).intersects(b.rect):overlaps.append([a.id,b.id,a.rect.intersection(b.rect)])
+				var box:Rect2=a.rect if page=="desk" else a.rect.grow(-.05)
+				if box.intersects(b.rect):overlaps.append([a.id,b.id,a.rect.intersection(b.rect)])
 		verify(overlaps.is_empty(),"Separate hit areas · "+name+" · "+str(overlaps.slice(0,5)))
 	verify(r.texts_past_right==0,"Right edge clear · "+name)
 	examined+=1

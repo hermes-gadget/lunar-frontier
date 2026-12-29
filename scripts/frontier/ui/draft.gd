@@ -38,10 +38,19 @@ static func face(b,r:Rect2)->void:
 	b.draw_rect(Rect2(r.position,Vector2(3.,r.size.y)),Color("030f1238"))
 	b.draw_rect(Rect2(r.position+Vector2.RIGHT*3.,Vector2(3.,r.size.y)),Color("030f1217"))
 
+static func key_pixels(b)->int:
+	# Physical size includes the viewport stretch on small displays.
+	var scale:float=b.units*b.get_viewport().get_final_transform().y.length()
+	return clampi(ceili(12./maxf(.45,scale)),20,24)
+
+static func key_width(b,label:String)->float:
+	return maxf(29.,b.measure(label,key_pixels(b),b.strong)+14.)
+
 static func key(b,at:Vector2,label:String,dark:=false)->float:
-	var size:=18 if label.length()>3 else 20
-	var width:float=maxf(29.,b.measure(label,size,b.strong)+14.)
-	var tile:=Rect2(at-Vector2.DOWN*15.,Vector2(width,30.))
+	var size:=key_pixels(b)
+	var width:=key_width(b,label)
+	var height:=float(size+10)
+	var tile:=Rect2(at-Vector2.DOWN*height*.5,Vector2(width,height))
 	b.draw_rect(tile,STEEL if dark else RULE)
 	b.draw_rect(tile.grow_individual(0,0,0,-2.8),PAPER if dark else LIGHT)
 	b.copy(tile.get_center()-Vector2.DOWN*1.5,label,size,INK,b.strong,.5)

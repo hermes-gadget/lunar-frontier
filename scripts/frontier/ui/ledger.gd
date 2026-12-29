@@ -546,6 +546,10 @@ func _draw()->void:
 	var fixed:bool=compact_orders or page=="grid" or (page=="station" and tab==0 and view.press_face.applies(w,context.get("id",0)))
 	var minimum:=Vector2(1920,1080) if fixed else Vector2(1456,934)
 	if page in ["desk","handover"] and not context.get("directory",false):minimum=Vector2(1456,864)
+	# At 4:3 the former minimum occupied the entire width even at 100%.
+	# Use the narrower sheets only where the rows and footer can reflow.
+	var adaptive:bool=page in ["build","craft","inventory","life","district"] or (page=="desk" and not context.get("directory",false))
+	if adaptive:minimum=Vector2(1280,864 if page=="desk" else 934)
 	layout(minimum)
 	instrument_origin=Vector2.ZERO
 	var canvas:=span
