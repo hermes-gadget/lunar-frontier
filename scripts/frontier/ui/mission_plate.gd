@@ -165,6 +165,8 @@ static func draw(b,pane:Rect2)->void:
 			title=w.career.SURFACE[w.career.surface_slot].name if era==9 else w.career.name_for()
 			if mode=="plan_due":
 				detail="Open the parts plan to see the remaining quantities and their production chains."
+				if era==3 and w.career.crew==0:
+					detail="For Inez’s kit, keep 1 extra sterile water. Plan the kit separately in Programme → Crew."
 			else:
 				detail="Within 13 m of Hearth or a depot, choose Shipment to review local stock. Partial deliveries count."
 		elif mode in ["current","flight_receipt"] and w.port.needs_watch_after_flight():

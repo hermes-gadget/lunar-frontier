@@ -150,6 +150,8 @@ Scan **Shallow ice**. The nearest lenses lie a short walk from the landing bench
 2. Project **Oxygen station** onto an unused lens. Leave space to walk up to its front panel. Point at the suit valve and use **Connect suit**. Stay within reach while the hand generator fills the tank. You can leave early and keep the air already transferred.
 3. An empty starter tank takes 20 seconds by hand or five seconds with power. In shadow the hand generator still works. A powered station melts one unit of water every 30 seconds. **Water supply** counts down the first melt. Water then travels along the hose before the flow gauge registers a delivery. The probe needs no cargo.
 
+If the visor names the far side, walk around the station to the hose fitting. If you are holding a construction tool, follow **Back** until you have undone any unplaced supports, cleared the selected terminal and put the tool away. Finished links stay in place. Point at the fitting again to connect.
+
 ## Pressurise Hearth
 
 Open **Craft** with **C** or from **Orders**. The suit runs one batch at a time. It works while you move.
@@ -171,7 +173,13 @@ Use **Orders → Landing site** to inspect a location before you pay. The projec
 5. Wire the equipment to a generating circuit and charge a reserve bank. **Life support → Respawn test** shows the current blocker and two automatic checks. Keep the cabin sealed, breathable and supplied with water. Supply 60 consecutive seconds of generation and then 60 seconds on a charged bank. The test isolates the life-support load, so you can leave the rest of the grid connected. Include the water source when checking power. Each reserve bank supplies up to 6 kW. If an expanded home needs more, connect a second bank on the affected circuit. A full battery can still fall short on output.
 6. Walk through the inner hatch into a breathable cabin. First Breath needs both a cabin visit and a proven home. Do them in either order. Moving your base keeps credit for your first visit. The suit dock fills automatically inside Hearth. Electrolysis draws 1.5 kW as it replenishes the gas store. Compression adds 0.5 kW while filling your tank. Check the live demand before putting more machines on the same array.
 
-The first power terminal stays selected while you walk around the module to aim at the other one. A **Linked** lead can still carry no power. In **Life support → Power input**, compare generation and demand on the grid supplying Hearth. Open **Forecast** to see when sunlight returns. For a long shadow, try a second array on higher ground and run a lead back to this grid.
+The first power terminal stays selected while you walk around the module to aim at the other one. Check the length in the preview before spending. When two terminals are already linked, inspect their installed connection. Repeating the link costs nothing and adds no capacity. A **Linked** lead can still carry no power. In **Life support → Power input**, compare generation and demand on the grid supplying Hearth. Open **Forecast** to see when sunlight returns. For a long shadow, try a second array on higher ground and run a lead back to this grid.
+
+**Before stepping into the airlock**, check the suit gauge. A breathable room can shelter you with an empty suit. The airlock and the surface use suit air, so you will lose health there if the tank is empty.
+
+- **No water** means production has stopped. Stored oxygen can still refill the tank while the compressor has power.
+- **No power** means the compressor cannot run. Repair the supply from inside if possible. A loose oxygen cartridge needs a powered fitting. A fitted reserve can still be released in **Pack → Equipment**.
+- In **Pack → Equipment**, select **Suit oxygen** to mark a working valve or refill dock. **Return on foot** finds shelter, which may have a dry dock. The visor’s warning does not move your existing pin.
 
 Dismantling a paid Hearth can refill one cartridge if at least 300 units remain inside it. Air already sent into extensions stays there. Check the vent warning before you remove a home. Unlimited-material builds return no cartridge.
 
@@ -288,7 +296,7 @@ In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Noo
 
 Open **Life support → District watch** inside Hearth. Each new arrival needs a sealed kit at their destination. Time left on an open kit supplies the existing watch. If a specialist is waiting for supplies, use **Plan kit** in the crew objective or open **Supply rack** to check their home.
 
-One life-support kit takes sterile water, a filter and a pressure seal at an assembler. Deliver kits by belt or by hand. Twelve slots include any open kits. Each kit supplies one specialist for 30 minutes. For three residents a full rack covers two hours. Make the first filters in your suit or at a press. Once you have spent kits, a purifier can recover their filters. Collect the spent cases before the recovery drawer fills.
+One life-support kit takes one sterile water, one porous filter and one pressure seal at a **Precision cell**. Deliver kits by belt or by hand. Twelve slots include any open kits. Each kit supplies one specialist for 30 minutes. For three residents a full rack covers two hours. Make the first filters in your suit or at a press. Once you have spent kits, a purifier can recover their filters. Collect the spent cases before the recovery drawer fills.
 
 At 30 and 10 minutes the watch calls for a delivery. If the last kit runs out, the crew shelters in place. Production, dispatch, research and launch in that district pause. Incoming freight, essential supplies, travel and construction remain available. Use **Relief** at the affected Hearth to run one assembler set to life-support kits and its connected feed machines. Once the rack has a sealed kit per resident, return in person and confirm the restart. A temporary oxygen outage instead clears automatically when the air reserve recovers.
 
@@ -578,9 +586,15 @@ Open **Programme → Shipment**. Each line shows how many units you carry and ho
 
 ### Process the first ice
 
-Bring ice to a depot and belt it to a purifier. Queue two runs of the basic wash, then two runs of sterile water. Supply the filters as solids. A pipe takes the remaining water to the electrolyser. A second pipe sends oxygen to a Precision cell with seals. Schedule the cartridge job so the cell asks for oxygen.
+An oxygen station can refill a suit on shallow ice. For **Water and Air**, install a miner on an industrial ice seam and extract 12 water ice. The extraction objective counts the miner’s output. It does not take those 12 units, so you can start processing as soon as the first two arrive. Use **Crew → Life-support kit for Inez** to plan the separate kit before you build quarters.
 
-The finished packs and cartridges travel on belts. Direct both back to the delivery depot. Leave room for spare hydrogen at the electrolyser or route it to a reservoir. A full output buffer stops the machine even when there is plenty of input.
+For the first shipment and one arrival, set aside **2 mined ice, 4 porous filters and 3 pressure seals**. This example uses standard recipes and assumes you can keep the lines supplied with power.
+
+1. At the purifier, run **Water** twice to make 4 water. Keep 3 for the next step before opening the feed to the electrolyser.
+2. Run **Sterile water** three times with 3 filters. Send 6 of the 9 sterile water to the delivery depot. At a **Precision cell**, combine 1 more with the last filter and a seal to make a life-support kit. Belt or carry the sealed kit to Hearth’s supply rack.
+3. Pipe the last water to the electrolyser. Run **Oxygen** once. Leave room for the hydrogen. Send the oxygen through a second pipe to a **Precision cell** and add 2 seals. Run **Oxygen cartridge** once and send 3 of the 4 cartridges to the depot.
+
+That leaves 2 sterile water and 1 oxygen cartridge. The electrolyser also produces 1 hydrogen. You can fit the cartridge at a powered dock. Inez needs a proven, breathable home with a reachable berth and galley. Keep her on duty for 120 uninterrupted seconds. Build spare kits if you plan to stay out on a long survey.
 
 ### Manage a fluid tank
 

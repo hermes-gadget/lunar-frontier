@@ -33,7 +33,7 @@ const FOCUS:=[
 	"Choose a project in Orders. Refill on ice or build Hearth first. Prove a home to enable respawning.",
 	"Build a miner on an ore seam. Connect its outlet to the press, then route finished frames to storage.",
 	"Refine iron and alloy in a furnace. Use a precision cell for moving parts and a rover chassis.",
-	"Find ice. Separate its products and give each a destination. Keep Hearth supplied through shade.",
+	"Mine ice and keep Hearth supplied through shade. Set aside one extra sterile water for Inez’s life-support kit.",
 	"Connect a distant site, commission an analysis bench and automate a delivery.",
 	"Locate deep seams. Check Polar atlas → Caves for a nearby entrance or open Orders → Tools → Excavation to tunnel. Fit a gallery borer on the seam.",
 	"Balance heat, reliable power and cryogenic processing. Make flight hardware before committing to the port.",

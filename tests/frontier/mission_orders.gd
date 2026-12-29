@@ -49,6 +49,10 @@ func check_page(era:int)->void:
 	else:
 		await tap(KEY_DOWN)
 		verify(b.current().id=="plan_due","Quantities available before opening plan")
+		if era==3:
+			var water:=await sample_panel("03-parts")
+			verify(water.texts.any(func(t):return "Inez" in t.s) and water.texts.any(func(t):return "Crew" in t.s),"Price the extra kit from Crew before committing sterile water")
+			verify(not water.texts.any(func(t):return t.s.ends_with("…")),"Show the complete kit destination on the parts preview")
 		if era in [2,9]:await capture("%02d-dispatch"%era)
 		await tap(KEY_ENTER)
 		await wait(6)

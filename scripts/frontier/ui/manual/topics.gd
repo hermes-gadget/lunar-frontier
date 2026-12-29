@@ -31,10 +31,10 @@ const ARTICLES:={
 			["Read","A loose sample runs out. Use Seams only when siting a miner. Choose Find stock in the scanner wheel to locate stored material of the selected kind.",[["seams","Seams only"],["stock","Find stock"]]],
 			["Reach","Follow the focused bearing or mark a return on the atlas. Check its depth. Aim at exposed ore and hold Interact until a piece comes loose."]]},
 	"reserve":{"chapter":0,"title":"Suit reserves","note":"Air, power and recovery","icon":"helmet","link":"inventory",
-		"terms":"oxygen o2 suit battery recharge walk emergency cache health food ration rescue death respawn lamp",
+		"terms":"oxygen o2 suit battery recharge walk emergency cache health food ration rescue death respawn lamp dry dock refill valve airlock",
 		"keys":[["inventory","Pack"],["tabs","Equipment tab"]],
 		"steps":[
-			["Air","The starter tank lasts 15 minutes walking and half that sprinting. Refill at a station valve or inside a Hearth supplied with water and power."],
+			["Air","The starter tank lasts 15 min walking or 7 min 30 s sprinting. Check suit air before leaving. Pack → Equipment → Suit oxygen can mark a refill."],
 			["Charge","The lamp and cutter draw suit power. Use an emergency cell in Pack → Equipment or recharge in a powered, breathable room."],
 			["Return","Eat only in breathable air. In a new campaign, death before proof ends that colony. Once a home passes both tests, recover your pack at its marker."]]},
 	"gear":{"chapter":0,"title":"Suit equipment","note":"Tank upgrades and health","icon":"oxygen","link":"inventory",
@@ -139,7 +139,7 @@ const ARTICLES:={
 		"terms":"life support kit rack filters sterile water shelter refuge restart resident posting crew oxygen loss duty assembly assembler district watch reassignment sealed arrival Inez Sam Noor",
 		"keys":[["log","Orders"],["use","Inspect Hearth"]],
 		"steps":[
-			["Supply","Assemble one sterile water, filter and seal into a kit. Belt kits into a proven Hearth or carry them to the supply rack."],
+			["Supply","A precision cell uses 1 sterile water, 1 filter and 1 seal per kit. Send the kit to Hearth’s rack. Keep 6 sterile water for delivery."],
 			["Budget","Keep one sealed kit for each arrival. An open kit covers one resident for 30 minutes. Resupply warnings come at 30 and 10 minutes."],
 			["Restart","In refuge, select Relief at Hearth to run one kit line. Restore air, then use one sealed kit per resident to restart in person."]]},
 	"food":{"chapter":1,"title":"Growing food","note":"Water, harvest and healing","icon":"home","link":"build",

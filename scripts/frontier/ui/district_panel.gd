@@ -31,6 +31,8 @@ static func invitation_row(b,key:String,title:String,offer:Dictionary)->void:
 		b.row(key,title,offer.note,reason,verb,"","OPEN",b.WARN,{"invitation":offer,"reading":offer.note,"primary":{"verb":verb}})
 		return
 	var text:String=who+" needs a sealed life-support kit. Open kits cover the current watch. Belt supplies into Hearth or use Transfer at its rack."
+	if not offer.slot:
+		text="Inez needs a sealed kit from a precision cell. Allow 1 sterile water beyond the 6 for delivery. Belt the kit to Hearth or use Transfer at its rack."
 	var details:={"invitation":offer,"reading":offer.note,"primary":{"verb":"Plan kit"},"secondary":{"verb":"Supply rack"}}
 	b.row(key,title,offer.note,text,"Plan kit","Supply rack","OPEN",b.WARN,details)
 

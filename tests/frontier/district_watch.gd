@@ -239,6 +239,37 @@ func dock_fitting()->void:
 	p.tank=tank
 	p.emergency=armed
 
+func arrival_before_floorplan()->void:
+	var b=w.book
+	var c=w.career
+	var before:=[w.sandbox,w.unlimited,c.era,c.crew]
+	w.sandbox=false
+	w.unlimited=false
+	c.era=3
+	c.crew=0
+	var initial:Dictionary=w.pilot.cargo.duplicate()
+	b.open("orders")
+	verify(b.rows.any(func(e):return e.id.begins_with("crew/") and e.verb=="Crew rooms" and "kit" in e.description),"Explain the kit before planning quarters")
+	b.change_tab(1)
+	verify(b.rows.any(func(e):return e.id=="shipment" and "1 extra sterile water" in e.description),"Distinguish the rack allowance from the handover")
+	b.change_tab(3)
+	var i:int=b.rows.find_custom(func(e):return e.id=="arrival_kit")
+	if verify(i>=0 and b.rows[i].verb=="Plan kit","C02 and custom rooms share a separate kit plan"):
+		b.choose(i)
+		b.accept("apply")
+		verify(b.page=="plan" and b.context.get("item")=="life_kit" and b.context.get("n")==1,"Review one life-support kit before there is a home")
+	b.close()
+	verify(w.pilot.cargo==initial and c.outstanding().get("clean_water")==6,"Review changes neither stock nor shipment")
+	c.era=2
+	b.open("orders")
+	b.change_tab(4)
+	verify(not b.rows.any(func(e):return e.id=="arrival_kit"),"Keep the future arrival out of the rover order")
+	b.close()
+	w.sandbox=before[0]
+	w.unlimited=before[1]
+	c.era=before[2]
+	c.crew=before[3]
+
 func proof_order()->void:
 	var m:Dictionary=w.net.machines[home]
 	var c=w.career
@@ -591,6 +622,7 @@ func exercise()->void:
 	await wait(48)
 	if not verify(w.actor.is_on_floor(),"Begin the shift review on stable ground"):finish();return
 	shift_feedback()
+	arrival_before_floorplan()
 	if not await build_house() or not stock_checks():finish();return
 	w.set_physics_process(false)
 	rig()

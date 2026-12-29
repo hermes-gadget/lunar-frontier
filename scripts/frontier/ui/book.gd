@@ -824,7 +824,7 @@ func _orders()->void:
 						DistrictPanel.invitation_row(self,"crew/"+str(index),goal.title,goal.invitation)
 						index+=1
 						continue
-					var advice:="Hearth is your private cabin. Attach Crew quarters C02 to the rear collar or furnish a Living module with a Berth and Galley table. Leave a clear path to both."
+					var advice:="Attach C02 behind Hearth or fit a reachable berth and galley in a living module. Inez needs one sealed life-support kit in Hearth’s rack. Plan it in Crew."
 					if goal.topic=="watch":advice="The watch starts when Inez arrives. Maintain power and breathing air at Hearth and in the crew rooms. An interruption resets the clock."
 					if w.career.era==4:advice="At Sam’s Hearth, connect Research wing W03 or fit a bench and crop rack. Include a berth and galley. Keep Inez’s district supplied."
 					if w.career.era==5:advice="Connect a Recovery cot, berth and galley to Noor’s Hearth. Power two survey masts at least 120 m apart."
@@ -833,7 +833,7 @@ func _orders()->void:
 					var fault:Dictionary=goal.get("fault",{})
 					if fault:advice=goal.note+". The timer restarts when the full watch returns to duty."
 					var action:="Open district" if fault.has("home") else "Crew rooms"
-					var label:String=goal.note if watch else {3:"Inez   ·   Berth and galley",4:"Sam   ·   Analysis and crops",5:"Noor   ·   Clinic and relays"}.get(w.career.era,goal.note)
+					var label:String=goal.note if watch else {3:"Inez   ·   Berth, galley and kit",4:"Sam   ·   Analysis and crops",5:"Noor   ·   Clinic and relays"}.get(w.career.era,goal.note)
 					row("crew/"+str(index),goal.title,label,advice,action,"Crew paths","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"watch":watch,"fault":fault,"reading":goal.note,"primary":{"verb":action},"secondary":{"verb":"Crew paths"}})
 					index+=1
 					continue
@@ -889,7 +889,10 @@ func _shipment()->void:
 			status="READY" if quote.missing.is_empty() else "PARTIAL" if action!="" else "NEEDED"
 		elif quote.missing.is_empty():info+="\n\nYour pack holds the complete order."
 		row("deliver","Hand over goods",desk,info,action,"",status,OKAY if status=="READY" else WARN,{"quote":quote})
-		row("shipment","Plan complete shipment","Combine common ingredients","Trace every remaining delivery together, including common parts and by-products.","Plan parts","","",TEXT,{"quote":quote})
+		var scope:="Trace every remaining delivery together, including common parts and by-products."
+		if w.career.era==3 and w.career.crew==0:
+			scope="Only the shipment is counted here. Inez’s life-support kit uses 1 extra sterile water, beyond the 6 for delivery. Open Crew to plan it separately."
+		row("shipment","Plan complete shipment","Combine common ingredients",scope,"Plan parts","","",TEXT,{"quote":quote})
 	for key in demand:
 		var sent:int=w.career.deliveries.get(key,0)
 		var stock:int=quote.available.get(key,0)
@@ -913,6 +916,8 @@ func _crew()->void:
 	if not CrewSupport.row(self,"crew_wing",w.works.cards.crew_wing.name,house.note()):
 		row("design/crew_wing","Crew quarters C02",house.note(),"Three berths and a galley in a single furnished wing. Snap its end to the rear of Hearth H01 or to a free corridor. Keep air and power on at Hearth. Inez arrives during Water and Air.","Plan parts","",status)
 	row("quarters","Furnish your own quarters","Living module  +  Berth  +  Galley table","Extend the path from Hearth’s rear collar. Fit both pieces inside a Living module or Control room. Leave walking space beside each piece and keep the passage clear. The original cabin is reserved for you.","Plan all three")
+	if not w.sandbox and duty.era==3 and duty.crew==0:
+		row("arrival_kit","Life-support kit for Inez","Precision cell   /   1 sealed kit","Use 1 sterile water, 1 filter and 1 pressure seal. Store the kit in Hearth’s supply rack. The shipment needs its own 6 sterile water.","Plan kit")
 	var lab:bool=facility.has("greenhouse") and facility.has("lab")
 	var state_lab:="READY" if lab else "OPEN" if w.era()>=4 else "ERA 05"
 	if not CrewSupport.row(self,"workshop",w.works.cards.workshop.name,"Sam   /   Prefabricated laboratory"):
@@ -1047,6 +1052,7 @@ func invoke(id:String,aux:bool)->void:
 						choose(i)
 						_reveal()
 						break
+			elif id=="arrival_kit":child("plan",{"item":"life_kit","n":1})
 			elif id in w.works.SUITES:child("plan",{"quarters":true,"suite":id,"n":1})
 			elif tab==4 and current().details.has("supply"):CrewSupport.visit(self,id,aux)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
