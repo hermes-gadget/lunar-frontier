@@ -356,7 +356,10 @@ func step(dt:float,sunlight:Variant=1.)->void:
 		clock+=TICK
 		grid.held=held
 		grid.reserve_tests.clear()
-		for m:Dictionary in machines.values():_prepare(m)
+		# All rules inspect the same pre-dispatch manifests. Movement
+		# rebuilds its own claims after the power and arrival phases.
+		var readings:={}
+		for m:Dictionary in machines.values():_prepare(m,readings)
 		grid.evaluate(self,TICK,sunlight)
 		for m:Dictionary in machines.values():
 			var recipe:String=m.recipe
@@ -367,7 +370,7 @@ func step(dt:float,sunlight:Variant=1.)->void:
 		_move()
 
 
-func _prepare(m:Dictionary)->void:
+func _prepare(m:Dictionary,readings:Dictionary={})->void:
 	if refuge_recipes.has(m.id) and refuge_recipes[m.id]!=m.recipe:
 		held[m.id]=true
 	if held.has(m.id):
@@ -377,7 +380,7 @@ func _prepare(m:Dictionary)->void:
 	if m.has("life"):life.prepare(self,m)
 	if not m.enabled or not m.commissioned or m.tripped or m.recipe=="":return
 	if m.has("program") and not refuge_recipes.has(m.id):
-		Sequence.choose(self,m)
+		Sequence.choose(self,m,readings)
 		if m.has("stock_hold"):
 			m.kw=m.demand if m.kind=="radiator" else minf(.04,m.demand)
 			return

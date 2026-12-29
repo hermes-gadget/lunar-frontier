@@ -20,7 +20,7 @@ static func sensors(net,m:Dictionary,key:String)->Array[int]:
 	return result
 
 
-static func read(net,m:Dictionary,row:Dictionary)->Dictionary:
+static func read(net,m:Dictionary,row:Dictionary,readings:Dictionary={})->Dictionary:
 	var item:=product(net,row)
 	var count:int=m.stock.get(item,0)
 	var sensor:int=row.sensor
@@ -28,6 +28,9 @@ static func read(net,m:Dictionary,row:Dictionary)->Dictionary:
 	if sensor not in sensors(net,m,item):return {"count":count,"ready":false,"pending":0,"reason":"Reconnect stock sensor"}
 	var dest:Dictionary=net.machines[sensor]
 	if not dest.enabled or net.held.has(sensor):return {"count":count,"ready":false,"pending":0,"reason":"Stock sensor isolated"}
+	# Read the last completed grid tick. On reconnection the bay has
+	# to regain power before dispatch can assign its cargo again.
+	if dest.has("served_last") and not dest.powered:return {"count":count,"ready":false,"pending":0,"reason":"Stock sensor offline"}
 	var linked:=false
 	for line:Dictionary in net._senders.get(m.id,[]):
 		if line.b!=sensor or not line.enabled or line.filter not in ["",item]:continue
@@ -38,6 +41,8 @@ static func read(net,m:Dictionary,row:Dictionary)->Dictionary:
 	# Count each physical unit once, including reservations already moving
 	# to the buffer, before authorising another batch.
 	var pending:int=net.incoming(sensor).get(item,0)
+	if not readings.has("freight"):readings.freight=net.freight_bookings()
+	pending+=int(readings.freight.get(sensor,{}).get(item,0))
 	count+=pending+int(dest.stock.get(item,0))
 	return {"count":count,"ready":true,"pending":pending,"reason":""}
 
@@ -94,14 +99,14 @@ static func _fed(m:Dictionary,rule:Dictionary)->bool:
 	return true
 
 
-static func choose(net,m:Dictionary)->void:
+static func choose(net,m:Dictionary,readings:Dictionary={})->void:
 	m.erase("stock_hold")
 	if m.progress>0. or not m.batch.is_empty() or not m.jobs.is_empty():return
 	m.limited=false
 	var selected:=""
 	var reason:="Stock within limits"
 	for row:Dictionary in m.program:
-		var reading:=read(net,m,row)
+		var reading:=read(net,m,row,readings)
 		if not reading.ready:
 			reason=reading.reason
 			row.calling=false

@@ -11,6 +11,7 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 		"committed":{},"pending":{},"held":{},"future":{},"awaiting":{},"ready":{}}
 	var depots:={}
 	var queued:=false
+	var freight:Dictionary=net.freight_bookings()
 	for c in w.caches.values():
 		if pos.distance_squared_to(c.pos)<81.:Supply.add(q.cases,c.stock)
 	for m in net.machines.values():
@@ -20,6 +21,7 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 			q.ready[m.kind]=true
 			if m.kind=="depot":_linked_drives(w,m.id,q.ready)
 		var inbound:Dictionary=net.incoming(m.id)
+		Supply.add(inbound,freight.get(m.id,{}))
 		Supply.add(q.inbound,inbound)
 		var buffer:Dictionary=m.stock.duplicate()
 		if m.kind=="depot":

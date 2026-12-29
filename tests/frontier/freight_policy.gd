@@ -5,6 +5,7 @@ const Schedule:=preload("res://scripts/frontier/transit/schedule.gd")
 
 class ShelterYard extends Bridge:
 	var closed:=[]
+	var caches:={}
 	var districts:
 		get:return self
 	func hold(id:int)->String:return "Refuge" if id in closed else ""
@@ -144,6 +145,120 @@ func _against_belt()->void:
 	_tick(35)
 	expect(w.net.machines[4].stock=={"wire":6} and d.delivered=={"wire":5},"No reservation counted twice")
 
+func _wire_yard()->void:
+	_yard("terminal","wire",160.)
+	w.ops.w=w
+	station(8,"press",Vector3(148.,0.,12.))
+	expect(w.net.wire(608,"power",102,8)=="" and w.net.wire(609,"belt",8,4,"wire")=="","Feed a local press to the receiving store")
+	expect(w.net.configure(8,"wire")=="" and w.net.deposit(8,"alloy",1)==1,"One funded batch available")
+	expect(d.set_policy(service,{"to_store":4})=="","Bind deliveries to the selected store")
+	expect(w.net.deposit(3,"wire",5)==5,"Five physical wires leave the other yard")
+	_tick()
+	expect(d.fleet[car].load==5 and d._reservations()=={4:{"wire":5}},"One secured five-wire load")
+	var rule:={"recipe":"wire","sensor":4,"low":1,"high":5}
+	expect(w.net.set_program(8,[rule],8,true)=="","Watch a low of one and a high of five")
+
+func _wire_count(label:String,stored:int,due:int)->void:
+	var n=w.net
+	var press:Dictionary=n.machines[8]
+	var before:Dictionary=n.snapshot()
+	var dispatch:Dictionary=d.snapshot()
+	var sensor:Dictionary=n.Sequence.read(n,press,press.program[0])
+	var room:Dictionary=w.ops.depot_room(4,"wire",6)
+	var local:Dictionary=w.works.workshop_stock(n.machines[4].pos)
+	print("FREIGHT ",label," · stored ",n.machines[4].stock.get("wire",0)," · booked ",room.arriving," · sensor ",sensor.count," · forecast ",local.forecast.get("wire",0))
+	expect(room.arriving==due and n.machines[4].stock.get("wire",0)==stored,"Physical and booked units · "+label)
+	expect(sensor.pending==due and sensor.count==stored+due,"Thresholds use secured reservations once · "+label)
+	expect(local.inbound.get("wire",0)==due and local.forecast.get("wire",0)==stored+due,"Forecast and transfer agree · "+label)
+	expect(local.stores.get("wire",0)==stored and w.works.bill(n.machines[4].pos,{"wire":stored+1}).missing=={"wire":1},"A booking cannot pay for a build · "+label)
+	expect(before==n.snapshot() and dispatch==d.snapshot(),"Readings spend nothing · "+label)
+
+func _incoming_supply()->void:
+	_wire_yard()
+	_wire_count("secured",0,5)
+	_tick(8)
+	var press:Dictionary=w.net.machines[8]
+	expect(not press.batch and not press.progress and press.stock=={"alloy":1},"No avoidable production on the next grid ticks")
+	_save()
+	_wire_count("secured, restored",0,5)
+	if not _until("away"):return
+	w.net.set_limit(4,"wire",2)
+	_tick(30)
+	expect(d.fleet[car].load==3 and d.delivered=={"wire":2},"Only two units fit the changed intake limit")
+	_wire_count("partial",2,0)
+	_save()
+	_wire_count("partial, restored",2,0)
+	w.net.set_limit(4,"wire",5)
+	_wire_count("reopened",2,3)
+	d.recall(service)
+	_wire_count("recalled",2,0)
+	expect(w.works.workshop_stock(w.net.machines[3].pos).arriving=={"wire":3},"The remainder now belongs only to the home yard")
+	_save()
+	_wire_count("recalled, restored",2,0)
+	if not _until("home"):return
+	_tick(30)
+	expect(d.stock(1,"wire")==3 and d.stock(2,"wire")==2 and not d._reservations(),"Exactly five wires, no lingering reservations")
+	expect(not w.net.machines[8].made and not w.net.machines[8].batch,"A partial unload above the low mark keeps the press idle")
+	w.net.withdraw(4,"wire",1)
+	_tick(4)
+	expect(w.net.machines[8].batch=={"alloy":1},"A real low reading calls for one batch")
+
+	_wire_yard()
+	w.net.machines[4].enabled=false
+	_tick(5)
+	_wire_count("receiver isolated",0,0)
+	_save()
+	_wire_count("isolated, restored",0,0)
+	w.net.machines[4].enabled=true
+	_tick(5)
+	_wire_count("receiver powered",0,5)
+	w.net.unwire(504)
+	_tick(7)
+	_wire_count("supply lost",0,0)
+	expect(not w.net.machines[8].batch and not w.net.machines[4].powered,"An offline sensor cannot call for a replacement")
+	expect(w.net.wire(504,"power",102,4)=="","Restore the interrupted depot feed")
+	_tick(7)
+	_wire_count("supply restored",0,5)
+	if not _until("away"):return
+	_tick(30)
+	_wire_count("unloaded",5,0)
+	expect(d.delivered=={"wire":5} and not d._reservations() and not w.net.machines[8].batch,"One receipt without a phantom replacement")
+
+func _busy_yard()->void:
+	_wire_yard()
+	var n=w.net
+	for i in 16:
+		var id:=200+4*i
+		var p:=Vector3(36.*(i%4),0.,50.+30.*floori(i/4.))
+		station(id,"tracking",p+Vector3.FORWARD*10.)
+		station(id+1,"press",p+Vector3.LEFT*12.)
+		station(id+2,"depot",p)
+		station(id+3,"assembler",p+Vector3.RIGHT*12.)
+		var line:=10000+5*i
+		for j in 3:expect(n.wire(line+j,"power",id,id+1+j)=="","Power the loaded yard")
+		expect(n.wire(line+3,"belt",id+1,id+2,"wire")=="" and n.wire(line+4,"belt",id+2,id+3,"wire")=="","Two-hop workshop")
+		expect(n.set_program(id+1,[{"recipe":"wire","sensor":id+2,"low":1,"high":5}],8,true)=="","Watch the local depot")
+		expect(n.enqueue(id+3,"coil",2,8,true)=="" and n.deposit(id+2,"wire",1)==1,"Independent finite demand")
+	# Count actual manifest reads independently of host speed. Keep the
+	# laden Tern stationary while timing just the industrial grid ticks.
+	var calls:=[0]
+	n.freight_claims=func():
+		calls[0]+=1
+		return d._reservations()
+	var steps:=20
+	var started:=Time.get_ticks_usec()
+	n.step(.5*steps)
+	var elapsed:=Time.get_ticks_usec()-started
+	expect(calls[0]==2*steps,"One fleet scan for every rule together, another after power and arrival")
+	expect(n.machines[8].stock=={"alloy":1} and not n.machines[8].batch,"The connected sensor still sees its five-wire manifest")
+	calls[0]=0
+	started=Time.get_ticks_usec()
+	for i in steps:w.works.workshop_stock(n.machines[202].pos)
+	var planning:=Time.get_ticks_usec()-started
+	expect(calls[0]==steps,"One manifest projection per entire workshop quote")
+	print("SUPPLY SCALE ",n.machines.size()," sites · ",n.links.size()," links · 17 rules · ",steps," samples · ",elapsed/float(steps)," µs/grid tick, ",planning/float(steps)," µs/quote")
+	n.freight_claims=d._reservations
+
 
 func _priority()->void:
 	_yard("terminal","wire",120.)
@@ -257,6 +372,8 @@ func _run():
 	_return_limits()
 	_selection()
 	_against_belt()
+	_incoming_supply()
+	_busy_yard()
 	_priority()
 	_shelter()
 	_secured_refuge("terminal")

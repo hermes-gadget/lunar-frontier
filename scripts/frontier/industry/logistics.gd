@@ -234,11 +234,14 @@ func manual_buffer(id:int)->Dictionary:
 		"free":maxi(0,m.capacity-stored-processing-on_way)}
 
 
-func freight_reserved(id:int)->Dictionary:
+func freight_bookings()->Dictionary:
 	# The movement tick has its own shared projection. A visitor may act
 	# between ticks, immediately after a pickup, recall or partial unload.
-	if not freight_claims.is_valid():return {}
-	return freight_claims.call().get(id,{})
+	return freight_claims.call() if freight_claims.is_valid() else {}
+
+
+func freight_reserved(id:int)->Dictionary:
+	return freight_bookings().get(id,{})
 
 
 func manual_space(id:int,key:String,pending:Dictionary={})->int:
