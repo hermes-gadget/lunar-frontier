@@ -97,18 +97,25 @@ static func draw(b,dock:float)->Rect2:
 	var commands:=_commands(b,usable,kit,not missing.is_empty())
 	var key_lines:=_arrange(b,commands,usable)
 	var extra:=maxi(0,key_lines.size()-1)*36.
-	var h:=125.+row_span+count*(42. if goods else 29.)+extra
 	var warning:String=kit.access.get("warning","") if ready else ""
-	if warning:h+=36.
 	var sun:Dictionary=kit.solar_outlook if has_site and kit.kind in ["solar","tracking","iris"] else {}
-	if sun:h+=36.
 	var shared:Dictionary=kit.shared_parts
-	if shared:h+=38.
+	var notices:=int(not warning.is_empty())+int(not sun.is_empty())
+	var fixed:=row_span+extra+(38. if shared else 0.)
+	# At the highest visor scale make room for the ground beneath the
+	# reticle. Reclaim the lower margin and gutters, keeping every legend
+	# and the size of the type. Never move down over an open hotbar.
+	var compact:bool=dock-(fixed+125.+notices*36.+count*(42. if goods else 29.))<b.center.y+54.
+	var heading:=54. if compact else 66.
+	var notice_h:=30. if compact else 36.
+	var part_h:=35. if compact else 42.
+	if compact and is_equal_approx(dock,b.span.y-34.):dock=b.span.y-10.
+	var h:=fixed+heading+(54. if compact else 59.)+notices*notice_h+count*(part_h if goods else 29.)
 	var box:=Rect2((left+right-width)*.5,dock-h,width,h)
 	b.draw_rect(box,Color("0e181dfb") if b.contrast else Color("121e24f5"))
 	b.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),tone)
-	var p:=box.position+Vector2(21.,31.)
-	var icon:=Rect2(p-Vector2(0.,28.),Vector2.ONE*60.)
+	var p:=box.position+Vector2(21.,27. if compact else 31.)
+	var icon:=Rect2(p-Vector2(0.,24. if compact else 28.),Vector2.ONE*(48. if compact else 60.))
 	if kit.tool=="place":D.Prints.draw(b,kit.kind,icon)
 	else:D.Marks.draw(b,mark,icon.grow(-12.),tone)
 	var x:=box.end.x-20.
@@ -126,27 +133,28 @@ static func draw(b,dock:float)->Rect2:
 		b.copy(Vector2(x,p.y+1.),metrics,22,D.SILVER,null,1.)
 		avail-=b.measure(metrics,22)+23.
 	if stacked:
-		D.fit(b,box.position+Vector2(24.,78.),name,26,usable,D.LIGHT,D.TITLE)
+		D.fit(b,box.position+Vector2(24.,heading+12.),name,26,usable,D.LIGHT,D.TITLE)
 	else:D.fit(b,title,name,32,avail,D.LIGHT,D.TITLE)
-	var at:=box.position+Vector2(24.,66.+row_span)
+	var at:=box.position+Vector2(24.,heading+row_span)
 	if warning:
 		D.fit(b,at+Vector2(0.,15.),warning,23,usable,Color("ffca77"),b.strong)
-		at.y+=36.
+		at.y+=notice_h
 	if sun:
 		var ink:Color=b.ok if sun.lit else Color("ffca77")
 		D.Marks.draw(b,"solar",Rect2(at,Vector2.ONE*27.),ink)
 		D.fit(b,at+Vector2(39.,15.),sun.text,23,usable-40.,ink,b.strong)
-		at.y+=36.
+		at.y+=notice_h
 	if goods:
 		for line in goods:
 			var px:=at.x
 			for item in line:
 				if item.key!="":
-					D.Parts.draw(b,item.key,Rect2(px,at.y,40.,40.))
-					px+=45.
-				b.copy(Vector2(px,at.y+20.),item.title,21,D.LIGHT if not missing else Color("ffe3ad"))
+					var side:=part_h-2.
+					D.Parts.draw(b,item.key,Rect2(px,at.y,side,side))
+					px+=side+5.
+				b.copy(Vector2(px,at.y+(part_h-2.)*.5),item.title,21,D.LIGHT if not missing else Color("ffe3ad"))
 				px+=b.measure(item.title,21)+20.
-			at.y+=42.
+			at.y+=part_h
 	else:
 		for i in count:
 			var text:String=rows[i] if i<2 or rows.size()<=3 else " ".join(rows.slice(2))

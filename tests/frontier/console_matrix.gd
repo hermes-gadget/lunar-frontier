@@ -32,6 +32,10 @@ func _plate(label:String,page:="")->void:
 	if label=="08-station":
 		verify(r.texts.any(func(t):return t.s.contains("Connect") and t.s.contains("s to full by hand")),"Hand generator shows time remaining · "+name)
 	if label=="11-array":
+		var visor=w.visor
+		var sight:=Rect2(visor.center-Vector2(44.,34.),Vector2(88.,68.))
+		for panel in visor._windows:
+			verify(not panel.intersects(sight),"Clear alignment guides near reticle · "+name+" "+str(panel))
 		for text in ["Structural frame","Fused glass","Aluminium wire","Rotate","Lock","Height","Precision"]:
 			verify(r.texts.any(func(t):return t.s.contains(text)),"Projection shows "+text+" · "+name)
 	if label=="15-programme":

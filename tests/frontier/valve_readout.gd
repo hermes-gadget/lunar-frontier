@@ -26,6 +26,23 @@ func inspect_view(label:String,need:=[],absent:=[]):
 	print("FIELD ",label," · walk ",w.return_walk.distance," m · air ",w.pilot.reserve," s · ",words)
 	await capture(label)
 
+func check_fill_time(station:int):
+	var panel=preload("res://scripts/frontier/ui/life_panel.gd")
+	var reserve:float=w.pilot.reserve
+	var installed:int=w.pilot.tank
+	for level in 3:
+		w.pilot.tank=level
+		for pair in [[false,[20,30,40]],[true,[5,8,10]]]:
+			w.pilot.reserve=0.
+			var estimate:String=panel.valve_note(w,station,pair[0])
+			verify(estimate.contains("·   %d s to full"%pair[1][level]),"Empty tank "+str(level)+" · "+estimate)
+			w.pilot.reserve=w.pilot.capacity()-.25
+			verify(panel.valve_note(w,station,pair[0]).contains("·   1 s to full"),"Round the final fraction up")
+			w.pilot.reserve=w.pilot.capacity()
+			verify(panel.valve_note(w,station,pair[0])=="Suit tank full","Full tank does not ask to connect")
+	w.pilot.tank=installed
+	w.pilot.reserve=reserve
+
 func exercise():
 	RenderingServer.render_loop_enabled=false
 	await cold()
@@ -57,6 +74,7 @@ func exercise():
 	await wait(9)
 	v.radio("There is enough ice here. Stop beside the valve and keep the suit hose connected while you fill the tank.",8.)
 	verify(w.survival.at_valve(station) and w._target==station,"Normal movement reaches the physical coupling")
+	check_fill_time(station)
 	await inspect_view("02-arrival",["Connect suit","Low oxygen","enough ice"],["Valve   ~","Reach the valve"])
 	w.pilot.preferred="ore"
 	w.scan()
@@ -65,6 +83,9 @@ func exercise():
 	await tap(KEY_E)
 	await wait(175)
 	verify(w.survival.station==station,"Input attached the hose")
+	var seconds:=ceili((w.pilot.capacity()-w.pilot.reserve)/45.)
+	var note:String=preload("res://scripts/frontier/ui/life_panel.gd").valve_note(w,station,false)
+	verify(note=="Stay at the valve   ·   %d s to full"%seconds,"Live hand fill shows the remaining time")
 	await inspect_view("03-pumping",["Disconnect suit","Stay at the valve"],["Valve   ~","Low oxygen","Reach the valve"])
 	await tap(KEY_E)
 	var kept:float=w.pilot.reserve
