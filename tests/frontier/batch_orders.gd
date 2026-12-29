@@ -1,5 +1,6 @@
 extends SceneTree
 const Network:=preload("res://scripts/frontier/industry/network.gd")
+const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
 var checks:=0
 var failures:=0
 
@@ -67,6 +68,7 @@ func _init():
 	rover_plant()
 	rover_plant({"plate":2,"wire":2})
 	late_parcels()
+	first_readout()
 	stage_queue()
 	stage_future_parts()
 	depot_intake()
@@ -352,6 +354,38 @@ func rover_plant(on_hand:Dictionary={})->void:
 		var m:Dictionary=n.machines[uid]
 		check(m.jobs.is_empty() and m.stock.is_empty(),"No unfinished orders at "+m.kind+" · "+m.status+" · "+m.recipe+" "+str(m.stock))
 	for line in n.links.values():check(line.packets.is_empty(),"All packets delivered")
+
+func first_readout()->void:
+	var n:=Network.new()
+	n.add(1,"assembler",Vector3.ZERO,0.)
+	n.add(2,"depot",Vector3(12.,0.,0.),0.)
+	check(n.wire(3,"belt",2,1)=="","Wire delivery line")
+	check(n.enqueue_list(1,{"coil":4,"winding":2},2)=="","First precision cell order")
+	var cell:Dictionary=n.machines[1]
+	var initial:=cell.duplicate(true)
+	check(Workshop.head_state(n,cell)=="Needs 2 × Aluminium wire","First readout asks for one cycle, not eight wire")
+	check(cell==initial,"Reading the queue leaves the dispatch untouched")
+	var line:Dictionary=n.links[3]
+	line.packets.append({"item":"wire","sent":n.clock,"duration":line.transit})
+	check(Workshop.head_state(n,cell)=="Needs 1 × Aluminium wire","Incoming wire covers half the first cycle")
+	cell.stock.wire=1
+	check(Workshop.head_state(n,cell)=="Inputs en route","One wire in the tray and one in transit")
+	line.enabled=false
+	check(Workshop.head_state(n,cell)=="Needs 1 × Aluminium wire","Isolated belts do not promise wire")
+	line.packets.clear()
+	cell.stock.wire=2
+	check(Workshop.head_state(n,cell)=="Waiting for power","Loaded but unpowered")
+	cell.powered=true
+	check(Workshop.head_state(n,cell)=="Ready","First powered cycle is fully supplied")
+	cell.enabled=false
+	check(Workshop.head_state(n,cell)=="Isolated","Stopped station")
+	cell.enabled=true
+	cell.stock.clear()
+	cell.batch={"wire":2}
+	cell.progress=.3
+	check(Workshop.head_state(n,cell)=="In process","A paid run does not need its next cycle's inputs")
+	cell.status="Power deficit • check circuit"
+	check(Workshop.head_state(n,cell)==cell.status,"Live grid alarms override the initial quote")
 
 func late_parcels()->void:
 	var n:=factory()

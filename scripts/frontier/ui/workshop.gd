@@ -87,6 +87,23 @@ static func _amount(b,k:String,recipe:Dictionary,count:int,track:=false)->void:
 	if track:description+="\n\n"+guidance
 	b.row(k,recipe.name,status,description,"Queue ×%d"%more if more else "Review queue","","×%d"%booked if booked else "ADD",b.OKAY if booked else b.TEXT,{"guidance":guidance})
 
+# An enqueue or promotion sets Ready before the next grid dispatch. During
+# that interval use the same one-cycle quote shown below the work diagram.
+static func head_state(net:RefCounted,m:Dictionary)->String:
+	if m.status!="Ready" or m.jobs.is_empty():return m.status
+	if not m.enabled:return "Isolated"
+	if not m.commissioned:return "Awaiting commissioning"
+	if m.tripped:return "Thermal trip"
+	if m.progress>0. or m.batch:return "In process"
+	var window:Dictionary=net.queue_window(m.id)
+	if window.blocked>0:return "Output blocked"
+	if window.gap.size()>1:return "Needs %d materials"%window.gap.size()
+	if window.gap:
+		var item:String=window.gap.keys()[0]
+		return "Needs %d × %s"%[window.gap[item],net.items[item].name]
+	if Supply.shortfall(net.recipes[m.recipe].inputs,m.stock):return "Inputs en route"
+	return "Ready" if m.powered else "Waiting for power"
+
 static func populate(b)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
@@ -108,7 +125,7 @@ static func populate(b)->void:
 			var job:Dictionary=m.jobs[i]
 			var r:Dictionary=w.net.recipes[job.recipe]
 			var name:="%02d    %s"%[i+1,r.name]
-			var state:String=m.status if i==0 else "Waiting"
+			var state:=head_state(w.net,m) if i==0 else "Waiting"
 			if job.id==m.run_next:state="Next after this run"
 			if i in helpers:state="Supplies order 01"
 			var clears:bool=relief.get("helper",-1)==i
@@ -130,7 +147,8 @@ static func populate(b)->void:
 			elif m.run_next:advice="Order 02 runs after this cycle. Remaining runs resume afterwards."
 			elif m.jobs.size()>1:advice="Select a waiting order to run it next or move it."
 			if advice:note+="\n\n"+advice
-			var tint:Color=b.WARN if clears or i in helpers or i==0 and relief else b.OKAY if i==0 else b.SUB
+			var alert:bool=i==0 and (not relief.is_empty() or (m.status=="Ready" and state not in ["Ready","In process","Inputs en route"]))
+			var tint:Color=b.WARN if clears or i in helpers or alert else b.OKAY if i==0 else b.SUB
 			var detail:={"guidance":advice,"relieves":clears}
 			if not confirm and i==0 and relief:
 				detail.release=m.jobs[relief.helper].id
