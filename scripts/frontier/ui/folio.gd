@@ -236,11 +236,14 @@ static func pager(b,r:Rect2,pages:int)->void:
 	b.copy(p+Vector2(99.,22.),"%d / %d"%[b.note_index+1,pages],20,D.INK,b.strong,.5)
 	D.fit(b,p+Vector2(220.,23.),"Right stick   ↑ ↓" if b.inputs.pad else "Wheel   or   ,  .",20,r.size.x-220.,D.NOTE)
 
-static func band(b,area:Rect2,fraction:float,ink:Color,ticks:=0)->void:
-	b.draw_rect(area,D.FAINT)
-	if fraction>0.:b.draw_rect(Rect2(area.position,Vector2(area.size.x*minf(fraction,1.),area.size.y)),ink)
+static func band(b,area:Rect2,fraction:float,ink:Color,ticks:=0,recessed:=false)->void:
+	b.draw_rect(area,D.NOTE if recessed else D.FAINT)
+	var fill:=area.size.x*clampf(fraction,0.,1.)
+	if fill>0.:b.draw_rect(Rect2(area.position,Vector2(fill,area.size.y)),ink)
 	for i in range(1,mini(61,ticks)):
-		b.draw_rect(Rect2(area.position.x+area.size.x*i/ticks,area.position.y,2.,area.size.y),D.PAPER)
+		b.draw_rect(Rect2(area.position.x+area.size.x*i/ticks,area.position.y,2.,area.size.y),D.DARK if recessed else D.PAPER)
+	if recessed and fill>0. and fill<area.size.x:
+		b.draw_rect(Rect2(area.position+Vector2(fill-1.5,-2.),Vector2(3.,area.size.y+4.)),D.LIGHT)
 
 static func _compare(b,r:Rect2,ink:Color)->void:
 	var m:=r.get_center()

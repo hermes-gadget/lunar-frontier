@@ -208,9 +208,9 @@ static func populate(b)->void:
 	var path:=feed(w,id)
 	var fix:Dictionary={} if station else remedy(w,id,r,grid,path)
 	if station:
-		var text:="Shallow ice tapped. Connect at the valve for a 20 second hand fill. Stay within reach. Disconnect early to keep the air transferred."
-		if r.online:text="Shallow ice tapped. Connect for a five second fill. Water melts every 30 seconds and travels to Hearth automatically through a connected hose."
-		elif w.survival.station==id:text="Stay by the valve while the hand generator runs. Move away to disconnect. Your tank keeps the oxygen already transferred."
+		var text:="Shallow ice tapped. You can fill your suit by hand without grid power. Power the station to send water to Hearth through a hose."
+		if r.online:text="Shallow ice tapped. Grid power speeds up the valve and melts one water unit every 30 seconds. Connect a hose to supply Hearth."
+		if w.survival.station==id:text="Stay by the valve until the hose releases. Moving away disconnects it. Your tank keeps the oxygen already transferred."
 		var verb:="Disconnect" if w.survival.station==id else "Connect" if w.survival.at_valve(id) else "Mark valve"
 		var state:="Filling" if w.survival.station==id else "Tank" if w.survival.at_valve(id) else "Out of reach"
 		b.row("couple","Suit valve",state+"   ·   %d%% full"%w.pilot.oxygen_percent(),text,verb)
@@ -488,6 +488,19 @@ static func diagram(b,r:Rect2,path:Dictionary,dark:bool)->void:
 			D.fit(b,p,("Generation" if not i else "Reserve")+"    %d / 60 s"%floori(seconds),20,span,ink,b.strong)
 			F.band(b,Rect2(p+Vector2.DOWN*17.,Vector2(span,6.)),seconds/60.,ok,12)
 
+# The valve delivers walking seconds at a fixed rate. The time to finish
+# depends on the fitted tank, what is left and whether grid power holds.
+static func valve_note(w:Node,id:int,powered:bool)->String:
+	var m:Dictionary=w.net.machines[id]
+	if not m.commissioned:return "Wait for the station to finish commissioning"
+	if m.tripped or not m.enabled or id in w.net.held:return "Station paused   ·   Check Equipment service"
+	var missing:float=w.pilot.capacity()-w.pilot.reserve
+	if missing<=.01:return "Suit tank full"
+	if w.survival.station!=id and not w.survival.at_valve(id):return "Mark the valve and move within reach"
+	var seconds:=ceili(missing/(w.net.Life.BOOST if powered else w.net.Life.HAND))
+	if w.survival.station==id:return "Stay at the valve   ·   %d s to full"%seconds
+	return "Connect   ·   %d s to full %s"%[seconds,"on grid power" if powered else "by hand"]
+
 static func box_supports_note(r:Rect2)->bool:
 	return (r.size.y-220.)*.54>=266.
 
@@ -528,10 +541,12 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		var v:Array=values[i]
 		D.fit(b,p,v[0],21,col-10.,D.SILVER,b.strong)
 		D.fit(b,p+Vector2.DOWN*38.,v[1],35,col-9.,D.LIGHT,D.TITLE)
-		F.band(b,Rect2(p+Vector2.DOWN*65.,Vector2(col-19.,9.)),v[2],v[3],16)
+		F.band(b,Rect2(p+Vector2.DOWN*65.,Vector2(col-19.,12.)),v[2],v[3],16,true)
 	if box.size.y>=266.:
 		var note:String=data.note
-		if field:
+		if field and e.id=="couple":
+			note=valve_note(w,id,data.online)
+		elif field:
 			note=data.melt
 			if data.online:
 				if w.net._water_outlets(id).is_empty():note+="   ·   No hose"
@@ -553,7 +568,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 			var p:=Vector2(x+i*margin.size.x*.5,margin.end.y-72.)
 			var progress:=clampf(t-i*60.,0.,60.)
 			D.fit(b,p,("Generation" if i==0 else "Reserve bank")+"    %d / 60 s"%floori(progress),20,margin.size.x*.5-22.,D.LIGHT,b.strong)
-			F.band(b,Rect2(p+Vector2.DOWN*19.,Vector2(margin.size.x*.5-18.,6.)),progress/60.,D.MINT,12)
+			F.band(b,Rect2(p+Vector2.DOWN*19.,Vector2(margin.size.x*.5-18.,6.)),progress/60.,D.MINT,12,true)
 	var text:=work.grow_individual(0,-box.size.y-22.,0,0)
 	D.fit(b,text.position+Vector2.DOWN*16.,e.note,26,text.size.x,D.INK,b.strong)
 	D.note(b,text.grow_individual(0,-49.,0,0),e.description,24)

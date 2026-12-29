@@ -21,6 +21,16 @@ func _plate(label:String,page:="")->void:
 	if not verify(page==w.book.page if w.book.visible else page=="","Open "+page+" for "+label+" on "+w.book.page):return
 	var r:Dictionary=await sample_panel(name)
 	if not verify(r.coverage.texts=="copy_calls" and r.texts.size()>=3,"Measure actual "+name):return
+	if label=="03-build":
+		var wording:=PackedStringArray()
+		for item in r.texts:wording.append(item.s)
+		var names:=" ".join(wording)
+		for key in w.book.current().details.bill:
+			verify(names.contains(w.item(key)),"Read the complete "+w.item(key)+" label in "+name)
+		for key in ["Z","Rotate","R"]:
+			verify(key in wording,"Complete turn control "+key+" in "+name)
+	if label=="08-station":
+		verify(r.texts.any(func(t):return t.s.contains("Connect") and t.s.contains("s to full by hand")),"Hand generator shows time remaining · "+name)
 	if label=="11-array":
 		for text in ["Structural frame","Fused glass","Aluminium wire","Rotate","Lock","Height","Precision"]:
 			verify(r.texts.any(func(t):return t.s.contains(text)),"Projection shows "+text+" · "+name)

@@ -110,14 +110,14 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 			b.draw_rect(cell,D.LIGHT)
 			if focus==key:b.draw_rect(cell.grow(-2.),D.INK,false,2.5)
 		D.rule(b,pos,width,D.RULE,1.)
-		var side:=minf(60.,step-3.)
+		var side:=minf(48. if build and width<420. else 60.,step-3.)
 		var y:=pos.y+step*.5
 		D.Parts.draw(b,key,Rect2(pos.x,y-side*.5,side,side))
 		var amount:=str(required) if unlimited else "%d / %d"%[held,required]
 		var space:=minf(width*.36,maxf(39. if unlimited else 68.,b.measure(amount,25,D.TITLE)+11.))
 		var x:=pos.x+side+12.
 		var extra:=110. if build else 28.
-		D.fit(b,Vector2(x,y),b.w.item(key),23,pos.x+width-space-extra-5.-x,D.INK)
+		_material_name(b,Vector2(x,y),b.w.item(key),pos.x+width-space-extra-5.-x,step)
 		D.fit(b,Vector2(pos.x+width-extra,y),amount,25,space,ink,D.TITLE,1.)
 		if enough and not (hot or focus==key):D.Marks.draw(b,"check",Rect2(pos.x+width-22.,y-10.,20.,20.),ink)
 		if build:
@@ -129,6 +129,24 @@ static func bill(b,r:Rect2,cost:Dictionary,stock:Dictionary,unlimited:bool)->voi
 			if enough and not highlight:continue
 			b.chevron(Vector2(button.end.x-13.,y),Vector2.RIGHT,4.,colour,2.)
 		elif not enough:b.draw_rect(Rect2(pos.x+width-16.,y-3.,13.,6.),ink)
+
+# Preserve the full part name at the narrowest scale. A recipe is still
+# one hit area across the image, both lines, quantity and arrow.
+static func _material_name(b,p:Vector2,label:String,width:float,step:float)->void:
+	if b.measure(label,19)<=width:
+		D.fit(b,p,label,23,width,D.INK)
+		return
+	var size:=mini(22,floori((step-4.)*.43))
+	var lines:PackedStringArray=b.wrap_text(label,size,width)
+	while lines.size()>2 and size>16:
+		size-=1
+		lines=b.wrap_text(label,size,width)
+	if lines.size()!=2:
+		D.fit(b,p,label,22,width,D.INK,null,0.,16)
+		return
+	var dy:=minf(step*.22,size*.56)
+	for i in 2:
+		D.fit(b,p+Vector2(0.,-dy if i==0 else dy),lines[i],size,width,D.INK,null,0.,16)
 
 static func hearth_aspect(camera:Basis)->String:
 	# The yaw-zero Hearth ramp is on local -Z. Project it on the camera's
@@ -147,11 +165,12 @@ static func rotate_controls(b,r:Rect2)->void:
 		var box:=Rect2(r.position.x if left else r.end.x-55.,r.position.y,55.,r.size.y)
 		b.area(box,id)
 		b.draw_rect(box,D.LIGHT if b.hovered==id else D.FAINT)
-		b.chevron(box.get_center(),Vector2.LEFT if left else Vector2.RIGHT,8.,D.INK,3.)
+		var key:=("LT" if left else "RT") if b.inputs.pad else ("Z" if left else "R")
+		b.chevron(box.get_center()-Vector2.DOWN*12.,Vector2.LEFT if left else Vector2.RIGHT,7.,D.INK,3.)
+		D.fit(b,box.get_center()+Vector2.DOWN*11.,key,23,box.size.x-6.,D.INK,b.strong,.5)
 	# The showroom orbits the design. It never sets field placement yaw.
 	D.fit(b,r.get_center()-Vector2.DOWN*13.,view_label(b._angle),22,r.size.x-118.,D.INK,b.strong,.5)
-	var label:="LT  Rotate  RT" if b.inputs.pad else "Z  Rotate  R"
-	D.fit(b,r.get_center()+Vector2.DOWN*13.,label,19,r.size.x-118.,D.NOTE,b.strong,.5)
+	D.fit(b,r.get_center()+Vector2.DOWN*13.,"Rotate",22,r.size.x-118.,D.NOTE,b.strong,.5)
 
 static func model_diagram(b,r:Rect2,key:String)->bool:
 	var image:Texture2D=b.thumbnail(key)
