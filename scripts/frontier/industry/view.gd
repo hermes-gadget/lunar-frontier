@@ -240,7 +240,10 @@ func _refresh_meters(eye:Vector3)->void:
 			var display:=RateDisplay.new()
 			display.install(stations[id].rig,stations[id].model)
 			_meters[id]=display
-		_meters[id].sample(reading)
+		var meter:RateDisplay=_meters[id]
+		meter.sample(reading)
+		if meter.plate:
+			meter.plate.sample(eye,stations[id].model,reading.product,net.items[reading.product].name)
 
 
 func _sample(rig:Node3D,m:Dictionary,direction:Vector3)->void:

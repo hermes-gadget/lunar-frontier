@@ -109,12 +109,31 @@ func _production()->void:
 	line.step(49.)
 	plant._refresh_meters(press)
 	check(meter.heading.text.contains("NO FEED"),"New work state appears on the existing display")
+	var plate=meter.plate
+	check(plate.serial.text=="PRESS  011" and plate.state.text=="NO FEED","A real site number on the other side of the press")
+	check(plate.global_position.z>press.z+1.9 and plate.global_basis.z.is_equal_approx(Vector3.BACK),"Plate faces out from the service bay")
+	check(not plate.visible,"No extra draws behind the cabinet")
+	var m:Dictionary=line.machines[11]
+	m.stock.basalt=m.capacity-m.stock.tiles
+	line.step(.5)
+	var eye:=press+Vector3.BACK*5.
+	plant._refresh_meters(eye)
+	check(plate.visible and plate.state.text=="BLOCKED" and plate.product.text=="Sintered\ntiles  ×10","Blocked basalt die identifies the actual output")
+	line.withdraw(11,"tiles",10)
+	plant._refresh_meters(eye)
+	check(plate.product.text.ends_with("×0"),"Tray pickup updates independently of the production rate")
+	line.withdraw(11,"basalt",m.capacity)
+	check(line.enqueue(11,"press",1,1)=="","Queue one frame")
+	m.stock.ore=2
+	line.step(19.)
+	plant._refresh_meters(eye)
+	check(plate.product.text=="Structural\nframe  ×1" and plate.state.text=="COMPLETE","Changed product and completed order on the same plate")
 	for i in 8:line.add(20+i,"press",press+Vector3.RIGHT*(i+1),0.)
 	plant.refresh(press)
 	plant._refresh_meters(press)
 	check(plant._meters.size()==(4 if quality==0 else 6),"Nearby instrument count bounded")
 	plant._refresh_meters(Vector3.ZERO)
-	check(plant._meters.is_empty(),"Distant meters released")
+	check(plant._meters.is_empty() and not is_instance_valid(plate),"Distant meters and nameplates released")
 
 func check_meter(line:Network)->bool:
 	check(plant._meters.has(11),"Display installed")

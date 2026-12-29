@@ -896,7 +896,19 @@ func _survey()->void:
 			detail=controls.hint("action")+"   Inspect   ·   "+("Powered" if net.life_reading(_target).online else "Hand generator")
 			return
 		prompt=controls.hint("use")+"   "+works.site_name(_target)
-		detail=net.machines[_target].status if _target in net.machines else works.cards[site.kind].category
+		if _target in net.machines:
+			var machine:Dictionary=net.machines[_target]
+			detail=machine.status
+			if machine.recipe!="" and works.cards[site.kind].category=="Production":
+				# Match the console's number and primary product, even for
+				# alternative dies. The count is on hand at this station.
+				var product:String=net.recipes[machine.recipe].outputs.keys()[0]
+				prompt+="  ·  %03d"%_target
+				detail+="   ·   "
+				if machine.status in ["Order complete","Output blocked"]:
+					detail+="%d × "%machine.stock.get(product,0)
+				detail+=item(product)
+		else:detail=works.cards[site.kind].category
 		if _target in hab.pieces:detail=hab.site_hint(_target)
 		if site.kind in ["hearth","airlock"] and not actor.comfortable and _target in hab.pieces:
 			prompt=controls.hint("use")+"   Inspect "+works.site_name(_target)

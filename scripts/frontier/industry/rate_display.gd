@@ -2,6 +2,7 @@ extends "res://scripts/frontier/industry/enclosure_kit.gd"
 ## A nearby drive's primary output and last minute of activity. Labels and
 ## one small instanced strip keep the display off the render-target budget.
 const Meter:=preload("res://scripts/frontier/industry/meters.gd")
+const OutputPlate:=preload("res://scripts/frontier/industry/output_plate.gd")
 const TEXT:=Color("effff3")
 const TONES:=[Color("77878e"),Color("6ae7c6"),Color("ffb261"),Color("ff804b"),
 		Color("ffc484"),Color("ff5a3e"),Color("bfb7d2")]
@@ -12,6 +13,7 @@ var heading:Label3D
 var rate:Label3D
 var energy:Label3D
 var strip:MultiMesh
+var plate:OutputPlate
 var _nameplate:=""
 
 func _label(y:float,height:float,tone:Color)->Label3D:
@@ -33,6 +35,9 @@ func install(parent:Node3D,m:Dictionary)->void:
 	_nameplate="%03d"%m.id
 	position=Vector3(minf(.24*m.size.x,.83),minf(1.51,m.size.y*.68),-m.size.z*.5-.114)
 	rotation.y=PI
+	if m.kind=="press":
+		plate=OutputPlate.new()
+		plate.install(self,m.id)
 	_kit=Kit.new()
 	_case(Vector3.ZERO,Vector3(1.076,.645,.1),.043,"shell")
 	_case(Vector3(0,0,.05),Vector3(1.006,.576,.036),.021,"rubber")
