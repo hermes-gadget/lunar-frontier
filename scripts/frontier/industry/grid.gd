@@ -427,6 +427,7 @@ func _reserve_limit(net:RefCounted,test:Dictionary,bus:Dictionary)->String:
 	var installed:=0.
 	var enabled:=0.
 	var sustainable:=0.
+	var rated:={}
 	var other:=0.
 	var offline:=""
 	for id:int in bus.stores:
@@ -438,6 +439,7 @@ func _reserve_limit(net:RefCounted,test:Dictionary,bus:Dictionary)->String:
 			offline=("Reset" if bank.tripped else "Enable" if not bank.enabled else "Check")+" reserve bank %03d"%id
 			continue
 		enabled+=kw
+		rated[id]=kw
 		sustainable+=minf(kw,bank.charge*3600./test.duration)
 		other+=maxf(0.,_drawn[id]-_supply[id])
 	if not installed:return "Connect a reserve bank to grid %03d"%bus.id
@@ -445,7 +447,18 @@ func _reserve_limit(net:RefCounted,test:Dictionary,bus:Dictionary)->String:
 	if load>enabled+.000001:return offline
 	if load>sustainable+.000001:return "Charge reserve banks on grid %03d"%bus.id
 	if other>.000001:return "Another home is testing on grid %03d"%bus.id
-	return "Check cable limits or add a local bank on grid %03d"%bus.id
+	# The unadjusted load can fit while the route losses still need a
+	# little more charge. Repeat only this bus at rated output. Island
+	# allocation writes to its own scratch claims, never to live cables.
+	var wiring:="Check cable limits or add a local bank on grid %03d"%bus.id
+	if sustainable+.000001<enabled:
+		var probe:={"available":rated,"flows":{},"claims":[]}
+		for id:int in test.loads:
+			var device:Dictionary=net.machines[id]
+			if device.bus!=bus.id or reserve_served.has(id):continue
+			if _allocate(id,bus,device.kw,false,0,probe)<=0.:return wiring
+		return "Charge reserve banks on grid %03d"%bus.id
+	return wiring
 
 func _test_reserves(net:RefCounted)->void:
 	for test:Dictionary in reserve_tests.values():

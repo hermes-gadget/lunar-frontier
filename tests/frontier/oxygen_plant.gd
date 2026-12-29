@@ -140,6 +140,29 @@ func storage()->void:
 	legacy.machines[2].capacity=0
 	check(resumed.restore(legacy) and not resumed.life_reading(2).proven and resumed.machines[2].capacity==26,"Legacy home has new inlet and no fabricated proof")
 
+func marginal_charge()->void:
+	var n:=rig(false)
+	n.step(210.)
+	check(n.life_reading(2).seconds==60.,"Reserve phase")
+	check(n.add(4,"battery",Vector3(8.,0.,12.),0.) and n.wire(14,"power",3,4)=="","Bank connected")
+	var load_kw:float=n.machines[1].kw+n.machines[2].kw
+	var line_kw:=0.
+	for id in [1,2]:
+		line_kw+=n.machines[id].kw/((1.-n.links[10+id].loss)*(1.-n.links[14].loss))
+	var exact_kwh:float=(line_kw+load_kw)/2./60.
+	check(line_kw>load_kw and line_kw<6.,"Rated kW covers both routes")
+	var limit:float=n.links[14].limit
+	for pair in [["marginal",exact_kwh,limit],["constrained",exact_kwh,1.],["charged",.5,limit]]:
+		n.links[14].limit=pair[2]
+		n.machines[4].charge=pair[1]
+		n.step(.5)
+		var live:=n.life_reading(2)
+		if pair[0]=="marginal":check(live.note.begins_with("Charge reserve banks"),"Account for line losses before recommending more wire")
+		if pair[0]=="constrained":check(live.note.begins_with("Check cable limits"),"Charging cannot fix a limited cable")
+		if pair[0]!="charged":
+			check(n.grid.reserve_served.is_empty() and n.grid.bank_draw(4)==0. and live.seconds==60.,"No charge consumed by failed proof")
+		else:check(live.seconds==60.5 and n.grid.bank_draw(4)>0.,"Stored charge starts the proof with the same wire")
+
 func large_home()->void:
 	var n:=rig()
 	n.consumer(2,Vector3.RIGHT*12.,4.85,0,Vector3(8.,4.,12.),{"kind":"hearth"})
@@ -268,6 +291,7 @@ func _init()->void:
 	recipe_and_hand()
 	prove()
 	storage()
+	marginal_charge()
 	large_home()
 	split()
 	protection()
