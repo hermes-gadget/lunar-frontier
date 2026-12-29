@@ -175,7 +175,7 @@ The first power terminal stays selected while you walk around the module to aim 
 
 Dismantling a paid Hearth can refill one cartridge if at least 300 units remain inside it. Air already sent into extensions stays there. Check the vent warning before you remove a home. Unlimited-material builds return no cartridge.
 
-The visor gives a direct walking estimate when you travel away from home. Open **Inventory → Equipment → Return on foot** to mark the nearest usable entrance. The estimate includes cycling time. Leave extra margin for cliffs, tunnels and detours. An unpowered lock can still work by hand if the room is breathable and has gas to fill the chamber.
+The visor gives a direct walking estimate when you travel away from home. If air is low or the return looks tight, look for a bearing and distance to a usable valve or airlock. The warning leaves your map pin in place. Open **Inventory → Equipment → Return on foot** to mark the nearest usable entrance. The estimate includes cycling time. Leave extra margin for cliffs, tunnels and detours. An unpowered lock can still work by hand if the room is breathable and has gas to fill the chamber.
 
 You can replace a lost pressure kit in **Craft → Emergency**. Keep enough suit air for the return trip to the station until the home test is complete.
 
@@ -292,11 +292,15 @@ One life-support kit takes sterile water, a filter and a pressure seal at an ass
 
 At 30 and 10 minutes the watch calls for a delivery. If the last kit runs out, the crew shelters in place. Production, dispatch, research and launch in that district pause. Incoming freight, essential supplies, travel and construction remain available. Use **Relief** at the affected Hearth to run one assembler set to life-support kits and its connected feed machines. Once the rack has a sealed kit per resident, return in person and confirm the restart. A temporary oxygen outage instead clears automatically when the air reserve recovers.
 
+If a single purifier is feeding your emergency line, queue a basic wash followed immediately by sterile water. Belt the sealed water to the assembler, directly or through a depot. Its feeder can unload finished supplies while unrelated jobs wait. An order you already placed may have reserved those supplies. Review the queue before cancelling a competing job.
+
+When you return to an older colony, stock the occupied racks before the first automatic home test finishes. A successful test ends protection everywhere. Open **Life support → Before the test ends** to find an empty rack. Carry a kit and choose **Transfer** there to open **Store** with the kit selected. Confirm the amount to move.
+
 Use **Sites** to reassign equipment while its district is running. To move a specialist, furnish and supply the destination, travel there and accept the posting. The specialist is off duty while travelling. Their old and new rooms stay where you built them.
 
 ### Upgrade the field kit
 
-Craft and fit a Mk 2 tank in Heavy Industry or a Mk 3 in Connected Settlements. The tanks hold 22½ or 30 minutes of walking air before scrubber benefits. Fitting keeps your current oxygen. Use a powered valve or Hearth dock to fill the new space. From Water and Air, fit one oxygen cartridge to the emergency socket and release it manually from Equipment for up to five minutes of air. Refit at a powered dock.
+Craft and fit a Mk 2 tank in Heavy Industry or a Mk 3 in Connected Settlements. The tanks hold 22½ or 30 minutes of walking air before scrubber benefits. Fitting keeps your current oxygen. Use a powered valve or Hearth dock to fill the new space. From Water and Air, fit one oxygen cartridge to the emergency socket at a powered dock. Release it manually from Equipment. A full charge holds 300 seconds of oxygen before suit bonuses. The rest is lost if the tank fills early. Equipment shows how much will fit. The **Long EVA** packing list includes this cartridge when the socket is empty. The **Cabin service** list carries gas for rooms. A long-range EVA pack is a component of the Traverse tank.
 
 When moving furniture, leave space for a specialist to stand at the new location. Keep the pressure collars clear. If a resident is in the footprint, hold the projection steady and give them time to walk around it. A blocked aisle can keep an otherwise powered room out of service. Check **Programme → Crew** after the change.
 

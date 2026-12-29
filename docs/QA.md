@@ -4,10 +4,12 @@
 
 **The release gate is open.** A complete fresh keyboard and mouse campaign through the departure, followed by a cold reload into free play, still needs independent evidence on a frozen build. The older chapter replay and component checks cover different questions. No results below establish human play time or target PC performance.
 
-The command `tools/check.sh --frontier` runs the 178 earlier groups and 26 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite. A Godot coroutine can exit early while its caller still prints a successful count. The visual replay launcher fails when the log contains a script or engine error. Check the expected capture list as well.
+The command `tools/check.sh --frontier` runs the 178 earlier groups and 27 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite. A Godot coroutine can exit early while its caller still prints a successful count. The visual replay launcher fails when the log contains a script or engine error. Check the expected capture list as well.
 
 | Area | Evidence to reproduce |
 |---|---|
+| Emergency production | `relief_chain` checks the queued ice wash, incompatible coolant pipe, protected nutrient ingredients, a mixed belt, idle power, depot delivery and a manual restart. Two kits arrive, one resident restarts and one kit remains sealed. |
+| Suit and return | `return_walk` covers a 2,250 m return with only 50 seconds of space in the tank. `exposure_ui` checks valve and airlock bearings. `district_watch` checks the kit warning across homes, powered dock fitting and the packing examples. |
 | Orders and delivery | `mission_orders` checks the current task, partial deliveries and the previous receipt as the campaign advances. `order_routes` follows the selected control to the press, furnace, cryoplant, freight guide and flight checklist. Changing pages must leave the cargo and launch state untouched. |
 | Cooling and production | `thermal_plant` compares the same water charge under both priorities. In `industry_automation`, let an input parcel reach a full press, remove one frame and verify the new output. Let a working cryoplant run out of gas while still hot. |
 | Interrupted service | `district_watch` starts a shift partway through a dispatch. Check the oxygen refill, remaining kit charge and duty clock. A genuine oxygen outage must still halt time advance. |
