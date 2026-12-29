@@ -459,8 +459,19 @@ func _step_person(i:int,p:Dictionary,dt:float)->String:
 
 func _present(i:int,p:Dictionary,action:String,dt:float)->void:
 	var art:Node3D=models[i]
-	art.position=_point(p)
-	art.rotation.y=lerp_angle(art.rotation.y,p.yaw,clampf(dt*6.,0.,1.)) if dt>0. else p.yaw
+	var at_person:=_point(p)
+	var travel:=at_person-art.position
+	travel.y=0.
+	var speed:=0.
+	var facing:float=p.yaw
+	if dt>0. and action=="walk":
+		# A yield step may be oblique to the planned route. Animate the
+		# actual displacement, including a short final step and a held lift.
+		speed=minf(PACE,travel.length()/dt)
+		if speed<.01:action="idle"
+		elif travel.length()<=PACE*dt+.015:facing=atan2(-travel.x,-travel.z)
+	art.position=at_person
+	art.rotation.y=lerp_angle(art.rotation.y,facing,1.-exp(-14.*dt)) if dt>0. else facing
 	var delta:Vector3=w.actor.position-art.position
 	var inside:bool=w.hab.breathable(art.position)
 	art.set_inside(inside)
@@ -474,7 +485,14 @@ func _present(i:int,p:Dictionary,action:String,dt:float)->void:
 	if inside and action=="idle" and delta.length_squared()<17. and delta.dot(-art.basis.z)>.2:
 		art.set_look_target(w.actor.position+Vector3.UP*1.59)
 	else:art.clear_look_target()
-	art.set_activity(action if inside else "idle",PACE if action=="walk" else 0.)
+	var station:Dictionary=w.hab.pieces.get(p.post.get("station",0),{})
+	var fixture:String=station.get("kind","")
+	# No exposed key plane on a growing rack or a cot. Read the existing
+	# wrist unit there, keeping hands inside the service aisle.
+	if action=="operate" and (fixture in ["greenhouse","clinic"] or (fixture=="workshop" and i==1)):
+		action="inspect"
+	art.set_activity(action if inside or action=="walk" else "idle",speed)
+	_rest[i].station=fixture
 	var focus:=Vector3.INF
 	var cup:MeshInstance3D
 	if inside and action=="seated" and p.post.get("dining",false):
@@ -488,7 +506,7 @@ func _present(i:int,p:Dictionary,action:String,dt:float)->void:
 		if i==2 and p.post.has("cup") and w.hab_view!=null:
 			var table:Dictionary=w.hab_view.animate.get(p.post.station,{})
 			if table.has("table"):cup=table.table.cup_at(p.post.cup)
-	_rest[i].sample(art,p,focus,cup)
+	_rest[i].sample(art,p,focus,cup,dt)
 	if dt==0.:art.reset_physics_interpolation()
 
 func _table()->void:

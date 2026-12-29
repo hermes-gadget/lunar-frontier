@@ -3,6 +3,11 @@ extends RefCounted
 ## of its respirator. A single continuous surface keeps the cheeks smooth
 ## across the seam. Cornea, eyelids, brows and all blink weights stay intact.
 const NAMES:=["Inez","Sam","Noor"]
+# Matches art/crew/unmasked.py (millimetres in bind space).
+const SPAN:=[24.6,27.5,22.6]
+const HEIGHT:=[1.,1.21,.89]
+const SLOPE:=[-.052,.018,-.024]
+const SMILE:=[3.64,1.94,2.83]
 static var _faces:={}
 var _slot:int
 var _nasal:float
@@ -18,23 +23,51 @@ func fit(rig:Skeleton3D,slot:int)->void:
 		for j in face.mesh.get_surface_count():
 			var arrays:=face.mesh.surface_get_arrays(j)
 			var mat:StandardMaterial3D=face.mesh.surface_get_material(j)
+			# The short hood fringe is entirely replaced on the pressure
+			# deck. Its strands formerly crossed the unmasked forehead.
+			if mat.resource_name.ends_with("Base") or mat.resource_name.ends_with("Strand"):continue
+			if mat.resource_name=="LF_Suit_Cornea":
+				var uvs:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+				var centre:=Vector2((slot+.5)*320./1024.,1696./2048.)
+				for i in uvs.size():uvs[i]=centre.lerp(uvs[i],.914)
+				arrays[Mesh.ARRAY_TEX_UV]=uvs
 			if mat.resource_name=="LF_Suit_Complexion":
 				_continue(arrays,rig.find_bone(&"Head"))
 				mat=mat.duplicate()
-				mat.vertex_color_use_as_albedo=true
-				mat.vertex_color_is_srgb=true
+				mat.albedo_texture=load("res://assets/crew/unmasked.png")
+				mat.normal_texture=load("res://assets/crew/unmasked_n.png")
+				mat.normal_enabled=true
+				mat.normal_scale=.58
+				mat.albedo_color=Color("f1edec")
+				mat.roughness_texture=mat.albedo_texture
+				mat.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+				mat.roughness=1.
+				mat.metallic_specular=.26
+				mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-			result.surface_set_material(j,mat)
+			result.surface_set_material(result.get_surface_count()-1,mat)
 		_faces[slot]=result
 	face.mesh=_faces[slot]
 
 func _nose(r:float,y:float)->float:
 	var a:=r/_nasal
-	var bridge:=10.1*exp(-pow(a/11.,2)-pow((y-1668.)/30.,2))
-	var tip:=13.8*exp(-pow(a/11.,2)-pow((y-1655.)/10.8,2))
-	var wings:=11.6*exp(-pow((a-12.)/6.7,2)-pow((y-1650.)/6.8,2))
-	var septum:=4.8*exp(-pow(a/4.5,2)-pow((y-1646.)/6.,2))
-	return bridge+tip+wings+septum
+	var bridge:float=[9.6,7.7,10.8][_slot]*exp(-pow(a/11.,2)-pow((y-1668.)/30.,2))
+	var tip:float=[10.6,11.5,9.7][_slot]*exp(-pow(a/11.,2)-pow((y-1655.)/10.8,2))
+	var wings:=7.6*exp(-pow((a-12.)/6.7,2)-pow((y-1650.)/6.8,2))
+	var septum:=3.7*exp(-pow(a/4.5,2)-pow((y-1646.)/6.,2))
+	var hollow:=1.84*exp(-pow((a-8.5)/3.1,2)-pow((y-1646.)/2.5,2))
+	return bridge+tip+wings+septum-hollow
+
+func _uv(x:float,y:float)->Vector2:
+	return Vector2(.5+x/188.,(_slot+(1762.-y)/244.)/3.)
+
+func _cheek(r:float,y:float)->float:
+	var arch:float=[5.8,4.9,7.3][_slot]
+	var hollow:float=[1.4,.7,2.9][_slot]
+	var cheek:=arch*exp(-pow((r-40.)/24.,2)-pow((y-1668.)/21.,2))
+	var fold:=r-(17.*_nasal+.374*(1645.-y)-.003*pow(1632.-y,2))
+	cheek-=1.18*exp(-pow(fold/3.8,2)-pow((y-1631.)/16.,2))
+	return cheek-hollow*exp(-pow((r-47.)/18.,2)-pow((y-1618.)/23.,2))
 
 func _continue(a:Array,head:int)->void:
 	var v:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
@@ -42,19 +75,21 @@ func _continue(a:Array,head:int)->void:
 	var bone:PackedInt32Array=a[Mesh.ARRAY_BONES]
 	var weight:PackedFloat32Array=a[Mesh.ARRAY_WEIGHTS]
 	var triangles:PackedInt32Array=a[Mesh.ARRAY_INDEX]
-	var color:=PackedColorArray()
-	color.resize(v.size())
-	color.fill(Color.WHITE)
 	var edge:={}
+	var left:Array[int]=[]
+	var right:Array[int]=[]
 	for i in v.size():
 		var p:=v[i]*1000.
 		var y:=p.y
 		var r:=absf(p.x)
 		var x:=roundi(p.x*100.)
+		if p.x<=-85.95:left.append(i)
+		if p.x>=85.95:right.append(i)
 		if not edge.has(x) or y<v[edge[x]].y*1000.:edge[x]=i
 		# Unfold the edge that used to turn inward under the mask.
 		var theta:=sqrt(maxf(.0001,1.-pow(r/86.,2)))
-		var cheek:=6.*exp(-pow((r-40.)/24.,2)-pow((y-1668.)/21.,2))
+		var cheek:=_cheek(r,y)
+		uv[i]=_uv(p.x,y)
 		var depth:=(114.+.13*(y-1646.))*theta+cheek+_nose(r,y)
 		if y<1715.:
 			var fade:=maxf(smoothstep(1687.,1667.,y),smoothstep(21.,10.,r)*smoothstep(1715.,1694.,y))
@@ -62,10 +97,16 @@ func _continue(a:Array,head:int)->void:
 		elif y>1730.:
 			p.z=lerpf(p.z,-(114.-(y-1730.)*.28)*theta,smoothstep(1730.,1745.,y))
 			var tuck:=smoothstep(1735.,1748.,y)
-			p.z+=25.*tuck
-			p.x*=1.-.18*tuck
+			p.z+=6.*tuck
+			p.x*=1.-.08*tuck
 			p.y+=(y-1730.)*.58
+		# A cheek continues smoothly into the temporal plane. The
+		# imported edge previously turned under the respirator gasket.
+		p.z=lerpf(p.z,-depth,smoothstep(68.,86.,r))
+		p.y+=8.4*smoothstep(1686.,1647.,y)
 		v[i]=p*.001
+	left.sort_custom(func(a0:int,b0:int)->bool:return v[a0].y<v[b0].y)
+	right.sort_custom(func(a0:int,b0:int)->bool:return v[a0].y<v[b0].y)
 	var columns:=edge.keys()
 	columns.sort()
 	var last:=[]
@@ -73,66 +114,85 @@ func _continue(a:Array,head:int)->void:
 	# Height, width at the angle of the jaw, depth of the mouth or chin.
 	# The closed lip line follows each subject's own slight smile.
 	for row in [
-		[1641.,85.,113.],[1638.,84.,112.],[1634.,83.,111.4],[1630.,82.,111.],[1626.,81.,111.],
+		[1639.7,85.8,113.2],[1638.,85.5,113.],[1634.,84.7,112.6],[1630.,83.5,112.4],[1626.,81.6,112.1],
 		[1623.,80.,111.7],[1621.,79.5,112.],[1619.,79.,112.6],[1616.,78.,112.4],
 		[1615.,77.8,112.5],[1614.,77.5,112.5],[1611.,77.,112.3],[1608.,76.,111.4],
 		[1604.,74.,109.],[1600.,71.,108.],[1596.,68.,108.],[1591.,63.,107.],
-		[1586.,55.,104.],[1582.,45.,100.],[1578.,32.,93.],[1575.,22.,82.],[1572.,9.,64.]
+		[1586.,56.,104.],[1582.,47.,101.],[1578.,39.,96.],[1575.,30.,86.],[1572.,17.,71.]
 	]:
 		var next:=[]
 		for key in columns:
 			var y:float=row[0]
 			var width:float=row[1]+_shape*smoothstep(1646.,1591.,y)
+			width-=4.6*exp(-pow((y-1612.)/18.,2))
 			var t:float=key/8600.
 			var x:=t*width
 			var r:=absf(x)
 			var angle:=sqrt(maxf(.0001,1.-t*t))
 			var depth:float=row[2]*angle+_nose(r,y)
-			depth+=3.7*exp(-pow((r-44.)/24.,2)-pow((y-1668.)/23.,2))
-			depth+=4.1*exp(-pow(r/37.,2)-pow((y-1592.)/13.,2))
-			var f:=r/(24.*_nasal)
+			depth+=_cheek(r,y)
+			depth+=[3.4,5.8,4.1][_slot]*exp(-pow(r/37.,2)-pow((y-1592.)/13.,2))
+			var f:float=r/SPAN[_slot]
 			var bow:float=exp(-pow((f-.27)/.24,2.))
 			var shape:=smoothstep(1.04,.53,f)
-			var lips:=smoothstep(1.,.86,f)
 			var crease:=smoothstep(1.86,1.,f)*exp(-pow((y-1615.)/15.,2))
-			var shade:=Color.WHITE
 			var roll:=0.
-			var ink:=Color("e4acae")
 			match int(y):
 				1623:roll=1.+.54*bow
 				1621:roll=3.+.66*bow
-				1619:
-					roll=4.15+.62*bow
-					shade=shade.lerp(ink,lips)
-				1616:
-					roll=2.94
-					shade=shade.lerp(ink.darkened(.15),lips)
-				1615:
-					roll=1.86
-					shade=shade.lerp(Color("7e4a50"),lips)
-				1614:
-					roll=3.04
-					shade=shade.lerp(ink,lips)
-				1611:
-					roll=3.81
-					shade=shade.lerp(Color("f5b9b9"),lips)
+				1619:roll=4.15+.62*bow
+				1616:roll=2.94
+				1615:roll=1.86
+				1614:roll=3.04
+				1611:roll=3.81
 				1608:roll=2.23
-			depth+=roll*shape-1.62*exp(-pow((f-1.)/.31,2))*crease
+			depth+=.72*roll*shape-1.25*exp(-pow((f-1.)/.31,2))*crease
 			depth+=1.28*exp(-pow((r-4.)/3.6,2)-pow((y-1631.)/8.,2))
-			var level:=y+crease*(3.37*minf(f*f,1.)-.039*x+.46*bow)
-			shade=shade.darkened(.106*smoothstep(1628.,1574.,y))
-			if y<1608.:level+=7.*absf(t)*smoothstep(1608.,1578.,y)
+			var level:float=y+crease*(SMILE[_slot]*minf(f*f,1.)+SLOPE[_slot]*x+.46*bow)
+			level+=(y-1615.)*(HEIGHT[_slot]-1.)*crease
+			if y<1608.:level+=6.*t*t*smoothstep(1608.,1578.,y)
 			next.append(v.size())
-			v.append(Vector3(x,level,-depth)*.001)
-			var along:=x+7.*sin(.164*y-.08*x)*smoothstep(1641.,1616.,y)
-			uv.append(Vector2(.5+along/188.,(_slot+(118.-(1641.-y)*.395)/122.)*.25))
-			color.append(shade)
+			v.append(Vector3(x,level+8.4,-depth)*.001)
+			uv.append(_uv(x,level))
 			for j in 4:
 				bone.append(head if not j else 0)
 				weight.append(1. if not j else 0.)
 		for i in columns.size()-1:
 			for j in [next[i],next[i+1],last[i],next[i+1],last[i+1],last[i]]:triangles.append(j)
+		left.push_front(next.front())
+		right.push_front(next.back())
 		last=next
+	# Continue both open edges around the occiput, sharing rim indices
+	# and normals. The old overlapping ellipsoid cut a line down each jaw.
+	assert(left.size()==right.size())
+	var sides:=24
+	var previous:Array[int]=[]
+	for j in left.size():
+		var row:Array[int]=[right[j]]
+		var l:=v[left[j]]*1000.
+		var r:=v[right[j]]*1000.
+		for k in range(1,sides):
+			var fraction:=float(k)/sides
+			var angle:=fraction*PI
+			var at:=r.lerp(l,fraction)
+			var radius:=lerpf(13.,112.,smoothstep(1583.,1646.,at.y-8.4))
+			radius*=1.-.23*smoothstep(1719.,1764.,at.y)
+			at.x=cos(angle)*(r.x-l.x)*.5
+			at.z+=sin(angle)*radius
+			# Continue the temporal skin colour past the pinna. The rear
+			# wash occupies unused space below the chin on the same tile.
+			var wash:=_uv(at.x,1529.+(at.y-1572.)*.16)
+			var outer:=uv[left[j] if fraction>.5 else right[j]]
+			row.append(v.size())
+			v.append(at*.001)
+			uv.append(outer.lerp(wash,smoothstep(0.,.26,sin(angle))))
+			bone.append_array([head,0,0,0])
+			weight.append_array([1.,0.,0.,0.])
+		row.append(left[j])
+		if j:
+			for k in sides:
+				triangles.append_array([previous[k],previous[k+1],row[k],previous[k+1],row[k+1],row[k]])
+		previous=row
 	# Area-weighted normals meet on the shared rim. Recreate tangents from
 	# the portrait UVs once, before sharing the finished mesh across saves.
 	var n:=PackedVector3Array()
@@ -146,15 +206,28 @@ func _continue(a:Array,head:int)->void:
 		n[b]+=normal
 		n[c]+=normal
 	for i in n.size():n[i]=n[i].normalized()
+	# Relax the lateral plane through the denser mask rim. Leave the
+	# nose, lids and weighted blink landmarks exactly where they are.
+	for pass_index in 2:
+		var avg:=n.duplicate()
+		for i in range(0,triangles.size(),3):
+			var a0:=triangles[i]
+			var b:=triangles[i+1]
+			var c:=triangles[i+2]
+			avg[a0]+=n[b]+n[c]
+			avg[b]+=n[a0]+n[c]
+			avg[c]+=n[a0]+n[b]
+		for j in n.size():
+			if absf(v[j].x)>.024 and v[j].y<1.676:
+				n[j]=avg[j].normalized()
 	var tangents:=PackedFloat32Array()
 	for normal in n:
-		var right:=Vector3.RIGHT.slide(normal).normalized()
-		for value in [right.x,right.y,right.z,1.]:tangents.append(value)
+		var tangent:=Vector3.RIGHT.slide(normal).normalized()
+		for value in [tangent.x,tangent.y,tangent.z,1.]:tangents.append(value)
 	a[Mesh.ARRAY_VERTEX]=v
 	a[Mesh.ARRAY_NORMAL]=n
 	a[Mesh.ARRAY_TANGENT]=tangents
 	a[Mesh.ARRAY_TEX_UV]=uv
-	a[Mesh.ARRAY_COLOR]=color
 	a[Mesh.ARRAY_INDEX]=triangles
 	a[Mesh.ARRAY_BONES]=bone
 	a[Mesh.ARRAY_WEIGHTS]=weight

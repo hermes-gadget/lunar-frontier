@@ -122,6 +122,8 @@ func sample(steering: float,brake: float,reverse: bool,enabled: bool,dt := 0.) -
 	_player.seek((amount+1.)*.5*_player.current_animation_length,true)
 	for i in _thumbs.size():
 		var s := (_brake if i<3 else _reverse)*THUMB_KEYS
+		# Ease into the detent without moving either palm off its yoke.
+		s = THUMB_KEYS*smoothstep(0.,1.,s/THUMB_KEYS)
 		var a := mini(floori(s),THUMB_KEYS-1)
 		var from: Quaternion = _rocker[a][i]
 		skeleton.set_bone_pose_rotation(_thumbs[i],from.slerp(_rocker[a+1][i],s-a))

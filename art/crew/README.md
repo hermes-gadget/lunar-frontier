@@ -96,3 +96,43 @@ Run those two commands after Godot has imported the GLB. The visual check needs 
 ## Reusing the arms
 
 The shoulder, forearm, hand and 15 joints per hand are common between the two garments. `gloves.py` supplies both fitted and pressure gloves. `tailoring.sleeve` builds each sleeve. Build first-person meshes from those functions on the original armature, retain `LeftHand` and `RightHand` as wrist pivots, and solve contacts through `kinematics.hands`. The rest wrist positions in Godot metres are (±0.347, 0.889, −0.054). Keep the same UV maps and roles. A first-person camera and tool targets are separate from this third-person controller.
+
+## Frontier close-range pass
+
+The Frontier layer uses the original head's upper face and eyelid tracks, a
+continuous jaw and rear cranium, three new hair silhouettes, a weighted throat
+and a common hand mesh. The latter is taken from the editable local daywear
+source and reduced before runtime. The donor armature is discarded immediately.
+The field, cockpit and body keep their original rigs and imported actions.
+Procedural near fittings attach in bind space. Flight finishes preserve
+the graphics branch's per-tier fabric and equipment shaders.
+
+Generate the new assets from the repository root. The first two scripts
+require NumPy and Pillow. The Blender script takes the existing daywear master
+as input and publishes the reduced pair with all 60 inverse binds. Run the
+NumPy weight fit **once** per Blender export. Use the host's guarded Blender and
+Godot launchers for each engine command on shared machines.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 -B art/crew/unmasked.py
+OPENBLAS_NUM_THREADS=1 python3 -B art/crew/contact_maps.py
+"$CAST/guarded-blender" art/daywear/daywear.blend --python art/crew/deck_hands.py
+OPENBLAS_NUM_THREADS=1 python3 -B art/crew/fit_deck.py
+OPENBLAS_NUM_THREADS=1 python3 -B tests/crew/contact_sweep.py
+```
+
+After a Godot import, run the headless script `res://tests/crew/contacts.gd`.
+For deterministic views, set `LF_CREW_REVIEW` to a writable output directory
+and select a script and views. The Frontier study accepts individual operator
+prefixes or all operators for each angle.
+
+```text
+-s res://tests/crew/frontier_study.gd -- front turn inez_profile sam_back noor_work inez_hands noor_tea sam_stride
+-s res://tests/crew/inspect.gd -- eva chest press plant toe away ground
+```
+
+Inspect the wrist from both sides. The front camera foreshortens the two
+hands. Outdoor Lope alternates a loaded boot for eleven frames and a lunar
+flight phase for eleven frames. The plant, toe and away cameras show those
+different points of the cycle. The NumPy pass skins the actual tread vertices
+at every key, including the rolled toe, independently of studio lighting.

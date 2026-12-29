@@ -2,6 +2,9 @@ extends Node3D
 ## Visual rig for a single specialist. The route follower owns motion and yaw.
 ## Origin is on the sole plane, forward is −Z. Call configure before first use.
 
+const ReaderPose := preload("res://scripts/crew/reader_pose.gd")
+const Gear := preload("res://scripts/crew/eva_equipment.gd")
+const Finish := preload("res://scripts/crew/flight_finish.gd")
 const ASSET := "res://assets/crew/traverse.glb"
 const PROFILES := {
 	&"inez": ["Inez", Color("f56024"), Vector3(1.024, 0.975, 1.0)],
@@ -21,6 +24,8 @@ var player: AnimationPlayer
 var skeleton: Skeleton3D
 var _model: Node3D
 var _layers: Dictionary[StringName, MeshInstance3D] = {}
+var _reader := ReaderPose.new()
+var _equipment: MeshInstance3D
 var _headlights: Array[SpotLight3D] = []
 var _use_lights := false
 var _speed := 0.0
@@ -82,6 +87,10 @@ class Attention:
 			eyes = eyes.lerp(rig.get_bone_global_pose(_eyes[1]).origin, 0.5)
 			var d := authored.inverse() * (aim - eyes).normalized()
 			var down := -0.41 if action == &"idle" else -0.58
+			if action == &"inspect":
+				# Let the eyes finish the glance instead of burying the chin
+				# in the collar while the hands rise toward the display.
+				down = -.28
 			target.x = clampf(asin(clampf(d.y, -1.0, 1.0)) * 0.93, down, 0.32)
 			target.y = clampf(atan2(-d.x, -d.z) * 0.94, -0.78, 0.78)
 		var ease := 1.0 - exp(-10.5 * maxf(0.0, delta))
@@ -175,9 +184,13 @@ func _mount() -> void:
 	for item in skeleton.get_children():
 		if item is MeshInstance3D:
 			_layers[item.name] = item
+			if item.name in EVA:
+				Finish.dress(item,-1)
+	_equipment = Gear.install(_layers[&"Helmet"])
 	for clip in player.get_animation_list():
 		if clip != &"RESET":
 			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_reader.mount(skeleton)
 	_attention = Attention.new()
 	_attention.name = "Attention"
 	_attention.follow = _following
@@ -226,7 +239,9 @@ func _set_trim(color: Color) -> void:
 
 func _refresh() -> void:
 	var callsign: String = PROFILES[specialist][0]
-	_attention.active = inside
+	_reader.indoor = inside
+	_reader.active = activity == &"inspect"
+	_attention.active = inside or _reader.active
 	_attention.action = activity
 	var scale_at_rest: Vector3 = PROFILES[specialist][2]
 	# All operators share the same fixed desk and key plane.
@@ -272,6 +287,8 @@ func _play() -> void:
 	if player.current_animation == selected:
 		return
 	var blend := 0.0 if not player.is_playing() else 0.21
+	if blend > 0.0 and (activity == &"walk" or player.current_animation in [&"Walk", &"Lope"]):
+		blend = .106
 	if activity in [&"crouch", &"seated"] and blend > 0.0:
 		blend = 0.39
 	player.play(selected, blend)

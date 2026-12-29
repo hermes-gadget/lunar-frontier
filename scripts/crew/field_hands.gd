@@ -2,8 +2,9 @@ extends Node3D
 ## Camera-local EVA arms and the folding Echo S14 reader.
 ## The expedition owns input, action outcomes, view mode and simulation time.
 
+const Deck:=preload("res://scripts/frontier/crew/hands.gd")
 const Trim:=preload("res://scripts/crew/suit_trim.gd")
-const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
+const Coatings:=preload("res://scripts/crew/flight_finish.gd")
 const Engineer := preload("res://scripts/actors/eva.gd")
 const Sampler := preload("res://scripts/crew/sampler.gd")
 const ASSET := "res://assets/hands/echo.glb"
@@ -50,6 +51,7 @@ var _wrist := -1
 var _fingers := -1
 var _authored := Quaternion.IDENTITY
 var _rolled := false
+var _palm_twist := 0.
 
 
 ## The two existing animation rigs are subsets of the same anatomical bind
@@ -127,7 +129,6 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 		hide()
 	for item in skeleton.get_children():
 		if item is MeshInstance3D:
-			Coatings.dress(item,_quality)
 			item.visible = item.name != &"SeatHarness"
 			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			item.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -135,6 +136,9 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 			item.extra_cull_margin = 0.80
 			item.layers = (1 | GLOVE_MASK) if item.name in [&"Gauntlets", &"Pressure", &"WorkHands"] else 1
 			if item.name==&"Gauntlets":Trim.apply(item,_quality)
+			if item.name==&"WorkHands" and not item.get_node_or_null(^"DeckHands"):
+				Deck.player(item)
+			Coatings.dress(item,_quality)
 			item.lod_bias = (1.7 if item.name == &"Gauntlets" else 1.0) + 0.6 * _quality
 	_spill.visible = _quality >= 2
 	room(_cabin,true)
@@ -270,13 +274,21 @@ func sample(dt: float, actor: Engineer, building: bool, enabled: bool, motion :=
 	elif activity in [&"Poise", &"Cabin", &"Build"]:
 		advance *= amount
 	player.advance(advance)
-	if _cabin and activity not in [&"Grab",&"Reach"]:
+	# Unroll into a grasp over the same interval as the reach blend.
+	# Previously the entire 27.5 degree cabin correction disappeared in
+	# one frame, then snapped back during release.
+	var twist := -.48 if _cabin and activity not in [&"Grab",&"Reach"] else 0.
+	if not _cabin or resume or amount<.05:
+		_palm_twist=twist
+	else:
+		_palm_twist=move_toward(_palm_twist,twist,delta*4.3)
+	if _cabin and _palm_twist!=0.:
 		# The unencumbered hand rolls inward off the EVA guard. Apply once
 		# after sampling so this is stable even when view motion is disabled.
 		_authored=skeleton.get_bone_pose_rotation(_wrist)
 		var parent:=skeleton.get_bone_global_pose(skeleton.get_bone_parent(_wrist))
 		var axis:=skeleton.get_bone_global_pose(_fingers).origin-skeleton.get_bone_global_pose(_wrist).origin
-		var roll:=Quaternion((parent.basis.inverse()*axis).normalized(),-.48)
+		var roll:=Quaternion((parent.basis.inverse()*axis).normalized(),_palm_twist)
 		skeleton.set_bone_pose_rotation(_wrist,roll*_authored)
 		_rolled=true
 	_remaining = maxf(0.0, _remaining - delta)

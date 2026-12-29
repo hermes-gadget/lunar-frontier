@@ -32,6 +32,7 @@ class Leg:
 	var imprint := Vector3.ZERO
 	var lock := false
 	var lift := 0.
+	var toe_roll := 0.
 
 var rig: Skeleton3D
 var legs: Array[Leg] = []
@@ -91,6 +92,7 @@ func setup(actor: Engineer, camera: Camera3D, quality := 2) -> void:
 			mesh.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 			mesh.layers=1 | 8
 			mesh.extra_cull_margin=.67
+		Hands.Deck.player(_outline.get_node("WorkHands") as MeshInstance3D)
 		_uniform=Hands.day_layer(_shadow,"DayShift",rig)
 		_uniform.hide()
 		_leg_bones=_mapping(rig)
@@ -364,6 +366,9 @@ func _position_foot(leg: Leg, stride: float, direction: Vector3, weight: float, 
 	var swing := weight*flex*(.058+.047*run)*(.58+.42*motion)*(1.-.78*grade)
 	var tilt := -.127*sin(arc*TAU)*weight*motion*(1.-.79*grade)
 	leg.lift = lerpf(swing,.071+.044*leg.side*motion,floating)
+	# Let the toe hinge unload on push-off. Fade before ground contact
+	# and in flight, where the entire boot hangs from the ankle.
+	leg.toe_roll=maxf(0.,-tilt)*.81*smoothstep(.009,.041,leg.lift)*(1.-floating)
 	tilt = lerpf(tilt,-.19*leg.side*motion,floating)
 	var slope := Basis(Quaternion(Vector3.UP,floor_plane.normal))
 	var splay := Basis(Vector3.UP,-(.045+.11*fold.x)*leg.side)
@@ -399,3 +404,6 @@ func _pose(leg: Leg, pelvis: Transform3D) -> void:
 	rig.set_bone_pose(leg.lower,thigh.affine_inverse()*shin)
 	rig.set_bone_pose(leg.cap,thigh.affine_inverse()*cap)
 	rig.set_bone_pose(leg.foot,shin.affine_inverse()*boot)
+	var toe:=rig.get_bone_rest(leg.toe)
+	toe.basis=_rest[leg.foot].basis.inverse()*Basis(Vector3.RIGHT,leg.toe_roll)*_rest[leg.toe].basis
+	rig.set_bone_pose(leg.toe,toe)

@@ -14,6 +14,8 @@ var _n:=PackedVector3Array()
 var _c:=PackedColorArray()
 var _i:=PackedInt32Array()
 var _slot:int
+var _far:=PackedInt32Array()
+var _fibre_uv:=PackedVector2Array()
 
 func install(rig:Skeleton3D,slot:int)->BoneAttachment3D:
 	Complexion.new().fit(rig,slot)
@@ -34,26 +36,36 @@ func model(slot:int)->ArrayMesh:
 	_slot=slot
 	var result:=ArrayMesh.new()
 	result.resource_name=["Inez","Sam","Noor"][slot]
-	_nape()
 	_features()
-	_hair()
 	_commit(result)
+	_hair()
+	_commit(result,true)
 	_cast[slot]=result
 	return result
 
-func _commit(mesh:ArrayMesh)->void:
+func _commit(mesh:ArrayMesh,hair:=false)->void:
 	var arrays:=[]
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=_v
 	arrays[Mesh.ARRAY_NORMAL]=_n
 	arrays[Mesh.ARRAY_COLOR]=_c
 	arrays[Mesh.ARRAY_INDEX]=_i
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	if hair:
+		arrays[Mesh.ARRAY_TEX_UV]=_fibre_uv
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{.026:_far})
+	else:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var pigment:=StandardMaterial3D.new()
 	pigment.vertex_color_use_as_albedo=true
 	pigment.vertex_color_is_srgb=true
-	pigment.roughness=.83
-	pigment.metallic_specular=.18
+	pigment.roughness=.69 if hair else .68
+	pigment.metallic_specular=.21 if hair else .23
+	if hair:
+		pigment.albedo_texture=load("res://assets/crew/traverse_thread_grain.png")
+		pigment.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		pigment.rim_enabled=true
+		pigment.rim=.13
+		pigment.rim_tint=.85
 	mesh.surface_set_material(mesh.get_surface_count()-1,pigment)
 	_v=PackedVector3Array()
 	_n=PackedVector3Array()
@@ -80,20 +92,6 @@ func _finish(start:int,cols:int,rows:int)->void:
 			var across:=_v[a+(x+1)%cols]-_v[a+posmod(x-1,cols)]
 			var rise:=_v[a+x+(cols if y<rows-1 else 0)]-_v[a+x-(cols if y else 0)]
 			_n[a+x]=rise.cross(across).normalized()
-
-func _nape()->void:
-	var root:=_v.size()
-	var tint:Color=PIGMENT[_slot]
-	var rows:=[[1570.,8.,33.],[1575.,29.,61.],[1580.,43.,72.],[1588.,57.,83.],[1596.,68.,89.],[1604.,74.,94.],[1612.,77.,97.],[1624.,81.,102.],[1634.,83.,105.],[1646.,86.,109.],[1659.,86.,110.],[1680.,86.,112.],[1711.,87.,112.],[1733.,87.,102.],[1753.,81.,98.]]
-	for row in rows:
-		for k in 40:
-			var angle:=TAU*k/40.
-			var width:float=row[1]+[0.,3.,-3.][_slot]*smoothstep(1646.,1591.,row[0])
-			var depth:float=-cos(angle)*(row[2] if cos(angle)<0. else 19.)
-			var shade:=.10+.13*smoothstep(1618.,1575.,row[0])
-			shade+=.14*smoothstep(1590.,1635.,row[0])*smoothstep(0.,95.,depth)
-			_add(Vector3(width*sin(angle),row[0],depth),tint.darkened(shade))
-	_finish(root,40,rows.size())
 
 func _oval(at:Vector3,r:Vector3,tint:Color,rot:=Basis.IDENTITY,n:=14)->void:
 	var start:=_v.size()
@@ -152,9 +150,7 @@ func _receiver(ear:Vector3)->void:
 
 func _features()->void:
 	var tint:Color=PIGMENT[_slot]
-	var wide:float=[1.,1.11,.95][_slot]
 	for s in [-1.,1.]:
-		_oval(Vector3(8.5*wide*s,1646.,-126.9),Vector3(3.4,1.7,2.3),tint.darkened(.66),Basis(Vector3.BACK,s*.27),12)
 		var ear:=Vector3(86.*s,1660,1.)
 		_ear_profile(ear,s,[
 			[.12,6.,tint.darkened(.42)],[.34,6.2,tint.darkened(.31)],
@@ -170,8 +166,8 @@ func _hair()->void:
 	var dark:Color=HAIR[_slot]
 	var shine:Color=STRAND[_slot]
 	var root:=_v.size()
-	var count:=142
-	var rows:=39
+	var count:=120
+	var rows:=33
 	var curls:=_slot==1
 	var twist:=.38 if _slot==2 else -.2
 	# Cropped at the temples, feathered into the existing fringe. Vary the
@@ -182,7 +178,9 @@ func _hair()->void:
 			var theta:=TAU*k/count
 			var face:=cos(theta)
 			var hairline:=lerpf(1596.,1740.,smoothstep(-.46,.81,face))
-			if _slot==2:hairline-=maxf(face,0.)*12.*sin(theta*4.)
+			if curls:hairline-=4.*maxf(face,0.)
+			if _slot==0:hairline-=10.*sin(3.*theta+.1)*maxf(face,0.)
+			if _slot==2:hairline-=maxf(face,0.)*8.*sin(theta*4.)
 			hairline-=23.*exp(-pow((face-.31)/.135,2))
 			hairline+=1.7*sin(11.*theta)+3.4*sin(5.*theta)+6.*sin(2.*theta)*twist
 			var phi:=lerpf(asin(clampf((hairline-1690.)/127.,-1.,1.)),1.565,t)
@@ -193,17 +191,39 @@ func _hair()->void:
 			var y:=1690.+127.*sin(phi)
 			var z:=-face*(130. if face>0. else 128.)*pressure+2.
 			var pos:=Vector3(x,y,z)
+			# A side part sweeps toward the temple. The short crop breaks
+			# into smaller whorls and is tighter around the ears and nape.
+			var crest:=sin(t*PI)*maxf(face,0.)
+			var volume:=Vector3(sin(theta)*cos(phi),sin(phi),-face*cos(phi))
+			if curls:
+				var rosette:=sin(16.*theta+2.*sin(23.*t))*sin(28.*t+2.*sin(theta*8.))
+				pos+=volume*(4.4*rosette+6.6*smoothstep(.14,.46,t)-4.*smoothstep(.26,.0,t))
+			else:
+				var part:float=.28 if _slot==0 else -.39
+				pos+=volume*crest*(7.4+4.3*cos(4.*theta+2.*t)-8.*exp(-pow((wrapf(theta-part+.19*t,-PI,PI))/.091,2.)))
+				pos.x+=crest*(-9. if _slot==0 else 13.)
 			pos.x+=5.2*sin(PI*t)*face*twist
 			pos.y+=1.3*sin(17.*theta+37.*t)*sin(10.*theta-23.*t)
 			pos.y+=rib*1.35*sin(phi)
-			if j==0:pos.z+=13.*maxf(face,0.)
+			var tuck:=smoothstep(.112,.0,t)
+			pos.z+=16.*maxf(face,0.)*tuck
+			pos.x*=1.-.074*tuck
 			# Follow groups of strands from root to crown. Avoid bright,
 			# isolated points as the operator looks down at the wrist unit.
 			var lock:=.5+.5*cos(13.*theta+twist*17.*t+sin(theta*3.))
 			var fleck:=clampf((rib+.86)*.17+.22*lock,.0,.82)
 			var roots:=smoothstep(.29,0.,t)
-			_add(pos,dark.lerp(shine,fleck*(1.-.48*roots)).darkened(.10*roots))
+			_add(pos,dark.lerp(shine,fleck*(1.-.48*roots)).darkened(.10*roots).lightened(.034))
+			_fibre_uv.append(Vector2(float(k)*12./count+t*twist*2.4,t*4.))
 	_finish(root,count,rows)
+	# Drop every second scalp ring at distance. Keep the actual part,
+	# sideburns and knot while dropping individual locks completely.
+	for j in range(0,rows-1,2):
+		for k in range(0,count,2):
+			var a:=root+j*count+k
+			var b:=root+j*count+(k+2)%count
+			_far.append_array([a,b,a+count*2,b,b+count*2,a+count*2])
+	var first:=_i.size()
 	if not curls:
 		var high:=_slot==2
 		var bundle:=Vector3(2.,1777.,108.) if high else Vector3(1.,1655.,113.)
@@ -216,5 +236,44 @@ func _hair()->void:
 			var radial:=Vector3(cos(a),sin(a),0.)
 			_oval(bundle+axis*radial*38.,Vector3(15.,10.,34.),dark.lerp(shine,.25+.21*cos(i*29.)),axis*Basis(Vector3.BACK,a+.31),12)
 		for s in [-1.,1.]:
-			var base:=Vector3(81.*s,1708.,-47.)
-			_oval(base,Vector3(9.,36.,17.),dark,Basis(Vector3.RIGHT,.21*s))
+			var base:=Vector3(81.*s,1708.,-41.)
+			_oval(base,Vector3(7.,29.,14.),dark,Basis(Vector3.RIGHT,.21*s))
+
+	_far.append_array(_i.slice(first))
+	# Project the knot along its axis. Crown lock strands have their own
+	# flow coordinates below, independent of the shell's UV seam.
+	for i in range(_fibre_uv.size(),_v.size()):
+		var p:=_v[i]
+		_fibre_uv.append(Vector2(p.x+p.z*.38,p.y)/.046)
+	var groups:=72 if curls else 49
+	for k in groups:
+		var phase:=TAU*(k+.19*sin(k*2.7))/groups
+		var length:=.44+.17*sin(3.72*k)
+		var start:=.009+.06*absf(cos(k*1.56)) if not curls else .006+.34*fposmod(k*.381,1.)
+		var turn:=.084 if curls else (.48 if _slot==2 else -.29)
+		var hue:=dark.lerp(shine,.33+.19*cos(17.*k)).lightened(.033)
+		var base:=_v.size()
+		var steps:=15
+		for j in steps:
+			var t:=float(j)/(steps-1)
+			var row:=clampf(start+t*length,0.,.94)*(rows-1)
+			var angle:=phase+turn*t+.034*sin(6.*t+phase)
+			if curls:angle+=.059*cos(6.*t+phase)
+			var f:=fposmod(angle/TAU,1.)*count
+			var a:=root+floori(row)*count+floori(f)
+			var b:=root+floori(row)*count+(floori(f)+1)%count
+			var p:=_v[a].lerp(_v[b],f-floorf(f))
+			var q:=_v[a+count].lerp(_v[b+count],f-floorf(f))
+			var point:=p.lerp(q,row-floorf(row))*1000.
+			var normal:=_n[a].lerp(_n[b],f-floorf(f)).normalized()
+			var tangent:=Vector3(cos(angle),0.,sin(angle)).slide(normal).normalized()
+			var arch:=sin(PI*t)
+			var radius:=(8.1 if curls else 9.2)*(.09+.91*arch)
+			var lift:=(4.2 if curls else 3.6)*arch-4.3
+			for edge in 6:
+				var polar:=TAU*edge/6.
+				var direction:=normal*cos(polar)+tangent*sin(polar)
+				var tint:=hue.darkened(.31*(1.-cos(polar)))
+				_add(point+normal*lift+(direction-.48*normal*cos(polar))*radius,tint,direction)
+				_fibre_uv.append(Vector2(edge*.16,t*1.6))
+		_lace(base,6,steps)

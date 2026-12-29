@@ -45,6 +45,17 @@ func run():
 	await physics_frame
 	bind(lower._outline,hands.skeleton,"WorkHands")
 	bind(lower._outline,lower.rig,"DayShift")
+	var pair:=hands.skeleton.get_node("WorkHands/DeckHands") as MeshInstance3D
+	var shadow:=lower._outline.get_node("WorkHands/DeckHands") as MeshInstance3D
+	check(pair.mesh==shadow.mesh,"Camera and real-size cabin shadow share the donor")
+	check(pair.get_layer_mask_value(4),"Interior lamps illuminate the bare camera hands")
+	check(pair.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"No camera shadow")
+	check(shadow.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,"No double skin")
+	check(hands.skeleton.get_bone_count()==47 and Hands.Deck._used.size()==34,"Echo arm subset")
+	for i in Hands.Deck._used:
+		var id:=pair.skin.get_bind_bone(i)
+		check(hands.skeleton.get_bone_name(id)==Hands.Deck._slots[i],"Donor name")
+		check((hands.skeleton.get_bone_global_rest(id)*pair.skin.get_bind_pose(i)).is_equal_approx(Transform3D.IDENTITY),"Donor rest")
 	for indoor in [true,false,true]:
 		actor.comfortable=indoor
 		hands.room(indoor,true)
@@ -53,6 +64,8 @@ func run():
 			hands.sample(.02,actor,false,true,0.)
 			lower.sample(.02,true,indoor)
 			check(hands.skeleton.get_node("WorkHands").visible==indoor,"settings preserve hand state")
+			check(pair.is_visible_in_tree()==indoor,"Exactly one pair under the active sleeve")
+			check(hands.skeleton.get_node("WorkHands/UnderCuff").is_visible_in_tree()==indoor,"Cuff follows")
 			check(lower._shell.visible!=indoor,"matching trousers")
 			check(lower._shadow.visible==indoor,"matching shadow")
 	hands.sample(0.,actor,false,false)

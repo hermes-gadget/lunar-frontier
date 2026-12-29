@@ -51,6 +51,7 @@ func setup(actor:Engineer,boots:Lower,hands:Hands,lamp:SpotLight3D) -> void:
 func _switch(next:View) -> void:
 	if next==view:return
 	view=next
+	_reader.active=view==View.SURVEY
 	if view==View.OFF:
 		hide()
 		return
@@ -59,6 +60,8 @@ func _switch(next:View) -> void:
 		var item:=_layers[key]
 		item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if full else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		item.layers=1 if full else CASTER
+	_equipment.layers=_layers[&"Helmet"].layers
+	_equipment.cast_shadow=_layers[&"Helmet"].cast_shadow
 	if full:
 		player.play(&"Inspect")
 		player.advance(0.)

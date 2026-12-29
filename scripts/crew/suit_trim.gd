@@ -55,6 +55,7 @@ static func _cast(source:MeshInstance3D,boots:bool)->ArrayMesh:
 			_boot(d,side,slot[hand+"Toe"],slot[hand+"Kneecap"])
 		else:
 			_glove(d,side,hand,slot,skin)
+			_flexion(d,hand,side,slot,skin)
 	return d.mesh()
 
 
@@ -141,3 +142,46 @@ static func _boot(d:Service.Drawing,side:float,toe:int,knee:int)->void:
 		for t:float in [-.015,.015]:
 			var stud:=guide+Vector3.UP*t
 			d.rod(stud,stud+Vector3.FORWARD*.004,.0045,Service.NICKEL,6)
+
+
+# Overlapping phalanges would foul the trigger when curled. Each of these
+# saddles is inset from the turn at either end and follows only its own
+# phalanx. The reader, yoke and sampler share identical local coordinates.
+static func _flexion(d:Service.Drawing,hand:String,side:float,slot:Dictionary[String,int],skin:Skin)->void:
+	for digit in ["Index","Middle","Ring","Little","Thumb"]:
+		var stem:=hand+String(digit)
+		d.bind=slot[stem+"2"]
+		var a:=skin.get_bind_pose(d.bind).affine_inverse().origin
+		var b:=skin.get_bind_pose(slot[stem+"3"]).affine_inverse().origin
+		var axis:=a.direction_to(b)
+		var out:=(Vector3.RIGHT*side).slide(axis).normalized()
+		var tangent:=axis.cross(out)
+		var radius:=.0126
+		if digit=="Thumb":
+			radius=.0158
+			out=Vector3(.36*side,.37,-.68).slide(axis).normalized()
+			tangent=axis.cross(out)
+		elif digit=="Little":radius=.0112
+		var at:=a.lerp(b,.41)
+		var arch:=PackedVector3Array()
+		for j in 8:
+			var angle:=lerpf(-.91,.91,j/7.)
+			arch.append(at+(out*cos(angle)+tangent*sin(angle))*radius)
+		d.hose(arch,.0029,Service.GRAPHITE,6)
+		var pad:=at+out*(radius+.002)
+		d.plate(pad,out,axis,Vector3(.013,.010,.003),Service.ALLOY if digit in ["Index","Thumb"] else Service.CLOTH)
+		var line:=pad+out*.0016
+		d.rod(line-tangent*.0043,line+tangent*.0043,.00096,Service.ORANGE if digit=="Thumb" else Service.RUBBER,6)
+	# Reinforced dorsal knuckles. Protect the webbing and leave the
+	# fingertip pad and the original first-segment data tag untouched.
+	d.bind=slot[hand+"Hand"]
+	var wrist:=skin.get_bind_pose(d.bind).affine_inverse().origin
+	var outward:=Vector3.RIGHT*side
+	for j in 4:
+		var p:=wrist+Vector3(.0288*side,-.076-.003*j,-.017-(j-1.5)*.022)
+		d.plate(p,outward,Vector3.UP,Vector3(.016,.023,.005),Service.GRAPHITE)
+		d.plate(p+outward*.0027,outward,Vector3.UP,Vector3(.012,.016,.003),Service.IVORY)
+		var seam:=p+outward*.0041
+		for offset:float in [-.003,.003]:
+			var q:=seam+Vector3.UP*offset
+			d.rod(q+Vector3.FORWARD*.0042,q+Vector3.BACK*.0042,.0008,Service.ALLOY,6)

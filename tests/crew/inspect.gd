@@ -6,6 +6,9 @@ const Art := preload("res://scripts/crew/crew_art.gd")
 const STUDIES := {
 	"eva": [&"idle", false, Vector3(1.29, 1.21, -3.24), Vector3(0, 0.93, 0), 34.0, 0.37],
 	"chest": [&"inspect", false, Vector3(0.57, 1.68, -1.28), Vector3(0, 1.42, -0.16), 41.0, 0.37],
+	"press": [&"inspect", false, Vector3(-.73, 1.778, -1.21), Vector3(0, 1.356, -.29), 32., .15],
+	"plant": [&"walk", false, Vector3(-1.92, .77, 2.63), Vector3(0, .935, 0), 36., .125],
+	"toe": [&"walk", false, Vector3(-1.92, .77, 2.63), Vector3(0, .935, 0), 36., .25],
 	"away": [&"walk", false, Vector3(-2.15, 1.22, 2.5), Vector3(0, 0.923, 0), 36.0, 0.42],
 	"crew": [&"idle", true, Vector3(0, 1.43, -3.55), Vector3(0, 0.964, 0), 34.0, 0.43],
 	"shop": [&"operate", true, Vector3(0.63, 1.53, -1.71), Vector3(0, 1.23, -0.12), 42.0, 0.21],
@@ -124,6 +127,9 @@ func _frame(view: String, directory: String) -> void:
 		person.visible = view == "crew" or i == subject
 		person.position.x = (i - 1) * 0.899 if view == "crew" else 0.0
 		person.set_inside(shot[1])
+		# A study may follow a paused, different clip. Remove that
+		# crossfade before sampling an absolute frame of the chosen take.
+		person.player.stop()
 		person.set_activity(shot[0])
 		if shot[0] == &"idle" and shot[1] and view != "face":
 			person.set_look_target(camera.global_position)
@@ -133,6 +139,7 @@ func _frame(view: String, directory: String) -> void:
 		person.player.advance(0.5)
 		person.player.seek(person.player.current_animation_length * shot[5], true)
 		person.player.pause()
+		person.reset_physics_interpolation()
 	for i in 6:
 		await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()

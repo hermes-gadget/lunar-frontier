@@ -5,6 +5,18 @@ extends SkeletonModifier3D
 const DIAL:=Vector3(-.424,1.035,.004)
 var _portrait:BoneAttachment3D
 var _slot:int
+var station:=""
+var _work:=false
+var _sitting:=false
+var _height:=1.
+var _blend:=0.
+var _spine:int
+const TIPS:=[.021,.023,.021,.019]
+# Exposed keycap / front lip height and reach, relative to the floor
+# marker. See art/interiors/work.py and art/settlement/research.py.
+const SURFACES:={"workbench":Vector2(.919,.516),"lab":Vector2(.915,.519),
+	"observatory":Vector2(.960,.620),"workshop":Vector2(1.007,.696),
+	"crew_wing":Vector2(.921,.501),"control":Vector2(.921,.501)}
 var _dining:=false
 var _when:=0.
 var _time_left:=0.
@@ -20,6 +32,7 @@ func setup(slot:int,joint:BoneAttachment3D)->void:
 	_slot=slot
 	_portrait=joint
 	var rig:=get_skeleton()
+	_spine=rig.find_bone(&"Spine")
 	_head=rig.find_bone(&"Head")
 	_chest=rig.find_bone(&"Chest")
 	for side in ["Left","Right"]:
@@ -37,17 +50,25 @@ func set_down()->void:
 func _exit_tree()->void:
 	set_down()
 
-func sample(art,p:Dictionary,focus:Vector3,cup:MeshInstance3D)->void:
+func sample(art,p:Dictionary,focus:Vector3,cup:MeshInstance3D,dt:=0.)->void:
 	_portrait.visible=art.inside
 	if art.inside:
 		art._layers.Headset.visible=false
 		art._layers.Shade.visible=false
 	_dining=p.post.get("dining",false)
-	active=art.inside and art.activity==&"seated" and (_dining or p.post.get("lounge",false))
+	_sitting=art.activity==&"seated"
+	var bench:bool=art.inside and station in SURFACES and (art.activity==&"operate" or (_sitting and not _dining and not p.post.get("lounge",false)))
+	if bench!=_work:
+		_work=bench
+		_blend=0.
+	_blend=_blend+dt if dt>0. else 1.
+	_height=art._model.scale.y
+	active=bench or (art.inside and _sitting and (_dining or p.post.get("lounge",false)))
 	_when=p.elapsed
 	_time_left=p.timer
 	_focus=focus
-	if active:influence=smoothstep(.24,.86,p.seat)
+	if active:
+		influence=smoothstep(.24,.86,p.seat) if _sitting else smoothstep(0.,.31,_blend)
 	if not active or _slot!=2 or not _dining or not is_instance_valid(cup) or not cup.visible:
 		set_down()
 	elif _cup!=cup:
@@ -126,6 +147,9 @@ func _window(t:float,begin:float,end:float,fade:=.82)->float:
 
 func _process_modification_with_delta(_dt:float)->void:
 	var rig:=get_skeleton()
+	if _work:
+		_bench(rig)
+		return
 	var period:float=[13.8,9.65,16.4][_slot]
 	var t:=fposmod(_when,period)
 	var read:=_window(t,1.44,6.21) if _slot==0 else 0.
@@ -187,3 +211,57 @@ func _process_modification_with_delta(_dt:float)->void:
 		var dial:=rig.get_bone_global_pose(arm)*(rig.get_bone_global_rest(arm).affine_inverse()*DIAL)
 		subject=subject.lerp(dial,read)
 	_gaze(rig,subject,tilt)
+
+
+# Contact reference for both the live pose and the offline regression.
+# Distal joints originate behind the tips. Test all four pads since the
+# little finger can become the low point on a rolled wrist.
+func lowest_pad(rig:Skeleton3D,index:int)->Vector3:
+	var pad:=Vector3.INF
+	for i in 4:
+		var joint:=rig.get_bone_global_pose(_limbs[index][3][i*3+2])
+		var tip:Vector3=joint.origin+joint.basis.y*TIPS[i]-Vector3.UP*.003
+		if tip.y<pad.y:pad=tip
+	return pad
+
+func _bench(rig:Skeleton3D)->void:
+	var desk:Vector2=SURFACES[station]
+	var time:=_when+.43*_slot
+	if not _sitting:
+		# Shift over the toes without displacing pelvis or foot contacts.
+		var spine:=rig.get_bone_global_pose(_spine)
+		_orient(rig,_spine,Basis(Vector3.RIGHT,-.198+.012*sin(time*1.7))*spine.basis)
+	var focus:=Vector3.ZERO
+	for index in 2:
+		var s:=1. if index else -1.
+		var phase:=time*(4.7 if index else 3.23)+2.16*s
+		var tap:=smoothstep(.04,.97,sin(phase))
+		var lift:float=tap*(.019 if _sitting else .035)
+		var contact:=Vector3((.108+.012*cos(.74*phase))*s,desk.x/_height+lift,-desk.y+.014*sin(phase*.56))
+		var curl:=.33+.082*sin(.83*phase)
+		var palm:=Basis.looking_at(Vector3(-.16*s,-.21,-1.),Vector3.UP)
+		# Map down the metacarpals to forward, dorsum to up.
+		var rest:=Basis.looking_at(Vector3(.004*s,-.094,-.021),Vector3.RIGHT*s)
+		var frame:=palm*rest.inverse()
+		var target:=contact+Vector3(.042*s,.097,.129)
+		_arm(rig,index,target,frame,curl)
+		target+=contact-lowest_pad(rig,index)
+		_arm(rig,index,target,frame,curl)
+		# The cuff turns with the forearm instead of relying on a ninety
+		# degree twist in the hand alone. Rotation about the bone keeps
+		# the solved elbow, wrist and pad in their exact locations.
+		var lower:int=_limbs[index][1]
+		var hand:int=_limbs[index][2]
+		var forearm:=rig.get_bone_global_pose(lower)
+		var axis:=forearm.origin.direction_to(rig.get_bone_global_pose(hand).origin)
+		var outward:=forearm.basis*rig.get_bone_global_rest(lower).basis.inverse()*(Vector3.RIGHT*s)
+		var turn:=outward.slide(axis).normalized().signed_angle_to(Vector3.UP.slide(axis).normalized(),axis)
+		_orient(rig,lower,Basis(axis,clampf(turn,-1.18,1.18))*forearm.basis)
+		_orient(rig,hand,frame*rig.get_bone_global_rest(hand).basis)
+		focus+=contact*.5
+	# Follow the work, then glance up at the equipment between presses.
+	var scan:=smoothstep(.31,.92,sin(time*1.08))
+	focus.x+=.113*sin(time*1.27)
+	focus.y+=.226+.206*scan
+	focus.z-=.253
+	_gaze(rig,focus,.036*cos(time*1.13))
