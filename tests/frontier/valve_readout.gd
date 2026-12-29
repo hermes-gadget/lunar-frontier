@@ -64,6 +64,19 @@ func exercise():
 	await wait(70)
 	var valve:Vector3=w.net_view.valve_at(station)
 	verify(valve.is_finite(),"Instrument has a physical valve")
+	# From the back of the station the gauge and hose are out of view.
+	var centre:Vector3=w.net.machines[station].pos+Vector3.UP
+	w.actor.warp(centre+Vector3.BACK*3.6)
+	await wait(75)
+	await face(centre)
+	await wait(10)
+	verify(not w.survival.at_valve(station) and w._target==station,"The back panel can be inspected outside hose reach")
+	verify("Valve on far side" in w.prompt and " m" in w.prompt,"Direct the player to the other side of the station")
+	verify(not w.prompt.begins_with(w.controls.hint("use")+"   "),"Do not advertise an unavailable connection")
+	await inspect_view("01-around",["Valve on far side","Inspect"],["Connect suit"])
+	await tap(KEY_E)
+	verify(w.survival.station==0 and "far side" in v.headline,"An early press repeats the direction and leaves the hose free")
+	v.radio_t=0.
 	# Place a standing engineer two metres from the coupling. The following
 	# camera input and field control checks exercise the real contact survey.
 	w.actor.warp(valve+Vector3.FORWARD*1.9)

@@ -156,11 +156,31 @@ func at_valve(id:int)->bool:
 	var block:Dictionary=w.cast_ray(w.actor.position+Vector3.UP*1.4,point,false)
 	return block.is_empty() or w.hit_id(block)==id
 
+func valve_approach(id:int)->String:
+	if id not in w.net.machines:return "Move within reach of the valve"
+	var m:Dictionary=w.net.machines[id]
+	if m.kind!="oxy_station":return "Move within reach of the valve"
+	if not m.commissioned:return "Station starting"
+	if m.tripped:return "Station tripped"
+	if not m.enabled or id in w.net.held:return "Station paused"
+	var point:Vector3=w.net_view.valve_at(id)
+	if not point.is_finite():return "Approach valve"
+	var feet:Vector3=w.actor.position
+	var distance:=feet.distance_to(point)
+	if distance<=DOCK_REACH:return "Clear the path to the valve"
+	# Compare the actual hose port with the side the engineer can see.
+	var arm:Vector3=(point-m.pos).slide(Vector3.UP).normalized()
+	var facing:float=arm.dot((feet-m.pos).slide(Vector3.UP).normalized())
+	var label:="Valve ahead"
+	if facing<-.55:label="Valve on far side"
+	elif facing<.55:label="Valve on right" if arm.dot(w.camera.global_basis.x)>0. else "Valve on left"
+	return "%s   ·   %.1f m"%[label,distance]
+
 func connect_suit(id:int)->String:
 	if station==id and id!=0:
 		disconnect_suit()
 		return "Suit hose released"
-	if not at_valve(id):return "Move within reach of the valve"
+	if not at_valve(id):return valve_approach(id)
 	if w.pilot.reserve>=w.pilot.capacity()-.01:return "Suit tank full"
 	disconnect_suit()
 	station=id

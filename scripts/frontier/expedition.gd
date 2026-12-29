@@ -899,7 +899,7 @@ func _survey()->void:
 	if _target in works.sites:
 		var site:Dictionary=works.sites[_target]
 		if site.kind=="oxy_station":
-			prompt=controls.hint("use")+"   "+("Connect suit" if survival.at_valve(_target) else "Approach valve")
+			prompt=controls.hint("use")+"   Connect suit" if survival.at_valve(_target) else survival.valve_approach(_target)
 			detail=controls.hint("action")+"   Inspect   ·   "+("Powered" if net.life_reading(_target).online else "Hand generator")
 			return
 		prompt=controls.hint("use")+"   "+works.site_name(_target)
