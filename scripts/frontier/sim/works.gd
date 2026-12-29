@@ -193,6 +193,15 @@ func sources(pos:Vector3,remote:=0)->Array:
 			out.append({"id":p.id,"stock":w.net.machines[p.id].stock})
 	return out
 
+# The catalogue shows what is within reach of the player. A projection
+# can cross the supply boundary even while the player stands still.
+func _stranded_source(stores:Array,missing:Dictionary)->String:
+	for source:Dictionary in sources(w.actor.position):
+		if source.id==1 or stores.any(func(s):return s.id==source.id):continue
+		for item in missing:
+			if source.stock.get(item,0)>0:return source_names[source.id]
+	return ""
+
 func available(pos:Vector3,remote:=0)->Dictionary:
 	var out:={}
 	for source in sources(pos,remote):Supply.add(out,source.stock)
@@ -505,7 +514,12 @@ func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dic
 	if quote.error=="":
 		var stores:=sources(parts[0].pos,remote)
 		quote.receipt=Supply.preview(quote.cost,stores,w.unlimited)
-		if remote and quote.receipt.missing:
+		if not remote and quote.receipt.missing:
+			var source:=_stranded_source(stores,quote.receipt.missing)
+			if not source.is_empty():
+				quote.supply_label="%s beyond %d m"%[source,Supply.RADIUS]
+				quote.shortage="Need %s   ·   Place within %d m of %s"%[w.goods(quote.receipt.missing),Supply.RADIUS,source]
+		elif remote and quote.receipt.missing:
 			# The link is live, but a depot by the antenna can still be
 			# too far from the first piece. Keep the receipt unmodified.
 			if not stores:

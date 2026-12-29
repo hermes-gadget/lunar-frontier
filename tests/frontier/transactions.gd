@@ -30,6 +30,35 @@ func reject(parts:Array,links:Array,problem:String,remote:=0)->void:
 	verify(err.to_lower().contains(problem.to_lower()),"Reject %s · %s"%[problem,err])
 	verify(before==current(),"No partial transaction · "+problem)
 
+func local_reach(depot_id:int)->void:
+	# Build quotes parts at your feet. An anchor can leave that radius
+	# even when you have not moved. Do not count a neighbouring press.
+	var depot:Dictionary=w.net.machines[depot_id]
+	var saved:Dictionary=depot.stock
+	var bag:Dictionary=w.pilot.cargo
+	depot.stock={"frame":18}
+	w.pilot.cargo=works.cards.smelter.cost.duplicate()
+	w.pilot.cargo.erase("frame")
+	var inside:=[piece("smelter",Vector3.LEFT*12.)]
+	var outside:=[piece("smelter",Vector3.LEFT*12.5)]
+	verify(works.available(w.actor.position).get("frame")==18,"Build counts all local frames")
+	var before:=current()
+	var near:Dictionary=works.proposal(inside)
+	var far:Dictionary=works.proposal(outside)
+	if verify(not near.error and not far.error,"Either anchor fits · "+near.error+far.error):
+		verify(near.receipt.missing.is_empty() and not near.has("supply_label"),"At 22 m use the depot without a warning")
+		verify(far.receipt.missing=={"frame":3},"At 22.5 m exclude the depot")
+		var source:="Depot %03d"%depot_id
+		verify(far.get("supply_label","")==source+" beyond 22 m","Identify the source that just left reach")
+		var failure:String=works.place(outside)
+		verify(source in failure and "22 m" in failure and "3" in failure,"Keep item count, range and source on failed placement")
+		verify(before==current(),"A range hint cannot spend or reserve cargo")
+	depot.stock={"wire":6}
+	var unrelated:Dictionary=works.proposal(outside)
+	verify(not unrelated.has("supply_label"),"Do not point to a depot without the missing part")
+	depot.stock=saved
+	w.pilot.cargo=bag
+
 func lines()->void:
 	at(42,15)
 	var parts:=[piece("press"),piece("depot",Vector3.RIGHT*10.)]
@@ -54,6 +83,7 @@ func lines()->void:
 	var start:int=w.next_id
 	if not verify(works.place(parts,0,[belt,cable])=="","Place complete layout"):return
 	verify(w.pilot.cargo.is_empty(),"Exact debit")
+	local_reach(start+1)
 	verify(w.net.links[start+2].path==preview.paths[0],"Installed path matches the projected path")
 	var press:Dictionary=w.net.machines[start]
 	verify(w.net.set_limit(start+1,"ore",60),"Set blueprint receiving limit")
