@@ -9,9 +9,11 @@
 | Field supplies | [Rescue cases](../scripts/frontier/geo/relief_case.gd) hold finite stores. [Morrow and Sable](../scripts/frontier/geo/specimen.gd) use distinct field instruments and distance models. |
 | Pack and help | [Blender assemblies](../art/ui/components.py) supply item art for the backpack and the [new field manual diagrams](../scripts/frontier/ui/manual/systems.gd). |
 
+The [gallery](../assets/audio/radio/survey_gallery.ogg) and [alloy](../assets/audio/radio/survey_alloy.ogg) handovers continue the original Survey operator recording in OpenAI Sound. Each new line has a matching [transcript](../scripts/audio/watch_channel.gd). Both are dry voice takes with a radio filter, shortened pauses and level matching, encoded as mono 44.1 kHz Vorbis.
+
 ## South Pole 2.1
 
-The five Survey calls in `assets/audio/radio/survey_*.ogg` use original scripts and synthetic speech created with OpenAI Sound. The takes were filtered for the radio and levelled before conversion to Ogg Vorbis. [Watch channel](../scripts/audio/watch_channel.gd) contains the matching subtitles. The order diagrams reuse the project’s equipment plates, design contact sheet and material illustrations.
+The original five Survey calls in `assets/audio/radio/survey_*.ogg` use original scripts and synthetic speech created with OpenAI Sound. The takes were filtered for the radio and levelled before conversion to Ogg Vorbis. [Watch channel](../scripts/audio/watch_channel.gd) contains the matching subtitles. The order diagrams reuse the project’s equipment plates, design contact sheet and material illustrations.
 
 ## Expansion 2.0
 

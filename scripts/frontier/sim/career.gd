@@ -10,6 +10,10 @@ const ERAS:=["First Breath","Foundations","Heavy Industry","Water and Air","Conn
 const SHIPMENTS:=[{},{"frame":12,"tiles":8},{"steel":8,"motor":2,"gear":2},
 	{"clean_water":6,"oxygen_pack":3},{"controller":4,"shield":2},{"superalloy":6,"bit":2},
 	{"flight_rack":2,"guidance":1},{},{},{}]
+# Keyed by the completed shipment. Hearth has a separate cabin call.
+# The final two eras use the live launch and docking channel.
+const SHIPMENT_CALLS:={1:"survey_industry",2:"survey_water",3:"survey_settle",
+	4:"survey_gallery",5:"survey_alloy",6:"survey_port"}
 # Keep the first three requests in the original order for open 2.0 saves.
 const SURFACE:=[
 	{"name":"Ridge convoy","cargo":{"steel":20,"chassis":1},
@@ -403,7 +407,7 @@ func review(w:Node)->void:
 			w.welcome_delay=4.
 			w.visor.duration=0.
 		else:
-			var reply:String={2:"survey_industry",3:"survey_water",4:"survey_settle",7:"survey_port"}.get(era,"")
+			var reply:String=SHIPMENT_CALLS.get(era-1,"")
 			if reply!="":w.channel.offer(reply)
 			w.report(name_for(),FOCUS[era])
 		w.milestone.emit("era_"+str(era))

@@ -6,6 +6,8 @@ const LINES:={
 	"survey_industry":"That's the last frame accounted for. You've got clearance for heavy industry.",
 	"survey_water":"We can see your tracks from up here. Time to go looking for ice.",
 	"survey_settle":"We've cleared the next crew for descent.",
+	"survey_gallery":"We've got both stations loud and clear. Take a look at the cave survey.",
+	"survey_alloy":"That alloy passed inspection. We can start on flight hardware.",
 	"survey_port":"The manifests check out. Let's get that spaceport built.",
 	"inez_snipe":"That's a Snipe. We learned to land on those. Check the recorder.",
 	"inez_return":"The kettle just clicked off. I keep listening for that engine.",
