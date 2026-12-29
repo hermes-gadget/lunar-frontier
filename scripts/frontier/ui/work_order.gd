@@ -101,7 +101,12 @@ static func _first_project(b)->void:
 		b.row("valve","Refill your suit","Use the station valve to connect","","Mark valve","","",b.TEXT,{"site":station})
 	var pending:bool=home!=0 and w.hab.seal_stage(home)<4
 	if home:
-		b.row("ramp","Hearth H01","Fit the pressure kit" if pending else "Cycle the lock to enter","","Mark ramp","","",b.TEXT,{"site":home,"pending":pending})
+		var cabin:bool=not pending and w.hab.zone_at(w.actor.position)==home
+		var lock:bool=not pending and not cabin and w.hab.chamber_at(w.actor.position)==home
+		var approach:="Fit the pressure kit" if pending else "Cycle the lock to enter"
+		if cabin:approach="Inside the cabin"
+		elif lock:approach="In the airlock"
+		b.row("ramp","Hearth H01",approach,"","Mark ramp","","",b.TEXT,{"site":home,"pending":pending,"cabin":cabin,"lock":lock})
 		if pending and selected=="hearth":b.row("seal_guide","First air","Liner, regulator and pressure test","","Guide")
 	if not (home and station):return
 	var step:Dictionary=w.survival.home_step(home)
@@ -115,7 +120,9 @@ static func _first_project(b)->void:
 	elif step.stage==2:
 		if step.note!="Testing reserve bank":test="Bank test paused"
 		progress="Bank %d / 60 s"%(floori(step.seconds)-60)
-	b.row("proof",test,step.note,"","Inspect","",progress,b.OKAY if step.proven else b.WARN,{"site":home,"done":step.proven,"pending":pending})
+	var grid:Dictionary=b.LifePanel.circuit(w,home) if not step.proven else {}
+	var proof:String=step.note if step.proven else b.LifePanel.proof_note(step,grid)
+	b.row("proof",test,proof,"","Inspect","",progress,b.OKAY if step.proven else b.WARN,{"site":home,"done":step.proven,"pending":pending})
 	if step.proven:return
 	for key in ["solar","battery"]:
 		var installed:bool=w.works.count(key)>0
@@ -124,11 +131,31 @@ static func _first_project(b)->void:
 			if installed:note="Compare sunlight at another site"
 			b.row("line/"+key,w.works.cards[key].name,note,"","Add array" if installed else "Build","","",b.TEXT,{"machine":key})
 	var estimate:Dictionary=w.works.service_cost(home,station)
-	b.row("hose","Water hose","Station to Hearth   ·   1 harness / 24 m","","Connect","","",b.TEXT,{"quote":estimate.cable})
-	b.row("power","Power leads","Join both buildings, array and bank","","Connect","","",b.TEXT,{"quote":estimate.wire})
+	var hose:Dictionary={}
+	for line:Dictionary in w.net._receivers.get(home,[]):
+		if line.a==station and line.kind=="pipe" and line.filter in ["","water"]:
+			hose=line
+			break
+	if hose:
+		var state:String=b.LifePanel.hose_state(w,hose)
+		var advice:="Station %03d to Hearth %03d. %s."%[station,home,state]
+		if not hose.enabled:advice+=" Enable the line at the terminal."
+		elif hose.get("water_share",-1)==0:advice+=" Open the valve at the station."
+		elif hose.head<0.:advice+=" Keep the rise under 12 m."
+		else:advice+=" Powered ice melts every 30 s."
+		b.row("hose","Water hose",state,advice,"Inspect","","Linked" if hose.enabled else "Off",b.TEXT,{"quote":estimate.cable,"site":station,"hose":hose.id,"done":hose.enabled})
+	else:
+		b.row("hose","Water hose","Station to Hearth   ·   1 harness / 24 m","","Connect","","",b.TEXT,{"quote":estimate.cable})
+	# Check the actual circuit. The closest array in the cost estimate
+	# might be a new, unconnected one at a different site.
+	var linked:bool=grid.source and grid.bank and grid.id==w.net.machines.get(station,{}).get("bus",0)
+	if linked:
+		b.row("power","Power leads",grid.label,grid.note,"Forecast","","Linked",b.TEXT,{"quote":0,"site":home,"grid":grid.id,"done":true})
+	else:
+		b.row("power","Power leads","Join both buildings, array and bank","","Connect","","",b.TEXT,{"quote":estimate.wire})
 	for part in ["cable","wire"]:
 		var have:int=w.pilot.cargo.get(part,0)
-		var need:int=estimate[part]
+		var need:int=0 if linked and part=="wire" else estimate[part]
 		var display:="%d / ~%d"%[have,need] if need>0 else "%d held"%have
 		b.row("part/"+part,w.item(part),"Check the projection for final cost","","Recipe","",display,b.OKAY if need>0 and have>=need else b.TEXT,{"part":part,"quote":need})
 
@@ -242,6 +269,20 @@ static func invoke(b,id:String)->bool:
 		w.focus={}
 		w.scan()
 	elif id in ["hose","power"]:
+		var detail:Dictionary=b.current().details
+		if detail.has("grid"):
+			b.LifePanel.forecast(b,detail.site,detail.grid)
+			return true
+		if detail.has("hose"):
+			var line:Dictionary=w.net.links.get(detail.hose,{})
+			if line.get("a",0)!=detail.site:
+				b.tip("Hose changed   ·   Check the connection")
+				return true
+			b.child("life",{"id":detail.site})
+			var target:String="valve/"+str(line.id) if line.get("water_share",-1)==0 else "water"
+			for i in b.rows.size():
+				if b.rows[i].id==target:b.choose(i);break
+			return true
 		b.close()
 		w.work.select("link","pipe" if id=="hose" else "power")
 	elif id=="valve":
@@ -435,7 +476,13 @@ static func _intro(b,r:Rect2)->void:
 					advice="Use the ramp console to fit the liner and regulator. Admit the cartridge, then wait for the seal test."
 				else:
 					title="Enter your home"
-					advice="Walk up the ramp and open the outer hatch. Cycle again inside the lock, then step into the cabin."
+					advice="Line up between the rails at the foot of the ramp. Open the outer hatch, cycle the lock and enter the cabin."
+					if selected.details.get("cabin",false):
+						title="Inside Hearth"
+						advice="The cabin is breathable. Mark the ramp to find your way home after your next trip." if w.actor.comfortable else "Use the ramp marker to find your way home after your next trip."
+					elif selected.details.get("lock",false):
+						title="In the airlock"
+						advice="Use the airlock controls to cycle the doors. Walk through the open hatch once the cycle finishes."
 			"line/solar":
 				title="Supply power"
 				advice="Check the sunlight forecast in the preview. Run power leads from high ground to both buildings and the bank."
@@ -446,9 +493,15 @@ static func _intro(b,r:Rect2)->void:
 				title="Connect the water line"
 				advice="Start outside at the station outlet. Finish at Hearth’s inlet. One harness per 24 m, up to 12 m rise."
 				if w.actor.comfortable:advice="Exit the airlock before selecting Connect. Start at the station outlet, then aim at Hearth’s inlet. One harness per 24 m."
+				if selected.details.has("hose"):
+					title="Water line   ·   %03d"%selected.details.hose
+					advice=selected.description
 			"power","part/wire":
 				title="Power both buildings"
 				advice="Run leads from the array to the station, Hearth and bank. One wire per 60 m. Preview for exact cost."
+				if selected.details.has("grid"):
+					title=selected.note
+					advice=selected.description
 			"proof":
 				preview="hearth"
 				title=selected.name
@@ -640,11 +693,15 @@ static func draw(b)->void:
 			# These service rows share the same narrow pitch at maximum scale.
 			# Keep the span price and next action visible beside the label.
 			match e.id:
-				"hose":row_title="Water hose   ·   1 harness / 24 m"
-				"power":row_title="Power leads   ·   Link both sites"
+				"hose":row_title="Water hose" if e.details.has("hose") else "Water hose   ·   1 harness / 24 m"
+				"power":row_title="Power   ·   Grid %03d"%e.details.grid if e.details.has("grid") else "Power leads   ·   Link both sites"
 				"line/solar":row_title="Sundial array   ·   4.6 kW peak"
 				"line/battery":row_title="Reserve bank   ·   Charge for test"
-				"ramp":row_title="Hearth   ·   "+("Fit pressure kit" if e.details.pending else "Cycle airlock")
+				"ramp":
+					var label:="Fit pressure kit" if e.details.pending else "Cycle airlock"
+					if e.details.get("cabin",false):label="Inside cabin"
+					elif e.details.get("lock",false):label="In airlock"
+					row_title="Hearth   ·   "+label
 				"proof":
 					if e.name=="Waiting for service" or e.name=="Bank test paused":
 						row_title=e.note if b.measure(e.note,19,b.strong)<=available else e.name

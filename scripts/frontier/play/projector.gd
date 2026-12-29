@@ -35,6 +35,7 @@ const FirstLine:=preload("res://scripts/frontier/sim/first_line.gd")
 var _port_grace:=0.
 var _held_terminal:=0
 var _port_aim:=Vector3.ZERO
+var _source_hits:=0
 var start:=0
 var via:=[]
 var _support:=Vector3.INF
@@ -156,6 +157,7 @@ func cancel(exit_mast:=true)->void:
 	anchor.clear()
 	start=0
 	_held_terminal=0
+	_source_hits=0
 	_port_grace=0.
 	via=[]
 	_support=Vector3.INF
@@ -191,7 +193,9 @@ func back_action()->String:
 
 func undo_step()->bool:
 	if not via.is_empty():via.pop_back()
-	elif start:start=0
+	elif start:
+		start=0
+		_source_hits=0
 	elif not anchor.is_empty():anchor.clear()
 	elif locked:
 		locked=false
@@ -389,6 +393,7 @@ func _aim()->void:
 		Operator.project(self)
 		return
 	if not locked and ((_last_ray.is_empty() and not bay and not apron) or (mast and at.distance_to(w.works.sites[mast].pos)>42.)):
+		_source_hits=0
 		problem="Aim at a reachable surface"
 		title=problem
 		return
@@ -575,9 +580,24 @@ func _earth_preview()->void:
 func hose_inside()->bool:
 	return tool=="link" and kind=="pipe" and not start and not mast and not w.sandbox and w.career.era==0 and w.actor.comfortable
 
+func _power_aim_hint()->String:
+	var hint:="Walk around for a clear angle. Your start stays selected."
+	var pin:Variant=w.pilot.pin.get("site",w.pilot.pin.get("id"))
+	if not pin is int or pin==start or pin not in w.works.sites or pin not in w.net.machines:return hint
+	# The pin is a landmark only. Validate a separate span without changing
+	# the ray hit, held port or the route that Connect would submit.
+	var span:={"kind":"power","a":start,"b":pin,"tier":tier,"filter":filter,"via":via.duplicate()}
+	if w.works.validate_wire(span)=="":hint+=" Look for the pinned "+port_label(pin)+"."
+	return hint
+
 func _wire_preview()->void:
 	if start and not w.net.machines.has(start):start=0
 	if target not in w.net.machines:target=0
+	# The reticle normally stays on the source immediately after picking it.
+	# Wait for several projection samples before offering early-game help.
+	if kind=="power" and start and target==start and not mast and not w.sandbox and w.career.era<=1:
+		_source_hits+=1
+	else:_source_hits=0
 	if hose_inside():
 		title="Water hose   /   Station outlet"
 		problem="Start outside at the oxygen station."
@@ -619,6 +639,7 @@ func _wire_preview()->void:
 		if target==start:
 			if start in w.works.sites:_boxes.append(w.works.box(w.works.sites[start]))
 			problem="Aim at another power terminal." if power else "Aim at the receiving machine’s input."
+			if _source_hits>=8:problem=_power_aim_hint()
 			return
 		_support=_point+Vector3.UP*waypoint_height()
 		if target:

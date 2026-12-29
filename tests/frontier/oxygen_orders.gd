@@ -165,6 +165,82 @@ func _services()->void:
 	await wait(4)
 	if not verify(is_instance_valid(w),"Restored hose prevents an unearned fatality"):return
 	verify(w.survival.station==station and w.pilot.reserve>=22. and w.pilot.health>0.,"First dispatch after reload supplies oxygen before health loss")
+	await _service_readings(id,station)
+
+func _service_readings(home:int,station:int)->void:
+	# Use the installed sites from the restored campaign. Freeze the clock
+	# between real dispatches so the terrain cannot change the sample.
+	w.set_physics_process(false)
+	w.works.step(20.)
+	w.hab.set_stage(home,4)
+	var b=w.book
+	var net=w.net
+	var panel:int=w.works.nearest("solar",w.actor.position)
+	var bank:int=w.works.nearest("battery",w.actor.position)
+	var cabin:Dictionary=net.machines[home]
+	cabin.life.note="Restore grid power to Hearth"
+	cabin.life.seconds=0.
+	cabin.kw=3.07
+	net.machines[station].kw=.35
+	net.clock=44.
+	net.grid.evaluate(net,.5,0.)
+	b.open("life",{"id":home})
+	verify(b.rows.any(func(e):return e.id=="power" and "Isolated" in e.note and e.verb=="Run cable" and e.aux=="Craft wire"),"An isolated home needs leads, not a sunlight forecast")
+	b.close()
+	var hose:int=w.allocate()
+	var issue:String=net.wire(hose,"pipe",station,home,"water")
+	if not verify(issue=="","Run a water supply · "+issue):return
+	if not verify(net.wire(w.allocate(),"power",bank,home)=="","Wire the reserve first"):return
+	net.machines[bank].charge=.75
+	net.grid.evaluate(net,.5,0.)
+	var storage:Dictionary=b.LifePanel.circuit(w,home)
+	verify(storage.reason=="Storage only" and "Stored" in storage.reserve and cabin.powered,"Stored energy can run the load without live generation")
+	for site in [home,station]:
+		issue=net.wire(w.allocate(),"power",panel,site)
+		if not verify(issue=="","Run a power lead · "+issue):return
+	# A closer but unconnected array must not override the working circuit.
+	var spare:int=w.works._install({"kind":"solar","pos":cabin.pos+Vector3.RIGHT*12.,"yaw":0,"color":0})
+	w.actor.warp(net.machines[spare].pos+Vector3.FORWARD*3.)
+	net.machines[bank].charge=0.
+	net.grid.evaluate(net,.5,0.)
+	var grid:int=cabin.bus
+	if not verify(grid!=net.machines[spare].bus and net.machines[station].bus==grid,"Two distinct grids under test"):return
+	b.open("desk")
+	verify(b.rows.any(func(e):return e.id=="proof" and "Ridge shadow" in e.note and "3.42 kW" in e.note and e.readout=="Pending"),"A shadow explains the deficit without awarding test time")
+	verify(b.rows.any(func(e):return e.id=="power" and e.readout=="Linked" and e.details.grid==grid and "Bank empty" in e.description and e.verb=="Forecast"),"Power leads remain linked while the bank is empty")
+	verify(b.rows.any(func(e):return e.id=="part/wire" and e.details.quote==0 and e.verb=="Recipe"),"An unrelated array adds no wire shortfall")
+	verify(b.rows.any(func(e):return e.id=="hose" and e.readout=="Linked" and e.verb=="Inspect"),"Identify the hose independently of water flow")
+	if not await _activate("row/power"):return
+	if not verify(b.page=="grid" and net.machines.get(int(b.current().get("id",0)),{}).get("bus")==grid,"Orders opens this Hearth’s power forecast before Foundations"):return
+	verify(int(b.rows[0].id)==spare and b.selected>0,"The forecast selects Hearth over a nearer isolated array")
+	b.back()
+	verify(b.page=="desk" and b.current().id=="power","Back restores the connected power row")
+	if not verify(net.water_split(hose,0),"Close an installed valve"):return
+	b.rebuild()
+	verify(b.rows.any(func(e):return e.id=="hose" and e.note=="Valve closed" and e.readout=="Linked"),"A closed valve is distinct from a missing hose")
+	if not await _activate("row/hose"):return
+	verify(b.page=="life" and b.subject()==station and b.current().id=="valve/"+str(hose),"Inspect the closed valve at its source")
+	b.close()
+	b.open("life",{"id":home})
+	verify(b.rows.any(func(e):return e.id=="lead" and e.verb=="Run cable" and e.aux=="Craft wire"),"Connected homes can still extend the circuit or make wire")
+	for i in b.rows.size():
+		if b.rows[i].id=="power":b.choose(i);break
+	verify(b.current().id=="power" and b.current().verb=="Forecast" and "Ridge shadow" in b.current().note,"The power reading explains the shaded circuit")
+	b.accept()
+	verify(b.page=="grid" and net.machines.get(int(b.current().get("id",0)),{}).get("bus")==grid,"Life support opens the same circuit forecast")
+	b.close()
+	cabin.kw=6.
+	net.grid.evaluate(net,.5,1.)
+	var shortfall:Dictionary=b.LifePanel.circuit(w,home)
+	verify(shortfall.reason=="Installed power short" and "4.60 kW peak" in shortfall.note,"Even full sunlight cannot cover an undersized installation")
+	cabin.kw=1.
+	net.grid.evaluate(net,.5,1.)
+	var charging:Dictionary=b.LifePanel.circuit(w,home)
+	verify(charging.reason=="" and "Charging" in charging.reserve and cabin.life.seconds==0.,"Positive surplus reports real charging without changing proof")
+	net.machines[bank].enabled=false
+	net.machines[bank].charge=.75
+	net.grid.evaluate(net,.5,1.)
+	verify(b.LifePanel.circuit(w,home).reserve=="Bank offline","A disconnected breaker keeps stored charge out of the usable reserve")
 
 func exercise()->void:
 	RenderingServer.render_loop_enabled=false

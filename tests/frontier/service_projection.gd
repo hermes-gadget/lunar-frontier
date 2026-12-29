@@ -46,6 +46,7 @@ func outlet()->bool:
 	if not verify(kit.problem=="" and kit.subtitle.contains(w.goods(cost)),"An affordable quote clears shortage"):return false
 	if not verify(s.connect_line(kit._route)=="" and w.pilot.cargo.is_empty(),"Pay the exact endpoint estimate"):return false
 	kit.cancel()
+	_power_aim()
 	w.career.era=3
 	kit.select("link","pipe")
 	kit.target=0
@@ -56,6 +57,57 @@ func outlet()->bool:
 	verify(kit.subtitle.contains(item),"A station still takes harnesses after industrial plumbing unlocks")
 	kit.cancel()
 	return true
+
+func _power_aim()->void:
+	w.pilot.cargo=w.works.cards.battery.cost.duplicate()
+	var bank:=site("battery",at(12.,-34.))
+	if not bank:return
+	var kit=w.work
+	var prior:Dictionary=w.pilot.pin
+	w.pilot.pin=w.works.site_pin(bank)
+	kit.select("link","power")
+	kit.start=home
+	kit.target=home
+	kit._wire_preview()
+	var normal:String=kit.problem
+	verify(normal.contains("another power terminal"),"A fresh cable pick keeps the ordinary prompt")
+	var links:int=w.net.links.size()
+	for i in 10:kit._wire_preview()
+	verify(kit.title.contains(kit.port_label(home)) and kit.problem.contains("Walk around") and kit.problem.contains("stays selected"),"Explain movement with the first terminal held")
+	verify(kit.problem.contains(kit.port_label(bank)),"Identify the compatible pinned bank")
+	verify(kit.start==home and kit.target==home and not kit.can_add_support() and not kit.via and w.net.links.size()==links,"Hint never chooses a terminal, adds a bend or installs cable")
+	for pin in [{},{"id":"frost_0_0"},{"site":home},{"site":w.next_id+10}]:
+		w.pilot.pin=pin
+		kit._wire_preview()
+		verify(kit.problem.contains("Walk around") and not kit.problem.contains("pinned"),"Ignore absent, mineral, source or stale pin")
+	w.pilot.pin={"id":bank,"name":"Bank","pos":w.works.sites[bank].pos}
+	kit._wire_preview()
+	verify(kit.problem.contains(kit.port_label(bank)),"Recognise numeric equipment pins")
+	var bend:Vector3=w.works.sites[bank].pos+Vector3.RIGHT*200.
+	kit.via.append(bend)
+	kit._wire_preview()
+	verify(not kit.problem.contains("pinned") and kit.via==[bend],"An overlong route keeps its bend and omits the invalid suggestion")
+	kit.undo_step()
+	w.pilot.cargo={"wire":1}
+	kit.target=bank
+	kit._wire_preview()
+	verify(not kit.problem and kit._route.a==home and kit._route.b==bank,"Clear angle produces the real cable quote")
+	var span:Dictionary=kit._route.duplicate(true)
+	kit.target=home
+	kit._wire_preview()
+	verify(kit.problem==normal,"A different target resets repeated hits")
+	w.career.era=1
+	if verify(w.works.connect_line(span)=="","Install the real span"):
+		for i in 10:kit._wire_preview()
+		verify(kit.problem.contains("Walk around") and not kit.problem.contains("pinned"),"Foundations keeps the hint but omits duplicate spans")
+	kit.undo_step()
+	verify(not kit.start and kit.tool=="link","Back clears the source as before")
+	w.career.era=2
+	kit.start=home
+	for i in 10:kit._wire_preview()
+	verify(kit.problem==normal,"Keep the standard prompt after Foundations")
+	kit.cancel()
+	w.pilot.pin=prior
 
 func sunlight()->void:
 	var day=w.daylight

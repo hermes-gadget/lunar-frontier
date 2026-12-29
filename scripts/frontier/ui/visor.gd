@@ -372,6 +372,15 @@ func _upper_slot(dim:Vector2,start:=92.,right:=false)->Rect2:
 		box.position.y=next_y
 	return Rect2()
 
+func _at_pin(pin:Dictionary,feet:Vector3)->bool:
+	if feet.distance_squared_to(pin.pos)>=2.5*2.5:return false
+	var site:Variant=pin.get("site",pin.get("id"))
+	if site is int and w.hab.pieces.get(site,{}).get("kind")=="hearth":
+		# The lock knows which side of its rails the engineer is on.
+		# Leave the bearing active until the hatch can be approached.
+		return not w.hab.lock_control(site,feet).get("ramp",false)
+	return true
+
 func _bearing_reading(pos:Vector3,at_pin:bool)->Dictionary:
 	var delta:Vector3=pos-w.actor.position
 	var bearing:=fposmod(rad_to_deg(atan2(delta.x,-delta.z)),360.)
@@ -423,7 +432,7 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->voi
 			if method!="":reading.text+="   ·   "+method
 		rows.append({"title":title,"reading":reading,"ink":ok})
 	if not pin.is_empty() and not shared:
-		var here:bool=w.actor.position.distance_squared_to(pin.pos)<2.5*2.5
+		var here:=_at_pin(pin,w.actor.position)
 		rows.append({"title":"Pin   ·   "+pin.name,"reading":_bearing_reading(pin.pos,here),"ink":warn})
 	var note:=_scan_controls() if not at_valve and not focus.is_empty() and duration>0. and _scan_notice else ""
 	var inset:=72.

@@ -9,6 +9,7 @@ The command `tools/check.sh --frontier` runs the 178 earlier groups and 22 addit
 | Area | Evidence to reproduce |
 |---|---|
 | Arrival, pack and oxygen | `frost`, `oxygen_orders`, `oxygen_plant`, `probe_readouts`, `survival`, `service_projection` check real patches, bills, valves, hand filling, powered water, reserves, exposure, death and converted saves. |
+| First utilities | `hearth_entry` checks arrival from outside the rail. `service_projection` keeps the first terminal while the player moves. `oxygen_orders` checks an isolated circuit, flat bank, ridge shadow, overload, a second unconnected array and the forecast link. |
 | Dismantling | `pressure_access` checks new hull breaches, immediate loss, stored air, an occupied hall, stale confirmation and cancelling. Compare the warning against measured loss after confirmation. |
 | Construction | `staged_plans` and `section_service` pay for sections of a floor, a station with its water hose, an early belt and a named connection. Deferred machines must still fit. |
 | Visor | `exposure_ui` places the low oxygen alarm, radio caption, fresh survey result and valve control on one screen. Confirm the contact clears without disturbing the map pin. |

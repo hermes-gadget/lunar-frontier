@@ -4,6 +4,8 @@
 
 | Area | Observed issue | Verification |
 |---|---|---|
+| First circuit | A linked cabin in shadow still suggested connecting the same wire. The ramp pin could report arrival from behind a rail. | Check Orders and Life support against the circuit forecast, including zero light and a discharged bank. Check that the ramp bearing persists until the approach is usable. |
+| Instrumented benchmark | At 960 × 540 the benchmark strip could overlap the construction objective. | `profiling/record` checks the strip against scaled visor bounds. Compare a Low construction capture with High. |
 | Valve survey | A fresh Craft scan looked unanswered when a player faced the valve. Captions could also cover the only spare space. | The new contact appears beside the instruments, or just above the coupling control during a long transmission. The map pin stays separate. Check `exposure_ui` at compact size. |
 | Pressure review | Taking down an upper wall could expose a breathable hall to vacuum without warning. Dismantling a standalone air plant could also waste its reserve. | `pressure_access` compares the current hull with the proposed opening and accounts for each affected volume once. Check Service, Undo, groups, an occupied room, a dry shell and a changing charge. |
 | Building in stages | Paying a conveyor before its neighbouring machines could put the belt through an unfinished depot. | Check paid endpoints, a named service and the deferred depot in `staged_plans`. Only that plan’s remaining footprints guide the route. |

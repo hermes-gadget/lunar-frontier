@@ -29,6 +29,13 @@ func _initialize() -> void:
 	var tracked:=Rect2(35.,163.,365.,100.)
 	check(indicator.polar_anchor([card,tracked,right]).y>tracked.end.y,"Keep the tracked tanker order readable")
 	check(indicator.polar_anchor([right]).y==172.,"Leave the compass in its usual position")
+	indicator.mode="construction"
+	var wrapped:=Rect2(34.,30.,420.,144.)
+	for scale in [1.,1.25]:
+		var test_units:=minf(.50*scale,540./920.)
+		var visor_units:=minf(.6665*scale,540./648.)
+		var pos:Vector2=indicator.polar_anchor([wrapped],visor_units/test_units)
+		check(pos.y*test_units>=wrapped.end.y*visor_units+5.,"The Low test badge must clear a wrapped construction order at "+str(scale))
 	indicator.mode="crossing"
 	indicator.span=Vector2(1635.,920.)
 	check(indicator.polar_anchor([]).x+229.==indicator.span.x*.5,"Keep both cab displays clear")

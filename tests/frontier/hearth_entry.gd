@@ -6,6 +6,14 @@ const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
 var w:Node
 
+func _entry_order(label:String)->void:
+	var current:String=w.pilot.project
+	w.pilot.project="hearth"
+	w.book.open("desk")
+	verify(w.book.rows.any(func(e):return e.id=="ramp" and e.note==label and e.verb=="Mark ramp"),"Orders reflects the actual position · "+label)
+	w.book.close()
+	w.pilot.project=current
+
 func exercise():
 	await cold()
 	if "--retained" in OS.get_cmdline_user_args():
@@ -40,6 +48,12 @@ func exercise():
 	var atlas:Array=w.map.Readouts.status(w,5)
 	var entry:Dictionary=atlas.filter(func(row):return row.pin.get("site",0)==id)[0]
 	verify(pin.pos.distance_to(p.pos)>12.5 and pin.name.ends_with("Ramp") and entry.pin==pin,"A map pin points to the ramp, not the centre")
+	var side:Vector3=pin.pos+w.hab.turn(Vector3.RIGHT*2.,p.yaw)
+	verify(w.hab.lock_control(id,side).get("ramp",false) and not w.visor._at_pin(pin,side),"Behind the ramp rail the pin still gives directions")
+	verify(w.visor._at_pin(pin,pin.pos) and w.visor._at_pin({"pos":pin.pos},side),"Ramp centre and ordinary markers acknowledge arrival")
+	verify(not w.visor._at_pin({"pos":pin.pos,"name":"Hearth · airlock","id":id},side) and not w.visor._at_pin({"pos":pin.pos,"id":id,"return":true},side),"Automatic and return pins follow the same rail rule")
+	verify(w.visor._at_pin({"pos":pin.pos,"id":"iron-07"},side),"Mineral contacts keep their own arrival radius")
+	_entry_order("Cycle the lock to enter")
 	var drop:float=p.pos.y-.9-w.hab.floor_level(p.pos+Vector3(0,-.9,-12.6))
 	print("ENTRY  nominal 10 cm, actual ",drop," m, boot ",w.actor.position)
 	verify(drop>.09 and drop<.1,"Datum just below legacy lip threshold")
@@ -58,6 +72,7 @@ func exercise():
 	await tap(KEY_E)
 	await wait(245)
 	verify(w.hab.state[id].inner>.98 and w.hab.breathable(w.actor.position),"Pressurised inner doorway")
+	_entry_order("In the airlock")
 	verify(not w.actor.comfortable and w.career.era==0,"Suit stays on in lock")
 	w.survival.protected_home=true
 	w.career.review(w)
@@ -68,6 +83,7 @@ func exercise():
 	key(KEY_W,false)
 	await wait(120)
 	verify(w.hab.zone_at(w.actor.position)==id and w.actor.comfortable,"Stow in actual cabin")
+	_entry_order("Inside the cabin")
 	verify(w.career.era==0 and w.career.counts.get("cabin_entered",0)>0,"Crossing is recorded. Air and power are still unproven.")
 	verify("Refill needs water" in w.survival.stow_note(),"A breathable cabin must not promise a refill at a dry dock")
 	# The plant fixtures cover the electrical and water supply. Supply the
