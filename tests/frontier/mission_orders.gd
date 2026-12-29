@@ -61,6 +61,42 @@ func check_page(era:int)->void:
 		verify(not w.map.visible,"Back through journal and atlas")
 	else:b.close()
 
+# The field has a different caption path from the flight downlink.
+# Pause the radio with the same panels that hide the visor, then reconnect
+# near the end of the real clip. A restore must not reset the reading time.
+func shipment_replies()->void:
+	var tx=w.channel
+	var v=w.visor
+	tx.clear_channel()
+	for era in [1,4,5]:
+		var id:String=w.career.SHIPMENT_CALLS[era]
+		w.book.open("desk")
+		verify(tx.offer(id) and not tx.offer(id),"One queued acknowledgement "+id)
+		await wait(4)
+		verify(tx.current.is_empty() and tx.pending==[id],"Wait until the book closes "+id)
+		w.book.close()
+		await wait(6)
+		if not verify(tx.current==id and v.caption.contains(tx.LINES[id]) and v.radio_t>0.,"Show the spoken reply "+id):return
+		if era==4:w.map.open()
+		else:w.book.open("desk")
+		await wait(3)
+		var held:Dictionary=tx.snapshot()
+		var left:float=v.radio_t
+		await wait(12)
+		verify(tx.stream_paused and tx.snapshot()==held and v.radio_t==left,"Panel pauses speech and its caption "+id)
+		if w.map.visible:w.map.back()
+		else:w.book.close()
+		await wait(3)
+		verify(not tx.stream_paused and v.radio_t<left and v.radio_t>0.,"Resume the same caption "+id)
+		var duration:float=tx.stream.get_length()
+		tx.tick(duration-tx.ago-.25,true)
+		tx.restore(tx.snapshot())
+		await wait(4)
+		var remaining:float=maxf(5.,duration)-tx.ago
+		verify(tx.current==id and v.radio_t>0. and absf(v.radio_t-remaining)<.04,"Caption follows the restored word position "+id)
+		await wait(60)
+		verify(tx.current.is_empty() and tx.played.has(id) and not tx.offer(id),"One completed call "+id)
+
 func exercise():
 	RenderingServer.render_loop_enabled=false
 	await cold()
@@ -75,4 +111,5 @@ func exercise():
 	for era in range(2,10):
 		await check_page(era)
 		if failures:break
+	if not failures:await shipment_replies()
 	finish()

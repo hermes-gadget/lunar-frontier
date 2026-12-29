@@ -34,6 +34,7 @@ var sub:=""
 var duration:=0.
 var _scan_notice:=false
 var _scan_had_focus:=false
+const RADIO_READ_TIME:=5.
 var caption:=""
 var radio_t:=0.
 var guidance:=1
@@ -88,7 +89,7 @@ func read_survey()->void:
 	if _scan_notice:duration=0.
 	_notice_queue=_notice_queue.filter(func(next):return not next[3])
 
-func radio(text:String,seconds:=5.)->void:
+func radio(text:String,seconds:=RADIO_READ_TIME)->void:
 	caption=text
 	radio_t=seconds
 
@@ -99,7 +100,12 @@ func _process(dt:float)->void:
 	# after the radio finishes rather than counting down an invisible label.
 	if not (w and radio_t>0. and subtitles and w.work.tool!="" and not _urgent(headline)):
 		duration=maxf(0.,duration-dt)
-	radio_t=maxf(0.,radio_t-dt)
+	# Field dialogue pauses behind the book or map and can reconnect
+	# halfway through a line. Keep its caption on the same clock.
+	if w and w.channel.current!="" and w.channel.stream and not w.port.in_flight():
+		var full:=maxf(RADIO_READ_TIME,w.channel.stream.get_length())
+		radio_t=maxf(0.,full-w.channel.ago)
+	else:radio_t=maxf(0.,radio_t-dt)
 	while duration<=0. and not _notice_queue.is_empty():
 		var next:Array=_notice_queue.pop_front()
 		if next[3] and (not is_same(next[4],w.readings) or (w.pulse<=0. and w.focus.is_empty())):continue
