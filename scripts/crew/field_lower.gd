@@ -39,6 +39,7 @@ var probes := 0
 var _actor: Engineer
 var _eye: Camera3D
 var _shell: MeshInstance3D
+var _trim: MeshInstance3D
 var _uniform: MeshInstance3D
 var _shadow: Node3D
 var _outline: Skeleton3D
@@ -137,6 +138,9 @@ func set_detail(quality: int) -> void:
 	if _shell:
 		_shell.lod_bias = 1.15+.44*clampi(quality,0,3)
 		_uniform.lod_bias=_shell.lod_bias
+		Hands.Coatings.dress(_shell,quality)
+		_trim=Hands.Trim.apply(_shell,quality,true)
+		Hands.Coatings.dress(_uniform,quality)
 
 
 func _mapping(source:Skeleton3D,exclude_hips:=false)->PackedInt32Array:
@@ -262,6 +266,7 @@ func sample(_dt: float, enabled: bool, room := false, project_body := false, sur
 		_shadow_pose(rig,_leg_bones)
 		if is_instance_valid(_arms):_shadow_pose(_arms,_arm_bones)
 	_shell.layers = 1 | Hands.GLOVE_MASK | (8 if room else 0) | (2 if _lander else 0)
+	if _trim and _trim.visible and _trim.layers!=_shell.layers:_trim.layers=_shell.layers
 	_space = null
 	if appeared:
 		show()

@@ -83,14 +83,16 @@ func _finish(start:int,cols:int,rows:int)->void:
 
 func _nape()->void:
 	var root:=_v.size()
-	var tint:Color=PIGMENT[_slot].darkened(.17)
+	var tint:Color=PIGMENT[_slot]
 	var rows:=[[1570.,8.,33.],[1575.,29.,61.],[1580.,43.,72.],[1588.,57.,83.],[1596.,68.,89.],[1604.,74.,94.],[1612.,77.,97.],[1624.,81.,102.],[1634.,83.,105.],[1646.,86.,109.],[1659.,86.,110.],[1680.,86.,112.],[1711.,87.,112.],[1733.,87.,102.],[1753.,81.,98.]]
 	for row in rows:
 		for k in 40:
 			var angle:=TAU*k/40.
 			var width:float=row[1]+[0.,3.,-3.][_slot]*smoothstep(1646.,1591.,row[0])
 			var depth:float=-cos(angle)*(row[2] if cos(angle)<0. else 19.)
-			_add(Vector3(width*sin(angle),row[0],depth),tint)
+			var shade:=.10+.13*smoothstep(1618.,1575.,row[0])
+			shade+=.14*smoothstep(1590.,1635.,row[0])*smoothstep(0.,95.,depth)
+			_add(Vector3(width*sin(angle),row[0],depth),tint.darkened(shade))
 	_finish(root,40,rows.size())
 
 func _oval(at:Vector3,r:Vector3,tint:Color,rot:=Basis.IDENTITY,n:=14)->void:
@@ -104,19 +106,64 @@ func _oval(at:Vector3,r:Vector3,tint:Color,rot:=Basis.IDENTITY,n:=14)->void:
 			_add(at+rot*(unit*r),tint,rot*(unit/r).normalized())
 	_lace(start,n,rings)
 
+func _ear_profile(at:Vector3,side:float,sections:Array,receiver:=false)->void:
+	# Radius fraction, projection in mm, pigment. Sweep from the centre
+	# outward and tuck the final section back into the underlying surface.
+	var root:=_v.size()
+	var cols:=18
+	for section:Array in sections:
+		var radius:float=section[0]
+		for k in cols:
+			var angle:=side*TAU*k/cols
+			var h:=sin(angle)*radius
+			var d:=-cos(angle)*radius
+			var out:float=section[1]
+			var color:Color=section[2]
+			var p:=Vector3(out,15.*h,10.*d)
+			if not receiver:
+				# Broader upper helix, recessed bowl and rounded lobe.
+				var lobe:=smoothstep(-.22,-.88,h)*smoothstep(-5.,5.,out)
+				p.x=lerpf(out,9.,lobe*.61)+1.8*h
+				p.y=29.*h
+				p.z=16.*d*(1.+.19*h)+4.*h
+				color=color.lerp(PIGMENT[_slot],.52*lobe)
+			p.x*=side
+			_add(at+p,color)
+	_finish(root,cols,sections.size())
+	var back:=root+(sections.size()-1)*cols
+	for k in range(1,cols-1):
+		_i.append(root)
+		_i.append(root+k+1)
+		_i.append(root+k)
+		_i.append(back)
+		_i.append(back+k)
+		_i.append(back+k+1)
+
+func _receiver(ear:Vector3)->void:
+	# A graphite acoustic insert, a keyed band and a rolled outer seal.
+	var seal:=Color("24313a")
+	var enamel:Color=BAND[_slot]
+	_ear_profile(ear+Vector3(0,4.,-1.),1.,[
+		[.16,20.1,Color("172328")],[.29,20.1,seal],[.34,20.9,seal],
+		[.39,21.,Color("bbbab1")],[.45,20.9,enamel],[.61,20.,enamel],
+		[.68,18.9,enamel.darkened(.23)],[.72,18.5,seal],
+		[.87,17.6,Color("465864")],[.98,15.3,seal],[1.,12.,seal],
+		[.83,7.,seal.darkened(.35)],[.55,2.,seal]],true)
+
 func _features()->void:
 	var tint:Color=PIGMENT[_slot]
 	var wide:float=[1.,1.11,.95][_slot]
 	for s in [-1.,1.]:
 		_oval(Vector3(8.5*wide*s,1646.,-126.9),Vector3(3.4,1.7,2.3),tint.darkened(.66),Basis(Vector3.BACK,s*.27),12)
 		var ear:=Vector3(86.*s,1660,1.)
-		_oval(ear,Vector3(12.,29.,17.),tint,Basis(Vector3.FORWARD,.12*s))
-		_oval(ear+Vector3(9.2*s,3.,-2.),Vector3(4.,18.,10.),tint.darkened(.24))
+		_ear_profile(ear,s,[
+			[.12,6.,tint.darkened(.42)],[.34,6.2,tint.darkened(.31)],
+			[.48,10.7,tint.darkened(.05)],[.58,11.5,tint],
+			[.71,8.4,tint.darkened(.21)],[.83,11.7,tint],[.93,9.6,tint],
+			[1.,5.,tint.darkened(.10)],[.91,-6.,tint.darkened(.28)],
+			[.44,-9.,tint.darkened(.28)]])
 		_oval(ear+Vector3(8.9*s,-4.,-7.),Vector3(6.,8.,7.),tint)
-		if s>0:
-			_oval(ear+Vector3(11.,4.,-1.),Vector3(7.,15.,10.),Color("213039"))
-			_oval(ear+Vector3(16.,4.,-1.),Vector3(4.,10.,7.),BAND[_slot])
-			_oval(ear+Vector3(18.,4.,-1.),Vector3(3.,6.,5.),Color("24323a"))
+		if s>0:_receiver(ear)
 		else:_oval(ear+Vector3(7.*s,-19.,-3.),Vector3.ONE*3.2,Color("eaa15e"),Basis.IDENTITY,10)
 
 func _hair()->void:
@@ -150,8 +197,12 @@ func _hair()->void:
 			pos.y+=1.3*sin(17.*theta+37.*t)*sin(10.*theta-23.*t)
 			pos.y+=rib*1.35*sin(phi)
 			if j==0:pos.z+=13.*maxf(face,0.)
-			var fleck:=clampf((rib+.66)*.18+.103*sin(k*59.),0.,1.)
-			_add(pos,dark.lerp(shine,fleck))
+			# Follow groups of strands from root to crown. Avoid bright,
+			# isolated points as the operator looks down at the wrist unit.
+			var lock:=.5+.5*cos(13.*theta+twist*17.*t+sin(theta*3.))
+			var fleck:=clampf((rib+.86)*.17+.22*lock,.0,.82)
+			var roots:=smoothstep(.29,0.,t)
+			_add(pos,dark.lerp(shine,fleck*(1.-.48*roots)).darkened(.10*roots))
 	_finish(root,count,rows)
 	if not curls:
 		var high:=_slot==2

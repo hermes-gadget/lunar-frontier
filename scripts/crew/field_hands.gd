@@ -2,6 +2,8 @@ extends Node3D
 ## Camera-local EVA arms and the folding Echo S14 reader.
 ## The expedition owns input, action outcomes, view mode and simulation time.
 
+const Trim:=preload("res://scripts/crew/suit_trim.gd")
+const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
 const Engineer := preload("res://scripts/actors/eva.gd")
 const Sampler := preload("res://scripts/crew/sampler.gd")
 const ASSET := "res://assets/hands/echo.glb"
@@ -17,6 +19,12 @@ const EVENTS := {
 const REFERENCE_FOV := 71.0
 const VIEW_SCALE := 0.31
 const GLOVE_MASK := 1 << 19
+# The camera rig is drawn at 31% scale. A light attached near the helmet
+# reaches the fabric at only a few centimetres, even with the arm extended.
+const EVA_SKY_RETURN := .012
+const EVA_LAMP_RETURN := .032
+const CABIN_RETURN := .083
+const RETURN_RESPONSE := 15.
 
 var player: AnimationPlayer
 var skeleton: Skeleton3D
@@ -26,6 +34,7 @@ var _eye: Camera3D
 var _model: Node3D
 var _spill: OmniLight3D
 var _bounce: OmniLight3D
+var _eva_return := EVA_SKY_RETURN
 var _inset := 0.0
 var _quality := 0
 var _hinge := -1
@@ -113,18 +122,19 @@ func setup(camera: Camera3D, quality: int = 2) -> void:
 		_bounce.light_specular = 0.17
 		_bounce.omni_range = 0.52
 		_bounce.omni_attenuation = 0.52
-		_bounce.light_energy = 0.15
 		_bounce.shadow_enabled = false
 		_bounce.position = Vector3(0.0,0.06,-0.12)
 		hide()
 	for item in skeleton.get_children():
 		if item is MeshInstance3D:
+			Coatings.dress(item,_quality)
 			item.visible = item.name != &"SeatHarness"
 			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			item.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			item.ignore_occlusion_culling = true
 			item.extra_cull_margin = 0.80
 			item.layers = (1 | GLOVE_MASK) if item.name in [&"Gauntlets", &"Pressure", &"WorkHands"] else 1
+			if item.name==&"Gauntlets":Trim.apply(item,_quality)
 			item.lod_bias = (1.7 if item.name == &"Gauntlets" else 1.0) + 0.6 * _quality
 	_spill.visible = _quality >= 2
 	room(_cabin,true)
@@ -138,6 +148,19 @@ func reader_center() -> Vector2:
 	return _eye.unproject_position(position_3d)
 
 
+func set_illumination(dt: float, roof_cover: float, lamp_on: bool) -> void:
+	# Only the suit's reflected fill follows cover. The Echo reader still
+	# lights its own controls and the real lamp still lights the gallery.
+	if _cabin or not _bounce:return
+	var covered := EVA_LAMP_RETURN if lamp_on else 0.
+	var target := lerpf(EVA_SKY_RETURN, covered, clampf(roof_cover, 0., 1.))
+	if _eva_return == target:return
+	var blend := 1. - exp(-RETURN_RESPONSE * maxf(dt, 0.)) if visible else 1.
+	_eva_return = lerpf(_eva_return, target, blend)
+	if absf(_eva_return - target) < .00005:_eva_return = target
+	_bounce.light_energy = _eva_return
+
+
 func room(inside:bool,force:=false) -> void:
 	if not force and _cabin==inside:return
 	_cabin=inside
@@ -145,7 +168,7 @@ func room(inside:bool,force:=false) -> void:
 		sampler.stow()
 	if not skeleton:return
 	_bounce.light_color=Color("ffe9d4") if inside else Color("e5eef7")
-	_bounce.light_energy=.083 if inside else .15
+	_bounce.light_energy=CABIN_RETURN if inside else _eva_return
 	for item in skeleton.get_children():
 		if item is MeshInstance3D:
 			match item.name:

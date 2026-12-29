@@ -81,6 +81,8 @@ func set_detail(quality: int) -> void:
 	if not skeleton: return
 	for part in skeleton.get_children():
 		if part is MeshInstance3D:
+			if part.visible:Hands.Coatings.dress(part,quality)
+			if part.name==&"Gauntlets":Hands.Trim.apply(part,quality)
 			part.lod_bias = 1.5 + .5*clampi(quality,0,3)
 
 

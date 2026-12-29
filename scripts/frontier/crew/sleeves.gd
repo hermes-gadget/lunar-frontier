@@ -4,8 +4,9 @@ extends RefCounted
 ## wrist instruments. No shared suit mesh or material is edited in place.
 const Portrait:=preload("res://scripts/frontier/crew/portrait.gd")
 const Hands:=preload("res://scripts/frontier/crew/hands.gd")
-const CLOTH:=[Color("485a68"),Color("456269"),Color("4e566c")]
-const TAPE:=[Color("967458"),Color("728984"),Color("786c79")]
+const CLOTH:=[Color("526875"),Color("506e72"),Color("596680")]
+const TAPE:=[Color("ad8d6d"),Color("91a39a"),Color("9a8998")]
+const JACKET:=[Color("677e89"),Color("628487"),Color("6e7893")]
 static var _shared:={}
 static var _trim:={}
 var _v:=PackedVector3Array()
@@ -15,6 +16,14 @@ var _w:=PackedFloat32Array()
 var _i:=PackedInt32Array()
 
 func fit(art,slot:int)->void:
+	# The outer jacket carries the harness, name plate and personal kit.
+	# Keep the imported skin, role dyes and all instrument finishes intact.
+	var jacket_key:=StringName(art.PROFILES[art.specialist][0]+"Station")
+	var jacket:MeshInstance3D=art._layers[jacket_key]
+	for i in jacket.mesh.get_surface_count():
+		var source:=jacket.mesh.surface_get_material(i) as StandardMaterial3D
+		if source and source.resource_name=="LF_Suit_Slate":
+			jacket.set_surface_override_material(i,_fabric(source,slot,true))
 	for layer in [&"Coveralls",&"InnerGloves"]:
 		var model:MeshInstance3D=art._layers[layer]
 		if not _shared.has(layer):_shared[layer]=_tailor(model.mesh,layer==&"InnerGloves",art.skeleton)
@@ -37,13 +46,45 @@ func fit(art,slot:int)->void:
 			if layer==&"Coveralls":
 				var source:StandardMaterial3D=model.mesh.surface_get_material(i)
 				if source.resource_name in ["LF_Suit_Slate","LF_Suit_Tape"]:
-					var key:=source.resource_name+str(slot)
-					if not _trim.has(key):
-						var cloth:=source.duplicate() as StandardMaterial3D
-						cloth.albedo_color=CLOTH[slot] if source.resource_name.ends_with("Slate") else TAPE[slot]
-						_trim[key]=cloth
-					mat=_trim[key]
+					mat=_fabric(source,slot,false)
 			model.set_surface_override_material(i,mat)
+
+func _fabric(source:StandardMaterial3D,slot:int,jacket:bool)->StandardMaterial3D:
+	# Keep the original mipmapped twill, packed roughness and weave normals.
+	var key:=("Jacket" if jacket else source.resource_name)+str(slot)
+	if not _trim.has(key):
+		var tape:=source.resource_name=="LF_Suit_Tape"
+		var cloth:=source.duplicate() as StandardMaterial3D
+		cloth.albedo_color=JACKET[slot] if jacket else (TAPE[slot] if tape else CLOTH[slot])
+		cloth.vertex_color_use_as_albedo=not jacket
+		cloth.metallic_specular=.32 if tape else .21
+		cloth.normal_scale*=.86 if tape else .72
+		_trim[key]=cloth
+	return _trim[key]
+
+func _folds(vertices:PackedVector3Array)->PackedColorArray:
+	# Bake contact in the rest frame so it follows the fabric through elbow
+	# flexion. Linear factors on the existing seams, no additional surfaces.
+	var colors:=PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var p:=vertices[i]
+		var x:=absf(p.x)
+		var shade:=1.
+		if p.y>.9 and x>.226:
+			# Wrist binding and double-turned edges of the upper arm band.
+			shade-=.27*smoothstep(.963,.929,p.y)
+			shade-=.19*smoothstep(.017,.002,absf(p.y-1.344))
+			shade-=.15*smoothstep(.024,.003,absf(p.y-1.074))
+		elif p.y>1.46 and x<.125:
+			shade-=.32*smoothstep(1.47,1.516,p.y)
+		elif p.y<1.12:
+			# Belt undercut, inner leg and the tucked trouser hem.
+			shade-=.21*smoothstep(.06,.014,absf(p.y-.995))
+			shade-=.22*smoothstep(.062,.012,x)*smoothstep(.44,.76,p.y)
+			shade-=.23*smoothstep(.23,.154,p.y)
+		colors[i]=Color(shade,shade,shade)
+	return colors
 
 func _tailor(source:Mesh,hands:bool,rig:Skeleton3D)->Dictionary:
 	var result:=ArrayMesh.new()
@@ -85,6 +126,8 @@ func _tailor(source:Mesh,hands:bool,rig:Skeleton3D)->Dictionary:
 		if not cloth.is_empty():
 			arrays[Mesh.ARRAY_VERTEX]=v
 			arrays[Mesh.ARRAY_INDEX]=cloth
+			if not hands and key in ["Slate","Tape"]:
+				arrays[Mesh.ARRAY_COLOR]=_folds(v)
 			result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 			result.surface_set_material(order.size(),mat)
 			order.append(j)
