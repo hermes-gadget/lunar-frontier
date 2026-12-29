@@ -124,7 +124,7 @@ func exercise():
 	var w:Node=shell.world
 	await capture("03-first-breath")
 	verify(w.works.sites.is_empty() and w.net.machines.is_empty(),"No inherited equipment")
-	verify(not w.actor.comfortable and w.pilot.reserve<2400.,"Unassisted EVA")
+	verify(not w.actor.comfortable and w.pilot.reserve<900.,"Unassisted EVA")
 	await tap(KEY_G)
 	verify(w.returns.size()==3,"Three scanner results")
 	await capture("04-scan")
@@ -138,6 +138,8 @@ func exercise():
 	await tap(KEY_ESCAPE)
 	await tap(KEY_B)
 	await wait(9)
+	if not verify(w.book.current().id=="oxy_station","Oxygen station is the suggested project"):finish();return
+	await tap(KEY_DOWN)
 	await capture("07-architecture")
 	verify(w.book.current().id=="hearth","First home selected")
 	await tap(KEY_ENTER)

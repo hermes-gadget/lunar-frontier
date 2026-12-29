@@ -27,7 +27,7 @@ static func setup(b,id:String,step:int)->Dictionary:
 			if step:return {}
 			var entries:=[]
 			for key in Radial.ORES:
-				if b.w.sandbox or b.w.era()>=b.w.net.book.PULSE_ERA[key]:entries.append(key)
+				if b.w.sandbox or key=="frost" or b.w.era()>=b.w.net.book.PULSE_ERA[key]:entries.append(key)
 			return _select(b,id,"Survey target",entries,b.w.pilot.preferred)
 		"rooms":
 			if step==2:return _select(b,id,"Empty hall",[1,2,3,4],1)

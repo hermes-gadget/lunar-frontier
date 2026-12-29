@@ -48,8 +48,9 @@ func _run()->void:
 	var region:=Region.new()
 	region.configure(7118,0)
 	var sum:=Vector3.ZERO
-	for d in region.deposits:sum+=d.pos
-	expect(region.deposits.size()==432 and sum.distance_to(Vector3(-233280.5,23107.11,-45363.94))<.25,"legacy seed positions")
+	var legacy:=region.deposits.filter(func(d):return d.kind in ["sample","seam","rare"])
+	for d in legacy:sum+=d.pos
+	expect(legacy.size()==432 and sum.distance_to(Vector3(-233280.5,23107.11,-45363.94))<.25,"legacy seed positions")
 	var art:=Region.GalleryArt.new()
 	art.prepare(region.bed,region.survey,0)
 	root.add_child(art)
@@ -80,7 +81,7 @@ func _run()->void:
 		field._drift=region.bed._drift
 		var survey:=Region.Survey.new()
 		survey.generate(field,seed_value,{})
-		expect(survey.caves.size()==48 and survey.deposits.size()==432,"seed counts")
+		expect(survey.caves.size()==48 and survey.deposits.filter(func(d):return d.kind in ["sample","seam","rare"]).size()==432,"legacy seed counts")
 		for c in survey.caves:
 			if c.major:continue
 			var points:=PackedVector2Array()

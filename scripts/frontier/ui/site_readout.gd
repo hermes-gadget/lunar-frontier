@@ -80,6 +80,9 @@ static func draw(b,dock:float)->Rect2:
 	# The gauge occupies only the left corner. Reserve the right glove,
 	# not a second gauge, when the visor is set to its largest size.
 	var right:=minf(b.span.x-38.,b.center.x+b.span.y*.49)
+	# At maximum scale the default safe span would lose the entire bill
+	# and the height/lock keys. Borrow the glove margin, never the reticle.
+	if right-left<710.:right=minf(b.span.x-24.,left+710.)
 	var width:=minf(980.,right-left)
 	var usable:=width-46.
 	var stage_span:float=b.measure(stage,27,D.TITLE)+28. if stage else 0.
@@ -91,9 +94,14 @@ static func draw(b,dock:float)->Rect2:
 	var rows:=PackedStringArray()
 	if goods.is_empty() and detail!="" and detail!=name:rows=b.wrap_text(detail,22,usable)
 	var count:=maxi(goods.size(),mini(3,rows.size()))
-	var h:=125.+row_span+count*(42. if goods else 29.)
+	var commands:=_commands(b,usable,kit,not missing.is_empty())
+	var key_lines:=_arrange(b,commands,usable)
+	var extra:=maxi(0,key_lines.size()-1)*36.
+	var h:=125.+row_span+count*(42. if goods else 29.)+extra
 	var warning:String=kit.access.get("warning","") if ready else ""
 	if warning:h+=36.
+	var sun:Dictionary=kit.solar_outlook if has_site and kit.kind in ["solar","tracking","iris"] else {}
+	if sun:h+=36.
 	var shared:Dictionary=kit.shared_parts
 	if shared:h+=38.
 	var box:=Rect2((left+right-width)*.5,dock-h,width,h)
@@ -124,6 +132,11 @@ static func draw(b,dock:float)->Rect2:
 	if warning:
 		D.fit(b,at+Vector2(0.,15.),warning,23,usable,Color("ffca77"),b.strong)
 		at.y+=36.
+	if sun:
+		var ink:Color=b.ok if sun.lit else Color("ffca77")
+		D.Marks.draw(b,"solar",Rect2(at,Vector2.ONE*27.),ink)
+		D.fit(b,at+Vector2(39.,15.),sun.text,23,usable-40.,ink,b.strong)
+		at.y+=36.
 	if goods:
 		for line in goods:
 			var px:=at.x
@@ -139,14 +152,14 @@ static func draw(b,dock:float)->Rect2:
 			var text:String=rows[i] if i<2 or rows.size()<=3 else " ".join(rows.slice(2))
 			D.fit(b,at+Vector2.DOWN*(15.+i*29.),text,22,usable,D.LIGHT if ready else tone)
 	if shared:
-		var marker:=Vector2(box.position.x+23.,box.end.y-75.)
+		var marker:=Vector2(box.position.x+23.,box.end.y-75.-extra)
 		var amber:=Color("ffcd7d")
 		D.Marks.draw(b,"warning",Rect2(marker-Vector2(0.,14.),Vector2.ONE*28.),amber)
 		var buyer:="Station %03d needs"%shared.destination if shared.orders==1 else "%d stations need"%shared.orders
 		var note:="Queued work    /    %s %d × %s"%[buyer,shared.units,w.item(shared.item)]
 		D.fit(b,marker+Vector2(40.,0),note,22,usable-40.,amber,b.strong)
-	D.rule(b,Vector2(box.position.x+21.,box.end.y-49.),width-42.,D.STEEL)
-	_hints(b,Vector2(box.position.x+21.,box.end.y-23.),usable,kit,not missing.is_empty())
+	D.rule(b,Vector2(box.position.x+21.,box.end.y-49.-extra),width-42.,D.STEEL)
+	_hints(b,Vector2(box.position.x+21.,box.end.y-23.-extra),key_lines)
 	if has_site and not kit.anchor.is_empty():_anchor(b,kit.anchor.pos,box.position.y)
 	return box
 
@@ -155,26 +168,30 @@ static func _parts(b,bill:Dictionary,width:float,source:String)->Array:
 	var pieces:=[]
 	if source!="":pieces.append({"key":"","title":source})
 	for key in bill:pieces.append({"key":key,"title":"%d × "%bill[key]+b.w.item(key)})
-	var lines:=[]
-	for compact in [false,true]:
-		lines=[[]]
-		var used:=0.
-		for entry in pieces:
-			if compact and entry.key!="":entry.title=str(bill[entry.key])
-			if entry.key=="" and b.measure(entry.title,21)>width*.57:entry.title="Local stock"
-			var size:float=b.measure(entry.title,21)+(0. if entry.key=="" else 45.)
-			if used+size>width and used>0.:
-				lines.append([])
-				used=0.
-			lines.back().append(entry)
-			used+=size+20.
-		if lines.size()==2 and lines[0].size()>lines[1].size()+1:
-			var last:Dictionary=lines[0].back()
-			var next:float=b.measure(last.title,21)+(0. if last.key=="" else 45.)
-			if used+next<=width:lines[1].push_front(lines[0].pop_back())
-		if lines.size()<=2:return lines
-	var limited:Array=lines[0]
-	return [limited,[{"key":"","title":"+ %d more    /    Open the parts plan for all materials."%(pieces.size()-limited.size())}]]
+	var lines:=[[]]
+	var used:=0.
+	for entry in pieces:
+		if entry.key=="" and b.measure(entry.title,21)>width*.57:entry.title="Local stock"
+		var size:float=b.measure(entry.title,21)+(0. if entry.key=="" else 45.)
+		if used+size>width and used>0.:
+			lines.append([])
+			used=0.
+		lines.back().append(entry)
+		used+=size+20.
+	if lines.size()==2 and lines[0].size()>lines[1].size()+1:
+		var last:Dictionary=lines[0].back()
+		var next:float=b.measure(last.title,21)+(0. if last.key=="" else 45.)
+		if used+next<=width:lines[1].push_front(lines[0].pop_back())
+	if lines.size()<=2:return lines
+	# Keep the named leading parts, even when a blueprint has dozens.
+	# The parts plan lists the rest. Never silently reduce them to icons.
+	var visible:Array=lines[0]
+	var cut:int=pieces.size()-visible.size()
+	var cue:="Open parts plan"
+	var next_item:Dictionary=lines[1][0]
+	if cut>1 and b.measure(next_item.title,21)+65.+b.measure("+ %d   ·   %s"%[cut-1,cue],21)<=width:
+		return [visible,[next_item,{"key":"","title":"+ %d   ·   %s"%[cut-1,cue]}]]
+	return [visible,[{"key":"","title":"+ %d more   ·   %s"%[cut,cue]}]]
 
 static func link_keys(input,kit)->Array:
 	var action:String=input.hint("action")
@@ -193,9 +210,8 @@ static func link_keys(input,kit)->Array:
 		keys.append([input.hint("slow"),"Precision"])
 	return keys
 
-static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
+static func _commands(b,width:float,kit,shortage:bool)->Array:
 	var input=b.w.controls
-	var edge:=p.x+width
 	var keys:=[]
 	var title:="Review" if kit.moving else "Mark site" if b.w.marking_home else "Place"
 	var array:bool=kit.tool=="place" and kit.style!="single" and kit.kind in b.w.hab.catalog and kit.kind!="hearth"
@@ -224,12 +240,30 @@ static func _hints(b,p:Vector2,width:float,kit,shortage:bool)->void:
 			else:keys.append([input.hint("action"),"Start corner" if not kit.anchor else "Add area"])
 			keys.append([input.hint("survey"),"Review"])
 		_:keys.append([input.hint("action"),kit.tool.capitalize()])
+	return keys
+
+static func _arrange(b,keys:Array,width:float)->Array:
+	var lines:=[[]]
+	var used:=0.
 	for item in keys:
-		var extent:float=b.measure(item[0],20,b.strong)+b.measure(item[1],21)+33.
-		if p.x+extent>edge:break
-		p.x+=D.key(b,p,item[0],true)+9.
-		b.copy(p,item[1],21,D.LIGHT)
-		p.x+=b.measure(item[1],21)+24.
+		# Match D.key including its minimum and the smaller long-label font.
+		var key_width:=maxf(29.,b.measure(item[0],18 if item[0].length()>3 else 20,b.strong)+14.)
+		var extent:float=key_width+b.measure(item[1],21)+9.
+		if used>0. and used+extent>width:
+			lines.append([])
+			used=0.
+		lines.back().append(item)
+		used+=extent+19.
+	return lines
+
+static func _hints(b,origin:Vector2,lines:Array)->void:
+	for row in lines:
+		var p:=origin
+		for item in row:
+			p.x+=D.key(b,p,item[0],true)+9.
+			b.copy(p,item[1],21,D.LIGHT)
+			p.x+=b.measure(item[1],21)+19.
+		origin.y+=36.
 
 static func _anchor(b,point:Vector3,top:float)->void:
 	var camera:Camera3D=b.w.camera

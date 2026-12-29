@@ -6,7 +6,8 @@ const Rail=preload("res://assets/industry/rail.glb")
 const RailFar=preload("res://assets/industry/rail_far.glb")
 const Detail=preload("res://scripts/frontier/industry/detail.gd")
 const TINT:={"shell":"e6dfce","alloy":"86909a","dark":"26333f","rubber":"171c27",
-	"copper":"c47042","amber":"ff701f","water":"44b6c1","glow":"aae9de","cold":"355a78"}
+	"copper":"c47042","amber":"ff701f","water":"44b6c1","glow":"aae9de","cold":"355a78","frost":"b8d8e5",
+	"locator":"ff792d","phosphor":"bfd4ce","index":"14232c","needle":"ec5819","enamel":"202c34"}
 var groups:={}
 var meshes:={}
 var _profiles:={}
@@ -39,10 +40,18 @@ func _primitive(shape:String,finish:String)->Mesh:
 	mat.albedo_color=Color(TINT[finish])
 	mat.metallic=.69 if finish in ["alloy","copper","dark"] else .19
 	mat.roughness=.37 if finish!="rubber" else .73
-	if finish=="glow":
+	if finish in ["glow","locator"]:
 		mat.emission_enabled=true
 		mat.emission=mat.albedo_color
-		mat.emission_energy_multiplier=1.7
+		mat.emission_energy_multiplier=1.7 if finish=="glow" else .47
+	elif finish in ["phosphor","index","needle"]:
+		# The instrument face is internally lit behind a nonreflective cover.
+		# Preserve dark graduations even under a close helmet lamp.
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif finish=="enamel":
+		mat.metallic=0.
+		mat.roughness=.87
+		mat.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
 	mesh.material=mat
 	meshes[key]=mesh
 	_profiles[mesh]=shape

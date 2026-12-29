@@ -1,5 +1,16 @@
 # Open issues and verification gaps
 
+## South Pole 2.2 • candidate review
+
+| Area | Observed issue | Verification |
+|---|---|---|
+| Supply feedback | A new operator dismantled a working ice probe because zero flow during the first melt looked like the wrong terrain. | The valve, station and cargo sheet now identify the tapped ice. A countdown shows the melt and a separate message covers water in transit. Recheck in a fresh unaided campaign. |
+| Craft receipts | An unacknowledged batch appeared to grant materials when the operator reopened Craft later. | The last receipt now states its age. The elapsed-time, input and stock checks are in `craft_bench_layout` and `craft_tick`. |
+| Valve and approach | At a connected valve a distant pin competed with local guidance. A side approach could obscure the foot of an extended cabin ramp. | Use the exposure, ramp and return-walk checks. Verify navigation in the field as well. |
+| Hardware | Software rendering on Linux cannot establish frame pacing on the target PC, native Windows behaviour or physical controller feel. | Verify the native builds on the relevant hardware. |
+
+Older entries below refer to earlier revisions. In particular, 2.2 adds the choice of an oxygen station or Hearth and requires an automatic utility test for recovery.
+
 ## South Pole 2.1
 
 | Area | Observed behaviour | Verification still needed |

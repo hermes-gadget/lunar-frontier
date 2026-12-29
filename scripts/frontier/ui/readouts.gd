@@ -16,6 +16,11 @@ const EMPTY:=[
 static func _row(p:Vector3,name:String,detail:String,alarm:=false)->Dictionary:
 	return {"pos":p,"name":name,"detail":detail,"alarm":alarm}
 
+static func case_pin(box:Dictionary)->Dictionary:
+	var title:="Emergency rations" if box.get("rescue_cache",false) else "Lost pack" if box.get("rescue",false) else "Cargo"
+	var number:int=absi(box.id)%10000 if box.get("rescue_cache",false) else box.id
+	return {"id":box.id,"name":"%s   %03d"%[title,number],"pos":box.pos}
+
 static func status(w:Node,layer:int)->Array:
 	var rows:=[]
 	match layer:
@@ -25,7 +30,7 @@ static func status(w:Node,layer:int)->Array:
 				var echo:Dictionary=w.readings.get(d.id,{})
 				var text:=Sounding.stratum(d,echo)
 				var row:=_row(d.pos,d.name,text)
-				if d.kind=="seam":row.method=w.book.Seam.method(w,d.item)
+				if d.kind in ["seam","frost"]:row.method=w.book.Seam.method(w,d.item)
 				row.echo=echo
 				row.number=w.returns.find(d)+1
 				row.pin=d.duplicate()
@@ -120,6 +125,23 @@ static func status(w:Node,layer:int)->Array:
 				row.design=site.kind
 				row.pin=target
 				rows.append(row)
+			# Supply and recovery cases can be selected by D-pad without
+			# displacing installed sites or the three direct sensor returns.
+			var cases:=[]
+			for box:Dictionary in w.caches.values():
+				var supply:bool=box.get("rescue_cache",false)
+				if not supply and not box.get("rescue",false):continue
+				var pin:=case_pin(box)
+				var n:int=box.stock.get("ration",0)
+				var text:=("%d ration"%n if n==1 else "%d rations"%n)+"   /   Eat indoors" if supply else "Recover your equipment on foot"
+				var row:=_row(pin.pos,pin.name,text,not supply)
+				row.pin=pin
+				row.symbol="clinic" if supply else "pack"
+				cases.append(row)
+			cases.sort_custom(func(a,b):
+				if a.alarm!=b.alarm:return a.alarm
+				return w.actor.position.distance_squared_to(a.pos)<w.actor.position.distance_squared_to(b.pos))
+			rows.append_array(cases)
 	return rows
 
 static func galleries(w:Node)->Array:

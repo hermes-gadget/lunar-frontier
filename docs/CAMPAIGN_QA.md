@@ -1,5 +1,11 @@
 # Campaign verification
 
+## South Pole 2.2 • acceptance criteria
+
+The required run begins on a new Landing Bench seed. A single independent player must reach the cabin, establish services, fulfil the orders, staff a working settlement and supply the three campaign flights on the same colony. After watching the departure, the player must save, quit, relaunch and continue in free play. Keep the complete sequence of ordinary saves, input history and numbered captures. The acceptance review checks that these belong to the same build and run.
+
+The development attempt identified two specific misunderstandings at the first utility installation. The first water packet still had to melt and cross the hose while the display showed zero flow. An old batch receipt looked like a fresh delivery. The follow-up instrumentation needs a fresh trial. The 2.0 route below predates both systems.
+
 ## Expansion 2.0 • one continuous Low campaign
 
 A scripted player left the pod at Landing Bench, chose a site for Hearth, supplied three flights and completed two surface contracts after departure. Every leg started a fresh game process using the preceding leg’s ordinary quick save. This is a **simulation and progression test**. The clock includes accelerated shifts, and the driver already knows where to go. It cannot establish how long an unaided player will take.

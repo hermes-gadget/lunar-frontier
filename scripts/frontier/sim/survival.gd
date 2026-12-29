@@ -1,0 +1,346 @@
+extends RefCounted
+## Owns world-side life support. Suit contents live on the pilot, gas and
+## qualifying electrical work live on the supplying machines.
+const Run:=preload("res://scripts/storage/expedition_record.gd")
+const START_AIR:=900.
+const DOCK_REACH:=3.4
+const SUFFOCATION:=100./60.
+var w:Node
+var run_id:=""
+var converted:=false
+var grace:=0.
+var protected_home:=false
+var home:=0
+var station:=0
+var source:=0
+var last_harm:=""
+var _last_station:=0
+var _last_velocity:=Vector3.ZERO
+var _driving:=false
+var _checkpoint:=0.
+var _heat_check:=0.
+var _warning_time:=0.
+var _hot:=false
+var _heat_delay:=0.
+var _last_air:=0
+var _terminal:=false
+
+func setup(owner:Node)->void:
+	w=owner
+	w.hab.water_supply=irrigate
+	run_id=Run.fresh()
+
+func snapshot()->Dictionary:
+	return {"run":run_id,"home":home,"protected":protected_home,"grace":grace,
+		"converted":converted,"last_harm":last_harm}
+
+func restore(data:Dictionary)->void:
+	var record:Dictionary=data.get("survival",{})
+	run_id=Run.id_for(data)
+	converted=record.get("converted",record.is_empty() and not w.sandbox)
+	protected_home=record.get("protected",false)
+	home=record.get("home",0)
+	last_harm=str(record.get("last_harm","")).left(64)
+	grace=Run.remaining(run_id,record.get("grace",Run.GRACE)) if converted and not protected_home else 0.
+	_checkpoint=grace
+	station=0
+	source=0
+	_terminal=false
+	_driving=false
+
+func checkpoint()->void:
+	if converted and _checkpoint!=grace:
+		if Run.checkpoint(run_id,grace):_checkpoint=grace
+
+func select_project(kind:String)->void:
+	if kind not in ["hearth","oxy_station"]:return
+	w.pilot.project=kind
+	w.job_part=""
+	w.job_design=""
+	w.resume_recipe=""
+	w._recipe_path.clear()
+	w.career.refresh(w)
+
+func proven(id:=0)->bool:
+	if id==0:return protected_home
+	if not w.hab.pieces.has(id) or w.hab.pieces[id].kind!="hearth":return false
+	return w.net.life_reading(id).get("proven",false)
+
+func home_step(id:=0)->Dictionary:
+	if not id:
+		id=home if w.hab.pieces.has(home) else 0
+		if not id:
+			for p in w.hab.pieces.values():
+				if p.kind=="hearth":
+					id=p.id
+					break
+	var info:Dictionary={"stage":0,"seconds":0.,"note":"Build Hearth","proven":false}
+	if not id or id not in w.hab.state:return info
+	if w.hab.seal_stage(id)<4:info.note="Finish the pressure test"
+	else:info.merge(w.net.life_reading(id),true)
+	return info
+
+func home_status(id:=0)->String:
+	var info:=home_step(id)
+	if info.proven:return "Respawn available" if not id or usable(id) else "Emergency berth   ·   Restore utilities"
+	if info.stage==2 and info.note!="Testing reserve bank":
+		return "Bank test paused   ·   "+info.note
+	if info.stage in [1,2]:
+		return "Testing life support   ·   %s  %d / 60 s"%["Grid" if info.stage==1 else "Bank",clampi(floori(info.seconds)-(60 if info.stage==2 else 0),0,60)]
+	return "Respawn unavailable   ·   "+info.note
+
+func usable(id:int)->bool:
+	return proven(id) and w.hab.working(id) and w.net.life_reading(id).get("online",false)
+
+func set_home(id:int)->String:
+	if not usable(id):return "Prove this home and restore its utilities"
+	if w.hab.zone_at(w.actor.position)!=id or w.freight.riding:return "Use the console inside this Hearth"
+	home=id
+	return "Home set   ·   Hearth %03d"%id
+
+func can_return()->bool:
+	return w.sandbox or protected_home or grace>0.
+
+func return_home(origin:Vector3)->int:
+	if home and usable(home):return home
+	var working:=0
+	var best:=INF
+	var backup:=0
+	var distance:=INF
+	for p in w.hab.pieces.values():
+		if p.kind!="hearth" or w.hab.seal_stage(p.id)<4 or not (proven(p.id) or w.sandbox or grace>0.):continue
+		var d:float=origin.distance_squared_to(p.pos)
+		if (usable(p.id) or ((w.sandbox or grace>0.) and w.hab.working(p.id))) and d<best:
+			working=p.id
+			best=d
+		if d<distance or p.id==home:
+			backup=p.id
+			distance=-1. if p.id==home else d
+	if working:return working
+	return backup
+
+func status_hint()->String:
+	if w.sandbox:return ""
+	if grace>0.:return "Migration protection   %02d:%02d"%[ceili(grace)/60,ceili(grace)%60]
+	if not protected_home:return "No respawn   ·   Prove Hearth"
+	return ""
+
+func active_time(dt:float)->void:
+	if grace<=0. or protected_home:return
+	# Real unpaused time, irrespective of accelerated simulation quanta.
+	var old:=grace
+	grace=maxf(0.,grace-dt)
+	if _checkpoint-grace>=20. or grace<=0.:checkpoint()
+	for limit in [1800.,600.,120.,0.]:
+		if old>limit and grace<=limit:
+			w._halt("Home test required")
+			w.report("Prove your home",status_hint() if grace>0. else "Protection ended   ·   Death will end this expedition")
+
+func at_valve(id:int)->bool:
+	if w.freight.riding or w.work.mast or id not in w.net.machines:return false
+	var m:Dictionary=w.net.machines[id]
+	if m.kind!="oxy_station" or not m.commissioned or not m.enabled or m.tripped or id in w.net.held:return false
+	var point:Vector3=w.net_view.valve_at(id)
+	if not point.is_finite():point=m.pos+Vector3.UP
+	if w.actor.position.distance_to(point)>DOCK_REACH:return false
+	var block:Dictionary=w.cast_ray(w.actor.position+Vector3.UP*1.4,point,false)
+	return block.is_empty() or w.hit_id(block)==id
+
+func connect_suit(id:int)->String:
+	if station==id and id!=0:
+		disconnect_suit()
+		return "Suit hose released"
+	if not at_valve(id):return "Move within reach of the valve"
+	if w.pilot.reserve>=w.pilot.capacity()-.01:return "Suit tank full"
+	disconnect_suit()
+	station=id
+	w.fast=0
+	w._held=""
+	w.mining_t=0.
+	w.audio.one("latch")
+	return "Suit connected   ·   Stay beside the valve"
+
+func disconnect_suit()->void:
+	if station and w.net.machines.has(station):w.net.life_request(station,true,0.)
+	station=0
+
+func refresh_hose()->void:
+	if not station and not _last_station:return
+	if station and not at_valve(station):disconnect_suit()
+	var shoulder:Vector3=w.camera.position+w.camera.basis*Vector3(.24,-.31,-.32)
+	w.net_view.dock(station,w.pilot.oxygen_fraction(),shoulder)
+	_last_station=station
+
+func suit_dock()->int:
+	if station and at_valve(station):return station
+	if w.freight.riding or not w.hab.can_stow(w.actor.position):return 0
+	var zone:int=w.hab.zone_at(w.actor.position)
+	if w.hab.pieces.get(zone,{}).get("kind")=="hearth":return zone
+	return 0
+
+func prepare(demand:Dictionary,allow_suit:bool)->void:
+	if station and not at_valve(station):disconnect_suit()
+	source=suit_dock() if allow_suit else 0
+	var need:float=maxf(0.,w.pilot.capacity()-w.pilot.reserve)
+	if station:w.net.life_request(station,true,need if source==station else 0.)
+	for id in demand:
+		if w.hab.pieces[id].kind!="hearth":continue
+		var safe:bool=w.hab.seal_stage(id)==4 and w.hab.breathable(w.hab.inside(id))
+		w.net.life_request(id,safe,need if source==id else 0.)
+
+func supplied(demand:Dictionary)->void:
+	for id in demand:
+		if w.hab.pieces[id].kind!="hearth":continue
+		if not proven(id):continue
+		if not protected_home:
+			protected_home=true
+			home=id
+			grace=0.
+			checkpoint()
+			w._halt("Home proven")
+			w.report("Hearth proven","Respawn available   ·   Home %03d"%id)
+			w.milestone.emit("home_proven")
+		elif home not in w.hab.pieces:home=id
+	if not source:return
+	var delivered:float=w.net.life_take(source)
+	if delivered<=0.:return
+	w.pilot.reserve=minf(w.pilot.capacity(),w.pilot.reserve+delivered)
+	if station and w.pilot.reserve>=w.pilot.capacity()-.001:
+		disconnect_suit()
+		w.audio.one("latch")
+		w.report("Tank full","Hose released")
+
+func use_reserve()->String:
+	if not w.pilot.emergency:return "Fit an oxygen cartridge at a powered dock"
+	if w.pilot.reserve>=w.pilot.capacity()-.01:return "Suit tank full"
+	w.pilot.emergency=false
+	w.pilot.reserve=minf(w.pilot.capacity(),w.pilot.reserve+w.pilot.EMERGENCY_AIR)
+	return "Reserve released   ·   Recharge at a powered dock"
+
+func equip(key:String)->String:
+	var p=w.pilot
+	var dock:=suit_dock()
+	# Fitting equipment never requires wasting some air to connect a full tank.
+	if not dock:
+		for site in w.works.sites.values():
+			if site.kind=="oxy_station" and at_valve(site.id) and w.net.life_reading(site.id).online:
+				dock=site.id
+				break
+	if not dock or not w.net.life_reading(dock).get("online",false):return "Use a powered station or Hearth dock"
+	if key=="oxygen_pack":
+		if p.emergency:return "Emergency socket already loaded"
+		if w.era()<3:return "Requires Water and Air"
+		if not p.consume(key,1):return "Bring an oxygen cartridge"
+		p.emergency=true
+		return "Reserve armed   ·   5 min of air"
+	var tier:=1 if key=="tank_mk2" else 2 if key=="tank_mk3" else 0
+	if tier<=p.tank:return "This tank is already fitted or superseded"
+	if w.era()<tier*2:return "Upgrade not yet unlocked"
+	if not p.consume(key,1):return "Bring the tank to fit"
+	p.tank=tier
+	return "Larger tank fitted   ·   Existing oxygen retained"
+
+func irrigate(sources:Array,amount:float)->bool:
+	# Every tray draws from its own connected habitat circuit. Ripe or
+	# unpowered trays never call this method.
+	for id:int in sources:
+		if w.net.life_draw_water(id,amount):return true
+	return false
+
+func kitchen(kind:String,id:int)->String:
+	var appliance:={"harvest":"greenhouse","cook":"mess","treat":"clinic"}
+	if not appliance.has(kind) or w.freight.riding or id not in w.hab.stations_at(w.actor.position,appliance[kind]):
+		return "Use the fitting in a working, breathable room"
+	var p=w.pilot
+	match kind:
+		"harvest":
+			if not w.hab.galley.ripe(id):return "Wait for the next crop"
+			if not p.retain("produce",1):return "Free 250 g in your pack"
+			w.hab.galley.pick(id)
+			return "Produce packed   ·   Eat fresh or cook at a galley"
+		"cook":
+			# Validate room against the combined exchange before using either crop.
+			if p.cargo.get("produce",0)<2:return "Bring two fresh crops"
+			if p.load_kg()+p.items.meal.kg-2.*p.items.produce.kg>p.load_limit+.0001:return "Free space in your pack"
+			p.consume("produce",2)
+			p.retain("meal",1)
+			return "Meal packed   ·   Restores full health"
+		"treat":
+			if p.health>=100.:return "Already at full health"
+			if not p.consume("medical",1):return "Bring medical supplies"
+			p.health=100.
+			return "Treatment complete   ·   Full health"
+	return ""
+
+func eat(key:String)->String:
+	if key not in ["ration","produce","meal"]:return "Select food"
+	if not w.hab.can_stow(w.actor.position) or w.freight.riding:return "Eat indoors in breathable air"
+	if w.pilot.health>=100.:return "Already at full health"
+	if not w.pilot.consume(key,1):return "No food remaining"
+	w.pilot.health=minf(100.,w.pilot.health+(35. if key=="produce" else 100.))
+	return "Health restored   ·   %d / 100"%ceili(w.pilot.health)
+
+func hurt(amount:float,reason:String)->void:
+	if w.unlimited or _terminal or w.port.in_flight() or amount<=0. or w.pilot.health<=0.:return
+	last_harm=reason
+	w.pilot.health=maxf(0.,w.pilot.health-amount)
+	w._halt(reason)
+	if _warning_time<=0. or amount>=5.:
+		w.report(reason,"Health   %d / 100"%ceili(w.pilot.health))
+		w.controls.rumble(.35,.3,.17)
+		_warning_time=4.
+
+func vehicle_sample()->void:
+	if not w.freight.driving or not w.freight.rover:
+		_driving=false
+		return
+	var velocity:Vector3=w.freight.rover.linear_velocity
+	if _driving:
+		var impact:=velocity.distance_to(_last_velocity)
+		if impact>5.5 and _last_velocity.length()>6. and velocity.length()<_last_velocity.length()*.8:
+			hurt((impact-5.)*5.,"Kestrel impact")
+	_last_velocity=velocity
+	_driving=true
+
+func _exposure(dt:float)->void:
+	_heat_check-=dt
+	if _heat_check<=0.:
+		_heat_check=.35
+		_hot=false
+		# Do not transmit contact heat through an intact room or a vehicle.
+		for site in w.works.sites.values():
+			if site.id not in w.net.machines:continue
+			if float(w.net.machines[site.id].heat)<80.:continue
+			if not w.works.box(site).grow(1.1).has_point(w.actor.position):continue
+			_hot=true
+			break
+	if not _hot:
+		_heat_delay=0.
+		return
+	if _heat_delay<=0.:
+		w._halt("Heat exposure")
+		w.report("Hot surface","Move clear of the machine")
+	_heat_delay+=dt
+	if _heat_delay>2.:hurt(dt*5.,"Heat exposure")
+
+func vitals(dt:float,safe:bool)->void:
+	var p=w.pilot
+	_warning_time=maxf(0.,_warning_time-dt)
+	if safe or w.unlimited:
+		_heat_delay=0.
+		return
+	if not w.freight.riding:_exposure(dt)
+	var before:float=p.reserve
+	var rate:float=p.air_rate(w.career.has("life"),w.freight.riding)
+	if not station:p.reserve=maxf(0.,before-dt*rate)
+	if p.lamp:p.charge=maxf(0.,p.charge-dt/(4800. if w.career.has("energy") else 2400.))
+	for fraction in [.30,.15,.05]:
+		var limit:float=p.capacity()*fraction
+		if before>limit and p.reserve<=limit:
+			w._halt("EVA reserve low")
+			w.report("Oxygen   %d%%"%roundi(fraction*100.),w.return_walk.summary() if w.return_walk.safe else "Find shallow ice   ·   Build an oxygen station")
+	if before>0. and p.reserve<=0.:
+		w._halt("Out of oxygen")
+		w.report("Oxygen exhausted","Return to air now   ·   Sprint disabled")
+	if p.reserve<=0. and not station:hurt(SUFFOCATION*maxf(0.,dt-before/rate),"Oxygen deprivation")
+	if p.health<.0001:p.health=0.

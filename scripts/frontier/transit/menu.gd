@@ -3,6 +3,7 @@ extends RefCounted
 ## different stop while an order is unfinished never overwrites a live line.
 var d
 const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
+const Schedule:=preload("res://scripts/frontier/transit/schedule.gd")
 const INFO:=Color("edc38e")
 const LIVE:=Color("7fdbe2")
 const DULL:=Color("b8c0c0")
@@ -149,6 +150,10 @@ func _line(panel,line:Dictionary)->void:
 	if not line.enabled:note="Paused"
 	var average:float=(line.delivered+home)*60./maxf(1.,d.time-line.created)
 	if line.has("return_item"):report+="\nReturn cargo   /   "+d.w.item(line.return_item)
+	if d.Returns.supported(line):
+		var meter:Dictionary=d.metering(line.id)
+		report+="\nLast %.1f s   ·   %d delivered"%[meter.seconds,meter.units]
+		if meter.slots:report+="   ·   %.1f%% departure fill"%meter.fill
 	if home:report+="\nBrought home   /   "+d.w.goods(line.returned)
 	if line.delivered+home>0:
 		var ago:=maxi(0,floori(d.time-line.last))
@@ -379,6 +384,7 @@ func _control(panel,line:Dictionary)->void:
 				"Ride back" if again else "Board" if boarding else "Pin vehicle", "Pin rover" if stopped else "Pin vehicle" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked or stopped else LIVE)
 		if local:panel.row("call/%d"%local,"Call train",d.label(local),"Bring an empty train to this platform. Follow its approach in Fleet or on the map.","Call train")
 		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),_supplies(line.a,d.VEHICLE[line.kind]),"Build","Pin origin")
+		if d.Returns.supported(line):Schedule.report(panel,d,line)
 	elif panel.tab==1:
 		panel.row("enabled","Scheduled departures","Running" if line.enabled else "Paused","Pause after current deliveries. Recall turns cargo around at the next stop.","Pause" if line.enabled else "Resume","Recall")
 		panel.row("interval","Departure spacing","%d s"%line.interval,"Set how often vehicles may depart from the origin.","Longer","Shorter")
@@ -400,11 +406,12 @@ func _control(panel,line:Dictionary)->void:
 		if line.item!="":
 			var units:int=maxi(1,ceili(d.capacity(line.kind,line.item)*float(line.minimum)*.01))
 			panel.row("minimum","Minimum consignment","%d%%"%line.minimum if line.minimum else "Any load",
-					"Each outward departure needs at least "+_count(units,"unit")+" at the origin and room for the load at the receiver. Return cargo has no minimum.","Raise","Lower")
+					"Request at least "+_count(units,"unit")+" at the origin and room for that shipment at the receiver. The outward wait limit can release a smaller load.","Raise","Lower")
 		if d.Returns.supported(line):
 			var key:String=line.get("return_item","")
 			panel.row("return","Return cargo",d.w.item(key) if key!="" else "Return empty",
 				"Collect a second product on the way home.","Choose cargo","Disable" if key!="" else "","",LIVE if key!="" else DULL)
+			Schedule.rows(panel,d,line)
 		for uid in line.via:_stop(panel,d.stops[uid])
 	else:
 		if line.kind=="terminal":
@@ -548,6 +555,8 @@ func invoke(panel,id:String,aux:bool)->void:
 			var at:int=rates.find(d.charger_kw(line.a))
 			d.stops[line.a].charger_kw=rates[clampi(at+(-1 if aux else 1),0,rates.size()-1)]
 		"minimum":line.minimum=clampi(line.minimum+(-25 if aux else 25),0,100)
+		"max_wait","return_wait","priority","to_store","home_store","return_minimum","release":
+			message=Schedule.edit(d,line,action,aux)
 		"return":
 			if line.is_empty() or not d.Returns.supported(line):return
 			if aux:message=d.set_return(line.id,"")

@@ -55,7 +55,7 @@
       <div id="filters">
         <select id="maker" aria-label="Equipment"><option value="">All equipment</option></select>
         <select id="era" aria-label="Unlock phase"><option value="">All phases</option></select>
-        <select id="kind" aria-label="Method"><option value="">All methods</option><option value="standard">Standard only</option><option value="recovered">Recovered only</option></select>
+        <select id="kind" aria-label="Method"><option value="">All methods</option><option value="standard">Standard only</option><option value="recovered">Recovered only</option><option value="expedition">Expedition only</option></select>
       </div>
       <div class="result-info"><span id="count" role="status"></span><button id="clear" type="button">Clear filters</button></div>
     </form>
@@ -71,7 +71,7 @@
         <span class="folio" id="folio"></span>
       </div>
       <article id="page"></article>
-      <footer>South Pole &nbsp; / &nbsp; Lunar Frontier 2.0 <span>Nominal rates &nbsp; · &nbsp; No live inventory</span></footer>
+      <footer>South Pole &nbsp; / &nbsp; Lunar Frontier 2.2 <span>Nominal rates &nbsp; · &nbsp; No live inventory</span></footer>
     </div>
   </main>
 </div>
@@ -88,7 +88,7 @@
   <p>A surface miner delivers one iron breccia every nine seconds. A sintering press needs two every 18 seconds to make one build frame. At full drive they balance. Divert half the ore to a second line and the press will wait for material.</p>
   <p><a href="#recipe/press" id="example">Open the one-press example</a></p>
   <h3>Work from an order</h3>
-  <p>Just landed? Open <a id="first-home" href="#order/hearth">Hearth H01</a> and expand the handcraft checklist. Gather the samples and fabricate each part in order. Early machines also have checklists in Build cost.</p>
+  <p>Just landed? Open <a href="#order/oxy_station">Oxygen station</a> or <a id="first-home" href="#order/hearth">Hearth H01</a> and expand the handcraft checklist. Gather the samples and fabricate each part in order. Early machines also have checklists in Build cost.</p>
   <p>Choose Orders to price Hearth, a programme shipment, a research project, a paid flight or a surface contract. Select any required material to see how many whole batches each source will need. The book uses the full bill. Check your delivery history and on-site stock before committing an order.</p>
   <h3>Set the line, then the order</h3>
   <p>Machines run in parallel at the selected drive setting. Batch quantities are for one cycle on one machine. Per-minute rates and active power cover the whole line. An order splits its batches between machines. Its time includes a final partial round. Energy includes only the cycles needed.</p>
@@ -96,7 +96,7 @@
   <h3>Read the connections</h3>
   <p>Select a material row to see its suppliers or uses. Each source is a separate way to meet demand. Following a source sizes the new line for the selected input at 100% drive. The source's own feeds and any co-products still need routes.</p>
   <p id="tier-note"></p>
-  <p>Filters apply to the index. Related methods also show later phases and recovered processes. Study scientific instruments at an analysis bench to unlock those alternatives. Sandbox opens the catalogue.</p>
+  <p>Filters apply to the index. Related methods also show later phases and recovered processes. Study scientific instruments at an analysis bench to unlock those alternatives. Expedition methods require the corresponding instrument from Morrow Traverse or Sable Survey at a powered laboratory. Sandbox opens the catalogue.</p>
 </template>
 <noscript>Enable JavaScript to calculate rates and browse this local file.</noscript>
 <script type="application/json" id="catalogue">{{data}}</script>

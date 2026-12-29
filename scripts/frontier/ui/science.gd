@@ -2,6 +2,7 @@ extends RefCounted
 ## Operating data, sample provenance and physical storage share one desk.
 ## Quotes identify each source by ID. Actions check current stock and location.
 const Editions:=preload("res://scripts/frontier/hab/editions.gd")
+const Investigations:=preload("res://scripts/frontier/sim/investigations.gd")
 const USES:={
 	"crystal":"Fit on a working machine under Service → Resonant calibration. Each step increases throughput, power and heat.",
 	"inclusion":"Fit under Service → Refractory recovery. The machine can reclaim a fraction of its process waste. It needs extra cooling.",
@@ -72,7 +73,7 @@ func methods(b)->void:
 	var room_for_repeat:bool=lab.credits.size()<lab.credit_limit(w)
 	_variants(w)
 	for r in w.net.recipes.values():
-		if not r.alternate:continue
+		if not r.alternate or r.get("expedition",false):continue
 		var product:String=r.outputs.keys()[0]
 		var known:bool=w.net.learned.has(r.id) or w.sandbox
 		var note:String=w.net.cards[r.maker].name+"    /    "+w.item(product)
@@ -155,6 +156,23 @@ func _origin(w:Node,serial:String)->String:
 	if d.is_empty():return ""
 	return "%s    /    %s\nE %+.0f   S %+.0f   height %+.0f m"%[serial.replace("_"," "),d.name,d.anchor.x,d.anchor.z,d.anchor.y]
 
+func _probe(b,item:String,serial:String,available:bool,bench:=0)->void:
+	var w:Node=b.w
+	var rule:Dictionary=Investigations.SITES[item]
+	var method:Dictionary=w.net.recipes[rule.recipe]
+	var hold:String=w.ops.collection.research_hold(w)
+	var text:String=rule.call+"\n\n"+method.name+"   /   "+w.net.cards[method.maker].name+"\n"+_batch(w,method)
+	var verb:="Find lab"
+	if available and not hold:
+		verb="Analyse probe"
+		text+="\n\nThe bench will retain the probe and archive its method."
+	else:
+		text+="\n\n"+(hold if hold else "Bring the original probe to a powered, breathable lab.")
+		if hold:verb="In refuge"
+		elif bench:verb="Mark on visor"
+	var where:="Bench %03d"%bench if bench else "Field pack"
+	b.row("probe/"+serial,w.item(item),rule.cave+"    /    "+where,text,verb,"","PROBE",b.OKAY,{"bench":bench,"item":item})
+
 func finds(b)->void:
 	var w:Node=b.w
 	var lab=w.ops.collection
@@ -162,6 +180,9 @@ func finds(b)->void:
 	var instrument:=false
 	for serial in w.ops.fragments:
 		var key:String=w.ops.fragments[serial]
+		if key in Investigations.SITES:
+			_probe(b,key,serial,not local.is_empty())
+			continue
 		var info:=_origin(w,serial)+"\n\n"+str(USES[key])
 		if key=="log":info+="\n\n"+Editions.survey_hint(lab.notes.size())+" Transcribing frees 1 kg in your pack."
 		elif not local.is_empty():info+="\n\nStore at bench %03d. Only this room can issue it again."%local.front()
@@ -171,6 +192,9 @@ func finds(b)->void:
 	for id in lab.drawers:
 		for serial in lab.drawers[id]:
 			var key:String=lab.drawers[id][serial]
+			if key in Investigations.SITES:
+				_probe(b,key,serial,id in local,id)
+				continue
 			var info:=_origin(w,serial)+"\n\n"+str(USES[key])+"\n\nStored at bench %03d. Return to this room to collect it."%id
 			b.row("drawer/%d/%s"%[id,serial],w.item(key),"Analysis bench %03d    /    "%id+serial.replace("_"," "),info,"Collect" if id in local else "Mark on visor","","STORED")
 			if key=="instrument":instrument=true
@@ -200,6 +224,11 @@ func select_find(b,id:String)->void:
 	var verb:String=_shown.verb if _shown.get("id")==id else b.current().get("verb","")
 	match parts[0]:
 		"search":_visit(b,0,"tech/geology")
+		"probe":
+			if verb=="Analyse probe":b.tip(lab.analyse_probe(w,parts[1]))
+			elif verb=="In refuge":b.tip(lab.research_hold(w))
+			elif verb=="Mark on visor":_pin(b,b.current().details.bench)
+			else:_pin(b,w.career.rooms.get("lab",0))
 		"carry":
 			var key:String=parts[1]
 			if w.ops.fragments.get(key)=="log":
@@ -219,8 +248,15 @@ func select_find(b,id:String)->void:
 func records(b)->void:
 	var w:Node=b.w
 	var lab=w.ops.collection
-	if lab.notes.is_empty() and lab.studies.is_empty() and lab.credits.is_empty():
+	if lab.notes.is_empty() and lab.studies.is_empty() and lab.credits.is_empty() and lab.evidence.is_empty():
 		b.row("blank","Research log","No entries yet","Transcribe field records in Finds. Studying an instrument at a powered analysis bench also records its serial number here.","")
+	for serial in lab.evidence:
+		var item:=Investigations.item_for(serial)
+		var rule:Dictionary=Investigations.SITES[item]
+		var recipe:Dictionary=w.net.recipes[lab.evidence[serial]]
+		var detail:String=rule.evidence+"\n\n"+w.career.ERAS[recipe.era]+"    /    "+w.net.cards[recipe.maker].name+"\n"+_batch(w,recipe)
+		if lab.evidence.size()==2:detail+="\n\nBoth signals carried the same delay. The two receivers had been relaying each other's last records."
+		b.row("evidence/"+serial,recipe.name,rule.title+"    /    "+rule.cave,detail,"","","ARCHIVED",b.OKAY,{"item":item})
 	for serial in lab.notes:
 		var result:Dictionary=lab.notes[serial]
 		var target:Dictionary=w.geo.survey.catalog[result.target]

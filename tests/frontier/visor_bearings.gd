@@ -38,11 +38,11 @@ func exercise()->void:
 	visor.interface_scale=1.25
 	visor.capturing=true
 	var words:=await frame()
-	verify("Build your first shelter" in words and "Scan for iron" in words and "Straight ahead" not in words,"Fresh landing retains the opening action")
+	verify("Oxygen station" in words and "Scan for iron" in words and "Straight ahead" not in words,"Fresh landing retains the opening action · "+words)
 	var keys:Array=visor.cap_texts.filter(func(t):return t.s==w.controls.hint("survey"))
 	var scans:Array=visor.cap_texts.filter(func(t):return t.s=="Scan for iron")
 	verify(keys.size()==1 and scans.size()==1 and absf(keys[0].y-scans[0].y)<5. and keys[0].x+keys[0].w<scans[0].x,"One survey key beside the complete scan action")
-	verify("The pod is spent." in words and "Tab Orders" in words and visor._windows[0].size.y<=204.,"Landing retains context and Orders within two advice rows")
+	verify("Suggested start" in words and "Choose your first build" not in words and "Tab Orders" in words and visor._windows[0].size.y<=204.,"Landing retains context and Orders within two advice rows")
 	clear_layout("Landing")
 	w.controls.rebind("survey",KEY_F8,false)
 	words=await frame()

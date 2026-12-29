@@ -14,6 +14,8 @@ const Relay:=preload("res://scripts/frontier/ui/relay_sheet.gd")
 const FieldIndex:=preload("res://scripts/frontier/ui/desk_index.gd")
 const Map:=preload("res://scripts/frontier/ui/desk_map.gd")
 const PAGE_MARK:={
+	"method_review":"plan",
+	"district":"crew","jurisdiction":"crew","life":"oxygen","industry_panel":"production",
 	"seam":"seam",
 	"capacity":"belt",
 	"retrofit":"pressure","reline":"pressure",
@@ -24,6 +26,7 @@ const PAGE_MARK:={
 	"first_recipe":"config","hotbar":"favourites","haul":"haul","transfer":"swap","loads":"grid",
 }
 const ROW_MARK:={
+	"life":"oxygen","water":"pipe","valve":"pipe","meter":"power","home":"home","couple":"oxygen",
 	"reclaim":"oxygen",
 	"retrofit":"pressure","reline":"pressure","sleeve":"pressure","seam":"pin","estimate":"plan",
 	"rules":"power",
@@ -94,11 +97,17 @@ func draw(b)->void:
 		var hint:="Try a shorter name or clear the search." if filtering else "Choose another category." if b.tabs.size()>1 else "Return to the field desk."
 		D.note(b,r.grow_individual(0,-151.,0,0),hint)
 		return
-	b._card(r,b.current())
+	if b.page in ["district","jurisdiction"]:b.DistrictPanel.draw(b,r,b.current())
+	elif b.page=="life":b.LifePanel.draw(b,r,b.current())
+	else:b._card(r,b.current())
 
 func _picture(b,id:String)->Array:
 	var page:String=b.page
 	var w:Node=b.w
+	if page=="method_review":
+		if id=="auto":return ["mark","plan"]
+		var machine:String=w.net.recipes.get(id,{}).get("maker","")
+		return ["design",machine] if machine in w.works.cards else ["mark","craft"]
 	var path:=id.get_slice("/",0)
 	var tail:=id.get_slice("/",1)
 	if page=="seam":

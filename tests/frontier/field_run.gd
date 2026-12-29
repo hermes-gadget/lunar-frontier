@@ -255,9 +255,18 @@ func shelter():
 	await wait(85)
 	await capture("18-breath")
 	print("INSIDE ",w.actor.position,"  ",w.career.era," ",w.hab.inspect(home))
-	return verify(w.actor.comfortable and w.career.era==1,"Safe breathing and Foundations")
+	return verify(w.actor.comfortable and w.career.era==0 and not w.survival.proven(),"Safe breathing is distinct from proving continuous supplies")
 
 func first_breath():
+	# This fixture covers only the optional Hearth-first installation.
+	await tap(KEY_TAB)
+	for i in w.book.rows.size():
+		if w.book.current().id=="project/hearth":break
+		await tap(KEY_DOWN)
+	if not verify(w.book.current().get("id")=="project/hearth","Choose the shelter-first route"):return false
+	await tap(KEY_ENTER)
+	if not verify(w.pilot.project=="hearth","Track Hearth"):return false
+	await tap(KEY_ESCAPE)
 	if not await mine("ore",10):return false
 	if not await craft("frame",4):return false
 	if not await craft("plate",2):return false
@@ -280,7 +289,7 @@ func exercise():
 		return
 	w=shell.world
 	verify(w.works.sites.is_empty() and w.net.machines.is_empty() and w.hab.pieces.is_empty(),"Start without structures or machines")
-	verify(w.pilot.cargo=={"liner":1,"regulator":1,"cartridge":1,"cell":2},"Only survival kit at touchdown")
+	verify(w.pilot.cargo=={"liner":1,"regulator":1,"cartridge":1,"cell":2,"ration":5},"Survey kit and finite emergency rations")
 	print("FIELD SEED ",w.world_seed,"   ",w.actor.position)
 	if not await first_breath():
 		printerr("ABORTED   ",w.actor.position," ",w.prompt," ",w.detail," ",w.work.subtitle)

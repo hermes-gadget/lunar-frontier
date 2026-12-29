@@ -92,7 +92,7 @@ func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictio
 		var tool:String="Suit" if r.maker=="field" else w.net.cards.get(r.maker,{}).get("name",r.maker.capitalize())
 		label="%s    ×%d"%[tool,node.runs]
 		action="Collapse" if opened else "Expand"
-		other="Craft" if r.maker=="field" else "Methods"
+		other="Craft" if r.maker=="field" else "Compare"
 	elif node.required>0:
 		label="Need %d more"%node.required
 		action="Scan" if item in w.net.book.RAW else "Methods"
@@ -116,7 +116,7 @@ func invoke(b,id:String,aux:bool)->void:
 			else:expanded[id]=true
 			b.rebuild()
 		elif w.net.recipes[n.recipe].maker=="field":w.open_recipe(n.recipe,true)
-		else:b.child("catalog",{"output":n.item,"unlocked_only":true})
+		else:b.MethodReview.open(b,[n.item])
 	elif aux or n.required==0:b.child("sources",{"item":n.item,"exclude":0})
 	elif n.item in w.net.book.RAW:
 		b.close()

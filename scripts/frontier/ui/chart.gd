@@ -81,9 +81,22 @@ func resume_survey()->void:
 	queue_redraw()
 
 func _kit()->void:
+	if layer==5:
+		# The register can contain hundreds of constructions. Switch
+		# directly to the first lost pack or the nearest relief case.
+		var target:=case_slot()
+		if target<0:
+			tip("No marked cases in the region")
+			return
+		cursor=0 if target>0 and cursor>=target else target
+		first=cursor/3*3
+		_show_cursor()
+		effect("select")
+		queue_redraw()
+		return
 	var key:=survey_item()
 	if key=="":
-		tip("Select a permanent seam")
+		tip("Select a permanent seam or shallow ice")
 		return
 	hide()
 	w.book.open("seam",{"item":key,"atlas":true})
@@ -95,7 +108,18 @@ func _fit(pulse_only:=false)->void:
 	if journal.placing:
 		for marker in w.pilot.journal.markers.values():footprint=footprint.expand(_xz(marker.pos))
 	else:
-		for row in rows:footprint=footprint.expand(_xz(row.pos))
+		# An initial ice pulse usually has two lenses within walking
+		# distance and one at a distant gallery. Keep the local choices
+		# and the relief case readable. Manual Fit still includes all hits.
+		var local_ice:bool=pulse_only and layer==0 and rows.size()>=2 and rows[0].get("pin",{}).get("kind")=="frost" and rows[1].pos.distance_to(w.actor.position)<=180.
+		if local_ice:
+			for box in w.caches.values():
+				if (box.get("rescue_cache",false) or box.get("rescue",false)) and box.pos.distance_to(w.actor.position)<=210.:
+					footprint=footprint.expand(_xz(box.pos))
+		for row in rows:
+			if local_ice and row.pos.distance_to(w.actor.position)>280.:continue
+			if layer==5 and row.has("symbol") and row.pos.distance_squared_to(w.actor.position)>1.e6:continue
+			footprint=footprint.expand(_xz(row.pos))
 	if not w.pilot.pin.is_empty() and (not pulse_only or rows.is_empty()):
 		footprint=footprint.expand(_xz(w.pilot.pin.pos))
 	origin=footprint.get_center()
@@ -156,11 +180,17 @@ func _layer(id:int)->void:
 
 func change_tab(dir:int)->void:_layer(layer+dir)
 
+func _show_cursor()->void:
+	if cursor<0 or cursor>=rows.size() or layer not in [0,5]:return
+	var at:Vector3=rows[cursor].pos
+	if not area_map.grow(-46.).has_point(_screen(at)):origin=_xz(at)
+
 func _select(dir:int)->void:
 	if rows.is_empty():return
 	if cursor<0:cursor=first if dir>0 else mini(first+2,rows.size()-1)
 	else:cursor=posmod(cursor+dir,rows.size())
 	first=cursor/3*3
+	_show_cursor()
 	effect("select")
 	queue_redraw()
 
@@ -169,6 +199,7 @@ func _page(dir:int)->void:
 	var pages:=ceili(float(rows.size())/3.)
 	first=posmod(first/3+dir,pages)*3
 	cursor=first
+	_show_cursor()
 
 func _track(i:int)->void:
 	if i<0 or i>=rows.size():return
@@ -176,8 +207,8 @@ func _track(i:int)->void:
 	cursor=i
 	var row:Dictionary=rows[i]
 	w.pilot.pin=row.get("pin",{"pos":row.pos,"name":row.name}).duplicate()
-	# Choosing a survey row also makes it the contact the visor follows.
-	if layer==0 and row.has("pin") and row.pin.has("item"):w.focus=row.pin.duplicate()
+	# Match clicking the numbered symbol itself. The visor's survey
+	# selection belongs to the scanner, even when tracking another hit.
 	origin=_xz(row.pos)
 	if layer==1:
 		origin=_xz(row.center)
@@ -209,6 +240,9 @@ func _pin(point:Vector2)->void:
 	if journal.active:return
 	for hit_area in _readout_hits:
 		if hit_area.rect.has_point(point):
+			if hit_area.has("remote"):
+				_track(hit_area.remote)
+				return
 			cursor=-1
 			w.pilot.pin=hit_area.pin.duplicate()
 			effect("submit")
@@ -237,7 +271,7 @@ func accept(id:="",point:=Vector2.ZERO)->void:
 		"clear":w.pilot.pin={}
 		"center":_home()
 		"fit":_fit()
-		"mining":_kit()
+		"mining","cases":_kit()
 		"layer-prev":change_tab(-1)
 		"layer-next":change_tab(1)
 		"slice-up":level+=5.
@@ -347,6 +381,24 @@ func _spot(point:Vector3,label:String,ink:Color,r:=6.,draw_label:=true,pin:Dicti
 	draw_circle(p,r,ink,true,-1.,true)
 	if draw_label and point!=w.pilot.pin.get("pos"):_caption(p,label,ink)
 
+func _case_marker(box:Dictionary)->void:
+	var p:=_screen(box.pos)
+	if not area_map.grow(-15.).has_point(p):return
+	var pin:=Readouts.case_pin(box)
+	var supply:bool=box.get("rescue_cache",false)
+	var recovery:bool=box.get("rescue",false)
+	if not (supply or recovery):
+		_spot(box.pos,"Cargo",WARN,5.,metres<1.25,pin)
+		return
+	marks.append(pin)
+	var ink:=SEAGLASS if supply else SIGNAL
+	var area:=Rect2(p-Vector2.ONE*12.,Vector2.ONE*24.)
+	draw_circle(p,14.,RECESS,true,-1.,true)
+	draw_circle(p,12.,ink,false,2.,true)
+	Marks.draw(self,"clinic" if supply else "pack",area.grow(-3.),ink)
+	_labels.append(area)
+	if w.pilot.pin.get("pos")!=box.pos:_caption(p,pin.name,ink,recovery,18.)
+
 func _caption(p:Vector2,label:String,tint:Color,priority:=false,reach:=13.)->void:
 	if not priority and _pending.size()>100:return
 	var entry:=[p,label,tint,reach]
@@ -430,6 +482,37 @@ func _reading(row:Dictionary)->void:
 	_labels.append(Rect2(pos-Vector2.ONE*16.,Vector2.ONE*32.))
 	var text:=Sounding.distance(row.pos.distance_to(w.actor.position))
 	_caption(pos,text,tint,true,24.)
+
+func _distant_readings()->void:
+	# Keep far-off contacts numbered without fitting the entire region
+	# into the map. After a deliberate pan away from the pilot, stay quiet.
+	var here:=_screen(w.actor.position)
+	var frame:=area_map.grow(-46.)
+	if layer!=0 or not frame.has_point(here):return
+	for i in rows.size():
+		var row:Dictionary=rows[i]
+		var goal:=_screen(row.pos)
+		if area_map.grow(-23.).has_point(goal):continue
+		var clipped_ray:=_clip(here,goal,frame)
+		if clipped_ray.size()<2:continue
+		var edge:=clipped_ray[1]
+		var tangent:=Vector2.UP if minf(absf(edge.x-frame.position.x),absf(edge.x-frame.end.x))<.1 else Vector2.RIGHT
+		for offset in [0.,-58.,58.,-116.,116.,-174.,174.]:
+			var point:Vector2=edge+tangent*offset
+			var bounds:=Rect2(point-Vector2.ONE*33.,Vector2.ONE*66.)
+			if not area_map.grow(-9.).encloses(bounds):continue
+			if _labels.any(func(r):return r.intersects(bounds)):continue
+			var tint:=SIGNAL if w.pilot.pin.get("pos")==row.pos else SEAGLASS
+			var heading:=(goal-here).normalized()
+			draw_circle(point,19.,RECESS,true,-1.,true)
+			draw_circle(point,17.,tint,false,2.,true)
+			copy(point,str(row.number),20,tint,strong,.5)
+			chevron(point+heading*26.,heading,7.,RECESS,7.)
+			chevron(point+heading*26.,heading,7.,tint,3.)
+			_labels.append(bounds)
+			_readout_hits.append({"rect":bounds,"pin":row.pin,"remote":i})
+			_caption(point,Sounding.distance(row.pos.distance_to(w.actor.position)),tint,false,38.)
+			break
 
 func _guide(from:Vector2,to:Vector2,tint:Color)->void:
 	var route:=_clip(from,to,area_map.grow(-6))
@@ -521,7 +604,7 @@ func _locations()->void:
 	_spot(w.geo.spawn,"Nadir",SUB)
 	for marker in w.pilot.journal.markers.values():
 		_spot(marker.pos,marker.name,SEAGLASS,6.,metres<2. or layer==5,marker)
-	for p in w.caches.values():_spot(p.pos,"Recovery" if p.get("rescue",false) else "Cargo",WARN)
+	for box in w.caches.values():_case_marker(box)
 	if layer==0:
 		for k in w.pilot.visited:
 			if k is String and w.geo.survey.catalog.has(k):
@@ -543,7 +626,8 @@ func _locations()->void:
 		var ink:=PAPER
 		match layer:
 			0,1:
-				if site.kind not in ["hearth","mast","depot","pad","station"]:continue
+				if site.kind not in ["hearth","mast","depot","pad","station","oxy_station"]:continue
+				if site.kind=="oxy_station":ink=SEAGLASS
 			2,3:
 				if id not in w.net.machines:continue
 				ink=OKAY if w.works.power(id) else ERROR
@@ -558,7 +642,7 @@ func _locations()->void:
 				draw_rect(patch,Color(ink,.14))
 				draw_rect(patch,Color(ink,.56),false,1.)
 		var label:String=w.works.site_name(id)
-		_spot(site.pos,label,ink,5,metres<.35 or site.kind=="hearth",{"pos":site.pos,"site":id,"name":label})
+		_spot(site.pos,label,ink,5,metres<.35 or site.kind in ["hearth","oxy_station"],{"pos":site.pos,"site":id,"name":label})
 	if layer==0:
 		var pilot:=_screen(w.actor.position)
 		_labels.append(Rect2(pilot-Vector2.ONE*18,Vector2.ONE*36))
@@ -608,6 +692,7 @@ func _draw()->void:
 	area(area_map,"chart")
 	_locations()
 	_legend()
+	_distant_readings()
 	_typeset()
 	_sidebar()
 	_footer()

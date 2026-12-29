@@ -87,7 +87,15 @@ func populate(b)->void:
 				return
 			var stock:Dictionary=w.works.available(w.actor.position)
 			var keys:Array=w.works.cards.keys()
-			if group=="First line":keys=["digger","press","depot","solar","battery","pylon","junction"]
+			if group=="Available" and w.Job.opening(w):
+				# Keep both opening designs together, with the selected one first.
+				var first:String=w.Job.project(w)
+				for design in w.Job.PROJECTS:
+					keys.erase(design)
+					keys.push_front(design)
+				keys.erase(first)
+				keys.push_front(first)
+			elif group=="First line":keys=["digger","press","depot","solar","battery","pylon","junction"]
 			elif group=="Results":
 				# An exact part code takes precedence over partial matches, e.g.
 				# "press" should reach the press before a pressure corridor.
@@ -120,7 +128,9 @@ func populate(b)->void:
 		"links":
 			b.heading("Connect","Directional networks",[],false)
 			for k in LINK:
-				if k=="pipe" and w.era()<3:continue
+				if k=="pipe" and w.era()<3:
+					b.row(k,"Water hose","First 24 m   ·   1 insulated harness","Join the oxygen station outlet to Hearth. Hoses carry only water. Keep the rise within 12 m.","Start link","","",b.TEXT,{"rate":{"cable":1},"range":24})
+					continue
 				if k in ["belt","lift"] and w.era()<1:continue
 				# The projector keeps the tier when changing tools, but clears the filter.
 				var span:=60 if k=="power" else 24
@@ -175,12 +185,16 @@ func populate(b)->void:
 				var product:String=w.item(cut.filter) if cut.get("filter","")!="" else "All compatible products"
 				var desc:=direction+" at "+label+". This connection crosses the edge of the selection. Reconnect it after placing the design."
 				if cut.kind!="power":desc+="\n\n"+product+"    ·    Tier "+str(cut.get("tier",1))
-				b.row("edge/"+str(i),type+"   /   "+label,direction,desc,"")
+				b.row("edge/"+str(i),w.works.Service.name_for(w,cut,i),type+"   /   "+direction,desc,"Rename port")
 			b.row("erase","Remove from library","Keep all installed structures","Only the saved design will be removed. Other designs and built equipment stay in place.","Confirm removal" if b.context.get("erase",false) else "Review removal")
 		"selection":
 			var n:int=kit.selection.size()
 			b.heading("Edit selection","%d installed piece%s"%[n,"" if n==1 else "s"],[],false)
 			b.row("save","Save blueprint","Review connections first","The first selection is the anchor. Store recipes and internal links. Cargo and unique discoveries stay on site.","Review")
+			if w.works.Service.tracks(w,kit.selection):
+				b.row("upgrades","Upgrade section","Belts, lifts and pipes","Choose the lines to improve by one tier. Review a single bill for the stage. Cargo stays in transit.","Choose lines")
+			if w.works.Service.ports(w,kit.selection):
+				b.row("services","Connect services","Named blueprint ports","Choose external machines for the selected installations. Only the reviewed routes are added.","Choose ports")
 			var plan:Dictionary=w.works.salvage_plan(kit.selection)
 			var summary:String=plan.error
 			var vent:String=w.commission.vent_note(plan.hearth_vent)
@@ -245,7 +259,7 @@ func _tools(b)->void:
 		b.row("floor","One storey","Select two corners","The first point sets the floor level. Includes pivots up to 3.8 m above that floor.","Use")
 		b.row("box","Box selection","Include multiple levels","Set two opposite corners in the world. All equipment anchors inside the box are added to your selection.","Use")
 	elif kit.tool=="link":
-		if kit.kind!="power":
+		if kit.kind!="power" and (kit.kind!="pipe" or w.era()>=3):
 			props["tier"]="Tier %d"%kit.tier
 			props["filter"]="Any product" if kit.filter=="" else w.item(kit.filter)
 	elif kit.tool=="earth":
@@ -413,6 +427,7 @@ func invoke(b,k:String,aux:bool)->void:
 				b.change_tab(2)
 			elif b.context.has("assign_slot"):b.Shortcuts.pick(b,k)
 			else:
+				if w.Job.opening(w) and k in w.Job.PROJECTS and k!=w.Job.project(w):w.survival.select_project(k)
 				b.close()
 				kit.select("place",k)
 		"links","earth":
@@ -444,6 +459,11 @@ func invoke(b,k:String,aux:bool)->void:
 		"template":
 			var index:int=b.context.index
 			if k!="erase":b.context.erase("erase")
+			if k.begins_with("edge/"):
+				var i:=k.get_slice("/",1).to_int()
+				var port:Dictionary=w.works.templates[index].outside[i]
+				b.lettering.begin(b,"Service port",w.works.Service.name_for(w,port,i),24,w.works.rename_service.bind(index,i))
+				return
 			match k:
 				"rename":b.lettering.begin(b,"Design name",w.works.templates[index].name,24,w.works.rename_template.bind(index))
 				"materials":b.child("plan",{"template":index,"n":1})
@@ -462,7 +482,9 @@ func invoke(b,k:String,aux:bool)->void:
 						if error!="":b.tip(error)
 						else:b.back()
 		"selection":
-			if k=="save":
+			if k in ["upgrades","services"]:
+				b.SitePlans.Service.begin(b,kit.selection,k)
+			elif k=="save":
 				var plan:={}
 				var err:String=w.works.copy_preview(kit.selection,plan)
 				if err!="":b.tip(err)

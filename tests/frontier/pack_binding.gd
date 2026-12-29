@@ -43,6 +43,8 @@ func exercise():
 	await capture("04-pack")
 	await pad(JOY_BUTTON_B)
 	await pad(JOY_BUTTON_Y)
+	verify(w.book.current().get("id")=="oxy_station","Build opens at the suggested project")
+	await pad(JOY_BUTTON_DPAD_DOWN)
 	await pad(JOY_BUTTON_A)
 	verify(w.work.kind=="hearth","Project a home")
 	var turn:int=w.work.yaw

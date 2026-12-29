@@ -159,21 +159,27 @@ def manuals(folder, platform, revision):
         saves = r"%APPDATA%\Godot\app_userdata\Lunar Frontier"
         safe = f"{exe} -- --safe-video"
     (folder / "README.txt").write_text(f"""LUNAR FRONTIER
-South Pole   /   2.1   /   {platform} x86-64
+South Pole   /   2.2   /   {platform} x86-64
 
 Extract this entire folder before playing. Keep LunarFrontier.pck beside the launcher.
 {start}
 
-South Pole 2.0 colonies and settings carry over. Earlier 1.x saves move to
-colonies/legacy-1. Keep a separate backup before switching editions.
+Back up the entire colonies folder before switching editions. South Pole
+2.0 and 2.1 colonies and settings carry over. Older 1.x slots move to
+colonies/legacy-1. The expeditions folder holds recovery and migration records.
+Returning pilots have 60 active minutes to prove a working Hearth.
 
 Choose New expedition, a mode and one of five landing districts. In Campaign
-the pod is spent. Open Orders with Tab or View. Choose Structural frame to
+the pod is spent. You have 15 minutes of walking air or half that at a sprint.
+Open Orders with Tab or View. Choose Oxygen station or Hearth. Select a frame to
 read the recipe and scan for iron. Hold E or X at a surface sample. With two
 iron, use C or Orders > Craft to make a frame. You can walk while it runs.
 B or Y opens Build. Select a design to inspect its parts. Choose Place when
 ready. I or D-pad right opens your pack. M or D-pad up opens the map.
 Escape backs out of a tool or pauses in the field. F5 makes a quick save.
+The clock keeps running in tools. A station refills your suit by hand at
+the valve. Supply Hearth with water, power and a charged bank for its two
+automatic tests. Death before proof ends the expedition across its slots.
 
 Guide/FRONTIER.md covers controls, your first airlock, power, freight and flight.
 Guide/RECIPES.md lists batch sizes, power demand and production per minute.

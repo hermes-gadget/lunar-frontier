@@ -35,11 +35,21 @@ func select_air_supply()->bool:
 	# A commissioned Hearth now includes the work order and shift clock.
 	# Follow the actual control, including any optional station services.
 	if not await inspect_station(home):return false
-	for i in w.book.rows.size():
-		if w.book.current().id=="air":
-			return verify(w.book.current().aux=="Use cartridge","Air reserve accepts a carried cartridge")
+	for i in w.book.rows.size()+1:
+		var row:Dictionary=w.book.current()
+		if row.get("id")=="air":
+			return verify(w.book.page=="station" and w.book.subject()==home,"Select Air reserve on the installed Hearth")
 		await tap(KEY_DOWN)
 	return verify(false,"Air reserve reachable from the Hearth console")
+
+func transfer_air_cartridge()->bool:
+	var row:Dictionary=w.book.current()
+	var before:int=w.pilot.cargo.get("cartridge",0)
+	if not verify(row.get("id")=="air" and before>0,"Bring a cabin gas cartridge to Air reserve"):return false
+	var secondary:bool=row.aux=="Use cartridge"
+	if not verify(secondary or row.verb=="Use cartridge","Air reserve accepts a carried cartridge"):return false
+	await pad(JOY_BUTTON_X if secondary else JOY_BUTTON_A)
+	return verify(w.pilot.cargo.get("cartridge",0)==before-1,"Air transfer spends one gas cartridge")
 
 func charge_room()->bool:
 	var p:Vector3=w.works.sites[home].pos
@@ -65,7 +75,7 @@ func charge_room()->bool:
 	print("PUMP  ",info)
 	if not verify(not info.safe and info.cartridges==1 and info.with_reserve==1,"Meter one cartridge"):return false
 	await capture("100-pressure")
-	await pad(JOY_BUTTON_X)
+	if not await transfer_air_cartridge():return false
 	await close_pages()
 	await wait(430)
 	return verify(w.hab.inspect(room_id).commissioned and not w.pilot.cargo.has("cartridge"),"Extension breathable after pumping")

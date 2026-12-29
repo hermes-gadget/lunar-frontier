@@ -6,6 +6,7 @@ const NEEDS:=["bunk","mess","greenhouse","lab","clinic"]
 const FITTED:={"crew_wing":["bunk","mess"],"workshop":["lab","greenhouse"]}
 var home:=0
 var rooms:={}
+var by_home:={}
 var blocked:={}
 var blocked_at:={}
 var _links:=Aisles.new()
@@ -27,6 +28,7 @@ func survey(hab:RefCounted,active:Array)->void:
 	_revision=hab.revision
 	home=0
 	rooms={}
+	by_home={}
 	var best:=-1
 	for id in active:
 		if hab.pieces[id].kind!="hearth":continue
@@ -39,6 +41,7 @@ func survey(hab:RefCounted,active:Array)->void:
 				var key:String=hab.pieces[item].kind
 				if key in NEEDS and not services.has(key) and _links.reachable(ways,next,item):
 					services[key]=next
+		by_home[id]=services
 		# A complete early watch takes priority over an isolated clinic.
 		var score:=int(services.has("bunk"))*8+int(services.has("mess"))*8
 		score+=int(services.has("greenhouse"))*4+int(services.has("lab"))*2+int(services.has("clinic"))

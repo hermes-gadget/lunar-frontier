@@ -11,7 +11,7 @@ const CHART:=preload("res://assets/identity/landing_chart.webp")
 const INTERIOR:=preload("res://assets/identity/inspection_interior.webp")
 const FREIGHT:=preload("res://assets/identity/inspection_freight.webp")
 const DESCRIPTIONS:=[
-	"Gather ore and build your first shelter. Automate production, bring a crew to the Moon and launch a tanker to Mars.",
+	"Land with 15 minutes of air. Build an oxygen station or Hearth first. Prove a reliable home, automate the colony and fuel the voyage to Mars.",
 	"Build with every design unlocked. Supply power, air and freight to keep your settlement running."]
 const SCALE:=16000.
 
@@ -43,8 +43,8 @@ static func expedition(b)->void:
 	var y:=strip.get_center().y
 	if campaign:
 		F.mark(b,"orders",Vector2(p.x+20.,y),44.,F.SAFETY)
-		b.copy(Vector2(p.x+63.,y-21.),"Nine eras",34,D.LIGHT,D.TITLE)
-		D.fit(b,Vector2(p.x+63.,y+22.),"Keep building after launch.",25,w-63.,D.PAPER)
+		D.fit(b,Vector2(p.x+63.,y-21.),"Death before proof ends this colony.",32,w-63.,F.SAFETY,D.TITLE)
+		D.fit(b,Vector2(p.x+63.,y+22.),"Prove oxygen and backup power at Hearth.",25,w-63.,D.PAPER)
 	else:
 		b.area(strip,"unlimited",1)
 		var focus:bool=b.selected==1
@@ -119,7 +119,7 @@ static func district(b)->void:
 		_site(b,rect,i)
 	var seed:=Rect2(body.position.x,body.end.y-176.,body.size.x,70.)
 	F.action(b,Rect2(seed.position,Vector2(265.,70.)),"Reroll   %06d"%b.world_seed,"reroll","A" if b.inputs.pad else "Enter")
-	var note:="Seed affects samples, side caves and discoveries."
+	var note:="Death ends this run until Hearth passes its life-support test." if b._scheme==0 else "Seed affects samples, side caves and discoveries."
 	var space:=seed.size.x-285.
 	var y:=22. if b.measure(note,21)>space else 35.
 	b.paragraph(seed.position+Vector2(285.,y),note,21,space,D.NOTE,null,1.22)

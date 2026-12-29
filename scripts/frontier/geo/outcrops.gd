@@ -9,11 +9,13 @@ const DEPOSIT_SHADER=preload("res://shaders/frontier_outcrop.gdshader")
 # Local ore fraction on host rock, metal fraction and surface roughness are
 # separate from the survey label. Colours are the fresh fractures, not the matrix.
 const TONES={
+	"frost":Color(.62,.826,.912),
 	"ore":Color(.37,.14,.059),"basalt":Color(.062,.071,.089),"silica":Color(.64,.652,.559),
 	"ice":Color(.42,.735,.924),"ilmenite":Color(.245,.117,.155),"sulphur":Color(.692,.531,.081),
 	"nickel":Color(.243,.375,.221),"zircon":Color(.364,.481,.765),"crystal":Color(.096,.73,.915),
 	"inclusion":Color(.843,.301,.052)}
 const PHASE={
+	"frost":Vector3(.018,.18,.705),
 	"ore":Vector3(.52,.51,.49),"basalt":Vector3(.17,.84,.71),"silica":Vector3(.04,.35,.68),
 	"ice":Vector3(.0,.25,.79),"ilmenite":Vector3(.68,.42,.64),"sulphur":Vector3(.12,.61,.54),
 	"nickel":Vector3(.74,.38,.62),"zircon":Vector3(.16,.36,.53),"crystal":Vector3(.035,.23,.78),
@@ -54,11 +56,8 @@ func prepare(bed:Bed,atlas:Survey,mat:ShaderMaterial,quality:int,cleared:Diction
 	_cleared=cleared
 	_material=mat
 	_level=quality
-	for d in _map.deposits:
-		var q:=Vector2(d.pos.x,d.pos.z)
-		for i in [-8.,8.]:
-			for j in [-8.,8.]:
-				_reserves.get_or_add(Bed.key(q.x+i,q.y+j),[]).append(q)
+	for d in _map.deposits:_reserve(d.pos)
+	for pos in _map.rescue_sites:_reserve(pos)
 	var set_root:=Clasts.ROCK_SET.instantiate()
 	for label:String in Clasts.NAMES:
 		for detail in range(2,6):
@@ -72,6 +71,13 @@ func prepare(bed:Bed,atlas:Survey,mat:ShaderMaterial,quality:int,cleared:Diction
 		_mineral.set_shader_parameter(key,mat.get_shader_parameter(key))
 	_mineral.set_shader_parameter("ejecta",mat.get_shader_parameter("dust"))
 	_mineral.set_shader_parameter("breccia",preload("res://assets/terrain/breccia.png"))
+
+
+func _reserve(pos:Vector3)->void:
+	var q:=Vector2(pos.x,pos.z)
+	for i in [-8.,8.]:
+		for j in [-8.,8.]:
+			_reserves.get_or_add(Bed.key(q.x+i,q.y+j),[]).append(q)
 
 
 func set_quality(level:int)->void:
@@ -398,7 +404,7 @@ func _scatter(q:Vector2,sets:Dictionary)->void:
 
 func _instrument(d:Dictionary)->void:
 	if not _finder.has(d.id):
-		_finder[d.id]=_specimen.field_case(d.item=="instrument",_level)
+		_finder[d.id]=_specimen.probe(d.item) if d.kind=="expedition" else _specimen.field_case(d.item=="instrument",_level)
 		add_child(_finder[d.id])
 	var station:=_finder[d.id]
 	station.position=d.pos
@@ -463,18 +469,49 @@ func _exposure(sets:Dictionary,d:Dictionary,index:int,p:Vector3,size:float,fabri
 	return true
 
 
+# Thin blue-white bedding, exposed in overlapping splinters around the
+# auger's footprint. This reads quite differently to raised industrial ice.
+func _frost(sets:Dictionary,at:Vector3,rng:RandomNumberGenerator,dist:float)->void:
+	var strike:=rng.randf()*TAU
+	var tangent:=Vector3.RIGHT.rotated(Vector3.UP,strike)
+	var cross:=tangent.cross(Vector3.UP)
+	for n in (46 if dist<72. else 19):
+		var angle:=n*2.39996
+		var r:=sqrt(rng.randf()) if n>0 else 0.
+		var p:=at+(tangent*cos(angle)*2.18+cross*sin(angle)*1.62)*r
+		p.y=_bed.below(p+Vector3.UP*.7)
+		if absf(p.y-at.y)>.7:continue
+		var turn:=strike+rng.randf_range(-.25,.25)
+		var tilt:=Specimen.bedding(_bed,p,.38)*Basis(Vector3.UP,turn)
+		if n<4:
+			var plate:=Vector3(1.25 if n==0 else .71,.17,.8 if n==0 else .38)
+			var cap:=Transform3D(tilt.scaled_local(plate),p)
+			sets.get_or_add(_rocks.size()*2,[]).append([cap,0,Color.WHITE,Color(.64,.84,.96,strike/TAU)])
+			continue
+		var width:=rng.randf_range(.55,1.18)*(1. if n<19 else .35)
+		var size:=Vector3(1.,rng.randf_range(.09,.23),rng.randf_range(.34,.65))*width
+		var style:=rng.randi_range(0,11)
+		var tint:Color=TONES.frost.lerp(Color(.19,.28,.35),rng.randf()*.56)
+		var vein:=Color(PHASE.frost.x,PHASE.frost.y,PHASE.frost.z+rng.randf_range(-.125,.125),strike/TAU)
+		var key:=_rocks.size()+style*4+(_level if dist<36. else 0)
+		sets.get_or_add(key,[]).append([Transform3D(tilt.scaled_local(size),p),style,tint,vein])
+
+
 func _ore(q:Vector2,sets:Dictionary,known:Dictionary)->void:
 	for d in _map.deposits:
 		if d.amount==0:continue
 		var at:Vector3=d.pos
 		var dist:=q.distance_to(Vector2(at.x,at.z))
 		if dist>286.:continue
-		if d.item in ["instrument","log"]:
+		if d.kind=="expedition" or d.item in ["instrument","log"]:
 			known[d.id]=true
 			_instrument(d)
 			continue
 		var rng:=RandomNumberGenerator.new()
 		rng.seed=d.id.hash()
+		if d.kind=="frost":
+			_frost(sets,at,rng,dist)
+			continue
 		var seam:bool=d.kind=="seam"
 		var ore:Vector3=PHASE[d.item]
 		var fabric:=Color(ore.x,ore.y,ore.z,float(posmod(d.id.hash(),313))/313.)

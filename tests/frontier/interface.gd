@@ -166,6 +166,7 @@ func type_query(text:String):
 	await wait(6)
 
 func menu_checks()->bool:
+	w.survival.select_project("hearth")
 	await tap(KEY_B)
 	await wait(9)
 	await capture("30-construction")
@@ -206,6 +207,7 @@ func menu_checks()->bool:
 	return true
 
 func full_pack()->bool:
+	var original_cases:Dictionary=w.caches.duplicate(true)
 	if not await mine("ore",8):return false
 	if not await mine("basalt",7):return false
 	if not verify(w.pilot.load_kg()>130.,"Near capacity"):return false
@@ -228,7 +230,7 @@ func full_pack()->bool:
 	await wait(2120)
 	key(KEY_E,false)
 	await wait(60)
-	if not verify(w.pilot.cargo.get("frame")==4 and w.caches.is_empty() and w.pilot.load_kg()<=135.,"Four frames retained under concurrent mining"):return false
+	if not verify(w.pilot.cargo.get("frame")==4 and w.caches==original_cases and w.pilot.load_kg()<=w.pilot.MAX_KG,"Four frames retained under concurrent mining without changing any cache"):return false
 	await tap(KEY_I)
 	await wait(6)
 	await capture("35-inventory")

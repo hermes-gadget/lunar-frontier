@@ -2,14 +2,21 @@ extends RefCounted
 ## The pilot owns tools, carried cargo and medical state. Nothing here owns a
 ## scene node. World transactions resolve this identity at their commit point.
 const MAX_KG := 135.0
-const EVA_SECONDS := 2400.0
+const EVA_SECONDS := 900.0
+const TANKS := [EVA_SECONDS,1350.,1800.]
+const MAX_HEALTH := 100.
+const EMERGENCY_AIR := 300.
 const FUEL := 180.0
-const PROTECTED := ["liner","regulator","cartridge","cell","instrument","crystal","inclusion","log"]
 const Bars:=preload("res://scripts/frontier/sim/hotbars.gd")
 const Journal:=preload("res://scripts/frontier/sim/field_journal.gd")
 
 var uid := 1
-var cargo := {"liner":1,"regulator":1,"cartridge":1,"cell":2}
+var cargo := {"liner":1,"regulator":1,"cartridge":1,"cell":2,"ration":5}
+var health := MAX_HEALTH
+var tank := 0
+var emergency := false
+var project := "oxy_station"
+var sprinting := false
 var reserve := EVA_SECONDS
 var charge := 1.0
 var propellant := 0.0
@@ -91,10 +98,31 @@ func consume(key:String,n:int)->int:
 	credit("item/"+key,count)
 	return count
 
+func capacity() -> float:
+	return TANKS[tank]
+
+func oxygen_fraction() -> float:
+	return clampf(reserve/capacity(),0.,1.)
+
+func oxygen_percent()->int:
+	# Show the same rounding at the socket, on the wrist and on the home panel.
+	return maxi(1 if reserve>0. else 0,roundi(100.*oxygen_fraction()))
+
+# Storage is expressed in nominal seconds of oxygen. Changing pace or
+# fitting a scrubber changes the rate of consumption, never the gas mass.
+func air_rate(scrubber:bool,riding:=false,walking:=false) -> float:
+	var rate:=.75 if scrubber else 1.
+	if riding and not walking:return rate*.18
+	return rate*(2. if sprinting and not walking else 1.)
+
+func air_seconds(scrubber:bool,riding:=false,walking:=false) -> int:
+	return ceili(reserve/air_rate(scrubber,riding,walking)-.000001)
+
 func recover() -> Dictionary:
-	var cache:={}
-	for key in cargo.keys():
-		if key not in PROTECTED:cache[key]=take(key,cargo[key])
+	var cache:=cargo.duplicate()
+	cargo.clear()
+	health=50.
+	sprinting=false
 	rescued+=1
 	reserve=EVA_SECONDS
 	charge=1.
@@ -103,6 +131,7 @@ func recover() -> Dictionary:
 
 func snapshot()->Dictionary:
 	return {"uid":uid,"cargo":cargo.duplicate(),"reserve":reserve,"charge":charge,
+		"health":health,"tank":tank,"emergency":emergency,"project":project,
 		"propellant":propellant,"lamp":lamp,"preferred":preferred,"favourites":favourites.duplicate(),
 		"hotbar":hotbar.duplicate(),"hotbars":bars.snapshot(),"pin":pin.duplicate(),"rescued":rescued,"travel":travel,
 		"visited":visited.duplicate(),"load_limit":load_limit,"checklist":checklist.duplicate(true),
@@ -110,11 +139,21 @@ func snapshot()->Dictionary:
 
 func restore(s:Dictionary)->void:
 	packing={}
+	sprinting=false
+	tank=0
+	health=MAX_HEALTH
+	emergency=false
+	project="oxy_station"
 	bars.restore(s)
 	journal.restore(s.get("journal",{}))
 	for key in snapshot():
 		if key not in ["hotbar","hotbars","journal"] and s.has(key):
 			set(key,s[key].duplicate(true) if key in ["packing","checklist"] else s[key])
+
+	if not s.has("tank"):
+		# Old expeditions used a fixed 40-minute tank.
+		reserve=clampf(s.reserve/2400.,0.,1.)*capacity()
+		project="hearth"
 
 static func _valid_list(lines:Variant)->bool:
 	if not lines is Dictionary:return false
@@ -141,4 +180,10 @@ static func valid(s:Dictionary)->bool:
 		if not k is String or not s.cargo[k] is int or s.cargo[k]<0:return false
 	for key in ["reserve","charge","propellant","travel","load_limit"]:
 		if not s.get(key) is float or not is_finite(s[key]) or s[key]<0.:return false
-	return s.charge<=1. and s.reserve<=EVA_SECONDS and s.propellant<=FUEL and s.load_limit>0.
+	var limit:=2400.
+	if s.has("tank"):
+		if not s.tank is int or s.tank<0 or s.tank>=TANKS.size():return false
+		if not s.get("health") is float or not is_finite(s.health) or s.health<0. or s.health>MAX_HEALTH:return false
+		if not s.get("emergency") is bool or s.get("project") not in ["oxy_station","hearth"]:return false
+		limit=TANKS[s.tank]
+	return s.charge<=1. and s.reserve<=limit and s.propellant<=FUEL and s.load_limit>0.

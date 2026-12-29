@@ -97,7 +97,7 @@ static func page_controls(b,r:Rect2)->void:
 	for i in labels.size():
 		var label:Array=labels[i]
 		var button:bool=tabs_present and i in [1,2]
-		var side:=clampf(44./pixel_scale(b),66.,77.)
+		var side:=clampf(44./pixel_scale(b),66.,70.)
 		var size:float=side+8./pixel_scale(b) if button else S.key_size(b,label[0],20)+10.
 		var extent:float=b.measure(label[1],20)+size
 		if x+extent>r.end.x:break

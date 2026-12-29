@@ -58,6 +58,10 @@ static func _advice(b,line:Dictionary,key:String,window:Dictionary,choosing:bool
 			note="No room at home. Check intake limits and incoming cargo."
 			if store=="depot":note+=" Limit the other goods at your home depot to leave space."
 		elif not window.available:note="Stock a powered %s within 22 m of pickup."%store
+		elif key==line.get("return_item","") and line.get("return_minimum",0)>0:
+			note="Collect at least %d%% of a load."%line.return_minimum
+			if line.get("return_wait",0)>0:note+=" Take what fits after %d s."%line.return_wait
+			else:note+=" Return empty if short."
 		else:note="Collect what fits on the way back. If stocks run out, the vehicle heads home empty."
 		if line.kind=="terminal" and not window.aboard:note+=" The Tern charges for a full return before departure."
 	if aboard and (choosing or not window.aboard):note+="\nAlready aboard   /   "+b.w.goods(aboard)+". This load stays with the vehicle."
@@ -105,7 +109,7 @@ static func draw(b,r:Rect2,e:Dictionary,line:Dictionary)->void:
 	var info:=Vector2(image.end.x+27.,image.position.y)
 	var width:=body.end.x-info.x
 	if not e.has("_pickup"):
-		e._pickup=d.cargo_window(line.b,line.a,key) if enabled else {}
+		e._pickup=d.cargo_window(line.b,line.a,key,line.get("home_store",0) if key==current else 0) if enabled else {}
 		e._advice=_advice(b,line,key,e._pickup,choosing)
 		e._cost=d.running_cost(line,line.item,key) if line.kind=="terminal" else d.rail_cost(line,line.item,key)
 	var window:Dictionary=e._pickup

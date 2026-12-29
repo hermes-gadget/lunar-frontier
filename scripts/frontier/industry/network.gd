@@ -1,6 +1,9 @@
 extends "res://scripts/frontier/industry/logistics.gd"
 ## Authoritative industrial simulation. No camera, scene or player references.
 const Grid=preload("res://scripts/frontier/industry/grid.gd")
+const Life=preload("res://scripts/frontier/industry/life_support.gd")
+const Meters=preload("res://scripts/frontier/industry/meters.gd")
+const Sequence=preload("res://scripts/frontier/industry/sequencer.gd")
 const Rules=preload("res://scripts/frontier/industry/load_rules.gd")
 const Course=preload("res://scripts/frontier/dig/course.gd")
 const SPEEDS:=[100,90,75,50,25]
@@ -10,6 +13,7 @@ const BOIL_INTERVAL:=90.
 const INSULATED_RATE:=.02
 var roadheader:=Callable()
 var grid:=Grid.new()
+var life:=Life.new()
 const Faults:=preload("res://scripts/frontier/industry/faults.gd")
 var faults:=Faults.new()
 var sun_direction:=Vector3.ZERO
@@ -57,8 +61,12 @@ func _station(id:int,kind:String,pos:Vector3,yaw:float,ore:String,card:Dictionar
 
 func add(id:int,kind:String,pos:Vector3,yaw:float,ore:String="")->bool:
 	if id<=0 or id in machines or id in links or kind not in cards:return false
+	if kind=="oxy_station" and ore!="frost":return false
 	if kind in ["digger","bore"] and (ore not in Catalog.RAW or (kind=="digger" and extractor_for(ore)!="digger")):return false
 	var m:=_station(id,kind,pos,yaw,ore,cards[kind])
+	if kind=="oxy_station":
+		m.priority=0
+		Life.mount(m)
 	if kind=="roadheader":
 		m.demand=Course.IDLE
 		m.kw=m.demand
@@ -91,6 +99,45 @@ func consumer(id:int,pos:Vector3,kw:float,priority:int=0,size:Vector3=Vector3.ON
 static func _mount(m:Dictionary,site:Dictionary)->void:
 	m.site_kind=site.kind
 	m.yaw=site.get("yaw",0)*PI*.5
+	Life.mount(m)
+
+
+func life_request(id:int,safe:bool,suit_missing:=0.)->void:
+	if machines.get(id,{}).has("life"):life.request(id,safe,suit_missing)
+
+
+func life_take(id:int)->float:
+	return life.collect(id)
+
+
+func life_take_breath(id:int,requested_oxygen_seconds:float)->float:
+	return Life.breathe(machines.get(id,{}),requested_oxygen_seconds)
+
+
+func life_reading(id:int)->Dictionary:
+	return life.reading(self,id)
+
+
+func life_draw_water(id:int,amount:float)->bool:
+	return Life.draw_water(self,id,amount)
+
+
+func set_jacket(id:int,enabled:bool,era:int)->bool:
+	if held.has(id):return false
+	var m:Dictionary=machines.get(id,{})
+	if era<3 or m.get("kind") not in Heat.SOURCES or m.recipe=="":return false
+	Heat.jacket(m,enabled)
+	revision+=1
+	return true
+
+
+func set_sieve(id:int,enabled:bool,era:int)->bool:
+	if held.has(id):return false
+	var m:Dictionary=machines.get(id,{})
+	if era<3 or m.get("kind") not in Heat.TRAYS or m.recipe=="":return false
+	m.sieve=enabled
+	revision+=1
+	return true
 
 
 func wire(id:int,kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[])->String:
@@ -107,6 +154,7 @@ func remove(id:int)->Dictionary:
 	merge(stock,machines[id].stock)
 	merge(stock,machines[id].batch)
 	faults.forget(id)
+	life.forget(id)
 	machines.erase(id)
 	revision+=1
 	return stock
@@ -130,10 +178,13 @@ func processes_for(kind:String,ore:String,era:int,sandbox:bool)->Array[String]:
 
 
 func configure(id:int,recipe:String)->String:
+	# A stopped district may still tool its relief assembler and water
+	# source. Only the district controller can release the power hold.
 	if id not in machines or recipe not in options(id,8,true):return "Wrong recipe for this station"
 	var m:Dictionary=machines[id]
-	if recipe==m.recipe and not m.limited:return ""
+	if recipe==m.recipe and not m.limited and not m.has("program"):return ""
 	if total(m.stock)+total(m.batch)>m.capacity:return "Clear output space before changing tools"
+	Sequence.disable(m)
 	m.limited=false
 	m.jobs.clear()
 	m.run_next=0
@@ -142,6 +193,7 @@ func configure(id:int,recipe:String)->String:
 		revision+=1
 		return ""
 	merge(m.stock,m.batch)
+	Heat.cancel(m)
 	m.batch={}
 	m.reserved=0
 	m.progress=0.
@@ -153,11 +205,28 @@ func configure(id:int,recipe:String)->String:
 	return ""
 
 
+func meter_reading(id:int)->Dictionary:
+	return Meters.read(self,machines.get(id,{}))
+
+
+func start_trial(id:int,target:=0)->String:
+	if held.has(id):return "District in refuge · restore supplies"
+	return Meters.arm(self,machines.get(id,{}),target)
+
+
+func set_program(id:int,rows:Array,era:int,sandbox:=false)->String:
+	if held.has(id):return "District in refuge · restore supplies"
+	if not machines.has(id) or machines[id].recipe=="":return "Select a process first"
+	return Sequence.install(self,machines[id],rows,era,sandbox)
+
+
 func enqueue(id:int,recipe:String,cycles:int,era:int,sandbox:=false)->String:
 	return enqueue_list(id,{recipe:cycles},era,sandbox)
 
 
 func enqueue_list(id:int,requests:Dictionary,era:int,sandbox:=false)->String:
+	# Replanning a queue is allowed while stopped. Dispatch is interlocked
+	# separately and the relief permit names just one active recipe.
 	# Validate the entire request before changing a running machine. Orders
 	# use the operator's displayed dependency order, not catalogue order.
 	if id not in machines or requests.is_empty():return "No processes selected"
@@ -228,6 +297,7 @@ func cancel_order(id:int,index:int)->String:
 	if index==0:
 		if total(m.stock)+total(m.batch)>m.capacity:return "Free buffer space for the ingredients first"
 		merge(m.stock,m.batch)
+		Heat.cancel(m)
 		m.batch={}
 		m.reserved=0
 		m.progress=0.
@@ -284,23 +354,40 @@ func step(dt:float,sunlight:Variant=1.)->void:
 	while _pending+.0000001>=TICK:
 		_pending=maxf(0.,_pending-TICK)
 		clock+=TICK
+		grid.held=held
+		grid.reserve_tests.clear()
 		for m:Dictionary in machines.values():_prepare(m)
 		grid.evaluate(self,TICK,sunlight)
 		for m:Dictionary in machines.values():
+			var recipe:String=m.recipe
 			_operate(m)
+			if recipe!="":Meters.sample(self,m,recipe)
 			faults.dispatched(self,m)
 		_move()
 
 
 func _prepare(m:Dictionary)->void:
 	m.running=false
+	if refuge_recipes.has(m.id) and refuge_recipes[m.id]!=m.recipe:
+		held[m.id]=true
+	if held.has(m.id):
+		m.kw=0.
+		return
 	m.kw=m.demand
+	if m.has("life"):life.prepare(self,m)
 	if not m.enabled or not m.commissioned or m.tripped or m.recipe=="":return
+	if m.has("program") and not refuge_recipes.has(m.id):
+		Sequence.choose(self,m)
+		if m.has("stock_hold"):
+			m.kw=m.demand if m.kind=="radiator" else minf(.04,m.demand)
+			return
+	elif refuge_recipes.has(m.id):m.erase("stock_hold")
 	if m.limited and m.jobs.is_empty():
 		m.kw=minf(.04,m.demand)
 		return
 	var r:Dictionary=recipes[m.recipe]
 	m.kw=process_kw(m)
+	if m.has("jacket"):m.jacket.flow=Heat._flow(m,r,nominal_kw(m))
 	if not m.batch.is_empty() or m.progress>0.:return
 	var waiting:=false
 	for key:String in r.inputs:
@@ -327,11 +414,12 @@ static func advance_heat(m:Dictionary,group:Dictionary,dt:=TICK)->void:
 	# The outlook also uses this transfer function, over a longer dispatch
 	# interval. Preserve the half-second response for a constant heat load.
 	var power:float=m.kw if m.powered else 0.
+	if m.has("jacket") and m.powered:power=maxf(0.,power-m.jacket.flow)
 	if m.kind=="fission":power=m.generation*.4
 	var heat_load:=maxf(0.,power-4.)
 	var shared:=clampf(group.cooling/maxf(.001,group.dissipation),0.,1.)
 	if m.cooling>0.:m.cooling=maxf(0.,m.cooling-dt)
-	elif heat_load>0. and m.heat>48. and m.stock.get("coolant",0)>0 and m.kind!="chemical":
+	elif heat_load>0. and m.heat>48. and m.stock.get("coolant",0)>0 and m.kind!="chemical" and (not m.has("jacket") or m.jacket.flow==0.):
 		take(m.stock,"coolant",1)
 		m.stock.spent_coolant=int(m.stock.get("spent_coolant",0))+1
 		m.cooling=36.-(dt-TICK)
@@ -342,6 +430,7 @@ static func advance_heat(m:Dictionary,group:Dictionary,dt:=TICK)->void:
 	elif m.heat<45.:m.tripped=false
 
 func _thermal(m:Dictionary)->void:
+	if m.has("jacket") or m.has("water_kj"):Heat.tick(self,m,TICK)
 	advance_heat(m,grid.networks[m.bus])
 	if not m.stock.has("oxygen_liquid") and not m.stock.has("hydrogen_liquid"):return
 	m.boil+=TICK*(INSULATED_RATE if m.powered else 1.)
@@ -354,6 +443,11 @@ func _thermal(m:Dictionary)->void:
 
 
 func _operate(m:Dictionary)->void:
+	if held.has(m.id):
+		m.status="District in refuge · restore supplies"
+		_thermal(m)
+		if m.kind=="cold" and m.get("firm_seconds",0.)<INDUSTRIAL_HOLD:m.firm_seconds=0.
+		return
 	# A berthing vehicle can draw only energy actually served on this
 	# grid tick. The transport clock may subdivide or group these ticks.
 	if m.powered and m.kind=="consumer" and m.get("charger_kw",0.)>0.:
@@ -371,6 +465,7 @@ func _operate(m:Dictionary)->void:
 		else:m.status="Power deficit • check circuit"
 	elif m.limited and m.jobs.is_empty():
 		m.status="Order complete"
+	elif m.has("stock_hold"):m.status=m.stock_hold
 	elif m.recipe=="":
 		m.status="Generating" if m.generation>0. else "Online"
 		m.running=true
@@ -378,6 +473,7 @@ func _operate(m:Dictionary)->void:
 		if m.progress>0.:_run(m)
 	else:_run(m)
 	# Terrain advances only on ticks actually served by this circuit.
+	if m.has("life"):life.operate(self,m,TICK)
 	if m.kind=="roadheader" and roadheader.is_valid():roadheader.call(m,TICK)
 	if m.running:m.shaft+=TICK
 	if m.kind=="cold":_qualify(m)
@@ -449,6 +545,14 @@ func set_pace(id:int,percent:int)->bool:
 
 
 func process_kw(m:Dictionary,percent:=0,recipe:="")->float:
+	var draw:=nominal_kw(m,percent,recipe)
+	if recipe=="":recipe=m.recipe
+	if recipe!="" and (m.has("jacket") or m.has("sieve") or recipe=="counterflow"):
+		return Heat.price(m,recipes[recipe],draw,TICK)
+	return draw
+
+
+func nominal_kw(m:Dictionary,percent:=0,recipe:="")->float:
 	if recipe=="":recipe=m.recipe
 	if recipe=="":return m.demand
 	# Control electronics, bearings and fluid circulation take a fixed
@@ -477,12 +581,16 @@ func drive_estimate(m:Dictionary,recipe:="",percent:=0)->Dictionary:
 	# this load in the heat balance. A coolant dose is temporary.
 	var bus:Dictionary=grid.networks.get(m.bus,{})
 	var kw:=process_kw(m,percent,recipe)
+	var heat_kw:=kw
+	if m.has("jacket"):
+		var recipe_id:String=m.recipe if recipe=="" else recipe
+		if recipe_id in recipes:heat_kw-=Heat._flow(m,recipes[recipe_id],nominal_kw(m,percent,recipe))
 	var demand:float=bus.get("dissipation",0.)
-	if m.enabled and m.commissioned and not m.tripped and m.get("hold_reason","")=="":demand-=maxf(0.,m.kw-4.)
-	demand=maxf(0.,demand)+maxf(0.,kw-4.)
+	if m.enabled and m.commissioned and not m.tripped and m.get("hold_reason","")=="":demand-=maxf(0.,m.kw-4.-m.get("jacket",{}).get("flow",0.))
+	demand=maxf(0.,demand)+maxf(0.,heat_kw-4.)
 	var share:=clampf(bus.get("cooling",0.)/maxf(.001,demand),0.,1.)
 	var seconds:=cycle_seconds(m,recipe,percent)
-	var heat:=_steady_heat(kw,share)
+	var heat:=_steady_heat(heat_kw,share)
 	return {"kw":kw,"seconds":seconds,"kwh":seconds*kw/3600.,"heat":heat,"trip":heat>90.}
 
 
@@ -494,12 +602,14 @@ func _run(m:Dictionary)->void:
 		for key:String in r.inputs:
 			if m.stock.get(key,0)<r.inputs[key]:return
 		m.batch=r.inputs.duplicate()
+		Heat.start(m)
 		for key:String in m.batch:withdraw(m.id,key,m.batch[key])
 		m.reserved=total(r.outputs)
 		m.recovered_share=0.
 	m.running=true
 	m.status="Running"
 	var worked:=TICK/_interval(m,r)
+	if m.has("sieve") or m.has("batch_kj"):Heat.work(m,r,nominal_kw(m),minf(1.-m.progress,worked),TICK)
 	# Count only the fraction processed while an inclusion was installed.
 	# This stays with the batch through outages and save/reload.
 	if m.recovery and r.waste_kg>0.:
@@ -516,6 +626,8 @@ func _run(m:Dictionary)->void:
 			credit=maxf(0.,credit-items[key].kg)
 			out[key]+=1
 		m.residue[m.recipe]=minf(credit,items[key].kg)
+	if m.has("sieve") or m.has("batch_kj"):Heat.finish(m,out,m.capacity-total(m.stock)-total(out))
+	m._meter_output=out
 	merge(m.stock,out)
 	merge(m.dispatch,out)
 	merge(m.made,out)
@@ -652,12 +764,16 @@ func _plan(key:String,n:int,era:int,preferred:Dictionary,result:Dictionary,stack
 
 
 func snapshot()->Dictionary:
-	return {"version":2,"machines":machines.duplicate(true),"links":links.duplicate(true),
+	var saved:=machines.duplicate(true)
+	# A hand-off between a machine and the end-of-tick meter sample is
+	# transient. A restored batch must never publish the same output twice.
+	for m:Dictionary in saved.values():m.erase("_meter_output")
+	return {"version":2,"machines":saved,"links":links.duplicate(true),
 		"clock":clock,"pending":_pending,"learned":learned.duplicate(),"produced":produced.duplicate()}
 
 
 static func valid_recovery(m:Dictionary)->bool:
-	if not Rules.valid(m):return false
+	if not Rules.valid(m) or not Life.valid(m) or not Heat.valid(m):return false
 	if m.has("firm_seconds"):
 		var t:Variant=m.firm_seconds
 		if m.get("kind")!="cold" or not t is float or not is_finite(t) or t<0. or t>INDUSTRIAL_HOLD or fmod(t,TICK)!=0.:return false
@@ -674,10 +790,21 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 		if not m.get("pace",100) is int or m.get("pace",100) not in SPEEDS:return false
 		if m.kind=="roadheader" and not Course.valid_job(m):return false
 		if not valid_recovery(m):return false
+		if not Meters.valid(m,items) or not Sequence.valid(m,recipes):return false
 		if m.recipe!="" and m.recipe not in recipes:return false
 	for line:Dictionary in data.links.values():
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false
+		for packet:Dictionary in line.packets:
+			if packet.has("heat_kj") and (line.kind!="pipe" or packet.get("item")!=Heat.WATER or not Heat._bounded(packet.heat_kj,Heat.MAX_KJ)):return false
+		if line.has("water_share") or line.has("water_credit"):
+			if line.kind!="pipe" or not line.get("water_share") is int or not line.get("water_credit") is int:return false
+			if line.water_share<0 or line.water_share>100 or abs(line.water_credit)>10000:return false
 	faults=Faults.new()
+	life=Life.new()
+	held={}
+	refuge_recipes={}
+	grid.reserve_tests.clear()
+	grid.reserve_served.clear()
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
 		if not m.has("recovered_share"):m.recovered_share=0.
@@ -685,6 +812,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 			m.demand=Course.LOAD if m.has("drive") and m.drive.phase=="cutting" else Course.IDLE
 			m.kw=m.demand
 		if m.kind=="consumer" and m.id in sites:_mount(m,sites[m.id])
+		if m.get("site_kind","")=="hearth":Life.mount(m)
 		m.merge({"jobs":[],"run_next":0,"limited":false,"dispatch":{},"completed":0,"serial":0,"limits":{},"pace":100})
 		if not m.limits is Dictionary or (m.kind!="depot" and not m.limits.is_empty()):return false
 		for key in m.limits:

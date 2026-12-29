@@ -8,7 +8,8 @@ class Trial extends Node:
 	var net:=Network.new()
 	var daylight:=Shifts.Sun.new()
 	var actor:={"comfortable":true}
-	var pilot:={"checklist":{},"reserve":810.}
+	var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
+	var freight:={"riding":false}
 	var return_walk:=Shifts.ReturnWalk.new()
 	var career:={}
 	var elapsed:=0.
@@ -40,19 +41,26 @@ func _initialize()->void:
 	check(b.rows[1].details.seconds==300 and b.rows[1].aux=="Grid watch" and b.rows[1].tint==b.WARN,"Preserve duration and watch control")
 	w.actor.comfortable=false
 	w.career.life=true
+	w.pilot.reserve=360.
 	check(Shifts.next_alert(w)=={"seconds":120.,"reason":"Low air"},"Use upgraded oxygen rate")
 	w.return_walk.safe=true
-	w.return_walk.seconds=960
+	w.return_walk.seconds=360
 	check(Shifts.next_alert(w)=={"seconds":60.,"reason":"Low return margin"},"Earlier walk-home warning wins")
 	w.return_walk.urgent=true
 	check(Shifts.next_alert(w).reason=="Low air","An urgent walk does not trigger again")
 	w.unlimited=true
 	check(Shifts.next_alert(w).reason=="Solar alert","Unlimited oxygen does not drain")
 	w.unlimited=false
-	w.pilot.reserve=720.
+	w.pilot.reserve=270.
 	b.rows.clear()
 	Shifts.populate(b)
 	check(b.rows[0].readout=="Low air now" and b.rows[0].details.alert.seconds==0.,"Low reserve stops immediately")
+	w.unlimited=true
+	check(Shifts.next_alert(w).reason=="Solar alert","Low oxygen does not halt an unlimited shift")
+	w.unlimited=false
+	w.pilot.tank=2
+	w.pilot.reserve=600.
+	check(Shifts.next_alert(w).seconds==80.,"Threshold follows installed capacity")
 	w.actor.comfortable=true
 	w.net.clock=Shifts.Grid.EVENT_AT-90.
 	check(Shifts.next_alert(w).seconds==0.,"A pending solar alert is due now")

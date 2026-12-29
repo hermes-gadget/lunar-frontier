@@ -14,6 +14,7 @@ func exercise():
 		finish()
 		return
 	w=shell.world
+	w.survival.select_project("hearth")
 	await wait(20)
 	w.pilot.cargo.ore=7
 	await tap(KEY_C)

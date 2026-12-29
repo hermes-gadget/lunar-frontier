@@ -1,5 +1,18 @@
 # Production board
 
+## South Pole 2.2
+
+See [Your first expedition](FRONTIER.md) for the new start, [the process book](RECIPES.md) for current recipes and [the verification ledger](QA.md) for the status of the development build.
+
+| Decision | Systems to test together |
+|---|---|
+| Which project comes first? | Orders, a one-batch fabricator, ice lens, valve, Hearth kit and actual ramp |
+| Can I depend on this home? | Seal, water delivery, powered electrolysis, battery proof, incident records and return site |
+| Can we keep the watch? | Water and crops, district rack, posting and travel, local holds, relief and paid restart |
+| What stops this line? | Measured output, input sensors, stock rules, heating, material recovery and freight reservations |
+| Can this site grow? | Staged line upgrades, saved service ports, local quotes and reconnection |
+| Where did the survey teams go? | Echo contact, journal, physical probe, evidence and alternative method |
+
 ## Expansion 2.0
 
 The [release report](RELEASE_QA.md) records the tested builds, fingerprints and hardware gaps. The two local [companion books](PACKAGING.md#optional-offline-companions) provide a live catalogue export and a recorded journey with isolated Linux checkpoint replay. The [feature table](RELEASE_SCOPE.md) links each system to implementation and tests.

@@ -5,6 +5,7 @@ const Profile=preload("res://scripts/frontier/transit/profile.gd")
 const Road=preload("res://scripts/frontier/transit/road_clearance.gd")
 const Traction=preload("res://scripts/frontier/transit/traction.gd")
 const Returns=preload("res://scripts/frontier/transit/return_cargo.gd")
+const Policy=preload("res://scripts/frontier/transit/policy.gd")
 const Interlock=preload("res://scripts/frontier/transit/interlock.gd")
 const Electric=preload("res://scripts/frontier/transit/electric.gd")
 const Skipjack=preload("res://scripts/frontier/transit/skipjack.gd")
@@ -50,6 +51,7 @@ var road_obstacles:=Callable()
 
 func setup(owner:Node)->void:
 	w=owner
+	w.net.freight_claims=_reservations
 	_menu.d=self
 	rail.build(self)
 	air.bind(self)
@@ -85,6 +87,7 @@ func snapshot()->Dictionary:
 
 func restore(data:Dictionary)->void:
 	seat_id=0
+	w.net.freight_claims=_reservations
 	stops=data.get("stops",{}).duplicate(true)
 	lines=data.get("lines",{}).duplicate(true)
 	fleet=data.get("fleet",{}).duplicate(true)
@@ -190,6 +193,16 @@ func capacity(kind:String,item:String)->int:
 	return Returns.capacity(kind,item,w.net.items)
 
 
+func set_policy(id:int,changes:Dictionary)->String:
+	if not lines.has(id):return "Service no longer exists"
+	return Policy.apply(self,lines[id],changes)
+
+
+func metering(id:int)->Dictionary:
+	if not lines.has(id):return {}
+	return Policy.reading(self,lines[id])
+
+
 func set_return(id:int,key:String)->String:
 	if not lines.has(id):return "Service no longer exists"
 	var line:Dictionary=lines[id]
@@ -201,7 +214,10 @@ func set_return(id:int,key:String)->String:
 	else:line.return_item=key
 	# The origin funds a specific return on departure. Withdraw unfilled
 	# orders now. Never relabel or drop a manifest already aboard.
-	for v in vehicles(id):v.erase("return_order")
+	for field:String in ["return_wait","return_minimum","home_store"]:line.erase(field)
+	for v:Dictionary in vehicles(id):
+		v.erase("return_order")
+		if v.mode=="away":v.erase("wait_ticks")
 	return ""
 
 
@@ -290,6 +306,8 @@ func recall(id:int)->void:
 		v.recall=true
 		v.erase("call")
 		v.erase("return_order")
+		v.erase("wait_ticks")
+		if not v.has("return_item"):v.erase("dropoff")
 		if v.mode=="away" and not v.has("return_item"):v.timer=0.
 
 
@@ -439,30 +457,33 @@ func receiving_space(sites:Array,key:String)->Dictionary:
 	return space
 
 
-func _reservations(assigned:Dictionary={})->Dictionary:
-	# Reserve space before loading another vehicle. A delivery is still
-	# allowed to stall if a player or a local conveyor fills that space.
-	# Allocate by store to cover exchanges that share one receiving yard.
+func _reservations(assigned:Dictionary={},allocations:Dictionary={})->Dictionary:
+	# One claim per physical vehicle. Reconstruct from the remaining
+	# manifest so reload, recall and partial unload cannot leave ghosts.
 	var due:={}
-	for v:Dictionary in fleet.values():
-		if not v.load:continue
+	for v:Dictionary in Policy.booked(fleet):
 		var line:Dictionary=lines[v.line]
 		var item:=Returns.item(line,v)
 		if item=="":continue
 		var receiver:=Returns.receiver(line,v)
 		var remaining:int=v.load
+		var target:=Policy.target(line,v)
+		var bays:={}
 		for site in stores(receiver,item):
+			if target and target!=site:continue
 			var n:=mini(remaining,_free(site,item,due))
 			if n<=0:continue
 			var claims:Dictionary=due.get_or_add(site,{})
 			claims[item]=int(claims.get(item,0))+n
+			bays[site]=n
 			remaining-=n
 			if not remaining:break
 		assigned[v.id]=v.load-remaining
+		allocations[v.id]=bays
 	return due
 
 
-func cargo_window(a:int,b:int,key:String)->Dictionary:
+func cargo_window(a:int,b:int,key:String,target:=0)->Dictionary:
 	# Quote the same eligible holds as a real pickup. The open amount
 	# includes depot intake limits and other lines' outstanding claims.
 	if key=="" or a not in stops or b not in stops or key not in w.net.items:return {}
@@ -473,6 +494,7 @@ func cargo_window(a:int,b:int,key:String)->Dictionary:
 	var booked:={}
 	var stores_at:=[]
 	for site in destinations:
+		if target and site!=target:continue
 		var space:=_free(site,key,due)
 		free+=space
 		stores_at.append({"id":site,"free":space,"held":due.get(site,{})})
@@ -482,6 +504,16 @@ func cargo_window(a:int,b:int,key:String)->Dictionary:
 	var cap:=capacity(stops[a].kind,key)
 	return {"item":key,"available":have,"free":free,"capacity":cap,"ready":mini(cap,mini(have,free)),
 		"destinations":stores_at,"booked":booked,"assigned":assigned}
+
+
+func _land(v:Dictionary,item:String)->int:
+	var allocations:={}
+	_reservations({},allocations)
+	var unloads:Dictionary=allocations.get(v.id,{})
+	var count:=0
+	for site:int in unloads:count+=w.net.deposit(site,item,unloads[site])
+	if count==v.load:Policy.clear(v)
+	return count
 
 
 func _transfer(stop:int,item:String,n:int,unload:bool)->int:
@@ -626,6 +658,7 @@ func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
 		return
 	if line.kind=="terminal":Traction.debit(line,v,w.net.items[Returns.item(line,v)].kg,back)
 	if not back and line.has("return_item"):v.return_order=line.return_item
+	Policy.departed(self,line,v,back)
 	v.phase=0.
 	v.speed=0.
 	v.departed=time
@@ -635,12 +668,23 @@ func _departure(line:Dictionary,v:Dictionary,back:bool)->void:
 
 
 func _collect_return(line:Dictionary,v:Dictionary)->bool:
-	# A return is opportunistic. Do not strand a vehicle or a passenger
-	# waiting for supplies. The outbound minimum still governs departures.
+	# Default returns are opportunistic. A scheduled wait is bounded and
+	# never holds a seated passenger, recall or a sheltered district.
 	var item:String=v.get("return_order","")
 	v.erase("return_order")
 	if item=="" or not line.enabled or v.recall or line.get("return_item")!=item:return false
-	var offer:=cargo_window(line.b,line.a,item)
+	if w.get("districts") and w.districts.hold(line.b)!="":
+		v.return_skip="refuge"
+		return false
+	var offer:=cargo_window(line.b,line.a,item,line.get("home_store",0))
+	var required:=Policy.required(line,offer.capacity,true)
+	if offer.ready<required:
+		if Policy.wait_for(line,v,true,offer.ready,w.freight.train==v.id):
+			v.return_order=item
+			return true
+		if offer.ready and (Policy.wait_limit(line,true)==0 or Policy.remaining(line,v,true)>0.):
+			v.return_skip="minimum"
+			return false
 	if not offer.ready:
 		v.return_skip="stock" if not offer.available else "space"
 		return false
@@ -651,6 +695,7 @@ func _collect_return(line:Dictionary,v:Dictionary)->bool:
 			return false
 	v.load=_transfer(line.b,item,offer.ready,false)
 	if not v.load:return false
+	Policy.secure(line,v,true,time)
 	v.return_item=item
 	v.timer=2.+float(v.load)*(.05 if line.kind=="station" else .14)
 	v.status="Securing return cargo"
@@ -661,7 +706,7 @@ func unload(line:Dictionary,v:Dictionary)->void:
 	if not v.load:return
 	var homebound:=v.has("return_item")
 	var item:=Returns.item(line,v)
-	var delivered_now:=_transfer(line.a if homebound else line.b,item,v.load,true)
+	var delivered_now:=_land(v,item)
 	v.load-=delivered_now
 	if delivered_now>0:
 		if homebound:
@@ -669,12 +714,13 @@ func unload(line:Dictionary,v:Dictionary)->void:
 			tally[item]=int(tally.get(item,0))+delivered_now
 		else:line.delivered+=delivered_now
 		line.last=time
-		line.recent.append([time,delivered_now])
+		line.recent.append([time,delivered_now,item,homebound])
 		delivered[item]=int(delivered.get(item,0))+delivered_now
 		tonnes+=float(w.net.items[item].kg)*delivered_now/1000.
 		line.units+=delivered_now
 	if v.load>0:
 		v.status="Blocked · free storage at home" if homebound else "Blocked · free receiving storage or recall"
+		if v.has("dropoff"):v.status="Blocked · restore store %03d or release its booking"%v.dropoff
 		return
 	trips+=1
 	by_mode[line.kind]=int(by_mode.get(line.kind,0))+1
@@ -736,31 +782,45 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 		unload(line,v)
 		return
 	if v.recall or not line.enabled:
-		if v.load:v.load-=_transfer(station,line.item,v.load,true)
+		if v.load:v.load-=_land(v,line.item)
+		v.erase("wait_ticks")
 		v.status="Paused · cargo aboard" if v.load else "At rest"
 		v.recall=false
 		return
+	# Stop new outbound jobs at the affected platform only. Always unload
+	# arrivals and recalled cargo, and let a passenger call an empty train.
+	if w.get("districts") and line.item!="":
+		var pause:String=w.districts.hold(line.a)
+		if pause!="":
+			if rider and not v.load:_departure(line,v,false)
+			else:v.status=pause
+			return
 	if time<line.next and not rider:
 		v.status="Timetable · %ds"%ceili(line.next-time)
 		return
 	if v.load==0 and line.item!="":
-		var cap:=capacity(line.kind,line.item)
-		var available:=stock(line.a,line.item)
-		var space:=room(line.b,line.item)
-		var required:=maxi(1,ceili(cap*float(line.minimum)*.01))
+		var offer:=cargo_window(line.a,line.b,line.item,line.get("to_store",0))
+		var available:int=offer.available
+		var space:int=offer.free
+		var required:=Policy.required(line,offer.capacity)
 		# Boarding during the first dock tick must not skip an available
 		# load. A passenger may still leave an idle yard empty. Respect
 		# the scheduled minimum rather than claiming a partial shipment.
 		if rider and mini(available,space)<required:
 			_departure(line,v,false)
 			return
+		if offer.ready<required and Policy.wait_limit(line,false)>0:
+			if Policy.wait_for(line,v,false,offer.ready,rider):return
+			required=1
 		if available<required:
 			v.status="Loading · %d/%d available"%[available,required]
 			return
 		if space<required:
 			v.status="Receiving storage short · %d/%d free"%[space,required]
 			return
-		v.load=_transfer(line.a,line.item,mini(cap,mini(available,space)),false)
+		v.load=_transfer(line.a,line.item,offer.ready,false)
+		if not v.load:return
+		Policy.secure(line,v,false,time)
 		v.timer=2.+float(v.load)*(.05 if line.kind=="station" else .14)
 		v.status="Securing manifest"
 		return
@@ -778,6 +838,8 @@ func _travel(line:Dictionary,v:Dictionary)->void:
 			"stock":v.status="Empty · no return stock"
 			"space":v.status="Empty · no room at home"
 			"charge":v.status="Empty · low reserve"
+			"refuge":v.status="Empty · pickup district in refuge"
+			"minimum":v.status="Empty · return minimum not met"
 	var remaining:float=v.s if back else line.length-v.s
 	if line.kind=="station":
 		v.draw=true
@@ -835,12 +897,15 @@ func step(dt:float)->void:
 		time+=TICK
 		for line:Dictionary in lines.values():
 			while not line.recent.is_empty() and line.recent[0][0]<time-60.:line.recent.pop_front()
+			if line.has("load_history"):
+				while not line.load_history.is_empty() and line.load_history[0][0]<=time-60.:line.load_history.pop_front()
 		motor.distribute(self)
 		air.distribute()
 		var priority:=rail.order()
 		priority.append_array(air.order())
 		for v:Dictionary in fleet.values():
 			if lines[v.line].kind!="hopper" and not rail.protects(v.line):priority.append(v)
+		Policy.pickups(self,priority)
 		for v:Dictionary in priority:
 			var line:Dictionary=lines[v.line]
 			v.previous=v.s

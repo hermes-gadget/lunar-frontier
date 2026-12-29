@@ -10,6 +10,7 @@ const Relay=preload("res://scripts/frontier/sim/relay_access.gd")
 const Relocation=preload("res://scripts/frontier/sim/relocation.gd")
 const Catalog=preload("res://scripts/frontier/industry/catalog.gd")
 const Network=preload("res://scripts/frontier/industry/network.gd")
+const Service=preload("res://scripts/frontier/sim/section_service.gd")
 const Kit=preload("res://scripts/frontier/hab/catalog.gd")
 const REACH:=64.
 var _trial:RefCounted
@@ -24,7 +25,7 @@ static func reopen(plans:Dictionary,removed:Array)->void:
 const MAX_PARTS:=1024
 const MAX_LINKS:=2048
 const PART_FIELDS:=["kind","pos","yaw","color","label","seam","ore","recipe","priority",
-	"pace","power_floor","heat_watch","limits","start_runs"]
+	"pace","power_floor","heat_watch","limits","start_runs","services"]
 const LINK_FIELDS:=["kind","a","b","filter","tier","priority","via","automatic"]
 static var _catalog:RefCounted
 static var _panels:Dictionary
@@ -42,8 +43,10 @@ static func _part(p:Variant)->bool:
 	if not _catalog:
 		_catalog=Catalog.new()
 		_panels=Kit.build()
+	if p.has("services") and not Service.valid(p.services,_catalog):return false
 	if p.kind in _panels:
 		for key in p:
+			if key=="services" and p.kind in ["hearth","air_plant"]:continue
 			if key not in ["kind","pos","yaw","color","label"]:return false
 		return true
 	if p.kind not in _catalog.cards:return false

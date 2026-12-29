@@ -3,6 +3,7 @@ extends RefCounted
 ## A colony is a versioned tree of values. Scene nodes, code and object
 ## resources are never deserialised from a player save. Each slot keeps its
 ## previous valid generation through a failed write or an interrupted rename.
+const Run := preload("res://scripts/storage/expedition_record.gd")
 const FOLDER := "user://colonies/"
 const PRE_FRONTIER := FOLDER+"legacy-1/"
 const MAGIC := 0x4C465231
@@ -282,6 +283,12 @@ func _decode(path: String) -> Dictionary:
 	return result
 
 
+func _available(record:Dictionary)->Dictionary:
+	if frontier and Run.closed_for(record.state):
+		error="Expedition ended before a home was proven."
+		return {}
+	return record
+
 func read(slot: String) -> Dictionary:
 	error = ""
 	used_backup = false
@@ -289,16 +296,24 @@ func read(slot: String) -> Dictionary:
 	if path.is_empty():
 		error = "No such slot."
 		return {}
-	var record := _decode(path)
-	if not record.is_empty(): return record
-	if error.begins_with("This save needs"): return {}
-	for suffix in [".previous",".part"]:
-		record = _decode(path+suffix)
-		if not record.is_empty():
-			used_backup = true
-			error = ""
-			return record
-	if error.is_empty(): error = "No readable colony in this slot."
+	var ended:=""
+	for suffix in ["",".previous",".part"]:
+		var record:=_decode(path+suffix)
+		if record.is_empty():
+			if error.begins_with("This save needs"):return {}
+			continue
+		# A newer failed attempt can sit over a proven copy. Recover
+		# that copy only if it is from the same expedition, never
+		# expose some unrelated colony previously occupying the slot.
+		if ended!="" and Run.id_for(record.state)!=ended:continue
+		if _available(record).is_empty():
+			ended=Run.id_for(record.state)
+			continue
+		used_backup=suffix!=""
+		error=""
+		return record
+	if ended!="":error="Expedition ended before a home was proven."
+	elif error.is_empty():error="No readable colony in this slot."
 	return {}
 
 
@@ -314,6 +329,9 @@ func save(slot: String, state: Dictionary, sector: String, order: String) -> boo
 	if DirAccess.make_dir_recursive_absolute(FOLDER)!=OK:
 		error = "Cannot create the save folder."
 		return false
+	if frontier and Run.closed_for(state):
+		error="Expedition ended before a home was proven."
+		return false
 	var info := {"date":Time.get_datetime_string_from_system(false,true),
 		"stamp":Time.get_unix_time_from_system(),"sector":sector,"order":order,
 		"seconds":state.seconds,"creative":state.sandbox}
@@ -328,7 +346,8 @@ func save(slot: String, state: Dictionary, sector: String, order: String) -> boo
 	# rename can leave the only complete colony in the temporary file.
 	var keep := ""
 	for candidate: String in [path,last,part]:
-		if not _decode(candidate).is_empty():
+		var prior:=_decode(candidate)
+		if not prior.is_empty() and not _available(prior).is_empty():
 			keep = candidate
 			break
 		if error.begins_with("This save needs"):
@@ -375,7 +394,7 @@ func list_slots(manual_only := false) -> Array[Dictionary]:
 		var record := read(slot)
 		if record.is_empty():
 			if manual_only or FileAccess.file_exists(path_for(slot)):
-				output.append({"key":slot,"valid":false,"stamp":0.,"exists":FileAccess.file_exists(path_for(slot))})
+				output.append({"key":slot,"valid":false,"ended":error.begins_with("Expedition ended"),"stamp":0.,"exists":FileAccess.file_exists(path_for(slot))})
 			continue
 		var info: Dictionary = record.info
 		info.key = slot

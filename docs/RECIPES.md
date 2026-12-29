@@ -1,10 +1,10 @@
 # South Pole • Process book
 
-364 recipes across 12 types of equipment, including the portable fabricator. The [material index](#material-index) lists all 244 materials, their masses and the machines that make and consume them.
+374 recipes across 13 types of equipment, including the portable fabricator. The [material index](#material-index) lists all 257 materials, their masses and the machines that make and consume them.
 
 Each row describes one batch at normal speed. Read the last column to match continuous production lines. Supply power and enough input for a whole batch, then leave space for every output. A full byproduct port can stall the main product.
 
-**† Recovered method** marks 45 alternatives. Study a scientific instrument at an analysis bench to learn one. The phase column shows the recipe unlock. You also need the machine and its materials. Sandbox opens the entire book.
+**† Recovered method** marks 45 alternatives. Study a scientific instrument at an analysis bench to learn one. **‡ Expedition method** marks the Morrow Traverse and Sable Survey discoveries. Recover the corresponding instrument and analyse it in a working laboratory. Each method also needs the indicated phase, equipment and materials. Sandbox opens the entire book.
 
 Machine cycles include the half-second grid tick. Power is active demand with no boost or recovery fitted. The portable fabricator draws no grid power. All rates assume continuous supply, cooling and collection. In the field, compare the nominal rates here with recent flow at each port.
 
@@ -13,6 +13,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
 |---|---|---|---|---:|---:|---|
 | Aluminium wire | First Breath | 1 Iron breccia | 3 Aluminium wire | 5 | — | 36 Aluminium wire |
+| Electrolyser housing | First Breath | 2 Pressed plate + 1 Aluminium wire | 1 Electrolyser housing | 8 | — | 7.5 Electrolyser housing |
 | Emergency cell | First Breath | 3 Aluminium wire + 1 Pressed plate + 1 Silica glass | 1 Emergency cell | 15 | — | 4 Emergency cell |
 | Fused glass | First Breath | 2 Silica glass | 2 Fused glass | 7 | — | 17.14 Fused glass |
 | Gas cartridge | First Breath | 2 Iron breccia + 1 Pressure seals | 1 Gas cartridge | 18 | — | 3.33 Gas cartridge |
@@ -24,6 +25,8 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Sintered tiles | First Breath | 1 Dense basalt | 2 Sintered tiles | 4 | — | 30 Sintered tiles |
 | Structural frame | First Breath | 2 Iron breccia | 1 Structural frame | 9 | — | 6.67 Structural frame |
 | Suit regulator | First Breath | 2 Aluminium wire + 1 Porous filters + 2 Pressed plate | 1 Suit regulator | 13 | — | 4.62 Suit regulator |
+| Extended EVA tank | Heavy Industry | 2 Steel billets + 2 Pressure seals + 1 Suit regulator | 1 Extended EVA tank | 20 | — | 3 Extended EVA tank |
+| Traverse EVA tank | Connected Settlements | 1 Long-range EVA pack + 2 Titanium billets + 1 Suit regulator | 1 Traverse EVA tank | 25 | — | 2.4 Traverse EVA tank |
 
 ## Surface miner
 
@@ -140,6 +143,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Silicon ingot | Connected Settlements | 1 Silica glass + 2 Carbon concentrate | 2 Silicon ingot | 27 | 5.8 | 4.44 Silicon ingot |
 | Vacuum reduction † | Connected Settlements | 1 Ilmenite | 1 Titanium billets | 47 | 5.8 | 1.28 Titanium billets |
 | Cermet insert | Beneath the Surface | 1 Zirconia + 1 Nickel ingot | 3 Cermet insert | 28 | 5.8 | 6.43 Cermet insert |
+| Fluxed nickel ‡ | Beneath the Surface | 2 Nickel ore + 1 Silica glass | 5 Nickel ingot | 45 | 5.8 | 6.67 Nickel ingot |
 | Low-expansion alloy | Beneath the Surface | 1 Nickel ingot + 1 Iron blooms | 2 Low-expansion alloy | 24 | 5.8 | 5 Low-expansion alloy |
 | Nickel ingot | Beneath the Surface | 1 Nickel ore | 2 Nickel ingot | 25 | 5.8 | 4.8 Nickel ingot |
 | Rotary crushing | Beneath the Surface | 1 Boring crown + 3 Iron breccia | 3 Steel billets + 2 Aluminium bars | 22 | 6.67 | 8.18 Steel billets + 5.45 Aluminium bars |
@@ -160,10 +164,13 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Mineral salts | Water and Air | 1 Brine | 4 Mineral salts | 14 | 2.15 | 17.14 Mineral salts |
 | Nitrogen | Water and Air | 1 Water ice | 2 Nitrogen | 22 | 2.15 | 5.45 Nitrogen |
 | Nutrient solution | Water and Air | 2 Sterile water + 1 Mineral salts | 1 Nutrient solution | 15 | 2.15 | 4 Nutrient solution |
+| Recondition filter | Water and Air | 1 Spent life-support kit | 1 Porous filters | 16 | 2.15 | 3.75 Porous filters |
 | Sealant resin | Water and Air | 2 Carbon concentrate + 1 Water | 4 Sealant resin | 23 | 2.15 | 10.43 Sealant resin |
+| Sinter reclaimed fines | Water and Air | 2 Mineral fines | 1 Porous filters | 11 | 2.15 | 5.45 Porous filters |
 | Sterile dressing | Water and Air | 1 Thermal cloth + 1 Sterile water | 3 Sterile dressing | 12 | 2.15 | 15 Sterile dressing |
 | Sterile water | Water and Air | 1 Water + 1 Porous filters | 3 Sterile water | 14 | 2.15 | 12.86 Sterile water |
 | Trapped volatiles | Water and Air | 1 Water ice | 2 Carbon concentrate | 16 | 2.15 | 7.5 Carbon concentrate |
+| Wash recovered silica ‡ | Water and Air | 6 Mineral fines + 1 Water | 1 Silica glass | 30 | 2.15 | 2 Silica glass |
 | Water | Water and Air | 1 Water ice | 2 Water | 26 | 2.15 | 4.62 Water |
 
 ## Electrolyser
@@ -239,6 +246,7 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 | Heat pipe | Water and Air | 2 Drawn tube + 1 Water | 3 Heat pipe | 14 | 3.2 | 12.86 Heat pipe |
 | Hydroponic tray | Water and Air | 1 Nutrient solution + 2 Sintered tiles + 1 Transfer hose | 1 Hydroponic tray | 24 | 3.2 | 2.5 Hydroponic tray |
 | Hydroponics bed | Water and Air | 2 Root mat + 1 Transfer hose | 1 Hydroponic tray | 18 | 2.432 | 3.33 Hydroponic tray |
+| Life-support kit | Water and Air | 1 Sterile water + 1 Porous filters + 1 Pressure seals | 1 Life-support kit | 20 | 3.2 | 3 Life-support kit |
 | Long-range EVA pack | Water and Air | 2 Oxygen cartridge + 1 Fuel cell + 1 Insulation jacket | 1 Long-range EVA pack | 25 | 3.2 | 2.4 Long-range EVA pack |
 | Loop condenser | Water and Air | 2 Cold plate + 1 Field coil + 1 Pressure pump | 1 Loop condenser | 16 | 3.2 | 3.75 Loop condenser |
 | Low-loss fuel cell † | Water and Air | 2 Oxide anode + 1 Separation membrane + 1 Pressed plate | 2 Fuel cell | 27 | 4.288 | 4.44 Fuel cell |
@@ -430,7 +438,14 @@ Machine cycles include the half-second grid tick. Power is active demand with no
 
 | Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
 |---|---|---|---|---:|---:|---|
+| Cool return water | Water and Air | 1 Return water | 1 Water | 8 | 0.34 | 7.5 Water |
 | Coolant regeneration | Water and Air | 1 Hot return fluid | 1 Heat transfer fluid | 8 | 0.34 | 7.5 Heat transfer fluid |
+
+## Heat exchanger
+
+| Method | Phase | Inputs | Outputs | Seconds | kW | Output per minute |
+|---|---|---|---|---:|---:|---|
+| Heat-assisted distillation | Water and Air | 1 Return water | 3 Distilled water | 15 | 2.15 | 12 Distilled water |
 
 ## Material index
 
@@ -443,7 +458,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Airlock overhaul kit | 1.2 | Belt | Precision cell · Dust covers • Precision cell · Airlock overhaul kit | — |
 | Aluminium bars | 5 | Belt | Vacuum furnace · Aluminium bars • Vacuum furnace · Mixed metal recovery • Vacuum furnace · Oxide smelt • Vacuum furnace · Pressure cast † • Vacuum furnace · Rotary crushing • Electrolyser · Oxide electrolysis † | Sintering press · Aluminium channel • Sintering press · Aluminium wire • Sintering press · Barrier foil • Sintering press · Cooling fins • Sintering press · Bonded cladding † • Sintering press · Rolled alloy plate † • Precision cell · Distribution bar • Precision cell · Impeller |
 | Aluminium channel | 2 | Belt | Sintering press · Aluminium channel | Sintering press · Light-gauge wire • Sintering press · Quick foil † • Precision cell · Compliant rim |
-| Aluminium wire | 1 | Belt | Portable fabricator · Aluminium wire • Sintering press · Aluminium wire • Sintering press · Light-gauge wire | Portable fabricator · Emergency cell • Portable fabricator · Insulated harness • Portable fabricator · Suit regulator • Sintering press · Packed cable † • Sintering press · Stranded cable • Sintering press · Woven mesh • Precision cell · Basalt loom † • Precision cell · Conductor strip • Precision cell · Dust covers • Precision cell · Field coil • Precision cell · Wiring loom • Precision cell · Reclaimed mesh † • Precision cell · Photodiode • Precision cell · Printed circuits • Precision cell · Resistive lens † • Precision cell · Thermocouple |
+| Aluminium wire | 1 | Belt | Portable fabricator · Aluminium wire • Sintering press · Aluminium wire • Sintering press · Light-gauge wire | Portable fabricator · Electrolyser housing • Portable fabricator · Emergency cell • Portable fabricator · Insulated harness • Portable fabricator · Suit regulator • Sintering press · Packed cable † • Sintering press · Stranded cable • Sintering press · Woven mesh • Precision cell · Basalt loom † • Precision cell · Conductor strip • Precision cell · Dust covers • Precision cell · Field coil • Precision cell · Wiring loom • Precision cell · Reclaimed mesh † • Precision cell · Photodiode • Precision cell · Printed circuits • Precision cell · Resistive lens † • Precision cell · Thermocouple |
 | Ammonia solution | 0.55 | Belt | Chemical works · Ammonia solution | Chemical works · Nutrient gel |
 | Argon | 0.5 | Pipe | Chemical works · Unpack argon • Isotope separator · Argon | Vacuum furnace · Doped substrate • Vacuum furnace · Fused substrate † • Vacuum furnace · Turbine superalloy • Precision cell · Wire-purge kit • Chemical works · Bottle argon |
 | Avionics rack | 3.8 | Belt | Precision cell · Avionics rack | Precision cell · Guidance package • Precision cell · Orbital service module |
@@ -484,7 +499,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Dense basalt | 9 | Belt | Surface miner · Dense basalt • Gallery borer · High-yield Dense basalt | Portable fabricator · Insulated harness • Portable fabricator · Porous filters • Portable fabricator · Pressure seals • Portable fabricator · Sintered tiles • Sintering press · Crush gasket • Sintering press · Dust felt • Sintering press · Graded aggregate • Sintering press · Sintered tiles · Basalt • Sintering press · Fibre-reinforced frame † • Vacuum furnace · Basalt ceramic † • Vacuum furnace · Basalt fibre • Vacuum furnace · Kiln recovery † • Vacuum furnace · Steel billets |
 | Die blank | 5 | Belt | Sintering press · Die blank | Sintering press · Box section • Sintering press · Cable ferrule • Sintering press · Deck grating • Sintering press · Rapid anchors † • Sintering press · Service bracket |
 | Dielectric porcelain | 1 | Belt | Vacuum furnace · Dielectric porcelain | Sintering press · Electrode pellet • Precision cell · Dry capacitor |
-| Distilled water | 1.5 | Pipe | Ice purifier · Distilled water • Chemical works · Unpack distilled water | Ice purifier · Distillate polishing • Precision cell · Wick pipe • Chemical works · Bottle distilled water • Chemical works · Dual coolant † • Chemical works · Electrolyte • Chemical works · Heat transfer fluid • Chemical works · Nutrient gel • Chemical works · Etchant |
+| Distilled water | 1.5 | Pipe | Ice purifier · Distilled water • Chemical works · Unpack distilled water • Heat exchanger · Heat-assisted distillation | Ice purifier · Distillate polishing • Precision cell · Wick pipe • Chemical works · Bottle distilled water • Chemical works · Dual coolant † • Chemical works · Electrolyte • Chemical works · Heat transfer fluid • Chemical works · Nutrient gel • Chemical works · Etchant |
 | Distribution bar | 1.3 | Belt | Precision cell · Conductor strip • Precision cell · Distribution bar | Precision cell · Drive battery • Precision cell · Protected bus |
 | Docking beacon | 1.2 | Belt | Precision cell · Docking beacon | Precision cell · Shielded airlock |
 | Docking bulkhead | 19 | Belt | Precision cell · Docking bulkhead | Precision cell · Shielded airlock |
@@ -499,11 +514,14 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Dust felt | 2 | Belt | Sintering press · Dust felt | Sintering press · Dust filters • Sintering press · Woven barrier • Sintering press · Ablative shield • Precision cell · Joint gaiter • Precision cell · Sealed winding † • Precision cell · Root mat |
 | Elastomer strip | 0.25 | Belt | Sintering press · Elastomer strip | Sintering press · Synthetic seals |
 | Electrode pellet | 1 | Belt | Sintering press · Electrode pellet | Precision cell · Electrode recovery † • Chemical works · Battery cathode |
+| Electrolyser housing | 5 | Belt | Portable fabricator · Electrolyser housing | — |
 | Electrolyte | 0.5 | Belt | Chemical works · Electrolyte | Precision cell · Cell cassette |
 | Emergency cell | 1 | Belt | Portable fabricator · Emergency cell • Precision cell · Emergency cell | — |
+| Emergency ration | 0.25 | Belt | — | — |
 | Etchant | 1 | Belt | Chemical works · Etchant | Precision cell · Semiconductor wash • Chemical works · Resist film • Chemical works · Silica aerogel |
 | Expansion nozzle | 8 | Belt | Precision cell · Expansion nozzle | Precision cell · Modular injector |
 | Expedition log | 1 | Belt | — | — |
+| Extended EVA tank | 8 | Belt | Portable fabricator · Extended EVA tank | — |
 | Fastener set | 0.2 | Belt | Sintering press · Fastener set | Precision cell · Field service kit • Precision cell · Induction tools † • Precision cell · Machined casing • Precision cell · Rail pack • Precision cell · Truss bundle • Precision cell · Seal flange |
 | Field coil | 0.7 | Belt | Precision cell · Field coil | Precision cell · Circuit breaker • Precision cell · Induction tools † • Precision cell · Sealed winding † • Precision cell · Slip contact • Precision cell · Stator winding • Precision cell · Loop condenser • Precision cell · Linear alternator • Precision cell · Position encoder • Precision cell · Radio module |
 | Field service kit | 1.2 | Belt | Precision cell · Field service kit • Precision cell · Induction tools † | — |
@@ -512,6 +530,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Flight rack | 4 | Belt | Precision cell · Flight rack | Precision cell · Flight control kit |
 | Flow manifold | 1.2 | Belt | Precision cell · Flow manifold | Precision cell · Pressure pump • Precision cell · Injector plate |
 | Foundation pack | 6.4 | Belt | Sintering press · Foundation pack | — |
+| Fresh produce | 0.25 | Belt | — | — |
 | Front-surface mirror | 0.9 | Belt | Precision cell · Front-surface mirror | Precision cell · Star tracker |
 | Fuel cell | 1.7 | Belt | Precision cell · Fuel cell • Precision cell · Low-loss fuel cell † | Precision cell · Long-range EVA pack |
 | Fused glass | 4 | Belt | Portable fabricator · Fused glass • Sintering press · Glass anneal • Vacuum furnace · Fused glass | Vacuum furnace · Glass fibre † • Vacuum furnace · Lens blanks • Precision cell · Optical mask • Precision cell · PV diode string • Precision cell · PV laminate |
@@ -549,12 +568,13 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Joint gaiter | 0.5 | Belt | Precision cell · Joint gaiter | Precision cell · Dust covers • Precision cell · Rim tread |
 | Launch umbilical | 6 | Belt | Precision cell · Launch umbilical | Precision cell · Vacuum manifold |
 | Lens blanks | 0.6 | Belt | Vacuum furnace · Lens blanks | Precision cell · Front-surface mirror • Precision cell · Guidance lenses • Precision cell · Resistive lens † |
+| Life-support kit | 2.7 | Belt | Precision cell · Life-support kit | — |
 | Linear alternator | 2.5 | Belt | Precision cell · Linear alternator • Precision cell · Cermet stator † | Precision cell · Stirling converter |
 | Liquid hydrogen | 0.5 | Pipe | Cryogenic plant · Liquid hydrogen • Chemical works · Unpack liquid hydrogen | Chemical works · Bottle liquid hydrogen |
 | Liquid oxygen | 4 | Pipe | Cryogenic plant · Liquid oxygen • Cryogenic plant · Pulse chilling † • Chemical works · Unpack liquid oxygen | Chemical works · Bottle liquid oxygen |
 | Locking pin | 0.3 | Belt | Sintering press · Locking pin | Precision cell · Rocker bogie |
 | Logic board | 0.5 | Belt | Precision cell · Logic board | Precision cell · Buffered transceiver • Precision cell · Traction inverter • Precision cell · Hardened CPU |
-| Long-range EVA pack | 3.7 | Belt | Precision cell · Long-range EVA pack | — |
+| Long-range EVA pack | 3.7 | Belt | Precision cell · Long-range EVA pack | Portable fabricator · Traverse EVA tank |
 | Loop condenser | 4 | Belt | Precision cell · Loop condenser | Precision cell · Counter-flow radiator |
 | Low-expansion alloy | 4 | Belt | Vacuum furnace · Low-expansion alloy | Precision cell · Capillary bundle • Precision cell · Precision spindle • Precision cell · Seal flange • Precision cell · Vacuum dewar |
 | Machined casing | 0.8 | Belt | Precision cell · Machined casing | Precision cell · Axial stator • Precision cell · Circuit breaker • Precision cell · Hub motor • Precision cell · Induction tools † • Precision cell · Pressure pump • Precision cell · Closed scrubber • Precision cell · CO2 scrubber • Precision cell · Fuel cell • Precision cell · Protected bus • Precision cell · Avionics rack • Precision cell · Linear alternator • Precision cell · Survey optics |
@@ -562,10 +582,12 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Medical supplies | 0.7 | Belt | Precision cell · Clean startup † • Precision cell · Medical supplies | — |
 | Memory stack | 0.15 | Belt | Precision cell · Memory stack | Precision cell · Logic board |
 | Metal bellows | 0.9 | Belt | Sintering press · Metal bellows | Precision cell · Cryogenic valves • Precision cell · Wire regenerator |
+| Mineral fines | 1 | Belt | — | Ice purifier · Sinter reclaimed fines • Ice purifier · Wash recovered silica ‡ |
 | Mineral salts | 0.2 | Belt | Ice purifier · Dry ice wash † • Ice purifier · Mineral salts | Sintering press · Ribbon anode † • Ice purifier · Nutrient solution • Precision cell · CO2 scrubber • Precision cell · Storage cells • Precision cell · Phase change core • Chemical works · Battery cathode • Chemical works · CO₂ sorbent • Chemical works · Dual coolant † • Chemical works · Electrolyte • Chemical works · Heat transfer fluid • Chemical works · Nutrient gel |
 | Modular rover chassis | 16 | Belt | Precision cell · Modular rover chassis | Precision cell · Survey crawler |
-| Nickel ingot | 4 | Belt | Vacuum furnace · Nickel ingot | Vacuum furnace · Cermet insert • Vacuum furnace · Low-expansion alloy • Vacuum furnace · Turbine superalloy • Precision cell · Thermocouple |
-| Nickel ore | 12 | Belt | Gallery borer · Nickel ore | Vacuum furnace · Nickel ingot |
+| Morrow Traverse probe | 1 | Belt | — | — |
+| Nickel ingot | 4 | Belt | Vacuum furnace · Fluxed nickel ‡ • Vacuum furnace · Nickel ingot | Vacuum furnace · Cermet insert • Vacuum furnace · Low-expansion alloy • Vacuum furnace · Turbine superalloy • Precision cell · Thermocouple |
+| Nickel ore | 12 | Belt | Gallery borer · Nickel ore | Vacuum furnace · Fluxed nickel ‡ • Vacuum furnace · Nickel ingot |
 | Nitrogen | 0.8 | Pipe | Ice purifier · Low pressure filter † • Ice purifier · Nitrogen • Chemical works · Unpack nitrogen | Chemical works · Ammonia solution • Chemical works · Bottle nitrogen • Chemical works · Breathing air |
 | Nozzle throat | 4 | Belt | Precision cell · Nozzle throat | Precision cell · Expansion nozzle |
 | Nutrient gel | 0.6 | Belt | Chemical works · Nutrient gel | Precision cell · Root mat |
@@ -582,14 +604,15 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Polished substrate | 1.5 | Belt | Vacuum furnace · Polished substrate | Sintering press · Reflective film |
 | Polished wafers | 0.2 | Belt | Precision cell · Polished wafers • Precision cell · Semiconductor wash | Precision cell · Control chips • Precision cell · Dense lithography † • Precision cell · Monolithic controller † • Precision cell · Printed circuits • Precision cell · PV laminate |
 | Polymer beads | 0.3 | Belt | Chemical works · Polymer beads | Sintering press · Elastomer strip • Sintering press · Separator film • Chemical works · High yield resin † • Chemical works · Resist film |
-| Porous filters | 1 | Belt | Portable fabricator · Porous filters • Sintering press · Dust filters • Sintering press · Porous filters • Sintering press · Woven barrier | Portable fabricator · Suit regulator • Sintering press · Conduit sleeve • Sintering press · Crush gasket • Sintering press · Insulated panel • Sintering press · Separation membrane • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Sterile water • Precision cell · Closed scrubber • Precision cell · CO2 scrubber • Precision cell · Regulator overhaul • Chemical works · CO₂ sorbent • Chemical works · Hot return fluid |
+| Porous filters | 1 | Belt | Portable fabricator · Porous filters • Sintering press · Dust filters • Sintering press · Porous filters • Sintering press · Woven barrier • Ice purifier · Recondition filter • Ice purifier · Sinter reclaimed fines | Portable fabricator · Suit regulator • Sintering press · Conduit sleeve • Sintering press · Crush gasket • Sintering press · Insulated panel • Sintering press · Separation membrane • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Sterile water • Precision cell · Closed scrubber • Precision cell · CO2 scrubber • Precision cell · Life-support kit • Precision cell · Regulator overhaul • Chemical works · CO₂ sorbent • Chemical works · Hot return fluid |
 | Position encoder | 0.5 | Belt | Precision cell · Disc encoder • Precision cell · Position encoder | Precision cell · Flight harness • Precision cell · Precision servo • Precision cell · Cryogenic valves |
 | Precision servo | 2.4 | Belt | Precision cell · Precision servo | Precision cell · Tracking array kit • Precision cell · Vector gimbal • Precision cell · Capture ring • Precision cell · Docking collar • Precision cell · Guidance package |
 | Precision spindle | 3 | Belt | Precision cell · Precision spindle | Precision cell · Hot gas turbine • Precision cell · Vector gimbal |
-| Pressed plate | 3 | Belt | Portable fabricator · Pressed plate • Sintering press · Pressed section • Sintering press · Pressed plate • Sintering press · Rolled alloy plate † | Portable fabricator · Emergency cell • Portable fabricator · Pressure liner • Portable fabricator · Suit regulator • Sintering press · Fastener set • Sintering press · Locking pin • Precision cell · Flow manifold • Precision cell · Machined casing • Precision cell · Rail pack • Precision cell · Reduction drive • Precision cell · Storage drum • Precision cell · Truss bundle • Precision cell · Low-loss fuel cell † • Precision cell · Regulator overhaul • Precision cell · Laminated tube † |
+| Prepared meal | 0.25 | Belt | — | — |
+| Pressed plate | 3 | Belt | Portable fabricator · Pressed plate • Sintering press · Pressed section • Sintering press · Pressed plate • Sintering press · Rolled alloy plate † | Portable fabricator · Electrolyser housing • Portable fabricator · Emergency cell • Portable fabricator · Pressure liner • Portable fabricator · Suit regulator • Sintering press · Fastener set • Sintering press · Locking pin • Precision cell · Flow manifold • Precision cell · Machined casing • Precision cell · Rail pack • Precision cell · Reduction drive • Precision cell · Storage drum • Precision cell · Truss bundle • Precision cell · Low-loss fuel cell † • Precision cell · Regulator overhaul • Precision cell · Laminated tube † |
 | Pressure liner | 1 | Belt | Portable fabricator · Pressure liner • Sintering press · Panel lamination | — |
 | Pressure pump | 2.6 | Belt | Precision cell · Pressure pump | Precision cell · Loop condenser • Precision cell · Oxygenator • Precision cell · Cryocooler • Precision cell · Hot section • Precision cell · Transfer skid • Precision cell · Turbopump • Precision cell · Vacuum manifold |
-| Pressure seals | 0.5 | Belt | Portable fabricator · Pressure seals • Sintering press · Seal rings • Sintering press · Silica sealant † • Sintering press · Pressure seals • Sintering press · Synthetic seals | Portable fabricator · Gas cartridge • Portable fabricator · Pressure liner • Precision cell · Field service kit • Precision cell · Hose coupling • Precision cell · Stator winding • Precision cell · Storage drum • Precision cell · Airlock overhaul kit • Precision cell · Oxygen cartridge • Precision cell · Regulator overhaul • Precision cell · Cryogenic valves |
+| Pressure seals | 0.5 | Belt | Portable fabricator · Pressure seals • Sintering press · Seal rings • Sintering press · Silica sealant † • Sintering press · Pressure seals • Sintering press · Synthetic seals | Portable fabricator · Gas cartridge • Portable fabricator · Pressure liner • Portable fabricator · Extended EVA tank • Precision cell · Field service kit • Precision cell · Hose coupling • Precision cell · Stator winding • Precision cell · Storage drum • Precision cell · Airlock overhaul kit • Precision cell · Life-support kit • Precision cell · Oxygen cartridge • Precision cell · Regulator overhaul • Precision cell · Cryogenic valves |
 | Printed circuits | 0.3 | Belt | Precision cell · Printed circuits | Precision cell · Flight computer • Precision cell · Logic board • Precision cell · Monolithic controller † • Precision cell · Position encoder • Precision cell · Range sensor • Precision cell · Survey optics • Precision cell · Timing crystal |
 | Propulsion stage | 20 | Belt | Precision cell · Propulsion stage | Precision cell · Tanker flight set |
 | Protected bus | 2 | Belt | Precision cell · Protected bus | Precision cell · Protected drive pack |
@@ -607,9 +630,11 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Resist film | 0.2 | Belt | Chemical works · Resist film | Precision cell · Dense lithography † • Precision cell · Optical mask |
 | Resonant crystal | 1 | Belt | — | — |
 | Return spring | 0.5 | Belt | Sintering press · Return spring | Precision cell · Compliant rim • Precision cell · Rocker bogie • Precision cell · Relief regulator |
+| Return water | 4.5 | Pipe | — | Radiator field · Cool return water • Heat exchanger · Heat-assisted distillation |
 | Rim upgrade | 3.5 | Belt | Precision cell · Rim tread • Precision cell · Rim upgrade | — |
 | Rocker bogie | 5 | Belt | Precision cell · Rocker bogie | Precision cell · Modular rover chassis • Precision cell · Suspension drive |
 | Root mat | 1 | Belt | Precision cell · Root mat | Precision cell · Hydroponics bed |
+| Sable Survey probe | 1 | Belt | — | — |
 | Scientific instrument | 1 | Belt | — | — |
 | Seal flange | 3 | Belt | Precision cell · Seal flange | Precision cell · Capture ring |
 | Sealant resin | 1 | Belt | Ice purifier · Sealant resin • Chemical works · High yield resin † | Sintering press · Separation membrane • Precision cell · Storage cells • Precision cell · Transfer hose |
@@ -629,24 +654,26 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Separation membrane | 0.2 | Belt | Sintering press · Separation membrane | Precision cell · Fuel cell • Precision cell · Low-loss fuel cell † • Precision cell · Membrane stack † • Precision cell · Oxygenator |
 | Separator film | 0.15 | Belt | Sintering press · Separator film | Precision cell · Cell cassette • Precision cell · Memory stack |
 | Service bracket | 1.5 | Belt | Sintering press · Service bracket | Sintering press · Cast frame • Precision cell · Hardened shoe † |
+| Shallow ice | 1 | Belt | — | — |
 | Silica aerogel | 0.5 | Belt | Chemical works · Silica aerogel | Precision cell · Vacuum mat |
-| Silica glass | 6 | Belt | Surface miner · Silica glass • Gallery borer · High-yield Silica glass | Portable fabricator · Emergency cell • Portable fabricator · Fused glass • Portable fabricator · Pressure seals • Sintering press · Ceramic flux † • Sintering press · Conduit sleeve • Sintering press · Die blank • Sintering press · Glass frit • Sintering press · Vacuum mortar • Sintering press · Ceramic shield • Vacuum furnace · Fused glass • Vacuum furnace · Glassy slag • Vacuum furnace · Silicon ingot • Precision cell · Timing crystal • Chemical works · Silica aerogel • Isotope separator · Dopant beads |
+| Silica glass | 6 | Belt | Surface miner · Silica glass • Ice purifier · Wash recovered silica ‡ • Gallery borer · High-yield Silica glass | Portable fabricator · Emergency cell • Portable fabricator · Fused glass • Portable fabricator · Pressure seals • Sintering press · Ceramic flux † • Sintering press · Conduit sleeve • Sintering press · Die blank • Sintering press · Glass frit • Sintering press · Vacuum mortar • Sintering press · Ceramic shield • Vacuum furnace · Fused glass • Vacuum furnace · Glassy slag • Vacuum furnace · Silicon ingot • Vacuum furnace · Fluxed nickel ‡ • Precision cell · Timing crystal • Chemical works · Silica aerogel • Isotope separator · Dopant beads |
 | Silicon ingot | 2 | Belt | Vacuum furnace · Silicon ingot | Vacuum furnace · Fused substrate † • Precision cell · Polished wafers • Chemical works · Silicon precursor |
 | Silicon precursor | 0.7 | Belt | Chemical works · Silicon precursor | Vacuum furnace · Doped substrate |
 | Sintered block | 3 | Belt | Sintering press · Sintered block | Sintering press · Grid pavers • Sintering press · Sintered shield † • Vacuum furnace · Radiation shield |
 | Sintered tiles | 4 | Belt | Portable fabricator · Sintered tiles • Sintering press · Grid pavers • Sintering press · Sintered tiles · Basalt • Sintering press · Sintered tiles · Iron | Portable fabricator · Pressure liner • Sintering press · Foundation pack • Sintering press · Insulated panel • Precision cell · Hydroponic tray |
 | Slip contact | 0.5 | Belt | Precision cell · Slip contact | Precision cell · Current limiter • Precision cell · Rotor loom • Precision cell · Smart breaker • Precision cell · Disc encoder |
+| Spent life-support kit | 1 | Belt | — | Ice purifier · Recondition filter |
 | Star tracker | 2.7 | Belt | Precision cell · Star tracker | Precision cell · Guidance package |
 | Stator winding | 1.4 | Belt | Precision cell · Sealed winding † • Precision cell · Stator winding | Precision cell · Axial stator • Precision cell · Hub motor • Precision cell · Brushless armature • Precision cell · Linear alternator • Precision cell · Cermet stator † |
-| Steel billets | 6 | Belt | Vacuum furnace · Kiln recovery † • Vacuum furnace · Steel billets • Vacuum furnace · Rotary crushing | Sintering press · Drawn tube • Sintering press · Pressed plate • Sintering press · Return spring • Precision cell · Drive axle • Precision cell · Hardened gear • Precision cell · Hardened shoe † • Precision cell · Boring crown |
+| Steel billets | 6 | Belt | Vacuum furnace · Kiln recovery † • Vacuum furnace · Steel billets • Vacuum furnace · Rotary crushing | Portable fabricator · Extended EVA tank • Sintering press · Drawn tube • Sintering press · Pressed plate • Sintering press · Return spring • Precision cell · Drive axle • Precision cell · Hardened gear • Precision cell · Hardened shoe † • Precision cell · Boring crown |
 | Sterile dressing | 0.15 | Belt | Ice purifier · Sterile dressing | Precision cell · Medical supplies |
-| Sterile water | 1.2 | Belt | Ice purifier · Distillate polishing • Ice purifier · Sterile water | Ice purifier · Nutrient solution • Ice purifier · Sterile dressing • Electrolyser · Low-loss electrolysis † • Precision cell · Clean startup † • Precision cell · Medical supplies • Precision cell · Guidance lenses • Precision cell · Polished wafers |
+| Sterile water | 1.2 | Belt | Ice purifier · Distillate polishing • Ice purifier · Sterile water | Ice purifier · Nutrient solution • Ice purifier · Sterile dressing • Electrolyser · Low-loss electrolysis † • Precision cell · Clean startup † • Precision cell · Life-support kit • Precision cell · Medical supplies • Precision cell · Guidance lenses • Precision cell · Polished wafers |
 | Stirling converter | 7.9 | Belt | Precision cell · Stirling converter | — |
 | Storage cells | 1.433 | Belt | Precision cell · Electrode recovery † • Precision cell · Stacked cells • Precision cell · Storage cells | Precision cell · Drive battery • Precision cell · Protected drive pack |
 | Storage drum | 2.2 | Belt | Precision cell · Storage drum • Chemical works · Unpack breathing air • Chemical works · Unpack brine • Chemical works · Unpack distilled water • Chemical works · Unpack heat transfer fluid • Chemical works · Unpack hot return fluid • Chemical works · Unpack hydrogen • Chemical works · Unpack nitrogen • Chemical works · Unpack oxygen • Chemical works · Unpack water • Chemical works · Unpack argon • Chemical works · Unpack helium • Chemical works · Unpack liquid hydrogen • Chemical works · Unpack liquid oxygen | Precision cell · Gas cylinder • Precision cell · Membrane stack † • Precision cell · Insulated tank • Chemical works · Bottle breathing air • Chemical works · Bottle brine • Chemical works · Bottle distilled water • Chemical works · Bottle heat transfer fluid • Chemical works · Bottle hot return fluid • Chemical works · Bottle hydrogen • Chemical works · Bottle nitrogen • Chemical works · Bottle oxygen • Chemical works · Bottle water • Chemical works · Bottle argon • Chemical works · Bottle helium • Chemical works · Bottle liquid hydrogen • Chemical works · Bottle liquid oxygen |
 | Stranded cable | 0.7 | Belt | Sintering press · Stranded cable | Precision cell · Insulated harness • Precision cell · Rim upgrade • Precision cell · Reclaimed mesh † |
 | Structural frame | 8 | Belt | Portable fabricator · Structural frame • Sintering press · Cast frame • Sintering press · Compacted beam † • Sintering press · Structural frame • Sintering press · Fibre-reinforced frame † | — |
-| Suit regulator | 1 | Belt | Portable fabricator · Suit regulator • Precision cell · Regulator overhaul | Precision cell · Breathing pack |
+| Suit regulator | 1 | Belt | Portable fabricator · Suit regulator • Precision cell · Regulator overhaul | Portable fabricator · Extended EVA tank • Portable fabricator · Traverse EVA tank • Precision cell · Breathing pack |
 | Sulphate salts | 2 | Belt | Chemical works · Sulphate salts | Chemical works · Etchant |
 | Sulphur fines | 8 | Belt | Surface miner · Sulphur fines • Gallery borer · High-yield Sulphur fines | Chemical works · Sulphate salts • Isotope separator · Dopant beads |
 | Survey crawler | 14 | Belt | Precision cell · Survey crawler | Precision cell · Remote drive |
@@ -658,12 +685,13 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Thermocouple | 0.4 | Belt | Precision cell · Thermocouple | Precision cell · Relief regulator |
 | Thrust chamber | 8.2 | Belt | Precision cell · Thrust chamber | Precision cell · Tanker engine |
 | Timing crystal | 0.3 | Belt | Precision cell · Timing crystal | Precision cell · Buffered transceiver • Precision cell · Radio module • Precision cell · Inertial unit |
-| Titanium billets | 3 | Belt | Vacuum furnace · Direct reduction † • Vacuum furnace · Hydrogen reduction • Vacuum furnace · Vacuum reduction † | Sintering press · Bonded cladding † • Sintering press · Rolled alloy plate † • Sintering press · Titanium cladding • Vacuum furnace · Turbine superalloy • Precision cell · Turbine rotor |
+| Titanium billets | 3 | Belt | Vacuum furnace · Direct reduction † • Vacuum furnace · Hydrogen reduction • Vacuum furnace · Vacuum reduction † | Portable fabricator · Traverse EVA tank • Sintering press · Bonded cladding † • Sintering press · Rolled alloy plate † • Sintering press · Titanium cladding • Vacuum furnace · Turbine superalloy • Precision cell · Turbine rotor |
 | Titanium cladding | 1 | Belt | Sintering press · Bonded cladding † • Sintering press · Titanium cladding | Sintering press · Metal bellows • Precision cell · Vacuum sleeve • Precision cell · Docking bulkhead • Precision cell · Docking collar • Precision cell · Gas blanket weld • Precision cell · Thrust chamber |
 | Tracking array kit | 6.2 | Belt | Precision cell · Tracking array kit | — |
 | Traction inverter | 2.5 | Belt | Precision cell · Traction inverter | Precision cell · Flight harness |
 | Transfer hose | 0.5 | Belt | Precision cell · Transfer hose | Precision cell · Airlock overhaul kit • Precision cell · Hydroponic tray • Precision cell · Hydroponics bed • Precision cell · Transfer skid |
 | Transfer skid | 11.7 | Belt | Precision cell · Transfer skid • Precision cell · Vacuum manifold | Precision cell · Orbital service module |
+| Traverse EVA tank | 6 | Belt | Portable fabricator · Traverse EVA tank | — |
 | Truss bundle | 4.6 | Belt | Precision cell · Truss bundle | Precision cell · Modular rover chassis • Precision cell · Tern drive kit • Precision cell · Docking bulkhead • Precision cell · Docking collar • Precision cell · Gas blanket weld |
 | Turbine rotor | 2.4 | Belt | Precision cell · Argon brazing † • Precision cell · Turbine rotor | Precision cell · Hot gas turbine • Precision cell · Turbopump |
 | Turbine superalloy | 3 | Belt | Vacuum furnace · Turbine superalloy | Precision cell · Argon brazing † • Precision cell · Compressor blade • Precision cell · Turbine rotor • Precision cell · Expansion nozzle |
@@ -673,7 +701,7 @@ Each mass is for one unit, rounded to the nearest gram. Use the in-game pack dis
 | Vacuum mortar | 2 | Belt | Sintering press · Vacuum mortar | Sintering press · Sintered block |
 | Vacuum sleeve | 2.4 | Belt | Precision cell · Laminated tube † • Precision cell · Vacuum sleeve | Precision cell · Cryocooler • Precision cell · Insulated tank |
 | Vector gimbal | 4 | Belt | Precision cell · Vector gimbal | Precision cell · Capture ring • Precision cell · Inertial unit |
-| Water | 4.5 | Pipe | Ice purifier · Cold trap wash † • Ice purifier · Deep fraction wash • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Water • Chemical works · Unpack water | Ice purifier · Distilled water • Ice purifier · Sealant resin • Ice purifier · Sterile water • Electrolyser · Hydrogen priority · vent oxygen • Electrolyser · Oxygen • Electrolyser · Oxygen priority · vent hydrogen • Electrolyser · Staged hydrogen † • Precision cell · Heat pipe • Chemical works · Bottle water • Chemical works · Sulphate salts |
+| Water | 4.5 | Pipe | Ice purifier · Cold trap wash † • Ice purifier · Deep fraction wash • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Water • Chemical works · Unpack water • Radiator field · Cool return water | Ice purifier · Distilled water • Ice purifier · Sealant resin • Ice purifier · Sterile water • Ice purifier · Wash recovered silica ‡ • Electrolyser · Hydrogen priority · vent oxygen • Electrolyser · Oxygen • Electrolyser · Oxygen priority · vent hydrogen • Electrolyser · Staged hydrogen † • Precision cell · Heat pipe • Chemical works · Bottle water • Chemical works · Sulphate salts |
 | Water ice | 11 | Belt | Surface miner · Water ice • Gallery borer · High-yield Water ice | Ice purifier · Cold trap wash † • Ice purifier · Deep fraction wash • Ice purifier · Dry ice wash † • Ice purifier · Filtered recovery † • Ice purifier · Low pressure filter † • Ice purifier · Nitrogen • Ice purifier · Trapped volatiles • Ice purifier · Water • Isotope separator · Argon |
 | Wire regenerator | 1.4 | Belt | Precision cell · Wire regenerator | Precision cell · Stirling converter |
 | Wire-purge kit | 2.5 | Belt | Precision cell · Wire-purge kit | Precision cell · Argon brazing † • Precision cell · Gas blanket weld |

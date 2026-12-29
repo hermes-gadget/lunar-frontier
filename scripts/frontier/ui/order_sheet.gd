@@ -7,6 +7,9 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 
 static func draw(b,r:Rect2,e:Dictionary)->bool:
+	if b.page=="method_review":
+		b.MethodReview.draw(b,r,e)
+		return true
 	if b.page!="plan":return false
 	if e.id.begins_with("chain/"):Branches.draw(b,r,e)
 	elif e.id=="bill":_bill(b,r,e)
@@ -178,7 +181,7 @@ static func _capacity(b,r:Rect2,e:Dictionary)->void:
 	var line:=box.end.y+42.
 	b.copy(Vector2(r.position.x,line),"Process",21,D.INK,b.strong)
 	var columns:=[.505,.645,.82,1.]
-	var headers:=["Runs","Runs/min","Work"]
+	var headers:=["Runs","Runs/min","Work"] if hand else ["Runs","Rated/min","Actual/min"]
 	for i in headers.size():
 		D.fit(b,Vector2(r.position.x+r.size.x*columns[i+1],line),headers[i],21,r.size.x*(columns[i+1]-columns[i])-14.,D.NOTE,b.strong,1.)
 	D.rule(b,Vector2(r.position.x,line+23.),r.size.x)
@@ -198,11 +201,15 @@ static func _capacity(b,r:Rect2,e:Dictionary)->void:
 		Art.specimen(b,F.S.product(b.w,id),at+Vector2(25.,0.),50.)
 		D.fit(b,at+Vector2(61,0),recipe.name,22,body.size.x*columns[0]-64.,D.INK)
 		var values:=[str(runs),"%.2f"%(60./recipe.seconds),Branches.duration(recipe.seconds*runs)]
+		if not hand:
+			var metrics:Dictionary=e.details.rates[id]
+			values[1]="%.2f"%(metrics.rated if metrics.configured else metrics.nominal)
+			values[2]="%.2f"%metrics.actual if metrics.meters else "—"
 		for j in values.size():
 			var right:float=r.position.x+r.size.x*columns[j+1]
 			var wide:float=r.size.x*(columns[j+1]-columns[j])-14.
 			D.fit(b,Vector2(right,at.y),values[j],24,wide,D.INK,D.TITLE,1.)
 		D.rule(b,at+Vector2(0,28.),r.size.x,D.FAINT)
-	var foot:="This assumes continuous work at full speed. Allow for other orders, transport, power and recipe changes."
+	var foot:="Primary output per minute for nearby machines on this recipe. A dash means no samples. Unassigned recipes show one nominal machine."
 	if hand:foot="The field fabricator uses the contents of your pack. Switch to factory recipes on the bill to distribute work."
 	D.note(b,r.grow_individual(0,66.-r.size.y,0,0),foot,22)

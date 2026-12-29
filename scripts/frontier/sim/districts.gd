@@ -1,0 +1,487 @@
+extends RefCounted
+## A district has one physical address, its Hearth. Homes keep their own
+## opened kit, personnel and relief circuit across reloads and changes of shift.
+const KIT:=1800.
+const RACK:=12
+const NEEDS:=[["bunk","mess"],["bunk","mess","greenhouse","lab"],["bunk","mess","clinic"]]
+const PASSIVE:=["consumer","oxy_station","solar","battery","thermal","fuel_cell","fission","radiator","mast","pylon","roadheader"]
+const DISPATCH:=["terminal","station","hopper","pad","assembly_hall","telemetry"]
+var w:Node
+var homes:={}
+var assignments:={}
+var roster:={}
+var transit:={}
+var _last_network:=-1
+var _last_build:=-1
+var _last_hold:={}
+var _review:=0.
+var _emergency:={}
+var _addresses:={}
+var _boundaries:={}
+var _boundary_revision:=-1
+# A local shutdown owns its existing sites until it is actually cleared.
+# A newly placed or moved Hearth cannot silently take over those shifts.
+var _suspended_sites:={}
+
+func setup(owner:Node)->void:
+	w=owner
+
+static func valid(state:Dictionary)->bool:
+	if not state.has("districts"):return true
+	var d=state.districts
+	if not d is Dictionary or not state.get("crew") is Array:return false
+	if not state.get("industry") is Dictionary or not state.industry.get("machines") is Dictionary:return false
+	if not state.get("construction") is Dictionary or not state.construction.get("sites") is Dictionary:return false
+	var sites:Dictionary=state.construction.sites
+	for key in ["homes","assignments","roster","transit"]:
+		if not d.get(key) is Dictionary:return false
+	for id in d.homes:
+		if not id is int or not sites.get(id) is Dictionary or sites[id].get("kind")!="hearth":return false
+		var h=d.homes[id]
+		if not h is Dictionary or not h.get("refuge") is bool:return false
+		if not h.get("credit") is float or not is_finite(h.credit) or h.credit<0. or h.credit>3.*KIT:return false
+		if h.refuge and h.credit>0.:return false
+		if not h.get("air_stop",false) is bool:return false
+		if not h.get("alarm") is int or h.alarm not in [0,1,2,3]:return false
+		if not h.get("chain") is int or (h.chain and (not h.refuge or not sites.get(h.chain) is Dictionary or sites[h.chain].get("kind")!="assembler")):return false
+		if not h.get("discarded",0) is int or h.get("discarded",0)<0:return false
+		var machine=state.industry.machines.get(id,{})
+		if not machine is Dictionary or not machine.get("stock") is Dictionary:return false
+		var count=machine.stock.get("life_kit",0)
+		if not count is int or count<0 or count+ceili(h.credit/KIT)>RACK:return false
+		var spent=machine.stock.get("spent_kit",0)
+		if not spent is int or spent<0 or spent>RACK:return false
+	var suspended=d.get("suspended",{})
+	if not suspended is Dictionary:return false
+	for site in suspended:
+		var home=suspended[site]
+		if not site is int or not sites.get(site) is Dictionary or sites[site].get("kind")=="hearth":return false
+		if not home is int or home not in d.homes or d.assignments.get(site,home)!=home:return false
+		if not (d.homes[home].refuge or d.homes[home].get("air_stop",false)):return false
+	for id in d.assignments:
+		if not id is int or not sites.get(id) is Dictionary or sites[id].get("kind")=="hearth" or not d.assignments[id] is int or d.assignments[id] not in d.homes:return false
+	for i in d.roster:
+		if not i is int or i<0 or i>=mini(3,state.crew.size()) or not d.roster[i] is int or d.roster[i] not in d.homes:return false
+	for i in d.transit:
+		var leg=d.transit[i]
+		if not i is int or i not in d.roster or not leg is Dictionary or not leg.get("to") is int or leg.get("to") not in d.homes or leg.to==d.roster[i]:return false
+		if not leg.get("left") is float or not is_finite(leg.left) or leg.left<0. or leg.left>6000.:return false
+		if not leg.get("departed") is bool:return false
+	return true
+
+func snapshot()->Dictionary:
+	return {"homes":homes.duplicate(true),"suspended":_suspended_sites.duplicate(),"assignments":assignments.duplicate(),"roster":roster.duplicate(),"transit":transit.duplicate(true)}
+
+func restore(state:Dictionary)->void:
+	var d:Dictionary=state.get("districts",{})
+	homes=d.get("homes",{}).duplicate(true)
+	assignments=d.get("assignments",{}).duplicate()
+	_suspended_sites=d.get("suspended",{}).duplicate()
+	roster=d.get("roster",{}).duplicate()
+	transit=d.get("transit",{}).duplicate(true)
+	_last_network=-1
+	_last_build=-1
+	_boundary_revision=-1
+	_last_hold.clear()
+	_emergency.clear()
+	_review=0.
+	# A 2.1 save may start with residents already at work in another room.
+	for i:int in w.crew.staff.size():
+		if roster.has(i):continue
+		var room:int=w.crew.staff[i].room
+		var id:int=w.hab._source(room)
+		if not hearth(id):id=w.works.nearest("hearth",w.crew.staff[i].pos)
+		if hearth(id):admit(i,id)
+	for id in homes:_sync(id)
+	refresh()
+
+func hearth(id:int)->bool:
+	return w.hab.pieces.get(id,{}).get("kind")=="hearth" and id in w.net.machines
+
+func _entry(id:int)->Dictionary:
+	if not hearth(id):return {}
+	if id not in homes:homes[id]={"credit":0.,"refuge":false,"alarm":0,"chain":0,"discarded":0}
+	return homes[id]
+
+func _sync(id:int)->void:
+	if hearth(id):w.net.machines[id].opened_kits=ceili(homes[id].credit/KIT)
+
+func outstanding(id:int)->int:
+	var count:=0
+	for i in transit:
+		if transit[i].to==id:count+=1
+	return count
+
+func can_remove(id:int)->String:
+	if roster.values().has(id) or outstanding(id)>0:return "Transfer the residents to another home first"
+	if homes.get(id,{}).get("credit",0.)>0. and not w.unlimited:return "Close the opened kit at the district console first"
+	return ""
+
+func forget(id:int)->void:
+	homes.erase(id)
+	assignments.erase(id)
+	_suspended_sites.erase(id)
+	for site in _suspended_sites.keys():
+		if _suspended_sites[site]==id:_suspended_sites.erase(site)
+	for site in assignments.keys():
+		if assignments[site]==id:assignments.erase(site)
+	for h in homes.values():
+		if h.chain==id:h.chain=0
+	_last_network=-1
+
+func members(id:int)->Array:
+	var slots:=[]
+	for i in roster:
+		if roster[i]==id and not away(i):slots.append(i)
+	return slots
+
+func away(i:int)->bool:
+	return transit.get(i,{}).get("departed",false)
+
+func admit(i:int,id:int)->void:
+	if not hearth(id):return
+	_entry(id)
+	roster[i]=id
+	_last_network=-1
+
+func name(id:int)->String:
+	if not id or not hearth(id):return "No home"
+	var label:String=w.works.sites.get(id,{}).get("label","Hearth")
+	return "%s %03d"%[label,id]
+
+func refuge(id:int)->bool:
+	return homes.get(id,{}).get("refuge",false) and not w.unlimited
+
+func air_stop(id:int)->bool:
+	return homes.get(id,{}).get("air_stop",false) and not w.unlimited
+
+func paused(id:int)->bool:
+	return refuge(id) or air_stop(id)
+
+func console(id:int)->bool:
+	return hearth(id) and not w.freight.riding and not w.work.mast and w.hab.zone_at(w.actor.position)==id and w.hab.can_stow(w.actor.position)
+
+func sealed(id:int)->int:
+	return w.net.machines.get(id,{}).get("stock",{}).get("life_kit",0)
+
+func duration(id:int)->float:
+	var count:=members(id).size()
+	if not count:return 0.
+	if w.unlimited:return INF
+	return (sealed(id)*KIT+homes.get(id,{}).get("credit",0.))/count
+
+func migration_cover(id:int)->bool:
+	return not w.unlimited and w.survival.grace>0. and not w.survival.proven(id)
+
+func note(id:int)->String:
+	if not hearth(id):return "Build Hearth"
+	var n:=members(id).size()
+	if not n:return "No residents"
+	if w.unlimited:return "Continuous supply"
+	if migration_cover(id):return w.survival.status_hint()+"   ·   %d sealed"%sealed(id)
+	if refuge(id):return "Refuge · restart with %d sealed kit%s"%[n,"" if n==1 else "s"]
+	if air_stop(id):return "Oxygen empty · restore air supply"
+	var t:=ceili(duration(id))
+	return "%d:%02d:%02d left   ·   %d sealed"%[t/3600,(t/60)%60,t%60,sealed(id)]
+
+func requirements(slot:int,id:int,joining:=true)->String:
+	if not hearth(id):return "Commission Hearth"
+	if not w.hab.working(id):return "Restore cabin air and power"
+	var services:Dictionary=w.career.housing.by_home.get(id,{})
+	for key in NEEDS[clampi(slot,0,2)]:
+		if not services.has(key):return "Connect "+w.works.cards[key].name+" to "+name(id)
+	if w.unlimited:return ""
+	if refuge(id):return "Restart the watch at "+name(id)
+	if air_stop(id):return "Restore the oxygen feed at "+name(id)
+	if not w.survival.proven(id):return "Prove life support at "+name(id)
+	if not w.survival.usable(id):return "Restore water and power at "+name(id)
+	if joining and sealed(id)<1+outstanding(id):return "Deliver a life-support kit to "+name(id)
+	return ""
+
+func arrival(slot:int,preferred:int)->int:
+	if requirements(slot,preferred)=="":return preferred
+	for id in w.career.housing.by_home:
+		if preferred!=id and requirements(slot,id)=="":return id
+	return 0
+
+func watch_ready()->bool:
+	if not transit.is_empty() or roster.size()!=w.career.crew:return false
+	for i in roster:
+		if requirements(i,roster[i],false)!="":return false
+		if not w.unlimited and duration(roster[i])<=0.:return false
+	return true
+
+func move_person(i:int,to:int)->String:
+	if i not in roster or i in transit:return "Check the current roster"
+	var origin:int=roster[i]
+	if to==origin:return "Already assigned here"
+	if not console(to):return "Visit the destination Hearth to accept this posting"
+	if paused(origin):return "Restore supplies at "+name(origin)+" before transferring crew"
+	var hold:=requirements(i,to)
+	if hold!="":return hold
+	# A dispatched specialist clears the pressure deck before the shuttle
+	# starts travelling. No crew benefit applies while between homes.
+	var distance:float=w.hab.pieces[origin].pos.distance_to(w.hab.pieces[to].pos)
+	transit[i]={"to":to,"left":ceilf(30.+distance/12.),"departed":false}
+	w.career.stable=0.
+	return "Shuttle requested   ·   "+name(to)
+
+func report_to(i:int)->int:
+	if i not in roster:return 0
+	var id:int=roster[i]
+	return id if paused(id) or transit.has(i) else 0
+
+func passage(i:int,dt:float)->bool:
+	if not transit.has(i):return false
+	var leg:Dictionary=transit[i]
+	var p:Dictionary=w.crew.staff[i]
+	if not leg.departed:
+		if paused(roster[i]) or p.room!=roster[i] or not p.route.is_empty() or p.seat>.01:return false
+		if not w.hab.working(roster[i]):return false
+		leg.departed=true
+		w.crew._cancel(p)
+		w.report(w.crew.NAMES[i]+" in transit",name(leg.to))
+	leg.left=maxf(0.,leg.left-dt)
+	if leg.left>0. or not w.hab.working(leg.to):return true
+	roster[i]=leg.to
+	p.room=leg.to
+	p.dest=leg.to
+	p.pos=w.crew._foyer(leg.to,i)
+	p.timer=1.5
+	p.onboard=true
+	w.crew.models[i].reset_physics_interpolation()
+	w.report(w.crew.NAMES[i]+" arrived",name(leg.to))
+	transit.erase(i)
+	_last_network=-1
+	# This step paid for travel. Do not replay it as a second work shift.
+	return true
+
+func owner(site:int)->int:
+	if site in assignments:return assignments[site]
+	if site in _suspended_sites and paused(_suspended_sites[site]):return _suspended_sites[site]
+	if hearth(site):return site
+	if not site in w.works.sites:return 0
+	# Distance is stable until a build, move or dismantle. Cache the
+	# short list of Hearth addresses once instead of visiting every
+	# site for each idle machine during a watch outage.
+	if _boundary_revision!=w.works.revision:
+		_boundaries.clear()
+		_addresses.clear()
+		for p:Dictionary in w.works.sites.values():
+			if p.kind=="hearth":_addresses[p.id]=p.pos
+		_boundary_revision=w.works.revision
+	if not _boundaries.has(site):
+		var at:Vector3=w.works.sites[site].pos
+		var nearest:=0
+		var limit:=INF
+		for id in _addresses:
+			var distance:=at.distance_squared_to(_addresses[id])
+			if distance>=limit:continue
+			limit=distance
+			nearest=id
+		_boundaries[site]=nearest
+	return _boundaries[site]
+
+func can_assign(id:int)->bool:
+	var kind:String=w.works.sites.get(id,{}).get("kind","")
+	if kind in DISPATCH:return true
+	return id in w.net.machines and kind not in PASSIVE and not kind in w.net.THROUGH and w.net.machines[id].recipe!=""
+
+func assign(site:int,id:int)->String:
+	if not can_assign(site):return "Select a production or freight site"
+	if id and not hearth(id):return "Select an installed Hearth"
+	var origin:=owner(site)
+	if paused(origin):return "Restart this district before changing its boundary"
+	if not (console(origin) or w.ops.within_reach(site)):return "Visit the site or its current Hearth"
+	if id:
+		_entry(id)
+		assignments[site]=id
+	else:assignments.erase(site)
+	_last_network=-1
+	refresh()
+	return w.works.site_name(site)+"   ·   "+name(owner(site))
+
+func hold(site:int)->String:
+	if _last_hold.is_empty():return ""
+	var id:=owner(site)
+	if air_stop(id) and not refuge(id):return "Oxygen empty at "+name(id)+"   ·   Restore water and power"
+	if not refuge(id):return ""
+	return "Refuge at "+name(id)+"   ·   Restart the watch"
+
+func research_hold()->String:
+	if _last_hold.is_empty():return ""
+	var room:int=w.hab.zone_at(w.actor.position)
+	if not room:return ""
+	# A pressure circuit can span several independent districts. Its
+	# first air source is not necessarily the operator of this bench.
+	return hold(room if room>0 else w.hab._source(room))
+
+func _spent(id:int,count:int)->void:
+	var stock:Dictionary=w.net.machines[id].stock
+	var free:=maxi(0,RACK-int(stock.get("spent_kit",0)))
+	var n:=mini(free,count)
+	if n:stock.spent_kit=int(stock.get("spent_kit",0))+n
+	homes[id].discarded+=count-n
+
+func _alarm(id:int,level:int)->void:
+	var h:Dictionary=homes[id]
+	if h.alarm==level:return
+	var rising:bool=level>h.alarm
+	h.alarm=level
+	if not rising:return
+	var reason:="Shelter in place" if level==3 else "10 minutes of kits left" if level==2 else "30 minutes of kits left"
+	w._halt(reason)
+	w.report(name(id)+"   ·   "+reason,"Deliver life-support kits   ·   "+("Restart inside Hearth" if level==3 else "Check the supply belt"))
+
+func _consume(id:int,dt:float)->void:
+	var people:=members(id).size()
+	if not people or w.unlimited:return
+	var h:Dictionary=homes[id]
+	if h.refuge:return
+	var bill:=dt*people
+	# The oxygen tank and sealed kits are separate physical inventories.
+	# The reserve supports safe shelter while the watch is paused.
+	var supplied:float=w.net.life_take_breath(id,bill)
+	if migration_cover(id):return
+	# A temporary air outage suspends the watch but does not destroy a
+	# partly used kit. Restart automatically once the reserve recovers.
+	if supplied+.000001<bill and not air_stop(id):
+		h.air_stop=true
+		w.career.stable=0.
+		w.career.staff_ok=false
+		w._halt("District oxygen empty")
+		w.report(name(id)+"   ·   Watch paused","Restore water and power to restart oxygen production")
+	elif air_stop(id) and w.net.machines[id].life.oxygen>=people*10.:
+		h.air_stop=false
+		w.report(name(id)+"   ·   Oxygen restored","Watch resumed")
+	while bill>.000001:
+		if h.credit<=0.:
+			if w.net.withdraw(id,"life_kit",1)!=1:break
+			h.credit=KIT
+		var active:=ceili(h.credit/KIT)
+		var spent:=minf(bill,h.credit)
+		h.credit=maxf(0.,h.credit-spent)
+		bill-=spent
+		if h.credit<.000001:h.credit=0.
+		var finished:=active-ceili(h.credit/KIT)
+		if finished:_spent(id,finished)
+	_sync(id)
+	var remaining:=duration(id)
+	if remaining<=0.:
+		h.refuge=true
+		h.air_stop=false
+		h.chain=0
+		w.career.stable=0.
+		w.career.staff_ok=false
+		_alarm(id,3)
+	else:_alarm(id,2 if remaining<=600. else 1 if remaining<=1800. else 0)
+
+func close_kit(id:int)->String:
+	if not console(id):return "Return to the home console"
+	if not members(id).is_empty() or outstanding(id):return "Transfer residents first"
+	var h:=_entry(id)
+	if h.credit<=0.:return "No opened kits"
+	_spent(id,ceili(h.credit/KIT))
+	h.credit=0.
+	_sync(id)
+	return "Opened kits sent to recovery"
+
+func restart(id:int,quote:int)->String:
+	if not console(id):return "Return to the home console"
+	if not refuge(id):return "No restart required"
+	var count:=members(id).size()
+	if count!=quote or count<=0:return "Roster changed   ·   Review the restart"
+	if not w.hab.working(id) or not w.survival.usable(id):return "Restore cabin air, power and water first"
+	if sealed(id)<count:return "Bring %d sealed kits to the supply rack"%count
+	w.net.withdraw(id,"life_kit",count)
+	var h:=_entry(id)
+	h.credit=count*KIT
+	_sync(id)
+	h.refuge=false
+	h.chain=0
+	h.alarm=1
+	refresh()
+	return "Watch restored   ·   30 minutes supplied"
+
+func relief(id:int,site:int)->String:
+	if not console(id):return "Return to the home console"
+	if not refuge(id):return "Emergency circuit available in refuge"
+	if site and (owner(site)!=id or w.net.machines.get(site,{}).get("recipe","")!="life_kit"):
+		return "Select a local assembler set to life-support kits"
+	homes[id].chain=site
+	_last_network=-1
+	refresh()
+	return "Emergency circuit enabled" if site else "Emergency circuit isolated"
+
+func _upstream(start:int,only:String,keep:Dictionary)->void:
+	# Trace only the active recipe inputs through compatible material routes.
+	# Sharing a power pole or sending an unrelated product to a mixed depot
+	# never grants another production line an emergency permit.
+	var stack:=[[start,only]]
+	var visited:={}
+	while not stack.is_empty():
+		var pair:Array=stack.pop_back()
+		var id:int=pair[0]
+		var item:String=pair[1]
+		var tag:=str(id)+"/"+item
+		if visited.has(tag):continue
+		visited[tag]=true
+		for line:Dictionary in w.net._receivers.get(id,[]):
+			if not line.enabled or line.kind=="power" or line.filter not in ["",item]:continue
+			if line.kind=="pipe" and (line.head<0. or line.get("water_share",100)<=0 or line.medium not in ["",item]):continue
+			var src:Dictionary=w.net.machines[line.a]
+			if src.kind in w.net.THROUGH:
+				stack.append([src.id,item])
+				continue
+			var rule:Dictionary=w.net.recipes.get(src.recipe,{})
+			if not rule.get("outputs",{}).has(item):continue
+			keep[src.id]=true
+			for key in rule.inputs:stack.append([src.id,key])
+
+func refresh()->void:
+	var locked:={}
+	if not w.unlimited:
+		for id in homes:
+			if paused(id):locked[id]=homes[id].chain
+	if locked==_last_hold and _last_network==w.net.revision and _last_build==w.works.revision and (_review>0. or locked.is_empty()):return
+	_last_hold=locked
+	_last_network=w.net.revision
+	_last_build=w.works.revision
+	_review=1.
+	var freeze:={}
+	var allowed:={}
+	_emergency.clear()
+	for site in _suspended_sites.keys():
+		if _suspended_sites[site] not in locked or not w.works.sites.has(site):_suspended_sites.erase(site)
+	if not locked.is_empty():
+		for site in w.works.sites:
+			if site in assignments or site in _suspended_sites or not can_assign(site):continue
+			var district:=owner(site)
+			if district in locked:_suspended_sites[site]=district
+		var keep:={}
+		for m in w.net.machines.values():
+			if m.get("site_kind")=="hearth":_upstream(m.id,"water",keep)
+			elif m.kind=="fuel_cell":
+				for key in ["hydrogen","oxygen"]:_upstream(m.id,key,keep)
+		for id in locked:
+			var site:int=locked[id]
+			if not site:continue
+			if owner(site)!=id or w.net.machines.get(site,{}).get("recipe","")!="life_kit":
+				homes[id].chain=0
+				continue
+			_emergency[site]=true
+			for key in w.net.recipes.life_kit.inputs:_upstream(site,key,_emergency)
+		for site in w.net.machines:
+			if not can_assign(site) or w.net.machines[site].kind=="consumer" or owner(site) not in locked:continue
+			if keep.has(site) or _emergency.has(site):
+				allowed[site]=w.net.machines[site].recipe
+			else:freeze[site]=true
+	w.net.refuge_recipes=allowed
+	w.net.held=freeze
+
+func step(dt:float)->void:
+	_review-=dt
+	for id in homes.keys():
+		if not hearth(id):forget(id)
+		else:_consume(id,dt)
+	refresh()

@@ -223,6 +223,7 @@ func exercise()->void:
 		for ui in [w.book,w.visor,w.wheel]:ui.interface_scale=1.25
 	await wait(45)
 	if campaign:
+		w.survival.select_project("hearth")
 		await close_leg(await _campaign(),false)
 		return
 	if not await _catalogue():finish();return

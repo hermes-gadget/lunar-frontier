@@ -7,6 +7,7 @@ const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
 const Packing:=preload("res://scripts/frontier/ui/packing.gd")
 const Operator:=preload("res://scripts/frontier/dig/operator.gd")
 const ControlPanel:=preload("res://scripts/frontier/ui/load_control.gd")
+const IndustryPanel:=preload("res://scripts/frontier/ui/industry_panel.gd")
 const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const RoomDesk:=preload("res://scripts/frontier/ui/room_desk.gd")
 const Relay:=preload("res://scripts/frontier/ui/relay_sheet.gd")
@@ -72,6 +73,9 @@ func _removal_row(b,p:Dictionary)->void:
 	var details:String="Returns "+w.goods(w.works.bills.get(p.id,{}))+". Links and their contents will also be recovered. Check dependent loads first."
 	var armed:bool=b.context.get("confirm",false)
 	var vent:=""
+	if p.kind=="oxy_station":
+		note="Release shallow ice"
+		details="Probe seated on shallow ice. Removing it stops suit fills and water delivery to connected homes.\n\n"+details
 	if p.kind=="hearth":
 		var plan:Dictionary=w.works.salvage_plan([p.id])
 		if plan.error:
@@ -108,8 +112,11 @@ func _control(b,id:int)->void:
 	var hab:bool=id in w.hab.pieces
 	if b.tab==1:
 		if hab and m.is_empty():RoomDesk.network(b,p)
+		if m.get("kind","") in ["tank","manifold","pump"]:preload("res://scripts/frontier/ui/life_panel.gd").valves(b,id)
 		if not m.is_empty():
 			b.row("connect","Route a connection","Power and materials","Select a network type. The first compatible port will be the source.","Connect")
+			if p.get("services",[]):
+				b.row("services","Service ports","Blueprint connections","Choose external machines and confirm the connection cost.","Reconnect")
 			b.row("forecast","Power outlook","Generation, losses and reserves",_forecast(w,id),"All grids")
 			Check.row(b,m)
 		for link in w.net.links.values():
@@ -131,6 +138,8 @@ func _control(b,id:int)->void:
 			if m.kind in ControlPanel.Rules.APPLIES:
 				b.row("rules","Automatic loads",ControlPanel.label(m),"Set a limit on battery use or run on surplus power. Heat guard pauses a hot drive and restarts it after cooling. Both controls keep the current batch.","Set rules")
 			if m.recipe!="":
+				var meter:Dictionary=w.net.meter_reading(m.id)
+				b.row("instrument","Production meter","%.2f / min   ·   rated %.2f"%[meter.rate,meter.rated],"Inspect the last minute of measured production, heat and material losses. Set stock rules or run a five-minute trial.","Inspect")
 				var duty:Dictionary=w.net.drive_estimate(m)
 				var drive:="%.1f s per run   ·   %.3f kWh before losses\nCurrent temperature   %.1f °C\n"%[duty.seconds,duty.kwh,m.heat]
 				for pct in w.net.SPEEDS:
@@ -140,6 +149,8 @@ func _control(b,id:int)->void:
 				b.row("pace","Drive speed","%.2f kW when running"%w.net.process_kw(m),drive,"Slower","Faster" if m.pace<100 else "","%d%%"%m.pace,b.TEXT,{"minimum":m.pace==25})
 				_calibration(b,m,"crystal")
 				_calibration(b,m,"inclusion")
+		if w.era()>=3 and w.get("districts") and w.districts.can_assign(id):
+			b.row("jurisdiction","Crew district",w.districts.name(w.districts.owner(id)),b.DistrictPanel.ASSIGN,"Review")
 		_removal_row(b,p)
 		_identify(b,p,hab)
 		return
@@ -159,6 +170,8 @@ func _control(b,id:int)->void:
 			b.row("seal",test.message,"H01   /   Ramp console",test.detail+"\n\nThe liner, regulator and air cartridge are part of the kit. Complete installation at the exterior ramp.","Operate" if near and test.enabled else ("Return to ramp" if near else "Mark ramp"))
 			b.row("pressure","Pressure test",info.status,"Volume    %.0f m³\nFill    %.0f%%\nLaunch reserve    %.2f kWh\nBackup    %.2f kWh"%[info.volume,info.pressure*100.,w.commission.flight_kj/3600.,w.hab.state[id].charge/3600.],"")
 			return
+		if p.kind=="hearth":
+			b.row("life","Life support",w.survival.home_status(id),"Check the water feed, oxygen production, power tests and respawn status.","Inspect","","",b.OKAY if w.survival.usable(id) else b.WARN)
 		if info.commissioned:RoomDesk.populate(b,p,info)
 		var status:String="Volume    %.0f m³     /     Air    %.1f\nReserve    %.1f    /    Capacity    %.1f\nShortfall    %.1f    /    Charge    %.2f kWh\nCirculation    %.2f kW    /    %.1f °C\nOxygen    %.1f%%    /    CO₂    %.0f ppm"%[info.volume,info.air,info.reserve,info.capacity,info.deficit,info.charge,info.kw,info.temperature,info.oxygen*100,info.co2*1000000]
 		b.row("hull","Atmosphere",info.status,status,"Track leak" if info.leak is Vector3 else "","",("%.0f%%"%(info.pressure*100)),b.OKAY if info.commissioned else b.WARN)
@@ -172,13 +185,7 @@ func _control(b,id:int)->void:
 		var service:bool=(p.kind in PressureDesk.Refit.Kit.DOCKS or p.kind=="airlock") and w.hab.owners.get(id,0)<0 and w.hab._source(id)!=0
 		if p.kind in ["hearth","air_plant"] or service:
 			var held:bool=p.kind!="hearth" and PressureDesk.recovery_row(b,id)
-			var unit:float=w.hab.AIR_PACK.cartridge
-			var count:int=w.pilot.cargo.get("cartridge",0)
-			var note:="For full pressure    %d cartridge%s"%[info.cartridges,"" if info.cartridges==1 else "s"]
-			if info.cartridges==0:note="Enough air for full pressure" if info.powered else "Power circulation to fill rooms"
-			var gas:="Connected rooms    %.0f units short\nCartridges to fill    %d\nWith 25%% reserve    %d total\n\nOne gas cartridge supplies %.0f units. Use it here from your pack or pump air from a tank within 22 m."%[info.fill_gap,info.cartridges,info.with_reserve,unit]
-			var plan:bool=info.cartridges>count and not CrewSupport.tank(w,id)
-			if not held:b.row("air","Air reserve",note,gas,"Plan gas" if plan else "Pump air","Use cartridge" if count or not plan else "","%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN)
+			if not held:_air_row(b,id,info)
 			b.row("cell","Backup power","Portable cell","Connect to external power or use an emergency cell to restore stored energy.","Fit cell")
 			if p.kind=="hearth" and not w.sandbox and not w.career.outstanding().is_empty():
 				b.row("hand","Hand over goods","Programme deliveries",w.goods(w.career.outstanding()),"Review")
@@ -187,7 +194,10 @@ func _control(b,id:int)->void:
 		var info:Dictionary=w.net.inspect(id)
 		var summary:="Drawing %.2f kW    /    %.1f °C"%[m.kw if m.powered else 0.,m.heat]
 		if m.recipe!="":summary+="    /    %.1f%% complete"%(m.progress*100.)
-		if m.capacity>0:summary+="\nStock    "+w.goods(m.stock)
+		if m.kind=="oxy_station":
+			summary+="\nShallow ice tapped    /    "+w.net.Life.melt_note(m)
+			summary+="\n\nWater leaves by hose. No cargo needed."
+		elif m.capacity>0:summary+="\nStock    "+w.goods(m.stock)
 		if not info.demand.is_empty():summary+="\n\nDemand / min    "+w.goods(info.demand)+"\nReceived / min    "+w.goods(info.delivered)
 		if not info.output.is_empty():summary+="\nPotential / min    "+w.goods(info.output)
 		if m.recipe!="" and m.pace!=100:summary+="\nDrive speed    %d%%"%m.pace
@@ -214,7 +224,12 @@ func _control(b,id:int)->void:
 		else:
 			b.row("config",recipe,m.status,summary,"Recipes and orders" if active else "Inspect power","","ON" if m.powered else "HELD" if held else "OFF",b.OKAY if m.powered else b.TEXT if held else b.WARN)
 		if held:b.row("rules","Automatic loads",ControlPanel.label(m),"The drive resumes automatically when conditions allow. Use Normal supply to permit backup power or turn off the heat guard to stop automatic cooling pauses.","Set rules")
-		if m.capacity>0:
+		if m.kind=="oxy_station":
+			# This is a fluid-only outlet. The dry-goods exchange has no
+			# meaningful operation here. Take the operator back to the valve.
+			var service:Dictionary=w.net.life_reading(id)
+			b.row("life","Water outlet",service.melt,"One unit of water melts every 30 seconds under grid power. The hose carries it to Hearth automatically. The front valve fills your suit.","Inspect")
+		elif m.capacity>0:
 			var hold:Dictionary=w.net.manual_buffer(id)
 			var space:="%d stored    /    %d free"%[hold.stored,hold.free]
 			if hold.processing or hold.incoming:space+="    /    %d reserved"%(hold.processing+hold.incoming)
@@ -301,6 +316,7 @@ func populate(b)->void:
 		"retrofit","reline":PressureDesk.populate(b,id)
 		"capacity":Capacity.tiers(b,id)
 		"rules":ControlPanel.populate(b,id)
+		"industry_panel":IndustryPanel.populate(b,id)
 		"limits","intake":_intake(b,id)
 		"line":
 			if not w.net.links.has(id):return
@@ -354,7 +370,7 @@ func populate(b)->void:
 				var info:String="Using stock\n"+w.goods(plan.used)+"\n\nStill needed\n"+w.goods(plan.missing)+"\n\nProcess energy    %.2f kWh"%(plan.kw_seconds/3600.)
 				if not plan.unavailable.is_empty():info+="\nSome ingredients need a discovery or a later era."
 				b.row("bill","Field recipes first" if portable else "Production plan",summary,info,action,"Auto select" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan})
-				var first_home:bool=not w.sandbox and w.career.era==0 and b.context.get("design")=="hearth"
+				var first_home:bool=Job.opening(w) and b.context.get("design") in Job.PROJECTS
 				if not first_home:chain.rows(b,plan,local)
 				for k in plan.missing:
 					var raw:bool=k in w.net.book.RAW
@@ -387,7 +403,8 @@ func populate(b)->void:
 					Supply.add(source,r.inputs,count)
 					Supply.add(output,r.outputs,count)
 					var batch:String=("Inputs for 1 run\n" if count==1 else "Inputs for %d runs\n"%count)+w.goods(source)+"\n\nProducts\n"+w.goods(output)+"\n\n%.1f s at nominal speed"%(r.seconds*count)
-					b.row(k,r.name,_station(w,r.maker),batch,"","","×%d"%count,b.TEXT,{"runs":count})
+					var parts:=chain.Methods.outputs(plan,k)
+					b.row(k,r.name,_station(w,r.maker),batch,"Compare methods","","×%d"%count,b.TEXT,{"runs":count,"parts":parts})
 			elif b.tab==3:
 				var nearby:={}
 				for m in w.net.machines.values():
@@ -396,7 +413,12 @@ func populate(b)->void:
 				for k in plan.machines:
 					var seats:int=1 if k=="field" else nearby.get(k,0)
 					var quantity_hint:="One tool" if k=="field" else "×%d"%plan.machines[k]
-					b.row(k,_station(w,k),"%.1f s of work"%plan.seconds[k],"Nominal work time without transport or other orders.","","",quantity_hint,b.TEXT,{"plan":plan,"nearby":seats})
+					var rates:={}
+					if k!="field":
+						for method in plan.runs:
+							var recipe:Dictionary=w.net.recipes[method]
+							if recipe.maker==k:rates[method]=chain.Methods.rates(w,method,recipe.outputs.keys()[0])
+					b.row(k,_station(w,k),"%.1f s of work"%plan.seconds[k],"Nominal work time without transport or other orders.","","",quantity_hint,b.TEXT,{"plan":plan,"nearby":seats,"rates":rates})
 			else:
 				var items:Array=available.keys()
 				for key in local.committed:
@@ -433,9 +455,13 @@ func populate(b)->void:
 func invoke(b,k:String,aux:bool)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
+	if b.page=="station" and k.begins_with("valve/"):
+		preload("res://scripts/frontier/ui/life_panel.gd").valve(b,k,aux)
+		return
 	match b.page:
 		"configure":Workshop.invoke(b,k,aux)
 		"rules":ControlPanel.invoke(b,k,id)
+		"industry_panel":IndustryPanel.invoke(b,id,k,aux)
 		"retrofit","reline":PressureDesk.invoke(b,id,k)
 		"capacity":Capacity.invoke(b,id,aux)
 		"limits":
@@ -468,12 +494,14 @@ func invoke(b,k:String,aux:bool)->void:
 					if not w.net.options(id,w.era(),w.sandbox).is_empty():b.child("configure",{"id":id})
 					else:ControlPanel.forecast(b,id)
 				"work_order":b.child("desk")
+				"services":b.SitePlans.Service.begin(b,[id],"services")
 				"ramp":_pin(b,id)
 				"shift":b.child("shift")
 				"connect":b.child("links",{"source":id})
 				"forecast":ControlPanel.forecast(b,id)
 				"fault":Check.invoke(b,w.net.machines.get(id,{}))
 				"rules":b.child("rules",{"id":id})
+				"instrument":b.child("industry_panel",{"id":id})
 				"retrofit":b.child("retrofit",{"id":id})
 				"reclaim":PressureDesk.reclaim(b,id)
 				"fit_lock","fit_plant":PressureDesk.equip(b,k)
@@ -485,7 +513,7 @@ func invoke(b,k:String,aux:bool)->void:
 				"hand":b.review_delivery(id)
 				"seal":
 					if w.commission.at_ramp(id):w.commission.use(id)
-					else:w.pilot.pin={"name":"Hearth · airlock","pos":w.hab.entry(id),"id":id}
+					else:w.pilot.pin={"name":"Hearth · airlock","pos":w.works.site_pin(id).pos,"id":id}
 					b.close()
 				"mast":Relay.invoke(b)
 				"pin":_pin(b,id)
@@ -550,6 +578,9 @@ func invoke(b,k:String,aux:bool)->void:
 			if r.era>w.era() or (r.alternate and not w.net.learned.has(k) and not w.sandbox):b.tip("Requires "+w.career.ERAS[r.era]+(" and instrument analysis" if r.alternate else ""))
 			else:b.child("plan",{"item":key,"preferred":{key:k}})
 		"plan":
+			if b.tab==2 and b.current().details.has("parts"):
+				b.MethodReview.open(b,b.current().details.parts)
+				return
 			if b.tab==4:
 				if k in w.net.items:b.child("sources",{"item":k,"exclude":0})
 				return
@@ -604,17 +635,13 @@ func invoke(b,k:String,aux:bool)->void:
 func scan_bill(b,key:String)->void:
 	var w:Node=b.w
 	if key not in w.net.book.RAW:return
-	if not w.sandbox and w.career.era==0 and b.context.get("design")=="hearth":
-		# A mineral can feed more than one unfinished part. Prefer the
-		# operator's current recipe, then use the order shown on the bill.
-		var stock:=Job.stock(w)
-		var due:=Job.hearth(w)
-		for part in [w.job_part]+due.keys():
-			if not due.has(part) or due[part]<=stock.get(part,0)+Job.pending(w,part):continue
-			var method:=Job.recipe(w,part)
-			if method!="" and key in w.net.recipes[method].inputs:
-				w.scan_for_recipe(key,method,true)
-				return
+	if Job.opening(w) and b.context.get("design") in Job.PROJECTS:
+		var design:String=b.context.design
+		if design!=Job.project(w):w.survival.select_project(design)
+		var method:=Job.mineral_recipe(w,Job.project_bill(w,design),Job.stock(w),key)
+		if method!="":
+			w.scan_for_recipe(key,method,true)
+			return
 	b.close()
 	w.pilot.preferred=key
 	w.focus={}
@@ -657,6 +684,24 @@ func _remove(b,id:int)->void:
 		if error!="":b.tip(error)
 		else:b.finish("Supplies recovered")
 
+func _air_row(b,id:int,info:Dictionary)->void:
+	var w:Node=b.w
+	var count:int=w.pilot.cargo.get("cartridge",0)
+	var unit:float=w.hab.AIR_PACK.cartridge
+	var pump:=CrewSupport.tank(w,id)
+	var source:int=w.hab._source(id)
+	var space:float=w.hab._capacity(source)-w.hab.state[source].reserve if source else 0.
+	var packs:=mini(w.net.machines[pump].stock.air,floori(space/w.hab.AIR_PACK.air)) if pump else 0
+	var note:="For full pressure    %d cartridge%s"%[info.cartridges,"" if info.cartridges==1 else "s"]
+	if info.cartridges==0:note="Enough air for full pressure" if info.powered else "Power circulation to fill rooms"
+	var gas:="Connected rooms    %.0f units short\nCartridges to fill    %d\nWith 25%% reserve    %d total\n\nOne gas cartridge supplies %.0f units of cabin air. Suit oxygen packs cannot fill a room."%[info.fill_gap,info.cartridges,info.with_reserve,unit]
+	if packs:gas+="\nPump %d air pack%s from tank %03d."%[packs,"" if packs==1 else "s",pump]
+	elif not pump:gas+="\nTo pump air, supply a tank within 22 m."
+	if count and space<unit:gas+="\nNo space for another cartridge."
+	var primary:="Pump air" if packs else "Plan gas" if info.cartridges>count else ""
+	var secondary:="Use cartridge" if count and space>=unit else ""
+	b.row("air","Air reserve",note,gas,primary,secondary,"%d IN PACK"%count,b.OKAY if count>=info.cartridges else b.WARN,{"pump":pump,"packs":packs})
+
 func _supply(b,k:String,aux:bool)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
@@ -672,13 +717,16 @@ func _supply(b,k:String,aux:bool)->void:
 		var needed:int=w.hab.inspect(id).cartridges
 		if needed>w.pilot.cargo.get("cartridge",0):b.child("plan",{"item":"cartridge","n":needed,"portable":true})
 		else:b.tip("Already supplied")
-	else:
+	elif b.current().verb=="Pump air":
 		var pump:=CrewSupport.tank(w,id)
-		if pump:
-			var n:int=w.hab.supply(id,"air",w.net.machines[pump].stock.air)
-			w.net.withdraw(pump,"air",n)
-			b.tip("Transferred %d air packs"%n)
-		else:b.tip("No air reservoir within 22 m")
+		var offer:Dictionary=b.current().details
+		if not pump or offer.pump!=pump or w.net.machines[pump].stock.air<offer.packs:
+			b.rebuild()
+			b.tip("Air supply changed. Review the tank.")
+			return
+		var n:int=w.hab.supply(id,"air",offer.packs)
+		if n:w.net.withdraw(pump,"air",n)
+		b.tip("Transferred %d air packs"%n if n else "No capacity")
 
 func _intake(b,id:int)->void:
 	var w:Node=b.w

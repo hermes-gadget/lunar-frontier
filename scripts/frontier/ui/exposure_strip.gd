@@ -1,0 +1,168 @@
+extends RefCounted
+## A single live warning above the field instruments. Suit readings come
+## from the simulation, so a cleared hazard can never replay from the queue.
+const ReturnWalk:=preload("res://scripts/frontier/sim/return_walk.gd")
+var showing_protection:=false
+var active:=false
+var _protection_time:=0.
+var _kit_time:=0.
+
+func tick(dt:float)->void:
+	_protection_time=maxf(0.,_protection_time-dt)
+	_kit_time=maxf(0.,_kit_time-dt)
+
+func owns(label:String)->bool:
+	# Only threshold crossings need a timer. Ongoing exposure, outages
+	# and the last minutes of a reserve remain visible until resolved.
+	if label in ["Prove your home","Existing colony   ·   Prove Hearth"]:
+		_protection_time=10.
+		return true
+	if label.ends_with("   ·   30 minutes of kits left"):
+		_kit_time=10.
+		return true
+	if label.ends_with("   ·   10 minutes of kits left") or label.ends_with("   ·   Shelter in place") or label.ends_with("   ·   Watch paused"):return true
+	return label in ["Oxygen   30%","Oxygen   15%","Oxygen   5%","Oxygen exhausted","Oxygen deprivation","Low return margin","Hot surface","Heat exposure"]
+
+func valve_target(w:Node)->bool:
+	return w._target!=0 and w.prompt.ends_with("   Connect suit")
+
+func _suit(w:Node)->Dictionary:
+	if w.actor.comfortable:return {}
+	var p=w.pilot
+	var route=w.return_walk
+	var heat:bool=not w.freight.riding and w.survival._heat_delay>0.
+	var margin:bool=route.safe and route.urgent and not w.freight.riding
+	var fraction:float=p.oxygen_fraction()
+	var low:bool=not w.survival.station and (fraction<=.30 or margin)
+	if not low and not heat:return {}
+	var empty:bool=low and p.reserve<=0.
+	var title:="Hot surface"
+	var action:="Move clear"
+	if low:
+		if empty:title="No oxygen"
+		else:
+			if fraction<=.05:title="O₂ critical"
+			elif fraction<=.15:title="Oxygen %d%%"%ceili(fraction*100.)
+			elif fraction<=.30:title="Low oxygen"
+			else:title="Low return margin"
+			title+="  "+ReturnWalk.duration(ReturnWalk.reserve_seconds(w))
+		# The life panel checks the actual hose reach, ray and valve state.
+		# Follow its current Connect action instead of guessing from distance.
+		var b=w.book
+		if b.visible and b.page=="life" and not b.rows.is_empty() and b.rows[0].id=="couple" and b.rows[0].verb=="Connect":
+			action="Connect suit"
+		elif valve_target(w):
+			# The full visor already shows the bound action below the gauge.
+			action="Connect suit" if b.visible or w.map.visible or w.wheel.visible or w.visor.minimal else ""
+		elif p.emergency and (fraction<=.15 or margin or not route.safe):action="Release reserve in Pack → Equipment"
+		elif route.safe:action="Reach the valve" if route.valve else "Reach the airlock"
+		else:action="Reach air now" if empty else "Build an oxygen station on ice"
+		if heat:
+			title+="  ·  Heat"
+			action="Move clear and "+("release reserve" if p.emergency else "reach air")
+	if empty or (heat and w.survival._heat_delay>2.):title+="  ·  Health %d ↓"%ceili(p.health)
+	return {"mark":"temperature" if heat and not empty else "oxygen","title":title,"action":action}
+
+func _district(w:Node)->Dictionary:
+	var d=w.districts
+	if d.roster.is_empty():return {}
+	var worst:=0
+	var level:=0
+	var left:=INF
+	var count:=0
+	# Only staffed homes draw down kits. A home with a departing crew
+	# can still have an old alarm stored in the save.
+	for id in d.homes:
+		var h:Dictionary=d.homes[id]
+		if not h.alarm and not d.paused(id):continue
+		if d.members(id).is_empty():continue
+		var time:float=d.duration(id)
+		var rank:=0
+		if d.refuge(id):rank=4
+		elif d.air_stop(id):rank=3
+		elif time<=600.:rank=2
+		elif _kit_time>0. and time<=1800.:rank=1
+		if not rank:continue
+		count+=1
+		if rank<level or (rank==level and time>=left):continue
+		worst=id
+		level=rank
+		left=time
+	if not worst:return {}
+	var where:String=d.name(worst)
+	if where.length()>22:where="Hearth %03d"%worst
+	if count>1:where+=" +%d"%(count-1)
+	var state:="Kits "+ReturnWalk.duration(ceili(left))
+	var action:="Deliver life-support kits"
+	if level==4:
+		state="Shelter"
+		action="Bring kits and restart at Hearth"
+	elif level==3:
+		state="No air"
+		action="Restore water and power"
+	return {"mark":"crew","title":where+"  ·  "+state,"action":action,"brief":"H%03d  "%worst+state}
+
+func read(w:Node)->Dictionary:
+	showing_protection=false
+	if w.unlimited or w.pilot.health<=0.:return {}
+	var alarm:=_suit(w)
+	var district:=_district(w)
+	if alarm.is_empty():alarm=district
+	elif not district.is_empty():alarm.title+="    /    "+district.brief
+	var s=w.survival
+	if not w.sandbox and not s.protected_home and (_protection_time>0. or (s.grace>0. and s.grace<=120.)):
+		showing_protection=true
+		var state:="Protection  "+ReturnWalk.duration(ceili(s.grace)) if s.grace>0. else "Protection ended"
+		if not alarm.is_empty():
+			alarm.action+=("    /    " if alarm.action else "")+state
+			return alarm
+		if s.grace<=0.:return {"mark":"home","title":"Protection ended  ·  No respawn","action":"Prove Hearth"}
+		return {"mark":"home","title":"Migration protection  "+ReturnWalk.duration(ceili(s.grace)),"action":"Prove Hearth with water, solar and a battery"}
+	return alarm
+
+func draw(v,menu:=false)->void:
+	var alert:=read(v.w)
+	active=not alert.is_empty()
+	if not active:return
+	var box:=Rect2()
+	var px:=24
+	var pair:=false
+	if v.w.map.visible:
+		# Replace the atlas title plate only. Journal, New marker and Back
+		# start at span.x - 640 on both atlas and journal leaves.
+		v.layout(Vector2(1450,950))
+		box=Rect2(101.,14.,v.span.x-755.,82.)
+		pair=true
+		px=27
+	else:
+		var fixed:=false
+		if v.w.book.visible:
+			var b=v.w.book
+			fixed=b.page in ["grid","station","orders"]
+			v.layout(Vector2(1920,1080) if fixed else Vector2(1456,864))
+			px=22 if fixed else 24
+		var height:=29. if fixed else 34. if v.w.book.visible else 43.
+		var limit:float=v.span.x-(300. if v.w.book.visible else 68. if menu else v._header_left()+34.)
+		var width:float=v.measure(alert.title,px,v.strong)+v.measure(alert.action,px)+height+48.
+		if width>limit and not menu:
+			pair=true
+			height=76.
+			width=maxf(v.measure(alert.title,px,v.strong),v.measure(alert.action,px))+height+32.
+		width=minf(width,limit)
+		if menu:
+			box=Rect2(v.center.x-width*.5,0. if v.w.book.visible else 12.,width,height)
+		else:box=v._upper_slot(Vector2(width,height))
+	if not box.has_area():return
+	v._windows.append(box)
+	var side:=box.size.y
+	var x:=box.position.x+side+15.
+	var y:=box.get_center().y
+	var room:=box.end.x-x-13.
+	while px>15 and maxf(v.measure(alert.title,px,v.strong),v.measure(alert.action,px))>room:px-=1
+	while not pair and px>15 and v.measure(alert.title,px,v.strong)+v.measure(alert.action,px)+20.>room:px-=1
+	v.draw_rect(box,v.ENAMEL)
+	v.draw_rect(Rect2(box.position,Vector2.ONE*side),v.warn)
+	v._mark(alert.mark,box.position+Vector2.ONE*side*.5,side*.77,v.INK)
+	v.copy(Vector2(x,y-17. if pair else y),alert.title,px,v.warn,v.strong)
+	var action_x:float=x if pair else x+v.measure(alert.title,px,v.strong)+20.
+	v.copy(Vector2(action_x,y+17. if pair else y),alert.action,px,v.CERAMIC)

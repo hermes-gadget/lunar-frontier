@@ -2,6 +2,8 @@ extends RefCounted
 ## Directional lines. Parcels exist either at a station, in a batch or on a
 ## line. The rendered carriers interpolate the same time-stamped manifest.
 const Catalog = preload("res://scripts/frontier/industry/catalog.gd")
+const Supply = preload("res://scripts/frontier/industry/life_support.gd")
+const Heat = preload("res://scripts/frontier/industry/heat_flow.gd")
 const RATES := [15,30,60,120,240]
 const LINKS := ["belt","lift","pipe","power"]
 const STORAGE := ["tank","manifold","pump"]
@@ -15,6 +17,16 @@ var items := book.items
 var recipes := book.recipes
 var machines := {}
 var links := {}
+# Supplied by the district controller before dispatch. A held endpoint
+# freezes its parcels, preserving transit progress and paid work.
+var held:={}
+# District controller rebuilds this from physical dependencies, never from
+# serialized flags. Exempt drives may only run the recipe it inspected.
+var refuge_recipes:={}
+# Loaded freight owns receiving space alongside physical line parcels.
+# The dispatch node derives these claims from its manifests on demand.
+var freight_claims:=Callable()
+var _freight_due:={}
 var revision := 0
 var clock := 0.
 var _receivers := {}
@@ -43,6 +55,7 @@ static func take(stock:Dictionary,key:String,count:int)->int:
 func withdraw(id:int,key:String,count:int)->int:
 	if id not in machines:return 0
 	var m:Dictionary=machines[id]
+	if key==Heat.WATER:Heat.remove(m,count)
 	var amount:=take(m.stock,key,count)
 	if amount and m.dispatch.has(key):take(m.dispatch,key,amount)
 	return amount
@@ -50,11 +63,16 @@ func withdraw(id:int,key:String,count:int)->int:
 
 func accepts(m:Dictionary,key:String)->bool:
 	if key not in items:return false
+	if m.get("site_kind","")=="hearth":return key in ["water","life_kit"]
 	if m.kind in STORAGE:return items[key].fluid
 	if m.kind in ["depot","junction"]:return not items[key].fluid
 	if m.kind=="fuel_cell":return key in ["hydrogen","oxygen"]
-	if m.kind=="radiator":return key=="spent_coolant"
+	if m.kind=="radiator":return key==(Heat.WATER if m.recipe=="water_rejection" else "spent_coolant")
+	if key=="water" and m.has("jacket") and m.jacket.enabled:return true
 	if m.recipe=="" or m.kind in ["digger","bore"]:return false
+	if m.has("program") and not m.limited and not refuge_recipes.has(m.id):
+		for row:Dictionary in m.program:
+			if row.calling and recipes[row.recipe].inputs.has(key):return true
 	return key in recipes[m.recipe].inputs or (key=="coolant" and m.kind!="chemical")
 
 
@@ -79,14 +97,24 @@ func available_space(id:int,key:String)->int:
 	var m:Dictionary=machines[id]
 	if not accepts(m,key):return 0
 	var limit:int=m.capacity
-	if m.kind=="depot":limit=m.limits.get(key,m.capacity)
+	if m.get("site_kind","")=="hearth":limit=2 if key=="water" else 12-int(m.get("opened_kits",0))
+	elif m.kind=="depot":limit=m.limits.get(key,m.capacity)
 	elif m.kind in STORAGE:
 		if not compatible_fluid(m,key):return 0
 	elif m.kind=="fuel_cell":limit=mini(limit,int(m.capacity/3.))
+	elif key=="water" and m.has("jacket") and m.jacket.enabled:
+		limit=2+int(recipes[m.recipe].inputs.get("water",0)) if m.recipe!="" else 2
 	elif m.kind not in THROUGH:
 		# Leave discrete slots for other ingredients and for blocked byproducts.
 		var rule:Dictionary=recipes[m.recipe]
 		limit=mini(limit,maxi(3,rule.inputs.get(key,1)*3))
+		if m.has("program") and not m.limited and not refuge_recipes.has(m.id):
+			var need:=0
+			for row:Dictionary in m.program:
+				if row.calling:need=maxi(need,recipes[row.recipe].inputs.get(key,0))
+			# Prefetch one batch for each called ingredient. Stop ordering
+			# when the high mark clears, even while the outlet drains.
+			if key!="coolant":limit=mini(m.capacity,need)
 		if m.limited and rule.inputs.has(key):
 			if m.jobs.is_empty():return 0
 			var runs:int=1 if m.run_next else m.jobs[0].remaining
@@ -258,7 +286,11 @@ func outbound_stock(m:Dictionary,key:String,filter:="")->int:
 
 
 func _offers(m:Dictionary,key:String,filter:="",bills:Dictionary={})->bool:
+	if key==Heat.WATER and m.has("jacket"):return true
+	if key=="mineral_fines" and m.has("sieve"):return true
 	if m.kind in THROUGH:return true
+	if m.kind=="oxy_station":return key=="water"
+	if m.get("site_kind","")=="hearth":return key=="spent_kit"
 	if m.kind=="fuel_cell":return key=="water"
 	if m.recipe=="":return false
 	# The cold plant shares an inventory between incoming gas and the
@@ -330,7 +362,10 @@ func has_port(id:int,kind:String,outlet:bool)->bool:
 
 func has_fitting(m:Dictionary,kind:String,outlet:bool)->bool:
 	if kind=="power":return true
+	if m.kind=="oxy_station":return outlet and kind=="pipe"
+	if m.get("site_kind","")=="hearth":return not outlet or kind!="pipe"
 	if m.kind=="consumer":return false
+	if kind=="pipe" and m.has("jacket"):return true
 	if m.kind in STORAGE or m.kind in ["fuel_cell","radiator"]:return kind=="pipe"
 	if m.kind in ["digger","bore"]:return outlet and kind!="pipe"
 	if m.kind in ["depot","junction"]:return kind!="pipe"
@@ -391,14 +426,15 @@ static func distance(points:PackedVector3Array)->float:
 
 
 func link_cost(kind:String,a:int,b:int,tier:int=1,via:Array=[])->Dictionary:
-	return material_cost(kind,distance(path(kind,a,b,via)),tier)
+	var hose:bool=kind=="pipe" and machines.get(a,{}).get("kind")=="oxy_station"
+	return material_cost(kind,distance(path(kind,a,b,via)),tier,hose)
 
 
-static func material_cost(kind:String,length:float,tier:int=1)->Dictionary:
+static func material_cost(kind:String,length:float,tier:int=1,hose:=false)->Dictionary:
 	var bill:={}
 	match kind:
 		"power":bill["wire"]=maxi(1,ceili(length/60.))
-		"pipe":bill["tube"]=maxi(1,ceili(length/24.))
+		"pipe":bill["cable" if hose else "tube"]=maxi(1,ceili(length/24.))
 		"belt","lift":
 			bill["plate"]=maxi(1,ceili(length/24.))
 			if kind=="lift":bill["wire"]=1
@@ -453,6 +489,7 @@ func wire(id:int,kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[
 	links[id]=line
 	_profile(line)
 	_index()
+	if kind=="pipe":_balance_water(a)
 	return ""
 
 
@@ -491,9 +528,11 @@ func _index()->void:
 func unwire(id:int)->Dictionary:
 	var refunds:={}
 	if id in links:
+		var source:int=links[id].a if links[id].kind=="pipe" else 0
 		for packet:Dictionary in links[id].packets:refunds[packet.item]=int(refunds.get(packet.item,0))+1
 		links.erase(id)
 		_index()
+		if source:_balance_water(source)
 	return refunds
 
 
@@ -504,7 +543,7 @@ func upgrade(id:int,tier:int)->String:
 	# Keep the installed path and each parcel's physical position. Fresh
 	# loads must never appear to overtake cargo sent at the old speed.
 	line.tier=tier
-	line.cost=material_cost(line.kind,line.length,tier)
+	line.cost=link_cost(line.kind,line.a,line.b,tier,line.via)
 	line.merge(performance(line.kind,line.length,tier),true)
 	retime(line)
 	revision+=1
@@ -545,7 +584,12 @@ func apply_change(proposal:Dictionary)->void:
 	if flip:
 		line.history.clear()
 		line.rate=0.
+		line.erase("water_share")
+		line.erase("water_credit")
 	_index()
+	if line.kind=="pipe":
+		if flip:_balance_water(line.b)
+		_balance_water(line.a)
 
 func retime(line:Dictionary,flip:=false)->void:
 	for packet:Dictionary in line.packets:
@@ -571,7 +615,13 @@ func _arrive(m:Dictionary,inputs:Array)->void:
 		var idx:=(start+i)%inputs.size()
 		var line:Dictionary=inputs[idx]
 		if line.packets.is_empty():continue
-		if not line.enabled or (line.kind=="pipe" and line.head<0):
+		if line.medium==Heat.WATER:
+			# Insulation reduces loss per second. Distance, blocked
+			# outlets and disabled lines all cost real time in transit.
+			var retention:=pow(1.-.003/line.tier,TICK)
+			for packet:Dictionary in line.packets:
+				if packet.has("heat_kj"):packet.heat_kj*=retention
+		if held.has(line.a) or held.has(line.b) or not line.enabled or (line.kind=="pipe" and line.head<0):
 			for packet:Dictionary in line.packets:packet.sent+=TICK
 			continue
 		while not line.packets.is_empty():
@@ -580,12 +630,14 @@ func _arrive(m:Dictionary,inputs:Array)->void:
 			if not _receive(m,p.item):
 				line.full=true
 				break
+			if p.item==Heat.WATER:Heat.receive(m,p.get("heat_kj",0.))
 			line.packets.pop_front()
 			line.full=false
 			line.delivered+=1
 			line.history.append(clock)
 			while not m.arrivals.is_empty() and m.arrivals[0][0]<=clock-WINDOW:m.arrivals.pop_front()
 			m.arrivals.append([clock,p.item])
+			if p.item=="water" and m.get("site_kind","")=="hearth":m.life.inlet=line.id
 			m.receive_index=idx+1
 			if line.packets.is_empty():line.medium=""
 
@@ -611,6 +663,11 @@ func _delivery_space(dest:Dictionary,item:String)->int:
 	# Count incoming parcels as reservations, including parallel feeders.
 	# The final run of a finite order must not fill a belt with leftovers.
 	var room:int=dest.capacity-total(dest.stock)-maxi(total(dest.batch),dest.reserved)
+	if dest.id in _freight_due:
+		var claimed:Dictionary=_freight_due[dest.id]
+		if dest.kind=="tank" and not claimed.has(item):return 0
+		room-=total(claimed)
+		free-=int(claimed.get(item,0))
 	for line in _receivers.get(dest.id,[]):
 		if not line.enabled:continue
 		room-=line.packets.size()
@@ -639,13 +696,102 @@ func _stage_part(m:Dictionary,line:Dictionary,dest:Dictionary)->String:
 	return ""
 
 
+func _water_outlets(id:int)->Array:
+	var outlets:=[]
+	if id not in machines or machines[id].kind not in ["oxy_station","manifold","tank","pump"]:return outlets
+	for line:Dictionary in _senders.get(id,[]):
+		if line.kind!="pipe" or line.filter not in ["","water"]:continue
+		if accepts(machines[line.b],"water"):outlets.append(line)
+	return outlets
+
+
+func _balance_water(id:int)->void:
+	# When a third hose is added to a 25/75 pair, give the new hose
+	# an equal branch and retain the old 1:3 ratio for the remainder.
+	# A deliberately closed valve must survive unrelated topology edits.
+	var outlets:=_water_outlets(id)
+	var count:=0
+	var total_weight:=0
+	for line:Dictionary in outlets:
+		if line.has("water_share"):
+			count+=1
+			total_weight+=line.water_share
+	if not count or (count==outlets.size() and total_weight==100):return
+	var extra:=maxi(1,roundi(100./count))
+	total_weight+=extra*(outlets.size()-count)
+	if total_weight==0:return
+	var balance:=100
+	for line:Dictionary in outlets:
+		var weight:int=line.get("water_share",extra)
+		var value:=roundi(float(balance*weight)/total_weight) if total_weight else 0
+		line.water_share=value
+		line.water_credit=0
+		balance-=value
+		total_weight-=weight
+
+
+func water_split(line_id:int,percent:int)->bool:
+	if percent<0 or percent>100 or not links.has(line_id):return false
+	var chosen:Dictionary=links[line_id]
+	var outlets:=_water_outlets(chosen.a)
+	if not outlets.has(chosen):return false
+	if outlets.size()==1 and percent not in [0,100]:return false
+	# Keep the valve on the physical pipe. Give the selected branch its
+	# requested share and divide the remainder evenly across its siblings.
+	var left:=100-percent
+	var n:=outlets.size()-1
+	for line:Dictionary in outlets:
+		line.water_credit=0
+		if line.id==line_id:
+			line.water_share=percent
+			continue
+		line.water_share=ceili(float(left)/n)
+		left-=line.water_share
+		n-=1
+	return true
+
+
+func _meter_water(m:Dictionary,outputs:Array)->bool:
+	var controlled:=false
+	var fresh:=false
+	for line:Dictionary in outputs:
+		if line.has("water_share"):controlled=true
+		elif line.kind=="pipe" and line.filter in ["","water"]:fresh=true
+	if not controlled:return false
+	if fresh:_balance_water(m.id)
+	# Smooth weighted round-robin also works for low-flow sources that
+	# seldom have more than one parcel on hand. Closed branches never
+	# siphon a packet even when all other receivers are full.
+	while m.stock.has("water"):
+		var best:={}
+		var sum:=0
+		for line:Dictionary in outputs:
+			var share:int=line.get("water_share",0)
+			if share<=0 or held.has(line.b) or not line.enabled or line.full or line.head<0.:continue
+			if line.credit<1. or line.packets.size()>=line.slots:continue
+			if line.filter not in ["","water"] or line.medium not in ["","water"]:continue
+			if _delivery_space(machines[line.b],"water")<=0:continue
+			line.water_credit+=share
+			sum+=share
+			if best.is_empty() or line.water_credit>best.water_credit:best=line
+		if best.is_empty():break
+		best.water_credit-=sum
+		withdraw(m.id,"water",1)
+		best.medium="water"
+		best.packets.append({"item":"water","sent":clock,"duration":best.transit})
+		best.credit-=1.
+	return true
+
+
 func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
+	var metered:bool=m.stock.has("water") and _meter_water(m,outputs)
+	if m.stock.is_empty():return
 	var start:int=m.send_index
 	for priority in 4:
 		for i in outputs.size():
 			var idx:=(start+i)%outputs.size()
 			var line:Dictionary=outputs[idx]
-			if line.priority!=priority or not line.enabled or line.full:continue
+			if line.priority!=priority or held.has(line.b) or not line.enabled or line.full:continue
 			if line.kind=="pipe" and line.head<0:continue
 			var dest:Dictionary=machines[line.b]
 			while line.credit>=1. and line.packets.size()<line.slots:
@@ -653,6 +799,7 @@ func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
 				var candidates:Array=m.stock.keys()
 				for j in candidates.size():
 					var item:String=candidates[(m.item_index+j)%candidates.size()]
+					if metered and item=="water":continue
 					if not _offers(m,item,line.filter,bills) or items[item].fluid!=(line.kind=="pipe"):continue
 					if line.filter!="" and line.filter!=item:continue
 					if line.medium!="" and line.medium!=item:continue
@@ -663,9 +810,11 @@ func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
 					break
 				if key=="":key=_stage_part(m,line,dest)
 				if key=="":break
+				var packet:={"item":key,"sent":clock,"duration":line.transit}
+				if key==Heat.WATER:packet.heat_kj=Heat.per_unit(m)
 				withdraw(m.id,key,1)
 				if line.kind=="pipe":line.medium=key
-				line.packets.append({"item":key,"sent":clock,"duration":line.transit})
+				line.packets.append(packet)
 				line.credit-=1.
 				m.send_index=idx+1
 			if m.stock.is_empty():return
@@ -676,6 +825,7 @@ func _idle_status(line:Dictionary,bills:Dictionary={})->String:
 	var receiver:Dictionary=machines[line.b]
 	if not source.enabled:return "Source paused"
 	if not source.powered:return "No source power"
+	if line.get("water_share",100)==0 and line.filter in ["","water"]:return "Water valve closed"
 	if receiver.limited and receiver.jobs.is_empty():return "Destination order complete"
 	var blocked:=""
 	for key:String in source.stock:
@@ -698,10 +848,14 @@ func _idle_status(line:Dictionary,bills:Dictionary={})->String:
 			if receiver.kind=="depot" and receiver.limits.has(key) and receiver.stock.get(key,0)>=receiver.limits[key]:
 				blocked="%s intake limit · %d"%[items[key].name,receiver.limits[key]]
 			continue
+		if _freight_due.has(receiver.id) and _delivery_space(receiver,key)<=0:
+			blocked="Space reserved for freight"
+			continue
 		return "Queued for pickup"
 	if blocked!="":return blocked
 	if _stage_part(source,line,receiver)!="":return "Staging at depot"
 	if source.limited and source.jobs.is_empty():return "Source order complete"
+	if source.kind=="oxy_station" and line.kind=="pipe":return Supply.melt_note(source)
 	if source.running or not source.batch.is_empty():return "Waiting for next batch"
 	return "Waiting for cargo"
 
@@ -709,6 +863,7 @@ func _idle_status(line:Dictionary,bills:Dictionary={})->String:
 func _move()->void:
 	var bills:={}
 	for id:int in _receivers:_arrive(machines[id],_receivers[id])
+	if freight_claims.is_valid() and not _senders.is_empty():_freight_due=freight_claims.call()
 	for id:int in _senders:
 		var m:Dictionary=machines[id]
 		if m.powered and m.enabled and not m.stock.is_empty():_send(m,_senders[id],bills)
@@ -717,8 +872,10 @@ func _move()->void:
 		while not line.history.is_empty() and line.history.front()<=clock-WINDOW:line.history.pop_front()
 		line.rate=float(line.history.size())
 		line.credit=minf(maxf(1.,TICK*line.limit/60.),line.credit+TICK*line.limit/60.)
-		if not line.enabled:line.status="Closed"
+		if held.has(line.a) or held.has(line.b):line.status="District in refuge"
+		elif not line.enabled:line.status="Closed"
 		elif line.kind=="pipe" and line.head<0:line.status="Insufficient head • fit a booster"
 		elif line.full:line.status="Buffer blocked"
 		elif not line.packets.is_empty():line.status="In transit"
 		else:line.status=_idle_status(line,bills)
+	_freight_due={}

@@ -110,7 +110,7 @@ static func draw(b)->Rect2:
 	b.copy(kmh,str(roundi(c.speed)),41,PALE,D.TITLE,1.)
 	b.copy(kmh+Vector2(7,5),"km/h",19,D.SILVER)
 	var oxygen:String=w.return_walk.duration(w.return_walk.reserve_seconds(w))
-	b.copy(active+Vector2(-22,38),oxygen,25,b.warn if w.pilot.reserve<720. else PALE,b.strong,1.)
+	b.copy(active+Vector2(-22,38),oxygen,25,b.warn if w.pilot.oxygen_fraction()<.30 else PALE,b.strong,1.)
 	b._mark("oxygen",active+Vector2(-113.,38.),25.,D.SILVER)
 	if c.item:D.Parts.draw(b,c.item,Rect2(status+Vector2(22.,58.),Vector2.ONE*51.))
 	else:b._mark("weight",status+Vector2(46.,82.),32.,D.SILVER)

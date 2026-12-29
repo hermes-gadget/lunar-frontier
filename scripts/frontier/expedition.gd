@@ -4,6 +4,7 @@ extends Node3D
 signal screen_requested(which:String)
 signal pointer_requested(visible:bool)
 signal milestone(id:String)
+signal incident(report:Dictionary)
 const Manifest:=preload("res://scripts/frontier/sim/manifest.gd")
 const RecipePath:=preload("res://scripts/frontier/ui/recipe_path.gd")
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
@@ -26,10 +27,13 @@ var traces:=preload("res://scripts/frontier/geo/contact.gd").new()
 var actor:=preload("res://scripts/actors/eva.gd").new()
 var camera:=Camera3D.new()
 var lamp:=SpotLight3D.new()
+var _beam_target:=18.
 var channel:=Channel.new()
 var hands:=preload("res://scripts/crew/field_hands.gd").new()
 var lower:=preload("res://scripts/crew/field_lower.gd").new()
 var silhouette:Suit
+var districts:=preload("res://scripts/frontier/sim/districts.gd").new()
+var survival:=preload("res://scripts/frontier/sim/survival.gd").new()
 var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
 var ops:=preload("res://scripts/frontier/sim/field_ops.gd").new()
 var commission:=preload("res://scripts/frontier/sim/commission.gd").new()
@@ -182,6 +186,8 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	works.setup(self)
 	ops.setup(self)
 	commission.setup(self)
+	survival.setup(self)
+	districts.setup(self)
 	add_child(hab_view)
 	add_child(net_view)
 	net_view.support_height=conveyor_floor
@@ -198,6 +204,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	map.setup(self)
 	book.setup(self)
 	if save.is_empty():
+		_seed_stores()
 		descent=TOUCHDOWN
 		actor.seat(true)
 		if sandbox:
@@ -224,6 +231,16 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 		arrival.mount(self)
 		_descend(0.)
 	else:_survey()
+
+func _seed_stores()->void:
+	# Fixed negative identities keep supply caches out of the construction
+	# ID stream. A consumed case never reappears when the save is reopened.
+	var id:=-10001
+	for at:Vector3 in geo.rescue_sites():
+		var box:={"id":id,"pos":at,"stock":{"ration":2},"rescue":false,"rescue_cache":true}
+		caches[id]=box
+		_render_case(box)
+		id-=1
 
 func _module(parent:Node3D,key:String)->void:
 	var part:=MeshInstance3D.new()
@@ -267,7 +284,7 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	visor.warn=[Color("ff8549"),Color("ffc45c"),Color("dcacff")][data.color_mode]
 
 func snapshot()->Dictionary:
-	return {"schema":Manifest.FORMAT,"seed":world_seed,"district":district,"pilot":pilot.snapshot(),
+	return {"schema":Manifest.FORMAT,"seed":world_seed,"district":district,"pilot":pilot.snapshot(),"survival":survival.snapshot(),"districts":districts.snapshot(),
 		"actor":{"p":actor.position,"v":actor.velocity,"pitch":actor.pitch,"yaw":actor.yaw,
 			"rail_step":actor.rail_step,"crouched":actor.crouched,"tucked":actor.tucked},
 		"next_id":next_id,"seconds":elapsed,"sandbox":sandbox,"unlimited":unlimited,
@@ -281,6 +298,7 @@ func snapshot()->Dictionary:
 			"focus":focus.get("id"),"welcome":welcome_delay}}
 
 func restore(s:Dictionary)->void:
+	survival.restore(s)
 	next_id=s.next_id
 	elapsed=s.seconds
 	actor.warp(s.actor.p,s.actor.yaw,s.actor.pitch)
@@ -296,10 +314,12 @@ func restore(s:Dictionary)->void:
 	career.restore(s.career)
 	commission.restore(s)
 	crew.restore(s.crew)
+	districts.restore(s)
 	freight.restore(s.freight)
 	port.restore(s.port)
 	caches=s.caches
 	for cache in caches.values():_render_case(cache)
+	if not s.has("survival"):_seed_stores()
 	channel.restore(s.channel)
 	thrust=s.thrust
 	flight_pack.reset()
@@ -359,9 +379,7 @@ func _footfall(_pos:Vector3,_normal:Vector3,_left:bool,metal:bool,force:float)->
 func _impact(speed:float)->void:
 	hands.event("land")
 	controls.rumble(.2,.25,.14)
-	if speed>7. and not actor.comfortable:
-		pilot.reserve=maxf(0.,pilot.reserve-15.*(speed-7.))
-		report("Hard landing","Reserve used to stabilise suit")
+	if speed>7.:survival.hurt((speed-7.)*7.5,"Hard landing")
 
 func _descend(dt:float)->void:
 	descent=maxf(0.,descent-dt)
@@ -405,6 +423,7 @@ func _render_case(cache:Dictionary)->void:
 	Solid.box(body,Vector3.UP*(height*.5),Vector3(.78,height,.59))
 	body.position=cache.pos
 	body.set_meta("piece_id",cache.id)
+	preload("res://scripts/frontier/geo/relief_case.gd").decorate(body,cache)
 	_cache_nodes[cache.id]=body
 
 func make_cache(stock:Dictionary,p:Vector3,rescue:=false,personal:=false)->void:
@@ -450,42 +469,88 @@ func _nearest_home(origin:Vector3)->int:
 		home=p.id
 	return home
 
+func _recovery_point(origin:Vector3)->Vector3:
+	# Try the actual death location first. A buried player, a cliff lip,
+	# broken deck or a wreck can require moving the case to the next ledge.
+	if not origin.is_finite() or origin.y< -3500.:origin=geo.ground(Vector2(actor.position.x,actor.position.z))
+	var space:=get_world_3d().direct_space_state
+	var query:=PhysicsShapeQueryParameters3D.new()
+	query.shape=actor.shape.shape
+	query.collision_mask=5
+	query.exclude=[actor.get_rid()]
+	for ring in 9:
+		for i in (1 if not ring else 12):
+			var test:=origin+Vector3.RIGHT.rotated(Vector3.UP,TAU*float(i)/12.)*(ring*1.35)
+			var hit:=cast_ray(test+Vector3.UP*1.1,test-Vector3.UP*12.,false)
+			if hit.is_empty() or hit.normal.y<.65:continue
+			var at:Vector3=hit.position
+			if geo.solid(at+Vector3.UP*.3):continue
+			query.transform=Transform3D(Basis.IDENTITY,at+Vector3.UP*1.08)
+			if space.intersect_shape(query,1).is_empty():return at
+	return geo.ground(Vector2(origin.x,origin.z))
+
 func recover(reason:String)->void:
-	if port.in_flight():return
+	if port.in_flight() or survival._terminal:return
 	if descent>0.:
 		descent=0.
 		_descend(0.)
 		return
+	if reason=="Manual recovery requested" and not survival.can_return():
+		report("Recovery unavailable","Prove a home to enable emergency return")
+		return
+	var died:=pilot.health<=0.
+	# Freeze commands and refund unfinished suit work before taking the
+	# incident inventory. Never refund an already finished batch twice.
 	freight.leave(true)
 	book.close()
 	if map.visible:map.back()
 	work.cancel()
 	wheel.dismiss()
+	survival.disconnect_suit()
 	thrust=false
 	flight_pack.reset()
 	fast=0
+	_sim_dt=0.
+	_held=""
+	mining_t=0.
 	ops.cancel_craft()
 	var origin:=actor.position
-	make_cache(pilot.recover(),origin,true)
-	var home:=_nearest_home(origin)
-	var clinic:=crew.recovery_room(home)
-	# Check the reserved room and receiving Hearth on every step, even
-	# when daylight might bring a failed circuit back before the return.
-	for i in 180:
-		_simulate(1.,false)
-		if clinic and (not hab.working(home) or not hab.working(clinic)):clinic=0
-	var aid:=clinic!=0 and home==_nearest_home(origin) and crew.assisted(home)
-	if not aid:
-		for i in 120:_simulate(1.,false)
-		home=_nearest_home(origin)
+	var detail_report:={"cause":reason,"sector":sector(),"seconds":elapsed,"seed":world_seed,"district":district,
+		"era":career.name_for(),"travel":pilot.travel,"count":pilot.rescued+1,"fatal":not survival.can_return(),
+		"stored":true,"case":0,"home":0,"run":survival.run_id}
+	if detail_report.fatal:
+		survival._terminal=true
+		live=false
+		detail_report.stored=survival.Run.end_run(survival.run_id,detail_report)
+		incident.emit(detail_report)
+		return
+	var goods_lost:=pilot.recover()
+	if not goods_lost.is_empty():
+		var case_id:=next_id
+		make_cache(goods_lost,_recovery_point(origin),true)
+		detail_report.case=case_id
+		if not ops.fragments.is_empty():
+			caches[case_id].specimens=ops.fragments.duplicate()
+			ops.fragments.clear()
+	var home:=survival.return_home(origin)
+	detail_report.home=home
 	var point:=hab.inside(home) if home else _landing
 	actor.warp(point)
+	actor.comfortable=hab.can_stow(point)
+	hands.room(actor.comfortable,true)
 	camera.transform=actor.eye_transform()
+	camera.reset_physics_interpolation()
 	geo.follow(point)
 	return_walk.update(self,true)
-	var recovery:="Crew clinic · 3 min elapsed" if aid else "Emergency return · 5 min elapsed"
-	report(reason,recovery+" · ordinary cargo left at the incident")
+	set_pointer(false)
+	survival.last_harm=""
+	survival._driving=false
+	var recovery:="Home %03d"%home if home else "Landing site"
+	if home and not survival.usable(home):recovery="Emergency berth   ·   Hearth %03d"%home
+	detail_report.destination=recovery
+	report(recovery,"Health 50 / 100   ·   "+("Pack marked at the incident" if detail_report.case else "Empty pack"))
 	milestone.emit("recovery")
+	if died:incident.emit(detail_report)
 
 func conveyor_floor(at:Vector3)->float:
 	var level:float=geo.floor_at(at)
@@ -564,7 +629,9 @@ func on_constructed(ids:Array)->void:
 	net_view.refresh(camera.position)
 	hands.event("place")
 	var p:Dictionary=works.sites[ids.front()]
-	if p.kind==job_design:
+	# The two opening projects live on the order, so opening a station
+	# ingredient from Orders can leave job_design empty until placement.
+	if p.kind==job_design or (job_design=="" and p.kind=="oxy_station" and Job.opening(self) and Job.project(self)==p.kind):
 		job_design=""
 		job_part=""
 		resume_recipe=""
@@ -574,7 +641,7 @@ func on_constructed(ids:Array)->void:
 		job_part=""
 		resume_recipe=""
 		_recipe_path.clear()
-		if pilot.pin.is_empty():pilot.pin={"name":"Hearth · airlock","pos":hab.entry(p.id),"id":p.id}
+		if pilot.pin.is_empty():pilot.pin={"name":"Hearth · airlock","pos":works.site_pin(p.id).pos,"id":p.id}
 		if commission.pending.has(p.id):report("Hearth shell installed","Fit the liner and regulator at the marked ramp")
 		else:report("Hearth online","Approach the marked ramp and cycle the lock")
 	elif work.tool=="stamp" and work.plan_index>=0 and work.plan_index<works.templates.size():
@@ -617,7 +684,7 @@ func open_recipe(key:="",nested:=false)->void:
 	if key=="" and job_part!="":key=Job.recipe(self,job_part)
 	if key=="" and career.era==1 and not sandbox and (job_design!="" or pilot.checklist.has("design")):
 		key=Job.recipe(self,Job.next_part(self))
-	if key=="" and career.era==0 and not sandbox and pilot.cargo.get("frame",0)==0:key="field_frame"
+	if key=="" and career.era==0 and not sandbox:key=Job.recipe(self,Job.next_part(self))
 	book.open("craft",{},nested)
 	if not nested and key!="" and key==resume_recipe and not _recipe_path.is_empty():
 		book.history=_recipe_path.duplicate(true)
@@ -682,7 +749,7 @@ func scan()->void:
 	if _held!="":
 		_held=""
 		mining_t=0.
-	returns=geo.nearest(pilot.preferred,actor.position,3,"seam" if wheel.seam else "",occupied)
+	returns=geo.nearest(pilot.preferred,actor.position,3,"frost" if pilot.preferred=="frost" else "seam" if wheel.seam else "",occupied)
 	for d in returns:pilot.visited[d.id]=true
 	career.record("surveys")
 	# On arrival the contact is done: a new scan follows the nearest again.
@@ -719,10 +786,26 @@ func scan()->void:
 	var method:String=book.Seam.method(self,pilot.preferred)
 	visor.notify(item(pilot.preferred)+"  /  "+method,result,4.,true)
 
+# Compensate the near field of the EVA light. A close ceramic face needs
+# a fraction of the light used to inspect a ridge or a tunnel wall.
+static func lamp_power(distance:float)->float:
+	var ratio:=clampf(distance/7.,0.,1.)
+	return .2+17.8*ratio*ratio
+
+func _ramp_bearing(id:int)->String:
+	var delta:Vector3=works.site_pin(id).pos-actor.position
+	var sight:Vector3=-camera.global_basis.z
+	var turn:float=wrapf(rad_to_deg(atan2(delta.x,-delta.z)-atan2(sight.x,-sight.z)),-180.,180.)
+	var cue:="Ahead"
+	if absf(turn)>165.:cue="Turn around"
+	elif absf(turn)>15.:cue="Turn %s %d°"%["left" if turn<0. else "right",roundi(absf(turn))]
+	return "Ramp   ·   %d m   ·   %s"%[maxi(1,roundi(delta.length())),cue]
+
 func _survey()->void:
 	var feet:=actor.position
 	var sight:=-camera.global_basis.z
 	var look:=cast_ray(camera.position,camera.position+sight*8.)
+	_beam_target=lamp_power(camera.position.distance_to(look.position)) if not look.is_empty() else 18.
 	_target=hit_id(look)
 	_dock=0
 	_resource={}
@@ -744,10 +827,16 @@ func _survey()->void:
 				elif freight.rover.keel_on_rock:detail="Step out   /   Kestrel   /   Split trapped boulder"
 				else:detail="Jacks at full travel   /   Check the ground under the chassis"
 		return
+	if survival.station:
+		_target=survival.station
+		prompt=controls.hint("use")+"   Disconnect suit"
+		detail="Oxygen   %d%%   ·   "%pilot.oxygen_percent()+("Grid compression" if net.life_reading(_target).online else "Hand generator")
+		return
 	if work.mast or work.tool!="":return
 	var distance:=5.
 	for d in geo.deposits:
 		if d.amount==0:continue
+		if d.kind=="frost" and works.sites.values().any(func(site):return site.get("seam")==d.id):continue
 		var dist:=feet.distance_to(d.pos)
 		if dist>distance:continue
 		var dp:=sight.dot(camera.position.direction_to(d.pos+Vector3.UP*.42))
@@ -783,24 +872,30 @@ func _survey()->void:
 			if not control.get("exit_hint","").is_empty():
 				detail=prompt+"     ·     "+detail
 				prompt=control.exit_hint
-			if is_same(pilot.pin.get("id"),_dock) and (pilot.pin.get("return",false) or pilot.pin.get("name")=="Hearth · airlock"):pilot.pin={}
+			if control.get("ramp",false):
+				detail=_ramp_bearing(_dock)
+			elif is_same(pilot.pin.get("id"),_dock) and (pilot.pin.get("return",false) or pilot.pin.get("name")=="Hearth · airlock"):pilot.pin={}
 		else:prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
 		_target=_dock
 		return
 	if not _target and _resource.is_empty() and not port.stations.is_empty():
 		_target=port_target(camera.position,look.get("position",camera.position+sight*8.)).get("id",0)
 	if _target in caches:
-		prompt=controls.hint("use")+"   Recover cargo"
+		prompt=controls.hint("use")+("   Emergency supply case" if caches[_target].get("rescue_cache",false) else "   Recover cargo")
 		detail=goods(caches[_target].stock)
 		return
 	if _target in works.sites:
 		var site:Dictionary=works.sites[_target]
+		if site.kind=="oxy_station":
+			prompt=controls.hint("use")+"   "+("Connect suit" if survival.at_valve(_target) else "Approach valve")
+			detail=controls.hint("action")+"   Inspect   ·   "+("Powered" if net.life_reading(_target).online else "Hand generator")
+			return
 		prompt=controls.hint("use")+"   "+works.site_name(_target)
 		detail=net.machines[_target].status if _target in net.machines else works.cards[site.kind].category
 		if _target in hab.pieces:detail=hab.site_hint(_target)
 		if site.kind in ["hearth","airlock"] and not actor.comfortable and _target in hab.pieces:
 			prompt=controls.hint("use")+"   Inspect "+works.site_name(_target)
-			detail="Entrance ramp    ·    %.0f m"%feet.distance_to(works.site_pin(_target).pos)
+			detail=_ramp_bearing(_target)
 		if _target in works.timers:detail="Commissioning in %.1f s"%works.timers[_target]
 		return
 	if _target in net.links:
@@ -809,10 +904,17 @@ func _survey()->void:
 		return
 	if not _resource.is_empty():
 		var d:=_resource
+		if d.kind=="frost":
+			prompt=controls.hint("use")+"   Oxygen station"
+			detail="Shallow ice   ·   Place the probe here"
+			return
 		if pilot.room(d.item)==0:
 			# No room: do not offer an action that cannot be taken.
 			prompt="Pack full"
 			detail=controls.hint("inventory")+"   Make room"
+		elif d.kind=="expedition":
+			prompt=controls.hint("use")+"   Recover   /   "+item(d.item)
+			detail="Hold to recover   ·   0.7 s   ·   Analyse in a powered lab"
 		elif d.kind=="seam" and not net.hand_mineable(d.item):
 			prompt=controls.hint("use")+"   Mining kit   /   "+item(d.item)
 			detail="Extractor required   ·   "+book.Seam.method(self,d.item)
@@ -832,7 +934,7 @@ func _survey()->void:
 			return
 	if not look.is_empty() and look.collider==pod:
 		prompt="Nadir   /   Descent stage spent"
-		detail="No life support or stores · choose a site for Hearth"
+		detail="No life support   ·   Choose an oxygen station or Hearth"
 	elif not ops.forge.is_empty():
 		prompt=net.recipes[ops.forge.key].name+"   /   Fabricating"
 		detail="%d remaining"%ops.forge.remaining
@@ -843,7 +945,8 @@ func inspect(id:int)->void:
 	elif id in works.sites:
 		var kind:String=works.sites[id].kind
 		var page:="station"
-		if kind=="kestrel":page="vehicle"
+		if kind=="oxy_station":page="life"
+		elif kind=="kestrel":page="vehicle"
 		elif kind in freight.cards:page="dispatch"
 		elif kind in port.cards:
 			book.open("port",{"id":id,"site":id})
@@ -860,6 +963,10 @@ func _interact(primary:bool)->void:
 		if primary:freight.leave()
 		return
 	_survey()
+	if primary and (survival.station or works.sites.get(_target,{}).get("kind")=="oxy_station"):
+		report(survival.connect_suit(_target))
+		_timer=0.
+		return
 	if _dock and primary:
 		if commission.pending.has(_dock):
 			commission.use(_dock)
@@ -871,6 +978,10 @@ func _interact(primary:bool)->void:
 	elif _target:
 		inspect(_target)
 	elif not _resource.is_empty():
+		if _resource.kind=="frost":
+			if not sandbox and career.era==0:survival.select_project("oxy_station")
+			work.select("place","oxy_station")
+			return
 		if _resource.kind=="seam" and not net.hand_mineable(_resource.item):
 			_held=""
 			mining_t=0.
@@ -1116,6 +1227,8 @@ func _simulate(dt:float,suit:=true)->void:
 	for key in demand:
 		var p:Dictionary=hab.pieces[key]
 		net.consumer(key,p.pos,demand[key],0,hab.catalog[p.kind].size)
+	districts.step(dt)
+	survival.prepare(demand,suit)
 	freight.prepare_charge()
 	net.grid.backup_need=hab.backup_requests()
 	net.step(dt,sunlight)
@@ -1124,6 +1237,7 @@ func _simulate(dt:float,suit:=true)->void:
 	var power:={}
 	for key in demand:power[key]=works.power(key)
 	hab.tick(dt,power,occupants())
+	survival.supplied(demand)
 	ops.step(dt)
 	_age_remote_cuts()
 	commission.step(dt)
@@ -1146,23 +1260,14 @@ func _simulate(dt:float,suit:=true)->void:
 				thrust=false
 				flight_pack.reset()
 				if pilot.pin.get("name")=="Hearth · airlock":pilot.pin={}
-				report("Breathable","Suit stowed · recharging")
+				report("Breathable","Suit stowed   ·   "+("Oxygen dock connected" if survival.source else "Battery charging"))
 			else:report("EVA","Suit sealed")
 		if safe:
 			var rest:=dt*hab.recovery_rate(actor.position)
-			pilot.reserve=minf(2400.,pilot.reserve+rest*48.)
 			pilot.charge=minf(1.,pilot.charge+rest*.018)
-		elif not unlimited:
-			var before:=pilot.reserve
-			pilot.reserve=maxf(0.,before-dt*(.75 if career.has("life") else 1.)*(.18 if freight.riding else 1.))
-			if pilot.lamp:pilot.charge=maxf(0.,pilot.charge-dt/(4800. if career.has("energy") else 2400.))
-			for limit in [720.,360.,120.]:
-				if before>limit and pilot.reserve<=limit:
-					_halt("EVA reserve low")
-					var hint:="Walk and lock   "+return_walk.duration(return_walk.seconds) if return_walk.safe else "No usable airlock"
-					report("EVA reserve · %d%%"%roundi(limit/24.),hint+"   ·   Fit a gas cartridge in Inventory")
+		survival.vitals(dt,safe)
 		if fast:
-			if not safe and pilot.reserve<=720.:_halt("Low oxygen")
+			if not safe and not unlimited and pilot.oxygen_fraction()<=.3:_halt("Low oxygen")
 			if fast:
 				var interruption:=_shift_power()
 				if interruption!="":_halt(interruption)
@@ -1187,6 +1292,8 @@ func _simulate(dt:float,suit:=true)->void:
 	elif net.event_in()>120.:_solar_alert=false
 
 func _pilot(dt:float,active:bool)->void:
+	pilot.sprinting=false
+	survival.vehicle_sample()
 	if freight.riding:
 		freight.drive(dt,active)
 		return
@@ -1199,7 +1306,10 @@ func _pilot(dt:float,active:bool)->void:
 		# A line can cross an existing pipe aisle. Precision adjusts the
 		# projection when placing structures, but a live cable has no grid.
 		var duck:bool=work.tool=="" or (work.tool=="link" and not work.mast)
-		actor.travel(dt,axis,motion and controls.sprint(),motion and _jump,motion and controls.held("slow"),duck)
+		var running:=motion and controls.sprint() and not controls.held("slow") and (pilot.reserve>0. or actor.comfortable)
+		actor.travel(dt,axis,running,motion and _jump,motion and controls.held("slow"),duck)
+		var delta:=actor.position-before
+		pilot.sprinting=running and not actor.crouched and not axis.is_zero_approx() and actor.is_on_floor() and Vector2(delta.x,delta.z).length()>dt*.3
 	_jump=false
 	# Include the first step after loading a moving engineer. Only an actual
 	# displacement through the open inner hatch can complete First Breath.
@@ -1215,6 +1325,7 @@ func _pilot(dt:float,active:bool)->void:
 
 func _refresh_yard()->void:
 	net_view.refresh(camera.position)
+	survival.refresh_hose()
 	daylight.shade_rigs(self)
 	freight.transit.refresh(camera.position)
 
@@ -1257,6 +1368,10 @@ func _physics_process(dt:float)->void:
 	_contact_step(dt)
 	var active:=free_look and not wheel.visible and not fast
 	_pilot(dt,active)
+	survival.active_time(dt)
+	if pilot.health<=0.:
+		recover(survival.last_harm)
+		return
 	if welcome_delay>0. and active:
 		welcome_delay=maxf(0.,welcome_delay-dt)
 		if welcome_delay==0.:
@@ -1281,13 +1396,24 @@ func _physics_process(dt:float)->void:
 				fast=0
 				report("Shift ended","Requested interval complete")
 		_simulate(quantum)
-		if pilot.reserve<=0.:
-			recover("Oxygen reserve exhausted")
-			break
-	if actor.position.y< -3500.:recover("Emergency beacon")
+		if pilot.health<=0.:
+			recover(survival.last_harm)
+			return
+	if actor.position.y< -3500.:
+		if not survival.can_return():
+			actor.warp(_landing)
+			geo.follow(_landing)
+			report("Position recovered","Returned to solid ground")
+		else:recover("Emergency beacon")
+		return
 	work.preview(dt)
 	_refresh_yard()
-	lamp.visible=pilot.lamp and pilot.charge>0. and not freight.riding and not work.mast
+	var lit:=pilot.lamp and pilot.charge>0. and not freight.riding and not work.mast
+	if lit:
+		# Dim quickly on approach, recover gently as the player looks away.
+		var speed:=22. if _beam_target<lamp.light_energy else 5.
+		lamp.light_energy=lerpf(lamp.light_energy,_beam_target,1.-exp(-speed*dt)) if lamp.visible else _beam_target
+	lamp.visible=lit
 	var show:=not freight.riding and not work.mast
 	var gathering:bool=_held!="" and _resource.get("id")==_held and show and show_hands
 	hands.harvesting(gathering,mining_t,_resource.get("pos",Vector3.ZERO),_resource.get("kind")=="seam")

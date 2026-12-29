@@ -6,6 +6,7 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Kit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 
 static func method(w:Node,key:String,compact:=false)->String:
+	if key=="frost":return "Oxygen station"
 	if w.net.hand_mineable(key):return "Hand mining"
 	var kind:String=w.net.extractor_for(key)
 	if not kind:return ""
@@ -27,6 +28,13 @@ static func unlock(b,era:int)->void:
 static func populate(b)->void:
 	var w:Node=b.w
 	var key:String=b.context.item
+	if key=="frost":
+		b.heading("Shallow ice","Field equipment   /   Permanent supply",[],false)
+		b.row("intake","Oxygen station","Hand crank    /    0.35 kW on the grid",
+			"Place over a shallow ice patch. Connect your suit at the orange socket and turn the crank to refill. For continuous service, add power and run a water hose to Hearth.",
+			"Build","View bill","",b.TEXT,{"frost":true})
+		b.row("pulse","Scan free patches","Shallow ice","Use the nearest free patch for a new station. Full-scale mining requires a separate industrial water ice seam.","Scan ice")
+		return
 	var unit:Dictionary=w.net.extraction(key)
 	if not unit:return
 	b.heading(w.item(key),"Mining kit   /   Permanent seam",[],false)
@@ -53,7 +61,14 @@ static func populate(b)->void:
 static func invoke(b,id:String,aux:bool)->void:
 	var w:Node=b.w
 	var key:String=b.context.item
-	if id.begins_with("kit/"):
+	if id=="intake":
+		if aux:b.child("plan",{"design":"oxy_station"})
+		elif w.freight.riding:b.tip("Dismount before building")
+		else:
+			b.close()
+			if not w.sandbox and w.career.era==0:w.survival.select_project("oxy_station")
+			w.work.select("place","oxy_station")
+	elif id.begins_with("kit/"):
 		var offer:Dictionary=b.current().details.quote
 		if aux:
 			b.child("plan",{"seam_kit":key,"kit":offer.kit})
@@ -73,7 +88,7 @@ static func invoke(b,id:String,aux:bool)->void:
 	elif id=="pulse":
 		b.close()
 		w.pilot.preferred=key
-		w.wheel.seam=true
+		w.wheel.seam=key!="frost"
 		w.scan()
 	elif id=="stock":b.child("sources",{"item":key,"exclude":0})
 
@@ -196,6 +211,13 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 		_haul(b,r,e)
 		return true
 	if b.page!="seam":return false
+	if e.details.has("frost"):
+		D.heading(b,r,"Shallow ice    /    Life support","Oxygen station","0–0.85 kW")
+		var area:=r.grow_individual(0,-149.,0,0)
+		var h:=minf(300.,area.size.y*.5)
+		D.Prints.draw(b,"oxy_station",Rect2(area.position,Vector2(area.size.x,h)))
+		D.note(b,area.grow_individual(0,-h-20.,0,0),"Place on shallow ice. Connect at the orange socket. The hand crank works without power.\n\nPump water to Hearth at 0.35 kW. A powered suit refill raises demand to 0.85 kW.")
+		return true
 	if e.details.has("quote"):
 		_equipment(b,r,e.details.quote)
 		return true

@@ -26,6 +26,8 @@ static func picture(b,id:String)->Array:
 		var l:Dictionary=d.lines[uid]
 		return ["item",l.item] if l.item!="" else ["mark","crew"]
 	var icons:={"car":"vehicles","add":"more","enabled":"switch","interval":"pace",
+		"max_wait":"pace","return_wait":"pace","priority":"signal","return_minimum":"limits",
+		"to_store":"pack","home_store":"pack","release":"back","meter":"pace",
 		"charger":"battery","minimum":"limits","replace":"links","recall":"back",
 		"retire":"dismantle","new":"more","kit":"craft","feed":"power","call":"signal","rename":"rename"}
 	if path in icons:return ["mark",icons[path]]
@@ -94,7 +96,8 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 	var reserved:=0
 	var source:int=line.b if vehicle.has("return_item") else line.a
 	var receiver:int=line.a if back else line.b
-	var window:Dictionary=d.cargo_window(source,receiver,item)
+	var target:int=d.Policy.target(line,vehicle) if load else line.get("to_store",0)
+	var window:Dictionary=d.cargo_window(source,receiver,item,target)
 	var assigned:Dictionary=window.get("assigned",{})
 	for car in cars:
 		var focused:bool=not selected or car.id==selected
@@ -118,7 +121,12 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 	var shortfall:bool=held<aboard
 	# Only an empty outward departure needs the scheduled minimum. A
 	# returning Tern can travel empty even when origin stores are dry.
-	if line.kind=="terminal" and line.enabled and loading:
+	if line.kind in ["terminal","station"] and line.item!="" and line.enabled and loading:
+		if line.get("max_wait",0)>0:
+			for car:Dictionary in cars:
+				if car.mode!="home" or car.load or (selected and car.id!=selected):continue
+				if d.Policy.remaining(line,car,false)<=0.:required=1
+				elif car.has("wait_ticks") and hold=="":hold=car.status
 		if stock<required or room<required:
 			shortfall=true
 			if hold=="":

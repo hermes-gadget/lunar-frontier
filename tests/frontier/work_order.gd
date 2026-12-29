@@ -22,6 +22,11 @@ func exercise():
 	await wait(24)
 	await tap(KEY_TAB)
 	await wait(4)
+	if not verify(b.current().id=="part/frame" and b.current().readout=="0 / 1","Start with the smaller oxygen station bill"):finish();return
+	await tap(KEY_UP)
+	if not verify(b.current().id=="project/hearth","Hearth can be selected immediately"):finish();return
+	await tap(KEY_ENTER)
+	await wait(4)
 	await _capture_kit("01-order",3,["ASSEMBLE KIT","Iron breccia"])
 	if not verify(b.page=="desk" and b.current().id=="part/frame","Tab leads to the active job"):finish();return
 	verify(b.current().readout=="0 / 4" and b.current().note==w.item("ore"),"The opening count appears alongside the actual ingredient")

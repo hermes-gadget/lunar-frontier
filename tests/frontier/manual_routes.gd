@@ -38,7 +38,7 @@ func _references()->bool:
 	if not await _find_panel("2.0","continuity",0):return false
 	if not await _open_and_return("orders","History",""):return false
 	await tap(KEY_RIGHT)
-	if not _state("continuity",1) or not await _open_and_return("build","Available","hearth"):return false
+	if not _state("continuity",1) or not await _open_and_return("build","Available","oxy_station"):return false
 	await tap(KEY_ESCAPE)
 	await type_query("launch harrier")
 	if not await click("figure/launch/0") or not _state("launch",0):return false

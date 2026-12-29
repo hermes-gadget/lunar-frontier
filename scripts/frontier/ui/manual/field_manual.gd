@@ -12,6 +12,7 @@ const Field:=preload("res://scripts/frontier/ui/manual/field.gd")
 const Home:=preload("res://scripts/frontier/ui/manual/home.gd")
 const Build:=preload("res://scripts/frontier/ui/manual/build.gd")
 const Factory:=preload("res://scripts/frontier/ui/manual/factory.gd")
+const Systems:=preload("res://scripts/frontier/ui/manual/systems.gd")
 const Routes:=preload("res://scripts/frontier/ui/manual/routes.gd")
 const LABELS:={"desk":"Orders","craft":"Craft","links":"Connect","orders":"Programme","dispatch":"Freight",
 	"locator":"Stock finder","inventory":"Pack","packing":"Packing list","research":"Research",
@@ -35,15 +36,23 @@ static func _destination(b,id:String,step:int)->Dictionary:
 			elif step==1:page="desk"
 			else:
 				page="build"
-				tab="Home"
-				key="hearth"
+				key=b.w.Job.project(b.w) if b.w.Job.opening(b.w) else "hearth"
+				tab=b.w.works.cards[key].category
 		"scan":
-			if step==2:
+			if step>0 and Field._mineral(b)=="frost":
+				page="build"
+				tab="Production"
+				key="oxy_station"
+			elif step==2:
 				page="earth"
 				key="dig"
 		"reserve":
 			tab="Equipment"
 			key=["gas","cell","walk"][step]
+			title="Equipment"
+		"gear":
+			tab="Equipment"
+			key="health" if step==2 else "gas"
 			title="Equipment"
 		"work":
 			if step==0:page="desk"
@@ -73,6 +82,26 @@ static func _destination(b,id:String,step:int)->Dictionary:
 			tab="Emergency"
 			key=["field_liner","field_regulator","field_cartridge"][step]
 			title="Spare parts"
+		"shade":
+			match step:
+				0:
+					page="inventory"
+					tab="Equipment"
+					key="gas"
+					title="Suit oxygen"
+				1:key="1"
+				2:
+					page="reference"
+					key="proof"
+					title="Prove Hearth"
+		"proof":
+			var home:int=b.w.works.nearest("hearth",b.w.actor.position)
+			if home in b.w.net.machines:
+				args.id=home
+				page="life"
+				key=["water","power","home"][step]
+				title="Life support"
+			else:title="Current order"
 		"lock":
 			page="reference"
 			key="interlock"
@@ -94,6 +123,42 @@ static func _destination(b,id:String,step:int)->Dictionary:
 			tab="Pressure"
 			key=["pressure_port","air_plant","air_reservoir"][step]
 		"crew":tab="Crew"
+		"watch":
+			var home:int=b.w.works.nearest("hearth",b.w.actor.position)
+			if b.w.era()<3:
+				tab="Unlocks"
+				key="3"
+				title="Water and Air"
+			elif home in b.w.net.machines:
+				page="district"
+				args.id=home
+				tab="Relief" if step==2 else "Watch"
+				title="District watch"
+			else:tab="Crew"
+		"food":
+			if step==2:
+				page="inventory"
+				tab="Equipment"
+				key="health"
+				title="Health"
+			else:
+				tab="Furnishings"
+				key="greenhouse" if step==0 else "mess"
+		"programme","trial","coolant":
+			var site:int=b.w.works.nearest("press",b.w.actor.position)
+			if site in b.w.net.machines and id!="coolant":
+				page="industry_panel"
+				args.id=site
+				tab="Rules" if id=="programme" else "Live" if not step else "Trials"
+				title="Production meter"
+			else:
+				tab="All"
+				key="press"
+		"services":
+			if step==2:
+				page="reference"
+				key="lines"
+				title="Line types"
 		"furnish":
 			tab="Furnishings"
 			key=["bunk","workbench","greenhouse"][step]
@@ -370,12 +435,14 @@ static func draw(b)->void:
 	else:
 		var status:="Step %d of %d"%[i+1,t.steps.size()]
 		D.heading(b,r,T.CHAPTERS[t.chapter]+"    /    "+t.note,e.name,status)
-		match t.chapter:
-			0:Field.draw(b,diagram,e.id,i)
-			1:Home.draw(b,diagram,e.id,i)
-			2:Build.draw(b,diagram,e.id,i)
-			3:Factory.draw(b,diagram,e.id,i)
-			4:Routes.draw(b,diagram,e.id,i)
+		if e.id in Systems.Papers:Systems.draw(b,diagram,e.id,i)
+		else:
+			match t.chapter:
+				0:Field.draw(b,diagram,e.id,i)
+				1:Home.draw(b,diagram,e.id,i)
+				2:Build.draw(b,diagram,e.id,i)
+				3:Factory.draw(b,diagram,e.id,i)
+				4:Routes.draw(b,diagram,e.id,i)
 	_choices(b,Rect2(r.position.x,r.end.y-314.,r.size.x,68.),e,t)
 	D.note(b,Rect2(r.position.x,r.end.y-230.,r.size.x,99.),e.description,24,D.INK)
 	var keys:Array=t.steps[i][2] if t.steps[i].size()>2 else t.keys

@@ -79,7 +79,7 @@ static func _strip(b,w:Node,area:Rect2)->void:
 	if count==0:
 		var note:="No matching recipes"
 		if b.tab==0 and b.query.is_empty():
-			note="Hearth is ready to place   ·   Open Build" if Job.ready(w) else "No suit parts due   ·   Open All recipes to craft other parts"
+			note=Job.label(w)+" is ready to place   ·   Open Build" if Job.ready(w) else "No suit parts due   ·   Open All recipes to craft other parts"
 		D.fit(b,area.position+Vector2(4.,40.),note,24,area.size.x-8.,SECOND)
 		return
 	var gap:float=8.
@@ -117,6 +117,7 @@ static func _strip(b,w:Node,area:Rect2)->void:
 		elif w.ops.receipt.get("key","")==e.id:readout="Complete" if _satisfied(w,part) else "Delivered"
 		elif b.tab==0 and not w.sandbox and w.career.era==0:
 			readout=" + ".join(w.net.recipes[e.id].inputs.keys().map(func(k):return w.item(k)))
+			if part=="oxy_housing":readout="Plate + wire"
 		D.fit(b,Vector2(box.position.x+offset,box.position.y+62.),readout,23,tw-offset-9.,RUN if readout=="MAKING" or readout=="Complete" else SECOND,null,0.,20)
 
 static func _satisfied(w,part:String)->bool:
@@ -270,7 +271,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		out_ink=RUN
 	elif need:
 		var available:int=e.details.get("available",have)
-		var goal:String="Hearth" if w.career.era==0 and not w.sandbox else "Current job"
+		var goal:String=Job.label(w) if Job.opening(w) else "Current job"
 		out_note="%s · %d / %d available"%[goal,available,need]
 		if available>=need:out_ink=RUN
 	D.fit(b,Vector2(out_x,rail_y+86.),out_note,26,out_width-20.,out_ink,b.strong,.5,22)
@@ -401,6 +402,18 @@ static func _action(b,rect:Rect2,id:String,label:String,enabled:bool)->void:
 	b.draw_rect(rect,Color("48606a"),false,2.)
 	D.fit(b,rect.get_center(),label,24,rect.size.x-24.,SECOND,b.strong,.5)
 
+# A receipt may sit in the fabricator while its owner is outside building.
+# Label an older delivery explicitly, even if the player has since salvaged
+# new stock of the same type.
+static func _delivered(w:Node,part:String,n:int)->String:
+	var name:String=w.item(part).to_lower()
+	var age:=maxi(0,floori(w.elapsed-w.ops.receipt.get("completed",w.elapsed)))
+	if age>=10:
+		var stamp:="%d s"%age if age<60 else "%d min"%(age/60)
+		return "Last batch   ·   %d × %s   ·   %s ago"%[n,name,stamp]
+	if n>1 and not name.ends_with("s"):name+="s"
+	return "%d %s added to Pack"%[n,name]
+
 static func _batch(b,w:Node,area:Rect2)->void:
 	var e:Dictionary=b.current()
 	if e.is_empty():return
@@ -419,7 +432,7 @@ static func _batch(b,w:Node,area:Rect2)->void:
 			Art.specimen(b,rpart,Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y-96.),186.)
 			b.copy(Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y+22.),rr.name,22,TEXT,b.strong,.5)
 			D.fit(b,Vector2(area.position.x,rail_y+92.),"Batch complete   ·   %d of %d runs delivered"%[rn,rn],28,area.size.x*.66,RUN,b.strong)
-			D.fit(b,Vector2(area.position.x,rail_y+126.),"%d %s added to Pack"%[rn*rr.outputs[rpart],w.item(rpart).to_lower()+("s" if rn*rr.outputs[rpart]>1 else "")],22,area.size.x*.66,TEXT)
+			D.fit(b,Vector2(area.position.x,rail_y+126.),_delivered(w,rpart,rn*rr.outputs[rpart]),22,area.size.x*.66,TEXT)
 			_action(b,Rect2(area.end.x-minf(360.,area.size.x*.28),area.end.y-64.,minf(360.,area.size.x*.28),64.),"apply","Return to Build" if Job.ready(w) else "Return to recipes",true)
 			return
 		D.fit(b,Vector2(area.position.x,area.position.y+80.),"No batch running",40,area.size.x*.6,CERAMIC,D.TITLE)
@@ -458,7 +471,7 @@ static func _batch(b,w:Node,area:Rect2)->void:
 static func _footer(b,box:Rect2)->void:
 	if b.message=="":
 		if b.tab!=3 and b.rows.size()>1:
-			var cue:="D-pad ↑ ↓    Change recipe" if b.inputs.pad else "↑ ↓    Change recipe"
+			var cue:=("D-pad    " if b.inputs.pad else "")+"↑ ↓    Recipe      ← →    Runs"
 			D.fit(b,box.position+Vector2(0,box.size.y*.5),cue,24,box.size.x,SECOND,b.strong)
 		return
 	b.draw_rect(box,LIFTED)
@@ -478,9 +491,7 @@ static func _receipt(b,w:Node,at:Vector2,width:float,command:Rect2)->void:
 	var part:String=r.outputs.keys()[0]
 	var gained:int=int(rec.get("outputs",{}).get(part,0))*int(rec.get("n",1))
 	_glyph(b,at+Vector2(13.,0.),"ok",RUN)
-	var nm:String=w.item(part).to_lower()
-	if gained!=1:nm+="s" if not nm.ends_with("s") else ""
-	D.fit(b,at+Vector2.RIGHT*34.,"%d %s added to Pack"%[gained,nm],28,width-34.,RUN,b.strong)
+	D.fit(b,at+Vector2.RIGHT*34.,_delivered(w,part,gained),28,width-34.,RUN,b.strong)
 	var complete:=Job.ready(w)
 	# The primary action is bound to review alone, with its own key glyph.
 	_action(b,command,"apply","Return to Build" if complete else "Review next batch",true)

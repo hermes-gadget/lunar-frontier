@@ -347,7 +347,8 @@ func _list(a)->void:
 		p.x+=49
 		a.clipped(p-Vector2(0,16),row.title,23,width-84.,ink,a.strong)
 		var source:String=row.source
-		if row.done:source="Recovered    /    "+source
+		if row.get("analysed",false):source="Analysed    /    "+source
+		elif row.done:source="Recovered    /    "+source
 		elif _tracking(a,row):source="Tracking    /    "+source
 		a.clipped(p+Vector2(0,17),source,19,width-84.,note)
 	_actions_strip(a,x,width)
@@ -363,7 +364,8 @@ func _actions_strip(a,x:float,width:float)->void:
 	var actions:=_actions()
 	var y:float=a.span.y-208.
 	if not actions:
-		a.copy(Vector2(x+12,y+72),"Recovered" if current().get("done") else "Radio transcript",21,a.SUB,a.strong)
+		var status:="Analysed" if current().get("analysed",false) else "Recovered" if current().get("done") else "Radio transcript"
+		a.copy(Vector2(x+12,y+72),status,21,a.SUB,a.strong)
 		return
 	if actions==["track"] and a.w.pilot.pin and not _tracking(a,current()):
 		a.clipped(Vector2(x+12,y+94),"Current pin   ·   "+a.w.pilot.pin.name,20,width-24,a.SIGNAL,a.strong)
@@ -401,7 +403,8 @@ func _description(a)->void:
 			label="Install "+str(a.w.works.cards[confirm.kind].name)+"?"
 			note="Build at "+row.title+" using "+a.w.goods(confirm.cost)+". The digital marker remains."
 		tag="REVIEW"
-	elif tab==J.LEADS:label+="    /    "+row.item
+	elif tab==J.LEADS:
+		label=row.item if row.item.begins_with(row.title) else label+"    /    "+row.item
 	elif tab==J.MARKERS:
 		note="Digital markers are free. Build within 22 m of this point."
 		note+="\nSign    ·    "+a.w.goods(a.w.works.cards.sign.cost)
@@ -412,7 +415,7 @@ func _description(a)->void:
 	if row.pin and not confirm:
 		var delta:Vector3=row.pin.pos-a.w.actor.position
 		tag="%s   %s   %+d m"%[a._bearing(delta),J.Sounding.distance(delta.length()),roundi(delta.y)]
-	if row.done:tag="RECOVERED"
+	if row.done:tag="ANALYSED" if row.get("analysed",false) else "RECOVERED"
 	var reserved:=minf(width*.5,a.measure(tag,20,a.strong)+24.)
 	a.clipped(at,label,26,width-reserved,a.CERAMIC,a.strong)
 	Style.fit(a,at+Vector2(width,0),tag,20,reserved-8.,a.SEAGLASS,a.strong,1.)
@@ -425,7 +428,7 @@ func _preview(a)->void:
 	var frame:Rect2=a.area_map
 	if a.layer==1:
 		for cave in a.Readouts.galleries(a.w):a._gallery(cave)
-	if not placing and row.get("cave","")!="":
+	if not placing and row.get("cave","")!="" and not row.key.begins_with("echo_"):
 		for cave in a.w.geo.caves:
 			if cave.name!=row.cave:continue
 			var mouth:Vector3=cave.pos if cave.pos.distance_to(row.pin.pos)<cave.exit.distance_to(row.pin.pos) else cave.exit

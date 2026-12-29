@@ -37,6 +37,7 @@ func build_house()->bool:
 	w.hab.tick(7.,{home:true})
 	verify(not w.hab.working(room) and w.career.crew==0,"No free atmosphere or staff")
 	w.hab.supply(home,"cartridge",1)
+	w.net.machines[home].stock.water=2
 	w.hab.tick(20.,{home:true})
 	w.actor.warp(centre+Vector3(.95,.04,-1.2),PI,-.17)
 	await wait(126)
@@ -82,6 +83,8 @@ func plan()->bool:
 	await capture("10-floor")
 	await pad(JOY_BUTTON_DPAD_DOWN)
 	if not verify(w.book.current().id=="crew","Common table follows the plan"):return false
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	if not verify(w.book.current().id=="cook/"+str(table),"Prepare personal meals separately from a communal supper"):return false
 	await pad(JOY_BUTTON_DPAD_DOWN)
 	await pad(JOY_BUTTON_X)
 	verify(w.hab.state[room].get("lighting")==3,"Reverse light wraps")
@@ -133,13 +136,13 @@ func bench_and_cot()->bool:
 	w.hab.tick(.1)
 	w.ops.cancel_craft()
 	verify(w.pilot.cargo==pack and w.ops.forge.is_empty() and w.pilot.reserved_kg==0.,"Clean refund after the outage")
-	w.pilot.reserve=1460.
+	w.pilot.reserve=460.
 	w.pilot.charge=.49
 	if not await inspect(clinic,"design/clinic/"+str(clinic)):return false
 	await capture("17-treatment")
 	await pad(JOY_BUTTON_A)
 	await wait(26)
-	verify(w.pilot.reserve==2400. and w.pilot.charge==1. and not w.fast,"Rest for the quoted interval under real simulation")
+	verify(w.pilot.reserve==460. and w.pilot.charge==1. and not w.fast,"Rest charges the battery but cannot create oxygen")
 	w.advance(130)
 	await wait(155)
 	if not verify(w.hab.galley.ripe(garden),"Working rack grows without a needs timer"):return false
@@ -242,7 +245,7 @@ func supper()->bool:
 	await capture("19-supper")
 	verify(w.crew.staff[0].seat>.98 and w.crew.models[0].inside,"A reserved place is occupied")
 	if not await inspect(room,"floor"):return false
-	for i in 3:await pad(JOY_BUTTON_DPAD_DOWN)
+	for i in 4:await pad(JOY_BUTTON_DPAD_DOWN)
 	for i in 2:await pad(JOY_BUTTON_A)
 	await capture("20-night-garden")
 	verify(w.hab.state[room].edition==4,"Serving supper unlocks the botanical print")
@@ -256,7 +259,7 @@ func rescue()->void:
 	point.y=w.geo.floor_at(point+Vector3.UP)
 	w.actor.warp(point,0.,0.)
 	w.recover("Staffed drill")
-	verify(is_equal_approx(w.elapsed-elapsed,180.) and w.hab.zone_at(w.actor.position)==home,"A staffed local cot saves two minutes")
+	verify(w.elapsed==elapsed and w.pilot.health==50. and w.hab.zone_at(w.actor.position)==home,"Recover at the sandbox home without skipping time")
 	var cache:Dictionary=w.caches.values().back()
 	verify(cache.rescue and cache.stock.get("ore")==cargo and cache.pos.distance_to(point)<.2,"Ordinary cargo stays at the incident")
 	var old:float=w.hab.state[home].charge
@@ -264,7 +267,7 @@ func rescue()->void:
 	elapsed=w.elapsed
 	w.actor.warp(point,0.,0.)
 	w.recover("Outage drill")
-	verify(is_equal_approx(w.elapsed-elapsed,300.),"Losing circulation en route restores the ordinary recovery")
+	verify(w.elapsed==elapsed and w.pilot.reserve==900.,"Emergency berth does not advance the factory clock")
 	w.hab.state[home].charge=old
 
 func exercise():

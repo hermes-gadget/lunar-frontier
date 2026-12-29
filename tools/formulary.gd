@@ -25,7 +25,7 @@ func machine(key:String)->String:
 	return "Portable fabricator" if key=="field" else net.cards[key].name
 
 func method(rule:Dictionary)->String:
-	return rule.name+(" †" if rule.alternate else "")
+	return rule.name+(" ‡" if rule.get("expedition",false) else " †" if rule.alternate else "")
 
 func by_name(a:String,b:String)->bool:
 	return net.items[a].name.naturalnocasecmp_to(net.items[b].name)<0
@@ -70,11 +70,11 @@ func generate()->String:
 	for r:Dictionary in net.recipes.values():
 		if not r.maker in groups:groups[r.maker]=[]
 		groups[r.maker].append(r)
-		if r.alternate:alternates+=1
+		if r.alternate and not r.get("expedition",false):alternates+=1
 	lines.append("# South Pole • Process book\n")
 	lines.append("%d recipes across %d types of equipment, including the portable fabricator. The [material index](#material-index) lists all %d materials, their masses and the machines that make and consume them.\n"%[net.recipes.size(),groups.size(),net.items.size()])
 	lines.append("Each row describes one batch at normal speed. Read the last column to match continuous production lines. Supply power and enough input for a whole batch, then leave space for every output. A full byproduct port can stall the main product.\n")
-	lines.append("**† Recovered method** marks %d alternatives. Study a scientific instrument at an analysis bench to learn one. The phase column shows the recipe unlock. You also need the machine and its materials. Sandbox opens the entire book.\n"%alternates)
+	lines.append("**† Recovered method** marks %d alternatives. Study a scientific instrument at an analysis bench to learn one. **‡ Expedition method** marks the Morrow Traverse and Sable Survey discoveries. Recover the corresponding instrument and analyse it in a working laboratory. Each method also needs the indicated phase, equipment and materials. Sandbox opens the entire book.\n"%alternates)
 	lines.append("Machine cycles include the half-second grid tick. Power is active demand with no boost or recovery fitted. The portable fabricator draws no grid power. All rates assume continuous supply, cooling and collection. In the field, compare the nominal rates here with recent flow at each port.")
 	for maker:String in groups:batches(maker,groups[maker])
 	cargo()

@@ -18,19 +18,23 @@ const pngs = [...html.matchAll(/data:image\/png;base64,([A-Za-z0-9+/=]{45})/g)].
   const header = Buffer.from(match[1], "base64");
   return [header.readUInt32BE(16), header.readUInt32BE(20)];
 });
-assert.deepEqual(pngs, [[4096, 4096], [1024, 512], [1440, 1296]]);
+assert.deepEqual(pngs, [[4096, 4096], [1024, 512], [1440, 1440]]);
 const data = JSON.parse(json[1]);
 const {byMethod, recipes, materials, items, orders, byOrder} = Lines.index(data);
 const eq = (actual, expected) => assert(Math.abs(actual - expected) < 1e-8, actual + " vs " + expected);
 assert.equal(byMethod.size, data.recipes.length);
 assert.deepEqual(data.rates, [15, 30, 60, 120, 240]);
-assert.equal(byMethod.size, 363);
-assert.equal(materials.size, 244);
+assert.equal(byMethod.size, 374);
+assert.equal(materials.size, 257);
 assert.equal(Lines.matches(recipes, "", "", "", "recovered").length, 45);
-assert.equal(items.filter(x => !x.sources.length).length, 4);
+assert.deepEqual(Lines.matches(recipes, "", "", "", "expedition").map(r => r.discovery).sort(), ["Morrow Traverse", "Sable Survey"]);
+assert.equal(Lines.matches(recipes, "morrow", "", "", "expedition")[0].id, "fluxed_nickel");
+assert.equal(Lines.matches(recipes, "sable", "", "", "expedition")[0].id, "recovered_silica");
+assert.equal(Lines.matches(recipes, "", "", "", "standard").length, recipes.length - 47);
+assert.equal(items.filter(x => !x.sources.length).length, 13);
 assert.equal(recipes.filter(r => Object.keys(r.out).length > 1).length, 27);
-assert.equal(Object.keys(data.equipment).length, 11);
-assert.equal(orders.length, 22);
+assert.equal(Object.keys(data.equipment).length, 12);
+assert.equal(orders.length, 23);
 assert.equal(byOrder.size, orders.length);
 assert.equal(orders.filter(r => r.group === "Research").length, 8);
 assert.equal(orders.filter(r => r.group === "Surface contract").length, 6);
@@ -48,6 +52,13 @@ assert.deepEqual(byOrder.get("shipment_5").extract, {nickel: 8, zircon: 6});
 assert.deepEqual(byOrder.get("shipment_5").cargo, {superalloy: 6, bit: 2});
 assert.deepEqual(byOrder.get("surface_3").cargo, {suit_pack: 2, toolkit: 3});
 assert.deepEqual(byOrder.get("surface_4").cargo, {air_loop: 1, seal_kit: 4});
+const station = Lines.byHand(materials, byOrder.get("oxy_station").cargo);
+assert.deepEqual(station.gather, [{id: "ore", units: 4}, {id: "basalt", units: 1}]);
+assert.equal(station.seconds, 32);
+assert.equal(station.steps.length, 5);
+const landing = Lines.byHand(materials, byOrder.get("hearth").starter);
+assert.deepEqual(landing.gather, [{id: "ore", units: 10}, {id: "basalt", units: 4}, {id: "silica", units: 2}]);
+assert.deepEqual({...byOrder.get("hearth").starter, liner: 1, regulator: 1, cartridge: 1}, byOrder.get("hearth").cargo);
 const home = Lines.byHand(materials, byOrder.get("hearth").cargo);
 assert.deepEqual(home.gather, [{id: "ore", units: 15}, {id: "basalt", units: 8}, {id: "silica", units: 4}]);
 assert.equal(home.seconds, 149);
@@ -81,7 +92,8 @@ function replay(cost, count) {
   }
   return 1;
 }
-assert.equal(orders.reduce((n, job) => n + replay(job.cargo, 1), 0), 3);
+assert.equal(replay(byOrder.get("hearth").starter, 1), 1);
+assert.equal(orders.reduce((n, job) => n + replay(job.cargo, 1), 0), 4);
 for (const count of [1, 2, 3, 10, Lines.MAX_MACHINES]) {
   assert.equal(Object.values(data.equipment).reduce((n, m) => n + replay(m.cost, count), 0), 5);
 }
@@ -94,14 +106,14 @@ for (const item of items) {
 }
 assert.equal(drawings.size, items.length);
 for (const machine of Object.values(data.equipment)) {
-  assert(machine.tile >= 0 && machine.tile < 90);
+  assert(machine.tile >= 0 && machine.tile < 100);
   for (const [item, units] of Object.entries(machine.cost)) {
     assert(materials.has(item) && units > 0, machine.name);
   }
 }
 let settings = 0, rows = 0, connections = 0;
 for (const r of recipes) {
-  const choices = Lines.matches(recipes, r.name, r.maker, String(r.era), r.recovered ? "recovered" : "standard");
+  const choices = Lines.matches(recipes, r.name, r.maker, String(r.era), r.discovery ? "expedition" : r.recovered ? "recovered" : "standard");
   assert(choices.includes(r), r.id);
   assert(r.manual || data.equipment[r.machine].era <= r.era);
   assert.deepEqual(r.settings.map(row => row[0]), r.manual ? [100] : [100, 90, 75, 50, 25]);

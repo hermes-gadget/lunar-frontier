@@ -135,18 +135,23 @@ func restore(data:Array)->void:
 	_roster()
 
 func _roster()->void:
-	w.hab.crew_count=staff.size()
 	w.hab.residents.clear()
-	for p in staff:w.hab.residents.append(p.room)
+	for i in staff.size():
+		if not _away(i):w.hab.residents.append(staff[i].room)
+	w.hab.crew_count=w.hab.residents.size()
 
 func _point(person:Dictionary)->Vector3:
 	if person.get("recover",0.)>0.:
 		return person.pos.lerp(person.brace,smoothstep(0.,.6,person.recover))
 	return person.pos.lerp(person.get("post",{}).get("seat",person.pos),smoothstep(0.,1.,person.get("seat",0.)))
 
+func _away(i:int)->bool:
+	return w.get("districts")!=null and w.districts.away(i)
+
 func positions()->Array:
 	var out:=[]
-	for person in staff:out.append(_point(person))
+	for i in staff.size():
+		if not _away(i):out.append(_point(staff[i]))
 	return out
 
 func _outside_work(spot:Vector3,boxes:Array)->bool:
@@ -164,7 +169,9 @@ func _refuge(p:Dictionary,boxes:Array)->Vector3:
 			if not _lanes.clear(p.room,p.pos,end) or not _outside_work(end,boxes):continue
 			if w.actor.position.distance_to(end)<1.:continue
 			var valid:=true
-			for peer in staff:
+			for j in staff.size():
+				if _away(j):continue
+				var peer:Dictionary=staff[j]
 				if is_same(peer,p):continue
 				var mark:Vector3=peer.post.get("pos",peer.pos)
 				if end.distance_to(mark)<.9 or end.distance_to(_point(peer))<.9:
@@ -174,7 +181,9 @@ func _refuge(p:Dictionary,boxes:Array)->Vector3:
 	return Vector3.INF
 
 func make_room(boxes:Array)->void:
-	for p in staff:
+	for i in staff.size():
+		if _away(i):continue
+		var p:Dictionary=staff[i]
 		if p.room not in w.hab.pieces or not _lanes.safe(p.room):continue
 		if not Ride.current(p).is_empty() or w.hab.shape(w.hab.pieces[p.room])!="module":continue
 		if _outside_work(_point(p),boxes):continue
@@ -190,7 +199,9 @@ func make_room(boxes:Array)->void:
 func _assign(i:int,p:Dictionary)->void:
 	var ways:=_lanes.connected(p.room,p.pos)
 	var reserved:=[]
-	for other in staff:
+	for j in staff.size():
+		if _away(j):continue
+		var other:Dictionary=staff[j]
 		if is_same(other,p):continue
 		reserved.append(other.post.get("pos",other.pos))
 		if other.post.has("seat"):reserved.append(other.post.seat)
@@ -267,6 +278,7 @@ func invite(room:int,table:=0,harvest:=0)->String:
 	var invited:PackedStringArray=[]
 	for i in staff.size():
 		var p:Dictionary=staff[i]
+		if w.get("districts") and w.districts.report_to(i):continue
 		if not Ride.current(p).is_empty() or p.post.get("role")=="clear" or p.get("recover",0.)>0.:continue
 		var ways:=_lanes.connected(p.room,p.pos)
 		var spot:=_lanes.tea(ways,room,i,reserved,table)
@@ -302,7 +314,9 @@ func _cancel(p:Dictionary)->void:
 	p.delay=0.
 
 func _spacing(p:Dictionary,candidate:Vector3)->bool:
-	for other in staff:
+	for j in staff.size():
+		if _away(j):continue
+		var other:Dictionary=staff[j]
 		if is_same(other,p):continue
 		var there:=_point(other)
 		if candidate.distance_squared_to(there)<minf(.69*.69,p.pos.distance_squared_to(there)):return false
@@ -392,6 +406,27 @@ func _find_deck(i:int,p:Dictionary)->bool:
 	_cancel(p)
 	return true
 
+# In refuge, clear occupied seats first. Follow the physical aisle,
+# finish a reserved lift ride and wait inside the assigned Hearth.
+func _shelter(i:int,p:Dictionary,home:int,dt:float)->String:
+	if p.post.get("role")!="refuge" or p.dest!=home:
+		_cancel(p)
+		if p.get("recover",0.)>0.:return "idle"
+		p.dest=home
+		p.post={"role":"refuge","action":"idle","station":home,"revision":w.hab.revision}
+		p.timer=0.
+	if not p.route.is_empty():return "walk" if _walk(p,dt) else "idle"
+	if p.room==home:return "inspect" if fmod(w.elapsed+float(i)*4.,19.)<2. else "idle"
+	p.timer-=dt
+	if p.timer>0.:return "idle"
+	p.timer=2.
+	var ways:=_lanes.connected(p.room,p.pos)
+	if ways.has(home):
+		var leg:Dictionary=ways[home]
+		p.route=leg.path.duplicate()
+		_lanes._walk(p.route,home,leg.pos,_foyer(home,i))
+	return "idle"
+
 func _step_person(i:int,p:Dictionary,dt:float)->String:
 	if p.get("recover",0.)>0.:
 		p.recover=maxf(0.,p.recover-dt)
@@ -402,6 +437,9 @@ func _step_person(i:int,p:Dictionary,dt:float)->String:
 		return "idle"
 	if not Ride.current(p).is_empty():
 		return "walk" if Ride.step(self,i+1,p,dt) else "idle"
+	var muster:int=w.districts.report_to(i) if w.get("districts") else 0
+	if muster and _lanes.safe(p.room):return _shelter(i,p,muster,dt)
+	if not muster and p.post.get("role")=="refuge":_cancel(p)
 	if not _lanes.safe(p.room):
 		if not p.post.is_empty() or not p.route.is_empty():_cancel(p)
 		return "idle"
@@ -426,7 +464,7 @@ func _present(i:int,p:Dictionary,action:String,dt:float)->void:
 	var delta:Vector3=w.actor.position-art.position
 	var inside:bool=w.hab.breathable(art.position)
 	art.set_inside(inside)
-	var visible_now:=delta.length_squared()<150.*150.
+	var visible_now:=not _away(i) and delta.length_squared()<150.*150.
 	if art.visible!=visible_now:
 		art.visible=visible_now
 		art.player.active=visible_now
@@ -475,12 +513,15 @@ func _table()->void:
 func step(dt:float)->void:
 	if staff.is_empty():return
 	_chat+=dt
-	if _chat>146. and staff.size()>=2:
+	if _chat>146. and staff.size()>=2 and not _away(0) and not _away(1):
 		_chat=0.
 		w.channel.conversation(["inez_parts","sam_basil","inez_keep"])
 	var changed:bool=_revision!=w.hab.revision
 	for i in staff.size():
 		var p:Dictionary=staff[i]
+		if w.get("districts") and w.districts.passage(i,dt):
+			_present(i,p,"idle",0.)
+			continue
 		if changed and p.post.get("revision",-1)!=w.hab.revision and (not p.route.is_empty() or not p.post.is_empty() and not w.hab.pieces.has(p.post.get("station",0))):
 			var ride:=Ride.current(p)
 			if not ride.is_empty() and ride.stage>Ride.CALL:

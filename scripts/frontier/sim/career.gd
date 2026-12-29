@@ -25,7 +25,7 @@ const SURFACE:=[
 	{"name":"Night freight","cargo":{"hauler":1,"tracking_kit":2},
 		"brief":"A second ice route opens at shift change. Supply a Tern drive kit and solar trackers for the two charging stations."}]
 const FOCUS:=[
-	"Find iron breccia, basalt and silica. Craft at your suit, then build Hearth on a gentle slope.",
+	"Choose a project in Orders. Refill on ice or build Hearth first. Prove a home to enable respawning.",
 	"Build a miner on an ore seam. Connect its outlet to the press, then route finished frames to storage.",
 	"Refine iron and alloy in a furnace. Use a precision cell for moving parts and a rover chassis.",
 	"Find ice. Separate its products and give each a destination. Keep Hearth supplied through shade.",
@@ -85,16 +85,18 @@ func name_for()->String:return ERAS[era]
 
 func research_terms(w:Node,key:String,local:Dictionary)->Dictionary:
 	var t:Array=TECH[key]
-	var here:bool=w.sandbox or room_here(w,t[2])
+	var hold:String=w.districts.research_hold() if w.get("districts") else ""
+	var here:bool=hold=="" and (w.sandbox or room_here(w,t[2]))
 	var available:bool=w.era()>=t[0]
 	var missing:Dictionary={} if w.unlimited else Supply.shortfall(t[3],local)
-	return {"here":here,"available":available,"missing":missing,
+	return {"here":here,"available":available,"missing":missing,"hold":hold,
 		"ready":here and available and missing.is_empty() and not has(key)}
 
 func research(w:Node,key:String)->String:
 	if has(key):return "Already installed"
 	var t:Array=TECH[key]
 	var terms:=research_terms(w,key,w.works.available(w.actor.position))
+	if terms.hold!="":return terms.hold
 	if not terms.available:return "Available in "+ERAS[t[0]]
 	if not terms.here:return "Work inside a breathable room with a "+w.works.cards[t[2]].name
 	if not terms.missing.is_empty():return "Need "+w.goods(terms.missing)
@@ -105,6 +107,7 @@ func research(w:Node,key:String)->String:
 	return "Installed · "+t[1]
 
 func room_here(w:Node,kind:String)->bool:
+	if w.get("districts") and w.districts.research_hold()!="":return false
 	return not w.hab.stations_at(w.actor.position,kind).is_empty()
 
 func measure_sites(net:RefCounted)->void:
@@ -148,10 +151,20 @@ func _rooms(w:Node,admit:=true)->void:
 		if rooms.has("greenhouse") and rooms.has("lab"):allowed=2
 		if allowed==2 and rooms.has("clinic") and powered_sites>=2:allowed=3
 	allowed=mini(allowed,clampi(w.era()-2,0,3))
-	if admit and crew<allowed:
+	var arrive_at:int=housing.home
+	if w.get("districts"):
+		if crew>0:staff_ok=w.districts.watch_ready()
+		allowed=clampi(w.era()-2,0,3)
+		if powered_sites<2:allowed=mini(2,allowed)
+		if not staff_ok and crew>0:allowed=crew
+		if admit and crew<allowed:arrive_at=w.districts.arrival(crew,housing.home)
+	if admit and crew<allowed and arrive_at:
 		crew+=1
 		w.hab.crew_count=crew
-		w.crew.arrive(crew,housing.home)
+		w.crew.arrive(crew,arrive_at)
+		if w.get("districts"):
+			w.districts.admit(crew-1,arrive_at)
+			staff_ok=w.districts.watch_ready()
 		w.milestone.emit("crew")
 
 func _line(label:String,done:bool,detail:String,topic:String)->void:
@@ -243,40 +256,61 @@ func deliver(w:Node,id:int,review:Dictionary={})->String:
 		if prior!=era:return ERAS[prior]+" complete    /    "+name_for()+" unlocked"
 	return "Received · "+w.goods(giving)
 
+func _opening(w:Node)->void:
+	var log:String=w.controls.hint("log")
+	var station:=Job.project(w)=="oxy_station"
+	var home:bool=w.works.count("hearth")>0
+	var tap:bool=w.works.count("oxy_station")>0
+	var placed:=tap if station else home
+	var proven:bool=w.survival.proven()
+	var ore:int=w.pilot.cargo.get("ore",0)
+	var frames:int=w.pilot.cargo.get("frame",0)
+	var sel:Dictionary=_selected(w)
+	var iron_id:String=str(sel.get("id","")) if sel.get("item","")=="ore" and sel.get("amount",1)!=0 else ""
+	var iron_found:bool=_iron_in(w.returns)
+	var surveys:int=counts.get("surveys",0)
+	var near:bool=iron_id!="" and sel.pos.distance_to(w.actor.position)<6.
+	var started:bool=counts.get("samples",0)>0 or ore>0 or frames>0 or placed or bool(counts.get("crafted",0))
+	if not placed and not proven:
+		if surveys==0 and not started:
+			_line("Build an oxygen station" if station else "Build Hearth",false,
+				log+"   Choose a project   ·   "+w.controls.hint("survey")+"   Scan iron","start")
+		if ore<2 and frames==0 and not Job.ready(w):
+			var looking:String=str(w.pilot.preferred)
+			var find_done:bool=iron_id!="" or frames>0
+			var find_advice:String=w.controls.hint("survey")+"   Scan for iron breccia   ·   Tap to repeat. Hold to choose."
+			if not find_done and surveys>0:
+				if looking!="ore":find_advice=w.controls.hint("survey")+"   Scan for iron breccia   ·   Hold to change material."
+				elif not iron_found:find_advice="No iron in range   ·   "+w.controls.hint("survey")+"   Scan again   ·   Hold to change material."
+				else:find_advice=w.controls.hint("survey")+"   Scan again for iron   ·   or "+w.controls.hint("map")+" Track on map"
+			_line("Find iron breccia",find_done,find_advice,"sample")
+			if iron_id!="":
+				_line("Reach the iron breccia",near,_contact_text(w),"sample")
+				_line("Mine iron",false,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
+		if ore>=2 and frames==0 and not Job.ready(w):_line("You can craft a frame",false,_craft_text(w),"craft")
+		_line("Craft a structural frame",frames>0 or Job.ready(w),_craft_text(w),"craft")
+		if not Job.ready(w) and (frames>0 or not w.ops.forge.is_empty() or w.job_part!=""):
+			_line("Finish the station" if station else "Finish the Hearth kit",false,log+"   Choose next part","kit")
+	# Show the selected construction path first. Taking a refill is optional.
+	# Once proven, rebuilding a removed station can never revoke the milestone.
+	if station and not proven:
+		_line("Place on shallow ice",tap,log+"   Scan ice   ·   Place the station on a patch","station")
+	_line("Place Hearth",home,"Dock at the valve to refill   ·   "+log+"   Choose Hearth" if tap else "Choose level ground and keep the ramp clear","hearth")
+	if home:
+		_line("Commission Hearth",safe_home!=0,"Fit the liner and regulator, then test the seal at the ramp","seal")
+	_line("Enter home",counts.get("cabin_entered",0)>0,"Cycle the lock and walk through the inner hatch","lock")
+	if not station and not proven:
+		_line("Build an oxygen station",tap,log+"   Choose Oxygen station   ·   Scan shallow ice","station")
+	if home and tap and not proven:
+		_line("Run a water hose",Job.has_hose(w),log+"   Water hose   ·   Station outlet to Hearth inlet","hose")
+		_line("Power life support",w.works.count("solar")>0,log+"   Build a solar array   ·   Wire it to both buildings","solar")
+		_line("Add a reserve bank",w.works.count("battery")>0,log+"   Connect a reserve bank to the same grid","bank")
+	_line("Prove your home",proven,w.survival.home_status() if home else "Test oxygen production on generation and reserve power","proof")
+
 func checks(w:Node)->Array:
 	_checks=[]
 	match era:
-		0:
-			var placed:bool=w.works.count("hearth")>0
-			var ore:int=w.pilot.cargo.get("ore",0)
-			var frames:int=w.pilot.cargo.get("frame",0)
-			var sel:Dictionary=_selected(w)
-			var iron_id:String=str(sel.get("id","")) if sel.get("item","")=="ore" and sel.get("amount",1)!=0 else ""
-			var iron_found:bool=_iron_in(w.returns)
-			var surveys:int=counts.get("surveys",0)
-			var near:bool=iron_id!="" and sel.pos.distance_to(w.actor.position)<6.
-			var started:bool=counts.get("samples",0)>0 or ore>0 or frames>0 or placed
-			if not placed:
-				if surveys==0 and not started:_line("Build your first shelter",false,"The pod is spent. "+w.controls.hint("survey")+"   Scan for iron   ·   "+w.controls.hint("log")+"   Orders","hearth")
-				if ore<2 and frames==0:
-					var looking:String=str(w.pilot.preferred)
-					var find_done:bool=iron_id!="" or frames>0
-					var find_advice:String=w.controls.hint("survey")+"   Scan for iron breccia   ·   Tap to repeat. Hold to choose."
-					if not find_done and surveys>0:
-						if looking!="ore":find_advice=w.controls.hint("survey")+"   Scan for iron breccia   ·   Hold to change material."
-						elif not iron_found:find_advice="No iron in range   ·   "+w.controls.hint("survey")+"   Scan again   ·   Hold to change material."
-						else:find_advice=w.controls.hint("survey")+"   Scan again for iron   ·   or "+w.controls.hint("map")+" Track on map"
-					_line("Find iron breccia",find_done,find_advice,"sample")
-					if iron_id!="":
-						_line("Reach the iron breccia",near,_contact_text(w),"sample")
-						_line("Mine iron",false,w.controls.hint("use")+"   Hold to mine iron breccia","sample")
-				if ore>=2 and frames==0:_line("You can craft a frame",false,_craft_text(w),"craft")
-				_line("Craft a structural frame",frames>0,"Use the portable fabricator","craft")
-				if not Job.ready(w) and (frames>0 or not w.ops.forge.is_empty() or w.job_part!=""):
-					_line("Finish the Hearth kit",false,w.controls.hint("log")+"   Choose next part","craft")
-			_line("Place Hearth",placed,"Set the Hearth on level ground with a clear ramp approach","hearth")
-			if placed:_line("Commission Hearth",safe_home!=0,"Fit the liner, seat the regulator and run a pressure test at the ramp","hearth")
-			_line("Enter home",counts.get("cabin_entered",0)>0,"Cross the open inner hatch into the Hearth cabin","lock")
+		0:_opening(w)
 		1:
 			_line("Power an ore mine",w.net.produced.get("ore",0)>=EXTRACTION[era].ore,"Use a surface miner on an industrial seam","mine/ore")
 			_progress("Press structural frames",w.net.produced.get("frame",0),12,"","make/press")
@@ -287,7 +321,10 @@ func checks(w:Node)->Array:
 			_progress("Survey by rover",counts.get("drive",0),350," m","drive")
 		3:
 			_progress("Extract lunar ice",w.net.produced.get("ice",0),EXTRACTION[era].ice,"","mine/ice")
-			_line("House the first specialist",crew>=1,housing.note(),"crew")
+			var need:String=housing.note()
+			if w.get("districts") and housing.home:
+				need=w.districts.note(w.districts.roster.get(0,housing.home)) if crew else w.districts.requirements(0,housing.home)
+			_line("House the first specialist",crew>=1,need,"crew")
 			_progress("Sustain crew watch",stable,120," s","watch")
 		4:
 			_line("Run two relay stations",powered_sites>=2,"%d / 2 powered   ·   120 m apart"%powered_sites,"relay")
@@ -344,6 +381,10 @@ func review(w:Node)->void:
 		w.visor.order=name_for()
 		refresh(w)
 		if era==1:
+			w.job_part=""
+			w.job_design=""
+			w.resume_recipe=""
+			w._recipe_path.clear()
 			w.welcome_delay=4.
 			w.visor.duration=0.
 		else:
@@ -371,7 +412,7 @@ func refresh(w:Node,rebuild:=false)->bool:
 		if not task.done:
 			_hint=task.title
 			_advice=task.note
-			if era==0 and not w.works.count("hearth"):
+			if era==0 and not w.survival.proven():
 				var guide:=Job.advice(w)
 				if not guide.is_empty():
 					_hint=guide[0]

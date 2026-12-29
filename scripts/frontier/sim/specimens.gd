@@ -5,6 +5,7 @@ extends RefCounted
 const Survey=preload("res://scripts/frontier/geo/survey.gd")
 const Catalog=preload("res://scripts/frontier/industry/catalog.gd")
 const Network=preload("res://scripts/frontier/industry/network.gd")
+const Investigations:=preload("res://scripts/frontier/sim/investigations.gd")
 const CATEGORIES=Survey.FIELD
 static var _methods:={}
 # Fragments of the pre-landing survey, indexed by log serial. Earlier
@@ -114,12 +115,19 @@ var studies:={}
 var credits:={}
 var surveys:={}
 var notes:={}
+var echoes:={}
+var evidence:={}
+var receiver:=Investigations.new()
 
 func snapshot()->Dictionary:
-	return {"drawers":drawers,"studies":studies,"credits":credits,"surveys":surveys,"notes":notes}
+	return {"drawers":drawers,"studies":studies,"credits":credits,"surveys":surveys,"notes":notes,
+		"echoes":echoes,"evidence":evidence}
 
 func restore(data:Dictionary)->void:
+	receiver=Investigations.new()
 	for key in snapshot():set(key,data.get(key,{}))
+	echoes=echoes.duplicate()
+	evidence=evidence.duplicate()
 	# Update only a verbatim repeat. Preserve the surveyed site even when
 	# the player has since collected its sample, or excavated the area.
 	notes=notes.duplicate(true)
@@ -137,6 +145,12 @@ func benches(w:Node)->Array:
 	ids.sort_custom(func(a,b):
 		return w.actor.position.distance_squared_to(w.hab.pieces[a].pos)<w.actor.position.distance_squared_to(w.hab.pieces[b].pos))
 	return ids
+
+static func research_hold(w:Node)->String:
+	return w.districts.research_hold() if w.get("districts") else ""
+
+func analyse_probe(w:Node,serial:String)->String:
+	return Investigations.analyse(w,self,serial)
 
 func store(w:Node,serial:String)->String:
 	var local:=benches(w)
@@ -183,7 +197,10 @@ func _consume(w:Node,source:Dictionary)->bool:
 
 func study(w:Node,key:String)->String:
 	if key not in w.net.recipes or not w.net.recipes[key].alternate:return "Select an alternate method"
+	if w.net.recipes[key].get("expedition",false):return "Analyse the expedition probe in Finds"
 	if w.net.learned.has(key):return "Method already known"
+	var hold:=research_hold(w)
+	if hold:return hold
 	if benches(w).is_empty():return "Requires an analysis bench in this room"
 	var source:=locate_instrument(w)
 	if not _consume(w,source):return "Bring a scientific instrument to this lab"
@@ -197,11 +214,14 @@ func credit_limit(w:Node)->int:
 	# complete the full methods catalogue.
 	var count:=0
 	for recipe in w.net.recipes.values():
-		if recipe.alternate:count+=1
+		if recipe.alternate and not recipe.get("expedition",false):count+=1
 	return CATEGORIES.instrument-count
 
 func confirm_study(w:Node,key:String)->String:
 	if not w.net.learned.has(key) or not w.net.recipes.get(key,{}).get("alternate",false):return "Analyse this method first"
+	if w.net.recipes[key].get("expedition",false):return "Expedition probes cannot be studied twice"
+	var hold:=research_hold(w)
+	if hold:return hold
 	if credits.size()>=credit_limit(w):return "Reserve remaining instruments for new methods"
 	var source:=locate_instrument(w)
 	if not _consume(w,source):return "Bring a scientific instrument to this lab"
@@ -254,9 +274,13 @@ func chart(w:Node,item:String)->String:
 	return ""
 
 static func _register(taken:Dictionary,seen:Dictionary,serial:Variant,item:Variant)->bool:
-	if not serial is String or not item is String or item not in CATEGORIES:return false
-	var number:=int(serial.get_slice("_",1))
-	if number<0 or number>=CATEGORIES[item] or serial!="%s_%03d"%[item,number]:return false
+	if not serial is String or not item is String:return false
+	if item in Investigations.SITES:
+		if serial!=Investigations.SITES[item].id:return false
+	else:
+		if item not in CATEGORIES:return false
+		var number:=int(serial.get_slice("_",1))
+		if number<0 or number>=CATEGORIES[item] or serial!="%s_%03d"%[item,number]:return false
 	if seen.has(serial) or not is_same(taken.get(serial),1):return false
 	seen[serial]=true
 	return true
@@ -264,7 +288,8 @@ static func _register(taken:Dictionary,seen:Dictionary,serial:Variant,item:Varia
 static func valid(state:Dictionary)->bool:
 	if not state.get("ops",{}) is Dictionary:return false
 	var ops:Dictionary=state.get("ops",{})
-	if not ops.has("collection"):return true
+	if not state.get("freight",{}) is Dictionary or Investigations.untracked(state.get("freight",{}).get("cargo",{})):return false
+	if not ops.has("collection"):return Investigations.legacy(state)
 	if not ops.collection is Dictionary or not ops.get("fragments") is Dictionary or not ops.get("part_ids") is Dictionary:return false
 	var data:Dictionary=ops.collection
 	for key in ["drawers","studies","credits","surveys","notes"]:
@@ -276,7 +301,7 @@ static func valid(state:Dictionary)->bool:
 	if not state.industry.get("machines") is Dictionary or not state.industry.get("learned") is Dictionary:return false
 	if _methods.is_empty():
 		for recipe in Catalog.new().recipes.values():
-			if recipe.alternate:_methods[recipe.id]=true
+			if recipe.alternate and not recipe.get("expedition",false):_methods[recipe.id]=true
 	if data.credits.size()>CATEGORIES.instrument-_methods.size():return false
 	var seen:={}
 	var counts:={}
@@ -285,8 +310,19 @@ static func valid(state:Dictionary)->bool:
 		var item:Variant=ops.fragments[serial]
 		if not _register(taken,seen,serial,item):return false
 		counts[item]=counts.get(item,0)+1
-	for key in CATEGORIES:
+	var finds:=CATEGORIES.keys()+Investigations.SITES.keys()
+	for key in finds:
 		if counts.get(key,0)!=state.pilot.cargo.get(key,0):return false
+	for cache in state.get("caches",{}).values():
+		if not cache is Dictionary or not cache.get("specimens",{}) is Dictionary:return false
+		if not cache.get("stock",{}) is Dictionary:return false
+		var grouped:={}
+		for serial in cache.get("specimens",{}):
+			var item=cache.specimens[serial]
+			if not cache.get("rescue",false) or not _register(taken,seen,serial,item):return false
+			grouped[item]=grouped.get(item,0)+1
+		for key in finds:
+			if grouped.get(key,0)!=cache.get("stock",{}).get(key,0):return false
 	for id in data.drawers:
 		if not id is int or not state.construction.sites.get(id) is Dictionary:return false
 		if state.construction.sites.get(id,{}).get("kind") not in ["lab","workshop"]:return false
@@ -308,6 +344,7 @@ static func valid(state:Dictionary)->bool:
 	for id in state.industry.machines:
 		if not state.industry.machines[id] is Dictionary:return false
 		var m:Dictionary=state.industry.machines[id]
+		if Investigations.untracked(m.get("stock",{})) or Investigations.untracked(m.get("batch",{})):return false
 		if not Network.valid_recovery(m):return false
 		if (m.get("boost",0) or m.get("recovery",0)) and not ops.part_ids.has(id):return false
 	var studied:={}
@@ -334,7 +371,8 @@ static func valid(state:Dictionary)->bool:
 		if id.get_slice("_",0) not in CATEGORIES or id in seen:continue
 		if not _signal_id(id) or not id.begins_with("instrument_") or not is_same(taken[id],1):return false
 		legacy+=1
-	if legacy+studied.size()>state.industry.learned.size():return false
+	if not Investigations.valid(data,taken,seen,state.industry.learned):return false
+	if legacy+studied.size()>state.industry.learned.size()-data.get("evidence",{}).size():return false
 	return data.surveys.size()<=data.credits.size()
 
 static func _signal_id(serial:Variant)->bool:

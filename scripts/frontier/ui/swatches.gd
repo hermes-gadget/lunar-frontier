@@ -52,7 +52,9 @@ const INDEX:={
 	"transfer":220,"truss":221,"tube":222,"turbine":223,"turbopump":224,
 	"umbilical":225,"vacuum_foil":226,"vacuum_jacket":227,"valves":228,"wafer":229,
 	"water":230,"wick":231,"winding":232,"wire":233,"zirconia":234,
-	"zirconium":235,
+	"zirconium":235,"frost":236,"oxy_housing":237,"warm_water":238,"tank_mk2":239,
+	"tank_mk3":240,"ration":241,"produce":242,"meal":243,"life_kit":244,
+	"spent_kit":245,"morrow_probe":246,"sable_probe":247,"mineral_fines":248,
 }
 
 static func draw(canvas:Control,key:String,box:Rect2)->void:

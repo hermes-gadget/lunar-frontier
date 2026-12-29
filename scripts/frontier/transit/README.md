@@ -10,6 +10,10 @@ In **Field desk → Freight**, pick a stop and choose **New service**. Both ends
 
 Use **Schedule** to pause, change the headway or set a minimum shipment. **Recall** brings undelivered cargo home even when a receiver is full. Retirement refunds the paid vehicle and track construction materials at origin after all vehicles and passengers return.
 
+For Terns and freight trains, set the outward and return minimums and wait limits independently. A powered vehicle starts its wait when the timetable permits loading. At the limit it can take a partial load. Without a limit the vehicle waits for the outward minimum, then skips a short return pickup to get home. **Dispatch priority** breaks ties for unbooked cargo and receiving space.
+
+Choose **Receiving storage** or **Home storage** to reserve space at one depot or tank. Schedule edits apply to new pickups. Use **Redirect booked loads** to let vehicles already carrying cargo unload at any compatible powered store in the receiving yard. During a shelter order, deliveries can still arrive and vehicles can return empty. **Freight meter** counts unloaded goods for throughput and actual departures for load percentage.
+
 ## Flying urgent cargo
 
 Commissioning shows the prep power, flight duration and available fuel against the amount needed for a full load. The actual fuel order depends on the measured payload and the arc. Each pair contains one 4 kg parcel of liquid oxygen and one 0.5 kg parcel of liquid hydrogen. The origin supplies the electricity and both liquids before takeoff. Lower **Schedule → Launch feed** if the local grid sheds loads during conditioning.
@@ -31,6 +35,6 @@ The first surveyed route sets the exchange's or station's lane bearing. A bend p
 Headless staging and daylight inspection use the same test scene. The second command needs a display and captures one image per station type with the Low profile.
 
 ```sh
-tools/check.sh frontier/transit frontier/transit_view
+tools/check.sh frontier/transit frontier/transit_view frontier/freight_policy frontier/return_freight
 tools/lf --resolution 1040x620 --fixed-fps 30 -s tests/frontier/transit_view.gd -- --frames=/tmp/lf-transit-frames
 ```

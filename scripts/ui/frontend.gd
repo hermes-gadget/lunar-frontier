@@ -15,7 +15,7 @@ const PAUSE := {"resume":"Resume","save":"Save game","load":"Load game",
 const CONFIRM := {
 	"quit":["Leave Lunar Frontier?","Any progress since your last save will be lost.","Quit"],
 	"title":["Return to the title?","Any progress since your last save will be lost.","Return to title"],
-	"rescue":["Call emergency recovery?","Return to shelter or the landing site. Lose 5 minutes and leave ordinary cargo in a marked cache.","Recover suit"]
+	"rescue":["Call emergency recovery?","Leave your entire pack in a marked case. Return with 50 health and 15 minutes of air.","Recover suit"]
 }
 signal command(id: String, argument: String)
 
@@ -47,6 +47,8 @@ var load_label := ""
 var readout := ""
 var reduction := false
 var build_version := ""
+var allow_rescue:=true
+var incident:Dictionary={}
 
 
 func setup(ctl: Inputs, mix: Audio, files: Archive) -> void:
@@ -71,6 +73,7 @@ func show_home(paused := false, at := 0) -> void:
 		var late:=Landing.Programme.Career.ERAS.find(recent.get("order",""))>=7
 		art=load(HARRIER if late else HEARTH)
 	_tabs = (PAUSE.keys() if paused else FRONT.keys())
+	if paused and not allow_rescue:_tabs.erase("rescue")
 	if latest.is_empty():
 		_tabs.erase("continue")
 		_tabs.erase("load")
@@ -79,6 +82,19 @@ func show_home(paused := false, at := 0) -> void:
 	visible=true
 	clear_page(clampi(at,0,_tabs.size()-1))
 
+
+func show_incident(info:Dictionary)->void:
+	incident=info.duplicate()
+	page="incident"
+	parent_page="pause"
+	_confirm_type=""
+	district=incident.district
+	world_seed=incident.seed
+	_tabs=["restart","title"] if incident.fatal else ["resume"]
+	message=""
+	preview_delay=0.
+	visible=true
+	clear_page(0)
 
 func open_sheet(which: String) -> void:
 	if which!="district":
@@ -228,6 +244,11 @@ func accept(target := "", _point := Vector2.ZERO) -> void:
 	var item: String = _tabs[selected] if target.is_empty() else target
 	if item=="back": back(); return
 	effect("submit")
+	if page=="incident":
+		if item=="restart" and incident.fatal:command.emit("start","campaign")
+		elif item=="title" and incident.fatal:command.emit("title","")
+		elif item=="resume" and not incident.fatal:command.emit("resume","")
+		return
 	if page in ["load","save"]:
 		if selected>=_entries.size(): return
 		# Pin digital targets and retries. A passive pointer may still
@@ -235,7 +256,7 @@ func accept(target := "", _point := Vector2.ZERO) -> void:
 		_slot_pinned=true
 		var save := _entries[selected]
 		if page=="load" and not save.valid:
-			tip("This colony has no readable checkpoint.")
+			tip("Expedition ended before Hearth was proven." if save.get("ended",false) else "This colony has no readable checkpoint.")
 			return
 		if (page=="save" and save.exists) or (page=="load" and parent_page=="pause"):
 			_ask(page,save.key)
@@ -263,6 +284,10 @@ func accept(target := "", _point := Vector2.ZERO) -> void:
 
 func back() -> void:
 	if page=="loading": return
+	if page=="incident":
+		if incident.fatal:choose(1)
+		else:command.emit("resume","")
+		return
 	effect("back")
 	if not _confirm_type.is_empty():
 		_confirm_type=""
@@ -284,6 +309,9 @@ func _draw() -> void:
 	if page.is_empty() or not archive:return
 	layout(Vector2(1320.,890.))
 	areas.clear()
+	if page=="incident":
+		Landing.incident(self)
+		return
 	if page=="loading":
 		Landing.loading(self)
 		return

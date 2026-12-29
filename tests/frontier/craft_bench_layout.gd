@@ -9,6 +9,7 @@ func exercise():
 		finish()
 		return
 	w=shell.world
+	w.survival.select_project("hearth")
 	var b=w.book
 	b.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	b.size=Vector2(1920.,1080.)
@@ -53,6 +54,10 @@ func exercise():
 	verify(b.cap_texts.any(func(t):return t.s==receipt),"Actual payout appears in the receipt")
 	verify(find_box("apply").has_area() and not find_box("ingredient/field_seal/basalt").has_area()
 		and not find_box("ten_more").has_area(),"Pending receipt owns the action lane")
+	w.ops.receipt.completed=w.elapsed-131.
+	b.rebuild()
+	await wait(4)
+	verify(b.cap_texts.any(func(t):return t.s.contains("Last batch") and t.s.contains("2 min ago")),"Old payouts are distinct from new pack arrivals")
 	finish()
 
 func _check_scan_controls(label:String)->void:

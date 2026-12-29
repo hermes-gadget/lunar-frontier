@@ -253,7 +253,7 @@ static func slots(b)->void:
 		var button:=Rect2(cells.end+Vector2(-472.,23.),Vector2(472.,70.))
 		b.area(button,slot.key,chosen)
 		F.primary(b,button,caption,slot.key,"A" if b.inputs.pad else "Enter")
-	else:b.copy(Vector2(cells.end.x,p.y),"No readable checkpoint",25,D.RED,b.strong,1.)
+	else:b.copy(Vector2(cells.end.x,p.y),"Expedition ended" if slot.get("ended",false) else "No readable checkpoint",25,D.RED,b.strong,1.)
 
 static func _column(width:float,i:int)->float:
 	return floorf(25.+(width-46.)*[0.,.198,.44,.694,.844][i])
@@ -275,7 +275,7 @@ static func _row(b,r:Rect2,slot:Dictionary,active:bool)->void:
 	if backup:b.copy(name+Vector2.DOWN*18.,"Backup",22,D.RED,b.strong)
 	if not slot.valid:
 		F.mark(b,"warning" if slot.exists else "deposit",p+Vector2.RIGHT*16.,33.,D.RED if slot.exists else D.NOTE)
-		b.copy(p+Vector2.RIGHT*49.,"Unreadable file" if slot.exists else "Empty",25,D.RED if slot.exists else D.NOTE)
+		b.copy(p+Vector2.RIGHT*49.,"Expedition ended" if slot.get("ended",false) else "Unreadable file" if slot.exists else "Empty",25,D.RED if slot.exists else D.NOTE)
 		return
 	D.fit(b,p,slot.sector,26,x[2]-x[1]-16.,D.INK,b.strong)
 	var era:=Programme.Career.ERAS.find(slot.order)
@@ -328,3 +328,37 @@ static func _sector(b,r:Rect2,name:String)->void:
 		var tick:=bar+Vector2.RIGHT*scale*i*.5
 		b.line(tick-Vector2.DOWN*6.,tick+Vector2.DOWN*6.,D.PAPER,2.)
 	b.copy(bar+Vector2.RIGHT*(scale+15.),"2 km",20,D.LIGHT,b.strong)
+
+static func incident(b)->void:
+	var d:Dictionary=b.incident
+	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color("080e13d9"))
+	var frame:=F.frame(b,Vector2(1120,682))
+	b.draw_rect(frame,F.RECESS)
+	b.draw_rect(Rect2(frame.position,Vector2(11,frame.size.y)),F.SAFETY)
+	var origin:=frame.position+Vector2(62,63)
+	var width:=frame.size.x-124.
+	var title:="You died without a Hearth" if d.fatal else "Emergency return"
+	b.copy(origin,"EVA    /    "+("EXPEDITION ENDED" if d.fatal else "INCIDENT  %02d"%d.count),24,F.SAFETY,b.strong)
+	D.fit(b,origin+Vector2(0,80),title,71,width,D.LIGHT,D.TITLE)
+	D.fit(b,origin+Vector2(0,148),d.cause+"    /    "+d.sector,31,width,D.PAPER,b.strong)
+	D.rule(b,origin+Vector2.DOWN*192.,width,D.STEEL)
+	var note:String
+	if d.fatal:
+		note="No home had passed the oxygen and backup power tests. This expedition has ended. A new landing uses the same terrain and fresh supplies."
+		if not d.stored:note="This run ended. The archive could not record the result. Check your save folder and available disk space."
+	else:
+		note=d.destination+"    /    50 health    /    15 min of oxygen."
+		if d.case:note+="  Your pack is in marked recovery case %03d. Open the map to locate it."%d.case
+		else:note+="  Your pack was empty."
+	b.paragraph(origin+Vector2.DOWN*234.,note,30,width,D.PAPER,null,1.28)
+	var p:=origin+Vector2.DOWN*395.
+	for pair in [["ELAPSED",b.Archive.duration(d.seconds)],["DISTANCE","%.2f km"%(d.travel*.001)],["SURVEY",str(d.seed)]]:
+		b.copy(p,pair[0],21,D.SILVER,b.strong)
+		b.copy(p+Vector2.DOWN*46.,pair[1],35,D.LIGHT,D.TITLE)
+		p.x+=width/3.
+	var bar:=Rect2(origin.x,frame.end.y-124.,width,73.)
+	var main:=Rect2(bar.position,Vector2(width*.55,73.))
+	b.area(main,b._tabs[0],0)
+	F.primary(b,main,"Land again" if d.fatal else "Return to work",b._tabs[0],"A" if b.inputs.pad else "Enter")
+	if d.fatal:
+		F.action(b,Rect2(bar.position+Vector2.RIGHT*(width*.59),Vector2(width*.41,73.)),"Return to title","title","")

@@ -1,0 +1,286 @@
+extends "res://tests/frontier/first_light.gd"
+## Isolated instrument fixture. No campaign sequence, stock grants or saves.
+## Capture the real deferred canvas draws, including the atlas and field book.
+var w:Node
+var v:Control
+
+func frame()->String:
+	v.queue_redraw()
+	await process_frame
+	await process_frame
+	var words:=PackedStringArray()
+	for entry in v.cap_texts:words.append(entry.s)
+	return " ".join(words)
+
+func capture(label:String):
+	if not images or frames=="" or label=="00-title":return
+	RenderingServer.render_loop_enabled=true
+	await super.capture(label)
+	RenderingServer.render_loop_enabled=false
+
+func check_strip(page:Control,label:String)->void:
+	verify(v.z_index>page.z_index and v.mouse_filter==Control.MOUSE_FILTER_IGNORE and v.focus_mode==Control.FOCUS_NONE,label+" paint only")
+	if not verify(v._windows.size()==1 and v.cap_texts.size()==2,label+" one warning with one action"):return
+	var box:Rect2=v._windows[0]
+	verify(Rect2(Vector2.ZERO,v.span).encloses(box),label+" within view")
+	for entry in v.cap_texts:
+		verify(entry.x>=box.position.x and entry.x+entry.w<=box.end.x+1. and entry.y<box.end.y,label+" text fits "+entry.s)
+		verify(entry.px*root.size.y/v.span.y>=11.,label+" physical letter size "+entry.s)
+	if page==w.wheel:return
+	var scaled:=Rect2(box.position*v.units,box.size*v.units)
+	verify(not page.areas.is_empty(),label+" live controls")
+	for area in page.areas:
+		var hit:=Rect2(area.rect.position*page.units,area.rect.size*page.units)
+		verify(not hit.intersects(scaled),label+" clear of "+area.id)
+
+func pages(size:Vector2i,scale:float)->void:
+	root.size=size
+	for canvas in [w.book,w.map,w.wheel,v]:canvas.interface_scale=scale
+	var label:="%s-%d-%d-"%[shell.options.TIERS[shell.options.quality()],size.x,roundi(scale*100.)]
+	await wait(3)
+	w.pilot.reserve=42.
+	w.pilot.emergency=true
+	for page in ["desk","craft","build","inventory","reference","orders","grid"]:
+		w.book.open(page)
+		var text:=await frame()
+		verify("O₂ critical" in text and "00:42" in text and "Release reserve" in text,label+page+" live oxygen "+text)
+		check_strip(w.book,label+page)
+		if page=="reference" or (size.x==960 and page=="craft"):await capture(label+page)
+		w.book.close()
+	w.map.open()
+	await frame()
+	check_strip(w.map,label+"atlas")
+	await capture(label+"atlas")
+	w.map.open_journal()
+	await frame()
+	check_strip(w.map,label+"journal")
+	w.map.back()
+	if w.map.visible:w.map.back()
+	w.wheel.begin(false)
+	await frame()
+	check_strip(w.wheel,label+"wheel")
+	if size.x==960:await capture(label+"wheel")
+	w.wheel.dismiss()
+	v.minimal=true
+	var text:=await frame()
+	verify("O₂ critical" in text and v._windows.size()==1,label+" minimal visor keeps the urgent action")
+	v.minimal=false
+	w.pilot.emergency=false
+	w.pilot.reserve=900.
+
+func oxygen()->void:
+	var p=w.pilot
+	var s=w.survival
+	w.book.open("reference")
+	var before:float=w.elapsed
+	p.reserve=270.03
+	await wait(11)
+	verify(w.elapsed>before and p.reserve<270.,"Book keeps the colony clock and suit live")
+	w.set_physics_process(false)
+	var text:=await frame()
+	verify("Low oxygen" in text and "oxygen station" in text,"30% reserve in manual")
+	w.report("Assembly completed","Routine notice")
+	v.radio("Routine transmission")
+	v.read_survey()
+	var selected:int=w.book.selected
+	shell._pause()
+	await wait(2)
+	verify(paused and not v.is_visible_in_tree(),"No warning above Pause")
+	shell._resume()
+	text=await frame()
+	verify("Low oxygen" in text and not "Routine" in text and w.book.visible and w.book.selected==selected,"Resume to the same page and warning")
+	p.reserve=135.
+	p.sprinting=true
+	text=await frame()
+	verify("Oxygen 15%" in text and "01:08" in text,"15% warning uses the live sprint rate")
+	p.sprinting=false
+	p.reserve=.1
+	s.vitals(1.1,false)
+	text=await frame()
+	verify(text.count("No oxygen")==1 and "Health 99 ↓" in text and "Reach air" in text,"Loss of health supersedes the countdown "+text)
+	s.vitals(6.,false)
+	text=await frame()
+	verify("Health 89 ↓" in text and v.headline=="Assembly completed","Damage updates without replacing routine notices")
+	await capture("deprivation")
+	w.book.close()
+	text=await frame()
+	verify(text.count("No oxygen")==1 and not "NO AIR" in text and "Health 89 ↓" in text,"Single live field alarm")
+	await capture("field")
+	v.minimal=true
+	s.station=1
+	verify((await frame()).is_empty(),"A connected hose stops deprivation")
+	s.station=0
+	w.actor.comfortable=true
+	verify((await frame()).is_empty(),"No exposure in a breathable room")
+	w.actor.comfortable=false
+	w.unlimited=true
+	verify((await frame()).is_empty(),"Unlimited mode has no suit alarm")
+	w.unlimited=false
+	p.emergency=true
+	s.use_reserve()
+	verify((await frame()).is_empty(),"Manual reserve clears the alarm immediately")
+	p.health=100.
+	p.reserve=900.
+	w.return_walk.safe=true
+	w.return_walk.urgent=true
+	w.return_walk.valve=true
+	verify("Reach the valve" in await frame(),"Bad return margin before the percentage alarm")
+	w.return_walk.update(w,true)
+
+func valve()->void:
+	var pos:Vector3=w.actor.position
+	var frost:Dictionary=w.geo.nearest("frost",pos,1,"frost").front()
+	var site:Dictionary=w.works.snap("oxy_station",frost.pos,0,false,0)
+	var id:int=w.works._install(site)
+	w.on_constructed([id])
+	w.works.step(10.)
+	w.pilot.reserve=24.
+	w.book.open("life",{"id":id})
+	verify("Reach the valve" in await frame(),"Remote panel cannot connect a hose")
+	var valve_pos:Vector3=w.net_view.valve_at(id)
+	if not valve_pos.is_finite():valve_pos=frost.pos+Vector3.UP
+	w.actor.warp(valve_pos+Vector3.BACK)
+	w.return_walk.update(w,true)
+	w.book.rebuild()
+	var text:=await frame()
+	verify("Connect suit" in text and "Reach the valve" not in text,"Reachable valve follows the panel action")
+	check_strip(w.book,"Station")
+	await capture("station")
+	w.book.close()
+	w._target=id
+	w.prompt=w.controls.hint("use")+"   Connect suit"
+	w.pilot.pin={"id":-201,"name":"Other home","pos":pos}
+	w.focus={"id":"sample-305","kind":"sample","item":"ore","pos":pos+Vector3.RIGHT}
+	var pin:Dictionary=w.pilot.pin.duplicate()
+	var focus:Dictionary=w.focus.duplicate()
+	v.duration=0.
+	text=await frame()
+	verify(text.count("Connect suit")==1 and "Other home" not in text and "Turn " not in text,"Keep the valve dial clear of unrelated bearings")
+	w.book.open("life",{"id":id})
+	w.book.invoke("couple",false)
+	w.book.close()
+	w._target=0
+	w.prompt=""
+	w.survival.prepare({},true)
+	w.net.step(.5)
+	w.survival.supplied({})
+	w.survival.vitals(.5,false)
+	text=await frame()
+	verify(w.survival.station==id and w.pilot.reserve>24. and "O₂ connected" in text,"A real hand fill takes over the visor")
+	verify(not v.exposure.active and "Valve   ~" not in text and "Other home" not in text,"No return cue or unrelated pin while filling")
+	w.book.open("life",{"id":id})
+	verify((await frame()).is_empty() and w.book.current().verb=="Disconnect","Filling panel stays clear")
+	await capture("filling")
+	w.survival.disconnect_suit()
+	w.book.rebuild()
+	verify("Connect suit" in await frame(),"Early disconnect restores the available action")
+	w.book.close()
+	w.actor.warp(pos)
+	w.pilot.reserve=900.
+	w.return_walk.update(w,true)
+	text=await frame()
+	verify("Other home" in text and w.pilot.pin==pin and w.focus==focus,"Disconnect restores bearings without changing pin or focus")
+	w.pilot.pin={}
+	w.focus={}
+
+func hazards()->void:
+	v.minimal=true
+	var s=w.survival
+	var pos:Vector3=w.actor.position
+	var press:int=w.works._install({"kind":"press","pos":pos+Vector3.RIGHT*26.,"yaw":0,"color":0})
+	w.net.machines[press].heat=81.
+	w.actor.warp(w.net.machines[press].pos+Vector3.UP)
+	s.vitals(.5,false)
+	var text:=await frame()
+	verify("Hot surface" in text and "Move clear" in text and "Health" not in text,"Contact warns before injury")
+	for i in 4:s.vitals(.5,false)
+	text=await frame()
+	verify("Health 98 ↓" in text,"Ongoing contact shows actual health")
+	w.pilot.reserve=0.
+	text=await frame()
+	verify("No oxygen" in text and "Heat" in text and text.count("Health")==1,"Combined exposure has one health reading")
+	w.actor.warp(pos)
+	w.pilot.reserve=900.
+	s.vitals(.5,false)
+	verify((await frame()).is_empty(),"Moving clear removes contact alarm")
+	s.converted=true
+	s.grace=1800.5
+	s.active_time(1.)
+	v.notify("Routine","Details")
+	v.read_survey()
+	verify("Migration protection  30:00" in await frame(),"Migration warning survives a routine message and scan dismissal")
+	v.exposure.tick(11.)
+	verify((await frame()).is_empty(),"Early checkpoint clears")
+	s.grace=120.
+	verify("02:00" in await frame(),"Final two minutes remain visible")
+	s.active_time(120.)
+	verify("Protection ended" in await frame(),"Expiry makes loss of respawn explicit")
+	s.protected_home=true
+	verify((await frame()).is_empty(),"Home proof clears the warning")
+
+func districts()->void:
+	var d=w.districts
+	var home:int=w.works._install({"kind":"hearth","pos":w.actor.position+Vector3.RIGHT*51.,"yaw":0,"color":0})
+	d.admit(0,home)
+	var h:Dictionary=d.homes[home]
+	h.credit=1800.
+	d._alarm(home,1)
+	w.book.open("inventory")
+	verify("Kits 30:00" in await frame(),"First kit threshold reaches the open Pack")
+	h.credit=600.
+	d._alarm(home,2)
+	v.exposure.tick(20.)
+	verify("Kits 10:00" in await frame(),"Low supply remains visible")
+	h.air_stop=true
+	verify("Restore water and power" in await frame(),"District oxygen outage")
+	h.refuge=true
+	h.air_stop=false
+	h.credit=0.
+	d._alarm(home,3)
+	var text:=await frame()
+	verify("Hearth" in text and "restart" in text,"Shelter identifies the affected home and restart action")
+	w.survival.protected_home=false
+	w.survival.grace=115.
+	w.pilot.reserve=0.
+	w.pilot.emergency=true
+	w.survival._heat_delay=3.
+	w.book.close()
+	w.map.open()
+	text=await frame()
+	verify("No oxygen" in text and "Heat" in text and "Shelter" in text and "01:55" in text,"Concurrent alerts preserve the urgent action and both colony warnings")
+	check_strip(w.map,"Concurrent alerts")
+	await capture("concurrent")
+	w.map.back()
+	w.book.open("inventory")
+	w.survival.protected_home=true
+	w.pilot.reserve=900.
+	w.survival._heat_delay=0.
+	h.refuge=false
+	h.alarm=0
+	verify((await frame()).is_empty(),"Restored watch clears the warning")
+	w.book.close()
+
+func exercise():
+	RenderingServer.render_loop_enabled=false
+	await cold()
+	shell.options.data.autosave=0
+	shell.menu.world_seed=48211
+	shell._start("campaign")
+	if not await settle():finish();return
+	w=shell.world
+	v=w.visor
+	w._descend(w.descent)
+	v.capturing=true
+	await oxygen()
+	await pages(Vector2i(960,540),1.)
+	await pages(Vector2i(960,540),1.25)
+	await valve()
+	if images:
+		shell.options.set_preset(2)
+		shell.options.render(root)
+		shell.options.world_effects(w)
+		await pages(Vector2i(960,540),1.25)
+	await pages(Vector2i(1920,1080),1.25)
+	await hazards()
+	await districts()
+	finish()

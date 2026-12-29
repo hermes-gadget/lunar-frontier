@@ -349,6 +349,7 @@ def part_model(part):
     # have a white outer sleeve and a square protective transport frame.
     fluids = {
         "water": BLUE,
+        "warm_water": ORANGE,
         "brine": TEAL,
         "oxygen": CYAN,
         "hydrogen": MAUVE,
@@ -365,6 +366,112 @@ def part_model(part):
     gas = part.removeprefix("bottled_")
     if gas in fluids:
         bottle(fluids[gas], 1.9 if gas.endswith("_liquid") else 1.45, gas != part)
+    elif part == "mineral_fines":
+        # Gold flecks among the ochre smelter residue, in a tray with a folded lip.
+        grit(TAN, GOLD)
+        for x in [-0.95, 0.95]:
+            box((x, -0.027, -0.07), (0.19, 0.512, 0.227), SILVER)
+            box((x, -0.027, 0.044), (0.075, 0.368, 0.022), GRAPH)
+    elif part == "frost":
+        # Flat, ice-cemented regolith with a cut through the bright seam.
+        for i in range(5):
+            p = (0.15 * math.cos(1.6 * i), 0.11 * math.sin(1.6 * i), i * 0.115)
+            drum(p, 0.96 - i * 0.064, 0.15, [GRAPH, SILVER, CYAN, WHITE, STEEL][i], sides=7)
+        for i in range(5):
+            box((i * 0.206 - 0.423, -0.07, 0.62), (0.175, 0.64, 0.18), [WHITE, MINT, WHITE, CYAN, PEARL][i], 0.38, "X")
+    elif part == "oxy_housing":
+        box((0, 0, 0), (1.34, 0.93, 1.25), STEEL)
+        box((0, -0.045, 0), (1.29, 0.98, 1.21), WHITE)
+        box((0, -0.54, 0), (1.18, 0.09, 1.09), GRAPH)
+        drum((-0.18, -0.58, 0.13), 0.321, 0.106, SILVER, Y, hole=0.213)
+        drum((0.334, -0.588, -0.281), 0.16, 0.145, ORANGE, Y, hole=0.094)
+        for x in [-0.56, 0.56]:
+            for z in [-0.52, 0.52]:
+                drum((x, -0.596, z), 0.06, 0.08, COPPER, Y, sides=6)
+        for i in range(6):
+            box((i * 0.154 - 0.385, 0, 0.653), (0.068, 0.55, 0.08), GRAPH)
+        for z in [-0.2, 0.23]:
+            drum((0.722, 0, z), 0.139, 0.264, COPPER, X, hole=0.073)
+    elif part in {"tank_mk2", "tank_mk3"}:
+        triple = part == "tank_mk3"
+        col = CYAN if triple else ORANGE
+        for x in ([-0.513, 0, 0.513] if triple else [-0.268, 0.268]):
+            drum((x, 0, 0), 0.247, 1.37, WHITE)
+            drum((x, 0, 0.752), 0.245, 0.15, STEEL, top=0.103)
+            drum((x, 0, 0.87), 0.105, 0.18, col)
+            for z in [-0.602, 0.605]:
+                drum((x, 0, z), 0.263, 0.128, GRAPH)
+            drum((x, 0, 0.41), 0.256, 0.118, col)
+        width = 1.56 if triple else 1.09
+        for z in [-0.41, 0.23]:
+            box((0, -0.239, z), (width, 0.11, 0.118), DARK)
+            box((0, -0.30, z), (0.248, 0.048, 0.166), col)
+        drum((0, 0, 0.895), 0.07, width, COPPER, X)
+    elif part == "ration":
+        box((0, 0, 0), (1.22, 0.39, 1.74), GOLD)
+        box((0, -0.04, 0), (1.29, 0.38, 1.36), TEAL)
+        box((0, -0.04, 0.615), (1.31, 0.39, 0.112), ORANGE)
+        for z in [-0.914, 0.914]:
+            box((0, 0, z), (1.29, 0.096, 0.162), SILVER)
+            for i in range(15):
+                box((i * 0.08 - 0.56, -0.051, z), (0.035, 0.02, 0.114), GRAPH)
+        # Raised mess-kit emblem remains distinct from both the orange
+        # emergency cell and the medical cross on the treatment case.
+        for x in (-0.208, 0.212):
+            box((x, -0.255, -0.134), (0.106, 0.045, 0.586), WHITE)
+        box((-0.208, -0.255, 0.155), (0.312, 0.045, 0.128), WHITE)
+        for x in (-0.327, -0.208, -0.089):
+            box((x, -0.253, 0.319), (0.074, 0.047, 0.292), WHITE)
+        drum((0.212, -0.26, 0.286), 0.183, 0.055, WHITE, Y)
+        box((0, -0.236, -0.548), (0.875, 0.023, 0.049), GOLD)
+    elif part in {"produce", "meal"}:
+        if part == "meal":
+            drum((0, 0, -0.252), 0.607, 0.49, PEARL, top=0.918)
+            ring((0, 0, 0), 0.916, 0.047, GRAPH)
+            drum((0, 0, 0.014), 0.843, 0.064, ORANGE)
+            for i in range(10):
+                a = 2.39996 * i
+                r = 0.21 * math.sqrt(i)
+                drum((math.cos(a) * r, math.sin(a) * r, 0.089), 0.137, 0.09, [GREEN, WHITE, TAN][i % 3], sides=7)
+            drum((1.074, 0, -0.16), 0.04, 1.61, SILVER, Y)
+            drum((1.074, -0.759, -0.159), 0.168, 0.047, SILVER)
+        else:
+            for i, c in enumerate([(-0.35, -0.27, 0), (0.336, -0.253, 0.12), (-0.09, 0.16, 0.36)]):
+                pos = Vector(c)
+                drum(pos, 0.301, 0.23, RUBY, top=0.329, sides=12)
+                drum(pos - Z * 0.22, 0.118, 0.214, WHITE, top=0.302, sides=12)
+                drum(pos + Z * 0.194, 0.323, 0.169, RED, top=0.14, sides=12)
+                for j in range(4):
+                    d = X * math.cos(i + 1.6 * j) + Y * math.sin(i + 1.6 * j)
+                    beam(pos + Z * 0.215, pos + 0.18 * d + 0.512 * Z, 0.051, GREEN)
+                    box(pos + 0.307 * d + 0.59 * Z, (0.201, 0.088, 0.547), GREEN if j % 2 else MINT, 0.55, Vector((-d.y, d.x, 0.0)))
+    elif part in {"life_kit", "spent_kit"}:
+        fresh = part == "life_kit"
+        col = MINT if fresh else ORANGE
+        crate(col, WHITE if fresh else GRAPH, 1.752, 1.017, 1.073)
+        for x in [-0.404, 0, 0.404]:
+            drum((x, -0.617, 0.271), 0.163, 0.225, STEEL, Y)
+            drum((x, -0.738, 0.271), 0.124, 0.033, col if fresh else DARK, Y)
+        for z in [-0.33, -0.216]:
+            box((0, -0.543, z), (0.85, 0.04, 0.056), DARK if fresh else STEEL)
+    elif part in {"morrow_probe", "sable_probe"}:
+        radar = part == "morrow_probe"
+        col = ORANGE if radar else TEAL
+        box((0, 0, -0.24), (0.919, 0.885, 1.12), GRAPH)
+        for sign in [-1, 1]:
+            box((sign * 0.485, 0, -0.23), (0.113, 0.97, 1.19), PEARL)
+            drum((0.436 * sign, 0, -0.24), 0.048, 1.12, COPPER, Y)
+        box((0, -0.45, -0.37), (0.81, 0.119, 0.223), col)
+        label((0, -0.46, -0.63), 0.52, WHITE)
+        drum((0, 0, 0.47), 0.26, 0.27, STEEL)
+        if radar:
+            drum((0, 0, 0.735), 0.223, 0.347, PEARL, top=0.821)
+            ring((0, 0, 0.917), 0.808, 0.058, col)
+            drum((0, 0, 0.977), 0.089, 0.407, GRAPH)
+        else:
+            drum((0, 0, 0.711), 0.474, 1.1, col, Y)
+            ring((0, -0.566, 0.711), 0.393, 0.074, WHITE, Y)
+            drum((0, -0.568, 0.711), 0.323, 0.099, GLASS, Y)
     elif part == "frame":
         for dz in [0, 0.37]:
             for dy in [-0.55, 0.55]:
@@ -994,6 +1101,7 @@ suspension tank tanker thermocouple throat tiles titanium toolkit tps
 tracker tracking_kit traction transceiver transfer truss tube turbine turbopump
 umbilical vacuum_foil vacuum_jacket valves wafer water wick winding wire
 zirconia zirconium
+frost oxy_housing warm_water tank_mk2 tank_mk3 ration produce meal life_kit spent_kit morrow_probe sable_probe mineral_fines
 """.split()
 
 if PLATE:

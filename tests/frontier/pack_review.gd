@@ -58,8 +58,9 @@ func _pack_review()->void:
 	b.secondary()
 	verify(w.pilot.cargo.wire==2,"Fresh pair drops exactly one")
 	w.pilot.charge=1.
-	w.pilot.reserve=1200.
+	w.pilot.reserve=w.pilot.capacity()
 	w.pilot.cargo.erase("cartridge")
+	w.pilot.cargo.erase("oxygen_pack")
 	b.change_tab(1)
 	verify(b.current().id=="cell" and b.current().disabled,"Full battery stays focusable")
 	w.pilot.charge=.5
@@ -68,7 +69,10 @@ func _pack_review()->void:
 	b.accept()
 	verify(not w.pilot.cargo.has("cell") and b.current().disabled,"Fit once and disable")
 	if not _pick("gas"):return
-	verify(b.current().disabled,"Missing cartridge stays focusable")
+	verify(b.current().verb=="Find air" and not b.current().get("disabled",false),"A gas cartridge is not suit air. Offer a safe source instead")
+	var reserve:float=w.pilot.reserve
+	b.accept()
+	verify(not b.visible and w.pilot.reserve==reserve and w.pilot.preferred=="frost","Scan for shallow ice without spending or filling")
 	b.close()
 
 func _transfer_review(depot:int)->void:

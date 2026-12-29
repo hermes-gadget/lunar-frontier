@@ -67,6 +67,19 @@ static func _gather(b,r:Rect2)->void:
 	A.caption(b,A.at(r,.79,.34)-Vector2.DOWN*24.,"Hand sample",r.size.x*.39,D.RED)
 
 static func _breath(b,r:Rect2,step:int)->void:
+	if b.w.Job.opening(b.w) and b.w.Job.project(b.w)=="oxy_station":
+		var order:Dictionary=b.w.Job.station_plan(b.w)
+		if step==0:
+			_gather(b,r.grow_individual(0,0,-r.size.x*.53,0))
+			_goods(b,r.grow_individual(-r.size.x*.52,0,0,0),"Gather for a station",order.missing)
+		elif step==1:
+			var runs:={}
+			for key in order.runs:
+				var part:String=b.w.net.recipes[key].outputs.keys()[0]
+				runs[part]=order.runs[key]
+			_recipe_sheet(b,r,runs)
+		else:A.sequence(b,r,[["piece","oxy_station","Station"],["mark","pipe","Water hose"],["piece","hearth","Hearth"]])
+		return
 	var quote:=bill(b.w)
 	if step==1:
 		_recipe_sheet(b,r,quote.runs)
@@ -85,7 +98,7 @@ static func _mineral(b)->String:
 	return b.context.get("settings",{}).get("scan",b.w.pilot.preferred)
 
 static func industrial(b)->bool:
-	return not b.w.net.hand_mineable(_mineral(b))
+	return _mineral(b)=="frost" or not b.w.net.hand_mineable(_mineral(b))
 
 static func scanner_note(b,step:int,copy:String)->String:
 	if step==0:
@@ -93,6 +106,8 @@ static func scanner_note(b,step:int,copy:String)->String:
 		return "Put away tools (%s). Hold Survey (%s), choose with %s and release. Tap to repeat. Suit crafting keeps running."%[A.binding(b,"back"),A.binding(b,"survey"),select]
 	if not industrial(b):return copy
 	var key:=_mineral(b)
+	if key=="frost":
+		return "Follow the bearing to shallow ice. Place the oxygen station over the patch. Use its valve to refill and run a water hose to Hearth."
 	var machine:String=b.w.works.cards[b.w.net.extractor_for(key)].name
 	if step==1:return "Look for the seam symbol. You cannot gather this material by hand. A %s can extract it."%machine.to_lower()
 	if b.w.net.extractor_for(key)=="bore":
@@ -137,6 +152,9 @@ static func _scan(b,r:Rect2,step:int)->void:
 		A.arrow(b,wheel+Vector2.RIGHT*(radius+9.),p-Vector2.RIGHT*radius*.59)
 		A.item(b,material,p,radius*1.08)
 		A.caption(b,A.at(r,.735,.77),b.w.item(material),r.size.x*.38,D.INK,32)
+		return
+	if material=="frost":
+		A.sequence(b,r,[["mark","scanner","Find shallow ice"],["piece","oxy_station","Place station"],["mark","oxygen","Dock suit"]])
 		return
 	if step==1 and industrial(b):
 		_industrial_seam(b,r,material)
@@ -184,7 +202,10 @@ static func _reserve(b,r:Rect2,step:int)->void:
 		A.caption(b,A.at(r,.43,.25),"Return on foot",r.size.x*.37,D.GREEN,31)
 		A.symbol(b,"home",A.at(r,.828,.13),50.,D.NOTE)
 		return
-	var item:String=["cartridge","cell"][step]
+	if step==0:
+		A.sequence(b,r,[["piece","oxy_station","Oxygen station"],["mark","pipe","Water line"],["piece","hearth","Powered refill"]])
+		return
+	var item:="cell"
 	var icon:String=["oxygen","battery"][step]
 	var socket:=foot+h*([Vector2(-.155,-.629),Vector2(-.174,-.513)][step] as Vector2)
 	var center:=A.at(r,.703,.412)
@@ -284,6 +305,13 @@ static func draw(b,r:Rect2,id:String,step:int)->void:
 		"breath":_breath(b,r,step)
 		"scan":_scan(b,r,step)
 		"reserve":_reserve(b,r,step)
+		"gear":
+			var entries:Array=[
+				[["mark","helmet","15 min"],["item","tank_mk2","22 min 30 s"],["item","tank_mk3","30 min"]],
+				[["item","oxygen_pack","Suit cartridge"],["piece","oxy_station","Powered dock"],["mark","oxygen","Release reserve"]],
+				[["item","ration","Full health"],["item","produce","+35 health"],["item","meal","Full health"]],
+			][step]
+			A.sequence(b,r,entries,step!=2)
 		"work":_work(b,r,step)
 		"controls":_controls(b,r,step)
 		"continuity":

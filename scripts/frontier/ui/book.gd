@@ -1,6 +1,9 @@
 extends "res://scripts/frontier/ui/ledger.gd"
 ## Pages are projections of world state. They hold identifiers only so that a
 ## dismantled building or a depleted container cannot keep a stale inventory.
+const DistrictPanel:=preload("res://scripts/frontier/ui/district_panel.gd")
+const LifePanel:=preload("res://scripts/frontier/ui/life_panel.gd")
+const MethodReview:=preload("res://scripts/frontier/ui/method_review.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const CrewSupport:=preload("res://scripts/frontier/ui/crew_support.gd")
@@ -19,7 +22,7 @@ var haul:=preload("res://scripts/frontier/ui/haul.gd").new()
 const DESK:={
 	# Keep the two columns in navigation order. A tracked list goes first.
 	"orders":["Programme","Orders and milestones","See the present bottleneck, outstanding programme stock and the next technologies. Earlier achievements count automatically."],
-	"inventory":["Pack","Inventory and equipment","Transfer, split and cache cargo. Check your suit cells, gas cartridges and flight pack."],
+	"inventory":["Pack","Inventory and equipment","Transfer, split and cache cargo. Check your suit, health, rations and flight pack."],
 	"craft":["Craft","Make parts by hand","The portable fabricator works while you walk. It draws from your pack and returns finished parts to you."],
 	"locator":["Stock finder","Find stored materials","Search stored cargo by material. Mark a machine, field case, depot or parked vehicle. Collect what you need on site."],
 	"packing":["Packing list","Prepare an expedition","Combine buildings and supplies. Check the weight, plan shared ingredients, then load your pack or a parked rover."],
@@ -213,6 +216,7 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 			var tname:=id.get_slice("/",2)
 			if tname=="pin":invoke("pin",false)
 			elif tname=="haul":invoke("haul",false)
+			elif tname=="meter" and subject() in w.net.machines:child("industry_panel",{"id":subject()})
 			return
 	if page=="reference" and id.begins_with("figure/"):
 		Manual.jump(self,id)
@@ -226,9 +230,12 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 		if key=="":
 			child("catalog",{"output":part})
 		else:
+			var design:String=current().get("id","")
+			if w.Job.opening(w) and design in w.Job.PROJECTS:
+				w.survival.select_project(design)
+			else:w.job_design=design
 			w.job_part=part
 			w.resume_recipe=""
-			w.job_design=current().get("id","")
 			w.open_recipe(key,true)
 		return
 	if page=="orders" and id.begins_with("figure/lock/"):
@@ -325,7 +332,8 @@ func _face_confirm()->void:
 	elif f==7:_face_action("output")
 	elif f==8:_face_action("mains")
 	elif f==9:invoke("pin",false)
-	elif f==10:invoke("haul",false)
+	elif f==10 and w.net.machines.get(id,{}).get("kind") in ["digger","bore"]:invoke("haul",false)
+	elif f>=10 and id in w.net.machines:child("industry_panel",{"id":id})
 
 func _face_action(kind:String)->void:
 	var id:=subject()
@@ -558,7 +566,7 @@ func intercept(event:InputEvent)->bool:
 	return super.intercept(event)
 
 func move_focus(dir:Vector2i)->void:
-	if page=="outlines" and dir.x:
+	if page=="outlines" and dir.x and not lettering.active:
 		SitePlans.adjust(self,dir.x)
 		return
 	if page=="build" and dir.x and not searching and not lettering.active and not context.has("assign_slot") and current().get("id") in w.works.cards:
@@ -720,6 +728,15 @@ func review_delivery(site:=0)->void:
 	else:tip("Build Hearth or a depot to deliver")
 
 func populate()->void:
+	if page=="method_review":
+		MethodReview.populate(self)
+		return
+	if page in ["district","jurisdiction"]:
+		DistrictPanel.populate(self)
+		return
+	if page=="life":
+		LifePanel.populate(self)
+		return
 	if page=="outlines":
 		SitePlans.populate(self)
 		return
@@ -878,6 +895,10 @@ func _crew()->void:
 	var live:bool=duty.powered_sites>=2
 	row("design/mast","Survey masts","Noor   /   Flight","Supply two survey masts at least 120 m apart on the map with continuous power. Both can be on the same grid.","Plan parts","","%d / 2"%duty.powered_sites,OKAY if live else WARN)
 
+	if w.era()>=3 and w.get("districts"):
+		for p in w.hab.pieces.values():
+			if p.kind=="hearth":DistrictPanel.group_row(self,p.id)
+
 func _research()->void:
 	heading("Research","Settlement science",["Technology","Methods","Finds","Records","Surveys"])
 	if tab==0:
@@ -894,7 +915,8 @@ func _research()->void:
 				info+="\n\nInstalled in this settlement."
 			else:
 				info+="\n\n"+("Available from "+Career.ERAS[t[0]]+"\n" if not terms.available else "")
-				if w.sandbox:info+="Sandbox installation"
+				if terms.get("hold","")!="":info+=terms.hold
+				elif w.sandbox:info+="Sandbox installation"
 				elif terms.here:info+=station+" in range"
 				elif t[2]=="workbench":info+="Install at a clear Work bench, inside Hearth or in the Research wing."
 				else:info+="Install in a powered, breathable room with a "+station+"."
@@ -908,6 +930,21 @@ func _research()->void:
 	elif tab==4:science.surveys(self)
 
 func invoke(id:String,aux:bool)->void:
+	if page=="method_review":
+		MethodReview.invoke(self,id)
+		return
+	if page in ["district","jurisdiction"] or (page=="orders" and id.begins_with("ward/")):
+		DistrictPanel.invoke(self,id,aux)
+		return
+	if page=="station" and id=="jurisdiction":
+		child("jurisdiction",{"id":subject()})
+		return
+	if page=="life":
+		LifePanel.invoke(self,id,aux)
+		return
+	if id=="life" and page=="station":
+		child("life",{"id":subject()})
+		return
 	if page=="outlines":
 		if aux and context.mode=="pattern":SitePlans.Survey.invoke(self,id,true)
 		elif not aux:SitePlans.invoke(self,id)

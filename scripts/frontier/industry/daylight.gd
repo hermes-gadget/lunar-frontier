@@ -20,6 +20,7 @@ var _landscape:=-1
 var _warm:=[]
 var _cursor:=0
 var _preview:={}
+var _site:={}
 var _traced:=0
 var _warned:={}
 var _dark:={}
@@ -52,6 +53,37 @@ func _visible(w:Node,point:Vector3,slot:int)->bool:
 
 func light(w:Node,point:Vector3,offset:=0.)->float:
 	return 1. if _visible(w,point,floori((w.elapsed+offset)/SLOT)) else 0.
+
+# One preview can span many physics frames. Trace the prospective panel
+# at exactly the same height, orientation and phase as a live generator.
+# The first ray gives output immediately, then the horizon scan is bounded.
+func prospect(w:Node,p:Dictionary,budget:=RAYS_PER_TICK)->Dictionary:
+	if p.get("kind","") not in SOLAR:return {}
+	var size:Vector3=w.net.cards[p.kind].size
+	var pos:Vector3=p.pos+Vector3.UP*size.y*.7
+	var slot:=floori(w.elapsed/SLOT)
+	var rig:={"pos":p.pos,"size":size,"yaw":p.yaw*PI*.5,"kind":p.kind,
+			"enabled":true,"commissioned":true,"tripped":false}
+	var lit:=_visible(w,pos,slot)
+	var output:float=w.net.grid._raw(rig,w.net.clock,float(lit),direction(w.elapsed))
+	if _site.get("slot",-1)!=slot or _site.get("terrain",-1)!=w.geo.revision or _site.get("lit",-1)!=int(lit) or _site.get("point",Vector3.INF).distance_squared_to(pos)>.04:
+		_site=_new_report(slot,[pos],int(lit))
+		_site.point=pos
+		_site.terrain=w.geo.revision
+		_site.complete=false
+	if not _site.complete:_site.complete=_scan(w,_site,_traced+maxi(1,budget))
+	var estimate:=_times(w,_site)
+	var text:="%.2f kW now"%output
+	if lit:
+		if estimate.shade>=0.:text+="   ·   Shade in "+time_text(estimate.shade)
+		elif _site.complete:text+="   ·   Sun all cycle"
+		else:text+="   ·   Surveying horizon"
+	else:
+		text="In shadow   ·   "
+		if estimate.stable>=0.:text+="Sun in "+time_text(estimate.stable)
+		elif _site.complete:text+="No sustained Sun here"
+		else:text+="Surveying horizon"
+	return {"kw":output,"lit":lit,"complete":_site.complete,"text":text,"shade":estimate.shade,"stable":estimate.stable}
 
 func nearby(w:Node)->int:
 	var dist:=INF

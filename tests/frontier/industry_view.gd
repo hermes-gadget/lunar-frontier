@@ -26,13 +26,17 @@ func check_feeds(view:Node)->void:
 		assert(n.port(id,"power",false)==socket)
 	var saved:Dictionary=n.snapshot()
 	for m in saved.machines.values():
+		# Legacy consumer saves predate both mounting metadata and
+		# dedicated Hearth reservoirs. Today's .life requires a Hearth.
 		m.erase("site_kind")
+		m.erase("life")
 		m.yaw=0.
 	var restored=Network.new()
 	assert(restored.restore(saved,sites))
 	for key in sites:
 		assert(restored.port(key,"power",true)==n.port(key,"power",true))
 		assert(restored.machines[key].site_kind==sites[key].kind)
+		assert(restored.machines[key].has("life")==(sites[key].kind=="hearth"))
 
 func exercise()->void:
 	var net=Network.new()
@@ -45,7 +49,8 @@ func exercise()->void:
 	for key:String in net.cards:
 		i+=1
 		by_kind[key]=i
-		net.add(i,key,Vector3((i%6)*20.,0.,floori(i/6.)*20.),0.,"ore")
+		var ore:="frost" if key=="oxy_station" else "ore"
+		assert(net.add(i,key,Vector3((i%6)*20.,0.,floori(i/6.)*20.),0.,ore),"Failed to create "+key)
 	net.wire(50,"belt",by_kind.digger,by_kind.press)
 	net.wire(51,"lift",by_kind.press,by_kind.depot)
 	net.wire(52,"pipe",by_kind.tank,by_kind.pump)

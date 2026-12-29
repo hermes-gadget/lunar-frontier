@@ -15,7 +15,15 @@ const PURPOSE:={
 	"tiles":"Insulates the shell and equipment against heat.",
 	"wire":"Connects electrical terminals and powers machinery.",
 	"glass":"Protects solar cells and optical equipment.",
-	"cartridge":"Charges a new habitat or tops up suit oxygen.",
+	"cartridge":"Charges the cabin during commissioning. Suit oxygen comes from a station or a supplied Hearth.",
+	"oxygen_pack":"A five-minute reserve. Fit it to the emergency socket at a powered oxygen station or Hearth.",
+	"ration":"One of your emergency meals. Eat it indoors to restore full health.",
+	"produce":"Fresh greenhouse food. Eat it indoors for 35 health or prepare a meal at a galley.",
+	"meal":"A prepared meal restores full health in a breathable room.",
+	"tank_mk2":"Fit at a powered dock for 22½ minutes of walking oxygen.",
+	"tank_mk3":"Fit at a powered dock for 30 minutes of walking oxygen.",
+	"oxy_housing":"The oxygen station’s insulated electrolyser casing.",
+	"life_kit":"Supply a staffed Hearth by belt. A kit supports one specialist for 30 minutes.",
 	"cell":"Restores suit charge or powers a pressure test.",
 	"regulator":"Controls gas pressure inside a new habitat.",
 	"liner":"Forms the airtight inner skin of Hearth.",
@@ -390,15 +398,22 @@ func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->voi
 	elif hot:b.draw_rect(box,S.FOCUS,false,2.)
 	var ink:=S.DEEP if sel else S.TEXT
 	var sub:=S.PRINT if sel else S.SECOND
-	var px:=18
+	# The name is the essential cue when shapes or colours are similar.
+	# Keep two readable rows before borrowing space from the drawing.
+	var px:=22
 	var lines:PackedStringArray=b.wrap_text(e.name,px,box.size.x-13.,b.strong)
-	var y:=box.end.y-21. if lines.size()==1 else box.end.y-36.
-	var end:=y-11.
+	while px>18 and lines.size()>2:
+		px-=1
+		lines=b.wrap_text(e.name,px,box.size.x-13.,b.strong)
+	if lines.size()>2:lines=PackedStringArray([lines[0]," ".join(lines.slice(1))])
+	var pitch:=float(px+2)
+	var y:=box.end.y-21. if lines.size()==1 else box.end.y-18.-pitch
+	var end:=y-pitch*.55
 	var label_h:=box.end.y-end+4.
 	b.draw_rect(Rect2(box.position.x+4,end-2,box.size.x-8,label_h-6.),Color(tile.lerp(S.DEEP,.13)))
 	for line in mini(2,lines.size()):
-		S.fit(b,Vector2(box.get_center().x,y),lines[line],px,box.size.x-11.,ink,b.strong,.5,16)
-		y+=21.
+		S.fit(b,Vector2(box.get_center().x,y),lines[line],px,box.size.x-11.,ink,b.strong,.5,17)
+		y+=pitch
 	var value:=str(qty)
 	var right:float=b.measure(value,21,b.strong)+15.
 	var badge:=Rect2(box.end.x-right-8.,box.position.y+8.,right,29.)
@@ -487,8 +502,8 @@ func _job_flag(b,at:Vector2,ink:Color)->void:
 func _suit_readout(b,r:Rect2,key:String)->void:
 	var cell:=key=="cell"
 	var pilot=b.w.pilot
-	var ratio:=clampf(pilot.charge if cell else pilot.reserve/2400.,0.,1.)
-	var full:bool=pilot.charge>.999 if cell else pilot.reserve>2300.
+	var ratio:=clampf(pilot.charge if cell else pilot.oxygen_fraction(),0.,1.)
+	var full:bool=pilot.charge>.999 if cell else pilot.oxygen_fraction()>.999
 	var at:=r.position+Vector2(0.,22.)
 	var name:="Suit charge" if cell else "Suit oxygen"
 	D.fit(b,at,name,25,r.size.x*.61,D.INK,b.strong)
@@ -498,7 +513,7 @@ func _suit_readout(b,r:Rect2,key:String)->void:
 	rail.size.x*=ratio
 	b.draw_rect(rail,D.GREEN if ratio>.30 else D.RED)
 	if r.size.y>=106.:
-		var note:="Suit full   ·   Keep as a spare" if full else ("Equipment   /   Fit cell" if cell else "Equipment   /   Use cartridge")
+		var note:="Suit full   ·   Keep as a spare" if full else ("Equipment   /   Fit cell" if cell else "Equipment   /   Emergency socket")
 		D.fit(b,r.position+Vector2.DOWN*87.,note,22,r.size.x,D.NOTE,b.strong)
 
 func recipes(b,r:Rect2,key:String)->void:
@@ -597,7 +612,7 @@ func projected(b,entry:Dictionary)->Dictionary:
 		space=w.net.manual_space(id,key)
 		reason="No space for this item"
 		var m:Dictionary=w.net.machines[id]
-		if m.kind in ["digger","bore"]:reason="Output only"
+		if m.kind in ["digger","bore","oxy_station"]:reason="Output only"
 		elif m.limited and m.jobs:
 			reason="No more needed" if not w.net.queue_missing(id).has(key) else "Free storage first"
 	if not w.ops.within_reach(id):

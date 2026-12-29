@@ -18,6 +18,7 @@ func exercise():
 	await wait(30)
 	await look(PI*.5,-.24)
 	await pad(JOY_BUTTON_Y)
+	if w.book.current().get("id")=="oxy_station":await pad(JOY_BUTTON_DPAD_DOWN)
 	await pad(JOY_BUTTON_A)
 	await wait(18)
 	var kit=w.work

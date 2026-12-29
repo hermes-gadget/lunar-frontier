@@ -1,6 +1,6 @@
 # Lunar Frontier
 
-## South Pole • Expansion 2.0
+## South Pole • 2.2
 
 Pick a bench in open sunlight. A little later it might hold a pressure cabin, a ramp and a press. Hours later the same ramp can look out on a railway cutting and the pad that supplies the Mars ship. The player can point to the work that changed that view.
 
@@ -12,10 +12,10 @@ Each order asks for a working capability. Where a shipment is due, the depot han
 
 | Programme | Decision | Proof in the settlement |
 |---|---|---|
-| First Breath | How far can I walk for a better site? | Mine loose rock, fabricate parts, build Hearth, prove the seal and cycle into breathable air. |
+| First Breath | How far can I walk for a better site? | Mine loose rock, build an ice station and Hearth in either order, prove both power sources and step inside. |
 | Foundations | Where should permanent extraction run? | Power a miner, press frames and put them into storage by belt. |
 | Heavy Industry | Where can the first road go? | Refine iron, build Kestrel and drive a survey. |
-| Water and Air | Is ice worth processing at the source? | Extract ice, equip a room for Inez and sustain a staffed shift. |
+| Water and Air | Is ice worth processing at the source? | Extract industrial ice, supply a life-support rack and bring Inez to a functioning district. |
 | Connected Settlements | Which trip can run without me? | Operate two relays, bring in Sam and complete automated freight. |
 | Beneath the Surface | Should I cut a gallery or drill from above? | Extract nickel and zircon and find room for Noor. |
 | Industrial Independence | Can the cold plant ride out shadow? | Qualify a 75 kW circuit for a minute and liquefy both gases. |
@@ -27,6 +27,12 @@ Stay in the same world after the departure. Further flights and surface contract
 Three optional [service trials](FRONTIER.md#service-trials-after-departure) ask whether the yard can turn another tanker within two hours, serve a second pad in half an hour and supply three more flights in one four-hour watch. Each pays out once as a cabin print. The flight log keeps the fastest run. A missed window costs nothing.
 
 The design target is 12–20 hours for a new campaign. The [campaign report](CAMPAIGN_QA.md) distinguishes player-input replay, elapsed colony time and independent exploration. A player with a known route, an accelerated clock and a packing list can finish orders much faster.
+
+### The first return trip
+
+At landing the player has two projects, one suit fabricator and enough air for 15 minutes at walking pace. Making an oxygen station first gives a safe place to return to. Building a home first gives shelter. The marked ramp runs all the way to a usable landing on the soil. The station can fill a suit by hand in shade. To stay in the cabin, run the water, power and storage lines that will support both people and industry.
+
+The seal test and the utility test answer different questions. The seal test checks that the structure holds air. The utility test runs electrolysis on generation and then on the bank. First Breath closes only after the pilot has entered a cabin and proven the service. The first industrial order follows a quiet interval indoors.
 
 ### The cost of distance
 
@@ -44,11 +50,15 @@ Material flow has a direction. A belt needs compatible ports. Pipes need a desti
 
 At the pole, a low Sun can disappear behind a nearby ridge. Choose the orientation of an array, store heat, use charged banks or fuel cells, commission cooled fission units or catch orbital power passes. Automated loads protect reserves. Grid watch advances quiet periods and interrupts a shift when the plan becomes unsafe.
 
+The production meter compares measured output with nominal throughput. A local stock rule can watch a directly connected store, restart at a chosen low level and stop after a whole batch at the high level. Five-minute trials count idle time. A water jacket moves heat from a working drive into a pipe. Distillation uses only heat that actually survives the return trip.
+
+Residents have addresses and travel between postings. A life-support kit has 30 person-minutes, so the same stock supports a smaller team for longer. If the home runs out of kits, residents shelter there. Inbound deliveries and a single relief line can sustain a recovery. Production at other districts can continue.
+
 ### Consequences and scale
 
 EVA and vehicle motion use 1.62 m/s² gravity. Driving, braking and a loaded suit retain inertia. Nadir and the later tanker use the same vacuum plume and ballistic soil model. The flight pack gives the player a late alternative to ramps and long climbs, with a load limit and a measured fuel reserve for landing.
 
-The Sun, manufacturing times, pressure units, cargo capacities and orbital timeline are game abstractions. An emergency costs time and leaves a recoverable case. A missed delivery can be tried again. A hard landing can cost suit air. The satisfaction comes from seeing a route or a circuit continue to work after leaving it alone.
+The Sun, manufacturing times, pressure units, cargo capacities and orbital timeline are game abstractions. A new campaign ends on death until home proof succeeds. After proof the pilot can recover and collect the stranded pack. Hard landings, severe rover impacts, machinery heat and prolonged loss of oxygen affect health. Farming and medical services give a reason to return home without a recurring hunger meter. The satisfaction comes from seeing a route or a circuit continue to work after leaving it alone.
 
 See [Your first expedition](FRONTIER.md) for inputs and the [verification ledger](QA.md) for measured outcomes and outstanding checks.
 
@@ -87,6 +97,12 @@ The target is three to five hours for a first campaign. Progress through deliver
 ### References
 
 [Moon measurements](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) and [polar illumination](https://science.nasa.gov/svs/lunar-south-pole-illumination-with-earth-and-sun/) inform the physical setting. The region, calendar and industrial processes are designed for play. [Factory progression](https://factorio.com/blog/post/fff-284) and [exploration and onboarding](https://www.unrealengine.com/developer-interviews/how-satisfactory-is-combining-crafting-gunplay-and-vehicles-into-one-ambitious-building-simulator?lang=en-US) inform the pacing.
+
+### The first return trip
+
+At landing the player has two projects, one suit fabricator and enough air for 15 minutes at walking pace. Making an oxygen station first gives a safe place to return to. Building a home first gives shelter. The marked ramp runs all the way to a usable landing on the soil. The station can fill a suit by hand in shade. To stay in the cabin, run the water, power and storage lines that will support both people and industry.
+
+The seal test and the utility test answer different questions. The seal test checks that the structure holds air. The utility test runs electrolysis on generation and then on the bank. First Breath closes only after the pilot has entered a cabin and proven the service. The first industrial order follows a quiet interval indoors.
 
 ### The cost of distance
 

@@ -20,9 +20,11 @@ In **Bindings**, switch devices to see the active key or button. If your new cho
 
 You can give an action a key already used for a field shortcut. For example, bind **C** to movement and use **Field kit → Craft** for the fabricator. Arrow keys assigned to movement stop nudging the construction preview. Menus keep their own navigation controls.
 
-Campaign starts with a sealed pressure liner, a regulator, a gas cartridge, two emergency cells and a set of suit tools. The Nadir pod is inert. Look for an open bench with a clear arc to the low Sun, room for the ramp and a permanent supply of ore within walking distance. All five districts start without buildings. The seed changes small discoveries while the main seams remain in place.
+You land with a pressure liner, regulator, gas cartridge, two emergency cells, five ration packs and a portable fabricator. Your tank holds **15 minutes of walking air**. A moving sprint doubles consumption, so a full tank reads 7:30 during a sprint. Stop sprinting to see the longer walking estimate. Nadir, the spent pod, has no air supply.
 
-For a construction experiment, choose Sandbox. The catalogue opens immediately. Unlimited materials is a separate choice. Machines still need power and inputs.
+All five districts start without buildings. The seed changes small discoveries while the main seams stay in place. Look for shallow ice, a clear arc to the low Sun and ground with space for a ramp. **Tab → First Breath** lets you start with an oxygen station or build Hearth first. You can switch projects without losing anything you made.
+
+For a construction experiment, choose Sandbox. The catalogue opens immediately and a failed expedition cannot retire your save. Unlimited materials also disables suit depletion. Machines still need working connections and inputs.
 
 EVA boots and Kestrel tyres leave temporary impressions in the soil. The particle setting controls their range and density along with the dust thrown by each step and wheel. Off releases the track buffers. Use a map pin or a route recording for navigation across saves.
 
@@ -38,7 +40,7 @@ Read **AGL** as the height of your boots above the nearest solid surface below, 
 
 **Tab** or **View** opens the current order on foot. Select a row with the mouse, arrows or D-pad. **Enter** or **A** takes the action printed on the row. Move sideways to the tool strip. **Tools** opens the full directory and search. The settlement clock runs while you read. Use Pause to take a break.
 
-Your first order is a parts list for Hearth. Select **Structural frame** to open Craft. One frame takes two iron breccia. Scan from the ingredient, gather at a loose sample and use **C** to return to the recipe. Start a batch and keep exploring. Once the frame is ready, select the part you want next. With two missing ingredients you can scan for either one.
+Choose a project, then select **Structural frame** to open Craft. One frame takes two iron breccia. Scan from the ingredient, gather at a loose sample and use **C** to return to the recipe. Start a batch and keep exploring. Once the frame is ready, select the part you want next. With two missing ingredients you can scan for either one.
 
 The first Craft tab keeps the relevant parts together. Click an illustrated part or use **↑ / ↓** to change recipe. The next tab lists your other unlocked recipes. **Collect missing** previews ingredients in nearby stores. Collect first and confirm the batch separately. In **Build**, one click inspects a design. Click a part to open its recipe. Back returns to the same design.
 
@@ -136,6 +138,14 @@ Use the wheel or left and right on the D-pad to change length. Hold **Precision*
 
 Move clear of the cutter and engage from the skid. Each completed 8 m stroke changes the actual terrain. Grades can spend loose spoil from previous cuts. A person or structure in the path triggers a hold. Inspect the skid to locate the cutter and resume once the path is clear. Stopping a pass loses partial work on the last stroke. Finished sections remain. Stop before salvaging the skid to move it farther into the tunnel.
 
+## Refill on shallow ice
+
+Scan **Shallow ice**. The nearest lenses lie a short walk from the landing bench. The low-flow lens supplies one oxygen station indefinitely. Later industrial ice extraction uses a different deposit.
+
+1. Collect **four iron breccia and one dense basalt**. Craft one frame, two filters, a pair of plates and a batch of wire. Use the plates and one wire to make the electrolyser housing.
+2. Project **Oxygen station** onto an unused lens. Leave space to walk up to its front panel. Point at the suit valve and use **Connect suit**. Stay within reach while the hand generator fills the tank. You can leave early and keep the air already transferred.
+3. An empty starter tank takes 20 seconds by hand or five seconds with power. In shadow the hand generator still works. A powered station melts one unit of water every 30 seconds. **Water supply** counts down the first melt. Water then travels along the hose before the flow gauge registers a delivery. The probe needs no cargo.
+
 ## Pressurise Hearth
 
 Open **Craft** with **C** or from **Orders**. The suit runs one batch at a time. It works while you move.
@@ -152,13 +162,24 @@ Use **Orders → Landing site** to inspect a location before you pay. The projec
 
 1. Walk to the panel beside the ramp. Use **E** or **X** to fit the liner, then seat the regulator. You already paid for both when you placed the shell.
 2. Admit the cartridge and watch the pressure rise. Hold pressure for four seconds to prove the seal. The first regulator carries 3 kWh. Connect subsequent homes to the grid or bring an emergency cell. If the test stops, restore power to resume with the air already inside.
-3. Open the outer hatch and walk into the middle of the lock. Cycle again and wait for the inner door. Walk through the inner doorway. First Breath ends when the suit comes off in the cabin.
+3. Open the outer hatch and walk into the middle of the lock. Cycle again, wait for the inner door and step into the cabin. Your suit comes off in breathable space. Cabin gas pressurises the rooms. Refilling your tank takes a separate water and electricity supply.
+4. Run a water hose from a powered station outlet to the Hearth inlet. Allow one insulated harness for every started 24 m. Check the rise and use the indicated flow direction. If you split the line, adjust the valves at the source.
+5. Wire the equipment to a generating circuit and charge a reserve bank. **Life support → Respawn test** shows the current blocker and two automatic checks. Keep the cabin sealed, breathable and supplied with water. Supply 60 consecutive seconds of generation and then 60 seconds on a charged bank. The test isolates the life-support load, so you can leave the rest of the grid connected.
+6. Enter your proven home to complete First Breath. The suit dock fills automatically inside Hearth. Electrolysis draws 1.5 kW as it replenishes the gas store. Compression adds 0.5 kW while filling your tank. Check the live demand before putting more machines on the same array.
 
 Dismantling a paid Hearth can refill one cartridge if at least 300 units remain inside it. Air already sent into extensions stays there. Check the vent warning before you remove a home. Unlimited-material builds return no cartridge.
 
 The visor gives a direct walking estimate when you travel away from home. Open **Inventory → Equipment → Return on foot** to mark the nearest usable entrance. The estimate includes cycling time. Leave extra margin for cliffs, tunnels and detours. An unpowered lock can still work by hand if the room is breathable and has gas to fill the chamber.
 
-If you use or lose the initial kit, make a replacement in **Craft → Emergency**. Emergency recovery refills your suit and costs five minutes, or three if a specialist can reach a recovery cot at the return site. Your tools and remaining survival supplies travel with you. Ordinary items stay in a marked case at the incident site, including materials from interrupted crafting. Before your first home you return to the pod. The pod supplies no air.
+You can replace a lost pressure kit in **Craft → Emergency**. Keep enough suit air for the return trip to the station until the home test is complete.
+
+### Injury and recovery
+
+Hard landings, severe rover impacts, sustained heat near hot equipment and running out of oxygen cause injuries. At zero air you lose 100 health in a minute and cannot sprint. Get clear of heat or connect to a valve first. Only eat in breathable space. Each of your five emergency rations restores full health. The map shows a handful of supply cases. Their contents are finite. There is no hunger clock.
+
+**Death before proving life support ends a new campaign.** Earlier slots from that expedition close too. You can try again with the same seed. Other colonies and already protected saves stay available. A colony upgraded from a previous version gets an hour of active play to run the test. Pausing stops the allowance and speeding up a shift does not shorten it.
+
+After proof you recover with 50 health, starter air and your fitted upgrades. Collect carried goods from the marked incident case. Recovery uses your designated working home, another working home, a finished emergency berth or the landing site, in that order. No time is skipped. To change your preferred home, visit another proven Hearth and choose **Set home**.
 
 ## First production line
 
@@ -238,8 +259,8 @@ In **Wall print**, cycle in either direction to see a proof and hang it. Two pri
 
 - A **Work bench** speeds field fabrication by 50% while you work in the room. It still uses your pack. Step out and the job continues at field speed.
 - Each freestanding **Berth** has a private drawer with space for twelve ordinary parcels. It opens mechanically during a blackout. Construction, blueprints and machine queues leave these supplies alone.
-- A **Recovery cot** triples suit recharge speed. If a specialist can reach the cot at the return site, emergency recovery takes three minutes instead of five.
-- The first two working **Cultivation racks** each save 120 W of air processing per person. A tray takes 120 seconds to grow. Choose the next planting, then serve the harvest at a **Galley table** to start another crop. Call a tea break if you want to save the greens. Specialists go back to work on their own.
+- A **Recovery cot** speeds up suit battery charging. Choose **Treat injury** and use one medical supply for a full heal.
+- A powered **Cultivation rack** uses a quarter unit of water for a 120-second crop. A dry rack pauses growth. Leave a ripe crop on the tray, serve it to the watch, or pack the harvest. Fresh produce restores 35 health. Cook two harvests at a **Galley table** for a portable full-heal meal. The first two working racks also save 120 W of air processing per person.
 
 Hearth H01 has a private bunk and workbench. For Inez connect the end of Crew quarters C02 to the rear collar. Or choose **Programme → Crew → Furnish your own** for a combined parts plan. Snap a Living module to the rear of Hearth and place a Berth and Galley table inside. A Control room will also take furniture. Leave the hatch and an aisle to each piece clear. A table at a distant outpost cannot serve this berth.
 
@@ -247,17 +268,29 @@ On **Programme → Crew**, select the underfilled room or its installed furnitur
 
 Keep the circulation running. Each Hearth protects one airlock cycle when an extension is filling. At Hearth select **Air reserve**. The panel estimates how many gas cartridges will fill the connected rooms and how many give a 25% reserve. One cartridge supplies 300 units. Craft it in **Fabricator → Emergency**, then choose **Use cartridge** in Air reserve. A nearby tank can supply 100-unit packs instead. The lock’s Inspect command works from outside too.
 
-Keep both rooms powered and breathable. During Water and Air, Inez calls as soon as the route is available. Maintain that watch for two minutes. In Connected Settlements, **Staff a laboratory** goes straight to Research wing W03. For a custom layout, **Furnish a laboratory** prices a Living module, Cultivation rack and Analysis bench together. Sam needs both stations in the same connected home.
+Keep both rooms powered and breathable. Supply a proven home with a sealed life-support kit for the new resident. During Water and Air, Inez calls once the route and her home are ready. Maintain that watch for two minutes. In Connected Settlements, **Staff a laboratory** goes straight to Research wing W03. For a custom layout, **Furnish a laboratory** prices a Living module, Cultivation rack and Analysis bench together. Sam needs both stations in the same connected home.
 
 In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Noor needs power at two survey masts at least 120 m apart on the map. Try the main factory and ice works. The masts may share a supply. If you have a spare corner in a furnished module, scroll down to plan just the missing fixture. Each combined list tracks the pieces you install. Use the status beside each fixture to check pressure, power and access after building.
 
+### Supply a district
+
+Open **Life support → District watch** inside Hearth. One life-support kit takes sterile water, a filter and a pressure seal at an assembler. Deliver kits by belt or by hand. Twelve slots include any open kits. Each kit supplies one specialist for 30 minutes. For three residents a full rack covers two hours. A purifier recovers filters from spent kits. Collect the spent cases before the recovery drawer fills.
+
+At 30 and 10 minutes the watch calls for a delivery. If the last kit runs out, the crew shelters in place. Production, dispatch, research and launch in that district pause. Incoming freight, essential supplies, travel and construction remain available. Use **Relief** at the affected Hearth to run one assembler set to life-support kits and its connected feed machines. Once the rack has a sealed kit per resident, return in person and confirm the restart. A temporary oxygen outage instead clears automatically when the air reserve recovers.
+
+Use **Sites** to reassign equipment while its district is running. To move a specialist, furnish and supply the destination, travel there and accept the posting. The specialist is off duty while travelling. Their old and new rooms stay where you built them.
+
 ### Upgrade the field kit
+
+Craft and fit a Mk 2 tank in Heavy Industry or a Mk 3 in Connected Settlements. The tanks hold 22½ or 30 minutes of walking air before scrubber benefits. Fitting keeps your current oxygen. Use a powered valve or Hearth dock to fill the new space. From Water and Air, fit one oxygen cartridge to the emergency socket and release it manually from Equipment for up to five minutes of air. Refit at a powered dock.
 
 When moving furniture, leave space for a specialist to stand at the new location. Keep the pressure collars clear. If a resident is in the footprint, hold the projection steady and give them time to walk around it. A blocked aisle can keep an otherwise powered room out of service. Check **Programme → Crew** after the change.
 
 Open **Orders → Tools → Research**. Each technology lists its work station, era and missing parts. Choose **Plan parts** to price it and track the components on the visor. Switch between field recipes and factory production in the bill. Once you have the goods at a powered, breathable station, choose **Install**. The workbench in Hearth or the research wing can fit Geology. Its optics extend the survey to cave openings and underground discoveries.
 
 ### Work with field discoveries
+
+Listen for a delayed reply after scanning, or approach the gallery directly. **Journal → Leads** stores each clue without changing your pin. Follow Morrow Traverse into Lacuna Gallery or Sable Survey into Silver Lung, in either order. Recover the physical instrument and analyse the evidence in a powered laboratory. The reports teach fluxed nickel and recovered silica. Standard recipes remain available.
 
 **Research → Finds** shows the serial number and original coordinates of each discovery. A carried specimen weighs 1 kg. Enter a powered, breathable lab to move it to a bench drawer. To withdraw it, visit that room again with space in your pack. Empty a drawer before you relocate the bench.
 
@@ -297,6 +330,12 @@ Open a saved drawing in the library. The cross marks the handle. Gold marks powe
 
 Use **P** or click the right stick to see the materials plan. Choose a quantity to track. A successful copy counts down one, including its internal runs. Local stock pays for the entire build together. Reconnect the marked terminals yourself. Tap Survey while routing a line to add a bend near a machine.
 
+### Reconnect and upgrade a section
+
+Give the external service ports on a saved design separate names such as “Ore in” and “Frames out”. When placing it, review the suggested connections. Choose a compatible endpoint for each, or leave a port open. You can reopen **Connect services** later on the installed machine. Confirm after checking the route and local cost.
+
+**Upgrade section** raises selected lines by one tier. Use **Fit local stock** for a selection you can currently supply, or clear it and choose individual lines. Review the bill again if stock or connections changed. Each stage preserves the contents of the working line.
+
 ### Build from a survey mast
 
 Choose **Orders → Tools → Settlements → Masts**. Mark a mast to find it on foot. **Local view** works within 36 m of a powered mast. Move to pan, look to orbit, jump to rise and use Precision to lower the view. Press **V** or **D-pad down** to return to your boots.
@@ -334,6 +373,15 @@ One possible layout uses a shared depot, a smelter, a press and a precision cell
 Take the chassis, both motors and a rim upgrade to a clear patch of ground or build within 22 m of their depot. Place Kestrel from Vehicles. Brake to a stop before exiting.
 
 The planner's **On site** tab counts machines and incoming parcels within 22 m, plus field and recovery cases within 9 m. A **Collect** label means enough parts are nearby. Collect the parts or wait for their delivery before building. Construction draws only from your backpack, parked Kestrel and depots.
+
+### Measure a working drive
+
+Inspect the equipment and choose **Production meter**. **Live** reports the last minute of output, losses, heat and power. Compare measured output with rated production. Select a required ingredient to trace a shortage. A blocked output can stop a machine even with a full input supply.
+
+- **Rules** can watch a drive’s own output or a directly connected compatible store. Choose **Add stock rule**, select a product and set two different marks. For example, restart at two frames and stop at six. Each batch finishes before the rule changes. The first eligible rule with ingredients wins. Queued work can keep a rule waiting.
+- **Trials** records five colony minutes starting with the next full batch. Set a target or leave it open. Energy spent while idle and time lost to interruptions count. Compare records for the same target, machine and product. Moving existing goods does not count.
+- **Cooling jacket** pumps a water feed through a working drive. Send warm water back on a separate pipe. Return it through a radiator or spend captured heat on distillation at a heat exchanger. Insulation slows losses. A long route leaves less heat at the far end.
+- **Recovery tray** collects mineral fines only from eligible batches with enough residue and a free slot. Account for the extra electrical load and provide output space. A purifier can turn fines into filters.
 
 ### Loading and scheduling a job
 
@@ -438,6 +486,12 @@ To continue a drive after stopping, park within 3 m of the recorded end at the s
 Each Tern charges for the recorded grade, distance and cargo mass, including a reserve to bring the load back. An empty return leaves more energy aboard for the next departure. The full-load estimate assumes one hauler with exclusive use of the charger. The measured average includes charging, queues, outages and idle time since commissioning.
 
 Freight reserves receiving space for loads already aboard. A local belt or a manual transfer can still fill that space before the vehicle arrives. Clear stock at the destination or recall the vehicle to return the remaining cargo. Change a Tern route by recalling the fleet, recording a new drive between the same two exchanges, then choosing **Service → Use latest drive**.
+
+### Set pickup and receiving rules
+
+Choose a minimum load and an optional wait limit. The timer runs at a powered loading bay when a pickup is due. Without a limit the outward trip waits for its minimum. Once a limit expires, it may leave with any load that fits. A return trip can leave empty. Select the return cargo before setting its wait limit.
+
+Pick one powered receiving store within 22 m of the terminal, or allow any compatible store in the yard. Each loaded vehicle keeps its own reservation. Changing the timetable affects new pickups. Check the receiving capacity and load already in transit before promising the same space elsewhere.
 
 ### Send cargo both ways
 

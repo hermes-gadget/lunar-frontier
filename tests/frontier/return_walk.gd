@@ -18,12 +18,20 @@ func deplete()->bool:
 	var recoveries:int=w.pilot.rescued
 	var before:float=w.elapsed
 	w.pilot.reserve=.04
+	w.pilot.health=.05
 	await wait(21)
-	verify(w.pilot.rescued==recoveries+1 and w.elapsed>=before+300. and w.elapsed<before+302.,"One five-minute recovery")
-	return verify(w.pilot.reserve>2398. and w.pilot.charge>.99 and not w.pilot.lamp,"Suit reserve restored and lamp off")
+	verify(shell.menu.page=="incident" and not shell.menu.incident.fatal and paused,"Review protected recovery before resuming")
+	await capture("return-incident")
+	await tap(KEY_ENTER)
+	verify(w.pilot.rescued==recoveries+1 and w.elapsed>=before and w.elapsed<before+1.,"One immediate recovery without elapsed shifts")
+	return verify(w.pilot.reserve>898. and w.pilot.health==50. and w.pilot.charge>.99 and not w.pilot.lamp,"Suit reserve restored and lamp off")
 
 func prove()->bool:
 	var route=w.return_walk
+	var cases:Array=w.caches.keys()
+	# Simulate the protected interval for an existing colony without a home.
+	w.survival.converted=true
+	w.survival.grace=3600.
 	verify(route.id==0 and not route.safe and route.name=="Nadir","Wreck has no air")
 	if not await equipment():return false
 	verify(w.pilot.pin.name.contains("no air") and w.pilot.pin.pos==w._landing,"No shelter implied at pod")
@@ -38,19 +46,20 @@ func prove()->bool:
 	verify(w.pilot.reserved_kg==32.,"Cargo in portable tool")
 	if not await deplete():return false
 	verify(w.actor.position.distance_to(w._landing)<.5 and not w.actor.comfortable,"Return beside inert pod")
-	verify(w.pilot.cargo=={"regulator":1,"cartridge":1,"cell":2},"No farmable survival spares")
-	verify(w.pilot.reserved_kg==0. and w.ops.forge.is_empty() and w.caches.size()==2,"Cancel work and cache ordinary contents")
-	var drop:int=w.caches.keys().front()
+	verify(w.pilot.cargo.is_empty(),"No farmable survival spares")
+	verify(w.pilot.reserved_kg==0. and w.ops.forge.is_empty() and w.caches.size()==cases.size()+2,"Cancel work and cache ordinary contents")
+	var drop:int=w.caches.keys()[cases.size()]
 	var incident:int=w.caches.keys().back()
-	verify(w.caches[incident].rescue and w.caches[incident].pos.distance_to(where)<1. and w.caches[incident].stock=={"ore":4},"Cache remains where the reserve ran out")
+	var stored:={"regulator":1,"cartridge":1,"cell":2,"ore":4,"ration":5}
+	verify(w.caches[incident].rescue and w.caches[incident].pos.distance_to(where)<1. and w.caches[incident].stock==stored,"Cache remains where the reserve ran out")
 	w.ops.transfer(incident,1,"ore",4)
 	verify(not w.pilot.cargo.has("ore"),"Recovery does not teleport goods")
 	if not await reload():return false
-	verify(w.caches[drop].stock=={"liner":1} and w.caches[incident].stock=={"ore":4},"Discarded critical and recovery caches survive reload")
+	verify(w.caches[drop].stock=={"liner":1} and w.caches[incident].stock==stored,"Discarded critical and recovery caches survive reload")
 	w.actor.warp(where+Vector3.RIGHT*2.,0.,0.)
 	w.ops.transfer(drop,1,"liner",1)
-	w.ops.transfer(incident,1,"ore",4)
-	verify(w.caches.is_empty() and w.pilot.cargo.get("liner")==1 and w.pilot.cargo.get("ore")==4,"Collect all recovered items locally")
+	for key in stored:w.ops.transfer(incident,1,key,stored[key])
+	verify(w.caches.keys()==cases and w.pilot.cargo.get("liner")==1 and w.pilot.cargo.get("ore")==4,"Collect all recovered items locally")
 	# The only replacements needed by a stranded pilot are all buildable
 	# from the three permanent starter seams and field recipes.
 	for item in ["cartridge","liner","regulator","cell"]:
@@ -75,7 +84,7 @@ func prove()->bool:
 	await wait(665)
 	w.actor.warp(Vector3(132.,.75,-24.),0.,0.)
 	await wait(80)
-	verify(route.safe and not route.manual and route.id==home and route.point==w.hab.entry(home),"Direct walk to a usable lock")
+	verify(route.safe and not route.manual and route.id==home and route.point==w.works.site_pin(home).pos,"Direct walk to a usable lock")
 	verify(route.seconds==ceili(route.distance/w.actor.WALK)+12 and route.seconds>=65,"Includes cycling allowance")
 	if not await equipment():return false
 	verify(w.pilot.pin.id==home and w.pilot.pin.pos==route.point,"Exterior pin at entrance")
@@ -97,4 +106,4 @@ func prove()->bool:
 	w.pilot.retain("silica",1)
 	if not await deplete():return false
 	verify(w.actor.comfortable and w.hab.zone_at(w.actor.position)==home,"Recovery uses nearest safe commissioned home")
-	return verify(w.caches.size()==1 and w.caches.values()[0].stock=={"silica":1},"New cargo stays behind after home recovery")
+	return verify(w.caches.size()==cases.size()+1 and w.caches.values().back().stock=={"silica":1},"New cargo stays behind after home recovery")

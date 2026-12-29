@@ -4,9 +4,9 @@ Open `Lunar-Frontier-Process-Book.html` in a current desktop or mobile browser. 
 
 - **Recipes** searches by method, product, ingredient and equipment. Select a machine, phase or method type to narrow the list. The phase filter shows the first phase of each recipe.
 - **Materials** shows direct sources, consuming recipes and associated shipments, research or surface contracts.
-- **Orders** starts with Hearth and includes six programme shipments, eight research projects, a paid Harrier flight and six repeating surface contracts. Select an ingredient, then a source, to size the batches for the full request. Check the game for stock and previous deliveries. Mine output goals count separately.
+- **Orders** starts with the oxygen station and Hearth and includes six programme shipments, eight research projects, a paid Harrier flight and six repeating surface contracts. Select an ingredient, then a source, to size the batches for the full request. Check the game for stock and previous deliveries. Mine output goals count separately.
 
-For a new settlement open **Orders → Hearth H01 → Handcraft checklist**. Gather the listed samples and fabricate in order. The checklist shares intermediate batches across the whole order. Check off finished steps as you go. Your ticks last until you reload the page. This option also appears in **Build cost** when you can make the entire installation kit by hand.
+For a new settlement open **Orders**, choose **Oxygen station** or **Hearth H01**, then expand the matching checklist. Hearth shows the starter shell separately from the full cost of making a replacement pressure kit. Gather the listed samples and fabricate in order. The checklist shares intermediate batches across the whole order. Check off finished steps as you go. Your ticks last until you reload the page. This option also appears in **Build cost** when you can make the entire installation kit by hand.
 
 Start with the sintering press. At 100% drive one press consumes two iron breccia every 18 seconds. One surface miner supplies exactly that much. Change the number of machines, adjust the drive and choose the breccia row. The source links size each candidate separately at full speed. Use Back to restore a previous search and line. Choose **Build cost** to see the parts for installing the machines. Select a part to see the batches needed.
 

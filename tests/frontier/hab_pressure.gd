@@ -31,6 +31,9 @@ func _initialize()->void:
 	check(h.state[1].outer>.95 and not h.breathable(centre),"outer opens")
 	var crossing:Dictionary=h.lock_control(1,against_outer)
 	check(not crossing.enabled and crossing.message=="Step through the hatch","Walk prompt only through an open hatch")
+	for side in [-1.,1.]:
+		var side_view:Dictionary=h.lock_control(1,against_outer+Vector3.RIGHT*1.6*side)
+		check(side_view.get("ramp",false) and not side_view.enabled,"From beside the rail, guide the player around to the foot")
 	check(not h.lock_control(1,h.entry(1)).enabled,"walk in when door is open")
 	h.tick(8,{},[centre])
 	check(h.lock_control(1,centre).message=="Pressurise and enter" and h.lock_control(1,centre).enabled,"held door still offers the next action")

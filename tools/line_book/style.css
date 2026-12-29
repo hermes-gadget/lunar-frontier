@@ -39,7 +39,7 @@ kbd {font: var(--label); padding: 1px 6px; border: 1px solid currentColor}
 .tile {display: inline-block; width: 1em; aspect-ratio: 1; background-repeat: no-repeat; flex-shrink: 0}
 .part {background-image: url("{{parts}}"); background-size: 1600% 1600%}
 .rock {background-image: url("{{rocks}}"); background-size: 400% 200%}
-.plant {background-image: url("{{machines}}"); background-size: 1000% 900%}
+.plant {background-image: url("{{machines}}"); background-size: 1000% 1000%}
 
 /* Header and index */
 #bar {

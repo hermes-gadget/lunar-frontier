@@ -16,6 +16,7 @@ func _reload()->void:
 	verify(works.snapshot()==saved.construction,"Reload slot, placement and connection records")
 
 func _floor()->void:
+	var initial_cases:Dictionary=w.caches.duplicate(true)
 	at(42.,-16.)
 	foundation.y+=.8
 	w.actor.position=foundation+Vector3.FORWARD*7.
@@ -62,7 +63,9 @@ func _floor()->void:
 	_reject(q,"Duplicate completion")
 	verify(works.undo()=="" and works.undo()=="" and not works.sites,"Two complete undo groups")
 	var recovered:Dictionary=w.pilot.cargo.duplicate()
-	for box in w.caches.values():Supply.add(recovered,box.stock)
+	for box in w.caches.values():
+		if box.id in initial_cases:verify(box==initial_cases[box.id],"Landing supplies are untouched by construction")
+		else:Supply.add(recovered,box.stock)
 	verify(recovered=={"frame":144},"Distant refunds stay at their worksites")
 
 func _mixed()->void:

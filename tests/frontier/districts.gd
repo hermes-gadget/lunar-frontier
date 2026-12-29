@@ -45,6 +45,7 @@ func _run()->void:
 	mix.library.clear()
 	for code in SEEDS:
 		for district in 5:
+			if "--frost" in OS.get_cmdline_user_args() and district!=2:continue
 			w=Expedition.new()
 			w.process_mode=Node.PROCESS_MODE_DISABLED
 			root.add_child(w)
@@ -142,12 +143,12 @@ func _craft(key:String,n:int)->bool:
 	var result:=w.ops.craft("field_"+key,n)
 	if not expect(not w.ops.forge.is_empty(),"craft "+key+" · "+result):return false
 	_clock(n*w.net.recipes["field_"+key].seconds+.5)
-	return expect(w.ops.forge.is_empty() and w.caches.is_empty(),"field batch fits suit")
+	return expect(w.ops.forge.is_empty() and w.caches.size()==5 and w.caches.values().all(func(c):return c.rescue_cache and c.stock=={"ration":2}),"field batch fits suit")
 
 
 func _bootstrap()->bool:
 	expect(w.works.sites.is_empty() and w.net.machines.is_empty() and w.hab.pieces.is_empty(),"bare start")
-	expect(w.pilot.cargo=={"liner":1,"regulator":1,"cartridge":1,"cell":2},"survival kit only")
+	expect(w.pilot.cargo=={"liner":1,"regulator":1,"cartridge":1,"cell":2,"ration":5},"survival kit and rations")
 	expect(not w.sandbox and not w.unlimited and w.career.era==0,"campaign rules")
 	expect(w.geo.sun_visible(w.actor.position+Vector3.UP*1.6,w.lighting.HOME),"visible Earth")
 	for k in SAMPLES:
@@ -193,7 +194,7 @@ func _bootstrap()->bool:
 	expect(w.hab.state[id].inner>.98,"inner lock")
 	w.career.observe_entry(w,w.actor.position)
 	expect(not w.actor.comfortable and w.career.era==0,"suit stays on in pressurised lock")
-	expect(w.pilot.reserve>720. and not w.pilot.rescued,"safe suit margin")
+	expect(w.pilot.reserve>400. and not w.pilot.rescued,"safe suit margin")
 	# _clock runs the model without world physics. Exercise its normal hatch
 	# observation on each side of the threshold, then walk into the cabin.
 	for z in [-5.2,-5.0,-4.9,-1.9]:
@@ -203,7 +204,7 @@ func _bootstrap()->bool:
 		if z==-5.0:
 			expect(w.hab.chamber_at(w.actor.position)==0 and w.career.counts.get("cabin_entered",0)==1,"exact threshold belongs to cabin and counts entry")
 	_clock(3.)
-	if not expect(w.actor.comfortable and w.career.era==1,"Foundations unlocked"):return false
+	if not expect(w.actor.comfortable and w.career.era==0 and not w.survival.proven(),"Sealed cabin alone does not prove continuity"):return false
 	w.hab.interact(id,w.actor.position)
 	_clock(4.)
 	w.actor.warp(origin+Vector3.FORWARD*6.8)
@@ -212,8 +213,93 @@ func _bootstrap()->bool:
 	_clock(7.)
 	expect(w.hab.state[id].outer>.98,"can leave Hearth")
 	w.actor.warp(w.hab.entry(id))
+	return _utilities(id)
+
+func _wire(source:int,target:int,media:String)->bool:
+	var line:={"a":source,"b":target,"kind":media,"tier":1,"filter":"water" if media=="pipe" else "","via":[]}
+	var issue:=w.works.validate_wire(line)
+	if not expect(issue=="","quote "+media+" · "+issue):return false
+	var cost:=w.works.line_cost(line)
+	if media=="pipe" and not expect(cost.has("cable") and not cost.has("tube"),"A field hose uses cable"):return false
+	var supplies:=w.pilot.cargo.duplicate()
+	issue=w.works.connect_line(line)
+	if not expect(issue=="",media+" · "+issue+"   "+str(cost)+" "+str(supplies)):return false
+	for key in cost:
+		expect(supplies[key]-w.pilot.cargo.get(key,0)==cost[key],"charge the quoted "+key)
 	return true
 
+func _utilities(home:int)->bool:
+	# Install the field station with the same finite hand samples that
+	# must still support the factory. A dry home has not granted suit air.
+	w.survival.select_project("oxy_station")
+	if not _mine("ore",4) or not _mine("basalt",1):return false
+	for key in ["frame","plate","wire","filter","oxy_housing"]:
+		if not _craft(key,1):return false
+	var patch:Dictionary=w.geo.nearest("frost",w.actor.position,1,"frost").front()
+	var plan:=w.works.snap("oxy_station",patch.pos,0,false,0)
+	var valve:=w.geo.ground(Vector2(plan.pos.x,plan.pos.z-2.4))
+	if not _walk(valve):return false
+	var station:=w.next_id
+	var problem:=w.works.place([plan])
+	if not expect(problem=="","place field station · "+problem):return false
+	w.survival.connect_suit(station)
+	if not expect(w.survival.station==station,"dock for hand refill"):return false
+	_clock(20.)
+	if not expect(w.pilot.reserve>879. and not w.survival.station,"hand generator releases the full tank"):return false
+	# Two arrays give the low morning Sun some headroom. No power or
+	# materials are granted by the test. The backup starts discharged.
+	if not _mine("ore",10) or not _craft("frame",2) or not _craft("plate",1) or not _craft("wire",5):return false
+	if not _mine("silica",3) or not _craft("glass",1):return false
+	var hose:={"a":station,"b":home,"kind":"pipe","tier":1,"filter":"water","via":[]}
+	problem=w.works.validate_wire(hose)
+	if not expect(problem=="","hose route · "+problem):return false
+	var runs:=ceili(w.works.line_cost(hose).cable*.5)
+	if not _mine("basalt",runs) or not _craft("cable",runs):return false
+	if not _walk(valve):return false
+	if not _wire(station,home,"pipe"):return false
+	var first:=0
+	for kind:String in ["battery","solar","solar"]:
+		var id:=w.next_id
+		var best_part:={}
+		var score:=-1.
+		for i in 36:
+			var at:Vector3=plan.pos+Vector3.RIGHT.rotated(Vector3.UP,i*TAU/12.)*[10.,17.,24.][i/12]
+			at.y=w.geo.height(at.x,at.z)
+			var part:=w.works.snap(kind,at,0,false,0)
+			if w.works.proposal([part]).error!="":continue
+			if kind=="battery":
+				best_part=part
+				break
+			var sunlight:=w.daylight.prospect(w,part,280)
+			var rank:float=1./(1.+sunlight.stable) if sunlight.stable>=0. else 0.
+			if sunlight.lit:rank=1.+(2160. if sunlight.shade<0. else sunlight.shade)
+			if rank>score:
+				best_part=part
+				score=rank
+			if score>166.:break
+		if kind=="solar" and best_part:
+			var outlook:=w.daylight.prospect(w,best_part,280)
+			print(case_id," · projection ",outlook.text," · ",roundi(best_part.pos.distance_to(plan.pos))," m · next ",outlook.stable)
+		if best_part:problem=w.works.place([best_part])
+		if not expect(id in w.works.sites,"build "+kind+" · "+problem):return false
+		if not first:first=id
+		elif not _wire(first,id,"power"):return false
+	if not _wire(first,home,"power") or not _wire(first,station,"power"):return false
+	# Water can flow while the engineer is refilling. A ridge may hide
+	# the Sun for most of this shift. The hand crank remains available.
+	w.survival.connect_suit(station)
+	_clock(20.)
+	for i in 300:
+		if w.pilot.reserve<180. and not w.survival.station:
+			w.survival.connect_suit(station)
+			if not expect(w.survival.station==station,"Can ride out a long shadow at the working valve"):return false
+		_clock(8.)
+		if OS.get_cmdline_user_args().has("--trace") and i%3==0:print(w.elapsed," · ",w.net.life_reading(home))
+		if w.career.era==1 and w.net.life_reading(station).online:break
+	if not expect(w.survival.proven(home) and w.career.era==1,"Foundations after real water and battery proof · "+w.survival.home_status(home)):return false
+	w.survival.connect_suit(station)
+	_clock(6.)
+	return expect(w.pilot.reserve>890. and w.pilot.health==100.,"Grid refill without injury")
 
 func _miner()->bool:
 	if not _mine("ore",9) or not _craft("frame",3) or not _craft("plate",1) or not _craft("wire",2):return false

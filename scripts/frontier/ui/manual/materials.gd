@@ -10,7 +10,8 @@ const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const PREFIX:="part_"
 const ENTRY:={"steps":[["Source"],["Uses"],["Stock"]],"keys":[["search","Search materials"]]}
 const DEFAULT:="wire"
-const EQUIPMENT:={"cell":"cell","cartridge":"gas"}
+const EQUIPMENT:={"cell":"cell","oxygen_pack":"gas","tank_mk2":"gas","tank_mk3":"gas",
+	"ration":"health","meal":"health","produce":"health"}
 const EMERGENCY:=["field_cell","field_liner","field_cartridge","field_regulator"]
 const VEHICLES:={"terminal":"tern","station":"rail","hopper":"hopper"}
 
@@ -20,7 +21,10 @@ static func _entry(index:Dictionary,key:String)->Dictionary:
 static func _other_uses(w,index:Dictionary)->void:
 	# Links, freight and launch manifests consume parts without a recipe.
 	for kind in w.net.LINKS:
-		if w.era() < (3 if kind=="pipe" else 0 if kind=="power" else 1):continue
+		if kind=="pipe":
+			_entry(index,"cable").uses.append(["link",kind,1,24,"hose"])
+			if w.era()<3:continue
+		elif kind!="power" and w.era()<1:continue
 		var span:=60 if kind=="power" else 24
 		var cost:Dictionary=w.net.material_cost(kind,span,w.work.tier)
 		for key in cost:_entry(index,key).uses.append(["link",kind,cost[key],span])
@@ -39,6 +43,8 @@ static func catalogue(b)->Dictionary:
 		if w.era()<w.net.book.PULSE_ERA[key]:continue
 		_entry(index,key).methods.append(["scan",key])
 	for key in EQUIPMENT:_entry(index,key).uses.append(["equipment",EQUIPMENT[key]])
+	_entry(index,"ration").methods.append(["landing"])
+	if not index.has("frost"):_entry(index,"frost").methods.append(["scan","frost"])
 	if not w.sandbox:
 		for key in w.career.demand():_entry(index,key).uses.append(["shipment",key])
 	for design in w.works.cards:
@@ -117,21 +123,29 @@ static func populate(b,id:String,step:int,landing:bool)->void:
 	elif not entry:
 		entry=["store","tank" if item.fluid else "depot"]
 		copy="No unlocked design or process calls for this material. Store it until needed. Find locations shows where you already have supplies."
+	elif entry[0]=="landing":
+		copy="Your landing kit includes five emergency rations. There is no field recipe. Grow food to replace this supply."
+		dest={"page":"inventory","tab":"Equipment","key":"health","title":"Health"}
 	elif entry[0]=="scan":
 		copy="With tools stowed, hold Survey to choose this mineral. Aim at an exposed deposit and hold Interact to mine. A suit batch can run during the scan."
-		if not w.net.hand_mineable(key):
+		if key=="frost":
+			copy="Select shallow ice in Survey. Place an oxygen station over a patch. The probe draws water directly from the ice, so you can leave the ice in place."
+		elif not w.net.hand_mineable(key):
 			var machine:String=w.works.cards[w.net.extractor_for(key)].name
 			copy="This mineral has no hand samples. Open Mining kit from a survey return. Install a %s from %s."%[machine.to_lower(),w.career.ERAS[w.net.extraction_era(key)]]
 		dest={"page":"reference","tab":"Field","key":"scan","title":"Scanner guide","args":{"id":0,"settings":{"scan":key}}}
 	elif entry[0]=="equipment":
 		copy="Keep this supply in your field pack. Open Equipment to check the quantity you carry before leaving shelter."
+		if entry[1]=="health":copy="Enter a breathable room and open Health in the Pack to eat. Produce restores 35 health. Meals and rations restore full health."
+		if entry[1]=="gas":copy="Use a powered oxygen station or Hearth dock to fit suit equipment. Gas cartridges for pressurising rooms do not fit an EVA tank."
 		dest={"page":"inventory","tab":"Equipment","key":entry[1],"title":"Equipment"}
 	elif entry[0]=="design":
 		copy="Quantities are for one installation. In Build, select a missing part to open its recipe or process. Check local stock before placing."
 		dest={"page":"build","tab":"Available","key":entry[1],"title":"View design"}
 	elif entry[0]=="link":
 		var label:String=b.Projects.LINK[entry[1]][0].to_lower()
-		if entry[1]!="power":label="tier %d "%w.work.tier+label
+		if entry.size()>4 and entry[4]=="hose":label="water hose"
+		elif entry[1]!="power":label="tier %d "%w.work.tier+label
 		copy="The first %d m of a %s needs %d × %s. Check the full route cost before placing the far end."%[entry[3],label,entry[2],item.name]
 		dest={"page":"links","tab":null,"key":entry[1],"title":"View link"}
 	elif entry[0]=="vehicle":
@@ -222,7 +236,11 @@ static func _source(b,r:Rect2,key:String,entry:Array)->void:
 	var left:=r.grow_individual(0,0,-r.size.x*.517,0)
 	var result:=A.at(r,.79,.416)
 	var caption:=""
-	if entry[0]=="scan":
+	if entry[0]=="landing":
+		A.symbol(b,"inventory",A.at(left,.5,.42),r.size.y*.415,D.NOTE)
+		A.caption(b,A.at(left,.5,.884),"Landing kit",left.size.x)
+		caption="5 per landing"
+	elif entry[0]=="scan":
 		var p:=A.at(left,.331,.75)
 		var h:=r.size.y*.637
 		D.rule(b,Vector2(left.position.x,p.y),left.size.x,D.NOTE,3.)

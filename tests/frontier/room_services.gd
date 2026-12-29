@@ -5,6 +5,12 @@ const Housing:=preload("res://scripts/frontier/sim/housing.gd")
 var home:=Vector3(0.,.9,0.)
 var room:=home+Vector3.BACK*9.
 var power:={1:true}
+var water:=0.
+
+func irrigate(sources:Array,amount:float)->bool:
+	if 1 not in sources or water<amount:return false
+	water-=amount
+	return true
 
 func install(id:int,kind:String,at:Vector3,yaw:=0)->void:
 	var part:={"id":id,"kind":kind,"pos":at,"yaw":yaw}
@@ -14,6 +20,7 @@ func install(id:int,kind:String,at:Vector3,yaw:=0)->void:
 
 func extension()->void:
 	h=Hab.new()
+	h.water_supply=irrigate
 	install(1,"hearth",home)
 	h.tick(8.,power)
 	check("workbench" in h.room_functions(1) and h.stations_at(home,"workbench")==[1],"Starter research remains available")
@@ -29,7 +36,11 @@ func extension()->void:
 	h.supply(1,"cartridge",1)
 	h.tick(126.,power)
 	check(h.working(2) and h.galley.beds[5].growth==0.,"No credit for time before commissioning")
+	h.tick(3.,power)
+	check(h.galley.beds[5].growth==0. and h.site_hint(5).contains("water"),"No crops without water")
+	water=10.
 	h.tick(1.,power)
+	check(is_equal_approx(10.-water,.25/120.),"Metered irrigation")
 	check(h.galley.beds[5].growth==1. and h.site_hint(5).contains("119 s"),"First active second")
 	check(h.fabrication_rate(room)==1.5 and h.recovery_rate(room)==3.,"Local services active")
 	check(h.fabrication_rate(home)==1. and h.recovery_rate(home)==1.,"Services do not leak across a hatch")
@@ -76,12 +87,16 @@ func cultivation()->void:
 	check(h.working(2) and h.galley.beds[5].growth==saved.galley.beds[5].growth+.5,"Growth resumes from its saved fraction")
 	h.tick(3500.,power)
 	check(h.galley.ripe(5) and h.galley.ripe(7) and not h.galley.harvests,"Ripe plants wait without automatic harvests")
+	var retained:=water
+	h.tick(55.,power)
+	check(water==retained,"Mature crops do not waste water")
 	saved.galley={"beds":{5:{"growth":NAN,"crop":"old"}},"servings":{3:{}}}
 	h.restore(saved)
 	check(h.galley.beds[5].growth==0. and not h.galley.servings,"Ignore damaged optional tray records and obsolete tables")
 
 func access()->void:
 	h=Hab.new()
+	h.water_supply=irrigate
 	install(1,"hearth",home)
 	install(2,"room",room)
 	install(3,"workbench",room+Vector3(2.75,0.,3.25),2)
@@ -104,6 +119,7 @@ func access()->void:
 	housing.survey(h,[1,2])
 	check(housing.rooms.get("greenhouse")==2 and h.galley.beds[5].growth==1.,"Real access through the same aisle")
 	h=Hab.new()
+	h.water_supply=irrigate
 	install(1,"hearth",home)
 	install(2,"workshop",home+Vector3.BACK*10.)
 	h.tick(10.,power)

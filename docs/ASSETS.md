@@ -1,5 +1,14 @@
 # Asset register
 
+## South Pole 2.2
+
+| Equipment | Source |
+|---|---|
+| Oxygen station | The [valve and instrument model](../scripts/frontier/industry/ice_tap.gd) includes a suit hose and a dial that follows the actual tank. |
+| Process equipment | The [heat exchanger](../scripts/frontier/industry/recuperator.gd) uses the project's material and geometry library. |
+| Field supplies | [Rescue cases](../scripts/frontier/geo/relief_case.gd) hold finite stores. [Morrow and Sable](../scripts/frontier/geo/specimen.gd) use distinct field instruments and distance models. |
+| Pack and help | [Blender assemblies](../art/ui/components.py) supply item art for the backpack and the [new field manual diagrams](../scripts/frontier/ui/manual/systems.gd). |
+
 ## South Pole 2.1
 
 The five Survey calls in `assets/audio/radio/survey_*.ogg` use original scripts and synthetic speech created with OpenAI Sound. The takes were filtered for the radio and levelled before conversion to Ogg Vorbis. [Watch channel](../scripts/audio/watch_channel.gd) contains the matching subtitles. The order diagrams reuse the project’s equipment plates, design contact sheet and material illustrations.
@@ -48,7 +57,7 @@ The five Survey calls in `assets/audio/radio/survey_*.ogg` use original scripts 
 
 ### Rebuild the field catalogue
 
-Use `LF_SAMPLES=36 blender -b --factory-startup --threads 2 --python-exit-code 1 -P art/ui/components.py` for the 4096 × 4096 component sheet. Each of the 236 drawings has its own 256 × 256 cell. The design sheet uses the actual colony models. Run `tests/frontier/design_prints.gd` with the graphical Compatibility renderer, the Low preset, a disposable profile and an empty `LF_FRAMES` directory. Check the sheet against the catalogue before replacing the imported artwork. The atlas checks also catch missing and empty cells.
+Use `LF_SAMPLES=36 blender -b --factory-startup --threads 2 --python-exit-code 1 -P art/ui/components.py` for the 4096 × 4096 component sheet. Each of the 249 drawings has its own 256 × 256 cell. The design sheet uses the actual colony models. Run `tests/frontier/design_prints.gd` with the graphical Compatibility renderer, the Low preset, a disposable profile and an empty `LF_FRAMES` directory. Check the sheet against the catalogue before replacing the imported artwork. The atlas checks also catch missing and empty cells.
 
 ## Original asset families
 

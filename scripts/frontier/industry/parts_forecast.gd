@@ -16,7 +16,7 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 	for m in net.machines.values():
 		if m.jobs:queued=true
 		if m.kind=="consumer" or m.pos.distance_squared_to(pos)>Supply.RADIUS*Supply.RADIUS:continue
-		if m.get("commissioned",true) and m.enabled and m.powered and not m.tripped and w.works.power(m.id):q.ready[m.kind]=true
+		if usable(w,m):q.ready[m.kind]=true
 		var inbound:Dictionary=net.incoming(m.id)
 		Supply.add(q.inbound,inbound)
 		var buffer:Dictionary=m.stock.duplicate()
@@ -63,13 +63,27 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 	Supply.add(q.forecast,q.pending)
 	return q
 
+static func usable(w:Node,m:Dictionary)->bool:
+	return m.get("commissioned",true) and m.enabled and m.powered and not m.tripped and not w.net.held.has(m.id) and w.works.power(m.id)
+
+static func unlocked(w:Node,rule:Dictionary)->bool:
+	return rule.era<=w.era() and (not rule.alternate or w.sandbox or w.net.learned.get(rule.id,false))
+
+static func choices(w:Node,item:String)->Array:
+	var result:=[]
+	for r in w.net.recipes.values():
+		if not r.inputs.is_empty() and item in r.outputs and unlocked(w,r):result.append(r.id)
+	return result
+
 static func methods(w:Node,local:Dictionary,order:Dictionary)->Dictionary:
-	var result:Dictionary=order.get("preferred",{}).duplicate()
+	var result:={}
+	var explicit:Dictionary=order.get("preferred",{}) if order.get("preferred") is Dictionary else {}
 	var factory:={}
 	var suit:={}
 	for r in w.net.recipes.values():
-		if r.era>w.era() or (r.alternate and not w.sandbox and not w.net.learned.get(r.id,false)):continue
+		if not unlocked(w,r):continue
 		for item in r.outputs:
+			if explicit.get(item)==r.id:result[item]=r.id
 			if r.maker=="field" and item not in suit:suit[item]=r.id
 			elif r.maker in local.ready and item not in factory:factory[item]=r.id
 	for item in suit:
@@ -80,3 +94,61 @@ static func methods(w:Node,local:Dictionary,order:Dictionary)->Dictionary:
 
 static func plan(w:Node,local:Dictionary,order:Dictionary,goals:Dictionary)->Dictionary:
 	return w.net.plan_bundle(goals,w.era(),local.forecast,methods(w,local,order),w.sandbox,order.get("portable",false))
+
+static func outputs(plan_data:Dictionary,method:String)->Array:
+	# A co-product can be the reason this process appears in the plan.
+	var found:=[]
+	var pending:Array=plan_data.tree.values()
+	while pending:
+		var node:Dictionary=pending.pop_back()
+		if node.recipe==method and node.item not in found:found.append(node.item)
+		pending.append_array(node.children)
+	return found
+
+static func configure(order:Dictionary,item:String,method:String)->Dictionary:
+	var copy:=order.duplicate(true)
+	var preferred:Dictionary=copy.get("preferred",{}) if copy.get("preferred") is Dictionary else {}
+	if method:preferred[item]=method
+	else:preferred.erase(item)
+	if preferred:copy.preferred=preferred
+	else:copy.erase("preferred")
+	return copy
+
+static func rates(w:Node,method:String,item:String)->Dictionary:
+	# Keep planned output, configured capacity and metered output distinct.
+	# Ring samples are physical primary units. Do not infer measurements for
+	# co-products, suit recipes, or equipment without a recording yet.
+	var r:Dictionary=w.net.recipes[method]
+	var per:int=r.outputs[item]
+	var q:={"nominal":60.*per/r.seconds,"installed":0,"ready":0,"configured":0,
+		"rated":0.,"actual":0.,"meters":0,"seconds":60.,"feed":{},"need":{},"short":""}
+	if r.maker=="field":
+		q.installed=1
+		q.ready=1
+		q.rated=q.nominal*w.ops.craft_rate() if w.ops.w else q.nominal
+		return q
+	for m in w.net.machines.values():
+		if m.kind!=r.maker or m.pos.distance_squared_to(w.actor.position)>Supply.RADIUS*Supply.RADIUS:continue
+		q.installed+=1
+		if usable(w,m):q.ready+=1
+		if m.recipe!=method:continue
+		q.configured+=1
+		var runs:float=60./w.net.cycle_seconds(m)
+		q.rated+=runs*per
+		for input in r.inputs:q.need[input]=q.need.get(input,0.)+runs*r.inputs[input]
+		for arrival in m.arrivals:
+			if arrival[0]<=w.net.clock-w.net.WINDOW:continue
+			var key:String=arrival[1]
+			q.feed[key]=q.feed.get(key,0.)+60./w.net.WINDOW
+		var record:Dictionary=w.net.meter_reading(m.id)
+		if record.get("product")!=item or record.seconds<=0.:continue
+		q.seconds=minf(q.seconds,record.seconds)
+		q.actual+=record.rate
+		q.meters+=1
+	var min_share:=1.
+	for key in q.need:
+		var share:float=q.feed.get(key,0.)/q.need[key]
+		if share<min_share:
+			q.short=key
+			min_share=share
+	return q

@@ -33,6 +33,8 @@ func _initialize()->void:
 	check(h.snap("wall",wall+Vector3(0,4,.1))==wall+Vector3.UP*4,"stack with no seal drift")
 	var top:=h.snap("deck",wall+Vector3(0,4,1))
 	check(top==start+Vector3.UP*4,"upper plane")
+	check(h.snap("deck",wall+Vector3.UP*4.)==top,"Centred top edge favours the storey above the existing floor")
+	check(h.snap("deck",wall+Vector3(0,4,-.05))==top+Vector3.FORWARD*8.,"An intentional outward offset can still make an overhang")
 	install({"pos":top,"kind":"deck"})
 	check(not h.can_remove(3).is_empty(),"wall carries second deck")
 	check(not h.can_remove(1).is_empty(),"first deck supports wall")

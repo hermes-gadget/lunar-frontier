@@ -127,6 +127,7 @@ func _title() -> void:
 func _release_world() -> void:
 	_paused_field=null
 	if is_instance_valid(world):
+		if not _fixed_region():world.survival.checkpoint()
 		world.process_mode=Node.PROCESS_MODE_DISABLED
 		remove_child(world)
 		world.queue_free()
@@ -241,6 +242,7 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 	world.screen_requested.connect(_screen)
 	world.pointer_requested.connect(_pointer)
 	world.milestone.connect(_milestone_event)
+	if not _fixed_region():world.incident.connect(_incident)
 	if mode=="restore" and _fixed_region():world.restore(state)
 	menu.progress=.96
 	menu.load_label="Bringing the visor online"
@@ -250,10 +252,15 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 	loading=false
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_resume()
+	if not _fixed_region() and world.survival.grace>0.:
+		world.visor.notify("Existing colony   ·   Prove Hearth",world.survival.status_hint()+"   ·   Water, solar power and a reserve bank",10.)
 
 
 func _save(slot: String, quiet := false) -> bool:
 	if benchmark or not is_instance_valid(world) or loading: return false
+	if not _fixed_region():
+		if world.survival._terminal:return false
+		world.survival.checkpoint()
 	var state: Dictionary = world.snapshot()
 	if not archive.save(slot,state,world.sector(),world.visor.order):
 		if not menu.visible: world.report("Save failed",archive.error)
@@ -291,6 +298,17 @@ func _process(dt: float) -> void:
 			_milestone=false
 
 
+func _incident(report:Dictionary)->void:
+	if benchmark or not is_instance_valid(world):return
+	get_tree().paused=true
+	if not report.fatal and options.data.autosave>0:_save(archive.autoslot(),true)
+	_paused_field=world.visor.get_parent() as CanvasLayer
+	if _paused_field:_paused_field.hide()
+	controls.clear()
+	_pointer(true)
+	for layer:AudioStreamPlayer in audio.beds.values():layer.stream_paused=true
+	menu.show_incident(report)
+
 func _pause() -> void:
 	if not world or loading or menu.visible or settings.visible: return
 	get_tree().paused=true
@@ -303,6 +321,7 @@ func _pause() -> void:
 	controls.clear()
 	_pointer(true)
 	menu.readout=world.sector()+"   /   "+Archive.duration(world.elapsed)
+	menu.allow_rescue=_fixed_region() or world.survival.can_return()
 	menu.show_home(true)
 	for layer: AudioStreamPlayer in audio.beds.values(): layer.stream_paused=true
 
@@ -369,6 +388,7 @@ func shutdown(status := 0) -> void:
 	if shutting_down: return
 	shutting_down = true
 	if world:
+		if not _fixed_region():world.survival.checkpoint()
 		world.process_mode=Node.PROCESS_MODE_DISABLED
 		world.channel.clear_channel()
 		if _fixed_region() and world.flight:world.flight.mix.finish()

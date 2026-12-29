@@ -142,7 +142,7 @@ func prove()->bool:
 	verify(not w.works.salvage_plan([home]).stock.has("cartridge"),"Cannot bottle a partial pack")
 	w.actor.warp(Vector3(0.,1.,20.),0.,0.)
 	if not await recover_home():return false
-	verify(w.commission.flight_kj==0. and w.pilot.cargo.is_empty() and not w.caches.is_empty(),"Remote salvage leaves supplies at the site")
+	verify(w.commission.flight_kj==0. and w.pilot.cargo.is_empty() and w.caches.values().any(func(c):return not c.get("rescue_cache",false)),"Remote salvage leaves supplies at the site")
 	verify(is_equal_approx(w.hab.vented,299.),"Partial pack vented once")
 	var damaged:Dictionary=w.snapshot()
 	verify(Manifest.valid(damaged),"Valid snapshot")

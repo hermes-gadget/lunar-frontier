@@ -3,6 +3,8 @@ extends RefCounted
 ## watch. A ripe crop waits indefinitely, with no inventory or upkeep.
 const GROW := 120.
 const SERVE := 75.
+const WATER := .25
+var dry := {}
 const PLANTS := ["Basil","Radish","Red sorrel"]
 const DISHES := ["Basil and tomato soup","Radish dumplings","Buckwheat with red sorrel"]
 var beds := {}
@@ -15,12 +17,19 @@ func install(p:Dictionary)->void:
 
 func remove(id:int)->void:
 	beds.erase(id)
+	dry.erase(id)
 	servings.erase(id)
 
-func grow(trays:Array,dt:float)->void:
+func grow(trays:Array,dt:float,supply:=Callable(),sources:=[])->void:
 	for id:int in trays:
 		var bed:Dictionary=beds[id]
-		bed.growth=minf(GROW,bed.growth+dt)
+		var seconds:=clampf(GROW-bed.growth,0.,dt)
+		if seconds<=0.:continue
+		if not supply.is_valid() or not supply.call(sources,seconds*WATER/GROW):
+			dry[id]=true
+			continue
+		dry.erase(id)
+		bed.growth=minf(GROW,bed.growth+seconds)
 
 func clear_table(dt:float)->void:
 	for table:int in servings.keys():
@@ -46,10 +55,14 @@ func serve(id:int,table:int)->String:
 	if not ripe(id) or servings.has(table):return ""
 	var bed:Dictionary=beds[id]
 	servings[table]={"time":SERVE,"crop":bed.crop}
-	harvests+=1
-	bed.growth=0.
-	bed.crop=bed.next
+	pick(id)
 	return DISHES[servings[table].crop]
+
+func pick(id:int)->void:
+	if not ripe(id):return
+	harvests+=1
+	beds[id].growth=0.
+	beds[id].crop=beds[id].next
 
 func snapshot()->Dictionary:
 	return {"beds":beds.duplicate(true),"servings":servings.duplicate(true),"harvests":harvests}
@@ -63,6 +76,7 @@ func _plant(value:Variant)->int:
 
 func restore(h,data:Variant)->void:
 	servings.clear()
+	dry.clear()
 	harvests=0
 	if not data is Dictionary:return
 	if data.get("harvests") is int:harvests=maxi(0,data.harvests)

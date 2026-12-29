@@ -85,8 +85,12 @@ func large_hall()->bool:
 		if w.hab_view.models[part].has_node("SealFlange"):lined-=1
 	verify(lined==224,"Remove all pressure seals on undo")
 	var stock:Dictionary=w.pilot.cargo.duplicate()
-	for cache in w.caches.values():Supply.add(stock,cache.stock)
-	verify(stock==parts and not w.caches.is_empty(),"Overflow paid back in local cases")
+	var returns:=0
+	for cache in w.caches.values():
+		if cache.get("rescue_cache",false):continue
+		returns+=1
+		Supply.add(stock,cache.stock)
+	verify(stock==parts and returns>0,"Overflow paid back in local cases")
 	verify(h.state[air].reserve==61500. and h.vented==0.,"Keep recovered air at the installed plant")
 	return true
 

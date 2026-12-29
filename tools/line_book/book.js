@@ -13,7 +13,7 @@
   const units = (value, label) => `${fmt.format(value)} ${label}${value === 1 ? "" : label === "batch" ? "es" : "s"}`;
   const first = r => Object.keys(r.out || r.cargo)[0];
   const phase = r => `${String(r.era + 1).padStart(2, "0")} &nbsp; ${h(data.eras[r.era])}`;
-  const label = r => r.recovered ? '<span class="recovered">Recovered</span>' : "";
+  const label = r => r.discovery ? '<span class="recovered">Expedition</span>' : r.recovered ? '<span class="recovered">Recovered</span>' : "";
   const href = (id, line) => `#recipe/${id}` + (line ? `?n=${line.count}&d=${line.drive}&b=${line.runs}` : "");
   const sizeKey = (n) => n > 29 ? "long" : n > 20 ? "medium" : "";
   let indexType, chosen, line, selected, way, request;
@@ -36,7 +36,7 @@
     return item.rock ? tile("rock", item.tile, 4, 2) : tile("part", item.tile, 16, 16);
   }
 
-  const drawing = r => r.manual ? part(first(r)) : tile("plant", data.equipment[r.machine].tile, 10, 9);
+  const drawing = r => r.manual ? part(first(r)) : tile("plant", data.equipment[r.machine].tile, 10, 10);
   const marked = (id, type) => chosen?.id === id && type === chosen.type ? ' aria-current="page"' : "";
   const inRecipeMode = () => indexType === "recipe";
   const hasFilter = () => ["maker", "era", "kind", "search"].some(id => $(id).value);
@@ -50,7 +50,8 @@
     $("clear").hidden = !hasFilter();
     $("results").innerHTML = subset.map(r => {
       const note = methods ? h(r.maker) : requests ? h(r.group) : r.sources.length ? units(r.sources.length, "method") : "Field discovery";
-      const glyph = methods && r.recovered ? '<span class="tag" title="Recovered method" aria-label="Recovered method">R</span>' : "";
+      const glyph = methods && r.discovery ? '<span class="tag" title="Expedition method" aria-label="Expedition method">E</span>' :
+        methods && r.recovered ? '<span class="tag" title="Recovered method" aria-label="Recovered method">R</span>' : "";
       return `<a href="#${indexType}/${r.id}"${marked(r.id, indexType)}>
         ${part(methods || requests ? first(r) : r.id)}
         <span><b>${h(r.name)}</b><small>${note}</small></span>${glyph}${icon("next")}</a>`;
@@ -149,7 +150,8 @@
       metric("box", f(line.count * 60 / line.cycle), "Batches / min")
     ].join("");
     const rows = line.feed.map(row => tableRow(row, true)).join("") + line.out.map(row => tableRow(row, false)).join("");
-    const text = !line.feed.length ? `Place the ${h(r.maker.toLowerCase())} on a matching seam.` :
+    const text = r.discovery ? "Recover the " + h(r.discovery) + " instrument and analyse it at a powered laboratory." :
+      !line.feed.length ? `Place the ${h(r.maker.toLowerCase())} on a matching seam.` :
       line.out.length > 1 ? "Clear both outputs. One full outlet can stall the whole line." :
       r.recovered ? "Study a scientific instrument to unlock this recovered method." : "";
     const assignments = (line.extra ? `${line.extra} × ${line.orders + 1} + ` : "") + `${line.count - line.extra} × ${line.orders}`;
@@ -179,7 +181,7 @@
 
   // The paper checklist lasts only for this browser tab. It has no save access.
   const ticks = new Set(), openLists = new Set();
-  function handList(key, cargo, count = 1) {
+  function handList(key, cargo, count = 1, caption = "Handcraft checklist") {
     const plan = Lines.byHand(materials, cargo, count);
     if (!plan?.steps.length) return "";
     const row = (id, qty, url) => {
@@ -196,7 +198,7 @@
     const spare = plan.steps.filter(s => s.spare).map(s =>
       s.spare + " × " + h(data.items[s.id].name)).join(", ");
     return `<details class="hand" data-list="${key}"${openLists.has(key) ? " open" : ""}>
-      <summary>Handcraft checklist</summary>
+      <summary>${h(caption)}</summary>
       <div class="legend">Gather by hand</div>${gather}
       <div class="legend">Fabricate in order · ${time(plan.seconds)}</div>${make}
       ${spare ? `<p><b>Left over</b> &nbsp; ${spare}</p>` : ""}
@@ -241,7 +243,10 @@
     const minimum = output ? `<div class="minimum"><b>Extraction milestone</b><p>${output}</p>
       <p>These are lifetime machine outputs. The same units can go into your shipment. Check Programme before dismantling a mine.</p></div>` : "";
     $("page").innerHTML = hero(job.name, cargo[0][0], intro, false) +
-      `<section class="order"><p>${h(job.brief)}</p>${minimum}${handList(job.id, job.cargo)}
+      `<section class="order"><p>${h(job.brief)}</p>${minimum}${job.starter ?
+        handList(job.id + "-starter", job.starter, 1, "Landing kit · craft the shell") +
+        handList(job.id, job.cargo, 1, "From scratch · include the pressure kit") :
+        handList(job.id, job.cargo)}
       <div class="section-title"><h3>Required cargo</h3><span>Full bill</span></div>
       <div class="bill">${demand}</div>
       <p>Select a material to size its batches. Check existing stock and partial deliveries in the game.</p></section>`;
@@ -344,6 +349,23 @@
       const action = isSource() ? "produces" : "uses";
       intro = `Each rate shows how much one machine or suit ${action} at 100% drive.`;
     }
+    const field = {
+      mineral_fines: "Fit a sieve on a process with enough mineral waste and keep one output slot free.",
+      log: "Recover field records from survey sites.",
+      inclusion: "Explore the lunar surface and caves for refractory inclusions.",
+      crystal: "Explore the lunar surface and caves for crystals.",
+      instrument: "Recover scientific instruments while exploring. Study one to unlock a recovered method.",
+      frost: "Scan for shallow ice and mount an oxygen station on the patch. The probe taps the ice directly.",
+      ration: "Your landing pack has five emergency rations. Eat in breathable air to restore full health.",
+      produce: "Supply a greenhouse with power and water. Pick a ripe crop for 35 health or save two for cooking.",
+      meal: "Bring two fresh crops to a working galley. Eat the meal in breathable air to restore full health.",
+      spent_kit: "Collect spent life-support kits from occupied homes and return them to a purifier.",
+      warm_water: "Pipe water through a hot machine with a cooling jacket. Its return water carries heat to a radiator or a heat exchanger.",
+      morrow_probe: "Follow the Morrow Traverse echo to Lacuna Gallery and recover the instrument.",
+      sable_probe: "Follow the Sable Survey echo to Silver Lung and recover the instrument.",
+      water: "A powered oxygen station melts one water unit every 30 seconds. Connect a hose to the inlet at Hearth."
+    };
+    if (isSource() && field[item.id]) intro = field[item.id] + (choices.length ? " " + intro : "");
     if (isSource() && ["ore", "silica", "basalt"].includes(item.id) && (!line || byMethod.get(chosen.id).manual)) {
       intro = "At First Breath, scan for loose samples and mine by hand. " + intro;
     }

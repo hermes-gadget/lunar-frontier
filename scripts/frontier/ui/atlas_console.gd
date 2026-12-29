@@ -101,6 +101,7 @@ func _readout(row:Dictionary,index:int,r:Rect2)->void:
 	draw_rect(tile,GRAPHITE)
 	if row.has("echo"):Swatches.draw(self,row.pin.item,tile.grow(-2))
 	elif row.has("design"):Prints.draw(self,row.design,tile.grow(-1))
+	elif row.has("symbol"):Marks.draw(self,row.symbol,tile.grow(-14),SIGNAL if row.alarm else SEAGLASS)
 	else:Marks.draw(self,"warning" if row.alarm else SYMBOL[layer],tile.grow(-18),WARN if row.alarm else CERAMIC)
 	var base:=Vector2(tile.end.x+16.,p.y)
 	var width:=r.end.x-base.x-14.
@@ -127,7 +128,7 @@ func _readout(row:Dictionary,index:int,r:Rect2)->void:
 		var evidence:String="  ·  "+Sounding.QUALITY[quality]+" confidence" if quality>0 else ""
 		if row.has("method"):
 			var depth:float=row.echo.get("depth",row.pin.get("depth",0.))
-			var profile:String="↓%.0f m"%depth if depth>=.5 else "Seam"
+			var profile:String="↓%.0f m"%depth if depth>=.5 else ("Ice lens" if row.pin.kind=="frost" else "Seam")
 			var label:String=row.method+"  ·  "+profile
 			var right:=0.
 			if quality>0:
@@ -153,7 +154,11 @@ func survey_item()->String:
 	var i:int=cursor if cursor>=0 else first
 	if i>=rows.size():return ""
 	var pin:Dictionary=rows[i].get("pin",{})
-	return pin.item if pin.get("kind")=="seam" else ""
+	return pin.item if pin.get("kind") in ["seam","frost"] else ""
+
+func case_slot()->int:
+	if layer!=5:return -1
+	return rows.find_custom(func(row):return row.has("symbol"))
 
 func _sidebar()->void:
 	var x:=area_map.end.x+16.
@@ -163,11 +168,17 @@ func _sidebar()->void:
 	var page_text:="%02d / %02d"%[1+first/3,pages] if pages>0 else ""
 	var headline:String=Readouts.HEADINGS[layer]
 	var survey:bool=survey_item()!=""
+	var cases:=case_slot()
+	var shortcut:=survey or cases>0
 	if layer==0:headline="PULSE RETURNS"
-	if survey and pages>1:headline="PULSE  "+page_text
+	if cases>=0:headline="FIELD CASES" if cases==0 else "SITES"
+	if shortcut and pages>1:headline=("PULSE" if survey else "SITES")+"  "+page_text
 	draw_rect(Rect2(x,108,SIDE,y-108),RECESS)
-	clipped(Vector2(x+15,134),headline,21,163 if survey and pages>1 else 262 if pages>1 else 266 if survey else 366,SEAGLASS,SMALL)
-	if survey:_button(Rect2(x+SIDE-(311. if pages>1 else 205.),111,193.,48.),"mining","","Mining kit","LS" if inputs.pad else "K")
+	clipped(Vector2(x+15,134),headline,21,163 if shortcut and pages>1 else 262 if pages>1 else 266 if shortcut else 366,SEAGLASS,SMALL)
+	if shortcut:
+		var action:="Oxygen kit" if survey_item()=="frost" else "Mining kit"
+		if cases>0:action="First site" if cursor>=cases else "Field cases"
+		_button(Rect2(x+SIDE-(311. if pages>1 else 205.),111,193.,48.),"mining" if survey else "cases","",action,"LS" if inputs.pad else "K")
 	else:copy(Vector2(x+SIDE-(126 if pages>1 else 18),134),page_text,19,SUB,SMALL,1.)
 	if pages>1:
 		_button(Rect2(x+SIDE-110,111,48,46),"prev","back")

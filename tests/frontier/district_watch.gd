@@ -1,0 +1,298 @@
+extends "res://tests/frontier/room_desk.gd"
+## Two independent homes, paid stocks and a heat-producing factory. Rig
+## geometry is preinstalled. The supplies, circuits and isolation are live.
+var store:int
+var station:int
+var plant:int
+var supply:int
+var remote:int
+var second:int
+var near_press:int
+var spare:int
+
+func install(kind:String,pos:Vector3,recipe:="")->int:
+	var p:={"kind":kind,"pos":pos,"yaw":0,"color":0}
+	if recipe!="":p.recipe=recipe
+	return w.works._install(p)
+
+func line(a:int,b:int,kind:String,filter:="")->void:
+	var id:int=w.allocate()
+	var msg:String=w.net.wire(id,kind,a,b,filter)
+	verify(msg=="","Install %s from %d to %d  %s"%[kind,a,b,msg])
+	w.works.bills[id]={}
+
+func utilities(id:int)->void:
+	var at:Vector3=w.hab.pieces[id].pos
+	# Mount a deterministic test head to isolate room operation from the
+	# separate 15-start test of physical frost, route and sunlight.
+	var tap_id:int=w.works._install({"kind":"oxy_station","pos":at-Vector3.RIGHT*16.,"yaw":0,"color":0,"ore":"frost"})
+	if id==home:station=tap_id
+	line(tap_id,id,"pipe","water")
+	var bank:=install("battery",at+Vector3(0,0,13))
+	for i in 4:
+		var panel:=install("solar",at+Vector3(i*10-12,0,24))
+		line(panel,bank,"power")
+	line(bank,tap_id,"power")
+	line(bank,id,"power")
+	if id==home:
+		for site in [near_press,supply,plant,spare,store]:
+			line(bank,site,"power")
+	else:line(bank,remote,"power")
+	w.net.machines[bank].charge=2.
+
+func stock_checks()->bool:
+	var p=w.pilot
+	var s=w.survival
+	var net=w.net
+	var h=w.hab
+	var growth:float=h.galley.beds[garden].growth
+	verify(growth>0.,"A real water supply reaches the cultivation rack")
+	net.machines[home].stock.erase("water")
+	net.machines[home].life.water=0.
+	h.tick(30.,{home:true})
+	verify(h.galley.beds[garden].growth==growth and h.galley.dry.has(garden),"No growth without water")
+	net.machines[home].stock.water=1
+	h.tick(120.,{home:true})
+	if not verify(h.galley.ripe(garden),"One ripe crop with power and water"):return false
+	var left:float=net.life_reading(home).water
+	verify(is_equal_approx(left,1.-.25*(120.-growth)/120.),"Only the unfinished crop is watered")
+	h.tick(120.,{home:true})
+	verify(net.life_reading(home).water==left,"Unpicked mature tray draws no water")
+	p.load_limit=p.load_kg()
+	s.kitchen("harvest",garden)
+	verify(h.galley.ripe(garden),"Picking into a full pack never consumes a crop")
+	p.load_limit=135.
+	s.kitchen("harvest",garden)
+	s.kitchen("harvest",garden)
+	verify(p.cargo.get("produce")==1 and not h.galley.ripe(garden),"One crop per harvest")
+	p.health=23.
+	s.eat("produce")
+	verify(p.health==58. and not p.cargo.has("produce"),"Eat 35 points of fresh produce")
+	s.eat("ration")
+	s.eat("ration")
+	verify(p.health==100. and p.cargo.get("ration")==4,"A ration fully heals, full health never eats another")
+	for i in 2:
+		h.tick(120.,{home:true})
+		s.kitchen("harvest",garden)
+		if not i:
+			s.kitchen("cook",table)
+			verify(p.cargo.get("produce")==1 and not p.cargo.has("meal"),"Meal requires two crops")
+	s.kitchen("cook",table)
+	verify(p.cargo.get("meal")==1 and not p.cargo.has("produce"),"Exchange two crops for one meal")
+	p.health=1.
+	s.eat("meal")
+	verify(p.health==100. and not p.cargo.has("meal"),"Meal is a portable full heal")
+	p.retain("medical",1)
+	p.health=65.
+	s.kitchen("treat",garden)
+	verify(p.health==65. and p.cargo.has("medical"),"Check the actual treatment station")
+	s.kitchen("treat",clinic)
+	verify(p.health==100. and not p.cargo.has("medical"),"Treatment consumes one medical supply")
+	return true
+
+func rig()->void:
+	near_press=install("press",centre+Vector3(0.,0.,30.),"press")
+	plant=install("assembler",centre+Vector3(10.,0.,40.),"life_kit")
+	spare=install("assembler",centre+Vector3(28.,0.,40.),"life_kit")
+	supply=install("press",centre+Vector3(-10.,0.,40.),"filter")
+	store=install("depot",centre+Vector3(21.,0.,16.))
+	line(supply,plant,"belt","filter")
+	line(plant,home,"belt","life_kit")
+	line(store,home,"belt","life_kit")
+	w.net.machines[near_press].stock.ore=6
+	w.net.machines[supply].stock.ceramic=4
+	w.net.machines[plant].stock={"clean_water":4,"seal":4}
+	second=install("hearth",centre+Vector3(102.,0.,0.))
+	install("crew_wing",w.hab.pieces[second].pos+Vector3.BACK*10.)
+	remote=install("press",w.hab.pieces[second].pos+Vector3.BACK*33.,"press")
+	utilities(home)
+	utilities(second)
+	w.hab.tick(10.,{home:true,second:true})
+	w.hab.supply(second,"cartridge",1)
+	w.hab.tick(20.,{home:true,second:true})
+	w.works.revision+=1
+	w.career.refresh(w,true)
+	var demand:Dictionary=w.hab.demand()
+	for id in demand:w.net.consumer(id,w.hab.pieces[id].pos,demand[id])
+	w.survival.prepare(demand,false)
+	w.net.step(200.)
+	w.survival.supplied(demand)
+	w.career.refresh(w,true)
+
+func rack()->void:
+	var d=w.districts
+	var m:Dictionary=w.net.machines[home]
+	var n=w.net
+	verify(w.survival.proven(home) and w.survival.proven(second),"Two independent homes reach real proof")
+	verify(d.roster.get(0)==home and d.members(second).is_empty(),"Inez has her own address")
+	verify(near_press!=0 and d.owner(near_press)==home and d.owner(remote)==second,"Default factory boundaries")
+	w.actor.warp(w.hab.inside(home))
+	w.unlimited=false
+	w.sandbox=false
+	w.career.era=3
+	m.stock.erase("life_kit")
+	m.stock.erase("spent_kit")
+	verify(n.deliver_manual(home,"life_kit",20)==12,"Physical rack accepts exactly 12 fresh kits")
+	verify(d.duration(home)==21600.,"Twelve half-hour kits")
+	d.step(30.)
+	verify(d.sealed(home)==11 and n.available_space(home,"life_kit")==0 and d.duration(home)==21570.,"An active cartridge still occupies its bay")
+	verify(d.homes[home].credit==1770. and m.life.oxygen<3600.,"Service consumes oxygen and kit time")
+	var save:Dictionary=w.snapshot().duplicate(true)
+	verify(Manifest.valid(save),"Valid two-home ledger")
+	for bad in [-1.,INF,NAN,5.*1800.,1800]:
+		save.districts.homes[home].credit=bad
+		verify(not Manifest.valid(save),"Reject invalid kit credit")
+	save.districts.homes[home].credit=1770.
+	d.restore(save)
+	verify(d.duration(home)==21570.,"No extra partial kit after restoration")
+	verify(w.works.can_remove(home).contains("Transfer"),"Staffed Hearth cannot disappear under residents")
+	# A powerless, empty air buffer pauses only its local operators.
+	m.life.oxygen=0.
+	d.step(1.)
+	verify(d.air_stop(home) and not d.refuge(home) and near_press in n.held and remote not in n.held,"No air pauses only local work")
+	verify(d.hold(near_press).contains("Oxygen") and d.requirements(0,home,false).contains("oxygen"),"Supply loss has its own remedy")
+	var outage:Dictionary=w.snapshot().duplicate(true)
+	verify(Manifest.valid(outage),"Air-starved watch is serializable")
+	d.restore(outage)
+	verify(d.air_stop(home) and near_press in n.held,"Outage survives reload")
+	m.life.oxygen=2400.
+	d.step(1.)
+	verify(not d.paused(home) and n.held.is_empty() and d.sealed(home)==11 and d.homes[home].credit==1768.,"Air returns without paying for a second kit")
+	d.step(19768.)
+	verify(d.duration(home)==1800. and d.homes[home].alarm==1,"30-minute clock")
+	d.step(1200.)
+	verify(d.duration(home)==600. and d.homes[home].alarm==2,"10-minute clock")
+	w.net.machines[near_press].stock.ore=4
+	w.net.machines[remote].stock.ore=4
+	d.step(600.)
+	verify(d.refuge(home) and m.stock.get("spent_kit")==12,"Last second closes the local watch")
+	verify(near_press in n.held and plant in n.held and remote not in n.held,"Only local manufacturing frozen")
+	verify(not n.held.has(home) and station not in n.held and not n.held.has(store),"Emergency life support and depot still work")
+	verify(d.research_hold()!="" and d.hold(near_press)!="" and d.hold(remote)=="","Only affected research and departures on hold")
+	var before:Dictionary=n.machines[near_press].stock.duplicate()
+	var shipped:int=n.machines[remote].made.get("frame",0)
+	n.step(30.)
+	verify(n.machines[near_press].stock==before and n.machines[remote].made.get("frame",0)>shipped,"Another factory actually keeps producing")
+	w.crew.step(30.)
+	verify(w.crew.staff[0].room==home and w.crew.staff[0].post.get("role")=="refuge","Specialist reports to the shelter")
+	verify(d.assign(near_press,second).contains("Restart"),"An outage cannot be bypassed through reassignment")
+	var shell_id:=install("hearth",centre+Vector3(0,0,46))
+	w.works.revision+=1
+	d.refresh()
+	verify(d.owner(near_press)==home and near_press in n.held,"A closer shell cannot unlock affected production")
+	var closed:Dictionary=w.snapshot().duplicate(true)
+	verify(Manifest.valid(closed),"Locked districts can be saved")
+	d.restore(closed)
+	verify(d.owner(near_press)==home and near_press in n.held,"Paused boundaries persist across a reload")
+	closed.districts.suspended[near_press]=second
+	verify(not Manifest.valid(closed),"A forged suspension at an active home is invalid")
+	w.works._erase(shell_id)
+	w.works.revision+=1
+	d.refresh()
+	w.actor.warp(centre)
+	d.relief(home,plant)
+	verify(plant in n.held,"No remote emergency enable")
+	w.actor.warp(w.hab.inside(home))
+	# The sole installed assembler may have been making another
+	# product when the rack ran dry. Retooling must not bypass the hold.
+	var alternative:String=n.options(plant,3,false).filter(func(k):return k!="life_kit")[0]
+	verify(n.configure(plant,alternative)=="","Retool in refuge")
+	d.refresh()
+	n.step(1.)
+	verify(n.held.has(plant) and not n.machines[plant].powered,"Tool change alone cannot start the machine")
+	verify(n.configure(plant,"life_kit")=="" and n.enqueue(plant,"life_kit",2,3)=="","Prepare a recovery job during shelter")
+	d.refresh()
+	verify(n.held.has(plant) and n.machines[plant].recipe=="life_kit","The local operator must still enable one line")
+	d.relief(home,plant)
+	verify(plant not in n.held and supply not in n.held and spare in n.held and near_press in n.held,"One selected relief line, including its filter feed")
+	verify(n.refuge_recipes.get(plant)=="life_kit" and n.refuge_recipes.get(supply)=="filter","Emergency recipes are pinned while other jobs wait")
+	d.relief(home,spare)
+	verify(plant in n.held and supply in n.held and spare not in n.held,"Selecting another line releases the previous one")
+	d.relief(home,0)
+	n.machines[store].stock.life_kit=2
+	n.step(35.)
+	verify(d.sealed(home)>0 and d.refuge(home),"Inbound kits accepted, no silent restart")
+	verify(d.restart(home,2).contains("Roster") and d.refuge(home),"Stale restart receipt cannot be spent")
+	var kits:int=d.sealed(home)
+	var note:String=d.restart(home,1)
+	verify(not d.refuge(home) and d.sealed(home)==kits-1 and not n.held and not n.refuge_recipes,"Restart charges a kit per resident  "+note)
+	verify(d.assign(near_press,second).contains(d.name(second)) and d.owner(near_press)==second,"Explicit district assignment")
+	d.assign(near_press,0)
+	verify(d.owner(near_press)==second,"Remote boundary changes require the responsible home console")
+	w.actor.warp(w.hab.inside(second))
+	d.assign(near_press,0)
+	w.actor.warp(w.hab.inside(home))
+	verify(d.owner(near_press)==home,"Return to automatic boundary")
+
+func transfer_person()->void:
+	var d=w.districts
+	w.actor.warp(w.hab.inside(second))
+	w.net.deliver_manual(second,"life_kit",2)
+	w.career.refresh(w,true)
+	var note:String=d.move_person(0,second)
+	if not verify(0 in d.transit,"Paid, furnished destination accepts a posting   "+note):return
+	w.crew.step(1.)
+	verify(d.away(0) and w.crew.positions().is_empty() and w.hab.crew_count==0,"Shuttle passenger is off both decks")
+	var departed:Vector3=w.crew.staff[0].pos
+	verify(w.crew._spacing({"pos":departed+Vector3.RIGHT*2.},departed),"An absent resident leaves no invisible obstacle")
+	var state:Dictionary=w.snapshot().duplicate(true)
+	verify(Manifest.valid(state),"Posting survives save boundary")
+	d.restore(state)
+	w.crew.step(60.)
+	verify(not d.away(0) and d.members(second)==[0] and w.crew.staff[0].room==second,"Arrive inside the assigned home")
+	verify(d.members(home).is_empty() and d.requirements(0,second,false)=="","Watch follows its resident")
+	w.actor.warp(w.hab.inside(home))
+	d.close_kit(home)
+	verify(d.homes[home].credit==0.,"Empty district can dispose of opened supplies")
+
+func shared_pressure()->void:
+	# A joined pressure network does not merge the two duty rosters.
+	var d=w.districts
+	var at:=centre+Vector3(165.,0.,0.)
+	w.sandbox=true
+	var a:=install("hearth",at)
+	var b:int=w.works._install({"kind":"hearth","pos":at+Vector3.BACK*10.,"yaw":2,"color":0})
+	w.sandbox=false
+	w.works.revision+=1
+	w.hab.tick(30.,{a:true,b:true})
+	verify(w.hab._source(b)==a and w.hab.working(b),"Two working Hearths share the first pressure supply")
+	d._entry(a).refuge=true
+	d._entry(b).refuge=false
+	d.refresh()
+	w.actor.warp(w.hab.inside(b))
+	verify(not d.research_hold(),"The operating home may research on a shared pressure circuit")
+	d.homes[a].refuge=false
+	d.homes[b].refuge=true
+	d.refresh()
+	verify(d.research_hold().contains(d.name(b)),"A sheltered bench is governed by its own district")
+	w.actor.warp(w.hab.inside(a))
+	verify(not d.research_hold(),"The adjacent operator remains active")
+	d.homes[b].refuge=false
+	w.survival.grace=599.
+	d.roster[0]=a
+	d.refresh()
+	verify(d.note(a).contains("Migration") and d.note(a).contains("09:59"),"Upgrade cover explains an empty supply rack")
+	w.survival.grace=0.
+	d.roster[0]=second
+
+func exercise()->void:
+	await cold()
+	seed(48211)
+	if not await fresh(2):finish();return
+	w=shell.world
+	if not await build_house() or not stock_checks():finish();return
+	w.set_physics_process(false)
+	rig()
+	rack()
+	w.book.open("district",{"id":home})
+	await wait(6)
+	verify(w.book.page=="district" and w.book.rows.size()>=4,"District instrument")
+	await capture("watch-rack")
+	w.book.change_tab(1)
+	await wait(4)
+	verify(w.book.rows.any(func(e):return e.id=="move/"+str(near_press)),"Assignment accessible from the watch")
+	await capture("watch-sites")
+	w.book.close()
+	transfer_person()
+	shared_pressure()
+	finish()

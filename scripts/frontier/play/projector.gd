@@ -48,6 +48,7 @@ var size_m:=Vector3(4.,4.,6.)
 var slope:=0.
 var title:=""
 var subtitle:=""
+var solar_outlook:={}
 var problem:=""
 var target:=0
 var mast:=0
@@ -109,9 +110,9 @@ func select(mode:String,key:="",plan:=-1)->void:
 	if mode=="stamp":plan_index=plan
 	if mode=="link":
 		w.net_view.ports(key)
-		filter=""
+		filter="water" if key=="pipe" and w.era()<3 else ""
 	if mode=="place":
-		if key in w.net.cards and key not in ["digger","bore"]:
+		if key in w.net.cards and key not in ["digger","bore","oxy_station"]:
 			recipes=w.net.processes_for(key,"",w.era(),w.sandbox)
 			if not recipes.is_empty():first_recipe=recipes.front()
 		var forward:Vector3=-w.camera.global_basis.z
@@ -256,10 +257,17 @@ func terminal_name(id:int)->String:
 	var transit=w.freight.transit
 	return transit.label(id) if id in transit.stops else w.works.site_name(id)
 
+func pipe_label(port:Dictionary)->String:
+	# The ice station refills suits at its front valve. The pipe on its
+	# side carries water, even if the player has not set a filter.
+	var source:int=start if tool=="link" and start else int(port.get("id",0))
+	var tap:bool=w.net.machines.get(source,{}).get("kind")=="oxy_station"
+	return "WATER" if tap or (tool=="link" and kind=="pipe" and (filter=="water" or w.era()<3)) else "PIPE"
+
 func port_label(id:int)->String:
 	var role:String=w.net.machines.get(id,{}).get("kind","")
 	var short:String={"digger":"Miner","press":"Press","depot":"Depot","solar":"Array","station":"Station",
-		"assembler":"Cell","smelter":"Furnace","battery":"Battery","junction":"Junction"}.get(role,"")
+		"assembler":"Cell","smelter":"Furnace","battery":"Battery","junction":"Junction","oxy_station":"Ice station"}.get(role,"")
 	if short=="":short=terminal_name(id).get_slice(" ",0).left(12)
 	return "%s %03d"%[short,id]
 
@@ -369,6 +377,7 @@ func _aim()->void:
 	_boxes=[]
 	_paths=[]
 	terminals=[]
+	solar_outlook={}
 	title=""
 	problem=""
 	subtitle=""
@@ -387,6 +396,7 @@ func _aim()->void:
 		"place","stamp":
 			_place_preview()
 			if _active.size()==1:
+				if _active[0].kind in ["solar","tracking","iris"]:solar_outlook=w.daylight.prospect(w,_active[0])
 				access=Guides.access(w.works,_active.front(),[],moving,true)
 				if problem==w.works.Approach.KEEP and access.has("name"):problem+="   "+access.name
 			if not _built.is_empty():
@@ -566,7 +576,9 @@ func _wire_preview()->void:
 	if start and not w.net.machines.has(start):start=0
 	if target not in w.net.machines:target=0
 	var power:=kind=="power"
-	var lead:=kind.capitalize()+"   /   "
+	var source:=start if start else target
+	var hose:bool=kind=="pipe" and (w.era()<3 or w.net.machines.get(source,{}).get("kind")=="oxy_station")
+	var lead:=("Water hose" if hose else kind.capitalize())+"   /   "
 	if not start:
 		title=lead+("Choose source" if not target else ("Start at " if power else "From ")+port_label(target))
 	elif not target or target==start:
@@ -622,7 +634,7 @@ func _wire_preview()->void:
 		else:
 			_paths.append([w.net.port(start,kind,true)]+via+[_support])
 			var length:float=w.net.distance(PackedVector3Array(_paths[-1]))
-			subtitle="~ %.1f m    /    "%length+w.goods(w.net.material_cost(kind,length,tier))+"    ·    Support +%.2f m"%waypoint_height()
+			subtitle="~ %.1f m    /    "%length+w.goods(w.net.material_cost(kind,length,tier,hose))+"    ·    Support +%.2f m"%waypoint_height()
 			# A plumb line ties the floating end of the route to the actual
 			# hit. Keep this dimension out of the measured cable path.
 			_paths.append([_point,_support])
@@ -631,7 +643,7 @@ func _wire_preview()->void:
 		if w.works.sites.has(start):_boxes.append(w.works.box(w.works.sites[start]))
 	else:
 		var step:=60 if kind=="power" else 24
-		subtitle="First %d m    /    "%step+w.goods(w.net.material_cost(kind,step,tier))
+		subtitle="First %d m    /    "%step+w.goods(w.net.material_cost(kind,step,tier,hose))
 	if target and w.works.sites.has(target):
 		_boxes.append(w.works.box(w.works.sites[target]))
 	elif not start:problem="Aim at a machine or terminal"
@@ -722,6 +734,8 @@ func apply()->void:
 				if tool=="stamp" and w.pilot.checklist.get("template",-1)==plan_index:
 					w.pilot.checklist.n-=1
 					if w.pilot.checklist.n<=0:w.pilot.checklist={}
+				if tool=="stamp" and w.works.Service.ports(w,_built):
+					w.book.SitePlans.Service.begin(w.book,_built,"services")
 				anchor.clear()
 				nudge=Vector3.ZERO
 				locked=false

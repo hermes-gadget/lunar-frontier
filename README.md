@@ -8,15 +8,15 @@ Start with a pressure suit and a one-way landing pod. Choose where to live, mine
 
 [Gameplay gallery](docs/GALLERY.md) · [First Breath film](docs/FOOTAGE.md) · [Native builds](docs/PACKAGING.md) · [Campaign log](docs/CAMPAIGN_QA.md) · [Benchmarks](docs/BENCHMARK.md)
 
-## South Pole 2.1 • Development build
+## South Pole 2.2 • Development build
 
 Lunar Frontier is an original offline, single-player game for Linux and Windows. Choose one of five landing districts, prospect for minerals, build a pressurised home and design the supply lines that will fuel the Mars departure. The region spans 16 × 16 km.
 
-This branch adds a live work order, illustrated recipes, site plans, equipment relocation, a field journal and flight checklists. See [the new controls](docs/FRONTIER.md) and [current verification](docs/QA.md). The [previous release report](docs/RELEASE_QA.md) covers 2.0.
+Choose between a field oxygen station and a first home at touchdown. Prove a water and electricity supply before you count on Hearth for recovery. As the colony grows, manage district supplies, measure real factory output, commission plant upgrades and investigate two missing survey teams. See [the new controls](docs/FRONTIER.md) and [current verification](docs/QA.md). The [previous release report](docs/RELEASE_QA.md) covers 2.0.
 
 Use the [offline process book](tools/line_book/README.md) to work out a line's ingredients, machines, power and transport. The [flight log](tools/flight_log/README.md) follows a recorded colony through the ending. It includes the unmodified saves and a Linux helper to try a checkpoint in a fresh temporary profile.
 
-**Returning players can continue a 2.0 colony.** Version 2.1 archives recognised 1.x slots and recovery files in `colonies/legacy-1`. See [save locations](docs/PACKAGING.md#protect-an-earlier-campaign). To try a fresh profile without touching your normal saves, run the following commands from the project directory.
+**Back up the entire colonies folder before upgrading.** Version 2.2 reads 2.0 and 2.1 colonies and allows 60 minutes of active play to prove life support. It archives recognised 1.x slots and recovery files in `colonies/legacy-1`. See [save locations](docs/PACKAGING.md#protect-an-earlier-campaign). To try a fresh profile without touching your normal saves, run the following commands from the project directory.
 
 ```sh
 export LF_PROFILE="$(mktemp -d /tmp/lf-new-XXXXXXXX)"
@@ -28,11 +28,13 @@ tools/lf
 
 The landing chart and list select the same five sites. Confirm the district on the landing button. **Settings → Graphics** has Low through Ultra presets. Use **Accessibility** for readability and motion, and **Bindings** to change keyboard, mouse and controller inputs.
 
-Choose **New expedition → Campaign**. The pod is spent. Press **Tab** to open First Breath. Select the frame to open its recipe, then scan for iron breccia. Hold **E** or **X** at a sample. As soon as you have two iron, open **Craft** with **C** and make one frame. You can keep mining while it runs.
+Choose **New expedition → Campaign**. The pod is spent. The starter tank lasts 15 minutes on foot or 7½ minutes at a sustained sprint. Open **First Breath** with **Tab** and choose **Oxygen station** or **Hearth**. Menus stay live until you pause. Select the frame to open its recipe, then scan for iron breccia. Hold **E** or **X** at a sample. As soon as you have two iron, open **Craft** with **C** and make one frame. You can keep mining while it runs.
 
 Choose the next part in **Orders**. Click a design in **Build** to inspect it, then select any required part for its recipe. **Place** starts the projection. Mark a site for free or wait until you have the kit. Check the ramp and the price of any extra tread before committing.
 
-At the striped ramp, fit the liner, seat the regulator and run the pressure test with **E** or **X**. Open the outer hatch, stand in the chamber and cycle again. **Inventory → Equipment → Return on foot** gives a walking estimate and lets you mark a usable entrance.
+An oxygen station needs four iron and one basalt in total. Put it on shallow ice and use its valve to refill your suit. Stay connected for 20 seconds to fill an empty starter tank by hand. Power the station to export water through a hose to Hearth.
+
+At the striped ramp, fit the liner, seat the regulator and run the pressure test with **E** or **X**. Open the outer hatch, stand in the chamber and cycle again. Open **Life support** to follow two automatic 60-second checks on generation and a charged bank. **Death before proof ends a new campaign**, including earlier saves of that expedition. Once proven, a home gives you somewhere to recover. The map marks the pack you left behind.
 
 Use the scanner’s **Seams only** mode to choose a permanent mine. Build a power supply and a press, connect their ports and watch the first automated frames arrive at the depot. Orders shows the working line and the delivered quantities separately. Hand over stock at Hearth or a depot.
 

@@ -11,6 +11,9 @@ const Detail=preload("res://scripts/frontier/industry/detail.gd")
 const Screen=preload("res://scripts/frontier/industry/hearth_screen.gd")
 const Mole=preload("res://scripts/frontier/dig/machine.gd")
 const Borer=preload("res://scripts/frontier/industry/borer.gd")
+const IceTap=preload("res://scripts/frontier/industry/ice_tap.gd")
+const Exchanger=preload("res://scripts/frontier/industry/recuperator.gd")
+const RateDisplay:=preload("res://scripts/frontier/industry/rate_display.gd")
 const FONT=preload("res://assets/identity/transit.ttf")
 const PROXY:={"cast":"plate","electronics":"processor","refractory":"ceramic","reservoir":"drum","dewar":"tank","cable":"cable"}
 var net:RefCounted
@@ -26,10 +29,14 @@ var _mode:=""
 var _origin:=Vector3.INF
 var _version:=-1
 var _quality:=1
+var _dock_id:=0
+var _meters:={}
+var _meter_poll:=0
 
 
 func setup(model:RefCounted,quality:=1)->void:
 	net=model
+	_meter_poll=0
 	if _screen and quality!=0:_screen.watch(null,[])
 	if _quality!=quality:
 		for entry in stations.values():
@@ -81,6 +88,12 @@ func _station(m:Dictionary,preview:=false)->Node3D:
 	var rig:Node3D
 	var art:String=net.cards[m.kind].art
 	if art=="iris":rig=Iris.make(true,_quality)
+	elif art=="oxy_station":
+		rig=IceTap.new()
+		rig.build(tools,preview)
+	elif art=="heat_exchanger":
+		rig=Exchanger.new()
+		rig.build(tools,preview)
 	elif art=="receiver":rig=Receiver.make(true,_quality)
 	elif art=="roadheader":
 		rig=Mole.new()
@@ -101,6 +114,24 @@ func _station(m:Dictionary,preview:=false)->Node3D:
 		Detail.configure(rig,_quality)
 		add_child(rig)
 	return rig
+
+
+func valve_at(id:int)->Vector3:
+	if id not in net.machines:return Vector3.INF
+	var m:Dictionary=net.machines[id]
+	if m.kind!="oxy_station":return Vector3.INF
+	return m.pos+IceTap.COUPLING.rotated(Vector3.UP,m.yaw)
+
+
+func dock(id:int,tank_fraction:float,suit_point:Vector3)->void:
+	if _dock_id!=id and _dock_id in stations:
+		var previous:Node3D=stations[_dock_id].rig
+		if previous is IceTap:previous.release()
+	_dock_id=id
+	if id not in stations:return
+	var rig:Node3D=stations[id].rig
+	if rig is IceTap:
+		rig.connect_suit(tank_fraction,rig.transform.affine_inverse()*suit_point,net.clock+net._pending)
 
 
 func _sync(eye:Vector3)->void:
@@ -164,6 +195,10 @@ static func _near(points:PackedVector3Array,eye:Vector3,radius:float)->bool:
 
 func refresh(eye:Vector3)->void:
 	if _version!=net.revision or eye.distance_squared_to(_origin)>400.:_sync(eye)
+	var now:=Time.get_ticks_msec()
+	if now>=_meter_poll:
+		_meter_poll=now+500
+		_refresh_meters(eye)
 	for entry:Dictionary in stations.values():
 		var m:Dictionary=entry.model
 		if eye.distance_squared_to(m.pos)>57600.:continue
@@ -171,6 +206,8 @@ func refresh(eye:Vector3)->void:
 		var direction:Vector3=net.sun_direction
 		if direction.length_squared()<.001:direction=Vector3.FORWARD
 		if m.kind=="iris":rig.sample(1.,rig.basis.inverse()*direction,m.generation>0.,m.generation,m.charge,net.clock)
+		elif rig is IceTap:rig.sample(net.life_reading(m.id),net.clock+net._pending)
+		elif rig is Exchanger:rig.sample(m.get("batch_kj",0.)+m.get("water_kj",0.),m.running)
 		elif m.kind=="roadheader":rig.sample(m,get_process_delta_time())
 		elif m.kind=="receiver":
 			var orbital:=Vector3(sin(net.clock*.015),.68,-.6).normalized()
@@ -178,6 +215,32 @@ func refresh(eye:Vector3)->void:
 		elif rig is Plant or rig is Borer:_sample(rig,m,direction)
 	for run:Dictionary in runs.values():
 		if run.line.kind in ["belt","lift"]:_traffic(run,eye)
+
+func _refresh_meters(eye:Vector3)->void:
+	# Reading the full sixty-second traces is intentionally bounded even
+	# within a dense bank of small machines. No clocks on individual rigs.
+	var candidates:=[]
+	for entry:Dictionary in stations.values():
+		var m:Dictionary=entry.model
+		if m.recipe=="" or eye.distance_squared_to(m.pos)>RateDisplay.LIMIT*RateDisplay.LIMIT:continue
+		candidates.append(m.id)
+	candidates.sort_custom(func(a,b):
+		return eye.distance_squared_to(stations[a].model.pos)<eye.distance_squared_to(stations[b].model.pos))
+	var cap:=4 if _quality==0 else 6
+	if candidates.size()>cap:candidates.resize(cap)
+	for id in _meters.keys():
+		var display:RateDisplay=_meters[id] if is_instance_valid(_meters[id]) else null
+		if id not in candidates or not display or display.get_parent()!=stations[id].rig:
+			if display:display.free()
+			_meters.erase(id)
+	for id:int in candidates:
+		var reading:Dictionary=net.meter_reading(id)
+		if reading.is_empty():continue
+		if not _meters.has(id):
+			var display:=RateDisplay.new()
+			display.install(stations[id].rig,stations[id].model)
+			_meters[id]=display
+		_meters[id].sample(reading)
 
 
 func _sample(rig:Node3D,m:Dictionary,direction:Vector3)->void:

@@ -9,6 +9,7 @@ func exercise()->void:
 	seed(602286)
 	if not await fresh():finish();return
 	w=shell.world
+	w.survival.select_project("hearth")
 	var b=w.book
 	w.visor.interface_scale=1.25
 	b.interface_scale=1.25

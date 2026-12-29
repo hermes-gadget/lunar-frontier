@@ -113,6 +113,9 @@ func _cabin_panel()->void:
 	h.interact(home,h.entry(home))
 	h.tick(1.)
 	b.open("station",{"id":home})
+	for i in b.rows.size():
+		if b.current().id=="hull":break
+		await tap(KEY_DOWN)
 	if not verify(b.current().id=="hull" and h.state[home].outer>.95,"Inspect a rotated cabin during EVA entry"):return
 	await _show("17-lock",["Breathable","100%","Lock 0% / Outer hatch open / Inner hatch closed"])
 	h.state[home].charge=0.

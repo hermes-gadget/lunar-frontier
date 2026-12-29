@@ -24,6 +24,8 @@ static func _row(b,goal:Dictionary,id:String,plate:String,subject:String,note:St
 static func _field_recipe(w:Node)->String:
 	var active:String=w.ops.forge.get("key","")
 	if active:return active
+	var selected:String=w.Job.recipe(w,w.Job.next_part(w))
+	if selected!="":return selected
 	for key in ["field_frame","field_plate","field_tiles","field_seal","field_glass"]:
 		if Supply.shortfall(w.net.recipes[key].inputs,w.pilot.cargo).is_empty():return key
 	return "field_frame"
@@ -62,6 +64,29 @@ static func row(b,goal:Dictionary)->void:
 		_flight(b,goal,goal.topic.trim_prefix("flight/"))
 		return
 	match goal.topic:
+		"start","kit":
+			var design:String=w.Job.project(w)
+			var label:String=w.Job.PROJECT_NAMES[design]
+			_row(b,goal,"goal/"+goal.topic,"project",design,label+"   ·   Parts list",
+				"Choose an oxygen station for early refills or Hearth for shelter. Open a part in Orders to see its recipe and material scans.",
+				_open("Orders","desk"),_plan(design))
+		"station":
+			_row(b,goal,"design/oxy_station","project","oxy_station","Permanent shallow ice",
+				"Scan shallow ice from Orders. Place the probe over a patch. Connect your suit at the valve and crank for up to 20 seconds.",
+				_plan("oxy_station"),_open("Station design","build","oxy_station"))
+		"hose":
+			_row(b,goal,"goal/hose","services","hose","One insulated harness per 24 m",
+				"Start a water hose at the station outlet and finish at the Hearth inlet. Keep the route within 12 m above the outlet.",
+				_open("Water hose","links","pipe"),_open("Craft harness","craft","field_cable"))
+		"solar","bank":
+			var kind:="solar" if goal.topic=="solar" else "battery"
+			_row(b,goal,"design/"+kind,"project",kind,w.works.cards[kind].name,
+				"Connect the array, storage, station and Hearth with power leads. Face the array toward open sunlight. The bank charges on surplus power.",
+				_open("Build","build",kind),_open("Power lead","links","power"))
+		"proof":
+			_row(b,goal,"goal/proof","services","proof",w.survival.home_status(),
+				"Prove one minute of oxygen production on the grid and one minute on stored power. This runs automatically. The interior panel shows the current test.",
+				_open("Orders","desk"),_guide("First air","seal",2))
 		"sample":
 			_row(b,goal,"goal/sample","sample","","Collect one exposed mineral",
 				"Hold {survey} to choose a mineral on foot, then release to scan. Follow the bearing to exposed rock. Aim at the deposit and hold {use} to collect.",
@@ -73,8 +98,8 @@ static func row(b,goal:Dictionary)->void:
 			var brief:="Run one batch in the portable fabricator. It takes materials from your pack. You can keep walking while the batch finishes."
 			if running:brief="Your fabricator is running. Let a part finish and check your pack for the output."
 			_row(b,goal,"goal/craft","process",key,"Field fabricator   ·   "+w.item(r.outputs.keys()[0]),brief,
-				_open("View batch" if running else "Fabricator","craft","cancel" if running else key),_guide("Parts guide","breath",1))
-		"hearth":
+				_open("View batch" if running else "Fabricator","craft","batch" if running else key),_guide("Parts guide","breath",1))
+		"hearth","seal":
 			var home:int=w.career.safe_home
 			if home not in w.hab.pieces:home=w.works.nearest("hearth",w.actor.position)
 			var step:int=w.hab.seal_stage(home) if home else 0
@@ -88,7 +113,7 @@ static func row(b,goal:Dictionary)->void:
 			elif home:
 				note=w.commission.hint(home).message
 				brief="At the striped ramp, press {use} to operate the console. Fit the liner, seat the regulator and admit air. Keep the cabin powered until the test passes."
-			_row(b,goal,"design/hearth","hearth",str(step),note,brief,ramp if home else _plan("hearth"),_plan("hearth") if home else ramp)
+			_row(b,goal,"goal/seal" if goal.topic=="seal" else "design/hearth","hearth",str(step),note,brief,ramp if home else _plan("hearth"),_plan("hearth") if home else ramp)
 		"lock":
 			_row(b,goal,"goal/lock","lock","","Cycle the airlock twice",
 				"Press {use} at the ramp. Enter the chamber and press it again. Wait for the inner door to open, then walk into the cabin.",
@@ -199,10 +224,13 @@ static func visit(b,id:String,aux:bool)->void:
 	if action.page=="port" and action.args.get("checklist",false):
 		b.w.port.open_checklist(b,action.args.id)
 		return
+	if action.page=="craft" and action.key!="batch":
+		b.w.open_recipe(action.key,true)
+		return
 	b.child(action.page,action.args.duplicate())
 	match action.page:
 		"build":b.change_tab(b.tabs.find(b.w.works.cards[action.key].category)-b.tab)
-		"craft":b.change_tab((2 if action.key=="cancel" else 0)-b.tab)
+		"craft":b.change_tab(3-b.tab)
 		"port":
 			if action.key.begins_with("replay_"):b.change_tab(1-b.tab)
 	if action.key:

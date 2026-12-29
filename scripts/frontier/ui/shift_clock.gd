@@ -17,18 +17,17 @@ static func next_alert(w:Node)->Dictionary:
 	if warning<=0.:
 		warning=0. if w.net.event_in()<=120. and not w._solar_alert else warning+Grid.CYCLE
 	var reason:="Solar alert"
-	if not w.actor.comfortable:
-		if w.pilot.reserve<=720.:return {"seconds":0.,"reason":"Low air"}
-		if not w.unlimited:
-			var oxygen:float=(w.pilot.reserve-720.)/(.75 if w.career.has("life") else 1.)
-			if oxygen<warning:
-				reason="Low air"
-				warning=oxygen
-			if w.return_walk.safe and not w.return_walk.urgent:
-				var margin:=maxf(0.,ReturnWalk.reserve_seconds(w)-w.return_walk.seconds-ReturnWalk.MARGIN)
-				if margin<warning:
-					reason="Low return margin"
-					warning=margin
+	if not w.actor.comfortable and not w.unlimited:
+		if w.pilot.oxygen_fraction()<=.30:return {"seconds":0.,"reason":"Low air"}
+		var oxygen:float=(w.pilot.reserve-w.pilot.capacity()*.30)/w.pilot.air_rate(w.career.has("life"),w.freight.riding,true)
+		if oxygen<warning:
+			reason="Low air"
+			warning=oxygen
+		if w.return_walk.safe and not w.return_walk.urgent:
+			var margin:=maxf(0.,ReturnWalk.walking_seconds(w)-w.return_walk.seconds-ReturnWalk.MARGIN)
+			if margin<warning:
+				reason="Low return margin"
+				warning=margin
 	return {"seconds":warning,"reason":reason}
 
 static func populate(b)->void:
@@ -135,7 +134,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		var m:Dictionary=w.net.machines[panel]
 		local="Grid %03d    /    Array %03d    ·    %.2f kW"%[m.bus,panel,m.generation]
 	D.fit(b,q,local,24,width,D.NOTE,b.strong)
-	var air:="Inside   ·   Suit recharging" if w.actor.comfortable else "EVA reserve   ·   "+Sun.time_text(ReturnWalk.reserve_seconds(w))
+	var air:="Inside   ·   Breathable" if w.actor.comfortable else "EVA reserve   ·   "+Sun.time_text(ReturnWalk.reserve_seconds(w))
 	if not w.actor.comfortable and w.unlimited:air="EVA   ·   Unlimited air"
 	D.fit(b,q+Vector2.DOWN*side*.246,air,24,width,D.GREEN if w.actor.comfortable else D.NOTE,b.strong)
 	p.y+=side+15.

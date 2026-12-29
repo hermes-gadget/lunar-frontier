@@ -38,7 +38,7 @@ func exercise():
 	var p:Dictionary=w.hab.pieces[id]
 	var pin:Dictionary=w.works.site_pin(id)
 	var atlas:Array=w.map.Readouts.status(w,5)
-	var entry:Dictionary=atlas.filter(func(row):return row.pin.site==id)[0]
+	var entry:Dictionary=atlas.filter(func(row):return row.pin.get("site",0)==id)[0]
 	verify(pin.pos.distance_to(p.pos)>12.5 and pin.name.ends_with("Ramp") and entry.pin==pin,"A map pin points to the ramp, not the centre")
 	var drop:float=p.pos.y-.9-w.hab.floor_level(p.pos+Vector3(0,-.9,-12.6))
 	print("ENTRY  nominal 10 cm, actual ",drop," m, boot ",w.actor.position)
@@ -59,12 +59,21 @@ func exercise():
 	await wait(245)
 	verify(w.hab.state[id].inner>.98 and w.hab.breathable(w.actor.position),"Pressurised inner doorway")
 	verify(not w.actor.comfortable and w.career.era==0,"Suit stays on in lock")
+	w.survival.protected_home=true
+	w.career.review(w)
+	verify(w.career.era==0,"A proven cabin still requires an actual visit")
+	w.survival.protected_home=false
 	key(KEY_W,true)
 	await wait(98)
 	key(KEY_W,false)
 	await wait(120)
 	verify(w.hab.zone_at(w.actor.position)==id and w.actor.comfortable,"Stow in actual cabin")
-	verify(w.career.era==1,"Cabin crossing unlocks Foundations")
+	verify(w.career.era==0 and w.career.counts.get("cabin_entered",0)>0,"Crossing is recorded. Air and power are still unproven.")
+	# The plant fixtures cover the electrical and water supply. Supply the
+	# completed qualification here to isolate the cabin and console gates.
+	w.survival.protected_home=true
+	w.career.review(w)
+	verify(w.career.era==1,"A proven cabin and a real crossing unlock Foundations")
 	w.book.open("station",{"id":id})
 	var menu=w.book
 	for i in menu.rows.size():

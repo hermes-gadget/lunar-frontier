@@ -42,7 +42,13 @@ static func applies(w:Node,id:int)->bool:
 	return not w.net.options(id,w.era(),w.sandbox).is_empty()
 
 static func _action_count(w:Node,m:Dictionary)->int:
-	return 11 if m.kind in ["digger","bore"] else 10
+	return 12 if m.kind in ["digger","bore"] else 11
+
+static func _instruments(m:Dictionary)->Array:
+	var tools:Array=[["pin","Pin on visor",9]]
+	if m.kind in ["digger","bore"]:tools.append(["haul","Haul estimate",10])
+	tools.append(["meter","Meter",9+tools.size()])
+	return tools
 
 func draw(b)->void:
 	var w:Node=b.w
@@ -277,12 +283,11 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	_page_arrow(b,"face/page/prev",pv,pg>0,"◀")
 	_page_arrow(b,"face/page/next",nx,pg+1<pages_n,"▶")
 	# --- Tools y978–1044: 66 high, 12 apart.
-	var tools:Array=[["pin","Pin on visor",9]]
-	if m.kind in ["digger","bore"]:tools.append(["haul","Haul estimate",10])
+	var tools:=_instruments(m)
 	var x:=colx
 	for tool in tools:
 		var id:String="face/tool/"+str(tool[0])
-		var tw:float=maxf(216.,b.measure(str(tool[1]),27,b.strong)+48.)
+		var tw:float=minf(284.,(right-colx-345.)/tools.size()-12.)
 		var tbox:=Rect2(x,978.,tw,66.)
 		b.area(tbox,id)
 		var th:bool=b.hovered==id
@@ -295,7 +300,9 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		x+=tw+12.
 	_help(b,m,Rect2(right-345.,978.,345.,66.),27)
 	# Binding hint under the face.
-	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor","Haul estimate"]
+	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor"]
+	if m.kind in ["digger","bore"]:labels.append("Haul estimate")
+	labels.append("Production meter")
 	var key:String="A" if b.inputs.pad else "Enter"
 	var verb:String=labels[clampi(focus,0,labels.size()-1)] if focus<labels.size() else "Inspect"
 	var hint:="%s  Focus   ·   %s  %s"%["D-pad" if b.inputs.pad else "Arrows",key,verb]
@@ -443,12 +450,11 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 	if focus>=9:lbl="Tools"
 	D.fit(b,Vector2(left+250.,fy+55.),lbl,40,560.,SECOND,b.strong,0.,30.)
 	if focus>=9:
-		var tools:Array=[["pin","Pin on visor",9]]
-		if m.kind in ["digger","bore"]:tools.append(["haul","Haul estimate",10])
-		var tx2:=right-720.
+		var tools:=_instruments(m)
+		var tx2:float=right-344.*tools.size()
 		for tool in tools:
 			var id:String="face/tool/"+str(tool[0])
-			var tw:float=340.
+			var tw:float=328.
 			var tbox:=Rect2(tx2,fy,tw,110.)
 			b.area(tbox,id)
 			var th:bool=b.hovered==id
@@ -456,7 +462,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 			b.draw_rect(tbox,Color(EDGE,.9) if not th else FOCUS,false,1.8)
 			D.fit(b,tbox.get_center(),str(tool[1]),36,tw-24.,TEXT if th else SECOND,b.strong,.5,28.)
 			if focus==int(tool[2]):b.draw_rect(tbox.grow(3.),FOCUS,false,3.)
-			tx2+=360.
+			tx2+=344.
 	else:
 		var abox:=Rect2(right-560.,fy,560.,110.)
 		var aid:String="face/act/"+str(bl.id)
@@ -487,8 +493,7 @@ func _help(b,m:Dictionary,box:Rect2,px:int)->void:
 	D.fit(b,box.get_center(),key+"   "+label,px,box.size.x-24.,FOCUS if hot else colour,b.strong,.5,px-4.)
 
 func _tools_line(b,left:float,right:float,y:float,m:Dictionary)->void:
-	var tools:Array=[["pin","Pin on visor",9]]
-	if m.kind in ["digger","bore"]:tools.append(["haul","Haul estimate",10])
+	var tools:=_instruments(m)
 	var x:=left
 	for tool in tools:
 		var id:String="face/tool/"+str(tool[0])
@@ -506,7 +511,9 @@ func _tools_line(b,left:float,right:float,y:float,m:Dictionary)->void:
 
 func _binding_hint(b,left:float,y:float,m:Dictionary)->void:
 	var f:=int(b.context.get("face_focus",0))
-	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor","Haul estimate"]
+	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor"]
+	if m.kind in ["digger","bore"]:labels.append("Haul estimate")
+	labels.append("Production meter")
 	var key:String="A" if b.inputs.pad else "Enter"
 	var verb:String=labels[clampi(f,0,labels.size()-1)] if f<labels.size() else "Inspect"
 	var tip:String="D-pad  Focus   ·   %s  %s"%[key,verb]
@@ -522,6 +529,7 @@ static func _state_ink(state:String)->Color:
 static func _recipe_line(w:Node,m:Dictionary)->String:
 	if m.recipe=="":return "No recipe loaded"
 	var name:String=w.net.recipes[m.recipe].name
+	if m.has("program") and m.jobs.is_empty():return name+"  ·  Stock rules"
 	if m.jobs.is_empty():return name+("  ·  No open order" if m.limited else "  ·  Continuous")
 	var n:=0
 	for job in m.jobs:n+=job.remaining
@@ -540,6 +548,7 @@ static func state_line(w:Node,m:Dictionary)->String:
 	if m.tripped:return "Thermal trip · restarts below 45 °C"
 	if str(m.get("hold_reason",""))!="":return "Automatic pause"
 	if not m.powered:return "No power"
+	if m.has("stock_hold"):return m.stock_hold
 	var rname:String=w.net.recipes[m.recipe].name
 	# A completed tick may still have running=true after advancing the queue.
 	# Only a paid cycle belongs to the recipe now mounted in the press.
@@ -777,6 +786,9 @@ static func _measured(w:Node,m:Dictionary,part:String)->String:
 	# Units of this product recovered in the machine's own output history,
 	# last 60 s (batches can yield more than one unit).
 	if part=="":return "No readings yet"
+	if m.has("meter"):
+		var gauge:Dictionary=w.net.meter_reading(m.id)
+		if gauge.get("product")==part:return "%.1f /min · last %.1f s"%[gauge.rate,gauge.seconds]
 	var outs:Array=m.get("outs",[])
 	var seen:=false
 	var units:=0

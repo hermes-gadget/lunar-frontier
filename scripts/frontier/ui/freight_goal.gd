@@ -58,7 +58,7 @@ static func report(w:Node)->Dictionary:
 		else:
 			# Show the vehicle's heading above. Availability still belongs
 			# to the upcoming pickup, also while returning empty.
-			var window:Dictionary=d.cargo_window(line.a,line.b,cargo)
+			var window:Dictionary=d.cargo_window(line.a,line.b,cargo,line.get("to_store",0))
 			message="Stock at %s   %d    /    Room at %s   %d\n"%[d.label(line.a),window.available,d.label(line.b),window.free]
 			message+="Keep both stops and their storage powered through unloading."
 	elif entry.count:

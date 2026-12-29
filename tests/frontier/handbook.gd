@@ -125,7 +125,9 @@ func _navigation()->bool:
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	if not verify(b.query.is_empty() and b.tab==4,"Tab clears global filter"):return false
 	if not await click("tab/0"):return false
-	for i in 4:await tap(KEY_DOWN)
+	for i in b.rows.size():
+		if b.current().get("id")=="controls":break
+		await tap(KEY_DOWN)
 	if not _state("controls",0):return false
 	w.controls.configure({"survey":KEY_J},{"survey":JOY_BUTTON_Y,"build":JOY_BUTTON_RIGHT_SHOULDER,
 		"right":JOY_BUTTON_LEFT_STICK,"run":JOY_BUTTON_DPAD_RIGHT})

@@ -167,6 +167,15 @@ func sun_visible(origin:Vector3,direction:Vector3)->bool:
 	return bed.sun_visible(origin,direction)
 
 
+# Creation is the world's responsibility. Keep the finite ration inventory
+# out of terrain snapshots so reloading or digging cannot refill a case.
+func rescue_sites()->Array[Vector3]:
+	var sites:Array[Vector3]=[]
+	for point in survey.rescue_sites:
+		sites.append(ground(Vector2(point.x,point.z)))
+	return sites
+
+
 func nearest(item:String,source:Vector3,count:int=3,kind:String="",exclude:Dictionary={})->Array:
 	var results:=[]
 	for d in deposits:
@@ -183,6 +192,7 @@ func nearest(item:String,source:Vector3,count:int=3,kind:String="",exclude:Dicti
 func take(id:String,amount:int=1)->int:
 	if amount<=0 or not survey.catalog.has(id):return 0
 	var d:=survey.catalog[id]
+	if d.kind=="frost":return 0
 	if d.amount<0:return amount
 	var n:=mini(amount,d.amount)
 	d.amount-=n
@@ -217,4 +227,5 @@ func highlight(contact:Dictionary,gain:float)->void:
 		_geology.highlight(Vector4.ZERO,0.)
 		return
 	var pos:Vector3=contact.pos
-	_geology.highlight(Vector4(pos.x,pos.y,pos.z,4.3 if contact.kind=="seam" else 1.45),gain)
+	var radius:=4.3 if contact.kind=="seam" else (2.75 if contact.kind=="frost" else 1.45)
+	_geology.highlight(Vector4(pos.x,pos.y,pos.z,radius),gain)

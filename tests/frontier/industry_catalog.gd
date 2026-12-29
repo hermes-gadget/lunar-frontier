@@ -9,6 +9,9 @@ func _init()->void:
 	var used:={}
 	var seen:={"ore":1,"basalt":1,"silica":1}
 	for era in 9:
+		# An occupied home's rack returns the spent shell. There is no
+		# industrial recipe for rations, cultivation or a survey location.
+		if era==3:seen.merge({"spent_kit":1,"warm_water":1,"mineral_fines":1})
 		var methods:Array=[]
 		for key:String in book.recipes:
 			var r:Dictionary=book.recipes[key]
@@ -40,10 +43,12 @@ func _init()->void:
 		for key in order.cargo:
 			if key not in seen or order.cargo[key]<1:bad("Invalid surface order for "+key)
 			used[key]=true
+	var finds:=["crystal","inclusion","instrument","log","ration","produce","meal","frost","morrow_probe","sable_probe"]
+	var equipment:=["tank_mk2","tank_mk3","life_kit"]
 	for key:String in book.items:
-		if key not in seen and key not in ["crystal","inclusion","instrument","log"]:bad("No recipe "+key)
+		if key not in seen and key not in finds:bad("No recipe "+key)
 		if book.items[key].kg<=0.001:bad("Invalid mass "+key)
-		if key not in used and key not in ["crystal","inclusion","instrument","log","cell","liner","cartridge","regulator","medical","tanker","traction","pad","railstock","grow_bed","hauler","oxygen_liquid","hydrogen_liquid"]:bad("Unclaimed end product "+key)
+		if key not in used and key not in finds and key not in equipment and key not in ["cell","liner","cartridge","regulator","medical","tanker","traction","pad","railstock","grow_bed","hauler","oxygen_liquid","hydrogen_liquid"]:bad("Unclaimed end product "+key)
 	print("%d items, %d methods, %d alternatives. %d defects." % [book.items.size(),book.recipes.size(),alts,failed])
 	quit(int(failed>0))
 

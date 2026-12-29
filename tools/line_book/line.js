@@ -103,7 +103,8 @@ const Lines = (() => {
       const needs = Object.keys(r.feed).map(key => materials.get(key));
       made.forEach(item => item.sources.push(r));
       needs.forEach(item => item.uses.push(r));
-      r.search = clean([r.name, r.maker, data.eras[r.era], r.recovered ? "recovered" : "standard",
+      r.method = r.discovery ? "expedition" : r.recovered ? "recovered" : "standard";
+      r.search = clean([r.name, r.maker, data.eras[r.era], r.method, r.discovery,
                         ...made.concat(needs).map(m => m.search)].join(" "));
       byMethod.set(r.id, r);
     }
@@ -132,7 +133,7 @@ const Lines = (() => {
     const words = clean(query).split(" ");
     return rows.filter(r => (!equipment || r.maker === equipment)
       && (era === "" || r.era === Number(era))
-      && (!kind || r.recovered === (kind === "recovered"))
+      && (!kind || r.method === kind)
       && words.every(w => r.search.includes(w)));
   }
   return {MAX_MACHINES, MAX_BATCHES, calculate, supplier, byHand, index, matches};

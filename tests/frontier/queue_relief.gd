@@ -22,12 +22,13 @@ func aisle()->bool:
 	await wait(90)
 	w.pilot.cargo={"wire":4,"plate":1}
 	var start:Vector3=w.actor.position
+	var original:Array=w.caches.keys()
 	var id:int=w.next_id
 	w.ops.drop("plate",1)
 	await wait(3)
 	w.ops.drop("wire",4)
 	await wait(5)
-	if not verify(w.caches.size()==1 and w.caches[id].stock=={"plate":1,"wire":4},"Reopen one field case for both stacks"):return false
+	if not verify(w.caches.size()==original.size()+1 and w.caches[id].stock=={"plate":1,"wire":4},"Reopen one field case for both stacks"):return false
 	var p:Vector3=w.caches[id].pos
 	if not verify(w.hit_id(w.cast_ray(p+Vector3.UP,p-Vector3.UP))==id,"Loose cargo remains selectable"):return false
 	key(KEY_W,true)
@@ -37,7 +38,7 @@ func aisle()->bool:
 	if not verify(w.actor.position.distance_to(start)>3.2,"Walk straight over a case in the work aisle"):return false
 	w.ops.transfer(id,1,"plate",1)
 	w.ops.transfer(id,1,"wire",4)
-	return verify(w.caches.is_empty() and w.pilot.cargo=={"wire":4,"plate":1},"Unload the whole case after crossing")
+	return verify(w.caches.keys()==original and w.pilot.cargo=={"wire":4,"plate":1},"Unload the whole case after crossing")
 
 func fixture()->int:
 	at(76,14)

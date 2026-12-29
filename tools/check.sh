@@ -55,7 +55,18 @@ frontier=(
     frontier/panel_metrics frontier/visor_bearings frontier/atlas_focus frontier/build_materials frontier/build_groups frontier/craft_bench_layout
     frontier/pack_review frontier/continuity_extra frontier/order_accounting frontier/manual_routes frontier/press_operation frontier/power_instrument
     frontier/freight_instruments frontier/launch_readiness frontier/habitat_section frontier/habitat_views frontier/research_plate
-    frontier/shift_alerts frontier/rail_hold frontier/room_network settings/focus)
+    frontier/shift_alerts frontier/rail_hold frontier/room_network settings/focus
+    frontier/frost frontier/oxygen_orders frontier/oxygen_plant frontier/survival
+    frontier/thermal_plant frontier/industry_automation frontier/production_meter
+    frontier/section_service frontier/investigations
+    frontier/plan_methods frontier/telemetry frontier/district_watch frontier/freight_policy
+    frontier/air_controls
+    frontier/service_projection
+    frontier/console_matrix frontier/survey_equipment
+    frontier/exposure_ui
+    frontier/service_manual
+    frontier/air_transfer
+    frontier/probe_readouts)
 if [[ "${1:-}" == "--frontier" ]]; then
     set -- "${frontier[@]}"
 elif (($#==0)); then

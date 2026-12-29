@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import fcntl
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -103,6 +104,17 @@ def resume_saves(source, folder):
     dest.mkdir(parents=True)
     for slot in slots:
         shutil.copy2(slot, dest / slot.name)
+    # The separate run records are part of the profile. Resuming only
+    # slot files could reset grace or resurrect a retired pilot.
+    records = origin / "expeditions"
+    if not records.is_symlink() and records.is_dir():
+        for record in records.iterdir():
+            if not re.fullmatch(r"[0-9a-f]{32}\.(grace|ended)(\.part)?", record.name):
+                continue
+            if record.is_symlink() or not record.is_file():
+                continue
+            (dest / "expeditions").mkdir(exist_ok=True)
+            shutil.copy2(record, dest / "expeditions" / record.name)
 
 
 def receive(reply):

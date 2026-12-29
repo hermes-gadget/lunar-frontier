@@ -28,7 +28,7 @@ static func clock(b,room:Rect2)->void:
 		D.rule(b,Vector2(x,y+29.),2.,D.LIGHT,21.)
 		b.copy(Vector2(x,y+69.),"Now" if not i else "+%d min"%(10*i),20,D.SILVER,b.strong,i/3. if not i or i==3 else .5)
 	if room.size.y>=175.:
-		var air:="Inside    /    Suit recharging" if w.actor.comfortable else "EVA reserve    /    "+Clock.Sun.time_text(Clock.ReturnWalk.reserve_seconds(w))
+		var air:="Inside    /    Breathable" if w.actor.comfortable else "EVA reserve    /    "+Clock.Sun.time_text(Clock.ReturnWalk.reserve_seconds(w))
 		if w.unlimited and not w.actor.comfortable:air="EVA    /    Unlimited air"
 		D.fit(b,Vector2(left,y+119.),air,23,width,D.LIGHT,b.strong)
 

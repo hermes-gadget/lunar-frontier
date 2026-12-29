@@ -1,0 +1,184 @@
+extends RefCounted
+## The rack faces the crew, the operator sees each bay and its remaining
+## life. Actions use the displayed station, person and quoted roster size.
+const D:=preload("res://scripts/frontier/ui/draft.gd")
+const F:=preload("res://scripts/frontier/ui/folio.gd")
+const COPPER:=Color("ffc487")
+const ASSIGN:="Use this home’s watch to run the selected equipment. Only that district’s work stops when its kits run out. Water, power and inbound freight stay available."
+const RELIEF:="Run one life-support assembler and its connected ingredient machines. Deliver the kits to the rack. The rest of this district stays in refuge until you restart."
+const RACK:="One kit supports one specialist for 30 minutes. Belt kits into Hearth or use Transfer. Return spent cases to a purifier. A full recovery drawer discards excess cases."
+
+static func group_row(b,id:int)->void:
+	var d=b.w.districts
+	b.row("ward/"+str(id),d.name(id),d.note(id),RACK,"Open district","Mark entrance","",b.WARN if d.paused(id) else b.TEXT)
+
+static func _posting(b,id:int,i:int)->void:
+	var d=b.w.districts
+	var who:String=b.w.crew.NAMES[i]
+	var present:int=d.roster.get(i,0)
+	var assigned:bool=present==id
+	var note:String=d.name(present)
+	var verb:="Post here"
+	var text:="Accept the transfer from inside the new Hearth. The specialist will report to their current airlock, take a shuttle here and resume work after arrival."
+	if assigned:
+		verb=""
+		text="Resident here. Open another furnished Hearth’s district console to change this posting."
+		note="Waiting in refuge" if d.refuge(id) else "Oxygen empty" if d.air_stop(id) else "On watch"
+	var reason:String=d.requirements(i,id,not assigned)
+	if d.transit.has(i):
+		var leg:Dictionary=d.transit[i]
+		verb=""
+		note="To "+d.name(leg.to)
+		text="Reporting to airlock" if not leg.departed else "Shuttle   ·   %d s remaining"%ceili(leg.left) if leg.left>0. else "Waiting for a working cabin at the destination"
+	elif not reason.is_empty() and not d.refuge(id):
+		text=reason+". "+text
+		note=reason
+	elif not assigned and not d.console(id):verb="Mark entrance"
+	b.row("post/"+str(i),who,note,text,verb,"","",b.OKAY if assigned and reason.is_empty() else b.TEXT,{"from":present})
+
+static func populate(b)->void:
+	var w:Node=b.w
+	var d=w.districts
+	var id:int=b.subject()
+	if b.page=="jurisdiction":
+		b.heading("District assignment",w.works.site_name(id),[],false)
+		if not d.can_assign(id):return
+		var current:int=d.owner(id)
+		var near:int=w.works.nearest("hearth",w.works.sites[id].pos)
+		b.row("assign/0","Nearest Hearth",d.name(near),ASSIGN,"Use nearest","","AUTO" if not d.assignments.has(id) else "",b.TEXT,{"current":current})
+		for p in w.hab.pieces.values():
+			if p.kind!="hearth":continue
+			b.row("assign/"+str(p.id),d.name(p.id),d.note(p.id),ASSIGN,"Assign","Inspect","HERE" if p.id==current else "",b.WARN if d.paused(p.id) else b.TEXT,{"current":current})
+		return
+	if not d.hearth(id):return
+	b.heading(d.name(id),"District service",["Watch","Sites","Relief"],b.tab==1)
+	if b.tab==1:
+		for site in w.works.sites.values():
+			if not d.can_assign(site.id) or d.owner(site.id)!=id:continue
+			var closed:bool=site.id in w.net.held
+			var status:String=w.works.site_state(site.id)
+			b.row("move/"+str(site.id),w.works.site_name(site.id),"Refuge" if closed and d.refuge(id) else "Low oxygen" if closed else status,ASSIGN,"Assign","Mark site","%03d"%site.id,b.WARN if closed else b.TEXT)
+		if not b.rows and b.query=="":b.row("none","No local equipment","Automatic boundaries",ASSIGN,"")
+		return
+	if b.tab==2:
+		var live:int=d.homes.get(id,{}).get("chain",0)
+		if not d.refuge(id):
+			b.row("none","Relief circuit","No emergency",RELIEF,"")
+			return
+		for m in w.net.machines.values():
+			if m.recipe!="life_kit" or d.owner(m.id)!=id:continue
+			b.row("relief/"+str(m.id),w.works.site_name(m.id),"Circuit active" if live==m.id else m.status,RELIEF,
+				"Isolate" if live==m.id else "Enable line","Mark site","%03d"%m.id,b.OKAY if live==m.id else b.TEXT,{"old":live})
+		if not b.rows:
+			b.row("relief_build","No kit assembler","Build one or carry supplies","Choose the life-support kit recipe on a local assembler. Existing stock can be carried from a depot or delivered by an inbound freight service.","Plan assembler")
+		return
+	var n:int=d.members(id).size()
+	var local:bool=d.console(id)
+	if d.refuge(id):
+		b.row("restart","Resume the watch","%d / %d kits in rack"%[d.sealed(id),n],
+			"Restore air, water and power. Open one sealed kit per resident at this console. The district stays in refuge until you confirm.",
+			"Use %d kit%s"%[n,"" if n==1 else "s"] if local else "Mark entrance","","",b.WARN,{"n":n,"at":local})
+	var stock:Dictionary=w.net.machines[id].stock
+	var text:=RACK
+	if d.migration_cover(id):
+		text="Deliver kits before you prove your first home or protection runs out. "+text
+	var losses:int=d.homes.get(id,{}).get("discarded",0)
+	if losses:text+="\nDiscarded   %d"%losses
+	b.row("rack","Supply rack","%d sealed   ·   %d spent"%[d.sealed(id),stock.get("spent_kit",0)],text,
+		"Transfer" if w.ops.within_reach(id) else "Mark entrance","Plan kits")
+	if d.refuge(id):b.row("relief","Emergency circuit","Single supply line",RELIEF,"Choose line")
+	if not n and d.homes.get(id,{}).get("credit",0.)>0.:
+		b.row("close","Retire open kits","No residents","Send the opened kits to the recovery drawer before dismantling this home. Remaining service time is lost.","Discard time","","",b.WARN)
+	for i in w.crew.staff.size():_posting(b,id,i)
+	if w.crew.staff.is_empty():
+		var next:String=d.requirements(0,id)
+		b.row("invite","Inez   /   Engineering",next if next!="" else "Ready for arrival","A reachable berth and galley, a proven home and a supply kit bring the first specialist during Water and Air. Check the crew list for room plans.","Room plans")
+	var air_status:String=w.survival.home_status(id)
+	var short_status:String="Proof pending" if not w.survival.proven(id) else "Operating" if w.survival.usable(id) else "Service required"
+	b.row("life","Air and water",short_status,air_status+". Open the gauges to inspect water flow, oxygen and power.","Life support")
+	b.row("name","District name",d.name(id),"The name on this Hearth also identifies its district in the watch log.","Rename" if local else "Mark entrance")
+
+static func invoke(b,key:String,aux:bool)->void:
+	var w:Node=b.w
+	var d=w.districts
+	var id:int=b.subject()
+	var n:=key.get_slice("/",1).to_int()
+	var row:Dictionary=b.current()
+	if row.get("id")!=key:return
+	if key.begins_with("ward/"):
+		if aux:_mark(b,n)
+		elif d.hearth(n):b.child("district",{"id":n})
+		return
+	if key.begins_with("assign/"):
+		if aux and n:b.child("district",{"id":n})
+		elif d.owner(id)!=row.details.current:b.tip("Assignment changed   ·   Review")
+		else:b.tip(d.assign(id,n))
+		return
+	if not d.hearth(id):return
+	if row.verb=="Mark entrance" and not aux:
+		_mark(b,id)
+		return
+	match key.get_slice("/",0):
+		"name":
+			if d.console(id):b.lettering.begin(b,"District name",w.works.site_name(id),24,w.works.rename.bind(id))
+		"rack":
+			if aux:b.child("plan",{"item":"life_kit","n":maxi(1,d.members(id).size())})
+			elif w.ops.within_reach(id):b.child("transfer",{"id":id})
+		"life":b.child("life",{"id":id})
+		"invite":
+			b.child("orders")
+			b.change_tab(4-b.tab)
+		"restart":b.tip(d.restart(id,row.details.n))
+		"close":b.tip(d.close_kit(id))
+		"post":
+			if d.roster.get(n)!=row.details.from:b.tip("Posting changed   ·   Review")
+			elif row.verb!="":b.tip(d.move_person(n,id))
+		"move":
+			if aux:_mark(b,n)
+			elif d.owner(n)==id:b.child("jurisdiction",{"id":n})
+		"relief_build":b.child("plan",{"design":"assembler","n":1})
+		"relief":
+			if not n:b.change_tab(2-b.tab)
+			elif aux:_mark(b,n)
+			elif d.homes[id].chain!=row.details.old:b.tip("Relief circuit changed   ·   Review")
+			else:b.tip(d.relief(id,0 if row.details.old==n else n))
+
+static func _mark(b,id:int)->void:
+	if id not in b.w.works.sites:return
+	b.w.pilot.pin=b.w.works.site_pin(id)
+	b.close()
+
+static func draw(b,r:Rect2,e:Dictionary)->void:
+	var w:Node=b.w
+	var d=w.districts
+	var id:int=b.subject()
+	if b.page=="jurisdiction":
+		var choice:int=e.id.get_slice("/",1).to_int()
+		id=choice if choice else w.works.nearest("hearth",w.works.sites[b.subject()].pos)
+	D.heading(b,r,"District watch",e.name)
+	F.actions(b,r,e)
+	if not d.hearth(id):return
+	var area:=r.grow_individual(0,-126.,0,-100.)
+	var box:=Rect2(area.position,Vector2(area.size.x,clampf(area.size.y*.48,185.,296.)))
+	b.draw_rect(box,D.DARK)
+	var accent:=COPPER if d.paused(id) or d.migration_cover(id) or (not d.members(id).is_empty() and d.duration(id)<=1800.) else D.MINT
+	b.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),accent)
+	var margin:=box.grow(-26.)
+	D.fit(b,margin.position+Vector2.DOWN*12.,d.name(id).to_upper(),21,margin.size.x*.64,D.SILVER,b.strong)
+	D.fit(b,margin.position+Vector2(margin.size.x,12.),"%d ON SITE"%d.members(id).size(),22,margin.size.x*.36,accent,b.strong,1.)
+	D.fit(b,margin.position+Vector2.DOWN*64.,d.note(id),35,margin.size.x,accent,D.TITLE)
+	var width:float=(margin.size.x-11.*7.)/12.
+	var amount:float=d.homes.get(id,{}).get("credit",0.)/d.KIT
+	for i in 12:
+		var cell:=Rect2(margin.position+Vector2(i*(width+7.),92.),Vector2(width,margin.size.y-92.))
+		b.draw_rect(cell,D.STEEL)
+		if i<d.sealed(id):b.draw_rect(cell.grow(-3.),D.MINT)
+		elif amount>0.:
+			var fill:=cell.grow(-3.)
+			fill.position.y+=fill.size.y*(1.-minf(1.,amount))
+			fill.size.y*=minf(1.,amount)
+			b.draw_rect(fill,COPPER)
+			amount-=1.
+	var body:=area.grow_individual(0,-box.size.y-22.,0,0)
+	D.fit(b,body.position+Vector2.DOWN*19.,e.note,26,body.size.x,D.INK,b.strong)
+	D.note(b,body.grow_individual(0,-55.,0,0),e.description,23)

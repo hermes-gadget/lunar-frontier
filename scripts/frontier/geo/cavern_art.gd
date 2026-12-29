@@ -169,7 +169,7 @@ func _target(frame:Node3D)->void:
 	var nameplate:="Exit"
 	var shortest:=INF
 	for d:Dictionary in _survey.deposits:
-		if d.kind!="rare" or d.amount==0 or not d.name.begins_with(str(frame.get_meta("site"))+" · "):continue
+		if d.kind not in ["rare","expedition"] or d.amount==0 or not d.name.begins_with(str(frame.get_meta("site"))+" · "):continue
 		var dist:=frame.global_position.distance_to(d.pos)
 		if dist<shortest:
 			shortest=dist

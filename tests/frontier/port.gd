@@ -57,6 +57,32 @@ class Fixture extends Node3D:
 		net.deposit(5,"oxygen_liquid",96)
 		net.deposit(6,"hydrogen_liquid",96)
 
+class DistrictYard extends Fixture:
+	var districts:=preload("res://scripts/frontier/sim/districts.gd").new()
+	var hab=self
+	var sites:={}
+	var pieces:={}
+	var revision:=0
+
+	func _ready()->void:
+		super._ready()
+		districts.setup(self)
+		for id:int in [11,12]:
+			var pos:=Vector3(-80 if id==11 else 40,0,30)
+			pieces[id]={"id":id,"kind":"hearth","pos":pos}
+			net.consumer(id,pos,1.,0,Vector3.ONE,pieces[id])
+			districts._entry(id)
+
+	func shelter(affected:Array,air_loss:=false)->void:
+		sites=pieces.duplicate()
+		sites.merge(port.stations)
+		revision+=1
+		districts.assignments.clear()
+		for id:int in affected:districts.assignments[id]=11
+		districts.homes[11].refuge=not air_loss and not affected.is_empty()
+		districts.homes[11].air_stop=air_loss
+		districts.refresh()
+
 var failed:=0
 var checks:=0
 func check(ok:bool,msg:String)->void:
@@ -67,10 +93,45 @@ func check(ok:bool,msg:String)->void:
 
 func _init()->void:call_deferred("run")
 
+func _shelter(w:DistrictYard)->void:
+	var port:=w.port
+	var manifest:Dictionary=port.manifests[1]
+	manifest.loading=true
+	for id in [1,2,3]:
+		w.shelter([id])
+		var reason:String=port.flight_status(1).facility_hold
+		check(reason.contains("Refuge at Hearth 011") and port.launch(1)==reason and not port.in_flight(),"Check the actual watch at pad, hall and control %d"%id)
+		if id!=1:check(reason.begins_with("Hall 002" if id==2 else "Control 003"),"Identify the affected support site")
+		port._fill(1)
+		check(manifest.stock.is_empty() and manifest.paid.is_empty() and w.net.machines[4].stock.tanker==4,"Sheltered facilities never reserve a flight set")
+	w.shelter([3],true)
+	check(port._block(1).contains("Oxygen empty"),"An empty breathing reserve stops the control watch before supplies are spent")
+	port.install({"id":7,"kind":"telemetry","pos":Vector3(126,0,0),"yaw":0})
+	w.net.machines[7].powered=true
+	check(port._block(1).contains("Control 003"),"A live dish outside 110 metres cannot cover the flight")
+	port.install({"id":8,"kind":"telemetry","pos":Vector3(90,0,30),"yaw":0})
+	port.install({"id":9,"kind":"assembly_hall","pos":Vector3(90,0,-30),"yaw":0})
+	port.install({"id":10,"kind":"pad","pos":Vector3(80,0,0),"yaw":0})
+	w.shelter([2,3])
+	w.net.machines[8].powered=true
+	w.net.machines[9].powered=false
+	w.net.machines[10].powered=true
+	check(port._block(1).contains("Hall 002"),"Unpowered substitute hall remains ineligible")
+	w.net.machines[9].powered=true
+	check(port._support(1,"assembly_hall")==9 and port._support(1,"telemetry")==8 and port._block(1)=="","Choose eligible alternate support buildings from a staffed district")
+	w.shelter([1,2,3])
+	check(port._block(1)!="" and port._block(10)=="" and port.ready_site(),"Only the affected departure is held")
+	for id in [10,9,8,7]:
+		port.remove(id)
+		w.net.remove(id)
+	w.shelter([])
+	manifest.loading=false
+
 func run()->void:
-	var w:=Fixture.new()
+	var w:=DistrictYard.new()
 	root.add_child(w)
 	var port:=w.port
+	_shelter(w)
 	var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
 	pilot.checklist={"trip":{"item/tanker":1,"item/cell":1}}
 	port.cargo_loaded.connect(pilot.credit)
@@ -106,7 +167,11 @@ func run()->void:
 	port.invoke(click,"launch",false)
 	check(click.message.begins_with("Ready now") and not port.in_flight() and port.loaded(1),"A former Check hold selection requires explicit launch confirmation")
 	click.free()
+	w.shelter([3])
+	check(port.launch(1).contains("Control 003") and not port.in_flight() and port.manifests[1].paid==Port.PARTS,"A loaded flight retains all paid cargo on a last-second control hold")
+	w.shelter([])
 	check(port.loaded() and port.launch(1)=="","Qualified for launch")
+	w.shelter([1,2,3])
 	check(port.in_flight() and port.can_remove(1)!="","Lock pad")
 	port.step(6.)
 	var snapshot:Dictionary=bytes_to_var(var_to_bytes(port.snapshot()))
@@ -117,7 +182,8 @@ func run()->void:
 	port.step(17.)
 	port.skip()
 	port.skip()
-	check(port.flights==1 and w.events.size()==1 and not port.loaded(),"Restore and skip confirms exactly one real docking")
+	check(port.flights==1 and w.events.size()==1 and not port.loaded(),"Shelter after launch and restore still delivers exactly one real docking")
+	w.shelter([])
 	await process_frame
 	w.career.era=8
 	port.manifests[1].loading=true

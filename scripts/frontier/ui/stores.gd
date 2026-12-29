@@ -57,18 +57,32 @@ func _move(b,key:String)->void:
 
 func _suit_supply(b,cell:bool)->void:
 	var pilot=b.w.pilot
-	var id:="cell" if cell else "gas"
-	var count:int=pilot.cargo.get("cell" if cell else "cartridge",0)
-	var full:bool=pilot.charge>.999 if cell else pilot.reserve>2300.
-	var reason:="Suit full" if full else "None carried" if count==0 else ""
-	var info:="Refill your lamp and cutter battery. Your suit also recharges inside a breathable habitat." if cell else "Restore the EVA oxygen reserve. Keep one cartridge for your first Hearth."
-	var action:="Fit cell" if cell else "Use cartridge"
-	b.row(id,"Emergency cell" if cell else "Gas cartridge","%d carried"%count,info,reason if reason!="" else action)
-	if not b.rows.is_empty() and b.rows.back().id==id:b.rows.back().disabled=reason!=""
+	if cell:
+		var count:int=pilot.cargo.get("cell",0)
+		var reason:="Cell full" if pilot.charge>.999 else "None carried" if count==0 else ""
+		b.row("cell","Emergency cell","%d carried"%count,"Refill your lamp and cutter battery. Your suit also recharges inside a breathable habitat.",reason if reason!="" else "Fit cell")
+		if b.rows and b.rows.back().id=="cell":b.rows.back().disabled=reason!=""
+		return
+	var w:Node=b.w
+	var duration:String=w.return_walk.duration(pilot.air_seconds(w.career.has("life"),false,true))
+	var fitted:bool=pilot.emergency
+	var action:="Release reserve" if fitted else "Fit cartridge" if w.era()>=3 and pilot.cargo.get("oxygen_pack",0)>0 else "Find air"
+	var upgrade:bool=pilot.tank<2 and w.era()>=2+pilot.tank*2
+	var line:="Dock at the valve on shallow ice, or enter a supplied Hearth. Sprinting doubles consumption. A cabin gas cartridge cannot fill your suit."
+	if w.era()>=3:line+="\n\nLoad a single oxygen cartridge at a powered dock for five extra minutes. Release it manually in the field."
+	b.row("gas","Suit oxygen    /    Mk %d"%(pilot.tank+1),duration+" walking   ·   "+("Reserve loaded" if fitted else "No reserve"),line,action,"Tank upgrade" if upgrade else "")
+	var detail:="Hard landings, serious crashes and contact with hot equipment cause injuries. Eat in a breathable room, or bring medical supplies to a recovery cot."
+	var food:=_meal(w)
+	var name:String="Eat "+w.item(food).to_lower() if food else "Find supplies"
+	b.row("health","Health   /   %d of 100"%ceili(pilot.health),"%d rations   ·   %d meals   ·   %d produce"%[pilot.cargo.get("ration",0),pilot.cargo.get("meal",0),pilot.cargo.get("produce",0)],detail,name,"","",b.WARN if pilot.health<=50. else b.TEXT,{"food":food})
+
+func _meal(w:Node)->String:
+	for key in ["produce","meal","ration"]:
+		if w.pilot.cargo.get(key,0)>0:return key
+	return ""
 
 func _pack_job(w:Node)->String:
-	# Match the precedence used by Job.parts, including the first Hearth.
-	if w.career.era==0 and not w.sandbox and not w.works.count("hearth"):return "Hearth"
+	if Job.opening(w):return Job.label(w) if Job.preparing(w) or w.job_design!="" else "Life support"
 	if w.job_design in w.works.cards:return w.works.cards[w.job_design].name
 	if not w.pilot.checklist.is_empty():return w.works.target_name(w.pilot.checklist)
 	return w.career.name_for()
@@ -111,7 +125,7 @@ func _stock(b,source:int,destination:int)->void:
 				if not room.is_empty() and not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().room=room
 				continue
 			action=""
-		elif w.ops.is_rare(key):
+		elif w.ops.is_rare(key) and not (destination==1 and source in w.caches and w.caches[source].get("specimens",{}).values().has(key)):
 			desc+="\n\nRecovered equipment. Keep it in your pack until you reach a lab or machine."
 			action=""
 		elif destination:desc+="\n\nMove the selected quantity to "+("the field pack" if destination==1 else "local storage")+". Only available space is used."
@@ -132,6 +146,10 @@ func _stock(b,source:int,destination:int)->void:
 			var method:=Job.recipe(w,key)
 			if focus!="" and key in w.net.recipes[focus].inputs:method=focus
 			var verb:String="View uses" if method=="" else "Craft "+w.net.recipes[method].name.to_lower()
+			if key in ["ration","produce","meal"]:
+				verb="Eat"
+				desc+="\n\n"+("Restores 35 health." if key=="produce" else "Restores full health.")+" Eat only in breathable air."
+			if key in ["tank_mk2","tank_mk3","oxygen_pack"]:verb="Fit at dock"
 			b.row("stack/"+key,w.item(key),summary,desc,verb,action+"  ×%d"%amount if action!="" else "","× %d"%stock[key],b.TEXT,
 				{"recipe":method,"stock":stock[key],"amount":amount,"goal":targets.get(key,0),"job":job})
 			continue
@@ -376,9 +394,9 @@ func populate(b)->void:
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
 			if id in w.hab.drawers.holds:name=w.works.site_name(id)+" drawer"
 			if id in w.caches:
-				name="Recovery case" if w.caches[id].get("rescue",false) else "Field case"
+				name="Supply cache" if w.caches[id].get("rescue_cache",false) else "Recovery case" if w.caches[id].get("rescue",false) else "Field case"
 			var local_hold:bool=id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"
-			if local_hold:name+=" %03d"%id
+			if local_hold and id>0:name+=" %03d"%id
 			if not window.get("gap",{}).is_empty():summary+="   /   Next run needs "+w.goods(window.gap)
 			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
 			if b.tab==1 and not window.is_empty():
@@ -409,7 +427,7 @@ func populate(b)->void:
 					if p.kind=="kestrel" or (p.id in w.net.machines and w.net.machines[p.id].capacity>0):
 						_near(b,p.id,w.works.cards[p.kind].name,w.freight.rover.position if p.kind=="kestrel" else p.pos,false)
 				for cache in w.caches.values():
-					_near(b,cache.id,"Recovery case" if cache.get("rescue",false) else "Field case",cache.pos,true)
+					_near(b,cache.id,"Supply cache" if cache.get("rescue_cache",false) else "Recovery case" if cache.get("rescue",false) else "Field case",cache.pos,true)
 				b.row("locator","Stock finder","Search other sites","Find stores beyond arm’s reach. Mark a location or open a nearby hold.","Locate cargo")
 		"craft":
 			b.heading("Fabricator","Portable tools    /    "+summary,["For this job","All recipes","Emergency","Batch"])
@@ -418,6 +436,10 @@ func populate(b)->void:
 			# still valid; a deliberate adjust replaces this default.
 			var goals:=Job.parts(w)
 			var available_now:=Job.stock(w)
+			# Show the housing's makeable inputs on the same job tab.
+			if goals.get("oxy_housing",0)>available_now.get("oxy_housing",0)+Job.pending(w,"oxy_housing"):
+				var missing:int=goals.oxy_housing-available_now.get("oxy_housing",0)-Job.pending(w,"oxy_housing")
+				Supply.add(goals,w.net.recipes.field_oxy_housing.inputs,missing)
 			var todo:=Supply.shortfall(goals,available_now)
 			if not b.context.has("n"):b.context.n=_useful_runs(w,b,todo)
 			if b.tab==3:
@@ -440,7 +462,7 @@ func populate(b)->void:
 			var busy:bool=not w.ops.forge.is_empty()
 			var rate:float=w.ops.craft_rate()
 			for r in w.net.recipes.values():
-				if r.maker!="field":continue
+				if r.maker!="field" or r.era>w.era():continue
 				if b.tab==2 and r.id not in ["field_cell","field_liner","field_cartridge","field_regulator"]:continue
 				if b.tab==0 and r.outputs.keys()[0] not in todo and r.id!=w.ops.receipt.get("key","") and r.id!=w.ops.forge.get("key",""):continue
 				var cost:={}
@@ -515,7 +537,7 @@ func ingredient(b,id:String)->void:
 static func _useful_runs(w,b,todo:Dictionary)->int:
 	var list:Array=[]
 	for r in w.net.recipes.values():
-		if r.maker!="field":continue
+		if r.maker!="field" or r.era>w.era():continue
 		if b.tab==2 and r.id not in ["field_cell","field_liner","field_cartridge","field_regulator"]:continue
 		if b.tab==0 and r.outputs.keys()[0] not in todo and r.id!=w.ops.receipt.get("key","") and r.id!=w.ops.forge.get("key",""):continue
 		list.append(r)
@@ -574,12 +596,12 @@ func invoke(b,k:String,aux:bool)->void:
 			return
 		if not w.ops.receipt.is_empty():
 			# A receipt owns Confirm: confirming reviews it and never spends.
-			# A single completed component is insufficient to place Hearth.
+			# A single component cannot authorise placement of a whole kit.
 			var done:=Job.ready(w)
 			var was_batch:bool=b.tab==3
 			w.ops.receipt={}
 			b.context.erase("n")
-			if done:b.child("build")
+			if done:b.WorkOrder.inspect_design(b,Job.project(w))
 			elif was_batch:
 				# "Return to recipes" really switches tabs.
 				b.tab=0
@@ -675,7 +697,11 @@ func invoke(b,k:String,aux:bool)->void:
 			var bound:Dictionary=b.current().details
 			if not aux:
 				b.context.erase("drop_confirm")
-				if bound.recipe!="":b.w.open_recipe(bound.recipe,true)
+				if item in ["ration","produce","meal","tank_mk2","tank_mk3","oxygen_pack"]:
+					if w.pilot.cargo.get(item,0)!=bound.stock:b.tip("Inventory changed. Review the stack.")
+					elif item in ["ration","produce","meal"]:b.tip(w.survival.eat(item))
+					else:b.tip(w.survival.equip(item))
+				elif bound.recipe!="":b.w.open_recipe(bound.recipe,true)
 				else:b.manifest.control(b,"use_index")
 				return
 			var n:int=w.pilot.cargo.get(item,0)
@@ -782,10 +808,24 @@ func invoke(b,k:String,aux:bool)->void:
 			if w.pilot.charge>.999:b.tip("Cell at capacity")
 			elif w.pilot.consume("cell",1):w.pilot.charge=1.
 			else:b.tip("Need an emergency cell")
+		"health":
+			var food:String=b.current().details.get("food","")
+			if food=="":b.child("locator",{"item":"ration"})
+			elif food!=_meal(w):b.tip("Supplies changed   ·   Review your pack")
+			else:b.tip(w.survival.eat(food))
 		"gas":
-			if w.pilot.reserve>2300.:b.tip("Suit already full")
-			elif w.pilot.consume("cartridge",1):w.pilot.reserve=2400.
-			else:b.tip("Need a gas cartridge")
+			if aux:
+				if w.pilot.tank<2 and w.era()>=2+w.pilot.tank*2:w.open_recipe("field_tank_mk%d"%(w.pilot.tank+2),true)
+			elif b.current().verb=="Release reserve":b.tip(w.survival.use_reserve())
+			elif b.current().verb=="Fit cartridge":b.tip(w.survival.equip("oxygen_pack"))
+			elif w.return_walk.safe:
+				w.return_walk.mark(w)
+				b.close()
+			else:
+				b.close()
+				w.pilot.preferred="frost"
+				w.wheel.seam=false
+				w.scan()
 		"thrust":
 			if aux:b.tip(w.ops.fuel())
 			else:

@@ -2,18 +2,21 @@ extends RefCounted
 ## Fixed industrial geology and per-expedition field discoveries. Stable IDs
 ## survive a changed point of entry or a different order of streamed chunks.
 const Bed=preload("res://scripts/frontier/geo/bedrock.gd")
+const Probes:=preload("res://scripts/frontier/geo/expedition_find.gd")
 const SPAWNS=["Landing Bench","Meridian Ridge","Frost Basin","Tycho Scar","Hollow Highlands"]
 const ITEMS=["ore","basalt","silica","ice","ilmenite","sulphur","nickel","zircon"]
 const FIELD={"crystal":150,"inclusion":40,"instrument":60,"log":80}
-const TITLES={"ore":"Iron breccia","basalt":"Dense basalt","silica":"Silica glass","ice":"Water ice",
+const TITLES={"ore":"Iron breccia","basalt":"Dense basalt","silica":"Silica glass","ice":"Water ice","frost":"Shallow ice",
 		"ilmenite":"Ilmenite band","sulphur":"Sulphur nodules","nickel":"Nickel vein","zircon":"Zircon lens",
-		"crystal":"Resonant crystal","inclusion":"Refractory inclusion","instrument":"Survey instrument","log":"Field record"}
+		"crystal":"Resonant crystal","inclusion":"Refractory inclusion","instrument":"Survey instrument","log":"Field record",
+		"morrow_probe":"Morrow probe","sable_probe":"Sable probe"}
 var field:Bed
 var rng:=RandomNumberGenerator.new()
 var deposits:Array[Dictionary]=[]
 var catalog:Dictionary[String,Dictionary]={}
 var caves:Array[Dictionary]=[]
 var landings:Array[Vector3]=[]
+var rescue_sites:Array[Vector3]=[]
 var taken:Dictionary={}
 var _occupied:Array[Vector2]=[]
 
@@ -97,6 +100,63 @@ func _clear(point:Vector2,radius:float)->bool:
 	return true
 
 
+# Shallow lenses are permanent water intakes, not mineable seams. Existing
+# sample positions and gallery shapes must not shift when these are added.
+# Search along fixed spokes at each site; no draws from the geology RNG.
+func _lens_site(origin:Vector3,angle:float,radius:float,local:bool)->Vector3:
+	var centre:=Vector2(origin.x,origin.z)
+	for turn in 72:
+		var az:=angle+float((turn+1)>>1)*(.174533 if turn%2 else -.174533)
+		var offset:=Vector2.RIGHT.rotated(az)*(radius+(6. if turn>=36 else 0.))
+		var point:=(centre+offset).round()
+		if maxf(absf(point.x),absf(point.y))>7960. or not _clear(point,9.):continue
+		if field.sectors.has(Bed.key(point.x,point.y)):continue
+		var site:=_surface(point)
+		if local and absf(site.y-origin.y)>7.:continue
+		var clear:=true
+		for n in 8:
+			var rim:=point+Vector2.RIGHT.rotated(n*TAU/8.)*1.65
+			if absf(field.base(rim.x,rim.y)-site.y)>(.18 if local else .28):
+				clear=false
+				break
+		if not clear:continue
+		if local:
+			# Keep the approach from the pod safely inside the EVA grade.
+			var steps:=ceili(centre.distance_to(point))
+			var previous:=origin.y
+			for step in range(1,steps+1):
+				var p:=centre.lerp(point,float(step)/steps)
+				var y:=field.base(p.x,p.y)
+				if absf(y-previous)>.52 or field.sectors.has(Bed.key(p.x,p.y)):
+					clear=false
+					break
+				previous=y
+		if clear:return site
+	return Vector3.INF
+
+
+func _surface_water(data:Dictionary)->void:
+	for i in landings.size():
+		var home:=landings[i]
+		var angle:=float(data.districts[i][3])
+		for n in 2:
+			var site:=_lens_site(home,angle-.37+PI*n,[79.,108.][n],true)
+			if site.is_finite():
+				_mark("frost_%d_%d"%[i,n],"frost","frost",site,-1,0,SPAWNS[i]+" · Shallow ice")
+		var cache:=_lens_site(home,angle+1.75,146.,true)
+		if not cache.is_finite():cache=_lens_site(home,angle-.7,64.,true)
+		rescue_sites.append(cache)
+		_occupied.append(Vector2(cache.x,cache.z))
+	# Leave low-yield opportunities for field outposts by the main
+	# galleries. Nobody has to move a stationary industrial seam.
+	for i in caves.size():
+		var c:=caves[i]
+		if not c.major:continue
+		var site:=_lens_site(c.pos,c.axis.angle()+PI,96.,false)
+		if site.is_finite():
+			_mark("frost_gallery_%d"%i,"frost","frost",site,-1,0,c.name+" · Shallow ice")
+
+
 func _random_tubes()->void:
 	for n in 28:
 		for attempt in 200:
@@ -171,6 +231,8 @@ func generate(bed:Bed,world_seed:int,removed:Dictionary)->void:
 	_survey_finds()
 	# Index side passages last to preserve all original RNG draws and IDs.
 	Bed.Cavern.build(field,caves,world_seed,deposits)
+	_surface_water(data)
+	Probes.add_to(self)
 
 # Recover a sample to the floor of its original layer if the player cuts a
 # trench beneath it or builds a pad. Use the immutable anchor, so a reload

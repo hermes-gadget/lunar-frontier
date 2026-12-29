@@ -133,8 +133,12 @@ func _sources(id:int,include_offline:=false)->Array:
 
 func _utility(id:int)->String:
 	var m:Dictionary=w.net.machines[id]
-	if not m.tripped and m.enabled and w.works.power(id):return ""
+	# Support buildings can be on a different watch to the launch pad.
+	# Check each one as a candidate so a second live station can take over.
+	var closed:String=w.districts.hold(id) if w.get("districts") else ""
+	if closed=="" and not m.tripped and m.enabled and w.works.power(id):return ""
 	var tag:String={"pad":"Pad","assembly_hall":"Hall","telemetry":"Control"}[stations[id].kind]+" %03d"%id
+	if closed!="":return closed if id in manifests else tag+"  ·  "+closed
 	if w.works.timers.has(id):return tag+"  ·  commissioning %d s"%ceili(w.works.timers[id])
 	if not m.enabled:return tag+"  ·  breaker open"
 	if m.tripped:return tag+"  ·  trip %d °C  /  reset <45 °C"%ceili(m.heat)

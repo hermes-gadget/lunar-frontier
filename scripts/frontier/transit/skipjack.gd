@@ -130,10 +130,11 @@ func _fuel_issue(line:Dictionary,pairs:int)->String:
 		if n<pairs:return "%s · %d/%d at pad %d"%[d.w.item(kind),n,pairs,line.a]
 	return ""
 
-func _receiving_room(line:Dictionary)->int:
-	var slots:=0
-	for uid:int in d.stores(line.b,line.item):slots+=d.w.net.available_space(uid,line.item)
-	return slots
+func _receiving_room(v:Dictionary)->int:
+	# A sealed flight can land only its own complete reservation.
+	var assigned:={}
+	d._reservations(assigned)
+	return assigned.get(v.id,0)
 
 func _start(line:Dictionary,v:Dictionary,back:bool)->void:
 	v.mode="return" if back else "out"
@@ -155,7 +156,7 @@ func prepare(line:Dictionary,v:Dictionary)->void:
 	if not w.works.power(line.b):
 		v.status="Power receiving pad %d"%line.b
 		return
-	var slots:=_receiving_room(line)
+	var slots:=_receiving_room(v)
 	if slots<v.load:
 		v.status="Receiving depot · %d/%d free"%[slots,v.load]
 		return
@@ -202,7 +203,7 @@ func turnaround(line:Dictionary,v:Dictionary)->void:
 		return
 	if not v.recall and v.load>0:
 		var live:bool=d.w.works.power(line.b)
-		if live and _receiving_room(line)>=v.load:
+		if live and _receiving_room(v)>=v.load:
 			d.unload(line,v)
 			v.timer=1.4
 			return
@@ -216,7 +217,7 @@ func turnaround(line:Dictionary,v:Dictionary)->void:
 
 func recover(line:Dictionary,v:Dictionary)->bool:
 	if not v.get("recover",false):return false
-	if v.load>0 and d.w.works.power(line.a):v.load-=d._transfer(line.a,line.item,v.load,true)
+	if v.load>0 and d.w.works.power(line.a):v.load-=d._land(v,line.item)
 	if v.load:
 		v.status="Returning cargo · free origin depot"
 		return true

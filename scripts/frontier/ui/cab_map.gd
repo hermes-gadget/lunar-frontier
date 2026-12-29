@@ -10,6 +10,8 @@ var _caves:=[]
 var _hazard:Dictionary={}
 var _relief:ColorRect
 var _height:=INF
+var air_seconds:=0
+var air_fraction:=1.
 
 func setup(w:Node,quality:int)->void:
 	_w=w
@@ -37,6 +39,8 @@ func sample(delta:float,enabled:bool)->void:
 	grade=roundi(clampf(forward.y/maxf(.01,axis.length()),-9.99,9.99)*100.)
 	_bank=roundi(rad_to_deg(atan2(pose.basis.x.y,pose.basis.y.y)))
 	contacts=car.grounded_wheels
+	air_seconds=_w.return_walk.reserve_seconds(_w)
+	air_fraction=_w.pilot.oxygen_fraction()
 	for i in 6:bearings[i]=0 if not car.wheel_grounded[i] else (2 if car.wheel_slip[i]>.45 else 1)
 	_hazard=_w.geo.driving_contact()
 	var below:bool=_w.geo.height(_at.x,_at.y)>pose.origin.y+3.
@@ -131,3 +135,10 @@ func _paint()->void:
 			if bearings[i]==2:_line(tyre.position,tyre.end,INK,5.)
 	_plot.draw_rect(Rect2(4.,278.,126.,42.),INK)
 	_text(Vector2(14.,310.),"50 M",28,TYPE)
+	# The visor uses this space for cargo during normal operation. Keep
+	# the slower, seated oxygen clock visible here even with a full tank.
+	var air_tint:=AMBER if air_fraction<=.30 else ICE
+	_line(Vector2(342.,270.),Vector2(620.,270.),RULE,3.)
+	_line(Vector2(342.,270.),Vector2(342.+278.*air_fraction,270.),air_tint,5.)
+	_text(Vector2(343.,309.),"AIR",31,air_tint)
+	_text(Vector2(620.,309.),_w.return_walk.duration(air_seconds),35,TYPE if air_fraction>.30 else AMBER,1.)

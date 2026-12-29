@@ -44,12 +44,18 @@ var shore_kwh:=0.
 var shore_kw:=0.
 var backup_need:={}
 var backup_kj:={}
+# Each automatic home proof names exactly the loads it must island. Test
+# reservations only exist for the current physical dispatch interval.
+var reserve_tests:={}
+var reserve_served:={}
+var held:={}
 
 
 func _top_up_backups(net:RefCounted,dt:float)->void:
 	# After firm demand but before site storage. Never run a habitat's
 	# backup charger on another battery or on emergency fuel.
 	for id in backup_need:
+		if reserve_served.has(id):continue
 		if not net.machines.has(id) or backup_need[id]<=0.:continue
 		var m:Dictionary=net.machines[id]
 		if not m.powered or m.kind!="consumer":continue
@@ -328,12 +334,12 @@ func dispatch(id:int)->Dictionary:
 	return {"source":int(best.source),"edges":best.edges,"flow":float(best.flow),"total":total,"kind":int(best.kind),"routes":list.size()}
 
 
-func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->float:
+func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0,island:Dictionary={})->float:
 	if need<=0. or bus.available<=0.:return 0.
 	# The only cable from a terminal to a generator is always its first
 	# choice. If this one offer covers the load, avoid constructing routes
 	# to backup sources. Partial claims still take the ordered path below.
-	if need>.000001 and id in _direct:
+	if island.is_empty() and need>.000001 and id in _direct:
 		var line:Dictionary=_direct[id]
 		var producer:int=line.b if line.a==id else line.a
 		var factor:float=1.-line.loss
@@ -352,6 +358,7 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 	var feeds:Array=_paths[id] if id in _paths else _routes(id,bus)
 	for route:Array in feeds:
 		var generated:bool=route[3]==0
+		if not island.is_empty() and route[3]!=1:continue
 		if charging and not generated:break
 		# Protected drives may draw live generation. They never burn fuel
 		# cell reagents. In surplus-only mode they cannot touch a bank.
@@ -359,6 +366,8 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 		var source:int=route[0]
 		var ledger:Dictionary=_generation if generated else _supply
 		var offer:float=ledger.get(source,0.)
+		if not island.is_empty():
+			offer=island.available.get(source,0.)
 		if minimum>0 and not generated and offer>0.:
 			var bank:Array=_bank_energy[source]
 			var used:float=_drawn[source]-offer
@@ -368,9 +377,19 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 		var path:Array=route[1]
 		var delivered:=minf(remaining,offer*efficiency)
 		for edge:Dictionary in path:
-			delivered=minf(delivered,maxf(0.,edge.limit-edge.flow)*efficiency)
+			var pending:float=0. if island.is_empty() else island.flows.get(edge.id,0.)
+			delivered=minf(delivered,maxf(0.,edge.limit-edge.flow-pending)*efficiency)
 		if delivered<=.000001:continue
 		var cost:float=delivered/efficiency
+		if not island.is_empty():
+			# Stage the group atomically. A failed trial cannot deplete a
+			# bank, black out a pump or charge a cable a second time.
+			island.available[source]-=cost
+			for edge:Dictionary in path:island.flows[edge.id]=island.flows.get(edge.id,0.)+cost
+			island.claims.append([id,bus,route,cost,delivered])
+			remaining-=delivered
+			if remaining<.000001:return need-remaining
+			continue
 		ledger[source]-=cost
 		for edge:Dictionary in path:edge.flow+=cost
 		bus.available-=cost
@@ -380,6 +399,7 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 		# Only an incomplete firm delivery can require a rollback.
 		if remaining<.000001:return need-remaining
 		if not charging:claims.append([route,cost,delivered])
+	if not island.is_empty():return 0.
 	if not charging and remaining>.000001:
 		# Failed claims are rolled back below. Keep their delivered limit
 		# for diagnostics only. No current flowed through those wires.
@@ -395,6 +415,52 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0)->flo
 			bus.loss-=claim[1]-claim[2]
 		return 0.
 	return need-remaining
+
+
+func _test_reserves(net:RefCounted)->void:
+	for test:Dictionary in reserve_tests.values():
+		var island:={"available":{},"flows":{},"claims":[]}
+		for bank:Dictionary in _reserves:
+			if bank.kind!="battery":continue
+			# Account for other homes testing on this bus, the actual
+			# cable losses and the energy needed for the remaining test.
+			var used:float=_drawn[bank.id]-_supply[bank.id]
+			var ceiling:float=bank.charge*3600./test.duration
+			island.available[bank.id]=minf(_supply[bank.id],ceiling-used)
+		var complete:=true
+		for id:int in test.loads:
+			if reserve_served.has(id):continue # Shared water feed
+			var m:Dictionary=net.machines[id]
+			# An interruptible water producer cannot be both islanded
+			# and then billed a second time through managed dispatch.
+			if m.get("power_floor",0)>0 or (m.has("heat_watch") and Rules.cooling(m)):
+				complete=false
+				break
+			if held.has(id) or not m.enabled or m.tripped or not m.commissioned or m.kw<=.00001:
+				complete=false
+				break
+			if _allocate(id,networks[m.bus],m.kw,false,0,island)<=0.:
+				complete=false
+				break
+		if not complete:continue
+		for claim:Array in island.claims:
+			var id:int=claim[0]
+			var bus:Dictionary=claim[1]
+			var route:Array=claim[2]
+			var cost:float=claim[3]
+			_supply[route[0]]-=cost
+			bus.available-=cost
+			bus.loss+=cost-claim[4]
+			for edge:Dictionary in route[1]:edge.flow+=cost
+			_record_dispatch(id,route[0],route[1],claim[4],1)
+			reserve_served[id]=true
+
+
+func generated_only(id:int)->bool:
+	if not _dispatched.has(id) or _dispatched[id].is_empty():return false
+	for part:Dictionary in _dispatched[id]:
+		if part.kind!=0:return false
+	return true
 
 
 func _standby(m:Dictionary,bus:Dictionary,reason:String)->void:
@@ -428,7 +494,7 @@ func _managed(dt:float)->void:
 		m["served_last"]=m.kw
 		group.served+=m.kw
 		group.request+=m.kw
-		group.dissipation+=maxf(0.,m.kw-4.)
+		group.dissipation+=maxf(0.,m.kw-4.-m.get("jacket",{}).get("flow",0.))
 
 
 func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
@@ -436,6 +502,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 	_loads.clear()
 	_flex.clear()
 	_dispatched.clear()
+	reserve_served.clear()
 	for line:Dictionary in _wires:line.flow=0.
 	for bus:Dictionary in networks.values():
 		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,"bank_in":0.,
@@ -443,7 +510,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			"standby":[],"deferred_kw":0.},true)
 	for m:Dictionary in _sequence:
 		var group:Dictionary=networks[m.bus]
-		var active:bool=m.enabled and not m.tripped and m.commissioned
+		var active:bool=m.enabled and not m.tripped and m.commissioned and not held.has(m.id)
 		var flags:int=_feeds.get(m.id,0)
 		m.generation=0.
 		m.powered=false
@@ -459,7 +526,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 				continue
 			else:m.hold_reason=""
 		if flags&GENERATOR:
-			m.generation=_raw(m,net.clock,solar,net.sun_direction)
+			m.generation=_raw(m,net.clock,solar,net.sun_direction) if active else 0.
 			_generation[m.id]=m.generation
 			group.generation+=m.generation
 			group.available+=m.generation
@@ -482,12 +549,13 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			if not flags:_loads.append(m)
 			var demand:float=m.kw
 			if demand>0.:group.request+=demand
-			if demand>4.:group.dissipation+=demand-4.
+			if demand>4.:group.dissipation+=maxf(0.,demand-4.-m.get("jacket",{}).get("flow",0.))
 			if flags and m.kind=="fission" and m.generation>0.:group.dissipation+=12.
+	if not reserve_tests.is_empty():_test_reserves(net)
 	for m:Dictionary in _loads:
 		var group:Dictionary=networks[m.bus]
 		var draw:float=m.kw
-		var served_this:=draw<=.00001
+		var served_this:=draw<=.00001 or reserve_served.has(m.id)
 		if not served_this:served_this=_allocate(m.id,group,draw)>0.
 		m.powered=served_this
 		# Last evaluated draw that the circuit actually paid for; survives the
@@ -514,7 +582,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			continue
 		var spec:Array=STORAGE[m.kind]
 		m.charge=maxf(0.,m.charge-drawn*dt/3600.)
-		if drawn<.000001 and m.enabled and m.commissioned and not m.tripped and m.charge<spec[0]:
+		if drawn<.000001 and m.enabled and m.commissioned and not m.tripped and m.charge<spec[0] and not held.has(m.id):
 			var need:=minf(spec[1],(spec[0]-m.charge)*3600./(dt*spec[3]))
 			var received:=_allocate(m.id,group,need,true)
 			group.bank_in+=received

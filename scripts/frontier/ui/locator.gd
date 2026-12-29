@@ -25,7 +25,7 @@ static func _present(w:Node,id:int)->bool:
 	return id in w.caches or (id in w.works.sites and (id in w.net.machines or id in w.hab.drawers.holds))
 
 static func _title(w:Node,id:int)->String:
-	if id in w.caches:return "Recovery case" if w.caches[id].get("rescue",false) else "Field case"
+	if id in w.caches:return "Emergency supply" if w.caches[id].get("rescue_cache",false) else "Recovery case" if w.caches[id].get("rescue",false) else "Field case"
 	if id in w.hab.drawers.holds:return w.works.site_name(id)+" drawer"
 	return w.works.site_name(id)
 
@@ -160,7 +160,8 @@ static func _sources(b)->void:
 		var kind:=_kind(w,id)
 		var title:=_title(w,id)
 		var range_text:String=b.distance_text(source.distance)
-		var note:="%s    /    %03d    ·    %s"%[range_text,id,"Sealed case" if sealed else "Pipe connection" if fluid else "Within reach" if local else "Collect on site"]
+		var serial:="Cache %02d"%(-id-10000) if id<0 else "%03d"%id
+		var note:="%s    /    %s    ·    %s"%[range_text,serial,"Sealed case" if sealed else "Pipe connection" if fluid else "Within reach" if local else "Collect on site"]
 		var text:="%s    ×%d\n%.1f kg    /    %s away\n\n"%[w.item(key),source.qty,w.net.items[key].kg*source.qty,range_text]
 		if sealed:text+="Use Recover fluid while standing near the case and a compatible reservoir. Pipe it from the reservoir."
 		elif fluid:text+="Use a pipe to supply this fluid. Check flow direction and pressure at the destination."

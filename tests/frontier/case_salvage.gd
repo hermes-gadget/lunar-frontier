@@ -68,6 +68,9 @@ func trial()->void:
 	ops.drain(ops.drain_quote(packet_case,"hydrogen",1))
 	w.net.deposit(dest,"water",n)
 	w.book.open("locator")
+	for i in w.book.rows.size():
+		if w.book.current().get("id")=="water":break
+		await pad(JOY_BUTTON_DPAD_DOWN)
 	if not verify(w.book.current().id=="water","Stock finder sees sealed fluid"):return
 	await pad(JOY_BUTTON_A)
 	if not verify(w.book.page=="sources" and w.book.current().verb=="Open cargo","Fluid in a case has no pipe outlet"):return

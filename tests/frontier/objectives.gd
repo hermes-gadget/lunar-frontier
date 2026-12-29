@@ -5,6 +5,8 @@ extends "res://tests/frontier/field_drawings.gd"
 ## --compare also renders the same live orders at 1920x1080 and 100%.
 ## --paid checks the keyboard route on service_fuel or transfer_fuel.
 const PAGES:={
+	"goal/start":["desk","part/frame"],"goal/proof":["desk","part/frame"],
+	"design/oxy_station":["plan","oxy_station"],
 	"goal/sample":["reference","scan"],"goal/craft":["craft","field_frame"],
 	"design/hearth":["plan","hearth"],"goal/lock":["reference","lock"],
 	"mine/ore":["seam","ore"],"make/press":["catalog","press"],"goal/belt":["links","belt"],

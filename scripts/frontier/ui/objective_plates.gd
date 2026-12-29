@@ -18,6 +18,8 @@ static func _role(e:Dictionary)->String:
 static func icon(w:Node,e:Dictionary)->Array:
 	if e.readout=="DONE":return ["mark","checkmark"]
 	match _role(e):
+		"project":return ["design",e.details.subject]
+		"services":return ["mark","pipe" if e.details.subject=="hose" else "oxygen"]
 		"sample":return ["item","ore"]
 		"mine":return ["item",e.details.subject]
 		"process":return ["item",w.net.recipes[e.details.subject].outputs.keys()[0]]
@@ -48,6 +50,15 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var drawing:=r.grow_individual(0,0,0,-data.size.y-12.)
 	var status:String=e.details.get("reading",e.note)
 	match role:
+		"project":
+			if key=="hearth":
+				Home.draw(b,drawing,"seal",0)
+			else:_load(b,drawing,key,"Available / needed",b.w.works.cards[key].cost,b.w.works.available(b.w.actor.position),true)
+		"services":
+			if key=="hose":
+				A.sequence(b,drawing,[["piece","oxy_station","Ice probe"],["mark","pipe","Water hose"],["piece","hearth","Hearth"]])
+			else:
+				A.sequence(b,drawing,[["piece","solar","Grid   60 s"],["piece","battery","Bank   60 s"],["piece","hearth","Respawn"]])
 		"sample":
 			_sample(b,drawing)
 			status="Hand samples collected   ·   %d"%b.w.career.counts.samples if e.readout=="DONE" else "Stand within 5 m of the deposit"

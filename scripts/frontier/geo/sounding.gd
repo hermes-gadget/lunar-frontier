@@ -2,7 +2,7 @@ extends RefCounted
 ## A pulse measures the route through the current terrain once, at the
 ## receiver. Keep the observation off both the persistent survey and the
 ## actual deposit, which can move or run out while the atlas is open.
-const NAMES:={"seam":"Seam","sample":"Sample","rare":"Find"}
+const NAMES:={"seam":"Seam","sample":"Sample","rare":"Find","frost":"Ice lens"}
 const QUALITY:=["","Low","Fair","High"]
 
 static func bearing(offset:Vector3)->int:

@@ -10,12 +10,16 @@ var distance:=0.
 var seconds:=0
 var safe:=false
 var manual:=false
+var valve:=false
 var urgent:=false
 var _next:=0.
 var _revision:=-1
 
 static func reserve_seconds(w:Node)->int:
-	return ceili(w.pilot.reserve/(.75 if w.career.has("life") else 1.))
+	return w.pilot.air_seconds(w.career.has("life"),w.freight.riding)
+
+static func walking_seconds(w:Node)->int:
+	return w.pilot.air_seconds(w.career.has("life"),false,true)
 
 static func duration(time:int)->String:
 	return "%02d:%02d"%[time/60,time%60]
@@ -32,6 +36,7 @@ func update(w:Node,force:=false)->void:
 	distance=here.distance_to(point)
 	seconds=ceili(distance/EVA.WALK)
 	safe=false
+	valve=false
 	manual=false
 	for slot in hab.state:
 		var p:Dictionary=hab.pieces[slot]
@@ -40,7 +45,7 @@ func update(w:Node,force:=false)->void:
 		var available:float=cabin.reserve+hab.state[slot].chamber
 		var air:bool=cabin.safe and available>=hab.LOCK_VOLUME-.001
 		if not air and (safe or p.kind!="hearth"):continue
-		var ramp:Vector3=hab.entry(slot)
+		var ramp:Vector3=w.works.site_pin(slot).pos
 		var length:=here.distance_to(ramp)
 		var delay:=0 if not air else 12 if cabin.powered else 24
 		var estimate:=ceili(length/EVA.WALK)+delay
@@ -52,24 +57,40 @@ func update(w:Node,force:=false)->void:
 		seconds=estimate
 		safe=air
 		manual=air and not cabin.powered
-	var remaining:=reserve_seconds(w)
-	urgent=not w.actor.comfortable and not w.unlimited and (remaining<=seconds+MARGIN if safe else remaining<=360)
+	for site in w.works.sites.values():
+		if site.kind!="oxy_station" or site.id not in w.net.machines:continue
+		var m:Dictionary=w.net.machines[site.id]
+		if not m.commissioned or not m.enabled or m.tripped or site.id in w.net.held:continue
+		var length:=here.distance_to(site.pos)
+		var estimate:=ceili(length/EVA.WALK)+2
+		if safe and seconds<=estimate:continue
+		id=site.id
+		point=site.pos
+		name="Oxygen station"
+		distance=length
+		seconds=estimate
+		valve=true
+		safe=true
+		manual=not m.powered
+	var remaining:=walking_seconds(w)
+	urgent=not w.actor.comfortable and not w.unlimited and (remaining<=seconds+MARGIN if safe else w.pilot.oxygen_fraction()<=.30)
 
 func summary()->String:
 	if safe:return "%s   /   %s walk   ·   %.0f m"%[name,duration(seconds),distance]
 	return "%s   /   No air   ·   %.0f m"%[name,distance]
 
 func detail(w:Node)->String:
-	var result:="Oxygen on foot    "+duration(reserve_seconds(w))+"\n"
+	var result:="Oxygen on foot    "+duration(walking_seconds(w))+"\n"
 	if safe:
-		result+="Direct walk and lock    "+duration(seconds)
-		result+="\nHand crank required." if manual else "\nAirlock powered."
+		result+=("Direct walk and dock    " if valve else "Direct walk and lock    ")+duration(seconds)
+		if valve:result+="\nHand crank required." if manual else "\nValve powered."
+		else:result+="\nCycle the airlock by hand." if manual else "\nAirlock powered."
 		result+=" Allow extra time for slopes, caves and detours."
-		if urgent:result+="\n\nLow margin. Carry a cartridge or arrange transport."
+		if urgent:result+="\n\nLow margin. Use a fitted reserve or arrange transport."
 	elif id:result+="No usable airlock. Check the seal, air reserve and atmosphere before relying on this home."
-	else:result+="The pod is a landmark. It cannot refill a suit. Assemble Hearth, or use a spare cartridge from your pack."
+	else:result+="The pod is a landmark. It cannot refill a suit. Build an oxygen station on shallow ice."
 	return result
 
 func mark(w:Node)->void:
 	update(w,true)
-	w.pilot.pin={"name":name+(" · airlock" if safe else " · no air"),"pos":point,"id":id,"return":true}
+	w.pilot.pin={"name":name+(" · valve" if valve else " · airlock" if safe else " · no air"),"pos":point,"id":id,"return":true}

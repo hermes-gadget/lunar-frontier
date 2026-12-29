@@ -5,6 +5,7 @@ const Section:=preload("res://scripts/frontier/ui/habitat_section.gd")
 const Survey:=preload("res://scripts/frontier/ui/foundation_sheet.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Sheet:=preload("res://scripts/frontier/ui/work_order.gd")
+const Service:=preload("res://scripts/frontier/ui/section_panel.gd")
 const LINES:=["belt","lift","pipe","power"]
 const TYPES:={"belt":Color("3d876c"),"lift":Color("6e7c29"),"pipe":Color("3983af"),"power":Color("c57732")}
 
@@ -37,6 +38,13 @@ static func _nodes(b,p:Dictionary)->Array:
 		if kind in b.w.net.cards or kind in ["air_plant","hearth"]:nodes.append(i)
 	return nodes
 
+static func _name_port(value:String,c:Dictionary,index:int)->String:
+	var ports:Array=c.plan_data.outside.duplicate(true)
+	for i in c.get("names",{}):ports[i].name=c.names[i]
+	var issue:=Service.Service.rename(value,ports,index)
+	if not issue:c.get_or_add("names",{})[index]=ports[index].name
+	return issue
+
 static func populate(b)->void:
 	var w:Node=b.w
 	var c:Dictionary=b.context
@@ -44,6 +52,9 @@ static func populate(b)->void:
 	b.heading("Site plans","Construction",[],false)
 	if c.remote!=w.work.remote:
 		_item(b,"close","Survey link changed","Reopen the design library","Back")
+		return
+	if c.mode in Service.MODES:
+		Service.populate(b)
 		return
 	if c.mode=="copy":
 		var design:Dictionary=c.plan_data
@@ -53,9 +64,10 @@ static func populate(b)->void:
 		for line in design.links:
 			var label:="%s    %03d  →  %03d"%[line.kind.capitalize(),line.a+1,line.b+1]
 			_item(b,"wire/%d"%b.rows.size(),label,"Tier %d    /    %s"%[line.tier,w.item(line.filter) if line.filter else "No filter"],"Internal")
-		for line in design.outside:
-			var side:="Output" if line.out else "Input"
-			_item(b,"wire/%d"%b.rows.size(),line.kind.capitalize()+"    /    "+side,_name(w,design,line.part),"External")
+		for i in design.outside.size():
+			var line:Dictionary=design.outside[i]
+			var name:String=c.get("names",{}).get(i,line.name)
+			_item(b,"edge/%d"%i,name,_name(w,design,line.part)+"   ·   "+Service._summary(line),"Rename")
 		return
 	if c.mode in Survey.PAGES:
 		Survey.populate(b)
@@ -133,15 +145,22 @@ static func invoke(b,id:String)->void:
 	if id=="close" or kit.remote!=c.remote:
 		b.close()
 		return
+	if c.mode in Service.MODES:
+		Service.invoke(b,id)
+		return
 	if c.mode=="copy":
 		if id=="edit":b.close()
+		elif id.begins_with("edge/"):
+			var i:=id.get_slice("/",1).to_int()
+			var label:String=c.get("names",{}).get(i,c.plan_data.outside[i].name)
+			b.lettering.begin(b,"Service port",label,24,_name_port.bind(c,i))
 		elif id=="copy":
-			var err:String=w.works.record(c.ids,c.plan_data)
+			var err:String=w.works.record(c.ids,c.plan_data,c.get("names",{}))
 			if err:b.tip(err)
 			else:
 				kit.cancel(false)
 				b.finish("Saved to design library")
-		elif id.begins_with("wire/"):b.tip("Internal lines copy automatically. Reconnect external lines at the new site.")
+		elif id.begins_with("wire/"):b.tip("Internal lines are included. Select a named external port to rename it.")
 		return
 	if c.mode in Survey.PAGES:
 		Survey.invoke(b,id)
@@ -289,7 +308,8 @@ static func draw(b)->void:
 	var at:=r.position+Vector2(32.,54.)
 	D.fit(b,at,b.title,41,size.x*.49,Sheet.PAPER,b.strong)
 	var lead:String={"trace":"Save unbuilt outline","plan":"Construction estimate","parts":"Select on drawing or list","route":"Route preview"}.get(c.mode,Survey.PAGES.get(c.mode,""))
-	b.copy(Vector2(r.get_center().x+10.,at.y),lead,27,Sheet.MINT,b.strong)
+	if c.mode in Service.MODES:lead=Service.LEAD[c.mode]
+	D.fit(b,Vector2(r.get_center().x+10.,at.y),lead,27,size.x*.5-222.,Sheet.MINT,b.strong)
 	Sheet.button(b,Rect2(r.end.x-196.,at.y-27.,167.,55.),"back","Back")
 	at.y+=59.
 	var width:=size.x*.47
@@ -313,7 +333,8 @@ static func draw(b)->void:
 	var page:=Rect2(at+Vector2(width+36.,0),Vector2(size.x-width-100.,pitch*6.-8.))
 	var p:Dictionary=c if c.has("parts") else b.w.works.plans.get(c.get("plan",0),{})
 	if c.mode=="copy":p=c.plan_data
-	if p:
+	if c.mode in Service.MODES and c.remote==b.w.work.remote:Service.draw(b,page)
+	elif p:
 		var plot:=page.grow_individual(0.,0.,0.,-205.)
 		_map(b,p,plot)
 		var label:=Rect2(page.position.x,plot.end.y,page.size.x,205.)
@@ -344,7 +365,8 @@ static func draw(b)->void:
 			point.y+=30.
 			b.copy(point+Vector2(0,61.),line,24,D.RED if alert else Color("206252"),b.strong)
 	var help:="Select a row    /    Enter to act    ·    Save an outline without spending"
-	if c.mode=="copy":help="Numbers identify the selected pieces. Review the internal lines and external ports before saving."
+	if c.mode in Service.MODES:help=Service.HELP[c.mode]
+	if c.mode=="copy":help="Name the external ports now or later in the design library. Confirm connections at the new site."
 	if c.mode=="pattern":help="Left / right    Change size     ·     Select Build to spend or Save outline to supply later."
 	if c.mode=="supports":help="Orange crosses mark unsupported plates. Fitting jacks also builds the floor."
 	if c.mode=="grade":help="Only the marked area changes. Check the price before confirming."

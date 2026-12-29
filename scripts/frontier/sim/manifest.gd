@@ -1,4 +1,5 @@
 extends RefCounted
+const Run:=preload("res://scripts/storage/expedition_record.gd")
 const Pilot:=preload("res://scripts/frontier/sim/pilot_record.gd")
 const Collection:=preload("res://scripts/frontier/sim/specimens.gd")
 const Drawers:=preload("res://scripts/frontier/hab/drawers.gd")
@@ -8,6 +9,7 @@ const Carrier:=preload("res://scripts/frontier/sim/carrier_record.gd")
 const Trials:=preload("res://scripts/frontier/port/service_trials.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 const Staged:=preload("res://scripts/frontier/sim/staged_plans.gd")
+const Districts:=preload("res://scripts/frontier/sim/districts.gd")
 const FORMAT:=2
 
 static func valid(state:Dictionary)->bool:
@@ -19,6 +21,21 @@ static func valid(state:Dictionary)->bool:
 	for key in ["actor","pilot","geography","hab","industry","construction","freight","career","port"]:
 		if not state.get(key) is Dictionary:return false
 	if not Pilot.valid(state.pilot):return false
+	if state.has("survival"):
+		var life=state.survival
+		if not life is Dictionary or not Run.valid_id(life.get("run")):return false
+		if not life.get("protected") is bool or not life.get("home") is int or life.home<0:return false
+		if not life.get("grace") is float or not is_finite(life.grace) or life.grace<0. or life.grace>Run.GRACE:return false
+		if not life.get("converted") is bool or not state.pilot.has("tank"):return false
+		if life.grace>0. and (not life.converted or life.protected):return false
+		if not state.get("caches") is Dictionary:return false
+		for id in state.caches:
+			var box=state.caches[id]
+			if not id is int or not box is Dictionary or not is_same(box.get("id"),id):return false
+			if not box.get("stock") is Dictionary or not box.get("pos") is Vector3 or not box.pos.is_finite():return false
+			for key in box.stock:
+				if not key is String or not box.stock[key] is int or box.stock[key]<=0:return false
+	if not Districts.valid(state):return false
 	if not Carrier.valid(state.freight):return false
 	if not Trials.valid_log(state.port,state.seconds):return false
 	if not state.actor.get("crouched",false) is bool:return false

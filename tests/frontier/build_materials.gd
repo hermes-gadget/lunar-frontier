@@ -9,6 +9,8 @@ func exercise()->void:
 	w=shell.world
 	var b=w.book
 	await tap(KEY_B)
+	if not verify(b.current().id=="oxy_station","The default project is available from landing"):finish();return
+	await tap(KEY_DOWN)
 	if not verify(b.page=="build" and b.current().id=="hearth","Start in Hearth designs"):finish();return
 	var stock:Dictionary=w.pilot.cargo.duplicate()
 	var cost:Dictionary=b.current().details.bill

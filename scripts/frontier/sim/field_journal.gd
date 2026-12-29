@@ -167,6 +167,12 @@ func pages(w:Node,query:="")->Array:
 		var call_row:=_row(id,lead.get("title",text.left(38)),speaker,text,lead.get("pin",{}),lead.get("done",false))
 		call_row.radius=lead.get("radius",0.)
 		result[RADIO].push_front(call_row)
+	var collection=w.ops.collection
+	for entry in collection.Investigations.reports(w,collection):
+		result[LEADS].push_front(entry)
+		var call:=_row(entry.key,entry.title,entry.source,entry.transcript,entry.pin,entry.done)
+		call.analysed=entry.analysed
+		result[RADIO].push_front(call)
 	var records:Dictionary=w.ops.collection.notes
 	for id in records:
 		var note:Dictionary=records[id]

@@ -8,7 +8,7 @@ func capture(_label:String):pass
 func verify_palette(w:Node):
 	var minerals:={}
 	for d:Dictionary in w.geo.deposits:
-		if d.item not in ["instrument","log"]:minerals[d.item]=true
+		if d.kind!="expedition" and d.item not in ["instrument","log"]:minerals[d.item]=true
 	for item:String in minerals:
 		verify(Rocks.TONES.has(item) and Rocks.PHASE.has(item),"Finish for "+item)
 	var rocks:Rocks=w.geo._geology
@@ -19,6 +19,11 @@ func verify_palette(w:Node):
 	rocks._ore(center,first,{})
 	rocks._ore(center,replay,{})
 	verify(not first.is_empty() and first==replay,"Repeatable positions and mineral finish")
+	for probe in w.geo.survey.Probes.SITES.values():
+		var hit:Dictionary=w.geo.survey.catalog[probe.id]
+		var known:={}
+		rocks._ore(Vector2(hit.pos.x,hit.pos.z),{},known)
+		verify(known.has(hit.id) and rocks._finder[hit.id].name==probe.title,"Physical expedition find "+hit.item)
 
 func exercise():
 	RenderingServer.render_loop_enabled=false
@@ -45,7 +50,8 @@ func exercise():
 	print("Review profile ",w.quality," viewport ",root.size)
 	var before:Dictionary=w.geo.snapshot().duplicate(true)
 	verify_palette(w)
-	var targets=["ore","sample","silica","crystal","inclusion","instrument","log","ice"]
+	var targets=["ore","sample","silica","crystal","inclusion","instrument","log","ice","frost"]
+	if "--frost" in OS.get_cmdline_user_args():targets=["frost"]
 	if "--short" in OS.get_cmdline_user_args():targets=["ore","sample","crystal","instrument"]
 	if "--cases" in OS.get_cmdline_user_args():targets=["instrument","log"]
 	if "--strata" in OS.get_cmdline_user_args():targets=["ice","crystal","inclusion","silica"]
@@ -53,7 +59,7 @@ func exercise():
 		var d:Dictionary={}
 		for deposit:Dictionary in w.geo.deposits:
 			if deposit.item!=("ore" if name=="sample" else name):continue
-			if deposit.kind!=("sample" if name=="sample" else "rare" if name in ["crystal","inclusion","instrument","log"] else "seam"):continue
+			if deposit.kind!=("frost" if name=="frost" else "sample" if name=="sample" else "rare" if name in ["crystal","inclusion","instrument","log"] else "seam"):continue
 			if deposit.depth>1.:continue
 			if "--sunlit" in OS.get_cmdline_user_args() and not w.geo.sun_visible(deposit.pos+Vector3.UP*.36,w.lighting.direction):continue
 			d=deposit

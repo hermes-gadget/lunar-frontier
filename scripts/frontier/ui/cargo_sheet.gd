@@ -81,7 +81,8 @@ static func _station(b,r:Rect2)->void:
 	var inbound:Dictionary=w.net.incoming(id)
 	var batch:bool=m.reserved>0 and m.recipe in w.net.recipes
 	var product:String=F.S.product(w,m.recipe) if batch else inbound.keys().front() if inbound else ""
-	var heading:="Next output" if batch else "On the way" if inbound else "No cargo"
+	var tap:bool=m.kind=="oxy_station"
+	var heading:="Shallow ice tapped" if tap else "Next output" if batch else "On the way" if inbound else "No cargo"
 	D.heading(b,r,b.title,heading)
 	var span:=clampf(r.size.y*.33,195.,291.)
 	var box:=Rect2(r.position+Vector2.DOWN*135.,Vector2.ONE*span)
@@ -89,15 +90,17 @@ static func _station(b,r:Rect2)->void:
 	else:F.S.Prints.draw(b,m.kind,box.grow(-10.))
 	var point:=Vector2(box.end.x+23.,box.get_center().y)
 	var width:=r.end.x-point.x
-	var label:String=w.item(product) if product!="" else "No stored stacks"
+	var label:String="Water outlet" if tap else w.item(product) if product!="" else "No stored stacks"
 	D.fit(b,point-Vector2.DOWN*56.,label,45,width,D.INK,D.TITLE)
-	D.fit(b,point,m.status,25,width,D.GREEN if m.running else D.NOTE,b.strong)
+	D.fit(b,point,w.net.Life.melt_note(m) if tap else m.status,25,width,D.GREEN if m.running else D.NOTE,b.strong)
 	if batch:
 		D.fit(b,point+Vector2.DOWN*48.,"Batch   %d%%"%floori(m.progress*100.),24,width,D.INK)
 		F.band(b,Rect2(point+Vector2.DOWN*78.,Vector2(width,12.)),m.progress,D.GREEN if m.running else D.ORANGE,10)
 	D.rule(b,r.position+Vector2.DOWN*(164.+span),r.size.x)
 	var note:=pending(w,id)
-	if m.kind in ["digger","bore"]:
+	if tap:
+		note="No cargo needed. Grid power melts one unit of water every 30 seconds. Connect a hose to Hearth for automatic delivery. Suit filling uses the valve."
+	elif m.kind in ["digger","bore"]:
 		if note!="":note+="\n\n"
 		note+="Collect ore here after a run finishes, or send it along a belt. This extractor takes no cargo from your pack."
 	elif note=="":
@@ -284,7 +287,7 @@ static func _emblem(b,id:String)->Array:
 	if id.begins_with("near/"):
 		var site:Dictionary=b.w.works.sites.get(int(id.get_slice("/",1)),{})
 		return ["design",site.kind] if site else ["mark","inventory"]
-	var art:={"cell":"cell","gas":"cartridge","thrust":"suit_pack","craft":"toolkit","walk":"dust_boot"}
+	var art:={"cell":"cell","gas":"oxygen_pack","health":"ration","thrust":"suit_pack","craft":"toolkit","walk":"dust_boot"}
 	if art.has(id):return ["item",art[id]]
 	return ["mark","locator" if id=="locator" else "pack"]
 
@@ -313,10 +316,11 @@ static func _companions(b,left:Rect2,frame:Rect2,r:Rect2)->void:
 		var pilot=b.w.pilot
 		var slot:Dictionary={
 			"cell":["Suit charge",pilot.charge],
-			"gas":["Oxygen",pilot.reserve/pilot.EVA_SECONDS],
+			"gas":["Oxygen",pilot.oxygen_fraction()],
+			"health":["Health",pilot.health*.01],
 			"thrust":["Propellant",pilot.propellant/180.],
 			"craft":["Pack mass",pilot.load_kg()/pilot.load_limit],
-			"walk":["Oxygen",pilot.reserve/pilot.EVA_SECONDS],
+			"walk":["Oxygen",pilot.oxygen_fraction()],
 		}
 		var reading:Array=slot[e.id]
 		b.copy(r.position,reading[0],29,D.INK,D.TITLE)

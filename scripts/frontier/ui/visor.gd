@@ -6,9 +6,16 @@ const SiteReadout:=preload("res://scripts/frontier/ui/site_readout.gd")
 const RailBoard:=preload("res://scripts/frontier/ui/rail_board.gd")
 const Scope:=preload("res://scripts/frontier/ui/relay_scope.gd")
 var scope:=Scope.new()
+var exposure:=preload("res://scripts/frontier/ui/exposure_strip.gd").new()
 const MissionPlate:=preload("res://scripts/frontier/ui/mission_plate.gd")
 var order:=""
 var receipt_left:=0.
+
+func _ready()->void:
+	super()
+	# Ordinary pages run on the field clock. Keep the safety strip on the
+	# same pausable layer, above their paper, without adding an input surface.
+	z_index=1
 
 func on_milestone(id:String)->void:
 	if not id.begins_with("era_") or w.sandbox:return
@@ -63,6 +70,7 @@ func _urgent(label:String)->bool:
 	return label in URGENT or label.begins_with("EVA reserve")
 
 func notify(label:String,detail:String,hold:=4.,scan:=false)->void:
+	if not scan and exposure.owns(label):return
 	# A routine notice never replaces a warning; it waits its turn.
 	if duration>0. and _urgent(headline) and not _urgent(label):
 		if scan:_notice_queue=_notice_queue.filter(func(next):return not next[3])
@@ -85,6 +93,7 @@ func radio(text:String,seconds:=5.)->void:
 	radio_t=seconds
 
 func _process(dt:float)->void:
+	exposure.tick(dt)
 	if receipt_left>0. and showing_receipt():receipt_left=maxf(0.,receipt_left-dt)
 	# Tool readouts retain the immediate verdict. Show any separate notice
 	# after the radio finishes rather than counting down an invisible label.
@@ -550,7 +559,7 @@ func _markers(focus:Dictionary,pin:Dictionary,shared:bool)->void:
 		_case_count=w.caches.size()
 		_case_pin=pinned
 	for group in _cargo_labels:
-		var label:="Recovery" if group.rescue else "Cargo"
+		var label:="Recovery" if group.rescue else "Rations" if group.rations else "Cargo"
 		if group.count>1:label+=" ×%d"%group.count
 		_marker(group.pos+Vector3.UP*.6,label,ok if group.rescue else PAPER)
 
@@ -561,15 +570,17 @@ func cargo_groups()->Array:
 	for cache in w.caches.values():
 		if is_same(cache.id,w.pilot.pin.get("id")):continue
 		var dist:float=cache.pos.distance_squared_to(w.actor.position)
+		var rations:bool=cache.get("rescue_cache",false)
+		if rations and dist>32.*32.:continue
 		if dist<=250.*250. or cache.rescue:
-			nearby.append({"pos":cache.pos,"rescue":cache.rescue,"dist":dist,"count":1})
+			nearby.append({"pos":cache.pos,"rescue":cache.rescue,"rations":rations,"dist":dist,"count":1})
 	nearby.sort_custom(func(a,b):return a.dist<b.dist if a.rescue==b.rescue else a.rescue)
 	var groups:=[]
 	var ordinary:=0
 	for candidate in nearby:
 		var merged:=false
 		for group in groups:
-			if candidate.rescue==group.rescue and candidate.pos.distance_squared_to(group.pos)<=4.5*4.5:
+			if candidate.rescue==group.rescue and candidate.rations==group.rations and candidate.pos.distance_squared_to(group.pos)<=4.5*4.5:
 				group.count+=1
 				merged=true
 				break
@@ -681,7 +692,7 @@ func _terminals()->void:
 		var power:bool=port.kind=="power"
 		var tint:=Color("ffe090") if power else Color("ffad6c") if port.out else Color("8ce4ff")
 		var label:="POWER" if power else "OUT" if port.out else "IN"
-		if port.kind=="pipe":label="PIPE  "+label
+		if port.kind=="pipe":label=w.work.pipe_label(port)+"  "+label
 		if port.get("suggested",false):
 			label="NEXT  "+label
 			tint=ok
@@ -801,7 +812,7 @@ func _trailer_image()->void:
 	if not image:return
 	var width:=minf(480.,span.x*.27)
 	var pos:=Vector2(center.x-width*.5,178. if not w.pilot.pin.is_empty() else 90.)
-	if duration>0.:pos.y+=108.
+	if duration>0. or exposure.active:pos.y+=108.
 	var box:=Rect2(pos,Vector2(width,width*.5))
 	draw_rect(box.grow(5.),DARK)
 	draw_rect(box.grow(2.),ok,false,2.)
@@ -863,7 +874,10 @@ func _draw()->void:
 	if capturing:cap_texts.clear()
 	_windows.clear()
 	_used_markers.clear()
-	if not w or not w.live or w.book.visible or w.map.visible:return
+	if not w or not w.live or get_tree().paused:return
+	if w.book.visible or w.map.visible:
+		if w.descent<=0. and not w.port.in_flight():exposure.draw(self,true)
+		return
 	# Protect the secondary type on sub-630-line windows. The player's
 	# scale and our ordinary narrow-window fit still apply independently.
 	var screen_height:=size.y*get_viewport().get_final_transform().y.length()
@@ -874,11 +888,16 @@ func _draw()->void:
 	if w.port.in_flight():
 		w.port.draw(self)
 		return
-	if minimal or w.wheel.visible:return
+	if minimal or w.wheel.visible:
+		exposure.draw(self,true)
+		return
 	var seated:bool=w.freight.train!=0
 	var on_foot:bool=not w.freight.riding and not w.work.mast
 	var advancing:bool=w.fast>0
 	var navigating:bool=on_foot and not advancing and w.work.tool=="" and not w.work.remote
+	# The bound field offer already passed the valve's reach and sight test.
+	# Keep the pressure dial clear without dismissing either tracked target.
+	var valve:bool=w.survival.station!=0 or exposure.valve_target(w)
 	var focus:=_survey_focus() if navigating else {}
 	var pin:Dictionary=w.pilot.pin if w.pilot.pin.has("pos") else {}
 	var shared:bool=not focus.is_empty() and is_same(focus.id,pin.get("id"))
@@ -890,6 +909,7 @@ func _draw()->void:
 		draw_arc(center,25+t*400,0,TAU,100,Color(ok,clampf((1.-t)*.6,0.,.6)),2.,true)
 	if seated:
 		_windows.append(RailBoard.draw(self))
+		exposure.draw(self)
 	else:
 		var survey:=scope.read(w) if w.work.mast else {}
 		# Goal upper left, thin compass across the top; coordinates, the key
@@ -899,7 +919,8 @@ func _draw()->void:
 			var advice:=_goal_advice(focus,local) if guidance==2 else ""
 			_windows.append(_programme(w.career.name_for(),guidance,advice))
 		if not advancing:_compass({} if navigating else pin)
-		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals()
+		exposure.draw(self)
+		var instruments:=Scope.face(self,survey) if survey.get("remote",false) else _vitals(exposure.showing_protection)
 		_windows.append(instruments)
 		if w.freight.driving:
 			_inclinometer(instruments.position-Vector2(0,80))
@@ -980,14 +1001,14 @@ func _draw()->void:
 	var urgent:=_urgent(headline)
 	if duration>0. and urgent and not repeated:
 		_prompt(headline,sub,warn,92.,true)
-	if navigating:_bearings(focus,pin,shared)
+	if navigating and not valve:_bearings(focus,pin,shared)
 	if duration>0. and not advancing and not urgent and not repeated and not field_caption:
 		if not _scan_notice:_prompt(headline,sub,ok,92.,true)
 		elif navigating and not _scan_had_focus:
 			_prompt("No "+w.item(w.pilot.preferred).to_lower()+" returns",_scan_controls(false),ok,92.,true)
 	if not w.freight.riding and not advancing:
 		if w.work.tool=="":
-			if navigating:_markers(focus,pin,shared)
+			if navigating and not valve:_markers(focus,pin,shared)
 			draw_circle(center,4.5,INK)
 			draw_circle(center,2.3,PAPER)
 		else:

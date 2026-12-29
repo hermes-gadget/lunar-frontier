@@ -1,5 +1,30 @@
 # Verification ledger
 
+## South Pole 2.2 • integration
+
+**The release gate is open.** A complete fresh keyboard and mouse campaign through the departure, followed by a cold reload into free play, still needs independent evidence on a frozen build. The older chapter replay and component checks cover different questions. No results below establish human play time or target PC performance.
+
+The command `tools/check.sh --frontier` runs the 178 earlier groups and 21 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite.
+
+| Area | Evidence to reproduce |
+|---|---|
+| Arrival, pack and oxygen | `frost`, `oxygen_orders`, `oxygen_plant`, `probe_readouts`, `survival`, `service_projection` check real patches, bills, valves, hand filling, powered water, reserves, exposure, death and converted saves. |
+| Living spaces | `air_controls` and `air_transfer` run the same named control helpers used by the quarters and research chapters. The fixtures supply the starting rooms or parts. One tests the missing cartridge and displaced control, the other checks both paid transfers and reload. |
+| Factories | `thermal_plant`, `industry_automation`, `production_meter`, `section_service`, `plan_methods`, `telemetry` check energy, recoverable waste, automated job choice, metering and staged connections. |
+| Sites and expeditions | `investigations`, `survey_equipment`, `district_watch`, `freight_policy` cover instruments and evidence, two homes, supply interruptions, recovery and physical freight reservations. |
+| Readability | `console_matrix`, `exposure_ui`, `service_manual` check actions and labels. Use real captures for visual acceptance. |
+
+### Reproduce a visual fixture
+
+Set an empty output directory. This example checks the portable instrument layouts in a small window. The optional late half of `console_matrix` needs a **copy** of a late colony in a temporary profile. The release review must keep these arranged scenes separate from the unaided campaign.
+
+```sh
+out=$(mktemp -d /tmp/lf-images-XXXXXXXX)
+LF_PANEL_METRICS=1 LF_SIZE=960x540 LF_TRIAL=tests/frontier/console_matrix.gd \
+    tools/replay.sh "$out" --quality=low --preview
+python3 -B tools/check_panels.py --check-png --expect-window 960 540 "$out/measure.jsonl"
+```
+
 ## South Pole 2.1 • recovery
 
 The December integration ran all 157 groups in the earlier Frontier suite on `4e38c90`. Three headless trials logged Jolt job saturation warnings. The final group reported 28 checks with no failures. The parent process ended before the last group, so this is a review of the individual results, without a suite exit code.

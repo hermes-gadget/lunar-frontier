@@ -13,6 +13,7 @@ const Digits := preload("res://assets/identity/transit.ttf")
 const Watch := preload("res://scripts/frontier/hab/watch.gd")
 const Hearth := preload("res://scripts/structures/hearth.gd")
 const SealConsole := preload("res://scripts/frontier/hab/seal_console.gd")
+const HomeStatus:=preload("res://scripts/frontier/hab/home_status.gd")
 const Commission := preload("res://scripts/frontier/sim/commission.gd")
 const Wing := preload("res://scripts/structures/annex.gd")
 const Solid := preload("res://scripts/structures/solid.gd")
@@ -48,6 +49,9 @@ var _watch: Watch
 var _last_seen := 0.
 var _rooms := 0
 var _frame_dt := 0.
+var _status:HomeStatus
+var _next_status:=0.
+var _homes:=0
 
 func setup(model, network=null, sites:Dictionary={},surface=null)->void:
 	hab=model
@@ -121,11 +125,15 @@ func sync()->void:
 	if _revision!=hab.revision:
 		_revision=hab.revision
 		_next_poll=0.
+		_next_status=0.
 		for id in models.keys():
 			if not hab.pieces.has(id) or hab.pieces[id]!=models[id].get_meta("record"):
 				if id in hab.pieces and _change_liner(models[id],hab.pieces[id]):continue
 				if id==_watch_id:_release_watch()
 				if models[id].get_meta("record").kind=="control":_rooms-=1
+				if models[id].get_meta("record").kind=="hearth":
+					_homes-=1
+					if _status and _status.active_id==id:_drop_status()
 				remove_child(models[id])
 				models[id].queue_free()
 				models.erase(id)
@@ -147,6 +155,38 @@ func sync()->void:
 	if _rooms>0 and _clock>=_next_poll and is_inside_tree():
 		_next_poll=_clock+.25
 		_observe()
+	if _homes>0 and _clock>=_next_status and is_inside_tree():
+		_next_status=_clock+.25
+		_observe_status()
+
+func _drop_status()->void:
+	if is_instance_valid(_status):_status.free()
+	_status=null
+
+func _observe_status()->void:
+	if not _network or not _network.has_method("life_reading"):return
+	var eye:=get_viewport().get_camera_3d()
+	var target:=0
+	var distance:=13.*13.
+	if eye:
+		for p:Dictionary in hab.near(eye.global_position,17.):
+			if p.kind!="hearth" or not models[p.id].is_visible_in_tree():continue
+			var point:Vector3=models[p.id].to_global(HomeStatus.OFFSET)
+			var d:=eye.global_position.distance_squared_to(point)
+			if d<distance:
+				distance=d
+				target=p.id
+	if _status and _status.active_id!=target:_drop_status()
+	if not target:return
+	if not _status:
+		_status=HomeStatus.new()
+		_status.install(models[target],target)
+	var survival=get_parent().get("survival")
+	var districts=get_parent().get("districts")
+	var info:Dictionary=survival.home_step(target) if survival else _network.life_reading(target)
+	var refuge:bool=districts and districts.refuge(target)
+	_status.sample(info,hab.working(target),refuge,survival and survival.home==target,
+		districts.members(target).size() if refuge else 0,districts.sealed(target) if refuge else 0)
 
 func _release_watch()->void:
 	if is_instance_valid(_watch):_watch.free()
@@ -205,6 +245,7 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		room.fit_physics()
 		action.hearth=room
 		if not preview:
+			_homes+=1
 			action.console=SealConsole.new()
 			action.console.mount(base,p.id,_quality)
 		# A telescoping lip keeps the entry reachable on uneven terrain.

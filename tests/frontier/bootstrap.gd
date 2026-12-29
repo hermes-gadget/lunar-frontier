@@ -8,7 +8,7 @@ func _initialize():
 		printerr("Use tools/check.sh frontier/bootstrap")
 		quit(1)
 		return
-	var pilot=Pilot.new({"ore":{"kg":8.,"fluid":false},"frame":{"kg":12.,"fluid":false}})
+	var pilot=Pilot.new({"ore":{"kg":8.,"fluid":false},"frame":{"kg":12.,"fluid":false},"ration":{"kg":.25,"fluid":false}})
 	assert(pilot.retain("ore",99)==16)
 	var craft={"maker":"field","inputs":{"ore":2},"outputs":{"frame":1}}
 	assert(Supply.craft(pilot,craft,4)=="")
@@ -25,7 +25,7 @@ func _initialize():
 	assert(not Supply.commit(Supply.preview({"frame":7},sources),sources))
 	assert(Supply.commit(Supply.preview({"frame":100},sources,true),sources))
 	assert(stores.frame==6)
-	assert(pilot.recover()=={"ore":8} and pilot.cargo.liner==1)
+	assert(pilot.recover()=={"ore":8,"liner":1,"regulator":1,"cartridge":1,"cell":2,"ration":5} and pilot.cargo.is_empty() and pilot.health==50.)
 	var archive:=Archive.new()
 	DirAccess.make_dir_recursive_absolute(Archive.FOLDER)
 	for slot in ["slot1","slot2"]:

@@ -36,6 +36,7 @@ func _load_fixture(slot:String)->bool:
 	return true
 
 func _open_bill()->bool:
+	w.survival.select_project("hearth")
 	w.book.open("build")
 	if not verify(w.book.current().get("id")=="hearth","Select Hearth in Architecture"):return false
 	w.book.accept("design_plan")
@@ -79,6 +80,11 @@ func _hatch_resume()->void:
 	await tap(KEY_E)
 	await wait(245)
 	if not verify(w.hab.state[id].inner>.98 and w.hab.breathable(w.actor.position) and w.career.era==0,"Wait in the pressurised chamber for the inner door"):return
+	# The electrical and water proof is isolated in oxygen_plant. Begin
+	# this save boundary with the test recorded and no previous entry.
+	w.net.machines[id].life.seconds=120.
+	await wait(10)
+	if not verify(w.survival.proven() and w.career.era==0,"Utilities alone do not advance this chapter"):return
 	# Stop on the last real walk tick before the saved velocity crosses the plane.
 	var local:=Vector3.ZERO
 	var ready:=false

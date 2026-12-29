@@ -57,7 +57,7 @@ func within_reach(id:int)->bool:
 	return w.net.machines.has(id) and w.net.machines[id].pos.distance_to(w.actor.position)<12.
 
 func stock(id:int)->Dictionary:return _stock(id)
-func is_rare(key:String)->bool:return key in collection.CATEGORIES
+func is_rare(key:String)->bool:return key in collection.CATEGORIES or key in collection.Investigations.SITES
 
 func tracked_load(deck:=false,packing:=false,bill:Dictionary={})->Dictionary:
 	# This is a walk-up transfer. Do not borrow the wider build radius,
@@ -251,10 +251,20 @@ func depot_room(id:int,key:String,request:int)->Dictionary:
 func transfer(a:int,b:int,key:String,count:int)->String:
 	if a==b or not within_reach(a) or not within_reach(b):return "Stand by the cargo hold"
 	if a!=1 and b!=1 and (a in w.hab.drawers.holds or b in w.hab.drawers.holds):return "Move drawer contents through your pack"
-	if is_rare(key):return "Use special finds at the lab or on equipment"
+	var salvage:Dictionary=w.caches.get(a,{}).get("specimens",{})
+	if is_rare(key) and (b!=1 or not salvage.values().has(key)):return "Use special finds at the lab or on equipment"
 	var origin:=_stock(a)
 	var quantity:=mini(count,origin.get(key,0))
 	if quantity<1:return "No cargo available"
+	if is_rare(key):
+		if not w.caches[a].get("rescue",false):return "Recover this find from the incident case"
+		var claimed:=0
+		for serial in salvage:
+			if salvage[serial]!=key:continue
+			var sample:Dictionary=w.geo.survey.catalog.get(serial,{})
+			if sample.get("item")!=key or sample.get("amount")!=0 or fragments.has(serial):return "Check the specimen serial"
+			claimed+=1
+		if claimed!=origin[key]:return "Check the specimen count"
 	var stored:=0
 	if b==1:
 		stored=w.pilot.retain(key,quantity)
@@ -277,6 +287,11 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 			if not w.net.queue_missing(b).has(key):return "No more needed by this queue"
 			return "Clear outputs to free queue space"
 	if stored==0:return "Full or incompatible hold"
+	if is_rare(key):
+		for i in stored:
+			var serial=salvage.find_key(key)
+			fragments[serial]=key
+			salvage.erase(serial)
 	if a in w.net.machines:w.net.withdraw(a,key,stored)
 	else:
 		origin[key]-=stored
@@ -336,6 +351,7 @@ func craft_rate()->float:
 	return (2. if w.career.has("processing") else 1.)*w.hab.fabrication_rate(w.actor.position)
 
 func step(dt:float)->void:
+	collection.receiver.tick(w,dt,collection.echoes)
 	if strike>0:strike=maxf(0.,strike-dt)
 	if forge.is_empty():return
 	var r:Dictionary=w.net.recipes[forge.key]
@@ -362,7 +378,7 @@ func step(dt:float)->void:
 	if forge.remaining==0:
 		w.report("Batch complete",r.name+" · stored in your pack")
 		w.audio.one("latch")
-		receipt={"key":r.id,"n":forge.total,"outputs":r.outputs.duplicate()}
+		receipt={"key":r.id,"n":forge.total,"outputs":r.outputs.duplicate(),"completed":w.elapsed}
 		forge.clear()
 
 func cut_rock(rock:Dictionary)->String:
@@ -404,7 +420,11 @@ func _split(found:Dictionary)->String:
 	return "Boulder split   ·   +%.2f m³ fill"%volume
 
 func collect(d:Dictionary)->String:
+	if d.get("kind")=="frost":return "Build an oxygen station on shallow ice"
 	if d.amount==0:return "Sample depleted"
+	if d.kind=="expedition" or d.item in collection.Investigations.SITES:
+		var actual:Dictionary=w.geo.survey.catalog.get(d.id,{})
+		if actual.get("kind")!="expedition" or d.kind!=actual.kind or d.item!=actual.item or d.pos!=actual.pos:return "Check the probe location"
 	if w.actor.position.distance_to(d.pos)>5.:return "Move closer"
 	if w.geo.covers_ray(w.actor.position+Vector3.UP*1.3,d.pos+Vector3.UP*.45,.22):return "Excavate a clear path"
 	var key:String=d.item
@@ -414,13 +434,16 @@ func collect(d:Dictionary)->String:
 	w.pilot.retain(key,1)
 	w.pilot.visited[d.id]=true
 	w.career.record("samples")
-	if d.kind=="rare":
+	if d.kind in ["rare","expedition"]:
 		fragments[d.id]=key
 		if key=="log":history.append(d.name)
+		if d.kind=="expedition":
+			collection.echoes[key]=true
+			history.append(d.name)
 	w.controls.rumble(.16,.22,.11)
 	w.audio.one("glove","Suit",0.,1.15)
 	if d.amount==0 and is_same(w.pilot.pin.get("id"),d.id):w.pilot.pin={}
-	return "+1 "+w.item(key)
+	return "+1 "+w.item(key)+("   ·   Analyse at a powered lab" if d.kind=="expedition" else "")
 
 func calibrate(id:int,key:String,remove:=false)->String:
 	if not within_reach(id) or id not in w.net.machines:return "Stand beside a machine"

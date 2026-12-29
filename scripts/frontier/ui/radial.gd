@@ -1,6 +1,7 @@
 extends "res://scripts/ui/drawing.gd"
 const Locator:=preload("res://scripts/frontier/ui/locator.gd")
 const Samples:=preload("res://scripts/frontier/ui/mineral_icons.gd")
+const StockArt:=preload("res://scripts/frontier/ui/swatches.gd")
 const Prints:=preload("res://scripts/frontier/ui/prints.gd")
 const Marks:=preload("res://scripts/frontier/ui/marks.gd")
 const CERAMIC:=Color("ebe8dc")
@@ -14,7 +15,7 @@ const DESCRIPTIONS:={
 	"jet":"Switch flight pack","settings":"Adjust tools and shortcuts"}
 const TOOLS:={"craft":"Craft","earth":"Excavate","links":"Connect","dismantle":"Salvage",
 	"blueprints":"Designs","mast":"Survey","jet":"Flight","settings":"Kit options"}
-const ORES:=["ore","basalt","silica","ice","ilmenite","sulphur","nickel","zircon"]
+const ORES:=["ore","basalt","silica","ice","ilmenite","sulphur","nickel","zircon","frost"]
 var w:Node
 var options:=[]
 var labels:=[]
@@ -48,7 +49,7 @@ func begin(scan:bool)->void:
 	if scan:
 		_stock={}
 		for k in ORES:
-			if not w.sandbox and w.era()<w.net.book.PULSE_ERA[k]:continue
+			if not w.sandbox and w.era()<w.net.book.PULSE_ERA.get(k,0):continue
 			options.append(k)
 			labels.append(w.item(k))
 		index=maxi(0,options.find(w.pilot.preferred))
@@ -129,6 +130,7 @@ func accept()->void:
 	dismiss()
 	if materials:
 		w.pilot.preferred=key
+		if key=="frost":seam=false
 		w.scan()
 	else:w.tool_command(key)
 
@@ -149,12 +151,13 @@ func feed(event:InputEvent)->void:
 			w.cycle_contact(1)
 			return
 		if action=="seams":
-			_toggle_seam()
+			if options[index]!="frost":_toggle_seam()
 			return
 		if action=="stock":
 			var key:String=options[index]
 			dismiss()
-			w.book.open("sources",{"item":key})
+			if key=="frost":w.book.open("seam",{"item":key})
+			else:w.book.open("sources",{"item":key})
 			return
 	elif (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y):
 		if quick:dial.assign(self)
@@ -221,7 +224,8 @@ func _sector(i:int,step:float)->void:
 	var above:=22. if materials else 21.
 	var box:=Rect2(at-Vector2(img*.5,img*.5+above),Vector2.ONE*img)
 	if materials and wide and d.y>.25 and absf(d.x)>.82:box.position.x+=signf(d.x)*14.
-	if materials:Samples.draw(self,options[i],box)
+	if materials and options[i]=="frost":StockArt.draw(self,"frost",box)
+	elif materials:Samples.draw(self,options[i],box)
 	else:Marks.draw(self,options[i],box,ink)
 	var pixels:=25 if wide else 22
 	var label_at:=at+Vector2(0.,(64. if wide else 49.) if materials else 40.)
@@ -260,7 +264,10 @@ func _readout()->void:
 	while px>21 and measure(labels[index],px,strong)>227:px-=1
 	copy(center-Vector2(0,5),labels[index],px,CERAMIC,strong,.5)
 	line(center+Vector2(-85,23),center+Vector2(85,23),Color("54646b"),1.)
-	if materials:
+	if materials and k=="frost":
+		copy(center+Vector2(0,47),"Build on the ice",20,MINT,strong,.5)
+		copy(center+Vector2(0,75),"Hand crank or grid",18,CERAMIC,null,.5)
+	elif materials:
 		var cargo:Dictionary=_stock.get(k,{})
 		var label:="No stored stock" if cargo.is_empty() else "%d stored   ·   %s"%[cargo.qty,distance_text(cargo.nearest)]
 		copy(center+Vector2(0,47),"%d in pack"%w.pilot.cargo.get(k,0),20,MINT,strong,.5)
@@ -280,8 +287,9 @@ func _controls()->void:
 	var pad:bool=w.controls.pad
 	var actions:=[[w.controls.hint(_trigger),"Release to scan" if materials else "Release to use"]]
 	if materials:
-		actions.append([w.controls.scan_hint("seams"),"All deposits" if seam else "Seams only"])
-		actions.append([w.controls.scan_hint("stock"),"Find stock"])
+		if options[index]!="frost":
+			actions.append([w.controls.scan_hint("seams"),"All deposits" if seam else "Seams only"])
+		actions.append([w.controls.scan_hint("stock"),"Oxygen station" if options[index]=="frost" else "Find stock"])
 		if pad and w.returns.size()>1:actions.append([w.controls.scan_hint("next"),"Next hit"])
 	else:
 		actions.append(["Y" if pad else "F","Quick build"])

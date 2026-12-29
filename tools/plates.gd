@@ -4,8 +4,12 @@ extends SceneTree
 const Works := preload("res://scripts/structures/field_works.gd")
 const Catalog := preload("res://scripts/sim/catalog.gd")
 const Plant := preload("res://scripts/structures/plant.gd")
+const IceTap := preload("res://scripts/frontier/industry/ice_tap.gd")
+const Exchanger := preload("res://scripts/frontier/industry/recuperator.gd")
+const Prints := preload("res://scripts/frontier/ui/prints.gd")
 const GLOBAL := Vector3(-.86,.53,-1.)
-const ANGLES := {"iris":Vector3(.65,.5,-1.),"helios":Vector3(.68,.40,-1.),"overpass":Vector3(-.83,.37,-1.),"dispatch":Vector3(-.58,.61,1.),"cold":Vector3(.68,.48,-1.),
+const ANGLES := {"oxy_station":Vector3(.44,.32,-1.),"heat_exchanger":Vector3(.56,.47,-1.),
+	"iris":Vector3(.65,.5,-1.),"helios":Vector3(.68,.40,-1.),"overpass":Vector3(-.83,.37,-1.),"dispatch":Vector3(-.58,.61,1.),"cold":Vector3(.68,.48,-1.),
 	"launch":Vector3(-.62,.68,-1.),"gallery":Vector3(.54,.45,1.),
 	"solar":Vector3(.61,.39,-1.),"battery":Vector3(.8,.49,-1.),
 	"digger":Vector3(.74,.5,-1.),"press":Vector3(-.82,.45,-1.),
@@ -16,6 +20,30 @@ var view := Camera3D.new()
 var stage := Node3D.new()
 var selection := PackedStringArray()
 var folder := ""
+
+## Add new photographs without re-rendering the older factory. The caller
+## reviews the sheet in the output folder before installing it in the game.
+func _contact_sheet() -> bool:
+	var existing:=Image.new()
+	if existing.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/identity/designs.png"))!=OK:return false
+	var height:=Prints.TILE*ceili(float(Prints.ORDER.size())/Prints.COLUMNS)
+	var sheet:=Image.create_empty(Prints.COLUMNS*Prints.TILE,height,false,Image.FORMAT_RGBA8)
+	sheet.blit_rect(existing,Rect2i(Vector2i.ZERO,existing.get_size()),Vector2i.ZERO)
+	for key in selection:
+		var index:int=Prints.ORDER.find(key)
+		if index<0:return false
+		var photo:=Image.load_from_file(folder.path_join(key+".png"))
+		if photo==null:return false
+		var crop:=photo.get_used_rect()
+		if not crop.has_area():return false
+		photo=photo.get_region(crop)
+		var scale:=(Prints.TILE-8.)/maxf(crop.size.x,crop.size.y)
+		photo.resize(maxi(1,roundi(crop.size.x*scale)),maxi(1,roundi(crop.size.y*scale)),Image.INTERPOLATE_LANCZOS)
+		photo.fix_alpha_edges()
+		var tile:=Vector2i(index%Prints.COLUMNS,index/Prints.COLUMNS)*Prints.TILE
+		sheet.fill_rect(Rect2i(tile,Vector2i.ONE*Prints.TILE),Color.TRANSPARENT)
+		sheet.blit_rect(photo,Rect2i(Vector2i.ZERO,photo.get_size()),tile+(Vector2i.ONE*Prints.TILE-photo.get_size())/2)
+	return sheet.save_png(folder.path_join("designs.png"))==OK
 
 
 func _initialize() -> void:
@@ -41,6 +69,11 @@ func _start() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--frames="): folder=arg.trim_prefix("--frames=")
 		if arg.begins_with("--select="): selection=arg.trim_prefix("--select=").split(",",false)
+	if "--contact-sheet" in OS.get_cmdline_user_args():
+		stage.free()
+		view.free()
+		quit(0 if not folder.is_empty() and not selection.is_empty() and _contact_sheet() else 1)
+		return
 	if folder.is_empty() or DisplayServer.get_name()=="headless":
 		push_error("Provide --frames and an accelerated display.")
 		quit(1)
@@ -81,10 +114,21 @@ func _start() -> void:
 	view.near=.1
 	view.far=120.
 	RenderingServer.viewport_set_update_mode(root.get_viewport_rid(),RenderingServer.VIEWPORT_UPDATE_DISABLED)
-	for kind in Catalog.CARDS:
+	for kind in Catalog.CARDS.keys()+["oxy_station","heat_exchanger"]:
 		if not selection.is_empty() and kind not in selection: continue
-		if kind!="hearth" and not ResourceLoader.exists(Catalog.model(kind)): continue
-		var assembly:=Works.assembly(kind,"ore",false)
+		var assembly:Node3D
+		if kind=="oxy_station":
+			assembly=IceTap.new()
+			assembly.build(IceTap.Kit.new(),true)
+			assembly.connect_suit(.68,Vector3.ZERO,0.)
+			assembly.sample({"online":true},0.)
+		elif kind=="heat_exchanger":
+			assembly=Exchanger.new()
+			assembly.build(Exchanger.Kit.new(),true)
+			assembly.sample(10.,true)
+		else:
+			if kind!="hearth" and not ResourceLoader.exists(Catalog.model(kind)):continue
+			assembly=Works.assembly(kind,"ore",false)
 		stage.add_child(assembly)
 		if assembly is Works.Iris: assembly.sample(1.,Vector3(.04,.31,-1.),true,13.2,1.02,4.)
 		if assembly is Plant: assembly.sample(1.3,.52,true,.7,"live",.5,.36)
@@ -92,7 +136,9 @@ func _start() -> void:
 		view.look_at(Vector3.ZERO)
 		var extents:=Rect2()
 		var first:=true
-		for n: MeshInstance3D in assembly.find_children("*","MeshInstance3D",true,false):
+		var nodes:=assembly.find_children("*","MeshInstance3D",true,false)
+		if assembly is IceTap or assembly is Exchanger:nodes.append_array(assembly.find_children("*","MultiMeshInstance3D",true,false))
+		for n: GeometryInstance3D in nodes:
 			if not n.is_visible_in_tree(): continue
 			var basis:=view.global_transform.affine_inverse()*n.global_transform
 			var aabb:=n.get_aabb()

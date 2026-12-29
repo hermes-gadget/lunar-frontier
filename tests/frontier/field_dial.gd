@@ -38,7 +38,7 @@ func sample_dial()->bool:
 	if not verify(not wheel.visible and w.pulse>0. and w.pilot.preferred==previous,"Tap rescans immediately"):return false
 	key(KEY_G,true)
 	await wait(23)
-	if not verify(wheel.visible and wheel.options.size()==(8 if w.sandbox or w.era()>=4 else 3),"Only discovered mineral types"):return false
+	if not verify(wheel.visible and wheel.options.size()==(9 if w.sandbox or w.era()>=4 else 4) and "frost" in wheel.options,"Only discovered mineral types and shallow ice"):return false
 	await tap(KEY_1)
 	await capture("03-iron")
 	# A small tremor near a sector boundary should not swap the return.
@@ -96,7 +96,31 @@ func sample_dial()->bool:
 	await click_mouse(MOUSE_BUTTON_RIGHT)
 	key(KEY_Q,false)
 	await wait(6)
-	return verify(not wheel.visible and w.work.tool=="","Cancel tool without starting it")
+	if not verify(not wheel.visible and w.work.tool=="","Cancel tool without starting it"):return false
+	var saved:Dictionary=w.pilot.pin.duplicate(true)
+	key(KEY_G,true)
+	await wait(23)
+	await tap(KEY_1)
+	await click_mouse(MOUSE_BUTTON_WHEEL_UP)
+	var previous_filter:bool=wheel.seam
+	await pad(JOY_BUTTON_X)
+	if not verify(wheel.seam==previous_filter,"Hidden industrial filter does not alter shallow ice"):return false
+	key(KEY_G,false)
+	await wait(6)
+	if not verify(w.pilot.preferred=="frost" and not wheel.seam and not w.returns.is_empty() and w.returns[0].kind=="frost","Shallow ice survives an industrial seam filter"):return false
+	await tap(KEY_M)
+	await wait(4)
+	if not verify(w.map.visible and w.map.survey_item()=="frost","Shallow ice in Survey readout"):return false
+	await capture("08-ice-readout")
+	await tap(KEY_K)
+	await wait(4)
+	if not verify(w.book.visible and w.book.page=="seam" and w.book.current().get("id")=="intake","Open Oxygen kit from the atlas"):return false
+	await capture("09-station")
+	await tap(KEY_ENTER)
+	await wait(4)
+	if not verify(w.work.kind=="oxy_station" and w.work.tool=="place","Kit enters station placement"):return false
+	await tap(KEY_ESCAPE)
+	return verify(w.pilot.pin==saved,"Independent scan and placement preserve the map pin")
 
 func exercise()->void:
 	if "--resume" in OS.get_cmdline_user_args():

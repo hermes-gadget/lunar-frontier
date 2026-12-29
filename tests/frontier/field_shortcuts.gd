@@ -113,6 +113,7 @@ func _field()->void:
 
 func _hotbars()->void:
 	_tap(KEY_B)
+	if w.book.current().get("id")=="oxy_station":_tap(KEY_DOWN)
 	_tap(KEY_1)
 	check(w.pilot.hotbar.get(1)=="hearth","Save a projection to slot one")
 	w.book.close()

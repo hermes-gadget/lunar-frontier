@@ -7,11 +7,13 @@ const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Mark:=preload("res://scripts/frontier/ui/marks.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const PLATES:={
+	"oxy_station":preload("res://assets/plates/oxy_station.png"),
 	"hearth":preload("res://assets/plates/hearth.png"),
 	"digger":preload("res://assets/plates/digger.png"),
 	"press":preload("res://assets/plates/press.png"),
 	"depot":preload("res://assets/plates/depot.png"),
-	"solar":preload("res://assets/plates/solar.png")
+	"solar":preload("res://assets/plates/solar.png"),
+	"battery":preload("res://assets/plates/battery.png")
 }
 const TOOLS:={"craft":"Craft","build":"Build","inventory":"Pack","atlas":"Map","orders":"Programme","instruments":"Tools"}
 const BUTTONS:={"craft":"craft","build":"build","inventory":"inventory","atlas":"atlas","orders":"orders","instruments":"tools"}
@@ -68,24 +70,65 @@ static func _line_state(w:Node,key:String,path:Dictionary)->Dictionary:
 	if machines>1 and target:status="%03d   /   %s"%[target,status]
 	return {"count":machines,"running":running,"status":status,"id":target}
 
+static func _first_project(b)->void:
+	var w:Node=b.w
+	var selected:=Job.project(w)
+	var home:int=w.works.nearest("hearth",w.actor.position)
+	var station:int=w.works.nearest("oxy_station",w.actor.position)
+	for kind in Job.PROJECTS:
+		var note:="Suggested   ·   Refill on ice" if kind=="oxy_station" else "Shelter and respawn"
+		if w.works.count(kind):note="Installed"
+		b.row("project/"+kind,Job.PROJECT_NAMES[kind],note,"","Select","","",b.TEXT,{"project":kind})
+	if Job.preparing(w):
+		var bill:=Job.project_bill(w)
+		var stock:=Job.stock(w)
+		var order:Array=Job.SHELL if selected=="hearth" else ["frame","filter","oxy_housing"]
+		for k in order:
+			if k in PRESSURE_KIT and stock.get(k,0)>=bill[k]:continue
+			_item(b,k,bill[k],stock.get(k,0))
+		if Job.ready(w):
+			b.row("install",Job.PROJECT_NAMES[selected],"Kit complete","","Place","","",b.OKAY,{"machine":selected})
+		if selected=="hearth":
+			b.row("mark","Landing site","Optional site mark" if w.home_site.is_empty() else "Site marked","","Free preview" if w.home_site.is_empty() else "Move site")
+		else:
+			b.row("frost","Shallow ice","Choose a site for the ice probe","","Scan ice")
+		b.row("materials","Materials","All missing parts and minerals","","Bill")
+		return
+	if not home or not station:
+		var other:="hearth" if not home else "oxy_station"
+		b.row("next/"+other,Job.PROJECT_NAMES[other],"Shelter and a respawn point" if not home else "Water and suit oxygen","","Parts","","",b.TEXT,{"machine":other})
+	if station and (selected=="oxy_station" or not home):
+		b.row("valve","Refill your suit","Use the station valve to connect","","Mark valve","","",b.TEXT,{"site":station})
+	if home:
+		var pending:bool=w.hab.seal_stage(home)<4
+		b.row("ramp","Hearth H01","Fit the pressure kit" if pending else "Cycle the lock to enter","","Mark ramp","","",b.TEXT,{"site":home,"pending":pending})
+		if pending and selected=="hearth":b.row("seal_guide","First air","Liner, regulator and pressure test","","Guide")
+	if not (home and station):return
+	var step:Dictionary=w.survival.home_step(home)
+	var test:String=["Waiting for service","Generating oxygen","Testing battery","Respawn available"][step.stage]
+	if step.stage==2 and step.note!="Testing reserve bank":test="Bank test paused"
+	b.row("proof",test,step.note,"","Inspect","","%d / 120 s"%floori(step.seconds),b.OKAY if step.proven else b.WARN,{"site":home,"done":step.proven})
+	if step.proven:return
+	for key in ["solar","battery"]:
+		var installed:bool=w.works.count(key)>0
+		var note:="4.6 kW peak" if key=="solar" else "Store power for the shade test"
+		if not installed or key=="solar":
+			if installed:note="Compare sunlight at another site"
+			b.row("line/"+key,w.works.cards[key].name,note,"","Add array" if installed else "Build","","",b.TEXT,{"machine":key})
+	var estimate:Dictionary=w.works.service_cost(home,station)
+	b.row("hose","Water hose","Station to Hearth   ·   1 harness / 24 m","","Connect","","",b.TEXT,{"quote":estimate.cable})
+	b.row("power","Power leads","Join both buildings, array and bank","","Connect","","",b.TEXT,{"quote":estimate.wire})
+	for part in ["cable","wire"]:
+		var have:int=w.pilot.cargo.get(part,0)
+		var need:int=estimate[part]
+		var display:="%d / ~%d"%[have,need] if need>0 else "%d held"%have
+		b.row("part/"+part,w.item(part),"Check the projection for final cost","","Recipe","",display,b.OKAY if need>0 and have>=need else b.TEXT,{"part":part,"quote":need})
+
 static func populate(b)->void:
 	var w:Node=b.w
 	b.heading("Orders",w.career.name_for(),[],false)
-	b.capacity=16
-	if not w.sandbox and w.career.era==0:
-		if not w.works.count("hearth"):
-			var bill:=Job.hearth(w)
-			var stock:=Job.stock(w)
-			for k in Job.SHELL:
-				if k in PRESSURE_KIT and stock.get(k,0)>=bill[k]:continue
-				_item(b,k,bill[k],stock.get(k,0))
-			if Job.ready(w):
-				b.row("install","Hearth H01","Kit complete","","Place")
-			b.row("mark","Landing site","Optional site mark" if w.home_site.is_empty() else "Site marked","","Free preview" if w.home_site.is_empty() else "Move site")
-		else:
-			var home:int=w.works.nearest("hearth",w.actor.position)
-			b.row("ramp","Hearth H01",w.career.advice(w),"","Mark ramp","","",b.TEXT,{"site":home})
-			b.row("seal_guide","First air","Liner, regulator and pressure test","","Guide")
+	b.capacity=20
+	if Job.opening(w):_first_project(b)
 	elif not w.sandbox and w.career.era==1:
 		var path:=FirstLine.trace(w.net)
 		var fault:=FirstLine.outage(w.net,path)
@@ -124,11 +167,18 @@ static func populate(b)->void:
 static func focus_job(b)->void:
 	var w:Node=b.w
 	var want:=""
-	if not w.sandbox and w.career.era==0 and not w.works.count("hearth"):
+	if Job.preparing(w):
 		var part:=Job.next_part(w)
-		# If paid work covers the last shortage, focus its row while it runs.
 		if part=="":part=_batch_part(w)
 		want="install" if Job.ready(w) else "part/"+part
+	elif Job.opening(w):
+		if not w.works.count("hearth"):want="valve"
+		elif not w.career.safe_home or not w.career.counts.get("cabin_entered",0):want="ramp"
+		elif not w.works.count("oxy_station"):want="next/oxy_station"
+		elif not Job.has_hose(w):want="hose"
+		elif not w.works.count("solar"):want="line/solar"
+		elif not w.works.count("battery"):want="line/battery"
+		else:want="proof"
 	elif not w.sandbox and w.career.era==1:
 		if w.job_design in Job.LINE:want="line/"+w.job_design
 		elif not b.rows.is_empty() and b.rows[0].id=="supply":want="supply"
@@ -138,12 +188,12 @@ static func focus_job(b)->void:
 	for i in b.rows.size():
 		if b.rows[i].id==want:b.choose(i);break
 
-static func _build(b,key:String)->void:
+static func inspect_design(b,key:String)->void:
 	if b.w.job_design!=key:
 		b.w.job_part=""
 		b.w.resume_recipe=""
 		b.w._recipe_path.clear()
-	b.w.job_design=key if key!="hearth" else ""
+	b.w.job_design=key if key not in Job.PROJECTS else ""
 	b.child("build",{"design":key})
 	b.query=""
 	b.tab=0
@@ -156,7 +206,35 @@ static func _build(b,key:String)->void:
 
 static func invoke(b,id:String)->bool:
 	var w:Node=b.w
-	if id=="supply":
+	if id.begins_with("project/") or id.begins_with("next/"):
+		var kind:=id.get_slice("/",1)
+		if not Job.opening(w) or kind not in Job.PROJECTS:return true
+		w.survival.select_project(kind)
+		b.rebuild(false)
+		focus_job(b)
+	elif id=="materials":
+		b.child("plan",{"design":Job.project(w),"n":1,"portable":true})
+	elif id=="frost":
+		b.close()
+		w.pilot.preferred="frost"
+		w.wheel.seam=false
+		w.focus={}
+		w.scan()
+	elif id in ["hose","power"]:
+		b.close()
+		w.work.select("link","pipe" if id=="hose" else "power")
+	elif id=="valve":
+		var site:int=b.current().details.site
+		if site in w.works.sites:
+			w.pilot.pin=w.works.site_pin(site)
+			var point:Vector3=w.net_view.valve_at(site)
+			if point.is_finite():w.pilot.pin.pos=point
+			w.pilot.pin.name="Oxygen station   ·   Valve"
+			b.close()
+	elif id=="proof":
+		var site:int=b.current().details.site
+		if site in w.works.sites:b.child("life",{"id":site})
+	elif id=="supply":
 		var hint:Dictionary=b.current().details.get("outage",{})
 		if not hint or hint!=FirstLine.outage(w.net):
 			b.rebuild()
@@ -176,21 +254,24 @@ static func invoke(b,id:String)->bool:
 		w.job_part=item
 		w.resume_recipe=""
 		w.open_recipe(Job.recipe(w,item),true)
-	elif id.begins_with("line/"):_build(b,id.trim_prefix("line/"))
+	elif id.begins_with("line/"):inspect_design(b,id.trim_prefix("line/"))
 	elif id=="mark":
 		b.close()
 		w.work.select("place","hearth")
 		w.marking_home=true
 	elif id=="install":
+		if not Job.ready(w) or b.current().details.get("machine","")!=Job.project(w):
+			b.tip("Parts changed. Review the project.")
+			return true
 		b.close()
-		w.work.select("place","hearth")
-		if not w.home_site.is_empty() and w.actor.position.distance_to(w.home_site.pos)<=26.:
+		w.work.select("place",Job.project(w))
+		if Job.project(w)=="hearth" and not w.home_site.is_empty() and w.actor.position.distance_to(w.home_site.pos)<=26.:
 			w.work.fixed=w.home_site.pos
 			w.work.yaw=w.home_site.yaw
 			w.work.locked=true
 	elif id=="ramp":
 		var site:int=b.current().details.site
-		w.pilot.pin={"id":site,"name":"Hearth · airlock","pos":w.hab.entry(site)}
+		w.pilot.pin={"id":site,"name":"Hearth · airlock","pos":w.works.site_pin(site).pos}
 		b.close()
 	elif id=="seal_guide":b.Manual.article(b,"seal")
 	elif id=="iron":
@@ -212,6 +293,7 @@ static func invoke(b,id:String)->bool:
 		w.map.open_journal()
 	elif id=="handover":b.review_delivery()
 	elif id=="instruments":b.child("desk",{"directory":true})
+	elif id=="build" and Job.preparing(w):inspect_design(b,Job.project(w))
 	elif id=="craft":w.open_recipe("",true)
 	else:return false
 	return true
@@ -219,6 +301,9 @@ static func invoke(b,id:String)->bool:
 static func step(b,dx:int)->void:
 	var start:int=b.rows.size()-TOOLS.size()
 	var i:int=b.selected
+	if Job.opening(b.w) and ((i==0 and dx>0) or (i==1 and dx<0)):
+		b.choose(i+dx)
+		return
 	if i<start:
 		b.context.job_index=i
 		b.choose(start if dx>0 else b.rows.size()-1)
@@ -235,7 +320,7 @@ static func button(b,r:Rect2,id:String,label:String,selected:=false,light:=false
 	b.area(r,id)
 
 static func machine(b,key:String,r:Rect2)->void:
-	var texture:Texture2D=PLATES[key]
+	var texture:Texture2D=PLATES.get(key)
 	var s:=texture.get_size()
 	s*=minf(r.size.x/s.x,r.size.y/s.y)
 	b.draw_texture_rect(texture,Rect2(r.get_center()-s*.5,s),false)
@@ -247,14 +332,14 @@ static func _batch_part(w:Node)->String:
 # Recipe quantities describe one run. The bill uses finished stock only.
 static func part_brief(w:Node,part:String)->Array:
 	var key:=Job.recipe(w,part)
-	var bill:=Job.hearth(w)
+	var bill:=Job.project_bill(w)
 	if key=="" or not bill.has(part):return []
 	var recipe:Dictionary=w.net.recipes[key]
 	var stock:=Job.stock(w)
 	var due:int=bill[part]-stock.get(part,0)
 	var missing:=Job.Supply.shortfall(recipe.inputs,w.pilot.cargo)
 	var step:="Open Recipe to choose a missing ingredient."
-	if due<=0:step="This part is ready for Hearth."
+	if due<=0:step="This part is ready for "+Job.PROJECT_NAMES[Job.project(w)]+"."
 	elif due<=Job.pending(w,part):step="The suit is finishing this part."
 	elif missing.is_empty():
 		step="Materials in pack. Open Recipe to craft." if w.ops.forge.is_empty() else "Materials in pack for the next run."
@@ -270,7 +355,7 @@ static func _part_stock(w:Node,part:String,stock:Dictionary)->String:
 	var nearby:int=stock.get(part,0)-carried
 	var pending:=Job.pending(w,part)
 	var text:="%d carried"%carried
-	if nearby>0:text+="  ·  %d %s"%[nearby,"nearby" if w.home_site.is_empty() else "at site"]
+	if nearby>0:text+="  ·  %d %s"%[nearby,"nearby" if w.home_site.is_empty() or Job.project(w)!="hearth" else "at site"]
 	if pending:text+="  ·  %d coming"%pending
 	return text
 
@@ -279,51 +364,119 @@ static func _intro(b,r:Rect2)->void:
 	var x:=r.position.x+32.
 	var y:=r.position.y+38.
 	var usable:=r.size.x-64.
-	var placed:bool=w.works.count("hearth")>0
-	var bill:=Job.hearth(w)
+	var selected:Dictionary=b.current()
+	var key:String=selected.get("id","")
+	var design:String=selected.get("details",{}).get("project",Job.project(w))
+	var preview:String=selected.get("details",{}).get("machine",design)
+	var station:=design=="oxy_station"
+	var placed:bool=w.works.count(design)>0
+	var bill:=Job.project_bill(w,design)
 	var stock:=Job.stock(w)
-	var ready:=not placed and Job.Supply.shortfall(bill,stock).is_empty()
-	var stage:="FIRST AIR" if placed else "PLACE SHELTER" if ready else "ASSEMBLE KIT"
-	b.copy(Vector2(x,y),"HEARTH H01    /    "+stage,23,STEEL,b.SMALL)
-	var title:="Enter your home" if placed else "Ready to place" if ready else "Assemble the kit"
-	var advice:String=w.career.advice(w)
+	var ready:=not placed and design==Job.project(w) and Job.ready(w)
+	var stage:="LIFE SUPPORT" if placed else ("PLACE ON ICE" if station else "PLACE SHELTER") if ready else "ASSEMBLE KIT"
+	var header:="OXYGEN STATION" if station else "HEARTH H01"
+	D.fit(b,Vector2(x,y),header+"    /    "+stage,23,usable,STEEL,b.SMALL)
+	var title:="Ready to place" if ready else "Assemble the kit"
+	var advice:="Select a part to see its suit recipe."
 	var quantities:=""
-	if not placed:
-		var selected:Dictionary=b.current()
+	if key.begins_with("project/") or key.begins_with("next/"):
+		title=Job.PROJECT_NAMES[preview]
+		advice="Build on shallow ice. Connect your suit to the valve and crank by hand to refill. Add power to export water." if preview=="oxy_station" else "Build a breathable cabin. To enable respawning you also need water, power and a charged reserve bank."
+	elif not placed:
 		var part:String=selected.get("details",{}).get("part","")
 		var brief:=part_brief(w,part)
-		advice="Use the marked site or choose level ground. Keep the ramp clear." if ready else "Select a part to see its suit recipe."
+		if ready:
+			advice="Aim at the shallow ice patch to seat the probe. Leave the valve within reach." if station else "Use the marked site or choose level ground. Keep the ramp clear."
 		if brief:
 			title=brief[0]
 			advice=brief[1]
 			quantities=_part_stock(w,part,stock)
-		elif selected.get("id")=="mark":
+		elif key=="mark":
 			title="Choose a site"
 			advice="Aim at level ground and keep the ramp clear. Mark or move the site for free."
+		elif key=="frost":
+			title="Find shallow ice"
+			advice="Scan for a frost patch and follow its bearing. Place the probe directly on the ice. No mining required."
+		elif key=="materials":
+			title="Trace the ingredients"
+			advice="Review the whole kit. Choose a missing mineral on the bill to scan for it."
+	else:
+		title=w.career.objective(w)
+		advice=w.career.advice(w)
+		match key:
+			"valve":
+				title="Dock at the valve"
+				advice="Use the hand generator to fill a starter tank in 20 seconds. Disconnect early to keep a partial fill."
+			"ramp","seal_guide":
+				preview="hearth"
+				if selected.details.get("pending",key=="seal_guide"):
+					title="Fit the pressure kit"
+					advice="Use the ramp console to fit the liner and regulator. Admit the cartridge, then wait for the seal test."
+				else:
+					title="Enter your home"
+					advice="Walk up the ramp and open the outer hatch. Cycle again inside the lock, then step into the cabin."
+			"line/solar":
+				title="Supply power"
+				advice="Check the sunlight forecast in the preview. Run power leads from high ground to both buildings and the bank."
+			"line/battery":
+				title="Hold through shade"
+				advice="Add a reserve bank on the same grid. A home must keep making oxygen for a minute on the bank alone."
+			"hose","part/cable":
+				title="Connect the water line"
+				advice="Station outlet to Hearth. One harness per 24 m, up to 12 m rise. Preview the hose for its exact cost."
+			"power","part/wire":
+				title="Power both buildings"
+				advice="Run leads from the array to the station, Hearth and bank. One wire per 60 m. Preview for exact cost."
+			"proof":
+				preview="hearth"
+				title=selected.name
+				advice=selected.note+"\nThe test runs automatically for 60 s on generation, then 60 s on stored power."
 	var art_top:=y+28.
 	var batch:=_batch_part(w)
 	if batch!="":
-		b.copy(Vector2(x,y+37.),"Suit making   %d × %s"%[Job.pending(w,batch),w.item(batch)],24,GREEN,b.strong)
+		D.fit(b,Vector2(x,y+37.),"Suit making   %d × %s"%[Job.pending(w,batch),w.item(batch)],24,usable,GREEN,b.strong)
 		art_top+=43.
-	# Anchor the wrapped copy above the kit footer. Give the drawing the
-	# remaining space so longer replacement recipes can reflow at 125%.
+	# Anchor copy above the kit footer and put remaining space into the drawing.
 	var lines:PackedStringArray=b.wrap_text(advice,26,usable-3.)
 	var step:=34.
 	var advice_offset:=84. if quantities=="" else 118.
 	var latest:=r.end.y-(30. if placed else 87.)
 	var rule:=minf(latest-(lines.size()-1)*step-advice_offset,r.position.y+r.size.y*.66)
 	var picture:=Rect2(x,art_top,usable,rule-art_top-17.)
-	if picture.has_area() and picture.size.y>0.:machine(b,"hearth",picture)
+	if picture.has_area() and picture.size.y>0.:machine(b,preview,picture)
 	b.line(Vector2(x,rule),Vector2(x+usable,rule),RULE,2.)
 	D.fit(b,Vector2(x,rule+39.),title,36,usable,INK,b.strong)
-	if quantities!="":b.copy(Vector2(x,rule+79.),quantities,24,INK,b.strong)
+	if quantities!="":D.fit(b,Vector2(x,rule+79.),quantities,24,usable,INK,b.strong)
 	for i in lines.size():b.copy(Vector2(x,rule+advice_offset+i*step),lines[i],26,STEEL)
 	if not placed:
-		var stocked:=0
-		for part in PRESSURE_KIT:
-			if stock.get(part,0)>=bill[part]:stocked+=1
 		b.line(Vector2(x,r.end.y-63.),Vector2(x+usable,r.end.y-63.),RULE,2.)
-		b.copy(Vector2(x,r.end.y-40.),"Pressure kit    %d / 3 ready"%stocked,23,GREEN if stocked==3 else INK,b.strong)
+		if station:
+			var details:Dictionary=b.rows[0].details
+			if not details.has("raw"):details.raw=w.goods(Job.station_plan(w).missing)
+			D.fit(b,Vector2(x,r.end.y-40.),"From scratch    "+details.raw,23,usable,GREEN,b.strong)
+		else:
+			var stocked:=0
+			for part in PRESSURE_KIT:
+				if stock.get(part,0)>=bill[part]:stocked+=1
+			b.copy(Vector2(x,r.end.y-40.),"Pressure kit    %d / 3 ready"%stocked,23,GREEN if stocked==3 else INK,b.strong)
+
+static func _selectors(b,area:Rect2)->void:
+	var width:=(area.size.x-6.)*.5
+	for i in 2:
+		var e:Dictionary=b.rows[i]
+		var active_project:bool=Job.project(b.w)==e.details.project
+		var rect:=Rect2(area.position+Vector2.RIGHT*i*(width+6.),Vector2(width,area.size.y))
+		var id:String="row/"+e.id
+		b.area(rect,id,i)
+		b.draw_rect(rect,Color("32484b") if active_project else Color("24343a"))
+		if active_project:b.draw_rect(Rect2(rect.position.x,rect.end.y-5.,width,5.),MINT)
+		if b.selected==i:b.draw_rect(rect.grow(-1.),SIGNAL,false,3.)
+		if b.hovered==id:b.draw_rect(rect.grow(-5.),PAPER,false,1.8)
+		machine(b,e.details.project,Rect2(rect.position+Vector2(8.,6.),Vector2(90.,area.size.y-14.)))
+		var p:=Vector2(rect.position.x+104.,rect.get_center().y)
+		var space:=width-120.
+		D.fit(b,p+Vector2.UP*15.,e.name,25,space,PAPER,b.strong)
+		D.fit(b,p+Vector2.DOWN*15.,e.note,21,space,MINT if active_project else Color("c3d2d1"))
 
 static func _line(b,r:Rect2)->void:
 	var w:Node=b.w
@@ -397,6 +550,12 @@ static func draw(b)->void:
 	b.draw_rect(Rect2(x,y,9.,94.),SIGNAL)
 	b.copy(Vector2(x+34.,y+48.),"Orders",45,PAPER,b.strong)
 	b.copy(Vector2(x+230.,y+51.),title,29,MINT)
+	if Job.opening(w):
+		var proven:bool=w.survival.proven()
+		var status:String="Respawn available" if proven else w.survival.status_hint()
+		if status=="":status="Prove a home or death ends the colony"
+		var tone:=MINT if proven else Color("ffc88c")
+		D.fit(b,Vector2(right-210.,y+51.),status,23,width-680.,tone,b.strong,1.)
 	button(b,Rect2(right-168.,y+18.,148.,58.),"back","B    Back" if b.inputs.pad else "Esc   Back")
 	var top:=y+100.
 	var bottom:=frame.end.y-162.
@@ -410,14 +569,20 @@ static func draw(b)->void:
 	var span:=pane.position.x-left-26.
 	var readout_x:=left+span-177.
 	var rows_top:=top
-	if not w.sandbox and w.career.era==0 and not w.works.count("hearth"):
-		b.copy(Vector2(left+16.,top+11.),"Hearth parts",21,MINT,b.strong)
-		b.copy(Vector2(readout_x,top+11.),"Ready / Need",20,MINT,b.strong,1.)
-		rows_top+=30.
-	var pitch:=minf(116.,(bottom-rows_top)/maxi(1,start))
-	for i in start:
+	var first:=0
+	if Job.opening(w):
+		first=2
+		_selectors(b,Rect2(left,top,span,88.))
+		rows_top+=100.
+		if Job.preparing(w):
+			var label:String=Job.PROJECT_NAMES[Job.project(w)]+" parts"
+			b.copy(Vector2(left+16.,rows_top+11.),label,21,MINT,b.strong)
+			b.copy(Vector2(readout_x,rows_top+11.),"Ready / Need",20,MINT,b.strong,1.)
+			rows_top+=30.
+	var pitch:=minf(116.,(bottom-rows_top)/maxi(1,start-first))
+	for i in range(first,start):
 		var e:Dictionary=b.rows[i]
-		var line:=Rect2(left,rows_top+i*pitch,span,pitch-4.)
+		var line:=Rect2(left,rows_top+(i-first)*pitch,span,pitch-4.)
 		var point:=Vector2(left,line.get_center().y)
 		var chosen:bool=b.selected==i
 		var id:String="row/"+e.id
@@ -433,13 +598,27 @@ static func draw(b)->void:
 		elif e.details.has("machine"):machine(b,e.details.machine,pic)
 		elif e.id in ["mark","install","ramp"]:machine(b,"hearth",pic)
 		elif e.id=="basalt":Art.specimen(b,"tiles",pic.get_center(),size)
-		else:Mark.draw(b,{"supply":"power","iron":"scanner","handover":"deposit","seal_guide":"reference","current":"orders","plan_due":"packing","flight":"port","journal":"reference","pinned":"pin"}.get(e.id,e.id),pic.grow(-size*.22),MINT)
+		else:Mark.draw(b,{"frost":"scanner","valve":"oxygen","materials":"plan","proof":"pressure","hose":"pipe","supply":"power","iron":"scanner","handover":"deposit","seal_guide":"reference","current":"orders","plan_due":"packing","flight":"port","journal":"reference","pinned":"pin"}.get(e.id,e.id),pic.grow(-size*.22),MINT)
 		var name_x:=left+size+29.
-		var available:=span-(name_x-left)-(252. if e.readout!="" else 184.)
+		var available:float=span-(name_x-left)-(192.+b.measure(e.readout,25,b.strong) if e.readout!="" else 184.)
 		var compact:=line.size.y<62.
-		var name_y:=point.y if e.note=="" else point.y-(12. if compact else 15.)
-		D.fit(b,Vector2(name_x,name_y),e.name,23 if compact else 28,available,PAPER,b.strong)
-		D.fit(b,Vector2(name_x,point.y+(12. if compact else 16.)),e.note,19 if compact else 22,available,Color("c3d2d1"))
+		var hide_note:bool=line.size.y<51. or e.note==""
+		var name_y:=point.y if hide_note else point.y-(12. if compact else 15.)
+		var row_title:String=e.name
+		if hide_note and Job.opening(w) and not Job.preparing(w):
+			# These service rows share the same narrow pitch at maximum scale.
+			# Keep the span price and next action visible beside the label.
+			match e.id:
+				"hose":row_title="Water hose   ·   1 harness / 24 m"
+				"power":row_title="Power leads   ·   Link both sites"
+				"line/solar":row_title="Sundial array   ·   4.6 kW peak"
+				"line/battery":row_title="Reserve bank   ·   Charge for test"
+				"ramp":row_title="Hearth   ·   "+("Fit pressure kit" if e.details.pending else "Cycle airlock")
+				"proof":
+					if e.name=="Waiting for service" or e.name=="Bank test paused":
+						row_title=e.note if b.measure(e.note,19,b.strong)<=available else e.name
+		D.fit(b,Vector2(name_x,name_y),row_title,23 if compact else 28,available,PAPER,b.strong)
+		if not hide_note:D.fit(b,Vector2(name_x,point.y+(12. if compact else 16.)),e.note,19 if compact else 22,available,Color("c3d2d1"))
 		var complete:bool=e.details.get("done",false) or e.details.get("state",{}).get("running",0)>0
 		b.copy(Vector2(readout_x,point.y),e.readout,25,MINT if complete else PAPER,b.strong,1.)
 		var height:=minf(52.,line.size.y-6.)

@@ -343,6 +343,20 @@ static func _furnish(b,r:Rect2,step:int)->void:
 static func draw(b,r:Rect2,id:String,step:int)->void:
 	match id:
 		"seal":_seal(b,r,step)
+		"proof":
+			var entries:Array=[
+				[["piece","oxy_station","Outlet"],["item","cable","24 m per harness"],["piece","hearth","Water inlet"]],
+				[["piece","solar","Sunlit array"],["mark","power","Shared grid"],["piece","battery","Charge bank"]],
+				[["piece","solar","60 s generation"],["piece","battery","60 s reserve"],["piece","hearth","Respawn ready"]],
+			][step]
+			A.sequence(b,r,entries)
+		"shade":
+			var sequence:Array=[
+				[["piece","oxy_station","At the valve"],["mark","switch","Hand crank"],["mark","oxygen","Refill suit"]],
+				[["mark","shift","Shift clock"],["mark","shift","1 minute"],["mark","oxygen","Check air"]],
+				[["mark","pressure","Seal cabin"],["mark","power","Both tests"],["piece","hearth","Respawn"]],
+			][step]
+			A.sequence(b,r,sequence)
 		"lock","interlock":_cycle(b,r,step,id=="interlock")
 		"rooms":_rooms(b,r,step)
 		"refit":_refit(b,r,step)

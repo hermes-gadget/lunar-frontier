@@ -8,7 +8,11 @@ func capture(label:String):
 
 func open_prints()->bool:
 	if not await inspect(room,"floor"):return false
-	for i in 3:await pad(JOY_BUTTON_DPAD_DOWN)
+	# A thirsty planter adds a second galley row. Traverse the live
+	# control list by D-pad, checking that Wall print is reachable.
+	for i in w.book.rows.size():
+		if w.book.current().id=="favourites":break
+		await pad(JOY_BUTTON_DPAD_DOWN)
 	return verify(w.book.current().id=="favourites","Open the wall print list")
 
 func hanging(plate:int)->bool:

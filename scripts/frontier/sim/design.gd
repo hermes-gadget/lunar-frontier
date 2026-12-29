@@ -42,7 +42,15 @@ static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0)->Stri
 	if line.a not in net.machines or line.b not in net.machines:return "Select two compatible terminals"
 	if not line.get("priority",1) is int or line.get("priority",1) not in range(4):return "Invalid output priority"
 	if line.tier>mini(5,1+w.era()/2):return "Line tier not yet unlocked"
-	if (line.kind=="pipe" and w.era()<3) or (line.kind in ["belt","lift"] and w.era()<1):
+	if line.kind=="pipe" and w.era()<3:
+		if line.tier!=1 or net.machines[line.a].kind!="oxy_station" or line.filter not in ["","water"]:
+			return "Use a shallow ice station and a water hose"
+		if w.hab.pieces.get(line.b,{}).get("kind")!="hearth":return "Connect the water hose to Hearth"
+		line.filter="water"
+		var points:PackedVector3Array=net.path("pipe",line.a,line.b,line.via)
+		for point in points:
+			if point.y-points[0].y>12.:return "Hose rises over 12 m   ·   Lower the route or choose higher ice"
+	if line.kind in ["belt","lift"] and w.era()<1:
 		return "Line technology not yet unlocked"
 	var issue:String=net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via,replace)
 	if issue!="":return issue
@@ -91,7 +99,6 @@ static func markers(net,id:int,include_power:=false)->Array:
 		for kind in ["belt","pipe"]:
 			if not net.has_port(id,kind,out):continue
 			ports.append({"pos":net.port(id,kind,out),"kind":kind,"out":out})
-			break
 	if include_power and net.has_port(id,"power",true):
 		ports.append({"pos":net.port(id,"power",true),"kind":"power","out":true})
 	return ports
@@ -120,7 +127,13 @@ func drawing(w:Node,plan:Dictionary,cost:Dictionary)->Dictionary:
 func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->String:
 	var issue:=_prepare(w,parts)
 	if issue!="":return issue
-	if parts.size()==1 and external.is_empty():info.ports=markers(network,1)
+	if parts.size()==1 and external.is_empty():
+		info.ports=markers(network,1)
+		if w.era()<3:
+			# Before industrial plumbing, the water hose and the
+			# belt/lift fittings are the only available material lines.
+			var early_water:bool=parts[0].kind in ["hearth","oxy_station"]
+			info.ports=info.ports.filter(func(p):return early_water if p.kind=="pipe" else w.era()>=1)
 	else:
 		for port in external:
 			var id:int=port.part+1

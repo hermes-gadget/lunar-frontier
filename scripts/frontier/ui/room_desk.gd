@@ -155,6 +155,12 @@ static func _tea(b,room:int,info:Dictionary,selected:=0)->void:
 	data.crop=food
 	data.plan=missing
 	b.row("crew","Common table",note,line,verb,aux,"",b.OKAY if blocked.is_empty() else b.TEXT,data)
+	if table and table in h.stations_at(w.actor.position,"mess"):
+		var n:int=w.pilot.cargo.get("produce",0)
+		b.row("cook/"+str(table),"Pack a meal","Fresh produce   %d / 2"%n,
+			"Cook two harvested crops for a portable meal. Eat indoors for a full heal. A crop served to the watch is shared immediately.",
+			"Cook" if n>=2 else "Check stores","","",b.TEXT if n>=2 else b.WARN,
+			_data(room,"cook",table,"mess","2 crops","Full health"))
 
 static func _fixture(b,room:int,id:int,kind:String,info:Dictionary)->void:
 	var w:Node=b.w
@@ -197,16 +203,19 @@ static func _fixture(b,room:int,id:int,kind:String,info:Dictionary)->void:
 			stat=Galley.PLANTS[bed.crop]
 			caption="Ready to pick" if h.galley.ripe(id) else "%d s to harvest"%ceili(Galley.GROW-bed.growth)
 			note=stat+"   /   next "+Galley.PLANTS[bed.next]
-			line="Next planting   /   "+Galley.PLANTS[bed.next]+". Share the ripe crop at a Galley table to plant again. Each of the first two racks saves 120 W per person on air filtration."
+			line="A harvest needs 120 powered seconds and 0.25 water from Hearth. Pick it for 35 health or serve the whole watch. The first two racks each save 120 W per person."
+			if h.galley.dry.has(id):
+				caption="Irrigation paused"
+				note="Supply water to Hearth"
 			extra.growth=bed.growth/Galley.GROW
 		"clinic":
-			var wait:=ceili(maxf((2400.-w.pilot.reserve)/48.,(1.-w.pilot.charge)/.018)/Fittings.CLINIC_RATE)
+			var wait:=ceili((1.-w.pilot.charge)/.018/Fittings.CLINIC_RATE)
 			stat="×%.0f"%Fittings.CLINIC_RATE
-			caption="Suit recharge"
+			caption="Battery recharge"
 			verb="Rest %d s"%wait if wait>0 else "Equipment"
 			aux="Equipment" if wait>0 else ""
-			note="Air and cell full" if wait<=0 else "Full in %d s"%wait
-			line="Air and cell recharge automatically in this room. If crew can reach a cot at your nearest safe Hearth, emergency return takes 3 minutes instead of 5."
+			note="Battery full" if wait<=0 else "Full in %d s"%wait
+			line="Charge your suit battery here. Use the oxygen dock at Hearth for air. One medical supply restores full health."
 			extra.seconds=wait
 		"bunk":
 			var space:int=h.drawers.space(id)
@@ -238,6 +247,15 @@ static func _fixture(b,room:int,id:int,kind:String,info:Dictionary)->void:
 	data.merge(extra)
 	data.local=local
 	b.row("design/"+kind+"/"+str(id),name,note,line,verb,aux,"" if id==room or id==b.subject() else "%03d"%id,b.TEXT if local else b.WARN,data)
+	if local and kind=="greenhouse" and h.galley.ripe(id):
+		b.row("harvest/"+str(id),"Harvest "+stat,"One fresh crop",
+			"Pack the harvest and replant this tray. Eat fresh produce indoors or prepare a meal at a galley table.",
+			"Harvest","","",b.OKAY,_data(room,"harvest",id,kind,"35 health","Fresh produce"))
+	if local and kind=="clinic" and w.pilot.health<100.:
+		var kits:int=w.pilot.cargo.get("medical",0)
+		b.row("treat/"+str(id),"Treat injury",w.item("medical")+"   %d / 1"%kits,
+			"Use one medical supply to return to full health. Food also heals you in any breathable room.",
+			"Treat" if kits else "Check stores","","",b.TEXT if kits else b.WARN,_data(room,"treat",id,kind,"%d / 100"%ceili(w.pilot.health),"Health"))
 
 static func _crew(b)->void:
 	b.child("orders")
@@ -256,6 +274,9 @@ static func invoke(b,data:Dictionary,aux:bool)->void:
 	var item:int=data.item
 	var step:=-1 if aux else 1
 	match data.room_op:
+		"harvest","cook","treat":
+			if b.current().verb=="Check stores":b.child("inventory")
+			else:b.finish(w.survival.kitchen(data.room_op,item))
 		"floor":
 			if aux:_crew(b)
 			elif w.works.sites.has(room):b.lettering.begin(b,"Room name",w.works.site_name(room),24,w.works.rename.bind(room))

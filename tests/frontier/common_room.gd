@@ -17,6 +17,7 @@ func put(id:int,kind:String,x:float,z:float,yaw:int)->void:
 
 func fit_out()->void:
 	root.add_child(w)
+	h.water_supply=func(sources:Array,litres:float):return 1 in sources and litres<=.25
 	h.height_at=func(_v):return home.y-.9
 	build(1,"hearth",Vector3.ZERO)
 	build(2,"room",Vector3.BACK*9.)

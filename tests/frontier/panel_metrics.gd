@@ -24,8 +24,17 @@ func exercise():
 	await tap(KEY_I)
 	var pack:=await sample_panel("pack-100")
 	verify(pack.surface=="book" and pack.page=="inventory" and pack.coverage.targets=="book_hit_areas" and not pack.areas.is_empty(),"Open Pack supplies its live targets")
-	verify(pack.texts.any(func(t):return t.s=="Hearth"),"Stack flags identify the current construction job")
 	verify(pack.texts.any(func(t):return t.s=="Suit charge"),"An emergency cell shows live suit charge")
+	# The landing pack has no station parts. Add a shared part to expose
+	# the real flag, then make sure it follows the selected project.
+	w.pilot.cargo.frame=1
+	w.book.rebuild()
+	var station:=await sample_panel("pack-station")
+	verify(station.texts.any(func(t):return t.s=="Oxygen station"),"Stack flags identify the suggested station")
+	w.survival.select_project("hearth")
+	w.book.rebuild()
+	var hearth:=await sample_panel("pack-hearth")
+	verify(hearth.texts.any(func(t):return t.s=="Hearth") and not hearth.texts.any(func(t):return t.s=="Oxygen station"),"Stack flags follow a different construction job")
 	await tap(KEY_ESCAPE)
 	verify(not w.book.visible and w.book.page=="inventory" and not w.book.areas.is_empty(),"Closing Pack leaves the stale cache used by the old sampler")
 	w.visor.interface_scale=1.25

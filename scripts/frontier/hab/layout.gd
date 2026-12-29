@@ -188,7 +188,16 @@ func snap(kind:String,pos:Vector3,yaw:=0,fine:=false)->Vector3:
 					if absf(candidate.x-b.get_center().x)>=(b.size.x+size.x)*.5-.01:continue
 				candidate.y=y
 				var distance2:=pos.distance_squared_to(candidate)
-				if distance2<distance:
+				# At the exact top edge both sides are equally close.
+				# Stack above an existing floor instead of letting compass
+				# iteration choose an overhang. A slight offset selects it.
+				var stack:=false
+				if shape(q)=="wall" and is_equal_approx(distance2,distance):
+					for lower in candidates:
+						if shape(lower)=="floor" and candidate.is_equal_approx(lower.pos+Vector3.UP*4.):
+							stack=true
+							break
+				if distance2<distance or stack:
 					site=candidate
 					distance=distance2
 		if distance<32.:return site

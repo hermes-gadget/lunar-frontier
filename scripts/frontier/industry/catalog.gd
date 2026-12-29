@@ -5,7 +5,7 @@ const Old = preload("res://scripts/sim/catalog.gd")
 const Extra = preload("res://scripts/frontier/industry/processes.gd")
 const RAW := {"ore":0,"basalt":0,"silica":0,"ice":1,"ilmenite":2,"sulphur":2,"nickel":3,"zircon":3}
 const PULSE_ERA:={"ore":0,"basalt":0,"silica":0,"ice":2,"ilmenite":3,"sulphur":3,"nickel":4,"zircon":4}
-const FLUIDS := ["brine","water","hydrogen","oxygen","air","coolant","spent_coolant","oxygen_liquid","hydrogen_liquid","argon","distillate","nitrogen","helium"]
+const FLUIDS := ["brine","water","hydrogen","oxygen","air","coolant","spent_coolant","oxygen_liquid","hydrogen_liquid","argon","distillate","nitrogen","helium","warm_water"]
 const MASS := {"ore":8.,"basalt":9.,"silica":6.,"ice":11.,"ilmenite":12.,"frame":8.,"plate":3.,
 	"wire":1.,"tiles":4.,"seal":.5,"filter":1.,"cable":2.,"glass":4.,"steel":6.,"iron":6.,"alloy":5.,
 	"water":4.5,"oxygen":4.,"hydrogen":.5,"oxygen_liquid":4.,"hydrogen_liquid":.5,"brine":1.,
@@ -36,6 +36,21 @@ func _init() -> void:
 	item("nickel","Nickel ore",12.)
 	item("sulphur","Sulphur fines",8.,"refractory")
 	item("zircon","Zircon sand",10.,"refractory")
+	# Shallow ice has a survey label but is never an inventory yield or a
+	# source of credit towards industrial extraction.
+	item("frost","Shallow ice",1.,"field")
+	item("oxy_housing","Electrolyser housing",5.,"field")
+	item("morrow_probe","Morrow Traverse probe",1.,"field")
+	item("sable_probe","Sable Survey probe",1.,"field")
+	item("ration","Emergency ration",.25,"field")
+	item("produce","Fresh produce",.25,"field")
+	item("meal","Prepared meal",.25,"field")
+	item("tank_mk2","Extended EVA tank",8.,"field")
+	item("tank_mk3","Traverse EVA tank",6.,"field")
+	item("life_kit","Life-support kit",2.7,"field")
+	item("spent_kit","Spent life-support kit",1.,"field")
+	item("warm_water","Return water",4.5,"reservoir")
+	item("mineral_fines","Mineral fines",1.,"refractory")
 	_buildings()
 	for key:String in Book.RULES:
 		var row:Array=Book.RULES[key]
@@ -91,10 +106,25 @@ func _init() -> void:
 	_field("cartridge",{"ore":2,"seal":1},1,18.)
 	_field("regulator",{"wire":2,"filter":1,"plate":2},1,13.)
 	_field("liner",{"seal":3,"tiles":2,"plate":1},1,16.)
+	_field("oxy_housing",{"plate":2,"wire":1},1,8.)
 	Extra.populate(self)
+	process("field_tank_mk2","field",2,20.,{"steel":2,"seal":2,"regulator":1},{"tank_mk2":1})
+	process("field_tank_mk3","field",4,25.,{"suit_pack":1,"titanium":2,"regulator":1},{"tank_mk3":1})
+	process("life_kit","assembler",3,20.,{"clean_water":1,"filter":1,"seal":1},{"life_kit":1})
+	process("kit_recovery","purifier",3,16.,{"spent_kit":1},{"filter":1},"Recondition filter")
+	process("fines_filter","purifier",3,11.,{"mineral_fines":2},{"filter":1},"Sinter reclaimed fines")
+	process("water_rejection","radiator",3,8.,{"warm_water":1},{"water":1},"Cool return water")
+	process("counterflow","heat_exchanger",3,15.,{"warm_water":1},{"distillate":3},"Heat-assisted distillation")
+	process("fluxed_nickel","smelter",5,45.,{"nickel":2,"silica":1},{"nickel_bar":5},"Fluxed nickel",true)
+	recipes.fluxed_nickel.expedition=true
+	process("recovered_silica","purifier",3,30.,{"mineral_fines":6,"water":1},{"silica":1},"Wash recovered silica",true)
+	recipes.recovered_silica.expedition=true
 	# Packaging consumes a real drum. The matching unpack returns that drum
 	# and its payload, so freight shuttles can circulate their empties.
 	for key:String in FLUIDS:
+		# Hot parcels carry their own measured kJ in the pipe. Bottling
+		# these as ordinary cargo would lose their thermal state.
+		if key=="warm_water":continue
 		var era:=6 if key in ["oxygen_liquid","hydrogen_liquid"] else 4 if key in ["argon","helium"] else 3
 		var case_id:="bottled_"+key
 		item(case_id,"Sealed "+items[key].name.to_lower(),items[key].kg+items.drum.kg,"dewar")
@@ -154,6 +184,8 @@ func _card(key:String,label:String,family:String,art:String,era:int,cost:Diction
 
 
 func _buildings()->void:
+	_card("oxy_station","Oxygen station","Production","oxy_station",0,{"frame":1,"filter":2,"oxy_housing":1},.35,
+		"Place on shallow ice. Dock at the valve and crank by hand, or connect power to pump water to Hearth.",2,Vector3(2.3,2.1,2.3))
 	_card("solar","Sundial array","Power","solar",0,{"frame":1,"glass":1,"wire":2},0.,
 		"4.6 kW peak. Connect a power line and leave a clear view of the Sun.",0)
 	_card("battery","Reserve bank","Power","battery",0,{"plate":2,"wire":2,"silica":1},0.,
@@ -196,6 +228,8 @@ func _buildings()->void:
 		"Blend breathing gases, package fluid loads and make coolant for demanding machinery.",64,Vector3(4.8,4.3,4.2))
 	_card("radiator","Radiator field","Power","radiator",3,{"radiator":1,"frame":1},.34,
 		"Serves the local power island. Route hot coolant in and recovered coolant out for extra rejection.",64,Vector3(5.8,3.1,3.6))
+	_card("heat_exchanger","Heat exchanger","Production","heat_exchanger",3,{"frame":2,"tube":2,"heat_sink":1},2.15,
+		"Run return water from a machine jacket through the plate stack. Stored heat cuts the power needed to make distilled water.",16,Vector3(3.8,3.,3.6))
 	_card("bore","Gallery borer","Production","borer",5,{"truss":1,"motor":1,"controller":1},12.,
 		"Deep extraction and triple-yield shallow mining. Monitor heat and connect radiators.",48,cards.digger.size)
 	_card("roadheader","Mole roadheader","Production","roadheader",5,{"truss":2,"motor":2,"cable":2,"controller":1},18.,

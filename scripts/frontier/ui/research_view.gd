@@ -22,6 +22,7 @@ static func _specimen(b,e:Dictionary)->String:
 	var key:String=e.id.get_slice("/",1)
 	match e.id.get_slice("/",0):
 		"tech":return TOPICS[key][0]
+		"probe","evidence":return e.details.item
 		"method":return b.w.net.recipes[key].outputs.keys()[0]
 		"search","blank","terminal":return "instrument" if e.id=="search" else "log" if e.id=="blank" else "transceiver"
 	for k in ["crystal","inclusion","instrument","log"]:
@@ -121,9 +122,12 @@ static func _index(b,r:Rect2)->void:
 	if b.tab==0:count="%d / %d installed"%[b.w.career.tech.size(),b.w.career.TECH.size()]
 	elif b.tab==1:
 		var n:=0
+		var known:=0
 		for recipe in b.w.net.recipes.values():
-			if recipe.alternate:n+=1
-		count="%d / %d studied"%[n if b.w.sandbox else b.w.net.learned.size(),n]
+			if not recipe.alternate or recipe.get("expedition",false):continue
+			n+=1
+			if b.w.sandbox or b.w.net.learned.has(recipe.id):known+=1
+		count="%d / %d studied"%[known,n]
 	var extent:float=b.measure(count,23,D.TITLE)+22. if count and not b.searching and not b.query else 0.
 	F.search(b,Rect2(r.position.x,r.position.y+8.,r.size.x-extent,64.))
 	if extent:D.fit(b,Vector2(r.end.x,r.position.y+40.),count,23,extent-13.,D.SILVER,D.TITLE,1.)

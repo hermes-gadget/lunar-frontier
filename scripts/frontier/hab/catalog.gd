@@ -64,7 +64,7 @@ static func build() -> Dictionary:
 	_furniture(d,"mess","Galley table",2,Vector3(2,.92,1.5),{"plate":2},"Four places for tea or supper. Leave an aisle beside each bench for the crew.")
 	_furniture(d,"workbench","Work bench",1,Vector3(2,1.5,.8),{"frame":1,"wire":2},"Fabricate 50% faster in this room. Supply power, air and a clear aisle to the bench.")
 	_furniture(d,"lab","Analysis bench",4,Vector3(2,1.6,.9),{"glass":1,"processor":1},"Study field samples and recovered instruments.")
-	_furniture(d,"clinic","Recovery cot",3,Vector3(2.25,1.5,1),{"medical":1,"cloth":1},"Restore suit air and battery three times faster while in this powered room.")
+	_furniture(d,"clinic","Recovery cot",3,Vector3(2.25,1.5,1),{"medical":1,"cloth":1},"Use medical supplies to restore full health. Charge the suit battery three times faster in this powered room.")
 	_furniture(d,"greenhouse","Cultivation rack",3,Vector3(2,2,.9),{"grow_bed":1,"nutrient":1},"Scrub carbon dioxide across connected rooms. Save 120 W per person with each of the first two racks.")
 	_furniture(d,"observatory","Survey terminal",4,Vector3(1.6,1.6,.75),{"camera":1,"lenses":1},"Spend a survey credit from the lab to mark the nearest uncharted find of your chosen type.")
 	_furniture(d,"recreation","Reading sofa",3,Vector3(2,1,1),{"cloth":2,"plate":1},"A quiet spot for two specialists between watches. Leave room in front of the seat.")

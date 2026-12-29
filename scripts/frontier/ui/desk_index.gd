@@ -74,7 +74,7 @@ static func _brief(b,r:Rect2,e:Dictionary,map)->void:
 	map.present(b,chart)
 	var y:=chart.end.y+39.
 	var pilot=w.pilot
-	var states:=[["oxygen","Air",pilot.reserve/pilot.EVA_SECONDS],["battery","Charge",pilot.charge],["pack","Pack",pilot.load_kg()/pilot.load_limit]]
+	var states:=[["oxygen","Air",pilot.oxygen_fraction()],["battery","Charge",pilot.charge],["pack","Pack",pilot.load_kg()/pilot.load_limit]]
 	var cell:=floorf((r.size.x+26.)/3.)
 	for i in 3:
 		var state:Array=states[i]

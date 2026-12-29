@@ -56,7 +56,7 @@ static func valid(state:Dictionary)->bool:
 		if not saved[id] is Dictionary:return false
 		var left:=CAPACITY
 		for key in saved[id]:
-			if not _items.has(key) or _items[key].fluid or key in Survey.FIELD:return false
+			if not _items.has(key) or _items[key].fluid or key in Survey.FIELD or key in Survey.Probes.SITES:return false
 			var count:Variant=saved[id][key]
 			if not count is int or count<1 or count>left:return false
 			left-=count

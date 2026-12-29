@@ -9,6 +9,7 @@ const Sheet:=preload("res://scripts/frontier/ui/order_sheet.gd")
 const Stock:=preload("res://scripts/frontier/ui/stock_view.gd")
 const RailSurvey:=preload("res://scripts/frontier/ui/rail_survey.gd")
 const LoadControl:=preload("res://scripts/frontier/ui/load_control.gd")
+const IndustryPanel:=preload("res://scripts/frontier/ui/industry_panel.gd")
 const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
 const Capacity:=preload("res://scripts/frontier/ui/line_capacity.gd")
 const Seam:=preload("res://scripts/frontier/ui/seam_sheet.gd")
@@ -19,6 +20,9 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 
 static func draw(b,outer:Rect2,e:Dictionary)->void:
 	var r:=Bench.controls(b,outer,e)
+	if b.page=="industry_panel":
+		IndustryPanel.draw(b,r,e)
+		return
 	if b.page=="packing" and e.id in ["price","trip"]:
 		Trip.draw(b,r,e)
 		return

@@ -116,6 +116,9 @@ func _programme(name:String,guidance:int,advice:String)->Rect2:
 	var title:String="Sandbox" if sandbox else name
 	var task:String=w.career.objective(w)
 	var width:=minf(420.,span.x*.32)
+	var first_choice:=number==1 and not sandbox and guidance==2 and advice.contains("Choose a project")
+	var suggestion:bool=first_choice and w.pilot.project=="oxy_station"
+	if suggestion:task="Oxygen station"
 	var lines:=wrap_text(task,30,width-98.,strong)
 	var info:=wrap_text(advice,24,width-36.) if guidance==2 and advice!="" else PackedStringArray()
 	# Give the action its own row when it fits the existing advice space.
@@ -123,10 +126,10 @@ func _programme(name:String,guidance:int,advice:String)->Rect2:
 	var key:=""
 	var orders:=""
 	if not info.is_empty():
-		if advice.begins_with("The pod is spent."):
+		if first_choice:
 			key=w.controls.hint("survey")
 			orders=w.controls.hint("log")+" Orders"
-			info=PackedStringArray(["Scan for iron","The pod is spent."])
+			info=PackedStringArray(["Scan for iron","Suggested start" if suggestion else "Hearth first"])
 		elif advice.contains("   "):
 			var lead:=advice.get_slice("   ",0)
 			if lead in [w.controls.hint("survey"),w.controls.hint("craft"),w.controls.hint("wheel"),w.controls.hint("use"),w.controls.hint("log")]:
@@ -243,7 +246,7 @@ func _flight_meter(at:Vector2)->Rect2:
 	copy(p+Vector2(345,62),arrow+"  %.1f m/s"%absf(speed),19,TEXT,SMALL,1.)
 	return box
 
-func _vitals()->Rect2:
+func _vitals(showing_protection:=false)->Rect2:
 	_using_dash=w.freight.driving and not w.freight.chase and w.freight.console.speed_in_view(w.camera,4. if _using_dash else 16.)
 	var left:=20. if _using_dash else 159.
 	var box:=Rect2(35,span.y-187.,left+217.,153.)
@@ -253,6 +256,12 @@ func _vitals()->Rect2:
 	var top:=p+Vector2(left,26)
 	var signpos:=p+Vector2(7,-5)
 	var pad:=box
+	var notice:String="" if showing_protection else w.survival.status_hint()
+	if w.survival.station:notice="O₂ connected   ·   %d%%"%w.pilot.oxygen_percent()
+	if notice!="" and not w.freight.riding:
+		_aux_strip(signpos,"oxygen",notice,ok if w.survival.station else warn)
+		pad=pad.expand(signpos-Vector2(0,36))
+		signpos.y-=40.
 	_plaque(box,Color("111a1ef2"),13.)
 	_drilled(p+Vector2(15,14))
 	_drilled(box.end-Vector2(14,12))
@@ -277,7 +286,7 @@ func _vitals()->Rect2:
 			if w.freight.carrier:load+=w.freight.carrier.payload
 			cap=w.freight.capacity()
 		else:
-			_reading(ticks,"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.reserve/2400.,ok if w.pilot.reserve>720. else warn,"EVA O₂")
+			_reading(ticks,"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.oxygen_fraction(),ok if w.pilot.oxygen_fraction()>.30 else warn,"EVA O₂")
 	elif w.actor.comfortable:
 		var here:=_cabin()
 		var pressure:float=here.get("pressure",0.)
@@ -285,18 +294,18 @@ func _vitals()->Rect2:
 			_instrument(centre,pressure,ok,"pressure","%d%%"%roundi(100.*pressure),"AIR")
 			copy(top,"O₂ %.1f%%   %.1f°C"%[here.oxygen*100.,here.temperature],19,ok,SMALL)
 		else:
-			_instrument(centre,w.pilot.reserve/2400.,ok,"home","EVA","RACK")
+			_instrument(centre,w.pilot.oxygen_fraction(),ok,"home","EVA","RACK")
 			copy(top,"BREATHABLE",19,ok,SMALL)
-		var stored:float=minf(w.pilot.reserve/2400.,w.pilot.charge)
+		var stored:float=minf(w.pilot.oxygen_fraction(),w.pilot.charge)
 		_reading(ticks,"helmet","Ready" if stored>.9999 else "%d%%"%floori(stored*100.),stored,ok,"SUIT")
 	else:
-		var urgent:bool=w.return_walk.urgent
-		var low:bool=w.pilot.reserve<720.
+		var urgent:bool=not w.survival.station and w.return_walk.urgent
+		var low:bool=not w.survival.station and w.pilot.oxygen_fraction()<.30
 		var time:int=w.return_walk.reserve_seconds(w)
-		_instrument(centre,w.pilot.reserve/2400.,warn if low or urgent else ok,
+		_instrument(centre,w.pilot.oxygen_fraction(),warn if low or urgent else ok,
 			"helmet",w.return_walk.duration(time),"O₂")
-		if urgent or (w.return_walk.safe and w.return_walk.distance>45.):
-			var note:String="Airlock   ~"+w.return_walk.duration(w.return_walk.seconds) if w.return_walk.safe else "No usable airlock"
+		if urgent or (not w.survival.station and w.return_walk.safe and w.return_walk.distance>45.):
+			var note:String=("Valve   ~" if w.return_walk.valve else "Airlock   ~")+w.return_walk.duration(w.return_walk.seconds) if w.return_walk.safe else "No oxygen source"
 			_aux_strip(signpos,"walk",note,warn if urgent else CERAMIC)
 			pad=pad.expand(signpos-Vector2(0,36))
 			signpos.y-=40.
@@ -305,19 +314,31 @@ func _vitals()->Rect2:
 		elif w.pilot.propellant>0.:
 			_aux_strip(signpos,"jet","Flight    %.0f s"%w.pilot.propellant,ok,w.pilot.propellant/180.)
 			pad=pad.expand(signpos-Vector2(0,43))
-		var mode:="EVA   /   VACUUM"
+		var mode:="SPRINT   /   2× O₂" if w.pilot.sprinting else "EVA   /   VACUUM"
 		if w.actor.crouched:mode="EVA   /   CROUCH"
 		elif w.work.mast:mode="SURVEY MAST"
 		elif w.thrust:mode="EVA   /   FLIGHT"
 		copy(top,mode,18,warn if urgent else CERAMIC,SMALL)
 		if w.pilot.lamp:_mark("light",top+Vector2(182,0),24,warn)
 		_reading(ticks,"battery","%d%%"%roundi(w.pilot.charge*100.),w.pilot.charge,ok if w.pilot.charge>.15 else warn,"CELL")
-	if w.freight.driving and w.pilot.reserve<720.:
-		_reading(ticks+Vector2(0,47),"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.reserve/2400.,warn,"EVA O₂")
+	if w.freight.driving and w.pilot.oxygen_fraction()<.30:
+		_reading(ticks+Vector2(0,47),"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.oxygen_fraction(),warn,"EVA O₂")
 	else:
 		var text:="%.0f / %.0f kg"%[load,cap] if w.freight.driving else "%.1f / %.0f kg"%[load,cap]
 		_reading(ticks+Vector2(0,47),"weight" if w.freight.driving else "pack",text,load/cap,warn if load/cap>.91 else CERAMIC)
-	return pad
+	# A dedicated engraved health strip keeps the instrument's geometry
+	# stable when load, remaining air and cockpit information change.
+	var health:float=w.pilot.health
+	var tone:Color=warn if health<=50. else ok
+	var left_edge:=Vector2(p.x+6,box.end.y+3)
+	var bottom:=Rect2(left_edge,Vector2(box.size.x-12.,28.))
+	_plaque(bottom,Color("10181dec"),4.,false)
+	var plus:=left_edge+Vector2(14,14)
+	draw_rect(Rect2(plus-Vector2(2,7),Vector2(4,14)),tone)
+	draw_rect(Rect2(plus-Vector2(7,2),Vector2(14,4)),tone)
+	copy(left_edge+Vector2(29,13),str(ceili(health)),17,CERAMIC,strong)
+	_ticks(left_edge+Vector2(74,10),bottom.size.x-86.,health*.01,tone,20,8.)
+	return pad.merge(bottom)
 
 func _legend()->Rect2:
 	var actions:Array=w.shortcuts()

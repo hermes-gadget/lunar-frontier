@@ -23,6 +23,12 @@ static func clean(w,raw:Variant)->Array:
 				elif w.net.items.has(args.get("item")):ctx.item=args.item
 				else:break
 				if args.get("portable") is bool:ctx.portable=args.portable
+				if args.get("preferred") is Dictionary:
+					var preferred:={}
+					for part in args.preferred:
+						var recipe:Dictionary=w.net.recipes.get(args.preferred[part],{})
+						if recipe.get("outputs",{}).has(part):preferred[part]=recipe.id
+					if preferred:ctx.preferred=preferred
 				ctx.n=clampi(args.n,1,99999) if args.get("n") is int else 1
 			"catalog":
 				for field in ["ingredient","output"]:

@@ -7,6 +7,7 @@ func exercise():
 		finish()
 		return
 	w=shell.world
+	w.survival.select_project("hearth")
 	var b=w.book
 	if OS.has_environment("LF_UI_SCALE"):
 		b.interface_scale=clampf(OS.get_environment("LF_UI_SCALE").to_float(),.75,1.25)

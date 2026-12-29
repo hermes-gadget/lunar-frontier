@@ -52,7 +52,7 @@ func extend_home(parent:int,remaining:Dictionary,shot:String)->bool:
 	var info:Dictionary=w.hab.inspect(room_id)
 	print("CONNECTED  ",info)
 	await capture("167-manifold")
-	if info.with_reserve>0:await pad(JOY_BUTTON_X)
+	if info.with_reserve>0 and not await transfer_air_cartridge():return false
 	await close_pages()
 	await wait(490)
 	if not verify(w.hab.inspect(room_id).commissioned,"Air and power in the new room"):return false

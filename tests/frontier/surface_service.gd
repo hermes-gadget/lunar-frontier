@@ -85,7 +85,10 @@ func _request(slot:int)->bool:
 func _catalogue()->void:
 	# Work backwards from real customers. Two recipes consuming one
 	# another are insufficient evidence of a use outside their loop.
-	var sinks:={"cell":1,"traction":1}
+	# The suit dock fits tanks directly and the Hearth rack accepts
+	# life-support kits. Neither use is a factory recipe or a shipment.
+	var sinks:={"cell":1,"traction":1,"tank_mk2":1,"tank_mk3":1,"life_kit":1}
+	verify(w.net.accepts({"site_kind":"hearth"},"life_kit"),"Crew supply rack receives manufactured kits")
 	for bill in w.freight.transit.VEHICLE.values():sinks.merge(bill)
 	for bill in CareerState.SHIPMENTS:sinks.merge(bill)
 	for tech in CareerState.TECH.values():sinks.merge(tech[3])
@@ -97,6 +100,9 @@ func _catalogue()->void:
 	for key in w.net.items:
 		if w.net.hand_mineable(key):earliest[key]=0
 	for era in 9:
+		if era==3:
+			# Side streams from an occupied rack, heat jacket and sieve.
+			earliest.merge({"spent_kit":3,"warm_water":3,"mineral_fines":3})
 		var before:=-1
 		while before!=earliest.size():
 			before=earliest.size()
@@ -105,6 +111,10 @@ func _catalogue()->void:
 				if r.maker!="field" and w.net.cards[r.maker].era>era:continue
 				for product in r.outputs:
 					if product not in earliest:earliest[product]=era
+	var equipment:={"tank_mk2":2,"tank_mk3":4,"life_kit":3}
+	for part in equipment:
+		var unlock:int=equipment[part]
+		verify(earliest.get(part,99)<=unlock,"Manufacturable when advertised   "+part+" at "+str(earliest.get(part)))
 	for card in w.works.cards.values():
 		sinks.merge(card.cost)
 		for part in card.cost:
@@ -117,7 +127,10 @@ func _catalogue()->void:
 				if product in sinks:sinks.merge(r.inputs)
 	for product in earliest:
 		verify(product in sinks,"No customer for "+product)
-	verify(earliest.size()==w.net.items.size()-w.ops.collection.CATEGORIES.size(),"Every manufactured item is reachable without recovered recipes")
+	var non_factory:=["ration","produce","meal","frost","morrow_probe","sable_probe"]
+	for item in w.net.items:
+		if item in non_factory or item in w.ops.collection.CATEGORIES:continue
+		verify(earliest.has(item),"Reachable without recovered recipes · "+item)
 	print("Production audit   ",earliest.size()," products   ",w.works.cards.size()," designs   ",CareerState.SURFACE.size()," surface contracts")
 
 func deliveries()->bool:

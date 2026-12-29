@@ -119,6 +119,7 @@ func exercise()->void:
 	await cold()
 	if not await fresh():finish();return
 	w=shell.world
+	w.survival.select_project("hearth")
 	root.content_scale_size=Vector2i(1920,1080)
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	await tap(KEY_B)

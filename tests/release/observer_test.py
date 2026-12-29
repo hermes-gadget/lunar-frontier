@@ -32,6 +32,25 @@ class ObserverExit(unittest.TestCase):
                 observer.wait_for(reply, -1)
             self.assertEqual(reply.read_text(), "Closing")
 
+    def test_reopen_preserves_retirement_and_migration_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "a"
+            target = Path(folder) / "b"
+            relative = Path("godot/app_userdata/Lunar Frontier/colonies")
+            records = source / relative / "expeditions"
+            records.mkdir(parents=True)
+            (source / relative / "quick.lfc").write_text("pilot")
+            keep = {"1" * 32 + "." + suffix for suffix in (
+                "ended", "ended.part", "grace", "grace.part")}
+            for name in keep | {"visitor", "short.grace", "1" * 32 + ".grace.old"}:
+                (records / name).write_text(name)
+            (records / ("a" * 32 + ".ended")).symlink_to(records / "visitor")
+            observer.resume_saves(source, target)
+            recovered = target / relative / "expeditions"
+            self.assertEqual({p.name for p in recovered.iterdir()}, keep)
+            for path in recovered.iterdir():
+                self.assertEqual(path.read_text(), path.name)
+
     def test_reopen_copies_only_save_generations(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "a"

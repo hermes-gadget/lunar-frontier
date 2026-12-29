@@ -24,6 +24,7 @@ var circuits := {}
 var circuits_by_zone := {}
 var fixtures := {}
 var fittings := Fittings.new()
+var water_supply := Callable()
 var galley := preload("res://scripts/frontier/hab/galley.gd").new()
 var vented := 0.
 var crew_count := 0
@@ -381,7 +382,7 @@ func _step_air(c:Dictionary,dt:float,power:Dictionary)->void:
 		var respiration:float=dt*float(z.crew)*.0015/maxf(z.volume,1.)
 		z.co2+=respiration
 		z.oxygen=maxf(0.,z.oxygen-respiration)
-		if planted and _safe(z):galley.grow(fittings.installed[id].greenhouse,dt)
+		if planted and _safe(z):galley.grow(fittings.installed[id].greenhouse,dt,water_supply,c.sources)
 
 func _local(p:Dictionary,feet:Vector3)->Vector3:
 	return turn(feet-p.pos,-p.yaw)
@@ -571,7 +572,12 @@ func lock_control(id:int,feet:Vector3)->Dictionary:
 	_update()
 	var p:Dictionary=pieces[id]
 	var s:Dictionary=state[id]
-	var dz:float=_local(p,feet).z+(6.8 if p.kind=="hearth" else 0.)
+	var local:=_local(p,feet)
+	var dz:float=local.z+(6.8 if p.kind=="hearth" else 0.)
+	# The rail runs alongside the open landing. From the ground beside
+	# it the outer hatch may be in reach but there is no walkable path.
+	if p.kind=="hearth" and dz< -1.65 and absf(local.x)>1.05 and s.outer>=.999 and s.target!=1:
+		return {"message":"Use the foot of the ramp","enabled":false,"ramp":true}
 	var threshold:=1.65 if p.kind=="hearth" else 1.85
 	var note:=""
 	if s.target==1 and s.inner<.999:
@@ -724,6 +730,7 @@ func site_hint(id:int)->String:
 	if pieces[id].kind=="greenhouse":
 		var bed:Dictionary=galley.beds[id]
 		var ready:="ripe" if galley.ripe(id) else "%d s to harvest"%ceili(galley.GROW-bed.growth)
+		if galley.dry.has(id):ready="Connect water to Hearth"
 		return "Breathable · %s · %s"%[galley.PLANTS[bed.crop],ready]
 	if id in galley.servings:
 		return "Breathable · "+galley.DISHES[galley.servings[id].crop]

@@ -241,6 +241,13 @@ static func invoke(b,k:String,aux:bool)->void:
 		else:
 			b.query=""
 			b.back()
+			if w.get("districts"):
+				w.districts.refresh()
+				if w.net.held.has(id):
+					var district:int=w.districts.owner(id)
+					var tip:String=w.districts.hold(id)
+					if k=="life_kit" and w.districts.refuge(district):tip="Return to "+w.districts.name(district)+"   ·   District watch → Relief"
+					b.tip(tip)
 	elif b.tab==3:
 		if aux and k!="empty":
 			b.context.erase("cancel")

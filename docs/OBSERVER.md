@@ -12,7 +12,7 @@ python3 tools/observer.py "$session" 'm:160,0 +w 120 -w'
 python3 tools/observer.py "$session" exit
 ```
 
-To continue from a closed session, run `python3 tools/observer.py resume "$session" 1280x720`. Use the new directory printed by this command. The harness copies complete private colony saves and their backups. It keeps the original files, input history and screenshots intact. Choose the intended save from the normal title screen.
+To continue from a closed session, run `python3 tools/observer.py resume "$session" 1280x720`. Use the new directory printed by this command. The harness copies complete private colony saves, their backups and the matching expedition record directory. This preserves pilot retirement and remaining migration protection. It excludes temporary save envelopes, unrelated files and symbolic links. It keeps the original files, input history and screenshots intact. Choose the intended save from the normal title screen.
 
 Each session starts the Low preset, saves its own inputs and PNG frames and keeps its own profile. Leave the game normally or issue `exit` when finished. In between requests the game is still. Loading, display confirmation timeouts and the audio driver can use wall time. If your terminal disconnects after sending inputs, run `python3 tools/observer.py receive "$session"` once the previous client has exited. This prints the names of the last uncollected screenshots and acknowledges the response without advancing the simulation. If there is no completed response yet, check `inputs.txt` and `observer.log` before repeating any inputs.
 

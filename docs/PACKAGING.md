@@ -2,9 +2,9 @@
 
 ## Protect an earlier campaign
 
-Version 2.1 reads South Pole 2.0 saves. It moves older format 1 slots and their recovery copies into `colonies/legacy-1`, keeping repeated imports under different names. If a move fails the affected slot is protected against writes. The benchmark ignores colony slots.
+Version 2.2 reads South Pole 2.0 and 2.1 saves. It moves older format 1 slots and their recovery copies into `colonies/legacy-1`, keeping repeated imports under different names. If a move fails the affected slot is protected against writes. The benchmark ignores colony slots.
 
-Close both versions before backing up the entire `colonies` folder. Keep a copy outside the data directory, especially before running an older executable. Version 2.0 removes recognised 1.x slots on launch.
+Close both versions before backing up the entire `colonies` folder, including `expeditions/`. This subfolder tracks retired pilots and remaining migration protection. When you return to an older colony you get 60 minutes of active play to prove life support. Pausing and accelerating the shift leave the real-time allowance intact. Keep a copy outside the data directory, especially before running an older executable. Version 2.0 removes recognised 1.x slots on launch.
 
 | System | Default location |
 |---|---|

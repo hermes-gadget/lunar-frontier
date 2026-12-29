@@ -11,6 +11,7 @@ const Alignment:=preload("res://scripts/frontier/sim/alignment.gd")
 const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 const Relocation:=preload("res://scripts/frontier/sim/relocation.gd")
 const Staged:=preload("res://scripts/frontier/sim/staged_plans.gd")
+const Service:=preload("res://scripts/frontier/sim/section_service.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const LINKS:=["belt","lift","pipe","power"]
 const COMMISSION:={"fission":16.0,"pad":24.0}
@@ -24,6 +25,8 @@ var templates:=[]
 var _drawings:={}
 var _refit_key:=[]
 var _refit_cost:={}
+var _service_key:=[]
+var _service_cost:={}
 var history:=[]
 var revision:=0
 var source_names:={}
@@ -116,6 +119,13 @@ func rename_template(value:String,index:int)->String:
 	if label.is_empty():return "Enter a design name"
 	templates[index].name=label
 	return ""
+
+func rename_service(value:String,index:int,edge:int)->String:
+	if index<0 or index>=templates.size():return "Design no longer available"
+	var ports:Array=templates[index].outside
+	for i in ports.size():
+		if not ports[i].has("name"):ports[i].name=Service.name_for(w,ports[i],i)
+	return Service.rename(value,ports,edge)
 
 func discard_template(index:int)->String:
 	if index<0 or index>=templates.size():return "Design no longer available"
@@ -289,10 +299,10 @@ func snap(kind:String,pos:Vector3,yaw:int,fine:bool,color:int)->Dictionary:
 	var p:={"kind":kind,"pos":pos,"yaw":posmod(yaw,4),"color":color}
 	if w.hab.catalog.has(kind):
 		p.pos=w.hab.snap(kind,pos,yaw,fine)
-	elif kind in ["digger","bore"]:
+	elif kind in ["digger","bore","oxy_station"]:
 		var best:=8.
 		for point in w.geo.deposits:
-			if point.kind!="seam" or point.pos.distance_to(pos)>=best:continue
+			if point.kind!=("frost" if kind=="oxy_station" else "seam") or point.pos.distance_to(pos)>=best:continue
 			best=point.pos.distance_to(pos)
 			p.pos=point.pos
 			p.ore=point.item
@@ -340,6 +350,12 @@ func check(piece:Dictionary,extra:Array=[],moving:=0)->String:
 				if segment.intersects(AABB(w.geo.spawn-Vector3(1.6,0,1.6),Vector3(3.2,3.5,3.2))):
 					return "Ramp blocked by the descent stage · rotate or reposition"
 	else:
+		if kind=="oxy_station":
+			var deposit:Dictionary=w.geo.survey.catalog.get(piece.get("seam",""),{})
+			if deposit.get("kind")!="frost" or piece.get("ore")!="frost" or not pos.is_equal_approx(deposit.pos):
+				return "Aim at shallow ice   ·   Scan for frost"
+			for existing in sites.values()+extra:
+				if existing.get("seam")==piece.seam and existing.get("id",-1)!=moving:return "This ice patch already has a station"
 		if kind in ["digger","bore"]:
 			if not piece.get("ore") is String or not w.net.extractor_for(piece.ore):return "Aim at an industrial seam"
 			if w.net.extractor_for(piece.ore)=="bore" and kind!="bore":return "Deep seam · gallery borer required"
@@ -440,7 +456,7 @@ func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dic
 	for p in parts:
 		Supply.add(quote.cost,cards[p.kind].cost)
 		if p.kind=="hearth":Supply.add(quote.landing,landing_cost(p))
-		if p.kind in w.net.cards:machinery=true
+		if p.kind in w.net.cards or (parts.size()==1 and p.kind=="hearth"):machinery=true
 	Supply.add(quote.cost,quote.landing)
 	if machinery or not connections.is_empty() or not external.is_empty():
 		quote.error=_design.quote(w,parts,connections,external,quote)
@@ -523,6 +539,48 @@ func validate_wire(line:Dictionary)->String:
 func line_cost(line:Dictionary)->Dictionary:
 	return w.net.link_cost(line.kind,line.a,line.b,line.tier,line.via)
 
+func _service_span(kind:String,a:int,b:int)->int:
+	# Automatic routing may add bends. Quote a disposable line so opening
+	# the work order never edits a route under construction.
+	var hose:=kind=="pipe"
+	var line:={"kind":kind,"a":a,"b":b,"tier":1,"via":[],"filter":"water" if hose else ""}
+	if validate_wire(line):return -1
+	return line_cost(line).get("cable" if hose else "wire",-1)
+
+func service_cost(home:int,station:int)->Dictionary:
+	# Negative means the route needs a player placement decision. Zero
+	# means already connected. Cache geometry across live desk refreshes.
+	if home not in w.net.machines or station not in w.net.machines:return {"cable":-1,"wire":-1}
+	var array:=nearest("solar",sites[home].pos)
+	var bank:=nearest("battery",sites[home].pos)
+	var key:=[home,station,array,bank,revision,w.geo.revision,w.net.revision]
+	for id in [home,station,array,bank]:key.append(w.net.machines.get(id,{}).get("bus",0))
+	for l in w.net.links.values():
+		if l.kind in ["power","pipe"]:key.append([l.id,l.enabled,l.filter])
+	if key==_service_key:return _service_cost
+	_service_key=key
+	var connected:bool=w.net.links.values().any(func(line):return line.kind=="pipe" and line.a==station and line.b==home and line.enabled and line.filter in ["","water"])
+	var cable:=0 if connected else _service_span("pipe",station,home)
+	var wire:=-1
+	if array and bank:
+		# Estimate a star centred on the nearest array. Connect each existing
+		# component once. Never charge a second lead to the same live grid.
+		var joined:={}
+		var source:int=w.net.machines[array].bus
+		if source:joined[source]=true
+		wire=0
+		for site in [station,home,bank]:
+			var bus:int=w.net.machines[site].bus
+			if bus and joined.has(bus):continue
+			var span:=_service_span("power",array,site)
+			if span<0:
+				wire=-1
+				break
+			wire+=span
+			if bus:joined[bus]=true
+	_service_cost={"cable":cable,"wire":wire}
+	return _service_cost
+
 func _connect(id:int,line:Dictionary,cost:Dictionary)->String:
 	var error:String=w.net.wire(id,line.kind,line.a,line.b,line.filter,line.tier,line.via)
 	if error=="":
@@ -593,6 +651,7 @@ func upgrade_quote(id:int,tier:=0)->Dictionary:
 		w.net.material_cost(line.kind,line.length,line.tier))
 	var receipt:=bill(w.actor.position,cost)
 	var era:int=(tier-1)*2
+	if line.kind=="pipe":era=maxi(3,era)
 	var error:="" if era<=w.era() else "Unlock in "+str(w.career.ERAS[era])
 	return {"id":id,"a":line.a,"b":line.b,"kind":line.kind,"length":line.length,"before":line.tier,
 		"tier":tier,"target":next,"era":era,"cost":receipt.paid,"receipt":receipt,"error":error}
@@ -604,17 +663,23 @@ func upgrade(id:int,tier:=0,estimate:Dictionary={})->String:
 	var ticket:Dictionary=offer.receipt
 	if ticket.missing:return "Need "+w.goods(ticket.missing)
 	if not Supply.commit(ticket,sources(w.actor.position)):return "Stock changed · review the bill"
-	var issue:String=w.net.upgrade(id,offer.tier)
+	apply_upgrade(id,offer.tier,ticket.paid)
+	return ""
+
+# Single-line and section work share the installed payment ledger.
+func apply_upgrade(id:int,tier:int,paid:Dictionary)->void:
+	var issue:String=w.net.upgrade(id,tier)
 	assert(issue=="","Validated line changed during its transaction")
-	Supply.add(bills[id],ticket.paid)
-	if w.pilot.checklist.get("link_tier")==id and w.pilot.checklist.get("grade",6)<=offer.tier:
+	Supply.add(bills[id],paid)
+	w.pilot.credit_supplies(paid)
+	if w.pilot.checklist.get("link_tier")==id and w.pilot.checklist.get("grade",6)<=tier:
 		w.pilot.checklist={}
 	revision+=1
-	return ""
 
 func _erase(id:int)->Dictionary:
 	var goods:={}
 	var p:Dictionary=sites[id]
+	if w.get("districts"):w.districts.forget(id)
 	if w.net.machines.has(id):goods=w.net.remove(id)
 	if p.kind=="hearth":Supply.add(goods,w.commission.reclaim(id))
 	if w.hab.pieces.has(id):w.hab.remove(id)
@@ -640,6 +705,9 @@ func can_remove_group(ids:Array)->String:
 		var p:Dictionary=sites[id]
 		var issue:String=w.ops.dismount(id)
 		if issue!="":return issue
+		if w.get("districts"):
+			issue=w.districts.can_remove(id)
+			if issue!="":return issue
 		if w.hab.pieces.has(id):structure[id]=true
 		if p.kind in w.freight.cards:issue=w.freight.can_remove(id)
 		if p.kind in w.port.cards:issue=w.port.can_remove(id)
@@ -741,11 +809,14 @@ func undo()->String:
 		history.pop_back()
 	return "No recent construction"
 
-func record(ids:Array,reviewed:Dictionary={})->String:
+func record(ids:Array,reviewed:Dictionary={},names:Dictionary={})->String:
 	var plan:={}
 	var err:=copy_preview(ids,plan)
 	if err:return err
 	if reviewed and reviewed!=plan:return "Layout changed · check the connections again"
+	for i in names:
+		var issue:=Service.rename(names[i],plan.outside,i)
+		if issue:return issue
 	templates.append(plan)
 	return ""
 
@@ -762,9 +833,10 @@ func copy_preview(ids:Array,result:Dictionary)->String:
 	var bounds:=box(sites[ids[0]])
 	for id in ids:
 		var p:Dictionary=sites[id]
-		if p.kind in w.freight.cards or p.kind in w.port.cards or p.kind in ["digger","bore"]:return "Keep vehicles, seams and port facilities outside the blueprint"
+		if p.kind in w.freight.cards or p.kind in w.port.cards or p.kind in ["digger","bore","oxy_station"]:return "Keep vehicles, seams and port facilities outside the blueprint"
 		var copy:Dictionary=p.duplicate(true)
 		copy.erase("id")
+		copy.erase("services")
 		copy.pos-=origin
 		if w.net.cards.has(p.kind):
 			var m:Dictionary=w.net.machines[id]
@@ -784,7 +856,10 @@ func copy_preview(ids:Array,result:Dictionary)->String:
 		var b:int=ids.find(link.b)
 		if a<0 and b<0:continue
 		if a<0 or b<0:
-			outside.append({"part":maxi(a,b),"out":a>=0,"kind":link.kind,"filter":link.filter,"tier":link.tier})
+			var edge:={"part":maxi(a,b),"out":a>=0,"kind":link.kind,"filter":link.filter,
+				"tier":link.tier,"priority":link.priority}
+			edge.name=Service.name_for(w,edge,outside.size())
+			outside.append(edge)
 			continue
 		var via:=[]
 		for point in link.via:via.append(point-origin)
@@ -822,6 +897,7 @@ func anchor_at(index:int,at:Vector3,yaw:int,fine:bool)->Vector3:
 
 func stamp(index:int,pos:Vector3,yaw:int)->Dictionary:
 	var out:Dictionary=templates[index].duplicate(true)
+	Service.attach(w,out)
 	for p in out.parts:
 		p.pos=pos+w.hab.turn(p.pos,yaw)
 		p.yaw=posmod(p.yaw+yaw,4)

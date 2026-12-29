@@ -4,14 +4,20 @@ const Pictures:=preload("res://scripts/frontier/ui/swatches.gd")
 const Rocks:=preload("res://scripts/frontier/ui/mineral_icons.gd")
 const Prints:=preload("res://scripts/frontier/ui/prints.gd")
 const Habitat:=preload("res://scripts/frontier/hab/catalog.gd")
+const Finds:=preload("res://scripts/frontier/geo/expedition_find.gd")
 const Service:=preload("res://scripts/frontier/port/service_trials.gd")
 
 # Programme shipments and extraction goals have separate accounting.
 func _requests()->Array:
 	var cards:=Habitat.build()
 	var home:Dictionary=cards.hearth
-	var orders:=[{"id":"hearth","name":home.name,"era":home.era,"group":"First home","cargo":home.cost,
-		"brief":"Gather iron breccia, dense basalt and silica glass by hand. Use the portable fabricator to make every listed part for your first home."}]
+	var shell:Dictionary=home.cost.duplicate()
+	for item in ["liner","regulator","cartridge"]:shell.erase(item)
+	var tap:Dictionary=net.cards.oxy_station
+	var orders:=[{"id":"oxy_station","name":tap.name,"era":tap.era,"group":"First oxygen","cargo":tap.cost,
+		"brief":"Mount the station on shallow ice and connect your suit at the valve. A hand fill takes 20 seconds from empty. Supply power to export water."},
+		{"id":"hearth","name":home.name,"era":home.era,"group":"First home","cargo":home.cost,"starter":shell,
+		"brief":"Craft the shell in your suit. For the landing cabin, bring the liner, regulator and gas cartridge from your pack. Add a working water line, generation and a charged bank for the recovery test."}]
 	for i in Career.SHIPMENTS.size():
 		var cargo:Dictionary=Career.SHIPMENTS[i]
 		if cargo.is_empty():continue
@@ -39,6 +45,8 @@ func _initialize()->void:
 	var parts:={}
 	var rules:=[]
 	var equipment:={}
+	var discoveries:={}
+	for find:Dictionary in Finds.SITES.values():discoveries[find.recipe]=find.title
 	for key:String in net.items:
 		var item:Dictionary=net.items[key]
 		var rock:=key in Rocks.INDEX
@@ -55,7 +63,7 @@ func _initialize()->void:
 			for speed:int in Network.SPEEDS:
 				settings.append([speed,net.cycle_seconds(model,r.id,speed),net.process_kw(model,speed,r.id)])
 		rules.append({"id":r.id,"name":r.name,"maker":machine(r.maker),"machine":r.maker,"manual":r.maker=="field",
-			"era":r.era,"recovered":r.alternate,"settings":settings,"feed":r.inputs,"out":r.outputs})
+			"era":r.era,"recovered":r.alternate,"discovery":discoveries.get(r.id,""),"settings":settings,"feed":r.inputs,"out":r.outputs})
 	var data:={"items":parts,"recipes":rules,"eras":Career.ERAS,"rates":Network.RATES,"equipment":equipment,
 		"orders":_requests()}
 	var out:=FileAccess.open(args[0],FileAccess.WRITE)

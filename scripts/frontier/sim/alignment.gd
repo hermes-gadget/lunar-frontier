@@ -6,7 +6,7 @@ const TOLERANCE:=.55
 const VEHICLES:=["kestrel","terminal","station"]
 
 static func align(w:Node,p:Dictionary,raw:Vector3,skip:=0)->Array:
-	if p.kind not in w.net.cards or p.kind in ["digger","bore"]:return []
+	if p.kind not in w.net.cards or p.kind in ["digger","bore","oxy_station"]:return []
 	var facing:=Vector3.RIGHT.rotated(Vector3.UP,p.yaw*PI*.5)
 	var ghost:={"kind":p.kind,"pos":raw,"yaw":p.yaw*PI*.5,"size":w.net.cards[p.kind].size,"recipe":"projected"}
 	var best:={}
