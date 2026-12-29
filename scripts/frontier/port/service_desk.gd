@@ -4,18 +4,23 @@ extends RefCounted
 const Watch:=preload("res://scripts/frontier/port/service_watch.gd")
 
 static func clearance(port,id:int)->String:
+	var warning:String=port.kit_warning()
+	if warning!="":return "Launch from pad %03d. "%id+warning
 	return "%s from pad %03d. Choose Launch in Operations. Only a new delivery counts. Replays spend no cargo."%[port._title(port.flights+1),id]
 
 static func crew_advice(port)->String:
 	var fault:String=port._crew_hold()
-	if not fault:return "All three specialists are supplied."
+	if not fault:
+		var warning:String=port.kit_warning()
+		return warning if warning!="" else "All three specialists are supplied."
 	var crew=port.w.career
 	if crew.era<8:return fault
+	var local:String=port.crew_issue()
+	if local!="":return local
 	if crew.staff_ok and crew.crew>=3:
 		var left:=ceili(300.-crew.stable)
 		return "Keep all three supplied for %d more %s without a break."%[left,"second" if left==1 else "seconds"]
-	# Admission needs more facilities than continued service. A missing
-	# lab or clinic alone cannot ground a fully staffed flight.
+	# Before all three postings exist, point to the next admission need.
 	if crew.get("rooms")==null:return fault
 	if not crew.safe_home:return "Restore air and power at Hearth and check commissioning."
 	var fixtures:={"bunk":"Berth","mess":"Galley table","greenhouse":"Cultivation rack"}

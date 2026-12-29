@@ -25,6 +25,12 @@ static func valid(state:Dictionary)->bool:
 		var life=state.survival
 		if not life is Dictionary or not Run.valid_id(life.get("run")):return false
 		if not life.get("protected") is bool or not life.get("home") is int or life.home<0:return false
+		var valve=life.get("station",0)
+		if not valve is int or valve<0:return false
+		if valve:
+			var equipment=state.industry.get("machines")
+			if not equipment is Dictionary or not equipment.get(valve) is Dictionary:return false
+			if equipment[valve].get("kind")!="oxy_station":return false
 		if not life.get("grace") is float or not is_finite(life.grace) or life.grace<0. or life.grace>Run.GRACE:return false
 		if not life.get("converted") is bool or not state.pilot.has("tank"):return false
 		if life.grace>0. and (not life.converted or life.protected):return false

@@ -96,7 +96,8 @@ func _district(w:Node)->Dictionary:
 	var action:="Deliver life-support kits"
 	if level==4:
 		state="Shelter"
-		action="Bring kits and restart at Hearth"
+		action=d.restart_shortage(worst)
+		if action=="":action="Kits ready   ·   Restart at Hearth"
 	elif level==3:
 		state="No air"
 		action="Restore water and power"

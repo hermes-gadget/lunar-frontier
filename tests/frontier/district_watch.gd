@@ -130,6 +130,13 @@ func rack()->void:
 	w.unlimited=false
 	w.sandbox=false
 	w.career.era=3
+	var tank:float=w.pilot.reserve
+	w.pilot.reserve=800.
+	verify("Oxygen dock connected" in w.survival.stow_note(),"A powered, supplied dock reports its connection")
+	m.powered=false
+	verify("Refill needs power" in w.survival.stow_note(),"Stored oxygen still needs a powered compressor")
+	m.powered=true
+	w.pilot.reserve=tank
 	m.stock.erase("life_kit")
 	m.stock.erase("spent_kit")
 	verify(n.deliver_manual(home,"life_kit",20)==12,"Physical rack accepts exactly 12 fresh kits")
@@ -166,6 +173,7 @@ func rack()->void:
 	w.net.machines[remote].stock.ore=4
 	d.step(600.)
 	verify(d.refuge(home) and m.stock.get("spent_kit")==12,"Last second closes the local watch")
+	verify(d.restart_shortage(home)=="Bring 1 more kit to restart","Report the missing amount for this roster")
 	verify(near_press in n.held and plant in n.held and remote not in n.held,"Only local manufacturing frozen")
 	verify(not n.held.has(home) and station not in n.held and not n.held.has(store),"Emergency life support and depot still work")
 	verify(d.research_hold()!="" and d.hold(near_press)!="" and d.hold(remote)=="","Only affected research and departures on hold")
@@ -212,6 +220,7 @@ func rack()->void:
 	n.machines[store].stock.life_kit=2
 	n.step(35.)
 	verify(d.sealed(home)>0 and d.refuge(home),"Inbound kits accepted, no silent restart")
+	verify(d.restart_shortage(home)=="","Stop asking for more kits when freight supplies the rack")
 	verify(d.restart(home,2).contains("Roster") and d.refuge(home),"Stale restart receipt cannot be spent")
 	var kits:int=d.sealed(home)
 	var note:String=d.restart(home,1)
@@ -288,11 +297,14 @@ func exercise()->void:
 	await wait(6)
 	verify(w.book.page=="district" and w.book.rows.size()>=4,"District instrument")
 	await capture("watch-rack")
+	var previous:String=w.net.machines[near_press].status
+	w.net.machines[near_press].status="Output blocked"
 	w.book.change_tab(1)
 	await wait(4)
-	verify(w.book.rows.any(func(e):return e.id=="move/"+str(near_press)),"Assignment accessible from the watch")
+	verify(w.book.rows.any(func(e):return e.id=="move/"+str(near_press) and e.verb=="Assign" and "Collect the output" in e.description),"A blocked site explains the outlet separately from district assignment")
 	await capture("watch-sites")
 	w.book.close()
+	w.net.machines[near_press].status=previous
 	transfer_person()
 	shared_pressure()
 	finish()

@@ -57,7 +57,12 @@ static func populate(b)->void:
 			if not d.can_assign(site.id) or d.owner(site.id)!=id:continue
 			var closed:bool=site.id in w.net.held
 			var status:String=w.works.site_state(site.id)
-			b.row("move/"+str(site.id),w.works.site_name(site.id),"Refuge" if closed and d.refuge(id) else "Low oxygen" if closed else status,ASSIGN,"Assign","Mark site","%03d"%site.id,b.WARN if closed else b.TEXT)
+			var advice:=ASSIGN
+			if closed:
+				advice="Deliver kits to Hearth and restart the watch inside. Relief can run one supply line while the crew shelters." if d.refuge(id) else "Restore water and power to Hearth to replenish the oxygen supply. This equipment resumes when the air returns."
+			elif status=="Output blocked":
+				advice="Collect the output or clear the route to storage. Check the receiving machine for a full input. Assign changes which district operates this site."
+			b.row("move/"+str(site.id),w.works.site_name(site.id),"Refuge" if closed and d.refuge(id) else "Low oxygen" if closed else status,advice,"Assign","Mark site","%03d"%site.id,b.WARN if closed or status=="Output blocked" else b.TEXT)
 		if not b.rows and b.query=="":b.row("none","No local equipment","Automatic boundaries",ASSIGN,"")
 		return
 	if b.tab==2:
@@ -75,9 +80,14 @@ static func populate(b)->void:
 	var n:int=d.members(id).size()
 	var local:bool=d.console(id)
 	if d.refuge(id):
-		b.row("restart","Resume the watch","%d / %d kits in rack"%[d.sealed(id),n],
-			"Restore air, water and power. Open one sealed kit per resident at this console. The district stays in refuge until you confirm.",
-			"Use %d kit%s"%[n,"" if n==1 else "s"] if local else "Mark entrance","","",b.WARN,{"n":n,"at":local})
+		var needed:int=maxi(0,n-d.sealed(id))
+		var reason:String=d.restart_shortage(id)
+		var help:="At this console, spend one sealed kit per resident to resume work. Each resident gets 30 minutes."
+		if needed:
+			help=reason+". Use Transfer at the rack, belt kits into Hearth or open Relief to run one supply line."
+		elif reason!="":help=reason+". Inspect Air and water for the fault. Your kits stay sealed."
+		b.row("restart","Resume the watch","%d sealed   ·   Cost %d"%[d.sealed(id),n],help,
+			"Use %d kit%s"%[n,"" if n==1 else "s"] if local else "Mark entrance","Kit plan" if needed else "","",b.WARN,{"n":n,"at":local})
 	var stock:Dictionary=w.net.machines[id].stock
 	var text:=RACK
 	if d.migration_cover(id):
@@ -128,7 +138,12 @@ static func invoke(b,key:String,aux:bool)->void:
 		"invite":
 			b.child("orders")
 			b.change_tab(4-b.tab)
-		"restart":b.tip(d.restart(id,row.details.n))
+		"restart":
+			if aux:
+				var need:int=d.members(id).size()-d.sealed(id)
+				if need>0:b.child("plan",{"item":"life_kit","n":need})
+				else:b.tip("Kits already delivered")
+			else:b.tip(d.restart(id,row.details.n))
 		"close":b.tip(d.close_kit(id))
 		"post":
 			if d.roster.get(n)!=row.details.from:b.tip("Posting changed   ·   Review")

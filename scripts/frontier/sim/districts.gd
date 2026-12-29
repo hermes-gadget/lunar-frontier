@@ -204,12 +204,18 @@ func arrival(slot:int,preferred:int)->int:
 		if preferred!=id and requirements(slot,id)=="":return id
 	return 0
 
-func watch_ready()->bool:
-	if not transit.is_empty() or roster.size()!=w.career.crew:return false
+func watch_issue()->String:
+	if not transit.is_empty():return "Wait for the crew shuttle to arrive"
+	if roster.size()!=w.career.crew:return "Check specialist postings at Hearth"
 	for i in roster:
-		if requirements(i,roster[i],false)!="":return false
-		if not w.unlimited and duration(roster[i])<=0.:return false
-	return true
+		var id:int=roster[i]
+		var reason:=requirements(i,id,false)
+		if reason!="":return reason
+		if not w.unlimited and duration(id)<=0.:return "Deliver life-support kits to "+name(id)
+	return ""
+
+func watch_ready()->bool:
+	return watch_issue()==""
 
 func move_person(i:int,to:int)->String:
 	if i not in roster or i in transit:return "Check the current roster"
@@ -386,13 +392,19 @@ func close_kit(id:int)->String:
 	_sync(id)
 	return "Opened kits sent to recovery"
 
+func restart_shortage(id:int)->String:
+	var missing:=maxi(0,members(id).size()-sealed(id))
+	if missing:return "Bring %d more kit%s to restart"%[missing,"" if missing==1 else "s"]
+	if not w.hab.working(id) or not w.survival.usable(id):return "Restore air, power and water to restart"
+	return ""
+
 func restart(id:int,quote:int)->String:
 	if not console(id):return "Return to the home console"
 	if not refuge(id):return "No restart required"
 	var count:=members(id).size()
 	if count!=quote or count<=0:return "Roster changed   ·   Review the restart"
-	if not w.hab.working(id) or not w.survival.usable(id):return "Restore cabin air, power and water first"
-	if sealed(id)<count:return "Bring %d sealed kits to the supply rack"%count
+	var reason:=restart_shortage(id)
+	if reason!="":return reason
 	w.net.withdraw(id,"life_kit",count)
 	var h:=_entry(id)
 	h.credit=count*KIT

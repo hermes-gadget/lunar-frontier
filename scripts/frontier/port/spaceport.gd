@@ -277,9 +277,36 @@ func _launch_hold(id:int)->String:
 	return _clearance(id,_block(id))
 
 
+func crew_issue()->String:
+	if w.sandbox or not flights or w.career.crew<3 or not w.get("districts"):return ""
+	return w.districts.watch_issue()
+
+
+static func flight_seconds(number:int)->int:
+	return 106 if number==3 else 78
+
+
+func kit_warning()->String:
+	# Freight can still deliver during flight. Warn before authorisation,
+	# without holding an otherwise qualified continuous supply line.
+	if w.sandbox or flights!=2 or not w.get("districts"):return ""
+	var lowest:=INF
+	var home:=0
+	for id:int in w.districts.roster.values():
+		var left:float=w.districts.duration(id)
+		if left<lowest:
+			lowest=left
+			home=id
+	var duration:=flight_seconds(flights+1)
+	if not home or lowest>duration:return ""
+	return "%s has %d s of kits for a %d s flight. Top up the rack or keep the supply line running."%[w.districts.name(home),floori(lowest),duration]
+
+
 func _crew_hold()->String:
 	if not w.sandbox and flights>0:
 		if w.career.era<8:return "Complete Gateway qualification"
+		var issue:=crew_issue()
+		if issue!="":return issue
 		if w.career.crew<3 or not w.career.staff_ok:return "Restore life support for all three specialists"
 		if flights==2 and w.career.stable<300.:return "Crew supplied   ·   %d / 300 s continuous"%int(w.career.stable)
 	return ""
@@ -393,7 +420,7 @@ func step(dt:float)->void:
 		if not _film.advance(_voyage.seconds):
 			_abort()
 			w.report("Launch held","Orbital instruments unavailable. The shipment is secure.")
-		elif _voyage.seconds>=(106. if _voyage.number==3 else 78.):_finish()
+		elif _voyage.seconds>=flight_seconds(_voyage.number):_finish()
 		return
 	_clock+=dt
 	if _clock<1.:return
@@ -498,8 +525,9 @@ func populate(panel:Control)->void:
 	# controller is still on it. Require a fresh review before it can launch.
 	if hold!="":panel.context.review_hold=id
 	var review:bool=panel.context.get("review_hold",0)==id
+	var warning:=kit_warning() if hold=="" else ""
 	panel.row("launch","Launch Harrier","Cleared for flight" if hold=="" else hold,
-		purpose+" Watch from the ground, control room or orbit. Change views during flight or skip to the handover.",
+		purpose+" "+(warning if warning!="" else "Watch from the ground, control room or orbit. Change views during flight or skip to the handover."),
 		"Check hold" if hold!="" else "Review clearance" if review else "Launch","Flight checks","",panel.TEXT,
 		{"held":hold!="","review":review,"pad":id,"number":status.number,"ready":status.ready})
 	panel.row("auto","Automatic turnaround","Enabled" if m.automatic else "Disabled",
@@ -527,7 +555,10 @@ func populate(panel:Control)->void:
 		if w.career.era>=9:
 			service="Watch complete   ·   %d / 3 crew"%w.career.crew
 			note="Mars service certified. Keep all three specialists supplied for future contract launches."
-		if active and (w.career.crew<3 or not w.career.staff_ok):service="Restore crew support   ·   %d / 3 crew"%w.career.crew
+		if active and (w.career.crew<3 or not w.career.staff_ok or crew_issue()!=""):
+			service="Restore crew support   ·   %d / 3 crew"%w.career.crew
+			note=Desk.crew_advice(self)
+		elif warning!="":note=warning
 		panel.row("crew","Crew service",service,note,"Crew quarters")
 
 

@@ -60,6 +60,12 @@ class Fixture extends Node3D:
 class DistrictYard extends Fixture:
 	var districts:=preload("res://scripts/frontier/sim/districts.gd").new()
 	var hab=self
+	var survival=self
+	var valve_open:=true
+	var grace:=0.
+	func proven(id:int)->bool:return id==11
+	func usable(id:int)->bool:return id==11 and valve_open
+	func working(id:int)->bool:return id==11
 	var sites:={}
 	var pieces:={}
 	var revision:=0
@@ -186,11 +192,18 @@ func run()->void:
 	w.shelter([])
 	await process_frame
 	w.career.era=8
+	# The flight director checks actual postings even between career polls.
+	w.districts.roster={0:11,1:11,2:11}
+	w.career.housing={"by_home":{11:{"bunk":11,"mess":11,"clinic":13,"lab":14,"greenhouse":15}}}
+	w.net.machines[11].stock.life_kit=3
 	port.manifests[1].loading=true
 	port.step(24.)
 	check(not port.loaded(),"Repeat requires automatic turnaround")
 	port.manifests[1].automatic=true
 	port.step(24.)
+	w.valve_open=false
+	check(port.launch(1).contains("Restore water and power at Hearth 011") and port.loaded() and not port.in_flight(),"Live valve state blocks launch without consuming the paid load")
+	w.valve_open=true
 	check(port.launch(1)=="","Service launch")
 	port.skip()
 	await process_frame

@@ -165,7 +165,7 @@ Use **Orders → Landing site** to inspect a location before you pay. The projec
 3. Open the outer hatch and walk into the middle of the lock. Cycle again, wait for the inner door and step into the cabin. Your suit comes off in breathable space. Cabin gas pressurises the rooms. Refilling your tank takes a separate water and electricity supply.
 4. Run a water hose from a powered station outlet to the Hearth inlet. Allow one insulated harness for every started 24 m. Check the rise and use the indicated flow direction. If you split the line, adjust the valves at the source.
 5. Wire the equipment to a generating circuit and charge a reserve bank. **Life support → Respawn test** shows the current blocker and two automatic checks. Keep the cabin sealed, breathable and supplied with water. Supply 60 consecutive seconds of generation and then 60 seconds on a charged bank. The test isolates the life-support load, so you can leave the rest of the grid connected.
-6. Enter your proven home to complete First Breath. The suit dock fills automatically inside Hearth. Electrolysis draws 1.5 kW as it replenishes the gas store. Compression adds 0.5 kW while filling your tank. Check the live demand before putting more machines on the same array.
+6. Walk through the inner hatch into a breathable cabin. First Breath needs both a cabin visit and a proven home. Do them in either order. Moving your base keeps credit for your first visit. The suit dock fills automatically inside Hearth. Electrolysis draws 1.5 kW as it replenishes the gas store. Compression adds 0.5 kW while filling your tank. Check the live demand before putting more machines on the same array.
 
 Dismantling a paid Hearth can refill one cartridge if at least 300 units remain inside it. Air already sent into extensions stays there. Check the vent warning before you remove a home. Unlimited-material builds return no cartridge.
 
@@ -191,7 +191,7 @@ Run power leads to the miner, press and depot. Run a belt from the miner outlet 
 
 Foundations counts extraction, **12 machine-made frames** and at least one belt arrival at storage separately. You can ship those same frames. Make eight tiles from basalt in your suit or at a press. Both basalt and the older iron process remain available at the press.
 
-Review the shipment at Hearth or a construction depot. Adjust quantities or exclude a source. Confirm to hand over the selected stock. Partial deliveries stay credited. Later orders let you expand each finished part into ingredients and machines. The plan counts shared stock once and distinguishes incoming parcels from stock you can spend now. Confirm actual jobs at each machine.
+Orders shows tiles held in your pack. Within 13 m of Hearth or a construction depot it shows what is available at that desk against the remaining order. **Shipped** counts only confirmed deliveries. Use **Mark** to find a handover or **Review** at the desk. Adjust quantities or exclude a source. Confirm to hand over the selected stock. Partial deliveries stay credited. Later orders let you expand each finished part into ingredients and machines. The plan counts shared stock once and distinguishes incoming parcels from stock you can spend now. Confirm actual jobs at each machine.
 
 ## Work through ridge shadow
 
@@ -598,7 +598,7 @@ Build a Harrier pad on level ground with a clear sky. Keep the integration hall,
 
 Check the pad temperature and forecast on **Orders → Tools → Spaceport**. A thermal trip at 90 °C stops ground service. It resets automatically below 45 °C. Fit a powered radiator on the same grid if the sustained temperature is too high.
 
-Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. The final five-minute crew watch starts when all Gateway objectives are complete. Keep the three crew supplied until departure.
+Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. The final five-minute crew watch starts when all Gateway objectives are complete. Keep the three crew supplied until departure. The launch desk checks each posting, its rooms and live utilities again when you give clearance. The final flight takes 106 seconds. A short kit reserve gives a warning. Refill the indicated rack or keep freight delivering while you watch the flight.
 
 For a close view of the docking collar, choose **Director** on approach. The ground and control-room feeds keep an orbital link open while Harrier is out of sight. Watch both propellant counters. Flight 03 ends over your settlement. Later flights supply a new carrier.
 

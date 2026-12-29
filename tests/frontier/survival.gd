@@ -99,8 +99,28 @@ func migration()->void:
 	verify(s.home_status(refuge).contains(life.note),"A stalled qualification reports the missing supply")
 	life.note="Testing reserve bank"
 	verify(s.home_status(refuge).contains("Bank  0 / 60 s"),"Resume bank progress when the supply returns")
+	# Prove a migrated home between scheduled checkpoints. A crash or a
+	# quit without saving must leave previous unproven copies recoverable.
+	var earlier:={"survival":s.snapshot()}
+	s.active_time(9.)
+	life.seconds=120.
+	s.supplied({refuge:1.})
+	verify(s.protected_home and s.home==refuge and s.grace==0.,"Proof replaces the active branch's countdown")
+	var proof:={"survival":s.snapshot()}
+	s.checkpoint()
+	s.restore(old)
+	verify(not s.protected_home and s.grace==3570. and s.can_return(),"Unwritten proof preserves the old slot's earned balance")
+	s.active_time(17.25)
+	s.checkpoint()
+	s.restore(proof)
+	s.checkpoint()
+	verify(s.protected_home and s.can_return() and s.grace==0.,"Loading the proven branch uses its home")
+	s.restore(earlier)
+	verify(s.grace==3552.75 and not s.protected_home,"The first converted copy shares only time spent before proof")
 	w.works._erase(refuge)
 	s.active_time(3579.)
+	s.restore(old)
+	verify(not s.can_return() and s.grace==0.,"A genuinely exhausted migration clock stays exhausted")
 	verify(w.visor.cargo_groups().is_empty(),"Distant ration cases stay on the map instead of crowding the landing visor")
 	var store:Dictionary=w.caches.values()[0]
 	var before:Vector3=store.pos
@@ -118,6 +138,13 @@ func migration()->void:
 		var bad:=initial.duplicate(true)
 		bad.survival.run=id
 		verify(not Manifest.valid(bad),"Reject invalid expedition identity "+id)
+	for id in ["1",-1,2,1.5]:
+		var bad:=initial.duplicate(true)
+		bad.survival.station=id
+		verify(not Manifest.valid(bad),"Reject a malformed or unavailable valve ID")
+	initial.survival.erase("station")
+	s.restore(initial)
+	verify(Manifest.valid(initial) and s.station==0,"An older save starts with an unattached hose")
 	verify(s.run_id==initial.survival.run and not s.can_return(),"Return to fresh unproven save")
 
 func station_fixture()->void:
@@ -137,7 +164,10 @@ func station_fixture()->void:
 	w.actor.warp(w.net_view.valve_at(id)+Vector3.BACK)
 	s.connect_suit(id)
 	if not verify(s.station==id,"Attach to the actual valve"):return
+	var attached:Dictionary={"survival":s.snapshot()}
+	s.restore(attached)
 	s.refresh_hose()
+	verify(s.station==id,"Restore a connected hose at an accessible valve")
 	s.prepare({},true)
 	w.net.step(7.)
 	s.supplied({})
@@ -147,10 +177,14 @@ func station_fixture()->void:
 	verify(s.station==0 and p.reserve==315.,"Detach retains partial fill")
 	s.connect_suit(id)
 	w.actor.warp(site.pos+Vector3.BACK*9.)
+	s.restore(attached)
 	s.refresh_hose()
 	verify(s.station==0,"Hose does not reach remote pilot")
 	w.actor.warp(w.net_view.valve_at(id)+Vector3.BACK)
 	m.enabled=false
+	s.restore(attached)
+	s.prepare({},true)
+	verify(not s.station and not s.source,"A disabled valve cannot provide a refill after load")
 	s.connect_suit(id)
 	verify(not s.station,"Isolated valve cannot stop suffocation")
 	m.enabled=true

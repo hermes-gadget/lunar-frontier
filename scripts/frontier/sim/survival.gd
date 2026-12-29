@@ -31,7 +31,8 @@ func setup(owner:Node)->void:
 	run_id=Run.fresh()
 
 func snapshot()->Dictionary:
-	return {"run":run_id,"home":home,"protected":protected_home,"grace":grace,
+	var valve:=station if station and w.net.machines.has(station) else 0
+	return {"run":run_id,"home":home,"station":valve,"protected":protected_home,"grace":grace,
 		"converted":converted,"last_harm":last_harm}
 
 func restore(data:Dictionary)->void:
@@ -43,13 +44,16 @@ func restore(data:Dictionary)->void:
 	last_harm=str(record.get("last_harm","")).left(64)
 	grace=Run.remaining(run_id,record.get("grace",Run.GRACE)) if converted and not protected_home else 0.
 	_checkpoint=grace
-	station=0
+	# Restore precedes the terrain, equipment and actor. The scene rechecks
+	# reach after installation, before the first life-support dispatch.
+	station=record.get("station",0)
+	_last_station=0
 	source=0
 	_terminal=false
 	_driving=false
 
 func checkpoint()->void:
-	if converted and _checkpoint!=grace:
+	if converted and not protected_home and _checkpoint!=grace:
 		if Run.checkpoint(run_id,grace):_checkpoint=grace
 
 func select_project(kind:String)->void:
@@ -178,6 +182,22 @@ func suit_dock()->int:
 	if w.hab.pieces.get(zone,{}).get("kind")=="hearth":return zone
 	return 0
 
+func stow_note()->String:
+	# Breathable cabin gas and a functioning suit refill are separate supplies.
+	if w.unlimited:return "Suit stowed"
+	var id:=suit_dock()
+	if not id or id not in w.net.machines:return "Suit stowed   ·   Battery charging"
+	var m:Dictionary=w.net.machines[id]
+	if m.get("site_kind","")!="hearth":return "Suit stowed"
+	if w.pilot.reserve>=w.pilot.capacity()-.01:return "Suit stowed   ·   Tank full"
+	var gauge:Dictionary=w.net.life_reading(id)
+	var dry:bool=gauge.oxygen<=0. and gauge.water<=0.
+	if not m.enabled or m.tripped:return "Suit stowed   ·   Refill dock offline"
+	if not m.powered:
+		return "Suit stowed   ·   Refill needs water and power" if dry else "Suit stowed   ·   Refill needs power"
+	if dry:return "Suit stowed   ·   Refill needs water"
+	return "Suit stowed   ·   Oxygen dock connected"
+
 func prepare(demand:Dictionary,allow_suit:bool)->void:
 	if station and not at_valve(station):disconnect_suit()
 	source=suit_dock() if allow_suit else 0
@@ -193,10 +213,12 @@ func supplied(demand:Dictionary)->void:
 		if w.hab.pieces[id].kind!="hearth":continue
 		if not proven(id):continue
 		if not protected_home:
+			# Proof belongs to this branch. Flush only the active time already
+			# spent, so older saves keep their balance even if we quit unsaved.
+			checkpoint()
 			protected_home=true
 			home=id
 			grace=0.
-			checkpoint()
 			w._halt("Home proven")
 			w.report("Hearth proven","Respawn available   ·   Home %03d"%id)
 			w.milestone.emit("home_proven")

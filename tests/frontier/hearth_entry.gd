@@ -69,6 +69,7 @@ func exercise():
 	await wait(120)
 	verify(w.hab.zone_at(w.actor.position)==id and w.actor.comfortable,"Stow in actual cabin")
 	verify(w.career.era==0 and w.career.counts.get("cabin_entered",0)>0,"Crossing is recorded. Air and power are still unproven.")
+	verify("Refill needs water" in w.survival.stow_note(),"A breathable cabin must not promise a refill at a dry dock")
 	# The plant fixtures cover the electrical and water supply. Supply the
 	# completed qualification here to isolate the cabin and console gates.
 	w.survival.protected_home=true

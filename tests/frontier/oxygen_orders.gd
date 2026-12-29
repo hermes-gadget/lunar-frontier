@@ -90,6 +90,7 @@ func _services()->void:
 	for key in labels:
 		var area:=find_box("row/"+key)
 		verify(area.size.y>=40. and Rect2(Vector2.ZERO,b.span).encloses(area),"Compact service row "+key)
+	verify(b.rows.any(func(e):return e.id=="proof" and e.name=="Respawn test" and e.readout=="After seal"),"The pressure seal has no two-minute proof countdown")
 	if not await _activate("row/proof"):return
 	verify(b.page=="life" and b.context.get("id")==id and b.current().id=="home","Inspect the right Hearth qualification remotely")
 	await tap(KEY_ESCAPE)
@@ -117,12 +118,39 @@ func _services()->void:
 	var latest:Dictionary=w.works.service_cost(id,station)
 	verify(not is_same(estimate,latest) and latest.wire>=3,"Estimate all three power branches · "+str(latest))
 	verify(not w.net.links,"Reviewing the estimate connects no lines")
+	var old_stage:int=w.hab.seal_stage(id)
+	var original:Dictionary=w.net.machines[id].life.duplicate(true)
+	w.hab.set_stage(id,4)
+	b.open("desk")
+	for pair in [[0.,"Pending"],[23.5,"23 / 60 s"],[60.,"Bank 0 / 60 s"],[98.6,"Bank 38 / 60 s"],[120.,"Passed"]]:
+		w.net.machines[id].life.seconds=pair[0]
+		b.rebuild()
+		verify(b.rows.any(func(e):return e.id=="proof" and e.readout==pair[1]),"Separate generation and bank readings at "+str(pair[0]))
+	b.close()
+	w.net.machines[id].life=original
+	w.hab.set_stage(id,old_stage)
 	for path in [["proof",0,"life","water"],["proof",1,"life","power"],["proof",2,"life","home"],["shade",1,"shift","1"],["gear",0,"inventory","gas"],["gear",2,"inventory","health"]]:
 		b.open("desk")
 		b.Manual.article(b,path[0],path[1])
 		await pad(JOY_BUTTON_X)
 		verify(b.page==path[2] and b.current().get("id")==path[3],"Manual opens "+path[2]+" / "+path[3])
 		b.close()
+	# Save on the final tenth of a second before a zero-air casualty, with
+	# the hand pump already connected and its next dispatch due.
+	w.set_physics_process(false)
+	w.actor.warp(w.net_view.valve_at(station)+Vector3.FORWARD*1.9)
+	w.pilot.reserve=0.
+	w.pilot.health=100./600.
+	w.net._pending=.4
+	w._sim_dt=.09
+	w.survival.connect_suit(station)
+	if not verify(w.survival.station==station and shell._save("quick",true),"Save a connected station at the suffocation boundary"):return
+	await shell._load("quick")
+	if not verify(shell.world!=w and is_instance_valid(shell.world),"Cold restore the live valve"):return
+	w=shell.world
+	await wait(4)
+	if not verify(is_instance_valid(w),"Restored hose prevents an unearned fatality"):return
+	verify(w.survival.station==station and w.pilot.reserve>=22. and w.pilot.health>0.,"First dispatch after reload supplies oxygen before health loss")
 
 func exercise()->void:
 	RenderingServer.render_loop_enabled=false

@@ -112,7 +112,7 @@ static func populate(port,b,id:int)->void:
 		var crew=port.w.career
 		var service:="%d / 3 on station"%crew.crew
 		if port.flights==2:service+="    ·    %d / 300 s"%mini(300,int(crew.stable))
-		var timed:bool=port.flights==2 and crew.era>=8 and crew.staff_ok and crew.crew>=3 and crew.stable<300.
+		var timed:bool=port.flights==2 and crew.era>=8 and crew.staff_ok and crew.crew>=3 and crew.stable<300. and port.crew_issue()==""
 		_check(b,"crew","Crew clearance",fault=="",service,port.Desk.crew_advice(port),
 			"Service watch" if timed else "Crew quarters",{"icon":"crew","timed":timed},"Crew quarters" if timed else "")
 	if port.in_flight():

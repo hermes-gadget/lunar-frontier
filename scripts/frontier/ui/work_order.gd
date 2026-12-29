@@ -99,15 +99,23 @@ static func _first_project(b)->void:
 		b.row("next/"+other,Job.PROJECT_NAMES[other],"Shelter and a respawn point" if not home else "Water and suit oxygen","","Parts","","",b.TEXT,{"machine":other})
 	if station and (selected=="oxy_station" or not home):
 		b.row("valve","Refill your suit","Use the station valve to connect","","Mark valve","","",b.TEXT,{"site":station})
+	var pending:bool=home!=0 and w.hab.seal_stage(home)<4
 	if home:
-		var pending:bool=w.hab.seal_stage(home)<4
 		b.row("ramp","Hearth H01","Fit the pressure kit" if pending else "Cycle the lock to enter","","Mark ramp","","",b.TEXT,{"site":home,"pending":pending})
 		if pending and selected=="hearth":b.row("seal_guide","First air","Liner, regulator and pressure test","","Guide")
 	if not (home and station):return
 	var step:Dictionary=w.survival.home_step(home)
-	var test:String=["Waiting for service","Generating oxygen","Testing battery","Respawn available"][step.stage]
-	if step.stage==2 and step.note!="Testing reserve bank":test="Bank test paused"
-	b.row("proof",test,step.note,"","Inspect","","%d / 120 s"%floori(step.seconds),b.OKAY if step.proven else b.WARN,{"site":home,"done":step.proven})
+	var test:String=["Waiting for service","Testing generation","Testing battery","Respawn available"][step.stage]
+	var progress:="Passed" if step.proven else "Pending"
+	if pending:
+		test="Respawn test"
+		progress="After seal"
+	elif step.stage==1:
+		progress="%d / 60 s"%floori(step.seconds)
+	elif step.stage==2:
+		if step.note!="Testing reserve bank":test="Bank test paused"
+		progress="Bank %d / 60 s"%(floori(step.seconds)-60)
+	b.row("proof",test,step.note,"","Inspect","",progress,b.OKAY if step.proven else b.WARN,{"site":home,"done":step.proven,"pending":pending})
 	if step.proven:return
 	for key in ["solar","battery"]:
 		var installed:bool=w.works.count(key)>0
@@ -123,6 +131,17 @@ static func _first_project(b)->void:
 		var need:int=estimate[part]
 		var display:="%d / ~%d"%[have,need] if need>0 else "%d held"%have
 		b.row("part/"+part,w.item(part),"Check the projection for final cost","","Recipe","",display,b.OKAY if need>0 and have>=need else b.TEXT,{"part":part,"quote":need})
+
+# Quote the actual handover desk. A depot can receive twelve frames
+# while the order still has zero shipments, and both counts are useful.
+static func foundations_stock(w:Node)->Dictionary:
+	var q:Dictionary=w.career.handover(w)
+	var due:int=q.due.get("tiles",0)
+	var local:int=mini(due,q.available.get("tiles",0))
+	var ready:bool=q.near and not q.due.is_empty() and q.missing.is_empty()
+	var status:="Ready" if ready else "Partial" if not q.giving.is_empty() else ""
+	var stock:="Shipped" if due==0 else "%d / %d %s"%[local,due,"here" if q.near else "held"]
+	return {"tiles":stock,"done":local==due,"ready":ready,"status":status,"verb":"Mark" if q.id and not q.near else "Review"}
 
 static func populate(b)->void:
 	var w:Node=b.w
@@ -141,8 +160,9 @@ static func populate(b)->void:
 			var names:={"digger":"1 iron / 9 s","press":"1 frame / 18 s","depot":"Receive frames by belt","solar":"4.6 kW peak"}
 			b.row("line/"+key,w.works.cards[key].name,names[key] if not state.count else state.status,"","Build","","",b.OKAY,{"machine":key,"state":state})
 		b.row("links","Connect the line","Power and directional belts","","Connect")
-		b.row("basalt","Sintered tiles","Suit uses basalt. Press takes basalt or iron.","","Suit recipe","","%d / 8"%w.career.deliveries.get("tiles",0))
-		b.row("handover","Foundations shipment","Hearth or construction depot","","Review")
+		var stock:=foundations_stock(w)
+		b.row("basalt","Sintered tiles","Suit uses basalt. Press takes basalt or iron.","","Suit recipe","",stock.tiles,b.TEXT,{"done":stock.done})
+		b.row("handover","Foundations shipment","Confirm at Hearth or a depot","",stock.verb,"",stock.status,b.TEXT,{"done":stock.ready})
 		if not fault or not fault.panel:
 			b.row("shift","Shift clock","View sunlight and advance time","","Forecast")
 	else:
@@ -181,10 +201,11 @@ static func focus_job(b)->void:
 		else:want="proof"
 	elif not w.sandbox and w.career.era==1:
 		if w.job_design in Job.LINE:want="line/"+w.job_design
+		elif w.career.counts.get("stored",0)>0 and b.rows.any(func(e):return e.id=="handover" and e.details.get("done",false)):want="handover"
 		elif not b.rows.is_empty() and b.rows[0].id=="supply":want="supply"
 		elif w.career.outstanding().is_empty():want="orders"
 		elif w.career.counts.get("stored",0)>0:
-			want="basalt" if w.career.outstanding().get("tiles",0)>w.works.available(w.actor.position).get("tiles",0) else "handover"
+			want="handover" if b.rows.any(func(e):return e.id=="basalt" and e.details.get("done",false)) else "basalt"
 	for i in b.rows.size():
 		if b.rows[i].id==want:b.choose(i);break
 
@@ -430,7 +451,12 @@ static func _intro(b,r:Rect2)->void:
 			"proof":
 				preview="hearth"
 				title=selected.name
-				advice=selected.note+"\nThe test runs automatically for 60 s on generation, then 60 s on stored power."
+				if selected.details.pending:
+					advice="Seal the cabin at the ramp first. The separate respawn test starts once Hearth has water and power."
+				elif selected.details.done:
+					advice="This home passed both checks. Keep water and power connected for recovery here."
+				else:
+					advice=selected.note+"\nThe test runs automatically for 60 s on generation, then 60 s on stored power."
 	var art_top:=y+28.
 	var batch:=_batch_part(w)
 	if batch!="":
@@ -522,16 +548,20 @@ static func _line(b,r:Rect2)->void:
 		y+=minf(r.size.y*.05,(r.size.y*.75-300.)/5.+5.)
 	var info:="Connect power, then belt iron into the press and frames into the depot."
 	if trace.get("digger",0) and not trace.get("depot",0):info="Iron feed connected. Run a belt from the press output to a depot input."
-	if made>0 and w.career.counts.get("stored",0)>0:info="One basalt makes two tiles in your suit or press. A press can also use iron."
+	var selected:String=b.current().id
+	var shipping:bool=selected=="handover" or (made>0 and w.career.counts.get("stored",0)>0 and selected!="basalt")
+	if selected=="basalt":info="One basalt makes two tiles in your suit or press. A press can also use iron."
+	elif shipping:info="Production fills storage. Review and confirm the shipment at Hearth or a depot."
 	var fault:=FirstLine.outage(w.net,trace)
-	if fault and b.current().id in ["supply","links","line/solar","line/"+fault.machine]:
-		info=fault.info
+	var show_fault:bool=not fault.is_empty() and selected in ["supply","links","line/solar","line/"+fault.machine]
+	if show_fault:info=fault.info
 	var remaining:=r.end.y-y-17.
 	var lines:PackedStringArray=b.wrap_text(info,23,width)
 	if lines.size()*28.>remaining:
 		var compact:="Power first. Belt iron to the press and frames to storage."
-		if made>0 and w.career.counts.get("stored",0)>0:compact="Use basalt in either tool, or iron in a press."
-		if fault:compact="Use a power lead to join the separate grids." if fault.cable else fault.label
+		if selected=="basalt":compact="Use basalt in either tool, or iron in a press."
+		elif shipping:compact="Confirm the shipment at Hearth or a depot."
+		if show_fault:compact="Use a power lead to join the separate grids." if fault.cable else fault.label
 		info=compact
 	b.paragraph(Vector2(x,y+11.),info,23,width,STEEL,null,1.2)
 

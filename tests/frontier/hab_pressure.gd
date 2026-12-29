@@ -26,6 +26,9 @@ func _initialize()->void:
 	var against_outer:=centre+Vector3.FORWARD*2.05
 	var closed:Dictionary=h.lock_control(1,against_outer)
 	check(closed.enabled and closed.message=="Open outer hatch","Can request entry pressed against a closed hatch")
+	for side in [-1.,1.]:
+		var rail:Dictionary=h.lock_control(1,against_outer+Vector3.RIGHT*1.6*side)
+		check(rail.get("ramp",false) and not rail.enabled,"Guide the approach before offering to open a hatch from behind the rail")
 	h.interact(1,h.entry(1))
 	h.tick(1)
 	check(h.state[1].outer>.95 and not h.breathable(centre),"outer opens")

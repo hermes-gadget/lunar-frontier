@@ -574,9 +574,9 @@ func lock_control(id:int,feet:Vector3)->Dictionary:
 	var s:Dictionary=state[id]
 	var local:=_local(p,feet)
 	var dz:float=local.z+(6.8 if p.kind=="hearth" else 0.)
-	# The rail runs alongside the open landing. From the ground beside
-	# it the outer hatch may be in reach but there is no walkable path.
-	if p.kind=="hearth" and dz< -1.65 and absf(local.x)>1.05 and s.outer>=.999 and s.target!=1:
+	# Guide an approach from outside the rail before offering to open the
+	# hatch. Waiting for the door to open leaves the visitor behind a rail.
+	if p.kind=="hearth" and dz< -1.65 and absf(local.x)>1.05:
 		return {"message":"Use the foot of the ramp","enabled":false,"ramp":true}
 	var threshold:=1.65 if p.kind=="hearth" else 1.85
 	var note:=""

@@ -239,6 +239,10 @@ func districts()->void:
 	d._alarm(home,3)
 	var text:=await frame()
 	verify("Hearth" in text and "restart" in text,"Shelter identifies the affected home and restart action")
+	verify("Bring 1 more kit" in text,"Shelter names the exact shortage")
+	w.net.machines[home].stock.life_kit=1
+	verify("Restore air, power and water" in await frame(),"A stocked, unproven cabin asks for utilities instead of more kits")
+	w.net.machines[home].stock.erase("life_kit")
 	w.survival.protected_home=false
 	w.survival.grace=115.
 	w.pilot.reserve=0.

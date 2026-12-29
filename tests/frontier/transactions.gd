@@ -193,6 +193,21 @@ func remote_site()->void:
 
 func receipts(desk:Dictionary,second:Dictionary)->void:
 	w.sandbox=false
+	var sheet=preload("res://scripts/frontier/ui/work_order.gd")
+	w.career.era=1
+	desk.stock={"frame":12}
+	w.pilot.cargo={"tiles":8}
+	w.actor.position=desk.pos+Vector3.BACK*13.1
+	var stock:Dictionary=sheet.foundations_stock(w)
+	verify(stock.tiles=="8 / 8 held" and stock.verb=="Mark" and not stock.ready,"No off-site depot credit")
+	w.actor.position=desk.pos
+	stock=sheet.foundations_stock(w)
+	verify(stock.tiles=="8 / 8 here" and stock.verb=="Review" and stock.ready and w.career.deliveries.is_empty(),"Loaded at the desk does not mean shipped")
+	w.career.deliveries={"tiles":4}
+	w.pilot.cargo={"tiles":2}
+	stock=sheet.foundations_stock(w)
+	verify(stock.tiles=="2 / 4 here" and stock.status=="Partial" and not stock.done,"Only outstanding tiles count at the desk")
+	w.career.deliveries.clear()
 	w.career.era=4
 	w.pilot.cargo={"controller":2,"shield":1}
 	desk.stock={"controller":3}

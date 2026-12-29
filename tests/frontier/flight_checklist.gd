@@ -4,7 +4,16 @@ extends "res://tests/frontier/port.gd"
 const Ledger:=preload("res://scripts/frontier/ui/ledger.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
 
+class LiveWatch extends RefCounted:
+	var roster:={0:6,1:6,2:9}
+	var issue:=""
+	func watch_issue()->String:return issue
+	func duration(id:int)->float:return 20. if id==6 else 480.
+	func name(id:int)->String:return "Hearth %03d"%id
+	func hold(_id:int)->String:return ""
+
 class Base extends Fixture:
+	var districts:LiveWatch
 	var survey:={"landings":[]}
 	var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
 	var sites:={}
@@ -120,6 +129,12 @@ func _missions(w:Base,b:Book)->void:
 	check(b.current().id=="crew" and b.pick("crew") and b.current().details.goal=="crew","Link the remaining countdown to a bounded watch")
 	w.career.stable=300.
 	check(b.pick("watch") and not p.in_flight() and b.current().details.goal=="ready","Recheck a stale countdown without authorising flight")
+	w.districts=LiveWatch.new()
+	check(p.flight_status(1).ready and "20 s of kits for a 106 s flight" in p.Desk.clearance(p,1),"Warn about the first rack to run out while allowing live freight")
+	w.districts.issue="Restore water and power at Hearth 006"
+	check(not p.flight_status(1).ready and p.launch(1)==w.districts.issue and not p.in_flight(),"Check live services just before launch, even between career polls")
+	check(p.Desk.crew_advice(p)==w.districts.issue and p.loaded(1),"Show the actual crew fault and keep all paid cargo")
+	w.districts=null
 	check(p.launch(1)=="","Third flight cleared")
 	w.elapsed+=106.
 	p.skip()

@@ -219,6 +219,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	hab_view.setup(hab,net,works.sites,geo)
 	net_view.setup(net,quality)
 	net_view.refresh(camera.position)
+	if survival.station:survival.refresh_hose()
 	visor.order=career.name_for()
 	# A fresh start has no restored hint: derive the opening task now.
 	career.refresh(self)
@@ -1260,7 +1261,7 @@ func _simulate(dt:float,suit:=true)->void:
 				thrust=false
 				flight_pack.reset()
 				if pilot.pin.get("name")=="Hearth · airlock":pilot.pin={}
-				report("Breathable","Suit stowed   ·   "+("Oxygen dock connected" if survival.source else "Battery charging"))
+				report("Breathable",survival.stow_note())
 			else:report("EVA","Suit sealed")
 		if safe:
 			var rest:=dt*hab.recovery_rate(actor.position)
