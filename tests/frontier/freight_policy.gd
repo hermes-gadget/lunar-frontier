@@ -238,7 +238,7 @@ func _busy_yard()->void:
 		for j in 3:expect(n.wire(line+j,"power",id,id+1+j)=="","Power the loaded yard")
 		expect(n.wire(line+3,"belt",id+1,id+2,"wire")=="" and n.wire(line+4,"belt",id+2,id+3,"wire")=="","Two-hop workshop")
 		expect(n.set_program(id+1,[{"recipe":"wire","sensor":id+2,"low":1,"high":5}],8,true)=="","Watch the local depot")
-		expect(n.enqueue(id+3,"coil",2,8,true)=="" and n.deposit(id+2,"wire",1)==1,"Independent finite demand")
+		expect(n.enqueue(id+3,"coil",5,8,true)=="" and n.deposit(id+2,"wire",5)==5,"Independent finite demand")
 	# Count actual manifest reads independently of host speed. Keep the
 	# laden Tern stationary while timing just the industrial grid ticks.
 	var calls:=[0]
@@ -253,9 +253,11 @@ func _busy_yard()->void:
 	expect(n.machines[8].stock=={"alloy":1} and not n.machines[8].batch,"The connected sensor still sees its five-wire manifest")
 	calls[0]=0
 	started=Time.get_ticks_usec()
-	for i in steps:w.works.workshop_stock(n.machines[202].pos)
+	var local:Dictionary
+	for i in steps:local=w.works.workshop_stock(n.machines[202].pos)
 	var planning:=Time.get_ticks_usec()-started
 	expect(calls[0]==steps,"One manifest projection per entire workshop quote")
+	expect(local.committed.get("wire",0)>0 and not local.forecast.has("wire"),"Only reachable jobs receive the local depot's stock")
 	print("SUPPLY SCALE ",n.machines.size()," sites · ",n.links.size()," links · 17 rules · ",steps," samples · ",elapsed/float(steps)," µs/grid tick, ",planning/float(steps)," µs/quote")
 	n.freight_claims=d._reservations
 

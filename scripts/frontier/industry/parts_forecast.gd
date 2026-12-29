@@ -9,7 +9,7 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 	var stores:Dictionary=w.works.available(pos)
 	var q:={"stores":stores,"buffers":{},"cases":{},"free":{},"inbound":{},"arriving":{},
 		"committed":{},"pending":{},"held":{},"future":{},"awaiting":{},"ready":{}}
-	var depots:={}
+	var near:={}
 	var queued:=false
 	var freight:Dictionary=net.freight_bookings()
 	for c in w.caches.values():
@@ -17,6 +17,7 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 	for m in net.machines.values():
 		if m.jobs:queued=true
 		if m.kind=="consumer" or m.pos.distance_squared_to(pos)>Supply.RADIUS*Supply.RADIUS:continue
+		near[m.id]=true
 		if usable(w,m):
 			q.ready[m.kind]=true
 			if m.kind=="depot":_linked_drives(w,m.id,q.ready)
@@ -24,9 +25,7 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 		Supply.add(inbound,freight.get(m.id,{}))
 		Supply.add(q.inbound,inbound)
 		var buffer:Dictionary=m.stock.duplicate()
-		if m.kind=="depot":
-			for key in m.stock:depots.get_or_add(key,{})[m.id]=m.stock[key]
-			buffer.clear()
+		if m.kind=="depot":buffer.clear()
 		if m.jobs:
 			var promised:={}
 			var needed:Dictionary=net._queue_cost(m,promised)
@@ -41,17 +40,10 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 			if not net.queue_missing(m.id):Supply.add(q.pending,promised)
 		Supply.add(q.held,buffer)
 		Supply.add(q.arriving,inbound)
-	# The same downstream job may be reachable through multiple depot
-	# paths. Quote withdrawing all those depots together, once per item.
+	# Reserve the routed share of each local outlet, depot and incoming
+	# parcel before making any of those units available for a second job.
 	q.free=stores.duplicate()
-	if queued:
-		for key in depots:
-			var sinks:={}
-			for id in depots[key]:sinks.merge(Budget._orders(net,id,key))
-			if not sinks:continue
-			var reserved:=Budget._uncovered(net,key,sinks,depots[key])
-			reserved=net.take(q.free,key,reserved)
-			if reserved:q.committed[key]=int(q.committed.get(key,0))+reserved
+	if queued:Budget.reserve(net,near,freight,q)
 	q.immediate=q.free.duplicate()
 	Supply.add(q.free,q.held)
 	Supply.add(q.free,q.cases)

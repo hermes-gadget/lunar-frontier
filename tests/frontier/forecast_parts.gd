@@ -105,6 +105,81 @@ func shared_workshop(depot:int,press:int,cell:int,feed:Dictionary)->void:
 	verify(not works.workshop_stock(b.pos).ready.has("press"),"Heat trips disable linked methods too")
 	a.tripped=false
 	verify(not works.workshop_stock(b.pos+Vector3.RIGHT*13.).ready.has("press"),"Stand beyond the depot and only local methods remain")
+	relay_claims(press,depot,cell,return_id,feed.id)
+
+func _wire_reading(label:String,committed:int,spare:int)->void:
+	var before:=current()
+	var q:Dictionary=works.workshop_stock(foundation)
+	var quote:=price({"item":"wire","n":1})
+	print("RELAY ",label," · committed ",q.committed.get("wire",0)," · spare ",q.forecast.get("wire",0)," · inbound ",q.inbound.get("wire",0))
+	verify(q.committed.get("wire",0)==committed and q.forecast.get("wire",0)==spare,"No duplicate wire · "+label)
+	verify(quote.tree.wire.required==int(spare==0),"Order tree uses only spare wire · "+label)
+	verify(before==current(),"No charge or job change · "+label)
+
+func relay_claims(press:int,depot:int,cell:int,first:int,last:int)->void:
+	var n=w.net
+	var saved:Dictionary=n.snapshot()
+	var gen:int=w.next_id
+	verify(n.add(gen,"tracking",foundation+Vector3.FORWARD*10.,0.),"Metered supply for both belts")
+	for id in [press,depot]:verify(n.wire(gen+id,"power",gen,id)=="","Supply the sender")
+	verify(n.configure(press,"wire")=="","Use the actual wire outlet")
+	n.machines[press].stock={"wire":1}
+	n.machines[depot].stock={}
+	n.machines[depot].enabled=false
+	n.machines[cell].stock={"wire":1}
+	n.links[first].filter="wire"
+	var setup:Dictionary=n.snapshot()
+	n.machines[press].stock={}
+	verify(n.enqueue(press,"wire",1,8,true)=="","Schedule one wire batch")
+	n.deposit(depot,"wire",1)
+	_wire_reading("unfunded order cannot release depot stock",2,0)
+	verify(n.deposit(press,"alloy",1)==1,"Fund the scheduled batch")
+	_wire_reading("four funded, one stored, one needed",2,4)
+	var ready:Dictionary=works.workshop_stock(foundation)
+	verify(ready.immediate.get("wire")==1 and ready.pending.get("wire")==3,"Use one promised unit, leaving the depot wire physically available")
+	verify(n.restore(setup,works.sites),"Resume the single-parcel line")
+	_wire_reading("press outlet",2,0)
+	n.step(.5)
+	if not verify(n.incoming(depot)=={"wire":1} and not n.machines[depot].stock,"One wire moving to an empty depot"):return
+	for stage in ["before depot","at depot","last belt","cell"]:
+		_wire_reading(stage,2,0)
+		verify(n.restore(bytes_to_var(var_to_bytes(n.snapshot())),works.sites),"Reload · "+stage)
+		_wire_reading(stage+" restored",2,0)
+		n.deposit(depot,"wire",1)
+		_wire_reading(stage+" plus one",2,1)
+		n.withdraw(depot,"wire",1)
+		match stage:
+			"before depot":
+				verify(works.bill(foundation,{"wire":1}).missing=={"wire":1},"A travelling wire cannot fund construction")
+				n.links[last].enabled=false
+				_wire_reading("closed final belt",1,1)
+				n.links[last].enabled=true
+				_shared_branch(depot,gen)
+				n.step(n.links[first].transit+.5)
+				verify(n.machines[depot].stock=={"wire":1} and not n.incoming(depot),"Hold the same parcel at the unpowered depot")
+			"at depot":
+				n.machines[depot].enabled=true
+				n.step(.5)
+				verify(n.incoming(cell)=={"wire":1} and not n.machines[depot].stock,"Reopening moves one wire onto the final belt")
+			"last belt":
+				n.step(n.links[last].transit+.5)
+				verify(n.machines[cell].stock=={"wire":2} and not n.incoming(cell),"Two physical wire at the cell")
+	verify(n.restore(saved,works.sites),"Restore workshop fixture")
+
+func _shared_branch(depot:int,gen:int)->void:
+	var n=w.net
+	var branch:=gen+1
+	verify(n.add(branch,"assembler",foundation+Vector3.BACK*12.,0.),"A second buyer")
+	var error:String=n.wire(gen+20,"belt",depot,branch,"wire")
+	verify(error=="" and n.enqueue(branch,"coil",1,8,true)=="","Share the same upstream packet between two queues · "+error)
+	n.machines[branch].stock={"wire":1}
+	_wire_reading("one packet, two buyers",3,0)
+	n.deposit(depot,"wire",2)
+	_wire_reading("two buyers, one spare",4,1)
+	verify(n.restore(bytes_to_var(var_to_bytes(n.snapshot())),works.sites),"Reload split supply")
+	_wire_reading("two buyers restored",4,1)
+	n.withdraw(depot,"wire",2)
+	n.remove(branch)
 
 func recovery()->void:
 	# Stand within the purifier's radius but out of reach of the press.

@@ -43,6 +43,26 @@ func shared_depot()->void:
 	n.links[14].enabled=false
 	verify(Budget._forecast(n,draws).is_empty(),"Closed route leaves no live demand")
 
+func shared_and_dedicated()->void:
+	var n:=FacNet.new()
+	for id in [1,2,3,4]:
+		n.add(id,"depot" if id<3 else "assembler",Vector3(10.*id,0,0),0.)
+	for pair in [[1,3],[1,4],[2,3]]:
+		verify(n.wire(10+n.links.size(),"belt",pair[0],pair[1],"wire")=="","Shared and dedicated feeds")
+	for id in [3,4]:
+		verify(n.enqueue(id,"coil",1,8,true)=="" and n.deposit(id,"wire",1)==1,"Each station needs one additional wire")
+	n.deposit(1,"wire",1)
+	n.deposit(2,"wire",2)
+	var shared:={"id":1,"parts":{"wire":1}}
+	var dedicated:={"id":2,"parts":{"wire":1}}
+	var issue:=Budget._forecast(n,[shared])
+	verify(issue.get("units")==1 and issue.destination==4,"Surplus at an unreachable depot cannot serve the second buyer")
+	verify(not Budget._forecast(n,[dedicated]),"Leave one dedicated wire and reassign the shared wire to the other job")
+	issue=Budget._forecast(n,[shared,dedicated])
+	verify(issue.get("units")==1 and issue.destination==4,"A combined quote only exposes the additional shortfall")
+	n.links[11].enabled=false
+	verify(not Budget._forecast(n,[shared,dedicated]),"An already stranded buyer cannot reserve an unrelated surplus")
+
 func cryogen_backlog()->void:
 	var n:=FacNet.new()
 	n.add(1,"electrolyser",Vector3.ZERO,0.)
@@ -174,6 +194,7 @@ func exercise()->void:
 	cycle_coverage()
 	loops()
 	shared_depot()
+	shared_and_dedicated()
 	cryogen_backlog()
 	if "--blocked" in OS.get_cmdline_user_args() and await join_campaign():
 		await close_leg(await in_yard(),false)

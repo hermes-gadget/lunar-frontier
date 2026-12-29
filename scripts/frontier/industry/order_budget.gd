@@ -1,6 +1,6 @@
 extends RefCounted
-## A construction preview can draw from a depot that still owes a machine
-## its ingredients. The forecast is advisory. Only Supply.commit spends stock.
+## Only Supply.commit spends inventory. Planning and handover inspect the
+## same unpaid queues and the same enabled routes to those queues.
 var _tick:=-1.
 var _revision:=-1
 var _lines:=[]
@@ -15,83 +15,142 @@ func inspect(net,receipt:Dictionary)->Dictionary:
 	_warning=_forecast(net,receipt.lines)
 	return _warning
 
-static func _forecast(net,lines:Array)->Dictionary:
-	var spending:={}
-	for row in lines:
-		if row.id not in net.machines or net.machines[row.id].kind!="depot":continue
-		for key in row.parts:
-			var depots:Dictionary=spending.get_or_add(key,{})
-			depots[row.id]=row.parts[key]
-	for key:String in spending:
-		var debits:Dictionary=spending[key]
-		for source:int in debits:
-			var orders:=_orders(net,source,key)
-			if orders.is_empty():continue
-			var exposure:=_uncovered(net,key,orders,debits)
-			if exposure>0:
-				return {"item":key,"units":exposure,"destination":orders.keys().front(),"orders":orders.size()}
-	return {}
-
 static func _carries(net,line:Dictionary,key:String)->bool:
 	if not line.enabled or line.kind not in ["belt","lift"]:return false
 	if line.filter!="" and line.filter!=key:return false
 	return net.machines[line.b].limits.get(key,-1)!=0
 
-static func _orders(net,depot:int,key:String)->Dictionary:
-	var queue:=[depot]
-	var seen:={depot:true}
-	var orders:={}
-	var at:=0
-	while at<queue.size():
-		var id:int=queue[at]
-		at+=1
-		for link in net._senders.get(id,[]):
-			if link.b in seen or not _carries(net,link,key):continue
-			seen[link.b]=true
-			var sink:Dictionary=net.machines[link.b]
-			if sink.kind in ["depot","junction"]:queue.append(sink.id)
-			elif not sink.jobs.is_empty():
-				var outstanding:int=net.queue_missing(sink.id).get(key,0)
-				if outstanding>0:orders[sink.id]=outstanding
-	return orders
+static func _routes(net,key:String,orders:Dictionary)->Dictionary:
+	# A station's own buffer and final inbound parcels have already been
+	# charged by queue_missing. Stop at the first production outlet on each
+	# branch. A depot, junction or belt loop may reach several buyers.
+	var routes:={}
+	for buyer:int in orders:
+		var pending:=[buyer]
+		var seen:={buyer:true}
+		var at:=0
+		while at<pending.size():
+			var id:int=pending[at]
+			at+=1
+			for line:Dictionary in net._receivers.get(id,[]):
+				if line.a in seen or not _carries(net,line,key):continue
+				seen[line.a]=true
+				routes.get_or_add(line.a,[]).append(buyer)
+				if net.machines[line.a].kind in ["depot","junction"]:pending.append(line.a)
+	return routes
 
-static func _product(net,m:Dictionary,key:String)->int:
-	# Only manufactured dispatch stock and scheduled batches are promised.
-	# Continuous production and optional recovery bonuses may still help.
-	if m.jobs.is_empty():return net.outbound_stock(m,key)
-	var available:int=m.stock.get(key,0)+m.batch.get(key,0)
-	var dispatch:int=m.dispatch.get(key,0)
-	for job in m.jobs:
-		var recipe:Dictionary=net.recipes[job.recipe]
-		var makes:int=job.remaining*recipe.outputs.get(key,0)
-		dispatch+=makes
-		available+=makes-job.remaining*int(recipe.inputs.get(key,0))
-	return clampi(available,0,dispatch)
+static func _output(net,m:Dictionary,key:String,scheduled:bool)->Dictionary:
+	var stock:int=net.outbound_stock(m,key)
+	var pending:=0
+	if m.jobs:
+		var made:={}
+		var cost:Dictionary=net._queue_cost(m,made)
+		stock=mini(stock,maxi(0,m.stock.get(key,0)-cost.get(key,0)))
+		# A construction preview has always considered scheduled runs.
+		# Only credit a job to a new parts order once its inputs are funded.
+		if made.has(key) and (scheduled or not net.queue_missing(m.id)):pending=made[key]
+	return {"held":stock,"pending":pending}
 
-static func _uncovered(net,key:String,orders:Dictionary,debits:Dictionary)->int:
-	# Walk upstream once for all buyers sharing a depot. Two branches
-	# reaching the same belt must not count its load twice.
-	var pending:=orders.keys()
-	var seen:={}
-	var debt:=0
-	for id in pending:
-		seen[id]=true
-		debt+=int(orders[id])
-	var covered:=0
-	var spent:=0
-	var at:=0
-	while at<pending.size():
-		var id:int=pending[at]
-		at+=1
-		for line in net._receivers.get(id,[]):
-			if not _carries(net,line,key) or line.a in seen:continue
-			seen[line.a]=true
-			var m:Dictionary=net.machines[line.a]
-			if m.kind in ["depot","junction"]:
-				pending.append(m.id)
-				covered+=int(m.stock.get(key,0))+int(net.incoming(m.id).get(key,0))
-				spent+=int(debits.get(m.id,0))
-			else:covered+=_product(net,m,key)
-	# queue_missing already credited the receiving tool's stock and inbound
-	# parcels. Warn only for the additional shortfall caused by this build.
-	return maxi(0,debt-covered+spent)-maxi(0,debt-covered)
+static func _assign(source:int,limit:int,routes:Dictionary,need:Dictionary,paid:Dictionary,seen:Dictionary)->int:
+	# Follow an augmenting path when an existing allocation can move to
+	# another buyer. A dedicated feed must not leave a shared feed stranded.
+	for buyer:int in routes[source]:
+		if buyer in seen:continue
+		seen[buyer]=true
+		var supplied:Dictionary=paid.get_or_add(buyer,{})
+		var units:=mini(limit,need[buyer])
+		if units:
+			need[buyer]-=units
+		else:
+			for other:int in supplied:
+				if other==source or not supplied[other]:continue
+				units=_assign(other,mini(limit,supplied[other]),routes,need,paid,seen)
+				if units:
+					supplied[other]-=units
+					break
+		if units:
+			supplied[source]=int(supplied.get(source,0))+units
+			return units
+	return 0
+
+static func _allow(group:Dictionary,id:int,units:int)->void:
+	if units>0:group[id]=int(group.get(id,0))+units
+
+static func _allocate(net,key:String,orders:Dictionary,freight:Dictionary,near:Dictionary,debits:Dictionary={},scheduled:=false)->Dictionary:
+	var routes:=_routes(net,key,orders)
+	var groups:={"other":{},"pending":{},"arriving":{},"held":{},"free":{}}
+	for id:int in routes:
+		var m:Dictionary=net.machines[id]
+		if m.kind in ["depot","junction"]:
+			var arriving:int=net.incoming(id).get(key,0)+freight.get(id,{}).get(key,0)
+			_allow(groups.arriving if id in near else groups.other,id,arriving)
+			var stock:int=m.stock.get(key,0)
+			var requested:int=stock if id in near else mini(stock,debits.get(id,0))
+			_allow(groups.free if m.kind=="depot" else groups.held,id,requested)
+			_allow(groups.other,id,stock-requested)
+		else:
+			var output:=_output(net,m,key,scheduled)
+			for kind in output:_allow(groups[kind] if id in near else groups.other,id,output[kind])
+	# Consume other reachable supply before the local quote. Leave as
+	# much physical depot stock as possible free for immediate use.
+	var need:=orders.duplicate()
+	var paid:={}
+	var reserved:={}
+	var exposed:={}
+	for kind in groups:
+		if kind=="free":exposed=need.duplicate()
+		for id:int in groups[kind]:
+			var left:int=groups[kind][id]
+			while left>0:
+				var units:=_assign(id,left,routes,need,paid,{})
+				if not units:break
+				left-=units
+				reserved[kind]=int(reserved.get(kind,0))+units
+	for buyer:int in need:
+		exposed[buyer]-=need[buyer]
+		if not exposed[buyer]:exposed.erase(buyer)
+	return {"reserved":reserved,"exposed":exposed,"short":need}
+
+static func _requests(net,items:Dictionary)->Dictionary:
+	var requests:={}
+	if not items:return requests
+	for m:Dictionary in net.machines.values():
+		if not m.jobs:continue
+		var missing:Dictionary=net.queue_missing(m.id)
+		for key in missing:
+			if key in items and not net.items[key].fluid:requests.get_or_add(key,{})[m.id]=missing[key]
+	return requests
+
+static func reserve(net,near:Dictionary,freight:Dictionary,q:Dictionary)->void:
+	var items:={}
+	for kind in ["pending","arriving","held","free"]:items.merge(q[kind])
+	var requests:=_requests(net,items)
+	for key in requests:
+		var result:=_allocate(net,key,requests[key],freight,near)
+		for kind in result.reserved:
+			if kind=="other":continue
+			var n:int=net.take(q[kind],key,result.reserved[kind])
+			if n:q.committed[key]=int(q.committed.get(key,0))+n
+		for buyer in requests[key]:
+			if buyer in near:net.take(q.awaiting,key,requests[key][buyer]-result.short[buyer])
+
+static func _risks(net,lines:Array,scheduled:bool)->Dictionary:
+	var spending:={}
+	for row in lines:
+		if row.id not in net.machines or net.machines[row.id].kind!="depot":continue
+		for key in row.parts:spending.get_or_add(key,{})[row.id]=row.parts[key]
+	var requests:=_requests(net,spending)
+	var risks:={}
+	if requests:
+		var freight:Dictionary=net.freight_bookings()
+		for key in requests:
+			var result:=_allocate(net,key,requests[key],freight,{},spending[key],scheduled)
+			if result.exposed:risks[key]=result
+	return risks
+
+static func _forecast(net,lines:Array)->Dictionary:
+	var risks:=_risks(net,lines,true)
+	for key in risks:
+		var exposed:Dictionary=risks[key].exposed
+		return {"item":key,"units":risks[key].reserved.free,"destination":exposed.keys().front(),"orders":exposed.size()}
+	return {}
