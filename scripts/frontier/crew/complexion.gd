@@ -28,15 +28,21 @@ func fit(rig:Skeleton3D,slot:int)->void:
 			if mat.resource_name.ends_with("Base") or mat.resource_name.ends_with("Strand"):continue
 			if mat.resource_name in ["LF_Suit_Cornea","LF_Suit_Catchlight","LF_Suit_Lash","LF_Suit_TearLine"]:
 				var orbit:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
-				for i in orbit.size():orbit[i]=_relax_lids(orbit[i]*1000.)*.001
+				for i in orbit.size():
+					var point:=_relax_lids(orbit[i]*1000.)
+					# Sam's taller corneal apex touched the upper lid at
+					# peak blink. Seat both specular marks with the cornea.
+					if slot==1 and mat.resource_name in ["LF_Suit_Cornea","LF_Suit_Catchlight"]:
+						point.z+=1.12*smoothstep(17.,6.,absf(absf(point.x)-32.8))
+					orbit[i]=point*.001
 				arrays[Mesh.ARRAY_VERTEX]=orbit
 			if mat.resource_name=="LF_Suit_Cornea":
 				var uvs:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 				var centre:=Vector2((slot+.5)*320./1024.,1696./2048.)
-				# Keep identical image-space convergence for the two orbits.
+				# Balance the apparent iris centres against each palpebral opening.
 				# The wide-set iris pair needs slightly more medial offset.
 				var eye:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
-				var inset:float=[.36,.76,.48][slot]*320./(47.*1024.)
+				var inset:float=[-.32,.22,-.08][slot]*320./(47.*1024.)
 				for i in uvs.size():
 					uvs[i]=centre.lerp(uvs[i],.904)+Vector2(signf(eye[i].x)*inset,0.)
 				arrays[Mesh.ARRAY_TEX_UV]=uvs
@@ -68,10 +74,33 @@ func _relax_lids(p:Vector3)->Vector3:
 	p.y+=(height-p.y)*amount*blend
 	return p
 
+# Proportion the cartilage, ears, hair and skull in one frame. Keep the
+# eye openings and all weighted landmarks in the original orbital frame.
+static func contour(p:Vector3,slot:int)->Vector3:
+	var side:=smoothstep(48.,88.,absf(p.x))
+	var temple:float=[.112,.078,.12][slot]
+	p.x*=1.-temple*side
+	# Move the pinna forward with the ear canal and shorten the occiput.
+	p.z-=8.*smoothstep(-84.,0.,p.z)+.193*maxf(p.z,0.)
+	p.y+=7.8*smoothstep(1723.,1815.,p.y)
+	return p
+
+# Shape the profile in the sagittal plane without carving a seam through
+# the cheek. The recessed root sits between the orbits. The oral mound
+# and the chin have separate projections below the nose.
+func _profile(r:float,y:float)->float:
+	var root:float=[10.2,9.1,11.3][_slot]
+	var chin:float=[9.1,8.8,8.1][_slot]
+	var nasion:=root*exp(-pow(r/13.2,2)-pow((y-1696.)/15.8,2))
+	var brow:=5.1*exp(-pow(r/40.,2)-pow((y-1724.)/17.,2))
+	var mouth:=6.7*exp(-pow(r/39.,2)-pow((y-1621.)/24.,2))
+	var pad:=chin*exp(-pow(r/39.,2)-pow((y-1588.)/19.,2))
+	return mouth+pad-(nasion+brow)*maxf(smoothstep(17.,10.,r),maxf(smoothstep(1707.,1715.,y),smoothstep(1691.,1682.,y)))
+
 func _nose(r:float,y:float)->float:
 	var a:=r/_nasal
 	var bridge:float=[9.6,7.7,10.8][_slot]*exp(-pow(a/11.,2)-pow((y-1668.)/30.,2))
-	var tip:float=[9.9,10.7,9.1][_slot]*exp(-pow(a/10.2,2)-pow((y-1656.)/11.5,2))
+	var tip:float=[12.,13.1,11.5][_slot]*exp(-pow(a/10.6,2)-pow((y-1658.)/12.2,2))
 	var wings:=5.3*exp(-pow((a-12.1)/6.,2)-pow((y-1651.)/7.9,2))
 	var septum:=2.3*exp(-pow(a/4.,2)-pow((y-1645.)/8.,2))
 	var hollow:=.58*exp(-pow((a-8.5)/3.7,2)-pow((y-1646.)/3.5,2))
@@ -81,12 +110,12 @@ func _uv(x:float,y:float)->Vector2:
 	return Vector2(.5+x/188.,(_slot+(1762.-y)/244.)/3.)
 
 func _cheek(r:float,y:float)->float:
-	var arch:float=[5.8,4.9,7.3][_slot]
+	var arch:float=[4.3,3.7,5.3][_slot]
 	var hollow:float=[1.4,.7,2.9][_slot]
 	var cheek:=arch*exp(-pow((r-40.)/24.,2)-pow((y-1668.)/21.,2))
 	# Carry the malar pad up to the lower orbital rim instead of leaving
 	# a trough between the original inset eye and the new cheek.
-	cheek+=4.3*exp(-pow((r-46.)/28.,2)-pow((y-1679.)/18.,2))
+	cheek+=4.4*exp(-pow((r-46.)/28.,2)-pow((y-1679.)/22.,2))
 	cheek+=2.7*exp(-pow(r/28.,2)-pow((y-1632.)/16.,2))
 	var fold:=r-(17.*_nasal+.374*(1645.-y)-.003*pow(1632.-y,2))
 	cheek-=.79*exp(-pow(fold/3.8,2)-pow((y-1631.)/16.,2))
@@ -130,6 +159,7 @@ func _continue(a:Array,head:int)->void:
 		# A cheek continues smoothly into the temporal plane. The
 		# imported edge previously turned under the respirator gasket.
 		p.z=lerpf(p.z,-depth,smoothstep(68.,86.,r))
+		p.z-=_profile(r,y)
 		p.y+=8.4*smoothstep(1686.,1647.,y)
 		v[i]=_relax_lids(p)*.001
 	left.sort_custom(func(a0:int,b0:int)->bool:return v[a0].y<v[b0].y)
@@ -155,13 +185,13 @@ func _continue(a:Array,head:int)->void:
 		for key in columns:
 			var y:float=row[0]
 			var width:float=row[1]+_shape*smoothstep(1646.,1591.,y)
-			width-=2.6*exp(-pow((y-1612.)/18.,2))
+			width-=1.1*exp(-pow((y-1612.)/22.,2))
 			var t:float=key/8600.
 			var x:=t*width
 			var r:=absf(x)
 			var angle:=sqrt(maxf(.0001,1.-t*t))
 			var depth:float=row[2]*angle+_nose(r,y)
-			depth+=_cheek(r,y)
+			depth+=_cheek(r,y)+_profile(r,y)
 			depth+=[4.2,6.2,4.8][_slot]*exp(-pow(r/37.,2)-pow((y-1592.)/13.,2))
 			var f:float=r/SPAN[_slot]
 			var bow:float=exp(-pow((f-.27)/.24,2.))
@@ -225,6 +255,9 @@ func _continue(a:Array,head:int)->void:
 			for k in sides:
 				triangles.append_array([previous[k],previous[k+1],row[k],previous[k+1],row[k+1],row[k]])
 		previous=row
+	# Fit the combined surface only once, including vertices shared by
+	# the jaw and the cap. Rebuild all affected normals below.
+	for j in v.size():v[j]=contour(v[j]*1000.,_slot)*.001
 	# Area-weighted normals meet on the shared rim. Recreate tangents from
 	# the portrait UVs once, before sharing the finished mesh across saves.
 	var n:=PackedVector3Array()
@@ -240,7 +273,7 @@ func _continue(a:Array,head:int)->void:
 	for i in n.size():n[i]=n[i].normalized()
 	# Relax the lateral plane through the denser mask rim. Leave the
 	# nose, lids and weighted blink landmarks exactly where they are.
-	for pass_index in 2:
+	for pass_index in 3:
 		var avg:=n.duplicate()
 		for i in range(0,triangles.size(),3):
 			var a0:=triangles[i]
@@ -251,7 +284,7 @@ func _continue(a:Array,head:int)->void:
 			avg[c]+=n[a0]+n[b]
 		for j in n.size():
 			if v[j].y<1.689:
-				var amount:=maxf(smoothstep(.019,.045,absf(v[j].x)),.39*smoothstep(1.641,1.657,v[j].y))
+				var amount:=maxf(smoothstep(.019,.045,absf(v[j].x)),.51*smoothstep(1.638,1.655,v[j].y))
 				amount*=smoothstep(1.689,1.679,v[j].y)
 				n[j]=n[j].lerp(avg[j].normalized(),amount).normalized()
 	var tangents:=PackedFloat32Array()

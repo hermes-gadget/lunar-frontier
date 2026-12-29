@@ -101,8 +101,14 @@ def paint(name, index, measure):
     # Give the nape its own midtone wash. Keep pore response continuous
     # along the rim behind each ear.
     rear = np.clip((1569-y)/9.,0,1)[...,None]
-    nape = np.array(measure['skin'], 'f') * .82
-    c += rear * (nape + (grain+pore)[...,None]*1.5 - c)
+    # The shared throat UVs use the lower 36 mm of this same tile.
+    # Fine follicle stipple and a broader warm/cool wash carry down from
+    # the jaw without duplicating the portrait or its mouth pigments.
+    nape = np.array(measure['skin'], 'f') * .873
+    nape = nape + noise(26)[...,None]*np.array([3.2,2.8,2.7], 'f')
+    nape += noise(84)[...,None]*np.array([2.1,1.7,1.2], 'f')
+    nape -= np.clip(pore+grain*.37-1.3,0,1)[...,None]*np.array([10,7,5], 'f')
+    c += rear * (nape + (grain+pore)[...,None]*2.2 - c)
     return np.dstack([c, rough*255]), n
 
 

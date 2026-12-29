@@ -36,10 +36,16 @@ func fit(art,slot:int)->void:
 			if i==kit.skin:
 				if not _trim.has(slot):
 					var skin:=StandardMaterial3D.new()
-					skin.albedo_color=Portrait.PIGMENT[slot].darkened(.082)
+					# Share the face atlas and its reserved nape wash.
+					skin.albedo_color=Color("f1edec")
+					skin.albedo_texture=load("res://assets/crew/unmasked.png")
+					skin.uv1_offset=Vector3(0.,float(slot)/3.,0.)
+					skin.roughness_texture=skin.albedo_texture
+					skin.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+					skin.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					skin.vertex_color_use_as_albedo=true
-					skin.roughness=.67
-					skin.metallic_specular=.23
+					skin.roughness=1.
+					skin.metallic_specular=.21
 					_trim[slot]=skin
 				model.set_surface_override_material(i,_trim[slot])
 				continue
@@ -142,6 +148,7 @@ func _neck(model:MeshInstance3D)->Array:
 	var w:=PackedFloat32Array()
 	var c:=PackedColorArray()
 	var idx:=PackedInt32Array()
+	var uv:=PackedVector2Array()
 	const SIDES:=48
 	var rings:=[
 		[1495.,76.,74.,13.],[1512.,69.,68.,14.],[1528.,60.,60.,14.],
@@ -161,8 +168,11 @@ func _neck(model:MeshInstance3D)->Array:
 			v.append(Vector3(sin(phi)*(row[1]+lift),h,row[3]-front*(row[2]+lift))*.001)
 			b.append_array([slot.Chest,slot.Neck,slot.Head,0])
 			w.append_array([1.-neck,neck*(1.-head),neck*head,0.])
-			var shade:=1.-.29*smoothstep(1556.,1603.,h)-.22*smoothstep(1547.,1529.,h)
-			c.append(Color(shade,shade*.94,shade*.93))
+			# A continuous cylindrical wash avoids a seam up the nape.
+			uv.append(Vector2(.5+.45*sin(phi),(1762.-1522.-(h-1495.)*.244)/732.))
+			var shade:=.9-.23*smoothstep(1556.,1603.,h)-.26*smoothstep(1547.,1529.,h)
+			shade+=.075*tendon+.04*throat-.12*smoothstep(.25,-.65,front)
+			c.append(Color(shade,shade*.977,shade*.96))
 	for j in rings.size():
 		for i in SIDES:
 			var here:=j*SIDES+i
@@ -178,5 +188,6 @@ func _neck(model:MeshInstance3D)->Array:
 	body[Mesh.ARRAY_BONES]=b
 	body[Mesh.ARRAY_WEIGHTS]=w
 	body[Mesh.ARRAY_COLOR]=c
+	body[Mesh.ARRAY_TEX_UV]=uv
 	body[Mesh.ARRAY_INDEX]=idx
 	return body

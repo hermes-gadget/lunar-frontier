@@ -73,7 +73,7 @@ func _commit(mesh:ArrayMesh,hair:=false)->void:
 	_i=PackedInt32Array()
 
 func _add(at:Vector3,tint:Color,normal:=Vector3.ZERO)->void:
-	_v.append(at*.001)
+	_v.append(Complexion.contour(at,_slot)*.001)
 	_n.append(normal)
 	_c.append(tint)
 
@@ -186,10 +186,10 @@ func _hair()->void:
 			var phi:=lerpf(asin(clampf((hairline-1690.)/127.,-1.,1.)),1.565,t)
 			var rib:=sin(37.*theta+twist*38.*t+2.*sin(theta*3.+t*2.))
 			if curls:rib=1.3+1.3*sin(23.*theta+sin(31.*t))*cos(27.*t+sin(12.*theta))
-			var pressure:=cos(phi)*(1.+.017*rib+.016*cos(6.*theta-4.*t))
+			var pressure:=cos(phi)*(1.+.009*rib+.011*cos(6.*theta-4.*t))
 			var x:=sin(theta)*96.*pressure
 			var y:=1690.+127.*sin(phi)
-			var z:=-face*(130. if face>0. else 128.)*pressure+2.
+			var z:=-face*(124. if face>0. else 123.)*pressure+2.
 			var pos:=Vector3(x,y,z)
 			# A side part sweeps toward the temple. The short crop breaks
 			# into smaller whorls and is tighter around the ears and nape.
@@ -197,27 +197,27 @@ func _hair()->void:
 			var volume:=Vector3(sin(theta)*cos(phi),sin(phi),-face*cos(phi))
 			if curls:
 				var rosette:=sin(16.*theta+2.*sin(23.*t))*sin(28.*t+2.*sin(theta*8.))
-				pos+=volume*(3.45*rosette+6.6*smoothstep(.14,.46,t)-4.*smoothstep(.26,.0,t))
+				pos+=volume*(2.35*rosette+5.1*smoothstep(.14,.46,t)-4.*smoothstep(.26,.0,t))
 			else:
 				var part:float=.28 if _slot==0 else -.39
-				pos+=volume*crest*(7.4+4.3*cos(4.*theta+2.*t)-8.*exp(-pow((wrapf(theta-part+.19*t,-PI,PI))/.091,2.)))
+				pos+=volume*crest*(5.2+3.2*cos(4.*theta+2.*t)-8.*exp(-pow((wrapf(theta-part+.19*t,-PI,PI))/.091,2.)))
 				pos.x+=crest*(-9. if _slot==0 else 13.)
 			pos.x+=5.2*sin(PI*t)*face*twist
 			pos.y+=.62*sin(17.*theta+28.*t)*sin(10.*theta-21.*t)
 			pos.y+=rib*1.35*sin(phi)
-			var tuck:=smoothstep(.082,.0,t)
+			var tuck:=smoothstep(.132,.0,t)
 			# Pull the root row inside the scalp at both temples and the
 			# nape. Preserve a continuous shell beneath the large locks.
-			pos.z+=12.*maxf(face,0.)*tuck
+			pos.z+=15.*maxf(face,0.)*tuck
 			pos.z-=11.*maxf(-face,0.)*tuck
 			pos.x*=1.-.068*tuck
 			# Follow groups of strands from root to crown. Avoid bright,
 			# isolated points as the operator looks down at the wrist unit.
 			var lock:=.5+.5*cos(13.*theta+twist*17.*t+sin(theta*3.))
 			var fleck:=clampf((rib+.86)*.17+.22*lock,.0,.82)
-			var roots:=smoothstep(.29,0.,t)
-			_add(pos,dark.lerp(shine,fleck*(1.-.48*roots)).darkened(.10*roots).lightened(.034))
-			_fibre_uv.append(Vector2(float(k)*12./count+t*twist*2.4,t*4.))
+			var roots:=smoothstep(.19,0.,t)
+			_add(pos,dark.lerp(shine,fleck*(1.-.22*roots)).darkened(.04*roots).lightened(.047))
+			_fibre_uv.append(Vector2(float(k)*17./count+t*twist*2.4,t*3.))
 	_finish(root,count,rows)
 	# Drop every second scalp ring at distance. Keep the actual part,
 	# sideburns and knot while dropping individual locks completely.
@@ -229,15 +229,15 @@ func _hair()->void:
 	var first:=_i.size()
 	if not curls:
 		var high:=_slot==2
-		var bundle:=Vector3(2.,1777.,108.) if high else Vector3(1.,1655.,113.)
+		var bundle:=Vector3(2.,1770.,102.) if high else Vector3(1.,1657.,109.)
 		var axis:=Basis(Vector3.RIGHT,-.57 if high else .48)
 		_oval(bundle,Vector3(37.,39.,25.),BAND[_slot],axis,18)
 		bundle+=axis*Vector3(0,0,26.)
-		_oval(bundle,Vector3(52.,50.,43.),dark,axis,24)
+		_oval(bundle,Vector3(44.,43.,40.),dark,axis,24)
 		for i in 18:
 			var a:=TAU*i/18.
 			var radial:=Vector3(cos(a),sin(a),0.)
-			_oval(bundle+axis*radial*38.,Vector3(15.,10.,34.),dark.lerp(shine,.25+.21*cos(i*29.)),axis*Basis(Vector3.BACK,a+.31),12)
+			_oval(bundle+axis*radial*33.,Vector3(12.,8.,29.),dark.lerp(shine,.25+.21*cos(i*29.)),axis*Basis(Vector3.BACK,a+.31),12)
 		for s in [-1.,1.]:
 			var base:=Vector3(81.*s,1708.,-41.)
 			_oval(base,Vector3(7.,29.,14.),dark,Basis(Vector3.RIGHT,.21*s))
@@ -248,15 +248,15 @@ func _hair()->void:
 	for i in range(_fibre_uv.size(),_v.size()):
 		var p:=_v[i]
 		_fibre_uv.append(Vector2(p.x+p.z*.38,p.y)/.046)
-	var groups:=72 if curls else 49
+	var groups:=86 if curls else 69
 	for k in groups:
 		var phase:=TAU*(k+.19*sin(k*2.7))/groups
-		var length:=.44+.17*sin(3.72*k)
-		var start:=.009+.06*absf(cos(k*1.56)) if not curls else .006+.34*fposmod(k*.381,1.)
-		var turn:=.084 if curls else (.48 if _slot==2 else -.29)
-		var hue:=dark.lerp(shine,.33+.19*cos(17.*k)).lightened(.033)
+		var length:=(.23 if curls else .53)+.11*sin(3.72*k)
+		var start:=.012+.14*pow(absf(cos(k*1.56)),3) if not curls else .006+.51*fposmod(k*.381,1.)
+		var turn:=.132 if curls else (.37 if _slot==2 else -.24)
+		var hue:=dark.lerp(shine,.39+.14*cos(17.*k)).lightened(.049)
 		var base:=_v.size()
-		var steps:=15
+		var steps:=12
 		for j in steps:
 			var t:=float(j)/(steps-1)
 			var row:=clampf(start+t*length,0.,.94)*(rows-1)
@@ -269,16 +269,20 @@ func _hair()->void:
 			var q:=_v[a+count].lerp(_v[b+count],f-floorf(f))
 			var point:=p.lerp(q,row-floorf(row))*1000.
 			var normal:=_n[a].lerp(_n[b],f-floorf(f)).normalized()
-			var guide:=Vector3(point.x/96.,(point.y-1690.)/127.,point.z/130.).normalized()
+			var guide:=Vector3(point.x/86.,(point.y-1690.)/135.,(point.z+10.)/106.).normalized()
 			normal=guide.lerp(normal,.24).normalized()
 			var tangent:=Vector3(cos(angle),0.,sin(angle)).slide(normal).normalized()
 			var arch:=sin(PI*t)
-			var radius:=(8.1 if curls else 9.2)*(.09+.91*arch)
-			var lift:=(4.2 if curls else 3.6)*arch-4.3
+			var radius:=(5.2 if curls else 4.7)*(.06+.94*arch)*(.94+.16*sin(37.*k))
+			var lift:=(3.4 if curls else 2.8)*arch-2.6
 			for edge in 6:
 				var polar:=TAU*edge/6.
 				var direction:=normal*cos(polar)+tangent*sin(polar)
-				var tint:=hue.darkened(.31*(1.-cos(polar)))
-				_add(point+normal*lift+(direction-.48*normal*cos(polar))*radius,tint,direction)
+				# Flatten the cross section into the scalp and soften its
+				# edge normals so isolated black ribs do not divide locks.
+				var tint:=hue.darkened(.11*(1.-cos(polar)))
+				_v.append((point+normal*lift+(direction-.61*normal*cos(polar))*radius)*.001)
+				_c.append(tint)
+				_n.append(normal.lerp(direction,.36).normalized())
 				_fibre_uv.append(Vector2(edge*.16,t*1.6))
 		_lace(base,6,steps)
