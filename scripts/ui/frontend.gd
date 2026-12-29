@@ -306,6 +306,7 @@ func back() -> void:
 
 
 func _draw() -> void:
+	if capturing:cap_texts.clear()
 	if page.is_empty() or not archive:return
 	layout(Vector2(1320.,890.))
 	areas.clear()

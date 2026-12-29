@@ -5,9 +5,15 @@ func sample_panel(label:String)->Dictionary:
 	await process_frame
 	var sample:=_begin_panel_sample(w)
 	await process_frame
-	if sample.scope.surface=="visor":
-		w.visor.queue_redraw()
+	if sample.scope.surface in ["visor","incident"]:
+		# A single capture can span more than one redraw during input.
+		# Measure only what the last frame actually contains.
+		var canvas:FlightCanvas=sample.scope.canvas
+		var previous:=canvas.cap_texts.size()
+		canvas.queue_redraw()
 		await process_frame
+		if sample.scope.surface=="incident":
+			verify(previous>0 and canvas.cap_texts.size()==previous,"Repeated recovery redraws keep a single set of labels")
 	return _end_panel_sample(w,sample,label)
 
 func exercise():
