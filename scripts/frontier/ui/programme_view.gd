@@ -175,7 +175,9 @@ static func next_routes(b,e:Dictionary)->Array:
 
 static func next_stops(b,e:Dictionary)->Array:
 	var out:Array=[]
-	if e.get("readout","")=="DONE":return []
+	# The wide summary hides finished actions. The compact leaf keeps them
+	# available for revisiting the tools, so its buttons must also take focus.
+	if e.get("readout","")=="DONE" and not b.compact_instrument():return []
 	if e.get("details",{}).get("tool",false):return ["next/compare"]
 	var d:Dictionary=e.get("details",{})
 	if str(d.get("primary",{}).get("verb",""))!="":out.append("next/primary")

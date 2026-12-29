@@ -3,6 +3,7 @@ extends RefCounted
 ## a detail leaf showing the selected next step and routes first, then paged
 ## instructions, and a separate index leaf reached from the labelled
 ## Objectives control or Left. Back from detail returns to the same index row.
+const INDEX_ROWS:=3
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const ProgrammeView:=preload("res://scripts/frontier/ui/programme_view.gd")
 const Career:=preload("res://scripts/frontier/sim/career.gd")
@@ -147,7 +148,7 @@ static func _guide(b,e:Dictionary)->String:
 
 static func _foundations(b,checks:Array)->void:
 	var e:Dictionary=b.current()
-	var target:="next/primary" if e.readout=="DONE" else confirm_target(b,e)
+	var target:=confirm_target(b,e)
 	var extra:=_extra_height(b)
 	b.draw_rect(Rect2(30.,290.,1860.,630.+extra),D.PAPER)
 	D.fit(b,Vector2(60.,337.),e.name,_px(b,50),1410.,D.INK,D.TITLE,0.,42.)
@@ -339,10 +340,10 @@ static func _arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
 static func _index(b)->void:
 	var rows:Array=b.rows
 	if rows.is_empty():return
-	var per:=3
+	# The visible page always follows the row Enter/A will open, including after a live rebuild.
+	var per:=INDEX_ROWS
 	var pages_n:=maxi(1,ceili(float(rows.size())/float(per)))
-	var pg:=clampi(int(b.context.get("oc_index_page",0)),0,pages_n-1)
-	b.context.oc_index_page=pg
+	var pg:=clampi(int(b.selected/per),0,pages_n-1)
 	var extra:=_extra_height(b)
 	var stride:=208.+extra/3.
 	var y:=300.

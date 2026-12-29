@@ -129,7 +129,6 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 		if id=="oc/index":
 			detail_focus=-1
 			context.oc_leaf="index"
-			context.oc_index_page=int(maxi(0,selected)/3)
 			effect()
 			return
 		if id=="oc/detail":
@@ -151,9 +150,7 @@ func accept(id:String="",point:=Vector2.ZERO)->void:
 			effect()
 			return
 		if id.begins_with("oc/ipage/"):
-			var d2:int=int(id.get_slice("/",2))
-			context.oc_index_page=maxi(0,int(context.get("oc_index_page",0))+(1 if d2>0 else -1))
-			effect()
+			if context.get("oc_leaf")=="index":page_button(1 if id=="oc/ipage/1" else -1)
 			return
 	if page=="grid" and (id=="" or id.begins_with("p/")):
 		if id!="":_power_accept(id,point)
@@ -446,7 +443,6 @@ func back()->void:
 		return
 	if _compact_orders() and context.get("oc_leaf")=="detail":
 		context.oc_leaf="index"
-		context.oc_index_page=int(maxi(0,selected)/3)
 		effect()
 		return
 	var atlas:bool=page=="seam" and context.get("atlas",false) and history.is_empty()
@@ -465,7 +461,6 @@ func choose(i:int)->void:
 	detail_focus=-1
 	if page=="orders" and selected!=i:
 		context.oc_page=0
-		context.oc_index_page=int(maxi(0,i)/3)
 	if page=="inventory" and selected!=i:context.erase("drop_confirm")
 	var recompute:=false
 	if page=="craft":
@@ -654,7 +649,6 @@ func move_focus(dir:Vector2i)->void:
 		if compact_ui and detail_focus<0:
 			if str(context.get("oc_leaf","detail"))=="detail" and dir.x<0:
 				context.oc_leaf="index"
-				context.oc_index_page=int(maxi(0,selected)/3)
 				effect()
 				return
 			if str(context.get("oc_leaf","detail"))=="index" and dir.x>0:
@@ -1064,7 +1058,12 @@ func has_amount()->bool:
 	return (page=="craft" and tab!=3) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)
 
 func page_button(direction:int)->void:
-	if _compact_orders() and context.get("oc_leaf")!="index":
+	if _compact_orders():
+		if context.get("oc_leaf")=="index":
+			var per:=OrdersCompact.INDEX_ROWS
+			var first:=int(maxi(0,selected)/per)*per+signi(direction)*per
+			if first>=0 and first<rows.size() and direction!=0:choose(first)
+			return
 		context.oc_page=clampi(int(context.get("oc_page",0))+direction,0,maxi(0,int(context.get("oc_pages",1))-1))
 		effect()
 		return

@@ -81,6 +81,20 @@ func _progress()->void:
 			await _instrument("13-delivery","orders",{"View shipment":40})
 			await tap(KEY_ESCAPE)
 			verify(b.context.oc_leaf=="index" and b.current().id=="goal/delivery","Back retains shipment focus")
+			# Switch from mouse paging to keyboard and pad without clicking a row.
+			await wait(5)
+			await click("oc/ipage/0")
+			await wait(5)
+			verify(b.selected==0 and find_box("oc/row/"+str(b.current().id)).has_area(),"Previous page selects a visible goal")
+			await click("oc/ipage/1")
+			await wait(5)
+			verify(b.selected==3 and find_box("oc/row/goal/delivery").has_area(),"Forward page selects the shipment")
+			await tap(KEY_ENTER)
+			verify(b.current().id=="goal/delivery" and b.context.oc_leaf=="detail","Enter uses the new page")
+			await tap(KEY_UP)
+			await pad(JOY_BUTTON_DPAD_RIGHT)
+			await pad(JOY_BUTTON_DPAD_RIGHT)
+			verify(b.current().readout=="DONE" and b.OrdersCompact.confirm_target(b,b.current())=="next/aux","Completed belt tool still has a reachable secondary action")
 		b.close()
 
 func exercise():

@@ -65,7 +65,7 @@ func exercise():
 	await tap(KEY_E)
 	await wait(175)
 	verify(w.survival.station==station,"Input attached the hose")
-	await inspect_view("03-pumping",["Disconnect suit"],["Valve   ~","Low oxygen","Reach the valve"])
+	await inspect_view("03-pumping",["Disconnect suit","Stay at the valve"],["Valve   ~","Low oxygen","Reach the valve"])
 	await tap(KEY_E)
 	var kept:float=w.pilot.reserve
 	await wait(100)

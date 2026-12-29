@@ -168,7 +168,7 @@ func connect_suit(id:int)->String:
 	w._held=""
 	w.mining_t=0.
 	w.audio.one("latch")
-	return "Suit connected   ·   Stay beside the valve"
+	return "Connected   ·   Stay at the valve"
 
 func disconnect_suit()->void:
 	if station and w.net.machines.has(station):w.net.life_request(station,true,0.)
