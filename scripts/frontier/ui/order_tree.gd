@@ -8,6 +8,13 @@ const STOCK:=["free","arriving","pending"]
 var expanded:={}
 var _orders:Array[Dictionary]=[]
 
+# A funded job counts towards the forecast but has no part to pick up yet.
+# Only finished goals need collecting. Ingredients can stay in their machines.
+static func pickup(w:Node,local:Dictionary,item:String,need:int)->int:
+	if need<=0 or local.free.get(item,0)<need:return 0
+	if item not in w.net.items or w.net.items[item].fluid or w.ops.is_rare(item):return 0
+	return maxi(0,need-int(local.immediate.get(item,0)))
+
 func rows(b,plan:Dictionary,local:Dictionary)->void:
 	var state:=_order_state(b)
 	expanded=state.expanded
@@ -87,6 +94,7 @@ func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictio
 	var label:="Covered by nearby stock"
 	var action:="Sources"
 	var other:=""
+	var take:=pickup(w,local,item,node.n) if level==0 and not node.required and not later else 0
 	if node.recipe:
 		var r:Dictionary=w.net.recipes[node.recipe]
 		var tool:String="Suit" if r.maker=="field" else w.net.cards.get(r.maker,{}).get("name",r.maker.capitalize())
@@ -98,9 +106,12 @@ func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictio
 		action="Scan" if item in w.net.book.RAW else "Methods"
 		if action=="Methods":other="Sources"
 	elif later:label="Covered by forecast" if not share.planned else "Uses planned output"
+	elif take>0:
+		label="Collect %d nearby"%take
+		action="Find stock"
 	var index:int=b.rows.size()
-	b.row(id,title,label,"",action,other,mark,b.OKAY if not node.required and not later else b.TEXT,
-		{"node":node,"local":local,"level":level,"allocation":share})
+	b.row(id,title,label,"",action,other,mark,b.OKAY if not node.required and not later and not take else b.TEXT,
+		{"node":node,"local":local,"level":level,"allocation":share,"pickup":take})
 	if b.rows.size()>index:visible[slot]=index
 	if opened:
 		for child in node.children:_add(b,child,local,allocated,visible,slot,level+1)
@@ -170,7 +181,8 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var at:=top+Vector2(side+26.,22.)
 	var width:=r.end.x-at.x
 	var raw:bool=item in w.net.book.RAW
-	var status:="Covered"
+	var take:int=e.details.get("pickup",0)
+	var status:="Collect %d"%take if take else "Covered"
 	if n.required:
 		if recipe:status="Make %d"%n.required
 		elif raw:status="Find %d"%n.required
@@ -195,5 +207,10 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	elif e.details.allocation.planned:brief="Other runs in this plan supply the planned output."
 	elif e.details.allocation.arriving or e.details.allocation.pending:
 		brief="Collect incoming and funded output once it is available."
+	elif take:
+		var place:="machine storage"
+		if local.cases.get(item,0)>=take:place="a nearby case" if take==1 else "nearby cases"
+		elif local.cases.get(item,0)>0:place="machines and cases"
+		brief="Choose Find stock to locate %d in %s. Move them to your pack or a local depot."%[take,place]
 	y=table.end.y+16.
 	D.note(b,Rect2(Vector2(r.position.x,y),Vector2(r.size.x,r.end.y-y)),brief,22)

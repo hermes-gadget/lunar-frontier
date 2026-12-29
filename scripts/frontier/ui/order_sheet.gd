@@ -41,6 +41,7 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 	if need:F.band(b,Rect2(at+Vector2(0,size*.446),Vector2(width,11.)),float(need-make)/need,D.STEEL,mini(need,24))
 	var summary:="%d processes    /    %d runs"%[plan.runs.size(),w.net.total(plan.runs)]
 	if plan.unavailable:summary="Some materials have no usable method in this plan."
+	elif not make and e.details.pickups:summary="Finished parts to collect   ·   %d"%w.net.total(e.details.pickups)
 	elif not make:summary="No new runs needed" if need else ""
 	elif not plan.runs:summary="%d still needed"%make
 	D.fit(b,at+Vector2(0,size*.768),summary,22,width,D.RED if plan.unavailable else D.NOTE)
@@ -88,13 +89,14 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 		# The summary itself is actionable, including when the matching
 		# keyboard row is on another page of a long production order.
 		var name_end:float=p.x+list.size.x*columns[0]-14.
-		if lack and k in w.net.book.RAW:
-			var id:="bill_scan/"+k
+		var scan:bool=lack>0 and k in w.net.book.RAW
+		if scan or k in e.details.pickups:
+			var id:=("bill_scan/" if scan else "bill_find/")+k
 			var button:=Rect2(name_end-82.,p.y+4.,82.,height-8.)
 			b.area(Rect2(p.x,p.y+2.,list.size.x,height-4.),id)
 			if b.hovered==id:b.draw_rect(Rect2(p.x,p.y+1.,list.size.x,height-2.),Color("cbded9"))
 			b.draw_rect(button,D.INK if b.hovered==id else D.GREEN)
-			D.fit(b,button.get_center(),"Scan",21,button.size.x-8.,D.LIGHT,b.strong,.5)
+			D.fit(b,button.get_center(),"Scan" if scan else "Find",21,button.size.x-8.,D.LIGHT,b.strong,.5)
 			name_end=button.position.x-10.
 		var icon:=minf(47.,height-7.)
 		Art.specimen(b,k,at+Vector2.RIGHT*icon*.5,icon)

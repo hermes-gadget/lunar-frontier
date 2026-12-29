@@ -1,6 +1,7 @@
 extends RefCounted
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
-var chain:=preload("res://scripts/frontier/ui/order_tree.gd").new()
+const OrderTree:=preload("res://scripts/frontier/ui/order_tree.gd")
+var chain:=OrderTree.new()
 const Check:=preload("res://scripts/frontier/ui/machine_check.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Workshop:=preload("res://scripts/frontier/ui/workshop.gd")
@@ -372,7 +373,11 @@ func populate(b)->void:
 				var action:="Stop tracking" if w.pilot.checklist==b.context else "Track on visor"
 				var info:String="Using stock\n"+w.goods(plan.used)+"\n\nStill needed\n"+w.goods(plan.missing)+"\n\nProcess energy    %.2f kWh"%(plan.kw_seconds/3600.)
 				if not plan.unavailable.is_empty():info+="\nSome ingredients need a discovery or a later era."
-				b.row("bill","Field recipes first" if portable else "Production plan",summary,info,action,"Auto select" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan})
+				var pickups:={}
+				for item in goals:
+					var take:=OrderTree.pickup(w,local,item,goals[item])
+					if take:pickups[item]=take
+				b.row("bill","Field recipes first" if portable else "Production plan",summary,info,action,"Auto select" if portable else "Use field recipes","",b.TEXT,{"goals":goals,"local":local,"plan":plan,"pickups":pickups})
 				var first_home:bool=Job.opening(w) and b.context.get("design") in Job.PROJECTS
 				if not first_home:chain.rows(b,plan,local)
 				for k in plan.missing:

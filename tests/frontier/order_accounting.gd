@@ -194,6 +194,39 @@ func compact()->void:
 		tap(KEY_ENTER)
 		verify(not b.visible and w.pilot.preferred=="silica" and w.scouts==2 and not w.wheel.seam and w.focus.is_empty(),"Branch keyboard route scans the selected mineral")
 
+func collection()->void:
+	stock({"motor":2,"chassis":1,"traction":1},{},{})
+	w.works.stock.immediate={"motor":1,"traction":1}
+	w.works.stock.cases={"motor":1}
+	b.open("plan",{"design":"kestrel","n":1})
+	await painted()
+	verify(b.current().details.pickups=={"motor":1,"chassis":1},"Only loose finished parts require collection")
+	verify(not text_line("Finished parts to collect   ·   2").is_empty(),"Bill explains why the rover is not buildable yet")
+	var find:=b.areas.filter(func(area):return area.id=="bill_find/chassis")
+	if verify(find.size()==1,"A completed chassis has a single Find control"):
+		var hit:=b.hit(find[0].rect.get_center())
+		verify(hit.get("id")=="bill_find/chassis","No overlay covers the chassis action")
+		b._pointer_action(hit)
+		verify(b.page=="sources" and b.context.item=="chassis","Find opens chassis locations directly")
+		b.back()
+		verify(b.page=="plan" and b.current().id=="bill" and b.context.design=="kestrel","Back returns to the same bill")
+	if select_row("chain/motor/motor"):
+		await painted()
+		verify(b.current().verb=="Find stock" and not text_line("Collect 1").is_empty(),"Show only the missing motor")
+		tap(KEY_ENTER)
+		verify(b.page=="sources" and b.context.item=="motor","Enter opens the same stock finder")
+		pad(JOY_BUTTON_B)
+		verify(b.current().id=="chain/motor/motor","Restore focus after checking a case")
+	b.back()
+	stock({"traction":1},{"chassis":1},{"motor":2},{"motor":5})
+	b.open("plan",{"design":"kestrel","n":1})
+	await painted()
+	verify(b.current().details.pickups.is_empty(),"Immediate stock, committed jobs and forecast output are not pickups")
+	verify(not b.areas.any(func(a):return a.id.begins_with("bill_find/")),"No pickup action for unmade or arriving parts")
+	b.accept("bill_find/chassis")
+	verify(b.page=="plan","An old click cannot open a superseded pickup")
+	b.back()
+
 func exercise()->void:
 	root.disable_3d=true
 	root.content_scale_size=Vector2i(960,540)
@@ -213,6 +246,7 @@ func exercise()->void:
 	overlap_and_return()
 	await unowned()
 	await surplus()
+	await collection()
 	await compact()
 	verify(w.pilot.cargo==cargo and w.net.machines.is_empty() and w.ops.forge.is_empty() and w.pilot.checklist.is_empty(),"Planner actions never spend, queue or pin")
 	w.free()
