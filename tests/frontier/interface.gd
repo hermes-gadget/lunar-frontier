@@ -33,6 +33,10 @@ func _panel_world()->Node:
 	return shell.world
 
 func _panel_scope(world:Node)->Dictionary:
+	# Recovery pauses (and on permanent loss retires) the world. Sample the
+	# actual foreground menu before consulting the stale book and visor.
+	if is_instance_valid(shell) and shell.menu.is_visible_in_tree() and not shell.settings.visible and shell.menu.page=="incident":
+		return {"surface":"incident","canvas":shell.menu,"page":"incident","tab":null,"fatal":shell.menu.incident.fatal}
 	if not is_instance_valid(world) or not world.live:return {"surface":"unavailable"}
 	if world.book.is_visible_in_tree():
 		return {"surface":"book","canvas":world.book,"page":world.book.page,"tab":world.book.tab}
@@ -91,14 +95,14 @@ func _end_panel_sample(world:Node,sample:Dictionary,label:String)->Dictionary:
 		if pos.x+width>physical.x+.5:rec.texts_past_right+=1
 		rec.texts.append({"s":str(t.s).substr(0,120),"size":int(t.px),"px":snappedf(px,.1),
 			"x":snappedf(pos.x,.1),"y":snappedf(pos.y,.1),"w":snappedf(width,.1),"h":snappedf(px*1.25,.1)})
-	if scope.surface=="book":
+	if scope.surface in ["book","incident"]:
 		_measure_panel_targets(rec,canvas as FlightPanel,xf,Vector2(physical))
 	else:
 		rec.reason="Visor hit targets have no measurement hook"
 	return rec
 
 func _measure_panel_targets(rec:Dictionary,book:FlightPanel,xf:Transform2D,physical:Vector2)->void:
-	rec.coverage.targets="book_hit_areas"
+	rec.coverage.targets="incident_hit_areas" if rec.surface=="incident" else "book_hit_areas"
 	rec.targets_offscreen=0
 	var screen:=Rect2(Vector2.ZERO,physical).grow(.5)
 	var rects:Array[Rect2]=[]

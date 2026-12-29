@@ -55,4 +55,22 @@ func exercise():
 	var atlas:=await sample_panel("atlas")
 	verify(atlas.surface=="atlas" and atlas.coverage.texts==null and atlas.coverage.targets==null,"Atlas coverage is explicit")
 	await tap(KEY_ESCAPE)
+	# Exercise the two real landing-view layouts. All actions here are hit
+	# probes. The recovery and retirement drills handle the world changes.
+	var menu:ExpeditionMenu=shell.menu
+	for fatal in [false,true]:
+		menu.show_incident({"district":0,"seed":48211,"fatal":fatal,"stored":true,"count":1,
+			"cause":"Hard landing","sector":"Landing Bench","destination":"Hearth 002",
+			"case":3,"seconds":240.,"travel":114.})
+		var recovery:=await sample_panel("loss" if fatal else "recovery")
+		var keys:=["restart","title"] if fatal else ["resume"]
+		verify(recovery.surface=="incident" and recovery.tab==null and recovery.coverage.targets=="incident_hit_areas","Use the foreground incident menu")
+		verify(recovery.coverage.texts=="copy_calls" and not recovery.texts.is_empty(),"Measure the incident text")
+		verify(recovery.areas.size()==keys.size(),"Only visible recovery actions are offered")
+		for area in menu.areas:
+			var rect:Rect2=area.rect
+			verify(area.id in keys and menu.hit(rect.get_center()).get("id")==area.id,"The centre of each recovery action resolves to itself")
+			keys.erase(area.id)
+		verify(keys.is_empty(),"No recovery option is missing")
+	menu.hide()
 	finish()

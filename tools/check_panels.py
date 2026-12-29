@@ -48,14 +48,17 @@ def coverage(row):
     text = row["coverage"]["texts"]
     targets = row["coverage"]["targets"]
     surface = row["surface"]
-    if text not in (None, "copy_calls") or targets not in (None, "book_hit_areas"):
+    if text not in (None, "copy_calls") or targets not in (None, "book_hit_areas", "incident_hit_areas"):
         raise ValueError("unknown measurement coverage")
     if (text is None and row["texts"]) or (targets is None and row["areas"]):
         raise ValueError("geometry is present for an unmeasured category")
-    if (text and surface not in ("book", "visor")) or (targets and surface != "book"):
+    expected_targets = {"book": "book_hit_areas", "incident": "incident_hit_areas"}
+    if (text and surface not in ("book", "visor", "incident")) or (targets and targets != expected_targets.get(surface)):
         raise ValueError("measurement coverage does not match the recorded surface")
     if surface == "visor" and (row.get("page") != "visor" or row.get("tab") is not None):
         raise ValueError("visor record refers to a Book page or tab")
+    if surface == "incident" and (row.get("page") != "incident" or row.get("tab") is not None):
+        raise ValueError("incident record refers to a Book page or tab")
     return surface, text is not None, targets is not None, row.get("reason", "")
 
 
