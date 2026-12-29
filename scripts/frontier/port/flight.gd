@@ -67,6 +67,15 @@ func begin(owner:Node,surface:Node3D,index:int,start:float,view:=0,replay:=false
 	return advance(start)
 
 
+func refresh_graphics()->void:
+	# Preserve the current shot, radio cue and flight clock even if Apply
+	# is pressed during a burn. Pending orbital assets read quality later.
+	quality=w.quality
+	views.refresh_graphics()
+	plume.set_detail(maxi(0,w.particles-1))
+	if orbit.ready_for_flight:orbit.quality(self)
+
+
 func advance(t:float)->bool:
 	_elapsed=t
 	if t>=2. and not orbit.ready_for_flight:

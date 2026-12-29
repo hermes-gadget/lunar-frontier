@@ -6,6 +6,7 @@ render_mode cull_disabled, shadows_disabled, specular_disabled, depth_draw_never
 uniform float age = -1.;
 varying float opacity;
 varying float glint;
+varying float spill;
 varying float fragment_type;
 
 void vertex() {
@@ -16,12 +17,17 @@ void vertex() {
 	fragment_type = CUSTOM1.w;
 	glint = phase;
 	opacity = 0.;
+	spill = 0.;
 	if (t <= 0. || t >= duration) {
 		VERTEX = vec3(0.);
 	} else {
 		vec3 velocity = CUSTOM0.xyz;
 		VERTEX += velocity*t-vec3(0.,.81*t*t,0.);
 		opacity = smoothstep(0.,.035,min(t,duration-t));
+		// Warm return from the deflector ends as the grains leave the
+		// vent. Beyond it the grains only reflect their surroundings.
+		spill = (1.-smoothstep(.0,4.8,length(velocity.xz)*t)) *
+				(1.-smoothstep(.76,1.71,age));
 		if (fragment_type > .5) {
 			float a = (5.+phase*9.)*t+phase*TAU;
 			vec3 axis = normalize(vec3(.38+phase,.84-phase,.23));
@@ -43,9 +49,9 @@ void vertex() {
 
 void fragment() {
 	float coverage = fragment_type > .5 ? .94 : .81*(1.-smoothstep(.15,1.,dot(UV,UV)));
-	vec3 tint = mix(vec3(.126,.125,.124),vec3(.495,.480,.456),glint);
-	ALBEDO = tint;
-	EMISSION = tint*(.065+.18*glint);
+	vec3 tint = mix(vec3(.112,.109,.106),vec3(.424,.413,.401),glint);
+	ALBEDO = OUTPUT_IS_SRGB ? sqrt(tint) : tint;
+	EMISSION = tint * vec3(.67,.332,.145) * spill;
 	ROUGHNESS = .94;
 	ALPHA = coverage*opacity;
 }

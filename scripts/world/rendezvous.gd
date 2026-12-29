@@ -3,6 +3,7 @@ extends SubViewport
 ## moves below us. Surface systems remain in their own world throughout.
 const Orbit:=preload("res://scripts/world/orbit.gd")
 const Lighting:=preload("res://scripts/world/lighting.gd")
+const Optics:=preload("res://scripts/world/field_optics.gd")
 const Vehicle:=preload("res://scripts/vehicles/flight_art.gd")
 const Coupler:=preload("res://scripts/vehicles/coupler.gd")
 const Plume:=preload("res://scripts/vehicles/plume.gd")
@@ -61,23 +62,25 @@ func prepare(game:Node,launch:Vector3) -> void:
 	eye.far=450.
 	eye.current=true
 	_sun=DirectionalLight3D.new()
-	_sun.light_energy=3.25
-	_sun.light_color=Color(1.,.981,.949)
-	_sun.light_specular=.58
-	_sun.shadow_bias=.055
-	_sun.shadow_normal_bias=.78
+	_sun.light_energy=Lighting.SUN_ENERGY
+	_sun.light_color=Lighting.SUN_COLOR
+	_sun.light_specular=Lighting.SUN_SPECULAR
+	_sun.shadow_contact_shadows_allow=false
+	_sun.directional_shadow_blend_splits=true
 	_sun.directional_shadow_max_distance=220.
 	add_child(_sun)
 	_sky=ShaderMaterial.new()
 	_sky.shader=Lighting.SKY_SHADER
 	_sky.set_shader_parameter("earth_map",Lighting.EARTH_MAP)
+	_sky.set_shader_parameter("earth_vector",Lighting.HOME)
+	_sky.set_shader_parameter("sun_vector",_day)
+	_sky.set_shader_parameter("earth_spin",game.valley.lighting.sky_surface.get_shader_parameter("earth_spin"))
 	var source:Environment=game.valley.lighting.env
 	_env=source.duplicate()
 	_env.sky=Sky.new()
 	_env.sky.sky_material=_sky
 	_env.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
-	_env.glow_intensity=.145
-	_env.glow_hdr_threshold=2.17
+	_env.sky.radiance_size=Sky.RADIANCE_SIZE_64
 	var background:=WorldEnvironment.new()
 	background.environment=_env
 	add_child(background)
@@ -86,7 +89,11 @@ func prepare(game:Node,launch:Vector3) -> void:
 
 
 func _dimensions() -> void:
-	size=Vector2i(_feed.get_visible_rect().size).max(Vector2i(8,8))
+	# Under canvas_items the visible rect is in interface units. The
+	# full-screen orbital lens must occupy the actual game framebuffer
+	# before its own 3D resolution scale is applied.
+	var pixels:Vector2i=(_feed as Window).size if _feed is Window else Vector2i(_feed.get_visible_rect().size)
+	size=pixels.max(Vector2i(8,8))
 	_aspect=float(size.x)/size.y
 
 
@@ -119,23 +126,35 @@ func quality(game:Node) -> void:
 	if not ready_for_flight:return
 	var q:int=game.quality
 	var weather:Lighting=game.valley.lighting
-	if RenderingServer.get_current_rendering_method()=="forward_plus":
-		use_taa=_feed.use_taa
+	var renderer:=RenderingServer.get_current_rendering_method()
+	var scaling:=_feed.scaling_3d_mode
+	# Streamline operates on the presenting window. A second DLSS pass
+	# on a subviewport could reset Reflex and frame generation each draw.
+	if ClassDB.class_has_integer_constant(&"Viewport",&"SCALING_3D_MODE_DLSS") and scaling==ClassDB.class_get_integer_constant(&"Viewport",&"SCALING_3D_MODE_DLSS"):
+		scaling=Viewport.SCALING_3D_MODE_FSR2
+	if renderer=="forward_plus" and scaling_3d_mode!=scaling:
+		scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR
+	msaa_3d=_feed.msaa_3d
+	if renderer!="gl_compatibility":
 		screen_space_aa=_feed.screen_space_aa
 		use_debanding=_feed.use_debanding
-		scaling_3d_mode=_feed.scaling_3d_mode
+		texture_mipmap_bias=_feed.texture_mipmap_bias
+	if renderer=="forward_plus":
+		use_taa=_feed.use_taa
+		scaling_3d_mode=scaling
 		fsr_sharpness=_feed.fsr_sharpness
-	msaa_3d=_feed.msaa_3d
 	scaling_3d_scale=_feed.scaling_3d_scale
 	mesh_lod_threshold=_feed.mesh_lod_threshold
 	anisotropic_filtering_level=_feed.anisotropic_filtering_level
 	_sun.shadow_enabled=weather.sun.shadow_enabled
+	_sun.shadow_contact_shadows_allow=weather.sun.shadow_contact_shadows_allow and _sun.shadow_enabled and renderer=="forward_plus"
+	_sun.shadow_contact_shadows_blur=weather.sun.shadow_contact_shadows_blur
 	_sun.light_angular_distance=weather.sun.light_angular_distance
-	_env.tonemap_exposure=weather.env.tonemap_exposure
-	_env.glow_enabled=weather.env.glow_enabled
-	_env.ssao_enabled=weather.env.ssao_enabled
-	_env.ssil_enabled=weather.env.ssil_enabled
-	_env.ssr_enabled=weather.env.ssr_enabled
+	_sun.shadow_blur=weather.sun.shadow_blur
+	_sun.shadow_bias=weather.sun.shadow_bias
+	_sun.shadow_normal_bias=weather.sun.shadow_normal_bias
+	_sun.directional_shadow_mode=weather.sun.directional_shadow_mode
+	Optics.copy_lens(weather.env,_env)
 	limb.set_detail(q)
 	link.set_quality(q)
 	_spray.set_detail(q)
@@ -183,8 +202,9 @@ func _background(t:float) -> void:
 	var light:=frame.transposed()*_day
 	limb.stage(altitude,downrange,_heading,light,_origin)
 	_sun.look_at(-light)
-	_sky.set_shader_parameter("earth_vector",frame.transposed()*Lighting.HOME)
-	_sky.set_shader_parameter("sun_vector",light)
+	# Transport Earth, Sun and stars as one inertial dome. Rotating the
+	# environment keeps the sky radiance map valid for the entire shot.
+	_env.sky_rotation=frame.transposed().get_euler()
 
 
 func _ascent(t:float) -> void:

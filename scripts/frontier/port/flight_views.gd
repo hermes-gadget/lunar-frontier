@@ -2,6 +2,7 @@ extends RefCounted
 ## The cameras share one flight clock. A cut never replays a command, cue or
 ## docking sample. Only the cabin needs an extra view of the surface world.
 const Space:=preload("res://scripts/world/rendezvous.gd")
+const Optics:=preload("res://scripts/world/field_optics.gd")
 const Downlink:=preload("res://scripts/frontier/port/downlink.gd")
 const Pass:=preload("res://scripts/frontier/port/settlement_pass.gd")
 const Scope:=preload("res://scripts/frontier/port/flight_scope.gd")
@@ -30,6 +31,7 @@ var _relay:SubViewport
 var _relay_eye:Camera3D
 var _relay_cut:=""
 var _coverage:Environment
+var _covered:=false
 var _tripod:Vector3
 var _range_eye:Vector3
 var _roofs:Array[AABB]=[]
@@ -69,6 +71,21 @@ func setup(flight:Node3D,requested:int,replay:bool)->void:
 	_find_room()
 	if requested>=0 and requested<NAMES.size() and (requested!=CONTROL or _room_available):
 		mode=requested
+
+
+func refresh_graphics()->void:
+	# A zero cull mask only excludes geometry. The renderer otherwise
+	# shades, filters and reflects the hidden sky behind the orbital feed.
+	var source:Environment=_w.lighting.env
+	Optics.copy_lens(source,_coverage)
+	_coverage.background_mode=Environment.BG_COLOR if _covered else source.background_mode
+	_coverage.ambient_light_source=Environment.AMBIENT_SOURCE_DISABLED if _covered else source.ambient_light_source
+	_coverage.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED if _covered else source.reflected_light_source
+	if _covered:
+		_coverage.glow_enabled=false
+		_coverage.ssao_enabled=false
+		_coverage.ssil_enabled=false
+		_coverage.ssr_enabled=false
 
 
 func _find_room()->void:
@@ -221,6 +238,9 @@ func _expose_surface(t:float,insert:bool)->void:
 		if not optics:optics=camera.get_world_3d().camera_attributes
 		if not optics or not optics.auto_exposure_enabled:mask=0
 	if camera.cull_mask!=mask:camera.cull_mask=mask
+	if (mask==0)!=_covered:
+		_covered=mask==0
+		refresh_graphics()
 	if _coverage.tonemap_exposure!=_w.lighting.env.tonemap_exposure:
 		_coverage.tonemap_exposure=_w.lighting.env.tonemap_exposure
 

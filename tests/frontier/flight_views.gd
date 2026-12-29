@@ -108,6 +108,7 @@ func cut(view:int)->void:
 	check(w.camera.global_transform.is_finite() and root.get_camera_3d()==w.camera,"Keep player camera")
 	var covered:bool=film._insert and view in [Views.DIRECTOR,Views.ORBITAL] and film._elapsed<Views.Space.HOME-4.
 	check(w.camera.cull_mask==(0 if covered else film.saved.mask),"Restore surface layers for each visible angle")
+	check(w.camera.environment.background_mode==(Environment.BG_COLOR if covered else w.lighting.env.background_mode),"Skip only the hidden sky")
 	check(w.camera.environment.tonemap_exposure==w.lighting.env.tonemap_exposure,"Stable exposure on every cut")
 
 
@@ -142,6 +143,37 @@ func resume(legacy:=false):
 	check(heard.current==radio.current and heard.played==radio.played and heard.pending==radio.pending and heard.pause==radio.pause,"Resume the same radio queue")
 	# A silent channel has no active stream position to restore.
 	if radio.current!="":check(heard.seconds==radio.seconds,"Resume radio at saved offset")
+
+
+func change_quality()->void:
+	var film:Node=w.port._film
+	var orbit:SubViewport=film.orbit
+	check(orbit.size==root.size.max(Vector2i(8,8)),"Orbit matches physical window pixels")
+	var light:Vector3=Basis.from_euler(orbit._env.sky_rotation)*orbit._sky.get_shader_parameter("sun_vector")
+	check(light.is_equal_approx(orbit._sun.global_basis.z),"Sky disc and the spacecraft key light follow the same inertial frame")
+	var original:=[film._elapsed,film._call,film.mix.cue,film.orbit,film.orbit.eye.global_transform,lens()]
+	var first:=[w.quality,w.particles,w.lighting.env.glow_enabled,root.scaling_3d_scale]
+	for tier in [2,0]:
+		w.quality=tier
+		w.particles=tier+1
+		w.lighting.env.glow_enabled=tier>=1
+		root.scaling_3d_scale=1. if tier else .75
+		w.port.set_quality(tier)
+		check(film.quality==tier and film.plume.detail==tier,"Active plume follows graphics")
+		var port:Node3D=orbit.halcyon.parts.SightGallery
+		var retainer:=port.get_node_or_null("RetainingShoes") as MeshInstance3D
+		check(retainer and retainer.visible==(tier>=2),"Observation port fittings follow detail")
+		if retainer:
+			check(retainer.global_transform.is_equal_approx(orbit.halcyon.view("window")),"Hood remains aligned to the camera mount")
+			check(retainer.mesh.get_surface_count()==1 and retainer.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Batch decorative retaining shoes")
+		check(w.camera.environment.glow_enabled==(tier>0 and w.camera.cull_mask!=0) and orbit._env.glow_enabled==(tier>0),"Both flight optics update")
+		check(is_equal_approx(orbit.scaling_3d_scale,root.scaling_3d_scale),"Refresh orbital render scale")
+		check([film._elapsed,film._call,film.mix.cue,film.orbit,film.orbit.eye.global_transform,lens()]==original,"Apply preserves the shot, clock and cue")
+	w.quality=first[0]
+	w.particles=first[1]
+	w.lighting.env.glow_enabled=first[2]
+	root.scaling_3d_scale=first[3]
+	w.port.set_quality(w.quality)
 
 
 func mars_transfer():
@@ -246,6 +278,7 @@ func exercise():
 	var ports:Transform3D=pad._film.orbit.eye.transform
 	cut(Views.ORBITAL)
 	check(not pad._film.orbit.eye.transform.is_equal_approx(ports),"Track both ships externally")
+	change_quality()
 	await capture("capture")
 	cut(Views.DIRECTOR)
 	check(pad._film.orbit.eye.transform.is_equal_approx(ports),"Return to coupler camera")

@@ -1,9 +1,13 @@
 extends "res://scripts/world/rendezvous.gd"
 ## Optical coverage of the existing measured manoeuvre. The parent owns
 ## the orbit, docking gear, transfer counts, phase cuts and telemetry.
+const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
+const Hood:=preload("res://scripts/frontier/port/observation_hood.gd")
 const Contract:=preload("res://scripts/frontier/port/contract_ship.gd")
+var _hood:=Hood.new()
 var tracking:=false
 var number:=0
+var _painted:=false
 var _seconds:=0.
 var _side:=1.
 var _work:Dictionary[SpotLight3D,float]={}
@@ -19,11 +23,26 @@ func _lamp(parent:Node3D,p:Vector3,aim:Vector3,tone:Color,radius:float,angle:flo
 	parent.add_child(beam)
 	_work[beam]=power
 
+func quality(game:Node)->void:
+	super.quality(game)
+	# The base class calls quality during preparation. Leave its original
+	# standard materials in place until the contract hull has been painted.
+	if ready_for_flight and _painted:_finish_hulls(game.quality)
+
+
+func _finish_hulls(level:int)->void:
+	Coatings.apply(harrier,level)
+	Coatings.apply(halcyon,level)
+	_hood.configure(halcyon,level)
+
+
 func finish_preparing(game:Node,wait:bool)->bool:
 	if ready_for_flight:return true
 	if not super.finish_preparing(game,wait):return false
 	number=game.number
 	if number>3:Contract.paint(halcyon,link)
+	_painted=true
+	_finish_hulls(game.quality)
 	_side=1. if _day.x>=0. else -1.
 	# The underside sees a hemisphere of grey regolith. This broad return
 	# belongs to the orbital viewport. Keep the surface exposure intact.

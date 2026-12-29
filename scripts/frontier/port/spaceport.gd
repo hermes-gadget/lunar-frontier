@@ -3,6 +3,8 @@ extends Node3D
 ## view of an accepted manifest, never a second place that can spend inventory.
 signal delivered
 signal cargo_loaded(line:String,count:int)
+const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
+const Hardware:=preload("res://scripts/frontier/port/launch_hardware.gd")
 const Site=preload("res://scripts/structures/launch_site.gd")
 const Plant=preload("res://scripts/structures/plant.gd")
 const Film=preload("res://scripts/frontier/port/flight.gd")
@@ -35,6 +37,7 @@ var history:=[]
 var _clock:=0.
 var _film:Node3D
 var _voyage:={}
+var _hardware:=Hardware.new()
 
 
 func setup(owner:Node)->void:
@@ -65,7 +68,20 @@ func _mount(p:Dictionary)->void:
 	for body:StaticBody3D in rig.find_children("*","StaticBody3D",true,false):body.set_meta(&"piece_id",p.id)
 	add_child(rig)
 	if p.kind!="assembly_hall":rig.set_quality(w.quality)
+	Coatings.apply(rig,w.quality)
+	_hardware.configure(rig,w.quality)
 	_pose(p.id)
+
+
+func set_quality(level:int)->void:
+	# Also refresh the active launch rig. Posing it again would reset the
+	# sequence's arm positions and issue a second power/manifest update.
+	for id:int in rigs:
+		var rig:Node3D=rigs[id]
+		if stations[id].kind!="assembly_hall":rig.set_quality(level)
+		Coatings.apply(rig,level)
+		_hardware.configure(rig,level)
+	if _film:_film.refresh_graphics()
 
 
 func _pose(id:int)->void:

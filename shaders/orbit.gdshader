@@ -161,8 +161,15 @@ void fragment() {
 	vec3 v = normalize(chart_view);
 	vec2 p = chart_point(u);
 	float d = boundary(p);
-	float footprint = clamp(sqrt(length(dFdx(p))*length(dFdy(p))),1.,15000.);
-	float lod = min(12.,log2(footprint)-.43);
+	// Near the limb, one pixel can cover kilometres along the view and
+	// only metres across it. Bound that anisotropy so the foreshortened
+	// crater ridges do not flash between mip levels during a tracking cut.
+	float dx = length(dFdx(p));
+	float dy = length(dFdy(p));
+	float major = max(dx,dy);
+	float minor = max(min(dx,dy),major*.18);
+	float footprint = clamp(sqrt(major*minor),1.,15000.);
+	float lod = min(12.,log2(footprint)-.2);
 	vec4 land = survey(p,lod,d);
 	float near_edge = smoothstep(7650.,12200.,d);
 	float wide_edge = smoothstep(86000.,146000.,d);
@@ -183,13 +190,13 @@ void fragment() {
 		fine += wide_edge*ejecta(p,lod,102.,vec2(.8,.6),vec2(.13,.31));
 	}
 	if (near_edge > 0. && lod < 10.) {
-		fine += near_edge*.74*ejecta(p,lod,21.,vec2(-.28,.96),vec2(.74,.19));
+		fine += (1.-smoothstep(9.,10.,lod))*near_edge*.74*ejecta(p,lod,21.,vec2(-.28,.96),vec2(.74,.19));
 	}
 	if (lod < 7.5) {
-		fine += .65*ejecta(p,lod,3.41,vec2(.384615,-.923077),vec2(.37,.89));
+		fine += (1.-smoothstep(6.5,7.5,lod))*.65*ejecta(p,lod,3.41,vec2(.384615,-.923077),vec2(.37,.89));
 	}
 	if (lod < 4.7) {
-		fine += .46*ejecta(p,lod,.71,vec2(-.6,-.8),vec2(.81,.43));
+		fine += (1.-smoothstep(3.7,4.7,lod))*.46*ejecta(p,lod,.71,vec2(-.6,-.8),vec2(.81,.43));
 	}
 	land.xy += fine.xy*land.w;
 	land.z *= 1.+fine.z*land.w;

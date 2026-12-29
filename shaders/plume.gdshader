@@ -46,31 +46,40 @@ vec3 radiant(vec3 p) {
 	vec2 flow = p.xy/aperture;
 	float r2 = dot(flow,flow);
 	float phase = clock_phase+seed;
-	// Weak, advected shear in the free expansion. No standing atmospheric
-	// shock diamonds, combustion sprites or suspended smoke.
-	float u = sin(1.72*z-27.*phase+flow.x*17.+flow.y*4.2);
-	float v = sin(.91*z-18.*phase+flow.y*21.-flow.x*8.+.87*u);
-	float w = sin(z*3.3-47.*phase+flow.x*4.2+flow.y*12.3+v);
-	float mottling = .99+.069*u+.08*v+.049*w;
-	float edge = (1.-smoothstep(.33,.98,r2))*(1.-smoothstep(.50,1.,z/reach));
+	// Advect fine streamlines with the expanding gas. Only integer
+	// multiples of the wrapped clock are continuous through a full turn.
+	// Reduce angular detail at lower quadrature budgets.
+	float fine = smoothstep(5.,11.,float(taps));
+	float u = sin(1.57*z-21.*phase+flow.x*14.+flow.y*3.7);
+	float v = sin(1.09*z-14.*phase+flow.y*15.-flow.x*7.6+.67*u);
+	float w = sin(2.54*z-33.*phase+flow.x*8.+flow.y*10.2+v);
+	float mottling = 1.+(.073+.058*fine)*u+.089*v+.078*fine*w;
+	float edge = (1.-smoothstep(.35,.95,r2))*(1.-smoothstep(.51,1.,z/reach));
 	float near_lip = smoothstep(-.045,.115,z);
-	float expansion = 1.+z*(mode == 2 ? .138 : .544);
-	float density = near_lip*edge*mottling/(expansion*expansion*expansion*sqrt(expansion));
-	vec2 inner = p.xy/(1.+.23*z);
-	float core = exp(-4.62*dot(inner,inner));
-	float mantle = exp(-9.6*abs(r2-.42-.022*u));
-	vec3 cool = vec3(.276,.515,1.);
-	vec3 hot = vec3(1.,.774,.515);
+	float expansion = 1.+z*(mode == 2 ? .138 : (mode == 1 ? .553 : .401));
+	float density = near_lip*edge*mottling/(expansion*expansion*expansion);
+	vec2 inner = p.xy/(1.+.228*z);
+	float core = exp(-4.22*dot(inner,inner));
+	float mantle = exp(-10.6*abs(r2-.441-.032*u-.018*v));
+	vec3 cool = vec3(.246,.482,1.);
+	vec3 hot = vec3(1.21,.899,.648);
+	vec3 sheath = vec3(.382,.415,1.);
 	if (mode == 1) {
 		cool = vec3(.49,.685,1.);
 		hot = vec3(.775,.894,1.);
+		sheath = cool;
 	} else if (mode == 2) {
+		density /= sqrt(expansion);
 		cool = vec3(.598,.47,.38);
 		hot = vec3(1.,.632,.344);
+		sheath = vec3(1.,.416,.117);
 	}
-	float fade = 1.-smoothstep(.05,2.2,z);
-	vec3 centre = mix(cool,hot,.88*fade);
-	return density*(centre*(.116+1.12*core)+cool*(.12+.26*mantle));
+	// The hot throat cools into a faint mantle in vacuum. No pressure
+	// diamonds, detached cards or suspended smoke.
+	float throat = 1.-smoothstep(.08,2.72,z);
+	vec3 centre = mix(cool,hot,.90*throat);
+	vec3 annulus = mix(sheath,hot,.54*throat);
+	return density*(centre*(.121+1.18*core)+cool*.085+annulus*(.36*mantle));
 }
 
 void fragment() {
