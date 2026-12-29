@@ -28,6 +28,12 @@ func _plate(label:String,page:="")->void:
 	if page in ["desk","build","craft","inventory","life","district"] and r.window[1]>=540:
 		var hints:Array=r.texts.filter(func(t):return t.s in ["WASD","Ctrl A","Enter","Select","Q E","Filter","Esc"])
 		verify(not hints.is_empty() and hints.all(func(t):return t.px>=11.99),"Readable keys in "+name)
+		if label=="06-equipment":
+			for cap in ["Q","E"]:
+				verify(r.texts.any(func(t):return t.s==cap and t.px>=11.99),"Read the "+cap+" tab at "+name)
+		if label=="03-build":
+			for slot in 10:
+				verify(r.texts.any(func(t):return t.s==str(slot) and t.px>=11.99),"Read hotbar slot "+str(slot)+" in "+name)
 		if label=="05-pack":
 			for key in ["WASD","Filter","Sort","Ctrl A"]:
 				verify(r.texts.any(func(t):return t.s==key),"Pack shortcut "+key+" in "+name)

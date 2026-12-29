@@ -1,4 +1,4 @@
-extends "res://tests/frontier/interface.gd"
+extends "res://tests/frontier/panel_metrics.gd"
 const Mission:=preload("res://scripts/frontier/ui/mission_plate.gd")
 ## Seed programme milestones only. Visit the real controls on both sides
 ## of the flight transition without supplying stock or skipping a hold.
@@ -28,6 +28,15 @@ func check_page(era:int)->void:
 	var has_receipt:bool=b.rows.any(func(e):return e.id=="handover")
 	verify(has_flight==(era in [7,8]) and has_flight!=has_bill and has_bill==has_receipt,"Shipment or flight, never both")
 	var saved:Dictionary=w.pilot.cargo.duplicate()
+	var desk:Dictionary=await sample_panel("%02d-order"%era)
+	verify(not desk.texts.any(func(t):return t.s.ends_with("…")),"All desk instructions fit at era %d"%era)
+	if era==7:
+		verify(desk.texts.any(func(t):return t.s==b.current().note and "%d m"%int(w.port.RANGE) in t.s),"Visible service radius on the active order")
+	var last:=Mission.manifest(w,era)
+	verify(not desk.texts.any(func(t):return t.s==last),"Desk excludes the previous shipment "+last)
+	if era<=6:
+		var task:=Mission._task(b,w.career.current_topic,w.career.advice(w))
+		verify(not task.is_empty() and desk.texts.any(func(t):return t.s==task.category),"Draw current task "+w.career.current_topic)
 	await capture("%02d-order"%era)
 	if images:
 		for e in b.rows:verify(find_box("row/"+e.id).has_area(),"Displayed action "+e.id)
@@ -60,6 +69,41 @@ func check_page(era:int)->void:
 		await tap(KEY_ESCAPE)
 		verify(not w.map.visible,"Back through journal and atlas")
 	else:b.close()
+
+# Watch the running desk update without another Tab. Only this fixture
+# seeds the survey and shipped parts. Live handovers are tested separately.
+func partial_stock()->void:
+	var b=w.book
+	w.career.era=2
+	w.career.receipts=[{"era":1,"time":w.elapsed,"delivered":w.career.SHIPMENTS[1].duplicate()}]
+	w.net.produced.iron=10
+	w.career.refresh(w)
+	await tap(KEY_TAB)
+	if not verify(b.page=="desk" and b.current().id=="current","Return to the next open job"):return
+	await focus_screen("rover","kestrel","ASSEMBLY")
+	w.works._install({"kind":"kestrel","pos":w.geo.ground(Vector2(-15,-10)),"yaw":0,"color":0})
+	await focus_screen("survey","drive","FIELD SURVEY")
+	w.career.counts.drive=350
+	for n in [2,8]:
+		w.career.deliveries={"steel":n,"gear":1}
+		var page:=await focus_screen("partial-"+str(n),"shipment","SHIPPED   /   REQUIRED")
+		for item in w.career.demand():
+			var amount:="%d / %d"%[w.career.deliveries.get(item,0),w.career.demand()[item]]
+			verify(page.texts.any(func(t):return t.s==amount),"Amount sent   "+item+"   "+amount)
+		verify(b.current().note.begins_with("%d / 12 shipped"%(n+1)),"Active shipment summary")
+	verify(Mission.manifest(w,2,true)=="12 frames · 8 tiles","Historical receipt unchanged")
+	b.close()
+
+func focus_screen(label:String,topic:String,heading:String)->Dictionary:
+	w.career.refresh(w)
+	await wait(60)
+	var page:=await sample_panel(label)
+	verify(w.book.current().details.get("topic")==topic,"Keep active row on "+topic)
+	verify(page.texts.any(func(t):return t.s==heading),"Visible "+heading)
+	verify(not page.texts.any(func(t):return t.s.ends_with("…")),"Complete parts list on "+label)
+	verify(not page.texts.any(func(t):return "Foundations" in t.s or "12 frames" in t.s or "8 tiles" in t.s),"No previous totals on "+label)
+	await capture(label)
+	return page
 
 # The field has a different caption path from the flight downlink.
 # Pause the radio with the same panels that hide the visor, then reconnect
@@ -112,4 +156,5 @@ func exercise():
 		await check_page(era)
 		if failures:break
 	if not failures:await shipment_replies()
+	if not failures:await partial_stock()
 	finish()

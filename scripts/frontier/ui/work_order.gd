@@ -199,14 +199,21 @@ static func populate(b)->void:
 			b.row("shift","Shift clock","View sunlight and advance time","","Forecast")
 	else:
 		if not w.sandbox:
-			b.row("current",w.career.objective(w),w.career.advice(w),"","Details")
+			var note:String=w.career.advice(w)
+			var topic:String=w.career.current_topic
+			if topic=="shipment":
+				note="%d / %d shipped   ·   Hearth or depot"%[w.net.total(w.career.deliveries),w.net.total(w.career.demand())]
+			var details:={"topic":topic}
+			if topic=="kestrel":details.brief=Plate.compact_bill(w,w.works.cards.kestrel.cost)
+			b.row("current",w.career.objective(w),note,"","Details","","",b.TEXT,details)
 			if w.port.needs_watch_after_flight():
 				b.row("flight_receipt","Flight 03 delivered","No further launch required","","Crew watch")
 			elif w.career.era in [7,8]:
 				var flight:Dictionary=w.port.flight_status()
 				b.row("flight","Flight %02d   /   %s"%[flight.number,flight.title],"Ready to review" if flight.ready else flight.hold,"","Checklist","","",b.OKAY if flight.ready else b.WARN,{"pad":flight.pad})
 			elif not w.career.outstanding().is_empty():
-				b.row("plan_due","Parts plan",w.goods(w.career.outstanding()),"","Trace")
+				var due:Dictionary=w.career.outstanding()
+				b.row("plan_due","Parts plan",w.goods(due),"","Trace","","",b.TEXT,{"brief":Plate.compact_bill(w,due)})
 				b.row("handover","Shipment","Hearth or construction depot","","Review")
 		for key in ["grid","dispatch","research","port"]:
 			if key=="port" and not w.sandbox and w.career.era in [7,8]:continue
@@ -763,7 +770,12 @@ static func draw(b)->void:
 					if e.name=="Waiting for service" or e.name=="Bank test paused":
 						row_title=e.note if b.measure(e.note,19,b.strong)<=available else e.name
 		D.fit(b,Vector2(name_x,name_y),row_title,title_px,available,PAPER,b.strong)
-		if not hide_note:D.fit(b,Vector2(name_x,point.y+(half_gap if compact else 16.)),e.note,note_px,available,Color("c3d2d1"))
+		if not hide_note:
+			var note:String=e.note
+			if e.details.has("brief"):
+				note_px=maxi(note_px,D.key_pixels(b))
+				if b.measure(note,note_px)>available:note=e.details.brief
+			D.fit(b,Vector2(name_x,point.y+(half_gap if compact else 16.)),note,note_px,available,Color("c3d2d1"))
 		var complete:bool=e.details.get("done",false) or e.details.get("state",{}).get("running",0)>0
 		b.copy(Vector2(readout_x,point.y),e.readout,25,MINT if complete else PAPER,b.strong,1.)
 		var height:=minf(52.,line.size.y-6.)

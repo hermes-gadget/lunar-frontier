@@ -22,6 +22,16 @@ const CARGO:={"frame":"frames","tiles":"tiles","steel":"billets","motor":"motors
 	"clean_water":"water","oxygen_pack":"O₂ packs","controller":"controls","shield":"shields",
 	"superalloy":"alloy","bit":"bits","flight_rack":"racks","guidance":"guidance set"}
 
+# Keep all quantities in narrow desk rows. The full part names stay on
+# the illustrated shipment and in the detailed parts plan.
+static func compact_bill(w:Node,bill:Dictionary)->String:
+	var words:=PackedStringArray()
+	for key in bill:
+		var label:String=CARGO.get(key,w.item(key))
+		if key=="chassis":label="chassis"
+		words.append("%s %d"%[label.capitalize(),bill[key]])
+	return " · ".join(words)
+
 static func manifest(w:Node,era:int,compact:=false)->String:
 	if not w.career.receipts.is_empty():
 		var last:Dictionary=w.career.receipts.back()
@@ -75,6 +85,58 @@ static func _tally(b,r:Rect2,due:Dictionary,stock:Dictionary)->void:
 		row+=1
 		D.rule(b,Vector2(r.position.x,r.position.y+pitch*row),r.size.x,RULE,1.5)
 
+# The visor previews the era. On the desk, show the equipment for the
+# obstacle that actually remains. Use the same topic as the selected row.
+static func _task(b,topic:String,note:String)->Dictionary:
+	var w:Node=b.w
+	var kind:=""
+	var category:=""
+	var advice:=""
+	match topic:
+		"make/smelter":
+			kind="smelter"
+			category="REFINING"
+			advice="Feed iron breccia into a powered furnace. Clear both iron and aluminium from the output."
+		"kestrel":
+			kind="kestrel"
+			category="ASSEMBLY"
+			advice="Open Details to plan the rover parts. Build on clear ground with room to drive away."
+		"drive":
+			kind="kestrel"
+			category="FIELD SURVEY"
+			advice="Inspect the parked rover and choose Driver seat. Distance adds up across trips."
+		"mine/ice","mine/nickel","mine/zircon":
+			var mineral:=topic.get_slice("/",1)
+			kind=w.net.extractor_for(mineral)
+			category="EXTRACTION"
+			advice="Survey an industrial seam for %s. Install and power the machine on the seam. Only machine output counts."%w.item(mineral).to_lower()
+		"crew":
+			kind={3:"crew_wing",4:"lab",5:"clinic"}.get(w.career.era,"hearth")
+			category="CREW ARRIVAL"
+			advice=note
+		"watch":
+			kind="hearth"
+			category="CREW WATCH"
+			advice="Maintain power, air and sealed kits. A break in duty resets the watch." if w.career.staff_ok else note
+		"relay":
+			kind="mast"
+			category="SURVEY NETWORK"
+			advice="Power two survey masts at least 120 m apart. They can share a grid."
+		"freight":
+			kind=b.FreightGoal.report(w).kind
+			category="FREIGHT"
+			advice="Set up a cargo service. A run counts when the load arrives and is unloaded."
+		"industrial":
+			kind="cold"
+			category="GRID QUALIFICATION"
+			advice="Chill gas and supply the entire grid for 60 s at 75 kW or more. Battery discharge does not count."
+		"make/hydrogen_liquid","make/oxygen_liquid":
+			kind="cold"
+			category="CRYOGENICS"
+			advice="Pipe gas into the powered plant. Select the liquid recipe and pipe the product to a cryogenic reservoir."
+		_:return {}
+	return {"kind":kind,"category":category,"advice":advice}
+
 static func draw(b,pane:Rect2)->void:
 	var w:Node=b.w
 	var e:Dictionary=b.current()
@@ -89,17 +151,22 @@ static func draw(b,pane:Rect2)->void:
 	var goods:={}
 	var have:={}
 	var pair:=[]
+	var hero:=""
 	if not w.sandbox and era in FLOW:
+		var topic:String=e.get("details",{}).get("topic","")
 		pair=FLOW[era]
-		caption=manifest(w,era)
+		caption=w.career.name_for()
 		title=pair[2]
 		detail=pair[3]
-		if mode in ["handover","plan_due"] or era==9 and mode=="current":
+		if mode in ["handover","plan_due"] or (mode=="current" and (era==9 or topic=="shipment")):
 			goods=w.career.demand()
 			have=w.career.deliveries
 			caption="CONTRACT  %03d"%(w.career.contract+1) if era==9 else "SHIPPED   /   REQUIRED"
 			title=w.career.SURFACE[w.career.surface_slot].name if era==9 else w.career.name_for()
-			detail="Review local stock at Hearth or a depot. Partial shipments count." if mode=="handover" else "Open the parts plan to see the outstanding quantities and their production chains."
+			if mode=="plan_due":
+				detail="Open the parts plan to see the remaining quantities and their production chains."
+			else:
+				detail="Within 13 m of Hearth or a depot, choose Shipment to review local stock. Partial deliveries count."
 		elif mode in ["current","flight_receipt"] and w.port.needs_watch_after_flight():
 			caption="FLIGHT 03   /   DELIVERED"
 			title="Crew watch   ·   %d / 300 s"%mini(300,int(w.career.stable))
@@ -112,6 +179,13 @@ static func draw(b,pane:Rect2)->void:
 			detail=flight.hold if not flight.ready else "Cleared for launch. Confirm at the pad."
 			goods=flight.required
 			have=flight.stock
+		elif mode=="current":
+			var task:=_task(b,topic,e.note)
+			if task:
+				hero=task.kind
+				caption=task.category
+				title=w.works.cards[hero].name
+				detail=task.advice
 	if mode in b.DESK or mode in ["journal","pinned","instruments"]:
 		caption="FIELD KIT    /    "+w.sector()
 		title=e.name
@@ -123,6 +197,7 @@ static func draw(b,pane:Rect2)->void:
 	D.fit(b,p+Vector2(0,87),title,34,width,INK,b.strong)
 	var diagram:=Rect2(p+Vector2(0,129),Vector2(width,minf(246.,r.size.y*.42)))
 	if not goods.is_empty():_tally(b,diagram,goods,have)
+	elif hero!="":D.Prints.draw(b,hero,diagram)
 	elif not pair.is_empty():_pair(b,diagram,pair,GREEN)
 	else:D.Marks.draw(b,mode,Rect2(diagram.get_center()-Vector2(53,53),Vector2(106,106)),GREEN)
 	var y:=diagram.end.y+28.

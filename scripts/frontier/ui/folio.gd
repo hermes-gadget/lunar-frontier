@@ -108,7 +108,7 @@ static func page_controls(b,r:Rect2)->void:
 			b.area(box,id)
 			b.draw_rect(box,D.STEEL if b.hovered==id else D.LIFT)
 			b.draw_rect(box,D.LIGHT if b.hovered==id else D.STEEL,false,1.5)
-			b.copy(box.get_center(),label[0],22,D.LIGHT,b.strong,.5)
+			b.copy(box.get_center(),label[0],maxi(22,px),D.LIGHT,b.strong,.5)
 			x+=size
 		else:x+=D.key(b,Vector2(x,y),label[0],true)+10.
 		if label[1]!="":

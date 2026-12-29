@@ -416,7 +416,8 @@ func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->voi
 		S.fit(b,Vector2(box.get_center().x,y),lines[line],px,box.size.x-11.,ink,b.strong,.5,17)
 		y+=pitch
 	var value:=str(qty)
-	var right:float=b.measure(value,21,b.strong)+15.
+	var amount_px:=maxi(23,D.key_pixels(b))
+	var right:float=b.measure(value,amount_px,D.TITLE)+15.
 	var badge:=Rect2(box.end.x-right-8.,box.position.y+8.,right,29.)
 	var at:=Vector2(box.position.x+8,badge.get_center().y)
 	if both:
@@ -427,7 +428,7 @@ func _tile(b,box:Rect2,index:int,pack:Dictionary,hold:Dictionary,both:bool)->voi
 	if image.size.y>80.:image=image.grow_individual(0,7.,0,0)
 	Art.specimen(b,key,image.get_center(),minf(image.size.x,image.size.y))
 	b.draw_rect(badge,D.PAPER if sel else D.LIFT)
-	b.copy(badge.get_center(),value,23,ink,D.TITLE,.5)
+	b.copy(badge.get_center(),value,amount_px,ink,D.TITLE,.5)
 	if e.details.get("goal",0)>0:_job_flag(b,at,S.DARK_ACCENT if sel else S.ACCENT)
 	if reserved:
 		var lock:=Rect2(box.position.x+8.,end-33.,28.,28.)

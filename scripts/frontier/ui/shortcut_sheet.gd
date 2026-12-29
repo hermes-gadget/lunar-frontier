@@ -24,7 +24,8 @@ static func strip(b,r:Rect2)->void:
 	_hover(b,edit,"bar/edit")
 	var p:=edit.position+Vector2(3.,30.)
 	p.x+=D.key(b,p,"LS click" if b.inputs.pad else "H",true)+9.
-	b.copy(p,"Hotbars",22,D.LIGHT,b.strong)
+	var digit:=D.key_pixels(b)
+	b.copy(p,"Hotbars",maxi(digit,22),D.LIGHT,b.strong)
 	var end:=r.end.x if b.inputs.pad else r.end.x-128.
 	var arrow:=60.
 	for i in 2:
@@ -35,7 +36,7 @@ static func strip(b,r:Rect2)->void:
 	var box:=Rect2(edit.end.x+arrow,edit.position.y,end-edit.end.x-2.*arrow,edit.size.y)
 	_hover(b,box,"bar/edit")
 	D.fit(b,box.get_center(),bars.names[bars.active],25,box.size.x-4.,D.PAPER,D.TITLE,.5)
-	if not b.inputs.pad:D.fit(b,Vector2(r.end.x,p.y),"Assign 1–0",21,124.,D.SILVER,null,1.)
+	if not b.inputs.pad:D.fit(b,Vector2(r.end.x,p.y),"Assign 1–0",maxi(digit,21),124.,D.SILVER,null,1.)
 	var width:=r.size.x/COUNT
 	for i in COUNT:
 		var n:=(i+1)%COUNT
@@ -46,10 +47,13 @@ static func strip(b,r:Rect2)->void:
 		var focus:bool=b.hovered==id or (name!="" and name==b.current().get("id",""))
 		b.draw_rect(tile,D.STEEL if focus else D.LIFT)
 		if focus:D.rule(b,tile.position,tile.size.x,D.ORANGE,3.)
+		var center:=tile.get_center()
 		if name!="":
 			_design(b,name,tile.grow(-1.))
-			b.draw_rect(Rect2(tile.position,Vector2(21.,22.)),D.DARK)
-		b.copy(tile.position+Vector2(10.,11.) if name!="" else tile.get_center(),str(n),20,D.LIGHT if name!="" else D.SILVER,b.strong,.5)
+			var corner:=Rect2(tile.position,Vector2(digit+1.,digit+2.))
+			b.draw_rect(corner,D.DARK)
+			center=corner.get_center()
+		b.copy(center,str(n),digit,D.LIGHT if name!="" else D.SILVER,b.strong,.5)
 
 static func entries(b,r:Rect2)->void:
 	b.capacity=COUNT

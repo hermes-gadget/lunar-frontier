@@ -71,6 +71,8 @@ var _previous:=[]
 var _checks:=[]
 var _advice:=""
 var _hint:=""
+# Recomputed alongside the visible objective, including immediately on restore.
+var current_topic:=""
 var _t:=0.
 
 func snapshot()->Dictionary:
@@ -363,7 +365,7 @@ func checks(w:Node)->Array:
 			_progress("Chill hydrogen",w.net.produced.get("hydrogen_liquid",0),8,"","make/hydrogen_liquid")
 			_progress("Chill oxygen",w.net.produced.get("oxygen_liquid",0),8,"","make/oxygen_liquid")
 		7:
-			_line("Commission the spaceport",w.port.ready_site(),"Build all port elements with local utilities","flight/field")
+			_line("Commission the spaceport",w.port.ready_site(),"Power services within %d m of pad"%int(w.port.RANGE),"flight/field")
 			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens","flight/load")
 			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking","flight/trial")
 		8:
@@ -438,6 +440,7 @@ func _proof_clock(w:Node)->void:
 func refresh(w:Node,rebuild:=false)->bool:
 	# Restore the presentation before the first frame. Loading a save must
 	# not advance time, unlock an era or cause a second crew arrival.
+	current_topic=""
 	if rebuild:_rooms(w,false)
 	# Older era-0 saves credited comfort inside the airlock. Entry home now
 	# requires the validated inner-hatch crossing; earned eras are untouched.
@@ -452,6 +455,7 @@ func refresh(w:Node,rebuild:=false)->bool:
 		return false
 	for task in checks(w):
 		if not task.done:
+			current_topic=task.topic
 			_hint=task.title
 			_advice=task.note
 			if era==0 and not w.survival.proven():
