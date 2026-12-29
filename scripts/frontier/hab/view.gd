@@ -264,8 +264,6 @@ func _spawn(p:Dictionary,preview:=false)->Node3D:
 		base.add_child(wing)
 		wing.position.y=-.90
 		wing.make(p.kind)
-		for part:MeshInstance3D in wing.room.find_children("*","MeshInstance3D",true,false):
-			Hearth.seal_lighting(part)
 		action.wing=wing
 		_doors(base,action,0,Vector3(0,0,-4.78),0)
 	else:

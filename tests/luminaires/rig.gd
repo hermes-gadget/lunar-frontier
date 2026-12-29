@@ -2,6 +2,7 @@ extends SceneTree
 ## Independent fit and power tests against the real Godot meshes.
 const Works := preload("res://scripts/structures/field_works.gd")
 const Lights := preload("res://scripts/structures/luminaires.gd")
+const Hearth := preload("res://scripts/structures/hearth.gd")
 var failures := 0
 var checks := 0
 var units := {}
@@ -81,12 +82,32 @@ func _fit() -> void:
 		_check(beam.basis.z.y > .65,"Beam points down")
 		_check(beam.basis.z.dot(mount.basis.z) > .52,"Beam points away from wall")
 		_check((mount.affine_inverse()*beam.origin).z < -.205,"Source beyond pressure wall")
-	for id in [1,2,3]:
-		for part: MeshInstance3D in rigs[id].find_children("*","MeshInstance3D",true,false):
-			if part.name in [&"HabFurniture",&"HabInterior",&"CrewStudy",&"WorkshopLifeSupport",&"LockInterior"]:
-				_check(part.layers == 8,"Interior lighting isolation")
-			elif part.name.ends_with("Shell"):
-				_check(part.layers & 1 != 0,"Station shell receives exterior light")
+	_check_station_layers()
+
+
+func _check_station_layers() -> void:
+	const inside := Hearth.LIGHT_MASK
+	const fixed := inside | Hearth.REFLECTION_SOURCE
+	const outside := Lights.Rim.DIRECT
+	_check(inside == 8 and (fixed & Lights.EXTERIOR_LAYERS) == 0,"Separate cabin and yard lights")
+	_check(Hearth.REFLECTION_SOURCE != 0 and (inside & Hearth.REFLECTION_SOURCE) == 0,
+		"Reflection capture is independent of the cabin lights")
+	# Exercise real meshes rather than deriving the expectations from the
+	# production whitelist. A missing or renamed part must also be reported.
+	var groups := {
+		1: {fixed:["HabInterior","HabFurniture"], inside:["LockInterior","HabSurveyDisplay"],
+			outside:["HabShell","LockShell","LockRamp","LockOuterDialOutside"]},
+		2: {fixed:["CrewCabin","CrewAccommodations","CrewDayroom"], inside:["CrewStudy","CrewInezCurtain"],
+			outside:["CrewShell","CrewRearDialOutside"]},
+		3: {fixed:["WorkshopCabin","WorkshopEngineering","WorkshopResearch","WorkshopLifeSupport"],
+			inside:["WorkshopRotor"], outside:["WorkshopShell","WorkshopRearDialOutside"]},
+	}
+	for id: int in groups:
+		for mask: int in groups[id]:
+			for label: String in groups[id][mask]:
+				var part := rigs[id].find_child(label,true,false) as MeshInstance3D
+				var actual := part.layers if part else 0
+				_check(actual == mask,"%s expected layers %d, found %d" % [label,mask,actual])
 
 
 func _count() -> int:

@@ -81,11 +81,12 @@ func _hearth(light: Lighting) -> void:
 	home.make()
 	var shell := home.find_child("HabShell",true,false) as MeshInstance3D
 	var inside := home.find_child("HabFurniture",true,false) as MeshInstance3D
-	check(shell.layers==light.rim.DIRECT and inside.layers==Hearth.LIGHT_MASK,"Isolate exterior and pressure room")
+	const cabin := Hearth.LIGHT_MASK | Hearth.REFLECTION_SOURCE
+	check(shell.layers==light.rim.DIRECT and inside.layers==cabin,"Isolate exterior and fixed cabin furniture")
 	light.rim._set_layers(home,true)
-	check(shell.layers==light.rim.INDIRECT and inside.layers==Hearth.LIGHT_MASK,"Ridge keeps cabin lights")
+	check(shell.layers==light.rim.INDIRECT and inside.layers==cabin,"Ridge keeps cabin lights and reflection source")
 	light.rim._set_layers(home,false)
-	check(shell.layers==light.rim.DIRECT and inside.layers==Hearth.LIGHT_MASK,"Restore direct illumination")
+	check(shell.layers==light.rim.DIRECT and inside.layers==cabin,"Restore direct illumination without recapturing furniture")
 	home.set_task_lighting(0)
 	check(home._tasks.is_empty(),"Low starts without work cones")
 	check(not home._strips.is_empty(),"Powered strip surfaces")

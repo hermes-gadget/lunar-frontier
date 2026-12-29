@@ -33,7 +33,7 @@ func make(which: String, physical := true) -> void:
 	rig=JSON.parse_string(FileAccess.get_file_as_string("res://assets/settlement/"+which+".json"))
 	var films := {}
 	for piece: MeshInstance3D in room.find_children("*","MeshInstance3D",true,false):
-		piece.layers|=Hearth.LIGHT_MASK
+		Hearth.seal_lighting(piece)
 		Hearth.finish_glass(piece,films)
 	for n: Node3D in room.find_children("*","Node3D",true,false):
 		pivot[String(n.name)]=n
