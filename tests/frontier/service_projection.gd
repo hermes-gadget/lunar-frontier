@@ -111,6 +111,10 @@ func _power_aim()->void:
 	if verify(w.works.connect_line(span)=="","Install the real span"):
 		for i in 10:kit._wire_preview()
 		verify(kit.problem.contains("Walk around") and not kit.problem.contains("pinned"),"Foundations keeps the hint but omits duplicate spans")
+		kit.target=bank
+		kit._wire_preview()
+		verify(kit.title=="Already linked" and not kit.can_add_support() and "Choose another" in kit.subtitle,"An existing cable needs a different endpoint, not another support")
+		kit.target=home
 	kit.undo_step()
 	verify(not kit.start and kit.tool=="link","Back clears the source as before")
 	w.career.era=2

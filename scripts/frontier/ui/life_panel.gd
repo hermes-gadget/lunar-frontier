@@ -131,7 +131,7 @@ static func remedy(w:Node,id:int,reading:Dictionary,grid:Dictionary,path:Diction
 			if breaker or station_fault or (source.id and (not source.source or source.id!=grid.id)):
 				var lead:="Station %03d service"%path.station if breaker else "Power station %03d"%path.station
 				response.merge({"key":"station","site":path.station,"verb":lead,"short":"Service" if breaker else "Power %03d"%path.station,
-					"advice":"Check the breaker at station %03d. The hose is connected."%path.station if breaker else "Hose %03d is connected. %s to melt ice."%[path.hose,lead]},true)
+					"advice":"Check the breaker at station %03d. The hose is connected."%path.station if breaker else "Hose %03d connected. Join station %03d to a supply. A power lead can start at either end."%[path.hose,path.station]},true)
 				return response
 	var shortage:bool=reading.note in ["Restore grid power to Hearth","Supply full load from live generation"]
 	var paused:bool=reading.stage==2 and reading.note!="Testing reserve bank"
@@ -182,6 +182,24 @@ static func can_wire(w:Node,id:int)->bool:
 	return not w.actor.comfortable and not w.work.mast and not w.freight.riding \
 		and w.net.has_port(id,"power",true) and w.net.port(id,"power",true).distance_to(w.camera.position)<26.
 
+# An engineer beside the supplied end need not walk to the station
+# twice. A valid preview starts a local cable, never a remote build.
+static func lead_from_home(w:Node,station:int,path:Dictionary)->Dictionary:
+	if not path or path.station!=station or w.work.tool!="" or not can_wire(w,path.home):return {}
+	# feed() also returns blocked hoses so that the panel can diagnose them.
+	var hose:Dictionary=w.net.links.get(path.hose,{})
+	if hose.get("a",0)!=station or hose.get("b",0)!=path.home:return {}
+	if path.home in w.net.held or not w.net.Life._open(hose):return {}
+	var cabin:Dictionary=w.net.machines.get(path.home,{})
+	if not cabin.get("commissioned",false) or not cabin.enabled or cabin.tripped:return {}
+	if not valve_available(w,station):return {}
+	var probe:Dictionary=w.net.machines[station]
+	var grid:=circuit(w,path.home)
+	if not grid.source or not w.works.power(path.home) or probe.bus==grid.id or circuit(w,station).source:return {}
+	var span:={"a":path.home,"b":station,"kind":"power","tier":1,"filter":"","via":[]}
+	if w.works.validate_wire(span)!="":return {}
+	return {"site":path.home,"hose":path.hose,"cost":w.works.line_cost(span)}
+
 static func power_link(b,id:int,wire:bool)->void:
 	var w:Node=b.w
 	if not wire:
@@ -194,6 +212,17 @@ static func power_link(b,id:int,wire:bool)->void:
 	b.close()
 	w.work.select("link","power")
 	w.work.start=id
+
+static func valve_available(w:Node,id:int)->bool:
+	var m:Dictionary=w.net.machines.get(id,{})
+	return m.get("kind")=="oxy_station" and m.commissioned and m.enabled and not m.tripped and id not in w.net.held
+
+static func valve_action(w:Node,id:int)->String:
+	if w.net.machines.get(id,{}).get("kind")!="oxy_station":return ""
+	if w.survival.station==id:return "Disconnect"
+	if not valve_available(w,id):return "Mark station"
+	if not w.survival.at_valve(id):return "Mark valve"
+	return "Tank full" if w.pilot.reserve>=w.pilot.capacity()-.01 else "Connect"
 
 static func populate(b)->void:
 	var w:Node=b.w
@@ -211,9 +240,13 @@ static func populate(b)->void:
 		var text:="Shallow ice tapped. You can fill your suit by hand without grid power. Power the station to send water to Hearth through a hose."
 		if r.online:text="Shallow ice tapped. Grid power speeds up the valve and melts one water unit every 30 seconds. Connect a hose to supply Hearth."
 		if w.survival.station==id:text="Stay by the valve until the hose releases. Moving away disconnects it. Your tank keeps the oxygen already transferred."
-		var verb:="Disconnect" if w.survival.station==id else "Connect" if w.survival.at_valve(id) else "Mark valve"
-		var state:="Filling" if w.survival.station==id else "Tank" if w.survival.at_valve(id) else "Out of reach"
-		b.row("couple","Suit valve",state+"   ·   %d%% full"%w.pilot.oxygen_percent(),text,verb)
+		var verb:=valve_action(w,id)
+		var state:="Filling" if verb=="Disconnect" else "Out of reach" if verb=="Mark valve" else "Tank"
+		if not valve_available(w,id):
+			state=w.survival.valve_approach(id)
+			text="This valve cannot fill your suit. Check Equipment for another air supply."
+		b.row("couple","Suit valve",state+"   ·   %d%% full"%w.pilot.oxygen_percent(),text,verb,"","",b.TEXT,{"site":id,"connected":w.survival.station})
+		if verb=="Tank full" and b.rows and b.rows.back().id=="couple":b.rows.back().disabled=true
 	else:
 		var text:="Keep a sealed cabin with a working water line on generation for 60 s. Then run life support from a charged bank for 60 s. The test starts automatically."
 		var status:String="Proven" if r.proven else "Awaiting utilities"
@@ -297,7 +330,10 @@ static func populate(b)->void:
 	elif station and path:
 		var near:=can_wire(w,id)
 		var label:=("Wire station %03d" if near else "Mark station %03d")%id
-		b.row("power","Power input",grid.label,"Run a power lead from the station to a supply. The water hose is in place.",label,"Craft wire","",b.WARN,{"source":true,"near":near})
+		b.row("power","Power input",grid.label,"The water hose is in place. Start a power lead at either end. Walk to the other terminal to connect.",label,"Craft wire","",b.WARN,{"source":true,"near":near})
+		var start:=lead_from_home(w,id,path)
+		if start:
+			b.row("home_lead","From Hearth %03d"%start.site,w.goods(start.cost)+"   ·   Direct","Select the local terminal here. Walk to station %03d and connect there. Review the final route cost before paying."%id,"Start here","Craft wire","",b.TEXT,start)
 	else:
 		b.row("power","Power input",grid.label,grid.note,"Run cable","Craft wire")
 	if grid.source:
@@ -350,6 +386,18 @@ static func invoke(b,key:String,aux:bool)->void:
 		valve(b,key,aux)
 		return
 	match key:
+		"home_lead":
+			if aux:
+				w.open_recipe("field_wire",true)
+				return
+			var anchor:=lead_from_home(w,id,feed(w,id))
+			if not anchor or anchor!=b.current().details:
+				b.tip("Power connection changed   ·   Review the station")
+				return
+			b.close()
+			w.work.select("link","power")
+			w.work.start=anchor.site
+			return
 		"migration":
 			var rack:int=w.districts.migration_rack()
 			if not rack or b.current().details.rack!=rack:
@@ -418,11 +466,26 @@ static func invoke(b,key:String,aux:bool)->void:
 				b.tip("Already your designated home")
 				return
 		"couple":
-			if b.current().verb!="Mark valve":
-				var msg:String=w.survival.connect_suit(id)
-				if w.survival.station or msg=="Suit hose released":b.finish(msg)
-				else:b.tip(msg)
+			# connect_suit toggles. A stale Disconnect must never reconnect.
+			var shown:Dictionary=b.current()
+			var verb:=valve_action(w,id)
+			if not verb or verb!=shown.verb or shown.details.site!=id or shown.details.connected!=w.survival.station:
+				b.rebuild()
+				b.tip("Valve changed   ·   Review the station")
 				return
+			match verb:
+				"Mark valve":
+					w.pilot.pin={"id":id,"name":"Oxygen station · valve","pos":w.net_view.valve_at(id),"return":true}
+					b.close()
+				"Mark station":
+					w.pilot.pin=w.works.site_pin(id)
+					b.close()
+				"Connect","Disconnect":
+					var msg:String=w.survival.connect_suit(id)
+					if w.survival.station==id or msg=="Suit hose released":b.finish(msg)
+					else:b.tip(msg)
+				_:b.tip("Suit tank full")
+			return
 		"gas":
 			b.child("inventory")
 			b.change_tab(1-b.tab)
@@ -490,7 +553,7 @@ static func diagram(b,r:Rect2,path:Dictionary,dark:bool)->void:
 		var bus_id:int=probe.bus if b.page=="life" and b.subject()==probe.id else cabin.bus
 		var bus:Dictionary=w.net.grid.networks.get(bus_id,{})
 		var grid_load:="%03d   %.2f kW"%[bus_id,bus.request] if bus.has("request") and w.net.grid._revision==w.net.revision else "—"
-		var readings:=["Cabin %.2f kW"%cabin.kw,"Proof %.2f kW"%required,"Grid "+grid_load]
+		var readings:=["Cabin %.2f kW"%cabin.kw,"Load %.2f kW"%required,"Grid "+grid_load]
 		D.rule(b,Vector2(r.position.x,base+20.),r.size.x,D.STEEL if dark else D.RULE)
 		for i in 3:
 			D.fit(b,Vector2(r.position.x+width*(i+.5),base+43.),readings[i],20,width-4.,muted,b.strong,.5,16)
@@ -525,7 +588,8 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var data:Dictionary=w.net.life_reading(id)
 	var field:bool=w.works.sites.get(id,{}).get("kind")=="oxy_station"
 	var status:String=w.survival.home_status(id) if not field else "Powered valve" if data.online else "Hand generator"
-	if field and w.survival.station==id:status+="   ·   Filling suit"
+	if field and not valve_available(w,id):status=w.survival.valve_approach(id)
+	elif field and w.survival.station==id:status+="   ·   Filling suit"
 	elif not field and box_supports_note(r):
 		status="Respawn available" if w.survival.usable(id) else "Emergency berth" if data.proven else "Reserve test" if data.stage==2 else "Generation test" if data.stage==1 else "Respawn unavailable"
 	D.heading(b,r,"Service    /    %03d"%id,e.name)

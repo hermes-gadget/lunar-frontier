@@ -208,6 +208,16 @@ func suit_dock()->int:
 	if w.hab.pieces.get(zone,{}).get("kind")=="hearth":return zone
 	return 0
 
+# The dry room can still shelter a pilot. Suit refilling has its own
+# power and feed requirements. Stored oxygen works during a water outage.
+func dock_issue(id:int)->String:
+	var m:Dictionary=w.net.machines.get(id,{})
+	if m.get("site_kind")!="hearth":return "No suit dock"
+	if not m.commissioned or not m.enabled or m.tripped or id in w.net.held:return "Refill dock offline"
+	var dry:bool=m.life.oxygen<=0. and w.net.life_reading(id).water<=.0000001
+	if not m.powered:return "Refill needs water and power" if dry else "Refill needs power"
+	return "Refill needs water" if dry else ""
+
 func stow_note()->String:
 	# Breathable cabin gas and a functioning suit refill are separate supplies.
 	if w.unlimited:return "Suit stowed"
@@ -216,13 +226,8 @@ func stow_note()->String:
 	var m:Dictionary=w.net.machines[id]
 	if m.get("site_kind","")!="hearth":return "Suit stowed"
 	if w.pilot.reserve>=w.pilot.capacity()-.01:return "Suit stowed   ·   Tank full"
-	var gauge:Dictionary=w.net.life_reading(id)
-	var dry:bool=gauge.oxygen<=0. and gauge.water<=0.
-	if not m.enabled or m.tripped:return "Suit stowed   ·   Refill dock offline"
-	if not m.powered:
-		return "Suit stowed   ·   Refill needs water and power" if dry else "Suit stowed   ·   Refill needs power"
-	if dry:return "Suit stowed   ·   Refill needs water"
-	return "Suit stowed   ·   Oxygen dock connected"
+	var issue:=dock_issue(id)
+	return "Suit stowed   ·   "+(issue if issue else "Oxygen dock connected")
 
 func prepare(demand:Dictionary,allow_suit:bool)->void:
 	if station and not at_valve(station):disconnect_suit()
@@ -266,8 +271,9 @@ func use_reserve()->String:
 	w.pilot.reserve+=added
 	return "Reserve released   ·   +%d s   ·   Reload at a powered dock"%floori(added)
 
-func equip(key:String)->String:
-	var p=w.pilot
+# The pack, departure warning and actual fitting must agree even if
+# power changes between opening Equipment and confirming the action.
+func powered_fitting()->bool:
 	var dock:=suit_dock()
 	# Fitting equipment never requires wasting some air to connect a full tank.
 	if not dock:
@@ -278,8 +284,14 @@ func equip(key:String)->String:
 	# A closed water line stops oxygen production, not the powered fittings.
 	# suit_dock() has already checked room access or valve proximity.
 	var m:Dictionary=w.net.machines.get(dock,{})
-	if not m.has("life") or not m.powered or not m.enabled or m.tripped or not m.commissioned:
-		return "Use a powered station or Hearth dock"
+	return m.has("life") and m.powered and m.enabled and not m.tripped and m.commissioned and not w.net.held.has(dock)
+
+func can_fit_cartridge()->bool:
+	return not w.pilot.emergency and w.era()>=3 and w.pilot.cargo.get("oxygen_pack",0)>0 and powered_fitting()
+
+func equip(key:String)->String:
+	var p=w.pilot
+	if not powered_fitting():return "Use a powered station or Hearth dock"
 	if key=="oxygen_pack":
 		if p.emergency:return "Emergency socket already loaded"
 		if w.era()<3:return "Requires Water and Air"

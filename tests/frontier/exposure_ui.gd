@@ -129,6 +129,13 @@ func oxygen()->void:
 	var warning:=await frame()
 	verify("Reach the valve" in warning,"Bad return margin before the percentage alarm")
 	verify("090°" in warning and "400 m" in warning,"Distant refill has a compass bearing and distance on the urgent strip")
+	p.health=5.
+	p.reserve=0.
+	w.return_walk.seconds=10
+	warning=await frame()
+	verify("3 s left" in warning and "Valve ~10 s" in warning and "090°" in warning and "Reach the valve" not in warning,"Do not promise a ten-second walk on three seconds of health")
+	p.health=100.
+	p.reserve=900.
 	w.return_walk.valve=false
 	w.return_walk.point=w.actor.position+Vector3.LEFT*1200.
 	warning=await frame()
@@ -156,6 +163,10 @@ func valve()->void:
 	check_strip(w.book,"Station")
 	await capture("station")
 	w.book.close()
+	w.work.select("link","power")
+	w.work.start=id
+	verify("Clear source" in v.exposure.read(w).get("action",""),"Unwind the active cable before offering Connect")
+	w.work.cancel()
 	w._target=id
 	w.prompt=w.controls.hint("use")+"   Connect suit"
 	w.pilot.pin={"id":-201,"name":"Other home","pos":pos}

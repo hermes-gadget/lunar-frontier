@@ -98,8 +98,9 @@ func _services()->void:
 	if not await _activate("row/part/cable"):return
 	verify(b.page=="craft" and b.current().id=="field_cable","Inspect a water hose harness")
 	await tap(KEY_ESCAPE)
+	w.work.tier=2
 	if not await _activate("row/hose"):return
-	verify(not b.visible and w.work.tool=="link" and w.work.kind=="pipe" and w.work.filter=="water","Early hose selects only water")
+	verify(not b.visible and w.work.tool=="link" and w.work.kind=="pipe" and w.work.filter=="water" and w.work.tier==1,"Every early hose selects water and the field tier")
 	verify(w.work.pipe_label({"id":id})=="WATER","The hose callout names the water, not the gas in the suit")
 	w.work.target=id
 	w.work._wire_preview()
@@ -190,11 +191,107 @@ func _hose_feedback(home:int,station:int,expected:String)->void:
 	kit.cancel()
 	verify(stock==w.pilot.cargo and count==w.net.links.size(),"Checking a link never charges another harness")
 
+func _valve_changes(station:int)->void:
+	var b=w.book
+	var pos:Vector3=w.actor.position
+	var prior:Dictionary=w.pilot.pin.duplicate(true)
+	var air:float=w.pilot.reserve
+	var probe:Dictionary=w.net.machines[station]
+	# The live launch branch advances the yard with allow_suit=false.
+	w.survival.prepare({},true)
+	verify(w.net.life_reading(station).docked,"An attached hose requests compression")
+	w.survival.prepare({},false)
+	verify(not w.net.life_reading(station).docked and not w.survival.source and w.survival.station==station,"A launch suspends the request without detaching the hose")
+	w.survival.prepare({},true)
+	verify(w.net.life_reading(station).docked and w.pilot.reserve==air,"Returning to the valve resumes demand without free air")
+	b.open("life",{"id":station})
+	b.choose(0)
+	verify(b.current().verb=="Disconnect","The restored hose can be released")
+	w.survival.disconnect_suit()
+	b.invoke("couple",false)
+	verify(b.visible and not w.survival.station,"A stale Disconnect cannot reconnect a released hose")
+	b.rebuild()
+	verify(b.current().verb=="Connect","A live valve is still in reach")
+	w.survival.connect_suit(station)
+	b.invoke("couple",false)
+	verify(b.visible and w.survival.station==station,"A stale Connect cannot release a new hose")
+	w.survival.disconnect_suit()
+	w.survival.prepare({},true)
+	w.pilot.reserve=w.pilot.capacity()
+	b.rebuild()
+	verify(b.current().get("disabled",false) and b.current().verb=="Tank full","No Connect action for a full tank")
+	w.pilot.reserve=air
+	w.actor.warp(pos+Vector3.RIGHT*30.)
+	for flag in ["tripped","enabled","commissioned"]:
+		b.rebuild()
+		verify(b.current().verb=="Mark valve","A distant working coupling can be marked")
+		probe[flag]=not probe[flag]
+		b.invoke("couple",false)
+		verify(b.visible and w.pilot.pin==prior and b.current().verb=="Mark station","Only a service marker after a change to "+flag)
+		probe[flag]=not probe[flag]
+	w.net.held[station]=true
+	b.rebuild()
+	verify(b.current().verb=="Mark station","A held probe is not a refill destination")
+	w.net.held.erase(station)
+	b.rebuild()
+	b.invoke("couple",false)
+	verify(not b.visible and w.pilot.pin.get("pos")==w.net_view.valve_at(station),"The life panel marks the same coupling as Equipment")
+	verify(w.pilot.reserve==air and not w.survival.station,"Inspecting a remote valve transfers no air")
+	w.pilot.pin=prior
+	w.actor.warp(pos)
+
+func _local_lead(home:int,station:int,hose:int)->void:
+	var b=w.book
+	var eye:Vector3=w.camera.position
+	var old_pos:Vector3=w.actor.position
+	var prior:Dictionary=w.pilot.pin.duplicate(true)
+	var goods:Dictionary=w.pilot.cargo.duplicate(true)
+	var count:int=w.net.links.size()
+	var near:Vector3=w.works.site_pin(home).pos
+	w.actor.warp(near)
+	w.camera.position=near+Vector3.UP*1.6
+	b.open("life",{"id":station})
+	var slot:int=b.rows.find_custom(func(row):return row.id=="home_lead")
+	if verify(slot>=0,"Offer the supplied Hearth end of a long cable at the ramp"):
+		b.choose(slot)
+		verify(b.current().details.hose==hose and b.current().verb=="Start here","Quote a cable for the actual hose pair")
+		w.camera.position+=Vector3.RIGHT*50.
+		b.invoke("home_lead",false)
+		verify(not w.work.tool and b.visible,"Recheck local range before selecting the cable")
+		w.camera.position=near+Vector3.UP*1.6
+		verify(w.net.water_split(hose,0),"Close the selected hose without replacing it")
+		b.invoke("home_lead",false)
+		verify(not w.work.tool and b.visible,"A stale lead cannot start on a closed valve")
+		b.rebuild()
+		verify(not b.rows.any(func(row):return row.id=="home_lead"),"No local start until the feed is open")
+		verify(w.net.water_split(hose,100),"Restore water flow")
+		var line:Dictionary=w.net.links[hose]
+		var head:float=line.head
+		line.head=-1.
+		b.rebuild()
+		verify(not b.rows.any(func(row):return row.id=="home_lead"),"A blocked rise is not a power-only repair")
+		line.head=head
+		w.net.held[home]=true
+		b.rebuild()
+		verify(not b.rows.any(func(row):return row.id=="home_lead"),"A held Hearth cannot start a local cable")
+		w.net.held.erase(home)
+		b.rebuild()
+		for i in b.rows.size():
+			if b.rows[i].id=="home_lead":b.choose(i);break
+		b.invoke("home_lead",false)
+		verify(w.work.tool=="link" and w.work.kind=="power" and w.work.start==home,"Start at the local Hearth without installing a line")
+		verify(w.pilot.pin==prior and w.net.links.size()==count and w.pilot.cargo==goods,"No remote purchase or pin change")
+		w.work.cancel()
+	if b.visible:b.close()
+	w.actor.warp(old_pos)
+	w.camera.position=eye
+
 func _service_readings(home:int,station:int)->void:
 	# Use the installed sites from the restored campaign. Freeze the clock
 	# between real dispatches so the terrain cannot change the sample.
 	w.set_physics_process(false)
 	w.works.step(20.)
+	_valve_changes(station)
 	w.hab.set_stage(home,4)
 	var b=w.book
 	var net=w.net
@@ -221,6 +318,9 @@ func _service_readings(home:int,station:int)->void:
 	var storage:Dictionary=b.LifePanel.circuit(w,home)
 	verify(storage.reason=="Storage only" and "Stored" in storage.reserve and cabin.powered,"Stored energy can run the load without live generation")
 	for site in [home,station]:
+		if site==station:
+			net.grid.evaluate(net,.5,1.)
+			_local_lead(home,station,hose)
 		issue=net.wire(w.allocate(),"power",panel,site)
 		if not verify(issue=="","Run a power lead · "+issue):return
 	# A closer but unconnected array must not override the working circuit.

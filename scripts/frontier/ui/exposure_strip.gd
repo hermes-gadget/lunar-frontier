@@ -27,8 +27,30 @@ func owns(label:String)->bool:
 func valve_target(w:Node)->bool:
 	return w._target!=0 and w.prompt.ends_with("   Connect suit")
 
+# A safe room stops exposure. Its 100% pressure reading says nothing
+# about the suit waiting at the hatch, especially before the first grid.
+func _departure(w:Node)->Dictionary:
+	var p=w.pilot
+	if p.oxygen_fraction()>.30:return {}
+	var id:int=w.survival.suit_dock()
+	var hatch:bool=w._dock and w.hab.pieces.get(w._dock,{}).get("kind") in ["hearth","airlock"]
+	if not id and not hatch:return {}
+	var issue:String=w.survival.dock_issue(id)
+	if not issue and not hatch:return {}
+	var title:="Suit empty" if p.reserve<=0. else "Suit %d%%"%p.oxygen_percent()
+	var action:="Stay inside to refill"
+	if issue:
+		title+="   ·   "+issue
+		var step:=""
+		if p.reserve_fits():step="Release reserve"
+		elif w.survival.can_fit_cartridge():step="Fit cartridge"
+		elif w.return_walk.refill:step="Mark valve" if w.return_walk.refill.valve else "Mark refill"
+		if p.reserve<=0.:action="Airlock drains health   ·   "+("Pack → "+step if step else "Stay inside")
+		else:action="Pack → Equipment   ·   "+step if step else "Restore the dock before EVA"
+	return {"mark":"oxygen","title":title,"action":action}
+
 func _suit(w:Node)->Dictionary:
-	if w.actor.comfortable:return {}
+	if w.actor.comfortable:return _departure(w)
 	var p=w.pilot
 	var route=w.return_walk
 	var heat:bool=not w.freight.riding and w.survival._heat_delay>0.
@@ -46,12 +68,15 @@ func _suit(w:Node)->Dictionary:
 			elif fraction<=.15:title="Oxygen %d%%"%ceili(fraction*100.)
 			elif fraction<=.30:title="Low oxygen"
 			else:title="Low return margin"
+			if w.freight.riding:title="Tank %d%%   ·   Riding"%p.oxygen_percent()
 			title+="  "+ReturnWalk.duration(ReturnWalk.reserve_seconds(w))
 		# The life panel checks the actual hose reach, ray and valve state.
 		# Follow its current Connect action instead of guessing from distance.
 		var b=w.book
-		if b.visible and b.page=="life" and not b.rows.is_empty() and b.rows[0].id=="couple" and b.rows[0].verb=="Connect":
+		if b.visible and b.page=="life" and not b.rows.is_empty() and b.rows[0].id=="couple" and b.rows[0].verb=="Connect" and w.survival.station!=b.subject() and w.survival.at_valve(b.subject()):
 			action="Connect suit"
+		elif w.work.tool!="" and not w.work.mast and route.valve and w.survival.at_valve(route.id):
+			action=w.controls.hint("back")+"   "+w.work.back_action()+" to reach valve"
 		elif valve_target(w):
 			# The full visor already shows the bound action below the gauge.
 			action="Connect suit" if b.visible or w.map.visible or w.wheel.visible or w.visor.minimal else ""
@@ -60,7 +85,10 @@ func _suit(w:Node)->Dictionary:
 		elif route.safe:
 			action="Reach the valve" if route.valve else "Reach the airlock"
 			var delta:Vector3=route.point-w.actor.position
-			if delta.length()>12.:
+			if empty and route.seconds>ceili(p.health/w.survival.SUFFOCATION):
+				action="%d s left   ·   %s ~%d s"%[ceili(p.health/w.survival.SUFFOCATION),"Valve" if route.valve else "Airlock",route.seconds]
+				if delta.length()>12.:action+="   %03d°"%Sounding.bearing(delta)
+			elif delta.length()>12.:
 				# The emergency bearing never replaces a scan focus or map pin.
 				action+="   %03d°   ·   %s"%[Sounding.bearing(delta),Sounding.distance(delta.length())]
 		else:action="Reach air now" if empty else "Build an oxygen station on ice"

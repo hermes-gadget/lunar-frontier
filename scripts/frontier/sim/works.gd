@@ -518,7 +518,7 @@ func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dic
 			var source:=_stranded_source(stores,quote.receipt.missing)
 			if not source.is_empty():
 				quote.supply_label="%s beyond %d m"%[source,Supply.RADIUS]
-				quote.shortage="Need %s   ·   Place within %d m of %s"%[w.goods(quote.receipt.missing),Supply.RADIUS,source]
+				quote.shortage="Need %s   ·   %s"%[w.goods(quote.receipt.missing),quote.supply_label]
 		elif remote and quote.receipt.missing:
 			# The link is live, but a depot by the antenna can still be
 			# too far from the first piece. Keep the receipt unmodified.

@@ -34,7 +34,18 @@ func _pack_review()->void:
 		if not w.net.items[key].fluid:w.pilot.cargo[key]=1
 	w.pilot.cargo.wire=4
 	w.pilot.checklist={"item":"wire","n":4}
+	w.pilot.health=62.
 	b.open("inventory")
+	if not _pick("stack/ration"):return
+	verify(b.current().verb=="Eat indoors" and b.current().get("disabled",false) and b.current().aux.contains("Drop"),"A sealed helmet changes the food action but keeps the stack accessible")
+	b.secondary()
+	verify(b.current().aux.begins_with("Confirm") and w.pilot.cargo.ration==1,"A disabled meal can still be set aside")
+	b.change_tab(1)
+	if not _pick("health"):return
+	verify(b.current().get("disabled",false) and b.current().verb=="Eat indoors","Equipment explains why the meal is blocked")
+	b.accept()
+	verify(w.pilot.health==62. and w.pilot.cargo.ration==1,"A disabled meal spends no rations")
+	b.change_tab(-1)
 	if not _pick("stack/wire"):return
 	verify(b.rows.size()>b.capacity and b.current().details.goal==4,"Dense pack shows the tracked requirement")
 	b.secondary()

@@ -14,6 +14,85 @@ func _entry_order(label:String)->void:
 	w.book.close()
 	w.pilot.project=current
 
+func _empty_suit(home:int)->void:
+	var saved:float=w.pilot.reserve
+	var prior:Dictionary=w.pilot.pin
+	var ready:Dictionary=w.net.machines[home]
+	var held_power:bool=ready.powered
+	var old_era:int=w.career.era
+	var original:Dictionary=w.pilot.cargo.duplicate()
+	var fitting:bool=w.pilot.emergency
+	var old_air:float=ready.life.oxygen
+	var route=w.return_walk
+	var b=w.book
+	var strip=w.visor.exposure
+	var frost:Dictionary=w.geo.nearest("frost",w.actor.position,1,"frost").front()
+	var dock:Dictionary=w.works.snap("oxy_station",frost.pos,0,false,0)
+	var pump:int=w.works._install(dock)
+	w.on_constructed([pump])
+	w.works.step(20.)
+	var station:Dictionary=w.net.machines[pump]
+	station.powered=false
+	w.pilot.reserve=153.
+	route.update(w,true)
+	var warning:Dictionary=strip.read(w)
+	verify("Suit 17%" in warning.get("title","") and "Refill needs water" in warning.title,"Warn before the pilot leaves a dry cabin")
+	verify("Mark valve" in warning.get("action","") and w.pilot.pin==prior,"Offer a refill direction without stealing the current pin")
+	verify(route.id==home and route.safe and not route.valve,"A dry shelter remains a valid emergency destination")
+	verify(route.refill.get("id")==pump and route.refill.manual and route.refill.pos==w.net_view.valve_at(pump),"Pack chooses the exact hand-powered coupling")
+	w.pilot.reserve=0.
+	warning=strip.read(w)
+	verify("Suit empty" in warning.get("title","") and "Airlock drains health" in warning.action and "Health" not in warning.title,"The cabin is safe but the lock uses suit air")
+	w.career.era=3
+	w.pilot.cargo.oxygen_pack=1
+	ready.powered=false
+	route.update(w,true)
+	verify(not w.survival.can_fit_cartridge() and "Mark valve" in strip.read(w).action,"An unfittable oxygen pack cannot hide a working valve")
+	b.open("inventory")
+	if not b.tab:b.change_tab(1)
+	var row:int=b.rows.find_custom(func(e):return e.id=="gas")
+	if verify(row>=0,"Suit oxygen in Equipment"):
+		b.choose(row)
+		verify(b.current().verb=="Mark valve" and "will not cover" in b.current().description,"Do not promise the empty suit can cover the walk")
+		b.accept()
+		verify(not b.visible and w.pilot.pin.get("pos")==w.net_view.valve_at(pump) and w.pilot.reserve==0.,"A refill pin leads to the coupling without filling the tank")
+	if b.visible:b.close()
+	ready.powered=true
+	route.update(w,true)
+	verify(w.survival.can_fit_cartridge() and "Fit cartridge" in strip.read(w).action,"Fittings work at a powered dry dock")
+	b.open("inventory")
+	if not b.tab:b.change_tab(1)
+	row=b.rows.find_custom(func(e):return e.id=="gas")
+	if verify(row>=0 and b.rows[row].verb=="Fit cartridge","Equipment agrees with the dry dock warning"):
+		b.choose(row)
+		ready.powered=false
+		b.accept()
+		verify(w.pilot.cargo.get("oxygen_pack")==1 and not w.pilot.emergency,"A blackout during review preserves the cartridge")
+	if b.visible:b.close()
+	ready.powered=false
+	station.tripped=true
+	w.pilot.pin=prior
+	verify(not route.mark_refill(w,pump) and w.pilot.pin==prior and not route.refill,"A tripped supplier loses its route before confirmation")
+	verify("Airlock drains health" in strip.read(w).action and "Stay inside" in strip.read(w).action,"No working valve means stay inside")
+	w.pilot.emergency=true
+	verify("Release reserve" in strip.read(w).action and "Airlock drains health" in strip.read(w).action,"Release fitted oxygen before the dry airlock")
+	w.pilot.emergency=fitting
+	w.pilot.cargo=original
+	w.career.era=old_era
+	ready.powered=true
+	ready.life.oxygen=90.
+	route.update(w,true)
+	verify(route.refill.get("id")==home and not route.refill.valve,"Stored oxygen can supply a powered dry cabin")
+	ready.powered=false
+	route.update(w,true)
+	verify(route.refill.is_empty() and route.safe and "power" in strip.read(w).get("title",""),"The compressor still needs power")
+	ready.powered=held_power
+	ready.life.oxygen=old_air
+	station.tripped=false
+	w.pilot.reserve=saved
+	w.pilot.pin=prior
+	route.update(w,true)
+
 func exercise():
 	await cold()
 	if "--retained" in OS.get_cmdline_user_args():
@@ -107,6 +186,7 @@ func exercise():
 	_entry_order("Inside the cabin")
 	verify(w.career.era==0 and w.career.counts.get("cabin_entered",0)>0,"Crossing is recorded. Air and power are still unproven.")
 	verify("Refill needs water" in w.survival.stow_note(),"A breathable cabin must not promise a refill at a dry dock")
+	if "--retained" not in OS.get_cmdline_user_args():_empty_suit(id)
 	# The plant fixtures cover the electrical and water supply. Supply the
 	# completed qualification here to isolate the cabin and console gates.
 	w.survival.protected_home=true

@@ -53,6 +53,12 @@ func local_reach(depot_id:int)->void:
 		var failure:String=works.place(outside)
 		verify(source in failure and "22 m" in failure and "3" in failure,"Keep item count, range and source on failed placement")
 		verify(before==current(),"A range hint cannot spend or reserve cargo")
+	depot.stock={"frame":1}
+	w.pilot.cargo.frame=1
+	var partial:Dictionary=works.proposal(outside)
+	verify(partial.receipt.missing=={"frame":2} and partial.supply_label in partial.shortage,"A distant partial supplier does not promise to cover the deficit")
+	verify(works.proposal(inside).receipt.missing=={"frame":1},"One nearby part plus one carried part leave one frame due")
+	w.pilot.cargo.erase("frame")
 	depot.stock={"wire":6}
 	var unrelated:Dictionary=works.proposal(outside)
 	verify(not unrelated.has("supply_label"),"Do not point to a depot without the missing part")

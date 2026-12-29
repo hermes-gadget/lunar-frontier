@@ -116,6 +116,7 @@ func select(mode:String,key:="",plan:=-1)->void:
 	if mode=="link":
 		w.net_view.ports(key)
 		filter="water" if key=="pipe" and w.era()<3 else ""
+		if filter=="water":tier=1 # Field hoses cannot inherit an industrial belt tier.
 	if mode=="place":
 		if key in w.net.cards and key not in ["digger","bore","oxy_station"]:
 			recipes=w.net.processes_for(key,"",w.era(),w.sandbox)
@@ -294,7 +295,7 @@ func port_label(id:int)->String:
 func can_add_support()->bool:
 	# The network ignores coincident bends. Don't add an invisible undo
 	# step if a second press lands on the support we just marked.
-	return not linked_hose and start!=0 and _support.is_finite() and (via.is_empty() or _support.distance_to(via.back())>.05)
+	return not linked_hose and not power_receipt and start!=0 and _support.is_finite() and (via.is_empty() or _support.distance_to(via.back())>.05)
 
 func input(event:InputEvent)->bool:
 	if tool=="":return false
@@ -338,6 +339,10 @@ func input(event:InputEvent)->bool:
 	return false
 
 func _aim()->void:
+	# A missing ray can return before _wire_preview. Never keep a
+	# previous terminal's action on an empty patch of sky.
+	linked_hose=false
+	power_receipt=false
 	shared_parts={}
 	_support=Vector3.INF
 	if tool=="earth":_op={}
@@ -715,9 +720,16 @@ func _wire_preview()->void:
 				_cooldown=.35
 			problem=_proposal.error
 			_paths.append(_proposal.path)
+			if power and problem in ["Power line already present","Link already present"]:
+				title="Already linked"
+				subtitle=port_label(start)+" ↔ "+port_label(target)+"   ·   Choose another terminal"
+				power_receipt=true
+				problem=""
+				_paths.pop_back()
+				return
 			if power and problem.begins_with("Span exceeds"):
 				var limit:float=w.net.span_limit(kind,start,target)
-				var advice:="Move the array closer or shorten the route."
+				var advice:="Shorten the route or use a local array."
 				if w.era()>=w.works.cards.pylon.era:advice="Use a step-up substation or a local array."
 				problem="%.1f m / %d m limit   ·   "%[w.net.distance(_proposal.path),floori(limit)]+advice
 			if problem=="":
@@ -794,7 +806,7 @@ func apply()->void:
 		return
 	# The link strip already shows the live obstruction. A notification
 	# here would surface on top of the next valid terminal instead.
-	if tool=="link" and (linked_hose or problem!=""):return
+	if tool=="link" and (linked_hose or (power_receipt and start) or problem!=""):return
 	if tool=="place" and not moving and style!="single" and kind in w.hab.catalog and kind!="hearth" and _active:
 		if anchor.is_empty():anchor=_active.front().duplicate()
 		else:w.book.SitePlans.Survey.pattern(w.book)

@@ -12,6 +12,8 @@ var safe:=false
 var manual:=false
 var valve:=false
 var urgent:=false
+# Equipment can mark a refill independently of the quickest refuge.
+var refill:={}
 var _next:=0.
 var _revision:=-1
 
@@ -38,6 +40,7 @@ func update(w:Node,force:=false)->void:
 	safe=false
 	valve=false
 	manual=false
+	refill={}
 	for slot in hab.state:
 		var p:Dictionary=hab.pieces[slot]
 		if p.kind not in ["airlock","hearth"]:continue
@@ -49,6 +52,9 @@ func update(w:Node,force:=false)->void:
 		var length:=here.distance_to(ramp)
 		var delay:=0 if not air else 12 if cabin.powered else 24
 		var estimate:=ceili(length/EVA.WALK)+delay
+		if air and p.kind=="hearth" and w.survival.dock_issue(slot)=="":
+			if refill.is_empty() or estimate<refill.seconds:
+				refill={"id":slot,"pos":ramp,"name":"Hearth · refill","seconds":estimate,"valve":false,"manual":false}
 		if id and safe==air and seconds<=estimate:continue
 		id=slot
 		name="Hearth" if p.kind=="hearth" else "Airlock"
@@ -61,11 +67,15 @@ func update(w:Node,force:=false)->void:
 		if site.kind!="oxy_station" or site.id not in w.net.machines:continue
 		var m:Dictionary=w.net.machines[site.id]
 		if not m.commissioned or not m.enabled or m.tripped or site.id in w.net.held:continue
-		var length:=here.distance_to(site.pos)
+		var tap:Vector3=w.net_view.valve_at(site.id)
+		if not tap.is_finite():continue
+		var length:=here.distance_to(tap)
 		var estimate:=ceili(length/EVA.WALK)+2
+		if refill.is_empty() or estimate<=refill.seconds:
+			refill={"id":site.id,"pos":tap,"name":"Oxygen station · valve","seconds":estimate,"valve":true,"manual":not m.powered}
 		if safe and seconds<=estimate:continue
 		id=site.id
-		point=site.pos
+		point=tap
 		name="Oxygen station"
 		distance=length
 		seconds=estimate
@@ -92,6 +102,19 @@ func detail(w:Node)->String:
 			else:result+="\n\nLow margin. Return now or arrange transport."
 	elif id:result+="No usable airlock. Check the seal, air reserve and atmosphere before relying on this home."
 	else:result+="The pod is a landmark. It cannot refill a suit. Build an oxygen station on shallow ice."
+	return result
+
+func mark_refill(w:Node,expected:int)->bool:
+	update(w,true)
+	if not expected or refill.get("id",0)!=expected:return false
+	w.pilot.pin={"id":refill.id,"name":refill.name,"pos":refill.pos,"return":true}
+	return true
+
+func refill_note(w:Node)->String:
+	if refill.is_empty():return "Scan shallow ice to build a refill station."
+	var access:="Hand crank available" if refill.manual else "Powered valve" if refill.valve else "Powered suit dock"
+	var result:="%s %03d   ·   %s direct walk."%[access,refill.id,duration(refill.seconds)]
+	if walking_seconds(w)<=refill.seconds:result+=" Your tank will not cover the walk."
 	return result
 
 func mark(w:Node)->void:
