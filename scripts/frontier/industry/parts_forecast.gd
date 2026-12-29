@@ -76,24 +76,74 @@ static func choices(w:Node,item:String)->Array:
 	return result
 
 static func methods(w:Node,local:Dictionary,order:Dictionary)->Dictionary:
-	var result:={}
+	# Compare methods must name the same automatic route as the full bill.
+	return _quote(w,local,order,w.works.target_items(order)).methods
+
+static func plan(w:Node,local:Dictionary,order:Dictionary,goals:Dictionary)->Dictionary:
+	return _quote(w,local,order,goals).plan
+
+static func _return_input(item:String,rule:Dictionary,sources:Dictionary,raw:Dictionary)->String:
+	# Spent kits and hot returns have no recipe. Bottling a fluid to
+	# unpack it again would first need the very fluid (or drum) we want.
+	for part in rule.inputs:
+		if part not in raw and (part not in sources or item in sources[part].inputs):return part
+	return ""
+
+static func _quote(w:Node,local:Dictionary,order:Dictionary,goals:Dictionary)->Dictionary:
 	var explicit:Dictionary=order.get("preferred",{}) if order.get("preferred") is Dictionary else {}
+	var fixed:={}
+	var sources:={}
 	var factory:={}
 	var suit:={}
 	for r in w.net.recipes.values():
 		if not unlocked(w,r):continue
 		for item in r.outputs:
-			if explicit.get(item)==r.id:result[item]=r.id
-			if r.maker=="field" and item not in suit:suit[item]=r.id
-			elif r.maker in local.ready and item not in factory:factory[item]=r.id
+			if item not in sources or r.id==item:sources[item]=r
+			if explicit.get(item)==r.id:fixed[item]=r.id
+			if r.maker=="field" and item not in suit:suit[item]=r
+			elif r.maker in local.ready:factory.get_or_add(item,[]).append(r)
 	for item in suit:
-		if item not in result and (order.get("portable",false) or item not in factory):result[item]=suit[item]
-	for item in factory:
-		if item not in result:result[item]=factory[item]
-	return result
+		if order.get("portable",false) and item not in fixed:fixed[item]=suit[item].id
+		else:factory.get_or_add(item,[]).append(suit[item])
 
-static func plan(w:Node,local:Dictionary,order:Dictionary,goals:Dictionary)->Dictionary:
-	return w.net.plan_bundle(goals,w.era(),local.forecast,methods(w,local,order),w.sandbox,order.get("portable",false))
+	var stock:Dictionary=local.forecast.duplicate()
+	for item in goals:w.net.take(stock,item,goals[item])
+	var rejected:={}
+	var deferred:={}
+	var selected:={}
+	var bill:={}
+	while true:
+		selected=fixed.duplicate()
+		var returns:={}
+		for item in factory:
+			if item in fixed:continue
+			for rule in factory[item]:
+				if rule.id in rejected or rule.id in deferred:continue
+				var part:=_return_input(item,rule,sources,w.net.book.RAW)
+				if part:
+					if stock.get(part,0)<rule.inputs[part]:continue
+					returns[rule.id]=part
+				selected[item]=rule.id
+				break
+		bill=w.net.plan_bundle(goals,w.era(),local.forecast,selected,w.sandbox,order.get("portable",false))
+		if not bill.unavailable or not returns:break
+		# A full batch may need more than the first branch. When two
+		# methods compete for the same return, defer just one. Reconsider
+		# it if the other route cannot supply the revised order by itself.
+		var shared:={}
+		var retry:=false
+		for id in bill.runs:
+			if id not in returns:continue
+			var part:String=returns[id]
+			if stock[part]<w.net.recipes[id].inputs[part]*bill.runs[id]:
+				rejected[id]=true
+				retry=true
+			elif part in bill.missing:shared[part]=id
+		if retry:deferred.clear()
+		elif shared:
+			for id in shared.values():deferred[id]=true
+		else:break
+	return {"methods":selected,"plan":bill}
 
 static func outputs(plan_data:Dictionary,method:String)->Array:
 	# A co-product can be the reason this process appears in the plan.

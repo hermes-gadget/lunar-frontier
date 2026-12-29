@@ -60,6 +60,61 @@ func account()->void:
 		var plan:=price({"item":"frame","n":1})
 		verify(plan.runs.has("field_frame")==(state!="online"),"Choose a usable frame method · "+state)
 
+func recovery()->void:
+	# Stand within the purifier's radius but out of reach of the press.
+	var id:=_build([piece("purifier",Vector3.FORWARD*14.)])
+	if not id:return
+	w.net.machines[id].powered=true
+	w.sandbox=false
+	w.career.era=3
+	var local:Dictionary=works.workshop_stock(foundation+Vector3.FORWARD*30.)
+	verify(local.ready.has("purifier") and not local.ready.has("press") and not local.forecast,"First kits before crew arrive")
+	var order:={"item":"life_kit","n":3}
+	var kits:Dictionary=works.target_items(order)
+	var before:=current()
+	var bill:=Planning.plan(w,local,order,kits)
+	verify(not bill.unavailable and bill.missing=={"ice":1,"basalt":4,"silica":2},"Fresh filters for clean water and all three kits")
+	verify(bill.runs.get("field_filter")==2 and bill.runs.get("purifier")==1,"Keep the working purifier in the bill")
+	var manual:=Planning.configure(order,"filter","kit_recovery")
+	var forced:=Planning.plan(w,local,manual,kits)
+	verify(forced.runs.get("kit_recovery")==4 and forced.missing.get("spent_kit")==4,"Show the missing shells for an explicit recovery order")
+	local.forecast={"spent_kit":3,"mineral_fines":8}
+	var fines:=Planning.plan(w,local,order,kits)
+	verify(not fines.unavailable and fines.used=={"mineral_fines":8},"Use a funded local alternative when three shells cannot supply four filters")
+	verify(Planning.methods(w,local,order).get("filter")=="fines_filter","Automatic comparison agrees with the complete bill")
+	local.forecast={"spent_kit":4}
+	var funded:=Planning.plan(w,local,order,kits)
+	verify(not funded.unavailable and funded.used=={"spent_kit":4} and funded.runs.get("kit_recovery")==4,"Recondition four actual shells")
+	var reserved:=Planning.plan(w,local,{},{"life_kit":3,"spent_kit":1})
+	verify(not reserved.unavailable and reserved.used=={"spent_kit":1} and reserved.runs.get("field_filter")==2,"Reserved shells cannot fund another order")
+	verify(Planning.plan(w,local,{"portable":true},kits).runs.get("field_filter")==2,"Field priority still wins over stocked recovery")
+	verify(current()==before and local.forecast=={"spent_kit":4},"Pricing never spends local or forecast stock")
+
+func fluids()->void:
+	var local:={"ready":{"chemical":true},"forecast":{}}
+	var order:={"shipment":3}
+	var shipment:Dictionary=works.target_items(order)
+	var bill:=Planning.plan(w,local,order,shipment)
+	verify(not bill.unavailable and bill.missing=={"ice":2,"basalt":2,"silica":1},"A chemical works cannot bottle and unpack its own water, gas or drum")
+	local.forecast={"bottled_water":2}
+	var unpack:=Planning.plan(w,local,{},{"water":2,"drum":2})
+	verify(not unpack.missing and unpack.runs=={"open_water":2},"Unpack real bottles and count the returned drums once")
+	var short:=Planning.plan(w,local,{},{"water":3})
+	verify(not short.unavailable and short.runs=={"purifier":2},"Two filled bottles cannot cover three unpacking runs")
+	local={"ready":{"radiator":true,"heat_exchanger":true},"forecast":{}}
+	var cold:=Planning.plan(w,local,{},{"water":1,"distillate":3,"coolant":3})
+	verify(not cold.unavailable and cold.missing.keys()==["ice"],"Fresh water, distillate and coolant without a return loop")
+	local.forecast={"warm_water":1}
+	var shared:=Planning.plan(w,local,{},{"water":1,"distillate":3})
+	verify(not shared.unavailable and shared.used=={"warm_water":1},"A single return parcel cannot pay both recovery methods")
+	w.career.era=6
+	local={"ready":{"chemical":true},"forecast":{}}
+	var flight:={"tanker":1,"hydrogen_liquid":24,"oxygen_liquid":24}
+	verify(Planning.plan(w,local,{},flight).unavailable==["tanker"],"The actual Gateway unlock still matters")
+	w.career.era=7
+	var launch:=Planning.plan(w,local,{},flight)
+	verify(not launch.unavailable and launch.runs.get("hydrogen_liquid")==24 and launch.runs.get("oxygen_liquid")==24,"Make both cryogens from source gases")
+
 func exercise()->void:
 	await cold()
 	seed(48211)
@@ -68,4 +123,6 @@ func exercise()->void:
 	works=w.works
 	w.pilot.load_limit=600.
 	account()
+	recovery()
+	fluids()
 	finish()

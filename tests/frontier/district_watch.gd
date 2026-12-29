@@ -119,6 +119,65 @@ func rig()->void:
 	w.survival.supplied(demand)
 	w.career.refresh(w,true)
 
+func invitations()->void:
+	# A running kit covers the existing residents. It cannot also be
+	# promised to the next arrival, even at 29:59 remaining.
+	var d=w.districts
+	var c=w.career
+	var b=w.book
+	var m:Dictionary=w.net.machines[home]
+	var initial:Dictionary=m.stock.duplicate()
+	var old_power:int=c.powered_sites
+	var services:Dictionary=c.housing.by_home[home]
+	services.lab=room
+	m.stock.erase("life_kit")
+	d.homes[home].credit=1799.
+	c.powered_sites=2
+	for slot in [1,2]:
+		c.era=slot+3
+		c.crew=slot
+		if slot==2:d.roster[1]=home
+		var who:String=w.crew.NAMES[slot]
+		verify(d.watch_ready() and d.duration(home)>890.,"Existing watch is still on duty for "+who)
+		verify(d.arrival(slot,home)==0,"No extra sealed supply for "+who)
+		var goal:Dictionary=c.checks(w).filter(func(v):return v.topic=="crew")[0]
+		verify("sealed" in goal.note and d.name(home) in goal.note,"Name the missing supply and home for "+who)
+		b.open("orders")
+		for j in b.rows.size():
+			if b.rows[j].id.begins_with("crew/"):b.choose(j);break
+		verify(b.current().verb=="Plan kit" and who in b.current().description,"Crew order gives the next real step for "+who)
+		b.accept("apply")
+		verify(b.page=="plan" and b.context.get("item")=="life_kit" and b.context.get("n")==1,"Plan one kit from the crew order")
+		b.close()
+		b.open("district",{"id":home})
+		verify(b.rows.any(func(e):return e.id=="invite" and who in e.name and "sealed" in e.note),"Show the next arrival on the district console")
+		b.close()
+		b.open("orders")
+		for j in b.rows.size():
+			if b.rows[j].id.begins_with("crew/"):b.choose(j);break
+		b.secondary()
+		verify(b.page=="district" and b.subject()==home and b.current().id=="rack","Open the intended supply rack directly")
+		b.close()
+		b.open("orders")
+		for j in b.rows.size():
+			if b.rows[j].id.begins_with("crew/"):b.choose(j);break
+		verify(w.net.deliver_manual(home,"life_kit",1)==1,"Deliver the last kit while reviewing "+who)
+		b.accept("apply")
+		verify(b.page=="orders" and b.tab==0 and b.current().verb!="Plan kit","Refresh an outdated quote without opening a different operation")
+		b.close()
+		verify(d.arrival(slot,home)==home,"Admit "+who+" after the sealed delivery")
+		m.stock.erase("life_kit")
+	c.powered_sites=1
+	var mast:Dictionary=c.checks(w).filter(func(v):return v.topic=="crew")[0]
+	verify("mast" in mast.note and "sealed" not in mast.note,"Restore both masts before advising another kit")
+	c.era=3
+	c.crew=1
+	d.roster.erase(1)
+	d.homes[home].credit=0.
+	c.powered_sites=old_power
+	services.erase("lab")
+	m.stock=initial
+
 func rack()->void:
 	var d=w.districts
 	var m:Dictionary=w.net.machines[home]
@@ -130,6 +189,7 @@ func rack()->void:
 	w.unlimited=false
 	w.sandbox=false
 	w.career.era=3
+	invitations()
 	var tank:float=w.pilot.reserve
 	w.pilot.reserve=800.
 	verify("Oxygen dock connected" in w.survival.stow_note(),"A powered, supplied dock reports its connection")
@@ -157,6 +217,14 @@ func rack()->void:
 	m.life.oxygen=0.
 	d.step(1.)
 	verify(d.air_stop(home) and not d.refuge(home) and near_press in n.held and remote not in n.held,"No air pauses only local work")
+	var book=w.book
+	book.open("orders")
+	for j in book.rows.size():
+		if book.rows[j].details.get("watch",false):book.choose(j);break
+	verify(d.watch_issue() in book.current().description and book.current().verb=="Open district","Show the same oxygen hold at Orders and the district")
+	book.accept("apply")
+	verify(book.page=="district" and book.subject()==home,"The stalled watch leads to the affected home")
+	book.close()
 	verify(d.hold(near_press).contains("Oxygen") and d.requirements(0,home,false).contains("oxygen"),"Supply loss has its own remedy")
 	var outage:Dictionary=w.snapshot().duplicate(true)
 	verify(Manifest.valid(outage),"Air-starved watch is serializable")

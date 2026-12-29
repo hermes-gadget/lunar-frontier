@@ -199,7 +199,8 @@ static func _block(net:RefCounted,m:Dictionary,setup:Dictionary)->String:
 	if m.life.seconds>=LIVE:
 		for id:int in setup.route:
 			if net.machines[id].get("power_floor",0)>0:return "Set normal power on supply %03d"%id
-		if not net.grid.reserve_served.has(m.id):return "Connect and charge a reserve bank"
+		if not net.grid.reserve_served.has(m.id):
+			return net.grid.reserve_tests.get(m.id,{}).get("hold","Check reserve power and the water supply")
 	else:
 		for id:int in setup.route:
 			if not net.grid.generated_only(id):return "Supply full load from live generation"

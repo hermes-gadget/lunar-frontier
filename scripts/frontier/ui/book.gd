@@ -804,14 +804,21 @@ func _orders()->void:
 					index+=1
 					continue
 				if goal.topic in ["crew","watch"]:
+					if goal.has("invitation"):
+						DistrictPanel.invitation_row(self,"crew/"+str(index),goal.title,goal.invitation)
+						index+=1
+						continue
 					var advice:="Hearth is your private cabin. Attach Crew quarters C02 to the rear collar or furnish a Living module with a Berth and Galley table. Leave a clear path to both."
 					if goal.topic=="watch":advice="The watch starts when Inez arrives. Maintain power and breathing air at Hearth and in the crew rooms. An interruption resets the clock."
 					if w.career.era==4:advice="Connect Research wing W03 or furnish a Living module or Control room. Supply air and power. Keep a clear path to Inez’s quarters and Hearth."
 					if w.career.era==5:advice="Connect the Recovery cot to the same Hearth as the other crew rooms. Power two survey masts at least 120 m apart."
-					if w.career.era>5:advice="Maintain air and power at Hearth and in the crew rooms. Keep routes to the berth, galley and cultivation rack clear. An interruption resets the clock."
+					if w.career.era>5:advice="Supply kits, air and power at each posting. Keep the lab, crops, clinic, berth and galley accessible. An interruption resets the clock."
 					var watch:bool=goal.topic=="watch"
+					var fault:Dictionary=goal.get("fault",{})
+					if fault:advice=goal.note+". The timer restarts when the full watch returns to duty."
+					var action:="Open district" if fault.has("home") else "Crew rooms"
 					var label:String=goal.note if watch else {3:"Inez   ·   Berth and galley",4:"Sam   ·   Analysis and crops",5:"Noor   ·   Clinic and relays"}.get(w.career.era,goal.note)
-					row("crew/"+str(index),goal.title,label,advice,"Crew rooms","Crew paths","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"watch":watch,"reading":goal.note,"primary":{"verb":"Crew rooms"},"secondary":{"verb":"Crew paths"}})
+					row("crew/"+str(index),goal.title,label,advice,action,"Crew paths","DONE" if goal.done else "OPEN",OKAY if goal.done else WARN,{"watch":watch,"fault":fault,"reading":goal.note,"primary":{"verb":action},"secondary":{"verb":"Crew paths"}})
 					index+=1
 					continue
 				Objectives.row(self,goal)
@@ -977,10 +984,15 @@ func invoke(id:String,aux:bool)->void:
 		"orders":
 			if id=="haul":haul.open(self)
 			elif id=="freight":FreightGoal.visit(self,aux)
+			elif tab==0 and current().get("details",{}).has("invitation"):DistrictPanel.visit_invitation(self,aux)
 			elif tab==0 and current().get("details",{}).has("objective"):Objectives.visit(self,id,aux)
-			elif tab==0 and aux and id=="industry":Manual.article(self,"power",2)
+			elif tab==0 and aux and id=="industry":Manual.article(self,"forecast",2)
 			elif tab==0 and aux and id=="design/mast":Manual.article(self,"relay")
 			elif tab==0 and aux and id.begins_with("crew/"):Manual.article(self,"crew",2)
+			elif tab==0 and current().get("details",{}).get("fault",{}).has("home"):
+				var fault:Dictionary=current().details.fault
+				if w.districts.watch_fault()!=fault:tip("Watch changed   ·   Review postings")
+				else:child("district",{"id":fault.home})
 			elif id=="industry":
 				var plant:Dictionary=w.career.industrial
 				if plant.is_empty():

@@ -12,7 +12,10 @@ static func power_note(w:Node,id:int)->String:
 	if not net.has("request"):return "Connect both buildings, a sunlit array and a charged reserve bank."
 	var text:="This grid   ·   %.2f kW generated   /   %.2f kW requested"%[net.generation,net.request]
 	text+="\nReserve   ·   %.2f / %.2f kWh"%[net.charge,net.capacity] if net.capacity>0. else "\nConnect a reserve bank to this grid."
-	if net.generation+.0001<net.request:
+	var hold:String=w.net.grid.reserve_tests.get(id,{}).get("hold","")
+	if hold!="":
+		text+="\n"+hold+". Each bank delivers up to %.0f kW."%w.net.grid.STORAGE.battery[2]
+	elif net.generation+.0001<net.request:
 		text+="\nAdd sunlight or reduce demand for the live test. Battery power counts in the second test only."
 	else:text+="\nThe live test needs 60 seconds on generation. A charged bank then takes over for 60 seconds."
 	return text
@@ -45,6 +48,9 @@ static func populate(b)->void:
 		elif r.stage==2:
 			status="Generation passed"
 			text="Keep your water feed powered. The bank must support the life-support load for 60 continuous seconds. Charge it from the grid or use an emergency cell at the bank."
+			if r.note!="Testing reserve bank":
+				status="Bank test paused"
+				text=r.note+". The cabin and water feed need 60 seconds on reserve power. Each charged bank delivers up to %.0f kW."%w.net.grid.STORAGE.battery[2]
 		elif r.stage==1:status="Generation under test"
 		var designated:bool=w.survival.home==id and r.proven
 		var at_home:bool=w.hab.zone_at(w.actor.position)==id

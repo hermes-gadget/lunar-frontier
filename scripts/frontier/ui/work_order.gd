@@ -444,7 +444,8 @@ static func _intro(b,r:Rect2)->void:
 				advice="Add a reserve bank on the same grid. A home must keep making oxygen for a minute on the bank alone."
 			"hose","part/cable":
 				title="Connect the water line"
-				advice="Station outlet to Hearth. One harness per 24 m, up to 12 m rise. Preview the hose for its exact cost."
+				advice="Start outside at the station outlet. Finish at Hearth’s inlet. One harness per 24 m, up to 12 m rise."
+				if w.actor.comfortable:advice="Exit the airlock before selecting Connect. Start at the station outlet, then aim at Hearth’s inlet. One harness per 24 m."
 			"power","part/wire":
 				title="Power both buildings"
 				advice="Run leads from the array to the station, Hearth and bank. One wire per 60 m. Preview for exact cost."

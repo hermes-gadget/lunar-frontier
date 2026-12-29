@@ -113,6 +113,7 @@ func storage()->void:
 	n.machines[4].charge=.01
 	n.step(.5)
 	check(n.grid.reserve_served.is_empty() and n.grid.generated_only(1) and n.grid.generated_only(2),"Low charge cannot start a partial test")
+	check(n.life_reading(2).note.begins_with("Charge"),"A connected, depleted bank needs energy, not a new bank")
 	check(n.machines[4].charge>.01,"Continue charging while waiting")
 	check(hold(n,75.),"Begin test automatically after charging")
 	var old:=n.snapshot()
@@ -138,6 +139,26 @@ func storage()->void:
 	legacy.machines[2].erase("life")
 	legacy.machines[2].capacity=0
 	check(resumed.restore(legacy) and not resumed.life_reading(2).proven and resumed.machines[2].capacity==26,"Legacy home has new inlet and no fabricated proof")
+
+func large_home()->void:
+	var n:=rig()
+	n.consumer(2,Vector3.RIGHT*12.,4.85,0,Vector3(8.,4.,12.),{"kind":"hearth"})
+	check(n.add(6,"solar",Vector3(10.,0.,20.),0.) and n.wire(16,"power",3,6)=="","Supply the larger pressure deck")
+	n.machines[4].charge=1.4
+	n.step(160.)
+	var r:=n.life_reading(2)
+	var kw:float=n.machines[2].kw+n.machines[1].kw
+	check(r.seconds==60. and kw>6. and n.machines[4].charge>=1.399,"The full bank cannot serve this extension")
+	check("Add" in r.note and ("%.2f kW"%kw) in r.note and "6.00 kW" in r.note,"Report the measured test load and the bank output limit")
+	check(n.grid.reserve_served.is_empty() and n.grid.bank_draw(4)==0.,"Diagnosing the failed request never drains storage")
+	check(n.add(7,"battery",Vector3(12.,0.,12.),0.) and n.wire(17,"power",3,7)=="","Add the recommended second bank")
+	n.machines[7].charge=1.
+	n.machines[7].enabled=false
+	n.step(.5)
+	check("Enable" in n.life_reading(2).note,"Existing dormant output can resolve the hold")
+	n.machines[7].enabled=true
+	n.step(62.)
+	check(n.life_reading(2).proven and n.life_reading(2).note=="Respawn available","Two enabled banks qualify the same extension")
 
 func split()->void:
 	var n:=Network.new()
@@ -247,6 +268,7 @@ func _init()->void:
 	recipe_and_hand()
 	prove()
 	storage()
+	large_home()
 	split()
 	protection()
 	managed_supply()

@@ -417,6 +417,36 @@ func _allocate(id:int,bus:Dictionary,need:float,charging:=false,minimum:=0,islan
 	return need-remaining
 
 
+func _reserve_limit(net:RefCounted,test:Dictionary,bus:Dictionary)->String:
+	# Explain only the failed circuit. A remote water source may use its
+	# own banks and another home may already be testing a shared pump.
+	var load:=0.
+	for id:int in test.loads:
+		var device:Dictionary=net.machines[id]
+		if device.bus==bus.id and not reserve_served.has(id):load+=device.kw
+	var installed:=0.
+	var enabled:=0.
+	var sustainable:=0.
+	var other:=0.
+	var offline:=""
+	for id:int in bus.stores:
+		var bank:Dictionary=net.machines[id]
+		if bank.kind!="battery":continue
+		var kw:float=STORAGE.battery[2]
+		installed+=kw
+		if not bank.enabled or bank.tripped or not bank.commissioned or held.has(id):
+			offline=("Reset" if bank.tripped else "Enable" if not bank.enabled else "Check")+" reserve bank %03d"%id
+			continue
+		enabled+=kw
+		sustainable+=minf(kw,bank.charge*3600./test.duration)
+		other+=maxf(0.,_drawn[id]-_supply[id])
+	if not installed:return "Connect a reserve bank to grid %03d"%bus.id
+	if load>installed+.000001:return "Add a bank · %.2f kW needed / %.2f kW max"%[load,installed]
+	if load>enabled+.000001:return offline
+	if load>sustainable+.000001:return "Charge reserve banks on grid %03d"%bus.id
+	if other>.000001:return "Another home is testing on grid %03d"%bus.id
+	return "Check cable limits or add a local bank on grid %03d"%bus.id
+
 func _test_reserves(net:RefCounted)->void:
 	for test:Dictionary in reserve_tests.values():
 		var island:={"available":{},"flows":{},"claims":[]}
@@ -440,6 +470,7 @@ func _test_reserves(net:RefCounted)->void:
 				complete=false
 				break
 			if _allocate(id,networks[m.bus],m.kw,false,0,island)<=0.:
+				test.hold=_reserve_limit(net,test,networks[m.bus])
 				complete=false
 				break
 		if not complete:continue

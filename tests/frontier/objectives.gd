@@ -76,6 +76,7 @@ func _matrix():
 			if not e.aux:continue
 			b.secondary()
 			verify(b.page!="orders" and not b.rows.is_empty(),"Second action for "+id)
+			if id=="industry":verify(b.page=="reference" and b.current().id=="forecast" and b.current().details.step==2,"Open the 75 kW grid trial directly")
 			if id.begins_with("mine/"):verify(b.current().id=="pulse","Offer survey first")
 			if id.begins_with("make/"):verify(b.context.get("design")==w.net.recipes[id.substr(5)].maker,"Plan correct plant")
 			if id.begins_with("flight/") or id=="orbital":verify(b.page=="build" and b.current().id=="pad","No operations on missing pad")

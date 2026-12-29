@@ -189,7 +189,7 @@ func note(id:int)->String:
 
 func requirements(slot:int,id:int,joining:=true)->String:
 	if not hearth(id):return "Commission Hearth"
-	if not w.hab.working(id):return "Restore cabin air and power"
+	if not w.hab.working(id):return "Restore cabin air and power at "+name(id)
 	var services:Dictionary=w.career.housing.by_home.get(id,{})
 	for key in NEEDS[clampi(slot,0,2)]:
 		if not services.has(key):return "Connect "+w.works.cards[key].name+" to "+name(id)
@@ -198,8 +198,49 @@ func requirements(slot:int,id:int,joining:=true)->String:
 	if air_stop(id):return "Restore the oxygen feed at "+name(id)
 	if not w.survival.proven(id):return "Prove life support at "+name(id)
 	if not w.survival.usable(id):return "Restore water and power at "+name(id)
-	if joining and sealed(id)<1+outstanding(id):return "Deliver a life-support kit to "+name(id)
+	if joining:
+		var due:=arrival_kits(id)
+		if due>0:return _kit_order(id,due)
 	return ""
+
+func _kit_order(id:int,due:int)->String:
+	return ("Deliver a sealed kit" if due==1 else "Deliver %d sealed kits"%due)+" to "+name(id)
+
+func arrival_kits(id:int)->int:
+	# Opened kits cover the present watch. A new posting needs an intact
+	# kit in addition to any promised to shuttles already on their way.
+	return 0 if w.unlimited else maxi(0,1+outstanding(id)-sealed(id))
+
+func invitation(preferred:int,local_only:=false)->Dictionary:
+	var slot:int=w.career.crew
+	if slot>=NEEDS.size():return {}
+	var q:={"slot":slot,"home":preferred,"kits":0,"note":""}
+	if w.era()<slot+3:
+		q.note="Opens in "+w.career.ERAS[slot+3]
+		return q
+	if slot:
+		q.note=watch_issue()
+		if q.note!="":return q
+	if slot==2 and w.career.powered_sites<2:
+		q.note="Power two survey masts 120 m apart"
+		return q
+	var id:=preferred
+	if not local_only:
+		var ready:=arrival(slot,preferred)
+		if ready:id=ready
+		elif requirements(slot,id,false)!="":
+			# The best-furnished room need not have the right equipment
+			# for this specialist. Prefer a site missing only supplies.
+			for candidate:int in w.career.housing.by_home:
+				if requirements(slot,candidate,false)=="":
+					id=candidate
+					break
+	q.home=id
+	q.note=requirements(slot,id,false)
+	if q.note!="":return q
+	q.kits=arrival_kits(id)
+	q.note=_kit_order(id,q.kits) if q.kits else "Ready at "+name(id)
+	return q
 
 func arrival(slot:int,preferred:int)->int:
 	if requirements(slot,preferred)=="":return preferred
@@ -207,15 +248,25 @@ func arrival(slot:int,preferred:int)->int:
 		if preferred!=id and requirements(slot,id)=="":return id
 	return 0
 
-func watch_issue()->String:
-	if not transit.is_empty():return "Wait for the crew shuttle to arrive"
-	if roster.size()!=w.career.crew:return "Check specialist postings at Hearth"
-	for i in roster:
-		var id:int=roster[i]
-		var reason:=requirements(i,id,false)
-		if reason!="":return reason
-		if not w.unlimited and duration(id)<=0.:return "Deliver life-support kits to "+name(id)
+func posting_issue(slot:int)->String:
+	if slot in transit:return "Wait for the crew shuttle to arrive"
+	if slot not in roster:return "Check specialist postings at Hearth"
+	var id:int=roster[slot]
+	var reason:=requirements(slot,id,false)
+	if reason!="":return reason
+	if not w.unlimited and duration(id)<=0.:return "Deliver life-support kits to "+name(id)
 	return ""
+
+func watch_fault()->Dictionary:
+	if not transit.is_empty():return {"note":"Wait for the crew shuttle to arrive"}
+	if roster.size()!=w.career.crew:return {"note":"Check specialist postings at Hearth"}
+	for i in roster:
+		var reason:=posting_issue(i)
+		if reason!="":return {"note":reason,"home":roster[i],"slot":i}
+	return {}
+
+func watch_issue()->String:
+	return watch_fault().get("note","")
 
 func watch_ready()->bool:
 	return watch_issue()==""

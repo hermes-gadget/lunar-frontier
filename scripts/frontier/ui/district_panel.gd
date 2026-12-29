@@ -12,6 +12,29 @@ static func group_row(b,id:int)->void:
 	var d=b.w.districts
 	b.row("ward/"+str(id),d.name(id),d.note(id),RACK,"Open district","Mark entrance","",b.WARN if d.paused(id) else b.TEXT)
 
+static func invitation_row(b,key:String,title:String,offer:Dictionary)->void:
+	var who:String=b.w.crew.NAMES[offer.slot]
+	var text:String=who+" needs a sealed life-support kit. Open kits cover the current watch. Belt supplies into Hearth or use Transfer at its rack."
+	var details:={"invitation":offer,"reading":offer.note,"primary":{"verb":"Plan kit"},"secondary":{"verb":"Supply rack"}}
+	b.row(key,title,offer.note,text,"Plan kit","Supply rack","OPEN",b.WARN,details)
+
+static func visit_invitation(b,aux:bool)->void:
+	var offer:Dictionary=b.current().details.invitation
+	var local:bool=b.page=="district"
+	var now:Dictionary=b.w.districts.invitation(b.subject() if local else b.w.career.housing.home,local)
+	if now!=offer:
+		b.tip("Arrival changed   ·   Review supplies")
+		return
+	if not aux:
+		b.child("plan",{"item":"life_kit","n":offer.kits})
+		return
+	if not local:b.child("district",{"id":offer.home})
+	for i in b.rows.size():
+		if b.rows[i].id=="rack":
+			b.choose(i)
+			b._reveal()
+			break
+
 static func _posting(b,id:int,i:int)->void:
 	var d=b.w.districts
 	var who:String=b.w.crew.NAMES[i]
@@ -100,9 +123,16 @@ static func populate(b)->void:
 	if not n and d.homes.get(id,{}).get("credit",0.)>0.:
 		b.row("close","Retire open kits","No residents","Send the opened kits to the recovery drawer before dismantling this home. Remaining service time is lost.","Discard time","","",b.WARN)
 	for i in w.crew.staff.size():_posting(b,id,i)
-	if w.crew.staff.is_empty():
-		var next:String=d.requirements(0,id)
-		b.row("invite","Inez   /   Engineering",next if next!="" else "Ready for arrival","A reachable berth and galley, a proven home and a supply kit bring the first specialist during Water and Air. Check the crew list for room plans.","Room plans")
+	var offer:Dictionary=d.invitation(id,true)
+	if not offer.is_empty() and (offer.slot==0 or w.era()>=offer.slot+3):
+		var title:String=w.crew.NAMES[offer.slot]+"   /   "+["Engineering","Biosystems","Flight"][offer.slot]
+		if offer.kits:invitation_row(b,"invite",title,offer)
+		else:
+			var detail:="Connect a berth and galley to a working home. Check the crew list for room plans."
+			if offer.slot==1:detail="Connect an analysis bench and cultivation rack to a home with a berth and galley."
+			if offer.slot==2:detail="Connect a recovery cot to a home with a berth and galley. Power two masts at least 120 m apart."
+			if not w.unlimited:detail+=" Keep a sealed kit ready for arrival."
+			b.row("invite",title,offer.note,detail,"Room plans")
 	var air_status:String=w.survival.home_status(id)
 	var short_status:String="Proof pending" if not w.survival.proven(id) else "Operating" if w.survival.usable(id) else "Service required"
 	b.row("life","Air and water",short_status,air_status+". Open the gauges to inspect water flow, oxygen and power.","Life support")
@@ -136,6 +166,9 @@ static func invoke(b,key:String,aux:bool)->void:
 			elif w.ops.within_reach(id):b.child("transfer",{"id":id})
 		"life":b.child("life",{"id":id})
 		"invite":
+			if row.details.has("invitation"):
+				visit_invitation(b,aux)
+				return
 			b.child("orders")
 			b.change_tab(4-b.tab)
 		"restart":

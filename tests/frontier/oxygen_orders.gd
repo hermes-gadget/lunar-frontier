@@ -2,6 +2,7 @@ extends "res://tests/frontier/interface.gd"
 ## Isolated opening interface fixture. Seed the two installed projects only
 ## after verifying that the preview itself never takes payment.
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
+const HosePrompts:=preload("res://scripts/frontier/ui/site_readout.gd")
 
 func _draw_check(label:String)->void:
 	var b=w.book
@@ -100,6 +101,19 @@ func _services()->void:
 	if not await _activate("row/hose"):return
 	verify(not b.visible and w.work.tool=="link" and w.work.kind=="pipe" and w.work.filter=="water","Early hose selects only water")
 	verify(w.work.pipe_label({"id":id})=="WATER","The hose callout names the water, not the gas in the suit")
+	w.work.target=id
+	w.work._wire_preview()
+	verify("inlet" in w.work.problem and "station" in w.work.problem,"The cabin is the receiver, not the hose source")
+	var previously_inside:bool=w.actor.comfortable
+	w.actor.comfortable=true
+	w.work._wire_preview()
+	var keys:Array=HosePrompts.link_keys(w.controls,w.work)
+	verify("outside" in w.work.problem and keys==[[w.controls.hint("back"),"Stow hose to use airlock"]],"Leave the cabin before hooking up the station")
+	w.actor.comfortable=previously_inside
+	w.work.target=station
+	w.work.problem=""
+	w.work._wire_preview()
+	verify(w.work.problem=="" and HosePrompts.link_keys(w.controls,w.work)[0][1]=="Pick source","Pick the exterior outlet normally")
 	verify(w.career.era==0 and not w.survival.proven(),"Uncommissioned homes cannot qualify")
 	w.work.cancel()
 	var array:Dictionary=w.works.snap("solar",w.geo.ground(Vector2(42.,15.)),0,false,0)

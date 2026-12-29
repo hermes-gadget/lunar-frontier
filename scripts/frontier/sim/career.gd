@@ -307,6 +307,22 @@ func _opening(w:Node)->void:
 		_line("Add a reserve bank",w.works.count("battery")>0,log+"   Connect a reserve bank to the same grid","bank")
 	_line("Prove your home",proven,w.survival.home_status() if home else "Test oxygen production on generation and reserve power","proof")
 
+func _recruit(w:Node,title:String,needed:int,detail:String)->void:
+	if crew<needed and w.get("districts"):
+		var offer:Dictionary=w.districts.invitation(housing.home)
+		_line(title,false,offer.note,"crew")
+		if offer.kits:_checks.back().invitation=offer
+	else:
+		_line(title,crew>=needed,detail,"crew")
+
+func _watch(w:Node,title:String,seconds:int)->void:
+	_progress(title,minf(stable,seconds),seconds," s","watch")
+	if crew and w.get("districts") and not _checks.back().done:
+		var fault:Dictionary=w.districts.watch_fault()
+		if not fault.is_empty():
+			_checks.back().note=fault.note
+			_checks.back().fault=fault
+
 func checks(w:Node)->Array:
 	_checks=[]
 	match era:
@@ -322,19 +338,18 @@ func checks(w:Node)->Array:
 		3:
 			_progress("Extract lunar ice",w.net.produced.get("ice",0),EXTRACTION[era].ice,"","mine/ice")
 			var need:String=housing.note()
-			if w.get("districts") and housing.home:
-				need=w.districts.note(w.districts.roster.get(0,housing.home)) if crew else w.districts.requirements(0,housing.home)
-			_line("House the first specialist",crew>=1,need,"crew")
-			_progress("Sustain crew watch",stable,120," s","watch")
+			if w.get("districts") and crew:need=w.districts.note(w.districts.roster.get(0,housing.home))
+			_recruit(w,"House the first specialist",1,need)
+			_watch(w,"Sustain crew watch",120)
 		4:
 			_line("Run two relay stations",powered_sites>=2,"%d / 2 powered   ·   120 m apart"%powered_sites,"relay")
-			_line("Staff a laboratory",crew>=2,"Sam   ·   Analysis bench and Cultivation rack","crew")
+			_recruit(w,"Staff a laboratory",2,"Sam   ·   Analysis bench and Cultivation rack")
 			var trips:int=w.freight.transit.trips
 			_line("Automate freight",trips>0,"Unload one freight run" if trips==0 else "%d completed %s"%[trips,"delivery" if trips==1 else "deliveries"],"freight")
 		5:
 			_progress("Extract nickel",w.net.produced.get("nickel",0),EXTRACTION[era].nickel,"","mine/nickel")
 			_progress("Extract zircon",w.net.produced.get("zircon",0),EXTRACTION[era].zircon,"","mine/zircon")
-			_line("Complete the crew",crew>=3,"Recovery cot and two live masts 120 m apart","crew")
+			_recruit(w,"Complete the crew",3,"Recovery cot and two live masts 120 m apart")
 		6:
 			var passed:bool=milestones.get("heavy_grid",false)
 			_line("Hold 75 kW at a cryoplant",passed,"60 s qualified" if passed else industrial.get("note","Build a cryogenic plant"),"industrial")
@@ -345,7 +360,7 @@ func checks(w:Node)->Array:
 			_line("Load a flight set",w.port.loaded() or w.port.flights>0,"Deliver a tanker and both cryogens","flight/load")
 			_line("Qualify the tanker",w.port.flights>0,"Complete a trial docking","flight/trial")
 		8:
-			_progress("Sustain all three crew",minf(stable,300.),300," s","watch")
+			_watch(w,"Sustain all three crew",300)
 			_line("Restore service automatically",w.port.flights>=2,"Enable automatic turnaround","flight/turn")
 			_line("Supply the Mars transfer",w.port.flights>=3,"Complete the third flight","flight/mars")
 		9:

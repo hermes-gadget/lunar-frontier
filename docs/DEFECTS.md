@@ -4,6 +4,10 @@
 
 | Area | Observed issue | Verification |
 |---|---|---|
+| Starting a water line | An operator tried to start a hose from inside the cabin. The active tool hid the door action. | The visor shows the mapped control to stow the hose and distinguishes the exterior station outlet from the Hearth inlet. Check `oxygen_orders`. |
+| Expanded homes | A full 6 kW battery on a 7.42 kW proof circuit kept asking for more charge. | Compare the test load with enabled bank output, energy and line limits. `oxygen_plant` exercises a flat bank, an undersized bank and a disabled second bank. |
+| Specialist arrivals | An active watch could have time left with no sealed kit for Sam or Noor. The crew objective repeated already-completed room requirements. | `district_watch` compares actual admission, kit planning and the correct supply rack. A stopped watch links to the affected home. |
+| Recovery recipes | A nearby purifier could prompt new settlers to find spent kits before admitting their first specialist. | `forecast_parts` checks automatic source selection with shared returns and explicit method overrides. |
 | Supply feedback | A new operator dismantled a working ice probe because zero flow during the first melt looked like the wrong terrain. | The valve, station and cargo sheet now identify the tapped ice. A countdown shows the melt and a separate message covers water in transit. Recheck in a fresh unaided campaign. |
 | Craft receipts | An unacknowledged batch appeared to grant materials when the operator reopened Craft later. | The last receipt now states its age. The elapsed-time, input and stock checks are in `craft_bench_layout` and `craft_tick`. |
 | Valve and approach | The hatch could offer to open while the visitor stood behind a rail. The arrival receipt could also imply the suit was refilling in a dry cabin. | The closed and open hatch both direct side approaches to the ramp. The suit distinguishes local battery charging, dry storage, unavailable compression and a working dock. Check `hab_pressure`, `hearth_entry` and `district_watch`. |

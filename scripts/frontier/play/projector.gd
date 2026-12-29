@@ -572,9 +572,17 @@ func _earth_preview()->void:
 	if _proposal.ok:subtitle="Cut %.1f m³    Fill %.1f m³    Spoil %.1f m³"%[_proposal.cut,_proposal.fill,w.ops.spoil]
 	else:problem=_proposal.reason
 
+func hose_inside()->bool:
+	return tool=="link" and kind=="pipe" and not start and not mast and not w.sandbox and w.career.era==0 and w.actor.comfortable
+
 func _wire_preview()->void:
 	if start and not w.net.machines.has(start):start=0
 	if target not in w.net.machines:target=0
+	if hose_inside():
+		title="Water hose   /   Station outlet"
+		problem="Start outside at the oxygen station."
+		w.net_view.focus_ports(0,0)
+		return
 	var power:=kind=="power"
 	var source:=start if start else target
 	var hose:bool=kind=="pipe" and (w.era()<3 or w.net.machines.get(source,{}).get("kind")=="oxy_station")
@@ -596,11 +604,13 @@ func _wire_preview()->void:
 		elif out:
 			# Reject a missing outlet before the operator lays a route.
 			# Switchback loads from nearby storage.
-			title=kind.capitalize()+"    /    "+terminal_name(id)
+			title=lead+terminal_name(id)
 			problem="No compatible output port here"
 			if id in w.works.sites:
 				var site:Dictionary=w.works.sites[id]
 				_boxes.append(w.works.box(site))
+				if hose and site.kind=="hearth":
+					problem="Hearth is the inlet. Start at the oxygen station outlet."
 				if site.kind=="station":
 					var store:="reservoir" if kind=="pipe" else "depot"
 					problem="Route through a powered %s within 22 m of the station."%store

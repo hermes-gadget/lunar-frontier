@@ -10,6 +10,7 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const VESSELS:=preload("res://assets/identity/programme_flight.png")
 
 static func _role(e:Dictionary)->String:
+	if e.details.has("invitation"):return "supply_kit"
 	if e.details.get("watch",false):return "watch"
 	if e.id.begins_with("crew/"):return "crew"
 	if e.id=="design/mast":return "relay"
@@ -32,6 +33,7 @@ static func icon(w:Node,e:Dictionary)->Array:
 		"relay":return ["design","mast"]
 		"industry":return ["design","cold"]
 		"freight":return ["design",e.details.kind]
+		"supply_kit":return ["item","life_kit"]
 		"crew":return ["design",{3:"crew_wing",4:"lab",5:"clinic"}.get(w.career.era,"mess")]
 		"watch":return ["mark","crew"]
 		"flight":
@@ -83,6 +85,10 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		"shipment":status=_shipment(b,drawing)
 		"relay":_relay(b,drawing)
 		"crew":_crew(b,drawing)
+		"supply_kit":
+			var home:int=e.details.invitation.home
+			var stock:Dictionary=b.w.net.machines.get(home,{}).get("stock",{})
+			_load(b,drawing,"hearth","Sealed kits in rack",{"life_kit":1+b.w.districts.outstanding(home)},stock,true)
 		"watch":_watch(b,drawing)
 		"industry":_industry(b,drawing)
 		"flight":status=_flight(b,drawing,int(key),e)
@@ -289,7 +295,9 @@ static func _watch(b,r:Rect2)->void:
 	var elapsed:=clampf(duty.stable,0.,goal)
 	var center:=A.at(r,.205,.444)
 	var radius:=minf(r.size.x*.177,r.size.y*.364)
-	var ink:=D.GREEN if duty.staff_ok and duty.crew else D.NOTE
+	var districts=b.w.get("districts")
+	var supplied:bool=duty.staff_ok and duty.crew>0 and (not districts or districts.watch_ready())
+	var ink:=D.GREEN if supplied else D.NOTE
 	b.draw_circle(center,radius,D.LIGHT,true,-1.,true)
 	b.draw_circle(center,radius,D.RULE,false,4.,true)
 	for i in 60:
@@ -301,6 +309,23 @@ static func _watch(b,r:Rect2)->void:
 	A.caption(b,center-Vector2.DOWN*radius*.083,"%d:%02d"%[left/60,left%60],radius*1.38,ink,72)
 	A.caption(b,center+Vector2.DOWN*radius*.345,"remaining",radius*1.27,D.NOTE,24)
 	A.caption(b,A.at(r,.205,.924),"Crew   %d / %d"%[duty.crew,3 if duty.era==8 else 1],r.size.x*.391)
+	if districts and duty.crew:
+		# Different postings may rely on different pressure circuits. Label
+		# the services and supply on each actual posting.
+		var count:=3 if duty.era==8 else 1
+		var pitch:=r.size.y/count
+		for i in count:
+			var home:int=districts.roster.get(i,0)
+			var reason:String=districts.posting_issue(i)
+			var detail:String=reason if reason!="" else districts.note(home)
+			var origin:=A.at(r,.43,(i+.5)/count)
+			var width:=r.size.x*.57
+			var offset:=minf(19.,pitch*.195)
+			var address:String=b.w.crew.NAMES[i]+"   /   "+districts.name(home)
+			D.fit(b,origin-Vector2.DOWN*offset,address,27,width,D.INK,b.strong)
+			D.fit(b,origin+Vector2.DOWN*offset,detail,24,width,D.RED if reason else D.GREEN,b.strong)
+			if i<count-1:D.rule(b,origin+Vector2.DOWN*pitch*.5,width)
+		return
 	var keys:=["hearth","bunk","mess"]
 	if duty.era==8:keys.append("greenhouse")
 	var h:=r.size.y/keys.size()
