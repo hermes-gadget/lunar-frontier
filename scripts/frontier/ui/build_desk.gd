@@ -83,7 +83,7 @@ static func _index(b,r:Rect2)->void:
 		Hotbars.strip(b,Rect2(area.position.x,area.end.y-119.,area.size.x,125.))
 		area=area.grow_individual(0,0,0,-132.)
 	if build and not b.tabs.is_empty():
-		var width:=clampf(area.size.x*.37,220.,230.)
+		var width:=maxf(clampf(area.size.x*.37,220.,230.),2.*_step_width(b)+118.)
 		_rail(b,Rect2(area.position,Vector2(width,area.size.y)))
 		area=area.grow_individual(-width-17.,0,0,0)
 	if not build and b.tabs:
@@ -139,6 +139,11 @@ static func _search(b,r:Rect2)->void:
 			D.Marks.draw(b,"close",Rect2(box.get_center()-Vector2.ONE*14.,Vector2.ONE*28.),D.ORANGE if b.hovered=="clear_search" else D.LIGHT)
 	else:D.key(b,Vector2(r.end.x-37.,r.get_center().y),"Y" if b.inputs.pad else "/",true)
 
+static func _step_width(b)->float:
+	# The canvas scales twice on compact windows. Reserve the hit area
+	# before measuring the group range, even on the last catalogue page.
+	return maxf(52.,ceilf(30./Folio.pixel_scale(b)))
+
 static func _rail(b,r:Rect2)->void:
 	b.tab_area=r
 	var count:int=b.tabs.size()
@@ -160,12 +165,11 @@ static func _rail(b,r:Rect2)->void:
 	if paged:height=minf(40./scale,available/(page_size+1)-row_gap)
 	var top:=r.position+Vector2(0.,30.)
 	var heading:="%d–%d of %d"%[first+1,end,count] if paged else "Groups"
-	# The last page can have two double-digit group numbers. Preserve a
-	# readable full range and separate 26 px hit areas even at 960 × 540.
-	D.fit(b,top,heading,24,r.size.x-112.,D.SILVER,D.TITLE)
+	var step:=_step_width(b)
+	D.fit(b,top,heading,24,r.size.x-2.*step-8.,D.SILVER,D.TITLE)
 	for i in 2:
 		var id:="prev_tab" if i==0 else "next_tab"
-		var tile:=Rect2(r.end.x-108.+56.*i,r.position.y,52.,60.)
+		var tile:=Rect2(r.end.x-2.*step-4.+(step+4.)*i,r.position.y,step,60.)
 		b.area(tile,id)
 		if b.hovered==id:b.draw_rect(tile,D.STEEL)
 		var key:=("LB" if i==0 else "RB") if b.inputs.pad else ("Q" if i==0 else "E")

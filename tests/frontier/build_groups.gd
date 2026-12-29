@@ -18,7 +18,10 @@ func resize_book(resolution:Vector2i,zoom:float)->void:
 	w.book.interface_scale=zoom
 	w.book.queue_redraw()
 	await wait(4)
-	verify(is_equal_approx(root.get_final_transform().y.length(),float(resolution.y)/1080.),"Window stretch matches "+str(resolution))
+	# With expand, a 4:3 view fits the width and opens up vertically.
+	var stretch:=minf(resolution.x/1920.,resolution.y/1080.)
+	var actual:=root.get_final_transform()
+	verify(is_equal_approx(actual.x.length(),stretch) and is_equal_approx(actual.y.length(),stretch),"Window stretch matches %s at %.3f · got %.3f × %.3f"%[str(resolution),stretch,actual.x.length(),actual.y.length()])
 
 func check_groups(compact:bool)->void:
 	var b=w.book
@@ -35,7 +38,12 @@ func check_groups(compact:bool)->void:
 			var id:String=area.id
 			if id in ["prev_tab","next_tab"] or id.begins_with("bar/turn/"):
 				var size:Vector2=area.rect.size*scale
-				verify(minf(size.x,size.y)>=24.,"Group or hotbar control is at least 24 px on both axes "+id)
+				var step:=id in ["prev_tab","next_tab"]
+				var minimum:=30. if step else 24.
+				verify(minf(size.x,size.y)>=minimum-.01,"At least %.0f px on both axes for %s at %s and %.0f%%"%[minimum,id,str(root.size),b.interface_scale*100.])
+				if step:
+					var target:Rect2=area.rect
+					verify(b.hit(target.position+Vector2.ONE).get("id")==id and b.hit(target.end-Vector2.ONE).get("id")==id,"Group control receives both corners "+id)
 			if not id.begins_with("tab/") or id==next:continue
 			var i:=id.substr(4).to_int()
 			var box:Rect2=area.rect
@@ -54,6 +62,7 @@ func check_groups(compact:bool)->void:
 		if not verify(not ids.is_empty() and next.begins_with("tab/"),"Compact rail has a labelled page target"):return
 		var expect:="%d–%d of %d"%[ids[0]+1,ids[-1]+1,b.tabs.size()]
 		var range_label:=label(expect)
+		verify((find_box("next_tab").position.x-find_box("prev_tab").end.x)*scale>=1.99,"Group controls have a physical gap")
 		if verify(not range_label.is_empty(),"Range matches the visible groups   "+expect):
 			verify(range_label.px*scale>=11.99,"Range remains legible   "+expect)
 			verify(range_label.x+range_label.w<=find_box("prev_tab").position.x-2.,"Range clears the previous group button")
@@ -128,7 +137,7 @@ func exercise()->void:
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	await tap(KEY_B)
 	w.book.capturing=true
-	for resolution in [Vector2i(960,540),Vector2i(1280,720),Vector2i(2560,1440)]:
+	for resolution in [Vector2i(960,540),Vector2i(1024,768),Vector2i(1280,720),Vector2i(2560,1440)]:
 		for zoom in [1.,1.25]:
 			await resize_book(resolution,zoom)
 			await check_groups(resolution.x<1920)
