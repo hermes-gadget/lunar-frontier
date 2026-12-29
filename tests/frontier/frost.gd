@@ -156,6 +156,15 @@ func _equipment(w:Site)->void:
 	view.setup(n,0)
 	view.refresh(at)
 	var rig:Tap=view.stations[1].rig
+	var stencils:={}
+	for face in rig.get_children():
+		if face is MeshInstance3D and face.mesh is TextMesh:
+			stencils[face.mesh.text]=face.transform*face.mesh.get_aabb()
+	for word in ["HAND / DC","EVA","SUIT","CRANK"]:
+		check(stencils.has(word) and stencils[word].size.y>.059,word+" legible console stencil")
+	if stencils.has("SUIT") and stencils.has("CRANK") and stencils.has("HAND / DC"):
+		check(stencils.SUIT.position.y>Tap.COUPLING.y+.213 and stencils.SUIT.end.y<Tap.DIAL.y-.278,"Suit legend between coupling and gauge")
+		check(stencils.CRANK.end.y<Tap.SUPPLY_ROW-.0425 and stencils["HAND / DC"].position.y>Tap.SUPPLY_ROW+.0425,"Power lamps clear of both labels")
 	check(view.valve_at(1).distance_to(rig.to_global(Tap.COUPLING))<.0002,"Rotated suit socket")
 	check(n.port(1,"pipe",true).distance_to(rig.to_global(Tap.WATER))<.0002,"Hose outlet matches pipe")
 	check(not rig._hose.visible and not rig._connected,"No unconnected hose")

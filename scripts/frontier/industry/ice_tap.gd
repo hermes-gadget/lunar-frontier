@@ -5,6 +5,7 @@ const COUPLING:=Vector3(-.245,1.015,-1.016)
 const WATER:=Vector3(1.15,1.344,.552)
 const CRANK:=Vector3(.318,1.002,-.826)
 const DIAL:=Vector3(-.224,1.576,-.763)
+const SUPPLY_ROW:=1.355
 const SEGMENTS:=18
 var _needle:=Node3D.new()
 var _arm:=Node3D.new()
@@ -121,13 +122,15 @@ func _console()->void:
 		var d:=Vector3.UP.rotated(Vector3.BACK,i*TAU/6.)
 		_cap(COUPLING+d*.187-FORWARD*.069,.037,.021,"alloy")
 	_mark(Vector3(.292,1.636,-.754),"O2",.193,Color("f7f0df"),0.,true)
-	_mark(Vector3(.292,1.428,-.754),"HAND  /  DC",.047,Color("b9eef4"),0.,true)
-	# Keep both legends above the fittings. A downward glance with the
-	# crank turned or hose connected used to hide them behind the hardware.
-	_mark(Vector3(-.245,1.259,-.781),"SUIT",.043,Color("f7f0df"),0.,true)
-	_mark(Vector3(.318,1.259,-.781),"DRIVE",.043,Color("f7f0df"),0.,true)
+	_mark(Vector3(.292,1.447,-.754),"HAND / DC",.067,Color("b9eef4"),0.,true)
+	# Raised enamel nameplates keep the stencils clear of the instrument
+	# bezels when viewed downwards from the hose connection.
+	_kit.put("box","enamel",Vector3(COUPLING.x,1.264,-.7745),Vector3(.217,.068,.069))
+	_mark(Vector3(COUPLING.x,1.264,-.810),"SUIT",.063,Color("f7f0df"),0.,true)
+	_kit.put("box","enamel",Vector3(CRANK.x,1.267,-.771),Vector3(.309,.079,.062))
+	_mark(Vector3(CRANK.x,1.267,-.803),"CRANK",.065,Color("f7f0df"),0.,true)
 	for j in 9:
-		var slot:=Vector3(.110+j*.045,1.333,-.751)
+		var slot:=Vector3(.110+j*.045,SUPPLY_ROW,-.751)
 		_kit.put("box","rubber",slot,Vector3(.028,.085,.021))
 	# Calibrated analogue tank gauge with a low-reserve sector.
 	_cap(DIAL,.556,.063,"dark")
@@ -139,7 +142,7 @@ func _console()->void:
 		var length:=.048 if j%4==0 else .026
 		_kit.put("box","needle" if j<5 else "index",DIAL+axis*(.205-length*.5)+FORWARD*.062,
 			Vector3(.012,length,.009),Basis(Vector3.BACK,phi))
-	_mark(DIAL+Vector3(0,-.098,-.066),"EVA",.041,Color("1a2f40"),0.,true)
+	_mark(DIAL+Vector3(0,-.098,-.066),"EVA",.062,Color("1a2f40"),0.,true)
 	_cap(DIAL+FORWARD*.092,.066,.023,"index")
 
 func _trim()->void:
@@ -206,7 +209,7 @@ func _moving_parts()->void:
 	_arm.rotation.z=-.97
 	add_child(_arm)
 	_lamp.name="GridSupply"
-	_lamp.position=Vector3(.112,1.333,-.77)
+	_lamp.position=Vector3(.112,SUPPLY_ROW,-.77)
 	for j in 9:_kit.put("box","glow",Vector3.RIGHT*j*.045,Vector3(.026,.066,.01))
 	_kit.flush(_lamp)
 	_lamp.visible=false
