@@ -6,6 +6,8 @@ The required run begins on a new Landing Bench seed. A single independent player
 
 The first independent development run reached Heavy Industry with 12 frames from a depot and eight tiles from the pack. The player questioned a working pump while the first melt was in transit, mistook an earlier batch receipt for fresh stock and saw zero shipped after the depot filled. A separate attempt on revised content reached the cabin and saved there. Approaching the hatch from the side exposed a railing problem. Neither attempt establishes campaign acceptance.
 
+A later independent run reached Water and Air after driving Kestrel and delivering eight steel billets, two hub motors and two hardened gears. The work desk still showed an old receipt after a partial delivery. Check the running counts after each confirmation. Inspecting the work order should show the remaining milestone or shipment. Keep the radio receipt brief and let the player continue working.
+
 Repeat those observations on the frozen build. Look for the ice connection and melt countdown, age of the last batch, guidance to the foot of the ramp, distinct carried and shipped counts, and an explicit handover. Record the same player’s progress through departure and a cold return to free play. The 2.0 route below predates these systems.
 
 ## Expansion 2.0 • one continuous Low campaign

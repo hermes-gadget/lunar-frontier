@@ -4,10 +4,13 @@
 
 **The release gate is open.** A complete fresh keyboard and mouse campaign through the departure, followed by a cold reload into free play, still needs independent evidence on a frozen build. The older chapter replay and component checks cover different questions. No results below establish human play time or target PC performance.
 
-The command `tools/check.sh --frontier` runs the 178 earlier groups and 25 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite. A Godot coroutine can exit early while its caller still prints a successful count. The visual replay launcher fails when the log contains a script or engine error. Check the expected capture list as well.
+The command `tools/check.sh --frontier` runs the 178 earlier groups and 26 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite. A Godot coroutine can exit early while its caller still prints a successful count. The visual replay launcher fails when the log contains a script or engine error. Check the expected capture list as well.
 
 | Area | Evidence to reproduce |
 |---|---|
+| Orders and delivery | `mission_orders` checks the current task, partial deliveries and the previous receipt as the campaign advances. `order_routes` follows the selected control to the press, furnace, cryoplant, freight guide and flight checklist. Changing pages must leave the cargo and launch state untouched. |
+| Cooling and production | `thermal_plant` compares the same water charge under both priorities. In `industry_automation`, let an input parcel reach a full press, remove one frame and verify the new output. Let a working cryoplant run out of gas while still hot. |
+| Interrupted service | `district_watch` starts a shift partway through a dispatch. Check the oxygen refill, remaining kit charge and duty clock. A genuine oxygen outage must still halt time advance. |
 | Arrival, pack and oxygen | `frost`, `oxygen_orders`, `oxygen_plant`, `probe_readouts`, `survival`, `service_projection` check real patches, bills, valves, hand filling, powered water, reserves, exposure, death and converted saves. |
 | First utilities | `hearth_entry` checks arrival from outside the rail. `service_projection` keeps the first terminal while the player moves. `oxygen_orders` checks an isolated circuit, flat bank, ridge shadow, overload, a second unconnected array and both forecast links. Verify that Right advances the timeline and a fresh visit starts at Now. |
 | Dismantling | `pressure_access` checks new hull breaches, immediate loss, stored air, an occupied hall, stale confirmation and cancelling. Compare the warning against measured loss after confirmation. |

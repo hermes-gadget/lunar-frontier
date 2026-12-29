@@ -4,6 +4,10 @@
 
 | Area | Observed issue | Verification |
 |---|---|---|
+| Current work | A previous receipt covered the new task and masked partial deliveries. On a narrow screen, the rover bill and the spaceport radius could be cut short. | Run `mission_orders` through the last order at both text sizes. Check the list for every component and confirm the 110 m service radius on the spaceport row. |
+| Shift timing | Advancing time could send the crew to refuge before a timely delivery. | Compare ordinary and accelerated clocks on a proven home near the supply boundary. A late delivery must still interrupt work. |
+| Heat exchange | A radiator waiting for its first recipe ignored water requested by the second. | In `thermal_plant`, swap the priorities and confirm the same water can circulate twice. |
+| Machine readings | A full press could ask for iron. A warm cryoplant could report idle time while waiting for hydrogen. | Inspect the minute history in `industry_automation` and compare the status with the material that can actually enter. |
 | First workshop | A working press could suggest making aluminium in the very furnace under construction. A cable could also call for an unbuilt Precision cell. | Compare the bill with and without enough bars, the same parts due elsewhere, locally available processes and a deliberate method override in `forecast_parts`. |
 | Forecast | At small sizes, Forecast opened the equipment view without a graph or a sunlight estimate. | Use both power rows, step the timeline and switch back to the network. Check range and view separately at 100% and 125% with a shaded solar circuit. |
 | Native diagnostics | A second quicksave could be mistaken for the requested postflight save. Craft with no work due could be missed. | The test driver records the latest timestamp before pressing F5. Keep flight handover and free play as distinct captures. Check the actual archived colony after a cold launch. |

@@ -44,6 +44,10 @@ Choose a project, then select **Structural frame** to open Craft. One frame take
 
 The first Craft tab keeps the relevant parts together. Click an illustrated part or use **↑ / ↓** to change recipe. The next tab lists your other unlocked recipes. **Collect missing** previews ingredients in nearby stores. Collect first and confirm the batch separately. In **Build**, one click inspects a design. Click a part to open its recipe. Back returns to the same design.
 
+After Foundations, select **Details** to see the current job. **Parts plan** breaks down the outstanding materials. **Shipment** lets you review a delivery at Hearth or a depot. If a factory makes parts while you read, check the quantities before confirming. The shipment total changes when you hand the parts over.
+
+For a tanker order, open **Checklist** to see what is holding the flight. Start with the launch pad and keep its hall, mission control, two tanks and a construction depot within 110 m. Give each site power. Opening the checklist leaves the tanker on the ground.
+
 Need several minerals for Hearth? On the **Bill** tab choose **Scan** beside any missing raw material. Follow the bearing, then use **C** to resume a recipe that needs it. Back restores the bill. Tracking an order on the visor and setting a map pin are separate from scanning.
 
 ## Survey and gather
