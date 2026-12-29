@@ -24,6 +24,14 @@ func _plate(label:String,page:="")->void:
 	if label=="11-array":
 		for text in ["Structural frame","Fused glass","Aluminium wire","Rotate","Lock","Height","Precision"]:
 			verify(r.texts.any(func(t):return t.s.contains(text)),"Projection shows "+text+" · "+name)
+	if label=="15-programme":
+		var goal:Dictionary=w.book.current()
+		if goal.id in ["flight/mars","flight/trial","orbital"] and goal.readout!="DONE":
+			var pad:=int(goal.details.get("subject",0))
+			if pad>0 and (goal.id!="flight/mars" or w.port.flights>=2):
+				var hold:String=w.port._launch_hold(pad)
+				if hold!="":
+					verify(r.texts.any(func(t):return t.s.contains(hold)),"Opening objective names the launch hold "+hold+" · "+name)
 	if label=="10-services":
 		verify(r.texts.any(func(t):return t.s.contains("1 harness / 24 m")),"Hose cost stays legible · "+name)
 	if page!="":

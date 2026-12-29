@@ -409,7 +409,12 @@ static func _flight(b,r:Rect2,pad:int,e:Dictionary)->String:
 		b.draw_texture_rect_region(VESSELS,A.square(A.at(r,.221,.411),side),print_rect)
 		A.caption(b,A.at(r,.221,.919),"Halcyon" if transfer else "Harrier %02d"%(port.flights+1),r.size.x*.425,D.INK,31)
 		_goods(b,r.grow_individual(-r.size.x*.458,0,0,0),title,port.PARTS,stock,pad!=0)
-	if not pad:return "Build a launch pad"
+	return flight_status(port,pad,e)
+
+# The first failed check belongs on the work order even when the full
+# vessel drawing is hidden. Ask the same port that authorises departure.
+static func flight_status(port,pad:int,e:Dictionary)->String:
+	if not pad or pad not in port.manifests:return "Build a launch pad"
 	if e.id=="flight/mars" and port.flights<2:return "Flight 02 must dock first"
 	if e.id!="orbital" and e.readout=="DONE":return e.note
 	var issue:String=port._launch_hold(pad)

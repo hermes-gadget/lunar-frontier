@@ -12,13 +12,12 @@ const Equipment:=preload("res://scripts/frontier/ui/equipment_elevation.gd")
 const Line:=preload("res://scripts/frontier/sim/first_line.gd")
 
 # The 1920 × 1080 instrument already fits the available window at both
-# settings. Scale the type inside the Foundations controls, not the canvas.
+# settings. Scale the type inside each control and page the reading.
 static func _px(b,base:int)->int:
-	if b.w.career.era!=1:return base
 	return roundi(base*clampf(float(b.interface_scale),1.,1.25))
 
 static func _extra_height(b)->float:
-	return clampf(b.span.y-1080.,0.,360.) if b.w.career.era==1 else 0.
+	return clampf(b.span.y-1080.,0.,360.)
 
 static func draw(b)->void:
 	if b.tab!=0:return
@@ -202,32 +201,34 @@ static func _detail(b)->void:
 	var L:=40.
 	var R:=1880.
 	# Opaque leaf backing so copy never sits directly on the world.
-	b.draw_rect(Rect2(30.,290.,1860.,640.),D.PAPER)
-	b.draw_rect(Rect2(30.,290.,1860.,640.),D.RULE,false,2.)
-	var y:=306.
+	var extra:=_extra_height(b)
+	var paper:=Rect2(30.,290.,1860.,640.+extra)
+	b.draw_rect(paper,D.PAPER)
+	b.draw_rect(paper,D.RULE,false,2.)
+	var y:=432.
 	var target:=confirm_target(b,e)
 	var is_tool:bool=e.details.get("tool",false)
-	D.fit(b,Vector2(L,y+44.),str(e.name),48,R-L,D.INK,D.TITLE,0.,36.)
-	y+=64.
-	var status_txt:String=""
+	D.fit(b,Vector2(L+14.,329.),str(e.name),_px(b,48),R-L-28.,D.INK,D.TITLE,0.,36.)
+	var status_txt:String="Status   ·   "+str(e.note)
 	if is_tool:status_txt="Planning tool   ·   Not counted in objectives"
-	else:status_txt="Status   ·   "+str(e.note)
-	D.fit(b,Vector2(L,y+18.),status_txt,36,R-L,D.NOTE,b.strong,0.,28.)
-	y+=44.
+	elif e.id in ["flight/mars","flight/trial","orbital"]:
+		var launch_pad:=int(e.details.get("subject",0))
+		status_txt=ProgrammeView.ObjectivePlates.flight_status(w.port,launch_pad,e)
+	D.fit(b,Vector2(L+14.,389.),status_txt,_px(b,36),R-L-28.,D.NOTE,b.strong,0.,28.)
 	if is_tool:
-		var body:PackedStringArray=b.wrap_text(str(e.description),36,R-L-36.,b.strong)
-		var per_t:=2
+		var body:PackedStringArray=b.wrap_text(str(e.description),_px(b,36),R-L-36.,b.strong)
+		var per_t:=maxi(2,floori((320.+extra)/60.))
 		var pages_t:=maxi(1,ceili(float(body.size())/float(per_t)))
 		var pg_t:=clampi(int(b.context.get("oc_page",0)),0,pages_t-1)
 		b.context.oc_page=pg_t
-		var ty:=y+18.
+		var ty:=y+36.
 		for i in range(pg_t*per_t,mini(body.size(),(pg_t+1)*per_t)):
-			D.fit(b,Vector2(L+18.,ty),body[i],36,R-L-36.,D.INK,b.strong,0.,30.)
-			ty+=48.
-		var cbtn:=Rect2(R-540.,796.,520.,110.)
+			D.fit(b,Vector2(L+18.,ty),body[i],_px(b,36),R-L-36.,D.INK,b.strong,0.,30.)
+			ty+=60.
+		var cbtn:=Rect2(R-540.,796.+extra,520.,110.)
 		b.area(cbtn,"next/compare")
 		_draw_button(b,cbtn,"Compare",target=="next/compare","next/compare")
-		_footer(b,pages_t>1,"%d–%d of %d"%[pg_t*per_t+1,mini(body.size(),(pg_t+1)*per_t),body.size()],pages_t)
+		_footer(b,pages_t>1,"%d–%d of %d"%[pg_t*per_t+1,mini(body.size(),(pg_t+1)*per_t),body.size()],pages_t,extra)
 		return
 	# Primary and secondary verbs, 110 high.
 	var data:Dictionary=e.details
@@ -243,27 +244,32 @@ static func _detail(b)->void:
 			var sb:=Rect2(L+920.,y,900.,110.)
 			b.area(sb,"aux")
 			_draw_button(b,sb,sverb,target=="next/aux","aux")
-		y+=130.
-	# Routes: measured 110-U seats, wrapping to a second row.
+		y+=124.
+	# Reserve a key cap on every route without pushing the manifest down.
 	var rx:=L
-	var row_h:=130.
 	var rlist:Array=ProgrammeView.next_routes(b,e)
+	var widths:Array[float]=[]
+	var lane:=R-L-18.*maxi(0,rlist.size()-1)
+	var required:=0.
 	for route in rlist:
+		var extent:=maxf(300.,b.measure(str(route.label),_px(b,40),b.strong)+176.)
+		widths.append(extent)
+		required+=extent
+	for i in rlist.size():
+		var route:Dictionary=rlist[i]
 		var rlabel:String=str(route.label)
-		var tw:float=maxf(280.,b.measure(rlabel,40,b.strong)+140.)
-		if rx+tw>R:
-			y+=row_h
-			rx=L
+		var tw:float=widths[i]*minf(1.,lane/required)
 		var rb:=Rect2(rx,y,tw,110.)
 		var rid:String="next/"+str(route.id)
 		b.area(rb,rid)
 		_draw_button(b,rb,rlabel,target==rid,rid)
-		rx+=tw+20.
-	y+=row_h+4.
+		rx+=tw+18.
+	if rlist:y+=124.
 	# Pages: instructions first; freight then pages its manifest 2 rows per page
 	# with the heading repeated (never a compressed plate).
-	var lines:PackedStringArray=b.wrap_text(str(e.description),34,R-L-52.,b.strong)
-	var per_t:=2
+	var box:=Rect2(L+12.,y,R-L-24.,paper.end.y-14.-y)
+	var lines:PackedStringArray=b.wrap_text(str(e.description),_px(b,34),box.size.x-28.,b.strong)
+	var per_t:=maxi(2,floori((box.size.y-58.)/56.))
 	var inst_pages:=maxi(1,ceili(float(lines.size())/float(per_t)))
 	var pad:=int(e.details.get("subject",0))
 	var cargo_keys:Array=[]
@@ -275,33 +281,32 @@ static func _detail(b)->void:
 	var pages_n:=inst_pages+cargo_pages
 	var pg:=clampi(int(b.context.get("oc_page",0)),0,pages_n-1)
 	b.context.oc_page=pg
-	var box:=Rect2(L+12.,y+4.,R-L-24.,890.-y+2.)
 	if target=="next/plate":
 		b.draw_rect(box,D.NOTE,false,4.)
-		D.fit(b,Vector2(box.end.x-8.,box.end.y-14.),("A" if b.inputs.pad else "Enter")+"   Return to objective",30,640.,D.NOTE,b.strong,1.,28.)
-	var ly:=box.position.y+44.
+		D.fit(b,Vector2(box.end.x-14.,box.end.y-30.),("A" if b.inputs.pad else "Enter")+"   Return to objective",_px(b,30),640.,D.NOTE,b.strong,1.,28.)
+	var ly:=box.position.y+34.
 	if pg<inst_pages:
 		for i in range(pg*per_t,mini(lines.size(),(pg+1)*per_t)):
-			D.fit(b,Vector2(box.position.x+14.,ly),lines[i],34,box.size.x-28.,D.INK,b.strong,0.,30.)
-			ly+=46.
+			D.fit(b,Vector2(box.position.x+14.,ly),lines[i],_px(b,34),box.size.x-28.,D.INK,b.strong,0.,30.)
+			ly+=56.
 	else:
 		var cp:=pg-inst_pages
-		D.fit(b,Vector2(box.position.x+14.,ly),"On pad %03d   ·   Manifest"%pad,36,box.size.x-28.,D.INK,b.strong,0.,30.)
-		ly+=50.
+		D.fit(b,Vector2(box.position.x+14.,ly),"On pad %03d   ·   Manifest"%pad,_px(b,36),box.size.x-28.,D.INK,b.strong,0.,30.)
+		ly+=57.
 		for i in range(cp*2,mini(cargo_keys.size(),(cp+1)*2)):
 			var k:String=str(cargo_keys[i])
-			var row:=Rect2(box.position.x+14.,ly-30.,box.size.x-28.,44.)
+			var row:=Rect2(box.position.x+14.,ly-27.,box.size.x-28.,54.)
 			b.draw_rect(row,D.LIFT)
-			D.fit(b,Vector2(row.position.x+12.,ly),str(w.item(k)),36,row.size.x-230.,D.LIGHT,b.strong,0.,30.)
-			D.fit(b,Vector2(row.end.x-12.,ly),"%d / %d"%[int(cargo_stock.get(k,0)),int(w.port.PARTS[k])],36,200.,D.LIGHT,D.TITLE,1.,30.)
-			ly+=52.
+			D.fit(b,Vector2(row.position.x+12.,ly),str(w.item(k)),_px(b,36),row.size.x-260.,D.LIGHT,b.strong,0.,30.)
+			D.fit(b,Vector2(row.end.x-12.,ly),"%d / %d"%[int(cargo_stock.get(k,0)),int(w.port.PARTS[k])],_px(b,36),230.,D.LIGHT,D.TITLE,1.,30.)
+			ly+=61.
 	var flabel:String=""
 	if pg<inst_pages:
 		flabel="%d–%d of %d"%[pg*per_t+1,mini(lines.size(),(pg+1)*per_t),lines.size()]
 		if cargo_pages>0 and pg+1==inst_pages:flabel+=" instructions · Next: Manifest"
 	else:
 		flabel="%s %d/%d"%["On pad manifest",pg-inst_pages+1,cargo_pages]
-	_footer(b,pages_n>1,flabel,pages_n)
+	_footer(b,pages_n>1,flabel,pages_n,extra)
 
 static func _draw_button(b,box:Rect2,label:String,focused:bool,id:String,inline_key:=true)->void:
 	var hot:bool=b.hovered==id
