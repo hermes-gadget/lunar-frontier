@@ -86,6 +86,8 @@ static func row(b,goal:Dictionary)->void:
 	var info:=report(b.w)
 	var guide:String={"terminal":"Tern guide","station":"Rail guide","hopper":"Hopper guide"}[info.kind]
 	var action:="Line control" if info.line else "Freight" if info.count else "Route kits"
+	info.primary={"verb":action}
+	info.secondary={"verb":guide}
 	b.row("freight",goal.title,goal.note,info.message,action,guide,"DONE" if goal.done else "OPEN",
 		b.OKAY if goal.done else b.WARN,info)
 

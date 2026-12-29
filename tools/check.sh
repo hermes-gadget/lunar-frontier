@@ -63,7 +63,7 @@ frontier=(
     frontier/plan_methods frontier/telemetry frontier/district_watch frontier/freight_policy
     frontier/air_controls
     frontier/service_projection
-    frontier/console_matrix frontier/survey_equipment
+    frontier/console_matrix frontier/order_routes frontier/survey_equipment
     frontier/exposure_ui
     frontier/service_manual
     frontier/air_transfer

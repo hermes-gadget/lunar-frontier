@@ -460,8 +460,19 @@ func orders_block(w)->void:
 		if c.done:done+=1
 	verify(objectives==checks.size(),"Objective rows == checks (%d)"%objectives)
 	if not verify(b.current().readout=="OPEN","Fresh entry selects the first unfinished objective: "+str(b.current().name)):return
-	verify(b.current().name=="Supply the Mars transfer","Fresh entry lands on Supply the Mars transfer")
-	verify(CompactOrders.confirm_target(b,b.current())=="next/primary","The index default and Enter both review launch")
+	for element in b.rows:
+		if element.readout=="OPEN":
+			verify(b.current().id==element.id,"Fresh entry selects the earliest open entry")
+			break
+	if b.current().id!="flight/mars":
+		if not verify(b.current().id.begins_with("crew/") and b.current().details.get("fault",{}).has("home"),"Only an interrupted crew watch precedes the last flight"):return
+		b.close()
+		b.open("orders",{"pick":"flight/mars"})
+		await wait(5)
+	if not verify(b.current().name=="Supply the Mars transfer","Inspect the third flight"):return
+	var flight:Dictionary=w.port.flight_status()
+	verify(CompactOrders.confirm_target(b,b.current())=="next/primary","Enter follows the highlighted flight action")
+	verify(b.current().verb==("Review launch" if flight.ready else "Flight checks"),"Offer the first hold before authorisation")
 	await capture("07-orders")
 	# Enter directly opens the advertised action. Right visits alternatives.
 	var stops:Array=ProgrammeView.next_stops(b,b.current())
@@ -471,7 +482,15 @@ func orders_block(w)->void:
 	verify(not rlist.any(func(rt):return rt.id=="craft"),"Mars lane omits Craft (no field frame default)")
 	b.accept("")
 	await wait(3)
-	if not verify(b.page=="port" and b.current().get("id")=="launch","Confirm opens launch review without launching"):return
+	if not flight.ready:
+		if not verify(b.page=="port" and b.context.get("checklist",false),"Held flight opens its checklist"):return
+		verify(not b.current().details.get("go",true) and not w.port.in_flight(),"Select a failed check without launching")
+		b.back()
+		await wait(3)
+		if not verify(b.page=="orders" and b.current().id=="flight/mars" and b.current().aux=="Review launch","Review stays reachable from the held order"):return
+		b.accept("aux")
+		await wait(3)
+	if not verify(b.page=="port" and b.current().get("id")=="launch" and not w.port.in_flight(),"Open launch review without launching"):return
 	b.back()
 	await wait(3)
 	verify(b.page=="orders" and b.current().id=="flight/mars" and b.detail_focus==-1,"Back restores the selected objective")
@@ -560,6 +579,13 @@ func orders_block(w)->void:
 	b.open("orders")
 	await wait(12)
 	verify(b.current().readout=="OPEN","Fresh default restored after linked entry")
+	# On migrated colonies, a missing life-support proof can end the
+	# watch while we read. The first open objective may now be the crew.
+	b.close()
+	b.open("orders",{"pick":"flight/mars"})
+	await wait(5)
+	if not verify(b.current().id=="flight/mars","Re-enter the flight objective after the shift changes"):return
+	stops=ProgrammeView.next_stops(b,b.current())
 	# Next-step lane routes resolve to real pages and return.
 	var target_route:="pack"
 	b.accept("next/"+target_route)
@@ -567,12 +593,8 @@ func orders_block(w)->void:
 	verify(b.page=="inventory","Next step Pack route opens Pack")
 	b.back()
 	await wait(8)
-	verify(b.page=="orders","Back returns to Orders from the lane route")
-	verify(b.current().details.has("primary"),"Lane stays on the selected objective")
-	var rids:Array=[]
-	for rt in rlist:rids.append("next/"+str(rt.id))
-	if rids.size()>=2:
-		b.detail_focus=b.detail_focus  # lane focus already reset by Back below
+	if not verify(b.page=="orders" and b.current().id=="flight/mars","Back restores the same flight from Pack"):return
+	verify(b.current().details.has("primary") and b.detail_focus==-1,"Lane returns to the selected objective")
 	var build_stop:int=stops.find("next/build")
 	if build_stop>=0 and b.detail_focus==-1:
 		b.detail_focus=build_stop
@@ -586,7 +608,7 @@ func orders_block(w)->void:
 	b.detail_focus=stops.find("next/build")
 	b.accept("")
 	await wait(10)
-	verify(b.page=="build","Next step Build route opens Build")
+	verify(b.page=="build" and b.current().id=="pad","Next step Build route opens the pad design")
 	b.back()
 	await wait(8)
 	# Custom (non-Objectives.row) crew row carries a lane primary that invokes its verb.
@@ -597,14 +619,22 @@ func orders_block(w)->void:
 			break
 	if crew_idx>=0:
 		b.choose(crew_idx)
-		b.rows[crew_idx].readout="OPEN"
+		var district:int=b.current().details.get("fault",{}).get("home",0)
+		if b.current().readout=="DONE" and not b.compact_instrument():
+			verify(ProgrammeView.next_stops(b,b.current()).is_empty(),"Completed wide objectives omit the action lane")
+			b.close()
+			return
 		var cstops:Array=ProgrammeView.next_stops(b,b.current())
 		verify(cstops.size()>0 and cstops[0]=="next/primary","Custom crew row exposes a primary stop")
 		b.detail_focus=0
 		b.accept("")
 		await wait(8)
-		verify(b.page=="orders" and b.tab==4,"Lane primary invokes the crew row verb (Crew tab)")
-		b.change_tab(-4)
+		if district:
+			verify(b.page=="district" and b.subject()==district,"Open the affected district when a crew posting fails")
+			b.back()
+		else:
+			verify(b.page=="orders" and b.tab==4,"Lane primary invokes the crew row verb (Crew tab)")
+			b.change_tab(-4)
 		await wait(6)
 	b.close()
 	await wait(4)

@@ -79,7 +79,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var state:="Locked" if era>live else "Complete" if era<live else "Current"
 	if archive:level="Mission archive"
 	elif b.tab==1 and live==9:level="Contract %03d"%(duty.contract+1)
-	if b.tab==1:state="Shipment"
+	if b.tab==1:state="Flight" if e.id=="flight_review" else "Shipment"
 	var heading:String=Career.SURFACE[duty.surface_slot].name if b.tab==1 and live==9 else Career.ERAS[era]
 	D.heading(b,r,level,heading,state,D.RED if era>live else D.GREEN if era<live else D.NOTE)
 	var p:=r.position+Vector2.DOWN*131.
@@ -99,6 +99,9 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	elif archive:
 		title="Completed after "+e.note
 		detail="Colony time at handover"
+	elif b.tab==1 and e.id=="flight_review":
+		var flight:Dictionary=e.details.flight
+		detail="Pad %03d"%flight.pad if flight.pad else "No pad commissioned"
 	elif b.tab==1:
 		var requested:int=b.w.net.total(duty.demand())
 		var sent:int=b.w.net.total(duty.deliveries)
@@ -117,6 +120,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var body:=r.grow_individual(0,r.position.y-strip.end.y-26.,0,0)
 	if preview:_unlocks(b,body,era)
 	elif archive:_receipt(b,body,e,era)
+	elif b.tab==1 and e.id=="flight_review":_flight_summary(b,body,e)
 	elif b.tab==1 and e.details.has("quote"):_shipment(b,body,e)
 	else:
 		var advice:String=e.description.trim_prefix(e.note).strip_edges()
@@ -128,6 +132,27 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 			body=body.grow_individual(0,-18.,0,0)
 		D.note(b,body,advice,24,D.INK)
 	return true
+
+# The destination and quantities come from one pad, exactly as in Flight
+# checks. This summary is read-only, even when every circuit is ready.
+static func _flight_summary(b,r:Rect2,e:Dictionary)->void:
+	var flight:Dictionary=e.details.flight
+	var status:=Rect2(r.position,Vector2(r.size.x,62.))
+	b.draw_rect(status,D.INK)
+	b.draw_rect(Rect2(status.position,Vector2(7.,62.)),D.MINT if flight.ready else D.ORANGE)
+	D.fit(b,status.position+Vector2(22.,31.),e.note,29,status.size.x-40.,D.LIGHT,b.strong)
+	var stock:=r.grow_individual(0,-76.,0,0)
+	var width:=stock.size.x/3.
+	var side:=clampf(stock.size.y-96.,46.,minf(174.,width*.73))
+	var y:=stock.position.y+side*.5
+	for i in flight.required.size():
+		var key:String=flight.required.keys()[i]
+		var x:float=stock.position.x+width*(i+.5)
+		Art.specimen(b,key,Vector2(x,y),side)
+		D.fit(b,Vector2(x,y+side*.5+21.),b.w.item(key),24,width-12.,D.INK,b.strong,.5)
+		var n:int=flight.stock[key]
+		var due:int=flight.required[key]
+		D.fit(b,Vector2(x,y+side*.5+56.),"%d / %d loaded"%[n,due],26,width-12.,D.GREEN if n>=due else D.NOTE,D.TITLE,.5)
 
 static func requirements_target(b,e:Dictionary)->Dictionary:
 	var data:Dictionary=e.details
@@ -147,14 +172,16 @@ static func build_target(b,e:Dictionary)->String:
 	var w:Node=b.w
 	var data:Dictionary=e.details
 	for action in [data.get("primary",{}),data.get("secondary",{})]:
-		if action.get("page","")=="build":
+		if action.get("page","") in ["build","plan"]:
 			var key:String=str(action.get("args",{}).get("design",""))
 			if key!="" and w.works.cards.has(key):return key
 	match str(data.get("objective","")):
 		"hearth":return "hearth"
 		"flight":return "pad"
 		"work":return "workbench"
-		"process":return "furnace"
+		"process":
+			var maker:String=w.net.recipes.get(data.get("subject",""),{}).get("maker","")
+			return maker if maker in w.works.cards else ""
 	return ""
 
 static func next_routes(b,e:Dictionary)->Array:

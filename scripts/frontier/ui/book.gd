@@ -392,14 +392,18 @@ func _next_route(route:String)->void:
 					return
 		return
 	if route=="build":
-		child("build")
-		var want:String=ProgrammeView.build_target(self,e)
-		if want!="":
-			for i in rows.size():
-				if rows[i].id==want:
-					choose(i)
-					_reveal()
-					break
+		var want:=ProgrammeView.build_target(self,e)
+		if want not in w.works.cards:return
+		child("build",{"design":want})
+		# Explicit destinations outrank the last remembered category,
+		# including Utilities and an empty list of favourites.
+		var group:=tabs.find(w.works.cards[want].category)
+		change_tab(maxi(0,group)-tab)
+		for i in rows.size():
+			if rows[i].id==want:
+				choose(i)
+				_reveal()
+				break
 		return
 	if route=="pack":
 		child("inventory")
@@ -786,7 +790,8 @@ func populate()->void:
 		_:maker.populate(self)
 
 func _orders()->void:
-	heading(w.career.name_for(),"Programme  /  Era %02d"%mini(9,w.career.era+1),["Objectives","Shipment","Unlocks","History","Crew"],false)
+	var service:bool=not w.sandbox and w.career.era in [7,8]
+	heading(w.career.name_for(),"Programme  /  Era %02d"%mini(9,w.career.era+1),["Objectives","Flight" if service else "Shipment","Unlocks","History","Crew"],false)
 	if tab==4:
 		_crew()
 		return
@@ -849,6 +854,13 @@ func _orders()->void:
 			for note in w.ops.history:row(note,note,"Field log","Recovered during this expedition.","")
 
 func _shipment()->void:
+	if w.career.era in [7,8]:
+		var flight:Dictionary=w.port.flight_status()
+		var title:="Flight %02d   /   %s"%[flight.number,flight.title]
+		row("flight_review",title,"Ready for review" if flight.ready else flight.hold,
+			"Review the pad, manifest and crew watch before authorising flight.","Flight checks","",
+			"READY" if flight.ready else "HOLD",OKAY if flight.ready else WARN,{"flight":flight})
+		return
 	var demand:Dictionary=w.career.demand()
 	if demand.is_empty():
 		row("none","No cargo due","Infrastructure qualification",Career.FOCUS[w.career.era],"")
@@ -1031,6 +1043,8 @@ func invoke(id:String,aux:bool)->void:
 			elif id in w.works.SUITES:child("plan",{"quarters":true,"suite":id,"n":1})
 			elif tab==4 and current().details.has("supply"):CrewSupport.visit(self,id,aux)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
+			elif tab==1 and id=="flight_review" and w.career.era in [7,8]:
+				w.port.open_checklist(self,w.port.flight_status().pad)
 			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})
 			elif id=="done":change_tab(-1)
 			elif id=="deliver":review_delivery()

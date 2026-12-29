@@ -268,7 +268,8 @@ static func _detail(b)->void:
 	# Pages: instructions first; freight then pages its manifest 2 rows per page
 	# with the heading repeated (never a compressed plate).
 	var box:=Rect2(L+12.,y,R-L-24.,paper.end.y-14.-y)
-	var lines:PackedStringArray=b.wrap_text(str(e.description),_px(b,34),box.size.x-28.,b.strong)
+	var brief:=ProgrammeView.Objectives.instructions(b,e)
+	var lines:PackedStringArray=b.wrap_text(brief,_px(b,34),box.size.x-28.,b.strong)
 	var per_t:=maxi(2,floori((box.size.y-58.)/56.))
 	var inst_pages:=maxi(1,ceili(float(lines.size())/float(per_t)))
 	var pad:=int(e.details.get("subject",0))
