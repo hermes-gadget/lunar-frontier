@@ -43,7 +43,7 @@ static func _header(b,checks:Array)->void:
 		goals+=1
 		if c.get("done",false):done+=1
 	D.fit(b,Vector2(40.,88.),title,_px(b,60),560.,D.LIGHT,D.TITLE,0.,44.)
-	var progress:="%d of %d complete" if era==1 else "%d of %d objectives met"
+	var progress:="%d of %d goals complete" if era==1 else "%d of %d objectives met"
 	D.fit(b,Vector2(640.,90.),progress%[done,goals],_px(b,40),900.,D.LIGHT,b.strong,0.,30.)
 	var back:=Rect2(1690.,30.,200.,110.)
 	b.area(back,"back")
@@ -188,7 +188,12 @@ static func _foundations(b,checks:Array)->void:
 		var plate:=target=="next/plate"
 		if plate:b.draw_rect(Rect2(42.,295.,1836.,192.),D.NOTE,false,4.)
 		var key:="A" if b.inputs.pad else "Enter"
-		D.fit(b,Vector2(540.,995.+extra),key+("   Return to goal" if plate else "   Open"),_px(b,34),516.,D.LIGHT,b.strong)
+		var prompt:="Return to goal"
+		for action in actions:
+			if action[0]==target or (target=="next/aux" and action[0]=="aux"):
+				prompt=action[1]
+				break
+		D.fit(b,Vector2(540.,995.+extra),key+"   "+prompt,_px(b,34),516.,D.LIGHT,b.strong,0.,28.)
 
 static func _detail(b)->void:
 	var w:Node=b.w
@@ -368,4 +373,4 @@ static func _index(b)->void:
 	if pages_n>1:
 		_arrow(b,"oc/ipage/0",Rect2(1560.,940.+extra,110.,110.),pg>0,"◀")
 		_arrow(b,"oc/ipage/1",Rect2(1690. if b.w.career.era==1 else 1684.,940.+extra,110.,110.),pg+1<pages_n,"▶")
-		D.fit(b,Vector2(1300.,995.+extra),"%d–%d of %d"%[pg*per+1,mini(rows.size(),(pg+1)*per),rows.size()],_px(b,36),240.,D.LIGHT if b.w.career.era==1 else D.NOTE,b.strong,1.,28.)
+		D.fit(b,Vector2(1500.,995.+extra),"Page %d / %d"%[pg+1,pages_n],_px(b,36),460.,D.LIGHT,b.strong,1.,28.)

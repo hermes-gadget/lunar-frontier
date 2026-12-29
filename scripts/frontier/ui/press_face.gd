@@ -453,7 +453,14 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 	_page_arrow(b,"face/page/next",Rect2(left+130.,fy,110.,110.),pg+1<pages_n,"▶",roundi(40.*scale))
 	var lbl:="Reading %d / %d"%[pg+1,pages_n] if pages_n>1 else "All readings"
 	if focus>=9:lbl="Tools"
-	D.fit(b,Vector2(left+270.,fy+55.),lbl,roundi(40.*scale),500. if focus>=9 else 740.,SECOND,b.strong,0.,30.)
+	if focus>=9:
+		D.fit(b,Vector2(left+270.,fy+55.),lbl,roundi(40.*scale),300.,SECOND,b.strong,0.,30.)
+	else:
+		var guide:="↑ ↓  Focus"
+		if focus<4 and pages_n>1:guide+="    ← →  Readings"
+		elif focus==8:guide+="    →  Tools"
+		D.fit(b,Vector2(left+270.,fy+29.),lbl,roundi(40.*scale),740.,SECOND,b.strong,0.,30.)
+		D.fit(b,Vector2(left+270.,fy+85.),guide,roundi(30.*scale),740.,SECOND,null,0.,28.)
 	if focus>=9:
 		var tools:=_instruments(m)
 		var tx2:float=right-420.*tools.size()+20.

@@ -430,44 +430,50 @@ func _compact_branch(b,w:Node,bus:Dictionary,t:String,key:String,tracks:Dictiona
 	var ids:Array=g.ids
 	var ix:int=clampi(int(_child_ix.get(t,0)),0,ids.size()-1)
 	_child_ix[t]=ix
+	var scale:=clampf(float(b.interface_scale),1.,1.25)
 	var L:=48.
 	var R:=1872.
-	D.fit(b,Vector2(L,604.),"%s   ·   %s"%[TRACK_NAMES[t],_cluster_label(w,g)],42,1400.,CERAMIC,b.strong,0.,32.)
+	D.fit(b,Vector2(L,604.),"%s   ·   %s"%[TRACK_NAMES[t],_cluster_label(w,g)],roundi(42.*scale),1400.,CERAMIC,b.strong,0.,32.)
 	var cbox:=Rect2(R-240.,550.,240.,110.)
 	b.area(cbox,"p/expand/"+key)
 	_rects["p/expand/"+key]=cbox
 	_seat_box(b,cbox,false,_focus_id=="p/expand/"+key,b.hovered==("p/expand/"+key))
-	D.fit(b,cbox.get_center(),"Collapse",40,200.,TEXT,b.strong,.5,32.)
+	D.fit(b,cbox.get_center(),"Collapse",roundi(40.*scale),210.,TEXT,b.strong,.5,32.)
 	var uid:int=int(ids[ix])
 	var seat:=Rect2(L,680.,R-L,110.)
 	b.area(seat,"p/pick/"+str(uid))
 	_rects["p/pick/"+str(uid)]=seat
 	_seat_box(b,seat,_sel==uid,_focus_id=="p/pick/"+str(uid),b.hovered==("p/pick/"+str(uid)))
-	D.fit(b,Vector2(seat.position.x+16.,seat.position.y+42.),"%03d  %s"%[uid,_device_name(w,uid)],40,1100.,TEXT,b.strong,0.,32.)
-	D.fit(b,Vector2(seat.position.x+16.,seat.position.y+84.),_member_reading(w,bus,uid),34,1100.,SECOND,null,0.,26.)
-	D.fit(b,Vector2(seat.end.x-16.,seat.position.y+62.),"Member %d of %d"%[ix+1,ids.size()],36,460.,SECOND,b.strong,1.,28.)
+	# One horizontal reading keeps the name and state separate even at 125%.
+	var mid:=seat.get_center().y
+	var device:="%03d  %s"%[uid,_device_name(w,uid)]
+	var name_width:=minf(680.,b.measure(device,roundi(40.*scale),b.strong)+8.)
+	var member:="Member %d of %d"%[ix+1,ids.size()]
+	var member_width:=minf(380.,b.measure(member,roundi(36.*scale),b.strong)+8.)
+	var start:=seat.position.x+56.+name_width
+	D.fit(b,Vector2(seat.position.x+16.,mid),device,roundi(40.*scale),name_width,TEXT,b.strong,0.,32.)
+	D.fit(b,Vector2(start,mid),_member_reading(w,bus,uid),roundi(34.*scale),seat.end.x-start-member_width-56.,SECOND,null,0.,28.)
+	D.fit(b,Vector2(seat.end.x-16.,mid),member,roundi(36.*scale),member_width,SECOND,b.strong,1.,28.)
 	_wide_arrow(b,"p/page/%s/0"%t,Rect2(L,810.,110.,110.),ix>0,"◀")
 	_wide_arrow(b,"p/page/%s/1"%t,Rect2(L+130.,810.,110.,110.),ix+1<ids.size(),"▶")
-	D.fit(b,Vector2(L+268.,865.),"Previous / next member",34,900.,SECOND,b.strong,0.,26.)
+	D.fit(b,Vector2(L+268.,865.),"Previous / next member",roundi(34.*scale),900.,SECOND,b.strong,0.,26.)
 
 func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
 	_compact=true
 	var L:=left
 	var R:=minf(1872.,right)
-	# Row 1 y30–140: ID, count, Back.
-	D.fit(b,Vector2(L+10.,72.),"Grid %03d"%bus.id,60,520.,CERAMIC,D.TITLE,0.,44.)
-	D.fit(b,Vector2(L+500.,72.),"%d terminal%s"%[bus.members.size(),"" if bus.members.size()==1 else "s"],36,390.,SECOND,b.strong,0.,28.)
+	# The grid number owns both header lines. Keep the focus legend under the count.
+	var scale:=clampf(float(b.interface_scale),1.,1.25)
+	D.fit(b,Vector2(L+10.,85.),"Grid %03d"%bus.id,roundi(60.*scale),370.,CERAMIC,D.TITLE,0.,44.)
+	D.fit(b,Vector2(L+402.,58.),"%d terminal%s"%[bus.members.size(),"" if bus.members.size()==1 else "s"],roundi(36.*scale),470.,SECOND,b.strong,0.,28.)
 	var back:=Rect2(R-200.,30.,200.,110.)
 	b.area(back,"back")
 	_rects["back"]=back
 	b.draw_rect(back,LIFTED if b.hovered=="back" else DEEP)
 	b.draw_rect(back,Color(EDGE,.9),false,1.5)
-	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
-	D.fit(b,Vector2(R-222.,72.),_chip(w,rec),36,680.,_chip_ink(_chip(w,rec)),b.strong,1.,28.)
+	D.fit(b,back.get_center(),"Back",roundi(44.*scale),160.,TEXT,b.strong,.5,34.)
+	D.fit(b,Vector2(R-222.,58.),_chip(w,rec),roundi(36.*scale),690.,_chip_ink(_chip(w,rec)),b.strong,1.,28.)
 	# Row 2 y160–270: horizon tabs + view switches, 110 U high.
-	# At 960×540, layout stops growing once it reaches the minimum
-	# canvas size. Enlarge readings within their own reserved space.
-	var scale:=clampf(float(b.interface_scale),1.,1.25)
 	var sw_items:Array=[["tab/0","Next 6 minutes",406.],["tab/1","Full cycle",312.],["p/sw/0","Network",300.],["p/sw/1","Timeline",300.]]
 	var sx:=L
 	for it in sw_items:
@@ -888,7 +894,11 @@ func _draw_network(b,w:Node,area:Rect2,bus:Dictionary,path:Dictionary,indices:Di
 		var current:int=indices[track]
 		var page:Array=pages[current]
 		var cw:=width
-		if columns.size()==3:cw+=-90. if track=="j" else 45.
+		if columns.size()==3:
+			# Leave cable lanes intact. Share the extra label room between the
+			# substation name and grouped end nodes with their Expand buttons.
+			var bonus:=26. if _compact and scale>1. else 45.
+			cw+=-2.*bonus if track=="j" else bonus
 		var title:String=TRACK_NAMES[track]
 		var heading:=area.position.y+(54. if paged else 28.) if _compact else area.position.y+18.
 		var lead:=x+12.
@@ -954,7 +964,9 @@ func _draw_node(b,w:Node,bus:Dictionary,item:Dictionary,path:Dictionary,scale:fl
 	var ink:=SELECTED if selected else SECOND
 	if ids.any(func(uid):return uid in bus.shed or w.net.machines[uid].tripped or not w.net.machines[uid].enabled):ink=FAULT
 	var inset:=16.
-	if seat.size.x>=480.:
+	# Terminal names take priority over an optional symbol at large text sizes.
+	var icon_fits:bool=not _compact or b.measure(label,roundi(36.*scale),b.strong)<=seat.size.x-116.
+	if seat.size.x>=480. and icon_fits:
 		var kind:=_device_kind(w,ids[0])
 		var role:=_node_for(w,bus,ids[0])
 		var symbol:String={"hearth":"home","oxy_station":"oxygen","solar":"sun","tracking":"sun","pylon":"switch"}.get(kind,"")
@@ -1174,7 +1186,7 @@ func _draw_focus(b)->void:
 		var hint:="← →  "+verb if _focus_id=="p/cursor" else "%s  %s"%[key,verb]
 		if _rects.has("tab/0"):hint+="  ·  "+("LB / RB" if b.inputs.pad else "Q / E")+"  Range"
 		if _compact:
-			D.fit(b,Vector2(48.,128.),"%s  Focus  ·  %s"%["D-pad ↑ ↓" if b.inputs.pad else "↑ ↓",hint],roundi(28.*clampf(float(b.interface_scale),1.,1.25)),1500.,SECOND,null,0.,26.)
+			D.fit(b,Vector2(450.,122.),"%s  Focus  ·  %s"%["D-pad ↑ ↓" if b.inputs.pad else "↑ ↓",hint],roundi(28.*clampf(float(b.interface_scale),1.,1.25)),1184.,SECOND,null,0.,26.)
 		else:
 			D.fit(b,Vector2(b.span.x*.026+4.,1038.),"%s  Focus  ·  %s"%["D-pad ↑ ↓" if b.inputs.pad else "↑ ↓",hint],20,1550.,SECOND,null,0.,18)
 
