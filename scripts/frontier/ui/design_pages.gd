@@ -285,8 +285,8 @@ func _tools(b)->void:
 				for key in made:made[key]*=times
 				info="Each machine stops after this order.\n\nNeeds    "+w.goods(bill)+"\nMakes    "+w.goods(made)
 			b.row("first_runs","Production limit",rate,info,"Add cycle","Continuous" if times else "")
-	if kit.tool=="place" and not kit.moving and kit.kind in w.net.cards and kit.kind!="roadheader":
-		b.row("repeat","Repeat placement","On" if kit.repeat_build else "Off","Keep this machine on the projector after placing it. Otherwise return to interaction.","Switch off" if kit.repeat_build else "Switch on")
+	if kit.repeat_option():
+		b.row("repeat","Repeat placement","On" if kit.repeat_build else "Off","Keep this item on the projector after placing it. Otherwise return to interaction.","Switch off" if kit.repeat_build else "Switch on")
 	if kit.tool=="link":
 		props.elevation="%.2f m"%kit.waypoint_height()
 	elif uses_offset(kit.tool):

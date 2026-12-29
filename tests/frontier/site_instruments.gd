@@ -49,6 +49,38 @@ func _station()->bool:
 	await pad(JOY_BUTTON_B)
 	return verify(found,"Station feed row")
 
+func _port_slip()->void:
+	# Find two neighbouring real rays across the silhouette of the pylon.
+	# Test elapsed time from the last hit, independent of the preview cadence.
+	var kit=w.work
+	var original:Basis=w.camera.global_basis
+	var hit:=original
+	var found:=false
+	for i in range(1,46):
+		w.camera.global_basis=original.rotated(Vector3.UP,i*.02)
+		kit._port_grace=0.
+		kit._aim()
+		if not kit.target:
+			found=true
+			break
+		if kit.target!=arrival:break
+		hit=w.camera.global_basis
+	var miss:Basis=w.camera.global_basis
+	if verify(found,"Locate a small slip just clear of the receiving pylon"):
+		w.camera.global_basis=hit
+		kit._aim()
+		verify(kit.target==arrival and is_equal_approx(kit._port_grace,.24),"A real hit grants 240 ms of retention")
+		w.camera.global_basis=miss
+		kit.preview(.239)
+		verify(kit.target==arrival and not kit.problem,"A small 239 ms slip retains the fitting")
+		kit.preview(.002)
+		verify(not kit.target and not kit._port_grace,"Release the displayed fitting once the 240 ms window ends")
+		var before:int=w.net.links.size()
+		kit.apply()
+		verify(kit.start==departure and not kit.via and w.net.links.size()==before,"Expired aim cannot connect or add a bend")
+	w.camera.global_basis=original
+	kit._aim()
+
 func _route()->bool:
 	var kit=w.work
 	for kind in ["belt","pipe"]:
@@ -102,6 +134,7 @@ func _route()->bool:
 	verify(kit.start==departure and not kit.via,"A single undo removes the remaining support")
 	if arrival:
 		if not await target(arrival):return false
+		_port_slip()
 		if not verify(kit.problem=="" and Readout.link_keys(w.controls,kit)[0][1]=="Connect","Snap to a valid second terminal"):return false
 		verify(kit.title.contains(kit.port_label(departure)+" ↔ "+kit.port_label(arrival)),"Show both ends of the live cable before purchase")
 		if images:

@@ -194,6 +194,12 @@ func back_action()->String:
 	if locked:return "Unlock aim"
 	return "Put away"
 
+func _panel_series()->bool:
+	return kind in w.hab.catalog and w.hab.catalog[kind].shape in ["floor","roof","wall","rail"]
+
+func repeat_option()->bool:
+	return tool=="place" and not moving and kind not in ["hearth","kestrel","pad","roadheader"] and not _panel_series()
+
 func undo_step()->bool:
 	if not via.is_empty():via.pop_back()
 	elif start:
@@ -773,7 +779,7 @@ func apply()->void:
 				anchor.clear()
 				nudge=Vector3.ZERO
 				locked=false
-				if kind in ["hearth","kestrel","pad","roadheader"] or (kind in w.net.cards and not repeat_build):cancel(false)
+				if tool=="place" and not _panel_series() and not repeat_build:cancel(false)
 		"drive":
 			err=w.ops.mole.start(skid,course)
 			if err=="":
@@ -825,7 +831,13 @@ func shortage()->Dictionary:
 func preview(dt:float)->void:
 	outlines.update(w.works,w.camera.global_position)
 	_repeat-=dt
-	_port_grace=maxf(0.,_port_grace-dt)
+	if _port_grace>0.:
+		_port_grace=maxf(0.,_port_grace-dt)
+		# Connect casts immediately. Retire the displayed fitting at
+		# the same instant instead of waiting for the next preview tick.
+		if is_zero_approx(_port_grace):
+			_port_grace=0.
+			_timer=0.
 	_cooldown-=dt
 	if tool=="":return
 	_timer-=dt

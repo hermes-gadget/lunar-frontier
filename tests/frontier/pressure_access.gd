@@ -27,6 +27,48 @@ func refuse_cut(op:Dictionary,why:String)->void:
 	var result:Dictionary=w.ops.terrain(op,true)
 	verify(not result.ok and result.reason==q.reason and account()==old,"No ground change, lost charge or unearned spoil")
 
+func _placement(kind:String,pos:Vector3,keep:bool,repeat:=false)->bool:
+	var kit=w.work
+	kit.select("place",kind)
+	kit.style="single"
+	kit.locked=true
+	kit.yaw=0
+	kit.fixed=pos
+	w.pilot.cargo=works.cards[kind].cost.duplicate()
+	kit._aim()
+	if not verify(not kit.problem,"Project "+kind+" · "+kit.problem):return false
+	if repeat:
+		var b=w.book
+		b.open("tools")
+		var index:int=b.rows.find_custom(func(row):return row.id=="repeat")
+		if verify(index>=0,"Repeat placement is available for "+kind):
+			b.choose(index)
+			b.accept()
+			verify(kit.repeat_build,"Opt into a series of "+kind)
+		b.close()
+	var id:int=w.next_id
+	kit.apply()
+	if not verify(id in works.sites and not w.pilot.cargo,"One paid "+kind):return false
+	verify((kit.tool=="place" and kit.kind==kind) if keep else kit.tool=="",("Keep placement for " if keep else "Return to interaction after ")+kind)
+	kit.cancel(false)
+	return true
+
+func _placement_series()->bool:
+	at(-26.,-30.)
+	w.actor.position=foundation+Vector3.RIGHT*15.
+	for repeat in [false,true]:
+		if not _placement("room",foundation,repeat,repeat):return false
+		if not verify(not works.undo(),"Recover the living module"):return false
+	var base:int=w.next_id
+	if not _placement("deck",foundation,true):return false
+	foundation=works.sites[base].pos
+	if not _placement("wall",foundation+Vector3.FORWARD*4.,true):return false
+	if not verify(not works.undo(),"Recover just the wall"):return false
+	for repeat in [false,true]:
+		if not _placement("air_plant",foundation,repeat,repeat):return false
+		if not verify(not works.undo(),"Recover the air plant"):return false
+	return verify(not works.undo(),"Clear the test floor")
+
 func residence()->void:
 	at(-26.,-30.)
 	foundation.y+=1.
@@ -296,6 +338,7 @@ func exercise()->void:
 	w.set_physics_process(false)
 	w.pilot.load_limit=990.
 	w.ops.spoil=900.
+	if not _placement_series():finish();return
 	residence()
 	ramp()
 	factory()
