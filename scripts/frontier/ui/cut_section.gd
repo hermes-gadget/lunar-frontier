@@ -4,6 +4,7 @@ extends RefCounted
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Design:=preload("res://scripts/frontier/ui/design_pages.gd")
 
+const Folio:=preload("res://scripts/frontier/ui/folio.gd")
 const Ground:=preload("res://scripts/frontier/ui/ground_section.gd")
 const Offset:=preload("res://scripts/frontier/ui/offset_plot.gd")
 const Course:=preload("res://scripts/frontier/dig/course.gd")
@@ -19,7 +20,7 @@ static func _tabs(b,r:Rect2,values:Dictionary,selected:String,labels:Dictionary=
 		D.rule(b,slot.position,slot.size.x,D.ORANGE if active else D.RULE,4. if active else 1.5)
 		var p:=slot.get_center()
 		D.fit(b,p-Vector2.DOWN*17.,labels.get(id,id),21,w-18.,D.NOTE,null,.5)
-		var side:=43. if active and slot.size.x>=180. else 0.
+		var side:=maxf(43.,ceilf(25./Folio.pixel_scale(b))) if active and slot.size.x>=180. else 0.
 		D.fit(b,p+Vector2.DOWN*17.,values[id],28,w-side*2.-12.,D.RED if active else D.INK,D.TITLE,.5)
 		if side:
 			for step in [-1,1]:

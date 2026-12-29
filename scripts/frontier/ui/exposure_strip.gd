@@ -4,6 +4,7 @@ extends RefCounted
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const ReturnWalk:=preload("res://scripts/frontier/sim/return_walk.gd")
 var showing_protection:=false
+var showing_dock_issue:=false
 var active:=false
 var _protection_time:=0.
 var _kit_time:=0.
@@ -47,7 +48,7 @@ func _departure(w:Node)->Dictionary:
 		elif w.return_walk.refill:step="Mark valve" if w.return_walk.refill.valve else "Mark refill"
 		if p.reserve<=0.:action="Airlock drains health   ·   "+("Pack → "+step if step else "Stay inside")
 		else:action="Pack → Equipment   ·   "+step if step else "Restore the dock before EVA"
-	return {"mark":"oxygen","title":title,"action":action}
+	return {"mark":"oxygen","title":title,"action":action,"dock_issue":id!=0 and issue!=""}
 
 func _suit(w:Node)->Dictionary:
 	if w.actor.comfortable:return _departure(w)
@@ -148,7 +149,8 @@ func read(w:Node)->Dictionary:
 	var s=w.survival
 	if not w.sandbox and not s.protected_home and (_protection_time>0. or (s.grace>0. and s.grace<=120.)):
 		showing_protection=true
-		var state:="Protection  "+ReturnWalk.duration(ceili(s.grace)) if s.grace>0. else "Protection ended"
+		# A simultaneous shelter or suit alert also replaces the vitals notice.
+		var state:="Protection  "+ReturnWalk.duration(ceili(s.grace)) if s.grace>0. else "No respawn"
 		if not alarm.is_empty():
 			alarm.action+=("    /    " if alarm.action else "")+state
 			return alarm
@@ -160,12 +162,14 @@ func read(w:Node)->Dictionary:
 	return alarm
 
 func draw(v,menu:=false)->void:
+	showing_dock_issue=false
 	var alert:=read(v.w)
 	active=not alert.is_empty()
 	if not active:return
 	var box:=Rect2()
 	var px:=24
 	var pair:=false
+	var offset:=17.
 	if v.w.map.visible:
 		# Replace the atlas title plate only. Journal, New marker and Back
 		# start at span.x - 640 on both atlas and journal leaves.
@@ -186,12 +190,19 @@ func draw(v,menu:=false)->void:
 		if width>limit and not menu:
 			pair=true
 			height=76.
+			# At 648 virtual pixels leave 120 px for both bearings and
+			# an 8 px gap above them, outside the reticle clearance.
+			if alert.get("dock_issue",false) and v.span.y<676.:
+				height=58.
+				offset=14.
+				px=22
 			width=maxf(v.measure(alert.title,px,v.strong),v.measure(alert.action,px))+height+32.
 		width=minf(width,limit)
 		if menu:
 			box=Rect2(v.center.x-width*.5,0. if v.w.book.visible else 12.,width,height)
 		else:box=v._upper_slot(Vector2(width,height))
 	if not box.has_area():return
+	showing_dock_issue=alert.get("dock_issue",false)
 	v._windows.append(box)
 	var side:=box.size.y
 	var x:=box.position.x+side+15.
@@ -202,6 +213,6 @@ func draw(v,menu:=false)->void:
 	v.draw_rect(box,v.ENAMEL)
 	v.draw_rect(Rect2(box.position,Vector2.ONE*side),v.warn)
 	v._mark(alert.mark,box.position+Vector2.ONE*side*.5,side*.77,v.INK)
-	v.copy(Vector2(x,y-17. if pair else y),alert.title,px,v.warn,v.strong)
+	v.copy(Vector2(x,y-offset if pair else y),alert.title,px,v.warn,v.strong)
 	var action_x:float=x if pair else x+v.measure(alert.title,px,v.strong)+20.
-	v.copy(Vector2(action_x,y+17. if pair else y),alert.action,px,v.CERAMIC)
+	v.copy(Vector2(action_x,y+offset if pair else y),alert.action,px,v.CERAMIC)

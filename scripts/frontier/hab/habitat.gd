@@ -262,7 +262,11 @@ func _update()->void:
 			if here>0:
 				if pieces[here].kind=="hearth" and seal_stage(here)>=3:circuit.sources.append(here)
 				for peer in links.get(here,{}).values():
-					if seal_stage(here)<4 or seal_stage(peer)<4:continue
+					# A collar can already meet an unfinished Hearth.
+					if seal_stage(peer)<4:
+						circuit.pending_home=peer
+						continue
+					if seal_stage(here)<4:continue
 					if zones.has(peer):queue.append(peer)
 			if seal_stage(here)<4:continue
 			for fixture in fixtures.get(here,[]):
@@ -766,7 +770,11 @@ func inspect(id:int)->Dictionary:
 	result.with_reserve=ceili(maxf(0.,result.deficit-.001)/AIR_PACK.cartridge)
 	if seal_stage(owner)<4:result.status="Pressure test pending   ·   Use the ramp console"
 	elif z.leak!=null:result.status="Leak · seal the opening at %s"%str(z.leak)
-	elif c.sources.is_empty():result.status="Connect to Hearth or install an air plant"
+	elif c.sources.is_empty():
+		result.status="Sealed hall · Air plant needed" if owner<0 else "No supply · Join pressure collars"
+		if c.has("pending_home"):
+			result.pending_home=c.pending_home
+			result.status="Finish Hearth’s pressure test"
 	elif Recovery.selected(self,c):result.status=Recovery.report(self,id).status
 	elif not result.powered:result.status="Emergency reserve · restore power"
 	elif result.safe:result.status="Breathable · %.0f m³ · %.2f kW"%[z.volume,result.kw]

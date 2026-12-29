@@ -475,7 +475,10 @@ func close_kit(id:int)->String:
 func restart_shortage(id:int)->String:
 	var missing:=maxi(0,members(id).size()-sealed(id))
 	if missing:return "Bring %d more kit%s to restart"%[missing,"" if missing==1 else "s"]
-	if not w.hab.working(id) or not w.survival.usable(id):return "Restore air, power and water to restart"
+	var working:bool=w.hab.working(id)
+	if not working or not w.survival.usable(id):
+		if working and w.net.life_reading(id).online:return "Prove life support before restart"
+		return "Restore air, power and water to restart"
 	return ""
 
 func restart(id:int,quote:int)->String:

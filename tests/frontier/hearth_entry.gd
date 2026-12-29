@@ -14,6 +14,59 @@ func _entry_order(label:String)->void:
 	w.book.close()
 	w.pilot.project=current
 
+func _cabin_notice(pump:int)->void:
+	var v=w.visor
+	var scale:float=v.interface_scale
+	var capturing:bool=v.capturing
+	var size:Vector2i=root.size
+	var focus:Dictionary=w.focus
+	var prior:Dictionary=w.pilot.pin
+	var reserve:float=w.pilot.reserve
+	var running:bool=w.is_physics_processing()
+	w.set_physics_process(false)
+	root.size=Vector2i(960,540)
+	v.interface_scale=1.25
+	v.capturing=true
+	w.focus={"id":"entry-ore","kind":"sample","item":"ore","pos":w.actor.position+Vector3.RIGHT*94.}
+	w.pilot.pin={"id":pump,"name":"Oxygen station","pos":w.net_view.valve_at(pump)}
+	w.pilot.reserve=72.
+	v.duration=0.
+	v.notify("Breathable",w.survival.stow_note())
+	v.queue_redraw()
+	await process_frame
+	await process_frame
+	var words:=PackedStringArray()
+	for t in v.cap_texts:words.append(t.s)
+	var text:=" ".join(words)
+	verify(text.count("Refill needs water and power")==1 and "Suit 8%" in text and "Suit stowed" not in text,"Show only the live dry dock warning on entry")
+	verify("AIR" in text and "SUIT" in text and "Mark valve" in text,"Keep room air, suit status and the next action distinct")
+	verify("Sample" in text and "Pin   ·   Oxygen station" in text,"Keep both bearings at 960 × 540 and 125%")
+	for i in v._windows.size():
+		for j in i:
+			verify(not v._windows[i].intersects(v._windows[j]),"Keep cabin warnings clear of the compass, bearings and controls")
+	w.focus={}
+	w.pilot.pin={}
+	v.notify("Solar event approaching","Seek shelter")
+	v.queue_redraw()
+	await process_frame
+	await process_frame
+	verify(v.cap_texts.any(func(t):return t.s=="Solar event approaching"),"A dock warning cannot suppress an urgent notice")
+	v.duration=0.
+	v.notify("Breathable",w.survival.stow_note())
+	w.pilot.reserve=450.
+	v.queue_redraw()
+	await process_frame
+	await process_frame
+	verify(v.cap_texts.any(func(t):return "Suit stowed" in t.s),"Retain the entry notice without a low-air warning")
+	v.duration=0.
+	v.capturing=capturing
+	v.interface_scale=scale
+	root.size=size
+	w.pilot.reserve=reserve
+	w.pilot.pin=prior
+	w.focus=focus
+	w.set_physics_process(running)
+
 func _empty_suit(home:int)->void:
 	var saved:float=w.pilot.reserve
 	var prior:Dictionary=w.pilot.pin
@@ -33,6 +86,10 @@ func _empty_suit(home:int)->void:
 	w.works.step(20.)
 	var station:Dictionary=w.net.machines[pump]
 	station.powered=false
+	ready.powered=false
+	route.update(w,true)
+	await _cabin_notice(pump)
+	ready.powered=held_power
 	w.pilot.reserve=153.
 	route.update(w,true)
 	var warning:Dictionary=strip.read(w)
@@ -186,7 +243,7 @@ func exercise():
 	_entry_order("Inside the cabin")
 	verify(w.career.era==0 and w.career.counts.get("cabin_entered",0)>0,"Crossing is recorded. Air and power are still unproven.")
 	verify("Refill needs water" in w.survival.stow_note(),"A breathable cabin must not promise a refill at a dry dock")
-	if "--retained" not in OS.get_cmdline_user_args():_empty_suit(id)
+	if "--retained" not in OS.get_cmdline_user_args():await _empty_suit(id)
 	# The plant fixtures cover the electrical and water supply. Supply the
 	# completed qualification here to isolate the cabin and console gates.
 	w.survival.protected_home=true

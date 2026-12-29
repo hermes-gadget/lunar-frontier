@@ -52,14 +52,30 @@ func _initialize()->void:
 	check(Shifts.next_alert(w).reason=="Solar alert","Unlimited oxygen does not drain")
 	w.unlimited=false
 	w.pilot.reserve=270.
+	b.selected=0
+	b.visible=true
+	b.message=""
+	Shifts.invoke(b,"1",true)
+	check(b.visible and "Refill your suit" in b.message,"A newly low reserve blocks Grid watch even when its row was safe")
 	b.rows.clear()
 	Shifts.populate(b)
 	check(b.rows[0].readout=="Low air now" and b.rows[0].details.alert.seconds==0.,"Low reserve stops immediately")
+	check(b.rows[0].verb=="Check air" and b.rows[0].aux=="","Do not advertise a shift that must fail immediately")
+	b.message=""
+	Shifts.invoke(b,"1",false)
+	check(b.visible and b.selected==0 and "breathable room" in b.message,"Leave the shift clock open when air is low")
+	w.actor.comfortable=true
+	check(Shifts.air_ready(b),"Cabin air permits a shift")
+	w.actor.comfortable=false
 	w.unlimited=true
+	check(Shifts.air_ready(b),"Unlimited air permits a shift")
 	check(Shifts.next_alert(w).reason=="Solar alert","Low oxygen does not halt an unlimited shift")
 	w.unlimited=false
 	w.pilot.tank=2
+	w.pilot.reserve=540.
+	check(not Shifts.air_ready(b),"Apply the same cutoff to the installed tank")
 	w.pilot.reserve=600.
+	check(Shifts.air_ready(b),"A short but useful shift remains available above cutoff")
 	check(Shifts.next_alert(w).seconds==80.,"Threshold follows installed capacity")
 	w.actor.comfortable=true
 	w.net.clock=Shifts.Grid.EVENT_AT-90.

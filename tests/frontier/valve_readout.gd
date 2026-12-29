@@ -88,7 +88,7 @@ func exercise():
 	v.radio("There is enough ice here. Stop beside the valve and keep the suit hose connected while you fill the tank.",8.)
 	verify(w.survival.at_valve(station) and w._target==station,"Normal movement reaches the physical coupling")
 	check_fill_time(station)
-	await inspect_view("02-arrival",["Connect suit","Low oxygen","enough ice"],["Valve   ~","Reach the valve"])
+	await inspect_view("02-arrival",["Connect suit","Low oxygen","enough ice"],["Valve   ~","Reach the valve","Valve on far side"])
 	w.pilot.preferred="ore"
 	w.scan()
 	await inspect_view("02a-scan",[w.item("ore"),"Connect suit","Low oxygen","enough ice"],["Reach the valve"])
@@ -99,7 +99,7 @@ func exercise():
 	var seconds:=ceili((w.pilot.capacity()-w.pilot.reserve)/45.)
 	var note:String=preload("res://scripts/frontier/ui/life_panel.gd").valve_note(w,station,false)
 	verify(note=="Stay at the valve   ·   %d s to full"%seconds,"Live hand fill shows the remaining time")
-	await inspect_view("03-pumping",["Disconnect suit","Stay at the valve"],["Valve   ~","Low oxygen","Reach the valve"])
+	await inspect_view("03-pumping",["Disconnect suit","Stay at the valve","s to full"],["Valve   ~","Low oxygen","Reach the valve"])
 	await tap(KEY_E)
 	var kept:float=w.pilot.reserve
 	await wait(100)

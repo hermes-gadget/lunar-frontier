@@ -10,6 +10,16 @@ const STORM:=Color("98361d")
 const BLUE:=Color("335c76")
 const WATCH:="A shift pauses for shade. Grid watch keeps going if the next six minutes look safe at this load. Both stop for solar alerts, outages or low air."
 
+static func low_air(w:Node)->bool:
+	return not w.actor.comfortable and not w.unlimited and w.pilot.oxygen_fraction()<=.30
+
+# The clock stays live while a row is selected. Test the suit again when
+# confirming, including a Grid watch or a service watch at a distant pad.
+static func air_ready(b)->bool:
+	if not low_air(b.w):return true
+	b.tip("Low air. Refill your suit or enter a breathable room.")
+	return false
+
 static func next_alert(w:Node)->Dictionary:
 	# A solar warning fires once. Resuming during the warning or event can
 	# still reach the following orbit's warning on a long shift.
@@ -18,7 +28,7 @@ static func next_alert(w:Node)->Dictionary:
 		warning=0. if w.net.event_in()<=120. and not w._solar_alert else warning+Grid.CYCLE
 	var reason:="Solar alert"
 	if not w.actor.comfortable and not w.unlimited:
-		if w.pilot.oxygen_fraction()<=.30:return {"seconds":0.,"reason":"Low air"}
+		if low_air(w):return {"seconds":0.,"reason":"Low air"}
 		var oxygen:float=(w.pilot.reserve-w.pilot.capacity()*.30)/w.pilot.air_rate(w.career.has("life"),w.freight.riding,true)
 		if oxygen<warning:
 			reason="Low air"
@@ -55,6 +65,9 @@ static func populate(b)->void:
 		if alert.seconds<=seconds:
 			e.readout=readout
 			e.tint=b.WARN
+			if alert.reason=="Low air" and alert.seconds==0.:
+				e.verb="Check air"
+				e.aux=""
 		e.description+="\n\n"+WATCH
 		if not faults.is_empty():e.description+="\n\nRemote power loss   /   "+faults+"\nRepeat alerts resume after 2 min of steady supply."
 	if not faults.is_empty():
@@ -65,6 +78,7 @@ static func invoke(b,id:String,guarded:bool)->void:
 		b.w.reset_warnings()
 		b.tip("Repeat alerts restored")
 		return
+	if not air_ready(b):return
 	var seconds:int=b.current().details.seconds
 	if id=="sunrise":
 		var f:Dictionary=b.w.daylight.forecast(b.w,b.current().details.panel)

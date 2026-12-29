@@ -704,17 +704,34 @@ func _zone_block(b,area:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,fac
 
 # Use the same directed links and last dispatch readings as Network.
 # A filter describes permitted cargo. Packets describe actual cargo.
-static func _line_readings(w:Node,m:Dictionary,inbound:bool)->Array:
+static func _line_readings(w:Node,m:Dictionary,inbound:bool,extract:="")->Array:
 	var index:Dictionary=w.net._receivers if inbound else w.net._senders
 	var readings:=[]
 	for link:Dictionary in index.get(m.id,[]):
 		var label:="%s %03d %s %03d"%[str(link.kind).capitalize(),link.id,"from" if inbound else "to",link.a if inbound else link.b]
+		if extract!="" and not inbound:
+			var receiver:Dictionary=w.net.machines[link.b]
+			var card:Dictionary=w.net.cards.get(receiver.get("site_kind",receiver.kind),{})
+			if card:label+=" "+str(card.name)
 		var status:String=link.status if link.enabled else "Closed"
 		if link.enabled and link.full:status="Buffer blocked"
 		if link.filter!="":
 			label+=" · Filter "+w.item(link.filter)
 			if inbound and m.recipe!="" and link.filter not in w.net.recipes[m.recipe].inputs and link.filter!="coolant":
 				label+=" (outside recipe)"
+		# An empty extractor tray gives dispatch no stock to test against the
+		# receiver. Show constraints on this material, never a promised trip.
+		if extract!="" and not inbound and link.enabled and not link.full:
+			if w.net._line_held(link):status="District in refuge"
+			elif not link.packets.is_empty():status="In transit"
+			else:
+				var dest:Dictionary=w.net.machines[link.b]
+				var hold:Dictionary=Trace._hold(w.net,link,extract,false)
+				if hold:status=hold.why
+				elif dest.limited and dest.jobs.is_empty():status="Destination order complete"
+				elif not w.net.accepts(dest,extract):status="Receiver cannot use "+w.item(extract)
+				elif w.net.available_space(link.b,extract)<=0:status="No intake space"
+				else:status="No cargo on line"
 		readings.append(label+" · "+status)
 		if not link.packets.is_empty():
 			var cargo:={}

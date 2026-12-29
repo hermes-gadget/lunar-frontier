@@ -411,6 +411,11 @@ func rack()->void:
 	n.machines[store].stock.life_kit=2
 	n.step(35.)
 	verify(d.sealed(home)>0 and d.refuge(home),"Inbound kits accepted, no silent restart")
+	var proven_seconds:float=n.machines[home].life.seconds
+	n.machines[home].life.seconds=60.
+	var delivered:int=d.sealed(home)
+	verify(d.restart(home,1)=="Prove life support before restart" and d.sealed(home)==delivered and d.refuge(home),"A live supply awaiting proof keeps the kits sealed and names the remaining test")
+	n.machines[home].life.seconds=proven_seconds
 	verify(d.restart_shortage(home)=="","Stop asking for more kits when freight supplies the rack")
 	verify(d.restart(home,2).contains("Roster") and d.refuge(home),"Stale restart receipt cannot be spent")
 	# Restart halfway through the next housing review. The first half
@@ -614,6 +619,19 @@ func shift_feedback()->void:
 	verify(w.fast==60 and visor.duration>0. and visor.headline=="Solar event approaching","Keep independent safety warnings")
 	w._tick_clock(1./60.)
 
+func interrupted_wait()->void:
+	var before:float=w.pilot.reserve
+	var start:float=w.elapsed
+	w.pilot.reserve=w.pilot.capacity()*.30+2.5
+	w.advance(60)
+	for i in 6:
+		if not w.fast:break
+		w._tick_clock(1./60.)
+	var ran:float=w.elapsed-start
+	verify(not w.fast and ran>=2. and ran<3.5,"Oxygen stops the requested minute after a few seconds")
+	verify(w.visor.headline=="Shift interrupted" and w.visor.sub=="Low oxygen   ·   Waited 2 s","Report actual time rather than the requested minute")
+	w.pilot.reserve=before
+
 func exercise()->void:
 	await cold()
 	seed(48211)
@@ -622,6 +640,7 @@ func exercise()->void:
 	await wait(48)
 	if not verify(w.actor.is_on_floor(),"Begin the shift review on stable ground"):finish();return
 	shift_feedback()
+	interrupted_wait()
 	arrival_before_floorplan()
 	if not await build_house() or not stock_checks():finish();return
 	w.set_physics_process(false)

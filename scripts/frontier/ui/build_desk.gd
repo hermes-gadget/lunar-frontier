@@ -109,10 +109,12 @@ static func _index(b,r:Rect2)->void:
 	if inspect:
 		# In these two lists a row click equips immediately. The arrows let
 		# the mouse inspect a profile without equipping it and closing the kit.
-		var at:=Vector2(area.end.x-100.,area.position.y+17.)
+		var scale:=Folio.pixel_scale(b)
+		var hit:=Vector2(maxf(52.,ceilf(25./scale)),maxf(46.,ceilf(25./scale)))
+		var at:=Vector2(area.end.x-74.-hit.x*.5,area.position.y+17.)
 		b.copy(at,count,23,D.SILVER,D.TITLE,.5)
 		for side in [-1,1]:
-			var tile:=Rect2(at+Vector2(side*73.-26.,-23.),Vector2(52.,46.))
+			var tile:=Rect2(at+Vector2.RIGHT*side*73.-hit*.5,hit)
 			var id:="tool/browse/"+str(side)
 			b.area(tile,id)
 			if b.hovered==id:b.draw_rect(tile,D.STEEL)
@@ -281,12 +283,14 @@ static func _property(b,e:Dictionary,p:Vector2,end:float,active:bool)->void:
 	var control:bool=active and e.id not in ["reset","defaults","view"]
 	var note:String=e.note
 	if e.id=="count" and b.w.work.tool=="drive":note=note.get_slice("    ",0)
-	var gutter:=87. if control else 13.
+	# Keep the two step controls distinct when the value moves below the label.
+	var hit:=maxf(44.,ceilf(25./Folio.pixel_scale(b)))
+	var gutter:=2.*hit+12. if control else 13.
 	var minimum:float=b.measure(note,19,D.TITLE)+gutter
 	var size:=minf(width-b.measure(e.name,19,b.strong)-9.,maxf(width*.51,minimum))
 	var stacked:=size<minimum
 	if stacked:
-		size=98. if control else 0.
+		size=gutter if control else 0.
 		D.fit(b,p-Vector2.DOWN*15.,e.name,21,width-size,D.SILVER)
 		D.fit(b,p+Vector2.DOWN*15.,note,25,width-size,D.LIGHT,D.TITLE)
 	else:
@@ -295,8 +299,8 @@ static func _property(b,e:Dictionary,p:Vector2,end:float,active:bool)->void:
 	if control:
 		for i in 2:
 			var id:="prev" if i==0 else "next"
-			var at:=Vector2(end-size+19. if i==0 else end-29.,p.y)
-			var tile:=Rect2(at-Vector2(22.,31.),Vector2(44.,62.))
+			var tile:=Rect2(end-size if i==0 else end-hit-8.,p.y-31.,hit,62.)
+			var at:=tile.get_center()
 			b.area(tile,id)
 			if b.hovered==id:b.draw_rect(tile,D.STEEL)
 			b.chevron(at,Vector2.LEFT if i==0 else Vector2.RIGHT,7.,D.PAPER,2.5)

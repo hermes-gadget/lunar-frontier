@@ -167,7 +167,56 @@ func _cabin()->void:
 	h.tick(.1)
 	check(h.inspect(1).safe and Section._state(h,1,h.inspect(1))=="No power","Distinguish a supply outage from vacuum")
 
+func _supply_paths()->void:
+	var hall:=Hab.new()
+	_build(hall,shell(true))
+	var shell_view:=Section.Geometry.new()
+	shell_view.live(hall,1)
+	var sealed:=hall.inspect(1)
+	check(sealed.volume>0. and sealed.leak==null and "Air plant" in sealed.status,"A sealed hall requires its own plant")
+	check("Air plant" in Section._advice(hall,shell_view,1,sealed),"Keep industrial guidance separate from module collars")
+	for yaw in 4:
+		var h:=Hab.new()
+		h.height_at=func(_point):return base.y
+		var axis:Vector3=h.turn(Vector3.BACK,yaw)
+		var rear:=base+axis*5.
+		_build(h,[panel("hearth",Vector3.ZERO,yaw)])
+		for pair in [["room",9.,yaw],["crew_wing",10.,yaw],["control",9.,(yaw+2)%4]]:
+			var centre:Vector3=h.snap(pair[0],rear,pair[2])
+			check(centre==base+axis*float(pair[1]),"Facing collar snaps at Hearth floor height for "+pair[0])
+			check(h.validate(panel(pair[0],centre-base,pair[2]))=="","The joint supports "+pair[0])
+		check(h.snap("room",rear,yaw,true)==rear,"Precision bypasses the collar snap")
+		var spaced:=panel("room",axis*13.,yaw)
+		spaced.id=2
+		h.place(spaced)
+		h.tick(.1)
+		var g:=Section.Geometry.new()
+		g.live(h,2)
+		var dry:=h.inspect(2)
+		var hint:=Section._advice(h,g,2,dry)
+		check("collar" in dry.status and "floor height" in hint and "Air plant" not in hint,"An isolated module points to collars before industrial pressure technology")
+		var bridge:=panel("corridor",h.snap("corridor",rear,yaw)-base,yaw)
+		bridge.id=3
+		check(bridge.pos==base+axis*7. and h.validate(bridge)=="","A four metre gap accepts a straight pressure corridor")
+		bridge.pos.y+=.25
+		check(h.validate(bridge)=="","A valid placement can still miss both collars")
+		h.place(bridge)
+		h.tick(.1)
+		check(not h._source(2),"An offset floor breaks the air path")
+		h.remove(3)
+		bridge.pos.y-=.25
+		h.place(bridge)
+		h.set_stage(1,3)
+		h.tick(.1)
+		var pending:=h.inspect(2)
+		check(pending.get("pending_home")==1 and "ramp console" in Section._advice(h,g,2,pending),"A physical joint across a corridor still needs the ramp test")
+		h.set_stage(1,4)
+		h.state[1].charge=0.
+		h.tick(.5)
+		check(h._source(2)==1 and "Restore power" in Section._advice(h,g,2,h.inspect(2)),"A joined room identifies a power outage")
+
 func _initialize()->void:
+	_supply_paths()
 	_live()
 	_partition()
 	_plans()

@@ -948,6 +948,7 @@ func _draw()->void:
 	var pin:Dictionary=w.pilot.pin if w.pilot.pin.has("pos") else {}
 	if navigating and pin:pin=w.works.walk_pin(pin,w.actor.position)
 	var shared:bool=not focus.is_empty() and is_same(focus.id,pin.get("id"))
+	var station_prompt:=false
 	var local:bool=w.prompt!=""
 	if w.prompt.ends_with("   /   Fabricating") and (not focus.is_empty() or not pin.is_empty() or guidance==2 and not w.sandbox):local=false
 	if navigating and flashes and w.pulse>13.9:
@@ -1019,9 +1020,14 @@ func _draw()->void:
 		var line:="cable" if w.actor.overhead_cable else "pipe"
 		_prompt(w.controls.hint("slow")+"   Duck under "+line,"Hold Precision and walk forward",warn,dock-90)
 	elif local and not seated:
+		station_prompt=w.works.sites.get(w._target,{}).get("kind")=="oxy_station"
 		var title:String=w.prompt
 		var detail:String=w.detail
 		var use:String=w.controls.hint("use")+"   "
+		# The survey runs every 0.13 s. Keep the only fill percentage on
+		# the live wrist meter and show remaining time at the control.
+		if station_prompt and w.survival.station==w._target and w._target in w.net.machines and title==use+"Disconnect suit":
+			detail=w.book.LifePanel.valve_note(w,w._target,w.net.machines[w._target].powered)
 		if not w._resource.is_empty():
 			if title.begins_with(use+"Mine   /   "):
 				title=use+"Hold to mine   ·   "+w.item(w._resource.item)
@@ -1035,6 +1041,14 @@ func _draw()->void:
 	elif w.actor.crouched and on_foot:
 		_prompt("Crouched","Move clear and release Precision to stand",PAPER,dock-90)
 	var repeated:bool=w.work.tool!="" and ((headline=="Cannot place" and w.work.problem==sub) or headline=="First breath")
+	# Keep the live suit warning and bearings. An entry toast can outlast
+	# the fault if grid power or water arrives while the notice is open.
+	var entry:bool=headline=="Breathable" and not _scan_notice
+	if entry and exposure.showing_dock_issue:repeated=true
+	# An early use reports the bearing and distance at that instant. The
+	# live station prompt follows the player around to the coupling.
+	if station_prompt and headline.begins_with("Valve ") and headline.ends_with(" m"):repeated=true
+	if station_prompt and w.survival.station and headline=="Connected   ·   Stay at the valve":repeated=true
 	if headline=="Installed" and w.work.installed and w.work.tool=="place":repeated=true
 	if caption_height>0.:
 		var dy:=dock-4.-caption_height
@@ -1062,7 +1076,7 @@ func _draw()->void:
 			# valve under the reticle. Keep the dial and its action clear.
 			_bearings(focus,{},false,true)
 	if duration>0. and not advancing and not urgent and not repeated and not field_caption:
-		if not _scan_notice:_prompt(headline,sub,ok,92.,true,valve)
+		if not _scan_notice:_prompt(headline,w.survival.stow_note() if entry and w.actor.comfortable else sub,ok,92.,true,valve or station_prompt)
 		elif navigating and not _scan_had_focus:
 			_prompt("No "+w.item(w.pilot.preferred).to_lower()+" returns",_scan_controls(false),ok,92.,true,valve)
 	if navigating and duration<=0. and not valve and w.actor.vault_available and not upper_caption:

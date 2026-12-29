@@ -1,6 +1,7 @@
 extends RefCounted
 ## The same desk opens from Operations and the programme. Re-enter the
 ## selected pad explicitly, including when it is not the nearest pad.
+const Clock:=preload("res://scripts/frontier/ui/shift_clock.gd")
 const Watch:=preload("res://scripts/frontier/port/service_watch.gd")
 
 static func clearance(port,id:int)->String:
@@ -112,6 +113,7 @@ static func invoke(port,b,command:String,aux:bool)->void:
 			b.rebuild()
 			return
 		if not aux and Watch.watchable(next):
+			if not Clock.air_ready(b):return
 			b.close()
 			port.w.advance(Watch.INTERVAL,false,true,id,next)
 		elif (next in ["ground","support"])!=aux:

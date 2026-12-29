@@ -141,7 +141,7 @@ static func populate(b)->void:
 		elif reason!="":
 			action="Life support"
 			route="life"
-			help=reason+". Check air and water. Your kits stay sealed."
+			help=reason+". Open Life support for details. Your kits stay sealed."
 		elif n==0:
 			action=""
 			route="idle"

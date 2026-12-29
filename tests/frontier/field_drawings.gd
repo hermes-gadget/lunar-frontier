@@ -28,7 +28,7 @@ func _sheet(name:String)->void:
 	var pixels:float=b.units*root.get_final_transform().y.length()
 	for area in b.areas:
 		fit=fit and frame.encloses(area.rect)
-		if area.id in ["scroll-thumb","scroll-prev","scroll-next"]:
+		if area.id in ["scroll-thumb","scroll-prev","scroll-next","prev","next"] or area.id.begins_with("tool/browse/") or area.id.ends_with("/less") or area.id.ends_with("/more"):
 			var short_side:float=minf(area.rect.size.x,area.rect.size.y)
 			verify(short_side*pixels>=24.,name+" usable at window scale "+area.id)
 	verify(fit and find_box("apply").has_area(),name+" actions on the page")
@@ -98,6 +98,26 @@ func _routes()->bool:
 func _earth()->bool:
 	var b=w.book
 	await tap(KEY_B)
+	var goal:int=b.tabs.size()-1
+	var group:="tab/"+str(goal)
+	if images:
+		await _sheet("18a-build-groups")
+		for hop in b.tabs.size():
+			if find_box(group).has_area():break
+			var next:int=-1
+			for area in b.areas:
+				if str(area.id).begins_with("tab/"):
+					next=maxi(next,int(str(area.id).get_slice("/",1)))
+			if not verify(next>b.tab and next<goal,"Next page is an on-screen Build control"):return false
+			if not await click("tab/"+str(next)):return false
+			if not verify(b.tab==next,"Build moves to the first group on the next page"):return false
+			await wait(5)
+			await capture("18b-build-page-%02d"%hop)
+			var canvas:=Rect2(Vector2.ZERO,b.span)
+			for hit in b.areas:verify(canvas.encloses(hit.rect),"Build page control on screen "+str(hit.id))
+			verify(find_box("tab/"+str(next)).has_area(),"Selected Build group is visible")
+			verify(find_box("apply").has_area()==(not b.rows.is_empty()),"Offer Place only for a nonempty group")
+			verify(not b.note_count,"Build page instructions fit")
 	if not await click("tab/"+str(b.tabs.size()-1)):return false
 	for key in ["links","earth","dismantle","sample","settings"]:
 		if not await _row(key):return false

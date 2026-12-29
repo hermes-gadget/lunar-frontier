@@ -19,7 +19,7 @@ const GREEN:=Color("206453")
 const RULE:=Color("c5cec5")
 
 const CARGO:={"frame":"frames","tiles":"tiles","steel":"billets","motor":"motors","gear":"gears",
-	"clean_water":"water","oxygen_pack":"O₂ packs","controller":"controls","shield":"shields",
+	"clean_water":"water","oxygen_pack":"O₂ cartridges","controller":"controls","shield":"shields",
 	"superalloy":"alloy","bit":"bits","flight_rack":"racks","guidance":"guidance set"}
 
 # Keep all quantities in narrow desk rows. The full part names stay on
@@ -154,6 +154,7 @@ static func draw(b,pane:Rect2)->void:
 	var hero:=""
 	if not w.sandbox and era in FLOW:
 		var topic:String=e.get("details",{}).get("topic","")
+		var paid_watch:bool=mode in ["current","flight_receipt"] and w.port.needs_watch_after_flight()
 		pair=FLOW[era]
 		caption=w.career.name_for()
 		title=pair[2]
@@ -169,10 +170,16 @@ static func draw(b,pane:Rect2)->void:
 					detail="For Inez’s kit, keep 1 extra sterile water. Plan the kit separately in Programme → Crew."
 			else:
 				detail="Within 13 m of Hearth or a depot, choose Shipment to review local stock. Partial deliveries count."
-		elif mode in ["current","flight_receipt"] and w.port.needs_watch_after_flight():
-			caption="FLIGHT 03   /   DELIVERED"
-			title="Crew watch   ·   %d / 300 s"%mini(300,int(w.career.stable))
-			detail=w.career.advice(w)+". No further launch is required."
+		elif paid_watch or (mode=="current" and era==8 and topic=="watch"):
+			# Flight 02 can run during the watch. Only departure requires
+			# the full five minutes. A paid flight remains delivered.
+			caption="FLIGHT 03   /   DELIVERED" if paid_watch else "MARS   /   %d OF 3 CREW"%w.career.crew
+			title="Crew watch   ·   %d / 300 s"%clampi(floori(w.career.stable),0,300)
+			var issue:String=w.districts.watch_issue()
+			if not issue and w.career.crew<3:
+				issue=w.districts.invitation(w.career.housing.home).note
+			detail=issue+"." if issue else "Maintain air, power and kits at each posting."
+			detail+=" No further launch required. A break resets the watch." if paid_watch else " Flight 03 needs 300 continuous seconds."
 			pair=["hearth","crew_wing"]
 		elif era in [7,8] and mode in ["current","flight"]:
 			var flight:Dictionary=w.port.flight_status(e.get("details",{}).get("pad",0))

@@ -11,6 +11,9 @@ func check_page(era:int)->void:
 	w.milestone.emit("era_"+str(era))
 	await wait(8)
 	verify(w.visor.showing_receipt(),"Visible receipt "+str(era))
+	if era==4:
+		verify(w.item("oxygen_pack")=="Oxygen cartridge" and w.item("cartridge")=="Gas cartridge","Separate suit and cabin cartridges")
+		verify(Mission.manifest(w,era,true)=="6 water · 3 O₂ cartridges","Identify the delivered suit cartridges on the compact receipt")
 	if images:
 		w.visor.cap_texts.clear()
 		w.visor.capturing=true
@@ -32,6 +35,9 @@ func check_page(era:int)->void:
 	verify(not desk.texts.any(func(t):return t.s.ends_with("…")),"All desk instructions fit at era %d"%era)
 	if era==7:
 		verify(desk.texts.any(func(t):return t.s==b.current().note and "%d m"%int(w.port.RANGE) in t.s),"Visible service radius on the active order")
+	if era==8:
+		verify(desk.texts.any(func(t):return t.s=="MARS   /   0 OF 3 CREW") and desk.texts.any(func(t):return "Commission Hearth" in t.s),"The seeded Mars page names the missing crew prerequisite")
+		verify(not desk.texts.any(func(t):return t.s in ["Qualification","Liquid oxygen","Tanker flight set"]),"The watch does not show qualification cargo")
 	var last:=Mission.manifest(w,era)
 	verify(not desk.texts.any(func(t):return t.s==last),"Desk excludes the previous shipment "+last)
 	if era<=6:
@@ -145,6 +151,43 @@ func shipment_replies()->void:
 		await wait(60)
 		verify(tx.current.is_empty() and tx.played.has(id) and not tx.offer(id),"One completed call "+id)
 
+# Freeze the seeded desk readings. The initial tour has no real flights,
+# while a normal Mars watch starts after the first tanker has arrived.
+func watch_panels()->void:
+	var b=w.book
+	w.set_physics_process(false)
+	w.career.era=8
+	w.career.crew=3
+	w.career.stable=129.95
+	w.port.flights=1
+	w.career.refresh(w)
+	b.open("desk")
+	b.choose(0)
+	var watch:=await sample_panel("watch-progress")
+	verify(watch.texts.any(func(t):return t.s=="Crew watch   ·   129 / 300 s"),"Show elapsed whole seconds even when a posting fault replaces the row timer")
+	verify(watch.texts.any(func(t):return "Check specialist postings" in t.s),"Report the actual roster fault")
+	b.choose(1)
+	var flight:=await sample_panel("watch-checklist")
+	verify(b.current().id=="flight" and flight.texts.any(func(t):return t.s=="Repeat service") and flight.texts.any(func(t):return t.s=="Liquid oxygen"),"Selecting Flight 02 still shows its cargo")
+	w.port.flights=2
+	w.career.stable=300.
+	w.career.refresh(w)
+	b.choose(0)
+	b.rebuild()
+	var ready:=await sample_panel("watch-complete")
+	verify(b.current().details.get("topic")=="flight/mars" and ready.texts.any(func(t):return t.s=="Mars departure"),"A finished watch returns the current task to Flight 03")
+	w.port.flights=3
+	w.career.stable=0.
+	w.career.refresh(w)
+	b.rebuild()
+	for i in 2:
+		b.choose(i)
+		var paid:=await sample_panel("watch-delivered-"+str(i))
+		verify(paid.texts.any(func(t):return t.s=="FLIGHT 03   /   DELIVERED") and paid.texts.any(func(t):return t.s=="Crew watch   ·   0 / 300 s"),"A break after delivery leaves the watch on both rows")
+		verify(not b.note_count and not paid.texts.any(func(t):return t.s.ends_with("…") or t.s=="Supply contract"),"No clipped instructions or fourth payload")
+	verify(w.port.flights==3 and not w.port.in_flight() and w.career.stable==0.,"Reading the watch never advances time or launches")
+	b.close()
+
 func exercise():
 	RenderingServer.render_loop_enabled=false
 	await cold()
@@ -161,4 +204,5 @@ func exercise():
 		if failures:break
 	if not failures:await shipment_replies()
 	if not failures:await partial_stock()
+	if not failures:await watch_panels()
 	finish()

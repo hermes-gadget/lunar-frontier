@@ -286,6 +286,11 @@ func districts()->void:
 	verify("Restore air, power and water" in await frame(),"A stocked, unproven cabin asks for utilities instead of more kits")
 	w.net.machines[home].stock.erase("life_kit")
 	w.survival.protected_home=false
+	w.survival.grace=0.
+	v.exposure.owns("Prove your home")
+	text=await frame()
+	verify("Bring 1 more kit" in text and "No respawn" in text,"Expiry during refuge keeps both the restart action and the consequence of death")
+	check_strip(w.book,"Expiry during refuge")
 	w.survival.grace=115.
 	w.pilot.reserve=0.
 	w.pilot.emergency=true

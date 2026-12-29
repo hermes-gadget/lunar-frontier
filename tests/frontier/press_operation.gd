@@ -1,6 +1,7 @@
 extends SceneTree
 ## Read the face between dispatch ticks, including the exact order boundary.
 const Network:=preload("res://scripts/frontier/industry/network.gd")
+const Slip:=preload("res://scripts/frontier/ui/cargo_sheet.gd")
 const Face:=preload("res://scripts/frontier/ui/press_face.gd")
 
 class World extends Node:
@@ -20,7 +21,67 @@ func check(ok:bool,label:String)->void:
 		failed+=1
 		push_error(label)
 
+func _empty_take()->void:
+	var w:=World.new()
+	var n:=w.net
+	check(n.add(1,"digger",Vector3.ZERO,0.,"ore") and n.add(2,"depot",Vector3.RIGHT*12.,0.),"Site the miner and receiver")
+	check(n.add(3,"solar",Vector3.BACK*12.,0.),"Power for ore tests")
+	for id in [1,2]:check(n.wire(10+id,"power",3,id)=="","Wire test grid")
+	var m:Dictionary=n.machines[1]
+	check(Slip.extraction(w,n.machines[2]).is_empty(),"No mine slip on an empty depot")
+	n.step(n.TICK)
+	var slip:=Slip.extraction(w,m)
+	check(slip.active and slip.material=="ore" and "No outbound line" in slip.note,"Empty cutter has actual output, no invented route")
+	check("8.5 s of powered work" in slip.note,"One tick completed at normal speed")
+	check(n.set_pace(1,50),"Slow the cutter mid-run")
+	check("17.0 s of powered work" in Slip.extraction(w,m).note,"Drive change reprices the remaining work only")
+	check(n.set_pace(1,100),"Restore nominal drive")
+	n.step(n.TICK,0.)
+	slip=Slip.extraction(w,m)
+	check(not slip.active and slip.state=="No power" and "powered work" not in slip.note and m.reserved==1,"Brownout retains the paid slot without a countdown")
+	check(n.wire(14,"belt",1,2,"ore")=="","Directed filtered output")
+	n.step(n.TICK)
+	slip=Slip.extraction(w,m)
+	check("Belt 014 to 002 Construction depot" in slip.note,"Identify the actual destination")
+	check("Filter "+w.item("ore") in slip.note and "On line" not in slip.note,"A filter alone cannot establish a shipment")
+	var receiver:Dictionary=n.machines[2]
+	receiver.stock={"ore":receiver.capacity}
+	check("Depot full" in Slip.extraction(w,m).note,"Downstream capacity is visible before the cutter finishes")
+	receiver.stock={}
+	check(n.set_limit(2,"ore",0) and "Intake limit" in Slip.extraction(w,m).note,"Show a closed intake even with no loose ore to dispatch")
+	check(n.set_limit(2,"ore",-1) and n.enqueue(1,"ore",1,1)=="","Only the paid run remains")
+	for i in 22:
+		if n.links[14].packets:break
+		n.step(n.TICK)
+	var belt:Dictionary=n.links[14]
+	check(m.stock.is_empty() and belt.packets.size()==1 and m.reserved==0,"One physical ore parcel left the tray")
+	var machines:Dictionary=n.machines.duplicate(true)
+	var links:Dictionary=n.links.duplicate(true)
+	slip=Slip.extraction(w,m)
+	check(not slip.active and "Order complete" in slip.state and "powered work" not in slip.note,"No countdown across a finite order boundary")
+	check("On line 014 · 1 × "+w.item("ore") in slip.note and "In transit" in slip.note,"Show actual material, units and line number")
+	check(machines==n.machines and links==n.links,"Reading does not reserve or move stock")
+	belt.enabled=false
+	slip=Slip.extraction(w,m)
+	check("Closed" in slip.note and "On line 014" in slip.note and "In transit" not in slip.note,"Stopped belt keeps its parcel without promising movement")
+	belt.enabled=true
+	n.held[2]=true
+	slip=Slip.extraction(w,m)
+	check("District in refuge" in slip.note and "On line 014" in slip.note and "In transit" not in slip.note,"Held receiver freezes a real parcel")
+	n.held.erase(2)
+	n.step(belt.transit+1.)
+	check("On line" not in Slip.extraction(w,m).note and n.machines[2].stock.get("ore")==1,"Arrivals disappear from the line ledger")
+	belt.enabled=false
+	check(n.enqueue(1,"ore",1,1)=="","Make one loose parcel")
+	n.step(n.cycle_seconds(m))
+	check(m.stock.get("ore")==1 and Slip.extraction(w,m).is_empty(),"No empty-tray advice over real transferable stock")
+	check(n.add(4,"bore",Vector3.LEFT*12.,0.,"nickel"),"Install a gallery borer")
+	slip=Slip.extraction(w,n.machines[4])
+	check(slip.material=="nickel" and not slip.active and slip.state=="No power","Borer identifies its seam without promising a run")
+	w.free()
+
 func _init()->void:
+	_empty_take()
 	var w:=World.new()
 	var n:=w.net
 	var face:=Face.new()

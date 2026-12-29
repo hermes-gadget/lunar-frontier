@@ -3,6 +3,7 @@ extends RefCounted
 ## the right both refer to the live order, including its reserved parts.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
+const Face:=preload("res://scripts/frontier/ui/press_face.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 
 static func draw(b)->void:
@@ -80,6 +81,27 @@ static func pending(w:Node,id:int)->String:
 		notes.append("Incoming cargo reserves space until it arrives.\n"+w.goods(w.net.incoming(id)))
 	return "\n\n".join(notes)
 
+# Read the same line and packet ledger as Operation. This is a note only.
+# A stopped cutter may retain its slot, and a finished run can leave
+# running set for one tick. Neither is a promise of another parcel.
+static func extraction(w:Node,m:Dictionary)->Dictionary:
+	if m.kind not in ["digger","bore"] or not m.stock.is_empty():return {}
+	var key:String=F.S.product(w,m.recipe)
+	var held:bool=w.net.held.has(m.id)
+	var stopped:bool=held or m.has("stock_hold") or m.get("hold_reason","")!="" or (m.limited and m.jobs.is_empty())
+	var active:bool=(not stopped and key!="" and m.reserved>0 and m.progress>0.
+		and m.running and m.powered and m.commissioned and m.enabled and not m.tripped)
+	var state:="District in refuge" if held else Face.state_line(w,m)
+	var lines:=PackedStringArray(Face._line_readings(w,m,false,key))
+	if active:
+		# Count only the dispatch ticks still required at the present pace.
+		# This is work on the cutter, independent of any belt travel time.
+		var interval:float=w.net._interval(m,w.net.recipes[m.recipe])
+		var ticks:=maxi(1,ceili((.9999999-m.progress)*interval/w.net.TICK))
+		lines.insert(0,"%.1f s of powered work left at this speed."%(ticks*w.net.TICK))
+		state=m.status
+	return {"material":key,"active":active,"state":state,"note":"\n".join(lines)}
+
 static func _station(b,r:Rect2)->void:
 	var w:Node=b.w
 	var id:int=b.subject()
@@ -89,6 +111,11 @@ static func _station(b,r:Rect2)->void:
 	var product:String=F.S.product(w,m.recipe) if batch else inbound.keys().front() if inbound else ""
 	var tap:bool=m.kind=="oxy_station"
 	var heading:="Shallow ice tapped" if tap else "Next output" if batch else "On the way" if inbound else "No cargo"
+	var mine:=extraction(w,m)
+	if mine:
+		product=mine.material
+		if not batch:heading="Tray empty"
+		elif not mine.active:heading="Batch on hold"
 	D.heading(b,r,b.title,heading)
 	var span:=clampf(r.size.y*.33,195.,291.)
 	var box:=Rect2(r.position+Vector2.DOWN*135.,Vector2.ONE*span)
@@ -98,14 +125,18 @@ static func _station(b,r:Rect2)->void:
 	var width:=r.end.x-point.x
 	var label:String="Water outlet" if tap else w.item(product) if product!="" else "No stored stacks"
 	D.fit(b,point-Vector2.DOWN*56.,label,45,width,D.INK,D.TITLE)
-	D.fit(b,point,w.net.Life.melt_note(m) if tap else m.status,25,width,D.GREEN if m.running else D.NOTE,b.strong)
+	var status:String=w.net.Life.melt_note(m) if tap else mine.get("state",m.status)
+	var running:bool=mine.get("active",m.running)
+	D.fit(b,point,status,25,width,D.GREEN if running else D.NOTE,b.strong)
 	if batch:
 		D.fit(b,point+Vector2.DOWN*48.,"Batch   %d%%"%floori(m.progress*100.),24,width,D.INK)
-		F.band(b,Rect2(point+Vector2.DOWN*78.,Vector2(width,12.)),m.progress,D.GREEN if m.running else D.ORANGE,10)
+		F.band(b,Rect2(point+Vector2.DOWN*78.,Vector2(width,12.)),m.progress,D.GREEN if running else D.ORANGE,10)
 	D.rule(b,r.position+Vector2.DOWN*(164.+span),r.size.x)
 	var note:=pending(w,id)
 	if tap:
 		note="No cargo needed. Grid power melts one unit of water every 30 seconds. Connect a hose to Hearth for automatic delivery. Suit filling uses the valve."
+	elif mine:
+		note=mine.note+("\n"+note if note!="" else "")
 	elif m.kind in ["digger","bore"]:
 		if note!="":note+="\n\n"
 		note+="Collect ore here after a run finishes, or send it along a belt. This extractor takes no cargo from your pack."

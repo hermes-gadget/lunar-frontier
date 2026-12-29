@@ -100,6 +100,7 @@ var _held:=""
 var _timer:=0.
 var _sim_dt:=0.
 var _advance:=0.
+var _shift_start:=0.
 var _advance_power:={}
 var _remote_cuts:={}
 var _watch:=preload("res://scripts/frontier/industry/watch_order.gd").new()
@@ -1188,6 +1189,7 @@ func advance(seconds:int,tracked:=false,guarded:=false,pad_id:=0,goal:="")->void
 	daylight.begin_shift(guarded)
 	fast=60
 	_advance=seconds
+	_shift_start=elapsed
 	_advance_power={}
 	# A panel entering shadow, a full bank switching off and a relay's
 	# scheduled pass ending are harmless while the loads remain supplied.
@@ -1248,6 +1250,11 @@ func _shift_power()->String:
 func _halt(detail_text:String)->void:
 	if not fast:return
 	fast=0
+	if detail_text in ["Low oxygen","Low return margin"]:
+		# Use simulated time, which can stop between two one-second ticks.
+		var ran:=maxi(0,floori(elapsed-_shift_start+.000001))
+		var duration:="<1 s" if ran==0 else "%d s"%ran if ran<60 else "%d:%02d"%[ran/60,ran%60]
+		detail_text+="   ·   Waited "+duration
 	report("Shift interrupted",detail_text)
 
 func _simulate(dt:float,suit:=true)->void:

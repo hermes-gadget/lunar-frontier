@@ -915,7 +915,7 @@ func _crew()->void:
 	var status:="BUILT" if w.works.count("crew_wing")>0 else "AVAILABLE" if w.era()>=c02.era else "ERA 04"
 	if not CrewSupport.row(self,"crew_wing",w.works.cards.crew_wing.name,house.note()):
 		row("design/crew_wing","Crew quarters C02",house.note(),"Three berths and a galley in a single furnished wing. Snap its end to the rear of Hearth H01 or to a free corridor. Keep air and power on at Hearth. Inez arrives during Water and Air.","Plan parts","",status)
-	row("quarters","Furnish your own quarters","Living module  +  Berth  +  Galley table","Extend the path from Hearth’s rear collar. Fit both pieces inside a Living module or Control room. Leave walking space beside each piece and keep the passage clear. The original cabin is reserved for you.","Plan all three")
+	row("quarters","Furnish your own quarters","Living module  +  Berth  +  Galley table","Aim at Hearth’s rear collar, opposite the ramp. Snap a Living module at the same floor height. Fit both pieces inside and leave a clear aisle to each. Hearth’s bunk is private.","Plan all three")
 	if not w.sandbox and duty.era==3 and duty.crew==0:
 		row("arrival_kit","Life-support kit for Inez","Precision cell   /   1 sealed kit","Use 1 sterile water, 1 filter and 1 pressure seal. Store the kit in Hearth’s supply rack. The shipment needs its own 6 sterile water.","Plan kit")
 	var lab:bool=facility.has("greenhouse") and facility.has("lab")
@@ -931,6 +931,15 @@ func _crew()->void:
 		var action:String={"bunk":"Include a separate berth for the first specialist. Crew quarters C02 has one for each arrival.","mess":"Add a Galley table or use the built-in one in C02.","greenhouse":"Fit a Cultivation rack or connect Research wing W03. Maintain light and atmosphere.","lab":"Install an Analysis bench or connect Research wing W03. Sam joins after Inez in Connected Settlements.","clinic":"Add a Recovery cot and power two survey masts. Noor joins in Beneath the Surface."}[key]
 		if not ready and key not in house.blocked:action+="\n\nFit loose furniture in a Living module or Control room. Leave an aisle to the collar."
 		var state:String=w.works.site_name(facility[key]) if ready else house.blocked.get(key,"Not fitted")
+		if not ready and w.hab.owners.get(house.blocked_at.get(key,0),0)>0:
+			var room:Dictionary=w.hab.inspect(house.blocked_at[key])
+			if room.has("pending_home"):
+				state="Pressure test pending"
+				action="Finish the pressure test at Hearth’s ramp console. The collars already meet."
+			elif room.get("volume",0.)>0. and not w.hab._source(house.blocked_at[key]) and room.leak==null:
+				action="Room air and crew pass through collars. Join the room to Hearth’s rear, opposite the ramp. Match floor heights and keep the aisle clear."
+			elif room.get("commissioned",false):
+				action="This room has air. Check that crew can walk from one Hearth through the collars to each fitting."
 		row("design/"+key,w.works.cards[key].name,job,state+"\n\n"+action,"Plan parts","","READY" if ready else state,OKAY if ready else WARN)
 	var live:bool=duty.powered_sites>=2
 	row("design/mast","Survey masts","Noor   /   Flight","Supply two survey masts at least 120 m apart on the map with continuous power. Both can be on the same grid.","Plan parts","","%d / 2"%duty.powered_sites,OKAY if live else WARN)

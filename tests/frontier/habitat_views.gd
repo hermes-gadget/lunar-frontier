@@ -132,6 +132,24 @@ func _cabin_panel()->void:
 	verify(b.current().id=="pressure","Pending inspection remains separate from the ramp action")
 	await _show("19-pressure-test",["Liner","Regulator","Launch reserve","Backup","Test demand"])
 	b.close()
+	var room:int=works._install(piece("room",Vector3.RIGHT*24.))
+	h.tick(.1)
+	b.open("station",{"id":room})
+	if not verify(b.current().id=="hull","An isolated living module opens on Atmosphere"):return
+	await _show("20-quarters",["No supply","Pipes can’t fill this room. Start opposite Hearth’s ramp."])
+	b.close()
+	works._install(piece("bunk",Vector3(22.2,0.,1.8)))
+	h.tick(.1)
+	w.career.housing.survey(h,[])
+	b.open("orders")
+	b.change_tab(4-b.tab)
+	verify(b.rows.any(func(row):return row.id=="design/bunk" and "Match floor heights" in row.description),"Crew diagnoses an isolated berth before recommending another")
+	b.close()
+	for step in 3:
+		b.Manual.article(b,"crew",step)
+		verify(b.current().id=="crew" and b.current().details.step==step,"Crew paths opens the requested illustration")
+		await _show("21-crew-"+str(step),["Connect","Furnish","Walk through"])
+		b.close()
 
 func exercise()->void:
 	await cold()

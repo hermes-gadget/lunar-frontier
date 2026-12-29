@@ -99,7 +99,10 @@ static func _advice(h,g:Geometry,id:int,info:Dictionary)->String:
 		return "Track leak marks the ringed gap. Seal every opening before filling." if g.gaps.size()>1 else "Fit a pressure wall at the cross before filling."
 	var c:Dictionary=h._circuit(id)
 	if Recovery.selected(h,c):return info.status+". Resume filling at the air plant when the hall is ready."
-	if not c.sources:return "Connect this room to Hearth or install a powered air plant." if g.module else "The shell is closed. Install a powered air plant inside to fill it."
+	if not c.sources:
+		if not g.module:return "Install an Air plant inside the sealed hall. Connect power and supply breathing air."
+		if info.has("pending_home"):return "The collars already meet. Finish the pressure test at Hearth’s ramp console to share air."
+		return "Snap facing collars at the same floor height. Bridge aligned gaps with Pressure corridors."
 	if not info.powered:return "Restore power to circulate air. Stored gas alone cannot run the filters."
 	if info.cartridges and info.pressure<.92:
 		return "Pump air or use %s at %s to finish filling."%[_count(info.cartridges,"cartridge"),"the supply" if g.module else "the air plant"]
@@ -140,6 +143,8 @@ static func _live_cost(b,r:Rect2,g:Geometry,id:int,info:Dictionary)->void:
 	var budget:="Lock reserve met" if locks else "25% reserve met"
 	if info.deficit>.001:budget="%.0f u short with "%ceilf(info.deficit-.001)+("lock reserve" if locks else "25% reserve")
 	var detail:="%s    /    %.2f kWh backup    /    %s"%[_count(c.rooms.size(),"space"),info.charge,budget]
+	if not c.sources and g.module and info.leak==null:
+		detail="Hearth %03d   /   Pressure test pending"%info.pending_home if info.has("pending_home") else "Pipes can’t fill this room. Start opposite Hearth’s ramp."
 	_metrics(b,r,[["Air reserve",stored],["Fill shortfall",gap,D.RED if info.fill_gap>.001 else D.GREEN],load],detail,_advice(h,g,id,info))
 
 static func _estimate(b,r:Rect2,g:Geometry,scan:Dictionary)->void:
