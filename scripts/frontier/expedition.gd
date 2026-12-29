@@ -1177,6 +1177,7 @@ func advance(seconds:int,tracked:=false,guarded:=false,pad_id:=0,goal:="")->void
 	if tracked and not _tracked_shift:
 		report("No active parts list","Track a design or programme shipment first")
 		return
+	visor.begin_shift()
 	daylight.begin_shift(guarded)
 	fast=60
 	_advance=seconds

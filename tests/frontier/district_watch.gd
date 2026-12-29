@@ -444,11 +444,35 @@ func shift_clock()->void:
 	verify(not w.fast and d.air_stop(second) and w.career.stable==0.,"An actual oxygen interruption still stops the shift")
 	verify(is_equal_approx(w.elapsed-start,.1) and is_equal_approx(w._sim_dt,.05),"Unused shift time does not leak into ordinary play")
 
+# A subsequent forecast choice can take less than the four real seconds
+# for which the last grid warning was on screen.
+func shift_feedback()->void:
+	var visor=w.visor
+	w.report("Shift interrupted","Power lost at 013")
+	w.report("Shift ended","Earlier completion")
+	w.report("Workshop","Inspect the press")
+	w.advance(1,true)
+	verify(not w.fast and visor.headline=="Shift interrupted" and visor.duration>0.,"A rejected shift keeps the interruption")
+	w.advance(1)
+	if not verify(w.fast==60,"Admit the next forecast choice"):return
+	verify(visor.duration<=0. or visor.headline!="Shift interrupted","Retire the interruption when another shift starts")
+	verify(not visor._notice_queue.any(func(e):return e[0]=="Shift ended"),"Retire earlier queued results")
+	verify(visor._notice_queue.any(func(e):return e[0]=="Workshop"),"Retain unrelated pending notices")
+	w._tick_clock(1./60.)
+	verify(visor.headline=="Shift ended" and visor.sub=="Requested interval complete","New result shown immediately")
+	w.report("Solar event approaching","Solar output will fall")
+	w.advance(1)
+	verify(w.fast==60 and visor.duration>0. and visor.headline=="Solar event approaching","Keep independent safety warnings")
+	w._tick_clock(1./60.)
+
 func exercise()->void:
 	await cold()
 	seed(48211)
 	if not await fresh(2):finish();return
 	w=shell.world
+	await wait(48)
+	if not verify(w.actor.is_on_floor(),"Begin the shift review on stable ground"):finish();return
+	shift_feedback()
 	if not await build_house() or not stock_checks():finish();return
 	w.set_physics_process(false)
 	rig()

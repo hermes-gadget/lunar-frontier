@@ -83,6 +83,15 @@ func notify(label:String,detail:String,hold:=4.,scan:=false)->void:
 	_scan_notice=scan
 	_scan_had_focus=scan and not w.focus.is_empty()
 
+# A second shift can finish before the first warning has faded. Keep
+# other notices, especially live suit and solar warnings, in their turn.
+func begin_shift()->void:
+	if headline in ["Shift ended","Shift interrupted"]:
+		headline=""
+		sub=""
+		duration=0.
+	_notice_queue=_notice_queue.filter(func(next):return next[0] not in ["Shift ended","Shift interrupted"])
+
 func read_survey()->void:
 	# The atlas has just shown these returns. Never revive its shortcut
 	# on close, or dismiss an unrelated warning that replaced the scan.
