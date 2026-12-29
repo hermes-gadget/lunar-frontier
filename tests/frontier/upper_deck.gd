@@ -96,8 +96,16 @@ func inspect_atlas()->bool:
 	await capture("39-power")
 	if not verify(w.map.rows[0].detail.contains("kW"),"Grid generation and storage"):return false
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
-	if not verify(w.map.layer==3 and w.map.rows.size()==2,"Belt and lift listed"):return false
-	if not verify(w.map.rows[0].detail.contains("/min"),"Actual delivery rate"):return false
+	# An independent oxygen station adds a water pipe to a supplied home.
+	# Keep the original dry-home route valid as well.
+	var links:Array=w.net.links.values().filter(func(line):return line.kind!="power")
+	if not verify(w.map.layer==3 and w.map.rows.size()==links.size(),"All physical freight lines listed"):return false
+	for kind in ["belt","lift"]:
+		if not verify(links.filter(func(line):return line.kind==kind).size()==1,"One working "+kind):return false
+	for link:Dictionary in links:
+		var loc:String=link.kind.capitalize()+" %03d    %03d → %03d"%[link.id,link.a,link.b]
+		var found:Array=w.map.rows.filter(func(row):return row.name==loc)
+		if not verify(found.size()==1 and found[0].pos==w.net.machines[link.b].pos and found[0].detail.begins_with("%.0f/min"%link.rate),"Actual "+link.kind+" endpoints and rate"):return false
 	await pad(JOY_BUTTON_DPAD_DOWN)
 	await pad(JOY_BUTTON_A)
 	if not verify(w.pilot.pin.name==w.map.rows[0].name,"Track selected destination with a controller"):return false

@@ -102,6 +102,9 @@ func machine_block(w)->void:
 	await _open_station(machine)
 	if not verify(w.book.page=="station" and w.book.tab==0,"Station face opens on Operation"):return
 	var m:Dictionary=w.net.machines[machine]
+	# A migrated factory may have started recording during this launch.
+	var origin_clock:float=w.net.clock
+	var prior_seconds:=.5*float(m.get("meter",{}).get("size",0))
 	await wait(10)
 	if not verify(PFace.applies(w,machine),"Machine face owns the station"):return
 	var face:=PFace.new()
@@ -193,14 +196,20 @@ func machine_block(w)->void:
 	if not verify(st=="Order complete · Powered idle","Back to complete: "+st):return
 	verify(absf(float(m.kw)-.04)<.001,"Completion leaves idle draw %.2f"%m.kw)
 	var outs:Array=m.get("outs",[])
-	var win:float=w.net.clock-PFace.WINDOW
+	var span:=minf(PFace.WINDOW,prior_seconds+float(w.net.clock)-origin_clock)
+	if not verify(span>0. and span<=60.,"Meter has a positive sample interval within one minute"):return
+	var win:float=w.net.clock-span
 	var product:String=str(w.net.recipes[m.recipe].outputs.keys()[0])
 	var inwin:=0
 	for o in outs:
 		if str(o[1])==product and float(o[0])>win:inwin+=int(o[2]) if o.size()>2 else 1
 	verify(outs.size()>0 and str(outs[0][1])==product,"Machine history records product units (%s)"%str(outs[0] if outs.size()>0 else []))
 	var meas:String=PFace._measured(w,m,product)
-	verify(meas=="%.1f /min · last 60 s"%float(inwin*60./PFace.WINDOW),"Measured units rate from product history: "+meas)
+	var gauge:Dictionary=w.net.meter_reading(machine)
+	print("PRODUCTION ",meas,"  units=",inwin,"  observed=",span)
+	verify(gauge.units==inwin and inwin==2*int(r.outputs[product]),"Two actual batches counted and staged tray stock excluded")
+	verify(absf(gauge.seconds-span)<.001,"Window follows elapsed dispatch time after restore")
+	verify(meas=="%.1f /min · last %.1f s"%[float(inwin)*60./span,span],"Measured units rate from product history: "+meas)
 	verify(PFace._measured(w,m,"__never__")=="No readings yet","No history reads No readings yet")
 	var sl0:float=float(m.get("served_last",-1.))
 	verify(sl0>=0.,"Circuit records the last paid interval (%.2f kW)"%sl0)
@@ -316,13 +325,15 @@ func power_block(w)->void:
 	b.move_focus(Vector2i.UP)
 	await wait(4)
 	await capture("06b-power-selected")
-	# Expand the load cluster that holds the selected terminal.
+	# This fixture has more generators than any individual load group.
+	# Exercise a real consumer and find its own page after expansion.
 	var ckey:String=""
 	var best:=0
 	for key in groups:
-		if groups[key].ids.size()>best:
+		if groups[key].role=="load" and groups[key].ids.size()>best:
 			best=groups[key].ids.size()
 			ckey=key
+	if not verify(best>=2,"A multi-member load group is available"):return
 	var parent_page_before:int=int(b.powerinst._cp_tp.get("load",0))
 	if ckey!="":
 		if compact_run:
@@ -359,26 +370,22 @@ func power_block(w)->void:
 			verify(b.powerinst._expanded.get(ckey,false),"Down and Confirm reopen Expand")
 		if not compact_run:
 			var lpages:Array=b.powerinst._track_pages.get("load",[[]])
-			verify(lpages.size()>1 and int(b.powerinst._tp.get("load",0))==1,"Expanded loads reveal their page (%d pages, page %d)"%[lpages.size(),int(b.powerinst._tp.get("load",0))])
 			var pbefore:int=int(b.powerinst._tp.get("load",0))
-			b.powerinst.page_track("load",1)
+			var member:int=groups[ckey].ids[0]
+			var expected_page:int=lpages.find_custom(func(page):
+				return page.any(func(entry):return entry.t=="mem" and int(entry.uid)==member))
+			var member_stop:="p/pick/"+str(member)
+			print("EXPANDED ",ckey,"  member=",member,"  page=",pbefore,"  expected=",expected_page,"  pages=",lpages.size())
+			verify(lpages.size()>1 and pbefore==expected_page,"Expanded loads reveal the page with their first member")
+			verify(b.powerinst._focus_id==member_stop and b.areas.any(func(area):return area.id==member_stop),"Focus and the painted first member agree after expansion")
+			var step:=1 if pbefore<lpages.size()-1 else -1
+			b.powerinst.page_track("load",step)
+			await wait(10)
+			verify(int(b.powerinst._tp.get("load",0))==pbefore+step,"Moving away from a focused member survives automatic reveal")
+			b.powerinst.page_track("load",-step)
 			await wait(6)
-			verify(int(b.powerinst._tp.get("load",0))==pbefore+1,"Track pager advances and holds (reveal does not undo it)")
-			# With a member focused, paging away must hold the new page across frames.
-			var mid_focus:String="p/pick/"+str(load_id)
-			if b.powerinst._stops.has(mid_focus):
-				b.powerinst._focus_id=mid_focus
-				b.powerinst._focus=b.powerinst._stops.find(mid_focus)
-				await wait(4)
-				var pre2:int=int(b.powerinst._tp.get("load",0))
-				b.powerinst.page_track("load",1)
-				await wait(6)
-				await wait(4)
-				verify(int(b.powerinst._tp.get("load",0))==pre2+1,"Focused member paging holds after reveal (%d -> %d)"%[pre2,int(b.powerinst._tp.get("load",0))])
-				b.powerinst.page_track("load",-1)
-				await wait(4)
-			b.powerinst.page_track("load",-1)
-			await wait(4)
+			verify(int(b.powerinst._tp.get("load",0))==pbefore,"Page back to original load group")
+			verify(b.areas.any(func(area):return area.id==member_stop),"Returning restores the first available terminal")
 	# Cursor stepping and plot click (on the Timeline view at both widths).
 	if compact_run:
 		b.accept("p/sw/1")
