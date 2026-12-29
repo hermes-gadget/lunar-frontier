@@ -21,6 +21,16 @@ func _plate(label:String,page:="")->void:
 	if not verify(page==w.book.page if w.book.visible else page=="","Open "+page+" for "+label+" on "+w.book.page):return
 	var r:Dictionary=await sample_panel(name)
 	if not verify(r.coverage.texts=="copy_calls" and r.texts.size()>=3,"Measure actual "+name):return
+	var instrument=w.book
+	if page in ["station","grid"] or (page=="orders" and instrument.compact_instrument()):
+		var spare:=maxf(0,instrument.span.x-1920.)
+		var back:=find_box("back")
+		var edge:float=instrument.span.x-back.end.x
+		if spare>2.:
+			verify(edge>=spare*.5+20. and edge<=spare*.5+75.,"Back at the right edge of the centred instrument · "+name+" · "+str(edge))
+			verify(instrument.hit(Vector2(4.,instrument.span.y*.5)).is_empty() and instrument.hit(Vector2(instrument.span.x-4.,instrument.span.y*.5)).is_empty(),"No interaction on the side masks")
+			verify(r.texts.all(func(t):return t.x+t.w>=spare*.5*r.units-1.),"Capture text inside the instrument · "+name)
+		verify(back.has_area() and instrument.hit(back.get_center()).get("id")=="back","Return target in place · "+name)
 	if label=="03-build":
 		var wording:=PackedStringArray()
 		for item in r.texts:wording.append(item.s)
@@ -122,6 +132,41 @@ func _opening()->void:
 		await face(valve)
 	verify(examined==11*scales.size(),"Complete opening sample · "+str(examined))
 
+func _probe_plot()->void:
+	var b=w.book
+	if b.compact_instrument():
+		if not await click("p/sw/1"):return
+		await wait(7)
+	var plot:=find_box("p/plot")
+	if not verify(plot.has_area(),"Timeline covers the active instrument"):return
+	var hi:int=b.powerinst._series.generation.size()-1
+	if not verify(hi>=1,"Timeline populated"):return
+	if not await click("p/plot"):return
+	verify(absi(b.powerinst._cursor-roundi(.5*hi))<=1,"Click the centre of the timeline")
+	var down:=InputEventMouseButton.new()
+	down.button_index=MOUSE_BUTTON_LEFT
+	down.button_mask=MOUSE_BUTTON_MASK_LEFT
+	down.position=root.get_final_transform()*(plot.get_center()*b.units)
+	down.global_position=down.position
+	down.pressed=true
+	event(down)
+	await wait(2)
+	for part in [.14,.86]:
+		var move:=InputEventMouseMotion.new()
+		move.button_mask=MOUSE_BUTTON_MASK_LEFT
+		move.position=root.get_final_transform()*(Vector2(plot.position.x+plot.size.x*part,plot.get_center().y)*b.units)
+		move.global_position=move.position
+		move.relative=move.position-down.position
+		move.screen_relative=move.relative
+		event(move)
+		await wait(2)
+		verify(absi(b.powerinst._cursor-roundi(part*hi))<=1,"Scrub to %.0f%% of the timeline · %s / %s"%[part*100.,b.powerinst._cursor,hi])
+	down.pressed=false
+	down.button_mask=0
+	event(down)
+	await wait(3)
+	verify(not b._grid_drag,"Release timeline drag")
+
 func _late()->void:
 	await shell._load("quick")
 	if not await settle():return
@@ -149,6 +194,7 @@ func _late()->void:
 		for row in [["station",id,"13-press"],["grid",0,"14-power"],["orders",0,"15-programme"],["life",home,"16-service"],["district",home,"17-watch"]]:
 			w.book.open(row[0],{"id":row[1]})
 			await _plate(row[2],row[0])
+			if row[0]=="grid":await _probe_plot()
 			if row[0]=="district":
 				w.book.change_tab(1)
 				await _plate("18-territory","district")

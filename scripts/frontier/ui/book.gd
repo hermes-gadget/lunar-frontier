@@ -286,7 +286,7 @@ func _power_accept(id:String,point:Vector2)->void:
 	elif id=="p/next":
 		powerinst._cursor+=1
 	elif id=="p/plot":
-		powerinst.set_cursor_at(point)
+		powerinst.set_cursor_at(point-instrument_origin)
 	elif id.begins_with("p/sw/"):
 		powerinst._switch=clampi(int(id.get_slice("/",2)),0,1)
 	elif id.begins_with("p/cluster/"):
@@ -563,7 +563,7 @@ func intercept(event:InputEvent)->bool:
 		_grid_drag=false
 	if page=="grid" and not powerinst._plot.size.x<=0.:
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-			var p:Vector2=event.position/units
+			var p:Vector2=event.position/units-instrument_origin
 			if event.pressed and powerinst._plot.has_point(p):
 				_grid_drag=true
 				powerinst.set_cursor_at(p)
@@ -572,7 +572,7 @@ func intercept(event:InputEvent)->bool:
 				_grid_drag=false
 				return true
 		elif event is InputEventMouseMotion and _grid_drag:
-			powerinst.set_cursor_at(event.position/units)
+			powerinst.set_cursor_at(event.position/units-instrument_origin)
 			return true
 	return super.intercept(event)
 

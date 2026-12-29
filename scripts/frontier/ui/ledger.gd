@@ -534,6 +534,10 @@ func compact_instrument()->bool:
 	var window:=get_window().size
 	return window.x<1120 or window.y<640 or interface_scale>1.
 
+# Fixed equipment panels share one design space. The area list and text
+# samples stay in window coordinates for pointer input and accessibility.
+var instrument_origin:=Vector2.ZERO
+
 func _draw()->void:
 	if not visible:return
 	# Fixed instruments switch to larger controls and paginated readings
@@ -543,6 +547,17 @@ func _draw()->void:
 	var minimum:=Vector2(1920,1080) if fixed else Vector2(1456,934)
 	if page in ["desk","handover"] and not context.get("directory",false):minimum=Vector2(1456,864)
 	layout(minimum)
+	instrument_origin=Vector2.ZERO
+	var canvas:=span
+	if fixed:
+		var max_height:=1440. if compact_instrument() and page!="grid" else 1080.
+		var frame:=span.min(Vector2(1920.,max_height))
+		instrument_origin=((canvas-frame)*.5*units).round()/units
+		if instrument_origin!=Vector2.ZERO:
+			draw_rect(Rect2(Vector2.ZERO,canvas),Color(.01,.015,.02,.62))
+			span=frame
+			center=span*.5
+			draw_set_transform(instrument_origin*units,0,Vector2.ONE*units)
 	areas.clear()
 	if capturing:cap_texts.clear()
 	_drawn_id=current().get("id","")
@@ -561,6 +576,20 @@ func _draw()->void:
 		OrdersCompact.draw(self)
 	else:
 		view.draw(self)
+	if instrument_origin!=Vector2.ZERO:
+		for target in areas:
+			target.rect.position+=instrument_origin
+		if capturing:
+			for sample in cap_texts:
+				sample.x+=instrument_origin.x
+				sample.y+=instrument_origin.y
+		if notes_area.has_area():notes_area.position+=instrument_origin
+		if amount_area.has_area():amount_area.position+=instrument_origin
+		if tab_area.has_area():tab_area.position+=instrument_origin
+		if bar_area.has_area():bar_area.position+=instrument_origin
+		span=canvas
+		center=span*.5
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*units)
 	if lettering.active:lettering.draw(self)
 
 func _card(rect:Rect2,entry:Dictionary)->void:
