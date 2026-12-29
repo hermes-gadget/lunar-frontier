@@ -1050,6 +1050,8 @@ func _draw()->void:
 		if not _scan_notice:_prompt(headline,sub,ok,92.,true,valve)
 		elif navigating and not _scan_had_focus:
 			_prompt("No "+w.item(w.pilot.preferred).to_lower()+" returns",_scan_controls(false),ok,92.,true,valve)
+	if navigating and duration<=0. and not valve and w.actor.vault_available and not upper_caption:
+		_prompt(w.controls.hint("jump")+"   Cross conveyor","Face straight across the low span and jump",ok,92.,true)
 	if not w.freight.riding and not advancing:
 		if w.work.tool=="":
 			if navigating and not valve:_markers(focus,pin,shared)

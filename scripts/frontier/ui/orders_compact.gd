@@ -119,6 +119,16 @@ static func _line_progress(b,checks:Array,extra:float)->void:
 		x+=660.
 
 static func _guide(b,e:Dictionary)->String:
+	if e.id in ["mine/ore","make/press","goal/belt"]:
+		if e.id=="goal/belt" and e.readout=="DONE":
+			return "A frame reached storage.\nReview the shipment at Hearth or a depot."
+		var path:=Line.trace(b.w.net)
+		var fault:=Line.outage(b.w.net,path)
+		if fault:return fault.info
+		if e.id!="mine/ore" and (path.get("digger",0) or path.get("depot",0)):
+			if e.id=="make/press" and b.w.career.counts.get("stored",0)>0:
+				return "A frame reached storage.\nKeep the press supplied until the order is ready."
+			return Line.material_routes(path).info
 	match e.id:
 		"mine/ore":
 			if e.readout=="DONE":return "The miner produced its first parcel. Send iron breccia to a powered press."

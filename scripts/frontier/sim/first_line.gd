@@ -53,6 +53,27 @@ static func trace(net)->Dictionary:
 			quality=score
 	return best
 
+# Both arrows refer to the same press. A route says nothing about power,
+# items in transit, a depot receipt or the player's shipment.
+static func material_routes(path:Dictionary)->Dictionary:
+	var fed:=int(path.get("digger",0))>0
+	var routed:=int(path.get("depot",0))>0
+	if fed and routed:
+		return {"name":"Material routes linked","note":"Power uses separate leads","verb":"Tools",
+			"info":"Both routes are linked. Watch for the first frame to reach the depot.",
+			"short":"Routes linked. Watch for a frame at the depot."}
+	if fed:
+		return {"name":"Route frames to storage","note":"Press OUT to depot IN","verb":"Connect",
+			"info":"Iron feed linked. Run a belt from the press outlet to the depot input.",
+			"short":"Iron linked. Belt press OUT to depot IN."}
+	if routed:
+		return {"name":"Feed iron to the press","note":"Miner OUT to press IN","verb":"Connect",
+			"info":"Depot route linked. Run a belt from the miner outlet to the press input.",
+			"short":"Depot linked. Belt miner OUT to press IN."}
+	return {"name":"Connect the line","note":"Power leads and directional belts","verb":"Connect",
+		"info":"Connect power, then belt iron into the press and frames into the depot.",
+		"short":"Power first. Belt iron to the press and frames to storage."}
+
 # Highlight one useful connection within the actual build reach. Never
 # change the chosen target or require this layout.
 static func suggest(w:Node,kind:String,start:int,reach:float)->Dictionary:

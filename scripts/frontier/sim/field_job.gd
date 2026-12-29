@@ -200,7 +200,9 @@ static func foundations(w:Node)->Array:
 	if w.net.produced.get("ore",0)==0:
 		for m in w.net.machines.values():
 			if m.kind=="digger" and m.recipe=="ore":
-				return ["Power the iron miner",log+"   Connect the line   ·   Power lead"]
+				if m.running:return ["Mining iron",log+"   Surface miner   ·   First parcel"]
+				if m.powered:return ["Check the iron miner",log+"   Surface miner   ·   Inspect the breaker"]
+				return ["Power the iron miner",log+"   Power lead   ·   Miner breaker"]
 		if w.focus.get("item")=="ore" and w.focus.get("kind")=="seam":
 			return ["Reach the iron seam",log+"   Surface miner   ·   Inspect parts"]
 		for d in w.returns:

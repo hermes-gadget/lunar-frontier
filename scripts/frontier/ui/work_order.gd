@@ -189,7 +189,8 @@ static func populate(b)->void:
 			var state:=_line_state(w,key,path)
 			var names:={"digger":"1 iron / 9 s","press":"1 frame / 18 s","depot":"Receive frames by belt","solar":"4.6 kW peak"}
 			b.row("line/"+key,w.works.cards[key].name,names[key] if not state.count else state.status,"","Build","","",b.OKAY,{"machine":key,"state":state})
-		b.row("links","Connect the line","Power and directional belts","","Connect")
+		var routes:=FirstLine.material_routes(path)
+		b.row("links",routes.name,routes.note,"",routes.verb,"","",b.TEXT,{"routed":path.get("digger",0)!=0 or path.get("depot",0)!=0})
 		var stock:=foundations_stock(w)
 		b.row("basalt","Sintered tiles","Suit uses basalt. Press takes basalt or iron.","","Suit recipe","",stock.tiles,b.TEXT,{"done":stock.done})
 		b.row("handover","Foundations shipment","Confirm at Hearth or a depot","",stock.verb,"",stock.status,b.TEXT,{"done":stock.ready})
@@ -236,6 +237,8 @@ static func focus_job(b)->void:
 		elif w.career.outstanding().is_empty():want="orders"
 		elif w.career.counts.get("stored",0)>0:
 			want="handover" if b.rows.any(func(e):return e.id=="basalt" and e.details.get("done",false)) else "basalt"
+		elif b.rows.any(func(e):return e.id=="links" and e.details.get("routed",false)):
+			want="links"
 	for i in b.rows.size():
 		if b.rows[i].id==want:b.choose(i);break
 
@@ -622,8 +625,8 @@ static func _line(b,r:Rect2)->void:
 		b.draw_rect(Rect2(x,y,width,5.),RULE)
 		b.draw_rect(Rect2(x,y,width*entry[1]/entry[2],5.),GREEN)
 		y+=minf(r.size.y*.05,(r.size.y*.75-300.)/5.+5.)
-	var info:="Connect power, then belt iron into the press and frames into the depot."
-	if trace.get("digger",0) and not trace.get("depot",0):info="Iron feed connected. Run a belt from the press output to a depot input."
+	var routes:=FirstLine.material_routes(trace)
+	var info:String=routes.info
 	var selected:String=b.current().id
 	var shipping:bool=selected=="handover" or (made>0 and w.career.counts.get("stored",0)>0 and selected!="basalt")
 	if selected=="basalt":info="One basalt makes two tiles in your suit or press. A press can also use iron."
@@ -634,7 +637,7 @@ static func _line(b,r:Rect2)->void:
 	var remaining:=r.end.y-y-17.
 	var lines:PackedStringArray=b.wrap_text(info,23,width)
 	if lines.size()*28.>remaining:
-		var compact:="Power first. Belt iron to the press and frames to storage."
+		var compact:String=routes.short
 		if selected=="basalt":compact="Use basalt in either tool, or iron in a press."
 		elif shipping:compact="Confirm the shipment at Hearth or a depot."
 		if show_fault:compact="Use a power lead to join the separate grids." if fault.cable else fault.label

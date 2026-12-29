@@ -47,6 +47,8 @@ var _dip := 0.
 var crouched:=false
 var tucked:=false
 var pipe_contact:=0.
+var vault_available:=false
+var _rail_stall:=0.
 var line_blocked:=0.
 var overhead_cable:=false
 var _tuck_for:=0.
@@ -119,6 +121,8 @@ func resume_crouch(low:bool,tuck:=false)->void:
 	_dip=HEADROOM-(TUCK_HEIGHT if tucked else DUCK_HEIGHT if crouched else HEADROOM)
 	_tuck_for=0.
 	_line_stall=0.
+	_rail_stall=0.
+	vault_available=false
 	pipe_contact=0.
 	line_blocked=0.
 	overhead_cable=false
@@ -245,7 +249,7 @@ static func _vault_speed(height:float)->float:
 
 ## Brace against the actual side of a reachable sled rail. A second ray
 ## finds its top on grades. High spans, posts and walls stay solid.
-func _brace(heading: Vector3) -> bool:
+func _brace(heading: Vector3,probe_only:=false) -> bool:
 	var space := get_world_3d().direct_space_state
 	var knee := global_position + Vector3.UP*.58
 	var side := space.intersect_ray(PhysicsRayQueryParameters3D.create(knee,knee+heading*.87,collision_mask))
@@ -271,6 +275,7 @@ func _brace(heading: Vector3) -> bool:
 	var lip:float=top.position.y+.025
 	var height:=lip-global_position.y
 	if height>RAIL_REACH or height<.01:return false
+	if probe_only:return true
 	var kick:=_vault_speed(height)
 	var rise:float=(kick-sqrt(kick*kick-2.*GRAVITY*height))/GRAVITY
 	var gap:float=(side.position-knee).dot(across)-RADIUS-.01
@@ -428,10 +433,22 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 	var fall := -velocity.y
 	var before := position
 	move_and_slide()
+	var check_rail:=false
 	if grounded and is_on_floor() and is_on_wall() and not is_on_ceiling():
 		var pushing:=desired.length_squared()>.04 and planar.dot(desired)>0. and (position-before).dot(desired)<dt*.45*desired.length_squared()
 		if pushing and not comfortable and not crouched and not _jump_in_progress:
 			if _step_stone(desired.normalized()):velocity=planar
+			elif amount.y<-.25:check_rail=true
+	# Only offer the actual standing jump when the held direction can
+	# clear the lip. Use the same rays as takeoff, without applying a push.
+	if check_rail:
+		_rail_stall+=dt
+		if _rail_stall>=.35:
+			_rail_stall=0.
+			vault_available=_brace(desired.normalized(),true)
+	else:
+		_rail_stall=0.
+		vault_available=false
 	var tight:=false
 	if allow_duck and is_on_floor() and (is_on_wall() or is_on_ceiling()):
 		tight=_line_overhead(desired)

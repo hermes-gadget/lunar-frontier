@@ -22,16 +22,28 @@ func _init():
 		check(net.add(a+3,"solar",p+Vector3.BACK*9.,0.),"Add solar")
 		check(net.machines[a+1].recipe=="press","First press starts on frames")
 	check(Line.trace(net)=={"press":2,"digger":0,"depot":0},"No inferred connections")
+	check(Line.material_routes(Line.trace(net)).name=="Connect the line","Teach links before the first route")
 	check(net.wire(12,"belt",1,2)=="","Install iron feed")
+	var partial:=Line.material_routes(Line.trace(net))
+	check(partial.note=="Press OUT to depot IN" and "depot IN" in partial.short,"Show only the missing depot leg at both heights")
 	check(net.wire(13,"lift",6,7)=="","Separate lift")
+	net.links[12].enabled=false
+	partial=Line.material_routes(Line.trace(net))
+	check(partial.note=="Miner OUT to press IN" and "press IN" in partial.short,"An existing output needs the iron leg")
+	net.links[12].enabled=true
 	var separate:=Line.trace(net)
 	check(not (separate.digger and separate.depot),"Two separate half-lines never display as complete")
+	check(Line.material_routes(separate).verb=="Connect","Split lines still offer to connect")
 	check(net.add(9,"junction",Vector3(6.,0.,55.),0.),"Insert a splitter")
 	check(net.wire(15,"belt",5,9)=="","Start feeder")
 	check(net.wire(16,"belt",9,6)=="","Finish feeder")
 	check(Line.trace(net)=={"press":6,"digger":5,"depot":7},"Trace through splitter and lift")
+	var complete:=Line.material_routes(Line.trace(net))
+	check(complete.name=="Material routes linked" and complete.verb=="Tools","Keep routing tools available once physically linked")
+	check("linked" in complete.info and "linked" in complete.short and "Power" in complete.note,"Connected routes do not claim the grid works")
 	net.links[16].enabled=false
 	check(not Line.trace(net).depot,"Disabled link breaks continuity")
+	check(Line.material_routes(Line.trace(net)).verb=="Connect","Reopen guidance for a disconnected line")
 	net.links[16].enabled=true
 	net.links[16].filter="basalt"
 	check(not Line.trace(net).depot,"Incompatible filter breaks continuity")
