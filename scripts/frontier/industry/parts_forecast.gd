@@ -89,6 +89,21 @@ static func _return_input(item:String,rule:Dictionary,sources:Dictionary,raw:Dic
 		if part not in raw and (part not in sources or item in sources[part].inputs):return part
 	return ""
 
+# Walk only unpaid branches of the actual bill. A powered press can roll
+# wire from bars in stock, but it cannot supply bars for the first furnace.
+# Try another local process, then the suit. An explicit method always wins.
+static func _needs_plant(recipes:Dictionary,node:Dictionary,ready:Dictionary,suit:Dictionary,fixed:Dictionary,skip:Dictionary)->bool:
+	if not node.recipe:return false
+	var rule:Dictionary=recipes[node.recipe]
+	var missing:bool=rule.maker!="field" and rule.maker not in ready
+	for child:Dictionary in node.children:
+		if _needs_plant(recipes,child,ready,suit,fixed,skip):missing=true
+	if missing and node.item in suit and node.item not in fixed and rule.maker!="field":
+		skip.get_or_add(node.item,{})[rule.id]=true
+		# Reprice this ingredient before replacing its parent process.
+		return false
+	return missing
+
 static func _quote(w:Node,local:Dictionary,order:Dictionary,goals:Dictionary)->Dictionary:
 	var explicit:Dictionary=order.get("preferred",{}) if order.get("preferred") is Dictionary else {}
 	var fixed:={}
@@ -108,6 +123,7 @@ static func _quote(w:Node,local:Dictionary,order:Dictionary,goals:Dictionary)->D
 
 	var stock:Dictionary=local.forecast.duplicate()
 	for item in goals:w.net.take(stock,item,goals[item])
+	var skip:={}
 	var rejected:={}
 	var deferred:={}
 	var selected:={}
@@ -119,6 +135,7 @@ static func _quote(w:Node,local:Dictionary,order:Dictionary,goals:Dictionary)->D
 			if item in fixed:continue
 			for rule in factory[item]:
 				if rule.id in rejected or rule.id in deferred:continue
+				if item in skip and rule.id in skip[item]:continue
 				var part:=_return_input(item,rule,sources,w.net.book.RAW)
 				if part:
 					if stock.get(part,0)<rule.inputs[part]:continue
@@ -126,6 +143,25 @@ static func _quote(w:Node,local:Dictionary,order:Dictionary,goals:Dictionary)->D
 				selected[item]=rule.id
 				break
 		bill=w.net.plan_bundle(goals,w.era(),local.forecast,selected,w.sandbox,order.get("portable",false))
+		var blocked:={}
+		for maker in bill.seconds:
+			if maker=="field" or maker in local.ready:continue
+			for node:Dictionary in bill.tree.values():
+				_needs_plant(w.net.recipes,node,local.ready,suit,fixed,blocked)
+			break
+		var changed:=false
+		for item in blocked:
+			var exclusions:Dictionary=skip.get_or_add(item,{})
+			var before:=exclusions.size()
+			exclusions.merge(blocked[item])
+			if exclusions.size()>before:changed=true
+		if changed:
+			# Reprice only when a candidate was actually excluded. A
+			# default recipe may reappear when no alternatives remain.
+			# A different route can release a shared return parcel.
+			rejected.clear()
+			deferred.clear()
+			continue
 		if not bill.unavailable or not returns:break
 		# A full batch may need more than the first branch. When two
 		# methods compete for the same return, defer just one. Reconsider

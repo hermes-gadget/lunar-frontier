@@ -213,6 +213,11 @@ func _service_readings(home:int,station:int)->void:
 	if not await _activate("row/power"):return
 	if not verify(b.page=="grid" and net.machines.get(int(b.current().get("id",0)),{}).get("bus")==grid,"Orders opens this Hearth’s power forecast before Foundations"):return
 	verify(int(b.rows[0].id)==spare and b.selected>0,"The forecast selects Hearth over a nearer isolated array")
+	verify(b.powerinst._switch==1 and b.powerinst._focus_id=="p/cursor","Forecast opens the timeline at its reading, not the terminal list")
+	b.move_focus(Vector2i.RIGHT)
+	verify(b.powerinst._cursor==1,"Step through predicted generation with Right")
+	b.accept("p/sw/0")
+	verify(b.powerinst._switch==0,"The network view is still selectable")
 	b.back()
 	verify(b.page=="desk" and b.current().id=="power","Back restores the connected power row")
 	if not verify(net.water_split(hose,0),"Close an installed valve"):return
@@ -228,6 +233,7 @@ func _service_readings(home:int,station:int)->void:
 	verify(b.current().id=="power" and b.current().verb=="Forecast" and "Ridge shadow" in b.current().note,"The power reading explains the shaded circuit")
 	b.accept()
 	verify(b.page=="grid" and net.machines.get(int(b.current().get("id",0)),{}).get("bus")==grid,"Life support opens the same circuit forecast")
+	verify(b.powerinst._switch==1 and b.powerinst._focus_id=="p/cursor" and b.powerinst._cursor==0,"Reopening Forecast from Life support restores the timeline at Now")
 	b.close()
 	cabin.kw=6.
 	net.grid.evaluate(net,.5,1.)

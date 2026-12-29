@@ -810,8 +810,8 @@ func _orders()->void:
 						continue
 					var advice:="Hearth is your private cabin. Attach Crew quarters C02 to the rear collar or furnish a Living module with a Berth and Galley table. Leave a clear path to both."
 					if goal.topic=="watch":advice="The watch starts when Inez arrives. Maintain power and breathing air at Hearth and in the crew rooms. An interruption resets the clock."
-					if w.career.era==4:advice="Connect Research wing W03 or furnish a Living module or Control room. Supply air and power. Keep a clear path to Inez’s quarters and Hearth."
-					if w.career.era==5:advice="Connect the Recovery cot to the same Hearth as the other crew rooms. Power two survey masts at least 120 m apart."
+					if w.career.era==4:advice="At Sam’s Hearth, connect Research wing W03 or fit a bench and crop rack. Include a berth and galley. Keep Inez’s district supplied."
+					if w.career.era==5:advice="Connect a Recovery cot, berth and galley to Noor’s Hearth. Power two survey masts at least 120 m apart."
 					if w.career.era>5:advice="Supply kits, air and power at each posting. Keep the lab, crops, clinic, berth and galley accessible. An interruption resets the clock."
 					var watch:bool=goal.topic=="watch"
 					var fault:Dictionary=goal.get("fault",{})
@@ -889,8 +889,8 @@ func _crew()->void:
 	var state_lab:="READY" if lab else "OPEN" if w.era()>=4 else "ERA 05"
 	if not CrewSupport.row(self,"workshop",w.works.cards.workshop.name,"Sam   /   Prefabricated laboratory"):
 		row("design/workshop","Research wing W03","Sam   /   Prefabricated laboratory","Analysis bench and Cultivation rack included. Extend the line from Hearth or C02. Leave room for both collars. Supply the new volume with air and power.","Plan parts","",state_lab,OKAY if lab else TEXT)
-	row("biosystems","Furnish a laboratory","Living module  +  Analysis bench  +  Cultivation rack","Sam needs a clear aisle to both stations from Inez’s quarters and Hearth. This plan includes a new Living module. To reuse a Living module or Control room, price the missing pieces below.","Plan all three","",state_lab,OKAY if lab else TEXT)
-	row("infirmary","Furnish a recovery room","Living module  +  Recovery cot","Noor needs a reachable Recovery cot and two powered survey masts. This plan covers the room and cot. Price a mast below. With space in a Living module or Control room, plan the cot alone.","Plan both","","READY" if facility.has("clinic") else "OPEN" if w.era()>=5 else "ERA 06",OKAY if facility.has("clinic") else TEXT)
+	row("biosystems","Furnish a laboratory","Living module  +  Analysis bench  +  Cultivation rack","Sam’s Hearth needs a berth, galley and a clear path to both stations. Inez can live elsewhere. This plan includes a Living module. To reuse a room, price the fittings below.","Plan all three","",state_lab,OKAY if lab else TEXT)
+	row("infirmary","Furnish a recovery room","Living module  +  Recovery cot","Noor needs a berth, galley and Recovery cot at one Hearth. Power two survey masts. This plan covers the room and cot. For an existing room, plan the cot alone.","Plan both","","READY" if facility.has("clinic") else "OPEN" if w.era()>=5 else "ERA 06",OKAY if facility.has("clinic") else TEXT)
 	for key in ["bunk","mess","greenhouse","lab","clinic"]:
 		var ready:bool=key in facility
 		var job:String={"bunk":"Inez   /   Engineering","mess":"Inez   /   Engineering","greenhouse":"Sam   /   Biosystems","lab":"Sam   /   Biosystems","clinic":"Noor   /   Flight"}[key]

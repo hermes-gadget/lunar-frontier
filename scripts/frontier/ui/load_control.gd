@@ -35,7 +35,7 @@ static func populate(b,id:int)->void:
 	b.row("heat","Heat guard","Rest at %d °C    /    Resume at %d °C"%[int(Rules.WARM),int(Rules.COOL)],thermal,"Turn off" if watch else "Turn on","","ON" if watch else "OFF",b.OKAY if watch else b.TEXT)
 	b.row("forecast","Power outlook","Check the whole circuit","Inspect supply, demand and stored energy across this grid.","Inspect grid")
 
-static func forecast(b,id:int)->void:
+static func forecast(b,id:int,timeline:=false)->void:
 	var target:int=b.w.net.machines.get(id,{}).get("bus",-1)
 	b.child("grid")
 	# The machine's own terminal first; another terminal on the same bus only
@@ -47,11 +47,12 @@ static func forecast(b,id:int)->void:
 			if not pass_own and b.w.net.machines.get(uid,{}).get("bus",0)!=target:continue
 			b.selected=i
 			b._reveal()
-			# From an individual machine, start with the grid's equipment
-			# action in focus. It stays visible in both instrument layouts.
+			# Keep “Inspect grid” on equipment. “Forecast” leads to the
+			# same time cursor in both compact and wide instruments.
 			b.powerinst._record(b)
-			b.powerinst._focus_id="p/terminals"
-			b.powerinst._focus=maxi(0,b.powerinst._stops.find("p/terminals"))
+			b.powerinst._switch=1 if timeline else 0
+			b.powerinst._focus_id="p/cursor" if timeline else "p/terminals"
+			b.powerinst._focus=maxi(0,b.powerinst._stops.find(b.powerinst._focus_id))
 			return
 
 static func invoke(b,key:String,id:int)->void:

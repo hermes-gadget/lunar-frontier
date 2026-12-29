@@ -54,6 +54,56 @@ class Keys:
             time.sleep(.09)
 
 
+def menu_open(frame):
+    if sum(min(frame[i:i+3]) > 170 and (i // 3) % 96 > 39
+           for i in range(0, len(frame), 3)) > 820:
+        return True
+    # Craft has no orange batch action when nothing is due. An empty
+    # workbench fills more than three quarters of the display. An occupied
+    # one has a smaller panel and a bright action in the lower right.
+    pixels = list(zip(frame[0::3], frame[1::3], frame[2::3]))
+    panel = sum(17 < r < 42 and 25 < g < 49 and 27 < b < 53 and b > g > r + 4
+                for r, g, b in pixels)
+    action = sum(r > 205 and 83 < g < 178 and b < 105
+                 for i, (r, g, b) in enumerate(pixels) if i % 96 > 68 and i // 96 > 38)
+    return panel > 3950 or (panel > 2400 and action > 8)
+
+
+def atlas_open(frame):
+    # The atlas has an ivory header and orange map symbol. A field scan
+    # changing the compass can never stand in for the actual map.
+    pixels = list(zip(frame[0::3], frame[1::3], frame[2::3]))
+    top = pixels[96:480]
+    icon = sum(r > 190 and 75 < g < 183 and b < 120
+               for i, (r, g, b) in enumerate(top) if 0 < i % 96 < 5)
+    return icon >= 6 and sum(min(rgb) > 170 for rgb in top) > 110
+
+
+def save_from_window(save, actions, wait_for, after=0):
+    # A repeated F5 during loading can finish just after the previous poll.
+    # In particular, never accept that preflight write as a free-play save.
+    def stamp():
+        try:
+            stat = save.stat()
+        except FileNotFoundError:
+            return 0
+        return stat.st_mtime_ns if stat.st_size > 48 else 0
+
+    boundary = max(after, stamp())
+    confirmed = 0
+
+    def fresh():
+        nonlocal confirmed
+        confirmed = stamp()
+        if confirmed > boundary:
+            return True
+        actions("F5", delay=1.25)
+        return False
+
+    wait_for(fresh, "quick-save", 360)
+    return confirmed
+
+
 def play(launcher, out, mode="eva", compatibility=False):
     # Only ever called from our own disposable Xvfb.
     data = out / "data"
@@ -77,19 +127,7 @@ def play(launcher, out, mode="eva", compatibility=False):
         return sample
 
     def in_menu():
-        frame = picture()
-        if sum(min(frame[i:i+3]) > 170 and (i // 3) % 96 > 39
-               for i in range(0, len(frame), 3)) > 820:
-            return True
-        # Craft covers the screen with a dark workbench and a bright action.
-        # The visor also uses graphite. Require both a broad continuous panel
-        # and the action in the lower right before accepting the bench.
-        pixels = list(zip(frame[0::3], frame[1::3], frame[2::3]))
-        panel = sum(17 < r < 42 and 25 < g < 49 and 27 < b < 53 and b > g > r + 4
-                    for r, g, b in pixels)
-        action = sum(r > 205 and 83 < g < 178 and b < 105
-                     for i, (r, g, b) in enumerate(pixels) if i % 96 > 68 and i // 96 > 38)
-        return panel > 2400 and action > 8
+        return menu_open(picture())
 
     def shot(tag):
         target = out / f"{tag}.png"
@@ -125,8 +163,8 @@ def play(launcher, out, mode="eva", compatibility=False):
         shot("authorise")
         prior = {p: p.stat().st_mtime_ns for p in save.parent.glob("auto*.lfc")}
         actions("Return")
-        shot("commit")
         wait_for(lambda: not in_menu(), "commit", 55)
+        shot("commit")
         frame, next_view = 0, time.monotonic() + 7.
 
         def handover():
@@ -138,28 +176,21 @@ def play(launcher, out, mode="eva", compatibility=False):
             return any(p.stat().st_mtime_ns > prior.get(p, 0) for p in save.parent.glob("auto*.lfc"))
 
         wait_for(handover, "third-flight", 2000)
-        time.sleep(2.)
-        shot("free-play")
+        shot("handover")
 
     def inspect():
         actions("g", delay=4.)
         shot("scanner")
         for key, screen in [("m", "map"), ("i", "pack"), ("c", "fabricator"), ("b", "build")]:
             actions(key, delay=3. if key == "m" else .75)
-            if key != "m":
-                wait_for(in_menu, screen, 55)
+            active = (lambda: atlas_open(picture())) if key == "m" else in_menu
+            wait_for(active, screen, 55)
             shot(screen)
             actions("Escape", delay=1.5)
-            wait_for(lambda: not in_menu(), "leave-" + screen, 55)
+            wait_for(lambda: not active(), "leave-" + screen, 55)
 
     def save_game(after=0):
-        def fresh():
-            if save.exists() and save.stat().st_mtime_ns > after and save.stat().st_size > 48:
-                return True
-            actions("F5", delay=1.25)
-            return False
-        wait_for(fresh, "quick-save", 360)
-        return save.stat().st_mtime_ns
+        return save_from_window(save, actions, wait_for, after)
 
     for resume in (False, True):
         prefix = "second-" if resume else ""
@@ -183,6 +214,9 @@ def play(launcher, out, mode="eva", compatibility=False):
                     else:
                         inspect()
                 save_game(current)
+                if mode == "departure" and not resume:
+                    time.sleep(2.)
+                    shot("free-play")
             else:
                 actions("Return")
                 shot("mode")

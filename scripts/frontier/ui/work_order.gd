@@ -687,7 +687,22 @@ static func draw(b)->void:
 		var available:float=span-(name_x-left)-(192.+b.measure(e.readout,25,b.strong) if e.readout!="" else 184.)
 		var compact:=line.size.y<62.
 		var hide_note:bool=line.size.y<51. or e.note==""
-		var name_y:=point.y if hide_note else point.y-(12. if compact else 15.)
+		# When larger text reflows the order into shorter rows, spend
+		# the available height on lettering before shrinking it.
+		var large:bool=b.interface_scale>1. and compact
+		var title_px:=23 if compact else 28
+		var note_px:=19 if compact else 22
+		var half_gap:=12. if compact else 15.
+		if large:
+			if hide_note:title_px=28
+			elif line.size.y>=57.:
+				title_px=27
+				note_px=22
+				half_gap=13.5
+			else:
+				title_px=25
+				note_px=20
+		var name_y:=point.y if hide_note else point.y-half_gap
 		var row_title:String=e.name
 		if hide_note and Job.opening(w) and not Job.preparing(w):
 			# These service rows share the same narrow pitch at maximum scale.
@@ -705,8 +720,8 @@ static func draw(b)->void:
 				"proof":
 					if e.name=="Waiting for service" or e.name=="Bank test paused":
 						row_title=e.note if b.measure(e.note,19,b.strong)<=available else e.name
-		D.fit(b,Vector2(name_x,name_y),row_title,23 if compact else 28,available,PAPER,b.strong)
-		if not hide_note:D.fit(b,Vector2(name_x,point.y+(12. if compact else 16.)),e.note,19 if compact else 22,available,Color("c3d2d1"))
+		D.fit(b,Vector2(name_x,name_y),row_title,title_px,available,PAPER,b.strong)
+		if not hide_note:D.fit(b,Vector2(name_x,point.y+(half_gap if compact else 16.)),e.note,note_px,available,Color("c3d2d1"))
 		var complete:bool=e.details.get("done",false) or e.details.get("state",{}).get("running",0)>0
 		b.copy(Vector2(readout_x,point.y),e.readout,25,MINT if complete else PAPER,b.strong,1.)
 		var height:=minf(52.,line.size.y-6.)

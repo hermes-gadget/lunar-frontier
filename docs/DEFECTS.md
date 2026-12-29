@@ -4,6 +4,9 @@
 
 | Area | Observed issue | Verification |
 |---|---|---|
+| First workshop | A working press could suggest making aluminium in the very furnace under construction. A cable could also call for an unbuilt Precision cell. | Compare the bill with and without enough bars, the same parts due elsewhere, locally available processes and a deliberate method override in `forecast_parts`. |
+| Forecast | At small sizes, Forecast opened the equipment view without a graph or a sunlight estimate. | Use both power rows, step the timeline and switch back to the network. Check range and view separately at 100% and 125% with a shaded solar circuit. |
+| Native diagnostics | A second quicksave could be mistaken for the requested postflight save. Craft with no work due could be missed. | The test driver records the latest timestamp before pressing F5. Keep flight handover and free play as distinct captures. Check the actual archived colony after a cold launch. |
 | First circuit | A linked cabin in shadow still suggested connecting the same wire. The ramp pin could report arrival from behind a rail. | Check Orders and Life support against the circuit forecast, including zero light and a discharged bank. Check that the ramp bearing persists until the approach is usable. |
 | Instrumented benchmark | At 960 × 540 the benchmark strip could overlap the construction objective. | `profiling/record` checks the strip against scaled visor bounds. Compare a Low construction capture with High. |
 | Valve survey | A fresh Craft scan looked unanswered when a player faced the valve. Captions could also cover the only spare space. | The new contact appears beside the instruments, or just above the coupling control during a long transmission. The map pin stays separate. Check `exposure_ui` at compact size. |

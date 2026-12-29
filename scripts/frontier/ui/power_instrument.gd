@@ -289,6 +289,16 @@ func _chip_ink(name:String)->Color:
 	if name.begins_with("Automatic pause"):return GOLD
 	return RUN
 
+# Use the measured horizon of this circuit, including shade that lasts
+# longer than the visible six minutes. An exposed panel is not a promise
+# of enough power to restart the loads.
+static func _sun_window(w:Node,rec:Dictionary)->String:
+	if rec.s.diagnosis.supply.reason!="Ridge shadow":return ""
+	var report:Dictionary=w.daylight.forecast(w,rec.anchor)
+	if report.is_empty() or report.lit*2>=report.panels:return ""
+	if report.stable<0.:return "No sustained Sun this cycle"
+	return "Sustained Sun in "+w.daylight.time_text(report.stable)
+
 func _status(w:Node,rec:Dictionary)->Array:
 	var s:Dictionary=rec.s
 	var bus:Dictionary=rec.bus
@@ -297,7 +307,10 @@ func _status(w:Node,rec:Dictionary)->Array:
 		var hint:String=str(d.action)
 		if str(d.note)!="":hint+="  ·  "+str(d.note)
 		var supply:Dictionary=d.supply
-		return ["%s   ·   %.2f kW rated   ·   "%[supply.reason,supply.peak]+str(d.shed),hint,FAULT]
+		var reason:String=supply.reason
+		var window:=_sun_window(w,rec)
+		if window!="":reason+="   ·   "+window
+		return ["%s   ·   %.2f kW rated   ·   "%[reason,supply.peak]+str(d.shed),hint,FAULT]
 	if s.shortfall>=0:
 		var t0:float=float(s.shortfall)
 		var t1:float=float(s.recovery) if s.recovery>=0 else float(s.span)
@@ -460,10 +473,20 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
 	D.fit(b,Vector2(R-240.,74.),_chip(w,rec),36,600.,_chip_ink(_chip(w,rec)),b.strong,1.,28.)
 	# Row 2 y160–270: horizon tabs + view switches, 110 U high.
-	var sw_items:Array=[["tab/0","Next 6 minutes",400.],["tab/1","Full cycle",300.],["p/sw/0","Network",300.],["p/sw/1","Timeline",300.]]
+	# At 960×540, layout stops growing once it reaches the minimum
+	# canvas size. Enlarge readings within their own reserved space.
+	var scale:=clampf(float(b.interface_scale),1.,1.25)
+	var sw_items:Array=[["tab/0","Next 6 minutes",406.],["tab/1","Full cycle",312.],["p/sw/0","Network",316.],["p/sw/1","Timeline",316.]]
 	var sx:=L
 	for it in sw_items:
 		var id:String=str(it[0])
+		if id=="tab/0" or id=="p/sw/0":
+			if id=="p/sw/0":
+				b.draw_rect(Rect2(sx+12.,176.,2.,78.),EDGE)
+				sx+=58.
+			var group:="Range" if id=="tab/0" else "View"
+			D.fit(b,Vector2(sx,215.),group,roundi(32.*scale),166.,SECOND,b.strong)
+			sx+=180.
 		var box:=Rect2(sx,160.,float(it[2]),110.)
 		b.area(box,id)
 		_rects[id]=box
@@ -472,11 +495,15 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 			b.draw_rect(box,LIFTED)
 			b.draw_rect(Rect2(box.position.x,box.end.y-5.,box.size.x,5.),ORANGE)
 		elif b.hovered==id:b.draw_rect(box,Color(EDGE,.7))
-		D.fit(b,box.get_center(),str(it[1]),40,float(it[2])-24.,CERAMIC if on else SECOND,b.strong,.5,32.)
+		D.fit(b,box.get_center(),str(it[1]),roundi(40.*scale),float(it[2])-24.,CERAMIC if on else SECOND,b.strong,.5,32.)
 		sx+=float(it[2])+20.
 	# Row 3 y290–455: canonical totals (two readable lines).
 	D.fit(b,Vector2(L,330.),_canonical(w,rec).rsplit("  ·  ",true,1)[0],40,R-L,TEXT,b.strong,0.,28.)
-	D.fit(b,Vector2(L,392.),"Reserve %.0f%%  ·  %s"%[s_pct(rec), _reserve_phrase(w,rec)],36,R-L,SECOND, null,0.,28.)
+	var reserve:="Reserve %.0f%%  ·  %s"%[s_pct(rec),_reserve_phrase(w,rec)]
+	if bus.shed:
+		var window:=_sun_window(w,rec)
+		if window!="":reserve+="  ·  "+window
+	D.fit(b,Vector2(L,392.),reserve,roundi(36.*scale),R-L,SECOND,null,0.,28.)
 	var path:=_path_edges(w,bus,_sel)
 	if path.ok:
 		_route(b,w,Rect2(L,418.,R-L,126.),path,true)
@@ -488,7 +515,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 	else:
 		var hint:="Select a load to trace its supply"
 		if bus.shed:hint=rec.s.diagnosis.supply.reason+"   ·   "+rec.s.diagnosis.shed
-		D.fit(b,Vector2(L,478.),hint,38,R-L,SECOND,b.strong)
+		D.fit(b,Vector2(L,478.),hint,roundi(38.*scale),R-L,SECOND,b.strong)
 	# Instrument y600–930.
 	if _switch==0:
 		var tracks:=_tracks(w,bus)
@@ -574,7 +601,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		var ci:=clampi(_cursor,0,maxi(0,_samples_count(s)-1))
 		var stamp:=_sample_time(ci) if ci==0 else "Forecast "+_sample_time(ci)
 		var values:="%s  ·  gen %.2f kW  ·  gross %.2f kW  ·  reserve %.2f kWh"%[stamp,s.generation[ci],s.demand[ci],s.reserve[ci]]
-		D.fit(b,Vector2(L,880.),values,34,R-L,SECOND,b.strong,0.,28.)
+		D.fit(b,Vector2(L,880.),values,roundi(34.*scale),R-L,SECOND,b.strong,0.,28.)
 	# Actions y940–1050: Change grid, Terminals, Timeline table.
 	var acts:Array=[["p/change","Change grid",600.],["p/terminals","Terminals (%d)"%bus.members.size(),600.],["p/table","Timeline table",600.]]
 	var ax:=L
@@ -585,7 +612,7 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		var hot2:bool=b.hovered==str(it[0])
 		b.draw_rect(box,LIFTED if hot2 else DEEP)
 		b.draw_rect(box,Color(EDGE,.9) if not hot2 else FOCUS,false,1.6)
-		D.fit(b,box.get_center(),str(it[1]),40,float(it[2])-24.,TEXT if hot2 else SECOND,b.strong,.5,32.)
+		D.fit(b,box.get_center(),str(it[1]),roundi(40.*scale),float(it[2])-24.,TEXT if hot2 else SECOND,b.strong,.5,32.)
 		ax+=float(it[2])+20.
 	# Compact columns paint one node or member each. Traverse precisely the
 	# controls the player can see, never the items on a hidden branch.

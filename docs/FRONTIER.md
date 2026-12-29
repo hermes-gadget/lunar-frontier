@@ -197,6 +197,8 @@ Orders shows tiles held in your pack. Within 13 m of Hearth or a construction de
 
 ## Work through ridge shadow
 
+Select **Power leads → Forecast** in Orders or **Power input → Forecast** in Life support. The timeline starts at the last measured dispatch. Press Left or Right to step through predictions, or drag across the graph. **Range** changes how far ahead to look. On small displays use **View** to switch between the timeline and the connected equipment. During a ridge outage, the estimate for sustained sunlight uses the entire solar cycle. Compare the green generation line with the dashed demand line before relying on that window.
+
 Look for **Shift clock** in Foundations, at Hearth or under **Orders → Tools**. A ridge-shadow warning in Foundations opens the affected grid. Otherwise the clock shows the nearest array. Compare sunlight (gold) and shade (blue) with the solar event in red. Times run from now to the selected interval. The vertical marker shows an expected early stop. A change in load or air supply can interrupt you sooner.
 
 **Start shift** pauses on a ridge warning. Choose **Grid watch** on the same row to keep working through safe shade. For each affected circuit it projects six minutes using the present load, stored fuel, cable limits, heat and reserve discharge rates. It checks again during prolonged shade. If the outlook fails, a load will drop or a machine will trip, the clock stops. A solar alert, low oxygen or loss of power can still wake you. Press Interact to leave early. You can also use Grid watch while waiting for an order or steady sunlight.
@@ -367,6 +369,8 @@ Choose **Track on visor** to watch the finished parts accumulate. Open the pinne
 If you already have a supply of wire and plate, put it in reach of the machines. The planner counts supplies in your pack even when a conveyor cannot reach them. Choose **Use field recipes** on the bill to compare the portable fabricator's costs. Track the revised bill to keep that choice.
 
 ## Put a workshop to work
+
+When you price your first Vacuum furnace, check the wire in the material list. A powered press can use aluminium that you already have. If the only way to make the missing bars would require the furnace you are building, the planner looks for a working local process or a suit recipe. The same rule applies to cable for your first Precision cell. An explicit choice in **Compare methods** takes priority. Return to automatic selection to let the planner reconsider the available machines.
 
 Use **Trace inputs** to see what the current run still needs. **In buffer** means that part is ready at the machine. **In batch** means the machine has already taken it, even during a power cut. **Partial** means a delivery is coming and you still need more. An ingredient already in the machine stays on its own page without an incoming route. Choose **Locations** to check future supplies. When you still need a delivery, follow the incoming path and use **Mark on visor** to locate its source or blockage.
 

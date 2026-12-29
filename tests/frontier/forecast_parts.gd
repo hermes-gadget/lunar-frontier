@@ -90,6 +90,60 @@ func recovery()->void:
 	verify(Planning.plan(w,local,{"portable":true},kits).runs.get("field_filter")==2,"Field priority still wins over stocked recovery")
 	verify(current()==before and local.forecast=={"spent_kit":4},"Pricing never spends local or forecast stock")
 
+func first_industry()->void:
+	var era:int=w.career.era
+	var sandbox:bool=w.sandbox
+	w.career.era=2
+	w.sandbox=false
+	var local:={"ready":{"press":true},"forecast":{}}
+	var home:={"design":"smelter"}
+	var payment:Dictionary=works.target_items(home)
+	var before:=current()
+	var furnace:=Planning.plan(w,local,home,payment)
+	print("SHOP furnace ",furnace.runs," needs ",furnace.missing)
+	verify(furnace.runs=={"press":3,"tiles":2,"field_wire":1} and furnace.missing=={"ore":9},"Build the first furnace without using a furnace")
+	verify(Planning.methods(w,local,home).get("wire")=="field_wire","Comparison and furnace bill agree")
+	var forced:=Planning.plan(w,local,Planning.configure(home,"wire","wire"),payment)
+	verify(forced.runs.get("wire")==1 and forced.runs.has("alloy"),"Preserve an explicit future wire line")
+	var local_only:=Planning.plan(w,local,{"portable":true},payment)
+	verify(local_only.runs=={"field_frame":3,"field_tiles":2,"field_wire":1},"Field priority still prices everything by hand")
+	for item in ["fasteners","pin","mesh","rope","tube"]:
+		var path:=Planning.plan(w,local,{}, {item:1})
+		print("SHOP ",item," ",path.runs," needs ",path.missing)
+		if item=="tube":
+			verify(path.runs.has("steel") and path.runs.has("tube"),"An industrial-only steel part retains the furnace step")
+		elif item in ["fasteners","pin"]:
+			verify(path.runs.has("method_pressed_section") and path.runs.get(item)==1 and not path.runs.has("steel"),"Use a working local plate die for "+item)
+			var by_hand:=Planning.plan(w,local,Planning.configure({},"plate","field_plate"),{item:1})
+			verify(by_hand.runs.get("field_plate")==1 and by_hand.runs.get(item)==1 and by_hand.missing=={"ore":1},"Keep a manually chosen plate for "+item)
+		else:
+			verify(path.runs.get("field_wire")==1 and path.runs.get(item)==1 and path.missing=={"ore":1},"Keep the press working on "+item)
+	local.forecast={"alloy":1}
+	var buffered:=Planning.plan(w,local,home,payment)
+	verify(buffered.used=={"alloy":1} and buffered.runs.get("wire")==1,"Stocked aluminium keeps the powered press useful")
+	var combined:=Planning.plan(w,local,{},{"alloy":1,"wire":3})
+	verify(combined.used=={"alloy":1} and combined.runs=={"field_wire":1},"Aluminium due for handover cannot fund the next wire run")
+	var partial:=Planning.plan(w,local,{},{"wire":6})
+	verify(partial.runs=={"field_wire":2} and not partial.used,"One bar does not fund two industrial batches")
+	var cell:={"design":"assembler"}
+	var cost:Dictionary=works.target_items(cell)
+	local.forecast={}
+	var start:=Planning.plan(w,local,cell,cost)
+	print("SHOP first cell ",start.runs," needs ",start.missing)
+	verify(start.runs=={"press":3,"method_glass_anneal":1,"shard":1,"field_wire":1,"field_cable":1},"Resolve the cable subassembly down to the wire")
+	local.ready.smelter=true
+	var supplied:=Planning.plan(w,local,cell,cost)
+	print("SHOP pre-cell ",supplied.runs," needs ",supplied.missing)
+	verify(supplied.runs.get("field_cable")==1 and supplied.runs.get("wire")==1 and supplied.runs.get("glass")==1 and not supplied.runs.has("harness"),"Build the first precision cell without a precision cell")
+	verify(supplied.missing=={"ore":8,"basalt":1,"silica":1},"Preserve the working lines for the precision cell")
+	verify(Planning.methods(w,local,cell).get("cable")=="field_cable","Offer the same method in the comparison")
+	local.ready.assembler=true
+	var mature:=Planning.plan(w,local,cell,cost)
+	verify(mature.runs.has("cable") and not mature.runs.has("field_cable"),"Once the cell works the factory route returns")
+	verify(current()==before and local.forecast=={},"Method selection never spends components")
+	w.sandbox=sandbox
+	w.career.era=era
+
 func fluids()->void:
 	var local:={"ready":{"chemical":true},"forecast":{}}
 	var order:={"shipment":3}
@@ -123,6 +177,7 @@ func exercise()->void:
 	works=w.works
 	w.pilot.load_limit=600.
 	account()
+	first_industry()
 	recovery()
 	fluids()
 	finish()

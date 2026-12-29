@@ -65,7 +65,7 @@ static func forecast(b,id:int,bus:int)->void:
 	if not bus or net.machines.get(id,{}).get("bus",0)!=bus or net.grid._revision!=net.revision:
 		b.tip("Grid changed   ·   Check the reading")
 		return
-	Loads.forecast(b,id)
+	Loads.forecast(b,id,true)
 
 static func hose_state(w:Node,line:Dictionary)->String:
 	if not line.enabled:return "Hose disabled"
