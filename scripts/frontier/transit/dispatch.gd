@@ -774,6 +774,14 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 			unload(line,v)
 			return
 		if not v.load and v.has("return_order") and _collect_return(line,v):return
+		# The far district can close while the return is being secured or
+		# waiting for a signal. Keep its paid load and destination reserved.
+		# Empty vehicles and recalled outbound cargo still travel home.
+		if v.has("return_item") and w.get("districts"):
+			var hold:String=w.districts.hold(line.b)
+			if hold!="":
+				v.status=hold
+				return
 		_departure(line,v,true)
 		return
 	# Cargo booked at the far stop still belongs at home after a pause,

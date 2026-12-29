@@ -192,6 +192,35 @@ func _shelter()->void:
 	expect(not d._reservations(),"No stale freight claims after delivery")
 
 
+func _secured_refuge(kind:String)->void:
+	_yard(kind,"wire",160.)
+	expect(d.set_return(service,"ice")=="" and d.set_policy(service,{"home_store":3})=="","Set a dedicated receiver for the return")
+	w.net.deposit(3,"wire",3)
+	w.net.deposit(4,"ice",4)
+	if not _until("away",true):return
+	var v:Dictionary=d.fleet[car]
+	expect(v.timer>0. and v.load==4 and v.dropoff==3 and d.delivered=={"wire":3},"Close after pickup, while return cargo is secured")
+	var charge:=float(v.get("battery_kj",0.))
+	w.closed=[2]
+	_tick(70)
+	expect(v.mode=="away" and v.status=="Refuge" and v.load==4,"%s must not dispatch the paid return during refuge · %s / %s / %d aboard"%[kind,v.mode,v.status,v.load])
+	expect(is_equal_approx(charge,float(v.get("battery_kj",0.))),"Held return spends no departure charge")
+	expect(d._reservations()=={3:{"ice":4}} and d.stock(2,"ice")==0,"One paid claim remains until departure")
+	if v.mode!="away":return
+	_save()
+	v=d.fleet[car]
+	_tick(20)
+	expect(v.mode=="away" and v.status=="Refuge" and d._reservations()=={3:{"ice":4}},"Reload keeps the hold and one claim")
+	w.closed.clear()
+	if not _until("return",true):return
+	w.closed=[1,2]
+	if not _until("home",true):return
+	_tick(35)
+	expect(d.delivered=={"wire":3,"ice":4} and d._reservations().is_empty() and d.stock(1,"ice")==4,"Arrivals and unloading stay live with both yards shut")
+	_save()
+	_tick(30)
+	expect(d.delivered=={"wire":3,"ice":4} and d.lines[service].get("return_runs")==1,"No duplicate receipt on restart")
+
 func _controls()->void:
 	_yard("terminal","wire",120.)
 	var review:=preload("res://scripts/frontier/ui/ledger.gd").new()
@@ -230,6 +259,8 @@ func _run():
 	_against_belt()
 	_priority()
 	_shelter()
+	_secured_refuge("terminal")
+	_secured_refuge("station")
 	_controls()
 	w.free()
 	print("Freight schedules and claims   ",checks," checks   ",faults," failures")
