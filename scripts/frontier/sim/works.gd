@@ -54,6 +54,7 @@ func restore(s:Dictionary)->void:
 	timers=s.timers
 	templates=s.templates
 	plans=s.get("plans",{}).duplicate(true)
+	for plan in plans.values():_design.recover_fittings(plan)
 	next_plan=s.get("next_plan",1)
 	_drawings.clear()
 	revision+=1
@@ -417,6 +418,7 @@ func _validate_layout(parts:Array,remote:int)->String:
 	var waiting:=[]
 	for piece in parts:
 		if piece.kind not in cards or not piece.pos.is_finite():return "Choose a valid design"
+		if not Design.valid_fittings(piece):return Design.FITTINGS_ERROR
 		if remote and piece.pos.distance_to(sites[remote].pos)>Relay.REACH:
 			return "Keep the entire design within 36 m of the mast"
 		if parts.size()>1 and (piece.kind in w.freight.cards or piece.kind in w.port.cards):
@@ -496,7 +498,7 @@ func _install(piece:Dictionary)->int:
 		assert(issue=="","A verified station diverged from its preview")
 		# A batch belongs to the new machine's queue, never the blueprint.
 		p.erase("start_runs")
-		for field in ["power_floor","heat_watch","pace"]:p.erase(field)
+		for field in ["power_floor","heat_watch","pace","jacket_enabled","sieve_enabled"]:p.erase(field)
 	elif w.freight.cards.has(kind):w.freight.install(p)
 	elif w.port.cards.has(kind):w.port.install(p)
 	if COMMISSION.has(kind):
@@ -842,6 +844,8 @@ func copy_preview(ids:Array,result:Dictionary)->String:
 			var m:Dictionary=w.net.machines[id]
 			copy.recipe=m.recipe
 			copy.priority=m.priority
+			if m.has("jacket"):copy.jacket_enabled=m.jacket.enabled
+			if m.has("sieve"):copy.sieve_enabled=m.sieve
 			if m.recipe!="" and m.pace!=100:copy.pace=m.pace
 			if m.has("power_floor"):
 				copy.power_floor=m.power_floor
@@ -898,6 +902,7 @@ func anchor_at(index:int,at:Vector3,yaw:int,fine:bool)->Vector3:
 func stamp(index:int,pos:Vector3,yaw:int)->Dictionary:
 	var out:Dictionary=templates[index].duplicate(true)
 	Service.attach(w,out)
+	_design.recover_fittings(out)
 	for p in out.parts:
 		p.pos=pos+w.hab.turn(p.pos,yaw)
 		p.yaw=posmod(p.yaw+yaw,4)

@@ -72,7 +72,7 @@ static func valid(state:Dictionary)->bool:
 func snapshot()->Dictionary:
 	return {"homes":homes.duplicate(true),"suspended":_suspended_sites.duplicate(),"assignments":assignments.duplicate(),"roster":roster.duplicate(),"transit":transit.duplicate(true)}
 
-func restore(state:Dictionary)->void:
+func restore(state:Dictionary,mount_crew:=false)->void:
 	var d:Dictionary=state.get("districts",{})
 	homes=d.get("homes",{}).duplicate(true)
 	assignments=d.get("assignments",{}).duplicate()
@@ -85,6 +85,9 @@ func restore(state:Dictionary)->void:
 	_last_hold.clear()
 	_emergency.clear()
 	_review=0.
+	# A fresh scene needs travel orders before its first crew poses and
+	# headcount. Mounting also repairs missing rooms before legacy postings.
+	if mount_crew:w.crew.restore(state.crew)
 	# A 2.1 save may start with residents already at work in another room.
 	for i:int in w.crew.staff.size():
 		if roster.has(i):continue
@@ -227,6 +230,9 @@ func move_person(i:int,to:int)->String:
 	if hold!="":return hold
 	# A dispatched specialist clears the pressure deck before the shuttle
 	# starts travelling. No crew benefit applies while between homes.
+	# A new destination can have no equipment postings. Register its
+	# supply ledger before the travel order itself becomes saveable.
+	_entry(to)
 	var distance:float=w.hab.pieces[origin].pos.distance_to(w.hab.pieces[to].pos)
 	transit[i]={"to":to,"left":ceilf(30.+distance/12.),"departed":false}
 	w.career.stable=0.
@@ -249,7 +255,7 @@ func passage(i:int,dt:float)->bool:
 		w.report(w.crew.NAMES[i]+" in transit",name(leg.to))
 	leg.left=maxf(0.,leg.left-dt)
 	if leg.left>0. or not w.hab.working(leg.to):return true
-	roster[i]=leg.to
+	admit(i,leg.to)
 	p.room=leg.to
 	p.dest=leg.to
 	p.pos=w.crew._foyer(leg.to,i)
@@ -258,7 +264,6 @@ func passage(i:int,dt:float)->bool:
 	w.crew.models[i].reset_physics_interpolation()
 	w.report(w.crew.NAMES[i]+" arrived",name(leg.to))
 	transit.erase(i)
-	_last_network=-1
 	# This step paid for travel. Do not replay it as a second work shift.
 	return true
 

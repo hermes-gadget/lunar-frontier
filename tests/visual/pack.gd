@@ -44,6 +44,17 @@ func carry() -> void:
 	await tick(5)
 	view=game.inventory
 	check(game.panel==view and view.partner==view.ROVER,"I opens the parked vehicle")
+	# Goods are sorted by their displayed name. Navigate to Structural
+	# frame explicitly, keeping the actual keyboard selection path.
+	var rack_slot:int=view.lists[0].find("frame")
+	check(rack_slot>=0 and view.side==0 and view.product==view.lists[0][0],"Open at the first labelled item in the pack")
+	if failed:return
+	for step in rack_slot/view.COLS:
+		tap(KEY_DOWN)
+		await tick(4)
+	for step in rack_slot%view.COLS:
+		tap(KEY_RIGHT)
+		await tick(4)
 	check(view.product=="frame" and view.stock(0).frame==18,"Frames on separate rack")
 	check(view.fits()==2,"Pack shows the exact 422 kg of remaining deck space as two cassettes")
 	tap(KEY_F)

@@ -549,7 +549,6 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 			if not flags:_loads.append(m)
 			var demand:float=m.kw
 			if demand>0.:group.request+=demand
-			if demand>4.:group.dissipation+=maxf(0.,demand-4.-m.get("jacket",{}).get("flow",0.))
 			if flags and m.kind=="fission" and m.generation>0.:group.dissipation+=12.
 	if not reserve_tests.is_empty():_test_reserves(net)
 	for m:Dictionary in _loads:
@@ -563,6 +562,9 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		m["served_last"]=draw if served_this else 0.
 		if m.powered:
 			group.served+=draw
+			# Request includes unserved drives. Cooling is shared only
+			# between equipment that actually dissipates heat this tick.
+			if draw>4.:group.dissipation+=maxf(0.,draw-4.-m.get("jacket",{}).get("flow",0.))
 			if m.kind=="radiator":group.cooling+=18.
 		else:group.shed.append(m.id)
 	_top_up_backups(net,dt)

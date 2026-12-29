@@ -104,6 +104,8 @@ func _signal()->void:
 	w.career.era=2
 	var remote:=Collection.new()
 	remote.receiver.tick(w,1.,remote.echoes)
+	remote.receiver.tick(w,1.,remote.echoes)
+	_pending_reply(remote)
 	remote.receiver.tick(w,3.,remote.echoes)
 	verify(remote.echoes=={"morrow_probe":true},"From the landing bench a pulse hears Morrow first")
 	remote.receiver.tick(w,1.,remote.echoes)
@@ -117,6 +119,30 @@ func _signal()->void:
 	w.career.era=0
 	_kept("Distant survey")
 
+func _pending_reply(remote:Collection)->void:
+	var state:Dictionary=w.snapshot().duplicate(true)
+	state.ops.collection=remote.snapshot().duplicate(true)
+	var data:Dictionary=state.ops.collection
+	if not verify(Manifest.valid(state) and data.has("pending_echo"),"Save an unanswered remote survey"):return
+	var loaded:=Collection.new()
+	loaded.restore(bytes_to_var(var_to_bytes(data)))
+	verify(loaded.snapshot()==data and loaded.echoes.is_empty() and loaded.evidence.is_empty(),"Restore the exact delay without issuing a lead or evidence")
+	verify(w.elapsed==state.seconds and w.pilot.snapshot()==state.pilot and w.net.snapshot()==state.industry,"No time, oxygen, charge or unlocks spent on load")
+	w.pulse=0.
+	loaded.receiver.tick(w,1.79,loaded.echoes)
+	verify(loaded.echoes.is_empty(),"The remaining 1.8 seconds must still elapse")
+	loaded.receiver.tick(w,.02,loaded.echoes)
+	verify(loaded.echoes=={"morrow_probe":true} and not loaded.snapshot().has("pending_echo"),"One delayed reply without a new pulse")
+	w.pulse=15.
+	for left in [0.,-1.,2.81,INF,NAN,1]:
+		data.pending_echo.left=left
+		verify(not Manifest.valid(state),"Reject invalid echo delay")
+	data.pending_echo={"item":"unknown","left":1.}
+	verify(not Manifest.valid(state),"Reject unknown pending signal")
+	data.pending_echo={"item":"morrow_probe","left":1.}
+	data.echoes["morrow_probe"]=true
+	verify(not Manifest.valid(state),"Never replay a filed signal")
+
 func _collect(key:String)->void:
 	var rule:Dictionary=Finds.SITES[key]
 	var d:Dictionary=w.geo.survey.catalog[rule.id]
@@ -129,6 +155,9 @@ func _collect(key:String)->void:
 	w.pilot.reserved_kg=w.pilot.load_limit-w.pilot.load_kg()
 	verify(w.ops.collect(d).begins_with("Pack full") and d.amount==1,"Full pack leaves probe on site")
 	w.pilot.reserved_kg=0.
+	if not lab.echoes.has(key):
+		lab.receiver.tick(w,1.,lab.echoes)
+		verify(lab.snapshot().get("pending_echo",{}).get("item")==key,"A local echo can be pending at pickup")
 	var mass:float=w.pilot.load_kg()
 	var response:String=w.ops.collect(d)
 	if not verify(response.contains("Analyse") and w.ops.fragments.get(rule.id)==key,"Recover "+rule.title+" "+response):return
@@ -137,6 +166,7 @@ func _collect(key:String)->void:
 	verify(w.ops.drop(key,1).contains("Finds"),"No untracked drop")
 	verify(lab.analyse_probe(w,rule.id).contains("lab"),"No field analysis")
 	verify(lab.echoes.has(key) and Manifest.valid(w.snapshot()),"Out-of-order find completes signal archive")
+	verify(not lab.snapshot().has("pending_echo"),"A probe picked up before the reply prevents a replay")
 	_kept("Recovery")
 
 func _case()->void:

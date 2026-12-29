@@ -34,7 +34,10 @@ func seek() -> void:
 	if failed:return
 	var scan=game.scanner
 	var chart=game.chart
-	check(game.visor.order_enabled and not game.visor.guidance_enabled,"Start with the order only")
+	check(game.visor.order_enabled and game.visor.guidance_enabled,"The default gives new players step-by-step guidance")
+	root_app.options.data.objectives=1
+	root_app.options.world_effects(game)
+	check(game.visor.order_enabled and not game.visor.guidance_enabled,"Switch to order-only guidance before tracking a deposit")
 	tap(KEY_G)
 	await tick(3)
 	check(game.panel==null and game.overlay.scan>5. and chart.waypoint=="","Tap keeps the local pulse")

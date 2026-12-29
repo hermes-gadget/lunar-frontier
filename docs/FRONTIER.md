@@ -332,6 +332,8 @@ Use **P** or click the right stick to see the materials plan. Choose a quantity 
 
 ### Reconnect and upgrade a section
 
+A copied machine keeps its water jacket and recovery tray settings. A switched-off fitting still accepts a line. Each new copy starts cold and empty. Older designs can recover an unambiguous fitting from a dedicated line, with its switch off. Check the switches before you start the line.
+
 Give the external service ports on a saved design separate names such as “Ore in” and “Frames out”. When placing it, review the suggested connections. Choose a compatible endpoint for each, or leave a port open. You can reopen **Connect services** later on the installed machine. Confirm after checking the route and local cost.
 
 **Upgrade section** raises selected lines by one tier. Use **Fit local stock** for a selection you can currently supply, or clear it and choose individual lines. Review the bill again if stock or connections changed. Each stage preserves the contents of the working line.
@@ -379,9 +381,9 @@ The planner's **On site** tab counts machines and incoming parcels within 22 m, 
 Inspect the equipment and choose **Production meter**. **Live** reports the last minute of output, losses, heat and power. Compare measured output with rated production. Select a required ingredient to trace a shortage. A blocked output can stop a machine even with a full input supply.
 
 - **Rules** can watch a drive’s own output or a directly connected compatible store. Choose **Add stock rule**, select a product and set two different marks. For example, restart at two frames and stop at six. Each batch finishes before the rule changes. The first eligible rule with ingredients wins. Queued work can keep a rule waiting.
-- **Trials** records five colony minutes starting with the next full batch. Set a target or leave it open. Energy spent while idle and time lost to interruptions count. Compare records for the same target, machine and product. Moving existing goods does not count.
-- **Cooling jacket** pumps a water feed through a working drive. Send warm water back on a separate pipe. Return it through a radiator or spend captured heat on distillation at a heat exchanger. Insulation slows losses. A long route leaves less heat at the far end.
-- **Recovery tray** collects mineral fines only from eligible batches with enough residue and a free slot. Account for the extra electrical load and provide output space. A purifier can turn fines into filters.
+- **Trials** records five colony minutes starting with the next full batch. Set a target or leave it open. Energy spent while idle and time lost to interruptions count. The live meter counts every part that leaves the press. A trial withholds a bonus made with older residue until the process has replaced that residue. Material yield includes the change in stored residue. Compare records for the same target, machine and product. Moving existing goods does not count.
+- **Cooling jacket** pumps a water feed through a working drive. If a queue needs water, supply enough for its recipes before running the cooling circuit. Send warm water back on a separate pipe. Return it through a radiator or spend captured heat on distillation at a heat exchanger. Insulation slows losses. A long route leaves less heat at the far end.
+- **Recovery tray** collects mineral fines only from eligible batches with enough residue and a free slot. Account for the extra electrical load and provide output space. A purifier can turn fines into filters. It keeps the fines needed for its queue even on a two-way depot belt.
 
 ### Loading and scheduling a job
 
@@ -400,6 +402,8 @@ Choose **Queue inputs** at a machine, or open **Cargo access → Store**. **Stor
 Use **Check sources** to see how many of each missing part you carry, how many are stored elsewhere and how many you still need to make. **Locations** opens the nearest supply first. You can take parts within reach, mark a distant store, or mark a fluid source to plan a pipe. Stock in another machine may be needed by its own orders. Select **View methods** to compare recipes for that part, or **Scan seam** to search for a raw material. Back returns to the selected input.
 
 When a part is still in production, the source list can show the machine and its status. **Running** gives the cycle progress, **Queued** gives the order number and **Check** flags a machine that needs inspection. Mark the site to find it. A future batch contributes to the available count only after the machine produces it.
+
+A loaded freight vehicle reserves space at its destination. Your pack and incoming belts share the slots left over. If the depot reports incoming freight, leave space, raise the intake limit or wait for the vehicle to unload.
 
 Open a depot's **Intake limits** to cap a material, pause new intake or lift the restriction. Use the D-pad, arrows or the on-screen controls to set an exact count. An existing pile can be larger than the new cap. Parcels already on the conveyor may still arrive. The limit is copied into a blueprint.
 

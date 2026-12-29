@@ -35,7 +35,7 @@ static func _state(net,m:Dictionary,finished:bool)->int:
 	return IDLE
 
 
-static func sample(net,m:Dictionary,recipe:String)->void:
+static func sample(net,m:Dictionary,recipe:String,retained:float)->void:
 	if not m.has("meter"):m.meter=_empty()
 	var ring:Dictionary=m.meter
 	var slot:int=ring.head
@@ -47,6 +47,13 @@ static func sample(net,m:Dictionary,recipe:String)->void:
 	var units:int=out.get(product,0)
 	var feed:=0.
 	var mass:=0.
+	# Material left in the separator is recovered during this batch.
+	# Releasing it later must not count the same kilogram a second time.
+	var balance:float=m.residue.get(recipe,0.)-retained
+	if balance!=0. and not ring.has("balance"):
+		ring.balance=PackedFloat32Array()
+		ring.balance.resize(WINDOW)
+	if ring.has("balance"):ring.balance[slot]=balance
 	if units:
 		feed=_mass(net,rule.inputs)
 		mass=_mass(net,out)
@@ -62,7 +69,7 @@ static func sample(net,m:Dictionary,recipe:String)->void:
 	ring.head=(slot+1)%WINDOW
 	ring.size=mini(ring.size+1,WINDOW)
 	if m.has("trial") and m.trial.state in ["armed","active"]:
-		_advance(m,product,units,kj,feed,mass)
+		_advance(m,product,units,kj,feed,mass+balance,recipe,retained)
 
 
 static func read(net,m:Dictionary)->Dictionary:
@@ -75,6 +82,7 @@ static func read(net,m:Dictionary)->Dictionary:
 	var kj:=0.
 	var feed:=0.
 	var mass:=0.
+	var balance:=0.
 	var peak:float=m.heat
 	var history:=PackedByteArray()
 	var events:=PackedInt32Array()
@@ -99,6 +107,7 @@ static func read(net,m:Dictionary)->Dictionary:
 			units+=int(values[i+2])
 			feed+=values[i+3]
 			mass+=values[i+4]
+			if ring.has("balance"):balance+=ring.balance[slot]
 	var power:float=m.get("served_last",0.)
 	var jacket:float=m.get("jacket",{}).get("flow",0.)
 	return {"product":part,"rated":cap,"units":units,"seconds":seconds,"history":history,"events":events,
@@ -106,7 +115,7 @@ static func read(net,m:Dictionary)->Dictionary:
 		"blocked":times[BLOCKED],"held":times[HELD],"shed":times[SHED],"hot":times[HOT],"idle":times[IDLE],
 		"heat":m.heat,"peak":peak,"cooling":maxf(0.,power-4.-jacket),"jacket_kw":jacket,
 		"power":power,"kj":kj,"unit_wh":kj/3.6/units if units else 0.,"output_kg":mass,"input_kg":feed,
-		"loss_kg":maxf(0.,feed-mass),"yield_pct":100.*mass/feed if feed>0. else 0.}
+		"retained_kg":balance,"loss_kg":maxf(0.,feed-mass-balance),"yield_pct":100.*(mass+balance)/feed if feed>0. else 0.}
 
 
 static func arm(net,m:Dictionary,target:int)->String:
@@ -120,7 +129,7 @@ static func arm(net,m:Dictionary,target:int)->String:
 	return ""
 
 
-static func _advance(m:Dictionary,product:String,units:int,kj:float,feed:float,mass:float)->void:
+static func _advance(m:Dictionary,product:String,units:int,kj:float,feed:float,mass:float,recipe:String,retained:float)->void:
 	var t:Dictionary=m.trial
 	if product!=t.product:
 		t.state="changed"
@@ -129,6 +138,13 @@ static func _advance(m:Dictionary,product:String,units:int,kj:float,feed:float,m
 		if m.progress==0.:t.state="active"
 		return
 	t.seconds+=STEP
+	if units>0 and (retained>0. or m.residue.has(recipe)):
+		# A recipe can retain up to one parcel. Withhold a bonus made
+		# from pre-trial credit until the original balance is replenished.
+		var opening:Dictionary=t.get_or_add("opening",{})
+		var start:float=opening.get_or_add(recipe,retained)
+		var left:float=m.residue.get(recipe,0.)
+		units+=int(retained+.0000001<start)-int(left+.0000001<start)
 	t.units+=units
 	t.kj+=kj
 	t.feed+=feed
@@ -159,7 +175,7 @@ static func _int(value:Variant,limit:=2147483647)->bool:
 	return value is int and value>=0 and value<=limit
 
 
-static func valid(m:Dictionary,items:Dictionary)->bool:
+static func valid(m:Dictionary,items:Dictionary,recipes:Dictionary)->bool:
 	if m.has("_meter_output"):return false
 	if m.has("meter"):
 		if not m.meter is Dictionary:return false
@@ -169,8 +185,13 @@ static func valid(m:Dictionary,items:Dictionary)->bool:
 		if not ring.get("values") is PackedFloat32Array or ring.values.size()!=WINDOW*STRIDE:return false
 		if not ring.get("parts") is PackedStringArray or ring.parts.size()!=WINDOW:return false
 		var values:PackedFloat32Array=ring.values
+		if ring.has("balance"):
+			if not ring.balance is PackedFloat32Array or ring.balance.size()!=WINDOW:return false
+			for kg:float in ring.balance:
+				if not is_finite(kg):return false
 		for slot:int in ring.size:
 			if ring.parts[slot] not in items:return false
+			if ring.has("balance") and absf(ring.balance[slot])>items[ring.parts[slot]].kg+.00001:return false
 			var i:=slot*STRIDE
 			if values[i]>=LABELS.size() or values[i]!=floorf(values[i]) or values[i+2]!=floorf(values[i+2]):return false
 			for j in STRIDE:
@@ -180,6 +201,11 @@ static func valid(m:Dictionary,items:Dictionary)->bool:
 		var t:Dictionary=m.trial
 		if t.get("product") not in items or not _int(t.get("target"),9999):return false
 		if t.get("state") not in ["armed","active","changed","complete","missed"]:return false
+		if t.has("opening"):
+			if not t.opening is Dictionary:return false
+			for key in t.opening:
+				if key not in recipes or recipes[key].outputs.keys()[0]!=t.product:return false
+				if not _num(t.opening[key],items[t.product].kg):return false
 		if not _num(t.get("seconds"),DURATION) or fmod(t.seconds,STEP)!=0.:return false
 		if (t.state in ["complete","missed"])!=(t.seconds==DURATION):return false
 		if not _int(t.get("units")) or not _num(t.get("kj")) or not _num(t.get("feed")) or not _num(t.get("mass")):return false

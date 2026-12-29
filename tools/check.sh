@@ -66,7 +66,7 @@ frontier=(
     frontier/exposure_ui
     frontier/service_manual
     frontier/air_transfer
-    frontier/probe_readouts)
+    frontier/probe_readouts frontier/benchmark_reference)
 if [[ "${1:-}" == "--frontier" ]]; then
     set -- "${frontier[@]}"
 elif (($#==0)); then

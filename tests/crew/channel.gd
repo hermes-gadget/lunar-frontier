@@ -27,7 +27,10 @@ func run() -> void:
 		var res:=load(Channel.DIRECTORY+id+".ogg") as AudioStreamOggVorbis
 		check(res!=null,id+" stream")
 		check(not res.loop,id+" one-shot")
-		check(res.get_length()>.94 and res.get_length()<7.,id+" duration")
+		# The recorded two-sentence Hearth handover lasts 7.18 seconds.
+		if id=="survey_hearth":
+			check(absf(res.get_length()-7.18)<.02,"Full Hearth handover recording")
+		else:check(res.get_length()>.94 and res.get_length()<7.,id+" duration")
 		check(Channel.TITLES.has(id.get_slice("_",0)),id+" speaker")
 	check(tx.bus==&"Radio","Correct channel routing")
 	check(AudioServer.get_bus_index("Radio")>0,"Master and voice gains independent")
@@ -65,6 +68,15 @@ func run() -> void:
 	check(tx.current=="noor_start","Caption through ignition")
 	tx.tick(.93,true)
 	check(tx.current.is_empty(),"Release caption when complete")
+	tx.priority("survey_hearth")
+	tx.tick(7.05,true)
+	var tail:=tx.snapshot()
+	check(tx.current=="survey_hearth" and Channel.valid(tail),"Final words and save survive the seven-second mark")
+	tx.restore(tail)
+	tx.tick(.05,true)
+	check(tx.current=="survey_hearth" and tx.title().begins_with("Survey"),"Caption resumes with the last words")
+	tx.tick(.12,true)
+	check(tx.current.is_empty() and tx.played.has("survey_hearth"),"Hearth caption clears after the recording")
 	tx.clear_channel()
 	mix.stand_down()
 	tx.queue_free()

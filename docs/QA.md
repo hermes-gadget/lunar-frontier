@@ -4,7 +4,7 @@
 
 **The release gate is open.** A complete fresh keyboard and mouse campaign through the departure, followed by a cold reload into free play, still needs independent evidence on a frozen build. The older chapter replay and component checks cover different questions. No results below establish human play time or target PC performance.
 
-The command `tools/check.sh --frontier` runs the 178 earlier groups and 21 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite.
+The command `tools/check.sh --frontier` runs the 178 earlier groups and 22 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite.
 
 | Area | Evidence to reproduce |
 |---|---|
@@ -12,6 +12,7 @@ The command `tools/check.sh --frontier` runs the 178 earlier groups and 21 addit
 | Living spaces | `air_controls` and `air_transfer` run the same named control helpers used by the quarters and research chapters. The fixtures supply the starting rooms or parts. One tests the missing cartridge and displaced control, the other checks both paid transfers and reload. |
 | Factories | `thermal_plant`, `industry_automation`, `production_meter`, `section_service`, `plan_methods`, `telemetry` check energy, recoverable waste, automated job choice, metering and staged connections. |
 | Sites and expeditions | `investigations`, `survey_equipment`, `district_watch`, `freight_policy` cover instruments and evidence, two homes, supply interruptions, recovery and physical freight reservations. |
+| Packaged benchmark | `benchmark_reference` restores the actual Flight 03 resource, including crew and launch eligibility. It must start a paid flight on the first frame and advance its clock. The throwaway benchmark never contributes a campaign receipt. |
 | Readability | `console_matrix`, `exposure_ui`, `service_manual` check actions and labels. Use real captures for visual acceptance. |
 
 ### Reproduce a visual fixture

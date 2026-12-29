@@ -9,6 +9,16 @@ var _time:=0.
 var _sample:=0.
 var _last:Dictionary={}
 
+func save(data:Dictionary)->void:
+	# A probe picked up during the delay already filed its own signal.
+	if _pending!="" and not data.echoes.has(_pending):
+		data.pending_echo={"item":_pending,"left":_time}
+
+func restore(data:Dictionary)->void:
+	if not data.has("pending_echo"):return
+	_pending=data.pending_echo.item
+	_time=data.pending_echo.left
+
 static func item_for(serial:String)->String:
 	for item in SITES:
 		if SITES[item].id==serial:return item
@@ -119,6 +129,12 @@ static func valid(data:Dictionary,taken:Dictionary,seen:Dictionary,learned:Dicti
 	var echoes:Variant=data.get("echoes",{})
 	var records:Variant=data.get("evidence",{})
 	if not echoes is Dictionary or not records is Dictionary:return false
+	if data.has("pending_echo"):
+		var pending:Variant=data.pending_echo
+		if not pending is Dictionary or not pending.get("item") is String:return false
+		if pending.item not in SITES or echoes.has(pending.item):return false
+		var left:Variant=pending.get("left")
+		if not left is float or not is_finite(left) or left<=0. or left>DELAY:return false
 	for key in echoes:
 		if not key is String or key not in SITES or not is_same(echoes[key],true):return false
 	for key in records:

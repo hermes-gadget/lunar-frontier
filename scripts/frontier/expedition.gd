@@ -314,8 +314,7 @@ func restore(s:Dictionary)->void:
 	hab.restore(s.hab)
 	career.restore(s.career)
 	commission.restore(s)
-	crew.restore(s.crew)
-	districts.restore(s)
+	districts.restore(s,true)
 	freight.restore(s.freight)
 	port.restore(s.port)
 	caches=s.caches

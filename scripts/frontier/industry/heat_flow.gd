@@ -70,17 +70,18 @@ static func cancel(m:Dictionary)->void:
 	if m.has("fines"):m.fines=0.
 
 
-static func _flow(m:Dictionary,r:Dictionary,kw:float)->float:
+static func _flow(net:RefCounted,m:Dictionary,r:Dictionary,kw:float)->float:
 	if not m.jacket.enabled or m.cooling>0. or kw<=4.:return 0.
 	# Process water takes precedence. Never evaporate an input promised
 	# to an electrolyser's own next batch or fill its last output slot.
-	var keep:int=r.inputs.get("water",0) if m.batch.is_empty() else 0
+	var keep:int=r.inputs.get("water",0)
+	if m.limited:keep=net._queue_cost(m).get("water",0)
 	if m.stock.get("water",0)<=keep or m.stock.get(WATER,0)>=2:return 0.
 	return minf(TRANSFER_KW,kw-4.)
 
 
-static func price(m:Dictionary,r:Dictionary,kw:float,dt:float)->float:
-	if m.has("jacket") and _flow(m,r,kw)>0.:kw+=PUMP_KW
+static func price(net:RefCounted,m:Dictionary,r:Dictionary,kw:float,dt:float)->float:
+	if m.has("jacket") and _flow(net,m,r,kw)>0.:kw+=PUMP_KW
 	if m.get("sieve",false) and r.waste_kg>0.:kw+=TRAY_KW
 	if r.id=="counterflow":
 		var kj:float=m.get("batch_kj",per_unit(m))
@@ -97,7 +98,7 @@ static func tick(net:RefCounted,m:Dictionary,dt:float)->void:
 	var j:Dictionary=m.jacket
 	j.flow=0.
 	if m.powered and m.kw>4. and m.recipe!="":
-		j.flow=_flow(m,net.recipes[m.recipe],net.nominal_kw(m))
+		j.flow=_flow(net,m,net.recipes[m.recipe],net.nominal_kw(m))
 	if j.flow<=0.:
 		if j.heat>0.:j.heat*=pow(.998,dt)
 		return

@@ -2,6 +2,7 @@ extends "res://tests/frontier/transactions.gd"
 ## Controlled construction transactions. Use real terrain, machinery,
 ## receipts and stable world IDs, with only the test stock supplied by hand.
 const Manifest=preload("res://scripts/frontier/sim/manifest.gd")
+const Service=preload("res://scripts/frontier/sim/section_service.gd")
 
 func _reject(q:Dictionary,what:String)->void:
 	var before:=current()
@@ -176,6 +177,174 @@ func _routes()->void:
 	verify(works.build_plan(q)=="" and not works.plans and not w.pilot.cargo and w.net.links.size()==2,"Finish routes without rebuilding")
 	verify(works.undo()=="" and works.undo()=="" and not works.sites,"Undo deferred routes and machines")
 
+func _record_plant()->bool:
+	at(42.,15.)
+	var parts:=[piece("smelter"),piece("tank",Vector3.LEFT*9.),piece("heat_exchanger",Vector3.RIGHT*9.),
+		piece("depot",Vector3(9.,0.,9.)),piece("battery",Vector3(-9.,0.,9.))]
+	var start:int=w.next_id
+	var ids:=range(start,start+parts.size())
+	var q:Dictionary=works.proposal(parts)
+	if not verify(q.error=="","Plant fixture · "+q.error):return false
+	w.pilot.cargo=q.cost.duplicate()
+	if not verify(works.place(parts)=="" and not w.pilot.cargo,"Buy plain plant"):return false
+	var m:Dictionary=w.net.machines[start]
+	verify(not m.has("jacket") and not m.has("sieve"),"Plain equipment remains unfitted")
+	if not verify(w.net.set_jacket(start,true,8) and w.net.set_sieve(start,true,8),"Install both fittings"):return false
+	w.pilot.cargo={"tube":10,"wire":10,"plate":10,"cable":10}
+	for route in [["pipe",1,0,"water"],["pipe",0,2,"warm_water"],["belt",0,3,"mineral_fines"]]:
+		var issue:String=works.connect_line({"kind":route[0],"a":ids[route[1]],"b":ids[route[2]],
+			"tier":1,"filter":route[3],"priority":3,"via":[]})
+		if not verify(issue=="","Paid "+route[3]+" route · "+issue):return false
+	w.net.machines[start+4].charge=.75
+	verify(w.net.enqueue(start,m.recipe,2,8,true)=="","Queue real cycles on the source only")
+	m.stock={"water":1,"warm_water":1,"mineral_fines":1}
+	m.water_kj=11.
+	m.batch=w.net.recipes[m.recipe].inputs.duplicate()
+	m.progress=.4
+	m.heat=65.
+	m.fines=.4
+	m.jacket.merge({"seconds":4.,"heat":10.,"total":30.,"returned":1,"flow":2.},true)
+	var review:={}
+	if not verify(works.copy_preview(ids,review)=="" and works.record(ids,review)=="","Record live fittings"):return false
+	verify(w.net.set_jacket(start,false,8) and w.net.set_sieve(start,false,8),"Stop both fitted drives")
+	verify(works.record(ids,review)!="","Switch edits invalidate the reviewed design")
+	if not verify(works.record(ids)=="" and works.record([start],{},{0:"Feed",1:"Return",2:"Fines"})=="","Record stopped plant and named services"):return false
+	return verify(works.salvage(ids)=="" and not w.net.links,"Clear the original plant")
+
+func _old_fittings(index:int)->void:
+	var saved:Dictionary=w.snapshot().duplicate(true)
+	var library:Array=saved.construction.templates
+	library[index].parts[0].jacket_enabled={"enabled":true,"total":200.}
+	verify(not Manifest.valid(saved),"Reject live thermal state in library settings")
+	for i in [index,index+2]:
+		library[i].parts[0].erase("jacket_enabled")
+		library[i].parts[0].erase("sieve_enabled")
+	verify(Manifest.valid(saved),"Earlier library without fitting switches still loads")
+	var current_store:Dictionary=works.snapshot().duplicate(true)
+	works.restore(saved.construction)
+	for i in [index,index+2]:
+		var recovered:Dictionary=works.stamp(i,foundation,0).parts[0]
+		verify(is_same(recovered.get("jacket_enabled"),false) and is_same(recovered.get("sieve_enabled"),false),
+			"Recover only stopped fittings from older filtered routes or service ports")
+		verify(not library[i].parts[0].has("jacket_enabled"),"Stamp cannot alter old records")
+	library[index].links[0].a=500
+	var stale:Dictionary=works.stamp(index,foundation,0)
+	reject(stale.parts,stale.links,"terminals")
+	var single:Dictionary=library[index+2]
+	single.outside.resize(1)
+	verify(is_same(works.stamp(index+2,foundation,0).parts[0].get("jacket_enabled"),false),"Recover a jacket from a dedicated inlet")
+	single.parts[0].kind="electrolyser"
+	single.parts[0].recipe="electrolyser"
+	verify(not works.stamp(index+2,foundation,0).parts[0].has("jacket_enabled"),"A native water inlet implies no jacket")
+	works.restore(current_store)
+
+func _patch_plant(index:int,base:int)->void:
+	var kit:Dictionary=works.stamp(index,foundation,0)
+	var plan:Dictionary=works.stage(kit.parts)
+	if not verify(plan.error=="" and plan.cost==works.cards.smelter.cost,"Unconnected services cost no pipe · "+plan.error):return
+	_reload()
+	var old:Dictionary=works.snapshot().duplicate(true)
+	old.plans[plan.id].parts[0].erase("jacket_enabled")
+	old.plans[plan.id].parts[0].erase("sieve_enabled")
+	works.restore(old)
+	w.pilot.cargo=plan.cost.duplicate()
+	var id:int=w.next_id
+	if not verify(works.build_plan(works.plan_quote(plan.id))=="" and not w.net.links,"Install only the furnace"):return
+	var ids:=[id]
+	var ports:=Service.ports(w,ids)
+	if not verify(ports.size()==3,"Reload all three service descriptors"):return
+	var choices:={}
+	for i in 3:
+		var key:="%d/%d"%[id,i]
+		var socket:Dictionary=ports[key]
+		var target:=base+i+1
+		verify(socket.name==["Feed","Return","Fines"][i] and Service.candidates(w,ids,socket,0).any(
+			func(candidate):return candidate.target==target),"Select an external terminal for "+socket.name)
+		choices[key]=target
+	var q:=Service.connect_quote(w,ids,choices)
+	if not verify(q.error=="" and q.routes.size()==3 and q.cost,"Requote stopped connections · "+q.error):return
+	w.pilot.cargo=q.cost.duplicate()
+	q=Service.connect_quote(w,ids,choices)
+	w.pilot.cargo={}
+	var before:=current()
+	verify(Service.connect_selected(w,q)!="" and current()==before,"Rejected service payment leaves the plant untouched")
+	w.pilot.cargo=q.cost.duplicate()
+	verify(Service.connect_selected(w,q)=="" and w.net.links.size()==3 and not w.pilot.cargo,"Connect and pay only once")
+	before=current()
+	verify(Service.connect_selected(w,q)!="" and current()==before,"No repeated service charge")
+	verify(w.net.available_space(id,"water")==0,"Fitted but stopped pump cannot receive water")
+	verify(works.salvage([id,base+1,base+2,base+3,base+4])=="","Clear connected plant")
+
+func _fittings()->void:
+	var index:int=works.templates.size()
+	if not _record_plant():return
+	_reload()
+	_old_fittings(index)
+	var active:Dictionary=works.stamp(index,foundation,0)
+	var stopped:Dictionary=works.stamp(index+1,foundation,0)
+	var cost:Dictionary=works.template_bill(index)
+	verify(cost==works.template_bill(index+1) and works.drawing(index).paths.size()==3,"Price every route in either switch position")
+	var bad:Dictionary=active.parts[0].duplicate(true)
+	bad.jacket_enabled={"heat":48.}
+	reject([bad],[],"jacket")
+	verify(works.stage([bad]).error!="","Reject stored heat in place of a switch")
+	var wrong:=piece("depot")
+	wrong.sieve_enabled=true
+	reject([wrong],[],"tray")
+	var previous:int=w.career.era
+	w.sandbox=false
+	w.career.era=2
+	reject([active.parts[0]],[],"jacket")
+	var tray:Dictionary=stopped.parts[0].duplicate()
+	tray.erase("jacket_enabled")
+	reject([tray],[],"tray")
+	w.career.era=5
+	var locked:Dictionary=active.parts[0].duplicate()
+	locked.recipe="fluxed_nickel"
+	reject([locked],[],"Research")
+	w.career.era=previous
+	w.sandbox=true
+	w.pilot.cargo=cost.duplicate()
+	var first:int=w.next_id
+	var error:String=works.place(active.parts,0,active.links)
+	if not verify(error=="" and not w.pilot.cargo and w.net.links.size()==3,"Rebuild three paid routes · "+error):return
+	var m:Dictionary=w.net.machines[first]
+	if not verify(m.has("jacket") and m.jacket.enabled and m.get("sieve",false),"Restore active fittings"):return
+	verify(not m.jobs and not m.limited and w.net.machines[first+4].charge==0.,"No production orders or battery charge copied")
+	verify(m.jacket=={"enabled":true,"seconds":0.,"heat":0.,"total":0.,"flow":0.,"returned":0} and not m.has("water_kj")
+		and not m.has("fines") and not m.stock and not m.batch and m.heat==20. and m.progress==0.,"No heat, water, output or progress copied")
+	w.net.set_jacket(first,false,8)
+	var recopy:={}
+	verify(works.copy_preview([first],recopy)=="" and not recopy.parts[0].jacket_enabled and recopy.parts[0].sieve_enabled
+		and works.stamp(index,foundation,0).parts[0].jacket_enabled,"Recopy reads live switches without editing the template")
+	if not verify(works.salvage([first])=="" and not w.net.links,"Free the centre and its services"):return
+	_patch_plant(index+2,first)
+	var plan:Dictionary=works.stage(stopped.parts,stopped.links)
+	if not verify(plan.error=="" and plan.cost==cost,"Stage stopped plant and deferred connections · "+plan.error):return
+	w.pilot.cargo=cost.duplicate()
+	var broken:Dictionary=w.snapshot().duplicate(true)
+	broken.construction.plans[plan.id].parts[0].sieve_enabled=1
+	verify(not Manifest.valid(broken),"Staged switch must be a boolean")
+	var q:Dictionary=works.plan_quote(plan.id,[0])
+	q.parts[0].jacket_enabled=true
+	_reject(q,"Switch changed after review")
+	var id:int=w.next_id
+	if not verify(works.build_plan(works.plan_quote(plan.id,[0]))=="","Pay for stopped furnace"):return
+	_reload()
+	verify(w.net.restore(w.net.snapshot(),works.sites),"Reload industrial settings at mid-build")
+	m=w.net.machines[id]
+	verify(m.has("jacket") and not m.jacket.enabled and m.has("sieve") and not m.sieve,"Both stopped fittings survive reload")
+	q=works.plan_quote(plan.id)
+	verify(q.routes.size()==3 and works.build_plan(q)=="" and not w.pilot.cargo and w.net.links.size()==3,"Defer all three physical connections and settle the balance")
+	verify(works.salvage(range(id,id+5))=="" and w.pilot.cargo==cost,"Refund exactly the installed parts and lines")
+	var repeat:Dictionary=works.stamp(index,foundation,2)
+	id=w.next_id
+	error=works.place(repeat.parts,0,repeat.links)
+	if not verify(error=="" and not w.pilot.cargo,"Spend the refund on a rotated repeat · "+error):return
+	m=w.net.machines[id]
+	verify(m.jacket.enabled and m.sieve and not m.stock and not m.progress,"Repeat restores independent active controls")
+	verify(works.undo()=="" and w.pilot.cargo==cost and not w.net.links,"One undo returns one repeat")
+
 func _remote()->void:
 	at(22.,-25.)
 	var id:int=w.next_id
@@ -223,5 +392,6 @@ func exercise():
 	_mixed()
 	_support()
 	_routes()
+	_fittings()
 	_remote()
 	finish()

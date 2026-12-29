@@ -143,7 +143,46 @@ func study()->void:
 	n.step(30.)
 	check(n.machines[3].stock=={"silica":1},"Reclaim one silica")
 
+func intake_protection()->void:
+	for enabled:bool in [true,false]:
+		var n:=rig()
+		powered(n,3,"purifier",Vector3.RIGHT*12.)
+		powered(n,4,"depot",Vector3(18.,0.,-12.))
+		check(n.set_sieve(3,true,3) and n.set_sieve(3,enabled,3),"Configure purifier tray")
+		check(n.enqueue(3,"fines_filter",1,3)=="","Order a filter")
+		check(n.wire(20,"belt",4,3,"mineral_fines")=="" and n.wire(21,"belt",3,4)=="","Two-way storage with an unfiltered outlet")
+		check(n.deposit(4,"mineral_fines",2)==2,"Supply exactly two fines")
+		n.step(180.)
+		check(n.links[20].delivered==2 and n.machines[4].stock.get("filter",0)==1,"A tray never exports an ingredient before the purifier can use it")
+	var n:=rig()
+	powered(n,3,"electrolyser",Vector3.RIGHT*12.)
+	check(n.set_jacket(3,true,3) and n.enqueue(3,"electrolyser",2,3)=="","Enable a jacket for two electrolysis batches")
+	check(n.deposit(3,"water",2)==2,"Exactly two water parcels")
+	n.step(96.)
+	check(n.machines[3].made.get("oxygen",0)==2 and n.machines[3].jacket.returned==0,"The jacket leaves the second batch its process water")
+
+func served_heat()->void:
+	var n:=Net.new()
+	check(n.add(1,"tracking",Vector3.FORWARD*8.,0.),"Main array")
+	powered(n,2,"tracking",Vector3(-12.,0.,-8.))
+	powered(n,3,"radiator",Vector3(12.,0.,-8.))
+	for i in 7:
+		powered(n,4+i,"cold",Vector3(12*i,0.,8.))
+		check(n.configure(4+i,"oxygen_liquid")=="","Start a cryogenic process")
+		n.machines[4+i].priority=3 if i else 2
+		n.deposit(4+i,"oxygen",3)
+	var active:Dictionary=n.machines[4]
+	for tick in 540:
+		n.deposit(4,"oxygen",1)
+		n.step(.5)
+		if active.tripped:break
+	var bus:Dictionary=n.grid.networks[active.bus]
+	check(not active.tripped and bus.shed.size()==6,"An active cryogenic drive keeps the full radiator when its peers have no power")
+	check(is_equal_approx(bus.dissipation,maxf(0.,active.served_last-4.)) and bus.request>bus.served,"Shed drives count toward electrical demand but contribute no heat")
+
 func _init()->void:
+	intake_protection()
+	served_heat()
 	reclaim()
 	circulation()
 	distillation()

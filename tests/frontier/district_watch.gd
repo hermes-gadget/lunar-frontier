@@ -225,6 +225,55 @@ func rack()->void:
 	var kits:int=d.sealed(home)
 	var note:String=d.restart(home,1)
 	verify(not d.refuge(home) and d.sealed(home)==kits-1 and not n.held and not n.refuge_recipes,"Restart charges a kit per resident  "+note)
+
+func transfer_person()->void:
+	var d=w.districts
+	w.actor.warp(w.hab.inside(second))
+	w.net.deliver_manual(second,"life_kit",2)
+	w.career.refresh(w,true)
+	verify(second not in d.homes,"An unstaffed home has no explicit district yet")
+	var note:String=d.move_person(0,second)
+	if not verify(0 in d.transit,"Paid, furnished destination accepts a posting   "+note):return
+	verify(Manifest.valid(w.snapshot()),"The accepted posting is saveable before takeoff")
+	w.crew.step(1.)
+	verify(d.away(0) and w.crew.positions().is_empty() and w.hab.crew_count==0,"Shuttle passenger is off both decks")
+	var departed:Vector3=w.crew.staff[0].pos
+	verify(w.crew._spacing({"pos":departed+Vector3.RIGHT*2.},departed),"An absent resident leaves no invisible obstacle")
+	var state:Dictionary=w.snapshot().duplicate(true)
+	verify(Manifest.valid(state),"Posting survives save boundary")
+	# Recreate the empty roster of a fresh scene. An existing transit entry
+	# would hide a load that mounted the passenger before reading the order.
+	w.crew.restore([])
+	var legacy:Array=state.crew.duplicate(true)
+	legacy[0].room=99999
+	legacy[0].pos=w.hab.pieces[second].pos+Vector3.RIGHT*12.
+	var safe:int=w.career.safe_home
+	w.career.safe_home=home
+	d.restore({"crew":legacy},true)
+	w.career.safe_home=safe
+	verify(d.members(home)==[0] and w.crew.staff[0].room==home,"A legacy posting follows its repaired deck")
+	d.restore(state,true)
+	var model=w.crew.models[0]
+	verify(d.away(0) and w.hab.residents.is_empty() and w.hab.crew_count==0 and w.crew.positions().is_empty(),"No passenger on either deck at load")
+	verify(not model.visible and not model.player.active and model.player.current_animation_position==0.,"No passenger animation at load")
+	verify(w.crew.staff==state.crew and d.snapshot()==state.districts,"No shift, travel time or kit credit spent at load")
+	verify(w.elapsed==state.seconds and w._sim_dt==state.pending and w.net.clock==state.industry.clock and w.pilot.snapshot()==state.pilot,"No pilot or factory time spent at load")
+	for id in state.industry.machines:
+		var saved:Dictionary=state.industry.machines[id]
+		var now:Dictionary=w.net.machines[id]
+		if id in [home,second]:verify(now.life==saved.life and now.stock==saved.stock,"No oxygen or kit spent at load")
+		if now.kind=="battery":verify(now.charge==saved.charge,"No battery charge spent at load")
+	w.crew.step(60.)
+	verify(not d.away(0) and d.members(second)==[0] and w.crew.staff[0].room==second,"Arrive inside the assigned home")
+	verify(model.visible and model.player.active and w.hab.residents==[second],"Only arrival restores the passenger and cabin headcount")
+	verify(d.members(home).is_empty() and d.requirements(0,second,false)=="","Watch follows its resident")
+	verify(Manifest.valid(w.snapshot()),"The first resident at a new home may save immediately")
+	var before:float=d.duration(second)
+	d.step(1.)
+	verify(is_equal_approx(d.duration(second),before-1.),"The first watch spends supplies without a site assignment")
+	w.actor.warp(w.hab.inside(home))
+	d.close_kit(home)
+	verify(d.homes[home].credit==0.,"Empty district can dispose of opened supplies")
 	verify(d.assign(near_press,second).contains(d.name(second)) and d.owner(near_press)==second,"Explicit district assignment")
 	d.assign(near_press,0)
 	verify(d.owner(near_press)==second,"Remote boundary changes require the responsible home console")
@@ -232,27 +281,6 @@ func rack()->void:
 	d.assign(near_press,0)
 	w.actor.warp(w.hab.inside(home))
 	verify(d.owner(near_press)==home,"Return to automatic boundary")
-
-func transfer_person()->void:
-	var d=w.districts
-	w.actor.warp(w.hab.inside(second))
-	w.net.deliver_manual(second,"life_kit",2)
-	w.career.refresh(w,true)
-	var note:String=d.move_person(0,second)
-	if not verify(0 in d.transit,"Paid, furnished destination accepts a posting   "+note):return
-	w.crew.step(1.)
-	verify(d.away(0) and w.crew.positions().is_empty() and w.hab.crew_count==0,"Shuttle passenger is off both decks")
-	var departed:Vector3=w.crew.staff[0].pos
-	verify(w.crew._spacing({"pos":departed+Vector3.RIGHT*2.},departed),"An absent resident leaves no invisible obstacle")
-	var state:Dictionary=w.snapshot().duplicate(true)
-	verify(Manifest.valid(state),"Posting survives save boundary")
-	d.restore(state)
-	w.crew.step(60.)
-	verify(not d.away(0) and d.members(second)==[0] and w.crew.staff[0].room==second,"Arrive inside the assigned home")
-	verify(d.members(home).is_empty() and d.requirements(0,second,false)=="","Watch follows its resident")
-	w.actor.warp(w.hab.inside(home))
-	d.close_kit(home)
-	verify(d.homes[home].credit==0.,"Empty district can dispose of opened supplies")
 
 func shared_pressure()->void:
 	# A joined pressure network does not merge the two duty rosters.

@@ -180,7 +180,49 @@ func trials()->void:
 	check(not Net.new().restore(bad),"Reject fabricated trial energy")
 
 
+func recovered_trials()->void:
+	var score:Dictionary
+	for warmup in [0,15]:
+		var n:=rig()
+		var m:Dictionary=n.machines[2]
+		check(n.configure(2,"basalt_tiles")=="","Press basalt for a yield trial")
+		m.recovery=1
+		if warmup:
+			check(n.enqueue(2,"basalt_tiles",warmup,1)=="" and n.deliver_manual(2,"basalt",warmup)==warmup,"Preheat the press with 15 measured batches")
+			n.step(150.)
+			check(n.withdraw(2,"tiles",100)==30 and m.residue.basalt_tiles==3.75,"Retain 3.75 kg of old tile material")
+			n.step(60.)
+		check(n.enqueue(2,"basalt_tiles",1,1)=="" and n.deliver_manual(2,"basalt",1)==1 and n.start_trial(2,2)=="","Trial uses one new parcel")
+		n.step(10.)
+		var reading:=n.meter_reading(2)
+		check(reading.units==(3 if warmup else 2) and reading.input_kg==9. and reading.output_kg==reading.units*4.,"The live meter counts real parts, including shared residue")
+		check(is_equal_approx(reading.loss_kg,.75) and is_equal_approx(reading.yield_pct,100.*8.25/9.),"Net recovery measures this window's waste, even when a parcel crosses the boundary")
+		var copy:=Net.new()
+		var saved:=n.snapshot()
+		check(copy.restore(saved),"Restore the trial and rolling material balance")
+		if not copy.machines.has(2):return
+		check(copy.meter_reading(2).loss_kg==reading.loss_kg,"Mass history survives reload")
+		copy.step(290.)
+		var result:Dictionary=copy.machines[2].bests["tiles/2"]
+		if warmup:check(result==score and result.units==2,"Starting residue grants no trial score, yield or energy advantage")
+		else:score=result.duplicate()
+		if saved.machines[2].meter.has("balance"):
+			saved.machines[2].meter.balance[0]=NAN
+			check(not Net.new().restore(saved),"Reject a non-finite recovered mass")
+		if m.trial.has("opening"):
+			var bad:=n.snapshot()
+			bad.machines[2].trial.opening.basalt_tiles=9.
+			check(not Net.new().restore(bad),"Reject impossible opening credit")
+		if not warmup:continue
+		# Once 15 more batches replace the starting residue, this run
+		# has genuinely earned a whole extra tile. The stock is untouched.
+		check(n.enqueue(2,"basalt_tiles",15,1)=="" and n.deliver_manual(2,"basalt",15)==15,"Continue a warm trial")
+		n.step(290.)
+		check(m.trial.units==33 and m.stock.tiles==33,"Repaid carry-in restores exactly one earned bonus")
+
+
 func _init()->void:
+	recovered_trials()
 	readouts()
 	program()
 	refuge()

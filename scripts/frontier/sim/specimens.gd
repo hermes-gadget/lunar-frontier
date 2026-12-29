@@ -119,13 +119,19 @@ var echoes:={}
 var evidence:={}
 var receiver:=Investigations.new()
 
-func snapshot()->Dictionary:
+func _records()->Dictionary:
 	return {"drawers":drawers,"studies":studies,"credits":credits,"surveys":surveys,"notes":notes,
 		"echoes":echoes,"evidence":evidence}
 
+func snapshot()->Dictionary:
+	var data:=_records()
+	receiver.save(data)
+	return data
+
 func restore(data:Dictionary)->void:
 	receiver=Investigations.new()
-	for key in snapshot():set(key,data.get(key,{}))
+	receiver.restore(data)
+	for key in _records():set(key,data.get(key,{}))
 	echoes=echoes.duplicate()
 	evidence=evidence.duplicate()
 	# Update only a verbatim repeat. Preserve the surveyed site even when

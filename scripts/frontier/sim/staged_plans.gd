@@ -25,7 +25,7 @@ static func reopen(plans:Dictionary,removed:Array)->void:
 const MAX_PARTS:=1024
 const MAX_LINKS:=2048
 const PART_FIELDS:=["kind","pos","yaw","color","label","seam","ore","recipe","priority",
-	"pace","power_floor","heat_watch","limits","start_runs","services"]
+	"pace","power_floor","heat_watch","jacket_enabled","sieve_enabled","limits","start_runs","services"]
 const LINK_FIELDS:=["kind","a","b","filter","tier","priority","via","automatic"]
 static var _catalog:RefCounted
 static var _panels:Dictionary
@@ -50,6 +50,7 @@ static func _part(p:Variant)->bool:
 			if key not in ["kind","pos","yaw","color","label"]:return false
 		return true
 	if p.kind not in _catalog.cards:return false
+	if not Design.valid_fittings(p):return false
 	if p.kind in ["digger","bore"]:
 		if not p.get("seam") is String or not p.get("ore") is String or p.ore not in Catalog.RAW:return false
 	elif p.has("seam") or p.has("ore"):return false
@@ -96,6 +97,13 @@ static func _layout(plan:Dictionary)->bool:
 
 static func valid(state:Dictionary)->bool:
 	var save:Dictionary=state.construction
+	# Older library entries have fewer fields than a staged layout.
+	# Check the optional fitting switches without imposing the new format.
+	if not save.get("templates",[]) is Array:return false
+	for template in save.get("templates",[]):
+		if not template is Dictionary or not template.get("parts") is Array:return false
+		for p in template.parts:
+			if not p is Dictionary or not Design.valid_fittings(p):return false
 	var next:Variant=save.get("next_plan",1)
 	if not next is int or next<1 or next>=2147483647:return false
 	if not save.get("plans",{}) is Dictionary:return false

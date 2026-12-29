@@ -234,11 +234,19 @@ func manual_buffer(id:int)->Dictionary:
 		"free":maxi(0,m.capacity-stored-processing-on_way)}
 
 
+func freight_reserved(id:int)->Dictionary:
+	# The movement tick has its own shared projection. A visitor may act
+	# between ticks, immediately after a pickup, recall or partial unload.
+	if not freight_claims.is_valid():return {}
+	return freight_claims.call().get(id,{})
+
+
 func manual_space(id:int,key:String,pending:Dictionary={})->int:
 	# Belts pace their own deliveries. A visitor on foot can unload for
 	# the whole queue, subject to batch, byproduct and parcel reservations.
 	if id not in machines or key not in items or items[key].fluid:return 0
 	var m:Dictionary=machines[id]
+	if m.kind=="depot":return _delivery_space(m,key,freight_reserved(id))
 	if not m.limited or m.jobs.is_empty():return _delivery_space(m,key)
 	var bill:=queue_missing(id)
 	if key not in bill:return 0
@@ -287,7 +295,8 @@ func outbound_stock(m:Dictionary,key:String,filter:="")->int:
 
 func _offers(m:Dictionary,key:String,filter:="",bills:Dictionary={})->bool:
 	if key==Heat.WATER and m.has("jacket"):return true
-	if key=="mineral_fines" and m.has("sieve"):return true
+	# Finished tray output already receives a dispatch tag. A purifier
+	# also takes fines as feed, including when the tray is switched off.
 	if m.kind in THROUGH:return true
 	if m.kind=="oxy_station":return key=="water"
 	if m.get("site_kind","")=="hearth":return key=="spent_kit"
@@ -455,9 +464,13 @@ func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[],r
 		if filter not in items or kind=="power" or items[filter].fluid!=(kind=="pipe"):return "Wrong cargo type for this line"
 		var source:Dictionary=machines[a]
 		var dest:Dictionary=machines[b]
-		if not accepts(dest,filter) and not _ports(dest.kind).sink.has(filter):
+		# A fitted accessory keeps its physical port when switched off.
+		# Live transfers still require an open intake and actual output.
+		var jacket:bool=filter=="water" and dest.has("jacket")
+		var tray:bool=filter=="mineral_fines" and source.has("sieve")
+		if not jacket and not accepts(dest,filter) and not _ports(dest.kind).sink.has(filter):
 			return "Destination cannot receive "+items[filter].name
-		if not _offers(source,filter,filter) and (source.kind in ["digger","bore"] or not _ports(source.kind).source.has(filter)):
+		if not tray and not _offers(source,filter,filter) and (source.kind in ["digger","bore"] or not _ports(source.kind).source.has(filter)):
 			return "Source does not produce "+items[filter].name
 	for point in via:
 		if not point is Vector3 or not point.is_finite():return "Invalid route point"
@@ -657,14 +670,14 @@ func _receive(m:Dictionary,key:String)->bool:
 	return true
 
 
-func _delivery_space(dest:Dictionary,item:String)->int:
+func _delivery_space(dest:Dictionary,item:String,bookings:Dictionary={})->int:
 	var free:=available_space(dest.id,item)
 	if free<=0:return 0
 	# Count incoming parcels as reservations, including parallel feeders.
 	# The final run of a finite order must not fill a belt with leftovers.
 	var room:int=dest.capacity-total(dest.stock)-maxi(total(dest.batch),dest.reserved)
-	if dest.id in _freight_due:
-		var claimed:Dictionary=_freight_due[dest.id]
+	var claimed:Dictionary=_freight_due.get(dest.id,bookings)
+	if not claimed.is_empty():
 		if dest.kind=="tank" and not claimed.has(item):return 0
 		room-=total(claimed)
 		free-=int(claimed.get(item,0))

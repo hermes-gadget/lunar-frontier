@@ -28,6 +28,9 @@ func export_chapter(key:String,folder:String,dest:String)->bool:
 	if key=="ore_express":
 		if not save.freight.train or not save.freight.transit.fleet.has(save.freight.train):return false
 	elif save.port.flights!=2 or save.career.era!=8:return false
+	if key=="transfer_fuel" and (not save.get("survival",{}).get("protected",false) or save.career.get("stable",0.)<300.):
+		printerr("Flight 03 requires a proven Hearth and a full five-minute watch. Verify with frontier/benchmark_reference.")
+		return false
 	var fixture:=Resource.new()
 	fixture.resource_name="South pole   /   "+key.capitalize()
 	fixture.set_meta("state",save)

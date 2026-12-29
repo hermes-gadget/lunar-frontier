@@ -7,6 +7,7 @@ const Routing:=preload("res://scripts/frontier/sim/routing.gd")
 const SEALED:=["pressure_wall","pressure_glass","pressure_floor","pressure_roof",
 	"pressure_half_floor","pressure_quarter_floor","pressure_half_roof","pressure_quarter_roof",
 	"pressure_half_wall","bulkhead","half_bulkhead"]
+const FITTINGS_ERROR:="Check the water jacket and recovery tray settings"
 var network:=Network.new()
 
 static func conflicts(hab,wall:Dictionary,path:PackedVector3Array)->bool:
@@ -63,7 +64,36 @@ static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0)->Stri
 		if issue!="":return issue
 	return clearance(w,net.path(line.kind,line.a,line.b,line.via),extra,line.kind)
 
+static func valid_fittings(p:Dictionary)->bool:
+	# Absence means unfitted. A false switch still owns its pipe or tray.
+	if not p.has("jacket_enabled") and not p.has("sieve_enabled"):return true
+	if p.has("recipe") and (not p.recipe is String or p.recipe.is_empty()):return false
+	if p.has("jacket_enabled") and (not p.jacket_enabled is bool or p.get("kind") not in Network.Heat.SOURCES):return false
+	if p.has("sieve_enabled") and (not p.sieve_enabled is bool or p.get("kind") not in Network.Heat.TRAYS):return false
+	return true
+
+func _legacy_port(p:Dictionary,out:bool,key:String)->void:
+	# Earlier designs kept the filter but lost the switch. A recipe's
+	# own water inlet is ambiguous. Never start a motor by inference.
+	if not p.get("recipe",""):return
+	if out and key=="mineral_fines" and p.kind in Network.Heat.TRAYS:
+		p.get_or_add("sieve_enabled",false)
+	if p.has("jacket_enabled") or p.kind not in Network.Heat.SOURCES:return
+	if out and key==Network.Heat.WATER:p.jacket_enabled=false
+	if not out and key=="water" and not network._ports(p.kind).sink.has("water"):p.jacket_enabled=false
+
+func recover_fittings(plan:Dictionary)->void:
+	for line in plan.links:
+		if line.get("filter") not in ["water",Network.Heat.WATER,"mineral_fines"]:continue
+		# The ordinary route quote reports stale terminals after stamping.
+		for end in ["a","b"]:
+			var i:Variant=line.get(end)
+			if i is int and i>=0 and i<plan.parts.size():_legacy_port(plan.parts[i],end=="a",line.filter)
+	for p in plan.parts:
+		for port in p.get("services",[]):_legacy_port(p,port.out,port.filter)
+
 static func register(net,id:int,p:Dictionary,w:Node)->String:
+	if not valid_fittings(p):return FITTINGS_ERROR
 	if p.kind in ["hearth","air_plant"]:
 		net.consumer(id,p.pos,.05,0,w.hab.catalog[p.kind].size,p)
 	elif p.kind in net.cards:
@@ -86,11 +116,17 @@ static func register(net,id:int,p:Dictionary,w:Node)->String:
 			if not options.has(recipe):
 				if p.has("recipe"):return "Research the saved recipe first"
 				recipe=options[0] if not options.is_empty() else ""
+			var error:String=""
 			if recipe=="":net.machines[id].recipe=""
 			elif p.has("start_runs"):
 				if not p.start_runs is int:return "Choose a whole number of cycles"
-				return net.enqueue(id,recipe,p.start_runs,w.era(),w.sandbox)
-			else:return net.configure(id,recipe)
+				error=net.enqueue(id,recipe,p.start_runs,w.era(),w.sandbox)
+			else:error=net.configure(id,recipe)
+			if error:return error
+		# Let the live controls enforce the technology and process gates.
+		# Initialise fresh equipment before validating any attached routes.
+		if p.has("jacket_enabled") and not net.set_jacket(id,p.jacket_enabled,w.era()):return "Water jacket unavailable"
+		if p.has("sieve_enabled") and not net.set_sieve(id,p.sieve_enabled,w.era()):return "Recovery tray unavailable"
 	return ""
 
 static func markers(net,id:int,include_power:=false)->Array:

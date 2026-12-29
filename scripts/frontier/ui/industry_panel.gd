@@ -50,6 +50,9 @@ static func _live(b,m:Dictionary)->void:
 	var matter:="Seam extraction has no weighed input."
 	if not r.inputs.is_empty():
 		matter="%.2f kg in       %.2f kg out\n%.2f kg discarded\n\nMass counts every product and recovered byproduct from completed batches."%[s.input_kg,s.output_kg,s.loss_kg] if s.input_kg>0. else "Finish a batch to measure material yield."
+		if not is_zero_approx(s.retained_kg):
+			var balance:="%.2f kg retained for later"%s.retained_kg if s.retained_kg>0. else "%.2f kg from earlier batches"%(-s.retained_kg)
+			matter="%.2f kg in       %.2f kg out\n%s\n%.2f kg discarded\n\nYield counts newly recovered material once."%[s.input_kg,s.output_kg,balance,s.loss_kg]
 	var yield_label:="%.1f%% recovered"%s.yield_pct if s.input_kg>0. else "No weighed batches"
 	b.row("stock","Material yield",yield_label,matter,"Open buffer")
 	var pwr:="%.2f Wh per unit"%s.unit_wh if s.units else "Awaiting first output"
@@ -160,7 +163,7 @@ static func _trial(b,m:Dictionary)->void:
 	var active:bool=t.get("state","") in ["armed","active"]
 	var target:int=b.context.get("target",t.get("target",0))
 	var label:="Open target" if target==0 else "%d in five minutes"%target
-	var metric:="Measure output for five colony minutes, starting with the next full batch. Idle power and interruptions count. Moving stock and unfinished goods earn nothing."
+	var metric:="Five minutes from the next full batch. Idle power counts. Spare material from before the trial must be replaced before a bonus part counts."
 	if not active:b.row("target","Output target",label,metric,"Add one","Subtract one")
 	var status:={"armed":"Waiting for next batch","active":"Recording","complete":"Trial complete","missed":"Target missed","changed":"Product changed"}
 	if t:

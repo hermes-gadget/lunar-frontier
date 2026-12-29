@@ -237,12 +237,15 @@ func depot_room(id:int,key:String,request:int)->Dictionary:
 	if m.get("kind","")!="depot" or not w.net.accepts(m,key):return {}
 	var inbound:Dictionary=w.net.incoming(id)
 	var held:int=m.stock.get(key,0)
-	var arriving:int=inbound.get(key,0)
-	var free:=maxi(0,m.capacity-w.net.total(m.stock)-w.net.total(inbound))
+	var booked:Dictionary=w.net.freight_reserved(id)
+	var arriving:int=inbound.get(key,0)+booked.get(key,0)
+	var free:=maxi(0,m.capacity-w.net.total(m.stock)-w.net.total(inbound)-w.net.total(booked))
 	var limit:int=m.limits.get(key,m.capacity)
 	var accept:=maxi(0,limit-held-arriving)
 	var reason:=""
-	if free==0:reason="Depot full   ·   free space or wait for an outgoing belt"
+	if free==0 and not booked.is_empty():reason="Space reserved for incoming freight   ·   wait for delivery or free space"
+	elif free==0:reason="Depot full   ·   free space or wait for an outgoing belt"
+	elif accept==0 and booked.has(key):reason="%s   ·   %d reserved for incoming freight"%[w.item(key),booked[key]]
 	elif accept==0:reason="%s intake limit   ·   %d stored   /   %d allowed"%[w.item(key),held,limit]
 	var edit:bool=free>0 and accept==0 and limit<m.capacity
 	return {"reason":reason,"held":held,"arriving":arriving,"free":free,"limit":limit,

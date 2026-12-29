@@ -360,14 +360,14 @@ func step(dt:float,sunlight:Variant=1.)->void:
 		grid.evaluate(self,TICK,sunlight)
 		for m:Dictionary in machines.values():
 			var recipe:String=m.recipe
+			var retained:float=m.residue.get(recipe,0.) if recipe!="" else 0.
 			_operate(m)
-			if recipe!="":Meters.sample(self,m,recipe)
+			if recipe!="":Meters.sample(self,m,recipe,retained)
 			faults.dispatched(self,m)
 		_move()
 
 
 func _prepare(m:Dictionary)->void:
-	m.running=false
 	if refuge_recipes.has(m.id) and refuge_recipes[m.id]!=m.recipe:
 		held[m.id]=true
 	if held.has(m.id):
@@ -387,7 +387,7 @@ func _prepare(m:Dictionary)->void:
 		return
 	var r:Dictionary=recipes[m.recipe]
 	m.kw=process_kw(m)
-	if m.has("jacket"):m.jacket.flow=Heat._flow(m,r,nominal_kw(m))
+	if m.has("jacket"):m.jacket.flow=Heat._flow(self,m,r,nominal_kw(m))
 	if not m.batch.is_empty() or m.progress>0.:return
 	var waiting:=false
 	for key:String in r.inputs:
@@ -443,6 +443,9 @@ func _thermal(m:Dictionary)->void:
 
 
 func _operate(m:Dictionary)->void:
+	# Preparation reads the previous completed tick at every site. A
+	# purifier between consecutive batches still supplied the last one.
+	m.running=false
 	if held.has(m.id):
 		m.status="District in refuge · restore supplies"
 		_thermal(m)
@@ -548,7 +551,7 @@ func process_kw(m:Dictionary,percent:=0,recipe:="")->float:
 	var draw:=nominal_kw(m,percent,recipe)
 	if recipe=="":recipe=m.recipe
 	if recipe!="" and (m.has("jacket") or m.has("sieve") or recipe=="counterflow"):
-		return Heat.price(m,recipes[recipe],draw,TICK)
+		return Heat.price(self,m,recipes[recipe],draw,TICK)
 	return draw
 
 
@@ -584,9 +587,9 @@ func drive_estimate(m:Dictionary,recipe:="",percent:=0)->Dictionary:
 	var heat_kw:=kw
 	if m.has("jacket"):
 		var recipe_id:String=m.recipe if recipe=="" else recipe
-		if recipe_id in recipes:heat_kw-=Heat._flow(m,recipes[recipe_id],nominal_kw(m,percent,recipe))
+		if recipe_id in recipes:heat_kw-=Heat._flow(self,m,recipes[recipe_id],nominal_kw(m,percent,recipe))
 	var demand:float=bus.get("dissipation",0.)
-	if m.enabled and m.commissioned and not m.tripped and m.get("hold_reason","")=="":demand-=maxf(0.,m.kw-4.-m.get("jacket",{}).get("flow",0.))
+	if m.powered:demand-=maxf(0.,m.get("served_last",0.)-4.-m.get("jacket",{}).get("flow",0.))
 	demand=maxf(0.,demand)+maxf(0.,heat_kw-4.)
 	var share:=clampf(bus.get("cooling",0.)/maxf(.001,demand),0.,1.)
 	var seconds:=cycle_seconds(m,recipe,percent)
@@ -790,7 +793,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 		if not m.get("pace",100) is int or m.get("pace",100) not in SPEEDS:return false
 		if m.kind=="roadheader" and not Course.valid_job(m):return false
 		if not valid_recovery(m):return false
-		if not Meters.valid(m,items) or not Sequence.valid(m,recipes):return false
+		if not Meters.valid(m,items,recipes) or not Sequence.valid(m,recipes):return false
 		if m.recipe!="" and m.recipe not in recipes:return false
 	for line:Dictionary in data.links.values():
 		if line.a not in data.machines or line.b not in data.machines or line.kind not in LINKS:return false

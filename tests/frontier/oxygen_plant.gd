@@ -213,7 +213,37 @@ func managed_supply()->void:
 	check(n.Rules.set_rule(m,0,false) and hold(n,120.),"Releasing the floor allows normal qualification")
 
 
+func _home(n:Network)->void:
+	n.consumer(2,Vector3.RIGHT*12.,1.076,0,Vector3(8.,4.,12.),{"kind":"hearth"})
+
+
+func shared_purifier(home_first:bool)->void:
+	var n:=Network.new()
+	if home_first:_home(n)
+	check(n.add(7,"purifier",Vector3.ZERO,0.),"Assemble shared purifier supply")
+	if not home_first:_home(n)
+	check(n.add(3,"tracking",Vector3.BACK*12.,0.),"Assemble shared purifier supply")
+	check(n.add(4,"battery",Vector3(8.,0.,12.),0.),"Assemble shared purifier supply")
+	check(n.add(5,"depot",Vector3.LEFT*12.,0.),"Assemble shared purifier supply")
+	check(n.add(6,"tank",Vector3(10.,0.,-12.),0.),"Assemble shared purifier supply")
+	for i in [2,4,5,6,7]:check(n.wire(10+i,"power",3,i)=="","Assemble shared purifier supply")
+	check(n.configure(7,"purifier")=="","Assemble shared purifier supply")
+	check(n.wire(27,"pipe",7,2,"water")=="","Assemble shared purifier supply")
+	check(n.wire(26,"pipe",7,6,"water")=="","Assemble shared purifier supply")
+	check(n.add(8,"tank",Vector3(-10.,0.,-12.),0.),"Assemble shared purifier supply")
+	check(n.wire(18,"power",3,8)=="","Assemble shared purifier supply")
+	check(n.wire(28,"pipe",7,8,"water")=="","Assemble shared purifier supply")
+	n.links[27].priority=0
+	check(n.wire(25,"belt",5,7,"ice")=="","Assemble shared purifier supply")
+	check(n.deposit(5,"ice",90)==90,"Assemble shared purifier supply")
+	n.life_request(2,true)
+	n.step(210.)
+	check(n.links[27].delivered>0 and n.life_reading(2).proven,"Shared purifier survives batch boundaries with Hearth built "+("first" if home_first else "last"))
+
+
 func _init()->void:
+	shared_purifier(true)
+	shared_purifier(false)
 	recipe_and_hand()
 	prove()
 	storage()

@@ -43,7 +43,9 @@ The runner writes `comparison.csv`, `reports.json`, host samples and logs in the
 
 ## What runs
 
-The South Pole route runs inside the 16 × 16 km campaign. It uses three saved states from the automated campaign on seed 115810. Each begins with 71 installations and three specialists. The train checkpoint has 91 links and the two later checkpoints have 92. Each measured section follows four seconds of warmup. Scene loading, end captures and file writes are excluded from the frame samples.
+The South Pole route runs inside the 16 × 16 km campaign. It uses three isolated fixtures based on seed 115810, each with three specialists. The train and workshop start with 71 installations and 91 or 92 links respectively. The science wing and launch use the 2.2 refit with 72 installations and 94 links. Each measured section follows four seconds of warmup. Scene loading, end captures and file writes are excluded from the frame samples.
+
+For the 2.2 refit the benchmark colony received parts for an ice station on Landing Bench, a power lead from Bank 043 and a water hose to Hearth 002. We stocked the rack with 12 kits and ran the normal simulation until it passed both power tests and the five-minute crew watch. The original two paid flight receipts and the third loaded tanker are preserved. A benchmark checks the executable and supplies no evidence of an unaided campaign.
 
 | Key | Seconds measured | What to watch |
 |---|---:|---|

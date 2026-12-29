@@ -134,10 +134,12 @@ func _against_belt()->void:
 	w.net.set_limit(4,"wire",6)
 	w.net.deposit(3,"wire",5)
 	_tick(1)
+	expect(w.net.manual_space(4,"wire")==1,"A nearby operator sees only the one unbooked slot")
 	w.net.deposit(8,"wire",5)
 	_tick(32)
 	var line:Dictionary=w.net.links[609]
 	expect(w.net.machines[8].stock.get("wire",0)==4 and line.packets.size()+w.net.machines[4].stock.get("wire",0)==1,"New belt parcels respect the five booked slots")
+	expect(w.net.deliver_manual(4,"wire",2)==0,"Manual unloading respects the parcel and five freight slots together")
 	if not _until("away"):return
 	_tick(35)
 	expect(w.net.machines[4].stock=={"wire":6} and d.delivered=={"wire":5},"No reservation counted twice")
