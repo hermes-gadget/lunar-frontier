@@ -30,6 +30,22 @@ class WindowSamples(unittest.TestCase):
         self.assertFalse(atlas_open(base + header + rest))
         self.assertTrue(atlas_open(base + (light + orange * 3 + light * 92) * 4 + rest))
 
+    def test_atlas_under_a_live_suit_alarm(self):
+        # The banner can cover most of the heading. The map tile,
+        # separate alert and pale right rim are still visible.
+        dark = bytes([22, 33, 38])
+        light = bytes([230, 229, 218])
+        orange = bytes([254, 118, 61])
+
+        def frame(symbol, warning, rim):
+            row = dark + symbol * 4 + warning * 5 + dark * 83 + rim * 3
+            return dark * 96 + row * 4 + dark * (96 * 49)
+
+        self.assertTrue(atlas_open(frame(orange, orange, light)))
+        self.assertFalse(atlas_open(frame(dark, orange, light)))
+        self.assertFalse(atlas_open(frame(orange, dark, light)))
+        self.assertFalse(atlas_open(frame(orange, orange, dark)))
+
 
 class ProbeSave(unittest.TestCase):
     def setUp(self):

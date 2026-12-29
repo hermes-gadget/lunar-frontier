@@ -53,6 +53,12 @@ class Keys:
             self.x.XSync(self.display, 0)
             time.sleep(.09)
 
+    def right_click(self):
+        for down in (1, 0):
+            self.test.XTestFakeButtonEvent(self.display, 3, down, 0)
+            self.x.XSync(self.display, 0)
+            time.sleep(.09)
+
 
 def menu_open(frame):
     if sum(min(frame[i:i+3]) > 170 and (i // 3) % 96 > 39
@@ -76,7 +82,17 @@ def atlas_open(frame):
     top = pixels[96:480]
     icon = sum(r > 190 and 75 < g < 183 and b < 120
                for i, (r, g, b) in enumerate(top) if 0 < i % 96 < 5)
-    return icon >= 6 and sum(min(rgb) > 170 for rgb in top) > 110
+    if icon < 6:
+        return False
+    if sum(min(rgb) > 170 for rgb in top) > 110:
+        return True
+    # A live suit or migration alarm occupies the ivory title area. The
+    # map symbol, adjacent orange warning tile and pale surround of the
+    # right-hand controls remain visible. Require all three landmarks.
+    warning = sum(r > 170 and 75 < g < 183 and b < 120
+                  for i, (r, g, b) in enumerate(top) if 5 <= i % 96 <= 9)
+    rim = sum(min(rgb) > 170 for i, rgb in enumerate(top) if i % 96 >= 93)
+    return warning >= 5 and rim >= 3
 
 
 def save_from_window(save, actions, wait_for, after=0):
@@ -217,6 +233,10 @@ def play(launcher, out, mode="eva", compatibility=False):
                 if mode == "departure" and not resume:
                     time.sleep(2.)
                     shot("free-play")
+                    # A live order receipt consumes Escape. Dismiss it
+                    # with its own Back control before requesting Pause.
+                    keys.right_click()
+                    time.sleep(1.5)
             else:
                 actions("Return")
                 shot("mode")
