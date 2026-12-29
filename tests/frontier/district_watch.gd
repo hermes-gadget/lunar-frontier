@@ -178,6 +178,95 @@ func invitations()->void:
 	services.erase("lab")
 	m.stock=initial
 
+func eva_examples()->void:
+	var p=w.pilot
+	var b=w.book
+	var before:Dictionary=p.cargo.duplicate()
+	var entries:Dictionary=p.packing
+	var armed:bool=p.emergency
+	for era in [0,3,4]:
+		w.career.era=era
+		p.emergency=era==4
+		p.packing={}
+		b.open("packing")
+		b.change_tab(3-b.tab)
+		for j in b.rows.size():
+			if b.rows[j].id=="example/walk":b.choose(j);break
+		var intended:={"item/cell":1}
+		if era==3:intended["item/oxygen_pack"]=1
+		verify(b.current().id=="example/walk" and b.current().details.get("lines",{})==intended,"Long EVA lists only usable supplies in era %d"%era)
+		verify(("dock" if era==3 else "return") in b.current().description.to_lower(),"Explain when to fit the reserve or start back")
+		b.accept("apply")
+		verify(p.packing==intended and p.cargo==before,"Advertised expedition list matches the selection without spending")
+		b.close()
+	w.career.era=3
+	p.emergency=armed
+	p.packing=entries
+	var purpose:=preload("res://scripts/frontier/ui/manifest.gd").new().purpose(w,"suit_pack")
+	verify("Traverse" in purpose and "component" in purpose,"A fabricated EVA pack is a component for the later tank")
+
+func dock_fitting()->void:
+	var p=w.pilot
+	var n=w.net
+	var m:Dictionary=n.machines[home]
+	var before:Dictionary=p.cargo.duplicate()
+	var armed:bool=p.emergency
+	var tank:int=p.tank
+	var air:float=p.reserve
+	var stored:float=m.life.oxygen
+	var hose:Dictionary={}
+	for link:Dictionary in n.links.values():
+		if link.kind=="pipe" and link.b==home:hose=link;break
+	if not verify(not hose.is_empty(),"Hearth has a supply hose"):return
+	hose.enabled=false
+	p.emergency=false
+	p.tank=0
+	p.cargo.oxygen_pack=1
+	p.cargo.tank_mk2=1
+	verify(not n.life_reading(home).online and m.powered and w.survival.suit_dock()==home,"Inside a powered Hearth with its water valve closed")
+	for flag in ["powered","enabled","commissioned","tripped"]:
+		var was:bool=m[flag]
+		m[flag]=flag=="tripped"
+		w.survival.equip("oxygen_pack")
+		verify(not p.emergency and p.cargo.get("oxygen_pack")==1,"Offline fitting refused without spending for "+flag)
+		m[flag]=was
+	w.survival.equip("oxygen_pack")
+	w.survival.equip("tank_mk2")
+	verify(p.emergency and p.tank==1 and p.cargo.get("oxygen_pack",0)==0 and p.cargo.get("tank_mk2",0)==0,"Powered fitting works independently of running electrolysis")
+	verify(p.reserve==air and m.life.oxygen==stored,"Neither operation creates or consumes breathable gas")
+	hose.enabled=true
+	p.cargo=before
+	p.tank=tank
+	p.emergency=armed
+
+func proof_order()->void:
+	var m:Dictionary=w.net.machines[home]
+	var c=w.career
+	var b=w.book
+	var old:float=m.life.seconds
+	var old_crew:int=c.crew
+	var original:int=c.housing.home
+	c.housing.home=home
+	c.crew=0
+	m.life.seconds=0.
+	var other:Dictionary=w.net.machines[second].life
+	var seconds:float=other.seconds
+	verify(w.districts.invitation(home).home==second,"Prefer a qualified alternative when another Hearth has all the rooms")
+	other.seconds=0.
+	var offer:Dictionary=w.districts.invitation(home)
+	verify("Prove life support" in offer.note and offer.get("route")=="life","Furnished unproven home needs a life test before kit delivery")
+	b.open("orders")
+	for j in b.rows.size():
+		if b.rows[j].id.begins_with("crew/"):b.choose(j);break
+	verify(b.current().verb=="Life support" and b.current().details.get("reading")==offer.note,"Crew order points to proof at the named home")
+	b.accept("apply")
+	verify(b.page=="life" and b.subject()==home,"Open this Hearth's air and water gauges directly")
+	b.close()
+	m.life.seconds=old
+	other.seconds=seconds
+	c.crew=old_crew
+	c.housing.home=original
+
 func rack()->void:
 	var d=w.districts
 	var m:Dictionary=w.net.machines[home]
@@ -190,6 +279,9 @@ func rack()->void:
 	w.sandbox=false
 	w.career.era=3
 	invitations()
+	eva_examples()
+	proof_order()
+	dock_fitting()
 	var tank:float=w.pilot.reserve
 	w.pilot.reserve=800.
 	verify("Oxygen dock connected" in w.survival.stow_note(),"A powered, supplied dock reports its connection")
@@ -411,6 +503,32 @@ func shared_pressure()->void:
 	d.roster[0]=a
 	d.refresh()
 	verify(d.note(a).contains("Migration") and d.note(a).contains("09:59"),"Upgrade cover explains an empty supply rack")
+	var old_protection:bool=w.survival.protected_home
+	w.survival.protected_home=false
+	var alarm=w.visor.exposure
+	alarm.owns("Existing colony   ·   Prove Hearth")
+	var warning:Dictionary=alarm.read(w)
+	verify("kit" in str(warning.get("action","")).to_lower(),"A staffed empty rack takes priority before the migration grace ends")
+	# Proof at any home ends grace for the whole colony.
+	w.book.open("life",{"id":b})
+	var found:=false
+	for j in w.book.rows.size():
+		if w.book.rows[j].id=="migration":
+			w.book.choose(j)
+			found=true
+			break
+	verify(found and d.name(a) in w.book.current().note,"Test panel warns about the empty rack at another home")
+	if found:
+		w.book.secondary()
+		verify(w.book.page=="plan" and w.book.context.get("item")=="life_kit" and w.book.context.get("n")==1,"Preview a kit for the current resident")
+		w.book.back()
+		w.book.accept("apply")
+		verify(w.book.page=="district" and w.book.subject()==a and w.book.current().id=="rack","Open the affected rack directly")
+	w.book.close()
+	w.net.machines[a].stock.life_kit=1
+	verify("kit" not in str(alarm.read(w).get("action","")).to_lower(),"Use the ordinary proof reminder after stocking the rack")
+	w.net.machines[a].stock.erase("life_kit")
+	w.survival.protected_home=old_protection
 	w.survival.grace=0.
 	d.roster[0]=second
 

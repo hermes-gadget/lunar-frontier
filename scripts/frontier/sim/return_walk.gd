@@ -86,7 +86,10 @@ func detail(w:Node)->String:
 		if valve:result+="\nHand crank required." if manual else "\nValve powered."
 		else:result+="\nCycle the airlock by hand." if manual else "\nAirlock powered."
 		result+=" Allow extra time for slopes, caves and detours."
-		if urgent:result+="\n\nLow margin. Use a fitted reserve or arrange transport."
+		if urgent:
+			if w.pilot.reserve_fits():result+="\n\nLow margin. Release the reserve in Equipment or arrange transport."
+			elif w.pilot.emergency:result+="\n\nReturn now or take a ride. Save the cartridge until its full charge fits."
+			else:result+="\n\nLow margin. Return now or arrange transport."
 	elif id:result+="No usable airlock. Check the seal, air reserve and atmosphere before relying on this home."
 	else:result+="The pod is a landmark. It cannot refill a suit. Build an oxygen station on shallow ice."
 	return result

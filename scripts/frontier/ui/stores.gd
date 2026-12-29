@@ -69,7 +69,13 @@ func _suit_supply(b,cell:bool)->void:
 	var action:="Release reserve" if fitted else "Fit cartridge" if w.era()>=3 and pilot.cargo.get("oxygen_pack",0)>0 else "Find air"
 	var upgrade:bool=pilot.tank<2 and w.era()>=2+pilot.tank*2
 	var line:="Dock at the valve on shallow ice, or enter a supplied Hearth. Sprinting doubles consumption. A cabin gas cartridge cannot fill your suit."
-	if w.era()>=3:line+="\n\nLoad a single oxygen cartridge at a powered dock for five extra minutes. Release it manually in the field."
+	if fitted:
+		var available:=floori(pilot.reserve_gain())
+		if available<=0:line="Tank full. Keep the cartridge for the return."
+		elif pilot.reserve_fits():line="Full cartridge fits. Release it for 300 s of stored oxygen."
+		else:line="Only %d s fits now. Releasing the cartridge would waste %d s. Wait until all 300 s fit."%[available,int(pilot.EMERGENCY_AIR)-available]
+		line+=" Reload at a powered dock."
+	elif w.era()>=3:line+="\n\nLoad a single oxygen cartridge at a powered dock for five extra minutes. Release it manually in the field."
 	b.row("gas","Suit oxygen    /    Mk %d"%(pilot.tank+1),duration+" walking   ·   "+("Reserve loaded" if fitted else "No reserve"),line,action,"Tank upgrade" if upgrade else "")
 	var detail:="Hard landings, serious crashes and contact with hot equipment cause injuries. Eat in a breathable room, or bring medical supplies to a recovery cot."
 	var food:=_meal(w)
@@ -86,6 +92,18 @@ func _pack_job(w:Node)->String:
 	if w.job_design in w.works.cards:return w.works.cards[w.job_design].name
 	if not w.pilot.checklist.is_empty():return w.works.target_name(w.pilot.checklist)
 	return w.career.name_for()
+
+# A rack opened to deliver supplies should show the relevant carried kit.
+# Ordinary Transfer keeps its usual Take tab. Nothing moves on navigation.
+func supply_rack(b,id:int)->void:
+	b.child("transfer",{"id":id})
+	if b.page!="transfer" or b.subject()!=id or b.w.pilot.cargo.get("life_kit",0)<=0:return
+	b.change_tab(1-b.tab)
+	for i in b.rows.size():
+		if b.rows[i].id=="stack/life_kit":
+			b.choose(i)
+			b._reveal()
+			return
 
 func _stock(b,source:int,destination:int)->void:
 	var w:Node=b.w

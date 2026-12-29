@@ -10,7 +10,7 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const VESSELS:=preload("res://assets/identity/programme_flight.png")
 
 static func _role(e:Dictionary)->String:
-	if e.details.has("invitation"):return "supply_kit"
+	if e.details.has("invitation"):return e.details.invitation.get("route","supply_kit")
 	if e.details.get("watch",false):return "watch"
 	if e.id.begins_with("crew/"):return "crew"
 	if e.id=="design/mast":return "relay"
@@ -33,7 +33,8 @@ static func icon(w:Node,e:Dictionary)->Array:
 		"relay":return ["design","mast"]
 		"industry":return ["design","cold"]
 		"freight":return ["design",e.details.kind]
-		"supply_kit":return ["item","life_kit"]
+		"supply_kit","restart":return ["item","life_kit"]
+		"life":return ["design","hearth"]
 		"crew":return ["design",{3:"crew_wing",4:"lab",5:"clinic"}.get(w.career.era,"mess")]
 		"watch":return ["mark","crew"]
 		"flight":
@@ -85,6 +86,10 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		"shipment":status=_shipment(b,drawing)
 		"relay":_relay(b,drawing)
 		"crew":_crew(b,drawing)
+		"life":
+			A.sequence(b,drawing,[["piece","oxy_station","Water feed"],["piece","battery","Reserve bank"],["piece","hearth","Life support"]])
+		"restart":
+			A.sequence(b,drawing,[["item","life_kit","Sealed kits"],["piece","hearth","Supply rack"],["mark","crew","Restart"]])
 		"supply_kit":
 			var home:int=e.details.invitation.home
 			var stock:Dictionary=b.w.net.machines.get(home,{}).get("stock",{})

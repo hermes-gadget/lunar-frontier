@@ -2,6 +2,34 @@ extends "res://tests/frontier/commission.gd"
 ## Seeded rescue drills with fault injection. Gas exhaustion uses the real
 ## simulation tick, inventory route and colony save system.
 
+func reserve_advice()->void:
+	var p=w.pilot
+	var route=w.return_walk
+	var start:Vector3=w.actor.position
+	var old:float=p.reserve
+	var armed:bool=p.emergency
+	var exposed=w.visor.exposure
+	p.reserve=850.
+	p.emergency=true
+	w.actor.position=route.point+Vector3.RIGHT*2250.
+	route.update(w,true)
+	verify(route.safe and route.urgent and route.seconds>900,"A direct walk exceeds the current tank")
+	verify("return" in exposed._suit(w).get("action","").to_lower() and "release" not in route.detail(w).to_lower(),"Turn back before spending a reserve that will not fit")
+	w.book.open("equipment")
+	w.book.change_tab(1-w.book.tab)
+	var gas:Array=w.book.rows.filter(func(e):return e.id=="gas")
+	verify(gas.size()==1 and "50 s" in gas[0].description and "250 s" in gas[0].description,"Show the usable and lost share before early release")
+	w.book.close()
+	p.reserve=601.
+	verify("release" not in exposed._suit(w).get("action","").to_lower(),"Do not recommend wasting one second of the cartridge")
+	p.reserve=600.
+	verify("Release reserve" in exposed._suit(w).get("action","") and "release" in route.detail(w).to_lower(),"Offer release once there is room")
+	verify(p.emergency and p.reserve==600.,"Urgent advice leaves manual control intact")
+	p.reserve=old
+	p.emergency=armed
+	w.actor.position=start
+	route.update(w,true)
+
 func equipment()->bool:
 	await tap(KEY_I)
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
@@ -88,6 +116,7 @@ func prove()->bool:
 	verify(route.seconds==ceili(route.distance/w.actor.WALK)+12 and route.seconds>=65,"Includes cycling allowance")
 	if not await equipment():return false
 	verify(w.pilot.pin.id==home and w.pilot.pin.pos==route.point,"Exterior pin at entrance")
+	reserve_advice()
 	w.pilot.reserve=100.
 	route.update(w,true)
 	verify(route.urgent,"Warn when little margin for a detour")

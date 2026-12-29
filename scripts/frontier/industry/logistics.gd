@@ -17,9 +17,10 @@ var items := book.items
 var recipes := book.recipes
 var machines := {}
 var links := {}
-# Supplied by the district controller before dispatch. A held endpoint
-# freezes its parcels, preserving transit progress and paid work.
+# A held drive freezes its parcels. A relief route may still unload
+# specific finished goods with idle power, without restarting its job.
 var held:={}
+var relief_routes:={}
 # District controller rebuilds this from physical dependencies, never from
 # serialized flags. Exempt drives may only run the recipe it inspected.
 var refuge_recipes:={}
@@ -629,6 +630,30 @@ func reverse(id:int)->String:
 	return ""
 
 
+func _line_held(line:Dictionary)->bool:
+	if held.has(line.b):return true
+	if not held.has(line.a):return false
+	# A finite job may finish and select a suspended recipe while its
+	# last output is still on the belt. Let only already dispatched
+	# ingredients reach an authorised drive. Never restart the sender
+	# or advance a mixed load containing unrelated work.
+	if line.packets.is_empty():return true
+	var inputs:Dictionary=relief_routes.get(line.id,{})
+	for packet:Dictionary in line.packets:
+		if not inputs.has(packet.item):return true
+	return false
+
+func _relief_output(m:Dictionary)->bool:
+	if relief_routes.is_empty() or m.get("dispatch",{}).is_empty():return false
+	var bills:={}
+	for line:Dictionary in _senders.get(m.id,[]):
+		if not line.enabled or held.has(line.b) or line.full:continue
+		if not line.packets.is_empty() and _line_held(line):continue
+		for item in relief_routes.get(line.id,{}):
+			if m.dispatch.get(item,0)<=0 or m.stock.get(item,0)<=0:continue
+			if _offers(m,item,line.filter,bills) and _delivery_space(machines[line.b],item)>0:return true
+	return false
+
 func _arrive(m:Dictionary,inputs:Array)->void:
 	var start:int=m.receive_index
 	for i in inputs.size():
@@ -641,7 +666,7 @@ func _arrive(m:Dictionary,inputs:Array)->void:
 			var retention:=pow(1.-.003/line.tier,TICK)
 			for packet:Dictionary in line.packets:
 				if packet.has("heat_kj"):packet.heat_kj*=retention
-		if held.has(line.a) or held.has(line.b) or not line.enabled or (line.kind=="pipe" and line.head<0):
+		if _line_held(line) or not line.enabled or (line.kind=="pipe" and line.head<0):
 			for packet:Dictionary in line.packets:packet.sent+=TICK
 			continue
 		while not line.packets.is_empty():
@@ -804,7 +829,8 @@ func _meter_water(m:Dictionary,outputs:Array)->bool:
 
 
 func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
-	var metered:bool=m.stock.has("water") and _meter_water(m,outputs)
+	var unloading:=held.has(m.id)
+	var metered:bool=not unloading and m.stock.has("water") and _meter_water(m,outputs)
 	if m.stock.is_empty():return
 	var start:int=m.send_index
 	for priority in 4:
@@ -812,6 +838,7 @@ func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
 			var idx:=(start+i)%outputs.size()
 			var line:Dictionary=outputs[idx]
 			if line.priority!=priority or held.has(line.b) or not line.enabled or line.full:continue
+			if unloading and not line.packets.is_empty() and _line_held(line):continue
 			if line.kind=="pipe" and line.head<0:continue
 			var dest:Dictionary=machines[line.b]
 			while line.credit>=1. and line.packets.size()<line.slots:
@@ -820,6 +847,7 @@ func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
 				for j in candidates.size():
 					var item:String=candidates[(m.item_index+j)%candidates.size()]
 					if metered and item=="water":continue
+					if unloading and (not relief_routes.get(line.id,{}).has(item) or m.dispatch.get(item,0)<=0):continue
 					if not _offers(m,item,line.filter,bills) or items[item].fluid!=(line.kind=="pipe"):continue
 					if line.filter!="" and line.filter!=item:continue
 					if line.medium!="" and line.medium!=item:continue
@@ -828,7 +856,7 @@ func _send(m:Dictionary,outputs:Array,bills:Dictionary={})->void:
 					key=item
 					m.item_index+=j+1
 					break
-				if key=="":key=_stage_part(m,line,dest)
+				if key=="" and not unloading:key=_stage_part(m,line,dest)
 				if key=="":break
 				var packet:={"item":key,"sent":clock,"duration":line.transit}
 				if key==Heat.WATER:packet.heat_kj=Heat.per_unit(m)
@@ -892,7 +920,7 @@ func _move()->void:
 		while not line.history.is_empty() and line.history.front()<=clock-WINDOW:line.history.pop_front()
 		line.rate=float(line.history.size())
 		line.credit=minf(maxf(1.,TICK*line.limit/60.),line.credit+TICK*line.limit/60.)
-		if held.has(line.a) or held.has(line.b):line.status="District in refuge"
+		if _line_held(line):line.status="District in refuge"
 		elif not line.enabled:line.status="Closed"
 		elif line.kind=="pipe" and line.head<0:line.status="Insufficient head • fit a booster"
 		elif line.full:line.status="Buffer blocked"

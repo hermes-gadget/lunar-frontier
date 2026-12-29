@@ -320,7 +320,7 @@ func _recruit(w:Node,title:String,needed:int,detail:String)->void:
 	if crew<needed and w.get("districts"):
 		var offer:Dictionary=w.districts.invitation(housing.home)
 		_line(title,false,offer.note,"crew")
-		if offer.kits:_checks.back().invitation=offer
+		if offer.kits or offer.has("route"):_checks.back().invitation=offer
 	else:
 		_line(title,crew>=needed,detail,"crew")
 

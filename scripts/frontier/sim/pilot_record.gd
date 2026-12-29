@@ -101,6 +101,14 @@ func consume(key:String,n:int)->int:
 func capacity() -> float:
 	return TANKS[tank]
 
+# Tank contents and cartridge yield are both in nominal suit seconds,
+# independent of sprint rate, passenger status and the scrubber.
+func reserve_gain()->float:
+	return clampf(capacity()-reserve,0.,EMERGENCY_AIR) if emergency else 0.
+
+func reserve_fits()->bool:
+	return reserve_gain()>=EMERGENCY_AIR
+
 func oxygen_fraction() -> float:
 	return clampf(reserve/capacity(),0.,1.)
 

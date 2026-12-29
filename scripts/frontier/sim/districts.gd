@@ -176,6 +176,14 @@ func duration(id:int)->float:
 func migration_cover(id:int)->bool:
 	return not w.unlimited and w.survival.grace>0. and not w.survival.proven(id)
 
+# The first successful test ends protection at *every* home. An unopened
+# kit or credit on the current one is enough to prevent immediate refuge.
+func migration_rack()->int:
+	if w.survival.grace<=0. or w.survival.protected_home or w.unlimited:return 0
+	for id:int in homes:
+		if hearth(id) and not members(id).is_empty() and duration(id)<=0.:return id
+	return 0
+
 func note(id:int)->String:
 	if not hearth(id):return "Build Hearth"
 	var n:=members(id).size()
@@ -187,17 +195,24 @@ func note(id:int)->String:
 	var t:=ceili(duration(id))
 	return "%d:%02d:%02d left   ·   %d sealed"%[t/3600,(t/60)%60,t%60,sealed(id)]
 
-func requirements(slot:int,id:int,joining:=true)->String:
-	if not hearth(id):return "Commission Hearth"
-	if not w.hab.working(id):return "Restore cabin air and power at "+name(id)
+# Keep the destination beside the reason so Orders and the local console
+# both lead back to the correct Hearth, even when there are several homes.
+func _home_issue(slot:int,id:int)->Dictionary:
+	if not hearth(id):return {"note":"Commission Hearth"}
+	if not w.hab.working(id):return {"note":"Restore cabin air and power at "+name(id),"route":"life"}
 	var services:Dictionary=w.career.housing.by_home.get(id,{})
 	for key in NEEDS[clampi(slot,0,2)]:
-		if not services.has(key):return "Connect "+w.works.cards[key].name+" to "+name(id)
-	if w.unlimited:return ""
-	if refuge(id):return "Restart the watch at "+name(id)
-	if air_stop(id):return "Restore the oxygen feed at "+name(id)
-	if not w.survival.proven(id):return "Prove life support at "+name(id)
-	if not w.survival.usable(id):return "Restore water and power at "+name(id)
+		if not services.has(key):return {"note":"Connect "+w.works.cards[key].name+" to "+name(id)}
+	if w.unlimited:return {}
+	if refuge(id):return {"note":"Restart the watch at "+name(id),"route":"restart"}
+	if air_stop(id):return {"note":"Restore the oxygen feed at "+name(id),"route":"life"}
+	if not w.survival.proven(id):return {"note":"Prove life support at "+name(id),"route":"life"}
+	if not w.survival.usable(id):return {"note":"Restore water and power at "+name(id),"route":"life"}
+	return {}
+
+func requirements(slot:int,id:int,joining:=true)->String:
+	var issue:=_home_issue(slot,id)
+	if issue:return issue.note
 	if joining:
 		var due:=arrival_kits(id)
 		if due>0:return _kit_order(id,due)
@@ -219,8 +234,15 @@ func invitation(preferred:int,local_only:=false)->Dictionary:
 		q.note="Opens in "+w.career.ERAS[slot+3]
 		return q
 	if slot:
-		q.note=watch_issue()
-		if q.note!="":return q
+		var fault:=watch_fault()
+		if fault:
+			q.note=fault.note
+			if fault.has("home"):
+				q.home=fault.home
+				if not local_only or preferred==q.home:
+					var issue:=_home_issue(fault.slot,q.home)
+					if issue.has("route"):q.route=issue.route
+			return q
 	if slot==2 and w.career.powered_sites<2:
 		q.note="Power two survey masts 120 m apart"
 		return q
@@ -236,8 +258,10 @@ func invitation(preferred:int,local_only:=false)->Dictionary:
 					id=candidate
 					break
 	q.home=id
-	q.note=requirements(slot,id,false)
-	if q.note!="":return q
+	var problem:=_home_issue(slot,id)
+	if problem:
+		q.merge(problem,true)
+		return q
 	q.kits=arrival_kits(id)
 	q.note=_kit_order(id,q.kits) if q.kits else "Ready at "+name(id)
 	return q
@@ -482,7 +506,7 @@ func relief(id:int,site:int)->String:
 	refresh()
 	return "Emergency circuit enabled" if site else "Emergency circuit isolated"
 
-func _upstream(start:int,only:String,keep:Dictionary)->void:
+func _upstream(start:int,only:String,keep:Dictionary,unload_only:=false)->void:
 	# Trace only the active recipe inputs through compatible material routes.
 	# Sharing a power pole or sending an unrelated product to a mixed depot
 	# never grants another production line an emergency permit.
@@ -497,13 +521,24 @@ func _upstream(start:int,only:String,keep:Dictionary)->void:
 		visited[tag]=true
 		for line:Dictionary in w.net._receivers.get(id,[]):
 			if not line.enabled or line.kind=="power" or line.filter not in ["",item]:continue
+			if w.net.items[item].fluid!=(line.kind=="pipe"):continue
 			if line.kind=="pipe" and (line.head<0. or line.get("water_share",100)<=0 or line.medium not in ["",item]):continue
+			# Preserve compatible deliveries through relays, including the
+			# final batch already on its belt when the tool changes.
+			if not w.net.relief_routes.has(line.id):w.net.relief_routes[line.id]={}
+			w.net.relief_routes[line.id][item]=true
 			var src:Dictionary=w.net.machines[line.a]
 			if src.kind in w.net.THROUGH:
 				stack.append([src.id,item])
 				continue
+			if unload_only:continue
 			var rule:Dictionary=w.net.recipes.get(src.recipe,{})
-			if not rule.get("outputs",{}).has(item):continue
+			if not rule.get("outputs",{}).has(item):
+				# A single purifier can melt ice, then bottle the same water.
+				# Authorize only this immediate two-job sequence. At each
+				# change of tool the network stops until we review it again.
+				if item!="clean_water" or src.recipe!="purifier" or not src.limited:continue
+				if src.jobs.size()<2 or src.jobs[0].recipe!="purifier" or src.jobs[1].recipe!="clean_water":continue
 			keep[src.id]=true
 			for key in rule.inputs:stack.append([src.id,key])
 
@@ -519,6 +554,7 @@ func refresh()->void:
 	_review=1.
 	var freeze:={}
 	var allowed:={}
+	w.net.relief_routes.clear()
 	_emergency.clear()
 	for site in _suspended_sites.keys():
 		if _suspended_sites[site] not in locked or not w.works.sites.has(site):_suspended_sites.erase(site)
@@ -529,7 +565,9 @@ func refresh()->void:
 			if district in locked:_suspended_sites[site]=district
 		var keep:={}
 		for m in w.net.machines.values():
-			if m.get("site_kind")=="hearth":_upstream(m.id,"water",keep)
+			if m.get("site_kind")=="hearth":
+				_upstream(m.id,"water",keep)
+				if locked.has(m.id):_upstream(m.id,"life_kit",keep,true)
 			elif m.kind=="fuel_cell":
 				for key in ["hydrogen","oxygen"]:_upstream(m.id,key,keep)
 		for id in locked:

@@ -240,10 +240,11 @@ func supplied(demand:Dictionary)->void:
 
 func use_reserve()->String:
 	if not w.pilot.emergency:return "Fit an oxygen cartridge at a powered dock"
-	if w.pilot.reserve>=w.pilot.capacity()-.01:return "Suit tank full"
+	var added:float=w.pilot.reserve_gain()
+	if floori(added)==0:return "Suit tank full"
 	w.pilot.emergency=false
-	w.pilot.reserve=minf(w.pilot.capacity(),w.pilot.reserve+w.pilot.EMERGENCY_AIR)
-	return "Reserve released   ·   Recharge at a powered dock"
+	w.pilot.reserve+=added
+	return "Reserve released   ·   +%d s   ·   Reload at a powered dock"%floori(added)
 
 func equip(key:String)->String:
 	var p=w.pilot
@@ -254,7 +255,11 @@ func equip(key:String)->String:
 			if site.kind=="oxy_station" and at_valve(site.id) and w.net.life_reading(site.id).online:
 				dock=site.id
 				break
-	if not dock or not w.net.life_reading(dock).get("online",false):return "Use a powered station or Hearth dock"
+	# A closed water line stops oxygen production, not the powered fittings.
+	# suit_dock() has already checked room access or valve proximity.
+	var m:Dictionary=w.net.machines.get(dock,{})
+	if not m.has("life") or not m.powered or not m.enabled or m.tripped or not m.commissioned:
+		return "Use a powered station or Hearth dock"
 	if key=="oxygen_pack":
 		if p.emergency:return "Emergency socket already loaded"
 		if w.era()<3:return "Requires Water and Air"

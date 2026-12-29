@@ -78,8 +78,25 @@ func watch_cases()->bool:
 	await view("watch-transfer")
 	if not await pointer("apply"):return false
 	verify(b.page=="transfer" and b.subject()==home and d.refuge(home),"Transfer targets the affected rack")
+	verify(b.tab==1 and b.current().id=="stack/life_kit" and w.pilot.cargo.get("life_kit")==1,"Offer the carried kit on Store without spending it")
 	await tap(KEY_ESCAPE)
 	verify(b.page=="district" and b.current().id=="restart","Back from Transfer restores the selected watch")
+	b.close()
+	b.open("transfer",{"id":home})
+	verify(b.tab==0,"General cargo still opens Take")
+	b.close()
+	b.open("life",{"id":home})
+	if not show_row("cargo"):return false
+	await tap(KEY_ENTER)
+	verify(b.page=="transfer" and b.tab==1 and b.current().id=="stack/life_kit","Supply rack opens on the carried kit")
+	b.close()
+	b.open("district",{"id":home})
+	if not show_row("rack"):return false
+	await tap(KEY_ENTER)
+	verify(b.page=="transfer" and b.tab==1 and b.current().id=="stack/life_kit","Local rack selects kit ahead of unrelated stock")
+	if b.tab==1:
+		await tap(KEY_ENTER)
+		verify(not w.pilot.cargo.has("life_kit") and d.sealed(home)==1 and d.refuge(home),"Confirm exactly one kit and leave restart manual")
 	b.close()
 	w.pilot.cargo.erase("life_kit")
 	m.stock.life_kit=2

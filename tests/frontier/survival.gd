@@ -58,6 +58,8 @@ func rates()->void:
 	p.reserve=900.
 	s.use_reserve()
 	verify(p.emergency,"Full tank never wastes the emergency charge")
+	p.reserve=899.5
+	verify(s.use_reserve()=="Suit tank full" and p.emergency and p.reserve==899.5,"A subsecond gap cannot consume a cartridge for a displayed zero gain")
 	p.reserve=17.
 	s.use_reserve()
 	s.use_reserve()

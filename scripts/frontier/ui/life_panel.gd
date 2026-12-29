@@ -246,6 +246,10 @@ static func populate(b)->void:
 			if fix.key=="power" and (not grid.source or r.proven):text=grid.note
 			elif fix.key=="power":text=proof+". Check the available power and losses on this grid."
 		b.row("home","Respawn test",status,text,verb,auxiliary,"",b.OKAY if r.proven else b.WARN,{"designated":designated,"set":verb=="Set home","proof":proof,"fix":fix,"path":path})
+		var rack:int=w.districts.migration_rack()
+		if rack:
+			var reason:="The first successful test ends protection everywhere. Supply this crew before the test finishes or their district will enter refuge."
+			b.row("migration","Before the test ends",w.districts.name(rack)+"   ·   No kits",reason,"Supply rack","Plan kits","",b.WARN,{"rack":rack})
 		var available:float=r.oxygen
 		b.row("gas","Suit dock","%d%% full   ·   %s stored"%[w.pilot.oxygen_percent(),w.return_walk.duration(ceili(available))],
 			"Enter the cabin to connect automatically. Electrolysis consumes water and power. The compressor draws extra power only while the tank fills. Stored time is measured at walking pace before scrubber upgrades.","Equipment")
@@ -346,6 +350,16 @@ static func invoke(b,key:String,aux:bool)->void:
 		valve(b,key,aux)
 		return
 	match key:
+		"migration":
+			var rack:int=w.districts.migration_rack()
+			if not rack or b.current().details.rack!=rack:
+				b.rebuild()
+				b.tip("Supply changed   ·   Review the watch")
+			elif aux:b.child("plan",{"item":"life_kit","n":w.districts.members(rack).size()})
+			else:
+				b.child("district",{"id":rack})
+				focus_row(b,"rack")
+			return
 		"district":
 			b.child("district",{"id":id})
 			return
@@ -415,7 +429,8 @@ static func invoke(b,key:String,aux:bool)->void:
 			return
 		"cargo","service":
 			if w.ops.within_reach(id):
-				b.child("transfer" if key=="cargo" else "station",{"id":id})
+				if key=="cargo":b.stores.supply_rack(b,id)
+				else:b.child("station",{"id":id})
 				return
 	w.pilot.pin=w.works.site_pin(id)
 	b.close()

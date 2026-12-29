@@ -16,6 +16,7 @@ const PURPOSE:={
 	"wire":"Connects electrical terminals and powers machinery.",
 	"glass":"Protects solar cells and optical equipment.",
 	"cartridge":"Charges the cabin during commissioning. Suit oxygen comes from a station or a supplied Hearth.",
+	"suit_pack":"A component of the Traverse EVA tank. Build the tank in Connected Settlements. Fit it at a powered dock.",
 	"oxygen_pack":"A five-minute reserve. Fit it to the emergency socket at a powered oxygen station or Hearth.",
 	"ration":"One of your emergency meals. Eat it indoors to restore full health.",
 	"produce":"Fresh greenhouse food. Eat it indoors for 35 health or prepare a meal at a galley.",

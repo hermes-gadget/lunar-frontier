@@ -20,7 +20,7 @@ func crossing()->bool:
 	await tap(KEY_ENTER)
 	if not verify(p.packing.is_empty() and p.checklist.get("item")=="cartridge","List editing keeps a distinct item pin"):return false
 	await pad(JOY_BUTTON_X)
-	if not await pick("example/walk") or not await choose_entry("item/cartridge"):return false
+	if not await pick("example/cabin") or not await choose_entry("item/cartridge"):return false
 	await pad(JOY_BUTTON_X)
 	if not await choose_entry("trip"):return false
 	await capture("01-once")

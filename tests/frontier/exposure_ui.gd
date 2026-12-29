@@ -124,7 +124,16 @@ func oxygen()->void:
 	w.return_walk.safe=true
 	w.return_walk.urgent=true
 	w.return_walk.valve=true
-	verify("Reach the valve" in await frame(),"Bad return margin before the percentage alarm")
+	var pin:Dictionary=p.pin.duplicate(true)
+	w.return_walk.point=w.actor.position+Vector3.RIGHT*400.
+	var warning:=await frame()
+	verify("Reach the valve" in warning,"Bad return margin before the percentage alarm")
+	verify("090°" in warning and "400 m" in warning,"Distant refill has a compass bearing and distance on the urgent strip")
+	w.return_walk.valve=false
+	w.return_walk.point=w.actor.position+Vector3.LEFT*1200.
+	warning=await frame()
+	verify("Reach the airlock" in warning and "270°" in warning and "1.20 km" in warning,"The airlock uses the same scale and bearing as a scan")
+	verify(pin==p.pin,"Refill guidance does not take over a player pin")
 	w.return_walk.update(w,true)
 
 func valve()->void:

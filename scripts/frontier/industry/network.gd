@@ -380,6 +380,12 @@ func _prepare(m:Dictionary,readings:Dictionary={})->void:
 		held[m.id]=true
 	if held.has(m.id):
 		m.kw=0.
+		# Power the output tray, not the held recipe. A tier-one belt
+		# cannot unload every sterile parcel on the completion tick.
+		if _relief_output(m):
+			if is_same(grid.held,held):grid.held=held.duplicate()
+			grid.held.erase(m.id)
+			m.kw=minf(.04,m.demand)
 		return
 	m.kw=m.demand
 	if m.has("life"):life.prepare(self,m)
@@ -458,7 +464,7 @@ func _operate(m:Dictionary)->void:
 	# purifier between consecutive batches still supplied the last one.
 	m.running=false
 	if held.has(m.id):
-		m.status="District in refuge · restore supplies"
+		m.status="Unloading relief supplies" if m.powered and m.kw>0. else "District in refuge · restore supplies"
 		_thermal(m)
 		if m.kind=="cold" and m.get("firm_seconds",0.)<INDUSTRIAL_HOLD:m.firm_seconds=0.
 		return
@@ -833,6 +839,7 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 	life=Life.new()
 	held={}
 	refuge_recipes={}
+	relief_routes={}
 	grid.reserve_tests.clear()
 	grid.reserve_served.clear()
 	machines=data.machines.duplicate(true)

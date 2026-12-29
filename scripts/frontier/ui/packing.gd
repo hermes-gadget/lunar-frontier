@@ -3,7 +3,9 @@ extends RefCounted
 ## independent of moving stock. Only a quoted local transfer spends cargo.
 const MiningKit:=preload("res://scripts/frontier/sim/mining_kit.gd")
 const EXAMPLES:={
-	"walk":[0,"Long EVA","A spare cutter charge and oxygen for the return walk.",
+	"walk":[0,"Long EVA","Start with a full tank. Take a spare cutter cell and plan your return to a refill valve.",
+		{"item/cell":1}],
+	"cabin":[0,"Cabin service","Take a spare cell and two gas cartridges for the cabin. Cabin gas cannot refill your suit.",
 		{"item/cell":1,"item/cartridge":2}],
 	"mine":[2,"Surface outpost","A small mine with local storage. Add belt and cable materials for longer spans.",
 		MiningKit.MINE],
@@ -14,6 +16,17 @@ const EXAMPLES:={
 	"rail":[4,"Switchback freight line","Two bulk stops and a freight train with up to 180 m of track. Supply local power. Longer lines need more track and cable.",
 		{"design/station":2,"design/depot":2,"item/frame":4,"item/motor":2,"item/cable":3,"item/railstock":1}],
 }
+
+# Both the preview and the packing action use this list. The socket takes
+# a single fitted reserve. A cabin gas cartridge cannot be used on foot.
+static func _example(w:Node,key:String)->Array:
+	if key=="walk" and w.era()>=3 and not w.pilot.emergency:
+		return [0,"Long EVA","Fit the oxygen cartridge at a powered dock. Check your return route before leaving.",
+			{"item/cell":1,"item/oxygen_pack":1}]
+	return EXAMPLES[key]
+
+static func _entries(n:int)->String:
+	return "1 entry" if n==1 else "%d entries"%n
 
 static func _name(w:Node,line:String)->String:
 	var key:=line.get_slice("/",1)
@@ -78,19 +91,19 @@ static func _list(b,total:Dictionary)->void:
 static func populate(b)->void:
 	var w:Node=b.w
 	var total:Dictionary=w.works.packing_bill(w.pilot.packing)
-	b.heading("Packing list","%d entries    /    %.2f kg"%[w.pilot.packing.size(),w.pilot.mass(total)],["Your list","Buildings","Supplies","Examples"])
+	b.heading("Packing list","%s    /    %.2f kg"%[_entries(w.pilot.packing.size()),w.pilot.mass(total)],["Your list","Buildings","Supplies","Examples"])
 	if b.tab==0:
 		_list(b,total)
 		return
 	if b.tab==3:
 		for key in EXAMPLES:
-			var info:Array=EXAMPLES[key]
+			var info:Array=_example(w,key)
 			if info[0]>w.era():continue
 			var combined:=MiningKit.merge(w.pilot.packing,info[3])
 			var done:bool=combined==w.pilot.packing
 			var kg:float=w.pilot.mass(w.works.packing_bill(info[3]))
 			var details:={"lines":info[3],"after":w.pilot.mass(w.works.packing_bill(combined))}
-			b.row("example/"+key,info[1],"%.2f kg   ·   %d entries"%[kg,info[3].size()],info[2],"Open list" if done else "Add to list","","LISTED" if done else "",b.OKAY,details)
+			b.row("example/"+key,info[1],"%.2f kg   ·   %s"%[kg,_entries(info[3].size())],info[2],"Open list" if done else "Add to list","","LISTED" if done else "",b.OKAY,details)
 		return
 	var entries:=[]
 	if b.tab==1:
@@ -147,7 +160,7 @@ static func invoke(b,id:String,aux:bool)->void:
 			b.tip("List cleared   ·   cargo unchanged")
 		_:
 			if id.begins_with("example/"):
-				var spec:Dictionary=EXAMPLES[id.get_slice("/",1)][3]
+				var spec:Dictionary=_example(w,id.get_slice("/",1))[3]
 				w.pilot.packing=MiningKit.merge(w.pilot.packing,spec)
 				b.change_tab(1)
 			else:b.tip(change(w,id,b.quantity()*(-1 if aux else 1)))

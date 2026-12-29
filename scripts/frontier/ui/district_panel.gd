@@ -23,6 +23,13 @@ static func group_row(b,id:int)->void:
 
 static func invitation_row(b,key:String,title:String,offer:Dictionary)->void:
 	var who:String=b.w.crew.NAMES[offer.slot]
+	if offer.has("route"):
+		var air:bool=offer.route=="life"
+		var verb:="Life support" if air else "Review restart"
+		var reason:String=offer.note+". "
+		reason+="Check water, grid power and reserve power before "+who+" arrives." if air else "Review supplies at the home console before "+who+" arrives."
+		b.row(key,title,offer.note,reason,verb,"","OPEN",b.WARN,{"invitation":offer,"reading":offer.note,"primary":{"verb":verb}})
+		return
 	var text:String=who+" needs a sealed life-support kit. Open kits cover the current watch. Belt supplies into Hearth or use Transfer at its rack."
 	var details:={"invitation":offer,"reading":offer.note,"primary":{"verb":"Plan kit"},"secondary":{"verb":"Supply rack"}}
 	b.row(key,title,offer.note,text,"Plan kit","Supply rack","OPEN",b.WARN,details)
@@ -32,14 +39,18 @@ static func visit_invitation(b,aux:bool)->void:
 	var local:bool=b.page=="district"
 	var now:Dictionary=b.w.districts.invitation(b.subject() if local else b.w.career.housing.home,local)
 	if now!=offer:
-		b.tip("Arrival changed   ·   Review supplies")
+		b.tip("Arrival changed   ·   Review requirements")
 		return
-	if not aux:
+	if offer.get("route")=="life":
+		b.child("life",{"id":offer.home})
+		return
+	if not offer.has("route") and not aux:
 		b.child("plan",{"item":"life_kit","n":offer.kits})
 		return
 	if not local:b.child("district",{"id":offer.home})
+	var target:="restart" if offer.get("route")=="restart" else "rack"
 	for i in b.rows.size():
-		if b.rows[i].id=="rack":
+		if b.rows[i].id==target:
 			b.choose(i)
 			b._reveal()
 			break
@@ -155,7 +166,7 @@ static func populate(b)->void:
 	var offer:Dictionary=d.invitation(id,true)
 	if not offer.is_empty() and (offer.slot==0 or w.era()>=offer.slot+3):
 		var title:String=w.crew.NAMES[offer.slot]+"   /   "+["Engineering","Biosystems","Flight"][offer.slot]
-		if offer.kits:invitation_row(b,"invite",title,offer)
+		if offer.kits or offer.has("route"):invitation_row(b,"invite",title,offer)
 		else:
 			var detail:="Connect a berth and galley to a working home. Check the crew list for room plans."
 			if offer.slot==1:detail="Connect an analysis bench and cultivation rack to a home with a berth and galley."
@@ -192,7 +203,7 @@ static func invoke(b,key:String,aux:bool)->void:
 			if d.console(id):b.lettering.begin(b,"District name",w.works.site_name(id),24,w.works.rename.bind(id))
 		"rack":
 			if aux:b.child("plan",{"item":"life_kit","n":maxi(1,d.members(id).size())})
-			elif w.ops.within_reach(id):b.child("transfer",{"id":id})
+			elif w.ops.within_reach(id):b.stores.supply_rack(b,id)
 		"life":b.child("life",{"id":id})
 		"invite":
 			if row.details.has("invitation"):
@@ -208,7 +219,7 @@ static func invoke(b,key:String,aux:bool)->void:
 			elif not d.console(id) or not d.refuge(id):
 				b.tip("Watch changed   ·   Check the home console")
 			elif row.details.route=="transfer":
-				if w.ops.within_reach(id):b.child("transfer",{"id":id})
+				if w.ops.within_reach(id):b.stores.supply_rack(b,id)
 				else:b.tip("Stand at the supply rack to transfer kits")
 			elif row.details.route=="relief":b.change_tab(2-b.tab)
 			elif row.details.route=="life":b.child("life",{"id":id})

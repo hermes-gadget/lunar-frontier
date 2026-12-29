@@ -1,6 +1,7 @@
 extends RefCounted
 ## A single live warning above the field instruments. Suit readings come
 ## from the simulation, so a cleared hazard can never replay from the queue.
+const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const ReturnWalk:=preload("res://scripts/frontier/sim/return_walk.gd")
 var showing_protection:=false
 var active:=false
@@ -54,12 +55,18 @@ func _suit(w:Node)->Dictionary:
 		elif valve_target(w):
 			# The full visor already shows the bound action below the gauge.
 			action="Connect suit" if b.visible or w.map.visible or w.wheel.visible or w.visor.minimal else ""
-		elif p.emergency and (fraction<=.15 or margin or not route.safe):action="Release reserve in Pack → Equipment"
-		elif route.safe:action="Reach the valve" if route.valve else "Reach the airlock"
+		elif p.reserve_fits() and (fraction<=.15 or margin or not route.safe):action="Release reserve in Pack → Equipment"
+		elif margin and p.emergency:action="Return now   ·   Save the reserve"
+		elif route.safe:
+			action="Reach the valve" if route.valve else "Reach the airlock"
+			var delta:Vector3=route.point-w.actor.position
+			if delta.length()>12.:
+				# The emergency bearing never replaces a scan focus or map pin.
+				action+="   %03d°   ·   %s"%[Sounding.bearing(delta),Sounding.distance(delta.length())]
 		else:action="Reach air now" if empty else "Build an oxygen station on ice"
 		if heat:
 			title+="  ·  Heat"
-			action="Move clear and "+("release reserve" if p.emergency else "reach air")
+			action="Move clear and "+("release reserve" if p.reserve_fits() else "reach air")
 	if empty or (heat and w.survival._heat_delay>2.):title+="  ·  Health %d ↓"%ceili(p.health)
 	return {"mark":"temperature" if heat and not empty else "oxygen","title":title,"action":action}
 
@@ -118,6 +125,9 @@ func read(w:Node)->Dictionary:
 			alarm.action+=("    /    " if alarm.action else "")+state
 			return alarm
 		if s.grace<=0.:return {"mark":"home","title":"Protection ended  ·  No respawn","action":"Prove Hearth"}
+		var rack:int=w.districts.migration_rack()
+		if rack:
+			return {"mark":"home","title":state,"action":"Supply kits at Hearth %03d before proof"%rack}
 		return {"mark":"home","title":"Migration protection  "+ReturnWalk.duration(ceili(s.grace)),"action":"Prove Hearth with water, solar and a battery"}
 	return alarm
 
