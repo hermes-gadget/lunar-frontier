@@ -5,6 +5,7 @@ const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const FirstLine:=preload("res://scripts/frontier/sim/first_line.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Mark:=preload("res://scripts/frontier/ui/marks.gd")
+const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const PLATES:={
 	"oxy_station":preload("res://assets/plates/oxy_station.png"),
@@ -566,17 +567,18 @@ static func _intro(b,r:Rect2)->void:
 			b.copy(Vector2(x,r.end.y-40.),"Pressure kit    %d / 3 ready"%stocked,23,GREEN if stocked==3 else INK,b.strong)
 
 static func _selectors(b,area:Rect2)->void:
+	var task:String=Job.project(b.w) if Job.preparing(b.w) else ""
 	var width:=(area.size.x-6.)*.5
 	for i in 2:
 		var e:Dictionary=b.rows[i]
-		var active_project:bool=Job.project(b.w)==e.details.project
+		var active_project:bool=task==e.details.project
 		var rect:=Rect2(area.position+Vector2.RIGHT*i*(width+6.),Vector2(width,area.size.y))
 		var id:String="row/"+e.id
 		b.area(rect,id,i)
-		b.draw_rect(rect,Color("32484b") if active_project else Color("24343a"))
+		b.draw_rect(rect,Color("3c5558") if b.hovered==id else Color("32484b") if active_project else Color("24343a"))
 		if active_project:b.draw_rect(Rect2(rect.position.x,rect.end.y-5.,width,5.),MINT)
 		if b.selected==i:b.draw_rect(rect.grow(-1.),SIGNAL,false,3.)
-		if b.hovered==id:b.draw_rect(rect.grow(-5.),PAPER,false,1.8)
+		# Hover is a fill. Only the focused row gets a selection outline.
 		machine(b,e.details.project,Rect2(rect.position+Vector2(8.,6.),Vector2(90.,area.size.y-14.)))
 		var p:=Vector2(rect.position.x+104.,rect.get_center().y)
 		var space:=width-120.
@@ -696,11 +698,10 @@ static func draw(b)->void:
 		var chosen:bool=b.selected==i
 		var id:String="row/"+e.id
 		b.area(line,id,i)
-		b.draw_rect(line,Color("30464b") if chosen else Color("233339"))
+		b.draw_rect(line,Color("3c5558") if b.hovered==id else Color("30464b") if chosen else Color("233339"))
 		if chosen:
 			b.draw_rect(line.grow(-1.),SIGNAL,false,2.)
 			b.draw_rect(Rect2(line.position,Vector2(6.,line.size.y)),SIGNAL)
-		if b.hovered==id:b.draw_rect(line.grow(-5. if chosen else -1.),PAPER,false,2.)
 		var size:=minf(94.,line.size.y*.9)
 		var pic:=Rect2(point+Vector2(16.,-size*.5),Vector2.ONE*size)
 		if e.details.has("part"):Art.specimen(b,e.details.part,pic.get_center(),size)
@@ -767,6 +768,18 @@ static func draw(b)->void:
 		var colour:=INK if chosen else PAPER
 		Mark.draw(b,BUTTONS[e.id],Rect2(rect.position+Vector2(16,17),Vector2(40,40)),colour)
 		b.copy(rect.get_center()+Vector2(20,0),e.name,25,colour,b.strong,.5)
-	var help:="↑ ↓   Select       ← →   Tools       Enter   Open" if not b.inputs.pad else "D-pad   Select      A   Open      B   Back"
-	if b.message!="":help=b.message
-	D.fit(b,Vector2(left,frame.end.y-33.),help,22,width-70.,Color("c4d2d0"))
+	var at:=Vector2(left,frame.end.y-33.)
+	if b.message!="":
+		D.fit(b,at,b.message,24,width-70.,PAPER)
+		return
+	var selected:Dictionary=b.current()
+	var action:String=selected.get("verb","Open")
+	if action in ["Open","Select"] and selected.has("name"):action+=" "+selected.name
+	var navigation:=[["↑ ↓","Select"],["← →","Tools"]]
+	if b.inputs.pad:navigation=[["D-pad","Select"],["B","Back"]]
+	for pair in navigation:
+		at.x+=S.keycap(b,at,pair[0],false,24)+10.
+		b.copy(at,pair[1],27,Color("c4d2d0"),b.strong)
+		at.x+=b.measure(pair[1],27,b.strong)+34.
+	at.x+=S.keycap(b,at,"A" if b.inputs.pad else "Enter",false,24)+10.
+	D.fit(b,at,action,27,right-24.-at.x,SIGNAL,b.strong)

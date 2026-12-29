@@ -167,10 +167,10 @@ static func rotate_controls(b,r:Rect2)->void:
 		b.draw_rect(box,D.LIGHT if b.hovered==id else D.FAINT)
 		var key:=("LT" if left else "RT") if b.inputs.pad else ("Z" if left else "R")
 		b.chevron(box.get_center()-Vector2.DOWN*12.,Vector2.LEFT if left else Vector2.RIGHT,7.,D.INK,3.)
-		D.fit(b,box.get_center()+Vector2.DOWN*11.,key,23,box.size.x-6.,D.INK,b.strong,.5)
+		D.fit(b,box.get_center()+Vector2.DOWN*10.,key,27,box.size.x-6.,D.INK,b.strong,.5)
 	# The showroom orbits the design. It never sets field placement yaw.
 	D.fit(b,r.get_center()-Vector2.DOWN*13.,view_label(b._angle),22,r.size.x-118.,D.INK,b.strong,.5)
-	D.fit(b,r.get_center()+Vector2.DOWN*13.,"Rotate",22,r.size.x-118.,D.NOTE,b.strong,.5)
+	D.fit(b,r.get_center()+Vector2.DOWN*13.,"Rotate",26,r.size.x-118.,D.NOTE,b.strong,.5)
 
 static func model_diagram(b,r:Rect2,key:String)->bool:
 	var image:Texture2D=b.thumbnail(key)

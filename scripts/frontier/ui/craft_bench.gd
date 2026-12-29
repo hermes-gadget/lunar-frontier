@@ -48,6 +48,11 @@ static func _tabs(b,left:float,right:float,y:float)->float:
 		b.copy(tab.get_center()+Vector2(0.,-2.),text,25,CERAMIC if on else SECOND,D.TITLE,.5)
 		if on:D.rule(b,Vector2(x+8.,tab.end.y-4.),tw-16.,ORANGE,4.)
 		x+=tw+6.
+	if b.tab!=3 and b.rows.size()>1:
+		var tip:=Vector2(right-232.,y+30.)
+		if tip.x>x+10.:
+			tip.x+=S.keycap(b,tip,"↑ ↓",false,24)+12.
+			b.copy(tip,"Recipe",27,SECOND,b.strong)
 	return y+60.
 
 static func draw(b)->void:
@@ -366,11 +371,13 @@ static func _bar(b,area:Rect2,fraction:float,ink:Color,ticks:int)->void:
 		b.draw_rect(Rect2(area.position.x+area.size.x*i/ticks,area.position.y,2.,area.size.y),Color("182227"))
 
 static func _stepper(b,at:Vector2)->void:
-	b.copy(at+Vector2.DOWN*CONTROL_HEIGHT*.5,"Runs",23,SECOND,b.strong)
-	var x:=at.x+66.
-	for c in [["prev","−",62.],["amount","",94.],["next","+",62.],["ten_less","−10",84.],["ten_more","+10",84.]]:
+	var label:=at+Vector2.DOWN*CONTROL_HEIGHT*.5
+	label.x+=S.keycap(b,label,"← →",false,24)+12.
+	b.copy(label,"Runs",27,SECOND,b.strong)
+	var x:=label.x+82.
+	for c in [["ten_less","−10",84.],["prev","−",62.],["amount","",94.],["next","+",62.],["ten_more","+10",84.]]:
 		var id:String=c[0]
-		if id=="ten_less":x+=14.
+		if id in ["prev","ten_more"]:x+=12.
 		var cell:=Rect2(x,at.y,c[2],CONTROL_HEIGHT)
 		b.area(cell,id)
 		var hot:bool=b.hovered==id
@@ -469,11 +476,7 @@ static func _batch(b,w:Node,area:Rect2)->void:
 	D.fit(b,cancel.get_center(),"Cancel batch",24,216.,SECOND,b.strong,.5)
 
 static func _footer(b,box:Rect2)->void:
-	if b.message=="":
-		if b.tab!=3 and b.rows.size()>1:
-			var cue:=("D-pad    " if b.inputs.pad else "")+"↑ ↓    Recipe      ← →    Runs"
-			D.fit(b,box.position+Vector2(0,box.size.y*.5),cue,24,box.size.x,SECOND,b.strong)
-		return
+	if b.message=="":return
 	b.draw_rect(box,LIFTED)
 	b.draw_rect(Rect2(box.position,Vector2(5.,box.size.y)),ORANGE)
 	var lines:PackedStringArray=b.wrap_text(b.message,20,box.size.x-28.)

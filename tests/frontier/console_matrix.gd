@@ -31,6 +31,24 @@ func _plate(label:String,page:="")->void:
 			verify(instrument.hit(Vector2(4.,instrument.span.y*.5)).is_empty() and instrument.hit(Vector2(instrument.span.x-4.,instrument.span.y*.5)).is_empty(),"No interaction on the side masks")
 			verify(r.texts.all(func(t):return t.x+t.w>=spare*.5*r.units-1.),"Capture text inside the instrument · "+name)
 		verify(back.has_area() and instrument.hit(back.get_center()).get("id")=="back","Return target in place · "+name)
+	if label in ["02-orders","10-services"]:
+		var chosen:Dictionary=instrument.current()
+		var caption:String=chosen.verb
+		if caption in ["Select","Open"]:caption+=" "+chosen.name
+		verify(r.texts.any(func(t):return t.s=="Enter") and r.texts.any(func(t):return t.s==caption),"Name the focused action on the keyboard strip · "+name+" · "+caption)
+		# Headless probes use a 64px display. Check physical size on the real window.
+		for key in ["↑ ↓","Select","← →","Tools","Enter"]:
+			var minimum:=26 if key in ["Select","Tools"] else 24
+			verify(r.texts.any(func(t):return t.s==key and t.size>=minimum and (r.window[1]<540 or t.px>=12.)),"Legible keyboard strip · "+name+" · "+key)
+	if label=="04-craft":
+		var right_edge:=0.
+		for id in ["ten_less","prev","amount","next","ten_more"]:
+			var control:=find_box(id)
+			verify(control.has_area() and control.position.x>right_edge,"Quantity ordered from minus ten to plus ten · "+id+" · "+name)
+			right_edge=control.end.x
+		verify(r.texts.any(func(t):return t.s=="↑ ↓") and r.texts.any(func(t):return t.s=="← →"),"Recipe and run bindings · "+name)
+	if label=="06-equipment":
+		verify(instrument.current().id=="gas" and r.texts.any(func(t):return t.s=="No reserve"),"Complete suit reserve status · "+name)
 	if label=="03-build":
 		var wording:=PackedStringArray()
 		for item in r.texts:wording.append(item.s)
@@ -39,6 +57,7 @@ func _plate(label:String,page:="")->void:
 			verify(names.contains(w.item(key)),"Read the complete "+w.item(key)+" label in "+name)
 		for key in ["Z","Rotate","R"]:
 			verify(key in wording,"Complete turn control "+key+" in "+name)
+			verify(r.texts.any(func(t):return t.s==key and t.size>=24),"Readable turn control "+key+" in "+name)
 	if label=="08-station":
 		verify(r.texts.any(func(t):return t.s.contains("Connect") and t.s.contains("s to full by hand")),"Hand generator shows time remaining · "+name)
 	if label=="11-array":

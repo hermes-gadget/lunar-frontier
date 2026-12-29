@@ -300,7 +300,15 @@ static func _companions(b,left:Rect2,frame:Rect2,r:Rect2)->void:
 		D.heading(b,r,"Inventory","No matches")
 		D.note(b,r.grow_individual(0,-144.,0,0),"Clear the search to see all entries.")
 		return
-	D.heading(b,r,b.tabs[b.tab],e.name,e.readout if e.readout!="" else e.note if b.tab==1 else "")
+	# The equipment list carries the full readout. Use the narrow slip for
+	# one complete status, including when the text scale is high.
+	var status:String=e.readout
+	if b.tab==1 and status=="":
+		match e.id:
+			"gas":status="Reserve loaded" if b.w.pilot.emergency else "No reserve"
+			"health":status="%d rations"%b.w.pilot.cargo.get("ration",0)
+			"cell","thrust","craft":status=e.note
+	D.heading(b,r,b.tabs[b.tab],e.name,status)
 	F.actions(b,r,e)
 	r=r.grow_individual(0,-127.,0,-88. if e.verb!="" or e.aux!="" else 0.)
 	if e.id.begins_with("near/"):
