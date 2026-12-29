@@ -62,6 +62,52 @@ func _visible_count(geo:Region)->int:
 	return total
 
 
+func _stream_slots(rows:Array)->void:
+	var previous:=[rows[0],rows[1],rows[2]]
+	var replacement:=Region.Outcrops._stable_slots(previous,[rows[2],rows[3],rows[0]])
+	expect(replacement==[rows[0],rows[3],rows[2]],"stream entrants replace only vacated slots")
+	var smaller:=Region.Outcrops._stable_slots(previous,[rows[2],rows[1]])
+	expect(smaller==[rows[2],rows[1]],"a shrinking batch compacts only its tail")
+	var larger:=Region.Outcrops._stable_slots(previous,[rows[3],rows[2],rows[0],rows[1]])
+	expect(larger==[rows[0],rows[1],rows[2],rows[3]],"growing a batch preserves surviving indices")
+
+
+func _seated_gravel(geo:Region)->void:
+	var drops:=0
+	var suspended:=0
+	for tile:Array in geo._geology._gravel.values():
+		for row:Array in tile:
+			var p:Vector3=row[0].origin
+			var ground:=geo.bed.base(p.x,p.z)
+			var triangle:=geo._geology._gravel_floor(Vector2(p.x,p.z))
+			if p.y<ground-.0001:drops+=1
+			if p.y>minf(ground,triangle)+.00001:suspended+=1
+	expect(drops>0 and suspended==0,"loose chips settle onto the visible one-metre triangles")
+
+
+func _detail(geo:Region,quality:int)->void:
+	var rocks:=geo._geology
+	expect(geo.material.get_shader_parameter("surface_detail")==quality and
+		geo.rock_material.get_shader_parameter("surface_detail")==quality,"live geological materials %d"%quality)
+	var small:=Transform3D(Basis.from_scale(Vector3.ONE*.52),Vector3.RIGHT*65.)
+	var large:=Transform3D(Basis.from_scale(Vector3.ONE*4.),small.origin)
+	expect(rocks._clast_detail(small,Vector2.ZERO)==0,"small distant fragment stays inexpensive")
+	expect(rocks._clast_detail(large,Vector2.ZERO)==quality,"retain the wider silhouette up to the preset cap")
+	expect(rocks._gravel.size()<=25,"bounded decorative cache")
+
+
+func _cut_normals(geo:Region,tile:Vector2i)->void:
+	# Inspect the worker's data directly, before GPU upload or compression.
+	var net:=Region.Surface.Net.new(geo.bed,tile)
+	net.build()
+	var intact:=false
+	var tunnel:=false
+	for uv:Vector2 in net.tint:
+		if uv.x==2. and uv.y==0.:intact=true
+		if uv.x==1. and uv.y>.45:tunnel=true
+	expect(intact and tunnel,"survey normals and underground cut normals coexist in a single tile")
+
+
 func _run()->void:
 	var geo:=_spawn()
 	await physics_frame
@@ -72,6 +118,8 @@ func _run()->void:
 		geo.free()
 		quit(1)
 		return
+	_stream_slots(rows)
+	_seated_gravel(geo)
 	var rock:Array=rows[0]
 	var id:Vector3i=rock[3]
 	var tile:=Vector2i(id.x,id.y)
@@ -127,15 +175,22 @@ func _run()->void:
 	expect(_hit(geo,spare).get("id")==spare[3],"compound neighbour survived")
 	for quality in [3,1,2,0]:
 		geo.set_quality(quality)
+		_detail(geo,quality)
 		expect(spare in geo._geology._zones[tile] and rock not in geo._geology._zones[tile],"stable LOD %d"%quality)
 	geo.follow(world+Vector3.RIGHT*680.)
 	expect(not geo._geology._physical.has(tile),"unloaded collision tile")
+	expect(not geo._geology._gravel.has(tile),"unloaded decorative tile")
 	geo.follow(world)
 	await physics_frame
 	expect(_hit(geo,rock).is_empty() and _hit(geo,spare).get("id")==spare[3],"stream out and back")
 	var grit:=_scatter(geo,cut)
+	var cached:Array=geo._geology._gravel[tile]
+	_scatter(geo,cut+Vector3.RIGHT*9.)
+	expect(is_same(cached,geo._geology._gravel[tile]),"movement reuses overlapping gravel tiles")
 	expect(geo.edit({"mode":"tunnel","pos":cut-Vector3.UP*9.,"size":Vector3(4.,3.,5.)}).ok,"bore below a clast")
 	expect(not grit.is_empty() and grit==_scatter(geo,cut),"underground edits preserve surface gravel")
+	expect(not is_same(cached,geo._geology._gravel[tile]),"a cut rechecks the supporting column")
+	_cut_normals(geo,tile)
 	await physics_frame
 	expect(_hit(geo,rows[1]).get("id")==rows[1][3],"intact roof still supports clast")
 	expect(geo.edit({"mode":"dig","pos":cut,"size":Vector3.ONE*5.}).ok,"undermine rock")

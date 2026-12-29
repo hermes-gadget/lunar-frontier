@@ -52,7 +52,10 @@ func configure(seed_value:int,entry:int=0,saved:Dictionary={}) -> void:
 		m.set_shader_parameter("grain",preload("res://assets/terrain/fines.png"))
 	material.set_shader_parameter("breccia",preload("res://assets/terrain/breccia.png"))
 	material.set_shader_parameter("deposit",preload("res://assets/terrain/ejecta.png"))
+	material.set_shader_parameter("surface_detail",_quality)
 	rock_material.set_shader_parameter("dust",preload("res://assets/terrain/ejecta.png"))
+	rock_material.set_shader_parameter("breccia",preload("res://assets/terrain/breccia.png"))
+	rock_material.set_shader_parameter("surface_detail",_debris)
 	_configured=true
 	if is_inside_tree():_setup()
 
@@ -127,10 +130,12 @@ func set_quality(level:int,debris:=-1)->void:
 	var stones:=relief if debris<0 else clampi(debris,0,3)
 	if _quality!=relief:
 		_quality=relief
+		if _configured:material.set_shader_parameter("surface_detail",_quality)
 		if _surface:_surface.set_quality(_quality)
 		if _galleries:_galleries.set_quality(_quality)
 	if _debris!=stones:
 		_debris=stones
+		if _configured:rock_material.set_shader_parameter("surface_detail",_debris)
 		if _geology:_geology.set_quality(_debris)
 
 

@@ -31,7 +31,7 @@ func prepare(bed:Bed,mat:ShaderMaterial,quality:int)->void:
 
 func set_quality(level:int)->void:
 	_lod=[.8,1.03,1.32,1.66][level]
-	_grid=Meshes._make_grid([20,32,40,48][level])
+	_grid=Meshes._make_grid([22,32,40,48][level])
 	_eye=Vector2.INF
 	for key in _tiles:
 		if key.y>TILE:_tiles[key].mesh=_grid

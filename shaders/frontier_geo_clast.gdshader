@@ -5,35 +5,77 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dust : filter_linear_mipmap_anisotropic, repeat_enable;
-varying vec3 ws;
+uniform int surface_detail = 2;
+varying vec3 stone;
 varying vec3 axis;
-varying float skirt;
+varying float clearance;
+varying flat vec3 basis_x;
+varying flat vec3 basis_y;
 
-void vertex(){
-	ws = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
-	axis = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-	occultation = IN_SHADOW_PASS ? 0. : sun_blocked(ws,CAMERA_POSITION_WORLD);
-	skirt = smoothstep(-.24,.27,VERTEX.y);
+void vertex() {
+	// Use local metres so a tumbling chip carries its fractures with it.
+	// In Forward+ the fragment model matrix omits the MultiMesh transform.
+	float width = max(.001,length(MODEL_MATRIX[0].xyz));
+	stone = VERTEX*width + COLOR.rgb*7.31;
+	axis = NORMAL;
+	clearance = (MODEL_MATRIX*vec4(VERTEX,0.)).y/width;
+	basis_x = normalize(MODELVIEW_NORMAL_MATRIX[0]);
+	basis_y = normalize(MODELVIEW_NORMAL_MATRIX[1]);
+	// A streamed gravel chip recedes to its own buried centre before
+	// recycling. Use the observing camera in both light and colour passes.
+	// Solid obstacles and flying spall carry no distance in this channel.
+	float size = 1.;
+	if (INSTANCE_CUSTOM.x > 2.) {
+		float reach = INSTANCE_CUSTOM.x;
+		float d = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xz,MODEL_MATRIX[3].xz);
+		size = 1.-smoothstep(.72*reach,reach,d);
+		VERTEX *= size;
+	}
+	vec3 ws = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	// Physical clasts start at 0.51 m. Follow the survey even when the
+	// block is pitched across a slope. Chips and spall skip both lookups.
+	if (!IN_SHADOW_PASS && width > .42) {
+		clearance = (ws.y-elevation(ws.xz))/width;
+	}
+	occultation = (IN_SHADOW_PASS || size <= 0.) ? 0. : sun_blocked(ws,CAMERA_POSITION_WORLD);
+	sky_access = 1.;
 }
 
-void fragment(){
-	vec3 f = abs(axis);
-	f *= f;
-	f *= f;
-	f /= max(.001,f.x + f.y + f.z);
-	vec3 tex = texture(grain, ws.zy * .93).rgb*f.x
-			 + texture(grain, ws.xz * .93).rgb*f.y
-			 + texture(grain, ws.xy * .93).rgb*f.z;
-	vec3 detail = texture(dust, vec2(ws.x+ws.y*.25,ws.z-ws.y*.69)*.214).rgb;
-	float bands = abs(sin((ws.y+.33*ws.x-.13*ws.z+detail.r*.075)*31.));
-	float silica = (detail.r-.53) * .5 + (tex.b-.48) * .96 + pow(1.-bands,6.)*.09;
-	float apron = (1.0-skirt)*smoothstep(.32,.68,detail.r+.19*(tex.z-.5));
-	float foot = mix(.35,1.0,skirt);
-	vec3 surface = normalize(axis + vec3(tex.x-.5,tex.y-.5,tex.x-tex.y)*.38);
-	NORMAL = normalize((VIEW_MATRIX * vec4(surface,0.)).xyz);
-	vec3 mantle=mix(COLOR.rgb,vec3(.162,.156,.15),apron*.58);
-	ALBEDO = albedo_for_target(mantle * foot * (1. + silica));
-	ROUGHNESS = .78 + detail.g*.18;
-	grain_specular = .19;
+void fragment() {
+	// Interpolate distance before evaluating the contact gradient so the
+	// lowest mesh and Compatibility (without decals) keep a defined foot.
+	float edge = min(.045,.35*fwidth(clearance));
+	float skirt = smoothstep(-.012-edge,.214+edge,clearance);
+	vec3 n = normalize(axis);
+	vec3 w = fracture_weights(n);
+	vec3 slope;
+	vec2 rock = fracture(stone*.48,w,slope);
+	vec3 detail = texture(dust,vec2(stone.x+stone.y*.25,stone.z-stone.y*.69)*.214).rgb;
+	float bedding = dot(stone,vec3(.33,1.,-.13))*12.7+detail.r*1.37+rock.x*.61;
+	float band = 1.-smoothstep(.026,.26,abs(sin(bedding)));
+	band *= 1.-smoothstep(.1,1.23,fwidth(bedding));
+	float chip = .524;
+	vec3 pits = vec3(0.);
+	if (surface_detail >= 2) {
+		vec3 x = texture(grain,stone.zy*.93).rgb;
+		vec3 y = texture(grain,stone.xz*.93).rgb;
+		vec3 z = texture(grain,stone.xy*.93).rgb;
+		chip = dot(vec3(x.b,y.b,z.b),w);
+		pits = projected_slopes(x.rg-.498,y.rg-.498,z.rg-.498,w);
+	}
+	float apron = (1.-skirt)*smoothstep(.26,.64,detail.r+.19*(chip-.524));
+	float mantle = smoothstep(.36,.91,n.y)*smoothstep(.25,.64,detail.g+.24*(rock.x-.52));
+	float plaster = max(.74*apron,.51*mantle);
+	float silica = (detail.r-.522)*.67+(rock.x-.523)*1.84+(chip-.524)*.92+band*.15;
+	vec3 surface = n+tangent_slope(slope*.81+pits*.28,n)*(1.-plaster*.62);
+	mat3 orientation = mat3(basis_x,basis_y,cross(basis_x,basis_y));
+	grain_support = orientation*n;
+	NORMAL = normalize(orientation*surface);
+	vec3 stone_color = mix(COLOR.rgb*.81,vec3(.162,.156,.15),plaster);
+	ALBEDO = albedo_for_target(stone_color*mix(.39,1.,skirt)*max(.25,1.+silica)*mix(.45,1.,rock.y));
+	AO = mix(.57,1.,skirt)*rock.y;
+	return_access = AO*mix(.63,1.,skirt);
+	ROUGHNESS = clamp(.74+(detail.g-.41)*.26+plaster*.28-.11*band,.51,.99);
+	grain_specular = .24+.054*band-.085*plaster;
 	SPECULAR = grain_specular;
 }

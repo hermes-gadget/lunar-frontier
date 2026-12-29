@@ -134,7 +134,10 @@ func build() -> void:
 			elif (key.z==0 or key.z==N) and key.x%2!=0:
 				pt.y=(field.base(corner.x+pt.x-.5,corner.y+pt.z)+field.base(corner.x+pt.x+.5,corner.y+pt.z))*.5
 		var cover:=field.base(corner.x+pt.x,corner.y+pt.z)-pt.y
-		tint[idx]=Vector2(1.,clampf(cover*.1,0.,1.))
+		# UV2.x tells the material which normal to use. The uncut part of
+		# this sector must shade exactly like the adjacent survey grid.
+		# 0 = displaced grid, 1 = actual cut, 2 = intact ground on this mesh.
+		tint[idx]=Vector2(2. if _natural[idx] else 1.,clampf(cover*.1,0.,1.))
 		vertices[idx]=pt
 		# Jolt quantizes each triangle mesh separately. A ray exactly on
 		# a tile boundary can pass through both rounded edges. Overlap

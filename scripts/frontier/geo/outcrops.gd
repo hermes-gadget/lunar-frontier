@@ -24,6 +24,8 @@ const TRACK_EDGE:=1.84
 const TYRE_INNER:=1.30
 const SKIRT:=1.24
 const BYPASS_PAD:=.38
+const GRAVEL_RANGE:=[24.,32.,39.,46.]
+const REFRESH:=8.
 var road_contact:Dictionary={}
 var _bed:Bed
 var _map:Survey
@@ -31,7 +33,10 @@ var _rocks:Array[Mesh]=[]
 var _hulls:Array[Shape3D]=[]
 var _material:ShaderMaterial
 var _groups:Dictionary[int,MultiMeshInstance3D]={}
+var _resident:Dictionary[int,Array]={}
+var _shadow_revision:=0
 var _zones:Dictionary={}
+var _gravel:Dictionary[Vector2i,Array]={}
 var _reserves:Dictionary={}
 var _cleared:Dictionary[Vector3i,bool]={}
 var _physical:Dictionary[Vector2i,StaticBody3D]={}
@@ -84,6 +89,7 @@ func set_quality(level:int)->void:
 	if _level!=level:
 		for obj:Node3D in _finder.values():obj.queue_free()
 		_finder.clear()
+		_gravel.clear()
 	_level=level
 	invalidate()
 
@@ -100,6 +106,7 @@ func invalidate(tiles:Array[Vector2i]=[])->void:
 	road_contact={}
 	for k in tiles:
 		_zones.erase(k)
+		_gravel.erase(k)
 		_drop_body(k)
 	if not _last.is_finite():return
 	var old:=_last
@@ -384,22 +391,102 @@ func _solids(k:Vector2i,records:Array)->void:
 	_physical[k]=body
 
 
+# The one-metre grid uses two triangles per square, while Bed.base blends
+# all four corners. On a saddle the difference can lift a whole chip clear
+# of the ground. Evaluate the same diagonal as Surface._flat_grid.
+func _gravel_floor(p:Vector2)->float:
+	var corner:=p.floor()
+	var uv:=p-corner
+	var step_m:=1.
+	if uv.x+uv.y>1.:
+		corner+=Vector2.ONE
+		uv=Vector2.ONE-uv
+		step_m=-1.
+	var h:=_bed.base(corner.x,corner.y)
+	return h+uv.x*(_bed.base(corner.x+step_m,corner.y)-h)+uv.y*(_bed.base(corner.x,corner.y+step_m)-h)
+
+
+func _seat(rows:Array, row:Array, reach:float)->void:
+	if not _supported(row):return
+	# Test the original column first. Only settle cosmetic gravel down,
+	# never lift it above a finer mesh around a cut or change a hull.
+	var pose:Transform3D=row[0]
+	var p:=Vector2(pose.origin.x,pose.origin.z)
+	pose.origin.y=minf(pose.origin.y,_gravel_floor(p))
+	row[0]=pose
+	# Fade a chip before recycling, including one complete stream step.
+	row.append(Color(reach,0.,0.,0.))
+	row.append((reach+REFRESH)*(reach+REFRESH))
+	rows.append(row)
+
+
+func _splinters(rows:Array, k:Vector2i, p:Vector2, seed_value:int, width:float, style:int)->void:
+	# A short fan of smaller fragments breaks up uniform scatter at the
+	# foot of a larger chip. Keep fragments in the parent chunk so an
+	# excavation invalidates every visible piece of the broken stone.
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=seed_value
+	var turn:=rng.randf_range(-PI,PI)
+	var amount:=mini(rng.randi_range(2,8),[1,2,4,7][_level])
+	for i in amount:
+		var direction:=Vector2.from_angle(turn+rng.randf_range(-1.13,1.13))
+		var f:=rng.randf()
+		var spot:=p+direction*width*(.64+2.15*f)
+		var size:=width*rng.randf_range(.135,.44)*(1.-.56*f)
+		var luma:float=Clasts.ALBEDOS[style]*rng.randf_range(.7,1.22)
+		var child:=_pose(spot,size,rng.randi_range(0,11),rng,Color(luma,luma,luma*.97))
+		if size<.025 or Bed.key(spot.x,spot.y)!=k:continue
+		_seat(rows,child,minf(size*275.,[8.,11.,14.,17.][_level]))
+
+
+func _gravel_tile(k:Vector2i)->Array:
+	# Only visual chips are cached. Their unique seed sequence, the actual
+	# supporting column and every cut mask are shared across view changes.
+	var rows:=[]
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=Clasts._seed(k)+3348719
+	var amount:int=[53,108,180,262][_level]
+	for m in amount:
+		var p:=Vector2(k)+Vector2(rng.randf(),rng.randf())*32.
+		var width:=.035+pow(rng.randf(),4.)*.32
+		var style:=rng.randi_range(0,11)
+		var luma:float=Clasts.ALBEDOS[style]
+		var row:=_pose(p,width,style,rng,Color(luma,luma,luma*.96))
+		_seat(rows,row,minf(GRAVEL_RANGE[_level],width*420.))
+		if width>.179:
+			_splinters(rows,k,p,rng.seed^((m+1)*65537),width,style)
+	return rows
+
+
 func _scatter(q:Vector2,sets:Dictionary)->void:
 	var center:=Bed.key(q.x,q.y)
-	var rng:=RandomNumberGenerator.new()
-	var amount:int=[53,108,180,262][_level]
-	for i in range(-1,2):
-		for j in range(-1,2):
-			var k:=center+Vector2i(i,j)*32
-			rng.seed=Clasts._seed(k)+3348719
-			for m in amount:
-				var p:=Vector2(k)+Vector2(rng.randf(),rng.randf())*32.
-				var width:=.035+pow(rng.randf(),4.)*.32
-				var style:=rng.randi_range(0,11)
-				var luma:float=Clasts.ALBEDOS[style]
-				var r:=_pose(p,width,style,rng,Color(luma,luma,luma*.96))
-				if width<p.distance_to(q)*.002 or not _supported(r):continue
-				sets.get_or_add(style*4,[]).append(r)
+	var keep:={}
+	var bound:float=GRAVEL_RANGE[_level]+REFRESH
+	var radius:=ceili(bound/Bed.TILE)
+	for i in range(-radius,radius+1):
+		for j in range(-radius,radius+1):
+			var k:=center+Vector2i(i,j)*Bed.TILE
+			var low:=Vector2(k)
+			if q.distance_squared_to(q.clamp(low,low+Vector2.ONE*Bed.TILE))>bound*bound:continue
+			keep[k]=true
+			if not _gravel.has(k):_gravel[k]=_gravel_tile(k)
+			for row:Array in _gravel[k]:
+				var p:Vector3=row[0].origin
+				if q.distance_squared_to(Vector2(p.x,p.z))<=row[4]:
+					sets.get_or_add(row[1]*4,[]).append(row)
+	for k:Vector2i in _gravel.keys():
+		if not keep.has(k):_gravel.erase(k)
+
+
+func _clast_detail(pose:Transform3D,eye:Vector2)->int:
+	# Evaluate angular width per boulder. Sector-wide swaps made large
+	# rocks lose their edges at the same time as tiny nearby chips.
+	if _level==0:return 0
+	var d2:=Vector2(pose.origin.x,pose.origin.z).distance_squared_to(eye)
+	var w2:=pose.basis.x.length_squared()
+	if _level==3 and d2<maxf(18.*18.,17.*17.*w2):return 3
+	if _level>=2 and d2<maxf(32.*32.,35.*35.*w2):return 2
+	return 1 if d2<maxf(48.*48.,68.*68.*w2) else 0
 
 
 func _instrument(d:Dictionary)->void:
@@ -555,6 +642,57 @@ static func rng_variation(index:int,key:String)->float:
 	return posmod(hash(key+str(index)),100)/200.-.31
 
 
+# Forward+ pairs this frame's MultiMesh slot with that same slot last frame.
+# Teleporting the parent doesn't clear the per-instance velocity history.
+# Keep every surviving centre that still fits in the compact visible prefix.
+static func _stable_slots(previous:Array,rows:Array)->Array:
+	if previous.is_empty():return rows
+	var slots:Dictionary[Vector3,int]={}
+	for i in mini(previous.size(),rows.size()):
+		slots[previous[i][0].origin]=i
+	var ordered:=[]
+	ordered.resize(rows.size())
+	var extra:=[]
+	for row:Array in rows:
+		var slot:int=slots.get(row[0].origin,-1)
+		if slot>=0 and ordered[slot]==null:
+			ordered[slot]=row
+		else:
+			# Includes entrants, survivors past a shrinking end and any
+			# coincident centres. Never discard or merge a physical record.
+			extra.append(row)
+	if extra.is_empty():return ordered
+	var cursor:=0
+	for i in ordered.size():
+		if ordered[i]==null:
+			ordered[i]=extra[cursor]
+			cursor+=1
+	return ordered
+
+
+func _upload(idx:int,batch:MultiMesh,rows:Array)->void:
+	var previous:Array=_resident.get(idx,[])
+	if previous==rows:return
+	var ordered:=_stable_slots(previous,rows)
+	if previous==ordered:return
+	var grow:=batch.instance_count<ordered.size()
+	# Changing capacity discards the entire previous buffer.
+	if grow:batch.instance_count=ordered.size()+8
+	if batch.visible_instance_count!=ordered.size():batch.visible_instance_count=ordered.size()
+	for i in ordered.size():
+		var row:Array=ordered[i]
+		if not grow and i<previous.size() and previous[i]==row:continue
+		batch.set_instance_transform(i,row[0])
+		batch.set_instance_color(i,row[2])
+		if batch.use_custom_data:
+			var custom:Variant=row[3]
+			# Physical clasts have a stable Vector3i ID here. Always reset a
+			# reused slot so a former chip cannot hide a real obstruction.
+			batch.set_instance_custom_data(i,custom if custom is Color else Color.TRANSPARENT)
+	_resident[idx]=ordered
+	_shadow_revision+=1
+
+
 func follow(physical:Vector3,viewer:Vector3)->void:
 	var daylight:Variant=_material.get_shader_parameter("sun_vector")
 	var reach:Variant=_material.get_shader_parameter("cascade_range")
@@ -568,7 +706,7 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 		_strata.set_shader_parameter("cascade_range",reach)
 	var anchor:=Vector2(physical.x,physical.z)
 	var eye:=Vector2(viewer.x,viewer.z)
-	if _last.distance_squared_to(anchor)<64. and _old_eye.distance_squared_to(eye)<64.:return
+	if _last.distance_squared_to(anchor)<REFRESH*REFRESH and _old_eye.distance_squared_to(eye)<REFRESH*REFRESH:return
 	_last=anchor
 	_old_eye=eye
 	var sets:={}
@@ -588,8 +726,9 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 				if not _zones.has(k):_zones[k]=_populate(k)
 				var records:Array=_zones[k]
 				if mid.distance_to(anchor)<90.:_solids(k,records)
-				var detail:=mini(_level,3 if d<58. else (2 if d<91. else (1 if d<130. else 0)))
-				for row:Array in records:sets.get_or_add(row[1]*4+detail,[]).append(row)
+				for row:Array in records:
+					var detail:=_clast_detail(row[0],eye)
+					sets.get_or_add(row[1]*4+detail,[]).append(row)
 		if anchor.distance_squared_to(eye)<100.:break
 	for k:Vector2i in _zones.keys():
 		if not keep.has(k):_zones.erase(k)
@@ -603,7 +742,10 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 			_finder[key].queue_free()
 			_finder.erase(key)
 	_contact_pass(sets,eye)
-	for key:int in _groups:_groups[key].visible=sets.has(key)
+	for key:int in _groups:
+		var active:=sets.has(key)
+		if _groups[key].visible!=active:_groups[key].visible=active
+		if not active and _resident.erase(key):_shadow_revision+=1
 	for idx:int in sets:
 		if not _groups.has(idx):
 			var node:=MultiMeshInstance3D.new()
@@ -611,22 +753,19 @@ func follow(physical:Vector3,viewer:Vector3)->void:
 			node.multimesh.transform_format=MultiMesh.TRANSFORM_3D
 			node.multimesh.use_colors=true
 			var ore:=idx>=_rocks.size()
-			node.multimesh.use_custom_data=ore
+			# Decorative gravel shares the lowest mesh with distant solid
+			# boulders. Only these batches need the extra visual range.
+			node.multimesh.use_custom_data=ore or idx%4==0
 			var section:=idx>=_rocks.size()*2
 			if not section:node.multimesh.mesh=_rocks[idx%_rocks.size()]
 			node.material_override=_strata if section else _mineral if ore else _material
 			add_child(node)
 			_groups[idx]=node
 		var batch:=_groups[idx].multimesh
-		var rows:Array=sets[idx]
 		if idx>=_rocks.size()*2:
-			batch.mesh=Specimen.piece(Specimen.KINDS[idx-_rocks.size()*2],_level)
-		if batch.instance_count<rows.size():batch.instance_count=rows.size()+8
-		batch.visible_instance_count=rows.size()
-		for i in rows.size():
-			batch.set_instance_transform(i,rows[i][0])
-			batch.set_instance_color(i,rows[i][2])
-			if batch.use_custom_data:batch.set_instance_custom_data(i,rows[i][3])
+			var mesh:=Specimen.piece(Specimen.KINDS[idx-_rocks.size()*2],_level)
+			if batch.mesh!=mesh:batch.mesh=mesh
+		_upload(idx,batch,sets[idx])
 
 
 # A short, soft projection puts contact occlusion on the *receiving* dust.

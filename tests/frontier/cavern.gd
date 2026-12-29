@@ -91,6 +91,7 @@ func _run()->void:
 			if d.kind=="rare":expect(not field.solid(d.pos+Vector3.UP*.25),"find "+d.id)
 			if d.kind=="seam":expect(d.pos==region.survey.catalog[d.id].pos,"fixed seam "+d.id)
 	await _contacts(region)
+	_afterlight(region)
 	print("%d paths, %d checks · %d failures · maximum grade %.3f · minimum overhead %.2f m"%[routes,checks,errors,greatest,narrowest])
 	region.free()
 	quit(1 if errors else 0)
@@ -138,3 +139,69 @@ func _contacts(region)->void:
 	region._galleries.set_quality(2)
 	region._galleries.follow(site.center)
 	expect(region._galleries._groups[site.name].has_node("Pointer/Range"),"quality refresh")
+
+
+func _seams(geo:Region)->Dictionary:
+	var n:Variant=geo.material.get_shader_parameter("cavern_count")
+	var rows:Variant=geo.material.get_shader_parameter("cavern_seams")
+	var points:={}
+	if not (n is int and n>0 and n<=24 and rows is PackedVector4Array and rows.size()>=n):
+		expect(false,"bounded, populated afterlight field")
+		return points
+	for i in int(n):
+		var row:Vector4=rows[i]
+		var p:=Vector3(row.x,row.y,row.z)
+		expect(row.is_finite() and row.w>0. and geo.height(p.x,p.z)-p.y>=3.,"buried afterlight at %s"%p)
+		expect(not points.has(p),"distinct seam centres")
+		points[p]=row.w
+	return points
+
+
+func _lamps(geo:Region,tier:int)->Dictionary:
+	var lamps:={}
+	for bulb:OmniLight3D in geo.find_children("Afterlight*","OmniLight3D",false,false):
+		if not bulb.visible:continue
+		expect(bulb.distance_fade_enabled and not geo.solid(bulb.position),"fading light in open space")
+		expect(bulb.omni_range>=2.5 and bulb.omni_range<=8.5 and bulb.light_energy>0.,"local afterlight radius and energy")
+		expect(bulb.shadow_enabled==(tier>=2),"afterlight shadows at tier %d"%tier)
+		expect(not lamps.has(bulb.position),"no stacked lights")
+		lamps[bulb.position]=true
+	if tier>=0:expect(lamps.size()>0 and lamps.size()<=[4,6,10,14][tier],"afterlight budget at tier %d"%tier)
+	return lamps
+
+
+func _afterlight(geo:Region)->void:
+	var glow:=preload("res://scripts/world/afterlight.gd").new()
+	var bend:=Region.Bed.Cavern.axis_point(geo.caves[3].passages[0],.5)
+	var eye:=Vector3(bend.x,geo.bed.column(bend.x,bend.y)[0]+1.69,bend.y)
+	var before:=geo.snapshot()
+	glow.configure(true,3)
+	glow.follow(geo,eye)
+	var seams:=_seams(geo)
+	var lamps:=_lamps(geo,3)
+	if seams.is_empty() or lamps.is_empty():return
+	for tier:int in [2,1,0]:
+		glow.configure(true,tier)
+		glow.follow(geo,eye)
+		expect(_seams(geo)==seams,"same wall positions and intensities across lighting presets")
+		for p:Vector3 in _lamps(geo,tier):expect(lamps.has(p),"stable lamp positions across lighting presets")
+	glow.configure(true,3)
+	glow.follow(geo,geo.spawn+Vector3.UP*1.69)
+	expect(geo.material.get_shader_parameter("cavern_count")==0 and _lamps(geo,-1).is_empty(),"no afterlight outside")
+	expect(geo.snapshot()==before,"afterlight leaves survey and earthworks unchanged")
+	expect(geo.edit({"mode":"dig","pos":geo.spawn,"size":Vector3.ONE*3.}).ok,"distant surface edit")
+	glow.follow(geo,eye)
+	expect(_seams(geo)==seams and _lamps(geo,3)==lamps,"same field on return after remote earthworks")
+
+	# Excavate the wall nearest a real light. A fixed camera must still see the cut.
+	var source:Vector3=lamps.keys()[0]
+	var cut:Vector3=seams.keys()[0]
+	for p:Vector3 in seams:
+		if p.distance_squared_to(source)<cut.distance_squared_to(source):cut=p
+	expect(cut.distance_to(source)<1.5 and geo.solid(cut+source.direction_to(cut)*.38),"lamp beside a rock face")
+	expect(geo.edit({"mode":"dig","pos":cut,"size":Vector3.ONE*5.}).ok,"cut through luminous stone")
+	glow.follow(geo,eye)
+	expect(not _seams(geo).has(cut) and not _lamps(geo,3).has(source),"retire the excavated seam and its light")
+	glow.configure(false,0)
+	glow.follow(geo,eye)
+	expect(geo.material.get_shader_parameter("cavern_count")==0 and _lamps(geo,-1).is_empty(),"afterlight off underground")
