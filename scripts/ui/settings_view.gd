@@ -324,6 +324,7 @@ static func _explain(b,k:String)->String:
 				var tip:="DLSS frame generation requires Reflex and a compatible RTX GPU."
 				if prefs.device.motion and not b.Options.Device.motion_failed:tip+=" Turn off DLSS to use Motion 2× on Vulkan."
 				return tip
+			if not b.Options.Device.MOTION_VALIDATED:return "Motion 2× is unavailable in this build. Normal rendering is active."
 			if b.Options.Device.motion_failed:return "The motion pass failed. Normal rendering is active for this session."
 			return "Motion 2× requires Forward+ with Vulkan motion and depth buffers."
 		if k=="sun_trace":

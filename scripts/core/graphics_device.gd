@@ -2,6 +2,9 @@ extends RefCounted
 ## Read capabilities, never infer them from a GPU name. Standard Godot has
 ## ray queries but no Streamline singleton. Neither the export nor the GL
 ## fallback should require NVIDIA headers, binaries or a custom engine.
+# Keep the prototype inactive until reversal, stop and HUD alignment
+# have passed on the integrated renderer. Saved choices survive this gate.
+const MOTION_VALIDATED := false
 const SCALES := [1., 2./3., .58, .5, 1.]
 # Session-only. A failed pipeline must not be retried on every unrelated
 # Apply. Leave the player's preference intact for a later launch.
@@ -24,7 +27,7 @@ func detect(forward: bool) -> void:
 	# Our ray generation pass uses GL_EXT_ray_tracing. Never request shader
 	# compilation on Compatibility, Mobile, or an unsupported device.
 	rays = supports_sun(device)
-	motion = RenderingServer.get_current_rendering_driver_name()=="vulkan" \
+	motion = MOTION_VALIDATED and RenderingServer.get_current_rendering_driver_name()=="vulkan" \
 		and device.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT, \
 			RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT)
 	if not Engine.has_singleton(&"Streamline"):return
