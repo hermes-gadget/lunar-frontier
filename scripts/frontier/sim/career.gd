@@ -408,6 +408,18 @@ func review(w:Node)->void:
 			w.report(name_for(),FOCUS[era])
 		w.milestone.emit("era_"+str(era))
 
+func _proof_clock(w:Node)->void:
+	var step:Dictionary=w.survival.home_step()
+	if step.bank_paused:
+		_hint="Bank test paused"
+		_advice=step.note
+	elif step.stage==1:
+		_hint="Grid test %d/60 s"%step.test_seconds
+		_advice="1 of 2   ·   Keep water and power connected"
+	elif step.stage==2:
+		_hint="Bank test %d/60 s"%step.test_seconds
+		_advice="2 of 2   ·   Leave the battery connected"
+
 func refresh(w:Node,rebuild:=false)->bool:
 	# Restore the presentation before the first frame. Loading a save must
 	# not advance time, unlock an era or cause a second crew arrival.
@@ -432,6 +444,7 @@ func refresh(w:Node,rebuild:=false)->bool:
 				if not guide.is_empty():
 					_hint=guide[0]
 					_advice=guide[1]
+				elif task.topic=="proof":_proof_clock(w)
 			elif era==1:
 				var guide:=Job.foundations(w)
 				if not guide.is_empty():

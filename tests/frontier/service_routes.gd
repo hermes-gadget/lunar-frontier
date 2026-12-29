@@ -238,6 +238,28 @@ func service_cases()->bool:
 	b.close()
 	return true
 
+func proof_clocks()->void:
+	# The small objective is still visible with guidance on Orders only.
+	# Keep the exact same state as the detailed order, including lost power.
+	var life:Dictionary=w.net.machines[home].life
+	w.career.refresh(w,true)
+	for sample in [
+		[37.9,"Testing live generation","Grid test 37/60 s"],
+		[59.99,"Testing live generation","Grid test 59/60 s"],
+		[60.,"Testing reserve bank","Bank test 0/60 s"],
+		[94.7,"Testing reserve bank","Bank test 34/60 s"],
+		[60.,"Connect and charge a reserve bank","Bank test paused"],
+		[61.,"Testing reserve bank","Bank test 1/60 s"],
+		[0.,"Restore grid power to Hearth","Prove your home"],
+	]:
+		life.seconds=sample[0]
+		life.note=sample[1]
+		w.career.refresh(w)
+		var task:String=w.career.objective(w)
+		verify(task==sample[2],"Proof at %s s on visor · %s instead of %s"%[sample[0],task,sample[2]])
+		if task=="Bank test paused":verify(life.note in w.career.advice(w),"Name the fault while the timer is paused")
+		print("PROOF CLOCK ",sample[0]," ",task,"  ",w.career.advice(w))
+
 func exercise()->void:
 	RenderingServer.render_loop_enabled=false
 	frames=OS.get_environment("LF_FRAMES")
@@ -253,5 +275,5 @@ func exercise()->void:
 	w.book.capturing=true
 	var scale:=float(OS.get_environment("LF_UI_SCALE"))
 	if scale>0.:w.book.interface_scale=scale*.01
-	if await watch_cases() and setup_service():await service_cases()
+	if await watch_cases() and setup_service() and await service_cases():proof_clocks()
 	finish()

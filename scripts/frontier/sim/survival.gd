@@ -78,19 +78,25 @@ func home_step(id:=0)->Dictionary:
 				if p.kind=="hearth":
 					id=p.id
 					break
-	var info:Dictionary={"stage":0,"seconds":0.,"note":"Build Hearth","proven":false}
+	var info:Dictionary={"stage":0,"seconds":0.,"note":"Build Hearth","proven":false,
+		"bank_paused":false,"test_seconds":0}
 	if not id or id not in w.hab.state:return info
 	if w.hab.seal_stage(id)<4:info.note="Finish the pressure test"
 	else:info.merge(w.net.life_reading(id),true)
+	# The visor and Orders share the phase clock. Never round up into a
+	# pass that the utility circuit has not actually earned.
+	info.bank_paused=info.stage==2 and info.note!="Testing reserve bank"
+	if info.stage in [1,2]:
+		info.test_seconds=clampi(floori(info.seconds)-(60 if info.stage==2 else 0),0,60)
 	return info
 
 func home_status(id:=0)->String:
 	var info:=home_step(id)
 	if info.proven:return "Respawn available" if not id or usable(id) else "Emergency berth   ·   Restore utilities"
-	if info.stage==2 and info.note!="Testing reserve bank":
+	if info.bank_paused:
 		return "Bank test paused   ·   "+info.note
 	if info.stage in [1,2]:
-		return "Testing life support   ·   %s  %d / 60 s"%["Grid" if info.stage==1 else "Bank",clampi(floori(info.seconds)-(60 if info.stage==2 else 0),0,60)]
+		return "Testing life support   ·   %s  %d / 60 s"%["Grid" if info.stage==1 else "Bank",info.test_seconds]
 	return "Respawn unavailable   ·   "+info.note
 
 func usable(id:int)->bool:

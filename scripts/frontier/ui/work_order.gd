@@ -118,10 +118,10 @@ static func _first_project(b)->void:
 		test="Respawn test"
 		progress="After seal"
 	elif step.stage==1:
-		progress="%d / 60 s"%floori(step.seconds)
+		progress="%d / 60 s"%step.test_seconds
 	elif step.stage==2:
-		if step.note!="Testing reserve bank":test="Bank test paused"
-		progress="Bank %d / 60 s"%(floori(step.seconds)-60)
+		if step.bank_paused:test="Bank test paused"
+		progress="Bank %d / 60 s"%step.test_seconds
 	var grid:Dictionary=b.LifePanel.circuit(w,home)
 	var proof:String=step.note if step.proven else b.LifePanel.proof_note(step,grid)
 	var fix:Dictionary=b.LifePanel.remedy(w,home,step,grid,path)
