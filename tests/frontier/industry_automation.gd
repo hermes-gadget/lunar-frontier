@@ -62,6 +62,35 @@ func readouts()->void:
 	check(not Net.new().restore(bad),"Reject non-finite history")
 
 
+func wait_reasons()->void:
+	var n:=rig()
+	var m:Dictionary=n.machines[2]
+	check(n.add(3,"depot",Vector3.LEFT*12.,0.) and n.wire(12,"power",1,3)=="","Connect upstream depot")
+	check(n.wire(13,"belt",3,2,"ore")=="" and n.deposit(3,"ore",120)==120,"Supply the press continuously")
+	n.step(1100.)
+	var meter:=n.meter_reading(2)
+	check(n.total(m.stock)==m.capacity and m.stock.get("ore",0)==1 and n.available_space(2,"ore")==0,"Reproduce a full tray missing one ore")
+	check(m.status=="Output blocked" and meter.blocked==60. and meter.starved==0.,"Give the actionable reason for the entire blocked minute")
+	var made:int=m.made.frame
+	check(n.withdraw(2,"frame",1)==1,"Clear a slot")
+	n.step(35.)
+	check(m.made.frame==made+1,"Clearing the output lets a real delivery restart the press")
+
+	n=Net.new()
+	check(n.add(1,"tracking",Vector3.FORWARD*12.,0.) and n.add(3,"tracking",Vector3.LEFT*12.,0.),"Cryogenic generation")
+	check(n.add(2,"cold",Vector3.ZERO,0.) and n.wire(10,"power",1,2)=="" and n.wire(11,"power",3,2)=="","Power the cold plant")
+	check(n.configure(2,"hydrogen_liquid")=="" and n.deposit(2,"hydrogen",2)==2,"Supply two batches")
+	m=n.machines[2]
+	n.step(64.)
+	check(m.made.get("hydrogen_liquid",0)==2 and not m.tripped and m.heat>75.,"Finish two hot batches without tripping")
+	n.step(8.)
+	meter=n.meter_reading(2)
+	check(m.status.begins_with("Needs ") and meter.starved==8. and meter.idle==0. and meter.hot==0.,"Residual heat does not obscure a missing feed")
+	check(n.deposit(2,"hydrogen",1)==1,"Restore the feed")
+	n.step(.5)
+	check(m.running and m.progress>0. and m.status.begins_with("Hot"),"Working drive resumes with heat warning")
+
+
 func program()->void:
 	var n:=rig(true)
 	var m:Dictionary=n.machines[2]
@@ -224,6 +253,7 @@ func recovered_trials()->void:
 func _init()->void:
 	recovered_trials()
 	readouts()
+	wait_reasons()
 	program()
 	refuge()
 	trials()

@@ -397,19 +397,22 @@ func _prepare(m:Dictionary,readings:Dictionary={})->void:
 	m.kw=process_kw(m)
 	if m.has("jacket"):m.jacket.flow=Heat._flow(self,m,r,nominal_kw(m))
 	if not m.batch.is_empty() or m.progress>0.:return
-	var waiting:=false
+	var first:=""
+	var missing:=0
 	for key:String in r.inputs:
-		if m.stock.get(key,0)<r.inputs[key]:
-			m.status="Needs "+items[key].name
-			waiting=true
-			break
-	if not waiting and total(m.stock)+maxi(0,total(r.outputs)-total(r.inputs))>m.capacity:
-		m.status="Output blocked"
-		waiting=true
-	if waiting:
-		m.kw=m.demand if m.kind=="radiator" else minf(m.demand,.04)
+		var amount:int=r.inputs[key]-m.stock.get(key,0)
+		if amount>0:
+			missing+=amount
+			if first=="":first=key
+	# The tray must fit every missing input, then the product after the
+	# inputs are spent. Asking for ore is misleading if a full tray rejects it.
+	var growth:=maxi(0,total(r.outputs)-total(r.inputs))
+	if total(m.stock)+missing+growth>m.capacity:m.status="Output blocked"
+	elif missing:m.status="Needs "+items[first].name
+	else:
+		m.status="Ready"
 		return
-	m.status="Ready"
+	m.kw=m.demand if m.kind=="radiator" else minf(m.demand,.04)
 
 
 static func _steady_heat(power:float,shared:float)->float:
@@ -488,7 +491,9 @@ func _operate(m:Dictionary)->void:
 	if m.kind=="roadheader" and roadheader.is_valid():roadheader.call(m,TICK)
 	if m.running:m.shaft+=TICK
 	if m.kind=="cold":_qualify(m)
-	if m.heat>=75. and not m.tripped and m.enabled and m.get("hold_reason","")=="" and not m.get("heat_watch",false):
+	# A residual heat warning must not hide the actual reason a drive
+	# stopped. Its temperature is still visible on the machine and meter.
+	if m.running and m.heat>=75. and not m.get("heat_watch",false):
 		m.status="Hot • add radiator or coolant"
 
 
