@@ -77,6 +77,23 @@ func _init()->void:
 	check("Free 1 more" in face._blocks(w,m,r,n.drive_estimate(m))[2].qualifier,"Count only extra output slots")
 	n.withdraw(2,"tiles",1)
 	check(Face.state_line(w,m).begins_with("Ready"),"Transfer clears stale block before dispatch")
+	# The first mine is a distinct machine. Low sunlight on a wired grid
+	# must not send the player back out to lay a duplicate cable.
+	check(n.add(5,"digger",Vector3(4,0,24),0.,"ore"),"Install the ore miner")
+	var mine:Dictionary=n.machines[5]
+	var op:Dictionary=n.recipes[mine.recipe]
+	var overview:Array=face._blocks(w,mine,op,n.drive_estimate(mine))
+	check(overview[0].name=="Ore hopper" and overview[1].name=="Auger drive","Miner has its own working parts")
+	check(overview[0].action=="Start belt" and "No outbound line" in overview[0].lines,"Direct extraction offers a belt instead of tracing an impossible input")
+	check(n.wire(26,"belt",5,3)=="","Install outbound belt")
+	check("Belt 026 to 003" in str(face._blocks(w,mine,op,n.drive_estimate(mine))[0].lines),"Display destination at the hopper")
+	check(blocks[0].action=="Trace supply","Press can still trace its feed")
+	check(overview[3].action=="Connect power" and overview[3].priority,"Focus the unwired breaker")
+	check(n.wire(25,"power",4,5)=="","Attach a real lead")
+	n.step(.5,0.)
+	overview=face._blocks(w,mine,op,n.drive_estimate(mine))
+	check(not mine.powered and overview[3].action=="Inspect power" and not overview[3].priority,"Connected mine in shade offers the grid")
+	check(Face.Equipment.part_names(m,"Tray")[1]=="Dies","Preserve press controls")
 	w.free()
 	print("Press operation · %d checks, %d failed"%[checks,failed])
 	quit(1 if failed else 0)

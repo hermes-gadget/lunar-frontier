@@ -368,7 +368,7 @@ static func _orders_index(b,r:Rect2,picture:Callable)->void:
 			b.draw_rect(box.grow(2.),Color("0b1316"),false,3.5)
 			b.draw_rect(box,D.FOCUS,false,2.)
 		elif inside and not lane_focus:b.draw_rect(box,D.FOCUS,false,2.)
-		var gx:=Vector2(box.position.x+18.,box.get_center().y)
+		var gx:=Vector2(box.position.x+48.,box.get_center().y)
 		var icon:Array=picture.call(b,e.id) if picture.is_valid() else []
 		var at:=Vector2(box.position.x+90.,box.get_center().y)
 		if icon:

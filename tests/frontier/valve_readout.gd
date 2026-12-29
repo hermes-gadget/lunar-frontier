@@ -1,0 +1,75 @@
+extends "res://tests/frontier/panel_metrics.gd"
+## Isolated field fixture. Utility placement and low starting reserve are supplied.
+## Direct station access is supplied. Input connects and releases the hose.
+func capture(label:String):
+	if label in ["00-title","01-site","02-descent"]:return
+	await super.capture(label)
+
+func inspect_view(label:String,need:=[],absent:=[]):
+	await wait(3)
+	var r:=await sample_panel(label)
+	var raw:=PackedStringArray()
+	for text in r.texts:raw.append(text.s)
+	var words:=" ".join(raw).to_lower()
+	var v=w.visor
+	var bounds:=Rect2(Vector2.ZERO,v.span).grow(1.)
+	for word in need:verify(word.to_lower() in words,label+" visible "+word)
+	for word in absent:verify(not word.to_lower() in words,label+" absent "+word)
+	verify(not r.texts_past_right,label+" right margin")
+	var dial:=Rect2(v.center-Vector2(80.,v.center.y*.52),Vector2(154.,v.center.y*.33))
+	var windows:Array=v._windows.filter(func(box):return box.has_area())
+	for i in windows.size():
+		verify(not windows[i].intersects(dial),label+" leave the pressure dial clear "+str(windows[i]))
+		verify(bounds.encloses(windows[i]),label+" panel within canvas "+str(windows[i]))
+		for j in i:
+			verify(not windows[i].intersects(windows[j]),label+" panels clear "+str(windows[i])+" and "+str(windows[j]))
+	print("FIELD ",label," · walk ",w.return_walk.distance," m · air ",w.pilot.reserve," s · ",words)
+	await capture(label)
+
+func exercise():
+	RenderingServer.render_loop_enabled=false
+	await cold()
+	seed(48211)
+	if not await fresh():finish();return
+	w=shell.world
+	var v=w.visor
+	v.interface_scale=1. if "--standard" in OS.get_cmdline_user_args() else 1.25
+	v.contrast=true
+	v.caption_scale=1.45
+	v.subtitles=true
+	var f:Dictionary=w.geo.nearest("frost",w.actor.position,1,"frost")[0]
+	var part:Dictionary=w.works.snap("oxy_station",f.pos,0,false,0)
+	w.pilot.cargo=w.works.proposal([part]).cost.duplicate()
+	var station:int=w.next_id
+	var reason:String=w.works.place([part])
+	if not verify(reason=="","Place station "+reason):finish();return
+	w.pilot.reserve=231.
+	await wait(70)
+	var valve:Vector3=w.net_view.valve_at(station)
+	verify(valve.is_finite(),"Instrument has a physical valve")
+	# Place a standing engineer two metres from the coupling. The following
+	# camera input and field control checks exercise the real contact survey.
+	w.actor.warp(valve+Vector3.FORWARD*1.9)
+	await wait(75)
+	await face(valve)
+	# Use one complete 0.13 s aim survey after the last mouse movement.
+	# This is ordinary simulation time, with full exposure and no state overrides.
+	await wait(9)
+	v.radio("There is enough ice here. Stop beside the valve and keep the suit hose connected while you fill the tank.",8.)
+	verify(w.survival.at_valve(station) and w._target==station,"Normal movement reaches the physical coupling")
+	await inspect_view("02-arrival",["Connect suit","Low oxygen","enough ice"],["Valve   ~","Reach the valve"])
+	w.pilot.preferred="ore"
+	w.scan()
+	await inspect_view("02a-scan",[w.item("ore"),"Connect suit","Low oxygen","enough ice"],["Reach the valve"])
+	var before:float=w.pilot.reserve
+	await tap(KEY_E)
+	await wait(175)
+	verify(w.survival.station==station,"Input attached the hose")
+	await inspect_view("03-pumping",["Disconnect suit"],["Valve   ~","Low oxygen","Reach the valve"])
+	await tap(KEY_E)
+	var kept:float=w.pilot.reserve
+	await wait(100)
+	verify(w.survival.station==0 and kept>before+120. and absf(kept-w.pilot.reserve-100./60.)<.1,"Early disconnect preserves oxygen")
+	v.radio_t=0.
+	await inspect_view("04-released",["Connect suit"],["Valve   ~"])
+	finish()

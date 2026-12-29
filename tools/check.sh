@@ -54,6 +54,7 @@ frontier=(
     frontier/forecast_parts frontier/order_branches frontier/mission_orders frontier/orders_compact frontier/belt_preview frontier/bill_scanner
     frontier/panel_metrics frontier/visor_bearings frontier/atlas_focus frontier/build_materials frontier/build_groups frontier/craft_bench_layout
     frontier/pack_review frontier/continuity_extra frontier/order_accounting frontier/manual_routes frontier/press_operation frontier/power_instrument
+    frontier/miner_instruments frontier/service_routes frontier/valve_readout
     frontier/freight_instruments frontier/launch_readiness frontier/habitat_section frontier/habitat_views frontier/research_plate
     frontier/shift_alerts frontier/rail_hold frontier/room_network settings/focus
     frontier/frost frontier/oxygen_orders frontier/oxygen_plant frontier/survival

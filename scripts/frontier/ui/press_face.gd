@@ -1,4 +1,5 @@
 extends RefCounted
+const Equipment:=preload("res://scripts/frontier/ui/equipment_elevation.gd")
 const Check:=preload("res://scripts/frontier/ui/machine_check.gd")
 ## 2.1 M1 machine face. The station Operation tab is the straight-on face of
 ## the physical machine: a drawn faceplate on the left, the state line, five
@@ -30,6 +31,7 @@ const WINDOW:=60.
 
 var _samples:={}
 var _front_tex:Texture2D
+var _equipment:=Equipment.new()
 
 static func applies(w:Node,id:int)->bool:
 	if id not in w.net.machines:return false
@@ -65,6 +67,9 @@ func draw(b)->void:
 	b.draw_rect(surface,BODY)
 	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,3.)),CERAMIC)
 	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,1.)),DEEP)
+	if not b.context.has("face_focus") and Equipment.power_needed(w,m):
+		b.context.face_zone=3
+		b.context.face_focus=8
 	var face:int=int(b.context.get("face_zone",0))
 	var focus:int=int(b.context.get("face_focus",0))
 	focus=clampi(focus,0,_action_count(w,m)-1)
@@ -72,37 +77,11 @@ func draw(b)->void:
 	b.context.face_zone=face
 	b.context.face_focus=focus
 	var compact:bool=b.compact_instrument()
-	var title:String=w.works.site_name(id)+"  ·  %03d"%id
-	var y:=top+22.
-	if false:
-		y=top+22.
-		# Identity band: Back, subject, tabs.
-		var back:=Rect2(right-118.,top+8.,118.,42.)
-		b.area(back,"back")
-		if b.hovered=="back":b.draw_rect(back,LIFTED)
-		D.key(b,Vector2(back.position.x+10.,back.get_center().y),"Esc",true)
-		b.copy(Vector2(back.position.x+56.,back.get_center().y),"Back",20,TEXT if b.hovered=="back" else SECOND,b.strong)
-		D.fit(b,Vector2(left,top+26.),title,34,right-left-140.,CERAMIC,D.TITLE)
-		var tx:=left
-		for i in b.tabs.size():
-			var label:String=b.tabs[i]
-			var tw:float=maxf(96.,b.measure(label,22,D.TITLE)+30.)
-			var tbox:=Rect2(tx,top+46.,tw,40.)
-			var tid:String="tab/"+str(i)
-			b.area(tbox,tid)
-			var on:bool=b.tab==i
-			if b.hovered==tid:b.draw_rect(tbox,LIFTED)
-			b.copy(tbox.get_center()+Vector2(0.,-1.),label,22,CERAMIC if on else SECOND,D.TITLE,.5)
-			if on:b.draw_rect(Rect2(tx+6.,top+84.,tw-12.,4.),ORANGE)
-			tx+=tw
-		D.rule(b,Vector2(left,top+86.),right-left,EDGE,1.5)
-	y=top+100.
 	var recipe:Dictionary=w.net.recipes.get(m.recipe,{})
 	var duty:Dictionary=w.net.drive_estimate(m) if m.recipe!="" else {}
 	var state:=state_line(w,m)
 	var recipe_line:=_recipe_line(w,m)
 	var status_ink:=_state_ink(state)
-	var tools_h:=34.
 	if compact:
 		_compact_face(b,w,m,recipe,duty,state,recipe_line,status_ink,face,focus)
 		return
@@ -140,7 +119,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	# Face stays stationary. The press sits between two label rails (78 U
 	# each): Feed throat / Dies above, Output tray / Mains feed below.
 	_drawing(b,Rect2(left,204.,720.,666.),m,recipe,duty,face,false,false)
-	var label_names:Array=["Feed throat","Dies",_tray_label(m,recipe),"Mains feed"]
+	var label_names:Array=Equipment.part_names(m,_tray_label(m,recipe))
 	var seat_x:Array=[36.,402.]
 	var seat_y:Array=[126.,870.]
 	var fplate:=Rect2(36.,210.,720.,636.)
@@ -161,7 +140,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		var sel:bool=face==i
 		var foc:bool=focus==i
 		var centre:=sbox.get_center()
-		b.line(Vector2(centre.x,sbox.end.y if i<2 else sbox.position.y),anchors[i],Color(SELECTED if sel else EDGE,.9),1.6)
+		if m.kind=="press":b.line(Vector2(centre.x,sbox.end.y if i<2 else sbox.position.y),anchors[i],Color(SELECTED if sel else EDGE,.9),1.6)
 		b.area(sbox,"face/zone/"+str(i))
 		b.draw_rect(sbox,LIFTED if b.hovered=="face/zone/"+str(i) else DEEP)
 		b.draw_rect(sbox,SELECTED if sel else (FOCUS if foc else Color(EDGE,.8)),false,2.5 if (sel or foc) else 1.3)
@@ -174,7 +153,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 	var box:=Rect2(right-bw,126.,bw,66.)
 	b.area(box,"face/recipes")
 	var hot:bool=b.hovered=="face/recipes"
-	b.draw_rect(box,ORANGE if not hot else Color("ffa066"))
+	b.draw_rect(box,CERAMIC if Equipment.power_needed(w,m) and not hot else ORANGE if not hot else Color("ffa066"))
 	b.draw_rect(Rect2(box.position,Vector2(box.size.x,4.)),Color("ffc09c"))
 	D.fit(b,box.get_center(),"Recipes and orders",27,bw-32.,ON_CERAMIC,b.strong,.5,22.)
 	if focus==4:
@@ -262,9 +241,9 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		var aid:String="face/act/"+str(bl.id)
 		b.area(abox,aid)
 		var ah:bool=b.hovered==aid
-		b.draw_rect(abox,LIFTED if ah else DEEP)
+		b.draw_rect(abox,ORANGE if bl.get("priority",false) else LIFTED if ah else DEEP)
 		b.draw_rect(abox,Color(EDGE,.9) if not ah else FOCUS,false,1.8)
-		D.fit(b,abox.get_center(),bl.action,27,abox.size.x-28.,TEXT if ah else SECOND,b.strong,.5,22.)
+		D.fit(b,abox.get_center(),bl.action,27,abox.size.x-28.,ON_CERAMIC if bl.get("priority",false) else TEXT if ah else SECOND,b.strong,.5,22.)
 		if focused:
 			b.draw_rect(block.grow(3.),FOCUS,false,2.5)
 		var af:int=int(bl.get("idx",5))
@@ -300,7 +279,7 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		x+=tw+12.
 	_help(b,m,Rect2(right-345.,978.,345.,66.),27)
 	# Binding hint under the face.
-	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor"]
+	var labels:=_binding_labels(b.w,m)
 	if m.kind in ["digger","bore"]:labels.append("Haul estimate")
 	labels.append("Production meter")
 	var key:String="A" if b.inputs.pad else "Enter"
@@ -383,7 +362,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 	# Face band y160–490: press centred between two side stacks of two labels.
 	_drawing(b,Rect2(380.,158.,1160.,330.),m,recipe,duty,face,true,false)
 	var boxes:Array=[Rect2(left,190.,330.,110.),Rect2(1560.,190.,330.,110.),Rect2(left,320.,330.,110.),Rect2(1560.,320.,330.,110.)]
-	var names:Array=["Feed throat","Dies",_tray_label(m,recipe),"Mains feed"]
+	var names:Array=Equipment.part_names(m,_tray_label(m,recipe))
 	for i in 4:
 		var box:Rect2=boxes[i]
 		var sel:bool=face==i
@@ -405,7 +384,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 	var rb:=Rect2(right-470.,510.,470.,110.)
 	b.area(rb,"face/recipes")
 	var rh:bool=b.hovered=="face/recipes"
-	b.draw_rect(rb,ORANGE if not rh else Color("ffa066"))
+	b.draw_rect(rb,CERAMIC if Equipment.power_needed(w,m) and not rh else ORANGE if not rh else Color("ffa066"))
 	b.draw_rect(Rect2(rb.position,Vector2(rb.size.x,4.)),Color("ffc09c"))
 	if focus==4:
 		b.draw_rect(rb.grow(4.),Color("0b1316"),false,3.5)
@@ -468,9 +447,9 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		var aid:String="face/act/"+str(bl.id)
 		b.area(abox,aid)
 		var ah:bool=b.hovered==aid
-		b.draw_rect(abox,LIFTED if ah else DEEP)
+		b.draw_rect(abox,ORANGE if bl.get("priority",false) else LIFTED if ah else DEEP)
 		b.draw_rect(abox,Color(EDGE,.9) if not ah else FOCUS,false,1.8)
-		D.fit(b,abox.get_center(),bl.action,40,520.,TEXT if ah else SECOND,b.strong,.5,32.)
+		D.fit(b,abox.get_center(),bl.action,40,520.,ON_CERAMIC if bl.get("priority",false) else TEXT if ah else SECOND,b.strong,.5,32.)
 		if focus==int(bl.get("idx",5)):b.draw_rect(abox.grow(3.),FOCUS,false,3.)
 		# Visible Tools seat, independent of the action (110 U, 12 U gap).
 		var tbtn:=Rect2(abox.position.x-240.,fy,220.,110.)
@@ -509,9 +488,18 @@ func _tools_line(b,left:float,right:float,y:float,m:Dictionary)->void:
 			b.draw_rect(box.grow(1.5),FOCUS,false,2.)
 		x+=tw+8.
 
+static func _feed_action(m:Dictionary)->String:
+	return "Start belt" if m.kind in ["digger","bore"] else "Trace supply"
+
+static func _binding_labels(w:Node,m:Dictionary)->Array:
+	var labels:=[]
+	for part in Equipment.part_names(m,"Output tray"):labels.append("Inspect "+part)
+	labels.append_array(["Recipes and orders",_feed_action(m),"Set drive speed","Transfer","Connect power" if Equipment.power_needed(w,m) else "Inspect power","Pin on visor"])
+	return labels
+
 func _binding_hint(b,left:float,y:float,m:Dictionary)->void:
 	var f:=int(b.context.get("face_focus",0))
-	var labels:=["Inspect Feed throat","Inspect Dies","Inspect Output tray","Inspect Mains feed","Recipes and orders","Trace supply","Set drive speed","Transfer","Inspect power","Pin on visor"]
+	var labels:=_binding_labels(b.w,m)
 	if m.kind in ["digger","bore"]:labels.append("Haul estimate")
 	labels.append("Production meter")
 	var key:String="A" if b.inputs.pad else "Enter"
@@ -705,6 +693,7 @@ static func _line_readings(w:Node,m:Dictionary,inbound:bool)->Array:
 func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var blocks:Array=[]
 	var rname:String=recipe.get("name","")
+	var zone:=Equipment.part_names(m,"Output tray")
 	# Feed throat
 	var short:Dictionary={}
 	var cycle:Dictionary=Trace.cycle(w.net,m)
@@ -717,7 +706,12 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var lines:Array=[]
 	for k in recipe.get("inputs",{}):
 		lines.append("In stock %d  ·  Per run %d %s"%[m.stock.get(k,0),recipe.inputs[k],w.item(k)])
-	if lines.is_empty():lines.append("No recipe loaded" if recipe.is_empty() else "Extracting from the seam")
+	if lines.is_empty():
+		if recipe.is_empty():lines.append("No recipe loaded")
+		elif m.kind in ["digger","bore"]:
+			qualifier=w.item(m.ore)
+			lines.append("Seam feeds the cutter directly. No input belt needed." if m.kind=="digger" else "Drill draws directly from the deposit.")
+		else:lines.append("No external inputs")
 	if m.kind=="press":
 		if not recipe.is_empty():
 			if recipe.inputs.size()==1:lines[0]+=" → "+w.goods(recipe.outputs)
@@ -726,8 +720,9 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	else:
 		if not short.is_empty():lines.append("Missing   "+w.goods(short))
 		if not cycle.pending.is_empty():lines.append("In transit   "+w.goods(cycle.pending))
-		if not recipe.is_empty():lines.append(_recipe_line(w,m))
-	blocks.append({"name":"Feed throat","qualifier":qualifier,"lines":lines,"action":"Trace supply","id":"feed","idx":5,"ink":CAUTION if not short.is_empty() and not (m.limited and m.jobs.is_empty()) else TEXT})
+		if m.kind in ["digger","bore"]:lines.append_array(_line_readings(w,m,false))
+		elif not recipe.is_empty():lines.append(_recipe_line(w,m))
+	blocks.append({"name":zone[0],"qualifier":qualifier,"lines":lines,"action":_feed_action(m),"id":"feed","idx":5,"ink":CAUTION if not short.is_empty() and not (m.limited and m.jobs.is_empty()) else TEXT})
 	# Dies
 	var dlines:Array=[]
 	dlines.append("Temperature %.1f °C  ·  trip at 90 °C"%m.heat)
@@ -736,7 +731,7 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	dlines.append("Slowing saves peak power but costs more per run.")
 	var st:=state_line(w,m)
 	if "Thermal trip" in st:dlines.push_front("Add a radiator or coolant, or lower the drive speed.")
-	blocks.append({"name":"Dies","qualifier":rname,"lines":dlines,"action":"Set drive speed","id":"dies","idx":6,"ink":TEXT})
+	blocks.append({"name":zone[1],"qualifier":rname,"lines":dlines,"action":"Set drive speed","id":"dies","idx":6,"ink":TEXT})
 	# Output tray
 	var part:String=""
 	var per:int=0
@@ -768,7 +763,7 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	var shortage:=_output_shortfall(w,m)
 	if m.kind=="press":
 		slines.append_array(_line_readings(w,m,false))
-	blocks.append({"name":"Output tray","qualifier":"Free %d more for next run"%shortage if shortage>0 else "%d free"%hold.free,"lines":slines,"action":"Transfer","id":"output","idx":7,"ink":TEXT})
+	blocks.append({"name":zone[2],"qualifier":"Free %d more for next run"%shortage if shortage>0 else "%d free"%hold.free,"lines":slines,"action":"Transfer","id":"output","idx":7,"ink":TEXT})
 	# Mains feed
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	var mains:Array=[]
@@ -779,7 +774,10 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	if m.tripped:mains.append("Thermal trip · restarts below 45 °C")
 	if "Breaker open" in st:mains.append("Recover  Service → Breaker")
 	elif "Automatic pause" in st:mains.append("Recover  Service → Automatic loads")
-	blocks.append({"name":"Mains feed","qualifier":"Grid %03d"%bus.get("id",0),"lines":mains,"action":"Inspect power","id":"mains","idx":8,"ink":FAULT if (m.tripped or not m.enabled) else TEXT})
+	var isolated:=Equipment.power_needed(w,m)
+	if isolated:
+		mains.push_front("Run a lead from this machine to a powered grid.")
+	blocks.append({"name":zone[3],"qualifier":"No cable" if isolated else "Grid %03d"%bus.get("id",0),"lines":mains,"action":"Connect power" if isolated else "Inspect power","id":"mains","idx":8,"ink":CAUTION if isolated else FAULT if (m.tripped or not m.enabled) else TEXT,"priority":isolated})
 	return blocks
 
 static func _measured(w:Node,m:Dictionary,part:String)->String:
@@ -1007,6 +1005,9 @@ func _drawing(b,box:Rect2,m:Dictionary,recipe:Dictionary,duty:Dictionary,face:in
 	var py:=plate.position.y
 	var pw:=plate.size.x
 	var ph:=plate.size.y
+	if m.kind!="press":
+		_equipment.draw(b,plate,m,face,compact)
+		return
 	if _front_tex==null:
 		_front_tex=load("res://assets/plates/press_front.png")
 	var front_tex:Texture2D=_front_tex

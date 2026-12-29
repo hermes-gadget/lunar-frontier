@@ -312,7 +312,9 @@ static func draw(b)->void:
 	D.fit(b,Vector2(r.get_center().x+10.,at.y),lead,27,size.x*.5-222.,Sheet.MINT,b.strong)
 	Sheet.button(b,Rect2(r.end.x-196.,at.y-27.,167.,55.),"back","Back")
 	at.y+=59.
-	var width:=size.x*.47
+	var rail:float=b.rail_width() if b.rows.size()>6 else 24.
+	var column:=size.x*.47
+	var width:=column-(rail-24.)
 	var pitch:=(size.y-213.)/6.
 	for i in range(b.top,mini(b.top+6,b.rows.size())):
 		var item:Dictionary=b.rows[i]
@@ -329,8 +331,8 @@ static func draw(b)->void:
 		var button:=Rect2(rect.end.x-164.,mid-29.,146.,58.)
 		b.draw_rect(button,Sheet.SIGNAL if active else Color("364a51"))
 		D.fit(b,button.get_center(),item.verb,24,134.,Sheet.INK if active else Sheet.PAPER,b.strong,.5)
-	if b.rows.size()>6:b.scrollbar(Rect2(at.x+width+2.,at.y,24.,pitch*6.),b.top,6,b.rows.size())
-	var page:=Rect2(at+Vector2(width+36.,0),Vector2(size.x-width-100.,pitch*6.-8.))
+	if b.rows.size()>6:b.scrollbar(Rect2(at.x+width+2.,at.y,rail,pitch*6.),b.top,6,b.rows.size())
+	var page:=Rect2(at+Vector2(column+36.,0),Vector2(size.x-column-100.,pitch*6.-8.))
 	var p:Dictionary=c if c.has("parts") else b.w.works.plans.get(c.get("plan",0),{})
 	if c.mode=="copy":p=c.plan_data
 	if c.mode in Service.MODES and c.remote==b.w.work.remote:Service.draw(b,page)

@@ -200,6 +200,12 @@ func page_button(direction:int) -> void:
 	scroll_list(direction)
 
 
+func rail_width(minimum:=24.) -> float:
+	# Reserve space for the hit box before laying out the list. Canvas units
+	# shrink a second time below the minimum logical window size.
+	var pixels:=maxf(.45,units*get_viewport().get_final_transform().y.length())
+	return maxf(minimum,ceilf(25./pixels))
+
 func scrollbar(box:Rect2,top:int,capacity:int,total:int) -> void:
 	# All dimensions are in this canvas's units, including pointer hits.
 	if total<=capacity or capacity<=0 or box.size.y<=box.size.x*2:
@@ -212,7 +218,7 @@ func scrollbar(box:Rect2,top:int,capacity:int,total:int) -> void:
 	var centre:=box.get_center().x
 	_rail=box.grow_individual(0,-extent,0,-extent)
 	_range=maxi(0,total-capacity)
-	var h:=minf(_rail.size.y,maxf(36.,_rail.size.y*capacity/total))
+	var h:=minf(_rail.size.y,maxf(maxf(36.,extent),_rail.size.y*capacity/total))
 	var y:=_rail.position.y+(_rail.size.y-h)*top/maxi(_range,1)
 	_thumb=Rect2(box.position.x,y,extent,h)
 	if _grab<0.:_row_anchor=selected-top

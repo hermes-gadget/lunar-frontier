@@ -186,7 +186,10 @@ func dismantle_review()->void:
 	book.open("selection")
 	book.choose(book.rows.find_custom(func(row):return row.id=="delete"))
 	book.accept()
-	verify(book.current().verb=="Confirm salvage","The group estimate is ready before the first gas arrives")
+	if not verify(book.page=="change" and book.current().id=="cancel","Dry group defaults to Back before the first gas arrives"):return
+	book.accept()
+	if not verify(book.page=="selection" and book.current().id=="delete" and wall in works.sites,"A repeated press returns to the intact selection"):return
+	book.accept()
 	verify(h.supply(plant,"cartridge",1)==1,"Charge the plant while a dry estimate is open")
 	h.tick(12.,{plant:true})
 	var before:=account()
@@ -200,8 +203,10 @@ func dismantle_review()->void:
 		verify(str(book.context.summary).contains("44") and str(book.context.summary).to_lower().contains("reserve"),"Undo itemises the reserve")
 		book.back()
 	else:verify(false,"Undo of a charged plant requires confirmation")
+	book.move_focus(Vector2i.RIGHT)
+	verify(book.current().id=="confirm","Right deliberately selects removal on the horizontal strip")
 	book.accept()
-	verify(book.current().get("readout")=="AIR LOSS" and book.current().description.contains("256") and before==account(),"A dry selection estimate cannot authorise a new breach")
+	verify(book.current().id=="cancel" and str(book.context.summary).contains("256") and before==account(),"A dry selection estimate cannot authorise a new breach")
 	verify(book.message==Review.AIR_CHANGED,"Explain why the selection needs a fresh review")
 	book.close()
 	w.work.select("dismantle")
@@ -213,6 +218,7 @@ func dismantle_review()->void:
 	if Review.open_remove(w,[plant],true):
 		verify(h.supply(plant,"air",1)==1,"Supply another pack while the undo is open")
 		before=account()
+		book.move_focus(Vector2i.RIGHT)
 		book.accept()
 		verify(plant in works.sites and before==account(),"A stale undo cannot discard extra stored air")
 	book.open("station",{"id":wall})
@@ -220,21 +226,25 @@ func dismantle_review()->void:
 	book.choose(book.rows.find_custom(func(row):return row.id=="remove"))
 	verify(book.current().get("readout")=="AIR LOSS" and book.current().description.contains("256"),"Service shows the same breach amount")
 	book.accept()
+	if not verify(book.page=="change" and book.current().id=="cancel","Service opens the same safe review"):return
+	book.move_focus(Vector2i.RIGHT)
 	verify(not Recovery.set_hold(h,plant,true,[]),"Start recovering the hall before confirming")
 	h.tick(2.,{plant:true})
 	before=account()
 	book.accept()
 	if not verify(wall in works.sites and before==account(),"Service must re-quote when the amount changes"):return
-	verify(book.current().description.contains("206") and book.message==Review.AIR_CHANGED,"Service displays the fresh amount and explains when to retry")
+	verify(book.current().id=="cancel" and str(book.context.summary).contains("206") and book.message==Review.AIR_CHANGED,"Service displays the fresh amount and explains when to retry")
 	book.close()
 	if not verify(Review.open_remove(w,[wall]),"Review a partially charged wall"):return
 	verify(str(book.context.summary).contains("206"),"Review shows the remaining air at risk")
 	var lost:float=h.vented
+	book.move_focus(Vector2i.RIGHT)
 	book.accept()
 	h.tick(15.,{plant:true})
 	verify(wall not in works.sites and is_equal_approx(h.vented-lost,206.),"Only the quoted atmosphere escapes through the new opening")
 	if not verify(Review.open_remove(w,[plant]),"Reserve survives a breach until plant removal"):return
 	lost=h.vented
+	book.move_focus(Vector2i.RIGHT)
 	book.accept()
 	verify(plant not in works.sites and is_equal_approx(h.vented-lost,194.),"Confirmed plant removal vents only the remaining reserve")
 

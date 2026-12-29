@@ -8,9 +8,18 @@ const ASSIGN:="Use this home’s watch to run the selected equipment. Only that 
 const RELIEF:="Run one life-support assembler and its connected ingredient machines. Deliver the kits to the rack. The rest of this district stays in refuge until you restart."
 const RACK:="One kit supports one specialist for 30 minutes. Belt kits into Hearth or use Transfer. Return spent cases to a purifier. A full recovery drawer discards excess cases."
 
+static func watch_status(d,id:int)->String:
+	if not d.refuge(id) or d.members(id).is_empty():return d.note(id)
+	var missing:int=d.members(id).size()-d.sealed(id)
+	if missing>0:
+		var state:="Relief active" if d.homes.get(id,{}).get("chain",0) else "Refuge"
+		return "%s   ·   Short %d kit%s"%[state,missing,"" if missing==1 else "s"]
+	if d.restart_shortage(id)!="":return "Refuge   ·   Restore life support"
+	return "Ready to restart   ·   %d sealed"%d.sealed(id)
+
 static func group_row(b,id:int)->void:
 	var d=b.w.districts
-	b.row("ward/"+str(id),d.name(id),d.note(id),RACK,"Open district","Mark entrance","",b.WARN if d.paused(id) else b.TEXT)
+	b.row("ward/"+str(id),d.name(id),watch_status(d,id),RACK,"Open district","Mark entrance","",b.WARN if d.paused(id) else b.TEXT)
 
 static func invitation_row(b,key:String,title:String,offer:Dictionary)->void:
 	var who:String=b.w.crew.NAMES[offer.slot]
@@ -103,14 +112,34 @@ static func populate(b)->void:
 	var n:int=d.members(id).size()
 	var local:bool=d.console(id)
 	if d.refuge(id):
-		var needed:int=maxi(0,n-d.sealed(id))
+		var sealed:int=d.sealed(id)
+		var needed:=maxi(0,n-sealed)
 		var reason:String=d.restart_shortage(id)
-		var help:="At this console, spend one sealed kit per resident to resume work. Each resident gets 30 minutes."
+		var text:="%d sealed   ·   Cost %d"%[sealed,n]
+		var help:="Spend one sealed kit per resident. Each resident gets 30 minutes."
+		var action:="Restart · spend %d kit%s"%[n,"" if n==1 else "s"]
+		var route:="restart"
 		if needed:
-			help=reason+". Use Transfer at the rack, belt kits into Hearth or open Relief to run one supply line."
-		elif reason!="":help=reason+". Inspect Air and water for the fault. Your kits stay sealed."
-		b.row("restart","Resume the watch","%d sealed   ·   Cost %d"%[d.sealed(id),n],help,
-			"Use %d kit%s"%[n,"" if n==1 else "s"] if local else "Mark entrance","Kit plan" if needed else "","",b.WARN,{"n":n,"at":local})
+			text="Missing %d   ·   %d of %d sealed"%[needed,sealed,n]
+			help=reason+". Transfer kits from your pack, supply the rack by belt or run one line on Relief."
+			var transfer:bool=w.ops.within_reach(id) and w.pilot.cargo.get("life_kit",0)>0
+			action="Transfer" if transfer else "Relief"
+			route="transfer" if transfer else "relief"
+		elif reason!="":
+			action="Life support"
+			route="life"
+			help=reason+". Check air and water. Your kits stay sealed."
+		elif n==0:
+			action=""
+			route="idle"
+			text="No residents   ·   %d sealed"%sealed
+			help="No residents are assigned to this watch."
+		if not local:
+			action="Mark entrance"
+			route="mark"
+			help="Return to the console inside Hearth. "+help
+		b.row("restart","Resume the watch" if route=="restart" else "Restart unavailable",text,help,
+			action,"Kit plan" if needed else "","",b.OKAY if route=="restart" else b.WARN,{"n":n,"at":local,"route":route})
 	var stock:Dictionary=w.net.machines[id].stock
 	var text:=RACK
 	if d.migration_cover(id):
@@ -176,7 +205,14 @@ static func invoke(b,key:String,aux:bool)->void:
 				var need:int=d.members(id).size()-d.sealed(id)
 				if need>0:b.child("plan",{"item":"life_kit","n":need})
 				else:b.tip("Kits already delivered")
-			else:b.tip(d.restart(id,row.details.n))
+			elif not d.console(id) or not d.refuge(id):
+				b.tip("Watch changed   ·   Check the home console")
+			elif row.details.route=="transfer":
+				if w.ops.within_reach(id):b.child("transfer",{"id":id})
+				else:b.tip("Stand at the supply rack to transfer kits")
+			elif row.details.route=="relief":b.change_tab(2-b.tab)
+			elif row.details.route=="life":b.child("life",{"id":id})
+			elif row.details.route=="restart":b.tip(d.restart(id,row.details.n))
 		"close":b.tip(d.close_kit(id))
 		"post":
 			if d.roster.get(n)!=row.details.from:b.tip("Posting changed   ·   Review")
@@ -214,18 +250,25 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var margin:=box.grow(-26.)
 	D.fit(b,margin.position+Vector2.DOWN*12.,d.name(id).to_upper(),21,margin.size.x*.64,D.SILVER,b.strong)
 	D.fit(b,margin.position+Vector2(margin.size.x,12.),"%d ON SITE"%d.members(id).size(),22,margin.size.x*.36,accent,b.strong,1.)
-	D.fit(b,margin.position+Vector2.DOWN*64.,d.note(id),35,margin.size.x,accent,D.TITLE)
+	D.fit(b,margin.position+Vector2.DOWN*64.,watch_status(d,id),35,margin.size.x,accent,D.TITLE)
 	var width:float=(margin.size.x-11.*7.)/12.
 	var amount:float=d.homes.get(id,{}).get("credit",0.)/d.KIT
 	for i in 12:
 		var cell:=Rect2(margin.position+Vector2(i*(width+7.),92.),Vector2(width,margin.size.y-92.))
 		b.draw_rect(cell,D.STEEL)
-		if i<d.sealed(id):b.draw_rect(cell.grow(-3.),D.MINT)
+		if i<d.sealed(id):
+			# A solid seal band stays readable without relying on colour.
+			b.draw_rect(cell.grow(-3.),D.MINT)
+			D.rule(b,cell.position+Vector2(3.,13.),width-6.,D.DARK,4.)
 		elif amount>0.:
 			var fill:=cell.grow(-3.)
 			fill.position.y+=fill.size.y*(1.-minf(1.,amount))
 			fill.size.y*=minf(1.,amount)
 			b.draw_rect(fill,COPPER)
+			# The open neck is visible even with a nearly empty cartridge.
+			var mark:=Vector2(cell.get_center().x,cell.position.y+8.)
+			b.line(mark+Vector2(-6.,0.),mark+Vector2(0.,7.),D.LIGHT,3.)
+			b.line(mark+Vector2(0.,7.),mark+Vector2(6.,0.),D.LIGHT,3.)
 			amount-=1.
 	var body:=area.grow_individual(0,-box.size.y-22.,0,0)
 	D.fit(b,body.position+Vector2.DOWN*19.,e.note,26,body.size.x,D.INK,b.strong)

@@ -677,6 +677,13 @@ func _remove(b,id:int)->void:
 		# A hall can fill or a complete Hearth cartridge can be consumed
 		# between presses. Confirm only the exact loss shown to the player.
 		vent=b.Change.air_loss(plan)
+		if vent:
+			var previous:Dictionary=b.context.get("reviewed",{})
+			b.context.erase("confirm")
+			b.context.erase("reviewed")
+			if b.Change.open_remove(b.w,[id]) and b.Change.air_changed(previous,plan):
+				b.tip(b.Change.AIR_CHANGED)
+			return
 		if b.context.get("reviewed")!=plan:
 			changed=b.Change.air_changed(b.context.get("reviewed",{}),plan)
 			b.context.reviewed=plan.duplicate(true)
@@ -684,7 +691,7 @@ func _remove(b,id:int)->void:
 	if not b.context.get("confirm",false):
 		b.context.confirm=true
 		if changed:b.tip(b.Change.AIR_CHANGED)
-		else:b.tip("Confirm to vent air and dismantle" if vent else "Confirm to disconnect and remove")
+		else:b.tip("Confirm to disconnect and remove")
 	else:
 		var error:String=b.w.works.dismantle(id)
 		if error!="":b.tip(error)

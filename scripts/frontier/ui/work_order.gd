@@ -75,6 +75,8 @@ static func _first_project(b)->void:
 	var selected:=Job.project(w)
 	var home:int=w.works.nearest("hearth",w.actor.position)
 	var station:int=w.works.nearest("oxy_station",w.actor.position)
+	var path:Dictionary=b.LifePanel.feed(w,home) if home else {}
+	if path:station=path.station
 	for kind in Job.PROJECTS:
 		var note:="Suggested   ·   Refill on ice" if kind=="oxy_station" else "Shelter and respawn"
 		if w.works.count(kind):note="Installed"
@@ -106,7 +108,7 @@ static func _first_project(b)->void:
 		var approach:="Fit the pressure kit" if pending else "Cycle the lock to enter"
 		if cabin:approach="Inside the cabin"
 		elif lock:approach="In the airlock"
-		b.row("ramp","Hearth H01",approach,"","Mark ramp","","",b.TEXT,{"site":home,"pending":pending,"cabin":cabin,"lock":lock})
+		b.row("ramp",w.districts.name(home),approach,"","Mark ramp","","",b.TEXT,{"site":home,"pending":pending,"cabin":cabin,"lock":lock})
 		if pending and selected=="hearth":b.row("seal_guide","First air","Liner, regulator and pressure test","","Guide")
 	if not (home and station):return
 	var step:Dictionary=w.survival.home_step(home)
@@ -120,9 +122,11 @@ static func _first_project(b)->void:
 	elif step.stage==2:
 		if step.note!="Testing reserve bank":test="Bank test paused"
 		progress="Bank %d / 60 s"%(floori(step.seconds)-60)
-	var grid:Dictionary=b.LifePanel.circuit(w,home) if not step.proven else {}
+	var grid:Dictionary=b.LifePanel.circuit(w,home)
 	var proof:String=step.note if step.proven else b.LifePanel.proof_note(step,grid)
-	b.row("proof",test,proof,"","Inspect","",progress,b.OKAY if step.proven else b.WARN,{"site":home,"done":step.proven,"pending":pending})
+	var fix:Dictionary=b.LifePanel.remedy(w,home,step,grid,path)
+	if fix.key=="line" and not w.ops.within_reach(fix.site):fix.short="Mark %03d"%fix.site
+	b.row("proof",test,proof,fix.advice,fix.short,"",progress,b.OKAY if step.proven else b.WARN,{"site":home,"done":step.proven,"pending":pending,"fix":fix,"path":path})
 	if step.proven:return
 	for key in ["solar","battery"]:
 		var installed:bool=w.works.count(key)>0
@@ -131,11 +135,7 @@ static func _first_project(b)->void:
 			if installed:note="Compare sunlight at another site"
 			b.row("line/"+key,w.works.cards[key].name,note,"","Add array" if installed else "Build","","",b.TEXT,{"machine":key})
 	var estimate:Dictionary=w.works.service_cost(home,station)
-	var hose:Dictionary={}
-	for line:Dictionary in w.net._receivers.get(home,[]):
-		if line.a==station and line.kind=="pipe" and line.filter in ["","water"]:
-			hose=line
-			break
+	var hose:Dictionary=w.net.links.get(path.get("hose",0),{})
 	if hose:
 		var state:String=b.LifePanel.hose_state(w,hose)
 		var advice:="Station %03d to Hearth %03d. %s."%[station,home,state]
@@ -143,16 +143,19 @@ static func _first_project(b)->void:
 		elif hose.get("water_share",-1)==0:advice+=" Open the valve at the station."
 		elif hose.head<0.:advice+=" Keep the rise under 12 m."
 		else:advice+=" Powered ice melts every 30 s."
-		b.row("hose","Water hose",state,advice,"Inspect","","Linked" if hose.enabled else "Off",b.TEXT,{"quote":estimate.cable,"site":station,"hose":hose.id,"done":hose.enabled})
+		if fix.key=="station":advice=fix.advice
+		b.row("hose","Water hose",state,advice,fix.short if fix.key=="station" else "Inspect","","Linked" if hose.enabled else "Off",b.TEXT,{"quote":estimate.cable,"site":station,"hose":hose.id,"done":hose.enabled,"path":path,"fix":fix})
 	else:
 		b.row("hose","Water hose","Station to Hearth   ·   1 harness / 24 m","","Connect","","",b.TEXT,{"quote":estimate.cable})
 	# Check the actual circuit. The closest array in the cost estimate
 	# might be a new, unconnected one at a different site.
 	var linked:bool=grid.source and grid.bank and grid.id==w.net.machines.get(station,{}).get("bus",0)
 	if linked:
-		b.row("power","Power leads",grid.label,grid.note,"Forecast","","Linked",b.TEXT,{"quote":0,"site":home,"grid":grid.id,"done":true})
+		b.row("power","Power leads",grid.label,grid.note,"Forecast","","Linked",b.TEXT,{"quote":0,"site":home,"grid":grid.id,"done":true,"path":path})
+	elif fix.key=="station" and grid.source:
+		b.row("power","Power leads",fix.verb,fix.advice,fix.short,"","",b.WARN,{"quote":estimate.wire,"path":path,"fix":fix})
 	else:
-		b.row("power","Power leads","Join both buildings, array and bank","","Connect","","",b.TEXT,{"quote":estimate.wire})
+		b.row("power","Power leads","Join both buildings, array and bank","","Connect","","",b.TEXT,{"quote":estimate.wire,"path":path})
 	for part in ["cable","wire"]:
 		var have:int=w.pilot.cargo.get(part,0)
 		var need:int=0 if linked and part=="wire" else estimate[part]
@@ -220,7 +223,7 @@ static func focus_job(b)->void:
 		want="install" if Job.ready(w) else "part/"+part
 	elif Job.opening(w):
 		if not w.works.count("hearth"):want="valve"
-		elif not w.career.safe_home or not w.career.counts.get("cabin_entered",0):want="ramp"
+		elif not w.career.counts.get("cabin_entered",0) or w.hab.seal_stage(w.works.nearest("hearth",w.actor.position))<4:want="ramp"
 		elif not w.works.count("oxy_station"):want="next/oxy_station"
 		elif not Job.has_hose(w):want="hose"
 		elif not w.works.count("solar"):want="line/solar"
@@ -270,6 +273,11 @@ static func invoke(b,id:String)->bool:
 		w.scan()
 	elif id in ["hose","power"]:
 		var detail:Dictionary=b.current().details
+		if detail.get("fix",{}).get("key","")=="station":
+			if b.LifePanel.feed(w,detail.path.home)!=detail.path:
+				b.tip("Hose changed   ·   Check the connection")
+			else:b.LifePanel.follow(b,detail.fix,detail.path,true)
+			return true
 		if detail.has("grid"):
 			b.LifePanel.forecast(b,detail.site,detail.grid)
 			return true
@@ -294,8 +302,11 @@ static func invoke(b,id:String)->bool:
 			w.pilot.pin.name="Oxygen station   ·   Valve"
 			b.close()
 	elif id=="proof":
-		var site:int=b.current().details.site
-		if site in w.works.sites:b.child("life",{"id":site})
+		var detail:Dictionary=b.current().details
+		if detail.site not in w.works.sites:return true
+		if detail.fix.key=="":b.child("life",{"id":detail.site})
+		elif b.LifePanel.feed(w,detail.site)!=detail.path:b.tip("Hose changed   ·   Check the connection")
+		else:b.LifePanel.follow(b,detail.fix,detail.path,true)
 	elif id=="supply":
 		var hint:Dictionary=b.current().details.get("outage",{})
 		if not hint or hint!=FirstLine.outage(w.net):
@@ -429,6 +440,8 @@ static func _intro(b,r:Rect2)->void:
 	var selected:Dictionary=b.current()
 	var key:String=selected.get("id","")
 	var design:String=selected.get("details",{}).get("project",Job.project(w))
+	if key in ["ramp","seal_guide","proof"]:design="hearth"
+	elif key=="valve":design="oxy_station"
 	var preview:String=selected.get("details",{}).get("machine",design)
 	var station:=design=="oxy_station"
 	var placed:bool=w.works.count(design)>0
@@ -437,6 +450,10 @@ static func _intro(b,r:Rect2)->void:
 	var ready:=not placed and design==Job.project(w) and Job.ready(w)
 	var stage:="LIFE SUPPORT" if placed else ("PLACE ON ICE" if station else "PLACE SHELTER") if ready else "ASSEMBLE KIT"
 	var header:="OXYGEN STATION" if station else "HEARTH H01"
+	if key=="valve":header="STATION %03d"%selected.details.site
+	elif key in ["ramp","proof"]:header="HEARTH %03d"%selected.details.site
+	var path:Dictionary=selected.get("details",{}).get("path",{})
+	if path:header="RESPAWN TEST" if key=="proof" else "WATER LINE" if key=="hose" else "POWER LEADS"
 	D.fit(b,Vector2(x,y),header+"    /    "+stage,23,usable,STEEL,b.SMALL)
 	var title:="Ready to place" if ready else "Assemble the kit"
 	var advice:="Select a part to see its suit recipe."
@@ -499,7 +516,7 @@ static func _intro(b,r:Rect2)->void:
 			"power","part/wire":
 				title="Power both buildings"
 				advice="Run leads from the array to the station, Hearth and bank. One wire per 60 m. Preview for exact cost."
-				if selected.details.has("grid"):
+				if selected.details.has("grid") or selected.details.has("fix"):
 					title=selected.note
 					advice=selected.description
 			"proof":
@@ -511,6 +528,9 @@ static func _intro(b,r:Rect2)->void:
 					advice="This home passed both checks. Keep water and power connected for recovery here."
 				else:
 					advice=selected.note+"\nThe test runs automatically for 60 s on generation, then 60 s on stored power."
+					if selected.description!="":
+						title=selected.note
+						advice=selected.description
 	var art_top:=y+28.
 	var batch:=_batch_part(w)
 	if batch!="":
@@ -523,7 +543,9 @@ static func _intro(b,r:Rect2)->void:
 	var latest:=r.end.y-(30. if placed else 87.)
 	var rule:=minf(latest-(lines.size()-1)*step-advice_offset,r.position.y+r.size.y*.66)
 	var picture:=Rect2(x,art_top,usable,rule-art_top-17.)
-	if picture.has_area() and picture.size.y>0.:machine(b,preview,picture)
+	if picture.has_area():
+		if path:b.LifePanel.diagram(b,picture,path,false)
+		else:machine(b,preview,picture)
 	b.line(Vector2(x,rule),Vector2(x+usable,rule),RULE,2.)
 	D.fit(b,Vector2(x,rule+39.),title,36,usable,INK,b.strong)
 	if quantities!="":D.fit(b,Vector2(x,rule+79.),quantities,24,usable,INK,b.strong)
@@ -709,7 +731,9 @@ static func draw(b)->void:
 			# Keep the span price and next action visible beside the label.
 			match e.id:
 				"hose":row_title="Water hose" if e.details.has("hose") else "Water hose   ·   1 harness / 24 m"
-				"power":row_title="Power   ·   Grid %03d"%e.details.grid if e.details.has("grid") else "Power leads   ·   Link both sites"
+				"power":
+					row_title="Power   ·   Grid %03d"%e.details.grid if e.details.has("grid") else "Power leads   ·   Link both sites"
+					if e.details.has("fix"):row_title=e.note
 				"line/solar":row_title="Sundial array   ·   4.6 kW peak"
 				"line/battery":row_title="Reserve bank   ·   Charge for test"
 				"ramp":

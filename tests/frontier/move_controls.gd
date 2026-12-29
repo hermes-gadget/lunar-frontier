@@ -54,10 +54,16 @@ func exercise()->void:
 	if not verify(Review.open_remove(w,[id]),"Occupied, connected equipment needs confirmation"):finish();return
 	await wait(4)
 	await capture("02-remove")
+	verify(w.book.current().id=="cancel","Occupied dismantling starts on Back")
+	await tap(KEY_ENTER)
+	verify(not w.book.visible and id in works.sites,"Repeated Confirm is safe")
+	Review.open_remove(w,[id])
+	await tap(KEY_RIGHT)
 	m.stock.ore=2
 	await tap(KEY_ENTER)
+	verify(w.book.page=="change" and w.book.current().id=="cancel","A new quote disarms dismantling")
 	verify(id in works.sites and m.stock.ore==2,"Stock changes invalidate dismantling estimate")
-	Review.open_remove(w,[id])
+	await tap(KEY_RIGHT)
 	await tap(KEY_ENTER)
 	verify(not id in works.sites and not w.net.links.has(id+2),"Confirm dismantle against fresh estimate")
 	verify(not Review.open_remove(w,[id+1]),"Isolated empty equipment needs one click")

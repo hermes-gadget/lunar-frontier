@@ -203,7 +203,8 @@ static func _entries(b,r:Rect2)->void:
 	var has_bar:bool=b.rows.size()>cap
 	var visible:=mini(maxi(1,b.rows.size()),cap)
 	var h:=minf(169. if build else 96. if options else 127.,r.size.y/visible)
-	var width:=r.size.x-(29. if has_bar else 0.)
+	var rail:float=b.rail_width()
+	var width:=r.size.x-(rail+5. if has_bar else 0.)
 	for i in range(b.top,mini(b.top+cap,b.rows.size())):
 		var e:Dictionary=b.rows[i]
 		var id:String="row/"+e.id
@@ -263,7 +264,7 @@ static func _entries(b,r:Rect2)->void:
 		else:
 			D.fit(b,left-Vector2.DOWN*16.,first,27,available,D.LIGHT,D.TITLE)
 			D.fit(b,p+Vector2.DOWN*19.,info,21,room,light)
-	b.scrollbar(Rect2(r.end.x-24.,r.position.y,24.,r.size.y),b.top,cap,b.rows.size())
+	b.scrollbar(Rect2(r.end.x-rail,r.position.y,rail,r.size.y),b.top,cap,b.rows.size())
 
 static func _property(b,e:Dictionary,p:Vector2,end:float,active:bool)->void:
 	var width:=end-p.x-7.

@@ -24,6 +24,9 @@ const FAULT:=Color("ff8b7f")
 const EDGE:=Color("33454b")
 const FOCUS:=Color("fff8df")
 const PANEL:=Color("131e23")
+const CABLE:=Color("91acb8")
+const TRACKS:=["supply","j","load"]
+const TRACK_NAMES:={"supply":"Supply & storage","j":"Junctions","load":"Loads"}
 const SLOT:=8.
 
 var _sig:=[]
@@ -33,6 +36,7 @@ var _sel:=0
 var _sel_cluster:=""
 var _expanded:={}
 var _switch:=0
+var _shown_view:=-1
 var _plot:=Rect2()
 var _strip:=Rect2()
 var _anchor:=0
@@ -78,6 +82,7 @@ func _select_grid(anchor:int)->void:
 	_plot=Rect2()
 	_sel=0
 	_sel_cluster=""
+	_shown_view=-1
 	_expanded.clear()
 	_sel_sig=""
 	_focus_sig=""
@@ -242,11 +247,6 @@ static func _time(sec:float)->String:
 static func _sample_time(index:int)->String:
 	return "Now" if index==0 else _time(index*SLOT)
 
-static func _plural(name:String)->String:
-	if name.ends_with("y") and name.length()>1 and name[-2].to_lower() not in "aeiou":return name.left(-1)+"ies"
-	if name.ends_with("s") or name.ends_with("x") or name.ends_with("ch") or name.ends_with("sh"):return name+"es"
-	return name+"s"
-
 func _installed(w:Node,bus:Dictionary)->float:
 	var total:=0.
 	for uid in bus.sources:
@@ -261,9 +261,10 @@ func _reserve_phrase(w:Node,rec:Dictionary)->String:
 	if s.capacity<=.0001:return "No storage"
 	if s.reserve[0]<=.0001:return "Reserve empty"
 	for i in range(1,s.reserve.size()):
-		if s.reserve[i]<=.0001:return "Reserve "+w.daylight.time_text(i*SLOT)
-	if bus.bank_in>.001 or bus.accessory>.001:return "Charging"
-	return "No discharge"
+		if s.reserve[i]<=.0001:return "Empty in "+w.daylight.time_text(i*SLOT)
+	if s.get("diagnosis",{}).get("draw",0.)>.001:return "Discharging"
+	if bus.bank_in>.001:return "Charging"
+	return "Above zero through forecast"
 
 func _canonical(w:Node,rec:Dictionary)->String:
 	var s:Dictionary=rec.s
@@ -346,12 +347,14 @@ func draw(b)->void:
 	var left:float=mrg
 	var right:float=span.x-mrg
 	var top:float=mrg*.5
-	var surface:=Rect2(left-16.,top-12.,(right-left)+32.,span.y-top-mrg*.6+8.)
+	var surface:=Rect2(left-16.,top-12.,(right-left)+32.,span.y-2.*(top-12.))
 	b.draw_rect(surface,BODY)
 	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,3.)),CERAMIC)
 	b.draw_rect(Rect2(surface.position,Vector2(surface.size.x,1.)),DEEP)
 	var rec:Dictionary=_record(b,false)
 	_rects={}
+	_seat_rects={}
+	_links_note=""
 	_plot=Rect2()
 	var y:=top+14.
 	if rec.is_empty():
@@ -374,6 +377,7 @@ func draw(b)->void:
 		_compact_grid(b,w,left,right,bus,rec)
 		return
 	_compact=false
+	_shown_view=-1
 	# 26-spec wide geometry: fixed outer work rect (36,36,1848,1008) on the
 	# 1920×1080 canvas; the wide header/totals calls above are superseded here.
 	left=36.
@@ -390,34 +394,26 @@ var _compact:=false
 var _cp_tp:={"supply":0,"j":0,"load":0}
 var _child_ix:={"supply":0,"j":0,"load":0}
 
-func _cp_pages(t:String,tracks:Dictionary)->Array:
-	# One cluster per page; when a cluster is expanded its member rows page
-	# one per page with Collapse pinned above (compact keeps 110-U targets).
-	var pages:Array=[]
-	for g in tracks.get(t,[]):
-		if g.ids.size()>1 and _expanded.get(str(g.key),false):
-			for uid in g.ids:pages.append({"t":"mem","g":g,"uid":int(uid)})
-		else:
-			pages.append({"t":"head","g":g})
-	# if expanded: put Collapse at every member page conceptually (drawn via g)
-	return pages
+const COMPACT_ROWS:=2
 
 func compact_page(w:Node,bus:Dictionary,t:String,dir:int)->void:
-	var tracks:=_tracks(w,bus)
-	var pages:Array=_cp_pages(t,tracks)
-	if pages.is_empty():return
-	# Branch child: pages are the expanded group's members.
-	for g in tracks.get(t,[]):
-		if g.ids.size()>1 and _expanded.get(str(g.key),false):
-			_child_ix[t]=clampi(int(_child_ix.get(t,0))+dir,0,g.ids.size()-1)
-			_track_active=t
-			return
-	_cp_tp[t]=clampi(int(_cp_tp.get(t,0))+dir,0,pages.size()-1)
+	var groups:Array=_tracks(w,bus).get(t,[])
+	if groups.is_empty():return
 	_track_active=t
+	for g in groups:
+		if g.ids.size()>1 and _expanded.get(str(g.key),false):
+			_child_ix[t]=clampi(int(_child_ix[t])+dir,0,g.ids.size()-1)
+			_focus_id="p/pick/"+str(g.ids[_child_ix[t]])
+			return
+	var last:=floori(float(groups.size()-1)/COMPACT_ROWS)
+	var next:=clampi(int(_cp_tp[t])+dir,0,last)
+	if next==_cp_tp[t]:return
+	_cp_tp[t]=next
+	_focus_id="p/cluster/"+str(groups[next*COMPACT_ROWS].key)
 
 func page_visible(w:Node,bus:Dictionary,dir:int)->void:
-	# Vertical motion visits only painted controls. Horizontal navigation
-	# stays in the same column as its cluster or member changes.
+	# Vertical motion visits the visible seats. Horizontal motion changes
+	# the page of the column under focus, or the member of an open branch.
 	if _switch!=0:return
 	if _focus_id.begins_with("p/pick/"):
 		compact_page(w,bus,_track_active,dir)
@@ -425,11 +421,8 @@ func page_visible(w:Node,bus:Dictionary,dir:int)->void:
 	if not _focus_id.begins_with("p/cluster/"):return
 	activate_key(w,bus,_focus_id.substr(10))
 	compact_page(w,bus,_track_active,dir)
-	var pages:Array=_cp_pages(_track_active,_tracks(w,bus))
-	if not pages.is_empty():
-		_focus_id="p/cluster/"+str(pages[int(_cp_tp[_track_active])].g.key)
 
-func _compact_branch(b,w:Node,bus:Dictionary,t:String,key:String,tracks:Dictionary,rec:Dictionary)->void:
+func _compact_branch(b,w:Node,bus:Dictionary,t:String,key:String,tracks:Dictionary)->void:
 	var g:Dictionary={}
 	for gg in tracks.get(t,[]):
 		if str(gg.key)==key:g=gg
@@ -437,46 +430,45 @@ func _compact_branch(b,w:Node,bus:Dictionary,t:String,key:String,tracks:Dictiona
 	var ids:Array=g.ids
 	var ix:int=clampi(int(_child_ix.get(t,0)),0,ids.size()-1)
 	_child_ix[t]=ix
-	var L:=30.
-	var R:=1890.
-	D.fit(b,Vector2(L,604.),"%s   ·   member %d of %d"%[_cluster_label(w,g),ix+1,ids.size()],42,1400.,CERAMIC,b.strong,0.,32.)
-	var cbox:=Rect2(R-240.,560.,240.,110.)
+	var L:=48.
+	var R:=1872.
+	D.fit(b,Vector2(L,604.),"%s   ·   %s"%[TRACK_NAMES[t],_cluster_label(w,g)],42,1400.,CERAMIC,b.strong,0.,32.)
+	var cbox:=Rect2(R-240.,550.,240.,110.)
 	b.area(cbox,"p/expand/"+key)
 	_rects["p/expand/"+key]=cbox
 	_seat_box(b,cbox,false,_focus_id=="p/expand/"+key,b.hovered==("p/expand/"+key))
 	D.fit(b,cbox.get_center(),"Collapse",40,200.,TEXT,b.strong,.5,32.)
 	var uid:int=int(ids[ix])
-	var mm:Dictionary=w.net.machines[uid]
-	var seat:=Rect2(L,690.,R-L,110.)
+	var seat:=Rect2(L,680.,R-L,110.)
 	b.area(seat,"p/pick/"+str(uid))
 	_rects["p/pick/"+str(uid)]=seat
 	_seat_box(b,seat,_sel==uid,_focus_id=="p/pick/"+str(uid),b.hovered==("p/pick/"+str(uid)))
-	D.fit(b,Vector2(seat.position.x+16.,seat.position.y+42.),"%03d  %s"%[uid,_kind_name(w,mm.kind)],40,1100.,TEXT,b.strong,0.,32.)
-	D.fit(b,Vector2(seat.position.x+16.,seat.position.y+88.),"%.2f kW · %s"%[mm.kw if mm.powered else 0.,("Running" if mm.running else str(mm.status))],34,1100.,SECOND, null,0.,26.)
-	D.fit(b,Vector2(seat.end.x-16.,seat.position.y+62.),"%d / %d"%[ix+1,ids.size()],36,220.,SECOND,b.strong,1.,28.)
-	_wide_arrow(b,"p/page/%s/0"%t,Rect2(L,820.,110.,110.),ix>0,"◀")
-	_wide_arrow(b,"p/page/%s/1"%t,Rect2(L+130.,820.,110.,110.),ix+1<ids.size(),"▶")
-	D.fit(b,Vector2(L+260.,884.),"%s branch"%str({"supply":"Supplies","j":"Junctions","load":"Loads"}.get(t,t)),34,900.,SECOND,b.strong,0.,26.)
+	D.fit(b,Vector2(seat.position.x+16.,seat.position.y+42.),"%03d  %s"%[uid,_device_name(w,uid)],40,1100.,TEXT,b.strong,0.,32.)
+	D.fit(b,Vector2(seat.position.x+16.,seat.position.y+84.),_member_reading(w,bus,uid),34,1100.,SECOND,null,0.,26.)
+	D.fit(b,Vector2(seat.end.x-16.,seat.position.y+62.),"Member %d of %d"%[ix+1,ids.size()],36,460.,SECOND,b.strong,1.,28.)
+	_wide_arrow(b,"p/page/%s/0"%t,Rect2(L,810.,110.,110.),ix>0,"◀")
+	_wide_arrow(b,"p/page/%s/1"%t,Rect2(L+130.,810.,110.,110.),ix+1<ids.size(),"▶")
+	D.fit(b,Vector2(L+268.,865.),"Previous / next member",34,900.,SECOND,b.strong,0.,26.)
 
 func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
 	_compact=true
-	var L:=30.
-	var R:=1890.
+	var L:=left
+	var R:=minf(1872.,right)
 	# Row 1 y30–140: ID, count, Back.
-	D.fit(b,Vector2(L+10.,88.),"Grid %03d"%bus.id,60,520.,CERAMIC,D.TITLE,0.,44.)
-	D.fit(b,Vector2(L+560.,90.),"%d terminals"%bus.members.size(),36,420.,SECOND,b.strong,0.,28.)
+	D.fit(b,Vector2(L+10.,72.),"Grid %03d"%bus.id,60,520.,CERAMIC,D.TITLE,0.,44.)
+	D.fit(b,Vector2(L+500.,72.),"%d terminal%s"%[bus.members.size(),"" if bus.members.size()==1 else "s"],36,390.,SECOND,b.strong,0.,28.)
 	var back:=Rect2(R-200.,30.,200.,110.)
 	b.area(back,"back")
 	_rects["back"]=back
 	b.draw_rect(back,LIFTED if b.hovered=="back" else DEEP)
 	b.draw_rect(back,Color(EDGE,.9),false,1.5)
 	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
-	D.fit(b,Vector2(R-240.,74.),_chip(w,rec),36,600.,_chip_ink(_chip(w,rec)),b.strong,1.,28.)
+	D.fit(b,Vector2(R-222.,72.),_chip(w,rec),36,680.,_chip_ink(_chip(w,rec)),b.strong,1.,28.)
 	# Row 2 y160–270: horizon tabs + view switches, 110 U high.
 	# At 960×540, layout stops growing once it reaches the minimum
 	# canvas size. Enlarge readings within their own reserved space.
 	var scale:=clampf(float(b.interface_scale),1.,1.25)
-	var sw_items:Array=[["tab/0","Next 6 minutes",406.],["tab/1","Full cycle",312.],["p/sw/0","Network",316.],["p/sw/1","Timeline",316.]]
+	var sw_items:Array=[["tab/0","Next 6 minutes",406.],["tab/1","Full cycle",312.],["p/sw/0","Network",300.],["p/sw/1","Timeline",300.]]
 	var sx:=L
 	for it in sw_items:
 		var id:String=str(it[0])
@@ -497,129 +489,92 @@ func _compact_grid(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		elif b.hovered==id:b.draw_rect(box,Color(EDGE,.7))
 		D.fit(b,box.get_center(),str(it[1]),roundi(40.*scale),float(it[2])-24.,CERAMIC if on else SECOND,b.strong,.5,32.)
 		sx+=float(it[2])+20.
-	# Row 3 y290–455: canonical totals (two readable lines).
-	D.fit(b,Vector2(L,330.),_canonical(w,rec).rsplit("  ·  ",true,1)[0],40,R-L,TEXT,b.strong,0.,28.)
-	var reserve:="Reserve %.0f%%  ·  %s"%[s_pct(rec),_reserve_phrase(w,rec)]
+	var s:Dictionary=rec.s
+	var total:="Generated %.2f kW  ·  Gross demand %.2f kW  ·  Net demand %.2f kW  ·  Line loss %.2f kW"%[s.generation[0],s.demand[0],bus.request,bus.loss]
+	D.fit(b,Vector2(L,312.),total,roundi(36.*scale),R-L,TEXT,b.strong,0.,30.)
+	var reserve:=_reserve_phrase(w,rec)
+	if s.capacity>0. and s.reserve[0]>.0001:reserve="Reserve %.0f%%  ·  %s"%[s_pct(rec),reserve]
 	if bus.shed:
 		var window:=_sun_window(w,rec)
 		if window!="":reserve+="  ·  "+window
-	D.fit(b,Vector2(L,392.),reserve,roundi(36.*scale),R-L,SECOND,null,0.,28.)
-	var path:=_path_edges(w,bus,_sel)
-	if path.ok:
-		_route(b,w,Rect2(L,418.,R-L,126.),path,true)
-	elif _sel in bus.members:
-		D.fit(b,Vector2(L,478.),"Selected "+_selected_terminal(w,rec),38,R-L,SELECTED,b.strong)
-	elif _sel_cluster!="":
-		var group:Dictionary=_clusters(w,bus).get(_sel_cluster,{})
-		if group:D.fit(b,Vector2(L,478.),"Selected   "+_cluster_label(w,group),38,R-L,SELECTED,b.strong)
-	else:
-		var hint:="Select a load to trace its supply"
-		if bus.shed:hint=rec.s.diagnosis.supply.reason+"   ·   "+rec.s.diagnosis.shed
-		D.fit(b,Vector2(L,478.),hint,roundi(38.*scale),R-L,SECOND,b.strong)
-	# Instrument y600–930.
+	D.fit(b,Vector2(L,373.),reserve,roundi(34.*scale),R-L,SECOND,null,0.,28.)
 	if _switch==0:
 		var tracks:=_tracks(w,bus)
+		var path:=_path_edges(w,bus,_sel)
 		var child_track:=""
 		var child_key:=""
-		for tt in ["supply","j","load"]:
-			for gg in tracks.get(tt,[]):
+		for tt in TRACKS:
+			for gg in tracks[tt]:
 				if gg.ids.size()>1 and _expanded.get(str(gg.key),false):
 					child_track=tt
 					child_key=str(gg.key)
 					break
 			if child_key!="":break
 		if child_key!="":
-			_compact_branch(b,w,bus,child_track,child_key,tracks,rec)
-		# A selection reveals each endpoint once. Paging away is deliberate,
-		# and a child view owns its own index until the operator returns.
-		var signature:="compact/%s/%s"%[bus.id,_sel]
-		if child_key=="" and signature!=_sel_sig:
-			_sel_sig=signature
-			var anchors:Dictionary={}
-			if path.ok:
-				anchors.supply=path.source
-				for uid:int in path.chain:
-					var node:=_node_for(w,bus,uid)
-					if node.begins_with("j"):anchors.j=uid
-			if _sel in bus.members:
-				var role:=_node_for(w,bus,_sel)
-				anchors["j" if role.begins_with("j") else "load" if role=="load" else "supply"]=_sel
-			for track in anchors:
-				for i in tracks[track].size():
-					if anchors[track] in tracks[track][i].ids:_cp_tp[track]=i
-		var cols:Array=[["supply",610.,"Supplies"],["j",450.,"Junctions"],["load",680.,"Loads"]]
-		var x:=L
-		for c in (cols if child_key=="" else []):
-			var t:String=str(c[0])
-			var cw:float=float(c[1])
-			var pages:Array=_cp_pages(t,tracks)
-			_cp_tp[t]=clampi(int(_cp_tp.get(t,0)),0,maxi(0,pages.size()-1))
-			var page:Dictionary=pages[int(_cp_tp[t])] if not pages.is_empty() else {}
-			# range is drawn inside the seat's top-right corner (no separate row)
-			var seat:=Rect2(x,560.,cw,110.)
-			if not page.is_empty():
-				var g:Dictionary=page.g
-				var key:String=str(g.key)
-				var expanded:bool=g.ids.size()>1 and _expanded.get(key,false)
-				if page.t=="mem":
-					var uid:int=int(page.uid)
-					var mm:Dictionary=w.net.machines[uid]
-					b.area(seat,"p/pick/"+str(uid))
-					_rects["p/pick/"+str(uid)]=seat
-					_seat_box(b,seat,_sel==uid,_focus_id=="p/pick/"+str(uid),b.hovered==("p/pick/"+str(uid)))
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),"%03d  %s"%[uid,_kind_name(w,mm.kind)],36,cw-28.,TEXT,b.strong,0.,28.)
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),"%.2f kW · %s"%[mm.kw if mm.powered else 0.,("Running" if mm.running else str(mm.status))],32,cw-170.,SECOND, null,0.,24.)
-					D.fit(b,Vector2(seat.end.x-14.,seat.position.y+84.),"%d / %d"%[g.ids.find(uid)+1,g.ids.size()],30,140.,SECOND,b.strong,1.,24.)
-				else:
-					b.area(seat,"p/cluster/"+key)
-					_rects["p/cluster/"+key]=seat
-					var single:bool=g.ids.size()<=1
-					_seat_box(b,seat,(_sel_cluster==key) or (single and _sel==int(g.ids[0])),_focus_id=="p/cluster/"+key,b.hovered==("p/cluster/"+key))
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+36.),_cluster_label(w,g),36,cw-28.,CERAMIC,b.strong,0.,28.)
-					D.fit(b,Vector2(seat.end.x-14.,seat.position.y+84.),"%d / %d"%[int(_cp_tp[t])+1,maxi(1,pages.size())],30,140.,SECOND,b.strong,1.,24.)
-					var agg2:=_cluster_agg(w,bus,g)
-					if _sel!=0 and _sel in g.ids and not single and not expanded:
-						agg2+=" · > %03d"%_sel
-					D.fit(b,Vector2(seat.position.x+14.,seat.position.y+84.),agg2,32,cw-170.,SELECTED if (_sel in g.ids) else SECOND, null,0.,24.)
-				# Expand / Collapse control, 110 high, full column width.
-				if g.ids.size()>1:
-					var ebox:=Rect2(x,690.,cw,110.)
-					b.area(ebox,"p/expand/"+key)
-					_rects["p/expand/"+key]=ebox
-					var ef:bool=_focus_id=="p/expand/"+key
-					_seat_box(b,ebox,false,ef,b.hovered==("p/expand/"+key))
-					D.fit(b,ebox.get_center(),"Collapse" if expanded else "Expand %d"%g.ids.size(),40,cw-24.,TEXT,b.strong,.5,32.)
-			# pager row y874–984? keep inside 930: arrows 110 at y820? Place at y810.
-			var pv:=Rect2(x,820.,110.,110.)
-			var nx:=Rect2(x+130.,820.,110.,110.)
-			_wide_arrow(b,"p/page/%s/0"%t,pv,int(_cp_tp[t])>0,"◀")
-			_wide_arrow(b,"p/page/%s/1"%t,nx,int(_cp_tp[t])+1<pages.size(),"▶")
-			x+=cw+60.
+			_compact_branch(b,w,bus,child_track,child_key,tracks)
+		else:
+			# Reveal endpoints once. Deliberate paging holds after that.
+			var signature:="compact/%s/%s"%[bus.id,_sel]
+			if signature!=_sel_sig:
+				_sel_sig=signature
+				var anchors:Array=path.get("chain",[_sel])
+				for track in TRACKS:
+					for i in tracks[track].size():
+						var ids:Array=tracks[track][i].ids
+						if anchors.any(func(uid):return uid in ids):
+							_cp_tp[track]=floori(float(i)/COMPACT_ROWS)
+							if _sel in ids or path.source in ids:break
+			for track in TRACKS:
+				_track_pages[track]=_pages_for(tracks[track],COMPACT_ROWS)
+				_cp_tp[track]=clampi(int(_cp_tp[track]),0,_track_pages[track].size()-1)
+			_draw_network(b,w,Rect2(L,534.,R-L,400.),bus,path,_cp_tp)
+		if path.ok:
+			_route(b,w,Rect2(L,405.,R-L,124.),path,true)
+		else:
+			var hint:=_network_hint(w,rec)
+			if child_key!="" and _sel==0:hint="Select a member to trace its supply" if child_track=="load" else "Select a member to inspect"
+			elif bus.shed and _sel==0 and _sel_cluster=="":hint=_shed_note(w,rec)
+			var side:=0. if _links_note=="" else minf(638.,b.measure(_links_note,roundi(32.*scale),b.strong)+120.)
+			D.fit(b,Vector2(L,464.),hint,roundi(36.*scale),R-L-side,TEXT,b.strong,0.,28.)
+			if side>0.:_link_key(b,Rect2(R-side+24.,420.,side-24.,88.),roundi(32.*scale))
 	else:
-		_timeline(b,w,Rect2(L,600.,R-L,240.),rec)
-		var s:Dictionary=rec.s
+		var note:="Forecast assumes steady demand"
+		if bus.shed:note=_shed_note(w,rec)
+		D.fit(b,Vector2(L,435.),note,roundi(32.*scale),R-L,FAULT if bus.shed else SECOND,b.strong,0.,28.)
+		_timeline(b,w,Rect2(L,482.,R-L,386.),rec)
 		var ci:=clampi(_cursor,0,maxi(0,_samples_count(s)-1))
 		var stamp:=_sample_time(ci) if ci==0 else "Forecast "+_sample_time(ci)
-		var values:="%s  ·  gen %.2f kW  ·  gross %.2f kW  ·  reserve %.2f kWh"%[stamp,s.generation[ci],s.demand[ci],s.reserve[ci]]
-		D.fit(b,Vector2(L,880.),values,roundi(34.*scale),R-L,SECOND,b.strong,0.,28.)
+		var values:="%s  ·  Gen %.2f kW  ·  Gross %.2f kW  ·  Reserve %.2f kWh"%[stamp,s.generation[ci],s.demand[ci],s.reserve[ci]]
+		D.fit(b,Vector2(L,905.),values,roundi(34.*scale),R-L,SELECTED,b.strong,0.,28.)
 	# Actions y940–1050: Change grid, Terminals, Timeline table.
-	var acts:Array=[["p/change","Change grid",600.],["p/terminals","Terminals (%d)"%bus.members.size(),600.],["p/table","Timeline table",600.]]
+	var acts:Array=[["p/change","Change grid"],["p/terminals","Terminals (%d)"%bus.members.size()],["p/table","Timeline table"]]
 	var ax:=L
 	for it in acts:
-		var box:=Rect2(ax,950.,float(it[2]),110.)
+		var box:=Rect2(ax,944.,(R-L-40.)/3.,110.)
 		b.area(box,str(it[0]))
 		_rects[str(it[0])]=box
 		var hot2:bool=b.hovered==str(it[0])
 		b.draw_rect(box,LIFTED if hot2 else DEEP)
 		b.draw_rect(box,Color(EDGE,.9) if not hot2 else FOCUS,false,1.6)
-		D.fit(b,box.get_center(),str(it[1]),roundi(40.*scale),float(it[2])-24.,TEXT if hot2 else SECOND,b.strong,.5,32.)
-		ax+=float(it[2])+20.
-	# Compact columns paint one node or member each. Traverse precisely the
-	# controls the player can see, never the items on a hidden branch.
+		D.fit(b,box.get_center(),str(it[1]),roundi(40.*scale),box.size.x-24.,TEXT if hot2 else SECOND,b.strong,.5,32.)
+		ax+=box.size.x+20.
+	# Only traverse visible seats, never an item on a closed branch.
 	var seats:Array=["p/sw/0","p/sw/1"]
 	for key:String in _rects:
 		if key.begins_with("p/cluster/") or key.begins_with("p/expand/") or key.begins_with("p/pick/") or key=="p/cursor":
 			seats.append(key)
+	# A view switch changes the set of controls. Reusing an old numeric
+	# index can land on Terminals when the player expects to step time.
+	if _shown_view!=_switch:
+		if _switch==1:_focus_id="p/cursor"
+		elif _focus_id in ["p/cursor","p/sw/0","p/sw/1"]:
+			_focus_id=""
+			var chosen:="p/cluster/"+_node_key(w,bus,_sel) if _sel in bus.members else "p/cluster/"+_sel_cluster
+			for id:String in seats:
+				if id.begins_with("p/pick/") or id==chosen:
+					_focus_id=id
+					break
+		_shown_view=_switch
 	_finish_stops(b,w,bus,seats,["p/change","p/terminals","p/table","back"],false)
 
 func s_pct(rec:Dictionary)->float:
@@ -646,7 +601,7 @@ func _wide_header(b,w:Node,left:float,right:float,bus:Dictionary)->void:
 	D.fit(b,Vector2(left+12.,y+38.),"Grid %03d"%bus.id,36,260.,CERAMIC,D.TITLE,0.,30.)
 	var count:String="%d terminal%s"%[bus.members.size(),"" if bus.members.size()==1 else "s"]
 	D.fit(b,Vector2(left+300.,y+42.),count,24,200.,SECOND,b.strong,0.,20.)
-	var x:=left+524.
+	var x:=left+478.
 	var labels:Array=["Next 6 minutes","Full cycle"]
 	var widths:Array=[288.,222.]
 	for i in labels.size():
@@ -685,7 +640,7 @@ func _wide_totals(b,w:Node,left:float,right:float,rec:Dictionary)->void:
 	D.fit(b,Vector2(cx+222.,y+34.),chip,27,400.,cink,b.strong,.5,20.)
 
 func _wide_frame(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
-	_topology(b,w,Rect2(left,260.,right-left,258.),bus,rec)
+	_topology(b,w,Rect2(left,250.,right-left,288.),bus,rec)
 	_caption_wide(b,w,left,right,bus,rec)
 	_timeline(b,w,Rect2(left,554.,right-left,298.),rec)
 	_cursor_line(b,w,Rect2(left,888.,right-left,66.),rec)
@@ -693,7 +648,7 @@ func _wide_frame(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)-
 
 func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary)->void:
 	var y:=182.
-	var tname:String=str({"supply":"Supplies","j":"Junctions","load":"Loads"}.get(_track_active,"Track"))
+	var tname:String=TRACK_NAMES[_track_active]
 	var n:Array=_track_pages.get(_track_active,[[]])
 	var pages_n:int=maxi(1,n.size())
 	var cur:int=clampi(int(_tp.get(_track_active,0)),0,pages_n-1)
@@ -706,28 +661,50 @@ func _caption_wide(b,w:Node,left:float,right:float,bus:Dictionary,rec:Dictionary
 		var lo:int=ci0*2+1
 		var hi:int=mini(total,ci0*2+2)
 		range_line="%s  ·  %d–%d of %d" % [_cluster_label(w,gg),lo,hi,total]
-	if _links_note!="":range_line+="  ·  "+_links_note
-	D.fit(b,Vector2(right-170.,y+32.),range_line,22,492.,SECOND,b.strong,1.,20.)
-	_wide_arrow(b,"p/page/%s/0"%_track_active,Rect2(right-144.,y,66.,66.),cur>0,"◀")
-	_wide_arrow(b,"p/page/%s/1"%_track_active,Rect2(right-66.,y,66.,66.),cur<pages_n-1,"▶")
 	var path:=_path_edges(w,bus,_sel)
+	var side:=0.
+	if pages_n>1:
+		side=648.
+		D.fit(b,Vector2(right-162.,y+32.),range_line,22,470.,SECOND,b.strong,1.,20.)
+		_wide_arrow(b,"p/page/%s/0"%_track_active,Rect2(right-144.,y,66.,66.),cur>0,"◀")
+		_wide_arrow(b,"p/page/%s/1"%_track_active,Rect2(right-66.,y,66.,66.),cur<pages_n-1,"▶")
+	elif _links_note!="":
+		side=400.
+		_link_key(b,Rect2(right-side+24.,y,side-24.,66.),23)
 	if path.ok:
-		_route(b,w,Rect2(left,y-4.,right-left-684.,76.),path,false)
-		return
-	var label:="Grid %03d  ·  %d terminals"%[bus.id,bus.members.size()]
-	if _sel in bus.members:
-		label+="   ·   "+_selected_terminal(w,rec)
-	elif _sel_cluster!="":
-		var group:Dictionary=_clusters(w,bus).get(_sel_cluster,{})
-		if group:label+="   ·   "+_cluster_label(w,group)
-	D.fit(b,Vector2(left,y+32.),label,26,right-left-684.,CERAMIC,b.strong,0.,22.)
+		_route(b,w,Rect2(left,y-6.,right-left-side,76.),path,false)
+	else:
+		D.fit(b,Vector2(left,y+32.),_network_hint(w,rec),26,right-left-side,CERAMIC,b.strong,0.,22.)
+
+func _shed_note(w:Node,rec:Dictionary)->String:
+	var bus:Dictionary=rec.bus
+	var detail:="%d loads shed"%bus.shed.size()
+	if bus.shed.size()==1:detail="%s shed"%_device_name(w,bus.shed.front())
+	return "%s  ·  %s  ·  %.2f kW unmet"%[rec.s.diagnosis.supply.reason,detail,maxf(0.,bus.request-bus.served)]
+
+func _network_hint(w:Node,rec:Dictionary)->String:
+	if _sel in rec.bus.members:return _selected_terminal(w,rec)
+	if _sel_cluster!="":
+		var group:Dictionary=_clusters(w,rec.bus).get(_sel_cluster,{})
+		if group:
+			return _cluster_label(w,group)+("   ·   Select a member" if _expanded.get(_sel_cluster,false) else "   ·   Expand to inspect")
+	if rec.bus.members.size()==1:return "Isolated terminal"
+	return "Select a load to trace its supply"
+
+func _link_key(b,r:Rect2,px:int)->void:
+	var length:=60. if _compact else 42.
+	var a:=Vector2(r.end.x-minf(r.size.x,b.measure(_links_note,px,b.strong)+length+16.),r.get_center().y)
+	var z:=a+Vector2.RIGHT*length
+	b.line(a,z,CABLE,5. if _compact else 3.)
+	for p in [a,z]:b.draw_circle(p,7. if _compact else 5.,CABLE)
+	D.fit(b,Vector2(r.end.x,a.y),_links_note,px,r.size.x-length-16.,SECOND,b.strong,1.,28 if _compact else 20)
 
 ## Keep the actual dispatch visible even while browsing a different page
 ## or a cluster's members. Endpoints are independent of the pager seats.
 func _route(b,w:Node,r:Rect2,path:Dictionary,compact:bool)->void:
 	var a:=Vector2(r.position.x+r.size.x*.30,r.get_center().y)
 	var z:=Vector2(r.end.x-r.size.x*.30,a.y)
-	var px:=36 if compact else 23
+	var px:=roundi(34.*clampf(float(b.interface_scale),1.,1.25)) if compact else 23
 	var weight:=5. if compact else 3.
 	var spread:=39. if compact else 25.
 	var col_width:=r.size.x*.28
@@ -739,10 +716,10 @@ func _route(b,w:Node,r:Rect2,path:Dictionary,compact:bool)->void:
 	var last:Dictionary=w.net.machines[_sel]
 	var left:=Vector2(a.x-4.*weight,a.y)
 	var right:=Vector2(z.x+4.*weight,a.y)
-	D.fit(b,left,"%03d  %s"%[first.id,_kind_name(w,first.kind)],px,col_width,SELECTED,b.strong,1.,px-6)
-	D.fit(b,right,"%03d  %s"%[last.id,_kind_name(w,last.kind)],px,col_width,SELECTED,b.strong,0.,px-6)
+	D.fit(b,left,"%03d  %s"%[first.id,_device_name(w,first.id)],px,col_width,SELECTED,b.strong,1.,px-6)
+	D.fit(b,right,"%03d  %s"%[last.id,_device_name(w,last.id)],px,col_width,SELECTED,b.strong,0.,px-6)
 	var rate:="%.2f kW"%path.flow
-	if path.routes>1:rate+="   ·   total %.2f kW"%path.total
+	if path.routes>1:rate="%.2f of %.2f kW  ·  %d feeds"%[path.flow,path.total,path.routes]
 	var middle:=r.get_center()
 	D.fit(b,middle-Vector2.DOWN*spread,rate,px,z.x-a.x,TEXT,b.strong,.5,px-4)
 	var n:int=path.chain.size()-2
@@ -766,7 +743,11 @@ func _wide_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
 	var hot:bool=b.hovered==id
 	b.draw_rect(box,LIFTED if (enabled and hot) else DEEP)
 	b.draw_rect(box,Color(EDGE,.9) if enabled else Color(EDGE,.4),false,1.4)
-	D.fit(b,box.get_center(),glyph,30,56.,TEXT if enabled else Color(SECOND,.35),null,.5,20.)
+	var direction:=1. if glyph=="▶" else -1.
+	var tip:=Vector2(direction*box.size.x*.135,0.)
+	var rise:=Vector2(0.,box.size.y*.18)
+	var center:=box.get_center()
+	b.draw_colored_polygon(PackedVector2Array([center+tip,center-tip-rise,center-tip+rise]),TEXT if enabled else Color(SECOND,.37))
 
 func _tracks(w:Node,bus:Dictionary)->Dictionary:
 	var groups:=_clusters(w,bus)
@@ -782,7 +763,7 @@ func _tracks(w:Node,bus:Dictionary)->Dictionary:
 		out[t].sort_custom(func(a,c):return str(a.kind)<str(c.kind) or (str(a.kind)==str(c.kind) and int(a.ids[0])<int(c.ids[0])))
 	return out
 
-func _pages_for(groups:Array)->Array:
+func _pages_for(groups:Array,rows:=3)->Array:
 	var pages:Array=[]
 	var cur:Array=[]
 	for g in groups:
@@ -799,17 +780,12 @@ func _pages_for(groups:Array)->Array:
 				pages.append(pg)
 		else:
 			cur.append({"t":"head","g":g,"exp":false,"ci":0})
-			if cur.size()>=3:
+			if cur.size()>=rows:
 				pages.append(cur)
 				cur=[]
 	if not cur.is_empty():pages.append(cur)
 	if pages.is_empty():pages=[[]]
 	return pages
-
-func _track_x(t:String,left:float)->Array:
-	if t=="supply":return [left,600.]
-	if t=="j":return [left+672.,360.]
-	return [left+1104.,744.]
 
 func _reveal_uid(w:Node,bus:Dictionary,uid:int,tracks:Dictionary)->void:
 	var key:=_node_key(w,bus,uid)
@@ -878,101 +854,125 @@ func _topology(b,w:Node,area:Rect2,bus:Dictionary,rec:Dictionary)->void:
 		if selected_path.ok:
 			var active:=_track_active
 			_reveal_uid(w,bus,selected_path.source,tracks)
+			for uid in selected_path.chain:
+				if _node_for(w,bus,uid).begins_with("j"):
+					_reveal_uid(w,bus,uid,tracks)
+					break
 			_track_active=active
 	if sel_fresh and not node_focus:
 		if _sel!=0:_reveal_uid(w,bus,_sel,tracks)
 		elif _sel_cluster!="":_reveal_key(w,bus,_sel_cluster,tracks)
-	_seat_rects={}
-	var xs_cache:={"supply":_track_x("supply",area.position.x),"j":_track_x("j",area.position.x),"load":_track_x("load",area.position.x)}
-	for t in ["supply","j","load"]:
-		var xs:Array=xs_cache[t]
-		var pg:Array=_track_pages[t][int(_tp[t])]
-		for i in pg.size():
-			var item:Dictionary=pg[i]
-			var y:=area.position.y+i*90.
-			if item.t=="head":
-				var g:Dictionary=item.g
-				var key:String=str(g.key)
-				var ew:float=0.
-				if g.ids.size()>1:ew=228. if t=="supply" else (264. if t=="load" else 120.)
-				var hw:float=float(xs[1])-(ew+12. if ew>0. else 0.)
-				_seat_rects["c:"+key]=Rect2(float(xs[0]),y,hw,78.)
-				if ew>0.:_seat_rects["e:"+key]=Rect2(float(xs[0])+hw+12.,y,ew,78.)
+	_draw_network(b,w,area,bus,_path_edges(w,bus,_sel),_tp)
+
+# A short island needs no empty substation column. Reserve the gaps
+# between populated columns for cables, including a bottom bypass lane.
+func _draw_network(b,w:Node,area:Rect2,bus:Dictionary,path:Dictionary,indices:Dictionary)->void:
+	var columns:Array=[]
+	var paged:=false
+	var row_count:=0
+	var scale:=clampf(float(b.interface_scale),1.,1.25)
+	for track in TRACKS:
+		if not _track_pages[track][0].is_empty():columns.append(track)
+		if _track_pages[track].size()>1:paged=true
+		row_count=maxi(row_count,_track_pages[track][indices[track]].size())
+	if columns.is_empty():return
+	var gap:=120. if columns.size()==3 else 420.
+	var width:float=(area.size.x-gap*(columns.size()-1))/columns.size()
+	var x:=area.position.x
+	var rows:=[]
+	var y0:=area.position.y+(130. if paged else 70.) if _compact else area.position.y+40.
+	var height:float=(110. if paged else 138.) if _compact else (68. if row_count>=3 else 98.)
+	var spacing:=20. if _compact else 12.
+	for track in columns:
+		var pages:Array=_track_pages[track]
+		var current:int=indices[track]
+		var page:Array=pages[current]
+		var cw:=width
+		if columns.size()==3:cw+=-90. if track=="j" else 45.
+		var title:String=TRACK_NAMES[track]
+		var heading:=area.position.y+(54. if paged else 28.) if _compact else area.position.y+18.
+		var lead:=x+12.
+		if _compact and pages.size()>1:
+			var prev:=Rect2(x,area.position.y,110.,110.)
+			var next:=Rect2(x+cw-110.,area.position.y,110.,110.)
+			_wide_arrow(b,"p/page/%s/0"%track,prev,current>0,"◀")
+			_wide_arrow(b,"p/page/%s/1"%track,next,current+1<pages.size(),"▶")
+			lead=x+cw*.5
+			if track=="supply":title="Supply"
+			D.fit(b,Vector2(lead,heading-22.),title,roundi(32.*scale),cw-240.,SECOND,b.strong,.5,26)
+			D.fit(b,Vector2(lead,heading+22.),"%d / %d"%[current+1,pages.size()],roundi(30.*scale),cw-240.,TEXT,b.strong,.5,26)
+		else:
+			if pages.size()>1:title+="   ·   %d / %d"%[current+1,pages.size()]
+			D.fit(b,Vector2(lead,heading),title,roundi(34.*scale) if _compact else 22,cw-24.,SECOND,b.strong)
+		for i in page.size():
+			var item:Dictionary=page[i]
+			var seat:=Rect2(x,y0+i*(height+spacing),cw,height)
+			if columns.size()==1:
+				seat.position.x+=72.
+				seat.size.x-=144.
+			if item.t=="mem":
+				_seat_rects["m:"+str(item.uid)]=seat
 			else:
-				_seat_rects["m:"+str(int(item.uid))]=Rect2(float(xs[0]),y,float(xs[1]),78.)
-	# In route view only the numbered dispatch chain represents a flow.
-	# Wires between collapsed rows would cross unrelated machines.
-	var path:=_path_edges(w,bus,_sel)
-	var has_path:bool=path.get("ok",false) and _sel!=0
-	var vis_links:=0
-	var all_links:=0
-	for line in w.net.links.values():
-		if has_path:break
-		if line.kind!="power" or not line.enabled:continue
-		if line.a not in bus.members or line.b not in bus.members:continue
-		all_links+=1
-		var ra:=_seat_for(w,bus,line.a)
-		var rb:=_seat_for(w,bus,line.b)
-		if ra.size==Vector2.ZERO or rb.size==Vector2.ZERO:continue
-		if ra.position==rb.position:continue
-		vis_links+=1
-		var leftr:Rect2=ra if ra.position.x<=rb.position.x else rb
-		var rightr:Rect2=rb if ra.position.x<=rb.position.x else ra
-		var pa:=Vector2(leftr.end.x,leftr.get_center().y)
-		var pb:=Vector2(rightr.position.x,rightr.get_center().y)
-		var is_sel:bool=_sel_cluster!="" and (_node_key(w,bus,line.a)==_sel_cluster or _node_key(w,bus,line.b)==_sel_cluster)
-		var col:=Color(EDGE,.55)
-		var width:=2.
-		if is_sel:col=ORANGE;width=4.
-		_wire(b,pa,pb,col,width,area)
-	# seats
-	for t in ["supply","j","load"]:
-		var pg:Array=_track_pages[t][int(_tp[t])]
-		for i in pg.size():
-			var item:Dictionary=pg[i]
-			if item.t=="head":
-				var g:Dictionary=item.g
-				var key:String=str(g.key)
-				var hrect:Rect2=_seat_rects["c:"+key]
-				var source:bool=has_path and path.source in g.ids
-				var consumer:bool=has_path and _sel in g.ids
-				var selected:bool=source or consumer or _sel_cluster==key or (_sel!=0 and _sel in g.ids and g.ids.size()==1)
-				var focus_here:bool=_focus_id==("p/cluster/"+key)
-				b.area(hrect,"p/cluster/"+key)
-				_rects["p/cluster/"+key]=hrect
-				_seat_box(b,hrect,selected,focus_here,b.hovered==("p/cluster/"+key))
-				var nm:=_cluster_label(w,g)
-				D.fit(b,Vector2(hrect.position.x+14.,hrect.position.y+29.),nm,24,hrect.size.x-24.,CERAMIC,b.strong,0.,20.)
-				var agg:=_cluster_agg(w,bus,g)
-				var agg_col:=SECOND
-				if source or consumer:
-					agg=("Source %03d"%path.source if source else "Load %03d"%_sel)+"   ·   "+agg
-					agg_col=SELECTED
-				elif _sel!=0 and _sel in g.ids and g.ids.size()>1 and not _expanded.get(key,false):
-					agg=agg+"  ·  > %03d  %s"%[_sel,_kind_name(w,w.net.machines[_sel].kind)]
-					agg_col=SELECTED
-				D.fit(b,Vector2(hrect.position.x+14.,hrect.position.y+61.),agg,21,hrect.size.x-24.,agg_col, null,0.,18.)
-				if g.ids.size()>1 and _seat_rects.has("e:"+key):
-					var er:Rect2=_seat_rects["e:"+key]
-					var efocus:bool=_focus_id==("p/expand/"+key)
-					b.area(er,"p/expand/"+key)
-					_rects["p/expand/"+key]=er
-					_seat_box(b,er,false,efocus,b.hovered==("p/expand/"+key))
-					D.fit(b,er.get_center(),("Collapse" if _expanded.get(key,false) else "Expand %d"%g.ids.size()),24,er.size.x-24.,TEXT,b.strong,.5,20.)
-			else:
-				var uid:int=int(item.uid)
-				var rr:Rect2=_seat_rects["m:"+str(uid)]
-				var m:Dictionary=w.net.machines[uid]
-				var fh2:bool=_focus_id==("p/pick/"+str(uid))
-				var sl:bool=_sel==uid or has_path and path.source==uid
-				b.area(rr,"p/pick/"+str(uid))
-				_rects["p/pick/"+str(uid)]=rr
-				_seat_box(b,rr,sl,fh2,b.hovered==("p/pick/"+str(uid)))
-				var kw:float=m.kw if m.powered or m.generation<=0. else 0.
-				D.fit(b,Vector2(rr.position.x+14.,rr.position.y+29.),"%03d  %s"%[uid,_kind_name(w,m.kind)],24,rr.size.x-24.,TEXT,b.strong,0.,20.)
-				D.fit(b,Vector2(rr.position.x+14.,rr.position.y+61.),"%.2f kW  ·  %s"%[kw,("Running" if m.running else str(m.status))],21,rr.size.x-24.,SECOND, null,0.,18.)
-	_links_note="%d of %d member links"%[vis_links,all_links] if all_links>0 else ""
-	if has_path:_links_note="%d line%s in route"%[path.edges.size(),"" if path.edges.size()==1 else "s"]
+				var key:String=item.g.key
+				if item.g.ids.size()>1:
+					var ew:=164. if _compact else 144.
+					var trim:=ew+spacing
+					var ex:float=seat.position.x if track=="supply" else seat.end.x-ew
+					_seat_rects["e:"+key]=Rect2(ex,seat.position.y,ew,height)
+					if track=="supply":seat.position.x+=trim
+					seat.size.x-=trim
+				_seat_rects["c:"+key]=seat
+			rows.append(item)
+		x+=cw+gap
+	var links:=_diagram_links(w,bus,path)
+	var junction_bottom:float=y0+_track_pages.j[indices.j].size()*(height+spacing)-spacing
+	_draw_links(b,links,area,columns.size()==3,junction_bottom)
+	for row in rows:_draw_node(b,w,bus,row,path,scale)
+
+func _draw_node(b,w:Node,bus:Dictionary,item:Dictionary,path:Dictionary,scale:float)->void:
+	var member:bool=item.t=="mem"
+	var key:String="" if member else item.g.key
+	var ids:Array=[item.uid] if member else item.g.ids
+	var id:="p/pick/"+str(item.uid) if member else "p/cluster/"+key
+	var seat:Rect2=_seat_rects["m:"+str(item.uid) if member else "c:"+key]
+	var traced:bool=path.ok and ids.any(func(uid):return uid in path.chain)
+	var selected:bool=traced or _sel in ids or (not member and _sel_cluster==key)
+	b.area(seat,id)
+	_rects[id]=seat
+	_seat_box(b,seat,selected,_focus_id==id,b.hovered==id)
+	var label:="%03d  %s"%[item.uid,_device_name(w,item.uid)] if member else _cluster_label(w,item.g)
+	var reading:=_member_reading(w,bus,item.uid) if member else _cluster_agg(w,bus,item.g)
+	if not member and ids.size()>1:
+		if _sel in ids:reading="%03d  ·  "%_sel+reading
+		elif traced and path.source in ids:reading="%03d  ·  "%path.source+reading
+		var toggle:="p/expand/"+key
+		var box:Rect2=_seat_rects["e:"+key]
+		b.area(box,toggle)
+		_rects[toggle]=box
+		_seat_box(b,box,false,_focus_id==toggle,b.hovered==toggle)
+		D.fit(b,box.get_center(),"Collapse" if _expanded.get(key,false) else "Expand",roundi(32.*scale) if _compact else 22,box.size.x-12.,TEXT,b.strong,.5,26 if _compact else 18)
+	var ink:=SELECTED if selected else SECOND
+	if ids.any(func(uid):return uid in bus.shed or w.net.machines[uid].tripped or not w.net.machines[uid].enabled):ink=FAULT
+	var inset:=16.
+	if seat.size.x>=480.:
+		var kind:=_device_kind(w,ids[0])
+		var role:=_node_for(w,bus,ids[0])
+		var symbol:String={"hearth":"home","oxy_station":"oxygen","solar":"sun","tracking":"sun","pylon":"switch"}.get(kind,"")
+		if symbol=="":symbol="battery" if role=="bank" else "power" if role=="src" else "production"
+		var tint:=BLUE if role=="bank" else RUN if role=="src" else GOLD if role=="load" else SECOND
+		var side:=68. if _compact else 40.
+		D.Marks.draw(b,symbol,Rect2(seat.position.x+inset,seat.get_center().y-side*.5,side,side),FAULT if ink==FAULT else tint)
+		inset+=side+16.
+	var top:=seat.position+Vector2(inset,seat.size.y*.29)
+	var bottom:=seat.position+Vector2(inset,seat.size.y*.72)
+	D.fit(b,top,label,roundi(36.*scale) if _compact else 24,seat.size.x-inset-16.,TEXT,b.strong,0.,28 if _compact else 19)
+	D.fit(b,bottom,reading,roundi(32.*scale) if _compact else 21,seat.size.x-inset-16.,ink,null,0.,26 if _compact else 18)
+
+func _member_reading(w:Node,bus:Dictionary,uid:int)->String:
+	var m:Dictionary=w.net.machines[uid]
+	if uid in bus.stores:return "Stored %.2f kWh"%m.charge
+	if uid in bus.sources or uid in bus.cells:return "Generating %.2f kW"%m.generation
+	return "%.2f kW  ·  %s"%[m.kw if m.powered else 0.,("Running" if m.running else str(m.status))]
 
 func _seat_box(b,box:Rect2,selected:bool,focused:bool,hot:bool)->void:
 	b.draw_rect(box,DEEP)
@@ -982,15 +982,128 @@ func _seat_box(b,box:Rect2,selected:bool,focused:bool,hot:bool)->void:
 func _seat_for(w:Node,bus:Dictionary,uid:int)->Rect2:
 	if _seat_rects.has("m:"+str(uid)):return _seat_rects["m:"+str(uid)]
 	var key:=_node_key(w,bus,uid)
+	if _expanded.get(key,false):return Rect2()
 	if _seat_rects.has("c:"+key):return _seat_rects["c:"+key]
 	return Rect2()
 
-func _wire(b,pa:Vector2,pb:Vector2,col:Color,width:float,area:Rect2)->void:
-	var mid:float=(pa.x+pb.x)*.5
-	mid=clampf(mid,area.position.x+8.,area.end.x-8.)
-	b.line(pa,Vector2(mid,pa.y),col,width)
-	b.line(Vector2(mid,pa.y),Vector2(mid,pb.y),col,width)
-	b.line(Vector2(mid,pb.y),pb,col,width)
+# For an expanded group, map a cable to its actual visible member only.
+# Cables hidden by paging or internal to a group still count in the total.
+func _diagram_links(w:Node,bus:Dictionary,path:Dictionary)->Array:
+	var bundles:={}
+	var seats:={}
+	for uid in bus.members:seats[uid]=_seat_for(w,bus,uid)
+	var total:=0
+	var visible:=0
+	for line in w.net.links.values():
+		if line.a not in seats or line.b not in seats or not _line_live(w,line):continue
+		total+=1
+		var a:Rect2=seats[line.a]
+		var z:Rect2=seats[line.b]
+		if not a.has_area() or not z.has_area() or a==z:continue
+		visible+=1
+		var traced:bool=path.ok and path.edges.has(line.id)
+		var highlight:bool=not path.ok and (_sel in [line.a,line.b] or (_sel_cluster!="" and _sel_cluster in [_node_key(w,bus,line.a),_node_key(w,bus,line.b)]))
+		var rank:=2 if traced else (1 if highlight else 0)
+		# Installation order need not match the direction of dispatch.
+		var reverse:bool=traced and path.chain.find(line.a)>path.chain.find(line.b)
+		var pair:=[a.position,z.position]
+		pair.sort()
+		if not bundles.has(pair) or rank>bundles[pair].rank:
+			bundles[pair]={"a":z if reverse else a,"z":a if reverse else z,"rank":rank}
+	_links_note="%d cable%s"%[total,"" if total==1 else "s"]
+	if visible<total:_links_note="%d of %d cable%s shown"%[visible,total,"" if total==1 else "s"]
+	elif bundles.size()<visible:_links_note+=" grouped"
+	var links:=bundles.values()
+	links.sort_custom(func(a,z):return a.rank<z.rank)
+	return links
+
+func _wire_points(a:Rect2,z:Rect2,area:Rect2,three_columns:bool,lane:=0.,elbow_x:=76.)->PackedVector2Array:
+	var ca:=a.get_center()
+	var cz:=z.get_center()
+	var offset:=clampf((cz.y-ca.y)*.16,-a.size.y*.24,a.size.y*.24)
+	if a.position.x<z.end.x and z.position.x<a.end.x:
+		# Keep the U-turn's two ports separate from the ports on diagonal feeds.
+		offset=signf(cz.y-ca.y)*a.size.y*.38
+		var side:=1. if ca.x<area.get_center().x else -1.
+		var ax:=ca.x+side*(a.size.x*.5+4.)
+		var zx:=cz.x+side*(z.size.x*.5+4.)
+		var elbow:=(maxf(ax,zx) if side>0 else minf(ax,zx))+side*(42. if _compact else 29.)
+		return PackedVector2Array([Vector2(ax,ca.y+offset),Vector2(elbow,ca.y+offset),Vector2(elbow,cz.y-offset),Vector2(zx,cz.y-offset)])
+	var dx:=signf(cz.x-ca.x)
+	var p:=Vector2(ca.x+dx*(a.size.x*.5+4.),ca.y+offset)
+	var q:=Vector2(cz.x-dx*(z.size.x*.5+4.),cz.y-offset)
+	if three_columns and absf(q.x-p.x)>area.size.x*.25:
+		# A direct cable skips the middle column, never a false junction.
+		if lane==0.:lane=area.end.y-12.
+		var start:=p+Vector2.RIGHT*dx*elbow_x
+		var end:=q-Vector2.RIGHT*dx*elbow_x
+		return PackedVector2Array([p,start,Vector2(start.x,lane),Vector2(end.x,lane),end,q])
+	var pad:=Vector2.RIGHT*dx*22.
+	return PackedVector2Array([p,p+pad,q-pad,q])
+
+func _arrange_links(links:Array,area:Rect2,three_columns:bool,junction_bottom:float)->void:
+	# Give each direct feed its own path around the substation column.
+	# Keep the path stable when selecting a load changes the paint order.
+	var bypasses:Array=[]
+	if three_columns:
+		for link in links:
+			var a:Rect2=link.a
+			var z:Rect2=link.z
+			if maxf(a.position.x-z.end.x,z.position.x-a.end.x)>area.size.x*.25:
+				var l:Rect2=a if a.position.x<z.position.x else z
+				var r:Rect2=z if l==a else a
+				link.bypass=Vector2(l.position.y,r.position.y)
+				bypasses.append(link.bypass)
+		bypasses.sort()
+	var ports:={}
+	for link in links:
+		var lane:=area.end.y-12.
+		var bend:=76.
+		if link.has("bypass") and bypasses.size()>1:
+			var fraction:=float(bypasses.find(link.bypass))/(bypasses.size()-1)
+			lane-=fraction*minf((bypasses.size()-1)*16.,maxf(0.,lane-junction_bottom-8.))
+			bend=58.+36.*fraction
+		var pts:=_wire_points(link.a,link.z,area,three_columns,lane,bend)
+		link.points=pts
+		# Keep a distinct contact for every visible connection, even when
+		# two cables would otherwise leave the same corner of a machine.
+		for i in [0,-1]:
+			var seat:Rect2=link.a if i==0 else link.z
+			var other:Rect2=link.z if i==0 else link.a
+			var socket:=Vector2(pts[i].x,seat.get_center().y)
+			if not ports.has(socket):ports[socket]=[]
+			ports[socket].append({"link":link,"i":i,"order":Vector2(pts[i].y,other.position.x),"h":seat.size.y})
+	for socket in ports:
+		var group:Array=ports[socket]
+		if group.size()<2:continue
+		group.sort_custom(func(a,z):return a.order<z.order)
+		var step:float=group[0].h*minf(.30,.72/(group.size()-1))
+		for i in group.size():
+			var port:Dictionary=group[i]
+			var points:PackedVector2Array=port.link.points
+			var y:float=socket.y+(i-(group.size()-1)*.5)*step
+			points[port.i].y=y
+			points[1 if port.i==0 else -2].y=y
+			port.link.points=points
+
+func _draw_links(b,links:Array,area:Rect2,three_columns:bool,junction_bottom:float)->void:
+	_arrange_links(links,area,three_columns,junction_bottom)
+	for link in links:
+		var pts:PackedVector2Array=link.points
+		var traced:bool=link.rank==2
+		var ink:=SELECTED if traced else (GOLD if link.rank==1 else CABLE)
+		var weight:float=(7. if traced else 5.) if _compact else (5. if traced else 3.5)
+		# A dark break at crossings distinguishes them from the round ports.
+		b.draw_polyline(pts,BODY,weight+7.,true)
+		b.draw_polyline(pts,ink,weight,true)
+		for p in [pts[0],pts[-1]]:b.draw_circle(p,weight*1.65,ink,true,-1.,true)
+		if traced:
+			var mid:=floori(pts.size()*.5)
+			var v:Vector2=(pts[mid]-pts[mid-1]).normalized()
+			var center:=pts[mid-1].lerp(pts[mid],.5)
+			var wing:=v.orthogonal()*weight*2.4
+			var tail:=center-v*weight*1.9
+			b.draw_colored_polygon(PackedVector2Array([center+v*weight*2.8,tail+wing,tail-wing]),ink)
 
 func _finish_stops(b,w:Node,bus:Dictionary,pre:Array,post:Array,include_nodes:=true)->void:
 	var stops:Array=[]
@@ -1008,6 +1121,13 @@ func _finish_stops(b,w:Node,bus:Dictionary,pre:Array,post:Array,include_nodes:=t
 					stops.append("p/cluster/"+str(g.key))
 	stops.append_array(post)
 	var want:=_focus_id
+	# The first confirmation should trace a load. An explicit forecast or
+	# terminal-list return already has a focus target and takes precedence.
+	if want=="":
+		for id:String in _rects:
+			if id.begins_with("p/cluster/load:"):
+				want=id
+				break
 	_stops=stops
 	var idx:=_stops.find(want)
 	if idx>=0:_focus=idx
@@ -1041,14 +1161,22 @@ func _draw_focus(b)->void:
 	var key:String="A" if b.inputs.pad else "Enter"
 	var verbs:= {"p/change":"Change grid","p/terminals":"Open terminal list","p/table":"Open timeline table","back":"Back","p/cursor":"Step forecast","p/sw/0":"Show network","p/sw/1":"Show timeline"}
 	var verb:String=str(verbs.get(_focus_id,""))
-	if _focus_id.begins_with("p/cluster/") or _focus_id.begins_with("p/pick/"):verb="Select   ·   ← → Page"
+	if _focus_id.begins_with("p/cluster/"):
+		verb="Select"
+		for t in TRACKS:
+			for pg in _track_pages[t]:
+				if pg.any(func(item):return item.t=="head" and item.g.key==_focus_id.substr(10)):
+					if _track_pages[t].size()>1:verb+="   ·   ← → Page"
+					break
+	if _focus_id.begins_with("p/pick/"):verb="Select   ·   ← → Member" if _compact else "Select"
 	if _focus_id.begins_with("p/expand/"):verb="Collapse" if _expanded.get(_focus_id.substr(9),false) else "Expand"
 	if verb!="":
 		var hint:="← →  "+verb if _focus_id=="p/cursor" else "%s  %s"%[key,verb]
+		if _rects.has("tab/0"):hint+="  ·  "+("LB / RB" if b.inputs.pad else "Q / E")+"  Range"
 		if _compact:
-			D.fit(b,Vector2(30.,132.),"%s  Focus  ·  %s"%["D-pad" if b.inputs.pad else "Arrows",hint],28,1500.,SECOND,null,0.,22.)
+			D.fit(b,Vector2(48.,128.),"%s  Focus  ·  %s"%["D-pad ↑ ↓" if b.inputs.pad else "↑ ↓",hint],roundi(28.*clampf(float(b.interface_scale),1.,1.25)),1500.,SECOND,null,0.,26.)
 		else:
-			D.fit(b,Vector2(b.span.x*.026+4.,b.span.y-b.span.x*.026*.62-4.),"%s  Focus  ·  %s"%["D-pad" if b.inputs.pad else "Arrows",hint],18,600.,SECOND,null,0.,15)
+			D.fit(b,Vector2(b.span.x*.026+4.,1038.),"%s  Focus  ·  %s"%["D-pad ↑ ↓" if b.inputs.pad else "↑ ↓",hint],20,1550.,SECOND,null,0.,18)
 
 func _header_static(b,left:float,right:float,y:float,title:String)->void:
 	b.copy(Vector2(left,y+10.),"POWER FORECAST",14,SECOND,b.strong)
@@ -1148,7 +1276,7 @@ func _node_key(w:Node,bus:Dictionary,uid:int)->String:
 	if m.is_empty():return ""
 	if m.kind=="pylon":return "j:"+str(uid)
 	var role:=_node_for(w,bus,uid)
-	return role+":%s"%m.kind
+	return role+":"+_device_kind(w,uid)
 
 func _clusters(w:Node,bus:Dictionary)->Dictionary:
 	var groups:={}
@@ -1156,11 +1284,20 @@ func _clusters(w:Node,bus:Dictionary)->Dictionary:
 		var m:Dictionary=w.net.machines.get(uid,{})
 		if m.is_empty():continue
 		var key:=_node_key(w,bus,uid)
-		if not groups.has(key):groups[key]={"key":key,"kind":m.kind,"ids":[],"role":_node_for(w,bus,uid)}
+		if not groups.has(key):groups[key]={"key":key,"kind":_device_kind(w,uid),"ids":[],"role":_node_for(w,bus,uid)}
 		groups[key].ids.append(int(uid))
 	for key in groups:
 		groups[key].ids.sort()
 	return groups
+
+# The electrical model uses proxy kinds such as "consumer" for several
+# different buildings. Group by the installed design and label by site.
+static func _device_kind(w:Node,uid:int)->String:
+	return w.works.sites.get(uid,{}).get("kind",w.net.machines[uid].kind)
+
+static func _device_name(w:Node,uid:int)->String:
+	var site:Dictionary=w.works.sites.get(uid,{})
+	return site.get("label",_kind_name(w,_device_kind(w,uid)))
 
 static func _kind_name(w:Node,kind:String)->String:
 	if kind=="pylon":return "Step-up substation"
@@ -1169,10 +1306,8 @@ static func _kind_name(w:Node,kind:String)->String:
 	return kind.capitalize()
 
 func _cluster_label(w:Node,group:Dictionary)->String:
-	var name:=_kind_name(w,group.kind)
-	if group.ids.size()<=1:return "%03d  %s"%[int(group.ids[0]),name]
-	if str(group.role).begins_with("j"):return "%03d  %s"%[int(group.ids[0]),name]
-	return "%s × %d"%[_plural(name),group.ids.size()]
+	if group.ids.size()==1:return "%03d  %s"%[int(group.ids[0]),_device_name(w,group.ids[0])]
+	return "%s × %d"%[_kind_name(w,group.kind),group.ids.size()]
 
 func _cluster_agg(w:Node,bus:Dictionary,group:Dictionary)->String:
 	var total:=0.
@@ -1187,12 +1322,16 @@ func _cluster_agg(w:Node,bus:Dictionary,group:Dictionary)->String:
 		elif group.role=="src":total+=m.generation
 		else:total+=m.kw
 		if m.tripped or not m.enabled or (group.role=="load" and uid in bus.shed):faults+=1
+	if group.ids.size()==1:
+		var uid:int=group.ids[0]
+		if uid in bus.shed:return "%.2f kW requested · Shed"%total
+		if w.net.machines[uid].tripped:return "Tripped"
+		if not w.net.machines[uid].enabled:return "Breaker open" if str(group.role).begins_with("j") else "Switched off"
 	var text:=""
 	if group.role=="bank":text="%.2f / %.2f kWh"%[stored,capacity]
-	elif group.role=="j":text="Live" if faults==0 else "1 fault"
-	elif group.role=="src":text="%.2f kW"%total
+	elif str(group.role).begins_with("j"):return "Live" if faults==0 else "Breaker open"
 	else:text="%.2f kW"%total
-	if faults>0 and group.role!="j":text+="  ·  %d fault%s"%[faults,"" if faults==1 else "s"]
+	if faults>0:text+="  ·  %d fault%s"%[faults,"" if faults==1 else "s"]
 	return text
 
 func _selected_terminal(w:Node,rec:Dictionary)->String:
@@ -1204,9 +1343,13 @@ func _selected_terminal(w:Node,rec:Dictionary)->String:
 		"bank":state="Stored %.2f kWh"%m.charge
 		_:
 			if role.begins_with("j"):state="Junction" if m.enabled else "Breaker open"
+			elif m.tripped:state="Tripped"
+			elif not m.enabled:state="Switched off"
+			elif _sel in rec.bus.shed:state="Load shed"
+			elif m.kw<=.001:state="Idle"
 			elif rec.local.get("charge",0.)>.001:state="Cabin reserve"
 			elif _sel in rec.bus.standby:state="Automatic pause"
-	return "%03d  %s   ·   %s"%[_sel,_kind_name(w,m.kind),state]
+	return "%03d  %s   ·   %s"%[_sel,_device_name(w,_sel),state]
 
 func _path_edges(w:Node,bus:Dictionary,sel:int)->Dictionary:
 	# The route(s) grid dispatch actually used for this terminal on the last
@@ -1248,36 +1391,47 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	var s:Dictionary=rec.s
 	var n:=_samples_count(s)
 	if n<2:return area.position.y+area.size.y
-	# Legends and time stamps have dedicated rows. A 540-line window
-	# still has room for a 13 px legend and an unobscured trace.
-	var plot:=Rect2(area.position.x+170.,area.position.y+55.,area.size.x-182.,area.size.y-133.)
+	# The fixed 1920 canvas cannot grow at 540p. Allocate the enlarged
+	# legend, axes and reserve scale explicitly, outside the trace.
+	var scale:=clampf(float(b.interface_scale),1.,1.25)
+	var label_px:=roundi(30.*scale) if _compact else 25
+	var key_px:=roundi(32.*scale) if _compact else 26
+	var lw:=4.5 if _compact else 2.5
+	var left:=230. if _compact else 178.
+	var top:=74. if _compact else 55.
+	var times:=62. if _compact else 44.
+	var strip_h:=76. if _compact else 56.
+	var plot:=Rect2(area.position.x+left,area.position.y+top,area.size.x-left-14.,area.size.y-top-times-strip_h)
 	_plot=plot
 	_rects["p/cursor"]=plot
 	var peak:=maxf(2.,ceilf(s.peak*1.12))
 	var origin:=plot.position
 	var dx:=plot.size.x/float(n-1)
 	var dy:=plot.size.y/peak
-	var y:=area.position.y+13.
+	var y:=area.position.y+(18. if _compact else 13.)
 	var keys:=[["Generation",RUN],["Gross demand",GOLD],["Shade",SECOND],["Solar event",Color("ffba76")],["Shortfall",FAULT]]
 	var key_x:=area.position.x
+	var label_width:=0.
+	for key in keys:label_width+=b.measure(key[0],key_px,b.strong)+51.
+	var gap:float=(area.size.x-label_width)/float(keys.size()-1) if _compact else 51.
 	for i in keys.size():
 		var key:Array=keys[i]
 		var ink:Color=key[1]
 		var a:=Vector2(key_x,y)
 		if i==0:
-			b.line(a,a+Vector2.RIGHT*38.,ink,3.)
+			b.line(a,a+Vector2.RIGHT*38.,ink,lw)
 			b.draw_circle(a+Vector2.RIGHT*19.,5.,ink)
 		elif i==1:
-			b.draw_dashed_line(a,a+Vector2.RIGHT*38.,ink,3.,7.)
+			b.draw_dashed_line(a,a+Vector2.RIGHT*38.,ink,lw,7.)
 			b.draw_rect(Rect2(key_x+14.,y-5.,10.,10.),ink)
 		elif i==2:
 			for row in [-1,0,1]:b.line(a+Vector2(0,row*7),a+Vector2(34,row*7),ink,2.)
 		elif i==3:b.draw_rect(Rect2(key_x+7.,y-10.,21.,20.),ink)
 		else:
 			for tick in 3:b.line(a+Vector2(tick*10.,8.),a+Vector2(tick*10.+10.,-8.),ink,3.)
-		b.copy(a+Vector2.RIGHT*51.,key[0],26,ink,b.strong)
-		key_x+=102.+b.measure(key[0],26,b.strong)
-	D.fit(b,Vector2(area.end.x-8.,y),"Forecast · steady demand",26,area.end.x-key_x-8.,SECOND,b.strong,1.,24)
+		b.copy(a+Vector2.RIGHT*51.,key[0],key_px,ink,b.strong)
+		key_x+=51.+gap+b.measure(key[0],key_px,b.strong)
+	if not _compact:D.fit(b,Vector2(area.end.x-8.,y),"Forecast · steady demand",26,area.end.x-key_x-8.,SECOND,b.strong,1.,24)
 	# bands: storm, shade, deficit
 	var gmax:=0.
 	for v in s.generation:gmax=maxf(gmax,float(v))
@@ -1310,7 +1464,7 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 	for gi in 3:
 		var gy:=plot.end.y-plot.size.y*.5*gi
 		b.draw_rect(Rect2(origin.x,gy,plot.size.x,1.),Color("4b697c66"))
-		D.fit(b,Vector2(origin.x-10.,gy),"%.1f kW"%(peak*.5*gi),25,153.,SECOND,null,1.,22.)
+		D.fit(b,Vector2(origin.x-10.,gy),"%.1f kW"%(peak*.5*gi),label_px,left-20.,SECOND,null,1.,26 if _compact else 22)
 	# x gridlines now; labels are drawn after traces with backing seats so a
 	# low line or the cursor cannot overpaint them.
 	for i in 5:
@@ -1323,27 +1477,27 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 		var x:=origin.x+i*dx
 		gen_line.append(Vector2(x,plot.end.y-minf(s.generation[i],peak)*dy))
 		dem_line.append(Vector2(x,plot.end.y-minf(s.demand[i],peak)*dy))
-	b.draw_polyline(gen_line,RUN,2.2,true)
+	b.draw_polyline(gen_line,RUN,lw,true)
 	for i in n:
-		if n<=60 or i%4==0:b.draw_circle(gen_line[i],2.4,RUN,true,-1.,true)
+		if n<=60 or i%4==0:b.draw_circle(gen_line[i],lw*1.18,RUN,true,-1.,true)
 	# demand dashed: draw segments
 	for i in n-1:
-		b.draw_dashed_line(dem_line[i],dem_line[i+1],GOLD,2.,4.)
+		b.draw_dashed_line(dem_line[i],dem_line[i+1],GOLD,lw,7. if _compact else 4.)
 	for i in n:
-		if n<=60 or i%4==0:b.draw_rect(Rect2(dem_line[i]-Vector2(2.4,2.4),Vector2(4.8,4.8)),GOLD)
+		if n<=60 or i%4==0:b.draw_rect(Rect2(dem_line[i]-Vector2.ONE*lw,Vector2.ONE*lw*2.),GOLD)
 	# cursor
 	var ci:=clampi(_cursor,0,n-1)
 	var cxp:=origin.x+ci*dx
-	b.draw_rect(Rect2(cxp-1.,origin.y-4.,2.,plot.size.y+8.),Color("0b1316"))
-	b.draw_rect(Rect2(cxp-.75,origin.y-4.,1.5,plot.size.y+8.),FOCUS)
+	b.draw_rect(Rect2(cxp-lw,origin.y-4.,lw*2.,plot.size.y+8.),Color("0b1316"))
+	b.draw_rect(Rect2(cxp-lw*.4,origin.y-4.,lw*.8,plot.size.y+8.),FOCUS)
 	# x labels over the traces, each on its own dark seat
 	for i in 5:
 		var lx:=origin.x+plot.size.x*.25*i
 		var sec:=int(s.span*i/4)
 		var lcap:="Now" if i==0 else _time(sec)
 		var align:=0. if i==0 else 1. if i==4 else .5
-		D.fit(b,Vector2(lx,plot.end.y+20.),lcap,25,158.,SECOND,null,align,22)
-	var strip:=Rect2(plot.position.x,plot.end.y+41.,plot.size.x,52.)
+		D.fit(b,Vector2(lx,plot.end.y+times*.5),lcap,label_px,166.,SECOND,null,align,26 if _compact else 22)
+	var strip:=Rect2(plot.position.x,plot.end.y+times,plot.size.x,strip_h)
 	_strip=strip
 	_plot=Rect2(plot.position.x,plot.position.y,plot.size.x,strip.end.y-plot.position.y)
 	_rects["p/cursor"]=_plot
@@ -1361,17 +1515,16 @@ func _timeline(b,w:Node,area:Rect2,rec:Dictionary)->float:
 			if s.reserve[i+1]<s.reserve[i]-.0001:
 				var x0:=origin.x+i*dx
 				b.draw_rect(Rect2(x0,curve[i].y,dx,strip.end.y-curve[i].y),Color(BLUE,.22))
-		b.draw_polyline(curve,BLUE,2.,true)
+		b.draw_polyline(curve,BLUE,lw,true)
 		for i in n:
 			if n<=60 or i%4==0:
 				var p:=curve[i]
 				b.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-3.2),p+Vector2(3.2,0),p+Vector2(0,3.2),p+Vector2(-3.2,0)]),BLUE)
-		b.line(Vector2(cxp,strip.position.y-4.),Vector2(cxp,strip.end.y+4.),FOCUS,1.5)
-		b.copy(Vector2(area.position.x+2.,strip.position.y+24.),"Reserve",25,SECOND)
-		b.draw_rect(Rect2(strip.end.x-196.,strip.position.y+8.,192.,36.),Color("10181cdd"))
-		D.fit(b,Vector2(strip.end.x-10.,strip.position.y+26.),"%.1f kWh"%s.capacity,25,180.,SECOND,null,1.,21)
+		b.line(Vector2(cxp,strip.position.y-4.),Vector2(cxp,strip.end.y+4.),FOCUS,lw*.8)
+		D.fit(b,Vector2(origin.x-10.,strip.position.y+strip_h*.24),"Reserve",label_px,left-16.,BLUE,b.strong,1.)
+		D.fit(b,Vector2(origin.x-10.,strip.position.y+strip_h*.74),"Max %.1f kWh"%s.capacity,label_px,left-16.,SECOND,null,1.,26 if _compact else 21)
 	else:
-		b.copy(Vector2(area.position.x,strip.position.y+23.),"No storage",25,SECOND)
+		D.fit(b,Vector2(origin.x-10.,strip.get_center().y),"No storage",label_px,left-16.,SECOND,null,1.)
 	_strip=strip
 	return strip.end.y
 
@@ -1401,12 +1554,8 @@ func _cursor_line(b,w:Node,area:Rect2,rec:Dictionary)->void:
 		D.fit(b,Vector2(area.position.x+12.,area.position.y+50.),line2,21,area.size.x-330.,SECOND, null,0.,18.)
 		var pw:=Rect2(area.end.x-144.,area.position.y,66.,66.)
 		var nw:=Rect2(area.end.x-66.,area.position.y,66.,66.)
-		for pair in [[pw,"p/prev","◀"], [nw,"p/next","▶"]]:
-			var box:Rect2=pair[0]
-			b.area(box,pair[1])
-			b.draw_rect(box,LIFTED if b.hovered==pair[1] else PANEL)
-			b.draw_rect(box,Color(EDGE,.9),false,1.2)
-			D.fit(b,box.get_center(),pair[2],30,56.,SECOND,b.strong,.5,20.)
+		_wide_arrow(b,"p/prev",pw,ci>0,"◀")
+		_wide_arrow(b,"p/next",nw,ci+1<n,"▶")
 		return
 	D.fit(b,Vector2(area.position.x+10.,area.position.y+18.),line1+"  ·  Net %.2f kW  ·  Loss %.2f kW  ·  Served %.2f kW  ·  Res %.2f kWh"%[net,loss,served,s.reserve[ci]],15,area.size.x-150.,TEXT,b.strong,0.,12)
 	var pw:=Rect2(area.end.x-118.,area.position.y+4.,56.,28.)
@@ -1483,7 +1632,7 @@ func populate_table(b)->void:
 			var m:Dictionary=w.net.machines[uid]
 			var src:bool=uid in bus.sources or uid in bus.cells
 			var bank:bool=uid in bus.stores
-			var name:String="%03d  ·  %s"%[uid,_kind_name(w,m.kind)]
+			var name:String="%03d  ·  %s"%[uid,_device_name(w,uid)]
 			var state:String=str(m.status)
 			var detail:=""
 			var reading:=""
@@ -1572,7 +1721,7 @@ func _populate_grids(b,first_open:bool)->void:
 		var sample:Dictionary=Outlook.sample(w.net,anchor,w.sunlight,horizon,local)
 		if sample.is_empty():continue
 		var phrase:=_reserve_phrase(w,{"bus":bus,"s":sample})
-		var name:=_kind_name(w,w.works.sites[anchor].kind)
+		var name:=_device_name(w,anchor)
 		var label:="Grid %03d · %s"%[bus.id,name]
 		var note:="Generated %.2f kW · Net %.2f kW · %s"%[bus.generation,bus.request,phrase]
 		var details:="Grid %03d · %s, %.0f m away\nGenerated %.2f kW · Gross demand %.2f kW\nNet demand %.2f kW · Line loss %.2f kW\n%s"%[bus.id,name,entry.near,bus.generation,bus.request+bus.loss,bus.request,bus.loss,phrase]
@@ -1608,7 +1757,7 @@ func invoke_table(b,id:String,aux:bool)->void:
 					var g:Dictionary=groups[i]
 					if g.key!=key:continue
 					_expanded.clear()
-					_cp_tp[_track_active]=i
+					_cp_tp[_track_active]=floori(float(i)/COMPACT_ROWS)
 					if g.ids.size()>1:
 						_expanded[key]=true
 						_child_ix[_track_active]=g.ids.find(uid)
@@ -1662,10 +1811,10 @@ func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
 		activate_key(w,bus,key)
 		_focus_id="p/cluster/"+key
 		if _compact:
-			var pages:=_cp_pages(_track_active,_tracks(w,bus))
+			var pages:Array=_tracks(w,bus)[_track_active]
 			for i in pages.size():
-				if str(pages[i].g.key)==key:
-					_cp_tp[_track_active]=i
+				if str(pages[i].key)==key:
+					_cp_tp[_track_active]=floori(float(i)/COMPACT_ROWS)
 					break
 		return
 	var tracks:=_tracks(w,bus)
@@ -1680,13 +1829,14 @@ func toggle_expand(w:Node,bus:Dictionary,key:String)->void:
 			break
 	_expanded[key]=true
 	_reveal_pending=key
-	# Compact: open the branch child on member one.
+	# Put focus on member one at both widths. Otherwise a prior pointer
+	# selection in this column can reveal its old page over the new branch.
 	var tracks2:=_tracks(w,bus)
 	for t2 in ["supply","j","load"]:
 		for g in tracks2[t2]:
 			if str(g.key)==key:
 				_child_ix[t2]=0
-				if _compact and not g.ids.is_empty():_focus_id="p/pick/"+str(g.ids[0])
+				if not g.ids.is_empty():_focus_id="p/pick/"+str(g.ids[0])
 				break
 
 func page_track(t:String,step:int)->void:
@@ -1715,6 +1865,7 @@ func activate_key(w:Node,bus:Dictionary,key:String)->void:
 		for g in tracks.get(t,[]):
 			if str(g.key)==key:
 				_track_active=t
+				_focus_id="p/cluster/"+key
 				return
 
 func activate_uid(w:Node,bus:Dictionary,uid:int)->void:
@@ -1723,3 +1874,4 @@ func activate_uid(w:Node,bus:Dictionary,uid:int)->void:
 		return
 	var key:=_node_key(w,bus,uid)
 	activate_key(w,bus,key)
+	if _expanded.get(key,false):_focus_id="p/pick/"+str(uid)

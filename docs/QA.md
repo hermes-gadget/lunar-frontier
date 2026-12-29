@@ -4,7 +4,7 @@
 
 **The release gate is open.** A complete fresh keyboard and mouse campaign through the departure, followed by a cold reload into free play, still needs independent evidence on a frozen build. The older chapter replay and component checks cover different questions. No results below establish human play time or target PC performance.
 
-The command `tools/check.sh --frontier` runs the 178 earlier groups and 22 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite. A Godot coroutine can exit early while its caller still prints a successful count. The visual replay launcher fails when the log contains a script or engine error. Check the expected capture list as well.
+The command `tools/check.sh --frontier` runs the 178 earlier groups and 25 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite. A Godot coroutine can exit early while its caller still prints a successful count. The visual replay launcher fails when the log contains a script or engine error. Check the expected capture list as well.
 
 | Area | Evidence to reproduce |
 |---|---|
@@ -12,6 +12,9 @@ The command `tools/check.sh --frontier` runs the 178 earlier groups and 22 addit
 | First utilities | `hearth_entry` checks arrival from outside the rail. `service_projection` keeps the first terminal while the player moves. `oxygen_orders` checks an isolated circuit, flat bank, ridge shadow, overload, a second unconnected array and both forecast links. Verify that Right advances the timeline and a fresh visit starts at Now. |
 | Dismantling | `pressure_access` checks new hull breaches, immediate loss, stored air, an occupied hall, stale confirmation and cancelling. Compare the warning against measured loss after confirmation. |
 | Construction | `staged_plans` and `section_service` pay for sections of a floor, a station with its water hose, an early belt and a named connection. Deferred machines must still fit. |
+| Equipment | `miner_instruments` checks the first shipment, hopper, drive, outlet and rear breaker at two text sizes. Test both shortcuts at the actual machine. `power_instrument` checks the network and timeline. |
+| Service | `service_routes` exercises physical access, a stale relief estimate, interrupted power, shade and storage limits. `valve_readout` protects the station dial with a scan, low oxygen and large captions during physical coupling. |
+| Dismantling | `move_controls`, `pressure_access`, `hearth_ledger` and `field_drawings` check safe defaults, itemised disconnections and the exact gas charge after a changed estimate. Run the receipt test on a graphical display too, to check the pointer targets. |
 | Visor | `exposure_ui` places the low oxygen alarm, radio caption, fresh survey result and valve control on one screen. Confirm the contact clears without disturbing the map pin. |
 | Living spaces | `air_controls` and `air_transfer` run the same named control helpers used by the quarters and research chapters. The fixtures supply the starting rooms or parts. One tests the missing cartridge and displaced control, the other checks both paid transfers and reload. |
 | First workshop | In `forecast_parts`, compare the first furnace and cell with a fitted factory. Include partial aluminium, reserved handover stock, a working press, suit crafting and explicit methods. Use `plan_methods` to check the same selection in the review. |

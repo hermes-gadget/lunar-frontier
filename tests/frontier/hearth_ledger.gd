@@ -50,6 +50,8 @@ func _review(label:String,keep:=false)->bool:
 		if w.work.tool!="":await tap(KEY_ESCAPE)
 		return true
 	await pad(JOY_BUTTON_A)
+	if not verify(w.book.page=="change" and w.book.current().id=="cancel","Review the recovered cartridge safely"):return false
+	await pad(JOY_BUTTON_DPAD_RIGHT)
 	await pad(JOY_BUTTON_A)
 	await wait(35)
 	if w.work.tool!="":await tap(KEY_ESCAPE)
@@ -89,8 +91,9 @@ func _paid()->bool:
 	await wait(600)
 	if not verify(w.hab.zones[tube].air==64. and w.hab.inspect(home).safe,"Fill the empty extension with real gas"):return false
 	await pad(JOY_BUTTON_A)
-	if not verify(w.works.sites.has(home) and w.book.current().verb=="Confirm venting","A changing recovery quote cannot bypass the warning"):return false
-	await _sheet("12-changed")
+	if not verify(w.works.sites.has(home) and w.book.page=="change" and w.book.current().id=="cancel" and w.book.rows[1].name=="Confirm venting","A changing recovery quote cannot bypass the warning"):return false
+	verify(w.book.message==w.book.Change.AIR_CHANGED and str(w.book.context.summary).contains("236"),"Explain the new amount before the next choice")
+	await capture("12-changed")
 	await close_pages()
 	if not verify(not w.works.dismantle(tube),"Take down the empty extension"):return false
 	await wait(22)
@@ -103,9 +106,16 @@ func _paid()->bool:
 	_quote(false)
 	if not await _review("13-partial",true) or not await _service():return false
 	if not await click("apply"):return false
-	verify(w.works.sites.has(home) and w.book.current().description.contains("vent 236.0"),"Review exact gas loss before confirming")
-	await _sheet("14-vent")
-	if not await click("apply"):return false
+	if not verify(w.works.sites.has(home) and w.book.page=="change" and str(w.book.context.summary).contains("vent 236.0"),"Review exact gas loss before confirming"):return false
+	verify(w.book.current().id=="cancel" and w.book.rows[1].name=="Confirm venting","Safe default on the fresh estimate")
+	await wait(5)
+	await capture("14-vent")
+	if images:
+		var cancel:=find_box("row/cancel")
+		var confirm:=find_box("row/confirm")
+		var screen:=Rect2(Vector2.ZERO,w.book.span)
+		verify(cancel.has_area() and confirm.has_area() and not cancel.intersects(confirm) and screen.encloses(cancel) and screen.encloses(confirm),"Both distinct choices fit in view")
+	if not await click("row/confirm"):return false
 	await wait(35)
 	if not verify(not w.works.sites.has(home),"Mouse confirmation on Service"):return false
 	var total:float=w.hab.vented+w.pilot.cargo.get("cartridge",0)*w.hab.START_AIR

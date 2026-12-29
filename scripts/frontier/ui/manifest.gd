@@ -309,9 +309,10 @@ func draw(b,r:Rect2)->void:
 	reveal(b)
 	var total:=ceili(float(stacks)/columns)
 	if total>depth:
-		var strip:=Rect2(inner.end.x-20.,inner.position.y,20.,inner.size.y)
+		var rail:float=b.rail_width(20.)
+		var strip:=Rect2(inner.end.x-rail,inner.position.y,rail,inner.size.y)
 		b.scrollbar(strip,maxi(0,b.top-start)/columns,depth,total)
-		inner=inner.grow_individual(0,0,-29.,0)
+		inner=inner.grow_individual(0,0,-rail-9.,0)
 	var step:=(inner.size+Vector2.ONE*7.)/Vector2(columns,depth)
 	var pack:Dictionary=b.w.ops.stock(1)
 	var local:Dictionary=b.w.ops.stock(b.subject()) if outgoing else {}

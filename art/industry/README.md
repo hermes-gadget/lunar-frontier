@@ -55,3 +55,13 @@ Use `-- --asset rail rail_far` to regenerate a subset. Rebuilds replace the matc
 Each detailed model embeds its 1024² linear coating and machined-metal normal and packed roughness/metalness maps. Mineral aggregate has an additional basalt pair. Their seeded UV0 maps repeat by surface length. The short-range identification kits are solid pigments, without map dependencies. The exporter may warn about multiple uses of a shared image sampler because both green and blue channels come from the same packed image. All use the same interpolation and wrapping. Source faces stay editable. The exporter triangulates n-gons in memory before calculating tangents.
 
 `verify.py` can also run under standalone Python with NumPy. It reads the exported GLBs and checks pivots, UV and geometric area, material pigments, far vertex colours, texture dimensions, grade, tooling travel, load envelope and loaded-rail clearance. These checks measure exported art. Gameplay motion, physics, engine lighting and performance require separate Godot tests.
+
+## Surface miner service views
+
+The operation panel uses two elevations of the installed M01. The front shows the ore hopper, auger drive and outlet. Selecting the breaker turns the instrument to the rear panel. To regenerate both images, run this from the project root.
+
+~~~sh
+blender -b art/industry/digger.blend --factory-startup --disable-autoexec -t 2 --python-exit-code 8 --python art/industry/inspection.py
+~~~
+
+The script renders transparent Cycles plates at 1120 × 1060 in `assets/plates`. If you change the framing, check the four pointer positions in `scripts/frontier/ui/equipment_elevation.gd` against the actual components. Run the `miner_instruments` scenario with both text sizes.

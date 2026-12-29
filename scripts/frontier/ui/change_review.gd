@@ -75,8 +75,13 @@ static func populate(b)->void:
 	b.capacity=3
 	var action:="Confirm move" if move else "Confirm removal"
 	if not move and air_loss(q):action="Confirm venting"
+	# The same confirm key often opened this sheet. Never let a repeated
+	# press spend a crew's air, discard cargo or tear down a circuit.
+	var risk:bool=not move or not q.pressure.is_empty() or not q.disconnected.is_empty()
+	var back:="Back" if not b.history.is_empty() else "Back to field"
+	if risk:b.row("cancel",back,"","","Cancel")
 	b.row("confirm",action,"","","Confirm")
-	b.row("cancel","Back to field","","","Cancel")
+	if not risk:b.row("cancel",back,"","","Cancel")
 	if rows.size()>6:b.row("next","More details","","","Next page")
 
 static func invoke(b,id:String)->void:
@@ -99,8 +104,15 @@ static func invoke(b,id:String)->void:
 			w._clear_pads([q.id])
 			w.net_view.refresh(w.camera.position)
 	elif latest.error:error=latest.error
-	elif air_changed(q,latest):error=AIR_CHANGED
-	elif q!=latest:error="Contents or connections changed. Check the site again."
+	elif q!=latest:
+		# Keep the review at the site, refresh its *entire* bill and
+		# disarm it. A new quote can never approve itself.
+		c.quote=latest.duplicate(true)
+		c.sheet=0
+		b.rebuild(false)
+		b.choose(b.rows.find_custom(func(row):return row.id=="cancel"))
+		b.tip(AIR_CHANGED if air_changed(q,latest) else "Contents or connections changed. Review again.")
+		return
 	elif c.operation=="undo":
 		var pending:={}
 		for i in range(w.works.history.size()-1,-1,-1):
@@ -128,6 +140,8 @@ static func draw(b)->void:
 	b.draw_rect(r,Sheet.DESK)
 	b.copy(r.position+Vector2(36,56),b.title,46,Sheet.PAPER,b.strong)
 	Sheet.button(b,Rect2(r.end.x-180.,r.position.y+26.,150.,60.),"back","Back")
+	if b.message!="":
+		D.fit(b,Vector2(r.position.x+461.,r.position.y+56.),b.message,24,r.size.x-662.,Sheet.SIGNAL,b.strong)
 	var page:=r.grow_individual(-30.,-110.,-30.,-134.)
 	b.draw_rect(page,Sheet.PAPER)
 	var sheet:int=c.get("sheet",0)

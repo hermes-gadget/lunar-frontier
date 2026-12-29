@@ -135,11 +135,17 @@ func exercise():
 	await click("settings")
 	await inspect("10-display")
 	var opt=shell.settings
+	var panel:=preload("res://scripts/ui/settings_view.gd")
+	var prefs=opt.prefs
+	var resized:bool=prefs.data.window==0 and opt.get_window().size!=opt.Options.SIZES[prefs.data.resolution]
+	verify(panel._target_label(opt,"resolution")==("Target" if resized else ""),"Identify a preferred size different from the live window")
+	verify(panel._target_label(opt,"v_sync")==("Target" if prefs.data.v_sync!=prefs.actual_sync else ""),"Identify a VSync preference the renderer did not apply")
 	await click("cycle",4)
 	verify(opt.modal=="picker","Frame limit picker")
 	await inspect("11-limits")
 	await click("pick:3")
 	verify(opt.prefs.data.cap==3 and opt.modal=="","Choose a limit directly")
+	verify(panel._target_label(opt,"cap")=="Pending","Identify an unapplied change on its own row")
 	await click("tab:1")
 	await click("preset:3")
 	verify(opt.prefs.data.preset==3,"Direct Ultra choice")

@@ -48,6 +48,86 @@ func select_row(b:Book,id:String)->void:
 		b.choose(i)
 		b.accept("")
 
+func diagram(w:World,b:Book,bus:Dictionary,path:Dictionary)->void:
+	var p=b.powerinst
+	var src:=Rect2(48,660,570,110)
+	var mid:=Rect2(738,660,440,110)
+	var load_seat:=Rect2(1298,660,570,110)
+	var area:=Rect2(48,534,1824,400)
+	var load_key:String=p._node_key(w,bus,14)
+	p._seat_rects={
+		"c:"+p._node_key(w,bus,11):src,
+		"c:"+p._node_key(w,bus,12):mid,
+		"c:"+load_key:load_seat,
+	}
+	var selected:int=p._sel
+	p._sel=0
+	var links:Array=p._diagram_links(w,bus,p._path_edges(w,bus,0))
+	p._sel=selected
+	check(links.size()==2 and "3 cables" in p._links_note,"Two physical feeds into one group share a cable bundle")
+	check(links.all(func(link):return link.rank==0),"Unselected cables have no flow arrows")
+	links=p._diagram_links(w,bus,path)
+	check(links.size()==2 and links.all(func(link):return link.rank==2),"Both legs of the paid dispatch are highlighted")
+	check(links.any(func(link):return link.a==mid and link.z==load_seat),"The arrow follows power flow on a cable installed from load to junction")
+	p._expanded[load_key]=true
+	p._seat_rects["m:13"]=load_seat
+	links=p._diagram_links(w,bus,path)
+	check("2 of 3" in p._links_note and links.size()==2,"Off-page cables count without connecting to a different member")
+	check(links.filter(func(link):return link.rank==2).size()==1,"An off-page load never gives its sibling a flow arrow")
+	w.net.machines[12].enabled=false
+	check(p._diagram_links(w,bus,path).is_empty(),"Opening the breaker removes every cable attached to it")
+	w.net.machines[12].enabled=true
+	p._expanded.clear()
+	p._seat_rects.clear()
+	var bypass:PackedVector2Array=p._wire_points(src,load_seat,area,true)
+	check(bypass.size()==6 and bypass[2].y>mid.end.y and bypass[2].x<mid.position.x and bypass[3].x>mid.end.x,"A direct lead bypasses an unrelated middle terminal")
+	var upper:=Rect2(230,660,388,110)
+	var lower:=Rect2(48,790,570,110)
+	var elbow:PackedVector2Array=p._wire_points(upper,lower,area,false)
+	check(elbow[1].x>upper.end.x and elbow[2].x>lower.end.x,"A same-column cable stays outside seats of unequal widths")
+	var direct:=[{"a":upper,"z":lower},{"a":lower,"z":load_seat},{"a":upper,"z":load_seat},{"a":lower,"z":mid}]
+	p._arrange_links(direct,area,true,mid.end.y)
+	var sockets:={}
+	for link in direct:
+		sockets[link.points[0]]=true
+		sockets[link.points[-1]]=true
+	check(sockets.size()==8,"Each cable has two distinct visible sockets")
+	check(direct[1].points[2].y!=direct[2].points[2].y,"Direct leads keep separate lanes below a substation")
+
+func compact_groups(w:World,b:Book)->void:
+	# The same electrical proxy can stand for several installed designs.
+	var p=b.powerinst
+	var forecast:={"s":{"capacity":1.4,"reserve":[.80,.75],"diagnosis":{"draw":.4}},"bus":{"bank_in":0.}}
+	check(p._reserve_phrase(w,forecast)=="Discharging","Positive bank draw stays visible when charge outlasts the forecast")
+	forecast.s.reserve[1]=0.
+	check(p._reserve_phrase(w,forecast).begins_with("Empty in "),"Show the time to projected depletion")
+	p._select_grid(21)
+	p._compact=true
+	for id in range(21,25):w.site(id,"press",float(id)*16.,.3)
+	w.works.sites[21].kind="hearth"
+	w.works.sites[22].kind="air_plant"
+	w.works.sites[21].label="West Hearth"
+	var bus:={"members":[21,22,23,24],"sources":[],"cells":[],"stores":[]}
+	var groups:Array=p._tracks(w,bus).load
+	check(groups.size()==3 and groups[2].ids==[23,24],"Group like designs without merging different installed buildings")
+	check(p._cluster_label(w,groups[1])=="021  West Hearth","Singletons show the installed name")
+	check(p._pages_for(groups,p.COMPACT_ROWS)[0].size()==2,"Two compact groups fit on one page")
+	p._compact=false
+	p.activate_key(w,bus,"load:hearth")
+	p.toggle_expand(w,bus,"load:press")
+	p._track_pages.load=p._pages_for(groups)
+	p._reveal_focus(w,bus)
+	check(p._tp.load==1 and p._focus_id=="p/pick/23","An expanded group takes focus even when a different row was highlighted")
+	p.toggle_expand(w,bus,"load:press")
+	p._compact=true
+	p.compact_page(w,bus,"load",1)
+	check(p._cp_tp.load==1 and p._focus_id=="p/cluster/load:press","Paging selects a visible group")
+	p.toggle_expand(w,bus,"load:press")
+	p.page_visible(w,bus,1)
+	check(p._child_ix.load==1 and p._focus_id=="p/pick/24","Member paging keeps focus on the visible terminal")
+	p.toggle_expand(w,bus,"load:press")
+	check(p._cp_tp.load==1 and p._focus_id=="p/cluster/load:press","Collapse restores the two-row parent page and group")
+
 func exercise(w:World,b:Book)->void:
 	w.site(1,"solar",0.)
 	w.site(2,"press",16.,1.)
@@ -55,7 +135,7 @@ func exercise(w:World,b:Book)->void:
 	w.site(12,"pylon",116.)
 	w.site(13,"press",132.,2.4)
 	w.site(14,"press",148.,1.2)
-	for endpoints in [[1,2],[11,12],[12,13],[12,14]]:
+	for endpoints in [[1,2],[11,12],[12,13],[14,12]]:
 		check(w.net.wire(101+w.net.links.size(),"power",endpoints[0],endpoints[1])=="","Install test cable")
 	w.dispatch()
 	var p=b.powerinst
@@ -117,6 +197,7 @@ func exercise(w:World,b:Book)->void:
 	b.accept("p/pick/14")
 	var path:Dictionary=p._path_edges(w,rec.bus,14)
 	check(path.get("chain",[])==[11,12,14] and is_equal_approx(path.get("total",0.),1.2),"Selected terminal shows its paid dispatch route")
+	diagram(w,b,rec.bus,path)
 	b.accept("p/terminals")
 	check(b.current().get("id")=="14","Terminals opens on the selected terminal")
 	select_row(b,"14")
@@ -183,6 +264,7 @@ func _initialize()->void:
 	var b:=Book.new()
 	b.w=w
 	exercise(w,b)
+	compact_groups(w,b)
 	b.free()
 	w.free()
 	print("POWER INSTRUMENT   %d checks   %d failures"%[checks,failures])

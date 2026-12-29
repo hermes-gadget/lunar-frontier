@@ -190,17 +190,24 @@ static func _next_step(b,r:Rect2,e:Dictionary)->float:
 	var y:=r.position.y
 	var stop:=0
 	var dfocus:=int(b.get("detail_focus"))
-	b.copy(Vector2(x,y+12.),"NEXT STEP",18,D.NOTE,b.strong)
-	y+=22.
+	# The two lines of headings previously shared a baseline at 720p.
+	# A shipment is a bill, separate from the available actions below.
 	var goods:Dictionary=w.career.outstanding()
-	if not goods.is_empty():
-		b.copy(Vector2(x,y),"Remaining shipment",18,D.NOTE,b.strong)
-		var glines:PackedStringArray=b.wrap_text(w.goods(goods),21,r.size.x-220.,b.strong)
-		var gy:=y+22.
-		for gi in mini(2,glines.size()):
-			b.copy(Vector2(x+220.,gy),glines[gi],21,D.INK,b.strong)
-			gy+=25.
-		y=gy+2.
+	if goods.is_empty():
+		b.copy(Vector2(x,y+14.),"Next step",21,D.NOTE,b.strong)
+		y+=40.
+	else:
+		var caption:="Shipment due"
+		var left:float=x+b.measure(caption,21,b.strong)+30.
+		var cell:float=(r.end.x-left)/goods.size()
+		var mid:=y+23.
+		b.copy(Vector2(x,mid),caption,21,D.NOTE,b.strong)
+		for key:String in goods:
+			D.Parts.draw(b,key,Rect2(left,mid-20.,40.,40.))
+			var amount:="%d × %s"%[goods[key],w.item(key)]
+			D.fit(b,Vector2(left+48.,mid),amount,23,cell-58.,D.INK,b.strong,0.,18)
+			left+=cell
+		y+=58.
 	var data:Dictionary=e.details
 	var primary:Dictionary=data.get("primary",{})
 	var secondary:Dictionary=data.get("secondary",{})

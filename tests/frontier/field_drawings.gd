@@ -23,8 +23,12 @@ func _sheet(name:String)->void:
 		return
 	var frame:=Rect2(Vector2.ZERO,b.span)
 	var fit:bool=b.visible
+	var pixels:float=b.units*root.get_final_transform().y.length()
 	for area in b.areas:
 		fit=fit and frame.encloses(area.rect)
+		if area.id in ["scroll-thumb","scroll-prev","scroll-next"]:
+			var short_side:float=minf(area.rect.size.x,area.rect.size.y)
+			verify(short_side*pixels>=24.,name+" usable at window scale "+area.id)
 	verify(fit and find_box("apply").has_area(),name+" actions on the page")
 	verify(not b.note_count,name+" instructions fit without paging")
 
@@ -222,6 +226,8 @@ func _actions()->bool:
 	verify(line in w.net.links,"Reading a recovery quote leaves the cable intact")
 	await pad(JOY_BUTTON_A)
 	if not verify(b.page=="change" and line in w.net.links,"Check the connection before unwiring"):return false
+	verify(b.current().id=="cancel","Undo defaults to keeping the connection")
+	await pad(JOY_BUTTON_DPAD_RIGHT)
 	await pad(JOY_BUTTON_A)
 	verify(line not in w.net.links and b.current().details.ids==[panel],"Undo only the cable and reveal the previous build")
 	return true

@@ -189,6 +189,10 @@ The [process book](RECIPES.md) lists each material’s sources and uses, inputs,
 
 Open the **Work order** at Hearth or press **Tab** in the field. Choose a machine on the live diagram to see its parts. Find a permanent iron seam for the surface miner. Make the first press with the suit. Two frames, two tiles and one batch of wire take five iron and one basalt. Two wire remain.
 
+At an unwired miner, open **Operation**. The drawing turns to the rear breaker. Choose **Connect power** while you are beside the machine to start a lead there. Aim at the supply and confirm the route. If a wired mine goes dark, **Inspect power** opens its circuit. Check the supply and the forecast before adding another lead.
+
+Choose **Ore hopper → Start belt** to begin at the miner’s output. The seam supplies the cutter directly. You can check the destination of each outgoing belt at the hopper, or collect the ore yourself under **Output tray → Transfer**.
+
 Run power leads to the miner, press and depot. Run a belt from the miner outlet to the press input, then a second belt from the press to the depot. A miner supplies one iron every nine seconds. A press uses two iron every eighteen seconds for a structural frame. Follow the actual connected route in the diagram.
 
 Foundations counts extraction, **12 machine-made frames** and at least one belt arrival at storage separately. You can ship those same frames. Make eight tiles from basalt in your suit or at a press. Both basalt and the older iron process remain available at the press.
@@ -358,7 +362,7 @@ In the remote view, open the **Design library** with the Build control. The whit
 
 To label a site or edit a sign, open the installation’s Service tab. On the text panel you can type, click keys or use the D-pad and A. X deletes one character and Y accepts the entry. Back cancels the draft. Y also opens the search keyboard on searchable lists.
 
-Salvage previews include connected lines and cargo. Clear people from the work area and include anything that depends on a support you plan to remove. Undo keeps the whole group if it encounters an occupied room, a blocked structure or an active freight route. Empty your pack first to avoid leaving heavy supplies in cases at the site.
+Salvage previews include connected lines and cargo. The review for a group, a broken connection or a loss of air opens on **Back**. Move right or click the confirmation to accept the listed consequences. If the contents or pressure change while you read, the estimate refreshes and returns the selection to **Back**. Clear people from the work area and include anything that depends on a support you plan to remove. Undo keeps the whole group if it encounters an occupied room, a blocked structure or an active freight route. Empty your pack first to avoid leaving heavy supplies in cases at the site.
 
 ## Plan a rover
 

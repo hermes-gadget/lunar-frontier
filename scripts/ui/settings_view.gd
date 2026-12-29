@@ -31,7 +31,7 @@ static func _header(b,r:Rect2)->void:
 	var prefs=b.prefs
 	var display:Vector2i=b.get_window().size
 	var renderer:="OpenGL" if prefs.renderer=="gl_compatibility" else ("Forward+" if prefs.native else "Mobile")
-	var source:="Safe video" if prefs.safe else "Session" if prefs.preview else "Current"
+	var source:="Safe video" if prefs.safe else "Live session"
 	var note:String="%s   %d × %d    /    %s    /    VSync %s"%[source,display.x,display.y,renderer,b.Options.CHOICES.v_sync[prefs.actual_sync]]
 	var status:String=b.Options.NAMES[prefs.data.preset] if b.section<=1 else ""
 	match b.section:
@@ -132,6 +132,24 @@ static func _controls(r:Rect2)->Rect2:
 	var width:=r.size.x*.566
 	return Rect2(r.end.x-width-6.,r.position.y,width,r.size.y)
 
+# The player can resize a window or launch with overrides. Keep the
+# monitor readback separate from the preferred settings in the controls.
+static func _target_label(b,k:String)->String:
+	var prefs=b.prefs
+	if prefs.data[k]!=prefs.previous.get(k,prefs.data[k]):return "Pending"
+	var win:Window=b.get_window()
+	match k:
+		"resolution":
+			if prefs.data.window!=0 or win.size==b.Options.SIZES[prefs.data.resolution]:return ""
+		"window":
+			if win.mode==b.Options.MODES[prefs.data.window]:return ""
+		"v_sync":
+			if prefs.actual_sync==prefs.data.v_sync:return ""
+		"screen":
+			if win.current_screen==prefs.data.screen:return ""
+		_:return ""
+	return "Target"
+
 static func _row(b,r:Rect2,k:String,i:int)->void:
 	var active:bool=b.selected==i
 	var bind:bool=b.section==5
@@ -144,6 +162,9 @@ static func _row(b,r:Rect2,k:String,i:int)->void:
 	D.rule(b,r.position,r.size.x)
 	var ctrl:=_controls(r)
 	var title:String=b.Inputs.ACTIONS[k][0] if bind else b.Options.LABELS.get(k,k)
+	if b.section==0:
+		var state:=_target_label(b,k)
+		if state!="":title+="   /   "+state
 	var p:=Vector2(r.position.x+19.,r.get_center().y)
 	b.area(r,"row",i)
 	D.fit(b,p,title,25,ctrl.position.x-p.x-11.,text,b.strong if active else null)

@@ -442,12 +442,25 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->voi
 		wide=maxf(wide,row_width)
 	wide=maxf(wide,measure(note,19)+38.)
 	wide=minf(minf(wide,630.),span.x-_header_left()-34.)
+	# Keep a scan alongside the metal dial, even when a long method
+	# needs a second line. At a valve this panel has one contact, no pin.
+	var contact:=PackedStringArray()
+	var spill:=0.
+	if at_valve:
+		wide=minf(wide,maxf(280.,center.x-147.))
+		var bearing:String=rows[0].reading.text
+		contact=wrap_text(bearing,20,wide-inset)
+		# Keep an extraction method such as "Hand mining" in one piece.
+		if contact.size()>1 and "   ·   " in bearing:
+			var parts:=bearing.rsplit("   ·   ",true,1)
+			if measure(parts[0],20)<=wide-inset and measure(parts[1],20)<=wide-inset:contact=parts
+		spill=24.*maxi(0,contact.size()-1)
 	var lines:=wrap_text(note,19,wide-36.) if note!="" else PackedStringArray()
-	var box:=_upper_slot(Vector2(wide,60.*rows.size()+(lines.size()*24.+9. if not lines.is_empty() else 0.)),92.,at_valve)
+	var box:=_upper_slot(Vector2(wide,60.*rows.size()+spill+(lines.size()*24.+9. if not lines.is_empty() else 0.)),92.,at_valve)
 	if not box.has_area() and at_valve:
 		# Large captions can fill the entire upper lane. A single contact
 		# still fits above the coupling control, below the sweep and dial.
-		var lower:=Rect2(span.x-wide-34.,_bubble_top-68.,wide,60.)
+		var lower:=Rect2(span.x-wide-34.,_bubble_top-68.-spill,wide,60.+spill)
 		if lower.position.y>=center.y+72. and not _windows.any(func(other):return other.grow(6.).intersects(lower)):
 			box=lower
 	if not box.has_area() and not lines.is_empty():
@@ -466,7 +479,9 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->voi
 		if dir==Vector2.ZERO:_mark("pin",at,20.,row.ink)
 		else:chevron(at,dir,10.,row.ink,3.)
 		clipped(p,row.title,24,wide-inset,row.ink,strong)
-		clipped(p+Vector2(0,27),row.reading.text,20,wide-inset,CERAMIC)
+		if at_valve:
+			for j in contact.size():clipped(p+Vector2(0,27+24*j),contact[j],20,wide-inset,CERAMIC)
+		else:clipped(p+Vector2(0,27),row.reading.text,20,wide-inset,CERAMIC)
 		p.y+=60.
 	if not lines.is_empty():
 		line(p-Vector2(42.,17.),Vector2(box.end.x-14.,p.y-17.),EDGE,1.)
@@ -730,7 +745,7 @@ func _terminals()->void:
 		draw_rect(box,tint,false,1.5)
 		copy(box.get_center(),label,22,tint,SMALL,.5,true)
 
-func _prompt(label:String,detail:String,ink:Color,y:float,top:=false)->void:
+func _prompt(label:String,detail:String,ink:Color,y:float,top:=false,at_valve:=false)->void:
 	var compact:bool=span.x<1920.
 	var gutter:=minf(472. if top else 423.,span.x*.22)
 	var lead:=""
@@ -765,6 +780,7 @@ func _prompt(label:String,detail:String,ink:Color,y:float,top:=false)->void:
 	var strip:=symbol+keywidth+44.
 	var from_x:=_header_left() if top else 423.
 	var maxw:=minf(span.x-2.*gutter,span.x-from_x-34.)
+	if top and at_valve:maxw=minf(maxw,maxf(280.,center.x-147.))
 	if compact and _cap_h>0. and not top:maxw=span.x-from_x-34.
 	var width:=minf(maxw,maxf(360,maxf(measure(label,27,strong),measure(detail,24))+strip))
 	var lines:=PackedStringArray()
@@ -788,10 +804,10 @@ func _prompt(label:String,detail:String,ink:Color,y:float,top:=false)->void:
 	var boxh:=body_height+step*(count-1) if count>0 else 56. if top else 68.
 	var box:Rect2
 	if top:
-		box=_upper_slot(Vector2(width,boxh),y)
+		box=_upper_slot(Vector2(width,boxh),y,at_valve)
 		if not box.has_area() and count>0 and _urgent(label):
 			count=0
-			box=_upper_slot(Vector2(width,56.),y)
+			box=_upper_slot(Vector2(width,56.),y,at_valve)
 		if not box.has_area():return
 	else:
 		var x:=clampf(center.x-width*.5,from_x,span.x-width-34.)
@@ -1010,13 +1026,20 @@ func _draw()->void:
 		if upper_caption:dy=maxf(92.,minf(center.y-64.,_bubble_top-cgap)-caption_height)
 		var x:=clampf(center.x-cwide*.5-14.,c_left,span.x-cwide-62.)
 		var subtitles_box:=Rect2(x,dy,cwide+28.,caption_height)
+		if valve and upper_caption and navigating:
+			# Reserve the strip below the coupling for speech. The pressure
+			# dial is above the reticle, exactly where field captions usually sit.
+			var candidate:=Rect2(x,_bubble_top-cgap-caption_height,cwide+28.,caption_height)
+			if candidate.position.y>=center.y+52. and not _windows.any(func(other):return other.grow(4.).intersects(candidate)):
+				subtitles_box=candidate
+				dy=candidate.position.y
 		_windows.append(subtitles_box)
 		_plaque(subtitles_box,DARK)
 		for i in caption_lines.size():
 			copy(Vector2(subtitles_box.get_center().x,dy+cpad*.5+cpx*(.61+1.22*i)),caption_lines[i],cpx,PAPER,null,.5)
 	var urgent:=_urgent(headline)
 	if duration>0. and urgent and not repeated:
-		_prompt(headline,sub,warn,92.,true)
+		_prompt(headline,sub,warn,92.,true,valve)
 	if navigating:
 		if not valve:_bearings(focus,pin,shared)
 		elif duration>0. and _scan_notice and _scan_had_focus:
@@ -1024,9 +1047,9 @@ func _draw()->void:
 			# valve under the reticle. Keep the dial and its action clear.
 			_bearings(focus,{},false,true)
 	if duration>0. and not advancing and not urgent and not repeated and not field_caption:
-		if not _scan_notice:_prompt(headline,sub,ok,92.,true)
+		if not _scan_notice:_prompt(headline,sub,ok,92.,true,valve)
 		elif navigating and not _scan_had_focus:
-			_prompt("No "+w.item(w.pilot.preferred).to_lower()+" returns",_scan_controls(false),ok,92.,true)
+			_prompt("No "+w.item(w.pilot.preferred).to_lower()+" returns",_scan_controls(false),ok,92.,true,valve)
 	if not w.freight.riding and not advancing:
 		if w.work.tool=="":
 			if navigating and not valve:_markers(focus,pin,shared)

@@ -335,11 +335,20 @@ func _face_confirm()->void:
 	elif f==10 and w.net.machines.get(id,{}).get("kind") in ["digger","bore"]:invoke("haul",false)
 	elif f>=10 and id in w.net.machines:child("industry_panel",{"id":id})
 
+func _start_lead(id:int,kind:String)->void:
+	var local:bool=w.ops.within_reach(id) and w.net.has_port(id,kind,true)
+	close()
+	w.work.select("link",kind)
+	if local:w.work.start=id
+
 func _face_action(kind:String)->void:
 	var id:=subject()
 	if not w.net.machines.has(id):return
 	match kind:
-		"feed":child("trace",{"id":id})
+		"feed":
+			if w.net.machines[id].kind in ["digger","bore"]:
+				if w.era()>=1:_start_lead(id,"belt")
+			else:child("trace",{"id":id})
 		"dies":
 			change_tab(2-tab)
 			for i in rows.size():
@@ -348,7 +357,10 @@ func _face_action(kind:String)->void:
 					_reveal()
 					break
 		"output":child("transfer",{"id":id})
-		"mains":LoadControl.forecast(self,id)
+		"mains":
+			if PressFace.Equipment.power_needed(w,w.net.machines[id]):
+				_start_lead(id,"power")
+			else:LoadControl.forecast(self,id)
 
 func _next_route(route:String)->void:
 	var e:Dictionary=current()
@@ -566,6 +578,9 @@ func intercept(event:InputEvent)->bool:
 	return super.intercept(event)
 
 func move_focus(dir:Vector2i)->void:
+	if page=="change" and dir.x:
+		choose(clampi(selected+dir.x,0,rows.size()-1))
+		return
 	if page=="outlines" and dir.x and not lettering.active:
 		SitePlans.adjust(self,dir.x)
 		return

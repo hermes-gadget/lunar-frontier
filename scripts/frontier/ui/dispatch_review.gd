@@ -73,7 +73,8 @@ static func draw(b)->void:
 	Sheet.button(b,Rect2(r.end.x-196.,p.y-28.,174.,56.),"back","Back")
 	p.y+=58.
 	var pitch:=(size.y-215.)/6.
-	var width:=col-68.
+	var rail:float=b.rail_width(26.) if b.rows.size()>6 else 26.
+	var width:=col-42.-rail
 	for i in range(b.top,mini(b.rows.size(),b.top+6)):
 		var e:Dictionary=b.rows[i]
 		var target:=Rect2(p.x,p.y+pitch*(i-b.top),width,pitch-6.)
@@ -97,7 +98,7 @@ static func draw(b)->void:
 			var tag:=Rect2(target.end.x-202.,y-30.,180.,60.)
 			b.draw_rect(tag,Sheet.SIGNAL if on else Color("3c545a"))
 			b.copy(tag.get_center(),e.verb,24,Sheet.INK if on else Sheet.PAPER,b.strong,.5)
-	if b.rows.size()>6:b.scrollbar(Rect2(p.x+width+3.,p.y,26.,6.*pitch),b.top,6,b.rows.size())
+	if b.rows.size()>6:b.scrollbar(Rect2(p.x+width+3.,p.y,rail,6.*pitch),b.top,6,b.rows.size())
 	var paper:=Rect2(r.position.x+col,p.y,size.x-col-25.,6.*pitch-6.)
 	b.draw_rect(paper,Sheet.PAPER)
 	var at:=paper.position+Vector2(28,42)

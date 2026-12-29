@@ -495,11 +495,14 @@ func invoke(b,k:String,aux:bool)->void:
 				if error!="":
 					b.context.erase("reviewed")
 					b.tip(error)
+				elif b.Change.needs_review(quote):
+					b.context.erase("reviewed")
+					b.Change.open_remove(w,kit.selection)
 				elif b.context.get("reviewed")!=quote:
 					var changed:bool=b.Change.air_changed(b.context.get("reviewed",{}),quote)
 					b.context.reviewed=quote.duplicate(true)
 					if changed:b.tip(b.Change.AIR_CHANGED)
-					else:b.tip("Confirm to vent air and dismantle" if b.Change.air_loss(quote) else "Confirm to dismantle the selected pieces")
+					else:b.tip("Confirm to dismantle the selected pieces")
 				else:
 					error=w.works.salvage(kit.selection)
 					if error!="":b.tip(error)

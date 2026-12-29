@@ -19,6 +19,9 @@ static func expedition(b)->void:
 	var frame:=F.frame(b,Vector2(1740.,971.))
 	var scene:=frame.grow_individual(0.,0.,0.,-118.)
 	var campaign:bool=b._scheme==0
+	var focus:String=b._tabs[b.selected]
+	var key:="A" if b.inputs.pad else "Enter"
+	var name:="Campaign" if campaign else "Sandbox"
 	var photo:=scene.grow_individual(-scene.size.x*.30,0.,0.,0.)
 	b.draw_rect(scene,F.RECESS)
 	F.photo(b,photo,INTERIOR if campaign else FREIGHT)
@@ -29,13 +32,17 @@ static func expedition(b)->void:
 	var w:=floorf(scene.size.x*.427)
 	var p:=scene.position+Vector2(51.,55.)
 	b.copy(p,"New expedition    /    1 of 2",26,D.SILVER,b.strong)
-	b.copy(p+Vector2.DOWN*85.,"Choose a mode",70,D.LIGHT,D.TITLE)
+	D.fit(b,p+Vector2.DOWN*85.,name+(" preview" if focus=="mode" else " selected"),70,w,D.LIGHT,D.TITLE)
 	var control:=Rect2(p+Vector2.DOWN*160.,Vector2(w,97.))
 	b.draw_rect(control.grow(5.),Color("060e11"))
 	for i in 2:_mode(b,Rect2(control.position+Vector2.RIGHT*w*.5*i,Vector2(w*.5,control.size.y)),i)
 	p.y=control.end.y+46.
 	p.x+=D.key(b,p,"LB   RB" if b.inputs.pad else "Q   E",true)+13.
 	b.copy(p,"Switch mode",24,D.PAPER,b.strong)
+	if focus=="mode":
+		p.x=control.position.x+w*.51
+		p.x+=D.key(b,p,key,true)+13.
+		b.copy(p,"Select mode",24,D.PAPER,b.strong)
 	p=Vector2(control.position.x,p.y+88.)
 	b.paragraph(p,DESCRIPTIONS[b._scheme],28,w-11.,D.LIGHT,null,1.32)
 	var strip:=Rect2(p.x,scene.end.y-144.,w,99.)
@@ -47,9 +54,9 @@ static func expedition(b)->void:
 		D.fit(b,Vector2(p.x+63.,y+22.),"Prove oxygen and backup power at Hearth.",25,w-63.,D.PAPER)
 	else:
 		b.area(strip,"unlimited",1)
-		var focus:bool=b.selected==1
-		var ink:=D.INK if focus else D.LIGHT
-		if focus:b.draw_rect(strip,D.PAPER)
+		var on_switch:bool=focus=="unlimited"
+		var ink:=D.INK if on_switch else D.LIGHT
+		if on_switch:b.draw_rect(strip,D.PAPER)
 		elif b.hovered=="unlimited":b.draw_rect(strip,D.LIFT)
 		F.mark(b,"inventory",Vector2(p.x+34.,y),40.,ink)
 		b.copy(Vector2(p.x+70.,y-19.),"Unlimited",32,ink,D.TITLE)
@@ -60,16 +67,16 @@ static func expedition(b)->void:
 	var footer:=base.grow_individual(-42.,-24.,-39.,-24.)
 	F.action(b,Rect2(footer.position,Vector2(172.,70.)),"Back","back","B" if b.inputs.pad else "Esc")
 	var cue:=Vector2(footer.position.x+219.,footer.get_center().y)
-	var key:="A" if b.inputs.pad else "Enter"
-	var name:="Campaign" if campaign else "Sandbox"
-	var focus:String=b._tabs[b.selected]
-	if focus in ["mode","unlimited"]:
+	if focus=="mode":
+		F.mark(b,"atlas",cue+Vector2.RIGHT*16.,33.,D.INK)
+		b.copy(cue+Vector2.RIGHT*47.,"Next, choose a landing district",25,D.INK,b.strong)
+	elif focus=="unlimited":
 		cue.x+=D.key(b,cue,key)+13.
-		b.copy(cue,"Choose "+name if focus=="mode" else "Toggle materials",25,D.INK,b.strong)
+		b.copy(cue,"Toggle materials",25,D.INK,b.strong)
 	else:
 		F.mark(b,"checkmark",cue+Vector2.RIGHT*16.,33.,D.GREEN)
 		b.copy(cue+Vector2.RIGHT*47.,name+" selected",25,D.INK,b.strong)
-	F.action(b,Rect2(footer.end-Vector2(403.,70.),Vector2(403.,70.)),"Next   /   Landing site","start",key)
+	F.action(b,Rect2(footer.end-Vector2(403.,70.),Vector2(403.,70.)),"Next   /   Landing site" if focus!="mode" else "Use "+name+"   /   Next","start",key)
 
 static func _mode(b,r:Rect2,index:int)->void:
 	var id:="campaign" if index==0 else "sandbox"
@@ -84,8 +91,10 @@ static func _mode(b,r:Rect2,index:int)->void:
 		b.draw_rect(cap.grow_individual(0.,0.,0.,-6.),D.LIGHT)
 		if focus:D.rule(b,cap.position,cap.size.x,D.ORANGE,7.)
 	var p:=Vector2(r.position.x+40.,r.get_center().y-2.)
-	b.draw_circle(p,17.,ink,active,-1. if active else 2.8,true)
-	if active:F.mark(b,"checkmark",p,29.,D.LIGHT)
+	var confirmed:bool=active and not focus
+	b.draw_circle(p,17.,ink,confirmed,-1. if confirmed else 2.8,true)
+	if confirmed:F.mark(b,"checkmark",p,29.,D.LIGHT)
+	elif focus:b.draw_circle(p,9.,D.ORANGE,true,-1.,true)
 	if hover:b.draw_circle(p,24.,D.ORANGE,false,3.,true)
 	D.fit(b,p+Vector2.RIGHT*35.,"Campaign" if index==0 else "Sandbox",39,r.size.x-86.,ink,D.TITLE)
 
