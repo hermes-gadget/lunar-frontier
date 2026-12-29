@@ -32,3 +32,21 @@ renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 textures/default_filters/anisotropic_filtering_level=3
 lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/contact_shadow/surface_thickness=0.006
+reflections/reflection_atlas/reflection_count=2
+reflections/reflection_atlas/reflection_size=128
+
+[shader_globals]
+
+lf_trace_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lf_trace_axis={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+lf_trace_clear={
+"type": "sampler2D",
+"value": ""
+}
