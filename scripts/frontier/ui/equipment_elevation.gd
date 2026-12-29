@@ -66,10 +66,11 @@ func draw(b,plate:Rect2,m:Dictionary,face:int,compact:bool)->void:
 	var top:=face<2
 	var x:=plate.position.x if left else plate.end.x
 	if compact:
-		var start:=Vector2(x,plate.position.y+(81. if top else 211.))
+		var start:=Vector2(x,plate.get_center().y+(-69. if top else 61.))
 		_pointer(b,PackedVector2Array([start,Vector2(tip.x+(-45. if left else 45.),start.y),tip]))
 	else:
 		var start:=Vector2(plate.position.x+(177. if left else 543.),plate.position.y-18. if top else plate.end.y+24.)
 		_pointer(b,PackedVector2Array([start,Vector2(start.x,tip.y+(-56. if top else 56.)),tip]))
 	if rear:
-		D.fit(b,plate.position+Vector2(18.,26.),"REAR",22,92.,LINE,b.strong)
+		var px:=roundi(34.*clampf(float(b.interface_scale),1.,1.25)) if compact else 22
+		D.fit(b,plate.position+Vector2(18.,38. if compact else 26.),"REAR",px,180.,LINE,b.strong)

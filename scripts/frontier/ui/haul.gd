@@ -79,7 +79,7 @@ func quote(w:Node,first:int,last:int)->Dictionary:
 func link(b,ore:="")->void:
 	var w:Node=b.w
 	if w.sandbox or w.career.era>=9:return
-	var note:="Compare orders and extraction targets"
+	var note:="Orders and mining targets"
 	var details:="Review this era and the next, the full run through Mars or a single era. Prices use standard recipes and a fresh batch per era."
 	if ore!="":
 		var from:int=w.career.era

@@ -290,11 +290,11 @@ func _wide_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:St
 		if pages_n>1:hint+="   ·   Left/right   Readings"
 	D.fit(b,Vector2(left,966.),hint,21,700.,SECOND,null,0.,18.)
 
-func _page_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String)->void:
+func _page_arrow(b,id:String,box:Rect2,enabled:bool,glyph:String,px:=30)->void:
 	if enabled:b.area(box,id)
 	b.draw_rect(box,LIFTED if enabled and b.hovered==id else DEEP)
 	b.draw_rect(box,Color(EDGE,.9) if enabled else Color(EDGE,.4),false,1.4)
-	D.fit(b,box.get_center(),glyph,30,56.,TEXT if enabled else Color(SECOND,.35),null,.5,20.)
+	D.fit(b,box.get_center(),glyph,px,box.size.x-10.,TEXT if enabled else Color(SECOND,.35),null,.5,20.)
 
 
 
@@ -337,34 +337,40 @@ static func _wrap_readings(b,lines:Array,px:int,width:float)->Array:
 
 # ---------- 26-spec §5 compact floor (reference px × 2.5 = book U) ----------
 func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state:String,recipe_line:String,status_ink:Color,face:int,focus:int)->void:
+	# The full instrument is already fitted to the window. Enlarge type
+	# inside its seats and paginate at the measured size instead.
+	var scale:=clampf(float(b.interface_scale),1.,1.25)
+	# On taller windows give the extra height to the elevation. Move
+	# its callouts by half that distance and everything below it in full.
+	var extra:=clampf(b.span.y-1080.,0.,360.)
 	var left:=30.
 	var right:=1890.
 	var sid:int=b.subject()
 	# Identity / tabs / Back: y30–140 (110 U = 44 ref px).
-	D.fit(b,Vector2(left+10.,88.),w.works.site_name(sid)+"  ·  %03d"%sid,52,600.,CERAMIC,D.TITLE,0.,40.)
-	var tx:=650.
+	D.fit(b,Vector2(left+10.,88.),w.works.site_name(sid)+"  ·  %03d"%sid,roundi(52.*scale),640.,CERAMIC,D.TITLE,0.,40.)
+	var tx:=700.
+	var tw:=(right-220.-tx+20.)/maxi(1,b.tabs.size())-20.
 	for i in b.tabs.size():
 		var tlabel:String=str(b.tabs[i])
 		var tid:String="tab/"+str(i)
-		var tbox:=Rect2(tx,30.,220.,110.)
+		var tbox:=Rect2(tx,30.,tw,110.)
 		b.area(tbox,tid)
 		if b.tab==i:
 			b.draw_rect(tbox,LIFTED)
-			b.draw_rect(Rect2(tx,136.,220.,4.),ORANGE)
+			b.draw_rect(Rect2(tx,136.,tw,4.),ORANGE)
 		elif b.hovered==tid:b.draw_rect(tbox,Color(EDGE,.7))
-		D.fit(b,tbox.get_center(),tlabel,40,200.,CERAMIC if b.tab==i else SECOND,D.TITLE,.5,34.)
-		tx+=240.
+		D.fit(b,tbox.get_center(),tlabel,roundi(40.*scale),tw-20.,CERAMIC if b.tab==i else SECOND,D.TITLE,.5,34.)
+		tx+=tw+20.
 	var back:=Rect2(right-200.,30.,200.,110.)
 	b.area(back,"back")
 	b.draw_rect(back,LIFTED if b.hovered=="back" else DEEP)
 	b.draw_rect(back,Color(EDGE,.9),false,1.5)
-	D.fit(b,back.get_center(),"Back",44,160.,TEXT,b.strong,.5,34.)
-	# Face band y160–490: press centred between two side stacks of two labels.
-	_drawing(b,Rect2(380.,158.,1160.,330.),m,recipe,duty,face,true,false)
-	var boxes:Array=[Rect2(left,190.,330.,110.),Rect2(1560.,190.,330.,110.),Rect2(left,320.,330.,110.),Rect2(1560.,320.,330.,110.)]
+	D.fit(b,back.get_center(),"Back",roundi(44.*scale),170.,TEXT,b.strong,.5,34.)
+	# Keep the two pairs of part labels level with their leaders.
+	_drawing(b,Rect2(452.,158.,1016.,330.+extra),m,recipe,duty,face,true,false)
 	var names:Array=Equipment.part_names(m,_tray_label(m,recipe))
 	for i in 4:
-		var box:Rect2=boxes[i]
+		var box:=Rect2(left if i%2==0 else 1488.,(190. if i<2 else 320.)+extra*.5,402.,110.)
 		var sel:bool=face==i
 		var foc:bool=focus==i
 		b.area(box,"face/zone/"+str(i))
@@ -376,12 +382,23 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		if foc:
 			b.draw_rect(box.grow(4.),Color("0b1316"),false,3.5)
 			b.draw_rect(box.grow(2.),FOCUS,false,2.)
-		D.fit(b,box.get_center(),str(names[i]),40,300.,CERAMIC if sel else SECOND,b.strong,.5,34.)
-	# State + Recipes and orders: y510–620.
-	D.fit(b,Vector2(left,537.),state,44,992.,status_ink,b.strong,0.,34.)
-	D.fit(b,Vector2(left,592.),recipe_line,36,992.,SECOND,b.strong,0.,30.)
-	_help(b,m,Rect2(right-845.,510.,355.,110.),38)
-	var rb:=Rect2(right-470.,510.,470.,110.)
+		var label:String=names[i]
+		var ink:=CERAMIC if sel else SECOND
+		var px:=roundi(40.*scale)
+		if "×" in label and b.measure(label,px,b.strong)>box.size.x-24.:
+			# Keep a live tray count on the label, clear of the small plate.
+			D.fit(b,box.get_center()-Vector2.DOWN*25.,label.get_slice("×",0).strip_edges(),px,box.size.x-24.,ink,b.strong,.5,34.)
+			D.fit(b,box.get_center()+Vector2.DOWN*25.,"×"+label.get_slice("×",1),roundi(34.*scale),box.size.x-24.,ink,b.strong,.5,32.)
+		else:
+			D.fit(b,box.get_center(),label,px,box.size.x-24.,ink,b.strong,.5,34.)
+	# A running or ready state already names the mounted recipe.
+	var product:String=recipe.get("name","")
+	if product!="" and state.ends_with(" · "+product):
+		recipe_line=recipe_line.trim_prefix(product+"  ·  ")
+	D.fit(b,Vector2(left,511.+extra),state,roundi(44.*scale),900.,status_ink,b.strong,0.,34.)
+	D.fit(b,Vector2(left,570.+extra),recipe_line,roundi(36.*scale),900.,SECOND,b.strong,0.,30.)
+	_help(b,m,Rect2(right-950.,484.+extra,360.,110.),roundi(38.*scale))
+	var rb:=Rect2(right-570.,484.+extra,570.,110.)
 	b.area(rb,"face/recipes")
 	var rh:bool=b.hovered=="face/recipes"
 	b.draw_rect(rb,CERAMIC if Equipment.power_needed(w,m) and not rh else ORANGE if not rh else Color("ffa066"))
@@ -389,7 +406,7 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 	if focus==4:
 		b.draw_rect(rb.grow(4.),Color("0b1316"),false,3.5)
 		b.draw_rect(rb.grow(2.),FOCUS,false,2.)
-	D.fit(b,rb.get_center(),"Recipes and orders",40,430.,ON_CERAMIC,b.strong,.5,32.)
+	D.fit(b,rb.get_center(),"Recipes and orders",roundi(40.*scale),rb.size.x-32.,ON_CERAMIC,b.strong,.5,32.)
 	# The cycle belongs to the machine. Paging one instrument never hides it.
 	var progress:=clampf(float(m.progress),0.,1.)
 	var stopped:bool=not m.enabled or m.tripped or not m.powered or m.get("hold_reason","")!=""
@@ -399,49 +416,58 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		cycle="Held at %d%%"%roundi(progress*100.) if stopped else "%d%%  ·  %d s left"%[roundi(progress*100.),seconds]
 	var cells:Array=[["Drawing now","%.2f kW"%(m.kw if m.powered else 0.)],["Drive speed","%d%%"%m.pace],["Cycle",cycle]]
 	for i in cells.size():
-		var cb:=Rect2(left+i*620.,632.,606.,120.)
+		var cb:=Rect2(left+i*624.,606.+extra,612.,126.)
 		b.draw_rect(cb,PANEL)
 		b.draw_rect(cb,Color(EDGE,.6),false,1.2)
-		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+29.),cells[i][0],34,cb.size.x-32.,SECOND,b.strong)
-		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+78.),cells[i][1],48,cb.size.x-32.,TEXT,D.TITLE,0.,38.)
+		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+29.),cells[i][0],roundi(34.*scale),cb.size.x-32.,SECOND,b.strong)
+		D.fit(b,Vector2(cb.position.x+16.,cb.position.y+85.),cells[i][1],roundi(46.*scale),cb.size.x-32.,TEXT,D.TITLE,0.,38.)
 		if i==2 and progress>0.:
 			b.draw_rect(Rect2(cb.position.x,cb.end.y-7.,cb.size.x*progress,7.),CAUTION if stopped else RUN)
-	var bl:Dictionary=_blocks(w,m,recipe,duty)[face]
+	var bl:Dictionary=_blocks(w,m,recipe,duty,true)[face]
 	var per:=2
-	var wrapped:=_wrap_readings(b,bl.lines,36,right-left-44.)
+	var reading_px:=roundi(36.*scale)
+	var heading_px:=roundi(34.*scale)
+	var readings:Array=bl.lines
+	var qualifier:String=bl.qualifier
+	if qualifier==product:qualifier=""
+	if b.measure(qualifier,heading_px,b.strong)>right-left-580.:
+		readings.push_front(qualifier)
+		qualifier=""
+	var wrapped:=_wrap_readings(b,readings,reading_px,right-left-44.)
 	var pages_n:=maxi(1,ceili(float(wrapped.size())/per))
 	var pg:=clampi(int(b.context.get("face_page",0)),0,pages_n-1)
 	b.context.face_page=pg
-	var sb:=Rect2(left,766.,right-left,154.)
+	var sb:=Rect2(left,742.+extra,right-left,178.)
 	b.draw_rect(sb,PANEL)
 	b.draw_rect(Rect2(sb.position,Vector2(5.,sb.size.y)),SELECTED)
-	D.fit(b,Vector2(left+20.,797.),bl.name,40,540.,CERAMIC,b.strong,0.,34.)
-	D.fit(b,Vector2(right-20.,797.),bl.qualifier,34,right-left-580.,bl.ink if bl.ink!=TEXT else SECOND,b.strong,1.,30.)
-	var ly:=849.
+	var heading:String=["Extraction" if m.kind in ["digger","bore"] else "Inputs","Operating limits","Output stock","Power supply"][face]
+	D.fit(b,Vector2(left+20.,773.+extra),heading,roundi(40.*scale),540.,CERAMIC,b.strong,0.,34.)
+	D.fit(b,Vector2(right-20.,773.+extra),qualifier,heading_px,right-left-580.,bl.ink if bl.ink!=TEXT else SECOND,b.strong,1.,30.)
+	var ly:=831.+extra
 	for line in wrapped.slice(pg*per,(pg+1)*per):
-		D.fit(b,Vector2(left+20.,ly),line,36,right-left-44.,bl.ink,b.strong)
-		ly+=45.
-	# Footer y940–1050: arrows, zone/Tools label, action or tool seats.
-	var fy:=940.
-	_page_arrow(b,"face/page/prev",Rect2(left,fy,110.,110.),pg>0,"◀")
-	_page_arrow(b,"face/page/next",Rect2(left+130.,fy,110.,110.),pg+1<pages_n,"▶")
+		b.copy(Vector2(left+20.,ly),line,reading_px,bl.ink,b.strong)
+		ly+=56.
+	# Arrows, current reading and action or tool controls.
+	var fy:=940.+extra
+	_page_arrow(b,"face/page/prev",Rect2(left,fy,110.,110.),pg>0,"◀",roundi(40.*scale))
+	_page_arrow(b,"face/page/next",Rect2(left+130.,fy,110.,110.),pg+1<pages_n,"▶",roundi(40.*scale))
 	var lbl:="Reading %d / %d"%[pg+1,pages_n] if pages_n>1 else "All readings"
 	if focus>=9:lbl="Tools"
-	D.fit(b,Vector2(left+250.,fy+55.),lbl,40,560.,SECOND,b.strong,0.,30.)
+	D.fit(b,Vector2(left+270.,fy+55.),lbl,roundi(40.*scale),500. if focus>=9 else 740.,SECOND,b.strong,0.,30.)
 	if focus>=9:
 		var tools:=_instruments(m)
-		var tx2:float=right-344.*tools.size()
+		var tx2:float=right-420.*tools.size()+20.
 		for tool in tools:
 			var id:String="face/tool/"+str(tool[0])
-			var tw:float=328.
-			var tbox:=Rect2(tx2,fy,tw,110.)
+			var tool_width:=400.
+			var tbox:=Rect2(tx2,fy,tool_width,110.)
 			b.area(tbox,id)
 			var th:bool=b.hovered==id
 			b.draw_rect(tbox,LIFTED if th else DEEP)
 			b.draw_rect(tbox,Color(EDGE,.9) if not th else FOCUS,false,1.8)
-			D.fit(b,tbox.get_center(),str(tool[1]),36,tw-24.,TEXT if th else SECOND,b.strong,.5,28.)
+			D.fit(b,tbox.get_center(),str(tool[1]),roundi(36.*scale),tool_width-24.,TEXT if th else SECOND,b.strong,.5,28.)
 			if focus==int(tool[2]):b.draw_rect(tbox.grow(3.),FOCUS,false,3.)
-			tx2+=344.
+			tx2+=tool_width+20.
 	else:
 		var abox:=Rect2(right-560.,fy,560.,110.)
 		var aid:String="face/act/"+str(bl.id)
@@ -449,15 +475,15 @@ func _compact_face(b,w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,state
 		var ah:bool=b.hovered==aid
 		b.draw_rect(abox,ORANGE if bl.get("priority",false) else LIFTED if ah else DEEP)
 		b.draw_rect(abox,Color(EDGE,.9) if not ah else FOCUS,false,1.8)
-		D.fit(b,abox.get_center(),bl.action,40,520.,ON_CERAMIC if bl.get("priority",false) else TEXT if ah else SECOND,b.strong,.5,32.)
+		D.fit(b,abox.get_center(),bl.action,roundi(40.*scale),520.,ON_CERAMIC if bl.get("priority",false) else TEXT if ah else SECOND,b.strong,.5,32.)
 		if focus==int(bl.get("idx",5)):b.draw_rect(abox.grow(3.),FOCUS,false,3.)
-		# Visible Tools seat, independent of the action (110 U, 12 U gap).
+		# Visible Tools seat, independent of the action (110 U, 20 U gap).
 		var tbtn:=Rect2(abox.position.x-240.,fy,220.,110.)
 		b.area(tbtn,"face/pager/tools")
 		var tbh:bool=b.hovered=="face/pager/tools"
 		b.draw_rect(tbtn,LIFTED if tbh else DEEP)
 		b.draw_rect(tbtn,Color(EDGE,.9) if not tbh else FOCUS,false,1.6)
-		D.fit(b,tbtn.get_center(),"Tools",38,190.,TEXT if tbh else SECOND,b.strong,.5,30.)
+		D.fit(b,tbtn.get_center(),"Tools",roundi(38.*scale),190.,TEXT if tbh else SECOND,b.strong,.5,30.)
 
 
 func _help(b,m:Dictionary,box:Rect2,px:int)->void:
@@ -690,7 +716,7 @@ static func _line_readings(w:Node,m:Dictionary,inbound:bool)->Array:
 	if readings.is_empty():readings.append("No inbound line" if inbound else "No outbound line")
 	return readings
 
-func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
+func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary,compact:=false)->Array:
 	var blocks:Array=[]
 	var rname:String=recipe.get("name","")
 	var zone:=Equipment.part_names(m,"Output tray")
@@ -767,7 +793,9 @@ func _blocks(w:Node,m:Dictionary,recipe:Dictionary,duty:Dictionary)->Array:
 	# Mains feed
 	var bus:Dictionary=w.net.grid.networks.get(m.bus,{})
 	var mains:Array=[]
-	mains.append("Drawing now %.2f kW  ·  Breaker %s"%[m.kw if m.powered else 0.,"Closed" if m.enabled else "Open"])
+	# Compact keeps the draw meter immediately above the readings.
+	if compact:mains.append("Breaker closed" if m.enabled else "Breaker open")
+	else:mains.append("Drawing now %.2f kW  ·  Breaker %s"%[m.kw if m.powered else 0.,"Closed" if m.enabled else "Open"])
 	var sl:float=float(m.get("served_last",-1.))
 	mains.append("Last paid interval —" if sl<0. else "Last paid interval %.2f kW"%sl)
 	mains.append("Requested %.2f kW  ·  Priority %d"%[m.kw,m.priority])
@@ -926,7 +954,7 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 	var sil:=Color("a3b1b4") if cnt>0 else Color("42545a")
 	var sc:=Vector2(tray_p.x-8.,tray_p.y-14.)
 	b.draw_colored_polygon(PackedVector2Array([sc+Vector2(-6.,4.),sc+Vector2(0.,-5.),sc+Vector2(6.,4.)]),sil)
-	if cnt>0:
+	if cnt>0 and not compact:
 		D.fit(b,Vector2(tray_p.x+2.,tray_p.y-6.),str(cnt),28,88.,Color("f4f3e9"),b.strong,0.,18.)
 	b.draw_rect(Rect2(tray_p.x-22.,tray_p.y+6.,44.,12.),Color("1b2a30"))
 	if fill>0.005:
@@ -971,7 +999,7 @@ func _draw_press_plate(b,box:Rect2,plate:Rect2,m:Dictionary,recipe:Dictionary,du
 				var side:=i==0 or i==2
 				var zone:Rect2=regions[i]
 				var end:=Vector2(zone.position.x if side else zone.end.x,zone.get_center().y)
-				var start:=Vector2(plate.position.x if side else plate.end.x,245. if i<2 else 375.)
+				var start:=Vector2(plate.position.x if side else plate.end.x,plate.get_center().y+(-69. if i<2 else 61.))
 				var elbow:=Vector2((start.x+end.x)*.5,start.y)
 				var bend:=Vector2(elbow.x,end.y)
 				b.draw_polyline(PackedVector2Array([start,elbow,bend,end]),ON_CERAMIC,6.,true)
