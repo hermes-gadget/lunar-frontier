@@ -620,9 +620,17 @@ func shift_feedback()->void:
 	w._tick_clock(1./60.)
 
 func interrupted_wait()->void:
+	# The housing fixture starts in unlimited sandbox. Check that it really
+	# bypasses suit drain, then exercise the interruption with ordinary air use.
 	var before:float=w.pilot.reserve
+	var unlimited:bool=w.unlimited
+	w.advance(1)
+	w._tick_clock(1./60.)
+	verify(w.unlimited and w.pilot.reserve==before,"Unlimited sandbox preserves suit oxygen during a wait")
+	w.unlimited=false
 	var start:float=w.elapsed
-	w.pilot.reserve=w.pilot.capacity()*.30+2.5
+	var rate:float=w.pilot.air_rate(w.career.has("life"))
+	w.pilot.reserve=w.pilot.capacity()*.30+2.25*rate
 	w.advance(60)
 	for i in 6:
 		if not w.fast:break
@@ -631,6 +639,7 @@ func interrupted_wait()->void:
 	verify(not w.fast and ran>=2. and ran<3.5,"Oxygen stops the requested minute after a few seconds")
 	verify(w.visor.headline=="Shift interrupted" and w.visor.sub=="Low oxygen   ·   Waited 2 s","Report actual time rather than the requested minute")
 	w.pilot.reserve=before
+	w.unlimited=unlimited
 
 func exercise()->void:
 	await cold()

@@ -402,7 +402,7 @@ func vitals(dt:float,safe:bool)->void:
 	for fraction in [.30,.15,.05]:
 		var limit:float=p.capacity()*fraction
 		if before>limit and p.reserve<=limit:
-			w._halt("EVA reserve low")
+			w._halt("Low oxygen")
 			w.report("Oxygen   %d%%"%roundi(fraction*100.),w.return_walk.summary() if w.return_walk.safe else "Find shallow ice   ·   Build an oxygen station")
 	if before>0. and p.reserve<=0.:
 		w._halt("Out of oxygen")

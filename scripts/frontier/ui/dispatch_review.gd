@@ -6,6 +6,24 @@ const D:=preload("res://scripts/frontier/ui/draft.gd")
 static func _short(w:Node,job:Dictionary)->String:
 	return "%d × %s for %s"%[job.units,w.item(job.item),w.net.recipes[job.recipe].name]
 
+# Stock in a remote depot explains an empty desk without promising a
+# long-distance transfer. Only the local receipt can pay this shipment.
+static func availability(w:Node,q:Dictionary,item:String)->String:
+	var here:int=q.available.get(item,0)
+	var note:="%d here"%here
+	if not q.near or here>=q.due[item] or not w.works.sites.has(q.id):return note
+	var origin:Vector3=w.works.sites[q.id].pos
+	var nearest:=INF
+	for p:Dictionary in w.works.sites.values():
+		if p.kind!="depot" or p.id in q.exclude or not w.net.machines.has(p.id):continue
+		if origin.distance_to(p.pos)<=w.works.Supply.RADIUS:continue
+		var count:int=w.net.machines[p.id].stock.get(item,0)
+		var distance:float=w.actor.position.distance_to(p.pos)
+		if count<=0 or distance>=nearest:continue
+		nearest=distance
+		note="%d here   ·   %d at Depot %03d   ·   %d m"%[here,count,p.id,roundi(distance)]
+	return note
+
 static func populate(b)->void:
 	var q:Dictionary=b.context.offer
 	var deciding:bool=b.context.get("divert",false)
@@ -25,7 +43,7 @@ static func populate(b)->void:
 		b.row("send","Would divert queued parts",note,"","Review")
 	else:b.row("send","Deliver goods",b.w.goods(q.receipt.paid),"","Confirm")
 	for k in q.due:
-		b.row("units/"+k,b.w.item(k),"%d available"%q.available.get(k,0),"","Set maximum","","%d / %d"%[q.receipt.paid.get(k,0),q.due[k]])
+		b.row("units/"+k,b.w.item(k),availability(b.w,q,k),"","Set maximum","","%d / %d"%[q.receipt.paid.get(k,0),q.due[k]])
 	for source in q.all:
 		var delta:Dictionary={}
 		for line in q.receipt.lines:
@@ -51,7 +69,7 @@ static func _changed(b,q:Dictionary,live:Dictionary)->void:
 	if b.context.get("divert",false):b.back()
 	# Allow a new warning to appear, but never silently change the price,
 	# quantities or paying sources beneath a confirmation.
-	if live.receipt==q.receipt and live.near:
+	if live.receipt==q.receipt and live.near and live.diversions!=q.diversions:
 		b.context.offer=live
 		b.rebuild()
 		b.tip("Queued work changed · Check the shipment again")
@@ -76,7 +94,7 @@ static func run(b,key:String)->void:
 			return
 		if not deciding and q.diversions:
 			var live:Dictionary=w.career.shipment(w,q.id,q.exclude,q.limits)
-			if live!=q:_changed(b,q,live)
+			if not w.career.same_shipment(q,live):_changed(b,q,live)
 			else:b.child("handover",{"offer":q,"divert":true})
 			return
 		var result:String=w.career.deliver(w,q.id,q,deciding)

@@ -326,6 +326,28 @@ func receipts(desk:Dictionary,second:Dictionary)->void:
 	stock=sheet.foundations_stock(w)
 	verify(stock.tiles=="2 / 4 here" and stock.status=="Partial" and not stock.done,"Only outstanding tiles count at the desk")
 	w.career.deliveries.clear()
+	var desk_site:Dictionary=w.works.sites[desk.id]
+	var second_site:Dictionary=w.works.sites[second.id]
+	var position:Vector3=second_site.pos
+	var saved_stock:Dictionary=second.stock
+	second_site.pos=desk_site.pos+Vector3.RIGHT*168.
+	desk.stock={}
+	second.stock={"frame":35}
+	w.pilot.cargo={}
+	var local:Dictionary=w.career.shipment(w,desk.id)
+	var ui=preload("res://scripts/frontier/ui/dispatch_review.gd")
+	var note:String=ui.availability(w,local,"frame")
+	verify(note=="0 here   ·   35 at Depot %03d   ·   168 m"%second.id and local.receipt.paid.is_empty(),
+		"Explain where the frames are without granting access at this desk")
+	second_site.pos=position
+	second.stock=saved_stock
+	desk.stock={"frame":35}
+	var twelve:Dictionary=w.career.shipment(w,desk.id)
+	desk.stock.frame+=1
+	verify(w.career.same_shipment(twelve,w.career.shipment(w,desk.id)),"Surplus on a running belt leaves the quote valid")
+	verify(w.career.deliver(w,desk.id,twelve).begins_with("Received") and desk.stock.frame==24 and w.career.deliveries=={"frame":12},
+		"Debit exactly the twelve approved frames on the first click")
+	w.career.deliveries.clear()
 	w.career.era=4
 	w.pilot.cargo={"controller":2,"shield":1}
 	desk.stock={"controller":3}

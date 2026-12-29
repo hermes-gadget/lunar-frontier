@@ -236,13 +236,21 @@ func shipment(w:Node,id:int,exclude:Array=[],limits:Dictionary={})->Dictionary:
 		"available":available,"receipt":receipt,"diversions":Budget.diversions(w.net,receipt.lines),"exclude":exclude.duplicate(),
 		"limits":limits.duplicate(),"missing":Supply.shortfall(q.due,take)}
 
+# A production line can add surplus between inspecting and confirming.
+# Compare what the player authorised, including every paying source and
+# every threatened job. Stock totals on the information rows may change.
+func same_shipment(review:Dictionary,live:Dictionary)->bool:
+	for key in ["id","era","contract","near","due","receipt","diversions","exclude","limits","missing"]:
+		if not review.has(key) or review[key]!=live[key]:return false
+	return true
+
 func deliver(w:Node,id:int,review:Dictionary={},allow_diversion:=false)->String:
 	if w.sandbox:return "Sandbox has no delivery requirements"
 	if id not in w.works.sites or w.works.sites[id].kind not in ["hearth","depot"]:return "Use Hearth or a depot"
 	var quote:=handover(w,id)
 	if not quote.near:return "Move closer to the handover desk"
 	var offer:Dictionary=shipment(w,id,review.get("exclude",[]),review.get("limits",{}))
-	if not review.is_empty() and review!=offer:return "Stock changed · Review again"
+	if not review.is_empty() and not same_shipment(review,offer):return "Stock changed · Review again"
 	if offer.diversions and (not allow_diversion or not review):return "Review the queued parts before diverting them"
 	var giving:Dictionary=offer.receipt.paid
 	var sources:=[]
