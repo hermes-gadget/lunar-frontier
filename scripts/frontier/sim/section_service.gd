@@ -29,7 +29,7 @@ static func attach(w:Node,plan:Dictionary)->void:
 		var edge:Dictionary=plan.outside[i]
 		var part:Dictionary=plan.parts[edge.part]
 		var socket:={"name":name_for(w,edge,i),"kind":edge.kind,"out":edge.out,
-			"filter":edge.get("filter",""),"tier":edge.get("tier",1),"priority":edge.get("priority",1)}
+			"filter":edge.get("filter",""),"tier":1 if edge.kind=="power" else edge.get("tier",1),"priority":edge.get("priority",1)}
 		part.get_or_add("services",[]).append(socket)
 
 static func valid(ports:Variant,catalog)->bool:

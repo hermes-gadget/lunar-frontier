@@ -116,6 +116,11 @@ static func populate(b)->void:
 			break
 	_item(b,"discard","Discard outline","Installed pieces stay in place","Confirm" if c.get("armed")=="discard" else "Review")
 
+static func _endpoint(c:Dictionary,key:String,slot:int)->void:
+	var other:="b" if key=="a" else "a"
+	if c[other]==slot:c[other]=c[key]
+	c[key]=slot
+
 static func adjust(b,delta:int)->void:
 	var c:Dictionary=b.context
 	if c.mode=="pattern":Survey.adjust(b,delta);return
@@ -127,8 +132,10 @@ static func adjust(b,delta:int)->void:
 		"type":c.kind=LINES[posmod(LINES.find(c.kind)+delta,LINES.size())]
 		"from","to":
 			var key:="a" if b.current().id=="from" else "b"
-			nodes.erase(c.b if key=="a" else c.a)
-			if nodes:c[key]=nodes[posmod(nodes.find(c[key])+delta,nodes.size())]
+			# With only two terminals, the opposite end is the sole
+			# alternative. Swap them just as a drawing selection would.
+			if nodes.size()>2:nodes.erase(c.b if key=="a" else c.a)
+			if nodes.size()>1:_endpoint(c,key,nodes[posmod(nodes.find(c[key])+delta,nodes.size())])
 	b.rebuild()
 
 static func _mode(b,mode:String)->void:
@@ -386,12 +393,8 @@ static func cell(b,i:int)->void:
 	if c.mode=="route":
 		if i not in _nodes(b,p):return
 		var from:bool=b.current().id!="to"
-		if i==(c.b if from else c.a):
-			var a:int=c.a
-			c.a=c.b
-			c.b=a
-		elif from:c.a=i
-		else:c.b=i
+		_endpoint(c,"a" if from else "b",i)
+		b.rebuild()
 		b.choose(2 if from else 3)
 		b.queue_redraw()
 	else:

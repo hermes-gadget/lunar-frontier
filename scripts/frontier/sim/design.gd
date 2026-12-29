@@ -54,6 +54,9 @@ static func pending_geometry(w:Node,plan:Dictionary,selected:Array,panels:Array,
 static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0,planned:Array=[])->String:
 	if line.a not in net.machines or line.b not in net.machines:return "Select two compatible terminals"
 	if not line.get("priority",1) is int or line.get("priority",1) not in range(4):return "Invalid output priority"
+	# The projector remembers the chosen freight tier across tool changes.
+	# Grid leads have a fixed rating, including in older saved drawings.
+	if line.kind=="power" and line.tier in range(2,6):line.tier=1
 	if line.tier>mini(5,1+w.era()/2):return "Line tier not yet unlocked"
 	if line.kind=="pipe" and w.era()<3:
 		if line.tier!=1 or net.machines[line.a].kind!="oxy_station" or line.filter not in ["","water"]:

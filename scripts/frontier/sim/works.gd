@@ -901,15 +901,16 @@ func copy_preview(ids:Array,result:Dictionary)->String:
 		var a:int=ids.find(link.a)
 		var b:int=ids.find(link.b)
 		if a<0 and b<0:continue
+		var tier:int=1 if link.kind=="power" else link.tier
 		if a<0 or b<0:
 			var edge:={"part":maxi(a,b),"out":a>=0,"kind":link.kind,"filter":link.filter,
-				"tier":link.tier,"priority":link.priority}
+				"tier":tier,"priority":link.priority}
 			edge.name=Service.name_for(w,edge,outside.size())
 			outside.append(edge)
 			continue
 		var via:=[]
 		for point in link.via:via.append(point-origin)
-		connections.append({"a":a,"b":b,"kind":link.kind,"tier":link.tier,"filter":link.filter,"via":via,"priority":link.priority,
+		connections.append({"a":a,"b":b,"kind":link.kind,"tier":tier,"filter":link.filter,"via":via,"priority":link.priority,
 			"automatic":link.get("automatic",via.is_empty())})
 	result.merge({"name":"%s · %02d"%[site_name(ids.front()),templates.size()+1],"parts":parts,"links":connections,"outside":outside})
 	return ""
