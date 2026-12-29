@@ -1,7 +1,7 @@
 extends RefCounted
 ## Rendering-only state. A room owns its capture, never the expedition save.
-## The probe sees the cabin lighting layer. This excludes the visiting pilot,
-## HUD, horizon, sunlight on exterior walls and the rest of the settlement.
+## Capture fixed room geometry only. The resulting reflection is available
+## to everyone in the room, including moving people and equipment.
 const CONTACTS := "rendering/lights_and_shadows/contact_shadow/enabled"
 const Device := preload("res://scripts/core/graphics_device.gd")
 const Solar := preload("res://scripts/world/solar_visibility.gd")
@@ -106,6 +106,10 @@ func presentation_camera(camera: Camera3D) -> Camera3D:
 	return _presentation.presentation_camera() if is_instance_valid(_presentation) else camera
 
 
+func presentation_rover(rover: Node3D) -> Transform3D:
+	return _presentation.presentation_rover(rover) if is_instance_valid(_presentation) else rover.global_transform
+
+
 func light_hands(world: Node, dt: float) -> void:
 	world.hands.set_illumination(dt, _cover, world.lamp.visible)
 
@@ -115,6 +119,8 @@ func tick(world: Node, dt: float) -> void:
 		_presentation=Presentation.new()
 		_presentation.start(world.camera,func() -> bool:
 			return not world.live or world.port.in_flight() or world.work.mast)
+	if is_instance_valid(_presentation):
+		_presentation.follow_rover(world.freight.rover if world.freight.driving and world.freight.chase else null)
 	if _trace>0 and not Device.rays_failed and not is_instance_valid(_solar):
 		_solar=Solar.new()
 		_solar.start(world,_trace)
@@ -157,8 +163,8 @@ func tick(world: Node, dt: float) -> void:
 		_probe = ReflectionProbe.new()
 		_probe.name = "CabinReflection"
 		_probe.update_mode = ReflectionProbe.UPDATE_ONCE
-		_probe.cull_mask = view.Hearth.LIGHT_MASK
-		_probe.reflection_mask = _probe.cull_mask
+		_probe.cull_mask = view.Hearth.REFLECTION_SOURCE
+		_probe.reflection_mask = view.Hearth.LIGHT_MASK
 		_probe.interior = true
 		_probe.box_projection = true
 		_probe.size = size

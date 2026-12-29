@@ -66,8 +66,22 @@ func _check_probe(id:int) -> void:
 		return
 	if not verify(is_instance_valid(probe),"Live room capture"):return
 	verify(probe.get_parent()==w.hab_view.models[id],"Attach to the occupied module")
-	verify(probe.cull_mask==Hearth.LIGHT_MASK and probe.reflection_mask==Hearth.LIGHT_MASK,
-		"Exclude the terrain, pilot and exterior fittings")
+	verify(probe.cull_mask==Hearth.REFLECTION_SOURCE and probe.reflection_mask==Hearth.LIGHT_MASK,
+		"Only fixed geometry contributes to the one-shot cabin reflection")
+	var fixtures:=0
+	for part:MeshInstance3D in probe.get_parent().find_children("*","MeshInstance3D",true,false):
+		if not (part.layers & probe.cull_mask):continue
+		fixtures+=1
+		verify((part.layers & Hearth.LIGHT_MASK)!=0 and not String(part.name).ends_with("Shell"),
+			"Capture the inner wall and furniture, excluding the outer hull")
+	verify(fixtures>0,"Occupied room has actual reflection geometry")
+	for group:Node in [w.hands,w.crew]:
+		var lit:=0
+		for piece:MeshInstance3D in group.find_children("*","MeshInstance3D",true,false):
+			if not (piece.layers & Hearth.LIGHT_MASK):continue
+			lit+=1
+			verify((piece.layers & probe.cull_mask)==0,"No captured moving geometry "+String(piece.name))
+		if group==w.hands:verify(lit>0,"The unsuited pilot still receives warm cabin lighting")
 	verify(probe.interior and probe.box_projection and probe.update_mode==ReflectionProbe.UPDATE_ONCE,
 		"Room-local reflections without continuous updates")
 	var point:=probe.to_local(w.actor.position+Vector3.UP)
@@ -148,8 +162,38 @@ func _ownership() -> void:
 		"Keep the user's exposure after leaving the cabin")
 
 
+func _chase_poses() -> void:
+	var view:=preload("res://scripts/world/frame_interpolation.gd").new()
+	var rover:=Node3D.new()
+	root.add_child(rover)
+	var first:=Transform3D(Basis(Vector3.UP,-.45),Vector3(-2,0,-3))
+	var second:=Transform3D(Basis(Vector3.UP,.55),Vector3(3,.4,6))
+	rover.global_transform=second
+	view.follow_rover(rover)
+	verify(view.presentation_rover(rover)==second,"Use the live transform before the first scene draw")
+	view._active=true
+	view._record_rover(first,false)
+	view._first=false
+	verify(view.presentation_rover(rover)==first,"Hold the displayed chase silhouette while physics advances")
+	view._record_rover(second,true)
+	verify(view.presentation_rover(rover).is_equal_approx(first.interpolate_with(second,.5)),
+		"Follow position and steering together at the generated midpoint")
+	view._record_rover(first,false)
+	verify(view.presentation_rover(rover)==first,"A sharp cut bypasses blending")
+	view.follow_rover(null)
+	verify(view.presentation_rover(rover)==second and not view._cache and not view._seen,
+		"Return to the live rover on leaving chase")
+	view._active=false
+	# This pose check does not start or attach the viewport compositor.
+	for node:Node in [view._mirror,view._markers,view._display,view._store,view._current,view._earlier]:
+		node.free()
+	view.free()
+	rover.free()
+
+
 func exercise():
 	await cold()
+	_chase_poses()
 	var fixture:=Route.new()
 	var state:=fixture.state("habitat",false)
 	if not verify(not state.is_empty(),fixture.error):finish();return

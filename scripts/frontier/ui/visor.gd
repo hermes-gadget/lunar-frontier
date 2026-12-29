@@ -655,7 +655,7 @@ func _trace_marks(guide:Dictionary)->void:
 	var clip:=Rect2(56,202,span.x-112,span.y-490)
 	var silhouette:=Rect2()
 	if w.freight.chase:
-		var pose:Transform3D=w.freight.rover.global_transform
+		var pose:Transform3D=w._optics.presentation_rover(w.freight.rover)
 		silhouette.position=camera.unproject_position(pose.origin)/units
 		for x in [-1.8,1.8]:
 			for z in [-2.85,2.85]:

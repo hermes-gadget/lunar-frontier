@@ -345,6 +345,8 @@ func _draw(parent:Node3D,part:String,at:=Vector3.ZERO,size:=Vector3.ONE,yaw:=0.)
 	if part in ["Canopy","Dais","CabinTag","WatchTag","CabinStores"]:
 		mesh.visibility_range_end=60.
 	mesh.layers|=Hearth.LIGHT_MASK
+	if part in ["Canopy","CabinTag","WatchTag","Dais","CabinStores","BayWindow","Glass","Panel","Hatch","Lite"]:
+		mesh.layers|=Hearth.REFLECTION_SOURCE
 	Hearth.finish_glass(mesh,coatings)
 	if part=="Deck":
 		# Matte ceramic grit bonded to the wearing surface. Bare polished
@@ -383,13 +385,14 @@ func _lamp(base:Node3D,action:Dictionary,pos:Vector3,energy:=1.,hue:=Color("ffe1
 	base.add_child(light)
 	action.lamps.append([light,energy,hue])
 
-func _deck(base:Node3D,body:CollisionObject3D,size:Vector3)->void:
+func _deck(base:Node3D,body:CollisionObject3D,size:Vector3,reflect_room:=false)->void:
 	var nx:=maxi(1,roundi(size.x/4))
 	var nz:=maxi(1,roundi(size.z/4))
 	var step:=Vector3(size.x/nx,1,size.z/nz)
 	for x in nx:
 		for z in nz:
-			_draw(base,"Deck",Vector3((x+.5)*step.x-size.x*.5,0,(z+.5)*step.z-size.z*.5),step/Vector3(4,1,4))
+			var tile:=_draw(base,"Deck",Vector3((x+.5)*step.x-size.x*.5,0,(z+.5)*step.z-size.z*.5),step/Vector3(4,1,4))
+			if reflect_room:tile.layers|=Hearth.REFLECTION_SOURCE
 	Solid.box(body,Vector3(0,-.12,0),Vector3(size.x,.24,size.z))
 
 func _shoes(base:Node3D,body:StaticBody3D,p:Dictionary)->void:
@@ -613,13 +616,14 @@ func _show_lift(id:int,a:Dictionary,u:Dictionary)->void:
 func _module(base:Node3D,body:StaticBody3D,p:Dictionary,size:Vector3,action:Dictionary)->void:
 	var mask:int=hab.catalog[p.kind].ports
 	if p.kind=="airlock":mask=5
+	var reflect_room:bool=p.kind in ["room","control"]
 	if p.kind=="shaft":_shaft(base,body,action)
-	else:_deck(base,body,size)
+	else:_deck(base,body,size,reflect_room)
 	_shoes(base,body,p)
 	var top:=Node3D.new()
 	base.add_child(top)
 	top.position.y=size.y
-	_deck(top,Solid.fixed(top,"SealedWalls"),size)
+	_deck(top,Solid.fixed(top,"SealedWalls"),size,reflect_room)
 	for storey in roundi(size.y*.25):
 		for i in 4:
 			var dir:Vector3=hab.DIRS[i]

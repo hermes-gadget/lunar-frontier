@@ -119,7 +119,14 @@ OPENBLAS_NUM_THREADS=1 python3 -B art/crew/contact_maps.py
 "$CAST/guarded-blender" art/daywear/daywear.blend --python art/crew/deck_hands.py
 OPENBLAS_NUM_THREADS=1 python3 -B art/crew/fit_deck.py
 OPENBLAS_NUM_THREADS=1 python3 -B tests/crew/contact_sweep.py
+OPENBLAS_NUM_THREADS=1 python3 -B tests/crew/contact_sweep.py --full
 ```
+
+The full pass checks shared bind poses and deforms the replacement hands at every
+exported key. The strain column reports the highest fraction of edges that change
+length by more than 35% in one pose. The tester also exercises bare-hand poses
+against the two gloved steering clips as a diagnostic. Run `tests/hands/driver.gd`
+for actual thumb, grip and switch alignment in Kestrel.
 
 After a Godot import, run the headless script `res://tests/crew/contacts.gd`.
 For deterministic views, set `LF_CREW_REVIEW` to a writable output directory

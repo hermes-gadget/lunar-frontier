@@ -29,6 +29,9 @@ var _cache := false
 var _first := true
 var _parent_passes: Compositor
 var _old_pose := Transform3D.IDENTITY
+var _rover: Node3D
+var _last_rover := Transform3D.IDENTITY
+var _shown_rover := Transform3D.IDENTITY
 var _old_fov := 0.
 var _last_frame := -1
 var _pending := 0
@@ -76,6 +79,26 @@ func start(camera: Camera3D, suspend: Callable = Callable()) -> void:
 	_blend.shader=BLEND
 	_blend.set_shader_parameter("earlier",_earlier.get_texture())
 	_refresh()
+
+
+# The route chevrons must clear the vehicle that is on screen, including
+# during a held frame or a generated midpoint in a tight turn.
+func follow_rover(rover: Node3D) -> void:
+	if _rover == rover:return
+	_rover=rover
+	_first=true
+	_cache=false
+	_seen=false
+
+
+func _record_rover(pose: Transform3D, blend: bool) -> void:
+	_shown_rover=_last_rover.interpolate_with(pose,.5) if blend else pose
+	_last_rover=pose
+
+
+func presentation_rover(rover: Node3D) -> Transform3D:
+	if _active and not _first and rover == _rover:return _shown_rover
+	return rover.global_transform
 
 
 func presentation_camera() -> Camera3D:
@@ -196,6 +219,7 @@ func _process(_dt: float) -> void:
 	presented+=1
 	if _cache:
 		_marker_pose(_old_pose,_old_fov)
+		_shown_rover=_last_rover
 		_display.material=null
 		_current.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		_earlier.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -215,6 +239,7 @@ func _process(_dt: float) -> void:
 	scene_draws+=1
 	_pending+=1
 	midpoint=_seen and info.field!=null
+	if is_instance_valid(_rover):_record_rover(_rover.get_global_transform_interpolated(),midpoint)
 	if midpoint:
 		_marker_pose(_old_pose.interpolate_with(pose,.5),lerpf(_old_fov,_camera.fov,.5))
 	else:

@@ -8,6 +8,13 @@ const HAB := preload("res://assets/habitat/habitat.glb")
 const LOCK := preload("res://assets/habitat/airlock.glb")
 const LOCK_OFFSET := Vector3(0,0,-6.80)
 const LIGHT_MASK := 8
+# A reflection is captured once. Keep moving people, door leaves, dials,
+# displays and pilot hands on the light layer alone.
+const REFLECTION_SOURCE := 1 << 15
+const FIXED_LINERS := [
+	"HabInterior", "HabFurniture", "CrewCabin", "CrewAccommodations", "CrewDayroom",
+	"WorkshopCabin", "WorkshopEngineering", "WorkshopResearch", "WorkshopLifeSupport",
+]
 const Rim := preload("res://scripts/world/rim_light.gd")
 const TASKS := {
 	"HabLightBench":[Color("daeeff"),.57],
@@ -63,6 +70,8 @@ func make() -> void:
 # shadowless presets. The shared hatch leaves span both sides of the seal.
 static func seal_lighting(part: MeshInstance3D) -> void:
 	var label := String(part.name)
+	if label in FIXED_LINERS:
+		part.layers |= REFLECTION_SOURCE
 	if label.ends_with("Shell") or label == "LockRamp" or (label.ends_with("DialOutside") and label!="HabFrontDialOutside"):
 		part.layers &= ~LIGHT_MASK
 	elif label.ends_with("RearL") or label.ends_with("RearR") or label in ["LockOuterL","LockOuterR"]:
