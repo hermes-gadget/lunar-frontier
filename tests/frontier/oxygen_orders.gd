@@ -66,6 +66,18 @@ func _services()->void:
 	verify(w.job_part=="" and w.resume_recipe=="" and w._recipe_path.is_empty(),"Installing a supplied station clears the unfinished recipe path")
 	await tap(KEY_TAB)
 	verify(b.current().id=="valve" and b.rows.any(func(e):return e.id=="next/hearth"),"Station first offers a real refill or shelter")
+	var m:Dictionary=w.net.machines[station]
+	var installed:bool=m.commissioned
+	var saved_pin:Dictionary=w.pilot.pin.duplicate(true)
+	m.commissioned=true
+	b.rebuild()
+	verify(b.current().id=="valve" and b.current().verb=="Mark valve","Orders identifies the active valve")
+	m.tripped=true
+	b.invoke("valve",false)
+	verify(b.visible and b.current().verb=="Mark station" and w.pilot.pin==saved_pin,"A stale order cannot pin a failed valve as breathable")
+	m.tripped=false
+	m.commissioned=installed
+	b.rebuild()
 	if not await _activate("row/next/hearth"):return
 	verify(Job.project(w)=="hearth" and b.current().id=="part/frame","Accepting the other project switches the bill")
 	b.close()

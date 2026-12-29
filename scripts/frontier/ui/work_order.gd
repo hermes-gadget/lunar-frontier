@@ -127,7 +127,9 @@ static func _first_project(b)->void:
 		var other:="hearth" if not home else "oxy_station"
 		b.row("next/"+other,Job.PROJECT_NAMES[other],"Shelter and a respawn point" if not home else "Water and suit oxygen","","Parts","","",b.TEXT,{"machine":other})
 	if station and (selected=="oxy_station" or not home):
-		b.row("valve","Refill your suit","Use the station valve to connect","","Mark valve","","",b.TEXT,{"site":station})
+		var online:bool=b.LifePanel.valve_available(w,station)
+		var message:String="Use the station valve to connect" if online else w.survival.valve_approach(station)
+		b.row("valve","Refill your suit" if online else "Oxygen station",message,"","Mark valve" if online else "Mark station","","",b.TEXT,{"site":station,"online":online})
 	var pending:bool=home!=0 and w.hab.seal_stage(home)<4
 	if home:
 		var cabin:bool=not pending and w.hab.zone_at(w.actor.position)==home
@@ -343,12 +345,21 @@ static func invoke(b,id:String)->bool:
 		w.work.select("link","pipe" if id=="hose" else "power")
 	elif id=="valve":
 		var site:int=b.current().details.site
-		if site in w.works.sites:
-			w.pilot.pin=w.works.site_pin(site)
+		var online:bool=b.LifePanel.valve_available(w,site)
+		if site not in w.works.sites or online!=b.current().details.online:
+			b.rebuild()
+			b.tip("Valve changed   ·   Review the station")
+			return true
+		var pin:Dictionary=w.works.site_pin(site)
+		if online:
 			var point:Vector3=w.net_view.valve_at(site)
-			if point.is_finite():w.pilot.pin.pos=point
-			w.pilot.pin.name="Oxygen station   ·   Valve"
-			b.close()
+			if not point.is_finite():
+				b.tip("No valve position   ·   Check the station")
+				return true
+			pin.pos=point
+			pin.name="Oxygen station   ·   Valve"
+		w.pilot.pin=pin
+		b.close()
 	elif id=="proof":
 		var detail:Dictionary=b.current().details
 		if detail.site not in w.works.sites:return true
@@ -542,8 +553,12 @@ static func _intro(b,r:Rect2)->void:
 		advice=w.career.advice(w)
 		match key:
 			"valve":
-				title="Dock at the valve"
-				advice="Use the hand generator to fill a starter tank in 20 seconds. Disconnect early to keep a partial fill."
+				if selected.details.online:
+					title="Dock at the valve"
+					advice="Use the hand generator to fill a starter tank in 20 seconds. Disconnect early to keep a partial fill."
+				else:
+					title=selected.note
+					advice="This station cannot fill your suit yet. Mark the equipment to inspect it, or check Pack for another supply."
 			"ramp","seal_guide":
 				preview="hearth"
 				if selected.details.get("pending",key=="seal_guide"):
