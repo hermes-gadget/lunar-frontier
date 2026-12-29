@@ -133,7 +133,7 @@ func deposit(id:int,key:String,count:int)->int:
 	return quantity
 
 
-func _queue_cost(m:Dictionary,made:Dictionary={})->Dictionary:
+func _queue_cost(m:Dictionary,made:Dictionary={},breakdown:Variant=null)->Dictionary:
 	# Reserve earlier products for later recipes at the same station. A
 	# subsequent job cannot retroactively pay for an earlier one's inputs.
 	var cost:={}
@@ -143,8 +143,8 @@ func _queue_cost(m:Dictionary,made:Dictionary={})->Dictionary:
 		# This projection never splits a real order or creates an ID.
 		var current:Dictionary=jobs[0]
 		jobs=jobs.duplicate()
-		jobs[0]={"recipe":current.recipe,"remaining":1}
-		jobs.insert(2,{"recipe":current.recipe,"remaining":current.remaining-1})
+		jobs[0]={"id":current.id,"recipe":current.recipe,"remaining":1}
+		jobs.insert(2,{"id":current.id,"recipe":current.recipe,"remaining":current.remaining-1})
 	for i in jobs.size():
 		var job:Dictionary=jobs[i]
 		var r:Dictionary=recipes[job.recipe]
@@ -152,7 +152,10 @@ func _queue_cost(m:Dictionary,made:Dictionary={})->Dictionary:
 			var amount:int=r.inputs[k]*job.remaining
 			if i==0:amount-=m.batch.get(k,0)
 			amount-=take(made,k,amount)
-			if amount>0:cost[k]=int(cost.get(k,0))+amount
+			if amount>0:
+				cost[k]=int(cost.get(k,0))+amount
+				if breakdown!=null:
+					breakdown.get_or_add(k,[]).append({"order":job.id,"recipe":job.recipe,"units":amount})
 		for k in r.outputs:
 			made[k]=int(made.get(k,0))+int(r.outputs[k])*job.remaining
 	return cost

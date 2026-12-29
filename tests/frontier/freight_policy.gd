@@ -261,6 +261,27 @@ func _busy_yard()->void:
 	print("SUPPLY SCALE ",n.machines.size()," sites · ",n.links.size()," links · 17 rules · ",steps," samples · ",elapsed/float(steps)," µs/grid tick, ",planning/float(steps)," µs/quote")
 	n.freight_claims=d._reservations
 
+func _queued_freight()->void:
+	_wire_yard()
+	station(9,"assembler",Vector3(172.,0.,12.))
+	var n=w.net
+	expect(n.wire(610,"belt",4,9,"wire")=="" and n.enqueue(9,"coil",3,8,true)=="","A receiver feeding a six-wire job")
+	n.deposit(9,"wire",1)
+	n.deposit(4,"wire",1)
+	var at:Vector3=n.machines[4].pos
+	var draw:=[{"id":4,"parts":{"wire":1}}]
+	var budget:=preload("res://scripts/frontier/industry/order_budget.gd")
+	var nearby:Dictionary=w.works.workshop_stock(at)
+	expect(nearby.inbound=={"wire":5} and nearby.committed=={"wire":6} and not nearby.arriving and nearby.immediate=={"wire":1},"One in the cell, five inbound and one spendable unit")
+	expect(not budget.diversions(n,draw),"Booked supply covers the local job")
+	_save()
+	expect(w.works.workshop_stock(at).committed==nearby.committed,"One reservation serves the same order on reload")
+	d.recall(service)
+	nearby=w.works.workshop_stock(at)
+	expect(nearby.committed=={"wire":2} and nearby.awaiting=={"wire":4} and not nearby.forecast.has("wire"),"The remaining local unit is needed again on recall")
+	var risk:=budget.diversions(w.net,draw)
+	expect(risk.size()==1 and risk[0].units==1 and risk[0].destination==9,"Warn only for the extra shortfall caused by a diversion")
+
 
 func _priority()->void:
 	_yard("terminal","wire",120.)
@@ -376,6 +397,7 @@ func _run():
 	_against_belt()
 	_incoming_supply()
 	_busy_yard()
+	_queued_freight()
 	_priority()
 	_shelter()
 	_secured_refuge("terminal")

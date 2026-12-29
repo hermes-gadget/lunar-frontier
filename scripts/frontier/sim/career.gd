@@ -3,6 +3,7 @@ extends RefCounted
 ## production or hidden power source is supplied by the programme.
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Budget:=preload("res://scripts/frontier/industry/order_budget.gd")
 const RELAY_SPAN:=120.
 # Lifetime machine output. The same parcels may be processed for shipments.
 const EXTRACTION:={1:{"ore":1},3:{"ice":12},5:{"nickel":8,"zircon":6}}
@@ -228,17 +229,19 @@ func shipment(w:Node,id:int,exclude:Array=[],limits:Dictionary={})->Dictionary:
 		var maximum:=mini(q.due[item],available.get(item,0))
 		var n:=clampi(limits.get(item,maximum),0,maximum)
 		if n>0:take[item]=n
+	var receipt:=Supply.preview(take,sources)
 	return {"id":q.id,"era":era,"contract":contract,"due":q.due,"near":q.near,"all":inventory,
-		"available":available,"receipt":Supply.preview(take,sources),"exclude":exclude.duplicate(),
+		"available":available,"receipt":receipt,"diversions":Budget.diversions(w.net,receipt.lines),"exclude":exclude.duplicate(),
 		"limits":limits.duplicate(),"missing":Supply.shortfall(q.due,take)}
 
-func deliver(w:Node,id:int,review:Dictionary={})->String:
+func deliver(w:Node,id:int,review:Dictionary={},allow_diversion:=false)->String:
 	if w.sandbox:return "Sandbox has no delivery requirements"
 	if id not in w.works.sites or w.works.sites[id].kind not in ["hearth","depot"]:return "Use Hearth or a depot"
 	var quote:=handover(w,id)
 	if not quote.near:return "Move closer to the handover desk"
 	var offer:Dictionary=shipment(w,id,review.get("exclude",[]),review.get("limits",{}))
 	if not review.is_empty() and review!=offer:return "Stock changed · Review again"
+	if offer.diversions and (not allow_diversion or not review):return "Review the queued parts before diverting them"
 	var giving:Dictionary=offer.receipt.paid
 	var sources:=[]
 	for source in w.works.sources(quote.site.pos):

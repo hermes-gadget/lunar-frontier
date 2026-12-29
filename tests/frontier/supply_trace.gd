@@ -63,6 +63,25 @@ func shared_and_dedicated()->void:
 	n.links[11].enabled=false
 	verify(not Budget._forecast(n,[shared,dedicated]),"An already stranded buyer cannot reserve an unrelated surplus")
 
+func promoted_inputs()->void:
+	var n:=FacNet.new()
+	n.add(1,"depot",Vector3.ZERO,0.)
+	n.add(2,"assembler",Vector3.RIGHT*12.,0.)
+	n.add(3,"tracking",Vector3.FORWARD*12.,0.)
+	verify(n.wire(4,"belt",1,2,"clean_water")=="" and n.wire(5,"power",3,2)=="","Meter the active order and hold the water feed")
+	verify(n.enqueue_list(2,{"life_kit":3,"medical":1},8,true)=="","Three kits followed by medical supplies")
+	n.deposit(1,"clean_water",2)
+	for part in ["filter","seal","clean_water"]:n.deposit(2,part,1)
+	n.step(.5)
+	verify(n.machines[2].batch.get("clean_water")==1 and n.move_order(2,2)=="" and n.machines[2].run_next==2,"Promote medicine after a paid kit")
+	var before:=n.snapshot()
+	var both:=[{"id":1,"parts":{"clean_water":2}}]
+	var risk:=Budget.diversions(n,both)
+	verify(risk.size()==2 and risk[0].order==2 and risk[0].recipe=="medical" and risk[0].units==1 and risk[1].order==1 and risk[1].units==1,"Exclude the paid cycle and the pre-existing shortfall")
+	var single:=Budget.diversions(n,[{"id":1,"parts":{"clean_water":1}}])
+	verify(single.size()==1 and single[0].recipe=="life_kit" and single[0].order==1,"The retained unit feeds the promoted job, not the original queue head")
+	verify(n.snapshot()==before and n.restore(bytes_to_var(var_to_bytes(before))) and Budget.diversions(n,both)==risk,"Stable jobs and exact prices across reload")
+
 func cryogen_backlog()->void:
 	var n:=FacNet.new()
 	n.add(1,"electrolyser",Vector3.ZERO,0.)
@@ -195,6 +214,7 @@ func exercise()->void:
 	loops()
 	shared_depot()
 	shared_and_dedicated()
+	promoted_inputs()
 	cryogen_backlog()
 	if "--blocked" in OS.get_cmdline_user_args() and await join_campaign():
 		await close_leg(await in_yard(),false)

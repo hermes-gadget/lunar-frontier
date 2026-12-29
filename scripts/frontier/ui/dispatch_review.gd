@@ -3,11 +3,27 @@ extends RefCounted
 const Sheet:=preload("res://scripts/frontier/ui/work_order.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 
+static func _short(w:Node,job:Dictionary)->String:
+	return "%d × %s for %s"%[job.units,w.item(job.item),w.net.recipes[job.recipe].name]
+
 static func populate(b)->void:
 	var q:Dictionary=b.context.offer
-	b.heading("Review shipment",b.w.career.name_for(),[],false)
+	var deciding:bool=b.context.get("divert",false)
+	b.heading("Queued supplies" if deciding else "Review shipment",b.w.career.name_for(),[],false)
 	b.capacity=6
-	b.row("send","Deliver goods",b.w.goods(q.receipt.paid),"","Confirm")
+	if deciding:
+		b.row("keep","Keep parts for the queue","Change quantities or exclude a source","","Back")
+		b.row("divert","Deliver anyway","The jobs below will be short of parts","","Divert")
+		for i in q.diversions.size():
+			var job:Dictionary=q.diversions[i]
+			var site:String=b.w.works.site_name(job.destination)
+			b.row("job/"+str(i),_short(b.w,job),"%s %03d   ·   Order %d"%[site,job.destination,job.order],"","")
+		return
+	if q.diversions:
+		var note:=_short(b.w,q.diversions[0])
+		if q.diversions.size()>1:note+="   +%d more"%(q.diversions.size()-1)
+		b.row("send","Would divert queued parts",note,"","Review")
+	else:b.row("send","Deliver goods",b.w.goods(q.receipt.paid),"","Confirm")
 	for k in q.due:
 		b.row("units/"+k,b.w.item(k),"%d available"%q.available.get(k,0),"","Set maximum","","%d / %d"%[q.receipt.paid.get(k,0),q.due[k]])
 	for source in q.all:
@@ -21,6 +37,7 @@ static func populate(b)->void:
 	b.row("refresh","Refresh stock","Recheck nearby sources and all amounts","","Refresh")
 
 static func adjust(b,key:String,direction:int)->void:
+	if b.context.get("divert",false):return
 	var q:Dictionary=b.context.offer
 	var limits:Dictionary=q.limits.duplicate()
 	var k:=key.trim_prefix("units/")
@@ -30,21 +47,43 @@ static func adjust(b,key:String,direction:int)->void:
 	b.context.offer=b.w.career.shipment(b.w,q.id,q.exclude,limits)
 	b.rebuild()
 
+static func _changed(b,q:Dictionary,live:Dictionary)->void:
+	if b.context.get("divert",false):b.back()
+	# Allow a new warning to appear, but never silently change the price,
+	# quantities or paying sources beneath a confirmation.
+	if live.receipt==q.receipt and live.near:
+		b.context.offer=live
+		b.rebuild()
+		b.tip("Queued work changed · Check the shipment again")
+	else:b.tip("Stock changed · Refresh stock to review new amounts" if live.near else "Move closer to the handover desk")
+
 static func run(b,key:String)->void:
 	var w:Node=b.w
 	var q:Dictionary=b.context.offer
+	var deciding:bool=b.context.get("divert",false)
 	if q.era!=w.career.era or q.contract!=w.career.contract:
+		if deciding:b.back()
 		b.back()
 		b.tip("Order changed. Open the new shipment.")
 		return
-	if key=="send":
+	if deciding and key!="divert":
+		if key=="keep":b.back()
+		return
+	if key=="divert" and not deciding:return
+	if key in ["send","divert"]:
 		if q.receipt.paid.is_empty():
 			b.tip("Select goods to deliver")
 			return
-		var result:String=w.career.deliver(w,q.id,q)
-		if result.begins_with("Stock changed") or result.begins_with("Move closer"):
-			b.tip(result)
+		if not deciding and q.diversions:
+			var live:Dictionary=w.career.shipment(w,q.id,q.exclude,q.limits)
+			if live!=q:_changed(b,q,live)
+			else:b.child("handover",{"offer":q,"divert":true})
 			return
+		var result:String=w.career.deliver(w,q.id,q,deciding)
+		if result.begins_with("Stock changed") or result.begins_with("Move closer"):
+			_changed(b,q,w.career.shipment(w,q.id,q.exclude,q.limits))
+			return
+		if deciding:b.back()
 		b.back()
 		if b.page=="orders" and q.era!=w.career.era:b.change_tab(-b.tab)
 		b.tip(result)
@@ -57,6 +96,7 @@ static func run(b,key:String)->void:
 		var id:=int(key.get_slice("/",1))
 		if id in exclude:exclude.erase(id)
 		else:exclude.append(id)
+	elif key!="refresh":return
 	b.context.offer=w.career.shipment(w,q.id,exclude,q.limits if key!="refresh" else {})
 	b.rebuild()
 
@@ -68,8 +108,8 @@ static func draw(b)->void:
 	var col:=size.x*.65
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.01,.015,.02,.7))
 	b.draw_rect(r,Sheet.DESK)
-	b.copy(p,"Review shipment",41,Sheet.PAPER,b.strong)
-	b.copy(p+Vector2(410,0),b.w.works.site_name(q.id),26,Sheet.MINT)
+	b.copy(p,b.title,41,Sheet.PAPER,b.strong)
+	D.fit(b,p+Vector2(410,0),b.w.works.site_name(q.id),26,size.x-675.,Sheet.MINT)
 	Sheet.button(b,Rect2(r.end.x-196.,p.y-28.,174.,56.),"back","Back")
 	p.y+=58.
 	var pitch:=(size.y-215.)/6.
@@ -85,16 +125,17 @@ static func draw(b)->void:
 		if b.hovered==id:b.draw_rect(target,Sheet.PAPER,false,2.)
 		if on:b.draw_rect(Rect2(target.position,Vector2(6.,target.size.y)),Sheet.SIGNAL)
 		var item:bool=e.id.begins_with("units/")
-		var text_w:=width-340.
+		var text_w:=width-(340. if item else 246. if e.verb!="" else 50.)
 		b.area(Rect2(target.position,Vector2(width-300. if item else width,target.size.y)),id,i)
-		D.fit(b,Vector2(p.x+25.,y-17.),e.name,29,text_w,b.PAPER,b.strong)
+		var warned:bool=e.id=="divert" or (e.id=="send" and not q.diversions.is_empty())
+		D.fit(b,Vector2(p.x+25.,y-17.),e.name,29,text_w,Sheet.SIGNAL if warned else b.PAPER,b.strong)
 		D.fit(b,Vector2(p.x+25.,y+20.),e.note,22,text_w,b.TEXT)
 		if item:
 			for signum in [-1,1]:
 				var x:float=target.end.x-151.+signum*110.
 				Sheet.button(b,Rect2(x-30.,y-32.,60.,64.),("less/" if signum<0 else "more/")+e.id,"−" if signum<0 else "+")
 			b.copy(Vector2(target.end.x-151.,y),e.readout,27,Sheet.PAPER,b.strong,.5)
-		else:
+		elif e.verb!="":
 			var tag:=Rect2(target.end.x-202.,y-30.,180.,60.)
 			b.draw_rect(tag,Sheet.SIGNAL if on else Color("3c545a"))
 			b.copy(tag.get_center(),e.verb,24,Sheet.INK if on else Sheet.PAPER,b.strong,.5)
@@ -109,4 +150,5 @@ static func draw(b)->void:
 		b.paragraph(at+Vector2(0,50),section[1],26,limit,Sheet.INK,b.strong,1.25)
 		at.y+=paper.size.y/3.
 	var help:="↑ ↓   Select      ← →   Quantity      Enter   Use selected action" if not b.inputs.pad else "D-pad   Select / Quantity      A   Use selected action"
+	if b.context.get("divert",false):help="Back keeps queued parts. Select Divert to use them for this shipment."
 	D.fit(b,Vector2(p.x,r.end.y-49.),b.message if b.message!="" else help,25,size.x-80.,Sheet.MINT)

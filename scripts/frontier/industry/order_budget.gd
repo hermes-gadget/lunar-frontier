@@ -154,3 +154,25 @@ static func _forecast(net,lines:Array)->Dictionary:
 		var exposed:Dictionary=risks[key].exposed
 		return {"item":key,"units":risks[key].reserved.free,"destination":exposed.keys().front(),"orders":exposed.size()}
 	return {}
+
+static func diversions(net,lines:Array)->Array:
+	# Attribute only the newly uncovered units, in actual queue order.
+	# Including the job ID invalidates an approval if a job is replaced
+	# by another run of the very same recipe while the review is open.
+	var risks:=_risks(net,lines,false)
+	var warnings:=[]
+	for key in risks:
+		var risk:Dictionary=risks[key]
+		for id:int in risk.exposed:
+			var breakdown:={}
+			var bill:Dictionary=net._queue_cost(net.machines[id],{},breakdown)
+			var diverted:int=risk.exposed[id]
+			var covered:int=bill[key]-risk.short[id]-diverted
+			for job:Dictionary in breakdown[key]:
+				var units:=mini(diverted,maxi(0,job.units-covered))
+				covered=maxi(0,covered-job.units)
+				if not units:continue
+				warnings.append({"destination":id,"order":job.order,"recipe":job.recipe,"item":key,"units":units})
+				diverted-=units
+				if not diverted:break
+	return warnings

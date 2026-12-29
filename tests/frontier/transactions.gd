@@ -238,6 +238,194 @@ func receipts(desk:Dictionary,second:Dictionary)->void:
 	w.career.deliver(w,desk.id)
 	verify(w.career.outstanding().is_empty() and second.stock.shield==1 and w.career.deliveries==w.career.demand(),"Exactly one finished order")
 
+func _delivery_target(b,id:String)->Dictionary:
+	b.queue_redraw()
+	await process_frame
+	await process_frame
+	var screen:=Rect2(Vector2.ZERO,b.span).grow(1.)
+	var clipped:bool=b.cap_texts.any(func(t):return t.x<0. or t.x+t.w>screen.end.x or t.y>screen.end.y or t.s.ends_with("…"))
+	verify(not clipped and b.cap_texts.any(func(t):return t.s.contains("Life-support kit")),"Draw the warning uncut · "+id)
+	var target:Dictionary={}
+	for area in b.areas:
+		if area.id==id:target=area
+		if not screen.encloses(area.rect):verify(false,"Offscreen shipment control · "+area.id)
+	verify(not target.is_empty() and b.hit(target.rect.get_center()).id==id,"Visible, reachable shipment action · "+id)
+	return target
+
+func _delivery_input(b)->void:
+	var loop:=RenderingServer.render_loop_enabled
+	var scale:float=b.interface_scale
+	var rendering:=root.disable_3d
+	var window:=root.size
+	var canvas:=root.content_scale_size
+	var mode:=root.content_scale_mode
+	var ticks:bool=w.is_physics_processing()
+	w.set_physics_process(false)
+	root.disable_3d=true
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	RenderingServer.render_loop_enabled=true
+	b.capturing=true
+	var enter:=InputEventKey.new()
+	enter.keycode=KEY_ENTER
+	enter.pressed=true
+	var gamepad:=InputEventJoypadButton.new()
+	gamepad.button_index=JOY_BUTTON_A
+	gamepad.pressed=true
+	for size in [Vector2i(960,540),Vector2i(1920,1080)]:
+		root.content_scale_size=size
+		root.size=size
+		for zoom in [1.,1.25]:
+			b.interface_scale=zoom
+			var review:=await _delivery_target(b,"row/send")
+			if not review:break
+			var click:=InputEventMouseButton.new()
+			click.pressed=true
+			click.button_index=MOUSE_BUTTON_LEFT
+			click.position=review.rect.get_center()*b.units
+			b.feed(click if zoom==1. else enter if size.x==960 else gamepad)
+			verify(b.current().get("id")=="keep" and not w.career.deliveries,"Mouse, keyboard or pad always opens on Keep")
+			var confirm:=await _delivery_target(b,"row/divert")
+			verify(b.cap_texts.any(func(t):return t.s.contains("Precision cell") and t.s.contains("Order 1")),"Identify the threatened cell and job")
+			if not confirm:break
+			print("HANDOVER ",b.size," × ",zoom," · ",b.cap_texts.size()," labels · ",b.areas.size()," controls")
+			b.feed(gamepad if zoom>1. else enter)
+			verify(b.current().get("id")=="send" and not w.career.deliveries,"Repeated confirmation keeps the parts")
+	b.capturing=false
+	b.interface_scale=scale
+	root.size=window
+	root.content_scale_mode=mode
+	root.content_scale_size=canvas
+	root.disable_3d=rendering
+	RenderingServer.render_loop_enabled=loop
+	w.set_physics_process(ticks)
+
+func _shipment_jobs()->void:
+	at(42.,15.)
+	w.sandbox=true
+	var desk:int=w.next_id
+	var cell:=desk+1
+	var sites:=[piece("depot"),piece("assembler",Vector3.RIGHT*12.),piece("tracking",Vector3.FORWARD*10.),piece("depot",Vector3.LEFT*12.)]
+	var links:=[{"kind":"belt","a":0,"b":1,"tier":1,"filter":"clean_water","via":[]}]
+	for i in 2:links.append({"kind":"power","a":2,"b":i,"tier":1,"filter":"","via":[]})
+	var setup:Dictionary=works.proposal(sites,0,links)
+	if not verify(setup.error=="","Water and Air · "+setup.error):return
+	w.pilot.cargo=setup.cost.duplicate()
+	if not verify(works.place(sites,0,links)=="","Install the depot, cell and supply"):return
+	w.sandbox=false
+	w.career.era=3
+	w.career.deliveries.clear()
+	w.actor.position=works.sites[desk].pos+Vector3.BACK*6.
+	var n=w.net
+	var source:Dictionary=n.machines[desk]
+	var job:Dictionary=n.machines[cell]
+	source.enabled=false
+	verify(n.enqueue(cell,"life_kit",1,3)=="" and n.deposit(cell,"filter",1)==1 and n.deposit(cell,"seal",1)==1,"Queue the registered life-support recipe")
+	verify(n.deposit(desk,"clean_water",1)==1,"Only one unit of clean water")
+	n.step(1.)
+	verify(job.powered and not source.powered and n.links[desk+4].enabled,"Open breaker leaves the belt connected")
+	var b=w.book
+	var before:=current()
+	b.review_delivery(desk)
+	var q:Dictionary=b.context.offer
+	print("WATER ",q.receipt," · risks ",q.get("diversions",[]))
+	verify(q.receipt.paid=={"clean_water":1} and q.missing=={"clean_water":5,"oxygen_pack":3},"Offer all payable water, keep outstanding totals")
+	verify(q.get("diversions",[]).size()==1 and b.current().note.contains("Life-support kit"),"Name the job losing its input before spending")
+	await _delivery_input(b)
+	b.accept("row/send")
+	print("WATER first activation · received ",w.career.deliveries," · held ",source.stock)
+	if not verify(b.visible and b.current().get("id")=="keep" and not w.career.deliveries and current()==before,"First activation spends nothing and defaults to keeping queued stock"):return
+	b.back()
+	verify(b.page=="handover" and b.context.offer==q and current()==before,"Back returns to the same review, unpaid")
+	b.close()
+	verify(not w.career.deliver(w,desk,q).begins_with("Received") and current()==before,"Ordinary confirmation cannot authorize a diversion")
+	verify(not w.career.deliver(w,desk).begins_with("Received") and current()==before,"No unreviewed diversion")
+	var excepted:Dictionary=w.career.shipment(w,desk,[desk])
+	verify(not excepted.receipt.paid and not excepted.diversions and current()==before,"Excluding the depot removes the risk and spends nothing")
+	w.pilot.cargo={"clean_water":2}
+	var from_pack:Dictionary=w.career.shipment(w,desk,[desk],{"clean_water":99})
+	verify(not from_pack.diversions and from_pack.receipt.lines==[{"id":1,"parts":{"clean_water":2}}],"Never debit the excluded source even with an excessive limit")
+	w.pilot.cargo={}
+	n.deposit(desk,"clean_water",1)
+	var limited:Dictionary=w.career.shipment(w,desk,[],{"clean_water":1})
+	verify(not limited.diversions and limited.receipt.paid=={"clean_water":1},"Taking the spare unit leaves the kit funded")
+	n.deposit(desk,"clean_water",5)
+	var full:Dictionary=w.career.shipment(w,desk)
+	verify(not full.diversions and full.receipt.paid=={"clean_water":6},"The default caps at six, leaving one for the kit")
+	n.withdraw(desk,"clean_water",6)
+	verify(n.cancel_order(cell,0)=="","Remove the job during review")
+	b.review_delivery(desk)
+	verify(not b.context.offer.diversions,"No diversion for an empty queue")
+	verify(n.enqueue(cell,"life_kit",1,3)=="","Same physical stock, new demand")
+	before=current()
+	b.accept("row/send")
+	verify(b.visible and b.current().get("id")=="send" and b.context.offer.diversions and not w.career.deliveries and before==current(),"Stale safe review reveals the new job without spending")
+	b.accept("row/send")
+	if not verify(b.current().get("id")=="keep","Check the refreshed warning"):return
+	n.deposit(desk,"clean_water",1)
+	b.move_focus(Vector2i.DOWN)
+	b.accept("row/divert")
+	verify(source.stock.clean_water==2 and not w.career.deliveries and b.context.offer.receipt.paid=={"clean_water":1},"A late arrival cannot increase the reviewed debit")
+	n.withdraw(desk,"clean_water",1)
+	b.accept("row/send")
+	verify(n.cancel_order(cell,0)=="" and n.enqueue(cell,"life_kit",1,3)=="","Replace the threatened job with an identical new order")
+	before=current()
+	b.move_focus(Vector2i.DOWN)
+	b.accept("row/divert")
+	if not verify(b.visible and b.current().get("id")=="send" and before==current(),"A replacement job needs a fresh decision"):return
+	b.accept("row/send")
+	b.move_focus(Vector2i.DOWN)
+	b.accept("row/divert")
+	verify(not b.visible and not source.stock and w.career.deliveries=={"clean_water":1},"Explicit diversion spends the single unit exactly once")
+	source.enabled=true
+	n.step(24.)
+	verify(n.queue_missing(cell)=={"clean_water":1} and not job.batch and not job.made,"Power restored, the advised shortage is real")
+	print("WATER explicit diversion · received ",w.career.deliveries," · cell needs ",n.queue_missing(cell))
+	var other:int=desk+3
+	n.deposit(desk,"clean_water",1)
+	n.deposit(other,"clean_water",2)
+	w.pilot.cargo={"clean_water":1}
+	b.review_delivery(desk)
+	for id in [desk,1]:
+		var key:="use/"+str(id)
+		var index:int=b.rows.find_custom(func(row):return row.id==key)
+		if not verify(index>=0,"Find the reviewed source · "+key):return
+		b.choose(index)
+		b.accept("row/"+key)
+	b.accept("less/units/clean_water")
+	q=b.context.offer
+	verify(not q.diversions and q.receipt.lines==[{"id":other,"parts":{"clean_water":1}}],"Keep a unit in each excluded hold and lower the remaining payment")
+	b.choose(0)
+	b.accept("row/send")
+	verify(w.career.deliveries=={"clean_water":2} and n.machines[other].stock=={"clean_water":1} and source.stock==w.pilot.cargo and source.stock=={"clean_water":1},"A safe partial shipment consumes only the reviewed source")
+	n.step(45.)
+	verify(job.made=={"life_kit":1} and not source.stock,"The protected unit reaches the queue and makes exactly one kit")
+	_orbital_order(desk,cell)
+
+func _orbital_order(desk:int,cell:int)->void:
+	# The third post-Mars contract wants the service module needed to
+	# build a tanker. The contract must not consume the module quietly.
+	var n=w.net
+	w.career.era=9
+	w.career.surface_slot=2
+	w.career.contract=2
+	w.career.deliveries.clear()
+	n.links[desk+4].filter="service"
+	verify(n.enqueue(cell,"tanker",1,8)=="" and n.deposit(cell,"tank",2)==2 and n.deposit(cell,"launch_core",1)==1,"Queue another flight set")
+	verify(n.deposit(desk,"service",1)==1,"One orbital service module")
+	var before:=current()
+	var local:Dictionary=works.workshop_stock(foundation)
+	var needs:Dictionary=works.target_items({"shipment":9})
+	var bill:Dictionary=works.Forecast.plan(w,local,{"shipment":9},needs)
+	var offer:Dictionary=w.career.shipment(w,desk)
+	verify(needs=={"service":1,"guidance":2} and bill.tree.service.required==1 and local.committed.get("service")==1,"Plan a second service module for the contract")
+	verify(offer.diversions.size()==1 and offer.diversions[0].recipe=="tanker" and current()==before,"Pricing a post-Mars shipment protects the tanker queue")
+	n.deposit(desk,"service",1)
+	offer=w.career.shipment(w,desk)
+	verify(not offer.diversions and w.career.deliver(w,desk,offer).begins_with("Received"),"A second module permits a safe partial delivery")
+	n.step(80.)
+	verify(n.machines[cell].made.get("tanker")==1 and not n.machines[desk].stock and w.career.outstanding()=={"guidance":2},"One module shipped, one installed, one completed flight set")
+	print("ORBITAL service modules · received ",w.career.deliveries," · tankers made ",n.machines[cell].made.get("tanker",0))
+
 func exercise():
 	await cold()
 	seed(48211)
@@ -250,4 +438,5 @@ func exercise():
 	lines()
 	storey()
 	remote_site()
+	await _shipment_jobs()
 	finish()
