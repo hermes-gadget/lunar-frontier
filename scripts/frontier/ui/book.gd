@@ -492,7 +492,9 @@ func change_tab(direction:int)->void:
 		context.n=1
 		context.erase("clear_list")
 		query=""
-	if page=="orders" and not current().is_empty():_order_tabs[tab]={"id":current().id,"top":top}
+	if page=="orders" and not current().is_empty():
+		# Goals such as delivery reuse IDs. Only restore within this era.
+		_order_tabs[tab]={"id":current().id,"top":top,"era":w.career.era}
 	super.change_tab(direction)
 	if page=="orders":
 		detail_focus=-1
@@ -500,7 +502,7 @@ func change_tab(direction:int)->void:
 		context.erase("oc_page")
 		var want=_order_tabs.get(tab,{})
 		var found:=-1
-		if want is Dictionary and not want.is_empty():
+		if want is Dictionary and want.get("era",-1)==w.career.era:
 			for i in rows.size():
 				if rows[i].id==str(want.get("id","")):
 					found=i

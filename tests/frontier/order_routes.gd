@@ -93,6 +93,26 @@ func check_pad(era:int)->void:
 		await tap(KEY_ESCAPE)
 		verify(b.page=="orders" and b.tab==1,"Back restores the flight tab")
 
+func check_promotion()->void:
+	var b=w.book
+	b.close()
+	w.career.era=2
+	w.career.refresh(w)
+	b.open("orders")
+	for i in b.rows.size():
+		if b.rows[i].id=="goal/delivery":b.choose(i);break
+	if not verify(b.current().id=="goal/delivery","Inspect the Heavy Industry shipment"):return
+	b.accept("apply")
+	verify(b.tab==1,"Shipment button leads to the shipment tab")
+	b.change_tab(-1)
+	verify(b.current().id=="goal/delivery","A return within the era restores the same row")
+	b.accept("apply")
+	w.career.era=3
+	w.career.refresh(w)
+	b.change_tab(-b.tab)
+	verify(b.current().id=="mine/ice","A new era starts on its first open order, not the reused shipment ID")
+	b.close()
+
 func exercise():
 	RenderingServer.render_loop_enabled=false
 	await cold()
@@ -104,6 +124,7 @@ func exercise():
 	b.interface_scale=1. if "--standard" in OS.get_cmdline_user_args() else 1.25
 	var stock:Dictionary=w.pilot.cargo.duplicate()
 	await check_controls()
+	check_promotion()
 	await check_build(1,"make/press","press",7)
 	await check_build(2,"make/smelter","smelter",3)
 	await check_build(6,"make/hydrogen_liquid","cold",4)

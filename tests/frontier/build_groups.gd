@@ -52,7 +52,11 @@ func check_groups(compact:bool)->void:
 			verify(next=="" and ids.size()==b.tabs.size(),"All groups fit on the large view")
 			break
 		if not verify(not ids.is_empty() and next.begins_with("tab/"),"Compact rail has a labelled page target"):return
-		verify(not label("%d–%d of %d"%[ids[0]+1,ids[-1]+1,b.tabs.size()]).is_empty(),"Range matches the visible groups")
+		var expect:="%d–%d of %d"%[ids[0]+1,ids[-1]+1,b.tabs.size()]
+		var range_label:=label(expect)
+		if verify(not range_label.is_empty(),"Range matches the visible groups   "+expect):
+			verify(range_label.px*scale>=11.99,"Range remains legible   "+expect)
+			verify(range_label.x+range_label.w<=find_box("prev_tab").position.x-2.,"Range clears the previous group button")
 		var page_box:=find_box(next)
 		verify(page_box.position.y>=last.end.y and page_box.size.y*scale>=34.99,"Page control clears the group list")
 		if not await click(next):return

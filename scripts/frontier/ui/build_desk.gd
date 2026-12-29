@@ -160,10 +160,12 @@ static func _rail(b,r:Rect2)->void:
 	if paged:height=minf(40./scale,available/(page_size+1)-row_gap)
 	var top:=r.position+Vector2(0.,30.)
 	var heading:="%d–%d of %d"%[first+1,end,count] if paged else "Groups"
-	D.fit(b,top,heading,24,r.size.x-128.,D.SILVER)
+	# The last page can have two double-digit group numbers. Preserve a
+	# readable full range and separate 26 px hit areas even at 960 × 540.
+	D.fit(b,top,heading,24,r.size.x-112.,D.SILVER,D.TITLE)
 	for i in 2:
 		var id:="prev_tab" if i==0 else "next_tab"
-		var tile:=Rect2(r.end.x-122.+62.*i,r.position.y,60.,60.)
+		var tile:=Rect2(r.end.x-108.+56.*i,r.position.y,52.,60.)
 		b.area(tile,id)
 		if b.hovered==id:b.draw_rect(tile,D.STEEL)
 		var key:=("LB" if i==0 else "RB") if b.inputs.pad else ("Q" if i==0 else "E")
