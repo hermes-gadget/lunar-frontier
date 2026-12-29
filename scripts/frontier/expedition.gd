@@ -847,6 +847,7 @@ func _survey()->void:
 		if geo.covers_ray(camera.position,d.pos+Vector3.UP*.48,.32):continue
 		distance=dist
 		_resource=d
+	var outside_lock:=false
 	for p in hab.near(feet,16.):
 		if p.kind not in ["hearth","airlock","gate","lift","shaft"]:continue
 		var local:=hab.turn(feet-p.pos,-p.yaw)
@@ -859,6 +860,7 @@ func _survey()->void:
 			if p.kind=="hearth":local.z+=6.8
 			if absf(local.x)<2.15 and absf(local.z)<8.4 and absf(local.y)<2.3:
 				if local.z>1.8 and (local.z>4.1 or sight.dot(feet.direction_to(hab.entry(p.id)))<.15):continue
+				outside_lock=local.z< -1.85
 				_dock=p.id
 				break
 		elif _target==p.id:_dock=p.id
@@ -879,6 +881,11 @@ func _survey()->void:
 				detail=_approach_bearing("Ramp",works.site_pin(_dock).pos)
 			elif control.get("approach",false):
 				detail=_approach_bearing("Airlock",hab.lock_center(_dock))
+			elif outside_lock and control.enabled:
+				# The ramp switch works even when the door is behind you.
+				var chamber:Vector3=hab.lock_center(_dock)
+				if sight.dot(feet.direction_to(chamber))<.7:
+					detail=_approach_bearing("Airlock",chamber)
 			if not control.get("ramp",false) and is_same(pilot.pin.get("id"),_dock) and (pilot.pin.get("return",false) or pilot.pin.get("name")=="Hearth · airlock"):pilot.pin={}
 		else:prompt=controls.hint("use")+"   "+hab.hint(_dock,feet)
 		_target=_dock

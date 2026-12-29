@@ -110,6 +110,19 @@ func prove()->bool:
 	if not await mount():return false
 	await tap(KEY_E)
 	await wait(665)
+	# Approaching backwards is common after working at the ramp console.
+	# Keep the use key live even when the door is behind the player.
+	var chamber:Vector3=w.hab.lock_center(home)
+	await face(w.actor.position+(w.actor.position-chamber)+Vector3.UP)
+	await wait(6)
+	verify(w._dock==home and "Open outer hatch" in w.prompt and "Turn around" in w.detail,"Call out the hatch behind the player from the foot of the ramp")
+	await face(chamber+Vector3.UP)
+	await wait(6)
+	verify("Open outer hatch" in w.prompt and "Lock pressure" in w.detail,"Restore the pressure and inspection legend when facing the hatch")
+	await face(w.actor.position+(w.actor.position-chamber)+Vector3.UP)
+	await tap(KEY_E)
+	await wait(75)
+	verify(w.hab.state[home].outer>.99 and "Turn around" in w.detail,"Use the hatch from the ramp without having to aim at the door")
 	w.actor.warp(Vector3(132.,.75,-24.),0.,0.)
 	await wait(80)
 	verify(route.safe and not route.manual and route.id==home and route.point==w.works.site_pin(home).pos,"Direct walk to a usable lock")
