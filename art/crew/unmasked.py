@@ -43,16 +43,17 @@ def paint(name, index, measure):
 
     # Under-plane of the nose, alar crease, cheek hollow and pad of the chin.
     fold = r - (17*nasal + .374*(1645 - y) - .003*(1632 - y)**2)
-    brush((-17, -12, -9), stamp(x, y-1643, 17*nasal, 5.1))
+    brush((-7, -5, -4), stamp(x, y-1644, 14*nasal, 4.2))
     # The nostril is a recessed curved shadow under the ala, not a
     # separate dark mesh jutting out from the cheek.
     wing = r / nasal - 8.7
-    brush((-51, -36, -28), stamp(wing, y-1646.5-.24*wing, 3.7, 1.53))
-    brush((-23, -17, -14), stamp(wing, y-1646.7-.24*wing, 2.8, .76))
-    brush((-20, -15, -13), stamp(r-14*nasal, y-1648, 2.6, 4.3))
+    brush((-45, -31, -23), stamp(wing, y-1646.5-.24*wing+.074*wing**2, 3.4, 1.39))
+    brush((-22, -16, -12), stamp(wing, y-1646.7-.24*wing+.074*wing**2, 2.5, .76))
+    brush((-13, -10, -9), stamp(r-14*nasal, y-1648, 2.6, 4.3))
     brush((-10, -11, -8), stamp(fold, y-1630, 2.8, 15.4))
     brush((5, -3, -3), stamp(fold-6, y-1635, 8, 16))
-    brush((-9, -8, -8), stamp(x, y-1632, 3.2, 7))
+    brush((-6, -5, -5), stamp(x, y-1632, 3.2, 7))
+    brush((6, 5, 3), stamp(r-4.7, y-1631, 2.8, 10))
     brush((-16, -13, -10), stamp(x, y-1605, 17, 3.8))
     brush((7, 4, 2), stamp(x, y-1594, 18, 8))
     brush((-32, -23, -19), np.clip((r-48)/31, 0, 1))
@@ -85,7 +86,9 @@ def paint(name, index, measure):
     n = np.stack((-.18*dx,.18*dy,np.ones_like(dx)),axis=-1)
     n /= np.linalg.norm(n,axis=-1,keepdims=True)
     n = (n+1)*127.5
-    mix = np.clip((y[:TILE]-1647.)/24.,0,1)[...,None]
+    # The source pigment includes the pressure mask's broad contact shadow
+    # 36 mm below the eyes. Fade back to that palette above the gasket.
+    mix = np.clip((y[:TILE]-measure["z"]+39.)/24.,0,1)[...,None]
     mix = mix*mix*(3.-2.*mix)
     c[:TILE] += mix*(np.asarray(face)-c[:TILE])
     n[:TILE] += mix*(np.asarray(relief)-n[:TILE])

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Continue the original skinned, UV-mapped Traverse portrait below the edge
 ## of its respirator. A single continuous surface keeps the cheeks smooth
-## across the seam. Cornea, eyelids, brows and all blink weights stay intact.
+## across the seam. Cornea and eyelids retain shared landmarks and original blink weights.
 const NAMES:=["Inez","Sam","Noor"]
 # Matches art/crew/unmasked.py (millimetres in bind space).
 const SPAN:=[25.8,28.2,24.1]
@@ -26,6 +26,10 @@ func fit(rig:Skeleton3D,slot:int)->void:
 			# The short hood fringe is entirely replaced on the pressure
 			# deck. Its strands formerly crossed the unmasked forehead.
 			if mat.resource_name.ends_with("Base") or mat.resource_name.ends_with("Strand"):continue
+			if mat.resource_name in ["LF_Suit_Cornea","LF_Suit_Catchlight","LF_Suit_Lash","LF_Suit_TearLine"]:
+				var orbit:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+				for i in orbit.size():orbit[i]=_relax_lids(orbit[i]*1000.)*.001
+				arrays[Mesh.ARRAY_VERTEX]=orbit
 			if mat.resource_name=="LF_Suit_Cornea":
 				var uvs:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 				var centre:=Vector2((slot+.5)*320./1024.,1696./2048.)
@@ -54,13 +58,23 @@ func fit(rig:Skeleton3D,slot:int)->void:
 		_faces[slot]=result
 	face.mesh=_faces[slot]
 
+# Fit the same rest-space aperture to both lids, the tear line, lash roots
+# and ocular surface. Blend to zero before reaching the brow or nasal root.
+func _relax_lids(p:Vector3)->Vector3:
+	var centre:float=[30.7,32.8,31.6][_slot]
+	var height:float=[1698.2,1696.6,1699.1][_slot]
+	var amount:float=[.061,.104,.076][_slot]
+	var blend:=smoothstep(20.,11.,absf(absf(p.x)-centre))*smoothstep(14.,6.,absf(p.y-height))
+	p.y+=(height-p.y)*amount*blend
+	return p
+
 func _nose(r:float,y:float)->float:
 	var a:=r/_nasal
 	var bridge:float=[9.6,7.7,10.8][_slot]*exp(-pow(a/11.,2)-pow((y-1668.)/30.,2))
-	var tip:float=[10.6,11.5,9.7][_slot]*exp(-pow(a/11.,2)-pow((y-1655.)/10.8,2))
-	var wings:=6.1*exp(-pow((a-12.)/6.7,2)-pow((y-1650.)/6.8,2))
-	var septum:=2.9*exp(-pow(a/4.5,2)-pow((y-1646.)/6.,2))
-	var hollow:=.98*exp(-pow((a-8.5)/3.1,2)-pow((y-1646.)/2.5,2))
+	var tip:float=[9.9,10.7,9.1][_slot]*exp(-pow(a/10.2,2)-pow((y-1656.)/11.5,2))
+	var wings:=5.3*exp(-pow((a-12.1)/6.,2)-pow((y-1651.)/7.9,2))
+	var septum:=2.3*exp(-pow(a/4.,2)-pow((y-1645.)/8.,2))
+	var hollow:=.58*exp(-pow((a-8.5)/3.7,2)-pow((y-1646.)/3.5,2))
 	return bridge+tip+wings+septum-hollow
 
 func _uv(x:float,y:float)->Vector2:
@@ -70,8 +84,12 @@ func _cheek(r:float,y:float)->float:
 	var arch:float=[5.8,4.9,7.3][_slot]
 	var hollow:float=[1.4,.7,2.9][_slot]
 	var cheek:=arch*exp(-pow((r-40.)/24.,2)-pow((y-1668.)/21.,2))
+	# Carry the malar pad up to the lower orbital rim instead of leaving
+	# a trough between the original inset eye and the new cheek.
+	cheek+=4.3*exp(-pow((r-46.)/28.,2)-pow((y-1679.)/18.,2))
+	cheek+=2.7*exp(-pow(r/28.,2)-pow((y-1632.)/16.,2))
 	var fold:=r-(17.*_nasal+.374*(1645.-y)-.003*pow(1632.-y,2))
-	cheek-=1.18*exp(-pow(fold/3.8,2)-pow((y-1631.)/16.,2))
+	cheek-=.79*exp(-pow(fold/3.8,2)-pow((y-1631.)/16.,2))
 	return cheek-hollow*exp(-pow((r-47.)/18.,2)-pow((y-1618.)/23.,2))
 
 func _continue(a:Array,head:int)->void:
@@ -101,7 +119,7 @@ func _continue(a:Array,head:int)->void:
 		uv[i]=_uv(p.x,y)
 		var depth:=(114.+.13*(y-1646.))*theta+cheek+_nose(r,y)
 		if y<1715.:
-			var fade:=maxf(smoothstep(1687.,1667.,y),smoothstep(21.,10.,r)*smoothstep(1715.,1694.,y))
+			var fade:=maxf(smoothstep(1688.,1653.,y),smoothstep(21.,10.,r)*smoothstep(1715.,1694.,y))
 			p.z=lerpf(p.z,-depth,fade)
 		elif y>1730.:
 			p.z=lerpf(p.z,-(114.-(y-1730.)*.28)*theta,smoothstep(1730.,1745.,y))
@@ -113,7 +131,7 @@ func _continue(a:Array,head:int)->void:
 		# imported edge previously turned under the respirator gasket.
 		p.z=lerpf(p.z,-depth,smoothstep(68.,86.,r))
 		p.y+=8.4*smoothstep(1686.,1647.,y)
-		v[i]=p*.001
+		v[i]=_relax_lids(p)*.001
 	left.sort_custom(func(a0:int,b0:int)->bool:return v[a0].y<v[b0].y)
 	right.sort_custom(func(a0:int,b0:int)->bool:return v[a0].y<v[b0].y)
 	var columns:=edge.keys()
@@ -129,20 +147,22 @@ func _continue(a:Array,head:int)->void:
 		[1623.,80.,111.7],[1621.,79.5,112.],[1619.,79.,112.6],[1616.,78.,112.4],
 		[1615.,77.8,112.5],[1614.,77.5,112.5],[1611.,77.,112.3],[1608.,76.,111.4],
 		[1604.,74.,109.],[1600.,71.,108.],[1596.,68.,108.],[1591.,63.,107.],
-		[1586.,56.,104.],[1582.,47.,101.],[1578.,39.,96.],[1575.,30.,86.],[1572.,17.,71.]
+		[1586.,57.,104.],[1582.,50.,101.],[1578.,43.,95.],[1575.,38.,86.],[1572.,33.,73.],
+		# Carry the underside of the chin inside the moving throat.
+		[1569.,27.,55.],[1566.,21.,32.]
 	]:
 		var next:=[]
 		for key in columns:
 			var y:float=row[0]
 			var width:float=row[1]+_shape*smoothstep(1646.,1591.,y)
-			width-=4.6*exp(-pow((y-1612.)/18.,2))
+			width-=2.6*exp(-pow((y-1612.)/18.,2))
 			var t:float=key/8600.
 			var x:=t*width
 			var r:=absf(x)
 			var angle:=sqrt(maxf(.0001,1.-t*t))
 			var depth:float=row[2]*angle+_nose(r,y)
 			depth+=_cheek(r,y)
-			depth+=[3.4,5.8,4.1][_slot]*exp(-pow(r/37.,2)-pow((y-1592.)/13.,2))
+			depth+=[4.2,6.2,4.8][_slot]*exp(-pow(r/37.,2)-pow((y-1592.)/13.,2))
 			var f:float=r/SPAN[_slot]
 			var bow:float=exp(-pow((f-.27)/.24,2.))
 			var shape:=smoothstep(1.23,.48,f)
@@ -157,8 +177,9 @@ func _continue(a:Array,head:int)->void:
 				1614:roll=3.04
 				1611:roll=3.81
 				1608:roll=2.23
-			depth+=.68*roll*shape-.78*exp(-pow((f-1.)/.31,2))*crease
-			depth+=1.28*exp(-pow((r-4.)/3.6,2)-pow((y-1631.)/8.,2))
+			depth+=.74*roll*shape-.78*exp(-pow((f-1.)/.31,2))*crease
+			depth+=1.65*exp(-pow(r/22.,2)-pow((y-1621.)/10.,2))
+			depth+=1.09*exp(-pow((r-4.7)/3.6,2)-pow((y-1632.)/10.,2))
 			var level:float=y+crease*(SMILE[_slot]*minf(f*f,1.)+SLOPE[_slot]*x+.46*bow)
 			level+=(y-1615.)*(HEIGHT[_slot]-1.)*crease
 			if y<1608.:level+=6.*t*t*smoothstep(1608.,1578.,y)
@@ -229,8 +250,9 @@ func _continue(a:Array,head:int)->void:
 			avg[b]+=n[a0]+n[c]
 			avg[c]+=n[a0]+n[b]
 		for j in n.size():
-			if v[j].y<1.676:
+			if v[j].y<1.689:
 				var amount:=maxf(smoothstep(.019,.045,absf(v[j].x)),.39*smoothstep(1.641,1.657,v[j].y))
+				amount*=smoothstep(1.689,1.679,v[j].y)
 				n[j]=n[j].lerp(avg[j].normalized(),amount).normalized()
 	var tangents:=PackedFloat32Array()
 	for normal in n:

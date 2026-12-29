@@ -29,6 +29,57 @@ func verify(ok:bool,label:String)->void:
 		if failures<8:push_error(label)
 		failures+=1
 
+# Compare the production mesh to the original, unshifted respirator rim.
+# Measuring a cheek while reshaping it can pick vertices inside the face.
+func _skin_arrays(face:MeshInstance3D)->Array:
+	for j in face.mesh.get_surface_count():
+		var mat:=face.mesh.surface_get_material(j) as StandardMaterial3D
+		if mat!=null and (mat.resource_name=="LF_Suit_Complexion" or (mat.albedo_texture!=null and mat.albedo_texture.resource_path.ends_with("/unmasked.png"))):
+			return face.mesh.surface_get_arrays(j)
+	return []
+
+func _portrait(person:Rig,source:Node)->void:
+	var name_in_rig:="Face"+str(Rig.PROFILES[person.specialist][0])
+	var before:=_skin_arrays(source.find_child(name_in_rig,true,false))
+	var after:=_skin_arrays(person.skeleton.get_node(name_in_rig))
+	verify(not before.is_empty() and not after.is_empty(),name_in_rig+" complexion present")
+	if before.is_empty() or after.is_empty():return
+	var bind:PackedVector3Array=before[Mesh.ARRAY_VERTEX]
+	var fitted:PackedVector3Array=after[Mesh.ARRAY_VERTEX]
+	var bones:PackedInt32Array=after[Mesh.ARRAY_BONES]
+	var weights:PackedFloat32Array=after[Mesh.ARRAY_WEIGHTS]
+	verify(fitted.size()>bind.size(),name_in_rig+" lower face present")
+	verify(bones.slice(0,bind.size()*4)==before[Mesh.ARRAY_BONES],name_in_rig+" imported joint identities")
+	var prior:PackedFloat32Array=before[Mesh.ARRAY_WEIGHTS]
+	var error:=0.
+	for i in prior.size():error=maxf(error,absf(weights[i]-prior[i]))
+	verify(error<.00005,name_in_rig+" upper face and lid skin weights")
+	var rim:={}
+	for i in bind.size():
+		var x:=roundi(bind[i].x*100000.)
+		if not rim.has(x) or bind[i].y<bind[rim[x]].y:rim[x]=i
+	var columns:=rim.keys()
+	columns.sort()
+	verify(columns.size()>=128,name_in_rig+" cheek resolution")
+	var edges:={}
+	for j in range(1,columns.size()):
+		var p:int=rim[columns[j-1]]
+		var q:int=rim[columns[j]]
+		edges[Vector2i(mini(p,q),maxi(p,q))]=Vector3i.ZERO
+	var triangles:PackedInt32Array=after[Mesh.ARRAY_INDEX]
+	for j in range(0,triangles.size(),3):
+		for k in 3:
+			var p:=triangles[j+k]
+			var q:=triangles[j+(k+1)%3]
+			var key:=Vector2i(mini(p,q),maxi(p,q))
+			if not edges.has(key):continue
+			var old:=triangles[j+(k+2)%3]<bind.size()
+			edges[key]+=Vector3i(1 if old else 0,0 if old else 1,1 if p<q else -1)
+	var open:=0
+	for incidence in edges.values():
+		if incidence!=Vector3i(1,1,0):open+=1
+	verify(open==0,"%s needs one upper and one opposite lower face on each cheek edge (%d faulty)"%[name_in_rig,open])
+
 func _wrist(person:Rig)->void:
 	person.player.stop()
 	person.set_activity(&"inspect")
@@ -108,16 +159,19 @@ func _run()->void:
 	var watch:=Watch.new()
 	stage.add_child(watch)
 	watch.w=stage
+	var original:Node=load(Rig.ASSET).instantiate()
 	for i in 3:
 		watch._spawn(i)
 		var person:Rig=watch.models[i]
 		person.player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		person.skeleton.modifier_callback_mode_process=Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 		var rest:Rest=watch._rest[i]
+		_portrait(person,original)
 		_wrist(person)
 		for station in [["workbench","lab","workshop"],["lab"],["observatory","lab","workshop"]][i]:
 			_bench(person,rest,station)
 		_bench(person,rest,"crew_wing")
+	original.free()
 	_steps(watch)
 	stage.free()
 	print("Character checks ",checks," failures ",failures)
