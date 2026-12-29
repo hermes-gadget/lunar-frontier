@@ -40,11 +40,13 @@ func outlet()->bool:
 	kit.target=home
 	kit._wire_preview()
 	verify(kit.subtitle.contains(w.goods(cost)) and kit.problem.contains(w.goods({"cable":1})),"Fitted route bills the actual length · "+kit.problem)
-	verify(s.connect_line(line)!="" and w.net.links.is_empty(),"Reject insufficient stock before laying a line")
+	var receipt:={"id":999}
+	verify(s.connect_line(line,receipt)!="" and w.net.links.is_empty() and receipt.is_empty(),"An unpaid line has no receipt")
 	w.pilot.cargo.cable+=1
 	kit._wire_preview()
 	if not verify(kit.problem=="" and kit.subtitle.contains(w.goods(cost)),"An affordable quote clears shortage"):return false
-	if not verify(s.connect_line(kit._route)=="" and w.pilot.cargo.is_empty(),"Pay the exact endpoint estimate"):return false
+	if not verify(s.connect_line(kit._route,receipt)=="" and w.pilot.cargo.is_empty(),"Pay the exact endpoint estimate"):return false
+	verify(w.net.links.has(receipt.get("id",0)),"Only a committed route identifies the installed line")
 	kit.cancel()
 	_power_aim()
 	w.career.era=3
@@ -87,6 +89,15 @@ func _power_aim()->void:
 	kit.via.append(bend)
 	kit._wire_preview()
 	verify(not kit.problem.contains("pinned") and kit.via==[bend],"An overlong route keeps its bend and omits the invalid suggestion")
+	kit.target=bank
+	kit._wire_preview()
+	var actual:="%.1f m"%w.net.distance(w.net.path("power",home,bank,[bend]))
+	verify(actual in kit.problem and "185 m" in kit.problem,"Show both the measured span and the terminal limit")
+	verify("array" in kit.problem and "relay" not in kit.problem and "substation" not in kit.problem,"An early engineer can move generation before substations unlock")
+	w.career.era=1
+	kit._wire_preview()
+	verify("substation" in kit.problem and actual in kit.problem and kit.via==[bend],"Show the unlocked extension without discarding the route")
+	w.career.era=0
 	kit.undo_step()
 	w.pilot.cargo={"wire":1}
 	kit.target=bank

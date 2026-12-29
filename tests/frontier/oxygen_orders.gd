@@ -104,6 +104,7 @@ func _services()->void:
 	w.work.target=id
 	w.work._wire_preview()
 	verify("inlet" in w.work.problem and "station" in w.work.problem,"The cabin is the receiver, not the hose source")
+	verify(HosePrompts.link_keys(w.controls,w.work)==[[w.controls.hint("back"),"Put away"]],"An inlet does not offer Pick source")
 	var previously_inside:bool=w.actor.comfortable
 	w.actor.comfortable=true
 	w.work._wire_preview()
@@ -122,6 +123,7 @@ func _services()->void:
 	if not verify(issue=="","Install a disconnected array · "+issue):return
 	await tap(KEY_TAB)
 	verify(b.rows.any(func(e):return e.id=="line/solar" and e.verb=="Add array"),"Can still add generation if the first array is shaded or offline")
+	verify(b.rows.any(func(e):return e.id=="line/solar" and e.readout=="1 built" and "Unlinked" in e.note and "Power leads" in e.description),"Offer the lead before implying another array is needed")
 	if not await _activate("row/line/solar"):return
 	verify(b.page=="build" and b.current().id=="solar","Return to the power estimate and site preview")
 	b.close()
@@ -167,6 +169,27 @@ func _services()->void:
 	verify(w.survival.station==station and w.pilot.reserve>=22. and w.pilot.health>0.,"First dispatch after reload supplies oxygen before health loss")
 	await _service_readings(id,station)
 
+func _hose_feedback(home:int,station:int,expected:String)->void:
+	var kit=w.work
+	var stock:Dictionary=w.pilot.cargo.duplicate(true)
+	var count:int=w.net.links.size()
+	kit.select("link","pipe")
+	kit.target=home
+	kit._wire_preview()
+	verify("Hose linked" in kit.title and kit.port_label(station) in kit.title and kit.port_label(home) in kit.title,"The installed hose identifies the physical terminals")
+	verify(kit.problem=="" and expected in kit.subtitle,"Show the live hose state · "+expected)
+	verify(HosePrompts.link_keys(w.controls,kit)==[[w.controls.hint("back"),"Put away"]],"Stow after connecting instead of retracing the line")
+	kit.start=station
+	kit._wire_preview()
+	verify(kit.problem=="" and expected in kit.subtitle and not kit.can_add_support(),"An existing pair is not a support or a failed build")
+	verify(HosePrompts.link_keys(w.controls,kit)==[[w.controls.hint("back"),"Clear source"]],"Leave the existing hose with the current binding")
+	kit.undo_step()
+	kit.target=station
+	kit._wire_preview()
+	verify(HosePrompts.link_keys(w.controls,kit)[0][1]=="Pick source","The station can still feed another home")
+	kit.cancel()
+	verify(stock==w.pilot.cargo and count==w.net.links.size(),"Checking a link never charges another harness")
+
 func _service_readings(home:int,station:int)->void:
 	# Use the installed sites from the restored campaign. Freeze the clock
 	# between real dispatches so the terrain cannot change the sample.
@@ -190,9 +213,11 @@ func _service_readings(home:int,station:int)->void:
 	var hose:int=w.allocate()
 	var issue:String=net.wire(hose,"pipe",station,home,"water")
 	if not verify(issue=="","Run a water supply · "+issue):return
+	_hose_feedback(home,station,"Check power at both ends")
 	if not verify(net.wire(w.allocate(),"power",bank,home)=="","Wire the reserve first"):return
 	net.machines[bank].charge=.75
 	net.grid.evaluate(net,.5,0.)
+	_hose_feedback(home,station,"Check power at "+w.work.port_label(station))
 	var storage:Dictionary=b.LifePanel.circuit(w,home)
 	verify(storage.reason=="Storage only" and "Stored" in storage.reserve and cabin.powered,"Stored energy can run the load without live generation")
 	for site in [home,station]:
@@ -207,6 +232,7 @@ func _service_readings(home:int,station:int)->void:
 	if not verify(grid!=net.machines[spare].bus and net.machines[station].bus==grid,"Two distinct grids under test"):return
 	b.open("desk")
 	verify(b.rows.any(func(e):return e.id=="proof" and "Ridge shadow" in e.note and "3.42 kW" in e.note and e.readout=="Pending"),"A shadow explains the deficit without awarding test time")
+	verify(b.rows.any(func(e):return e.id=="line/solar" and e.readout=="2 built" and "0.00 kW" in e.note and "Ridge shadow" in e.note),"A shaded Hearth grid names the installed output without counting an isolated array")
 	verify(b.rows.any(func(e):return e.id=="power" and e.readout=="Linked" and e.details.grid==grid and "Bank empty" in e.description and e.verb=="Forecast"),"Power leads remain linked while the bank is empty")
 	verify(b.rows.any(func(e):return e.id=="part/wire" and e.details.quote==0 and e.verb=="Recipe"),"An unrelated array adds no wire shortfall")
 	verify(b.rows.any(func(e):return e.id=="hose" and e.readout=="Linked" and e.verb=="Inspect"),"Identify the hose independently of water flow")
@@ -226,6 +252,7 @@ func _service_readings(home:int,station:int)->void:
 	if not await _activate("row/hose"):return
 	verify(b.page=="life" and b.subject()==station and b.current().id=="valve/"+str(hose),"Inspect the closed valve at its source")
 	b.close()
+	_hose_feedback(home,station,"Valve closed")
 	b.open("life",{"id":home})
 	verify(b.rows.any(func(e):return e.id=="lead" and e.verb=="Run cable" and e.aux=="Craft wire"),"Connected homes can still extend the circuit or make wire")
 	for i in b.rows.size():
@@ -241,6 +268,10 @@ func _service_readings(home:int,station:int)->void:
 	verify(shortfall.reason=="Installed power short" and "4.60 kW peak" in shortfall.note,"Even full sunlight cannot cover an undersized installation")
 	cabin.kw=1.
 	net.grid.evaluate(net,.5,1.)
+	b.open("desk")
+	var produced:String="%.2f kW"%net.machines[panel].generation
+	verify(net.machines[spare].generation>0. and net.machines[panel].generation>0. and b.rows.any(func(e):return e.id=="line/solar" and produced in e.note and ("Grid %03d"%grid) in e.note and "Ridge shadow" not in e.note),"The live Sundial row counts only generation reaching the home circuit")
+	b.close()
 	var charging:Dictionary=b.LifePanel.circuit(w,home)
 	verify(charging.reason=="" and "Charging" in charging.reserve and cabin.life.seconds==0.,"Positive surplus reports real charging without changing proof")
 	net.machines[bank].enabled=false

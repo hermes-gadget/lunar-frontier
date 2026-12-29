@@ -462,6 +462,10 @@ static func material_cost(kind:String,length:float,tier:int=1,hose:=false)->Dict
 	return bill
 
 
+func span_limit(kind:String,a:int,b:int)->float:
+	if kind!="power":return 240.
+	return 1401. if machines[a].kind=="pylon" and machines[b].kind=="pylon" else 185.
+
 func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[],replace:int=0)->String:
 	if a==b:return "Choose two different installations"
 	if a not in machines or b not in machines:return "Select a machine at both ends"
@@ -485,8 +489,7 @@ func can_wire(kind:String,a:int,b:int,filter:String="",tier:int=1,via:Array=[],r
 	if via.size()>64:return "Add a relay after 64 route points"
 	var points:=path(kind,a,b,via)
 	var length:=distance(points)
-	var limit:=185. if kind=="power" else 240.
-	if kind=="power" and machines[a].kind=="pylon" and machines[b].kind=="pylon":limit=1401.
+	var limit:=span_limit(kind,a,b)
 	if length<.1:return "Leave room between ports"
 	if length>limit:return "Span exceeds %d m • place a relay" % floori(limit)
 	if kind=="belt":

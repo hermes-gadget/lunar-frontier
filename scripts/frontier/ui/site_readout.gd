@@ -204,6 +204,10 @@ static func _parts(b,bill:Dictionary,width:float,source:String)->Array:
 static func link_keys(input,kit)->Array:
 	var action:String=input.hint("action")
 	if kit.hose_inside():return [[input.hint("back"),"Stow hose to use airlock"]]
+	if kit.power_receipt:
+		var stow:=[input.hint("back"),"Put away"]
+		return [[action,"Pick source"],stow] if kit.target else [stow]
+	if kit.linked_hose or (not kit.start and kit.target and kit.problem!=""):return [[input.hint("back"),kit.back_action()]]
 	if not kit.start:return [[action,"Pick source"]]
 	var keys:=[]
 	# Missing a terminal must never silently add a support.

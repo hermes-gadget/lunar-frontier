@@ -337,7 +337,7 @@ static func incident(b)->void:
 	b.draw_rect(Rect2(frame.position,Vector2(11,frame.size.y)),F.SAFETY)
 	var origin:=frame.position+Vector2(62,63)
 	var width:=frame.size.x-124.
-	var title:="You died without a Hearth" if d.fatal else "Emergency return"
+	var title:="No qualified recovery site" if d.fatal else "Emergency return"
 	b.copy(origin,"EVA    /    "+("EXPEDITION ENDED" if d.fatal else "INCIDENT  %02d"%d.count),24,F.SAFETY,b.strong)
 	D.fit(b,origin+Vector2(0,80),title,71,width,D.LIGHT,D.TITLE)
 	D.fit(b,origin+Vector2(0,148),d.cause+"    /    "+d.sector,31,width,D.PAPER,b.strong)

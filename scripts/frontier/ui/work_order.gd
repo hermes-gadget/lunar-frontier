@@ -71,6 +71,32 @@ static func _line_state(w:Node,key:String,path:Dictionary)->Dictionary:
 	if machines>1 and target:status="%03d   /   %s"%[target,status]
 	return {"count":machines,"running":running,"status":status,"id":target}
 
+# Keep the optional second array available without implying the first failed.
+# Only count output from collectors on the current Hearth circuit.
+static func _array_report(w:Node,grid:Dictionary)->Dictionary:
+	var advice:="Choose Power leads to connect the array, station and reserve bank to Hearth. Add array builds another collector."
+	var isolated:={"note":"Unlinked   ·   Connect to Hearth","advice":advice}
+	if not grid.id:
+		for line:Dictionary in w.net.links.values():
+			if line.kind=="power":return {"note":"Reading grid","advice":advice}
+		return isolated
+	var sources:Array=w.net.grid.networks[grid.id].sources
+	var connected:=0
+	var generation:=0.
+	for id:int in sources:
+		var panel:Dictionary=w.net.machines[id]
+		if panel.kind!="solar":continue
+		connected+=1
+		generation+=panel.generation
+	if not connected:return isolated
+	var state:="Grid %03d"%grid.id
+	if grid.reason=="Ridge shadow" and generation<=0.:
+		state="Ridge shadow"
+		advice="Check Forecast for returning sunlight. A second collector on high ground may stay lit longer."
+	else:
+		advice="This reading includes the Sundial arrays on Hearth’s grid. Add another for extra output or a different horizon."
+	return {"note":"%.2f kW   ·   %s"%[generation,state],"advice":advice}
+
 static func _first_project(b)->void:
 	var w:Node=b.w
 	var selected:=Job.project(w)
@@ -130,11 +156,13 @@ static func _first_project(b)->void:
 	b.row("proof",test,proof,fix.advice,fix.short,"",progress,b.OKAY if step.proven else b.WARN,{"site":home,"done":step.proven,"pending":pending,"fix":fix,"path":path})
 	if step.proven:return
 	for key in ["solar","battery"]:
-		var installed:bool=w.works.count(key)>0
-		var note:="4.6 kW peak" if key=="solar" else "Store power for the shade test"
-		if not installed or key=="solar":
-			if installed:note="Compare sunlight at another site"
-			b.row("line/"+key,w.works.cards[key].name,note,"","Add array" if installed else "Build","","",b.TEXT,{"machine":key})
+		var installed:int=w.works.count(key)
+		if not installed:
+			var note:="4.6 kW peak" if key=="solar" else "Store power for the shade test"
+			b.row("line/"+key,w.works.cards[key].name,note,"","Build","","",b.TEXT,{"machine":key})
+		elif key=="solar":
+			var array:=_array_report(w,grid)
+			b.row("line/solar",w.works.cards[key].name,array.note,array.advice,"Add array","","%d built"%installed,b.TEXT,{"machine":key})
 	var estimate:Dictionary=w.works.service_cost(home,station)
 	var hose:Dictionary=w.net.links.get(path.get("hose",0),{})
 	if hose:
@@ -518,7 +546,7 @@ static func _intro(b,r:Rect2)->void:
 						advice="Use the airlock controls to cycle the doors. Walk through the open hatch once the cycle finishes."
 			"line/solar":
 				title="Supply power"
-				advice="Check the sunlight forecast in the preview. Run power leads from high ground to both buildings and the bank."
+				advice=selected.description if selected.description!="" else "Check the terrain horizon at panel height. Run power leads from high ground to both buildings and the bank."
 			"line/battery":
 				title="Hold through shade"
 				advice="Add a reserve bank on the same grid. A home must keep making oxygen for a minute on the bank alone."
@@ -759,7 +787,7 @@ static func draw(b)->void:
 				"power":
 					row_title="Power   ·   Grid %03d"%e.details.grid if e.details.has("grid") else "Power leads   ·   Link both sites"
 					if e.details.has("fix"):row_title=e.note
-				"line/solar":row_title="Sundial array   ·   4.6 kW peak"
+				"line/solar":row_title="Array   ·   "+e.note if e.readout!="" else "Sundial array   ·   4.6 kW peak"
 				"line/battery":row_title="Reserve bank   ·   Charge for test"
 				"ramp":
 					var label:="Fit pressure kit" if e.details.pending else "Cycle airlock"

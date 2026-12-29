@@ -36,6 +36,10 @@ var _port_grace:=0.
 var _held_terminal:=0
 var _port_aim:=Vector3.ZERO
 var _source_hits:=0
+var linked_hose:=false
+var power_receipt:=false
+var _paid_line:=0
+var _paid_until:=0.
 var start:=0
 var via:=[]
 var _support:=Vector3.INF
@@ -156,6 +160,9 @@ func cancel(exit_mast:=true)->void:
 	locked=false
 	anchor.clear()
 	start=0
+	linked_hose=false
+	power_receipt=false
+	_paid_line=0
 	_held_terminal=0
 	_source_hits=0
 	_port_grace=0.
@@ -287,7 +294,7 @@ func port_label(id:int)->String:
 func can_add_support()->bool:
 	# The network ignores coincident bends. Don't add an invisible undo
 	# step if a second press lands on the support we just marked.
-	return start!=0 and _support.is_finite() and (via.is_empty() or _support.distance_to(via.back())>.05)
+	return not linked_hose and start!=0 and _support.is_finite() and (via.is_empty() or _support.distance_to(via.back())>.05)
 
 func input(event:InputEvent)->bool:
 	if tool=="":return false
@@ -599,7 +606,51 @@ func _power_aim_hint()->String:
 	if w.works.validate_wire(span)=="":hint+=" Look for the pinned "+port_label(pin)+"."
 	return hint
 
+# A physical connection and a running water supply are different states.
+# Inspect the actual intake while the reticle rests on the receiving end.
+func _show_hose()->bool:
+	# Hearth is a consumer on the grid. Its site owns its building type.
+	if w.works.sites.get(target,{}).get("kind")!="hearth":return false
+	var line:Dictionary={}
+	if start:
+		for incoming:Dictionary in w.net._receivers.get(target,[]):
+			if incoming.kind=="pipe" and incoming.a==start and incoming.filter==filter:
+				line=incoming
+				break
+	else:
+		var feed:Dictionary=w.book.LifePanel.feed(w,target)
+		line=w.net.links.get(feed.get("hose",0),{})
+	if line.is_empty() or line.filter not in ["","water"] or w.net.machines[line.a].kind!="oxy_station":return false
+	linked_hose=true
+	problem=""
+	title="Hose linked   /   "+port_label(line.a)+" → "+port_label(target)
+	subtitle=w.book.LifePanel.hose_state(w,line)
+	if line.enabled and line.get("water_share",-1)!=0 and line.head>=0.:
+		var station_off:bool=not w.net.machines[line.a].powered
+		var home_off:bool=not w.net.machines[target].powered
+		if station_off and home_off:subtitle="Check power at both ends"
+		elif station_off or home_off:subtitle="Check power at "+port_label(line.a if station_off else target)
+	terminals.append({"pos":w.net.port(target,kind,false),"kind":kind,"out":false,"id":target})
+	_paths.append(line.path)
+	return true
+
+# A cable is bought before the next power dispatch. Confirm only the
+# physical link here. A new terminal remains selectable immediately.
+func _show_cable()->bool:
+	if start or not _paid_line or w.elapsed>=_paid_until:return false
+	var line:Dictionary=w.net.links.get(_paid_line,{})
+	if line.is_empty() or target not in [0,line.a,line.b]:return false
+	power_receipt=true
+	title="Power linked"
+	subtitle=port_label(line.a)+" ↔ "+port_label(line.b)+"   ·   %.1f m"%line.length
+	problem=""
+	_paths.append(line.path)
+	if target:terminals.append({"pos":w.net.port(target,kind,true),"kind":kind,"out":true,"id":target})
+	return true
+
 func _wire_preview()->void:
+	linked_hose=false
+	power_receipt=false
 	if start and not w.net.machines.has(start):start=0
 	if target not in w.net.machines:target=0
 	# The reticle normally stays on the source immediately after picking it.
@@ -623,6 +674,8 @@ func _wire_preview()->void:
 	else:
 		title=lead+port_label(start)+(" ↔ " if power else " → ")+port_label(target)
 	w.net_view.focus_ports(start,target)
+	if power and _show_cable():return
+	if hose and target and _show_hose():return
 	var suggested:=FirstLine.suggest(w,kind,start,95. if mast else 26.)
 	if not suggested.is_empty() and suggested.id!=target:terminals.append(suggested)
 	for id in [start] if start==target else [start,target]:
@@ -662,6 +715,11 @@ func _wire_preview()->void:
 				_cooldown=.35
 			problem=_proposal.error
 			_paths.append(_proposal.path)
+			if power and problem.begins_with("Span exceeds"):
+				var limit:float=w.net.span_limit(kind,start,target)
+				var advice:="Move the array closer or shorten the route."
+				if w.era()>=w.works.cards.pylon.era:advice="Use a step-up substation or a local array."
+				problem="%.1f m / %d m limit   ·   "%[w.net.distance(_proposal.path),floori(limit)]+advice
 			if problem=="":
 				var bill:Dictionary=w.works.line_cost(_route)
 				var offer:Dictionary=w.works.bill(w.net.machines[target].pos,bill)
@@ -736,7 +794,7 @@ func apply()->void:
 		return
 	# The link strip already shows the live obstruction. A notification
 	# here would surface on top of the next valid terminal instead.
-	if tool=="link" and problem!="":return
+	if tool=="link" and (linked_hose or problem!=""):return
 	if tool=="place" and not moving and style!="single" and kind in w.hab.catalog and kind!="hearth" and _active:
 		if anchor.is_empty():anchor=_active.front().duplicate()
 		else:w.book.SitePlans.Survey.pattern(w.book)
@@ -791,10 +849,18 @@ func apply()->void:
 			if not result.ok:err=result.reason
 			_repeat=.18
 		"link":
-			if not start:start=target
+			if not start:
+				if not target:return
+				_paid_line=0
+				power_receipt=false
+				start=target
 			elif target:
-				err=w.works.connect_line(_route)
+				var receipt:={}
+				err=w.works.connect_line(_route,receipt)
 				if err=="":
+					if kind=="power":
+						_paid_line=receipt.id
+						_paid_until=w.elapsed+5.
 					start=0
 					via=[]
 			else:return

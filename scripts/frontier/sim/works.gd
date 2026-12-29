@@ -639,7 +639,8 @@ func _connect(id:int,line:Dictionary,cost:Dictionary)->String:
 		bills[id]=cost if not w.unlimited else {}
 	return error
 
-func connect_line(design:Dictionary)->String:
+func connect_line(design:Dictionary,receipt:Dictionary={})->String:
+	receipt.clear()
 	var line:=design.duplicate()
 	var error:=validate_wire(line)
 	if error!="":return error
@@ -656,6 +657,7 @@ func connect_line(design:Dictionary)->String:
 		return "Stock changed"
 	if not w.unlimited:w.pilot.credit_supplies(cost)
 	_log_build([id])
+	receipt.id=id
 	return ""
 
 func route_quote(id:int,flip:=false)->Dictionary:
