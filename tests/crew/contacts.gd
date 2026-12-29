@@ -38,8 +38,53 @@ func _skin_arrays(face:MeshInstance3D)->Array:
 			return face.mesh.surface_get_arrays(j)
 	return []
 
+func _lash(face:MeshInstance3D)->Array:
+	for j in face.mesh.get_surface_count():
+		var mat:=face.mesh.surface_get_material(j) as StandardMaterial3D
+		if mat!=null and mat.resource_name=="LF_Suit_Lash":
+			return face.mesh.surface_get_arrays(j)
+	return []
+
+func _blink_rim(original:MeshInstance3D,portrait:MeshInstance3D)->void:
+	# Sam's thin lash cord crosses the upper lid's skinning cutoff. A static
+	# point connected to a moving lid forms a visible spike at peak blink.
+	var raw:=_lash(original)
+	var fitted:=_lash(portrait)
+	verify(not raw.is_empty() and not fitted.is_empty(),"Sam has upper lash geometry")
+	if raw.is_empty() or fitted.is_empty():return
+	var old:PackedFloat32Array=raw[Mesh.ARRAY_WEIGHTS]
+	var weights:PackedFloat32Array=fitted[Mesh.ARRAY_WEIGHTS]
+	var triangles:PackedInt32Array=raw[Mesh.ARRAY_INDEX]
+	verify(weights.size()==old.size() and triangles==fitted[Mesh.ARRAY_INDEX],"Preserve Sam's lash topology")
+	if weights.size()!=old.size():return
+	var moving:Dictionary[int,bool]={}
+	for t in range(0,triangles.size(),3):
+		var animate:=false
+		for j in 3:
+			if old[4*triangles[t+j]+1]>0.:animate=true
+		if animate:
+			for j in 3:moving[triangles[t+j]]=true
+	var pinned:=0
+	var detached:=0
+	var stationary:=0
+	var transferred:=0
+	for i in range(0,weights.size(),4):
+		var point:=i>>2
+		if not moving.has(point):
+			if weights[i+1]>0.:detached+=1
+			else:stationary+=1
+		elif weights[i+1]<=0.:
+			pinned+=1
+		elif old[i+1]<=0.:
+			transferred+=1
+	verify(not moving.is_empty() and pinned==0,"Every upper lash triangle follows the blinking lid")
+	verify(detached==0,"The stationary edge of Sam's lash stays anchored")
+	print("Sam lash points   ",moving.size()," moving   ",stationary," fixed   ",transferred," rebound   ",pinned," pinned in moving triangles")
+
 func _portrait(person:Rig,source:Node)->void:
 	var name_in_rig:="Face"+str(Rig.PROFILES[person.specialist][0])
+	if person.specialist==&"sam":
+		_blink_rim(source.find_child(name_in_rig,true,false),person.skeleton.get_node(name_in_rig))
 	var before:=_skin_arrays(source.find_child(name_in_rig,true,false))
 	var after:=_skin_arrays(person.skeleton.get_node(name_in_rig))
 	verify(not before.is_empty() and not after.is_empty(),name_in_rig+" complexion present")

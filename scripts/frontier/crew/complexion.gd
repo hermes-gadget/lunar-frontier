@@ -30,12 +30,13 @@ func fit(rig:Skeleton3D,slot:int)->void:
 				var orbit:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 				for i in orbit.size():
 					var point:=_relax_lids(orbit[i]*1000.)
-					# Sam's taller corneal apex touched the upper lid at
-					# peak blink. Seat both specular marks with the cornea.
+					# Seat both specular marks with the cornea.
 					if slot==1 and mat.resource_name in ["LF_Suit_Cornea","LF_Suit_Catchlight"]:
 						point.z+=1.12*smoothstep(17.,6.,absf(absf(point.x)-32.8))
 					orbit[i]=point*.001
 				arrays[Mesh.ARRAY_VERTEX]=orbit
+			if slot==1 and mat.resource_name=="LF_Suit_Lash":
+				_bind_lash(arrays)
 			if mat.resource_name=="LF_Suit_Cornea":
 				var uvs:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 				var centre:=Vector2((slot+.5)*320./1024.,1696./2048.)
@@ -63,6 +64,32 @@ func fit(rig:Skeleton3D,slot:int)->void:
 			result.surface_set_material(result.get_surface_count()-1,mat)
 		_faces[slot]=result
 	face.mesh=_faces[slot]
+
+# The underside of Sam's 0.511 mm lash cord falls below the source
+# lid cutoff. Its head-only vertices must follow the upper rim or the
+# cord stretches across the closed lid. Use only the original neighbours
+# on the same triangle, so the stationary eye corners stay anchored.
+func _bind_lash(a:Array)->void:
+	var v:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+	var triangles:PackedInt32Array=a[Mesh.ARRAY_INDEX]
+	var bone:PackedInt32Array=a[Mesh.ARRAY_BONES]
+	var weight:PackedFloat32Array=a[Mesh.ARRAY_WEIGHTS]
+	var donor:Dictionary[int,int]={}
+	for t in range(0,triangles.size(),3):
+		for k in 3:
+			var i:=triangles[t+k]
+			if weight[4*i+1]>0.:continue
+			for j in 3:
+				var other:=triangles[t+j]
+				if weight[4*other+1]<=0.:continue
+				if not donor.has(i) or v[i].distance_squared_to(v[other])<v[i].distance_squared_to(v[donor[i]]):
+					donor[i]=other
+	for i in donor:
+		for k in 4:
+			bone[4*i+k]=bone[4*donor[i]+k]
+			weight[4*i+k]=weight[4*donor[i]+k]
+	a[Mesh.ARRAY_BONES]=bone
+	a[Mesh.ARRAY_WEIGHTS]=weight
 
 # Fit the same rest-space aperture to both lids, the tear line, lash roots
 # and ocular surface. Blend to zero before reaching the brow or nasal root.
