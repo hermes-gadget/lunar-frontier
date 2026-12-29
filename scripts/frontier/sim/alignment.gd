@@ -42,16 +42,33 @@ static func align(w:Node,p:Dictionary,raw:Vector3,skip:=0)->Array:
 	for v in best.values():guides.append([v.here+(p.pos-raw),v.there])
 	return guides
 
+# The construction record stores a quarter-turn deployment. The parked
+# rover has a separate continuous pose which also survives a reload.
+static func vehicle_frame(works,bay:Dictionary)->Transform3D:
+	var frame:=Transform3D(Basis(Vector3.UP,bay.yaw*PI*.5),bay.pos)
+	if bay.kind=="kestrel" and bay.get("id")==works.w.freight.vehicle and works.w.freight.rover:
+		var rover:Node3D=works.w.freight.rover
+		var ahead:=-rover.basis.z.slide(Vector3.UP)
+		frame.origin=rover.position
+		if ahead.length_squared()>.0001:frame.basis=Basis.looking_at(ahead.normalized())
+	return frame
+
+static func chassis(works)->AABB:
+	var size:Vector3=works.cards.kestrel.size
+	return AABB(Vector3(-.5*size.x,0.,-.5*size.z),size)
+
 # A vehicle bay can use either end. An obstructed shoulder or the loss
 # of only one way out is advisory. Walls cannot close the last usable end.
-static func lanes(works,bay:Dictionary)->Array:
+static func lanes(works,bay:Dictionary,local:=false)->Array:
 	var size:Vector3=works.cards[bay.kind].size
 	var width:=3.2 if bay.kind=="kestrel" else 4.6
 	var run:=3.8 if bay.kind=="kestrel" else 5.
-	var ext:=Vector3(width,2.9,run).rotated(Vector3.UP,bay.yaw*PI*.5).abs()
-	var along:=Vector3.FORWARD.rotated(Vector3.UP,bay.yaw*PI*.5)*(size.z+run)*.5
-	var centre:Vector3=bay.pos+Vector3.UP*(ext.y*.5+.19)
-	return [AABB(centre+along-ext*.5,ext),AABB(centre-along-ext*.5,ext)]
+	var ext:=Vector3(width,2.9,run)
+	var front:=AABB(Vector3(-width*.5,.19,-size.z*.5-run),ext)
+	var rear:=AABB(Vector3(-width*.5,.19,size.z*.5),ext)
+	if local:return [front,rear]
+	var frame:=vehicle_frame(works,bay)
+	return [frame*front,frame*rear]
 
 static func access(works,p:Dictionary,extra:Array=[],moving:=0,preview:=false)->Dictionary:
 	var nearby:=[]
@@ -73,17 +90,24 @@ static func access(works,p:Dictionary,extra:Array=[],moving:=0,preview:=false)->
 		var blocked:=[]
 		var tight:=false
 		var changed:bool=is_same(bay,p)
-		for lane:AABB in lanes(works,bay):
+		var frame:=vehicle_frame(works,bay)
+		var inverse:=frame.inverse()
+		for region:AABB in lanes(works,bay,true):
+			var lane:=frame*region
+			var shoulder:=region.grow(.55)
+			var margin:=frame*shoulder
 			var first:=true
 			for part in nearby:
 				if is_same(part,bay):continue
 				var bounds:AABB=works.box(part)
-				if lane.intersects(bounds):
+				# Test both sets of horizontal axes. A diagonal lane's
+				# enclosing box alone would reject its clear corners.
+				if lane.intersects(bounds) and region.intersects(inverse*bounds):
 					if is_same(part,p):changed=true
 					if first:
 						blocked.append(bounds if not is_same(part,p) else lane)
 						first=false
-				elif preview and lane.grow(.55).intersects(bounds) and bounds.end.y>lane.position.y:
+				elif preview and bounds.end.y>lane.position.y and margin.intersects(bounds) and shoulder.intersects(inverse*bounds):
 					tight=true
 					if is_same(part,p):changed=true
 		if not changed:continue

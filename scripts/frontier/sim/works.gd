@@ -311,6 +311,7 @@ func dimensions(piece:Dictionary)->Vector3:
 
 func box(piece:Dictionary)->AABB:
 	if w.hab.catalog.has(piece.kind):return w.hab.bounds(piece)
+	if piece.kind=="kestrel":return Alignment.vehicle_frame(self,piece)*Alignment.chassis(self)
 	var size:=dimensions(piece)
 	return AABB(piece.pos-Vector3(size.x,0.,size.z)*.5,size)
 
@@ -332,7 +333,10 @@ func snap(kind:String,pos:Vector3,yaw:int,fine:bool,color:int)->Dictionary:
 
 func _blocked(piece:Dictionary,q:Dictionary)->bool:
 	if w.hab.catalog.has(piece.kind) and w.hab.catalog.has(q.kind):return false
-	return box(piece).grow(-.018).intersects(box(q))
+	var volume:=box(piece).grow(-.018)
+	if not volume.intersects(box(q)):return false
+	if q.kind=="kestrel":return Alignment.chassis(self).intersects(Alignment.vehicle_frame(self,q).inverse()*volume)
+	return true
 
 func _access(piece:Dictionary,bounds:AABB,q:Dictionary)->bool:
 	if q.kind in Approach.FRONT and Approach.blocks(w.hab,q,piece,bounds):return true
@@ -342,6 +346,13 @@ func landing_cost(piece:Dictionary)->Dictionary:
 	if piece.kind!="hearth":return {}
 	var sections:=Approach.sections(Approach.end(w.hab,piece))
 	return {"plate":sections} if sections else {}
+
+func seam_issue(piece:Dictionary)->String:
+	if not piece.get("ore") is String or not w.net.extractor_for(piece.ore):return "Aim at an industrial seam"
+	var seam:Dictionary=w.geo.survey.catalog.get(piece.get("seam",""),{})
+	if seam.get("kind")!="seam" or seam.item!=piece.ore or seam.pos!=piece.pos:
+		return "Centre the extractor on its seam · reset offsets"
+	return ""
 
 func check(piece:Dictionary,extra:Array=[],moving:=0)->String:
 	var kind:String=piece.kind
@@ -373,12 +384,17 @@ func check(piece:Dictionary,extra:Array=[],moving:=0)->String:
 			var deposit:Dictionary=w.geo.survey.catalog.get(piece.get("seam",""),{})
 			if deposit.get("kind")!="frost" or piece.get("ore")!="frost" or not pos.is_equal_approx(deposit.pos):
 				return "Aim at shallow ice   ·   Scan for frost"
-			for existing in sites.values()+extra:
-				if existing.get("seam")==piece.seam and existing.get("id",-1)!=moving:return "This ice patch already has a station"
 		if kind in ["digger","bore"]:
-			if not piece.get("ore") is String or not w.net.extractor_for(piece.ore):return "Aim at an industrial seam"
+			var issue:=seam_issue(piece)
+			if issue:return issue
 			if w.net.extractor_for(piece.ore)=="bore" and kind!="bore":return "Deep seam · gallery borer required"
 			if w.era()<w.net.extraction_era(piece.ore):return "Extract in "+str(w.career.ERAS[w.net.extraction_era(piece.ore)])
+		if kind in ["digger","bore","oxy_station"]:
+			# Older colonies can have a displaced miner. Its deposit is
+			# still occupied even when the two footprints would be clear.
+			for existing in sites.values()+extra:
+				if existing.get("seam")==piece.seam and existing.get("id",-1)!=moving:
+					return "This ice patch already has a station" if kind=="oxy_station" else "This seam already has an extractor"
 		var floor_y:float=w.geo.floor_at(pos+Vector3.UP*.5)
 		var supported:=absf(pos.y-floor_y)<1.3
 		for q in w.hab.near(pos)+extra:

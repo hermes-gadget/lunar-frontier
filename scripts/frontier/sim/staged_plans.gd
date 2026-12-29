@@ -188,8 +188,8 @@ static func _select(w:Node,plan:Dictionary,selected:Array,q:Dictionary)->String:
 		if not i is int or i<0 or i>=plan.parts.size() or addresses.has(i):return "Select each unfinished piece once"
 		var piece:Dictionary=plan.parts[i]
 		if piece.kind in ["digger","bore"]:
-			var seam:Dictionary=w.geo.survey.catalog.get(piece.seam,{})
-			if seam.get("kind")!="seam" or seam.item!=piece.ore or seam.pos!=piece.pos:return "Check the marked industrial seam"
+			var issue:String=w.works.seam_issue(piece)
+			if issue:return issue
 		addresses[i]=w.next_id+q.parts.size()
 		q.parts.append(piece.duplicate(true))
 		q.indices.append(i)
