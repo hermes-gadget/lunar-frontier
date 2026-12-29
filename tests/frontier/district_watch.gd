@@ -290,9 +290,43 @@ func rack()->void:
 	verify(d.sealed(home)>0 and d.refuge(home),"Inbound kits accepted, no silent restart")
 	verify(d.restart_shortage(home)=="","Stop asking for more kits when freight supplies the rack")
 	verify(d.restart(home,2).contains("Roster") and d.refuge(home),"Stale restart receipt cannot be spent")
+	# Restart halfway through the next housing review. The first half
+	# of this interval was spent in refuge.
+	w.career.step(w,1.)
+	w.career.step(w,.5)
 	var kits:int=d.sealed(home)
 	var note:String=d.restart(home,1)
 	verify(not d.refuge(home) and d.sealed(home)==kits-1 and not n.held and not n.refuge_recipes,"Restart charges a kit per resident  "+note)
+	restart_clock()
+
+func restart_clock()->void:
+	var c=w.career
+	verify(c.staff_ok and c.stable==0.,"Paid restart refreshes the roster without granting duty time")
+	c.step(w,.5)
+	verify(c.stable==.5,"Half a second after restart earns half a second of duty")
+	var resumed=c.get_script().new()
+	resumed.restore(c.snapshot())
+	resumed.refresh(w,true)
+	verify(resumed.stable==.5 and resumed.staff_ok,"Keep the fractional watch on reload")
+	for i in 598:
+		resumed.step(w,.5)
+		if i==237:
+			var task:Dictionary=resumed.checks(w).filter(func(row):return row.topic=="watch")[0]
+			verify(not task.done and task.note.begins_with("119 / 120"),"Show only completed seconds before the first watch qualifies")
+	verify(resumed.stable==299.5,"Five minutes cannot be earned at 299.5 seconds")
+	resumed.step(w,.5)
+	verify(resumed.stable==300.,"Exactly five continuous minutes")
+	var m:Dictionary=w.net.machines[home]
+	m.enabled=false
+	c.step(w,.1)
+	verify(not c.staff_ok and c.stable==0.,"A service break between housing reviews resets duty")
+	m.enabled=true
+	c.step(w,.1)
+	verify(c.staff_ok and c.stable==0.,"Restoring a service cannot credit the preceding outage")
+	for i in 1199:c.step(w,.1)
+	verify(c.stable<120.,"Real-time ticks cannot qualify early")
+	c.step(w,.1)
+	verify(c.stable==120.,"Real-time ticks reach precisely two minutes")
 
 func transfer_person()->void:
 	var d=w.districts

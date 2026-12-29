@@ -469,6 +469,7 @@ func restart(id:int,quote:int)->String:
 	h.chain=0
 	h.alarm=1
 	refresh()
+	w.career.staff_ok=watch_ready()
 	return "Watch restored   ·   30 minutes supplied"
 
 func relief(id:int,site:int)->String:

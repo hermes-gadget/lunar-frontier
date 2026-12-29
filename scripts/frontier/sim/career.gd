@@ -323,7 +323,7 @@ func _recruit(w:Node,title:String,needed:int,detail:String)->void:
 		_line(title,crew>=needed,detail,"crew")
 
 func _watch(w:Node,title:String,seconds:int)->void:
-	_progress(title,minf(stable,seconds),seconds," s","watch")
+	_progress(title,minf(floorf(stable),seconds),seconds," s","watch")
 	if crew and w.get("districts") and not _checks.back().done:
 		var fault:Dictionary=w.districts.watch_fault()
 		if not fault.is_empty():
@@ -379,12 +379,20 @@ func checks(w:Node)->Array:
 	return _checks
 
 func step(w:Node,dt:float)->void:
+	# The housing review can straddle a restart, transfer or brief outage.
+	# Credit this step only if the same crew was on duty at both ends.
+	var on_duty:=crew if staff_ok else 0
 	_t+=dt
-	if _t<1.:return
-	var period:=_t
-	_t=0.
-	_rooms(w)
-	stable=stable+period if crew>0 and staff_ok else 0.
+	var due:=_t>=1.
+	if due:
+		_t=0.
+		_rooms(w)
+	elif crew>0 and w.get("districts"):
+		staff_ok=w.districts.watch_ready()
+	stable=stable+dt if on_duty>0 and on_duty==crew and staff_ok else 0.
+	# A real-time tenth of a second is inexact in binary.
+	if absf(stable-roundf(stable))<.00000001:stable=roundf(stable)
+	if not due:return
 	if era==1:
 		for m in w.net.machines.values():
 			if m.kind=="depot" and m.arrivals.any(func(e):return e[1]=="frame"):counts.stored=1
