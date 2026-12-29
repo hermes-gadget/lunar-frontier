@@ -100,6 +100,11 @@ static func draw(b,pane:Rect2)->void:
 			caption="CONTRACT  %03d"%(w.career.contract+1) if era==9 else "SHIPPED   /   REQUIRED"
 			title=w.career.SURFACE[w.career.surface_slot].name if era==9 else w.career.name_for()
 			detail="Review local stock at Hearth or a depot. Partial shipments count." if mode=="handover" else "Open the parts plan to see the outstanding quantities and their production chains."
+		elif mode in ["current","flight_receipt"] and w.port.needs_watch_after_flight():
+			caption="FLIGHT 03   /   DELIVERED"
+			title="Crew watch   ·   %d / 300 s"%mini(300,int(w.career.stable))
+			detail=w.career.advice(w)+". No further launch is required."
+			pair=["hearth","crew_wing"]
 		elif era in [7,8] and mode in ["current","flight"]:
 			var flight:Dictionary=w.port.flight_status(e.get("details",{}).get("pad",0))
 			caption="PAD %03d   /   FLIGHT %02d"%[flight.pad,flight.number] if flight.pad else "SPACEPORT   /   NO PAD"

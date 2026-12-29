@@ -201,17 +201,28 @@ func _block(id:int)->String:
 	return ""
 
 
+# Milestones count the entire colony. Return the site that earned each
+# check without changing the pad selected for service or launch.
+func commissioned_pad(preferred:=0)->int:
+	if preferred in manifests and _block(preferred)=="":return preferred
+	for uid:int in manifests:
+		if uid!=preferred and _block(uid)=="":return uid
+	return 0
+
+
 func ready_site()->bool:
-	for id:int in manifests:
-		if _block(id)=="":return true
-	return false
+	return commissioned_pad()!=0
+
+
+func stocked_pad(preferred:=0)->int:
+	if preferred in manifests and loaded(preferred):return preferred
+	for uid:int in manifests:
+		if uid!=preferred and loaded(uid):return uid
+	return 0
 
 
 func loaded(id:int=0)->bool:
-	if id==0:
-		for uid:int in manifests:
-			if loaded(uid):return true
-		return false
+	if id==0:return stocked_pad()!=0
 	if id not in manifests:return false
 	for key:String in PARTS:
 		if manifests[id].stock.get(key,0)<PARTS[key]:return false
@@ -310,6 +321,12 @@ func _crew_hold()->String:
 		if w.career.crew<3 or not w.career.staff_ok:return "Restore life support for all three specialists"
 		if flights==2 and w.career.stable<300.:return "Crew supplied   ·   %d / 300 s continuous"%int(w.career.stable)
 	return ""
+
+
+# Flight 03 may deliver successfully while a district is in refuge.
+# Surface objectives then need a watch, never a fourth payload.
+func needs_watch_after_flight()->bool:
+	return not w.sandbox and flights>=3 and w.career.era==8
 
 
 func in_flight()->bool:

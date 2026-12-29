@@ -79,7 +79,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	var state:="Locked" if era>live else "Complete" if era<live else "Current"
 	if archive:level="Mission archive"
 	elif b.tab==1 and live==9:level="Contract %03d"%(duty.contract+1)
-	if b.tab==1:state="Flight" if e.id=="flight_review" else "Shipment"
+	if b.tab==1:state="Flight" if e.id in ["flight_review","flight_receipt"] else "Shipment"
 	var heading:String=Career.SURFACE[duty.surface_slot].name if b.tab==1 and live==9 else Career.ERAS[era]
 	D.heading(b,r,level,heading,state,D.RED if era>live else D.GREEN if era<live else D.NOTE)
 	var p:=r.position+Vector2.DOWN*131.
@@ -99,6 +99,9 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	elif archive:
 		title="Completed after "+e.note
 		detail="Colony time at handover"
+	elif b.tab==1 and e.id=="flight_receipt":
+		detail="Crew watch   ·   %d / 300 s"%mini(300,int(duty.stable))
+		value=clampf(duty.stable/300.,0.,1.)
 	elif b.tab==1 and e.id=="flight_review":
 		var flight:Dictionary=e.details.flight
 		detail="Pad %03d"%flight.pad if flight.pad else "No pad commissioned"
@@ -184,7 +187,13 @@ static func build_target(b,e:Dictionary)->String:
 			return maker if maker in w.works.cards else ""
 	return ""
 
+# The paid Mars objective still owns two live actions while the
+# settlement recovers. It no longer needs construction or cargo.
+static func _watch_receipt(e:Dictionary)->bool:
+	return e.get("id","")=="flight/mars" and e.get("readout","")=="DONE"
+
 static func next_routes(b,e:Dictionary)->Array:
+	if _watch_receipt(e):return []
 	var routes:Array=[]
 	if not requirements_target(b,e).is_empty():routes.append({"id":"requirements","label":"Requirements"})
 	var data:Dictionary=e.details
@@ -204,7 +213,7 @@ static func next_stops(b,e:Dictionary)->Array:
 	var out:Array=[]
 	# The wide summary hides finished actions. The compact leaf keeps them
 	# available for revisiting the tools, so its buttons must also take focus.
-	if e.get("readout","")=="DONE" and not b.compact_instrument():return []
+	if e.get("readout","")=="DONE" and not _watch_receipt(e) and not b.compact_instrument():return []
 	if e.get("details",{}).get("tool",false):return ["next/compare"]
 	var d:Dictionary=e.get("details",{})
 	if str(d.get("primary",{}).get("verb",""))!="":out.append("next/primary")
@@ -314,7 +323,7 @@ static func _objective(b,r:Rect2,e:Dictionary,era:int)->void:
 	D.heading(b,title,group,e.name,status,D.GREEN if done==goals and goals else D.NOTE)
 	var body:=r.grow_individual(0,-137.,0,-70.)
 	var stops:Array=next_stops(b,e)
-	if e.readout!="DONE" and not e.details.get("tool",false) and (e.details.has("primary") or not next_routes(b,e).is_empty()):
+	if not stops.is_empty() and not e.details.get("tool",false) and (e.details.has("primary") or not next_routes(b,e).is_empty()):
 		body=body.grow_individual(0,-_next_step(b,body,e),0,0)
 	if e.id=="freight":FreightGoal.draw(b,ObjectivePlates.freight(b,body,e.details),e)
 	else:ObjectivePlates.draw(b,body,e)

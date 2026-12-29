@@ -166,13 +166,21 @@ static func _flight(b,goal:Dictionary,kind:String)->void:
 		secondary=watch
 		match kind:
 			"field":
-				note="Verify the launch site"
+				var site:int=w.port.commissioned_pad(pad) if goal.done else 0
+				note="Pad %03d commissioned"%site if site else "Verify pad %03d"%pad
 				brief="The launch pad, integration hall and mission control need local power. Check cooling, storage and distance to the pad in Flight checks."
+				if site and site!=pad:brief="Pad %03d is selected. %s. Flight checks apply to this pad."%[pad,w.port._block(pad)]
 			"load":
-				note="Loaded on pad %03d"%pad if w.port.loaded(pad) else "Check cargo at pad %03d"%pad
+				var stocked:int=w.port.stocked_pad(pad) if goal.done else 0
+				note="Loaded on pad %03d"%stocked if stocked else "Check cargo at pad %03d"%pad
 				primary=watch
 				secondary=checks
 				brief="Stock the local depot with a tanker. Pipe each cryogen to its own reservoir. Start ground service and let the pad load all three."
+				if stocked and stocked!=pad:
+					brief="Pad %03d is selected. Its cargo and launch checks are separate. Select pad %03d to use the loaded tanker."%[pad,stocked]
+				elif goal.done and not stocked and not w.port.history.is_empty():
+					note="Flight 01 from pad %03d"%w.port.history[0].pad
+					brief="The tanker has already delivered this flight set. Service watch shows the next load on pad %03d."%pad
 			"turn":
 				primary=watch
 				secondary=_open("Turnaround","port","auto",{"id":pad})
@@ -204,7 +212,24 @@ static func _flight(b,goal:Dictionary,kind:String)->void:
 			"load":brief="Build the launch pad. Supply a tanker from a nearby depot and feed two reservoirs through separate cryogen lines."
 			"turn":brief="Build a launch pad within 110 m of the supply depot and reservoirs. Enable automatic turnaround before attempting the second launch."
 			"trial","mars","orbital":brief="Establish a powered launch pad, then load one tanker and both cryogens. Return here to inspect launch holds for the flight."
+	# The tanker can dock while a district goes into refuge. Keep the
+	# receipt even if its pad is removed while the watch is being restored.
+	if kind=="mars" and goal.done:
+		note="Flight 03 delivered"
+		brief="Halcyon received the tanker. Restore the crew watch for five continuous minutes to enter free play."
+		primary=_open("Crew watch","watch")
+		secondary={}
+		if pad and w.port.history.size()>=3:secondary=_open("Flight log","port","replay_3",{"id":pad})
 	_row(b,goal,"orbital" if kind=="orbital" else "flight/"+kind,"flight",str(pad),note,brief,primary,secondary)
+
+static func focus_watch(b)->void:
+	if b.tab!=0:b.change_tab(-b.tab)
+	for i in b.rows.size():
+		if b.rows[i].details.get("watch",false):
+			b.choose(i)
+			b._reveal()
+			return
+	b.rebuild()
 
 static func visit(b,id:String,aux:bool)->void:
 	var e:Dictionary=b.current()
@@ -217,6 +242,9 @@ static func visit(b,id:String,aux:bool)->void:
 		return
 	if action.page=="reference":
 		b.Manual.article(b,action.key,action.args.step)
+		return
+	if action.page=="watch":
+		focus_watch(b)
 		return
 	if action.page=="shipment":
 		b.change_tab(1-b.tab)

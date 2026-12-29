@@ -275,7 +275,13 @@ static func _detail(b)->void:
 	var pad:=int(e.details.get("subject",0))
 	var cargo_keys:Array=[]
 	var cargo_stock:Dictionary={}
-	if e.id=="flight/mars" and pad>0 and w.port.manifests.has(pad):
+	var delivered:bool=e.id=="flight/mars" and e.readout=="DONE" and w.port.history.size()>=3
+	if delivered:
+		var receipt:Dictionary=w.port.history[2]
+		cargo_stock=receipt.spent
+		pad=receipt.pad
+		for k in w.port.PARTS:cargo_keys.append(k)
+	elif e.id=="flight/mars" and pad>0 and w.port.manifests.has(pad):
 		cargo_stock=w.port.manifests[pad].get("stock",{})
 		for k in w.port.PARTS:cargo_keys.append(k)
 	var cargo_pages:=maxi(0,ceili(float(cargo_keys.size())/2.))
@@ -292,7 +298,8 @@ static func _detail(b)->void:
 			ly+=56.
 	else:
 		var cp:=pg-inst_pages
-		D.fit(b,Vector2(box.position.x+14.,ly),"On pad %03d   ·   Manifest"%pad,_px(b,36),box.size.x-28.,D.INK,b.strong,0.,30.)
+		var title:="Sent from pad %03d"%pad if delivered else "On pad %03d"%pad
+		D.fit(b,Vector2(box.position.x+14.,ly),title+"   ·   Manifest",_px(b,36),box.size.x-28.,D.INK,b.strong,0.,30.)
 		ly+=57.
 		for i in range(cp*2,mini(cargo_keys.size(),(cp+1)*2)):
 			var k:String=str(cargo_keys[i])

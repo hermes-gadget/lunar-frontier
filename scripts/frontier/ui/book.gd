@@ -854,6 +854,11 @@ func _orders()->void:
 			for note in w.ops.history:row(note,note,"Field log","Recovered during this expedition.","")
 
 func _shipment()->void:
+	if w.port.needs_watch_after_flight():
+		row("flight_receipt","Flight 03 delivered",w.career.advice(w),
+			"Halcyon received the tanker. Keep all three specialists supplied for five continuous minutes to enter free play. No further launch is required.",
+			"Crew watch","","DELIVERED",OKAY)
+		return
 	if w.career.era in [7,8]:
 		var flight:Dictionary=w.port.flight_status()
 		var title:="Flight %02d   /   %s"%[flight.number,flight.title]
@@ -1043,6 +1048,7 @@ func invoke(id:String,aux:bool)->void:
 			elif id in w.works.SUITES:child("plan",{"quarters":true,"suite":id,"n":1})
 			elif tab==4 and current().details.has("supply"):CrewSupport.visit(self,id,aux)
 			elif id.begins_with("design/"):child("plan",{"design":id.substr(7),"n":1})
+			elif tab==1 and id=="flight_receipt":Objectives.focus_watch(self)
 			elif tab==1 and id=="flight_review" and w.career.era in [7,8]:
 				w.port.open_checklist(self,w.port.flight_status().pad)
 			elif id=="shipment":child("plan",{"shipment":w.career.era,"n":1})

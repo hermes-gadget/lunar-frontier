@@ -394,9 +394,15 @@ static func _flight(b,r:Rect2,pad:int,e:Dictionary)->String:
 			A.machine(b,keys[i],A.at(r,x,.372),minf(r.size.x*.332,r.size.y*.714))
 			A.caption(b,A.at(r,x,.776),port.cards[keys[i]].name,r.size.x*.31)
 			A.caption(b,A.at(r,x,.921),state,r.size.x*.31,D.GREEN if state=="Online" else D.RED,25)
+		if e.readout=="DONE":return e.note
 		var issue:String=port._block(pad)
 		return issue if issue else "Pad %03d   ·   Facilities online"%pad
 	var title:="On pad %03d"%pad if pad else "Required per flight"
+	var delivered:bool=e.id=="flight/mars" and e.readout=="DONE" and port.history.size()>=3
+	if delivered:
+		var receipt:Dictionary=port.history[2]
+		stock=receipt.spent
+		title="Sent from pad %03d"%receipt.pad
 	if e.id=="flight/load":
 		_load(b,r,"pad",title,port.PARTS,stock,pad!=0)
 	else:
@@ -408,14 +414,14 @@ static func _flight(b,r:Rect2,pad:int,e:Dictionary)->String:
 		var print_rect:=Rect2(tile if transfer else 0.,0.,tile,tile)
 		b.draw_texture_rect_region(VESSELS,A.square(A.at(r,.221,.411),side),print_rect)
 		A.caption(b,A.at(r,.221,.919),"Halcyon" if transfer else "Harrier %02d"%(port.flights+1),r.size.x*.425,D.INK,31)
-		_goods(b,r.grow_individual(-r.size.x*.458,0,0,0),title,port.PARTS,stock,pad!=0)
+		_goods(b,r.grow_individual(-r.size.x*.458,0,0,0),title,port.PARTS,stock,delivered or pad!=0)
 	return flight_status(port,pad,e)
 
 # The first failed check belongs on the work order even when the full
 # vessel drawing is hidden. Ask the same port that authorises departure.
 static func flight_status(port,pad:int,e:Dictionary)->String:
+	if e.id!="orbital" and e.readout=="DONE":return e.note
 	if not pad or pad not in port.manifests:return "Build a launch pad"
 	if e.id=="flight/mars" and port.flights<2:return "Flight 02 must dock first"
-	if e.id!="orbital" and e.readout=="DONE":return e.note
 	var issue:String=port._launch_hold(pad)
 	return issue if issue else "Cleared for flight %02d"%(port.flights+1)
