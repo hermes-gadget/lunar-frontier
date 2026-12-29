@@ -29,6 +29,12 @@ func review()->void:
 	if not verify(b.context.parts.size()==36 and b.context.missing=={"frame":72},"6 × 6 shortfall before spending · "+b.context.problem):return
 	await tap(KEY_ENTER)
 	verify(b.visible and works.sites.is_empty(),"No partial purchase on shortage")
+	if not await focus_row("shape",false):return
+	await tap(KEY_LEFT)
+	verify(b.context.style=="line" and b.context.parts.size()==6 and b.context.cost=={"frame":24},"A 6 × 6 area becomes a six-plate row for 24 frames")
+	verify(b.context.count==Vector3i(5,0,0) and b.rows[2].note.begins_with("6 cells ") and b.rows[3].note.begins_with("1 cell "),"Dimension labels follow the actual 6 × 1 drawing")
+	b.close()
+	Sheet.pattern(b)
 	if not await focus_row("x",false):return
 	await tap(KEY_LEFT)
 	if not verify(b.context.parts.size()==30 and b.context.missing=={"frame":48},"Reduce one dimension"):return

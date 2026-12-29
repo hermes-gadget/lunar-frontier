@@ -16,8 +16,9 @@ static func pattern(b)->void:
 	b.open("outlines",c)
 
 static func _price(w:Node,c:Dictionary)->void:
-	var extent:Vector3=Vector3(c.count)*w.hab.cell_span(c.anchor)
-	c.parts=w.hab.cell_range(c.anchor,c.anchor.pos+extent,c.style)
+	var end:Vector3=c.anchor.pos+Vector3(c.count)*w.hab.cell_span(c.anchor)
+	c.count=w.hab.cell_count(c.anchor,end,c.style)
+	c.parts=w.hab.cell_range(c.anchor,end,c.style)
 	var q:Dictionary=w.works.proposal(c.parts,c.remote)
 	c.cost=q.cost
 	c.problem=q.error
@@ -81,7 +82,8 @@ static func populate(b)->void:
 			for i in [0,2]:
 				if wall and size[i]<size[2-i]:continue
 				var n:=absi(c.count[i])
-				b.row("x" if i==0 else "z","East–west" if i==0 else "North–south","%d cells    /    %.1f m"%[n+1,n*span[i]+size[i]],"","Increase","Decrease")
+				var cells:="1 cell" if n==0 else "%d cells"%(n+1)
+				b.row("x" if i==0 else "z","East–west" if i==0 else "North–south","%s    /    %.1f m"%[cells,n*span[i]+size[i]],"","Increase","Decrease")
 			b.row("later","Save outline","Finish in sections when supplied","","Save")
 			if w.hab.shape(c.anchor)=="floor":
 				b.row("supports","Check footings","Locate unsupported plates and price jacks","","Survey")

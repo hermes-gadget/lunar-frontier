@@ -14,7 +14,8 @@ static func begin(b)->void:
 	if kit._active.is_empty() or kit.installed:
 		b.tip("Aim at a new site first")
 		return
-	b.child("outlines",{"mode":"trace","parts":kit._active.duplicate(true),"links":kit._wires.duplicate(true),"remote":kit.remote,"cost":kit._proposal.get("cost",{}),"missing":kit.shortage()})
+	b.child("outlines",{"mode":"trace","parts":kit._active.duplicate(true),"links":kit._wires.duplicate(true),
+		"paths":kit._proposal.get("paths",[]).duplicate(),"remote":kit.remote,"cost":kit._proposal.get("cost",{}),"missing":kit.shortage()})
 
 static func open(b,id:int)->void:
 	b.child("outlines",{"mode":"plan","plan":id,"remote":b.w.work.remote,"selected":[],"connect":true})
@@ -30,6 +31,12 @@ static func _refresh(b)->void:
 	c.erase("armed")
 	c.erase("sheet")
 	c.quote=b.w.works.plan_quote(c.plan,c.selected,c.remote,c.connect)
+
+static func _queued(w,q:Dictionary)->String:
+	var shared:Dictionary=q.get("shared_parts",{})
+	if not shared:return ""
+	var buyer:="Station %03d needs"%shared.destination if shared.orders==1 else "%d stations need"%shared.orders
+	return "%s %d × %s"%[buyer,shared.units,w.item(shared.item)]
 
 static func _nodes(b,p:Dictionary)->Array:
 	var nodes:=[]
@@ -109,7 +116,8 @@ static func populate(b)->void:
 	_item(b,"refresh","Recheck supplies","Update quote and verify terrain","Refresh")
 	_item(b,"wires","Include ready routes","Connect supplied endpoints" if c.connect else "Structures and equipment only","On" if c.connect else "Off")
 	if _nodes(b,p).size()>1:_item(b,"link","Add connection","Belt, lift, pipe or power line","Trace")
-	_item(b,"bill","Materials","Check total, shortages and sources","Details")
+	var warning:=_queued(w,q)
+	_item(b,"bill","Materials","Queued work    /    "+warning if warning else "Check total, shortages and sources","Details")
 	for part in p.parts:
 		if part.kind in w.hab.catalog:
 			_item(b,"air","Check enclosure","Vacuum by default","Inspect")
@@ -197,7 +205,9 @@ static func invoke(b,id:String)->void:
 				return
 			if not c.has("armed"):
 				c.armed=id
-				b.tip("Confirm to spend the materials shown" if id=="build" else "Confirm to remove only the unbuilt outline")
+				var warning:=_queued(w,c.quote) if id=="build" else ""
+				if warning:b.tip("Queued work    /    "+warning+"    ·    Confirm to spend anyway")
+				else:b.tip("Confirm to spend the materials shown" if id=="build" else "Confirm to remove only the unbuilt outline")
 				return
 			var err:String=w.works.build_plan(c.quote) if id=="build" else w.works.discard_plan(c.plan)
 			c.erase("armed")
@@ -232,6 +242,8 @@ static func invoke(b,id:String)->void:
 				_mode(b,"plan")
 		"bill":
 			var rows:=[]
+			var warning:=_queued(w,c.quote)
+			if warning:rows.append(["Queued work",warning])
 			for key in c.quote.cost:
 				rows.append([w.item(key),"%d required    /    %d missing"%[c.quote.cost[key],c.quote.missing.get(key,0)]])
 			for debit in c.quote.receipt.lines:rows.append([w.works.source_names.get(debit.id,"Store %d"%debit.id),w.goods(debit.parts)])
@@ -249,12 +261,30 @@ static func invoke(b,id:String)->void:
 static func _point(pos:Vector3,origin:Vector3,zoom:float,centre:Vector2)->Vector2:
 	return centre+Vector2(pos.x-origin.x,pos.z-origin.z)*zoom
 
+# Partial estimates return only the selected routes. Map those back to
+# drawing slots and keep the current path of any paid connection.
+static func _paths(w,p:Dictionary,q:Dictionary)->Array:
+	var paths:Array=p.get("paths",[]).duplicate()
+	paths.resize(p.links.size())
+	for i in q.get("paths",[]).size():paths[q.connections[i]]=q.paths[i]
+	for slot in p.get("wired",{}):
+		var uid:int=p.wired[slot]
+		if uid in w.net.links:paths[slot]=w.net.links[uid].path
+	for slot in paths.size():
+		if paths[slot]!=null:continue
+		var link:Dictionary=p.links[slot]
+		paths[slot]=PackedVector3Array([p.parts[link.a].pos]+link.via+[p.parts[link.b].pos])
+	return paths
+
 static func _map(b,p:Dictionary,r:Rect2)->void:
 	if Section.projected(b,r):return
 	var c:Dictionary=b.context
 	var works=b.w.works
 	var box:AABB=works.box(p.parts[0])
 	for part in p.parts:box=box.merge(works.box(part))
+	var paths:=_paths(b.w,p,c.get("quote",{}))
+	for path in paths:
+		for point in path:box=box.expand(point)
 	var zoom:=minf((r.size.x-70.)/maxf(box.size.x,1.),(r.size.y-60.)/maxf(box.size.z,1.))
 	var origin:=box.get_center()
 	var centre:=r.get_center()
@@ -291,11 +321,10 @@ static func _map(b,p:Dictionary,r:Rect2)->void:
 		for dir in [Vector2(7.,7.),Vector2(-7.,7.)]:b.draw_line(mark-dir,mark+dir,Sheet.SIGNAL,4.)
 	for idx in p.links.size():
 		var link:Dictionary=p.links[idx]
-		var prev:=_point(p.parts[link.a].pos,origin,zoom,centre)
-		var points:Array=link.via.duplicate()
-		points.append(p.parts[link.b].pos)
-		for point in points:
-			var end:=_point(point,origin,zoom,centre).clamp(r.position,r.end)
+		var path:PackedVector3Array=paths[idx]
+		var prev:=_point(path[0],origin,zoom,centre)
+		for i in range(1,path.size()):
+			var end:=_point(path[i],origin,zoom,centre)
 			b.draw_line(prev,end,Sheet.INK,9.,true)
 			b.draw_line(prev,end,TYPES[link.kind].lightened(.3),4.,true)
 			prev=end
@@ -356,8 +385,10 @@ static func draw(b)->void:
 		var bill:String="Parts    "+b.w.goods(q.cost) if q.cost else "No parts quoted"
 		var summary:String=q.get("problem","")
 		if not summary and q.missing:summary="Short    "+b.w.goods(q.missing)
+		var warning:=_queued(b.w,q)
+		if not summary and warning:summary="Queued work    /    "+warning
 		if not summary:summary="No materials reserved" if c.mode=="trace" else "Supplied    ·    Review before building"
-		var alert:bool=q.missing or q.get("problem","")
+		var alert:bool=q.missing or q.get("problem","") or warning
 		if c.mode=="copy":
 			bill="%d external connections to restore"%p.outside.size()
 			summary="Recipes and settings copy with the machines. Stored cargo stays here."

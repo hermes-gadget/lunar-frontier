@@ -6,6 +6,7 @@ const GONE:="Plan no longer available"
 const CHANGED:="Plan changed · review the selection and materials"
 const Design=preload("res://scripts/frontier/sim/design.gd")
 const Supply=preload("res://scripts/frontier/sim/supply.gd")
+const Budget=preload("res://scripts/frontier/industry/order_budget.gd")
 const Relay=preload("res://scripts/frontier/sim/relay_access.gd")
 const Relocation=preload("res://scripts/frontier/sim/relocation.gd")
 const Catalog=preload("res://scripts/frontier/industry/catalog.gd")
@@ -308,6 +309,9 @@ func preview(w:Node,plan:Dictionary,selected:Array,remote:int,include_links:bool
 	if not q.problem:
 		q.problem=_access(w,q)
 		_bill(w,q,live)
+	# A smaller surplus can expose a queue even when the debit is identical.
+	# Review the fresh warning with the rest of the offer before spending.
+	q.shared_parts=Budget.new().inspect(w.net,q.receipt) if not q.problem else {}
 	q.erase("ends")
 	q.erase("jobs")
 	q.error=q.problem

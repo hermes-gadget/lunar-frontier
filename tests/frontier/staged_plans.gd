@@ -4,6 +4,40 @@ extends "res://tests/frontier/transactions.gd"
 const Manifest=preload("res://scripts/frontier/sim/manifest.gd")
 const Service=preload("res://scripts/frontier/sim/section_service.gd")
 
+# Record the tracing table's actual strokes at a scale below the machine
+# artwork threshold. This runs headlessly without a rendering device.
+class Drawing:
+	var w:Node
+	var context:Dictionary
+	var strong:Font
+	var points:=PackedVector2Array()
+	func current()->Dictionary:return {}
+	func draw_rect(_rect,_colour,_filled:=true,_width:=-1.):pass
+	func copy(_at,_label,_size,_colour,_font,_align:=0.):pass
+	func area(_rect,_id):pass
+	func draw_circle(_at,_radius,_colour):pass
+	func draw_line(a,b,_colour,width:=-1.,_smooth:=false):
+		if width==4.:
+			if points.is_empty():points.append(a)
+			points.append(b)
+
+func _drawing(plan:Dictionary,q:Dictionary,path:PackedVector3Array)->void:
+	var plot:=Drawing.new()
+	plot.w=w
+	plot.context={"mode":"plan","selected":q.indices,"quote":q}
+	# Simulate an older trace whose route no longer matches a paid or
+	# currently quoted bypass. Keep the real saved plan untouched.
+	var draft:=plan.duplicate(true)
+	draft.paths[0]=PackedVector3Array([path[0],path[-1]])
+	w.book.SitePlans._map(plot,draft,Rect2(0,0,260,180))
+	verify(draft.paths[0].size()==2,"Drawing does not rewrite the stored trace")
+	var points:=plot.points
+	if not verify(points.size()==path.size(),"Draw every section of the priced bypass instead of a pivot chord"):return
+	var zoom:float=(points[-1].x-points[0].x)/(path[-1].x-path[0].x)
+	for i in path.size():
+		var delta:=path[i]-path[0]
+		verify(points[i].is_equal_approx(points[0]+Vector2(delta.x,delta.z)*zoom),"Drawing follows priced bend %d"%i)
+
 func _reject(q:Dictionary,what:String)->void:
 	var before:=current()
 	var error:String=works.build_plan(q)
@@ -192,14 +226,51 @@ func _future_depot()->void:
 	if not verify(not pair.error and pair.paths==full.paths and pair.costs==full.costs,"Paying for the ends first keeps the planned bypass"):
 		works.discard_plan(id)
 		return
+	_drawing(works.plans[id],pair,pair.paths[0])
 	var first:int=w.next_id
 	if not verify(works.build_plan(pair)=="" and works.sites.size()==2 and w.net.machines.size()==2,"Only selected terminals installed"):return
 	verify(not works.Routing.cuts(obstacle,w.net.links[first+2].path),"Paid belt avoids deferred machine")
 	_reload()
 	var rest:Dictionary=works.plan_quote(id)
+	_drawing(works.plans[id],rest,w.net.links[first+2].path)
 	if not verify(rest.error=="" and rest.indices==[2] and rest.routes.is_empty(),"Finish the open slot without rebuying its neighbours · "+rest.error):return
 	verify(works.build_plan(rest)=="" and w.pilot.cargo.is_empty(),"Exact original bill for both sections")
 	verify(works.salvage([first,first+1,first+3])=="" and w.net.links.is_empty(),"Clear staged bypass")
+
+func _committed_wire()->void:
+	at(42.,15.)
+	var pair:=[piece("depot"),piece("assembler",Vector3.RIGHT*12.)]
+	var run:={"kind":"belt","a":0,"b":1,"filter":"wire","tier":1,"via":[]}
+	var depot:int=w.next_id
+	w.pilot.cargo=works.proposal(pair,0,[run]).cost.duplicate()
+	if not verify(not works.place(pair,0,[run]),"Install the wire supply line"):return
+	var store:Dictionary=w.net.machines[depot]
+	store.enabled=false
+	store.stock={"wire":4}
+	w.pilot.cargo={"frame":1,"glass":1}
+	var saved:Dictionary=works.stage([piece("solar",Vector3.FORWARD*12.)])
+	if not verify(not saved.error and not saved.missing,"Solar frame and glass in pack, wire at the depot"):return
+	if not verify(not w.net.enqueue(depot+1,"coil",1,w.era(),true),"Queue one field coil"):return
+	var prior:Dictionary=works.plan_quote(saved.id)
+	store.stock.wire=2
+	var b=w.book
+	b.open("outlines",{"mode":"plan","plan":saved.id,"selected":[],"remote":0,"connect":true})
+	var offer:Dictionary=b.context.quote
+	verify(prior.receipt==offer.receipt and prior.revisions==offer.revisions,"Only the surplus left for the queue has changed")
+	verify(not prior.shared_parts and offer.shared_parts==w.work._budget.inspect(w.net,offer.receipt),"Use the same queue forecast as direct placement")
+	b.invoke("bill",false)
+	verify(b.page=="change" and str(b.context.summary).contains("Queued") and str(b.context.summary).contains("2 ×"),"The materials review warns about the two committed wires")
+	b.back()
+	b.invoke("build",false)
+	verify(b.message.contains("Queued") and b.message.contains("2 ×"),"Warn again before confirming the diversion")
+	b.close()
+	var before:=current()
+	if not verify(works.build_plan(prior)!="" and before==current(),"An old clean quote cannot silently spend newly committed stock"):
+		works.salvage(works.sites.keys())
+		return
+	verify(not works.build_plan(offer) and not store.stock and not w.pilot.cargo,"The informed player can choose to spend the shared wire")
+	verify(w.net.machines[depot+1].jobs.size()==1,"Keep the original job queued")
+	verify(not works.salvage(works.sites.keys()),"Clear the wire fixture")
 
 func _named_bypass()->void:
 	at(42.,15.)
@@ -487,6 +558,7 @@ func exercise():
 	_support()
 	_routes()
 	_future_depot()
+	_committed_wire()
 	_named_bypass()
 	_shallow_ice()
 	_fittings()
