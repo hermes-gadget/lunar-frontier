@@ -54,7 +54,7 @@ Start a search with **/** or **Y**. Try **jump**, **turn left** or **hide HUD** 
 
 Try changing a scanner target, a hall footprint or a batch size in the manual. Use the arrows on the sheet, Page Up and Page Down, or the two triggers. These examples leave the live equipment alone. The related action opens the appropriate tool or shows its unlock requirement.
 
-Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible use **Tab** or **X** to limit the pulse to permanent seams. Leave that switch off to include hand samples. Tap the scanner again to repeat the pulse. Compare results on the map. A pulse is temporary, a pin stays with you.
+Hold **G** or **RB**, aim at a mineral and release. While the wheel is visible use **Tab** or **X** to limit the pulse to permanent seams. Leave that switch off to include hand samples. Tap the scanner again to repeat the pulse. Compare results on the map. A pulse is temporary. A pin stays with you. When you scan beside a suit valve, the fresh contact appears briefly while the coupling control stays available. Turn away from the valve to see the full bearings again.
 
 If Survey or Put away uses one of the scanner shortcuts, read the active bindings on the wheel. The scanner can use **G** or **R** on a keyboard and **RB** or **LB** on a controller to keep both options available.
 
@@ -323,6 +323,10 @@ The projector aligns near fittings. Hold Precision to release the snap. Ordinary
 For a row, filled area or perimeter, set two corners and review the dimensions. Inspect unsupported panels. Compare priced footings with a separate cut-and-fill pass. Grading changes the ground and needs its own confirmation.
 
 **Save outline** records a drawing without withdrawing materials. Combine structures, equipment and routes in a site plan. Review the cost and build a supplied section at a time. An outline supplies no support, collision, air or power. Use **Seal analysis** to inspect openings, air volume and pump load before building a breathable hall. An ordinary hall remains in vacuum.
+
+A site plan can record an oxygen station on a particular shallow lens. You still need the lens to be free when you build. When you pay for a belt or connect a named service early, the route allows space for the unfinished machinery in that plan. Unrelated outlines leave you free to build.
+
+Check **Air loss** before dismantling a pressurised structure. Removing a roof can immediately lose the air from some cells and expose the rest of the room to a leak. A plant can also hold its own reserve. If the charge changes during review, let it settle and check the new figure. The interlock keeps occupied rooms closed.
 
 ## Repeat a build
 

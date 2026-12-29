@@ -76,23 +76,24 @@ func _removal_row(b,p:Dictionary)->void:
 	if p.kind=="oxy_station":
 		note="Release shallow ice"
 		details="Probe seated on shallow ice. Removing it stops suit fills and water delivery to connected homes.\n\n"+details
-	if p.kind=="hearth":
+	if w.hab.pressure_piece(p.id):
 		var plan:Dictionary=w.works.salvage_plan([p.id])
 		if plan.error:
 			b.row("remove","Dismantle","Keep installed",plan.error,"","","BLOCKED",b.WARN)
 			return
-		var parts:Dictionary=plan.cost.duplicate()
-		Supply.add(parts,plan.stock)
-		details="Returns    "+w.goods(parts)
-		vent=w.commission.vent_note(plan.hearth_vent)
+		armed=armed and b.context.get("reviewed")==plan
+		vent=b.Change.air_note(w,plan)
+		if p.kind=="hearth" or vent:
+			var parts:Dictionary=plan.cost.duplicate()
+			Supply.add(parts,plan.stock)
+			details="Returns    "+w.goods(parts)
+			if plan.links:details+="\n\nDisconnects %d line%s."%[plan.links.size(),"" if plan.links.size()==1 else "s"]
 		if vent:
-			armed=armed and b.context.get("venting",false)
-			note="Remaining air will vent"
+			note="Hull breach" if plan.pressure.has("breach") else "Remaining air will vent"
 			details=vent+"\n\n"+details
-		elif plan.stock.has("cartridge"):
+		elif p.kind=="hearth" and plan.stock.has("cartridge"):
 			note="Recover a full cartridge"
 			details="Hearth can bottle %.0f units of air.\n\n"%w.hab.START_AIR+details
-		if plan.links:details+="\n\nDisconnects the power lines at Hearth."
 	elif p.kind in ["digger","bore"] and p.id in w.net.machines:
 		var ore:String=w.net.machines[p.id].ore
 		var goal:Dictionary=b.haul.extraction(w,ore)
@@ -666,19 +667,24 @@ func _pin(b,id:int)->void:
 
 func _remove(b,id:int)->void:
 	var vent:=false
-	if b.w.works.sites.get(id,{}).get("kind")=="hearth":
+	var changed:=false
+	if b.w.hab.pressure_piece(id):
 		var plan:Dictionary=b.w.works.salvage_plan([id])
 		if plan.error:
 			b.context.erase("confirm")
 			b.tip(plan.error)
 			return
-		vent=plan.hearth_vent>.001
-	# A nearby extension can consume the last complete cartridge while
-	# this page is open. Show the new warning before accepting the loss.
-	if not b.context.get("confirm",false) or (vent and not b.context.get("venting",false)):
+		# A hall can fill or a complete Hearth cartridge can be consumed
+		# between presses. Confirm only the exact loss shown to the player.
+		vent=b.Change.air_loss(plan)
+		if b.context.get("reviewed")!=plan:
+			changed=b.Change.air_changed(b.context.get("reviewed",{}),plan)
+			b.context.reviewed=plan.duplicate(true)
+			b.context.erase("confirm")
+	if not b.context.get("confirm",false):
 		b.context.confirm=true
-		b.context.venting=vent
-		b.tip("Confirm to vent air and dismantle" if vent else "Confirm to disconnect and remove")
+		if changed:b.tip(b.Change.AIR_CHANGED)
+		else:b.tip("Confirm to vent air and dismantle" if vent else "Confirm to disconnect and remove")
 	else:
 		var error:String=b.w.works.dismantle(id)
 		if error!="":b.tip(error)

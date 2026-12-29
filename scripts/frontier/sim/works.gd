@@ -730,7 +730,7 @@ func salvage_plan(ids:Array)->Dictionary:
 	# Stages the entire set, including utility runs with only one selected
 	# endpoint. A shared belt and the parcels inside it are counted once.
 	var issue:=can_remove_group(ids)
-	var out:={"error":issue,"parts":[],"links":[],"cost":{},"stock":{},"hearth_vent":0.}
+	var out:={"error":issue,"parts":[],"links":[],"cost":{},"stock":{},"hearth_vent":0.,"pressure":{}}
 	if issue!="":return out
 	var chosen:={}
 	for id in ids:
@@ -750,6 +750,7 @@ func salvage_plan(ids:Array)->Dictionary:
 			Supply.add(out.stock,w.freight.cargo)
 			if w.freight.upgrade_paid:Supply.add(out.stock,{"traction":1})
 		if id in w.port.manifests:Supply.add(out.stock,w.port.manifests[id].paid)
+	out.pressure=w.hab.removal_air(out.parts)
 	for line in w.net.links.values():
 		if not (chosen.has(line.id) or chosen.has(line.a) or chosen.has(line.b)):continue
 		out.links.append(line.id)

@@ -2,6 +2,7 @@ extends "res://scripts/frontier/hab/layout.gd"
 ## Independent pressure domains. Breaking a connection shuts its collars.
 ## Dormant rooms use the same mass and energy rules as occupied rooms.
 const Enclosure := preload("res://scripts/frontier/hab/enclosure.gd")
+const Layout := preload("res://scripts/frontier/hab/layout.gd")
 const Egress := preload("res://scripts/frontier/hab/egress.gd")
 const Approach := preload("res://scripts/frontier/hab/approach.gd")
 const Fittings := preload("res://scripts/frontier/hab/fittings.gd")
@@ -32,6 +33,8 @@ var residents := []
 var drawers := preload("res://scripts/frontier/hab/drawers.gd").new()
 var _dirty := false
 var _faces_dirty := false
+var _removed_panels:=[]
+var _removal_volumes:={}
 
 func place(piece:Dictionary)->void:
 	var record:=clean(piece)
@@ -89,6 +92,54 @@ func remove(id:int)->void:
 	_faces_dirty=_faces_dirty or catalog[piece.kind].rated
 	_dirty=_dirty or _faces_dirty or shape(piece) in ["module","lock","furniture"]
 
+# Match _rebuild_hulls cell for cell. A missing floor or roof can delete
+# volume immediately. Air in cells that remain but open to vacuum leaks
+# over time. Opening a partition between sealed bays costs no gas.
+func _project_removal(panels:Array)->void:
+	if panels==_removed_panels:return
+	_removed_panels=panels
+	_removal_volumes.clear()
+	var layout:=Layout.new()
+	layout.pieces=pieces.duplicate()
+	for id in panels:layout.pieces.erase(id)
+	var after:=Enclosure.new()
+	after.rebuild(layout)
+	for cell in hull.cells:
+		var room:int=hull.cells[cell]
+		var dest:int=after.cells.get(cell,0)
+		if dest and (hull.leaks.has(room) or not after.leaks.has(dest)):continue
+		var loss:Dictionary=_removal_volumes.get_or_add(room,{})
+		var kind:="breach" if dest else "room"
+		loss[kind]=loss.get(kind,0.)+4.
+
+func pressure_piece(id:int)->bool:
+	return state.has(id) or (pieces.has(id) and catalog[pieces[id].kind].rated)
+
+func removal_air(ids:Array)->Dictionary:
+	if not ids.any(pressure_piece):return {}
+	_update()
+	var loss:={"room":0.,"chamber":0.,"reserve":0.,"breach":0.}
+	var panels:=[]
+	for id in ids:
+		# Hearth's separate receipt accounts for its recoverable cartridge.
+		if not pieces.has(id) or pieces[id].kind=="hearth":continue
+		if catalog[pieces[id].kind].rated:panels.append(id)
+		if zones.has(id):loss.room+=zones[id].air
+		if state.has(id):
+			loss.reserve+=state[id].reserve
+			loss.chamber+=state[id].chamber
+	if panels and hull.cells:
+		# Cache only geometry while aiming. Filling, recovery and leaks
+		# can change the charge without a construction revision.
+		_project_removal(panels)
+		for room in _removal_volumes:
+			var z:Dictionary=zones[room]
+			for kind in _removal_volumes[room]:
+				loss[kind]+=z.air*(_removal_volumes[room][kind]/z.volume)
+	for kind in loss.keys():
+		if loss[kind]<=Recovery.EPS:loss.erase(kind)
+	return loss
+
 func can_remove(id:int,occupants:Array=[])->String:
 	return can_remove_group({id:true},occupants)
 
@@ -125,6 +176,8 @@ func _new_zone(volume:float)->Dictionary:
 	return {"volume":volume,"air":0.,"temperature":21.,"oxygen":.209,"co2":.0004,"leak":null,"crew":0}
 
 func _rebuild_hulls()->void:
+	_removed_panels=[]
+	_removal_volumes.clear()
 	var old:=hull
 	hull=Enclosure.new()
 	hull.rebuild(self)

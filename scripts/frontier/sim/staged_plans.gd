@@ -53,6 +53,8 @@ static func _part(p:Variant)->bool:
 	if not Design.valid_fittings(p):return false
 	if p.kind in ["digger","bore"]:
 		if not p.get("seam") is String or not p.get("ore") is String or p.ore not in Catalog.RAW:return false
+	elif p.kind=="oxy_station":
+		if not p.get("seam") is String or p.seam.is_empty() or p.get("ore")!="frost":return false
 	elif p.has("seam") or p.has("ore"):return false
 	if not p.get("recipe","") is String or (p.get("recipe","")!="" and p.recipe not in _catalog.recipes):return false
 	if p.has("start_runs") and (not p.start_runs is int or p.start_runs<1 or p.start_runs>9999 or not p.get("recipe","")):return false
@@ -211,7 +213,7 @@ static func _select(w:Node,plan:Dictionary,selected:Array,q:Dictionary)->String:
 	if not q.parts and not q.routes:return "Select unfinished pieces or include pending routes"
 	return ""
 
-func _project(w:Node,q:Dictionary)->String:
+func _project(w:Node,plan:Dictionary,q:Dictionary)->String:
 	var active:bool=not q.routes.is_empty()
 	for p in q.parts:
 		if p.kind in w.net.cards:active=true
@@ -229,20 +231,23 @@ func _project(w:Node,q:Dictionary)->String:
 	scene.hab=w.hab
 	scene.freight=w.freight
 	scene.stage=w.era()
-	var issue:=_route(w,scene,q)
+	var issue:=_route(w,scene,plan,q)
 	scene.free()
 	_trial.machines={}
 	_trial.links={}
 	return issue
 
-func _route(w:Node,scene:Node,q:Dictionary)->String:
+func _route(w:Node,scene:Node,plan:Dictionary,q:Dictionary)->String:
 	var uid:int=w.next_id
 	for p in q.parts:
 		var issue:=Design.register(_trial,uid,p,w)
 		if issue!="":return issue
 		uid+=1
+	var panels:Array=q.parts.duplicate()
+	var boxes:=[]
+	if q.routes:Design.pending_geometry(w,plan,q.indices,panels,boxes)
 	for line in q.routes:
-		var issue:=Design.validate(scene,_trial,line,q.parts)
+		var issue:=Design.validate(scene,_trial,line,panels,0,boxes)
 		if issue!="":return issue
 		var source:Vector3=_trial.machines[line.a].pos
 		var sink:Vector3=_trial.machines[line.b].pos
@@ -299,7 +304,7 @@ func preview(w:Node,plan:Dictionary,selected:Array,remote:int,include_links:bool
 	q.receipt={"paid":{},"missing":q.missing,"lines":[]}
 	q.problem=_select(w,plan,selected,q)
 	for piece in q.parts:q.ends.append(piece.pos)
-	if not q.problem:q.problem=_project(w,q)
+	if not q.problem:q.problem=_project(w,plan,q)
 	if not q.problem:
 		q.problem=_access(w,q)
 		_bill(w,q,live)

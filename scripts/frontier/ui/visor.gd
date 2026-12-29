@@ -359,9 +359,9 @@ func _header_left()->float:
 			left=maxf(left,window.end.x+18.)
 	return left
 
-func _upper_slot(dim:Vector2,start:=92.)->Rect2:
+func _upper_slot(dim:Vector2,start:=92.,right:=false)->Rect2:
 	var left:=_header_left()
-	var x:=clampf(center.x-dim.x*.5,left,span.x-dim.x-34.)
+	var x:=span.x-dim.x-34. if right else clampf(center.x-dim.x*.5,left,span.x-dim.x-34.)
 	var box:=Rect2(Vector2(x,start),dim)
 	var limit:=center.y-42.
 	while box.end.y<=limit:
@@ -409,7 +409,7 @@ func _scan_controls(focused:=true)->String:
 	if focused and not showing_receipt():bindings.append(w.controls.hint("back")+"   Clear focus")
 	return "   ·   ".join(bindings)
 
-func _bearings(focus:Dictionary,pin:Dictionary,shared:bool)->void:
+func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->void:
 	if focus.is_empty() and pin.is_empty():return
 	var rows:Array[Dictionary]=[]
 	if not focus.is_empty():
@@ -425,7 +425,7 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool)->void:
 	if not pin.is_empty() and not shared:
 		var here:bool=w.actor.position.distance_squared_to(pin.pos)<2.5*2.5
 		rows.append({"title":"Pin   ·   "+pin.name,"reading":_bearing_reading(pin.pos,here),"ink":warn})
-	var note:=_scan_controls() if not focus.is_empty() and duration>0. and _scan_notice else ""
+	var note:=_scan_controls() if not at_valve and not focus.is_empty() and duration>0. and _scan_notice else ""
 	var inset:=72.
 	var wide:=330.
 	for row in rows:
@@ -434,7 +434,13 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool)->void:
 	wide=maxf(wide,measure(note,19)+38.)
 	wide=minf(minf(wide,630.),span.x-_header_left()-34.)
 	var lines:=wrap_text(note,19,wide-36.) if note!="" else PackedStringArray()
-	var box:=_upper_slot(Vector2(wide,60.*rows.size()+(lines.size()*24.+9. if not lines.is_empty() else 0.)))
+	var box:=_upper_slot(Vector2(wide,60.*rows.size()+(lines.size()*24.+9. if not lines.is_empty() else 0.)),92.,at_valve)
+	if not box.has_area() and at_valve:
+		# Large captions can fill the entire upper lane. A single contact
+		# still fits above the coupling control, below the sweep and dial.
+		var lower:=Rect2(span.x-wide-34.,_bubble_top-68.,wide,60.)
+		if lower.position.y>=center.y+72. and not _windows.any(func(other):return other.grow(6.).intersects(lower)):
+			box=lower
 	if not box.has_area() and not lines.is_empty():
 		# The bearing remains when a hazard or a large caption takes the shortcut space.
 		lines.clear()
@@ -1001,7 +1007,12 @@ func _draw()->void:
 	var urgent:=_urgent(headline)
 	if duration>0. and urgent and not repeated:
 		_prompt(headline,sub,warn,92.,true)
-	if navigating and not valve:_bearings(focus,pin,shared)
+	if navigating:
+		if not valve:_bearings(focus,pin,shared)
+		elif duration>0. and _scan_notice and _scan_had_focus:
+			# A fresh recipe scan needs immediate feedback even with the
+			# valve under the reticle. Keep the dial and its action clear.
+			_bearings(focus,{},false,true)
 	if duration>0. and not advancing and not urgent and not repeated and not field_caption:
 		if not _scan_notice:_prompt(headline,sub,ok,92.,true)
 		elif navigating and not _scan_had_focus:

@@ -156,6 +156,28 @@ func valve()->void:
 	v.duration=0.
 	text=await frame()
 	verify(text.count("Connect suit")==1 and "Other home" not in text and "Turn " not in text,"Keep the valve dial clear of unrelated bearings")
+	# Scanning a recipe at the probe is intentional. Its result should
+	# appear immediately even while the valve itself is the local action.
+	var preferred:String=w.pilot.preferred
+	w.pilot.preferred="ore"
+	w.scan()
+	text=await frame()
+	verify("Connect suit" in text and w.item("ore") in text and "Other home" not in text,"A requested sweep beside the valve shows its contact without reviving old pins")
+	verify(w.pilot.pin==pin and w.focus.item=="ore","Scanning at the station keeps the atlas pin separate")
+	await capture("valve-scan")
+	v.radio("There is enough ice here. Stop beside the valve and keep the suit hose connected while you fill the tank.",8.)
+	text=await frame()
+	verify("enough ice" in text and w.item("ore") in text and "Connect suit" in text,"Read a fresh valve scan during radio and oxygen alarms")
+	for i in v._windows.size():
+		var box:Rect2=v._windows[i]
+		for j in i:
+			verify(not box.intersects(v._windows[j]),"Keep scan, valve prompt, alarm and radio clear")
+	v.radio_t=0.
+	v.read_survey()
+	text=await frame()
+	verify(w.item("ore") not in text and "Connect suit" in text,"The dial clears again when the result fades")
+	w.pilot.preferred=preferred
+	w.focus=focus.duplicate()
 	w.book.open("life",{"id":id})
 	w.book.invoke("couple",false)
 	w.book.close()

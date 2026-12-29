@@ -4,6 +4,10 @@
 
 | Area | Observed issue | Verification |
 |---|---|---|
+| Valve survey | A fresh Craft scan looked unanswered when a player faced the valve. Captions could also cover the only spare space. | The new contact appears beside the instruments, or just above the coupling control during a long transmission. The map pin stays separate. Check `exposure_ui` at compact size. |
+| Pressure review | Taking down an upper wall could expose a breathable hall to vacuum without warning. Dismantling a standalone air plant could also waste its reserve. | `pressure_access` compares the current hull with the proposed opening and accounts for each affected volume once. Check Service, Undo, groups, an occupied room, a dry shell and a changing charge. |
+| Building in stages | Paying a conveyor before its neighbouring machines could put the belt through an unfinished depot. | Check paid endpoints, a named service and the deferred depot in `staged_plans`. Only that plan’s remaining footprints guide the route. |
+| Site drawings | Save outline rejected an oxygen station on an unoccupied shallow lens. | Check paid placement, reloading, double submission and an early paired station and Hearth hose in `staged_plans`. An industrial seam is still invalid. |
 | Starting a water line | An operator tried to start a hose from inside the cabin. The active tool hid the door action. | The visor shows the mapped control to stow the hose and distinguishes the exterior station outlet from the Hearth inlet. Check `oxygen_orders`. |
 | Expanded homes | A full 6 kW battery on a 7.42 kW proof circuit kept asking for more charge. | Compare the test load with enabled bank output, energy and line limits. `oxygen_plant` exercises a flat bank, an undersized bank and a disabled second bank. |
 | Specialist arrivals | An active watch could have time left with no sealed kit for Sam or Noor. The crew objective repeated already-completed room requirements. | `district_watch` compares actual admission, kit planning and the correct supply rack. A stopped watch links to the affected home. |

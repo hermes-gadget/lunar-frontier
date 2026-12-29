@@ -683,7 +683,7 @@ func _pick_preview()->void:
 		var plan:Dictionary=w.works.salvage_plan([target])
 		problem=plan.error
 		subtitle="Recover "+w.goods(plan.cost)
-		if plan.hearth_vent>.001:title+="    /    Vent %.1f units of air"%plan.hearth_vent
+		if Change.air_loss(plan):title+="    /    "+Change.air_note(w,plan,true)
 		if not plan.links.is_empty():
 			title+="    /    Disconnect %d"%plan.links.size()
 			for id in plan.links:

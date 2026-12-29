@@ -9,6 +9,16 @@ func capture(label:String):
 	await super.capture(label)
 	RenderingServer.render_loop_enabled=false
 
+# Navigate with actual D-pad events. Section switches preserve scroll, and
+# new commands can move bindings without changing the action being tested.
+func reach(action:String)->bool:
+	var index:int=opt.rows.find(action)
+	if not verify(index>=0,"Setting exists · "+action):return false
+	for step in opt.rows.size():
+		if opt.selected==index:return true
+		await pad(JOY_BUTTON_DPAD_DOWN if opt.selected<index else JOY_BUTTON_DPAD_UP)
+	return verify(false,"Reach setting · "+action)
+
 func options():
 	await click("settings")
 	await click("tab:4")
@@ -21,7 +31,7 @@ func options():
 	verify(opt.prefs.data.preset==0 and opt.section==1,"Start in Low graphics")
 	await inspect("20-low")
 	var graphics:Dictionary=opt.prefs.data.duplicate()
-	for i in 7:await pad(JOY_BUTTON_DPAD_DOWN)
+	if not await reach("contact"):return false
 	await inspect("21-shadow")
 	if not opt.prefs.native:
 		await pad(JOY_BUTTON_DPAD_RIGHT)
@@ -30,12 +40,13 @@ func options():
 	await pad(JOY_BUTTON_DPAD_DOWN)
 	await inspect("22-scroll")
 	await click("tab:1")
-	await click("range",1,false,.003)
+	await click("range",opt.rows.find("scale"),false,.003)
 	verify(opt.prefs.data.scale==40,"Select the lowest 3D resolution")
 	await inspect("22-minimum")
-	await click("range",1,false,.997)
+	await click("range",opt.rows.find("scale"),false,.997)
 	verify(opt.prefs.data.scale==150 and opt.prefs.data.preset==4,"Supersampling is custom")
 	await inspect("22-sample")
+	if not await reach("preset"):return false
 	await click("preset:0")
 	verify(opt.prefs.data==graphics,"Selecting Low recovers all graphics values")
 	await click("tab:4")
@@ -64,28 +75,28 @@ func bindings():
 	await pad(JOY_BUTTON_A)
 	verify(opt.binding_fixed("north",true) and opt.modal.is_empty(),"No reassignment for stick axis")
 	await inspect("28-fixed")
-	for i in 7:await pad(JOY_BUTTON_DPAD_DOWN)
+	if not await reach("use"):return false
 	verify(opt.rows[opt.selected]=="use" and not opt.binding_fixed("use",true) and opt.message.is_empty(),"Interact has no stale fixed-axis warning")
 	await inspect("29-interact")
 	await pad(JOY_BUTTON_A)
 	await inspect("30-remap")
 	await pad(JOY_BUTTON_START)
-	await click("key",7)
+	await click("key",opt.rows.find("use"))
 	verify(opt.modal=="bind" and not opt.bind_pad,"Pointer opens key assignment")
 	await inspect("31-key")
 	await tap(KEY_F5)
 	verify(opt.modal=="bind" and not opt.message.is_empty(),"Reserved quicksave stays unavailable")
 	await tap(KEY_ESCAPE)
 	verify(opt.modal.is_empty() and opt.message.is_empty(),"Cancel clears assignment warnings")
-	await click("key",7)
+	await click("key",opt.rows.find("use"))
 	await tap(KEY_B)
 	verify(opt.inputs.keys.use==KEY_B and opt.inputs.keys.build==KEY_E and "Construction moved" in opt.message,"Keyboard conflict explains both actions")
 	await inspect("32-swap")
-	await click("pad",7)
+	await click("pad",opt.rows.find("use"))
 	await pad(JOY_BUTTON_Y)
 	verify(opt.inputs.buttons.use==JOY_BUTTON_Y and opt.inputs.buttons.build==JOY_BUTTON_X,"Controller swap is independent")
 	await inspect("33-swap")
-	for i in 6:await pad(JOY_BUTTON_DPAD_DOWN)
+	if not await reach("inventory"):return false
 	verify(opt.rows[opt.selected]=="inventory" and not opt.binding_fixed("inventory",true),"Shared inventory button is assignable")
 	verify(opt.message.is_empty(),"Swap confirmation stays with the edited binding")
 	await inspect("34-pack")
@@ -95,7 +106,7 @@ func bindings():
 	await pad(JOY_BUTTON_RIGHT_STICK)
 	verify(opt.inputs.pad_name("right")==opt.inputs.pad_name("inventory") and opt.inputs.buttons.light==JOY_BUTTON_DPAD_RIGHT,"Both gamepad contexts follow the new button")
 	await inspect("36-rotated")
-	for i in 5:await pad(JOY_BUTTON_DPAD_DOWN)
+	if not await reach("action"):return false
 	await tap(KEY_LEFT)
 	if not verify(opt.rows[opt.selected]=="action" and not opt.bind_pad,"Reach mouse binding after switching device"):return false
 	verify(opt.message.is_empty(),"Mouse controls do not inherit gamepad warnings")

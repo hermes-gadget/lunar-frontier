@@ -81,7 +81,7 @@ static func _grade(walk:PackedVector3Array,a:Vector3,b:Vector3,lift:bool)->Array
 		bends.append(position)
 	return bends
 
-static func fit(w:Node,net,line:Dictionary)->String:
+static func fit(w:Node,net,line:Dictionary,planned:Array=[])->String:
 	if line.kind=="power":return ""
 	var points:PackedVector3Array=net.path(line.kind,line.a,line.b,line.via)
 	var plant:=[]
@@ -89,6 +89,9 @@ static func fit(w:Node,net,line:Dictionary)->String:
 	# A quoted blueprint has a local ID space and must also clear the
 	# installed plant, even where those two sets of IDs happen to match.
 	if net!=w.net:_nearby(w.net,points,line,false,plant)
+	for box:AABB in planned:
+		var outer:=box.grow(clearance(line.kind))
+		plant.append({"id":-1,"box":outer,"outer":outer})
 	var constraints:=[]
 	var first:=0
 	while true:
@@ -98,18 +101,21 @@ static func fit(w:Node,net,line:Dictionary)->String:
 			if first==0:first=obstacle.id
 			clear=false
 			if not line.via.is_empty() or points.size()<4:
+				if first<0:return "Route crosses planned equipment · adjust supports"
 				return "Route crosses station %03d · adjust supports"%first
 			if constraints.has(obstacle.outer) or constraints.size()>=MAX_BLOCKS:
+				if first<0:return "Route blocked by planned equipment · add a support"
 				return "Route blocked at %03d · add a support"%first
 			constraints.append(obstacle.outer)
 		if clear:
 			if first!=0:
 				line.via=Array(points.slice(1,points.size()-1))
-				line.detour=first
+				if first>0:line.detour=first
 			return ""
 		var a:=points[1]
 		var b:=points[-2]
 		var bends:=_grade(_walk(a,b,constraints),a,b,line.kind=="lift")
-		if bends.is_empty():return "Route blocked at %03d · add a support"%first
+		if bends.is_empty():
+			return "Route blocked by planned equipment · add a support" if first<0 else "Route blocked at %03d · add a support"%first
 		points=net.path(line.kind,line.a,line.b,bends)
 	return ""

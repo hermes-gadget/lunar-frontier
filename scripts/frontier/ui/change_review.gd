@@ -3,9 +3,33 @@ extends RefCounted
 ## it is displayed. If stock or the affected equipment changes, re-quote.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Sheet:=preload("res://scripts/frontier/ui/work_order.gd")
+const AIR_CHANGED:="Air level changed. Let it settle, then review again."
+
+static func air_changed(previous:Dictionary,q:Dictionary)->bool:
+	return not previous.is_empty() and (previous.pressure!=q.pressure or previous.hearth_vent!=q.hearth_vent)
+
+static func air_loss(q:Dictionary)->bool:
+	return q.hearth_vent>.001 or not q.get("pressure",{}).is_empty()
+
+static func air_note(w:Node,q:Dictionary,brief:=false)->String:
+	var p:Dictionary=q.pressure
+	# The field title and undo strip have one line. Keep the immediate
+	# loss and the amount exposed to a leak visible even on a partial roof.
+	if brief and (p.size()>1 or (p and q.hearth_vent>.001)):
+		var now:float=q.hearth_vent+p.get("room",0.)+p.get("chamber",0.)+p.get("reserve",0.)
+		if p.has("breach"):return "Vent %s units now · Breach risks %s"%[String.num(now,3),String.num(p.breach,3)]
+		return "Vent %s units of air"%String.num(now,3)
+	var notes:=[]
+	if p.has("breach"):notes.append("Hull breach · %s units of air at risk"%String.num(p.breach,3))
+	if p.has("room"):notes.append("Vent %s units of room air"%String.num(p.room,3))
+	if p.has("chamber"):notes.append("Vent %s units from the airlock"%String.num(p.chamber,3))
+	if p.has("reserve"):notes.append("Vent %s units from the air reserve"%String.num(p.reserve,3))
+	if q.hearth_vent>.001:
+		notes.append("Vent %.1f units of air"%q.hearth_vent if brief else w.commission.vent_note(q.hearth_vent))
+	return "    /    ".join(notes)
 
 static func needs_review(q:Dictionary)->bool:
-	return q.parts.size()>1 or not q.links.is_empty() or not q.stock.is_empty() or q.hearth_vent>.001
+	return q.parts.size()>1 or not q.links.is_empty() or not q.stock.is_empty() or air_loss(q)
 
 static func open_remove(w:Node,ids:Array,undo:=false)->bool:
 	var q:Dictionary=w.works.salvage_plan(ids)
@@ -42,14 +66,16 @@ static func populate(b)->void:
 		rows.append(["Remove",name])
 		if q.parts.size()>1:rows.append(["Pieces",str(q.parts.size())])
 		if q.links:rows.append(["Disconnect","%d line%s"%[q.links.size(),"" if q.links.size()==1 else "s"]])
-		if q.hearth_vent>.001:rows.append(["Vent air",w.commission.vent_note(q.hearth_vent)])
+		if air_loss(q):rows.append(["Air loss",air_note(w,q)])
 		if q.stock:rows.append(["Contents",w.goods(q.stock)])
 		rows.append(["Recover",w.goods(q.cost) if q.cost else "No paid parts"])
 		rows.append(["Overflow","Sealed cases at the original site"])
 	b.heading("Move equipment" if move else "Dismantle",name,[],false)
 	c.summary=rows
 	b.capacity=3
-	b.row("confirm","Confirm move" if move else "Confirm removal","","","Confirm")
+	var action:="Confirm move" if move else "Confirm removal"
+	if not move and air_loss(q):action="Confirm venting"
+	b.row("confirm",action,"","","Confirm")
 	b.row("cancel","Back to field","","","Cancel")
 	if rows.size()>6:b.row("next","More details","","","Next page")
 
@@ -66,12 +92,15 @@ static func invoke(b,id:String)->void:
 		return
 	if id!="confirm":return
 	var error:=""
+	var latest:Dictionary={} if c.operation=="move" else w.works.salvage_plan(c.ids)
 	if c.operation=="move":
 		error=w.works.relocate(q)
 		if error=="":
 			w._clear_pads([q.id])
 			w.net_view.refresh(w.camera.position)
-	elif q!=w.works.salvage_plan(c.ids):error="Contents or connections changed. Check the site again."
+	elif latest.error:error=latest.error
+	elif air_changed(q,latest):error=AIR_CHANGED
+	elif q!=latest:error="Contents or connections changed. Check the site again."
 	elif c.operation=="undo":
 		var pending:={}
 		for i in range(w.works.history.size()-1,-1,-1):
@@ -104,7 +133,7 @@ static func draw(b)->void:
 	var sheet:int=c.get("sheet",0)
 	var y:=page.position.y+page.size.y/12.
 	for record in c.summary.slice(sheet*6,sheet*6+6):
-		var risk:bool=record[0].begins_with("Disconnect") or record[0] in ["Life support","Vent air"]
+		var risk:bool=record[0].begins_with("Disconnect") or record[0] in ["Life support","Air loss"]
 		var ink:=D.RED if risk else D.INK
 		b.copy(Vector2(page.position.x+28.,y),record[0],27,ink,b.strong)
 		var col:=page.position.x+325.

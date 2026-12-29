@@ -39,14 +39,26 @@ static func clearance(w:Node,path:PackedVector3Array,extra:Array=[],kind:="belt"
 				return "Route intersects terrain · add a support point"
 	return ""
 
-static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0)->String:
+# Keep a staged route clear of the rest of its own plan. Unpaid slots
+# contribute geometry only, never terminals, support or occupied world IDs.
+static func pending_geometry(w:Node,plan:Dictionary,selected:Array,panels:Array,boxes:Array)->void:
+	if plan.built.size()+selected.size()>=plan.parts.size():return
+	var excluded:Dictionary=plan.built.duplicate()
+	for slot in selected:excluded[slot]=true
+	for i in plan.parts.size():
+		if i in excluded:continue
+		var p:Dictionary=plan.parts[i]
+		if p.kind in SEALED:panels.append(p)
+		elif p.kind in w.net.cards or p.kind in ["hearth","air_plant"]:boxes.append(w.works.box(p))
+
+static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0,planned:Array=[])->String:
 	if line.a not in net.machines or line.b not in net.machines:return "Select two compatible terminals"
 	if not line.get("priority",1) is int or line.get("priority",1) not in range(4):return "Invalid output priority"
 	if line.tier>mini(5,1+w.era()/2):return "Line tier not yet unlocked"
 	if line.kind=="pipe" and w.era()<3:
 		if line.tier!=1 or net.machines[line.a].kind!="oxy_station" or line.filter not in ["","water"]:
 			return "Use a shallow ice station and a water hose"
-		if w.hab.pieces.get(line.b,{}).get("kind")!="hearth":return "Connect the water hose to Hearth"
+		if net.machines[line.b].get("site_kind")!="hearth":return "Connect the water hose to Hearth"
 		line.filter="water"
 		var points:PackedVector3Array=net.path("pipe",line.a,line.b,line.via)
 		for point in points:
@@ -57,9 +69,10 @@ static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0)->Stri
 	if issue!="":return issue
 	line.automatic=line.get("automatic",line.via.is_empty())
 	line.erase("detour")
-	issue=Routing.fit(w,net,line)
+	var straight:bool=line.via.is_empty()
+	issue=Routing.fit(w,net,line,planned)
 	if issue!="":return issue
-	if line.has("detour"):
+	if straight and not line.via.is_empty():
 		issue=net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via,replace)
 		if issue!="":return issue
 	return clearance(w,net.path(line.kind,line.a,line.b,line.via),extra,line.kind)

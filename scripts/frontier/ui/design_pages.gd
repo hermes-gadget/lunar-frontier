@@ -197,7 +197,7 @@ func populate(b)->void:
 				b.row("services","Connect services","Named blueprint ports","Choose external machines for the selected installations. Only the reviewed routes are added.","Choose ports")
 			var plan:Dictionary=w.works.salvage_plan(kit.selection)
 			var summary:String=plan.error
-			var vent:String=w.commission.vent_note(plan.hearth_vent)
+			var vent:String=b.Change.air_note(w,plan)
 			var details:="The full selection must be safe to remove. Check occupied rooms, cargo and connected equipment."
 			if summary.is_empty():
 				var count:int=plan.parts.size()
@@ -209,7 +209,7 @@ func populate(b)->void:
 				details+="\nSurplus goes into cargo cases at the site."
 				if vent:details=vent+"\n"+details
 			else:details=plan.error+"\n\n"+details
-			var armed:bool=b.context.get("confirm",false) and (not vent or b.context.get("venting",false))
+			var armed:bool=b.context.get("reviewed")==plan
 			var action:="Confirm venting" if vent else "Confirm salvage"
 			b.row("delete","Salvage selection",summary,details,action if armed else "Review removal","","AIR LOSS" if vent else "",b.WARN if vent else b.TEXT)
 		"tools":_tools(b)
@@ -492,13 +492,14 @@ func invoke(b,k:String,aux:bool)->void:
 			else:
 				var quote:Dictionary=w.works.salvage_plan(kit.selection)
 				var error:String=quote.error
-				var vent:bool=quote.hearth_vent>.001
-				if error!="":b.tip(error)
-				elif not b.context.get("confirm",false) or b.context.get("reviewed")!=quote or (vent and not b.context.get("venting",false)):
+				if error!="":
+					b.context.erase("reviewed")
+					b.tip(error)
+				elif b.context.get("reviewed")!=quote:
+					var changed:bool=b.Change.air_changed(b.context.get("reviewed",{}),quote)
 					b.context.reviewed=quote.duplicate(true)
-					b.context.confirm=true
-					b.context.venting=vent
-					b.tip("Confirm to vent air and dismantle" if vent else "Confirm to dismantle the selected pieces")
+					if changed:b.tip(b.Change.AIR_CHANGED)
+					else:b.tip("Confirm to vent air and dismantle" if b.Change.air_loss(quote) else "Confirm to dismantle the selected pieces")
 				else:
 					error=w.works.salvage(kit.selection)
 					if error!="":b.tip(error)

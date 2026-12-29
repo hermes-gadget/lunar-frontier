@@ -177,6 +177,100 @@ func _routes()->void:
 	verify(works.build_plan(q)=="" and not works.plans and not w.pilot.cargo and w.net.links.size()==2,"Finish routes without rebuilding")
 	verify(works.undo()=="" and works.undo()=="" and not works.sites,"Undo deferred routes and machines")
 
+func _future_depot()->void:
+	at(42.,15.)
+	var parts:=[piece("press"),piece("depot",Vector3.RIGHT*24.),piece("depot",Vector3.RIGHT*12.)]
+	var run:={"kind":"belt","a":0,"b":1,"filter":"frame","tier":1,"via":[]}
+	var saved:Dictionary=works.stage(parts,[run])
+	if not verify(not saved.error,"Save a route around the middle depot · "+saved.error):return
+	var id:int=saved.id
+	w.pilot.cargo=saved.cost.duplicate()
+	var full:Dictionary=works.plan_quote(id)
+	var pair:Dictionary=works.plan_quote(id,[0,1])
+	var obstacle:AABB=works.box(parts[2]).grow(works.Routing.clearance("belt"))
+	verify(not full.error and not works.Routing.cuts(obstacle,full.paths[0]),"Full belt bypasses the middle depot")
+	if not verify(not pair.error and pair.paths==full.paths and pair.costs==full.costs,"Paying for the ends first keeps the planned bypass"):
+		works.discard_plan(id)
+		return
+	var first:int=w.next_id
+	if not verify(works.build_plan(pair)=="" and works.sites.size()==2 and w.net.machines.size()==2,"Only selected terminals installed"):return
+	verify(not works.Routing.cuts(obstacle,w.net.links[first+2].path),"Paid belt avoids deferred machine")
+	_reload()
+	var rest:Dictionary=works.plan_quote(id)
+	if not verify(rest.error=="" and rest.indices==[2] and rest.routes.is_empty(),"Finish the open slot without rebuying its neighbours · "+rest.error):return
+	verify(works.build_plan(rest)=="" and w.pilot.cargo.is_empty(),"Exact original bill for both sections")
+	verify(works.salvage([first,first+1,first+3])=="" and w.net.links.is_empty(),"Clear staged bypass")
+
+func _named_bypass()->void:
+	at(42.,15.)
+	var far:=piece("depot",Vector3.RIGHT*24.)
+	w.pilot.cargo=works.cards.depot.cost.duplicate()
+	var target:int=w.next_id
+	if not verify(works.place([far])=="","External depot before the plan"):return
+	var press:=piece("press")
+	press.services=[{"name":"Frame store","kind":"belt","tier":1,"out":true,"filter":"frame","priority":2}]
+	var middle:=piece("depot",Vector3.RIGHT*12.)
+	var saved:Dictionary=works.stage([press,middle])
+	if not verify(not saved.error,"Plan a named outlet and a deferred store"):return
+	w.pilot.cargo=saved.cost.duplicate()
+	Supply.add(w.pilot.cargo,{"plate":1})
+	var first:int=w.next_id
+	if not verify(works.build_plan(works.plan_quote(saved.id,[0]))=="","Install just the press"):return
+	var ordinary:={"kind":"belt","a":first,"b":target,"filter":"frame","tier":1,"via":[]}
+	verify(works.validate_wire(ordinary)=="" and ordinary.via.is_empty(),"Unbuilt pieces do not obstruct ordinary world construction")
+	var q:Dictionary=Service.connect_quote(w,[first],{"%d/0"%first:target})
+	var bounds:AABB=works.box(middle).grow(works.Routing.clearance("belt"))
+	if not verify(not q.error and not works.Routing.cuts(bounds,q.routes[0].path),"The plan's named outlet clears its unpaid store"):return
+	verify(Service.connect_selected(w,q)=="","Accept named bypass")
+	verify(works.build_plan(works.plan_quote(saved.id))=="" and not w.pilot.cargo,"Connect first, then finish the remaining store")
+	verify(works.salvage(works.sites.keys())=="" and not w.net.links,"Clear named bypass")
+
+func _shallow_ice()->void:
+	for deposit in w.geo.deposits:
+		if deposit.kind!="frost":continue
+		w.actor.position=deposit.pos+Vector3.BACK*6.
+		var site:Dictionary=works.snap("oxy_station",deposit.pos,0,false,0)
+		var direct:Dictionary=works.proposal([site])
+		if direct.error:continue
+		w.pilot.cargo={}
+		var saved:Dictionary=works.stage([site])
+		if not verify(saved.error=="","Save a valid shallow-ice outline · "+saved.error):return
+		verify(saved.missing==direct.cost and works.proposal([site]).error=="","Unbuilt station neither funds nor occupies its deposit")
+		_reload()
+		var malformed:Dictionary=w.snapshot().duplicate(true)
+		malformed.construction.plans[saved.id].parts[0].ore="ice"
+		verify(not Manifest.valid(malformed),"Reject an industrial ore on an oxygen probe")
+		var moved:Dictionary=site.duplicate()
+		moved.pos+=Vector3.RIGHT
+		verify(works.stage([moved]).error!="","A stored probe still needs its original patch")
+		w.pilot.cargo=saved.cost.duplicate()
+		var order:Dictionary=works.plan_quote(saved.id)
+		verify(not order.error and works.build_plan(order)=="" and w.pilot.cargo.is_empty(),"Build and pay for the station once")
+		verify(works.proposal([site]).error.contains("already"),"Built probe owns its patch")
+		verify(works.undo()=="","Remove the staged station")
+		var previous:int=w.career.era
+		w.sandbox=false
+		w.career.era=1
+		var cabin:Dictionary=works.snap("hearth",site.pos+Vector3.RIGHT*24.,0,false,0)
+		var water:={"kind":"pipe","a":0,"b":1,"tier":1,"via":[],"filter":"water"}
+		var pair:Dictionary=works.stage([site,cabin],[water])
+		if verify(not pair.error,"Plan the water hose before the cabin is built · "+pair.error):
+			w.pilot.cargo=pair.cost.duplicate()
+			var q:Dictionary=works.plan_quote(pair.id)
+			verify(not q.error and q.routes[0].filter=="water" and q.costs[0].has("cable"),"First-tier connection quotes a water hose")
+			var station:int=w.next_id
+			var issue:String=works.build_plan(q)
+			if verify(not issue,"Install the paired field utilities · "+issue):
+				var hose:Dictionary=w.net.links.get(station+2,{})
+				verify(hose.get("kind")=="pipe" and hose.a==station and hose.b==station+1 and hose.filter=="water","The paid hose joins the two real water ports")
+				verify(w.pilot.cargo.is_empty() and not pair.id in works.plans,"Utility bill consumed once")
+				_reject(q,"Cannot repurchase the installed water hose")
+				verify(works.undo()=="" and not w.net.links.has(station+2),"Recover the utility group with the paid hose")
+		w.career.era=previous
+		w.sandbox=true
+		return
+	verify(false,"Find an accessible frost patch")
+
 func _record_plant()->bool:
 	at(42.,15.)
 	var parts:=[piece("smelter"),piece("tank",Vector3.LEFT*9.),piece("heat_exchanger",Vector3.RIGHT*9.),
@@ -392,6 +486,9 @@ func exercise():
 	_mixed()
 	_support()
 	_routes()
+	_future_depot()
+	_named_bypass()
+	_shallow_ice()
 	_fittings()
 	_remote()
 	finish()

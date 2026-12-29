@@ -4,11 +4,14 @@
 
 **The release gate is open.** A complete fresh keyboard and mouse campaign through the departure, followed by a cold reload into free play, still needs independent evidence on a frozen build. The older chapter replay and component checks cover different questions. No results below establish human play time or target PC performance.
 
-The command `tools/check.sh --frontier` runs the 178 earlier groups and 22 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite.
+The command `tools/check.sh --frontier` runs the 178 earlier groups and 22 additional groups. Every group receives an isolated temporary profile. A clipped last line, a killed process or a partial batch cannot certify the complete suite. A Godot coroutine can exit early while its caller still prints a successful count. The visual replay launcher fails when the log contains a script or engine error. Check the expected capture list as well.
 
 | Area | Evidence to reproduce |
 |---|---|
 | Arrival, pack and oxygen | `frost`, `oxygen_orders`, `oxygen_plant`, `probe_readouts`, `survival`, `service_projection` check real patches, bills, valves, hand filling, powered water, reserves, exposure, death and converted saves. |
+| Dismantling | `pressure_access` checks new hull breaches, immediate loss, stored air, an occupied hall, stale confirmation and cancelling. Compare the warning against measured loss after confirmation. |
+| Construction | `staged_plans` and `section_service` pay for sections of a floor, a station with its water hose, an early belt and a named connection. Deferred machines must still fit. |
+| Visor | `exposure_ui` places the low oxygen alarm, radio caption, fresh survey result and valve control on one screen. Confirm the contact clears without disturbing the map pin. |
 | Living spaces | `air_controls` and `air_transfer` run the same named control helpers used by the quarters and research chapters. The fixtures supply the starting rooms or parts. One tests the missing cartridge and displaced control, the other checks both paid transfers and reload. |
 | Factories | `thermal_plant`, `industry_automation`, `production_meter`, `section_service`, `plan_methods`, `telemetry` check energy, recoverable waste, automated job choice, metering and staged connections. |
 | Sites and expeditions | `investigations`, `survey_equipment`, `district_watch`, `freight_policy` cover instruments and evidence, two homes, supply interruptions, recovery and physical freight reservations. |

@@ -3,6 +3,7 @@ extends RefCounted
 ## the entire selection. A quote contains no cargo, packet or simulation state.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
+const Design:=preload("res://scripts/frontier/sim/design.gd")
 const CHANGED:="Connections or supplies changed. Review the section again."
 const PORT_FIELDS:=["name","kind","tier","out","filter","priority"]
 
@@ -108,7 +109,12 @@ static func connect_quote(w:Node,ids:Array,choices:Dictionary,remote:=0)->Dictio
 		if route.kind=="power":identity=[route.kind,mini(route.a,route.b),maxi(route.a,route.b)]
 		if identity in unique:q.error="Choose different endpoints for "+socket.name;return q
 		unique[identity]=true
-		var issue:String=w.works.validate_wire(route)
+		var panels:=[]
+		var boxes:=[]
+		for plan in w.works.plans.values():
+			if plan.built.find_key(route.a)!=null or plan.built.find_key(route.b)!=null:
+				Design.pending_geometry(w,plan,[],panels,boxes)
+		var issue:String=Design.validate(w,w.net,route,panels,0,boxes)
 		if issue:q.error=socket.name+"   ·   "+issue;return q
 		var path:PackedVector3Array=w.net.path(route.kind,route.a,route.b,route.via)
 		if remote:

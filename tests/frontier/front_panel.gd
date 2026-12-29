@@ -2,6 +2,13 @@ extends "res://tests/frontier/first_light.gd"
 ## Front-end pointer and gamepad audit. Use an empty, disposable LF_PROFILE
 ## with --rendering-method gl_compatibility -- --quality=low --keep-window.
 ## Set LF_FRAMES for graphical captures. Headless also exercises live targets.
+## Add --archive for a new campaign or --archive --sandbox for field recovery.
+
+func capture(label:String):
+	var active:=RenderingServer.render_loop_enabled
+	if images:RenderingServer.render_loop_enabled=true
+	await super.capture(label)
+	RenderingServer.render_loop_enabled=active
 
 func panel():
 	return shell.settings if shell.settings.visible else shell.menu
@@ -160,9 +167,9 @@ func exercise():
 	verify(opt.prefs.data.ui_scale==125,"Maximum interface size")
 	await click("tab:5")
 	await inspect("17-bindings")
-	await point_at(target("pad",7))
+	await point_at(target("pad",opt.rows.find("use")))
 	verify(not opt.bind_pad and opt.selected==0,"Passing over a gamepad binding cannot redirect the next edit")
-	await click("key",7)
+	await click("key",opt.rows.find("use"))
 	verify(opt.modal=="bind" and opt.bound_to=="use","Select a specific binding")
 	await inspect("18-assign")
 	await tap(KEY_ESCAPE)
@@ -178,7 +185,11 @@ func exercise():
 
 func archive():
 	var m=shell.menu
+	var sandbox:="--sandbox" in OS.get_cmdline_user_args()
 	await click("new")
+	if sandbox:
+		await click("sandbox")
+		if m._unlimited:await click("unlimited")
 	await click("start")
 	await click("site4")
 	var seed_at_launch:int=m.world_seed
@@ -188,6 +199,7 @@ func archive():
 	if not await settle():return
 	await tap(KEY_E)
 	await wait(6)
+	verify(shell.world.sandbox==sandbox and not shell.world.unlimited,"Paid expedition mode")
 	verify(shell.world.district==4,"Landing pin reaches its district")
 	var visor=shell.world.visor
 	verify(visor.is_visible_in_tree(),"Visor active before pause")
@@ -230,9 +242,14 @@ func archive():
 	await pad(JOY_BUTTON_B)
 	verify(m._tabs[m.selected]=="slot6","Cancel retains the save row")
 	await click("back")
-	await click("rescue")
-	await inspect("26-recovery")
-	await pad(JOY_BUTTON_B)
+	if sandbox:
+		await click("rescue")
+		verify(m._confirm_type=="rescue" and m.selected==0,"Recovery defaults to cancel")
+		await inspect("26-recovery")
+		await pad(JOY_BUTTON_B)
+	else:
+		verify(not shell.world.survival.can_return() and "rescue" not in m._tabs,"No field recovery before campaign proof")
+		await inspect("26-before-proof")
 	await click("load")
 	await inspect("27-load")
 	await click("slot6")

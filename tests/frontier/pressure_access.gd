@@ -2,6 +2,7 @@ extends "res://tests/frontier/refit.gd"
 ## Controlled paid fixtures. Charge each bill from the field pack and
 ## drive the atmosphere in known steps, independent of the renderer.
 const Approach:=preload("res://scripts/frontier/hab/approach.gd")
+const Review:=preload("res://scripts/frontier/ui/change_review.gd")
 
 func account()->Array:
 	w.hab.tick(0.)
@@ -50,6 +51,8 @@ func residence()->void:
 	h.tick(0.)
 	verify(not works.can_remove(door) and not works.can_remove(tube),"Two independent routes")
 	refuse([tube,door],"airlock")
+	var corridor:Dictionary=works.salvage_plan([tube])
+	verify(corridor.get("pressure",{})=={"room":64.} and Review.needs_review(corridor),"Only the removed corridor vents, adjacent collars close")
 	verify(not works.dismantle(tube),"Disconnect after adding a real lock")
 	h.tick(.1)
 	verify(h.breathable(w.actor.position) and not h.working(room) and is_equal_approx(air,mass()),"Unpowered room retains pressure, removed corridor vents once")
@@ -127,6 +130,19 @@ func factory()->void:
 	verify(h.can_remove(seam,[east]).contains("occupants"),"Both faces of the partition are protected")
 	verify(h.can_remove(seam,[works.sites[lock].pos]).contains("occupants"),"A chamber in use counts as occupied")
 	w.actor.position=foundation+Vector3.RIGHT*13.
+	var outside:Dictionary=works.salvage_plan([left+3,left+4])
+	verify(outside.get("pressure",{})=={"breach":64.},"Two breaches in the west bay expose its air once")
+	verify(not Review.needs_review(works.salvage_plan([seam])),"A sealed merge keeps every unit of air")
+	var joined:Dictionary=works.salvage_plan([seam,left+8])
+	verify(joined.get("pressure",{})=={"breach":64.},"Opening the dry side and the partition together exposes the charged bay")
+	var roof:Dictionary=works.salvage_plan([left+1,left+3])
+	verify(roof.get("pressure",{})=={"room":64.},"A removed volume vents immediately and cannot also leak")
+	h.interact(lock,works.sites[lock].pos)
+	h.tick(2.,{air:true})
+	var chamber:Dictionary=works.salvage_plan([lock])
+	verify(chamber.get("pressure",{})=={"chamber":18.} and Review.needs_review(chamber),"A charged auxiliary lock vents only its chamber")
+	h.interact(lock,works.sites[lock].pos)
+	h.tick(4.,{air:true})
 	earthworks(lock,west)
 	var total:=mass()
 	verify(not Recovery.set_hold(h,air,true,w.occupants()),"Recover gas after walking out")
@@ -136,6 +152,8 @@ func factory()->void:
 	h.tick(0.)
 	verify(not Recovery.set_hold(h,air,false,[]),"Open the pump on the larger room")
 	h.tick(6.,{air:true})
+	var half:Dictionary=works.salvage_plan([left+1])
+	verify(half.get("pressure",{})=={"room":64.,"breach":64.},"A partial roof loss divides immediate venting from air left to leak")
 	w.actor.position=east+Vector3.UP*.1
 	verify(h.inspect(air).volume==128. and h.breathable(w.actor.position),"Full pressure in the joined factory")
 	w.pilot.cargo=w.works.cards[wall.kind].cost.duplicate()
@@ -149,6 +167,76 @@ func factory()->void:
 	refuse([second+1],"airlock")
 	w.actor.position=foundation+Vector3.RIGHT*13.
 	verify(not works.undo() and not works.undo() and not works.undo() and not works.undo(),"A vacant factory can be rebuilt")
+
+func dismantle_review()->void:
+	at(-26.,-30.)
+	foundation.y+=1.
+	var parts:=shell_parts()
+	for p in parts:p.kind=w.hab.Catalog.LINERS[p.kind]
+	var base:=build(parts)
+	var plant:=build([piece("air_plant")])
+	if not base or not plant:return
+	var wall:=base+1
+	var group:=[wall,base+2]
+	var h=w.hab
+	var book=w.book
+	verify(not Review.open_remove(w,[wall]) and not Review.open_remove(w,[plant]),"Dry, disconnected equipment and panels still come down in one step")
+	w.work.select("selection")
+	w.work.selection=group
+	book.open("selection")
+	book.choose(book.rows.find_custom(func(row):return row.id=="delete"))
+	book.accept()
+	verify(book.current().verb=="Confirm salvage","The group estimate is ready before the first gas arrives")
+	verify(h.supply(plant,"cartridge",1)==1,"Charge the plant while a dry estimate is open")
+	h.tick(12.,{plant:true})
+	var before:=account()
+	var panel:Dictionary=works.salvage_plan([wall])
+	var storage:Dictionary=works.salvage_plan([plant])
+	var both:Dictionary=works.salvage_plan(group+[plant])
+	verify(panel.get("pressure",{})=={"breach":256.} and Review.needs_review(panel),"A single wall requires review of the full charge")
+	verify(storage.get("pressure",{})=={"reserve":44.} and Review.needs_review(storage),"An unlinked plant loses its own remaining reserve")
+	verify(both.get("pressure",{})=={"breach":256.,"reserve":44.} and both.hearth_vent==0.,"A group distinguishes stored air from the hall at risk")
+	if Review.open_remove(w,[plant],true):
+		verify(str(book.context.summary).contains("44") and str(book.context.summary).to_lower().contains("reserve"),"Undo itemises the reserve")
+		book.back()
+	else:verify(false,"Undo of a charged plant requires confirmation")
+	book.accept()
+	verify(book.current().get("readout")=="AIR LOSS" and book.current().description.contains("256") and before==account(),"A dry selection estimate cannot authorise a new breach")
+	verify(book.message==Review.AIR_CHANGED,"Explain why the selection needs a fresh review")
+	book.close()
+	w.work.select("dismantle")
+	w.work.target=wall
+	w.work._pick_preview()
+	verify(w.work.title.contains("256") and w.work.title.to_lower().contains("breach"),"Field preview names the breach and its charge")
+	w.work.cancel(false)
+	if wall not in works.sites:return
+	if Review.open_remove(w,[plant],true):
+		verify(h.supply(plant,"air",1)==1,"Supply another pack while the undo is open")
+		before=account()
+		book.accept()
+		verify(plant in works.sites and before==account(),"A stale undo cannot discard extra stored air")
+	book.open("station",{"id":wall})
+	book.change_tab(2)
+	book.choose(book.rows.find_custom(func(row):return row.id=="remove"))
+	verify(book.current().get("readout")=="AIR LOSS" and book.current().description.contains("256"),"Service shows the same breach amount")
+	book.accept()
+	verify(not Recovery.set_hold(h,plant,true,[]),"Start recovering the hall before confirming")
+	h.tick(2.,{plant:true})
+	before=account()
+	book.accept()
+	if not verify(wall in works.sites and before==account(),"Service must re-quote when the amount changes"):return
+	verify(book.current().description.contains("206") and book.message==Review.AIR_CHANGED,"Service displays the fresh amount and explains when to retry")
+	book.close()
+	if not verify(Review.open_remove(w,[wall]),"Review a partially charged wall"):return
+	verify(str(book.context.summary).contains("206"),"Review shows the remaining air at risk")
+	var lost:float=h.vented
+	book.accept()
+	h.tick(15.,{plant:true})
+	verify(wall not in works.sites and is_equal_approx(h.vented-lost,206.),"Only the quoted atmosphere escapes through the new opening")
+	if not verify(Review.open_remove(w,[plant]),"Reserve survives a breach until plant removal"):return
+	lost=h.vented
+	book.accept()
+	verify(plant not in works.sites and is_equal_approx(h.vented-lost,194.),"Confirmed plant removal vents only the remaining reserve")
 
 func long_wall()->void:
 	at(44.,-30.)
@@ -202,4 +290,5 @@ func exercise()->void:
 	ramp()
 	factory()
 	long_wall()
+	dismantle_review()
 	finish()
