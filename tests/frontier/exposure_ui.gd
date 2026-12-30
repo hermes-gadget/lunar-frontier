@@ -104,6 +104,24 @@ func return_dial()->void:
 			verify(Rect2(Vector2.ZERO,v.span).encloses(panel),"Return instruments stay on the visor")
 			for j in i:verify(not panel.intersects(v._windows[j]),"Both bearings clear the oxygen warning and the gauge")
 		await capture("return-%d"%roundi(scale*100.))
+	# The Water and Air journey can require a turn, an elevation change and
+	# a separate vehicle pin whilst the suit is showing a return deficit.
+	for key in ["ice","frost","basalt"]:
+		var bearing:=Vector3.FORWARD.rotated(Vector3.UP,-deg_to_rad(v._az-31.))
+		w.focus={"id":"ridge-contact","kind":"frost" if key=="frost" else "seam","item":key,
+			"pos":w.actor.position+bearing*1227.+Vector3.UP*80.}
+		var method:String=w.book.Seam.method(w,key,true)
+		for scale in [1.,1.25]:
+			v.interface_scale=scale
+			await wait(3)
+			var words:=await frame()
+			verify(method!="" and method in words and w.item(key) in words,"Show the full extraction method · "+words)
+			verify("1.23 km" in words and "+80 m vertical" in words and "Turn left 31°" in words,"Keep elevation, range and turn")
+			verify("Iron breccia" in words and "short on foot" in words and p.pin==tracked,"Keep the pin and air estimate")
+			for i in v._windows.size():
+				var box:Rect2=v._windows[i]
+				verify(Rect2(Vector2.ZERO,v.span).encloses(box),"Distant seam inside visor")
+				for j in i:verify(not box.intersects(v._windows[j]),"Distant seam clears instruments")
 	v.interface_scale=1.
 	v.minimal=true
 	p.pin=pin

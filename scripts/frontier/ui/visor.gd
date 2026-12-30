@@ -454,6 +454,9 @@ func _scan_controls(focused:=true)->String:
 
 func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->void:
 	if focus.is_empty() and pin.is_empty():return
+	var inset:=72.
+	var limit:=minf(630.,span.x-_header_left()-34.)
+	if at_valve:limit=minf(limit,maxf(280.,center.x-147.))
 	var rows:Array[Dictionary]=[]
 	if not focus.is_empty():
 		var echo:Dictionary=w.readings.get(focus.id,{})
@@ -461,27 +464,31 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->voi
 		if echo.get("depth",0.)>=.5:title+=" ↓%.0f m"%echo.depth
 		if shared:title+="   ·   Pinned"
 		var reading:=_bearing_reading(focus.pos,false)
-		if focus.kind in ["seam","sample"]:
+		if focus.kind in ["seam","sample","frost"]:
 			var method:String=w.book.Seam.method(w,focus.item,true)
-			if method!="":reading.text+="   ·   "+method
+			if method!="":
+				# An elevation change can fill the direction line before the
+				# extraction method. Keep the tool together on the name line.
+				var suffix:="   ·   "+method
+				if measure(reading.text+suffix,20)>limit-inset and measure(title+suffix,24,strong)<=limit-inset:
+					title+=suffix
+				else:reading.text+=suffix
 		rows.append({"title":title,"reading":reading,"ink":ok})
 	if not pin.is_empty() and not shared:
 		var here:=_at_pin(pin,w.actor.position)
 		rows.append({"title":"Pin   ·   "+pin.name,"reading":_bearing_reading(pin.pos,here),"ink":warn})
 	var note:=_scan_controls() if not at_valve and not focus.is_empty() and duration>0. and _scan_notice else ""
-	var inset:=72.
 	var wide:=330.
 	for row in rows:
 		var row_width:=maxf(measure(row.title,24,strong),measure(row.reading.text,20))+inset
 		wide=maxf(wide,row_width)
 	wide=maxf(wide,measure(note,19)+38.)
-	wide=minf(minf(wide,630.),span.x-_header_left()-34.)
-	# Keep a scan alongside the metal dial, even when a long method
-	# needs a second line. At a valve this panel has one contact, no pin.
+	wide=minf(wide,limit)
+	# Keep deep or pinned contacts readable even when both lines are long.
+	# Only the survey contact can wrap. Its pin gets a separate row below.
 	var contact:=PackedStringArray()
 	var spill:=0.
-	if at_valve:
-		wide=minf(wide,maxf(280.,center.x-147.))
+	if not focus.is_empty() and measure(rows[0].reading.text,20)>wide-inset:
 		var bearing:String=rows[0].reading.text
 		contact=wrap_text(bearing,20,wide-inset)
 		# Keep an extraction method such as "Hand mining" in one piece.
@@ -500,12 +507,12 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->voi
 	if not box.has_area() and not lines.is_empty():
 		# The bearing remains when a hazard or a large caption takes the shortcut space.
 		lines.clear()
-		box=_upper_slot(Vector2(wide,60.*rows.size()))
+		box=_upper_slot(Vector2(wide,60.*rows.size()+spill))
 	if not box.has_area() and not at_valve:
 		# A two-line oxygen warning and two contacts can exceed the space
 		# above the reticle at 125%. Keep both readings together opposite
 		# the suit gauge, clear of local actions, the quick bar and speech.
-		var height:=60.*rows.size()
+		var height:=60.*rows.size()+spill
 		var lower:=Rect2(span.x-wide-34.,_bubble_top-height-8.,wide,height)
 		while lower.position.y>=center.y+52.:
 			var y:=lower.position.y
@@ -528,8 +535,9 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->voi
 		if dir==Vector2.ZERO:_mark("pin",at,20.,row.ink)
 		else:chevron(at,dir,10.,row.ink,3.)
 		clipped(p,row.title,24,wide-inset,row.ink,strong)
-		if at_valve:
+		if i==0 and not contact.is_empty():
 			for j in contact.size():clipped(p+Vector2(0,27+24*j),contact[j],20,wide-inset,CERAMIC)
+			p.y+=spill
 		else:clipped(p+Vector2(0,27),row.reading.text,20,wide-inset,CERAMIC)
 		p.y+=60.
 	if not lines.is_empty():
