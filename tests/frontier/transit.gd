@@ -139,6 +139,7 @@ func check_offline_manifest()->void:
 	mixed=d.stranded_cargo(1)
 	expect(mixed.water.total==8 and mixed.water.largest==6 and mixed.water.site==11 and d.stock(1,"water")==0,"Multiple dark tanks report the total with the largest recovery site")
 	w.net.machines[12].stock.erase("water")
+	list.free()
 	w.net.machines[11].powered=true
 	expect(d.offline_store(1,"water",true)==0 and ui._manifest(1,2,"water").ready,"An empty offline tank cannot mask a live pickup")
 	w.net.machines[12].powered=true
