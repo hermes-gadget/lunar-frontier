@@ -312,10 +312,16 @@ func _milestone_event(id: String) -> void:
 	_milestone=true
 
 
+func _in_flight() -> bool:
+	# The fixed region owns its departure directly, without a spaceport.
+	return world.flight != null if _fixed_region() else world.port.in_flight()
+
+
 func _process(dt: float) -> void:
 	if shutting_down: return
-	var sampling:bool=world!=null and not loading and not benchmark and not get_tree().paused \
-		and not world.port.in_flight() and not get_window().disable_3d
+	var active:bool=world!=null and not loading and not benchmark and not get_tree().paused
+	var flying:bool=active and _in_flight()
+	var sampling:bool=active and not flying and not get_window().disable_3d
 	if sampling:options.track_rendering(get_window(),dt)
 	if _counter.visible:
 		var cpu:=options.budget.cpu_ms if sampling else 0.
@@ -326,11 +332,11 @@ func _process(dt: float) -> void:
 			Engine.get_frames_per_second(),cpu_text,gpu_text,
 			roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.),
 			roundi(get_window().scaling_3d_scale*100.)]
-	if benchmark or not world or loading or get_tree().paused: return
+	if not active: return
 	if _confirm_quick>0.:
-		if _confirm_quick<=dt or _quick_in_flight!=world.port.in_flight():_cancel_quick()
+		if _confirm_quick<=dt or _quick_in_flight!=flying:_cancel_quick()
 		else:_confirm_quick-=dt
-	if (world.flight if _fixed_region() else world.port.in_flight()):return
+	if flying:return
 	_since_save += dt
 	var interval: float = [0.,120.,300.,600.,900.][options.data.autosave]
 	if interval>0. and (_since_save>=interval or (_milestone and _since_save>=8.)):
@@ -420,10 +426,11 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.physical_keycode==KEY_F9:
 			# A skip and another key can arrive before the next process tick.
-			if _confirm_quick>0. and _quick_in_flight==world.port.in_flight(): _load("quick")
+			var flying := _in_flight()
+			if _confirm_quick>0. and _quick_in_flight==flying: _load("quick")
 			else:
 				_archive_note("Load quick save?","Press F9 again to replace the current session.",3.5)
-				_quick_in_flight=world.port.in_flight()
+				_quick_in_flight=flying
 				_confirm_quick=3.5
 			return
 	world.input(event)
