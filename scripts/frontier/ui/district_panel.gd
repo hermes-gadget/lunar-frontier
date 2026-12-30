@@ -8,10 +8,12 @@ const ASSIGN:="Use this home’s watch to run the selected equipment. Only that 
 const RELIEF:="Run one life-support assembler and its connected ingredient machines. Deliver the kits to the rack. The rest of this district stays in refuge until you restart."
 const RACK:="One kit supports one specialist for 30 minutes. Belt kits into Hearth or use Transfer. Return spent cases to a purifier. A full recovery drawer discards excess cases."
 
-static func watch_status(d,id:int)->String:
+static func watch_status(d,id:int,stock:Dictionary={})->String:
 	if not d.refuge(id) or d.members(id).is_empty():return d.note(id)
 	var missing:int=d.members(id).size()-d.sealed(id)
 	if missing>0:
+		var instruction:String=d.kit_instruction(d.kit_balance(id) if stock.is_empty() else stock)
+		if instruction!="":return instruction
 		var state:="Relief active" if d.homes.get(id,{}).get("chain",0) else "Refuge"
 		return "%s   ·   Short %d kit%s"%[state,missing,"" if missing==1 else "s"]
 	if d.restart_shortage(id)!="":return "Refuge   ·   Restore life support"
@@ -167,46 +169,61 @@ static func populate(b)->void:
 	var n:int=d.members(id).size()
 	var local:bool=d.console(id)
 	if d.refuge(id):
-		var sealed:int=d.sealed(id)
-		var needed:=maxi(0,n-sealed)
+		var supply:Dictionary=d.kit_balance(id)
+		var sealed:int=supply.rack
+		var needed:int=supply.gap
 		var reason:String=d.restart_shortage(id)
 		var text:="%d sealed   ·   Cost %d"%[sealed,n]
 		var help:="Spend one sealed kit per resident. Each resident gets 30 minutes."
+		var title:="Resume the watch"
 		var action:="Restart · spend %d kit%s"%[n,"" if n==1 else "s"]
 		var route:="restart"
 		var source:=0
 		if needed:
-			text="Missing %d   ·   %d of %d sealed"%[needed,sealed,n]
+			title="Supply the rack"
+			text="Rack   ·   %d of %d sealed"%[sealed,n]
 			help=reason+". Transfer kits from your pack, supply the rack by belt or run one line on Relief."
 			var transfer:bool=w.ops.within_reach(id) and w.pilot.cargo.get("life_kit",0)>0
 			action="Transfer" if transfer else "Relief"
 			route="transfer" if transfer else "relief"
-			var shipments:int=w.net.incoming(id).get("life_kit",0)
 			var cell:=_live_cell(w,id)
-			if not transfer and shipments>0:
-				text="%d on the way   ·   %d of %d sealed"%[shipments,sealed,n]
-				help="Kits in transit count once they reach this rack. You still confirm the restart here."
-			elif not transfer and not cell.is_empty():
+			if supply.inbound and not supply.take and not supply.stow:
+				text="%d on the way   ·   %d of %d sealed"%[supply.inbound,sealed,n]
+				help="Only kits that have reached the rack can pay for the next watch. Confirm the restart once they arrive."
+				if supply.inbound>=needed:
+					title="Check incoming kits"
+					action="Supply rack"
+					route="transfer"
+			elif transfer:
+				title="Unload your pack"
+				text="%d in pack   ·   %d of %d sealed"%[supply.carried,sealed,n]
+				help="Move the kits from your pack to the Hearth rack. Confirm the restart separately."
+			elif not cell.is_empty() and not supply.stow:
 				var line:=_line(w,cell)
 				help="Cell %03d   ·   %s. "%[cell.id,line.note]+line.detail
-				if cell.stock.get("life_kit",0)>0:
+				if supply.take>0 and not supply.stow:
+					title="Collect finished kits"
+					text="Cell %03d   ·   %d ready"%[cell.id,supply.ready]
 					source=cell.id
 					action="Mark cell"
 					route="collect"
 		elif reason!="":
+			title="Restore life support"
 			action="Life support"
 			route="life"
 			help=reason+". Open Life support for details. Your kits stay sealed."
 		elif n==0:
+			title="No residents"
 			action=""
 			route="idle"
 			text="No residents   ·   %d sealed"%sealed
 			help="No residents are assigned to this watch."
-		if not local:
+		if not local and route!="collect":
+			title="Return to Hearth"
 			action="Mark entrance"
 			route="mark"
 			help="Return to the console inside Hearth. "+help
-		b.row("restart","Resume the watch" if route=="restart" else "Restart unavailable",text,help,
+		b.row("restart",title,text,help,
 			action,"Kit plan" if needed else "","",b.OKAY if route=="restart" else b.WARN,{"n":n,"at":local,"route":route,"source":source})
 	var stock:Dictionary=w.net.machines[id].stock
 	var text:=RACK
@@ -283,16 +300,16 @@ static func invoke(b,key:String,aux:bool)->void:
 				var need:int=d.members(id).size()-d.sealed(id)
 				if need>0:b.child("plan",{"item":"life_kit","n":need})
 				else:b.tip("Kits already delivered")
+			elif row.details.route=="collect":
+				var supply:Dictionary=d.kit_balance(id)
+				if not d.refuge(id) or supply.site!=row.details.source or not supply.take or supply.stow:
+					b.tip("Kit supply changed   ·   Check the rack")
+				else:_mark(b,supply.site)
 			elif not d.console(id) or not d.refuge(id):
 				b.tip("Watch changed   ·   Check the home console")
 			elif row.details.route=="transfer":
 				if w.ops.within_reach(id):b.stores.supply_rack(b,id)
 				else:b.tip("Stand at the supply rack to transfer kits")
-			elif row.details.route=="collect":
-				var cell:=_live_cell(w,id)
-				if cell.get("id",0)!=row.details.source or not cell.stock.get("life_kit",0) or d.sealed(id)>=d.members(id).size():
-					b.tip("Kit supply changed   ·   Check the rack")
-				else:_mark(b,cell.id)
 			elif row.details.route=="relief":_select_relief(b,id)
 			elif row.details.route=="life":b.child("life",{"id":id})
 			elif row.details.route=="restart":b.tip(d.restart(id,row.details.n))
@@ -307,7 +324,7 @@ static func invoke(b,key:String,aux:bool)->void:
 		"relief":
 			if not n:_select_relief(b,id)
 			elif d.homes[id].chain!=row.details.old:b.tip("Relief circuit changed   ·   Review")
-			elif aux!=(row.details.old==n):_mark(b,n)
+			elif (row.aux if aux else row.verb)=="Mark site":_mark(b,n)
 			else:b.tip(d.relief(id,0 if row.details.old==n else n))
 
 static func _select_relief(b,id:int)->void:
@@ -326,25 +343,7 @@ static func _mark(b,id:int)->void:
 	b.w.pilot.pin=b.w.works.site_pin(id)
 	b.close()
 
-static func draw(b,r:Rect2,e:Dictionary)->void:
-	var w:Node=b.w
-	var d=w.districts
-	var id:int=b.subject()
-	if b.page=="jurisdiction":
-		var choice:int=e.id.get_slice("/",1).to_int()
-		id=choice if choice else w.works.nearest("hearth",w.works.sites[b.subject()].pos)
-	D.heading(b,r,"District watch",e.name)
-	F.actions(b,r,e)
-	if not d.hearth(id):return
-	var area:=r.grow_individual(0,-126.,0,-100.)
-	var box:=Rect2(area.position,Vector2(area.size.x,clampf(area.size.y*.48,185.,296.)))
-	b.draw_rect(box,D.DARK)
-	var accent:=COPPER if d.paused(id) or d.migration_cover(id) or (not d.members(id).is_empty() and d.duration(id)<=1800.) else D.MINT
-	b.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),accent)
-	var margin:=box.grow(-26.)
-	D.fit(b,margin.position+Vector2.DOWN*12.,d.name(id).to_upper(),21,margin.size.x*.64,D.SILVER,b.strong)
-	D.fit(b,margin.position+Vector2(margin.size.x,12.),"%d ON SITE"%d.members(id).size(),22,margin.size.x*.36,accent,b.strong,1.)
-	D.fit(b,margin.position+Vector2.DOWN*64.,watch_status(d,id),35,margin.size.x,accent,D.TITLE)
+static func _gauge(b,margin:Rect2,d,id:int)->void:
 	var width:float=(margin.size.x-11.*7.)/12.
 	var amount:float=d.homes.get(id,{}).get("credit",0.)/d.KIT
 	for i in 12:
@@ -364,6 +363,56 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 			b.line(mark+Vector2(-6.,0.),mark+Vector2(0.,7.),D.LIGHT,3.)
 			b.line(mark+Vector2(0.,7.),mark+Vector2(6.,0.),D.LIGHT,3.)
 			amount-=1.
+
+# In refuge the fuel gauge would be entirely empty. Keep each quantity at
+# its physical location so a finished batch cannot read like paid service.
+static func _kit_stores(b,r:Rect2,s:Dictionary)->void:
+	var art:=minf(r.size.y,r.size.x*.18)
+	var compact:=r.size.y<84.
+	if compact:art=0.
+	if art:
+		D.Parts.draw(b,"life_kit",Rect2(r.position+Vector2.DOWN*(r.size.y-art)*.5,Vector2.ONE*art))
+		r=r.grow_individual(-art-20.,0.,0.,0.)
+	var width:=r.size.x*.25
+	var labels:=["CELL %03d"%s.site if s.site else "CELL","ON BELT","PACK","RACK"]
+	var counts:=[str(s.ready) if s.site else "—",str(s.inbound),str(s.carried),"%d / %d"%[s.rack,s.crew]]
+	var focus:=3
+	if s.stow:focus=2
+	elif s.take:focus=0
+	elif s.inbound and s.gap:focus=1
+	for i in 4:
+		var p:=r.position+Vector2.RIGHT*width*i
+		var tint:=D.MINT if s.gap==0 and i==3 else (COPPER if focus==i else D.SILVER)
+		if i:b.draw_rect(Rect2(p,Vector2(2.,r.size.y)),D.STEEL)
+		p.x+=width*.5
+		if compact:
+			D.fit(b,p+Vector2.DOWN*r.size.y*.73,labels[i]+"  "+counts[i],22,width-12.,tint,b.strong,.5,16)
+		else:
+			D.fit(b,p+Vector2.DOWN*r.size.y*.25,labels[i],22,width-18.,tint,b.strong,.5)
+			D.fit(b,p+Vector2.DOWN*r.size.y*.81,counts[i],mini(58,roundi(r.size.y*.52)),width-16.,tint if i==focus else D.LIGHT,D.TITLE,.5)
+
+static func draw(b,r:Rect2,e:Dictionary)->void:
+	var w:Node=b.w
+	var d=w.districts
+	var id:int=b.subject()
+	if b.page=="jurisdiction":
+		var choice:int=e.id.get_slice("/",1).to_int()
+		id=choice if choice else w.works.nearest("hearth",w.works.sites[b.subject()].pos)
+	D.heading(b,r,"District watch",e.name)
+	F.actions(b,r,e)
+	if not d.hearth(id):return
+	var area:=r.grow_individual(0,-126.,0,-100.)
+	var box:=Rect2(area.position,Vector2(area.size.x,clampf(area.size.y*.48,185.,296.)))
+	b.draw_rect(box,D.DARK)
+	var accent:=COPPER if d.paused(id) or d.migration_cover(id) or (not d.members(id).is_empty() and d.duration(id)<=1800.) else D.MINT
+	b.draw_rect(Rect2(box.position,Vector2(6.,box.size.y)),accent)
+	var margin:=box.grow(-26.)
+	D.fit(b,margin.position+Vector2.DOWN*12.,d.name(id).to_upper(),21,margin.size.x*.64,D.SILVER,b.strong)
+	D.fit(b,margin.position+Vector2(margin.size.x,12.),"%d ON SITE"%d.members(id).size(),22,margin.size.x*.36,accent,b.strong,1.)
+	var supply:Dictionary=d.kit_balance(id) if d.refuge(id) and not d.members(id).is_empty() else {}
+	D.fit(b,margin.position+Vector2.DOWN*64.,watch_status(d,id,supply),35,margin.size.x,accent,D.TITLE)
+	if supply.is_empty():_gauge(b,margin,d,id)
+	else:_kit_stores(b,margin.grow_individual(0.,-92.,0.,0.),supply)
 	var body:=area.grow_individual(0,-box.size.y-22.,0,0)
 	D.fit(b,body.position+Vector2.DOWN*19.,e.note,26,body.size.x,D.INK,b.strong)
 	D.note(b,body.grow_individual(0,-55.,0,0),e.description,23)

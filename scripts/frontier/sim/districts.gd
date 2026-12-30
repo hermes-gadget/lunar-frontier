@@ -513,6 +513,31 @@ func kit_stop(quote:Dictionary)->String:
 	if kit_watch(id)!=quote:return "Supply changed   ·   Check cell %03d"%site
 	return ""
 
+# Quote where physical kits are. Only sealed stock can fund a restart.
+# Pack and incoming quantities are counted once before quoting a pickup.
+func kit_balance(id:int)->Dictionary:
+	var crew:=members(id).size()
+	var rack:=sealed(id)
+	var gap:=maxi(0,crew-rack)
+	var carried:int=w.pilot.cargo.get("life_kit",0)
+	var inbound:int=w.net.incoming(id).get("life_kit",0)
+	var site:int=homes.get(id,{}).get("chain",0)
+	var m:Dictionary=w.net.machines.get(site,{})
+	if not site or m.get("recipe","")!="life_kit" or owner(site)!=id:site=0
+	var tray:int=m.stock.get("life_kit",0) if site else 0
+	var take:=mini(tray,maxi(0,gap-carried-inbound))
+	return {"site":site,"ready":tray,"inbound":inbound,"carried":carried,
+		"rack":rack,"crew":crew,"gap":gap,"take":take,"stow":mini(carried,maxi(0,gap-inbound))}
+
+func kit_instruction(stock:Dictionary)->String:
+	if stock.stow:
+		return "Transfer %d kit%s at Hearth"%[stock.stow,"" if stock.stow==1 else "s"]
+	if stock.take:
+		return "Collect %d kit%s at Cell %03d"%[stock.take,"" if stock.take==1 else "s",stock.site]
+	if stock.inbound and stock.gap:
+		return "%d kit%s en route to Hearth"%[stock.inbound,"" if stock.inbound==1 else "s"]
+	return ""
+
 func restart_shortage(id:int)->String:
 	var missing:=maxi(0,members(id).size()-sealed(id))
 	if missing:return "Bring %d more kit%s to restart"%[missing,"" if missing==1 else "s"]

@@ -363,6 +363,19 @@ func relief_desk()->void:
 	verify("1 kit ready here" in b.current().note and "50%" in b.current().description,"Finished stock and the next batch are distinct")
 	b.change_tab(-2)
 	verify(b.current().id=="restart" and b.current().verb=="Mark cell" and b.current().details.source==plant,"Offer the local cell instead of quoting its output as sealed stock")
+	var balance:Dictionary=d.kit_balance(home)
+	verify(balance.ready==1 and balance.rack==0 and balance.take==1 and balance.stow==0 and balance.inbound==0,"Tray is separate from the paid rack")
+	verify("1 ready" in b.current().note and d.kit_instruction(balance)=="Collect 1 kit at Cell %03d"%plant,"Identify finished goods that can actually be collected")
+	var saved_pack:Dictionary=w.pilot.cargo.duplicate()
+	w.pilot.cargo.life_kit=needed
+	b.invoke("restart",false)
+	verify(b.visible and w.pilot.pin==before and d.homes[home].chain==plant,"A pack that now covers the cost invalidates a stale pickup")
+	b.rebuild()
+	balance=d.kit_balance(home)
+	verify(balance.carried==needed and balance.take==0 and balance.stow==needed and balance.ready==1 and balance.rack==0,"Carried kits cannot also be requested from the assembler")
+	verify(b.current().verb=="Transfer" and "in pack" in b.current().note and "Transfer" in d.kit_instruction(balance),"Unloading is separate from the restart")
+	w.pilot.cargo=saved_pack
+	b.rebuild()
 	m.stock.erase("life_kit")
 	b.invoke("restart",false)
 	verify(b.visible and w.pilot.pin==before and d.homes[home].chain==plant,"A stale collection leaves the pin and circuit alone")
@@ -491,6 +504,8 @@ func rack()->void:
 	n.machines[store].stock.life_kit=2
 	n.step(35.)
 	verify(d.sealed(home)>0 and d.refuge(home),"Inbound kits accepted, no silent restart")
+	var balance:Dictionary=d.kit_balance(home)
+	verify(balance.rack==d.sealed(home) and balance.gap==0 and not balance.stow and not balance.take and d.kit_instruction(balance)=="","A sealed rack never requests additional supplies")
 	var proven_seconds:float=n.machines[home].life.seconds
 	n.machines[home].life.seconds=60.
 	var delivered:int=d.sealed(home)
