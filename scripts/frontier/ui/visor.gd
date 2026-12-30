@@ -1013,6 +1013,8 @@ func _draw_field()->void:
 	if minimal or w.wheel.visible:
 		exposure.draw(self,true)
 		return
+	if w.work.tool=="link" and not w.freight.riding and not w.freight.train:
+		SiteReadout.route_trace(self,w.work)
 	var seated:bool=w.freight.train!=0
 	var on_foot:bool=not w.freight.riding and not w.work.mast
 	var advancing:bool=w.fast>0

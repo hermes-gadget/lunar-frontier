@@ -288,6 +288,78 @@ static func _hints(b,origin:Vector2,lines:Array)->void:
 			p.x+=b.measure(item[1],21)+19.
 		origin.y+=36.
 
+# Use the projected endpoints of the quote the player is actually buying. The
+# idle projector also draws a height ruler, which is never a part of the route.
+static func route_trace(b,kit)->void:
+	var path:PackedVector3Array=kit.preview_path()
+	if path.size()<2:return
+	var camera:Camera3D=b.w._optics.presentation_camera(b.w.camera)
+	var window:=Rect2(Vector2.ZERO,b.span).grow(10.)
+	var strokes:Array[PackedVector2Array]=[]
+	for i in range(1,path.size()):
+		var segment:=project_segment(camera,b.units,window,path[i-1],path[i])
+		if segment.size()==2:strokes.append(segment)
+	if strokes.is_empty():return
+	var blocked:bool=kit.path_blocked()
+	var feed:bool=kit.kind in ["belt","lift","pipe"]
+	var color:=Color("ffdc86") if not feed or not kit.problem.is_empty() else Color("8affdf")
+	if blocked:color=Color("ff9263")
+	var outline:=Color("08151ef0")
+	# A dark keyline keeps the stroke visible against both sunlit soil and shade.
+	for edge in strokes:
+		b.line(edge[0],edge[1],outline,10.)
+	for edge in strokes:
+		var delta:Vector2=edge[1]-edge[0]
+		var span:=delta.length()
+		if blocked and span>=30.:
+			var dashes:=maxi(2,roundi(span/27.))
+			for n in dashes:
+				var t:=float(n)/dashes
+				b.line(edge[0]+delta*t,edge[0]+delta*(t+.68/dashes),color,4.)
+		else:b.line(edge[0],edge[1],color,4.)
+	if not feed:return
+	for edge in strokes:
+		var delta:Vector2=edge[1]-edge[0]
+		if delta.length()<78.:continue
+		var count:=maxi(1,roundi(delta.length()/175.))
+		var tip:=delta.normalized()*10.
+		for i in count:
+			var mid:=edge[0]+delta*((i+.5)/count)
+			var wing:=tip.orthogonal()*1.1
+			for side:Vector2 in [wing,-wing]:
+				b.line(mid-tip+side,mid+tip,outline,11.)
+			for side:Vector2 in [wing,-wing]:
+				b.line(mid-tip+side,mid+tip,color,5.)
+
+# Clip in front of the lens before projecting. A bend behind the engineer can
+# otherwise mirror the route and make a receiving port look like an outlet.
+static func project_segment(camera:Camera3D,units:float,window:Rect2,a:Vector3,b:Vector3)->PackedVector2Array:
+	var cut:=PackedVector2Array()
+	var eyes:=camera.get_camera_transform()
+	var za:float=eyes.basis.z.dot(eyes.origin-a)-camera.near
+	var zb:float=eyes.basis.z.dot(eyes.origin-b)-camera.near
+	if za<0. and zb<0.:return cut
+	if za<0.:a=a.lerp(b,za/(za-zb))
+	elif zb<0.:b=b.lerp(a,zb/(zb-za))
+	var head:=camera.unproject_position(a)/units
+	var delta:=camera.unproject_position(b)/units-head
+	if not head.is_finite() or not delta.is_finite():return cut
+	var lo:=0.
+	var hi:=1.
+	for axis in 2:
+		if absf(delta[axis])<.001:
+			if head[axis]<window.position[axis] or head[axis]>window.end[axis]:return cut
+			continue
+		var u:float=(window.position[axis]-head[axis])/delta[axis]
+		var v:float=(window.end[axis]-head[axis])/delta[axis]
+		lo=maxf(lo,minf(u,v))
+		hi=minf(hi,maxf(u,v))
+		if lo>=hi:return cut
+	if (hi-lo)*delta.length()>1.:
+		cut.append(head+lo*delta)
+		cut.append(head+hi*delta)
+	return cut
+
 static func _anchor(b,point:Vector3,top:float)->void:
 	var camera:Camera3D=b.w._optics.presentation_camera(b.w.camera)
 	if camera.is_position_behind(point):return

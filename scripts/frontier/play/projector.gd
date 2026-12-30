@@ -302,6 +302,15 @@ func port_label(id:int)->String:
 func _wire_key()->Dictionary:
 	return {"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
 
+func path_blocked()->bool:
+	# Affordability can change after the path has already passed validation.
+	return target!=0 and problem!="" and _proposal.get("error","")!=""
+
+func preview_path()->PackedVector3Array:
+	if tool!="link" or not start or installed or power_receipt or linked_hose or _paths.is_empty():
+		return PackedVector3Array()
+	return PackedVector3Array(_paths[0])
+
 func reviewing_route()->bool:
 	return not _review_line.is_empty()
 
