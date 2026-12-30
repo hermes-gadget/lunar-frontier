@@ -70,7 +70,8 @@ static func draw(b,dock:float)->Rect2:
 		mark=kit.kind
 		if kit.start and not kit.target:
 			name=kit.kind.capitalize()+"    /    From "+kit.port_label(kit.start)
-		if kit.via:stage="%d point%s"%[kit.via.size(),"" if kit.via.size()==1 else "s"]
+		if kit.reviewing_route():stage="Auto route"
+		elif kit.via:stage="%d point%s"%[kit.via.size(),"" if kit.via.size()==1 else "s"]
 		if not ready:detail=kit.problem
 	elif kit.tool=="selection":mark="build"
 	if name=="":name="Field kit"
@@ -211,6 +212,14 @@ static func link_keys(input,kit)->Array:
 	var keys:=[]
 	# Missing a terminal must never silently add a support.
 	if kit.target and kit.problem=="":keys.append([action,"Connect"])
+	if kit.reviewing_route():
+		keys.append([input.hint("back"),"Restore points"])
+		return keys
+	if kit.route_option():
+		keys.append([action,"Preview auto"])
+		if kit.can_add_support():keys.append([input.hint("survey"),"Add support"])
+		keys.append([input.hint("back"),"Undo support"])
+		return keys
 	if kit.can_add_support():
 		var mark:String=input.hint("survey")
 		keys.append([mark,"Add support"])

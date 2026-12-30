@@ -69,6 +69,7 @@ var _active:=[]
 var _wires:=[]
 var _op:={}
 var _route:={}
+var _review_line:={}
 var _timer:=0.
 var _repeat:=0.
 var _cooldown:=0.
@@ -168,6 +169,7 @@ func cancel(exit_mast:=true)->void:
 	_source_hits=0
 	_port_grace=0.
 	via=[]
+	_review_line={}
 	_support=Vector3.INF
 	selection=[]
 	selection_mode="piece"
@@ -196,6 +198,7 @@ func cancel(exit_mast:=true)->void:
 		w.hab_view.isolate()
 
 func back_action()->String:
+	if reviewing_route():return "Restore points"
 	if not via.is_empty():return "Undo waypoint"
 	if start:return "Clear source"
 	if not anchor.is_empty():return "Reset anchor"
@@ -209,7 +212,8 @@ func repeat_option()->bool:
 	return tool=="place" and not moving and kind not in ["hearth","kestrel","pad","roadheader"] and not _panel_series()
 
 func undo_step()->bool:
-	if not via.is_empty():via.pop_back()
+	if reviewing_route():_review_line={}
+	elif not via.is_empty():via.pop_back()
 	elif start:
 		start=0
 		_source_hits=0
@@ -292,10 +296,28 @@ func port_label(id:int)->String:
 	if short=="":short=terminal_name(id).get_slice(" ",0).left(12)
 	return "%s %03d"%[short,id]
 
+# A rejected support can lie inside a machine. Show a second quote only
+# if the same two ports accept a route without the hand-placed supports.
+# Keep the original array intact until Connect actually buys the line.
+func _wire_key()->Dictionary:
+	return {"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
+
+func reviewing_route()->bool:
+	return not _review_line.is_empty()
+
+func route_option()->bool:
+	return tool=="link" and not linked_hose and not reviewing_route() and problem!="" and _proposal.get("alternative",false) and _previous==_wire_key()
+
+func _offer_route(key:Dictionary)->bool:
+	if key.via.is_empty() or kind not in ["belt","lift","pipe"]:return false
+	var auto_line:=key.duplicate()
+	auto_line.via=[]
+	return w.works.validate_wire(auto_line)==""
+
 func can_add_support()->bool:
 	# The network ignores coincident bends. Don't add an invisible undo
 	# step if a second press lands on the support we just marked.
-	return not linked_hose and not power_receipt and start!=0 and _support.is_finite() and (via.is_empty() or _support.distance_to(via.back())>.05)
+	return not reviewing_route() and not linked_hose and not power_receipt and start!=0 and _support.is_finite() and (via.is_empty() or _support.distance_to(via.back())>.05)
 
 func input(event:InputEvent)->bool:
 	if tool=="":return false
@@ -382,6 +404,9 @@ func _aim()->void:
 			target=_held_terminal
 			bay=true
 		else:_port_grace=0.
+	if reviewing_route() and _review_line!=_wire_key():
+		_review_line={}
+		_cooldown=0.
 	var apron:=false
 	if locked:at=fixed
 	elif tool=="place" and kind=="hearth" and not mast and not _fine and not target and (not _last_ray.is_empty() or d.y<.12):
@@ -712,13 +737,15 @@ func _wire_preview()->void:
 			return
 		_support=_point+Vector3.UP*waypoint_height()
 		if target:
-			var key:={"kind":kind,"a":start,"b":target,"tier":tier,"filter":filter,"via":via.duplicate()}
+			var key:=_wire_key()
 			if key!=_previous or _cooldown<=0. or _proposal.get("world")!=w.works.revision or _proposal.get("terrain")!=w.geo.revision:
 				_previous=key
 				_route=key.duplicate()
+				if reviewing_route():_route.via=[]
 				var issue:String=w.works.validate_wire(_route)
 				_proposal={"world":w.works.revision,"terrain":w.geo.revision,"error":issue,
 					"path":w.net.path(kind,start,target,_route.via)}
+				if issue and not reviewing_route() and _offer_route(key):_proposal.alternative=true
 				_cooldown=.35
 			problem=_proposal.error
 			_paths.append(_proposal.path)
@@ -803,8 +830,23 @@ func apply()->void:
 	if _repeat>0.:return
 	var shown:Dictionary=_proposal
 	var crossing:=crossing_line()
+	var option:=route_option()
+	var review:=reviewing_route()
+	var previous:=_previous
+	var blocked:=problem!=""
 	_aim()
 	if installed:return
+	if option:
+		if previous==_previous and route_option():
+			_review_line=_previous
+			_cooldown=0.
+			_timer=0.
+			_repeat=.18
+			_aim()
+		return
+	# A changed aim or a new obstruction cannot turn a preview click
+	# into a purchase at a different terminal or at a different price.
+	if review and (not reviewing_route() or blocked or shown.get("path")!=_proposal.get("path")):return
 	if crossing:
 		# Do not turn a click on Review into a purchase if the aim moved.
 		# Open just this detour. Back returns to the live room projection.
@@ -889,6 +931,7 @@ func apply()->void:
 						_paid_until=w.elapsed+5.
 					start=0
 					via=[]
+					_review_line={}
 			else:return
 		"sample":
 			var recipe:String=w.net.machines.get(target,{}).get("recipe","")

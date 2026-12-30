@@ -47,6 +47,7 @@ func exercise()->void:
 		if not verify(kit.problem=="","Both orientations allowed  "+kit.problem):break
 		verify(kit.subtitle.contains("start at the press")!=outward,"Explain depot feed only on the reversed belt")
 		await capture("02-outbound" if outward else "01-reversed")
+		if not await _stopped_bend(a,z,outward):break
 		if not outward:
 			await tap(KEY_G)
 			verify(kit.via.size()==1 and ["RMB","Undo support"] in BeltKeys.link_keys(w.controls,kit),"Show how to undo a support near a terminal")
@@ -55,8 +56,6 @@ func exercise()->void:
 			await _belt_mouse(MOUSE_BUTTON_RIGHT)
 			verify(not kit.start and w.net.links.is_empty(),"Change direction without buying anything")
 		else:
-			await tap(KEY_E)
-			await wait(8)
 			var path:=Line.trace(w.net)
 			verify(path.get("depot")==depot and path.get("press")==press,"Preview direction agrees with installed line")
 			w.book.open("desk")
@@ -71,6 +70,67 @@ func exercise()->void:
 				var state:=Sheet._line_state(w,"press",path)
 				verify(state.id==press and state.count==2 and not state.running,"Unrelated live press never lights this line")
 	finish()
+
+func _stopped_bend(a:int,z:int,pay:bool)->bool:
+	var kit=w.work
+	var n=w.net
+	var before:Dictionary=w.pilot.cargo.duplicate()
+	var prior:int=w.next_id
+	var straight:={"kind":"belt","a":a,"b":z,"tier":kit.tier,"filter":kit.filter,"via":[]}
+	var reason:String=w.works.validate_wire(straight)
+	if not verify(reason.is_empty(),"A feasible alternative · "+reason):return false
+	var path:PackedVector3Array=n.path("belt",a,z,straight.via)
+	var bill:Dictionary=w.works.line_cost(straight)
+	# A point on the far side of the receiving machine leaves the last
+	# span cutting through the machine, as on the failed furnace route.
+	var input:Vector3=n.port(z,"belt",false)
+	var outside:Vector3=n.port(z,"belt",true)+Vector3.RIGHT*.85
+	var points:=[outside]
+	kit.via=points.duplicate()
+	kit._timer=0.
+	await wait(9)
+	print("SUPPORT ",a," -> ",z," problem=",kit.problem," point=",outside," input=",input," path=",path," price=",bill)
+	if not verify(kit.route_option() and not kit.reviewing_route() and kit.problem!="","Freehand span is blocked, automatic quote is available"):return false
+	var actions:Array=BeltKeys.link_keys(w.controls,kit)
+	verify(actions[0][1]=="Preview auto" and actions[-1][1]=="Undo support" and not actions.any(func(pair):return pair[1]=="Connect"),"Blocked span offers a preview, not a purchase")
+	await capture("05-blocked" if pay else "03-blocked")
+	await _belt_mouse(MOUSE_BUTTON_LEFT)
+	await wait(15)
+	actions=BeltKeys.link_keys(w.controls,kit)
+	if not verify(kit.reviewing_route() and kit.via==points and kit._proposal.path==path and kit.problem=="","The valid second quote keeps original supports"):return false
+	verify(kit._route.automatic and w.works.line_cost(kit._route)==bill and kit.subtitle.contains(w.goods(bill)),"Charge shown for exactly the new path")
+	verify(actions.size()==2 and actions[0][1]=="Connect" and actions[-1][1]=="Restore points","Connect and Restore are separate")
+	verify(w.next_id==prior and n.links.is_empty() and before==w.pilot.cargo,"Inspecting the alternative costs nothing")
+	await capture("06-choice" if pay else "04-choice")
+	if not pay:
+		await _belt_mouse(MOUSE_BUTTON_RIGHT)
+		await wait(7)
+		verify(not kit.reviewing_route() and kit.route_option() and kit.via==points and kit.target==z and kit.start==a,"Restore the bend without releasing either port")
+		await tap(KEY_E)
+		await wait(15)
+		if not await target(a):return false
+		verify(not kit.reviewing_route() and kit.via==points and kit.start==a,"A changed target cancels the alternative")
+		if not await target(z):return false
+		verify(kit.route_option() and before==w.pilot.cargo and n.links.is_empty(),"Reacquire the original invalid route")
+		await _belt_mouse(MOUSE_BUTTON_RIGHT)
+		await wait(6)
+		return verify(kit.via.is_empty() and kit.start==a and kit.target==z and kit.problem=="","Ordinary undo still removes one bend")
+	# A changed preview never commits. Cancelled input preserves original
+	# points even when the new quote can no longer be funded.
+	w.pilot.cargo.erase("plate")
+	await wait(9)
+	actions=BeltKeys.link_keys(w.controls,kit)
+	verify(kit.reviewing_route() and kit.problem.begins_with("Need ") and actions.size()==1 and actions[0][1]=="Restore points","Only restore when materials are missing")
+	await tap(KEY_E)
+	verify(n.links.is_empty() and w.next_id==prior,"Unfunded preview cannot reach Connect")
+	w.pilot.cargo=before.duplicate()
+	await wait(10)
+	await tap(KEY_E)
+	await wait(8)
+	if not verify(n.links.has(prior) and not kit.reviewing_route() and kit.via.is_empty() and not kit.start,"Only a second explicit action buys the alternative"):return false
+	var line:Dictionary=n.links[prior]
+	before.plate-=bill.plate
+	return verify(line.path==path and line.cost==bill and line.automatic and line.a==a and line.b==z and w.pilot.cargo==before,"Purchased route matches the exact alternative and debit")
 
 func site_for_status()->int:
 	w.sandbox=true
