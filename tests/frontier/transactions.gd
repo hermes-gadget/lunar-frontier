@@ -392,6 +392,19 @@ func _delivery_target(b,id:String)->Dictionary:
 	verify(not target.is_empty() and b.hit(target.rect.get_center()).id==id,"Visible, reachable shipment action · "+id)
 	return target
 
+func _check_notice(b,title:String,detail:String)->void:
+	var back:Rect2
+	var row:Rect2
+	for area in b.areas:
+		if area.id=="back":back=area.rect
+		elif area.id.begins_with("row/") and not row.has_area():row=area.rect
+	verify(row.has_area() and back.has_area(),"Review contains rows and a Back control")
+	for s in [title,detail]:
+		var lines:Array=b.cap_texts.filter(func(t):return t.s==s)
+		if not verify(lines.size()==1,"Show once in the header: "+s):continue
+		var line:Dictionary=lines.front()
+		verify(line.x+line.w<back.position.x and line.y+line.px*.35<row.position.y,"Keep the controls clear: "+s)
+
 func _delivery_input(b)->void:
 	var loop:=RenderingServer.render_loop_enabled
 	var scale:float=b.interface_scale
@@ -416,15 +429,27 @@ func _delivery_input(b)->void:
 		root.size=size
 		for zoom in [1.,1.25]:
 			b.interface_scale=zoom
+			var saved:="Quick save    /    Landing Bench"
+			w.visor.archive_note("Colony saved",saved,4.)
 			var review:=await _delivery_target(b,"row/send")
 			if not review:break
+			_check_notice(b,"Colony saved",saved)
 			var click:=InputEventMouseButton.new()
 			click.pressed=true
 			click.button_index=MOUSE_BUTTON_LEFT
 			click.position=review.rect.get_center()*b.units
 			b.feed(click if zoom==1. else enter if size.x==960 else gamepad)
 			verify(b.current().get("id")=="keep" and not w.career.deliveries,"Mouse, keyboard or pad always opens on Keep")
+			var warning:="Press F9 again to replace the current session."
+			w.visor.archive_note("Load quick save?",warning,3.5)
 			var confirm:=await _delivery_target(b,"row/divert")
+			_check_notice(b,"Load quick save?",warning)
+			w.visor.cancel_load_warning()
+			await process_frame
+			await process_frame
+			verify(not b.cap_texts.any(func(t):return t.s==warning),"Remove a cancelled warning promptly")
+			w.visor.archive_note("Save failed","Read back the previous slot.",.01)
+			verify(w.visor.shipment_notice().is_empty(),"Save errors retain their full message")
 			verify(b.cap_texts.any(func(t):return t.s.contains("Precision cell") and t.s.contains("Order 1")),"Identify the threatened cell and job")
 			if not confirm:break
 			print("HANDOVER ",b.size," × ",zoom," · ",b.cap_texts.size()," labels · ",b.areas.size()," controls")
