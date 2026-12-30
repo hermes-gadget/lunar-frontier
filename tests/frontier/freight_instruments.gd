@@ -35,6 +35,27 @@ func _run()->void:
 	expect(not Goal.report(w).has("focus_stop") and w.pilot.pin==pin,"Power restoration clears advice without moving a pin")
 	w.net.deposit(5,"ice",8)
 	w.net.deposit(6,"ice",40)
+	# Check the same quantities used for the detail drawing. A dark
+	# warehouse remains discoverable but cannot supply an order.
+	w.net.machines[5].powered=false
+	d._menu._builder(panel,{"id":7,"stage":"goods"})
+	var ice:Array=panel.rows.filter(func(row):return row.id=="goods/ice")
+	expect(ice.size()==1 and ice[0].details.offline==8 and ice[0].details.available==0,"Hold offline ice out of the ready count")
+	panel.context={"id":7,"stage":"goods"}
+	expect(View.picture(panel,"goods/ice")==["item","ice"] and View.picture(panel,"goods/")==["mark","crew"],"Identify freight and passenger rows at selection")
+	panel.rows.clear()
+	panel.context={"id":7,"stage":"stops","item":"ice"}
+	d._menu._builder(panel,panel.context)
+	var quote:Dictionary=panel.rows[0]
+	expect(View.picture(panel,quote.id)==["design","terminal"] and quote.details.from_id==7 and quote.details.to_id==8,"Show the actual destination type")
+	expect(quote.details.available==0 and quote.details.free>0 and quote.details.ready==0 and "Pickup offline" in quote.details.issue,"Destination sheet uses the same outage as the manifest")
+	expect("Kestrel" in quote.description and "signal waypoint" not in quote.description,"A rover route asks for a recording, not rail signals")
+	w.net.machines[5].powered=true
+	panel.rows.clear()
+	d._menu._builder(panel,panel.context)
+	expect(panel.rows[0].details.ready==8 and quote.details.ready==0,"Power recovery updates the next quote without changing the open row snapshot")
+	panel.context={}
+	panel.rows.clear()
 	f.energy=.5
 	w.pilot.cargo={"cell":1}
 	panel.open("vehicle",{"id":9})
@@ -50,6 +71,13 @@ func _run()->void:
 	expect(d.create(7,8,"ice")=="","Commission an independent Tern road")
 	var line:Dictionary=d.lines[1001]
 	var car:Dictionary=d.fleet[1002]
+	w.net.deposit(6,"frame",2)
+	w.net.machines[6].powered=false
+	var preview:Dictionary=d.cargo_window(8,7,"frame")
+	var issue:=View.Waybill._advice(panel,line,"frame",preview,true)
+	expect("power at depot 006" in issue and "2 stored" in issue and preview.available==0,"Return detail identifies stranded goods without counting them")
+	w.net.machines[6].powered=true
+	w.net.withdraw(6,"frame",2)
 	var path:PackedVector3Array=line.path.duplicate()
 	w.ridge=true
 	Drive.inspect(panel)

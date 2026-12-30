@@ -3,6 +3,7 @@ extends RefCounted
 ## the recorded alignment. Room is the dispatcher's value after reserving
 ## space for vehicles already carrying cargo to the receiving stores.
 const D:=preload("res://scripts/frontier/ui/draft.gd")
+const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const Waybill:=preload("res://scripts/frontier/ui/return_sheet.gd")
@@ -15,13 +16,18 @@ static func picture(b,id:String)->Array:
 	if id=="return":
 		var key:String=b.w.freight.transit.lines.get(b.context.get("line",0),{}).get("return_item","")
 		return ["item",key] if not key.is_empty() else ["mark","back"]
+	if id.begins_with("goods/"):
+		var key:=id.get_slice("/",1)
+		return ["item",key] if key!="" else ["mark","crew"]
+	if id.begins_with("target/"):
+		var stop:Dictionary=b.w.freight.transit.stops.get(int(id.get_slice("/",1)),{})
+		if stop:return ["design",stop.kind]
 	if b.context.has("stage"):return []
 	var d=b.w.freight.transit
 	var path:=id.get_slice("/",0)
 	if path=="kitlist":return ["design",id.get_slice("/",1)]
 	var uid:=int(id.get_slice("/",1))
 	if path=="stop" and d.stops.has(uid):return ["design",d.stops[uid].kind]
-	if path=="goods" and id.get_slice("/",1)!="":return ["item",id.get_slice("/",1)]
 	if path=="line" and d.lines.has(uid):
 		var l:Dictionary=d.lines[uid]
 		return ["item",l.item] if l.item!="" else ["mark","crew"]
@@ -41,6 +47,9 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 		var order:Dictionary=d.lines.get(b.context.get("line",0),{})
 		if order.is_empty():return false
 		Waybill.draw(b,r,e,order)
+		return true
+	if b.context.get("stage") in ["goods","stops"] and e.get("details",{}).has("cargo") and r.size.y>=490.:
+		_cargo(b,r,e)
 		return true
 	if b.context.has("stage"):return false
 	if e.id=="rename" and d.stops.has(b.subject()):
@@ -250,6 +259,46 @@ static func _figures(b,r:Rect2,line:Dictionary,data:Dictionary)->void:
 			var a:=Vector2(mid.x-width*.5,r.position.y+6.)
 			b.line(a,a+Vector2.DOWN*(r.size.y-12.),D.RULE,1.7)
 	D.rule(b,Vector2(r.position.x,r.end.y+2.),r.size.x,D.RULE)
+
+# Values belong to the row's snapshot. Background production must not
+# change the quantities on the right before the list itself updates.
+static func _cargo(b,r:Rect2,e:Dictionary)->void:
+	var job:Dictionary=e.details
+	var target:=job.has("to_id")
+	var dispatch=b.w.freight.transit
+	var origin:String=dispatch.label(job.from_id)
+	var header:String="Pickup   /   "+origin
+	var title:String=e.name
+	var state:String=e.note
+	var active:bool=job.available>0
+	if target:
+		active=job.ready>0
+		header=origin+"   to   "+e.name+"    ·    "+e.note
+		title=b.w.item(job.cargo)
+		state="Cargo available" if active else job.issue
+	var tint:=D.GREEN if active else D.RED
+	D.heading(b,r,header,title,state,tint)
+	var area:=r.grow_individual(0,-139.,0,0)
+	var height:=clampf(area.size.y*.56,184.,356.)
+	var image:=Rect2(area.position,Vector2(area.size.x*.44,height))
+	Art.study(b,image,job.cargo)
+	var base:=Vector2(image.end.x+23.,image.position.y)
+	var width:=area.end.x-base.x
+	var step:=minf(83.,height*.267)
+	base.y+=(height-2.*step)*.5
+	Waybill._field(b,base,width,"At pickup" if target else "Available",str(job.available),D.INK if job.available else D.RED)
+	var detail:String=e.description
+	if target:
+		Waybill._field(b,base+Vector2.DOWN*step,width,"Free at delivery",str(job.free),D.INK if job.free else D.RED)
+		Waybill._field(b,base+Vector2.DOWN*step*2.,width,"Can load","%d / %d"%[job.ready,job.capacity],tint)
+		detail=job.path if job.note=="" else job.note+"\n\n"+job.path
+	else:
+		Waybill._field(b,base+Vector2.DOWN*step,width,"Offline",str(job.offline),D.RED if job.offline else D.NOTE)
+		Waybill._field(b,base+Vector2.DOWN*step*2.,width,"Vehicle limit",str(job.capacity),D.INK)
+	var text:=area.grow_individual(0,-height-9.,0,0)
+	D.rule(b,text.position,text.size.x)
+	D.note(b,text.grow_individual(0,-20.,0,0),detail,24,D.INK)
+
 
 static func _stop(b,r:Rect2,e:Dictionary,site:Dictionary)->void:
 	var w:Node=b.w

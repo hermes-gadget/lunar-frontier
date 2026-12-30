@@ -42,13 +42,17 @@ func _manifest(a:int,b:int,item:String)->Dictionary:
 		detail+="\nCheck outlet space and intake limits at "+", ".join(holds)+"."
 	if not window.booked.is_empty():
 		detail+="\nAlready reserved    /    "+d.w.goods(window.booked)
+	var issue:=""
 	if not window.ready:
-		var issue:="No space" if not window.free else "No stock"
+		issue="No space" if not window.free else "No stock"
 		if source or receiver:
 			issue="Pickup offline" if source else "Delivery offline"
 			if source and receiver:issue="Stores offline"
 		label=d.w.item(item)+"   ·   "+issue
-	return {"label":label,"detail":detail,"ready":window.ready>0}
+	return {"label":label,"detail":detail,"ready":window.ready>0,
+		"sheet":{"cargo":item,"from_id":a,"to_id":b,"available":window.available,
+			"free":window.free,"ready":window.ready,"capacity":window.capacity,"issue":issue,
+			"note":detail.substr(detail.find("\n")+1) if "\n" in detail else ""}}
 
 
 func _signal(id:int)->String:
@@ -276,7 +280,8 @@ func _builder(panel,c:Dictionary)->void:
 			count+=1
 			var hint:="Capacity %d units. Use powered %s within 22 m of each stop."%[cap,"reservoirs" if fluid else "depots"]
 			panel.row("goods/"+key,d.w.item(key),_stock_hint(amount,stored,"available"),
-					hint+_power_hint(stored),"Select")
+					hint+_power_hint(stored),"Select","","",LIVE if amount else INFO,
+					{"cargo":key,"from_id":a,"available":amount,"capacity":cap,"offline":stored.get("total",0)})
 		if count==0:
 			panel.row("show","Browse solid cargo","No local stock","Choose All solids to schedule before loading a depot. Fluids require Switchback tank cars.","All solids")
 		return
@@ -294,8 +299,15 @@ func _builder(panel,c:Dictionary)->void:
 				if pt.id==a or pt.kind!=origin.kind:continue
 				var check:=_manifest(a,pt.id,c.item)
 				var desc:String=check.label+"\n"+check.detail
+				var path:="Review fuel and pad clearance next."
+				if origin.kind=="station":
+					path=_count(via.size(),"signal waypoint")+". Review materials and alignment next."
+				elif origin.kind=="terminal":
+					path="Review the recorded drive and kit next." if d.w.freight.has_recording() else "Record the drive in Kestrel before dispatch."
+				var sheet:Dictionary=check.get("sheet",{})
+				if sheet:sheet.path=path
 				panel.row("target/%d"%pt.id,d.label(pt.id),"%.0f m"%origin.pos.distance_to(pt.pos),
-					desc+"\n\n"+_count(via.size(),"signal waypoint")+". Review materials and alignment next.","Review","Pin","" if check.ready else "Waiting",LIVE if check.ready else INFO)
+					desc+"\n\n"+path,"Review","Pin","" if check.ready else "Waiting",LIVE if check.ready else INFO,sheet)
 			if panel.rows.is_empty():panel.row("back","No matching stop","Build a second stop","Power both stations. No cargo storage required." if c.item=="" else "Both stops require grid power and storage within 22 m.","Back")
 		return
 	panel.heading("Commission","FREIGHT CONTROL",["Review"],false)

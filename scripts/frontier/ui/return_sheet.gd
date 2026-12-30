@@ -57,7 +57,13 @@ static func _advice(b,line:Dictionary,key:String,window:Dictionary,choosing:bool
 		elif not window.free:
 			note="No room at home. Check intake limits and incoming cargo."
 			if store=="depot":note+=" Limit the other goods at your home depot to leave space."
-		elif not window.available:note="Stock a powered %s within 22 m of pickup."%store
+		elif not window.available:
+			var site:int=d.offline_store(line.b,key,true)
+			if site:
+				var amount:int=b.w.net.machines[site].stock.get(key,0)
+				note="Check power at %s %03d."%[store,site]
+				if amount:note+=" %d stored there."%amount
+			else:note="Stock a powered %s within 22 m of pickup."%store
 		elif key==line.get("return_item","") and line.get("return_minimum",0)>0:
 			note="Collect at least %d%% of a load."%line.return_minimum
 			if line.get("return_wait",0)>0:note+=" Take what fits after %d s."%line.return_wait
