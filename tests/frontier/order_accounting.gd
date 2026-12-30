@@ -174,7 +174,8 @@ func compact()->void:
 		verify(Rect2(Vector2.ZERO,b.span).encloses(scan[0].rect),"Scan target fits the compact page")
 	if select_row("chain/wire/wire"):
 		await painted()
-		verify(not text_line("3 per run    ·    36.00 per min at nominal speed").is_empty(),"Branch shows product yield and rate")
+		verify(not text_line("3 per batch    ·    36.00 per min at nominal speed").is_empty(),"Branch shows product yield and rate")
+		verify(b.cap_texts.any(func(line):return line.s.begins_with("403289 batches make 1209867")),"Large orders retain both batch count and total output at 125%")
 		verify(not text_line("Committed to jobs").is_empty() and not text_line("345678").is_empty(),"Nearby committed stock has its own branch reading")
 	b.change_tab(3)
 	await painted()
