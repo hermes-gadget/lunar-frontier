@@ -199,6 +199,7 @@ static func next_routes(b,e:Dictionary)->Array:
 	var data:Dictionary=e.details
 	var obj:String=str(data.get("objective",""))
 	var id:String=str(e.get("id",""))
+	if id=="freight" and data.has("crew_route"):routes.append(data.crew_route)
 	var craftable:bool=craft_target(b.w,e)!=""
 	if craftable:routes.append({"id":"craft","label":"Craft"})
 	var buildable:bool=build_target(b,e)!=""

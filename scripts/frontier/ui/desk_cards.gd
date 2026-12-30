@@ -11,6 +11,7 @@ const RailSurvey:=preload("res://scripts/frontier/ui/rail_survey.gd")
 const LoadControl:=preload("res://scripts/frontier/ui/load_control.gd")
 const IndustryPanel:=preload("res://scripts/frontier/ui/industry_panel.gd")
 const PressureDesk:=preload("res://scripts/frontier/ui/refit_sheet.gd")
+const Detour:=preload("res://scripts/frontier/ui/room_detour.gd")
 const Capacity:=preload("res://scripts/frontier/ui/line_capacity.gd")
 const Seam:=preload("res://scripts/frontier/ui/seam_sheet.gd")
 const Programme:=preload("res://scripts/frontier/ui/programme_view.gd")
@@ -31,6 +32,9 @@ static func draw(b,outer:Rect2,e:Dictionary)->void:
 		return
 	if b.page=="shift" and e.id!="alerts":
 		b.Shifts.draw(b,r,e)
+		return
+	if b.page=="line" and e.details.has("bypass"):
+		Detour.draw(b,r,e)
 		return
 	if PressureDesk.draw(b,r,e):return
 	if Capacity.draw(b,r,e):return

@@ -5,6 +5,7 @@ const Branches:=preload("res://scripts/frontier/ui/order_tree.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
+const ProcessSheet:=preload("res://scripts/frontier/ui/process_sheet.gd")
 
 static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if b.page=="method_review":
@@ -14,6 +15,7 @@ static func draw(b,r:Rect2,e:Dictionary)->bool:
 	if e.id.begins_with("chain/"):Branches.draw(b,r,e)
 	elif e.id=="bill":_bill(b,r,e)
 	elif b.tab in [1,4] and e.details.has("local"):_stock(b,r,e)
+	elif b.tab==2 and e.details.has("staging"):ProcessSheet.draw(b,r,e)
 	elif b.tab==3 and e.details.has("plan"):_capacity(b,r,e)
 	else:return false
 	return true

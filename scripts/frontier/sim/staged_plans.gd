@@ -248,7 +248,7 @@ func _route(w:Node,scene:Node,plan:Dictionary,q:Dictionary)->String:
 	var boxes:=[]
 	if q.routes:Design.pending_geometry(w,plan,q.indices,panels,boxes)
 	for line in q.routes:
-		var issue:=Design.validate(scene,_trial,line,panels,0,boxes)
+		var issue:=Design.validate(scene,_trial,line,panels,0,boxes,false,Design.work_area(w,q.remote,REACH))
 		if issue!="":return issue
 		var source:Vector3=_trial.machines[line.a].pos
 		var sink:Vector3=_trial.machines[line.b].pos

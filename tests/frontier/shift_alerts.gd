@@ -39,9 +39,13 @@ func _initialize()->void:
 	Shifts.populate(b)
 	check(b.rows[0].readout=="" and b.rows[1].readout=="Solar +05:00","Include an alert exactly at the requested endpoint")
 	check(b.rows[1].details.seconds==300 and b.rows[1].aux=="Grid watch" and b.rows[1].tint==b.WARN,"Preserve duration and watch control")
+	check(Shifts.air_readout(w)=="Inside   ·   Breathable","No tank warning in breathable rooms")
 	w.actor.comfortable=false
 	w.career.life=true
 	w.pilot.reserve=360.
+	var air:=Shifts.air_readout(w)
+	check("8m 00s" in air and "1× after a shift" in air,"Explain continuing suit draw alongside the real reserve")
+	check("back to 1×" in b.rows[1].description and not "pauses" in b.rows[1].description,"Ending acceleration is not a pause")
 	check(Shifts.next_alert(w)=={"seconds":120.,"reason":"Low air"},"Use upgraded oxygen rate")
 	w.return_walk.safe=true
 	w.return_walk.seconds=360
@@ -49,6 +53,7 @@ func _initialize()->void:
 	w.return_walk.urgent=true
 	check(Shifts.next_alert(w).reason=="Low air","An urgent walk does not trigger again")
 	w.unlimited=true
+	check(Shifts.air_readout(w)=="EVA   ·   Unlimited air","Do not suggest air use in unlimited sandbox")
 	check(Shifts.next_alert(w).reason=="Solar alert","Unlimited oxygen does not drain")
 	w.unlimited=false
 	w.pilot.reserve=270.

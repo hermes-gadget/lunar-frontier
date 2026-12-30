@@ -4,6 +4,7 @@ extends RefCounted
 const Network:=preload("res://scripts/frontier/industry/network.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Routing:=preload("res://scripts/frontier/sim/routing.gd")
+const Relay:=preload("res://scripts/frontier/sim/relay_access.gd")
 const SEALED:=["pressure_wall","pressure_glass","pressure_floor","pressure_roof",
 	"pressure_half_floor","pressure_quarter_floor","pressure_half_roof","pressure_quarter_roof",
 	"pressure_half_wall","bulkhead","half_bulkhead"]
@@ -48,10 +49,26 @@ static func pending_geometry(w:Node,plan:Dictionary,selected:Array,panels:Array,
 	for i in plan.parts.size():
 		if i in excluded:continue
 		var p:Dictionary=plan.parts[i]
-		if p.kind in SEALED:panels.append(p)
+		if p.kind in SEALED or Routing.cabin(w.hab,p):panels.append(p)
 		elif p.kind in w.net.cards or p.kind in ["hearth","air_plant"]:boxes.append(w.works.box(p))
 
-static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0,planned:Array=[])->String:
+static func pending_for_line(w:Node,line:Dictionary,panels:Array,boxes:Array)->void:
+	for plan in w.works.plans.values():
+		if plan.built.find_key(line.a)!=null or plan.built.find_key(line.b)!=null:
+			pending_geometry(w,plan,[],panels,boxes)
+
+static func work_area(w:Node,remote:int,local_reach:=0.)->Dictionary:
+	if remote and remote in w.works.sites:return {"centre":w.works.sites[remote].pos,"radius":Relay.REACH}
+	if local_reach>0.:return {"centre":w.actor.position,"radius":local_reach}
+	return {}
+
+static func _in_reach(points:Array,area:Dictionary)->bool:
+	if area.is_empty():return true
+	for point:Vector3 in points:
+		if point.distance_to(area.centre)>area.radius:return false
+	return true
+
+static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0,planned:Array=[],review_bay:=false,area:Dictionary={})->String:
 	if line.a not in net.machines or line.b not in net.machines:return "Select two compatible terminals"
 	if not line.get("priority",1) is int or line.get("priority",1) not in range(4):return "Invalid output priority"
 	# The projector remembers the chosen freight tier across tool changes.
@@ -72,8 +89,40 @@ static func validate(w:Node,net,line:Dictionary,extra:Array=[],replace:=0,planne
 	if issue!="":return issue
 	line.automatic=line.get("automatic",line.via.is_empty())
 	line.erase("detour")
+	if line.kind=="power":return clearance(w,net.path(line.kind,line.a,line.b,line.via),extra,line.kind)
+	var boxes:=Routing.cabins(w.hab,net.path(line.kind,line.a,line.b,line.via),extra,planned)
+	var target:Dictionary=net.machines[line.b]
+	if line.kind!="pipe" or target.get("site_kind")!="hearth" or not line.via.is_empty():
+		return _fit(w,net,line,extra,replace,boxes)
+	# Prefer a clear collar at the same price. A first hose must never
+	# require more parts for a room that hasn't been ordered. Only a
+	# deliberate reroute can quote an extra length to clear the bay.
+	var ordinary:=line.duplicate()
+	issue=_fit(w,net,ordinary,extra,replace,boxes)
+	var bay:=Routing.rear_bay(w.hab,target)
+	# Once the socket is occupied, repairing a legacy crossing must only
+	# pay for the actual room. A larger, hypothetical wing has no claim.
+	if review_bay:
+		for box:AABB in boxes:
+			if bay.intersects(box):
+				review_bay=false
+				break
+	if issue!="" or Routing.cuts(bay.grow(Routing.clearance("pipe")),net.path("pipe",line.a,line.b,ordinary.via)):
+		var bypass:=line.duplicate()
+		var blocked:=_fit(w,net,bypass,extra,replace,boxes+[bay])
+		if blocked=="":
+			var price:Dictionary=net.link_cost("pipe",line.a,line.b,line.tier,bypass.via)
+			var direct:Dictionary=net.link_cost("pipe",line.a,line.b,line.tier,ordinary.via)
+			if issue!="" or ((review_bay or Supply.shortfall(price,direct).is_empty()) and _in_reach(bypass.via,area)):
+				ordinary=bypass
+				issue=""
+		elif review_bay:return "Hearth collar blocked · "+blocked
+	if issue=="":line.merge(ordinary,true)
+	return issue
+
+static func _fit(w:Node,net,line:Dictionary,extra:Array,replace:int,planned:Array)->String:
 	var straight:bool=line.via.is_empty()
-	issue=Routing.fit(w,net,line,planned)
+	var issue:=Routing.fit(w,net,line,planned)
 	if issue!="":return issue
 	if straight and not line.via.is_empty():
 		issue=net.can_wire(line.kind,line.a,line.b,line.filter,line.tier,line.via,replace)
@@ -176,7 +225,7 @@ func drawing(w:Node,plan:Dictionary,cost:Dictionary)->Dictionary:
 		result.ports.append({"pos":network.port(port.part+1,port.kind,port.out),"kind":port.kind,"out":port.out})
 	return result
 
-func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->String:
+func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary,remote:=0)->String:
 	var issue:=_prepare(w,parts)
 	if issue!="":return issue
 	if parts.size()==1 and external.is_empty():
@@ -195,7 +244,7 @@ func quote(w:Node,parts:Array,lines:Array,external:Array,info:Dictionary)->Strin
 		var line:Dictionary=lines[i].duplicate()
 		line.a+=1
 		line.b+=1
-		issue=validate(w,network,line,parts)
+		issue=validate(w,network,line,parts,0,[],false,work_area(w,remote))
 		if issue!="":return issue
 		var uid:=parts.size()+i+1
 		issue=network.wire(uid,line.kind,line.a,line.b,line.filter,line.tier,line.via)

@@ -1,6 +1,7 @@
 extends "res://tests/frontier/first_light.gd"
 ## Isolated instrument fixture. No campaign sequence, stock grants or saves.
 ## Capture the real deferred canvas draws, including the atlas and field book.
+const FreightOrder:=preload("res://scripts/frontier/ui/freight_goal.gd")
 var w:Node
 var v:Control
 
@@ -67,6 +68,42 @@ func pages(size:Vector2i,scale:float)->void:
 	v.minimal=false
 	w.pilot.emergency=false
 	w.pilot.reserve=900.
+
+func return_dial()->void:
+	var route=w.return_walk
+	var alarm=v.exposure
+	var p=w.pilot
+	var point:Vector3=route.point
+	var pin:Dictionary=p.pin
+	var focus:Dictionary=w.focus
+	var reading:Dictionary=alarm.read(w)
+	for az in [0.,90.,180.,270.,360.]:
+		var expected:=Vector2.RIGHT.rotated(-deg_to_rad(az))
+		verify(alarm.return_needle(reading,az).is_equal_approx(expected),"Refill dial tracks the compass at %d°"%int(az))
+	route.point=w.actor.position+Vector3(1,35,-1)
+	verify(alarm.return_needle(alarm.read(w),0.)==Vector2.ZERO,"Do not aim at a valve directly above the player")
+	route.point=point
+	p.emergency=true
+	verify(alarm.return_needle(alarm.read(w),0.)==Vector2.ZERO,"Release reserve takes priority over steering")
+	p.emergency=false
+	root.size=Vector2i(960,540)
+	v.minimal=false
+	v.duration=0.
+	p.pin={"id":-201,"name":"Iron breccia","pos":w.actor.position+Vector3.BACK*117.}
+	w.focus={"id":"sample-305","kind":"sample","item":"basalt","pos":w.actor.position+Vector3.FORWARD*28.}
+	var tracked:Dictionary=p.pin.duplicate()
+	var scanned:Dictionary=w.focus.duplicate()
+	for scale in [1.,1.25]:
+		v.interface_scale=scale
+		await wait(3)
+		var text:=await frame()
+		verify("short on foot" in text and "Iron breccia" in text and w.item("basalt") in text,"Keep the air deficit, personal pin and scan separate")
+		verify(tracked==p.pin and scanned==w.focus,"Steering does not move or clear either target")
+		await capture("return-%d"%roundi(scale*100.))
+	v.interface_scale=1.
+	v.minimal=true
+	p.pin=pin
+	w.focus=focus
 
 func oxygen()->void:
 	var p=w.pilot
@@ -138,6 +175,7 @@ func oxygen()->void:
 	verify("05:20" in warning and "01:56 short on foot" in warning and "Reach the valve" not in warning,"Warn about the shortfall rather than promising a walk "+warning)
 	verify("Valve" in warning and "090°" in warning and "1.05 km" in warning,"Keep the bearing beside the shortage")
 	verify("01:56 short on foot" in w.return_walk.detail(w),"Equipment explains the same deficit")
+	await return_dial()
 	w.book.open("reference")
 	await frame()
 	# A headless display need not have a physical game window at startup.
@@ -216,6 +254,7 @@ func valve()->void:
 	v.duration=0.
 	text=await frame()
 	verify(text.count("Connect suit")==1 and "Other home" not in text and "Turn " not in text,"Keep the valve dial clear of unrelated bearings")
+	verify(v.exposure.return_needle(v.exposure.read(w),0.)==Vector2.ZERO,"Connection replaces the steering cue")
 	# Scanning a recipe at the probe is intentional. Its result should
 	# appear immediately even while the valve itself is the local action.
 	var preferred:String=w.pilot.preferred
@@ -309,18 +348,23 @@ func districts()->void:
 	d._alarm(home,1)
 	w.book.open("inventory")
 	verify("Kits 30:00" in await frame(),"First kit threshold reaches the open Pack")
+	verify(FreightOrder.crew_route(w).is_empty(),"Do not add a freight action for a passing advisory")
 	h.credit=600.
 	d._alarm(home,2)
 	v.exposure.tick(20.)
 	verify("Kits 10:00" in await frame(),"Low supply remains visible")
+	var route:=FreightOrder.crew_route(w)
+	verify(route.get("home")==home and route.get("key")=="rack","Freight and visor agree on the low rack")
 	h.air_stop=true
 	verify("Restore water and power" in await frame(),"District oxygen outage")
+	verify(FreightOrder.crew_route(w).get("key")=="life","Air failure takes priority over low supplies")
 	h.refuge=true
 	h.air_stop=false
 	h.credit=0.
 	d._alarm(home,3)
 	var text:=await frame()
 	verify("Hearth" in text and "restart" in text,"Shelter identifies the affected home and restart action")
+	verify(FreightOrder.crew_route(w).get("key")=="restart","Shelter directs freight to recovery")
 	verify("Bring 1 more kit" in text,"Shelter names the exact shortage")
 	w.net.machines[home].stock.life_kit=1
 	verify("Restore air, power and water" in await frame(),"A stocked, unproven cabin asks for utilities instead of more kits")
@@ -349,6 +393,7 @@ func districts()->void:
 	h.refuge=false
 	h.alarm=0
 	verify((await frame()).is_empty(),"Restored watch clears the warning")
+	verify(FreightOrder.crew_route(w).is_empty(),"Clear the supply link with the warning")
 	w.book.close()
 
 func exercise():

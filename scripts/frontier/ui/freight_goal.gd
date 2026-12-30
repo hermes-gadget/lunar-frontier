@@ -4,6 +4,7 @@ extends RefCounted
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const Manual:=preload("res://scripts/frontier/ui/manual/field_manual.gd")
 const Packing:=preload("res://scripts/frontier/ui/packing.gd")
+const Exposure:=preload("res://scripts/frontier/ui/exposure_strip.gd")
 const GUIDES:={"terminal":"tern","station":"rail","hopper":"hopper"}
 
 static func _service(d)->Dictionary:
@@ -89,12 +90,37 @@ static func report(w:Node)->Dictionary:
 	entry.message=message
 	return entry
 
+static func crew_route(w:Node)->Dictionary:
+	var watch:=Exposure.watch_alarm(w.districts)
+	if watch.is_empty():return {}
+	var home:int=watch.home
+	var key:String={2:"rack",3:"life",4:"restart"}[watch.level]
+	var label:String={"rack":"Crew supply","life":"Air and water","restart":"Crew shelter"}[key]
+	return {"id":"district/%d/%s"%[home,key],"label":"%s · H%03d"%[label,home],"home":home,"key":key}
+
+static func visit_crew(b,route:String)->void:
+	# A kit can arrive by belt between a draw and a click. Never redirect
+	# a stale request to a different home or perform a restart here.
+	var entry:Dictionary=b.current()
+	var shown:Dictionary=entry.get("details",{}).get("crew_route",{})
+	var target:=crew_route(b.w)
+	if entry.get("id")!="freight" or route!=shown.get("id") or route!=target.get("id"):
+		b.tip("Watch changed   ·   Review the current alert")
+		b.rebuild()
+		return
+	b.detail_focus=-1
+	b.child("district",{"id":target.home})
+	_select(b,target.key)
+
 static func row(b,goal:Dictionary)->void:
 	var info:=report(b.w)
 	var guide:String={"terminal":"Tern guide","station":"Rail guide","hopper":"Hopper guide"}[info.kind]
 	var action:="Line control" if info.line else "Freight" if info.count else "Route kits"
 	info.primary={"verb":action}
 	info.secondary={"verb":guide}
+	if not goal.done:
+		var route:=crew_route(b.w)
+		if not route.is_empty():info.crew_route=route
 	b.row("freight",goal.title,goal.note,info.message,action,guide,"DONE" if goal.done else "OPEN",
 		b.OKAY if goal.done else b.WARN,info)
 

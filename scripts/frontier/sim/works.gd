@@ -453,7 +453,7 @@ func discard_plan(id:int)->String:
 	revision+=1
 	return ""
 
-func _validate_layout(parts:Array,remote:int)->String:
+func _validate_layout(parts:Array,remote:int,detail:Dictionary={})->String:
 	if parts.is_empty():return "Choose a design"
 	if remote:
 		var problem:=Relay.issue(w,remote)
@@ -466,6 +466,15 @@ func _validate_layout(parts:Array,remote:int)->String:
 			return "Keep the entire design within 36 m of the mast"
 		if parts.size()>1 and (piece.kind in w.freight.cards or piece.kind in w.port.cards):
 			return "Place transport and port facilities individually"
+		if Routing.cabin(w.hab,piece):
+			var hull:=box(piece)
+			for link:Dictionary in w.net.links.values():
+				if link.kind=="power":continue
+				var shell:=hull.grow(Routing.clearance(link.kind))
+				if not Routing.cuts(shell,link.path):continue
+				detail.crossing={"id":link.id,"path":link.path,"box":shell,"hull":hull}
+				var name:="%s %03d"%[link.kind.capitalize(),link.id]
+				return "%s crosses room · Move the room or reroute the line"%name
 		if piece.kind in Design.SEALED:
 			for link in w.net.links.values():
 				if Design.conflicts(w.hab,piece,link.path):return "Use a sealed feed-through around existing lines"
@@ -495,7 +504,8 @@ func _validate_layout(parts:Array,remote:int)->String:
 	return w.hab.Egress.addition(w.hab,parts,w.next_id,w.occupants())
 
 func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dictionary:
-	var quote:={"cost":{},"landing":{},"costs":[],"paths":[],"ports":[],"routes":[],"error":_validate_layout(parts,remote)}
+	var quote:={"cost":{},"landing":{},"costs":[],"paths":[],"ports":[],"routes":[]}
+	quote.error=_validate_layout(parts,remote,quote)
 	if quote.error!="":return quote
 	var machinery:=false
 	for p in parts:
@@ -504,7 +514,7 @@ func proposal(parts:Array,remote:=0,connections:Array=[],external:Array=[])->Dic
 		if p.kind in w.net.cards or (parts.size()==1 and p.kind=="hearth"):machinery=true
 	Supply.add(quote.cost,quote.landing)
 	if machinery or not connections.is_empty() or not external.is_empty():
-		quote.error=_design.quote(w,parts,connections,external,quote)
+		quote.error=_design.quote(w,parts,connections,external,quote,remote)
 		if remote:
 			for line in quote.routes:
 				for point in line.via:
@@ -660,7 +670,7 @@ func connect_line(design:Dictionary,receipt:Dictionary={})->String:
 	receipt.id=id
 	return ""
 
-func route_quote(id:int,flip:=false)->Dictionary:
+func route_quote(id:int,flip:=false,room:=AABB())->Dictionary:
 	if id not in w.net.links:return {"error":"Unknown line"}
 	var current:Dictionary=w.net.links[id]
 	var remote:int=w.work.remote
@@ -668,7 +678,17 @@ func route_quote(id:int,flip:=false)->Dictionary:
 	if access:return {"error":access}
 	var proposed:Dictionary=w.net.route_change(current,flip)
 	if not flip:proposed.automatic=true
-	var error:=Design.validate(w,w.net,proposed,[],id)
+	var panels:=[]
+	var boxes:=[]
+	Design.pending_for_line(w,proposed,panels,boxes)
+	if room.has_volume():
+		if flip or current.kind=="power":return {"error":"Select a material line to reroute"}
+		if not Routing.cuts(room.grow(Routing.clearance(current.kind)),current.path):
+			return {"error":"Line changed   ·   Check the room again"}
+		# The projected room does not exist yet. Protect its actual hull
+		# for this quote only, including a room beyond the first socket.
+		boxes.append(room)
+	var error:=Design.validate(w,w.net,proposed,panels,id,boxes,not flip,Design.work_area(w,remote))
 	if error=="":error=w.net.preview_change(proposed)
 	if error=="" and remote:error=Service.line_issue(w,proposed,remote)
 	if error!="":return {"error":error}
@@ -681,11 +701,12 @@ func route_quote(id:int,flip:=false)->Dictionary:
 	# and delivery rates free to advance between the two presses.
 	var review:={"id":id,"a":proposed.a,"b":proposed.b,"tier":proposed.tier,"path":proposed.path,
 		"original":current.path,"remote":remote,"ticket":ticket,"refund":refund}
+	if room.has_volume():review.room=room
 	return {"error":"","changed":flip or proposed.path!=current.path,"line":proposed,
 		"pos":pos,"remote":remote,"ticket":ticket,"refund":refund,"review":review}
 
-func change_route(id:int,flip:=false,estimate:Dictionary={})->String:
-	var quote:=route_quote(id,flip)
+func change_route(id:int,flip:=false,estimate:Dictionary={},room:=AABB())->String:
+	var quote:=route_quote(id,flip,room)
 	if quote.error!="":return quote.error
 	if estimate and estimate!=quote.review:return "Stock or route changed · review again"
 	if not quote.changed:return "Route already clear"

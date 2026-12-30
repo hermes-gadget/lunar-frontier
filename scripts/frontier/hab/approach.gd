@@ -87,6 +87,18 @@ static func passage(h,p:Dictionary)->Array[AABB]:
 		boxes.append(AABB(at-Vector3(span.x,0,span.z)*.5,span))
 	return boxes
 
+static func access_for_line(h,p:Dictionary)->Array[AABB]:
+	# A hose is low enough to catch a helmet on the fixed descent,
+	# before the start of the powered landing. Follow the tread rather
+	# than reserving a solid block all the way down to ground level.
+	var sections:=passage(h,p)
+	if p.kind=="hearth":
+		var size:Vector3=h.turn(Vector3(LIP_WIDTH,2.12,.5),p.yaw).abs()
+		for step in 8:
+			var at:Vector3=p.pos+h.turn(Vector3(0.,-.1125*(step+1),-8.85-.5*step),p.yaw)
+			sections.append(AABB(at-Vector3(size.x,0.,size.z)*.5,size))
+	return sections
+
 static func blocks(h,door:Dictionary,other:Dictionary,volume:AABB)->bool:
 	if door.kind not in FRONT:return false
 	var edge:Vector3=door.pos+h.turn(threshold(door),door.yaw)

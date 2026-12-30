@@ -127,10 +127,8 @@ static func connect_quote(w:Node,ids:Array,choices:Dictionary,remote:=0)->Dictio
 		unique[identity]=true
 		var panels:=[]
 		var boxes:=[]
-		for plan in w.works.plans.values():
-			if plan.built.find_key(route.a)!=null or plan.built.find_key(route.b)!=null:
-				Design.pending_geometry(w,plan,[],panels,boxes)
-		var issue:String=Design.validate(w,w.net,route,panels,0,boxes)
+		Design.pending_for_line(w,route,panels,boxes)
+		var issue:String=Design.validate(w,w.net,route,panels,0,boxes,false,Design.work_area(w,remote))
 		if issue:q.error=socket.name+"   ·   "+issue;return q
 		var path:PackedVector3Array=w.net.path(route.kind,route.a,route.b,route.via)
 		if remote:

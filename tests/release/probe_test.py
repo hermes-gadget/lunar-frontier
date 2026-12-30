@@ -6,10 +6,32 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from probe_linux import atlas_open, menu_open, save_from_window
+from probe_linux import atlas_open, menu_open, save_from_window, scan_open
 
 
 class WindowSamples(unittest.TestCase):
+    def test_scan_requires_focus_controls_under_the_return(self):
+        plate, teal, text = bytes((21, 32, 36)), bytes((57, 110, 93)), bytes((62, 70, 71))
+        frame = bytearray((96 * 54) * 3)
+
+        def paint(x, y, length, color):
+            i = (y * 96 + x) * 3
+            frame[i:i + length * 3] = color * length
+
+        self.assertFalse(scan_open(frame))
+        paint(3, 8, 14, teal)  # The objective still offers to scan.
+        paint(32, 6, 12, teal)
+        paint(75, 7, 17, text)  # Quick-save notice.
+        self.assertFalse(scan_open(frame))
+        paint(32, 10, 29, plate)
+        paint(32, 11, 29, plate)
+        self.assertFalse(scan_open(frame))  # A bearing with no actions.
+        paint(33, 11, 15, text)
+        self.assertTrue(scan_open(frame))
+        paint(32, 6, 12, plate)
+        self.assertFalse(scan_open(frame))
+        self.assertFalse(scan_open(teal * (96 * 54)))
+
     def test_empty_workbench_has_no_batch_button(self):
         shade = bytes([24, 36, 40])
         panel = shade * 4300 + bytes((96 * 54 - 4300) * 3)

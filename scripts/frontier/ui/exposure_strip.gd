@@ -63,6 +63,7 @@ func _suit(w:Node)->Dictionary:
 	var empty:bool=low and p.reserve<=0.
 	var title:="Hot surface"
 	var action:="Move clear"
+	var bearing:=Vector2.ZERO
 	if low:
 		if empty:title="No oxygen"
 		else:
@@ -104,15 +105,19 @@ func _suit(w:Node)->Dictionary:
 			elif delta.length()>12.:
 				# The emergency bearing never replaces a scan focus or map pin.
 				action+="   %03d°   ·   %s"%[Sounding.bearing(delta),Sounding.distance(delta.length())]
+			if not heat and not w.freight.riding and not w.work.mast:
+				var horizontal:=Vector2(delta.x,delta.z)
+				if horizontal.length()>12.:bearing=horizontal.normalized()
 		else:action="Reach air now" if empty else "Build an oxygen station on ice"
 		if heat:
 			title+="  ·  Heat"
 			action="Move clear and "+("release reserve" if p.reserve_fits() else "reach air")
 	if empty or (heat and w.survival._heat_delay>2.):title+="  ·  Health %d ↓"%ceili(p.health)
-	return {"mark":"temperature" if heat and not empty else "oxygen","title":title,"action":action}
+	return {"mark":"temperature" if heat and not empty else "oxygen","title":title,"action":action,"bearing":bearing}
 
-func _district(w:Node)->Dictionary:
-	var d=w.districts
+## Freight and the visor must agree on the most urgent staffed home.
+## The 30-minute advisory is temporary and never adds a persistent action.
+static func watch_alarm(d,include_advisory:=false)->Dictionary:
 	if d.roster.is_empty():return {}
 	var worst:=0
 	var level:=0
@@ -129,7 +134,7 @@ func _district(w:Node)->Dictionary:
 		if d.refuge(id):rank=4
 		elif d.air_stop(id):rank=3
 		elif time<=600.:rank=2
-		elif _kit_time>0. and time<=1800.:rank=1
+		elif include_advisory and time<=1800.:rank=1
 		if not rank:continue
 		count+=1
 		if rank<level or (rank==level and time>=left):continue
@@ -137,6 +142,16 @@ func _district(w:Node)->Dictionary:
 		level=rank
 		left=time
 	if not worst:return {}
+	return {"home":worst,"level":level,"left":left,"count":count}
+
+func _district(w:Node)->Dictionary:
+	var d=w.districts
+	var watch:=watch_alarm(d,_kit_time>0.)
+	if watch.is_empty():return {}
+	var worst:int=watch.home
+	var level:int=watch.level
+	var count:int=watch.count
+	var left:float=watch.left
 	var where:String=d.name(worst)
 	if where.length()>22:where="Hearth %03d"%worst
 	if count>1:where+=" +%d"%(count-1)
@@ -172,6 +187,24 @@ func read(w:Node)->Dictionary:
 			return {"mark":"home","title":state,"action":"Supply kits at Hearth %03d before proof"%rack}
 		return {"mark":"home","title":"Migration protection  "+ReturnWalk.duration(ceili(s.grace)),"action":"Prove Hearth with water, solar and a battery"}
 	return alarm
+
+## The amber plate belongs to the warning. Turning it with the compass
+## leaves the two independent survey and atlas pointers untouched.
+static func return_needle(alert:Dictionary,azimuth:float)->Vector2:
+	var axis:Vector2=alert.get("bearing",Vector2.ZERO)
+	return axis.rotated(-deg_to_rad(azimuth))
+
+func _dial(v,at:Vector2,side:float,dir:Vector2)->void:
+	var radius:=side*.42
+	var tip:=dir*radius
+	var beam:=tip.orthogonal()
+	v.draw_arc(at,radius,0.,TAU,40,Color(v.INK,.48),maxf(1.3,side*.04),true)
+	# Split the dart so the swept trailing edge stays clean on small panels.
+	var nose:=at+tip*.91
+	var tail:=at-tip*.63
+	var notch:=at-tip*.28
+	for sign_value in [-1.,1.]:
+		v.draw_colored_polygon(PackedVector2Array([nose,tail+beam*(.55*sign_value),notch]),v.INK)
 
 func draw(v,menu:=false)->void:
 	showing_dock_issue=false
@@ -224,7 +257,12 @@ func draw(v,menu:=false)->void:
 	while not pair and px>15 and v.measure(alert.title,px,v.strong)+v.measure(alert.action,px)+20.>room:px-=1
 	v.draw_rect(box,v.ENAMEL)
 	v.draw_rect(Rect2(box.position,Vector2.ONE*side),v.warn)
-	v._mark(alert.mark,box.position+Vector2.ONE*side*.5,side*.77,v.INK)
+	var face:=box.position+Vector2.ONE*side*.5
+	# A menu or accelerated shift has no live compass. Never reuse its
+	# last heading for the small instrument above a page.
+	var needle:=Vector2.ZERO if menu or v.w.fast>0 else return_needle(alert,v._az)
+	if needle==Vector2.ZERO:v._mark(alert.mark,face,side*.77,v.INK)
+	else:_dial(v,face,side,needle)
 	v.copy(Vector2(x,y-offset if pair else y),alert.title,px,v.warn,v.strong)
 	var action_x:float=x if pair else x+v.measure(alert.title,px,v.strong)+20.
 	v.copy(Vector2(action_x,y+offset if pair else y),alert.action,px,v.CERAMIC)

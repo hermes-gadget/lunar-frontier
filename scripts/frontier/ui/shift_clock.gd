@@ -8,7 +8,12 @@ const ReturnWalk:=preload("res://scripts/frontier/sim/return_walk.gd")
 const LIT:=Color("f2b850")
 const STORM:=Color("98361d")
 const BLUE:=Color("335c76")
-const WATCH:="A shift pauses for shade. Grid watch keeps going if the next six minutes look safe at this load. Both stop for solar alerts, outages or low air."
+const WATCH:="A shade warning ends a shift. Grid watch continues if power looks safe for six minutes. Solar alerts, outages and low air bring you back to 1×."
+
+static func air_readout(w:Node)->String:
+	if w.actor.comfortable:return "Inside   ·   Breathable"
+	if w.unlimited:return "EVA   ·   Unlimited air"
+	return "EVA   ·   "+Sun.time_text(ReturnWalk.reserve_seconds(w))+"   ·   Air keeps draining at 1× after a shift"
 
 static func low_air(w:Node)->bool:
 	return not w.actor.comfortable and not w.unlimited and w.pilot.oxygen_fraction()<=.30
@@ -148,9 +153,7 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 		var m:Dictionary=w.net.machines[panel]
 		local="Grid %03d    /    Array %03d    ·    %.2f kW"%[m.bus,panel,m.generation]
 	D.fit(b,q,local,24,width,D.NOTE,b.strong)
-	var air:="Inside   ·   Breathable" if w.actor.comfortable else "EVA reserve   ·   "+Sun.time_text(ReturnWalk.reserve_seconds(w))
-	if not w.actor.comfortable and w.unlimited:air="EVA   ·   Unlimited air"
-	D.fit(b,q+Vector2.DOWN*side*.246,air,24,width,D.GREEN if w.actor.comfortable else D.NOTE,b.strong)
+	D.fit(b,q+Vector2.DOWN*side*.246,air_readout(w),24,width,D.GREEN if w.actor.comfortable else D.NOTE,b.strong)
 	p.y+=side+15.
 	D.rule(b,p,r.size.x)
 	var track:=Rect2(p+Vector2.DOWN*23.,Vector2(r.size.x,27.))

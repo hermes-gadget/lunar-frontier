@@ -1,6 +1,8 @@
 extends RefCounted
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const OrderTree:=preload("res://scripts/frontier/ui/order_tree.gd")
+const Staging:=preload("res://scripts/frontier/industry/parts_staging.gd")
+const ProcessSheet:=preload("res://scripts/frontier/ui/process_sheet.gd")
 var chain:=OrderTree.new()
 const Check:=preload("res://scripts/frontier/ui/machine_check.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
@@ -292,7 +294,11 @@ func _routing(b,line:Dictionary,flip:bool)->void:
 	var key:="reverse" if flip else "reroute"
 	var title:="Reverse direction" if flip else "Reroute around plant"
 	var info:="Swap source and destination." if flip else "Replace all bends with a clear route between the same terminals."
-	var quote:Dictionary=w.works.route_quote(line.id,flip)
+	var room:AABB=b.context.get("clear_room",AABB())
+	if room.has_volume():
+		title="Reroute around room"
+		info="Move this line outside the room preview. Place the room separately."
+	var quote:Dictionary=w.works.route_quote(line.id,flip,room)
 	if quote.error!="":
 		b.row(key,title,"%.1f m"%line.length,info+"\n\n"+quote.error,"Check route","","BLOCKED",b.WARN)
 		return
@@ -301,16 +307,23 @@ func _routing(b,line:Dictionary,flip:bool)->void:
 		return
 	var route:Dictionary=quote.line
 	var length:="%.1f m   →   %.1f m"%[line.length,route.length]
-	if route.has("detour"):info+="\nBypass station %03d."%route.detour
-	info+="\n\nCargo stays on the line.\nTransit    %.1f s"%route.transit
-	if line.kind=="pipe":info+="\nHead left    %+.1f m"%route.head
-	info+="\n\n"+("No extra parts" if quote.ticket.paid.is_empty() else "Cost    "+w.goods(quote.ticket.paid))
-	for debit in quote.ticket.lines:info+="\n"+w.works.source_names[debit.id]+"    "+w.goods(debit.parts)
-	if not quote.refund.is_empty():info+="\nReturn    "+w.goods(quote.refund)
-	if not quote.ticket.missing.is_empty():info+="\nNeed    "+w.goods(quote.ticket.missing)
+	if route.has("detour") and not room.has_volume():info+="\nBypass station %03d."%route.detour
+	var transit:="Transit    %.1f s"%route.transit
+	if line.kind=="pipe":transit+="    /    Head left    %+.1f m"%route.head
+	var bill:String="No extra parts" if quote.ticket.paid.is_empty() else "Cost    "+w.goods(quote.ticket.paid)
+	for debit in quote.ticket.lines:bill+="\n"+w.works.source_names[debit.id]+"    "+w.goods(debit.parts)
+	if not quote.refund.is_empty():bill+="\nReturn    "+w.goods(quote.refund)
+	if not quote.ticket.missing.is_empty():bill+="\nNeed    "+w.goods(quote.ticket.missing)
+	info+="\n\nCargo stays on the line.\n"+transit+"\n\n"+bill
 	var verb:="Reverse" if flip else "Reroute"
 	if b.context.get("edit",{}).get("key")==key and b.context.edit.review==quote.review:verb="Confirm"
-	b.row(key,title,length,info,verb)
+	# Draw the very same geometry as the review receipt. A stale price or
+	# changed route retires the pending Confirm action in either view.
+	var details:={}
+	if room.has_volume():
+		details={"bypass":quote.review,"bill":bill,"transit":transit,
+			"before":line.length,"after":route.length,"missing":not quote.ticket.missing.is_empty()}
+	b.row(key,title,length,info,verb,"","",b.TEXT,details)
 
 func populate(b)->void:
 	var w:Node=b.w
@@ -326,6 +339,9 @@ func populate(b)->void:
 			if not w.net.links.has(id):return
 			var l:Dictionary=w.net.links[id]
 			b.heading(l.kind.capitalize()+"   /   %03d"%id,"Route control",[],false)
+			if b.context.has("clear_room"):
+				_routing(b,l,false)
+				return
 			b.row("switch","Isolation",l.status,_stats(w,l),"Stop" if l.enabled else "Resume")
 			if l.kind!="power":
 				b.row("filter","Cargo filter",w.item(l.filter) if l.filter!="" else "Any",_stats(w,l),"Set filter")
@@ -403,7 +419,9 @@ func populate(b)->void:
 					var covered:int=goals[k]-plan.required.get(k,0)
 					b.row("part/"+k,w.item(k),"%d covered   /   %d required"%[covered,goals[k]],detail,"Plan separately","Find stock",tag,b.OKAY if ready and not collect else b.WARN,{"goals":goals,"local":local,"plan":plan})
 			elif b.tab==2:
-				for k in plan.runs:
+				var staging:=Staging.estimate(w,local,plan)
+				for row:Dictionary in staging.rows:
+					var k:String=row.recipe
 					var r:Dictionary=w.net.recipes[k]
 					var count:int=plan.runs[k]
 					var source:={}
@@ -412,7 +430,21 @@ func populate(b)->void:
 					Supply.add(output,r.outputs,count)
 					var batch:String=("Inputs for 1 run\n" if count==1 else "Inputs for %d runs\n"%count)+w.goods(source)+"\n\nProducts\n"+w.goods(output)+"\n\n%.1f s at nominal speed"%(r.seconds*count)
 					var parts:=chain.Methods.outputs(plan,k)
-					b.row(k,r.name,_station(w,r.maker),batch,"Compare methods","","×%d"%count,b.TEXT,{"runs":count,"parts":parts})
+					var station:=_station(w,r.maker)
+					var detail:={"runs":count,"parts":parts}
+					var tint:Color=b.TEXT
+					var stock:=""
+					var caption:="×%d"%count
+					if r.maker!="field":
+						if row.site:station+=" %03d"%row.site
+						caption="%d / %d"%[row.runs,count]
+						tint=b.OKAY if row.runs==count else b.WARN
+						var supply:=ProcessSheet.summary(w,row)
+						detail.merge({"staging":row,"staged":staging.staged,"scheduled":staging.workshop})
+						stock=ProcessSheet.find_item(row)
+						batch=supply+"\n\n"+batch
+					detail.find_stock=stock
+					b.row(k,r.name,station,batch,"Compare methods","Find stock" if stock else "",caption,tint,detail)
 			elif b.tab==3:
 				var nearby:={}
 				for m in w.net.machines.values():
@@ -567,7 +599,8 @@ func invoke(b,k:String,aux:bool)->void:
 				"filter":b.child("filter",{"id":id,"kind":l.kind})
 				"priority":l.priority=(l.priority+1)%4
 				"reverse","reroute":
-					var quote:Dictionary=w.works.route_quote(id,k=="reverse")
+					var room:AABB=b.context.get("clear_room",AABB())
+					var quote:Dictionary=w.works.route_quote(id,k=="reverse",room)
 					var edit:Dictionary=b.context.get("edit",{})
 					b.context.erase("edit")
 					if quote.error!="":b.tip(quote.error)
@@ -577,8 +610,11 @@ func invoke(b,k:String,aux:bool)->void:
 						b.context.edit={"key":k,"review":quote.review.duplicate(true)}
 						b.tip("Confirm to replace the current route")
 					else:
-						var error:String=w.works.change_route(id,k=="reverse",edit.review)
-						b.tip(error if error!="" else "Route updated")
+						var error:String=w.works.change_route(id,k=="reverse",edit.review,room)
+						if error=="" and room.has_volume():
+							b.close()
+							w.report("Route updated","Check placement before building")
+						else:b.tip(error if error!="" else "Route updated")
 				"upgrade":b.child("capacity",{"id":id})
 				"remove":_remove(b,id)
 		"catalog":
@@ -588,7 +624,9 @@ func invoke(b,k:String,aux:bool)->void:
 			else:b.child("plan",{"item":key,"preferred":{key:k}})
 		"plan":
 			if b.tab==2 and b.current().details.has("parts"):
-				b.MethodReview.open(b,b.current().details.parts)
+				var item:String=b.current().details.get("find_stock","")
+				if aux and item!="":b.child("sources",{"item":item,"exclude":0})
+				elif not aux:b.MethodReview.open(b,b.current().details.parts)
 				return
 			if b.tab==4:
 				if k in w.net.items:b.child("sources",{"item":k,"exclude":0})

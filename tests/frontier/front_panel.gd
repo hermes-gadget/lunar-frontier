@@ -3,6 +3,7 @@ extends "res://tests/frontier/first_light.gd"
 ## with --rendering-method gl_compatibility -- --quality=low --keep-window.
 ## Set LF_FRAMES for graphical captures. Headless also exercises live targets.
 ## Add --archive for a new campaign or --archive --sandbox for field recovery.
+const Draft:=preload("res://scripts/frontier/ui/draft.gd")
 
 func capture(label:String):
 	var active:=RenderingServer.render_loop_enabled
@@ -51,6 +52,27 @@ func inspect(label:String):
 	await wait(3)
 	await capture(label)
 	check_targets(label)
+
+func check_district_key(m,key:String,action:String)->void:
+	# Read the actual draw commands. The key font grows on small screens,
+	# so measuring Enter at a fixed nominal size can erase the whole gap.
+	m.cap_texts.clear()
+	m.capturing=true
+	var active:=RenderingServer.render_loop_enabled
+	RenderingServer.render_loop_enabled=true
+	m.queue_redraw()
+	await process_frame
+	await process_frame
+	RenderingServer.render_loop_enabled=active
+	m.capturing=false
+	for caption in m.cap_texts:
+		if caption.s!=action:continue
+		for glyph in m.cap_texts:
+			if glyph.s!=key or absf(glyph.y-caption.y)>6.:continue
+			var edge:float=glyph.x+glyph.w*.5+Draft.key_width(m,key)*.5
+			verify(caption.x-edge>=11.-1./m.units,"Separate "+key+" from "+action)
+			return
+	verify(false,"District row lacks "+key+" and "+action)
 
 func check_targets(label:String)->void:
 	var view=panel()
@@ -101,6 +123,7 @@ func exercise():
 	verify(m._tabs[m.selected]=="start" and m._scheme==1,"Hover keeps the next action and the chosen mode")
 	await pad(JOY_BUTTON_A)
 	await inspect("04-landing")
+	await check_district_key(m,"A","Confirm")
 	var seed_before:int=m.world_seed
 	await click("site1")
 	verify(m.district==1 and m._tabs[m.selected]=="launch","Map pin selects district without launching")
@@ -120,6 +143,7 @@ func exercise():
 	await tap(KEY_UP)
 	await tap(KEY_UP)
 	await inspect("07-north")
+	await check_district_key(m,"Enter","Select")
 	await tap(KEY_ESCAPE)
 	await tap(KEY_ESCAPE)
 	verify(m._tabs[m.selected]=="new","Leaving setup returns to the new expedition command")
@@ -160,7 +184,10 @@ func exercise():
 	await inspect("13-aa")
 	await pad(JOY_BUTTON_DPAD_DOWN)
 	await pad(JOY_BUTTON_A)
-	verify(opt.modal=="" and opt.prefs.formatted("antialias")=="MSAA 2×","OpenGL AA choices")
+	# Down stays in the current column. Low highlights FXAA on Forward+
+	# and Mobile (two columns), or Off on Compatibility (one column).
+	var expected_aa:="TAA" if opt.prefs.native else "MSAA 2×"
+	verify(opt.modal=="" and opt.prefs.formatted("antialias")==expected_aa,"Choose "+expected_aa+" on "+opt.prefs.renderer)
 	await click("tab:2")
 	await click("range",0,false,.6)
 	verify(opt.prefs.data.Master==60,"Volume scale")

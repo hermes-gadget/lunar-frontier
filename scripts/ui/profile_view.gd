@@ -153,7 +153,7 @@ static func _site(b,r:Rect2,i:int)->void:
 	if active:
 		var text:="Confirm" if chosen else "Select"
 		var key:="A" if b.inputs.pad else "Enter"
-		var cap:float=maxf(29.,b.measure(key,18 if key.length()>3 else 20,b.strong)+14.)
+		var cap:float=D.key_width(b,key)
 		end-=b.measure(text,22,b.strong)+cap+11.
 		D.key(b,Vector2(end,p.y),key)
 		b.copy(Vector2(r.end.x-15.,p.y),text,22,D.NOTE,b.strong,1.)

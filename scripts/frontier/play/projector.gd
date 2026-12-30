@@ -794,11 +794,25 @@ func _pick_preview()->void:
 		if not plan.stock.is_empty():subtitle+="    +    "+w.goods(plan.stock)
 	if tool=="selection":subtitle="Select pieces, then "+w.controls.hint("survey")+" to review"
 
+func crossing_line()->int:
+	if tool!="place" or moving or installed or style!="single" or _active.size()!=1:return 0
+	if problem=="" or problem!=_proposal.get("error",""):return 0
+	return _proposal.get("crossing",{}).get("id",0)
+
 func apply()->void:
 	if _repeat>0.:return
 	var shown:Dictionary=_proposal
+	var crossing:=crossing_line()
 	_aim()
 	if installed:return
+	if crossing:
+		# Do not turn a click on Review into a purchase if the aim moved.
+		# Open just this detour. Back returns to the live room projection.
+		if crossing!=crossing_line() or shown.crossing!=_proposal.crossing:
+			w.report("Preview changed","Check the new location")
+			return
+		w.book.open("line",{"id":crossing,"clear_room":shown.crossing.hull})
+		return
 	if w.marking_home and kind=="hearth":
 		if _active.is_empty() or problem!="":
 			w.report("Choose clear ground",problem)
@@ -977,7 +991,25 @@ func preview(dt:float)->void:
 			_segment(obstruction.get_endpoint(edge[0]),obstruction.get_endpoint(edge[1]),Color("ff7653"))
 	for path in _paths:
 		for i in range(1,path.size()):_segment(path[i-1],path[i],tint)
+	if tool in ["place","stamp"] and _proposal.has("crossing"):
+		_mark_crossing(_proposal.crossing)
 	_stroke.surface_end()
+
+func _mark_crossing(hit:Dictionary)->void:
+	# Clip the warning to the obstructed section, even on a long hose.
+	# Bracket it at the two faces so a player can see which line to move.
+	var path:PackedVector3Array=hit.path
+	var box:AABB=hit.box
+	var ink:=Color("ffcc60")
+	for i in range(1,path.size()):
+		var a:Variant=box.intersects_segment(path[i-1],path[i])
+		if a==null:continue
+		var b:Variant=box.intersects_segment(path[i],path[i-1])
+		if b==null:continue
+		_segment(a,b,ink)
+		for point in [a,b]:
+			for dir in [Vector3.UP,Vector3.RIGHT,Vector3.BACK]:
+				_segment(point-dir*.24,point+dir*.24,ink)
 
 func _segment(a:Vector3,b:Vector3,tint:Color)->void:
 	_stroke.surface_set_color(tint)

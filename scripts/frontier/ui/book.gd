@@ -367,6 +367,9 @@ func _face_action(kind:String)->void:
 func _next_route(route:String)->void:
 	var e:Dictionary=current()
 	if e.is_empty():return
+	if route.begins_with("district/"):
+		FreightGoal.visit_crew(self,route)
+		return
 	if route=="primary":
 		detail_focus=-1
 		super.accept("apply")
@@ -700,7 +703,7 @@ func move_focus(dir:Vector2i)->void:
 				if sid=="next/primary" and stops.has("next/aux"):
 					detail_focus=stops.find("next/aux")
 				elif sid=="next/aux" or sid=="next/primary":
-					var ri:=stops.find("next/"+str(route_ids[0])) if not route_ids.is_empty() else -1
+					var ri:=stops.find(route_ids[0]) if not route_ids.is_empty() else -1
 					if ri>=0:detail_focus=ri
 					elif detail_focus+1<stops.size():detail_focus+=1
 				elif sid in route_ids:

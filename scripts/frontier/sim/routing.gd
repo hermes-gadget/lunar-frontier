@@ -3,6 +3,7 @@ extends RefCounted
 ## bends with the line, so rebuilding a neighbour never moves installed cargo.
 const MAX_BLOCKS:=16
 const MARGIN:=12.
+const Approach:=preload("res://scripts/frontier/hab/approach.gd")
 
 static func clearance(kind:String)->float:
 	return .24 if kind=="pipe" else .61
@@ -12,10 +13,37 @@ static func cuts(box:AABB,points:PackedVector3Array)->bool:
 		if box.intersects_segment(points[i-1],points[i])!=null:return true
 	return false
 
-static func _nearby(source,points:PackedVector3Array,line:Dictionary,endpoints:bool,out:Array)->void:
-	var extent:=AABB(points[0],Vector3.ZERO)
-	for p in points:extent=extent.expand(p)
-	extent=extent.grow(MARGIN)
+static func cabin(hab,piece:Dictionary)->bool:
+	# Hearth is already a network terminal. Adjacent walkable volumes
+	# aren't machines, but parcels must still go around their hulls.
+	return piece.kind!="hearth" and piece.kind in hab.catalog and hab.shape(piece) in ["module","lock"]
+
+static func rear_bay(hab,home:Dictionary)->AABB:
+	# Use the real, offset expansion socket. The habitat datum is at
+	# the cabin, not at the centre of the ramp-inclusive footprint.
+	var yaw:=posmod(roundi(home.yaw/(PI*.5)),4)
+	var port:Dictionary=hab.sockets({"kind":"hearth","pos":home.pos,"yaw":yaw})[0]
+	var depth:float=hab.catalog.crew_wing.size.z
+	return hab.bounds({"kind":"crew_wing","pos":port.pos+port.dir*depth*.5,"yaw":yaw})
+
+static func _extent(points:PackedVector3Array)->AABB:
+	var box:=AABB(points[0],Vector3.ZERO)
+	for point in points:box=box.expand(point)
+	return box.grow(MARGIN)
+
+static func cabins(hab,points:PackedVector3Array,extra:Array,planned:Array)->Array:
+	var boxes:=planned.duplicate()
+	var extent:=_extent(points)
+	for p in hab.near(extent.get_center(),extent.size.length()*.5+8.):
+		if cabin(hab,p):
+			var box:AABB=hab.bounds(p)
+			if extent.intersects(box):boxes.append(box)
+	for p in extra:
+		if cabin(hab,p):boxes.append(hab.bounds(p))
+	return boxes
+
+static func _nearby(hab,source,points:PackedVector3Array,line:Dictionary,endpoints:bool,out:Array)->void:
+	var extent:=_extent(points)
 	for m:Dictionary in source.machines.values():
 		var size:Vector3=m.size
 		if absf(sin(m.yaw))>.5:size=Vector3(size.z,size.y,size.x)
@@ -25,6 +53,16 @@ static func _nearby(source,points:PackedVector3Array,line:Dictionary,endpoints:b
 		var own:bool=endpoints and (m.id==line.a or m.id==line.b)
 		var outer:=box.grow(clearance(line.kind))
 		out.append({"id":m.id,"box":box.grow(-.015) if own else outer,"outer":outer})
+		if m.get("site_kind")=="hearth":
+			var home:={"kind":"hearth","pos":m.pos,"yaw":roundi(m.yaw/(PI*.5))}
+			var ramps:=Approach.access_for_line(hab,home)
+			var ramp:AABB=ramps[0]
+			for i in ramps.size():
+				ramps[i]=ramps[i].grow(clearance(line.kind))
+				ramp=ramp.merge(ramps[i])
+			# Keep a sloped landing to one routing obstacle. Its separate
+			# slices still permit clear crossings over or under the tread.
+			out.append({"id":m.id,"box":ramp,"outer":ramp,"treads":ramps})
 
 static func _flat(v:Vector3)->Vector3:
 	return Vector3(v.x,0.,v.z)
@@ -96,10 +134,10 @@ static func fit(w:Node,net,line:Dictionary,planned:Array=[])->String:
 	if line.kind=="power":return ""
 	var points:PackedVector3Array=net.path(line.kind,line.a,line.b,line.via)
 	var plant:=[]
-	_nearby(net,points,line,true,plant)
+	_nearby(w.hab,net,points,line,true,plant)
 	# A quoted blueprint has a local ID space and must also clear the
 	# installed plant, even where those two sets of IDs happen to match.
-	if net!=w.net:_nearby(w.net,points,line,false,plant)
+	if net!=w.net:_nearby(w.hab,w.net,points,line,false,plant)
 	for box:AABB in planned:
 		var outer:=box.grow(clearance(line.kind))
 		plant.append({"id":-1,"box":outer,"outer":outer})
@@ -109,6 +147,13 @@ static func fit(w:Node,net,line:Dictionary,planned:Array=[])->String:
 		var clear:=true
 		for obstacle in plant:
 			if not cuts(obstacle.box,points):continue
+			if obstacle.has("treads"):
+				var blocked:=false
+				for tread in obstacle.treads:
+					if cuts(tread,points):
+						blocked=true
+						break
+				if not blocked:continue
 			if first==0:first=obstacle.id
 			clear=false
 			if not line.via.is_empty() or points.size()<4:

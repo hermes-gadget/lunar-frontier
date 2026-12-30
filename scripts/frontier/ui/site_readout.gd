@@ -232,6 +232,7 @@ static func _commands(b,width:float,kit,shortage:bool)->Array:
 	if array:title="First corner" if kit.anchor.is_empty() else "Size & cost"
 	if kit.tool=="earth":title="Cut" if kit.kind in ["tunnel","dig"] else "Fill" if kit.kind=="fill" else "Grade"
 	if kit.installed:keys.append([input.hint("back"),kit.back_action()])
+	elif kit.crossing_line():keys.append([input.hint("action"),"Review detour"])
 	elif array:keys.append([input.hint("action"),title])
 	elif shortage:keys.append([input.hint("wheel")+" → "+("RS" if input.pad else "P"),"Plan parts"])
 	elif kit.tool in ["place","stamp","earth"]:keys.append([input.hint("action"),title])

@@ -48,16 +48,33 @@ func exercise():
 	_check_scan_controls("Concurrent frame batch")
 
 	w.ops.step(30.)
+	# A previously selected batch size must not contaminate the one-run
+	# preview after the suit pays out a different recipe.
+	b.context.n=7
 	b.rebuild()
 	await wait(4)
 	var receipt:="1 %s added to Pack"%w.item("frame").to_lower()
 	verify(b.cap_texts.any(func(t):return t.s==receipt),"Actual payout appears in the receipt")
+	var terms:PackedStringArray=[]
+	var recipe:Dictionary=w.net.recipes.field_seal
+	for item in recipe.inputs:terms.append("%d %s"%[recipe.inputs[item],w.item(item)])
+	var heading:=" + ".join(terms)+"  →  %d "%recipe.outputs.seal
+	verify(b.current().details.n==1 and b.cap_texts.any(func(t):return str(t.s).begins_with(heading)),"Keep the inspected recipe price and yield visible above Review")
+	for item in recipe.inputs:
+		var cost:="0 / %d in pack"%recipe.inputs[item]
+		verify(b.cap_texts.any(func(t):return t.s==cost),"Receipt preserves the new ingredient count for "+item)
 	verify(find_box("apply").has_area() and not find_box("ingredient/field_seal/basalt").has_area()
 		and not find_box("ten_more").has_area(),"Pending receipt owns the action lane")
 	w.ops.receipt.completed=w.elapsed-131.
 	b.rebuild()
 	await wait(4)
 	verify(b.cap_texts.any(func(t):return t.s.contains("Last batch") and t.s.contains("2 min ago")),"Old payouts are distinct from new pack arrivals")
+	var before:Dictionary=w.pilot.cargo.duplicate()
+	await tap(KEY_ENTER)
+	await wait(4)
+	verify(w.ops.receipt.is_empty() and w.ops.forge.is_empty() and w.pilot.cargo==before,"Review does not begin or pay for a batch")
+	verify(b.current().id=="field_seal" and b.quantity()==1,"Review restores the displayed run")
+	_check_scan_controls("After receipt")
 	finish()
 
 func _check_scan_controls(label:String)->void:

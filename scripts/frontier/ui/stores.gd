@@ -500,17 +500,18 @@ func populate(b)->void:
 				return
 			var busy:bool=not w.ops.forge.is_empty()
 			var rate:float=w.ops.craft_rate()
+			var next_runs:int=1 if not busy and not w.ops.receipt.is_empty() else b.quantity()
 			for r in w.net.recipes.values():
 				if r.maker!="field" or r.era>w.era():continue
 				if b.tab==2 and r.id not in ["field_cell","field_liner","field_cartridge","field_regulator"]:continue
 				if b.tab==0 and r.outputs.keys()[0] not in todo and r.id!=w.ops.receipt.get("key","") and r.id!=w.ops.forge.get("key",""):continue
 				var cost:={}
-				Supply.add(cost,r.inputs,b.quantity())
+				Supply.add(cost,r.inputs,next_runs)
 				var missing:=Supply.shortfall(cost,w.pilot.cargo)
 				var part:String=r.outputs.keys()[0]
 				var active:Dictionary=w.ops.forge
 				var in_progress:bool=active.get("key")==r.id
-				var count:int=active.get("total",active.remaining) if in_progress else b.quantity()
+				var count:int=active.get("total",active.remaining) if in_progress else next_runs
 				var quantity:int=count*r.outputs[part]
 				var seconds:float=r.seconds*count/rate
 				var note:="Makes %d    ·    %d run%s"%[quantity,count,"" if count==1 else "s"]
@@ -535,7 +536,7 @@ func populate(b)->void:
 				var op:String="batch" if busy else "make"
 				if busy and not in_progress and not missing.is_empty() and missing.keys().all(_can_scan):
 					op="scan"
-				var bound_n:int=active.get("total",1) if in_progress else b.quantity()
+				var bound_n:int=active.get("total",1) if in_progress else next_runs
 				var collect:Dictionary={}
 				if not busy and not missing.is_empty() and w.ops.receipt.is_empty():
 					collect=w.ops.tracked_load(false,false,cost)

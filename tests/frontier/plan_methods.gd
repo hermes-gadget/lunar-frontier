@@ -96,6 +96,30 @@ func _meter()->void:
 	if not _select("press"):return
 	await _report("03-rate")
 	verify(m.jobs.is_empty() and m.recipe=="press","Reading the meter does not alter the press")
+	# Two runs of the press need four of the pilot's five pieces of ore.
+	# The current stock estimate must neither reserve them nor count the
+	# promised output of either run as a second source.
+	await tap(KEY_ESCAPE)
+	w.net.step(2.,1.)
+	w.pilot.cargo={"ore":5}
+	var pin:Dictionary=w.pilot.checklist.duplicate(true)
+	b.rebuild(false)
+	if not _select("press"):return
+	var row:Dictionary=b.current().details.staging
+	verify(row.site==id and row.runs==2 and row.planned==11,"Only two additional runs fit the shared stock")
+	verify(row.missing==1 and row.item=="ore" and row.available==5 and row.transfer=={"ore":4},"Show the next shortfall and the actual transfer")
+	verify(b.current().aux=="Find stock" and b.current().verb=="Compare methods","Keep comparisons next to the shortage")
+	await _report("process-stock")
+	var labels:=PackedStringArray()
+	for line in b.cap_texts:labels.append(line.s)
+	var shown:=" ".join(labels)
+	verify("2 of 11 covered" in shown and "Bring to %03d"%id in shown,"Visible diagram names the funded share and destination")
+	verify("5 × Iron breccia available" in shown and "1 more for run 3" in shown,"Printed shortage explains the next run on the compact page")
+	await tap(KEY_X)
+	verify(b.page=="sources" and b.context.item=="ore","Find stock opens the matching ingredient")
+	await tap(KEY_ESCAPE)
+	verify(b.page=="plan" and b.tab==2 and b.current().id=="press","Back keeps the original process")
+	verify(m.jobs.is_empty() and w.pilot.cargo=={"ore":5} and pin==w.pilot.checklist,"Review leaves queue, stock and pinned plan alone")
 	b.close()
 
 func exercise()->void:

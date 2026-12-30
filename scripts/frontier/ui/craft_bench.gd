@@ -155,34 +155,73 @@ static func _ingredient(b,box:Rect2,k:String,name:String,stock:String,ink:Color,
 	D.fit(b,Vector2(box.position.x+88.,centre_y-15.),name,26,name_width,TEXT,b.strong)
 	D.fit(b,Vector2(box.position.x+88.,centre_y+17.),stock,24,name_width,ink,b.strong)
 
+static func _casting(b,r:Rect2,c:float,colour:Color)->void:
+	var x:=r.position.x
+	var y:=r.position.y
+	var z:=r.end.x
+	var t:=r.end.y
+	var profile:=PackedVector2Array([Vector2(x+c,y),Vector2(z-c,y),Vector2(z,y+c),Vector2(z,t-c),
+		Vector2(z-c,t),Vector2(x+c,t),Vector2(x,t-c),Vector2(x,y+c)])
+	b.draw_colored_polygon(profile,colour)
+	b.draw_polyline(PackedVector2Array([profile[6],profile[7],profile[0],profile[1]]),colour.lightened(.37),3.,true)
+	b.draw_polyline(PackedVector2Array([profile[2],profile[3],profile[4],profile[5]]),colour.darkened(.28),3.,true)
+
+static func _bushing(b,at:Vector2)->void:
+	b.draw_circle(at,8.,Color("565851"),true,-1.,true)
+	b.draw_circle(at,6.,Color("c88959"),true,-1.,true)
+	b.draw_circle(at,3.,DEEP,true,-1.,true)
+
 static func _die(b,centre:Vector2,stroke:float,per_run:="")->void:
-	# Ceramic die block, copper pivots, a ram that travels inside the window
-	# and an ivory index notch that meets the engraved line on the strike.
-	var block:=Rect2(centre.x-170.,centre.y-206.,340.,203.)
-	b.draw_rect(Rect2(block.position.x+10.,block.end.y-2.,block.size.x-20.,10.),Color("0a1114"))
-	b.draw_rect(block,CERAMIC)
-	b.draw_rect(Rect2(block.position,Vector2(block.size.x,6.)),Color("f7f5ec"))
-	b.draw_rect(Rect2(block.position.x,block.end.y-12.,block.size.x,12.),Color("bdbbb0"))
-	b.draw_rect(Rect2(block.end.x-12.,block.position.y+10.,12.,block.size.y-22.),Color("cfcdc0"))
-	var win:=Rect2(centre.x-62.,block.position.y+50.,124.,92.)
-	b.draw_rect(win,DEEP)
-	b.draw_rect(Rect2(win.position.x,win.position.y+2.,win.size.x,3.),Color("0a1114"))
-	var travel:float=41.
-	var ram_h:float=30.
-	var ram:=Rect2(centre.x-52.,win.position.y+8.+(travel-8.)*clampf(stroke,0.,1.),104.,ram_h)
-	b.draw_rect(ram,LIFTED)
-	b.draw_rect(Rect2(ram.position,Vector2(ram.size.x,3.)),Color("5b757e"))
-	b.draw_rect(Rect2(ram.position.x+ram.size.x*.5-3.,ram.position.y+3.,6.,ram.size.y-3.),COPPER)
-	# The ivory index notch rides the ram face; it meets the engraved strike
-	# line on the window floor exactly when a run completes.
-	b.draw_colored_polygon(PackedVector2Array([Vector2(centre.x-11.,ram.end.y-3.),Vector2(centre.x+11.,ram.end.y-3.),Vector2(centre.x,ram.end.y+9.)]),CERAMIC)
-	b.draw_rect(Rect2(win.position.x+14.,win.end.y-12.,win.size.x-28.,2.),Color("5d7a84"))
-	for i in 4:
-		var px:=block.position.x+42.+i*72.
-		b.draw_circle(Vector2(px,block.end.y-30.),5.,COPPER,true,-1.,true)
-		b.draw_circle(Vector2(px,block.end.y-30.),2.2,DEEP,true,-1.,true)
-	b.copy(Vector2(centre.x,block.position.y+28.),"Suit fabricator",24,ON_CERAMIC,D.TITLE,.5)
-	if per_run!="":b.copy(Vector2(centre.x,centre.y+47.),per_run,22,SECOND,b.strong,.5)
+	# Open throat, two ceramic posts and a crosshead riding on the guides.
+	# The die's lower lip meets the work face precisely on the paid strike.
+	var x:=centre.x
+	var y:=centre.y-207.
+	var steel:=Color("637880")
+	var graphite:=Color("2d3f46")
+	_casting(b,Rect2(x-162.,y+10.,324.,192.),19.,DEEP)
+	_casting(b,Rect2(x-168.,y+166.,336.,38.),10.,steel)
+	b.draw_rect(Rect2(x-125.,y+199.,250.,6.),DEEP)
+	for side in [-1.,1.]:
+		var post:float=x+side*127.
+		var guide_x:float=x+side*84.
+		# Insulated return outside each post, routed behind the foot.
+		var elbow:=PackedVector2Array([Vector2(post,y+32.),Vector2(post+side*32.,y+32.),
+			Vector2(post+side*46.,y+48.),Vector2(post+side*46.,y+129.),
+			Vector2(post+side*33.,y+142.),Vector2(post,y+142.)])
+		b.draw_polyline(elbow,DEEP,17.,true)
+		b.draw_polyline(elbow,COPPER,11.,true)
+		b.draw_polyline(elbow,Color("ecaa66"),3.,true)
+		_casting(b,Rect2(post-27.,y+16.,54.,170.),12.,CERAMIC)
+		b.draw_rect(Rect2(post+16.,y+44.,6.,105.),Color("b3b2aa"))
+		for i in 4:
+			var v:=Vector2(post-5.,y+67.+i*14.)
+			b.draw_line(v-Vector2(11.,-3.),v+Vector2(11.,-3.),ON_CERAMIC,5.,true)
+		b.draw_rect(Rect2(post-11.,y+134.,16.,20.),Color("da5a2a"))
+		_bushing(b,Vector2(post,y+170.))
+		b.draw_rect(Rect2(guide_x-6.,y+40.,12.,113.),steel)
+		b.draw_rect(Rect2(guide_x-4.,y+40.,4.,113.),Color("d2e3e4"))
+		_casting(b,Rect2(guide_x-12.,y+139.,24.,31.),4.,graphite)
+	var ram:=y+75.+52.*smoothstep(0.,1.,stroke)
+	b.draw_rect(Rect2(x-33.,y+36.,66.,ram-y-31.),steel)
+	b.draw_rect(Rect2(x-24.,y+38.,14.,ram-y-37.),Color("b7cad1"))
+	b.draw_rect(Rect2(x+17.,y+37.,11.,ram-y-35.),graphite)
+	_casting(b,Rect2(x-49.,y+36.,98.,23.),7.,graphite)
+	_casting(b,Rect2(x-94.,ram,188.,22.),5.,steel)
+	_casting(b,Rect2(x-56.,ram+18.,112.,15.),5.,Color("ae6942"))
+	b.draw_rect(Rect2(x-49.,ram+29.,98.,4.),Color("f8bc76"))
+	b.draw_rect(Rect2(x-63.,y+160.,126.,8.),CERAMIC)
+	_casting(b,Rect2(x-73.,y+167.,146.,25.),5.,graphite)
+	for n in 7:
+		b.draw_rect(Rect2(x-55.+n*18.,y+174.,6.,11.),DEEP)
+	_casting(b,Rect2(x-152.,y+3.,304.,42.),11.,CERAMIC)
+	for side in [-1.,1.]:_bushing(b,Vector2(x+side*127.,y+24.))
+	b.copy(Vector2(x,y+24.),"Suit fabricator",25,ON_CERAMIC,D.TITLE,.5)
+	if per_run!="":D.fit(b,Vector2(x,centre.y+47.),per_run,22,396.,SECOND,b.strong,.5)
+
+static func _formula(w:Node,cost:Dictionary,quantity:int,name:String,seconds:float)->String:
+	var terms:=PackedStringArray()
+	for k in cost:terms.append("%d %s"%[cost[k],w.item(k)])
+	return "%s  →  %d %s  ·  %d s"%[" + ".join(terms),quantity,name,ceili(seconds)]
 
 static func _bench(b,w:Node,area:Rect2)->void:
 	var e:Dictionary=b.current()
@@ -190,7 +229,10 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	var recipe:Dictionary=w.net.recipes.get(e.id,{})
 	if recipe.is_empty():return
 	var part:String=recipe.outputs.keys()[0]
-	var qty:int=b.quantity()
+	# Review returns to one run, even after a bulk order. A payout for a
+	# different recipe must not hide the requirements of the selected part.
+	var review:bool=w.ops.forge.is_empty() and not w.ops.receipt.is_empty()
+	var qty:int=1 if review else b.quantity()
 	var per_run:int=recipe.outputs[part]
 	var output:int=per_run*qty
 	var cost:={}
@@ -216,7 +258,6 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	var command_width:=minf(396.,area.size.x*.30)
 	var command:=Rect2(x1-command_width,area.end.y-CONTROL_HEIGHT,command_width,CONTROL_HEIGHT)
 
-	var review:bool=not active and not w.ops.receipt.is_empty()
 	var collect:Dictionary=e.details.get("collect",{})
 	var offers:bool=e.details.get("craft_op")=="collect" and not busy and not review
 	var scanning:bool=e.details.get("craft_op")=="scan" and not missing.is_empty()
@@ -238,10 +279,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 		if active:
 			stock="Inputs paid"
 			ink=RUN
-		elif review:
-			stock="%d left in pack"%bag.get(k,0)
-			ink=SECOND
-		elif k in missing and (not busy or scanning):
+		elif not review and k in missing and (not busy or scanning):
 			id="ingredient/"+e.id+"/"+k
 		_ingredient(b,slot,k,w.item(k),stock,ink,id,not id.is_empty() and selected==options.find(k)+first)
 
@@ -260,7 +298,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	if busy and not review:
 		var unit:String=w.item(part).to_lower()
 		if per_run>1 and not unit.ends_with("s"):unit+="s"
-		run_note="%d %s · %d s per run"%[per_run,unit,ceili(recipe.seconds)]
+		run_note="%d %s · %d s per run"%[per_run,unit,ceili(recipe.seconds/rate)]
 	_die(b,Vector2(die_x,rail_y),stroke,run_note)
 
 	# Product silhouette: the largest thing on the rail.
@@ -283,8 +321,10 @@ static func _bench(b,w:Node,area:Rect2)->void:
 	D.fit(b,Vector2(out_x,rail_y+86.),out_note,26,out_width-20.,out_ink,b.strong,.5,22)
 
 	var line_y:=rail_y+78.
+	var plural:String=e.name if output==1 else (e.name.to_lower()+"s" if not e.name.ends_with("s") else e.name.to_lower())
 	if review:
 		_receipt(b,w,Vector2(x0,line_y),readout_width,command)
+		D.fit(b,Vector2(x0,line_y+47.),_formula(w,cost,output,plural,seconds),30,readout_width,CERAMIC,D.TITLE,0.,22)
 		return
 
 	if active:
@@ -304,10 +344,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 			_action(b,command,"tab/3","View batch",true)
 		return
 
-	var terms:PackedStringArray=[]
-	for k in keys:terms.append("%d %s"%[cost[k],b.w.item(k)])
-	var plural:String=e.name if output==1 else (e.name.to_lower()+"s" if not e.name.ends_with("s") else e.name.to_lower())
-	D.fit(b,Vector2(x0,line_y),"%s  →  %d %s  ·  %d s"%[" + ".join(terms),output,plural,ceili(seconds)],32,readout_width,CERAMIC,D.TITLE,0.,24)
+	D.fit(b,Vector2(x0,line_y),_formula(w,cost,output,plural,seconds),32,readout_width,CERAMIC,D.TITLE,0.,24)
 	var sy:float=line_y+40.
 	if missing.is_empty():
 		_glyph(b,Vector2(x0+13.,sy),"ok",RUN)
@@ -436,7 +473,7 @@ static func _batch(b,w:Node,area:Rect2)->void:
 			var rail_y:float=area.position.y+area.size.y*.50
 			var hold:bool=w.ops.strike>0. and w.ops.strike_key==paid_out
 			_rail(b,area.position.x,area.end.x,rail_y)
-			_die(b,Vector2((area.position.x+area.end.x)*.5,rail_y),1. if hold else 0.,"%d %s · %d s per run"%[rr.outputs[rpart],w.item(rpart).to_lower()+("s" if rr.outputs[rpart]>1 else ""),ceili(rr.seconds)])
+			_die(b,Vector2((area.position.x+area.end.x)*.5,rail_y),1. if hold else 0.,"%d %s · %d s per run"%[rr.outputs[rpart],w.item(rpart).to_lower()+("s" if rr.outputs[rpart]>1 else ""),ceili(rr.seconds/w.ops.craft_rate())])
 			Art.specimen(b,rpart,Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y-96.),186.)
 			b.copy(Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y+22.),rr.name,22,TEXT,b.strong,.5)
 			D.fit(b,Vector2(area.position.x,rail_y+92.),"Batch complete   ·   %d of %d runs delivered"%[rn,rn],28,area.size.x*.66,RUN,b.strong)
@@ -459,7 +496,7 @@ static func _batch(b,w:Node,area:Rect2)->void:
 	var rail_y:float=area.position.y+area.size.y*.50
 	_rail(b,x0,area.end.x,rail_y)
 	# The same live press as the quote, still striking once per run.
-	_die(b,Vector2((x0+area.end.x)*.5,rail_y),stroke,"%d %s · %d s per run"%[per,w.item(part).to_lower()+("s" if per>1 else ""),ceili(recipe.seconds)])
+	_die(b,Vector2((x0+area.end.x)*.5,rail_y),stroke,"%d %s · %d s per run"%[per,w.item(part).to_lower()+("s" if per>1 else ""),ceili(recipe.seconds/w.ops.craft_rate())])
 	Art.specimen(b,part,Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y-96.),186.)
 	b.copy(Vector2(area.end.x-minf(240.,area.size.x*.15),rail_y+22.),recipe.name,22,TEXT,b.strong,.5)
 	D.fit(b,Vector2(x0,rail_y+92.),"Run %d of %d   ·   %d s left"%[forge.total-forge.remaining+1,forge.total,ceili(maxf(0.,left_s))],28,area.size.x*.66,RUN,b.strong)
@@ -486,8 +523,8 @@ static func _footer(b,box:Rect2)->void:
 
 
 static func _receipt(b,w:Node,at:Vector2,width:float,command:Rect2)->void:
-	# A finished batch leaves a receipt, never a fresh quote: the numbers are
-	# what the pack actually gained, and the only action is to review.
+	# The receipt records what actually arrived in the pack. The recipe
+	# below it is a preview only. Confirm still cannot spend anything.
 	var rec:Dictionary=w.ops.receipt
 	var key:String=rec.get("key","")
 	if key=="" or not w.net.recipes.has(key):return

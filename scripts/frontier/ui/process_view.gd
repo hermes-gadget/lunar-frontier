@@ -6,6 +6,7 @@ const F:=preload("res://scripts/frontier/ui/folio.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Links:=preload("res://scripts/frontier/ui/inspection_links.gd")
 const S:=preload("res://scripts/frontier/ui/field_style.gd")
+const ProcessSheet:=preload("res://scripts/frontier/ui/process_sheet.gd")
 
 static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	if b.page not in ["station","configure","first_recipe","catalog","plan"]:return false
@@ -41,6 +42,8 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	if not cat:duty=w.net.drive_estimate(machine,key)
 	var title:String=recipe.name
 	var mode:="1 run" if n==1 else "%d runs"%n
+	var staged:Dictionary=e.details.get("staging",{})
+	if not staged.is_empty():mode="%d of %d covered"%[staged.runs,staged.planned]
 	if b.page=="configure" and b.tab==0:mode="Repeat"
 	if b.page=="catalog":mode=e.readout
 	if station:mode="%d%%"%roundi(machine.progress*100.)
@@ -74,6 +77,13 @@ static func draw(b,r:Rect2,e:Dictionary,notes:Callable)->bool:
 	elif b.page=="catalog":
 		body="%.2f cycles per minute"%[60./duty.seconds]
 		if recipe.alternate:body+="    /    Recovered field method"
+	elif not staged.is_empty():
+		# Keep the full-order diagram. Quote the next attainable batch below
+		# the totals, on the same stock snapshot used by the process index.
+		body=ProcessSheet.summary(w,staged)
+		if e.details.scheduled>staged.planned:
+			body+="\nWhole plan   ·   %d of %d machine runs covered"%[e.details.staged,e.details.scheduled]
+		if not body:body="Choose the batch at the machine. This estimate does not queue work."
 	elif b.page=="plan":body="%.1f s per run at nominal speed"%duty.seconds
 	elif b.page=="first_recipe":
 		body="Starts when power and materials arrive. Change the recipe at the machine after placement."

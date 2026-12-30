@@ -95,6 +95,24 @@ def atlas_open(frame):
     return warning >= 5 and rim >= 3
 
 
+def scan_open(frame):
+    # On the 960 × 540 opening EVA, a passive contact already has a teal
+    # title. Only the selected return has the extra row of focus controls.
+    # Look for both rows and their dark backing on the same desktop sample.
+    pixels = list(zip(frame[0::3], frame[1::3], frame[2::3]))
+
+    def strip(y, width):
+        start = y * 96 + 32
+        return pixels[start:start + width]
+
+    title = strip(6, 24) + strip(7, 24)
+    footer = strip(11, 29)
+    teal = sum(g > 60 and g > r + 15 and g < b + 26 for r, g, b in title)
+    letters = sum(min(rgb) > 42 for rgb in footer)
+    backing = sum(r < b < 65 and b - g < 8 for r, g, b in strip(10, 29) + footer)
+    return teal >= 7 and letters >= 10 and backing >= 30
+
+
 def save_from_window(save, actions, wait_for, after=0):
     # A repeated F5 during loading can finish just after the previous poll.
     # In particular, never accept that preflight write as a free-play save.
@@ -145,10 +163,13 @@ def play(launcher, out, mode="eva", compatibility=False):
     def in_menu():
         return menu_open(picture())
 
-    def shot(tag):
+    def capture(tag):
         target = out / f"{tag}.png"
         subprocess.run(["import", "-window", "root", str(target)], check=True, timeout=12)
-        print("View", target, flush=True)
+        return target
+
+    def shot(tag):
+        print("View", capture(tag), flush=True)
 
     def actions(*sequence, delay=1.25):
         for key in sequence:
@@ -195,8 +216,21 @@ def play(launcher, out, mode="eva", compatibility=False):
         shot("handover")
 
     def inspect():
-        actions("g", delay=4.)
-        shot("scanner")
+        if mode == "eva":
+            # Check the exact frame we keep. On a slow renderer an arbitrary
+            # delay can capture the pre-scan save banner or a faded marker.
+            def focused():
+                target = capture("scanner")
+                sample = subprocess.check_output(["convert", str(target), "-resize", "96x54!",
+                                                  "-depth", "8", "rgb:-"], timeout=12)
+                return scan_open(sample)
+
+            actions("g", delay=.25)
+            wait_for(focused, "scanner-focus", 55)
+            print("View", out / "scanner.png", flush=True)
+        else:
+            actions("g", delay=4.)
+            shot("scanner")
         for key, screen in [("m", "map"), ("i", "pack"), ("c", "fabricator"), ("b", "build")]:
             actions(key, delay=3. if key == "m" else .75)
             active = (lambda: atlas_open(picture())) if key == "m" else in_menu
