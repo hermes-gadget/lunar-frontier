@@ -109,7 +109,33 @@ func _run()->void:
 	expect(not data.blocked,"An energized Tern is charging normally")
 	w.net.machines[line.a].powered=false
 	expect(View._snapshot(panel,line,car.id).blocked,"A loaded Tern needs a live charging exchange")
+	var history:Dictionary=panel.context
+	var old_tab:int=panel.tab
+	panel.context={"line":line.id}
+	panel.tab=0
+	panel.rows.clear()
+	d._menu._control(panel,line)
+	var offline:Dictionary=panel.rows.front()
+	expect(offline.id=="car/1002" and offline.aux=="Power forecast" and offline.details.feed==line.a,"Open the exact charger grid from the immobilized vehicle")
+	expect("Cargo secured" in offline.description and "Need +0 Wh" not in offline.description,"Dispatch distinguishes cargo waiting for charge from empty storage")
+	panel.rows.clear()
+	d._menu._power_row(panel,line)
+	var supply:Dictionary=panel.rows.front()
+	expect(supply.note=="Origin offline" and supply.verb=="Origin" and supply.aux=="Destination","Check either end without moving a marker")
 	w.net.machines[line.a].powered=true
+	w.net.machines[line.b].powered=false
+	panel.rows.clear()
+	d._menu._power_row(panel,line)
+	expect(panel.rows.front().note=="Destination offline","Name the receiving outage separately")
+	car.mode="away"
+	panel.rows.clear()
+	d._menu._control(panel,line)
+	expect(panel.rows.front().details.feed==line.b and offline.details.feed==line.a,"An arrived Tern leads to the unloading site. An open origin row keeps its original action.")
+	w.net.machines[line.b].powered=true
+	car.mode="home"
+	panel.rows.clear()
+	panel.context=history
+	panel.tab=old_tab
 	expect(Schedule.receipts({"delivered":1,"arrivals":0})=="Line total   ·   1 unit   ·   0 deliveries","A partial unload is not a completed trip")
 	expect("1 delivery" in Schedule.receipts({"delivered":2,"arrivals":1}),"Single completed load")
 	expect("5 units   ·   2 deliveries" in Schedule.receipts({"delivered":2,"arrivals":1,"returned":{"frame":2,"wire":1},"return_runs":1}),"Count the units on both legs")

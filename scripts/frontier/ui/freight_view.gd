@@ -34,7 +34,7 @@ static func picture(b,id:String)->Array:
 	var icons:={"car":"vehicles","add":"more","enabled":"switch","interval":"pace",
 		"max_wait":"pace","return_wait":"pace","priority":"signal","return_minimum":"limits",
 		"to_store":"pack","home_store":"pack","release":"back","meter":"pace",
-		"charger":"battery","minimum":"limits","replace":"links","recall":"back",
+		"charger":"battery","grid":"power","minimum":"limits","replace":"links","recall":"back",
 		"retire":"dismantle","new":"more","kit":"craft","feed":"power","call":"signal","rename":"rename"}
 	if path in icons:return ["mark",icons[path]]
 	return []

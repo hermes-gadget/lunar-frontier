@@ -2,6 +2,7 @@ extends RefCounted
 ## Context is carried in the field book's navigation history. Opening a
 ## different stop while an order is unfinished never overwrites a live line.
 var d
+const Power:=preload("res://scripts/frontier/ui/load_control.gd")
 const FreightGoal:=preload("res://scripts/frontier/ui/freight_goal.gd")
 const Schedule:=preload("res://scripts/frontier/transit/schedule.gd")
 const INFO:=Color("edc38e")
@@ -392,6 +393,15 @@ func _pickups(panel,line:Dictionary)->void:
 			"Plan a return before stocking the far stop. Pick a different product from the outward cargo.","Browse")
 
 
+func _power_row(panel,line:Dictionary)->void:
+	var a:bool=d.w.works.power(line.a)
+	var b:bool=d.w.works.power(line.b)
+	var status:="Both stops powered" if a and b else "Both stops offline" if not a and not b else "Destination offline" if a else "Origin offline"
+	var note:="Origin   /   %s\nDestination   /   %s\n\nOpen either forecast to see power, storage and the next shadow."%[d.label(line.a),d.label(line.b)]
+	if line.kind=="terminal":note+=" The Tern charges at the origin. Lower Shared charger if it draws too much."
+	panel.row("grid","Power forecast",status,note,"Origin","Destination","",LIVE if a and b else INFO)
+
+
 func _control(panel,line:Dictionary)->void:
 	var id:int=line.id
 	panel.heading("Line %d"%id,"%s  /  %s"%[d.label(line.a).to_upper(),d.label(line.b).to_upper()],["Fleet","Schedule","Service"],false)
@@ -406,6 +416,7 @@ func _control(panel,line:Dictionary)->void:
 			var again:bool=d.w.freight.train==v.id and v.get("alight",false)
 			var note:String=v.status
 			var stopped:bool=v.has("road_hold")
+			var feed:=0
 			if line.kind=="station" and v.mode in ["home","away"]:
 				var occupant:int=d.rail.boarding_hold(v)
 				if occupant:note=("Dismount to admit train %d" if again else "In siding · wait for train %d")%occupant
@@ -414,18 +425,22 @@ func _control(panel,line:Dictionary)->void:
 			if line.kind=="terminal":
 				info+="\nBattery   %.0f Wh   ·   Used   %.0f Wh"%[v.get("battery_kj",0.)/3.6,v.get("used_kj",0.)/3.6]
 				var needed:float=d._charge_needed(line,v)
-				if needed>0.:info+="   ·   Need +%.0f Wh"%(needed/3.6)
+				if needed>.002:info+="   ·   Need +%d Wh"%ceili(needed/3.6)
+				if not stopped and v.mode in ["home","away"]:
+					feed=line.a if v.mode=="home" else line.b
 				info+="\n"+("Road blocked   /   "+str(v.road_hold) if stopped else Schedule.receipts(line))
 				if stopped:info+=". Park clear to resume with cargo."
 				if v.mode=="home" and v.load and not v.has("return_item"):
 					var rate:float=v.get("plug_kw",0.) if d.w.works.power(line.a) else 0.
-					info+="\nCharger   %.1f kW at %s. Reserve covers a loaded return."%[rate,d.label(line.a)]
+					if needed>.002 and not d.w.works.power(line.a):
+						info+="\nCargo secured. Restore power at %s to finish charging."%d.label(line.a)
+					else:info+="\nCharger   %.1f kW at %s. Reserve covers a loaded return."%[rate,d.label(line.a)]
 			if line.kind=="station":info=_train(v,line)
 			if line.kind=="hopper":info=_hopper(v,line)
 			if d.Returns.supported(line) and not line.has("return_item") and not v.has("return_item") and not v.blocked and not stopped:
 				info+="\n\nChoose Return cargo in Schedule to collect a second product on the way home."
 			panel.row("car/%d"%v.id,"%s %d"%[d.CLASS[line.kind],v.id],note,info,
-				"Ride back" if again else "Board" if boarding else "Pin vehicle", "Pin rover" if stopped else "Pin vehicle" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked or stopped else LIVE)
+				"Ride back" if again else "Board" if boarding else "Pin vehicle", "Pin rover" if stopped else "Power forecast" if feed else "Pin vehicle" if boarding else "", "%.1f m/s"%v.speed,INFO if v.blocked or stopped else LIVE,{"feed":feed})
 		if local:panel.row("call/%d"%local,"Call train",d.label(local),"Bring an empty train to this platform. Follow its approach in Fleet or on the map.","Call train")
 		panel.row("add","Add vehicle",str(d.CLASS[line.kind]),_supplies(line.a,d.VEHICLE[line.kind]),"Build","Pin origin")
 		if d.Returns.supported(line):Schedule.report(panel,d,line)
@@ -441,12 +456,11 @@ func _control(panel,line:Dictionary)->void:
 		if line.kind=="station":
 			_feed(panel,line.a)
 			_feed(panel,line.b)
-			panel.row("grid","Power forecast","Check both station feeds","Use the grid chart to inspect stored energy and priority shedding.","Inspect")
 		if line.kind=="hopper":
 			var rate:float=d.stops[line.a].get("feed_kw",d.air.Flight.FEED_KW)
 			var note:="One feed prepares all flights here. Allow %.1f kW at launch and %.1f kW when idle. Lower this setting if the grid sheds the pad. The return uses the onboard battery."%[rate+d.cards.hopper.kw,d.cards.hopper.kw]
 			panel.row("launch_feed","Launch feed","%.1f kW"%rate,note,"Raise","Lower")
-			panel.row("grid","Power forecast","Check both pads","Inspect stored energy and priority shedding.","Inspect")
+		_power_row(panel,line)
 		if line.item!="":
 			var units:int=maxi(1,ceili(d.capacity(line.kind,line.item)*float(line.minimum)*.01))
 			panel.row("minimum","Minimum consignment","%d%%"%line.minimum if line.minimum else "Any load",
@@ -562,8 +576,15 @@ func invoke(panel,id:String,aux:bool)->void:
 			if message=="":panel.open("dispatch",{"line":d.lines.keys().back()})
 		"car":
 			if uid not in d.fleet:return
-			if aux and line.kind=="terminal":
-				if d.fleet[uid].has("road_hold") and d.w.freight.rover:
+			if aux and line.get("kind")=="terminal":
+				# The vehicle may have moved since the button was drawn. Follow
+				# the displayed stop, never switch a forecast into a rover pin.
+				var row:Dictionary=panel.current()
+				if row.get("id")!=id or d.fleet[uid].line!=line.id:return
+				var feed:int=row.get("details",{}).get("feed",0)
+				if feed in [line.a,line.b]:
+					Power.forecast(panel,feed,true)
+				elif d.fleet[uid].has("road_hold") and d.w.freight.rover:
 					_pin(panel,d.w.freight.rover.position,"Kestrel",d.w.freight.vehicle)
 				else:panel.tip("Road clear")
 				return
@@ -584,7 +605,9 @@ func invoke(panel,id:String,aux:bool)->void:
 			var levels:Array=d.motor.RATES
 			var current:=levels.find(d.motor.rating(d.stops[uid]))
 			d.stops[uid].rail_kw=levels[clampi(current+(-1 if aux else 1),0,levels.size()-1)]
-		"grid":panel.child("grid")
+		"grid":
+			if not line.is_empty():Power.forecast(panel,line.b if aux else line.a,true)
+			return
 		"launch_feed":
 			var stop:Dictionary=d.stops[line.a]
 			var levels:Array=d.air.RATES
