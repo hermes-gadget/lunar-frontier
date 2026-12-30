@@ -16,10 +16,13 @@ const EMPTY:=[
 static func _row(p:Vector3,name:String,detail:String,alarm:=false)->Dictionary:
 	return {"pos":p,"name":name,"detail":detail,"alarm":alarm}
 
+static func case_number(box:Dictionary)->String:
+	var number:int=absi(box.id)%10000 if box.get("rescue_cache",false) else box.id
+	return "%03d"%number
+
 static func case_pin(box:Dictionary)->Dictionary:
 	var title:="Emergency rations" if box.get("rescue_cache",false) else "Lost pack" if box.get("rescue",false) else "Cargo"
-	var number:int=absi(box.id)%10000 if box.get("rescue_cache",false) else box.id
-	return {"id":box.id,"name":"%s   %03d"%[title,number],"pos":box.pos}
+	return {"id":box.id,"name":title+"   "+case_number(box),"pos":box.pos}
 
 static func status(w:Node,layer:int)->Array:
 	var rows:=[]

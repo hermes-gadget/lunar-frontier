@@ -3,6 +3,7 @@ extends RefCounted
 ## snapshot for navigation. It grants no access to the cargo it describes.
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Trace:=preload("res://scripts/frontier/industry/input_trace.gd")
+const Readouts:=preload("res://scripts/frontier/ui/readouts.gd")
 
 static func _position(w:Node,id:int)->Vector3:
 	if id in w.caches:return w.caches[id].pos
@@ -25,9 +26,20 @@ static func _present(w:Node,id:int)->bool:
 	return id in w.caches or (id in w.works.sites and (id in w.net.machines or id in w.hab.drawers.holds))
 
 static func _title(w:Node,id:int)->String:
-	if id in w.caches:return "Emergency supply" if w.caches[id].get("rescue_cache",false) else "Recovery case" if w.caches[id].get("rescue",false) else "Field case"
+	if id in w.caches:return "Emergency rations" if w.caches[id].get("rescue_cache",false) else "Lost pack" if w.caches[id].get("rescue",false) else "Field case"
 	if id in w.hab.drawers.holds:return w.works.site_name(id)+" drawer"
 	return w.works.site_name(id)
+
+static func stock_pin(w:Node,uid:int,item:String)->Dictionary:
+	if uid in w.caches:
+		var box:Dictionary=w.caches[uid]
+		var mark:=Readouts.case_pin(box)
+		# Use the same public case number as the atlas. The negative supply
+		# ID is still needed to clear this pin when the case is collected.
+		if box.get("rescue",false):mark.name+=" · "+item
+		elif not box.get("rescue_cache",false):mark.name=item+" · "+Readouts.case_number(box)
+		return mark
+	return {"name":item+" · %03d"%uid,"pos":_position(w,uid),"site":uid}
 
 static func _kind(w:Node,id:int)->String:
 	if id in w.caches:return "case"
@@ -160,7 +172,7 @@ static func _sources(b)->void:
 		var kind:=_kind(w,id)
 		var title:=_title(w,id)
 		var range_text:String=b.distance_text(source.distance)
-		var serial:="Cache %02d"%(-id-10000) if id<0 else "%03d"%id
+		var serial:=Readouts.case_number(w.caches[id]) if id in w.caches else "%03d"%id
 		var note:="%s    /    %s    ·    %s"%[range_text,serial,"Sealed case" if sealed else "Pipe connection" if fluid else "Within reach" if local else "Collect on site"]
 		var text:="%s    ×%d\n%.1f kg    /    %s away\n\n"%[w.item(key),source.qty,w.net.items[key].kg*source.qty,range_text]
 		if sealed:text+="Use Recover fluid while standing near the case and a compatible reservoir. Pipe it from the reservoir."
@@ -168,6 +180,7 @@ static func _sources(b)->void:
 		elif kind in ["depot","kestrel"]:
 			text+="Supplies construction within 22 m of the build anchor."
 			if source.distance<=Supply.RADIUS:text+=" This stock is available to build here."
+		elif kind=="case" and key=="ration":text+="Collect the ration into your pack. Eat it in a pressurised room to restore health."
 		elif kind=="case":text+="Carry the goods back to a vehicle or depot, or collect them into your pack."
 		elif kind=="bunk":text+="Personal storage. Collect supplies by hand from this berth."
 		else:text+="Machine buffer    /    "+str(w.net.machines[id].status)+"\nRemoving inputs can interrupt production."
@@ -290,7 +303,7 @@ static func invoke(b,id:String,aux:bool)->void:
 		if aux or not target:
 			b.child("sources",{"item":id,"exclude":b.subject()})
 		elif _present(b.w,target):
-			b.w.pilot.pin={"name":b.w.item(id)+" · %03d"%target,"pos":_position(b.w,target),"site":target}
+			b.w.pilot.pin=stock_pin(b.w,target,b.w.item(id))
 			b.close()
 		else:b.tip("Route changed")
 		return
@@ -348,7 +361,5 @@ static func invoke(b,id:String,aux:bool)->void:
 				b._reveal()
 				break
 		return
-	var mark:={"name":w.item(key)+" · %03d"%uid,"pos":_position(w,uid)}
-	mark["id" if uid in w.caches else "site"]=uid
-	w.pilot.pin=mark
+	w.pilot.pin=stock_pin(w,uid,w.item(key))
 	b.close()
