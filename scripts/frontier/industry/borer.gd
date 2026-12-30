@@ -29,7 +29,7 @@ static func _drawing(path:String)->Dictionary:
 			var mat:=part.mesh.surface_get_material(i) as StandardMaterial3D
 			if mat.normal_enabled or mat.resource_name not in ["GallerySteel","GalleryCeramic"]:continue
 			var kind:="CutMetal" if mat.resource_name=="GallerySteel" else "Machine"
-			var stock:="res://assets/industry/digger_LFI_"+kind
+			var stock:="res://assets/industry/stock/LFI_"+kind
 			mat.normal_enabled=true
 			mat.normal_texture=load(stock+"_N.png")
 			mat.normal_scale=.62

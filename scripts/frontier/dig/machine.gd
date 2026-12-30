@@ -47,7 +47,7 @@ static func _drawings(high:bool)->Dictionary:
 			if not mat or mat.normal_enabled or mat.resource_name not in ["MoleSteel","MoleCeramic"]:continue
 			# Use the same workshop normal and roughness fields as the digger.
 			var finish:="CutMetal" if mat.resource_name=="MoleSteel" else "Machine"
-			var stock:="res://assets/industry/digger_LFI_"+finish
+			var stock:="res://assets/industry/stock/LFI_"+finish
 			mat.normal_enabled=true
 			mat.normal_texture=load(stock+"_N.png")
 			mat.normal_scale=.64
