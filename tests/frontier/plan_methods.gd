@@ -90,6 +90,47 @@ func _alternatives()->void:
 	verify(b.page=="plan" and not b.context.has("preferred") and b.current().details.plan.runs==baseline.runs,"Automatic restores the usable field chain")
 	b.close()
 
+func _without_workshop()->void:
+	var b=w.book
+	var stay:Dictionary=w.pilot.checklist.duplicate(true)
+	var marker:Dictionary=w.pilot.pin.duplicate(true)
+	var focus:String=w.job_design
+	b.open("plan",{"item":"frame","n":3,"preferred":{"frame":"press"}})
+	b.change_tab(2)
+	if not _select("press"):return
+	verify(b.current().aux=="View design" and b.current().verb=="Compare methods","An unbuilt maker offers its design without replacing method comparison")
+	await _report("process-design")
+	await tap(KEY_X)
+	verify(b.page=="build" and b.current().id=="press","View the actual press and its construction cost")
+	await tap(KEY_ESCAPE)
+	verify(b.page=="plan" and b.tab==2 and b.current().id=="press","Back restores the same process and tab")
+	verify(not w.net.machines and w.pilot.checklist==stay and w.pilot.pin==marker and w.job_design==focus,"Looking up a machine cannot build, spend, redirect or change the current job")
+	b.close()
+
+
+func _away_from_workshop(id:int)->void:
+	var b=w.book
+	var m:Dictionary=w.net.machines[id]
+	var stay:Dictionary=w.pilot.checklist.duplicate(true)
+	var stock:Dictionary=w.pilot.cargo.duplicate(true)
+	var jobs:Array=m.jobs.duplicate(true)
+	w.actor.warp(foundation+Vector3.FORWARD*63.+Vector3.UP*.2)
+	b.open("plan",{"item":"frame","n":12,"preferred":{"frame":"press"}})
+	b.change_tab(2)
+	if not _select("press"):return
+	var row:Dictionary=b.current().details.staging
+	verify(row.reason=="no_maker" and not row.site and not row.runs and row.nearest.id==id,"Distant unit is a direction only")
+	verify(b.current().aux=="Pin machine" and b.current().verb=="Compare methods","Guide beside the process")
+	await _report("process-distant")
+	var labels:=PackedStringArray()
+	for line in b.cap_texts:labels.append(line.s)
+	var text:=" ".join(labels)
+	verify("Nearest machine %03d"%id in text and "within 22 m" in text,"Name the matching machine and the planning radius at 125 percent")
+	await tap(KEY_X)
+	verify(not b.visible and w.pilot.pin.get("site")==id and w.pilot.pin.pos==m.pos,"Pin only by explicit field control")
+	verify(w.pilot.checklist==stay and w.pilot.cargo==stock and m.jobs==jobs,"Directions cannot assign a job or draw remote supplies")
+
+
 func _meter()->void:
 	w.sandbox=true
 	var uid:=_build([piece("solar",Vector3.BACK*12.),piece("press")],[{"kind":"power","a":0,"b":1,"filter":"","tier":1,"via":[]}])
@@ -141,6 +182,7 @@ func _meter()->void:
 	verify(b.page=="plan" and b.tab==2 and b.current().id=="press","Back keeps the original process")
 	verify(m.jobs.is_empty() and w.pilot.cargo=={"ore":5} and pin==w.pilot.checklist,"Review leaves queue, stock and pinned plan alone")
 	b.close()
+	await _away_from_workshop(id)
 
 func exercise()->void:
 	RenderingServer.render_loop_enabled=false
@@ -159,5 +201,6 @@ func exercise()->void:
 	w.book.size=Vector2(1920.,1080.)
 	await _batch_totals()
 	await _alternatives()
+	await _without_workshop()
 	await _meter()
 	finish()

@@ -255,6 +255,15 @@ static func visit(b,id:String,aux:bool)->void:
 	if action.page=="craft" and action.key!="batch":
 		b.w.open_recipe(action.key,true)
 		return
+	_open_page(b,action)
+
+
+# A planner excursion must preserve the tracked order, current part and scan.
+static func inspect_machine(b,key:String)->void:
+	_open_page(b,_open("Inspect design","build",key))
+
+
+static func _open_page(b,action:Dictionary)->void:
 	b.child(action.page,action.args.duplicate())
 	match action.page:
 		"build":b.change_tab(b.tabs.find(b.w.works.cards[action.key].category)-b.tab)

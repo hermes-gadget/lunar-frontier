@@ -458,7 +458,14 @@ func populate(b)->void:
 						stock=ProcessSheet.find_item(row)
 						batch=supply+"\n\n"+batch
 					detail.find_stock=stock
-					b.row(k,r.name,station,batch,"Compare methods","Find stock" if stock else "",caption,tint,detail)
+					var extra:="Find stock" if stock else ""
+					if row.reason=="no_maker":
+						if row.nearest:
+							extra="Pin machine"
+						elif row.maker in w.works.cards and w.works.cards[row.maker].era<=w.era():
+							extra="View design"
+							detail.design=row.maker
+					b.row(k,r.name,station,batch,"Compare methods",extra,caption,tint,detail)
 			elif b.tab==3:
 				var nearby:={}
 				for m in w.net.machines.values():
@@ -638,9 +645,13 @@ func invoke(b,k:String,aux:bool)->void:
 			else:b.child("plan",{"item":key,"preferred":{key:k}})
 		"plan":
 			if b.tab==2 and b.current().details.has("parts"):
-				var item:String=b.current().details.get("find_stock","")
-				if aux and item!="":b.child("sources",{"item":item,"exclude":0})
-				elif not aux:b.MethodReview.open(b,b.current().details.parts)
+				var detail:Dictionary=b.current().details
+				var item:String=detail.get("find_stock","")
+				if not aux:b.MethodReview.open(b,detail.parts)
+				elif item!="":b.child("sources",{"item":item,"exclude":0})
+				elif detail.has("design"):b.Objectives.inspect_machine(b,detail.design)
+				elif detail.get("staging",{}).get("nearest",{}):
+					_pin_maker(b,k,detail.staging)
 				return
 			if b.tab==4:
 				if k in w.net.items:b.child("sources",{"item":k,"exclude":0})
@@ -718,6 +729,23 @@ func _identify(b,p:Dictionary,paintable:bool)->void:
 	b.row("rename","Sign text" if p.kind=="sign" else "Site name",display,"Shown in the field and the map register. Clear the text to restore the default name.","Edit text")
 	if paintable and p.kind not in ["hearth","crew_wing","workshop","shaft"]:
 		b.row("paint","Accent colour",COLOURS[p.get("color",0)],"Change the finish on installed trim. Your designs keep their own copy of the colour.","Next colour","Previous")
+
+func _pin_maker(b,recipe:String,step:Dictionary)->void:
+	var w:Node=b.w
+	var id:int=step.nearest.id
+	var m:Dictionary=w.net.machines.get(id,{})
+	var valid:bool=recipe==step.recipe and id in w.works.sites and m.get("kind")==step.maker
+	if valid and step.maker in ["digger","bore"]:
+		valid=m.ore in w.net.recipes[recipe].outputs
+	if not valid:
+		b.rebuild()
+		b.tip("The machine changed. Check the process again.")
+		return
+	var point:Dictionary=w.works.site_pin(id)
+	point.name+="   /   %03d"%id
+	w.pilot.pin=point
+	b.close()
+
 
 func _pin(b,id:int)->void:
 	var p:Dictionary=b.w.works.sites[id]

@@ -13,15 +13,21 @@ static func estimate(w:Node,local:Dictionary,plan:Dictionary)->Dictionary:
 	var result:={"planned":0,"workshop":0,"staged":0,"rows":[],"used":{}}
 	var slots:={}
 	var nearby:={}
+	var distant:={}
 	var freight:Dictionary=w.net.freight_bookings()
 	for m:Dictionary in w.net.machines.values():
 		if m.pos.distance_squared_to(w.actor.position)<=Supply.RADIUS*Supply.RADIUS:
 			nearby.get_or_add(m.kind,[]).append(m)
+		else:
+			distant.get_or_add(m.kind,[]).append(m)
 	for key:String in plan.runs:
 		var rule:Dictionary=w.net.recipes[key]
 		var row:={"recipe":key,"maker":rule.maker,"site":0,"planned":plan.runs[key],
 			"runs":0,"inputs":{},"transfer":{},"reason":"","item":"","missing":0,"shared":false}
 		row.reason=_choose(w,row,rule,nearby.get(rule.maker,[]),slots,pool,result.used,freight)
+		if row.reason=="no_maker":
+			# This is only a direction. Do not allocate a remote machine or its stock.
+			row.nearest=_nearest(w.actor.position,distant.get(rule.maker,[]),rule)
 		if row.runs>0:
 			slots[row.site]=true
 			Supply.add(row.inputs,rule.inputs,row.runs)
@@ -32,6 +38,18 @@ static func estimate(w:Node,local:Dictionary,plan:Dictionary)->Dictionary:
 		result.staged+=row.runs
 		result.rows.append(row)
 	return result
+
+static func _nearest(origin:Vector3,sites:Array,rule:Dictionary)->Dictionary:
+	var id:=0
+	var closest:=INF
+	for m:Dictionary in sites:
+		if m.kind in ["digger","bore"] and m.ore not in rule.outputs:continue
+		var distance:float=m.pos.distance_squared_to(origin)
+		if distance<closest or (distance==closest and m.id<id):
+			id=m.id
+			closest=distance
+	return {"id":id,"metres":ceili(sqrt(closest))} if id else {}
+
 
 static func _choose(w:Node,row:Dictionary,rule:Dictionary,sites:Array,slots:Dictionary,
 		pool:Dictionary,used:Dictionary,freight:Dictionary)->String:

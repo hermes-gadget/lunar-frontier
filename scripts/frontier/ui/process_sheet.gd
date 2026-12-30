@@ -19,7 +19,11 @@ static func summary(w:Node,row:Dictionary)->String:
 			if row.shared:note+=" Another step uses the same stock."
 			lines.append(note)
 		"pipe":lines.append("Check piped supply of "+w.item(row.item)+". Fluid orders are estimated separately at the machine.")
-		"no_maker":lines.append("No matching machine within 22 m.")
+		"no_maker":
+			var next:Dictionary=row.get("nearest",{})
+			if next:
+				lines.append("Nearest machine %03d   ·   %d m away. Plan within 22 m."%[next.id,next.metres])
+			else:lines.append("No matching machine within 22 m.")
 		"held":lines.append("Check power, commissioning and any hold on this machine.")
 		"busy":lines.append("Matching machines have work in progress or an active programme.")
 		"slot":lines.append("Another step needs the same machine. Run the steps in sequence.")
