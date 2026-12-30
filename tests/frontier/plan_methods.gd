@@ -113,7 +113,7 @@ func _meter()->void:
 	var labels:=PackedStringArray()
 	for line in b.cap_texts:labels.append(line.s)
 	var shown:=" ".join(labels)
-	verify("2 of 11 covered" in shown and "Bring to %03d"%id in shown,"Visible diagram names the funded share and destination")
+	verify("2 of 11 covered" in shown and "Bring 4 × Iron breccia to machine %03d"%id in shown,"Visible diagram names the funded share and destination")
 	verify("5 × Iron breccia available" in shown and "1 more for run 3" in shown,"Printed shortage explains the next run on the compact page")
 	await tap(KEY_X)
 	verify(b.page=="sources" and b.context.item=="ore","Find stock opens the matching ingredient")

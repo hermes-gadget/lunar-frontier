@@ -115,6 +115,7 @@ var daylight:=preload("res://scripts/frontier/industry/daylight.gd").new()
 var _solar_alert:=false
 var _last_inside:=false
 var _dock:=0
+var guiding_hatch:=false
 var _landing:=Vector3.ZERO
 var _touchdown:=false
 var _flight_active:=false
@@ -795,12 +796,15 @@ static func lamp_power(distance:float)->float:
 
 func _approach_bearing(label:String,point:Vector3)->String:
 	var delta:Vector3=point-actor.position
+	return "%s   ·   %d m   ·   %s"%[label,maxi(1,roundi(delta.length())),_turn_hint(delta)]
+
+func _turn_hint(delta:Vector3)->String:
 	var sight:Vector3=-camera.global_basis.z
 	var turn:float=wrapf(rad_to_deg(atan2(delta.x,-delta.z)-atan2(sight.x,-sight.z)),-180.,180.)
 	var cue:="Ahead"
 	if absf(turn)>165.:cue="Turn around"
 	elif absf(turn)>15.:cue="Turn %s %d°"%["left" if turn<0. else "right",roundi(absf(turn))]
-	return "%s   ·   %d m   ·   %s"%[label,maxi(1,roundi(delta.length())),cue]
+	return cue
 
 func _survey()->void:
 	var feet:=actor.position
@@ -809,6 +813,7 @@ func _survey()->void:
 	_beam_target=lamp_power(camera.position.distance_to(look.position)) if not look.is_empty() else 18.
 	_target=hit_id(look)
 	_dock=0
+	guiding_hatch=false
 	_resource={}
 	prompt=""
 	detail=""
@@ -857,7 +862,9 @@ func _survey()->void:
 		if p.kind in ["hearth","airlock"]:
 			if p.kind=="hearth":local.z+=6.8
 			if absf(local.x)<2.15 and absf(local.z)<8.4 and absf(local.y)<2.3:
-				if local.z>1.8 and (local.z>4.1 or sight.dot(feet.direction_to(hab.entry(p.id)))<.15):continue
+				var threshold:float=1.65 if p.kind=="hearth" else 1.85
+				var on_sill:bool=absf(local.z-threshold)<.665 and absf(local.x)<1.4 and hab.state[p.id].inner>=.999
+				if not on_sill and local.z>1.8 and (local.z>4.1 or sight.dot(feet.direction_to(hab.entry(p.id)))<.15):continue
 				outside_lock=local.z< -1.85
 				_dock=p.id
 				break
@@ -872,14 +879,20 @@ func _survey()->void:
 			var control:Dictionary=hab.lock_control(_dock,feet)
 			prompt=(controls.hint("use")+"   " if control.enabled else "")+control.message
 			detail="Lock pressure   %.0f%%     ·     "%[hab.state[_dock].chamber/hab.LOCK_VOLUME*100.]+detail
-			if not control.get("exit_hint","").is_empty():
-				detail=prompt+"     ·     "+detail
-				prompt=control.exit_hint
+			if control.has("crossing"):
+				# A player may be following a marker on the other side of
+				# the wall. Show which way to walk before offering a reversal.
+				guiding_hatch=true
+				var step:String=_turn_hint(control.crossing.point-feet)
+				var pressure:float=hab.state[_dock].chamber/hab.LOCK_VOLUME*100.
+				detail="%s   ·   Lock %.0f%%"%[step,pressure]
+				if control.enabled:detail+="   ·   "+prompt
+				prompt=control.crossing.label
 			if control.get("ramp",false):
 				detail=_approach_bearing("Ramp",works.site_pin(_dock).pos)
 			elif control.get("approach",false):
 				detail=_approach_bearing("Airlock",hab.lock_center(_dock))
-			elif outside_lock and control.enabled:
+			elif outside_lock and control.enabled and not guiding_hatch:
 				# The ramp switch works even when the door is behind you.
 				var chamber:Vector3=hab.lock_center(_dock)
 				if sight.dot(feet.direction_to(chamber))<.7:

@@ -11,7 +11,7 @@ static func find_item(row:Dictionary)->String:
 static func summary(w:Node,row:Dictionary)->String:
 	var lines:=PackedStringArray()
 	if row.runs:
-		if row.transfer:lines.append("Bring to %03d    "%row.site+w.goods(row.transfer))
+		if row.transfer:lines.append("Bring %s to machine %03d"%[w.goods(row.transfer),row.site])
 		elif row.inputs:lines.append("Inputs already at machine %03d."%row.site)
 	match row.reason:
 		"stock":

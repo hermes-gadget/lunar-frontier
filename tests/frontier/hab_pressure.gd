@@ -34,6 +34,7 @@ func _initialize()->void:
 	check(h.state[1].outer>.95 and not h.breathable(centre),"outer opens")
 	var crossing:Dictionary=h.lock_control(1,against_outer)
 	check(not crossing.enabled and crossing.message=="Step through the hatch","Walk prompt only through an open hatch")
+	check(crossing.crossing.point.is_equal_approx(centre),"Outer threshold points to the airlock, never back to the apron")
 	for side in [-1.,1.]:
 		var side_view:Dictionary=h.lock_control(1,against_outer+Vector3.RIGHT*1.6*side)
 		check(side_view.get("ramp",false) and not side_view.enabled,"From beside the rail, guide the player around to the foot")
@@ -41,17 +42,26 @@ func _initialize()->void:
 	h.tick(8,{},[centre])
 	check(h.lock_control(1,centre).message=="Pressurise and enter" and h.lock_control(1,centre).enabled,"held door still offers the next action")
 	h.interact(1,centre)
+	check(not h.lock_control(1,centre).has("crossing"),"No walking direction while the door is closing")
 	for i in 40:
 		h.tick(.1,{},[centre])
 		check(not (h.state[1].inner>0 and h.state[1].outer>0),"no double-open")
 	check(h.state[1].inner>.95 and h.breathable(centre),"inner opens")
 	check(h.lock_control(1,centre).exit_hint.contains("cabin"),"leave the lock for the breathable room")
+	var inside:Dictionary=h.lock_control(1,centre).crossing
+	check(inside.point.z>centre.z+1.85 and inside.label=="Walk into the cabin","After cycling, aim beyond the inner hatch")
+	var doorway:=centre+Vector3.BACK*1.7
+	check(h.lock_control(1,doorway).crossing==inside,"Keep the destination while the boots straddle the threshold")
 	h.interact(1,h.inside(1))
+	check(h.lock_control(1,doorway).crossing.point.is_equal_approx(centre),"Leaving the cabin, walk to the airlock control")
 	check(h.lock_control(1,centre+Vector3.BACK*2.05).message!="Step through the hatch" or h.state[1].inner>=.999,"No false entry on the cabin side")
 	h.tick(1)
 	h.interact(1,centre)
 	for i in 40:h.tick(.1,{},[centre])
 	check(h.state[1].outer>.95 and not h.breathable(centre),"exit")
+	var exit_path:Dictionary=h.lock_control(1,centre).crossing
+	check(exit_path.point.z<centre.z-1.85 and exit_path.label=="Walk onto the ramp","Egress points outside after recovery")
+	check(h.lock_control(1,against_outer).crossing==exit_path,"Walking out never points back to the airlock")
 	check(is_equal_approx(h.state[1].reserve+h.zones[1].air+h.state[1].chamber,300.),"closed gas cycle")
 	var port:Vector3=h.snap("corridor",home+Vector3.BACK*6)
 	var pipe:={"id":2,"kind":"corridor","pos":port}

@@ -72,6 +72,10 @@ func dawn()->bool:
 
 func exercise():
 	if not await join_campaign():finish();return
+	# Joining a fresh campaign can reach Hearth, but it cannot supply the
+	# commissioned yard that this continuation must actually discharge.
+	for kind in ["digger","press","depot","purifier","electrolyser","battery"]:
+		if not verify(w.works.nearest(kind,w.actor.position)>0,"Supply the Waterworks checkpoint, seed 115810 · missing "+kind):finish();return
 	rig()
 	if "--resume-dawn" not in OS.get_cmdline_user_args() and not await enter_shadow():
 		await close_leg(false);return

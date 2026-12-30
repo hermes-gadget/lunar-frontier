@@ -103,6 +103,8 @@ func photo(label:String,at:Vector3,focus:Vector3)->void:
 	RenderingServer.render_loop_enabled=false
 
 func run_shift():
+	var workshop:=[{}, {}, {}]
+	var expected:=["OperateInez","Inspect","OperateNoor"]
 	for t in 1490:
 		h.tick(.1,{1:true,4:true},crew.positions())
 		crew.step(.1)
@@ -115,6 +117,10 @@ func run_shift():
 				closest=minf(closest,positions[i].distance_to(positions[j]))
 			if p.route.is_empty() and p.post.has("role"):
 				visits[i][p.post.role]=p.room
+				# All three work cycles request operation at 6–8 s. Sam
+				# reads the wrist unit here. Exclude meal and rest checks.
+				if p.room==3 and p.post.role=="work" and p.post.get("station")==3 and p.post.get("action")=="operate" and p.elapsed>=6. and p.elapsed<8.:
+					workshop[i][String(crew.models[i].player.current_animation)]=true
 				if p.room==3 and p.post.role=="work" and p.elapsed>3.:
 					var mark:=h.turn(p.pos-home,-1)
 					await photo(["01-inez","02-sam","03-noor"][i],mark+Vector3(-1.84 if i==0 else 1.84,1.56,1.32),mark+Vector3.UP*1.26)
@@ -134,7 +140,8 @@ func run_shift():
 		check(visits[i].get("meal")==2,"Specialist visited the galley "+str(i))
 		check(visits[i].get("rest")==2,"Specialist reached berth "+str(i))
 		check(visits[i].get("desk")==2,"Specialist found their desk "+str(i))
-		check(poses[i].has("Operate"+crew.NAMES[i]),"Uses own gesture at work "+str(i))
+		check(workshop[i].size()==1 and workshop[i].has(expected[i]),
+			"%s workshop expected %s, observed %s"%[crew.NAMES[i],expected[i],workshop[i].keys()])
 		check(poses[i].has("Seated") and poses[i].has("Walk"),"Walk and seated poses "+str(i))
 	check(closest>=.68,"Maintain safe passing distance")
 

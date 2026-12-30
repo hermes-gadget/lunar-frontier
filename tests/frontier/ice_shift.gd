@@ -68,6 +68,7 @@ func prove()->bool:
 
 func exercise():
 	await cold()
+	if not verify(shell.menu.latest!="","Supply a Water and Air save at the ice seam, seed 798855"):finish();return
 	await tap(KEY_ENTER)
 	if not await settle():finish();return
 	w=shell.world

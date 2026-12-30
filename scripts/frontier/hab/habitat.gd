@@ -627,6 +627,22 @@ func _lock_request(id:int,feet:Vector3)->Dictionary:
 	if manual:text="Hand crank · "+text
 	return {"message":text,"target":direction,"egress":egress,"manual":manual}
 
+# Guide a crossing from the side that began this cycle. The destination
+# sits just past the open door. A farther point can lead a sideways pilot
+# into the jamb, particularly at the narrow exit onto the ramp.
+func _crossing(id:int,inner:bool)->Dictionary:
+	var p:Dictionary=pieces[id]
+	var centre:=lock_center(id)
+	var entering:bool=state[id].get("entered_from_inside",false)==inner
+	if entering:return {"point":centre,"label":"Walk into the airlock"}
+	var reach:=2.7 if p.kind=="hearth" else 2.9
+	var point:Vector3=centre+turn(Vector3.BACK*reach*(1. if inner else -1.),p.yaw)
+	var label:="Walk onto the ramp" if p.kind=="hearth" else "Walk outside"
+	if inner:
+		label="Walk into the cabin"
+		if owners.get(id,0)<0:label="Stay suited · hall in vacuum" if _vacuum_crossing(id) else "Walk into the hall"
+	return {"point":point,"label":label}
+
 # A lock keeps its target while the open door is held for an occupant.
 # Only an unfinished cycle should mask the next available command.
 func lock_control(id:int,feet:Vector3)->Dictionary:
@@ -653,7 +669,7 @@ func lock_control(id:int,feet:Vector3)->Dictionary:
 		if (dz<0 and s.target==1 and s.outer>.001) or (dz>0 and s.target==-1 and s.inner>.001):
 			note="Step clear of the hatch"
 		elif note.is_empty() and (s.outer if dz<0 else s.inner)>=.999:
-			note="Step through the hatch"
+			return {"message":"Step through the hatch","enabled":false,"crossing":_crossing(id,dz>0.)}
 	elif dz< -1.85 and s.outer>=.999 and p.kind=="hearth":
 		if s.get("entered_from_inside",false):return {"message":"Outer hatch open","enabled":false}
 		return {"message":"Walk into the lock","enabled":false,"approach":true}
@@ -668,7 +684,9 @@ func lock_control(id:int,feet:Vector3)->Dictionary:
 			if owners.get(id,0)<0:
 				exit_hint="Stay suited · hall in vacuum" if _vacuum_crossing(id) else "Inner hatch open · walk into the hall"
 		elif s.outer>=.999 and s.get("entered_from_inside",false):exit_hint="Outer hatch open · walk outside"
-	return {"message":request.message,"enabled":request.target!=0,"exit_hint":exit_hint}
+	var control:={"message":request.message,"enabled":request.target!=0,"exit_hint":exit_hint}
+	if exit_hint!="":control.crossing=_crossing(id,s.inner>=.999)
+	return control
 
 func hint(id:int,feet:Vector3)->String:
 	_update()

@@ -944,6 +944,7 @@ func _draw()->void:
 	# The bound field offer already passed the valve's reach and sight test.
 	# Keep the pressure dial clear without dismissing either tracked target.
 	var valve:bool=w.survival.station!=0 or exposure.valve_target(w)
+	var crossing:bool=navigating and w.guiding_hatch
 	var focus:=_survey_focus() if navigating else {}
 	var pin:Dictionary=w.pilot.pin if w.pilot.pin.has("pos") else {}
 	if navigating and pin:pin=w.works.walk_pin(pin,w.actor.position)
@@ -1070,7 +1071,7 @@ func _draw()->void:
 	if duration>0. and urgent and not repeated:
 		_prompt(headline,sub,warn,92.,true,valve)
 	if navigating:
-		if not valve:_bearings(focus,pin,shared)
+		if not valve and not crossing:_bearings(focus,pin,shared)
 		elif duration>0. and _scan_notice and _scan_had_focus:
 			# A fresh recipe scan needs immediate feedback even with the
 			# valve under the reticle. Keep the dial and its action clear.
@@ -1083,7 +1084,7 @@ func _draw()->void:
 		_prompt(w.controls.hint("jump")+"   Cross conveyor","Face straight across the low span and jump",ok,92.,true)
 	if not w.freight.riding and not advancing:
 		if w.work.tool=="":
-			if navigating and not valve:_markers(focus,pin,shared)
+			if navigating and not valve and not crossing:_markers(focus,pin,shared)
 			draw_circle(center,4.5,INK)
 			draw_circle(center,2.3,PAPER)
 		else:

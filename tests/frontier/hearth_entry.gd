@@ -150,6 +150,34 @@ func _empty_suit(home:int)->void:
 	w.pilot.pin=prior
 	route.update(w,true)
 
+func _hatch_look(id:int)->void:
+	var v=w.visor
+	var before:float=w.actor.yaw
+	var target:Dictionary=w.hab.lock_control(id,w.actor.position).get("crossing",{})
+	if not verify(target.get("label","")=="Walk into the cabin","An open inner hatch names the cabin"):return
+	var old:Dictionary=w.focus
+	var pin:Dictionary=w.pilot.pin.duplicate(true)
+	var reading:={"id":"outside-rock","kind":"sample","item":"ore","pos":w.actor.position+Vector3.RIGHT*95.}
+	w.focus=reading.duplicate()
+	var capture_text:bool=v.capturing
+	v.capturing=true
+	for side in [1.,-1.,0.]:
+		var mouse:=InputEventMouseMotion.new()
+		mouse.relative=Vector2((w.actor.yaw-(before+side*PI*.5))/w.controls.mouse_gain,0)
+		mouse.screen_relative=mouse.relative
+		event(mouse)
+		await wait(15)
+		v.queue_redraw()
+		await process_frame
+		await process_frame
+		var turn:="Turn right" if side>0. else "Turn left" if side<0. else "Ahead"
+		verify(w.guiding_hatch and w.prompt==target.label and turn in w.detail,"Direction to cabin · "+turn+" / "+w.detail)
+		verify(w.pilot.pin==pin and w.focus==reading,"Both remote targets survive the crossing cue")
+		for text in v.cap_texts:verify(not "Sample" in text.s,"No unrelated lead through the cabin wall")
+		await capture("door-"+turn.to_lower().replace(" ","-"))
+	v.capturing=capture_text
+	w.focus=old
+
 func exercise():
 	await cold()
 	if "--retained" in OS.get_cmdline_user_args():
@@ -229,6 +257,7 @@ func exercise():
 	verify(w.hab.state[id].inner>.98 and w.hab.breathable(w.actor.position),"Pressurised inner doorway")
 	_entry_order("In the airlock")
 	verify(not w.actor.comfortable and w.career.era==0,"Suit stays on in lock")
+	if "--retained" not in OS.get_cmdline_user_args():await _hatch_look(id)
 	w.survival.protected_home=true
 	w.career.review(w)
 	verify(w.career.era==0,"A proven cabin still requires an actual visit")
@@ -238,6 +267,7 @@ func exercise():
 	key(KEY_W,false)
 	await wait(120)
 	verify(w.hab.zone_at(w.actor.position)==id and w.actor.comfortable,"Stow in actual cabin")
+	verify(not w.guiding_hatch,"Restore ordinary navigation once clear of the doorway")
 	verify(w.works.walk_pin(pin,w.actor.position).is_empty() and w.works.walk_pin(pin,far)==pin,"Pin is quiet inside and available when leaving")
 	await capture("ramp-cabin")
 	_entry_order("Inside the cabin")
