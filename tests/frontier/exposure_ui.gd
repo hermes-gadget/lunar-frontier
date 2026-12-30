@@ -140,7 +140,17 @@ func oxygen()->void:
 	verify("01:56 short on foot" in w.return_walk.detail(w),"Equipment explains the same deficit")
 	w.book.open("reference")
 	await frame()
-	check_strip(w.book,"Walking deficit")
+	# A headless display need not have a physical game window at startup.
+	# Measure the live book at supported sizes before testing letter height.
+	for size in [Vector2i(960,540),Vector2i(1920,1080)]:
+		root.size=size
+		for scale in [1.,1.25]:
+			for canvas in [w.book,v]:canvas.interface_scale=scale
+			await wait(3)
+			var measured:=await frame()
+			verify("01:56 short on foot" in measured and "1.05 km" in measured,"Preserve the full warning on the page")
+			check_strip(w.book,"Walking deficit %s × %.2f"%[size,scale])
+	for canvas in [w.book,v]:canvas.interface_scale=1.
 	w.book.close()
 	p.sprinting=true
 	warning=await frame()
