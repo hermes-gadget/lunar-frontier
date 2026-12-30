@@ -56,6 +56,7 @@ func _suit(w:Node)->Dictionary:
 	var route=w.return_walk
 	var heat:bool=not w.freight.riding and w.survival._heat_delay>0.
 	var margin:bool=route.safe and route.urgent and not w.freight.riding
+	var spare:int=route.walk_margin(w) if margin else 0
 	var fraction:float=p.oxygen_fraction()
 	var low:bool=not w.survival.station and (fraction<=.30 or margin)
 	if not low and not heat:return {}
@@ -68,7 +69,7 @@ func _suit(w:Node)->Dictionary:
 			if fraction<=.05:title="O₂ critical"
 			elif fraction<=.15:title="Oxygen %d%%"%ceili(fraction*100.)
 			elif fraction<=.30:title="Low oxygen"
-			else:title="Low return margin"
+			else:title="Tank" if spare<0 else "Turn back"
 			if w.freight.riding:title="Tank %d%%   ·   Riding"%p.oxygen_percent()
 			title+="  "+ReturnWalk.duration(ReturnWalk.reserve_seconds(w))
 		# The life panel checks the actual hose reach, ray and valve state.
@@ -81,10 +82,21 @@ func _suit(w:Node)->Dictionary:
 		elif valve_target(w):
 			# The full visor already shows the bound action below the gauge.
 			action="Connect suit" if b.visible or w.map.visible or w.wheel.visible or w.visor.minimal else ""
-		elif p.reserve_fits() and (fraction<=.15 or margin or not route.safe):action="Release reserve in Pack → Equipment"
-		elif margin and p.emergency:action="Return now   ·   Save the reserve"
+		elif p.reserve_fits() and (fraction<=.15 or margin or not route.safe):
+			if spare<0 and not empty:title=ReturnWalk.duration(-spare)+" short on foot"
+			action="Release reserve in Pack → Equipment"
+		elif margin and p.emergency:
+			if spare<0:
+				title=ReturnWalk.duration(-spare)+" short on foot"
+				action="Return by transport   ·   Save reserve"
+			else:action="Return now   ·   Save the reserve"
 		elif route.safe:
 			action="Reach the valve" if route.valve else "Reach the airlock"
+			if margin and not empty:
+				if spare<0:
+					action=ReturnWalk.duration(-spare)+" short on foot   ·   "+("Valve" if route.valve else "Airlock")
+				elif p.sprinting:
+					action="Walk to the valve" if route.valve else "Walk to the airlock"
 			var delta:Vector3=route.point-w.actor.position
 			if empty and route.seconds>ceili(p.health/w.survival.SUFFOCATION):
 				action="%d s left   ·   %s ~%d s"%[ceili(p.health/w.survival.SUFFOCATION),"Valve" if route.valve else "Airlock",route.seconds]

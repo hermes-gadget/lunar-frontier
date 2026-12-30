@@ -23,6 +23,11 @@ static func reserve_seconds(w:Node)->int:
 static func walking_seconds(w:Node)->int:
 	return w.pilot.air_seconds(w.career.has("life"),false,true)
 
+func walk_margin(w:Node)->int:
+	# Compare both sides at walking pace. Starting a sprint halves the
+	# live tank clock, but cannot instantly remove gas from the tank.
+	return walking_seconds(w)-seconds
+
 static func duration(time:int)->String:
 	return "%02d:%02d"%[time/60,time%60]
 
@@ -82,8 +87,7 @@ func update(w:Node,force:=false)->void:
 		valve=true
 		safe=true
 		manual=not m.powered
-	var remaining:=walking_seconds(w)
-	urgent=not w.actor.comfortable and not w.unlimited and (remaining<=seconds+MARGIN if safe else w.pilot.oxygen_fraction()<=.30)
+	urgent=not w.actor.comfortable and not w.unlimited and (walk_margin(w)<=MARGIN if safe else w.pilot.oxygen_fraction()<=.30)
 
 func summary()->String:
 	if safe:return "%s   /   %s walk   ·   %.0f m"%[name,duration(seconds),distance]
@@ -96,7 +100,13 @@ func detail(w:Node)->String:
 		if valve:result+="\nHand crank required." if manual else "\nValve powered."
 		else:result+="\nCycle the airlock by hand." if manual else "\nAirlock powered."
 		result+=" Allow extra time for slopes, caves and detours."
-		if urgent:
+		var spare:=walk_margin(w)
+		if spare<0:
+			result+="\n\n"+duration(-spare)+" short on foot. Sprinting uses twice as much air per second."
+			if w.pilot.reserve_fits():result+=" Release the reserve in Equipment and check again."
+			elif w.pilot.emergency:result+=" Return by transport or use the reserve when it fits."
+			else:result+=" Find transport or a closer refill."
+		elif urgent:
 			if w.pilot.reserve_fits():result+="\n\nLow margin. Release the reserve in Equipment or arrange transport."
 			elif w.pilot.emergency:result+="\n\nReturn now or take a ride. Save the cartridge until its full charge fits."
 			else:result+="\n\nLow margin. Return now or arrange transport."

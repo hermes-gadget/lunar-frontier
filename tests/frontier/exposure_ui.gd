@@ -129,6 +129,36 @@ func oxygen()->void:
 	var warning:=await frame()
 	verify("Reach the valve" in warning,"Bad return margin before the percentage alarm")
 	verify("090°" in warning and "400 m" in warning,"Distant refill has a compass bearing and distance on the urgent strip")
+	# Paid ice-mine return. A tank with 05:20 remaining cannot cover a
+	# 07:16 walk. The shortfall must stay legible when the tank clock halves.
+	w.return_walk.point=w.actor.position+Vector3.RIGHT*1050.
+	w.return_walk.seconds=436
+	p.reserve=320.
+	warning=await frame()
+	verify("05:20" in warning and "01:56 short on foot" in warning and "Reach the valve" not in warning,"Warn about the shortfall rather than promising a walk "+warning)
+	verify("Valve" in warning and "090°" in warning and "1.05 km" in warning,"Keep the bearing beside the shortage")
+	verify("01:56 short on foot" in w.return_walk.detail(w),"Equipment explains the same deficit")
+	w.book.open("reference")
+	await frame()
+	check_strip(w.book,"Walking deficit")
+	w.book.close()
+	p.sprinting=true
+	warning=await frame()
+	verify("02:40" in warning and "01:56 short on foot" in warning,"Sprinting changes the active tank clock, not the available walking range")
+	p.reserve=460.
+	warning=await frame()
+	verify("Walk to the valve" in warning and "short on foot" not in warning,"Give a walking instruction when the trip is still possible")
+	p.sprinting=false
+	p.reserve=320.
+	w.return_walk.valve=false
+	warning=await frame()
+	verify("01:56 short on foot" in warning and "Airlock" in warning,"The same rule covers a distant airlock")
+	w.return_walk.valve=true
+	p.emergency=true
+	warning=await frame()
+	verify("01:56 short on foot" in warning and "Release reserve" in warning and p.reserve==320.,"Offer the fitted cartridge without spending it")
+	p.emergency=false
+	w.return_walk.point=w.actor.position+Vector3.RIGHT*400.
 	p.health=5.
 	p.reserve=0.
 	w.return_walk.seconds=10
