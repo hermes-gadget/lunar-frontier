@@ -145,16 +145,19 @@ func transport_option()->void:
 	p.reserve=320.
 	p.sprinting=true
 	var cab:Dictionary=alarm.read(w)
-	verify("01:56 short on foot" in cab.action and "Kestrel" in cab.action and "270°" in cab.action and "210 m" in cab.action,"Aim at a closer usable truck when walking back would run out of air")
+	verify("Valve walk short by 01:56   /   Kestrel" in cab.action and "Kestrel" in cab.action and "270°" in cab.action and "210 m" in cab.action,"Aim at a closer usable truck when walking back would run out of air")
 	verify(alarm.return_needle(cab,0.).is_equal_approx(Vector2.LEFT),"The warning needle follows the vehicle")
 	for scale in [1.,1.25]:
 		v.interface_scale=scale
 		var text:=await frame()
-		verify("Kestrel" in text and "01:56 short on foot" in text and "02:40" in text,"Sprinting changes the clock but retains the walking deficit")
+		verify("Kestrel" in text and "Valve walk short by 01:56" in text and "02:40" in text,"Sprinting changes the clock but retains the walking deficit")
 		for i in v._windows.size():
 			var box:Rect2=v._windows[i]
 			verify(Rect2(Vector2.ZERO,v.span).encloses(box),"Transport bearing is inside the viewport")
 			for j in i:verify(not box.intersects(v._windows[j]),"Transport option clears the other instruments")
+	w.return_walk.valve=false
+	verify("Airlock walk short by 01:56   /   Kestrel" in alarm.read(w).action,"Name the airlock before offering a reachable cab")
+	w.return_walk.valve=true
 	p.emergency=true
 	verify("Release reserve" in alarm.read(w).action,"An available reserve still comes first")
 	p.emergency=false

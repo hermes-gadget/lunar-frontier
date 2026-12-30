@@ -111,10 +111,11 @@ func _suit(w:Node)->Dictionary:
 					var place:="Valve" if route.valve else "Airlock"
 					var cab:=_transport(w)
 					if cab!=Vector3.ZERO:
-						place="Kestrel"
+						action=place+" walk short by "+ReturnWalk.duration(-spare)+"   /   Kestrel"
 						delta=cab
-						if delta.length()<=12.:place+=" "+Sounding.distance(delta.length())
-					action=ReturnWalk.duration(-spare)+" short on foot   ·   "+place
+						if delta.length()<=12.:action+=" "+Sounding.distance(delta.length())
+					else:
+						action=ReturnWalk.duration(-spare)+" short on foot   ·   "+place
 				elif p.sprinting:
 					action="Walk to the valve" if route.valve else "Walk to the airlock"
 			if empty and route.seconds>ceili(p.health/w.survival.SUFFOCATION):
