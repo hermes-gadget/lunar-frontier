@@ -242,6 +242,17 @@ func full_pack()->bool:
 	await tap(KEY_ESCAPE)
 	return true
 
+func _control_symbols()->void:
+	var transit:FontFile=preload("res://assets/identity/transit.ttf")
+	for face:FontFile in [transit,preload("res://assets/identity/apogee.ttf"),preload("res://assets/identity/meridian.ttf")]:
+		# Inspect the actual font instead of letting the desktop silently
+		# substitute its own arrows on the test machine.
+		var supported:=face.get_supported_chars()
+		for mark in "←↑→↓↔·×°±−–…":
+			verify(mark in supported,face.get_font_name()+" includes "+mark)
+	for face:Font in [w.book.typeface,w.book.strong]:
+		verify(transit in face.fallbacks,"Body text and keycaps include the local control symbols")
+
 func exercise():
 	await cold()
 	seed(48211)
@@ -249,6 +260,7 @@ func exercise():
 		finish()
 		return
 	w=shell.world
+	_control_symbols()
 	if not await menu_checks():
 		await close_leg(false)
 		return

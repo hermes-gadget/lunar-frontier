@@ -27,16 +27,24 @@ var units := 1.
 var capturing:=false
 var cap_texts:Array=[]
 var tight := false
-var typeface := ThemeDB.fallback_font
-var strong := FontVariation.new()
+var typeface := _body_font()
+var strong := _body_font(.52)
 var _gradients := {}
+
+
+# A portable install may lack a system font for the arrows on the keycaps.
+# Give body text and bold controls a local fallback without changing the theme.
+static func _body_font(weight := 0.) -> FontVariation:
+	var face := FontVariation.new()
+	face.base_font = ThemeDB.fallback_font
+	face.variation_embolden = weight
+	face.fallbacks = [SMALL]
+	return face
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	strong.base_font = typeface
-	strong.variation_embolden = .52
 	resized.connect(queue_redraw)
 
 

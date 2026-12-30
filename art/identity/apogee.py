@@ -14,6 +14,8 @@ from shapely.ops import unary_union
 from shapely.affinity import scale, translate
 from shapely.geometry.polygon import orient
 
+from instruments import instruments
+
 OUT = Path(__file__).resolve().parents[2]/"assets/identity/apogee.ttf"
 GLYPHS = {}
 
@@ -206,15 +208,23 @@ def main():
     marks()
     font = FontBuilder(1000, isTTF=True)
     chars = ascii_uppercase + ascii_lowercase + digits + '-+×.,:!?()/\'°%·'
+    extra = {ch:mark for ch,mark in instruments(108, 274).items() if ch not in chars}
+    GLYPHS.update(extra)
+    chars += ''.join(extra)
     def name(c):
         return f'u{ord(c):04X}'
     lookup = {ord(c):name(c) for c in chars}
     lookup[32] = 'space'
     order = ['.notdef','space']+[name(c) for c in chars]
+    lookup[0x00A0] = 'space'
+    lookup[0x2009] = 'thinspace'
+    order.append('thinspace')
     font.setupGlyphOrder(order)
     font.setupCharacterMap(lookup)
     outlines = {k:TTGlyphPen(None).glyph() for k in ['.notdef','space']}
     metrics = {k:(227,0) for k in outlines}
+    outlines['thinspace'] = TTGlyphPen(None).glyph()
+    metrics['thinspace'] = (166,0)
     for c in chars:
         geo = scale(GLYPHS[c],1.03,1,origin=(0,0)).simplify(.65, preserve_topology=True)
         x0,_,x1,_ = geo.bounds

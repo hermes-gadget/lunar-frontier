@@ -13,6 +13,8 @@ from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
+from instruments import instruments
+
 OUT = Path(__file__).resolve().parents[2]/'assets/identity'
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -182,19 +184,24 @@ def glyph(ch, thick):
 def create(face, weight, track, squeeze):
     font = FontBuilder(1000,isTTF=True)
     alphabet = ascii_uppercase+digits+'.:-+/%'
+    extra = {ch:mark for ch,mark in instruments(weight, 334).items() if ch not in alphabet}
+    alphabet += ''.join(extra)
     lookup = {ord(c):f'u{ord(c):04X}' for c in alphabet}
     lookup.update({ord(c.lower()):lookup[ord(c)] for c in ascii_uppercase})
     lookup[32]='space'
     order = ['.notdef','space']+[lookup[ord(c)] for c in alphabet]
+    lookup[0x00A0] = 'space'
+    lookup[0x2009] = 'thinspace'
+    order.append('thinspace')
     font.setupGlyphOrder(order)
     font.setupCharacterMap(lookup)
     outlines, metrics = {}, {}
     for name in order:
         pen = TTGlyphPen(None)
-        metric = (329,0)
-        if name != 'space':
-            ch = chr(int(name[1:],16)) if name.startswith('u') else '?'
-            geo = glyph(ch, weight)
+        metric = (166 if name=='thinspace' else 329,0)
+        if name not in ('space', 'thinspace'):
+            ch = chr(int(name[1:],16)) if name.startswith('u') else '.notdef'
+            geo = extra[ch].simplify(.3) if ch in extra else glyph(ch, weight)
             x0,_,x1,_ = geo.bounds
             w = round((x1-x0)*squeeze)
             mono = 654*squeeze if ch in digits else 0.
