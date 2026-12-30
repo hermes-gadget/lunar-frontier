@@ -80,6 +80,27 @@ func backup_shift()->void:
 	regulator.charge=real_charge
 	w.fast=0
 
+func simultaneous_cuts()->void:
+	var old:Dictionary=w._advance_power
+	w._advance_power={901:false,902:false,903:false}
+	w.reset_warnings()
+	for id:int in w._advance_power:
+		verify(w.net.add(id,"press",w.actor.position+Vector3.RIGHT*(300.+id%10*12.),0.),"Add a remote test load")
+		w.net.machines[id].bus=902 if id==903 else 901
+		w.net.machines[id].powered=false
+	var first:String=w._shift_power()
+	verify("Power lost at 901 +1" in first and w.shift_warnings()=="901, 902","Group the first circuit losing two machines in one tick")
+	verify("Power lost at 903" in w._shift_power(),"Do not acknowledge a second circuit on the first warning")
+	verify(w._shift_power().is_empty(),"Flicker on an acknowledged circuit stays grouped")
+	w.net.machines[902].pos=w.actor.position
+	w._age_remote_cuts()
+	verify("Power lost at 902" in w._shift_power(),"Approaching one load brings its alert back")
+	w.reset_warnings()
+	verify("Power lost at 902" in w._shift_power() and w.shift_warnings().is_empty(),"Local loss wins without silencing an unreported distant alarm")
+	for id:int in w._advance_power:w.net.remove(id)
+	w._advance_power=old
+	w.reset_warnings()
+
 func prove()->bool:
 	w.actor.warp(Vector3(0.,.1,-24.),0.,0.)
 	await wait(30)
@@ -124,6 +145,7 @@ func prove()->bool:
 	await wait(185)
 	verify(w.hab.inspect(home).commissioned and w.hab.breathable(H01.pos),"Can recover from power failure")
 	backup_shift()
+	simultaneous_cuts()
 	var stored:float=w.hab.state[home].charge
 	if not await recover_home():return false
 	verify(w.commission.flight_kj==stored and stored<3600.,"Only remaining charge follows the recovered regulator")

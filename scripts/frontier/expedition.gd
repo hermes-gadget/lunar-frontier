@@ -1256,6 +1256,10 @@ func reset_warnings()->void:
 	_remote_cuts.clear()
 
 func _shift_power()->String:
+	# A single ridge can darken several machines in the same dispatch.
+	# Announce the affected group once. Keep each load's own recovery timer.
+	var grid_id:=0
+	var remote:Array[int]=[]
 	for id in _advance_power:
 		if works.power(id):continue
 		# A planned stop is not a network outage. A manual disconnect or
@@ -1265,12 +1269,19 @@ func _shift_power()->String:
 		if not backup.get("power",false):
 			if _remote_load(id):
 				if _remote_cuts.has(id):continue
-				_remote_cuts[id]=elapsed
+				var grid:int=net.machines[id].bus
+				if not remote.is_empty() and (grid<=0 or grid!=grid_id):continue
+				grid_id=grid
+				remote.append(id)
+				continue
+			# A local loss takes priority over distant machinery.
 			return net.grid.interruption(net,id)
 		var draw:float=net.machines[id].demand
 		if _advance_power[id] and backup.charge<120.*draw:
 			return "Air supply %03d   ·   Under 2 min of backup power"%id
-	return ""
+	if remote.is_empty():return ""
+	for id in remote:_remote_cuts[id]=elapsed
+	return net.grid.interruption(net,remote[0],remote.size()-1)
 
 func _halt(detail_text:String)->void:
 	if not fast:return

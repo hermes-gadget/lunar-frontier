@@ -769,10 +769,11 @@ func recovery(net:RefCounted,bus:Dictionary,carried:int=-1)->Dictionary:
 	return d
 
 
-func interruption(net:RefCounted,id:int)->String:
+func interruption(net:RefCounted,id:int,others:=0)->String:
 	var m:Dictionary=net.machines.get(id,{})
 	var bus:Dictionary=networks.get(m.get("bus",0),{})
-	var label:="Power lost at %03d   ·   "%id
+	var group:=" +%d"%others if others>0 else ""
+	var label:="Power lost at %03d%s   ·   "%[id,group]
 	if m.get("tripped",false):return label+"Cool below 45 °C"
 	if id not in bus.get("shed",[]):return label+"Check Service"
 	return label+recovery(net,bus).action
