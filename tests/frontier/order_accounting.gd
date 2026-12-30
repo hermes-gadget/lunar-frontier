@@ -200,6 +200,8 @@ func collection()->void:
 	w.works.stock.cases={"motor":1}
 	b.open("plan",{"design":"kestrel","n":1})
 	await painted()
+	verify(b.current().details.goals=={"motor":2,"chassis":1,"traction":1},"Planner loaded the real Kestrel bill")
+	verify(not text_line("2 of 4 ready to build").is_empty(),"Bill counts only stock the builder can draw")
 	verify(b.current().details.pickups=={"motor":1,"chassis":1},"Only loose finished parts require collection")
 	verify(not text_line("Finished parts to collect   ·   2").is_empty(),"Bill explains why the rover is not buildable yet")
 	var find:=b.areas.filter(func(area):return area.id=="bill_find/chassis")
@@ -234,6 +236,10 @@ func exercise()->void:
 	root.size=Vector2i(960,540)
 	RenderingServer.render_loop_enabled=true
 	root.add_child(w)
+	# Use the real vehicle bill without creating a live rover or route.
+	var fleet:=preload("res://scripts/frontier/play/freight.gd").new()
+	w.freight.cards=fleet.cards.duplicate(true)
+	fleet.free()
 	w.works.setup(w)
 	w.controls.configure()
 	w.ops.w=w

@@ -36,9 +36,17 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 	else:D.Marks.draw(b,"packing" if "packing" in info else "plan",box.grow(-17.),D.NOTE)
 	var at:=p+Vector2(size+30.,0)
 	var width:=r.end.x-at.x
+	var covered:=need-make
 	var forecast:="%d of %d covered by forecast"%[need-make,need] if need else "No materials requested"
+	# A kit can be fully produced while the builder still cannot draw
+	# its components. Show the builder's count in this case.
+	if "design" in info and need and not make and not plan.unavailable:
+		covered=0
+		for item in e.details.goals:
+			covered+=mini(local.immediate.get(item,0),e.details.goals[item])
+		forecast="%d of %d ready to build"%[covered,need]
 	D.fit(b,at+Vector2(0,size*.2),forecast,27,width,D.INK,D.TITLE)
-	if need:F.band(b,Rect2(at+Vector2(0,size*.446),Vector2(width,11.)),float(need-make)/need,D.STEEL,mini(need,24))
+	if need:F.band(b,Rect2(at+Vector2(0,size*.446),Vector2(width,11.)),float(covered)/need,D.STEEL,mini(need,24))
 	var summary:="%d processes    /    %d runs"%[plan.runs.size(),w.net.total(plan.runs)]
 	if plan.unavailable:summary="Some materials have no usable method in this plan."
 	elif not make and e.details.pickups:summary="Finished parts to collect   ·   %d"%w.net.total(e.details.pickups)
@@ -101,7 +109,12 @@ static func _bill(b,r:Rect2,e:Dictionary)->void:
 		var icon:=minf(47.,height-7.)
 		Art.specimen(b,k,at+Vector2.RIGHT*icon*.5,icon)
 		var name_at:=at+Vector2.RIGHT*(icon+10.)
-		D.fit(b,name_at,w.item(k),22,name_end-name_at.x,D.INK)
+		var name_width:=name_end-name_at.x
+		var name:String=w.item(k)
+		var lines:PackedStringArray=b.wrap_text(name,19,name_width)
+		if lines.size()==2 and height>=53.:
+			for row in 2:D.fit(b,name_at+Vector2.DOWN*(row*24.-12.),lines[row],19,name_width,D.INK)
+		else:D.fit(b,name_at,name,22,name_width,D.INK)
 		var mass:="%.1f kg"%kg if kg<10000. else "%.2f t"%(kg/1000.)
 		var counts:=[share.free,share.arriving,share.pending,lack]
 		for j in headings.size():
