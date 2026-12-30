@@ -40,6 +40,11 @@ func _initialize() -> void:
 		problem("Expected a runtime asset inventory and output file for notices")
 		quit(2)
 		return
+	if not FileAccess.file_exists("res://project.binary"):
+		problem("Expected a packed project")
+	for path in ["res://project.godot", "res://tools/package.py", "res://tests/residency/industry_maps.gd"]:
+		if FileAccess.file_exists(path):
+			problem("Source checkout visible during pack audit: "+path)
 	for folder in DirAccess.get_directories_at("res://"):
 		if folder not in ["assets","scenes","scripts","shaders",".godot"]:
 			problem("Unwanted top-level directory "+folder)

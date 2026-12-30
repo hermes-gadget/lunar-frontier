@@ -69,13 +69,34 @@ def renderer():
         yield
 
 
+def check_pack(options, output):
+    # tools/lf sets --path to the checkout. A missing file in the PCK can
+    # then resolve from disk, including a deliberately excluded editor hook.
+    binary = shutil.which(os.environ.get("GODOT") or "godot")
+    if not binary:
+        raise SystemExit("Godot is required to check the desktop pack")
+    with tempfile.TemporaryDirectory(prefix="lf-pck-") as temp:
+        root = Path(temp)
+        project = root / "empty"
+        project.mkdir()
+        env = os.environ.copy()
+        for key, name in (("XDG_DATA_HOME", "data"), ("XDG_CONFIG_HOME", "config"), ("XDG_CACHE_HOME", "cache")):
+            (root / name).mkdir()
+            env[key] = str(root / name)
+        return subprocess.call([Path(binary).absolute(), "--path", project, "--headless", *options],
+                               cwd=project, env=env, stdout=output, stderr=subprocess.STDOUT)
+
+
 def engine(log, *options):
     print("Godot", *options, flush=True)
     with log.open("w", encoding="utf-8") as output, renderer():
-        rc = subprocess.call([ENGINE, "--headless", *options], cwd=ROOT, stdout=output, stderr=subprocess.STDOUT)
+        if "--main-pack" in options:
+            rc = check_pack(options, output)
+        else:
+            rc = subprocess.call([ENGINE, "--headless", *options], cwd=ROOT, stdout=output, stderr=subprocess.STDOUT)
     data = log.read_text(encoding="utf-8", errors="replace")
     if rc or FATAL.search(data):
-        print("\n".join(line for line in data.splitlines() if FATAL.match(line))[:2400])
+        print("\n".join(line for line in data.splitlines() if FATAL.match(line) or line.startswith("FAIL  "))[:2400])
         raise SystemExit(f"Godot failed ({rc}), see {log}")
     for line in data.splitlines():
         if line.startswith(("WARNING:", "Pack audit.")):
