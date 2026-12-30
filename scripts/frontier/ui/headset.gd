@@ -149,8 +149,11 @@ func _programme(name:String,guidance:int,advice:String)->Rect2:
 	else:
 		# Keep the badge alongside the first line when the task wraps.
 		Programme.patch(self,Rect2(p+Vector2(3,4),Vector2(75,75)),number-1,false)
-		if number<=9:title="%02d  /  %s"%[number,title]
-	clipped(p+Vector2(84,23),title.to_upper(),21,width-98.,tint,SMALL)
+		# The patch carries its own number. Drop the duplicate serial
+		# before sacrificing the end of a long programme name.
+		var heading:="%02d  /  %s"%[number,title.to_upper()]
+		if number<=9 and measure(heading,21,SMALL)<=width-98.:title=heading
+	Draft.fit(self,p+Vector2(84,23),title.to_upper(),21,width-98.,tint,SMALL)
 	var y:=56.
 	for line_text in lines:
 		clipped(p+Vector2(84,y),line_text,30,width-98.,CERAMIC,strong)

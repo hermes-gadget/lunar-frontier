@@ -25,10 +25,12 @@ static func report(w:Node)->Dictionary:
 	var vehicle:=_service(d)
 	var sets:={"terminal":0,"station":0,"hopper":0}
 	var live:={"terminal":0,"station":0,"hopper":0}
+	var offline:={}
 	for stop:Dictionary in d.stops.values():
 		if stop.kind not in sets:continue
 		sets[stop.kind]+=1
 		if w.works.power(stop.id):live[stop.kind]+=1
+		else:offline[stop.kind]=stop.id
 	var kind:="terminal"
 	for mode in sets:
 		if sets[mode]>sets[kind]:kind=mode
@@ -64,6 +66,11 @@ static func report(w:Node)->Dictionary:
 	elif entry.count:
 		title=d.cards[kind].name+"   /   "+powered
 		if entry.count<2:message="Build a second %s at least 48 m away. "%d.cards[kind].name
+		elif entry.count==2 and live[kind]==1 and d.trips==0:
+			# With exactly one possible pair we can identify the missing
+			# connection. Never pick an arbitrary route for a larger yard.
+			entry.focus_stop=offline[kind]
+			message="Power %s. "%d.label(entry.focus_stop)
 		elif live[kind]<2:message="Power both stops. "
 		else:message="Open the cargo origin and select New service. "
 		if road:
@@ -127,6 +134,10 @@ static func visit(b,aux:bool)->void:
 	else:
 		b.child("dispatch")
 		if not info.count:_select(b,"kitlist/terminal")
+		elif info.has("focus_stop"):
+			var id:int=info.focus_stop
+			if id in b.w.freight.transit.stops and not b.w.works.power(id):
+				_select(b,"stop/%d"%id)
 
 static func draw(b,r:Rect2,e:Dictionary)->void:
 	var info:Dictionary=e.details

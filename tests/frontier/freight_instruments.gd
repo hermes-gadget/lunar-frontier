@@ -19,6 +19,19 @@ func _run()->void:
 	for i in 2:
 		station(5+i,"depot",Vector3(70*i,0,10))
 		station(7+i,"terminal",Vector3(70*i,0,0))
+	var pin:Dictionary=w.pilot.pin.duplicate(true)
+	w.net.machines[8].powered=false
+	var next_stop:=Goal.report(w)
+	expect(next_stop.get("focus_stop")==8 and "Power Tern 8." in next_stop.message,"Name the one unpowered exchange")
+	w.works.sites[8].label="North Cut"
+	expect("Power North Cut." in Goal.report(w).message,"Resolve a renamed destination from its live site")
+	w.net.machines[7].powered=false
+	expect(not Goal.report(w).has("focus_stop"),"Two dark exchanges leave the route choice open")
+	w.net.machines[8].powered=true
+	expect(Goal.report(w).get("focus_stop")==7,"Follow the actual outage when it moves")
+	w.net.machines[7].powered=true
+	w.works.sites[8].erase("label")
+	expect(not Goal.report(w).has("focus_stop") and w.pilot.pin==pin,"Power restoration clears advice without moving a pin")
 	w.net.deposit(5,"ice",8)
 	w.net.deposit(6,"ice",40)
 	f.energy=.5
