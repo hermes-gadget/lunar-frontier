@@ -371,7 +371,7 @@ func _control(panel,line:Dictionary)->void:
 				info+="\nBattery   %.0f Wh   ·   Used   %.0f Wh"%[v.get("battery_kj",0.)/3.6,v.get("used_kj",0.)/3.6]
 				var needed:float=d._charge_needed(line,v)
 				if needed>0.:info+="   ·   Need +%.0f Wh"%(needed/3.6)
-				info+="\n"+("Road blocked   /   "+str(v.road_hold) if stopped else "No road hold")
+				info+="\n"+("Road blocked   /   "+str(v.road_hold) if stopped else Schedule.receipts(line))
 				if stopped:info+=". Park clear to resume with cargo."
 				if v.mode=="home" and v.load and not v.has("return_item"):
 					var rate:float=v.get("plug_kw",0.) if d.w.works.power(line.a) else 0.

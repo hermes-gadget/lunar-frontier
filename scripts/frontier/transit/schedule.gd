@@ -57,12 +57,22 @@ static func rows(panel,d,line:Dictionary)->void:
 		panel.row("release","Redirect booked loads","%d bound to a store"%records.size(),body,"Use any store")
 
 
+static func receipts(line:Dictionary)->String:
+	# Count accepted units immediately, even if a partial load remains on
+	# board. Only completed consignments increment the delivery counters.
+	var units:int=line.delivered
+	for count:int in line.get("returned",{}).values():units+=count
+	var trips:int=line.arrivals+line.get("return_runs",0)
+	return "Line total   ·   %d %s   ·   %d %s"%[units,"unit" if units==1 else "units",trips,"delivery" if trips==1 else "deliveries"]
+
+
 static func report(panel,d,line:Dictionary)->void:
 	var gauge:Dictionary=d.metering(line.id)
-	var fill:="%.1f%% full"%gauge.fill if gauge.slots else "No departures"
+	var fill:="Last %d s   ·   "%ceili(gauge.seconds)
+	fill+="%.1f%% full"%gauge.fill if gauge.slots else "No departures"
 	var goods:String=d.w.goods(gauge.received) if gauge.received else "No receipts"
 	var detail:="Last %.1f s   ·   %.2f units / min\n\nDelivered   %d units   /   %.1f kg\n%s\n\nDepartures   %d   ·   %d / %d slots filled\nRates count only unloaded cargo. Fill counts actual departures, including booked returns."%[gauge.seconds,gauge.rate,gauge.units,gauge.kg,goods,gauge.departures,gauge.loaded,gauge.slots]
-	panel.row("meter","Freight meter",fill,detail,"","","%.1f / min"%gauge.rate)
+	panel.row("meter","Freight meter",fill,receipts(line)+"\n"+detail,"","","%.1f / min"%gauge.rate)
 
 
 static func edit(d,line:Dictionary,key:String,aux:bool)->String:

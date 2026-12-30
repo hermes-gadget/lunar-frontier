@@ -728,6 +728,9 @@ func unload(line:Dictionary,v:Dictionary)->void:
 		line.return_runs=int(line.get("return_runs",0))+1
 		v.erase("return_item")
 	else:line.arrivals+=1
+	# The cargo scan and the stock transfer happen on the same tick. Retire
+	# the old countdown now, even if the player opens Fleet before the next tick.
+	v.status="Delivered at home" if homebound else "Delivered"
 	v.timer=2.
 
 
@@ -755,8 +758,11 @@ func _dock(line:Dictionary,v:Dictionary)->void:
 		return
 	if v.timer>0.:
 		v.timer=maxf(0.,v.timer-TICK)
-		v.status="Dock cycle · %ds"%ceili(v.timer)
-		if not home and v.has("return_item"):v.status="Securing return cargo · %ds"%ceili(v.timer)
+		var securing:bool=not home and v.has("return_item")
+		if v.timer>0.:
+			v.status=("Securing return cargo" if securing else "Dock cycle")+" · %ds"%ceili(v.timer)
+		else:
+			v.status="Return cargo secured" if securing else "Docked"
 		return
 	if line.kind=="station" and line.item=="":
 		if v.recall and home:v.recall=false

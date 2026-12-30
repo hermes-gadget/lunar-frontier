@@ -1,6 +1,7 @@
 extends "res://tests/frontier/drive_stretch.gd"
 ## Exercise ledger rows and diagram data without a vehicle renderer.
 const View:=preload("res://scripts/frontier/ui/freight_view.gd")
+const Schedule:=preload("res://scripts/frontier/transit/schedule.gd")
 const Goal:=preload("res://scripts/frontier/ui/freight_goal.gd")
 
 func _run()->void:
@@ -77,6 +78,13 @@ func _run()->void:
 	car.load=24
 	data=View._snapshot(panel,line,car.id)
 	expect("Wh" in data.hold and data.held==24,"Charging hold is distinct from reserved cargo room")
+	expect(not data.blocked,"An energized Tern is charging normally")
+	w.net.machines[line.a].powered=false
+	expect(View._snapshot(panel,line,car.id).blocked,"A loaded Tern needs a live charging exchange")
+	w.net.machines[line.a].powered=true
+	expect(Schedule.receipts({"delivered":1,"arrivals":0})=="Line total   ·   1 unit   ·   0 deliveries","A partial unload is not a completed trip")
+	expect("1 delivery" in Schedule.receipts({"delivered":2,"arrivals":1}),"Single completed load")
+	expect("5 units   ·   2 deliveries" in Schedule.receipts({"delivered":2,"arrivals":1,"returned":{"frame":2,"wire":1},"return_runs":1}),"Count the units on both legs")
 	car.load=0
 	car.mode="return"
 	car.road_hold="Kestrel"

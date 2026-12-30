@@ -90,6 +90,7 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 	var waiting:=0
 	var loading:=false
 	var charging:=""
+	var unpowered:=false
 	var moving:=0
 	var freight:=0
 	var returning:=0
@@ -105,7 +106,9 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 			if not car.load:loading=true
 			elif line.kind=="terminal" and line.enabled and charging=="":
 				var need:float=d._charge_needed(line,car)
-				if need>.002:charging="Tern %d · needs +%d Wh at home"%[car.id,ceili(need/3.6)]
+				if need>.002:
+					unpowered=not d.w.works.power(line.a)
+					charging="Tern %d · needs +%d Wh at home"%[car.id,ceili(need/3.6)]
 		freight+=car.load
 		reserved+=assigned.get(car.id,0)
 		if car.load and d.Returns.receiver(line,car)==line.a:returning+=car.load
@@ -134,6 +137,9 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 				else:hold="Need %d receiving slots · %d free"%[required,room]
 	elif not aboard and line.kind!="terminal":shortfall=item!="" and room==0
 	if hold=="" and held<aboard:hold="Storage short · %d unreserved aboard"%(aboard-held)
+	# An active charging cycle is progress. Keep a lost feed, an occupied
+	# road and a reservation shortfall visible as faults.
+	var blocked:=hold!="" or shortfall or unpowered
 	if hold=="":hold=charging
 	var split:bool=not selected and freight>0 and (returning>0 or line.has("return_item"))
 	var roles:=["Origin","Receiver"]
@@ -143,7 +149,7 @@ static func _snapshot(b,line:Dictionary,selected:=0)->Dictionary:
 	elif vehicle.get("mode")=="return":roles=["Home","Far stop"]
 	return {"cars":cars,"moving":moving,"waiting":waiting,"stock":stock,"room":room,
 			"roles":roles,"hold":hold,"required":required,"loading":loading,
-			"blocked":hold!="" or shortfall,"aboard":aboard,"back":back,"item":item,"held":held,
+			"blocked":blocked,"aboard":aboard,"back":back,"item":item,"held":held,
 			"split":split,"returning":returning,"recalled":recalled}
 
 static func _trace(b,r:Rect2,line:Dictionary,data:Dictionary,selected:int,summary:bool)->void:
