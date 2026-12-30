@@ -149,8 +149,15 @@ func admit(i:int,id:int)->void:
 
 func name(id:int)->String:
 	if not id or not hearth(id):return "No home"
-	var label:String=w.works.sites.get(id,{}).get("label","Hearth")
-	return "%s %03d"%[label,id]
+	var label:String=w.works.site_name(id)
+	if label.is_empty():return "Hearth %03d"%id
+	# A map label is sufficient for one home. Distinguish only duplicate
+	# names, including two unnamed H01s, without stamping the saved sign.
+	# Include the unstaffed Hearths that have no district entry yet.
+	for other in w.hab.pieces:
+		if other!=id and hearth(other) and w.works.site_name(other)==label:
+			return "%s · %03d"%[label,id]
+	return label
 
 func refuge(id:int)->bool:
 	return homes.get(id,{}).get("refuge",false) and not w.unlimited

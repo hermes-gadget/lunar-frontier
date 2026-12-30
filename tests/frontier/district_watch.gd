@@ -655,7 +655,18 @@ func exercise()->void:
 	arrival_before_floorplan()
 	if not await build_house() or not stock_checks():finish();return
 	w.set_physics_process(false)
+	var address:String=w.works.site_name(home)
+	verify(w.districts.name(home)==address and w.works.site_pin(home).name.begins_with(address),"Single home uses the map address")
 	rig()
+	var names=w.districts
+	verify(second not in names.homes,"Identifying an unstaffed cabin creates no district")
+	verify(names.name(home)==address+" · %03d"%home and names.name(second)!=names.name(home),"Disambiguate two H01 addresses")
+	w.works.rename("South lab",second)
+	verify(names.name(home)==address and names.name(second)=="South lab","Unique custom district names need no suffix")
+	w.works.rename("South lab",home)
+	verify(names.name(second)=="South lab · %03d"%second,"Two identical custom labels stay distinct")
+	w.works.rename("",second)
+	w.works.rename("",home)
 	rack()
 	w.book.open("district",{"id":home})
 	await wait(6)

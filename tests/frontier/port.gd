@@ -68,6 +68,10 @@ class DistrictYard extends Fixture:
 	func working(id:int)->bool:return id==11
 	var sites:={}
 	var pieces:={}
+	# A named flight apron also draws its landing district in the downlink.
+	const SPAWNS:=["Landing Bench"]
+	var survey:={"landings":[Vector3.ZERO]}
+	func site_name(id:int)->String:return "Hearth H01" if id in pieces else ""
 	var revision:=0
 
 	func _ready()->void:
@@ -106,7 +110,7 @@ func _shelter(w:DistrictYard)->void:
 	for id in [1,2,3]:
 		w.shelter([id])
 		var reason:String=port.flight_status(1).facility_hold
-		check(reason.contains("Refuge at Hearth 011") and port.launch(1)==reason and not port.in_flight(),"Check the actual watch at pad, hall and control %d"%id)
+		check(reason.contains("Refuge at Hearth H01 · 011") and port.launch(1)==reason and not port.in_flight(),"Check the actual watch at pad, hall and control %d"%id)
 		if id!=1:check(reason.begins_with("Hall 002" if id==2 else "Control 003"),"Identify the affected support site")
 		port._fill(1)
 		check(manifest.stock.is_empty() and manifest.paid.is_empty() and w.net.machines[4].stock.tanker==4,"Sheltered facilities never reserve a flight set")
@@ -202,7 +206,7 @@ func run()->void:
 	port.manifests[1].automatic=true
 	port.step(24.)
 	w.valve_open=false
-	check(port.launch(1).contains("Restore water and power at Hearth 011") and port.loaded() and not port.in_flight(),"Live valve state blocks launch without consuming the paid load")
+	check(port.launch(1).contains("Restore water and power at Hearth H01 · 011") and port.loaded() and not port.in_flight(),"Live valve state blocks launch without consuming the paid load")
 	w.valve_open=true
 	check(port.launch(1)=="","Service launch")
 	port.skip()
