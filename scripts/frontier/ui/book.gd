@@ -1114,7 +1114,10 @@ func has_amount()->bool:
 		var entry:=current()
 		if entry.get("id","") in ["supply","supply_next","make_room","collect"]:return false
 		if entry.get("details",{}).has("batch"):return false
-		if entry.get("disabled",false) and entry.get("verb","").begins_with("Move"):return false
+		if entry.get("id","").begins_with("stack/") and entry.get("verb","").begins_with("Move"):
+			# Machines recalculate available space while this page is open.
+			# Test one unit even while the number editor resets its accumulator.
+			return not entry.get("disabled",false) and not manifest.projected(self,entry,1).get("disabled",false)
 	if page=="packing":return current().get("id","").get_slice("/",0) in ["design","item"]
 	if page=="plan" and (context.has("shipment") or context.has("tech") or context.has("packing") or context.has("trip") or context.has("refit") or context.has("link_tier") or context.has("seam_kit")):return false
 	return (page=="craft" and tab!=3) or page in ["transfer","plan","intake"] or (page=="inventory" and tab==0)

@@ -44,7 +44,11 @@ static func draw(b)->void:
 		D.heading(b,sheet,"Inventory",title)
 		D.note(b,sheet.grow_individual(0,-158.,0,0),phrase)
 		return
-	if transfer and e.id.begins_with("stack/"):e=b.manifest.projected(b,e)
+	if transfer and e.id.begins_with("stack/"):
+		e=b.manifest.projected(b,e)
+		if e.get("disabled",false) and e.has("blocked"):
+			# The explanation is on the sheet. Keep the usable Plan action.
+			e.verb=""
 	var area:=sheet
 	if e.verb!="" or e.aux!="":
 		# The sheet already names this part. Keep the full output label
@@ -220,7 +224,7 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 	if "room" in e:
 		body=body.substr(body.find("\n")+1).strip_edges()
 		area=_reserved(b,area,e,count,info.fluid)
-	elif "move" in e:
+	elif "move" in e and e.move>0:
 		var axis:=area.position+Vector2(0,28.)
 		var cap:=area.size.x*.366
 		D.rule(b,area.position,area.size.x)

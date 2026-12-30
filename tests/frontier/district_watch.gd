@@ -412,6 +412,7 @@ func receiving_rack()->void:
 			if b.rows[j].id=="stack/"+key:b.choose(j);break
 		var reason:="Kits only" if key=="oxygen_pack" else "Kit rack full"
 		var offer:Dictionary=ui.projected(b,b.current())
+		verify(not b.has_amount(),"Hide amount controls for "+key+" when nothing can move")
 		verify(offer.get("blocked")==reason and offer.get("move")==0 and offer.get("spare")==0,"Name the actual restriction for "+key)
 		ui.control(b,"quick")
 		verify(b.message==reason and w.pilot.cargo==carried and m.stock==old_stock,"Quick move gives the same answer for "+key)
@@ -420,7 +421,18 @@ func receiving_rack()->void:
 	n.withdraw(home,"life_kit",1)
 	var gap:Dictionary=ui.receiving_slots(w,home,false)
 	verify(gap.free==1 and gap.stored==10 and gap.processing==1,"Only a removed sealed kit opens a bay")
+	b.open("transfer",{"id":home})
+	b.change_tab(1)
+	for j in b.rows.size():
+		if b.rows[j].id=="stack/life_kit":b.choose(j);break
+	verify(b.has_amount(),"A free bay restores the amount selector")
+	b._start_digits()
+	b._numbers(2)
+	verify(b.amount_edit and b.quantity()==2 and ui.projected(b,b.current()).move==1,"Numeric input still works when the requested quantity exceeds the available space")
 	verify(n.deliver_manual(home,"life_kit",2)==1 and m.stock==old_stock,"Only one slot can be refilled")
+	b.rebuild()
+	verify(not b.has_amount() and not b.amount_edit and w.pilot.cargo==carried,"Incoming kit closes an obsolete quantity editor without taking the player's stack")
+	b.close()
 	w.pilot.cargo.clear()
 	w.pilot.cargo.merge(old_pack)
 

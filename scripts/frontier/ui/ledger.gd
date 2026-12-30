@@ -206,6 +206,9 @@ func rebuild(preserve:=true)->void:
 	selected=clampi(selected,0,maxi(0,rows.size()-1))
 	if manifest.active(self):manifest.arrange(self)
 	else:_reveal()
+	if page=="transfer" and amount_edit and not has_amount():
+		amount_edit=false
+		_digits=""
 	queue_redraw()
 
 func _reveal()->void:

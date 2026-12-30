@@ -611,7 +611,7 @@ func mass(b,r:Rect2)->void:
 
 # Preview exactly the free space the transaction will check. Commands still
 # go through the normal handler, including its fresh reach and stock tests.
-func projected(b,entry:Dictionary)->Dictionary:
+func projected(b,entry:Dictionary,quantity:=-1)->Dictionary:
 	if b.page!="transfer" or not entry.verb.begins_with("Move"):return entry
 	var w:Node=b.w
 	var key:String=entry.id.trim_prefix("stack/")
@@ -636,7 +636,7 @@ func projected(b,entry:Dictionary)->Dictionary:
 	if not w.ops.within_reach(id):
 		space=0
 		reason="Out of reach"
-	var requested:int=mini(count,b.quantity())
+	var requested:int=mini(count,b.quantity() if quantity<0 else quantity)
 	var moved:=mini(space,requested)
 	var free:=mini(space,entry.get("room",{}).get("free",count))
 	var e:=entry.duplicate()
