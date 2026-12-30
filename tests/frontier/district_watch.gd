@@ -390,6 +390,40 @@ func relief_desk()->void:
 	m.progress=progress
 	m.status=prior
 
+func receiving_rack()->void:
+	var b=w.book
+	var ui=b.manifest
+	var n=w.net
+	var m:Dictionary=n.machines[home]
+	var old_pack:Dictionary=w.pilot.cargo.duplicate()
+	var old_stock:Dictionary=m.stock.duplicate()
+	w.pilot.cargo.clear()
+	w.pilot.cargo.oxygen_pack=4
+	w.pilot.cargo.life_kit=1
+	var carried:Dictionary=w.pilot.cargo.duplicate()
+	var slots:Dictionary=ui.receiving_slots(w,home,false)
+	verify(slots.rack and slots.stored==11 and slots.processing==1 and slots.incoming==0 and slots.free==0 and slots.capacity==w.districts.RACK,"Eleven sealed kits and one in use fill the whole rack")
+	verify(ui.receiving_slots(w,home,true)==n.manual_buffer(home) and n.manual_buffer(home).free>0,"Received supplies and returns still use the full Take hold")
+	verify(ui.receiving_slots(w,store,false)==n.manual_buffer(store),"Ordinary depot still reads its combined hold")
+	b.open("transfer",{"id":home})
+	b.change_tab(1)
+	for key:String in ["oxygen_pack","life_kit"]:
+		for j in b.rows.size():
+			if b.rows[j].id=="stack/"+key:b.choose(j);break
+		var reason:="Kits only" if key=="oxygen_pack" else "Kit rack full"
+		var offer:Dictionary=ui.projected(b,b.current())
+		verify(offer.get("blocked")==reason and offer.get("move")==0 and offer.get("spare")==0,"Name the actual restriction for "+key)
+		ui.control(b,"quick")
+		verify(b.message==reason and w.pilot.cargo==carried and m.stock==old_stock,"Quick move gives the same answer for "+key)
+		verify(w.ops.transfer(1,home,key,1).begins_with(reason) and w.pilot.cargo==carried and m.stock==old_stock,"A late transfer is safe for "+key)
+	b.close()
+	n.withdraw(home,"life_kit",1)
+	var gap:Dictionary=ui.receiving_slots(w,home,false)
+	verify(gap.free==1 and gap.stored==10 and gap.processing==1,"Only a removed sealed kit opens a bay")
+	verify(n.deliver_manual(home,"life_kit",2)==1 and m.stock==old_stock,"Only one slot can be refilled")
+	w.pilot.cargo.clear()
+	w.pilot.cargo.merge(old_pack)
+
 func rack()->void:
 	var d=w.districts
 	var m:Dictionary=w.net.machines[home]
@@ -419,6 +453,7 @@ func rack()->void:
 	d.step(30.)
 	verify(d.sealed(home)==11 and n.available_space(home,"life_kit")==0 and d.duration(home)==21570.,"An active cartridge still occupies its bay")
 	verify(d.homes[home].credit==1770. and m.life.oxygen<3600.,"Service consumes oxygen and kit time")
+	receiving_rack()
 	var save:Dictionary=w.snapshot().duplicate(true)
 	verify(Manifest.valid(save),"Valid two-home ledger")
 	for bad in [-1.,INF,NAN,5.*1800.,1800]:

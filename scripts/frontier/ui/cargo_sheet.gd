@@ -236,6 +236,24 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 			body="Free at least %.2f kg in your pack to take one unit."%maxf(.01,info.kg-(b.w.pilot.load_limit-b.w.pilot.load_kg()))
 		elif e.blocked=="Out of reach":
 			body="Return to this hold before moving cargo."
+		elif e.blocked=="Kits only":
+			body="Store life-support kits here. Use Orders to deliver a shipment or a depot to store spare parts."
+		elif e.blocked=="Kit rack full":
+			body="Sealed kits, kits in use and incoming deliveries all need a bay. Wait for a kit to run out or take a sealed one."
+		elif e.blocked=="Wrong input":
+			body="This machine cannot use that part with its current settings. Check its recipe or store the part in a depot."
+		elif e.blocked=="Not in queue":
+			body="None of the queued recipes needs this part. Review the orders on the machine before loading."
+		elif e.blocked=="No more needed":
+			body="The queue already has enough of this ingredient, including items on the way."
+		elif e.blocked=="Pipes only":
+			body="Connect a pipe to supply this machine. Sealed cargo stays in your pack."
+		elif e.blocked=="No active order":
+			body="Choose a batch at the machine before loading ingredients."
+		elif e.blocked=="Intake limit":
+			body="Space is reserved for other ingredients or incoming cargo. Wait for the next batch."
+		elif e.blocked in ["Free storage first","Storage full"]:
+			body="Collect finished parts or clear the outgoing belt to make room."
 		elif e.blocked=="Output only":
 			body="Use Take to collect a finished batch. An extractor accepts no cargo from your pack."
 	if e.get("spare",0)>0:

@@ -35,6 +35,7 @@ const OPERATION:={
 	"supply":["deposit","All orders"],"supply_next":["forward","Next order"],
 	"make_room":["withdraw","Make room"],"collect":["collect","Collect list"],
 }
+const RACK_LABELS:=["Sealed","In use","Incoming","Free"]
 const SLOT_LABELS:=["Stored","Batch hold","Incoming","Free"]
 const SLOT_INKS:=[S.READY,S.LACK,Color("9cd8f8"),S.MUTED]
 var columns:=5
@@ -268,6 +269,10 @@ func _quick(b)->void:
 	if not row.verb.begins_with("Move"):
 		b.tip("Review this item before transferring.")
 		return
+	var offer:=projected(b,row)
+	if offer.get("disabled",false):
+		b.tip(offer.get("blocked","Review this item before transferring."))
+		return
 	var key:=id.trim_prefix("stack/")
 	var source:int=b.subject() if b.tab==0 else 1
 	var count:int=b.w.ops.stock(source).get(key,0)
@@ -289,10 +294,20 @@ func _quick(b)->void:
 	saved.n=amount
 	if b.visible:b.rebuild()
 
+# Take still lists the entire hold, including spent returns. In Store the
+# hand-carry destination is the rack. An opened kit still occupies one bay.
+func receiving_slots(w:Node,id:int,take:bool)->Dictionary:
+	if id not in w.net.machines:return {}
+	var m:Dictionary=w.net.machines[id]
+	if take or m.get("site_kind","")!="hearth":return w.net.manual_buffer(id)
+	return {"rack":true,"capacity":w.districts.RACK,"stored":m.stock.get("life_kit",0),
+		"processing":m.get("opened_kits",0),"incoming":w.net.incoming(id).get("life_kit",0),
+		"free":w.net.manual_space(id,"life_kit")}
+
 func draw(b,r:Rect2)->void:
 	var inner:=r
 	var outgoing:bool=b.page=="transfer"
-	var slots:Dictionary=b.w.net.manual_buffer(b.subject()) if outgoing and b.subject() in b.w.net.machines else {}
+	var slots:Dictionary=receiving_slots(b.w,b.subject(),b.tab==0) if outgoing else {}
 	if outgoing:_holds(b,Rect2(inner.position,Vector2(inner.size.x,77)),slots)
 	else:mass(b,Rect2(inner.position,Vector2(inner.size.x,77)))
 	inner=inner.grow_individual(0,-79.,0,0)
@@ -448,7 +463,7 @@ func _holds(b,r:Rect2,slots:Dictionary)->void:
 	var ratio:=0.
 	var note:=""
 	if not slots.is_empty():
-		name="Storage"
+		name="Kit rack" if slots.get("rack",false) else "Storage"
 		note="%d / %d free"%[slots.free,slots.capacity]
 		ratio=1.-float(slots.free)/maxi(slots.capacity,1)
 	elif subject in w.hab.drawers.holds:
@@ -478,6 +493,7 @@ func _holds(b,r:Rect2,slots:Dictionary)->void:
 # The machine holds space for the larger of the charged inputs and
 # expected output. Only a stored parcel can appear as a stack below.
 func _slots(b,rail:Rect2,width:float,slots:Dictionary)->void:
+	var labels:=RACK_LABELS if slots.get("rack",false) else SLOT_LABELS
 	var figures:=[slots.stored,slots.processing,slots.incoming,slots.free]
 	var scale:=rail.size.x/maxi(slots.capacity,1)
 	var step:=width*.25
@@ -486,7 +502,7 @@ func _slots(b,rail:Rect2,width:float,slots:Dictionary)->void:
 	for i in figures.size():
 		var p:=rail.position+Vector2(step*i,39.)
 		var ink:Color=SLOT_INKS[i]
-		var label:String=SLOT_LABELS[i]+"   "+str(figures[i])
+		var label:String=labels[i]+"   "+str(figures[i])
 		var swatch:=Rect2(p-Vector2(0,6),Vector2.ONE*12.)
 		if i==3:b.draw_rect(swatch,ink,false,2.)
 		else:b.draw_rect(swatch,ink)
@@ -613,11 +629,7 @@ func projected(b,entry:Dictionary)->Dictionary:
 		reason="Rover full"
 	elif id in w.net.machines:
 		space=w.net.manual_space(id,key)
-		reason="No space for this item"
-		var m:Dictionary=w.net.machines[id]
-		if m.kind in ["digger","bore","oxy_station"]:reason="Output only"
-		elif m.limited and m.jobs:
-			reason="No more needed" if not w.net.queue_missing(id).has(key) else "Free storage first"
+		if space==0:reason=w.ops.intake_reason(id,key)
 	if not w.ops.within_reach(id):
 		space=0
 		reason="Out of reach"

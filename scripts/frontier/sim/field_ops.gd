@@ -251,6 +251,25 @@ func depot_room(id:int,key:String,request:int)->Dictionary:
 	return {"reason":reason,"held":held,"arriving":arriving,"free":free,"limit":limit,
 		"room":mini(free,accept),"raise_to":mini(m.capacity,held+arriving+mini(request,free)) if edit else 0}
 
+# Explain the same restriction on Store, quick moves and a late transfer.
+# Fresh kit bays are independent of the water reserve and spent returns.
+func intake_reason(id:int,key:String)->String:
+	var m:Dictionary=w.net.machines[id]
+	if m.get("site_kind","")=="hearth":
+		if key=="life_kit":return "Kit rack full"
+		return "Kits only"
+	if m.kind in ["digger","bore","oxy_station"]:return "Output only"
+	if m.limited and not m.jobs.is_empty():
+		if w.net.queue_missing(id).has(key):return "Free storage first"
+		for job in m.jobs:
+			if w.net.recipes[job.recipe].inputs.has(key):return "No more needed"
+		return "Not in queue"
+	if m.kind in w.net.STORAGE or m.kind=="fuel_cell":return "Pipes only"
+	if m.limited and m.jobs.is_empty():return "No active order"
+	if not w.net.accepts(m,key):return "Wrong input"
+	if w.net.manual_buffer(id).free>0:return "Intake limit"
+	return "Storage full"
+
 func transfer(a:int,b:int,key:String,count:int)->String:
 	if a==b or not within_reach(a) or not within_reach(b):return "Stand by the cargo hold"
 	if a!=1 and b!=1 and (a in w.hab.drawers.holds or b in w.hab.drawers.holds):return "Move drawer contents through your pack"
@@ -286,10 +305,13 @@ func transfer(a:int,b:int,key:String,count:int)->String:
 		if stored<=0 and w.net.machines[b].kind=="depot":
 			var note:String=depot_room(b,key,quantity).get("reason","")
 			if note!="":return note
-		if stored<=0 and w.net.machines[b].limited:
-			if w.net.machines[b].jobs.is_empty():return "No active order   ·   Choose a batch in Recipe and orders"
-			if not w.net.queue_missing(b).has(key):return "No more needed by this queue"
-			return "Clear outputs to free queue space"
+		if stored<=0:
+			match intake_reason(b,key):
+				"Kits only":return "Kits only   ·   Deliver shipments through Orders"
+				"No active order":return "No active order   ·   Choose a batch in Recipe and orders"
+				"No more needed":return "No more needed by this queue"
+				"Free storage first":return "Clear outputs to free queue space"
+				var reason:return reason
 	if stored==0:return "Full or incompatible hold"
 	if is_rare(key):
 		for i in stored:
