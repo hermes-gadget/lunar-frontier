@@ -298,6 +298,42 @@ func proof_order()->void:
 	c.crew=old_crew
 	c.housing.home=original
 
+func relief_wait()->void:
+	var d=w.districts
+	var m:Dictionary=w.net.machines[plant]
+	var held:Dictionary=m.stock.duplicate()
+	var work:Dictionary=m.made.duplicate()
+	var old:bool=w.actor.comfortable
+	var carried:Dictionary=w.pilot.cargo.duplicate()
+	var initial:Dictionary=w.net.machines[home].stock.duplicate()
+	w.actor.comfortable=true
+	w.pilot.cargo.erase("life_kit")
+	m.stock={"clean_water":1,"seal":1,"filter":1}
+	var order:Dictionary=d.kit_watch(home)
+	if verify(not order.is_empty(),"The operator can watch a stocked, active kit cell"):
+		verify(d.kit_stop(order)=="" and order.site==plant,"A power pause can be observed without advancing a queued kit")
+		d.homes[home].chain=spare
+		verify(not d.kit_stop(order).is_empty(),"Changed the circuit")
+		d.homes[home].chain=plant
+		m.made.life_kit=order.made+1
+		verify(d.kit_stop(order)=="Made","Receipt ends the shift even if a belt takes the kit")
+		m.made=work
+		w.net.machines[home].stock.life_kit=order.stored+1
+		verify(d.kit_stop(order)=="Delivered","A kit from another line can finish the wait")
+		w.net.machines[home].stock=initial
+		m.stock.life_kit=d.members(home).size()
+		verify(d.kit_watch(home).is_empty(),"No wait when the finished kits are ready to collect")
+		m.stock.erase("life_kit")
+		m.stock.erase("seal")
+		verify(d.kit_watch(home).is_empty() and d.kit_stop(order)!="","No clock without materials")
+		w.actor.comfortable=false
+		m.stock.seal=1
+		verify(d.kit_watch(home).is_empty(),"No relief wait from an unsafe cabin")
+		verify(d.refuge(home) and d.sealed(home)==0 and d.homes[home].chain==plant,"Inspection was free of side effects")
+	m.stock=held
+	w.pilot.cargo=carried
+	w.actor.comfortable=old
+
 func relief_desk()->void:
 	var n=w.net
 	var d=w.districts
@@ -448,6 +484,7 @@ func rack()->void:
 	verify(plant not in n.held and supply not in n.held and spare in n.held and near_press in n.held,"One selected relief line, including its filter feed")
 	verify(n.refuge_recipes.get(plant)=="life_kit" and n.refuge_recipes.get(supply)=="filter","Emergency recipes are pinned while other jobs wait")
 	relief_desk()
+	relief_wait()
 	d.relief(home,spare)
 	verify(plant in n.held and supply in n.held and spare not in n.held,"Selecting another line releases the previous one")
 	d.relief(home,0)

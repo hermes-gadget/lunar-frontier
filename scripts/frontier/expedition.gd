@@ -113,6 +113,7 @@ var _watch:=preload("res://scripts/frontier/industry/watch_order.gd").new()
 var _tracked_shift:=false
 var _service_watch:=preload("res://scripts/frontier/port/service_watch.gd").new()
 var _service_shift:=false
+var _kit_shift:={}
 var _mine_wait:=0.
 var _mesh:={}
 var _rng:=RandomNumberGenerator.new()
@@ -1195,7 +1196,15 @@ func solar_position(offset:float)->Vector3:
 func sunlight(point:Vector3,offset:=0.)->float:
 	return daylight.light(self,point,offset)
 
+func wait_for_kit(quote:Dictionary)->void:
+	if quote.is_empty() or districts.kit_watch(quote.home)!=quote:
+		report("Kit supply changed","Check the rack and emergency circuit")
+		return
+	advance(600)
+	if fast:_kit_shift=quote
+
 func advance(seconds:int,tracked:=false,guarded:=false,pad_id:=0,goal:="")->void:
+	_kit_shift={}
 	var zone:=hab.zone_at(actor.position)
 	if zone in hab.pieces and hab.pieces[zone].kind=="shaft":
 		report("Shift clock","Step onto the landing before advancing time")
@@ -1355,6 +1364,13 @@ func _simulate(dt:float,suit:=true)->void:
 					fast=0
 					report("Order ready",works.target_name(pilot.checklist)+"   ·   All parts available here")
 				elif stop!="":_halt(stop)
+			if fast and not _kit_shift.is_empty():
+				var result:=districts.kit_stop(_kit_shift)
+				if result in ["Made","Delivered"]:
+					fast=0
+					var location:="Delivered to the Hearth rack" if result=="Delivered" else "Cell %03d finished a kit"%_kit_shift.site
+					report("Kit ready",location+"   ·   Review District service")
+				elif result!="":_halt(result)
 			if fast and _service_shift:
 				var result:=_service_watch.check(port)
 				if result in ["Installed","Loaded","Cleared"]:
@@ -1391,7 +1407,8 @@ func _tick_clock(dt:float)->void:
 	if fast and _advance<=.0000001:
 		_advance=0.
 		fast=0
-		report("Shift ended","Requested interval complete")
+		if _kit_shift.is_empty():report("Shift ended","Requested interval complete")
+		else:report("Kit wait ended","10 min elapsed   ·   Check cell %03d"%_kit_shift.site)
 
 func _pilot(dt:float,active:bool)->void:
 	pilot.sprinting=false

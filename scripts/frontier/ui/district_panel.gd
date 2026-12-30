@@ -113,6 +113,13 @@ static func _live_cell(w:Node,id:int)->Dictionary:
 	if not line or m.get("recipe","")!="life_kit" or d.owner(line)!=id:return {}
 	return m
 
+static func _wait_row(b,id:int)->void:
+	var quote:Dictionary=b.w.districts.kit_watch(id)
+	if quote.is_empty():return
+	var name:="Cell %03d   ·   10 min limit"%quote.site
+	var detail:="Return to normal time when a kit finishes or reaches the rack. Power loss, shade and solar alerts can stop the shift early. The crew stays in shelter until you restart the watch."
+	b.row("wait_kit","Wait for next kit",name,detail,"Start shift","","",b.TEXT,quote)
+
 static func populate(b)->void:
 	var w:Node=b.w
 	var d=w.districts
@@ -153,6 +160,7 @@ static func populate(b)->void:
 			var line:=_line(w,m) if active else {"note":m.status,"detail":RELIEF}
 			b.row("relief/"+str(m.id),w.works.site_name(m.id),line.note,line.detail,
 				"Mark site" if active else "Enable line","Isolate" if active else "Mark site","%03d"%m.id,b.OKAY if active else b.TEXT,{"old":live})
+		if live:_wait_row(b,id)
 		if not b.rows:
 			b.row("relief_build","No kit assembler","Build one or carry supplies","Choose the life-support kit recipe on a local assembler. Existing stock can be carried from a depot or delivered by an inbound freight service.","Plan assembler")
 		return
@@ -212,6 +220,7 @@ static func populate(b)->void:
 		var cell:=_live_cell(w,id)
 		var state:String="Single supply line" if cell.is_empty() else "Cell %03d   ·   "%cell.id+_line(w,cell).note
 		b.row("relief","Emergency circuit",state,RELIEF,"Choose line")
+		_wait_row(b,id)
 	if not n and d.homes.get(id,{}).get("credit",0.)>0.:
 		b.row("close","Retire open kits","No residents","Send the opened kits to the recovery drawer before dismantling this home. Remaining service time is lost.","Discard time","","",b.WARN)
 	for i in w.crew.staff.size():_posting(b,id,i)
@@ -263,6 +272,12 @@ static func invoke(b,key:String,aux:bool)->void:
 				return
 			b.child("orders")
 			b.change_tab(4-b.tab)
+		"wait_kit":
+			if d.kit_watch(id)!=row.details:
+				b.tip("Supply changed   ·   Review the circuit")
+				return
+			b.close()
+			w.wait_for_kit(row.details)
 		"restart":
 			if aux:
 				var need:int=d.members(id).size()-d.sealed(id)

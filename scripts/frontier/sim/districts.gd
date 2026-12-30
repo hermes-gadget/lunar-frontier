@@ -481,6 +481,38 @@ func close_kit(id:int)->String:
 	_sync(id)
 	return "Opened kits sent to recovery"
 
+# The shelter can supervise an already supplied cell while its operator
+# waits for daylight. A quote contains counters only. It reserves no cargo.
+func kit_watch(id:int)->Dictionary:
+	if not refuge(id) or not console(id) or not w.actor.comfortable:return {}
+	var site:int=homes[id].chain
+	if not site or site in w.net.held or owner(site)!=id:return {}
+	var m:Dictionary=w.net.machines.get(site,{})
+	if m.get("recipe","")!="life_kit" or not m.enabled or not m.commissioned or m.tripped:return {}
+	if m.limited and m.jobs.is_empty():return {}
+	var crew:=members(id)
+	var stored:=sealed(id)
+	var tray:int=m.stock.get("life_kit",0)
+	if stored+tray+w.pilot.cargo.get("life_kit",0)+w.net.incoming(id).get("life_kit",0)>=crew.size():return {}
+	if m.batch.is_empty():
+		if m.status=="Output blocked":return {}
+		var incoming:Dictionary=w.net.incoming(site)
+		var inputs:Dictionary=w.net.recipes.life_kit.inputs
+		for key in inputs:
+			if m.stock.get(key,0)+incoming.get(key,0)<inputs[key]:return {}
+	return {"home":id,"site":site,"made":m.made.get("life_kit",0),"stored":stored,"tray":tray,"crew":crew}
+
+func kit_stop(quote:Dictionary)->String:
+	var id:int=quote.home
+	var site:int=quote.site
+	if not console(id) or not refuge(id) or homes[id].chain!=site or members(id)!=quote.crew:
+		return "Shelter changed   ·   Check District service"
+	if sealed(id)>quote.stored:return "Delivered"
+	var m:Dictionary=w.net.machines.get(site,{})
+	if m.get("made",{}).get("life_kit",0)>quote.made:return "Made"
+	if kit_watch(id)!=quote:return "Supply changed   ·   Check cell %03d"%site
+	return ""
+
 func restart_shortage(id:int)->String:
 	var missing:=maxi(0,members(id).size()-sealed(id))
 	if missing:return "Bring %d more kit%s to restart"%[missing,"" if missing==1 else "s"]
