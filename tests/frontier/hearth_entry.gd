@@ -231,6 +231,7 @@ func exercise():
 	verify(w.works.walk_pin(pin,pin.pos)==guide and pin==w.works.site_pin(id),"Handoff at the foot leaves the map pin intact")
 	var plate=preload("res://scripts/frontier/ui/mission_plate.gd")
 	var desk:={"site":p,"id":id,"near":false,"distance":pin.pos.distance_to(p.pos)}
+	verify(plate.desk_label(w,desk).begins_with(pin.name.trim_suffix(" · Ramp")+" · "),"A default Hearth keeps its map name at the shipment desk")
 	verify(plate.climbing(w,desk,pin.pos) and not plate.climbing(w,desk,side) and not plate.climbing(w,desk,far),"Give the uphill cue between the rails, not beside them")
 	desk.near=true
 	verify(not plate.climbing(w,desk,on_ramp) and "Review goods here" in plate.shipment_advice(w,desk),"An in-range desk needs no uphill cue")

@@ -761,7 +761,7 @@ func review_delivery(site:=0)->void:
 		if WorkOrder.Plate.climbing(w,target,w.actor.position):
 			tip("Walk up the ramp · Review within 13 m of Hearth")
 		else:
-			tip("Marked "+WorkOrder.Plate.desk_label(target)+" · Review within 13 m")
+			tip("Marked "+WorkOrder.Plate.desk_label(w,target)+" · Review within 13 m")
 	else:tip("Build Hearth or a depot to deliver")
 
 func populate()->void:
@@ -895,7 +895,7 @@ func _shipment()->void:
 		row("none","No cargo due","Infrastructure qualification",Career.FOCUS[w.career.era],"")
 		return
 	var quote:Dictionary=w.career.handover(w)
-	var desk:String=WorkOrder.Plate.desk_label(quote)
+	var desk:String=WorkOrder.Plate.desk_label(w,quote)
 	if quote.due.is_empty():
 		row("done","Shipment complete","Check remaining objectives","All requested goods have been delivered. Check the programme objectives for the other requirements.","Objectives","","SENT",OKAY)
 	else:

@@ -26,10 +26,12 @@ const CARGO:={"frame":"frames","tiles":"tiles","steel":"billets","motor":"motors
 # Keep all quantities in narrow desk rows. The full part names stay on
 # the illustrated shipment and in the detailed parts plan.
 # Read only the site and player position. Stock is quoted on review.
-static func desk_label(q:Dictionary)->String:
+static func desk_label(w:Node,q:Dictionary)->String:
 	if not q.id:return "Hearth or depot"
 	var kind:="Depot" if q.site.kind=="depot" else "Hearth"
-	var label:String=q.site.get("label","")
+	# The default design has a map name even when the player hasn't
+	# renamed this Hearth. Preserve the numeric fallback for depots.
+	var label:String=w.works.site_name(q.id) if q.site.kind=="hearth" else q.site.get("label","")
 	if label.is_empty() or label.length()>22:label="%s %03d"%[kind,q.id]
 	var metres:String=Sounding.distance(q.distance)
 	# A visor rounding 13.1 m to 13 m can imply the order is already in reach.
@@ -44,10 +46,10 @@ static func climbing(w:Node,q:Dictionary,feet:Vector3)->bool:
 
 static func shipment_advice(w:Node,q:Dictionary)->String:
 	if not q.id:return "Build Hearth or a depot to deliver. Partial deliveries count."
-	if q.near:return desk_label(q)+". Review goods here. Partial deliveries count."
-	if climbing(w,q,w.actor.position):return desk_label(q)+". Walk up the ramp. Review within 13 m."
-	if q.site.kind=="hearth":return desk_label(q)+". Mark the ramp. Walk up to review within 13 m."
-	return desk_label(q)+". Mark the desk, then review within 13 m. Partial deliveries count."
+	if q.near:return desk_label(w,q)+". Review goods here. Partial deliveries count."
+	if climbing(w,q,w.actor.position):return desk_label(w,q)+". Walk up the ramp. Review within 13 m."
+	if q.site.kind=="hearth":return desk_label(w,q)+". Mark the ramp. Walk up to review within 13 m."
+	return desk_label(w,q)+". Mark the desk, then review within 13 m. Partial deliveries count."
 
 static func compact_bill(w:Node,bill:Dictionary)->String:
 	var words:=PackedStringArray()
