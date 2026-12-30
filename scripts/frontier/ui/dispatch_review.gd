@@ -127,7 +127,15 @@ static func draw(b)->void:
 	b.draw_rect(Rect2(Vector2.ZERO,b.span),Color(.01,.015,.02,.7))
 	b.draw_rect(r,Sheet.DESK)
 	b.copy(p,b.title,41,Sheet.PAPER,b.strong)
-	D.fit(b,p+Vector2(410,0),b.w.works.site_name(q.id),26,size.x-675.,Sheet.MINT)
+	var notice:Dictionary=b.w.visor.shipment_notice()
+	var site_width:=size.x-675.
+	if not notice.is_empty():
+		var right:=Vector2(r.end.x-235.,p.y)
+		var width:=minf(500.,maxf(300.,b.measure(notice.detail,23)))
+		site_width-=width+26.
+		D.fit(b,right-Vector2(0,15),notice.title,25,width,Sheet.SIGNAL if notice.confirm else Sheet.MINT,b.strong,1.)
+		D.fit(b,right+Vector2(0,14),notice.detail,23,width,Sheet.PAPER,null,1.)
+	D.fit(b,p+Vector2(410,0),b.w.works.site_name(q.id),26,site_width,Sheet.MINT)
 	Sheet.button(b,Rect2(r.end.x-196.,p.y-28.,174.,56.),"back","Back")
 	p.y+=58.
 	var pitch:=(size.y-215.)/6.

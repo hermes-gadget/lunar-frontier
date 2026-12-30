@@ -111,18 +111,31 @@ func archive_note(label:String,detail:String,seconds:float)->void:
 	_archive_detail=detail
 	_archive_time=seconds
 	_archive_flight=w.port.in_flight()
+	_refresh_archive()
+
+func _refresh_archive()->void:
 	queue_redraw()
+	if w.book.visible and w.book.page=="handover":w.book.queue_redraw()
+
+# The shipment desk has room in its header. Preserve the full field
+# overlay for longer errors, flight, and every page without this slot.
+func shipment_notice()->Dictionary:
+	if _archive_time<=0. or _archive_flight or w.port.in_flight():return {}
+	if not w.book.visible or w.book.page!="handover":return {}
+	if _archive_label not in ["Colony saved","Load quick save?"]:return {}
+	return {"title":_archive_label,"detail":_archive_detail,"confirm":_archive_label=="Load quick save?"}
 
 func cancel_load_warning()->void:
 	if _archive_label=="Load quick save?":
 		_archive_time=0.
-		queue_redraw()
+		_refresh_archive()
 
 func _process(dt:float)->void:
 	exposure.tick(dt)
 	if _archive_time>0.:
 		if _archive_flight!=w.port.in_flight():_archive_time=0.
 		else:_archive_time=maxf(0.,_archive_time-dt)
+		if _archive_time==0.:_refresh_archive()
 	if receipt_left>0. and showing_receipt():receipt_left=maxf(0.,receipt_left-dt)
 	# Tool readouts retain the immediate verdict. Show any separate notice
 	# after the radio finishes rather than counting down an invisible label.
@@ -964,7 +977,7 @@ func _draw()->void:
 	_used_markers.clear()
 	if not w or not w.live or get_tree().paused:return
 	_draw_field()
-	if _archive_time>0. and _archive_flight==w.port.in_flight():_draw_archive()
+	if _archive_time>0. and _archive_flight==w.port.in_flight() and shipment_notice().is_empty():_draw_archive()
 
 # F5 and F9 also work over a live map, work order, minimal visor or flight.
 # Keep their feedback outside the field queue and clear of the downlink rails.
