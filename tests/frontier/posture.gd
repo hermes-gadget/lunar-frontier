@@ -41,6 +41,50 @@ func groups()->void:
 	check(yard.caches.size()==27,"Marker limits do not merge inventory")
 	visor.free()
 
+func belt_pocket():
+	# Drop between the side of a real-size sled, a service elbow and
+	# the wall of a machine. The gap fits the suit but not a rising pack.
+	var origin:=Vector3.RIGHT*14.
+	var works:=Node3D.new()
+	yard.add_child(works)
+	var deck:=Solid.fixed(works,"Deck")
+	var line:=Solid.fixed(works,"Line")
+	var rail:=Solid.fixed(works,"Track")
+	var cell:=Solid.fixed(works,"Cell")
+	Solid.box(deck,origin+Vector3.DOWN*.2,Vector3(17.,.4,14.))
+	var elbow:=origin+Vector3(0.,1.01,.58)
+	Solid.strut(line,elbow+Vector3.LEFT*3.,elbow+Vector3.RIGHT,.145)
+	Solid.strut(line,elbow+Vector3.RIGHT,elbow+Vector3(1.,0.,-5.),.145)
+	Solid.box(rail,origin+Vector3(0.,.62,-.94),Vector3(8.,.35,1.07))
+	Solid.box(rail,origin+Vector3(-1.51,.62,0.),Vector3(1.07,.35,5.))
+	Solid.box(cell,origin+Vector3(1.32,1.,-.25),Vector3(1.6,2.,1.5))
+	engineer.warp(origin+Vector3.UP*1.02)
+	await move(90,Vector2.ZERO)
+	check(engineer.is_on_floor() and not engineer.crouched,"Drop into the open service pocket")
+	await move(38,Vector2.UP,true)
+	await move(30,Vector2.UP)
+	check(engineer.crouched and engineer.position.z>-.10,"The pack cannot stand into the return line")
+	check(engineer.vault_available,"Offer a folded vault when pressing against the belt")
+	await move(1,Vector2.UP,true,true)
+	await move(12,Vector2.ZERO)
+	check(engineer.is_on_floor() and engineer.rail_step==Vector3.ZERO,"Holding Precision keeps both boots planted")
+	await move(1,Vector2.UP,false,true)
+	check(engineer.velocity.y>0. and engineer.rail_step.z<0. and engineer.crouched,"Jump against the guide with the pack folded")
+	await move(59,Vector2.UP)
+	check(not engineer.is_on_floor() and engineer.position.y>1. and engineer.position.z<-.45 and engineer.crouched,"A physical arc clears the guide without extending the pack")
+	await move(116,Vector2.UP)
+	check(engineer.is_on_floor() and engineer.position.z< -2. and not engineer.crouched,"Land and stand on the far side without rescue")
+	for offset:float in [0.,-.92]:
+		var ceiling:=Solid.box(cell,origin+Vector3(0.,1.62,offset),Vector3(2.,.12,.64))
+		engineer.warp(origin+Vector3.UP*.01)
+		engineer.resume_crouch(true)
+		await move(40,Vector2.UP)
+		await move(1,Vector2.UP,false,true)
+		await move(22,Vector2.UP)
+		check(engineer.crouched and not engineer.vault_available and engineer.is_on_floor() and engineer.position.z>-.10,"Keep the ascent and landing clear of a low roof")
+		ceiling.queue_free()
+		await physics_frame
+
 func _run():
 	root.add_child(yard)
 	yard.add_child(engineer)
@@ -124,5 +168,6 @@ func _run():
 	check(engineer.crouched,"A clear helmet cannot raise the pack into a pipe behind the pilot")
 	await move(28,Vector2.UP)
 	check(not engineer.crouched,"Stand after the pack clears")
+	await belt_pocket()
 	print("Suit clearance   %d checks   %d failures"%[checks,failed])
 	quit(1 if failed else 0)

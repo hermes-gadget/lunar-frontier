@@ -275,6 +275,14 @@ func _brace(heading: Vector3,probe_only:=false) -> bool:
 	var lip:float=top.position.y+.025
 	var height:=lip-global_position.y
 	if height>RAIL_REACH or height<.01:return false
+	if crouched:
+		# A dropped-in pilot can fold between a machine and a pipe, with
+		# no room to swing the pack upright. Check the folded suit on
+		# both sides of the lip before committing to a real rail jump.
+		var rise:=Vector3.UP*(height+.19)
+		if test_move(global_transform,rise):return false
+		var step_in:Vector3=across*((side.position-knee).dot(across)+RADIUS)
+		if test_move(global_transform.translated(rise),step_in):return false
 	if probe_only:return true
 	var kick:=_vault_speed(height)
 	var rise:float=(kick-sqrt(kick*kick-2.*GRAVITY*height))/GRAVITY
@@ -375,8 +383,10 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 		elif tucked and _tuck_for==0. and _can_rise(_shoulders,DUCK_HEIGHT):_posture(true)
 	elif lowering and _dip>HEADROOM-DUCK_HEIGHT-.045:_posture(true)
 	if crouched:
+		# No buffered jumps under equipment. After releasing Precision
+		# the pilot may still push off a checked conveyor with bent knees.
+		jump=jump and grounded and allow_duck and not lowering and not comfortable
 		slow=true
-		jump=false
 		_jump_window=0.
 	var amount := axes.limit_length()
 	var desired := Vector3(amount.x,0,amount.y).rotated(Vector3.UP,yaw)
@@ -400,17 +410,18 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 	velocity.x = planar.x
 	velocity.z = planar.z
 	_jump_window = .15 if jump else maxf(_jump_window-dt,0.)
-	if _jump_window>0. and _floor_grace>0.:
+	var launch:=_jump_window>0. and _floor_grace>0.
+	var long_step:=run and not comfortable and not slow and planar.length()>3.5
+	if launch and grounded and planar.length()<=WALK+.01:
+		var heading:=desired.normalized() if not desired.is_zero_approx() else Vector3.FORWARD.rotated(Vector3.UP,yaw)
+		# First spring upward against the guide. The boot pushes
+		# across only once it has reached the top of the rail.
+		long_step=_brace(heading)
+	if crouched and not long_step:_jump_window=0.
+	if launch and (not crouched or long_step):
 		_jump_window = 0.
 		_floor_grace = 0.
-		# A full EVA stride permits a long push to clear low rails. Once
-		# airborne, the impulse is spent. Speed and direction are ballistic.
-		var long_step:=run and not comfortable and not slow and planar.length()>3.5
-		if grounded and planar.length()<=WALK+.01:
-			var heading:=desired.normalized() if not desired.is_zero_approx() else Vector3.FORWARD.rotated(Vector3.UP,yaw)
-			# First spring upward against the guide. The boot pushes
-			# across only once it has reached the top of the rail.
-			long_step=_brace(heading)
+		# Once airborne, the impulse is spent. The arc is ballistic.
 		var speed:=BOUND if long_step else JUMP
 		if rail_step!=Vector3.ZERO:speed=_vault_speed(rail_step.y-global_position.y)
 		velocity.y = speed - .5*GRAVITY*dt
@@ -439,6 +450,8 @@ func travel(dt: float, axes: Vector2, run: bool, jump: bool, slow := false, allo
 		if pushing and not comfortable and not crouched and not _jump_in_progress:
 			if _step_stone(desired.normalized()):velocity=planar
 			elif amount.y<-.25:check_rail=true
+		elif pushing and crouched and allow_duck and not comfortable and amount.y<-.25:
+			check_rail=true
 	# Only offer the actual standing jump when the held direction can
 	# clear the lip. Use the same rays as takeoff, without applying a push.
 	if check_rail:

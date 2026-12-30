@@ -1162,7 +1162,10 @@ func _draw_field()->void:
 		elif navigating and not _scan_had_focus:
 			_prompt("No "+w.item(w.pilot.preferred).to_lower()+" returns",_scan_controls(false),ok,92.,true,valve)
 	if navigating and duration<=0. and not valve and w.actor.vault_available and not upper_caption:
-		_prompt(w.controls.hint("jump")+"   Cross conveyor","Face straight across the low span and jump",ok,92.,true)
+		if w.actor.crouched:
+			_prompt(w.controls.hint("jump")+"   Vault conveyor","Release "+w.controls.hint("slow")+" and jump with the pack folded",ok,92.,true)
+		else:
+			_prompt(w.controls.hint("jump")+"   Cross conveyor","Face straight across the low span and jump",ok,92.,true)
 	if not w.freight.riding and not advancing:
 		if w.work.tool=="":
 			if navigating and not valve and not crossing:_markers(focus,pin,shared)
