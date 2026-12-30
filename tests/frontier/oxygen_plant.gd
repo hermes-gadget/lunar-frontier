@@ -285,7 +285,52 @@ func shared_purifier(home_first:bool)->void:
 	check(n.links[27].delivered>0 and n.life_reading(2).proven,"Shared purifier survives batch boundaries with Hearth built "+("first" if home_first else "last"))
 
 
+func dock_priority()->void:
+	var n:=rig()
+	n.machines[4].charge=1.4
+	n.step(240.)
+	check(n.life_reading(2).proven,"Prove a base home before extending it")
+	n.consumer(2,Vector3.RIGHT*12.,3.71,0,Vector3(8.,4.,12.),{"kind":"hearth"})
+	check(n.life_take_breath(2,1000.)==1000.,"Leave space for the electrolyser")
+	n.life_request(2,true,900.)
+	var old:Dictionary=n.life_reading(2)
+	var battery:float=n.machines[4].charge
+	n.step(.5,0.)
+	var m:Dictionary=n.machines[2]
+	var bus:Dictionary=n.grid.networks[m.bus]
+	var r:=n.life_reading(2)
+	check(r.online and r.docked and r.dock_paused and m.powered and is_equal_approx(m.kw,5.21),"Cabin keeps its full load. Only the suit compressor waits.")
+	check(r.oxygen==old.oxygen+15. and n.life_take(2)==0. and r.water<old.water,"Electrolysis still spends water and earns no suit credit")
+	check(bus.shortfall.is_empty() and bus.shed.is_empty() and is_equal_approx(bus.request,bus.served) and is_equal_approx(m.kw,m.served_last),"No phantom deficit, current or paid compressor")
+	check(is_equal_approx((battery-n.machines[4].charge)*7200.,bus.served+bus.loss),"Successful retry pays line loss only once")
+	var copy:=n.snapshot()
+	var outlook:Dictionary=preload("res://scripts/frontier/industry/outlook.gd").sample(n,2,func(_p:Vector3,dt:float)->float:return 1. if dt>=16. else 0.,32)
+	check(outlook.shortfall<0. and is_equal_approx(outlook.served[0],bus.served) and is_equal_approx(outlook.served[1],bus.served) and is_equal_approx(outlook.served[2],bus.served+.5),"Forecast retries the compressor when sunlight returns")
+	check(m.kw==copy.machines[2].kw and n.machines[4].charge==copy.machines[4].charge and n.life_reading(2)==r,"Forecast leaves paid service intact")
+	var resumed:=Network.new()
+	check(resumed.restore(copy),"Reopen the home during a paused refill")
+	resumed.life_request(2,true,900.)
+	resumed.step(.5,0.)
+	check(resumed.life_reading(2).dock_paused and resumed.life_take(2)==0.,"Cold dispatch rechecks the headroom")
+	resumed.step(.5,1.)
+	check(resumed.life_reading(2).online and not resumed.life_reading(2).dock_paused and resumed.life_take(2)==45. and is_equal_approx(resumed.machines[2].kw,5.71),"A paid compressor resumes at its usual speed")
+	n.life_request(2,true,0.)
+	n.step(.5,0.)
+	check(not n.life_reading(2).dock_paused and n.grid.dock_kw.is_empty() and n.life_take(2)==0.,"Leaving the cabin cancels the request")
+	n.life_request(2,true,900.)
+	n.links[12].limit=5.5
+	n.step(.5,1.)
+	check(n.life_reading(2).dock_paused and n.life_take(2)==0.,"Respect a narrow feeder even with full generation")
+	n.links[12].limit=5.
+	n.step(.5,1.)
+	check(not n.machines[2].powered and not n.life_reading(2).dock_paused and n.life_take(2)==0.,"No free cabin power when the base load cannot fit")
+	n.links[12].limit=5.5
+	n.machines[2].life.seconds=60.
+	n.step(.5,1.)
+	check(not n.machines[2].powered and not n.life_reading(2).dock_paused and n.life_reading(2).seconds==60.,"Qualification still requires the whole requested load")
+
 func _init()->void:
+	dock_priority()
 	shared_purifier(true)
 	shared_purifier(false)
 	recipe_and_hand()

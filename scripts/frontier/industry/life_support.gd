@@ -133,7 +133,9 @@ func prepare(net:RefCounted,m:Dictionary)->void:
 	var generating:bool=safe and _water(m)>.0000001 and (s.oxygen<PARCEL or testing)
 	dock=dock and safe and (s.oxygen>0. or generating)
 	if generating:m.kw+=ELECTROLYSER
-	if dock:m.kw+=COMPRESSOR
+	if dock:
+		m.kw+=COMPRESSOR
+		if s.seconds>=PROVED:net.grid.dock_kw[m.id]=COMPRESSOR
 	_homes[m.id]={"route":route,"safe":safe,"dock":dock,"generate":generating}
 	if testing and generating and s.seconds>=LIVE:
 		net.grid.reserve_tests[m.id]={"loads":route,"duration":PROVED-s.seconds}
@@ -224,7 +226,8 @@ func operate(net:RefCounted,m:Dictionary,dt:float)->void:
 		if amount>0. and draw_water(net,m.id,amount/PARCEL):
 			s.oxygen=minf(PARCEL,s.oxygen+amount)
 		if amount+.0000001<GAS_RATE*dt and proof:reason="Low water · check inlet split"
-	if setup.dock and m.powered:_deliver(m.id,breathe(m,minf(FILL_RATE*dt,missing)))
+	if setup.dock and m.powered and not net.grid.paused_docks.has(m.id):
+		_deliver(m.id,breathe(m,minf(FILL_RATE*dt,missing)))
 	if s.seconds<PROVED:
 		if reason=="":s.seconds=minf(PROVED,s.seconds+dt)
 		else:s.seconds=LIVE if s.seconds>=LIVE else 0.
@@ -247,7 +250,7 @@ static func read_test(out:Dictionary,s:Dictionary)->void:
 func reading(net:RefCounted,id:int)->Dictionary:
 	var m:Dictionary=net.machines.get(id,{})
 	var out:={"proven":false,"stage":0,"phase":"Pending","seconds":0.,"note":"No service","water":0.,
-		"oxygen":0.,"kw":0.,"online":false,"flow":0.,"docked":false}
+		"oxygen":0.,"kw":0.,"online":false,"flow":0.,"docked":false,"dock_paused":false}
 	if not m.has("life"):return out
 	out.kw=m.kw if m.powered else 0.
 	out.water=_water(m)
@@ -261,6 +264,7 @@ func reading(net:RefCounted,id:int)->Dictionary:
 			if line.kind=="pipe":out.flow+=line.rate
 		return out
 	var s:Dictionary=m.life
+	out.dock_paused=out.docked and net.grid.paused_docks.has(id)
 	out.oxygen=s.oxygen
 	read_test(out,s)
 	out.phase=["Pending","Live generation","Reserve bank","Proven"][out.stage]

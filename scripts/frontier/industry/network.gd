@@ -361,6 +361,7 @@ func step(dt:float,sunlight:Variant=1.)->void:
 		clock+=TICK
 		grid.held=held
 		grid.reserve_tests.clear()
+		grid.dock_kw.clear()
 		# All rules inspect the same pre-dispatch manifests. Movement
 		# rebuilds its own claims after the power and arrival phases.
 		var readings:={}
@@ -842,6 +843,8 @@ func restore(data:Dictionary,sites:Dictionary={})->bool:
 	relief_routes={}
 	grid.reserve_tests.clear()
 	grid.reserve_served.clear()
+	grid.dock_kw.clear()
+	grid.paused_docks.clear()
 	machines=data.machines.duplicate(true)
 	for m:Dictionary in machines.values():
 		if not m.has("recovered_share"):m.recovered_share=0.

@@ -62,6 +62,12 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 	var trip_id:=0
 	var backup:float=local.get("charge",0.)
 	var engine:=Grid.new()
+	# A paused compressor is still wanted. Offer the full load at every
+	# forecast sample, including the first one after the sun returns.
+	for uid:int in net.grid.dock_kw:
+		if not model.machines.has(uid):continue
+		engine.dock_kw[uid]=net.grid.dock_kw[uid]
+		if uid in net.grid.paused_docks:engine.paused_docks[uid]=net.grid.paused_docks[uid]
 	for i in range(0,horizon+1,SLOT):
 		model.offset=i
 		model.clock=net.clock+i
@@ -70,6 +76,8 @@ static func sample(net:RefCounted,id:int,solar:Variant,horizon:int=360,local:Dic
 		for bank in banks:remaining+=bank.charge
 		reserve.append(remaining)
 		var dt:=minf(SLOT,horizon-i) if i<horizon else .5
+		for uid:int in engine.paused_docks:
+			model.machines[uid].kw+=engine.paused_docks[uid]
 		engine.evaluate(model,dt,model.light)
 		var predicted:Dictionary=engine.networks[model.machines[id].bus]
 		available.append(predicted.generation)

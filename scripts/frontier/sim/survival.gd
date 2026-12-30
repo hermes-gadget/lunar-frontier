@@ -254,6 +254,7 @@ func dock_issue(id:int)->String:
 	var m:Dictionary=w.net.machines.get(id,{})
 	if m.get("site_kind")!="hearth":return "No suit dock"
 	if not m.commissioned or not m.enabled or m.tripped or id in w.net.held:return "Refill dock offline"
+	if m.powered and w.net.grid.paused_docks.has(id):return "Refill paused for cabin power"
 	var dry:bool=m.life.oxygen<=0. and w.net.life_reading(id).water<=.0000001
 	if not m.powered:return "Refill needs water and power" if dry else "Refill needs power"
 	return "Refill needs water" if dry else ""

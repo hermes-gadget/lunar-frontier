@@ -49,6 +49,10 @@ var backup_kj:={}
 # reservations only exist for the current physical dispatch interval.
 var reserve_tests:={}
 var reserve_served:={}
+# The compressor at a qualified home can wait for spare capacity. The
+# habitat and its oxygen plant still have to pay their entire load.
+var dock_kw:={}
+var paused_docks:={}
 var held:={}
 
 
@@ -566,6 +570,7 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 	_flex.clear()
 	_dispatched.clear()
 	reserve_served.clear()
+	paused_docks.clear()
 	for line:Dictionary in _wires:line.flow=0.
 	for bus:Dictionary in networks.values():
 		bus.merge({"available":0.,"request":0.,"served":0.,"loss":0.,"generation":0.,"bank_in":0.,
@@ -619,6 +624,20 @@ func evaluate(net:RefCounted,dt:float,solar:Variant)->void:
 		var draw:float=m.kw
 		var served_this:=draw<=.00001 or reserve_served.has(m.id)
 		if not served_this:served_this=_allocate(m.id,group,draw)>0.
+		if not served_this and m.id in dock_kw:
+			# The failed firm claim already rolled back its current and losses.
+			# Retry only when removing this one accessory can close the gap.
+			var extra:float=dock_kw[m.id]
+			var gap:float=group.shortfall.get(m.id,INF)
+			if gap<=extra+.000001 and draw>extra:
+				if _allocate(m.id,group,draw-extra)>0.:
+					draw-=extra
+					m.kw=draw
+					group.request-=extra
+					group.shortfall.erase(m.id)
+					paused_docks[m.id]=extra
+					served_this=true
+				else:group.shortfall[m.id]=gap
 		m.powered=served_this
 		# Last evaluated draw that the circuit actually paid for; survives the
 		# completion tick where operate() switches the machine to idle draw.

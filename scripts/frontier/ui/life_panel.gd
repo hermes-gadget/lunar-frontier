@@ -284,8 +284,12 @@ static func populate(b)->void:
 			var reason:="The first successful test ends protection everywhere. Supply this crew before the test finishes or their district will enter refuge."
 			b.row("migration","Before the test ends",w.districts.name(rack)+"   ·   No kits",reason,"Supply rack","Plan kits","",b.WARN,{"rack":rack})
 		var available:float=r.oxygen
-		b.row("gas","Suit dock","%d%% full   ·   %s stored"%[w.pilot.oxygen_percent(),w.return_walk.duration(ceili(available))],
-			"Enter the cabin to connect automatically. Electrolysis consumes water and power. The compressor draws extra power only while the tank fills. Stored time is measured at walking pace before scrubber upgrades.","Equipment")
+		var tank:="%d%% full   ·   %s stored"%[w.pilot.oxygen_percent(),w.return_walk.duration(ceili(available))]
+		var advice:="Enter the cabin to connect automatically. Electrolysis consumes water and power. The compressor draws extra power only while the tank fills. Stored time is measured at walking pace before scrubber upgrades."
+		if r.dock_paused:
+			tank="Refill paused   ·   %d%% full"%w.pilot.oxygen_percent()
+			advice="Cabin power takes priority. Your suit will refill when %.2f kW is free at Hearth. Add a charged bank or wait for sunlight. For air now, use an ice station."%w.net.Life.COMPRESSOR
+		b.row("gas","Suit dock",tank,advice,"Equipment","","",b.WARN if r.dock_paused else b.TEXT)
 	var connection:="Power melts one unit of ice every 30 s. Connect the outlet to Hearth. No cargo needed." if station else "Connect the oxygen station outlet to this inlet. Powered ice melts every 30 s."
 	var hose:Dictionary=w.net.links.get(path.get("hose",0),{})
 	if hose.is_empty():
