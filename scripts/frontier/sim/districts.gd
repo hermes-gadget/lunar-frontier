@@ -202,7 +202,9 @@ func _home_issue(slot:int,id:int)->Dictionary:
 	if not w.hab.working(id):return {"note":"Restore cabin air and power at "+name(id),"route":"life"}
 	var services:Dictionary=w.career.housing.by_home.get(id,{})
 	for key in NEEDS[clampi(slot,0,2)]:
-		if not services.has(key):return {"note":"Connect "+w.works.cards[key].name+" to "+name(id)}
+		if services.has(key):continue
+		if key in ["bunk","mess"]:return {"note":w.career.housing.quarters_hint(id,key,name(id))}
+		return {"note":"Connect "+w.works.cards[key].name+" to "+name(id)}
 	if w.unlimited:return {}
 	if refuge(id):return {"note":"Restart the watch at "+name(id),"route":"restart"}
 	if air_stop(id):return {"note":"Restore the oxygen feed at "+name(id),"route":"life"}

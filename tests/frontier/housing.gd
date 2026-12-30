@@ -40,12 +40,35 @@ func survey_rooms()->void:
 		if hab.shape(hab.pieces[id])=="module" and hab.inspect(id).commissioned:active.append(id)
 	berths.survey(hab,active)
 
+func collar_guidance()->void:
+	for yaw in 4:
+		var layout:=Habitat.new()
+		layout.height_at=func(_v):return 0.
+		var home:={"id":1,"kind":"hearth","pos":Vector3.UP,"yaw":yaw}
+		layout.place(home)
+		var rear:Dictionary=layout.sockets(home)[0]
+		var wing:={"kind":"crew_wing","pos":home.pos,"yaw":yaw+1}
+		verify("Rotate 90°" in layout.validate(wing),"Crosswise C02 needs a turn")
+		wing.yaw=yaw
+		verify("opposite the ramp" in layout.validate(wing),"Identify the rear of Hearth")
+		var center:Vector3=layout.snap("crew_wing",rear.pos,yaw)
+		verify(center.is_equal_approx(rear.pos+rear.dir*5.),"Aiming at the collar fits the wing end")
+		wing.pos=center
+		verify(layout.validate(wing)=="","The suggested pose is buildable")
+		wing.id=2
+		layout.place(wing)
+		var spare:={"kind":"room","pos":home.pos,"yaw":yaw}
+		verify("in use" in layout.validate(spare),"Never send a second room to an occupied collar")
+
 func pressure()->void:
+	collar_guidance()
 	hab.height_at=func(_v):return 0.
 	fit(1,"hearth",Vector3.ZERO)
 	hab.tick(10.)
 	survey_rooms()
 	verify(berths.rooms.is_empty() and berths.note().contains("C02"),"Private cabin")
+	var guide:=berths.quarters_hint(1,"bunk","Hearth 001")
+	verify("C02" in guide and "furnish" in guide and "Hearth 001" in guide,"The visor offers both housing routes at the selected home")
 	# An independent plant can commission a room without a walk from Hearth.
 	fit(31,"room",Vector3.RIGHT*24.)
 	fit(32,"bunk",Vector3(22.2,0,1.8))
@@ -67,11 +90,13 @@ func pressure()->void:
 	verify(report.reserve==hab.LOCK_VOLUME and hab.inspect(2).status.contains("short"),"A new extension cannot take the final lock cycle")
 	verify(report.cartridges==1 and report.with_reserve==1,"One 300-unit cartridge")
 	verify(berths.blocked.get("bunk")=="Supply breathing air","Air shortage reported")
+	verify(berths.quarters_hint(1,"bunk","Hearth 001")=="Supply breathing air · Hearth 001","Repair an existing room before suggesting another one")
 	verify(hab.supply(1,"cartridge",1)==1,"Insert exact shortage")
 	hab.tick(10.)
 	survey_rooms()
 	verify(hab.inspect(1).with_reserve==0 and berths.rooms.get("bunk")==2,"Commissioned room")
 	verify(berths.note().contains("Galley"),"Only the table missing")
+	verify("Fit Galley table" in berths.quarters_hint(1,"mess","Hearth 001"),"Furnish the existing extension")
 	fit(4,"hearth",Vector3.RIGHT*50.)
 	fit(5,"room",Vector3(50,0,9))
 	fit(6,"mess",Vector3(52,0,10))
@@ -80,6 +105,7 @@ func pressure()->void:
 	hab.tick(12.)
 	survey_rooms()
 	verify(hab.room_functions(5).has("mess") and not berths.rooms.has("mess"),"No combining services across two unconnected houses")
+	verify("Fit Galley table" in berths.quarters_hint(1,"mess","Hearth 001"),"A second kitchen should not change the first home's job")
 	fit(7,"mess",Vector3(2,0,10))
 	hab.tick(3.)
 	survey_rooms()

@@ -283,6 +283,16 @@ func validate(piece:Dictionary,extra:Array=[])->String:
 		if _overlap(piece,q):
 			if family=="furniture" and q.kind in ["hearth","crew_wing","workshop"]:
 				return "Fixed interior · furnish a Living module or Control room"
+			if q.kind=="hearth" and piece.kind in ["crew_wing","workshop","room","corridor"]:
+				var rear:Dictionary=sockets(q)[0]
+				for other in neighbours:
+					if other==q or shape(other) not in ["module","lock","wall"]:continue
+					for port in sockets(other):
+						if port.dir==-rear.dir and port.pos.distance_to(rear.pos)<EPS:
+							return "Hearth collar in use · extend from a free collar"
+				for port in sockets(piece):
+					if port.dir==-rear.dir:return "Aim at Hearth’s rear collar · opposite the ramp"
+				return "Rotate 90° · aim at Hearth’s rear collar"
 			return "Clear of "+str(catalog[q.kind].name)+" required."
 		if family=="furniture" and shape(q)=="module":
 			var box:=bounds(piece)

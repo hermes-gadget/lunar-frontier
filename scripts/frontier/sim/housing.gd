@@ -74,6 +74,21 @@ func _diagnose(hab:RefCounted)->void:
 			blocked[key]=note
 			blocked_at[key]=id
 
+func quarters_hint(id:int,key:String,site:String)->String:
+	# The job follows one Hearth. A working galley across the pass can't
+	# replace the one here, and a dry berth here only needs a repair.
+	if id==home and blocked_at.has(key):
+		var at:int=blocked_at[key]
+		if at in _hab.pieces:
+			var source:int=_hab._source(at)
+			if source==id:return blocked[key]+" · "+site
+			if source==0:return "Join the room to "+site+" · rear collar"
+	var fitted:Dictionary=by_home.get(id,{})
+	if not fitted.has("bunk") and not fitted.has("mess"):
+		return "Attach C02 or furnish a room · "+site
+	var part:="Berth" if key=="bunk" else "Galley table"
+	return "Fit "+part+" in a room · "+site
+
 func note()->String:
 	if not home:return "Restore air and power at Hearth"
 	for key in ["bunk","mess"]:
