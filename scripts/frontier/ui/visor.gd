@@ -1,5 +1,6 @@
 extends "res://scripts/frontier/ui/headset.gd"
 const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
+const CaseList:=preload("res://scripts/frontier/ui/readouts.gd")
 const FieldJob:=preload("res://scripts/frontier/sim/field_job.gd")
 ## All numbers here are sampled from the live pilot and settlement.
 const SiteReadout:=preload("res://scripts/frontier/ui/site_readout.gd")
@@ -659,7 +660,7 @@ func _markers(focus:Dictionary,pin:Dictionary,shared:bool)->void:
 		_case_count=w.caches.size()
 		_case_pin=pinned
 	for group in _cargo_labels:
-		var label:="Recovery" if group.rescue else "Rations" if group.rations else "Cargo"
+		var label:="Lost pack "+CaseList.case_number(group) if group.rescue else "Rations" if group.rations else "Cargo"
 		if group.count>1:label+=" ×%d"%group.count
 		_marker(group.pos+Vector3.UP*.6,label,ok if group.rescue else PAPER)
 
@@ -667,14 +668,21 @@ func cargo_groups()->Array:
 	# A row of dropped stacks used to fill the visor with identical labels.
 	# Keep the actual cases separate in the world, inventory and map.
 	var nearby:=[]
+	var pinned:Variant=w.pilot.pin.get("id")
+	# The map's Cases shortcut can replace the nearest lost pack with
+	# any chosen pack, even if it is behind the player or far away.
+	var guided:bool=w.caches.get(pinned,{}).get("rescue",false)
 	for cache in w.caches.values():
-		if is_same(cache.id,w.pilot.pin.get("id")):continue
+		if is_same(cache.id,pinned) or (guided and cache.rescue):continue
 		var dist:float=cache.pos.distance_squared_to(w.actor.position)
 		var rations:bool=cache.get("rescue_cache",false)
 		if rations and dist>32.*32.:continue
 		if dist<=250.*250. or cache.rescue:
-			nearby.append({"pos":cache.pos,"rescue":cache.rescue,"rations":rations,"dist":dist,"count":1})
-	nearby.sort_custom(func(a,b):return a.dist<b.dist if a.rescue==b.rescue else a.rescue)
+			nearby.append({"id":cache.id,"pos":cache.pos,"rescue":cache.rescue,"rations":rations,"dist":dist,"count":1})
+	nearby.sort_custom(func(a,b):
+		if a.rescue!=b.rescue:return a.rescue
+		if a.dist!=b.dist:return a.dist<b.dist
+		return a.id>b.id)
 	var groups:=[]
 	var ordinary:=0
 	for candidate in nearby:
@@ -685,6 +693,7 @@ func cargo_groups()->Array:
 				merged=true
 				break
 		if merged:continue
+		if candidate.rescue and not groups.is_empty():continue
 		if not candidate.rescue:
 			if ordinary==3:continue
 			ordinary+=1

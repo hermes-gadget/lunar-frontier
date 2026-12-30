@@ -39,6 +39,23 @@ func groups()->void:
 	check(labels.size()==4 and labels[0].rescue and labels[0].pos.x==700.,"Always keep a remote recovery case")
 	check(labels[1].count==4 and labels[2].count==5 and labels[3].count==5,"Stack dropped markers and exclude an existing pin")
 	check(yard.caches.size()==27,"Marker limits do not merge inventory")
+	for i in 5:
+		yard.caches[40+i]={"id":40+i,"pos":Vector3.BACK*[282.,272.,278.,90.,801.][i],"rescue":true}
+	labels=visor.cargo_groups()
+	check(labels.size()==4 and labels[0].id==43 and labels[0].count==1,"Show only the nearest lost pack alongside stacked cargo")
+	check(labels[1].count==4 and yard.pilot.pin.id==1,"Unrelated pin and cargo stay separate")
+	yard.caches[45]={"id":45,"pos":Vector3.BACK*90.,"rescue":true}
+	labels=visor.cargo_groups()
+	check(labels[0].count==2 and labels[0].id==45,"The newer serial identifies a stack at the same spot")
+	yard.pilot.pin={"id":44}
+	var before:=yard.caches.duplicate(true)
+	labels=visor.cargo_groups()
+	check(labels.size()==3 and labels.all(func(g):return not g.rescue),"A chosen lost pack replaces all automatic recovery bearings")
+	check(yard.pilot.pin.id==44 and before==yard.caches,"Tracking lost equipment cannot mutate any case or pin")
+	yard.pilot.pin.clear()
+	yard.caches.erase(43)
+	yard.caches.erase(45)
+	check(visor.cargo_groups()[0].id==41,"The next nearest case returns after collection")
 	visor.free()
 
 func belt_pocket():

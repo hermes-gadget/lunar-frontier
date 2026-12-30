@@ -29,6 +29,17 @@ static func case_title(box:Dictionary,fallback:="Field case")->String:
 static func case_pin(box:Dictionary)->Dictionary:
 	return {"id":box.id,"name":case_title(box,"Cargo")+"   "+case_number(box),"pos":box.pos}
 
+static func pack_contents(w:Node,box:Dictionary)->String:
+	var stock:Dictionary=box.stock
+	var lead:=""
+	for key:String in stock:
+		if stock[key]>stock.get(lead,0) or (stock[key]==stock.get(lead,0) and key<lead):lead=key
+	if lead.is_empty():return "Recover your equipment on foot"
+	var name:String=w.net.items.get(lead,{}).get("name",lead.capitalize())
+	var summary:="%d × %s"%[stock[lead],name]
+	if stock.size()>1:summary+="   +%d more"%(stock.size()-1)
+	return summary
+
 static func status(w:Node,layer:int)->Array:
 	var rows:=[]
 	match layer:
@@ -141,14 +152,16 @@ static func status(w:Node,layer:int)->Array:
 				if not supply and not box.get("rescue",false):continue
 				var pin:=case_pin(box)
 				var n:int=box.stock.get("ration",0)
-				var text:=("%d ration"%n if n==1 else "%d rations"%n)+"   /   Eat indoors" if supply else "Recover your equipment on foot"
+				var text:=("%d ration"%n if n==1 else "%d rations"%n)+"   /   Eat indoors" if supply else pack_contents(w,box)
 				var row:=_row(pin.pos,pin.name,text,not supply)
 				row.pin=pin
 				row.symbol="clinic" if supply else "pack"
 				cases.append(row)
 			cases.sort_custom(func(a,b):
 				if a.alarm!=b.alarm:return a.alarm
-				return w.actor.position.distance_squared_to(a.pos)<w.actor.position.distance_squared_to(b.pos))
+				var left:float=w.actor.position.distance_squared_to(a.pos)
+				var right:float=w.actor.position.distance_squared_to(b.pos)
+				return left<right if left!=right else a.pin.id>b.pin.id)
 			rows.append_array(cases)
 	return rows
 

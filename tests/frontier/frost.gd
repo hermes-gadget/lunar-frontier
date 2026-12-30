@@ -189,6 +189,13 @@ func _equipment(w:Site)->void:
 	var rows:=Readouts.status(w,5)
 	check(rows.size()==2 and rows[0].pin.id==4 and rows[1].pin.id==-10001,"Only marked cases in the map register, recovery first")
 	check(rows[1].detail.contains("2 rations") and not rows[1].pin.name.contains("-"),"Case count and readable label")
+	check(rows[0].detail=="4 × "+w.net.items.iron.name,"Lost pack uses the catalogue name and actual quantity")
+	w.caches[4].stock={"plate":4,"iron":4,"ration":2}
+	var multi:=Readouts.status(w,5)
+	check(multi[0].detail==rows[0].detail+"   +2 more" and multi[0].pin==rows[0].pin,"Tied stacks have stable names without changing the marker")
+	w.caches[4].stock.plate+=1
+	check(Readouts.status(w,5)[0].detail=="5 × "+w.net.items.plate.name+"   +2 more","Map shows the largest remaining stack")
+	w.caches[4].stock={"iron":4}
 	var supply:=Locator.stock_pin(w,-10001,"Emergency ration")
 	check(Locator._title(w,-10001)=="Emergency rations" and Readouts.source_number(w,-10001)=="001","Nearest stock and local holds share the map label")
 	check(Readouts.source_number(w,4)=="004" and Readouts.source_number(w,10001)=="10001","Real IDs above 9999 keep their digits")
