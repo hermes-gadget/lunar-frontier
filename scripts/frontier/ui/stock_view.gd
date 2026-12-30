@@ -57,7 +57,7 @@ static func _stock(b,r:Rect2,e:Dictionary)->void:
 	var nearest:int=data.nearest
 	if Locate._present(b.w,nearest):
 		var direction:Vector3=Locate._position(b.w,nearest)-b.w.actor.position
-		D.fit(b,area.position+Vector2(0,16),"Nearest    /    %s %03d"%[Locate._title(b.w,nearest),nearest],25,area.size.x,D.INK,b.strong)
+		D.fit(b,area.position+Vector2(0,16),"Nearest    /    %s %s"%[Locate._title(b.w,nearest),Locate.Readouts.source_number(b.w,nearest)],25,area.size.x,D.INK,b.strong)
 		_bearing(b,area.grow_individual(0,-44.,0,0),direction)
 	else:D.note(b,area,"The nearest source has moved. Refresh the list to get another bearing.")
 
@@ -106,7 +106,7 @@ static func _site(b,r:Rect2,e:Dictionary)->void:
 		D.note(b,body,e.description,23,D.INK)
 		return
 	var delta:Vector3=data.pos-w.actor.position
-	var info:="Station %03d"%data.site if job else "Location %03d"%data.site
+	var info:=("Station " if job else "Location ")+Locate.Readouts.source_number(w,data.site)
 	var distance:=Compass.distance(delta.length())
 	D.heading(b,r,info,e.name,distance)
 	var half:=r.size.x*.416

@@ -26,7 +26,7 @@ static func _present(w:Node,id:int)->bool:
 	return id in w.caches or (id in w.works.sites and (id in w.net.machines or id in w.hab.drawers.holds))
 
 static func _title(w:Node,id:int)->String:
-	if id in w.caches:return "Emergency rations" if w.caches[id].get("rescue_cache",false) else "Lost pack" if w.caches[id].get("rescue",false) else "Field case"
+	if id in w.caches:return Readouts.case_title(w.caches[id])
 	if id in w.hab.drawers.holds:return w.works.site_name(id)+" drawer"
 	return w.works.site_name(id)
 
@@ -119,7 +119,7 @@ static func _queue(b)->void:
 		var detail:="The queue already counts this buffer, incoming parcels and parts made by earlier orders."
 		if stored:
 			var nearest:int=stock.id
-			detail+="\n\nNearest stock    /    %s %03d\n%d × %s   ·   %s away"%[_title(w,nearest),nearest,w.ops.stock(nearest)[key],w.item(key),b.distance_text(stock.nearest)]
+			detail+="\n\nNearest stock    /    %s %s\n%d × %s   ·   %s away"%[_title(w,nearest),Readouts.source_number(w,nearest),w.ops.stock(nearest)[key],w.item(key),b.distance_text(stock.nearest)]
 			if _kind(w,nearest) not in ["case","depot","kestrel","tank"]:
 				detail+="\nTaking machine inputs can interrupt another order."
 		if short:detail+="\n\n%d still needed after collecting stock."%short
@@ -172,7 +172,7 @@ static func _sources(b)->void:
 		var kind:=_kind(w,id)
 		var title:=_title(w,id)
 		var range_text:String=b.distance_text(source.distance)
-		var serial:=Readouts.case_number(w.caches[id]) if id in w.caches else "%03d"%id
+		var serial:=Readouts.source_number(w,id)
 		var note:="%s    /    %s    ·    %s"%[range_text,serial,"Sealed case" if sealed else "Pipe connection" if fluid else "Within reach" if local else "Collect on site"]
 		var text:="%s    ×%d\n%.1f kg    /    %s away\n\n"%[w.item(key),source.qty,w.net.items[key].kg*source.qty,range_text]
 		if sealed:text+="Use Recover fluid while standing near the case and a compatible reservoir. Pipe it from the reservoir."

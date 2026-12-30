@@ -20,9 +20,14 @@ static func case_number(box:Dictionary)->String:
 	var number:int=absi(box.id)%10000 if box.get("rescue_cache",false) else box.id
 	return "%03d"%number
 
+static func source_number(w:Node,id:int)->String:
+	return case_number(w.caches[id]) if id<0 and id in w.caches else "%03d"%id
+
+static func case_title(box:Dictionary,fallback:="Field case")->String:
+	return "Emergency rations" if box.get("rescue_cache",false) else "Lost pack" if box.get("rescue",false) else fallback
+
 static func case_pin(box:Dictionary)->Dictionary:
-	var title:="Emergency rations" if box.get("rescue_cache",false) else "Lost pack" if box.get("rescue",false) else "Cargo"
-	return {"id":box.id,"name":title+"   "+case_number(box),"pos":box.pos}
+	return {"id":box.id,"name":case_title(box,"Cargo")+"   "+case_number(box),"pos":box.pos}
 
 static func status(w:Node,layer:int)->Array:
 	var rows:=[]

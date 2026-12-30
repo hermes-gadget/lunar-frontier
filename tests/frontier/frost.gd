@@ -190,6 +190,8 @@ func _equipment(w:Site)->void:
 	check(rows.size()==2 and rows[0].pin.id==4 and rows[1].pin.id==-10001,"Only marked cases in the map register, recovery first")
 	check(rows[1].detail.contains("2 rations") and not rows[1].pin.name.contains("-"),"Case count and readable label")
 	var supply:=Locator.stock_pin(w,-10001,"Emergency ration")
+	check(Locator._title(w,-10001)=="Emergency rations" and Readouts.source_number(w,-10001)=="001","Nearest stock and local holds share the map label")
+	check(Readouts.source_number(w,4)=="004" and Readouts.source_number(w,10001)=="10001","Real IDs above 9999 keep their digits")
 	check(supply==rows[1].pin and supply.name.ends_with("001"),"A supply case has the same pin from its item and the atlas")
 	var pack:=Locator.stock_pin(w,4,"Iron")
 	check(pack.id==4 and pack.name.begins_with(rows[0].pin.name) and pack.name.ends_with("Iron"),"A recovery pin names both the lost pack and the sought item")

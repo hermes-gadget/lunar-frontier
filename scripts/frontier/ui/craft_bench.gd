@@ -6,6 +6,7 @@ const S:=preload("res://scripts/frontier/ui/field_style.gd")
 const Art:=preload("res://scripts/frontier/ui/studies.gd")
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
+const Readouts:=preload("res://scripts/frontier/ui/readouts.gd")
 
 const BODY:=Color("182227")
 const DEEP:=Color("10181c")
@@ -363,7 +364,7 @@ static func _bench(b,w:Node,area:Rect2)->void:
 			var sources:PackedStringArray=[]
 			for line in collect.lines:
 				var label:String="Kestrel" if line.id==w.freight.vehicle else "Case" if line.id in w.caches else "Depot"
-				sources.append("%s %03d · %s"%[label,line.id,w.goods(line.parts)])
+				sources.append("%s %s · %s"%[label,Readouts.source_number(w,line.id),w.goods(line.parts)])
 			var quote:String="  /  ".join(sources)
 			D.fit(b,Vector2(x0,sy+34.),quote,23,area.size.x*.86,SECOND,b.strong)
 		elif collect.get("limited",false):

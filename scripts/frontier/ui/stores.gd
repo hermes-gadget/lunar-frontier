@@ -3,6 +3,7 @@ const Drive:=preload("res://scripts/frontier/ui/drive_review.gd")
 const Job:=preload("res://scripts/frontier/sim/field_job.gd")
 const Supply:=preload("res://scripts/frontier/sim/supply.gd")
 const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
+const Readouts:=preload("res://scripts/frontier/ui/readouts.gd")
 
 func _drop_stamp(b,key:String,count:int)->Dictionary:
 	return {"item":key,"n":b.quantity(),"at":b.selected,"stock":count,
@@ -215,7 +216,7 @@ func collect_row(b,deck:=false,packing:=false)->void:
 		details+=("\nLoad now    /    " if deck else "\nPack now    /    ")+w.goods(quote.parts)
 		for line in quote.lines:
 			var name:="Pack" if line.id==1 else "Kestrel" if line.id==w.freight.vehicle else "Case" if line.id in w.caches else "Depot"
-			if line.id!=1:name+=" %03d"%line.id
+			if line.id!=1:name+=" "+Readouts.source_number(w,line.id)
 			details+="\n"+name+"    /    "+w.goods(line.parts)
 	if quote.limited:
 		if not count:note=target.capitalize()+" full"
@@ -244,7 +245,7 @@ func _near(b,id:int,label:String,where:Vector3,case:bool)->void:
 	var distance:float=w.actor.position.distance_to(where)
 	var detail:="%.2f kg total"%w.pilot.mass(stock)
 	for key in contents:detail+="\n%d × %s     %.2f kg"%[contents[key],w.item(key),w.net.items[key].kg*contents[key]]
-	b.row("near/"+str(id),label+"   %03d"%id,note,detail,"Open" if case else "Transfer","","%.1f m"%distance)
+	b.row("near/"+str(id),label+"   "+Readouts.source_number(w,id),note,detail,"Open" if case else "Transfer","","%.1f m"%distance)
 
 func _parts(w:Node,bill:Dictionary)->String:
 	var parts:={}
@@ -440,10 +441,9 @@ func populate(b)->void:
 			var window:Dictionary=w.net.queue_window(id)
 			var name:String=w.works.cards[w.works.sites[id].kind].name if id in w.works.sites else "Cargo case"
 			if id in w.hab.drawers.holds:name=w.works.site_name(id)+" drawer"
-			if id in w.caches:
-				name="Supply cache" if w.caches[id].get("rescue_cache",false) else "Recovery case" if w.caches[id].get("rescue",false) else "Field case"
+			if id in w.caches:name=Readouts.case_title(w.caches[id])
 			var local_hold:bool=id in w.caches or id==w.freight.vehicle or w.net.machines.get(id,{}).get("kind")=="depot"
-			if local_hold and id>0:name+=" %03d"%id
+			if local_hold:name+=" "+Readouts.source_number(w,id)
 			if not window.get("gap",{}).is_empty():summary+="   /   Next run needs "+w.goods(window.gap)
 			b.heading(name,"Cargo    /    "+summary,["Take","Store"] if not w.caches.has(id) else ["Take"])
 			if b.tab==1 and not window.is_empty():
@@ -474,7 +474,7 @@ func populate(b)->void:
 					if p.kind=="kestrel" or (p.id in w.net.machines and w.net.machines[p.id].capacity>0):
 						_near(b,p.id,w.works.cards[p.kind].name,w.freight.rover.position if p.kind=="kestrel" else p.pos,false)
 				for cache in w.caches.values():
-					_near(b,cache.id,"Supply cache" if cache.get("rescue_cache",false) else "Recovery case" if cache.get("rescue",false) else "Field case",cache.pos,true)
+					_near(b,cache.id,Readouts.case_title(cache),cache.pos,true)
 				b.row("locator","Stock finder","Search other sites","Find stores beyond arm’s reach. Mark a location or open a nearby hold.","Locate cargo")
 		"craft":
 			b.heading("Fabricator","Portable tools    /    "+summary,["For this job","All recipes","Emergency","Batch"])
