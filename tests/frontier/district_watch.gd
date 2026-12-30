@@ -365,7 +365,8 @@ func relief_desk()->void:
 	verify(b.current().id=="restart" and b.current().verb=="Mark cell" and b.current().details.source==plant,"Offer the local cell instead of quoting its output as sealed stock")
 	var balance:Dictionary=d.kit_balance(home)
 	verify(balance.ready==1 and balance.rack==0 and balance.take==1 and balance.stow==0 and balance.inbound==0,"Tray is separate from the paid rack")
-	verify("1 ready" in b.current().note and d.kit_instruction(balance)=="Collect 1 kit at Cell %03d"%plant,"Identify finished goods that can actually be collected")
+	verify("Output tray" in b.current().note and "°" in b.current().note and d.kit_instruction(balance)=="Collect 1 kit at Cell %03d"%plant,"Identify finished goods and give the bearing to the cell")
+	verify("Take" in b.current().description and "Unload your pack" in b.current().description,"Show the two named controls in order")
 	var saved_pack:Dictionary=w.pilot.cargo.duplicate()
 	w.pilot.cargo.life_kit=needed
 	b.invoke("restart",false)

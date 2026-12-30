@@ -1,6 +1,7 @@
 extends RefCounted
 ## The rack faces the crew, the operator sees each bay and its remaining
 ## life. Actions use the displayed station, person and quoted roster size.
+const Sounding:=preload("res://scripts/frontier/geo/sounding.gd")
 const D:=preload("res://scripts/frontier/ui/draft.gd")
 const F:=preload("res://scripts/frontier/ui/folio.gd")
 const COPPER:=Color("ffc487")
@@ -203,10 +204,15 @@ static func populate(b)->void:
 				help="Cell %03d   ·   %s. "%[cell.id,line.note]+line.detail
 				if supply.take>0 and not supply.stow:
 					title="Collect finished kits"
-					text="Cell %03d   ·   %d ready"%[cell.id,supply.ready]
+					var delta:Vector3=cell.pos-w.actor.position
+					var nearby:bool=not local and w.ops.within_reach(cell.id)
 					source=cell.id
-					action="Mark cell"
-					route="collect"
+					text="Output tray   ·   %s   ·   %03d°"%[Sounding.distance(delta.length()),Sounding.bearing(delta)]
+					help="Use Take at the cell to move the finished kits to your pack. Return to "+d.name(id)+" and choose Unload your pack."
+					if supply.take<needed:
+						help+="\n\nYou can also wait for another kit here." if not d.kit_watch(id).is_empty() else "\n\nCheck the emergency circuit for the remaining kits."
+					action="Open tray" if nearby else "Mark cell"
+					route="tray" if nearby else "collect"
 		elif reason!="":
 			title="Restore life support"
 			action="Life support"
@@ -218,7 +224,7 @@ static func populate(b)->void:
 			route="idle"
 			text="No residents   ·   %d sealed"%sealed
 			help="No residents are assigned to this watch."
-		if not local and route!="collect":
+		if not local and route not in ["collect","tray"]:
 			title="Return to Hearth"
 			action="Mark entrance"
 			route="mark"
@@ -235,7 +241,12 @@ static func populate(b)->void:
 		"Transfer" if w.ops.within_reach(id) else "Mark entrance","Plan kits")
 	if d.refuge(id):
 		var cell:=_live_cell(w,id)
-		var state:String="Single supply line" if cell.is_empty() else "Cell %03d   ·   "%cell.id+_line(w,cell).note
+		var state:="Single supply line"
+		if not cell.is_empty():
+			state="Cell %03d   ·   "%cell.id
+			if cell.stock.get("life_kit",0)>0:
+				state+="Next kit   ·   %d%%"%clampi(floori(cell.progress*100.),0,99) if cell.running else cell.status
+			else:state+=_line(w,cell).note
 		b.row("relief","Emergency circuit",state,RELIEF,"Choose line")
 		_wait_row(b,id)
 	if not n and d.homes.get(id,{}).get("credit",0.)>0.:
@@ -300,10 +311,20 @@ static func invoke(b,key:String,aux:bool)->void:
 				var need:int=d.members(id).size()-d.sealed(id)
 				if need>0:b.child("plan",{"item":"life_kit","n":need})
 				else:b.tip("Kits already delivered")
-			elif row.details.route=="collect":
+			elif row.details.route in ["collect","tray"]:
 				var supply:Dictionary=d.kit_balance(id)
 				if not d.refuge(id) or supply.site!=row.details.source or not supply.take or supply.stow:
 					b.tip("Kit supply changed   ·   Check the rack")
+				elif row.details.route=="tray":
+					if not w.ops.within_reach(supply.site):
+						b.tip("Return to the cell to collect kits")
+						return
+					b.child("transfer",{"id":supply.site})
+					for i in b.rows.size():
+						if b.rows[i].id=="stack/life_kit":
+							b.choose(i)
+							b._reveal()
+							break
 				else:_mark(b,supply.site)
 			elif not d.console(id) or not d.refuge(id):
 				b.tip("Watch changed   ·   Check the home console")
