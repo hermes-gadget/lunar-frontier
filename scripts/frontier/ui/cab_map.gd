@@ -140,5 +140,5 @@ func _paint()->void:
 	var air_tint:=AMBER if air_fraction<=.30 else ICE
 	_line(Vector2(342.,270.),Vector2(620.,270.),RULE,3.)
 	_line(Vector2(342.,270.),Vector2(342.+278.*air_fraction,270.),air_tint,5.)
-	_text(Vector2(343.,309.),"AIR",31,air_tint)
+	_text(Vector2(343.,309.),"RIDING",29,air_tint)
 	_text(Vector2(620.,309.),_w.return_walk.duration(air_seconds),35,TYPE if air_fraction>.30 else AMBER,1.)

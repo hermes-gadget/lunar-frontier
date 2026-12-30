@@ -105,6 +105,10 @@ func _cockpit()->void:
 	check(screen.refreshes>0 and screen._fix.is_finite(),"In-cab bearing tracks the map pin")
 	check(screen.contacts==rover.grounded_wheels and screen.bearings.count(1)==screen.contacts,"Display agrees with the six physical suspension contacts")
 	check(screen.air_seconds==w.return_walk.reserve_seconds(w) and screen.air_seconds>w.return_walk.walking_seconds(w),"Seated oxygen clock uses the current life-support load")
+	var tank:float=w.pilot.reserve
+	var foot:int=w.return_walk.walking_seconds(w)
+	check(w.visor.walking_clock()=="ON FOOT   "+w.return_walk.duration(foot),"Dismount clock quotes the walking rate before the pilot exits")
+	check(tank==w.pilot.reserve and foot==ceili(tank/(.75 if w.career.has("life") else 1.)-.000001),"Reading the walking estimate uses no oxygen")
 	if output!="":
 		w.visor.queue_redraw()
 		await _photo("07-cockpit")
@@ -112,6 +116,8 @@ func _cockpit()->void:
 	w.pilot.reserve=w.pilot.capacity()*.2
 	screen.sample(.25,true)
 	check(is_equal_approx(screen.air_fraction,.2) and screen.air_seconds==w.return_walk.reserve_seconds(w),"Cockpit reflects low air")
+	var low:int=w.return_walk.walking_seconds(w)
+	check(low<foot and low<screen.air_seconds and w.visor.walking_clock().ends_with(w.return_walk.duration(low)),"The low suit estimate follows the same tank without the seat reduction")
 	var refreshes:int=screen.refreshes
 	screen.sample(.25,false)
 	check(screen.refreshes==refreshes,"No hidden updates in chase view")

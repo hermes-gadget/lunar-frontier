@@ -250,6 +250,9 @@ func _flight_meter(at:Vector2)->Rect2:
 	copy(p+Vector2(345,62),arrow+"  %.1f m/s"%absf(speed),19,TEXT,SMALL,1.)
 	return box
 
+func walking_clock()->String:
+	return "ON FOOT   "+w.return_walk.duration(w.return_walk.walking_seconds(w))
+
 func _vitals(showing_protection:=false,clock_shown:=false)->Rect2:
 	_using_dash=w.freight.driving and not w.freight.chase and w.freight.console.speed_in_view(w.camera,4. if _using_dash else 16.)
 	var left:=20. if _using_dash else 159.
@@ -284,11 +287,16 @@ func _vitals(showing_protection:=false,clock_shown:=false)->Rect2:
 			_reading(ticks,"battery",display,info.charge,ok if info.charge>.15 else warn,"TRACTION")
 			var flow:="REGEN" if power<-.1 else "DRAW"
 			pad=pad.merge(_aux_strip(signpos,"power","%s   %.1f kW"%[flow,absf(power)],ok if power<-.1 else CERAMIC))
+			signpos.y-=40.
 			load=w.freight.rover.load_kg
 			if w.freight.carrier:load+=w.freight.carrier.payload
 			cap=w.freight.capacity()
 		else:
-			_reading(ticks,"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.oxygen_fraction(),ok if w.pilot.oxygen_fraction()>.30 else warn,"EVA O₂")
+			_reading(ticks,"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.oxygen_fraction(),ok if w.pilot.oxygen_fraction()>.30 else warn,"RIDING")
+		# Moving the same tank from the cab to a walking suit increases its
+		# draw. Keep the dismount estimate visible beside charge and cargo.
+		var tint:Color=warn if w.pilot.oxygen_fraction()<=.30 else CERAMIC
+		pad=pad.merge(_aux_strip(signpos,"helmet",walking_clock(),tint))
 	elif w.actor.comfortable:
 		var here:=_cabin()
 		var pressure:float=here.get("pressure",0.)
@@ -321,11 +329,8 @@ func _vitals(showing_protection:=false,clock_shown:=false)->Rect2:
 		copy(top,mode,18,warn if urgent else CERAMIC,SMALL)
 		if w.pilot.lamp:_mark("light",top+Vector2(182,0),24,warn)
 		_reading(ticks,"battery","%d%%"%roundi(w.pilot.charge*100.),w.pilot.charge,ok if w.pilot.charge>.15 else warn,"CELL")
-	if w.freight.driving and w.pilot.oxygen_fraction()<.30:
-		_reading(ticks+Vector2(0,47),"oxygen",w.return_walk.duration(w.return_walk.reserve_seconds(w)),w.pilot.oxygen_fraction(),warn,"EVA O₂")
-	else:
-		var text:="%.0f / %.0f kg"%[load,cap] if w.freight.driving else "%.1f / %.0f kg"%[load,cap]
-		_reading(ticks+Vector2(0,47),"weight" if w.freight.driving else "pack",text,load/cap,warn if load/cap>.91 else CERAMIC)
+	var text:="%.0f / %.0f kg"%[load,cap] if w.freight.driving else "%.1f / %.0f kg"%[load,cap]
+	_reading(ticks+Vector2(0,47),"weight" if w.freight.driving else "pack",text,load/cap,warn if load/cap>.91 else CERAMIC)
 	# A dedicated engraved health strip keeps the instrument's geometry
 	# stable when load, remaining air and cockpit information change.
 	var health:float=w.pilot.health
