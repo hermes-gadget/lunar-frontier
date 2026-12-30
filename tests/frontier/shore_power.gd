@@ -14,7 +14,44 @@ func check(value:bool,what:String)->void:
 func near(a:float,b:float,msg:String)->void:
 	check(absf(a-b)<.000001,msg+"   received %.8f, expected %.8f"%[a,b])
 
+func _nearby_banks()->void:
+	var net:=GridNet.new()
+	var g=net.grid
+	for id in [4,5,6]:
+		check(net.add(id,"battery",Vector3.RIGHT*float(id),0.),"Nearby battery")
+	net.machines[4].charge=0.
+	net.machines[5].charge=.4
+	net.machines[6].charge=.8
+	g.dock(4,1.,false,[5,6])
+	net.step(.5,0.)
+	near(g.shore_kwh,0.,"No bank may discharge under surplus-only policy")
+	g.dock(4,1.,true,[5,6])
+	net.step(.5,0.)
+	check(g.plug==5,"Select the closest supplying bank")
+	near(g.shore_kw,6.*.94,"Only one shore connector per dispatch")
+	near(net.machines[6].charge,.8,"Never debit another bank simultaneously")
+	net.machines[5].enabled=false
+	net.step(.5,0.)
+	check(g.plug==6 and g.shore_kw>0.,"Loss of the second bank does not strand the driver")
+	net.machines[4].charge=.25
+	net.step(.5,0.)
+	check(g.plug==4 and g.shore_kw>0.,"A nearer working bank takes precedence")
+	g.dock(0,0.,false)
+	var stored:float=net.machines[4].charge
+	net.step(12.,0.)
+	check(not g.plug and not g.shore_kw and not g.shore_kwh and not g.shore_need,"Unplug removes all candidates")
+	near(net.machines[4].charge,stored,"No energy lost after disconnection")
+	net.machines[4].charge=0.
+	check(net.add(7,"solar",Vector3.BACK*8.,0.),"Spare solar array")
+	check(net.wire(8,"power",6,7)=="","Connect a generating bank")
+	net.machines[6].charge=1.4
+	g.dock(4,1.,false,[6])
+	net.step(1.)
+	check(g.plug==6 and g.shore_kw>0.,"Reach surplus at an alternate bank")
+	near(net.machines[6].charge,1.4,"Reachable generation preserves the reserve")
+
 func _init():
+	_nearby_banks()
 	var net:=GridNet.new()
 	var g=net.grid
 	check(net.add(1,"battery",Vector3.ZERO,0.),"Battery")

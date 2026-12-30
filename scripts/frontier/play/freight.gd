@@ -154,6 +154,10 @@ func can_remove(id:int)->String:
 
 func remove(id:int)->Dictionary:
 	if id!=vehicle:return transit.remove(id)
+	w.net.grid.dock(0,0.,false)
+	charging=false
+	use_reserve=false
+	pack_kw=0.
 	vehicle=0
 	rover.queue_free()
 	console.queue_free()
@@ -577,19 +581,24 @@ func _physics_process(dt:float)->void:
 	swing.axle=0
 
 func prepare_charge()->void:
-	if not rover:return
-	var bank:=0
-	var closest:=144.
-	if not driving and rover.parked and energy<1.:
+	if not rover:
+		if w.net.grid.plug:w.net.grid.dock(0,0.,false)
+		return
+	var banks:=[]
+	var distances:={}
+	if not driving and not swing.active and rover.parked and energy<1.:
 		for p in w.works.sites.values():
 			if p.kind!="battery" or not w.net.machines.has(p.id):continue
 			var m:Dictionary=w.net.machines[p.id]
 			if not m.enabled or not m.commissioned or m.tripped:continue
 			var dist:float=p.pos.distance_squared_to(rover.position)
-			if dist<=closest:
-				bank=p.id
-				closest=dist
-	w.net.grid.dock(bank,(1.-energy)*PACK_KWH,use_reserve)
+			if dist>144.:continue
+			banks.append(p.id)
+			distances[p.id]=dist
+	if banks.size()>1:
+		banks.sort_custom(func(a:int,b:int):return a<b if distances[a]==distances[b] else distances[a]<distances[b])
+	var bank:int=banks.pop_front() if not banks.is_empty() else 0
+	w.net.grid.dock(bank,(1.-energy)*PACK_KWH,use_reserve,banks)
 
 func step(dt:float)->void:
 	transit.step(dt)

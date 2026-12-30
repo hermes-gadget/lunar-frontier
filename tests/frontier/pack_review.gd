@@ -20,7 +20,19 @@ func exercise():
 	_transfer_review(depot)
 	_trip_review(depot)
 	_reserve_review()
+	_unplug()
 	finish()
+
+func _unplug()->void:
+	var f=w.freight
+	var g=w.net.grid
+	f.energy=.985
+	f.charging=true
+	f.use_reserve=true
+	g.dock(456,.27,true,[457])
+	if not verify(works.can_remove(f.vehicle)=="","A nearly full rover can be packed"):return
+	works._erase(f.vehicle)
+	verify(not g.plug and g.shore_need==0. and not g.draw_reserve and not f.charging,"Packing cancels outstanding shore demand immediately")
 
 func _pick(key:String)->bool:
 	var b=w.book

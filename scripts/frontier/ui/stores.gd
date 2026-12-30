@@ -362,8 +362,13 @@ func populate(b)->void:
 			if not w.freight.driving:
 				b.row("cargo","Cargo deck","%s / %.0f kg"%[Gauge.kg_text(w.pilot.mass(w.freight.cargo)),w.freight.capacity()],"Transfer goods to or from the parked rover. Within 22 m it can also supply construction.","Transfer")
 				b.row("charge","Traction pack","%.2f / 18 kWh"%(w.freight.energy*w.freight.PACK_KWH),"One emergency cell restores 0.94 kWh. The pack needs room for the whole cell.","Use cell")
-				var state:="%.2f kW in"%w.net.grid.shore_kw if w.freight.charging else "Standby"
-				b.row("dock","Shore power",state+"  ·  "+("Use reserve" if w.freight.use_reserve else "Surplus only"),"Park within 12 m of a bank. Surplus mode protects backup power. Use reserve also draws stored energy after grid loads are served.","Switch mode")
+				var grid=w.net.grid
+				var state:="Full" if w.freight.energy>=1. else "No bank in reach" if not grid.plug else "Waiting for power" if w.freight.use_reserve else "No surplus"
+				var detail:="Park within 12 m. Kestrel takes power from the nearest bank that can supply it. Surplus only protects stored energy. Use reserve allows a draw from any bank in reach after site loads."
+				if w.freight.charging:
+					state="%.2f kW in"%grid.shore_kw
+					detail="Charging from bank %03d.\n\n"%grid.plug+detail
+				b.row("dock","Shore power",state+"  ·  "+("Use reserve" if w.freight.use_reserve else "Surplus only"),detail,"Switch mode")
 				b.row("upgrade","Cargo suspension","1,600 kg rover deck","Strengthen the suspension with one rim upgrade kit. The rover deck fills before the trailer.","Install" if not w.freight.upgrade else "")
 				if w.freight.carrier:
 					var towed:float=maxf(0.,w.pilot.mass(w.freight.cargo)-w.freight.deck_capacity())

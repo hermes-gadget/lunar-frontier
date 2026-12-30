@@ -382,7 +382,9 @@ func goods(stock:Dictionary)->String:
 func era()->int:return 8 if sandbox else mini(career.era,8)
 func occupants()->Array:return [actor.position]+crew.positions()
 func report(label:String,note:="")->void:visor.notify(label,note)
-func _subtitle(key:String)->void:visor.radio(channel.title()+"   ·   "+Channel.LINES[key])
+func _subtitle(key:String)->void:
+	# The flight deck captions its own channel, including restored calls.
+	if not port.in_flight():visor.radio(channel.title()+"   ·   "+Channel.LINES[key])
 
 func _footfall(_pos:Vector3,_normal:Vector3,_left:bool,metal:bool,force:float)->void:
 	audio.pace(metal or actor.comfortable,force)

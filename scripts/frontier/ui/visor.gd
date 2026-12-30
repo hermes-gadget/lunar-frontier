@@ -37,6 +37,10 @@ var _scan_had_focus:=false
 const RADIO_READ_TIME:=5.
 var caption:=""
 var radio_t:=0.
+var _archive_label:=""
+var _archive_detail:=""
+var _archive_time:=0.
+var _archive_flight:=false
 var guidance:=1
 var subtitles:=true
 var caption_scale:=1.
@@ -102,8 +106,23 @@ func radio(text:String,seconds:=RADIO_READ_TIME)->void:
 	caption=text
 	radio_t=seconds
 
+func archive_note(label:String,detail:String,seconds:float)->void:
+	_archive_label=label
+	_archive_detail=detail
+	_archive_time=seconds
+	_archive_flight=w.port.in_flight()
+	queue_redraw()
+
+func cancel_load_warning()->void:
+	if _archive_label=="Load quick save?":
+		_archive_time=0.
+		queue_redraw()
+
 func _process(dt:float)->void:
 	exposure.tick(dt)
+	if _archive_time>0.:
+		if _archive_flight!=w.port.in_flight():_archive_time=0.
+		else:_archive_time=maxf(0.,_archive_time-dt)
 	if receipt_left>0. and showing_receipt():receipt_left=maxf(0.,receipt_left-dt)
 	# Tool readouts retain the immediate verdict. Show any separate notice
 	# after the radio finishes rather than counting down an invisible label.
@@ -936,6 +955,27 @@ func _draw()->void:
 	_windows.clear()
 	_used_markers.clear()
 	if not w or not w.live or get_tree().paused:return
+	_draw_field()
+	if _archive_time>0. and _archive_flight==w.port.in_flight():_draw_archive()
+
+# F5 and F9 also work over a live map, work order, minimal visor or flight.
+# Keep their feedback outside the field queue and clear of the downlink rails.
+func _draw_archive()->void:
+	var h:=size.y*get_viewport().get_final_transform().y.length()
+	layout(Vector2(1152,648),clampf(720./maxf(1.,h),1.,1.333))
+	var px:=23
+	var width:=minf(span.x-80.,maxf(measure(_archive_label,25,strong),measure(_archive_detail,px))+60.)
+	var lines:=wrap_text(_archive_detail,px,width-48.)
+	var y:=91. if _archive_flight else span.y*.29
+	var area:=Rect2(center.x-width*.5,y,width,54.+lines.size()*29.)
+	var ink:=Color("9fdfc5") if _archive_label=="Colony saved" else Color("ffa063")
+	draw_rect(area,Color("101a20fa"))
+	draw_rect(Rect2(area.position,Vector2(5.,area.size.y)),ink)
+	copy(Vector2(center.x,y+26.),_archive_label,25,ink,strong,.5)
+	for i in lines.size():
+		copy(Vector2(center.x,y+56.+i*29.),lines[i],px,PAPER,null,.5)
+
+func _draw_field()->void:
 	if w.book.visible or w.map.visible:
 		if w.descent<=0. and not w.port.in_flight():exposure.draw(self,true)
 		return

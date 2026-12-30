@@ -6,8 +6,11 @@ func skip_flight()->bool:
 	if not await pick("port") or not await pick("launch"):return false
 	if not verify(w.port.live_voyage(),"Accept final transfer"):return false
 	await wait(17)
+	await tap(KEY_F9)
+	verify(shell._confirm_quick>0. and w.visor._archive_label=="Load quick save?" and w.visor._archive_flight,"First F9 requests confirmation on the flight monitor")
 	await tap(KEY_E)
 	await wait(7)
+	verify(shell._confirm_quick==0. and w.visor._archive_time==0.,"Returning to the settlement clears the pending load")
 	return verify(w.port.flights==3 and not w.port.in_flight(),"Skip only the film")
 
 func receipt()->bool:

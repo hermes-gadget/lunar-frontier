@@ -44,6 +44,7 @@ var _milestone := false
 var _counter := Label.new()
 var photo := preload("res://scripts/world/photo_mode.gd").new()
 var _confirm_quick := 0.
+var _quick_in_flight := false
 var _focus_guard := 0
 var _landing_notified := false
 var benchmark:Node
@@ -153,7 +154,7 @@ func _front_command(command: String, argument: String) -> void:
 		"resume": _resume()
 		"photo":
 			if world and menu.allow_photo and menu.page=="pause" and not _fixed_region():
-				_confirm_quick=0.
+				_cancel_quick()
 				photo.open_from_pause(world,audio,_counter,menu)
 		"settings":
 			menu.visible=false
@@ -176,14 +177,15 @@ func _close_settings() -> void:
 
 
 func _load(slot: String) -> void:
+	_cancel_quick()
 	var record := archive.read(slot)
 	if record.is_empty():
 		if menu.visible: menu.tip(archive.error)
-		elif world: world.report("Unable to load",archive.error)
+		elif world: _archive_note("Unable to load",archive.error)
 		return
 	var fallback := archive.used_backup
 	await _start("restore",record.state)
-	if fallback and world: world.report("Backup restored","The last complete generation of this slot was recovered.")
+	if fallback and world: _archive_note("Backup restored","The last complete generation of this slot was recovered.")
 
 
 func _start(mode: String, state: Dictionary = {}) -> void:
@@ -265,6 +267,17 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 		world.visor.notify("Existing colony   ·   Prove Hearth",world.survival.status_hint()+"   ·   Water, solar power and a reserve bank",10.)
 
 
+func _cancel_quick() -> void:
+	if _confirm_quick>0. and world and not _fixed_region():world.visor.cancel_load_warning()
+	_confirm_quick=0.
+
+
+func _archive_note(label:String,detail:String,seconds:=4.) -> void:
+	_cancel_quick()
+	if _fixed_region():world.report(label,detail)
+	else:world.visor.archive_note(label,detail,seconds)
+
+
 func _save(slot: String, quiet := false) -> bool:
 	if benchmark or not is_instance_valid(world) or loading: return false
 	if not _fixed_region():
@@ -281,13 +294,13 @@ func _save(slot: String, quiet := false) -> bool:
 		state.erase("visual_pressure")
 		saved=archive.save(slot,state,world.sector(),world.visor.order)
 	if not saved:
-		if not menu.visible: world.report("Save failed",archive.error)
+		if not menu.visible: _archive_note("Save failed",archive.error)
 		return false
 	_since_save=0.
 	_milestone=false
 	if not quiet:
 		var note:String=Archive.NAMES[slot]+"    /    "+world.sector()
-		world.report("Colony saved",note)
+		_archive_note("Colony saved",note)
 	return true
 
 
@@ -314,7 +327,9 @@ func _process(dt: float) -> void:
 			roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.),
 			roundi(get_window().scaling_3d_scale*100.)]
 	if benchmark or not world or loading or get_tree().paused: return
-	_confirm_quick=maxf(0.,_confirm_quick-dt)
+	if _confirm_quick>0.:
+		if _confirm_quick<=dt or _quick_in_flight!=world.port.in_flight():_cancel_quick()
+		else:_confirm_quick-=dt
 	if (world.flight if _fixed_region() else world.port.in_flight()):return
 	_since_save += dt
 	var interval: float = [0.,120.,300.,600.,900.][options.data.autosave]
@@ -338,6 +353,7 @@ func _incident(report:Dictionary)->void:
 func _pause() -> void:
 	photo.close()
 	if not world or loading or menu.visible or settings.visible: return
+	_cancel_quick()
 	get_tree().paused=true
 	# A controller can pause inside a field menu. Hide its presentation
 	# layer and keep the active page, current focus and HUD state intact.
@@ -383,7 +399,7 @@ func _input(event: InputEvent) -> void:
 		# input. Track its edge without feeding steering, look or tools.
 		if event is InputEventJoypadMotion and event.axis==JOY_AXIS_TRIGGER_RIGHT:
 			controls.observe(event,false)
-		_confirm_quick=0.
+		_cancel_quick()
 		get_viewport().set_input_as_handled()
 		return
 	controls.observe(event,world!=null and not get_tree().paused and world.free_look)
@@ -403,10 +419,12 @@ func _input(event: InputEvent) -> void:
 			_save("quick")
 			return
 		if event.physical_keycode==KEY_F9:
-			if _confirm_quick>0.: _load("quick")
+			# A skip and another key can arrive before the next process tick.
+			if _confirm_quick>0. and _quick_in_flight==world.port.in_flight(): _load("quick")
 			else:
+				_archive_note("Load quick save?","Press F9 again to replace the current session.",3.5)
+				_quick_in_flight=world.port.in_flight()
 				_confirm_quick=3.5
-				world.report("Load quick save?","Press F9 again to replace the current session.")
 			return
 	world.input(event)
 

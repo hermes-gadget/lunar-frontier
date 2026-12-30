@@ -38,6 +38,7 @@ var _drawn:={}
 # production and backup storage. Drawing down the bank is opt-in.
 const SHORE_EFFICIENCY:=.94
 var plug:=0
+var _shore_banks:Array=[]
 var draw_reserve:=false
 var shore_need:=0.
 var shore_kwh:=0.
@@ -68,30 +69,48 @@ func _top_up_backups(net:RefCounted,dt:float)->void:
 		backup_need[id]-=kj
 
 
-func dock(id:int,missing_kwh:float,include_reserve:bool)->void:
-	if plug!=id:shore_kw=0.
-	plug=id
-	draw_reserve=include_reserve
-	shore_need=maxf(0.,missing_kwh)
+func dock(id:int,missing_kwh:float,include_reserve:bool,alternates:Array=[])->void:
+	_shore_banks.clear()
+	if id:
+		_shore_banks.append(id)
+		_shore_banks.append_array(alternates)
+	if plug not in _shore_banks:
+		plug=id
+		shore_kw=0.
+	draw_reserve=id!=0 and include_reserve
+	shore_need=maxf(0.,missing_kwh) if id else 0.
 	shore_kwh=0.
 
 
 func _charge_vehicle(net:RefCounted,dt:float)->void:
 	shore_kw=0.
-	if not plug or shore_need<=0. or not net.machines.has(plug):return
-	var bank:Dictionary=net.machines[plug]
-	if bank.kind!="battery" or not bank.enabled or bank.tripped or not bank.commissioned:return
+	if _shore_banks.is_empty() or shore_need<=0.:return
+	# Only this dispatch knows what is left after life support, industry and
+	# storage. An empty, isolated bank must not mask a live one nearby.
+	plug=0
+	for id:int in _shore_banks:
+		if not net.machines.has(id) or held.has(id):continue
+		var bank:Dictionary=net.machines[id]
+		if bank.kind!="battery" or not bank.enabled or bank.tripped or not bank.commissioned:continue
+		if not plug:plug=id
+		_try_charge(bank,dt)
+		if shore_kw>0.:
+			plug=id
+			return
+
+func _try_charge(bank:Dictionary,dt:float)->void:
+	var id:int=bank.id
 	var bus:Dictionary=networks[bank.bus]
 	var ceiling:float=STORAGE.battery[2]
 	var need:=minf(ceiling,shore_need*3600./(dt*SHORE_EFFICIENCY))
 	# A connected panel can feed the charger directly once storage is full.
-	var input:=_allocate(plug,bus,need,true)
+	var input:=_allocate(id,bus,need,true)
 	if draw_reserve and input<need:
-		var kw:=minf(need-input,minf(bank.charge*3600./dt,_supply[plug]))
+		var kw:=minf(need-input,minf(bank.charge*3600./dt,_supply[id]))
 		bank.charge=maxf(0.,bank.charge-kw*dt/3600.)
 		bus.charge=maxf(0.,bus.charge-kw*dt/3600.)
 		bus.available-=kw
-		_supply[plug]-=kw
+		_supply[id]-=kw
 		input+=kw
 	bus.accessory+=input
 	shore_kw=input*SHORE_EFFICIENCY
