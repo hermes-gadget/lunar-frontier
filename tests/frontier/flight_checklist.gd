@@ -13,6 +13,7 @@ class LiveWatch extends RefCounted:
 	func hold(_id:int)->String:return ""
 
 class Base extends Fixture:
+	var comfortable:=false
 	var districts:LiveWatch
 	var survey:={"landings":[]}
 	var pilot:=preload("res://scripts/frontier/sim/pilot_record.gd").new()
@@ -84,6 +85,11 @@ func _review(w:Base,b:Book)->void:
 	check(w.wait_for.is_empty(),"Reject a clock request after the pad changes")
 	b.context.id=7
 	b.rebuild()
+	# The suit can reach its cutoff while the operator is reading the pad checklist.
+	var before_air:float=w.pilot.reserve
+	w.pilot.reserve=w.pilot.capacity()*.30
+	check(b.pick("watch") and w.wait_for.is_empty() and b.visible and "Low air" in b.message,"Refuse an exposed watch at the air cutoff and keep the checklist open")
+	w.pilot.reserve=before_air
 	check(b.pick("watch") and w.wait_for==[1800,false,true,7,"fuel"],"Use Grid watch with a 30 minute ceiling")
 	b.open("port")
 	port.step(13.)
