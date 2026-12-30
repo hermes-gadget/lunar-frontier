@@ -11,11 +11,13 @@ varying vec3 axis;
 varying float clearance;
 varying flat vec3 basis_x;
 varying flat vec3 basis_y;
+varying flat float splinter;
 
 void vertex() {
 	// Use local metres so a tumbling chip carries its fractures with it.
 	// In Forward+ the fragment model matrix omits the MultiMesh transform.
 	float width = max(.001,length(MODEL_MATRIX[0].xyz));
+	splinter = (1.-smoothstep(.18,.39,width))*step(2.,INSTANCE_CUSTOM.x);
 	stone = VERTEX*width + COLOR.rgb*7.31;
 	axis = NORMAL;
 	clearance = (MODEL_MATRIX*vec4(VERTEX,0.)).y/width;
@@ -72,8 +74,14 @@ void fragment() {
 	grain_support = orientation*n;
 	NORMAL = normalize(orientation*surface);
 	vec3 stone_color = mix(COLOR.rgb*.81,vec3(.162,.156,.15),plaster);
+	// A fresh split reveals feldspar on one oblique facet. This is
+	// reflectance, so the edge still goes dark without a source.
+	float facing = dot(n,vec3(.620,.710,-.334));
+	float width = min(.27,.52*fwidth(facing));
+	float fracture_face = smoothstep(.59-width,.84+width,facing+.31*(detail.r-.52));
+	stone_color = mix(stone_color,vec3(.394,.375,.338),fracture_face*splinter*skirt*.78);
 	ALBEDO = albedo_for_target(stone_color*mix(.39,1.,skirt)*max(.25,1.+silica)*mix(.45,1.,rock.y));
-	AO = mix(.57,1.,skirt)*rock.y;
+	AO = mix(.57-.21*splinter,1.,skirt)*rock.y;
 	return_access = AO*mix(.63,1.,skirt);
 	ROUGHNESS = clamp(.74+(detail.g-.41)*.26+plaster*.28-.11*band,.51,.99);
 	grain_specular = .24+.054*band-.085*plaster;

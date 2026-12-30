@@ -13,6 +13,20 @@ import run_benchmark as runner
 
 
 class HostSampleTests(unittest.TestCase):
+    def test_surface_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bad_game = str(Path(folder) / "missing")
+            def message(*args):
+                cmd = [sys.executable, "-B", runner.__file__, "--game", bad_game, *args]
+                result = subprocess.run(cmd, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                return result.stderr
+            for feature in runner.SUN + ("dlss", "dlaa", "dlss-g", "motion"):
+                self.assertIn("Surface-only", message("--feature", feature))
+                self.assertIn("Surface-only", message("--feature", feature, "--scene", "ignition"))
+            for args in ([], ["--feature", "fsr2"], ["--feature", "sun4", "--scene", "factory"]):
+                self.assertIn("Missing", message(*args))
+
     def test_snapshot(self):
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder) / "nvidia.log"
@@ -50,6 +64,10 @@ class HostSampleTests(unittest.TestCase):
         devices = [{"unix": 123.2, "gpu_pct": 87., "vram_mib": 1280.}]
         result, = runner.combine(report, cores, devices)
         self.assertEqual(result["route"], "rook_v1")
+        self.assertEqual(result["features"], "")
+        report["requested_features"] = ["sun4", "dlss-g"]
+        trial, = runner.combine(report, cores, devices)
+        self.assertEqual(trial["features"], "sun4+dlss-g")
         report["route"] = "south_pole_v2"
         self.assertEqual(result["cpu_samples"], 2)
         self.assertEqual(result["process_cores"], 1.5)
@@ -62,6 +80,16 @@ class HostSampleTests(unittest.TestCase):
         self.assertEqual(empty["route"], "south_pole_v2")
         self.assertEqual(empty["peak_device_vram_mib"], "")
         self.assertEqual(empty["gpu_samples"], 0)
+        self.assertEqual(empty["peak_engine_buffers_mib"], "")
+        self.assertEqual(empty["draw_pipeline_compilations"], "")
+        scenario.update(peak_buffers_mib=84.75, peak_textures_mib=104.5, pipeline_compilations=None)
+        fallback, = runner.combine(report, [], [])
+        self.assertEqual(fallback["peak_engine_buffers_mib"], 84.75)
+        self.assertEqual(fallback["peak_engine_textures_mib"], 104.5)
+        self.assertEqual(fallback["draw_pipeline_compilations"], "")
+        scenario.update(pipeline_compilations={"draw": 0})
+        sampled, = runner.combine(report, [], [])
+        self.assertEqual(sampled["draw_pipeline_compilations"], 0)
 
     @unittest.skipUnless(sys.platform in ("linux", "win32"), "Unsupported counters")
     def test_process_reader(self):

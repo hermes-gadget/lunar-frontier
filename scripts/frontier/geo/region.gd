@@ -20,6 +20,8 @@ var world_seed:=0
 var district:=0
 var revision:int:
 	get:return bed.revision
+const Span:=preload("res://scripts/world/polar_span.gd")
+var _ranges:Span
 var _surface:Surface
 var _geology:Outcrops
 var _galleries:GalleryArt
@@ -68,6 +70,9 @@ func _setup()->void:
 	_surface=Surface.new()
 	_surface.prepare(bed,material,_quality)
 	add_child(_surface)
+	_ranges=Span.new()
+	_ranges.setup(bed.relief,_quality)
+	add_child(_ranges)
 	_geology=Outcrops.new()
 	_geology.prepare(bed,survey,rock_material,_debris,_cleared)
 	add_child(_geology)
@@ -131,7 +136,9 @@ func set_quality(level:int,debris:=-1)->void:
 	if _quality!=relief:
 		_quality=relief
 		if _configured:material.set_shader_parameter("surface_detail",_quality)
-		if _surface:_surface.set_quality(_quality)
+		if _surface:
+			_surface.set_quality(_quality)
+			_ranges.set_detail(_quality)
 		if _galleries:_galleries.set_quality(_quality)
 	if _debris!=stones:
 		_debris=stones
@@ -140,6 +147,7 @@ func set_quality(level:int,debris:=-1)->void:
 
 
 func illuminate(sun:Vector3,scale_factor:float=1.)->void:
+	if _surface:_ranges.illuminate(sun)
 	for m:ShaderMaterial in [material,rock_material]:
 		m.set_shader_parameter("sun_vector",sun*scale_factor)
 

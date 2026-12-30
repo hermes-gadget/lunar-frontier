@@ -1,7 +1,8 @@
 extends Node
 ## Reuse the two rolling 2-D canvases and bounded instancing pages. Their
 ## original save format assumes a single height and a six-km map. This local
-## visual history carries the measured floor height and never enters a save.
+## visual history carries the measured floor height. A save may include a
+## short tail of recent marks independently of the simulation snapshot.
 const Maps:=preload("res://scripts/world/impressions.gd")
 const Ink:=preload("res://shaders/frontier_contact.gdshader")
 const FINE:=[0,768,1024,1536,2048]
@@ -9,6 +10,8 @@ const WIDTH:=[0.,8.,10.,13.,16.]
 const BROAD:=[0,416,544,736,960]
 const RANGE:=[0.,48.,64.,84.,106.]
 const PAGES:=[0,6,10,15,22]
+const STRIDE:=Maps.Record.STRIDE
+const MAX_MARKS:=1024
 var fine:Maps.Paper
 var broad:Maps.Paper
 var pages:Array[Maps.Sheet]=[]
@@ -98,6 +101,49 @@ func stamp(pose:Transform2D,height:float,phase:float,span:float,pressure:float)-
 	if fine:
 		fine.dirty=true
 		broad.dirty=true
+
+
+func recent()->PackedFloat32Array:
+	var count:=mini(MAX_MARKS,resident)
+	var raw:=PackedFloat32Array()
+	raw.resize(count*STRIDE)
+	# Retire erased contacts and read the circular buffer newest first.
+	# The file goes oldest first so lower presets can trim the front.
+	for age in pages.size():
+		var page:=pages[posmod(_head-age,pages.size())]
+		for i in range(page.active-1,-1,-1):
+			if not count:return raw
+			var start:=i*STRIDE
+			if page.entries[start+9]<=0.:continue
+			count-=1
+			for j in STRIDE:raw[count*STRIDE+j]=page.entries[start+j]
+	return raw
+
+
+static func _valid(raw:PackedFloat32Array)->bool:
+	if raw.size()>MAX_MARKS*STRIDE or raw.size()%STRIDE:return false
+	for value:float in raw:
+		if not is_finite(value):return false
+	for i in range(0,raw.size(),STRIDE):
+		var across:=Vector2(raw[i],raw[i+1])
+		var along:=Vector2(raw[i+2],raw[i+3])
+		if absf(raw[i+4])>8001. or absf(raw[i+5])>8001. or absf(raw[i+6])>4096.:return false
+		if across.length()>.58 or along.length()>1.24 or across.cross(along)<.05 or absf(across.dot(along))>.0001:return false
+		var phase:=raw[i+7]
+		if phase not in [-1.,-2.] and (phase<0. or phase>1.):return false
+		if raw[i+8]<.25 or raw[i+8]>1.5 or raw[i+9]<=0. or raw[i+9]>1.:return false
+	return true
+
+
+func restore_recent(data:Variant)->void:
+	# Only a newly loaded world can accept a record. Drop the entire
+	# optional field on a malformed entry, before any renderer allocation.
+	if not level or not pages.is_empty() or not data is PackedFloat32Array or not _valid(data):return
+	var raw:PackedFloat32Array=data
+	var start:=maxi(0,raw.size()-PAGES[level]*Maps.PAGE*STRIDE)
+	for i in range(start,raw.size(),STRIDE):
+		var pose:=Transform2D(Vector2(raw[i],raw[i+1]),Vector2(raw[i+2],raw[i+3]),Vector2(raw[i+4],raw[i+5]))
+		stamp(pose,raw[i+6],raw[i+7],raw[i+8],raw[i+9])
 
 func erase(bounds:AABB)->void:
 	# Invalidate only pressure touching an excavation. This also handles

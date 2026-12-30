@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/finish_light.gdshaderinc"
+#include "res://scripts/frontier/industry/field_wear.gdshaderinc"
 
 // The fittings kit batches many different sizes into one MultiMesh.
 // Measure each extrusion after scaling. Its reveal, counterbores and
@@ -69,6 +70,11 @@ void fragment() {
 		// roughness instead of aliasing at a grazing view.
 		float cut = sin(metres.y*TAU/.006) * (1.-smoothstep(.0009,.003,px));
 		rm.x += wall * cut * .038;
+	}
+	if (service_data.x > 0.) {
+		float height = (INV_VIEW_MATRIX * vec4(VERTEX,1.)).y - service_data.w;
+		weather_finish(tint,rm,metres,height,dot(NORMAL,VIEW_MATRIX[1].xyz),
+			clamp(2.*length(slope),0.,1.)*near_view,cavity*near_view,px,.71,false);
 	}
 	vec3 turn = mat3(axis_x,axis_y,axis_z) * slope;
 	NORMAL = normalize(NORMAL + turn*near_view);

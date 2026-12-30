@@ -47,7 +47,8 @@ static func populate(port,b,id:int)->void:
 	var stock:={}
 	var source_id:={}
 	var offline:={}
-	for m:Dictionary in port._sources(id,true):
+	var sources:Array=port._sources(id,true)
+	for m:Dictionary in sources:
 		if not port.w.works.power(m.id):
 			stores[m.kind].append(m.id)
 			for item in port.PARTS:
@@ -104,6 +105,10 @@ static func populate(port,b,id:int)->void:
 		else:
 			if shortfall:detail+=" Deliver %d more."%shortfall
 			if site:detail+=" First supply   /   %03d"%site
+		var other:int=port.Service.shared_loader(port,id,key,sources)
+		if other:
+			if shortfall:detail+=" Shared with pad %03d."%other
+			else:detail=port.Service.sharing_note(other)
 		if key!="tanker" and qty<needed:detail="%d left to fill. "%[needed-qty]+detail
 		var item:={"item":key,"loaded":qty,"required":needed,"ready":ready,"site":site}
 		_check(b,"stock_"+key,port.w.item(key),qty>=needed,"%d / %d loaded"%[qty,needed],detail,"Find stock",item,"Mark supply" if item.site else "Service watch")
@@ -111,7 +116,7 @@ static func populate(port,b,id:int)->void:
 		var fault:String=port._crew_hold()
 		var crew=port.w.career
 		var service:="%d / 3 on station"%crew.crew
-		if port.flights==2:service+="    ·    %d / 300 s"%mini(300,int(crew.stable))
+		if port.flights==2 or port.needs_watch_after_flight():service+="    ·    %d / 300 s"%mini(300,int(crew.stable))
 		var timed:bool=port.flights==2 and crew.era>=8 and crew.staff_ok and crew.crew>=3 and crew.stable<300. and port.crew_issue()==""
 		_check(b,"crew","Crew clearance",fault=="",service,port.Desk.crew_advice(port),
 			"Service watch" if timed else "Crew quarters",{"icon":"crew","timed":timed},"Crew quarters" if timed else "")

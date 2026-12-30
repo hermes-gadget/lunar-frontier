@@ -5,6 +5,7 @@ extends Node3D
 
 const Coatings:=preload("res://scripts/frontier/industry/coatings.gd")
 const Service:=preload("res://scripts/vehicles/kestrel_service.gd")
+const Inspection:=preload("res://scripts/vehicles/kestrel_inspection.gd")
 const Gauge:=preload("res://scripts/vehicles/load_gauge.gd")
 const MODEL := preload("res://assets/rover/kestrel_s6.glb")
 const GLAZING := preload("res://assets/rover/glazing.gdshader")
@@ -18,6 +19,9 @@ var arms: Array[Node3D] = []
 var _pin_y:=PackedFloat32Array()
 var _jacks:MultiMeshInstance3D
 var _service:Service
+var _inspection:Inspection
+var _detail:=0
+var _driven_m := 0.
 var pivots: Array[Node3D] = []
 var lights: Array[SpotLight3D] = []
 var cabin: OmniLight3D
@@ -97,6 +101,8 @@ func make() -> void:
 
 
 func set_detail(level:int)->void:
+	_detail=level
+	if _inspection:_inspection.set_detail(level)
 	Coatings.apply(model,level)
 	if level>=2 and not _service:
 		_service=Service.new()
@@ -106,7 +112,16 @@ func set_detail(level:int)->void:
 	_service.set_detail(level)
 	_service.set_lamps(lights[0].visible)
 	if level>=2:
+		_service.weather(_driven_m)
 		for i in wheels.size():_sync_services(i)
+
+
+# Local to this drawing's lifetime, including distance driven on Low.
+# Save state, contact physics and odometry are independent of graphics.
+func travel(metres: float) -> void:
+	if not is_finite(metres) or metres <= 0.:return
+	_driven_m += metres
+	if _service and _service.visible:_service.weather(_driven_m)
 
 
 func _sync_services(i:int)->void:
@@ -122,6 +137,14 @@ func set_lights(on: bool) -> void:
 
 func display_speed(mps: float) -> void:
 	speed.text = "%.1f" % absf(mps)
+	# Parked display models never allocate a running light bank.
+	if not _inspection and absf(mps)>.15:
+		_inspection=Inspection.new()
+		model.add_child(_inspection)
+		_inspection.make(_detail)
+		for i:int in [2,3]:
+			_inspection.follow(i-2,bogies[i].transform*pivots[i].transform)
+	if _inspection:_inspection.motion(mps)
 
 
 func _make_jacks()->void:
@@ -164,6 +187,8 @@ func move_wheel(index: int, height: float, steer: float, phase: float,stroke:=0.
 	bogies[index].position.y = height
 	pivots[index].rotation.y = steer
 	wheels[index].rotation.x = -phase
+	if _inspection and (index==2 or index==3):
+		_inspection.follow(index-2,bogies[index].transform*pivots[index].transform)
 	var side := 1.0 if index % 2 else -1.0
 	var drop:=clampf(RADIUS-height,0.,stroke)
 	if stroke>0.:

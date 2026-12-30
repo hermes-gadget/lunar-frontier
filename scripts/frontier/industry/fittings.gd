@@ -17,6 +17,15 @@ var groups:={}
 var meshes:={}
 var _profiles:={}
 var _coarse:={}
+var _controller:MultiMesh
+
+
+class Skid extends Node3D:
+	var bars:=MultiMeshInstance3D.new()
+
+	func sample(m:Dictionary)->void:
+		var online:bool=m.powered and m.enabled and m.commissioned and not m.tripped
+		if bars.visible!=online:bars.visible=online
 
 
 static func metal_rough(finish:String)->Vector2:
@@ -187,7 +196,7 @@ func _drum(pos:Vector3,w:float,h:float,surface:String)->void:
 
 
 func equipment(kind:String,size:Vector3,distance:=false)->Node3D:
-	var node:=Node3D.new()
+	var node:=Skid.new()
 	var body:=Solid.fixed(node,"Process skid")
 	Solid.box(body,Vector3.UP*size.y*.5,size-Vector3(.15,0,.15))
 	put("box","dark",Vector3.UP*.22,Vector3(size.x,.27,size.z))
@@ -247,12 +256,25 @@ func equipment(kind:String,size:Vector3,distance:=false)->Node3D:
 	put("box","shell",face,Vector3(.82,1.09,.34))
 	put("box","dark",face+Vector3(0,.19,.181),Vector3(.65,.53,.03))
 	put("box","cold",face+Vector3(-.06,.21,.204),Vector3(.42,.32,.02))
-	for i in 5:
-		put("box","glow",face+Vector3(-.21+i*.07,.16+i*.02,.22),Vector3(.04,.07+i*.04,.014))
 	for i in 6:
 		put("box","alloy",face+Vector3(-.13,-.16-i*.05,.18),Vector3(.35,.024,.03))
 	rod(face+Vector3(.21,-.24,.18),face+Vector3(.21,-.24,.27),.17,"amber")
 	flush(node,distance)
+	# Identical local bars on every skid. Switch only the instance so an
+	# outage cannot dim other panels, the O2 grid lamp or conveyor arrows.
+	if not _controller:
+		_controller=MultiMesh.new()
+		_controller.transform_format=MultiMesh.TRANSFORM_3D
+		_controller.mesh=_primitive("box","glow")
+		_controller.instance_count=5
+		for i in 5:
+			var scale:=Vector3(.04,.07+i*.04,.014)
+			var offset:=Vector3(-.21+i*.07,.16+i*.02,.22)
+			_controller.set_instance_transform(i,Transform3D(Basis.from_scale(scale),offset))
+	node.bars.multimesh=_controller
+	node.bars.position=face
+	node.bars.hide()
+	node.add_child(node.bars)
 	return node
 
 

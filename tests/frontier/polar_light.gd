@@ -48,6 +48,18 @@ func _exposure(light: Lighting) -> void:
 		check(is_equal_approx(light.env.tonemap_exposure,base*Lighting.CABIN_GAIN),"Bounded cabin adjustment")
 		light.adapt(5.,false)
 		check(is_equal_approx(light.env.tonemap_exposure,base),"Return to selected exposure")
+		for i in 15:light.adapt(1./60.,false,true)
+		var valley:=light.env.tonemap_exposure
+		check(valley>base and valley<base*Lighting.SHADE_GAIN,"Ease into terrain shade")
+		light.adapt(5.,false)
+		light.adapt(.25,false,true)
+		check(is_equal_approx(valley,light.env.tonemap_exposure),"Shadow response independent of time step")
+		light.adapt(5.,false,true)
+		check(is_equal_approx(light.env.tonemap_exposure,base*Lighting.SHADE_GAIN),"Bounded terrain adjustment")
+		light.adapt(5.,true,true)
+		check(is_equal_approx(light.env.tonemap_exposure,base*Lighting.CABIN_GAIN),"No double exposure in shaded cabins")
+		light.adapt(5.,false)
+		check(is_equal_approx(light.env.tonemap_agx_contrast,Lighting.DAY_CONTRAST),"Original grading in daylight")
 
 
 func _day(light: Lighting) -> void:

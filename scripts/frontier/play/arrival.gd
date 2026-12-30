@@ -22,6 +22,14 @@ static func height(seconds_left:float)->float:
 	var s:=maxf(0.,seconds_left-HOLD)
 	return .5*BRAKING*s*s
 
+# The landing site is fixed by the same district survey after a reload.
+# Leave the print on the terrain when this short-lived burn is freed.
+static func ground_pass(terrain:ShaderMaterial,site:Vector3,t:=CONTACT)->void:
+	var erosion:=smoothstep(SPRAY_START,CONTACT,t)
+	terrain.set_shader_parameter("bell_wash",Vector4(site.x,site.y,site.z,erosion))
+	terrain.set_shader_parameter("bell_lip",Vector2(RING*sqrt(.5),EXIT_RADIUS))
+
+
 func _directions()->Array[Vector3]:
 	var axes:Array[Vector3]=[]
 	for i in 4:
@@ -72,8 +80,9 @@ func _eject(i:int,rng:RandomNumberGenerator,axes:Array[Vector3])->Array:
 	var chip:=rng.randf()<.096
 	var radius:=rng.randf_range(.009,.021) if chip else rng.randf_range(.004,.012)
 	var fraction:=sqrt(rng.randf())
-	var axis:=axes[i%4].rotated(UP,rng.randf_range(-.82,.82))
-	var start:=axis*(RING+rng.randf_range(.14,1.46)*(1.36-fraction*.64))
+	var nozzle:=axes[i%4]
+	var axis:=nozzle.rotated(UP,rng.randf_range(-.82,.82))
+	var start:=nozzle*RING+axis*rng.randf_range(.14,1.46)*(1.36-fraction*.64)
 	start.y=_floor_at(start)+radius+.006
 	var speed:=rng.randf_range(2.2,6.) if chip else rng.randf_range(6.4,21.2)
 	speed*=lerpf(.46,1.,fraction)
@@ -83,6 +92,7 @@ func _eject(i:int,rng:RandomNumberGenerator,axes:Array[Vector3])->Array:
 
 func frame(w:Node,t:float,h:float)->void:
 	_bank.position=UP*h
+	ground_pass(w.geo.material,position,t)
 	for jet:Outlet in outlets.values():
 		var p:=jet.field.position
 		var clearance:=maxf(0.,h+p.y-_floor_at(p))

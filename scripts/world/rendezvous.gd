@@ -74,7 +74,7 @@ func prepare(game:Node,launch:Vector3) -> void:
 	_sky.set_shader_parameter("earth_map",Lighting.EARTH_MAP)
 	_sky.set_shader_parameter("earth_vector",Lighting.HOME)
 	_sky.set_shader_parameter("sun_vector",_day)
-	_sky.set_shader_parameter("earth_spin",game.valley.lighting.sky_surface.get_shader_parameter("earth_spin"))
+	Lighting.copy_sky(game.valley.lighting.sky_surface,_sky)
 	var source:Environment=game.valley.lighting.env
 	_env=source.duplicate()
 	_env.sky=Sky.new()
@@ -128,6 +128,7 @@ func quality(game:Node) -> void:
 	var weather:Lighting=game.valley.lighting
 	var renderer:=RenderingServer.get_current_rendering_method()
 	var scaling:=_feed.scaling_3d_mode
+	if renderer=="forward_plus":use_hdr_2d=_feed.use_hdr_2d
 	# Streamline operates on the presenting window. A second DLSS pass
 	# on a subviewport could reset Reflex and frame generation each draw.
 	if ClassDB.class_has_integer_constant(&"Viewport",&"SCALING_3D_MODE_DLSS") and scaling==ClassDB.class_get_integer_constant(&"Viewport",&"SCALING_3D_MODE_DLSS"):

@@ -15,6 +15,18 @@ var _frames:=PackedFloat64Array()
 var _cpu:=PackedFloat64Array()
 var _gpu:=PackedFloat64Array()
 var _samples:Array[PackedFloat64Array]=[]
+var _pipelines:={}
+
+
+static func compilations()->Dictionary:
+	# Godot accumulates these over the run. Take deltas around the
+	# measured interval only, excluding scene creation and warm-up.
+	if not RenderingServer.get_rendering_device():return {}
+	return {"canvas":Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS),
+		"mesh":Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH),
+		"surface":Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE),
+		"draw":Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW),
+		"specialization":Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)}
 
 
 static func distribution(values:PackedFloat64Array) -> Dictionary:
@@ -52,7 +64,7 @@ static func hardware() -> Dictionary:
 
 func begin(win:Window,options,smoke:bool,keys:Array) -> bool:
 	var stamp:=Time.get_datetime_string_from_system(true).replace(":","")
-	var level:String=options.TIERS[options.data.preset]
+	var level:String=options.NAMES[options.data.preset]
 	folder=RESULTS+stamp+"Z-"+level.to_lower()+"-"+str(OS.get_process_id())
 	if DirAccess.make_dir_recursive_absolute(folder)!=OK:
 		error="Cannot create "+folder
@@ -69,9 +81,12 @@ func begin(win:Window,options,smoke:bool,keys:Array) -> bool:
 	_zero=Time.get_ticks_usec()
 	report={"format":1,"start_utc":stamp,"start_unix":Time.get_unix_time_from_system(),
 		"process":OS.get_process_id(),"preset":level,"smoke":smoke,"system":device,
-		"validation_only":smoke or software or fixed or not options.native or DisplayServer.get_name()=="headless",
+		"validation_only":smoke or software or fixed or not options.native or DisplayServer.get_name()=="headless"
+			or not RenderingServer.render_loop_enabled,
 		"display":{"width":win.size.x,"height":win.size.y,"vsync":options.actual_sync,"cap":Engine.max_fps,
-			"window":win.mode,"scale_3d":win.scaling_3d_scale,"taa":win.use_taa,"msaa":win.msaa_3d},
+			"window":win.mode,"hdr_output":options.actual_hdr(),"cap_effective":Engine.max_fps,
+			"dlss_active":options.dlss_active(),"generator_requested":options.generator(),
+			"scale_3d":win.scaling_3d_scale,"taa":win.use_taa,"msaa":win.msaa_3d},
 		"quality":quality,"order":keys,"results":{},"complete":false}
 	print("LF_REPORT ",ProjectSettings.globalize_path(folder))
 	return _save()
@@ -83,6 +98,7 @@ func open_scene(key:String) -> void:
 	_cpu.clear()
 	_gpu.clear()
 	_samples.clear()
+	_pipelines=compilations()
 	print("LF_SAMPLE ",key)
 	_last=Time.get_ticks_usec()
 
@@ -127,11 +143,14 @@ func close_scene(gameplay:Dictionary) -> bool:
 	if _frames.is_empty():
 		error="No measured frames"
 		return false
+	var increments:=compilations()
+	for key:String in increments:increments[key]-=_pipelines[key]
 	var stats:=distribution(_frames)
 	var result:={"frame_ms":stats,"fps":1000./stats.mean,"one_percent_low":null,
 		"viewport_cpu_ms":distribution(_cpu),"viewport_gpu_ms":distribution(_gpu),
 		"first_sample_ms":_samples[0][0],"last_sample_ms":_samples[-1][0],"game":gameplay,
-		"peak_draw_calls":0,"peak_primitives":0,"peak_video_mib":0.,"peak_engine_heap_mib":0.}
+		"peak_draw_calls":0,"peak_primitives":0,"peak_video_mib":0.,"peak_engine_heap_mib":0.,
+		"peak_buffers_mib":0.,"peak_textures_mib":0.,"pipeline_compilations":null if increments.is_empty() else increments}
 	if stats.samples>=100:result.one_percent_low=1000./stats.slowest_one_percent_mean
 	var file:=FileAccess.open(folder.path_join(_active+".csv"),FileAccess.WRITE)
 	if not file:
@@ -143,6 +162,8 @@ func close_scene(gameplay:Dictionary) -> bool:
 		result.peak_draw_calls=maxi(result.peak_draw_calls,int(row[4]))
 		result.peak_primitives=maxi(result.peak_primitives,int(row[5]))
 		result.peak_video_mib=maxf(result.peak_video_mib,row[7])
+		result.peak_textures_mib=maxf(result.peak_textures_mib,row[8])
+		result.peak_buffers_mib=maxf(result.peak_buffers_mib,row[9])
 		result.peak_engine_heap_mib=maxf(result.peak_engine_heap_mib,row[10])
 		var parts:=PackedStringArray([_active,str(i+1)])
 		for value:float in row:parts.append(String.num(value,5))
@@ -152,6 +173,10 @@ func close_scene(gameplay:Dictionary) -> bool:
 		error="Incomplete frame data"
 		return false
 	file.close()
+	# Every measured scene has meshes and textures. Omit a zero reading
+	# from a renderer that cannot report this class of allocation.
+	if result.peak_buffers_mib<=0.:result.peak_buffers_mib=null
+	if result.peak_textures_mib<=0.:result.peak_textures_mib=null
 	report.results[_active]=result
 	print("LF_RESULT ",_active,"  frames ",stats.samples,"  scenario ",gameplay)
 	_active=""

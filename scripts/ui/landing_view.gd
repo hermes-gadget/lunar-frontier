@@ -55,6 +55,15 @@ static func home(b)->void:
 	if pause:
 		var cap:=D.key(b,Vector2(x,bottom),"B" if b.inputs.pad else "Esc",true)
 		b.copy(Vector2(x+cap+12.,bottom),"Resume",24,D.PAPER,b.strong)
+		if b.allow_photo:
+			var plate:=Rect2(x+width-245.,bottom-29.,245.,58.)
+			b.area(plate,"photo")
+			var hot:bool=b.hovered=="photo"
+			b.draw_rect(plate,D.LIFT if hot else D.INK)
+			b.draw_rect(plate,F.SAFETY if hot else D.STEEL,false,2.)
+			var start:=Vector2(plate.position.x+17.,bottom)
+			var key:=D.key(b,start,"Y" if b.inputs.pad else "F12",true)
+			D.fit(b,start+Vector2.RIGHT*(key+13.),"Photo mode",24,200.-key,D.LIGHT,b.strong)
 	else:
 		b.copy(Vector2(x,bottom),"v"+b.build_version,23,D.SILVER,b.strong)
 

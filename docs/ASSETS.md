@@ -1,5 +1,25 @@
 # Asset register
 
+## Polar terrain and spaceflight
+
+The playable survey remains the original terrain. The distant ranges and orbital
+limb include two reprojections of NASA LRO LOLA measurements by David E. Smith
+and the Lunar Orbiter Laser Altimeter Team, NASA GSFC. The
+[chart register and rebuild instructions](../art/orbit/README.md#south-polar-rings)
+identify the exact PDS data product, version and processing. The [packed data register](../assets/orbit/manifest.json) includes licence references, source and derivative hashes and astronomical credits.
+
+### Sky data and attribution
+
+The celestial point list in `scripts/world/celestial.gd` is derived from [Deep Star Maps 2020](https://science.nasa.gov/svs/deep-star-maps-2020/), Ernie Wright (USRA), NASA/Goddard Space Flight Center Scientific Visualization Studio. Bright points are predominantly from Hipparcos-2. The NASA product also uses Tycho-2, Gaia DR2, Yale, UCAC3 and XHIP data. The game includes 512 numerical directions, approximate visual brightnesses and warm/cool values. No source image, constellation illustrations or NASA marks are distributed. See the [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) for graphical simulations and non-endorsement.
+
+For the brightest clipped cores, 17 navigation magnitudes come from table I in [NASA TN D-3873](https://ntrs.nasa.gov/citations/19670008826), a U.S. government work released for public use. The other magnitudes are estimates from the linear celestial map and support relative visual brightness. The night lights are original, hand-placed clusters on the existing illustrated Earth. They are approximate and do not depict a measured census or live weather.
+
+The photo mode destination views use original mathematical atmosphere,
+terrain and cloud shaders. Earth uses the game's existing illustrated map.
+Mars is a simulated study of the transfer destination, separate from recorded
+expedition footage. The scattering colours follow the
+[NASA guide to Martian sunsets](https://science.nasa.gov/solar-system/planets/mars/what-does-a-sunrise-sunset-look-like-on-mars/).
+
 ## South Pole 2.2
 
 | Equipment | Source |
@@ -101,6 +121,8 @@ All game-specific art is created for Lunar Frontier. The Blender convention is m
 Both use automatic engine mesh LODs and separate shadow meshes. The source masters are full geometry. Godot references the individual textures extracted at import. The separate rover texture working directory remains linked to the editable Blender source and is excluded from the game.
 
 ### Hearth and Seam
+
+* The H01 and L01 interior signs use the [original lettering](../art/habitat/fabricate.py) at a larger stroke width on a [mipmapped plate](../assets/habitat/waymarks.svg). Rebuild it with `python3 art/habitat/waymarks.py`.
 
 * H01 habitat has 573,477 triangles, six jack pivots and an outfitted, lit work and living space. L01 airlock has 218,308 triangles, an open ramp, independent door and operating dials. Four 1024² ceramic, alloy, foil and fabric normal/roughness pairs accompany each model. Full-detail sources, generated mesh LODs and shadow meshes. [Workshop](../art/habitat/README.md) · [H01](../assets/habitat/habitat.json) · [L01](../assets/habitat/airlock.json).
 

@@ -23,6 +23,8 @@ import time
 
 ROOT = Path(__file__).resolve().parent
 LEVELS = ("low", "medium", "high", "ultra")
+SUN = ("sun1", "sun4", "sun12", "bounce", "mirror", "returns")
+IMAGE = ("fsr2", "dlss", "dlaa", "dlss-g", "motion")
 SCENES = ("habitat", "factory", "construction", "crossing", "ignition")
 MB = 1024**2
 WINDOWS = sys.platform == "win32"
@@ -183,6 +185,7 @@ def combine(report, cpu, gpu):
         ms = lambda value: round(value, 3) if value is not None else ""
         results.append({
             "route": report.get("route", "rook_v1"), "preset": report["preset"],
+            "features": "+".join(report.get("requested_features", [])),
             "scene": name, "validation_only": report["validation_only"],
             "pixels_x": report["display"]["width"], "pixels_y": report["display"]["height"],
             "scale_3d": report["display"]["scale_3d"], "frames": times["samples"],
@@ -195,7 +198,10 @@ def combine(report, cpu, gpu):
             "gpu_samples": len(device), "device_gpu_pct": metric(device, "gpu_pct"),
             "peak_device_vram_mib": metric(device, "vram_mib", max),
             "peak_engine_video_mib": ms(item["peak_video_mib"]),
-            "peak_draw_calls": item["peak_draw_calls"], "peak_primitives": item["peak_primitives"]
+            "peak_draw_calls": item["peak_draw_calls"], "peak_primitives": item["peak_primitives"],
+            "peak_engine_textures_mib": ms(item.get("peak_textures_mib")),
+            "peak_engine_buffers_mib": ms(item.get("peak_buffers_mib")),
+            "draw_pipeline_compilations": (item.get("pipeline_compilations") or {}).get("draw", "")
         })
     return results
 
@@ -211,6 +217,7 @@ def visit(options, level, run):
     else:
         command += ["--windowed", "--resolution", options.resolution]
     command += ["--", f"--benchmark={level}", "--keep-window"]
+    command += ["--benchmark-feature=" + name for name in options.feature]
     if options.smoke:
         command.append("--benchmark-smoke")
     if options.captures:
@@ -242,6 +249,8 @@ def visit(options, level, run):
     data = json.loads(path.read_text(encoding="utf-8"))
     if not data["complete"] or data["process"] != child.pid or data["preset"].lower() != level:
         raise SystemExit(f"Incomplete benchmark in {path}")
+    if data.get("requested_features", []) != options.feature:
+        raise SystemExit(f"The executable did not confirm the requested features. Check {path}")
     has_display = data["system"].get("display_driver") != "headless"
     if has_display and data["display"]["vsync"]:
         notes.append("VSync is active. Treat comparisons as presentation-limited.")
@@ -264,15 +273,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     default = ROOT / ("LunarFrontier.exe" if WINDOWS else "LunarFrontier.x86_64")
     parser.add_argument("--game", type=Path, default=default, help="Path to the native game executable")
-    parser.add_argument("--quality", choices=(*LEVELS, "all"), default="all")
+    parser.add_argument("--quality", choices=(*LEVELS, "cinematic", "all"), default="all",
+                        help="All compares Low through Ultra. Cinematic is a separate supersampled run.")
     parser.add_argument("--resolution", default="1920x1080", help="Windowed output, e.g. 2560x1440")
     parser.add_argument("--fullscreen", action="store_true", help="Use the current screen size instead")
     parser.add_argument("--scene", choices=SCENES, help="Run just one scenario")
+    parser.add_argument("--feature", choices=SUN + IMAGE, action="append", default=[],
+                        help="Add one solar variant and/or one image mode. Repeat for a pair.")
     parser.add_argument("--gpu", type=int, default=0, help="NVIDIA device index, or -1 to skip NVIDIA measurements")
     parser.add_argument("--smoke", action="store_true", help="Short functional check only")
     parser.add_argument("--silent", action="store_true", help="Use the dummy audio driver for QA in isolation")
     parser.add_argument("--captures", action="store_true", help="Save an image after each section")
     options = parser.parse_args()
+    if any(sum(name in group for name in options.feature) > 1 for group in (SUN, IMAGE)):
+        parser.error("Use at most one solar variant and one image mode per invocation.")
+    if options.scene in (None, "ignition") and any(name != "fsr2" for name in options.feature):
+        parser.error("Surface-only comparisons require --scene habitat, factory, construction or crossing.")
     options.game = options.game.expanduser().resolve()
     if not options.game.is_file():
         parser.error(f"Set --game to a Lunar Frontier executable. Missing {options.game}")

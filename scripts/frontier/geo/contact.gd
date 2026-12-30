@@ -7,6 +7,8 @@ const Rover:=preload("res://scripts/vehicles/kestrel.gd")
 const Grains:=preload("res://scripts/world/soil_grains.gd")
 const Fleck:=preload("res://shaders/frontier_contact_grain.gdshader")
 const Pressure:=preload("res://scripts/frontier/geo/contact_pressure.gd")
+const Landing:=preload("res://scripts/frontier/play/arrival.gd")
+const Dressing:=preload("res://scripts/frontier/geo/soil_zones.gd")
 const PITCH:=TAU*Rover.RADIUS/32.
 const SPACING:=[0.,.51,.45,.39,.33]
 const GRAINS:=[0,4,7,11,16]
@@ -18,6 +20,7 @@ class Tyre:
 	var elapsed:=0.
 
 var maps:=Pressure.new()
+var _zones:=Dressing.new()
 var dust:=Grains.new()
 var footsteps:=0
 var segments:=0
@@ -39,10 +42,16 @@ func setup(region:Geo,pilot:Engineer,detail:int)->void:
 	_ray.collision_mask=Rover.ROAD_LAYER
 	_rng.seed=380970
 	maps.terrain=_field.material
+	Landing.ground_pass(_field.material,_field.spawn)
+	_zones.survey(region)
 	add_child(maps)
 	add_child(dust)
 	for wheel in Rover.WHEEL_COUNT+2:_tyres.append(Tyre.new())
 	set_detail(detail)
+
+func dressing(works:RefCounted,eye:Vector3)->void:
+	_zones.follow(_field,works,eye)
+
 
 func set_detail(density:int)->void:
 	var q:=clampi(density,0,4)
@@ -169,17 +178,21 @@ func _throw(at:Vector3,back:Vector3,normal:Vector3,width:float,offset:float,kick
 		dust.last_velocity=v
 		dust.last_span=life
 
+# A save may follow a terrain edit before the next physics tick.
+func sync_ground()->void:
+	if _revision!=_field.revision:
+		for i in range(_revision,_field.revision):
+			maps.erase(Geo.Bed.prepare(_field.bed.edits[i]).bounds)
+		_revision=_field.revision
+		for tyre in _tyres:tyre.observed=-1
+
 func update(dt:float,view:Transform3D,rover:Rover)->void:
 	if not _level:
 		_revision=_field.revision
 		return
 	_epoch+=1
 	dust.advance(dt)
-	if _revision!=_field.revision:
-		for i in range(_revision,_field.revision):
-			maps.erase(Geo.Bed.prepare(_field.bed.edits[i]).bounds)
-		_revision=_field.revision
-		for tyre in _tyres:tyre.observed=-1
+	sync_ground()
 	if rover and not rover.parked and dt>0. and dt<.09:
 		if rover.grounded_wheels:
 			for i in Rover.WHEEL_COUNT:_wheel(rover,i,dt)

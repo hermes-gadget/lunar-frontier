@@ -69,8 +69,13 @@ func _ore()->void:
 	verify(kit.problem==outline.error,"Placement and staging show the same off-seam correction · "+kit.problem)
 	verify(works.check(site,[shifted]).contains("already"),"A historical offset miner still owns its seam")
 	var before:=current()
+	w.visor.notify("Batch complete","Pressed plate")
 	kit.apply()
 	verify(before==current(),"A displaced miner cannot spend, receive an ID or go live")
+	verify(kit.subtitle==outline.error and w.visor.headline=="Batch complete","Explain the rejection on the tool without replacing the last receipt")
+	kit.nudge=Vector3.ZERO
+	kit._aim()
+	verify(kit.problem=="" and w.visor.headline=="Batch complete","A legal preview does not inherit the rejected site's warning")
 	kit.cancel()
 	var invalid:Dictionary=site.duplicate()
 	invalid.ore="basalt"

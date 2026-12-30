@@ -8,6 +8,7 @@ const Indicator:=preload("res://scripts/profiling/indicator.gd")
 const SMOKE_WARM:=4
 const SMOKE_FRAMES:=8
 var recorder:=Record.new()
+var trial:=preload("res://scripts/profiling/renderer_trial.gd").new()
 var panel:=Indicator.new()
 var app:Node
 var cases:Array=[]
@@ -46,8 +47,20 @@ func begin() -> void:
 	if cases.is_empty():
 		fail("No benchmark scenes selected")
 		return
+	var issue:=trial.parse(args,cases)
+	if capture and (DisplayServer.get_name()=="headless" or not RenderingServer.render_loop_enabled):
+		issue="Benchmark images require a rendered window"
+	if issue.is_empty() and not trial.labels.is_empty():
+		issue="Renderer trials require the expedition route" if legacy else trial.configure(app.options,get_window())
 	if not recorder.begin(get_window(),app.options,smoke,cases):
 		fail(recorder.error)
+		return
+	recorder.report.requested_features=trial.labels
+	var device=app.options.device
+	recorder.report.capabilities={"solar_pipeline":device.rays,"secondary_pipeline":device.secondary,
+		"motion":device.motion,"dlss":device.dlss_mode>=0,"dlss_g_with_reflex":device.frames}
+	if not issue.is_empty():
+		fail(issue)
 		return
 	recorder.report.route="rook_v1" if legacy else "south_pole_v2"
 	app.overlay.add_child(panel)
@@ -110,6 +123,7 @@ func _process(_dt:float) -> void:
 		if warming:return
 		sampling=true
 		started_at=elapsed
+		trial.open(app.world)
 		recorder.open_scene(stage.id)
 		return
 	recorder.frame()
@@ -126,6 +140,10 @@ func _process(_dt:float) -> void:
 func _complete_scene() -> void:
 	var data:Dictionary=stage.result()
 	data.elapsed=elapsed
+	var issue:=trial.close(app.world,app.options,get_window(),data)
+	if not issue.is_empty():
+		fail(issue)
+		return
 	if not recorder.close_scene(data):
 		fail(recorder.error)
 		return

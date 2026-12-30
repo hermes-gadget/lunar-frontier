@@ -5,10 +5,13 @@ import io
 from pathlib import Path
 import struct
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import compare_packs as packs
+import package
 
 
 def scene(a=10, b=11, name=b"Hearth", count=2):
@@ -28,6 +31,28 @@ def pack(data, path=b"test.scn", corrupt=False):
 
 
 class Comparison(unittest.TestCase):
+    def test_raw_data_matches_source(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(package, "ROOT", Path(temp)):
+            (Path(temp) / "assets").mkdir()
+            for name in ("assets/chart.lfh", "assets/reference.json"):
+                with self.subTest(name=name):
+                    path = Path(temp) / name
+                    data = b'{"data":2}'
+                    path.write_bytes(data)
+                    resources = ["res://scenes/main.tscn", "res://" + name]
+                    other = b'{"data":1}'
+                    self.assertEqual(package.audit_data(pack(data, name.encode()), resources), (1, len(data)))
+                    with self.assertRaisesRegex(ValueError, "differs in " + name):
+                        package.audit_data(pack(other, name.encode()), resources)
+                    with self.assertRaisesRegex(ValueError, "length mismatch"):
+                        package.audit_data(pack(data[:-1], name.encode()), resources)
+                    with self.assertRaisesRegex(ValueError, "checksum"):
+                        package.audit_data(pack(data, name.encode(), corrupt=True), resources)
+                    with self.assertRaisesRegex(ValueError, "file set"):
+                        package.audit_data(pack(data, name.encode()), [])
+                    with self.assertRaisesRegex(ValueError, "file set"):
+                        package.audit_data(pack(scene()), resources)
+
     def test_same_export(self):
         self.assertEqual(packs.compare(pack(scene()), pack(scene())), (1, 0, 0))
 

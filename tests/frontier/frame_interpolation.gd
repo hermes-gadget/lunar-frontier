@@ -75,7 +75,19 @@ func _centre(image: Image) -> Vector2:
 	return sum/weights.max(Vector2.ONE)
 
 
-func _read(label: String, expected_cut:=false) -> void:
+func _area(image: Image) -> float:
+	# The centre and both centre lines miss clipped corners.
+	# Integrate the entire white plate, keeping the HUD out of the box.
+	var mid:=image.get_size()/2
+	var width:=ceili(image.get_height()*.32)
+	var area:=0.
+	for y in range(mid.y-width,mid.y+width):
+		for x in range(maxi(0,mid.x-width),mini(mid.x+width,image.get_width())):
+			area+=image.get_pixel(x,y).b
+	return area
+
+
+func _read(label: String, expected_cut:=false, replaced:=false) -> void:
 	reads+=1
 	var is_red:=reads%2==0
 	hud.color=Color.RED if is_red else Color.GREEN
@@ -87,8 +99,19 @@ func _read(label: String, expected_cut:=false) -> void:
 	var native:=presentation._current.get_texture().get_image()
 	var current:=_centre(native)
 	var rendered:=presentation.midpoint
+	if label in ["wall02","wall06","tool02","tool06","close00","travel06"]:
+		var visible:=_area(image)
+		var full:=_area(native)
+		print("SILHOUETTE ",label," observed ",visible," source ",full)
+		# Allow one pixel of edge quantisation on small or fractional steps.
+		expect(absf(visible-full)<sqrt(full),"Preserve moving corners · "+label)
 	var goal:=current
-	if rendered and prior.is_finite():
+	if replaced:
+		# The old plate and old wall are both more than five times
+		# farther away. Keep the full new silhouette on first appearance.
+		expect(rendered and absf(current.x-prior.x-8.)<.5,"Replace the fixture during a pending step")
+		expect(centre.distance_to(current)<.6,"No stale pixels from an unrelated surface")
+	elif rendered and prior.is_finite():
 		goal=(current+prior)*.5
 		if current.distance_to(prior)>2.:
 			generated+=1
@@ -101,7 +124,8 @@ func _read(label: String, expected_cut:=false) -> void:
 		expect(pixel.distance_to(centre)<1.25,"Static marker follows the displayed plate")
 	print("MOTION ",label," midpoint=",rendered," actual=",centre," expected=",goal," native=",current)
 	expect(centre.distance_to(goal)<1.1,"Moving plate at expected position "+label)
-	if output!="" and label in ["pan02","pan03","pan04","pan05","travel05","travel06","travel07","wall02","wall06","cut"]:
+	if output!="" and label in ["pan02","pan03","pan04","pan05","travel05","travel06","travel07","wall02","wall06",
+			"wall07","close00","close01","tool02","tool06","cut"]:
 		image.save_png(output.path_join(label+".png"))
 		native.save_png(output.path_join(label+"-scene.png"))
 	prior=current
@@ -153,6 +177,18 @@ func _run() -> void:
 		await process_frame
 		plate.position.x+=(-.24 if i<4 else .24)
 		await _read("wall%02d"%i)
+	# Repeat the projection at arm's reach. A stationary close surface
+	# behind a moving tool must not be mistaken for a moving glove.
+	for part:MeshInstance3D in [wall,plate]:
+		part.position=camera.position+(part.position-camera.position)/5.4
+		part.scale=Vector3.ONE/5.4
+	for i in 4:
+		await process_frame
+		await _read("close%02d"%i,false,i==0)
+	for i in 8:
+		await process_frame
+		plate.position.x+=(-.24 if i<4 else .24)/5.4
+		await _read("tool%02d"%i)
 	await process_frame
 	camera.fov=64.
 	await RenderingServer.frame_post_draw

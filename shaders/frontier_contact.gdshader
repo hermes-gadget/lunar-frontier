@@ -9,8 +9,14 @@ varying vec4 groove;
 varying vec2 at;
 
 void vertex() {
-	at = VERTEX;
 	groove = INSTANCE_CUSTOM;
+	// Extend a tyre strip by a contact patch at each end. The centre
+	// line still spans exactly the two sampled ground points, keeping
+	// adjacent cleats in phase. Never extend a boot or recycled stamp.
+	if (groove.y>=0. && groove.z>.1 && groove.a>0.) {
+		VERTEX.y *= 1.+.32/groove.z;
+	}
+	at = VERTEX;
 }
 
 float soft_edge(float d,float aa) {
@@ -48,15 +54,17 @@ vec2 kestrel(float aa) {
 	// Thirty-two bent cleats on the 625 mm rim. Running phase is
 	// integrated over the grade, in either direction, by each strut.
 	float x = abs(at.x)*.556;
-	float shoulder = x-.201;
-	float pressure = 1.-smoothstep(.149,.210,x);
+	float stub = max(0.,abs(at.y)-.5)*groove.z;
+	float radius = length(vec2(x,1.37*stub));
+	float shoulder = radius-.201;
+	float pressure = 1.-smoothstep(.149,.210,radius);
 	float crust = soft_edge(abs(shoulder-.008)-.011,aa*1.30);
 	float dist = (at.y+.5)*groove.z;
 	float pitch = .12271846;
 	float rib = abs(fract(groove.y+(dist-.035*min(x/.134,1.32))/pitch+.5)-.5)*pitch;
 	float tooth = soft_edge(rib-.023,aa*1.20);
 	float lip = soft_edge(abs(rib-.041)-.006,aa);
-	return vec2(pressure*(.30+.70*tooth),crust+lip*.22*pressure);
+	return vec2(pressure*(.22+.78*tooth),crust+lip*.27*pressure);
 }
 
 void fragment() {
@@ -65,8 +73,14 @@ void fragment() {
 	float aa = max(fwidth(at.x)*(sole?.128:.28),.0014);
 	vec2 depth;
 	if (broad) {
-		float lane = 1.-smoothstep(.26,.45,abs(at.x));
-		depth = vec2(lane*(sole?.17:.66),0.);
+		// The wide map samples a whole cleat per pixel at running
+		// speed. Integrate its profile instead of aliasing the ribs.
+		vec2 offset = max(vec2(0.),abs(at)-vec2(0.,sole?.24:.5));
+		float r = length(offset*vec2(sole?.227:.556,groove.z*1.37));
+		float lane = sole ? 1.-smoothstep(.036,.105,r) : 1.-smoothstep(.104,.224,r);
+		float berm = sole ? 0. : 1.-smoothstep(.01,.069,abs(r-.208));
+		float bridge = sole ? 0. : 1.-smoothstep(.003,.083,r);
+		depth = vec2(lane*(sole?.14:.53-.115*bridge),berm*.16);
 	} else {
 		depth = sole ? boot(aa) : kestrel(aa);
 	}

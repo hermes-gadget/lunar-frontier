@@ -66,12 +66,14 @@ func _suit_supply(b,cell:bool)->void:
 	var w:Node=b.w
 	var duration:String=w.return_walk.duration(pilot.air_seconds(w.career.has("life"),false,true))
 	var fitted:bool=pilot.emergency
+	var available:=floori(pilot.reserve_gain()) if fitted else 0
 	var action:="Release reserve" if fitted else "Fit cartridge" if w.survival.can_fit_cartridge() else "Find air"
 	var upgrade:bool=pilot.tank<2 and w.era()>=2+pilot.tank*2
 	var line:="Dock at the valve on shallow ice, or enter a supplied Hearth. Sprinting doubles consumption. A cabin gas cartridge cannot fill your suit."
 	if fitted:
-		var available:=floori(pilot.reserve_gain())
-		if available<=0:line="Tank full. Keep the cartridge for the return."
+		if available<=0:
+			action="Tank full"
+			line="Tank full. Keep the cartridge for the return."
 		elif pilot.reserve_fits():line="Full cartridge fits. Release it for 300 s of stored oxygen."
 		else:line="Only %d s fits now. Releasing the cartridge would waste %d s. Wait until all 300 s fit."%[available,int(pilot.EMERGENCY_AIR)-available]
 		line+=" Reload at a powered dock."
@@ -87,7 +89,8 @@ func _suit_supply(b,cell:bool)->void:
 			action="Scan ice"
 			line="No working refill found. Restore water and power to Hearth or build a station on shallow ice."
 	else:line="Fit the carried cartridge here. Release it separately to add up to five minutes of suit oxygen."
-	b.row("gas","Suit oxygen    /    Mk %d"%(pilot.tank+1),duration+" walking   ·   "+("Reserve loaded" if fitted else "No reserve"),line,action,"Tank upgrade" if upgrade else "","",b.TEXT,{"refill":w.return_walk.refill.get("id",0),"shelter":w.return_walk.id})
+	b.row("gas","Suit oxygen    /    Mk %d"%(pilot.tank+1),duration+" walking   ·   "+("Reserve loaded" if fitted else "No reserve"),line,action,"Tank upgrade" if upgrade else "","",b.TEXT,{"refill":w.return_walk.refill.get("id",0),"shelter":w.return_walk.id,"gain":available})
+	if fitted and not available and b.rows and b.rows.back().id=="gas":b.rows.back().disabled=true
 	var detail:="Hard landings, serious crashes and contact with hot equipment cause injuries. Eat in a breathable room, or bring medical supplies to a recovery cot."
 	var food:=_meal(w)
 	var reason:=_food_block(w)
@@ -599,7 +602,7 @@ func invoke(b,k:String,aux:bool)->void:
 			Drive.invoke(b,k,aux)
 			return
 		if b.context.has("trip_cargo"):
-			if not w.freight.driving:b.child("transfer",{"id":w.freight.vehicle})
+			Drive.transfer(b,k,aux)
 			return
 		if k=="trip":
 			b.child("vehicle",{"id":w.freight.vehicle,"trip_cargo":true})
@@ -763,7 +766,7 @@ func invoke(b,k:String,aux:bool)->void:
 		elif aux or b.current().verb=="Plan parts":b.child("plan",{"item":item})
 		else:_move(b,item)
 		return
-	if k in ["cell","gas","health"] and b.current().get("disabled",false):
+	if not aux and k in ["cell","gas","health"] and b.current().get("disabled",false):
 		b.tip(b.current().verb)
 		return
 	match k:
@@ -857,7 +860,7 @@ func invoke(b,k:String,aux:bool)->void:
 		"gas":
 			if aux:
 				if w.pilot.tank<2 and w.era()>=2+w.pilot.tank*2:w.open_recipe("field_tank_mk%d"%(w.pilot.tank+2),true)
-			elif b.current().verb=="Release reserve":b.tip(w.survival.use_reserve())
+			elif b.current().verb=="Release reserve":b.tip(w.survival.use_reserve(b.current().details.gain))
 			elif b.current().verb=="Fit cartridge":b.tip(w.survival.equip("oxygen_pack"))
 			elif b.current().verb in ["Mark refill","Mark valve"]:
 				if w.return_walk.mark_refill(w,b.current().details.refill):b.close()

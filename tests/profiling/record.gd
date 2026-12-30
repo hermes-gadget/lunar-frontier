@@ -18,6 +18,28 @@ func check(ok:bool,task:String) -> void:
 
 
 func _initialize() -> void:
+	var comparison:=preload("res://scripts/profiling/renderer_trial.gd").new()
+	check(comparison.parse(PackedStringArray(["--benchmark=high"])).is_empty() and comparison.overrides.is_empty(),
+		"Preserve the standard benchmark")
+	check(comparison.parse(PackedStringArray(["--benchmark-feature=returns","--benchmark-feature=dlss-g"])).is_empty()
+		and comparison.overrides=={"dlss":1,"frame_gen":2,"sun_trace":2,"trace_bounce":true,"trace_reflection":true},
+		"A requested comparison can combine a solar and an image option")
+	for invalid in [["mirror","sun4"],["fsr2","dlss"],["dlss","dlss-g"],["motion","motion"],["extra"]]:
+		var args:=PackedStringArray()
+		for label:String in invalid:args.append("--benchmark-feature="+label)
+		check(not comparison.parse(args).is_empty(),"Reject unknown or conflicting features "+str(invalid))
+	for mode:String in ["motion","dlss","dlaa","dlss-g","sun1","sun4","sun12","mirror","returns","bounce","fsr2"]:
+		var single:=PackedStringArray(["--benchmark-feature="+mode])
+		check(comparison.parse(single,["crossing","ignition"]).is_empty()==(mode=="fsr2"),
+			"Reject partial coverage on orbital insert · "+mode)
+		check(comparison.parse(single,["factory"]).is_empty(),"Allow surface comparison · "+mode)
+	if DisplayServer.get_name()=="headless":
+		var prefs:=preload("res://scripts/core/options.gd").new()
+		prefs.set_preset(2)
+		var before:=prefs.data.duplicate()
+		comparison.parse(PackedStringArray(["--benchmark-feature=dlss-g"]))
+		check(not comparison.configure(prefs,root).is_empty() and prefs.data==before,
+			"An unavailable mode must never be reported as a successful comparison")
 	var indicator:=Indicator.new()
 	var card:=Rect2(29.,35.,545.,134.)
 	var right:=Rect2(1412.,43.,464.,98.)

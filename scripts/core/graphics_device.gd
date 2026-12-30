@@ -10,7 +10,10 @@ const SCALES := [1., 2./3., .58, .5, 1.]
 # Apply. Leave the player's preference intact for a later launch.
 static var motion_failed := false
 static var rays_failed := false
+static var secondary_failed := false
 var rays := false
+var secondary := false
+var shutter := false
 var motion := false
 var dlss_mode := -1
 var frames := false
@@ -18,6 +21,8 @@ var frames := false
 
 func detect(forward: bool) -> void:
 	rays = false
+	secondary = false
+	shutter = false
 	motion = false
 	dlss_mode = -1
 	frames = false
@@ -27,9 +32,15 @@ func detect(forward: bool) -> void:
 	# Our ray generation pass uses GL_EXT_ray_tracing. Never request shader
 	# compilation on Compatibility, Mobile, or an unsupported device.
 	rays = supports_sun(device)
-	motion = MOTION_VALIDATED and RenderingServer.get_current_rendering_driver_name()=="vulkan" \
+	secondary = rays and device.has_feature(RenderingDevice.SUPPORTS_BUFFER_DEVICE_ADDRESS) \
+		and device.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT, \
+			RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT)
+	# Shutter samples movement within an actual frame. Only presenting
+	# synthetic frames depends on the interpolation validation gate.
+	shutter = RenderingServer.get_current_rendering_driver_name()=="vulkan" \
 		and device.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT, \
 			RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT)
+	motion = MOTION_VALIDATED and shutter
 	if not Engine.has_singleton(&"Streamline"):return
 	var sl := Engine.get_singleton(&"Streamline")
 	if not sl or not sl.has_method(&"get_capability"):return
@@ -46,7 +57,7 @@ func detect(forward: bool) -> void:
 
 static func supports_sun(device: RenderingDevice) -> bool:
 	return device!=null and RenderingServer.get_current_rendering_driver_name()=="vulkan" \
-		and device.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE) \
+		and device.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE) and device.has_feature(RenderingDevice.SUPPORTS_BUFFER_DEVICE_ADDRESS) \
 		and device.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_R8_UNORM, \
 			RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT)
 

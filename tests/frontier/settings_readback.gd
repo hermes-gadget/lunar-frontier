@@ -68,6 +68,14 @@ func gpu_controls()->bool:
 			verify(not prefs.allows("sun_trace") and prefs.data.sun_trace==1,"Removing Sun shadows suspends tracing without losing ray count")
 			await tap(KEY_RIGHT)
 			verify(prefs.allows("sun_trace"),"Restore tracing with Sun shadows")
+			for flag:String in ["trace_bounce","trace_reflection"]:
+				if not await reach(flag):return false
+				verify(prefs.allows(flag)==prefs.device.secondary,"Secondary device gate · "+flag)
+				await tap(KEY_RIGHT)
+				verify(bool(prefs.data[flag])==prefs.device.secondary,"Toggle · "+flag)
+				await inspect("20-"+flag)
+				await tap(KEY_LEFT)
+				verify(not prefs.data[flag],"Remove · "+flag)
 		if not await reach(setting):return false
 		await tap(KEY_LEFT)
 		verify(prefs.data[setting]==0 and prefs.allows("scale") and prefs.allows("antialias"),"Return to manual graphics · "+setting)
@@ -83,12 +91,42 @@ func options():
 	if not verify(not opt.visible and shell.menu.interface_scale>1.24,"Maximum scale applied"):return false
 	await click("settings")
 	await inspect("19-display")
+	for setting:String in ["vrr","hdr","paper"]:
+		if not await reach(setting):return false
+		var enabled:bool=opt.prefs.allows(setting)
+		var before:Dictionary=opt.prefs.data.duplicate()
+		await tap(KEY_RIGHT)
+		verify((opt.prefs.data!=before)==enabled,"Device display control · "+setting)
+		await inspect("19-"+setting)
+		await tap(KEY_LEFT)
+		verify(opt.prefs.data==before,"Undo display request · "+setting)
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	verify(opt.prefs.data.preset==0 and opt.section==1,"Start in Low graphics")
 	await inspect("20-low")
 	var graphics:Dictionary=opt.prefs.data.duplicate()
 	if not await gpu_controls():return false
 	verify(opt.prefs.data==graphics,"Low clears all pending device settings")
+	await click("preset:5")
+	verify(opt.prefs.data.preset==5 and opt.prefs.quality()==3 and opt.prefs.data.scale==125
+		and opt.prefs.generator()==0 and opt.prefs.data.sun_trace==0,"Select Cinematic without forcing ray tracing or synthesis")
+	await inspect("20-cinematic")
+	for id:int in Options.PRESETS:
+		var text:String=Options.NAMES[id]
+		var width:=0.
+		for hit:Dictionary in opt.areas:
+			if hit.id=="preset:"+str(id):width=hit.rect.size.x-14.
+		verify(width>=opt.measure(text,19,opt.strong),"Full preset name fits · "+text)
+	await click("preset:0")
+	for effect:String in ["dynamic","focus","flare","exterior_reflections","shutter"]:
+		if not await reach(effect):return false
+		var available:bool=opt.prefs.allows(effect)
+		await pad(JOY_BUTTON_DPAD_RIGHT)
+		verify((opt.prefs.data[effect]!=graphics[effect])==available,"Photographic switch · "+effect)
+		await inspect("20-"+effect)
+		await pad(JOY_BUTTON_DPAD_LEFT)
+		verify(opt.prefs.data[effect]==graphics[effect],"Restore · "+effect)
+	if not await reach("preset"):return false
+	await click("preset:0")
 	if not await reach("contact"):return false
 	await inspect("21-shadow")
 	if not opt.prefs.native:
@@ -118,7 +156,7 @@ func options():
 	# The panel remembers its scroll position, even across tabs.
 	var first:int=opt.first
 	await tap(KEY_PAGEDOWN)
-	verify(opt.section==2,"Keyboard reaches Sound from the last graphics row")
+	verify(opt.section==2,"Keyboard reaches Sound from graphics")
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
 	verify(opt.section==1 and opt.first==first and opt.rows[opt.selected]=="adaptation","Gamepad restores graphics focus and scroll")
 	if not await reach("preset"):return false

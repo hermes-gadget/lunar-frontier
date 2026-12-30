@@ -71,6 +71,15 @@ func _run() -> void:
 	var base:Node3D = _view.models[1]
 	var home:View.Hearth = _view.animate[1].hearth
 	var panel:MeshInstance3D = home.leaves.LockOuter[0]
+	var exits:MeshInstance3D = home.get_node(^"BulkheadLegends")
+	check(exits.layers==home.LIGHT_MASK and exits.mesh.get_surface_count()==1,"Single protected hatch legend batch")
+	var print_faces:=exits.mesh.surface_get_arrays(0)
+	var normals:PackedVector3Array=print_faces[Mesh.ARRAY_NORMAL]
+	var corners:PackedVector3Array=print_faces[Mesh.ARRAY_VERTEX]
+	check(corners.size()==24 and normals.size()==24,"Four double-triangle prints")
+	for i in range(0,corners.size(),3):
+		var face:Vector3=(corners[i+2]-corners[i]).cross(corners[i+1]-corners[i])
+		check(face.dot(normals[i])>0. and corners[i].y>3.11,"Print faces outward above opening")
 	_view.set_quality(2)
 	var preview := _view._spawn(_hab.pieces[1],true)
 	check(not preview.has_meta(Hardware.GROUP),"Preview keeps original outline")
@@ -143,3 +152,12 @@ func _check_planters() -> void:
 	check(palettes.size()==galley.PLANTS.size(),"Each crop has its own pigments")
 	rack.sample(_hab.galley,id,false)
 	check(rack._plates[1].text.ends_with("HOLD"),"Unpowered tray on the reverse plate")
+	galley.beds[id].growth=galley.GROW*.5
+	galley.grow([id],1.)
+	rack.sample(galley,id,true)
+	check(rack._plates[0].text.ends_with("DRY") and rack._plates[1].text==rack._plates[0].text,"Both labels flag water loss")
+	rack.sample(galley,id,false)
+	check(rack._plates[0].text.ends_with("HOLD"),"Power loss takes precedence over dry supply")
+	galley.grow([id],galley.GROW*.25,func(_sources,_amount)->bool:return true)
+	rack.sample(galley,id,true)
+	check(rack._plates[1].text.ends_with("75%"),"Water delivery restores the live growth reading")

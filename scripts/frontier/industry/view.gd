@@ -13,6 +13,7 @@ const Detail=preload("res://scripts/frontier/industry/detail.gd")
 const Mounts=preload("res://scripts/frontier/industry/mounts.gd")
 const Rim=preload("res://scripts/world/rim_light.gd")
 const Lamps=preload("res://scripts/frontier/industry/task_lamps.gd")
+const Cuttings=preload("res://scripts/frontier/industry/cuttings.gd")
 const Screen=preload("res://scripts/frontier/industry/hearth_screen.gd")
 const Mole=preload("res://scripts/frontier/dig/machine.gd")
 const Borer=preload("res://scripts/frontier/industry/borer.gd")
@@ -27,6 +28,7 @@ var detail:=Detail.new()
 var _hardware:=Hardware.new()
 var _transport:=Transport.new()
 var _tasks:=Lamps.new()
+var _cuttings:=Cuttings.new()
 var _screen:Screen
 var _mounts:Mounts
 var stations:={}
@@ -72,6 +74,11 @@ func setup(model:RefCounted,quality:=1)->void:
 func set_lighting(level:int)->void:
 	_lighting=clampi(level,0,3)
 	_tasks.set_level(_lighting)
+
+
+func set_particles(level:int)->void:
+	_cuttings.configure(level)
+	_version=-1
 
 
 func ports(kind:String="")->void:
@@ -177,10 +184,10 @@ func _sync(eye:Vector3)->void:
 			continue
 		if m.id in stations or eye.distance_to(m.pos)>radius:continue
 		stations[m.id]={"rig":_station(m),"model":m}
-	if not homes.is_empty() and not _screen and get_parent() and "hab_view" in get_parent():
+	if _quality==0 and not _screen and get_parent() and "hab_view" in get_parent():
 		_screen=Screen.new()
 		add_child(_screen)
-	if _screen:_screen.watch(get_parent(),homes)
+	if _screen and _quality==0:_screen.watch(get_parent(),homes,eye)
 	for id:int in runs.keys():
 		var run:Dictionary=runs[id]
 		if id not in net.links or not is_same(run.line,net.links[id]) or run.path!=net.links[id].path or not _near(run.path,eye,radius+60.):
@@ -213,6 +220,7 @@ func _sync(eye:Vector3)->void:
 			insulators[id].queue_free()
 			insulators.erase(id)
 	_tasks.survey(stations,eye,_quality)
+	_cuttings.survey(stations,eye)
 	_relabel()
 
 
@@ -239,6 +247,7 @@ func _seats(eye:Vector3,changed:bool)->void:
 func refresh(eye:Vector3)->void:
 	var changed:bool=_version!=net.revision or eye.distance_squared_to(_origin)>400.
 	if changed:_sync(eye)
+	elif _quality==0 and _screen:_screen.refresh_modules(_origin)
 	_seats(eye,changed)
 	_tasks.update(self,eye,get_physics_process_delta_time())
 	var now:=Time.get_ticks_msec()
@@ -254,11 +263,13 @@ func refresh(eye:Vector3)->void:
 		if m.kind=="iris":rig.sample(1.,rig.basis.inverse()*direction,m.generation>0.,m.generation,m.charge,net.clock)
 		elif rig is IceTap:rig.sample(net.life_reading(m.id),net.clock+net._pending)
 		elif rig is Exchanger:rig.sample(m.get("batch_kj",0.)+m.get("water_kj",0.),m.running)
+		elif rig is Fittings.Skid:rig.sample(m)
 		elif m.kind=="roadheader":rig.sample(m,get_process_delta_time())
 		elif m.kind=="receiver":
 			var orbital:=Vector3(sin(net.clock*.015),.68,-.6).normalized()
 			rig.set_link(rig.basis.inverse()*orbital,2 if m.generation>0. else 1,0.,get_process_delta_time())
 		elif rig is Plant or rig is Borer:_sample(rig,m,direction)
+	_cuttings.update(self,eye,net._pending)
 	for run:Dictionary in runs.values():
 		if run.line.kind in ["belt","lift"]:_traffic(run,eye)
 
@@ -268,7 +279,9 @@ func _refresh_meters(eye:Vector3)->void:
 	var candidates:=[]
 	for entry:Dictionary in stations.values():
 		var m:Dictionary=entry.model
-		if m.recipe=="" or eye.distance_squared_to(m.pos)>RateDisplay.LIMIT*RateDisplay.LIMIT:continue
+		var distance:=eye.distance_squared_to(m.pos)
+		if _quality>=2 and distance<6400.:Detail.Coatings.weather(entry.rig,m)
+		if m.recipe=="" or distance>RateDisplay.LIMIT*RateDisplay.LIMIT:continue
 		candidates.append(m.id)
 	candidates.sort_custom(func(a,b):
 		return eye.distance_squared_to(stations[a].model.pos)<eye.distance_squared_to(stations[b].model.pos))
@@ -298,10 +311,11 @@ func _sample(rig:Node3D,m:Dictionary,direction:Vector3)->void:
 	elif m.tripped or not m.powered:lamp="fault"
 	elif m.status.begins_with("Needs"):lamp="starved"
 	elif m.status=="Output blocked":lamp="full"
+	# Extrapolate at the same pace and boost as the next production tick.
+	var cycle:float=m.progress
+	if m.running and m.recipe!="":cycle=minf(1.,cycle+net._pending/net._interval(m,net.recipes[m.recipe]))
 	if rig is Borer:
-		var phase:float=m.progress
-		if m.running and m.recipe!="":phase=minf(1.,phase+net._pending/net._interval(m,net.recipes[m.recipe]))
-		rig.sample(phase,m.heat,lamp)
+		rig.sample(cycle,m.heat,lamp)
 		return
 	var fill:float=float(net.total(m.stock))/maxi(1,m.capacity)
 	var secondary:=0.
@@ -312,8 +326,6 @@ func _sample(rig:Node3D,m:Dictionary,direction:Vector3)->void:
 		secondary=m.stock.get("hydrogen",0)/10.
 	if m.kind=="tracking":rig.hinge.SolarPitch.rotation.y=atan2(-direction.x,-direction.z)-m.yaw
 	var seconds:float=m.shaft+(net._pending if m.running else 0.)
-	var cycle:float=m.progress
-	if m.running and m.recipe!="":cycle=minf(1.,m.progress+net._pending/net.recipes[m.recipe].seconds)
 	rig.sample(seconds,cycle,m.running,fill,lamp,secondary,m.stock.get("water",0)/12.,m.recipe)
 
 

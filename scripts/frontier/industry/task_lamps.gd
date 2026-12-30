@@ -36,6 +36,7 @@ class Fixture extends MeshInstance3D:
 	var rank:=0.
 	var allocated:=false
 	var chosen:=false
+	var flag:="hood"
 
 
 class PoolLamp extends Node3D:
@@ -113,7 +114,7 @@ func _init()->void:
 	_lens.size=Vector3(.376,.012,.092)
 
 
-func _draw(_key:String)->void:
+func _draw(key:String)->void:
 	# Cast hood, recessed strip, rear arm and two fasteners. Mounting
 	# planes on the four GLB shells are 481 to 529 mm from the source.
 	put("panel","dark",Vector3(0,.109,-.497),Vector3(.319,.158,.126))
@@ -121,6 +122,19 @@ func _draw(_key:String)->void:
 	put("panel","shell",Vector3(0,.116,0),Vector3(.541,.088,.234))
 	put("panel","dark",Vector3(0,.07,0),Vector3(.498,.071,.212))
 	put("box","rubber",Vector3(0,.037,0),Vector3(.422,.022,.123))
+	# A passive, spring-loaded trip flag remains readable after power
+	# disconnects. The entire hood is still a single shared surface.
+	put("box","rubber",Vector3(0,.119,.12),Vector3(.32,.062,.018))
+	if key!="hood":
+		var drop:=.17 if key=="trip" else .065
+		var face:=Vector3(0,.15-.5*drop,.137)
+		put("panel","dark",face,Vector3(.304,drop,.028))
+		put("box","needle" if key=="trip" else "amber",face+Vector3.BACK*.016,Vector3(.282,drop-.015,.008))
+		for side:float in SIDES:
+			put("box","index",face+Vector3(.093*side,0,.022),Vector3(.022,drop-.018,.006),Basis(Vector3.BACK,-.28))
+		if key=="trip":
+			put("box","shell",face+Vector3(0,.023,.022),Vector3(.029,.067,.006))
+			put("box","shell",face+Vector3(0,-.044,.022),Vector3(.029,.026,.006))
 	finer(.026)
 	for side:float in SIDES:
 		put("box","cold",Vector3(side*.224,.055,0),Vector3(.052,.088,.168))
@@ -194,6 +208,10 @@ func update(view:Node3D,eye:Vector3,dt:float)->void:
 	var limit:int=CAP[_level]
 	for seat in _fixtures:
 		var m:=seat.machine
+		var flag:="trip" if m.tripped else "warn" if m.heat>=75. else "hood"
+		if seat.flag!=flag:
+			seat.flag=flag
+			seat.mesh=drawing(flag)
 		seat.chosen=false
 		seat.strength=0.
 		if not m.powered or not m.enabled or m.tripped or not m.commissioned:continue

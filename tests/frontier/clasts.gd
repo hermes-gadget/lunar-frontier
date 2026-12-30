@@ -94,6 +94,21 @@ func _detail(geo:Region,quality:int)->void:
 	expect(rocks._clast_detail(small,Vector2.ZERO)==0,"small distant fragment stays inexpensive")
 	expect(rocks._clast_detail(large,Vector2.ZERO)==quality,"retain the wider silhouette up to the preset cap")
 	expect(rocks._gravel.size()<=25,"bounded decorative cache")
+	expect(rocks._spray.size()<=36 and (not rocks._spray.is_empty())==(quality>=2),
+		"centimetre chips stay local and retire completely below High")
+	if quality>=2:
+		var seated:=true
+		var total:=0
+		for cell:Vector2i in rocks._spray:
+			for chip:Array in rocks._spray[cell]:
+				var p:Vector3=chip[0].origin
+				var horizontal:=Vector2(p.x,p.z)
+				var key:=Vector2i((horizontal/rocks.SPRAY_CELL).floor())*rocks.SPRAY_CELL
+				seated=seated and key==cell and p.y<=rocks._gravel_floor(horizontal)+.00001 and chip[3].r>2.
+				total+=1
+		expect(seated and total>50,"local fans meet the supporting triangles inside their owner cell")
+		var first:Vector2i=rocks._spray.keys()[0]
+		expect(rocks._spray[first]==rocks._fan(first),"stable fragment poses after recycling")
 
 
 func _cut_normals(geo:Region,tile:Vector2i)->void:

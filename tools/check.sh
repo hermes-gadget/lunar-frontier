@@ -41,6 +41,8 @@ frontier=(
     frontier/daywear_rig frontier/daywear frontier/specialist_station frontier/observations frontier/transit_view frontier/rover_order
     frontier/daylight frontier/batch_orders frontier/queue_moves frontier/sampler_rig frontier/sampler_run frontier/outcrop_view frontier/control_room
     frontier/polar_light frontier/industry_finish frontier/field_optics frontier/kestrel_service frontier/pressure_fittings
+    frontier/celestial frontier/industry_life frontier/soil_zones frontier/exterior_optics frontier/field_lens frontier/lock_atmosphere diagnostics/photo_mode
+    kestrel_finish/exposure kestrel_finish/inspection frontier/press_links frontier/secondary_fallback frontier/pressure_history frontier/module_screen frontier/deck_contacts
     frontier/clasts frontier/shore_power frontier/crew_lift frontier/commission frontier/hearth_ledger frontier/seal_console frontier/return_walk
     frontier/interiors frontier/interiors_catalogue frontier/ice_grade frontier/jack_arc frontier/tyre_contacts frontier/lettering frontier/housing frontier/restart_bank
     frontier/cavern frontier/earth_access frontier/earth_rim frontier/gallery_chart frontier/route_changes frontier/cabin_routes frontier/line_fit frontier/rack frontier/collect frontier/track_log frontier/clearance

@@ -814,9 +814,7 @@ func apply()->void:
 		w.book.open("line",{"id":crossing,"clear_room":shown.crossing.hull})
 		return
 	if w.marking_home and kind=="hearth":
-		if _active.is_empty() or problem!="":
-			w.report("Choose clear ground",problem)
-			return
+		if _active.is_empty() or problem!="":return
 		w.home_site=_active[0].duplicate()
 		cancel()
 		w.report("Hearth site marked","No materials spent    ·    "+w.controls.hint("log")+"   Parts list")
@@ -828,11 +826,10 @@ func apply()->void:
 		if anchor.is_empty():anchor=_active.front().duplicate()
 		else:w.book.SitePlans.Survey.pattern(w.book)
 		return
-	if problem!="":
-		# The stamp strip already names the current site or shortfall.
-		# A second message would resurface over the next valid anchor.
-		if not remote or tool!="stamp":w.report("Cannot place",problem)
-		return
+	# The field strip names the current obstruction or missing parts.
+	# A timed copy would follow the reticle onto a valid site and could
+	# even hide the receipt from the next successful placement.
+	if problem!="":return
 	var err:=""
 	match tool:
 		"relocate":

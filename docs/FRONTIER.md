@@ -26,7 +26,28 @@ All five districts start without buildings. The seed changes small discoveries w
 
 For a construction experiment, choose Sandbox. The catalogue opens immediately and a failed expedition cannot retire your save. Unlimited materials also disables suit depletion. Machines still need working connections and inputs.
 
-EVA boots and Kestrel tyres leave temporary impressions in the soil. The particle setting controls their range and density along with the dust thrown by each step and wheel. Off releases the track buffers. Use a map pin or a route recording for navigation across saves.
+EVA boots and Kestrel tyres leave impressions in the soil. Recent marks can survive a save and reload. Older ones fade as you travel. The particle setting controls their range and density along with the dust thrown by each step and wheel. Off releases the track buffers. Use a map pin or a route recording for a reliable way back.
+
+### Photograph an expedition
+
+Close any field panel. Press **F12** in the field or choose **Photo mode** on Pause. On a controller, press **Menu**, then **Y**. The colony clock, suit and autosave pause while you frame the picture. Exit returns to the field or to the same Pause menu where you started.
+
+| Control | Keyboard and mouse defaults | Controller |
+| --- | --- | --- |
+| Fly and look | WASD and mouse | Left and right sticks |
+| Rise or descend | E or Q | X or LB |
+| Fast or slow | Shift or Ctrl | Hold left stick click or LT |
+| Select a dial | Left or right arrow | D-pad left or right |
+| Adjust it | Up or down arrow, or scroll | D-pad up or down |
+| Instruments, thirds, clean view | H | Y |
+| Reset the viewpoint | Home | Right stick click |
+| Switch views | P | View |
+| Save a still | Enter | A |
+| Exit | Esc or F12 | B or Menu |
+
+You can fly up to 120 m from the opening shot. Read the viewfinder for reassigned keys. Use the lens to zoom and exposure to bring out detail in shadow. Depth blur and focus need a compatible renderer. **PNG output** selects 1920 × 1080 or 3840 × 2160. Use HD on a machine with limited graphics memory. The saved 16∶9 photograph excludes the controls, grid and bars. Look in `captures` under the game's user data directory.
+
+**Simulator** cycles through Earth orbit, Mars orbit, a Martian sunset and an eclipse before returning to the live scene. The last two dials change with the view. Try moving the Sun or scrubbing through the eclipse. These studies leave your expedition untouched.
 
 ### Use the EVA flight pack
 
@@ -296,7 +317,9 @@ In Beneath the Surface, **Furnish a recovery room** covers the room and cot. Noo
 
 Open **Life support → District watch** inside Hearth. Each new arrival needs a sealed kit at their destination. Time left on an open kit supplies the existing watch. If a specialist is waiting for supplies, use **Plan kit** in the crew objective or open **Supply rack** to check their home.
 
-One life-support kit takes one sterile water, one porous filter and one pressure seal at a **Precision cell**. Deliver kits by belt or by hand. Twelve slots include any open kits. Each kit supplies one specialist for 30 minutes. For three residents a full rack covers two hours. Make the first filters in your suit or at a press. Once you have spent kits, a purifier can recover their filters. Collect the spent cases before the recovery drawer fills.
+One life-support kit takes one sterile water, one porous filter and one pressure seal at a **Precision cell**. Deliver kits by belt or by hand. Twelve slots include any open kits. Each kit supplies one specialist for 30 minutes. For three residents a full rack covers two hours. Make the first filters in your suit or at a press.
+
+**Plan kits** can use spent cases in a Hearth drawer within 22 m. Carry the cases to a purifier or run a belt from the drawer to recover the filters. Cases committed to a queued job count once. Sealed kits and water stay reserved for the crew. Empty the drawer before it fills.
 
 At 30 and 10 minutes the watch calls for a delivery. If the last kit runs out, the crew shelters in place. Production, dispatch, research and launch in that district pause. Incoming freight, essential supplies, travel and construction remain available. Use **Relief** at the affected Hearth to run one assembler set to life-support kits and its connected feed machines. Once the rack has a sealed kit per resident, return in person and confirm the restart. A temporary oxygen outage instead clears automatically when the air reserve recovers.
 
@@ -308,7 +331,7 @@ Use **Sites** to reassign equipment while its district is running. To move a spe
 
 ### Upgrade the field kit
 
-Craft and fit a Mk 2 tank in Heavy Industry or a Mk 3 in Connected Settlements. The tanks hold 22½ or 30 minutes of walking air before scrubber benefits. Fitting keeps your current oxygen. Use a powered valve or Hearth dock to fill the new space. From Water and Air, fit one oxygen cartridge to the emergency socket at a powered dock. Release it manually from Equipment. A full charge holds 300 seconds of oxygen before suit bonuses. The rest is lost if the tank fills early. Equipment shows how much will fit. The **Long EVA** packing list includes this cartridge when the socket is empty. The **Cabin service** list carries gas for rooms. A long-range EVA pack is a component of the Traverse tank.
+Craft and fit a Mk 2 tank in Heavy Industry or a Mk 3 in Connected Settlements. The tanks hold 22½ or 30 minutes of walking air before scrubber benefits. Fitting keeps your current oxygen. Use a powered valve or Hearth dock to fill the new space. From Water and Air, fit one oxygen cartridge to the emergency socket at a powered dock. Release it manually from Equipment. A full charge holds 300 seconds of oxygen before suit bonuses. The rest is lost if the tank fills early. Equipment shows how much will fit. If a refill reduces that amount before you confirm, check the new figures and press again. A full tank automatically releases the hose, even when a cartridge supplies the last seconds. The **Long EVA** packing list includes this cartridge when the socket is empty. The **Cabin service** list carries gas for rooms. A long-range EVA pack is a component of the Traverse tank.
 
 When moving furniture, leave space for a specialist to stand at the new location. Keep the pressure collars clear. If a resident is in the footprint, hold the projection steady and give them time to walk around it. A blocked aisle can keep an otherwise powered room out of service. Check **Programme → Crew** after the change.
 
@@ -473,7 +496,7 @@ On the right-hand screen the nose points up. Follow the line of a recorded trail
 
 **Contact** counts planted tyres. Read the six marks like a plan of the rover, with the front axle at the top. A filled tyre grips, an amber slash indicates slip and an outline means the wheel is off the ground. Grade measures the slope along the vehicle in percent. Bank measures the roll in degrees.
 
-The display above Kestrel's cargo deck shows the heaviest material and the combined mass on board. Open **Cargo deck** for the full manifest. The rover can carry 1,100 kg before the suspension upgrade. Park close to a new build site to supply it directly.
+The display above Kestrel's cargo deck shows the heaviest material and the combined mass on board. Open **Cargo deck** for the full manifest. **Trip cargo** compares the rover, pack and nearby depots. Park and step out to move goods. Choose a material and use **Take** or **Store** to review the matching stack. Confirm the amount there. Depot counts are for reference. The rover can carry 1,100 kg before the suspension upgrade. Park close to a new build site to supply it directly.
 
 For a large delivery, build a modular rover chassis, then park on a level patch with six metres clear behind you. Step out and choose **Outrider R2 trailer → Attach**. The first 1,100 kg rides on Kestrel and the next 900 kg on its two-wheel trailer. The suspension kit raises total payload to 2,500 kg. Transfer or build from either end of the parked rig.
 
@@ -644,7 +667,11 @@ Check the pad temperature and forecast on **Orders → Tools → Spaceport**. A 
 
 Move a tanker into the depot and supply 24 units each of liquid oxygen and hydrogen. Start **Ground service** and check the stock counters. After qualification enable **Automatic turnaround** for repeat service. Each launch needs your clearance. The final five-minute crew watch starts when all Gateway objectives are complete. Keep the three crew supplied until departure. The launch desk checks each posting, its rooms and live utilities again when you give clearance. The final flight takes 106 seconds. A short kit reserve gives a warning. Refill the indicated rack or keep freight delivering while you watch the flight.
 
+Two pads within reach of the same reservoirs can each load half a flight. Look for **Shared** on the stock rows. If you only have enough for one launch, select the other pad and pause **Ground service** before transfer begins. Parts and liquid already on board stay with that pad. Top up the reservoirs to finish a partial load.
+
 For a close view of the docking collar, choose **Director** on approach. The ground and control-room feeds keep an orbital link open while Harrier is out of sight. Watch both propellant counters. Flight 03 ends over your settlement. Later flights supply a new carrier.
+
+If a crew posting loses support during Flight 03, the docking still counts. Open **Orders → Crew watch**. Restore support and keep all three specialists supplied for five continuous minutes to enter free play. Your flight log keeps the delivery. You can leave the pad empty.
 
 During flight press **V** or **D-pad down** to switch between the director, ground camera, control room when available and orbit. A nearby control room gets a live instrument view even if its window faces away from the pad. The factory keeps working. Press **E** or your Use button to skip the remaining sequence. Choose a recorded delivery on the **Flight log** tab to watch again over the current settlement. Replays pause production and spend no cargo.
 

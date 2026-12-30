@@ -50,8 +50,27 @@ static func _priority(route:Dictionary)->int:
 	var penalty:=10 if route.rank>=5 and not _backpressure(route) else 0
 	return (route.rank+penalty)*1000+mini(route.path.size(),999)
 
-## Compare connected feeds, not the first tank encountered. Keep goods
-## behind open breakers out of the ready column, even in the same yard.
+static func shared_loader(port,id:int,key:String,stores:Array)->int:
+	# A pad never owns unpumped stock. Report an enabled neighbour even
+	# during a ground hold, before the hall comes back and both can draw.
+	if port.w.unlimited or port.manifests.size()<2:return 0
+	var target:int=port.PARTS[key]
+	if port.manifests[id].stock.get(key,0)>=target:return 0
+	for other:int in port.manifests:
+		if other==id:continue
+		var job:Dictionary=port.manifests[other]
+		if not job.automatic and (not job.loading or port.flights==1):continue
+		if job.stock.get(key,0)>=target:continue
+		for store:Dictionary in stores:
+			if store.stock.get(key,0)<=0 or not port.w.works.power(store.id):continue
+			if port.stations[other].pos.distance_to(store.pos)<=port.RANGE:return other
+	return 0
+
+static func sharing_note(other:int)->String:
+	return "Shared with pad %03d. Pause its loader to give this pad priority. Cargo already aboard stays there."%other
+
+## Compare all connected feeds. Keep goods behind open breakers out
+## of the ready column, even in the same yard.
 static func supply(port,id:int,key:String,stores:Array)->Dictionary:
 	var w:Node=port.w
 	var net=w.net
@@ -82,14 +101,18 @@ static func supply(port,id:int,key:String,stores:Array)->Dictionary:
 	var focus:=0
 	var advice:=""
 	var ahead:=-1
+	var other:=shared_loader(port,id,key,stores) if available else 0
 	if installed>=required:
 		advice="On board. This load stays with pad %03d until launch."%id
 	elif w.unlimited:
 		advice="Unlimited materials. Service facilities still need power."
 	elif not missing:
 		focus=stockist
-		advice="Enough stock within 110 m. "
-		advice+="The set loads first." if key=="tanker" else "Transfer starts once the flight set is installed."
+		if other:
+			advice=sharing_note(other)
+		else:
+			advice="Enough stock within 110 m. "
+			advice+="The set loads first." if key=="tanker" else "Transfer starts once the flight set is installed."
 	elif offline>0 and (offline>=missing or trace.get("rank",99)>3):
 		focus=fault
 		advice="%d in unpowered stores. Check power at %03d."%[offline,fault]
@@ -110,7 +133,8 @@ static func supply(port,id:int,key:String,stores:Array)->Dictionary:
 			advice="%s   /   %s. Delivery to %03d."%[title,trace.why,sink]
 	else:
 		advice="Deliver %d to a powered %s within 110 m."%[missing,"depot" if key=="tanker" else "reservoir"]
-	return {"key":key,"installed":installed,"required":required,"ready":available,"offline":offline,"missing":missing,
+	if missing and other:advice+=" Stock shared with pad %03d."%other
+	return {"key":key,"installed":installed,"required":required,"ready":available,"offline":offline,"missing":missing,"shared":other,
 		"focus":focus,"trace":trace,"sink":sink,"ahead":ahead,"advice":advice}
 
 static func manifest(port,id:int)->Dictionary:

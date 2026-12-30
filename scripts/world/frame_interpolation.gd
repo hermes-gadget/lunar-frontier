@@ -113,6 +113,17 @@ func _marker_pose(pose: Transform3D, fov: float) -> void:
 	_markers.set_perspective(fov,_mirror.near,_mirror.far)
 
 
+func _rays(rotation:Basis,fov:float)->Basis:
+	# Convert [u,v,1] to an unnormalised world ray. This is the optical
+	# perspective at the real display aspect, independent of scene scale.
+	var aspect:=float(_current.size.x)/_current.size.y
+	var half_height:=tan(deg_to_rad(fov)*.5)
+	if _mirror.keep_aspect==Camera3D.KEEP_WIDTH:half_height/=aspect
+	var half_width:=half_height*aspect
+	return rotation*Basis(Vector3.RIGHT*2.*half_width,Vector3.DOWN*2.*half_height,
+		Vector3(-half_width,half_height,-1.))
+
+
 func _drop_flow() -> void:
 	if not _flow:return
 	_display.material=null
@@ -241,7 +252,12 @@ func _process(_dt: float) -> void:
 	midpoint=_seen and info.field!=null
 	if is_instance_valid(_rover):_record_rover(_rover.get_global_transform_interpolated(),midpoint)
 	if midpoint:
-		_marker_pose(_old_pose.interpolate_with(pose,.5),lerpf(_old_fov,_camera.fov,.5))
+		var halfway:=_old_pose.interpolate_with(pose,.5)
+		var angle:=lerpf(_old_fov,_camera.fov,.5)
+		_marker_pose(halfway,angle)
+		var rays:=_rays(halfway.basis,angle)
+		_blend.set_shader_parameter("to_before",_rays(_old_pose.basis,_old_fov).inverse()*rays)
+		_blend.set_shader_parameter("to_after",_rays(pose.basis,_camera.fov).inverse()*rays)
 	else:
 		_marker_pose(pose,_camera.fov)
 	_old_pose=pose

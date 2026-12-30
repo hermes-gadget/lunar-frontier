@@ -26,6 +26,8 @@ const SKIRT:=1.24
 const BYPASS_PAD:=.38
 const GRAVEL_RANGE:=[24.,32.,39.,46.]
 const REFRESH:=8.
+const SPRAY_CELL:=8
+const SPRAY_REACH:=11.
 var road_contact:Dictionary={}
 var _bed:Bed
 var _map:Survey
@@ -37,6 +39,7 @@ var _resident:Dictionary[int,Array]={}
 var _shadow_revision:=0
 var _zones:Dictionary={}
 var _gravel:Dictionary[Vector2i,Array]={}
+var _spray:Dictionary[Vector2i,Array]={}
 var _reserves:Dictionary={}
 var _cleared:Dictionary[Vector3i,bool]={}
 var _physical:Dictionary[Vector2i,StaticBody3D]={}
@@ -90,6 +93,7 @@ func set_quality(level:int)->void:
 		for obj:Node3D in _finder.values():obj.queue_free()
 		_finder.clear()
 		_gravel.clear()
+		_spray.clear()
 	_level=level
 	invalidate()
 
@@ -108,6 +112,9 @@ func invalidate(tiles:Array[Vector2i]=[])->void:
 		_zones.erase(k)
 		_gravel.erase(k)
 		_drop_body(k)
+	if not tiles.is_empty():
+		for cell:Vector2i in _spray.keys():
+			if Bed.key(cell.x,cell.y) in tiles:_spray.erase(cell)
 	if not _last.is_finite():return
 	var old:=_last
 	_last=Vector2.INF
@@ -445,7 +452,7 @@ func _gravel_tile(k:Vector2i)->Array:
 	var rows:=[]
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=Clasts._seed(k)+3348719
-	var amount:int=[53,108,180,262][_level]
+	var amount:int=[80,126,180,262][_level]
 	for m in amount:
 		var p:=Vector2(k)+Vector2(rng.randf(),rng.randf())*32.
 		var width:=.035+pow(rng.randf(),4.)*.32
@@ -456,6 +463,51 @@ func _gravel_tile(k:Vector2i)->Array:
 		if width>.179:
 			_splinters(rows,k,p,rng.seed^((m+1)*65537),width,style)
 	return rows
+
+
+# Thin fans of broken melt and pale crust. Centimetre fragments share
+# the existing instanced meshes. A smaller grid keeps their CPU cost
+# local to the boots, including at a boundary of four 32 m sectors.
+func _fan(cell:Vector2i)->Array:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=Clasts._seed(cell)^195387428
+	var rows:=[]
+	var low:=Vector2(cell)
+	for i in (18 if _level==3 else 10):
+		var root:=low+Vector2(rng.randf(),rng.randf())*SPRAY_CELL
+		var axis:=Vector2.from_angle(rng.randf_range(-PI,PI))
+		var pale:=rng.randf()<.46
+		var size:=rng.randf_range(.047,.144)
+		for j in rng.randi_range(2,6):
+			var t:=0. if j==0 else rng.randf()
+			var p:=root+axis*(t*.72+.13)*t+axis.orthogonal()*rng.randf_range(-.27,.27)*t
+			var width:=size*lerpf(1.,.19,t)*rng.randf_range(.62,1.)
+			var style:=rng.randi_range(0,11)
+			var value:=rng.randf_range(.19,.38) if pale else rng.randf_range(.068,.16)
+			var chip:=_pose(p,width,style,rng,Color(value,value,value*(1.02 if pale else .92)))
+			if width<.021 or p.x<cell.x or p.y<cell.y or p.x>=cell.x+SPRAY_CELL or p.y>=cell.y+SPRAY_CELL:continue
+			_seat(rows,chip,minf(SPRAY_REACH,width*149.))
+	return rows
+
+
+func _near_scree(q:Vector2,sets:Dictionary)->void:
+	var radius:=REFRESH+SPRAY_REACH
+	var keep:={}
+	var first:=Vector2i(((q-Vector2.ONE*radius)/SPRAY_CELL).floor())
+	var last:=Vector2i(((q+Vector2.ONE*radius)/SPRAY_CELL).floor())
+	for y in range(first.y,last.y+1):
+		for x in range(first.x,last.x+1):
+			var cell:=Vector2i(x,y)*SPRAY_CELL
+			var lo:=Vector2(cell)
+			if q.distance_squared_to(q.clamp(lo,lo+Vector2.ONE*SPRAY_CELL))>radius*radius:continue
+			keep[cell]=true
+			if not _spray.has(cell):_spray[cell]=_fan(cell)
+			for row:Array in _spray[cell]:
+				var p:Vector3=row[0].origin
+				if q.distance_squared_to(Vector2(p.x,p.z))<=row[4]:
+					sets.get_or_add(row[1]*4,[]).append(row)
+	for cell:Vector2i in _spray.keys():
+		if not keep.has(cell):_spray.erase(cell)
 
 
 func _scatter(q:Vector2,sets:Dictionary)->void:
@@ -476,6 +528,7 @@ func _scatter(q:Vector2,sets:Dictionary)->void:
 					sets.get_or_add(row[1]*4,[]).append(row)
 	for k:Vector2i in _gravel.keys():
 		if not keep.has(k):_gravel.erase(k)
+	if _level>=2:_near_scree(q,sets)
 
 
 func _clast_detail(pose:Transform3D,eye:Vector2)->int:

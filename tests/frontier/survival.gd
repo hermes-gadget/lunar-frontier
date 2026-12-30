@@ -195,6 +195,15 @@ func station_fixture()->void:
 	w.net.step(13.)
 	s.supplied({})
 	verify(p.reserve==900. and not s.station,"Full tank automatically releases the coupling")
+	p.reserve=600.
+	p.emergency=true
+	s.connect_suit(id)
+	s.prepare({},true)
+	s.use_reserve(300)
+	verify(not p.emergency and p.reserve==900. and not s.station,"A fitted cartridge releases a full hose before dispatch")
+	s.restore(attached)
+	s.refresh_hose()
+	verify(not s.station,"Restore a full tank at a valve without leaving the hose latched")
 	w.career.era=4
 	p.cargo={"oxygen_pack":1,"tank_mk2":1,"tank_mk3":1}
 	s.equip("oxygen_pack")

@@ -138,6 +138,35 @@ func grade()->void:
 	var above:={"a":a,"b":b,"via":[base+Vector3(4,8,0),base+Vector3(21,8,0)],"kind":"lift"}
 	verify(Routing.fit(w,net,above)=="" and not above.has("detour"),"Preserve high crossings above the roof")
 
+func elbow()->void:
+	# The outlet points at the long wall of a quarter-turned depot.
+	# Use the same clearance and charges as the live route projector.
+	var base:=Vector3(0.,60.,-100.)
+	var net=w.net
+	var a:int=w.allocate()
+	var b:int=w.allocate()
+	net.add(a,"press",base+Vector3(5.5,-.23,-1.),PI)
+	net.add(b,"depot",base,PI*.5)
+	var belt:={"a":a,"b":b,"via":[],"kind":"belt","filter":"","tier":1}
+	w.unlimited=false
+	w.pilot.cargo={"plate":1}
+	var before:=current()
+	var blocked:String=works.connect_line(belt)
+	verify("Rotate" in blocked and "1.3 m" in blocked and before==current(),"A one-metre corner needs more room, not another support · "+blocked)
+	net.machines[a].pos=base+Vector3(6.,-.23,-2.)
+	var quote:Dictionary=belt.duplicate(true)
+	var err:String=works.validate_wire(quote)
+	if not verify(err=="" and quote.has("detour"),"A 1.5 m gap clears both elbows · "+err):return
+	var path:PackedVector3Array=net.path("belt",a,b,quote.via)
+	var press:=AABB(base+Vector3(3.5,-.23,-4.),Vector3(5.,4.82,4.))
+	var depot:=AABB(base+Vector3(-2.,0.,-2.5),Vector3(4.,3.34,5.))
+	verify(not Routing.cuts(press.grow(.6),path.slice(1)) and not Routing.cuts(depot.grow(.6),path.slice(0,-1)),"Both faces clear the belt and its guard rails")
+	verify(works.line_cost(quote)=={"plate":1} and w.pilot.cargo=={"plate":1},"Quoted elbows leave the plate in the backpack")
+	var receipt:={}
+	if verify(works.connect_line(quote,receipt)=="","Buy the previewed route"):
+		var built:Dictionary=net.links[receipt.id]
+		verify(built.automatic and built.path==path and works.bills[receipt.id]=={"plate":1} and w.pilot.cargo.is_empty(),"Installed elbows follow the quote for exactly one plate")
+
 func exercise():
 	await cold()
 	seed(48211)
@@ -148,4 +177,5 @@ func exercise():
 	grouped()
 	if works.sites.is_empty():refit()
 	grade()
+	elbow()
 	finish()

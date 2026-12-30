@@ -7,11 +7,17 @@ const Inputs := preload("res://scripts/input/bindings.gd")
 const Optics := preload("res://scripts/world/field_optics.gd")
 const Device := preload("res://scripts/core/graphics_device.gd")
 const STORE := "user://flight-options.json"
-const NAMES := ["Low","Medium","High","Ultra","Custom"]
+# ID 4 remains Custom in every existing preferences file.
+const NAMES := ["Low","Medium","High","Ultra","Custom","Cinematic"]
+const PRESETS := [0,1,2,3,5]
+const CINEMATIC := 5
+const Budget := preload("res://scripts/core/frame_budget.gd")
+const PAPER := [-1.,100.,160.,203.,250.,300.]
 const SIZES := [Vector2i(960,540),Vector2i(1024,768),Vector2i(1280,720),Vector2i(1280,800),
 	Vector2i(1366,768),Vector2i(1440,900),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(1920,1200),
 	Vector2i(2560,1080),Vector2i(2560,1440),Vector2i(2560,1600),Vector2i(3440,1440),Vector2i(3840,2160)]
-const VIDEO := ["window","resolution","screen"]
+const PLACEMENT := ["window","resolution","screen"]
+const VIDEO := PLACEMENT + ["hdr","paper"]
 const FPS := [0,30,45,60,75,90,120,144,165,240]
 const MODES := [Window.MODE_WINDOWED,Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
 const TIERS := ["Low","Medium","High","Ultra"]
@@ -20,6 +26,8 @@ const PROFILE := {
 	"scale":[75,90,100,100],
 	"upscale":[0,1,0,0],
 	"dlss":[0,0,0,0],
+	"trace_bounce":[false,false,false,false],
+	"trace_reflection":[false,false,false,false],
 	"frame_gen":[0,0,0,0],
 	"sharpen":[50,50,50,50],
 	"antialias":[1,2,3,3],
@@ -40,7 +48,12 @@ const PROFILE := {
 	"ridge_light":[true,true,true,true],
 	"afterlight":[true,true,true,true],
 	"cabin_reflections":[false,false,true,true],
-	"adaptation":[true,true,true,true]
+	"exterior_reflections":[false,false,false,false],
+	"adaptation":[true,true,true,true],
+	"dynamic":[0,0,0,0],
+	"flare":[false,false,false,false],
+	"shutter":[0,0,0,0],
+	"focus":[0,0,0,0]
 }
 const DEFAULTS := {
 	"preset":2,"window":0,"resolution":7,"screen":0,"v_sync":1,"cap":0,"counter":false,
@@ -48,14 +61,15 @@ const DEFAULTS := {
 	"invert":false,"mouse":100,"stick":100,"deadzone":16,"toggle_sprint":false,
 	"subtitles":true,"caption_size":100,"ui_scale":100,"contrast":false,
 	"color_mode":0,"flashes":true,"objectives":2,"autosave":2,"rumble":60,
-	"metric":0,"headphone":false,"view_hands":true
+	"metric":0,"headphone":false,"view_hands":true,
+	"hdr":false,"paper":0,"vrr":false
 }
 const SECTIONS := ["Display","Graphics","Sound","Play","Access","Bindings"]
-const DISPLAY_KEYS := ["screen","window","resolution","v_sync","cap","counter","exposure","fov"]
+const DISPLAY_KEYS := ["screen","window","resolution","v_sync","cap","counter","exposure","fov","vrr","hdr","paper"]
 const QUALITY_KEYS := ["preset","scale","upscale","sharpen","antialias","aniso","dlss","frame_gen",
-	"shadow","contact","sun_trace",
+	"shadow","contact","sun_trace","trace_bounce","trace_reflection",
 	"debris","relief","detail","particles","ao","indirect","reflection","bloom","deband","lights",
-	"ridge_light","afterlight","cabin_reflections","adaptation"]
+	"ridge_light","afterlight","cabin_reflections","adaptation","exterior_reflections","dynamic","flare","shutter","focus"]
 const AUDIO_KEYS := ["Master","Music","Interface","Suit","Vehicles","Machinery","Radio"]
 const PLAY_KEYS := ["mouse","stick","deadzone","invert","toggle_sprint","assist","rumble","autosave","objectives"]
 const ACCESS_KEYS := ["ui_scale","contrast","color_mode","subtitles","caption_size","motion","horizon","flashes","view_hands"]
@@ -70,6 +84,10 @@ const CHOICES := {
 	"window":["Windowed","Borderless","Exclusive"],
 	"v_sync":["Off","On","Adaptive","Mailbox"],
 	"preset":NAMES,
+	"paper":["System","100 nit","160 nit","203 nit","250 nit","300 nit"],
+	"dynamic":["Off","30 fps","45 fps","60 fps","75 fps","90 fps","120 fps","144 fps"],
+	"shutter":["Off","45°","90°","135°","180°"],
+	"focus":["Off","Light","Medium","Deep"],
 	"antialias":["Off","FXAA","SMAA","TAA","MSAA 2×","MSAA 4×","MSAA 8×"],
 	"upscale":["Bilinear","FSR 1","FSR 2"],
 	"dlss":["Off","Quality","Balanced","Performance","Native DLAA"],
@@ -82,6 +100,8 @@ const CHOICES := {
 	"color_mode":["Standard","Amber and blue","Violet and mint"]
 }
 const LABELS := {
+	"hdr":"HDR display","paper":"HDR paper white","vrr":"VRR frame limit",
+	"dynamic":"Dynamic resolution","flare":"Sun flare","shutter":"Motion blur","focus":"Depth of field",
 	"screen":"Monitor","window":"Display mode","resolution":"Window size","v_sync":"VSync",
 	"cap":"Frame limit","counter":"Performance readout","exposure":"Exposure","fov":"Vertical field of view",
 	"preset":"Quality preset","scale":"3D resolution","upscale":"Upscaling","sharpen":"FSR sharpness",
@@ -89,9 +109,10 @@ const LABELS := {
 	"debris":"Rock and gravel detail","relief":"Terrain geometry","detail":"Model detail",
 	"particles":"Track and particle density","ao":"Ambient occlusion","indirect":"Screen-space indirect light",
 	"reflection":"Screen-space reflections","bloom":"Bright lens glow","deband":"Debanding","lights":"Local lighting",
-	"cabin_reflections":"Cabin reflections","adaptation":"Cabin exposure",
+	"exterior_reflections":"Exterior reflections","cabin_reflections":"Cabin reflections","adaptation":"Eye adaptation",
 	"ridge_light":"Reflected terrain light",
 	"afterlight":"Cave afterlight",
+	"trace_bounce":"Ray-traced bounce","trace_reflection":"Ray-traced reflections",
 	"sun_trace":"Ray-traced sunlight","dlss":"NVIDIA DLSS","frame_gen":"Frame generation",
 	"mouse":"Mouse sensitivity","stick":"Look stick speed","deadzone":"Stick dead zone","invert":"Invert vertical look",
 	"toggle_sprint":"Toggle keyboard sprint","assist":"Crest braking assist","rumble":"Controller vibration",
@@ -101,9 +122,16 @@ const LABELS := {
 	"view_hands":"First-person suit"
 }
 const DESCRIPTIONS := {
+	"hdr":"Request HDR on a compatible screen. The system returns to SDR if the active display loses HDR support.",
+	"paper":"Set HDR reference white for panels and diffuse surfaces. System follows the brightness reported by your display.",
+	"vrr":"With VRR enabled in your system and VSync On, limit frames just below the display refresh rate. A lower manual cap takes priority.",
+	"dynamic":"Adapt 3D resolution to sustained GPU load. Your chosen scale is the ceiling. The HUD stays at full resolution.",
+	"flare":"A restrained optical reflection appears only with a clear line of sight to the Sun.",
+	"shutter":"Shutter angle controls the amount of movement recorded in each frame. Interface panels remain sharp.",
+	"focus":"Gently defocus distant terrain when examining nearby equipment. The focus follows the centre of your view.",
 	"screen":"Select the display to use when the settings are applied.",
 	"cap":"Limit the number of frames drawn per second. Use Unlimited to let the game use all available rendering capacity.",
-	"counter":"Show the current frame rate, processing time and estimated video memory use in the top corner.",
+	"counter":"Show frame rate, window render times, video memory and live 3D scale. A dash means a timer is unavailable.",
 	"exposure":"Adjust the visor for sunlight or deep shadow. The default balances bright ceramics and dark instrument panels.",
 	"fov":"Higher angles show more of your surroundings. Lower angles bring the centre of the view closer.",
 	"sharpen":"Control edge definition after FSR upscaling. Reduce it if fine edges look grainy.",
@@ -135,6 +163,8 @@ const DESCRIPTIONS := {
 	"debris":"Controls draw distance and small gravel. Large rocks and collision geometry stay in place.",
 	"shadow":"Changes directional shadow resolution, coverage and filtering. Ultra uses an 8192-pixel atlas.",
 	"contact":"Adds fine shadows under wheels, equipment and boots. Requires sun shadows and Forward+.",
+	"trace_bounce":"Trace light from nearby surfaces in place of screen-space indirect light. Requires ray-traced sunlight. High GPU cost.",
+	"trace_reflection":"Replace screen-space reflections with rays against nearby opaque objects. Requires ray-traced sunlight.",
 	"sun_trace":"Trace sunlight on the terrain and nearby hard finishes. More rays resolve soft shadow edges. Adds GPU and memory cost.",
 	"dlss":"Reconstruct at screen resolution with NVIDIA DLSS. Quality uses two thirds of the width and height. DLAA samples at full resolution.",
 	"frame_gen":"Motion 2× inserts an intermediate view between scene renders. Adds one frame of delay. The HUD stays live. Turn off for fastest response.",
@@ -143,7 +173,8 @@ const DESCRIPTIONS := {
 	"cabin_reflections":"Reflect the occupied room in glass and metal, including fittings outside your view. Captures refresh on entry and lighting changes.",
 	"ridge_light":"Estimate light returned by sunlit slopes around you. This gives surface relief and tools definition in shadow.",
 	"afterlight":"Stress in old lava tubes makes mineral seams glow. Turn off to explore by torchlight alone.",
-	"adaptation":"Ease the exposure between vacuum and a pressurised room. Switch off to keep your chosen exposure fixed throughout.",
+	"exterior_reflections":"Capture nearby static terrain in a local reflection probe. Adds work when moving between sites.",
+	"adaptation":"Adjust gradually in ridge shade and pressurised rooms. Switch off to keep your chosen exposure fixed throughout.",
 	"lights":"Extend the range of room lights. High and Ultra add shadows to task lights, rover beams and the helmet torch.",
 	"assist":"Looks for changes in the terrain ahead and uses the service brakes to reduce the risk of a rollover.",
 	"motion":"Reduce head movement, side lean and landing compression. Set to zero for a fixed helmet.",
@@ -167,6 +198,9 @@ var monitor_count := 1
 var actual_sync := 1
 var trial_remaining := 0.
 var _old_video := {}
+var budget := Budget.new()
+var refresh_hz := -1.
+var _refresh_in := 0.
 var _effective := {}
 var _sun_tier := -1
 var _lamp_tier := -1
@@ -187,9 +221,15 @@ func defaults() -> void:
 
 
 func set_preset(p: int) -> void:
-	data.preset = clampi(p,0,3)
+	data.preset = CINEMATIC if p==CINEMATIC else clampi(p,0,3)
 	for k: String in PROFILE:
-		data[k] = PROFILE[k][data.preset]
+		data[k] = PROFILE[k][mini(data.preset,3)]
+	# Cinematic spends extra samples on silhouettes and sub-pixel glints.
+	# Keep ray tracing, display options, blur and frame synthesis opt-in.
+	if data.preset==CINEMATIC:
+		data.scale=125
+		data.exterior_reflections=true
+		data.flare=true
 
 
 func _fit_window(index:int,screen:int,startup:=false) -> int:
@@ -223,7 +263,7 @@ func load_player(clean_session:=false) -> void:
 			# tier (or Custom's model detail), never from the startup High.
 			var tier = saved.get("preset",2)
 			if typeof(tier) in [TYPE_INT,TYPE_FLOAT] and tier == 4:tier = saved.get("detail",2)
-			if typeof(tier) in [TYPE_INT,TYPE_FLOAT] and is_finite(tier) and tier >= 0 and tier <= 3:
+			if typeof(tier) in [TYPE_INT,TYPE_FLOAT] and is_finite(tier) and tier==int(tier) and int(tier) in PRESETS:
 				set_preset(int(tier))
 			if not saved.has("objectives") and saved.get("tips",true)==false:data.objectives=0
 			for k: String in data:
@@ -236,6 +276,9 @@ func load_player(clean_session:=false) -> void:
 	mark()
 	if preview or safe:
 		set_preset(0)
+		data.hdr=false
+		data.paper=0
+		data.vrr=false
 		data.window = 0
 		if safe and _has_screen:data.screen=DisplayServer.get_primary_screen()
 		data.resolution = _fit_window(2,data.screen)
@@ -245,8 +288,8 @@ func load_player(clean_session:=false) -> void:
 		data.cap = 0
 	for arg in args:
 		if not safe and arg.begins_with("--quality="):
-			var value := TIERS.find(arg.trim_prefix("--quality=").capitalize())
-			if value!=-1: set_preset(value)
+			var value := NAMES.find(arg.trim_prefix("--quality=").capitalize())
+			if value in PRESETS: set_preset(value)
 
 
 func _read_bindings(source: Variant, controller: bool) -> Dictionary:
@@ -341,6 +384,7 @@ func antialias() -> int:
 
 func formatted(k: String) -> String:
 	if k=="frame_gen":return choices(k)[generator()]
+	if k=="hdr" and data.hdr and not hdr_supported():return "SDR fallback"
 	if k=="scale" and dlss_active():return "%d%%"%roundi(render_scale()*100.)
 	if k=="antialias":return choices(k)[antialias()]
 	if k=="upscale" and data.scale==100:return "FSR 2" if upscaler()==2 else "Native"
@@ -373,9 +417,36 @@ func render_scale() -> float:
 	return Device.SCALES[data.dlss] if dlss_active() else data.scale*.01
 
 
+func hdr_driver() -> bool:
+	return native and _has_screen and DisplayServer.has_feature(DisplayServer.FEATURE_HDR_OUTPUT)
+
+
+func hdr_supported() -> bool:
+	return hdr_driver() and DisplayServer.window_is_hdr_output_supported()
+
+
+func paper_control() -> bool:
+	# Wayland and macOS follow the operating system reference level.
+	return OS.get_name()=="Windows" and hdr_driver()
+
+
+func actual_hdr() -> bool:
+	return _has_screen and DisplayServer.has_feature(DisplayServer.FEATURE_HDR_OUTPUT) \
+		and DisplayServer.window_is_hdr_output_enabled()
+
+
 func allows(k: String) -> bool:
+	if k=="hdr":return not safe and not preview and (hdr_supported() or (data.hdr and _has_screen))
+	if k=="paper":return paper_control() and hdr_supported() and data.hdr and not safe and not preview
+	if k=="vrr":return data.v_sync==DisplayServer.VSYNC_ENABLED and refresh_hz>=24.
+	if k=="dynamic":return native and data.scale>Budget.MINIMUM and data.scale<=100 and not dlss_active() and generator()==0
+	if k in ["focus","exterior_reflections"]:return native
+	if k=="shutter":return native and device.shutter and generator()==0
+	if k=="flare":return data.flashes
 	if k=="dlss":return native and device.dlss_mode>=0
-	if k=="frame_gen":return device.frames if dlss_active() else native and device.motion and not Device.motion_failed
+	if k=="frame_gen":return device.frames if dlss_active() else native and device.motion and not Device.motion_failed and not (data.hdr and hdr_driver())
+	if k in ["trace_bounce","trace_reflection"]:
+		return allows("sun_trace") and data.sun_trace>0 and device.secondary and not Device.secondary_failed
 	if k=="sun_trace":return native and device.rays and data.shadow>0 and not Device.rays_failed
 	if k in ["scale","upscale","sharpen","antialias"] and dlss_active():return false
 	if k=="screen": return monitor_count>1
@@ -403,7 +474,9 @@ func adjust(k: String, by: int) -> void:
 		var modes:=[0,4,5,6] if renderer=="gl_compatibility" else [0,1,2,4,5,6]
 		data[k]=modes[wrapi(modes.find(antialias())+by,0,modes.size())]
 	elif k=="preset":
-		set_preset(wrapi(value,0,4))
+		var current:=PRESETS.find(data.preset)
+		if current<0:current=PRESETS.find(data.detail)
+		set_preset(PRESETS[wrapi(current+by,0,PRESETS.size())])
 	elif choices(k).is_empty(): data[k]=clampi(value,r[0],r[1])
 	else: data[k]=wrapi(value,r[0],r[1]+1)
 	if k in PROFILE: data.preset=4
@@ -416,6 +489,7 @@ func video_dirty() -> bool:
 
 
 func display_issue(win:Window=null) -> String:
+	if not _old_video.is_empty() and not _old_video.placement:return ""
 	if _has_screen:monitor_count=maxi(1,DisplayServer.get_screen_count())
 	if data.screen<0 or data.screen>=monitor_count:return "Display unavailable. Select a connected monitor."
 	if data.window<0 or data.window>=MODES.size():return "Choose an available display mode."
@@ -441,14 +515,21 @@ func _reset_video() -> void:
 
 func test_display(win: Window) -> String:
 	if not video_dirty(): return ""
-	var issue:=display_issue()
+	# A user may have moved to an HDR monitor or resized the window since
+	# boot. Retain its live bounds throughout a colour-only trial.
+	var placement:=false
+	for k:String in PLACEMENT:
+		if data[k]!=previous[k]:placement=true
+	var issue:=display_issue() if placement else ""
 	if issue!="":
 		_reset_video()
 		return issue
-	_old_video = {"mode":win.mode,"size":win.size,"monitor":win.current_screen,"pos":win.position,
-		"fps":Engine.max_fps,"sync":actual_sync}
+	_old_video = {"placement":placement,"mode":win.mode,"size":win.size,"monitor":win.current_screen,"pos":win.position,
+		"fps":Engine.max_fps,"sync":actual_sync,"hdr":win.hdr_output_requested,
+		"paper":DisplayServer.window_get_hdr_output_reference_luminance() if paper_control() else -1.}
 	trial_remaining = 15.
-	display(win,true)
+	if placement:display(win,true)
+	else:_apply_hdr(win)
 	return ""
 
 
@@ -461,18 +542,22 @@ func revert_display(win: Window) -> void:
 	if _old_video.is_empty(): return
 	Engine.max_fps=_old_video.fps
 	if _has_screen:
-		monitor_count=maxi(1,DisplayServer.get_screen_count())
-		win.mode = Window.MODE_WINDOWED
-		if _old_video.monitor>=0 and _old_video.monitor<monitor_count:
-			win.current_screen = _old_video.monitor
-			win.size = _old_video.size
-			win.position = _old_video.pos
-			win.mode = _old_video.mode
-		else:
-			win.current_screen=DisplayServer.get_primary_screen()
-			var area:=DisplayServer.screen_get_usable_rect(win.current_screen)
-			win.size=SIZES[2].min(area.size)
-			win.position=area.position+(area.size-win.size)/2
+		if DisplayServer.has_feature(DisplayServer.FEATURE_HDR_OUTPUT):
+			win.hdr_output_requested=_old_video.hdr
+			if paper_control():DisplayServer.window_set_hdr_output_reference_luminance(_old_video.paper)
+		if _old_video.placement:
+			monitor_count=maxi(1,DisplayServer.get_screen_count())
+			win.mode = Window.MODE_WINDOWED
+			if _old_video.monitor>=0 and _old_video.monitor<monitor_count:
+				win.current_screen = _old_video.monitor
+				win.size = _old_video.size
+				win.position = _old_video.pos
+				win.mode = _old_video.mode
+			else:
+				win.current_screen=DisplayServer.get_primary_screen()
+				var area:=DisplayServer.screen_get_usable_rect(win.current_screen)
+				win.size=SIZES[2].min(area.size)
+				win.position=area.position+(area.size-win.size)/2
 		if DisplayServer.window_get_vsync_mode()!=_old_video.sync:
 			DisplayServer.window_set_vsync_mode(_old_video.sync as DisplayServer.VSyncMode)
 		actual_sync=DisplayServer.window_get_vsync_mode()
@@ -494,8 +579,18 @@ func display(win: Window, force := false) -> void:
 			win.position = area.position + (area.size-win.size)/2
 		else:
 			win.mode = MODES[data.window]
+	_apply_hdr(win)
 	# A mode trial should not change the frame cap or VSync until Apply.
 	if _old_video.is_empty():refresh_sync()
+
+
+func _apply_hdr(win:Window) -> void:
+	# Never force a linear canvas on an unsupported renderer.
+	if _has_screen and DisplayServer.has_feature(DisplayServer.FEATURE_HDR_OUTPUT):
+		var want:bool = data.hdr and native and not safe and not preview
+		if paper_control():
+			DisplayServer.window_set_hdr_output_reference_luminance(PAPER[data.paper] if want else -1.)
+		if win.hdr_output_requested!=want:win.hdr_output_requested=want
 
 
 func refresh_sync() -> void:
@@ -504,6 +599,25 @@ func refresh_sync() -> void:
 	if int(DisplayServer.window_get_vsync_mode())!=data.v_sync:
 		DisplayServer.window_set_vsync_mode(data.v_sync as DisplayServer.VSyncMode)
 	actual_sync = DisplayServer.window_get_vsync_mode()
+	_cap()
+
+
+func _cap() -> void:
+	refresh_hz=DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+	var limit:int=FPS[data.cap]
+	if data.vrr and data.v_sync==DisplayServer.VSYNC_ENABLED and actual_sync==DisplayServer.VSYNC_ENABLED:
+		limit=Budget.vrr_limit(refresh_hz,limit)
+	if Engine.max_fps!=limit:Engine.max_fps=limit
+
+
+func track_rendering(win:Window, dt:float) -> void:
+	# The window can move to a display with a different refresh rate.
+	if _has_screen and data.vrr and _old_video.is_empty():
+		_refresh_in-=dt
+		if _refresh_in<=0.:
+			_refresh_in=1.
+			_cap()
+	budget.frame(win,dt)
 
 
 func apply_input(control: Inputs) -> void:
@@ -544,6 +658,9 @@ func render(view: Viewport) -> void:
 	if renderer!="gl_compatibility":
 		view.screen_space_aa = spatial as Viewport.ScreenSpaceAA if not temporal else Viewport.SCREEN_SPACE_AA_DISABLED
 	view.scaling_3d_scale = render_scale()
+	if view is Window and view.get_parent()==null:
+		var target:int=Budget.TARGETS[data.dynamic] if allows("dynamic") else 0
+		budget.configure(view,roundi(render_scale()*100.),target,data.counter)
 	view.scaling_3d_mode = upscale as Viewport.Scaling3DMode
 	if generate:device.set_generation(view,view.scaling_3d_mode==upscale)
 	view.fsr_sharpness = 2.-data.sharpen*.02
@@ -587,7 +704,13 @@ func world_effects(world: Node, force := false) -> void:
 	if world.has_method("apply_preferences"):
 		# Expose only the resolved option to the view. Never rewrite the
 		# user's saved choice when switching display or driver.
-		world.apply_preferences(data.merged({"frame_gen":generator()},true),native,quality())
+		world.apply_preferences(data.merged({"frame_gen":generator(),
+			"trace_bounce":data.trace_bounce and allows("trace_bounce"),
+			"trace_reflection":data.trace_reflection and allows("trace_reflection"),
+			"sun_trace":data.sun_trace if allows("sun_trace") else 0,
+			"shutter":data.shutter if allows("shutter") else 0,
+			"focus":data.focus if allows("focus") else 0,
+			"flare":data.flare and data.flashes},true),native,quality())
 		_effective = data.duplicate()
 		return
 	var weather = world.valley.lighting
@@ -595,7 +718,7 @@ func world_effects(world: Node, force := false) -> void:
 		world.valley.terrain.change_quality(data.relief)
 	if not force and _effective.get("debris")!=data.debris or force and world.quality!=data.debris:
 		world.valley.geology.set_quality(data.debris)
-	Optics.environment(weather,data,native,false)
+	Optics.environment(weather,data,native)
 	world.lamp.shadow_enabled = data.lights>=2
 	for light: SpotLight3D in world.pilot.rover.art.lights:
 		light.shadow_enabled = data.lights>=2

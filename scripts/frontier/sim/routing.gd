@@ -52,7 +52,7 @@ static func _nearby(hab,source,points:PackedVector3Array,line:Dictionary,endpoin
 		# A route ends exactly on the faces of its own two terminals.
 		var own:bool=endpoints and (m.id==line.a or m.id==line.b)
 		var outer:=box.grow(clearance(line.kind))
-		out.append({"id":m.id,"box":box.grow(-.015) if own else outer,"outer":outer})
+		out.append({"id":m.id,"box":box.grow(-.015) if own else outer,"outer":outer,"terminal":own})
 		if m.get("site_kind")=="hearth":
 			var home:={"kind":"hearth","pos":m.pos,"yaw":roundi(m.yaw/(PI*.5))}
 			var ramps:=Approach.access_for_line(hab,home)
@@ -67,7 +67,7 @@ static func _nearby(hab,source,points:PackedVector3Array,line:Dictionary,endpoin
 static func _flat(v:Vector3)->Vector3:
 	return Vector3(v.x,0.,v.z)
 
-static func _walk(a:Vector3,b:Vector3,obstacles:Array)->PackedVector3Array:
+static func _walk(a:Vector3,b:Vector3,obstacles:Array,padding:=.14)->PackedVector3Array:
 	# Visibility graph over just the footprints met so far. A hall full of
 	# unrelated machines costs no extra nodes. Raised crossings stay raised.
 	var graph:=AStar3D.new()
@@ -77,7 +77,7 @@ static func _walk(a:Vector3,b:Vector3,obstacles:Array)->PackedVector3Array:
 	for box:AABB in obstacles:
 		var rect:=AABB(box.position*Vector3(1.,0.,1.)-Vector3.UP,Vector3(box.size.x,2.,box.size.z))
 		masks.append(rect)
-		rect=rect.grow(.14)
+		rect=rect.grow(padding)
 		for x in [rect.position.x,rect.end.x]:
 			for z in [rect.position.z,rect.end.z]:
 				graph.add_point(graph.get_point_count(),Vector3(x,0.,z))
@@ -92,6 +92,35 @@ static func _walk(a:Vector3,b:Vector3,obstacles:Array)->PackedVector3Array:
 					break
 			if open:graph.connect_points(i,j)
 	return graph.get_point_path(0,1)
+
+# An outlet can point into the side of the receiving machine. If its
+# standard lead ends inside that machine's clearance, the graph cannot
+# leave its first node. Centre that elbow in the gap, keeping *both*
+# full-width machine clearances on the walk between the two elbows.
+static func _elbows(line:Dictionary,points:PackedVector3Array,plant:Array,obstacles:Array)->Dictionary:
+	var faces:={}
+	for item in plant:
+		if item.get("terminal",false):faces[item.id]=item.outer
+	if faces.size()!=2:return {}
+	var inset:=clearance("belt")
+	var result:={"a":points[1],"b":points[-2],"padding":.14}
+	var adjusted:=false
+	for from_start in [true,false]:
+		var mouth:=points[0] if from_start else points[-1]
+		var lead:=points[1] if from_start else points[-2]
+		var across:AABB=faces[line.b if from_start else line.a]
+		if across.intersects_segment(mouth,lead)==null:continue
+		var dir:=mouth.direction_to(lead)
+		var gap:float=(across.get_center()-mouth).dot(dir)-across.size.dot(dir.abs())*.5+inset
+		var margin:=gap*.5-inset
+		if margin<.01:return {"blocked":true}
+		result["a" if from_start else "b"]=mouth+dir*(gap*.5)
+		result.padding=minf(result.padding,margin)
+		adjusted=true
+	if not adjusted:return {}
+	for wall:AABB in faces.values():
+		if not obstacles.has(wall):obstacles.append(wall)
+	return result
 
 static func _grade(walk:PackedVector3Array,a:Vector3,b:Vector3,lift:bool)->Array:
 	var span:=0.
@@ -143,6 +172,8 @@ static func fit(w:Node,net,line:Dictionary,planned:Array=[])->String:
 		plant.append({"id":-1,"box":outer,"outer":outer})
 	var constraints:=[]
 	var first:=0
+	var compact:=false
+	var padding:=.14
 	while true:
 		var clear:=true
 		for obstacle in plant:
@@ -168,7 +199,18 @@ static func fit(w:Node,net,line:Dictionary,planned:Array=[])->String:
 			return ""
 		var a:=points[1]
 		var b:=points[-2]
-		var bends:=_grade(_walk(a,b,constraints),a,b,line.kind=="lift")
+		var bends:=_grade(_walk(a,b,constraints,padding),a,b,line.kind=="lift")
+		if bends.is_empty() and not compact and line.kind=="belt" and constraints.size()<=MAX_BLOCKS-2:
+			# Only a failed automatic route can reach this fallback. Hand
+			# supports, short straight couplings and paid lines stay fixed.
+			var leads:=_elbows(line,points,plant,constraints)
+			if leads.get("blocked",false):
+				if net!=w.net:return "No room for the belt turn · rotate a machine or leave a 1.3 m gap."
+				return "No room to turn between %03d and %03d. Rotate a machine or leave a 1.3 m gap."%[line.a,line.b]
+			if leads:
+				compact=true
+				padding=leads.padding
+				bends=_grade(_walk(leads.a,leads.b,constraints,padding),leads.a,leads.b,false)
 		if bends.is_empty():
 			return _blocked(w,net,first,false)
 		points=net.path(line.kind,line.a,line.b,bends)

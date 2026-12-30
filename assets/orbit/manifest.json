@@ -1,0 +1,43 @@
+{
+  "title": "Lunar Frontier · polar terrain and stellar data",
+  "coordinate_frame": "Fictional site centred at 82.39 degrees south, zero degrees east. Bearings and nearby elevations follow the playable survey.",
+  "polar_heights": {
+    "credit": "David E. Smith and the Lunar Orbiter Laser Altimeter Team, NASA Goddard Space Flight Center. NASA Planetary Data System Geosciences Node.",
+    "mission": "Lunar Reconnaissance Orbiter",
+    "product": "LRO-L-LOLA-4-GDR-V1.0, LDEM_45S_400M, version 2.0, 2017-06-15",
+    "metadata": "https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/lola_gdr/polar/img/ldem_45s_400m.lbl",
+    "source_sha256": "e591460494c6678577e8416f94d4a2fda089e111363f4793ac8d7fac355d5a56",
+    "terms": "CC0-1.0 for unrestricted NASA-led mission data under the NASA science data policy.",
+    "policy": "https://science.data.nasa.gov/about/license",
+    "processing": "Reprojected from polar stereographic to a local azimuthal equidistant grid, downsampled on the outer chart, encoded as height and slope relative to a 1737400 m reference radius.",
+    "derivatives": [
+      {
+        "file": "polar_range.lfh",
+        "width": 512,
+        "spacing_m": 400,
+        "sha256": "e09658e27fae88dbb58622083849b2ce92745d7ba699afa476df0ecc661584b1"
+      },
+      {
+        "file": "polar_cap.lfh",
+        "width": 1536,
+        "spacing_m": 1200,
+        "sha256": "4fa58734cb4d2bdb604f0aa483c0c4da1292848d2f93b9bddedca0d90151dde3"
+      }
+    ]
+  },
+  "star_directions": {
+    "credit": "Deep Star Maps 2020 by Ernie Wright (USRA), NASA Goddard Space Flight Center Scientific Visualization Studio. The bright stars primarily draw on Hipparcos-2, with comparisons to Yale and XHIP. The map also uses Tycho-2, Gaia DR2 and UCAC3.",
+    "source": "https://science.nasa.gov/svs/deep-star-maps-2020/",
+    "measurement_reference": "starmap_2020_4k.exr",
+    "source_sha256": "69b841cd048c2ef35543eb1c5819b322530e78aa4b0cab97ec1de3ef56a4ddcd",
+    "terms": "Numerical astronomical observations only. The source image, constellation illustrations and NASA insignia are not included.",
+    "policy": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "processing": "512 separated J2000 brightness peaks. Directions estimated by centroid, with approximate visual magnitudes and warm fractions. The game renders the points procedurally."
+  },
+  "bright_star_magnitudes": {
+    "credit": "T. B. Murtagh, NASA TN D-3873, table I, 1967. Seventeen navigation magnitudes.",
+    "source": "https://ntrs.nasa.gov/citations/19670008826",
+    "terms": "U.S. government work, public use permitted."
+  },
+  "notice": "All attribution is informational. No endorsement by NASA or its partners is implied."
+}

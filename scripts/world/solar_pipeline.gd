@@ -2,15 +2,14 @@ extends RefCounted
 ## RenderingDevice work only. Keep every call on the render thread. The
 ## receiver comes from the resolved depth prepass, the blockers from a
 ## separate world-space triangle hierarchy including off-camera geometry.
+const Horizon:=preload("res://scripts/world/solar_horizon.gd")
 const COMMON := """
 #version 460
 #extension GL_EXT_ray_tracing : require
 """
-const GENERATE := COMMON + """
+const RASTER := """
 layout(set=0, binding=0) uniform accelerationStructureEXT terrain;
 layout(set=0, binding=1) uniform sampler2D depth_map;
-layout(r8, set=0, binding=2) uniform restrict writeonly image2D sunlight;
-layout(location=0) rayPayloadEXT float visible;
 layout(push_constant, std430) uniform Lens {
 	mat4 unproject;
 	vec4 eye;
@@ -18,7 +17,7 @@ layout(push_constant, std430) uniform Lens {
 } pc;
 
 vec3 relative_pos(ivec2 px) {
-	ivec2 size = ivec2(gl_LaunchSizeEXT.xy);
+	ivec2 size = textureSize(depth_map,0);
 	px = clamp(px,ivec2(0),size-1);
 	vec2 xy = (vec2(px)+0.5)*2.0/vec2(size)-1.0;
 	vec4 q = pc.unproject*vec4(xy,texelFetch(depth_map,px,0).r,1.);
@@ -34,6 +33,10 @@ vec3 tangent_at(ivec2 px, ivec2 step_px, vec3 p) {
 	return dot(a,a)<dot(b,b) ? a : b;
 }
 
+"""
+const GENERATE := COMMON + RASTER + Horizon.READ + """
+layout(r8, set=0, binding=2) uniform restrict writeonly image2D sunlight;
+layout(location=0) rayPayloadEXT float visible;
 float disc(ivec2 px, vec3 p) {
 	float distance_m = length(p);
 	if (distance_m>48.0) return 1.;
@@ -47,20 +50,15 @@ float disc(ivec2 px, vec3 p) {
 	// near the edge of the 16 km survey.
 	float bias = clamp(min(length(dx),length(dy))*.09,.0016,.009);
 	vec3 origin = pc.eye.xyz+(p+normal*bias);
-	vec3 direction = pc.sun.xyz;
-	vec3 right = normalize(cross(direction,abs(direction.y)>.999 ? vec3(1.,0.,0.) : vec3(0.,1.,0.)));
-	vec3 up = cross(right,direction);
 	int count = int(pc.sun.w);
 	float hits = 0.;
-	// Opposite pairs keep a straight edge through the Sun half lit.
-	// Sample the mean squared radius of each equal-area annulus.
-	// At 12 rays the outer ring covers twice the area of the inner.
 	for(int i=0; i<count; ++i) {
-		float angle = i<4 ? .19635+1.57079633*float(i)
-						  : .589049+.78539816*float(i-4);
-		float r2 = count==1 ? 0. : count==4 ? .5 : i<4 ? 1./6. : 2./3.;
-		float radius = .004625*sqrt(r2);
-		vec3 ray = normalize(direction+radius*(right*cos(angle)+up*sin(angle)));
+		int slot=count==1 ? 0 : i+1;
+		vec3 ray=direction_at(pc.sun.xyz,slot,count);
+		if (ridge_blocks(origin,ray,slot)) {
+			hits+=1.;
+			continue;
+		}
 		visible = 1.;
 		traceRayEXT(terrain,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,
 			0xff,0,0,0,origin,.001,ray,94.,0);
@@ -96,15 +94,21 @@ var _instances := {}
 var error := ""
 var submissions := 0
 var builds := 0
+var horizon:=Horizon.new()
 
 
 func prepare(device: RenderingDevice) -> bool:
+	if not _program(device,GENERATE,MISS,HIT):return false
+	return horizon.start(rd) or _fail(horizon.error)
+
+
+func _program(device:RenderingDevice, generation:String, miss:String, hit:String) -> bool:
 	rd = device
 	if not rd or not rd.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE):return _fail("Vulkan ray tracing unavailable")
 	var code := RDShaderSource.new()
-	code.source_raygen = GENERATE
-	code.source_miss = MISS
-	code.source_closest_hit = HIT
+	code.source_raygen = generation
+	code.source_miss = miss
+	code.source_closest_hit = hit
 	var spirv := rd.shader_compile_spirv_from_source(code)
 	for stage in [RenderingDevice.SHADER_STAGE_RAYGEN, RenderingDevice.SHADER_STAGE_MISS, RenderingDevice.SHADER_STAGE_CLOSEST_HIT]:
 		var issue := spirv.get_stage_compile_error(stage)
@@ -151,13 +155,14 @@ func _build(key: Variant, triangles: PackedVector3Array) -> bool:
 		if blas.is_valid():rd.free_rid(blas)
 		rd.free_rid(input)
 		return _fail("Solar mesh acceleration structure")
-	_meshes[key] = [blas,input]
+	_meshes[key] = [blas,input,triangles.size()/3]
 	builds += 1
 	return true
 
 
 func _drop(key: Variant) -> void:
-	for id: RID in _meshes[key]:rd.free_rid(id)
+	rd.free_rid(_meshes[key][0])
+	rd.free_rid(_meshes[key][1])
 	_meshes.erase(key)
 
 
@@ -202,6 +207,11 @@ func target(size: Vector2i) -> RID:
 
 func trace(depth: RID, mask: RID, size: Vector2i, view: Transform3D, projection: Projection, solar: Vector3, samples: int) -> bool:
 	if samples not in [1,4,12] or not solar.is_normalized():return _fail("Invalid solar disc")
+	return _dispatch(_tlas,depth,mask,size,view,projection,solar,samples,horizon.buffer)
+
+
+func _dispatch(scene_tlas:RID,depth:RID,mask:RID,size:Vector2i,view:Transform3D,projection:Projection,
+		solar:Vector3,samples:int,contour:RID,materials:=RID(),modes:=0) -> bool:
 	# get_cam_projection already includes Vulkan depth correction and
 	# temporal jitter. Keep the origin out of the inverse for precision.
 	var matrix := Projection(Transform3D(view.basis,Vector3.ZERO))*projection.inverse()
@@ -210,11 +220,11 @@ func trace(depth: RID, mask: RID, size: Vector2i, view: Transform3D, projection:
 		var column: Vector4 = matrix[i]
 		pc.append_array(PackedFloat32Array([column.x,column.y,column.z,column.w]))
 	var p := view.origin
-	pc.append_array(PackedFloat32Array([p.x,p.y,p.z,0.,solar.x,solar.y,solar.z,float(samples)]))
+	pc.append_array(PackedFloat32Array([p.x,p.y,p.z,float(modes),solar.x,solar.y,solar.z,float(samples)]))
 	var accel := RDUniform.new()
 	accel.uniform_type = RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE
 	accel.binding = 0
-	accel.add_id(_tlas)
+	accel.add_id(scene_tlas)
 	var src := RDUniform.new()
 	src.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 	src.binding = 1
@@ -224,7 +234,19 @@ func trace(depth: RID, mask: RID, size: Vector2i, view: Transform3D, projection:
 	dst.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
 	dst.binding = 2
 	dst.add_id(mask)
-	var bindings := UniformSetCacheRD.get_cache(_shader,0,[accel,src,dst])
+	var uniforms:Array[RDUniform]=[accel,src,dst]
+	if materials.is_valid():
+		var palette := RDUniform.new()
+		palette.uniform_type=RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+		palette.binding=3
+		palette.add_id(materials)
+		uniforms.append(palette)
+	var ridge:=RDUniform.new()
+	ridge.uniform_type=RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+	ridge.binding=4
+	ridge.add_id(contour)
+	uniforms.append(ridge)
+	var bindings := UniformSetCacheRD.get_cache(_shader,0,uniforms)
 	if not bindings.is_valid():return _fail("Solar descriptors")
 	var commands := rd.raytracing_list_begin()
 	if commands==RenderingDevice.INVALID_ID:return _fail("Solar command list")
@@ -239,6 +261,7 @@ func trace(depth: RID, mask: RID, size: Vector2i, view: Transform3D, projection:
 
 func dispose() -> void:
 	if not rd:return
+	horizon.dispose()
 	if _tlas.is_valid():rd.free_rid(_tlas)
 	for key in _meshes.keys():_drop(key)
 	# Device owns derived pipelines, descriptors and hit tables.

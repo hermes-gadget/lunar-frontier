@@ -426,8 +426,11 @@ func _finish()->void:
 	delivered.emit()
 	var message:=["","Qualification complete","Tanker service certified","Halcyon is bound for Mars"]
 	var follow:="Enable automatic turnaround at a supplied pad." if number==1 else "Return to Orders for the next commission."
-	if number==3:follow="Open Service trials at the spaceport for optional delivery records."
-	if number>3:
+	if needs_watch_after_flight():
+		follow="Delivery confirmed. Finish the crew watch in Orders. No further launch needed."
+	elif number==3:
+		follow="Open Service trials at the spaceport for optional delivery records."
+	elif number>3:
 		var prizes:=PackedStringArray()
 		for index in Trials.earned(history):
 			if index not in previous:prizes.append(Trials.JOBS[index].print)
@@ -568,24 +571,35 @@ func populate(panel:Control)->void:
 	var activity:="Flight set complete" if loaded(id) else "Loading" if m.loading or m.automatic else "Standing by"
 	if activity=="Loading" and reason!="":activity="Held  ·  "+reason
 	var procedure:="Move one tanker from a local depot, then one parcel per second of each cryogen from nearby reservoirs."
-	if w.unlimited:procedure="Unlimited supply. Keep facilities powered during loading. Each cryogen loads at one unit per second."
+	var outlets:=_sources(id)
+	var sharing:={}
+	for key:String in PARTS:
+		var other:=Service.shared_loader(self,id,key,outlets)
+		if other:sharing[key]=other
+	if w.unlimited:
+		procedure="Unlimited supply. Keep facilities powered during loading. Each cryogen loads at one unit per second."
+	elif sharing:
+		procedure=Service.sharing_note(sharing.values()[0])
 	panel.row("load","Ground service",activity,procedure,"Pause" if m.loading or m.automatic else "Load")
 	panel.row("turnaround","Service watch",Service.stage_label(Service.stage(self,id)),
 		"Trace missing supplies. Wait for one step with Grid watch for up to 30 minutes. Every launch needs your command.","Review")
 	for key:String in PARTS:
 		var count:=0
-		for source:Dictionary in _sources(id):count+=int(source.stock.get(key,0))
+		for source:Dictionary in outlets:count+=int(source.stock.get(key,0))
 		var supply:="Unlimited supply" if w.unlimited else "%d in stores"%count
+		if sharing.has(key):supply="%d local   ·   shared"%count
 		panel.row("stock_"+key,w.net.items[key].name,"%d / %d loaded   ·   %s"%[m.stock.get(key,0),PARTS[key],supply],
-			"Feed solid parts by belt into the depot. Feed oxygen and hydrogen through separate pipes to the two cryogenic reservoirs.","Find stock")
+			Service.sharing_note(sharing[key]) if sharing.has(key) else "Feed solid parts by belt into the depot. Feed oxygen and hydrogen through separate pipes to the two cryogenic reservoirs.","Find stock")
 	if flights>=1 and not w.sandbox:
 		var active:bool=w.career.era>=8
 		var service:="Starts after Gateway"
 		if active:service="%d / 3 crew"%w.career.crew
-		if active and flights==2:service+="   ·   %d / 300 s"%mini(300,int(w.career.stable))
+		if active and (flights==2 or needs_watch_after_flight()):service+="   ·   %d / 300 s"%mini(300,int(w.career.stable))
 		var note:="Flight 02 requires three supplied specialists. The five-minute continuous crew watch applies to flight 03."
 		if flights==2:note="Keep the three specialists supplied continuously for five minutes. Service watch tracks this countdown once cargo is aboard."
-		if w.career.era>=9:
+		if needs_watch_after_flight():
+			note=Desk.crew_advice(self)
+		elif w.career.era>=9:
 			service="Watch complete   ·   %d / 3 crew"%w.career.crew
 			note="Mars service certified. Keep all three specialists supplied for future contract launches."
 		if active and (w.career.crew<3 or not w.career.staff_ok or crew_issue()!=""):

@@ -18,11 +18,11 @@ Windows PowerShell example
 .\LunarFrontier.exe --windowed --resolution 1920x1080 -- --benchmark=high
 ```
 
-Use `low`, `medium`, `high` or `ultra` after the equals sign. Add `--benchmark-smoke` after the separator for a short load and output check. Add `--benchmark-captures` to save the final frame of each section. Add `--benchmark-only=crossing` to repeat a single section. In source builds substitute `tools/lf` for the Linux executable. For a release comparison use the packaged binary.
+Use `low`, `medium`, `high`, `ultra` or `cinematic` after the equals sign. Add `--benchmark-smoke` after the separator for a short load and output check. Add `--benchmark-captures` to save the final frame of each section. Add `--benchmark-only=crossing` to repeat a single section. In source builds substitute `tools/lf` for the Linux executable. For a release comparison use the packaged binary.
 
 ### Compare automatically
 
-The included `run_benchmark.py` requires Python 3.10 or later and uses the standard library. The first command on each system is a short check. The second measures all four presets. At normal game speed allow about three minutes per preset plus load time.
+The included `run_benchmark.py` requires Python 3.10 or later and uses the standard library. The first command on each system is a short check. The second measures Low through Ultra. Run `--quality cinematic` separately to measure 125% scene scale, which requests 1.56 times the native pixel count on Forward+. At normal game speed allow about three minutes per preset plus load time.
 
 ```sh
 python3 run_benchmark.py --quality low --smoke --captures
@@ -35,6 +35,22 @@ py -3 run_benchmark.py --resolution 1920x1080
 ```
 
 Use a window that fits the desktop. The 1920 × 1080 starting point is a proposed comparison size. Record the actual reported output size and repeat at the screen's native size with `--fullscreen`. Use `--quality high --scene factory` to isolate a case. On multiple-GPU systems select the NVIDIA device to **measure** with `--gpu 0` or `--gpu 1`. This does not control where the game renders. Verify the reported adapter. Use `--gpu -1` to skip device telemetry. Only use `--silent` for functional tests on a machine without audio. Keep normal sound enabled for target measurements.
+
+### Optional renderer comparisons
+
+This build keeps **Motion 2×** disabled while the visor registration checks are pending. The runner recognises the option and reports an incomplete comparison when the feature is unavailable. Stock Godot builds also lack the NVIDIA Streamline renderer needed for DLSS, DLAA and DLSS-G. Only compare runs that report the requested features as active.
+
+Specify `--scene habitat`, `--scene factory`, `--scene construction` or `--scene crossing` for surface rays, Motion 2× or an NVIDIA mode. The flight camera suspends interpolation. The orbital feed switches away from surface rays and uses FSR 2 for a DLSS window. The runner rejects comparisons that would mix these paths. Baseline and FSR 2 alone can still run all five scenes.
+
+Run a baseline first. Repeat with one solar mode (`sun1`, `sun4`, `sun12`, `bounce`, `mirror`, `returns`) and optionally one image mode (`fsr2`, `motion`, `dlss`, `dlaa`, `dlss-g`). Each return mode also enables four solar samples. FSR 2 uses 67% scale and DLSS requests Quality except for native DLAA. The executable accepts the same names as repeated `--benchmark-feature=name` arguments after `--`. These temporary overrides never save player preferences. An unavailable or rejected request ends the comparison as incomplete.
+
+```sh
+python3 run_benchmark.py --quality high --scene factory
+python3 run_benchmark.py --quality high --scene factory --feature sun4
+python3 run_benchmark.py --quality high --scene factory --feature returns --feature fsr2
+```
+
+Inspect `requested_features` and each scene's `game.rendering` in the JSON. The recorder verifies advancing ray dispatches or Motion 2× midpoints during sampling. Use an on-foot or driving scene for Motion 2×, which suspends during flight. Driver frame generation requires the compatible NVIDIA renderer and device. Viewport acceptance only confirms the request. The frame CSV measures engine intervals. Measure driver presents and input latency independently on the display hardware before reporting a DLSS-G or Reflex result.
 
 The runner writes `comparison.csv`, `reports.json`, host samples and logs in the comparison folder printed at launch. Each game report is in a sibling folder with its preset, UTC start time and process ID. Find the benchmarks directory at
 
@@ -66,6 +82,7 @@ Compare files with the same **route** value. New reports identify this route as 
 3. [Godot viewport timings](https://docs.godotengine.org/en/stable/classes/class_renderingserver.html#class-renderingserver-method-viewport-get-measured-render-time-cpu) cover rendering on the main viewport. CPU rendering excludes scripts, physics and independent viewport work. GPU values can arrive late. Overlap makes adding the CPU and GPU columns misleading. Blank timers mean unavailable samples. Godot video allocations are engine estimates. Release builds may not track the engine heap.
 4. The runner samples the game process at about 500 ms. Process cores measure CPU seconds per wall second. The machine percentage divides by the logical processor count. Resident memory comes from [Linux procfs](https://www.kernel.org/doc/html/latest/filesystems/proc.html) or the [Windows working set](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters). Windows CPU time uses [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes). These samples include any software rendering performed by the process.
 5. If installed, [nvidia-smi](https://docs.nvidia.com/deploy/nvidia-smi/index.html) samples GPU utilization and memory for the selected **whole device**. Other apps affect both. The runner leaves unavailable counters blank. A half-second poll can miss a short spike. Check the sample counts and use platform profiling tools to investigate spikes.
+6. The recorder saves separate texture and buffer peaks plus counts of [pipeline compilations](https://docs.godotengine.org/en/4.8/classes/class_performance.html) after warmup. The comparison CSV shows draw-time compilations. A blank entry indicates that the metric is unavailable. Zero means the renderer reported no compilations of that kind during the sample. Peaks may come from different frames, so compare them separately.
 
 ## Acceptance session
 

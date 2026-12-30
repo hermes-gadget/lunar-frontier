@@ -34,6 +34,7 @@ void scatter(ivec2 p,ivec2 size,vec2 uv) {
 	float raw=texelFetch(depth,p,0).r;
 	vec2 camera=camera_flow(uv,raw);
 	vec2 flow=texelFetch(motion,p,0).xy;
+	bool mounted=false;
 	// FSR2 leaves static pixels set to (-1,-1) until its later pass.
 	// The sky is colour only. Reproject both in the same unjittered lens.
 	if (raw<=0. || all(lessThanEqual(flow,vec2(-1.))) || any(isnan(flow)) || any(isinf(flow))) {
@@ -42,13 +43,24 @@ void scatter(ivec2 p,ivec2 size,vec2 uv) {
 		// The viewport's previous camera is from the last scene render.
 		// A moving instance, in contrast, advances on every display.
 		vec2 local_motion=flow-camera;
-		if (length(local_motion*vec2(size))>.35) flow+=local_motion;
+		vec2 stride=flow+local_motion;
+		// In a turn the displacement of a camera-mounted glove is zero.
+		// Linear extrapolation of its previous perspective projection
+		// instead pushes it sideways (especially near the frame edge).
+		// Require close depth and a velocity consistent with following
+		// the eye. A nearby wall still travels with the world.
+		float speed=length(camera*vec2(size));
+		float drift=min(length(stride*vec2(size)),length(flow*vec2(size)));
+		mounted=raw>pc.phase.w && speed>1. && drift<.37*speed;
+		if (mounted) flow=vec2(0.);
+		else if (length(local_motion*vec2(size))>.35) flow=stride;
 	}
 	if (length(flow)>.27) flow=vec2(0.);
 	// A logarithmic reverse depth difference measures relative separation.
 	float z=log2(max(raw,0.000001));
 	float old_z=imageLoad(field,p).z;
-	imageStore(field,p,vec4(flow,z,old_z));
+	// A zero vector alone is ambiguous at extremely fast rotations.
+	imageStore(field,p,vec4(mounted ? vec2(2.) : flow,z,old_z));
 	vec2 to=uv+.5*flow;
 	if (!within(to)) return;
 	ivec2 dest=ivec2(to*vec2(size));
@@ -67,6 +79,7 @@ void scatter(ivec2 p,ivec2 size,vec2 uv) {
 float edge_history(ivec2 p,ivec2 size,vec2 pair) {
 	float cutoff=max(pair.x,pair.y)-.009;
 	bvec2 surface=greaterThan(pair,vec2(cutoff));
+	bool unconfirmed=false;
 	for (int r=1;r<=32;r+=1<<max(0,findMSB(r)-1)) {
 		ivec2 a=max(p-r,ivec2(0));
 		ivec2 b=min(p+r,size-1);
@@ -77,9 +90,17 @@ float edge_history(ivec2 p,ivec2 size,vec2 pair) {
 		vec2 lo=min(min(l,h),min(u,d));
 		vec2 hi=max(max(l,h),max(u,d));
 		bvec2 hit=notEqual(surface,greaterThan(mix(hi,lo,surface),vec2(cutoff)));
-		if (any(hit)) return all(hit) ? .5 : hit.x ? 1. : 0.;
+		// A new, much closer object can have an edge only in this
+		// image. Don't trim it to the silhouette of an unrelated
+		// previous surface. Look for the old edge of a moving object
+		// before using the old background at its leading edge.
+		if (unconfirmed) {
+			if (hit.y) return 1.;
+		} else if (pair.x>pair.y+.23 && hit.x && !hit.y) {
+			unconfirmed=true;
+		} else if (any(hit)) return all(hit) ? .5 : hit.x ? 1. : 0.;
 	}
-	return -1.;
+	return unconfirmed ? 0. : -1.;
 }
 
 void resolve(ivec2 p,ivec2 size,vec2 uv) {
@@ -88,12 +109,16 @@ void resolve(ivec2 p,ivec2 size,vec2 uv) {
 	float history=0.;
 	float coverage=1.;
 	vec4 here=imageLoad(field,p);
+	if (here.x>1. && abs(here.z-here.w)<.16) {
+		imageStore(resolved,p,vec4(0.,0.,.5,-1.));
+		return;
+	}
 	float drawn=here.z;
 	float gap=0.;
 	if (id!=0u) {
 		int at=int(id)-1;
 		vec4 sample_data=imageLoad(field,ivec2(at%size.x,at/size.x));
-		flow=sample_data.xy;
+		flow=sample_data.x>1. ? vec2(0.) : sample_data.xy;
 		drawn=sample_data.z;
 		vec2 back=uv+.5*flow;
 		if (within(back)) {
@@ -103,7 +128,13 @@ void resolve(ivec2 p,ivec2 size,vec2 uv) {
 	} else {
 		// Hole at a leading edge. The farther of the two surfaces is
 		// the uncovered background. Use its own camera displacement.
-		flow=camera_flow(uv,exp2(min(here.z,here.w)));
+		// A pan also leaves regularly spaced single-pixel holes where
+		// projected samples spread apart. Camera velocity is defined at
+		// the source, not at the midpoint. Invert its half step before
+		// sampling, or those gaps select the wrong part of a nearby rail.
+		float raw=exp2(min(here.z,here.w));
+		flow=camera_flow(uv,raw);
+		for (int i=0;i<4;i++) flow=camera_flow(uv-.5*flow,raw);
 		if (length(flow)>.27) flow=vec2(0.);
 		vec2 back=uv+.5*flow;
 		vec2 front=uv-.5*flow;
@@ -113,7 +144,12 @@ void resolve(ivec2 p,ivec2 size,vec2 uv) {
 	// still. Otherwise the camera warp accounts for the displacement.
 	bool swept=abs(here.z-here.w)>.009;
 	bool overshot=gap>.009 && abs(drawn-here.z)>.009;
-	if (swept || overshot) {
+	// At a corner the nearest depth edge can run parallel to the
+	// motion. A valid foreground sample and its matching old depth
+	// give a more reliable answer than a search across that edge.
+	bool carried=id!=0u && history>0. && gap<=.009 && abs(drawn-max(here.z,here.w))<=.009
+		&& length(flow*vec2(size))>1.;
+	if ((swept || overshot) && !carried) {
 		vec2 parallax=camera_flow(uv,exp2(max(drawn,max(here.z,here.w))));
 		if (all(lessThan(abs(parallax*vec2(size)),vec2(.5)))) {
 			float side=swept ? edge_history(p,size,here.zw) : 0.;
@@ -261,7 +297,10 @@ func _render_callback(stage: int, data: RenderData) -> void:
 		params.append_array(PackedFloat32Array([column.x,column.y,column.z,column.w]))
 	var bits:=8
 	while (1<<bits)<=size.x*size.y:bits+=1
-	params.append_array(PackedFloat32Array([0.,float(bits),float((1<<(32-bits))-1),0.]))
+	# Vulkan reverse depth at arm's reach, accounting for the active
+	# near and far planes, including the tighter lens used at the wheel.
+	var arm:=maxf(.000001,next.w.z/1.25-next.z.z)
+	params.append_array(PackedFloat32Array([0.,float(bits),float((1<<(32-bits))-1),arm]))
 	if _rd.buffer_clear(_footprints,0,size.x*size.y*4)!=OK:
 		_fail("Motion footprint buffer")
 		return

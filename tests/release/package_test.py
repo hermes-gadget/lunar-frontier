@@ -13,7 +13,20 @@ import package
 class DesktopPair(unittest.TestCase):
     def setUp(self):
         self.shared = dict.fromkeys(["LunarFrontier.pck", "ENGINE-NOTICES.txt", "run_benchmark.py",
-                                    "Guide/FRONTIER.md", "Guide/RECIPES.md", "Guide/BENCHMARK.md"], "a")
+                                    "Guide/FRONTIER.md", "Guide/RECIPES.md", "Guide/BENCHMARK.md",
+                                    "Guide/sky-data.json"], "a")
+
+    def test_both_guides_retain_sky_credits_and_camera_controls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for platform in package.PRESETS:
+                folder = Path(temp) / platform
+                folder.mkdir()
+                package.manuals(folder, platform, "test")
+                self.assertEqual((folder / "Guide/sky-data.json").read_bytes(),
+                                 (package.ROOT / "assets/orbit/manifest.json").read_bytes())
+                readme = (folder / "README.txt").read_text(encoding="utf-8")
+                self.assertIn("F12", readme)
+                self.assertIn("captures", readme)
 
     def test_native_launchers_and_paths_differ(self):
         builds = []

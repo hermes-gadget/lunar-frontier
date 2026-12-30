@@ -482,6 +482,21 @@ func _bearings(focus:Dictionary,pin:Dictionary,shared:bool,at_valve:=false)->voi
 		# The bearing remains when a hazard or a large caption takes the shortcut space.
 		lines.clear()
 		box=_upper_slot(Vector2(wide,60.*rows.size()))
+	if not box.has_area() and not at_valve:
+		# A two-line oxygen warning and two contacts can exceed the space
+		# above the reticle at 125%. Keep both readings together opposite
+		# the suit gauge, clear of local actions, the quick bar and speech.
+		var height:=60.*rows.size()
+		var lower:=Rect2(span.x-wide-34.,_bubble_top-height-8.,wide,height)
+		while lower.position.y>=center.y+52.:
+			var y:=lower.position.y
+			for reserved in _windows:
+				if reserved.grow(8.).intersects(lower):
+					y=minf(y,reserved.position.y-8.-height)
+			if y==lower.position.y:
+				box=lower
+				break
+			lower.position.y=y
 	if not box.has_area():return
 	_windows.append(box)
 	_plaque(box)

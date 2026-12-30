@@ -1,6 +1,7 @@
 extends Node3D
 ## Sectioned wall rock follows the editable tube. The geological beds break
 ## into chips on the verge and leave the navigable centre clear.
+const Bed=preload("res://scripts/frontier/geo/bedrock.gd")
 const Cavern=preload("res://scripts/frontier/geo/cavern.gd")
 const Specimen=preload("res://scripts/frontier/geo/specimen.gd")
 const HUE={"ice":Color(.352,.543,.656),"iron":Color(.512,.211,.107),
@@ -288,6 +289,114 @@ func _portal(veins:Dictionary,c:Dictionary,retreat:bool)->void:
 				_grow(veins,"Spall",small,Vector3(1.,.57,.79)*width,phase,tone.darkened(.28))
 
 
+# The largest horizontal radius of the High Spall mesh is under .63 m.
+func _margin(p:Vector3,size:float,keep:Array[Vector3])->bool:
+	var radius:=1.48+size*.63
+	for spot in keep:
+		if p.distance_squared_to(spot)<radius*radius:return false
+	return true
+
+
+# A bank of the main gallery can sit across the mouth of another
+# passage. Sample the side paths across the width of each fragment.
+func _clear_routes(paths:Array,t:float,across:float,radius:float)->bool:
+	var reach:=radius+1.1
+	if absf(across)<reach+.24:return false
+	for path:Dictionary in paths:
+		if across*path.reach<0.:continue
+		var span:Vector2=path.span
+		var dt:float=reach/path.length
+		if t<span.x-dt or t>span.y+dt:continue
+		var a:=Cavern.lateral(path,clampf(t-dt,span.x,span.y))
+		var b:=Cavern.lateral(path,clampf(t,span.x,span.y))
+		var c:=Cavern.lateral(path,clampf(t+dt,span.x,span.y))
+		if across>=minf(a,minf(b,c))-reach and across<=maxf(a,maxf(b,c))+reach:return false
+	return true
+
+
+# Follow the original lip, checking each foot against the live, edited column.
+# Use a separate stream and the existing Spall batch for the dull host rock.
+func _talus(veins:Dictionary,op:Dictionary,paths:Array,span:Vector2,keep:Array[Vector3],seed_value:int)->void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=seed_value
+	var branch:bool=op.mode=="passage"
+	var length:float=op.length if branch else op.half.z
+	var width:float=op.width if branch else op.half.x
+	var steps:=mini(12,ceili((span.y-span.x)*length/(4.5 if branch else 6.4)))
+	var bearing:=atan2(-op.front.y,op.front.x)
+	for i in steps:
+		var t:=lerpf(span.x,span.y,(i+rng.randf())/steps)
+		var edge:Vector2=op.side*(-1. if rng.randf()<.5 else 1.)
+		var bend:float=op.bend*width*.48*sin(t*TAU)*(1.-absf(t))
+		if branch:bend+=Cavern.lateral(op,t)
+		var axis:Vector2=op.origin+op.front*t*length+op.side*bend
+		var lo:=0.
+		var hi:=7. if branch else width*1.2
+		# Keep the sample inside the cut even as its profile contracts.
+		for k in 7:
+			var mid:float=(lo+hi)*.5
+			if Bed.section(axis+edge*mid,op)==Vector2.ZERO:hi=mid
+			else:lo=mid
+		var wall:=axis+edge*lo
+		var scale_m:=rng.randf_range(.67,1.32)
+		var direction:=1. if rng.randf()<.5 else -1.
+		for j:int in 5:
+			# A split plate and its shorter neighbour, then the fan of chips.
+			var slab:=j<2
+			var run:float=rng.randf_range(-.28,.28)+j*direction if slab else rng.randf_range(-1.4,1.55)
+			var inward:=rng.randf_range(.21,.62) if slab else rng.randf_range(.47,1.97)
+			var size:=(1.9 if j==0 else 1.12) if slab else rng.randf_range(.19,.66)
+			var height:=rng.randf_range(.31,.83)
+			var yaw:=bearing+rng.randf_range(-.44,.44) if slab else rng.randf_range(0.,TAU)
+			var colour:=Color(.154,.145,.14).darkened(rng.randf_range(.02,.44))
+			size*=scale_m
+			var q:Vector2=wall+op.front*run-edge*inward
+			var across:float=(q-op.origin).dot(op.side)
+			if not branch and absf(t)>.44 and absf(across)<2.66+size*.63:continue
+			var at:=t+run/length
+			var centre:float=op.bend*width*.48*sin(at*TAU)*(1.-absf(at))
+			if not _clear_routes(paths,at,across-centre,size*.63):continue
+			var cut:=Bed.section(q,op)
+			if cut.y-cut.x<.35:continue
+			var p:=Vector3(q.x,cut.x,q.y)
+			if absf(_bed.column(q.x,q.y)[0]-p.y)>.035:continue
+			if not _bed.solid(p+Vector3(edge.x*(inward+.48),.43,edge.y*(inward+.48))):continue
+			if _margin(p,size,keep):_grow(veins,"Spall",p,Vector3(1.,height,.91)*size,yaw,colour)
+
+
+# Find the first actual roof, well down the open ramp. Break its two shoulders
+# at unequal heights but keep the middle open to the sky and the return path.
+func _crown(veins:Dictionary,c:Dictionary,tube:Dictionary,retreat:bool,keep:Array[Vector3])->void:
+	var end:Vector3=c.exit if retreat else c.pos
+	var along:Vector2=-c.axis if retreat else c.axis
+	var origin:=Vector2(end.x,end.z)
+	var flank:=along.orthogonal()
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=c.name.hash()+(3187 if retreat else 1711)
+	for hand:float in [-1.,1.]:
+		var shoulder:=origin+flank*hand*maxf(4.2,c.width*.28)
+		for step in range(5,ceili(c.length*.53),2):
+			var q:=shoulder+along*step
+			# Trace the immutable cut so an excavation only removes pieces.
+			var roof:=Bed.section(q,tube)
+			if roof==Vector2.ZERO or _bed.base(q.x,q.y)-roof.y<.96:continue
+			var scale_m:=rng.randf_range(.71,1.32)
+			for j:int in 6:
+				var offset:=flank*hand*(j*.66+rng.randf_range(-.23,.23))
+				var site:=q+offset+along*rng.randf_range(.06,1.53)
+				var row:Array=_bed.column(site.x,site.y)
+				var width:=rng.randf_range(1.35,2.84)*scale_m
+				var rise:=rng.randf_range(.86,2.53)*scale_m
+				var yaw:=atan2(-flank.y,flank.x)+rng.randf_range(-.65,.65)
+				if row.size()>1 and row[-1]-row[-2]<.72:continue
+				var top:float=row.back()
+				if absf(top-_bed.base(site.x,site.y))>.04:continue
+				var pos:=Vector3(site.x,top,site.y)
+				if not _margin(pos,width,keep):continue
+				_grow(veins,"Spall",pos,Vector3(width,rise,width*.77),yaw,Color(.121,.114,.11))
+			break
+
+
 func _publish(root:Node3D,veins:Dictionary)->void:
 	if not _stone:_stone=Specimen.finish(get_parent().get("rock_material"))
 	for kind:String in veins:
@@ -320,6 +429,22 @@ func _build(c:Dictionary)->void:
 	var veins:={}
 	var point:=Cavern.station(c,_bed) if c.major else Vector3.INF
 	_banks(veins,c,rng,point)
+	var tube:Dictionary={}
+	var keep:Array[Vector3]=[point]
+	if _quality>=2:
+		for brush:Dictionary in _bed.sectors.get(Bed.key(c.center.x,c.center.z),[]):
+			if brush.mode=="gallery" and brush.pos==c.center:
+				tube=brush
+				break
+		var entrance:Vector2=Vector2(c.pos.x,c.pos.z)-c.axis.orthogonal()*3.4
+		keep.append(Vector3(entrance.x,c.pos.y,entrance.y))
+		for d:Dictionary in _survey.deposits:
+			if d.pos.distance_to(c.center)<c.length+12.:keep.append(d.pos)
+		for branch:Dictionary in c.passages:
+			var span:Vector2=branch.span
+			var middle:=Vector2(lerpf(span.x,span.y,.23),lerpf(span.x,span.y,.77))
+			_talus(veins,branch,c.passages,middle,keep,c.name.hash()+roundi(branch.reach*71.))
+		if not tube.is_empty():_talus(veins,tube,c.passages,Vector2(-.44,.44),keep,c.name.hash()+4731)
 	_publish(root,veins)
 	for retreat:bool in [false,true]:
 		var porch:=Node3D.new()
@@ -328,6 +453,10 @@ func _build(c:Dictionary)->void:
 		root.add_child(porch)
 		var cut:={}
 		_portal(cut,c,retreat)
+		if _quality>=2 and not tube.is_empty():
+			var ramp:=Vector2(.44,.92) if retreat else Vector2(-.92,-.44)
+			_talus(cut,tube,c.passages,ramp,keep,c.name.hash()+(1892 if retreat else 2377))
+			_crown(cut,c,tube,retreat,keep)
 		_publish(porch,cut)
 	if not c.major:return
 	var face:Vector2=-c.axis

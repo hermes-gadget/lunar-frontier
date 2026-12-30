@@ -132,6 +132,14 @@ void light() {
 	float visibility_sun = ATTENUATION;
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	if (LIGHT_IS_DIRECTIONAL && !reflected) {
+		if (lf_trace_eye.w>1.5) {
+			vec3 base=mix(vec3(.16*grain_specular*grain_specular),ALBEDO,METALLIC);
+			vec3 f=base+(1.-base)*schlick_fifth(clamp(dot(NORMAL,VIEW),0.,1.));
+			LocalRadiance local_light=local_radiance(INV_VIEW_MATRIX,INV_PROJECTION_MATRIX,
+					VIEWPORT_SIZE,SCREEN_UV,FRAGCOORD.z,normalize(grain_support),f,ROUGHNESS);
+			DIFFUSE_LIGHT+=local_light.diffuse*(LIGHT_COLOR/PI);
+			SPECULAR_LIGHT+=local_light.reflected*(LIGHT_COLOR/PI);
+		}
 		visibility_sun = sun_disc(visibility_sun,INV_VIEW_MATRIX,VIEWPORT_SIZE,SCREEN_UV);
 	}
 #endif

@@ -116,7 +116,14 @@ func trial() -> void:
 	var start := Time.get_ticks_msec()
 	var atlas := Orbit.read_charts()
 	print("Chart decode on this host, ms ",Time.get_ticks_msec()-start)
-	check(atlas.size() == 7,"Three survey and elevation pairs plus residual detail")
+	check(atlas.size() == 11,"Authored surveys, two LOLA charts and residual detail")
+	for band:String in Orbit.Span.SPANS:
+		var side:int = Orbit.Span.SPANS[band]
+		var elevation:Image = atlas[band+"_height"]
+		var slope:Image = atlas[band]
+		check(elevation.get_width()==side and elevation.get_height()==side,band+" extent")
+		check(elevation.get_format()==Image.FORMAT_RH and not elevation.has_mipmaps(),band+" metre datum")
+		check(slope.get_format()==Image.FORMAT_RG8 and slope.has_mipmaps(),band+" filtered slopes")
 	if not field.read() or atlas.is_empty() or not shell.setup(0,null,atlas):
 		push_error("Orbit requires all four relief charts and the source field.")
 		quit(1)

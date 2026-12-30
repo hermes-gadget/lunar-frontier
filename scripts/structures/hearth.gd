@@ -6,6 +6,7 @@ extends Node3D
 const Pieces = preload("res://scripts/structures/solid.gd")
 const HAB := preload("res://assets/habitat/habitat.glb")
 const LOCK := preload("res://assets/habitat/airlock.glb")
+const WAYMARKS := preload("res://assets/habitat/waymarks.svg")
 const LOCK_OFFSET := Vector3(0,0,-6.80)
 const LIGHT_MASK := 8
 # A reflection is captured once. Keep moving people, door leaves, dials,
@@ -22,6 +23,7 @@ const TASKS := {
 	"HabLightBerth":[Color("ffb074"),.28],
 }
 static var _standby := {}
+static var _legend: ArrayMesh
 
 var cabin: Node3D
 var lock: Node3D
@@ -53,6 +55,9 @@ func make() -> void:
 		seal_lighting(part)
 		finish_glass(part,coatings)
 		_index_strips(part)
+		# Hold the raised 6 mm anti-slip strips as we cross the threshold.
+		if part.name==&"LockInterior":part.lod_bias=2.6
+	_mark_exits()
 	for id in ["Inez","Sam","Noor"]:
 		var tag := cabin.find_child("Locker"+id,true,false) as Node3D
 		tags.append(tag)
@@ -60,9 +65,42 @@ func make() -> void:
 	for id in ["A","B","C","D"]:
 		_lamp(cabin, "HabLight"+id,Color("ffd7a5"),1.19,4.25)
 	for id in ["A","B"]:
-		_lamp(lock, "LockLight"+id,Color("dcecff"),.88,3.15)
+		_lamp(lock, "LockLight"+id,Color("e2efff"),.97,3.72)
 	_lamp(lock,"LockLightApron",Color("fff0d8"),.66,4.1,true)
 	set_doors(0.,0.)
+
+
+func _mark_exits() -> void:
+	# The pressure shell's first mesh LOD can eat individual pen strokes.
+	# Print the four inner titles on one filtered surface 4 mm above the
+	# lettering. The luminous dots remain on the original hatch casting.
+	if not _legend:
+		var enamel := StandardMaterial3D.new()
+		enamel.albedo_texture = WAYMARKS
+		enamel.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		enamel.roughness = .72
+		enamel.emission_enabled = true
+		enamel.emission = Color.WHITE
+		enamel.emission_texture = WAYMARKS
+		enamel.emission_energy_multiplier = .085
+		var pen := SurfaceTool.new()
+		pen.begin(Mesh.PRIMITIVE_TRIANGLES)
+		pen.set_material(enamel)
+		for band in 4:
+			var z:float = [-4.484,-5.012,-8.087,4.484][band]
+			var toward:float = [1.,-1.,1.,-1.][band]
+			for uv:Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+				pen.set_uv(Vector2(uv.x,(band+uv.y)*.25))
+				pen.set_normal(Vector3.BACK*toward)
+				pen.add_vertex(Vector3((uv.x-.5)*toward*.944,3.212+(.5-uv.y)*.177,z))
+		_legend=pen.commit()
+	var headers:=MeshInstance3D.new()
+	headers.name="BulkheadLegends"
+	headers.mesh=_legend
+	headers.layers=LIGHT_MASK
+	headers.visibility_range_end=24.
+	headers.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(headers)
 
 
 # These assemblies have separate inner liners and outer jackets. A light
@@ -117,7 +155,7 @@ func _lamp(root: Node3D, marker: String, hue: Color, energy: float, radius: floa
 	lamp.light_energy=energy
 	lamp.light_color=hue
 	lamp.omni_range=radius
-	lamp.omni_attenuation=1.34
+	lamp.omni_attenuation=1.16 if root==lock and not apron else 1.34
 	lamp.light_specular=.105
 	lamp.light_size=.23
 	lamp.light_cull_mask = (Rim.DIRECT | Rim.INDIRECT) if apron else LIGHT_MASK

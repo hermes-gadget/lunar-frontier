@@ -141,16 +141,92 @@ func _graphics() -> void:
 	expect(custom.upscaler()==17 and custom.data.shadow>0,"Cancel returns pending optics")
 
 
+func _presentation() -> void:
+	var prefs:=Options.new()
+	_store({"preset":5})
+	prefs.load_player()
+	expect(prefs.data.preset==5 and prefs.quality()==3,"Cinematic uses the highest available model tier")
+	expect(prefs.data.scale==125 and prefs.data.shadow==4 and prefs.data.flare,"Cinematic supersampling and glint")
+	expect(not prefs.data.sun_trace and not prefs.data.frame_gen and not prefs.data.dlss,"Cinematic requires no optional device extension")
+	prefs.adjust("preset",1)
+	expect(prefs.data.preset==0 and not prefs.data.flare,"Quality cycles from Cinematic to Low")
+	prefs.adjust("preset",-1)
+	expect(prefs.data.preset==5,"Quality cycles from Low to Cinematic")
+	prefs.adjust("scale",-1)
+	expect(prefs.data.preset==4 and prefs.quality()==3,"Cinematic adjustments remain Custom")
+	prefs.mark()
+	prefs.data.hdr=true
+	prefs.data.paper=3
+	expect(prefs.video_dirty() and not prefs.actual_hdr(),"Pending HDR output differs from actual display")
+	var size_before:=root.size
+	var position_before:=root.position
+	expect(prefs.test_display(root)=="" and not prefs._old_video.placement,"HDR trial leaves live geometry alone")
+	expect(prefs.display_issue(root)=="" and size_before==root.size and position_before==root.position,"Accept existing window during colour trial")
+	prefs.revert_display(root)
+	expect(size_before==root.size and position_before==root.position,"Reverting HDR preserves the window")
+	expect(not prefs.data.hdr and prefs.data.paper==0,"Revert HDR trial")
+	prefs.native=true
+	prefs.data.scale=100
+	prefs.device.dlss_mode=-1
+	prefs.device.motion=false
+	prefs.device.shutter=true
+	expect(prefs.allows("shutter") and not prefs.allows("frame_gen"),"Shutter works without the frame generator")
+	prefs.device.shutter=false
+	expect(not prefs.allows("shutter"),"No optical shutter on unsupported formats")
+	prefs.device.shutter=true
+	prefs.device.motion=true
+	prefs.device.rays=true
+	prefs.device.secondary=true
+	expect(prefs.allows("dynamic"),"Native scale can adapt")
+	expect(not prefs.allows("trace_bounce") and not prefs.allows("trace_reflection"),"Secondary rays require a scene")
+	prefs.data.sun_trace=1
+	expect(prefs.allows("trace_bounce") and prefs.allows("trace_reflection"),"Independent secondary controls")
+	prefs.device.secondary=false
+	expect(prefs.allows("sun_trace") and not prefs.allows("trace_bounce"),"Missing return format retains primary rays")
+	prefs.device.secondary=true
+	prefs.data.shadow=0
+	expect(not prefs.allows("trace_reflection") and not prefs.allows("trace_bounce"),"Switching off the Sun also disables secondaries")
+	prefs.data.frame_gen=1
+	expect(not prefs.allows("dynamic") and not prefs.allows("shutter"),"Frame interpolation owns its target and velocity")
+	prefs.data.frame_gen=0
+	prefs.device.dlss_mode=17
+	prefs.data.dlss=2
+	expect(not prefs.allows("dynamic"),"Do not interfere with provider-selected scale")
+	prefs.data.dlss=0
+	prefs.native=false
+	expect(not prefs.allows("dynamic") and not prefs.allows("shutter") and not prefs.allows("focus"),"Renderer fallback for optical effects")
+	expect(Options.Budget.vrr_limit(144.,0)==138 and Options.Budget.vrr_limit(60.,0)==59,"VRR margin")
+	expect(Options.Budget.vrr_limit(240.,60)==60 and Options.Budget.vrr_limit(-1.,0)==0 and Options.Budget.vrr_limit(NAN,75)==75,"VRR respects manual cap and unknown screen")
+	var control:=Options.Budget.new()
+	control.reset(100,60)
+	for i in 181:control.sample(1./60.,40. if i%30==0 else 14.)
+	expect(control.scale==100,"Transient shader and streaming costs are ignored")
+	for i in 80:control.sample(1./30.,22.)
+	expect(control.scale==95,"Sustained pressure lowers the pixel budget once")
+	for i in 1200:control.sample(1./30.,44.)
+	expect(control.scale==65,"Bounded adaptive scale")
+	for i in 660:control.sample(1./60.,0.)
+	expect(control.scale==65,"Missing timer leaves scale stable")
+	for i in 2000:control.sample(1./90.,8.)
+	expect(control.scale==100,"Recover to the saved ceiling")
+	control.reset(75,90)
+	for i in 1200:control.sample(1./60.,26.)
+	expect(control.scale==50,"Low manual scale has a resolution floor")
+	control.reset(125,60)
+	expect(not control.active,"Supersampling remains fixed")
+
+
 func _safe() -> void:
 	_store({"window":2,"screen":4,"resolution":13,"preset":3,"cap":9,"scale":150,
 		"shadow":4,"ui_scale":120,"deadzone":31,"pad":{"use":JOY_BUTTON_Y,"build":JOY_BUTTON_X},
-		"dlss":2,"sun_trace":3,"frame_gen":2})
+		"dlss":2,"sun_trace":3,"frame_gen":2,"hdr":true,"vrr":true,"paper":4,"dynamic":3,"shutter":4,"focus":1})
 	var prior:=FileAccess.get_file_as_bytes(Options.STORE)
 	var loaded:=Options.new()
 	loaded.load_player()
 	expect(loaded.safe and loaded.data.window==0 and loaded.data.resolution<=2,"Safe window and size")
 	expect(loaded.data.preset==0 and loaded.data.shadow==1 and loaded.data.scale==75,"Safe video takes priority over quality overrides")
 	expect(loaded.data.sun_trace==0 and loaded.data.dlss==0 and not loaded.data.frame_gen,"Safe startup disables device options")
+	expect(not loaded.data.hdr and not loaded.data.vrr and not loaded.data.paper and not loaded.data.dynamic and not loaded.data.shutter and not loaded.data.focus,"Safe display and exposure reset")
 	expect(loaded.data.deadzone==31 and loaded.data.ui_scale==120,"Keep personal input and legibility preferences")
 	loaded.adjust("exposure",1)
 	expect(loaded.write() and FileAccess.get_file_as_bytes(Options.STORE)==prior,"Temporary session cannot rewrite the normal profile")
@@ -233,6 +309,7 @@ func _run() -> void:
 	input.observe(press,true)
 	expect(input.hint("use")=="X" and input.held("use"),"gamepad interaction")
 	_graphics()
+	_presentation()
 	_conflicts()
 	print(checked," preference and binding checks, ",failed," failed")
 	audio.mute_field()

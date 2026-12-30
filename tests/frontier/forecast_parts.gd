@@ -210,6 +210,18 @@ func recovery()->void:
 	verify(not reserved.unavailable and reserved.used=={"spent_kit":1} and reserved.runs.get("field_filter")==2,"Reserved shells cannot fund another order")
 	verify(Planning.plan(w,local,{"portable":true},kits).runs.get("field_filter")==2,"Field priority still wins over stocked recovery")
 	verify(current()==before and local.forecast=={"spent_kit":4},"Pricing never spends local or forecast stock")
+	var rack:int=w.next_id+100
+	var pos:=foundation+Vector3.FORWARD*30.
+	w.net.consumer(rack,pos,1.,0,Vector3(8,4,18),{"kind":"hearth","yaw":0})
+	var supplies:={"spent_kit":4,"life_kit":1,"water":1}
+	w.net.machines[rack].stock=supplies.duplicate()
+	var near:Dictionary=works.workshop_stock(pos)
+	verify(near.held=={"spent_kit":4} and near.forecast==near.held,"Only spent cases leave the occupied rack")
+	verify(not near.immediate and not near.stores and not near.ready.has("consumer"),"Cases still need collection or a belt")
+	verify(Planning.plan(w,near,order,kits).runs.get("kit_recovery")==4,"Recondition the four cases in the drawer")
+	verify(not works.workshop_stock(pos+Vector3.LEFT*23.).forecast.has("spent_kit"),"A remote rack stays out of local quotes")
+	verify(w.net.machines[rack].stock==supplies,"Reading the plan preserves life support and returned cases")
+	w.net.remove(rack)
 
 func first_industry()->void:
 	var era:int=w.career.era

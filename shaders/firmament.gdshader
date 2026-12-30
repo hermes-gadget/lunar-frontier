@@ -6,7 +6,10 @@ render_mode disable_fog;
 uniform sampler2D earth_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_vector = vec3(0.85,0.1,0.51);
 uniform vec3 earth_vector = vec3(0.,0.13,-0.9915);
-uniform vec3 polar_axis = vec3(0.,1.,0.);
+uniform sampler2D night_map : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform sampler2D stellar_atlas : hint_default_transparent, filter_nearest, repeat_disable;
+uniform mat3 equator = mat3(1.);
+uniform float star_gain = 0.;
 uniform float earth_spin = 0.034;
 uniform float earth_radius = 0.01658;
 uniform float solar_radius = 0.00464;
@@ -63,71 +66,76 @@ vec3 lunar_return(vec3 ray, vec3 sun) {
 	return mix(dust,bluff,rise)*(1.-smoothstep(top-.023,top+.023,slope));
 }
 
-// Fixed directions, no twinkle. Each cube face has 64 x 64 cells. Correct
-// for the solid angle of those cells and inset the points from their edges.
-// Evaluate the spot in angular space, so a star near a corner stays round.
-vec3 stars(vec3 sight, float pixel) {
-	vec3 a = abs(sight);
-	vec3 face = sight;
-	float axis = 0.;
-	if (a.x > max(a.y,a.z)) {
-		face = sight.yzx;
-		axis = 2.;
-	} else if (a.y > a.z) {
-		face = sight.zxy;
-		axis = 4.;
-	}
-	float z = abs(face.z);
-	vec2 xy = face.xy * (32. / z);
-	vec3 seed = vec3(floor(xy),axis + step(0.,face.z));
-	vec3 h = fract(seed * vec3(.1031,.11369,.13787));
-	h += dot(h,h.yzx + 31.73);
-	h = fract((h.xxy + h.yzz)*h.zyx);
-	float chance = .048*z*z*z;
-	if (h.z >= chance) return vec3(0.);
-	vec2 centre = floor(xy) + .2 + .6*h.xy;
-	vec3 delta = face - normalize(vec3(centre/32.,sign(face.z)));
-	float sigma = max(.00036,.57*pixel);
-	float spot = exp(-.5*dot(delta,delta)/(sigma*sigma));
-	float flux = 1. - h.z/chance;
-	vec3 tint = mix(vec3(.70,.86,1.),vec3(1.,.86,.68),h.x);
-	return tint * spot * (.012 + .16*flux*flux*flux);
+// Project an equatorial sight line into the nearest-candidate lookup.
+// Only the angular footprint of a real point is evaluated per pixel.
+vec3 stars(vec3 ray, vec3 dx, vec3 dy, float pixel) {
+	if (star_gain <= 0.) return vec3(0.);
+	vec3 sight = ray*equator;
+	vec2 uv = .5 + .5*sight.xy/(1.+abs(sight.z));
+	uv.x = .5*(clamp(uv.x,0.,.99999) + step(sight.z,0.));
+	vec4 point = textureLod(stellar_atlas,uv,0.);
+	if (point.a <= 0.) return vec3(0.);
+	float heat = length(point.xyz);
+	// Invert the local ray projection at the candidate only. A circular
+	// optical point stays round even at the edge of a wide visor.
+	vec3 axis = equator*(point.xyz/max(.0001,heat));
+	vec3 tangent = cross(ray,axis-ray);
+	float area = abs(dot(ray,cross(dx,dy)));
+	vec2 offset = vec2(dot(tangent,dy),-dot(tangent,dx))/max(area,1.0e-12);
+	float sigma = clamp(.56*pixel,.000065,.0031)/max(pixel,.000001);
+	float spot = exp(-.5*dot(offset,offset)/(sigma*sigma));
+	vec3 tint = mix(vec3(.70,.83,1.),vec3(1.,.72,.50),clamp(heat-1.,0.,1.));
+	// Compress the catalogue's dynamic range for the helmet display.
+	float response = .30*pow(point.a,.66);
+	return tint*spot*response*star_gain;
 }
 
-vec3 earth(vec3 sky, vec3 ray, vec3 light, float pixel) {
-	vec2 xy = ray.xy / earth_radius;
-	float r = length(xy);
+vec3 earth(vec3 sky, vec3 ray, vec3 centre, vec3 light, float pixel) {
+	// Sphere intersection on a unit observer-to-Earth baseline. The near
+	// root also corrects foreshortening at the finite-distance limb.
+	vec3 impact = ray*dot(ray,centre)-centre;
+	float r = length(impact)/earth_radius;
 	float footprint = pixel/earth_radius;
-	float z = sqrt(max(0.,1.-dot(xy,xy)));
-	vec3 facing = normalize(vec3(xy,z));
-	vec2 geo = mat2(vec2(-.927,.375),vec2(-.375,-.927))*facing.xy;
-	vec2 uv = vec2(atan(geo.x,max(.001,z))/TAU+.5+earth_spin,
-			.5-asin(clamp(geo.y,-1.,1.))/PI);
-	// At normal visor scale the whole map spans very few pixels. Filter
-	// in angular units, including foreshortening near the limb.
+	float z = sqrt(max(0.,1.-r*r));
+	vec3 normal = normalize(impact/earth_radius-ray*z);
+	vec3 geo = normal*equator;
+	vec2 uv = vec2(atan(geo.y,geo.x)/TAU+.5+earth_spin,
+			.5-asin(clamp(geo.z,-1.,1.))/PI);
+	float arc = footprint/max(.3,z);
 	float texels = float(textureSize(earth_map,0).y)/PI;
-	float lod = max(0.,log2(texels*footprint/max(.33,z))-.45);
+	float lod = max(0.,log2(texels*arc)-.45);
 	vec3 land = textureLod(earth_map,uv,lod).rgb;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	land = pow(land,vec3(2.2));
 #endif
-	float nl = dot(facing,light);
+	float nl = dot(normal,light);
 	float daylight = max(0.,nl);
 	float ocean = smoothstep(.04,.22,land.b-land.r)*(1.-smoothstep(.2,.6,land.g));
-	vec3 half_angle = normalize(light + vec3(0.,0.,1.001));
-	float glitter = ocean*pow(max(0.,dot(facing,half_angle)),65.);
+	vec3 half_angle = normalize(light - ray*1.001);
+	float glitter = ocean*pow(max(0.,dot(normal,half_angle)),65.);
 	vec3 air = vec3(.068,.345,.94);
 	float path = 1.-z;
 	vec3 surface = mix(land,air,.085+.58*path*path);
-	surface *= .013 + 2.62*daylight;
+	surface *= .0018 + 2.62*daylight;
 	surface += vec3(1.,.93,.76)*glitter*daylight*.85;
+	// Use the original illustrated map's bright cloud bands as a veil
+	// over amber clusters. Keep the night hemisphere almost completely
+	// dark at low exposure and sub-pixel city detail stable under zoom.
+	float city_lod = max(0.,log2(arc*float(textureSize(night_map,0).y)/PI)-.6);
+	float lamps = textureLod(night_map,uv,city_lod).r;
+	float cover = smoothstep(.16,.8,min(land.r,land.b));
+	float night = 1.-smoothstep(-.23,-.015,nl);
+	surface += vec3(.152,.077,.029)*lamps*(1.-.87*cover)*night*smoothstep(0.,.32,z);
 	// Only Earth has an atmosphere. Conserve the thin illuminated edge
 	// as the projected diameter drops to a handful of pixels.
 	float width = max(.024,.46*footprint);
 	float edge = exp(-abs(r-1.)/width)*(.024/width);
 	float lit = smoothstep(-.24,.48,nl);
 	float mask = 1.-smoothstep(1.-.56*footprint,1.+.56*footprint,r);
-	return mix(sky,surface,mask) + edge*air*(.018+lit*1.24);
+	// Thin airglow at the night limb shares the atmosphere's filtered
+	// width and integrated brightness falloff. Keep the cities in shadow.
+	vec3 airglow = vec3(.012,.036,.033)*(1.-lit);
+	return mix(sky,surface,mask) + edge*(air*(.003+lit*1.24)+airglow);
 }
 
 void sky() {
@@ -139,13 +147,12 @@ void sky() {
 		// a second time causes glints to jump between radiance texels.
 		radiance = lunar_return(ray,sun);
 	} else {
-		float pixel = max(length(dFdx(ray)),length(dFdy(ray)));
+		vec3 dx = dFdx(ray);
+		vec3 dy = dFdy(ray);
+		float pixel = max(length(dx),length(dy));
 		vec3 pole = normalize(earth_vector);
-		vec3 east = normalize(cross(pole,polar_axis));
-		vec3 north = cross(east,pole);
-		vec3 sight = vec3(dot(ray,east),dot(ray,north),dot(ray,pole));
 		float solar = length(ray-sun);
-		radiance = stars(sight,pixel)*smoothstep(.14,.79,solar);
+		radiance = stars(ray,dx,dy,pixel)*smoothstep(.14,.79,solar);
 		if (solar < .15) {
 			float disc = 1.-smoothstep(solar_radius-.62*pixel,solar_radius+.24*pixel,solar);
 			// Restricted to the optics, with no suspended dust or sky tint.
@@ -154,8 +161,7 @@ void sky() {
 			radiance += vec3(1.,.962,.893)*(disc*46.+glare);
 		}
 		if (length(ray-pole) < earth_radius*1.17 + 2.*pixel) {
-			vec3 light = vec3(dot(sun,east),dot(sun,north),-dot(sun,pole));
-			radiance = earth(radiance,sight,light,pixel);
+			radiance = earth(radiance,ray,pole,sun,pixel);
 		}
 	}
 	// The Compatibility sky pass takes display-encoded values before

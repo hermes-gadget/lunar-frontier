@@ -1,7 +1,14 @@
 extends OccluderInstance3D
-## Conservative opaque inserts for H01, in deck coordinates. Only enable
+## Conservative opaque inserts for H01 and modular rooms, in deck coordinates. Only enable
 ## software occlusion for the current Low viewport while looking from inside.
 ## Both hatches stay completely clear, including the collar sightline.
+const Kit=preload("res://scripts/frontier/industry/module_screen.gd")
+var modules_enabled:=true
+var _modules:=[]
+var _hab:RefCounted
+var _revision:=-1
+var _kit:Kit
+var _hearth:ArrayOccluder3D
 var _world:Node
 var _homes:=[]
 var _active:Viewport
@@ -25,6 +32,7 @@ func _init()->void:
 		_plane(Vector3(2.94*side,2.46,0),Vector3.BACK*2.11,Vector3.UP*.19)
 	var insert:=ArrayOccluder3D.new()
 	insert.set_arrays(_vertices,_indices)
+	_hearth=insert
 	occluder=insert
 
 func _plane(centre:Vector3,x:Vector3,y:Vector3)->void:
@@ -32,11 +40,25 @@ func _plane(centre:Vector3,x:Vector3,y:Vector3)->void:
 	_vertices.append_array(PackedVector3Array([centre-x-y,centre+x-y,centre+x+y,centre-x+y]))
 	_indices.append_array(PackedInt32Array([a,a+1,a+2,a,a+2,a+3]))
 
-func watch(world:Node,homes:Array)->void:
+func watch(world:Node,homes:Array,eye:=Vector3.INF)->void:
 	_world=world
 	_homes=homes
-	set_process(not homes.is_empty())
-	if homes.is_empty():_release()
+	_modules.clear()
+	_hab=null
+	# Only Hearth owns a grid consumer. Extension rooms share its supply.
+	# Keep a 12 m margin beyond the industry view's 20 m refresh stride.
+	if world and eye.is_finite() and world.hab_view is Node and world.hab_view.hab:
+		_hab=world.hab_view.hab
+		_revision=_hab.revision
+		for p:Dictionary in _hab.near(eye,32.):
+			if p.kind in ["room","control"]:_modules.append(p.id)
+	set_process(not homes.is_empty() or not _modules.is_empty())
+	if not is_processing():_release()
+
+func refresh_modules(origin:Vector3)->void:
+	# Room additions do not change the grid. Retain the 32 m search
+	# around the industry streaming origin until its next 20 m step.
+	if _hab and _revision!=_hab.revision:watch(_world,_homes,origin)
 
 func _inside()->Node3D:
 	if not _world or not _world.can_process() or not get_parent().is_visible_in_tree():return null
@@ -46,7 +68,20 @@ func _inside()->Node3D:
 		var room:Node3D=_world.hab_view.models.get(id)
 		if not room or not room.is_visible_in_tree():continue
 		var p:=room.to_local(eye.global_position)
-		if absf(p.x)<2.3 and absf(p.z)<4.4 and p.y>.15 and p.y<2.65:return room
+		if absf(p.x)<2.3 and absf(p.z)<4.4 and p.y>.15 and p.y<2.65:
+			if occluder!=_hearth:occluder=_hearth
+			return room
+	if not modules_enabled:return null
+	for id in _modules:
+		var room:Node3D=_world.hab_view.models.get(id)
+		if not room or not room.is_visible_in_tree():continue
+		var p:=room.to_local(eye.global_position)
+		if absf(p.x)>=3.45 or absf(p.z)>=3.45 or p.y<=.15 or p.y>=3.45:continue
+		if not _kit or not is_instance_valid(_kit.base) or _kit.base!=room:
+			_kit=Kit.new(room,_world.hab_view.parts)
+		if not _kit.intact(eye.cull_mask):return null
+		if occluder!=_kit:occluder=_kit
+		return room
 	return null
 
 func _process(_dt:float)->void:

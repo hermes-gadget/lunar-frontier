@@ -1,6 +1,6 @@
 # Rook Highlands from orbit
 
-The limb is an original displaced surface for a moving, metre-scale Godot camera. The four generated charts describe a fictional region centred on Landing Bench. The broad highlands include broken terraced basins, smoother impact melt, raised central peaks, chains of secondary impacts and a few fresh ray systems. No external maps or surface imagery are used.
+The limb is an original displaced surface for a moving, metre-scale Godot camera. The four generated charts describe a fictional region centred on Landing Bench. The broad highlands include broken terraced basins, smoother impact melt, raised central peaks, chains of secondary impacts and a few fresh ray systems. The outer relief is now registered to the measured south polar cap described below. The playable survey remains fictional.
 
 The scale follows the 1,737.4 km mean radius in the [NASA Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html). Large bowls develop flat floors, slumped shelves and off-centre peaks based on [NASA’s guide to lunar craters](https://science.nasa.gov/moon/lunar-craters/). The rig is a visual aid for the local flight scene. It has no collision, navigation, gravity, Sun, Earth, camera or campaign state of its own.
 
@@ -75,3 +75,31 @@ The central 4.48 km square preserves filtered means of the source field, includi
 | Ultra | 640 × 323 | 24 |
 
 Vehicle masters and their attachment datums are documented separately in `art/tanker`. The engine projects the procedurally authored ground directly from the loaded survey charts to preserve its angular scale as the camera moves.
+
+## South polar rings
+
+The outer surface ranges and the orbital limb use a numerical height model
+from [NASA LRO LOLA, LDEM_45S_400M v2.0](https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/lola_gdr/polar/img/ldem_45s_400m.lbl).
+Credit David E. Smith, Lunar Orbiter Laser Altimeter Team, NASA Goddard
+Space Flight Center and the Planetary Data System Geosciences Node.
+The data product is LRO-L-LOLA-4-GDR-V1.0, created 2017-06-15. See
+[NASA science data licensing](https://science.data.nasa.gov/about/license).
+No photographic texture or agency insignia is used.
+
+Download the [raw 103,680,000-byte elevation table](https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/lola_gdr/polar/img/ldem_45s_400m.img)
+outside the checkout. Run `python3 art/orbit/south.py LDEM_45S_400M.IMG`
+with NumPy. The script checks the source SHA-256, range, pole and projection,
+then builds `polar_range.lfh` (400 m cells) and `polar_cap.lfh` (1,200 m).
+The height plane stores little-endian binary16 metres above 1,737,400 m,
+followed by east and south signed slopes encoded as two offset bytes.
+The latter are mip-filtered on the GPU. Each file uses zlib.
+
+Rook is placed at 82.39° S, 0° E for this backdrop. The choice follows the
+game's fixed north bearing and low apparent Earth. It is a fictional landing
+site. A transition from the original terrain preserves all playable cells,
+physics, light availability and crater landmarks. The surface fades into the
+measured heights between 8.16 and 36 km from the centre. The flight charts
+blend from 12.2 to 36 km, switch sample pitch between 66 and 100 km, and
+revert to the authored highlands outside the measured chart. The pre-existing
+sub-grid ejecta and reflectance remain artistic. With a missing chart the
+orbital rig uses its original survey alone.

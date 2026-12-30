@@ -24,6 +24,13 @@ void light() {
 	float spec=finish_weights.x;
 	vec3 f0=mix(vec3(.16*spec*spec),ALBEDO,METALLIC);
 	bool bounced=LIGHT_IS_DIRECTIONAL && SPECULAR_AMOUNT<.001;
+	if (lf_trace_eye.w>1.5 && LIGHT_IS_DIRECTIONAL && !bounced) {
+		vec3 f=f0+(1.-f0)*fifth(nv);
+		LocalRadiance local_light=local_radiance(INV_VIEW_MATRIX,INV_PROJECTION_MATRIX,
+				VIEWPORT_SIZE,SCREEN_UV,FRAGCOORD.z,NORMAL,f,ROUGHNESS);
+		DIFFUSE_LIGHT+=local_light.diffuse*(LIGHT_COLOR/PI);
+		SPECULAR_LIGHT+=local_light.reflected*(LIGHT_COLOR/PI);
+	}
 	if (bounced) {
 		// The apparent illuminated slope subtends a broad angle. Even
 		// brushed alloy receives a soft band here, never a second Sun.

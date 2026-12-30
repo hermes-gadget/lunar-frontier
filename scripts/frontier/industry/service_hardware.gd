@@ -4,6 +4,7 @@ extends "res://scripts/frontier/industry/machining.gd"
 ## animation clock, process loop or polling is required.
 const Plant:=preload("res://scripts/structures/plant.gd")
 const Fluids:=preload("res://scripts/frontier/industry/process_hardware.gd")
+const Links:=preload("res://scripts/frontier/industry/press_links.gd")
 const DRIVES:={"press":"Platen","digger":"CutterWheel","smelter":"SmelterRotor","assembler":"AssemblerScanner"}
 var _fluids:=Fluids.new()
 
@@ -13,6 +14,7 @@ func configure(rig:Node3D,kind:String,level:int)->void:
 		fit(rig,kind,level)
 		var axis:String=DRIVES[kind]
 		fit(rig.hinge[axis],axis,level,"DriveTools",23.)
+		if kind=="press":_linkage(rig.hinge.Platen,level)
 	elif kind in ["tank","fission"]:
 		fit(rig,kind,level)
 	elif kind in Fluids.TYPES:
@@ -26,6 +28,8 @@ func _draw(key:String)->void:
 			finer()
 			_press()
 		"Platen":_clamps()
+		"CrownBar":_bar(false)
+		"ShoeBar":_bar(true)
 		"digger":
 			_dust_trap()
 			finer()
@@ -48,9 +52,55 @@ func _draw(key:String)->void:
 			_reservoir()
 
 
-# Return cylinders on the two louvred jackets. Paired downcomers and
-# bolted yokes follow each rear corner, outside the terminal and vents.
+func _linkage(platen:Node3D,level:int)->void:
+	var links:=platen.get_node_or_null(^"PressLinks") as Links
+	if level<2:
+		if links:
+			links.set_notify_transform(false)
+			links.hide()
+		return
+	if not links:
+		links=Links.new()
+		links.name="PressLinks"
+		platen.add_child(links)
+	var bars:Array[Node3D]=[]
+	for side:String in ["Left","Right"]:
+		for key:String in ["CrownBar","ShoeBar"]:
+			fit(links,key,level,side+key,23.)
+			bars.append(links.get_node(NodePath(side+key)) as Node3D)
+	links.mount(platen,bars)
+
+
+func _bar(front:bool)->void:
+	var mid:=Vector3.RIGHT*(Links.LENGTH*.5)
+	var knee:=mid*2.
+	put("panel","dark",mid,Vector3(.54,.108,.043))
+	put("panel","amber" if front else "shell",mid,Vector3(.427,.084,.054))
+	for pin:Vector3 in [Vector3.ZERO,knee]:
+		rod(pin+Vector3.BACK*.027,pin+Vector3.FORWARD*.028,.133,"alloy")
+		if front or pin==Vector3.ZERO:
+			rod(pin+Vector3.FORWARD*.027,pin+Vector3.FORWARD*.036,.092,"dark")
+	if front:
+		# One axle spans both leaves. The rear leaf carries no second cap.
+		rod(knee+Vector3.BACK*.096,knee+Vector3.FORWARD*.04,.072,"copper")
+	finer(.024)
+	put("panel","dark",mid+Vector3.FORWARD*.028,Vector3(.266,.036,.009))
+	for pin:Vector3 in [Vector3.ZERO,knee]:
+		if not front and pin==knee:continue
+		bolt(pin+Vector3.FORWARD*.036,Vector3.FORWARD,.063)
+		for signum:float in SIDES:
+			var point:=pin.lerp(mid,.387)+Vector3(0,signum*.022,-.027)
+			bolt(point,Vector3.FORWARD,.017,"dark")
+
+
 func _hydraulics()->void:
+	# Crown clevises seat under the headstock, below its live strip.
+	for side:float in SIDES:
+		var pin:=Vector3(side*Links.TRACK,Links.CROWN_Y,-1.264+Links.REAR_Z)
+		put("panel","dark",pin+Vector3(0,.053,.111),Vector3(.174,.21,.161))
+		rod(pin+Vector3.BACK*.062,pin,.097,"copper")
+	# Return cylinders on the two louvred jackets. Paired downcomers and
+	# bolted yokes follow each rear corner, outside the terminal and vents.
 	for side:float in SIDES:
 		var x:=2.043*side
 		var head:=Vector3(x,4.104,.629)
@@ -96,10 +146,11 @@ func _hydraulics()->void:
 
 func _clamps()->void:
 	for side:float in SIDES:
-		var p:=Vector3(side*.664,.189,-.452)
+		var p:=Vector3(side*Links.TRACK,Links.SHOE_Y,-.452)
+		rod(p+Vector3.FORWARD*.077,Vector3(p.x,p.y,Links.FRONT_Z),.091,"copper")
 		put("panel","dark",p,Vector3(.282,.263,.102))
 		put("panel","amber",p+Vector3.FORWARD*.064,Vector3(.212,.142,.047))
-		for k:float in SIDES:bolt(p+Vector3(k*.057,0,-.081),Vector3.FORWARD,.066)
+		for k:float in SIDES:bolt(p+Vector3(k*.081,0,-.081),Vector3.FORWARD,.047)
 
 
 # The separator bowl stands clear of the cutter, the two discharge gates,

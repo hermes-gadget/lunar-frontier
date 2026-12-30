@@ -23,7 +23,11 @@ var controls:Inputs
 var audio:Audio
 var geo:=preload("res://scripts/frontier/geo/region.gd").new()
 var lighting:=Lighting.new()
+var _exterior:=preload("res://scripts/world/exterior_optics.gd").new()
+var _lock_air:=preload("res://scripts/frontier/hab/lock_atmosphere.gd").new()
+var _lens:=preload("res://scripts/world/field_lens.gd").new()
 var _optics:=preload("res://scripts/world/field_optics.gd").new()
+var _deck_contacts:=preload("res://scripts/frontier/hab/deck_contacts.gd").new()
 var traces:=preload("res://scripts/frontier/geo/contact.gd").new()
 var actor:=preload("res://scripts/actors/eva.gd").new()
 var camera:=Camera3D.new()
@@ -134,7 +138,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	geo.set_quality(quality)
 	add_child(geo)
 	add_child(lighting)
-	lighting.setup(geo.material,quality,geo.rock_material)
+	lighting.setup(geo.material,quality,geo.rock_material,camera)
 	hab.height_at=geo.height_at
 	hab.floor_at=geo.floor_at
 	hab.solid=geo.solid
@@ -160,6 +164,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 	actor.push_off.connect(func():audio.one("glove","Suit",-6.))
 	actor.rail_miss.connect(func():report("Conveyor crossing","Stand close and face straight across a low span. Press "+controls.hint("jump")+" to vault."))
 	add_child(camera)
+	add_child(_lens)
 	camera.near=.045
 	camera.far=21000.
 	camera.fov=fov
@@ -218,6 +223,7 @@ func begin(input:Inputs,mix:Audio,level:int,entry:int,code:int,creative:bool,fre
 		restore(save)
 		_clear_pads(works.sites.keys())
 	geo.follow(actor.position,camera.position)
+	_deck_contacts.clear()
 	hab_view.set_quality(quality)
 	hab_view.setup(hab,net,works.sites,geo)
 	net_view.setup(net,quality)
@@ -264,12 +270,17 @@ func apply_preferences(data:Dictionary,native:bool,level:int)->void:
 	if arrival:arrival.configure(particles)
 	geo.set_quality(data.relief,data.debris)
 	_optics.configure(lighting,data,native)
+	_optics.sync_contacts(self)
+	_lens.configure(camera,data)
+	_exterior.configure(data.get("exterior_reflections",false) and native)
 	port.set_quality(level)
 	lamp.shadow_enabled=data.lights>=2
+	_deck_contacts.clear()
 	hab_view.set_quality(level)
 	hab_view.set_lighting(data.lights)
 	net_view.setup(net,level)
 	net_view.set_lighting(data.lights)
+	net_view.set_particles(particles)
 	freight.terrain_assist=data.assist
 	hands.setup(camera,level)
 	lower.set_detail(level)
@@ -1168,7 +1179,7 @@ func input(event:InputEvent)->void:
 		elif key==KEY_DELETE:work.select("dismantle")
 
 func _update_sun()->void:
-	lighting.set_phase(fposmod(elapsed,SunCycle)/SunCycle)
+	lighting.set_phase(fposmod(elapsed,SunCycle)/SunCycle,elapsed/SunCycle)
 	geo.illuminate(lighting.direction)
 	net.sun_direction=lighting.direction
 	net.solar_position=solar_position
@@ -1407,6 +1418,11 @@ func _refresh_yard()->void:
 func _physics_process(dt:float)->void:
 	if not live:return
 	_optics.tick(self,dt)
+	_deck_contacts.tick(self,dt)
+	_exterior.tick(self,dt)
+	_lens.tick(self,dt)
+	_lock_air.update(self,dt)
+	traces.dressing(works,camera.position)
 	traces.update(dt,camera.transform,freight.rover)
 	if descent>0.:
 		_descend(dt)

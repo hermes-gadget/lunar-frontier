@@ -133,6 +133,56 @@ func _plants(survey:Survey)->void:
 	check(_view.stations.is_empty(),"Release streamed hardware")
 
 
+func _controller_feedback()->void:
+	var net:=Network.new()
+	var view:=View.new()
+	root.add_child(view)
+	net.add(1,"pump",Vector3.ZERO,0.)
+	net.add(2,"tank",Vector3.RIGHT*5.,.6)
+	net.add(3,"press",Vector3.LEFT*6.,0.)
+	var pump:Dictionary=net.machines[1]
+	pump.powered=true
+	var press:Dictionary=net.machines[3]
+	press.recipe="tube"
+	press.powered=true
+	press.running=true
+	press.progress=.31
+	net._pending=.4
+	view.setup(net,2)
+	view.refresh(Vector3.ZERO)
+	var a:MultiMeshInstance3D=view.stations[1].rig.bars
+	var b:MultiMeshInstance3D=view.stations[2].rig.bars
+	check(a.multimesh==b.multimesh and a.multimesh.instance_count==5,"Shared five-bar drawing")
+	check(a.visible and not b.visible,"Idle powered pump beside a dark tank")
+	net.machines[2].powered=true
+	for flag:String in ["enabled","commissioned","powered","tripped"]:
+		pump[flag]=flag=="tripped"
+		view.refresh(Vector3.ZERO)
+		check(not a.visible and b.visible,"Local power cut on "+flag)
+		pump[flag]=flag!="tripped"
+		view.refresh(Vector3.ZERO)
+		check(a.visible and b.visible,"Local recovery on "+flag)
+	var rig:View.Plant=view.stations[3].rig
+	# The 12 s tube recipe takes 48 s at quarter pace and 6 s at boost 3.
+	for drive:Array in [[25,0,48.],[100,3,6.],[100,0,12.]]:
+		press.pace=drive[0]
+		press.boost=drive[1]
+		view.refresh(Vector3.ZERO)
+		var fraction:float=.31+.4/drive[2]
+		var travel:float=rig.rest.Platen.y-rig.hinge.Platen.position.y
+		check(absf(travel-.479*smoothstep(.28,.435,fraction))<.0001,"Press travel at %s s"%drive[2])
+	press.running=false
+	pump.powered=false
+	view.setup(net,0)
+	view.refresh(Vector3.ZERO)
+	check(not a.visible and b.visible,"Preserve individual lights on Low")
+	var held:float=rig.hinge.Platen.position.y
+	net._pending=.49
+	view.refresh(Vector3.ZERO)
+	check(held==rig.hinge.Platen.position.y,"Stationary press ignores fractional time")
+	view.free()
+
+
 func _remote_power()->void:
 	var net:=Network.new()
 	var view:=View.new()
@@ -406,6 +456,7 @@ func _run()->void:
 	_plants(survey)
 	await process_frame
 	_remote_power()
+	_controller_feedback()
 	_work_lights()
 	_landing()
 	_belt()

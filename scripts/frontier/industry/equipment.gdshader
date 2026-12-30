@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/finish_light.gdshaderinc"
+#include "res://scripts/frontier/industry/field_wear.gdshaderinc"
 
 // Preserve the artist's metric UVs, pigments, relief and packed glTF map.
 // 0 vitreous ceramic, 1 powder coat, 2 machined alloy, 3 multilayer foil,
-// 4 elastomer, 5 PV antireflective coating. The distant batched drawing uses plant_surface instead.
+// 4 elastomer, 5 PV antireflective coating. 8 S6 trickle panel, 9 Iris thermal tile.
 uniform vec4 pigment : source_color;
 uniform sampler2D dye : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm : hint_default_white, filter_linear_mipmap_anisotropic;
@@ -13,6 +14,7 @@ uniform float relief = 0.;
 uniform vec2 base_rm;
 uniform int finish;
 uniform bool wheel;
+uniform bool rover;
 varying vec3 local_point;
 
 void vertex() {
@@ -75,7 +77,7 @@ void fragment() {
 		rm.x = mix(rm.x,.39,.25)+.12*seam;
 		rm.y = mix(rm.y,.79,.36)-.16*seam;
 		nscale *= 1.24;
-	} else if (finish == 5) {
+	} else if (finish == 5 || finish == 8) {
 		// Thin-film colour shift on the cell laminate. Preserve the
 		// existing bus bars, fingers and cell gaps from the wafer map.
 		float grazing = 1.-clamp(dot(NORMAL,VIEW),0.,1.);
@@ -83,6 +85,41 @@ void fragment() {
 		skin = .41;
 		spec = .36;
 		rm.x = .25+.083*grazing;
+		if (finish == 8) {
+			// S6 has solid blue glass below a raised metal grid. Align
+			// clipped cell corners and silver contact fingers to that grid.
+			vec2 pitch = vec2(.082,.088);
+			vec2 grid = (local_point.xz - vec2(0.,.207)) / pitch;
+			float px = sqrt(span2*.5);
+			float close = (1.-smoothstep(.006,.022,px))*smoothstep(2.920,2.923,local_point.y);
+			if (close > 0.) {
+				vec2 gap = (.5-abs(fract(grid+.5)-.5))*pitch;
+				float corner = 1.-smoothstep(.007,.009+px,gap.x+gap.y);
+				float tab = abs(fract(grid.x*8.)-.5)*.01025;
+				float silver = (1.-smoothstep(.00018,.00038+px,tab)) *
+					(1.-smoothstep(.00045,.0024,px))*(1.-corner);
+				float batch = foundry_hash(floor(grid+.5));
+				paint *= 1.+close*((batch-.5)*.29-.66*corner);
+				paint = mix(paint,vec3(.44),.28*silver*close);
+				rm.x += close*(.045*(batch-.5)+.11*corner);
+			}
+		}
+	} else if (finish == 9) {
+		// Five raised strips per plate on 80 mm centres. The fired dark
+		// surface dulls at the brazed shoulders next to each strip.
+		float px = sqrt(span2*.5);
+		float close = 1.-smoothstep(.006,.025,px);
+		rm = vec2(.43,.12);
+		spec = .34;
+		if (close > 0.) {
+			float z = local_point.z-.404;
+			float plate = floor(z/.465)+.5;
+			float across = abs(z-plate*.465);
+			float strip = abs(fract(across/.08+.5)-.5)*.08;
+			float shoulder = (1.-smoothstep(.020,.025+px,strip))*(1.-smoothstep(.18,.20,across));
+			paint *= 1.+close*(.12*sin(plate*2.3)-.42*shoulder);
+			rm.x += close*(.13*shoulder-.05);
+		}
 	} else {
 		rm = vec2(.72,.01);
 		spec = .26;
@@ -104,10 +141,30 @@ void fragment() {
 		// Dust collects between the grousers. Their outer working tips
 		// are constantly scoured back to the underlying alloy.
 		float deposits = smoothstep(.38,.55,radius) * (1.-smoothstep(.591,.623,radius));
-		float dust = deposits*(.26 + .25*wear);
+		float dust = deposits*(.045 + service_data.x*(.48 + .24*wear));
 		paint = mix(paint,OUTPUT_IS_SRGB ? vec3(.49,.48,.46) : vec3(.205,.196,.178),dust);
 		rm = mix(rm,vec2(.85,.01),dust);
 		brush *= .36;
+	}
+	if (service_data.x > 0.) {
+		// For a moving chassis w stores a fixed exposure height. A
+		// rotating wheel must never acquire a camera/world-space dirt line.
+		float height = rover ? service_data.w : (INV_VIEW_MATRIX * vec4(VERTEX,1.)).y - service_data.w;
+		float upward = wheel ? 0. : dot(NORMAL,VIEW_MATRIX[1].xyz);
+		float cut = finish==1 ? .94 : (finish==2 ? .66 : .0);
+		float scuff = 0.;
+		float detail = 1.-smoothstep(.001,.006,span2);
+		if (detail>0.) {
+			vec3 used = paint;
+			vec2 used_rm = rm;
+			scuff = detail*weather_finish(used,used_rm,local_point,height,upward,
+				edge,cavity,sqrt(span2*.5),cut,finish==5 || finish==8);
+			paint = mix(paint,used,detail);
+			rm = mix(rm,used_rm,detail);
+		}
+		brush *= 1.-scuff;
+		skin *= 1.-scuff;
+		nscale *= 1.-.4*scuff;
 	}
 	ALBEDO = clamp(paint,vec3(0.),vec3(1.));
 	NORMAL_MAP = grain_n;

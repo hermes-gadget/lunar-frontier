@@ -102,14 +102,21 @@ func _apply(tier:int, enabled:=true) -> void:
 		prefs.data.cabin_reflections=false
 		prefs.data.ridge_light=false
 		prefs.data.shadow=0
+	if prefs.native and w.actor.comfortable:
+		w.lighting.contacts.update_camera(w.camera,w.lighting.direction,.53)
 	prefs.world_effects(w)
+	if w.actor.comfortable and w.lighting.contacts.enabled:
+		verify(w.lighting.contacts._solar.w==0.,"Applying High indoors clears an earlier outdoor contact before physics")
 	w._optics.tick(w,5.)
 	var gain:=Lighting.CABIN_GAIN if prefs.data.adaptation and w.actor.comfortable else 1.
 	verify(is_equal_approx(w.lighting.env.tonemap_exposure,Lighting.BASE_EXPOSURE*.85*gain),
 		"Preserve manual exposure across graphics changes")
-	verify(w.lighting.sun.shadow_contact_shadows_allow==(prefs.native and prefs.data.contact and prefs.data.shadow>0),
-		"Only a shadow-casting Forward+ sun can enable contact shadows")
-	verify(not w.lighting.contacts.enabled,"No duplicate contact compositor")
+	verify(w.lighting.contacts.enabled==(prefs.native and prefs.data.contact and prefs.data.shadow>0),
+		"Only a shadow-casting Forward+ Sun can enable near contacts")
+	verify(not w.lighting.sun.shadow_contact_shadows_allow,"No full-range shadow bands on the polar slopes")
+	if prefs.native:
+		verify(w.camera.compositor and w.camera.compositor.compositor_effects.count(w.lighting.contacts)==1,
+			"One bounded contact pass on the pilot lens")
 	var ridge:DirectionalLight3D=w._optics._ridge._light
 	if verify(is_instance_valid(ridge),"Outdoor diffuse return"):
 		verify(ridge.visible==prefs.data.ridge_light and (ridge.light_energy>0.)==ridge.visible,
@@ -158,8 +165,26 @@ func _ownership() -> void:
 	_check_probe(0)
 	verify(not is_instance_valid(old),"Free the Hearth probe after exiting")
 	w._optics.tick(w,5.)
-	verify(is_equal_approx(w.lighting.env.tonemap_exposure,Lighting.BASE_EXPOSURE*.85),
-		"Keep the user's exposure after leaving the cabin")
+	var sunlit:bool=w.geo.sun_visible(w.camera.position,w.lighting.direction)
+	var outdoor:=1. if sunlit else Lighting.SHADE_GAIN
+	verify(is_equal_approx(w.lighting.env.tonemap_exposure,Lighting.BASE_EXPOSURE*.85*outdoor),
+		"Meter the actual ridge at the user's selected exposure after leaving the cabin")
+
+
+func _check_returns() -> void:
+	var optics:=preload("res://scripts/world/field_optics.gd").new()
+	var env:=Environment.new()
+	for flags in 16:
+		optics._screen_bounce=bool(flags&1)
+		optics._screen_reflection=bool(flags&2)
+		optics._bounce=bool(flags&4)
+		optics._mirror=bool(flags&8)
+		for active in [false,true,false]:
+			optics._returns(env,active)
+			verify(env.ssil_enabled==(optics._screen_bounce and not (active and optics._bounce)),
+				"Use one diffuse return and restore SSIL on fallback")
+			verify(env.ssr_enabled==(optics._screen_reflection and not (active and optics._mirror)),
+				"Use one reflection and restore SSR on fallback")
 
 
 func _chase_poses() -> void:
@@ -192,6 +217,7 @@ func _chase_poses() -> void:
 
 
 func exercise():
+	_check_returns()
 	await cold()
 	_chase_poses()
 	var fixture:=Route.new()

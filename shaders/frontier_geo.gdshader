@@ -18,6 +18,7 @@ uniform int surface_detail = 2;
 uniform float micro = 1.0;
 uniform float terrain_bias = .0014;
 uniform float albedo_level = 0.205;
+#include "res://shaders/frontier_scour.gdshaderinc"
 varying vec3 ground_pos;
 varying vec3 true_normal;
 void vertex() {
@@ -35,6 +36,11 @@ void vertex() {
 		VERTEX.y -= clamp(shift / max(abs(PROJECTION_MATRIX[0][0]),.001),.015,.78);
 	}
 	ground_pos = at;
+	ground_use = vec2(0.);
+	if (!IN_SHADOW_PASS && surface_detail>=2 && soil_count>0) {
+		float reach = 1.-smoothstep(15.,24.,distance(at,CAMERA_POSITION_WORLD));
+		if (reach>0.) ground_use = soil_occupancy(at,UV2.y)*reach;
+	}
 	strain = 0.;
 	if (!IN_SHADOW_PASS && UV2.x>.5 && UV2.y>.1 && cavern_count>0) {
 		for (int i=0; i<cavern_count; i++) {
@@ -160,28 +166,46 @@ vec4 scarp(vec3 p, vec3 base, vec3 mantle, vec3 clay, inout vec3 n,
 
 // Secondary impacts between the grains in the 4.8 m texture and
 // the metre survey samples. Shape the normal and the visible sky.
-// There is no camera-dependent displacement under a wheel or boot.
-vec4 hollow(vec2 p, float span, float footprint, float chips) {
+// Resolve one parallax step from the actual analytic profile (the packed
+// grain texture carries slopes and reflectance, not metric height).
+vec4 hollow(vec2 p, float span, float footprint, float chips, vec2 lean, out vec2 shift) {
+	shift = vec2(0.);
 	vec2 cell = floor(p);
 	vec3 h = fract(cell.xyx*vec3(.1031,.11369,.13787));
 	h += dot(h,h.yzx+31.73);
 	h = fract((h.xxy+h.yzz)*h.zyx);
 	float radius = .046+.141*h.z*h.z;
 	vec2 at = (fract(p)-.5-(h.xy-.5)*.384)/radius;
-	float stretch = 1.+.33*h.x;
-	at.y *= stretch;
+	if (dot(at,at)>2.25) return vec4(0.);
+	// Old impacts collect fines and lose part of their lip. Orient
+	// the eccentric basin in its own cell and transform the normal
+	// and the optical depth offset through the same pair of axes.
+	vec3 wear = fract(h.yzx*vec3(37.21,19.68,61.33));
+	vec2 az = wear.xy-.5;
+	az = dot(az,az)>.001 ? normalize(az) : vec2(1.,0.);
+	float stretch = 1.+.44*h.x;
+	mat2 ellipse = mat2(vec2(az.x,-az.y*stretch),vec2(az.y,az.x*stretch));
+	at = ellipse*at;
 	float r2 = dot(at,at);
 	if (r2>2.25) return vec4(0.);
-	float strength = .4+.6*fract(43.17*h.z);
+	float strength = (.4+.6*fract(43.17*h.z))*smoothstep(.03,.42,wear.z);
 	strength *= 1.-smoothstep(.075,.61,footprint/(radius*span));
+	float scuff = smoothstep(.13,.91,.31+.54*wear.z+.53*at.y+.32*at.x+.24*chips);
 	float r = sqrt(max(.002,r2))*(.97+.086*chips);
 	float core = max(0.,1.-r*r);
 	float lip = clamp((r-.96)*2.6,-1.,1.);
 	float crest = 1.-lip*lip;
-	// The derivative of a rounded basin with a raised ridge. Multiply
-	// by the inverse footprint stretch when projecting onto the soil.
-	vec2 slope = at*vec2(1.,stretch)*(.303*lip*crest/r-.53*core);
-	return vec4(slope,.114*crest*crest-.144*core,.31*core*core)*strength;
+	if (dot(lean,lean)>.000001) {
+		float metres = radius*span*strength*(.029*crest*crest*scuff - .132*core*core);
+		shift = lean*clamp(metres,-.009,.005);
+		at += ellipse*shift/(radius*span);
+		r = sqrt(max(.002,dot(at,at)))*(.97+.086*chips);
+		core = max(0.,1.-r*r);
+		lip = clamp((r-.96)*2.6,-1.,1.);
+		crest = 1.-lip*lip;
+	}
+	vec2 slope = (transpose(ellipse)*at)*(.303*lip*crest*scuff/r-.53*core);
+	return vec4(slope,.114*crest*crest*scuff-.144*core,.31*core*core)*strength;
 }
 
 void fragment() {
@@ -234,17 +258,56 @@ void fragment() {
 	vec2 bed = xz + (mantle.rg-.5)*.79;
 	vec2 du = dFdx(bed)*(1.+.56*grazing);
 	vec2 dv = dFdy(bed)*(1.+.56*grazing);
-	vec3 fines = textureGrad(grain,bed/4.8,du/4.8,dv/4.8).rgb;
 	vec3 chips = textureGrad(grain,turn*bed/14.3,turn*du/14.3,turn*dv/14.3).rgb;
+	vec3 track = vec3(0.);
+	if (traffic && base.y>.54) {
+		track = impression(xz,n,range_m);
+		// The pressure map is independent of the substrate. Crushed
+		// porous dust darkens more than exposed chips under the same load.
+		float fill = smoothstep(.35,.68,chips.b+.38*(clay.r-.52));
+		track.r *= mix(1.065,.73,fill);
+		track.g *= mix(.81,1.2,fill);
+	}
+	vec2 scar = vec2(0.);
+	if (bell_wash.w>0. && cut<1. && base.y>.72 && range_m<77.) {
+		float mask = (1.-cut)*(1.-smoothstep(52.,77.,range_m));
+		scar = jet_scour(ground_pos,chips.rb-.5,pixel,mask,n);
+	}
+	float apron = ground_use.x*smoothstep(.76,.95,base.y)*(.66+.34*chips.b);
+	float packed_bed = max(apron,scar.r);
+	vec4 impact = vec4(0.);
+	vec2 sample_bed = bed;
+	if (cut<1. && pixel<.55 && base.y>.7) {
+		float coverage = smoothstep(.7,.96,base.y)*(1.-cut)*(1.-track.b)*(1.-cliff.a)*(1.-packed_bed);
+		vec2 lean = vec2(0.);
+		if (surface_detail>=2 && pixel<.016 && range_m<6.5 && coverage>.001) {
+			vec3 eye = (CAMERA_POSITION_WORLD-ground_pos)/max(range_m,.01);
+			float cosine = dot(eye,base);
+			float strength = smoothstep(.14,.36,cosine)*(1.-smoothstep(.005,.016,pixel));
+			strength *= (1.-smoothstep(2.8,6.5,range_m))*coverage*clamp(micro,0.,1.);
+			lean = (eye-cosine*base).xz * strength/max(.64,cosine);
+		}
+		vec2 large_shift;
+		impact = hollow(turn*bed/2.71,2.71,pixel,clay.r+.37*(chips.b-.524),turn*lean,large_shift);
+		impact.xy = transpose(turn)*impact.xy;
+		sample_bed += transpose(turn)*large_shift;
+		if (surface_detail>=2) {
+			vec2 small_shift;
+			impact += hollow(sample_bed/1.05,1.05,pixel,chips.b,lean,small_shift);
+			sample_bed += small_shift;
+		}
+		impact *= coverage;
+	}
+	vec3 fines = textureGrad(grain,sample_bed/4.8,du/4.8,dv/4.8).rgb;
 	vec2 micro_n = fines.rg-.498;
 	float dust = fines.b-.524;
 	if (surface_detail >= 1) {
-		vec3 silt = textureGrad(grain,transpose(turn)*bed/2.87,
+		vec3 silt = textureGrad(grain,transpose(turn)*sample_bed/2.87,
 					transpose(turn)*du/2.87,transpose(turn)*dv/2.87).rgb;
 		micro_n = mix(micro_n,turn*(silt.rg-.498),wash*.77);
 		dust = mix(dust,silt.b-.524,wash*.77);
 	}
-	float fine_weight = (1.-smoothstep(.008,.107,pixel))*(1.-.43*grazing);
+	float fine_weight = (1.-smoothstep(.008,.107,pixel))*(1.-.38*grazing);
 	float chip_weight = (1.-smoothstep(.061,.68,pixel))*(1.-.32*grazing);
 	micro_n *= (.34+.18*plucked)*fine_weight;
 	micro_n += transpose(turn)*(chips.rg-.498)*(.16+.099*wash)*chip_weight;
@@ -263,25 +326,23 @@ void fragment() {
 		dust += (slab.b-.523)*1.07*plate;
 		pores = mix(1.,slab.a,plate);
 	}
-	vec3 track = vec3(0.);
-	if (traffic && base.y>.54) track = impression(xz,n,range_m);
 	// In ridge shade a broad return sees the powdered shoulders of a
 	// tread but little of the bottom. Preserve that difference even
 	// when the grazing Sun contributes nothing to the local normal.
 	float shade = sky_access*smoothstep(.34,.94,occultation);
-	micro_n *= 1.+.46*shade;
-	dust *= 1.+.52*shade;
-	if (cut<1. && pixel<.55 && base.y>.7) {
-		vec4 impact = hollow(turn*bed/2.71,2.71,pixel,clay.r+.37*(chips.b-.524));
-		impact.xy = transpose(turn)*impact.xy;
-		if (surface_detail >= 2) {
-			impact += hollow(bed/1.05,1.05,pixel,chips.b);
-		}
-		impact *= smoothstep(.7,.96,base.y)*(1.-cut)*(1.-track.b)*(1.-cliff.a);
-		micro_n += impact.xy;
-		dust += impact.z;
-		pores *= 1.-impact.w;
-	}
+	// Recover the chips in lit soil without sharpening subpixel grit.
+	// Keep the existing broad return in ridge shade and on a cut wall.
+	float chips_lit = (1.-shade)*(1.-exposed)*chip_weight;
+	micro_n *= 1.+.46*shade+.17*chips_lit;
+	dust *= 1.+.52*shade+.094*chips_lit;
+	micro_n += impact.xy;
+	dust += impact.z;
+	pores *= 1.-impact.w;
+	// Compacted fines and displaced dust alter the surface response,
+	// never the collision profile or the pressure map itself.
+	micro_n *= 1.-.46*packed_bed;
+	dust *= 1.-.33*packed_bed;
+	dust += .32*scar.y-.38*scar.x-.14*apron;
 	vec3 granules = tangent_slope(vec3(micro_n.x,0.,micro_n.y),base);
 	n += granules*micro*(1.-.66*track.b)*(1.-cliff.a*.94);
 	NORMAL = normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
@@ -296,18 +357,29 @@ void fragment() {
 
 	// Discontinuous mineral seams track world height around cuts, including
 	// the underside of roofs. Fade unresolved veins before they can sparkle.
-	float bed_plane = ground_pos.y*4.9+dot(xz,vec2(.38,.73))+clay.g*2.8+mantle.r;
-	float band = 1.-smoothstep(.025,.27,abs(sin(bed_plane)));
-	float crystal = exposed*band*smoothstep(.34,.72,clay.r)*(1.-smoothstep(.09,.78,fwidth(bed_plane)));
+	float bedding = ground_pos.y*4.9+dot(xz,vec2(.38,.73));
+	float slip = sin(dot(ground_pos,vec3(.71,.97,.58))+5.*clay.b);
+	float bed_plane = bedding+clay.g*2.8+mantle.r+sin(.41*bedding+clay.b*8.)*.52+slip*.82;
+	float band = 1.-smoothstep(.018,.26,abs(sin(bed_plane)));
+	// Cross-cutting fractures interrupt the host layer along the walls
+	// and through the ceiling. Avoid parallel stripes at every elevation.
+	float fault = sin(dot(ground_pos,vec3(.96,.71,-1.19))+clay.g*7.+mantle.r*3.);
+	float vein = smoothstep(.39,.81,clay.r+fault*.23+.73*(chips.b-.524)-.32*(1.-cavity));
+	float crystal = exposed*band*vein*(1.-smoothstep(.09,.78,fwidth(bed_plane)));
 	float flash = smoothstep(.625,.756,fines.b)*crystal*fine_weight;
 	soil *= mix(vec3(1.),vec3(.78,.76,.73),exposed);
 	soil += crystal*vec3(.073,.054,.038)+flash*vec3(.17,.22,.28);
+	// Stable lenses at surveyed ice and roofed cold traps. Restrict
+	// the film to broken pockets under the tread, with no emission.
+	float frost = ground_use.y*smoothstep(.64,.93,base.y)*(1.-.83*track.b);
+	frost *= smoothstep(.39,.71,.44*chips.b+.31*fines.b+.25*clay.r);
+	soil = mix(soil,vec3(.41,.495,.54),.54*frost);
 	// Retain displaced grains between adjacent tread bars. If the
 	// whole sole darkens equally the imprint vanishes in ridge shade.
 	float groove = smoothstep(.22,.86,track.r);
 	float land = max(0.,track.b-1.13*track.r);
-	soil *= 1.-.43*track.r-.12*groove+.19*land+.58*track.g
-				+shade*(.13*land+.38*track.g-.064*groove);
+	soil *= 1.-.43*track.r-.12*groove+.16*land+.46*track.g
+				+shade*(.091*land+.23*track.g-.064*groove);
 	ALBEDO = albedo_for_target(soil*mix(1.,.85,depth));
 	if (strain>.0002) {
 		EMISSION = albedo_for_target(afterlight(ground_pos,base,strain,breccia));
@@ -323,8 +395,8 @@ void fragment() {
 	AO *= 1.-shelter*(1.-cliff.a*.78)*(1.-.81*track.b);
 	return_access = AO*(1.-.29*groove);
 	ROUGHNESS = clamp(.965-.126*plucked+(chips.b-.524)*.36-.12*cliff.a
-					-.32*crystal-.19*flash-.125*track.b,.24,1.);
-	grain_specular = .125+.073*plucked+.24*crystal+.047*cliff.a+.054*track.b;
+					-.32*crystal-.19*flash-.125*track.b-.15*packed_bed-.54*frost,.24,1.);
+	grain_specular = .125+.073*plucked+.24*crystal+.047*cliff.a+.054*track.b+.086*packed_bed+.23*frost;
 	SPECULAR = grain_specular;
 	METALLIC = crystal*.24;
 }

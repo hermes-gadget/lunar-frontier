@@ -18,6 +18,8 @@ func exercise():
 	await wait(12)
 	_pack_review()
 	_transfer_review(depot)
+	_trip_review(depot)
+	_reserve_review()
 	finish()
 
 func _pick(key:String)->bool:
@@ -137,4 +139,58 @@ func _transfer_review(depot:int)->void:
 	if not _pick("stack/plate"):return
 	b.accept()
 	verify(w.pilot.cargo.plate==2 and w.freight.cargo.is_empty(),"Take from parked Kestrel")
+	b.close()
+
+func _trip_review(depot:int)->void:
+	var b=w.book
+	var f=w.freight
+	w.pilot.checklist={}
+	w.pilot.cargo={"cell":2,"silica":1}
+	f.cargo={"basalt":3,"silica":2}
+	w.net.machines[depot].stock={"wire":1}
+	b.open("vehicle",{"id":f.vehicle})
+	if not _pick("trip"):return
+	b.accept()
+	if not _pick("trip_item/wire"):return
+	verify(b.current().verb=="" and b.current().aux=="","The nearby depot is informational")
+	if not _pick("trip_item/cell"):return
+	b.accept()
+	verify(b.page=="transfer" and b.tab==1 and b.current().id=="stack/cell","Pack-only row opens Store on the reviewed cell")
+	b.back()
+	verify(b.current().id=="trip_item/cell" and w.pilot.cargo.cell==2,"Review preserves parent and stock")
+	if not _pick("trip_item/silica"):return
+	verify(b.current().verb=="Take" and b.current().aux=="Store","Both directions available")
+	b.secondary()
+	verify(b.tab==1 and b.current().id=="stack/silica","Store the matching material")
+	b.back()
+	b.accept()
+	verify(b.tab==0 and b.current().id=="stack/silica","Take the matching material")
+	b.back()
+	f.cargo.erase("silica")
+	b.accept()
+	verify(b.context.has("trip_cargo") and b.current().verb=="Store","A stale Take cannot become Store or select basalt")
+	b.accept()
+	if not verify(b.current().id=="stack/silica","New Store review"):return
+	b.manifest.control(b,"quick")
+	verify(f.cargo=={"basalt":3,"silica":1} and w.pilot.cargo=={"cell":2},"Quick move affects only the reviewed material")
+	b.close()
+
+func _reserve_review()->void:
+	var b=w.book
+	var p=w.pilot
+	p.emergency=true
+	p.reserve=p.capacity()-.5
+	w.career.era=2
+	b.open("inventory")
+	b.change_tab(1)
+	if not _pick("gas"):return
+	verify(b.current().get("disabled",false) and b.current().verb=="Tank full" and b.current().aux=="Tank upgrade","Disable release alone when no second fits")
+	p.reserve=p.capacity()-300.
+	b.accept()
+	verify(p.emergency and b.current().details.gain==300,"Closed action cannot spend after live breathing")
+	p.reserve+=22.5
+	b.accept()
+	verify(p.emergency and b.current().details.gain==277,"A refill changes the review before spending")
+	b.accept()
+	verify(not p.emergency and p.reserve==p.capacity(),"Fresh partial release fills once")
 	b.close()

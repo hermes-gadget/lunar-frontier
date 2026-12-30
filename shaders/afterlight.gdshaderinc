@@ -26,14 +26,19 @@ vec3 afterlight(vec3 p, vec3 normal, float field, sampler2D broken) {
 	float plate = textureLod(broken,tilt*.081,log2(max(16.,max(span.x,span.y)))).b;
 	float grit = texture(broken,vec2(p.z-.61*p.x,p.y+.34*p.x)*.267).b;
 	float step_fault = abs(fract(dot(p,vec3(.274,-.105,.196)))-.5);
-	float height = dot(p,vec3(.21,1.,.33)) + .68*step_fault
-				 + 1.13*(plate-.523) + .14*chip + .061*(grit-.523);
-	float layer = floor(height/1.64+.5);
+	// One folded bed can expose several dislocated lenses. Keep the
+	// faults in world space as the pilot moves along the tube.
+	float fold = sin(dot(p,vec3(.33,-.15,-.42))+3.1*(plate-.523));
+	float height = dot(p,vec3(.21,1.,.33)) + .68*step_fault + .51*fold
+				 + 1.03*(plate-.523) + .14*chip + .061*(grit-.523);
+	float layer = floor(height/1.76+.5);
 	// Irregular intervals and pinched ends. A small distance remains
 	// between the edge of each fault and the next change of index.
-	float offset = fract(.75488*layer+.27)-.5;
-	float d = height - 1.64*layer - .78*offset;
-	float footprint = max(.002,fwidth(height));
+	float offset = .5*sin(2.39996*layer+.41);
+	float axis = dot(p,vec3(-.83,.17,.57));
+	float shift = sin(axis+2.6*layer);
+	float d = height - 1.76*layer - .56*offset - .18*shift;
+	float footprint = max(.002,fwidth(height)+.18*fwidth(axis));
 
 	// A branch opens along the shear and pinches out in the next slab.
 	float crosscut = dot(p,vec3(.165,.076,-.293)) + .35*chip;
@@ -55,8 +60,9 @@ vec3 afterlight(vec3 p, vec3 normal, float field, sampler2D broken) {
 	// Keep dark gaps in the rock. Only quartz lenses and newly exposed
 	// fracture tips approach white, with the host mineral a deeper green.
 	float fibre = (.061+.57*richness+.42*joint)*core + (.045+.28*richness)*fork;
-	float pocket_end = smoothstep(-.82,.71,sin(dot(p,vec3(.65,-.13,-.48))+3.26*layer));
-	float radiance = field*(.77*stain+fibre+.69*splinters+.81*inclusions)*(.32+.79*pocket_end);
+	float pocket_end = smoothstep(-.56,.63,sin(dot(p,vec3(.65,-.13,-.48))+3.26*layer)
+						+ .54*shift+1.83*(plate-.523));
+	float radiance = field*(.77*stain+fibre+.76*splinters+.89*inclusions)*(.16+1.02*pocket_end);
 	vec3 tint = mix(vec3(.125,.84,.86),vec3(.76,1.,.91),
 					clamp(.14*richness+.71*inclusions+.51*joint,0.,1.));
 	return tint*min(radiance,1.65);

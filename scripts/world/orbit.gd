@@ -3,6 +3,7 @@ extends Node3D
 ## Put the camera and the ships near this node's origin. Local +Y is up.
 ## This node owns only the lunar surface. Lighting, sky and simulation stay outside.
 
+const Span := preload("res://scripts/world/polar_span.gd")
 const RADIUS := 1_737_400.0
 const TERRACE := Vector2(1370.,850.)
 const MORNING := Vector3(.9435,.1461,.2975)
@@ -52,6 +53,8 @@ static func read_charts() -> Dictionary:
 			push_error("Unable to filter lunar chart "+label)
 			return {}
 		images[label] = chart
+	for band:String in Span.SPANS:
+		images.merge(Span.read(band))
 	return images
 
 
@@ -70,6 +73,14 @@ func setup(quality: int = 2, field = null, prepared: Dictionary = {}) -> bool:
 					push_error("Missing prepared lunar chart "+key)
 					return false
 				_material.set_shader_parameter(key,ImageTexture.create_from_image(charts[key]))
+		var ready := true
+		for band:String in Span.SPANS:
+			if not Span.has_chart(band,charts):
+				ready=false
+				break
+		if ready:
+			for band:String in Span.SPANS:Span.bind_chart(band,charts,_material)
+		_material.set_shader_parameter("measured",ready)
 		_loaded = true
 	var survey:Texture2D=field.texture() if field!=null else null
 	# Expedition relief is 6145 samples at 1 m. The larger field uses a 4 m grid.

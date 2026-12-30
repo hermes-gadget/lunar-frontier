@@ -64,6 +64,20 @@ func _review(w:Base,b:Book)->void:
 	check(b.pick("stock_oxygen_liquid",true) and w.pilot.pin.site==5,"Mark a powered reservoir from the checklist")
 	check(b.pick("refill") and b.current().id=="load" and not port.in_flight(),"Go to the correct pad's controls")
 	check(b.pick("load") and port.manifests[7].loading and not port.manifests[1].loading,"Manual load only on selected pad")
+	var before:=port.snapshot()
+	var selected:Dictionary=port.Service.manifest(port,7)
+	var shared:Dictionary=port.Service.manifest(port,1)
+	check(selected.oxygen_liquid.shared==0 and shared.oxygen_liquid.shared==7 and "pad 007" in shared.oxygen_liquid.advice,
+		"Only an enabled competing loader counts, including before enabling this pad")
+	check(before==port.snapshot(),"Inspecting shared reservoirs cannot book cargo")
+	w.net.machines[5].powered=false
+	check(port.Service.manifest(port,1).oxygen_liquid.shared==0,"Offline reservoirs cannot be counted twice")
+	w.net.machines[5].powered=true
+	var position:Vector3=w.net.machines[5].pos
+	w.net.machines[5].pos=port.stations[1].pos+Vector3(-109.,0.,0.)
+	var exclusive:Dictionary=port.Service.manifest(port,1)
+	check(exclusive.oxygen_liquid.shared==0 and exclusive.hydrogen_liquid.shared==7,"Only stores in range of both pads are shared")
+	w.net.machines[5].pos=position
 	w.net.machines[2].powered=false
 	b.rebuild()
 	check(b.pick("launch") and b.current().id=="service/assembly_hall0" and not port.in_flight(),"Link live fault to the integration hall")
@@ -143,8 +157,22 @@ func _missions(w:Base,b:Book)->void:
 	w.districts=null
 	check(p.launch(1)=="","Third flight cleared")
 	w.elapsed+=106.
+	w.career.staff_ok=false
+	w.career.stable=0.
 	p.skip()
+	check(p.needs_watch_after_flight() and "crew watch" in w.message and "Service trials" not in w.message,
+		"An interrupted flight 03 watch leaves a delivery and one crew goal")
+	check("life support" in p.Desk.crew_advice(p),"Explain failed support before showing the timer")
+	w.career.staff_ok=true
+	w.career.stable=121.
+	for page:Dictionary in [{"id":1},{"id":1,"checklist":true},{"id":1,"turnaround":true}]:
+		b.open("port",page)
+		var row:int=b.rows.find_custom(func(r):return r.id=="crew")
+		check(row>=0 and "121 / 300 s" in b.rows[row].note and "free play" in b.rows[row].description,
+			"Every crew row shows remaining duty after delivery")
+	w.career.stable=300.
 	w.career.era=9
+	check(not p.needs_watch_after_flight() and "free play" not in p.Desk.crew_advice(p),"Clear recovery advice in free play")
 	check(p.flights==3 and p.Trials.earned(p.history).is_empty(),"Mars departure awards no optional trial")
 	var supply:Dictionary=w.net.machines[4].stock
 	w.net.deposit(4,"tanker",2)

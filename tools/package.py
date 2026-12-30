@@ -16,6 +16,11 @@ import tempfile
 import time
 import zipfile
 
+if __package__:
+    from . import compare_packs
+else:
+    import compare_packs
+
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = ROOT / "tools" / "lf"
 PRESETS = {
@@ -23,6 +28,7 @@ PRESETS = {
     "Windows": ("Windows Desktop", "LunarFrontier.exe"),
 }
 FATAL = re.compile(r"^(SCRIPT ERROR|SHADER ERROR|ERROR|FATAL):", re.MULTILINE)
+RAW_DATA = (".json", ".lfh")
 
 
 def git(*args):
@@ -45,7 +51,8 @@ def shared_payload(platform, contents):
     # Both presets use the same desktop resources. Only the launcher and
     # its OS-specific startup / save instructions differ.
     expected = {"LunarFrontier.pck", "ENGINE-NOTICES.txt", "run_benchmark.py",
-                "Guide/FRONTIER.md", "Guide/RECIPES.md", "Guide/BENCHMARK.md"}
+                "Guide/FRONTIER.md", "Guide/RECIPES.md", "Guide/BENCHMARK.md",
+                "Guide/sky-data.json"}
     missing = sorted(expected.difference(contents))
     if missing:
         raise SystemExit(f"{platform} package is missing {', '.join(missing)}")
@@ -116,13 +123,35 @@ def inventory(path):
                 source = source.with_suffix("")
                 if not source.is_file():
                     raise SystemExit(f"Orphaned import: {source}")
-            elif source.suffix not in {".gd", ".gdshader", ".gdshaderinc", ".res", ".tres", ".tscn", ".json", ".lfh"}:
+            elif source.suffix not in {".gd", ".gdshader", ".gdshaderinc", ".res", ".tres", ".tscn", *RAW_DATA}:
                 continue
             runtime.append("res://" + source.relative_to(ROOT).as_posix())
     if "res://scenes/main.tscn" not in runtime:
         raise SystemExit("Missing game scene in runtime inventory")
     path.write_text("\n".join(runtime) + "\n", encoding="utf-8")
     return len(runtime)
+
+
+def audit_data(file, resources):
+    """Compare the exported raw maps and tables with the files used for this build."""
+    # A valid JSON document or readable terrain header could be an older
+    # version on both platforms. Raw assets must match the checkout exactly.
+    _, directory = compare_packs.entries(file)
+    sources = {name.removeprefix("res://") for name in resources if name.endswith(RAW_DATA)}
+    packed = {name for name in directory if name.endswith(RAW_DATA)}
+    if sources != packed:
+        raise ValueError("Raw file set differs on " + ", ".join(sorted(sources ^ packed)))
+    size = 0
+    for path in sorted(sources):
+        entry = directory[path]
+        source = ROOT / path
+        if entry[1] == 0 or entry[1] != source.stat().st_size:
+            raise ValueError(f"Raw data length mismatch in {path}")
+        digest = hashlib.sha256(compare_packs.payload(file, entry, path)).hexdigest()
+        if digest != checksum(source):
+            raise ValueError(f"Raw data differs in {path}")
+        size += entry[1]
+    return len(sources), size
 
 
 def architecture(platform, path):
@@ -146,6 +175,12 @@ def audit(platform, folder, logs):
     pack = folder / "LunarFrontier.pck"
     paths = logs / "inventory.txt"
     total = inventory(paths)
+    try:
+        with pack.open("rb") as file:
+            count, size = audit_data(file, paths.read_text(encoding="utf-8").splitlines())
+    except (OSError, ValueError, struct.error) as exc:
+        raise SystemExit(f"{platform} raw data verification failed · {exc}") from exc
+    print(f"{platform}  {count} raw assets matched the checkout  {size:,} bytes", flush=True)
     output = engine(logs / f"audit-{platform}.log", "--main-pack", pack, "-s", ROOT / "tools/audit_release.gd",
                     "--", paths, folder / "ENGINE-NOTICES.txt")
     if f"Pack audit. Resources {total}  failures 0" not in output:
@@ -171,6 +206,7 @@ def export(platform, target, logs):
 def manuals(folder, platform, revision):
     guides = folder / "Guide"
     guides.mkdir()
+    shutil.copyfile(ROOT / "assets/orbit/manifest.json", guides / "sky-data.json")
     shutil.copyfile(ROOT / "tools/run_benchmark.py", folder / "run_benchmark.py")
     for name in ("FRONTIER", "RECIPES", "BENCHMARK"):
         src = ROOT / f"docs/{name}.md"
@@ -209,6 +245,10 @@ Escape backs out of a tool or pauses in the field. F5 makes a quick save.
 The clock keeps running in tools. A station refills your suit by hand at
 the valve. Supply Hearth with water, power and a charged bank for its two
 automatic tests. Death before proof ends the expedition across its slots.
+
+In the field, press F12 or open Pause and choose Photo mode. On a controller
+press Menu, then Y. Save a PNG with Enter or A. Look in the captures folder
+under local player data. Guide/sky-data.json credits the terrain and star data.
 
 Guide/FRONTIER.md covers controls, your first airlock, power, freight and flight.
 Guide/RECIPES.md lists batch sizes, power demand and production per minute.

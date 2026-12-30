@@ -157,8 +157,13 @@ func _hatch_look(id:int)->void:
 	if not verify(target.get("label","")=="Walk into the cabin","An open inner hatch names the cabin"):return
 	var old:Dictionary=w.focus
 	var pin:Dictionary=w.pilot.pin.duplicate(true)
-	var reading:={"id":"outside-rock","kind":"sample","item":"ore","pos":w.actor.position+Vector3.RIGHT*95.}
-	w.focus=reading.duplicate()
+	# The live scanner retires contacts missing from the geological survey.
+	# Follow a real remote sample through the crossing, including its ID.
+	var samples:Array=w.geo.nearest("ore",w.actor.position,16,"sample")
+	var remote:int=samples.find_custom(func(d):return w.actor.position.distance_to(d.pos)>25.)
+	if not verify(remote>=0,"Find a real sample beyond the contact outline"):return
+	var reading:Dictionary=samples[remote].duplicate(true)
+	w.focus=reading.duplicate(true)
 	var capture_text:bool=v.capturing
 	v.capturing=true
 	for side in [1.,-1.,0.]:

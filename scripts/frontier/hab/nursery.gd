@@ -42,7 +42,9 @@ func sample(galley,id:int,powered:bool)->void:
 		_variant=next
 		var mesh:=planter(stage,bed.crop)
 		for pot in _sprouts:pot.mesh=mesh
-	var status:="PICK" if fraction>=1. else "%02d%%"%floori(fraction*100.) if powered else "HOLD"
+	var status:="HOLD"
+	if fraction>=1.:status="PICK"
+	elif powered:status="DRY" if galley.dry.has(id) else "%02d%%"%floori(fraction*100.)
 	var text:String=galley.PLANTS[bed.crop].to_upper()+"   /   "+status
 	for plate in _plates:
 		if plate.text!=text:plate.text=text

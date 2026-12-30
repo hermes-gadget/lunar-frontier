@@ -93,9 +93,8 @@ func _init() -> void:
 
 
 func update_camera(camera:Camera3D,world_sun:Vector3,power:float) -> void:
-	var v:=camera.global_basis.inverse()*world_sun
 	_guard.lock()
-	_solar=Vector4(v.x,v.y,v.z,clampf(power,0.,.75))
+	_solar=Vector4(world_sun.x,world_sun.y,world_sun.z,clampf(power,0.,.75))
 	_clips=Vector2(camera.near,camera.far)
 	_guard.unlock()
 
@@ -142,9 +141,13 @@ func _render_callback(stage:int,data:RenderData) -> void:
 	if size.x<=2 or size.y<=2:return
 	if not _attempted:_prepare()
 	if not _pipeline.is_valid() or not _depth_sampler.is_valid():return
-	var projection:=data.get_render_scene_data().get_cam_projection()
+	# Resolve the Sun with the rendered basis after camera movement
+	# and interpolation, including a mirrored presentation viewport.
+	var scene:=data.get_render_scene_data()
+	var projection:=scene.get_cam_projection()
+	var light:=scene.get_cam_transform().basis.inverse()*Vector3(sun.x,sun.y,sun.z)
 	var constants:=PackedFloat32Array([
-		sun.x,sun.y,sun.z,sun.w,1./absf(projection.x.x),1./absf(projection.y.y),
+		light.x,light.y,light.z,sun.w,1./absf(projection.x.x),1./absf(projection.y.y),
 		range_m.x,range_m.y,float(size.x),float(size.y),1./size.x,1./size.y]).to_byte_array()
 	for view in buffers.get_view_count():
 		var color:=buffers.get_color_layer(view)

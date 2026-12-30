@@ -9,6 +9,7 @@ var _point:=Vector3.ZERO
 var _source:=Transform3D.IDENTITY
 var _draws:=0
 var _fallback:=false
+var _before:Image
 
 func exercise() -> void:
 	if not images:
@@ -30,6 +31,103 @@ func _project(pose:Transform3D) -> Vector2:
 	var p:=pose.inverse()*_point
 	var focal:=.5*root.size.y/tan(deg_to_rad(w.camera.fov)*.5)
 	return Vector2(root.size)*.5+Vector2(p.x,-p.y)*focal/(-p.z)
+
+
+func _pixel(ray:Vector3,centre:Vector2,focal:float)->Vector2:
+	return centre+Vector2(ray.x,-ray.y)*focal/(-ray.z)-Vector2(.5,.5)
+
+
+func _texel(input:Image,p:Vector2)->Color:
+	var x:=floori(p.x)
+	var y:=floori(p.y)
+	var a:=input.get_pixel(x,y).lerp(input.get_pixel(x+1,y),p.x-x)
+	var b:=input.get_pixel(x,y+1).lerp(input.get_pixel(x+1,y+1),p.x-x)
+	return a.lerp(b,p.y-y)
+
+
+func _distance(d:Color)->float:
+	return maxf(absf(d.r),maxf(absf(d.g),absf(d.b)))
+
+
+# A marker can be centred despite tearing in the outer lens. On this
+# yaw-only shot check the label, door frame and rail independently of the
+# flow buffer. Reproject from the halfway camera to each raw colour view.
+# Only count pixels on which both original views agree.
+func _edges(label:String,window:Image,scene:Image,previous:Transform3D)->void:
+	var size:=window.get_size()
+	var focal:=.5*size.y/tan(deg_to_rad(w.camera.fov)*.5)
+	var centre:=Vector2(size)*.5
+	var halfway:=previous.basis.slerp(_source.basis,.5)
+	var a:=previous.basis.inverse()*halfway
+	var b:=_source.basis.inverse()*halfway
+	var clear:=Rect2(Vector2(3.,3.),Vector2(size)-Vector2(6.,6.))
+	var step:=maxi(2,roundi(size.y/160.))
+	var solid:=0
+	var wrong:=0
+	for y in range(int(size.y*.31),int(size.y*.70),step):
+		for x in range(int(size.x*.644),int(size.x*.955),step):
+			var ray:=Vector3(x+.5-centre.x,centre.y-y-.5,-focal)
+			var pa:=_pixel(a*ray,centre,focal)
+			var pb:=_pixel(b*ray,centre,focal)
+			if not clear.has_point(pa) or not clear.has_point(pb):continue
+			var l:=_texel(_before,pa)
+			var r:=_texel(scene,pb)
+			if _distance(l-r)>.047:continue
+			solid+=1
+			if _distance(window.get_pixel(x,y)-l.lerp(r,.5))>.08:wrong+=1
+	print("RAIL ",label," errors ",wrong," of ",solid)
+	verify(solid>500 and wrong*100<solid,"Intact moving airlock rail "+label)
+	_borders(label,window,scene,a,b,focal)
+	_cuff(label,window,scene)
+
+
+# Above the header and below the offer only one exposure may see the
+# turning background. Check each fully covered texel, including corners.
+func _borders(label:String,window:Image,scene:Image,a:Basis,b:Basis,focal:float)->void:
+	var size:=window.get_size()
+	var centre:=Vector2(size)*.5
+	var clear:=Rect2(Vector2.ZERO,Vector2(size)-Vector2.ONE)
+	var rows:=maxi(1,floori(size.y*.015))
+	var solid:=0
+	var wrong:=0
+	for bottom in [false,true]:
+		for row in rows:
+			var y:=size.y-1-row if bottom else row
+			for x in range(int(.30*size.x) if bottom else 0,int(.70*size.x) if bottom else size.x):
+				var ray:=Vector3(x+.5-centre.x,centre.y-y-.5,-focal)
+				var pa:=_pixel(a*ray,centre,focal)
+				var pb:=_pixel(b*ray,centre,focal)
+				var left:=clear.has_point(pa)
+				var right:=clear.has_point(pb)
+				if not left and not right:continue
+				var expected:=_texel(_before,pa) if left else _texel(scene,pb)
+				if left and right:
+					var other:=_texel(scene,pb)
+					if _distance(expected-other)>.047:continue
+					expected=expected.lerp(other,.5)
+				solid+=1
+				if _distance(window.get_pixel(x,y)-expected)>.08:wrong+=1
+	print("BORDERS ",label," errors ",wrong," of ",solid)
+	verify(solid>500 and wrong*50<solid,"Turning frame edges "+label)
+
+
+# The glove is close enough to turn with the pilot. Do not compare it
+# with the turning background, or assume a fixed animation sample.
+func _cuff(label:String,window:Image,scene:Image)->void:
+	var size:=window.get_size()
+	var wrong:=0
+	var solid:=0
+	for x in range(ceili(size.x*.847),size.x):
+		var edge:=size.y*(454.+(x*960./size.x-812.)*.42)/540.
+		for y in range(ceili(edge),size.y):
+			var a:=_before.get_pixel(x,y)
+			var b:=scene.get_pixel(x,y)
+			if _distance(a-b)>.047:continue
+			solid+=1
+			if _distance(window.get_pixel(x,y)-a.lerp(b,.5))>.08:wrong+=1
+	print("CUFF ",label," errors ",wrong," of ",solid)
+	verify(solid>500 and wrong*50<solid,"Intact turning glove "+label)
+
 
 func _pin_pixel() -> Vector2:
 	# _markers reserves the existing instrument windows, then draws the
@@ -110,6 +208,8 @@ func _sample(label:String,degrees:float,active:bool) -> void:
 		var fresh:bool=view.scene_draws==_draws+1
 		verify(fresh==(mid or cut),"Alternating sources except on cut "+label)
 		if cut:verify(not mid and _source.is_equal_approx(live),"Cut displays the live lens immediately")
+		if mid and _before:_edges(label,image,scene,previous)
+		_before=scene
 		if not fresh:verify(previous.is_equal_approx(_source),"Held scene keeps its own lens")
 		_draws=view.scene_draws
 		expected=_project(previous.interpolate_with(_source,.5) if mid else _source)

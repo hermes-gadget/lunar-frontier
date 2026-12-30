@@ -370,6 +370,8 @@ func _physics_process(delta: float) -> void:
 	if art == null or freeze:
 		return
 	_sync_art()
+	if grounded_wheels > 0 and speed_mps > .044:
+		art.travel(speed_mps * delta)
 	var stowing:=jacked and jack_stroke!=JACK_LIFT
 	var settled := grounded_wheels >= 4 and not stowing and linear_velocity.length() < 0.044 \
 			and angular_velocity.length() < 0.03 and (_keel_rest==0. or high_centered)

@@ -10,6 +10,13 @@ uniform sampler2D highlands_height : filter_linear, repeat_disable;
 uniform sampler2D uplands_height : filter_linear, repeat_disable;
 uniform sampler2D terrace_height : filter_linear, repeat_disable;
 uniform sampler2D polar : filter_linear, repeat_disable;
+// The distant ground uses gridded laser altimetry. Keep the local
+// settlement and its crater neighbourhood on the authored height field.
+uniform sampler2D polar_range_height : filter_linear, repeat_disable;
+uniform sampler2D polar_range : filter_linear_mipmap, repeat_disable;
+uniform sampler2D polar_cap_height : filter_linear, repeat_disable;
+uniform sampler2D polar_cap : filter_linear_mipmap, repeat_disable;
+uniform bool measured = false;
 uniform bool live_region = false;
 uniform float survey_radius = 3072.;
 uniform float survey_span = 6145.;
@@ -40,6 +47,33 @@ float boundary(vec2 p) {
 	return a*(1.+.2*b*b*b);
 }
 
+float measured_weight(float d) {
+	if (!measured) return 0.;
+	return smoothstep(12200.,36000.,d)*(1.-smoothstep(790000.,915000.,d));
+}
+
+float lola_height(vec2 p, float d) {
+	float h = 0.;
+	if (d < 100000.) h = textureLod(polar_range_height,.5+p/204800.,0.).r;
+	if (d > 66000.) {
+		float outer = textureLod(polar_cap_height,.5+p/1843200.,0.).r;
+		h = mix(h,outer,smoothstep(66000.,100000.,d));
+	}
+	return h;
+}
+
+// Slopes were computed after projection, on exactly the same grid as
+// the height that displaces the vertices and shadows the crater floors.
+vec2 lola_slope(vec2 p, float d, float lod) {
+	vec2 encoded = vec2(0.);
+	if (d < 100000.) encoded = textureLod(polar_range,.5+p/204800.,max(0.,lod-8.64386)).rg;
+	if (d > 66000.) {
+		vec2 outer = textureLod(polar_cap,.5+p/1843200.,max(0.,lod-10.22882)).rg;
+		encoded = mix(encoded,outer,smoothstep(66000.,100000.,d));
+	}
+	return (encoded*255.-128.)/160.;
+}
+
 vec4 decode_survey(vec4 encoded) {
 	return vec4((encoded.rg - vec2(128.0/255.0))*1.52,encoded.b*(255.0/155.0),encoded.a);
 }
@@ -63,6 +97,14 @@ vec4 survey(vec2 p, float lod, float d) {
 		vec4 pad = decode_survey(textureLod(terrace,.5+p/24576.,max(lod-4.,0.)));
 		sample_m = mix(pad,sample_m,smoothstep(7650.,12200.,d));
 	}
+	float weight = measured_weight(d);
+	if (weight > 0.) {
+		vec2 grade = lola_slope(p,d,lod);
+		sample_m.xy = mix(sample_m.xy,grade,weight);
+		// Reflectance and sub-grid ejecta are still artist-authored.
+		sample_m.z = mix(sample_m.z,1.,.46*weight);
+		sample_m.w = mix(sample_m.w,.79,.75*weight);
+	}
 	return sample_m;
 }
 
@@ -80,6 +122,8 @@ float local_height(vec2 p) {
 // a distant shadow uses the same receiver elevation as the blocker sample.
 float mountain(vec2 p) {
 	float d = boundary(p);
+	float weight = measured_weight(d);
+	if (weight>=1.) return lola_height(p,d);
 	float h = 0.;
 	if (d > 86000.) {
 		vec2 uv = 1.-abs(mod(.5+p/2359296.,2.)-1.);
@@ -93,6 +137,7 @@ float mountain(vec2 p) {
 		float pad = textureLod(terrace_height,.5+p/24576.,0.).r;
 		h = mix(pad,h,smoothstep(7650.,12200.,d));
 	}
+	if (weight>0.) h = mix(h,lola_height(p,d),weight);
 	d = square_distance(p);
 	if (live_region && height_m < 7500. && d < survey_radius) {
 		h = mix(h,local_height(p),polar_weight(d));
@@ -174,6 +219,7 @@ void fragment() {
 	float near_edge = smoothstep(7650.,12200.,d);
 	float wide_edge = smoothstep(86000.,146000.,d);
 	float cell = mix(mix(16.,144.,near_edge),768.,wide_edge);
+	cell = mix(cell,mix(400.,1200.,smoothstep(66000.,100000.,d)),measured_weight(d));
 	d = square_distance(p);
 	if (live_region && height_m < 7500. && d < survey_radius) {
 		float span = clamp(.73*footprint,1.25,13.);

@@ -36,7 +36,41 @@ static func trip(b)->void:
 		if key=="cell":body+="\nEach pack cell adds %.2f kWh when fitted."%f.CELL_KWH
 		var place:=""
 		if not n:place="Off board" if pack and depot else "Pack only" if pack else "Depot only"
-		b.row("trip_item/"+key,w.item(key),note,body,"Transfer" if not f.driving and n+pack>0 else "","",place)
+		var take:bool=not f.driving and n>0
+		var store:bool=not f.driving and pack>0
+		b.row("trip_item/"+key,w.item(key),note,body,"Take" if take else "Store" if store else "",
+			"Store" if take and store else "",place,b.TEXT,{"vehicle":f.vehicle,"take":take,"store":store})
+
+# The trip is a review. Opening a stack never commits a transfer or falls
+# through to a different material when one end has emptied.
+static func transfer(b,k:String,aux:bool)->void:
+	var w=b.w
+	var id:int=b.subject()
+	if w.freight.driving:return
+	if not id or id!=w.freight.vehicle or not w.ops.within_reach(id):
+		b.tip("Move closer to the parked Kestrel")
+		return
+	if k=="trip_deck":
+		if not aux:b.child("transfer",{"id":id})
+		return
+	var row:Dictionary=b.current()
+	if not k.begins_with("trip_item/") or row.get("id","")!=k:return
+	var key:=k.trim_prefix("trip_item/")
+	var quote:Dictionary=row.details
+	var take:bool=quote.take and not aux
+	if quote.vehicle!=id or (not take and not quote.store) or w.ops.stock(id if take else 1).get(key,0)<=0:
+		b.tip("Cargo changed   ·   Review the load")
+		return
+	b.child("transfer",{"id":id})
+	if b.page!="transfer" or b.subject()!=id:return
+	if not take:b.change_tab(1-b.tab)
+	for i in b.rows.size():
+		if b.rows[i].id=="stack/"+key:
+			b.choose(i)
+			b._reveal()
+			return
+	b.back()
+	b.tip("Cargo changed   ·   Review the load")
 
 static func inspect(b)->void:
 	var f=b.w.freight

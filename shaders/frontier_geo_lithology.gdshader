@@ -37,8 +37,11 @@ void fragment() {
 	vec3 grit=texture(grain,vec2(ws.x+.46*ws.y,ws.z-.73*ws.y)*1.41).rgb;
 	vec3 debris=texture(ejecta,vec2(ws.x-.34*ws.y,ws.z+.78*ws.y)*.74).rgb;
 	float m=floor(UV.x*10.+.5);
-	float ice=float(m==3. || m==4.);
-	float crystal=float(m==5.);
+	// Prism tips share the frost phase with the ice shelves. Only
+	// Resonance has this much blue over red in the survey tint.
+	float cap=float(m==4. && seam.b-seam.r>.65);
+	float ice=float(m==3. || m==4.)-cap;
+	float crystal=float(m==5.)+cap;
 	float fused=float(m==6.);
 	float glass=float(m==7.);
 	float ore=float(m==2.);
@@ -55,16 +58,20 @@ void fragment() {
 	float cleavage=smoothstep(.091,.276,length(planes)+length(facets)*.47);
 	float grain_stain=smoothstep(.39,.624,split.x+.42*(scale.x-.5)+.24*(debris.g-.5));
 	float weather=clamp(.88+.14*flecks+.23*grain_stain,0.,1.24);
-	vec3 stone=COLOR.rgb;
+	// Match the baked frost pigment to quartz, preserving vertex shade.
+	vec3 stone=COLOR.rgb*mix(vec3(1.),vec3(.077,.672,.754),cap);
 	stone*=mix(vec3(1.),seam.rgb,ore);
 	stone=mix(stone,vec3(.118,.113,.109),(.38*ore+.34*glass)*(1.-grain_stain));
 	stone=mix(stone,vec3(.079,.093,.113),ice*(.34*(1.-grain_stain)+.17*dust));
 	// A shared profile can wear down into the rock instead of cutting off
 	// abruptly at every triangle. UV.y is symmetric about .5 for GLTF.
 	float contact=abs(UV.y-.5)*2.222;
-	float recession=smoothstep(.26,.73,contact+.44*(grain_stain-.5)+.21*(scale.x-.5));
+	// Expose pockets of matrix where a broken contact crosses a hollow.
+	float fracture_bias=.78*(debris.r-.52)+.70*(split.y-.93)+.33*(grain_stain-.79);
+	float recession=smoothstep(.26,.73,contact+.44*(grain_stain-.5)+.21*(scale.x-.5)+ore*fracture_bias);
 	vec3 host=vec3(.103,.099,.093)*(.79+.51*grain_stain);
 	stone=mix(stone,host,(ore+glass+.79*ice)*(1.-recession));
+	ore*=recession;
 	float bank=float(m==0. || m==1. || m==8.);
 	stone=mix(stone,seam.rgb*(.48+.44*grain_stain),bank*recession*.84);
 	stone=mix(stone,stone*vec3(.69,.72,.80)+vec3(.065,.069,.071),.36*flecks);
@@ -72,9 +79,7 @@ void fragment() {
 	vec3 rind=vec3(.55,.747,.85);
 	float polish=(ice*recession+.34*crystal)*(.17*band+.26*cleavage+.083*flecks+.43*edge);
 	stone=mix(stone,rind,min(.54,polish));
-	// The pale caps on the blue prisms use the frost material as well.
-	// Keep the blue absorption through both layers, even in full sunlight.
-	stone*=mix(vec3(1.),vec3(.51,.67,.85),float(m==4.));
+	stone*=mix(vec3(1.),vec3(.51,.67,.85),float(m==4.)-cap);
 	// A sloping inclusion inside the twinned prisms. Keep its millimetre
 	// cleavage line attached to the specimen and filter it at distance.
 	float sheet=dot(local,vec3(.61,.70,-.37))-.42+.09*(split.x-.52)+.017*(scale.x-.52);
@@ -85,13 +90,20 @@ void fragment() {
 		vec3 core=mix(vec3(.23,.26,.47),vec3(.73,.82,.97),min(1.,clear));
 		float haze=smoothstep(-.115,.0,sheet)*(1.-smoothstep(.0,.029,sheet));
 		stone*=core*(1.-.49*haze);
+		// Leave clear blue windows between frost patches on broken tips.
+		float frost=cap*smoothstep(.55,.94,debris.r+.24*grain_stain+.17*n.y);
+		stone=mix(stone,rind,.36*frost);
 		stone=mix(stone,rind,glint*(.18+.31*grain_stain+.21*edge));
 	}
 	// Intersecting sheets of metal pass through the broken fusion crust.
 	float weld=dot(local,vec3(.478,1.29,.342))+.48*(split.x-.5)+.20*(scale.x-.5);
 	float trace=abs(fract(weld*2.14)-.5);
-	float joint=crust*(1.-smoothstep(.059,.158,trace))*(.38+.62*grain_stain);
-	joint*=1.-smoothstep(.04,.21,fwidth(weld));
+	float vein=(1.-smoothstep(.059,.158,trace))*(.38+.62*grain_stain);
+	vein*=1.-smoothstep(.04,.21,fwidth(weld));
+	// The same fault exposes a fresh vein in the ore. Darken the
+	// fractured faces between grains without tinting the surrounding rock.
+	stone*=1.+ore*(.38*vein-.13*(1.-grain_stain)-.38*(1.-split.y)-.23*(1.-scale.y));
+	float joint=crust*vein;
 	stone=mix(stone,vec3(.863,.383,.086),joint);
 	fused+=joint;
 	stone*=mix(1.,weather,clamp(ore+ice+fused+glass,0.,1.));
@@ -109,7 +121,7 @@ void fragment() {
 	return_access=AO;
 	// Narrow specular flashes survive only on exposed crystal facets and
 	// metallic flecks. Packed powder dulls them without obscuring the ore.
-	float metal_face=grain_stain*(1.-overburden);
+	float metal_face=(grain_stain+.46*ore*vein)*(1.-overburden);
 	ROUGHNESS=clamp(.857-.50*ice-.61*crystal-.43*fused-.47*glass-.27*ore
 					+.21*overburden+.43*(scale.x-.523)-.15*(fused+ore)*metal_face+.13*crystal*glint,.22,.97);
 	METALLIC=(.35*fused+.21*ore)*(.75+.69*metal_face);

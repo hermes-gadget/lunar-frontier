@@ -4,7 +4,7 @@ extends RefCounted
 const HARD:=preload("res://scripts/frontier/industry/equipment.gdshader")
 const FABRIC:=preload("res://scripts/frontier/industry/textile.gdshader")
 const STOCK:=preload("res://scripts/frontier/industry/rolled_stock.gdshader")
-enum { CERAMIC, PAINT, METAL, FOIL, ELASTOMER, WAFER, CLOTH, GRIP }
+enum { CERAMIC, PAINT, METAL, FOIL, ELASTOMER, WAFER, CLOTH, GRIP, TRICKLE, RADIATOR }
 const FINISHES:={
 	"LFI_linen":CERAMIC,"LFI_shell":CERAMIC,"LFI_ceramic":CERAMIC,"LFI_chamotte":CERAMIC,
 	"LFI_slate":PAINT,"LFI_graphite":PAINT,"LFI_blue":PAINT,"LFI_bay":PAINT,
@@ -20,7 +20,7 @@ const FINISHES:={
 	"K6_Porcelain":CERAMIC,"K6_Bone":CERAMIC,"K6_Ceramic":CERAMIC,
 	"K6_Graphite":PAINT,"K6_Amber":PAINT,"K6_Red":PAINT,"K6_Seal":ELASTOMER,
 	"K6_Gunmetal":METAL,"K6_Titanium":METAL,"K6_Nickel":METAL,"K6_Copper":METAL,
-	"K6_Ceramet":METAL,"K6_SpringMesh":METAL,"K6_MLI":FOIL,"K6_Solar":WAFER,
+	"K6_Ceramet":METAL,"K6_SpringMesh":METAL,"K6_MLI":FOIL,"K6_Solar":TRICKLE,
 	"LF_Suit_Shell":CERAMIC,"LF_Suit_Ceramic":CERAMIC,"LF_Suit_Guard":PAINT,
 	"LF_Suit_RolePaint":PAINT,"LF_Suit_Nickel":METAL,"LF_Suit_Copper":METAL,
 	"LF_Suit_Metal":METAL,"LF_Suit_Oxide":METAL,"LF_Echo_Bronze":METAL,
@@ -56,6 +56,7 @@ static func _finish(source:StandardMaterial3D,kind:int,wheel:bool)->ShaderMateri
 		mat.set_shader_parameter("base_rm",Vector2(source.roughness,source.metallic))
 		mat.set_shader_parameter("finish",kind)
 		mat.set_shader_parameter("wheel",wheel)
+		mat.set_shader_parameter("rover",source.resource_name.begins_with("K6_"))
 	_materials[key]=weakref(mat)
 	return mat
 
@@ -74,6 +75,9 @@ static func dress(part:MeshInstance3D,level:int)->void:
 		if not source or source.vertex_color_use_as_albedo or source.cull_mode!=BaseMaterial3D.CULL_BACK:continue
 		if source.emission_enabled or source.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED:continue
 		var kind:int=FINISHES.get(source.resource_name,-1)
+		# The same cold finish is also used on the optical head. Only
+		# the near Footplate has the bank of sixteen heat-rejection tiles.
+		if part.name==&"Footplate" and source.resource_name=="LF_Iris_cold":kind=RADIATOR
 		if kind>=0:part.set_surface_override_material(index,_finish(source,kind,wheel))
 
 
@@ -104,6 +108,35 @@ static func apply(rig:Node3D,level:int)->void:
 	var close_up:=level>=2
 	if rig.get_meta(&"machined_surfaces",false)==close_up:return
 	rig.set_meta(&"machined_surfaces",close_up)
+	var installed:=rig.has_meta(&"piece_id")
+	var receivers:Array[GeometryInstance3D]=[]
 	for part in rig.find_children("*","GeometryInstance3D",true,false):
 		if part is MeshInstance3D:dress(part,level)
 		elif part is MultiMeshInstance3D:_stock(part,level)
+		if not installed or not close_up:continue
+		if part.material_override is ShaderMaterial and part.material_override.shader==STOCK:
+			receivers.append(part)
+		elif part is MeshInstance3D and part.mesh:
+			for i in part.mesh.get_surface_count():
+				var finish:=part.get_surface_override_material(i) as ShaderMaterial
+				if finish and finish.shader==HARD:
+					receivers.append(part)
+					break
+	if installed:
+		rig.set_meta(&"wear_receivers",receivers)
+		rig.set_meta(&"wear_step",-1)
+
+
+# The network accumulates shaft seconds only while actually operating,
+# including served solar generation. No wall clock or new saved counters.
+static func weather(rig:Node3D,m:Dictionary)->void:
+	if not rig.has_meta(&"wear_receivers"):return
+	var time:float=m.shaft
+	var abrasive:bool=m.kind in ["bore","digger","roadheader"]
+	var step:=roundi(64.*time/(time+(360. if abrasive else 900.)))
+	if rig.get_meta(&"wear_step",-1)==step:return
+	rig.set_meta(&"wear_step",step)
+	var use:=step/64.
+	var data:=Vector4(use*(1. if abrasive else .72),use,(m.id%97)*.329,m.pos.y)
+	for part:GeometryInstance3D in rig.get_meta(&"wear_receivers"):
+		if is_instance_valid(part):part.set_instance_shader_parameter(&"service_data",data)

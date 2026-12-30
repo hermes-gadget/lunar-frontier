@@ -42,6 +42,7 @@ var _game_script: Script
 var _since_save := 0.
 var _milestone := false
 var _counter := Label.new()
+var photo := preload("res://scripts/world/photo_mode.gd").new()
 var _confirm_quick := 0.
 var _focus_guard := 0
 var _landing_notified := false
@@ -57,13 +58,14 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	Input.joy_connection_changed.connect(controls.pad_connection)
 	add_child(audio)
+	add_child(photo)
 	var requested:=""
 	for arg:String in OS.get_cmdline_user_args():
 		if arg.begins_with("--benchmark="):requested=arg.trim_prefix("--benchmark=").to_lower()
 	if not requested.is_empty():
-		var level:=Options.TIERS.find(requested.capitalize())
-		if level<0:
-			printerr("Choose --benchmark=low, medium, high or ultra.")
+		var level:=Options.NAMES.find(requested.capitalize())
+		if level not in Options.PRESETS:
+			printerr("Choose --benchmark=low, medium, high, ultra or cinematic.")
 			get_tree().quit(2)
 			return
 		benchmark=load("res://scripts/profiling/traverse.gd").new()
@@ -125,6 +127,7 @@ func _title() -> void:
 
 
 func _release_world() -> void:
+	photo.close()
 	_paused_field=null
 	if is_instance_valid(world):
 		if not _fixed_region():world.survival.checkpoint()
@@ -148,6 +151,10 @@ func _pointer(show: bool) -> void:
 func _front_command(command: String, argument: String) -> void:
 	match command:
 		"resume": _resume()
+		"photo":
+			if world and menu.allow_photo and menu.page=="pause" and not _fixed_region():
+				_confirm_quick=0.
+				photo.open_from_pause(world,audio,_counter,menu)
 		"settings":
 			menu.visible=false
 			settings.open(options,controls,audio)
@@ -239,6 +246,8 @@ func _start(mode: String, state: Dictionary = {}) -> void:
 	if _fixed_region():world.begin(terrain,controls,audio,options.quality(),sandbox,unlimited)
 	else:world.begin(controls,audio,options.quality(),menu.district,menu.world_seed,sandbox,unlimited,state)
 	options.world_effects(world,true)
+	if mode=="restore" and not _fixed_region():
+		world.traces.maps.restore_recent(state.get("visual_pressure"))
 	world.screen_requested.connect(_screen)
 	world.pointer_requested.connect(_pointer)
 	world.milestone.connect(_milestone_event)
@@ -262,7 +271,16 @@ func _save(slot: String, quiet := false) -> bool:
 		if world.survival._terminal:return false
 		world.survival.checkpoint()
 	var state: Dictionary = world.snapshot()
-	if not archive.save(slot,state,world.sector(),world.visor.order):
+	if not _fixed_region():
+		world.traces.sync_ground()
+		var marks:PackedFloat32Array=world.traces.maps.recent()
+		if not marks.is_empty():state["visual_pressure"]=marks
+	var saved:=archive.save(slot,state,world.sector(),world.visor.order)
+	if not saved and state.has("visual_pressure") and archive.error=="The colony exceeds the supported save size.":
+		# Optional artwork must never cost the player a full colony slot.
+		state.erase("visual_pressure")
+		saved=archive.save(slot,state,world.sector(),world.visor.order)
+	if not saved:
 		if not menu.visible: world.report("Save failed",archive.error)
 		return false
 	_since_save=0.
@@ -283,10 +301,18 @@ func _milestone_event(id: String) -> void:
 
 func _process(dt: float) -> void:
 	if shutting_down: return
+	var sampling:bool=world!=null and not loading and not benchmark and not get_tree().paused \
+		and not world.port.in_flight() and not get_window().disable_3d
+	if sampling:options.track_rendering(get_window(),dt)
 	if _counter.visible:
-		_counter.text = "%d fps  ·  %.1f ms  ·  %.1f MiB VRAM" % [
-			Engine.get_frames_per_second(),Performance.get_monitor(Performance.TIME_PROCESS)*1000.,
-			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.]
+		var cpu:=options.budget.cpu_ms if sampling else 0.
+		var gpu:=options.budget.gpu_ms if sampling else 0.
+		var cpu_text:="%.1f ms"%cpu if is_finite(cpu) and cpu>0. else "—"
+		var gpu_text:="%.1f ms"%gpu if is_finite(gpu) and gpu>0. else "—"
+		_counter.text = "%d fps  ·  Window CPU %s  ·  GPU %s  ·  %d MiB  ·  %d%%" % [
+			Engine.get_frames_per_second(),cpu_text,gpu_text,
+			roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.),
+			roundi(get_window().scaling_3d_scale*100.)]
 	if benchmark or not world or loading or get_tree().paused: return
 	_confirm_quick=maxf(0.,_confirm_quick-dt)
 	if (world.flight if _fixed_region() else world.port.in_flight()):return
@@ -310,6 +336,7 @@ func _incident(report:Dictionary)->void:
 	menu.show_incident(report)
 
 func _pause() -> void:
+	photo.close()
 	if not world or loading or menu.visible or settings.visible: return
 	get_tree().paused=true
 	# A controller can pause inside a field menu. Hide its presentation
@@ -322,6 +349,7 @@ func _pause() -> void:
 	_pointer(true)
 	menu.readout=world.sector()+"   /   "+Archive.duration(world.elapsed)
 	menu.allow_rescue=_fixed_region() or world.survival.can_return()
+	menu.allow_photo=not _fixed_region() and photo.can_frame(world)
 	menu.show_home(true)
 	for layer: AudioStreamPlayer in audio.beds.values(): layer.stream_paused=true
 
@@ -350,6 +378,14 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventKey and event.keycode==KEY_ESCAPE and event.pressed:benchmark.cancel()
 		return
 	if shutting_down or loading: return
+	if world and photo.feed(event,world,audio,_counter):
+		# A trigger can cross either threshold while the viewfinder owns
+		# input. Track its edge without feeding steering, look or tools.
+		if event is InputEventJoypadMotion and event.axis==JOY_AXIS_TRIGGER_RIGHT:
+			controls.observe(event,false)
+		_confirm_quick=0.
+		get_viewport().set_input_as_handled()
+		return
 	controls.observe(event,world!=null and not get_tree().paused and world.free_look)
 	if settings.visible:
 		settings.feed(event)
@@ -387,6 +423,7 @@ func _notification(what: int) -> void:
 func shutdown(status := 0) -> void:
 	if shutting_down: return
 	shutting_down = true
+	photo.close()
 	if world:
 		if not _fixed_region():world.survival.checkpoint()
 		world.process_mode=Node.PROCESS_MODE_DISABLED

@@ -194,9 +194,19 @@ func disconnect_suit()->void:
 	if station and w.net.machines.has(station):w.net.life_request(station,true,0.)
 	station=0
 
+func _release_full_hose()->void:
+	if not station or w.pilot.reserve<w.pilot.capacity()-.001:return
+	disconnect_suit()
+	w.audio.one("latch")
+	w.report("Tank full","Hose released")
+
+func _check_hose()->void:
+	if station and not at_valve(station):disconnect_suit()
+	else:_release_full_hose()
+
 func refresh_hose()->void:
 	if not station and not _last_station:return
-	if station and not at_valve(station):disconnect_suit()
+	_check_hose()
 	var shoulder:Vector3=w.camera.position+w.camera.basis*Vector3(.24,-.31,-.32)
 	w.net_view.dock(station,w.pilot.oxygen_fraction(),shoulder)
 	_last_station=station
@@ -230,7 +240,7 @@ func stow_note()->String:
 	return "Suit stowed   ·   "+(issue if issue else "Oxygen dock connected")
 
 func prepare(demand:Dictionary,allow_suit:bool)->void:
-	if station and not at_valve(station):disconnect_suit()
+	_check_hose()
 	source=suit_dock() if allow_suit else 0
 	var need:float=maxf(0.,w.pilot.capacity()-w.pilot.reserve)
 	if station:w.net.life_request(station,true,need if source==station else 0.)
@@ -256,19 +266,19 @@ func supplied(demand:Dictionary)->void:
 		elif home not in w.hab.pieces:home=id
 	if not source:return
 	var delivered:float=w.net.life_take(source)
-	if delivered<=0.:return
-	w.pilot.reserve=minf(w.pilot.capacity(),w.pilot.reserve+delivered)
-	if station and w.pilot.reserve>=w.pilot.capacity()-.001:
-		disconnect_suit()
-		w.audio.one("latch")
-		w.report("Tank full","Hose released")
+	if delivered>0.:w.pilot.reserve=minf(w.pilot.capacity(),w.pilot.reserve+delivered)
+	_release_full_hose()
 
-func use_reserve()->String:
+func use_reserve(reviewed:int=-1)->String:
 	if not w.pilot.emergency:return "Fit an oxygen cartridge at a powered dock"
 	var added:float=w.pilot.reserve_gain()
 	if floori(added)==0:return "Suit tank full"
+	# Menus stay live. Ordinary breathing may make room for more oxygen,
+	# but a refill must never silently reduce the yield the player saw.
+	if reviewed==0 or floori(added)<reviewed:return "Tank changed   ·   Review the reserve"
 	w.pilot.emergency=false
 	w.pilot.reserve+=added
+	_release_full_hose()
 	return "Reserve released   ·   +%d s   ·   Reload at a powered dock"%floori(added)
 
 # The pack, departure warning and actual fitting must agree even if

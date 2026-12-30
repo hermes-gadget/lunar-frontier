@@ -48,6 +48,7 @@ var readout := ""
 var reduction := false
 var build_version := ""
 var allow_rescue:=true
+var allow_photo:=false
 var incident:Dictionary={}
 
 
@@ -147,6 +148,12 @@ func begin_loading(label: String, mode:="", state:Dictionary={}) -> void:
 
 func intercept(event: InputEvent) -> bool:
 	if page=="loading": return true
+	if page=="pause" and allow_photo and _confirm_type.is_empty():
+		var shutter:bool=event is InputEventKey and event.pressed and not event.echo and (
+			event.physical_keycode==KEY_F12 or event.keycode==KEY_F12)
+		if shutter or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y):
+			accept("photo")
+			return true
 	if page=="pause" and event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_START:
 		back()
 		return true
@@ -280,6 +287,8 @@ func accept(target := "", _point := Vector2.ZERO) -> void:
 			while world_seed==before:world_seed=randi_range(100000,999999)
 		"launch": command.emit("start","campaign" if _scheme==0 else ("unlimited" if _unlimited else "sandbox"))
 		"settings","resume": command.emit(item,"")
+		"photo":
+			if page=="pause" and allow_photo:command.emit(item,"")
 
 
 func back() -> void:

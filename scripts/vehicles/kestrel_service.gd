@@ -20,6 +20,9 @@ var guards:MultiMeshInstance3D
 var links:MultiMeshInstance3D
 var body:MeshInstance3D
 var cabin:MeshInstance3D
+var _exterior_parts:Array[MeshInstance3D]=[]
+var _exposure:Array[Vector4]=[]
+var _dust_step:=-1
 var _headlight:MeshInstance3D
 var _lamp_slot:=-1
 var _rest:Material
@@ -379,6 +382,7 @@ func _fixed(label:String,drawing:Mesh)->MeshInstance3D:
 
 func make(headlight:MeshInstance3D)->void:
 	name="KestrelServices"
+	_collect_exterior()
 	rotors=wheel_bank(self,6)
 	guards=_bank(self,"GuardLeaves",_guard(),6)
 	links=_bank(self,"DamperCircuit",_link(),6)
@@ -398,6 +402,41 @@ func make(headlight:MeshInstance3D)->void:
 			break
 
 
+# Only named exterior parts. Keep crew seats, optics, lamps, labels
+# and displays clean, even when a shared drawing is used in another rig.
+func _collect_exterior()->void:
+	for part:MeshInstance3D in get_parent().find_children("*","MeshInstance3D",true,false):
+		var key:=String(part.name)
+		var height:=1.
+		var amount:=.42
+		if key.begins_with("Wheel_"):
+			amount=1.
+			height=.625
+		elif key.begins_with("Fender_") or key.begins_with("PinnedLinks_"):
+			amount=.82
+			height=.39
+		elif key in ["DescentLadder","CentralKeel","TowCoupler","Bogie_Flange_L","Bogie_Flange_R"]:
+			amount=.71
+			height=.34
+		elif key not in ["Sunshield","Photovoltaics","VacuumInterfaces","AftService","LoadRails","StowageDeck"]:
+			continue
+		_exterior_parts.append(part)
+		_exposure.append(Vector4(amount,.63*amount,_exterior_parts.size()*.371,height))
+
+
+func weather(metres:float)->void:
+	# Half coverage after 180 m. At most 65 updates over a whole run.
+	var step:=roundi(64.*metres/(metres+180.))
+	if step==_dust_step:return
+	_dust_step=step
+	var use:=step/64.
+	for index in _exterior_parts.size():
+		var data:=_exposure[index]
+		data.x*=use
+		data.y*=use
+		_exterior_parts[index].set_instance_shader_parameter(&"service_data",data)
+
+
 func set_lamps(on:bool)->void:
 	if _lamp_slot>=0:
 		_headlight.set_surface_override_material(_lamp_slot,_rest if on or not visible else _dark)
@@ -405,7 +444,9 @@ func set_lamps(on:bool)->void:
 
 func set_detail(level:int)->void:
 	visible=level>=2
-	if not visible:return
+	if not visible:
+		_dust_step=-1
+		return
 	var reach:=36. if level>=3 else 25.
 	rotors.visibility_range_end=reach
 	guards.visibility_range_end=reach

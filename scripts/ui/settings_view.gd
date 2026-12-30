@@ -33,6 +33,8 @@ static func _header(b,r:Rect2)->void:
 	var renderer:="OpenGL" if prefs.renderer=="gl_compatibility" else ("Forward+" if prefs.native else "Mobile")
 	var source:="Safe video" if prefs.safe else "Live session"
 	var note:String="%s   %d × %d    /    %s    /    VSync %s"%[source,display.x,display.y,renderer,b.Options.CHOICES.v_sync[prefs.actual_sync]]
+	if prefs.actual_hdr():note+="    /    HDR"
+	if prefs.data.vrr and prefs.allows("vrr") and Engine.max_fps>0:note+="    /    %d fps"%Engine.max_fps
 	var status:String=b.Options.NAMES[prefs.data.preset] if b.section<=1 else ""
 	match b.section:
 		2:
@@ -139,6 +141,8 @@ static func _target_label(b,k:String)->String:
 	if prefs.data[k]!=prefs.previous.get(k,prefs.data[k]):return "Pending"
 	var win:Window=b.get_window()
 	match k:
+		"hdr":
+			return "SDR fallback" if prefs.data.hdr and not prefs.actual_hdr() else ""
 		"resolution":
 			if prefs.data.window!=0 or win.size==b.Options.SIZES[prefs.data.resolution]:return ""
 		"window":
@@ -166,6 +170,10 @@ static func _row(b,r:Rect2,k:String,i:int)->void:
 		var state:=_target_label(b,k)
 		if state!="":title+="   /   "+state
 	var p:=Vector2(r.position.x+19.,r.get_center().y)
+	if k=="preset":
+		# Short title leaves room for the five names at large UI scales.
+		var space:float=ctrl.position.x-p.x-b.measure(title,25,b.strong)-30.
+		ctrl=ctrl.grow_individual(maxf(0.,minf(580.-ctrl.size.x,space)),0.,0.,0.)
 	b.area(r,"row",i)
 	D.fit(b,p,title,25,ctrl.position.x-p.x-11.,text,b.strong if active else null)
 	if bind:_binding(b,ctrl,k,i)
@@ -180,8 +188,13 @@ static func _row(b,r:Rect2,k:String,i:int)->void:
 		if k=="upscale" and b.prefs.native:value="Supersampling"
 		if k=="sharpen" and b.prefs.native:value="Inactive"
 		if k=="deband":value="Unavailable"
+		if k=="vrr":value="VSync off" if b.prefs.data.v_sync!=1 else "Refresh unknown"
+		if k=="hdr":value="SDR"
+		if k=="paper":value="System"
+		if k in ["flare","dynamic","shutter"]:value="Inactive"
 		if k=="dlss":value="Unavailable"
 		if k=="frame_gen":value="Unavailable"
+		if k in ["trace_bounce","trace_reflection"]:value="Sun trace off" if b.prefs.allows("sun_trace") and not b.prefs.data.sun_trace else "Unavailable"
 		if k=="sun_trace":value="Sun shadows off" if b.prefs.device.rays and not b.prefs.data.shadow else "Unavailable"
 		if k in ["antialias","upscale"] and b.prefs.dlss_active():
 			value="DLAA" if b.prefs.data.dlss==4 else "DLSS"
@@ -241,9 +254,22 @@ static func _slider(b,r:Rect2,k:String,i:int)->void:
 	b.copy(Vector2(r.end.x-102.,r.get_center().y),b.prefs.formatted(k),28,D.INK,D.TITLE,.5)
 
 static func _presets(b,r:Rect2,index:int)->void:
-	var w:=r.size.x*.25
-	for j in 4:
-		var cell:=Rect2(r.position+Vector2.RIGHT*w*j,Vector2(w,r.size.y))
+	# Use one type size for the entire bank. Distribute any free space
+	# as equal padding, keeping the label and its hit target together.
+	var px:=24
+	var remaining:float
+	while true:
+		remaining=r.size.x
+		for j:int in b.Options.PRESETS:
+			remaining-=b.measure(b.Options.NAMES[j],px,b.strong)+14.
+		if remaining>=0. or px<=19:break
+		px-=1
+	var x:=r.position.x
+	for n in b.Options.PRESETS.size():
+		var j:int=b.Options.PRESETS[n]
+		var w:float=b.measure(b.Options.NAMES[j],px,b.strong)+14.+remaining/b.Options.PRESETS.size()
+		var cell:=Rect2(x,r.position.y,w,r.size.y)
+		x+=w
 		var active:bool=b.prefs.data.preset==j
 		var id:="preset:"+str(j)
 		b.area(cell,id,index)
@@ -252,7 +278,7 @@ static func _presets(b,r:Rect2,index:int)->void:
 		var ink:=D.LIGHT if active or hot else D.INK
 		if active or hot:b.draw_rect(cap,D.STEEL if hot else D.INK)
 		elif j:b.draw_rect(Rect2(cap.position,Vector2(1.5,cap.size.y)),D.RULE)
-		D.fit(b,cap.get_center(),b.Options.NAMES[j],24,cap.size.x-10.,ink,b.strong,.5)
+		D.fit(b,cap.get_center(),b.Options.NAMES[j],px,cap.size.x-10.,ink,b.strong,.5)
 
 static func _binding(b,r:Rect2,k:String,index:int)->void:
 	for j in 2:
@@ -325,14 +351,24 @@ static func _explain(b,k:String)->String:
 				if prefs.device.motion and not b.Options.Device.motion_failed:tip+=" Turn off DLSS to use Motion 2× on Vulkan."
 				return tip
 			if not b.Options.Device.MOTION_VALIDATED:return "Motion 2× is unavailable in this build. Normal rendering is active."
+			if prefs.data.hdr and prefs.hdr_driver():return "Turn off the HDR display request before enabling Motion 2×."
 			if b.Options.Device.motion_failed:return "The motion pass failed. Normal rendering is active for this session."
 			return "Motion 2× requires Forward+ with Vulkan motion and depth buffers."
+		if k in ["trace_bounce","trace_reflection"]:return "Requires ray-traced sunlight and compatible Vulkan hardware."
 		if k=="sun_trace":
 			if b.Options.Device.rays_failed:return "Ray tracing could not start. Standard Sun shadows are active for this session."
 			if prefs.device.rays:return "Enable Sun shadows first. Shadow maps cover the distant landscape."
 			return "Requires Forward+ and a Vulkan ray tracing pipeline. Standard Sun shadows remain available."
 		if k in ["upscale","antialias","sharpen"] and prefs.dlss_active():
 			return "DLSS handles reconstruction and antialiasing. Turn it off to resume your saved filters."
+		if k=="hdr":return "Requires an HDR screen enabled in the OS and supported driver. Linux requires Wayland. This session uses SDR."
+		if k=="paper":
+			if OS.get_name()!="Windows":return "Your operating system sets HDR reference white."
+			return "Enable HDR on a supported display to adjust reference white."
+		if k=="vrr":return "Choose VSync On with a known display refresh rate. Enable variable refresh on your monitor and driver."
+		if k=="dynamic":return "Use Forward+ and a 3D resolution above 50% through 100%. Turn off DLSS and frame generation first."
+		if k=="shutter":return "Requires Vulkan Forward+ with frame generation off."
+		if k=="flare":return "Turn on Light pulses in Access to allow lens flare."
 		if k=="contact" and prefs.native:return "Enable Sun shadows to add contact detail."
 		if k=="screen":return "One monitor detected. Connect other displays before starting the game."
 		if k=="resolution":return "Choose Windowed to set the window size. Use 3D resolution in Graphics to change rendering cost in fullscreen."

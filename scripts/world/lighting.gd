@@ -1,6 +1,7 @@
 class_name PolarLighting
 extends Node3D
 ## Scaled polar daylight. Phase only advances through the simulation.
+const Celestial := preload("res://scripts/world/celestial.gd")
 const SKY_SHADER := preload("res://shaders/firmament.gdshader")
 const EARTH_MAP := preload("res://assets/terrain/home.png")
 const HOME := Vector3(0.0,.128,-.991774)
@@ -10,10 +11,14 @@ const SUN_ENERGY := 3.25
 const SUN_SPECULAR := .68
 const BASE_EXPOSURE := 1.19
 const CABIN_GAIN := 1.16
+const SHADE_GAIN := 1.42
+const DAY_CONTRAST := 1.285
 
 const Contacts:=preload("res://scripts/world/near_contacts.gd")
 var contacts:=Contacts.new()
 var rim:=preload("res://scripts/world/rim_light.gd").new()
+var earthshine := DirectionalLight3D.new()
+var _earth_visible := 1.
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var sky_surface := ShaderMaterial.new()
@@ -24,11 +29,13 @@ var compatibility := false
 var _forward := false
 var _exposure := 1.
 var _adaptation := 0.
+var _shade := 0.
 var _shelter := 0.
 var _surveyed := false
 
 
-func setup(ground_material: ShaderMaterial, quality := 2, rock_material:ShaderMaterial=null) -> void:
+func setup(ground_material: ShaderMaterial, quality := 2, rock_material:ShaderMaterial=null,
+		pilot:Camera3D=null) -> void:
 	stone=rock_material
 	name = "PolarLight"
 	var renderer := RenderingServer.get_current_rendering_method()
@@ -40,6 +47,9 @@ func setup(ground_material: ShaderMaterial, quality := 2, rock_material:ShaderMa
 	sky_surface.shader = SKY_SHADER
 	sky_surface.set_shader_parameter("earth_map", EARTH_MAP)
 	sky_surface.set_shader_parameter("earth_vector", HOME)
+	sky_surface.set_shader_parameter("earth_radius",Celestial.EARTH_RADIUS)
+	sky_surface.set_shader_parameter("night_map",Celestial.cities())
+	sky_surface.set_shader_parameter("stellar_atlas",Celestial.atlas())
 	var dome := Sky.new()
 	dome.sky_material = sky_surface
 	# The specular map sees the local horizon. The background pass
@@ -55,7 +65,7 @@ func setup(ground_material: ShaderMaterial, quality := 2, rock_material:ShaderMa
 	set_horizon(PackedFloat32Array())
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_agx_contrast = 1.285
+	env.tonemap_agx_contrast = DAY_CONTRAST
 	env.tonemap_agx_white = 15.2
 	set_exposure(1.)
 	# Keep the lens response tight around ports, lamps and hot exhaust.
@@ -86,7 +96,11 @@ func setup(ground_material: ShaderMaterial, quality := 2, rock_material:ShaderMa
 	if _forward:
 		var passes:=Compositor.new()
 		passes.compositor_effects=[contacts]
-		world.compositor=passes
+		# The field camera's shutter, Sun rays and interpolation stack
+		# retain its effects. Independent lenses must not inherit its
+		# clipping planes. Older single-camera scenes use the world.
+		if pilot:pilot.compositor=passes
+		else:world.compositor=passes
 	sun.name = "Sun"
 	sun.light_cull_mask = rim.DIRECT
 	sun.light_color = SUN_COLOR
@@ -96,6 +110,19 @@ func setup(ground_material: ShaderMaterial, quality := 2, rock_material:ShaderMa
 	sun.directional_shadow_fade_start = .78
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
+	# Diffuse only, on the same exterior layers as the ridge return.
+	# Zero specular keeps this out of solar ray and terrain shadow paths.
+	earthshine.name="Earthshine"
+	earthshine.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	earthshine.light_cull_mask=rim.DIRECT | rim.INDIRECT
+	earthshine.light_bake_mode=Light3D.BAKE_DISABLED
+	earthshine.light_indirect_energy=0.
+	earthshine.light_specular=0.
+	earthshine.light_color=Color(.84,.925,1.)
+	earthshine.shadow_enabled=false
+	earthshine.shadow_contact_shadows_allow=false
+	add_child(earthshine)
+	earthshine.look_at(-HOME,Vector3.UP)
 	set_quality(quality)
 	set_phase(0)
 
@@ -113,11 +140,16 @@ func shelter(dt:float, cover:float) -> void:
 	var next:=move_toward(_shelter,cover,dt*2.6)
 	if next==_shelter:return
 	_shelter=next
+	_update_earthshine()
 	_ambient()
 
 
 func set_horizon(heights:PackedFloat32Array, sheltered:=false) -> void:
 	_surveyed=heights.size()==12
+	# HOME sits due north, the first sample of the existing horizon scan.
+	_earth_visible=Celestial.visibility(HOME.y,heights[0]) if _surveyed else 1.
+	if sheltered:_earth_visible=0.
+	_update_earthshine()
 	_ambient()
 	if not _surveyed or sheltered:
 		# Negative values distinguish the unsurveyed and roofed cases.
@@ -168,15 +200,27 @@ func set_quality(level: int, cast_sun:=true) -> void:
 
 func set_exposure(multiplier: float) -> void:
 	_exposure = multiplier
-	env.tonemap_exposure = BASE_EXPOSURE * _exposure * lerpf(1.,CABIN_GAIN,_adaptation)
+	var gain := lerpf(1.,SHADE_GAIN,_shade)
+	env.tonemap_exposure = BASE_EXPOSURE * _exposure * lerpf(gain,CABIN_GAIN,_adaptation)
+	env.tonemap_agx_contrast = DAY_CONTRAST-.075*_shade*(1.-_adaptation)
+	set_star_exposure(env.tonemap_exposure/BASE_EXPOSURE)
 
 
-func adapt(dt: float, in_cabin: bool) -> void:
-	# Just over a fifth of a stop under the cabin lights. React to removal of
-	# the visor, never to the screen average. The Moon stays black when
-	# looking away from a lamp and camera cuts cannot pump the exposure.
+func set_star_exposure(gain:float) -> void:
+	# Retinal threshold for unresolved points in the visor. Avoid raising
+	# the sky floor when taking a long exposure.
+	sky_surface.set_shader_parameter("star_gain",smoothstep(.75,1.65,gain))
+
+
+func adapt(dt: float, in_cabin: bool, shaded:=false) -> void:
+	# Half a stop in the lee of a ridge. A bright HUD, a flash of foil or a
+	# turn toward black sky cannot change the meter. Cabin lighting has its
+	# own response, even if Hearth stands in the middle of a shadow.
 	var goal := 1. if in_cabin else 0.
-	if _adaptation == goal:return
+	var valley := 1. if shaded and not in_cabin else 0.
+	if _adaptation==goal and _shade==valley:return
+	_shade=lerpf(_shade,valley,1.-exp(-(1.85 if shaded else 4.5)*dt))
+	if absf(_shade-valley)<.001:_shade=valley
 	var rate := 2.45 if in_cabin else 5.8
 	_adaptation = lerpf(_adaptation,goal,1.-exp(-rate*dt))
 	if absf(_adaptation-goal)<.001:_adaptation=goal
@@ -189,10 +233,25 @@ static func solar_direction(phase: float) -> Vector3:
 	return Vector3(sin(azimuth)*cos(elevation),sin(elevation),-cos(azimuth)*cos(elevation))
 
 
-func set_phase(phase: float) -> void:
+func _update_earthshine() -> void:
+	var ratio := Celestial.reflected_ratio(-HOME.normalized().dot(direction))
+	earthshine.light_energy=sun.light_energy*ratio*_earth_visible*(1.-_shelter)
+	earthshine.visible=earthshine.light_energy>0.
+
+
+static func copy_sky(source:ShaderMaterial,target:ShaderMaterial) -> void:
+	# Match the fixed instant at which a separate ascent camera took over.
+	for key:String in ["earth_spin","earth_radius","equator","night_map","stellar_atlas","star_gain"]:
+		target.set_shader_parameter(key,source.get_shader_parameter(key))
+
+
+func set_phase(phase: float, cycles:=NAN) -> void:
+	if is_nan(cycles):cycles=phase
 	direction = solar_direction(phase)
 	sun.look_at(-direction,Vector3.UP)
 	sky_surface.set_shader_parameter("sun_vector",direction)
-	sky_surface.set_shader_parameter("earth_spin", .034 + phase)
+	sky_surface.set_shader_parameter("earth_spin",Celestial.longitude_offset(cycles))
+	sky_surface.set_shader_parameter("equator",Celestial.equator(HOME,cycles))
+	_update_earthshine()
 	surface.set_shader_parameter("sun_vector",direction)
 	if stone:stone.set_shader_parameter("sun_vector",direction)

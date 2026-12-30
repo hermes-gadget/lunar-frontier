@@ -2,7 +2,6 @@ extends RefCounted
 ## Rendering-only state. A room owns its capture, never the expedition save.
 ## Capture fixed room geometry only. The resulting reflection is available
 ## to everyone in the room, including moving people and equipment.
-const CONTACTS := "rendering/lights_and_shadows/contact_shadow/enabled"
 const Device := preload("res://scripts/core/graphics_device.gd")
 const Solar := preload("res://scripts/world/solar_visibility.gd")
 const Presentation := preload("res://scripts/world/frame_interpolation.gd")
@@ -17,10 +16,16 @@ var _setting := -1
 var _finish := Vector2i(-1,-1)
 var _roof_check := 0.
 var _cover := 0.
+var _meter := 0.
+var _shaded := false
 var _ridge := preload("res://scripts/world/ridge_light.gd").new()
 var _afterlight := preload("res://scripts/world/afterlight.gd").new()
 var _solar: Solar
 var _trace := 0
+var _bounce := false
+var _mirror := false
+var _screen_bounce := false
+var _screen_reflection := false
 var _interpolate := false
 var _presentation: Presentation
 
@@ -39,22 +44,14 @@ static func copy_lens(source: Environment, target: Environment) -> void:
 	target.ssr_max_steps = source.ssr_max_steps
 
 
-static func environment(weather: Node, data: Dictionary, forward: bool, survey: bool) -> void:
+static func environment(weather: Node, data: Dictionary, forward: bool) -> void:
 	var env: Environment = weather.env
 	var sun: DirectionalLight3D = weather.sun
 	weather.set_quality(maxi(0, data.shadow - 1), data.shadow > 0)
-	var contact: bool = data.contact and forward and sun.shadow_enabled
-	# The reference lander's independent camera already updates its own
-	# short-range compositor. Never multiply two contact solutions.
-	weather.contacts.enabled = contact and not survey
-	sun.shadow_contact_shadows_allow = contact and survey
-	sun.shadow_contact_shadows_blur = .42 if data.shadow < 4 else .6
-	if forward:
-		# Godot 4.8 requests the full normal/roughness prepass when this
-		# switch is set, even if no light participates. Keep Low out of it.
-		# This is a live, in-memory renderer setting. Never save it to disk.
-		if ProjectSettings.get_setting(CONTACTS,false)!=sun.shadow_contact_shadows_allow:
-			ProjectSettings.set_setting(CONTACTS, sun.shadow_contact_shadows_allow)
+	# At polar incidence the full-range screen pass self-occludes
+	# distant ground in radial bands. Resolve the first 16 m only.
+	sun.shadow_contact_shadows_allow = false
+	weather.contacts.enabled = data.contact and forward and sun.shadow_enabled
 	env.glow_enabled = data.bloom
 	env.ssao_enabled = data.ao > 0 and (forward or weather.compatibility)
 	env.ssil_enabled = data.indirect > 0 and forward
@@ -64,10 +61,11 @@ static func environment(weather: Node, data: Dictionary, forward: bool, survey: 
 
 
 func configure(weather: Node, data: Dictionary, forward: bool) -> void:
-	environment(weather, data, forward, true)
+	environment(weather, data, forward)
 	# One bounded, one-shot probe is supported by all three renderers.
 	_local = data.cabin_reflections
 	_adapt = data.adaptation
+	_meter=0.
 	_ridge.configure(data.ridge_light)
 	_afterlight.configure(data.afterlight,data.lights)
 	_interpolate=forward and data.get("frame_gen",0)==1
@@ -80,8 +78,15 @@ func configure(weather: Node, data: Dictionary, forward: bool) -> void:
 	_trace=0
 	if forward and data.shadow>0 and data.get("sun_trace",0)>0 and Device.supports_sun(RenderingServer.get_rendering_device()):
 		_trace=clampi(data.sun_trace,0,3)
+	_bounce=_trace>0 and data.get("trace_bounce",false) and not Device.secondary_failed
+	_mirror=_trace>0 and data.get("trace_reflection",false) and not Device.secondary_failed
+	_screen_bounce=weather.env.ssil_enabled
+	_screen_reflection=weather.env.ssr_enabled
+	_returns(weather.env,true)
 	if is_instance_valid(_solar):
 		if _trace:
+			_solar.bounce=_bounce
+			_solar.reflection=_mirror
 			_solar.rays=Solar.SAMPLES[_trace]
 		else:
 			_solar.get_parent().remove_child(_solar)
@@ -90,6 +95,23 @@ func configure(weather: Node, data: Dictionary, forward: bool) -> void:
 	var finish:=Vector2i(data.lights,data.detail)
 	if not _local or _finish!=finish:_retire()
 	_finish=finish
+
+
+func _returns(env:Environment, tracing:bool) -> void:
+	# SSIL and SSR sample some of the same lit surfaces as our secondary
+	# rays. Keep the saved preferences as individual fallback paths.
+	var diffuse:=_screen_bounce and not (_bounce and tracing)
+	var specular:=_screen_reflection and not (_mirror and tracing)
+	if env.ssil_enabled!=diffuse:env.ssil_enabled=diffuse
+	if env.ssr_enabled!=specular:env.ssr_enabled=specular
+
+
+func still_lens(source:Environment)->Environment:
+	# The paused field's compositor belongs to the player camera. The
+	# finder moves independently and needs its own screen-space effects.
+	var copy:=source.duplicate() as Environment
+	if _bounce or _mirror:_returns(copy,false)
+	return copy
 
 
 func _retire() -> void:
@@ -114,6 +136,19 @@ func light_hands(world: Node, dt: float) -> void:
 	world.hands.set_illumination(dt, _cover, world.lamp.visible)
 
 
+func _inside(world:Node) -> bool:
+	return world.actor.comfortable and not world.work.mast and not world.freight.riding and not world.port.in_flight()
+
+
+func sync_contacts(world:Node) -> void:
+	# Preferences can be applied while physics is paused. A return
+	# from Low must not restore the previous outdoor Sun in a cabin.
+	if not world.lighting.contacts.enabled:return
+	var exposed:bool = not _inside(world) and not world.port.in_flight() and world.lighting.sun.visible
+	var power:=.53*(1.-_cover) if exposed else 0.
+	world.lighting.contacts.update_camera(world.camera,world.lighting.direction,power)
+
+
 func tick(world: Node, dt: float) -> void:
 	if _interpolate and not Device.motion_failed and not is_instance_valid(_presentation):
 		_presentation=Presentation.new()
@@ -123,7 +158,13 @@ func tick(world: Node, dt: float) -> void:
 		_presentation.follow_rover(world.freight.rover if world.freight.driving and world.freight.chase else null)
 	if _trace>0 and not Device.rays_failed and not is_instance_valid(_solar):
 		_solar=Solar.new()
+		_solar.bounce=_bounce
+		_solar.reflection=_mirror
 		_solar.start(world,_trace)
+	if is_instance_valid(_solar) and _solar.secondary_failed:Device.secondary_failed=true
+	if _bounce or _mirror:
+		_returns(world.lighting.env,is_instance_valid(_solar) and not Device.rays_failed
+			and not Device.secondary_failed and world.camera.current and world.camera.cull_mask!=0)
 	# The top of a cut column can be metres above the playing floor.
 	# Sample at the actual eye. Open pits and exposed ledges stay lit.
 	_roof_check -= dt
@@ -134,8 +175,18 @@ func tick(world: Node, dt: float) -> void:
 	_ridge.tick(world,dt,_cover)
 	world.lighting.shelter(dt,_cover)
 	_afterlight.follow(world.geo,world.camera.position)
-	var inside: bool = world.actor.comfortable and not world.work.mast and not world.freight.riding and not world.port.in_flight()
-	world.lighting.adapt(dt, inside and _adapt)
+	sync_contacts(world)
+	var inside:=_inside(world)
+	_meter-=dt
+	if not _adapt or inside or _cover>.12 or world.port.in_flight() or not world.lighting.sun.shadow_enabled:
+		_shaded=false
+		_meter=0.
+	elif _meter<=0.:
+		# Test the actual editable height field. A short cadence rejects
+		# wheel vibration and avoids a full horizon walk every frame.
+		_shaded=not world.geo.sun_visible(world.camera.position,world.lighting.direction)
+		_meter=.18
+	world.lighting.adapt(dt,inside and _adapt,_shaded)
 	if not inside or not _local:
 		if _probe != null:_retire()
 		return

@@ -16,7 +16,17 @@ static func count(w:Node,pos:Vector3)->Dictionary:
 		if pos.distance_squared_to(c.pos)<81.:Supply.add(q.cases,c.stock)
 	for m in net.machines.values():
 		if m.jobs:queued=true
-		if m.kind=="consumer" or m.pos.distance_squared_to(pos)>Supply.RADIUS*Supply.RADIUS:continue
+		if m.pos.distance_squared_to(pos)>Supply.RADIUS*Supply.RADIUS:continue
+		if m.kind=="consumer":
+			# Only the return drawer feeds industry. Water and unopened
+			# kits support the crew. A queued purifier gets first claim
+			# on cases routed to it via Budget.reserve below.
+			if m.get("site_kind","")=="hearth":
+				var cases:int=net.outbound_stock(m,"spent_kit")
+				if cases:
+					near[m.id]=true
+					Supply.add(q.held,{"spent_kit":cases})
+			continue
 		near[m.id]=true
 		if usable(w,m):
 			q.ready[m.kind]=true

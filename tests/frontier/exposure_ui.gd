@@ -99,6 +99,10 @@ func return_dial()->void:
 		var text:=await frame()
 		verify("short on foot" in text and "Iron breccia" in text and w.item("basalt") in text,"Keep the air deficit, personal pin and scan separate")
 		verify(tracked==p.pin and scanned==w.focus,"Steering does not move or clear either target")
+		for i in v._windows.size():
+			var panel:Rect2=v._windows[i]
+			verify(Rect2(Vector2.ZERO,v.span).encloses(panel),"Return instruments stay on the visor")
+			for j in i:verify(not panel.intersects(v._windows[j]),"Both bearings clear the oxygen warning and the gauge")
 		await capture("return-%d"%roundi(scale*100.))
 	v.interface_scale=1.
 	v.minimal=true

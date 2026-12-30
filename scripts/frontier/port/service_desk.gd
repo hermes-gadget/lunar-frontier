@@ -12,6 +12,9 @@ static func clearance(port,id:int)->String:
 static func crew_advice(port)->String:
 	var fault:String=port._crew_hold()
 	if not fault:
+		if port.needs_watch_after_flight():
+			var remaining:=maxi(0,ceili(300.-port.w.career.stable))
+			return "Flight 03 delivered. Keep all three supplied for %d more %s to enter free play. No further launch needed."%[remaining,"second" if remaining==1 else "seconds"]
 		var warning:String=port.kit_warning()
 		return warning if warning!="" else "All three specialists are supplied."
 	var crew=port.w.career
@@ -85,7 +88,8 @@ static func populate(port,b,id:int)->void:
 		var issue:String=port._crew_hold()
 		var crew=port.w.career
 		var hint:="%d / 3   ·   "%crew.crew+("Hold" if issue else "Cleared")
-		if port.flights==2:hint="%d / 3   ·   %d / 300 s"%[crew.crew,mini(300,int(crew.stable))]
+		if port.flights==2 or port.needs_watch_after_flight():
+			hint="%d / 3   ·   %d / 300 s"%[crew.crew,mini(300,int(crew.stable))]
 		b.row("crew","Crew service",hint,crew_advice(port),"Crew quarters")
 
 static func _operations(b,id:int,focus:String)->void:
