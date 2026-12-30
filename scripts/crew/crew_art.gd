@@ -24,7 +24,7 @@ var player: AnimationPlayer
 var skeleton: Skeleton3D
 var _model: Node3D
 var _layers: Dictionary[StringName, MeshInstance3D] = {}
-var _reader := ReaderPose.new()
+var _reader: ReaderPose
 var _equipment: MeshInstance3D
 var _headlights: Array[SpotLight3D] = []
 var _use_lights := false
@@ -190,6 +190,8 @@ func _mount() -> void:
 	for clip in player.get_animation_list():
 		if clip != &"RESET":
 			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	# Preview silhouettes can be discarded before a skeleton is mounted.
+	_reader = ReaderPose.new()
 	_reader.mount(skeleton)
 	_attention = Attention.new()
 	_attention.name = "Attention"

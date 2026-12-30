@@ -208,6 +208,11 @@ func _steps(watch:Watch)->void:
 			verify((-person.basis.z).dot(velocity.normalized())>.86,"Face actual sidestep")
 
 func _run()->void:
+	var preview:=Rig.new()
+	preview.set_activity(&"inspect")
+	preview.set_inside(true)
+	verify(preview._reader==null,"An unmounted silhouette owns no loose reader modifier")
+	preview.free()
 	var stage:=Stage.new()
 	root.add_child(stage)
 	var watch:=Watch.new()
@@ -217,6 +222,7 @@ func _run()->void:
 	for i in 3:
 		watch._spawn(i)
 		var person:Rig=watch.models[i]
+		verify(person._reader.get_parent()==person.skeleton,"Reader belongs to the mounted skeleton")
 		person.player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		person.skeleton.modifier_callback_mode_process=Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 		var rest:Rest=watch._rest[i]
