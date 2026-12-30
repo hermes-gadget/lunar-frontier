@@ -378,12 +378,12 @@ func kitchen(kind:String,id:int)->String:
 	return ""
 
 func eat(key:String)->String:
-	if key not in ["ration","produce","meal"]:return "Select food"
+	if key not in w.pilot.FOOD:return "Select food"
 	if not w.hab.can_stow(w.actor.position) or w.freight.riding:return "Eat indoors in breathable air"
-	if w.pilot.health>=100.:return "Already at full health"
+	if w.pilot.health>=w.pilot.MAX_HEALTH:return "Already at full health"
 	if not w.pilot.consume(key,1):return "No food remaining"
-	w.pilot.health=minf(100.,w.pilot.health+(35. if key=="produce" else 100.))
-	return "Health restored   ·   %d / 100"%ceili(w.pilot.health)
+	w.pilot.health=w.pilot.health_after(key)
+	return "Health restored   ·   %d / 100"%w.pilot.health_points()
 
 func hurt(amount:float,reason:String)->void:
 	if w.unlimited or _terminal or w.port.in_flight() or amount<=0. or w.pilot.health<=0.:return
@@ -391,7 +391,7 @@ func hurt(amount:float,reason:String)->void:
 	w.pilot.health=maxf(0.,w.pilot.health-amount)
 	w._halt(reason)
 	if _warning_time<=0. or amount>=5.:
-		w.report(reason,"Health   %d / 100"%ceili(w.pilot.health))
+		w.report(reason,"Health   %d / 100"%w.pilot.health_points())
 		w.controls.rumble(.35,.3,.17)
 		_warning_time=4.
 

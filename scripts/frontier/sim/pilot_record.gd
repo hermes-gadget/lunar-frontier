@@ -5,6 +5,7 @@ const MAX_KG := 135.0
 const EVA_SECONDS := 900.0
 const TANKS := [EVA_SECONDS,1350.,1800.]
 const MAX_HEALTH := 100.
+const FOOD := {"produce":35., "meal":MAX_HEALTH, "ration":MAX_HEALTH}
 const EMERGENCY_AIR := 300.
 const FUEL := 180.0
 const Bars:=preload("res://scripts/frontier/sim/hotbars.gd")
@@ -97,6 +98,18 @@ func consume(key:String,n:int)->int:
 	var count:=take(key,n)
 	credit("item/"+key,count)
 	return count
+
+# Pack projects a single serving, regardless of the stack set aside for Drop.
+func health_after(food:String)->float:
+	return minf(MAX_HEALTH,health+FOOD.get(food,0.))
+
+func health_points(food:="")->int:
+	var value:=health_after(food)
+	if value<=0.:return 0
+	if value>=MAX_HEALTH:return int(MAX_HEALTH)
+	# Damage ticks can leave 33.00000000004. Keep the last point visible
+	# and reserve a full gauge for the same boundary that blocks eating.
+	return clampi(ceili(value-.000001),1,int(MAX_HEALTH)-1)
 
 func capacity() -> float:
 	return TANKS[tank]

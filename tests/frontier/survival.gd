@@ -36,6 +36,16 @@ func rates()->void:
 	w._impact(9.)
 	verify(p.health==85. and s.last_harm=="Hard landing","Hard fall")
 	verify(s.eat("ration").contains("indoors") and p.cargo.ration==5,"Helmet remains sealed")
+	p.health=33.0000000000456
+	verify(p.health_points()==33 and p.health_points("produce")==68,"Discard tick residue in both ends of the preview")
+	verify(p.health_points("meal")==100 and p.health_points("ration")==100,"Full recovery from a single serving")
+	verify(p.health_points("water")==33 and s.eat("water")=="Select food" and p.health==33.0000000000456,"A health preview cannot treat or spend")
+	p.health=99.9
+	verify(p.health_points()==99 and p.health_points("produce")==100,"Only full health closes the gauge")
+	p.health=.00000001
+	verify(p.health_points()==1,"No zero on a living engineer")
+	p.health=0.
+	verify(p.health_points()==0,"Zero health has no minimum point")
 	p.health=100.
 	p.reserve=.25
 	s.vitals(.5,false)

@@ -96,12 +96,12 @@ func _suit_supply(b,cell:bool)->void:
 	var food:=_meal(w)
 	var reason:=_food_block(w)
 	var name:String=("Eat "+w.item(food).to_lower() if not reason else reason) if food else "Find supplies"
-	b.row("health","Health   /   %d of 100"%ceili(pilot.health),"%d rations   ·   %d meals   ·   %d produce"%[pilot.cargo.get("ration",0),pilot.cargo.get("meal",0),pilot.cargo.get("produce",0)],detail,name,"","",b.WARN if pilot.health<=50. else b.TEXT,{"food":food})
+	b.row("health","Health   /   %d of 100"%pilot.health_points(),"%d rations   ·   %d meals   ·   %d produce"%[pilot.cargo.get("ration",0),pilot.cargo.get("meal",0),pilot.cargo.get("produce",0)],detail,name,"","",b.WARN if pilot.health<=50. else b.TEXT,{"food":food})
 
 	if food and reason and b.rows and b.rows.back().id=="health":b.rows.back().disabled=true
 
 func _food_block(w:Node)->String:
-	if w.pilot.health>=100.:return "Health full"
+	if w.pilot.health>=w.pilot.MAX_HEALTH:return "Health full"
 	if w.freight.riding or not w.hab.can_stow(w.actor.position):return "Eat indoors"
 	return ""
 
@@ -187,14 +187,14 @@ func _stock(b,source:int,destination:int)->void:
 			var method:=Job.recipe(w,key)
 			if focus!="" and key in w.net.recipes[focus].inputs:method=focus
 			var verb:String="View uses" if method=="" else "Craft "+w.net.recipes[method].name.to_lower()
-			if key in ["ration","produce","meal"]:
+			if key in w.pilot.FOOD:
 				var reason:=_food_block(w)
 				verb=reason if reason else "Eat"
 				desc+="\n\n"+("Restores 35 health." if key=="produce" else "Restores full health.")+" Eat only in breathable air."
 			if key in ["tank_mk2","tank_mk3","oxygen_pack"]:verb="Fit at dock"
 			b.row("stack/"+key,w.item(key),summary,desc,verb,action+"  ×%d"%amount if action!="" else "","× %d"%stock[key],b.TEXT,
 				{"recipe":method,"stock":stock[key],"amount":amount,"goal":targets.get(key,0),"job":job})
-			if key in ["ration","meal","produce"] and verb!="Eat" and b.rows and b.rows.back().id=="stack/"+key:b.rows.back().disabled=true
+			if key in w.pilot.FOOD and verb!="Eat" and b.rows and b.rows.back().id=="stack/"+key:b.rows.back().disabled=true
 			continue
 		b.row("stack/"+key,w.item(key),summary,desc,action+"  ×%d"%amount if action!="" else "Plan parts","Plan parts" if action!="" else "","× %d"%stock[key])
 		if not room.is_empty() and not b.rows.is_empty() and b.rows.back().id=="stack/"+key:b.rows.back().room=room
@@ -745,10 +745,10 @@ func invoke(b,k:String,aux:bool)->void:
 			var bound:Dictionary=b.current().details
 			if not aux:
 				b.context.erase("drop_confirm")
-				if item in ["ration","produce","meal","tank_mk2","tank_mk3","oxygen_pack"]:
+				if item in w.pilot.FOOD or item in ["tank_mk2","tank_mk3","oxygen_pack"]:
 					if w.pilot.cargo.get(item,0)!=bound.stock:b.tip("Inventory changed. Review the stack.")
 					elif b.current().get("disabled",false):b.tip(b.current().verb)
-					elif item in ["ration","produce","meal"]:b.tip(w.survival.eat(item))
+					elif item in w.pilot.FOOD:b.tip(w.survival.eat(item))
 					else:b.tip(w.survival.equip(item))
 				elif bound.recipe!="":b.w.open_recipe(bound.recipe,true)
 				else:b.manifest.control(b,"use_index")

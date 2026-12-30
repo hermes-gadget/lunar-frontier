@@ -16,12 +16,15 @@ static func draw(b)->void:
 	if not b.manifest.active(b):
 		_companions(b,left,frame,sheet)
 		return
+	var selected:String=b.current().get("id","")
+	var food:bool=not transfer and selected.begins_with("stack/") and selected.trim_prefix("stack/") in b.w.pilot.FOOD
+	var amount_label:="Drop qty" if food else "Quantity"
 	var keys:=[["D-pad" if pad else "WASD","Select"],["LB RB" if pad else "Q E","Tab"],
 		["RS ↔" if pad else "F","Filter"],["RS ↕" if pad else "Z","Sort"]]
 	if b.has_amount():
-		keys.append(["LT RT" if pad else "← →","Quantity"])
+		keys.append(["LT RT" if pad else "← →",amount_label])
 		keys.append(["RS" if pad else "Ctrl A","All"])
-	if b.amount_edit:keys=[["0–9","Quantity"],["Enter","Set amount"],["Esc","Undo"]]
+	if b.amount_edit:keys=[["0–9",amount_label],["Enter","Set amount"],["Esc","Undo"]]
 	var wrap:=F.key_wrap(b,left.size.x,keys)
 	if wrap:frame=frame.grow_individual(0,0,0,-26.)
 	b.manifest.draw(b,frame)
@@ -46,12 +49,12 @@ static func draw(b)->void:
 	if e.verb!="" or e.aux!="":
 		# The sheet already names this part. Keep the full output label
 		# when the selected stack is an input to another tracked item.
-		var action:String=e.verb
+		var action:String="Eat ×1" if food and e.verb=="Eat" else e.verb
 		if action=="Craft "+e.name.to_lower() and b.measure(action,20,b.strong)+119.>sheet.size.x*.484:action="Craft"
 		F.actions(b,sheet,e,action)
 		area=area.grow_individual(0,0,0,-83.)
 	if b.has_amount():
-		F.counter(b,Rect2(area.position.x,area.end.y-60.,area.size.x,60.),"Quantity",true)
+		F.counter(b,Rect2(area.position.x,area.end.y-60.,area.size.x,60.),amount_label,true)
 		area=area.grow_individual(0,0,0,-76.)
 	if e.id.begins_with("stack/"):
 		_stack(b,area,e,transfer)
@@ -147,6 +150,27 @@ static func _station(b,r:Rect2)->void:
 		else:note="Check Operation before delivering materials."
 	D.note(b,r.grow_individual(0,-191.-span,0,0),note)
 
+static func _health_readout(b,r:Rect2,key:String,verb:String)->Rect2:
+	if r.size.y<38.:return r
+	var pilot=b.w.pilot
+	var current:int=pilot.health_points()
+	var healed:int=pilot.health_points(key)
+	var p:=r.position+Vector2.DOWN*20.
+	var width:=r.size.x
+	var status:="Health   %d / 100"%current
+	D.fit(b,p,status,29,width*.45,D.RED if current<=50 else D.INK,D.TITLE)
+	if healed>current:
+		var label:="After one" if verb=="Eat" else "Indoors"
+		D.fit(b,p+Vector2.RIGHT*width,"%s   %d / 100"%[label,healed],29,width*.55,D.GREEN,D.TITLE,1.)
+	if r.size.y<64.:return r.grow_individual(0,-42.,0,0)
+	var bar:=r.position+Vector2.DOWN*45.
+	D.rule(b,bar,width,D.FAINT,14.)
+	if healed>current:D.rule(b,bar,width*healed/100.,D.GREEN,14.)
+	if current>0:D.rule(b,bar,width*current/100.,D.INK,14.)
+	if current>0 and healed>current:
+		D.rule(b,bar+Vector2.RIGHT*(width*current/100.-1.),2.,D.PAPER,14.)
+	return r.grow_individual(0,-88.,0,0)
+
 static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 	var key:String=e.id.trim_prefix("stack/")
 	var info:Dictionary=b.w.net.items[key]
@@ -185,7 +209,10 @@ static func _stack(b,r:Rect2,e:Dictionary,transfer:bool)->void:
 		var armed:bool=e.aux.begins_with("Confirm")
 		var purpose:String="Confirm to leave these parts in a case at your feet." if armed else b.manifest.purpose(b.w,key)
 		D.fit(b,area.position+Vector2.DOWN*16.,purpose,23,area.size.x,D.RED if armed else D.INK,b.strong)
-		b.manifest.recipes(b,area.grow_individual(0,-51.,0,0),key)
+		area=area.grow_individual(0,-51.,0,0)
+		if not armed and key in b.w.pilot.FOOD:
+			area=_health_readout(b,area,key,e.verb)
+		b.manifest.recipes(b,area,key)
 		return
 	if "room" in e:
 		body=body.substr(body.find("\n")+1).strip_edges()

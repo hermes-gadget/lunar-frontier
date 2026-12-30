@@ -336,7 +336,7 @@ func _vitals(showing_protection:=false,clock_shown:=false)->Rect2:
 	var plus:=left_edge+Vector2(14,14)
 	draw_rect(Rect2(plus-Vector2(2,7),Vector2(4,14)),tone)
 	draw_rect(Rect2(plus-Vector2(7,2),Vector2(14,4)),tone)
-	copy(left_edge+Vector2(29,13),str(ceili(health)),17,CERAMIC,strong)
+	copy(left_edge+Vector2(29,13),str(w.pilot.health_points()),17,CERAMIC,strong)
 	_ticks(left_edge+Vector2(74,10),bottom.size.x-86.,health*.01,tone,20,8.)
 	return pad.merge(bottom)
 

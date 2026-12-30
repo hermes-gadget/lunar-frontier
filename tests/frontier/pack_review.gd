@@ -20,6 +20,7 @@ func exercise():
 	_transfer_review(depot)
 	_trip_review(depot)
 	_reserve_review()
+	await _food_review()
 	_unplug()
 	finish()
 
@@ -186,6 +187,52 @@ func _trip_review(depot:int)->void:
 	b.manifest.control(b,"quick")
 	verify(f.cargo=={"basalt":3,"silica":1} and w.pilot.cargo=={"cell":2},"Quick move affects only the reviewed material")
 	b.close()
+
+func _food_review()->void:
+	var b=w.book
+	var p=w.pilot
+	var loop:=RenderingServer.render_loop_enabled
+	var scale:float=b.interface_scale
+	var rendering:=root.disable_3d
+	var window:=root.size
+	var canvas:=root.content_scale_size
+	var mode:=root.content_scale_mode
+	var ticks:bool=w.is_physics_processing()
+	w.set_physics_process(false)
+	root.disable_3d=true
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	RenderingServer.render_loop_enabled=true
+	b.capturing=true
+	p.cargo={"produce":4,"meal":2,"ration":3}
+	p.health=33.0000000000456
+	b.open("inventory")
+	for size in [Vector2i(960,540),Vector2i(1920,1080)]:
+		root.content_scale_size=size
+		root.size=size
+		for zoom in [1.,1.25]:
+			b.interface_scale=zoom
+			for food in ["produce","meal","ration"]:
+				if not _pick("stack/"+food):continue
+				b.queue_redraw()
+				await process_frame
+				await process_frame
+				var cap:="Indoors   %d / 100"%(68 if food=="produce" else 100)
+				var now:Array=b.cap_texts.filter(func(t):return t.s=="Health   33 / 100")
+				var after:Array=b.cap_texts.filter(func(t):return t.s==cap)
+				var why:="%s · %s × %s"%[food,size,zoom]
+				if not verify(now.size()==1 and after.size()==1,"Two readings on the selected food · "+why):continue
+				verify(now[0].x+now[0].w<after[0].x and after[0].x+after[0].w<=b.span.x and after[0].y+after[0].px<b.amount_area.position.y,"Health fits above Drop · "+why)
+				verify(b.cap_texts.any(func(t):return t.s=="Eat indoors") and b.cap_texts.any(func(t):return t.s=="Drop qty"),"Separate a blocked serving from the drop amount · "+why)
+	verify(p.health_points()==33 and p.cargo=={"produce":4,"meal":2,"ration":3},"Previewing leaves every serving in the pack")
+	b.close()
+	b.capturing=false
+	b.interface_scale=scale
+	root.size=window
+	root.content_scale_mode=mode
+	root.content_scale_size=canvas
+	root.disable_3d=rendering
+	RenderingServer.render_loop_enabled=loop
+	w.set_physics_process(ticks)
 
 func _reserve_review()->void:
 	var b=w.book

@@ -112,7 +112,7 @@ func _suit(w:Node)->Dictionary:
 		if heat:
 			title+="  ·  Heat"
 			action="Move clear and "+("release reserve" if p.reserve_fits() else "reach air")
-	if empty or (heat and w.survival._heat_delay>2.):title+="  ·  Health %d ↓"%ceili(p.health)
+	if empty or (heat and w.survival._heat_delay>2.):title+="  ·  Health %d ↓"%p.health_points()
 	return {"mark":"temperature" if heat and not empty else "oxygen","title":title,"action":action,"bearing":bearing}
 
 ## Freight and the visor must agree on the most urgent staffed home.
