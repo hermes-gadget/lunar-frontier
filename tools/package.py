@@ -129,6 +129,14 @@ def audit(platform, folder, logs):
                     "--", paths, folder / "ENGINE-NOTICES.txt")
     if f"Pack audit. Resources {total}  failures 0" not in output:
         raise SystemExit(f"Missing audit result for {platform}")
+    # A stale scene can still resolve its private maps. Inspect actual
+    # materials inside the export, including the runtime-only drill finishes.
+    materials = engine(logs / f"materials-{platform}.log", "--main-pack", pack,
+                       "-s", ROOT / "tests/residency/industry.gd", "--", "--from-pack")
+    line = re.search(r"^LFI paths 6 bindings \d+ signature [0-9a-f]{64} failures 0$", materials, re.MULTILINE)
+    if not line:
+        raise SystemExit(f"Missing industrial material audit for {platform}")
+    print(platform, line.group(), flush=True)
     print(f"{platform}  {exe.stat().st_size:,} byte launcher  {pack.stat().st_size:,} byte pack", flush=True)
 
 
