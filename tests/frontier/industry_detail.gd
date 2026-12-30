@@ -59,7 +59,11 @@ func _run()->void:
 					var full:=rig.model.get_node(path) as MeshInstance3D
 					check(shell.is_visible_in_tree()==full.is_visible_in_tree(),"Level indicator mismatch "+art)
 					var centre:=shell.global_transform*shell.custom_aabb.get_center()
-					check(centre.distance_to(full.global_transform*full.custom_aabb.get_center())<.001,"LOD gap "+art)
+					check(centre.distance_to(full.global_transform*full.custom_aabb.get_center())<.001,"LOD centre "+art)
+					if state=="live":
+						var near_end:=full.visibility_range_end-full.visibility_range_end_margin
+						var far_begin:=shell.visibility_range_begin+shell.visibility_range_begin_margin
+						check(near_end==far_begin,"No missing or doubled geometry at first sight of "+art)
 				check(shell.visibility_range_begin==Detail.RANGE[0],"Wrong Low distance")
 	var ghost:=_view._station(_net.machines[keys.press],true)
 	check(not ghost.has_meta(Detail.PARTS),"No LOD on construction previews")
@@ -69,6 +73,9 @@ func _run()->void:
 	for entry in _view.stations.values():
 		for batch in entry.rig.get_meta(Detail.PARTS,[]):
 			check(batch[1].visibility_range_begin==Detail.RANGE[3],"Change quality in place")
+			check(batch[1].visibility_range_begin_margin==0.,"No gap on a quality switch")
+			for part:GeometryInstance3D in batch[0]:
+				check(part.visibility_range_end==Detail.RANGE[3] and part.visibility_range_end_margin==0.,"Fine geometry covers up to the distant shell")
 	_view.refresh(Vector3(10000.,0.,0.))
 	check(_view.stations.is_empty(),"Release streamed rigs")
 	await process_frame
@@ -117,6 +124,37 @@ func _routes()->void:
 		check(supports==int(manual),"Only actual support points have a physical post")
 		run.free()
 
+# Create a new rig at each distance. Walking in from outside the
+# transition can leave one shell visible and conceal a first-frame gap.
+func _first_sight(camera:Camera3D)->void:
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=6.5
+	RenderingServer.render_loop_enabled=true
+	for id in [2,3]:
+		var machine:Dictionary=_net.machines[id]
+		for level in Detail.RANGE.size():
+			_view.setup(_net,level)
+			var reference:=0
+			for offset in [-3.5,-.6,.6,3.5]:
+				var rig:=_view._station(machine)
+				var far:GeometryInstance3D=rig.get_meta(Detail.PARTS)[0][1]
+				var centre:=far.global_transform*far.custom_aabb.get_center()
+				var metres:float=Detail.RANGE[level]+offset
+				camera.position=centre+Vector3(.47,.18,1.).normalized()*metres
+				camera.look_at(centre)
+				await process_frame
+				await process_frame
+				await RenderingServer.frame_post_draw
+				var frame:=root.get_texture().get_image()
+				var pixels:=0
+				for y in range(0,frame.get_height(),4):
+					for x in range(0,frame.get_width(),4):
+						pixels+=int(frame.get_pixel(x,y).a>.5)
+				if offset==-3.5:reference=pixels
+				check(reference>100 and pixels>=reference*.9,"%s at %.1f m · %d of %d silhouette samples"%[machine.kind,metres,pixels,reference])
+				rig.free()
+	camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+
 func _pictures()->void:
 	if not _profile.begins_with("/tmp/lf-") or not OS.get_user_data_dir().begins_with(_profile+"/"):
 		check(false,"Use an isolated LF_PROFILE for captures")
@@ -142,6 +180,7 @@ func _pictures()->void:
 	for kind in ["digger","press","depot","purifier","electrolyser"]:
 		id+=1
 		_net.add(id,kind,Vector3(6.*(id-3),0,0),.38,"ice")
+	await _first_sight(camera)
 	_view.setup(_net,0)
 	_view.refresh(Vector3.ZERO)
 	for entry in _view.stations.values():

@@ -64,10 +64,13 @@ static func configure(rig:Node3D,level:int)->void:
 	Coatings.apply(rig,level)
 	if not rig.has_meta(PARTS):return
 	var at:float=RANGE[clampi(level,0,3)]
+	# These are independent render instances. A margin on both sides
+	# leaves a newly streamed machine with neither representation visible.
+	# The two meshes already share one AABB centre and one switch distance.
 	for pair_data in rig.get_meta(PARTS):
 		for part:GeometryInstance3D in pair_data[0]:
 			part.visibility_range_end=at
-			part.visibility_range_end_margin=1.25
+			part.visibility_range_end_margin=0.
 		var far:GeometryInstance3D=pair_data[1]
 		far.visibility_range_begin=at
-		far.visibility_range_begin_margin=1.25
+		far.visibility_range_begin_margin=0.
