@@ -32,6 +32,26 @@ func find_action(b)->Rect2:
 		if area.id=="apply":return area.rect
 	return Rect2()
 
+func _batch_totals()->void:
+	var b=w.book
+	w.sandbox=false
+	w.career.era=3
+	for have in [0,2]:
+		w.pilot.cargo={"filter":have} if have else {}
+		b.open("plan",{"design":"purifier","n":1,"portable":true})
+		if not _select("chain/filter/filter"):return
+		var entry:Dictionary=b.current()
+		var count:=1 if have else 2
+		var expected:="1 batch makes 2" if have else "2 batches make 4"
+		verify(entry.details.node.runs==count and entry.details.node.n==3,"Filter batches round up after local stock")
+		verify(entry.readout=="%d short"%(3-have) and expected in entry.note and "Suit" in entry.note,"Bill separates shortfall, batches and output")
+		await _report("purifier-%d"%have)
+		b.change_tab(2)
+		if not _select("field_filter"):return
+		verify(b.current().readout==("1 batch" if have else "2 batches"),"Processes counts suit batches explicitly")
+		b.close()
+	w.pilot.cargo={}
+
 func _alternatives()->void:
 	var b=w.book
 	w.sandbox=false
@@ -137,6 +157,7 @@ func exercise()->void:
 	w.book.capturing=true
 	w.book.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	w.book.size=Vector2(1920.,1080.)
+	await _batch_totals()
 	await _alternatives()
 	await _meter()
 	finish()

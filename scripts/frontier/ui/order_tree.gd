@@ -99,7 +99,9 @@ func _add(b,node:Dictionary,local:Dictionary,allocated:Dictionary,visible:Dictio
 	if node.recipe:
 		var r:Dictionary=w.net.recipes[node.recipe]
 		var tool:String="Suit" if r.maker=="field" else w.net.cards.get(r.maker,{}).get("name",r.maker.capitalize())
-		label="%s    ×%d"%[tool,node.runs]
+		# The right edge counts missing units. The planned batches may
+		# produce extra parts, as with three filters from two suit batches.
+		label=batch_output(node.runs,r.outputs[item])+"   ·   "+tool
 		action="Collapse" if opened else "Expand"
 		other="Craft" if r.maker=="field" else "Compare"
 		if component:
@@ -145,6 +147,9 @@ func invoke(b,id:String,aux:bool)->void:
 		w.wheel.seam=false
 		w.scan()
 	else:b.child("catalog",{"output":n.item,"unlocked_only":true})
+
+static func batch_output(runs:int,each:int)->String:
+	return "1 batch makes %d"%each if runs==1 else "%d batches make %d"%[runs,runs*each]
 
 static func duration(seconds:float)->String:
 	if seconds>=86400.:return "%.1f d"%(seconds/86400.)
@@ -193,17 +198,17 @@ static func draw(b,r:Rect2,e:Dictionary)->void:
 	var take:int=e.details.get("pickup",0)
 	var status:="Collect %d"%take if take else "Covered"
 	if n.required:
-		if recipe:status="Make %d"%n.required
+		if recipe:status="%d short"%n.required
 		elif raw:status="Find %d"%n.required
 		else:status="%d still needed"%n.required
 	D.fit(b,at,status,38,width,D.INK,D.TITLE)
 	D.fit(b,at+Vector2.DOWN*39.,"%d covered    /    %d needed"%[n.n-n.required,n.n],23,width,D.NOTE)
 	if recipe:
-		var use:="%d %s    /    %s nominal"%[n.runs,"run" if n.runs==1 else "runs",duration(n.runs*recipe.seconds)]
+		var yield_per_run:int=recipe.outputs[item]
+		var use:=batch_output(n.runs,yield_per_run)+"    /    "+duration(n.runs*recipe.seconds)+" nominal"
 		if maker!="field" and not local.ready.get(maker,false):use+="    ·    Check station"
 		D.fit(b,at+Vector2.DOWN*74.,use,22,width,D.NOTE,b.strong)
-		var yield_per_run:int=recipe.outputs[item]
-		D.fit(b,at+Vector2.DOWN*104.,"%d per run    ·    %.2f per min at nominal speed"%[yield_per_run,60.*yield_per_run/recipe.seconds],22,width,D.NOTE)
+		D.fit(b,at+Vector2.DOWN*104.,"%d per batch    ·    %.2f per min at nominal speed"%[yield_per_run,60.*yield_per_run/recipe.seconds],22,width,D.NOTE)
 	var y:=maxf(image.end.y,at.y+126.)+16. if recipe else image.end.y+16.
 	var table:=Rect2(Vector2(r.position.x,y),Vector2(r.size.x,minf(237.,r.end.y-y-77.)))
 	stock_table(b,table,item,local,e.details.allocation,"This branch")

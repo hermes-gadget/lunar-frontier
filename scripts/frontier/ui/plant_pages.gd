@@ -448,7 +448,7 @@ func populate(b)->void:
 					var detail:={"runs":count,"parts":parts}
 					var tint:Color=b.TEXT
 					var stock:=""
-					var caption:="×%d"%count
+					var caption:="1 batch" if count==1 else "%d batches"%count
 					if r.maker!="field":
 						if row.site:station+=" %03d"%row.site
 						caption="%d / %d"%[row.runs,count]
