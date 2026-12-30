@@ -2,6 +2,7 @@ extends RefCounted
 ## Owns world-side life support. Suit contents live on the pilot, gas and
 ## qualifying electrical work live on the supplying machines.
 const Run:=preload("res://scripts/storage/expedition_record.gd")
+const Life:=preload("res://scripts/frontier/industry/life_support.gd")
 const START_AIR:=900.
 const DOCK_REACH:=3.4
 const SUFFOCATION:=100./60.
@@ -70,7 +71,7 @@ func proven(id:=0)->bool:
 	if not w.hab.pieces.has(id) or w.hab.pieces[id].kind!="hearth":return false
 	return w.net.life_reading(id).get("proven",false)
 
-func home_step(id:=0)->Dictionary:
+func home_step(id:=0,test_only:=false)->Dictionary:
 	if not id:
 		id=home if w.hab.pieces.has(home) else 0
 		if not id:
@@ -82,6 +83,10 @@ func home_step(id:=0)->Dictionary:
 		"bank_paused":false,"test_seconds":0}
 	if not id or id not in w.hab.state:return info
 	if w.hab.seal_stage(id)<4:info.note="Finish the pressure test"
+	elif test_only:
+		var state:Dictionary=w.net.machines.get(id,{}).get("life",{})
+		if state.has("seconds"):Life.read_test(info,state)
+		else:info.note="No service"
 	else:info.merge(w.net.life_reading(id),true)
 	# The visor and Orders share the phase clock. Never round up into a
 	# pass that the utility circuit has not actually earned.
@@ -130,10 +135,27 @@ func return_home(origin:Vector3)->int:
 	return backup
 
 func status_hint()->String:
-	if w.sandbox:return ""
+	if w.sandbox or protected_home:return ""
 	if grace>0.:return "Migration protection   %02d:%02d"%[ceili(grace)/60,ceili(grace)%60]
-	if not protected_home:return "No respawn   ·   Prove Hearth"
-	return ""
+	return "No respawn   ·   "+_home_hint(home_step(0,true))
+
+# The station and Hearth are both valid starts. Explain the risk at touchdown,
+# then show the same live test and elapsed seconds as Orders once a home exists.
+func _home_hint(step:Dictionary)->String:
+	if step.bank_paused:
+		if step.note.begins_with("Connect a reserve bank"):return "Connect a bank"
+		if step.note.begins_with("Charge reserve banks"):return "Charge the bank"
+		if step.note.begins_with("Add a bank"):return "Add a bank"
+		return "Bank test paused"
+	if step.stage in [1,2]:
+		return "%s %d/60 s"%["Grid" if step.stage==1 else "Bank",step.test_seconds]
+	match step.note:
+		"Build Hearth":return "Death ends run"
+		"Finish the pressure test","Seal and pressurise Hearth":return "Seal Hearth"
+		"Restore grid power to Hearth":return "Power Hearth"
+		"Connect a working water supply":return "Pipe in water"
+		"Supply full load from live generation":return "Need live power"
+	return "Check Hearth"
 
 func active_time(dt:float)->void:
 	if grace<=0. or protected_home:return

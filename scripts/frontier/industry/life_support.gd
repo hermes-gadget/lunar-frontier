@@ -235,6 +235,15 @@ func operate(net:RefCounted,m:Dictionary,dt:float)->void:
 		else:s.note="Testing live generation"
 
 
+# The visor needs the last committed test result every frame. Reading the
+# clock does not require a live search through the water manifold.
+static func read_test(out:Dictionary,s:Dictionary)->void:
+	out.seconds=s.seconds
+	out.proven=s.seconds>=PROVED
+	out.stage=3 if out.proven else 2 if s.seconds>=LIVE else 1 if s.seconds>0. else 0
+	out.note=s.note
+
+
 func reading(net:RefCounted,id:int)->Dictionary:
 	var m:Dictionary=net.machines.get(id,{})
 	var out:={"proven":false,"stage":0,"phase":"Pending","seconds":0.,"note":"No service","water":0.,
@@ -253,11 +262,8 @@ func reading(net:RefCounted,id:int)->Dictionary:
 		return out
 	var s:Dictionary=m.life
 	out.oxygen=s.oxygen
-	out.seconds=s.seconds
-	out.proven=s.seconds>=PROVED
-	out.stage=3 if out.proven else 2 if s.seconds>=LIVE else 1 if s.seconds>0. else 0
+	read_test(out,s)
 	out.phase=["Pending","Live generation","Reserve bank","Proven"][out.stage]
-	out.note=s.note
 	out.online=m.enabled and m.commissioned and not m.tripped and m.powered and out.water>0. \
 		and _requests.get(id,{}).get("safe",s.get("safe",false)) and not _feed(net,m,true).is_empty()
 	for line:Dictionary in net._receivers.get(id,[]):

@@ -20,6 +20,7 @@ func rates()->void:
 	verify(labels.size()==1 and labels[0].rations,"A nearby sealed case identifies its rations")
 	store.pos=before
 	verify(not s.can_return() and s.status_hint().contains("No respawn"),"Unproven new home carries a visible risk")
+	verify("Death ends run" in s.status_hint(),"Before a home exists either project can be the first build")
 	var boot:Dictionary=p.snapshot().duplicate(true)
 	p.reserve=900.
 	p.sprinting=true
@@ -93,14 +94,30 @@ func migration()->void:
 	for phase in 4:
 		w.hab.set_stage(refuge,phase)
 		verify(s.return_home(w.actor.position)==0,"Never recover into a sealed shell at stage %d"%phase)
+		verify(s._home_hint(s.home_step(refuge))=="Seal Hearth","Pressure first at stage %d"%phase)
 	w.hab.set_stage(refuge,4)
 	verify(s.return_home(w.actor.position)==refuge,"Completed emergency berth is available")
 	var life:Dictionary=w.net.machines[refuge].life
+	var grace:float=s.grace
+	s.grace=0.
+	life.note="Connect a working water supply"
+	verify("Pipe in water" in s.status_hint(),"A pressure seal alone does not restore respawn")
+	life.note="Testing live generation"
+	life.seconds=59.5
+	verify("Grid 59/60 s" in s.status_hint(),"Never round the live test up to a pass")
 	life.seconds=60.
+	life.note="Connect a reserve bank to grid 099"
+	verify("Connect a bank" in s.status_hint(),"Missing storage gives a concrete next step")
+	life.note="Charge reserve banks on grid 099"
+	verify("Charge the bank" in s.status_hint(),"Discharged storage needs power instead of more banks")
 	life.note="Connect and charge a reserve bank"
 	verify(s.home_status(refuge).contains(life.note),"A stalled qualification reports the missing supply")
+	verify("Bank test paused" in s.status_hint(),"A paused test never advertises active progress")
 	life.note="Testing reserve bank"
 	verify(s.home_status(refuge).contains("Bank  0 / 60 s"),"Resume bank progress when the supply returns")
+	verify("Bank 0/60 s" in s.status_hint(),"Count the bank separately")
+	s.grace=grace
+	verify(s.status_hint().begins_with("Migration protection"),"Migration clock takes priority")
 	# Prove a migrated home between scheduled checkpoints. A crash or a
 	# quit without saving must leave previous unproven copies recoverable.
 	var earlier:={"survival":s.snapshot()}
@@ -108,6 +125,7 @@ func migration()->void:
 	life.seconds=120.
 	s.supplied({refuge:1.})
 	verify(s.protected_home and s.home==refuge and s.grace==0.,"Proof replaces the active branch's countdown")
+	verify(s.status_hint().is_empty(),"Retire the warning after proof")
 	var proof:={"survival":s.snapshot()}
 	s.checkpoint()
 	s.restore(old)

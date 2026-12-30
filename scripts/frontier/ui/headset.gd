@@ -209,7 +209,7 @@ func _heading(azimuth:float,left:float,pin:Dictionary)->Rect2:
 		elif absf(off)>15.:_mark("pin",pos,21.,warn)
 	return Rect2(x-length-12.,y-34.,2.*(length+12.),72.)
 
-func _aux_strip(at:Vector2,mark:String,label:String,tint:Color=CERAMIC,value:=-1.)->void:
+func _aux_strip(at:Vector2,mark:String,label:String,tint:Color=CERAMIC,value:=-1.)->Rect2:
 	var height:=43. if value>=0. else 36.
 	var width:=maxf(220.,measure(label,18,SMALL)+61.)
 	var box:=Rect2(at.x,at.y-height,width,height)
@@ -217,6 +217,7 @@ func _aux_strip(at:Vector2,mark:String,label:String,tint:Color=CERAMIC,value:=-1
 	_mark(mark,box.position+Vector2(21,height*.5),24,tint)
 	copy(box.position+Vector2(42,18),label,18,tint,SMALL)
 	if value>=0.:_ticks(box.position+Vector2(42,32),width-54,value,tint,22,4.)
+	return box
 
 func _cabin()->Dictionary:
 	if not w.actor.comfortable:return {}
@@ -262,8 +263,7 @@ func _vitals(showing_protection:=false)->Rect2:
 	var notice:String="" if showing_protection else w.survival.status_hint()
 	if w.survival.station:notice="O₂ connected   ·   %d%%"%w.pilot.oxygen_percent()
 	if notice!="" and not w.freight.riding:
-		_aux_strip(signpos,"links" if w.survival.station else "home",notice,ok if w.survival.station else warn)
-		pad=pad.expand(signpos-Vector2(0,36))
+		pad=pad.merge(_aux_strip(signpos,"links" if w.survival.station else "home",notice,ok if w.survival.station else warn))
 		signpos.y-=40.
 	_plaque(box,Color("111a1ef2"),13.)
 	_drilled(p+Vector2(15,14))
@@ -283,8 +283,7 @@ func _vitals(showing_protection:=false)->Rect2:
 			var display:="%.0f%%"%(info.charge*100.)
 			_reading(ticks,"battery",display,info.charge,ok if info.charge>.15 else warn,"TRACTION")
 			var flow:="REGEN" if power<-.1 else "DRAW"
-			_aux_strip(signpos,"power","%s   %.1f kW"%[flow,absf(power)],ok if power<-.1 else CERAMIC)
-			pad=pad.expand(signpos-Vector2(0,36))
+			pad=pad.merge(_aux_strip(signpos,"power","%s   %.1f kW"%[flow,absf(power)],ok if power<-.1 else CERAMIC))
 			load=w.freight.rover.load_kg
 			if w.freight.carrier:load+=w.freight.carrier.payload
 			cap=w.freight.capacity()
@@ -309,14 +308,12 @@ func _vitals(showing_protection:=false)->Rect2:
 			"helmet",w.return_walk.duration(time),"O₂")
 		if urgent or (not w.survival.station and w.return_walk.safe and w.return_walk.distance>45.):
 			var note:String=("Valve   ~" if w.return_walk.valve else "Airlock   ~")+w.return_walk.duration(w.return_walk.seconds) if w.return_walk.safe else "No oxygen source"
-			_aux_strip(signpos,"walk",note,warn if urgent else CERAMIC)
-			pad=pad.expand(signpos-Vector2(0,36))
+			pad=pad.merge(_aux_strip(signpos,"walk",note,warn if urgent else CERAMIC))
 			signpos.y-=40.
 		if w.thrust:
 			pad=pad.merge(_flight_meter(signpos))
 		elif w.pilot.propellant>0.:
-			_aux_strip(signpos,"jet","Flight    %.0f s"%w.pilot.propellant,ok,w.pilot.propellant/180.)
-			pad=pad.expand(signpos-Vector2(0,43))
+			pad=pad.merge(_aux_strip(signpos,"jet","Flight    %.0f s"%w.pilot.propellant,ok,w.pilot.propellant/180.))
 		var mode:="SPRINT   /   2× O₂" if w.pilot.sprinting else "EVA   /   VACUUM"
 		if w.actor.crouched:mode="EVA   /   CROUCH"
 		elif w.work.mast:mode="SURVEY MAST"
